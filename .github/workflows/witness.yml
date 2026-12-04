@@ -1,0 +1,110 @@
+# Witness library (docs/checks.md "Witness library"): scripts/check-witness.sh on a standard public runner
+# (4 vCPU, 16 GB RAM), so the gate no longer needs a heavy slot on ethlabs-box. Its Lean processes peak at
+# 17-20 GB resident on the box, part of it mmapped .olean files the kernel can drop and reread; the job adds swap
+# on the runner's disk so the anonymous remainder fits. Restores main's project build like ci.yml (the witness
+# library itself is never in that cache, so every witness module is elaborated and kernel-checked here).
+# A memory log (free/vmstat every 5 s) and the build's max RSS are uploaded with every run.
+name: witness
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [work/amp/gh-runner-witness]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  witness:
+    name: scripts/check-witness.sh (hosted runner, swap)
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Runner resources
+        run: |
+          nproc; free -h; swapon --show || true; df -h / /mnt 2>/dev/null || df -h /
+
+      - name: Add swap (16 GiB on the disk with the most free space)
+        run: |
+          set -euo pipefail
+          dir=/mnt
+          avail_mnt=$(df --output=avail -B1G /mnt 2>/dev/null | tail -1 || echo 0)
+          avail_root=$(df --output=avail -B1G / | tail -1)
+          (( ${avail_mnt:-0} >= avail_root )) || dir=/var/tmp
+          sudo fallocate -l 16G "$dir/witness.swap"
+          sudo chmod 600 "$dir/witness.swap"
+          sudo mkswap "$dir/witness.swap" >/dev/null
+          sudo swapon "$dir/witness.swap"
+          swapon --show; free -h
+
+      - name: Install elan v4.2.4 (pinned release, sha256-checked; toolchain from lean-toolchain)
+        run: |
+          set -euo pipefail
+          curl -sSfL https://github.com/leanprover/elan/releases/download/v4.2.4/elan-x86_64-unknown-linux-gnu.tar.gz -o "$RUNNER_TEMP/elan.tgz"
+          echo "42b94d4244e8353142c456ec0e4ca6528fd898a6c604d4059f494e706e431f63  $RUNNER_TEMP/elan.tgz" | sha256sum --strict -c -
+          tar -xzf "$RUNNER_TEMP/elan.tgz" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/elan-init" -y --no-modify-path --default-toolchain "$(cat lean-toolchain)"
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      # Read only: ci.yml on main saves both caches.
+      - name: Restore Lake packages
+        id: pkgs
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .lake/packages
+          key: lake-pkgs-${{ runner.os }}-${{ hashFiles('lake-manifest.json', 'lean-toolchain') }}
+
+      - name: Restore Mathlib olean cache on a miss
+        if: steps.pkgs.outputs.cache-hit != 'true'
+        run: lake exe cache get
+
+      - name: Restore project build (.lake/build, main's newest)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .lake/build
+          key: lake-build-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: |
+            lake-build-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+
+      - name: Start the memory log
+        run: |
+          nohup bash -c 'while :; do echo "$(date -u +%T) $(free -m | awk "/Mem:/{print \"used=\"\$3\" avail=\"\$7} /Swap:/{print \"swap=\"\$3}" | tr "\n" " ")"; sleep 5; done' \
+            > "$RUNNER_TEMP/memory.log" 2>&1 &
+
+      - name: Run scripts/check-witness.sh
+        env:
+          WITNESS_NO_JOB: "1"
+        run: |
+          set -o pipefail
+          /usr/bin/time -v scripts/check-witness.sh 2>&1 | tee "$RUNNER_TEMP/witness.log"
+
+      - name: Memory summary
+        if: always()
+        run: |
+          {
+            echo '```'
+            grep -E 'build:|PASSED|FAILED|Maximum resident|Elapsed' "$RUNNER_TEMP/witness.log" || true
+            awk '{for(i=2;i<=NF;i++){split($i,a,"=");v[a[1]]=a[2]+0}
+                  if(v["used"]>u)u=v["used"]; if(v["swap"]>s)s=v["swap"]; if(n++==0||v["avail"]<m)m=v["avail"]}
+                 END{print "peak used MiB="u", lowest available MiB="m", peak swap MiB="s}' "$RUNNER_TEMP/memory.log" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          dmesg 2>/dev/null | grep -i -E 'killed process|out of memory' || sudo dmesg | grep -i -E 'killed process|out of memory' || true
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: witness-logs
+          path: |
+            ${{ runner.temp }}/witness.log
+            ${{ runner.temp }}/memory.log
+          retention-days: 30
