@@ -12,6 +12,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
 public import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.ReceiptTraversal
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.KeptEntry
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
 
 public section
@@ -148,9 +149,11 @@ private theorem processOne_forward_origin (proposer : Nat → Fin sp.n)
     (io : VoteAuth sp.n binding)
     (hs : List (Header Info × Nat)) (st : State sp binding) (o : Wire sp.n binding)
     (q : Time × List (Wire sp.n binding)) (hq : q ∈ (processOne io hs st o).forwards) :
-    q ∈ st.forwards ∨ ∃ e B, ∃ p : Option (Wire sp.n binding),
+    q ∈ st.forwards ∨ ∃ e B acc, ∃ p : Option (Wire sp.n binding),
       canonEvent sp io hs o = some e ∧
-      .fg (.block B true) ∈ (exec proposer dg st.self st.node st.now e).2 ∧
+      .fg (.block B acc) ∈ (exec proposer dg st.self st.node st.now e).2 ∧
+      (st.node.fg.kept B.root).isNone ∧
+      ((exec proposer dg st.self st.node st.now e).1.fg.kept B.root).isSome ∧
       q = (st.now, p.toList ++ [blockObj sp B]) := by
   have hrelay : ∀ (s : State sp binding) (c : Prop) [Decidable c],
       (relayIf s c o).forwards = s.forwards := by
@@ -161,9 +164,9 @@ private theorem processOne_forward_origin (proposer : Nat → Fin sp.n)
   · exact Or.inl (by simpa only [AsChainShape.processOne_eq, he] using hq)
   all_goals
     simp only [AsChainShape.processOne_eq, he, hrelay] at hq
-    rcases apply_forward_origin _ _ _ q hq with h | ⟨C, p, hm, hq⟩
+    rcases apply_forward_origin _ _ _ q hq with h | ⟨C, acc, p, hm, h0, h1, hq⟩
     · exact Or.inl h
-    · exact Or.inr ⟨_, C, p, he, hm, hq⟩
+    · exact Or.inr ⟨_, C, acc, p, he, hm, h0, h1, hq⟩
 
 /-- A successful canonical handler cut names the exact decoded input block. -/
 private theorem accepted_canonEvent_block (proposer : Nat → Fin sp.n)
@@ -172,7 +175,7 @@ private theorem accepted_canonEvent_block (proposer : Nat → Fin sp.n)
     (hs : List (Header Info × Nat)) (st : State sp binding) (o : Wire sp.n binding)
     {e : Event (goldilocksNode sp)} {B : Blk sp}
     (he : canonEvent sp io hs o = some e)
-    (hb : .fg (.block B true) ∈ (exec proposer dg st.self st.node st.now e).2) :
+    {acc : Bool} (hb : .fg (.block B acc) ∈ (exec proposer dg st.self st.node st.now e).2) :
     decodeBlock sp hs o = some B := by
   rcases canonEvent_cases io hs o with h | ⟨C, h⟩ | ⟨v, h⟩ | ⟨a, h⟩
   · rw [h] at he
@@ -199,9 +202,10 @@ theorem foldl_processOne_forward_origin (proposer : Nat → Fin sp.n)
     (hs : List (Header Info × Nat)) (i : Nat) (q : Time × List (Wire sp.n binding)) :
     ∀ (os : List (Wire sp.n binding)) (st : State sp binding) (sub : Nat),
     q ∈ (os.foldl (processOne io hs) st).forwards →
-    q ∈ st.forwards ∨ ∃ B, ∃ p : Option (Wire sp.n binding), ∃ r,
+    q ∈ st.forwards ∨ ∃ B acc, ∃ p : Option (Wire sp.n binding), ∃ r,
       r ∈ deliverRecs io proposer dg hs st.self st.now i os st.node sub ∧
-      r.label = .fg (.block B true) ∧ r.node = st.self ∧ r.time = st.now ∧
+      r.label = .fg (.block B acc) ∧ r.post.fg.kept B.root = some B ∧
+      r.node = st.self ∧ r.time = st.now ∧
       q = (st.now, p.toList ++ [blockObj sp B]) ∧
       decodeBlock sp (binding := binding) hs (blockObj sp B) = some B ∧ blockObj sp B ∈ os := by
   intro os
@@ -209,26 +213,24 @@ theorem foldl_processOne_forward_origin (proposer : Nat → Fin sp.n)
   | nil => intro st sub h; exact Or.inl h
   | cons o os ih =>
     intro st sub h
-    rcases ih (processOne io hs st o) (sub + 1) h with h | ⟨B, p, r, hm, hl, hn, ht, hq, hd, ho⟩
-    · rcases processOne_forward_origin proposer dg io hs st o q h with h | ⟨e, B, p, he, hm, hq⟩
+    rcases ih (processOne io hs st o) (sub + 1) h with
+      h | ⟨B, acc, p, r, hm, hl, hk, hn, ht, hq, hd, ho⟩
+    · rcases processOne_forward_origin proposer dg io hs st o q h with
+        h | ⟨e, B, acc, p, he, hm, h0, h1, hq⟩
       · exact Or.inl h
-      · obtain ⟨j, hj, hlabel⟩ := List.getElem_of_mem hm
-        have hj' : j <
-            (groupRecs proposer dg st.self st.node st.now (Nat.pair i sub) e).length := by
-          rwa [length_groupRecs]
-        obtain ⟨hn, ht, _, _, hl⟩ :=
-          getElem_groupRecs proposer dg st.self st.node st.now (Nat.pair i sub) e j hj'
+      · obtain ⟨r, hr, acc', hl, hk, hn, ht⟩ := groupRecs_kept_entry proposer dg st.self
+          st.node st.now (Nat.pair i sub) e hm (Option.isNone_iff_eq_none.mp h0) h1
         have hd := accepted_canonEvent_block proposer dg io hs st o he hm
         have hd' : decodeBlock sp (binding := binding) hs (blockObj sp B) = some B := by
           rwa [eq_blockObj_of_decodeBlock hd] at hd
-        refine Or.inr ⟨B, p, _, ?_, hl.trans hlabel, hn, ht, hq, hd', ?_⟩
+        refine Or.inr ⟨B, acc', p, r, ?_, hl, hk, hn, ht, hq, hd', ?_⟩
         · rw [deliverRecs_cons_some _ _ _ _ _ _ _ _ _ _ _ _ he]
-          exact List.mem_append_left _ (List.getElem_mem hj')
+          exact List.mem_append_left _ hr
         · rw [eq_blockObj_of_decodeBlock hd]
           exact List.mem_cons_self
     · simp only [processOne_self, processOne_now] at hm hn ht hq
       rw [processOne_node proposer dg] at hm
-      refine Or.inr ⟨B, p, r, ?_, hl, hn, ht, hq, hd, List.mem_cons_of_mem _ ho⟩
+      refine Or.inr ⟨B, acc, p, r, ?_, hl, hk, hn, ht, hq, hd, List.mem_cons_of_mem _ ho⟩
       cases he : canonEvent sp io hs o with
       | none =>
         rw [deliverRecs_cons_none _ _ _ _ _ _ _ _ _ _ _ he]

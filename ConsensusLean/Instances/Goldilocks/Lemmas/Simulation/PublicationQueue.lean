@@ -72,7 +72,7 @@ private theorem stamped_apply (t : Time) (st : State sp binding) origin r
     (h : QueueStamped t st) : QueueStamped t (apply st origin r) := by
   refine ⟨h.1, ?_⟩
   intro q hq
-  rcases apply_forward_origin st origin r q hq with hq | ⟨B, p, _, rfl⟩
+  rcases apply_forward_origin st origin r q hq with hq | ⟨B, acc, p, _, _, _, rfl⟩
   · exact h.2 q hq
   · exact h.1
 
@@ -125,7 +125,7 @@ private theorem stamped_process (t : Time) (st : State sp binding) o hs
   intro q hq
   rcases foldl_processOne_forward_origin (fun _ => st.self)
       (fun _ _ _ _ _ => 0) st.voteIO hs 0 q _ st 0 hq with
-    hq | ⟨B, p, r, _, _, _, _, he, _⟩
+    hq | ⟨B, acc, p, r, _, _, _, _, _, he, _⟩
   · exact h.2 q hq
   · rw [he]
     exact h.1
@@ -152,10 +152,14 @@ theorem proposal_duty_forward_origin (v : V)
     (hst : (shapeOf S hn nd).now = (S.params (Model.pubOf E) hn).toParams.slotTime s)
     (q : Time × List (Wire (Fintype.card V) S.vote))
     (hq : q ∈ (shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1).forwards) :
-    q ∈ (shapeOf S hn nd).forwards ∨ ∃ B, ∃ p : Option (Wire (Fintype.card V) S.vote),
-      .fg (.block B true) ∈ (Node.tickStep (runProposer S rho hn) (digestOf S rho)
+    q ∈ (shapeOf S hn nd).forwards ∨ ∃ B acc, ∃ p : Option (Wire (Fintype.card V) S.vote),
+      .fg (.block B acc) ∈ (Node.tickStep (runProposer S rho hn) (digestOf S rho)
         (rho.ownKey v) (shapeOf S hn nd).node (shapeOf S hn nd).now
         (encodeTxs nd.st.2) .proposal).2 ∧
+      ((shapeOf S hn nd).node.fg.kept B.root).isNone ∧
+      ((Node.tickStep (runProposer S rho hn) (digestOf S rho)
+        (rho.ownKey v) (shapeOf S hn nd).node (shapeOf S hn nd).now
+        (encodeTxs nd.st.2) .proposal).1.fg.kept B.root).isSome ∧
       q = ((shapeOf S hn nd).now, p.toList ++ [blockObj (S.params (Model.pubOf E) hn) B]) := by
   have hact2 := act_propose_snd S hn nd s hs
   have hact1 := shapeOf_act_propose S hn nd.st s hs
@@ -207,11 +211,14 @@ theorem proposal_duty_forward_origin (v : V)
           (shapeOf S hn nd).now (encodeTxs nd.st.2) d.head p s hslot
         erw [hb] at hq
         rcases apply_forward_origin (sp := S.params (Model.pubOf E) hn)
-            _ _ _ q hq with hq | ⟨B, parent, hB, hq⟩
+            _ _ _ q hq with hq | ⟨B, acc, parent, hB, h0, h1, hq⟩
         · exact Or.inl hq
-        · refine Or.inr ⟨B, parent, ?_, hq⟩
-          simp only [Node.proposeBlock]
-          exact List.mem_cons_of_mem _ (by simpa only [hself] using hB)
+        · refine Or.inr ⟨B, acc, parent, ?_, ?_, ?_, hq⟩
+          · simp only [Node.proposeBlock]
+            exact List.mem_cons_of_mem _ (by simpa only [hself] using hB)
+          · exact h0
+          · simp only [Node.proposeBlock]
+            simpa only [hself] using h1
       · change q ∈ (a.1.1 hn).forwards at hq
         rw [hact1] at hq
         exact Or.inl hq
@@ -475,33 +482,35 @@ theorem released_forward_stamp (hv : rho.ExecutionValid) {i : Nat} {v : V} {u : 
   obtain ⟨b, hb, ho⟩ := released_candidate_batch S rho he ho
   exact eventBatches_forward_stamp S rho hn hv he b hb ho hd
 
-/-- An indexed successful canonical cut supplies acceptance at its actual recorded time.
-In particular this bridge never turns a refused block call into acceptance. -/
-private theorem acceptAt_of_allCuts {k : Nat} {r : CutRec (S.params (Model.pubOf E) hn)}
-    {B : Blk (S.params (Model.pubOf E) hn)}
-    (hr : (allCuts S rho hn)[k]? = some r) (hb : r.label = .fg (.block B true)) :
-    (simTrace S rho hn).AcceptAt r.node k B ∧ (simTrace S rho hn).time k = r.time := by
-  constructor
-  · exact ⟨by simp [simTrace_node, hr], by simp [simTrace_label, hr, hb]⟩
+/-- An indexed canonical block cut whose post-state keeps its block supplies an admission to `K`
+at its actual recorded time. -/
+private theorem keptAt_of_allCuts {k : Nat} {r : CutRec (S.params (Model.pubOf E) hn)}
+    {B : Blk (S.params (Model.pubOf E) hn)} {acc : Bool}
+    (hr : (allCuts S rho hn)[k]? = some r) (hb : r.label = .fg (.block B acc))
+    (hk : r.post.fg.kept B.root = some B) :
+    (simTrace S rho hn).KeptAt r.node k B ∧ (simTrace S rho hn).time k = r.time := by
+  refine ⟨(RunTrace.keptAt_iff _ _ _ _).mpr
+    ⟨acc, ⟨by simp [simTrace_node, hr], by simp [simTrace_label, hr, hb]⟩, ?_⟩, ?_⟩
+  · rw [simTrace_post, hr]; exact hk
   · simp [simTrace_time, hr]
 
-/-- An acceptance in an actual event's record list gives the required strict event-prefix
-bound; no search for a merely similar successful label is involved. -/
-theorem acceptAt_of_eventCuts {i : Nat} (hi : i < rho.events.length)
+/-- An admission to `K` in an actual event's record list gives the strict event-prefix bound. -/
+theorem keptAt_of_eventCuts {i : Nat} (hi : i < rho.events.length)
     {r : CutRec (S.params (Model.pubOf E) hn)}
-    {B : Blk (S.params (Model.pubOf E) hn)}
-    (hr : r ∈ eventCuts S rho hn i) (hb : r.label = .fg (.block B true)) :
+    {B : Blk (S.params (Model.pubOf E) hn)} {acc : Bool}
+    (hr : r ∈ eventCuts S rho hn i) (hb : r.label = .fg (.block B acc))
+    (hk : r.post.fg.kept B.root = some B) :
     ∃ k < cutMap S rho hn (i + 1),
-      (simTrace S rho hn).AcceptAt r.node k B ∧
+      (simTrace S rho hn).KeptAt r.node k B ∧
       (simTrace S rho hn).time k = r.time := by
   obtain ⟨j, hj, he⟩ := List.getElem_of_mem hr
-  have hk : (allCuts S rho hn)[cutMap S rho hn i + j]? = some r := by
+  have hk' : (allCuts S rho hn)[cutMap S rho hn i + j]? = some r := by
     rw [allCuts_getElem?_add S rho hn i j hi hj, List.getElem?_eq_getElem hj, he]
-  refine ⟨cutMap S rho hn i + j, ?_, acceptAt_of_allCuts S rho hn hk hb⟩
+  refine ⟨cutMap S rho hn i + j, ?_, keptAt_of_allCuts S rho hn hk' hb hk⟩
   rw [cutMap_succ]
   omega
 
-/-- The processing phase of an actual delivery queues only wrappers for acceptances in
+/-- The processing phase of an actual delivery queues only wrappers for admissions to `K` in
 that delivery, at its actual time. The event-boundary queue is empty, not a premise. -/
 private theorem delivery_forward_acceptance_decoded (hv : rho.ExecutionValid) {i : Nat} {v : V}
     {o : Wire (Fintype.card V) S.vote} {t : Time}
@@ -509,7 +518,7 @@ private theorem delivery_forward_acceptance_decoded (hv : rho.ExecutionValid) {i
     (q : Time × List (Wire (Fintype.card V) S.vote))
     (hq : q ∈ (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).forwards) :
     ∃ B, ∃ p : Option (Wire (Fintype.card V) S.vote), ∃ k < cutMap S rho hn (i + 1),
-      (simTrace S rho hn).AcceptAt (rho.ownKey v) k B ∧
+      (simTrace S rho hn).KeptAt (rho.ownKey v) k B ∧
       (simTrace S rho hn).time k = t ∧
       q = (t, p.toList ++ [blockObj (S.params (Model.pubOf E) hn) B]) ∧
       decodeBlock (S.params (Model.pubOf E) hn) (binding := S.vote) (Model.digests rho.hash o)
@@ -520,15 +529,15 @@ private theorem delivery_forward_acceptance_decoded (hv : rho.ExecutionValid) {i
   rcases foldl_processOne_forward_origin (runProposer S rho hn) (digestOf S rho)
       (stateAt S rho hn v i).voteIO (Model.digests rho.hash o) i q _ (stateAt S rho hn v i) 0
       hq with
-    h | ⟨B, p, r, hr, hb, hn', ht', hq, hd, ho⟩
+    h | ⟨B, acc, p, r, hr, hb, hkr, hn', ht', hq, hd, ho⟩
   · rw [forwards_empty S rho hn hv v i] at h
     exact False.elim (List.not_mem_nil h)
   · simp only [self_eq_ownKey, ht] at hr hn' ht' hq
     have hr' : r ∈ eventCuts S rho hn i := by
       rw [eventCuts_deliver S rho hn i v o t he, ← stateAt_voteIO S rho hn v i]
       exact hr
-    obtain ⟨k, hk, ha, htime⟩ := acceptAt_of_eventCuts S rho hn
-      (List.getElem?_eq_some_iff.mp he).1 hr' hb
+    obtain ⟨k, hk, ha, htime⟩ := keptAt_of_eventCuts S rho hn
+      (List.getElem?_eq_some_iff.mp he).1 hr' hb hkr
     exact ⟨B, p, k, hk, hn' ▸ ha, htime.trans ht', hq, hd,
       contains_of_mem_delivered ho⟩
 
@@ -543,7 +552,7 @@ private theorem delivery_decoded_forward_acceptance (hv : rho.ExecutionValid)
     (hd : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
       some (rho.ownKey v, t, p, B)) :
     ∃ k < cutMap S rho hn (i + 1),
-      (simTrace S rho hn).AcceptAt (rho.ownKey v) k B ∧
+      (simTrace S rho hn).KeptAt (rho.ownKey v) k B ∧
       (simTrace S rho hn).time k = t := by
   obtain ⟨C, p', k, hk, ha, ht, heq, hc, hcontains⟩ :=
     delivery_forward_acceptance_decoded S rho hn hv he _ hq
@@ -568,8 +577,8 @@ private theorem delivery_decoded_forward_acceptance (hv : rho.ExecutionValid)
   exact ⟨k, hk, ha, ht.trans htime.symm⟩
 
 /-- A decoded forwarding object released by a delivery originates in an actual
-acceptance in that delivery, with the same root and timestamp. -/
-theorem delivery_released_forward_acceptance (hv : rho.ExecutionValid)
+admission to `K` in that delivery, with the same root and timestamp. -/
+theorem delivery_released_forward_kept (hv : rho.ExecutionValid)
     {i : Nat} {v : V} {receipt o : Wire (Fintype.card V) S.vote} {u t : Time}
     {p : Option (Wire (Fintype.card V) S.vote)} {B : Blk (S.params (Model.pubOf E) hn)}
     (he : rho.events[i]? = some (.deliver v receipt u))
@@ -577,7 +586,7 @@ theorem delivery_released_forward_acceptance (hv : rho.ExecutionValid)
     (hd : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
       some (rho.ownKey v, t, p, B)) :
     ∃ k < cutMap S rho hn (i + 1),
-      (simTrace S rho hn).AcceptAt (rho.ownKey v) k B ∧
+      (simTrace S rho hn).KeptAt (rho.ownKey v) k B ∧
       (simTrace S rho hn).time k = t := by
   obtain ⟨b, hb, ho⟩ := released_candidate_batch S rho (Or.inr ⟨receipt, he⟩) ho
   rw [eventBatches_eq, he] at hb

@@ -6,8 +6,8 @@ public section
 
 /-! # Forwarding decoder correspondence along a run
 
-Every engine state of a node `v` satisfies `WrappersDecoded` and `WrappersHeld`
-(`stateAt_decoded_held_of_own`), and every acceptance in the simulating trace has an actual,
+Every engine state of a node `v` satisfies `WrappersDecoded` and `WrappersKept`
+(`stateAt_decoded_kept_of_own`), and every acceptance in the simulating trace has an actual,
 exactly decoded same-event forwarding publication (`forward_publication_of_events`). The proofs
 read only the engine run; the facts that depend on the fault model enter as premises:
 
@@ -88,7 +88,7 @@ theorem scheduled_proposal_child_decodes_of_step {V : Type} [Fintype V] [Decidab
 
 /-- At a scheduled tick, the proposal duty preserves the joint invariant without assuming child
 decoding of the run: reachable proposal execution and the own-proposal premise supply it. -/
-private theorem decoded_held_scheduled_proposal_of_own {V : Type} [Fintype V] [DecidableEq V]
+private theorem decoded_kept_scheduled_proposal_of_own {V : Type} [Fintype V] [DecidableEq V]
     {E : Env V} (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E)
     (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid)
     (v : V) (i : Nat) (t : Time)
@@ -96,13 +96,13 @@ private theorem decoded_held_scheduled_proposal_of_own {V : Type} [Fintype V] [D
     (ht : t = (S.params (pubOf E) hn).toParams.slotTime s)
     (hd : WrappersDecoded (digests rho.hash)
       (shapeOf S hn (atProposal S rho v (rho.stateBefore i v) t)))
-    (hh : WrappersHeld (digests rho.hash)
+    (hh : WrappersKept (digests rho.hash)
       (shapeOf S hn (atProposal S rho v (rho.stateBefore i v) t)))
     -- Own proposals of `v` decode.
     (hown : OwnProposalsDecode S rho hn v) :
     let nd := atProposal S rho v (rho.stateBefore i v) t
     let st' := shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1
-    WrappersDecoded (digests rho.hash) st' ∧ WrappersHeld (digests rho.hash) st' := by
+    WrappersDecoded (digests rho.hash) st' ∧ WrappersKept (digests rho.hash) st' := by
   let nd := atProposal S rho v (rho.stateBefore i v) t
   have hpoll := poll_selected S rho hv v
   have hnow : (shapeOf S hn nd).now = t := atProposal_now S rho hn v _ t hpoll
@@ -142,23 +142,23 @@ private theorem decoded_held_scheduled_proposal_of_own {V : Type} [Fintype V] [D
         rw [act_propose_snd S hn nd s hs]
         simp only [propose_eq, hdp, Option.map_none, Option.toList_none]
         rfl
-      have hpre := decoded_held_propose (shapeOf S hn nd) s hd hh
+      have hpre := decoded_kept_propose (shapeOf S hn nd) s hd hh
       change WrappersDecoded (digests rho.hash)
           (shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1) ∧
-        WrappersHeld (digests rho.hash) (shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1)
+        WrappersKept (digests rho.hash) (shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1)
       simp only [Model.Run.dutyStep,
         show (protoOf (compiled (goldilocks S)) E).role (.propose s hs) = .proposer s from rfl,
         hsel, ↓reduceIte, hempty, Model.Run.signedCandidate, List.filterMap_nil,
         Model.releaseAll]
       change WrappersDecoded (digests rho.hash)
           (((protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).1.1 hn) ∧
-        WrappersHeld (digests rho.hash)
+        WrappersKept (digests rho.hash)
           (((protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).1.1 hn)
       rw [shapeOf_act_propose S hn]
       exact hpre
     | some result =>
       obtain ⟨d, p⟩ := result
-      exact decoded_held_proposal_candidate S rho hn v nd s hs hd hh hc hr
+      exact decoded_kept_proposal_candidate S rho hn v nd s hs hd hh hc hr
         (Node.mkBlock (A := goldilocksNode (S.params (pubOf E) hn))
           (digestOf S rho) (rho.ownKey v)
           (Node.acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).1.fg
@@ -172,46 +172,46 @@ private theorem decoded_held_scheduled_proposal_of_own {V : Type} [Fintype V] [D
       hsel, ↓reduceIte] using And.intro hd hh
 
 /-- Every tick of `v` preserves the joint invariant, including its own proposal. -/
-private theorem decoded_held_tick_of_own {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
+private theorem decoded_kept_tick_of_own {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid)
     (v : V) (i : Nat) (t : Time)
     (he : rho.events[i]? = some (.tick v t))
     (hd : WrappersDecoded (digests rho.hash) (stateAt S rho hn v i))
-    (hh : WrappersHeld (digests rho.hash) (stateAt S rho hn v i))
+    (hh : WrappersKept (digests rho.hash) (stateAt S rho hn v i))
     -- Own proposals of `v` decode.
     (hown : OwnProposalsDecode S rho hn v) :
     let st' := shapeOf S hn (rho.tick (rho.stateBefore i v) v t).1
-    WrappersDecoded (digests rho.hash) st' ∧ WrappersHeld (digests rho.hash) st' := by
+    WrappersDecoded (digests rho.hash) st' ∧ WrappersKept (digests rho.hash) st' := by
   have ht := (hv.in_horizon _ (List.mem_of_getElem? he)).1
   have hw := hv.tick_awake v t (List.mem_of_getElem? he)
   have hsel := poll_selected S rho hv v
   have hclock := stateAt_clock_bounds S rho hn hv v i
   rw [stateAt_eq] at hd hh hclock
-  have hp := decoded_held_atProposal S rho hn v (rho.stateBefore i v) t hd hh
+  have hp := decoded_kept_atProposal S rho hn v (rho.stateBefore i v) t hd hh
     (hclock.2 i _ le_rfl he) hsel
   have hprop :
       WrappersDecoded (digests rho.hash) (shapeOf S hn
         (rho.runDuties v (atProposal S rho v (rho.stateBefore i v) t)
           ((skeleton (pubOf E) S.vote).proposeAt t)).1) ∧
-      WrappersHeld (digests rho.hash) (shapeOf S hn
+      WrappersKept (digests rho.hash) (shapeOf S hn
         (rho.runDuties v (atProposal S rho v (rho.stateBefore i v) t)
           ((skeleton (pubOf E) S.vote).proposeAt t)).1) := by
     rcases Skeleton.proposeAt_cases (skeleton (pubOf E) S.vote) t with
       ⟨hnil, _⟩ | ⟨s, hs, hone, htime⟩
     · rw [hnil]; erw [runDuties_fst_nil]; exact hp
     · rw [hone]; erw [runDuties_fst_cons, runDuties_fst_nil]
-      exact decoded_held_scheduled_proposal_of_own S rho hn hv v i t he s hs
+      exact decoded_kept_scheduled_proposal_of_own S rho hn hv v i t he s hs
         (htime.trans (slotTime_eq S hn s).symm) hp.1 hp.2 hown
   dsimp only
   rw [tick_of_awake S rho v _ t hw]
   apply releaseAll_pres_mem S rho hn
-    (fun st => WrappersDecoded (digests rho.hash) st ∧ WrappersHeld (digests rho.hash) st)
+    (fun st => WrappersDecoded (digests rho.hash) st ∧ WrappersKept (digests rho.hash) st)
   · intro c hc st hs h
     obtain ⟨mc, _, rfl⟩ := Model.mem_gossipCandidates.mp hc
     have unsigned (m : Msg (Header Info) Body) (cs : List (Wire (Fintype.card V) S.vote)) :
         WrappersDecoded (digests rho.hash) (recordOwn st (.mk .none m cs) hs) ∧
-        WrappersHeld (digests rho.hash) (recordOwn st (.mk .none m cs) hs) := by
+        WrappersKept (digests rho.hash) (recordOwn st (.mk .none m cs) hs) := by
       refine ⟨?_, ?_⟩
       · rw [recordOwn_eq]
         split
@@ -241,24 +241,24 @@ private theorem decoded_held_tick_of_own {V : Type} [Fintype V] [DecidableEq V] 
           (runDuties_fst_append S rho v nd' _ _))
     rw [duties_eq S t ht, runDuties_fst_append, hpoll, hinit, hpoll,
       ← atProposal_eq S rho v (rho.stateBefore i v) t]
-    exact decoded_held_pollBatch _ _ (decoded_held_pollBatch _ _ hprop.1 hprop.2 _).1
-      (decoded_held_pollBatch _ _ hprop.1 hprop.2 _).2 _
+    exact decoded_kept_pollBatch _ _ (decoded_kept_pollBatch _ _ hprop.1 hprop.2 _).1
+      (decoded_kept_pollBatch _ _ hprop.1 hprop.2 _).2 _
 
 /-- Every engine state of `v` has decoded wrappers corresponding to held blocks. No decoder,
 parent-slot, payload-validity or clock premise is assumed. -/
-theorem stateAt_decoded_held_of_own {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
+theorem stateAt_decoded_kept_of_own {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid) (v : V)
     -- Own proposals of `v` decode.
     (hown : OwnProposalsDecode S rho hn v)
     (i : Nat) :
     WrappersDecoded (digests rho.hash) (stateAt S rho hn v i) ∧
-    WrappersHeld (digests rho.hash) (stateAt S rho hn v i) := by
+    WrappersKept (digests rho.hash) (stateAt S rho hn v i) := by
   induction i with
   | zero =>
     rw [stateAt_zero]
     exact ⟨wrappersDecoded_empty _ _ (fun _ => rfl) rfl,
-      wrappersHeld_empty _ _ (fun _ => rfl)⟩
+      wrappersKept_empty _ _ (fun _ => rfl)⟩
   | succ i ih =>
     cases he : rho.events[i]? with
     | none => rw [stateAt_succ_none S rho hn v he]; exact ih
@@ -269,7 +269,7 @@ theorem stateAt_decoded_held_of_own {V : Type} [Fintype V] [DecidableEq V] {E : 
           simp only [Model.Event.node] at hvn
           subst w
           rw [stateAt_tick S rho hn v he]
-          exact decoded_held_tick_of_own S rho hn hv v i t he ih.1 ih.2 hown
+          exact decoded_kept_tick_of_own S rho hn hv v i t he ih.1 ih.2 hown
         | deliver w o t =>
           simp only [Model.Event.node] at hvn
           subst w
@@ -278,13 +278,13 @@ theorem stateAt_decoded_held_of_own {V : Type} [Fintype V] [DecidableEq V] {E : 
           have hr := stateAt_fg_reachable S rho hn v i
           have ht := (stateAt_clock_bounds S rho hn hv v i).1
           rw [stateAt_eq] at ih hc hr ht
-          exact decoded_held_deliver S rho hn v _ ih.1 ih.2
+          exact decoded_kept_deliver S rho hn v _ ih.1 ih.2
             hc hr o t ht
         | restart w t =>
           simp only [Model.Event.node] at hvn
           subst w
           rw [stateAt_restart S rho hn v he]
-          have h := decoded_held_restore (stateAt S rho hn v i) t ih.1 ih.2
+          have h := decoded_kept_restore (stateAt S rho hn v i) t ih.1 ih.2
             ((stateAt_clock_bounds S rho hn hv v i).2 i _ le_rfl he)
           rwa [self_eq_ownKey S rho hn v i] at h
       · rw [state_of_other S rho hn v i ev he hvn]; exact ih
@@ -308,7 +308,7 @@ theorem delivery_acceptance_decoded_publication_of_held {V : Type} [Fintype V] [
       q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∧
       decodeForward (S.params (pubOf E) hn) (digests rho.hash q.object) q.object =
         some (rho.ownKey v, t, p, B) := by
-  have hstate := stateAt_decoded_held_of_own S rho hn hv v hown i
+  have hstate := stateAt_decoded_kept_of_own S rho hn hv v hown i
   have ht : (stateAt S rho hn v i).now = t :=
     (now_eq_lastClock S rho hn hv v i).trans (lastClock_deliver S rho hv he)
   rw [eventCuts_deliver S rho hn i v o t he] at hr
@@ -328,7 +328,7 @@ theorem delivery_acceptance_decoded_publication_of_held {V : Type} [Fintype V] [
     refine List.mem_map.mpr ⟨_, hp, ?_⟩
     simp only [ht, forwardObj]
     rw [hself]
-  have hprocessed := decoded_held_process S rho hn _ hstate.1 hstate.2
+  have hprocessed := decoded_kept_process S rho hn _ hstate.1 hstate.2
     (stateAt_wrappersCover S rho hn v i) (stateAt_fg_reachable S rho hn v i) o
     (stateAt_clock_bounds S rho hn hv v i).1
   have hd := pending_forward_decodes S rho hn _ hprocessed.1 t p B
@@ -361,13 +361,13 @@ private theorem tick_proposal_acceptance_decoded_publication_of_queued {V : Type
       decodeForward (S.params (pubOf E) hn) (digests rho.hash q.object) q.object =
         some (rho.ownKey v, t, p, B) := by
   obtain ⟨p, hp⟩ := hqueued
-  have hstate := stateAt_decoded_held_of_own S rho hn hv v hown i
+  have hstate := stateAt_decoded_kept_of_own S rho hn hv v hown i
   have hclock := (stateAt_clock_bounds S rho hn hv v i).2 i _ le_rfl he
   rw [stateAt_eq] at hstate hclock
-  have hprefix := decoded_held_atProposal S rho hn v (rho.stateBefore i v) t
+  have hprefix := decoded_kept_atProposal S rho hn v (rho.stateBefore i v) t
     hstate.1 hstate.2 hclock
     (poll_selected S rho hv v)
-  have hprop := decoded_held_scheduled_proposal_of_own S rho hn hv v i t he s hs ht
+  have hprop := decoded_kept_scheduled_proposal_of_own S rho hn hv v i t he s hs ht
     hprefix.1 hprefix.2 hown
   have hself : (shapeOf S hn (rho.dutyStep v
       (atProposal S rho v (rho.stateBefore i v) t) (.propose s hs)).1).self =

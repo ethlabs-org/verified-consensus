@@ -43,7 +43,7 @@ private theorem forwardQueueCanonical_apply {sp : AC.ACParams}
     (h : ForwardQueueCanonical st) : ForwardQueueCanonical (apply st origin r) := by
   rw [forwardQueueCanonical_iff] at h ⊢
   intro q hq
-  rcases apply_forward_origin st origin r q hq with hq | ⟨B, p, _, he⟩
+  rcases apply_forward_origin st origin r q hq with hq | ⟨B, acc, p, _, _, _, he⟩
   · exact h q hq
   · exact ⟨p, B, congrArg Prod.snd he⟩
 
@@ -645,7 +645,11 @@ private theorem apply_forwards_mono {sp : AC.ACParams}
     st.forwards ⊆ (apply st origin r).forwards := by
   have hf : ∀ cs : List (Cut (goldilocksNode sp)), ∀ s : State sp binding,
       s.forwards ⊆ (cs.foldl (fun s c => match c with
-        | .fg (.block B true) => queueAccepted s B | _ => s) s).forwards := by
+        | .fg (.block B _) =>
+            if (st.node.fg.kept B.root).isNone ∧ (r.1.fg.kept B.root).isSome then
+              queueAccepted s B
+            else s
+        | _ => s) s).forwards := by
     intro cs
     induction cs with
     | nil => exact fun _ => List.Subset.refl _
@@ -659,9 +663,10 @@ private theorem apply_forwards_mono {sp : AC.ACParams}
         | attest _ _ => exact ih s
         | attestation _ => exact ih s
         | block B b =>
-          cases b
-          · exact ih s
+          dsimp only
+          split
           · exact fun q h => ih _ (queueAccepted_forwards_mono s B h)
+          · exact ih s
   exact hf r.2 st
 
 /-- Recursive receipt calls retain every wrapper already queued in this event. -/
@@ -700,7 +705,8 @@ private theorem processOne_acceptance_pending {sp : AC.ACParams}
     (ha : .fg (.block B true) ∈ (Node.onBlock st.self st.node st.now B).2) :
     ∃ p : Option (Wire sp.n binding), (st.now, p.toList ++ [blockObj sp B]) ∈
       (tail.foldl (processOne io hs) (processOne io hs st o)).forwards := by
-  obtain ⟨p, hp⟩ := onBlock_queues_acceptance st B hcover ha
+  obtain ⟨p, hp⟩ := onBlock_queues_acceptance st B hcover
+    (node_onBlock_fresh_of_accepted st.self st.node st.now B ha)
   refine ⟨p, process_fold_forwards_mono io hs tail _ ?_⟩
   have hm : (st.now, p.toList ++ [blockObj sp B]) ∈
       (apply st none (Node.onBlock st.self st.node st.now B)).forwards := by
@@ -1027,7 +1033,8 @@ private theorem dutyStep_propose_accepted_pending {V : Type} [Fintype V] {E : En
         (blockObj _ B) (digests rho.hash (blockObj _ B)))
   rw [shapeOf_act_propose S hn, recordOwn_canonical_block S rho hn _ B hpar hroot]
   have hh := proposal_acceptance_recording_handler S rho hn v nd s hself B ha
-  obtain ⟨p, hp⟩ := onBlock_queues_acceptance _ B hc hh
+  obtain ⟨p, hp⟩ := onBlock_queues_acceptance _ B hc
+    (node_onBlock_fresh_of_accepted _ _ _ B hh)
   refine ⟨p, ?_⟩
   rw [pendingWrappers_eq, hp]
   refine List.mem_map.mpr ⟨_, List.mem_append_right _ (List.mem_singleton_self _), ?_⟩

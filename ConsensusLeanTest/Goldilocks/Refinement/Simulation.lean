@@ -349,17 +349,22 @@ theorem protocol_delivery_bound_not_strict (S : Setup) (pub : Model.Public) (hn 
   change ¬ base + pub.ΔAC < base + pub.ΔAC
   exact lt_irrefl _
 
-/-- Actual successful cuts queue a parent and child at one timestamp, with the child's
-exact parent wrapper supplied by the persistent root map. Refusal queues neither. -/
+/-- Cuts that newly write blocks into `K` queue a parent and child at one timestamp, with the
+child's exact parent wrapper supplied by the persistent root map; this holds for a block kept
+only (a `false` cut that writes `K`) as for an accepted one. A cut that admits nothing queues
+nothing. -/
 theorem acceptance_publication_order {sp : AC.ACParams}
-    (st : State sp) (A B : Blk sp)
+    (st : State sp) (nd : NodeState (goldilocksNode sp)) (A B : Blk sp)
     (ha : A.parent = some sp.genesisRoot) (hb : B.parent = some A.root)
-    (hroot : A.root ≠ sp.genesisRoot) (hq : st.forwards = []) :
-    (apply st none (st.node, [.fg (.block A true), .fg (.block B true)])).forwards =
+    (hroot : A.root ≠ sp.genesisRoot) (hq : st.forwards = [])
+    (hA0 : st.node.fg.kept A.root = none) (hB0 : st.node.fg.kept B.root = none)
+    (hA1 : nd.fg.kept A.root = some A) (hB1 : nd.fg.kept B.root = some B) :
+    (apply st none (nd, [.fg (.block A true), .fg (.block B true)])).forwards =
       [(st.now, [blockObj sp A]),
        (st.now, [forwardObj sp st.self st.now none A, blockObj sp B])] ∧
+    (apply st none (nd, [.fg (.block A false)])).forwards = [(st.now, [blockObj sp A])] ∧
     (apply st none (st.node, [.fg (.block A false)])).forwards = [] := by
-  simp [apply, queueAccepted, ha, hb, hroot, hq, Function.update]
+  simp [apply, queueAccepted, ha, hb, hroot, hq, Function.update, hA0, hB0, hA1, hB1]
 
 /-- The installed poll drains all timestamped wrappers in order and retains their durable map. -/
 theorem publisher_poll_drain {sp : AC.ACParams}
@@ -372,27 +377,31 @@ theorem publisher_poll_drain {sp : AC.ACParams}
   change pollBatch st t = _
   cases ht : st.ticked <;> simp [pollBatch, poll, hf, ho, hh, ht] <;> rfl
 
-/-- A duplicate block is refused by the actual node handler and creates no fresh candidate. -/
+/-- A block already kept is not admitted again by the actual node handler and creates no
+fresh candidate. -/
 theorem duplicate_no_publication {sp : AC.ACParams}
     (st : State sp) (B : Blk sp)
-    (hs : st.node.fg.blocks B.root = some B) :
+    (hs : st.node.fg.kept B.root = some B) :
     (apply st none (Node.onBlock st.self st.node st.now B)).forwards = st.forwards := by
   unfold Node.onBlock
   split
   · rfl
-  · have hr : st.node.fg.onBlock B = none := by
-      unfold Store.onBlock
-      cases hp : B.parent <;> simp [hs]
-    rw [hr]
-    rfl
+  · split
+    · simp [apply, hs]
+    · rename_i fg' hfg
+      exfalso
+      obtain ⟨pr, -, hp, -⟩ := Store.onBlock_eq_some hfg
+      have := (Store.onBlock_kept_guards hfg hp).1
+      rw [hs] at this
+      cases this
 
-/-- A duplicate block is not relayed: a receipt of a block the node already holds leaves the
+/-- A duplicate block is not relayed: a receipt of a block the node already keeps leaves the
 relay queue unchanged (composition.tex §"Model": a refused receipt is not forwarded). -/
 theorem duplicate_not_relayed {sp : AC.ACParams}
     (hs : List (Blocks.Header Info × Nat))
     (st : State sp) (o : Wire sp.n) (B : Blk sp)
     (hc : canonEvent sp st.voteIO hs o = some (.block B))
-    (hheld : st.node.fg.blocks B.root = some B) :
+    (hheld : st.node.fg.kept B.root = some B) :
     (processOne st.voteIO hs st o).relayBuf = st.relayBuf := by
   rw [AsChainShape.processOne_eq]
   rw [hc]

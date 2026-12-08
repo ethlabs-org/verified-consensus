@@ -333,14 +333,14 @@ theorem held_forward_blockCall_before_at {V : Type} [Fintype V] [DecidableEq V] 
     rw [hxy] at hdecode
     have hstamp : t = u := released_forward_stamp S rho hn hv hi ho hdecode
     have hacc : ∃ k < cutMap S rho hn (i + 1),
-        (simTrace S rho hn).AcceptAt (rho.ownKey (rho.key y)) k B ∧
+        (simTrace S rho hn).KeptAt (rho.ownKey (rho.key y)) k B ∧
         (simTrace S rho hn).time k = t := by
       rcases hi with he | ⟨receipt, he⟩
-      · exact tick_released_forward_acceptance S rho hn hv he ho hdecode
-      · exact delivery_released_forward_acceptance S rho hn hv he ho hdecode
+      · exact tick_released_forward_kept S rho hn hv he ho hdecode
+      · exact delivery_released_forward_kept S rho hn hv he ho hdecode
     obtain ⟨k, _, ha, ht⟩ := hacc
     have hk : (simTrace S rho hn).time k < D := ht ▸ hstamp ▸ huD
-    exact ⟨k, before hk, ht.ge, ⟨true, hkey ▸ ha⟩, hk⟩
+    exact ⟨k, before hk, ht.ge, hkey ▸ ha.blockCallAt, hk⟩
   · obtain ⟨i, hi⟩ := hr
     have htu := received_forward_stamp_le_of_stamp_at
       S rho hn hv hi (.refl o) hx hdecode

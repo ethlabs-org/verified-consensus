@@ -91,7 +91,7 @@ private theorem kept_block_cases
   have hs := Trace.upTo_state tr y hb
   have hp := h.upTo ht
   rw [← hs] at hX
-  rcases Compose.kept_cases hp hy hX with hg | ⟨k, _, acc, hk, hnew⟩
+  rcases Compose.kept_cases hp hy hX with hg | ⟨k, _, acc, hk, hnew, -⟩
   · exact Or.inl hg
   · obtain ⟨hr, hpr, hng⟩ := Compose.kept_facts hp hy hk hnew
     exact Or.inr ⟨RunTrace.upTo_occurs ⟨y, k, acc, hk⟩, hr, hpr, hng⟩

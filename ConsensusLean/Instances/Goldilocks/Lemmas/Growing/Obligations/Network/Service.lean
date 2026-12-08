@@ -7,6 +7,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.NonfinalSupp
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Core
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SentForward
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Forward.Kept
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Deadline
 import ConsensusLean.Lemmas.Tactic.Linarith
 
@@ -249,12 +250,30 @@ theorem held_forward_accepted_before_at (hn : 1 ≤ Fintype.card V) (hv : rho.Ex
       (hu.trans_lt (huD.trans_le (by rwa [simTraceAt_eq] at hj)))
   have hkey : rho.ownKey (rho.key y) = y := rho.key.symm_apply_apply _
   rcases hsource with hs | hr
-  · obtain ⟨i, hi, ho⟩ := hs
-    obtain ⟨hstamp, k, hk, ha, ht⟩ := sent_forward_accepted S rho hn hv hi ho hdecode
+  · -- `y`'s own release: `y` admitted `B` to `K`, and `B` is above its finalized block.
+    obtain ⟨i, hi, ho⟩ := hs
+    obtain ⟨hstamp, k, hk, ha, ht⟩ := sent_forward_kept S rho hn hv hi ho hdecode
     have hcut : cutMap S rho hn (i + 1) ≤ j := by
       rcases hi with he | ⟨receipt, he⟩ <;> exact event_before he rfl
-    rw [simTraceAt_eq]
-    exact ⟨k, (hk.trans_le hcut).le, ha, ht ▸ hstamp ▸ huD⟩
+    have hkj : k < j := hk.trans_le hcut
+    have hrun := simTraceAt_goldilocksRun S rho hn hv
+    have ht₀ : 0 ≤ t₀ := (hrun.time_nonneg k).trans (hj₀ k hkj)
+    have hyt₀ : y ∈ honestKeysAt S rho t₀ := by
+      rw [mem_honestKeysAt_iff]
+      exact fun hf => hy (rho.faultyAt_mono (min_le_left _ _) hf)
+    obtain ⟨acc, hc, hpost⟩ := (RunTrace.keptAt_iff _ _ _ _).mp ha
+    have hBk : B ∈ ((simTraceAt S rho hn).state y (k + 1)).fg.keptSet := by
+      change ((simTraceAt S rho hn).state y (k + 1)).fg.kept B.root = some B
+      rw [simTraceAt_eq, (simTrace S rho hn).state_succ_of_call hc]
+      exact hpost
+    have hT := Simulation.tree_of_kept_below_F hrun hnc ht₀ hj₀ hyt₀ (by omega) hBk hF
+    rw [← Trace.upTo_state _ _ (fun m hm => hj₀ m (by omega))] at hT
+    rcases Compose.tree_cases (hrun.upTo ht₀).toLocalRun hyt₀ hT with hgen | ⟨k', hk', ha'⟩
+    · exact absurd (hgen ▸ rfl) (decodeBlock_wire (decodeForward_child hdecode).1).2.1
+    · refine ⟨k', by omega, ((RunTrace.upTo_acceptAt _).mp ha').2, ?_⟩
+      have hle := hrun.time_mono (show k' ≤ k by omega)
+      rw [simTraceAt_eq] at hle ⊢
+      exact hle.trans_lt (ht ▸ hstamp ▸ huD)
   · obtain ⟨i, hi⟩ := hr
     obtain ⟨k, hk, ha, _, ht⟩ := received_forward_accepted_before_of_released_at S rho hn hv hnc
       hi hj₀ hy rfl hx hrel hdecode (event_before hi rfl)

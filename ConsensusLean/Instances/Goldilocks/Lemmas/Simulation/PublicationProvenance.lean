@@ -109,11 +109,16 @@ private theorem tick_forward_acceptance_wire (hv : rho.ExecutionValid) {i : Nat}
     (he : rho.events[i]? = some (.tick v u)) (ho : o ∈ rho.releasesAt i)
     (hd : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
       some (rho.ownKey v, t, p, B)) :
-    ∃ C, ∃ parent : Option (Wire (Fintype.card V) S.vote),
-      .fg (.block C true) ∈ (exec (runProposer S rho hn) (digestOf S rho)
+    ∃ C acc, ∃ parent : Option (Wire (Fintype.card V) S.vote),
+      .fg (.block C acc) ∈ (exec (runProposer S rho hn) (digestOf S rho)
         (rho.ownKey v) (stateAt S rho hn v i).node u
         (.tick (encodeTxs (Model.mempool rho.inbox v u)) (S.sign (Model.pubOf E)
           (rho.ownKey v) u))).2 ∧
+      ((stateAt S rho hn v i).node.fg.kept C.root).isNone ∧
+      ((exec (runProposer S rho hn) (digestOf S rho)
+        (rho.ownKey v) (stateAt S rho hn v i).node u
+        (.tick (encodeTxs (Model.mempool rho.inbox v u)) (S.sign (Model.pubOf E)
+          (rho.ownKey v) u))).1.fg.kept C.root).isSome ∧
       (t, p.toList ++ [blockObj (S.params (Model.pubOf E) hn) B]) =
         (u, parent.toList ++ [blockObj (S.params (Model.pubOf E) hn) C]) ∧
       (S.params (Model.pubOf E) hn).toParams.IsPublic u := by
@@ -138,28 +143,30 @@ private theorem tick_forward_acceptance_wire (hv : rho.ExecutionValid) {i : Nat}
   rcases proposal_duty_forward_origin S rho hn v _ s hs
       (selValid_proposer S rho hn hv.selValid s) hself
       (by rw [hnow, htime]; exact slotOf_slotTime _ s) (hnow.trans htime) _ hq with
-    hq | ⟨C, parent, hc, hq⟩
+    hq | ⟨C, acc, parent, hc, h0, h1, hq⟩
   · rw [atProposal_forwards_nil S rho hn hv] at hq
     exact False.elim (List.not_mem_nil hq)
-  · rw [hnow] at hc hq
-    rw [atProposal_mempool] at hc
+  · rw [hnow] at hc hq h1
+    rw [atProposal_mempool] at hc h1
     have hnode : (shapeOf S hn (atProposal S rho v (rho.stateBefore i v) u)).node =
         (Node.acCall (rho.ownKey v) (stateAt S rho hn v i).node u .tick).1 := by
       rw [atProposal_node S rho hn v _ u
         (by simpa only [stateAt_eq] using fgDue_eq_false S rho hn v i) hsel,
         nodeTick_node_public _ hpub, ← stateAt_eq S rho hn v i]
       exact congrArg (fun k => (Node.acCall k _ u .tick).1) (self_eq_ownKey S rho hn v i)
-    rw [hnode] at hc
-    refine ⟨C, parent, ?_, hq, hpub⟩
-    change _ ∈ (Node.onTick _ _ _ _ _ _ _).2
-    rw [onTick_cuts (sp := S.params (Model.pubOf E) hn)]
-    exact List.mem_append_left _ (List.mem_append_right _ hc)
+    rw [hnode] at hc h0 h1
+    refine ⟨C, acc, parent, ?_, h0, ?_, hq, hpub⟩
+    · change _ ∈ (Node.onTick _ _ _ _ _ _ _).2
+      rw [onTick_cuts (sp := S.params (Model.pubOf E) hn)]
+      exact List.mem_append_left _ (List.mem_append_right _ hc)
+    · rw [Compose.tick_exec_fg (A := goldilocksNode (S.params (Model.pubOf E) hn))]
+      exact h1
 
 private theorem tick_accepted_root {sp : AC.ACParams}
     (proposer : Nat → Fin sp.n) (dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n))
     (self : Fin sp.n) (st : NodeState (goldilocksNode sp)) (t : Time) (x : Nat) {fgDue : Bool}
-    {B : Blk sp}
-    (hm : .fg (.block B true) ∈ (exec proposer dg self st t (.tick x fgDue)).2) :
+    {B : Blk sp} {acc : Bool}
+    (hm : .fg (.block B acc) ∈ (exec proposer dg self st t (.tick x fgDue)).2) :
     B.RootOk dg ∧ B.parent ≠ none := by
   obtain ⟨k, hk⟩ := List.mem_iff_getElem?.mp hm
   have hf := Compose.tick_block_cut_fields (A := goldilocksNode sp) proposer dg self
@@ -186,18 +193,18 @@ private theorem decoded_block_root {o : Wire (Fintype.card V) S.vote}
   erw [dgOf_eq, ← hroot]
   simp only [headerOf_eq, hr]
 
-/-- A forwarding release during a tick identifies an actual successful proposal cut,
-including the digest-backed root rather than just the serialized block fields. -/
-theorem tick_released_forward_acceptance (hv : rho.ExecutionValid) {i : Nat} {v : V}
+/-- A forwarding release during a tick identifies an actual proposal cut that admits the block
+to `K`, including the digest-backed root rather than just the serialized block fields. -/
+theorem tick_released_forward_kept (hv : rho.ExecutionValid) {i : Nat} {v : V}
     {u t : Time} {o : Wire (Fintype.card V) S.vote} {p : Option (Wire (Fintype.card V) S.vote)}
     {B : Blk (S.params (Model.pubOf E) hn)}
     (he : rho.events[i]? = some (.tick v u)) (ho : o ∈ rho.releasesAt i)
     (hd : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
       some (rho.ownKey v, t, p, B)) :
     ∃ k < cutMap S rho hn (i + 1),
-      (simTrace S rho hn).AcceptAt (rho.ownKey v) k B ∧
+      (simTrace S rho hn).KeptAt (rho.ownKey v) k B ∧
       (simTrace S rho hn).time k = t := by
-  obtain ⟨C, parent, hc, hq, hpub⟩ := tick_forward_acceptance_wire S rho hn hv he ho hd
+  obtain ⟨C, acc, parent, hc, h0, h1, hq, hpub⟩ := tick_forward_acceptance_wire S rho hn hv he ho hd
   have ht : t = u := congrArg Prod.fst hq
   have hw : blockObj (S.params (Model.pubOf E) hn) (binding := S.vote) B = blockObj _ C := by
     have hlast := congrArg List.getLast? (congrArg Prod.snd hq)
@@ -210,26 +217,17 @@ theorem tick_released_forward_acceptance (hv : rho.ExecutionValid) {i : Nat} {v 
   obtain ⟨hrC, hpC⟩ := tick_accepted_root _ _ _ _ _ _ hc
   have hBC := Simulation.blockObj_fields S rho hn hpB hpC hrB hrC hw
   subst C
-  obtain ⟨m, hm, hcm⟩ := List.getElem_of_mem hc
-  have hm' : m < (groupRecs (runProposer S rho hn) (digestOf S rho) (rho.ownKey v)
-      (stateAt S rho hn v i).node u (Nat.pair i 0)
-      (.tick (encodeTxs (Model.mempool rho.inbox v u)) (S.sign (Model.pubOf E)
-        (rho.ownKey v) u))).length := by
-    rw [length_groupRecs]; exact hm
-  have hf := getElem_groupRecs (runProposer S rho hn) (digestOf S rho) (rho.ownKey v)
-    (stateAt S rho hn v i).node u (Nat.pair i 0)
+  obtain ⟨r, hr, acc', hl, hk, hn', ht'⟩ := groupRecs_kept_entry
+    (sp := S.params (Model.pubOf E) hn) (runProposer S rho hn)
+    (digestOf S rho) (rho.ownKey v) (stateAt S rho hn v i).node u (Nat.pair i 0)
     (.tick (encodeTxs (Model.mempool rho.inbox v u)) (S.sign (Model.pubOf E)
-      (rho.ownKey v) u)) m hm'
-  have hmrec := List.mem_append_left (tickTail S rho hn v i u) (List.getElem_mem hm')
-  have hr := (congrArg (fun rs =>
-    (groupRecs (runProposer S rho hn) (digestOf S rho) (rho.ownKey v)
-      (stateAt S rho hn v i).node u (Nat.pair i 0)
-      (.tick (encodeTxs (Model.mempool rho.inbox v u)) (S.sign (Model.pubOf E)
-        (rho.ownKey v) u)))[m]'hm' ∈ rs)
+      (rho.ownKey v) u)) hc (Option.isNone_iff_eq_none.mp h0) h1
+  have hmrec := List.mem_append_left (tickTail S rho hn v i u) hr
+  have hr' := (congrArg (fun rs => r ∈ rs)
     (eventCuts_tick_public S rho hn i v u he hpub)).mpr hmrec
-  obtain ⟨k, hk, ha, htime⟩ := acceptAt_of_eventCuts S rho hn
-    (List.getElem?_eq_some_iff.mp he).1 hr (hf.2.2.2.2.trans hcm)
-  exact ⟨k, hk, hf.1 ▸ ha, htime.trans (hf.2.1.trans ht.symm)⟩
+  obtain ⟨k, hk', ha, htime⟩ := keptAt_of_eventCuts S rho hn
+    (List.getElem?_eq_some_iff.mp he).1 hr' hl hk
+  exact ⟨k, hk', hn' ▸ ha, htime.trans (ht'.trans ht.symm)⟩
 
 omit [DecidableEq V] in
 /-- A nested forwarding parse uses the same digest-backed roots whether decoded
