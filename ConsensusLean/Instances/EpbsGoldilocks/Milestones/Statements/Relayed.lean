@@ -3,16 +3,17 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
 
 /-! # The availability facts the service rows use
 
-The G4(a) rows use only three parts of `Admissible`: sample soundness, persistence of
-availability (`ServiceR`'s second clause) and the receipt deadline (its third clause). A payload
-stamp is an envelope receipt. Each honest stamp becomes availability, which persists and then
-forces another honest node's stamp. `Relayed` names these three parts, so the rows need neither
+The G4(a) proofs use three availability facts, each of which holds on every valid run
+(`relayed_of_valid`): sample soundness, persistence of availability (`ServiceR`'s second
+clause) and the receipt deadline (its third clause). A payload stamp is an envelope receipt.
+Each honest stamp becomes availability, which persists and then forces another honest node's
+stamp. `Relayed` names these three parts, so the rows need neither
 the HEAD and PTC oracles nor honest release.
 
 Availability read off honest stamps, `availFromSamples`, satisfies sample soundness and
 persistence by construction. Hence some predicate satisfies all three parts exactly when
 `availFromSamples` meets the receipt deadline (`SampleRelay`), which holds on every valid run
-since honest nodes relay every envelope they accept (`relayed_of_valid`).
+because receiving an envelope stamps its payload immediately.
 -/
 
 @[expose] public section

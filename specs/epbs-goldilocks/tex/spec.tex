@@ -18,7 +18,7 @@ A valid envelope is signed by the named builder for exactly the slot and root
 of $B$; its contents hash to the digest in the bid. Missing dependencies defer
 resolution. A payload is available to a node once it has received a binding envelope carrying
 it; envelopes are delivered like blocks. Receipt stamps the envelope's slot, root and data at the
-receipt time; an unsigned observation message is not authentic and its receipt changes nothing.
+receipt time; an observation message is not authentic and its receipt changes nothing.
 Genesis has no payload. An honest node never holds an envelope for the genesis root.
 Whenever its walk resolves the genesis split, it selects EMPTY, never FULL.
 
@@ -172,7 +172,8 @@ queued the release, even for intermediate objects and after a previous release.
 Genesis is not a bid candidate. A restart preserves the history.
 Upon successful release of an envelope that binds the exact accepted block,
 the builder processes its own envelope like a received one (also for self-build), which
-stamps the payload; no other validator gets a stamp without receiving the envelope itself.
+stamps the payload; no other validator gets a stamp without itself receiving an envelope with that slot, root and
+data.
 Only the builder named in the bid signs the envelope. Nodes decode only held envelopes;
 injective encoding binds the contents but provides no secrecy. The available-chain
 proposal returns an evidence-free header. A valid consensus beacon has a bid for

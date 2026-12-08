@@ -78,11 +78,10 @@ def PtcHonestMajority (r : (epbsSystem ep V).Run) (s : Nat) : Prop :=
     ∃ a : PtcVote (Fintype.card V), a.slot = s ∧ a.signer = k ∧ ∃ o,
       r.2.releases (r.2.key k) o t ∧ o.msg = .data (.ac (.ptc a)) ∧ Wire.authentic o (.ptc a)).card
 
-/-- G1: prompt reveal needs no successor block. FG finality is not asserted. It keeps
-`Admissible`: it needs `ServiceR`'s first clause (honest release implies availability). -/
-def WaitingRevealCanonicalFull : Prop := ∀ (r : (epbsSystem ep V).Run) avail,
+/-- G1: prompt reveal needs no successor block. FG finality is not asserted. -/
+def WaitingRevealCanonicalFull : Prop := ∀ (r : (epbsSystem ep V).Run),
   (epbsSystem ep V).Valid r →
-  ¬ (epbsSystem ep V).Excuse r → Admissible ep r avail → ∀ candidate, WireProposal ep r candidate →
+  ¬ (epbsSystem ep V).Excuse r → ∀ candidate, WireProposal ep r candidate →
   let Δ := r.1.ΔAC
   let s := candidate.slot
   let bid := candidate.acPayload.bid

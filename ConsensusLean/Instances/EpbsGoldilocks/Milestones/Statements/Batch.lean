@@ -12,11 +12,11 @@ namespace Consensus.EpbsGoldilocks.Batch
 
 variable {V : Type} [Fintype V] [DecidableEq V] (ep : EpbsParams)
 
-/-- Common G4(b) quantifiers: every valid excuse-free execution and admissible availability
-predicate, every actual proposal, with its proposer ready at that slot's start. -/
+/-- Common G4(b) quantifiers: every valid excuse-free execution, every actual proposal, with its
+proposer ready at that slot's start. -/
 def ForProposal (claim : (epbsSystem ep V).Run → Beacon (Fintype.card V) → Prop) : Prop :=
-  ∀ r avail, (epbsSystem ep V).Valid r → ¬ (epbsSystem ep V).Excuse r →
-    Admissible ep r avail → ∀ i b, Proposed ep r i b →
+  ∀ r, (epbsSystem ep V).Valid r → ¬ (epbsSystem ep V).Excuse r →
+    ∀ i b, Proposed ep r i b →
     ReadyRead ep r (r.2.key b.proposer) (4 * r.1.ΔAC * b.slot) → claim r b
 
 /-- Regular beacon inclusion is at the exact six-delay read, with no restriction on the

@@ -113,7 +113,8 @@ def SampleSound (r : (epbsSystem ep V).Run) (avail : PayloadId → Time → Prop
   ∀ v i, i ≤ r.2.events.length → r.2.point.HonestAt v (r.2.cutTime i) →
     ∀ b τ, (b, τ) ∈ Reads.samples (Reads.atCut r v i).node.ac → avail b τ
 
-/-- External availability satisfies both tally oracles, service and sample soundness. -/
+/-- Legacy run filter, assumed by no headline statement: external availability satisfying both
+tally oracles, service and stamp soundness. -/
 def Admissible (ep : EpbsParams) (r : (epbsSystem ep V).Run)
     (avail : PayloadId → Time → Prop) : Prop :=
   PtcOracle r avail ∧ HeadOracle r avail ∧ ServiceR r avail ∧ SampleSound r avail

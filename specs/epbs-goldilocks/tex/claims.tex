@@ -34,7 +34,7 @@ admission at $\tau$ by a then-honest validator, a then-honest reader at a call
 event through $z$ that reaches its deadline needs an event strictly before its
 deadline processing the object. Each event's deadline is one delay after the
 latest of $g$, $\tau$ and the reader's last restart through that event. A networked
-AC message may already be held; unsigned local observations are not networked.
+AC message may already be held; observations are not networked.
 A block accepted or directly proposed must be accepted if it extends the reader's
 pre-event finalized block in honest history. A signature must be processed as an
 attestation or carried by an accepted block, with positive FG delay instead of AC
@@ -94,8 +94,8 @@ need not execute a local duty. G3 tests uniqueness against those same signed pro
 
 \paragraph{Payload availability.}
 A payload is available to a node once it has received a binding envelope carrying it;
-envelopes are delivered like blocks. Receipt stamps the envelope's slot, root and data at the
-receipt time, and the stamp persists. An unsigned observation message is not authentic and its
+envelopes are delivered like blocks. Receipt stamps the envelope's slot, root and data at its
+first receipt time, and the stamp persists. An observation message is not authentic and its
 receipt changes nothing. Honest nodes relay every envelope they admit, and the honest builder
 processes its own envelope on release like a received one. Tick precedes same-time receipts;
 an inherited FULL requires the payload to have been received strictly before timeout. Origin
