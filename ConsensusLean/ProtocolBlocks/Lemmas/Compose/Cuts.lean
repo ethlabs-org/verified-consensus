@@ -123,7 +123,7 @@ private theorem onBlock_chain (st : NodeState A) (t : Time) (B : A.Blk) :
   · exact .nil _
   · split
     · rename_i h
-      exact chain_single self ⟨h, rfl⟩
+      exact chain_single self ⟨Nat.le_of_not_lt hf, h, rfl⟩
     · rename_i fg' h
       exact .cons (st₁ := { st with fg := fg' }) ⟨Nat.le_of_not_lt hf, h, rfl, rfl⟩
         (acCall_chain self _ t _)

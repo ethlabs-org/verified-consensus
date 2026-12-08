@@ -31,7 +31,11 @@ finalizes `(1, genesis)`, justifies `Bs` and enters height `3`. Labelled by kind
   the pair `(h, T_h) = (2, Bs)` is pending, not finalized, at it. G1.7's first conclusions hold
   there too (loose BJ: both kinds append the entry and enter `h + 1` with the previous height
   justified), and its second-window clause would be vacuous on `trJ`
-  (`trJ_no_window_at_justifier`). -/
+  (`trJ_no_window_at_justifier`).
+
+Gate assumption (witnessed timeout): no block here carries a timeout row at its parent state's
+height, so `Store.gated` names no root and the gate of `fg_on_block` passes trivially; the stores
+written out keep `K` equal to `Σ.T`. -/
 
 namespace Consensus.Goldilocks.Store.Test
 

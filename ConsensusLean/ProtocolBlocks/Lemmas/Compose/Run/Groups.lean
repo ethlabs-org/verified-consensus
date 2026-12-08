@@ -62,7 +62,7 @@ private theorem cutStep_unique {y : Fin P.n} {t : Time} {st st₁ st₂ : NodeSt
         obtain ⟨-, e₂, h₂, h₂'⟩ := h₂
         have := Option.some.inj (e₁.symm.trans e₂)
         simp_all
-      | false => exact h₁.2.trans h₂.2.symm
+      | false => exact h₁.2.2.trans h₂.2.2.symm
     | attestation a =>
       obtain ⟨e₁, h₁, h₁'⟩ := h₁
       obtain ⟨e₂, h₂, h₂'⟩ := h₂

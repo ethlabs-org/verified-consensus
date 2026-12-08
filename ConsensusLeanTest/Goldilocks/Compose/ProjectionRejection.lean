@@ -24,7 +24,10 @@ digest `dgP`:
 * `acProjection_needs_payload`: all of these hold, and the AC projection is not an `ACLocalRun`,
   because that call breaks the frame law's input contract (`validPayload`). So requirement 5
   cannot be dropped from `ACProjection`;
-* `payloadAC_not_reqPayload`: requirement 5 is what fails (by `Compose.ac_projection`). -/
+* `payloadAC_not_reqPayload`: requirement 5 is what fails (by `Compose.ac_projection`).
+
+Gate assumption (witnessed timeout): the own block carries no attestation, so `Store.gated`
+names no root for it and the gate of its `fg_on_block` passes trivially. -/
 
 namespace Consensus.Goldilocks.Compose.Test.ProjectionRejection
 

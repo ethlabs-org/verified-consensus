@@ -320,7 +320,7 @@ private theorem ac_of_fg {ini} (hrun : GoldilocksRun proposer dg H tr ini)
   cases ℓ with
   | block B acc =>
     cases acc
-    · rw [hlaw.2]
+    · rw [hlaw.2.2]
     · exact hlaw.2.2.1
   | attestation a => exact hlaw.2.1
   | attest C s =>
@@ -418,7 +418,7 @@ private theorem tree_succ {ini} (hrun : GoldilocksRun proposer dg H tr ini)
       cases ℓ with
       | block B acc =>
         cases acc
-        · rw [hlaw.2]
+        · rw [hlaw.2.2]
           exact fun X hX => (Store.keep_getD_tree _ B).symm ▸ hX
         · rw [(Store.tree_grows _ _ _ _ hR).1 B _ hlaw.2.1]
           exact Set.subset_insert _ _

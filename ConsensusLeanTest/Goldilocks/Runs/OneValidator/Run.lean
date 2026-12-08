@@ -269,6 +269,9 @@ theorem mid_step {t j : Nat} {c : Cut N1} (h : (tickCuts N1 dg1 t)[j]? = some c)
 theorem mid_ac {t j : Nat} {ℓ : ACLabel N1} (h : (tickCuts N1 dg1 t)[j]? = some (.ac ℓ)) :
     (tickMid N1 dg1 t (j + 1)).fg = (tickMid N1 dg1 t j).fg := (mid_step h).2.2.1
 
+/-- A cut that is no block cut keeps `FGGood`. Every block cut is excluded, accepted or not: a
+non-accepting block cut may admit its block to `K` and change `Σ.kept`, which `FGGood` pins to
+the chain; the callers show that the ticks this lemma covers have no block cut at all. -/
 theorem fgGood_cutStep {t : Time} {st st' : NodeState N1} {c : Cut N1} (h : CutStep v0 t st c st')
     (hc : ∀ B acc, c ≠ .fg (.block B acc)) {τ : Nat} (hg : FGGood st.fg τ) :
     FGGood st'.fg τ := by

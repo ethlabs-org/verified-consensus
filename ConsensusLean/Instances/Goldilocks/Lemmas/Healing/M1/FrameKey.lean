@@ -45,7 +45,7 @@ theorem hj_mono {P : Params} {A : NodeAC P} {proposer : Nat → Fin P.n}
         cases c with
         | block B ok =>
           cases ok with
-          | false => rw [h.2]; exact (Store.keep_getD_fields _ B).2.2.2.1.ge
+          | false => rw [h.2.2]; exact (Store.keep_getD_fields _ B).2.2.2.1.ge
           | true =>
             obtain ⟨pr, σ, _, _, _, _, _, he⟩ := Store.onBlock_eq_some h.2.1
             rw [he]

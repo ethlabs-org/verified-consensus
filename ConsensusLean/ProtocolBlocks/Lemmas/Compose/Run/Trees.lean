@@ -72,7 +72,7 @@ theorem tree_cases (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin P.n} (hy
             rcases hX with rfl | hX
             exacts [Or.inr ⟨i, by omega, hc⟩, old hX]
           | false =>
-            rw [hlaw.2] at hX
+            rw [hlaw.2.2] at hX
             exact old ((Store.keep_getD_tree _ B) ▸ hX)
         | attestation a =>
           rw [hlaw.1, (Store.tree_grows P _ _ _ hr).2 a] at hX
@@ -118,7 +118,7 @@ theorem kept_cases (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin P.n} (hy
             rcases hX with rfl | hX
             exacts [Or.inr ⟨i, by omega, true, hc, hnew⟩, old hX]
           | false =>
-            rw [hlaw.2] at hX
+            rw [hlaw.2.2] at hX
             change X ∈ (((tr.state y i).fg.keep B).getD (tr.state y i).fg).keptSet at hX
             cases hk : (tr.state y i).fg.keep B with
             | none => rw [hk] at hX; exact old hX

@@ -28,7 +28,11 @@ effect):
 Then it stutters. The second window is `a₁ = 0`, `c_F = 1`, `k_F = 0`: `Bx.slot + 1 = 7 =
 By.slot`, and `aX` is signed at time `6 ≤ t_6 + 6Δ`. `Coverage`'s slot bound is then
 `T.slot + D₀ + D₁ = 5 + 1 + 1 = 7`, attained: the only witness is
-`By`, of slot `7` (`trV_coverage_witness`). -/
+`By`, of slot `7` (`trV_coverage_witness`).
+
+Gate assumption (witnessed timeout): no block here carries a timeout row at its parent state's
+height, so `Store.gated` names no root and the gate of `fg_on_block` passes trivially; the stores
+written out keep `K` equal to `Σ.T`. -/
 
 namespace Consensus.Goldilocks.Store.Test
 

@@ -507,7 +507,7 @@ theorem cutStep_atts {self : Fin P.n} {t : Time} {st st' : NodeState A} {c : Cut
     · exact Or.inl h'
     · exact Or.inr (Or.inl ⟨B, rfl, h'⟩)
   | .fg (.block B false), h =>
-    rw [h.2] at ha
+    rw [h.2.2] at ha
     exact Or.inl ((Store.keep_getD_fields st.fg B).2.2.2.2.2.1 ▸ ha)
   | .fg (.attestation a'), h =>
     rw [h.1] at ha
@@ -1171,7 +1171,7 @@ theorem cutStep_ac {self : Fin P.n} {t : Time} {st st' : NodeState A} {c : Cut A
   match c, h with
   | .ac ℓ, h => exact ⟨fun _ h' => (by cases h'), fun ℓ' h' => by cases h'; exact h.2.1⟩
   | .fg (.block B true), h => exact ⟨fun _ _ => h.2.2.1, fun _ h' => by cases h'⟩
-  | .fg (.block B false), h => exact ⟨fun _ _ => by rw [h.2], fun _ h' => by cases h'⟩
+  | .fg (.block B false), h => exact ⟨fun _ _ => by rw [h.2.2], fun _ h' => by cases h'⟩
   | .fg (.attestation a), h => exact ⟨fun _ _ => h.2.1, fun _ h' => by cases h'⟩
   | .fg (.attest C none), h => exact ⟨fun _ _ => by rw [h.2], fun _ h' => by cases h'⟩
   | .fg (.attest C (some a)), h => exact ⟨fun _ _ => h.2.2, fun _ h' => by cases h'⟩

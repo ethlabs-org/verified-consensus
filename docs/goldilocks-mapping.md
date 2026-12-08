@@ -348,7 +348,7 @@ The run-level composition (C1.1, Service, Healing, Regimes) is over `Spec/Run`, 
 | A0.6, A0.9 | CLAIMS A0.6, A0.9 (consequences); C0.1 at the AC; C0.5 (c) | stronger than assuming requirements 1–3 and 5: tips are nested from `ReqOutputs` alone; the proposal parent and every duty head are held and extend `Φ.F` from `ReqHeads` alone; the source is held and extends `Φ.F` from `ReqSource` alone | Compose/AnyAC | `Consensus.Goldilocks.Compose.TipsNested`, `Consensus.Goldilocks.Compose.ProposalParentHeld`, `Consensus.Goldilocks.Compose.SourceHeld`, `Consensus.Goldilocks.Compose.DutyHeadsHeld`, `Consensus.Goldilocks.Compose.InterfaceStatements`, `Consensus.Goldilocks.Compose.ComposeInterfaceStatements` |
 | C0.1 | CLAIMS C0.1 | three tips on one chain at the node: `TipsNested` (Compose/Interface) at the node's reachable AC states (`ACStatesReachable`) inside the accepted tree (`Store.AcceptedTree`); no separate statement | Compose/AnyAC | `Consensus.Goldilocks.Compose.TipsNested`, `Consensus.Goldilocks.Compose.ACStatesReachable` |
 | C0.2 | CLAIMS C0.2 (both halves) | finalized monotone along reachable configurations, across restarts; a restart keeps `Σ` and `Λ` | Compose/AnyAC | `Consensus.Goldilocks.Compose.FinalizedMonotone`, `Consensus.Goldilocks.Compose.RestartKeepsFG` |
-| C0.3 | CLAIMS C0.3 | honest blocks are accepted (with `NoColl` on the tree with the block) | Compose/AnyAC | `Consensus.Goldilocks.Compose.NoCollOn`, `Consensus.Goldilocks.Compose.HonestBlockAccepted` |
+| C0.3 | CLAIMS C0.3 | honest blocks are accepted (with `NoColl` on the dependency store `K` with the block) | Compose/AnyAC | `Consensus.Goldilocks.Compose.NoCollOn`, `Consensus.Goldilocks.Compose.HonestBlockAccepted` |
 | C0.4 | CLAIMS C0.4 | the shape of a tick's cuts | Compose/AnyAC | `Consensus.Goldilocks.Compose.ProposalCuts`, `Consensus.Goldilocks.Compose.UpdateCuts`, `Consensus.Goldilocks.Compose.TickShape`, `Consensus.Goldilocks.Compose.TickOrder` |
 | C0.5 (b) | CLAIMS C0.5 (b) | the AC sees only blocks the FG accepted: an `ac_on_block(B)` cut comes right after the FG cut accepting `B`, `B` is not of a future slot, its root is new, its full parent is held, it extends `Σ.F` and `state_transition` passes from the parent's state | Compose/AnyAC | `Consensus.Goldilocks.Compose.ACSeesAcceptedBlocks` |
 | C0.5 | CLAIMS C0.5 (a), (b), (c) | every handler's cuts obey the cut law; the AC's states are reachable AC states inside the accepted tree; the FG's states are reachable; the record is a client run; the sources are held; attestations signed only in ticks | Compose/AnyAC | `Consensus.Goldilocks.Compose.ExecIsCutChain`, `Consensus.Goldilocks.Compose.ACStatesReachable`, `Consensus.Goldilocks.Compose.FGStatesReachable`, `Consensus.Goldilocks.Compose.RecordIsClientRun`, `Consensus.Goldilocks.Compose.SourcesHeld`, `Consensus.Goldilocks.Compose.SignedOnlyInTicks` |
@@ -377,8 +377,9 @@ Modelling choices:
   receives nothing. Signatures are not modelled at the node: unforgeability is a run condition.
 - **C0.3** is stated on the intermediate states of the tick (`tickStep … .acTick`, then `acProposal`) and the
   block `mkBlock` makes, with the hypotheses an actual tick step (`Node.Step … .tick`), `Proposes`, genesis's root
-  its digest, and `NoCollOn` on the tree with the block for the root-newness clause (and the acceptance, which
-  needs it). Its well-formedness clause for the block's attestations (the assertion of `state_transition`)
+  its digest, and `NoCollOn` on the dependency store `K` (which contains the tree) with the block for the
+  root-newness clause and the acceptance (`fg_on_block` refuses a block whose root is kept; `docs/decisions.md`
+  §"Protocol rules"). Its well-formedness clause for the block's attestations (the assertion of `state_transition`)
   covers the node's own attestations, which need an FG client fact: `create_attestation` yields well-formed
   attestations at entry states with the chain invariants, proved as `Consensus.Goldilocks.Compose.createAtt_wellFormed`.
 - **C0.4** is the shape of a tick's cuts (`TickShape`); the restart/tick/deliveries order is `Node.Step` itself

@@ -17,7 +17,11 @@ its FG side:
   which justifies the entry of height `q − 1` and finalizes that of `q − 2` (the rows of a height
   carry the finality pair of the previous one). Height `1` is genesis's.
 * **Chain states** (`cs`): explicit, and `cs_trans`: the state transition of each block of the
-  chain on its parent's state. -/
+  chain on its parent's state.
+
+Gate assumption (witnessed timeout): no block here carries a timeout row at its parent state's
+height, so `Store.gated` names no root and the gate of `fg_on_block` passes trivially; the stores
+written out keep `K` equal to `Σ.T`. -/
 
 namespace Consensus.Goldilocks.Witness.TwoRun
 

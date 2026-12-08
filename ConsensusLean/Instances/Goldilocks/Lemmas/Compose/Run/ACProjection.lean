@@ -58,7 +58,7 @@ private theorem frame_flat (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin 
             | false =>
               left
               change (tr.post b).fg.toFrame = _
-              rw [hlaw.2]
+              rw [hlaw.2.2]
               exact (Store.toFrame_keep_getD _ B).trans heq
           | attestation a =>
             left

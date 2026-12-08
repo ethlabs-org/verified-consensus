@@ -54,7 +54,7 @@ private theorem step_fg {t : Time} {st st' : NodeState A} {c : Cut A}
         rw [(Store.tree_grows P _ _ _ hr).1 B _ hb]
         exact Set.subset_insert _ _
       | false =>
-        obtain ⟨hon, rfl⟩ := h
+        obtain ⟨-, hon, rfl⟩ := h
         obtain ⟨hb, hF, -⟩ := Store.keep_getD_fields st.fg B
         have ht : ((st.fg.keep B).getD st.fg).tree = st.fg.tree := Store.tree_congr hb
         refine ⟨hr.keep_getD hon, ht ▸ subset_rfl, ?_⟩
@@ -497,7 +497,7 @@ private theorem step_tree {t : Time} {st st' : NodeState A} {c : Cut A}
         · exact Or.inr hs
         · exact Or.inl hX
       | false =>
-        obtain ⟨-, rfl⟩ := h
+        obtain ⟨-, -, rfl⟩ := h
         exact Or.inl ((Store.keep_getD_tree st.fg B) ▸ hX)
     | attestation a =>
       rw [h.1, (Store.tree_grows P _ _ _ hr).2 a] at hX

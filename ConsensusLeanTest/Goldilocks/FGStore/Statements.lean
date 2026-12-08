@@ -18,7 +18,11 @@ On `Spec/FG/Store`, labelled by kind (CONTRIBUTING "Statements"):
 * (a) `relay_localRun`: an n = 2 FG trace with labelled cuts is an `FGLocalRun`, so the laws are
   exercised: validator `0` accepts its own proposal, signs in `attest` and processes its own
   attestation; validator `1` accepts the relayed proposal; the copy relayed back to validator `0`
-  is refused as a duplicate (an FG cut after the own acceptance at the same time). -/
+  is refused as a duplicate (an FG cut after the own acceptance at the same time).
+
+Gate assumption (witnessed timeout): no block here carries a timeout row at its parent state's
+height, so `Store.gated` names no root and the gate of `fg_on_block` passes trivially; the stores
+written out keep `K` equal to `Σ.T`. -/
 
 namespace Consensus.Goldilocks.Store.Test
 

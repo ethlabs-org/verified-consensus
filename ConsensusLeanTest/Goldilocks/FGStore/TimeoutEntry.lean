@@ -46,7 +46,11 @@ are those of `trJ`. Then (cut, time: label, effect):
   justifies `Bc` (`J = Bc`, `h_j = 4`) and enters height `5`; `F` stays genesis, `h_F = 1`.
 
 The good window of `Bc` is `a = 0`, `c_F = 1`, `k_F = 0`, served by `Bx` at cut `14` with the rows
-`{aC}`. -/
+`{aC}`.
+
+Gate assumption (witnessed timeout): no block here carries a timeout row at its parent state's
+height, so `Store.gated` names no root and the gate of `fg_on_block` passes trivially; the stores
+written out keep `K` equal to `Σ.T`. -/
 
 namespace Consensus.Goldilocks.Store.Test
 

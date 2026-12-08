@@ -19,7 +19,10 @@ key `1`'s batch (held back until `14`). Its tree holds nothing else of a slot `�
 walk selects a slot-`1` twin and `13 < t_1 + Δ = 15` (`twin_vote`). One vote per slot
 then puts every honest slot-`1` vote at a time `≤ 13` (`vote_time`), where the voter's tree is
 genesis and the twin's block: every honest vote of a slot `≤ 1` has the head genesis or the
-twin's block (`vote_head`). -/
+twin's block (`vote_head`).
+
+Gate assumption (witnessed timeout): the twin's block carries no attestation, so `Store.gated`
+names no root for it and the gate of its `fg_on_block` passes trivially. -/
 
 namespace Consensus.Goldilocks.Test.ProposerHold
 open AsChainShape Shape Blocks Simulation Node
@@ -205,7 +208,7 @@ theorem group_accept {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) {j : Nat}
   | true => exact ⟨j, twinBlk S, hcall, twinBlk_obj, hj13.le⟩
   | false =>
     exfalso
-    have hlaw := (rhoc_run.cutLaw y hy j _ hcall).1
+    have hlaw := (rhoc_run.cutLaw y hy j _ hcall).2.1
     have hreach := Compose.fg_reachable rhoc_run.toLocalRun hy j
     obtain ⟨-, htc, hgm, -⟩ := Store.accepted_tree _ _ _ _ hreach
     have hF := (Store.cache_invariants _ _ _ _ hreach).1

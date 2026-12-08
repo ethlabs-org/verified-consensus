@@ -13,7 +13,11 @@ FG attestations that justify and then finalize `C`. One unsigned delivery at `16
 everything, including an unsigned sample of `B`'s payload injected by the adversary. This file
 holds the parameters, the FG stores after each block, the AC facts before the node rejoins, and
 the run with its validity; `G5Rejection.Counterexample` evaluates the node and states the
-counterexample. -/
+counterexample.
+
+Gate assumption (witnessed timeout): no block here carries a timeout row at its parent state's
+height, so `Store.gated` names no root and the gate of `fg_on_block` passes trivially; the stores
+written out keep `K` equal to `Σ.T`. -/
 
 namespace Consensus.EpbsGoldilocks.G5Rejection
 

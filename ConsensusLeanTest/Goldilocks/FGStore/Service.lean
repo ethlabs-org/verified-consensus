@@ -18,7 +18,11 @@ On `Statements/FGStore/Service`, labelled by kind (CONTRIBUTING "Statements"):
 * (a) `trS_previousHeightNotJustifiedEntry_first`: on that trace the first conclusion of G1.7 holds
   with `X = Bs` (a sanity check of the reading).
 * (r) `trE_not_goodWindow`: the same run with a proposal `Be` that omits the pooled row is an
-  `FGLocalRun` (`trE_localRun`) but serves no good window (the inclusion rule P5). -/
+  `FGLocalRun` (`trE_localRun`) but serves no good window (the inclusion rule P5).
+
+Gate assumption (witnessed timeout): no block here carries a timeout row at its parent state's
+height, so `Store.gated` names no root and the gate of `fg_on_block` passes trivially; the stores
+written out keep `K` equal to `Σ.T`. -/
 
 namespace Consensus.Goldilocks.Store.Test
 

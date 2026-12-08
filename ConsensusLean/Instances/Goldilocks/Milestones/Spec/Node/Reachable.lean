@@ -95,7 +95,8 @@ def Reachable (proposer : Nat → Fin P.n)
 /-- The law of one cut at validator `self` and time `t`, from `st` to `st'`: an AC cut
 executes the AC on `𝒜` with the frame `fg_to_ac(Σ)` and changes only `𝒜`; an FG cut executes
 the FG call and changes only `Σ` (`fg_on_block`, accepted, of a block not of a future slot;
-`fg_on_attestation`), only `K` (`fg_on_block` not accepting: a `K` admission or nothing),
+`fg_on_attestation`), only `K` (`fg_on_block` not accepting, of a block not of a future slot: a
+`K` admission or nothing),
 nothing (`fg_attest` that signs nothing) or only
 `Λ` (`fg_attest` that signs). -/
 def CutStep (self : Fin P.n) (t : Time) (st : NodeState A) : Cut A → NodeState A → Prop
@@ -106,7 +107,8 @@ def CutStep (self : Fin P.n) (t : Time) (st : NodeState A) : Cut A → NodeState
       B.slot ≤ P.slotOf t ∧ st.fg.onBlock B = some st'.fg ∧ st'.ac = st.ac ∧
         st'.record = st.record
   | .fg (.block B false), st' =>
-      st.fg.onBlock B = none ∧ st' = { st with fg := (st.fg.keep B).getD st.fg }
+      B.slot ≤ P.slotOf t ∧ st.fg.onBlock B = none ∧
+        st' = { st with fg := (st.fg.keep B).getD st.fg }
   | .fg (.attestation a), st' =>
       st'.fg = st.fg.onAttestation a ∧ st'.ac = st.ac ∧ st'.record = st.record
   | .fg (.attest C none), st' => st.fg.attest st.record self C = none ∧ st' = st

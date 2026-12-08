@@ -789,7 +789,7 @@ theorem cutStep_mono {y : Fin sp.n} {t : Time} {st st' : St} {c : Cut N}
     | block B acc =>
       cases acc with
       | false =>
-        obtain ⟨-, rfl⟩ := h
+        obtain ⟨-, -, rfl⟩ := h
         exact ⟨fun _ => fun _ h => h,
           fun _ h => (Store.keep_getD_fields st.fg B).2.2.2.2.2.1.symm ▸ h⟩
       | true =>

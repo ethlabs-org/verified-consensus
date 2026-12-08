@@ -134,7 +134,7 @@ private theorem entry_succ {ini : Fin sp.n → (goldilocksNode sp).State}
         | true =>
           rw [hlaw.2.2.2]; exact hb
         | false =>
-          rw [hlaw.2]; exact hb
+          rw [hlaw.2.2]; exact hb
       | attestation a' =>
         rw [hlaw.2.2]; exact hb
       | attest C s =>

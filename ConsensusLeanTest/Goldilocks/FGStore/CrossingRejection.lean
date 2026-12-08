@@ -24,7 +24,11 @@ so the `1 ≤ r` premise is not implied by `δ_t` (at `δ_t ≥ 1` it would be).
   `Bs` leaves height `1` at slot `1`, but the bound is `0 + max 0 0 + 1 − 1 = 0`, one slot short
   (the statement's docstring: rows for an entry of slot `u` are signed from `t_u` on).
 * (a) `crossing_one_le_r`: the same instance with `r = 1` satisfies every premise, `crossing`
-  gives its conclusion (bound `1`), and its only witness is `Bs`, at slot `1`. -/
+  gives its conclusion (bound `1`), and its only witness is `Bs`, at slot `1`.
+
+Gate assumption (witnessed timeout): no block here carries a timeout row at its parent state's
+height, so `Store.gated` names no root and the gate of `fg_on_block` passes trivially; the stores
+written out keep `K` equal to `Σ.T`. -/
 
 namespace Consensus.Goldilocks.Store.Test.DeltaZero
 

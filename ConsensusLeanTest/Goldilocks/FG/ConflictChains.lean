@@ -24,7 +24,11 @@ From the initial store, `fg_on_block` accepts the three blocks of either chain i
 step lemmas are those of `Goldilocks/FG/FaultyFinalization`, stated for any parameters. The
 block digest `dg6` maps each of the six block contents to its root and every other content
 (genesis's included) to `0`: it is injective on the seven blocks (`dg6_blk`), the two first
-blocks being told apart by their input. -/
+blocks being told apart by their input.
+
+Gate assumption (witnessed timeout): no block here carries a timeout row at its parent state's
+height, so `Store.gated` names no root and the gate of `fg_on_block` passes trivially; the stores
+written out keep `K` equal to `Σ.T`. -/
 
 namespace Consensus.Goldilocks.ConflictRun
 

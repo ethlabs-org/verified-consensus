@@ -13,9 +13,9 @@ variable {P : Params} {A : NodeAC P}
 §"Premises": "no two distinct objects with one digest occur in the run"), the blocks that occur
 in it and genesis. Genesis is held by every node from `Store.init` but need not be the object of
 a block call, so `Occurs` alone could leave it out, while C0.3 (`HonestBlockAccepted`) takes
-`NoCollOn` on the tree with the own block, genesis included, for the own block's root to be new.
-Every honest tree is inside this set: `Store.onBlock` adds only the block of
-its call, and nothing removes a block. -/
+`NoCollOn` on the dependency store `K` with the own block, genesis included, for the own block's
+root to be new. Every honest tree and every honest `K` is inside this set: `Store.onBlock` and
+`Store.keep` add only the block of their call, and nothing removes a block. -/
 def NoCollRun (dg : Digest (List (FG.Att P.n)) A.Payload) (tr : RunTrace A) : Prop :=
   NoCollOn dg (insert (P.genesisBlock A.genesisPayload) {B | tr.Occurs B})
 

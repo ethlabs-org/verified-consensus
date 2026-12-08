@@ -7,7 +7,11 @@ public import ConsensusLeanTest.EpbsGoldilocks.Singleton.Run
 
 The node's FG store is the initial one until it accepts its own slot-1 block `B`
 (`onBlock_init`), and then holds genesis and `B` with genesis finalized (`Store1`). The frames
-of both, erased, hold only genesis and `B`. -/
+of both, erased, hold only genesis and `B`.
+
+Gate assumption (witnessed timeout): no block here carries a timeout row at its parent state's
+height, so `Store.gated` names no root and the gate of `fg_on_block` passes trivially; the stores
+written out keep `K` equal to `Σ.T`. -/
 
 namespace Consensus.EpbsGoldilocks.Singleton
 

@@ -60,7 +60,7 @@ theorem projAC_state (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin P.n} (
             cases ℓ with
             | block B acc =>
               cases acc
-              · rw [hlaw.2]
+              · rw [hlaw.2.2]
               · exact hlaw.2.2.1
             | attestation a => exact hlaw.2.1
             | attest C s =>

@@ -85,7 +85,7 @@ theorem fg_exec (h : Node.LocalRun proposer dg H sg tr ini) :
   | block B acc =>
     cases acc with
     | true => exact Or.inl ⟨rfl, hlaw.2.1, hlaw.2.2.2⟩
-    | false => exact Or.inr ⟨rfl, hlaw.1, by rw [hlaw.2], by rw [hlaw.2]⟩
+    | false => exact Or.inr ⟨rfl, hlaw.2.1, by rw [hlaw.2.2], by rw [hlaw.2.2]⟩
   | attestation a => exact Prod.ext hlaw.1 hlaw.2.2
   | attest C s =>
     cases s with

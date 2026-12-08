@@ -22,8 +22,8 @@ conflicting children `B`, `C` of `g`:
   `Goldilocks/Compose/Statements`'s `rootAC` with a digest `dg₂` under which genesis (slot `0`) has
   digest `5 ≠ 0 = genesisRoot` and a slot-`1` block has digest `0`: the AC meets its requirements,
   the proposer's tick at `t_1 = 1` from the initial configuration is a step, and `ac_proposal`
-  returns a proposal; the digest is collision free on the tree with the new block, yet its root `0`
-  is held (by genesis), so the conclusion fails. -/
+  returns a proposal; the digest is collision free on the dependency store `K` with the new block,
+  yet its root `0` is held (by genesis), so the conclusion fails. -/
 
 namespace Consensus.Goldilocks.Test.ThresholdRejections
 
@@ -237,7 +237,7 @@ open Compose.Test in
 /-- (r) **`HonestBlockAccepted` needs the genesis-root premise.** On `rootAC` with `dg₂`: the
 requirements hold, genesis's root is not its digest, and the conclusion of
 `HonestBlockAccepted` fails for the proposer's tick at `t_1 = 1` from the initial configuration:
-the digest is collision free on the tree with the new block, but its root `0` is held. -/
+the digest is collision free on `K` with the new block, but its root `0` is held. -/
 theorem honestBlockAccepted_needs_genesisRoot :
     rootAC.Requirements ∧ ¬ (P₁.genesisBlock rootAC.genesisPayload).RootOk dg₂ ∧
       ¬ (∀ (cfg cfg' : Node.Config rootAC) (t : Time) (x : Nat) (fgDue : Bool),
@@ -251,7 +251,7 @@ theorem honestBlockAccepted_needs_genesisRoot :
             d.head ∈ r.1.fg.tree ∧ r.1.fg.Anc r.1.fg.F d.head ∧ d.head.slot < B.slot ∧
             (∀ a ∈ B.fgPayload, a.WellFormed ∧ (r.1.fg.σ d.head.root).validAtt a) ∧
             rootAC.validPayload B ∧ B.RootOk dg₂ ∧
-            (Compose.NoCollOn dg₂ (insert B r.1.fg.tree) → r.1.fg.blocks B.root = none ∧
+            (Compose.NoCollOn dg₂ (insert B r.1.fg.keptSet) → r.1.fg.blocks B.root = none ∧
               ∃ fg', r.1.fg.onBlock B = some fg')) := by
   refine ⟨rootAC_requirements,
     fun h => by simp [Block.RootOk, dg₂, Params.genesisBlock, P₁] at h, fun h => ?_⟩

@@ -56,7 +56,7 @@ theorem lock_keep_run_view {ini : Fin sp.n → (goldilocksNode sp).State}
       | block C acc =>
         cases acc with
         | true => rw [hlaw.2.2.1]; exact hl
-        | false => rw [hlaw.2]; exact hl
+        | false => rw [hlaw.2.2]; exact hl
       | attestation a => rw [hlaw.2.1]; exact hl
       | attest C s =>
         cases s with

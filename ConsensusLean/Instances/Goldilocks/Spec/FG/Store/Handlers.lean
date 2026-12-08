@@ -12,14 +12,18 @@ fg.tex Figure "FG: handlers, finality caches and frame": `fg_on_attestation`,
 parent and the witness of every gated row (`gated`: the timeouts at the parent state's height)
 are in `K`, and its state transition succeeds, whatever `Σ.F` is; `keptσ` records its state. A
 block entering `K` also enters `Σ.T` (`onBlock`) exactly when it extends `Σ.F`: then
-`update_finality` runs and its attestations enter the pool. Otherwise the call refuses it with no
-write. `onBlock` returns the state after a `Σ.T` acceptance and `none` otherwise; `keep` the
-state after a `K` admission (the outcome when `onBlock` is `none`). `onBlock` also tests that
-the root is new to `Σ.T` and the parent is in `Σ.T`: on reachable states these follow from the
-`K` tests (`Σ.T ⊆ K`, and a block of `K` that extends `Σ.F` is in `Σ.T`).
+`update_finality` runs and its attestations enter the pool. A block `onBlock` refuses (it does
+not extend `Σ.F`, or another test fails) can still be written to `K` by `keep`, off `Σ.F`; only
+when `keep` refuses too is there no write. `onBlock` returns the state after a `Σ.T` acceptance
+and `none` otherwise; `keep` the state after a `K` admission (applied when `onBlock` is `none`).
+`onBlock` also tests that the root is new to `Σ.T` and the parent is in `Σ.T`: on reachable
+states these follow from the `K` tests (`Σ.T ⊆ K`, and a block of `K` that extends `Σ.F` is in
+`Σ.T`).
 
 Under today's chain rules a gated row names the parent chain's entry, a block of the parent's
-chain, so the gate always passes on reachable states.
+chain and so in `K`: on reachable states the gate passes for every block whose state transition
+from its kept parent succeeds (`Reachable.gate_kept`); it can name a missing root only for a
+block whose transition fails, which both handlers refuse anyway.
 
 This module holds only what the Challenge statements reach; `Store.Step` and `Reachable` are in
 `Milestones/Spec/FG/Store/Handlers` (`docs/decisions.md`

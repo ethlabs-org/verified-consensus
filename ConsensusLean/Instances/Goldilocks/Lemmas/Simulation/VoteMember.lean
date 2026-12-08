@@ -225,7 +225,7 @@ theorem emits_mayVote_of_mem_exec (proposer : Nat → Fin sp.n)
           cases f with
           | block B acc =>
             cases acc
-            · rw [hstep.2]
+            · rw [hstep.2.2]
             · rw [hstep.2.2.1]
           | attestation a => rw [hstep.2.1]
           | attest C r =>

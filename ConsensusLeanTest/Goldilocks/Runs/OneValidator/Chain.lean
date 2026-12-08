@@ -22,7 +22,11 @@ step:
   the previous slot's attestation alone.
 * **The frames** (`ChainFrame`): the frame of an FG store with the chain up to `τ` is the chain from
   the finalized root `F = Σ.F` to the tip, with viable heads from slot `jexp τ` to `τ`
-  (`fgGood_frame`). -/
+  (`fgGood_frame`).
+
+Gate assumption (witnessed timeout): no block here carries a timeout row at its parent state's
+height, so `Store.gated` names no root and the gate of `fg_on_block` passes trivially; the stores
+written out keep `K` equal to `Σ.T`. -/
 
 namespace Consensus.Goldilocks.Witness.One
 

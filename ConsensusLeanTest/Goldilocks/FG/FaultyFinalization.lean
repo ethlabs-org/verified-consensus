@@ -33,7 +33,10 @@ target vote for another root at height `1`.
 | 8, 9 | 0, 1 | `attest B₂` | sign `vote₃` (height `3`, `B₂`, finality pair `(2, B₁)`) |
 | 10 | 0 | `block B₃` accepted | `J = B₂`, `h_j = 3`, `F = B₁` |
 | 11 | 0 | `attestation equiv₃` | validator `3`'s conflicting height-`1` vote enters the pool |
--/
+
+Gate assumption (witnessed timeout): no block here carries a timeout row at its parent state's
+height, so `Store.gated` names no root and the gate of `fg_on_block` passes trivially; the stores
+written out keep `K` equal to `Σ.T`. -/
 
 namespace Consensus.Goldilocks.FaultyFinalizationWitness
 

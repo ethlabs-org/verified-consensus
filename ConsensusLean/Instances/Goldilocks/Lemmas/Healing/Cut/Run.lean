@@ -54,7 +54,7 @@ theorem fg_step (h : LocalRun proposer dg H sg tr ini) (hy : y ∈ H) (m : Nat) 
     rw [Trace.state_succ_of_call _ hc]
     have hs := h.cutLaw y hy m c hc
     rcases c with ⟨⟨B, _ | _⟩ | a | ⟨C, _ | a⟩⟩ | ℓ
-    · exact Or.inr (Or.inl ⟨B, by rw [hs.2]⟩)
+    · exact Or.inr (Or.inl ⟨B, by rw [hs.2.2]⟩)
     · exact Or.inr (Or.inr (Or.inl ⟨B, hc, hs.2.1⟩))
     · exact Or.inr (Or.inr (Or.inr ⟨a, hc, hs.1⟩))
     · exact Or.inl (by rw [hs.2])
