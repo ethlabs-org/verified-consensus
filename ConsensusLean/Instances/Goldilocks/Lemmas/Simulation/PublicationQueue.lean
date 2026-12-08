@@ -72,7 +72,7 @@ private theorem stamped_apply (t : Time) (st : State sp binding) origin r
     (h : QueueStamped t st) : QueueStamped t (apply st origin r) := by
   refine ⟨h.1, ?_⟩
   intro q hq
-  rcases apply_forward_origin st origin r q hq with hq | ⟨B, p, _, rfl⟩
+  rcases apply_forward_origin st origin r q hq with hq | ⟨B, acc, p, _, _, _, rfl⟩
   · exact h.2 q hq
   · exact h.1
 
@@ -125,7 +125,7 @@ private theorem stamped_process (t : Time) (st : State sp binding) o hs
   intro q hq
   rcases foldl_processOne_forward_origin (fun _ => st.self)
       (fun _ _ _ _ _ => 0) st.voteIO hs 0 q _ st 0 hq with
-    hq | ⟨B, p, r, _, _, _, _, he, _⟩
+    hq | ⟨B, acc, p, r, _, _, _, _, he, _⟩
   · exact h.2 q hq
   · rw [he]
     exact h.1
@@ -152,8 +152,8 @@ theorem proposal_duty_forward_origin (v : V)
     (hst : (shapeOf S hn nd).now = (S.params (Model.pubOf E) hn).toParams.slotTime s)
     (q : Time × List (Wire (Fintype.card V) S.vote))
     (hq : q ∈ (shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1).forwards) :
-    q ∈ (shapeOf S hn nd).forwards ∨ ∃ B, ∃ p : Option (Wire (Fintype.card V) S.vote),
-      .fg (.block B true) ∈ (Node.tickStep (runProposer S rho hn) (digestOf S rho)
+    q ∈ (shapeOf S hn nd).forwards ∨ ∃ B acc, ∃ p : Option (Wire (Fintype.card V) S.vote),
+      .fg (.block B acc) ∈ (Node.tickStep (runProposer S rho hn) (digestOf S rho)
         (rho.ownKey v) (shapeOf S hn nd).node (shapeOf S hn nd).now
         (encodeTxs nd.st.2) .proposal).2 ∧
       q = ((shapeOf S hn nd).now, p.toList ++ [blockObj (S.params (Model.pubOf E) hn) B]) := by
@@ -207,9 +207,9 @@ theorem proposal_duty_forward_origin (v : V)
           (shapeOf S hn nd).now (encodeTxs nd.st.2) d.head p s hslot
         erw [hb] at hq
         rcases apply_forward_origin (sp := S.params (Model.pubOf E) hn)
-            _ _ _ q hq with hq | ⟨B, parent, hB, hq⟩
+            _ _ _ q hq with hq | ⟨B, acc, parent, hB, -, -, hq⟩
         · exact Or.inl hq
-        · refine Or.inr ⟨B, parent, ?_, hq⟩
+        · refine Or.inr ⟨B, acc, parent, ?_, hq⟩
           simp only [Node.proposeBlock]
           exact List.mem_cons_of_mem _ (by simpa only [hself] using hB)
       · change q ∈ (a.1.1 hn).forwards at hq

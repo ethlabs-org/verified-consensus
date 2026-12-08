@@ -65,12 +65,17 @@ simulated by a `GoldilocksRun` (claims C0.4 kept) and bind the evidence (G1.5). 
   Fresh vote insertions instead queue `.voteForward` envelopes, signed by the admitting node
   and stamped with its admission time. The envelope carries the canonical vote, which recursive
   delivery visits again. Restart stamping does not create vote envelopes.
-  Separately, successful block acceptance cuts queue fresh signed `.forward` wrappers, including
-  own proposals. The durable node-root map supplies exact same-origin parent wrappers. A selected
-  `pollBatch` emits its ordinary body, block wrappers in acceptance order, then vote envelopes;
-  `releaseAll` checks each against actual prefix holdings. Duplicate/refused calls neither mint
-  wrappers nor relay the block. Unsigned compatibility relay is retained, but certifies no
-  acceptance timestamp.
+  Separately, block cuts that newly admit the block to the dependency store `K` (accepted into
+  `Σ.T`, or kept only, whatever `Σ.F`) queue fresh signed `.forward` wrappers, including own
+  proposals, and a block is relayed when it newly enters `K`. A wrapper nests its parent's
+  wrapper only: under today's attestation validity every gated witness is a `K`-ancestor of the
+  parent, so the parent chain covers it (a rule that lets a timeout name another block must add
+  witness children). The durable node-root map supplies exact same-origin parent wrappers.
+  A selected `pollBatch` emits its ordinary body, block wrappers in admission order, then vote
+  envelopes; `releaseAll` checks each against actual prefix holdings. A block call that admits
+  nothing new to `K` neither mints a wrapper nor relays the block; a `K`-only block is relayed as
+  a block, but what it carries is not processed (its attestations do not enter the pool).
+  Unsigned compatibility relay is retained, but certifies no acceptance timestamp.
 * **Restart.** `durable` keeps the whole state and `restore` applies `ac_restart`: as in the
   spec (composition.tex §"State"), `Σ` and `Λ` are kept and `𝒜` is replaced by
   `ac_restart(𝒜, Φ, t)`, which keeps only the locks and the latest confirmation. The queued
@@ -524,9 +529,10 @@ def forwardObj (origin : Fin sp.n) (acceptedAt : Time)
   .mk (.signed origin .poll) (.data (.forward acceptedAt))
     (parent.toList ++ [blockObj sp (binding := binding) B])
 
-/-- Queue a wrapper only for an actual successful block cut. Parent lookup uses node roots;
-the wire encoding stays in `blockObj`. A missing non-genesis parent leaves the queue unchanged:
-the reachable-state invariant must rule out that case, rather than minting an orphan wrapper. -/
+/-- Queue a wrapper only for a block cut that newly admits the block to `K`. Parent lookup uses
+node roots; the wire encoding stays in `blockObj`. A missing non-genesis parent leaves the queue
+unchanged: the reachable-state invariant must rule out that case, rather than minting an orphan
+wrapper. -/
 def queueAccepted (st : State sp (binding := binding))
     (B : Blk sp) : State sp (binding := binding) :=
   match B.parent with
@@ -542,7 +548,8 @@ def queueAccepted (st : State sp (binding := binding))
             forwards := st.forwards ++
               [(st.now, p.toList ++ [blockObj sp (binding := binding) B])] }
 
-/-- Record handler state and emissions, then queue successful acceptances and fresh vote
+/-- Record handler state and emissions, then queue a forwarding wrapper for each block the call
+newly admits to the dependency store `K` (accepted into `Σ.T` or kept only) and fresh vote
 insertions. Candidate votes come from message calls and own emissions (a block call admits no
 vote, and neither does restart stamping). The pool difference preserves admission's duplicate and
 two-vote-cap checks. A fresh received vote is queued with the exact object it arrived in
@@ -552,7 +559,9 @@ def apply (st : State sp (binding := binding))
     (r : NodeState (goldilocksNode sp) × List (Cut (goldilocksNode sp))) :
     State sp (binding := binding) :=
   let publications := r.2.foldl (fun s c => match c with
-    | .fg (.block B true) => queueAccepted s B
+    | .fg (.block B _) =>
+        if (st.node.fg.kept B.root).isNone ∧ (r.1.fg.kept B.root).isSome then queueAccepted s B
+        else s
     | _ => s) st
   let candidates := r.2.flatMap fun
     | .fg _ => []
@@ -1049,14 +1058,14 @@ theorem canonEvent_eq (io : VoteAuth sp.n binding) (hs : List (Header Info × Na
   cases decodeBlock sp hs o <;> cases decodeVoteObj sp io o <;> cases decodeAttObj sp o <;> rfl
 
 open Classical in
-/-- Dispatch a decoded receipt, relaying newly accepted blocks and attestations. -/
+/-- Dispatch a decoded receipt, relaying blocks newly admitted to `K` and attestations. -/
 theorem processOne_eq (io : VoteAuth sp.n binding) (hs : List (Header Info × Nat))
     (st : State sp binding) (o : Wire sp.n binding) :
     processOne io hs st o = (match canonEvent sp io hs o with
     | some (.block B) =>
       let r := Node.onBlock st.self st.node st.now B
       relayIf (apply st none r)
-        (st.node.fg.blocks B.root ≠ some B ∧ r.1.fg.blocks B.root = some B) o
+        (st.node.fg.kept B.root ≠ some B ∧ r.1.fg.kept B.root = some B) o
     | some (.message v) => apply st (some o) (Node.onMessage st.self st.node st.now v)
     | some (.attestation a) => relayIf (apply st none (Node.onAttestation st.node a)) True o
     | _ => st) := by

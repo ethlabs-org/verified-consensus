@@ -647,6 +647,18 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   `Σ.T`, with `X.root = B.root` and `X ≠ B`, makes the node refuse an honest `B` while the digest is still
   collision free on `insert B Σ.T`. Under the stronger premise no kept block shares `B`'s root.
 
+  Forwarding follows `K`: a node queues a signed forwarding wrapper and relays a block when the block newly
+  enters `K`, not only `Σ.T`. The wrapper nests its parent's wrapper only. Under today's attestation validity
+  a gated row's witness is the entry of the parent's chain, a `K`-ancestor of the parent, so the parent's
+  wrapper chain already carries it and the relay of `K` needs no witness children. This is deferred, not
+  dropped: a rule that lets a current-height timeout name a block off the parent's chain must extend the
+  envelope with the witnesses' wrappers (and `decodeForward` and the release dependencies with it).
+
+  EPBS is out of this change's scope. Its family shares the FG handler, so its stores carry `K`, but its
+  ingest still requires the parent in `Σ.T` before the handler runs (a `K`-only parent stalls the child as a
+  missing dependency) and its forwarding and relay still follow `Σ.T` acceptance. No EPBS theorem claims the
+  relay of `K`; this is revisited before the change lands.
+
 ### Committee modelling
 
 - **One family for every vote binding.** `goldilocks S` is the Goldilocks family at a
