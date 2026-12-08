@@ -187,7 +187,7 @@ def freshFullReady (s : Nat) (x : Node) : Prop :=
 
 open Classical in
 /-- Only a split crossed after the anchor and before the returned head is a recorded read.
-The raw fork-choice count does not authenticate any envelope or sampling observation. -/
+The raw fork-choice count does not authenticate any envelope or payload receipt. -/
 noncomputable def recordedPtc (s : Nat) (proposer : Bool) (a H : Node) : Option (PtcCount sp.n) :=
   let crossed := fun (B : Beacon sp.n) => B ∈ Φ.tree ∧ B.slot + 1 = s ∧
     Extends Φ a ⟨B.root,.pending⟩ ∧ (Extends Φ ⟨B.root,.full⟩ H ∨ Extends Φ ⟨B.root,.empty⟩ H)

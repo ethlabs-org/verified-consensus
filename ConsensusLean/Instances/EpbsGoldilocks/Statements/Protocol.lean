@@ -67,16 +67,12 @@ def OnChain (r : (epbsSystem ep V).Run) (o : Output) (v : V) (t : Time)
 
 variable {ep} {r : (epbsSystem ep V).Run}
 
-/-- Honest release implies availability, and availability persists to the horizon. The sampling
-deadline below has no GST guard: data-availability sampling is assumed synchronous at all times,
-including before GST and during outages.
-Without receipt of the binding envelope this clause imposes no sample deadline.
-For each availability time t and nonnegative awake start w, set a=max(t,w).
-Under the horizon, honesty and wakefulness
-guards, both facts must hold at some cut from max(a,e₀) inclusive to d exclusive, where d=a+Δ if
-e₀<a+Δ, and d=e₀+Δ otherwise. In particular, if u=e₀−(Δ−1) is nonnegative, the payload is available
-by u, e₀+1 is within the horizon, and the reader is honest at e₀+1 and awake throughout [u,e₀+1],
-taking t=w=u forces a witnessing cut stamped e₀, not necessarily the first receipt cut. -/
+/-- Legacy availability-service predicate (no longer assumed by any headline statement): honest
+release implies availability, availability persists to the horizon, and once a node holds a
+binding envelope at e₀ it holds the envelope and its payload stamp within [max(a, e₀), d), where
+a = max(t, w) and d = if e₀ < a + Δ then a + Δ else e₀ + Δ. Under plain availability, envelope
+receipt stamps the payload immediately, so the third clause holds on every valid run for any
+predicate avail. -/
 def ServiceR (r : (epbsSystem ep V).Run) (avail : PayloadId → Time → Prop) : Prop :=
   (∀ v B (P : Envelope (Fintype.card V)) o t, r.2.point.HonestAt v t → r.2.key P.signer = v →
     P.Binds B id → r.2.releases v o t → o.msg = .data (.ac (.envelope P)) →
@@ -242,10 +238,10 @@ def EpbsGoldilocksCorrect : Prop :=
   3 * ep.fgSlots ≤ ep.timeout →
     CorrectProtocol (epbsSystem ep V) (epbsProgress ep V) (epbsContract ep)
 
-/-- The always and any-network rows of `Behaviour` on every valid run of the direct family, with
-no availability restriction, as stock Goldilocks states them: the laws, non-framing, nesting of
-the provided outputs, final monotonicity from time zero, and accountable safety of the final output
-up to the L0 excuse. -/
+/-- The always and any-network rows of `Behaviour` on every valid run of the direct family, for
+every parameter set, including those outside G4(a)'s timeout bound: the laws, non-framing,
+nesting of the provided outputs, final monotonicity from time zero, and accountable safety of the
+final output up to the L0 excuse. -/
 def EpbsSafetyUnrestricted : Prop :=
   let S := epbsSystem ep V
   S.Laws ∧

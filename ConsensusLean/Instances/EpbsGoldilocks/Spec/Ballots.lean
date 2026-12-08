@@ -21,7 +21,7 @@ structure Node where
   status : Status
   deriving DecidableEq
 
-/-- Positive and negative payload samples both name the reassessed head and digest. -/
+/-- Positive and negative payload-receipt votes both name the reassessed head and digest. -/
 structure Sample where
   root : Nat
   digest : Nat
@@ -131,7 +131,7 @@ structure Bid (n : Nat) where
   value : Nat
   deriving DecidableEq
 
-/-- Payload identity observed by sampling and availability. -/
+/-- Payload identity (slot, root, digest) bound by an envelope and stamped on receipt. -/
 structure PayloadId where
   slot : Nat
   root : Nat
