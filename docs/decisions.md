@@ -634,6 +634,19 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   `highest_lock_sibling_tip` states the new behaviour on such a set, and the singleton-lock rejections are
   unchanged. The pq-dc specification follows after this lands.
 
+- **The witnessed-timeout dependency store `K`.** The FG store keeps, next to `Σ.T`, the store `K` of
+  validated blocks (`Store.kept`, with each kept root's chain state in `Store.keptσ`). A block enters `K`
+  (`Store.keep`) when its root is new to `K`, its parent and the witness of every gated row (a timeout at the
+  parent state's height, `Store.gated`) are in `K`, and its state transition succeeds, whatever `Σ.F` is; it
+  also enters `Σ.T` (`Store.onBlock`) exactly when it extends `Σ.F`. Caches and the frame read `Σ.T` only.
+  A `K`-only admission reuses the label `.block B false` (the store shows the write) instead of a new label
+  constructor, and `keptσ` is a field of its own so that `Σ.σ` keeps its meaning on `Σ.T`.
+
+  C0.3 (`HonestBlockAccepted`) assumes the digest collision free on `insert B K`, not on `insert B Σ.T`.
+  The rule forces this: `fg_on_block` refuses a block whose root is already kept, so a block `X` of `K` not in
+  `Σ.T`, with `X.root = B.root` and `X ≠ B`, makes the node refuse an honest `B` while the digest is still
+  collision free on `insert B Σ.T`. Under the stronger premise no kept block shares `B`'s root.
+
 ### Committee modelling
 
 - **One family for every vote binding.** `goldilocks S` is the Goldilocks family at a
