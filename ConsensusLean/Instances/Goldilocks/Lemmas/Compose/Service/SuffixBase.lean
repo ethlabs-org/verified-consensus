@@ -47,12 +47,12 @@ theorem proposal_accepted {ini} (hrun : GoldilocksRun proposer dg H tr ini) (hnc
     (requirements_from sp (hrun.vstart p)) hrun.genesis_root_ok cfg _
     (tr.time (j + 2)) x fgDue hreach hstep hpr d pay (by rw [hst]; exact hdp)
   simp only [hst] at hC03
-  have key : NoCollOn dg (insert P (tr.state p j).fg.tree) →
+  have key : NoCollOn dg (insert P (tr.state p j).fg.keptSet) →
       (tr.state p j).fg.blocks P.root = none ∧ ∃ fg', (tr.state p j).fg.onBlock P = some fg' := by
     rw [hB]
     exact hC03.2.2.2.2.2.2
   obtain ⟨-, fg', hon⟩ := key <| hnc.mono <| Set.insert_subset_iff.2
-    ⟨Or.inr ⟨p, j + 2, acc, hcall⟩, tree_subset_run h hp j⟩
+    ⟨Or.inr ⟨p, j + 2, acc, hcall⟩, kept_subset_run h hp j⟩
   obtain rfl : acc = true := hacc.2 ⟨fg', hon⟩
   exact hcall
 /-- **The honest proposal is the only honest block of its slot.** -/

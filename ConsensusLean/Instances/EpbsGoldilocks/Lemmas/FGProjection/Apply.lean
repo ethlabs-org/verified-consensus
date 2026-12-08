@@ -18,7 +18,7 @@ variable {P : Goldilocks.Params} {ACP : Type}
 /-- The post-state of an FG call of `v` from `s`. -/
 noncomputable def fgApply (v : Fin P.n) (s : FGState P ACP) : FGLabel P ACP → FGState P ACP
   | .block B true => ((s.1.onBlock B).getD s.1, s.2)
-  | .block _ false => s
+  | .block B false => ((s.1.keep B).getD s.1, s.2)
   | .attestation a => (s.1.onAttestation a, s.2)
   | .attest src _ => match s.1.attest s.2 v src with
     | some (_, Λ') => (s.1, Λ')
@@ -28,10 +28,10 @@ theorem Step.eq_apply {v : Fin P.n} {s s' : FGState P ACP} {ℓ : FGLabel P ACP}
     (h : FGLabel.Step v s ℓ s') : s' = fgApply v s ℓ := by
   cases ℓ with
   | block B acc =>
-    rcases h with ⟨rfl, hb, hr⟩ | ⟨rfl, -, rfl⟩
+    rcases h with ⟨rfl, hb, hr⟩ | ⟨rfl, -, h1, h2⟩
     · simp only [fgApply, hb, Option.getD_some]
       exact Prod.ext rfl hr
-    · rfl
+    · exact Prod.ext h1 h2
   | attestation a => exact h
   | attest src signed =>
     obtain ⟨h1, h2⟩ := h

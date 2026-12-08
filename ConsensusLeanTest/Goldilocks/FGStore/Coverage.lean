@@ -76,7 +76,9 @@ theorem stateTransition_By : P₁.fg.stateTransition (stXa.σ 5) By.fgView = som
 def stY₀ : Store P₁ Unit :=
   { stXa with
     blocks := Function.update stXa.blocks 6 (some By)
-    σ := Function.update stXa.σ 6 σBy }
+    σ := Function.update stXa.σ 6 σBy
+    kept := Function.update stXa.kept 6 (some By)
+    keptσ := Function.update stXa.keptσ 6 σBy }
 
 /-- `stY₀` after the `h_max` and justification steps: `h_max = 6`, cache `(5, Bx)`. -/
 def stY₁ : Store P₁ Unit := { stY₀ with J := Bx, hj := 5, hmax := 6 }
@@ -129,11 +131,16 @@ theorem onBlock_stXa_By : stXa.onBlock By = some stY := by
   have hanc : Goldilocks.Anc (insert By stXa.tree) stXa.F By :=
     hgx.tail ⟨Or.inr rfl, Or.inl rfl, rfl⟩
   have hneg : ¬ ((stXa.blocks By.root).isSome = true ∨ (stXa.blocks 5).isNone = true ∨
-      ¬ Goldilocks.Anc (insert By stXa.tree) stXa.F By) := by
-    rintro (h | h | h)
+      ¬ Goldilocks.Anc (insert By stXa.tree) stXa.F By ∨ (stXa.kept By.root).isSome = true ∨
+      (stXa.kept 5).isNone = true ∨
+      ∃ w ∈ gated (stXa.σ 5) By.fgView, (stXa.kept w).isNone = true) := by
+    rintro (h | h | h | h | h | h)
     · exact absurd h (by decide)
     · exact absurd h (by decide)
     · exact h hanc
+    · exact absurd h (by decide)
+    · exact absurd h (by decide)
+    · exact absurd h (by decide)
   unfold onBlock
   split
   · next h => cases h

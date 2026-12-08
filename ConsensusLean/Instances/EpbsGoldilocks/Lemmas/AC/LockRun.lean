@@ -8,6 +8,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FullParentSample
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 
 /-! # The lock chain at every cut of a run
 
@@ -150,7 +151,7 @@ theorem nodeChain_fgAttestation {nd : Goldilocks.NodeState (epbsAC sp)} (h : Nod
     (Store.tree_grows _ _ _ nd.fg hr).2 a
   have hΦ : (nd.fg.onAttestation a).toFrame = nd.fg.toFrame :=
     (Store.accept_is_frame_step _ _ _ nd.fg hr).2 a
-  refine ⟨hr.tail (Or.inr ⟨a, rfl⟩), hT ▸ hb, hT ▸ hheld, ?_⟩
+  refine ⟨hr.tail (Or.inr (Or.inr ⟨a, rfl⟩)), hT ▸ hb, hT ▸ hheld, ?_⟩
   change LockChain (eraseFrame (nd.fg.onAttestation a).toFrame) nd.ac
   rw [hΦ]
   exact hc
@@ -175,7 +176,19 @@ theorem nodeChain_onBlock {nd : Goldilocks.NodeState (epbsAC sp)} (h : NodeChain
   split
   · exact h
   split
-  · exact h
+  · rename_i hon
+    obtain ⟨hr, hb, hheld, hc⟩ := h
+    have ht : ((nd.fg.keep B).getD nd.fg).tree = nd.fg.tree := Store.keep_getD_tree nd.fg B
+    have hf : Goldilocks.Node.frame { nd with fg := (nd.fg.keep B).getD nd.fg } =
+        Goldilocks.Node.frame nd := Store.toFrame_keep_getD nd.fg B
+    refine ⟨hr.keep_getD hon, ?_, ?_, ?_⟩
+    · change BoundTree ((nd.fg.keep B).getD nd.fg).tree
+      rw [ht]; exact hb
+    · change ∀ l ∈ nd.ac.locks, ∃ X ∈ ((nd.fg.keep B).getD nd.fg).tree, X.root = l.target.root
+      rw [ht]; exact hheld
+    · change LockChain (eraseFrame (Goldilocks.Node.frame
+        { nd with fg := (nd.fg.keep B).getD nd.fg })) nd.ac
+      rw [hf]; exact hc
   · rename_i fg' hfg
     exact nodeChain_acCall (nodeChain_fgBlock h hfg hbind) self t _
 

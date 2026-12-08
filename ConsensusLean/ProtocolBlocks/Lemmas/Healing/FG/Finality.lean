@@ -139,7 +139,9 @@ theorem accepted_replay_finalized_cached {P : Params} {ACP : Type} {acp₀ : ACP
   obtain ⟨pr, σ, _, _, _, _, _, hp⟩ := Goldilocks.Store.onBlock_eq_some hab
   let ins : Goldilocks.Store P ACP :=
     { pre with blocks := Function.update pre.blocks B.root (some B),
-               σ := Function.update pre.σ B.root σ }
+               σ := Function.update pre.σ B.root σ,
+               kept := Function.update pre.kept B.root (some B),
+               keptσ := Function.update pre.keptσ B.root σ }
   have hp' : post = (ins.updateFinality σ).addAtts B.fgPayload := hp
   obtain ⟨atts, hatts⟩ := Goldilocks.Store.addAtts_eq (ins.updateFinality σ) B.fgPayload
   have heq : post = { ins.updateFinality σ with atts := atts } := hp'.trans hatts

@@ -45,7 +45,7 @@ theorem hj_mono {P : Params} {A : NodeAC P} {proposer : Nat → Fin P.n}
         cases c with
         | block B ok =>
           cases ok with
-          | false => rw [h.2]
+          | false => rw [h.2]; exact (Store.keep_getD_fields _ B).2.2.2.1.ge
           | true =>
             obtain ⟨pr, σ, _, _, _, _, _, he⟩ := Store.onBlock_eq_some h.2.1
             rw [he]
@@ -55,7 +55,9 @@ theorem hj_mono {P : Params} {A : NodeAC P} {proposer : Nat → Fin P.n}
             exact Healing.updateFinality_hj_le
               { (tr.state y j).fg with
                 blocks := Function.update (tr.state y j).fg.blocks B.root (some B),
-                σ := Function.update (tr.state y j).fg.σ B.root σ } σ
+                σ := Function.update (tr.state y j).fg.σ B.root σ,
+                kept := Function.update (tr.state y j).fg.kept B.root (some B),
+                keptσ := Function.update (tr.state y j).fg.keptσ B.root σ } σ
         | attestation a =>
           rw [h.1]
           obtain ⟨atts, he⟩ := Store.onAttestation_eq (tr.state y j).fg a

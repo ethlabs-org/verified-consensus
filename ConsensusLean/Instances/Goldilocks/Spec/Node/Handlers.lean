@@ -11,7 +11,8 @@ composition.tex Figure "Node: handlers and duties", one function each, every han
 the new node state and its cuts in order:
 
 * `on_block(B)`: dropped when of a future slot (no call); else `fg_on_block(Σ, B)`, and, when
-  the FG accepts, `ac_on_block(𝒜, fg_to_ac(Σ), t, B)` with the frame after the acceptance;
+  the FG accepts `B` into `Σ.T`, `ac_on_block(𝒜, fg_to_ac(Σ), t, B)` with the frame after the
+  acceptance; otherwise the FG admits it to `K` only or refuses it, and there is no AC call;
 * `on_ac_message(m)`: `ac_on_message`; `on_attestation(a)`: `fg_on_attestation`;
 * a restart: `ac_restart(𝒜, Φ, t)`; `Σ`, `Λ` and the clock are kept (composition.tex §"State").
 
@@ -32,7 +33,7 @@ noncomputable def onBlock (self : Fin P.n) (st : NodeState A) (t : Time) (B : A.
   if P.slotOf t < B.slot then (st, [])
   else
     match st.fg.onBlock B with
-    | none => (st, [.fg (.block B false)])
+    | none => ({ st with fg := (st.fg.keep B).getD st.fg }, [.fg (.block B false)])
     | some fg' =>
         let r := acCall self { st with fg := fg' } t (.block B)
         (r.1, [.fg (.block B true), r.2])

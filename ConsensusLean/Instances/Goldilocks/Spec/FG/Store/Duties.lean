@@ -28,9 +28,11 @@ def OnChain (H : NodeBlock P ACP) (a : FG.Att P.n) : Prop :=
 
 open Classical in
 /-- `proposal_attestations(Σ, H)`: the attestations of the pool that are valid against
-`Σ.σ[H]` and not on `H`'s chain, in the order of the pool. -/
+`Σ.σ[H]`, not on `H`'s chain, and, for a timeout at `Σ.σ[H]`'s height (a gated row), whose
+named block is in `K`, in the order of the pool. -/
 noncomputable def proposalAttestations (H : NodeBlock P ACP) : List (FG.Att P.n) :=
-  st.atts.filter (fun a => (st.σ H.root).validAtt a ∧ ¬ st.OnChain H a)
+  st.atts.filter (fun a => (st.σ H.root).validAtt a ∧ ¬ st.OnChain H a ∧
+    (a.timeout = true → a.h = (st.σ H.root).h → (st.kept a.T).isSome))
 
 end Consensus.Goldilocks.Store
 

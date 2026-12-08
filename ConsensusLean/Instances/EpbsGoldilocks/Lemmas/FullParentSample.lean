@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
 import ConsensusLean.Lemmas.Model.Candidates
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Lemmas.Model.Objects
 
@@ -142,7 +143,7 @@ private theorem node_onBlock_blocks (self : Fin p.n)
   split
   · exact Or.inl rfl
   split
-  · exact Or.inl rfl
+  · exact Or.inl (Store.keep_getD_fields _ B).1
   · rename_i fg hf
     exact Or.inr (store_onBlock_blocks hf)
 

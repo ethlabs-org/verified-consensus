@@ -47,12 +47,12 @@ private theorem own_accept {V : HeadViability P.n (List (FG.Att P.n)) A.Payload 
     hreach hstep hpr d p
     (by rw [hst]; exact hdp)
   simp only [hst] at hC03
-  have key : NoCollOn dg (insert B (tr.state y j).fg.tree) →
+  have key : NoCollOn dg (insert B (tr.state y j).fg.keptSet) →
       (tr.state y j).fg.blocks B.root = none ∧ ∃ fg', (tr.state y j).fg.onBlock B = some fg' := by
     rw [hB]
     exact hC03.2.2.2.2.2.2
   obtain ⟨-, fg', hon⟩ := key <| hnc.mono <| Set.insert_subset_iff.2
-    ⟨Or.inr ⟨y, j + 2, acc, hcall⟩, tree_subset_run h hy j⟩
+    ⟨Or.inr ⟨y, j + 2, acc, hcall⟩, kept_subset_run h hy j⟩
   obtain rfl : acc = true := hacc.2 ⟨fg', hon⟩
   have hfgB : B ∈ (tr.state y (j + 2 + 1)).fg.tree := by
     rw [tr.state_succ_of_call hcall,
@@ -85,7 +85,7 @@ theorem fg_exec (h : Node.LocalRun proposer dg H sg tr ini) :
   | block B acc =>
     cases acc with
     | true => exact Or.inl ⟨rfl, hlaw.2.1, hlaw.2.2.2⟩
-    | false => exact Or.inr ⟨rfl, hlaw.1, by rw [hlaw.2]⟩
+    | false => exact Or.inr ⟨rfl, hlaw.1, by rw [hlaw.2], by rw [hlaw.2]⟩
   | attestation a => exact Prod.ext hlaw.1 hlaw.2.2
   | attest C s =>
     cases s with

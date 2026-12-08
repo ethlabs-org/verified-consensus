@@ -33,7 +33,9 @@ private theorem onBlock_F {P : Params} {ACP : Type} {st st' : Store P ACP}
   obtain ⟨pr, σ', -, -, -, -, -, rfl⟩ := onBlock_eq_some h
   set st₁ : Store P ACP :=
     { st with blocks := Function.update st.blocks B.root (some B),
-              σ := Function.update st.σ B.root σ' }
+              σ := Function.update st.σ B.root σ',
+              kept := Function.update st.kept B.root (some B),
+              keptσ := Function.update st.keptσ B.root σ' }
   obtain ⟨atts, he⟩ := addAtts_eq (updateFinality st₁ σ') B.fgPayload
   obtain ⟨hb, hσ, -, -, -, hF⟩ := updateFinality_spec st₁ σ'
   have ht : ({ updateFinality st₁ σ' with atts := atts } : Store P ACP).tree = st₁.tree :=

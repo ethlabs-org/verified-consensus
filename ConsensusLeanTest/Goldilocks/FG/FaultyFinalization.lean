@@ -98,16 +98,22 @@ abbrev s₀ : Store P₄ Unit := Store.init ()
 /-- The FG state after `B₁`: `J = genesis` at `h_j = 1`, `h_max = 2`. -/
 def s₁ : Store P₄ Unit :=
   ({ s₀ with blocks := Function.update s₀.blocks 1 (some B₁), σ := Function.update s₀.σ 1 σ₁,
+             kept := Function.update s₀.kept 1 (some B₁),
+             keptσ := Function.update s₀.keptσ 1 σ₁,
              hmax := 2, J := G, hj := 1 } : Store P₄ Unit).addAtts B₁.fgPayload
 
 /-- The FG state after `B₂`: `J = B₁` at `h_j = 2`, `h_max = 3`. -/
 def s₂ : Store P₄ Unit :=
   ({ s₁ with blocks := Function.update s₁.blocks 2 (some B₂), σ := Function.update s₁.σ 2 σ₂,
+             kept := Function.update s₁.kept 2 (some B₂),
+             keptσ := Function.update s₁.keptσ 2 σ₂,
              hmax := 3, J := B₁, hj := 2 } : Store P₄ Unit).addAtts B₂.fgPayload
 
 /-- The FG state after `B₃`: `J = B₂` at `h_j = 3`, `h_max = 4`, and `F = B₁`. -/
 def s₃ : Store P₄ Unit :=
   ({ s₂ with blocks := Function.update s₂.blocks 3 (some B₃), σ := Function.update s₂.σ 3 σ₃,
+             kept := Function.update s₂.kept 3 (some B₃),
+             keptσ := Function.update s₂.keptσ 3 σ₃,
              hmax := 4, J := B₂, hj := 3, F := B₁ } : Store P₄ Unit).addAtts B₃.fgPayload
 
 /-- Validator `0`'s FG state after processing the conflicting vote `equiv₃`. -/
@@ -161,14 +167,19 @@ gives followed by the block's attestations. -/
 theorem onBlock_of {st st' : Store P₄ Unit} {B : NodeBlock P₄ Unit} {pr : Nat}
     {σ' : ChainState P₄.n} (hp : B.parent = some pr) (hnew : st.blocks B.root = none)
     (hpr : (st.blocks pr).isSome) (hanc : Goldilocks.Anc (insert B st.tree) st.F B)
+    (hknew : st.kept B.root = none) (hkpr : (st.kept pr).isSome)
+    (hgate : Store.gated (st.σ pr) B.fgView = [])
     (hσ : P₄.fg.stateTransition (st.σ pr) B.fgView = some σ')
     (hu : Store.updateFinality
       { st with blocks := Function.update st.blocks B.root (some B)
-                σ := Function.update st.σ B.root σ' } σ' = st') :
+                σ := Function.update st.σ B.root σ',
+                kept := Function.update st.kept B.root (some B),
+                keptσ := Function.update st.keptσ B.root σ' } σ' = st') :
     st.onBlock B = some (st'.addAtts B.fgPayload) := by
   unfold Store.onBlock
-  simp only [hp, hnew, Option.isSome_none, Option.isNone_iff_eq_none,
-    Option.isSome_iff_ne_none.mp hpr, hanc, Bool.false_eq_true, not_true_eq_false, or_self,
+  simp only [hp, hnew, hknew, hgate, Option.isSome_none, Option.isNone_iff_eq_none,
+    Option.isSome_iff_ne_none.mp hpr, Option.isSome_iff_ne_none.mp hkpr, hanc,
+    Bool.false_eq_true, not_true_eq_false, List.not_mem_nil, false_and, exists_false, or_self,
     ↓reduceIte, hσ, hu]
 
 open Classical in
@@ -219,24 +230,30 @@ theorem mem_tree {st : Store P₄ Unit} {B : NodeBlock P₄ Unit} (h : st.blocks
 /-- The FG state when `B₁` and its chain state are added to `s₀`, before `update_finality`. -/
 def u₁ : Store P₄ Unit :=
   { s₀ with blocks := Function.update s₀.blocks B₁.root (some B₁)
-            σ := Function.update s₀.σ B₁.root σ₁ }
+            σ := Function.update s₀.σ B₁.root σ₁
+            kept := Function.update s₀.kept B₁.root (some B₁)
+            keptσ := Function.update s₀.keptσ B₁.root σ₁ }
 
 /-- The FG state when `B₂` and its chain state are added to `s₁`, before `update_finality`. -/
 def u₂ : Store P₄ Unit :=
   { s₁ with blocks := Function.update s₁.blocks B₂.root (some B₂)
-            σ := Function.update s₁.σ B₂.root σ₂ }
+            σ := Function.update s₁.σ B₂.root σ₂
+            kept := Function.update s₁.kept B₂.root (some B₂)
+            keptσ := Function.update s₁.keptσ B₂.root σ₂ }
 
 /-- The FG state when `B₃` and its chain state are added to `s₂`, before `update_finality`. -/
 def u₃ : Store P₄ Unit :=
   { s₂ with blocks := Function.update s₂.blocks B₃.root (some B₃)
-            σ := Function.update s₂.σ B₃.root σ₃ }
+            σ := Function.update s₂.σ B₃.root σ₃
+            kept := Function.update s₂.kept B₃.root (some B₃)
+            keptσ := Function.update s₂.keptσ B₃.root σ₃ }
 
 /-- The initial FG state accepts `B₁`: `update_finality` moves `Σ.J` to genesis at `h_j = 1`. -/
 theorem onBlock_B₁ : s₀.onBlock B₁ = some s₁ := by
   have hu : u₁.updateFinality σ₁ = { u₁ with hmax := max u₁.hmax σ₁.h, J := G, hj := σ₁.hj } :=
     updateFinality_J u₁ σ₁ rfl .refl (Or.inl (by decide)) rfl
   exact onBlock_of (pr := 0) rfl rfl rfl
-    (.single ⟨Or.inr (mem_tree rfl), Or.inl rfl, rfl⟩) stateTransition_B₁ hu
+    (.single ⟨Or.inr (mem_tree rfl), Or.inl rfl, rfl⟩) rfl rfl rfl stateTransition_B₁ hu
 
 /-- `s₁` accepts `B₂`: `update_finality` moves `Σ.J` to `B₁` at `h_j = 2`. -/
 theorem onBlock_B₂ : s₁.onBlock B₂ = some s₂ := by
@@ -245,7 +262,7 @@ theorem onBlock_B₂ : s₁.onBlock B₂ = some s₂ := by
       (Or.inl (by decide)) rfl
   exact onBlock_of (pr := 1) rfl rfl rfl
     (anc_tail (Y := B₁) (.single ⟨Or.inr (mem_tree rfl), Or.inr (mem_tree rfl), rfl⟩)
-      (Or.inr (mem_tree rfl)) (Or.inl rfl) rfl) stateTransition_B₂ hu
+      (Or.inr (mem_tree rfl)) (Or.inl rfl) rfl) rfl rfl rfl stateTransition_B₂ hu
 
 /-- `s₂` accepts `B₃`: `update_finality` moves `Σ.J` to `B₂` at `h_j = 3` and `Σ.F` to `B₁`,
 which has the viable descendant `B₃`. -/
@@ -267,7 +284,7 @@ theorem onBlock_B₃ : s₂.onBlock B₃ = some s₃ := by
     (anc_tail (Y := B₂) (anc_tail (Y := B₁)
       (.single ⟨Or.inr (mem_tree rfl), Or.inr (mem_tree rfl), rfl⟩)
       (Or.inr (mem_tree rfl)) (Or.inr (mem_tree rfl)) rfl) (Or.inr (mem_tree rfl))
-      (Or.inl rfl) rfl) stateTransition_B₃ hu
+      (Or.inl rfl) rfl) rfl rfl rfl stateTransition_B₃ hu
 
 /-! ## The trace -/
 

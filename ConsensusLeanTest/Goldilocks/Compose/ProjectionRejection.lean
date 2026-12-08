@@ -132,14 +132,21 @@ theorem init_onBlock : ∃ fg', (Store.init (P := P₁) ()).onBlock ownBlock = s
     change (if dgP (some 0) 1 0 [] () = 0 then some (P₁.genesisBlock ()) else none).isSome = false
     rw [ite_eq_right hroot]; rfl
   have h2 : ((Store.init (P := P₁) ()).blocks 0).isNone = false := rfl
+  have hk1 : ((Store.init (P := P₁) ()).kept (dgP (some 0) 1 0 [] ())).isSome = false := by
+    change (if dgP (some 0) 1 0 [] () = 0 then some (P₁.genesisBlock ()) else none).isSome = false
+    rw [ite_eq_right hroot]; rfl
+  have hk2 : ((Store.init (P := P₁) ()).kept 0).isNone = false := rfl
   unfold Store.onBlock
   dsimp only
   split_ifs with hc
   · exfalso
-    rcases hc with hc | hc | hc
+    rcases hc with hc | hc | hc | hc | hc | ⟨w, hw, -⟩
     · rw [h1] at hc; cases hc
     · rw [h2] at hc; cases hc
     · exact hc (Relation.ReflTransGen.single ⟨Set.mem_insert_of_mem _ hg, Set.mem_insert _ _, rfl⟩)
+    · rw [hk1] at hc; cases hc
+    · rw [hk2] at hc; cases hc
+    · exact List.not_mem_nil hw
   · split
     · rename_i hn
       unfold FG.FGParams.stateTransition at hn

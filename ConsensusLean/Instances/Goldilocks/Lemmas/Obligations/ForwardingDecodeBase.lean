@@ -289,7 +289,8 @@ private theorem decoded_held_onBlock {V : Type} [Fintype V] {E : Env V}
     split
     · exact ⟨hd.mono rfl rfl rfl le_rfl, hh.preserve rfl rfl rfl⟩
     · split
-      · exact ⟨hd.mono rfl rfl rfl le_rfl, hh.preserve rfl rfl rfl⟩
+      · exact ⟨hd.mono rfl rfl rfl le_rfl,
+          hh.preserve rfl rfl (Store.keep_getD_fields st.node.fg B).1⟩
       · simp_all [Node.acCall]
 
 /-- Processing a child carried by a receipt preserves decoding and held correspondence.

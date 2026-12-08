@@ -44,13 +44,14 @@ variable {P : Params} {ACP : Type}
 abbrev FGState (P : Params) (ACP : Type) := Store P ACP × FG.Record
 
 /-- The execution law of an FG call of validator `v`: the post-state of the call `ℓ` from `s`.
-`fg_on_block` writes only when it accepts; `fg_on_attestation` writes only the pool;
+`fg_on_block` writes `Σ.T` only when it accepts `B` into it; otherwise it writes only `K` (a
+`K` admission) or nothing; `fg_on_attestation` writes only the pool;
 `fg_attest` writes only the record and reports what it signed (the node then processes its own
 attestation at once, a separate `fg_on_attestation` cut). -/
 def FGLabel.Step (v : Fin P.n) (s : FGState P ACP) : FGLabel P ACP → FGState P ACP → Prop
   | .block B accepted, s' =>
       (accepted = true ∧ s.1.onBlock B = some s'.1 ∧ s'.2 = s.2) ∨
-      (accepted = false ∧ s.1.onBlock B = none ∧ s' = s)
+      (accepted = false ∧ s.1.onBlock B = none ∧ s'.1 = (s.1.keep B).getD s.1 ∧ s'.2 = s.2)
   | .attestation a, s' => s' = (s.1.onAttestation a, s.2)
   | .attest src signed, s' =>
       s'.1 = s.1 ∧

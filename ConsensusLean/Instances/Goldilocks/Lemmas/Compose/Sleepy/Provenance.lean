@@ -419,6 +419,7 @@ private theorem tree_succ {ini} (hrun : GoldilocksRun proposer dg H tr ini)
       | block B acc =>
         cases acc
         · rw [hlaw.2]
+          exact fun X hX => (Store.keep_getD_tree _ B).symm ▸ hX
         · rw [(Store.tree_grows _ _ _ _ hR).1 B _ hlaw.2.1]
           exact Set.subset_insert _ _
       | attestation a => rw [hlaw.1, (Store.tree_grows _ _ _ _ hR).2 a]

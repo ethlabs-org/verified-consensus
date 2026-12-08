@@ -270,17 +270,17 @@ theorem mid_ac {t j : Nat} {ℓ : ACLabel N1} (h : (tickCuts N1 dg1 t)[j]? = som
     (tickMid N1 dg1 t (j + 1)).fg = (tickMid N1 dg1 t j).fg := (mid_step h).2.2.1
 
 theorem fgGood_cutStep {t : Time} {st st' : NodeState N1} {c : Cut N1} (h : CutStep v0 t st c st')
-    (hc : ∀ B, c ≠ .fg (.block B true)) {τ : Nat} (hg : FGGood st.fg τ) : FGGood st'.fg τ := by
+    (hc : ∀ B acc, c ≠ .fg (.block B acc)) {τ : Nat} (hg : FGGood st.fg τ) :
+    FGGood st'.fg τ := by
   match c, h, hc with
   | .ac ℓ, h, _ => rw [h.2.2.1]; exact hg
-  | .fg (.block B true), _, hc => exact absurd rfl (hc B)
-  | .fg (.block B false), h, _ => rw [h.2]; exact hg
+  | .fg (.block B acc), _, hc => exact absurd rfl (hc B acc)
   | .fg (.attestation a), h, _ =>
     rw [h.1]
     unfold Store.onAttestation
     split_ifs
     · exact hg
-    · exact ⟨hg.blocks, hg.sigma, hg.J, hg.hj, hg.hmax, hg.F⟩
+    · exact ⟨hg.blocks, hg.sigma, hg.J, hg.hj, hg.hmax, hg.F, hg.kept⟩
   | .fg (.attest C none), h, _ => rw [h.2]; exact hg
   | .fg (.attest C (some a)), h, _ => rw [h.2.1]; exact hg
 
@@ -328,8 +328,8 @@ theorem mid_fgGood (t j : Nat) :
     have htip : tip (t + 1) = tip t := by unfold tip; omega
     rw [ite_neg (by omega)]
     have hnoblock : ∀ (k : Nat) (c : Cut N1), (tickCuts N1 dg1 t)[k]? = some c →
-        ∀ B, c ≠ Cut.fg (A := N1) (.block B true) := by
-      intro k c hc B
+        ∀ B acc, c ≠ Cut.fg (A := N1) (.block B acc) := by
+      intro k c hc B acc
       first
       | (obtain rfl := ht; obtain ⟨e, he, -, -⟩ := tickCuts_B0
          rw [he] at hc; rcases get2 hc with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> simp)

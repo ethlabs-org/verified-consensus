@@ -42,7 +42,7 @@ theorem cutPost_of_cutStep {self : Fin P.n} {t : Time} {st st' : NodeState A} {c
         simp only [e, Option.getD_some]
       | false =>
         obtain ⟨-, e⟩ := h
-        simp only [e]
+        exact e.symm
     · obtain ⟨hfg, hac, hr⟩ := h
       simp only at hfg hac hr
       subst hfg hac hr

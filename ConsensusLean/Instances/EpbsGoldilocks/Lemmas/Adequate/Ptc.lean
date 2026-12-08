@@ -6,6 +6,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Schedule
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FullParentSample
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
 import ConsensusLean.Lemmas.Model.Candidates
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 
 public section
 
@@ -235,7 +236,7 @@ private theorem ptc_onBlock (L : Local ep p) (B : Beacon p.n) :
   split
   · exact localAppend_eq rfl rfl
   split
-  · exact localAppend_eq rfl rfl
+  · exact localAppend_eq rfl (Goldilocks.Store.keep_getD_fields L.node.fg _).1
   · rename_i fg hfg
     let M := {L with node := {L.node with fg := fg}}
     let Φ := eraseFrame (Goldilocks.Node.frame M.node)

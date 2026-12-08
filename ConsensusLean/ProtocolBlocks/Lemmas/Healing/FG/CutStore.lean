@@ -48,11 +48,15 @@ theorem σ_of_blocks_none (hr : st.Reachable acp₀) {r : Nat} (hn : st.blocks r
   induction hr generalizing r with
   | refl => rfl
   | tail _ hs ih =>
-    rcases hs with ⟨B, hB⟩ | ⟨a, rfl⟩
+    rcases hs with ⟨B, hB⟩ | ⟨B, -, hB⟩ | ⟨a, rfl⟩
     · obtain ⟨-, σ', -, -, -, -, hb, hσ, -⟩ := Goldilocks.Store.onBlock_fields hB
       have hne : r ≠ B.root := fun e => by simp [hb, e] at hn
       rw [hb, Function.update_of_ne hne] at hn
       rw [hσ, Function.update_of_ne hne]
+      exact ih hn
+    · obtain ⟨hb, -, -, -, -, -, hσ⟩ := Goldilocks.Store.keep_fields hB
+      rw [hb] at hn
+      rw [hσ]
       exact ih hn
     · obtain ⟨h1, h2, -⟩ := Goldilocks.Store.onAttestation_fields _ a
       rw [h1] at hn
@@ -68,13 +72,15 @@ theorem σ_genesis (hr : st.Reachable acp₀) : st.σ P.genesisRoot = ChainState
   induction hr with
   | refl => rfl
   | tail hr hs ih =>
-    rcases hs with ⟨B, hB⟩ | ⟨a, rfl⟩
+    rcases hs with ⟨B, hB⟩ | ⟨B, -, hB⟩ | ⟨a, rfl⟩
     · obtain ⟨-, σ', hn, -, -, -, -, hσ, -⟩ := Goldilocks.Store.onBlock_fields hB
       have hg : _ = some _ := genesis_mem hr
       have hne : P.genesisRoot ≠ B.root := fun e => by
         rw [show (P.genesisBlock acp₀).root = P.genesisRoot from rfl, e, hn] at hg
         cases hg
       rw [hσ, Function.update_of_ne hne]
+      exact ih
+    · rw [(Goldilocks.Store.keep_fields hB).2.2.2.2.2.2]
       exact ih
     · rw [(Goldilocks.Store.onAttestation_fields _ a).2.1]
       exact ih
@@ -91,7 +97,7 @@ theorem step_σ (hr : st.Reachable acp₀) {W : NodeBlock P ACP} (hW : W ∈ st.
     cases hW
     cases hp
   | @tail st st' hr hs ih =>
-    rcases hs with ⟨B, hB⟩ | ⟨a, rfl⟩
+    rcases hs with ⟨B, hB⟩ | ⟨B, -, hB⟩ | ⟨a, rfl⟩
     · obtain ⟨pr', σ', hn, hpr, hp', ht, hb, hσ, -⟩ := Goldilocks.Store.onBlock_fields hB
       obtain ⟨X, hX⟩ := Option.isSome_iff_exists.1 hpr
       have hXr : X.root = pr' := Goldilocks.Store.Reachable.blocks_root hr hX
@@ -115,6 +121,16 @@ theorem step_σ (hr : st.Reachable acp₀) {W : NodeBlock P ACP} (hW : W ∈ st.
         refine ⟨Y, (mem_tree_update hb).2 (Or.inr ⟨hYB, hY⟩), hYr, ?_⟩
         rw [hσ, Function.update_of_ne hWB, Function.update_of_ne (hYr ▸ hYB)]
         exact hYt
+    · obtain ⟨hb, -, -, -, -, -, hσ⟩ := Goldilocks.Store.keep_fields hB
+      have hW' : W ∈ st.tree := by
+        change st.blocks W.root = some W
+        rw [← hb]
+        exact hW
+      obtain ⟨X, hX, hXr, hXt⟩ := ih hW'
+      refine ⟨X, ?_, hXr, by rw [hσ]; exact hXt⟩
+      change st'.blocks X.root = some X
+      rw [hb]
+      exact hX
     · obtain ⟨h1, h2, -⟩ := Goldilocks.Store.onAttestation_fields st a
       have hW' : W ∈ st.tree := by
         change st.blocks W.root = some W

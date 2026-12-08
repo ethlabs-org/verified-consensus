@@ -103,11 +103,11 @@ private theorem proj_tree_accepted (hn : 0 < (pubOf r.1).n) (k : Fin (Fintype.ca
       rw [hnode.1] at hs
       cases ℓ with
       | block X acc =>
-        rcases hs with ⟨rfl, h, -⟩ | ⟨-, -, he⟩
+        rcases hs with ⟨rfl, h, -⟩ | ⟨-, -, he, -⟩
         · rw [(Store.tree_grows _ _ _ _ hR).1 X _ h] at hB
           rcases hB with rfl | hB
           exacts [Or.inr ⟨c, Nat.lt_succ_self c, hnode.1, hℓ⟩, old hB]
-        · rw [he] at hB
+        · rw [he, Goldilocks.Store.keep_getD_tree] at hB
           exact old hB
       | attestation a =>
         rw [hs] at hB

@@ -19,7 +19,7 @@ variable {P : Params} {A : NodeAC P}
 noncomputable def cutPost (self : Fin P.n) (t : Time) (st : NodeState A) : Cut A → NodeState A
   | .ac ℓ => { st with ac := (A.step self st.ac ℓ.frame t ℓ.call).1 }
   | .fg (.block B true) => { st with fg := (st.fg.onBlock B).getD st.fg }
-  | .fg (.block _ false) => st
+  | .fg (.block B false) => { st with fg := (st.fg.keep B).getD st.fg }
   | .fg (.attestation a) => { st with fg := st.fg.onAttestation a }
   | .fg (.attest _ none) => st
   | .fg (.attest C (some _)) =>
@@ -36,7 +36,7 @@ theorem cutPost_eq (self : Fin P.n) (t : Time) (st : NodeState A) (c : Cut A) :
     cutPost self t st c = match c with
       | .ac ℓ => { st with ac := (A.step self st.ac ℓ.frame t ℓ.call).1 }
       | .fg (.block B true) => { st with fg := (st.fg.onBlock B).getD st.fg }
-      | .fg (.block _ false) => st
+      | .fg (.block B false) => { st with fg := (st.fg.keep B).getD st.fg }
       | .fg (.attestation a) => { st with fg := st.fg.onAttestation a }
       | .fg (.attest _ none) => st
       | .fg (.attest C (some _)) =>

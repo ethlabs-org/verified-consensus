@@ -297,8 +297,8 @@ theorem own_block_accepted (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin 
     Compose.honest_block_accepted_from proposer dg y hq hroot _ _ t x fgDue hR hS hP d pay hr
   have hsub : insert (mkBlock dg y
       (Node.acProposal (tickStep proposer dg y (tr.state y j) t x .acTick).1 t).1.fg t x d.head pay)
-      (tr.state y j).fg.tree ⊆ insert (P.genesisBlock A.genesisPayload) {B | tr.Occurs B} :=
-    Set.insert_subset (Set.mem_insert_of_mem _ hoc) (Compose.tree_subset_run h hy j)
+      (tr.state y j).fg.keptSet ⊆ insert (P.genesisBlock A.genesisPayload) {B | tr.Occurs B} :=
+    Set.insert_subset (Set.mem_insert_of_mem _ hoc) (Compose.kept_subset_run h hy j)
   obtain ⟨-, fg', hb⟩ := hacc (Compose.NoCollOn.mono hnc hsub)
   have h2 := hcs (.fg (.block (mkBlock dg y
     (Node.acProposal (tickStep proposer dg y (tr.state y j) t x .acTick).1 t).1.fg

@@ -57,11 +57,11 @@ theorem store_reachable_of_exec (hr : FGExec acp₀ H tr) {y : Fin P.n} (hy : y 
     · obtain ⟨ℓ, -, hs⟩ := call_step hr hy hnode
       cases ℓ with
       | block B acc =>
-        rcases hs with ⟨-, h, -⟩ | ⟨-, -, he⟩
-        exacts [ih.tail (Or.inl ⟨B, h⟩), he ▸ ih]
+        rcases hs with ⟨-, h, -⟩ | ⟨-, hn, he, -⟩
+        exacts [ih.tail (Or.inl ⟨B, h⟩), he ▸ ih.keep_getD hn]
       | attestation a =>
         rw [hs]
-        exact ih.tail (Or.inr ⟨a, rfl⟩)
+        exact ih.tail (Or.inr (Or.inr ⟨a, rfl⟩))
       | attest src signed =>
         rw [hs.1]
         exact ih
@@ -95,11 +95,11 @@ theorem tree_accepted (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈ 
     · obtain ⟨ℓ, hℓ, hs⟩ := call_step hr.toExec hy hnode
       cases ℓ with
       | block X acc =>
-        rcases hs with ⟨rfl, h, -⟩ | ⟨-, -, he⟩
+        rcases hs with ⟨rfl, h, -⟩ | ⟨-, -, he, -⟩
         · rw [(tree_grows P ACP acp₀ _ hR).1 X _ h] at hB
           rcases hB with rfl | hB
           exacts [Or.inr ⟨i, Nat.lt_succ_self i, hnode.1, hℓ⟩, old hB]
-        · rw [he] at hB
+        · rw [he, keep_getD_tree] at hB
           exact old hB
       | attestation a =>
         rw [hs] at hB
@@ -131,19 +131,26 @@ private theorem σ_of_unheld {st : Store P ACP} (h : st.Reachable acp₀) {r : N
   induction h with
   | refl => exact fun _ => rfl
   | @tail st _ _ hs ih =>
-    rcases hs with ⟨B, hB⟩ | ⟨a, rfl⟩
+    rcases hs with ⟨B, hB⟩ | ⟨B, -, hB⟩ | ⟨a, rfl⟩
     · obtain ⟨pr, σ', -, -, -, -, -, rfl⟩ := onBlock_eq_some hB
       obtain ⟨atts, he⟩ := addAtts_eq (updateFinality { st with
         blocks := Function.update st.blocks B.root (some B),
-        σ := Function.update st.σ B.root σ' } σ') B.fgPayload
+        σ := Function.update st.σ B.root σ',
+        kept := Function.update st.kept B.root (some B),
+        keptσ := Function.update st.keptσ B.root σ' } σ') B.fgPayload
       obtain ⟨hb, hσ, -⟩ := updateFinality_spec { st with
         blocks := Function.update st.blocks B.root (some B),
-        σ := Function.update st.σ B.root σ' } σ'
+        σ := Function.update st.σ B.root σ',
+        kept := Function.update st.kept B.root (some B),
+        keptσ := Function.update st.keptσ B.root σ' } σ'
       intro hn
       rw [he] at hn ⊢
       simp only [hb, hσ, Function.update_apply] at hn ⊢
       split_ifs at hn ⊢
       exact ih hn
+    · obtain ⟨hb, -, -, -, -, -, hσ⟩ := keep_fields hB
+      rw [hb, hσ]
+      exact ih
     · obtain ⟨atts, he⟩ := st.onAttestation_eq a
       rw [he]
       exact ih
@@ -188,7 +195,7 @@ private theorem signed_run_record (hr : FGExec acp₀ H tr) {v : Fin P.n} (hv : 
       cases ℓ with
       | block B acc =>
         refine ⟨inputs, hin, ?_, sign_of fun a src _ h => by rw [hℓ] at h; cases h⟩
-        rcases hs with ⟨-, -, h⟩ | ⟨-, -, h⟩ <;> rw [h, hrec]
+        rcases hs with ⟨-, -, h⟩ | ⟨-, -, -, h⟩ <;> rw [h, hrec]
       | attestation a =>
         exact ⟨inputs, hin, hs ▸ hrec, sign_of fun a src _ h => by rw [hℓ] at h; cases h⟩
       | attest src signed =>

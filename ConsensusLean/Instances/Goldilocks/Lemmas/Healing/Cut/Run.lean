@@ -45,6 +45,7 @@ theorem signAt_entry_from (h : LocalRun proposer dg H sg tr ini) (hy : y ∈ H) 
 attestation. -/
 theorem fg_step (h : LocalRun proposer dg H sg tr ini) (hy : y ∈ H) (m : Nat) :
     (tr.state y (m + 1)).fg = (tr.state y m).fg ∨
+      (∃ B, (tr.state y (m + 1)).fg = ((tr.state y m).fg.keep B).getD (tr.state y m).fg) ∨
       (∃ B, tr.AcceptAt y m B ∧ (tr.state y m).fg.onBlock B = some (tr.state y (m + 1)).fg) ∨
       ∃ a, tr.AttCallAt y m a ∧
         (tr.state y (m + 1)).fg = (tr.state y m).fg.onAttestation a := by
@@ -53,9 +54,9 @@ theorem fg_step (h : LocalRun proposer dg H sg tr ini) (hy : y ∈ H) (m : Nat) 
     rw [Trace.state_succ_of_call _ hc]
     have hs := h.cutLaw y hy m c hc
     rcases c with ⟨⟨B, _ | _⟩ | a | ⟨C, _ | a⟩⟩ | ℓ
-    · exact Or.inl (by rw [hs.2])
-    · exact Or.inr (Or.inl ⟨B, hc, hs.2.1⟩)
-    · exact Or.inr (Or.inr ⟨a, hc, hs.1⟩)
+    · exact Or.inr (Or.inl ⟨B, by rw [hs.2]⟩)
+    · exact Or.inr (Or.inr (Or.inl ⟨B, hc, hs.2.1⟩))
+    · exact Or.inr (Or.inr (Or.inr ⟨a, hc, hs.1⟩))
     · exact Or.inl (by rw [hs.2])
     · exact Or.inl hs.2.1
     · exact Or.inl hs.2.2.1
@@ -66,12 +67,15 @@ theorem fg_step (h : LocalRun proposer dg H sg tr ini) (hy : y ∈ H) (m : Nat) 
 theorem hmax_mono (h : LocalRun proposer dg H sg tr ini) (hy : y ∈ H) :
     Monotone fun m => (tr.state y m).fg.hmax := by
   refine monotone_nat_of_le_succ fun m => ?_
-  rcases fg_step h hy m with he | ⟨B, -, hB⟩ | ⟨a, -, he⟩
+  rcases fg_step h hy m with he | ⟨B, he⟩ | ⟨B, -, hB⟩ | ⟨a, -, he⟩
   · rw [he]
+  · rw [he, (Store.keep_getD_fields _ B).2.2.2.2.1]
   · obtain ⟨pr, σ', -, -, -, -, -, he⟩ := Store.onBlock_eq_some hB
     obtain ⟨atts, ha⟩ := Store.addAtts_eq (Store.updateFinality { (tr.state y m).fg with
       blocks := Function.update (tr.state y m).fg.blocks B.root (some B),
-      σ := Function.update (tr.state y m).fg.σ B.root σ' } σ') B.fgPayload
+      σ := Function.update (tr.state y m).fg.σ B.root σ',
+      kept := Function.update (tr.state y m).fg.kept B.root (some B),
+      keptσ := Function.update (tr.state y m).fg.keptσ B.root σ' } σ') B.fgPayload
     rw [he, ha, (Store.updateFinality_spec _ _).2.2.2.1]
     exact le_max_left _ _
   · obtain ⟨atts, ha⟩ := (tr.state y m).fg.onAttestation_eq a
@@ -114,8 +118,10 @@ theorem pool_processed (h : LocalRun proposer dg H sg tr ini) (hy : y ∈ H)
     have lift : a ∈ (tr.state y m).fg.atts → ∃ k < m + 1, tr.ProcessAttAt y k a := fun ha =>
       let ⟨k, hk, hp⟩ := ih ha
       ⟨k, by omega, hp⟩
-    rcases fg_step h hy m with he | ⟨B, hA, hB⟩ | ⟨b, hb, he⟩
+    rcases fg_step h hy m with he | ⟨B, he⟩ | ⟨B, hA, hB⟩ | ⟨b, hb, he⟩
     · exact lift (he ▸ ha)
+    · rw [he, (Store.keep_getD_fields _ B).2.2.2.2.2.1] at ha
+      exact lift ha
     · rcases (Store.onBlock_fields hB).choose_spec.choose_spec.2.2.2.2.2.2 a ha with ha | ha
       · exact lift ha
       · exact ⟨m, by omega, Or.inr ⟨B, hA, ha⟩⟩

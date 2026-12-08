@@ -550,8 +550,9 @@ private theorem headState_block (L : Local ep p) (B : Beacon p.n)
   split
   · simpa only [transition, List.flatMap_nil, List.append_nil] using h
   split
-  · simpa only [transition, List.flatMap_cons, List.flatMap_nil, List.nil_append,
-      List.append_nil] using h
+  · exact ⟨h.1, fun m cs hm => h.2 m cs (by
+      simpa only [transition, List.flatMap_cons, List.flatMap_nil, List.nil_append,
+        List.append_nil] using hm)⟩
   · rename_i fg hfg
     let M := {L.node with fg := fg}
     let r := Goldilocks.Node.acCall L.key M L.time (.block B)

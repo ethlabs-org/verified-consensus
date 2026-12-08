@@ -71,9 +71,64 @@ theorem tree_cases (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin P.n} (hy
             rw [(Store.tree_grows P _ _ _ hr).1 B _ hlaw.2.1] at hX
             rcases hX with rfl | hX
             exacts [Or.inr ⟨i, by omega, hc⟩, old hX]
-          | false => exact old (hlaw.2 ▸ hX)
+          | false =>
+            rw [hlaw.2] at hX
+            exact old ((Store.keep_getD_tree _ B) ▸ hX)
         | attestation a =>
           rw [hlaw.1, (Store.tree_grows P _ _ _ hr).2 a] at hX
+          exact old hX
+        | attest C s =>
+          cases s with
+          | none => exact old (hlaw.2 ▸ hX)
+          | some a => exact old (hlaw.2.1 ▸ hX)
+    · rw [tr.state_succ_of_not fun c hc' => hc ⟨c, hc'⟩] at hX
+      exact old hX
+
+/-- **A block of an honest `K` is genesis or was the block of a block call of that node before.**
+-/
+theorem kept_cases (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin P.n} (hy : y ∈ H)
+    {i : Nat} {X : A.Blk} (hX : X ∈ (tr.state y i).fg.keptSet) :
+    X = P.genesisBlock A.genesisPayload ∨
+      ∃ k < i, ∃ acc, tr.CallAt y k (.fg (.block X acc)) ∧
+        (tr.state y k).fg.kept X.root = none := by
+  induction i with
+  | zero =>
+    left
+    rw [Trace.state, h.init y hy] at hX
+    exact Store.mem_init_keptSet.1 hX
+  | succ i ih =>
+    have old : X ∈ (tr.state y i).fg.keptSet →
+        X = P.genesisBlock A.genesisPayload ∨ ∃ k < i + 1, ∃ acc,
+          tr.CallAt y k (.fg (.block X acc)) ∧ (tr.state y k).fg.kept X.root = none := fun hX =>
+      (ih hX).imp_right fun ⟨k, hk, hacc⟩ => ⟨k, by omega, hacc⟩
+    by_cases hc : ∃ c, tr.CallAt y i c
+    · obtain ⟨c, hc⟩ := hc
+      have hlaw := h.cutLaw y hy i c hc
+      rw [tr.state_succ_of_call hc] at hX
+      cases c with
+      | ac ℓ => exact old (hlaw.2.2.1 ▸ hX)
+      | fg ℓ =>
+        cases ℓ with
+        | block B acc =>
+          cases acc with
+          | true =>
+            obtain ⟨pr, -, hpr, -⟩ := Store.onBlock_eq_some hlaw.2.1
+            have hnew := (Store.onBlock_kept_guards hlaw.2.1 hpr).1
+            rw [Store.onBlock_keptSet hlaw.2.1] at hX
+            rcases hX with rfl | hX
+            exacts [Or.inr ⟨i, by omega, true, hc, hnew⟩, old hX]
+          | false =>
+            rw [hlaw.2] at hX
+            change X ∈ (((tr.state y i).fg.keep B).getD (tr.state y i).fg).keptSet at hX
+            cases hk : (tr.state y i).fg.keep B with
+            | none => rw [hk] at hX; exact old hX
+            | some st' =>
+              obtain ⟨-, -, -, hnew, -⟩ := Store.keep_eq_some hk
+              rw [hk, Option.getD_some, Store.keep_keptSet hk] at hX
+              rcases hX with rfl | hX
+              exacts [Or.inr ⟨i, by omega, false, hc, hnew⟩, old hX]
+        | attestation a =>
+          rw [hlaw.1, Store.onAttestation_keptSet] at hX
           exact old hX
         | attest C s =>
           cases s with
@@ -110,6 +165,31 @@ theorem tree_subset_run (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin P.n
     (i : Nat) :
     (tr.state y i).fg.tree ⊆ insert (P.genesisBlock A.genesisPayload) {B | tr.Occurs B} :=
   fun _ hX => (tree_cases h hy hX).imp_right fun ⟨k, _, hk⟩ => ⟨y, k, true, hk⟩
+
+/-- **The blocks of an honest `K` are genesis or occur in the run.** -/
+theorem kept_subset_run (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin P.n} (hy : y ∈ H)
+    (i : Nat) :
+    (tr.state y i).fg.keptSet ⊆ insert (P.genesisBlock A.genesisPayload) {B | tr.Occurs B} :=
+  fun _ hX => (kept_cases h hy hX).imp_right fun ⟨k, _, acc, hk, _⟩ => ⟨y, k, acc, hk⟩
+
+/-- **A block that an honest node admits to `K` has its digest as root, its slot's proposer, and a
+root other than genesis.** -/
+theorem kept_facts (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin P.n} (hy : y ∈ H)
+    {k : Nat} {X : A.Blk} {acc : Bool} (hk : tr.CallAt y k (.fg (.block X acc)))
+    (hnew : (tr.state y k).fg.kept X.root = none) :
+    X.RootOk dg ∧ X.proposer = proposer X.slot ∧ X.root ≠ P.genesisRoot := by
+  refine ⟨?_, ?_, fun hg => ?_⟩
+  · rcases blockCall_cases h hy hk with hg | ⟨j, x, -, -, -, -, d, p, -, rfl, -⟩
+    · exact (h.wire y hy k _ _ hg).1
+    · rfl
+  · rcases blockCall_cases h hy hk with hg | ⟨j, x, -, -, -, hp, d, p, -, rfl, -⟩
+    · exact h.proposerCredential y hy k _ _ hg
+    · exact hp.2.2.symm
+  · have hG := (fg_reachable h hy k).tree_kept
+      (Store.accepted_tree P _ _ _ (fg_reachable h hy k)).2.2.1
+    change (tr.state y k).fg.kept P.genesisRoot = some _ at hG
+    rw [← hg, hnew] at hG
+    cases hG
 
 /-- **Under `NoColl`, blocks of honest trees with one root are one block.** -/
 private theorem tree_root_inj (h : Node.LocalRun proposer dg H sg tr ini) (hnc : NoCollRun dg tr)

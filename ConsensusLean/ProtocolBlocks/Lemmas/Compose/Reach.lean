@@ -53,11 +53,17 @@ private theorem step_fg {t : Time} {st st' : NodeState A} {c : Cut A}
         refine ⟨hr.tail (Or.inl ⟨B, hb⟩), ?_, (Store.finalized_monotone P _ _).1 B _ hb⟩
         rw [(Store.tree_grows P _ _ _ hr).1 B _ hb]
         exact Set.subset_insert _ _
-      | false => obtain ⟨-, rfl⟩ := h; exact same rfl
+      | false =>
+        obtain ⟨hon, rfl⟩ := h
+        obtain ⟨hb, hF, -⟩ := Store.keep_getD_fields st.fg B
+        have ht : ((st.fg.keep B).getD st.fg).tree = st.fg.tree := Store.tree_congr hb
+        refine ⟨hr.keep_getD hon, ht ▸ subset_rfl, ?_⟩
+        rw [Store.Anc, ht, hF]
+        exact .refl
     | attestation a =>
       obtain ⟨he, -, -⟩ := h
       rw [he, (Store.finalized_monotone P _ _).2 a, (Store.tree_grows P _ _ _ hr).2 a]
-      exact ⟨hr.tail (Or.inr ⟨a, rfl⟩), subset_rfl, .refl⟩
+      exact ⟨hr.tail (Or.inr (Or.inr ⟨a, rfl⟩)), subset_rfl, .refl⟩
     | attest C s =>
       cases s with
       | none => obtain ⟨-, rfl⟩ := h; exact same rfl
@@ -121,13 +127,13 @@ theorem payloadFrom_initial {s₀ : A.State}
 reachable; under requirement 5 from `s₀`, the AC state is reachable from `s₀` inside the tree with
 the current frame, by a last call not after `t`; under the requirements of the AC started at `s₀`,
 the pool holds well-formed attestations; the record is the client run over some entry states; when
-genesis has its digest as root, every held block does. -/
+genesis has its digest as root, every kept block does. -/
 private structure NInv (v : Fin P.n) (s₀ : A.State) (st : NodeState A) (t : Time) : Prop where
   fg : st.fg.Reachable A.genesisPayload
   ac : A.ReqPayloadFrom s₀ v → ∃ t₀ ≤ t, A.ReachableAtFrom s₀ v st.fg.tree st.ac (frame st) t₀
   rcd : ∃ σes : List (FG.ChainState P.n), st.record = (FG.Record.run v FG.Record.empty σes).1
   wf : ∀ a ∈ st.fg.atts, a.WellFormed
-  roots : (P.genesisBlock A.genesisPayload).RootOk dg → ∀ X ∈ st.fg.tree, X.RootOk dg
+  roots : (P.genesisBlock A.genesisPayload).RootOk dg → ∀ X ∈ st.fg.keptSet, X.RootOk dg
 
 variable {s₀ : A.State}
 
@@ -194,7 +200,7 @@ private theorem NInv.fgAtt {st : NodeState A} {t : Time} (h : NInv dg self s₀ 
   have hr := h.fg
   have htree := (Store.tree_grows P _ _ _ hr).2 a
   have hfr := (Store.accept_is_frame_step P _ _ _ hr).2 a
-  refine ⟨hr.tail (Or.inr ⟨a, rfl⟩), fun hq => ?_, h.rcd, fun b hb => ?_, fun hg => ?_⟩
+  refine ⟨hr.tail (Or.inr (Or.inr ⟨a, rfl⟩)), fun hq => ?_, h.rcd, fun b hb => ?_, fun hg => ?_⟩
   · obtain ⟨t₀, ht₀, hR⟩ := h.ac hq
     refine ⟨t₀, ht₀, ?_⟩
     change A.ReachableAtFrom s₀ self (st.fg.onAttestation a).tree st.ac
@@ -205,8 +211,8 @@ private theorem NInv.fgAtt {st : NodeState A} {t : Time} (h : NInv dg self s₀ 
     rcases (Store.onAttestation_fields st.fg a).2.2 b hb with hb | rfl
     · exact h.wf b hb
     · exact hwf
-  · change ∀ X ∈ (st.fg.onAttestation a).tree, X.RootOk dg
-    rw [htree]
+  · change ∀ X ∈ (st.fg.onAttestation a).keptSet, X.RootOk dg
+    rw [Store.onAttestation_keptSet]
     exact h.roots hg
 
 private theorem NInv.onAttestation {st : NodeState A} {t : Time} (h : NInv dg self s₀ st t)
@@ -221,7 +227,26 @@ private theorem NInv.onBlock {st : NodeState A} {t : Time} (h : NInv dg self s�
   split_ifs with hf
   · exact h
   split
-  · exact h
+  · rename_i hon
+    cases hk : st.fg.keep B with
+    | none => simp only [Option.getD_none]; exact h
+    | some fg' =>
+      simp only [Option.getD_some]
+      obtain ⟨hb, hF, hJ, hj, hm, ha, hσ⟩ := Store.keep_fields hk
+      have hfr : frame { st with fg := fg' } = frame st := by
+        change fg'.toFrame = st.fg.toFrame
+        rw [Store.keep_eq_with hk, Store.toFrame_kept]
+      have ht : fg'.tree = st.fg.tree := Store.tree_congr hb
+      refine ⟨h.fg.tail (Or.inr (Or.inl ⟨B, hon, hk⟩)), fun hq => ?_, h.rcd,
+        fun a ha' => h.wf a (ha ▸ ha'), fun hg => ?_⟩
+      · obtain ⟨t₀, ht₀, hR⟩ := h.ac hq
+        exact ⟨t₀, ht₀, by
+          change A.ReachableAtFrom s₀ self fg'.tree st.ac _ t₀; rw [hfr, ht]; exact hR⟩
+      · change ∀ X ∈ fg'.keptSet, X.RootOk dg
+        rw [Store.keep_keptSet hk]
+        rintro X (rfl | hX)
+        · exact hro
+        · exact h.roots hg X hX
   rename_i fg' hb
   have hr := h.fg
   have hr' : fg'.Reachable A.genesisPayload := hr.tail (Or.inl ⟨B, hb⟩)
@@ -241,8 +266,8 @@ private theorem NInv.onBlock {st : NodeState A} {t : Time} (h : NInv dg self s�
     · rw [(Store.updateFinality_spec _ _).2.2.1] at ha
       exact h.wf a ha
     · exact ((P.fg.stateTransition_eq_some.1 hσ').1.2 a ha).1
-  · change X ∈ fg'.tree at hX
-    rw [htree] at hX
+  · change X ∈ fg'.keptSet at hX
+    rw [Store.onBlock_keptSet hb] at hX
     rcases hX with rfl | hX
     · exact hro
     · exact h.roots hg X hX
@@ -326,7 +351,7 @@ private theorem nInv_of_reachable {cfg : Config A} (h : Reachable proposer dg se
         ac := fun _ => ⟨0, le_rfl, .init _ init_initialFrame (frameIn_store .refl)⟩
         rcd := ⟨[], rfl⟩
         wf := fun a ha => by cases ha
-        roots := fun hg X hX => by rw [mem_init_tree hX]; exact hg }
+        roots := fun hg X hX => by rw [Store.mem_init_keptSet.1 hX]; exact hg }
   | tail _ hs ih =>
     obtain ⟨e, t', ht, -, hw, hst, htime, -⟩ := hs
     rw [hst, htime]
@@ -471,7 +496,9 @@ private theorem step_tree {t : Time} {st st' : NodeState A} {c : Cut A}
         rcases hX with rfl | hX
         · exact Or.inr hs
         · exact Or.inl hX
-      | false => obtain ⟨-, rfl⟩ := h; exact Or.inl hX
+      | false =>
+        obtain ⟨-, rfl⟩ := h
+        exact Or.inl ((Store.keep_getD_tree st.fg B) ▸ hX)
     | attestation a =>
       rw [h.1, (Store.tree_grows P _ _ _ hr).2 a] at hX
       exact Or.inl hX
@@ -579,7 +606,7 @@ theorem honest_block_accepted_from {s₀ : A.State}
       d.head ∈ r.1.fg.tree ∧ r.1.fg.Anc r.1.fg.F d.head ∧ d.head.slot < B.slot ∧
       (∀ a ∈ B.fgPayload, a.WellFormed ∧ (r.1.fg.σ d.head.root).validAtt a) ∧
       A.validPayload B ∧ B.RootOk dg ∧
-      (NoCollOn dg (insert B r.1.fg.tree) → r.1.fg.blocks B.root = none ∧
+      (NoCollOn dg (insert B r.1.fg.keptSet) → r.1.fg.blocks B.root = none ∧
         ∃ fg', r.1.fg.onBlock B = some fg') := by
   dsimp only
   intro d p hdp
@@ -619,8 +646,9 @@ theorem honest_block_accepted_from {s₀ : A.State}
       have hX : X ∈ fg.tree := by
         change fg.blocks X.root = some X
         rw [hXr]; exact hb
-      have hXB := hnc X (Set.mem_insert_of_mem _ hX) B (Set.mem_insert _ _)
-        ((h₁.roots hg X hX).symm.trans (hXr.trans rfl))
+      have hXB := hnc X (Set.mem_insert_of_mem _ (h₁.fg.tree_subset_kept hX)) B
+        (Set.mem_insert _ _)
+        ((h₁.roots hg X (h₁.fg.tree_subset_kept hX)).symm.trans (hXr.trans rfl))
       have := hslot X hX
       rw [hXB.2.1] at this
       exact lt_irrefl _ this
@@ -630,18 +658,36 @@ theorem honest_block_accepted_from {s₀ : A.State}
   have hst : (fg.σ d.head.root).s < B.slot := lt_of_le_of_lt (σ_slot h₁.fg hHt.1) hHs
   obtain ⟨σ', hσ'⟩ : ∃ σ', P.fg.stateTransition (fg.σ d.head.root) B.fgView = some σ' :=
     ⟨_, P.fg.stateTransition_eq_some.2 ⟨⟨hst, hatts⟩, rfl⟩⟩
-  refine Option.ne_none_iff_exists'.1 ?_
-  unfold Store.onBlock
-  rw [show B.parent = some d.head.root from rfl]
-  dsimp only
-  split_ifs with hc
-  · exfalso
-    simp only [hnone, hHb, Option.isSome_none, Option.isNone_some, Bool.false_eq_true,
-      false_or] at hc
-    exact hc ((Anc.mono (Set.subset_insert _ _) (Anc.mono (fun _ h => h.1) hFH)).tail
-      ⟨Set.mem_insert_of_mem _ hHt.1, Set.mem_insert _ _, rfl⟩)
-  · rw [hσ']
-    exact Option.some_ne_none _
+  have hanc : Anc (insert B fg.tree) fg.F B :=
+    (Anc.mono (Set.subset_insert _ _) (Anc.mono (fun _ h => h.1) hFH)).tail
+      ⟨Set.mem_insert_of_mem _ hHt.1, Set.mem_insert _ _, rfl⟩
+  -- The root is new to `K`: a kept block with it has `B`'s content, so it extends `Σ.F` and is
+  -- held, which `hnone` excludes.
+  have hknone : fg.kept B.root = none := by
+    cases hk : fg.kept B.root with
+    | none => rfl
+    | some X =>
+      exfalso
+      have hXr := Store.Reachable.kept_root h₁.fg hk
+      have hXK : X ∈ fg.keptSet := by
+        change fg.kept X.root = some X
+        rw [hXr]; exact hk
+      have hXB := hnc X (Set.mem_insert_of_mem _ hXK) B (Set.mem_insert _ _)
+        ((h₁.roots hg X hXK).symm.trans (hXr.trans rfl))
+      have hHK : d.head ∈ fg.keptSet := h₁.fg.tree_subset_kept hHt.1
+      have hFX : Anc fg.keptSet fg.F X :=
+        (Anc.mono h₁.fg.tree_subset_kept (Anc.mono (fun _ h => h.1) hFH)).tail
+          ⟨hHK, hXK, hXB.1.trans rfl⟩
+      have hXT := Store.Reachable.kept_ext_F h₁.fg hFX
+      have hb : fg.blocks B.root = some X := by rw [← hXr]; exact hXT
+      rw [hnone] at hb
+      cases hb
+  have hkσ : fg.keptσ d.head.root = fg.σ d.head.root := Store.Reachable.keptσ_eq h₁.fg hHb
+  have hgate := Store.Reachable.gate_kept h₁.fg (h₁.fg.tree_subset_kept hHt.1)
+    (B := B) (by rw [hkσ]; exact hσ')
+  rw [hkσ] at hgate
+  exact Option.isSome_iff_exists.1 (Store.onBlock_isSome_of_guards rfl hnone (by rw [hHb]; rfl)
+    hanc hknone (by rw [h₁.fg.tree_kept hHb]; rfl) hgate hσ')
 
 /-- **C0.3**: `honest_block_accepted_from` at the AC's initial state. -/
 theorem honest_block_accepted {V : HeadViability P.n (List (FG.Att P.n)) A.Payload A.State A.Msg} :

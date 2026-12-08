@@ -1047,7 +1047,8 @@ theorem tick_A {st : NodeState N1} {k : Nat} (hg : Good st (4 * (k + 1))) :
     rfl
   · have ht1 : tip (t + 1) = k + 1 := tip_A1 k
     refine ⟨?_, ?_, ?_, ?_⟩
-    · rw [honA, ht1]; exact ⟨hfg'.blocks, hfg'.sigma, hfg'.J, hfg'.hj, hfg'.hmax, hfg'.F⟩
+    · rw [honA, ht1]; exact ⟨hfg'.blocks, hfg'.sigma, hfg'.J, hfg'.hj, hfg'.hmax, hfg'.F,
+        hfg'.kept⟩
     · rw [honA, ht1]
     · rw [ht1]; exact hrec'
     · have hperm : A₃.mayVote = st.ac.mayVote := by

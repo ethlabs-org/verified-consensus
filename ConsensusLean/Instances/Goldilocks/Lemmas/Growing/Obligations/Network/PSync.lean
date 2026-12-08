@@ -49,12 +49,12 @@ private theorem ownBlockAt_accept (hrun : LocalRun proposer dg H sg tr ini)
     have h := Compose.honest_block_accepted_from proposer dg y (hreq y)
       hroot cfg _ _ x fgDue hr hs hp dd pay (by rw [hst]; exact hdp)
     simp only [hst] at h
-    have key : Compose.NoCollOn dg (insert B ((tr.upTo d).state y j).fg.tree) →
+    have key : Compose.NoCollOn dg (insert B ((tr.upTo d).state y j).fg.keptSet) →
         ∃ fg', ((tr.upTo d).state y j).fg.onBlock B = some fg' := by
       rw [hB]
       exact fun hnc => (h.2.2.2.2.2.2 hnc).2
     have hon := key (hnc'.mono (Set.insert_subset_iff.2
-      ⟨Or.inr ⟨y, j + 2, acc, hc'⟩, Compose.tree_subset_run run hy j⟩))
+      ⟨Or.inr ⟨y, j + 2, acc, hc'⟩, Compose.kept_subset_run run hy j⟩))
     have he := hacc.mpr hon
     subst acc
     exact hc

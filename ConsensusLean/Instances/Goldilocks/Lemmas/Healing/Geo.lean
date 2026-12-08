@@ -150,13 +150,17 @@ private theorem jMax_updateFinality {st : Store P ACP} (hr : st.Reachable acp₀
 
 private theorem jMax_step {st st' : Store P ACP} (hr : st.Reachable acp₀) (hJ : JMax st)
     (hs : Store.Step st st') : JMax st' := by
-  rcases hs with ⟨B, hB⟩ | ⟨a, rfl⟩
+  rcases hs with ⟨B, hB⟩ | ⟨B, -, hB⟩ | ⟨a, rfl⟩
   · obtain ⟨pr, σ', -, hn, -, -, -, rfl⟩ := Store.onBlock_eq_some hB
     obtain ⟨atts, he⟩ := Store.addAtts_eq (Store.updateFinality
       { st with blocks := Function.update st.blocks B.root (some B),
-                σ := Function.update st.σ B.root σ' } σ') B.fgPayload
+                σ := Function.update st.σ B.root σ',
+                kept := Function.update st.kept B.root (some B),
+                keptσ := Function.update st.keptσ B.root σ' } σ') B.fgPayload
     rw [he]
     exact jMax_congr rfl rfl rfl rfl (jMax_updateFinality hr hJ hn _ rfl rfl rfl rfl)
+  · obtain ⟨-, -, -, -, -, -, -, rfl⟩ := Store.keep_eq_some hB
+    exact jMax_congr rfl rfl rfl rfl hJ
   · obtain ⟨atts, he⟩ := Store.onAttestation_eq st a
     rw [he]
     exact jMax_congr rfl rfl rfl rfl hJ

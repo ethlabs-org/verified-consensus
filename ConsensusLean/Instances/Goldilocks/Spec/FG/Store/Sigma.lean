@@ -9,7 +9,8 @@ public import ConsensusLean.Instances.Goldilocks.Spec.Common.Tree
 
 The FG state of a node (`specs/goldilocks/tex/shared/composition.tex` §"State";
 `specs/goldilocks/tex/shared/fg.tex` §"Finality caches and frame"):
-`Σ = (T, σ[·], F, J, h_j, h_max, attestations)`. The tree `Σ.T` is kept by root, the way the
+`Σ = (T, σ[·], F, J, h_j, h_max, attestations)`, with the dependency store `K` of the witnessed
+timeout (`kept`). The tree `Σ.T` is kept by root, the way the
 store tests it (a block enters only when no held block has its root), so a held root names one
 block; `Σ.σ` is kept by root too. `Σ.F` and `Σ.J` are blocks of the tree. The FG reads a block
 through `Block.fgView` (root, slot, proposer, attestations; the proposer is carried, not read)
@@ -60,6 +61,12 @@ structure Store (P : Params) (ACP : Type) where
   /-- `Σ.attestations`: the processed attestations, one copy of each, in the order of first
   acceptance. -/
   atts : List (FG.Att P.n)
+  /-- `K` by root: the validated block with each root, whatever `Σ.F` is (the dependency store
+  of the witnessed timeout). `Σ.T ⊆ K`; the caches and the frame read `Σ.T` only. -/
+  kept : Nat → Option (NodeBlock P ACP)
+  /-- The chain state of the kept block with each root (read only for kept roots; it equals
+  `Σ.σ` on held roots). -/
+  keptσ : Nat → FG.ChainState P.n
 
 namespace Store
 
@@ -71,8 +78,8 @@ def tree : Set (NodeBlock P ACP) := {B | st.blocks B.root = some B}
 /-- Ancestry inside `Σ.T`. -/
 abbrev Anc : NodeBlock P ACP → NodeBlock P ACP → Prop := Goldilocks.Anc st.tree
 
-/-- The initial FG state: genesis alone, `F = J = genesis`, `h_j = 0`, `h_max = 1`, the
-initial chain state, an empty pool. -/
+/-- The initial FG state: genesis alone (in `Σ.T` and in `K`), `F = J = genesis`, `h_j = 0`,
+`h_max = 1`, the initial chain state (in `Σ.σ` and for `K`), an empty pool. -/
 def init (acp₀ : ACP) : Store P ACP where
   blocks r := if r = P.genesisRoot then some (P.genesisBlock acp₀) else none
   σ _ := FG.ChainState.init P.fg
@@ -81,6 +88,11 @@ def init (acp₀ : ACP) : Store P ACP where
   hj := 0
   hmax := 1
   atts := []
+  kept r := if r = P.genesisRoot then some (P.genesisBlock acp₀) else none
+  keptσ _ := FG.ChainState.init P.fg
+
+/-- `K` as a set of blocks. -/
+def keptSet : Set (NodeBlock P ACP) := {B | st.kept B.root = some B}
 
 end Store
 

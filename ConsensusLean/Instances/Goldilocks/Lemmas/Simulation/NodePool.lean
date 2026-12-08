@@ -123,7 +123,7 @@ private theorem tickStep_atts (pr : Nat → Fin P.n) (dg : Digest (List (FG.Att 
         split
         · rfl
         · split
-          · rfl
+          · exact (Store.keep_getD_fields _ _).2.2.2.2.2.1
           · rename_i fg' hb
             obtain ⟨-, σ', -, -, -, -, -, rfl⟩ := Store.onBlock_eq_some hb
             change (Store.addAtts _ _).atts = _

@@ -6,6 +6,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
 import all ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 
 public section
 
@@ -54,8 +55,11 @@ private theorem fgHeaders_onBlock {p : Public} {L : Local ep p} (h : FGHeaders L
     exact h.2 root D hD
   cases hfg : L.node.fg.onBlock B with
   | none =>
-    have he : M = L.node := by simp only [M, Goldilocks.Node.onBlock, ite_eq_right ht, hfg]
+    have he : M = { L.node with fg := (L.node.fg.keep B).getD L.node.fg } := by
+      simp only [M, Goldilocks.Node.onBlock, ite_eq_right ht, hfg]
     rw [he] at hD ⊢
+    change ((L.node.fg.keep B).getD L.node.fg).blocks root = some D at hD
+    rw [(Goldilocks.Store.keep_getD_fields L.node.fg B).1] at hD
     exact h.2 root D hD
   | some fg =>
     have he : M = (Goldilocks.Node.acCall L.key {L.node with fg := fg} L.time (.block B)).1 := by

@@ -59,8 +59,9 @@ private theorem onBlock_reachable {P : Params} {A : NodeAC P} (self : Fin P.n)
   · obtain ⟨_, fg', hf, he⟩ := Node.mem_onBlock_accepted self st t B ha
     rw [he]
     exact h.tail (Or.inl ⟨B, hf⟩)
-  · rw [Node.onBlock_eq_of_not_accepted self st t B ha]
-    exact h
+  · rcases (Node.onBlock_eq_of_not_accepted self st t B ha).2.2 with he | ⟨hn, he⟩
+    · rw [he]; exact h
+    · rw [he]; exact h.keep_getD hn
 
 private theorem processOne_record {sp : AC.ACParams}
     (io : VoteAuth sp.n binding) (hs : List (Header Info × Nat))
@@ -96,7 +97,7 @@ theorem processOne_reachable {sp : AC.ACParams}
   · simp only [relayIf, apply]
     split <;> exact onBlock_reachable _ _ _ _ h
   · exact h
-  · exact h.tail (Or.inr ⟨_, rfl⟩)
+  · exact h.tail (Or.inr (Or.inr ⟨_, rfl⟩))
   · exact h
 
 private theorem recordOwn_reachable {sp : AC.ACParams}
@@ -145,7 +146,7 @@ private theorem fgUpdate_history {sp : AC.ACParams}
       · rw [hrun]
         exact List.subset_append_left _ _
       · split
-        · exact hreach.tail (Or.inr ⟨a, rfl⟩)
+        · exact hreach.tail (Or.inr (Or.inr ⟨a, rfl⟩))
         · exact hreach
 
 private theorem process_record {sp : AC.ACParams}
@@ -226,7 +227,7 @@ private theorem history_poll_sign {sp : AC.ACParams}
     refine ⟨(fgUpdate_self (release := release) st).trans hk, ?_, ins ++ [σ], ?_, ?_, ?_⟩
     · simp only [fgUpdate_eq, hC, ha]
       split
-      · exact hr.tail (Or.inr ⟨a, rfl⟩)
+      · exact hr.tail (Or.inr (Or.inr ⟨a, rfl⟩))
       · exact hr
     · intro x hx
       rcases List.mem_append.mp hx with hx | hx
@@ -257,7 +258,7 @@ private theorem history_heldDrain {sp : AC.ACParams}
     intro l
     induction l with
     | nil => exact fun _ h => h
-    | cons a l ih => exact fun n h => ih _ (h.tail (Or.inr ⟨a, rfl⟩))
+    | cons a l ih => exact fun n h => ih _ (h.tail (Or.inr (Or.inr ⟨a, rfl⟩)))
   obtain ⟨atts, hd⟩ := heldDrain_eq st
   refine ⟨(heldDrain_self st).trans hk, ?_, ins, hi, ?_, hout⟩
   · rw [heldDrain_node]

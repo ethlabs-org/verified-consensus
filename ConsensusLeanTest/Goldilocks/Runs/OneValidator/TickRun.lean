@@ -506,7 +506,9 @@ theorem cutStep_atts {self : Fin P.n} {t : Time} {st st' : NodeState A} {c : Cut
     rcases onBlock_atts h.2.1 a ha with h' | h'
     · exact Or.inl h'
     · exact Or.inr (Or.inl ⟨B, rfl, h'⟩)
-  | .fg (.block B false), h => exact Or.inl (h.2 ▸ ha)
+  | .fg (.block B false), h =>
+    rw [h.2] at ha
+    exact Or.inl ((Store.keep_getD_fields st.fg B).2.2.2.2.2.1 ▸ ha)
   | .fg (.attestation a'), h =>
     rw [h.1] at ha
     rcases onAttestation_atts _ a' a ha with h' | rfl

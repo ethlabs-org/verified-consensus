@@ -10,6 +10,7 @@ public import ConsensusLean.Lemmas.Model.Credentials
 public import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Model.DutyFold
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 
 -- The release and held-view proofs share the private local-state invariants in this file.
 set_option linter.style.longFile 3000
@@ -132,7 +133,11 @@ private theorem Headers.onBlock {L : Local ep p} (h : Headers L) (B : Beacon p.n
   split
   · exact h
   split
-  · exact h
+  · have hb := (Goldilocks.Store.keep_getD_fields L.node.fg B).1
+    intro e he
+    obtain ⟨h1, h2, D, hD, hDe⟩ := h e he
+    exact ⟨h1, h2, D, by change ((L.node.fg.keep B).getD L.node.fg).blocks _ = _; rw [hb]; exact hD,
+      hDe⟩
   · rename_i fg hf
     let Φ : Frame p.n := Goldilocks.Node.frame {L.node with fg := fg}
     let A : State p.n := eraseState L.node.ac

@@ -82,12 +82,14 @@ theorem payload_mem_atts (hr : st.Reachable acp₀) :
     cases hB
     cases ha
   | @tail s s' _ hs ih =>
-    rcases hs with ⟨B', hB'⟩ | ⟨b, rfl⟩
+    rcases hs with ⟨B', hB'⟩ | ⟨B', -, hB'⟩ | ⟨b, rfl⟩
     · obtain ⟨pr, σ', -, -, -, -, -, rfl⟩ := Goldilocks.Store.onBlock_eq_some hB'
       intro B hB a ha
       set st₁ : Store P ACP :=
         { s with blocks := Function.update s.blocks B'.root (some B'),
-                 σ := Function.update s.σ B'.root σ' } with hst₁
+                 σ := Function.update s.σ B'.root σ',
+                 kept := Function.update s.kept B'.root (some B'),
+                 keptσ := Function.update s.keptσ B'.root σ' } with hst₁
       obtain ⟨hb, -, hat, -⟩ := Goldilocks.Store.updateFinality_spec st₁ σ'
       obtain ⟨hb2, -⟩ := Goldilocks.Store.addAtts_fields (Store.updateFinality st₁ σ') B'.fgPayload
       have hB2 : (Function.update s.blocks B'.root (some B')) B.root = some B := by
@@ -102,6 +104,12 @@ theorem payload_mem_atts (hr : st.Reachable acp₀) :
         refine mem_addAtts (Or.inl ?_)
         rw [hat]
         exact ih B hB2 a ha
+    · obtain ⟨hb, -, -, -, -, hat, -⟩ := Goldilocks.Store.keep_fields hB'
+      intro B hB a ha
+      change s'.blocks B.root = some B at hB
+      rw [hb] at hB
+      rw [hat]
+      exact ih B hB a ha
     · intro B hB a ha
       change (s.onAttestation b).blocks B.root = some B at hB
       rw [(onAttestation_fields s b).1] at hB
@@ -179,7 +187,8 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
         unfold Store.proposalAttestations
         refine List.mem_filter.2 ⟨ha, ?_⟩
         simp only [decide_eq_true_eq]
-        exact ⟨Or.inl ⟨by omega, haT.trans hWT.symm⟩, hon⟩
+        exact ⟨Or.inl ⟨by omega, haT.trans hWT.symm⟩, hon, fun _ _ => by
+          rw [haT, hr.tree_kept (r := st.J.root) hJm]; rfl⟩
       exact brow a haB (by simp only; omega) (by simp only; rw [hWT]; exact haT)
   -- the target quorum of `J`'s justification
   obtain ⟨cX, hcX, -, hattX⟩ := Goldilocks.Store.held_chain hr hX

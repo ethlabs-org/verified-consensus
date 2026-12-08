@@ -72,6 +72,19 @@ private theorem received_root_absent_at
       (accepted_held_at hrun hx ha) hroot
     exact False.elim (hnot (heq ▸ hC))
 
+/-- A root kept at a receiver honest through its cut names the block that an honest node accepted
+with that root. -/
+private theorem received_kept_root_at
+    (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
+    (hnc : Compose.NoCollRun dg tr) {x y : Fin sp.n} {k r : Nat} {d : Time} {B X : Blk sp}
+    (hd : 0 ≤ d) (hb : ∀ m < r, tr.time m ≤ d) (hy : y ∈ H d) (hx : x ∈ H (tr.time k))
+    (ha : tr.AcceptAt x k B) (hX : (tr.state y r).fg.kept B.root = some X) : X = B := by
+  have hXr := (reachable_upTo hrun hd hb hy).kept_root hX
+  have hXK : X ∈ Compose.Growing.honestKept tr H :=
+    Compose.Growing.mem_honestKept.2 ⟨y, r, d, hd, hb, hy, by change _ = _; rw [hXr]; exact hX⟩
+  exact Compose.Growing.honestKept_root_inj hrun.toLocalRun hnc hXK
+    (Compose.Growing.honestBlocks_subset_kept hrun.toLocalRun (accepted_held_at hrun hx ha)) hXr
+
 /-- The exact parent of a block accepted by a node honest then was held at its acceptance cut. -/
 private theorem accepted_parent_held_at
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
@@ -186,9 +199,27 @@ private theorem receipt_held_or_transfer_at
       have hsrc := (hrun.cutLaw x k _ ha hx).2.1
       have hstate := receipt_parent_state_at hrun hnc hd hbr hy (hrun.time_nonneg k)
         (fun m hm => hrun.time_mono hm.le) hx hP (accepted_parent_held_at hrun hnc hx ha hp hPu)
+      have hR := reachable_upTo hrun hd hbr hy
+      have hknew : (tr.state y r).fg.kept A.root = none := by
+        cases hk : (tr.state y r).fg.kept A.root with
+        | none => rfl
+        | some X =>
+          exfalso
+          obtain rfl := received_kept_root_at hrun hnc hd hbr hy hx ha hk
+          have hXK : X ∈ (tr.state y r).fg.keptSet := hk
+          exact hheld (hR.kept_ext_F (Anc.mono (Set.insert_subset hXK hR.tree_subset_kept) hanc))
+      have hgate : ∀ w ∈ Store.gated ((tr.state y r).fg.σ P.root) A.fgView,
+          ((tr.state y r).fg.kept w).isSome := by
+        obtain ⟨pr', σ', hp', -, -, -, hσ', -⟩ := Store.onBlock_eq_some hsrc
+        obtain rfl : pr' = P.root := Option.some.inj (hp'.symm.trans hp)
+        have hkσ : (tr.state y r).fg.keptσ P.root = (tr.state y r).fg.σ P.root :=
+          hR.keptσ_eq (r := P.root) hP
+        have := hR.gate_kept (hR.tree_subset_kept hP) (B := A) (by rw [hkσ, hstate]; exact hσ')
+        rwa [hkσ] at this
       exact Store.onBlock_transfer hsrc hp
         (received_root_absent_at hrun hnc hd hbr hy hx ha hheld)
-        (Option.isSome_iff_exists.mpr ⟨P, hP⟩) hstate hanc
+        (Option.isSome_iff_exists.mpr ⟨P, hP⟩) hstate hanc hknew
+        (by rw [hR.tree_kept (r := P.root) hP]; rfl) hgate
 
 /-- **Parent-first receipt traversal under growing faults.** A receiver honest at `d ≥ 0` through
 its reading cut `j` admits a received forwarding chain whose wrappers were each accepted by their

@@ -717,7 +717,9 @@ private theorem wrappersCover_onBlock {sp : AC.ACParams}
   split
   · exact hcover
   · split
-    · exact hcover
+    · intro root hg hheld
+      have hb := (Store.keep_getD_fields st.node.fg B).1
+      simpa [apply] using hcover root hg (by simpa [apply, hb] using hheld)
     · rename_i fg' hfg
       obtain ⟨root, σ, hr, _, hheld, _, _, hstore⟩ := Store.onBlock_eq_some hfg
       have hp : ∃ p : Option (Wire sp.n binding),

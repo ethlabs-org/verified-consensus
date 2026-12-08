@@ -201,10 +201,10 @@ theorem fg_tree_succ (y : Fin (Fintype.card V)) (i : Nat) :
     rw [hc.1] at hs
     cases ℓ with
     | block B acc =>
-      rcases hs with ⟨-, hb, -⟩ | ⟨-, -, he⟩
+      rcases hs with ⟨-, hb, -⟩ | ⟨-, -, he, -⟩
       · rw [((Store.tree_grows _ _ _ _ hr).1 B _ hb)]
         exact Set.subset_insert _ _
-      · rw [he]
+      · rw [he, Store.keep_getD_tree]
     | attestation a =>
       rw [hs]
       exact ((Store.tree_grows _ _ _ _ hr).2 a).symm.subset

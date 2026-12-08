@@ -28,7 +28,7 @@ theorem inventory_att {genesis : A.Payload} (h : FGInventory C attObj genesis Av
     (a : FG.Att P.n) (ha : Avail (attObj a)) :
     FGInventory C attObj genesis Avail (st.onAttestation a) := by
   obtain ⟨hb, _, hats⟩ := Store.onAttestation_fields st a
-  refine ⟨h.reachable.tail (Or.inr ⟨a, rfl⟩), ?_, ?_⟩
+  refine ⟨h.reachable.tail (Or.inr (Or.inr ⟨a, rfl⟩)), ?_, ?_⟩
   · intro b hb'
     exact h.blocks b (by
       change (st.onAttestation a).blocks b.root = some b at hb'

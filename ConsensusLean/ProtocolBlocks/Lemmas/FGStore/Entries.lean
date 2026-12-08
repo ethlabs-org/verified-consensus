@@ -60,7 +60,9 @@ theorem onBlock_fields {st st' : Store P ACP} {B : NodeBlock P ACP}
   obtain ⟨pr, σ', hp, hn, hs, -, ht, rfl⟩ := onBlock_eq_some h
   let st₁ : Store P ACP :=
     { st with blocks := Function.update st.blocks B.root (some B),
-              σ := Function.update st.σ B.root σ' }
+              σ := Function.update st.σ B.root σ',
+              kept := Function.update st.kept B.root (some B),
+              keptσ := Function.update st.keptσ B.root σ' }
   obtain ⟨hb, hσ, ha, -⟩ := updateFinality_spec st₁ σ'
   obtain ⟨h1, h2, h3⟩ := addAtts_fields (updateFinality st₁ σ') B.fgPayload
   refine ⟨pr, σ', hn, hs, hp, ht, h1.trans hb, h2.trans hσ, fun a h => ?_⟩
@@ -81,10 +83,12 @@ theorem accept_onBlock (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈
   · simpa [FGTrace.store, Trace.state, hl] using h1
   · cases h2
 
-/-- One cut of an honest node: its store stays, accepts a block, or processes an attestation. -/
+/-- One cut of an honest node: its store stays, accepts a block, keeps a block in `K` only, or
+processes an attestation. -/
 theorem store_step (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈ H) (m : Nat) :
     tr.store y (m + 1) = tr.store y m ∨
       (∃ B, tr.AcceptAt y m B ∧ (tr.store y m).onBlock B = some (tr.store y (m + 1))) ∨
+      (∃ B, (tr.store y m).keep B = some (tr.store y (m + 1))) ∨
       ∃ a, tr.CallAt y m (.attestation a) ∧
         tr.store y (m + 1) = (tr.store y m).onAttestation a := by
   by_cases hc : tr.node m = y ∧ tr.label m ≠ none
@@ -96,10 +100,13 @@ theorem store_step (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈ H) 
     rw [hpost]
     cases ℓ with
     | block B acc =>
-      rcases hs with ⟨rfl, h1, -⟩ | ⟨-, -, he⟩
+      rcases hs with ⟨rfl, h1, -⟩ | ⟨-, -, he, -⟩
       · exact Or.inr (Or.inl ⟨B, ⟨rfl, hℓ⟩, h1⟩)
-      · exact Or.inl (by rw [he])
-    | attestation a => exact Or.inr (Or.inr ⟨a, ⟨rfl, hℓ⟩, by rw [hs]⟩)
+      · rw [he]
+        cases hk : (tr.store (tr.node m) m).keep B with
+        | none => exact Or.inl rfl
+        | some st' => exact Or.inr (Or.inr (Or.inl ⟨B, by rw [hk]; rfl⟩))
+    | attestation a => exact Or.inr (Or.inr (Or.inr ⟨a, ⟨rfl, hℓ⟩, by rw [hs]⟩))
     | attest src signed => exact Or.inl hs.1
   · left
     simp only [FGTrace.store, Trace.state, hc, ↓reduceIte]
@@ -111,11 +118,14 @@ theorem held_mono (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈ H) {
   induction m, hkm using Nat.le_induction with
   | base => exact ⟨hZ, rfl⟩
   | succ m _ ih =>
-    rcases store_step hr hy m with he | ⟨B, -, hB⟩ | ⟨a, -, he⟩
+    rcases store_step hr hy m with he | ⟨B, -, hB⟩ | ⟨B, hB⟩ | ⟨a, -, he⟩
     · rwa [he]
     · obtain ⟨pr, σ', hn, -, -, -, hb, hσ, -⟩ := onBlock_fields hB
       have hne : r ≠ B.root := fun e => by rw [e, hn] at ih; cases ih.1
       rw [hb, hσ, Function.update_of_ne hne, Function.update_of_ne hne]
+      exact ih
+    · obtain ⟨hb, -, -, -, -, -, hσ⟩ := keep_fields hB
+      rw [hb, hσ]
       exact ih
     · obtain ⟨h1, h2, -⟩ := onAttestation_fields (tr.store y m) a
       rw [he, h1, h2]
@@ -135,12 +145,14 @@ theorem pool_processed (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈
     intro a ha
     have lift : ∀ a ∈ (tr.store y m).atts, ∃ k < m + 1, tr.ProcessAt y k a := fun a ha =>
       let ⟨k, hk, h⟩ := ih a ha; ⟨k, by omega, h⟩
-    rcases store_step hr hy m with he | ⟨B, hB, hB'⟩ | ⟨b, hb, he⟩
+    rcases store_step hr hy m with he | ⟨B, hB, hB'⟩ | ⟨B, hB⟩ | ⟨b, hb, he⟩
     · exact lift a (he ▸ ha)
     · obtain ⟨-, -, -, -, -, -, -, -, h⟩ := onBlock_fields hB'
       rcases h a ha with ha | ha
       · exact lift a ha
       · exact ⟨m, by omega, _, hB, ha⟩
+    · rw [(keep_fields hB).2.2.2.2.2.1] at ha
+      exact lift a ha
     · rw [he] at ha
       rcases (onAttestation_fields _ b).2.2 a ha with ha | rfl
       · exact lift a ha

@@ -4,6 +4,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FullParentSample
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 
 /-! # Accepted FG headers are retained at the output boundary -/
 
@@ -110,7 +111,11 @@ theorem Covered.onBlock {L : Local ep p} (h : Covered L) (B : Beacon p.n)
   split
   · exact h
   split
-  · exact h
+  · have hb := (Goldilocks.Store.keep_getD_fields L.node.fg B).1
+    refine ⟨h.1, fun C => ?_⟩
+    change ((L.node.fg.keep B).getD L.node.fg).blocks C.root = _ ↔ _
+    rw [hb]
+    exact h.2 C
   rename_i fg hf
   obtain ⟨hnew, hstore⟩ := store_onBlock_blocks hf
   let A := eraseState L.node.ac
