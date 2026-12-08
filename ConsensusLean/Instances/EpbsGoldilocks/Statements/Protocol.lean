@@ -110,10 +110,9 @@ def PtcOracle (r : (epbsSystem ep V).Run) (avail : PayloadId → Time → Prop) 
       p.participants.card < 2*p.score (· = ⟨B.root, B.acPayload.bid.digest, true⟩) →
       avail (payloadId B) q.time
 
-/-- The negligible-sampling-error idealisation: an honest node's successful local sample implies
-the payload is available at the receipt time, including observations held at the final cut.
-`Wire.authentic` accepts unsigned observations, including adversarial deliveries; the assumption
-excludes injections that make an honest reader hold a sample of an unavailable payload. -/
+/-- Sample soundness: an honest node's payload stamp implies the payload is available at the
+stamp time, including stamps held at the final cut. A stamp is recorded only on receiving an
+envelope with that slot, root and data. -/
 def SampleSound (r : (epbsSystem ep V).Run) (avail : PayloadId → Time → Prop) : Prop :=
   ∀ v i, i ≤ r.2.events.length → r.2.point.HonestAt v (r.2.cutTime i) →
     ∀ b τ, (b, τ) ∈ Reads.samples (Reads.atCut r v i).node.ac → avail b τ
@@ -236,27 +235,12 @@ def PromptRelease (r : (epbsSystem ep V).Run) (b : Beacon (Fintype.card V)) : Pr
     r.2.releases v o u ∧ o.msg = .data (.ac (.envelope P)) ∧ Wire.authentic o (.envelope P) ∧
       P.Binds b id
 
-/-- G4(a). Restriction changes validity, not observations. In particular adequacy and active
-regime witnesses themselves must satisfy both sampling clauses and R.
-
-Admissibility is an assumption on data-availability sampling, not derived from the network model.
-Some predicate `avail` contains every payload an honest builder released, every payload an honest
-node holds a sample of, and every payload a HEAD or PTC majority backs in an honest node's tally.
-Let `t` be a time the payload is in `avail`, `w ≥ 0`, `a = max(t, w)`, and let a node first hold a
-binding envelope at `e₀`. Put `d = a + ΔAC` if `e₀ < a + ΔAC`, else `d = e₀ + ΔAC`. If `d` is within
-the horizon and the node is honest at `d` and awake on `[w, d]`, it holds the envelope and a sample
-at a cut in `[max(a, e₀), d)`. The deadline holds at all times, including before GST and inside
-outage windows. A run is outside every restricted row if some honest node's HEAD tally has a strict
-majority of its participants extending a FULL child, which for a partial optimistic tally can be a
-single Byzantine ballot, and some honest holder of that payload's binding envelope, under the guards
-above, does not hold its sample by the deadline. A PTC count adds no such constraint: it is recorded
-only when the tallying node holds the envelope and its own sample, which `SampleSound` already
-covers. -/
+/-- G4(a): the stock correctness statement, on every valid run of the direct family, with no
+availability restriction. A payload is available to a node once the node has received its
+envelope, so the availability facts the rows use hold on every valid run. -/
 def EpbsGoldilocksCorrect : Prop :=
-  let ok := fun r => ∃ avail, Admissible ep r avail
   3 * ep.fgSlots ≤ ep.timeout →
-    CorrectProtocol ((epbsSystem ep V).restrict ok) ((epbsProgress ep V).restrict ok)
-      (epbsContract ep)
+    CorrectProtocol (epbsSystem ep V) (epbsProgress ep V) (epbsContract ep)
 
 /-- The always and any-network rows of `Behaviour` on every valid run of the direct family, with
 no availability restriction, as stock Goldilocks states them: the laws, non-framing, nesting of
@@ -312,11 +296,9 @@ def ProposalReads (r : (epbsSystem ep V).Run) : Prop := ∀ i b, Proposed ep r i
     FGDrained ep r (b.slot+1) (t+10*Δ) → r.2.point.HonestAt (r.2.key b.proposer) (t+Δ) →
     ∀ v, ReadyRead ep r v (t + 10*Δ) → OnChain ep r .confirmed v (t + 10*Δ) b .full)
 
-/-- Honest proposals meet the appropriate regular and optimistic read bounds for every
-admissible availability predicate. -/
-def HonestProposalIncludedConfirmed : Prop := ∀ r avail,
-  (epbsSystem ep V).Valid r → ¬ (epbsSystem ep V).Excuse r →
-  Admissible ep r avail → ProposalReads ep r
+/-- Honest proposals meet the appropriate regular and optimistic read bounds on every valid run. -/
+def HonestProposalIncludedConfirmed : Prop := ∀ r,
+  (epbsSystem ep V).Valid r → ¬ (epbsSystem ep V).Excuse r → ProposalReads ep r
 
 /-- Root-preserving erasure of payment evidence is invisible to every AC call, including
 all emitted messages and proposal payloads, and to all three beacon projections. -/
@@ -330,32 +312,39 @@ def PaymentNonInterference : Prop := ∀ p hn,
     ac.confirmed A Φ t = ac.confirmed (eraseState A) (eraseFrame Φ) t ∧
     ac.head A Φ t = ac.head (eraseState A) (eraseFrame Φ) t
 
-/-- G4(c) quantifies over all admissible PTC behavior via the two headline claims.
+/-- G4(c) quantifies over all PTC behavior via the two headline claims.
 An adversary need not keep a PTC majority honest, and erasure is unconditional. -/
 def OracleBoundedPtcImmunity : Prop := EpbsGoldilocksCorrect (V := V) ep ∧
   HonestProposalIncludedConfirmed (V := V) ep ∧ PaymentNonInterference ep
 
-/-- G5(a). `confirmedFull` is prefix membership, not equality with the tip. -/
-def ConfirmedFullAncestorsAvailable : Prop := ∀ r avail,
-  (epbsSystem ep V).Valid r → ¬ (epbsSystem ep V).Excuse r → Admissible ep r avail →
-  ∀ v t b, HonestRead r v t → OnChain ep r .confirmed v t b .full → avail (payloadId b) t
+/-- G5(a). `confirmedFull` is prefix membership, not equality with the tip. An honest reader with
+`(b, FULL)` on its confirmed chain at `t` has received an envelope binding `b` by `t`, and so holds
+`b`'s payload. -/
+def ConfirmedFullAncestorsAvailable : Prop := ∀ r,
+  (epbsSystem ep V).Valid r → ¬ (epbsSystem ep V).Excuse r →
+  ∀ v t b, HonestRead r v t → OnChain ep r .confirmed v t b .full →
+    let A := (localAt ep r v t).node.ac
+    ReadyPayload b A.holds A.sampled id
 
-/-- G5(b), next slot: a proposal binding its parent FULL has sampled the exact payload.
-SampleSound gives availability at proposal time, regardless of the PTC tiebreak. -/
-def NextProposalFullAvailable : Prop := ∀ r avail,
-  (epbsSystem ep V).Valid r → ¬ (epbsSystem ep V).Excuse r → Admissible ep r avail →
+/-- G5(b), next slot: an honest proposal binding its parent FULL is made by a proposer that has
+received an envelope binding the exact parent, regardless of the PTC tiebreak. -/
+def NextProposalFullAvailable : Prop := ∀ r,
+  (epbsSystem ep V).Valid r → ¬ (epbsSystem ep V).Excuse r →
   ∀ i (B C : Beacon (Fintype.card V)), Proposed ep r i C → C.slot = B.slot + 1 →
     let t : Time := 4*r.1.ΔAC*C.slot
     let v := r.2.key C.proposer
     r.2.point.HonestAt v t → ∀ q ∈ Reads.talliesAt r v i, q.kind = .proposer →
     C.parent = some B.root → B = AC.beacon (Family.params (Reads.atCut r v i)) q.frame
-      ⟨B.root,.pending⟩ → ChildBinds B C .full → avail (payloadId B) t
+      ⟨B.root,.pending⟩ → ChildBinds B C .full →
+    let A := (Reads.atCut r v (i + 1)).node.ac
+    ReadyPayload B A.holds A.sampled id
 
-/-- G5(b), later slots: every FULL ancestor, in the honest proposer's frame, of a proposal at
-least two slots later is available at proposal time. Either the walk itself chose FULL, which needs
-the proposer's sample, or a held block binds it FULL, admitted only after such a sample. -/
-def LaterProposalRejectsUnavailableFull : Prop := ∀ r avail,
-  (epbsSystem ep V).Valid r → ¬ (epbsSystem ep V).Excuse r → Admissible ep r avail →
+/-- G5(b), later slots: for every FULL ancestor, in the honest proposer's frame, of a proposal at
+least two slots later, the proposer has received an envelope binding it. Either the walk itself
+chose FULL, which needs the binding envelope, or a held block binds it FULL, admitted only after
+the envelope. -/
+def LaterProposalRejectsUnavailableFull : Prop := ∀ r,
+  (epbsSystem ep V).Valid r → ¬ (epbsSystem ep V).Excuse r →
   ∀ i (B C : Beacon (Fintype.card V)), Proposed ep r i C → B.slot + 2 ≤ C.slot →
     let v := r.2.key C.proposer
     let t : Time := 4*r.1.ΔAC*C.slot
@@ -365,6 +354,7 @@ def LaterProposalRejectsUnavailableFull : Prop := ∀ r avail,
     r.2.point.HonestAt v t → B ∈ Φ.tree →
     Extends Φ full ⟨C.parent.getD ep.genesisRoot,
       if C.acPayload.parentPayload.isSome then .full else .empty⟩ →
-    avail (payloadId B) t
+    let A := (Reads.atCut r v (i + 1)).node.ac
+    ReadyPayload B A.holds A.sampled id
 
 end Consensus.EpbsGoldilocks
