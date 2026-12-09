@@ -248,10 +248,8 @@ theorem ingestLog_ac {L : Loc} {o : Obj} {ds : List (Wire.Item N × Nat)} {orig 
   split
   · rename_i m' hm'; rw [hm] at hm'; cases hm'; simp only [ha, ↓reduceIte]; rfl
   all_goals first
-    | (rename_i h1 h2 hm'; rw [hm] at hm'; cases hm'
-       first | exact absurd rfl (h1 _) | exact absurd rfl (h2 _))
+    | (rename_i h1 h2 hm'; rw [hm] at hm'; cases hm'; exact absurd rfl (h1 _))
     | (rename_i a hm'; rw [hm] at hm'; cases hm')
-    | (rename_i hm'; rw [hm] at hm'; cases hm')
 
 theorem ingestLog_fg {L : Loc} {o : Obj} {ds : List (Wire.Item N × Nat)} {orig : Origin N}
     (hw : ¬ Wire.Forwarding o) (hs : o ∉ L.seen) (hf : ¬ Family.futureSlot L o)
@@ -270,10 +268,8 @@ theorem ingestLog_fg {L : Loc} {o : Obj} {ds : List (Wire.Item N × Nat)} {orig 
     · simp only [ha, and_self, ↓reduceIte]; rfl
     · simp only [ha, ↓reduceIte]; rfl
   all_goals first
-    | (rename_i h1 h2 hm'; rw [hm] at hm'; cases hm'
-       first | exact absurd rfl (h1 _) | exact absurd rfl (h2 _))
+    | (rename_i h1 h2 hm'; rw [hm] at hm'; cases hm'; exact absurd rfl (h2 _))
     | (rename_i hm'; rw [hm] at hm'; cases hm')
-    | (rename_i i hm'; rw [hm] at hm'; cases hm')
 
 theorem ingestLog_none {L : Loc} {o : Obj} {ds : List (Wire.Item N × Nat)} {orig : Origin N}
     (h : Wire.Forwarding o ∨ o ∈ L.seen ∨ Family.futureSlot L o ∨
@@ -303,9 +299,7 @@ theorem ingestLog_other {L : Loc} {o : Obj} {ds : List (Wire.Item N × Nat)} {or
   rcases h with ⟨m, hm, ha⟩ | hm
   · split
     · rename_i m' hm'; rw [hm] at hm'; cases hm'; (try simp only [ha, ↓reduceIte])
-    all_goals first
-      | (rename_i a hm'; rw [hm] at hm'; try cases hm')
-      | (rename_i hm'; rw [hm] at hm'; try cases hm')
+    all_goals (rename_i a hm'; rw [hm] at hm'; try cases hm')
   · obtain ⟨b, hm, hac, hfg⟩ := hm
     split
     · rename_i m' hm'; rw [hm] at hm'; cases hm'; exact absurd rfl (hac m')
