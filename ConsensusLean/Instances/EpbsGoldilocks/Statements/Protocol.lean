@@ -293,7 +293,21 @@ def ProposalReads (r : (epbsSystem ep V).Run) : Prop := ∀ i b, Proposed ep r i
     FGDrained ep r (b.slot+1) (t+10*Δ) → r.2.point.HonestAt (r.2.key b.proposer) (t+Δ) →
     ∀ v, ReadyRead ep r v (t + 10*Δ) → OnChain ep r .confirmed v (t + 10*Δ) b .full)
 
-/-- Honest proposals meet the appropriate regular and optimistic read bounds on every valid run. -/
+/-- Honest proposals meet the regular and optimistic read bounds on every valid excuse-free run,
+but each row is conditional on its premises; none is derived from the network model. Every row
+needs the proposer ready at the slot start and honest at `t + Δ`. The Healthy and optimistic rows
+need `HealthyBatch`: `AlignedStart` (Healthy from a GST at most `t − Δ`, honest assigned seats
+ready, ready readers sharing earlier signed objects and agreeing on finalized root and unlocked
+anchor), `HeadFaultBound` (fewer than a third, or for optimistic rows a quarter, of the slot's C1
+seats faulty) and `PromptHeads` (each honest assigned seat releases by `t + Δ` a HEAD vote
+extending the candidate, in every ready reader's resolved HEAD support before `t + 2Δ`; for FULL,
+with a direct PTC majority in its tally). They also need `FGDrained` or `RecoveredDrained`
+(`fgSlots ≤ timeout`, processing service after GST through the read, catch-up within `2Δ`, no
+honest restart after `max GST 0` through the read, and an FG reset at least `2k + 5` slots before
+the batch; for optimistic reads, GST before the readers' catch-up window). The Sleepy alternative
+replaces these with the Sleepy regime. The FULL rows also need `PromptRelease` (the honest builder
+releases the binding envelope by `t + Δ`), and optimistic readers must be awake and AC-joined
+throughout their window. -/
 def HonestProposalIncludedConfirmed : Prop := ∀ r,
   (epbsSystem ep V).Valid r → ¬ (epbsSystem ep V).Excuse r → ProposalReads ep r
 
