@@ -741,6 +741,24 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   constants: its FG delay bound is `(fgDelay)·Δ` with `fgDelay ≥ 1` (`seven_mul_le_fgSlots`:
   `7Δ ≤ 4Δ·fgSlots`), so `6Δ + max Δ (Δ_F,p + R·Δ) ≤ 4Δ·fgSlots + R·Δ` as before; no headline
   constant moves.
+- **The frame geometry reads the named block of a crossing row, with sources keyed on the row's
+  height (`RowsFrom`).** A chain leaves height `j` on a progress quorum whose honest member may be a
+  timeout naming another block (`ConsensusLeanTest/Goldilocks/FG/WitnessedCrossing`), so the old
+  frame fact (the honest crossing row names the crossed entry, which has a source) is false. Its
+  replacement (`FrameGeometry.frame_named_source_of`, main's fact N on the stores read with `K`)
+  gives the row's named block `N`: a block of the reader's `K` at height `j`, held when it extends
+  `Σ.F`, with a source above it; `N` need not lie below the crossing carrier. The source premise is
+  keyed on the row's height `a.h`, not on a held entry the row names (`RowsAbove`): `N` is held only
+  once it is known to lie above a held block of the frame, which needs its source first, so a
+  premise that reaches only rows naming held entries never reaches it. The height-keyed premise is
+  what the healing classification proves (`rowsFrom_of`: a high row's signer is honest at the
+  reset cut by the row's height alone), and it gives the justification's source too, from an
+  honest target vote of the justification quorum (`justified_honest_source_from`). The signing
+  record that ties `N`'s height to the row's height is read from the run (`row_signed_entry`), and
+  the occurrence of kept blocks is `NoCollRun`, so the frame lemmas take that premise. For the same
+  reason the outage proof's G3′ (a block of the tree above `h_j` is above `P` under Hi) is false
+  under the rule and is removed; the restored votes reach viability under Hi and Lo by the
+  witnessed G4 in the frozen vote domain (`viable_at_vote_witnessed_at`).
 
 ### Committee modelling
 
