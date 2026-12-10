@@ -40,7 +40,7 @@ theorem ownProposalAt_window_witness
     {ownOrigin : Fin (Fintype.card V) → Nat → Blk (S.params (pubOf E) hn) → Prop}
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn)
       (fun t => {y | rho.key y ∉ rho.faultyAt t}))
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     (hrun : Growing.GoldilocksRunWith law labels proposer
       (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot)
       (fun t => {y | rho.key y ∉ rho.faultyAt t})
@@ -116,7 +116,7 @@ theorem ownProposalAt_accepted_window_witness
     {ownOrigin : Fin (Fintype.card V) → Nat → Blk (S.params (pubOf E) hn) → Prop}
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn)
       (fun t => {y | rho.key y ∉ rho.faultyAt t}))
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     (hrun : Growing.GoldilocksRunWith law labels proposer
       (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot)
       (fun t => {y | rho.key y ∉ rho.faultyAt t})
@@ -188,7 +188,7 @@ theorem optimistic_next_proposal_of_early_call
     {ownOrigin : Fin (Fintype.card V) → Nat → Blk (S.params (pubOf E) hn) → Prop}
     {H : Time → Set (Fin (Fintype.card V))}
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn) H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     (hrun : Growing.GoldilocksRunWith law labels proposer
       (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot) H
       (projectedTrace S epochOf rho hn) ini ownOrigin)
@@ -253,7 +253,7 @@ theorem optimistic_next_proposal_of_early_call
       2 * (CK.committee r ∩ (H ((projectedTrace S epochOf rho hn).time i))ᶜ).ncard <
         (S.params (pubOf E) hn).committeeSize) :
     Anc ((projectedTrace S epochOf rho hn).HonestBlocksAt H) X d.head := by
-  apply Healing.Growing.optimistic_next_proposal_of_early_call_atWith facts crossing hrun hac
+  apply Healing.Growing.optimistic_next_proposal_of_early_call_atWith facts crossing hrun (OnBlockLaw.dynasty_client _ _) hac
     hPK hsize hinput hac.localRun.coherent hframe geometry hhorizon hbudget hsync hcatch hg
     hx hopt hXD hXQ hw halo hahi ha hat hvi hy hilo hihi hc hcall hti hd
   · intro k hki C CV
@@ -274,7 +274,7 @@ theorem later_heads_of_early_call
     {ownOrigin : Fin (Fintype.card V) → Nat → Blk (S.params (pubOf E) hn) → Prop}
     {H : Time → Set (Fin (Fintype.card V))}
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn) H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     (hrun : Growing.GoldilocksRunWith law labels proposer
       (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot) H
       (projectedTrace S epochOf rho hn) ini ownOrigin)
@@ -375,7 +375,7 @@ theorem later_heads_of_early_call
         (AC.acProposal (S.params (pubOf E) hn) ((projectedTrace S epochOf rho hn).projAC.state y i)
           ell.frame ((projectedTrace S epochOf rho hn).time i)).2 = some (d, pay) →
           Anc ((projectedTrace S epochOf rho hn).HonestBlocksAt H) X d.head) := by
-  apply Healing.Growing.later_heads_of_early_call_atWith facts crossing hrun hac hPK hTK hsize
+  apply Healing.Growing.later_heads_of_early_call_atWith facts crossing hrun (OnBlockLaw.dynasty_client _ _) hac hPK hTK hsize
     hinput hframe geometry hhorizon hbudget hsync hcatch hg hlo hXQ hw halo hahi ha hat hvi
     hbase hbatch
   intro m hsm hmN y i ell hy hc hcall hti hib
@@ -398,7 +398,7 @@ theorem optimistic_later_heads_of_early_call
     {ownOrigin : Fin (Fintype.card V) → Nat → Blk (S.params (pubOf E) hn) → Prop}
     {H : Time → Set (Fin (Fintype.card V))}
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn) H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     (hrun : Growing.GoldilocksRunWith law labels proposer
       (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot) H
       (projectedTrace S epochOf rho hn) ini ownOrigin)
@@ -537,7 +537,7 @@ theorem regular_later_heads_of_early_call
     {ownOrigin : Fin (Fintype.card V) → Nat → Blk (S.params (pubOf E) hn) → Prop}
     {H : Time → Set (Fin (Fintype.card V))}
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn) H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     (hrun : Growing.GoldilocksRunWith law labels proposer
       (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot) H
       (projectedTrace S epochOf rho hn) ini ownOrigin)
@@ -647,7 +647,7 @@ theorem regular_later_heads_of_early_call
         (AC.acProposal (S.params (pubOf E) hn) ((projectedTrace S epochOf rho hn).projAC.state y i)
           ell.frame ((projectedTrace S epochOf rho hn).time i)).2 = some (d, pay) →
           Anc ((projectedTrace S epochOf rho hn).HonestBlocksAt H) D d.head) := by
-  apply Healing.Growing.regular_later_heads_of_early_call_atWith facts crossing hrun hac
+  apply Healing.Growing.regular_later_heads_of_early_call_atWith facts crossing hrun (OnBlockLaw.dynasty_client _ _) (OnBlockLaw.dynasty_client _ _) hac
     hPK hTK hsize hinput hframe geometry hhorizon hbudget hsync hcatch hg hslow hlo hN
     hx horigin hchi hDQ hw halo hahi ha hat hvi hfirst hbatch
   intro m hsm hmN y i ell hy hc hcall hti hib
@@ -672,7 +672,7 @@ theorem regular_result_classification_of_window
     {H : Time → Set (Fin (Fintype.card V))}
     (hH : ∀ y t, y ∈ H t → rho.key y ∉ rho.faultyAt t)
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn) H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     (hrun : Growing.GoldilocksRunWith law labels proposer
       (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot) H
       (projectedTrace S epochOf rho hn) ini ownOrigin)
@@ -735,7 +735,7 @@ theorem regular_result_classification_of_window
           ∃ L ∈ (projectedTrace S epochOf rho hn).HonestBlocksAt H, L.root = l.block ∧
             ell.frame.Anc Hd L ∧ Anc ((projectedTrace S epochOf rho hn).HonestBlocksAt
                 H) L D)) := by
-  apply Healing.PU.regular_result_classification_of_window_atWith facts crossing hrun hac
+  apply Healing.PU.regular_result_classification_of_window_atWith facts crossing hrun (OnBlockLaw.dynasty_client _ _) hac
     hinput hframe geometry hhorizon hbudget hsync hm hwarm hpos hs₀ ?_ hawake hnr
     hx hres hchi hbatch hpool hf
   intro y t hy _ hp hw
@@ -759,7 +759,7 @@ theorem regular_later_heads_of_window
     {H : Time → Set (Fin (Fintype.card V))}
     (hH : ∀ y t, y ∈ H t → rho.key y ∉ rho.faultyAt t)
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn) H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     (hrun : Growing.GoldilocksRunWith law labels proposer
       (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot) H
       (projectedTrace S epochOf rho hn) ini ownOrigin)
@@ -877,7 +877,7 @@ theorem regular_later_heads_of_window
         (AC.acProposal (S.params (pubOf E) hn) ((projectedTrace S epochOf rho hn).projAC.state y i)
           ell.frame ((projectedTrace S epochOf rho hn).time i)).2 = some (d, pay) →
           Anc ((projectedTrace S epochOf rho hn).HonestBlocksAt H) D d.head) := by
-  apply Healing.Growing.regular_later_heads_of_window_atWith facts crossing hrun hac
+  apply Healing.Growing.regular_later_heads_of_window_atWith facts crossing hrun (OnBlockLaw.dynasty_client _ _) hac
     hPK hTK hsize hinput hframe geometry hhorizon hbudget hsync hcatch hm hwarm hpos hs₀
     hslow hN hsN ?_ hawake hnr hx horigin hchi hresultBatch hresultPool hresultHalf hfirst
     hbatch
@@ -912,7 +912,7 @@ theorem regular_later_heads_of_lock_origin_window
     {H : Time → Set (Fin (Fintype.card V))}
     (hH : ∀ y t, y ∈ H t → rho.key y ∉ rho.faultyAt t)
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn) H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     (hrun : Growing.GoldilocksRunWith law labels proposer
       (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot) H
       (projectedTrace S epochOf rho hn) ini ownOrigin)
@@ -1073,7 +1073,7 @@ theorem optimistic_later_heads_of_lock_origin_window
     {ownOrigin : Fin (Fintype.card V) → Nat → Blk (S.params (pubOf E) hn) → Prop}
     {H : Time → Set (Fin (Fintype.card V))}
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn) H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     (hrun : Growing.GoldilocksRunWith law labels proposer
       (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot) H
       (projectedTrace S epochOf rho hn) ini ownOrigin)
@@ -1225,7 +1225,7 @@ theorem later_proposal_head_of_lock_origin_window
     {H : Time → Set (Fin (Fintype.card V))}
     (hH : ∀ y t, y ∈ H t → rho.key y ∉ rho.faultyAt t)
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn) H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     (hrun : Growing.GoldilocksRunWith law labels proposer
       (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot) H
       (projectedTrace S epochOf rho hn) ini ownOrigin)
@@ -1348,7 +1348,7 @@ theorem later_proposal_head_of_lock_origin_window
     have hclo : sp.ts s₀ ≤ tr.time c := by rw [hti]; exact halo.trans hat.le
     have hfr := (hrun.cutLaw x a _ (Compose.projAC_callAt.mp ha) hxa).1
     rw [hfr, Node.frame_eq, Store.toFrame_F] at hRF
-    exact hRF.trans (Shadow.PU.Growing.F_anc_proposal_head_atWith facts crossing hrun hac
+    exact hRF.trans (Shadow.PU.Growing.F_anc_proposal_head_atWith facts crossing hrun (OnBlockLaw.dynasty_client _ _) hac
       hinput hac.localRun.coherent hframe geometry hhorizon hbudget hxa hz
       halo hahi hclo hchi hcp hcall hti hd)
   rcases horigin with ⟨hregular, hjw, hXD⟩ | ⟨ellw, CV, ha, hD, hopt, hjw, hRA⟩ |
@@ -1413,7 +1413,7 @@ theorem toFG_later_proposal_head_of_window
     {H : Time → Set (Fin (Fintype.card V))}
     (hH : ∀ y t, y ∈ H t → rho.key y ∉ rho.faultyAt t)
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn) H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     (hrun : Growing.GoldilocksRunWith law labels proposer
       (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot) H
       (projectedTrace S epochOf rho hn) ini ownOrigin)

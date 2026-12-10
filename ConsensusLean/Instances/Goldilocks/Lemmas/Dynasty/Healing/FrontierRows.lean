@@ -102,6 +102,7 @@ private theorem native_sign_height {V : Type} [Fintype V] [DecidableEq V]
   have hl := Simulation.nativeFGTrace_exec S epochOf run.2 hn hfg.2
   rw [hfg.1, Simulation.nativeFGTrace_state] at hl
   change _ ∧ _ at hl
+  simp only [OnBlockLaw.dynasty_attest] at hl
   cases he :
       (((Simulation.nativeTrace S epochOf run.2 hn).state y k).fg.toStore.attest
       ((Simulation.nativeTrace S epochOf run.2 hn).state y k).record y C) with

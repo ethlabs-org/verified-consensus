@@ -22,15 +22,15 @@ variable {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
 
 /-- Along one block, the finalized pair and the pending pairs of the new state are old ones
 (pending, or the old finalized pair) or the old height's entry pair. -/
-private theorem step_pairs {n : Nat} (test : Finset (Fin n) → Prop) [DecidablePred test]
-    (δt : Nat) {σ σ' : FG.ChainState n} {B : FG.FGBlock n}
+private theorem step_pairs {n : Nat} (R : FG.CountingRule n) (test : Finset (Fin n) → Prop)
+    [DecidablePred test] (δt : Nat) {σ σ' : FG.ChainState n} {B : FG.FGBlock n}
     (h : σ' = FG.QuorumStep.heightEvents test δt
-      { B.atts.foldl FG.ChainState.witnessedProcessAtt { σ with s := B.slot } with L := B.root })
+      { B.atts.foldl R.process { σ with s := B.slot } with L := B.root })
     (Q : Nat × Nat → Prop)
     (hp : ∀ p ∈ σ.pending, Q p) (hF : Q (σ.hF, σ.F)) (hE : Q (σ.h, σ.Th)) :
     (∀ p ∈ σ'.pending, Q p) ∧ Q (σ'.hF, σ'.F) := by
   rw [h]
-  obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq { σ with s := B.slot } B.atts
+  obtain ⟨f, p, t, he⟩ := R.foldl_eq { σ with s := B.slot } B.atts
   rw [he]
   dsimp only
   obtain ⟨F, hF', σ₁, rfl, hFc, hcase⟩ := FG.QuorumStep.heightEvents_cases test δt
@@ -80,7 +80,7 @@ theorem FGStoreExecution.fin_pair_self_entry {ι : Type} {K : QuorumFamily ι P.
     have ht := (E.step_sound _ _ _ (hstep _ _ hYW.1 hYW.2.1 hYW.2.2)).2.2
     rw [C.view_stateAt, C.view_stateAt, C.block_view] at ht
     obtain ⟨A, hA, hAr, _, hAh, hAT⟩ := hentry _ hYW.1
-    exact @step_pairs P.n _ (Classical.decPred _) _ _ _ _ ht Q ih.1 ih.2
+    exact @step_pairs P.n rule _ (Classical.decPred _) _ _ _ _ ht Q ih.1 ih.2
       (Or.inr ⟨A, hA, hAr, hAh, hAT⟩)
 
 /-- The stock finalized pair is the initial pair or has a held self-entry witness. -/
@@ -478,17 +478,17 @@ private theorem actual_current {n : Nat} (test : Finset (Fin n) → Prop)
   · rw [he, ht]
     exact Or.inl ⟨rfl, rfl, rfl, rfl, rfl, hP₁⟩
 
-private theorem actual_step_bits {n : Nat} (test : Finset (Fin n) → Prop)
+private theorem actual_step_bits {n : Nat} (R : FG.CountingRule n) (test : Finset (Fin n) → Prop)
     [DecidablePred test] (δt : Nat) {σ σ' : FG.ChainState n} {B : FG.FGBlock n}
     (he : σ' = FG.QuorumStep.heightEvents test δt
-      { B.atts.foldl FG.ChainState.witnessedProcessAtt { σ with s := B.slot } with L := B.root }) :
+      { B.atts.foldl R.process { σ with s := B.slot } with L := B.root }) :
     (σ'.h = σ.h ∧ σ'.Th = σ.Th ∧
       (∀ pr ∈ σ'.pending, pr ∈ σ.pending) ∧
-      σ'.prog = (B.atts.foldl FG.ChainState.witnessedProcessAtt { σ with s := B.slot }).prog ∧
-      σ'.target = (B.atts.foldl FG.ChainState.witnessedProcessAtt { σ with s := B.slot }).target ∧
-      σ'.fin = (B.atts.foldl FG.ChainState.witnessedProcessAtt { σ with s := B.slot }).fin) ∨
+      σ'.prog = (B.atts.foldl R.process { σ with s := B.slot }).prog ∧
+      σ'.target = (B.atts.foldl R.process { σ with s := B.slot }).target ∧
+      σ'.fin = (B.atts.foldl R.process { σ with s := B.slot }).fin) ∨
       σ'.h = σ.h + 1 := by
-  obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq { σ with s := B.slot } B.atts
+  obtain ⟨f, p, t, hf⟩ := R.foldl_eq { σ with s := B.slot } B.atts
   rw [hf] at he ⊢
   rw [he]
   obtain ⟨F, hF, σ₁, rfl, _, hcase⟩ := FG.QuorumStep.heightEvents_cases test δt _
@@ -507,9 +507,9 @@ theorem FGStoreExecution.rows_at {P : Goldilocks.Params} {ACP : Type} {acp₀ : 
     {W : NodeBlock P ACP} (hW : st.Anc (P.genesisBlock acp₀) W) :
     ∀ X, st.Anc X W → ∀ a ∈ X.fgPayload,
       a.h < (st.σ W.root).h ∨
-        (a.h = (st.σ W.root).h ∧ a.T = (st.σ W.root).Th ∧
+        (rule.Counts (st.σ W.root).h (st.σ W.root).Th a ∧
           a.val ∈ (st.σ W.root).prog ∧
-          (a.timeout = false → a.val ∈ (st.σ W.root).target) ∧
+          (a.timeout = false → a.T = (st.σ W.root).Th → a.val ∈ (st.σ W.root).target) ∧
           ∀ pr, a.fin = some pr → pr ∈ (st.σ W.root).pending →
             a.val ∈ (st.σ W.root).fin pr.1) := by
   classical
@@ -522,35 +522,37 @@ theorem FGStoreExecution.rows_at {P : Goldilocks.Params} {ACP : Type} {acp₀ : 
   | @tail Y Z _ hp ih =>
     have ht := E.step_sound _ _ _ (hstep Y Z hp.1 hp.2.1 hp.2.2)
     simp only [C.view_stateAt, C.block_view] at ht
-    have hcase := @actual_step_bits P.n (K.model (E.index (C.stateAt Y.root))).Q
+    have hcase := @actual_step_bits P.n rule (K.model (E.index (C.stateAt Y.root))).Q
       (Classical.decPred _) P.fg.δt _ _ _ ht.2.2
     intro X hX a ha
-    obtain ⟨bf, bt, brow⟩ := Store.foldl_bits { st.σ Y.root with s := Z.slot } Z.fgPayload
+    obtain ⟨bf, bt, brow⟩ := rule.foldl_rows { st.σ Y.root with s := Z.slot } Z.fgPayload
     have hrow : a.h < (st.σ Y.root).h ∨
-        (a.h = (st.σ Y.root).h ∧ a.T = (st.σ Y.root).Th ∧
+        (rule.Counts (st.σ Y.root).h (st.σ Y.root).Th a ∧
           a.val ∈ (Z.fgPayload.foldl rule.process
             { st.σ Y.root with s := Z.slot }).prog ∧
-          (a.timeout = false → a.val ∈ (Z.fgPayload.foldl rule.process
+          (a.timeout = false → a.T = (st.σ Y.root).Th → a.val ∈ (Z.fgPayload.foldl rule.process
             { st.σ Y.root with s := Z.slot }).target) ∧
           ∀ pr, a.fin = some pr → pr ∈ (st.σ Y.root).pending →
             a.val ∈ (Z.fgPayload.foldl rule.process
               { st.σ Y.root with s := Z.slot }).fin pr.1) := by
       rcases Store.anc_parent hp.1 hp.2.2 hX with rfl | hXY
-      · rcases (ht.2.1 a ha).2 with ⟨hh, hT⟩ | ⟨pr, _, _, _, hh⟩
-        · exact Or.inr ⟨hh, hT,
-            Store.mem_foldl_prog_of (Or.inr ⟨a, ha, rfl, hh, hT⟩), brow a ha hh hT⟩
+      · rcases rule.valid_cases _ _ (ht.2.1 a ha).2 with hc | hh
+        · have hh : a.h = (st.σ Y.root).h := rule.counts_height _ _ _ hc
+          exact Or.inr ⟨hc, rule.mem_foldl_prog_of (Or.inr ⟨a, ha, rfl, hc⟩),
+            (brow a ha hh).1, (brow a ha hh).2⟩
         · exact Or.inl hh
-      · rcases ih X hXY a ha with hlt | ⟨hh, hT, hb, htg, hfin⟩
+      · rcases ih X hXY a ha with hlt | ⟨hc, hb, htg, hfin⟩
         · exact Or.inl hlt
-        · exact Or.inr ⟨hh, hT, Store.mem_foldl_prog_of (Or.inl hb),
-            fun h => bt (htg h), fun pr h hm => bf _ (hfin pr h hm)⟩
-    rcases hrow with hlt | ⟨hh, hT, hb, htg, hfin⟩
+        · exact Or.inr ⟨hc, rule.mem_foldl_prog_of (Or.inl hb),
+            fun h hT => bt (htg h hT), fun pr h hm => bf _ (hfin pr h hm)⟩
+    rcases hrow with hlt | ⟨hc, hb, htg, hfin⟩
     · left
       rcases hcase with ⟨he, _⟩ | he <;> omega
     · rcases hcase with ⟨he, hTe, hpend, hprog, htarget, hfinal⟩ | he
       · rw [he, hTe, hprog, htarget, hfinal]
-        exact Or.inr ⟨hh, hT, hb, htg, fun pr hf hm => hfin pr hf (hpend pr hm)⟩
+        exact Or.inr ⟨hc, hb, htg, fun pr hf hm => hfin pr hf (hpend pr hm)⟩
       · left
+        have hh : a.h = (st.σ Y.root).h := rule.counts_height _ _ _ hc
         omega
 
 /-- On-chain rows at the current entry have their actual replay credits. Only the
@@ -562,15 +564,15 @@ theorem FGStoreExecution.onChain_credit {P : Goldilocks.Params} {ACP : Type} {ac
       E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root))
     {Pr : NodeBlock P ACP} (hPr : st.Anc (P.genesisBlock acp₀) Pr)
     {a : FG.Att P.n} (ha : st.OnChain Pr a) (hh : a.h = (st.σ Pr.root).h)
-    (_hT : a.T = (st.σ Pr.root).Th) :
+    (hT : a.T = (st.σ Pr.root).Th) :
     a.val ∈ (st.σ Pr.root).prog ∧
       (a.timeout = false → a.val ∈ (st.σ Pr.root).target) ∧
       ∀ pr, a.fin = some pr → pr ∈ (st.σ Pr.root).pending →
         a.val ∈ (st.σ Pr.root).fin pr.1 := by
   obtain ⟨X, _, hX, hrow⟩ := ha
-  rcases C.rows_at hstep hPr X hX a hrow with hlt | ⟨_, _, hcredit⟩
+  rcases C.rows_at hstep hPr X hX a hrow with hlt | ⟨_, hp, htg, hfin⟩
   · omega
-  · exact hcredit
+  · exact ⟨hp, fun h => htg h hT, hfin⟩
 
 /-- Target rows justify an actual transition. Rows already on the parent chain supply
 only guarded target/finality credit; newly carried rows are counted by the actual payload. -/
@@ -601,9 +603,9 @@ theorem FGStoreExecution.justify_step {P : Goldilocks.Params} {ACP : Type} {acp�
     apply (K.model (E.index (C.stateAt Pr.root))).mono (T := _) _ hS
     intro v hmem
     obtain ⟨a, rfl, hah, haT, hto, _, ha⟩ := hrow v hmem
-    obtain ⟨_, bt, brow⟩ := Store.foldl_bits { st.σ Pr.root with s := X.slot } X.fgPayload
+    obtain ⟨_, bt, brow⟩ := rule.foldl_rows { st.σ Pr.root with s := X.slot } X.fgPayload
     rcases ha with ha | ha
-    · exact (brow a ha hah haT).1 hto
+    · exact (brow a ha hah).1 hto haT
     · exact bt ((hcredit a ha hah haT).1 hto)
   have hfin : (st.σ Pr.root).previousHeightJustified →
       ((st.σ Pr.root).hj, (st.σ Pr.root).J) ∈ (st.σ Pr.root).pending →
@@ -614,9 +616,9 @@ theorem FGStoreExecution.justify_step {P : Goldilocks.Params} {ACP : Type} {acp�
     apply (K.model (E.index (C.stateAt Pr.root))).mono (T := _) _ hS
     intro v hmem
     obtain ⟨a, rfl, hah, haT, _, hfa, ha⟩ := hrow v hmem
-    obtain ⟨bf, _, brow⟩ := Store.foldl_bits { st.σ Pr.root with s := X.slot } X.fgPayload
+    obtain ⟨bf, _, brow⟩ := rule.foldl_rows { st.σ Pr.root with s := X.slot } X.fgPayload
     rcases ha with ha | ha
-    · exact (brow a ha hah haT).2 _ (hfa hprev hpend) hpend
+    · exact (brow a ha hah).2 _ (hfa hprev hpend) hpend
     · exact bf _ ((hcredit a ha hah haT).2 _ (hfa hprev hpend) hpend)
   have h := E.justify_of_target (C.replay Pr hPr) ht
     (by simpa only [hv, hb, Block.fgView, Params.fg] using htarget)
@@ -641,8 +643,8 @@ theorem FGStoreExecution.cross_step {P : Goldilocks.Params} {ACP : Type} {acp₀
     apply (K.model (E.index (C.stateAt Pr.root))).mono (T := _) _ hS
     intro v hv
     obtain ⟨a, rfl, hh, hT, ha | ha⟩ := hrow v hv
-    · exact Store.mem_foldl_prog_of (Or.inr ⟨a, ha, rfl, hh, hT⟩)
-    · exact Store.mem_foldl_prog_of (Or.inl (hcredit a ha hh hT))
+    · exact rule.mem_foldl_prog_of (Or.inr ⟨a, ha, rfl, rule.counts_of_target _ _ _ hh hT⟩)
+    · exact rule.mem_foldl_prog_of (Or.inl (hcredit a ha hh hT))
   have hh := E.cross_of_progress ht
     (by simpa only [C.view_stateAt, C.block_view, Block.fgView, Params.fg] using hq)
     (by simpa only [C.view_stateAt, C.block_view, Block.fgView, Params.fg] using hage)

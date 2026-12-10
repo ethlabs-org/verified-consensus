@@ -85,6 +85,7 @@ theorem projectedTrace_sign_wellFormed
   obtain ⟨C, hc⟩ := ha
   have hl := (projectedTrace_cutStepWith S epochOf rho hn hc).1
   rw [projectedTrace_state, project_eq] at hl
+  simp only [OnBlockLaw.dynasty_attest] at hl
   exact native_attest_wellFormed (nativeTrace_store_reachable S epochOf rho hn y k) hl
 
 /-- Standalone native admissions are well-formed even when their signer is

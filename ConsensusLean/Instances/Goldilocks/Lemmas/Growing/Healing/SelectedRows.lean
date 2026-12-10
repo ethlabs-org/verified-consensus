@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SelectedQuorum
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientRule
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingLeaves
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Tree
 
@@ -110,7 +111,8 @@ theorem selected_exact_report_rows (facts : Generic.SelectedQuorumFacts K tr H)
 /-- Finalized ancestry between independently honest observations. Crossing exposes
 certificates at the same finalized height; both live budgets use the later cut. -/
 theorem selected_finalized_anc_obs (facts : Generic.SelectedQuorumFacts K tr H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    {slash : FG.Att _ → FG.Att _ → Prop}
+    (crossing : Generic.SelectedCrossingFacts facts slash)
     {y x : Fin P.n} {m i : Nat} {u t : Time}
     (hu : 0 ≤ u) (hytime : ∀ k < m, tr.time k ≤ u) (hy : y ∈ H u)
     (ht : 0 ≤ t) (hxtime : ∀ k < i, tr.time k ≤ t) (hx : x ∈ H t)
@@ -121,7 +123,7 @@ theorem selected_finalized_anc_obs (facts : Generic.SelectedQuorumFacts K tr H)
     (hcoh : Coherent (tr.HonestBlocksAt H))
     (hsafe : ∀ Z ∈ (tr.state y m).fg.tree, ∀ a ∈ Z.fgPayload,
       ∀ V ∈ (tr.state x i).fg.tree, ∀ b ∈ V.fgPayload,
-        a.val ∈ H (max u t) → ¬ FG.witnessedSlashable a b)
+        a.val ∈ H (max u t) → ¬ slash a b)
     {X F W : A.Blk} (hX : X ∈ (tr.state y m).fg.tree)
     (hF : F ∈ (tr.state y m).fg.tree) (hFr : F.root = ((tr.state y m).fg.σ X.root).F)
     (hW : W ∈ (tr.state x i).fg.tree)
@@ -135,7 +137,8 @@ theorem selected_finalized_anc_obs (facts : Generic.SelectedQuorumFacts K tr H)
 /-- Equal justified heights at independent observations name the same root.
 No compatibility between certificates at different heights is presumed. -/
 theorem selected_justified_roots_eq_obs (facts : Generic.SelectedQuorumFacts K tr H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    {slash : FG.Att _ → FG.Att _ → Prop}
+    (crossing : Generic.SelectedCrossingFacts facts slash)
     {y x : Fin P.n} {m i : Nat} {u t : Time}
     (hu : 0 ≤ u) (hytime : ∀ k < m, tr.time k ≤ u) (hy : y ∈ H u)
     (ht : 0 ≤ t) (hxtime : ∀ k < i, tr.time k ≤ t) (hx : x ∈ H t)
@@ -145,7 +148,7 @@ theorem selected_justified_roots_eq_obs (facts : Generic.SelectedQuorumFacts K t
     (hbx : ∀ cfg Q root j, facts.Counted x i cfg Q root j → facts.LiveBudget cfg (max u t))
     (hsafe : ∀ Z ∈ (tr.state y m).fg.tree, ∀ a ∈ Z.fgPayload,
       ∀ V ∈ (tr.state x i).fg.tree, ∀ b ∈ V.fgPayload,
-        a.val ∈ H (max u t) → ¬ FG.witnessedSlashable a b)
+        a.val ∈ H (max u t) → ¬ slash a b)
     {B B' : A.Blk} (hB : B ∈ (tr.state y m).fg.tree) (hB' : B' ∈ (tr.state x i).fg.tree)
     (he : ((tr.state y m).fg.σ B.root).hj = ((tr.state x i).fg.σ B'.root).hj) :
     ((tr.state y m).fg.σ B.root).J = ((tr.state x i).fg.σ B'.root).J := by
@@ -155,7 +158,8 @@ theorem selected_justified_roots_eq_obs (facts : Generic.SelectedQuorumFacts K t
 /-- Cached finality is below every higher held entry. The cache supplier retains
 the actual finalizing carrier and its height bound, not an ancestry conclusion. -/
 theorem selected_finalized_below_of_hj_lt_at (facts : Generic.SelectedQuorumFacts K tr H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    {slash : FG.Att _ → FG.Att _ → Prop}
+    (crossing : Generic.SelectedCrossingFacts facts slash)
     {y x : Fin P.n} {m i : Nat} {u t : Time}
     (hu : 0 ≤ u) (hytime : ∀ k < m, tr.time k ≤ u) (hy : y ∈ H u)
     (ht : 0 ≤ t) (hxtime : ∀ k < i, tr.time k ≤ t) (hx : x ∈ H t)
@@ -166,7 +170,7 @@ theorem selected_finalized_below_of_hj_lt_at (facts : Generic.SelectedQuorumFact
     (hcoh : Coherent (tr.HonestBlocksAt H))
     (hsafe : ∀ Z ∈ (tr.state y m).fg.tree, ∀ a ∈ Z.fgPayload,
       ∀ V ∈ (tr.state x i).fg.tree, ∀ b ∈ V.fgPayload,
-        a.val ∈ H (max u t) → ¬ FG.witnessedSlashable a b)
+        a.val ∈ H (max u t) → ¬ slash a b)
     (hF : (tr.state y m).fg.F ∈ (tr.state y m).fg.tree)
     (hcache : ∃ X ∈ (tr.state y m).fg.tree,
       (tr.state y m).fg.F.root = ((tr.state y m).fg.σ X.root).F ∧
@@ -181,7 +185,8 @@ theorem selected_finalized_below_of_hj_lt_at (facts : Generic.SelectedQuorumFact
 /-- Equal cached justified heights identify the held cache blocks, using the
 actual justification carriers supplied by each store. -/
 theorem selected_cache_justified_eq_obs (facts : Generic.SelectedQuorumFacts K tr H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    {slash : FG.Att _ → FG.Att _ → Prop}
+    (crossing : Generic.SelectedCrossingFacts facts slash)
     {y x : Fin P.n} {m i : Nat} {u t : Time}
     (hu : 0 ≤ u) (hytime : ∀ k < m, tr.time k ≤ u) (hy : y ∈ H u)
     (ht : 0 ≤ t) (hxtime : ∀ k < i, tr.time k ≤ t) (hx : x ∈ H t)
@@ -192,7 +197,7 @@ theorem selected_cache_justified_eq_obs (facts : Generic.SelectedQuorumFacts K t
     (hcoh : Coherent (tr.HonestBlocksAt H))
     (hsafe : ∀ Z ∈ (tr.state y m).fg.tree, ∀ a ∈ Z.fgPayload,
       ∀ V ∈ (tr.state x i).fg.tree, ∀ b ∈ V.fgPayload,
-        a.val ∈ H (max u t) → ¬ FG.witnessedSlashable a b)
+        a.val ∈ H (max u t) → ¬ slash a b)
     (hJy : (tr.state y m).fg.J ∈ (tr.state y m).fg.tree)
     (hJx : (tr.state x i).fg.J ∈ (tr.state x i).fg.tree)
     (hcy : ∃ B ∈ (tr.state y m).fg.tree,
@@ -218,6 +223,8 @@ variable {law : OnBlockLaw P A.Payload} {labels : RunTrace.EventLabels A}
 premise. Valid inputs are required only at actual honest successful signing cuts. -/
 theorem selected_held_rows_safe_with
     (hrun : Consensus.Goldilocks.Growing.LocalRunWith law labels proposer dg H sg tr ini ownOrigin)
+    {client : FG.ClientRule P.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     (hinput : ∀ v j src a, v ∈ H (tr.time j) →
       tr.CallAt v j (.fg (.attest src (some a))) →
       let σ := (tr.state v j).fg.σ ((tr.state v j).fg.σ src.root).Th
@@ -227,16 +234,18 @@ theorem selected_held_rows_safe_with
     (ht : 0 ≤ t) (hxtime : ∀ k < i, tr.time k ≤ t) (hx : x ∈ H t) :
     ∀ Z ∈ (tr.state y m).fg.tree, ∀ a ∈ Z.fgPayload,
       ∀ V ∈ (tr.state x i).fg.tree, ∀ b ∈ V.fgPayload,
-        a.val ∈ H (max u t) → ¬ FG.witnessedSlashable a b := by
+        a.val ∈ H (max u t) → ¬ client.slash a b := by
   intro Z hZ a ha V hV b hb hav
-  exact Generic.held_atts_safe_at_fromWith hrun hinput hu hytime hy ht hxtime hx
+  exact Generic.held_atts_safe_at_fromWith hrun hattest hinput hu hytime hy ht hxtime hx
     (le_max_left _ _) (le_max_right _ _) a b ⟨Z, hZ, ha⟩ ⟨V, hV, hb⟩ hav
 
 /-- The selected Report ancestry consumer with held-row safety discharged by
 the actual law-parametric client history, rather than a stock reachability premise. -/
 theorem selected_finalized_anc_obs_with (facts : Generic.SelectedQuorumFacts K tr H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    {client : FG.ClientRule P.n}
+    (crossing : Generic.SelectedCrossingFacts facts client.slash)
     (hrun : Consensus.Goldilocks.Growing.LocalRunWith law labels proposer dg H sg tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     (hinput : ∀ v j src a, v ∈ H (tr.time j) →
       tr.CallAt v j (.fg (.attest src (some a))) →
       let σ := (tr.state v j).fg.σ ((tr.state v j).fg.σ src.root).Th
@@ -255,7 +264,7 @@ theorem selected_finalized_anc_obs_with (facts : Generic.SelectedQuorumFacts K t
     (hlt : ((tr.state y m).fg.σ X.root).hF < ((tr.state x i).fg.σ W.root).h) :
     Anc (tr.HonestBlocksAt H) F W :=
   selected_finalized_anc_obs facts crossing hu hytime hy ht hxtime hx huh hth hby hbx hcoh
-    (selected_held_rows_safe_with hrun hinput hu hytime hy ht hxtime hx) hX hF hFr hW hlt
+    (selected_held_rows_safe_with hrun hattest hinput hu hytime hy ht hxtime hx) hX hF hFr hW hlt
 
 end HistoricalSafety
 

@@ -251,7 +251,7 @@ private theorem final_vote_frame (Q : HealthyQueryAt S A V cfg cap) {a T : Time}
   obtain ⟨_, hnet, hboot, hawake, _⟩ := final_native_regime Q hib
   have hΔ := Q.params.toParams.hΔ
   have hk := Q.params.two_le_k
-  have hca := Generic.selected_cutZ_lt_reset_of_geometry G src hrun.toLocalRun hz0 hzd
+  have hca := Generic.selected_cutZ_lt_reset_of_geometry G src hrun.toLocalRun (OnBlockLaw.dynasty_client _ _) hz0 hzd
     hsnap ha (haT.trans hTd)
   change Healing.cutZ Q.params.toParams Q.gst < a at hca
   obtain ⟨hq3, _, hga, hqd, hdT, hdrain⟩ :=

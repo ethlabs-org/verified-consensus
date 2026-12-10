@@ -24,6 +24,8 @@ variable {sp : AC.ACParams} {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.
 
 theorem selected_sign_unique_at
     (hrun : Growing.LocalRunWith law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted sp.n).create Λ v (st.σ (st.σ C.root).Th))
     {v : Fin sp.n} {d d' : Nat} {att : FG.Att sp.n}
     (hv : v ∈ H (tr.time d)) (hdd : d' ≤ d)
     (hs : tr.SignAt v d' att) (hs' : tr.SignAt v d att) : d' = d := by
@@ -52,7 +54,7 @@ theorem selected_sign_unique_at
           cases s with
           | none => rw [hlaw.2]; exact hb
           | some a =>
-            obtain ⟨_, hr, _, _, _, _, _, _, ht⟩ := FG.Record.witnessedCreateAtt_some hlaw.1
+            obtain ⟨_, hr, _, _, _, _, _, _, ht⟩ := FG.Record.createAtt_some ((hattest _ _ _ _).symm.trans hlaw.1)
             rw [hr, FG.Record.recordAtt_entry_iff ht.mp]
             exact Or.inl hb
     · rw [tr.state_succ_of_not fun cut hc' => hc ⟨cut, hc'⟩]
@@ -63,7 +65,7 @@ theorem selected_sign_unique_at
   have hcut' := hrun.cutLaw v d _ hd hv
   have hstart : (tr.state v (d' + 1)).record.target att.h = some att.T ∨
       att.T ∈ (tr.state v (d' + 1)).record.timeout att.h := by
-    obtain ⟨_, hr, _, _, _, _, _, _, ht⟩ := FG.Record.witnessedCreateAtt_some hcut.1
+    obtain ⟨_, hr, _, _, _, _, _, _, ht⟩ := FG.Record.createAtt_some ((hattest _ _ _ _).symm.trans hcut.1)
     rw [tr.state_succ_of_call hc, hr, FG.Record.recordAtt_entry_iff ht.mp]
     exact Or.inr ⟨rfl, rfl⟩
   have hmem : ∀ c, d' + 1 ≤ c → c ≤ d →
@@ -73,12 +75,14 @@ theorem selected_sign_unique_at
     induction c, hdc using Nat.le_induction with
     | base => exact fun _ => hstart
     | succ c hdc ih => exact fun hcd => retain c (by omega) _ _ (ih (by omega))
-  obtain ⟨_, _, _, _, _, _, ht, hm, _⟩ := FG.Record.witnessedCreateAtt_some hcut'.1
+  obtain ⟨_, _, _, _, _, _, ht, hm, _⟩ := FG.Record.createAtt_some ((hattest _ _ _ _).symm.trans hcut'.1)
   exact (hmem d hlt le_rfl).elim ht hm
 
 /-- An honest signature carried by an accepted row strictly precedes acceptance. -/
 theorem selected_sign_before_accept
     (hrun : Growing.LocalRunWith law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted sp.n).create Λ v (st.σ (st.σ C.root).Th))
     {y v : Fin sp.n} {i d : Nat} {att : FG.Att sp.n}
     {W : AC.Blk sp.n (List (FG.Att sp.n))}
     (hy : y ∈ H (tr.time i)) (ha : att ∈ W.fgPayload) (hA : tr.AcceptAt y i W)
@@ -86,12 +90,13 @@ theorem selected_sign_before_accept
   by_contra hdi
   have hid : i ≤ d := by omega
   obtain ⟨C, hc⟩ := hs
-  have hav : att.val = v := (FG.Record.witnessedCreateAtt_some (hrun.cutLaw v d _ hc hv).1).1
+  have hav : att.val = v := (FG.Record.createAtt_some
+    ((hattest _ _ _ _).symm.trans (hrun.cutLaw v d _ hc hv).1)).1
   have hvi := hrun.antitone (hrun.time_mono hid) hv
   obtain ⟨d₀, hd₀, hs₀⟩ := hrun.att_unforgeable y i att hy
     (Or.inr ⟨W, ⟨true, hA⟩, ha⟩) (hav ▸ hvi)
   rw [hav] at hs₀
-  have := selected_sign_unique_at hrun hv (hd₀.le.trans hid) hs₀ ⟨C, hc⟩
+  have := selected_sign_unique_at hrun hattest hv (hd₀.le.trans hid) hs₀ ⟨C, hc⟩
   omega
 
 /-- Only a same-slot optimistic write needs a separate event-order exclusion. -/
@@ -303,6 +308,8 @@ theorem selected_slot_start_row_exclusion
 /-- An accepted signed row excludes an earlier same-slot optimistic lock. -/
 theorem selected_accepted_row_origin_not_current
     (hrun : Growing.LocalRunWith law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted sp.n).create Λ v (st.σ (st.σ C.root).Th))
     {acIni : Fin sp.n → AC.ACState sp.n}
     (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acIni)
     {K : AC.CommitteeDict sp.n} (hK : Compose.Growing.CommitteeFacts tr H K)
@@ -325,7 +332,7 @@ theorem selected_accepted_row_origin_not_current
   intro hopt
   have hvd := hrun.antitone (hrun.time_mono hdk) hv
   have hyi := hrun.antitone (hrun.time_mono hik.le) hy
-  have hdi := selected_sign_before_accept hrun hyi ha hA hvd hs
+  have hdi := selected_sign_before_accept hrun hattest hyi ha hA hvd hs
   have hr := (hac.upTo (hrun.time_nonneg k)).localRun
   have hc' := AC.upTo_castAt.mpr (And.intro le_rfl hc)
   have hkt : tr.time k ≤ sp.ts e.msg.slot + sp.Δ :=
@@ -361,6 +368,8 @@ theorem selected_accepted_row_origin_not_current
 /-- A held honest row's high origin is strictly older than its consuming vote. -/
 theorem selected_held_row_origin_label_lt
     (hrun : Growing.LocalRunWith law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted sp.n).create Λ v (st.σ (st.σ C.root).Th))
     {acIni : Fin sp.n → AC.ACState sp.n}
     (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acIni)
     {K : AC.CommitteeDict sp.n} (hK : Compose.Growing.CommitteeFacts tr H K)
@@ -386,7 +395,7 @@ theorem selected_held_row_origin_label_lt
   · subst W
     cases ha
   · have hA' : tr.AcceptAt y i W := ((Trace.upTo_callAt tr).mp hA).2
-    exact selected_accepted_row_origin_not_current hrun hac hK calendar events hv hy hc hA'
+    exact selected_accepted_row_origin_not_current hrun hattest hac hK calendar events hv hy hc hA'
       hik ha hs hdk hrd hg hnomsg hpre hopt
 
 /-- A high self-naming left entry retains the actual honest signing and its origin. -/
@@ -394,6 +403,8 @@ theorem selected_left_entry_origin_of_rows_geometry
     {horizon : Time} (G : HeldStoreGeometry horizon tr H)
     (S : SelectedSourceCalls tr H horizon) (hp : Compose.EventPairing labels)
     (hrun : Growing.LocalRunWith law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted sp.n).create Λ v (st.σ (st.σ C.root).Th))
     (hU : Coherent (tr.HonestBlocksAt H))
     {acIni : Fin sp.n → AC.ACState sp.n}
     (hac : Growing.ACLocalRun (goldilocksNode sp) H (tr.HonestBlocksAt H) tr.projAC acIni)
@@ -417,12 +428,12 @@ theorem selected_left_entry_origin_of_rows_geometry
         Anc (tr.HonestBlocksAt H) E O := by
   obtain ⟨W, hW, att, ha, hav, hah, haT⟩ := hrow
   have haE := haT.trans hET
-  obtain ⟨d, hdk, hs, hvd, _, _, _⟩ := selected_observed_row_entry_of_geometry G S hU hrun
+  obtain ⟨d, hdk, hs, hvd, _, _, _⟩ := selected_observed_row_entry_of_geometry G S hU hrun hattest
     ht le_rfl htb hle hy hE hW ha haE (hrun.antitone (le_max_right _ _) hav)
   have hdt := hle d hdk
   have hv := hrun.antitone (max_le_max le_rfl hdt) hav
   obtain ⟨r, hrd, l, O, ho, E', hE', hEr, hEO, _⟩ :=
-    selected_high_signed_entry_origin_of_geometry G S hp hrun hac hini hz0 hzb hsnap
+    selected_high_signed_entry_origin_of_geometry G S hp hrun hattest hac hini hz0 hzb hsnap
       hv hs (hdt.trans htb) (hah ▸ hEh) (fun D hD => hdt.trans (hq D hD))
   have hvr := hrun.antitone (hrun.time_mono hrd.le) hvd
   have hr0 := hrun.time_nonneg r
@@ -437,6 +448,8 @@ theorem selected_left_entry_vote_origin_of_rows_geometry
     {horizon : Time} (G : HeldStoreGeometry horizon tr H)
     (S : SelectedSourceCalls tr H horizon) (hp : Compose.EventPairing labels)
     (hrun : Growing.LocalRunWith law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted sp.n).create Λ v (st.σ (st.σ C.root).Th))
     (hU : Coherent (tr.HonestBlocksAt H))
     {acIni : Fin sp.n → AC.ACState sp.n}
     (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acIni)
@@ -460,10 +473,10 @@ theorem selected_left_entry_vote_origin_of_rows_geometry
     ∃ v r l O, Healing.Growing.HighOrigin tr H g v r l O ∧ r < k ∧
       l < e.msg.slot ∧ Anc (tr.HonestBlocksAt H) E O := by
   obtain ⟨W, hW, att, ha, d, hdk, hs, hv, _, r, hrd, l, O, ho, hEO⟩ :=
-    selected_left_entry_origin_of_rows_geometry G S hp hrun hU hac.localRun hac.vstart
+    selected_left_entry_origin_of_rows_geometry G S hp hrun hattest hU hac.localRun hac.vstart
       (hrun.time_nonneg k) hkb (fun q hq => hrun.time_mono hq.le) hy
       hz0 hzb hsnap hq hE hET hEh hrow
-  have hl := selected_held_row_origin_label_lt hrun hac hK calendar events hv hy hc
+  have hl := selected_held_row_origin_label_lt hrun hattest hac hK calendar events hv hy hc
     hW ha hs hdk.le hrd ho
   exact ⟨att.val, r, l, O, ho, hrd.trans hdk, hl, hEO⟩
 

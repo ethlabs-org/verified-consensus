@@ -28,7 +28,8 @@ theorem stock_facts {sp : ACParams} {proposer : Nat → Fin sp.n}
   refine ⟨run, stock_eventPairing,
     stock_tickCalendar, stock_selectedEventLaws run,
     goldilocks_ac_projection_from run hnc, honest_blocks_coherent run hnc,
-    stock_geometry run hnc b, (fun d hd => stock_attestSources (run.upTo hd).toLocalRun), ?_⟩
+    stock_geometry run hnc b, (fun d hd => stock_attestSources (run.upTo hd).toLocalRun), ?_,
+    ⟨FG.ClientRule.witnessed sp.n, fun _ _ _ _ => by rw [FG.ClientRule.witnessed_create]; rfl⟩⟩
   intro y i t d ht hi hy htd hdb X hX
   rcases Store.TargetProvenance.cache_target_quorum
       (Healing.Growing.fg_reachable_at run ht hi hy) X hX with

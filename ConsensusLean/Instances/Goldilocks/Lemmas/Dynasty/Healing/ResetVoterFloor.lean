@@ -616,7 +616,7 @@ theorem native_reset_cut_floor {V : Type} [Fintype V] [DecidableEq V]
       (max (Healing.cutZ (S.params (Model.pubOf run.1) hn).toParams g) (tr.time i)) :=
       fun hf => hav (run.2.faultyAt_mono (max_le hzb hih) hf)
     obtain ⟨_, _, _, _, d, hdi, _, _, _, r, hrd, l, O, ho, hEO⟩ :=
-      Generic.selected_left_entry_origin_of_rows_geometry G src pairing hrun hU
+      Generic.selected_left_entry_origin_of_rows_geometry G src pairing hrun (OnBlockLaw.dynasty_client _ _) hU
         hac.localRun hac.vstart ht hih hpre hp hz0 hzb hsnap hqi hE hET hEh
         ⟨X, hX, att, ha, havz, hah, haT⟩
     have hri : r < i := hrd.trans hdi

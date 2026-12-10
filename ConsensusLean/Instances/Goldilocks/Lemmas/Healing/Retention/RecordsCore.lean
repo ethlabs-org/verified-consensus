@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.Run
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientStep
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientRule
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FGProjection
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable.Results
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Entry
@@ -23,15 +24,11 @@ variable {P : Params} {A : NodeAC P} {dg : Digest (List (FG.Att P.n)) A.Payload}
   {proposer : Nat → Fin P.n} {H : Set (Fin P.n)} {sg : A.Msg → Fin P.n}
   {tr : RunTrace A} {ini : Fin P.n → A.State} {y : Fin P.n}
 
-/-- Creating an attestation records precisely that attestation. -/
-private theorem witnessedCreateAtt_record {n : Nat} {Λ Λ' : FG.Record} {v : Fin n}
-    {σe : FG.ChainState n} {a : FG.Att n} (h : Λ.witnessedCreateAtt v σe = some (a, Λ')) :
-    Λ' = Λ.recordAtt a := by
-  exact (FG.Record.witnessedCreateAtt_some h).2.1
-
 /-- **A record step under the cut law**: when every call at `(y, i)` obeys the cut law, the
 record at `i + 1` is the record at `i` or records an attestation signed at `i`. -/
-theorem record_step_of_cutLaw {law : OnBlockLaw P A.Payload} (y : Fin P.n) (i : Nat)
+theorem record_step_of_cutLaw {law : OnBlockLaw P A.Payload} {client : FG.ClientRule P.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
+    (y : Fin P.n) (i : Nat)
     (hlaw : ∀ c, tr.CallAt y i c →
       Node.CutStepWith law y (tr.time i) (tr.state y i) c (tr.post i)) :
     (tr.state y (i + 1)).record = (tr.state y i).record ∨
@@ -49,7 +46,7 @@ theorem record_step_of_cutLaw {law : OnBlockLaw P A.Payload} (y : Fin P.n) (i : 
       · exact Or.inl (by rw [hsucc]; exact hlaw.2.2.2)
       · exact Or.inl (by rw [hsucc]; exact hlaw.2.2)
       · exact Or.inl (by rw [hsucc, hlaw.2])
-      · exact Or.inr ⟨a', ⟨C, hc⟩, hsucc ▸ witnessedCreateAtt_record hlaw.1⟩
+      · exact Or.inr ⟨a', ⟨C, hc⟩, hsucc ▸ (client.create_some ((hattest _ _ _ _).symm.trans hlaw.1)).2.1⟩
   · exact Or.inl (by rw [tr.state_succ_of_not fun c hc' => hc ⟨c, hc'⟩])
 
 /-- An honest record changes only by recording an attestation signed at that cut. -/
@@ -57,7 +54,9 @@ theorem record_step_from (hrun : LocalRun proposer dg H sg tr ini) (hy : y ∈ H
     (tr.state y (i + 1)).record = (tr.state y i).record ∨
       ∃ att, tr.SignAt y i att ∧
         (tr.state y (i + 1)).record = (tr.state y i).record.recordAtt att :=
-  record_step_of_cutLaw y i fun c hc => hrun.cutLaw y hy i c hc
+  record_step_of_cutLaw (client := FG.ClientRule.witnessed P.n)
+    (fun _ _ _ _ => by rw [FG.ClientRule.witnessed_create]; rfl) y i fun c hc =>
+      hrun.cutLaw y hy i c hc
 
 /-- **Client-record provenance from record steps**: a record that starts empty and changes at
 each cut before `n` only by recording an attestation signed at that cut has, at `n`, an earlier

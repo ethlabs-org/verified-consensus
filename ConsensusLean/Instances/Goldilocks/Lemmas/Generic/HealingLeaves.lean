@@ -144,6 +144,8 @@ theorem client_record_origin_with {P : Params} {A : NodeAC P}
     {H : Time → Set (Fin P.n)} {sg : A.Msg → Fin P.n} {tr : RunTrace A}
     {ini : Fin P.n → A.State} {ownOrigin : Fin P.n → Nat → A.Blk → Prop}
     (hrun : Growing.LocalRunWith law labels proposer dg H sg tr ini ownOrigin)
+    {client : FG.ClientRule P.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {y : Fin P.n} {t : Time} (ht : 0 ≤ t) (hy : y ∈ H t) (h r : Nat)
     (i : Nat) (hle : ∀ q < i, tr.time q ≤ t) :
     ((tr.state y i).record.target h = some r ∨ r ∈ (tr.state y i).record.timeout h →
@@ -152,7 +154,7 @@ theorem client_record_origin_with {P : Params} {A : NodeAC P}
       ∃ k < i, ∃ att, tr.SignAt y k att ∧ att.fin = some (h, r)) :=
   Healing.client_record_origin_of_steps y h r
     (by rw [Trace.state, hrun.init y (hrun.antitone ht hy)]; rfl) i
-    fun j hj => Healing.record_step_of_cutLaw y j fun c hc =>
+    fun j hj => Healing.record_step_of_cutLaw hattest y j fun c hc =>
       hrun.cutLaw y j c hc (hrun.antitone (hle j hj) hy)
 
 /-- Selected-law store invariants are available at any honest observation
@@ -273,8 +275,8 @@ theorem held_atts_safe_at_with {P : Params} {A : NodeAC P}
   intro hab
   obtain ⟨k, hk, hka⟩ := held_att_signed_at_with h hu hm hy ha (h.antitone hud hav)
   obtain ⟨l, hl, hlb⟩ := held_att_signed_at_with h ht hi hx hb
-    (hab.1 ▸ h.antitone htd hav)
-  rw [← hab.1] at hlb
+    ((client.slash_val _ _ hab) ▸ h.antitone htd hav)
+  rw [← (client.slash_val _ _ hab)] at hlb
   have hka' : (tr.upTo d).SignAt a.val k a :=
     (RunTrace.upTo_signAt tr).mpr ⟨(hm k hk).trans hud, hka⟩
   have hlb' : (tr.upTo d).SignAt a.val l b :=
@@ -306,7 +308,8 @@ section SelectedCrossing
 
 variable {P : Params} {A : NodeAC P} {ι : Type} {K : QuorumFamily ι P.n}
   {tr : RunTrace A} {H : Time → Set (Fin P.n)}
-  (facts : SelectedQuorumFacts K tr H) (crossing : SelectedCrossingFacts facts)
+  {slash : FG.Att _ → FG.Att _ → Prop}
+  (facts : SelectedQuorumFacts K tr H) (crossing : SelectedCrossingFacts facts slash)
   {y z : Fin P.n} {i k : Nat} {t u d : Time}
   (ht : 0 ≤ t) (hi : ∀ q < i, tr.time q ≤ t) (hy : y ∈ H t)
   (hu : 0 ≤ u) (hk : ∀ q < k, tr.time q ≤ u) (hz : z ∈ H u)
@@ -317,7 +320,7 @@ variable {P : Params} {A : NodeAC P} {ι : Type} {K : QuorumFamily ι P.n}
   (hsafe : ∀ a b : FG.Att P.n,
     (∃ Y ∈ (tr.state y i).fg.tree, a ∈ Y.fgPayload) →
     (∃ Y ∈ (tr.state z k).fg.tree, b ∈ Y.fgPayload) →
-    a.val ∈ H d → ¬ FG.witnessedSlashable a b)
+    a.val ∈ H d → ¬ slash a b)
 
 include crossing ht hi hy hu hk hz hth huh hb₁ hb₂ hsafe
 
@@ -425,6 +428,8 @@ theorem lock_none_of_noAdvance_at_with {P : Params} {A : NodeAC P}
     {H : Time → Set (Fin P.n)} {sg : A.Msg → Fin P.n} {tr : RunTrace A}
     {ini : Fin P.n → A.State} {ownOrigin : Fin P.n → Nat → A.Blk → Prop}
     (hrun : Growing.LocalRunWith law labels proposer dg H sg tr ini ownOrigin)
+    {client : FG.ClientRule P.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     (hwf : ∀ y k att, y ∈ H (tr.time k) → tr.SignAt y k att → att.WellFormed)
     {c T t : Time} {h : Nat}
     (hna : ∀ v k att, v ∈ H (max c (tr.time k)) → tr.SignAt v k att →
@@ -435,7 +440,7 @@ theorem lock_none_of_noAdvance_at_with {P : Params} {A : NodeAC P}
   rcases hl : (tr.state y i).record.lock h with _ | r
   · rfl
   obtain ⟨k, hk, att, hs, hfin⟩ :=
-    (client_record_origin_with hrun ht hy h r i hle).2 hl
+    (client_record_origin_with hrun hattest ht hy h r i hle).2 hl
   have hw := hwf y k att (hrun.antitone (hle k hk) hy) hs
   have hbound := hna y k att (hrun.antitone (max_le_max le_rfl (hle k hk)) hyc) hs
     ((hle k hk).trans_lt htT)
@@ -450,7 +455,8 @@ theorem client_progress_of_lock_at_with {P : Params} {A : NodeAC P}
     {H : Time → Set (Fin P.n)} {sg : A.Msg → Fin P.n} {tr : RunTrace A}
     {ini : Fin P.n → A.State} {ownOrigin : Fin P.n → Nat → A.Blk → Prop}
     (hrun : Growing.LocalRunWith law labels proposer dg H sg tr ini ownOrigin)
-    (hattest : ∀ st Λ v C, law.attest st Λ v C = Λ.witnessedCreateAtt v (st.σ (st.σ C.root).Th))
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted P.n).create Λ v (st.σ (st.σ C.root).Th))
     {y : Fin P.n} {k : Nat} {C : A.Blk} {signed : Option (FG.Att P.n)}
     (hy : y ∈ H (tr.time k)) (hc : tr.CallAt y k (.fg (.attest C signed)))
     {E : A.Blk} {h : Nat}
@@ -464,21 +470,22 @@ theorem client_progress_of_lock_at_with {P : Params} {A : NodeAC P}
   cases signed with
   | some a =>
     have hcl := (hrun.cutLaw y k _ hc hy).1
-    rw [hattest] at hcl
+    rw [hattest, FG.ClientRule.targeted_create] at hcl
     rw [hTh] at hcl
-    obtain ⟨-, -, hah, haT, -⟩ := FG.Record.witnessedCreateAtt_some hcl
+    obtain ⟨-, -, hah, haT, -⟩ := FG.Record.createAtt_some hcl
     exact Or.inl ⟨a, rfl, hah.trans hEh, haT.trans hETh⟩
   | none =>
     have hcl := (hrun.cutLaw y k _ hc hy).1
-    rw [hattest] at hcl
+    rw [hattest, FG.ClientRule.targeted_create] at hcl
     rw [hTh] at hcl
-    rcases FG.Record.witnessedCreateAtt_eq_none.1 hcl with ⟨h1, h2⟩ | hb
+    rcases FG.Record.createAtt_eq_none.1 hcl with ⟨h1, h2⟩ | hb
     · simp only [hEh, hETh] at h1 h2
       rcases hlock with hl | hl
       · exact absurd hl h1
       · exact absurd hl h2
     rw [hEh, hETh] at hb
-    exact Or.inr ((client_record_origin_with hrun (hrun.time_nonneg k) hy h E.root k
+    exact Or.inr ((client_record_origin_with hrun hattest
+      (hrun.time_nonneg k) hy h E.root k
       (fun q hq => hrun.time_mono hq.le)).1 hb)
 
 /-- Native entry geometry and a compatible client lock give the timed
@@ -489,6 +496,8 @@ theorem row_or_high_of_attest_at_with {P : Params} {A : NodeAC P}
     {H : Time → Set (Fin P.n)} {sg : A.Msg → Fin P.n} {tr : RunTrace A}
     {ini : Fin P.n → A.State} {ownOrigin : Fin P.n → Nat → A.Blk → Prop}
     (hrun : Growing.LocalRunWith law labels proposer dg H sg tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted P.n).create Λ v (st.σ (st.σ C.root).Th))
     {y : Fin P.n} {k : Nat} {C B : A.Blk} {signed : Option (FG.Att P.n)}
     (hy : y ∈ H (tr.time k)) (hc : tr.CallAt y k (.fg (.attest C signed)))
     (hBm : B ∈ (tr.state y k).fg.tree) (hCm : C ∈ (tr.state y k).fg.tree)
@@ -511,7 +520,7 @@ theorem row_or_high_of_attest_at_with {P : Params} {A : NodeAC P}
   · exact Or.inr hlt
   obtain ⟨E, hTh, hEh, hETh, hEB, hlock⟩ := hentry he
   left
-  rcases client_progress_of_lock_at_with hrun hy hc hTh hEh hETh hlock with
+  rcases client_progress_of_lock_at_with hrun hattest hy hc hTh hEh hETh hlock with
     ⟨att, hs, hah, haT⟩ | ⟨j, hj, att, hs, hah, haT⟩
   · subst signed
     exact ⟨k, att, hy, ⟨C, hc⟩, le_rfl, hah, haT.trans hEB⟩
@@ -643,8 +652,8 @@ theorem held_atts_safe_at_fromWith {P : Params} {A : NodeAC P}
     ¬ client.slash a b := fun hab => by
   obtain ⟨k, hk, hka⟩ := held_att_signed_at_fromWith h hu hytime hy ha (h.antitone hud hav)
   obtain ⟨l, hl, hlb⟩ := held_att_signed_at_fromWith h ht hxtime hx hb
-    (hab.1 ▸ h.antitone htd hav)
-  rw [← hab.1] at hlb
+    ((client.slash_val _ _ hab) ▸ h.antitone htd hav)
+  rw [← (client.slash_val _ _ hab)] at hlb
   exact signed_atts_safe_at_fromWith h hattest hinput (hu.trans hud)
     ((hytime k hk).trans hud) ((hxtime l hl).trans htd) hav hka hlb hab
 
@@ -814,7 +823,8 @@ theorem reset_of_high_source_at_with {P : Params} {A : NodeAC P}
     {H : Time → Set (Fin P.n)} {sg : A.Msg → Fin P.n} {tr : RunTrace A}
     {ini : Fin P.n → A.State} {ownOrigin : Fin P.n → Nat → A.Blk → Prop}
     (hrun : Growing.LocalRunWith law labels proposer dg H sg tr ini ownOrigin)
-    (hattest : ∀ st Λ v C, law.attest st Λ v C = Λ.witnessedCreateAtt v (st.σ (st.σ C.root).Th))
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted P.n).create Λ v (st.σ (st.σ C.root).Th))
     (hwf : ∀ y k att, y ∈ H (tr.time k) → tr.SignAt y k att → att.WellFormed)
     {g : Time}
     (hrows : ∀ y k att, y ∈ H (max (Healing.cutZ P g) (tr.time k)) →
@@ -841,7 +851,7 @@ theorem reset_of_high_source_at_with {P : Params} {A : NodeAC P}
   have hlock : (tr.state y k).record.lock ((tr.state y k).fg.σ C.root).h = none := by
     by_contra hn
     obtain ⟨r, hr⟩ := Option.ne_none_iff_exists'.1 hn
-    obtain ⟨j, hj, att, hs, hfin⟩ := (client_record_origin_with hrun
+    obtain ⟨j, hj, att, hs, hfin⟩ := (client_record_origin_with hrun hattest
       (hrun.time_nonneg k) hy _ r k (fun q hq => hrun.time_mono hq.le)).2 hr
     have hw := (hwf y j att (hrun.antitone (hrun.time_mono hj.le) hy) hs).2
       (((tr.state y k).fg.σ C.root).h, r) (by simp [hfin])
@@ -851,18 +861,18 @@ theorem reset_of_high_source_at_with {P : Params} {A : NodeAC P}
     have hcl := (hrun.cutLaw y k _ hc hy).1
     apply reset_of_height_advance_at_with hrun hyz ⟨C, hc⟩ ?_
       (hrows y k att hyz ⟨C, hc⟩)
-    rw [hattest] at hcl
-    rw [(Healing.Store.witnessedCreateAtt_eq hcl).1, he]
+    rw [hattest, FG.ClientRule.targeted_create] at hcl
+    rw [(FG.Record.createAtt_some hcl).2.2.1, he]
     exact hh
   | none =>
     have hcl := (hrun.cutLaw y k _ hc hy).1
     exfalso
-    rw [hattest] at hcl
-    have hc' := FG.Record.witnessedCreateAtt_eq_none.1 hcl
+    rw [hattest, FG.ClientRule.targeted_create] at hcl
+    have hc' := FG.Record.createAtt_eq_none.1 hcl
     rw [he] at hc'
     rcases hc' with hl | hb
     · exact hl.1 hlock
-    · obtain ⟨j, hj, att, hs, hah, -⟩ := (client_record_origin_with hrun
+    · obtain ⟨j, hj, att, hs, hah, -⟩ := (client_record_origin_with hrun hattest
         (hrun.time_nonneg k) hy _ _ k (fun q hq => hrun.time_mono hq.le)).1 hb
       exact hprev ⟨j, hj, att, hs, hah.symm ▸ hh⟩
 

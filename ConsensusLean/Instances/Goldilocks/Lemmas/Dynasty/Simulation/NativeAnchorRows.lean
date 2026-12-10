@@ -187,7 +187,8 @@ theorem final_entry_row_fields (Q : HealthyQueryAt S A V cfg cap) {a : Time}
         with _ | r
       · exact Or.inl rfl
       · exact Or.inr (by rw [entry r (Or.inl ht), hJr])
-    · exact Healing.Growing.selected_timeout_empty_before G src hcoh hr (hr.time_nonneg _) hjd
+    · exact Healing.Growing.selected_timeout_empty_before G src hcoh hr
+        (OnBlockLaw.dynasty_client _ _) (hr.time_nonneg _) hjd
         (pre _) hzj (fun k hk b _ hbh B hcB l hl e _ heh D hcD => Anc.total hcoh
           (srcBelow l (pre _ l (hl.trans hk)) e D hcD (heh ▸ hbh ▸ hhj))
           (srcBelow k (pre _ k hk) b B hcB (hbh ▸ hhj)))

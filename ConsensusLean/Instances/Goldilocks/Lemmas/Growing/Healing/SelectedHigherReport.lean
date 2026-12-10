@@ -67,6 +67,8 @@ is strictly lower than that report in the signer's store. -/
 theorem selected_report_above_signed_target
     (G : HeldStoreGeometry horizon tr H) (S : SelectedSourceCalls tr H horizon)
     (hrun : Growing.LocalRunWith law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    {client : FG.ClientRule sp.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     (hU : Coherent (tr.HonestBlocksAt H))
     {z : Fin sp.n} {q : Nat} {att : FG.Att sp.n} (hz : z ∈ H (tr.time q))
     (hqh : tr.time q ≤ horizon) (hs : tr.SignAt z q att)
@@ -77,7 +79,7 @@ theorem selected_report_above_signed_target
       ((tr.state z i).fg.σ O.root).h < ((tr.state z i).fg.σ C.root).h := by
   obtain ⟨D, hc⟩ := hs
   obtain ⟨i, hiq, hrep, hti, B, hB, hBr, hBD, -, hBT⟩ :=
-    selected_sign_from_report_of_geometry G S hrun hz hqh hc
+    selected_sign_from_report_of_geometry G S hrun hattest hz hqh hc
   have hzi : z ∈ H (tr.time i) := hti ▸ hz
   have hih : tr.time i ≤ horizon := hti ▸ hqh
   have hi0 := hrun.time_nonneg i

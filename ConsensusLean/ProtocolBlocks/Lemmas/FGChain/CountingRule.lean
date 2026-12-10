@@ -45,6 +45,15 @@ structure CountingRule (n : Nat) where
   counts_height : ∀ j E (a : Att n), Counts j E a → a.h = j
   prog_le : ∀ σ a, σ.prog ⊆ (process σ a).prog ∧
     (Counts σ.h σ.Th a → a.val ∈ (process σ a).prog)
+  /-- A valid attestation counts at the height or is below it. -/
+  valid_cases : ∀ σ a, valid σ a → Counts σ.h σ.Th a ∨ a.h < σ.h
+  /-- A target on the entry at the height counts. -/
+  counts_of_target : ∀ j E (a : Att n), a.h = j → a.T = E → Counts j E a
+  /-- Counting only adds bits; a target on the entry at the height sets its target bit and a
+  pending finality pair its finality bit. -/
+  bits : ∀ σ a, (∀ k, σ.fin k ⊆ (process σ a).fin k) ∧ σ.target ⊆ (process σ a).target ∧
+    (a.h = σ.h → (a.timeout = false → a.T = σ.Th → a.val ∈ (process σ a).target) ∧
+      ∀ pr, a.fin = some pr → pr ∈ σ.pending → a.val ∈ (process σ a).fin pr.1)
 
 namespace CountingRule
 
@@ -148,14 +157,43 @@ theorem foldl_bits (σ : ChainState n) (atts : List (Att n)) :
     · exact Or.inl (Finset.mem_union_right _ hv)
     · exact Or.inr ⟨a, ha, hav, hah⟩
 
+/-- Counting a list only adds bits; each attestation at the height sets its target bit (a target
+on the entry) and its finality bit (for a pending pair). -/
+theorem foldl_rows (σ : ChainState n) (atts : List (Att n)) :
+    (∀ k, σ.fin k ⊆ (atts.foldl R.process σ).fin k) ∧
+      σ.target ⊆ (atts.foldl R.process σ).target ∧
+      ∀ a ∈ atts, a.h = σ.h →
+        (a.timeout = false → a.T = σ.Th → a.val ∈ (atts.foldl R.process σ).target) ∧
+        ∀ pr, a.fin = some pr → pr ∈ σ.pending → a.val ∈ (atts.foldl R.process σ).fin pr.1 := by
+  induction atts generalizing σ with
+  | nil => exact ⟨fun _ => subset_rfl, subset_rfl, by simp⟩
+  | cons b l ih =>
+    obtain ⟨f1, t1, r1⟩ := R.bits σ b
+    obtain ⟨hh, hT, hp⟩ := R.process_fields σ b
+    obtain ⟨f2, t2, r2⟩ := ih (R.process σ b)
+    rw [List.foldl_cons]
+    refine ⟨fun k => (f1 k).trans (f2 k), t1.trans t2, fun a ha hah => ?_⟩
+    rcases List.mem_cons.1 ha with rfl | ha
+    · exact ⟨fun ht hT' => t2 ((r1 hah).1 ht hT'), fun pr hf hm => f2 _ ((r1 hah).2 pr hf hm)⟩
+    · obtain ⟨r2t, r2f⟩ := r2 a ha (hah.trans hh.symm)
+      exact ⟨fun ht hT' => r2t ht (hT'.trans hT.symm), fun pr hf hm => r2f pr hf (hp ▸ hm)⟩
+
 end CountingRule
+
+/-- The finality bit of a pending pair is inserted by both counting rules. -/
+private theorem fin_update_subset {n : Nat} (σ : ChainState n) (v : Fin n) (pr : Nat × Nat)
+    (k : Nat) : σ.fin k ⊆ Function.update σ.fin pr.1 (insert v (σ.fin pr.1)) k := by
+  rcases eq_or_ne k pr.1 with rfl | hk
+  · rw [Function.update_self]
+    exact Finset.subset_insert _ _
+  · rw [Function.update_of_ne hk]
 
 section Instances
 
 variable {n : Nat}
 
 /-- Today's targeted counting rule: a vote counts at a height only when it names the entry. -/
-def CountingRule.targeted (n : Nat) : CountingRule n where
+abbrev CountingRule.targeted (n : Nat) : CountingRule n where
   valid := ChainState.validAtt
   process := ChainState.processAtt
   Counts j E a := a.h = j ∧ a.T = E
@@ -209,10 +247,25 @@ def CountingRule.targeted (n : Nat) : CountingRule n where
   prog_le σ a := by
     unfold ChainState.processAtt
     rcases hf : a.fin with _ | q <;> dsimp only <;> split_ifs <;> simp_all
+  valid_cases _ _ h := h.imp id fun ⟨_, _, _, _, hlt⟩ => hlt
+  counts_of_target _ _ _ hh hT := ⟨hh, hT⟩
+  bits σ a := by
+    rcases hf : a.fin with _ | pr
+    · by_cases hc : a.h = σ.h ∧ a.T = σ.Th <;> by_cases ht : a.timeout = true <;>
+        simp only [ChainState.processAtt, hc, ht, hf, ↓reduceIte] <;>
+        refine ⟨fun k => subset_rfl, ?_⟩ <;>
+        simp_all
+    · by_cases hc : a.h = σ.h ∧ a.T = σ.Th <;> by_cases ht : a.timeout = true <;>
+        by_cases hp : pr ∈ σ.pending <;>
+        simp only [ChainState.processAtt, hc, ht, hf, hp, ↓reduceIte] <;>
+        (first
+        | refine ⟨fin_update_subset σ a.val pr, ?_⟩
+        | refine ⟨fun k => subset_rfl, ?_⟩) <;>
+        simp_all
 
 /-- The witnessed timeout's counting rule: a timeout at the height counts whatever block it
 names. -/
-def CountingRule.witnessed (n : Nat) : CountingRule n where
+abbrev CountingRule.witnessed (n : Nat) : CountingRule n where
   valid := ChainState.witnessedValidAtt
   process := ChainState.witnessedProcessAtt
   Counts j E a := a.h = j ∧ (a.timeout = true ∨ a.T = E)
@@ -273,6 +326,21 @@ def CountingRule.witnessed (n : Nat) : CountingRule n where
     unfold ChainState.witnessedProcessAtt
     rcases hf : a.fin with _ | q <;> dsimp only <;> split_ifs <;>
       simp_all [ChainState.CountsAt]
+  valid_cases _ _ h := h.imp id fun ⟨_, _, _, _, hlt⟩ => hlt
+  counts_of_target _ _ _ hh hT := ⟨hh, Or.inr hT⟩
+  bits σ a := by
+    rcases hf : a.fin with _ | pr
+    · by_cases hc : σ.CountsAt a <;> by_cases ht : a.timeout = true <;>
+        simp only [ChainState.witnessedProcessAtt, hc, ht, hf, ↓reduceIte] <;>
+        refine ⟨fun k => subset_rfl, ?_⟩ <;>
+        simp_all [ChainState.CountsAt]
+    · by_cases hc : σ.CountsAt a <;> by_cases ht : a.timeout = true <;>
+        by_cases hp : pr ∈ σ.pending <;>
+        simp only [ChainState.witnessedProcessAtt, hc, ht, hf, hp, ↓reduceIte] <;>
+        (first
+        | refine ⟨fin_update_subset σ a.val pr, ?_⟩
+        | refine ⟨fun k => subset_rfl, ?_⟩) <;>
+        simp_all [ChainState.CountsAt]
 
 @[simp] theorem CountingRule.targeted_valid (n : Nat) :
     (CountingRule.targeted n).valid = ChainState.validAtt := by rfl

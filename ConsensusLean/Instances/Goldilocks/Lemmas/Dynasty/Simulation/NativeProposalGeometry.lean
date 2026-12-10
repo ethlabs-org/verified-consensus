@@ -30,7 +30,7 @@ private theorem held_window_call
     {ι : Type} {K : QuorumFamily ι (Fintype.card V)}
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn)
       (fun t => {y | rho.key y ∉ rho.faultyAt t}))
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     {lo hi : Time} {M : Nat} {isTop : Prop} {J B : Blk (S.params (pubOf E) hn)}
     (hframe : Generic.FrameWindow (projectedTrace S epochOf rho hn)
       (fun t => {y | rho.key y ∉ rho.faultyAt t}) lo hi M isTop J)
@@ -109,7 +109,7 @@ private theorem accepted_window_call
     {ι : Type} {K : QuorumFamily ι (Fintype.card V)}
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn)
       (fun t => {y | rho.key y ∉ rho.faultyAt t}))
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     {lo hi g : Time} {M : Nat} {isTop : Prop} {J B : Blk (S.params (pubOf E) hn)}
     (hframe : Generic.FrameWindow (projectedTrace S epochOf rho hn)
       (fun t => {y | rho.key y ∉ rho.faultyAt t}) lo hi M isTop J)
@@ -239,7 +239,7 @@ theorem projectedTrace_proposal_viable_at_call
     {ι : Type} {K : QuorumFamily ι (Fintype.card V)}
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn)
       (fun t => {y | rho.key y ∉ rho.faultyAt t}))
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     {u : Nat} {hi g : Time} {M : Nat} {isTop : Prop} {J B : Blk (S.params (pubOf E) hn)}
     (hframe : Generic.FrameWindow (projectedTrace S epochOf rho hn)
       (fun t => {y | rho.key y ∉ rho.faultyAt t}) ((S.params (pubOf E) hn).ts u) hi M isTop J)
@@ -337,7 +337,7 @@ theorem projectedTrace_warm_early_viable_call
     {ι : Type} {K : QuorumFamily ι (Fintype.card V)}
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn)
       (fun t => {x | rho.key x ∉ rho.faultyAt t}))
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     {g : Time} {s₀ u M : Nat} {isTop : Prop} {J B : Blk (S.params (pubOf E) hn)}
     (hframe : Generic.FrameWindow (projectedTrace S epochOf rho hn)
       (fun t => {x | rho.key x ∉ rho.faultyAt t})

@@ -319,7 +319,7 @@ theorem countedQuorum_consumed {V : Type} [Fintype V] [DecidableEq V] {E : Env V
   change stateTransition gp s b = some t at ht
   change (s.cfg.previous, s.cfg.current) = idx at hi
   subst idx
-  rw [QuorumFamily.installed_quorum] at htest
+  rw [QuorumFamily.installed_quorum, FG.CountingRule.targeted_process] at htest
   have hnative : FG.QuorumStep.Tested (dualQuorum s.cfg) (countingState s b) Q := by
     apply (FG.QuorumStep.tested_decidable_iff _ _ _ _ _).mp htest
   obtain ⟨test, htest, hprev, hcur, hsign, hpass⟩ := tested_transitionTests gp ht hnative

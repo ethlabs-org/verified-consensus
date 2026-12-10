@@ -419,7 +419,7 @@ private theorem viable_head_transfer
     {ι : Type} {K : QuorumFamily ι (Fintype.card V)}
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn)
       (fun t => {x | rho.key x ∉ rho.faultyAt t}))
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     {lo hi : Time} {M : Nat} {isTop : Prop} {J : Blk (S.params (pubOf E) hn)}
     (hframe : Generic.FrameWindow (projectedTrace S epochOf rho hn)
       (fun t => {x | rho.key x ∉ rho.faultyAt t}) lo hi M isTop J)
@@ -499,7 +499,7 @@ private theorem proposal_parent_viable
     {ι : Type} {K : QuorumFamily ι (Fintype.card V)}
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn)
       (fun t => {x | rho.key x ∉ rho.faultyAt t}))
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     {y : Fin (Fintype.card V)} {i u : Nat}
     (hy : rho.key y ∉ rho.faultyAt ((projectedTrace S epochOf rho hn).time i))
     (hhorizon : ∀ horizon ∈ (projectedTrace S epochOf rho hn).observationHorizon,
@@ -548,7 +548,7 @@ private theorem frozen_competitor_reflect
     {ι : Type} {K : QuorumFamily ι (Fintype.card V)}
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn)
       (fun t => {x | rho.key x ∉ rho.faultyAt t}))
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     {lo hi : Time} {M : Nat} {isTop : Prop} {J : Blk (S.params (pubOf E) hn)}
     (hframe : Generic.FrameWindow (projectedTrace S epochOf rho hn)
       (fun t => {x | rho.key x ∉ rho.faultyAt t}) lo hi M isTop J)
@@ -991,7 +991,7 @@ theorem projectedTrace_warm_vote_heads_eq
     {ι : Type} {K : QuorumFamily ι (Fintype.card V)}
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn)
       (fun t => {x | rho.key x ∉ rho.faultyAt t}))
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     {g b : Time} {s₀ u M : Nat} {isTop : Prop} {J : Blk (S.params (pubOf E) hn)}
     (hframe : Generic.FrameWindow (projectedTrace S epochOf rho hn)
       (fun t => {x | rho.key x ∉ rho.faultyAt t})
@@ -1146,7 +1146,7 @@ theorem projectedTrace_warm_vote_heads_eq
     rwa [hes] at h
   -- the proposal head is viable at the cast
   have hFd : Anc (tr.HonestBlocksAt H) ell.frame.F d.head := by
-    have hFF := Shadow.PU.Growing.F_anc_proposal_head_atWith facts crossing hrun hac
+    have hFF := Shadow.PU.Growing.F_anc_proposal_head_atWith facts crossing hrun (OnBlockLaw.dynasty_client _ _) hac
       (projectedTrace_attest_input S epochOf rho hn) hac.localRun.coherent hframe
       (heldStoreGeometry S epochOf rho hn _ hv hcol) hhorizon
       (fun y j hy hl hh cfg Q root k hk => hbudget y j hy hl hh cfg Q root k hk)
@@ -1331,7 +1331,7 @@ theorem projectedTrace_warm_next_votes_extend
     {ι : Type} {K : QuorumFamily ι (Fintype.card V)}
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn)
       (fun t => {x | rho.key x ∉ rho.faultyAt t}))
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     {g b : Time} {s₀ u M : Nat} {isTop : Prop} {J : Blk (S.params (pubOf E) hn)}
     (hframe : Generic.FrameWindow (projectedTrace S epochOf rho hn)
       (fun t => {x | rho.key x ∉ rho.faultyAt t})
@@ -1437,7 +1437,7 @@ theorem projectedTrace_warm_update_selection
     {ι : Type} {K : QuorumFamily ι (Fintype.card V)}
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn)
       (fun t => {x | rho.key x ∉ rho.faultyAt t}))
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     {g b : Time} {s₀ u M : Nat} {isTop : Prop} {J : Blk (S.params (pubOf E) hn)}
     (hframe : Generic.FrameWindow (projectedTrace S epochOf rho hn)
       (fun t => {x | rho.key x ∉ rho.faultyAt t})
@@ -1572,7 +1572,7 @@ theorem projectedTrace_warm_lock_compatible_of_later
     {ι : Type} {K : QuorumFamily ι (Fintype.card V)}
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn)
       (fun t => {x | rho.key x ∉ rho.faultyAt t}))
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     {g b hi : Time} {s₀ u M : Nat} {isTop : Prop} {J : Blk (S.params (pubOf E) hn)}
     (hframe : Generic.FrameWindow (projectedTrace S epochOf rho hn)
       (fun t => {x | rho.key x ∉ rho.faultyAt t})
@@ -1810,7 +1810,7 @@ theorem projectedTrace_warm_update_lock_compatible
     {ι : Type} {K : QuorumFamily ι (Fintype.card V)}
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn)
       (fun t => {x | rho.key x ∉ rho.faultyAt t}))
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     {g b : Time} {s₀ u M : Nat} {isTop : Prop} {J : Blk (S.params (pubOf E) hn)}
     (hframe : Generic.FrameWindow (projectedTrace S epochOf rho hn)
       (fun t => {x | rho.key x ∉ rho.faultyAt t})

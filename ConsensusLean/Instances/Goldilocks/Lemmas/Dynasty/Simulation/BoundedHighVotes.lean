@@ -169,7 +169,7 @@ private theorem signed_source_high_origin
       Anc (tr.HonestBlocksAt H) C O := by
   have hvk := hrun.antitone (le_max_right _ _) hv
   obtain ⟨r, hrk, hR, ht, E, hE, _, hEC, hEh, _⟩ :=
-    Generic.selected_sign_from_report_of_geometry G src hrun hvk hkb hc
+    Generic.selected_sign_from_report_of_geometry G src hrun (OnBlockLaw.dynasty_client _ _) hvk hkb hc
   have hvr := hrun.antitone (hrun.time_mono hrk.le) hvk
   have hrb := (hrun.time_mono hrk.le).trans hkb
   have hhC : Healing.Growing.HZ tr H g + 1 ≤ ((tr.state v r).fg.σ C.root).h :=

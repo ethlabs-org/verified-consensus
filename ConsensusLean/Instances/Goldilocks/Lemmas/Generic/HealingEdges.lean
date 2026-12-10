@@ -171,7 +171,8 @@ client safety feed the same-height crossing kernel; no stock run or fixed
 quorum margin is required. -/
 theorem frameWindow_of_frameKey_eq_obs_with {P : Params} {A : NodeAC P} {ι : Type}
     {K : QuorumFamily ι P.n} {tr : RunTrace A} {H : Time → Set (Fin P.n)}
-    (facts : SelectedQuorumFacts K tr H) (crossing : SelectedCrossingFacts facts)
+    {slash : FG.Att _ → FG.Att _ → Prop}
+    (facts : SelectedQuorumFacts K tr H) (crossing : SelectedCrossingFacts facts slash)
     {lo hi d : Time}
     (hhorizon : ∀ horizon ∈ tr.observationHorizon, hi ≤ horizon)
     (htime : Monotone tr.time) (hnonneg : ∀ i, 0 ≤ tr.time i)
@@ -188,7 +189,7 @@ theorem frameWindow_of_frameKey_eq_obs_with {P : Params} {A : NodeAC P} {ι : Ty
       ∀ a b : FG.Att P.n,
         (∃ Y ∈ (tr.state y i).fg.tree, a ∈ Y.fgPayload) →
         (∃ Y ∈ (tr.state z k).fg.tree, b ∈ Y.fgPayload) →
-        a.val ∈ H d → ¬ FG.witnessedSlashable a b)
+        a.val ∈ H d → ¬ slash a b)
     (hK : ∀ y z i k, y ∈ H (tr.time i) → z ∈ H (tr.time k) →
       lo ≤ tr.time i → tr.time i ≤ hi → lo ≤ tr.time k → tr.time k ≤ hi →
       frameKey A (tr.state y i).fg = frameKey A (tr.state z k).fg) :
@@ -726,7 +727,10 @@ placement. A constant frame window is derived, not assumed. The start is nonnega
 so that its derived frame admits a natural-number slot alignment. -/
 theorem selectedTimedReset :
   Growing.LocalRunWith law labels proposer dg H sg tr ini ownOrigin →
-  ∀ (facts : SelectedQuorumFacts K tr H) (_crossing : SelectedCrossingFacts facts)
+  (∀ st Λ v C, law.attest st Λ v C =
+    (FG.ClientRule.targeted P.n).create Λ v (st.σ (st.σ C.root).Th)) →
+  ∀ (facts : SelectedQuorumFacts K tr H) {slash : FG.Att P.n → FG.Att P.n → Prop}
+    (_crossing : SelectedCrossingFacts facts slash)
     {rule : Goldilocks.FG.CountingRule P.fg.n} (E : FGExecution P.fg K rule) (g r b D reportDelay : Time) (Gp L W : Nat),
   let ρ := P.δt + Gp - 1
   let T := r + (16 * (L : Time) + 24 * (ρ : Time) + 52) * P.Δ +
@@ -767,7 +771,7 @@ theorem selectedTimedReset :
   (∀ y z i k, y ∈ H (tr.time i) → z ∈ H (tr.time k) →
     lo ≤ tr.time i → tr.time i < T → lo ≤ tr.time k → tr.time k < T →
     ∀ a c : FG.Att P.n, (∃ Y ∈ (tr.state y i).fg.tree, a ∈ Y.fgPayload) →
-      (∃ Y ∈ (tr.state z k).fg.tree, c ∈ Y.fgPayload) → a.val ∈ H b → ¬ FG.witnessedSlashable a c) →
+      (∃ Y ∈ (tr.state z k).fg.tree, c ∈ Y.fgPayload) → a.val ∈ H b → ¬ slash a c) →
   (∀ s₀ N, lo ≤ P.slotTime s₀ → P.slotTime N + 2 * P.Δ + reportDelay + D < T →
     ProposalGap tr H proposer Gp s₀ N) →
   (∀ af bf M top J u z k B, lo ≤ af → bf < T →
@@ -796,7 +800,7 @@ theorem selectedTimedReset :
           ∃ a ∈ (E.block Y).atts, a.val = v ∧ a.h = (E.view s).h ∧ a.T = (E.view s).Th) ∧
         (E.view s).ThSlot ≤ u ∧ (E.block Y).slot = x)) →
   ∃ a, IsReset tr H g a ∧ a ≤ T := by
-  intro hrun facts crossing E g r b D reportDelay Gp L W ρ T lo
+  intro hrun hattest facts slash crossing rule E g r b D reportDelay Gp L W ρ T lo
     hr hD hd hG hδ hL hTb hbh hgrid htimeout hwf hrows hentry hlat hcoh
     hbounds hfront hlag hcache hbudget hsafe hgap hheight hreport hstep
   classical
@@ -904,7 +908,7 @@ theorem selectedTimedReset :
       obtain ⟨y, i, R, hy, hR, ht, hheight⟩ := hreport af (af + len v) M top J s₀ u z kB B
         haflo hendT hwin hslo hlu
         (by have := hmono (show u + 1 ≤ N by simpa using hu); linarith) hB
-      obtain ⟨a, ha, hab⟩ := reset_of_high_report_within_with hrun hwf hrows hentry hlat
+      obtain ⟨a, ha, hab⟩ := reset_of_high_report_within_with hrun hattest hwf hrows hentry hlat
         hy hR (by simpa using hh.trans hheight)
       refine ⟨a, ha, ?_⟩
       simpa only [Nat.zero_mul, Nat.add_zero] using
@@ -924,7 +928,8 @@ theorem selectedTimedReset :
           ((tr.state (proposer x) (kX + 1)).fg.σ X.root).h := by
         rw [← hpost]
         apply round_cross_at_with facts E hs hb hp
-        · exact fun he => (hbits he).1
+        · exact fun he v hv => ((hbits he).1 v hv).imp_right
+            fun ⟨a, ha, hav, hah, haT⟩ => ⟨a, ha, hav, rule.counts_of_target _ _ _ hah haT⟩
         · intro he
           obtain ⟨_, hage, hslot⟩ := hbits he
           rw [hslot]

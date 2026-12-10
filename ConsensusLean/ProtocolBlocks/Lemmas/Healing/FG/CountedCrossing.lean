@@ -63,15 +63,14 @@ theorem finalization_meets_counted_crossing {ι : Type} {gp : FG.FGParams}
       SelectedCountedQuorum E c₁ cfg (E.view s₁).hF (E.view s₁).F Q ∧
       SelectedCountedQuorum E c₂ cfg' (E.view s₁).hF R Q' ∧
       ∀ v ∈ Q ∩ Q', ∃ a ∈ gp.chainAtts (c₁.map E.block),
-        ∃ b ∈ gp.chainAtts (c₂.map E.block), a.val = v ∧ FG.witnessedSlashable a b := by
+        ∃ b ∈ gp.chainAtts (c₂.map E.block), a.val = v ∧ rule.slash a b := by
   obtain ⟨cfg, Q, hQ, hv⟩ := E.replay_counted_finality h₁ hF
   obtain ⟨R, hR, cfg', Q', hQ', hv'⟩ := E.replay_counted_crossing h₂ _ hF hlt
   refine ⟨R, hR, cfg, cfg', Q, Q', selected_of_countedAtHeight hQ,
     selected_of_countedAtHeight hQ', fun v hvQ => ?_⟩
   obtain ⟨a, ha, rfl, hfa⟩ := hv v (Finset.mem_inter.1 hvQ).1
-  obtain ⟨b, hb, hvb, hbh, rfl⟩ := hv' a.val (Finset.mem_inter.1 hvQ).2
-  refine ⟨a, ha, b, hb, rfl, hvb.symm,
-    Or.inl ⟨((E.view s₁).hF, (E.view s₁).F), by simp [hfa], hbh, ?_⟩⟩
+  obtain ⟨b, hb, hvb, hcb⟩ := hv' a.val (Finset.mem_inter.1 hvQ).2
+  refine ⟨a, ha, b, hb, rfl, rule.slash_of_counts a b _ _ _ hvb.symm hfa hcb ?_⟩
   intro he
   exact hnot (by simpa [he] using hR)
 
@@ -127,7 +126,7 @@ theorem SelectedJustificationQuorum.counted {ι : Type} {gp : FG.FGParams}
 variable {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
 
 /-- Off-chain held finality selects two accepted certificates at the finalized
-height, retaining held witnessedSlashable rows for every intersecting signer. -/
+height, retaining held slashable rows for every intersecting signer. -/
 theorem FGStoreExecution.finalized_counted_crossing {ι : Type}
     {K : QuorumFamily ι P.n} {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} {st₁ st₂ : Store P ACP}
     (C₁ : FGStoreExecution E acp₀ st₁) (C₂ : FGStoreExecution E acp₀ st₂)
@@ -143,7 +142,7 @@ theorem FGStoreExecution.finalized_counted_crossing {ι : Type}
       ∀ v ∈ Q ∩ Q',
         ∃ a, (∃ Y ∈ st₁.tree, st₁.Anc Y X ∧ a ∈ Y.fgPayload) ∧
           ∃ b, (∃ Y ∈ st₂.tree, st₂.Anc Y W ∧ b ∈ Y.fgPayload) ∧
-            a.val = v ∧ FG.witnessedSlashable a b := by
+            a.val = v ∧ rule.slash a b := by
   have hr₁ := C₁.replay X hX
   have hr₂ := C₂.replay W hW
   have hh₁ := C₁.view_stateAt X.root
@@ -199,7 +198,7 @@ theorem FGStoreExecution.justified_counted_crossing {ι : Type}
       ∀ v ∈ Q ∩ Q',
         ∃ a, (∃ Y ∈ st₁.tree, st₁.Anc Y B ∧ a ∈ Y.fgPayload) ∧
           ∃ b, (∃ Y ∈ st₂.tree, st₂.Anc Y B' ∧ b ∈ Y.fgPayload) ∧
-            a.val = v ∧ FG.witnessedSlashable a b := by
+            a.val = v ∧ rule.slash a b := by
   classical
   have hr₁ := C₁.replay B hB
   have hr₂ := C₂.replay B' hB'
@@ -231,8 +230,8 @@ theorem FGStoreExecution.justified_counted_crossing {ι : Type}
   obtain ⟨a, ha, rfl, hah, haT, hat⟩ := hv₁ v (Finset.mem_inter.1 hv).1
   obtain ⟨b, hb, hbv, hbh, hbT, hbt⟩ := hv₂ a.val (Finset.mem_inter.1 hv).2
   exact ⟨a, (C₁.held_chain hg₁ hB).2 a ha, b, (C₂.held_chain hg₂ hB').2 b hb, rfl,
-    hbv.symm, Or.inr (Or.inr ⟨by rw [hah, hbh], hat, hbt,
-      by rw [haT, hbT]; exact hne⟩)⟩
+    rule.slash_of_e2 a b hbv.symm ⟨by rw [hah, hbh], hat, hbt,
+      by rw [haT, hbT]; exact hne⟩⟩
 
 end Consensus.ProtocolBlocks
 end

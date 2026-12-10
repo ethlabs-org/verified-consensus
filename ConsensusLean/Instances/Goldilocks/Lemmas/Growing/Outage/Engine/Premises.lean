@@ -213,6 +213,8 @@ noncomputable def outageLockPremisesWith_of_arming {ini}
         ∃ E ∈ st.tree, st.Anc E W ∧ (st.σ E.root).h = j ∧ (st.σ E.root).Th = E.root ∧
           ∃ X ∈ st.tree, ∃ a ∈ X.fgPayload, a.T = E.root ∧
             ∃ k < i, tr.SignAt a.val k a ∧ a.val ∈ H (tr.time k))
+    (attest : ∃ client : FG.ClientRule sp.n, ∀ st Λ v C,
+      law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     (service : SleepyServiceBefore tr H sp.Δ b₀) (hpre : SleepyInvariantUpTo tr H b₀)
     (hpost : Generic.PostStopService tr H b₁)
     (hB : ∀ b ≤ hor, SleepyBoundsFrom tr H 0 b) (hBK : ∀ b ≤ hor, CommitteeBoundsFrom tr H K 0 b)
@@ -288,7 +290,8 @@ noncomputable def outageLockPremisesWith_of_arming {ini}
     eventLaws := eventLaws
     signingSources := signingSources
     cacheSigned := cacheSigned
-    crossing := crossing }
+    crossing := crossing
+    attest := attest }
 
 /-- The outage stop, origin and committee dictionary of the selected lock package built from an
 armed source, and the source's confirmed read below the origin. -/
@@ -315,6 +318,8 @@ theorem outageLockPremisesWith_of_arming_spec {ini}
         ∃ E ∈ st.tree, st.Anc E W ∧ (st.σ E.root).h = j ∧ (st.σ E.root).Th = E.root ∧
           ∃ X ∈ st.tree, ∃ a ∈ X.fgPayload, a.T = E.root ∧
             ∃ k < i, tr.SignAt a.val k a ∧ a.val ∈ H (tr.time k))
+    (attest : ∃ client : FG.ClientRule sp.n, ∀ st Λ v C,
+      law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     (service : SleepyServiceBefore tr H sp.Δ b₀) (hpre : SleepyInvariantUpTo tr H b₀)
     (hpost : Generic.PostStopService tr H b₁)
     (hB : ∀ b ≤ hor, SleepyBoundsFrom tr H 0 b) (hBK : ∀ b ≤ hor, CommitteeBoundsFrom tr H K 0 b)
@@ -334,7 +339,7 @@ theorem outageLockPremisesWith_of_arming_spec {ini}
     {y : Fin sp.n} {i : Nat} (ar : OutageArming tr H (coverLabel sp b₀) hor A₀ y i T) :
     let D :=
       (outageLockPremisesWith_of_arming run pairing calendar eventLaws acRun coherent hKB hT0 hlag
-        hcall geometry signingSources cacheSigned crossing service hpre hpost hB hBK hnum hr ha0 haj
+        hcall geometry signingSources cacheSigned crossing attest service hpre hpost hB hBK hnum hr ha0 haj
         hA₀ hW hdisj hawake hclass hopp ar)
     D.b₁ = b₁ ∧ D.P = ar.origin ∧ D.K = K ∧
       Anc (tr.HonestBlocksAt H) (Regimes.readAfter tr y i T) D.P :=

@@ -164,7 +164,7 @@ theorem final_anchor_high_origin (Q : HealthyQueryAt S A V cfg cap) {a : Time}
       obtain ⟨_, k', _, _, _, _, hk'⟩ := hreset.1
       exact hk' ▸ hrun.time_nonneg k'
     linarith [Healing.lt_drainTime (sp := Q.params) ha0]
-  have hca := Generic.selected_cutZ_lt_reset_of_geometry G src hrun.toLocalRun hz0 hzd hsnap
+  have hca := Generic.selected_cutZ_lt_reset_of_geometry G src hrun.toLocalRun (OnBlockLaw.dynasty_client _ _) hz0 hzd hsnap
     hreset hab
   change Healing.cutZ Q.params.toParams Q.gst < a at hca
   have ha0 : 0 ≤ a := by linarith

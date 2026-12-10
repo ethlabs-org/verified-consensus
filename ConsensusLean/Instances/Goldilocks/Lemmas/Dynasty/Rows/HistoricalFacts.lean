@@ -50,7 +50,8 @@ theorem native_sleepy_historicalFacts {V : Type} [Fintype V] [DecidableEq V]
     Simulation.projectedTrace_selectedEventLaws S policy run.2 hn hv H proposer dg,
     projectedTrace_acRun S policy run.2 hn hv rfl hcol,
     Simulation.projectedTrace_honest_blocks_coherent S policy run.2 hn hv hcol,
-    heldStoreGeometry S policy run.2 hn run.2.horizon hv hcol, ?_, ?_⟩
+    heldStoreGeometry S policy run.2 hn run.2.horizon hv hcol, ?_, ?_,
+    ⟨_, OnBlockLaw.dynasty_client _ _⟩⟩
   · intro d _
     exact (Simulation.nativeTrace_attestSources S policy run.2 hn tr
       (projectedTrace_time S policy run.2 hn)

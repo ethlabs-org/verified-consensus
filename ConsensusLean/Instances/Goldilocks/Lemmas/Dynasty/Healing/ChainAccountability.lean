@@ -189,6 +189,7 @@ private theorem nativeEvidence (hv : run.2.ExecutionValid) (hcol : ¬ run.2.Hash
   refine ⟨p, Q ∩ Q', ⟨pair, pair', Q, Q', r, _, hc, hd, hp, hp'⟩, lower, ?_⟩
   intro v hvQ
   obtain ⟨a, ha', b, hb'', hav, hab⟩ := votes v hvQ
+  rw [FG.CountingRule.targeted_slash] at hab
   refine ⟨a, Or.inl ?_, b, Or.inr ?_, hav, hab⟩
   · change ∃ Y ∈ ((projectedTrace S epochOf run.2 hn).state y i).fg.tree,
       ((projectedTrace S epochOf run.2 hn).state y i).fg.Anc Y X ∧ a ∈ Y.fgPayload

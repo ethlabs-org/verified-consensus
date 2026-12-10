@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HeldStoreGeometr
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SelectedEventLaws
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.GrowingPremises
 public import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Handlers
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientRule
 
 public section
 
@@ -40,6 +41,9 @@ structure Facts {sp : ACParams}
       X.root = sp.genesisRoot ∨
         ∃ v ∈ H d, ∃ Z ∈ (tr.state y i).fg.tree, ∃ a ∈ Z.fgPayload,
           a.val = v ∧ a.T = X.root
+  /-- The signing arm is a client rule's `create_attestation` at the source's entry state. -/
+  attest : ∃ client : FG.ClientRule sp.n, ∀ st Λ v C,
+    law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th)
 
 end Consensus.Goldilocks.Compose.Growing.SleepyKernel
 end

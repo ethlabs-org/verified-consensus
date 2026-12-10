@@ -31,9 +31,11 @@ private theorem early_viable_receiving_geometry
     {labels : RunTrace.EventLabels (goldilocksNode sp)}
     {ownOrigin : Fin sp.n → Nat → (goldilocksNode sp).Blk → Prop}
     (facts : Generic.SelectedQuorumFacts K tr H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    {client : FG.ClientRule sp.n}
+    (crossing : Generic.SelectedCrossingFacts facts client.slash)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRunWith
       law labels proposer dg H tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     (hinput : ∀ v j src a, v ∈ H (tr.time j) →
       tr.CallAt v j (.fg (.attest src (some a))) →
       let σ := (tr.state v j).fg.σ ((tr.state v j).fg.σ src.root).Th
@@ -70,7 +72,7 @@ private theorem early_viable_receiving_geometry
     (fun k hk => hrun.time_mono hk.le) hw).2.2.2.2
   have hheighta := fun B C hBC => (geometry.height w a (tr.time a)
     (hrun.time_nonneg a) hahi (fun k hk => hrun.time_mono hk.le) hw B C hBC).1
-  have hFQ := hframe.finalized_below_descendant_atWith facts crossing hrun hinput hcoh
+  have hFQ := hframe.finalized_below_descendant_atWith facts crossing hrun hattest hinput hcoh
     hy hw (fun horizon hh => hihi.trans (hhorizon horizon hh))
     (fun horizon hh => hahi.trans (hhorizon horizon hh))
     (fun cfg S root k hcount => facts.live_mono cfg hi _
@@ -115,9 +117,11 @@ theorem viableHead_receives_atWith
     {labels : RunTrace.EventLabels (goldilocksNode sp)}
     {ownOrigin : Fin sp.n → Nat → (goldilocksNode sp).Blk → Prop}
     (facts : Generic.SelectedQuorumFacts K tr H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    {client : FG.ClientRule sp.n}
+    (crossing : Generic.SelectedCrossingFacts facts client.slash)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRunWith
       law labels proposer dg H tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {acini : Fin sp.n → AC.ACState sp.n}
     (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acini)
     (hinput : ∀ v j src a, v ∈ H (tr.time j) →
@@ -150,7 +154,7 @@ theorem viableHead_receives_atWith
     (hs : e.msg.slot = s + 1) :
     Q ∈ ell.frame.viableHeads ∧ Anc (tr.HonestBlocksAt H) ell.frame.F Q ∧
       e.readPoint.blockStamp Q.root < AC.ETime.of (AC.freeze sp (s + 1)) := by
-  obtain ⟨hFQ, hvi⟩ := early_viable_receiving_geometry facts crossing hrun hinput hcoh
+  obtain ⟨hFQ, hvi⟩ := early_viable_receiving_geometry facts crossing hrun hattest hinput hcoh
     hframe geometry hhorizon hbudget hw hy halo hahi hilo hihi ha hv hc.1
   have hPhi := (AC.frameIn_of_callAt (hac.upTo (hac.localRun.time_nonneg a)).localRun hw
     ((Trace.upTo_callAt _).mpr ⟨le_rfl, ha⟩)).1
@@ -166,9 +170,11 @@ theorem Growing.optimistic_next_votes_of_early_call_atWith
     {labels : RunTrace.EventLabels (goldilocksNode sp)}
     {ownOrigin : Fin sp.n → Nat → (goldilocksNode sp).Blk → Prop}
     (facts : Generic.SelectedQuorumFacts K tr H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    {client : FG.ClientRule sp.n}
+    (crossing : Generic.SelectedCrossingFacts facts client.slash)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRunWith
       law labels proposer dg H tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {acini : Fin sp.n → AC.ACState sp.n} {CK : AC.CommitteeDict sp.n}
     (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acini)
     (hPK : AC.CommitteePAt CK tr.projAC H) (hTK : AC.CommitteeTAt CK tr.projAC H)
@@ -215,7 +221,7 @@ theorem Growing.optimistic_next_votes_of_early_call_atWith
   change e.msg.slot = sp.slot (tr.time i) at hslot
   have hti : sp.ts (s + 1 : Nat) ≤ tr.time i :=
     (AC.ts_le_iff_le_slot sp (hrun.time_nonneg i) _).mpr (by rw [← hslot, hs])
-  exact viableHead_receives_atWith facts crossing hrun hac hinput hcoh hframe geometry
+  exact viableHead_receives_atWith facts crossing hrun hattest hac hinput hcoh hframe geometry
     hhorizon hbudget hsync hcatch hg hw hy halo hahi (hlo.trans hti) hib ha hat hv hc hs
 
 /-- Full-frame geometry supplies an earlier viable head and transports it to the vote. -/
@@ -225,9 +231,11 @@ theorem root_witness_of_earlier_call_atWith
     {labels : RunTrace.EventLabels (goldilocksNode sp)}
     {ownOrigin : Fin sp.n → Nat → (goldilocksNode sp).Blk → Prop}
     (facts : Generic.SelectedQuorumFacts K tr H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    {client : FG.ClientRule sp.n}
+    (crossing : Generic.SelectedCrossingFacts facts client.slash)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRunWith
       law labels proposer dg H tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {acini : Fin sp.n → AC.ACState sp.n}
     (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acini)
     (hinput : ∀ v j src a, v ∈ H (tr.time j) →
@@ -261,7 +269,7 @@ theorem root_witness_of_earlier_call_atWith
     hcoh hya (fun horizon hh => hahi.trans (hhorizon horizon hh))
     (hbudget y a hya halo hahi) hF hcarrier hj hmax
   rw [← hfr] at hv
-  exact ⟨Q, root_witness_of_earlier_viable_call_atWith facts crossing hrun hac hinput
+  exact ⟨Q, root_witness_of_earlier_viable_call_atWith facts crossing hrun hattest hac hinput
     hcoh hframe geometry hhorizon hbudget hy hai halo hihi ha hc hat hrs hv⟩
 
 /-- Receiving root and old-lock witnesses follow from the window and stored history,
@@ -272,9 +280,11 @@ theorem PU.vote_head_classification_of_window_atWith
     {labels : RunTrace.EventLabels (goldilocksNode sp)}
     {ownOrigin : Fin sp.n → Nat → (goldilocksNode sp).Blk → Prop}
     (facts : Generic.SelectedQuorumFacts K tr H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    {client : FG.ClientRule sp.n}
+    (crossing : Generic.SelectedCrossingFacts facts client.slash)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRunWith
       law labels proposer dg H tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {acini : Fin sp.n → AC.ACState sp.n}
     (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acini)
     (hinput : ∀ v j src a, v ∈ H (tr.time j) →
@@ -307,10 +317,10 @@ theorem PU.vote_head_classification_of_window_atWith
           ∃ L ∈ tr.HonestBlocksAt H, L.root = l.block ∧
             ell.frame.Anc Hd L ∧ Anc (tr.HonestBlocksAt H) L D)) := by
   apply PU.vote_head_classification_withWitness_atWith hac hy hc hpos
-  · exact root_witness_of_earlier_call_atWith facts crossing hrun hac hinput hcoh
+  · exact root_witness_of_earlier_call_atWith facts crossing hrun hattest hac hinput hcoh
       hframe geometry hhorizon hbudget hy hai halo hihi ha hc hat hrs
   · intro l hl hold L hL hLr hstrict
-    exact live_old_lock_witness_of_window_atWith facts crossing hrun hac hinput hcoh
+    exact live_old_lock_witness_of_window_atWith facts crossing hrun hattest hac hinput hcoh
       hframe geometry hhorizon hbudget hy hc hihi hrs hwarm hpos hl hold hL hLr hstrict
 
 /-- An actual regular write and early viable call supply the first vote transfer.
@@ -321,9 +331,11 @@ theorem Growing.regular_next_votes_of_early_call_atWith
     {labels : RunTrace.EventLabels (goldilocksNode sp)}
     {ownOrigin : Fin sp.n → Nat → (goldilocksNode sp).Blk → Prop}
     (facts : Generic.SelectedQuorumFacts K tr H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    {client : FG.ClientRule sp.n}
+    (crossing : Generic.SelectedCrossingFacts facts client.slash)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRunWith
       law labels proposer dg H tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {acini : Fin sp.n → AC.ACState sp.n} {CK : AC.CommitteeDict sp.n}
     (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acini)
     (hPK : AC.CommitteePAt CK tr.projAC H) (hTK : AC.CommitteeTAt CK tr.projAC H)
@@ -379,7 +391,7 @@ theorem Growing.regular_next_votes_of_early_call_atWith
   change e.msg.slot = sp.slot (tr.time i) at hslot
   have hti : sp.ts (s + 1 : Nat) ≤ tr.time i :=
     (AC.ts_le_iff_le_slot sp (hrun.time_nonneg i) _).mpr (by rw [← hslot, hs])
-  exact viableHead_receives_atWith facts crossing hrun hac hinput hcoh hframe geometry
+  exact viableHead_receives_atWith facts crossing hrun hattest hac hinput hcoh hframe geometry
     hhorizon hbudget hsync0 hcatch hg hw hy halo hahi (hlo.trans hti) hib ha hat hv hc hs
 
 /-- An early viable head reaches a successful proposal without a propagated-head premise. -/
@@ -389,9 +401,11 @@ theorem viableHead_receives_at_proposal_atWith
     {labels : RunTrace.EventLabels (goldilocksNode sp)}
     {ownOrigin : Fin sp.n → Nat → (goldilocksNode sp).Blk → Prop}
     (facts : Generic.SelectedQuorumFacts K tr H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    {client : FG.ClientRule sp.n}
+    (crossing : Generic.SelectedCrossingFacts facts client.slash)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRunWith
       law labels proposer dg H tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {acini : Fin sp.n → AC.ACState sp.n}
     (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acini)
     (hinput : ∀ v j src a, v ∈ H (tr.time j) →
@@ -426,7 +440,7 @@ theorem viableHead_receives_at_proposal_atWith
     {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)} {pay : Payload sp.n}
     (hd : (AC.acProposal sp (tr.projAC.state y i) ell.frame (tr.time i)).2 = some (d, pay)) :
     Q ∈ ell.frame.viableHeads ∧ Anc (tr.HonestBlocksAt H) ell.frame.F Q := by
-  obtain ⟨hFQ, hvi⟩ := early_viable_receiving_geometry facts crossing hrun hinput hcoh
+  obtain ⟨hFQ, hvi⟩ := early_viable_receiving_geometry facts crossing hrun hattest hinput hcoh
     hframe geometry hhorizon hbudget hw hy halo hahi hilo hihi ha hv hc
   have hPhi := AC.frameIn_of_callAt (hac.upTo (hac.localRun.time_nonneg a)).localRun hw
     ((Trace.upTo_callAt _).mpr ⟨le_rfl, ha⟩)
@@ -450,9 +464,11 @@ theorem Growing.optimistic_next_proposal_of_early_call_atWith
     {labels : RunTrace.EventLabels (goldilocksNode sp)}
     {ownOrigin : Fin sp.n → Nat → (goldilocksNode sp).Blk → Prop}
     (facts : Generic.SelectedQuorumFacts K tr H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    {client : FG.ClientRule sp.n}
+    (crossing : Generic.SelectedCrossingFacts facts client.slash)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRunWith
       law labels proposer dg H tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {acini : Fin sp.n → AC.ACState sp.n} {CK : AC.CommitteeDict sp.n}
     (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acini)
     (hPK : AC.CommitteePAt CK tr.projAC H)
@@ -494,7 +510,7 @@ theorem Growing.optimistic_next_proposal_of_early_call_atWith
     (hno : ∀ k < i, ∀ C CV, ¬ AC.OptimisticLockAt tr.projAC y k (s + 1) C CV)
     (hf : 2 * (CK.committee s ∩ (H (tr.time i))ᶜ).ncard < sp.committeeSize) :
     Anc (tr.HonestBlocksAt H) X d.head := by
-  obtain ⟨hvQ, hFQ⟩ := viableHead_receives_at_proposal_atWith facts crossing hrun hac
+  obtain ⟨hvQ, hFQ⟩ := viableHead_receives_at_proposal_atWith facts crossing hrun hattest hac
     hinput hcoh hframe geometry hhorizon hbudget hsync hcatch hg hw halo hahi ha hat hv
     hy hilo hihi hc hcall hti hd
   exact Shadow.PU.Growing.optimistic_next_proposal_of_windowWitness_atWith hac hPK hsize
@@ -509,9 +525,11 @@ theorem Growing.later_heads_of_early_call_atWith
     {labels : RunTrace.EventLabels (goldilocksNode sp)}
     {ownOrigin : Fin sp.n → Nat → (goldilocksNode sp).Blk → Prop}
     (facts : Generic.SelectedQuorumFacts K tr H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    {client : FG.ClientRule sp.n}
+    (crossing : Generic.SelectedCrossingFacts facts client.slash)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRunWith
       law labels proposer dg H tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {acini : Fin sp.n → AC.ACState sp.n} {CK : AC.CommitteeDict sp.n}
     (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acini)
     (hPK : AC.CommitteePAt CK tr.projAC H) (hTK : AC.CommitteeTAt CK tr.projAC H)
@@ -588,12 +606,12 @@ theorem Growing.later_heads_of_early_call_atWith
       change e.msg.slot = sp.slot (tr.time i) at hslot
       have hti : sp.ts (m + 1 : Nat) ≤ tr.time i :=
         (AC.ts_le_iff_le_slot sp (hrun.time_nonneg i) _).mpr (by rw [← hslot, hs])
-      exact viableHead_receives_atWith facts crossing hrun hac hinput hac.localRun.coherent
+      exact viableHead_receives_atWith facts crossing hrun hattest hac hinput hac.localRun.coherent
         hframe geometry hhorizon hbudget (hsync m hsm hmN) hcatch hgm hw hy halo hahi
         (hlom.trans hti) hib ha hatm hv hc hs)
   refine ⟨hvotes, ?_⟩
   intro y i ell hy hc hcall hti hib d pay hd
-  obtain ⟨hvQ, hFQ⟩ := viableHead_receives_at_proposal_atWith facts crossing hrun hac
+  obtain ⟨hvQ, hFQ⟩ := viableHead_receives_at_proposal_atWith facts crossing hrun hattest hac
     hinput hac.localRun.coherent hframe geometry hhorizon hbudget (hsync m hsm hmN) hcatch
     hgm hw halo hahi ha hatm hv hy (hti ▸ hlom) hib hc hcall hti hd
   obtain ⟨hno, hf, hhalf, hpool, hP⟩ := hproposal m hsm hmN y i ell hy hc hcall hti hib
@@ -612,9 +630,11 @@ theorem Growing.regular_later_heads_of_early_call_atWith
     {labels : RunTrace.EventLabels (goldilocksNode sp)}
     {ownOrigin : Fin sp.n → Nat → (goldilocksNode sp).Blk → Prop}
     (facts : Generic.SelectedQuorumFacts K tr H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    {client : FG.ClientRule sp.n}
+    (crossing : Generic.SelectedCrossingFacts facts client.slash)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRunWith
       law labels proposer dg H tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {acini : Fin sp.n → AC.ACState sp.n} {CK : AC.CommitteeDict sp.n}
     (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acini)
     (hPK : AC.CommitteePAt CK tr.projAC H) (hTK : AC.CommitteeTAt CK tr.projAC H)
@@ -682,10 +702,10 @@ theorem Growing.regular_later_heads_of_early_call_atWith
         ell.call = .proposal → tr.time i = sp.ts r → tr.time i ≤ hi → ∀ d pay,
         (AC.acProposal sp (tr.projAC.state y i) ell.frame (tr.time i)).2 = some (d, pay) →
           Anc (tr.HonestBlocksAt H) D d.head) := by
-  have hbase := Growing.regular_next_votes_of_early_call_atWith facts crossing hrun hac
+  have hbase := Growing.regular_next_votes_of_early_call_atWith facts crossing hrun hattest hac
     hPK hTK hsize hinput hac.localRun.coherent hframe geometry hhorizon hbudget
     hsync hcatch hg hslow hlo hx horigin hchi hDQ hw halo hahi ha hat hv hfirst
-  apply Growing.later_heads_of_early_call_atWith facts crossing hrun hac hPK hTK hsize
+  apply Growing.later_heads_of_early_call_atWith facts crossing hrun hattest hac hPK hTK hsize
     hinput hframe geometry hhorizon hbudget ?_ hcatch hg hlo hDQ hw halo hahi ha hat hv
     hbase hbatch hproposal
   intro m _ hmN
@@ -702,9 +722,11 @@ theorem PU.regular_result_classification_of_window_atWith
     {labels : RunTrace.EventLabels (goldilocksNode sp)}
     {ownOrigin : Fin sp.n → Nat → (goldilocksNode sp).Blk → Prop}
     (facts : Generic.SelectedQuorumFacts K tr H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    {client : FG.ClientRule sp.n}
+    (crossing : Generic.SelectedCrossingFacts facts client.slash)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRunWith
       law labels proposer dg H tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {acini : Fin sp.n → AC.ACState sp.n} {CK : AC.CommitteeDict sp.n}
     (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acini)
     (hinput : ∀ v j src a, v ∈ H (tr.time j) →
@@ -803,9 +825,11 @@ theorem Growing.anchor_viable_head_atWith
     {labels : RunTrace.EventLabels (goldilocksNode sp)}
     {ownOrigin : Fin sp.n → Nat → (goldilocksNode sp).Blk → Prop}
     (facts : Generic.SelectedQuorumFacts K tr H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    {client : FG.ClientRule sp.n}
+    (crossing : Generic.SelectedCrossingFacts facts client.slash)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRunWith
       law labels proposer dg H tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     (hinput : ∀ v j src a, v ∈ H (tr.time j) →
       tr.CallAt v j (.fg (.attest src (some a))) →
       let σ := (tr.state v j).fg.σ ((tr.state v j).fg.σ src.root).Th
@@ -850,9 +874,11 @@ theorem PU.regular_result_viable_head_of_window_atWith
     {labels : RunTrace.EventLabels (goldilocksNode sp)}
     {ownOrigin : Fin sp.n → Nat → (goldilocksNode sp).Blk → Prop}
     (facts : Generic.SelectedQuorumFacts K tr H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    {client : FG.ClientRule sp.n}
+    (crossing : Generic.SelectedCrossingFacts facts client.slash)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRunWith
       law labels proposer dg H tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {acini : Fin sp.n → AC.ACState sp.n} {CK : AC.CommitteeDict sp.n}
     (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acini)
     (hinput : ∀ v j src a, v ∈ H (tr.time j) →
@@ -886,7 +912,7 @@ theorem PU.regular_result_viable_head_of_window_atWith
       sp.ts s ≤ tr.time q ∧ tr.time q ≤ sp.ts s + sp.Δ ∧
       Q ∈ ell.frame.viableHeads ∧ Anc (tr.HonestBlocksAt H) C Q := by
   obtain ⟨z, q, ell, e, Hd, hz, hqc, hc, _, hes, hHd, _, hCH, hclass⟩ :=
-    PU.regular_result_classification_of_window_atWith facts crossing hrun hac hinput
+    PU.regular_result_classification_of_window_atWith facts crossing hrun hattest hac hinput
       hframe geometry hhorizon hbudget hsync hm hwarm hpos hs₀ hticks hawake hnr
       hx hres hchi hbatch hpool hf
   have hr := (hac.upTo (hrun.time_nonneg q)).localRun
@@ -905,7 +931,7 @@ theorem PU.regular_result_viable_head_of_window_atWith
     have hqlo : sp.ts s₀ ≤ tr.time q := by
       have ht := (AC.ts_le_iff sp).mpr (show (s₀ : Int) ≤ (s : Int) by omega)
       exact ht.trans hlo
-    obtain ⟨Q, _, hvQ, hAQ⟩ := Growing.anchor_viable_head_atWith facts crossing hrun hinput
+    obtain ⟨Q, _, hvQ, hAQ⟩ := Growing.anchor_viable_head_atWith facts crossing hrun hattest hinput
       hac.localRun.coherent geometry hhorizon hz hqhi (hbudget z q hz hqlo hqhi) hc.1
       e.readPoint
     exact ⟨Q, hz, hqc, hc.1, hlo, hhi, hvQ, hCH.trans (hanchor ▸ hAQ)⟩
@@ -918,9 +944,11 @@ theorem Growing.regular_later_heads_of_window_atWith
     {labels : RunTrace.EventLabels (goldilocksNode sp)}
     {ownOrigin : Fin sp.n → Nat → (goldilocksNode sp).Blk → Prop}
     (facts : Generic.SelectedQuorumFacts K tr H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    {client : FG.ClientRule sp.n}
+    (crossing : Generic.SelectedCrossingFacts facts client.slash)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRunWith
       law labels proposer dg H tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {acini : Fin sp.n → AC.ACState sp.n} {CK : AC.CommitteeDict sp.n}
     (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acini)
     (hPK : AC.CommitteePAt CK tr.projAC H) (hTK : AC.CommitteeTAt CK tr.projAC H)
@@ -1010,12 +1038,12 @@ theorem Growing.regular_later_heads_of_window_atWith
         (AC.frameIn_of_callAt (hac.upTo (hrun.time_nonneg c)).localRun hx
           ((Trace.upTo_callAt _).mpr ⟨le_rfl, hu.1⟩)).2
   obtain ⟨z, q, ell, Q, hz, hqc, hc, hqt, hqhi, hvQ, hCQ⟩ :=
-    PU.regular_result_viable_head_of_window_atWith facts crossing hrun hac hinput
+    PU.regular_result_viable_head_of_window_atWith facts crossing hrun hattest hac hinput
       hframe geometry hhorizon hbudget (hsync g _ le_rfl hs) hm hwarm hpos hs₀
       hticks hawake hnr hx hres hchi hresultBatch hresultPool hresultHalf
   have hqlo : sp.ts s₀ ≤ tr.time q :=
     ((AC.ts_le_iff sp).mpr (show (s₀ : Int) ≤ (s : Int) by omega)).trans hqt
-  exact Growing.regular_later_heads_of_early_call_atWith facts crossing hrun hac
+  exact Growing.regular_later_heads_of_early_call_atWith facts crossing hrun hattest hac
     hPK hTK hsize hinput hframe geometry hhorizon hbudget hsync hcatch hg hslow
     ((AC.ts_le_iff sp).mpr (by omega)) hN hx horigin hchi (hDC.trans hCQ)
     hz hqlo (hqhi.trans hs) hc (by linarith) hvQ hfirst hbatch hproposal

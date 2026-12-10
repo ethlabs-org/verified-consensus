@@ -73,7 +73,7 @@ theorem projectedTrace_next_votes_of_early_call
     {ι : Type} {K : QuorumFamily ι (Fintype.card V)}
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn)
       (fun t => {y | rho.key y ∉ rho.faultyAt t}))
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     {lo : Time} {M s : Nat} {top : Prop} {J : Blk (S.params (pubOf E) hn)}
     (hframe : Generic.FrameWindow (projectedTrace S epochOf rho hn)
       (fun t => {y | rho.key y ∉ rho.faultyAt t}) lo hi M top J)
@@ -152,7 +152,7 @@ theorem projectedTrace_next_votes_of_early_call
   apply Healing.Growing.unanimous_next_votes_of_windowWitness_atWith (b := hi) hac hsync
     hcatch (by linarith) hPK hTK hsize hXQ
   · intro y i ell e hy hc he hib
-    exact Healing.viableHead_receives_atWith facts crossing hrun hac hinput
+    exact Healing.viableHead_receives_atWith facts crossing hrun (OnBlockLaw.dynasty_client _ _) hac hinput
       hac.localRun.coherent hframe geometry hhorizon
       (fun y j hy hl hh cfg Q root k hk => hbudget y j hy hl hh cfg Q root k hk)
       hsync hcatch (by linarith) hw hy halo hahi (hlo.trans (hcast hy hc he)) hib ha hat hvi hc he
@@ -331,7 +331,7 @@ theorem projectedTrace_regular_later_heads_of_lock_origin
     {ι : Type} {K : QuorumFamily ι (Fintype.card V)}
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn)
       (fun t => {y | rho.key y ∉ rho.faultyAt t}))
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     {s₀ N M : Nat} {top : Prop} {J : Blk (S.params (pubOf E) hn)}
     (hframe : Generic.FrameWindow (projectedTrace S epochOf rho hn)
       (fun t => {y | rho.key y ∉ rho.faultyAt t}) ((S.params (pubOf E) hn).ts s₀) hi M top J)
@@ -399,7 +399,7 @@ theorem projectedTrace_optimistic_later_heads_of_lock_origin
     {ι : Type} {K : QuorumFamily ι (Fintype.card V)}
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn)
       (fun t => {y | rho.key y ∉ rho.faultyAt t}))
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     {s₀ N M : Nat} {top : Prop} {J : Blk (S.params (pubOf E) hn)}
     (hframe : Generic.FrameWindow (projectedTrace S epochOf rho hn)
       (fun t => {y | rho.key y ∉ rho.faultyAt t}) ((S.params (pubOf E) hn).ts s₀) hi M top J)
@@ -479,7 +479,7 @@ theorem projectedTrace_toFG_later_proposal_head
     {ι : Type} {K : QuorumFamily ι (Fintype.card V)}
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn)
       (fun t => {y | rho.key y ∉ rho.faultyAt t}))
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     {s₀ u N r M : Nat} {top : Prop} {J : Blk (S.params (pubOf E) hn)}
     (hframe : Generic.FrameWindow (projectedTrace S epochOf rho hn)
       (fun t => {y | rho.key y ∉ rho.faultyAt t}) ((S.params (pubOf E) hn).ts s₀) hi M top J)
@@ -548,7 +548,7 @@ theorem projectedTrace_later_proposal_head_of_lock_origin
     {ι : Type} {K : QuorumFamily ι (Fintype.card V)}
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn)
       (fun t => {y | rho.key y ∉ rho.faultyAt t}))
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     {s₀ N r M : Nat} {top : Prop} {J : Blk (S.params (pubOf E) hn)}
     (hframe : Generic.FrameWindow (projectedTrace S epochOf rho hn)
       (fun t => {y | rho.key y ∉ rho.faultyAt t}) ((S.params (pubOf E) hn).ts s₀) hi M top J)

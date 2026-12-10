@@ -54,7 +54,7 @@ theorem projectedTrace_finalized_anc_head_at_cast
     {ι : Type} {K : QuorumFamily ι (Fintype.card V)}
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn)
       (fun t => {x | rho.key x ∉ rho.faultyAt t}))
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     {lo hi : Time} {M : Nat} {isTop : Prop} {J : Blk (S.params (pubOf E) hn)}
     (hframe : Generic.FrameWindow (projectedTrace S epochOf rho hn)
       (fun t => {x | rho.key x ∉ rho.faultyAt t}) lo hi M isTop J)

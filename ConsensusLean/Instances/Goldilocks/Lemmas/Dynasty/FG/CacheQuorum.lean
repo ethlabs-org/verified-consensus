@@ -71,6 +71,7 @@ theorem dynasty_replay_cache_quorum (gp : Dynasty.FGParams)
     rw [ite_eq_left hguard] at hth
     change post.h + 1 = t.h at hth
     omega
+  rw [FG.CountingRule.targeted_process] at heQ
   have heQ' : Q = post.target := heQ.trans fields.2.2.2.symm
   refine Or.inr ⟨pre, B, suf, s, t, Q, he, hs, ht, ?_,
     ⟨hguard, fields.2.1.trans hTh, heQ'⟩, hv⟩

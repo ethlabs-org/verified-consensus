@@ -257,9 +257,11 @@ theorem finalized_below_of_hj_lt_atWith
     {labels : RunTrace.EventLabels (goldilocksNode sp)}
     {ownOrigin : Fin sp.n → Nat → (goldilocksNode sp).Blk → Prop}
     (facts : Generic.SelectedQuorumFacts K tr H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    {client : FG.ClientRule sp.n}
+    (crossing : Generic.SelectedCrossingFacts facts client.slash)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRunWith
       law labels proposer dg H tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     (hinput : ∀ v j src a, v ∈ H (tr.time j) →
       tr.CallAt v j (.fg (.attest src (some a))) →
       let σ := (tr.state v j).fg.σ ((tr.state v j).fg.σ src.root).Th
@@ -284,7 +286,7 @@ theorem finalized_below_of_hj_lt_atWith
   have hm : ∀ q < m, tr.time q ≤ tr.time m := fun _ hq => hrun.time_mono hq.le
   have hanc := Generic.cache_F_anc_with facts crossing (hrun.time_nonneg i) hi hy
     (hrun.time_nonneg m) hm hz hih hmh hb₁ hb₂
-    (Generic.held_atts_safe_at_fromWith hrun.toLocalRun hinput
+    (Generic.held_atts_safe_at_fromWith hrun.toLocalRun hattest hinput
       (hrun.time_nonneg i) hi hy (hrun.time_nonneg m) hm hz
       (le_max_left _ _) (le_max_right _ _)) hcoh hF hcarrier hW hgt
   exact hanc.mono fun B hB => ⟨z, m, tr.time m, hrun.time_nonneg m, hm, hz, hB⟩
@@ -436,9 +438,11 @@ theorem _root_.Consensus.Goldilocks.Generic.FrameWindow.finalized_below_descenda
     {labels : RunTrace.EventLabels (goldilocksNode sp)}
     {ownOrigin : Fin sp.n → Nat → (goldilocksNode sp).Blk → Prop}
     (facts : Generic.SelectedQuorumFacts K tr H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    {client : FG.ClientRule sp.n}
+    (crossing : Generic.SelectedCrossingFacts facts client.slash)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRunWith
       law labels proposer dg H tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     (hinput : ∀ v j src a, v ∈ H (tr.time j) →
       tr.CallAt v j (.fg (.attest src (some a))) →
       let σ := (tr.state v j).fg.σ ((tr.state v j).fg.σ src.root).Th
@@ -484,7 +488,7 @@ theorem _root_.Consensus.Goldilocks.Generic.FrameWindow.finalized_below_descenda
   · have hWh := floor_le_of_shared_replay hcoh
       (fun B hB => ⟨x, i, tr.time i, hrun.time_nonneg i,
         fun k hk => hrun.time_mono hk.le, hx, hB⟩) hroot hheight hshared hW hXW
-    apply Growing.finalized_below_of_hj_lt_atWith facts crossing hrun hinput hcoh hy hx
+    apply Growing.finalized_below_of_hj_lt_atWith facts crossing hrun hattest hinput hcoh hy hx
       hjh hih hb₁ hb₂ hF hcarrier hW
     by_cases ht : isTop
     · have hX' : M ≤ ((tr.state z c).fg.σ X.root).h := by
@@ -626,9 +630,11 @@ theorem windowWitness_of_frameWindowWith
     {labels : RunTrace.EventLabels (goldilocksNode sp)}
     {ownOrigin : Fin sp.n → Nat → (goldilocksNode sp).Blk → Prop}
     (facts : Generic.SelectedQuorumFacts K tr H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    {client : FG.ClientRule sp.n}
+    (crossing : Generic.SelectedCrossingFacts facts client.slash)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRunWith
       law labels proposer dg H tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     (hinput : ∀ v j src a, v ∈ H (tr.time j) →
       tr.CallAt v j (.fg (.attest src (some a))) →
       let σ := (tr.state v j).fg.σ ((tr.state v j).fg.σ src.root).Th
@@ -671,7 +677,7 @@ theorem windowWitness_of_frameWindowWith
     hframe hy hlo hhi hj (hroot y j hy) hQ hwy⟩
   have hjh : ∀ horizon ∈ tr.observationHorizon, tr.time j ≤ horizon :=
     fun _ hh => hhi.trans (hhorizon _ hh)
-  exact hframe.finalized_below_descendant_atWith facts crossing hrun hinput hcoh hy hy hjh hjh hb hb
+  exact hframe.finalized_below_descendant_atWith facts crossing hrun hattest hinput hcoh hy hy hjh hjh hb hb
     hlo hhi hF hFJ hj hcarrier (hroot y j hy) (hheight y j hy)
     (fun _ => rfl) hwy hQ .refl
 
@@ -683,9 +689,11 @@ theorem viableHead_persists_of_window_atWith
     {labels : RunTrace.EventLabels (goldilocksNode sp)}
     {ownOrigin : Fin sp.n → Nat → (goldilocksNode sp).Blk → Prop}
     (facts : Generic.SelectedQuorumFacts K tr H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    {client : FG.ClientRule sp.n}
+    (crossing : Generic.SelectedCrossingFacts facts client.slash)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRunWith
       law labels proposer dg H tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     (hinput : ∀ v j src a, v ∈ H (tr.time j) →
       tr.CallAt v j (.fg (.attest src (some a))) →
       let σ := (tr.state v j).fg.σ ((tr.state v j).fg.σ src.root).Th
@@ -734,7 +742,7 @@ theorem viableHead_persists_of_window_atWith
     simpa only [max_self] using hbudget y i hy (halo.trans htime) hihi
   have hih : ∀ horizon ∈ tr.observationHorizon, tr.time i ≤ horizon :=
     fun _ hh => hihi.trans (hhorizon _ hh)
-  have hFQ := hframe.finalized_below_descendant_atWith facts crossing hrun hinput hcoh
+  have hFQ := hframe.finalized_below_descendant_atWith facts crossing hrun hattest hinput hcoh
     hy hy hih hih hb hb (halo.trans htime) hihi hF hFJ hj hcarrier hroot hheight
     (fun _ => rfl) hwy hQi .refl
   have hvi := isViable_of_frameWindowWith hrun.time_mono hrun.time_nonneg hcoh
@@ -753,9 +761,11 @@ theorem root_witness_of_earlier_viable_call_atWith
     {labels : RunTrace.EventLabels (goldilocksNode sp)}
     {ownOrigin : Fin sp.n → Nat → (goldilocksNode sp).Blk → Prop}
     (facts : Generic.SelectedQuorumFacts K tr H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    {client : FG.ClientRule sp.n}
+    (crossing : Generic.SelectedCrossingFacts facts client.slash)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRunWith
       law labels proposer dg H tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {acini : Fin sp.n → AC.ACState sp.n}
     (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acini)
     (hinput : ∀ v j src a, v ∈ H (tr.time j) →
@@ -779,7 +789,7 @@ theorem root_witness_of_earlier_viable_call_atWith
     {Q : AC.Blk sp.n (List (FG.Att sp.n))} (hv : Q ∈ ell₀.frame.viableHeads) :
     Q ∈ AC.voterBlockTree sp e.readPoint ell.frame e.msg.slot ∧
       Q ∈ ell.frame.viableHeads ∧ ell.frame.Anc ell.frame.F Q := by
-  obtain ⟨hQi, hFQ, hvi⟩ := viableHead_persists_of_window_atWith facts crossing hrun hinput
+  obtain ⟨hQi, hFQ, hvi⟩ := viableHead_persists_of_window_atWith facts crossing hrun hattest hinput
     hcoh hframe geometry hhorizon hbudget hy hai halo hihi ha hv
   have hfr := (hrun.cutLaw y i _ (Compose.projAC_callAt.mp hc.1) hy).1
   rw [← hfr] at hQi hFQ hvi
@@ -799,9 +809,11 @@ theorem live_old_lock_witness_of_window_atWith
     {labels : RunTrace.EventLabels (goldilocksNode sp)}
     {ownOrigin : Fin sp.n → Nat → (goldilocksNode sp).Blk → Prop}
     (facts : Generic.SelectedQuorumFacts K tr H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    {client : FG.ClientRule sp.n}
+    (crossing : Generic.SelectedCrossingFacts facts client.slash)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRunWith
       law labels proposer dg H tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {acini : Fin sp.n → AC.ACState sp.n}
     (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acini)
     (hinput : ∀ v j src a, v ∈ H (tr.time j) →
@@ -843,7 +855,7 @@ theorem live_old_lock_witness_of_window_atWith
       (fun k hk => hrun.time_mono hk.le) hy a hai
   · intro a hai ell₀ ha halo Q hv
     rw [RunTrace.upTo_projAC] at ha
-    obtain ⟨hQt, -, hvQ⟩ := viableHead_persists_of_window_atWith facts crossing hrun hinput
+    obtain ⟨hQt, -, hvQ⟩ := viableHead_persists_of_window_atWith facts crossing hrun hattest hinput
       hcoh hframe geometry hhorizon hbudget hy hai halo hihi
       ((Trace.upTo_callAt _).mp ha).2 hv
     rw [← hfr] at hQt hvQ

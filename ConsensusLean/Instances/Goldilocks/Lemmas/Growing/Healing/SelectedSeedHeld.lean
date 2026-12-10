@@ -21,6 +21,8 @@ theorem selected_reset_seed_held_at_call
     (G : HeldStoreGeometry horizon tr H) (S : SelectedSourceCalls tr H horizon)
     (pairing : Compose.EventPairing labels)
     (hrun : Growing.LocalRunWith law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    {client : FG.ClientRule sp.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {acIni : Fin sp.n → AC.ACState sp.n}
     (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acIni)
     {g a : Time} {c : Nat}
@@ -41,9 +43,9 @@ theorem selected_reset_seed_held_at_call
         y ∈ H (tr.time j) → tr.projAC.CallAt y j ell →
         a + sp.Δ ≤ tr.time j → tr.time j ≤ horizon →
         Anc (tr.HonestBlocksAt H) ell.frame.F O → O ∈ ell.frame.tree := by
-  obtain ⟨x, r, m, O, ho, hr, hm⟩ := selected_reset_seed_of_geometry G S pairing hrun
+  obtain ⟨x, r, m, O, ho, hr, hm⟩ := selected_reset_seed_of_geometry G S pairing hrun hattest
     hac.localRun hac.vstart hz0 hzb hsnap reset hab hq
-  have hcut := selected_cutZ_lt_reset_of_geometry G S hrun hz0 hzb hsnap reset hab
+  have hcut := selected_cutZ_lt_reset_of_geometry G S hrun hattest hz0 hzb hsnap reset hab
   refine ⟨x, r, m, O, ho, hr, hm, ?_⟩
   intro y j ell hy hc haj hjb hF
   exact Compose.Growing.SleepyKernel.high_origin_held_at_call hac hrun.time_nonneg

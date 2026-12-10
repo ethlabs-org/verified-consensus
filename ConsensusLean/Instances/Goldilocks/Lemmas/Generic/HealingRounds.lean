@@ -179,6 +179,8 @@ theorem reset_of_high_report_within_with {P : Params} {A : NodeAC P}
     {H : Time → Set (Fin P.n)} {sg : A.Msg → Fin P.n} {tr : RunTrace A}
     {ini : Fin P.n → A.State} {ownOrigin : Fin P.n → Nat → A.Blk → Prop}
     (hrun : Growing.LocalRunWith law labels proposer dg H sg tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted P.n).create Λ v (st.σ (st.σ C.root).Th))
     (hwf : ∀ y k att, y ∈ H (tr.time k) → tr.SignAt y k att → att.WellFormed)
     {g D : Time}
     (hrows : ∀ y k att, y ∈ H (max (Healing.cutZ P g) (tr.time k)) →
@@ -198,7 +200,7 @@ theorem reset_of_high_report_within_with {P : Params} {A : NodeAC P}
   obtain ⟨k, -, hk, C, s, hc, hCh, -, -⟩ :=
     hlat.attests y i R hR (hrun.antitone (le_max_right _ _) hyz)
   have hyk := hrun.antitone (max_le_max le_rfl hk) hyz
-  obtain ⟨a, ha, hat⟩ := reset_of_high_source_at_with hrun hwf hrows hyk hc
+  obtain ⟨a, ha, hat⟩ := reset_of_high_source_at_with hrun hattest hwf hrows hyk hc
     (hentry y k C s (hrun.antitone (le_max_right _ _) hyk) hc) (hh.trans hCh)
   exact ⟨a, ha, hat.trans hk⟩
 
@@ -702,6 +704,8 @@ theorem selected_signed_fin_justified
 theorem selected_lock_justified_before
     (G : HeldStoreGeometry horizon tr H)
     (hrun : Growing.LocalRunWith law labels proposer dg H sg tr ini ownOrigin)
+    {client : FG.ClientRule P.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     (hsource : ∀ y k C att, y ∈ H (tr.time k) → tr.time k ≤ horizon →
       tr.CallAt y k (.fg (.attest C (some att))) → C ∈ (tr.state y k).fg.tree)
     {y : Fin P.n} {i : Nat} {t : Time} (ht : 0 ≤ t) (htb : t ≤ horizon)
@@ -710,16 +714,18 @@ theorem selected_lock_justified_before
     ∃ k < i, ∃ B ∈ (tr.state y k).fg.tree,
       ((tr.state y k).fg.σ B.root).hj = h ∧ ((tr.state y k).fg.σ B.root).J = r := by
   obtain ⟨k, hk, att, ⟨C, hc⟩, hfin⟩ :=
-    (client_record_origin_with hrun ht hy h r i hle).2 hl
+    (client_record_origin_with hrun hattest ht hy h r i hle).2 hl
   have hyk := hrun.antitone (hle k hk) hy
   have hkb := (hle k hk).trans htb
-  exact ⟨k, hk, selected_signed_fin_justified G hrun hyk hkb hc
+  exact ⟨k, hk, selected_signed_fin_justified G hrun hattest hyk hkb hc
     (hsource y k C att hyk hkb hc) hfin⟩
 
 /-- Final-cache ancestry and maximality bound every selected client lock. -/
 theorem selected_hj_ge_of_lock
     (G : HeldStoreGeometry horizon tr H)
     (hrun : Growing.LocalRunWith law labels proposer dg H sg tr ini ownOrigin)
+    {client : FG.ClientRule P.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     (hcoh : Coherent (tr.HonestBlocksAt H))
     (hsource : ∀ y k C att, y ∈ H (tr.time k) → tr.time k ≤ horizon →
       tr.CallAt y k (.fg (.attest C (some att))) → C ∈ (tr.state y k).fg.tree)
@@ -731,7 +737,7 @@ theorem selected_hj_ge_of_lock
     {h r : Nat} (hl : (tr.state y i).record.lock h = some r) :
     h ≤ (tr.state y i).fg.hj := by
   obtain ⟨k, hk, B, hBk, hBh, _⟩ :=
-    selected_lock_justified_before G hrun hsource ht htb hle hy hl
+    selected_lock_justified_before G hrun hattest hsource ht htb hle hy hl
   have hB := G.tree_mono y i t ht htb hle hy k hk.le hBk
   have he := G.shared_state y k t y i t ht htb (fun q hq => hle q (hq.trans hk)) hy
     ht htb hle hy B hBk hB
@@ -762,6 +768,8 @@ theorem selected_hj_ge_of_lock
 theorem selected_lock_root_eq_J
     (G : HeldStoreGeometry horizon tr H)
     (hrun : Growing.LocalRunWith law labels proposer dg H sg tr ini ownOrigin)
+    {client : FG.ClientRule P.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     (hsource : ∀ y k C att, y ∈ H (tr.time k) → tr.time k ≤ horizon →
       tr.CallAt y k (.fg (.attest C (some att))) → C ∈ (tr.state y k).fg.tree)
     {y : Fin P.n} {i : Nat} {t : Time} (ht : 0 ≤ t) (htb : t ≤ horizon)
@@ -772,7 +780,7 @@ theorem selected_lock_root_eq_J
     {h r : Nat} (hl : (tr.state y i).record.lock h = some r)
     (hj : (tr.state y i).fg.hj = h) : r = (tr.state y i).fg.J.root := by
   obtain ⟨k, hk, B, hBk, hBh, hBr⟩ :=
-    selected_lock_justified_before G hrun hsource ht htb hle hy hl
+    selected_lock_justified_before G hrun hattest hsource ht htb hle hy hl
   have hB := G.tree_mono y i t ht htb hle hy k hk.le hBk
   have he := G.shared_state y k t y i t ht htb (fun q hq => hle q (hq.trans hk)) hy
     ht htb hle hy B hBk hB
@@ -784,6 +792,8 @@ theorem selected_lock_root_eq_J
 theorem selected_lock_free_or_entry_of_frame
     (G : HeldStoreGeometry horizon tr H)
     (hrun : Growing.LocalRunWith law labels proposer dg H sg tr ini ownOrigin)
+    {client : FG.ClientRule P.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     (hcoh : Coherent (tr.HonestBlocksAt H))
     (hsource : ∀ y k C att, y ∈ H (tr.time k) → tr.time k ≤ horizon →
       tr.CallAt y k (.fg (.attest C (some att))) → C ∈ (tr.state y k).fg.tree)
@@ -807,10 +817,10 @@ theorem selected_lock_free_or_entry_of_frame
   rcases hl : (tr.state y i).record.lock h with _ | r
   · exact Or.inl rfl
   right
-  have hbound := selected_hj_ge_of_lock G hrun hcoh hsource ht htb hle hy hfinal hl
+  have hbound := selected_hj_ge_of_lock G hrun hattest hcoh hsource ht htb hle hy hfinal hl
   rcases hkind with hlt | ⟨hj, hJC⟩
   · omega
-  have hr := selected_lock_root_eq_J G hrun hsource ht htb hle hy hjust hl hj
+  have hr := selected_lock_root_eq_J G hrun hattest hsource ht htb hle hy hjust hl hj
   have hpos := (G.chain y i t ht htb hle hy C hC).1
   have hJh : ((tr.state y i).fg.σ (tr.state y i).fg.J.root).h = h ∧
       ((tr.state y i).fg.σ (tr.state y i).fg.J.root).Th = (tr.state y i).fg.J.root := by
@@ -827,6 +837,8 @@ theorem selected_lock_free_or_entry_of_frame
 theorem selected_entry_of_attest
     (G : HeldStoreGeometry horizon tr H)
     (hrun : Growing.LocalRunWith law labels proposer dg H sg tr ini ownOrigin)
+    {client : FG.ClientRule P.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     (hcoh : Coherent (tr.HonestBlocksAt H))
     (hsource : ∀ y k C att, y ∈ H (tr.time k) → tr.time k ≤ horizon →
       tr.CallAt y k (.fg (.attest C (some att))) → C ∈ (tr.state y k).fg.tree)
@@ -868,14 +880,15 @@ theorem selected_entry_of_attest
     hEr.trans ((G.height y k (tr.time k) ht hkb hle hy B C hBCs).2 heq.symm), ?_⟩
   rcases hkind heq.symm with hHZ | hk
   · rw [hHZ]
-    exact Or.inl (lock_none_of_noAdvance_at_with hrun hwf hna ht hle hyc hkT)
-  · exact selected_lock_free_or_entry_of_frame G hrun hcoh hsource ht hkb hle hy
+    exact Or.inl (lock_none_of_noAdvance_at_with hrun hattest hwf hna ht hle hyc hkT)
+  · exact selected_lock_free_or_entry_of_frame G hrun hattest hcoh hsource ht hkb hle hy
       hfinal hjust hCm heq.symm hEself (hEh.trans heq.symm) hEC hk
 
 /-- The selected row-or-high consumer derives its entry and lock premise at the call. -/
 theorem selected_row_or_high_of_attest
     (G : HeldStoreGeometry horizon tr H)
     (hrun : Growing.LocalRunWith law labels proposer dg H sg tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = (FG.ClientRule.targeted P.n).create Λ v (st.σ (st.σ C.root).Th))
     (hcoh : Coherent (tr.HonestBlocksAt H))
     (hsource : ∀ y k C att, y ∈ H (tr.time k) → tr.time k ≤ horizon →
       tr.CallAt y k (.fg (.attest C (some att))) → C ∈ (tr.state y k).fg.tree)
@@ -912,9 +925,9 @@ theorem selected_row_or_high_of_attest
     by_cases he : B = C
     · exact he ▸ hCm
     · exact (Anc.mem hBCs he).1
-  exact row_or_high_of_attest_at_with hrun hy hc hBm hCm
+  exact row_or_high_of_attest_at_with hrun hattest hy hc hBm hCm
     (G.height y k (tr.time k) ht hkb hle hy B C hBCs).1
-    (selected_entry_of_attest G hrun hcoh hsource hwf hna hyc hkb hkT hCm hBC
+    (selected_entry_of_attest G hrun hattest hcoh hsource hwf hna hyc hkb hkT hCm hBC
       hfinal hjust hkind)
 
 /-- Selected certificate crossing and historical signing safety supply both store comparisons
@@ -922,13 +935,15 @@ needed by the lock port. The budget time can be later than the observation. -/
 theorem selected_lock_store_safety
     (G : HeldStoreGeometry horizon tr H)
     (hrun : Growing.LocalRunWith law labels proposer dg H sg tr ini ownOrigin)
+    {client : FG.ClientRule P.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     (hcoh : Coherent (tr.HonestBlocksAt H))
     (hinput : ∀ v j src a, v ∈ H (tr.time j) →
       tr.CallAt v j (.fg (.attest src (some a))) →
       let σ := (tr.state v j).fg.σ ((tr.state v j).fg.σ src.root).Th
       1 ≤ σ.h ∧ σ.hj < σ.h ∧ ∀ p ∈ σ.pending, p.1 < σ.h)
     {ι : Type} {K : QuorumFamily ι P.n}
-    (facts : SelectedQuorumFacts K tr H) (crossing : SelectedCrossingFacts facts)
+    (facts : SelectedQuorumFacts K tr H) (crossing : SelectedCrossingFacts facts client.slash)
     {y : Fin P.n} {i : Nat} {t d : Time}
     (ht : 0 ≤ t) (htb : t ≤ horizon)
     (hle : ∀ q < i, tr.time q ≤ t) (hy : y ∈ H t) (htd : t ≤ d)
@@ -940,7 +955,7 @@ theorem selected_lock_store_safety
     (∀ W ∈ (tr.state y i).fg.tree, ∀ D ∈ (tr.state y i).fg.tree,
       ((tr.state y i).fg.σ W.root).hj = ((tr.state y i).fg.σ D.root).hj →
         ((tr.state y i).fg.σ W.root).J = ((tr.state y i).fg.σ D.root).J) := by
-  have hsafe := held_atts_safe_at_fromWith hrun hinput ht hle hy ht hle hy htd htd
+  have hsafe := held_atts_safe_at_fromWith hrun hattest hinput ht hle hy ht hle hy htd htd
   obtain ⟨hF, _, _, _, _, _, hcarrier⟩ := G.cache y i t ht htb hle hy
   exact ⟨fun _ hW hlt => cache_F_anc_with facts crossing ht hle hy ht hle hy
       hth hth hbudget hbudget hsafe hcoh hF hcarrier hW hlt,
@@ -952,6 +967,7 @@ budgets and historical safety, without assuming its lock or entry conclusion. -/
 theorem selected_row_or_high_of_attest_safe
     (G : HeldStoreGeometry horizon tr H)
     (hrun : Growing.LocalRunWith law labels proposer dg H sg tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = (FG.ClientRule.targeted P.n).create Λ v (st.σ (st.σ C.root).Th))
     (hcoh : Coherent (tr.HonestBlocksAt H))
     (hsource : ∀ y k C att, y ∈ H (tr.time k) → tr.time k ≤ horizon →
       tr.CallAt y k (.fg (.attest C (some att))) → C ∈ (tr.state y k).fg.tree)
@@ -961,7 +977,7 @@ theorem selected_row_or_high_of_attest_safe
       let σ := (tr.state v j).fg.σ ((tr.state v j).fg.σ src.root).Th
       1 ≤ σ.h ∧ σ.hj < σ.h ∧ ∀ p ∈ σ.pending, p.1 < σ.h)
     {ι : Type} {K : QuorumFamily ι P.n}
-    (facts : SelectedQuorumFacts K tr H) (crossing : SelectedCrossingFacts facts)
+    (facts : SelectedQuorumFacts K tr H) (crossing : SelectedCrossingFacts facts (FG.ClientRule.targeted P.n).slash)
     {c T d : Time} {hfront : Nat}
     (hna : ∀ v j att, v ∈ H (max c (tr.time j)) → tr.SignAt v j att →
       tr.time j < T → att.h ≤ hfront)
@@ -986,9 +1002,9 @@ theorem selected_row_or_high_of_attest_safe
   have ht := hrun.time_nonneg k
   have hle : ∀ q < k, tr.time q ≤ tr.time k := fun q hq => hrun.time_mono hq.le
   have hy := hrun.antitone (le_max_right _ _) hyc
-  obtain ⟨hfinal, hjust⟩ := selected_lock_store_safety G hrun hcoh hinput facts crossing
+  obtain ⟨hfinal, hjust⟩ := selected_lock_store_safety G hrun hattest hcoh hinput facts crossing
     ht hkb hle hy hkd hkh hbudget
-  exact selected_row_or_high_of_attest G hrun hcoh hsource hwf hna hyc hkb hc hkT
+  exact selected_row_or_high_of_attest G hrun hattest hcoh hsource hwf hna hyc hkb hc hkT
     hCm hBC hfinal hjust hkind
 
 end SelectedLocks

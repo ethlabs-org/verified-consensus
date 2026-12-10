@@ -17,10 +17,12 @@ namespace Consensus.Goldilocks.Healing.Growing
 variable {P : Params} {A : NodeAC P} {ι : Type}
 
 /-- Weighted evidence and its exclusion budget, for the same shared snapshot.
-The sharing relation is supplied by the execution, not inferred from equal weights. -/
+The sharing relation is supplied by the execution, not inferred from equal weights. The
+slashing relation is today's (`FG.slashable`) unless the execution counts with another rule. -/
 structure ChainAccountabilityFacts (tr : RunTrace A) (H : Time → Set (Fin P.n))
     (b : Time) (weights : ι → Weight (Fin P.n))
-    (shared : Fin P.n → Nat → Fin P.n → Nat → A.Blk → A.Blk → ι → Prop) : Prop where
+    (shared : Fin P.n → Nat → Fin P.n → Nat → A.Blk → A.Blk → ι → Prop)
+    (slash : FG.Att P.n → FG.Att P.n → Prop := FG.slashable) : Prop where
   evidence : ∀ y z k m t u, 0 ≤ t → t ≤ b → (∀ q < k, tr.time q ≤ t) → y ∈ H t →
     0 ≤ u → u ≤ b → (∀ q < m, tr.time q ≤ u) → z ∈ H u →
     ∀ X ∈ (tr.state y k).fg.tree, ∀ F ∈ (tr.state y k).fg.tree,
@@ -31,14 +33,14 @@ structure ChainAccountabilityFacts (tr : RunTrace A) (H : Time → Set (Fin P.n)
         ∃ cfg S, shared y k z m X W cfg ∧ total (weights cfg) ≤ 3 * mass (weights cfg) S ∧
           ∀ v ∈ S, ∃ a ∈ BlockFinality.ChainAtts tr y k X ∪ BlockFinality.ChainAtts tr z m W,
             ∃ a' ∈ BlockFinality.ChainAtts tr y k X ∪ BlockFinality.ChainAtts tr z m W,
-              a.val = v ∧ FG.slashable a a'
+              a.val = v ∧ slash a a'
   budget : ∀ y z k m t u, 0 ≤ t → t ≤ b → (∀ q < k, tr.time q ≤ t) → y ∈ H t →
     0 ≤ u → u ≤ b → (∀ q < m, tr.time q ≤ u) → z ∈ H u →
     ∀ X ∈ (tr.state y k).fg.tree, ∀ W ∈ (tr.state z m).fg.tree,
       ∀ cfg, shared y k z m X W cfg → ∀ S,
         (∀ v ∈ S, ∃ a ∈ BlockFinality.ChainAtts tr y k X ∪ BlockFinality.ChainAtts tr z m W,
           ∃ a' ∈ BlockFinality.ChainAtts tr y k X ∪ BlockFinality.ChainAtts tr z m W,
-            a.val = v ∧ FG.slashable a a') →
+            a.val = v ∧ slash a a') →
         3 * mass (weights cfg) S < total (weights cfg)
 
 /-- Strict-height finalized ancestry needs the evidence and budget of one shared snapshot,

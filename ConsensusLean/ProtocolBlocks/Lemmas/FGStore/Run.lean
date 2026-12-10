@@ -333,4 +333,16 @@ theorem signed_run (hr : FGLocalRun acp₀ H U tr) {v : Fin P.n} (hv : v ∈ H) 
 
 end Consensus.Goldilocks.Store
 
+namespace Consensus.Goldilocks
+
+/-- The stock law signs with the witnessed client at the source's entry state. -/
+theorem OnBlockLaw.stock_client (P : Params) (ACP : Type) :
+    ∀ st Λ v C, (OnBlockLaw.stock P ACP).attest st Λ v C =
+      (FG.ClientRule.witnessed P.n).create Λ v (st.σ (st.σ C.root).Th) := by
+  intro st Λ v C
+  rw [FG.ClientRule.witnessed_create]
+  rfl
+
+end Consensus.Goldilocks
+
 end

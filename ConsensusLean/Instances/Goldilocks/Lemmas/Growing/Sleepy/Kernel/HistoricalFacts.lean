@@ -33,6 +33,24 @@ structure HistoricalFacts {sp : ACParams}
       X.root = sp.genesisRoot ∨
         ∃ Z ∈ (tr.state y i).fg.tree, ∃ a ∈ Z.fgPayload,
           a.T = X.root ∧ ∃ j < i, tr.SignAt a.val j a ∧ a.val ∈ H (tr.time j)
+  /-- The signing arm is a client rule's `create_attestation` at the source's entry state. -/
+  attest : ∃ client : FG.ClientRule sp.n, ∀ st Λ v C,
+    law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th)
+
+/-- A signed attestation targets the entry of its source's entry state. -/
+theorem HistoricalFacts.attest_T {sp : ACParams}
+    {law : OnBlockLaw sp.toParams (Payload sp.n)}
+    {labels : RunTrace.EventLabels (goldilocksNode sp)} {b : Time}
+    {proposer : Nat → Fin sp.n}
+    {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
+    {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
+    {ini : Fin sp.n → (goldilocksNode sp).State}
+    (facts : HistoricalFacts law labels b proposer dg H tr ini)
+    {st : Store sp.toParams (Payload sp.n)} {Λ Λ' : FG.Record} {v : Fin sp.n}
+    {C : NodeBlock sp.toParams (Payload sp.n)} {a : FG.Att sp.n}
+    (h : law.attest st Λ v C = some (a, Λ')) : a.T = (st.σ (st.σ C.root).Th).Th := by
+  obtain ⟨client, hattest⟩ := facts.attest
+  exact (client.create_some ((hattest _ _ _ _).symm.trans h)).2.2.2.1
 
 /-- Later-honest cache rows authenticate at their actual acceptance, and
 permanent compromise transfers honesty backward to their signing cuts. -/
@@ -46,7 +64,7 @@ theorem Facts.historical {sp : ACParams}
     (facts : Facts law labels b proposer dg H tr ini) :
     HistoricalFacts law labels b proposer dg H tr ini := by
   refine ⟨facts.run, facts.pairing, facts.calendar, facts.eventLaws, facts.acRun,
-    facts.coherent, facts.store, facts.sources, ?_⟩
+    facts.coherent, facts.store, facts.sources, ?_, facts.attest⟩
   intro y i t ht htb hi hy X hX
   rcases facts.cacheHonest y i t t ht hi hy le_rfl htb X hX with
     hg | ⟨v, hv, Z, hZ, a, ha, hav, haT⟩

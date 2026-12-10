@@ -83,7 +83,8 @@ theorem final_reset_within_of_suppliers (Q : HealthyQueryAt S A V cfg cap) :
     (by funext y i pair q root j
         exact propext (selectedQuorumFacts_counted_iff S cfg.epochOf Q.run
           Q.hn Q.valid Q.noCollision Q.observationBudget y i pair q root j))
-  have reset := Generic.selectedTimedReset (P := P) hrun facts crossing E
+  have reset := Generic.selectedTimedReset (P := P) hrun (OnBlockLaw.dynasty_client _ _)
+    facts crossing E
     Q.gst Q.start Q.deadline 0 ((A.signGap : Time) * P.Δ)
     (Q.index : Nat) (healthyDrainLen S Q.index) (2 * S.k)
     (by change 0 ≤ max Q.gst 0 + 19 * Q.run.1.ΔAC + 1
@@ -121,7 +122,8 @@ theorem final_reset_within_of_suppliers (Q : HealthyQueryAt S A V cfg cap) :
     (fun y i _ _ _ => final_cache_entry Q y i)
     (fun _ _ hy _ _ _ _ _ _ hc => final_counted_budget Q hy hc)
     (fun y z i k hy hz _ hit _ hkt a c ha hc hav => final_held_rows_safe Q
-      law labels proposer dg ini ownOrigin hrun y z i k hy hz (hit.le.trans hTb0)
+      law labels proposer dg ini ownOrigin hrun (OnBlockLaw.dynasty_client _ _) y z i k hy hz
+        (hit.le.trans hTb0)
         (hkt.le.trans hTb0) a c ha hc hav)
     (by intro s₀ N hs hN
         exact final_reset_proposal_gap Q hs (by simpa only [add_zero, zero_add] using hN))

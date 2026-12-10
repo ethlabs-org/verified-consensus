@@ -24,6 +24,8 @@ variable {sp : AC.ACParams} {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.
 theorem selected_cutZ_lt_reset_of_geometry
     (G : HeldStoreGeometry horizon tr H) (S : SelectedSourceCalls tr H horizon)
     (hrun : Growing.LocalRunWith law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    {client : FG.ClientRule sp.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {g a : Time} {c : Nat}
     (hz0 : 0 ≤ Healing.cutZ sp.toParams g) (hzb : Healing.cutZ sp.toParams g ≤ horizon)
     (hsnap : Healing.FirstCutAfter tr c (Healing.cutZ sp.toParams g))
@@ -31,7 +33,7 @@ theorem selected_cutZ_lt_reset_of_geometry
     Healing.cutZ sp.toParams g < a := by
   obtain ⟨y, k, att, hy, ⟨C, hc⟩, hh, hka⟩ := reset.1
   obtain ⟨q, _, _, hqk, E, hE, _, _, hEh, _⟩ := selected_sign_from_report_of_geometry G S
-    hrun (hrun.antitone (le_max_right _ _) hy) (hka ▸ hab) hc
+    hrun hattest (hrun.antitone (le_max_right _ _) hy) (hka ▸ hab) hc
   have hhigh : Healing.Growing.HZ tr H g + 1 ≤ ((tr.state y q).fg.σ E.root).h := by
     rw [hEh, hh]
   have hlt := selected_snapshot_lt_of_high_geometry G hrun.time_mono hz0 hzb hsnap
@@ -43,6 +45,8 @@ theorem selected_reset_seed_of_geometry
     (G : HeldStoreGeometry horizon tr H) (S : SelectedSourceCalls tr H horizon)
     (pairing : Compose.EventPairing labels)
     (hrun : Growing.LocalRunWith law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    {client : FG.ClientRule sp.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {acIni : Fin sp.n → AC.ACState sp.n}
     (hac : Growing.ACLocalRun (goldilocksNode sp) H (tr.HonestBlocksAt H) tr.projAC acIni)
     (hini : ∀ y, AC.VoteStart sp.genesisRoot (acIni y))
@@ -55,7 +59,7 @@ theorem selected_reset_seed_of_geometry
       tr.time r ≤ a ∧ m ≤ sp.slot a := by
   obtain ⟨⟨x, d, att, hx, hs, hh, ht⟩, _⟩ := reset
   obtain ⟨r, hrd, m, O, ho, _⟩ :=
-    selected_high_signed_entry_origin_of_geometry G S pairing hrun hac hini hz0 hzb hsnap
+    selected_high_signed_entry_origin_of_geometry G S pairing hrun hattest hac hini hz0 hzb hsnap
       hx hs (ht.trans_le hab) (by omega) (by simpa only [ht] using hq)
   have hr : tr.time r ≤ a := (hrun.time_mono hrd.le).trans ht.le
   obtain ⟨_, D, CV, _, hfl, _⟩ := selected_highOrigin_raw_head_at G S hrun ho (hr.trans hab)
@@ -74,6 +78,8 @@ theorem selected_reset_seed_margin_of_geometry
     (G : HeldStoreGeometry horizon tr H) (S : SelectedSourceCalls tr H horizon)
     (pairing : Compose.EventPairing labels)
     (hrun : Growing.LocalRunWith law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    {client : FG.ClientRule sp.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {acIni : Fin sp.n → AC.ACState sp.n}
     (hac : Growing.ACLocalRun (goldilocksNode sp) H (tr.HonestBlocksAt H) tr.projAC acIni)
     (hini : ∀ y, AC.VoteStart sp.genesisRoot (acIni y))
@@ -87,7 +93,7 @@ theorem selected_reset_seed_margin_of_geometry
       tr.time r ≤ horizon ∧ tr.time r < sp.ts (s + 2 - sp.k : Nat) ∧
       m < s + 1 - sp.k := by
   obtain ⟨x, r, m, O, ho, hr, hm⟩ :=
-    selected_reset_seed_of_geometry G S pairing hrun hac hini hz0 hzb hsnap reset hab hq
+    selected_reset_seed_of_geometry G S pairing hrun hattest hac hini hz0 hzb hsnap reset hab hq
   have ha0 := (hrun.time_nonneg r).trans hr
   have hat : a < sp.ts ((sp.slot a : Int) + 1) := by
     by_contra hn

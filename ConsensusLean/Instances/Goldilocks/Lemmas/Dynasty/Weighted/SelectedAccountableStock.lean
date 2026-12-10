@@ -23,13 +23,13 @@ variable {sp : ACParams}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
   {ini : Fin sp.n → (goldilocksNode sp).State}
 
-/-- Unit weights instantiate shared-snapshot accountability from the stock crossing
-evidence and the existing conviction contract. The original ancestry proof stays independent. -/
+/-- Unit weights instantiate shared-snapshot accountability, with the witnessed rule's slashing
+relation, from the stock crossing evidence and the existing conviction contract. The original ancestry proof stays independent. -/
 theorem chainAccountabilityFacts_stock (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {b : Time}
     (hcv : Compose.Growing.ChainConvictedBelowUpTo tr H b) :
     Healing.Growing.ChainAccountabilityFacts tr H b (fun _ : Unit => unit)
-      (fun _ _ _ _ _ _ _ => True) where
+      (fun _ _ _ _ _ _ _ => True) FG.witnessedSlashable where
   evidence := by
     intro y z k m t u ht htb hk hy hu hub hm hz X hX F hF hFr W hW hlt hn
     have hU := Compose.Growing.honest_blocks_coherent hrun hnc

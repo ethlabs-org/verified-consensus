@@ -26,6 +26,8 @@ theorem selected_seed_causal_rows_of_geometry
     (G : HeldStoreGeometry horizon tr H) (S : SelectedSourceCalls tr H horizon)
     (pairing : Compose.EventPairing labels)
     (hrun : Growing.LocalRunWith law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    {client : FG.ClientRule sp.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {acIni : Fin sp.n → AC.ACState sp.n}
     (hac : Growing.ACLocalRun (goldilocksNode sp) H (tr.HonestBlocksAt H) tr.projAC acIni)
     (hini : ∀ y, AC.VoteStart sp.genesisRoot (acIni y))
@@ -42,7 +44,7 @@ theorem selected_seed_causal_rows_of_geometry
           Anc (tr.HonestBlocksAt H) E C := by
   intro y k att hy hs hkT hh
   obtain ⟨q, hqk, s, C, ho, E, hE, hEr, hEC, _⟩ :=
-    selected_high_signed_entry_origin_of_geometry G S pairing hrun hac hini
+    selected_high_signed_entry_origin_of_geometry G S pairing hrun hattest hac hini
       hz0 hzb hsnap hy hs (hkT.trans hTb) hh (hquarantine k hkT)
   exact ⟨q, hqk, C, s, ho, E, hE, hEr, hEC⟩
 
@@ -52,6 +54,8 @@ theorem selected_seed_rows_of_geometry
     (G : HeldStoreGeometry horizon tr H) (S : SelectedSourceCalls tr H horizon)
     (pairing : Compose.EventPairing labels)
     (hrun : Growing.LocalRunWith law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    {client : FG.ClientRule sp.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {acIni : Fin sp.n → AC.ACState sp.n}
     (hac : Growing.ACLocalRun (goldilocksNode sp) H (tr.HonestBlocksAt H) tr.projAC acIni)
     (hini : ∀ y, AC.VoteStart sp.genesisRoot (acIni y))
@@ -67,7 +71,7 @@ theorem selected_seed_rows_of_geometry
         ∃ E ∈ (tr.state y k).fg.tree, E.root = att.T ∧ Anc (tr.HonestBlocksAt H) E C := by
   intro y k att hy hs hkT hh
   obtain ⟨q, hqk, C, s, ho, E, hE, hEr, hEC⟩ :=
-    selected_seed_causal_rows_of_geometry G S pairing hrun hac hini
+    selected_seed_causal_rows_of_geometry G S pairing hrun hattest hac hini
       hz0 hzb hsnap hTb hquarantine y k att hy hs hkT hh
   exact ⟨C, s, .of_high ((hrun.time_mono hqk.le).trans hkT) ho, E,
     G.tree_mono y k (tr.time k) (hrun.time_nonneg k) (hkT.trans hTb)

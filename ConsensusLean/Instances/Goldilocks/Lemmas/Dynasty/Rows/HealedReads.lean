@@ -84,7 +84,7 @@ theorem final_healed_reads_compatible (Q : HealthyQueryAt S A V cfg cap) {a : Ti
     · linarith [hq D hD]
     · linarith [hc.drain_le D hD, Healing.lt_drainTime (sp := Q.params) ha0]
   have hfloor := final_reset_slot_floor Q hreset hab hqa
-  have hca := Generic.selected_cutZ_lt_reset_of_geometry G src hrun hz0 hzd hsnap hreset hab
+  have hca := Generic.selected_cutZ_lt_reset_of_geometry G src hrun (OnBlockLaw.dynasty_client _ _) hz0 hzd hsnap hreset hab
   change Healing.cutZ Q.params.toParams Q.gst < a at hca
   have hjt' := hi' j' hji'
   have ht0' : 0 ≤ t' := (hrun.time_nonneg j').trans hjt'
@@ -157,7 +157,7 @@ theorem final_healed_effective_mono (Q : HealthyQueryAt S A V cfg cap) {a : Time
     · linarith [hq D hD]
     · linarith [hc.drain_le D hD, Healing.lt_drainTime (sp := Q.params) ha0]
   have hfloor := final_reset_slot_floor Q hreset hab hqa
-  have hca := Generic.selected_cutZ_lt_reset_of_geometry G src hrun hz0 hzd hsnap hreset hab
+  have hca := Generic.selected_cutZ_lt_reset_of_geometry G src hrun (OnBlockLaw.dynasty_client _ _) hz0 hzd hsnap hreset hab
   change Healing.cutZ Q.params.toParams Q.gst < a at hca
   have hmono := hrun.time_mono
   have honest : ∀ m, Q.trace.time m ≤ t →

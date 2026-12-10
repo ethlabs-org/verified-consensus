@@ -25,17 +25,17 @@ private theorem replay_prog {ι : Type} {gp : FG.FGParams} {K : QuorumFamily ι 
     {rule : Goldilocks.FG.CountingRule gp.n} (E : FGExecution gp K rule) {c : List E.Block} {s : E.State}
     (hc : E.replay c = some s) :
     ∀ v ∈ (E.view s).prog, ∃ a ∈ gp.chainAtts (c.map E.block),
-      a.val = v ∧ a.T = (E.view s).Th := by
+      a.val = v ∧ rule.Counts (E.view s).h (E.view s).Th a := by
   classical
   refine E.replay_induction (P := fun c s =>
     ∀ v ∈ (E.view s).prog, ∃ a ∈ gp.chainAtts (c.map E.block),
-      a.val = v ∧ a.T = (E.view s).Th) ?_ ?_ hc
+      a.val = v ∧ rule.Counts (E.view s).h (E.view s).Th a) ?_ ?_ hc
   · rw [E.initial_view]
     simp [FG.ChainState.init]
   intro c s b t _ ih ht
   rw [(E.step_sound s b t ht).2.2]
-  have hp := fun v => @Store.mem_foldl_prog _
-    { E.view s with s := (E.block b).slot } (E.block b).atts v
+  have hp := fun v (hv : v ∈ ((E.block b).atts.foldl rule.process
+      { E.view s with s := (E.block b).slot }).prog) => rule.mem_foldl_prog hv
   obtain ⟨f, p, q, he⟩ := rule.foldl_eq
     { E.view s with s := (E.block b).slot } (E.block b).atts
   rw [he] at hp ⊢
@@ -68,7 +68,7 @@ theorem FGStoreExecution.entry_change_quorum {ι : Type} {K : QuorumFamily ι P.
       Z.parent = some Y.root ∧
       E.CountedQuorum (((C.chains Y.root).map C.embed) ++ [C.embed Z]) i Q ∧
       ∀ v ∈ Q, ∃ a, (∃ W ∈ st.tree, st.Anc W Z ∧ a ∈ W.fgPayload) ∧
-        a.val = v ∧ a.T = T.root := by
+        a.val = v ∧ rule.Counts (st.σ A.root).h T.root a := by
   classical
   induction hAX with
   | refl => exact (hne ⟨rfl, hAT⟩).elim
@@ -82,9 +82,9 @@ theorem FGStoreExecution.entry_change_quorum {ι : Type} {K : QuorumFamily ι P.
       have hsub := rule.foldl_target_subset
         { E.view (C.stateAt X.root) with s := (E.block (C.embed Z)).slot }
         (E.block (C.embed Z)).atts hI.target_subset
-      have hprog := fun v => @Store.mem_foldl_prog _
-        { E.view (C.stateAt X.root) with s := (E.block (C.embed Z)).slot }
-        (E.block (C.embed Z)).atts v
+      have hprog := fun v (hv : v ∈ ((E.block (C.embed Z)).atts.foldl rule.process
+          { E.view (C.stateAt X.root) with s := (E.block (C.embed Z)).slot }).prog) =>
+        rule.mem_foldl_prog hv
       obtain ⟨f, p, q, he⟩ := rule.foldl_eq
         { E.view (C.stateAt X.root) with s := (E.block (C.embed Z)).slot }
         (E.block (C.embed Z)).atts
@@ -126,12 +126,12 @@ theorem FGStoreExecution.entry_change_quorum {ι : Type} {K : QuorumFamily ι P.
       · obtain ⟨a, ha, hav, haT⟩ := replay_prog E hr v hv
         obtain ⟨W, hW, hWX, haW⟩ := (C.held_chain hg hX).2 a ha
         refine ⟨a, ⟨W, hW, hWX.tail ⟨hX, hZ, hp⟩, haW⟩, hav, ?_⟩
-        rw [C.view_stateAt] at haT
-        exact haT.trans hsame.2
+        rw [← hsame.1, ← hsame.2, ← C.view_stateAt X.root]
+        exact haT
       · rw [C.block_view] at ha
         refine ⟨a, ⟨Z, hZ, .refl, ha⟩, hav, ?_⟩
-        rw [C.view_stateAt] at haT
-        exact haT.trans hsame.2
+        rw [← hsame.1, ← hsame.2, ← C.view_stateAt X.root]
+        exact haT
     · obtain ⟨Y, W, i, Q, hAY, hWX, hY, hW, hp, hQ, hv⟩ := ih hsame
       exact ⟨Y, W, i, Q, hAY, hWX.tail hXZ, hY, hW, hp, hQ, hv⟩
 
@@ -143,12 +143,12 @@ theorem FGStoreExecution.entry_kept {ι : Type} {K : QuorumFamily ι P.n}
       E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root))
     {H : Set (Fin P.n)} {A X T : NodeBlock P ACP}
     (hAX : st.Anc A X) (hAT : (st.σ A.root).Th = T.root)
-    (hE : ∀ W ∈ st.tree, ∀ a ∈ W.fgPayload, a.T = T.root → a.val ∉ H)
+    (hE : ∀ W ∈ st.tree, ∀ a ∈ W.fgPayload, rule.Counts (st.σ A.root).h T.root a → a.val ∉ H)
     (hmeet : ∀ Y Z i Q, st.Anc A Y → st.Anc Z X → Y ∈ st.tree → Z ∈ st.tree →
       Z.parent = some Y.root →
       E.CountedQuorum (((C.chains Y.root).map C.embed) ++ [C.embed Z]) i Q →
       (∀ v ∈ Q, ∃ a, (∃ W ∈ st.tree, st.Anc W Z ∧ a ∈ W.fgPayload) ∧
-        a.val = v ∧ a.T = T.root) → ∃ v ∈ Q, v ∈ H) :
+        a.val = v ∧ rule.Counts (st.σ A.root).h T.root a) → ∃ v ∈ Q, v ∈ H) :
     (st.σ X.root).h = (st.σ A.root).h ∧ (st.σ X.root).Th = T.root := by
   by_contra hn
   obtain ⟨Y, Z, i, Q, hAY, hZX, hY, hZ, hp, hQ, hv⟩ :=
@@ -175,7 +175,7 @@ theorem FGStoreExecution.J_compatible_or_budget_failure {ι : Type}
     (hJr : J.root = (st.σ W.root).J) (hj : Hz + 1 ≤ (st.σ W.root).hj)
     (hrow : ∀ A ∈ st.tree, Hz + 1 ≤ (st.σ A.root).h → (st.σ A.root).Th = A.root →
       ¬ Goldilocks.Compatible U A B →
-      ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, a.T = A.root → a.val ∈ F) :
+      ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, rule.Counts (st.σ A.root).h A.root a → a.val ∈ F) :
     Goldilocks.Compatible U J B ∨
       ∃ Y Z i Q, st.Anc J Y ∧ st.Anc Z W ∧ Y ∈ st.tree ∧ Z ∈ st.tree ∧
         Z.parent = some Y.root ∧
@@ -239,7 +239,11 @@ theorem entry_kept (hr : st.Reachable acp₀) {H : Set (Fin P.n)} (hq : Hᶜ.nca
   let C := FGStoreExecution.stock hr
   have hs : ∀ r, C.stateAt r = st.σ r := C.view_stateAt
   have hb : ∀ B, C.embed B = B.fgView := C.block_view
-  refine C.entry_kept hg (fun Y Z hY hZ hp => ?_) hAX hATh hE ?_
+  refine C.entry_kept hg (fun Y Z hY hZ hp => ?_) hAX hATh
+    (fun W hW a ha hc => hE W hW a ha (by
+      rcases (FG.CountingRule.witnessed_counts _ _ _ _).1 hc with ⟨hh, ht | hT⟩
+      · exact Or.inr ⟨ht, hh⟩
+      · exact Or.inl hT)) ?_
   · rw [hs, hs, hb]
     obtain ⟨Y', hY', hYr, ht⟩ := hr.step_σ hZ hp
     have he : Y' = Y := Option.some.inj

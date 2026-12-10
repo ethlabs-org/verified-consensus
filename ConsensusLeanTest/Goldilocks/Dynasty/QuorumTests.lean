@@ -65,14 +65,36 @@ end Consensus.Goldilocks.Test.Dynasty
 
 namespace Consensus.Goldilocks.Dynasty.Store
 
+/-- Today's targeted stock admission: the stock `fg_on_block` before the witnessed timeout and the
+dependency store `K`, with the targeted `state_transition`. The stock specification now admits with
+the witnessed rule and writes `K`; the dynasty instances keep the targeted rule and never write `K`,
+so the unit comparison below is against this copy. -/
+noncomputable def targetedOnBlock {P : Params} {ACP : Type} (st : Goldilocks.Store P ACP)
+    (B : NodeBlock P ACP) : Option (Goldilocks.Store P ACP) :=
+  match B.parent with
+  | none => none
+  | some pr =>
+      if (st.blocks B.root).isSome ∨ (st.blocks pr).isNone ∨
+          ¬ Goldilocks.Anc (insert B st.tree) st.F B then
+        none
+      else
+        match P.fg.targetedStateTransition (st.σ pr) B.fgView with
+        | none => none
+        | some σ' =>
+            let st₁ : Goldilocks.Store P ACP :=
+              { st with blocks := Function.update st.blocks B.root (some B),
+                        σ := Function.update st.σ B.root σ' }
+            some ((Goldilocks.Store.updateFinality st₁ σ').addAtts B.fgPayload)
+
 /-- Unit installed snapshots make actual store admission and every stock cache write
-identical, including refusal. Registry-only archives disappear under projection. -/
+identical to today's targeted stock admission, including refusal. Registry-only archives
+disappear under projection. -/
 theorem onBlock_unit {P : Params} {ACP : Type} {R : Registry P.n}
     (encode : ACP → Nat) (st : Store P ACP R) (B : NodeBlock P ACP)
     (hc : ∀ root, UnitCfg (st.cfg root)) :
-    (onBlock encode st B).map (·.toStore) = st.toStore.onBlock B := by
+    (onBlock encode st B).map (·.toStore) = targetedOnBlock st.toStore B := by
   classical
-  unfold onBlock Goldilocks.Store.onBlock
+  unfold onBlock targetedOnBlock
   cases hp : B.parent with
   | none => rfl
   | some pr =>
@@ -85,12 +107,12 @@ theorem onBlock_unit {P : Params} {ACP : Type} {R : Registry P.n}
           (st.chainState pr) (blockView encode B) with
       | none =>
         simp only [ht, Option.map_none] at h
-        change none = P.fg.stateTransition (st.σ pr) B.fgView at h
+        change none = P.fg.targetedStateTransition (st.σ pr) B.fgView at h
         rw [← h]
         rfl
       | some next =>
         simp only [ht, Option.map_some] at h
-        change some next.toChainState = P.fg.stateTransition (st.σ pr) B.fgView at h
+        change some next.toChainState = P.fg.targetedStateTransition (st.σ pr) B.fgView at h
         rw [← h]
         rfl
 

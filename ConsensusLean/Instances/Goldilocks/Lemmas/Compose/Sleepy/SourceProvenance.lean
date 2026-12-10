@@ -9,6 +9,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolFacts
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientRule
 
 public section
 
@@ -49,6 +50,8 @@ private theorem before_mono {i j : Nat} {B : (goldilocksNode sp).Blk}
 signed rows use the source at the preceding cut. -/
 theorem provenance_at
     (run : GoldilocksRunWith law labels proposer dg H tr ini ownOrigin)
+    {client : FG.ClientRule sp.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     (coherent : Coherent (tr.HonestBlocks H)) (sources : AttestSources H tr)
     {bound : Nat}
     (frame : ∀ y ∈ H, ∀ k ≤ bound, FrameOK (Node.frame (tr.state y k)))
@@ -136,7 +139,8 @@ theorem provenance_at
         exact h'.1
       obtain ⟨E, hE, hEr, hEsrc, hETh⟩ := entry x hx (j + 1) hib src hsrcT
       have haT : a.T = E.root := by
-        rw [witnessedCreateAtt_T (run.cutLaw x hx (j + 1) _ hc).1, ← hEr, hETh, hEr]
+        rw [(client.create_some ((hattest _ _ _ _).symm.trans (run.cutLaw x hx (j + 1) _ hc).1)).2.2.2.1,
+          ← hEr, hETh, hEr]
       have hsub : (tr.state x (j + 1)).fg.tree ⊆ tr.HonestBlocks H := fun X hX => ⟨x, hx, j + 1, hX⟩
       refine ⟨j, Nat.lt_succ_self j, ⟨x, hx, by omega⟩, src, E,
         ⟨ℓ, hsource⟩, hsub hE, haT.symm, ?_⟩

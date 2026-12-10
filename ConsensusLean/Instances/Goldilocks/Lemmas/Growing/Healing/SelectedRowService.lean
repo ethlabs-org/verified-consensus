@@ -67,6 +67,8 @@ theorem selected_record_target_eq
     (hcoh : Coherent (tr.HonestBlocksAt H))
     (hrun : Consensus.Goldilocks.Growing.LocalRunWith
       law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted sp.n).create Λ v (st.σ (st.σ C.root).Th))
     {y z : Fin sp.n} {i m : Nat} {t u : Time}
     (ht : 0 ≤ t) (htb : t ≤ horizon) (hi : ∀ q < i, tr.time q ≤ t) (hy : y ∈ H t)
     (hu : 0 ≤ u) (hub : u ≤ horizon) (hm : ∀ q < m, tr.time q ≤ u) (hz : z ∈ H u)
@@ -80,12 +82,12 @@ theorem selected_record_target_eq
     (hr : (tr.state y i).record.target h = some r ∨
       r ∈ (tr.state y i).record.timeout h) : r = E.root := by
   obtain ⟨k, hki, att, hs, hah, har⟩ :=
-    (Generic.client_record_origin_with hrun ht hy h r i hi).1 hr
+    (Generic.client_record_origin_with hrun hattest ht hy h r i hi).1 hr
   obtain ⟨C, hc⟩ := hs
   have hkt := hi k hki
   have hyk := hrun.antitone hkt hy
   obtain ⟨j, hjk, hrep, htime, B, hB, hBr, hBC, hBh, hBT⟩ :=
-    Generic.selected_sign_from_report_of_geometry G S hrun hyk (hkt.trans htb) hc
+    Generic.selected_sign_from_report_of_geometry G S hrun hattest hyk (hkt.trans htb) hc
   have hyj : y ∈ H (tr.time j) := htime ▸ hyk
   have hBE : Compatible (tr.HonestBlocksAt H) B E := by
     have anc : Anc (tr.HonestBlocksAt H) B C :=
@@ -108,6 +110,8 @@ theorem selected_timeout_false_of_sign
     (hcoh : Coherent (tr.HonestBlocksAt H))
     (hrun : Consensus.Goldilocks.Growing.LocalRunWith
       law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted sp.n).create Λ v (st.σ (st.σ C.root).Th))
     {y : Fin sp.n} {k : Nat} {C : AC.Blk sp.n (List (FG.Att sp.n))} {att : FG.Att sp.n}
     (hy : y ∈ H (tr.time k)) (hkb : tr.time k ≤ horizon)
     (hc : tr.CallAt y k (.fg (.attest C (some att))))
@@ -122,14 +126,15 @@ theorem selected_timeout_false_of_sign
     exact Generic.selected_report_held_of_geometry G S (hrun.time_nonneg j)
       (htime.trans_le hkb) (fun q hq => hrun.time_mono hq.le) (htime ▸ hy) hrep
   obtain ⟨E, hE, hEr, hEC, hEh, hET⟩ :=
-    Generic.selected_signed_entry_of_geometry G hrun hy hkb hc hC
+    Generic.selected_signed_entry_of_geometry G hrun hattest hy hkb hc hC
   have hcl := (hrun.cutLaw y (j + 1) _ hc hy).1
-  obtain ⟨_, _, hah, haT, _, _, hne, _, htimeout⟩ := FG.Record.witnessedCreateAtt_some hcl
+  rw [hattest] at hcl
+  obtain ⟨_, _, hah, haT, _, _, hne, _, htimeout⟩ := FG.Record.createAtt_some hcl
   apply htimeout.mpr
   cases he : (tr.state y (j + 1)).record.target att.h with
   | none => rfl
   | some r =>
-    have eq := selected_record_target_eq G S hcoh hrun ht hkb hle hy
+    have eq := selected_record_target_eq G S hcoh hrun hattest ht hkb hle hy
       ht hkb hle hy hE hEh hET (fun q hq a hs hah B hb => by
         have hBC := hsources q hq a hs hah B hb
         have anc : Anc (tr.HonestBlocksAt H) E C :=
@@ -142,6 +147,8 @@ theorem selected_timeout_false_of_sign
 private theorem selected_record_step
     (hrun : Consensus.Goldilocks.Growing.LocalRunWith
       law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted sp.n).create Λ v (st.σ (st.σ C.root).Th))
     {y : Fin sp.n} (i : Nat) (hy : y ∈ H (tr.time i)) :
     (tr.state y (i + 1)).record = (tr.state y i).record ∨
       ∃ att, tr.SignAt y i att ∧
@@ -158,7 +165,7 @@ private theorem selected_record_step
       · exact Or.inl (by rw [hsucc]; exact hlaw.2.2.2)
       · exact Or.inl (by rw [hsucc]; exact hlaw.2.2)
       · exact Or.inl (by rw [hsucc, hlaw.2])
-      · exact Or.inr ⟨a', ⟨C, hc⟩, hsucc ▸ (FG.Record.witnessedCreateAtt_some hlaw.1).2.1⟩
+      · exact Or.inr ⟨a', ⟨C, hc⟩, hsucc ▸ (FG.Record.createAtt_some ((hattest _ _ _ _).symm.trans hlaw.1)).2.1⟩
   · exact Or.inl (by rw [tr.state_succ_of_not fun c hc' => hc ⟨c, hc'⟩])
 
 /-- Compatible signing sources leave no recorded timeout at the observed height. -/
@@ -168,6 +175,8 @@ theorem selected_timeout_empty_before
     (hcoh : Coherent (tr.HonestBlocksAt H))
     (hrun : Consensus.Goldilocks.Growing.LocalRunWith
       law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted sp.n).create Λ v (st.σ (st.σ C.root).Th))
     {y : Fin sp.n} {i : Nat} {t : Time}
     (ht : 0 ≤ t) (htb : t ≤ horizon) (hi : ∀ q < i, tr.time q ≤ t) (hy : y ∈ H t)
     {h : Nat}
@@ -184,12 +193,12 @@ theorem selected_timeout_empty_before
   | succ i ih =>
     have hi' : ∀ q < i, tr.time q ≤ t := fun q hq => hi q (by omega)
     have hold := ih hi' (fun k hk => hsources k (by omega))
-    rcases selected_record_step hrun i (hrun.antitone (hi i (by omega)) hy) with
+    rcases selected_record_step hrun hattest i (hrun.antitone (hi i (by omega)) hy) with
       he | ⟨att, ⟨C, hc⟩, he⟩
     · rw [he]; exact hold
     rw [he]
     by_cases hah : att.h = h
-    · have hfalse := selected_timeout_false_of_sign G S hcoh hrun
+    · have hfalse := selected_timeout_false_of_sign G S hcoh hrun hattest
         (hrun.antitone (hi i (by omega)) hy) ((hi i (by omega)).trans htb) hc
         (hsources i (by omega) att ⟨C, hc⟩ hah C hc)
       simpa only [FG.Record.recordAtt, hfalse, Bool.false_eq_true, ↓reduceIte] using hold
@@ -203,6 +212,8 @@ theorem selected_row_target_of_sign
     (hcoh : Coherent (tr.HonestBlocksAt H))
     (hrun : Consensus.Goldilocks.Growing.LocalRunWith
       law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted sp.n).create Λ v (st.σ (st.σ C.root).Th))
     {z y : Fin sp.n} {j m : Nat} {t : Time}
     {att : FG.Att sp.n} {C T : AC.Blk sp.n (List (FG.Att sp.n))}
     (hz : z ∈ H (tr.time j)) (hjb : tr.time j ≤ horizon)
@@ -217,7 +228,7 @@ theorem selected_row_target_of_sign
         Compatible (tr.HonestBlocksAt H) B C) :
     att.val = z ∧ att.T = T.root ∧ att.timeout = false := by
   obtain ⟨r, hrj, hrep, htime, E, hE, hEr, hEC, hEh, hET⟩ :=
-    Generic.selected_sign_from_report_of_geometry G S hrun hz hjb hc
+    Generic.selected_sign_from_report_of_geometry G S hrun hattest hz hjb hc
   have hzr : z ∈ H (tr.time r) := htime ▸ hz
   have hEC' : Anc (tr.HonestBlocksAt H) E C :=
     hEC.mono (fun W hW => ⟨z, r, tr.time r, hrun.time_nonneg r,
@@ -229,8 +240,8 @@ theorem selected_row_target_of_sign
   have heq := selected_entry_root_eq G (hrun.time_nonneg r)
     (htime.trans_le hjb) (fun q hq => hrun.time_mono hq.le) hzr
     ht htb hm hy hE hT hcomp (hEh.trans hatt) hET hTe
-  exact ⟨(FG.Record.witnessedCreateAtt_some (hrun.cutLaw z j _ hc hz).1).1,
-    hEr.symm.trans heq, selected_timeout_false_of_sign G S hcoh hrun hz hjb hc hsources⟩
+  exact ⟨(FG.Record.createAtt_some ((hattest _ _ _ _).symm.trans (hrun.cutLaw z j _ hc hz).1)).1,
+    hEr.symm.trans heq, selected_timeout_false_of_sign G S hcoh hrun hattest hz hjb hc hsources⟩
 
 /-- Equal-justification safety identifies a historical lock with any currently
 held justification at that height, including pending-pair origins. -/
@@ -239,6 +250,8 @@ theorem selected_lock_eq_justified
     (S : Generic.SelectedSourceCalls tr H horizon)
     (hrun : Consensus.Goldilocks.Growing.LocalRunWith
       law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted sp.n).create Λ v (st.σ (st.σ C.root).Th))
     {y : Fin sp.n} {i : Nat} {t : Time}
     (ht : 0 ≤ t) (htb : t ≤ horizon) (hi : ∀ q < i, tr.time q ≤ t) (hy : y ∈ H t)
     (hjust : ∀ W ∈ (tr.state y i).fg.tree, ∀ D ∈ (tr.state y i).fg.tree,
@@ -256,7 +269,7 @@ theorem selected_lock_eq_justified
     exact Generic.selected_report_held_of_geometry G S (hrun.time_nonneg j)
       (htime.trans_le hkb) (fun q hq => hrun.time_mono hq.le) (htime ▸ hz) hrep
   obtain ⟨k, hk, W, hW, hWh, hWr⟩ :=
-    Generic.selected_lock_justified_before G hrun source ht htb hi hy hl
+    Generic.selected_lock_justified_before G hrun hattest source ht htb hi hy hl
   have hWi := G.tree_mono y i t ht htb hi hy k hk.le hW
   have he := G.shared_state y k t y i t ht htb (fun q hq => hi q (hq.trans hk)) hy
     ht htb hi hy W hW hWi
@@ -271,6 +284,8 @@ theorem selected_row_of_sign
     (hcoh : Coherent (tr.HonestBlocksAt H))
     (hrun : Consensus.Goldilocks.Growing.LocalRunWith
       law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted sp.n).create Λ v (st.σ (st.σ C.root).Th))
     {z y : Fin sp.n} {j m : Nat} {t : Time}
     {att : FG.Att sp.n} {C T : AC.Blk sp.n (List (FG.Att sp.n))}
     (hz : z ∈ H (tr.time j)) (hjb : tr.time j ≤ horizon)
@@ -301,7 +316,7 @@ theorem selected_row_of_sign
         att.fin = some (((tr.state y m).fg.σ T.root).hj,
           ((tr.state y m).fg.σ T.root).J)) := by
   obtain ⟨hv, hroot, htimeout⟩ :=
-    selected_row_target_of_sign G S hcoh hrun hz hjb hc ht htb hm hy hT hTe hatt hCT hsources
+    selected_row_target_of_sign G S hcoh hrun hattest hz hjb hc ht htb hm hy hT hTe hatt hCT hsources
   have hj0 := hrun.time_nonneg j
   have hjle : ∀ q < j, tr.time q ≤ tr.time j := fun q hq => hrun.time_mono hq.le
   have hC : C ∈ (tr.state z j).fg.tree := by
@@ -310,17 +325,18 @@ theorem selected_row_of_sign
     exact Generic.selected_report_held_of_geometry G S (hrun.time_nonneg r)
       (htime.trans_le hjb) (fun q hq => hrun.time_mono hq.le) (htime ▸ hz) hrep
   obtain ⟨E, hE, hEr, _, _, _⟩ :=
-    Generic.selected_signed_entry_of_geometry G hrun hz hjb hc hC
+    Generic.selected_signed_entry_of_geometry G hrun hattest hz hjb hc hC
   have he : E = T := hcoh.1 ⟨z, j, tr.time j, hj0, hjle, hz, hE⟩
     ⟨y, m, t, ht, hm, hy, hT⟩ (hEr.trans hroot)
   subst E
   have hshared := G.shared_state z j (tr.time j) y m t hj0 hjb hjle hz ht htb hm hy T hE hT
   have hcl := (hrun.cutLaw z j _ hc hz).1
-  obtain ⟨_, _, haT, hfin, _, _⟩ := witnessedCreateAtt_fields hcl
+  rw [hattest] at hcl
+  obtain ⟨_, _, _, haT, hfin, -⟩ := FG.Record.createAtt_some hcl
   have hinput : ((tr.state z j).fg.σ C.root).Th = T.root := by
     have hentry := (G.entry z j (tr.time j) hj0 hjb hjle hz C hC).1
     obtain ⟨X, hX, hXr, _, _, hXT⟩ := hentry
-    have hh := (Healing.Store.witnessedCreateAtt_eq hcl).2
+    have hh := (FG.Record.createAtt_some hcl).2.2.2.1
     change att.T = ((tr.state z j).fg.σ ((tr.state z j).fg.σ C.root).Th).Th at hh
     rw [← hXr] at hh
     exact hXT.symm.trans (hh.symm.trans hroot)
@@ -343,13 +359,13 @@ theorem selected_row_of_sign
     hJT.mono (fun W hW => ⟨y, m, t, ht, hm, hy, hW⟩)
   have hperm : (tr.state z j).record.permits ((tr.state y m).fg.σ T.root).hj
       ((tr.state y m).fg.σ T.root).J := by
-    refine ⟨?_, selected_timeout_empty_before G S hcoh hrun hj0 hjb hjle hz (hpairs hb), ?_⟩
+    refine ⟨?_, selected_timeout_empty_before G S hcoh hrun hattest hj0 hjb hjle hz (hpairs hb), ?_⟩
     · cases heq : (tr.state z j).record.target ((tr.state y m).fg.σ T.root).hj with
       | none => exact Or.inl rfl
       | some r =>
         apply Or.inr
         congr 1
-        have hr := selected_record_target_eq G S hcoh hrun hj0 hjb hjle hz ht htb hm hy
+        have hr := selected_record_target_eq G S hcoh hrun hattest hj0 hjb hjle hz ht htb hm hy
           hJ hJh hJT' (fun k hk a hs hah B hc => by
             rcases hprev hb k hk a hs hah B hc with h | h
             · exact Anc.total hcoh h hJTg
@@ -358,7 +374,7 @@ theorem selected_row_of_sign
     · cases heq : (tr.state z j).record.lock ((tr.state y m).fg.σ T.root).hj with
       | none => exact Or.inl rfl
       | some r =>
-        exact Or.inr (congrArg some ((selected_lock_eq_justified G S hrun hj0 hjb hjle hz
+        exact Or.inr (congrArg some ((selected_lock_eq_justified G S hrun hattest hj0 hjb hjle hz
           hjust heq hE (congrArg (·.hj) hshared)).trans (congrArg (·.J) hshared)))
   unfold FG.Record.finalityPair
   simp only [hb, hperm, ↓reduceIte]
@@ -373,6 +389,8 @@ theorem selected_record_entry_eq
     (S : Generic.SelectedSourceCalls tr H horizon)
     (hrun : Consensus.Goldilocks.Growing.LocalRunWith
       law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted sp.n).create Λ v (st.σ (st.σ C.root).Th))
     (Src : AC.Blk sp.n (List (FG.Att sp.n)) → Prop)
     (hdown : ∀ B C, Anc (tr.HonestBlocksAt H) B C → Src C → Src B)
     (hpair : ∀ B C, Src B → Src C → Compatible (tr.HonestBlocksAt H) B C)
@@ -407,9 +425,10 @@ theorem selected_record_entry_eq
     have hCk : C ∈ (tr.state y (i' + 1)).fg.tree := hfg ▸ hC
     obtain ⟨⟨X, hX, hXr, hXC, hXh, hXT⟩, _⟩ := G.entry y _ _ hk0 hkb hpk hyk C hCk
     have hcl := (hrun.cutLaw y _ _ hc hyk).1
-    change (tr.state y (i' + 1)).record.witnessedCreateAtt y ((tr.state y (i' + 1)).fg.σ
+    rw [hattest] at hcl
+    change (tr.state y (i' + 1)).record.createAtt y ((tr.state y (i' + 1)).fg.σ
       ((tr.state y (i' + 1)).fg.σ C.root).Th) = some (att, _) at hcl
-    obtain ⟨_, _, hah, haT, hfp, _⟩ := FG.Record.witnessedCreateAtt_some hcl
+    obtain ⟨_, _, hah, haT, hfp, _⟩ := FG.Record.createAtt_some hcl
     rw [← hXr] at hah haT hfp
     have hsub : (tr.state y (i' + 1)).fg.tree ⊆ tr.HonestBlocksAt H :=
       fun W hW => ⟨y, i' + 1, tr.time (i' + 1), hk0, hpk, hyk, hW⟩
@@ -425,7 +444,7 @@ theorem selected_record_entry_eq
     selected_entry_root_eq G (hrun.time_nonneg k) ((hle k hk).trans htb)
       (fun q hq => hrun.time_mono hq.le) (hrun.antitone (hle k hk) hy) hu hub hlez hz
       hX hE (hpair X E hSX hSE) (hXh.trans hEh.symm) hXT hET
-  have horig := Generic.client_record_origin_with hrun ht0 hy h r i hle
+  have horig := Generic.client_record_origin_with hrun hattest ht0 hy h r i hle
   rcases or_assoc.symm.mp hr with htarget | hl
   · obtain ⟨k, hk, att, hs, hah, har⟩ := horig.1 htarget
     obtain ⟨X, hX, hXr, hXh, hXT, _, hSX⟩ := signed k hk att hs
@@ -454,6 +473,8 @@ theorem selected_sign_of_report_of_lock
     (S : Generic.SelectedSourceCalls tr H horizon)
     (hrun : Consensus.Goldilocks.Growing.LocalRunWith
       law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted sp.n).create Λ v (st.σ (st.σ C.root).Th))
     {z y : Fin sp.n} {r m : Nat} {t : Time}
     {C T : AC.Blk sp.n (List (FG.Att sp.n))}
     (hz : z ∈ H (tr.time r)) (hrb : tr.time r ≤ horizon)
@@ -491,23 +512,25 @@ theorem selected_sign_of_report_of_lock
   cases signed with
   | some att =>
     have hcl := (hrun.cutLaw z (r + 1) _ hc hz').1
-    change (tr.state z (r + 1)).record.witnessedCreateAtt z
+    rw [hattest] at hcl
+    change (tr.state z (r + 1)).record.createAtt z
       ((tr.state z (r + 1)).fg.σ ((tr.state z (r + 1)).fg.σ C.root).Th) = _ at hcl
     rw [hCTh, hshared] at hcl
-    exact ⟨r + 1, att, ⟨C, hc⟩, htime.le, (FG.Record.witnessedCreateAtt_some hcl).2.2.1,
-      (FG.Record.witnessedCreateAtt_some hcl).2.2.2.1.trans hTe⟩
+    exact ⟨r + 1, att, ⟨C, hc⟩, htime.le, (FG.Record.createAtt_some hcl).2.2.1,
+      (FG.Record.createAtt_some hcl).2.2.2.1.trans hTe⟩
   | none =>
     have hcl := (hrun.cutLaw z (r + 1) _ hc hz').1
-    change (tr.state z (r + 1)).record.witnessedCreateAtt z
+    rw [hattest] at hcl
+    change (tr.state z (r + 1)).record.createAtt z
       ((tr.state z (r + 1)).fg.σ ((tr.state z (r + 1)).fg.σ C.root).Th) = none at hcl
     rw [hCTh, hshared] at hcl
-    rcases FG.Record.witnessedCreateAtt_eq_none.1 hcl with ⟨hl, hne⟩ | hb
+    rcases FG.Record.createAtt_eq_none.1 hcl with ⟨hl, hne⟩ | hb
     · rcases hlock with h | h
       · exact (hl h).elim
       · rw [hTe] at hne
         exact (hne h).elim
     · obtain ⟨k, hk, att, hs, hah, haT⟩ :=
-        (Generic.client_record_origin_with hrun hr0 hz _ _ (r + 1) hsle).1 hb
+        (Generic.client_record_origin_with hrun hattest hr0 hz _ _ (r + 1) hsle).1 hb
       exact ⟨k, att, hs, hsle k hk, hah, haT.trans hTe⟩
 
 /-- A paired selected report yields a signature by its clock, including a
@@ -519,6 +542,8 @@ theorem selected_sign_of_report
     (hcoh : Coherent (tr.HonestBlocksAt H))
     (hrun : Consensus.Goldilocks.Growing.LocalRunWith
       law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted sp.n).create Λ v (st.σ (st.σ C.root).Th))
     {z y : Fin sp.n} {r m : Nat} {t : Time}
     {C T : AC.Blk sp.n (List (FG.Att sp.n))}
     (hz : z ∈ H (tr.time r)) (hrb : tr.time r ≤ horizon)
@@ -563,10 +588,10 @@ theorem selected_sign_of_report
     rw [hfg]
     exact Generic.selected_report_held_of_geometry G S (hrun.time_nonneg j)
       (htime.trans_le hkb) (fun q hq => hrun.time_mono hq.le) (htime ▸ hy) hrep
-  have hlock := Generic.selected_lock_free_or_entry_of_frame G hrun hcoh source
+  have hlock := Generic.selected_lock_free_or_entry_of_frame G hrun hattest hcoh source
     hr0 hrb hsle hz hfinal hjust hCs (by rw [hfg]; exact hCh)
     ((congrArg (·.Th) hshared).trans hTe) (congrArg (·.h) hshared) hTCs hkind
-  exact selected_sign_of_report_of_lock G S hrun hz hrb hrep hc htime hfg ht htb hm hy hT
+  exact selected_sign_of_report_of_lock G S hrun hattest hz hrb hrep hc htime hfg ht htb hm hy hT
     hTe hTC hCh hlock
 
 /-- A selected report supplies an exact historical row once the actual
@@ -577,6 +602,8 @@ theorem selected_row_of_report
     (hcoh : Coherent (tr.HonestBlocksAt H))
     (hrun : Consensus.Goldilocks.Growing.LocalRunWith
       law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted sp.n).create Λ v (st.σ (st.σ C.root).Th))
     {z y : Fin sp.n} {r m : Nat} {t : Time}
     {C T : AC.Blk sp.n (List (FG.Att sp.n))}
     (hz : z ∈ H (tr.time r)) (hrb : tr.time r ≤ horizon)
@@ -620,11 +647,11 @@ theorem selected_row_of_report
       (((tr.state y m).fg.σ T.root).previousHeightJustified →
         att.fin = some (((tr.state y m).fg.σ T.root).hj,
           ((tr.state y m).fg.σ T.root).J)) := by
-  obtain ⟨j, att, hs, hjr, hah, _⟩ := selected_sign_of_report G S hcoh hrun hz hrb hrep hc
+  obtain ⟨j, att, hs, hjr, hah, _⟩ := selected_sign_of_report G S hcoh hrun hattest hz hrb hrep hc
     htime hfg ht htb hm hy hT hTe hTC hCh hfinal (hjust _ htime.le) hkind
   obtain ⟨B, hb⟩ := hs
   obtain ⟨hBT, hpair⟩ := hsources j att ⟨B, hb⟩ hjr hah B hb
-  obtain ⟨hv, hroot, htimeout, hfin⟩ := selected_row_of_sign G S hcoh hrun
+  obtain ⟨hv, hroot, htimeout, hfin⟩ := selected_row_of_sign G S hcoh hrun hattest
     (hrun.antitone hjr hz) (hjr.trans hrb) hb ht htb hm hy hT hTe hah hBT hpair
     (hjust j hjr) (fun hp k hk a ha hah D hd => (hprev hp j hjr k hk a ha hah D hd).1)
     (fun hp k hk a ha hah D hd => (hprev hp j hjr k hk a ha hah D hd).2)

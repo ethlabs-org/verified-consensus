@@ -55,9 +55,11 @@ theorem full_frame_viable_witness_atWith
     {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {ini}
     {ownOrigin : Fin sp.n → Nat → (goldilocksNode sp).Blk → Prop}
     (facts : Generic.SelectedQuorumFacts K tr H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    {client : FG.ClientRule sp.n}
+    (crossing : Generic.SelectedCrossingFacts facts client.slash)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRunWith
       law labels proposer dg H tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     (hinput : ∀ v j src a, v ∈ H (tr.time j) →
       tr.CallAt v j (.fg (.attest src (some a))) →
       let σ := (tr.state v j).fg.σ ((tr.state v j).fg.σ src.root).Th
@@ -82,7 +84,7 @@ theorem full_frame_viable_witness_atWith
   obtain ⟨Q, hQ, hheight⟩ := hmax
   have hFQ := Generic.cache_F_anc_with facts crossing ht hi hy ht hi hy
     hhorizon hhorizon hbudget hbudget
-    (Generic.held_atts_safe_at_fromWith hrun.toLocalRun hinput ht hi hy ht hi hy le_rfl le_rfl)
+    (Generic.held_atts_safe_at_fromWith hrun.toLocalRun hattest hinput ht hi hy ht hi hy le_rfl le_rfl)
     hcoh hF hcarrier hQ
     (by omega)
   simp only [Node.frame_eq]

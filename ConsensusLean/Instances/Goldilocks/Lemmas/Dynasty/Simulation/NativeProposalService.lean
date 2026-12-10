@@ -462,7 +462,7 @@ theorem projectedTrace_later_heads_of_early_call
     {ι : Type} {K : QuorumFamily ι (Fintype.card V)}
     (facts : Generic.SelectedQuorumFacts K (projectedTrace S epochOf rho hn)
       (fun t => {y | rho.key y ∉ rho.faultyAt t}))
-    (crossing : Generic.SelectedCrossingFacts facts)
+    (crossing : Generic.SelectedCrossingFacts facts FG.slashable)
     {law : OnBlockLaw (S.params (pubOf E) hn).toParams (AC.Payload (Fintype.card V))}
     {labels : RunTrace.EventLabels (goldilocksNode (S.params (pubOf E) hn))} {ini}
     {ownOrigin : Fin (Fintype.card V) → Nat → Blk (S.params (pubOf E) hn) → Prop}

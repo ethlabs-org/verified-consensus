@@ -87,6 +87,8 @@ theorem selected_drain_le_of_admitted_reset
 theorem selected_signed_entry_of_geometry
     (G : HeldStoreGeometry horizon tr H)
     (hrun : Growing.LocalRunWith law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    {client : FG.ClientRule sp.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {v : Fin sp.n} {q : Nat} {C : AC.Blk sp.n (List (FG.Att sp.n))}
     {att : FG.Att sp.n} (hv : v ∈ H (tr.time q)) (hqb : tr.time q ≤ horizon)
     (hc : tr.CallAt v q (.fg (.attest C (some att))))
@@ -97,7 +99,8 @@ theorem selected_signed_entry_of_geometry
   obtain ⟨⟨B, hB, hBr, hBC, hBh, hBT⟩, _⟩ :=
     G.entry v q (tr.time q) (hrun.time_nonneg q) hqb
       (fun _ hk => hrun.time_mono hk.le) hv C hC
-  obtain ⟨hh, hT⟩ := Healing.Store.witnessedCreateAtt_eq (hrun.cutLaw v q _ hc hv).1
+  obtain ⟨-, -, hh, hT, -⟩ := client.create_some
+    ((hattest _ _ _ _).symm.trans (hrun.cutLaw v q _ hc hv).1)
   change att.h = ((tr.state v q).fg.σ ((tr.state v q).fg.σ C.root).Th).h at hh
   change att.T = ((tr.state v q).fg.σ ((tr.state v q).fg.σ C.root).Th).Th at hT
   rw [← hBr] at hh hT
@@ -122,6 +125,8 @@ theorem selected_report_held_of_geometry
 theorem selected_sign_from_report_of_geometry
     (G : HeldStoreGeometry horizon tr H) (S : SelectedSourceCalls tr H horizon)
     (hrun : Growing.LocalRunWith law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    {client : FG.ClientRule sp.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {v : Fin sp.n} {q : Nat} {C : AC.Blk sp.n (List (FG.Att sp.n))}
     {att : FG.Att sp.n} (hv : v ∈ H (tr.time q)) (hqb : tr.time q ≤ horizon)
     (hc : tr.CallAt v q (.fg (.attest C (some att)))) :
@@ -135,7 +140,7 @@ theorem selected_sign_from_report_of_geometry
   have hC := selected_report_held_of_geometry G S (hrun.time_nonneg i) hib
     (fun _ hk => hrun.time_mono hk.le) hvi hR
   obtain ⟨B, hB, hBr, hBC, hBh, hBT⟩ :=
-    selected_signed_entry_of_geometry G hrun hv hqb hc (hfg ▸ hC)
+    selected_signed_entry_of_geometry G hrun hattest hv hqb hc (hfg ▸ hC)
   rw [hfg] at hB hBC hBh hBT
   exact ⟨i, Nat.lt_succ_self i, hR, ht, B, hB, hBr, hBC, hBh, hBT⟩
 
@@ -144,6 +149,8 @@ theorem selected_observed_row_entry_of_geometry
     (G : HeldStoreGeometry horizon tr H) (S : SelectedSourceCalls tr H horizon)
     (hU : Coherent (tr.HonestBlocksAt H))
     (hrun : Growing.LocalRunWith law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    {client : FG.ClientRule sp.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {y : Fin sp.n} {i : Nat} {t d : Time}
     (ht : 0 ≤ t) (htd : t ≤ d) (hdb : d ≤ horizon)
     (hle : ∀ q < i, tr.time q ≤ t) (hy : y ∈ H t)
@@ -169,7 +176,7 @@ theorem selected_observed_row_entry_of_geometry
       (htime.trans_le (hqt.trans (htd.trans hdb))) (fun _ hk => hrun.time_mono hk.le)
       (htime ▸ hv) hR
   obtain ⟨X, hX, hXT, _, hXh, _⟩ :=
-    selected_signed_entry_of_geometry G hrun hv (hqt.trans (htd.trans hdb)) hc hheld
+    selected_signed_entry_of_geometry G hrun hattest hv (hqt.trans (htd.trans hdb)) hc hheld
   have hsub : (tr.state att.val q).fg.tree ⊆ tr.HonestBlocksAt H :=
     fun _ h => ⟨att.val, q, tr.time q, hq0, fun _ hk => hrun.time_mono hk.le, hv, h⟩
   have he : X = B := hU.1 (hsub hX) ⟨y, i, t, ht, hle, hy, hB⟩ (hXT.trans haT)
@@ -843,6 +850,8 @@ theorem selected_high_signed_entry_origin_of_geometry
     (G : HeldStoreGeometry horizon tr H) (S : SelectedSourceCalls tr H horizon)
     (hp : Compose.EventPairing labels)
     (hrun : Growing.LocalRunWith law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    {client : FG.ClientRule sp.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {acIni : Fin sp.n → AC.ACState sp.n}
     (hac : Growing.ACLocalRun (goldilocksNode sp) H (tr.HonestBlocksAt H) tr.projAC acIni)
     (hini : ∀ y, AC.VoteStart sp.genesisRoot (acIni y))
@@ -859,7 +868,7 @@ theorem selected_high_signed_entry_origin_of_geometry
   obtain ⟨C, hc⟩ := hs
   have hvd := hrun.antitone (le_max_right _ _) hv
   obtain ⟨r, hrd, hR, htime, E, hE, hEr, hEC, hEh, _⟩ :=
-    selected_sign_from_report_of_geometry G S hrun hvd hdb hc
+    selected_sign_from_report_of_geometry G S hrun hattest hvd hdb hc
   have hvr := hrun.antitone (hrun.time_mono hrd.le) hvd
   have hrb := (hrun.time_mono hrd.le).trans hdb
   have hpre : ∀ q < r, tr.time q ≤ tr.time r := fun _ hqr => hrun.time_mono hqr.le
@@ -897,6 +906,8 @@ theorem selected_high_signed_entry_origin_of_geometry
 theorem selected_raw_row_of_equal_parent
     (G : HeldStoreGeometry horizon tr H)
     (hrun : Growing.LocalRunWith law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    {client : FG.ClientRule sp.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     (hwf : ∀ v j att, v ∈ H (tr.time j) → tr.SignAt v j att → att.WellFormed)
     {v p : Fin sp.n} {i k : Nat} {t : Time}
     (ht : 0 ≤ t) (htb : t ≤ horizon) (hle : ∀ q < k, tr.time q ≤ t) (hp : p ∈ H t)
@@ -921,7 +932,8 @@ theorem selected_raw_row_of_equal_parent
   rcases hrow with ⟨j, att, hvj, hs, hji, hah, haT⟩ | hhigh
   · obtain ⟨C, hc⟩ := hs
     refine ⟨att, j, ⟨C, hc⟩, hwf v j att hvj ⟨C, hc⟩,
-      (FG.Record.witnessedCreateAtt_some (hrun.cutLaw v j _ hc hvj).1).1, ?_, ?_, hji⟩
+      (client.create_some ((hattest _ _ _ _).symm.trans (hrun.cutLaw v j _ hc hvj).1)).1, ?_, ?_,
+      hji⟩
     · rw [hah, hBs, heq]
     · rw [haT, hBs]
       exact ((G.height p k t ht htb hle hp B P hBP).2 heq.symm).symm
@@ -934,6 +946,7 @@ theorem selected_raw_row_of_equal_parent
 theorem selected_raw_row_of_attest_equal_parent
     (G : HeldStoreGeometry horizon tr H)
     (hrun : Growing.LocalRunWith law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = (FG.ClientRule.targeted sp.n).create Λ v (st.σ (st.σ C.root).Th))
     (hcoh : Coherent (tr.HonestBlocksAt H))
     (hsource : ∀ y k C att, y ∈ H (tr.time k) → tr.time k ≤ horizon →
       tr.CallAt y k (.fg (.attest C (some att))) → C ∈ (tr.state y k).fg.tree)
@@ -943,7 +956,7 @@ theorem selected_raw_row_of_attest_equal_parent
       let σ := (tr.state v j).fg.σ ((tr.state v j).fg.σ src.root).Th
       1 ≤ σ.h ∧ σ.hj < σ.h ∧ ∀ p ∈ σ.pending, p.1 < σ.h)
     {ι : Type} {K : QuorumFamily ι sp.n}
-    (facts : SelectedQuorumFacts K tr H) (crossing : SelectedCrossingFacts facts)
+    (facts : SelectedQuorumFacts K tr H) (crossing : SelectedCrossingFacts facts (FG.ClientRule.targeted sp.n).slash)
     {c T d : Time} {hfront : Nat}
     (hna : ∀ v j att, v ∈ H (max c (tr.time j)) → tr.SignAt v j att →
       tr.time j < T → att.h ≤ hfront)
@@ -967,9 +980,9 @@ theorem selected_raw_row_of_attest_equal_parent
     ∃ att j, tr.SignAt v j att ∧ att.WellFormed ∧ att.val = v ∧
       att.h = ((tr.state p k).fg.σ P.root).h ∧
       att.T = ((tr.state p k).fg.σ P.root).Th ∧ tr.time j ≤ tr.time i := by
-  obtain ⟨hB, _, hrow⟩ := selected_row_or_high_of_attest_safe G hrun hcoh hsource hwf
+  obtain ⟨hB, _, hrow⟩ := selected_row_or_high_of_attest_safe G hrun hattest hcoh hsource hwf
     hinput facts crossing hna hvc hib hid hih hbudget hc hiT hC hBC hkind
-  exact selected_raw_row_of_equal_parent G hrun hwf ht htb hle hp
+  exact selected_raw_row_of_equal_parent G hrun hattest hwf ht htb hle hp
     (hrun.antitone (le_max_right _ _) hvc) hib hB hBk hCk hCP hBP heq hrow hC
 
 end Consensus.Goldilocks.Generic

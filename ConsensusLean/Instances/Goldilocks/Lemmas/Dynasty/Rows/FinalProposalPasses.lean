@@ -100,7 +100,7 @@ theorem final_entry_compatible_before (Q : HealthyQueryAt S A V cfg cap) {a : Ti
         (max (Healing.cutZ Q.params.toParams Q.gst) t) :=
       fun hf => hav (Q.run.2.faultyAt_mono (max_le (hzd.trans hbh) (htb.trans hbh)) hf)
     obtain ⟨_, _, _, _, d, hdk, _, _, _, r', hr'd, l', O', ho', hEO'⟩ :=
-      Generic.selected_left_entry_origin_of_rows_geometry Gall srcAll pairing hrun hU
+      Generic.selected_left_entry_origin_of_rows_geometry Gall srcAll pairing hrun (OnBlockLaw.dynasty_client _ _) hU
         hac.localRun hac.vstart ht (htb.trans hbh) hle hy hz0 (hzd.trans hbh) hsnap hqt
         hE hET hEh ⟨X, hX, att, ha, havz, hah, haT⟩
     exact Compose.Growing.compatible_of_anc_left hU hEO' (hO1 _ _ _ _ ho' (hr'd.trans hdk))

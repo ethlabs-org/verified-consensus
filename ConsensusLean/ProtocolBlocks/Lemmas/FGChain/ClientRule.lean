@@ -67,6 +67,8 @@ structure ClientRule (n : Nat) where
   create : Record → Fin n → ChainState n → Option (Att n × Record)
   /-- The slashing relation the client avoids. -/
   slash : Att n → Att n → Prop
+  /-- A slashable pair has one signer. -/
+  slash_val : ∀ a b, slash a b → a.val = b.val
   create_some : ∀ {Λ Λ' : Record} {v : Fin n} {σe : ChainState n} {a : Att n},
     create Λ v σe = some (a, Λ') →
       a.val = v ∧ Λ' = Λ.recordAtt a ∧ a.h = σe.h ∧ a.T = σe.Th ∧ a.fin = Λ.finalityPair σe
@@ -77,18 +79,20 @@ structure ClientRule (n : Nat) where
       ∀ b ∈ (Record.runWith create v Record.empty ins).2, ¬ slash a b
 
 /-- Today's targeted client. -/
-def ClientRule.targeted (n : Nat) : ClientRule n where
+abbrev ClientRule.targeted (n : Nat) : ClientRule n where
   create := Record.createAtt
   slash := slashable
+  slash_val _ _ h := h.1
   create_some h := let ⟨h1, h2, h3, h4, h5, _⟩ := Record.createAtt_some h; ⟨h1, h2, h3, h4, h5⟩
   safe v ins hin := by
     rw [Record.runWith_createAtt]
     exact targeted_client_safety v ins hin
 
 /-- The witnessed timeout's client. -/
-def ClientRule.witnessed (n : Nat) : ClientRule n where
+abbrev ClientRule.witnessed (n : Nat) : ClientRule n where
   create := Record.witnessedCreateAtt
   slash := witnessedSlashable
+  slash_val _ _ h := h.1
   create_some h :=
     let ⟨h1, h2, h3, h4, h5, _⟩ := Record.witnessedCreateAtt_some h; ⟨h1, h2, h3, h4, h5⟩
   safe v ins hin := by

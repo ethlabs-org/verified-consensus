@@ -65,9 +65,11 @@ theorem F_anc_proposal_head_atWith
     {labels : RunTrace.EventLabels (goldilocksNode sp)}
     {ownOrigin : Fin sp.n → Nat → (goldilocksNode sp).Blk → Prop}
     (facts : Generic.SelectedQuorumFacts K tr H)
-    (crossing : Generic.SelectedCrossingFacts facts)
+    {client : FG.ClientRule sp.n}
+    (crossing : Generic.SelectedCrossingFacts facts client.slash)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRunWith
       law labels proposer dg H tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {acini : Fin sp.n → AC.ACState sp.n}
     (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acini)
     (hinput : ∀ v j src a, v ∈ H (tr.time j) →
@@ -117,7 +119,7 @@ theorem F_anc_proposal_head_atWith
     (fun k hk => hrun.time_mono hk.le) hz).2.2.2.2
   have hheight := fun B C hBC => (geometry.height z c (tr.time c)
     (hrun.time_nonneg c) hchi (fun k hk => hrun.time_mono hk.le) hz B C hBC).1
-  exact hframe.finalized_below_descendant_atWith facts crossing hrun hinput hcoh hy hz
+  exact hframe.finalized_below_descendant_atWith facts crossing hrun hattest hinput hcoh hy hz
     (fun horizon hh => hihi.trans (hhorizon horizon hh))
     (fun horizon hh => hchi.trans (hhorizon horizon hh))
     (fun cfg S root k hcount => facts.live_mono cfg hi _

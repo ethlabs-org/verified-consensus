@@ -29,7 +29,7 @@ theorem selectedCrossingFacts
     (counted : ∀ y i t ht hi hy, ∀ B ∈ (tr.state y i).fg.tree, ∀ cfg j root Q,
       SelectedCountedQuorum E
         (((exec y i t ht hi hy).chains B.root).map (exec y i t ht hi hy).embed) cfg j root Q →
-        facts.Counted y i cfg Q root j) : Generic.SelectedCrossingFacts facts := {
+        facts.Counted y i cfg Q root j) : Generic.SelectedCrossingFacts facts rule.slash := {
   finalized := by
     intro y i t z k u ht hi hy hu hk hz X F W hX hFr hW hlt hoff
     obtain ⟨R, cfg, cfg', Q, Q', hc, hc', hw⟩ :=

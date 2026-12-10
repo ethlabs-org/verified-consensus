@@ -29,9 +29,11 @@ theorem selected_facts {sp : ACParams} {ι : Type} {K : QuorumFamily ι sp.n}
     (quorum : Generic.SelectedQuorumFacts K tr H)
     (budget : ∀ y i t d cfg Q root j,
       0 ≤ t → (∀ k < i, tr.time k ≤ t) → y ∈ H t → t ≤ d → d ≤ b →
-      quorum.Counted y i cfg Q root j → quorum.CacheBudget cfg d) :
+      quorum.Counted y i cfg Q root j → quorum.CacheBudget cfg d)
+    (attest : ∃ client : FG.ClientRule sp.n, ∀ st Λ v C,
+      law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th)) :
     Facts law labels b proposer dg H tr ini := by
-  refine ⟨run, pairing, calendar, eventLaws, acRun, coherent, store, sources, ?_⟩
+  refine ⟨run, pairing, calendar, eventLaws, acRun, coherent, store, sources, ?_, attest⟩
   intro y i t d ht hi hy htd hdb X hX
   rcases quorum.cache_quorum y i t ht hi hy X hX with hg | ⟨cfg, Q, j, hc, hv⟩
   · exact Or.inl hg

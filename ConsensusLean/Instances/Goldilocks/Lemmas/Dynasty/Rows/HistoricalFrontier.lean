@@ -107,7 +107,7 @@ private theorem historicalFacts_mono {sp : AC.ACParams}
     SleepyKernel.HistoricalFacts law labels b' proposer dg H tr ini :=
   ⟨facts.run, facts.pairing, facts.calendar, facts.eventLaws, facts.acRun, facts.coherent,
     heldStoreGeometry_mono facts.store h, facts.sources,
-    fun y i t ht htb => facts.cacheSigned y i t ht (htb.trans h)⟩
+    fun y i t ht htb => facts.cacheSigned y i t ht (htb.trans h), facts.attest⟩
 
 section Native
 

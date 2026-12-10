@@ -48,7 +48,8 @@ theorem held_provenance_prefix (facts : Facts law labels b proposer dg H tr ini)
     Trace.upTo_state tr y (fun q hq => hi q (hq.trans_le hk))
   have times (k : Nat) (hk : k ≤ i) : ∀ q < k, tr.time q ≤ t :=
     fun q hq => hi q (hq.trans_le hk)
-  have h := SourceProvenance.provenance_at (facts.run.upTo ht)
+  obtain ⟨client, hattest⟩ := facts.attest
+  have h := SourceProvenance.provenance_at (facts.run.upTo ht) hattest
     (facts.coherent.mono (RunTrace.honestBlocks_upTo_subset facts.run.time_mono ht))
     (facts.sources t ht) (bound := i)
     (fun y hy k hk => by

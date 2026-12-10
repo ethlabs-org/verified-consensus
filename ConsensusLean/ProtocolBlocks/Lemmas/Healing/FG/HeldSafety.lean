@@ -37,7 +37,7 @@ theorem FGStoreExecution.J_eq_or_budget_failure {ι : Type} {K : QuorumFamily ι
     (hg₁ : P.genesisBlock acp₀ ∈ st₁.tree) (hg₂ : P.genesisBlock acp₀ ∈ st₂.tree)
     (F : Finset (Fin P.n))
     (hsafe : ∀ a b, (∃ Y ∈ st₁.tree, a ∈ Y.fgPayload) →
-      (∃ Y ∈ st₂.tree, b ∈ Y.fgPayload) → a.val ∉ F → ¬ FG.witnessedSlashable a b)
+      (∃ Y ∈ st₂.tree, b ∈ Y.fgPayload) → a.val ∉ F → ¬ rule.slash a b)
     {B B' : NodeBlock P ACP} (hB : B ∈ st₁.tree) (hB' : B' ∈ st₂.tree)
     (he : (st₁.σ B.root).hj = (st₂.σ B'.root).hj) :
     (st₁.σ B.root).J = (st₂.σ B'.root).J ∨
@@ -69,7 +69,7 @@ theorem FGStoreExecution.finalized_anc_or_budget_failure {ι : Type}
     {U : Set (NodeBlock P ACP)} (hU : Coherent U)
     (hsub₁ : st₁.tree ⊆ U) (hsub₂ : st₂.tree ⊆ U) (F : Finset (Fin P.n))
     (hsafe : ∀ a b, (∃ Y ∈ st₁.tree, a ∈ Y.fgPayload) →
-      (∃ Y ∈ st₂.tree, b ∈ Y.fgPayload) → a.val ∉ F → ¬ FG.witnessedSlashable a b)
+      (∃ Y ∈ st₂.tree, b ∈ Y.fgPayload) → a.val ∉ F → ¬ rule.slash a b)
     {X Z W : NodeBlock P ACP} (hX : X ∈ st₁.tree) (hZ : Z ∈ st₁.tree)
     (hZr : Z.root = (st₁.σ X.root).F) (hW : W ∈ st₂.tree)
     (hlt : (st₁.σ X.root).hF < (st₂.σ W.root).h) :
@@ -98,7 +98,7 @@ one height with different `J` meet in `2q − n` validators with E2 pairs, one o
 theorem J_eq_of_hj_eq_of_safe {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable acp₀)
     (hR₂ : st₂.Reachable acp₀) {V : Set (Fin P.n)} (hV : Vᶜ.ncard < 2 * P.fg.q - P.n)
     -- Safety: attestations on held blocks of `st₁` and `st₂` with a signer in `V` are not
-    -- witnessedSlashable.
+    -- slashable under the witnessed rule.
     (hsafe : ∀ a b, (∃ Y ∈ st₁.tree, a ∈ Y.fgPayload) → (∃ Y ∈ st₂.tree, b ∈ Y.fgPayload) →
       a.val ∈ V → ¬ FG.witnessedSlashable a b)
     {B B' : NodeBlock P ACP} (hB : B ∈ st₁.tree) (hB' : B' ∈ st₂.tree)
@@ -119,7 +119,7 @@ theorem finalized_anc_of_safe {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachab
     (hsub₁ : st₁.tree ⊆ U) (hsub₂ : st₂.tree ⊆ U) {V : Set (Fin P.n)}
     (hV : Vᶜ.ncard < 2 * P.fg.q - P.n)
     -- Safety: attestations on held blocks of `st₁` and `st₂` with a signer in `V` are not
-    -- witnessedSlashable.
+    -- slashable under the witnessed rule.
     (hsafe : ∀ a b, (∃ Y ∈ st₁.tree, a ∈ Y.fgPayload) → (∃ Y ∈ st₂.tree, b ∈ Y.fgPayload) →
       a.val ∈ V → ¬ FG.witnessedSlashable a b)
     {X F W : NodeBlock P ACP} (hX : X ∈ st₁.tree) (hF : F ∈ st₁.tree)
@@ -139,7 +139,7 @@ theorem F_anc_of_hmax_le_of_safe {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reac
     (hsub₁ : st₁.tree ⊆ U) (hsub₂ : st₂.tree ⊆ U) {V : Set (Fin P.n)}
     (hV : Vᶜ.ncard < 2 * P.fg.q - P.n)
     -- Safety: attestations on held blocks of `st₁` and `st₂` with a signer in `V` are not
-    -- witnessedSlashable.
+    -- slashable under the witnessed rule.
     (hsafe : ∀ a b, (∃ Y ∈ st₁.tree, a ∈ Y.fgPayload) → (∃ Y ∈ st₂.tree, b ∈ Y.fgPayload) →
       a.val ∈ V → ¬ FG.witnessedSlashable a b)
     {B : NodeBlock P ACP} (hB : B ∈ st₂.tree) (hle : st₁.hmax ≤ (st₂.σ B.root).h) :
@@ -189,7 +189,7 @@ theorem held_atts_safeWith {law : OnBlockLaw P ACP}
   exact FG.client_safety P.fg a.val inputs hin a (hrun k (by omega) a hka) b
     (hrun l (by omega) b hlb) hab
 
-/-- **Honest held attestations are not witnessedSlashable.** The stock execution supplies its serialized
+/-- **Honest held attestations are not slashable under the witnessed rule.** The stock execution supplies its serialized
 client history; the structural provenance argument is shared with other block laws. -/
 theorem held_atts_safe (hr : FGLocalRun acp₀ H U tr) {y z : Fin P.n} (hy : y ∈ H) (hz : z ∈ H)
     (i j : Nat) (a b : FG.Att P.n) (ha : ∃ Y ∈ (tr.store y i).tree, a ∈ Y.fgPayload)

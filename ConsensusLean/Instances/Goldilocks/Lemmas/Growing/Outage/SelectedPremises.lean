@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HeldStoreGeometr
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SelectedEventLaws
 public import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Handlers
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.GrowingPremises
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientRule
 
 public section
 
@@ -100,6 +101,21 @@ structure OutageLockPremisesWith (law : OnBlockLaw sp.toParams (Payload sp.n))
       ∃ E ∈ st.tree, st.Anc E W ∧ (st.σ E.root).h = j ∧ (st.σ E.root).Th = E.root ∧
         ∃ X ∈ st.tree, ∃ a ∈ X.fgPayload, a.T = E.root ∧
           ∃ k < i, tr.SignAt a.val k a ∧ a.val ∈ H (tr.time k)
+  /-- The signing arm is a client rule's `create_attestation` at the source's entry state. -/
+  attest : ∃ client : FG.ClientRule sp.n, ∀ st Λ v C,
+    law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th)
+
+/-- A signed attestation targets the entry of its source's entry state. -/
+theorem OutageLockPremisesWith.attest_T {law : OnBlockLaw sp.toParams (Payload sp.n)}
+    {labels : RunTrace.EventLabels (goldilocksNode sp)} {horizon : Time}
+    {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)} {proposer : Nat → Fin sp.n}
+    {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {ini : Fin sp.n → (goldilocksNode sp).State}
+    (D : OutageLockPremisesWith law labels horizon tr H proposer dg ini)
+    {st : Store sp.toParams (Payload sp.n)} {Λ Λ' : FG.Record} {v : Fin sp.n}
+    {C : NodeBlock sp.toParams (Payload sp.n)} {a : FG.Att sp.n}
+    (h : law.attest st Λ v C = some (a, Λ')) : a.T = (st.σ (st.σ C.root).Th).Th := by
+  obtain ⟨client, hattest⟩ := D.attest
+  exact (client.create_some ((hattest _ _ _ _).symm.trans h)).2.2.2.1
 
 end Consensus.Goldilocks.Compose.Growing
 

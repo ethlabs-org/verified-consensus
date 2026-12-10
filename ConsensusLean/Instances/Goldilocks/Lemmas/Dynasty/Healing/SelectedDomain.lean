@@ -444,7 +444,7 @@ theorem native_result_prefix_votes_of_reset
   have src := Simulation.projectedTrace_sourceCalls S epochOf run.2 hn
     (fun t => {y | run.2.key y ∉ run.2.faultyAt t}) run.2.horizon
   obtain ⟨x, r, m, O, ho, hrb, hrt, hm⟩ :=
-    Generic.selected_reset_seed_margin_of_geometry G src pairing hrun hac.localRun hac.vstart
+    Generic.selected_reset_seed_margin_of_geometry G src pairing hrun (OnBlockLaw.dynasty_client _ _) hac.localRun hac.vstart
       hz0 hzb hsnap reset hab (fun D hD => hab.trans (hq D hD)) hmargin
   exact native_result_prefix_votes_of_seed_margin S epochOf run hn hv hcol hb hobs g
     law labels proposer dg ini ownOrigin hrun pairing events calendar cm βK hac hK

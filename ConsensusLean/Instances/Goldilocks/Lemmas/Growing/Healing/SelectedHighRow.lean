@@ -210,6 +210,8 @@ theorem selected_high_row_member_of_geometry
     (pairing : EventPairing labels)
     (hrun : Goldilocks.Growing.LocalRunWith law labels proposer dg H
       (fun v => v.val) tr ini ownOrigin)
+    {client : FG.ClientRule sp.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {acIni : Fin sp.n → AC.ACState sp.n}
     (hac : Goldilocks.Growing.ACLocalRun (goldilocksNode sp) H
       (tr.HonestBlocksAt H) tr.projAC acIni)
@@ -266,7 +268,7 @@ theorem selected_high_row_member_of_geometry
       (fun q => tr.time q ≤ T) ?_ ?_ ?_ ?_ b.val k b hv hkd hs hh
     · intro v k b hv hkd hs hh hp
       obtain ⟨q, hqk, l, O, ho, D, hD, hDr, hDO, _⟩ :=
-        Generic.selected_high_signed_entry_origin_of_geometry G S pairing hrun hac hini
+        Generic.selected_high_signed_entry_origin_of_geometry G S pairing hrun hattest hac hini
           hz0 (hzd.trans hdb) hsnap (hrun.antitone (max_le hzd hkd) hv)
           hs (hkd.trans hdb) hh (hpre k hp)
       have hqb := (hrun.time_mono hqk.le).trans (hkd.trans hdb)
@@ -282,7 +284,7 @@ theorem selected_high_row_member_of_geometry
           exact Generic.selected_report_held_of_geometry G S (hrun.time_nonneg p)
             (ht.trans_le (hkd.trans hdb)) (fun _ h => hrun.time_mono h.le) (ht ▸ hvk) hR
         obtain ⟨E, hE, hEr, _, _, hET⟩ := Generic.selected_signed_entry_of_geometry
-          G hrun hvk (hkd.trans hdb) hc hsrc
+          G hrun hattest hvk (hkd.trans hdb) hc hsrc
         have hDk := G.tree_mono v k (tr.time k) (hrun.time_nonneg k) (hkd.trans hdb)
           (fun _ h => hrun.time_mono h.le) hvk q hqk.le hD
         have he : E = D := hU.1
@@ -303,8 +305,8 @@ theorem selected_high_row_member_of_geometry
         G S hrun hac hini (hrun.antitone hkd hv) (hkd.trans hdb) hc
           (hdrain.trans (not_le.mp hp).le)
       all_goals
-        obtain ⟨_, hT⟩ := Healing.Store.witnessedCreateAtt_eq (hrun.cutLaw v k _ hc
-          (hrun.antitone hkd hv)).1
+        obtain ⟨-, -, -, hT, -⟩ := client.create_some ((hattest _ _ _ _).symm.trans
+          (hrun.cutLaw v k _ hc (hrun.antitone hkd hv)).1)
         obtain ⟨⟨E, _, hEr, _, _, hET⟩, _⟩ := G.entry v k (tr.time k)
           (hrun.time_nonneg k) (hkd.trans hdb) (fun _ h => hrun.time_mono h.le)
           (hrun.antitone hkd hv) src hsrc
@@ -319,12 +321,12 @@ theorem selected_high_row_member_of_geometry
       obtain ⟨Z, hZ, row, hrow, hrv, hrT⟩ := hcache v j hjd hv (hDF ▸ hng)
       have hF := (G.cache v j d hd hdb hjd hv).1
       obtain ⟨q, hqj, hsign, _, hFq, hrowh, hheight⟩ :=
-        Generic.selected_observed_row_entry_of_geometry G S hU hrun hd le_rfl hdb hjd hv
+        Generic.selected_observed_row_entry_of_geometry G S hU hrun hattest hd le_rfl hdb hjd hv
           hF hZ hrow hrT hrv
       obtain ⟨src, hc⟩ := hs
       have hvk := hrun.antitone hkd hv
       obtain ⟨E, hE, hEr, _, hEh, _⟩ := Generic.selected_signed_entry_of_geometry
-        G hrun hvk (hkd.trans hdb) hc (by
+        G hrun hattest hvk (hkd.trans hdb) hc (by
           obtain ⟨p, _, hR, ht, hfg⟩ := S.source v k src b hvk (hkd.trans hdb) hc
           rw [hfg]
           exact Generic.selected_report_held_of_geometry G S (hrun.time_nonneg p)

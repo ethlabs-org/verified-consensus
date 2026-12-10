@@ -27,6 +27,7 @@ private theorem projectedTrace_signAt_val {y : Fin (Fintype.card V)} {k : Nat}
   have hl := nativeFGTrace_exec S epochOf rho hn hf.2
   rw [hf.1] at hl
   change _ ∧ _ at hl
+  simp only [OnBlockLaw.dynasty_attest] at hl
   cases he : ((nativeFGTrace S epochOf rho hn).state y k).1.attest
       ((nativeFGTrace S epochOf rho hn).state y k).2 y B with
   | none => simp only [he] at hl; cases hl.2.1

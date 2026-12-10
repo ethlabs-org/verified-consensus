@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Dynasty.Store
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Trace
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientRule
 
 public section
 
@@ -129,6 +130,14 @@ theorem OnBlockLaw.dynasty_refuse {P : Params} {ACP : Type} {R : Dynasty.Registr
     (h : Dynasty.Store.onBlock encode st B = none) :
     (OnBlockLaw.dynasty R encode).refuse st.toStore B st.toStore := by
   exact ⟨⟨st, rfl, h⟩, rfl⟩
+
+/-- The dynasty law signs with today's targeted client at the source's entry state. -/
+theorem OnBlockLaw.dynasty_client {P : Params} {ACP : Type} (R : Dynasty.Registry P.n)
+    (encode : ACP → Nat) : ∀ st Λ v C, (OnBlockLaw.dynasty R encode).attest st Λ v C =
+      (FG.ClientRule.targeted P.n).create Λ v (st.σ (st.σ C.root).Th) := by
+  intro st Λ v C
+  rw [FG.ClientRule.targeted_create]
+  rfl
 
 end Consensus.Goldilocks
 

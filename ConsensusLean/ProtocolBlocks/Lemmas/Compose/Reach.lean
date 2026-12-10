@@ -148,8 +148,24 @@ private theorem reachableAt_mono {U U' : Set A.Blk} (hUU : U ⊆ U') {s : A.Stat
   | init Φ hi hin => exact .init Φ hi ⟨hin.1, hin.2.trans hUU⟩
   | step c _ ht hok ih => exact .step c ih ht ⟨⟨hok.1.1, hok.1.2.trans hUU⟩, hok.2⟩
 
-/-- `create_attestation` at an entry state with the chain invariants (`1 ≤ h`, `h_j < h`, the
-pending pairs below `h`) signs a well-formed attestation. -/
+/-- Today's targeted `create_attestation` at an entry state with the chain invariants (`1 ≤ h`,
+`h_j < h`, the pending pairs below `h`) signs a well-formed attestation. -/
+theorem createAtt_wellFormed {Λ Λ' : FG.Record} {v : Fin P.n} {σe : FG.ChainState P.n}
+    {a : FG.Att P.n} (h1 : 1 ≤ σe.h) (h2 : σe.hj < σe.h) (h3 : ∀ p ∈ σe.pending, p.1 < σe.h)
+    (h : Λ.createAtt v σe = some (a, Λ')) : a.WellFormed := by
+  obtain ⟨-, -, hh, -, hf, -⟩ := FG.Record.createAtt_some h
+  refine ⟨hh ▸ h1, fun p hp => ?_⟩
+  rw [hh]
+  have hp' := hf.symm.trans (Option.mem_toList.1 hp)
+  unfold FG.Record.finalityPair at hp'
+  split_ifs at hp'
+  · cases hp'; exact h2
+  · rcases FG.Record.foldl_newest_mem_or_initial hp' with h | h
+    · cases h
+    · exact h3 p (List.mem_filter.1 h).1
+
+/-- The witnessed `create_attestation` at an entry state with the chain invariants (`1 ≤ h`,
+`h_j < h`, the pending pairs below `h`) signs a well-formed attestation. -/
 theorem witnessedCreateAtt_wellFormed {Λ Λ' : FG.Record} {v : Fin P.n} {σe : FG.ChainState P.n}
     {a : FG.Att P.n} (h1 : 1 ≤ σe.h) (h2 : σe.hj < σe.h) (h3 : ∀ p ∈ σe.pending, p.1 < σe.h)
     (h : Λ.witnessedCreateAtt v σe = some (a, Λ')) : a.WellFormed := by

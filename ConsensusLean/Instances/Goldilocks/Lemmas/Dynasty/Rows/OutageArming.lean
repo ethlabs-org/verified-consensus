@@ -214,6 +214,7 @@ noncomputable def native_outageLockPremises
     facts.store facts.sources facts.cacheSigned
     (fun y i t h0 _ h2 h3 =>
       native_outage_crossing S epochOf run hn hv hcol ahead hahead hb y i t h0 h2 h3)
+    facts.attest
     (native_outage_sleepyService S epochOf run.2 hn hv hcol hnet.1)
     (by rw [min_eq_left hsh] at hpre; exact hpre)
     (native_postStopService S epochOf run.2 hn hv hcol hnet.2)

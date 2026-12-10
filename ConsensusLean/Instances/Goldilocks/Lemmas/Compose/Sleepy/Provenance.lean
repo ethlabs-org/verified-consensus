@@ -224,7 +224,8 @@ private theorem provenance_at {ini} (hrun : GoldilocksRun proposer dg H tr ini)
     (∀ y ∈ H, ∀ ℓ C, AC.ToFGAt tr.projAC y i ℓ C → Before (tr := tr) (H := H) i C) ∧
     (∀ x ∈ H, ∀ a, tr.SignAt x i a →
       ∃ E ∈ tr.HonestBlocks H, E.root = a.T ∧ Before (tr := tr) (H := H) i E) := by
-  have h := SourceProvenance.provenance_at hrun (honest_coherent hrun hnc)
+  have h := SourceProvenance.provenance_at hrun (client := FG.ClientRule.witnessed sp.n)
+    (fun _ _ _ _ => by rw [FG.ClientRule.witnessed_create]; rfl) (honest_coherent hrun hnc)
     (stock_attestSources hrun.toLocalRun) (bound := i)
     (fun y hy k _ => Store.frame_realization _ _ _ _ (fg_reachable hrun.toLocalRun hy k))
     (fun y hy => (Store.accepted_tree _ _ _ _ (fg_reachable hrun.toLocalRun hy 0)).2.2.1)

@@ -53,6 +53,8 @@ theorem native_sleepy_facts {V : Type} [Fintype V] [DecidableEq V]
     (Simulation.projectedTrace_honest_blocks_coherent S policy run.2 hn hv hcol)
     (heldStoreGeometry S policy run.2 hn run.2.horizon hv hcol)
     (quorum := selectedQuorumFacts S epochOf run hn hv hcol hobs)
+    (attest := ⟨FG.ClientRule.targeted _, fun _ _ _ _ => by
+      rw [OnBlockLaw.dynasty_attest, FG.ClientRule.targeted_create]; rfl⟩)
   · intro d _
     exact (Simulation.nativeTrace_attestSources S policy run.2 hn tr
       (projectedTrace_time S policy run.2 hn)

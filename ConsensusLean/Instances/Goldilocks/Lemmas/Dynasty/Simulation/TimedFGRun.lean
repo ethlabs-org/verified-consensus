@@ -53,18 +53,19 @@ theorem cutPost_stepWith (self : Fin sp.n) (t : Time)
       exact ⟨congrArg Prod.fst hf, hac, congrArg Prod.snd hf⟩
     | attest B signed =>
       obtain ⟨hstore, hsign⟩ := hf
+      simp only [OnBlockLaw.dynasty_attest] at hsign ⊢
       cases he : st.fg.toStore.attest st.record self B with
       | none =>
         rw [he] at hsign
         rcases hsign with ⟨rfl, _⟩
-        exact ⟨he, by rw [Node.cutPost_attest_none]⟩
+        exact ⟨by rw [OnBlockLaw.dynasty_attest]; exact he, by rw [Node.cutPost_attest_none]⟩
       | some ar =>
         rcases ar with ⟨a, record⟩
         rw [he] at hsign
         rcases hsign with ⟨rfl, hrec⟩
         refine ⟨?_, hstore, hac⟩
         rw [Node.cutPost_attest_some]
-        simp only [he, Option.map_some, Option.getD_some]
+        simp only [OnBlockLaw.dynasty_attest, he, Option.map_some, Option.getD_some]
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)

@@ -63,7 +63,8 @@ noncomputable def goldilocksRunMap (hv : rho.ExecutionValid) :
   proposal_role B := ⟨.proposer B.slot, _, rfl, rfl⟩
   attObject := attObj
   att_signer _ := rfl
-  att_conflict a b hab := (conflictsIff_iff.mp conflicts_iff S.vote _ _ _).mpr ⟨a, b, rfl, rfl, hab⟩
+  att_conflict a b hab :=
+    (witnessedConflictsIff_iff.mp witnessedConflicts_iff S.vote _ _ _).mpr ⟨a, b, rfl, rfl, hab⟩
   tip := outTip _
   chain st B := blocksTo st.fg.blocks (B.slot + 1) B
   clock s := (s hn).now

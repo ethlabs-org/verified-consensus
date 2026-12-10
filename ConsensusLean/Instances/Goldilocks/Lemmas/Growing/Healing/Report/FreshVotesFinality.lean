@@ -114,9 +114,11 @@ variable {ι : Type} {K : QuorumFamily ι sp.n}
   {ownOrigin : Fin sp.n → Nat → (goldilocksNode sp).Blk → Prop}
   {acini : Fin sp.n → AC.ACState sp.n}
   (facts : Generic.SelectedQuorumFacts K tr H)
-  (crossing : Generic.SelectedCrossingFacts facts)
+    {client : FG.ClientRule sp.n}
+  (crossing : Generic.SelectedCrossingFacts facts client.slash)
   (hrun : Consensus.Goldilocks.Growing.GoldilocksRunWith
     law labels proposer dg H tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
   (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acini)
   (hinput : ∀ v j src a, v ∈ H (tr.time j) →
     tr.CallAt v j (.fg (.attest src (some a))) →
@@ -176,7 +178,7 @@ theorem finalized_anc_head_at_cast_atWith
     have hQt : Q ∈ (tr.state y i).fg.tree := by
       rw [hcallFrame, Node.frame_eq, Store.toFrame_viableHeads] at hQ
       exact hQ.1
-    have hFQ := hframe.finalized_below_descendant_atWith facts crossing hrun hinput
+    have hFQ := hframe.finalized_below_descendant_atWith facts crossing hrun hattest hinput
       hac.localRun.coherent hz hy hch hih hb₁ hb₂ hclo hchi hF hFJ hj hcarrier hroot hheight
       (fun _ => rfl) hwit hQt .refl
     have hFt := AC.frame_mem_of_between sp hac.localRun.coherent hPhi.1 hPhi.2

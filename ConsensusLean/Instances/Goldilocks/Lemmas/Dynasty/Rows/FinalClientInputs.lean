@@ -130,6 +130,8 @@ theorem final_held_rows_safe (Q : HealthyQueryAt S A V cfg cap) :
     ∀ (law) (labels) (proposer) (dg) (ini) (ownOrigin)
     (_ : Growing.LocalRunWith law labels proposer dg H
       (fun v : AC.Vote (Fintype.card V) => v.val) Q.trace ini ownOrigin)
+    (_ : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (y z : Fin (Fintype.card V)) (i k : Nat)
     (_ : y ∈ H (Q.trace.time i)) (_ : z ∈ H (Q.trace.time k))
     (_ : Q.trace.time i ≤ Q.deadline) (_ : Q.trace.time k ≤ Q.deadline)
@@ -137,8 +139,9 @@ theorem final_held_rows_safe (Q : HealthyQueryAt S A V cfg cap) :
     (_ : ∃ Y ∈ (Q.trace.state y i).fg.tree, a ∈ Y.fgPayload)
     (_ : ∃ Y ∈ (Q.trace.state z k).fg.tree, c ∈ Y.fgPayload)
     (_ : a.val ∈ H Q.deadline), ¬ FG.slashable a c := by
-  intro H law labels proposer dg ini ownOrigin hrun y z i k hy hz hib hkb a c ha hc hav
-  apply Generic.held_atts_safe_at_with hrun
+  intro H law labels proposer dg ini ownOrigin hrun hattest y z i k hy hz hib hkb a c ha hc hav
+  rw [← FG.ClientRule.targeted_slash]
+  apply Generic.held_atts_safe_at_with hrun hattest
     (Generic.projected_inputs_of_replay
       (FGExecution.dynasty { Q.params.toParams.fg with
         registry := canonicalRegistry (Fintype.card V) cfg.epochOf })

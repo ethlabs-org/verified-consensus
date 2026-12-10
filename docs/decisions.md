@@ -687,6 +687,33 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   wrapper to a second engine of a concrete `Model.Run`, because the repository has no concrete Goldilocks
   engine run; the engine side rests on the proved `forwardAtKept_at` and `kept_relay_syncUntil_at`.
 
+- **The witnessed timeout rule is a stock fork; the counting framework takes the rule as a
+  parameter.** The stock specification counts, signs and slashes with new definitions
+  (`ChainState.witnessedValidAtt`/`witnessedProcessAtt`, `Record.witnessedCreateAtt`,
+  `witnessedSlashable`, `Store.witnessedAttest`); `FGParams.stateTransition` uses the witnessed
+  counting, which no dynasty specification reads. The shared definitions keep their names and
+  meaning, so dynasty instances keep today's targeted rule; the dynasty unit bridge compares with
+  `FGParams.targetedStateTransition`. The selected block law carries its signing arm
+  (`OnBlockLaw.attest`): the stock law signs with the witnessed client, the dynasty law with
+  today's.
+
+  Where the shared counting framework already abstracts the execution (`FGExecution`, the
+  accountable and healing counting lemmas, held-chain crossings), it takes a counting rule
+  (`FG.CountingRule`: validity, processing, which attestations count at a height, and the slashing
+  relation, with the laws the proofs read), instantiated as `targeted` and `witnessed`. Lemmas that
+  read the honest client under a selected law take a client rule (`FG.ClientRule`: the signing
+  function, its slashing relation and its safety) and the premise `law.attest = client.create`;
+  the dynasty law discharges it with `OnBlockLaw.dynasty_client`, the stock law with
+  `OnBlockLaw.stock_client`. Crossing suppliers (`SelectedCrossingFacts`) name their slashing
+  relation. The rule instances are `abbrev`s so that a fixed rule's fields unfold to the shared
+  definitions. Lemmas whose proofs use the targeted client's refusals (`client_progress_of_lock_at_with`,
+  `reset_of_high_source_at_with` and their selected consumers) take the targeted client; the stock
+  run uses witnessed twins. A lemma gets a `witnessed` twin only where no parameter fits.
+
+  The dynasty test `onBlock_unit` compares unit-weight dynasty admission with a test-local copy of
+  today's targeted stock admission (`targetedOnBlock`: no `K`, targeted transition), because the
+  stock `fg_on_block` now admits with the witnessed rule and writes `K`.
+
 ### Committee modelling
 
 - **One family for every vote binding.** `goldilocks S` is the Goldilocks family at a

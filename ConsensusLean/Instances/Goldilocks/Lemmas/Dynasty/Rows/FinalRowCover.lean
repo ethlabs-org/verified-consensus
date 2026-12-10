@@ -60,7 +60,7 @@ private theorem final_raw_row_at_equal_parent (Q : HealthyQueryAt S A V cfg cap)
     (by funext y j pair qs root h
         exact propext (selectedQuorumFacts_counted_iff S cfg.epochOf Q.run
           Q.hn Q.valid Q.noCollision Q.observationBudget y j pair qs root h))
-  apply Generic.selected_raw_row_of_attest_equal_parent geom hr
+  apply Generic.selected_raw_row_of_attest_equal_parent geom hr (OnBlockLaw.dynasty_client _ _)
     (Simulation.projectedTrace_honest_blocks_coherent S policy Q.run.2 Q.hn
       Q.valid Q.noCollision) ?_
     (fun _ _ _ _ hs => Simulation.projectedTrace_sign_wellFormed S policy Q.run.2 Q.hn hs)

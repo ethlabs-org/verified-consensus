@@ -85,7 +85,8 @@ theorem selected_seed_height_of_reporters
         fun W hW => ⟨p, k, t, ht, hk, hp, hW⟩
       have hTR : Anc (tr.HonestBlocksAt H) T R :=
         (hTQ.mono hsub).trans hQR
-      apply hrows T hT hTr hTQ hTh (hTe.trans hTr.symm) heq z hz r R hr hrb hzr hR hTR
+      refine (hrows T hT hTr hTQ hTh (hTe.trans hTr.symm) heq z hz r R hr hrb hzr hR hTR ?_).imp_right
+        fun ⟨a, ha, hav, hah, haT⟩ => ⟨a, ha, hav, rule.counts_of_target _ _ _ hah haT⟩
       have ha := G.lift_anc z r (tr.time r) (htime r) (hrb.trans hcb) (hmono r) hzr Q R hQR hR
       have hQr : Q ∈ (tr.state z r).fg.tree := by
         by_cases he : Q = R

@@ -79,7 +79,7 @@ private theorem cache_row_height_ge {sp : AC.ACParams} {tr : GoldilocksTrace sp}
   have hkt := hle k hki
   have hvk := hrun.antitone hkt hav
   obtain ⟨r, -, -, hrt, B, hB, hBr, -, hBh, -⟩ :=
-    Generic.selected_sign_from_report_of_geometry G Sc hrun hvk (hkt.trans htb) hc
+    Generic.selected_sign_from_report_of_geometry G Sc hrun (OnBlockLaw.dynasty_client _ _) hvk (hkt.trans htb) hc
   have hrt' : tr.time r ≤ t := hrt ▸ hkt
   have hvr := hrun.antitone hrt' hav
   have hJ := (G.cache y i t ht htb hle hy).2.1
@@ -247,7 +247,7 @@ theorem final_healed_member_viable_at (Q : HealthyQueryAt S A V cfg cap) {a : Ti
   · exact viable_of_above hC hSC hCt
   -- below the seed: the finalized block is on the healed chain, so comparable with the seed
   have hzt : Healing.cutZ Q.params.toParams Q.gst ≤ t := by
-    have hca := Generic.selected_cutZ_lt_reset_of_geometry G src hrun hz0 hzd hsnap ha hab
+    have hca := Generic.selected_cutZ_lt_reset_of_geometry G src hrun (OnBlockLaw.dynasty_client _ _) hz0 hzd hsnap ha hab
     change Healing.cutZ Q.params.toParams Q.gst < a at hca
     linarith
   have hFS : Anc (Q.trace.HonestBlocksAt
@@ -743,7 +743,7 @@ theorem final_healed_record_sources (Q : HealthyQueryAt S A V cfg cap) {a : Time
         Q.params.toParams.hΔ]
   have hfloor := final_reset_slot_floor Q hreset hab hqa
   have hzt : Healing.cutZ Q.params.toParams Q.gst ≤ t := by
-    have hca := Generic.selected_cutZ_lt_reset_of_geometry G src hrun hz0 hzd hsnap hreset hab
+    have hca := Generic.selected_cutZ_lt_reset_of_geometry G src hrun (OnBlockLaw.dynasty_client _ _) hz0 hzd hsnap hreset hab
     change Healing.cutZ Q.params.toParams Q.gst < a at hca
     linarith [Q.params.toParams.hΔ]
   have h₀ := final_healed_record_base Q hreset hcover hR hgu hBs ho hta hdes hz hup hjt htb hyt
@@ -822,7 +822,7 @@ theorem final_healed_record_interval (Q : HealthyQueryAt S A V cfg cap) {a : Tim
     · linarith [hc.drain_le D hD, Healing.lt_drainTime (sp := Q.params) ha0]
   have hfloor := final_reset_slot_floor Q hreset hab hqa
   have hzt : Healing.cutZ Q.params.toParams Q.gst ≤ t := by
-    have hca := Generic.selected_cutZ_lt_reset_of_geometry G src hrun hz0 hzd hsnap hreset hab
+    have hca := Generic.selected_cutZ_lt_reset_of_geometry G src hrun (OnBlockLaw.dynasty_client _ _) hz0 hzd hsnap hreset hab
     change Healing.cutZ Q.params.toParams Q.gst < a at hca
     linarith [(add_delta_le_drainTime Q.params ha0).trans hR]
   have cmp := fun {C D : Blk Q.params} {l l' : Nat} =>

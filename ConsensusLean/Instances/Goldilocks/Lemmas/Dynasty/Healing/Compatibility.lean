@@ -31,7 +31,7 @@ theorem selectedCountedQuorum_countedAt (gp : FGParams)
   change stateTransition gp s B = some t at ht
   change (s.cfg.previous, s.cfg.current) = pair at hi
   subst pair
-  rw [QuorumFamily.installed_quorum] at arm
+  rw [QuorumFamily.installed_quorum, FG.CountingRule.targeted_process] at arm
   let : DecidablePred (dualQuorum s.cfg) := fun Q => Classical.propDecidable _
   have arm :
     ((j, root) ∈ (countingState s B).pending ∧ Q = (countingState s B).fin j ∧
@@ -153,6 +153,7 @@ theorem heldCounted_finalized_crossing {P : Params} {ACP : Type} {R : Registry P
   obtain ⟨root, pair, pair', Q, Q', hc, hc', votes⟩ :=
     (store_execution hr₁).finalized_counted_crossing (store_execution hr₂)
       (Store.tree_coherent hr₁).2.2 (Store.tree_coherent hr₂).2.2 hX hFr hW hlt hoff
+  simp only [FG.CountingRule.targeted_slash] at votes
   refine ⟨root, pair, pair', Q, Q', ⟨X, hX, ?_⟩, ⟨W, hW, ?_⟩, votes⟩
   · simpa only [store_execution_chains, store_execution_embed] using hc
   · simpa only [store_execution_chains, store_execution_embed] using hc'
@@ -175,6 +176,7 @@ theorem heldCounted_justified_crossing {P : Params} {ACP : Type} {R : Registry P
   obtain ⟨pair, pair', Q, Q', hc, hc', votes⟩ :=
     (store_execution hr₁).justified_counted_crossing (store_execution hr₂)
       (Store.tree_coherent hr₁).2.2 (Store.tree_coherent hr₂).2.2 hB hB' he hne
+  simp only [FG.CountingRule.targeted_slash] at votes
   refine ⟨pair, pair', Q, Q', ⟨B, hB, ?_⟩, ⟨B', hB', ?_⟩, votes⟩
   · simpa only [store_execution_chains, store_execution_embed] using hc.counted
   · simpa only [store_execution_chains, store_execution_embed] using hc'.counted
@@ -232,7 +234,7 @@ theorem selectedCrossingFacts {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (counted : facts.Counted = fun y i pair Q root j =>
       HeldCounted AsChainShape.encodeAC
         ((Simulation.nativeTrace S epochOf rho hn).state y i).fg pair Q root j) :
-    Generic.SelectedCrossingFacts facts := by
+    Generic.SelectedCrossingFacts facts FG.slashable := by
   have state (y : Fin (Fintype.card V)) (i : Nat) :
       Trace.state (projectedTrace S epochOf rho hn) y i =
         Simulation.project ((Simulation.nativeTrace S epochOf rho hn).state y i) :=

@@ -310,7 +310,10 @@ theorem justified_crossing {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable 
     ((FGExecution.stock P.fg).countedQuorum_iff _ _ _).1 hQ₂
   rw [QuorumFamily.stock_model, QuorumModel.stock_quorum] at hq₁ hq₂
   exact ⟨Q₁ ∩ Q₂, (FG.quorum_intersection P.fg Q₁ Q₂ hq₁ hq₂).1,
-    by simpa only [FG.CountingRule.witnessed_slash] using hv⟩
+    fun v hv' => by
+      obtain ⟨a, ha, b, hb, hav, hab⟩ := hv v hv'
+      rw [FG.CountingRule.witnessed_slash] at hab
+      exact ⟨a, ha, b, hb, hav, hab⟩⟩
 
 /-- **A finalization off a higher chain crosses it** (G1.2 at chain level). A block `F`
 finalized by the state of a held `X` of one reachable store, whose root is not the root of any
@@ -336,7 +339,10 @@ theorem finalized_crossing {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable 
     ((FGExecution.stock P.fg).countedQuorum_iff _ _ _).1 hQ₂
   rw [QuorumFamily.stock_model, QuorumModel.stock_quorum] at hq₁ hq₂
   exact ⟨Q₁ ∩ Q₂, (FG.quorum_intersection P.fg Q₁ Q₂ hq₁ hq₂).1,
-    by simpa only [FG.CountingRule.witnessed_slash] using hv⟩
+    fun v hv' => by
+      obtain ⟨a, ha, b, hb, hav, hab⟩ := hv v hv'
+      rw [FG.CountingRule.witnessed_slash] at hab
+      exact ⟨a, ha, b, hb, hav, hab⟩⟩
 
 end
 
