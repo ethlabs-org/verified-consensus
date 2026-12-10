@@ -448,7 +448,7 @@ theorem kept_relay_psync_at (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid
   obtain ⟨acc, hc, -⟩ := (RunTrace.keptAt_iff _ _ _ _).mp hk
   have hih : (simTraceAt S rho hn).time i ≤ rho.horizon :=
     isCall_time_le_horizon S rho hn hv ⟨_, hc⟩
-  obtain ⟨r, parent, hr, horg, -, -, htime, _, hdecode⟩ :=
+  obtain ⟨r, parent, -, hr, horg, -, -, htime, _, hdecode⟩ :=
     (forwardAtKeptAt_iff S rho hn _ _ _).mp (forwardAtKept_at S rho hn hv) x i B hx hk
   have hs : rho.SendsAt (rho.key x) r.event ((simTraceAt S rho hn).time i) := by
     rw [← horg, ← htime]
