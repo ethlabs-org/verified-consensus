@@ -516,7 +516,8 @@ theorem round_of_warm_at_of_healing {hold : Time} (O : ACHealing A sg runs hold)
     βK ≤ 1 / 2 → CommitteeFaultsUpTo βK cm H g b →
     SlotWindowWithin tr H O.reportDelay s₀ N M isTop J →
     runs.Run cm proposer dg H tr → Compose.NoCollRun dg tr →
-    Service tr H g ΔF b hold → (∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t) →
+    Service tr H g ΔF b hold → KeptRelay tr H g b →
+    (∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t) →
     (∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ P.n - 1) →
     Healing.Growing.CatchRun tr H g (2 * P.Δ) →
     Healing.Growing.NoRestartAfter tr H (gbar g) →
@@ -534,7 +535,7 @@ theorem round_of_warm_at_of_healing {hold : Time} (O : ACHealing A sg runs hold)
     B ∈ (tr.state p (kX + 1)).fg.tree ∧ X ∈ (tr.state p (kX + 1)).fg.tree ∧
       ((tr.state p (kX + 1)).fg.σ B.root).h + 1 ≤ ((tr.state p (kX + 1)).fg.σ X.root).h := by
   intro cm proposer dg H tr βK g ΔF b T s₀ u x N floor kindJ J B X z kB p kX hβ hcom hframe
-    hrun hnc hsvc hawake hf hcatch hnr hsl hrd hsnap hm hs₀u hwarm hfol htd hux hxN hmb hHb hTb hna
+    hrun hnc hsvc hkept hawake hf hcatch hnr hsl hrd hsnap hm hs₀u hwarm hfol htd hux hxN hmb hHb hTb hna
     hT hz hdes hB hBs hp hdx hX hXs
   have hrl := runs.run_local hrun
   have hΔ := P.hΔ
@@ -592,7 +593,7 @@ theorem round_of_warm_at_of_healing {hold : Time} (O : ACHealing A sg runs hold)
     ⟨z, kB + 1, tr.time kB, hrl.time_nonneg kB, fun q hq => hrl.time_mono (by omega), hzk,
       proposal_mem_at_from hrl (runs.run_requirements hrun) (runs.run_root hrun) hnc hzk hB⟩
   refine round_cross_at_from hrl (runs.run_requirements hrun) (runs.run_root hrun) hnc
-    hsvc.signedRow hsvc.hold_le hnr hBH (hBRp.trans (hhx Rp hRpd)) hpar hp hX
+    hsvc.signedRow hsvc.hold_le hnr hkept hBH (hBRp.trans (hhx Rp hRpd)) hpar hp hX
     (hf _ (hrl.time_nonneg kX) hxb)
     (v := shiftDelay P O.reportDelay (P.slotTime (u + 1) + 2 * P.Δ))
     (by rw [shiftDelay_eq_add]; linarith [hmono (show s₀ ≤ u + 1 by omega)])

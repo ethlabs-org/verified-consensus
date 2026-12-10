@@ -83,8 +83,8 @@ variable {P : Params} {A : NodeAC P} {dg : Digest (List (FG.Att P.n)) A.Payload}
 /-- **The attestations of an honest proposal**, for any AC from starts `ini` at which it meets the
 requirements: for an honest proposal `X` at the cut `kX` on the held parent `Pr`, the FG
 projection is a local run, the store after the cut holds `X` and `Pr` with the same states, and
-every attestation that the proposer processed before `kX` and that names `Pr`'s entry is in `X`'s
-payload or on `Pr`'s chain. -/
+every attestation that the proposer processed before `kX` at `Pr`'s height, naming `Pr`'s entry or
+a timeout whose witness the proposer keeps, is in `X`'s payload or on `Pr`'s chain. -/
 theorem proposal_rows_placed_from (h : Node.LocalRun proposer dg H sg tr ini)
     (hq : ∀ y ∈ H, ({ A with initial := ini y } : NodeAC P).Requirements)
     (hroot : (P.genesisBlock A.genesisPayload).RootOk dg)
@@ -96,7 +96,9 @@ theorem proposal_rows_placed_from (h : Node.LocalRun proposer dg H sg tr ini)
       (tr.post kX).fg.σ X.root = (tr.projFG.store p (kX + 1)).σ X.root ∧
       (tr.state p kX).fg.σ Pr.root = (tr.projFG.store p (kX + 1)).σ Pr.root ∧
       ∀ att, (∃ k' < kX, tr.ProcessAttAt p k' att) →
-        att.h = ((tr.state p kX).fg.σ Pr.root).h → att.T = ((tr.state p kX).fg.σ Pr.root).Th →
+        att.h = ((tr.state p kX).fg.σ Pr.root).h →
+        (att.T = ((tr.state p kX).fg.σ Pr.root).Th ∨
+          (att.timeout = true ∧ ((tr.state p kX).fg.kept att.T).isSome)) →
         att ∈ X.fgPayload ∨ (tr.projFG.store p (kX + 1)).OnChain Pr att := by
   classical
   have hU := Compose.honest_blocks_coherent h hnc
@@ -137,11 +139,15 @@ theorem proposal_rows_placed_from (h : Node.LocalRun proposer dg H sg tr ini)
     exact ⟨Z, hmono hZ, hZd.mono hmono, haZ⟩
   · left
     rw [hpay]
-    refine List.mem_filter.2 ⟨hpool, decide_eq_true ⟨Or.inl ⟨?_, Or.inr ?_⟩, hon, fun _ _ => ?_⟩⟩
-    · rw [hdroot, hah]
-    · rw [hdroot, haT]
-    · rw [haT]
-      exact (Compose.fg_reachable h hp kX).Th_kept hPr
+    rcases haT with haT | ⟨hto, hkept⟩
+    · refine List.mem_filter.2 ⟨hpool, decide_eq_true ⟨Or.inl ⟨?_, Or.inr ?_⟩, hon, fun _ _ => ?_⟩⟩
+      · rw [hdroot, hah]
+      · rw [hdroot, haT]
+      · rw [haT]
+        exact (Compose.fg_reachable h hp kX).Th_kept hPr
+    · -- a timeout at the parent's height is included with its witness kept
+      exact List.mem_filter.2 ⟨hpool, decide_eq_true ⟨Or.inl ⟨by rw [hdroot, hah], Or.inl hto⟩,
+        hon, fun _ _ => hkept⟩⟩
 
 end AnyAC
 
@@ -166,9 +172,10 @@ theorem proposal_rows_placed {ini : Fin sp.n → (goldilocksNode sp).State}
       ∀ att, (∃ k' < kX, tr.ProcessAttAt p k' att) →
         att.h = ((tr.state p kX).fg.σ Pr.root).h → att.T = ((tr.state p kX).fg.σ Pr.root).Th →
         att ∈ X.fgPayload ∨ (tr.projFG.store p (kX + 1)).OnChain Pr att :=
-  proposal_rows_placed_from hrun.toLocalRun
+  let ⟨h1, h2, h3, h4, h5, h6⟩ := proposal_rows_placed_from hrun.toLocalRun
     (fun y _ => Compose.requirements_from sp (hrun.vstart y)) hrun.genesis_root_ok hnc hp hX
     hpar hPr
+  ⟨h1, h2, h3, h4, h5, fun att hp' hah haT => h6 att hp' hah (Or.inl haT)⟩
 
 end Run
 

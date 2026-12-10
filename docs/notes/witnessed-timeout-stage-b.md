@@ -3,8 +3,8 @@
 Under the witnessed rule (`ChainState.CountsAt`: a timeout at a chain's current height counts
 there whatever block it names; one timeout per height; E1′ and E4), the FG safety milestone M₁
 (accountable safety G1.3, client safety G0.5) is proved without `sorry`. The rest of
-`ConsensusLean` builds with 11 `sorry`s, all in `Lemmas/`, in two groups. Seven headline
-theorems now depend on `sorryAx`; the axiom-pin tests that list them fail until the groups close.
+`ConsensusLean` builds with 1 `sorry`, in `Lemmas/`. Seven headline theorems depend on
+`sorryAx` through it; the axiom-pin tests that list them fail until it closes.
 
 The forwarding envelope carries the wrappers of a block's witness roots, and the relay of `K`
 (`forward_receipt_kept_at`, `received_forward_kept_before_of_released_at`) is proved without
@@ -15,8 +15,7 @@ The forwarding envelope carries the wrappers of a block's witness roots, and the
 
 | Group | Where | What is open |
 |---|---|---|
-| Frame geometry | `Compose/Run/FrameSourceGeometry.lean` (`frame_crossing_source_of`) | The honest member of a crossing quorum may be a timeout naming another block, whose row sources that block, not the crossed entry. |
-| Healing | `Healing/LocalSources.lean` (1), `Growing/Healing/Clean/HeldRoots.lean` (3), `Growing/Healing/Outcome/LeftEntry.lean` (2), `Growing/Healing/Window/ProposalViable.lean` (1), `Growing/Healing/RowService.lean` (1), `Generic/HealingLeaves.lean` (2) | Honest timeouts at an entry's height naming other blocks; the client's new refusals (after its one timeout at a height, or a timeout after a finality pair there); a finality pair carried by such a timeout, included by a proposer only with its witness in `K`. |
+| Frame geometry | `Compose/Run/FrameSourceGeometry.lean` (`frame_crossing_source_of`) | False under the rule: the honest member of a crossing quorum may be a timeout naming another block, whose row sources that block, not the crossed entry. Its callers are to be rerouted to the named-block form (fact N, `named_block_of_crossing`). |
 
 Theorems whose axioms now include `sorryAx`: `goldilocks_continues`, `goldilocksCorrect`,
 `goldilocksCorrectWithExcuses`, `meetsObligations`, `Obligations.Growing.sleepyGrowFinite`,
@@ -26,6 +25,15 @@ ePBS milestones.
 G1.10 (entry counting) is closed by a restatement: (K1′) counts the timeouters at the entry's
 height with its namers (`Store.timeouters`, entry-height pairs; docs/decisions.md "G1.10 counts
 the timeouters"), so the FGStore trace bundle (`Store.Growing.fg_store_trace`) is free of `sorry`.
+
+Healing is closed. Honest timeouts at an entry's height naming other blocks are handled by lemma N
+(`Outcome/NoTimeout`: no honest timeout above `H_z` after a reset, since a node times out only
+after a target for a different block), the client's refusals by `client_timeout_origin` and
+`client_lock_permits`, and the timeout rows of a healing crossing by the relay of `K`
+(`Generic.Service.kept`, docs/decisions.md "The generic healing service carries the relay of
+`K`" and "Healing rows count timeouts at the height"). The engine run supplies that relay through
+`kept_service_psync_at`, which reads `forward_receipt_kept_at`, so healing's headline theorems
+wait on the witness-children item and on nothing else new in healing.
 
 ## Lemmas restated to what the rule makes true
 
@@ -37,6 +45,9 @@ the timeouters"), so the FGStore trace bundle (`Store.Growing.fg_store_trace`) i
   bits.
 - Leaving an entry needs honest names or honest timeouts at its height: `Store.entry_kept`,
   `honest_att_of_left`, `entry_kept` and `J_compatible_of_rows` (both healing copies).
+- A crossing reads counting rows (timeouts at the height or votes on the entry):
+  `Store.cross_of_counting_rows`; an honest proposal places a timeout row at its parent's height
+  when the row's witness is in the proposer's `K` (`proposal_rows_placed`).
 - Admission needs the gate's blocks in `K`: `Store.onBlock_of_transition`,
   `onBlock_accepts_of_accepted`, `Store.Growing.onBlock_of_held` and `receipt_kept_at` take the
   gate as a premise.

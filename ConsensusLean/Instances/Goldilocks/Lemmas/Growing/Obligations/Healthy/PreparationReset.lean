@@ -7,6 +7,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.RunTransport
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HSSharedRun
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HealthyPreparationTiming
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingEdges
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Network.Service
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Supply.Fields
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SignGap
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.BoundariesCover
@@ -215,6 +216,8 @@ theorem healthy_preparation_reset_at
     nlinarith only [hL0, hΔ]
   obtain ⟨a, ha, hab⟩ := Generic.exists_reset_within O (Gp := (Q.index : Nat))
     (L := healthyDrainLen S Q.index) hβ hgrid hRun hPr
+    (kept_service_psync_at S Q.run.2 Q.hn Q.valid hnc
+      ((Model.sysOf_delivers_iff _ _ _ _).mp Q.healthy.1) Q.bound_le)
     (Generic.voteLatency_zero_from (R.run_local hRun)) le_rfl
     (by rw [hG, zero_add]; exact htimeoutM) Q.index.1.pos
     (by rw [hW, healthyDrainLen_val]; change 2 * S.k + _ ≤ 2 * S.k + _ + 1; omega) hgr hcz

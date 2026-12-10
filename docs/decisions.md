@@ -796,6 +796,28 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   `forward_receipt_kept_at`). The healing reset service (`Healing.Growing.ResetService`) and the
   regime transport (`RegimeTransport`) do not carry it; the healthy reset suppliers take it from
   the engine run directly.
+- **Leaf 4 of the generic healing contract counts a timeout at the height
+  (`Generic.row_or_high_of_report_at`).** A report of a block at the lower block's height now
+  supplies a row at that height that names its entry or is a timeout, instead of one naming its
+  entry. The old statement is false under the witnessed timeout: an honest node that targeted `T₁`
+  at `h`, then timed out at `h` naming `T₂`, refuses every later source at `h`
+  (`heightPair`: a recorded timeout at the height), so a report of a third entry `E` at `h`, with
+  `h = H_z`, is neither higher nor backed by a row naming `E`. The timeout it signed counts at `h`
+  on `E`'s chain, which is what the crossing reads.
+- **Healing rows count timeouts at the height, and the healing spacing pays `max Δ ΔF`.** The
+  generic healing leaves `row_or_high_of_attest_at_from`, `row_or_high_of_report_at_from` and the
+  crossing `round_cross_at_from` take a row at the lower block's height that names its entry or is
+  a timeout (the reason is leaf 4's, above). A crossing on such timeouts places them in the honest
+  proposal only with their witnesses in the proposer's `K` (`witnessedProposalAttestations`),
+  so `round_cross_at_from` reads `KeptRelay`: the witness, in the signer's tree at the signing, is
+  in the proposer's `K` by `v + Δ`. The spacing premises of the healing rounds
+  (`round_of_warm_at`, `rise_reset_rounds_at`, `exists_reset_within`) take `KeptRelay` and change from
+  `+ ΔF` to `+ max Δ ΔF`: the row must arrive within `ΔF` and its witness within `Δ`, and the
+  generic contract orders neither delay. `Service` gains no order between them, keeping
+  EngineTransport's no-order design. The Goldilocks instance still meets the spacing with the same
+  constants: its FG delay bound is `(fgDelay)·Δ` with `fgDelay ≥ 1` (`seven_mul_le_fgSlots`:
+  `7Δ ≤ 4Δ·fgSlots`), so `6Δ + max Δ (Δ_F,p + R·Δ) ≤ 4Δ·fgSlots + R·Δ` as before; no headline
+  constant moves.
 
 ### Committee modelling
 

@@ -15,6 +15,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.RunSchedule
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.CallLag
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.BoundariesCover
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingEdges
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Network.Service
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -172,7 +173,9 @@ theorem final_reset_premises_of_shared_within_at
     push_cast
     nlinarith only [hL0, hD, hd0, hGD]
   obtain ⟨a, ha, hab⟩ := Generic.exists_reset_within O (Gp := (Q.index : Nat))
-    (L := healthyDrainLen S Q.index) hβ hgrid hRun hPr hlat hd0
+    (L := healthyDrainLen S Q.index) hβ hgrid hRun hPr
+    (Growing.kept_service_psync_at S Q.run.2 Q.hn Q.valid hs.noColl
+      ((Model.sysOf_delivers_iff _ _ _ _).mp Q.healthy.1) le_rfl) hlat hd0
     (by rw [hG]; exact htimeout) Q.index.1.pos
     (by rw [hW, healthyDrainLen_val, hk]; omega) hgr hcz
     (fun s₀ N hs₀ hN => by

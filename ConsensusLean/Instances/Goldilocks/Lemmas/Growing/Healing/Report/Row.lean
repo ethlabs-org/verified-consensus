@@ -43,7 +43,7 @@ theorem row_or_high_of_report_at
     P ∈ (tr.state y i).fg.tree ∧ R ∈ (tr.state y i).fg.tree ∧
       ((∃ k att, y ∈ H (tr.time k) ∧ tr.SignAt y k att ∧ tr.time k ≤ tr.time i ∧
         att.h = ((tr.state y i).fg.σ P.root).h ∧
-        att.T = ((tr.state y i).fg.σ P.root).Th) ∨
+        (att.T = ((tr.state y i).fg.σ P.root).Th ∨ att.timeout = true)) ∨
         ((tr.state y i).fg.σ P.root).h < ((tr.state y i).fg.σ R.root).h) := by
   have hy := hrun.antitone (le_max_right _ _) hyz
   have hle : ∀ k < i, tr.time k ≤ tr.time i := fun k hk => hrun.time_mono hk.le

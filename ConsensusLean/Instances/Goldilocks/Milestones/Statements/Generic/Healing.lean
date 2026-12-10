@@ -48,9 +48,12 @@ def exists_slot_align : Prop :=
     ∀ af : Time, 0 ≤ af → ∃ s₀ : Nat,
       af ≤ P.slotTime s₀ ∧ 4 * P.Δ * (s₀ : ℤ) < af + 4 * P.Δ
 
-/-- Leaf 4: explicit report-tree membership avoids an AC-specific inference. Proved for any run
-predicate by `row_or_high_of_report_at_from` (Lemmas/Generic/HealingLeaves), through
-`ACRun.run_local`. -/
+/-- Leaf 4: explicit report-tree membership avoids an AC-specific inference. The reporter has
+signed a row at the lower block's height that names its entry or is a timeout there (under the
+witnessed timeout a node signs one timeout per height and then refuses that height, so a third
+entry at a height it timed out at gets no row naming it; the timeout counts at that height on
+every chain), or the report is strictly higher. Proved for any run predicate by
+`row_or_high_of_report_at_from` (Lemmas/Generic/HealingLeaves), through `ACRun.run_local`. -/
 def row_or_high_of_report_at (runs : ACRun A sg) : Prop :=
   ∀ {cm proposer dg H tr} {g T : Time} {y : Fin P.n} {i : Nat} {R B : A.Blk},
     runs.Run cm proposer dg H tr → Compose.NoCollRun dg tr →
@@ -65,7 +68,7 @@ def row_or_high_of_report_at (runs : ACRun A sg) : Prop :=
     B ∈ (tr.state y i).fg.tree ∧ R ∈ (tr.state y i).fg.tree ∧
       ((∃ k att, y ∈ H (tr.time k) ∧ tr.SignAt y k att ∧ tr.time k ≤ tr.time i ∧
         att.h = ((tr.state y i).fg.σ B.root).h ∧
-        att.T = ((tr.state y i).fg.σ B.root).Th) ∨
+        (att.T = ((tr.state y i).fg.σ B.root).Th ∨ att.timeout = true)) ∨
         ((tr.state y i).fg.σ B.root).h < ((tr.state y i).fg.σ R.root).h)
 
 /-- Leaf 6: a high report by a reporter honest at it and at `c_z` implies a reset. Proved for any
@@ -130,7 +133,8 @@ def reset_of_high_proposal_at (O : ACHealing A sg runs hold) : Prop :=
     HZ tr H g + 1 ≤ ((tr.state z (kB + 1)).fg.σ B.root).h →
     ∃ a, IsReset tr H g a ∧ a ≤ shiftDelay P O.reportDelay (P.slotTime (u + 1) + 2 * P.Δ)
 
-/-- Leaf 11: both compared heights are read in the later proposer's store. Proved over any
+/-- Leaf 11: both compared heights are read in the later proposer's store. The crossing reads the
+relay of `K` (`KeptRelay`) for the witnesses of timeout rows. Proved over any
 supplier by `round_of_warm_at_of_healing` (Lemmas/Generic/HealingRounds). -/
 def round_of_warm_at (O : ACHealing A sg runs hold) : Prop :=
   ∀ {cm proposer dg H tr} {βK : ℚ} {g ΔF b T : Time} {s₀ u x N M : Nat} {isTop : Prop}
@@ -138,7 +142,8 @@ def round_of_warm_at (O : ACHealing A sg runs hold) : Prop :=
     βK ≤ 1 / 2 → CommitteeFaultsUpTo βK cm H g b →
     SlotWindowWithin tr H O.reportDelay s₀ N M isTop J →
     runs.Run cm proposer dg H tr → Compose.NoCollRun dg tr →
-    Service tr H g ΔF b hold → (∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t) →
+    Service tr H g ΔF b hold → KeptRelay tr H g b →
+    (∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t) →
     (∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ P.n - 1) →
     CatchRun tr H g (2 * P.Δ) → NoRestartAfter tr H (gbar g) →
     (∀ s, P.slotTime s + 4 * P.Δ ≤ P.slotTime (s + 1)) →

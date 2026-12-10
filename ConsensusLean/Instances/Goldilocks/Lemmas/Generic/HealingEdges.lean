@@ -337,7 +337,7 @@ theorem rise_reset_rounds_within_of {hold : Time} (O : ACHealing A sg runs hold)
     {s₀ N Gp M : Nat} {isTop : Prop} {J : A.Blk}
     (hβ : βK ≤ 1 / 2) (hframe : SlotWindowWithin tr H O.reportDelay s₀ N M isTop J)
     (hrun : runs.Run cm proposer dg H tr) (hP : Premises tr H cm βK proposer dg sg g ΔF b hold)
-    (hlat : VoteLatencyAt tr H D) (hD : 0 ≤ D)
+    (hkept : KeptRelay tr H g b) (hlat : VoteLatencyAt tr H D) (hD : 0 ≤ D)
     (hsp : ∀ s, shiftDelay P O.reportDelay (P.slotTime (s + 1) + 2 * P.Δ) + max P.Δ ΔF ≤
       P.slotTime (s + P.δt))
     (hm : gbar g + 4 * P.Δ ≤ P.slotTime s₀) (hfol : O.follow ≤ P.δt) (hG : 1 ≤ Gp)
@@ -389,7 +389,7 @@ theorem rise_reset_rounds_within_of {hold : Time} (O : ACHealing A sg runs hold)
     have htX : tr.time kX = P.slotTime x := by rw [hX.2.2, hXs]
     have hpx0 : proposer x ∈ H (tr.time kX) := hrl.antitone (by rw [htX]; linarith) hpx
     obtain ⟨hBp, -, hcross⟩ := round_of_warm_at_of_healing O hβ hP.committee hframe hrun hnc
-      hP.sync hP.awake hP.faults hP.catchUp hP.noRestart hP.slotLen hsp hP.snapshot hm hs₀u
+      hP.sync hkept hP.awake hP.faults hP.catchUp hP.noRestart hP.slotLen hsp hP.snapshot hm hs₀u
       hwarm hfol hP.timeoutDelay hxl (by omega) hmb hP.nonempty hTb hna
       hstrict hz hdes hB hBs hpx0 rfl hX hXs
     have htB : tr.time kB = P.slotTime u := by rw [hB.2.2, hBs]
@@ -414,11 +414,11 @@ theorem rise_reset_rounds_within_of {hold : Time} (O : ACHealing A sg runs hold)
 `rise_reset_rounds_within_of` (`voteLatency_zero_from`). -/
 theorem rise_reset_rounds_at_of {hold : Time} (O : ACHealing A sg runs hold) :
     rise_reset_rounds_at A sg O := by
-  intro cm proposer dg H tr βK g ΔF b T s₀ N G M isTop J hβ hcom hframe hrun hnc hsvc
+  intro cm proposer dg H tr βK g ΔF b T s₀ N G M isTop J hβ hcom hframe hrun hnc hsvc hkept
     hawake hf hcatch hnr hsl hsp hsnap hm hfol hG htd hgp hmb hHb hTb hna r u z kB B hs₀u hwarm
     hN hT hz hdes hB hBs hrise
   simpa only [add_zero] using rise_reset_rounds_within_of O hβ hframe hrun
-    ⟨hcom, hnc, hsvc, hawake, hf, hcatch, hnr, htd, hsl, hsnap, hHb⟩
+    ⟨hcom, hnc, hsvc, hawake, hf, hcatch, hnr, htd, hsl, hsnap, hHb⟩ hkept
     (voteLatency_zero_from (runs.run_local hrun)) le_rfl hsp hm hfol hG hgp hmb hTb hna r
     hs₀u hwarm hN hT (by rw [add_zero]; exact hT.trans hTb) hz hdes hB hBs hrise
 
@@ -520,6 +520,11 @@ private theorem service_truncH {tr : RunTrace A} {H : Time → Set (Fin P.n)} {g
     hs.signedRow x i att hx.1 hsg (fun k hk hs' ht h0 => (hxh k hk hs' ht h0).1) y j hy.1
   hold_le := hs.hold_le
 
+/-- The relay of `K` is read only at honest cuts, which the truncation projects. -/
+private theorem keptRelay_truncH {tr : RunTrace A} {H : Time → Set (Fin P.n)} {g b' : Time}
+    (hk : KeptRelay tr H g b') (b : Time) : KeptRelay tr (truncH H b) g b' :=
+  fun x i B hx hB y j hy => hk x i B hx.1 hB y j hy.1
+
 /-- **The premises on the honest sets truncated after `b`**, with restarts bounded only up to
 `b`. Committee faults, faults, service, wakefulness and catch-up read honesty up to `b`, or only
 in hypotheses, where the truncation is `H` or a subset of it; a restart honest on the truncation
@@ -584,7 +589,7 @@ theorem exists_reset_within {hold : Time} (O : ACHealing A sg runs hold)
     (hβ : βK ≤ 1 / 2) (hgrid : ∀ s : Nat, P.slotTime s = (s : Time) * (4 * P.Δ))
     (hrun : runs.Run cm proposer dg H tr)
     (hP : Premises tr (truncH H b) cm βK proposer dg sg g ΔF b hold)
-    (hlat : VoteLatencyAt tr H D) (hD : 0 ≤ D)
+    (hkept : KeptRelay tr H g b) (hlat : VoteLatencyAt tr H D) (hD : 0 ≤ D)
     (hΔF : 6 * P.Δ + (D + (O.reportDelay : Time) * P.Δ) + max P.Δ ΔF ≤
       4 * P.Δ * (P.δt : Time))
     (hG : 1 ≤ Gp) (hL : O.warmup + Gp ≤ L + 1)
@@ -706,7 +711,8 @@ theorem exists_reset_within {hold : Time} (O : ACHealing A sg runs hold)
     rw [shiftDelay_eq_add]
     linarith [hmono huN]
   obtain ⟨a', ha', hat⟩ := rise_reset_rounds_within_of O hβ
-    (hwin.mono hslo (by rw [shiftDelay_eq_add]; linarith)) hrun' hP hlat' hD hsp
+    (hwin.mono hslo (by rw [shiftDelay_eq_add]; linarith)) hrun' hP
+    (keptRelay_truncH hkept b) hlat' hD hsp
     (by linarith) (O.follow_le hrun' hP) hG hgpN hmb hb hna rr (by omega) hul huN
     (by linarith) (by linarith) hpu rfl hB hBs hrise
   have hab : a' ≤ B := by linarith

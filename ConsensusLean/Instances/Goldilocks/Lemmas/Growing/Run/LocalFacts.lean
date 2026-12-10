@@ -98,6 +98,23 @@ theorem client_record_origin {y i t} (ht : 0 ≤ t) (hle : ∀ q < i, tr.time q 
   · obtain ⟨k, hk, att, hsa, he⟩ := h₂ hx
     exact ⟨k, hk, att, ((RunTrace.upTo_signAt tr).mp hsa).2, he⟩
 
+/-- A recorded timeout root has its own earlier timeout signing at that height. -/
+theorem client_timeout_origin {y i t} (ht : 0 ≤ t) (hle : ∀ q < i, tr.time q ≤ t)
+    (hy : y ∈ H t) {h r : Nat} (hr : r ∈ (tr.state y i).record.timeout h) :
+    ∃ k < i, ∃ att, tr.SignAt y k att ∧ att.h = h ∧ att.T = r ∧ att.timeout = true := by
+  have h₁ := Healing.client_timeout_origin_from (hrun.upTo ht) hy h r i
+  rw [Trace.upTo_state tr y hle] at h₁
+  obtain ⟨k, hk, att, hsa, he⟩ := h₁ hr
+  exact ⟨k, hk, att, ((RunTrace.upTo_signAt tr).mp hsa).2, he⟩
+
+/-- A recorded lock is permitted at its height. -/
+theorem client_lock_permits {y i t} (ht : 0 ≤ t) (hle : ∀ q < i, tr.time q ≤ t)
+    (hy : y ∈ H t) {h L : Nat} (hl : (tr.state y i).record.lock h = some L) :
+    (tr.state y i).record.permits h L := by
+  have h₁ := Healing.client_lock_permits_from (hrun.upTo ht) hy i h L
+  rw [Trace.upTo_state tr y hle] at h₁
+  exact h₁ hl
+
 theorem hj_mono_at {y k i t} (ht : 0 ≤ t) (hle : ∀ q < i, tr.time q ≤ t)
     (hy : y ∈ H t) (hki : k ≤ i) : (tr.state y k).fg.hj ≤ (tr.state y i).fg.hj := by
   have h := Healing.hj_mono (hrun.upTo ht) hy hki
@@ -180,7 +197,9 @@ theorem proposal_rows_placed (hnc : Compose.NoCollRun dg tr)
     (tr.post kX).fg.σ X.root = (tr.state p (kX + 1)).fg.σ X.root ∧
     (tr.state p kX).fg.σ Pr.root = (tr.state p (kX + 1)).fg.σ Pr.root ∧
     ∀ att, (∃ k' < kX, tr.ProcessAttAt p k' att) →
-      att.h = ((tr.state p kX).fg.σ Pr.root).h → att.T = ((tr.state p kX).fg.σ Pr.root).Th →
+      att.h = ((tr.state p kX).fg.σ Pr.root).h →
+      (att.T = ((tr.state p kX).fg.σ Pr.root).Th ∨
+        (att.timeout = true ∧ ((tr.state p kX).fg.kept att.T).isSome)) →
       att ∈ X.fgPayload ∨ (tr.state p (kX + 1)).fg.OnChain Pr att := by
   have hle : ∀ q < kX, tr.time q ≤ tr.time kX := fun q hq => hrun.time_mono hq.le
   have hle1 : ∀ q < kX + 1, tr.time q ≤ tr.time kX := fun q hq => hrun.time_mono (by omega)
