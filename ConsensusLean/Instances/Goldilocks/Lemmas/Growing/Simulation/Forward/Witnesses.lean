@@ -115,7 +115,7 @@ theorem admission_witnesses_decoded {sp : AC.ACParams}
           W.root = w ∧ tw ≤ st.now := by
   intro w hw
   have hw' := hw
-  simp only [witnessRoots, List.mem_filter, List.mem_dedup, decide_eq_true_eq] at hw'
+  simp only [witnessRoots, List.mem_filter, List.mem_eraseDups, decide_eq_true_eq] at hw'
   obtain ⟨ow, how⟩ := Option.isSome_iff_exists.mp
     ((wrappersCover_iff st).mp hcover w hw'.2
       (node_onBlock_fresh_gate st.self st.node st.now B hr hf hp w hw'.1))

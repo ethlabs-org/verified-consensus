@@ -533,14 +533,15 @@ def forwardObj (origin : Fin sp.n) (acceptedAt : Time)
 
 variable (sp) in
 /-- The witness roots of a block read against its parent's kept state `σ`: the distinct roots
-that its gate names, in payload order, without genesis (which has no wrapper and is kept by every
-node). -/
+that its gate names, each at its first occurrence in payload order (`eraseDups`), without genesis
+(which has no wrapper and is kept by every node). -/
 def witnessRoots (σ : FG.ChainState sp.n) (B : Blk sp) : List Nat :=
-  ((Store.gated σ B.fgView).dedup).filter (· ≠ sp.genesisRoot)
+  ((Store.gated σ B.fgView).eraseDups).filter (· ≠ sp.genesisRoot)
 
 /-- Queue a wrapper only for a block cut that newly admits the block to `K`. The wrapper nests
-the parent's wrapper (none for a genesis parent) and, in payload order, the stored wrappers of the
-block's witness roots (`witnessRoots`, read against the parent's kept state). The witness wrappers
+the parent's wrapper (none for a genesis parent) and, in first-seen payload order, the stored
+wrappers of the block's witness roots (`witnessRoots`, read against the parent's kept state). The
+witness wrappers
 are collected with `filterMap`, but none is ever missing at an honest admission: the gate keeps
 every witness root in `K` before the admission and the covering wrapper map has a wrapper for
 every kept root, so the `filterMap` is the `mapM` lookup that refuses on a missing wrapper, and

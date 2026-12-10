@@ -877,7 +877,7 @@ theorem witnessWrappers_mapM {sp : AC.ACParams} (st : State sp binding) (B : Blk
       some ((witnessRoots sp (st.node.fg.keptσ root) B).filterMap st.wrappers) := by
   apply mapM_eq_some_filterMap
   intro w hw
-  simp only [witnessRoots, List.mem_filter, List.mem_dedup, decide_eq_true_eq] at hw
+  simp only [witnessRoots, List.mem_filter, List.mem_eraseDups, decide_eq_true_eq] at hw
   exact hcover w hw.2 (node_onBlock_fresh_gate st.self st.node st.now B hr hf hp w hw.1)
 
 /-- The forwarding queue after a block call: the old queue, plus, when the call newly admits its

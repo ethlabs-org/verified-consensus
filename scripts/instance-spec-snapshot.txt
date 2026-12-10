@@ -2284,8 +2284,8 @@ def Consensus.Goldilocks.AsChainShape.voteObj : {binding : optParam.{2} Consensu
 def Consensus.Goldilocks.AsChainShape.wireCodec : (sp : Consensus.Goldilocks.AC.ACParams) → (binding : Consensus.Goldilocks.AsChainShape.VoteBinding) → Consensus.Goldilocks.AsChainShape.VoteAuth sp.n binding → Consensus.Goldilocks.NodeAsChainShape.WireCodec (Consensus.Goldilocks.goldilocksNode sp) binding.Kind Consensus.Goldilocks.AsChainShape.Info Consensus.Goldilocks.AsChainShape.Body := fun sp binding io => { encode := Consensus.Goldilocks.AsChainShape.encodeInfo, decode := Consensus.Goldilocks.AsChainShape.decodeInfo sp.n, carried := Consensus.Goldilocks.AsChainShape.payloadObjs, message := Consensus.Goldilocks.AsChainShape.decodeVoteObj sp io, attestation := Consensus.Goldilocks.AsChainShape.decodeAttObj sp }
   #211534118/2281364189
 theorem Consensus.Goldilocks.AsChainShape.wireCodec.eq_1 #678553570/-
-def Consensus.Goldilocks.AsChainShape.witnessRoots : (sp : Consensus.Goldilocks.AC.ACParams) → Consensus.Goldilocks.FG.ChainState sp.n → Consensus.Goldilocks.AsChainShape.Blk sp → List.{0} Nat := fun sp σ B => List.filter.{0} (fun x => instDecidableNot.decide (Ne.{1} x sp.genesisRoot)) (List.dedup.{0} (Consensus.Goldilocks.Store.gated σ (Consensus.Goldilocks.Block.fgView B)))
-  #4127940944/343821034
+def Consensus.Goldilocks.AsChainShape.witnessRoots : (sp : Consensus.Goldilocks.AC.ACParams) → Consensus.Goldilocks.FG.ChainState sp.n → Consensus.Goldilocks.AsChainShape.Blk sp → List.{0} Nat := fun sp σ B => List.filter.{0} (fun x => instDecidableNot.decide (Ne.{1} x sp.genesisRoot)) (List.eraseDups.{0} (Consensus.Goldilocks.Store.gated σ (Consensus.Goldilocks.Block.fgView B)))
+  #4127940944/3788628904
 theorem Consensus.Goldilocks.NodeAsChainShape.Refuses.congr_simp #254498648/-
 theorem Consensus.Goldilocks.NodeAsChainShape.chainTo.eq_1 #4276934623/-
 theorem Consensus.Goldilocks.NodeAsChainShape.chainTo.eq_2 #2189727414/-

@@ -355,7 +355,7 @@ theorem forward_receipt_kept_at
         rw [hgk]; rfl
       have hwr : w ∈ witnessRoots sp ((tr.state x (k + 1)).fg.keptσ Z.root) A := by
         rw [← hσ]
-        simp only [witnessRoots, List.mem_filter, List.mem_dedup, decide_eq_true_eq]
+        simp only [witnessRoots, List.mem_filter, List.mem_eraseDups, decide_eq_true_eq]
         exact ⟨hw, hg⟩
       obtain ⟨qw, hqw, tw, pw, W, hdw, hWr, htw⟩ := hwit Z.root hpZ w hwr
       rw [← hWr]

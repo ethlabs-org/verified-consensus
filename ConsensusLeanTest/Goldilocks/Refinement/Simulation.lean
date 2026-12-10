@@ -383,6 +383,25 @@ theorem witness_wrappers_nested {sp : AC.ACParams} (st : State sp) (A B : Blk sp
         some (forwardObj sp st.self st.now (some oa) [ow] B) := by
   simp [queueAccepted, hb, hroot, hoa, how, hw', hW]
 
+/-- **Witness order is first-seen payload order.** A block whose timeouts at its parent's height
+name `a`, `b`, `a` (interleaved duplicates) nests the witness wrappers of `a` then `b`: the first
+occurrence of each root decides its place (a last-occurrence dedup would emit `b` then `a`). -/
+theorem witness_wrappers_first_seen {sp : AC.ACParams} (st : State sp) (A B : Blk sp)
+    (hb : B.parent = some A.root) (hroot : A.root ≠ sp.genesisRoot) (oa ox oy : Wire sp.n)
+    (x y z : FG.Att sp.n) (hB : B.fgView.atts = [x, y, z])
+    (hx : x.timeout = true ∧ x.h = (st.node.fg.keptσ A.root).h)
+    (hy : y.timeout = true ∧ y.h = (st.node.fg.keptσ A.root).h)
+    (hz : z.timeout = true ∧ z.h = (st.node.fg.keptσ A.root).h)
+    (hzx : z.T = x.T) (hxy : x.T ≠ y.T) (hxg : x.T ≠ sp.genesisRoot)
+    (hyg : y.T ≠ sp.genesisRoot) (hoa : st.wrappers A.root = some oa)
+    (hox : st.wrappers x.T = some ox) (hoy : st.wrappers y.T = some oy) :
+    witnessRoots sp (st.node.fg.keptσ A.root) B = [x.T, y.T] ∧
+      (queueAccepted st B).forwards = st.forwards ++ [(st.now, [oa, ox, oy, blockObj sp B])] := by
+  have hW : witnessRoots sp (st.node.fg.keptσ A.root) B = [x.T, y.T] := by
+    simp [witnessRoots, Store.gated, hB, hx, hy, hz, hzx, List.eraseDups_cons, hxy.symm,
+      hxg, hyg]
+  exact ⟨hW, by simp [queueAccepted, hb, hroot, hoa, hox, hoy, hW]⟩
+
 /-- **An off-frame block is written into `K` and forwarded.** A block whose parent is kept and
 that passes the gate and the transition from its parent's kept state, but does not extend the
 node's finalized block `Σ.F`, is refused by `Σ.T` (its handler's only cut is
