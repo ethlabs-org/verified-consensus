@@ -658,7 +658,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
 
   The wrapper carries its parent's wrapper (none for a genesis parent), then the stored wrappers of all
   distinct witness roots of its block (`witnessRoots`: the roots its gate names against the parent's kept
-  state, in payload order, without genesis), then the block (`forwardObj`). Under the witnessed timeout a
+  state, in first-seen payload order, without genesis), then the block (`forwardObj`). Under the witnessed timeout a
   gated row's witness may lie off the parent's chain; processing its wrapper before the child supplies the
   receiver's gate (`forward_receipt_kept_at`, by induction on the envelope). Release waits for every carried
   wrapper to be held (`forwardDeps`). `decodeForward` parses the parent chain only: the witness wrappers
@@ -669,11 +669,14 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   (`witnessWrappers_mapM`). The wire format does not rely on a silent omission. Every wrapper an honest node
   releases carries a wrapper of each witness root of its block, decoding to that root and stamped no later
   (`tick_released_forward_witnessed`, `delivery_released_forward_witnessed`), which is the premise of the
-  relay. Wire size is a deployment concern, not
-  modelled: an envelope nests its parent chain and, at each level, up to one witness wrapper per distinct
-  gated root, each with its own nesting, so its size is not bounded by the chain length alone. A deployment
-  bounds it by the number of gated roots per block (one timeout per validator per height) or by forwarding
-  witnesses by reference to wrappers already sent.
+  relay. Witness wrappers follow the first occurrence of each root in the payload (`eraseDups`).
+
+  Wire size is a deployment concern. The direct fanout of a wrapper is bounded: it carries at most the
+  parent's wrapper and one wrapper per distinct non-genesis witness root of its block's payload. The total
+  size is not bounded by the model: each nested wrapper carries its own parent and witnesses recursively, so
+  the envelope can grow with the whole dependency closure, not with the chain length alone. A deployment
+  bounds it by limiting the gated roots per block (one timeout per validator per height bounds the fanout)
+  and by forwarding witnesses by reference to wrappers already sent.
 
   EPBS is out of this change's scope. Its family shares the FG handler, so its stores carry `K`, but its
   ingest still requires the parent in `Σ.T` before the handler runs (a `K`-only parent stalls the child as a
