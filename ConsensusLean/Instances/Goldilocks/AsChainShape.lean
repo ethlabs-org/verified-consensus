@@ -539,11 +539,15 @@ def witnessRoots (σ : FG.ChainState sp.n) (B : Blk sp) : List Nat :=
   ((Store.gated σ B.fgView).dedup).filter (· ≠ sp.genesisRoot)
 
 /-- Queue a wrapper only for a block cut that newly admits the block to `K`. The wrapper nests
-the parent's wrapper (none for a genesis parent) and, in payload order, the wrappers of the
-block's witness roots (`witnessRoots`, read against the parent's kept state); every witness root
-is kept, so on reachable states each has a wrapper. Lookup uses node roots; the wire encoding
-stays in `blockObj`. A missing non-genesis parent wrapper leaves the queue unchanged: the
-reachable-state invariant must rule out that case, rather than minting an orphan wrapper. -/
+the parent's wrapper (none for a genesis parent) and, in payload order, the stored wrappers of the
+block's witness roots (`witnessRoots`, read against the parent's kept state). The witness wrappers
+are collected with `filterMap`, but none is ever missing at an honest admission: the gate keeps
+every witness root in `K` before the admission and the covering wrapper map has a wrapper for
+every kept root, so the `filterMap` is the `mapM` lookup that refuses on a missing wrapper, and
+that lookup succeeds (`Simulation.witnessWrappers_mapM`). An honest node therefore never releases
+an envelope that lacks a witness wrapper. Lookup uses node roots; the wire encoding stays in
+`blockObj`. A missing non-genesis parent wrapper leaves the queue unchanged: the reachable-state
+invariant must rule out that case, rather than minting an orphan wrapper. -/
 def queueAccepted (st : State sp (binding := binding))
     (B : Blk sp) : State sp (binding := binding) :=
   match B.parent with

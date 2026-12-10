@@ -663,9 +663,13 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   receiver's gate (`forward_receipt_kept_at`, by induction on the envelope). Release waits for every carried
   wrapper to be held (`forwardDeps`). `decodeForward` parses the parent chain only: the witness wrappers
   are checked where they are used, by their own decoding. The queue collects witness wrappers with
-  `filterMap` rather than refusing on a missing one: the gate keeps every witness root in `K` before the
-  admission and the covering wrapper map has a wrapper for every kept root, so on reachable states none is
-  missing, and the relay proof needs the wrappers, not the refusal. Wire size is a deployment concern, not
+  `filterMap`, and an honest node never releases an envelope that lacks a witness wrapper: at an honest
+  admission the gate keeps every witness root in `K` and the covering wrapper map has a wrapper for every kept
+  root, so the `filterMap` equals the `mapM` lookup that refuses on a missing wrapper, and that lookup succeeds
+  (`witnessWrappers_mapM`). The wire format does not rely on a silent omission. Every wrapper an honest node
+  releases carries a wrapper of each witness root of its block, decoding to that root and stamped no later
+  (`tick_released_forward_witnessed`, `delivery_released_forward_witnessed`), which is the premise of the
+  relay. Wire size is a deployment concern, not
   modelled: an envelope nests its parent chain and, at each level, up to one witness wrapper per distinct
   gated root, each with its own nesting, so its size is not bounded by the chain length alone. A deployment
   bounds it by the number of gated roots per block (one timeout per validator per height) or by forwarding

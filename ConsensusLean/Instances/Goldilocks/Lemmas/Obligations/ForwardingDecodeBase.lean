@@ -297,7 +297,7 @@ private theorem decoded_kept_onBlock {V : Type} [Fintype V] {E : Env V}
 
 /-- Processing a child carried by a receipt preserves decoding and kept correspondence.
 The decoder guard supplies the child's wire validity in the block branch. -/
-private theorem decoded_kept_processOne {V : Type} [Fintype V] {E : Env V}
+theorem decoded_kept_processOne {V : Type} [Fintype V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (io : VoteAuth (S.params (pubOf E) hn).n S.vote)
     (st : State (S.params (pubOf E) hn) S.vote)

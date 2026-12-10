@@ -23,7 +23,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
 
 /-- At a scheduled tick, the engine state at the proposal is the own key's, at the tick's time,
 and covers its wrappers after `ac_proposal`. -/
-private theorem tick_proposal_state_at (hv : rho.ExecutionValid)
+theorem tick_proposal_state_at (hv : rho.ExecutionValid)
     (v : V) (i : Nat) (t : Time) (s : Slot) :
     (shapeOf S hn (atProposal S rho v (rho.stateBefore i v) t)).self = rho.ownKey v ∧
       (shapeOf S hn (atProposal S rho v (rho.stateBefore i v) t)).now = t ∧

@@ -12,6 +12,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Forwa
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Forward.AtAcceptance
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ForwardingChain
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Forward.Witnesses
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 
 public section
@@ -32,22 +33,6 @@ open AsChainShape Simulation Obligations
 
 open Shape Blocks
 open Consensus.Model
-
-/-- The engine cut before an event is at a time no later than the event. -/
-private theorem cutTime_le_of_event {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
-    (rho : Model.Run (compiled (goldilocks S)) E) (hv : rho.ExecutionValid) {i : Nat}
-    {e : Model.Event V (protoOf (compiled (goldilocks S)) E).Object}
-    (he : rho.events[i]? = some e) : rho.cutTime i ≤ e.time := by
-  cases i with
-  | zero => exact (hv.in_horizon _ (List.mem_of_getElem? he)).1
-  | succ k =>
-    have hk : k < rho.events.length :=
-      Nat.lt_of_succ_lt (List.getElem?_eq_some_iff.mp he).1
-    have hf : rho.events[k]? = some rho.events[k] := List.getElem?_eq_getElem hk
-    simp only [Model.Run.cutTime, hf]
-    rcases keyLe_of_lt S rho hv hf he (Nat.lt_succ_self k) with h | ⟨h, _⟩
-    · exact h.le
-    · exact h.le
 
 /-- Every acceptance of the canonical growing trace by a node honest at its cut has a valid
 canonical child wire. Receipt validity and own-proposal validity are the run laws on the prefix
@@ -74,43 +59,6 @@ theorem accepted_child_decodes_at {V : Type} [Fintype V] [DecidableEq V] {E : En
     have hd := own_proposal_decodes S rho hn (runProposer S rho hn) y cfg _ _ x
       run.genesis_root_ok hr (simIni_voteStart S rho hn y) hs hp d p (by rw [hst]; exact hdp)
     simpa only [hst, Node.acProposal, Node.tickStep, Node.acCall, hB] using hd
-
-/-- A scheduled honest proposal's actual pre-record state supplies canonical child validity. -/
-private theorem scheduled_proposal_child_decodes_at {V : Type} [Fintype V] [DecidableEq V]
-    {E : Env V}
-    (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
-    (hv : rho.ExecutionValid)
-    (v : V) (i : Nat) (t : Time)
-    (he : rho.events[i]? = some (.tick v t))
-    (hp : Node.Proposes (P := (S.params (pubOf E) hn).toParams)
-      (runProposer S rho hn) (rho.ownKey v) t) :
-    let nd := atProposal S rho v (rho.stateBefore i v) t
-    let r := Node.acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now
-    ∀ d p, r.2.2 = some (d, p) →
-      let B := Node.mkBlock (digestOf S rho) (rho.ownKey v) r.1.fg
-        (shapeOf S hn nd).now (encodeTxs nd.st.2) d.head p
-      decodeBlock (S.params (pubOf E) hn) (binding := S.vote) (digests rho.hash (blockObj _ B))
-        (blockObj _ B) = some B := by
-  have hrun := simTraceAt_goldilocksRun S rho hn hv
-  have hsim := simTraceAt_simulates S rho hn hv
-  have ht0 : 0 ≤ t := (hv.in_horizon _ (List.mem_of_getElem? he)).1
-  have hth : t ≤ rho.horizon := (hv.in_horizon _ (List.mem_of_getElem? he)).2
-  have hvt : v ∉ rho.faultyAt t := hv.honest_only _ (List.mem_of_getElem? he)
-  have run := hrun.upTo ht0
-  have hhon : rho.ownKey v ∈ honestKeysAt S rho t := honest_ownKey_at S rho hvt hth
-  have hpub := (S.params (pubOf E) hn).toParams.slotTime_public
-    ((S.params (pubOf E) hn).toParams.slotOf t)
-  rw [← hp.2.1] at hpub
-  have hg₀ := (hsim.tick_public v i t he hpub).1
-  have hcn : (simTraceAt S rho hn).time (cutMap S rho hn i) = t :=
-    (hg₀.2.1 0 (List.length_pos_of_ne_nil hg₀.1)).2.1
-  have hg := (RunTrace.upTo_groupAt hrun.time_mono (d := t)).mpr ⟨le_rfl, hg₀⟩
-  obtain ⟨cfg, hr, hst, hs⟩ := Compose.group_step run.toLocalRun hhon hg
-  rw [RunTrace.upTo_state_of_le hrun.time_mono hcn.le] at hst
-  have hstate := hsim.state v i (Nat.le_of_lt (List.getElem?_eq_some_iff.mp he).1)
-    (fun h => hvt (rho.faultyAt_mono (cutTime_le_of_event rho hv he) h))
-  exact scheduled_proposal_child_decodes_of_step S rho hn hv v i t hp hr
-    (simIni_voteStart S rho hn _) (hst.trans hstate.symm) hs run.genesis_root_ok
 
 /-- Receipt acceptances publish a wrapper that decodes, not merely a candidate with the
 right syntactic shape. The queue and decoder witnesses use the same processed state. -/

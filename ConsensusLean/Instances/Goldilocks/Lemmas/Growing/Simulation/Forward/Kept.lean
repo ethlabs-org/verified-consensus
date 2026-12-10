@@ -100,6 +100,42 @@ theorem keptσ_eq_at
       rw [ih _ (by omega) Z hZ hZ' rfl] at ht
       exact Option.some.inj (ht.symm.trans ht')
 
+/-- **Nested dependency stores record one state per block.** Two reachable FG stores, the `K` of
+the first contained in the `K` of the second, record the same state for every block the first
+keeps: a kept block's state is its kept parent's transition, and the second store keeps the same
+parent block under that root. -/
+theorem keptσ_eq_of_kept_le {f₁ f₂ : NodeState (goldilocksNode sp)}
+    (h₁ : f₁.fg.Reachable (goldilocksNode sp).genesisPayload)
+    (h₂ : f₂.fg.Reachable (goldilocksNode sp).genesisPayload)
+    (hle : ∀ X ∈ f₁.fg.keptSet, X ∈ f₂.fg.keptSet) {X : Blk sp} (hX : X ∈ f₁.fg.keptSet) :
+    f₁.fg.keptσ X.root = f₂.fg.keptσ X.root := by
+  suffices ∀ n, ∀ X : Blk sp, X ∈ f₁.fg.keptSet → (f₁.fg.keptσ X.root).s = n →
+      f₁.fg.keptσ X.root = f₂.fg.keptσ X.root from this _ X hX rfl
+  intro n
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    intro X hX hn
+    have hX₂ := hle X hX
+    rcases h₁.kept_step hX with rfl | ⟨Z, hZ, hpar, ht⟩
+    · have hg := (Store.accepted_tree sp.toParams _ _ _ h₁).2.2.1
+      have hg' := (Store.accepted_tree sp.toParams _ _ _ h₂).2.2.1
+      rw [h₁.keptσ_eq (r := (sp.toParams.genesisBlock _).root) hg,
+        h₂.keptσ_eq (r := (sp.toParams.genesisBlock _).root) hg',
+        show (sp.toParams.genesisBlock (goldilocksNode sp).genesisPayload).root =
+          sp.toParams.genesisRoot from rfl, h₁.σ_genesis, h₂.σ_genesis]
+    · rcases h₂.kept_step hX₂ with hgx | ⟨Z', hZ', hpar', ht'⟩
+      · rw [hgx, genesis_parent] at hpar; cases hpar
+      have hZ₂ := hle Z hZ
+      obtain rfl : Z = Z' := by
+        have hr : Z.root = Z'.root := Option.some.inj (hpar.symm.trans hpar')
+        have e₁ : f₂.fg.kept Z.root = some Z := hZ₂
+        have e₂ : f₂.fg.kept Z'.root = some Z' := hZ'
+        rw [hr, e₂] at e₁
+        exact (Option.some.inj e₁).symm
+      obtain ⟨-, hs, hlt⟩ := sp.toParams.fg.stateTransition_L_s ht
+      rw [ih _ (by omega) Z hZ rfl] at ht
+      exact Option.some.inj (ht.symm.trans ht')
+
 /-- An honest ancestry ending in a block of an honest `K` lies in that `K`. -/
 theorem anc_kept_of_honest
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)

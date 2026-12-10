@@ -823,6 +823,85 @@ theorem onBlock_queues_acceptance {sp : AC.ACParams}
   obtain ⟨root, p, hr, hp, hw, h⟩ := onBlock_queues_acceptance_parent st B hcover hf
   exact ⟨p, _, h⟩
 
+/-- **The gate of a fresh admission.** A block call that newly admits its block to `K` finds
+every block its gate names (against the kept parent's state) in `K` before the call. -/
+theorem node_onBlock_fresh_gate {sp : AC.ACParams} (self : Fin sp.n)
+    (nd : NodeState (goldilocksNode sp)) (t : Time) (B : Blk sp)
+    (hr : nd.fg.Reachable (goldilocksNode sp).genesisPayload)
+    (hf : (nd.fg.kept B.root).isNone ∧ ((Node.onBlock self nd t B).1.fg.kept B.root).isSome)
+    {pr : Nat} (hp : B.parent = some pr) :
+    ∀ w ∈ Store.gated (nd.fg.keptσ pr) B.fgView, (nd.fg.kept w).isSome := by
+  obtain ⟨h0, h1⟩ := hf
+  rw [Option.isNone_iff_eq_none] at h0
+  unfold Node.onBlock at h1
+  split at h1
+  · simp only [h0, Option.isSome_none, Bool.false_eq_true] at h1
+  · split at h1
+    · cases hk : nd.fg.keep B with
+      | none =>
+        simp only [hk, Option.getD_none, h0, Option.isSome_none, Bool.false_eq_true] at h1
+      | some st' =>
+        obtain ⟨pr', -, hp', -, -, hgate, -, -⟩ := Store.keep_eq_some hk
+        obtain rfl : pr' = pr := Option.some.inj (hp'.symm.trans hp)
+        exact hgate
+    · rename_i fg' hfg
+      obtain ⟨-, -, hgate⟩ := Store.onBlock_kept_guards hfg hp
+      obtain ⟨pr', -, hp', -, hheld, -⟩ := Store.onBlock_eq_some hfg
+      rw [Option.some.inj (hp'.symm.trans hp)] at hheld
+      obtain ⟨Q, hQ⟩ := Option.isSome_iff_exists.mp hheld
+      rw [← hr.keptσ_eq (r := pr) hQ] at hgate
+      exact hgate
+
+/-- `mapM` of a partial lookup succeeds, with the `filterMap` of the lookup, once every element
+has a value. -/
+private theorem mapM_eq_some_filterMap {α β : Type} (f : α → Option β) :
+    ∀ l : List α, (∀ a ∈ l, (f a).isSome) → l.mapM f = some (l.filterMap f)
+  | [], _ => rfl
+  | a :: l, h => by
+    obtain ⟨b, hb⟩ := Option.isSome_iff_exists.mp (h a List.mem_cons_self)
+    have ih := mapM_eq_some_filterMap f l fun a' ha' => h a' (List.mem_cons_of_mem _ ha')
+    simp [List.mapM_cons, hb, ih]
+
+/-- **The collected witness wrappers are complete at an admission.** At a block call that newly
+admits its block to `K`, every witness root of the block has a stored wrapper: the gate keeps every
+witness root in `K` before the admission and the covering wrapper map has a wrapper for every kept
+non-genesis root. So `queueAccepted`'s `filterMap` of the witness roots' wrappers drops nothing: it
+is the `mapM` lookup that refuses on a missing wrapper, and that lookup succeeds. -/
+theorem witnessWrappers_mapM {sp : AC.ACParams} (st : State sp binding) (B : Blk sp)
+    (hcover : WrappersCover st)
+    (hr : st.node.fg.Reachable (goldilocksNode sp).genesisPayload)
+    (hf : (st.node.fg.kept B.root).isNone ∧
+      ((Node.onBlock st.self st.node st.now B).1.fg.kept B.root).isSome)
+    {root : Nat} (hp : B.parent = some root) :
+    (witnessRoots sp (st.node.fg.keptσ root) B).mapM st.wrappers =
+      some ((witnessRoots sp (st.node.fg.keptσ root) B).filterMap st.wrappers) := by
+  apply mapM_eq_some_filterMap
+  intro w hw
+  simp only [witnessRoots, List.mem_filter, List.mem_dedup, decide_eq_true_eq] at hw
+  exact hcover w hw.2 (node_onBlock_fresh_gate st.self st.node st.now B hr hf hp w hw.1)
+
+/-- The forwarding queue after a block call: the old queue, plus, when the call newly admits its
+block to `K`, the entry `queueAccepted` builds from the pre-call state, with the parent's lookup
+and the witness roots' stored wrappers. -/
+theorem apply_onBlock_forward_entry {sp : AC.ACParams} (st : State sp binding) (B : Blk sp)
+    (q : Time × List (Wire sp.n binding))
+    (hq : q ∈ (apply st none (Node.onBlock st.self st.node st.now B)).forwards) :
+    q ∈ st.forwards ∨ ((st.node.fg.kept B.root).isNone ∧
+      ((Node.onBlock st.self st.node st.now B).1.fg.kept B.root).isSome) ∧
+      ∃ root p, B.parent = some root ∧
+        (if root = sp.genesisRoot then some none else (st.wrappers root).map some) = some p ∧
+        q = (st.now, p.toList ++
+          (witnessRoots sp (st.node.fg.keptσ root) B).filterMap st.wrappers ++
+            [blockObj sp B]) := by
+  by_cases hf : (st.node.fg.kept B.root).isNone ∧
+      ((Node.onBlock st.self st.node st.now B).1.fg.kept B.root).isSome
+  · rw [((apply_onBlock_publications st B).1 hf).2] at hq
+    rcases queueAccepted_forward_origin st B q hq with h | h
+    · exact Or.inl h
+    · exact Or.inr ⟨hf, h⟩
+  · rw [((apply_onBlock_publications st B).2 hf).2] at hq
+    exact Or.inl hq
+
 /-- A block call grows `K` and the wrapper map at the same root; all other roots keep their
 existing wrappers, and a call that admits nothing leaves both maps unchanged. -/
 private theorem wrappersCover_onBlock {sp : AC.ACParams}

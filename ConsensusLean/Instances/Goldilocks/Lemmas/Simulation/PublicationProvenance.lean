@@ -16,14 +16,14 @@ section Trace
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
-private theorem tick_forward_queue (hv : rho.ExecutionValid) {i : Nat} {v : V}
+theorem tick_forward_queue (hv : rho.ExecutionValid) {i : Nat} {v : V}
     {u t : Time} {o : Wire (Fintype.card V) S.vote} {p : Option (Wire (Fintype.card V) S.vote)}
     {B : Blk (S.params (Model.pubOf E) hn)}
     (he : rho.events[i]? = some (.tick v u)) (ho : o ∈ rho.releasesAt i)
     (hd : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
       some (rho.ownKey v, t, p, B)) :
     ∃ s hs, (skeleton (Model.pubOf E) S.vote).proposeAt u = [.propose s hs] ∧
-      ∃ ws, (t, p.toList ++ ws ++ [blockObj (S.params (Model.pubOf E) hn) B]) ∈
+      (t, o.carried) ∈
         (shapeOf S hn (rho.dutyStep v
           (atProposal S rho v (rho.stateBefore i v) u) (.propose s hs)).1).forwards := by
   have hu := (hv.in_horizon _ (List.mem_of_getElem? he)).1
@@ -32,7 +32,7 @@ private theorem tick_forward_queue (hv : rho.ExecutionValid) {i : Nat} {v : V}
   have noPoll (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E))
       (hempty : (shapeOf S hn nd).forwards = [])
       (h : o ∈ (rho.dutyStep v nd (.poll u.toNat)).2) : False := by
-    obtain ⟨_, hq⟩ := poll_release_forward_queue S rho hn v nd u.toNat h hd
+    have hq := poll_release_forward_queue S rho hn v nd u.toNat h hd
     rw [hempty] at hq
     exact List.not_mem_nil hq
   have noGossip (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E))
@@ -123,7 +123,9 @@ private theorem tick_forward_acceptance_wire (hv : rho.ExecutionValid) {i : Nat}
       (t, p.toList ++ ws ++ [blockObj (S.params (Model.pubOf E) hn) B]) =
         (u, parent.toList ++ ws' ++ [blockObj (S.params (Model.pubOf E) hn) C]) ∧
       (S.params (Model.pubOf E) hn).toParams.IsPublic u := by
-  obtain ⟨s, hs, hone, ws, hq⟩ := tick_forward_queue S rho hn hv he ho hd
+  obtain ⟨s, hs, hone, hq⟩ := tick_forward_queue S rho hn hv he ho hd
+  obtain ⟨ws, hws⟩ := forwardObj_of_decodeForward _ _ _ _ _ _ hd
+  rw [hws] at hq
   have htime : u = (S.params (Model.pubOf E) hn).toParams.slotTime s := by
     rcases Skeleton.proposeAt_cases (skeleton (Model.pubOf E) S.vote) u with
       ⟨hno, _⟩ | ⟨s', hs', hyes, ht⟩
@@ -163,7 +165,7 @@ private theorem tick_forward_acceptance_wire (hv : rho.ExecutionValid) {i : Nat}
     · rw [Compose.tick_exec_fg (A := goldilocksNode (S.params (Model.pubOf E) hn))]
       exact h1
 
-private theorem tick_accepted_root {sp : AC.ACParams}
+theorem tick_accepted_root {sp : AC.ACParams}
     (proposer : Nat → Fin sp.n) (dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n))
     (self : Fin sp.n) (st : NodeState (goldilocksNode sp)) (t : Time) (x : Nat) {fgDue : Bool}
     {B : Blk sp} {acc : Bool}
@@ -175,7 +177,7 @@ private theorem tick_accepted_root {sp : AC.ACParams}
   exact ⟨hf.2.1, hf.2.2.1⟩
 
 omit [DecidableEq V] in
-private theorem decoded_block_root {o : Wire (Fintype.card V) S.vote}
+theorem decoded_block_root {o : Wire (Fintype.card V) S.vote}
     {B : Blk (S.params (Model.pubOf E) hn)}
     (hc : Model.Obj.Contains o (blockObj (S.params (Model.pubOf E) hn) B))
     (hd : decodeBlock (S.params (Model.pubOf E) hn) (binding := S.vote) (Model.digests rho.hash o)
