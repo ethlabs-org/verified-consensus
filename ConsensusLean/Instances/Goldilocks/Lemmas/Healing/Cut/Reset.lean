@@ -31,7 +31,8 @@ the tick, by the tick order), so the attestations at `a_z` are `≤ H_z + 1` (`s
 and the namers of the high entries before `a_z − Δ` are the faulty validators, fewer than `q`
 (`namers_lt_q`: an honest namer would
 have signed a high attestation before `a_z`, the state of an entry being the same at every honest
-node); the last clause is time arithmetic. The coherence of the honest blocks (for (c)'s namers) and
+node; an honest timeouter at a high entry's height likewise, so (K1′)'s union is faulty); the last
+clause is time arithmetic. The coherence of the honest blocks (for (c)'s namers) and
 the honest-object facts of A1.5 come from `Compose.goldilocks_ac_projection`. -/
 
 namespace Consensus.Goldilocks.Healing
@@ -436,9 +437,14 @@ private theorem highEntry_h {E : AC.Blk sp.n (List (FG.Att sp.n))}
   obtain rfl := Option.some.inj (hE'.symm.trans hE)
   exact ⟨y, hy, i, hE, hE'h ▸ hBh⟩
 
-/-- **HR.1 (c), the first clause of (K1_𝓔) of G1.10 with `T₀ = a_z − Δ`.** The namers of a high
-entry by `a_z − Δ` are the faulty validators: an honest one would have signed an attestation of
-height `≥ H_z + 1` (the entry's state is the same at every honest node) before `a_z`. -/
+/-- **HR.1 (c), the namers half of the first clause of (K1′_𝓔) of G1.10 with `T₀ = a_z − Δ`.**
+The namers of a high entry by `a_z − Δ` are the faulty validators: an honest one would have signed
+an attestation of height `≥ H_z + 1` (the entry's state is the same at every honest node) before
+`a_z`. (K1′) also counts the timeouters at the entry's height `h_E ≥ H_z + 1`: an honest one
+signed before `a_z` a timeout whose height pair has height `h_E`, which `reset_le_of_high` (the
+second conjunct of HR.1 (c)) excludes, so the namers and the timeouters together are faulty and
+the union bound of (K1′) follows from these two conjuncts with `faulty_lt_q`. The quiet window
+after `a_z` needs lemma N (no honest timeout above `H_z`, `Outcome.no_high_timeout_of_sources`). -/
 theorem namers_lt_q (hrun : GoldilocksRun proposer dg H tr ini) (hh : tr.HealthyRun H ΔF g)
     (hnc : Compose.NoCollRun dg tr) {a : Time} (hR : IsReset tr H g a)
     {E : AC.Blk sp.n (List (FG.Att sp.n))} (hE : E ∈ HighEntries tr H (HZ tr H g)) :

@@ -713,8 +713,10 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   attestation. The Goldilocks engine run supplies it after GST (`kept_service_psync_at`, from
   `kept_relay_psync_at`: forwarding on entry into `K`, `forwardAtKept_at`, and the receiver's
   admission, `held_forward_kept_before_at`); that admission reads the relay of the witness
-  children, `forward_receipt_kept_at`, whose envelope restatement is the other open item of the
-  witnessed timeout, so the field's supply depends on it and on nothing else new. The healing
+  children, `forward_receipt_kept_at`, proved over the envelope that carries the witness wrappers
+  (every released wrapper carries them, `released_forward_witnesses_carried`, from the stored
+  wrappers of the witness roots, `witnessWrappers_mapM`), so the field is supplied without
+  `sorry`. The healing
   reset service (`Healing.Growing.ResetService`) does not carry the field; `ResetService.toService`
   takes it as an argument.
 - **Leaf 4 of the generic healing contract counts a timeout at the height

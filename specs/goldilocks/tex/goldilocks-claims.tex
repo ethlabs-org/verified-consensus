@@ -256,7 +256,10 @@ proving).
 
 \subsection{Parameters}
 
-$n=|V|\geq1$, weights~$1$, $q=\lceil 2n/3\rceil$.  $\Delta>0$, $\Delta_F\geq\Delta$.
+$n=|V|\geq1$, weights~$1$, $q=\lceil 2n/3\rceil$.  $\Delta>0$, $\Delta_F\geq\Delta$.  (The Lean
+generic healing contract assumes no order between $\Delta$ and $\Delta_F$: where a deadline needs
+both an attestation, delivered within $\Delta_F$, and the witness of a timeout, a block relayed
+within $\Delta$, it reads $\max(\Delta,\Delta_F)$, which is $\Delta_F$ under this assumption.)
 Committees: every node claim of this file assumes the population committee,
 $\mathcal K_s=V$ for every slot~$s$, so $|\mathcal K_s|=n$ and every honest validator that is awake and joined
 at $t_s+\Delta$, the latest time of the slot-$s$ vote, votes in slot~$s$.  The protocol
@@ -1070,7 +1073,10 @@ of $X$ and~$B$; (c) the $\Sigma.F$ and $\Sigma.J$ of~$y$ stay compatible with~$B
 on $[t_s,T+\Delta)$, and in the tick at $T+\Delta$ after $y$ accepts the block
 that it proposes there (before any object received at $T+\Delta$).  (Every
 entry of $X$'s chain that conflicts with~$B$ strictly extends $y$'s $\Sigma.F$
-at~$t_s$, so it is in~$\mathcal E$.)  The healing reset induction uses the same
+at~$t_s$, so it is in~$\mathcal E$.)  \emph{Open under the witnessed timeout:} at
+this scope ($\mathrm K1'_{\mathcal E}$) needs the timeouters at the heights of~$\mathcal E$
+as well as the namers, and a quiet window free of honest timeouts at those heights; C1.1
+supplies neither (see C1.1, ``Open under the witnessed timeout'').  The healing reset induction uses the same
 node with a height-scoped $\mathcal E$, for which (K0) need not hold; its reset
 must be defined by time, the first public time $a_z$ at which an honest attestation at
 the new height is signed, with $T_0<a_z$ and every attestation signed at~$a_z$ covered
@@ -1252,7 +1258,9 @@ $\mathsf{Clean}(s,m,B)$:
   honest and sign at or before $t_{s+1}+\Delta$ an attestation whose height pair
   names~$E'$, have weight less than~$q$.  (Dirt below the honest finalized tips
   is not constrained: no honest node accepts a block whose chain uses it
-  after~$t_s$.)
+  after~$t_s$.)  This bounds the namers only; under the witnessed timeout
+  ($\mathrm K1'_{\mathcal E}$) also counts the timeouters at the entry's height (see
+  ``Open under the witnessed timeout'' below).
 \item[(K2)] \emph{Height lead.} At each vote of an honest voter~$y$ of a slot
   in $(s,m]$, the voter block tree of~$y$ holds a descendant of~$B$ (or $B$
   itself) that is viable at~$y$, or $B\preceq\Sigma.F$ at~$y$.
@@ -1266,6 +1274,20 @@ when $\fname{ac\_to\_fg}$ at the lock's writer returns $B$ in slot $m$ from that
 fast lock ($j=s$, $s\leq m\leq s+2$, the fast-lock FG-source window, not its expiry),
 every honest joined vote of slot $m+1$
 extends~$B$ (the lean notes' ``recent source, next vote'').
+
+\emph{Open under the witnessed timeout.}  The deduction of (iii) from G1.10 below is
+open under the witnessed timeout, and C1.1 is retired as a Lean statement.  G1.10 now
+assumes ($\mathrm K1'_{\mathcal E}$): the faulty validators, the namers of~$E'$ and the
+validators that time out at $E'$'s height (naming any block) by $T_0$ have weight
+below~$q$, and no honest attestation in $(T_0,T]$ is a timeout at a height
+of~$\mathcal E$.  (K1) bounds the namers alone, and the proof shape shows only that
+honest attestations after the cut name entries compatible with~$B$.  Neither excludes an
+honest timeout at the height of a conflicting entry~$E'$ that names a block compatible
+with~$B$; such a timeout counts for progress on $E'$'s chain (G0.2 (f)), so it can lift
+a conflicting chain past $E'$'s height.  Closing the deduction needs a (K1) that also
+bounds the early timeouters at the heights of~$\mathcal E$ and a frame argument that no
+honest node times out at such a height in $(T_0,T]$; neither is shown here, and
+$\mathsf{Clean}$ is not strengthened to assume it.
 
 Why (K0)--(K2) are premises.  Honest attestations made before the cut (an
 honest node's source can be a conflicting fast lock of slot $s-2$ or $s-1$
@@ -1293,7 +1315,9 @@ the earlier votes of slot~$s'$ (by (ii) at those events), all earlier.  At an ho
 $t\in(t_{s+1}+\Delta,t_m+\Delta]$: its source is compatible with~$B$ by A1.9
 (its case (i) or (ii) by C0.4), whose hypotheses are the votes that precede it (by (ii)) and the honest
 caches (by G1.10 for earlier events, and (K0)); so its attestation names an entry of
-the source's chain (G0.2 (c)), compatible with~$B$.  At any event at time~$a$
+the source's chain (G0.2 (c)), compatible with~$B$.  (Under the witnessed timeout this
+is not the quiet window of ($\mathrm K1'_{\mathcal E}$): a timeout at the height of a
+conflicting entry is not excluded; see ``Open under the witnessed timeout''.)  At any event at time~$a$
 (an acceptance, a vote, an unlocking): apply G1.10 with $T$ the greatest
 public time at most~$a$ when the event processes an object received at~$a$
 (an attestation of the tick at~$a$ precedes every object processed at~$a$), and the
@@ -1512,8 +1536,11 @@ before~$w$ has already relayed).  Let $a$ be the least slot with
 $t_a\geq w+4\Delta$ and $r=t_{a+2k+2}$.  A \emph{source} is a block other than
 $\bot$ that $\fname{ac\_to\_fg}$ actually passes to $\fname{fg\_attest}$ (an
 unreported candidate is not one); a \emph{matching attestation} for an entry $E$ at
-height~$h$ is an honestly signed height pair $(h,E,\tau)$ with either
-value of~$\tau$.  The constants are
+height~$h$ is an honestly signed attestation that counts at~$h$ on a chain with entry~$E$:
+a target vote $(h,E)$, or a timeout at~$h$, whatever block it names (the witnessed
+timeout).  An honest proposer includes a timeout at its parent's height only with the
+block it names in its dependency store~$K$, so a matching timeout naming $N\neq E$ is
+included once $N$ is in the proposer's~$K$ (the relay of~$K$, within~$\Delta$ after GST).  The constants are
 \[
 D=(8k+48)\Delta+2G,\qquad C=D+4\Delta\delta_{\mathrm t}+\Delta_F+G+\Delta,\qquad
 A=2C+\Delta .
@@ -1646,8 +1673,10 @@ descendant at~$m$ shares its ancestor's entry at $m-1$).  Included client
 subclaim (P1/P2): in a settled effective phase, an actual
 source whose entry is $E$ at $h\geq\ell$ on an allowed branch is not refused
 by a conflicting client finality lock at~$h$, so the client emits a matching
-target or timeout, or its durable record already holds a matching attestation (not
-for an unreported candidate or a source below the floor).}
+target or timeout, or its durable record already holds a matching attestation: its
+earlier target for~$E$, or its one timeout at~$h$, whatever block that timeout names (the
+client refuses every later source at~$h$ after it, and that timeout counts at~$h$ on
+$E$'s chain); not for an unreported candidate or a source below the floor.}
 {HS.1, HS.2, HS.3, F.1, F.5 (run), A0.3, A0.4, A0.6, A0.7, A0.8, A1.2, A1.3,
 A1.4, G0.2, G0.3, G0.3 (frame), G0.4 (frame), G0.4 (height), G0.5, G1.1,
 G1.2, C0.3, C0.4, C0.5}{paper proof (not in this repository), with the two-height suppression
@@ -1656,9 +1685,13 @@ part of this node's evidence.}{M.}
 
 \dagnode{HS.5}{Attestation delivery, inclusion and PhaseService assembly}{Under the shared
 premises, for the witness $(s,h,E,W,v)$ of HS.4 let
-$b=\max(v+\Delta_F,\ t_{E.\slot+\delta_{\mathrm t}})+G+\Delta$.  Every matching
+$b=\max(v+\max(\Delta,\Delta_F),\ t_{E.\slot+\delta_{\mathrm t}})+G+\Delta$.  Every matching
 attestation chosen in HS.4 is on the retained parent chain or in every honest
-inclusion proposer's pool by $v+\Delta_F$; until $\min(e,b)$ every honest
+inclusion proposer's pool by $v+\Delta_F$, and when it is a timeout naming a block
+$N\neq E$, $N$ is in that proposer's~$K$ by $v+\Delta$ ($N$ is in the signer's tree at the
+signing, and $K$ is relayed within~$\Delta$); so every honest inclusion proposal from
+$v+\max(\Delta,\Delta_F)$ on includes it (row delivery alone does not suffice: the proposer
+drops a timeout whose witness it lacks).  Until $\min(e,b)$ every honest
 inclusion proposal extends~$E$ and keeps the progress bits already included,
 unless $E$ has crossed, and such proposals are accepted and relayed.  These
 conclusions and HS.4 hold across every lower advance of $\Sigma.F$ without
@@ -1668,7 +1701,7 @@ ended or $h$ has crossed; the crossing-or-phase-end deadline is at most
 $w+C$.  \emph{Continuation}: if the service is at $m-1$ and no
 effective phase end or frontier rise occurs by $w+C$, the scheduled honest
 mature inclusion proposal~$X$ (the first honest ready one after
-$\max(v+\Delta_F,t_{E.\slot+\delta_{\mathrm t}})$, kept even if its parent chain
+$\max(v+\max(\Delta,\Delta_F),t_{E.\slot+\delta_{\mathrm t}})$, kept even if its parent chain
 crossed earlier, not an arbitrary crossing carrier) has height~$m$, every
 honest slot-$x$ vote is exactly~$X$, $X$ is accepted by every honest node
 strictly before $t_x+\Delta\leq w+C$, and its parent extends~$W$ and $X$
@@ -1681,9 +1714,10 @@ effective phase change or frontier rise occurs by $w+A$, $A=2C+\Delta$
 served entry is at~$m$).  Included consumption subclaim
 (P3): if at~$v$ a fixed viable entry $E$ at $h\geq\ell$ has matching
 progress attestations of weight $\geq q$, on the selected chain or in its honest
-proposer's pool by $v+\Delta_F$, and honest ready proposals until crossing
+proposer's pool by $v+\Delta_F$, with the witness of each matching timeout in that
+proposer's~$K$ by $v+\Delta$, and honest ready proposals until crossing
 keep that branch and its progress bits, then an honest proposal after both
-$v+\Delta_F$ and $t_{E.\slot+\delta_{\mathrm t}}$ crosses~$h$, accepted by~$b$
+$v+\max(\Delta,\Delta_F)$ and $t_{E.\slot+\delta_{\mathrm t}}$ crosses~$h$, accepted by~$b$
 (the target arm may fire earlier; if loose BJ blocks it, the mature progress
 arm fires).  Its branch and attestation premises are discharged by HS.4 and the
 delivery above, not assumed as extra hypotheses of $\mathsf{PhaseService}(D)$.}
@@ -1954,8 +1988,14 @@ be the first public time at which an honest validator signs one.  Then:
   frontier is at most $H_z+1$, so every honest attestation signed at~$a_z$ has height
   at most $H_z+1$;
 \item for every set $\mathcal E$ of entries of heights $\geq H_z+1$, the
-  first clause of ($\mathrm K1_{\mathcal E}$) of G1.10 holds with
-  $T_0=a_z-\Delta$.
+  first clause of ($\mathrm K1'_{\mathcal E}$) of G1.10 holds with
+  $T_0=a_z-\Delta$: the validators that are faulty, or sign by $T_0$ an attestation
+  naming an entry of~$\mathcal E$ or a timeout at a height of~$\mathcal E$, are the
+  faulty ones.  Both kinds of honest signing are excluded by the first item: a target
+  naming an entry~$E$ of height $h_E\geq H_z+1$ has a height pair of height~$h_E$, since
+  $E$'s state is the same at every honest node, and a timeout at $h_E$ has a height pair
+  of height $h_E$, whatever block it names.  So the namers and the timeouters together
+  are faulty, and the bound is $f<q$.
 \end{itemize}
 This is the time-defined reset of G1.10: for every $T\geq a_z$, every honest
 attestation signed at~$a_z$ lies in $(T_0,T]$.}
@@ -2006,7 +2046,7 @@ The count: there are at most three attempts per frontier value (HR.2) and
 two rises above $H_z$; then HR.1 (b) applies.
 (Loose BJ enters only through HS.5's consumption step.  On the retained
 branch, the first honest ready inclusion proposal after
-$\max(v+\Delta_F,t_{E.\slot+\delta_{\mathrm t}})$ crosses the entry, unless
+$\max(v+\max(\Delta,\Delta_F),t_{E.\slot+\delta_{\mathrm t}})$ crosses the entry, unless
 the entry has already crossed: by justification if that is enabled,
 otherwise by the mature progress arm.  Acceptance adds at most~$\Delta$.)}
 {HS.0, HS.5, HR.1, HR.2, G0.2}
@@ -2046,8 +2086,17 @@ at~$h$ of the honest client records name at most one block.
 The proof is C1.1's first-violating-event induction, with G1.10 at the
 height-scoped scope: $\mathcal E_B$ is the set of entries of height
 $\geq H_z+1$ that conflict with~$B$, $T_0=a_z-\Delta$, and every attestation signed
-at $a_z$ is covered.  It is not an instance of C1.1, because (K0) and (K1)
-need not hold at~$a_z$.}
+at $a_z$ is covered.  The first clause of ($\mathrm K1'_{\mathcal E_B}$) is HR.1 (c).
+Its quiet window needs, besides (R1) for the names, that no honest attestation in
+$(T_0,T]$ is a timeout at a height $\geq H_z+1$.  This is lemma~N: a node signs a
+timeout at height~$h$ only after a target at~$h$ for another block (or an earlier
+timeout at~$h$, excluded by induction from the empty record); above $H_z$ the entries
+that an honest node's signings name lie below pairwise comparable high origins (R1,
+at the origins written before the signing), and two entries at one height below
+comparable blocks are one block, so the earlier target names the current entry and no
+timeout is signed.  The induction uses N at a signing only through the comparison of
+origins written before it, so the order of the first-violating-event induction is kept.
+It is not an instance of C1.1, because (K0) and (K1) need not hold at~$a_z$.}
 {HR.1, G1.10, G1.2, G0.2, G0.3, G0.4 (height), G0.5, A0.4, A1.2, A1.3, A1.4,
 A1.5, C0.4, C0.5, F.5 (run)}
 {paper proofs (not in this repository) of R4, R5, the first-time tick lemma,
