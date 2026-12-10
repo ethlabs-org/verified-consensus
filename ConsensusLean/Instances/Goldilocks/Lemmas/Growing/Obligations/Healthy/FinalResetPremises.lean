@@ -77,7 +77,7 @@ theorem final_reset_premises_of_shared_within_at
     (hmature : (Sys (goldilocks S) V).heal (K S A) .final Q.index Q.gst Q.run +
       5 * (L : Time) * Q.run.1.ΔAC ≤ Q.query)
     (hlat : Generic.VoteLatencyAt Q.trace Q.keys d)
-    (htimeout : 6 * Q.params.Δ + (d + (Gs : Time) * Q.params.Δ) + ΔF ≤
+    (htimeout : 6 * Q.params.Δ + (d + (Gs : Time) * Q.params.Δ) + max Q.params.Δ ΔF ≤
       4 * Q.params.Δ * (S.δt : Time))
     {sign : Fin Q.params.n → Time → Bool}
     (hcal : Q.trace.SignCalendarAt (runProposer S Q.run.2 Q.hn) (digestOf S Q.run.2) Q.keys sign)

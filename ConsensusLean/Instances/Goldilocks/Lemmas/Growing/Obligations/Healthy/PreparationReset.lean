@@ -96,6 +96,18 @@ theorem healthy_preparation_reset_at
     change 6 * Q.params.Δ + _ ≤ 4 * Q.params.Δ * (A.fgSlots : Time) at hd
     rw [hδeq]
     nlinarith only [hd, hc, hΔ, hG, hRΔ, mul_le_mul_of_nonneg_right hc hΔ.le]
+  -- the reset rounds pay the larger of the relay delay `Δ` and the FG delay
+  have htimeoutM : 6 * Q.params.Δ + (Gs : Time) * Q.params.Δ +
+      max Q.params.Δ (protoFGDelay (Model.pubOf Q.run.1) + (A.releaseGap : Time) * Q.params.Δ) ≤
+      4 * Q.params.Δ * (Q.params.toParams.fg.δt : Time) := by
+    rcases max_cases Q.params.Δ (protoFGDelay (Model.pubOf Q.run.1) +
+        (A.releaseGap : Time) * Q.params.Δ) with ⟨hm, -⟩ | ⟨hm, -⟩ <;> rw [hm]
+    · have h7 := seven_mul_le_fgSlots S A hΔ.le
+      have hc : (4 : Time) * A.fgSlots + A.releaseGap + Gs ≤ 4 * S.δt := by exact_mod_cast hGsT
+      have hG : (0 : Time) ≤ (Gs : Time) * Q.params.Δ := mul_nonneg (Nat.cast_nonneg _) hΔ.le
+      rw [hδeq]
+      nlinarith only [h7, hc, hΔ, hG, hRΔ, mul_le_mul_of_nonneg_right hc hΔ.le]
+    · exact htimeoutG
   have htimeout : 6 * Q.params.Δ + (protoFGDelay (Model.pubOf Q.run.1) +
       (A.releaseGap : Time) * Q.params.Δ) ≤ 4 * Q.params.Δ * (Q.params.toParams.fg.δt : Time) := by
     have hG : (0 : Time) ≤ (Gs : Time) * Q.params.Δ := mul_nonneg (Nat.cast_nonneg _) hΔ.le
@@ -204,7 +216,7 @@ theorem healthy_preparation_reset_at
   obtain ⟨a, ha, hab⟩ := Generic.exists_reset_within O (Gp := (Q.index : Nat))
     (L := healthyDrainLen S Q.index) hβ hgrid hRun hPr
     (Generic.voteLatency_zero_from (R.run_local hRun)) le_rfl
-    (by rw [hG, zero_add]; exact htimeoutG) Q.index.1.pos
+    (by rw [hG, zero_add]; exact htimeoutM) Q.index.1.pos
     (by rw [hW, healthyDrainLen_val]; change 2 * S.k + _ ≤ 2 * S.k + _ + 1; omega) hgr hcz
     (fun s₀ N hs₀ hN => by
       rw [hG] at hN
