@@ -61,8 +61,18 @@ pending pair of that state.
 $\Sigma.F$ is the accepted finalization, $(\Sigma.J,\Sigma.h_j)$ is the
 lex-greatest justification of the accepted states that
 extends~$\Sigma.F$, and $\Sigma.\hmax$ is the greatest accepted state
-height.  With the tree, the chain states and the pool, these caches are the FG
-state.  The FG frame is derived from it when used.
+height.  With the tree, the chain states, the dependency store and the pool, these caches are
+the FG state.  The FG frame is derived from it when used.
+
+The \emph{dependency store} $\Sigma.K$ holds every block whose parent is in~$\Sigma.K$, whose
+gate's blocks are in~$\Sigma.K$, and whose state transition from the parent's chain state
+in~$\Sigma.K$ succeeds, whatever $\Sigma.F$ is; $\Sigma.\sigma_K[B]$ is the chain state of a
+block~$B$ of~$\Sigma.K$.  Initially $\Sigma.K$ holds genesis, with the initial chain state.  The
+\emph{gate} of a block~$B$ read against a chain state~$\sigma$ is the list of the blocks that
+the timeouts of~$B$ at height~$\sigma.h$ name.  A block enters $\Sigma.\T$ only when it also
+enters $\Sigma.K$, so $\Sigma.\T\subseteq\Sigma.K$ and $\Sigma.\sigma_K[B]=\Sigma.\sigma[B]$ for
+$B\in\Sigma.\T$.  No rule removes a block from~$\Sigma.K$.  The caches, the frame and the pool
+read $\Sigma.\T$ only; a block of $\Sigma.K$ not in $\Sigma.\T$ serves the gate and forwarding.
 
 The fork-choice root is~$\Sigma.F$.  A block~$B$
 is \emph{viable} when $\Sigma.\sigma[B].h\geq\Sigma.\hmax$, or
@@ -76,20 +86,45 @@ with a viable descendant.
 {\footnotesize
 \begin{algorithmic}[1]
 \Function{fg\_on\_block}{$\Sigma,B$}
-  \Comment{returns whether $B$ is accepted}
-  \If{$B.\rootf$ is the root of a block of $\Sigma.\T$ or
-      $B.\parent\notin\Sigma.\T$ or $\Sigma.F\not\preceq B$}
+  \Comment{returns whether $B$ is accepted into $\Sigma.\T$}
+  \If{$B.\rootf$ is the root of a block of $\Sigma.\T$ or of $\Sigma.K$, or
+      $B.\parent\notin\Sigma.\T$, or $B.\parent\notin\Sigma.K$, or $\Sigma.F\not\preceq B$}
     \State \Return $\mathsf{false}$
+  \EndIf
+  \If{a block of $\Call{gate}{\Sigma.\sigma[B.\parent],B}$ is not in $\Sigma.K$}
+    \State \Return $\mathsf{false}$
+    \Comment{a witness is missing}
   \EndIf
   \State $\Sigma.\sigma[B]\gets
     \Call{state\_transition}{\Sigma.\sigma[B.\parent],B}$
   \Comment{a failed assertion: no write, return $\mathsf{false}$}
-  \State add $B$ to $\Sigma.\T$
+  \State add $B$ to $\Sigma.\T$ and to $\Sigma.K$;\quad $\Sigma.\sigma_K[B]\gets\Sigma.\sigma[B]$
   \State \Call{update\_finality}{$\Sigma,\Sigma.\sigma[B]$}
   \ForAll{$a\in B.\mathsf{attestations}$}
     \State \Call{fg\_on\_attestation}{$\Sigma,a$}
   \EndFor
   \State \Return $\mathsf{true}$
+\EndFunction
+\vspace{1pt}
+\Function{fg\_keep}{$\Sigma,B$}
+  \Comment{after $\Call{fg\_on\_block}{}$ returned $\mathsf{false}$: write $B$ into $\Sigma.K$ only}
+  \If{$B.\rootf$ is the root of a block of $\Sigma.K$, or $B.\parent\notin\Sigma.K$}
+    \State \Return
+    \Comment{rejected entirely: nothing is written}
+  \EndIf
+  \If{a block of $\Call{gate}{\Sigma.\sigma_K[B.\parent],B}$ is not in $\Sigma.K$}
+    \State \Return
+  \EndIf
+  \State $\Sigma.\sigma_K[B]\gets
+    \Call{state\_transition}{\Sigma.\sigma_K[B.\parent],B}$
+  \Comment{a failed assertion: no write}
+  \State add $B$ to $\Sigma.K$
+  \Comment{nothing else: no cache, frame or pool write}
+\EndFunction
+\vspace{1pt}
+\Function{gate}{$\sigma,B$}
+  \State \Return the blocks $T$ of the timeouts $(h,T,\mathsf{true})$ of
+    $B.\mathsf{attestations}$ with $h=\sigma.h$
 \EndFunction
 \vspace{1pt}
 \Function{fg\_on\_attestation}{$\Sigma,a$}

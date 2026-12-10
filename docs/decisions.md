@@ -666,6 +666,12 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   missing dependency) and its forwarding and relay still follow `Σ.T` acceptance. No EPBS theorem claims the
   relay of `K`; this is revisited before the change lands.
 
+  The off-frame case is tested on a run, not on an engine run. `ConsensusLeanTest/Goldilocks/Run/OffFrame`
+  proves the off-frame premises on a reachable store of `conflictRun` (a `RunTrace` run) and runs the
+  node's block handler there: the block enters `K` and not `Σ.T`. No test delivers a released forwarding
+  wrapper to a second engine of a concrete `Model.Run`, because the repository has no concrete Goldilocks
+  engine run; the engine side rests on the proved `forwardAtKept_at` and `kept_relay_syncUntil_at`.
+
 ### Committee modelling
 
 - **One family for every vote binding.** `goldilocks S` is the Goldilocks family at a
