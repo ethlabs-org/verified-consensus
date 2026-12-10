@@ -370,9 +370,14 @@ theorem reset_of_high_source_at_from {P : Params} {A : NodeAC P}
     · obtain ⟨j, hj, att, hs, hah, -⟩ :=
         (hrun.client_record_origin (hrun.time_nonneg k) hle hy _ _).1 (Or.inl hb)
       exact hprev ⟨j, hj, att, hs, hah.symm ▸ hh⟩
-    · -- STAGE-B (witnessed timeout): the client also refuses after its one timeout at the height,
-      -- or a timeout after a finality pair there; such a refusal names no row for this entry.
-      sorry
+    · -- the witnessed refusals: a recorded timeout is an earlier signing at the height, and a
+      -- recorded finality pair there is excluded by the free lock
+      rcases hb with hb | ⟨-, hl⟩
+      · obtain ⟨r, hr⟩ := Finset.nonempty_of_ne_empty hb
+        obtain ⟨j, hj, att, hs, hah, -⟩ :=
+          (hrun.client_record_origin (hrun.time_nonneg k) hle hy _ _).1 (Or.inr hr)
+        exact hprev ⟨j, hj, att, hs, hah.symm ▸ hh⟩
+      · exact hl hlock
 
 /-! ## Leaf 6 -/
 

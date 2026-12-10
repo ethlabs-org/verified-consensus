@@ -220,6 +220,7 @@ private theorem reset_left_entry_below_at
   have hj : ∀ q < j, tr.time q ≤ tr.time j := fun q hq => hp.run.time_mono hq.le
   obtain ⟨W, hW, att, ha, v, d, hv, hdj, hs, hT, hsource⟩ :=
     hp.left_entry_origin_or_covered_at ht hj hy hjb hE hET hEh hEC hlt
+      (hp.origins_pair_before_at hj hjb)
   have hc' : (tr.upTo (tr.time j)).projAC.CallAt y j ell := by
     rw [RunTrace.upTo_projAC]
     exact (Trace.upTo_callAt tr.projAC).mpr ⟨le_rfl, hc.1⟩

@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SourceCover
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.ResetFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Family
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.LeftEntry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.High
@@ -55,7 +56,7 @@ theorem high_pred_signed_source_or_covered_before_at
         clear * - hCh; omega)
   obtain ⟨W, hW, att, ha, v, d₁, hv, hd₁, hsd, haT, hor⟩ :=
     hp.left_entry_origin_or_covered_before_at ht hle hy htb hE hET (by omega) hEC
-      (by clear * - hfloor hCh hEh; omega)
+      (by clear * - hfloor hCh hEh; omega) (hp.origins_pair_before_at hle htb)
   rcases hor with ⟨r, hrd, l, O, hoO, hEO⟩ | ⟨hvz, hcov⟩
   swap
   · exact Or.inr ⟨E, hE, hcov, by omega, v, d₁, att, hd₁, hvz, hsd, haT⟩

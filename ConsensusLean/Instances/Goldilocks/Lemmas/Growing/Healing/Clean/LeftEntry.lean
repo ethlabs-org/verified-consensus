@@ -43,14 +43,17 @@ theorem ResetPremisesUpTo.left_entry_origin_of_quarantine_at
     (hE : E ∈ (tr.state y k).fg.tree) (hET : ((tr.state y k).fg.σ E.root).Th = E.root)
     (hEh : HZ tr H g + 1 ≤ ((tr.state y k).fg.σ E.root).h) (hEC : (tr.state y k).fg.Anc E C)
     (hlt : ((tr.state y k).fg.σ E.root).h < ((tr.state y k).fg.σ C.root).h)
-    (hpre : ResetPremisesUpTo.InQuarantine sp g b) :
+    (hpre : ResetPremisesUpTo.InQuarantine sp g b)
+    (hpair : ∀ z d n O, d < k → HighOrigin tr H g z d n O →
+      ∀ z' d' n' O', d' < k → HighOrigin tr H g z' d' n' O' →
+      Compatible (tr.HonestBlocksAt H) O O') :
     ∃ W ∈ (tr.state y k).fg.tree, ∃ att ∈ W.fgPayload, ∃ v d, v ∈ H t ∧ d < k ∧
       tr.SignAt v d att ∧ att.T = E.root ∧ ∃ r < d, ∃ l O, HighOrigin tr H g v r l O ∧
         Anc (tr.HonestBlocksAt H) E O := by
   have hq := hp.quorum_at ht htb
   obtain ⟨W, hW, att, ha, v, hv, d, hd, hs, hT, rest⟩ :=
     Outcome.left_entry_origin_at hp.run hp.noColl ht hle hy hq hE hET hEh hEC hlt
-      (hp.snapshot.imp fun _ h => h.1) fun D hD => htb.trans (hpre D hD)
+      (hp.snapshot.imp fun _ h => h.1) (fun D hD => htb.trans (hpre D hD)) hpair
   exact ⟨W, hW, att, ha, v, d, hv, hd, hs, hT, rest⟩
 
 /-- **Left-entry provenance, with the cover**: a high entry left by a reader honest at
@@ -65,7 +68,10 @@ theorem ResetPremisesUpTo.left_entry_origin_or_covered_before_at
     (hy : y ∈ H t) (htb : t ≤ b) {E C : AC.Blk sp.n (List (FG.Att sp.n))}
     (hE : E ∈ (tr.state y k).fg.tree) (hET : ((tr.state y k).fg.σ E.root).Th = E.root)
     (hEh : HZ tr H g + 1 ≤ ((tr.state y k).fg.σ E.root).h) (hEC : (tr.state y k).fg.Anc E C)
-    (hlt : ((tr.state y k).fg.σ E.root).h < ((tr.state y k).fg.σ C.root).h) :
+    (hlt : ((tr.state y k).fg.σ E.root).h < ((tr.state y k).fg.σ C.root).h)
+    (hpair : ∀ z d n O, d < k → HighOrigin tr H g z d n O →
+      ∀ z' d' n' O', d' < k → HighOrigin tr H g z' d' n' O' →
+      Compatible (tr.HonestBlocksAt H) O O') :
     ∃ W ∈ (tr.state y k).fg.tree, ∃ att ∈ W.fgPayload, ∃ v d, v ∈ H t ∧ d < k ∧
       tr.SignAt v d att ∧ att.T = E.root ∧
         ((∃ r < d, ∃ l O, HighOrigin tr H g v r l O ∧ Anc (tr.HonestBlocksAt H) E O) ∨
@@ -75,7 +81,7 @@ theorem ResetPremisesUpTo.left_entry_origin_or_covered_before_at
   rcases hp.quarantine_or_cover_at htb with hpre | hc
   · obtain ⟨W, hW, att, ha, v, hv, d, hd, hs, hT, rest⟩ :=
       Outcome.left_entry_origin_at hp.run hp.noColl ht hle hy hq hE hET hEh hEC hlt hsnap
-        hpre
+        hpre hpair
     exact ⟨W, hW, att, ha, v, d, hv, hd, hs, hT, Or.inl rest⟩
   · obtain ⟨W, hW, att, ha, v, hv, d, hd, hs, hT, hcov⟩ :=
       Outcome.left_entry_covered_before_at hp.run hp.noColl ht hle hy hq hE hET hEh hEC hlt
@@ -91,13 +97,16 @@ theorem ResetPremisesUpTo.left_entry_origin_or_covered_at
     (hy : y ∈ H t) (htb : t ≤ b) {E C : AC.Blk sp.n (List (FG.Att sp.n))}
     (hE : E ∈ (tr.state y k).fg.tree) (hET : ((tr.state y k).fg.σ E.root).Th = E.root)
     (hEh : HZ tr H g + 1 ≤ ((tr.state y k).fg.σ E.root).h) (hEC : (tr.state y k).fg.Anc E C)
-    (hlt : ((tr.state y k).fg.σ E.root).h < ((tr.state y k).fg.σ C.root).h) :
+    (hlt : ((tr.state y k).fg.σ E.root).h < ((tr.state y k).fg.σ C.root).h)
+    (hpair : ∀ z d n O, d < k → HighOrigin tr H g z d n O →
+      ∀ z' d' n' O', d' < k → HighOrigin tr H g z' d' n' O' →
+      Compatible (tr.HonestBlocksAt H) O O') :
     ∃ W ∈ (tr.state y k).fg.tree, ∃ att ∈ W.fgPayload, ∃ v d, v ∈ H t ∧ d < k ∧
       tr.SignAt v d att ∧ att.T = E.root ∧
         ((∃ r < d, ∃ l O, HighOrigin tr H g v r l O ∧ Anc (tr.HonestBlocksAt H) E O) ∨
           (v ∈ H (max (cutZ sp.toParams g) t) ∧ CoveredUpTo tr H g a b (sp.slot t) E)) :=
   let ⟨W, hW, att, ha, v, d, hv, hd, hs, hT, h⟩ :=
-    hp.left_entry_origin_or_covered_before_at ht hle hy htb hE hET hEh hEC hlt
+    hp.left_entry_origin_or_covered_before_at ht hle hy htb hE hET hEh hEC hlt hpair
   ⟨W, hW, att, ha, v, d, hv, hd, hs, hT, h.imp id fun h => ⟨h.1, h.2.coveredUpTo⟩⟩
 
 end Consensus.Goldilocks.Healing.Growing

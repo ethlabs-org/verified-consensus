@@ -45,7 +45,7 @@ private theorem held_target_vote_domain_of_row_bound_before_at
       Compatible (tr.HonestBlocksAt H) B O)
     (_hseedCompare : ∀ z d n O, d < i → HighOrigin tr H g z d n O →
       Compatible (tr.HonestBlocksAt H) S O)
-    (_hpair : ∀ z d n O, d < i → HighOrigin tr H g z d n O →
+    (hpair : ∀ z d n O, d < i → HighOrigin tr H g z d n O →
       ∀ z' d' n' O', d' < i → HighOrigin tr H g z' d' n' O' →
       Compatible (tr.HonestBlocksAt H) O O')
     (hrow : ∀ W ∈ (tr.state y i).fg.tree, ∀ att ∈ W.fgPayload,
@@ -92,7 +92,7 @@ private theorem held_target_vote_domain_of_row_bound_before_at
         l' < e.msg.slot ∧ Anc (tr.HonestBlocksAt H) E O := by
     intro E C hE hET hEh hEC hlt
     obtain ⟨W, hW, att, ha, v', d, hv', hd, hs', -, r', hrd, l', O, ho, hEO⟩ :=
-      hp.left_entry_origin_of_quarantine_at ht hle hy hib hE hET hEh hEC hlt hpre
+      hp.left_entry_origin_of_quarantine_at ht hle hy hib hE hET hEh hEC hlt hpre hpair
     have hl := hrow W hW att ha v' d
       (hp.run.antitone (hp.run.time_mono hd.le) hv') hs' hd r' l' O hrd ho
     exact ⟨v', r', l', O, ho, by omega, (hp.run.time_mono (show r' ≤ i by omega)).trans hib,
