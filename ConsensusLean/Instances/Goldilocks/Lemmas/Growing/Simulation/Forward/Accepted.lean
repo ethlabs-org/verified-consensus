@@ -4,6 +4,9 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.PublicationProvenance
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Model
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Forward.Kept
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Forward.Witnesses
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Endpoint.Outputs
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Provenance
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.State
@@ -25,10 +28,10 @@ The signer is honest at its stamp, with the envelope its genuine release there.
 
 Every wrapper nested in a genuine release is in the signer's view after it, hence was itself
 released, and admitted to `K`, by the signer while honest (`released_forward_source_kept_at`).
-The parent-first traversal is `forward_receipt_kept_at`, with the receiver read on its prefix
-through the later of `t₀` and the delivery. The envelope nests the parent's wrapper only:
-under the witnessed timeout a gated witness may lie off the parent's chain, and the envelope must
-gain witness children (open, `docs/notes/witnessed-timeout-stage-b.md`). -/
+Each such wrapper also carries the wrappers of its block's witness roots
+(`released_forward_witnesses_carried`). The dependency-first traversal is
+`forward_receipt_kept_at`, with the receiver read on its prefix through the later of `t₀` and the
+delivery. -/
 
 namespace Consensus.Goldilocks.Simulation
 
@@ -87,14 +90,117 @@ private theorem released_forward_source_kept_at (hv : rho.ExecutionValid)
   exact ⟨k, hk.trans_le (cutMap_mono S rho hn (by omega)), hkx ▸ ha, ht,
     hst ▸ sendsAt_time_le S rho hv hsj hs (by omega)⟩
 
+/-- **Witness wrappers in a genuine release.** A forwarding wrapper signed by `x`, contained in an
+object that `x` released while honest, and whose block `x` admitted to `K` at cut `k` while honest,
+carries a wrapper signed by `x` of every witness root of its block (read against `x`'s kept state
+of the parent after that cut), stamped no later than it. The wrapper is a release of `x` at an
+earlier event (`contained_view_released_at`), built at the block's admission with the stored
+wrappers of the witness roots (`tick_released_forward_witnessed`,
+`delivery_released_forward_witnessed`); honest nodes record one state per kept block
+(`keptσ_eq_at`). -/
+private theorem released_forward_witnesses_carried (hv : rho.ExecutionValid)
+    (hnc : Compose.NoCollRun (digestOf S rho) (simTraceAt S rho hn))
+    {j₀ : Nat} {x : Fin (Fintype.card V)} {t : Time} {o q : Wire (Fintype.card V) S.vote}
+    (hs : rho.SendsAt (rho.key x) j₀ t) (ho : o ∈ rho.releasesAt j₀)
+    (hx : rho.key x ∉ rho.faultyAt t) (hq : Model.Obj.Contains o q)
+    {tq : Time} {pq : Option (Wire (Fintype.card V) S.vote)} {C : Blk (S.params (Model.pubOf E) hn)}
+    (hd : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash q) q =
+      some (x, tq, pq, C))
+    {k : Nat} (hk : (simTraceAt S rho hn).KeptAt x k C)
+    (hxk : x ∈ honestKeysAt S rho ((simTraceAt S rho hn).time k)) :
+    ∀ pr, C.parent = some pr →
+      ∀ w ∈ witnessRoots (S.params (Model.pubOf E) hn)
+          (((simTraceAt S rho hn).state x (k + 1)).fg.keptσ pr) C,
+        ∃ qw ∈ q.carried, ∃ tw pw W,
+          decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash q) qw =
+            some (x, tw, pw, W) ∧ W.root = w ∧ tw ≤ tq := by
+  intro pr hpr
+  have hrun := simTraceAt_goldilocksRun S rho hn hv
+  -- The wrapper is a release of `x` at an event no later than `j₀`, at its stamp.
+  have hj₀ : j₀ < rho.events.length := by
+    rcases hs with hs | ⟨_, hs⟩ <;> exact (List.getElem?_eq_some_iff.mp hs).1
+  have hct : rho.cutTime (j₀ + 1) = t := by
+    rcases hs with hs | ⟨_, hs⟩ <;> simp [Model.Run.cutTime, hs, Model.Event.time]
+  have hview : o ∈ rho.ViewIdx (rho.key x) (j₀ + 1) :=
+    rho.mem_viewIdx_iff.mpr ⟨j₀, o, Nat.lt_succ_self _, Or.inl ⟨t, hs, ho⟩, .refl _⟩
+  have hxh : x ∈ honestKeysAt S rho (rho.cutTime (j₀ + 1)) := by
+    rw [mem_honestKeysAt_iff, hct]
+    exact fun h => hx (rho.faultyAt_mono (min_le_left _ _) h)
+  have hsign : rho.signerOf q = some (rho.key x) := by
+    change q.signer?.map rho.key = some (rho.key x)
+    rw [decodeForward_signer hd]
+    rfl
+  obtain ⟨j, hj, s, hsj, hqj⟩ := contained_view_released_at S rho hv hj₀ hview hq hxh hsign
+  have hkx : rho.ownKey (rho.key x) = x := rho.key.symm_apply_apply _
+  have hd' := hd
+  rw [← hkx] at hd'
+  have hst := released_forward_stamp S rho hn hv hsj hqj hd'
+  have hst_le : s ≤ t := sendsAt_time_le S rho hv hsj hs (by omega)
+  have hxs : x ∈ honestKeysAt S rho s := by
+    rw [mem_honestKeysAt_iff]
+    exact fun h => hx (rho.faultyAt_mono ((min_le_left _ _).trans hst_le) h)
+  -- A cut of `x`'s trace, read on the prefix through `s`, keeping the parent and naming the witness
+  -- wrappers against its kept parent state.
+  obtain ⟨n, hbn, ⟨P, hProot, hPn⟩, hwit⟩ : ∃ n, (∀ m < n, (simTraceAt S rho hn).time m ≤ s) ∧
+      (∃ P : Blk (S.params (Model.pubOf E) hn), P.root = pr ∧
+        P ∈ ((simTraceAt S rho hn).state x n).fg.keptSet) ∧
+      ∀ w ∈ witnessRoots (S.params (Model.pubOf E) hn)
+          (((simTraceAt S rho hn).state x n).fg.keptσ pr) C,
+        ∃ qw ∈ q.carried, ∃ tw pw W,
+          decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash q) qw =
+            some (x, tw, pw, W) ∧ W.root = w ∧ tw ≤ tq := by
+    rw [simTraceAt_eq]
+    rcases hsj with hsj | ⟨receipt', hsj⟩
+    · have hjl : j ≤ rho.events.length := (List.getElem?_eq_some_iff.mp hsj).1.le
+      have hb := cutMap_time_le S rho hn hv (i := j) hjl
+      have hc := Obligations.Growing.cutTime_le_of_event rho hv hsj
+      have h := tick_released_forward_witnessed S rho hn hv hsj hqj hd' hpr
+      rw [hkx] at h
+      refine ⟨cutMap S rho hn j, fun m hm => ?_, h⟩
+      have := hb m hm
+      rw [simTraceAt_eq] at this
+      exact this.trans hc
+    · have hjl : j + 1 ≤ rho.events.length := (List.getElem?_eq_some_iff.mp hsj).1
+      have hb := cutMap_time_le S rho hn hv (i := j + 1) hjl
+      have hc : rho.cutTime (j + 1) = s := by simp [Model.Run.cutTime, hsj, Model.Event.time]
+      have h := delivery_released_forward_witnessed S rho hn hv hsj hqj hd' hpr
+      rw [hkx] at h
+      refine ⟨cutMap S rho hn (j + 1), fun m hm => ?_, h⟩
+      have := hb m hm
+      rw [simTraceAt_eq] at this
+      exact this.trans hc.le
+  -- The parent `x` kept after cut `k` is `P`, with the same state.
+  have hs0 : 0 ≤ s := by
+    rcases hsj with hsj | ⟨_, hsj⟩ <;> exact (hv.in_horizon _ (List.mem_of_getElem? hsj)).1
+  obtain ⟨acc₀, hc₀, -, hpost₀⟩ := (RunTrace.keptAt_iff _ _ _ _).mp hk
+  have hbk : ∀ m < k + 1, (simTraceAt S rho hn).time m ≤ (simTraceAt S rho hn).time k :=
+    fun m hm => hrun.time_mono (by omega)
+  have hRx := reachable_upTo hrun (hrun.time_nonneg k) hbk hxk
+  have hCx : C ∈ ((simTraceAt S rho hn).state x (k + 1)).fg.keptSet := by
+    change ((simTraceAt S rho hn).state x (k + 1)).fg.kept C.root = some C
+    rw [(simTraceAt S rho hn).state_succ_of_call hc₀]; exact hpost₀
+  obtain ⟨Z, hZ, hpZ⟩ : ∃ Z : Blk (S.params (Model.pubOf E) hn),
+      Z ∈ ((simTraceAt S rho hn).state x (k + 1)).fg.keptSet ∧ C.parent = some Z.root := by
+    rcases hRx.kept_step hCx with hg | ⟨Z, hZ, hpZ, -⟩
+    · rw [hg] at hpr; cases hpr
+    · exact ⟨Z, hZ, hpZ⟩
+  obtain rfl : Z = P := Compose.Growing.honestKept_root_inj hrun.toLocalRun hnc
+    (Compose.Growing.mem_honestKept.2 ⟨x, k + 1, _, hrun.time_nonneg k, hbk, hxk, hZ⟩)
+    (Compose.Growing.mem_honestKept.2 ⟨x, n, s, hs0, hbn, hxs, hPn⟩)
+    ((Option.some.inj (hpZ.symm.trans hpr)).trans hProot.symm)
+  have hσ := keptσ_eq_at hrun hnc hs0 hbn hxs (hrun.time_nonneg k) hbk hxk hPn hZ
+  rw [hProot] at hσ
+  intro w hw
+  rw [← hσ] at hw
+  exact hwit w hw
+
 /-- **The relay of `K` at a receipt.** A receipt of a forwarding envelope that its signer released
 while honest at its stamp `t` puts the forwarded block in the recipient's `K` by the end of the
 receipt's event, at the recipient's cut at the latest: the result is read at the end of the
 event's cuts `cutMap (i + 1)`, through which the recipient, honest at the delivery, is read on its
 prefix. No premise reads the recipient's `Σ.F`. The signer may be compromised before the delivery.
-
-The envelope nests the parent's wrapper only; under the witnessed timeout the receiver's gate is
-not yet supplied (open: witness children). -/
+The envelope's witness wrappers supply the recipient's gate (`released_forward_witnesses_carried`).
+-/
 theorem received_forward_kept_end_of_released_at (hv : rho.ExecutionValid)
     (hnc : Compose.NoCollRun (digestOf S rho) (simTraceAt S rho hn))
     {i : Nat} {v : V} {receipt o : Wire (Fintype.card V) S.vote}
@@ -154,13 +260,28 @@ theorem received_forward_kept_end_of_released_at (hv : rho.ExecutionValid)
       decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash receipt) q =
         some (x, tq, pq, C) →
       ∃ k, (simTraceAt S rho hn).KeptAt x k C ∧
-        x ∈ honestKeysAt S rho ((simTraceAt S rho hn).time k) := by
+        x ∈ honestKeysAt S rho ((simTraceAt S rho hn).time k) ∧
+        ∀ pr, C.parent = some pr →
+          ∀ w ∈ witnessRoots (S.params (Model.pubOf E) hn)
+              (((simTraceAt S rho hn).state x (k + 1)).fg.keptσ pr) C,
+            ∃ qw ∈ q.carried, ∃ tw pw W,
+              decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash receipt) qw =
+                some (x, tw, pw, W) ∧ W.root = w ∧ tw ≤ tq := by
     intro q tq pq C hq hdec
-    obtain ⟨k, _, ha, hk, htq⟩ := released_forward_source_kept_at S rho hn hv hs₀ ho₀ hx hq
-      ((decodeForward_receipt_iff S rho hn (hc.trans hq)).mp hdec)
-    refine ⟨k, ha, ?_⟩
-    rw [mem_honestKeysAt_iff, hk]
-    exact fun h => hx (rho.faultyAt_mono ((min_le_left _ _).trans htq) h)
+    have hdec' := (decodeForward_receipt_iff S rho hn (hc.trans hq)).mp hdec
+    obtain ⟨k, _, ha, hk, htq⟩ := released_forward_source_kept_at S rho hn hv hs₀ ho₀ hx hq hdec'
+    have hxk : x ∈ honestKeysAt S rho ((simTraceAt S rho hn).time k) := by
+      rw [mem_honestKeysAt_iff, hk]
+      exact fun h => hx (rho.faultyAt_mono ((min_le_left _ _).trans htq) h)
+    refine ⟨k, ha, hxk, fun pr hpr w hw => ?_⟩
+    obtain ⟨qw, hqw, tw, pw, W, hdw, hW, htw⟩ :=
+      released_forward_witnesses_carried S rho hn hv hnc hs₀ ho₀ hx hq hdec' ha hxk pr hpr w hw
+    have hcw : Model.Obj.Contains receipt qw :=
+      hc.trans (hq.trans (Model.Obj.Contains.step hqw (.refl _)))
+    refine ⟨qw, hqw, tw, pw, W, ?_, hW, htw⟩
+    rw [decodeForward_receipt_iff S rho hn hcw,
+      ← decodeForward_receipt_iff S rho hn (Model.Obj.Contains.step hqw (.refl _))]
+    exact hdw
   exact ⟨e, hej, forward_receipt_kept_at hrun hnc hu0 hbe hyu B o σ t p r e hd' hsub hej htu
     hsource⟩
 

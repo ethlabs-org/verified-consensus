@@ -75,7 +75,7 @@ private theorem stamped_apply (t : Time) (st : State sp binding) origin r
     (h : QueueStamped t st) : QueueStamped t (apply st origin r) := by
   refine ⟨h.1, ?_⟩
   intro q hq
-  rcases apply_forward_origin st origin r q hq with hq | ⟨B, acc, p, _, _, _, rfl⟩
+  rcases apply_forward_origin st origin r q hq with hq | ⟨B, acc, p, ws, _, _, _, rfl⟩
   · exact h.2 q hq
   · exact h.1
 
@@ -128,7 +128,7 @@ private theorem stamped_process (t : Time) (st : State sp binding) o hs
   intro q hq
   rcases foldl_processOne_forward_origin (fun _ => st.self)
       (fun _ _ _ _ _ => 0) st.voteIO hs 0 q _ st 0 hq with
-    hq | ⟨B, acc, p, r, _, _, _, _, _, _, he, _⟩
+    hq | ⟨B, acc, p, ws, r, _, _, _, _, _, _, he, _⟩
   · exact h.2 q hq
   · rw [he]
     exact h.1
@@ -155,15 +155,16 @@ theorem proposal_duty_forward_origin (v : V)
     (hst : (shapeOf S hn nd).now = (S.params (Model.pubOf E) hn).toParams.slotTime s)
     (q : Time × List (Wire (Fintype.card V) S.vote))
     (hq : q ∈ (shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1).forwards) :
-    q ∈ (shapeOf S hn nd).forwards ∨ ∃ B acc, ∃ p : Option (Wire (Fintype.card V) S.vote),
-      .fg (.block B acc) ∈ (Node.tickStep (runProposer S rho hn) (digestOf S rho)
+    q ∈ (shapeOf S hn nd).forwards ∨ ∃ B acc, ∃ (p : Option (Wire (Fintype.card V) S.vote))
+      (ws : List _), .fg (.block B acc) ∈ (Node.tickStep (runProposer S rho hn) (digestOf S rho)
         (rho.ownKey v) (shapeOf S hn nd).node (shapeOf S hn nd).now
         (encodeTxs nd.st.2) .proposal).2 ∧
       ((shapeOf S hn nd).node.fg.kept B.root).isNone ∧
       ((Node.tickStep (runProposer S rho hn) (digestOf S rho)
         (rho.ownKey v) (shapeOf S hn nd).node (shapeOf S hn nd).now
         (encodeTxs nd.st.2) .proposal).1.fg.kept B.root).isSome ∧
-      q = ((shapeOf S hn nd).now, p.toList ++ [blockObj (S.params (Model.pubOf E) hn) B]) := by
+      q = ((shapeOf S hn nd).now,
+        p.toList ++ ws ++ [blockObj (S.params (Model.pubOf E) hn) B]) := by
   have hact2 := act_propose_snd S hn nd s hs
   have hact1 := shapeOf_act_propose S hn nd.st s hs
   unfold Model.Run.dutyStep at hq
@@ -214,14 +215,89 @@ theorem proposal_duty_forward_origin (v : V)
           (shapeOf S hn nd).now (encodeTxs nd.st.2) d.head p s hslot
         erw [hb] at hq
         rcases apply_forward_origin (sp := S.params (Model.pubOf E) hn)
-            _ _ _ q hq with hq | ⟨B, acc, parent, hB, h0, h1, hq⟩
+            _ _ _ q hq with hq | ⟨B, acc, parent, ws, hB, h0, h1, hq⟩
         · exact Or.inl hq
-        · refine Or.inr ⟨B, acc, parent, ?_, ?_, ?_, hq⟩
+        · refine Or.inr ⟨B, acc, parent, ws, ?_, ?_, ?_, hq⟩
           · simp only [Node.proposeBlock]
             exact List.mem_cons_of_mem _ (by simpa only [hself] using hB)
           · exact h0
           · simp only [Node.proposeBlock]
             simpa only [hself] using h1
+      · change q ∈ (a.1.1 hn).forwards at hq
+        rw [hact1] at hq
+        exact Or.inl hq
+  · exact Or.inl hq
+
+omit [DecidableEq V] in
+/-- A proposal duty's new forwarding entry is the one `queueAccepted` builds for the proposed
+block from the state after `ac_proposal`: its parent's lookup and its witness roots' stored
+wrappers, read against that state's kept parent state. -/
+theorem proposal_duty_forward_entry (v : V)
+    (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (s : Slot) (hs : 0 < s)
+    (hslot : (S.params (Model.pubOf E) hn).toParams.slotOf (shapeOf S hn nd).now = s)
+    (q : Time × List (Wire (Fintype.card V) S.vote))
+    (hq : q ∈ (shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1).forwards) :
+    q ∈ (shapeOf S hn nd).forwards ∨ ∃ B : Blk (S.params (Model.pubOf E) hn),
+      B.RootOk (digestOf S rho) ∧ B.parent ≠ none ∧
+      ((acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).1.fg.kept B.root).isNone ∧
+      ((Node.onBlock (shapeOf S hn nd).self (acProposal (shapeOf S hn nd).node
+        (shapeOf S hn nd).now).1 (shapeOf S hn nd).now B).1.fg.kept B.root).isSome ∧
+      ∃ root, ∃ p : Option (Wire (Fintype.card V) S.vote), B.parent = some root ∧
+        q = ((shapeOf S hn nd).now, p.toList ++
+          (witnessRoots (S.params (Model.pubOf E) hn) ((acProposal (shapeOf S hn nd).node
+            (shapeOf S hn nd).now).1.fg.keptσ root) B).filterMap (shapeOf S hn nd).wrappers ++
+          [blockObj (S.params (Model.pubOf E) hn) B]) := by
+  have hact2 := act_propose_snd S hn nd s hs
+  have hact1 := shapeOf_act_propose S hn nd.st s hs
+  unfold Model.Run.dutyStep at hq
+  split at hq
+  · rename_i hselected
+    change rho.ownKey v ∈ rho.sel (.proposer s) at hselected
+    generalize (Model.protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs) = a
+      at hact1 hact2 hq
+    dsimp only at hq
+    change a.1.1 hn = (propose (shapeOf S hn nd) s).1 at hact1
+    simp only [propose_eq] at hact1 hact2
+    rcases hr : (acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).2.2 with _ | ⟨d, p⟩
+    · simp only [hr] at hact1 hact2
+      erw [hact2] at hq
+      simp only [Option.map_none, Option.toList_none, Model.Run.signedCandidate] at hq
+      split at hq
+      all_goals
+        change q ∈ (a.1.1 hn).forwards at hq
+        rw [hact1] at hq
+        exact Or.inl hq
+    · simp only [hr] at hact1 hact2
+      erw [hact2] at hq
+      have hrole : (Model.protoOf (compiled (goldilocks S)) E).role (.propose s hs) =
+          .proposer s := rfl
+      simp only [Option.map, Option.toList_some] at hq
+      erw [signedCandidate_of_default_mem S rho v (.propose s hs) _ (fun mc hmc => by
+        rw [List.mem_singleton.mp hmc]
+        exact propose_candidateRole_item S s hs _)] at hq
+      simp only [hrole, hselected, ↓reduceIte] at hq
+      dsimp only [List.map] at hq
+      unfold Model.releaseAll at hq
+      split at hq
+      · change q ∈ (recordOwn (a.1.1 hn) _ _).forwards at hq
+        rw [hact1] at hq
+        replace hq := Eq.mp (congrArg (fun st => q ∈ st.forwards)
+          (AsChainShape.recordOwn_eq (sp := S.params (Model.pubOf E) hn)
+            (binding := S.vote) _ _ _)) hq
+        simp only [decodeInfo_encodeInfo] at hq
+        erw [rootOf_digests_item] at hq
+        dsimp only at hq
+        have hb := blockOf_eq_mkBlock S rho hn (rho.ownKey v)
+          (acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).1.fg
+          (shapeOf S hn nd).now (encodeTxs nd.st.2) d.head p s hslot
+        erw [hb] at hq
+        rcases apply_onBlock_forward_entry (sp := S.params (Model.pubOf E) hn)
+            { shapeOf S hn nd with
+              node := (acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).1 } _ q hq with
+          hq | ⟨hf, root, p', hr, -, hq⟩
+        · exact Or.inl hq
+        · refine Or.inr ⟨_, ?_, by simp [Node.mkBlock], hf.1, hf.2, root, p', hr, hq⟩
+          rfl
       · change q ∈ (a.1.1 hn).forwards at hq
         rw [hact1] at hq
         exact Or.inl hq
@@ -240,7 +316,8 @@ private theorem decoded_forward_child_in_receipt
       decodeBlock (S.params (Model.pubOf E) hn) (binding := S.vote) (Model.digests rho.hash receipt)
         (blockObj (S.params (Model.pubOf E) hn) B) = some B := by
   have hchild : Model.Obj.Contains o (blockObj (S.params (Model.pubOf E) hn) B) := by
-    rw [forwardObj_of_decodeForward _ _ _ _ _ _ hd]
+    obtain ⟨ws, hws⟩ := forwardObj_of_decodeForward _ _ _ _ _ _ hd
+    rw [hws]
     apply Model.Obj.Contains.step (c := blockObj _ B)
     · exact List.mem_append_right _ (List.mem_singleton_self _)
     · exact Model.Obj.Contains.refl _
@@ -262,22 +339,21 @@ private theorem poll_candidate_forward_queue (v : V)
       ((Model.protoOf (compiled (goldilocks S)) E).act nd.st (.poll u)).2)
     (hd : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
       some (rho.ownKey v, t, p, B)) :
-    (t, p.toList ++ [blockObj (S.params (Model.pubOf E) hn) B]) ∈
-      (shapeOf S hn nd).forwards := by
+    (t, o.carried) ∈ (shapeOf S hn nd).forwards := by
   obtain ⟨m, cs, hm, _, _, rfl⟩ := rho.mem_signedCandidate.mp ho
   rw [act_poll_snd S hn] at hm
   rcases List.mem_append.mp hm with hm | hm
   swap
   · obtain ⟨a, _, he⟩ := List.mem_map.mp hm
     cases he
-    have heq := forwardObj_of_decodeForward _ _ _ _ _ _ hd
+    obtain ⟨_, heq⟩ := forwardObj_of_decodeForward _ _ _ _ _ _ hd
     have hmsg := congrArg Model.Obj.msg heq
     cases hmsg
   rcases List.mem_append.mp hm with hm | hm
   swap
   · obtain ⟨⟨stamp, vote⟩, _, he⟩ := List.mem_map.mp hm
     cases he
-    have heq := forwardObj_of_decodeForward _ _ _ _ _ _ hd
+    obtain ⟨_, heq⟩ := forwardObj_of_decodeForward _ _ _ _ _ _ hd
     have hmsg := congrArg Model.Obj.msg heq
     cases hmsg
   rcases List.mem_append.mp hm with hm | hm
@@ -289,17 +365,17 @@ private theorem poll_candidate_forward_queue (v : V)
       simp only [hh, Option.map_some, Option.toList_some] at hm
       have he := List.mem_singleton.mp hm
       cases he
-      have heq := forwardObj_of_decodeForward _ _ _ _ _ _ hd
+      obtain ⟨ws, heq⟩ := forwardObj_of_decodeForward _ _ _ _ _ _ hd
       have hc := congrArg Model.Obj.carried heq
-      change [] = p.toList ++ [blockObj (S.params (Model.pubOf E) hn) B] at hc
-      cases p <;> simp at hc
+      change [] = p.toList ++ ws ++ [blockObj (S.params (Model.pubOf E) hn) B] at hc
+      simp at hc
   · obtain ⟨⟨stamp, children⟩, hq, he⟩ := List.mem_map.mp hm
     cases he
-    have heq := forwardObj_of_decodeForward _ _ _ _ _ _ hd
+    obtain ⟨ws, heq⟩ := forwardObj_of_decodeForward _ _ _ _ _ _ hd
     injection heq with _ hmsg hcs
     injection hmsg with hb
     injection hb with ht
-    subst hcs ht
+    subst ht
     exact hq
 
 omit [DecidableEq V] in
@@ -311,12 +387,12 @@ theorem poll_release_forward_queue (v : V)
     (ho : o ∈ (rho.dutyStep v nd (.poll u)).2)
     (hd : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
       some (rho.ownKey v, t, p, B)) :
-    (t, p.toList ++ [blockObj (S.params (Model.pubOf E) hn) B]) ∈
-      (shapeOf S hn nd).forwards := by
+    (t, o.carried) ∈ (shapeOf S hn nd).forwards := by
   unfold Model.Run.dutyStep at ho
   split at ho
-  · exact poll_candidate_forward_queue S rho hn v nd u
+  · have h := poll_candidate_forward_queue S rho hn v nd u
       (Model.releaseAll_subset _ _ _ _ o ho) hd
+    exact h
   · exact False.elim (List.not_mem_nil ho)
 
 omit [DecidableEq V] in
@@ -337,7 +413,7 @@ private theorem duty_forward_stamp (v : V)
     exact absurd hm List.not_mem_nil
   | propose s hpos =>
     obtain ⟨m, cs, _, _, _, rfl⟩ := rho.mem_signedCandidate.mp ho
-    have he := forwardObj_of_decodeForward _ _ _ _ _ _ hd
+    obtain ⟨_, he⟩ := forwardObj_of_decodeForward _ _ _ _ _ _ hd
     injection he with hauth hmsg _
     subst hmsg
     have hh : (ShapeRole.proposer s : ShapeRole S.vote.Kind) = .poll := by
@@ -558,10 +634,11 @@ private theorem delivery_forward_acceptance_decoded (hv : rho.ExecutionValid) {i
     (he : rho.events[i]? = some (.deliver v o t))
     (q : Time × List (Wire (Fintype.card V) S.vote))
     (hq : q ∈ (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).forwards) :
-    ∃ B, ∃ p : Option (Wire (Fintype.card V) S.vote), ∃ k < cutMap S rho hn (i + 1),
+    ∃ B, ∃ (p : Option (Wire (Fintype.card V) S.vote)) (ws : List _),
+      ∃ k < cutMap S rho hn (i + 1),
       (simTrace S rho hn).KeptAt (rho.ownKey v) k B ∧
       (simTrace S rho hn).time k = t ∧
-      q = (t, p.toList ++ [blockObj (S.params (Model.pubOf E) hn) B]) ∧
+      q = (t, p.toList ++ ws ++ [blockObj (S.params (Model.pubOf E) hn) B]) ∧
       decodeBlock (S.params (Model.pubOf E) hn) (binding := S.vote) (Model.digests rho.hash o)
         (blockObj (S.params (Model.pubOf E) hn) B) = some B ∧
       Model.Obj.Contains o (blockObj (S.params (Model.pubOf E) hn) B) := by
@@ -570,7 +647,7 @@ private theorem delivery_forward_acceptance_decoded (hv : rho.ExecutionValid) {i
   rcases foldl_processOne_forward_origin (runProposer S rho hn) (digestOf S rho)
       (stateAt S rho hn v i).voteIO (Model.digests rho.hash o) i q _ (stateAt S rho hn v i) 0
       hq with
-    h | ⟨B, acc, p, r, hr, hb, hkr, hk0, hn', ht', hq, hd, ho⟩
+    h | ⟨B, acc, p, ws, r, hr, hb, hkr, hk0, hn', ht', hq, hd, ho⟩
   · rw [forwards_empty S rho hn hv v i] at h
     exact False.elim (List.not_mem_nil h)
   · simp only [self_eq_ownKey, ht] at hr ht' hq
@@ -579,31 +656,33 @@ private theorem delivery_forward_acceptance_decoded (hv : rho.ExecutionValid) {i
       exact hr
     obtain ⟨k, hk, ha, htime⟩ := keptAt_of_eventCuts S rho hn hv he hr'
       (hn'.trans (self_eq_ownKey S rho hn v i)) hb hkr hk0
-    exact ⟨B, p, k, hk, ha, htime.trans ht', hq, hd,
+    exact ⟨B, p, ws, k, hk, ha, htime.trans ht', hq, hd,
       contains_of_mem_delivered ho⟩
 
 /-- Digest-backed decoding identifies the exact accepted block behind a delivery queue
 entry. Wire equality supplies its header, not its root. -/
 private theorem delivery_decoded_forward_acceptance (hv : rho.ExecutionValid)
     {i : Nat} {v : V} {receipt o : Wire (Fintype.card V) S.vote} {u t : Time}
-    {p : Option (Wire (Fintype.card V) S.vote)} {B : Blk (S.params (Model.pubOf E) hn)}
+    {p : Option (Wire (Fintype.card V) S.vote)} {ws : List (Wire (Fintype.card V) S.vote)}
+    {B : Blk (S.params (Model.pubOf E) hn)}
     (he : rho.events[i]? = some (.deliver v receipt u))
-    (hq : (t, p.toList ++ [blockObj (S.params (Model.pubOf E) hn) B]) ∈
+    (hq : (t, p.toList ++ ws ++ [blockObj (S.params (Model.pubOf E) hn) B]) ∈
       (process (stateAt S rho hn v i) receipt (Model.digests rho.hash receipt)).forwards)
     (hd : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
       some (rho.ownKey v, t, p, B)) :
     ∃ k < cutMap S rho hn (i + 1),
       (simTrace S rho hn).KeptAt (rho.ownKey v) k B ∧
       (simTrace S rho hn).time k = t := by
-  obtain ⟨C, p', k, hk, ha, ht, heq, hc, hcontains⟩ :=
+  obtain ⟨C, p', ws', k, hk, ha, ht, heq, hc, hcontains⟩ :=
     delivery_forward_acceptance_decoded S rho hn hv he _ hq
   have htime : t = u := congrArg Prod.fst heq
   have hwire : blockObj (S.params (Model.pubOf E) hn) (binding := S.vote) B = blockObj _ C := by
     have hlast := congrArg List.getLast? (congrArg Prod.snd heq)
-    cases p <;> cases p' <;> simpa using hlast
+    simpa using hlast
   have hBC : B = C := by
     have hchild : Model.Obj.Contains o (blockObj (S.params (Model.pubOf E) hn) C) := by
-      rw [← hwire, forwardObj_of_decodeForward _ _ _ _ _ _ hd]
+      obtain ⟨ws₀, hws₀⟩ := forwardObj_of_decodeForward _ _ _ _ _ _ hd
+      rw [← hwire, hws₀]
       apply Model.Obj.Contains.step
         (List.mem_append_right _ (List.mem_singleton_self _)) (Model.Obj.Contains.refl _)
     have hroot (r : Wire (Fintype.card V) S.vote)
@@ -639,7 +718,37 @@ theorem delivery_released_forward_kept (hv : rho.ExecutionValid)
     subst b
     split at ho
     · have hq := poll_candidate_forward_queue S rho hn v _ u.toNat ho hd
-      apply delivery_decoded_forward_acceptance S rho hn hv he _ hd
+      obtain ⟨ws, hws⟩ := forwardObj_of_decodeForward _ _ _ _ _ _ hd
+      rw [hws] at hq
+      apply delivery_decoded_forward_acceptance S rho hn hv he (ws := ws) _ hd
+      rw [stateAt_eq]
+      exact hq
+    · exact False.elim (List.not_mem_nil ho)
+  · have hb' := List.mem_singleton.mp hb
+    subst b
+    exact False.elim (gossip_not_forward S rho hn _ u ho hd)
+
+/-- A decoded forwarding object released by a delivery is an entry of the queue of the delivery's
+processing phase, with its exact carried objects and its stamp. -/
+theorem delivery_released_forward_entry (hv : rho.ExecutionValid)
+    {i : Nat} {v : V} {receipt o : Wire (Fintype.card V) S.vote} {u t : Time}
+    {p : Option (Wire (Fintype.card V) S.vote)} {B : Blk (S.params (Model.pubOf E) hn)}
+    (he : rho.events[i]? = some (.deliver v receipt u))
+    (ho : o ∈ rho.releasesAt i)
+    (hd : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
+      some (rho.ownKey v, t, p, B)) :
+    (t, o.carried) ∈
+      (process (stateAt S rho hn v i) receipt (Model.digests rho.hash receipt)).forwards := by
+  obtain ⟨b, hb, ho⟩ := released_candidate_batch S rho (Or.inr ⟨receipt, he⟩) ho
+  rw [eventBatches_eq, he] at hb
+  rcases List.mem_append.mp hb with hb | hb
+  · have hu := (hv.in_horizon _ (List.mem_of_getElem? he)).1
+    rw [deliverDuties_eq S u hu] at hb
+    erw [dutyBatches_cons, dutyBatches_nil] at hb
+    have hb' := List.mem_singleton.mp hb
+    subst b
+    split at ho
+    · have hq := poll_candidate_forward_queue S rho hn v _ u.toNat ho hd
       rw [stateAt_eq]
       exact hq
     · exact False.elim (List.not_mem_nil ho)
@@ -675,7 +784,7 @@ theorem received_forward_blockCall {i : Nat} {v : V}
   obtain ⟨-, hdecode⟩ := decoded_forward_child_in_receipt S rho hn (.refl _) hd
   have hdel : blockObj _ B ∈ delivered (stateAt S rho hn v i).voteIO
       (Model.digests rho.hash receipt) (stateAt S rho hn v i) receipt := by
-    have ho := forwardObj_of_decodeForward _ _ _ _ _ _ hd
+    obtain ⟨ws, ho⟩ := forwardObj_of_decodeForward _ _ _ _ _ _ hd
     apply carried_subset_delivered_self _ _ (not_refuses_of_data _ _ ho)
     rw [ho]
     exact List.mem_append_right _ (List.mem_singleton_self _)

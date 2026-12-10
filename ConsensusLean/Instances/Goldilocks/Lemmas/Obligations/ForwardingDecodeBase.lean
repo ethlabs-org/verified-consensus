@@ -124,12 +124,16 @@ theorem WrappersKept.admit {sp : AC.ACParams}
     (hr : B.parent = some root)
     (hp : (if root = sp.genesisRoot then some none else
       (st.wrappers root).map some) = some p)
-    (hf : NewlyKept st B)
-    (hd : decodeForward sp (tables (forwardObj sp st.self st.now p B))
-      (forwardObj sp st.self st.now p B) = some (st.self, st.now, p, B)) :
+    (hf : NewlyKept st B) {u : Time} {q : Option (Wire sp.n binding)}
+    (hd : decodeForward sp
+      (tables (forwardObj sp st.self st.now p
+        ((witnessRoots sp (st.node.fg.keptσ root) B).filterMap st.wrappers) B))
+      (forwardObj sp st.self st.now p
+        ((witnessRoots sp (st.node.fg.keptσ root) B).filterMap st.wrappers) B) =
+        some (st.self, u, q, B)) :
     WrappersKept tables (apply st none (Node.onBlock st.self st.node st.now B)) := by
   obtain ⟨-, hk, -⟩ := (node_onBlock_fresh_iff st.self st.node st.now B).1 hf
-  apply h.insert B (forwardObj sp st.self st.now p B) st.now p
+  apply h.insert B _ u q
   · exact apply_self _ _ _
   · exact ((apply_onBlock_publications st B).1 hf).1.trans
       (queueAccepted_of_parent st B root p hr hp).1
@@ -245,19 +249,23 @@ private theorem decoded_kept_admit {V : Type} [Fintype V] {E : Env V}
   refine ⟨hq.admit st B hc hf, ?_⟩
   obtain ⟨root, p, hpar, hp, _, _⟩ := onBlock_queues_acceptance_parent st B hc hf
   have hm := (queueAccepted_of_parent st B root p hpar hp).1
-  obtain ⟨u, q, C, hdec, _, _⟩ := hq.stored B.root
-    (forwardObj _ st.self st.now p B) (by rw [hm]; simp)
+  obtain ⟨u, q, C, hdec, _, _⟩ := hq.stored B.root (forwardObj _ st.self st.now p
+    ((witnessRoots (S.params (pubOf E) hn) (st.node.fg.keptσ root) B).filterMap st.wrappers) B)
+    (by rw [hm]; simp)
   have hs : (queueAccepted st B).self = st.self := queueAccepted_self st B
   rw [hs] at hdec
-  have contains : Obj.Contains (forwardObj (S.params (pubOf E) hn) st.self st.now p B)
+  set ws := (witnessRoots (S.params (pubOf E) hn) (st.node.fg.keptσ root) B).filterMap
+    st.wrappers with hws
+  have contains : Obj.Contains (forwardObj (S.params (pubOf E) hn) st.self st.now p ws B)
       (blockObj _ B) :=
     Obj.Contains.step (List.mem_append_right _ (List.mem_singleton_self _)) (Obj.Contains.refl _)
   have hb' := decodeBlock_transport hb (show
-      rootOf (digests rho.hash (forwardObj (S.params (pubOf E) hn) st.self st.now p B))
+      rootOf (digests rho.hash (forwardObj (S.params (pubOf E) hn) st.self st.now p ws B))
         (headerOf _ B) = rootOf (digests rho.hash (blockObj _ B)) (headerOf _ B) by
     exact (rootOf_digests_of_mem S rho _ _ (List.mem_filterMap.mpr ⟨_, contains, rfl⟩)).trans
       (rootOf_digests_blockObj S rho hn B).symm)
-  obtain ⟨rfl, rfl, rfl⟩ := Prod.mk.inj (decoded_forward_fields _ _ _ _ _ hb' hdec)
+  obtain ⟨-, hCB⟩ := decoded_forward_stamp_child _ _ _ _ _ _ hb' hdec
+  rw [hCB] at hdec
   exact hh.admit B root p hpar hp hf hdec
 
 /-- Block handling preserves the joint invariant whether or not it admits the block to `K`.
@@ -289,7 +297,7 @@ private theorem decoded_kept_onBlock {V : Type} [Fintype V] {E : Env V}
 
 /-- Processing a child carried by a receipt preserves decoding and kept correspondence.
 The decoder guard supplies the child's wire validity in the block branch. -/
-private theorem decoded_kept_processOne {V : Type} [Fintype V] {E : Env V}
+theorem decoded_kept_processOne {V : Type} [Fintype V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (io : VoteAuth (S.params (pubOf E) hn).n S.vote)
     (st : State (S.params (pubOf E) hn) S.vote)
@@ -610,31 +618,36 @@ theorem stateAt_clock_bounds {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
         · subst w; rw [lastClock_succ_deliver S rho v he]; exact old
         · rw [lastClock_succ_other S rho v he hw]; exact old
 
-/-- A queued canonical wrapper decodes to its exact child, parent and acceptance stamp.
-The child decoder fixes identity without any root-injectivity assumption. -/
+/-- A queued canonical wrapper decodes to its exact child and acceptance stamp, and is the
+constructed wrapper of the parent reference and witness wrappers it decodes with. The child decoder
+fixes identity without any root-injectivity assumption. -/
 theorem pending_forward_decodes {V : Type} [Fintype V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (st : State (S.params (pubOf E) hn) S.vote)
     (hd : WrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st)
-    (t : Time) (p : Option (Wire (Fintype.card V) S.vote)) (B : Blk (S.params (pubOf E) hn))
-    (hp : forwardObj _ st.self t p B ∈ pendingWrappers st)
+    (t : Time) (p : Option (Wire (Fintype.card V) S.vote))
+    (ws : List (Wire (Fintype.card V) S.vote))
+    (B : Blk (S.params (pubOf E) hn))
+    (hp : forwardObj _ st.self t p ws B ∈ pendingWrappers st)
     (hb : decodeBlock (S.params (pubOf E) hn) (binding := S.vote) (digests rho.hash (blockObj _ B))
       (blockObj _ B) = some B) :
-    decodeForward (S.params (pubOf E) hn)
-      (digests rho.hash (forwardObj _ st.self t p B)) (forwardObj _ st.self t p B) =
-        some (st.self, t, p, B) := by
+    ∃ q ws', forwardObj _ st.self t p ws B = forwardObj _ st.self t q ws' B ∧
+      decodeForward (S.params (pubOf E) hn)
+        (digests rho.hash (forwardObj _ st.self t p ws B)) (forwardObj _ st.self t p ws B) =
+          some (st.self, t, q, B) := by
   obtain ⟨u, q, C, hc, _⟩ := hd.pending _ hp
-  have hcontains : Obj.Contains (forwardObj (S.params (pubOf E) hn) st.self t p B)
+  have hcontains : Obj.Contains (forwardObj (S.params (pubOf E) hn) st.self t p ws B)
       (blockObj _ B) :=
     Obj.Contains.step (List.mem_append_right _ (List.mem_singleton_self _)) (Obj.Contains.refl _)
   have hb' := decodeBlock_transport hb (show
-      rootOf (digests rho.hash (forwardObj (S.params (pubOf E) hn) st.self t p B))
+      rootOf (digests rho.hash (forwardObj (S.params (pubOf E) hn) st.self t p ws B))
         (headerOf _ B) = rootOf (digests rho.hash (blockObj _ B)) (headerOf _ B) by
     exact (rootOf_digests_of_mem S rho _ _ (List.mem_filterMap.mpr ⟨_, hcontains, rfl⟩)).trans
       (rootOf_digests_blockObj S rho hn B).symm)
-  have he := decoded_forward_fields _ st.self t p B hb' hc
-  cases he
-  exact hc
+  obtain ⟨hut, hCB⟩ := decoded_forward_stamp_child _ st.self t p ws B hb' hc
+  rw [hut, hCB] at hc
+  obtain ⟨ws', hws'⟩ := forwardObj_of_decodeForward _ _ _ _ _ _ hc
+  exact ⟨q, ws', hws', hc⟩
 
 end Consensus.Goldilocks.Obligations
 

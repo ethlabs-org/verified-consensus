@@ -3,14 +3,18 @@
 Under the witnessed rule (`ChainState.CountsAt`: a timeout at a chain's current height counts
 there whatever block it names; one timeout per height; E1′ and E4), the FG safety milestone M₁
 (accountable safety G1.3, client safety G0.5) is proved without `sorry`. The rest of
-`ConsensusLean` builds with 2 `sorry`s, both in `Lemmas/`. Seven headline theorems depend on
-`sorryAx` through them; the axiom-pin tests that list them fail until both close.
+`ConsensusLean` builds with 1 `sorry`, in `Lemmas/`. Seven headline theorems depend on
+`sorryAx` through it; the axiom-pin tests that list them fail until it closes.
+
+The forwarding envelope carries the wrappers of a block's witness roots, and the relay of `K`
+(`forward_receipt_kept_at`, `received_forward_kept_before_of_released_at`) is proved without
+`sorry` over it: every wrapper an honest node releases carries its witness wrappers
+(`tick_released_forward_witnessed`, `delivery_released_forward_witnessed`).
 
 ## Open obligations (`sorry`, marked `STAGE-B` in the source)
 
 | Group | Where | What is open |
 |---|---|---|
-| Witness children | `Growing/Simulation/Forward/Kept.lean` (`forward_receipt_kept_at`) | The parent-only envelope does not carry a gated witness off the parent's chain, so the receiver's gate premise of `receipt_kept_at` is not supplied. The theorem is to be restated over an envelope with witness children. |
 | Frame geometry | `Compose/Run/FrameSourceGeometry.lean` (`frame_crossing_source_of`) | False under the rule: the honest member of a crossing quorum may be a timeout naming another block, whose row sources that block, not the crossed entry. Its callers are to be rerouted to the named-block form (fact N, `named_block_of_crossing`). |
 
 Theorems whose axioms now include `sorryAx`: `goldilocks_continues`, `goldilocksCorrect`,
@@ -28,8 +32,8 @@ after a target for a different block), the client's refusals by `client_timeout_
 `client_lock_permits`, and the timeout rows of a healing crossing by the relay of `K`
 (`Generic.Service.kept`, docs/decisions.md "The generic healing service carries the relay of
 `K`" and "Healing rows count timeouts at the height"). The engine run supplies that relay through
-`kept_service_psync_at`, which reads `forward_receipt_kept_at`, so healing's headline theorems
-wait on the witness-children item and on nothing else new in healing.
+`kept_service_psync_at`, which reads `forward_receipt_kept_at` (proved over the witnessed
+envelope, above).
 
 ## Lemmas restated to what the rule makes true
 

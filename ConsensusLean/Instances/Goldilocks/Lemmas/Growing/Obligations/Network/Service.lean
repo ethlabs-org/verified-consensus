@@ -297,7 +297,7 @@ theorem acceptancePublication (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionVal
       rho.SendsAt (rho.key x) ev ((simTraceAt S rho hn).time i) ∧ o ∈ rho.releasesAt ev ∧
       decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
         some (x, (simTraceAt S rho hn).time i, parent, B) ∧ ¬ rho.log.fgAtt o := by
-  obtain ⟨r, parent, hr, horg, hlo, hhi, htime, _, hdecode⟩ :=
+  obtain ⟨r, parent, -, hr, horg, hlo, hhi, htime, _, hdecode⟩ :=
     (forwardAtAcceptanceAt_iff S rho hn _ _ _).mp (forwardAtAcceptance_at S rho hn hv) x i B hx hi
   rw [(simTrace_encoding S rho hn).2] at hlo hhi
   refine ⟨r.object, parent, r.event, hlo, hhi, ?_,
@@ -406,7 +406,7 @@ theorem kept_relay_syncUntil_at (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionV
   obtain ⟨acc, hc, -⟩ := (RunTrace.keptAt_iff _ _ _ _).mp hk
   have hih : (simTraceAt S rho hn).time i ≤ rho.horizon :=
     isCall_time_le_horizon S rho hn hv ⟨_, hc⟩
-  obtain ⟨r, parent, hr, horg, -, -, htime, _, hdecode⟩ :=
+  obtain ⟨r, parent, -, hr, horg, -, -, htime, _, hdecode⟩ :=
     (forwardAtKeptAt_iff S rho hn _ _ _).mp (forwardAtKept_at S rho hn hv) x i B hx hk
   have hs : rho.SendsAt (rho.key x) r.event ((simTraceAt S rho hn).time i) := by
     rw [← horg, ← htime]

@@ -56,8 +56,8 @@ theorem isFGAtt_attObj {binding : VoteBinding} {n : Nat} (a : FG.Att n) :
 
 /-- A forwarding wrapper is not an attestation. -/
 theorem not_isFGAtt_forwardObj {binding : VoteBinding} {sp : AC.ACParams} (origin : Fin sp.n)
-    (t : Time) (parent : Option (Wire sp.n binding)) (B : Blk sp) :
-    ¬ isFGAtt (forwardObj sp origin t parent B) := by
+    (t : Time) (parent : Option (Wire sp.n binding)) (ws : List (Wire sp.n binding)) (B : Blk sp) :
+    ¬ isFGAtt (forwardObj sp origin t parent ws B) := by
   simp [forwardObj, isFGAtt, IsAttObj]
 
 /-- An object that decodes as a forwarding wrapper is not an attestation. -/
@@ -66,8 +66,8 @@ theorem not_isFGAtt_of_decodeForward {binding : VoteBinding} {sp : AC.ACParams}
     {q : Fin sp.n × Time × Option (Wire sp.n binding) × Blk sp}
     (h : decodeForward sp hs o = some q) : ¬ isFGAtt o := by
   obtain ⟨origin, t, parent, B⟩ := q
-  rw [forwardObj_of_decodeForward hs o origin t parent B h]
-  exact not_isFGAtt_forwardObj origin t parent B
+  obtain ⟨ws, rfl⟩ := forwardObj_of_decodeForward hs o origin t parent B h
+  exact not_isFGAtt_forwardObj origin t parent ws B
 
 /-- Every well-formed attestation an actual receipt delivers (`delivered`: not the payload of a
 refused block) gets a real processing call at receipt time, including duplicate attestations
