@@ -80,7 +80,7 @@ private theorem held_forward_blockCall_lt_at (hn : 1 ≤ Fintype.card V) (hv : r
     {B : Blk (S.params (Model.pubOf E) hn)}
     (hx : rho.key x ∉ rho.faultyAt t)
     (hheld : rho.log.Held rho.point (rho.key y) o d)
-    (hdecode : decodeForward
+    (hdecode : witnessedDecodeForward
       (S.params (Model.pubOf E) hn)
       (Model.digests rho.hash o) o =
       some (x, t, p, B))
@@ -133,7 +133,7 @@ theorem carrier_processed_of_honest_at (Q : FinalQueryAt S A V) :
   have htk : Q.trace.time k = Q.params.ts s := by
     rw [hk.2.2, honestProposalRun_slot_at hP, Q.params.slotTime_eq]
     simp [AC.ACParams.ts]
-  obtain ⟨r, p, hr, horg, _, _, htime, _, hdecode⟩ :=
+  obtain ⟨r, p, -, hr, horg, _, _, htime, _, hdecode⟩ :=
     (forwardAtAcceptanceAt_iff S Q.run.2 Q.hn _ _ _).mp
       (forwardAtAcceptance_at S Q.run.2 Q.hn Q.valid) _ _ _ hmem hacc
   have hnet : Q.run.2.log.PSync Q.run.2.point Q.gst :=
@@ -162,7 +162,7 @@ theorem carrier_processed_of_honest_at (Q : FinalQueryAt S A V) :
       Q.run.2.faultyAt (Q.trace.time k) :=
     not_faulty_of_mem_honestKeysAt S Q.run.2 hmem le_rfl hkh
   obtain ⟨d, hheld, hdt⟩ := publication_held_ready_tail_at S Q.run.2 Q.hn hnet r hr
-    (by rw [horg, htime]; exact hx) (not_isFGAtt_of_decodeForward hdecode) hy Q.bounded
+    (by rw [horg, htime]; exact hx) (not_isFGAtt_of_witnessedDecodeForward hdecode) hy Q.bounded
     (by rw [htime, htk, hmax]; exact hD) hc
   obtain ⟨j, hj, hjt⟩ := held_forward_blockCall_lt_at S Q.run.2 Q.hn Q.valid hx hheld hdecode hdt
   exact ⟨j, hj, hjt.le⟩

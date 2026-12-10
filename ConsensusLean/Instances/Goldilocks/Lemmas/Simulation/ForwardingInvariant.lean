@@ -31,6 +31,13 @@ def ForwardQueueCanonical {sp : AC.ACParams}
     (st : State sp binding) : Prop :=
   ∀ q ∈ st.forwards, ∃ p : Option (Wire sp.n binding), ∃ B, q.2 = p.toList ++ [blockObj sp B]
 
+/-- Pending block payloads have the canonical parent/child shape. This says nothing about
+whether their guards succeed or whether the parent has already been published. -/
+def WitnessedForwardQueueCanonical {sp : AC.ACParams}
+    (st : State sp binding) : Prop :=
+  ∀ q ∈ st.forwards, ∃ (p : Option (Wire sp.n binding)) (ws : List _) (B : Blk sp),
+    q.2 = p.toList ++ ws ++ [blockObj sp B]
+
 /-- Expose only the queue-shape proposition, not the definition body. -/
 theorem forwardQueueCanonical_iff {sp : AC.ACParams}
     (st : State sp binding) :
@@ -38,71 +45,82 @@ theorem forwardQueueCanonical_iff {sp : AC.ACParams}
       ∀ q ∈ st.forwards, ∃ p : Option (Wire sp.n binding), ∃ B,
         q.2 = p.toList ++ [blockObj sp B] := by rfl
 
+/-- Expose only the queue-shape proposition, not the definition body. -/
+theorem witnessedForwardQueueCanonical_iff {sp : AC.ACParams}
+    (st : State sp binding) :
+    WitnessedForwardQueueCanonical st ↔
+      ∀ q ∈ st.forwards, ∃ (p : Option (Wire sp.n binding)) (ws : List _) (B : Blk sp),
+        q.2 = p.toList ++ ws ++ [blockObj sp B] := by rfl
+
 /-- The handler's acceptance fold preserves canonical payload shape. -/
-private theorem forwardQueueCanonical_apply {sp : AC.ACParams}
+private theorem witnessedForwardQueueCanonical_witnessedApply {sp : AC.ACParams}
     (st : State sp binding) origin r
-    (h : ForwardQueueCanonical st) : ForwardQueueCanonical (witnessedApply st origin r) := by
-  rw [forwardQueueCanonical_iff] at h ⊢
+    (h : WitnessedForwardQueueCanonical st) : WitnessedForwardQueueCanonical (witnessedApply st
+    origin r) := by
+  rw [witnessedForwardQueueCanonical_iff] at h ⊢
   intro q hq
-  rcases witnessedApply_forward_origin st origin r q hq with hq | ⟨B, acc, p, _, _, _, he⟩
+  rcases witnessedApply_forward_origin st origin r q hq with hq | ⟨B, acc, p, ws, _, _, _, he⟩
   · exact h q hq
-  · exact ⟨p, B, congrArg Prod.snd he⟩
+  · exact ⟨p, ws, B, congrArg Prod.snd he⟩
 
 /-- Canonical queue payloads become canonical signed forwarding objects. -/
-private theorem forwardQueueCanonical_pending {sp : AC.ACParams}
+private theorem witnessedForwardQueueCanonical_pending {sp : AC.ACParams}
     (st : State sp binding)
-    (h : ForwardQueueCanonical st) :
-    ∀ o ∈ pendingWrappers st, ∃ t p B, o = forwardObj sp st.self t p B := by
-  rw [forwardQueueCanonical_iff] at h
+    (h : WitnessedForwardQueueCanonical st) :
+    ∀ o ∈ pendingWrappers st, ∃ t p ws B, o = witnessedForwardObj sp st.self t p ws B := by
+  rw [witnessedForwardQueueCanonical_iff] at h
   intro o ho
   rw [pendingWrappers_eq] at ho
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp ho
-  obtain ⟨p, B, he⟩ := h q hq
-  exact ⟨q.1, p, B, by simp only [he, forwardObj]⟩
+  obtain ⟨p, ws, B, he⟩ := h q hq
+  exact ⟨q.1, p, ws, B, by simp only [he, witnessedForwardObj]⟩
 
 private theorem canonical_recordOwn {sp : AC.ACParams}
     (st : State sp binding) o hs
-    (h : ForwardQueueCanonical st) : ForwardQueueCanonical (recordOwn st o hs) := by
+    (h : WitnessedForwardQueueCanonical st) : WitnessedForwardQueueCanonical (recordOwn st o
+    hs) := by
   rw [AsChainShape.recordOwn_eq]
   split
   · exact h
   · split
-    · exact forwardQueueCanonical_apply st _ _ h
+    · exact witnessedForwardQueueCanonical_witnessedApply st _ _ h
     · exact h
   · exact h
 
 private theorem canonical_processOne {sp : AC.ACParams}
     (io : VoteAuth sp.n binding)
     (st : State sp binding) o hs
-    (h : ForwardQueueCanonical st) : ForwardQueueCanonical (processOne io hs st o) := by
+    (h : WitnessedForwardQueueCanonical st) : WitnessedForwardQueueCanonical (processOne io hs st
+    o) := by
   rw [AsChainShape.processOne_eq]
   split
   · unfold relayIf
     dsimp only
-    split <;> exact forwardQueueCanonical_apply st none _ h
-  · exact forwardQueueCanonical_apply st _ _ h
+    split <;> exact witnessedForwardQueueCanonical_witnessedApply st none _ h
+  · exact witnessedForwardQueueCanonical_witnessedApply st _ _ h
   · unfold relayIf
     simp only [↓reduceIte]
-    exact forwardQueueCanonical_apply st none _ h
+    exact witnessedForwardQueueCanonical_witnessedApply st none _ h
   · exact h
 
 private theorem canonical_poll {sp : AC.ACParams}
     {release : Fin sp.n → Time → Bool}
     (st : State sp binding) t :
-    ForwardQueueCanonical (pollBatch st t release).1 := by
-  rw [forwardQueueCanonical_iff, (poll_wrappers st t).2]
+    WitnessedForwardQueueCanonical (pollBatch st t release).1 := by
+  rw [witnessedForwardQueueCanonical_iff, (poll_wrappers st t).2]
   exact fun q h => False.elim (List.not_mem_nil h)
 
 /-- The actual event-boundary queue always has canonical block payload shape. This
 structural invariant needs no execution-validity or publication-success premise. -/
-private theorem stateAt_forwardQueueCanonical {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
+private theorem stateAt_witnessedForwardQueueCanonical {V : Type} [Fintype V] [DecidableEq V]
+    {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
-    (v : V) : ∀ i, ForwardQueueCanonical (stateAt S rho hn v i)
+    (v : V) : ∀ i, WitnessedForwardQueueCanonical (stateAt S rho hn v i)
   | 0 => by
-    rw [forwardQueueCanonical_iff, stateAt_zero]
+    rw [witnessedForwardQueueCanonical_iff, stateAt_zero]
     exact fun q h => False.elim (List.not_mem_nil h)
   | i + 1 => by
-    have ih := stateAt_forwardQueueCanonical S rho hn v i
+    have ih := stateAt_witnessedForwardQueueCanonical S rho hn v i
     cases he : rho.events[i]? with
     | none => rw [stateAt_succ_none S rho hn v he]; exact ih
     | some ev =>
@@ -112,12 +130,12 @@ private theorem stateAt_forwardQueueCanonical {V : Type} [Fintype V] [DecidableE
           simp only [Model.Event.node] at hnode
           subst w
           rw [stateAt_tick S rho hn v he]
-          apply tick_pres S rho hn ForwardQueueCanonical canonical_recordOwn
+          apply tick_pres S rho hn WitnessedForwardQueueCanonical canonical_recordOwn
             (fun st s h => by rw [propose_eq]; dsimp only; split <;> exact h)
             (fun st h => by
               rw [nodeTick_eq (sign := _)]
               split
-              · exact forwardQueueCanonical_apply st none _ h
+              · exact witnessedForwardQueueCanonical_witnessedApply st none _ h
               · exact h)
             (fun st t _ => canonical_poll st t)
           rw [stateAt_eq] at ih
@@ -126,12 +144,14 @@ private theorem stateAt_forwardQueueCanonical {V : Type} [Fintype V] [DecidableE
           simp only [Model.Event.node] at hnode
           subst w
           rw [stateAt_deliver S rho hn v he]
-          apply deliver_pres S rho hn ForwardQueueCanonical (fun st t _ => canonical_poll st t)
+          apply deliver_pres S rho hn WitnessedForwardQueueCanonical (fun st t _ => canonical_poll
+              st t)
             (fun st m cs hs h => canonical_recordOwn st _ hs h)
           have hf : ∀ (io : VoteAuth (S.params (pubOf E) hn).n S.vote)
         (xs : List (Wire (Fintype.card V) S.vote)),
-              ∀ st : State (S.params (pubOf E) hn) S.vote, ForwardQueueCanonical st →
-                ForwardQueueCanonical (xs.foldl (processOne io (digests rho.hash o)) st) := by
+              ∀ st : State (S.params (pubOf E) hn) S.vote, WitnessedForwardQueueCanonical st →
+                WitnessedForwardQueueCanonical (xs.foldl (processOne io (digests rho.hash o))
+                st) := by
             intro io xs
             induction xs with
             | nil => exact fun _ h => h
@@ -154,12 +174,12 @@ private theorem dutyStep_poll_inventory {V : Type} [Fintype V] {E : Env V} (S : 
     (ha : WrappersAccounted (sp := S.params (pubOf E) hn)
       (fun c => c ∈ nd.seen.flatMap Obj.parts) (shapeOf S hn nd))
     (hr : PendingReady nd.seen (pendingWrappers (shapeOf S hn nd)))
-    (hc : ForwardQueueCanonical (shapeOf S hn nd)) :
+    (hc : WitnessedForwardQueueCanonical (shapeOf S hn nd)) :
     let result := (rho.dutyStep v nd (.poll t)).1
     WrappersAccounted (sp := S.params (pubOf E) hn)
       (fun c => c ∈ result.seen.flatMap Obj.parts) (shapeOf S hn result) ∧
       PendingReady result.seen (pendingWrappers (shapeOf S hn result)) := by
-  have hshape := forwardQueueCanonical_pending (shapeOf S hn nd) hc
+  have hshape := witnessedForwardQueueCanonical_pending (shapeOf S hn nd) hc
   rw [hself] at hshape
   constructor
   · rw [wrappersAccounted_iff]
@@ -173,18 +193,19 @@ private theorem dutyStep_poll_inventory {V : Type} [Fintype V] {E : Env V} (S : 
     cases hi
 
 /-- The queue-shape component survives every actual duty, including failed releases. -/
-private theorem dutyStep_forwardQueueCanonical {V : Type} [Fintype V] {E : Env V} (S : Setup)
+private theorem dutyStep_witnessedForwardQueueCanonical {V : Type} [Fintype V] {E : Env V}
+    (S : Setup)
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (v : V) (nd : Model.Node (protoOf (compiled (goldilocks S)) E))
     (d : (protoOf (compiled (goldilocks S)) E).Duty)
-    (hc : ForwardQueueCanonical (shapeOf S hn nd)) :
-    ForwardQueueCanonical (shapeOf S hn (rho.dutyStep v nd d).1) := by
-  apply dutyStep_pres S rho hn ForwardQueueCanonical canonical_recordOwn
+    (hc : WitnessedForwardQueueCanonical (shapeOf S hn nd)) :
+    WitnessedForwardQueueCanonical (shapeOf S hn (rho.dutyStep v nd d).1) := by
+  apply dutyStep_pres S rho hn WitnessedForwardQueueCanonical canonical_recordOwn
     (fun st s h => by rw [propose_eq]; dsimp only; split <;> exact h)
     (fun st h => by
       rw [nodeTick_eq (sign := _)]
       split
-      · exact forwardQueueCanonical_apply st none _ h
+      · exact witnessedForwardQueueCanonical_witnessedApply st none _ h
       · exact h)
     (fun st t _ => canonical_poll st t) v nd d hc
 
@@ -198,7 +219,7 @@ private theorem dutyStep_forwardInventory {V : Type} [Fintype V] {E : Env V} (S 
     (ha : WrappersAccounted (sp := S.params (pubOf E) hn)
       (fun c => c ∈ nd.seen.flatMap Obj.parts) (shapeOf S hn nd))
     (hr : PendingReady nd.seen (pendingWrappers (shapeOf S hn nd)))
-    (hc : ForwardQueueCanonical (shapeOf S hn nd)) :
+    (hc : WitnessedForwardQueueCanonical (shapeOf S hn nd)) :
     let result := (rho.dutyStep v nd d).1
     WrappersAccounted (sp := S.params (pubOf E) hn)
       (fun c => c ∈ result.seen.flatMap Obj.parts) (shapeOf S hn result) ∧
@@ -237,7 +258,8 @@ private theorem dutyStep_forwardInventory {V : Type} [Fintype V] {E : Env V} (S 
       rw [nodeTick_eq (sign := _)]
       by_cases hp : (S.params (pubOf E) hn).toParams.IsPublic (shapeOf S hn nd).now
       · rw [ite_eq_left hp]
-        simpa only [Node.acCall, witnessedApply, List.foldl_cons, List.foldl_nil] using And.intro ha hr
+        simpa only [Node.acCall, witnessedApply, List.foldl_cons, List.foldl_nil] using
+          And.intro ha hr
       · rw [ite_eq_right hp]
         exact ⟨ha, hr⟩
     · exact ⟨ha, hr⟩
@@ -251,7 +273,7 @@ private theorem runDuties_forwardInventory {V : Type} [Fintype V] {E : Env V} (S
     (ha : WrappersAccounted (sp := S.params (pubOf E) hn)
       (fun c => c ∈ nd.seen.flatMap Obj.parts) (shapeOf S hn nd))
     (hr : PendingReady nd.seen (pendingWrappers (shapeOf S hn nd)))
-    (hc : ForwardQueueCanonical (shapeOf S hn nd)) :
+    (hc : WitnessedForwardQueueCanonical (shapeOf S hn nd)) :
     let result := (rho.runDuties v nd ds).1
     WrappersAccounted (sp := S.params (pubOf E) hn)
       (fun c => c ∈ result.seen.flatMap Obj.parts) (shapeOf S hn result) ∧
@@ -261,7 +283,7 @@ private theorem runDuties_forwardInventory {V : Type} [Fintype V] {E : Env V} (S
   | cons d ds ih =>
     rw [runDuties_fst_cons S rho]
     have hi := dutyStep_forwardInventory S rho hn v nd d hself ha hr hc
-    apply ih _ ?_ hi.1 hi.2 (dutyStep_forwardQueueCanonical S rho hn v nd d hc)
+    apply ih _ ?_ hi.1 hi.2 (dutyStep_witnessedForwardQueueCanonical S rho hn v nd d hc)
     apply dutyStep_pres S rho hn (fun st => st.self = rho.ownKey v)
       (fun st o hs h => (recordOwn_self st o hs).trans h)
       (fun st s h => (propose_self st s).trans h)
@@ -294,7 +316,7 @@ private theorem tick_forwardInventory {V : Type} [Fintype V] {E : Env V} (S : Se
     (ha : WrappersAccounted (sp := S.params (pubOf E) hn)
       (fun c => c ∈ nd.seen.flatMap Obj.parts) (shapeOf S hn nd))
     (hr : PendingReady nd.seen (pendingWrappers (shapeOf S hn nd)))
-    (hc : ForwardQueueCanonical (shapeOf S hn nd)) :
+    (hc : WitnessedForwardQueueCanonical (shapeOf S hn nd)) :
     let result := (rho.tick nd v t).1
     WrappersAccounted (sp := S.params (pubOf E) hn)
       (fun c => c ∈ result.seen.flatMap Obj.parts) (shapeOf S hn result) ∧
@@ -326,7 +348,7 @@ private theorem deliver_forwardInventory {V : Type} [Fintype V] {E : Env V} (S :
     (ha : WrappersAccounted (sp := S.params (pubOf E) hn)
       (fun c => c ∈ nd.seen.flatMap Obj.parts) (shapeOf S hn nd))
     (hr : PendingReady nd.seen (pendingWrappers (shapeOf S hn nd)))
-    (hc : ForwardQueueCanonical (shapeOf S hn nd)) :
+    (hc : WitnessedForwardQueueCanonical (shapeOf S hn nd)) :
     let result := (rho.deliver nd v o t).1
     WrappersAccounted (sp := S.params (pubOf E) hn)
       (fun c => c ∈ result.seen.flatMap Obj.parts) (shapeOf S hn result) ∧
@@ -344,12 +366,12 @@ private theorem deliver_forwardInventory {V : Type} [Fintype V] {E : Env V} (S :
     (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash o) o ha'
     (pendingReady_mono hmono hr) (fun c hc =>
       List.mem_flatMap.mpr ⟨o, List.mem_append_right _ (List.mem_singleton_self o), hc⟩)
-  have hcanon : ForwardQueueCanonical
+  have hcanon : WitnessedForwardQueueCanonical
       (process (shapeOf S hn nd) o (digests rho.hash o)) := by
     have hf : ∀ (io : VoteAuth (S.params (pubOf E) hn).n S.vote)
         (xs : List (Wire (Fintype.card V) S.vote)),
-        ∀ st : State (S.params (pubOf E) hn) S.vote, ForwardQueueCanonical st →
-          ForwardQueueCanonical (xs.foldl (processOne io (digests rho.hash o)) st) := by
+        ∀ st : State (S.params (pubOf E) hn) S.vote, WitnessedForwardQueueCanonical st →
+          WitnessedForwardQueueCanonical (xs.foldl (processOne io (digests rho.hash o)) st) := by
       intro io xs
       induction xs with
       | nil => exact fun _ h => h
@@ -407,7 +429,7 @@ private theorem stateBefore_forwardInventory {V : Type} [Fintype V] [DecidableEq
           subst w
           simp only [Model.Run.step, Function.update_self]
           have hs := self_eq_ownKey S rho hn v i
-          have hc := stateAt_forwardQueueCanonical S rho hn v i
+          have hc := stateAt_witnessedForwardQueueCanonical S rho hn v i
           rw [stateAt_eq] at ih hs hc
           exact tick_forwardInventory S rho hn v _ t hs ih.1 ih.2 hc
         | deliver w o t =>
@@ -415,7 +437,7 @@ private theorem stateBefore_forwardInventory {V : Type} [Fintype V] [DecidableEq
           subst w
           simp only [Model.Run.step, Function.update_self]
           have hs := self_eq_ownKey S rho hn v i
-          have hc := stateAt_forwardQueueCanonical S rho hn v i
+          have hc := stateAt_witnessedForwardQueueCanonical S rho hn v i
           rw [stateAt_eq] at ih hs hc
           exact deliver_forwardInventory S rho hn v _ o t hs ih.1 ih.2 hc
         | restart w t =>
@@ -474,17 +496,18 @@ private theorem delivery_pending_released {V : Type} [Fintype V] [DecidableEq V]
       (digests rho.hash o), (rho.stateBefore i v).seen ++ [o]⟩
   have hself : (shapeOf S hn nd).self = rho.ownKey v :=
     (process_self _ _ _).trans (by simpa only [stateAt_eq] using self_eq_ownKey S rho hn v i)
-  have hcanon : ForwardQueueCanonical (shapeOf S hn nd) := by
+  have hcanon : WitnessedForwardQueueCanonical (shapeOf S hn nd) := by
     have hf : ∀ (io : VoteAuth (S.params (pubOf E) hn).n S.vote)
         (xs : List (Wire (Fintype.card V) S.vote)),
-        ∀ st : State (S.params (pubOf E) hn) S.vote, ForwardQueueCanonical st →
-          ForwardQueueCanonical (xs.foldl (processOne io (digests rho.hash o)) st) := by
+        ∀ st : State (S.params (pubOf E) hn) S.vote, WitnessedForwardQueueCanonical st →
+          WitnessedForwardQueueCanonical (xs.foldl (processOne io (digests rho.hash o)) st) := by
       intro io xs
       induction xs with
       | nil => exact fun _ h => h
       | cons a as ih => exact fun st h => ih _ (canonical_processOne io st a _ h)
-    exact hf _ _ _ (by simpa only [stateAt_eq] using stateAt_forwardQueueCanonical S rho hn v i)
-  have hs := forwardQueueCanonical_pending (shapeOf S hn nd) hcanon
+    exact hf _ _ _ (by
+      simpa only [stateAt_eq] using stateAt_witnessedForwardQueueCanonical S rho hn v i)
+  have hs := witnessedForwardQueueCanonical_pending (shapeOf S hn nd) hcanon
   rw [hself] at hs
   have hp := dutyStep_poll_pending S rho hn v nd t.toNat (poll_selected S rho hv v)
     hself (by
@@ -628,10 +651,10 @@ theorem delivery_pending_publication {V : Type} [Fintype V] [DecidableEq V] {E :
     (delivery_pending_released S rho hn hv he c hc)
 
 /-- Enqueuing a new acceptance never removes an earlier pending block wrapper. -/
-private theorem queueAccepted_forwards_mono {sp : AC.ACParams}
+private theorem witnessedQueueAccepted_forwards_mono {sp : AC.ACParams}
     (st : State sp binding) (B : Blk sp) :
-    st.forwards ⊆ (queueAccepted st B).forwards := by
-  unfold queueAccepted
+    st.forwards ⊆ (witnessedQueueAccepted st B).forwards := by
+  unfold witnessedQueueAccepted
   split
   · exact List.Subset.refl _
   · rename_i root _
@@ -648,7 +671,7 @@ private theorem witnessedApply_forwards_mono {sp : AC.ACParams}
       s.forwards ⊆ (cs.foldl (fun s c => match c with
         | .fg (.block B _) =>
             if (st.node.fg.kept B.root).isNone ∧ (r.1.fg.kept B.root).isSome then
-              queueAccepted s B
+              witnessedQueueAccepted s B
             else s
         | _ => s) s).forwards := by
     intro cs
@@ -666,7 +689,7 @@ private theorem witnessedApply_forwards_mono {sp : AC.ACParams}
         | block B b =>
           dsimp only
           split
-          · exact fun q h => ih _ (queueAccepted_forwards_mono s B h)
+          · exact fun q h => ih _ (witnessedQueueAccepted_forwards_mono s B h)
           · exact ih s
   exact hf r.2 st
 
@@ -704,12 +727,13 @@ private theorem processOne_acceptance_pending {sp : AC.ACParams}
     (tail : List (Wire sp.n binding)) (hcover : WrappersCover st)
     (he : canonEvent sp io hs o = some (.block B))
     (ha : .fg (.block B true) ∈ (Node.onBlock st.self st.node st.now B).2) :
-    ∃ p : Option (Wire sp.n binding), (st.now, p.toList ++ [blockObj sp B]) ∈
+    ∃ (p : Option (Wire sp.n binding)) (ws : List _),
+      (st.now, p.toList ++ ws ++ [blockObj sp B]) ∈
       (tail.foldl (processOne io hs) (processOne io hs st o)).forwards := by
-  obtain ⟨p, hp⟩ := onBlock_queues_acceptance st B hcover
+  obtain ⟨p, ws, hp⟩ := onBlock_queues_acceptance st B hcover
     (node_onBlock_fresh_of_accepted st.self st.node st.now B ha)
-  refine ⟨p, process_fold_forwards_mono io hs tail _ ?_⟩
-  have hm : (st.now, p.toList ++ [blockObj sp B]) ∈
+  refine ⟨p, ws, process_fold_forwards_mono io hs tail _ ?_⟩
+  have hm : (st.now, p.toList ++ ws ++ [blockObj sp B]) ∈
       (witnessedApply st none (Node.onBlock st.self st.node st.now B)).forwards := by
     rw [hp]
     exact List.mem_append_right _ (List.mem_singleton_self _)
@@ -727,7 +751,8 @@ theorem deliverRecs_acceptance_pending {sp : AC.ACParams}
     (hcover : WrappersCover st) (r : CutRec sp) (B : Blk sp)
     (hr : r ∈ deliverRecs io proposer dg hs st.self st.now event xs st.node sub)
     (hb : r.label = .fg (.block B true)) :
-    ∃ p : Option (Wire sp.n binding), (st.now, p.toList ++ [blockObj sp B]) ∈
+    ∃ (p : Option (Wire sp.n binding)) (ws : List _),
+      (st.now, p.toList ++ ws ++ [blockObj sp B]) ∈
       (xs.foldl (processOne io hs) st).forwards := by
   induction xs generalizing st sub with
   | nil => simp only [deliverRecs_nil, List.not_mem_nil] at hr
@@ -774,7 +799,8 @@ private theorem processOne_kept_entry_pending {sp : AC.ACParams}
     (st : State sp binding) (o : Wire sp.n binding) (B : Blk sp) (hcover : WrappersCover st)
     (h0 : st.node.fg.kept B.root = none)
     (h1 : (processOne io hs st o).node.fg.kept B.root = some B) :
-    ∃ p : Option (Wire sp.n binding), (st.now, p.toList ++ [blockObj sp B]) ∈
+    ∃ (p : Option (Wire sp.n binding)) (ws : List _),
+      (st.now, p.toList ++ ws ++ [blockObj sp B]) ∈
       (processOne io hs st o).forwards := by
   have hnode := processOne_node (fun _ => st.self) (fun _ _ _ _ _ => 0) io hs st o
   -- An event without block cuts leaves `K` unchanged.
@@ -805,13 +831,13 @@ private theorem processOne_kept_entry_pending {sp : AC.ACParams}
         by_cases hr : B.root = C.root
         · rw [hr, Function.update_self] at hk; exact Option.some.inj hk
         · rw [Function.update_of_ne hr, h0] at hk; cases hk
-    obtain ⟨p, hp⟩ := onBlock_queues_acceptance st C hcover
+    obtain ⟨p, ws, hp⟩ := onBlock_queues_acceptance st C hcover
       ⟨by rw [h0]; rfl, by rw [hk]; rfl⟩
-    have hm : (st.now, p.toList ++ [blockObj sp C]) ∈
+    have hm : (st.now, p.toList ++ ws ++ [blockObj sp C]) ∈
         (witnessedApply st none (Node.onBlock st.self st.node st.now C)).forwards := by
       rw [hp]
       exact List.mem_append_right _ (List.mem_singleton_self _)
-    refine ⟨p, ?_⟩
+    refine ⟨p, ws, ?_⟩
     simp only [AsChainShape.processOne_eq, he]
     unfold relayIf
     split <;> exact hm
@@ -841,7 +867,8 @@ theorem foldl_processOne_kept_entry_pending {sp : AC.ACParams}
     ∀ (xs : List (Wire sp.n binding)) (st : State sp binding), WrappersCover st →
       st.node.fg.kept B.root = none →
       (xs.foldl (processOne io hs) st).node.fg.kept B.root = some B →
-      ∃ p : Option (Wire sp.n binding), (st.now, p.toList ++ [blockObj sp B]) ∈
+      ∃ (p : Option (Wire sp.n binding)) (ws : List _),
+      (st.now, p.toList ++ ws ++ [blockObj sp B]) ∈
         (xs.foldl (processOne io hs) st).forwards := by
   intro xs
   induction xs with
@@ -857,8 +884,8 @@ theorem foldl_processOne_kept_entry_pending {sp : AC.ACParams}
       have hXB := foldl_processOne_kept_mono io hs os _ hX
       rw [h1] at hXB
       obtain rfl := (Option.some.inj hXB).symm
-      obtain ⟨p, hp⟩ := processOne_kept_entry_pending io hs st o X hcover h0 hX
-      exact ⟨p, process_fold_forwards_mono io hs os _ hp⟩
+      obtain ⟨p, ws, hp⟩ := processOne_kept_entry_pending io hs st o X hcover h0 hX
+      exact ⟨p, ws, process_fold_forwards_mono io hs os _ hp⟩
 
 /-- A record of a recursive receipt traversal leaves its kept blocks kept at the traversal's
 end. -/
@@ -911,7 +938,8 @@ theorem deliverRecs_kept_entry_pending {sp : AC.ACParams}
     (hcover : WrappersCover st) (r : CutRec sp) (B : Blk sp)
     (hr : r ∈ deliverRecs io proposer dg hs st.self st.now event xs st.node sub)
     (hk : r.post.fg.kept B.root = some B) (h0 : st.node.fg.kept B.root = none) :
-    ∃ p : Option (Wire sp.n binding), (st.now, p.toList ++ [blockObj sp B]) ∈
+    ∃ (p : Option (Wire sp.n binding)) (ws : List _),
+      (st.now, p.toList ++ ws ++ [blockObj sp B]) ∈
       (xs.foldl (processOne io hs) st).forwards :=
   foldl_processOne_kept_entry_pending io hs B xs st hcover h0
     (deliverRecs_post_kept proposer dg io hs event hk xs st sub hr)
@@ -938,7 +966,7 @@ private theorem tick_duty_prefix_inventory {V : Type} [Fintype V] [DecidableEq V
       shapeOf_clock S hn, stateAt_eq] using ha
   · rw [pendingWrappers_eq] at hr
     simpa only [pendingWrappers_eq, shapeOf, shapeOf_clock S hn, stateAt_eq] using hr
-  · have h := stateAt_forwardQueueCanonical S rho hn v i
+  · have h := stateAt_witnessedForwardQueueCanonical S rho hn v i
     rw [stateAt_eq] at h
     exact h
 
@@ -965,19 +993,19 @@ private theorem tick_duty_prefix_poll_released {V : Type} [Fintype V] [Decidable
     have h := self_eq_ownKey S rho hn v i
     rw [stateAt_eq] at h
     exact h
-  have hc : ForwardQueueCanonical (shapeOf S hn (rho.runDuties v start ds).1) := by
-    apply runDuties_pres S rho hn ForwardQueueCanonical canonical_recordOwn
+  have hc : WitnessedForwardQueueCanonical (shapeOf S hn (rho.runDuties v start ds).1) := by
+    apply runDuties_pres S rho hn WitnessedForwardQueueCanonical canonical_recordOwn
       (fun st s h => by rw [propose_eq]; dsimp only; split <;> exact h)
       (fun st h => by
         rw [nodeTick_eq (sign := _)]
         split
-        · exact forwardQueueCanonical_apply st none _ h
+        · exact witnessedForwardQueueCanonical_witnessedApply st none _ h
         · exact h)
       (fun st t _ => canonical_poll st t)
-    have h := stateAt_forwardQueueCanonical S rho hn v i
+    have h := stateAt_witnessedForwardQueueCanonical S rho hn v i
     rw [stateAt_eq] at h
     exact h
-  have hs := forwardQueueCanonical_pending _ hc
+  have hs := witnessedForwardQueueCanonical_pending _ hc
   rw [hself] at hs
   exact dutyStep_poll_pending S rho hn v _ _ (poll_selected S rho hv v) hself
     (tick_duty_prefix_inventory S rho hn v i t ds).2 hs
@@ -1169,25 +1197,25 @@ private theorem dutyStep_propose_kept_pending {V : Type} [Fintype V] {E : Env V}
     (hf : ((propose (shapeOf S hn nd) s).1.node.fg.kept B.root).isNone ∧
       ((Node.onBlock (propose (shapeOf S hn nd) s).1.self (propose (shapeOf S hn nd) s).1.node
         (propose (shapeOf S hn nd) s).1.now B).1.fg.kept B.root).isSome) :
-    ∃ p, forwardObj (S.params (pubOf E) hn) (shapeOf S hn nd).self
-      (shapeOf S hn nd).now p B ∈
+    ∃ p ws, witnessedForwardObj (S.params (pubOf E) hn) (shapeOf S hn nd).self
+      (shapeOf S hn nd).now p ws B ∈
         pendingWrappers (shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1) := by
   obtain ⟨hsel, hcs⟩ := dutyStep_propose_candidate_eq S rho v nd s hs _ ho
   have hrole : (protoOf (compiled (goldilocks S)) E).role (.propose s hs) = .proposer s := rfl
   simp only [Model.Run.dutyStep, hrole, hsel, ↓reduceIte, hcs] at ho ⊢
   rw [releaseAll_singleton_recorded _ _ _ _ _ ho]
-  change ∃ p, forwardObj (S.params (pubOf E) hn) (shapeOf S hn nd).self
-    (shapeOf S hn nd).now p B ∈ pendingWrappers
+  change ∃ p ws, witnessedForwardObj (S.params (pubOf E) hn) (shapeOf S hn nd).self
+    (shapeOf S hn nd).now p ws B ∈ pendingWrappers
       (recordOwn (((protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).1.1 hn)
         (blockObj _ B) (digests rho.hash (blockObj _ B)))
   rw [shapeOf_act_propose S hn, recordOwn_canonical_block S rho hn _ B hpar hroot]
-  obtain ⟨p, hp⟩ := onBlock_queues_acceptance _ B hc hf
-  refine ⟨p, ?_⟩
+  obtain ⟨p, ws, hp⟩ := onBlock_queues_acceptance _ B hc hf
+  refine ⟨p, ws, ?_⟩
   rw [pendingWrappers_eq, hp]
   refine List.mem_map.mpr ⟨_, List.mem_append_right _ (List.mem_singleton_self _), ?_⟩
   change (Obj.mk (.signed (propose (shapeOf S hn nd) s).1.self .poll) _ _ :
     Wire (Fintype.card V) S.vote) = _
-  simp only [propose_self, propose_now, forwardObj]
+  simp only [propose_self, propose_now, witnessedForwardObj]
 
 /-- Proposal cuts carry the digest and parent of the block just constructed by the node. -/
 private theorem proposal_acceptance_block_fields {sp : AC.ACParams}
@@ -1225,8 +1253,8 @@ theorem dutyStep_propose_acceptance_queued {V : Type} [Fintype V] {E : Env V}
     (ha : .fg (.block B true) ∈ (Node.tickStep (runProposer S rho hn) (digestOf S rho)
       (rho.ownKey v) (shapeOf S hn nd).node (shapeOf S hn nd).now
       (encodeTxs nd.st.2) .proposal).2) :
-    ∃ p, forwardObj (S.params (pubOf E) hn) (shapeOf S hn nd).self
-      (shapeOf S hn nd).now p B ∈
+    ∃ p ws, witnessedForwardObj (S.params (pubOf E) hn) (shapeOf S hn nd).self
+      (shapeOf S hn nd).now p ws B ∈
         pendingWrappers (shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1) := by
   obtain ⟨hroot, hpar⟩ := proposal_acceptance_block_fields _ _ _ _ _ _ B ha
   exact dutyStep_propose_kept_pending S rho hn v nd s hs B hpar hroot
@@ -1284,8 +1312,8 @@ theorem dutyStep_propose_kept_queued {V : Type} [Fintype V] {E : Env V}
     (h1 : ((Node.tickStep (runProposer S rho hn) (digestOf S rho)
       (rho.ownKey v) (shapeOf S hn nd).node (shapeOf S hn nd).now
       (encodeTxs nd.st.2) .proposal).1.fg.kept B.root).isSome) :
-    ∃ p, forwardObj (S.params (pubOf E) hn) (shapeOf S hn nd).self
-      (shapeOf S hn nd).now p B ∈
+    ∃ p ws, witnessedForwardObj (S.params (pubOf E) hn) (shapeOf S hn nd).self
+      (shapeOf S hn nd).now p ws B ∈
         pendingWrappers (shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1) := by
   obtain ⟨hroot, hpar, hpost⟩ := proposal_block_onBlock _ _ _ _ _ _ B ha
   have hnode : (propose (shapeOf S hn nd) s).1.node =
@@ -1411,48 +1439,6 @@ theorem WrappersDecoded.enqueue {sp : AC.ACParams}
     · simp only [List.map_cons, List.map_nil, List.mem_singleton] at ho
       subst o
       exact ⟨st.now, p, B, hs ▸ hd, ht ▸ le_rfl⟩
-
-/-- The engine digest tables let a decoded child and the selected durable parent certify
-the new wrapper. Parent slot order is explicit until supplied by the held-block invariant. -/
-theorem WrappersDecoded.engine_enqueue {V : Type} [Fintype V] {E : Env V}
-    (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
-    (st : State (S.params (pubOf E) hn) S.vote)
-    (h : WrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st)
-    (B : Blk (S.params (pubOf E) hn)) (root : Nat) (p : Option (Wire (Fintype.card V) S.vote))
-    (hr : B.parent = some root)
-    (hp : (if root = (S.params (pubOf E) hn).genesisRoot then some none else
-      (st.wrappers root).map some) = some p)
-    (hb : decodeBlock (S.params (pubOf E) hn) (binding := S.vote) (digests rho.hash (blockObj _ B))
-      (blockObj _ B) = some B)
-    (ht : 0 ≤ st.now) (hs : (S.params (pubOf E) hn).toParams.slotTime B.slot ≤ st.now)
-    (hslot : ∀ parent pt pp A, st.wrappers root = some parent →
-      decodeForward (S.params (pubOf E) hn) (digests rho.hash parent) parent =
-        some (st.self, pt, pp, A) → A.slot < B.slot) :
-    WrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash)
-      (queueAccepted st B) := by
-  apply h.enqueue B root p hr hp
-  have hc : Obj.Contains (forwardObj (S.params (pubOf E) hn) st.self st.now p B)
-      (blockObj _ B) :=
-    Obj.Contains.step (List.mem_append_right _ (List.mem_singleton_self _)) (Obj.Contains.refl _)
-  have hb' := decodeBlock_transport hb (show
-      rootOf (digests rho.hash (forwardObj (S.params (pubOf E) hn) st.self st.now p B))
-        (headerOf _ B) = rootOf (digests rho.hash (blockObj _ B)) (headerOf _ B) by
-    exact (rootOf_digests_of_mem S rho _ _ (List.mem_filterMap.mpr ⟨_, hc, rfl⟩)).trans
-      (rootOf_digests_blockObj S rho hn B).symm)
-  by_cases hg : root = (S.params (pubOf E) hn).genesisRoot
-  · simp only [hg, ↓reduceIte, Option.some.injEq] at hp
-    subst p
-    exact decodeForward_genesis _ _ _ B hb' (hr.trans (congrArg some hg)) ht hs
-  · simp only [hg, ↓reduceIte, Option.map_eq_some_iff] at hp
-    obtain ⟨parent, hparent, rfl⟩ := hp
-    obtain ⟨pt, pp, A, hd, hroot, htime⟩ := h.stored root parent hparent
-    have hcontains : Obj.Contains
-        (forwardObj (S.params (pubOf E) hn) st.self st.now (some parent) B) parent :=
-      Obj.Contains.step (by simp [forwardObj, Obj.carried]) (Obj.Contains.refl _)
-    exact decodeForward_parent _ st.self st.now pt B A parent pp hb'
-      ((decodeForward_receipt_iff S rho hn hcontains).mpr hd)
-      (hr.trans (congrArg some hroot.symm)) (hroot ▸ hg)
-      (hslot parent pt pp A hparent hd) htime ht hs
 
 /-- Draining pending traffic preserves durable decoding; retained candidates inherit their
 old witnesses. This applies to a poll's queue clear without assuming a publication occurred. -/

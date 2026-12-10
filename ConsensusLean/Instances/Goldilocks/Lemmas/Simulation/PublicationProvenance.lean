@@ -16,14 +16,14 @@ section Trace
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
-private theorem tick_forward_queue (hv : rho.ExecutionValid) {i : Nat} {v : V}
+theorem tick_forward_queue (hv : rho.ExecutionValid) {i : Nat} {v : V}
     {u t : Time} {o : Wire (Fintype.card V) S.vote} {p : Option (Wire (Fintype.card V) S.vote)}
     {B : Blk (S.params (Model.pubOf E) hn)}
     (he : rho.events[i]? = some (.tick v u)) (ho : o ∈ rho.releasesAt i)
-    (hd : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
+    (hd : witnessedDecodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
       some (rho.ownKey v, t, p, B)) :
     ∃ s hs, (skeleton (Model.pubOf E) S.vote).proposeAt u = [.propose s hs] ∧
-      (t, p.toList ++ [blockObj (S.params (Model.pubOf E) hn) B]) ∈
+      (t, o.carried) ∈
         (shapeOf S hn (rho.dutyStep v
           (atProposal S rho v (rho.stateBefore i v) u) (.propose s hs)).1).forwards := by
   have hu := (hv.in_horizon _ (List.mem_of_getElem? he)).1
@@ -88,7 +88,8 @@ private theorem tick_forward_queue (hv : rho.ExecutionValid) {i : Nat} {v : V}
             split at h
             · obtain ⟨m, cs, _, _, _, ho⟩ := rho.mem_signedCandidate.mp
                 (Model.releaseAll_subset _ _ _ _ o h)
-              have he := ho.symm.trans (forwardObj_of_decodeForward _ _ _ _ _ _ hd)
+              obtain ⟨_, hws⟩ := witnessedForwardObj_of_witnessedDecodeForward _ _ _ _ _ _ hd
+              have he := ho.symm.trans hws
               injection he with hauth hmsg _
               subst hmsg
               have hh : (ShapeRole.proposer s : ShapeRole S.vote.Kind) = .poll := by
@@ -107,9 +108,9 @@ private theorem tick_forward_acceptance_wire (hv : rho.ExecutionValid) {i : Nat}
     {u t : Time} {o : Wire (Fintype.card V) S.vote} {p : Option (Wire (Fintype.card V) S.vote)}
     {B : Blk (S.params (Model.pubOf E) hn)}
     (he : rho.events[i]? = some (.tick v u)) (ho : o ∈ rho.releasesAt i)
-    (hd : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
+    (hd : witnessedDecodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
       some (rho.ownKey v, t, p, B)) :
-    ∃ C acc, ∃ parent : Option (Wire (Fintype.card V) S.vote),
+    ∃ C acc, ∃ (parent : Option (Wire (Fintype.card V) S.vote)) (ws ws' : List _),
       .fg (.block C acc) ∈ (exec (runProposer S rho hn) (digestOf S rho)
         (rho.ownKey v) (stateAt S rho hn v i).node u
         (.tick (encodeTxs (Model.mempool rho.inbox v u)) (S.sign (Model.pubOf E)
@@ -119,10 +120,12 @@ private theorem tick_forward_acceptance_wire (hv : rho.ExecutionValid) {i : Nat}
         (rho.ownKey v) (stateAt S rho hn v i).node u
         (.tick (encodeTxs (Model.mempool rho.inbox v u)) (S.sign (Model.pubOf E)
           (rho.ownKey v) u))).1.fg.kept C.root).isSome ∧
-      (t, p.toList ++ [blockObj (S.params (Model.pubOf E) hn) B]) =
-        (u, parent.toList ++ [blockObj (S.params (Model.pubOf E) hn) C]) ∧
+      (t, p.toList ++ ws ++ [blockObj (S.params (Model.pubOf E) hn) B]) =
+        (u, parent.toList ++ ws' ++ [blockObj (S.params (Model.pubOf E) hn) C]) ∧
       (S.params (Model.pubOf E) hn).toParams.IsPublic u := by
   obtain ⟨s, hs, hone, hq⟩ := tick_forward_queue S rho hn hv he ho hd
+  obtain ⟨ws, hws⟩ := witnessedForwardObj_of_witnessedDecodeForward _ _ _ _ _ _ hd
+  rw [hws] at hq
   have htime : u = (S.params (Model.pubOf E) hn).toParams.slotTime s := by
     rcases Skeleton.proposeAt_cases (skeleton (Model.pubOf E) S.vote) u with
       ⟨hno, _⟩ | ⟨s', hs', hyes, ht⟩
@@ -143,7 +146,7 @@ private theorem tick_forward_acceptance_wire (hv : rho.ExecutionValid) {i : Nat}
   rcases proposal_duty_forward_origin S rho hn v _ s hs
       (selValid_proposer S rho hn hv.selValid s) hself
       (by rw [hnow, htime]; exact slotOf_slotTime _ s) (hnow.trans htime) _ hq with
-    hq | ⟨C, acc, parent, hc, h0, h1, hq⟩
+    hq | ⟨C, acc, parent, ws', hc, h0, h1, hq⟩
   · rw [atProposal_forwards_nil S rho hn hv] at hq
     exact False.elim (List.not_mem_nil hq)
   · rw [hnow] at hc hq h1
@@ -155,14 +158,14 @@ private theorem tick_forward_acceptance_wire (hv : rho.ExecutionValid) {i : Nat}
         nodeTick_node_public _ hpub, ← stateAt_eq S rho hn v i]
       exact congrArg (fun k => (Node.acCall k _ u .tick).1) (self_eq_ownKey S rho hn v i)
     rw [hnode] at hc h0 h1
-    refine ⟨C, acc, parent, ?_, h0, ?_, hq, hpub⟩
+    refine ⟨C, acc, parent, ws, ws', ?_, h0, ?_, hq, hpub⟩
     · change _ ∈ (Node.onTick _ _ _ _ _ _ _).2
       rw [onTick_cuts (sp := S.params (Model.pubOf E) hn)]
       exact List.mem_append_left _ (List.mem_append_right _ hc)
     · rw [Compose.tick_exec_fg (A := goldilocksNode (S.params (Model.pubOf E) hn))]
       exact h1
 
-private theorem tick_accepted_root {sp : AC.ACParams}
+theorem tick_accepted_root {sp : AC.ACParams}
     (proposer : Nat → Fin sp.n) (dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n))
     (self : Fin sp.n) (st : NodeState (goldilocksNode sp)) (t : Time) (x : Nat) {fgDue : Bool}
     {B : Blk sp} {acc : Bool}
@@ -174,7 +177,7 @@ private theorem tick_accepted_root {sp : AC.ACParams}
   exact ⟨hf.2.1, hf.2.2.1⟩
 
 omit [DecidableEq V] in
-private theorem decoded_block_root {o : Wire (Fintype.card V) S.vote}
+theorem decoded_block_root {o : Wire (Fintype.card V) S.vote}
     {B : Blk (S.params (Model.pubOf E) hn)}
     (hc : Model.Obj.Contains o (blockObj (S.params (Model.pubOf E) hn) B))
     (hd : decodeBlock (S.params (Model.pubOf E) hn) (binding := S.vote) (Model.digests rho.hash o)
@@ -199,21 +202,23 @@ theorem tick_released_forward_kept (hv : rho.ExecutionValid) {i : Nat} {v : V}
     {u t : Time} {o : Wire (Fintype.card V) S.vote} {p : Option (Wire (Fintype.card V) S.vote)}
     {B : Blk (S.params (Model.pubOf E) hn)}
     (he : rho.events[i]? = some (.tick v u)) (ho : o ∈ rho.releasesAt i)
-    (hd : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
+    (hd : witnessedDecodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
       some (rho.ownKey v, t, p, B)) :
     ∃ k < cutMap S rho hn (i + 1),
       (simTrace S rho hn).KeptAt (rho.ownKey v) k B ∧
       (simTrace S rho hn).time k = t := by
-  obtain ⟨C, acc, parent, hc, h0, h1, hq, hpub⟩ := tick_forward_acceptance_wire S rho hn hv he ho hd
+  obtain ⟨C, acc, parent, ws, ws', hc, h0, h1, hq, hpub⟩ :=
+    tick_forward_acceptance_wire S rho hn hv he ho hd
   have ht : t = u := congrArg Prod.fst hq
   have hw : blockObj (S.params (Model.pubOf E) hn) (binding := S.vote) B = blockObj _ C := by
     have hlast := congrArg List.getLast? (congrArg Prod.snd hq)
-    cases p <;> cases parent <;> simpa using hlast
+    simpa using hlast
   have hcontains : Model.Obj.Contains o (blockObj (S.params (Model.pubOf E) hn) B) := by
-    rw [forwardObj_of_decodeForward _ _ _ _ _ _ hd]
+    obtain ⟨_, hws⟩ := witnessedForwardObj_of_witnessedDecodeForward _ _ _ _ _ _ hd
+    rw [hws]
     exact Model.Obj.Contains.step (List.mem_append_right _ (List.mem_singleton_self _))
       (Model.Obj.Contains.refl _)
-  obtain ⟨hrB, hpB⟩ := decoded_block_root S rho hn hcontains (decodeForward_child hd).1
+  obtain ⟨hrB, hpB⟩ := decoded_block_root S rho hn hcontains (witnessedDecodeForward_child hd).1
   obtain ⟨hrC, hpC⟩ := tick_accepted_root _ _ _ _ _ _ hc
   have hBC := Simulation.blockObj_fields S rho hn hpB hpC hrB hrC hw
   subst C
@@ -232,12 +237,12 @@ theorem tick_released_forward_kept (hv : rho.ExecutionValid) {i : Nat} {v : V}
 omit [DecidableEq V] in
 /-- A nested forwarding parse uses the same digest-backed roots whether decoded
 under its enclosing receipt's digests or its own recursively collected digests. -/
-theorem decodeForward_receipt_iff {receipt o : Wire (Fintype.card V) S.vote}
+theorem witnessedDecodeForward_receipt_iff {receipt o : Wire (Fintype.card V) S.vote}
     {x : Fin (Fintype.card V)} {t : Time} {p : Option (Wire (Fintype.card V) S.vote)}
     {B : Blk (S.params (Model.pubOf E) hn)} (hc : Model.Obj.Contains receipt o) :
-    decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash receipt) o =
+    witnessedDecodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash receipt) o =
       some (x, t, p, B) ↔
-    decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
+    witnessedDecodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
       some (x, t, p, B) := by
   have roots (C : Blk (S.params (Model.pubOf E) hn))
       (hC : Model.Obj.Contains o (blockObj _ C)) :
@@ -246,8 +251,8 @@ theorem decodeForward_receipt_iff {receipt o : Wire (Fintype.card V) S.vote}
     exact (rootOf_digests_of_mem S rho o _ (List.mem_filterMap.mpr ⟨_, hC, rfl⟩)).trans
       (rootOf_digests_of_mem S rho receipt _
         (List.mem_filterMap.mpr ⟨_, hc.trans hC, rfl⟩)).symm
-  exact ⟨fun hd => decodeForward_transport B o x t p hd roots,
-    fun hd => decodeForward_transport B o x t p hd (fun C hC => (roots C hC).symm)⟩
+  exact ⟨fun hd => witnessedDecodeForward_transport B o x t p hd roots,
+    fun hd => witnessedDecodeForward_transport B o x t p hd (fun C hC => (roots C hC).symm)⟩
 
 /-- A top-level signed vote envelope can only be released by its signer. Other nodes may
 carry it in unsigned gossip, but cannot account for an earlier top-level release of it. -/

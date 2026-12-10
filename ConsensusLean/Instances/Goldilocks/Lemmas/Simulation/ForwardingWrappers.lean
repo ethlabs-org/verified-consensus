@@ -47,6 +47,29 @@ private theorem queueAccepted_forward_origin {sp : AC.ACParams}
       · exact Or.inl hq
       · exact Or.inr ⟨root, p, hroot, hp, List.mem_singleton.mp hq⟩
 
+/-- A newly queued candidate comes from this acceptance, at the current clock, using
+either genesis or the exact parent wrapper already in the durable map. Missing parents
+do not manufacture candidates. This local fact does not assume the parent exists. -/
+private theorem witnessedQueueAccepted_forward_origin {sp : AC.ACParams}
+    (st : State sp binding) (B : Blk sp)
+    (q : Time × List (Wire sp.n binding)) (hq : q ∈ (witnessedQueueAccepted st B).forwards) :
+    q ∈ st.forwards ∨ ∃ root p, B.parent = some root ∧
+      (if root = sp.genesisRoot then some none else (st.wrappers root).map some) = some p ∧
+      q = (st.now, p.toList ++ (witnessRoots sp (st.node.fg.keptσ root) B).filterMap st.wrappers ++
+        [blockObj sp B]) := by
+  unfold witnessedQueueAccepted at hq
+  split at hq
+  · exact Or.inl hq
+  · rename_i root hroot
+    cases hp : (if root = sp.genesisRoot then some none else
+        (st.wrappers root).map some) with
+    | none => simp only [hp] at hq; exact Or.inl hq
+    | some p =>
+      simp only [hp] at hq
+      rcases List.mem_append.mp hq with hq | hq
+      · exact Or.inl hq
+      · exact Or.inr ⟨root, p, hroot, hp, List.mem_singleton.mp hq⟩
+
 /-- The publisher clock is unchanged while constructing a wrapper. -/
 theorem queueAccepted_now {sp : AC.ACParams}
     (st : State sp binding) (B : Blk sp) :
@@ -70,11 +93,47 @@ theorem queueAccepted_of_parent {sp : AC.ACParams}
     (queueAccepted st B).forwards = st.forwards ++ [(st.now, p.toList ++ [blockObj sp B])] := by
   simp [queueAccepted, hr, hp]
 
+/-- The publisher clock is unchanged while constructing a witnessed wrapper. -/
+theorem witnessedQueueAccepted_now {sp : AC.ACParams}
+    (st : State sp binding) (B : Blk sp) :
+    (witnessedQueueAccepted st B).now = st.now := by
+  unfold witnessedQueueAccepted
+  split
+  · rfl
+  · dsimp only
+    split <;> rfl
+
+/-- A parent available in the durable map is used exactly, and the fresh wrapper is
+remembered before subsequent acceptance cuts are processed. This is the local
+parent-first step, not the reachable-state theorem ensuring the parent is available. -/
+theorem witnessedQueueAccepted_of_parent {sp : AC.ACParams}
+    (st : State sp binding) (B : Blk sp)
+    (root : Nat) (p : Option (Wire sp.n binding)) (hr : B.parent = some root)
+    (hp : (if root = sp.genesisRoot then some none else
+      (st.wrappers root).map some) = some p) :
+    (witnessedQueueAccepted st B).wrappers =
+      Function.update st.wrappers B.root (some (witnessedForwardObj sp st.self st.now p
+        ((witnessRoots sp (st.node.fg.keptσ root) B).filterMap st.wrappers) B)) ∧
+    (witnessedQueueAccepted st B).forwards = st.forwards ++
+      [(st.now, p.toList ++ (witnessRoots sp (st.node.fg.keptσ root) B).filterMap st.wrappers ++
+        [blockObj sp B])] := by
+  simp [witnessedQueueAccepted, hr, hp]
+
 /-- The own index is unchanged while constructing a wrapper. -/
 theorem queueAccepted_self {sp : AC.ACParams}
     (st : State sp binding) (B : Blk sp) :
     (queueAccepted st B).self = st.self := by
   unfold queueAccepted
+  split
+  · rfl
+  · dsimp only
+    split <;> rfl
+
+/-- The own index is unchanged while constructing a wrapper. -/
+theorem witnessedQueueAccepted_self {sp : AC.ACParams}
+    (st : State sp binding) (B : Blk sp) :
+    (witnessedQueueAccepted st B).self = st.self := by
+  unfold witnessedQueueAccepted
   split
   · rfl
   · dsimp only
@@ -171,19 +230,20 @@ theorem node_onBlock_fresh_of_accepted {sp : AC.ACParams} (self : Fin sp.n)
       rw [(Store.onBlock_kept hfg).1, Function.update_self]; rfl
 
 /-- The publications of a block receipt: when the call newly admits its block to `K`, those of
-`queueAccepted`; otherwise none. -/
+`witnessedQueueAccepted`; otherwise none. -/
 theorem witnessedApply_onBlock_publications {sp : AC.ACParams}
     (st : State sp binding) (B : Blk sp) :
     ((st.node.fg.kept B.root).isNone ∧
         ((Node.onBlock st.self st.node st.now B).1.fg.kept B.root).isSome →
       (witnessedApply st none (Node.onBlock st.self st.node st.now B)).wrappers =
-          (queueAccepted st B).wrappers ∧
+          (witnessedQueueAccepted st B).wrappers ∧
         (witnessedApply st none (Node.onBlock st.self st.node st.now B)).forwards =
-          (queueAccepted st B).forwards) ∧
+          (witnessedQueueAccepted st B).forwards) ∧
     (¬ ((st.node.fg.kept B.root).isNone ∧
         ((Node.onBlock st.self st.node st.now B).1.fg.kept B.root).isSome) →
       (witnessedApply st none (Node.onBlock st.self st.node st.now B)).wrappers = st.wrappers ∧
-        (witnessedApply st none (Node.onBlock st.self st.node st.now B)).forwards = st.forwards) := by
+        (witnessedApply st none (Node.onBlock st.self st.node st.now B)).forwards =
+        st.forwards) := by
   unfold Node.onBlock
   split
   · refine ⟨fun h => ?_, fun _ => ⟨rfl, rfl⟩⟩
@@ -226,12 +286,12 @@ theorem wrappersAccounted_iff {sp : AC.ACParams}
 
 /-- Enqueue preserves exact durable-entry provenance, retaining the new envelope as
 pending rather than prematurely counting it as published. -/
-private theorem wrappersAccounted_queueAccepted {sp : AC.ACParams}
+private theorem wrappersAccounted_witnessedQueueAccepted {sp : AC.ACParams}
     (prior : Wire sp.n binding → Prop)
     (st : State sp binding) (B : Blk sp) (h : WrappersAccounted prior st) :
-    WrappersAccounted prior (queueAccepted st B) := by
+    WrappersAccounted prior (witnessedQueueAccepted st B) := by
   rw [wrappersAccounted_iff] at h ⊢
-  unfold queueAccepted
+  unfold witnessedQueueAccepted
   split
   · exact h
   · rename_i root hr
@@ -241,7 +301,8 @@ private theorem wrappersAccounted_queueAccepted {sp : AC.ACParams}
     | some p =>
       intro r o ho
       change Function.update st.wrappers B.root
-        (some (forwardObj sp st.self st.now p B)) r = some o at ho
+        (some (witnessedForwardObj sp st.self st.now p
+          ((witnessRoots sp (st.node.fg.keptσ root) B).filterMap st.wrappers) B)) r = some o at ho
       by_cases he : r = B.root
       · subst r
         rw [Function.update_self] at ho
@@ -283,11 +344,12 @@ private theorem wrappersAccounted_carried {sp : AC.ACParams}
     (h : WrappersAccounted (fun o => o ∈ seen.flatMap Obj.parts) st)
     (hp : (if root = sp.genesisRoot then some none else
       (st.wrappers root).map some) = some p)
-    (hB : blockObj sp B ∈ seen.flatMap Obj.parts) :
-    ∀ c ∈ p.toList ++ [blockObj sp B],
+    (hB : blockObj sp B ∈ seen.flatMap Obj.parts) (rs : List Nat) :
+    ∀ c ∈ p.toList ++ rs.filterMap st.wrappers ++ [blockObj sp B],
       c ∈ (seen ++ pendingWrappers st).flatMap Obj.parts := by
   intro c hc
   rw [List.flatMap_append, List.mem_append]
+  rcases List.mem_append.mp hc with hc | hc
   rcases List.mem_append.mp hc with hc | hc
   · cases p with
     | none => simp at hc
@@ -297,6 +359,10 @@ private theorem wrappersAccounted_carried {sp : AC.ACParams}
       rcases wrappersAccounted_parent _ st h root parent hp with hh | hh
       · exact Or.inl hh
       · exact Or.inr (List.mem_flatMap.mpr ⟨parent, hh, Obj.Contains.refl parent⟩)
+  · obtain ⟨r, -, hr⟩ := List.mem_filterMap.mp hc
+    rcases (wrappersAccounted_iff _ st).mp h r c hr with hh | hh
+    · exact Or.inl hh
+    · exact Or.inr (List.mem_flatMap.mpr ⟨c, hh, Obj.Contains.refl c⟩)
   · have he := List.mem_singleton.mp hc
     exact Or.inl (he ▸ hB)
 
@@ -335,14 +401,14 @@ private theorem pendingReady_append {n : Nat} (seen cs : List (Wire n binding)) 
 
 /-- Acceptance appends a ready envelope when the canonical child is actually held.
 The selected parent is justified by the old durable-map/queue invariant. -/
-private theorem pendingReady_queueAccepted {sp : AC.ACParams}
+private theorem pendingReady_witnessedQueueAccepted {sp : AC.ACParams}
     (seen : List (Wire sp.n binding))
     (st : State sp binding) (B : Blk sp)
     (ha : WrappersAccounted (fun o => o ∈ seen.flatMap Obj.parts) st)
     (hr : PendingReady seen (pendingWrappers st))
     (hb : blockObj sp B ∈ seen.flatMap Obj.parts) :
-    PendingReady seen (pendingWrappers (queueAccepted st B)) := by
-  unfold queueAccepted
+    PendingReady seen (pendingWrappers (witnessedQueueAccepted st B)) := by
+  unfold witnessedQueueAccepted
   cases hpar : B.parent with
   | none => exact hr
   | some root =>
@@ -353,9 +419,10 @@ private theorem pendingReady_queueAccepted {sp : AC.ACParams}
     | some p =>
       rw [pendingWrappers_eq]
       simp only [List.map_append, List.map_cons, List.map_nil]
-      change PendingReady seen (pendingWrappers st ++ [forwardObj sp st.self st.now p B])
+      change PendingReady seen (pendingWrappers st ++ [witnessedForwardObj sp st.self st.now p
+        ((witnessRoots sp (st.node.fg.keptσ root) B).filterMap st.wrappers) B])
       apply pendingReady_append _ _ _ hr
-      exact wrappersAccounted_carried seen st B root p ha hp hb
+      exact wrappersAccounted_carried seen st B root p ha hp hb _
 
 /-- Actual block handling preserves readiness, including refusal. Child holdings must
 come from the engine receipt or own release, rather than the store's acceptance result. -/
@@ -370,8 +437,8 @@ private theorem pendingReady_onBlock {sp : AC.ACParams}
   have hpub := witnessedApply_onBlock_publications st B
   by_cases hf : (st.node.fg.kept B.root).isNone ∧
       ((Node.onBlock st.self st.node st.now B).1.fg.kept B.root).isSome
-  · have hq := pendingReady_queueAccepted seen st B ha hr hb
-    rw [pendingWrappers_eq, queueAccepted_self] at hq
+  · have hq := pendingReady_witnessedQueueAccepted seen st B ha hr hb
+    rw [pendingWrappers_eq, witnessedQueueAccepted_self] at hq
     rw [pendingWrappers_eq, (hpub.1 hf).2]
     exact hq
   · rw [pendingWrappers_eq, (hpub.2 hf).2]
@@ -411,7 +478,8 @@ private theorem wrappersAccounted_apply {sp : AC.ACParams}
     (h : WrappersAccounted prior st) : WrappersAccounted prior (witnessedApply st origin r) := by
   let step := fun (s : State sp binding) (c : Cut (goldilocksNode sp)) => match c with
     | .fg (.block B _) =>
-        if (st.node.fg.kept B.root).isNone ∧ (r.1.fg.kept B.root).isSome then queueAccepted s B
+        if (st.node.fg.kept B.root).isNone ∧ (r.1.fg.kept B.root).isSome then witnessedQueueAccepted
+        s B
         else s
     | _ => s
   have hstep (s : State sp binding) (c : Cut (goldilocksNode sp))
@@ -426,7 +494,8 @@ private theorem wrappersAccounted_apply {sp : AC.ACParams}
       | block B accepted =>
         change WrappersAccounted prior (if _ then _ else _) ∧ (if _ then _ else s).self = s.self
         split
-        · exact ⟨wrappersAccounted_queueAccepted prior s B hs, queueAccepted_self s B⟩
+        · exact ⟨wrappersAccounted_witnessedQueueAccepted prior s B hs, witnessedQueueAccepted_self
+        s B⟩
         · exact ⟨hs, rfl⟩
   have hfold (cs : List (Cut (goldilocksNode sp))) : ∀ s,
       WrappersAccounted prior s →
@@ -752,19 +821,21 @@ theorem witnessedApply_forward_origin {sp : AC.ACParams}
     (origin : Option (Wire sp.n binding))
     (r : NodeState (goldilocksNode sp) × List (Cut (goldilocksNode sp)))
     (q : Time × List (Wire sp.n binding)) (hq : q ∈ (witnessedApply st origin r).forwards) :
-    q ∈ st.forwards ∨ ∃ B acc, ∃ p : Option (Wire sp.n binding), .fg (.block B acc) ∈ r.2 ∧
+    q ∈ st.forwards ∨ ∃ B acc, ∃ (p : Option (Wire sp.n binding)) (ws : List _),
+      .fg (.block B acc) ∈ r.2 ∧
       (st.node.fg.kept B.root).isNone ∧ (r.1.fg.kept B.root).isSome ∧
-      q = (st.now, p.toList ++ [blockObj sp B]) := by
+      q = (st.now, p.toList ++ ws ++ [blockObj sp B]) := by
   have hfold : ∀ (cs : List (Cut (goldilocksNode sp))) (s : State sp binding),
       q ∈ (cs.foldl (fun s c => match c with
         | .fg (.block B _) =>
             if (st.node.fg.kept B.root).isNone ∧ (r.1.fg.kept B.root).isSome then
-              queueAccepted s B
+              witnessedQueueAccepted s B
             else s
         | _ => s) s).forwards →
-      q ∈ s.forwards ∨ ∃ B acc, ∃ p : Option (Wire sp.n binding), .fg (.block B acc) ∈ cs ∧
+      q ∈ s.forwards ∨ ∃ B acc, ∃ (p : Option (Wire sp.n binding)) (ws : List _),
+        .fg (.block B acc) ∈ cs ∧
         (st.node.fg.kept B.root).isNone ∧ (r.1.fg.kept B.root).isSome ∧
-        q = (s.now, p.toList ++ [blockObj sp B]) := by
+        q = (s.now, p.toList ++ ws ++ [blockObj sp B]) := by
     intro cs
     induction cs with
     | nil => intro s h; exact Or.inl h
@@ -772,18 +843,19 @@ theorem witnessedApply_forward_origin {sp : AC.ACParams}
       intro s h
       simp only [List.foldl_cons] at h
       have keep (s' : State sp binding) (hs' : s'.now = s.now)
-          (h' : q ∈ s'.forwards ∨ ∃ B acc, ∃ p : Option (Wire sp.n binding),
+          (h' : q ∈ s'.forwards ∨ ∃ B acc, ∃ (p : Option (Wire sp.n binding)) (ws : List _),
             .fg (.block B acc) ∈ cs ∧ (st.node.fg.kept B.root).isNone ∧
-            (r.1.fg.kept B.root).isSome ∧ q = (s'.now, p.toList ++ [blockObj sp B]))
-          (hold : q ∈ s'.forwards → q ∈ s.forwards ∨ ∃ B acc, ∃ p : Option (Wire sp.n binding),
+            (r.1.fg.kept B.root).isSome ∧ q = (s'.now, p.toList ++ ws ++ [blockObj sp B]))
+          (hold : q ∈ s'.forwards → q ∈ s.forwards ∨ ∃ B acc,
+            ∃ (p : Option (Wire sp.n binding)) (ws : List _),
             .fg (.block B acc) ∈ c :: cs ∧ (st.node.fg.kept B.root).isNone ∧
-            (r.1.fg.kept B.root).isSome ∧ q = (s.now, p.toList ++ [blockObj sp B])) :
-          q ∈ s.forwards ∨ ∃ B acc, ∃ p : Option (Wire sp.n binding),
+            (r.1.fg.kept B.root).isSome ∧ q = (s.now, p.toList ++ ws ++ [blockObj sp B])) :
+          q ∈ s.forwards ∨ ∃ B acc, ∃ (p : Option (Wire sp.n binding)) (ws : List _),
             .fg (.block B acc) ∈ c :: cs ∧ (st.node.fg.kept B.root).isNone ∧
-            (r.1.fg.kept B.root).isSome ∧ q = (s.now, p.toList ++ [blockObj sp B]) := by
-        rcases h' with h' | ⟨B, acc, p, hm, h0, h1, he⟩
+            (r.1.fg.kept B.root).isSome ∧ q = (s.now, p.toList ++ ws ++ [blockObj sp B]) := by
+        rcases h' with h' | ⟨B, acc, p, ws, hm, h0, h1, he⟩
         · exact hold h'
-        · exact Or.inr ⟨B, acc, p, List.mem_cons_of_mem _ hm, h0, h1, hs' ▸ he⟩
+        · exact Or.inr ⟨B, acc, p, ws, List.mem_cons_of_mem _ hm, h0, h1, hs' ▸ he⟩
       cases c with
       | ac _ => exact keep s rfl (ih s h) Or.inl
       | fg c =>
@@ -793,10 +865,11 @@ theorem witnessedApply_forward_origin {sp : AC.ACParams}
         | block B accepted =>
           by_cases hc : (st.node.fg.kept B.root).isNone ∧ (r.1.fg.kept B.root).isSome
           · simp only [ite_eq_left_of_eq_true _ _ (eq_true hc)] at h
-            refine keep (queueAccepted s B) (queueAccepted_now s B) (ih _ h) fun h => ?_
-            rcases queueAccepted_forward_origin s B q h with h | ⟨root, p, _, _, he⟩
+            refine keep (witnessedQueueAccepted s B) (witnessedQueueAccepted_now s B) (ih _ h)
+                fun h => ?_
+            rcases witnessedQueueAccepted_forward_origin s B q h with h | ⟨root, p, _, _, he⟩
             · exact Or.inl h
-            · exact Or.inr ⟨B, accepted, p, List.mem_cons_self, hc.1, hc.2, he⟩
+            · exact Or.inr ⟨B, accepted, p, _, List.mem_cons_self, hc.1, hc.2, he⟩
           · simp only [ite_eq_right_of_eq_false _ _ (eq_false hc)] at h
             exact keep s rfl (ih s h) Or.inl
   exact hfold r.2 st hq
@@ -836,12 +909,15 @@ theorem onBlock_queues_acceptance_parent {sp : AC.ACParams}
     ∃ root p, B.parent = some root ∧
       (if root = sp.genesisRoot then some none else (st.wrappers root).map some) = some p ∧
       (witnessedApply st none (Node.onBlock st.self st.node st.now B)).wrappers =
-        Function.update st.wrappers B.root (some (forwardObj sp st.self st.now p B)) ∧
+        Function.update st.wrappers B.root (some (witnessedForwardObj sp st.self st.now p
+          ((witnessRoots sp (st.node.fg.keptσ root) B).filterMap st.wrappers) B)) ∧
       (witnessedApply st none (Node.onBlock st.self st.node st.now B)).forwards =
-        st.forwards ++ [(st.now, p.toList ++ [blockObj sp B])] := by
+        st.forwards ++ [(st.now, p.toList ++
+          (witnessRoots sp (st.node.fg.keptσ root) B).filterMap st.wrappers ++
+            [blockObj sp B])] := by
   obtain ⟨-, -, root, hr, hk⟩ := (node_onBlock_fresh_iff st.self st.node st.now B).1 hf
   obtain ⟨p, hp⟩ := parent_lookup st hcover hk
-  have hq := queueAccepted_of_parent st B root p hr hp
+  have hq := witnessedQueueAccepted_of_parent st B root p hr hp
   have hpub := (witnessedApply_onBlock_publications st B).1 hf
   exact ⟨root, p, hr, hp, hpub.1.trans hq.1, hpub.2.trans hq.2⟩
 
@@ -851,11 +927,92 @@ theorem onBlock_queues_acceptance {sp : AC.ACParams}
     (hcover : WrappersCover st)
     (hf : (st.node.fg.kept B.root).isNone ∧
       ((Node.onBlock st.self st.node st.now B).1.fg.kept B.root).isSome) :
-    ∃ p : Option (Wire sp.n binding),
+    ∃ (p : Option (Wire sp.n binding)) (ws : List (Wire sp.n binding)),
       (witnessedApply st none (Node.onBlock st.self st.node st.now B)).forwards =
-        st.forwards ++ [(st.now, p.toList ++ [blockObj sp B])] := by
-  obtain ⟨-, p, -, -, -, h⟩ := onBlock_queues_acceptance_parent st B hcover hf
-  exact ⟨p, h⟩
+        st.forwards ++ [(st.now, p.toList ++ ws ++ [blockObj sp B])] := by
+  obtain ⟨root, p, hr, hp, hw, h⟩ := onBlock_queues_acceptance_parent st B hcover hf
+  exact ⟨p, _, h⟩
+
+/-- **The gate of a fresh admission.** A block call that newly admits its block to `K` finds
+every block its gate names (against the kept parent's state) in `K` before the call. -/
+theorem node_onBlock_fresh_gate {sp : AC.ACParams} (self : Fin sp.n)
+    (nd : NodeState (goldilocksNode sp)) (t : Time) (B : Blk sp)
+    (hr : nd.fg.Reachable (goldilocksNode sp).genesisPayload)
+    (hf : (nd.fg.kept B.root).isNone ∧ ((Node.onBlock self nd t B).1.fg.kept B.root).isSome)
+    {pr : Nat} (hp : B.parent = some pr) :
+    ∀ w ∈ Store.gated (nd.fg.keptσ pr) B.fgView, (nd.fg.kept w).isSome := by
+  obtain ⟨h0, h1⟩ := hf
+  rw [Option.isNone_iff_eq_none] at h0
+  unfold Node.onBlock at h1
+  split at h1
+  · simp only [h0, Option.isSome_none, Bool.false_eq_true] at h1
+  · split at h1
+    · cases hk : nd.fg.keep B with
+      | none =>
+        simp only [hk, Option.getD_none, h0, Option.isSome_none, Bool.false_eq_true] at h1
+      | some st' =>
+        obtain ⟨pr', -, hp', -, -, hgate, -, -⟩ := Store.keep_eq_some hk
+        obtain rfl : pr' = pr := Option.some.inj (hp'.symm.trans hp)
+        exact hgate
+    · rename_i fg' hfg
+      obtain ⟨-, -, hgate⟩ := Store.onBlock_kept_guards hfg hp
+      obtain ⟨pr', -, hp', -, hheld, -⟩ := Store.onBlock_eq_some hfg
+      rw [Option.some.inj (hp'.symm.trans hp)] at hheld
+      obtain ⟨Q, hQ⟩ := Option.isSome_iff_exists.mp hheld
+      rw [← hr.keptσ_eq (r := pr) hQ] at hgate
+      exact hgate
+
+/-- `mapM` of a partial lookup succeeds, with the `filterMap` of the lookup, once every element
+has a value. -/
+private theorem mapM_eq_some_filterMap {α β : Type} (f : α → Option β) :
+    ∀ l : List α, (∀ a ∈ l, (f a).isSome) → l.mapM f = some (l.filterMap f)
+  | [], _ => rfl
+  | a :: l, h => by
+    obtain ⟨b, hb⟩ := Option.isSome_iff_exists.mp (h a List.mem_cons_self)
+    have ih := mapM_eq_some_filterMap f l fun a' ha' => h a' (List.mem_cons_of_mem _ ha')
+    simp [List.mapM_cons, hb, ih]
+
+/-- **The collected witness wrappers are complete at an admission.** At a block call that newly
+admits its block to `K`, every witness root of the block has a stored wrapper: the gate keeps every
+witness root in `K` before the admission and the covering wrapper map has a wrapper for every kept
+non-genesis root. So `witnessedQueueAccepted`'s `filterMap` of the witness roots' wrappers drops
+nothing: it
+is the `mapM` lookup that refuses on a missing wrapper, and that lookup succeeds. -/
+theorem witnessWrappers_mapM {sp : AC.ACParams} (st : State sp binding) (B : Blk sp)
+    (hcover : WrappersCover st)
+    (hr : st.node.fg.Reachable (goldilocksNode sp).genesisPayload)
+    (hf : (st.node.fg.kept B.root).isNone ∧
+      ((Node.onBlock st.self st.node st.now B).1.fg.kept B.root).isSome)
+    {root : Nat} (hp : B.parent = some root) :
+    (witnessRoots sp (st.node.fg.keptσ root) B).mapM st.wrappers =
+      some ((witnessRoots sp (st.node.fg.keptσ root) B).filterMap st.wrappers) := by
+  apply mapM_eq_some_filterMap
+  intro w hw
+  simp only [witnessRoots, List.mem_filter, List.mem_eraseDups, decide_eq_true_eq] at hw
+  exact hcover w hw.2 (node_onBlock_fresh_gate st.self st.node st.now B hr hf hp w hw.1)
+
+/-- The forwarding queue after a block call: the old queue, plus, when the call newly admits its
+block to `K`, the entry `witnessedQueueAccepted` builds from the pre-call state, with the parent's
+lookup
+and the witness roots' stored wrappers. -/
+theorem witnessedApply_onBlock_forward_entry {sp : AC.ACParams} (st : State sp binding) (B : Blk sp)
+    (q : Time × List (Wire sp.n binding))
+    (hq : q ∈ (witnessedApply st none (Node.onBlock st.self st.node st.now B)).forwards) :
+    q ∈ st.forwards ∨ ((st.node.fg.kept B.root).isNone ∧
+      ((Node.onBlock st.self st.node st.now B).1.fg.kept B.root).isSome) ∧
+      ∃ root p, B.parent = some root ∧
+        (if root = sp.genesisRoot then some none else (st.wrappers root).map some) = some p ∧
+        q = (st.now, p.toList ++
+          (witnessRoots sp (st.node.fg.keptσ root) B).filterMap st.wrappers ++
+            [blockObj sp B]) := by
+  by_cases hf : (st.node.fg.kept B.root).isNone ∧
+      ((Node.onBlock st.self st.node st.now B).1.fg.kept B.root).isSome
+  · rw [((witnessedApply_onBlock_publications st B).1 hf).2] at hq
+    rcases witnessedQueueAccepted_forward_origin st B q hq with h | h
+    · exact Or.inl h
+    · exact Or.inr ⟨hf, h⟩
+  · rw [((witnessedApply_onBlock_publications st B).2 hf).2] at hq
+    exact Or.inl hq
 
 /-- A block call grows `K` and the wrapper map at the same root; all other roots keep their
 existing wrappers, and a call that admits nothing leaves both maps unchanged. -/

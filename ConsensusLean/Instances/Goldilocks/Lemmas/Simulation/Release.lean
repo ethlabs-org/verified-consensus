@@ -165,7 +165,8 @@ theorem fgUpdate_outbox_eq {release : Fin sp.n → Time → Bool} (proposer : Na
       List.mem_cons, reduceCtorEq, List.not_mem_nil, or_self,
       IsEmpty.forall_iff, implies_true, and_self, ite_self]
   · unfold Node.attest
-    rcases h' : (Node.acToFG st.node st.now).1.fg.witnessedAttest (Node.acToFG st.node st.now).1.record
+    rcases h' : (Node.acToFG st.node st.now).1.fg.witnessedAttest (Node.acToFG st.node
+        st.now).1.record
       st.self C with _ | ⟨a, Λ'⟩
     · simp only [Node.acToFG] at h'
       simp only [acToFG, h', attBodies_cons, attBodies_nil, List.flatMap_cons, List.flatMap_nil,
@@ -333,7 +334,7 @@ theorem dutyStep_propose_full (v : V) (nd : Model.Node (Model.protoOf (compiled
           simp only [Node.proposeBlock, hself, emitted, List.flatMap_cons, Node.acProposal]
           rfl
       · rename_i h
-        exact False.elim (h (Bool.and_eq_true_iff.2 ⟨hc, dependencies_item _ _ _ _ p⟩))
+        exact False.elim (h (Bool.and_eq_true_iff.2 ⟨hc, witnessedDependencies_item _ _ _ _ p⟩))
   · simp only [Node.tickStep, hP.not.2 hp, ite_false]
     have hmem : rho.ownKey v ∉ rho.sel (.proposer s) := by
       rw [hsel, Finset.mem_singleton]

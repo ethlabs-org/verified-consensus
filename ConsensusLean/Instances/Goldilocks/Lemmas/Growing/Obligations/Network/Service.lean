@@ -238,7 +238,7 @@ theorem held_forward_accepted_before_at (hn : 1 ≤ Fintype.card V) (hv : rho.Ex
     {p : Option (Wire (Fintype.card V) S.vote)} {B : Blk (S.params (Model.pubOf E) hn)}
     (hx : rho.key x ∉ rho.faultyAt t) (hrel : rho.releases (rho.key x) o t)
     (hheld : rho.log.Held rho.point (rho.key y) o d)
-    (hdecode : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
+    (hdecode : witnessedDecodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
       some (x, t, p, B))
     (hd : d < D) (hj : D ≤ (simTraceAt S rho hn).time j)
     (hF : Anc ((simTraceAt S rho hn).HonestBlocksAt (honestKeysAt S rho))
@@ -271,7 +271,7 @@ theorem held_forward_accepted_before_at (hn : 1 ≤ Fintype.card V) (hv : rho.Ex
     have hT := Simulation.tree_of_kept_below_F hrun hnc ht₀ hj₀ hyt₀ (by omega) hBk hF
     rw [← Trace.upTo_state _ _ (fun m hm => hj₀ m (by omega))] at hT
     rcases Compose.tree_cases (hrun.upTo ht₀).toLocalRun hyt₀ hT with hgen | ⟨k', hk', ha'⟩
-    · exact absurd (hgen ▸ rfl) (decodeBlock_wire (decodeForward_child hdecode).1).2.1
+    · exact absurd (hgen ▸ rfl) (decodeBlock_wire (witnessedDecodeForward_child hdecode).1).2.1
     · refine ⟨k', by omega, ((RunTrace.upTo_acceptAt _).mp ha').2, ?_⟩
       have hle := hrun.time_mono (show k' ≤ k by omega)
       rw [simTraceAt_eq] at hle ⊢
@@ -290,13 +290,14 @@ theorem acceptancePublication (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionVal
     ∃ o parent ev, NodeAsChainShape.CanonicalTrace.cutMap (traceEncoding S hn) rho ev ≤ i ∧
       i < NodeAsChainShape.CanonicalTrace.cutMap (traceEncoding S hn) rho (ev + 1) ∧
       rho.SendsAt (rho.key x) ev ((simTraceAt S rho hn).time i) ∧ o ∈ rho.releasesAt ev ∧
-      decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
+      witnessedDecodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
         some (x, (simTraceAt S rho hn).time i, parent, B) ∧ ¬ rho.log.fgAtt o := by
-  obtain ⟨r, parent, hr, horg, hlo, hhi, htime, _, hdecode⟩ :=
+  obtain ⟨r, parent, -, hr, horg, hlo, hhi, htime, _, hdecode⟩ :=
     (forwardAtAcceptanceAt_iff S rho hn _ _ _).mp (forwardAtAcceptance_at S rho hn hv) x i B hx hi
   rw [(simTrace_encoding S rho hn).2] at hlo hhi
   refine ⟨r.object, parent, r.event, hlo, hhi, ?_,
-    (publisherExecution S rho).actual_release r hr, hdecode, not_isFGAtt_of_decodeForward hdecode⟩
+    (publisherExecution S rho).actual_release r hr, hdecode, not_isFGAtt_of_witnessedDecodeForward
+    hdecode⟩
   rw [← horg, ← htime]
   exact (publisherExecution S rho).actual_event r hr
 
@@ -348,7 +349,7 @@ theorem held_forward_kept_before_at (hn : 1 ≤ Fintype.card V) (hv : rho.Execut
     {p : Option (Wire (Fintype.card V) S.vote)} {B : Blk (S.params (Model.pubOf E) hn)}
     (hx : rho.key x ∉ rho.faultyAt t) (hrel : rho.releases (rho.key x) o t)
     (hheld : rho.log.Held rho.point (rho.key y) o d)
-    (hdecode : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
+    (hdecode : witnessedDecodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
       some (x, t, p, B))
     (hd : d < D) (hj : D ≤ (simTraceAt S rho hn).time j) :
     ∃ k < j, (simTraceAt S rho hn).KeptAt y k B ∧ (simTraceAt S rho hn).time k < D := by
@@ -401,14 +402,14 @@ theorem kept_relay_syncUntil_at (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionV
   obtain ⟨acc, hc, -⟩ := (RunTrace.keptAt_iff _ _ _ _).mp hk
   have hih : (simTraceAt S rho hn).time i ≤ rho.horizon :=
     isCall_time_le_horizon S rho hn hv ⟨_, hc⟩
-  obtain ⟨r, parent, hr, horg, -, -, htime, _, hdecode⟩ :=
+  obtain ⟨r, parent, -, hr, horg, -, -, htime, _, hdecode⟩ :=
     (forwardAtKeptAt_iff S rho hn _ _ _).mp (forwardAtKept_at S rho hn hv) x i B hx hk
   have hs : rho.SendsAt (rho.key x) r.event ((simTraceAt S rho hn).time i) := by
     rw [← horg, ← htime]
     exact (publisherExecution S rho).actual_event r hr
   have hrel : rho.releases (rho.key x) r.object ((simTraceAt S rho hn).time i) :=
     ⟨r.event, hs, (publisherExecution S rho).actual_release r hr⟩
-  have hrow := not_isFGAtt_of_decodeForward hdecode
+  have hrow := not_isFGAtt_of_witnessedDecodeForward hdecode
   have hxt := not_faulty_of_mem_honestKeysAt S rho hx le_rfl hih
   have htr := network_trace_eq S rho hn
   have hrun := network_localRun S rho hn hv

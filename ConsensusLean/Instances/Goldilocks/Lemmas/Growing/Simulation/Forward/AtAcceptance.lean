@@ -25,21 +25,21 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
 same event, including own proposals. -/
 def ForwardAtAcceptanceAt : Prop :=
   ∀ x k B, x ∈ honestKeysAt S rho (tr.time k) → tr.AcceptAt x k B →
-    ∃ r p, pubExec.actual r ∧ r.origin = x ∧
+    ∃ r p ws, pubExec.actual r ∧ r.origin = x ∧
       cutMap r.event ≤ k ∧ k < cutMap (r.event + 1) ∧
       pubExec.eventTime r.event = tr.time k ∧
-      r.object = forwardObj (S.params (pubOf E) hn) x (tr.time k) p B ∧
-      decodeForward (S.params (pubOf E) hn) (Model.digests rho.hash r.object) r.object =
+      r.object = witnessedForwardObj (S.params (pubOf E) hn) x (tr.time k) p ws B ∧
+      witnessedDecodeForward (S.params (pubOf E) hn) (Model.digests rho.hash r.object) r.object =
         some (x, tr.time k, p, B)
 
 /-- Characterize acceptance completeness without exposing its definition body. -/
 theorem forwardAtAcceptanceAt_iff : ForwardAtAcceptanceAt S rho hn tr cutMap pubExec ↔
     ∀ x k B, x ∈ honestKeysAt S rho (tr.time k) → tr.AcceptAt x k B →
-      ∃ r p, pubExec.actual r ∧ r.origin = x ∧
+      ∃ r p ws, pubExec.actual r ∧ r.origin = x ∧
         cutMap r.event ≤ k ∧ k < cutMap (r.event + 1) ∧
         pubExec.eventTime r.event = tr.time k ∧
-        r.object = forwardObj (S.params (pubOf E) hn) x (tr.time k) p B ∧
-        decodeForward (S.params (pubOf E) hn) (Model.digests rho.hash r.object) r.object =
+        r.object = witnessedForwardObj (S.params (pubOf E) hn) x (tr.time k) p ws B ∧
+        witnessedDecodeForward (S.params (pubOf E) hn) (Model.digests rho.hash r.object) r.object =
           some (x, tr.time k, p, B) := by
   rfl
 
@@ -47,21 +47,21 @@ theorem forwardAtAcceptanceAt_iff : ForwardAtAcceptanceAt S rho hn tr cutMap pub
 not, queues and drains a wrapper in the same event, including own proposals. -/
 def ForwardAtKeptAt : Prop :=
   ∀ x k B, x ∈ honestKeysAt S rho (tr.time k) → tr.KeptAt x k B →
-    ∃ r p, pubExec.actual r ∧ r.origin = x ∧
+    ∃ r p ws, pubExec.actual r ∧ r.origin = x ∧
       cutMap r.event ≤ k ∧ k < cutMap (r.event + 1) ∧
       pubExec.eventTime r.event = tr.time k ∧
-      r.object = forwardObj (S.params (pubOf E) hn) x (tr.time k) p B ∧
-      decodeForward (S.params (pubOf E) hn) (Model.digests rho.hash r.object) r.object =
+      r.object = witnessedForwardObj (S.params (pubOf E) hn) x (tr.time k) p ws B ∧
+      witnessedDecodeForward (S.params (pubOf E) hn) (Model.digests rho.hash r.object) r.object =
         some (x, tr.time k, p, B)
 
 /-- Characterize completeness on entry into `K` without exposing its definition body. -/
 theorem forwardAtKeptAt_iff : ForwardAtKeptAt S rho hn tr cutMap pubExec ↔
     ∀ x k B, x ∈ honestKeysAt S rho (tr.time k) → tr.KeptAt x k B →
-      ∃ r p, pubExec.actual r ∧ r.origin = x ∧
+      ∃ r p ws, pubExec.actual r ∧ r.origin = x ∧
         cutMap r.event ≤ k ∧ k < cutMap (r.event + 1) ∧
         pubExec.eventTime r.event = tr.time k ∧
-        r.object = forwardObj (S.params (pubOf E) hn) x (tr.time k) p B ∧
-        decodeForward (S.params (pubOf E) hn) (Model.digests rho.hash r.object) r.object =
+        r.object = witnessedForwardObj (S.params (pubOf E) hn) x (tr.time k) p ws B ∧
+        witnessedDecodeForward (S.params (pubOf E) hn) (Model.digests rho.hash r.object) r.object =
           some (x, tr.time k, p, B) := by
   rfl
 

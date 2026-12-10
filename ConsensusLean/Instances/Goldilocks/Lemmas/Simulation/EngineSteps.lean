@@ -285,7 +285,8 @@ theorem act_propose_snd (nd : Model.Node (Model.protoOf (compiled (goldilocks S)
   rfl
 
 omit [DecidableEq V] in
-/-- The block the engine decodes from the proposal item is the node's `witnessedMkBlock` with the engine's
+/-- The block the engine decodes from the proposal item is the node's `witnessedMkBlock` with the
+engine's
 digests. -/
 theorem blockOf_eq_mkBlock (k : Fin (Fintype.card V))
     (fg : Store (S.params (pubOf E) hn).toParams (Payload (Fintype.card V))) (t : Time)
@@ -379,7 +380,7 @@ theorem dutyStep_propose_node (v : V) (nd : Model.Node (Model.protoOf (compiled
         rfl
       · unfold Model.releasable
         exact List.all_eq_true.2 fun o ho => decide_eq_true (hrel _ _ _ rfl o ho)
-      · exact dependencies_item _ _ _ _ _
+      · exact witnessedDependencies_item _ _ _ _ _
   · simp only [tickStep, hP.not.2 hp, ite_false]
     have hmem : rho.ownKey v ∉ rho.sel (.proposer s) := by
       rw [hsel, Finset.mem_singleton]
@@ -425,7 +426,8 @@ private theorem tickStep_fgUpdate_atts (proposer : Nat → Fin sp.n)
         Store.witnessedAttest (Node.acToFG n t).1.fg (Node.acToFG n t).1.record self C := rfl
     dsimp only at hB
     rw [hB]
-    rcases (Node.acToFG n t).1.fg.witnessedAttest (Node.acToFG n t).1.record self C with _ | ⟨a, Λ'⟩ <;> rfl
+    rcases (Node.acToFG n t).1.fg.witnessedAttest (Node.acToFG n t).1.record self C with _ | ⟨a, Λ'⟩
+        <;> rfl
 
 /-- The FG update keeps the FG store. -/
 theorem tickStep_fgUpdate_fg (proposer : Nat → Fin sp.n)
@@ -474,7 +476,8 @@ theorem fgUpdate_node {release : Fin sp.n → Time → Bool} (proposer : Nat →
   rcases h : (Node.acToFG st.node st.now).2.2 with _ | C
   · simp
   · simp only [Node.attest, Option.bind_some]
-    rcases h' : (Node.acToFG st.node st.now).1.fg.witnessedAttest (Node.acToFG st.node st.now).1.record
+    rcases h' : (Node.acToFG st.node st.now).1.fg.witnessedAttest (Node.acToFG st.node
+        st.now).1.record
       st.self C with _ | ⟨a, Λ'⟩
     · simp
     · cases release st.self st.now <;> rfl

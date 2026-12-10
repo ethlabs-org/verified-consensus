@@ -60,7 +60,7 @@ theorem sent_forward_kept (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid)
     {y x : Fin (Fintype.card V)} {i : Nat} {u t : Time} {o : Wire (Fintype.card V) S.vote}
     {p : Option (Wire (Fintype.card V) S.vote)} {B : Blk (S.params (Model.pubOf E) hn)}
     (hi : rho.SendsAt (rho.key y) i u) (ho : o ∈ rho.releasesAt i)
-    (hdecode : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
+    (hdecode : witnessedDecodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
       some (x, t, p, B)) :
     t = u ∧ ∃ k < cutMap S rho hn (i + 1),
       (simTrace S rho hn).KeptAt y k B ∧ (simTrace S rho hn).time k = t := by

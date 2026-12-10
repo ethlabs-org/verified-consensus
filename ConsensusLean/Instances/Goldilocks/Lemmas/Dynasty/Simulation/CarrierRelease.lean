@@ -28,7 +28,14 @@ theorem forward_release_guards
       (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
           E).dependencies.ready
         (Model.closure seen) (forwardObj _ x t p B) = true := by
-  exact forwardObj_release_guards S hn seen x t p B h
+  classical
+  refine ⟨?_, ?_⟩
+  · change (p.toList ++ [blockObj _ B]).all _ = true
+    apply List.all_eq_true.mpr
+    intro c hc
+    simp only [decide_eq_true_eq]
+    exact h c hc
+  · exact dependencies_forwardObj seen x t p B h
 
 /-- A ready canonical native forwarding batch drains completely, independently
 of the dynasty state threaded through successful own-publication handlers. -/

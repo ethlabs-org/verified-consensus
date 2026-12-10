@@ -652,15 +652,35 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
 
   Forwarding follows `K`: a node queues a signed forwarding wrapper and relays a block when the block newly
   enters `K`, not only `Σ.T`. The relay of `K` (`received_forward_kept_before_of_released_at`, by the
-  parent-first traversal `forward_receipt_kept_at`) has no premise on the receiver's `Σ.F`; today's
+  dependency-first traversal `forward_receipt_kept_at`) has no premise on the receiver's `Σ.F`; today's
   acceptance relay (`received_forward_accepted_before_of_released_at`, statement unchanged) is its corollary
   for a block above the receiver's `Σ.F` (`tree_of_kept_below_F`). Publication is complete on entry into
   `K`: every fresh admission by an honest node, accepted into `Σ.T` or not, is published in the same event
   (`forwardAtKept_at`), and within the synchrony window every honest recipient admits the block to its `K`
-  before the observation deadline (`kept_relay_syncUntil_at`). The wrapper nests its parent's wrapper
-  only. Under the witnessed timeout a gated row's witness may lie off the parent's chain, so the envelope
-  must be extended with the witnesses' wrappers (and `decodeForward` and the release dependencies with
-  it); until then the relay of `K` is open (`docs/notes/witnessed-timeout-stage-b.md`).
+  before the observation deadline (`kept_relay_syncUntil_at`).
+
+  The wrapper carries its parent's wrapper (none for a genesis parent), then the stored wrappers of all
+  distinct witness roots of its block (`witnessRoots`: the roots its gate names against the parent's kept
+  state, in first-seen payload order, without genesis), then the block (`witnessedForwardObj`). Under the
+  witnessed timeout a gated row's witness may lie off the parent's chain; processing its wrapper before the
+  child supplies the receiver's gate (`forward_receipt_kept_at`, by induction on the envelope). Release waits
+  for every carried wrapper to be held (`witnessedForwardDeps`, `witnessedDependencies`).
+  `witnessedDecodeForward` parses the parent chain only: the witness wrappers are checked where they are
+  used, by their own decoding. The queue (`witnessedQueueAccepted`) collects witness wrappers with
+  `filterMap`, and an honest node never releases an envelope that lacks a witness wrapper: at an honest
+  admission the gate keeps every witness root in `K` and the covering wrapper map has a wrapper for every kept
+  root, so the `filterMap` equals the `mapM` lookup that refuses on a missing wrapper, and that lookup succeeds
+  (`witnessWrappers_mapM`). The wire format does not rely on a silent omission. Every wrapper an honest node
+  releases carries a wrapper of each witness root of its block, decoding to that root and stamped no later
+  (`tick_released_forward_witnessed`, `delivery_released_forward_witnessed`), which is the premise of the
+  relay. Witness wrappers follow the first occurrence of each root in the payload (`eraseDups`).
+
+  Wire size is a deployment concern. The direct fanout of a wrapper is bounded: it carries at most the
+  parent's wrapper and one wrapper per distinct non-genesis witness root of its block's payload. The total
+  size is not bounded by the model: each nested wrapper carries its own parent and witnesses recursively, so
+  the envelope can grow with the whole dependency closure, not with the chain length alone. A deployment
+  bounds it by limiting the gated roots per block (one timeout per validator per height bounds the fanout)
+  and by forwarding witnesses by reference to wrappers already sent.
 
   EPBS shares the stock node, so its stores carry `K`, and its proposals use the witnessed filter
   (`Store.witnessedProposalAttestations`), so no EPBS proposal carries a gated timeout without its witness. Its
@@ -680,6 +700,17 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   unchanged `K` (dynasty's `onBlock` writes nothing to `K`). The refused-block cut law requires a slot that is
   not in the future only when the call writes (`CutStepWith`). Moving dynasty instances to the witnessed rule
   is a separate decision.
+
+  The forwarding envelope is forked the same way. The dynasty adapter reuses the shared envelope
+  definitions (`AsChainShape.apply` and through it `queueAccepted` and `forwardObj`), its family passes the
+  shared release policy (`dependencies`, reading `forwardParent?`), and its proofs read the shared parser
+  `decodeForward`; these keep their text and meaning. The stock node path is already separate: the stock
+  adapter (`nodeAdapter`, `nodeOps`) applies cuts with `witnessedApply`, which no dynasty definition calls,
+  so only the release policy was shared with dynasty. The stock path therefore uses new definitions
+  (`witnessedForwardObj`, `witnessRoots`, `witnessedQueueAccepted` inside `witnessedApply`,
+  `witnessedForwardDeps` and `witnessedDependencies` in the stock shape and family), and the parser and the
+  lemmas on the stock path have witnessed twins (`witnessedDecodeForward`, `WitnessedWrappersDecoded`,
+  `WitnessedForwardQueueCanonical`, …). EPBS keeps its own forwarding queue and is unaffected.
 
   The off-frame case is tested on a run, not on an engine run. `ConsensusLeanTest/Goldilocks/Run/OffFrame`
   proves the off-frame premises on a reachable store of `conflictRun` (a `RunTrace` run) and runs the

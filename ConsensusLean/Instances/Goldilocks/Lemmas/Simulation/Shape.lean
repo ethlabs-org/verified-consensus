@@ -248,7 +248,8 @@ theorem witnessedConflicts_iff : WitnessedConflictsIff := by
 /-- `conflicts` is false unless both objects are attestation data signed in the poll role:
 here the first is not. -/
 private theorem conflicts_eq_false_of_not_att {n : Nat} (o o' : Wire n binding)
-    (h : ∀ k w, o ≠ .mk (.signed k .poll) (.data (.att w)) []) : witnessedConflicts o o' = false := by
+    (h : ∀ k w, o ≠ .mk (.signed k .poll) (.data (.att w)) []) : witnessedConflicts o o' =
+    false := by
   unfold witnessedConflicts
   split
   · exact absurd rfl (h _ _)
@@ -257,7 +258,8 @@ private theorem conflicts_eq_false_of_not_att {n : Nat} (o o' : Wire n binding)
 /-- `conflicts` is false unless both objects are attestation data signed in the poll role:
 here the second is not. -/
 private theorem conflicts_eq_false_of_not_att' {n : Nat} (o o' : Wire n binding)
-    (h : ∀ k w, o' ≠ .mk (.signed k .poll) (.data (.att w)) []) : witnessedConflicts o o' = false := by
+    (h : ∀ k w, o' ≠ .mk (.signed k .poll) (.data (.att w)) []) : witnessedConflicts o o' =
+    false := by
   unfold witnessedConflicts
   split
   · exact absurd rfl (h _ _)
@@ -355,7 +357,7 @@ theorem forwardParent_forwardObj (origin : Fin sp.n) (t : Time)
 
 /-- A forwarding wrapper passes the dependency guard once its exact carried objects
 are held. Nested dependencies are already contained in those held objects. -/
-private theorem dependencies_forwardObj (seen : List (Wire sp.n binding)) (origin : Fin sp.n)
+theorem dependencies_forwardObj (seen : List (Wire sp.n binding)) (origin : Fin sp.n)
     (t : Time)
     (parent : Option (Wire sp.n binding)) (B : Blk sp)
     (h : ∀ c ∈ parent.toList ++ [blockObj sp B], c ∈ seen.flatMap Model.Obj.parts) :
@@ -377,26 +379,6 @@ private theorem dependencies_forwardObj (seen : List (Wire sp.n binding)) (origi
     | none => rfl
     | some p => exact decide_eq_true (h p (by simp))
   · exact htail
-
-/-- Exact held parent and child suffice for both forwarding release guards.
-The remaining completeness obligation is to establish these holdings at each actual prefix. -/
-theorem forwardObj_release_guards {V : Type} [Fintype V] {E : Env V} (S : Setup)
-    (hn : 1 ≤ Fintype.card V) (seen : List (Wire (Fintype.card V) S.vote))
-    (x : Fin (Fintype.card V)) (t : Time) (p : Option (Wire (Fintype.card V) S.vote))
-    (B : Blk (S.params (Model.pubOf E) hn))
-    (h : ∀ c ∈ p.toList ++ [blockObj _ B], c ∈ seen.flatMap Model.Obj.parts) :
-    Model.releasable (P := Model.protoOf (compiled (goldilocks S)) E) seen
-        (forwardObj _ x t p B) = true ∧
-      (Model.protoOf (compiled (goldilocks S)) E).dependencies.ready (Model.closure seen)
-        (forwardObj _ x t p B) = true := by
-  classical
-  refine ⟨?_, ?_⟩
-  · change (p.toList ++ [blockObj _ B]).all _ = true
-    apply List.all_eq_true.mpr
-    intro c hc
-    simp only [decide_eq_true_eq]
-    exact h c hc
-  · exact dependencies_forwardObj seen x t p B h
 
 variable (sp) in
 open Classical in
@@ -573,6 +555,330 @@ theorem decoded_forward_fields {sp : AC.ACParams} (hs : List (Header Info × Nat
       · cases hd; rfl
       · cases hd
 
+/-! ## The witnessed envelope
+
+Twins of the dependency and parser lemmas above for the witnessed forwarding envelope
+(`witnessedForwardObj`, `witnessedDependencies`): the wrapper carries the witness wrappers between
+its parent wrapper and its block. -/
+
+/-- A vote-forward envelope has no parent dependency, including in its carried canonical vote. -/
+theorem witnessedDependencies_voteForward {n : Nat} (held : List (Wire n binding))
+    (x : Fin n) (t : Time) (v : Vote n) (z : Nat) :
+    (witnessedDependencies n).ready held
+      (.mk (.signed x .poll) (.data (.voteForward t (encodeVote v))) [voteObj v z]) = true := by
+  cases hp : binding.participationKind <;>
+    simp only [witnessedDependencies, witnessedForwardDeps, voteObj, VoteBinding.voteRole, hp,
+      Model.Obj.parts, Model.Obj.parts.partsList,
+      List.append_nil, List.all_cons, List.all_nil, Bool.and_self]
+
+/-- A raw block with canonical carried attestations has no forwarding witnessedDependencies. -/
+theorem witnessedDependencies_item {n : Nat} (held : List (Wire n binding))
+    (auth : Model.Auth n (ShapeRole binding.Kind)) (h : Header Info)
+    (atts : List (FG.Att n)) (p : Payload n) :
+    (witnessedDependencies n).ready held (.mk auth (.item h) (payloadObjs atts p)) = true := by
+  simp only [witnessedDependencies, List.all_eq_true, decide_eq_true_eq]
+  intro part hp dep hd
+  simp only [payloadObjs, Model.Obj.parts, Model.Obj.partsList_eq, List.mem_cons,
+    List.mem_flatMap, List.mem_map, attObj, exists_exists_and_eq_and, Model.Obj.parts.partsList,
+    List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | ⟨a, -, rfl⟩ <;> simp [witnessedForwardDeps] at hd
+
+/-- A dependency projected from a forwarding shape is a carried object. -/
+private theorem witnessedForwardDeps_contains {n : Nat} (o dep : Wire n binding)
+    (h : dep ∈ witnessedForwardDeps o) : Model.Obj.Contains o dep := by
+  unfold witnessedForwardDeps at h
+  split at h
+  · exact Model.Obj.Contains.step (by simpa [Model.Obj.carried] using List.dropLast_subset _ h)
+      (.refl _)
+  · cases h
+
+/-- Relaying already-held objects cannot introduce an unmet wrapper dependency. -/
+theorem witnessedDependencies_relay {n : Nat} (seen cs : List (Wire n binding))
+    (h : ∀ c ∈ cs, c ∈ seen.flatMap Model.Obj.parts) :
+    (witnessedDependencies n (binding := binding)).ready (seen.flatMap Model.Obj.parts)
+      (.mk .none (.data .relay) cs) = true := by
+  have hrelay : witnessedForwardDeps (binding := binding) (.mk .none (.data .relay) cs) = [] := rfl
+  simp only [witnessedDependencies, Model.Obj.parts, List.all_cons, hrelay, List.all_nil,
+      Bool.true_and,
+    Model.Obj.partsList_eq, List.all_eq_true, decide_eq_true_eq]
+  intro part hp dep hd
+  obtain ⟨c, hc, hp⟩ := List.mem_flatMap.mp hp
+  obtain ⟨root, hr, hdr⟩ := List.mem_flatMap.mp (h c hc)
+  exact List.mem_flatMap.mpr
+    ⟨root, hr, (show Model.Obj.Contains root c from hdr).trans
+      ((show Model.Obj.Contains c part from hp).trans (witnessedForwardDeps_contains part dep hd))⟩
+
+/-- The parameter-free dependency projection gives the exact parent and witness references. -/
+theorem witnessedForwardDeps_witnessedForwardObj (origin : Fin sp.n) (t : Time)
+    (parent : Option (Wire sp.n binding)) (ws : List (Wire sp.n binding)) (B : Blk sp) :
+    witnessedForwardDeps (witnessedForwardObj sp origin t parent ws B) = parent.toList ++ ws := by
+  simp [witnessedForwardDeps, witnessedForwardObj]
+
+/-- A forwarding wrapper passes the dependency guard once its exact carried objects
+are held. Nested witnessedDependencies are already contained in those held objects. -/
+private theorem witnessedDependencies_witnessedForwardObj (seen : List (Wire sp.n binding))
+    (origin : Fin sp.n)
+    (t : Time) (parent : Option (Wire sp.n binding)) (ws : List (Wire sp.n binding))
+    (B : Blk sp)
+    (h : ∀ c ∈ parent.toList ++ ws ++ [blockObj sp B], c ∈ seen.flatMap Model.Obj.parts) :
+    (witnessedDependencies sp.n).ready (seen.flatMap Model.Obj.parts)
+      (witnessedForwardObj sp origin t parent ws B) = true := by
+  classical
+  have htail := witnessedDependencies_relay seen (parent.toList ++ ws ++ [blockObj sp B]) h
+  simp only [witnessedDependencies, Model.Obj.parts, List.all_cons,
+    Model.Obj.partsList_eq] at htail
+  simp only [show witnessedForwardDeps (.mk .none (.data .relay)
+    (parent.toList ++ ws ++ [blockObj sp B])) = [] from rfl, List.all_nil, Bool.true_and] at htail
+  have hparts : (witnessedForwardObj sp origin t parent ws B).parts =
+      witnessedForwardObj sp origin t parent ws B ::
+        (parent.toList ++ ws ++ [blockObj sp B]).flatMap Model.Obj.parts := by
+    simp only [witnessedForwardObj, Model.Obj.parts, Model.Obj.partsList_eq]
+  simp only [witnessedDependencies, hparts, List.all_cons, witnessedForwardDeps_witnessedForwardObj,
+      Bool.and_eq_true]
+  refine ⟨?_, htail⟩
+  simp only [List.all_eq_true, decide_eq_true_eq]
+  intro c hc
+  exact h c (List.mem_append_left _ hc)
+
+/-- Exact held parent, witnesses and child suffice for both forwarding release guards.
+The remaining completeness obligation is to establish these holdings at each actual prefix. -/
+theorem witnessedForwardObj_release_guards {V : Type} [Fintype V] {E : Env V} (S : Setup)
+    (hn : 1 ≤ Fintype.card V) (seen : List (Wire (Fintype.card V) S.vote))
+    (x : Fin (Fintype.card V)) (t : Time) (p : Option (Wire (Fintype.card V) S.vote))
+    (ws : List (Wire (Fintype.card V) S.vote))
+    (B : Blk (S.params (Model.pubOf E) hn))
+    (h : ∀ c ∈ p.toList ++ ws ++ [blockObj _ B], c ∈ seen.flatMap Model.Obj.parts) :
+    Model.releasable (P := Model.protoOf (compiled (goldilocks S)) E) seen
+        (witnessedForwardObj _ x t p ws B) = true ∧
+      (Model.protoOf (compiled (goldilocks S)) E).dependencies.ready (Model.closure seen)
+        (witnessedForwardObj _ x t p ws B) = true := by
+  classical
+  refine ⟨?_, ?_⟩
+  · change (p.toList ++ ws ++ [blockObj _ B]).all _ = true
+    apply List.all_eq_true.mpr
+    intro c hc
+    simp only [decide_eq_true_eq]
+    exact h c hc
+  · exact witnessedDependencies_witnessedForwardObj seen x t p ws B h
+
+variable (sp) in
+open Classical in
+/-- Parse a canonical authenticated forwarding envelope, using the same engine digests for all
+nested blocks. The last carried object is the canonical child. For a genesis-root parent every
+earlier object is a witness wrapper; otherwise the first is the parent wrapper (same origin, an
+earlier slot, no later timestamp) and the rest are witness wrappers. Witness wrappers are not
+parsed: the receiver processes them as delivered objects. These are wire checks only: actual
+admission, first-release provenance and witness completeness are established separately for
+honest origins. -/
+noncomputable def witnessedDecodeForward (hs : List (Header Info × Nat)) :
+    Wire sp.n binding → Option (Fin sp.n × Time × Option (Wire sp.n binding) × Blk sp)
+  | .mk (.signed origin .poll) (.data (.forward t)) (c :: cs) => do
+      let child := (c :: cs).getLast (List.cons_ne_nil c cs)
+      let B ← decodeBlock sp hs child
+      if child = blockObj sp B ∧ 0 ≤ t ∧ sp.toParams.slotTime B.slot ≤ t then
+        if B.parent = some sp.genesisRoot then some (origin, t, none, B)
+        else if cs = [] then none
+        else do
+          let (parentOrigin, parentTime, _, A) ← witnessedDecodeForward hs c
+          if parentOrigin = origin ∧ B.parent = some A.root ∧ A.root ≠ sp.genesisRoot ∧
+              A.slot < B.slot ∧ parentTime ≤ t then
+            some (origin, t, some c, B)
+          else none
+      else none
+  | _ => none
+termination_by o => sizeOf o
+
+/-- The defining equation of the parser on a forwarding shape. -/
+theorem witnessedDecodeForward_cons (hs : List (Header Info × Nat)) (origin : Fin sp.n) (t : Time)
+    (c : Wire sp.n binding) (cs : List (Wire sp.n binding)) :
+    witnessedDecodeForward sp hs (.mk (.signed origin .poll) (.data (.forward t)) (c :: cs)) =
+      (decodeBlock sp hs ((c :: cs).getLast (List.cons_ne_nil c cs))).bind fun B =>
+        if (c :: cs).getLast (List.cons_ne_nil c cs) = blockObj sp B ∧ 0 ≤ t ∧
+            sp.toParams.slotTime B.slot ≤ t then
+          if B.parent = some sp.genesisRoot then some (origin, t, none, B)
+          else if cs = [] then none
+          else (witnessedDecodeForward sp hs c).bind fun r =>
+            if r.1 = origin ∧ B.parent = some r.2.2.2.root ∧ r.2.2.2.root ≠ sp.genesisRoot ∧
+                r.2.2.2.slot < B.slot ∧ r.2.1 ≤ t then
+              some (origin, t, some c, B)
+            else none
+        else none := by
+  rw [witnessedDecodeForward]
+  rfl
+
+/-- Only forwarding shapes with a carried object parse. -/
+theorem witnessedDecodeForward_shape {hs : List (Header Info × Nat)} {o : Wire sp.n binding}
+    {x : Fin sp.n} {t : Time} {p : Option (Wire sp.n binding)} {B : Blk sp}
+    (h : witnessedDecodeForward sp hs o = some (x, t, p, B)) :
+    ∃ c cs, o = .mk (.signed x .poll) (.data (.forward t)) (c :: cs) ∧
+      (c :: cs).getLast (List.cons_ne_nil c cs) = blockObj sp (binding := binding) B ∧
+      decodeBlock sp (binding := binding) hs (blockObj sp (binding := binding) B) = some B ∧
+      0 ≤ t ∧ sp.toParams.slotTime B.slot ≤ t ∧
+      ((p = none ∧ B.parent = some sp.genesisRoot) ∨
+        (p = some c ∧ cs ≠ [] ∧ ∃ pt pp A, witnessedDecodeForward sp hs c = some (x, pt, pp, A) ∧
+          B.parent = some A.root ∧ A.root ≠ sp.genesisRoot ∧ A.slot < B.slot ∧ pt ≤ t)) := by
+  unfold witnessedDecodeForward at h
+  split at h
+  · rename_i origin u c cs
+    simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    obtain ⟨C, hC, h⟩ := h
+    split at h
+    · rename_i hok
+      split at h
+      · rename_i hg
+        cases h
+        exact ⟨c, cs, rfl, hok.1, hok.1 ▸ hC, hok.2.1, hok.2.2, Or.inl ⟨rfl, hg⟩⟩
+      · split at h
+        · cases h
+        · rename_i hcs
+          simp only [Option.bind_eq_some_iff] at h
+          obtain ⟨⟨y, pt, pp, A⟩, hd, h⟩ := h
+          split at h
+          · rename_i hp
+            cases h
+            exact ⟨c, cs, rfl, hok.1, hok.1 ▸ hC, hok.2.1, hok.2.2,
+              Or.inr ⟨rfl, hcs, pt, pp, A, hp.1 ▸ hd, hp.2.1, hp.2.2.1, hp.2.2.2.1, hp.2.2.2.2⟩⟩
+          · cases h
+    · cases h
+  · cases h
+
+/-- A genesis-parent forwarding wrapper decodes under the explicit wire checks, whatever
+witnesses it carries. -/
+theorem witnessedDecodeForward_genesis (hs : List (Header Info × Nat)) (origin : Fin sp.n)
+    (t : Time) (ws : List (Wire sp.n binding)) (B : Blk sp)
+    (hb : decodeBlock sp (binding := binding) hs (blockObj sp (binding := binding) B) = some B)
+    (hp : B.parent = some sp.genesisRoot) (ht : 0 ≤ t)
+    (hslt : sp.toParams.slotTime B.slot ≤ t) :
+    witnessedDecodeForward sp hs (witnessedForwardObj sp (binding := binding) origin t none ws B) =
+      some (origin, t, none, B) := by
+  obtain ⟨c, cs, hcs⟩ : ∃ c cs, ws ++ [blockObj sp (binding := binding) B] = c :: cs := by
+    cases ws with
+    | nil => exact ⟨_, [], rfl⟩
+    | cons w ws => exact ⟨w, ws ++ [_], rfl⟩
+  have hl : (c :: cs).getLast (List.cons_ne_nil c cs) = blockObj sp (binding := binding) B := by
+    simp only [← hcs, List.getLast_append_singleton]
+  simp only [witnessedForwardObj, Option.toList_none, List.nil_append, hcs,
+      witnessedDecodeForward_cons, hl, hb,
+    Option.bind_some, ht, hslt, and_self, ↓reduceIte, hp]
+
+/-- A non-genesis forwarding wrapper retains the exact same-origin parent wrapper, whatever
+witnesses it carries. -/
+theorem witnessedDecodeForward_parent (hs : List (Header Info × Nat)) (origin : Fin sp.n)
+    (t pt : Time) (ws : List (Wire sp.n binding)) (B A : Blk sp) (parent : Wire sp.n binding)
+    (pp : Option (Wire sp.n binding))
+    (hb : decodeBlock sp (binding := binding) hs (blockObj sp (binding := binding) B) = some B)
+    (hparent : witnessedDecodeForward sp hs parent = some (origin, pt, pp, A))
+    (hp : B.parent = some A.root) (hg : A.root ≠ sp.genesisRoot)
+    (hslot : A.slot < B.slot) (hpt : pt ≤ t) (ht : 0 ≤ t)
+    (hslt : sp.toParams.slotTime B.slot ≤ t) :
+    witnessedDecodeForward sp hs (witnessedForwardObj sp origin t (some parent) ws B) =
+      some (origin, t, some parent, B) := by
+  have hl : (parent :: (ws ++ [blockObj sp (binding := binding) B])).getLast
+      (List.cons_ne_nil _ _) = blockObj sp (binding := binding) B := by
+    rw [List.getLast_cons (by simp), List.getLast_append_singleton]
+  simp only [witnessedForwardObj, Option.toList_some, List.cons_append, List.nil_append,
+    witnessedDecodeForward_cons, hl, hb, Option.bind_some, ht, hslt, and_self, ↓reduceIte,
+    List.append_eq_nil_iff, List.cons_ne_nil, and_false, hparent, hp, ne_eq, hg,
+    not_false_eq_true, hslot, hpt, and_self, Option.some.injEq]
+
+/-- Successful parsing identifies the authenticated object up to its witness wrappers. -/
+theorem witnessedForwardObj_of_witnessedDecodeForward (hs : List (Header Info × Nat))
+    (o : Wire sp.n binding)
+    (origin : Fin sp.n) (t : Time) (parent : Option (Wire sp.n binding)) (B : Blk sp)
+    (h : witnessedDecodeForward sp hs o = some (origin, t, parent, B)) :
+    ∃ ws, o = witnessedForwardObj sp origin t parent ws B := by
+  obtain ⟨c, cs, rfl, hl, -, -, -, hcase⟩ := witnessedDecodeForward_shape h
+  rcases hcase with ⟨rfl, -⟩ | ⟨rfl, hcs, -⟩
+  · refine ⟨(c :: cs).dropLast, ?_⟩
+    simp only [witnessedForwardObj, Option.toList_none, List.nil_append, ← hl,
+      List.dropLast_append_getLast]
+  · refine ⟨cs.dropLast, ?_⟩
+    have hl' : cs.getLast hcs = blockObj sp B := by rwa [List.getLast_cons hcs] at hl
+    simp only [witnessedForwardObj, Option.toList_some, List.cons_append, List.nil_append, ← hl',
+      List.dropLast_append_getLast]
+
+/-- Decoding a forwarding envelope identifies its canonical child using the supplied
+digests and bounds the child's slot by the acceptance stamp. -/
+theorem witnessedDecodeForward_child {hs : List (Header Info × Nat)} {o : Wire sp.n binding}
+    {x : Fin sp.n} {t : Time} {p : Option (Wire sp.n binding)} {B : Blk sp}
+    (h : witnessedDecodeForward sp hs o = some (x, t, p, B)) :
+    decodeBlock sp (binding := binding) hs (blockObj sp (binding := binding) B) = some B ∧
+      sp.toParams.slotTime B.slot ≤ t := by
+  obtain ⟨c, cs, -, -, hb, -, hs', -⟩ := witnessedDecodeForward_shape h
+  exact ⟨hb, hs'⟩
+
+/-- The parser's recursive parent is authenticated by the same source, precedes the
+child's slot and stamp, and names its exact parent root; the leaf names genesis. -/
+theorem witnessedDecodeForward_parent_cases {hs : List (Header Info × Nat)} {o : Wire sp.n binding}
+    {x : Fin sp.n} {t : Time} {p : Option (Wire sp.n binding)} {B : Blk sp}
+    (h : witnessedDecodeForward sp hs o = some (x, t, p, B)) :
+    (p = none ∧ B.parent = some sp.genesisRoot) ∨
+      ∃ parent pt pp A, p = some parent ∧
+        witnessedDecodeForward sp hs parent = some (x, pt, pp, A) ∧
+        B.parent = some A.root ∧ A.root ≠ sp.genesisRoot ∧ A.slot < B.slot ∧ pt ≤ t := by
+  obtain ⟨c, cs, -, -, -, -, -, hcase⟩ := witnessedDecodeForward_shape h
+  rcases hcase with h | ⟨hp, -, pt, pp, A, hd, h1, h2, h3, h4⟩
+  · exact Or.inl h
+  · exact Or.inr ⟨c, pt, pp, A, hp, hd, h1, h2, h3, h4⟩
+
+/-- A decoded forwarding stamp is nonnegative. -/
+theorem witnessedDecodeForward_time_nonneg {hs : List (Header Info × Nat)} {o : Wire sp.n binding}
+    {x : Fin sp.n} {t : Time} {p : Option (Wire sp.n binding)} {B : Blk sp}
+    (h : witnessedDecodeForward sp hs o = some (x, t, p, B)) : 0 ≤ t := by
+  obtain ⟨c, cs, -, -, -, ht, -⟩ := witnessedDecodeForward_shape h
+  exact ht
+
+/-- A successful decode of a constructed wrapper preserves its explicit stamp and child, when the
+canonical child has already been decoded in that table. -/
+theorem witnessed_decoded_forward_stamp_child {sp : AC.ACParams} (hs : List (Header Info × Nat))
+    (x : Fin sp.n) (t : Time) (p : Option (Wire sp.n binding)) (ws : List (Wire sp.n binding))
+    (B : Blk sp)
+    (hb : decodeBlock sp (binding := binding) hs (blockObj sp (binding := binding) B) = some B)
+    {x' : Fin sp.n} {u : Time} {q : Option (Wire sp.n binding)} {C : Blk sp}
+    (hd : witnessedDecodeForward sp hs (witnessedForwardObj sp x t p ws B) = some (x', u, q, C)) :
+    u = t ∧ C = B := by
+  obtain ⟨c, cs, he, hl, hC, -, -, -⟩ := witnessedDecodeForward_shape hd
+  simp only [witnessedForwardObj, Model.Obj.mk.injEq] at he
+  obtain ⟨-, hu, he⟩ := he
+  cases hu
+  have hl' : (c :: cs).getLast (List.cons_ne_nil c cs) = blockObj sp B := by
+    simp only [← he, List.getLast_append_singleton]
+  rw [← hl, hl', hb] at hC
+  exact ⟨rfl, (Option.some.inj hC).symm⟩
+
+/-- A successful decode of a constructed wrapper preserves its explicit stamp, parent and child,
+when the parent reference matches the child's parent (none exactly for a genesis parent) and the
+canonical child has already been decoded in that table. -/
+theorem witnessed_decoded_forward_fields {sp : AC.ACParams} (hs : List (Header Info × Nat))
+    (x : Fin sp.n) (t : Time) (p : Option (Wire sp.n binding)) (ws : List (Wire sp.n binding))
+    (B : Blk sp)
+    (hb : decodeBlock sp (binding := binding) hs (blockObj sp (binding := binding) B) = some B)
+    (hpar : p = none ↔ B.parent = some sp.genesisRoot)
+    {u : Time} {q : Option (Wire sp.n binding)} {C : Blk sp}
+    (hd : witnessedDecodeForward sp hs (witnessedForwardObj sp x t p ws B) = some (x, u, q, C)) :
+    (u, q, C) = (t, p, B) := by
+  obtain ⟨c, cs, he, hl, hC, -, -, hcase⟩ := witnessedDecodeForward_shape hd
+  simp only [witnessedForwardObj, Model.Obj.mk.injEq] at he
+  obtain ⟨-, hu, he⟩ := he
+  cases hu
+  have hl' : (c :: cs).getLast (List.cons_ne_nil c cs) = blockObj sp B := by
+    simp only [← he, List.getLast_append_singleton]
+  have hBC : C = B := by
+    rw [← hl, hl', hb] at hC
+    exact (Option.some.inj hC).symm
+  subst hBC
+  rcases hcase with ⟨rfl, hg⟩ | ⟨rfl, -, pt, pp, A, -, hpA, hgA, -⟩
+  · rw [hpar.2 hg]
+  · cases p with
+    | none =>
+      exfalso
+      have hg := hpar.1 rfl
+      rw [hpA] at hg
+      exact hgA (Option.some.inj hg)
+    | some parent =>
+      simp only [Option.toList_some, List.cons_append, List.nil_append, List.cons.injEq] at he
+      rw [he.1]
+
 /-! ## Shape-level preservation -/
 
 variable {sp : ACParams}
@@ -581,24 +887,28 @@ variable {sp : ACParams}
 theorem apply_self (st : State sp binding) origin r : (apply st origin r).self = st.self := rfl
 
 /-- `witnessedApply` keeps the key. -/
-theorem witnessedApply_self (st : State sp binding) origin r : (witnessedApply st origin r).self = st.self := rfl
+theorem witnessedApply_self (st : State sp binding) origin r : (witnessedApply st origin r).self =
+    st.self := rfl
 /-- `apply` keeps the clock. -/
 theorem apply_now (st : State sp binding) origin r : (apply st origin r).now = st.now := rfl
 
 /-- `witnessedApply` keeps the clock. -/
-theorem witnessedApply_now (st : State sp binding) origin r : (witnessedApply st origin r).now = st.now := rfl
+theorem witnessedApply_now (st : State sp binding) origin r : (witnessedApply st origin r).now =
+    st.now := rfl
 /-- `apply` keeps the FG-due flag. -/
 theorem apply_fgDue (st : State sp binding) origin r : (apply st origin r).fgDue = st.fgDue :=
   rfl
 
 /-- `witnessedApply` keeps the FG-due flag. -/
-theorem witnessedApply_fgDue (st : State sp binding) origin r : (witnessedApply st origin r).fgDue = st.fgDue :=
+theorem witnessedApply_fgDue (st : State sp binding) origin r : (witnessedApply st origin r).fgDue =
+    st.fgDue :=
   rfl
 /-- `apply` installs the node state of its handler result. -/
 theorem apply_node (st : State sp binding) origin r : (apply st origin r).node = r.1 := rfl
 
 /-- `witnessedApply` installs the node state of its handler result. -/
-theorem witnessedApply_node (st : State sp binding) origin r : (witnessedApply st origin r).node = r.1 := rfl
+theorem witnessedApply_node (st : State sp binding) origin r : (witnessedApply st origin r).node =
+    r.1 := rfl
 
 /-- A newly queued envelope has the handler's clock and an actual fresh pool insertion.
 This is local queue provenance, not a release or service theorem. -/

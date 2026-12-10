@@ -33,14 +33,14 @@ theorem received_forward_stamp_le_at (hv : rho.ExecutionValid)
     {p : Option (Wire (Fintype.card V) S.vote)} {B : Blk (S.params (Model.pubOf E) hn)}
     (he : rho.events[i]? = some (.deliver v receipt u))
     (hc : Model.Obj.Contains receipt o) (hx : rho.key x ∉ rho.faultyAt u)
-    (hd : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
+    (hd : witnessedDecodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
       some (x, t, p, B)) : t ≤ u := by
   have hsign : rho.signerOf o = some (rho.key x) := by
     change o.signer?.map rho.key = some (rho.key x)
-    rw [decodeForward_signer hd]
+    rw [witnessedDecodeForward_signer hd]
     rfl
   obtain ⟨j, s, hj, hs, ho⟩ := hv.unforgeable i v receipt u he o hc (rho.key x) hsign hx
-  have hd' : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
+  have hd' : witnessedDecodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
       some (rho.ownKey (rho.key x), t, p, B) := by
     simpa only [Model.Run.ownKey, Equiv.symm_apply_apply] using hd
   have ht := released_forward_stamp S rho hn hv hs ho hd'

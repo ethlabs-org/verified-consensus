@@ -27,9 +27,11 @@ sleep.
 An honest node forwards an object when it accepts it: a block when it newly enters the FG's
 dependency store~$\Sigma.K$ (Section~\ref{sec:store}), whether or not the FG also accepts it
 into~$\Sigma.\T$; an AC message when the AC admits it; and an attestation when it passes the
-checks.  The forward of a block nests the forward of its parent, except when the parent is
-genesis; under the current attestation validity every block that the gate of a block names is
-an ancestor of its parent in~$\Sigma.K$, so the parent's chain of forwards carries it.  When the
+checks.  The forward of a block nests, in order, the forward of its parent when the parent is
+not genesis; then the forwards of all distinct non-genesis blocks that the gate of the block names
+(read against the parent's kept state), each at its first occurrence in the block's payload; then
+the block.  A block that the gate names need not lie on the parent's chain, so its forward is
+nested directly.  When the
 FG accepts a block into~$\Sigma.\T$, it processes the block's attestations in order, and the
 node forwards each of them as a wire object of its own, whether or not the attestation was
 already in the pool and whether or not another node accepts the block.  A block that enters

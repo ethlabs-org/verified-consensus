@@ -591,16 +591,63 @@ def apply (st : State sp (binding := binding))
     forwards := publications.forwards
     voteForwards := st.voteForwards ++ admitted.filterMap fun v => (objOf v).map (st.now, v, ·) }
 
+variable (sp) in
+/-- The forwarding wrapper of the witnessed timeout: the optional exact parent wrapper and the
+witness wrappers precede the canonical child block, so recursive delivery processing replays the
+parent and the witnesses first. Construction alone does not certify acceptance, freshness, or
+dependency readiness. -/
+def witnessedForwardObj (origin : Fin sp.n) (acceptedAt : Time)
+    (parent : Option (Wire sp.n (binding := binding)))
+    (witnesses : List (Wire sp.n (binding := binding)))
+    (B : Blk sp) : Wire sp.n (binding := binding) :=
+  .mk (.signed origin .poll) (.data (.forward acceptedAt))
+    (parent.toList ++ witnesses ++ [blockObj sp (binding := binding) B])
+
+variable (sp) in
+/-- The witness roots of a block read against its parent's kept state `σ`: the distinct roots
+that its gate names, each at its first occurrence in payload order (`eraseDups`), without genesis
+(which has no wrapper and is kept by every node). -/
+def witnessRoots (σ : FG.ChainState sp.n) (B : Blk sp) : List Nat :=
+  ((Store.gated σ B.fgView).eraseDups).filter (· ≠ sp.genesisRoot)
+
+/-- `queueAccepted` of the witnessed timeout: queue a wrapper only for a block cut that newly
+admits the block to `K`. The wrapper nests the parent's wrapper (none for a genesis parent) and,
+in first-seen payload order, the stored wrappers of the block's witness roots (`witnessRoots`,
+read against the parent's kept state). The witness wrappers are collected with `filterMap`, but
+none is ever missing at an honest admission: the gate keeps every witness root in `K` before the
+admission and the covering wrapper map has a wrapper for every kept root, so the `filterMap` is
+the `mapM` lookup that refuses on a missing wrapper, and that lookup succeeds
+(`Simulation.witnessWrappers_mapM`). An honest node therefore never releases an envelope that
+lacks a witness wrapper. Lookup uses node roots; the wire encoding stays in `blockObj`. A missing
+non-genesis parent wrapper leaves the queue unchanged: the reachable-state invariant must rule
+out that case, rather than minting an orphan wrapper. -/
+def witnessedQueueAccepted (st : State sp (binding := binding))
+    (B : Blk sp) : State sp (binding := binding) :=
+  match B.parent with
+  | none => st
+  | some root =>
+      let parent := if root = sp.genesisRoot then some none else (st.wrappers root).map some
+      let ws := (witnessRoots sp (st.node.fg.keptσ root) B).filterMap st.wrappers
+      match parent with
+      | none => st
+      | some p =>
+          { st with
+            wrappers := Function.update st.wrappers B.root
+              (some (witnessedForwardObj sp (binding := binding) st.self st.now p ws B))
+            forwards := st.forwards ++
+              [(st.now, p.toList ++ ws ++ [blockObj sp (binding := binding) B])] }
+
 /-- `apply` of the witnessed timeout: record handler state and emissions, then queue a forwarding
-wrapper for each block the call newly admits to the dependency store `K` (accepted into `Σ.T` or
-kept only) and fresh vote insertions, as `apply` does. -/
+wrapper (`witnessedQueueAccepted`) for each block the call newly admits to the dependency store
+`K` (accepted into `Σ.T` or kept only) and fresh vote insertions, as `apply` does. -/
 def witnessedApply (st : State sp (binding := binding))
     (origin : Option (Wire sp.n (binding := binding)))
     (r : NodeState (goldilocksNode sp) × List (Cut (goldilocksNode sp))) :
     State sp (binding := binding) :=
   let publications := r.2.foldl (fun s c => match c with
     | .fg (.block B _) =>
-        if (st.node.fg.kept B.root).isNone ∧ (r.1.fg.kept B.root).isSome then queueAccepted s B
+        if (st.node.fg.kept B.root).isNone ∧ (r.1.fg.kept B.root).isSome then
+          witnessedQueueAccepted s B
         else s
     | _ => s) st
   let candidates := r.2.flatMap fun
@@ -760,6 +807,30 @@ def dependencies (n : Nat) {binding : optParam VoteBinding stock} :
       simp only [hi, decide_eq_true_eq] at h ⊢
       exact hsub h
 
+/-- The exact dependency references of a witnessed forwarding shape (`witnessedForwardObj`):
+every carried object but the last (the parent wrapper, when the parent is not genesis, then the
+witness wrappers). This computable projection needs no protocol parameters or digests and
+certifies no validity or provenance. Other shapes have no dependency reference. -/
+def witnessedForwardDeps {n : Nat} :
+    Wire n (binding := binding) → List (Wire n (binding := binding))
+  | .mk (.signed _ .poll) (.data (.forward _)) cs => cs.dropLast
+  | _ => []
+
+/-- The release policy of the witnessed timeout: releasing a forwarding shape requires its exact
+parent and witness wrappers (`witnessedForwardDeps`) to be held before the envelope. Raw blocks
+have no release dependency. This policy does not restrict arrivals: `process` traverses carried
+objects. Parsing and honest provenance, not this shape-only release policy, establish same-origin
+acceptance and freshness. -/
+def witnessedDependencies (n : Nat) {binding : optParam VoteBinding stock} :
+    Model.DependencyPolicy (Wire n (binding := binding)) where
+  ready held o := o.parts.all fun part =>
+    (witnessedForwardDeps (binding := binding) part).all fun dep => decide (dep ∈ held)
+  mono := by
+    intro held held' o hsub h
+    simp only [List.all_eq_true, decide_eq_true_eq] at h ⊢
+    intro part hp dep hd
+    exact hsub (h part hp dep hd)
+
 /-- Recording an own released object: the relay wrapper empties the relay queue; the own block
 (now with its digest) goes through the own `on_block`, as `propose_block` does; a released vote
 or attestation was admitted when emitted or signed. -/
@@ -883,7 +954,7 @@ noncomputable def goldilocksShape (binding : VoteBinding := stock) :
     grid := ⟨4 * sp.Δ, mul_pos (by decide) sp.toParams.hΔ⟩ }
     (nodeOps sp binding) (voteClaim (binding := binding) sp.n) voteBody
     (presented (binding := binding)) (binding.candidateRole sp.n)
-    (dependencies sp.n (binding := binding)) (witnessedConflicts (binding := binding))
+    (witnessedDependencies sp.n (binding := binding)) (witnessedConflicts (binding := binding))
     (isFGAtt (binding := binding))
 
 /-! ## The family -/
@@ -961,7 +1032,7 @@ noncomputable def goldilocks (S : Setup) :
     (NodeAsChainShape.familyOps fun hn =>
       nodeOps (S.params pub hn) binding (S.sign pub) (S.release pub))
     (voteClaim (binding := binding) pub.n) voteBody (presented (binding := binding))
-    (binding.candidateRole pub.n) (dependencies pub.n (binding := binding))
+    (binding.candidateRole pub.n) (witnessedDependencies pub.n (binding := binding))
     (witnessedConflicts (binding := binding)) (isFGAtt (binding := binding))
 
 /-! ## Equations for the Goldilocks wire and state -/

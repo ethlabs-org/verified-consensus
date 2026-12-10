@@ -7,8 +7,8 @@ public section
 /-! # Steps of a parent-first receipt traversal
 
 The steps of a received forwarding chain's traversal that read neither the fault model nor the
-run: the block call at the exact canonical receipt position and the wrapper splits (the
-genesis-parent leaf, and the parent before the child). The relay of `K` under growing faults
+run: the block call at the exact canonical receipt position (the wrapper split is
+`deliverSeq_forward_split`). The relay of `K` under growing faults
 (`Growing/Simulation/Forward/Kept`) uses them. -/
 
 namespace Consensus.Goldilocks.Simulation
@@ -78,31 +78,6 @@ theorem deliverSeq_block_call {proposer : Nat → Fin sp.n}
         exact ⟨true, by simpa using hn, by simpa [exec, onBlock, ht, hb] using hl⟩
     have hbound := (deliverSeq_cover htail).1
     exact ⟨hcall, by omega⟩
-
-/-- The leaf wrapper processes its genesis-parent child at the same starting cut. -/
-theorem deliverSeq_forward_genesis {proposer : Nat → Fin sp.n}
-    {tr : GoldilocksTrace sp} {dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n)}
-    {io : VoteAuth sp.n binding} {hs : List (Header Info × Nat)} {y x : Fin sp.n} {u t : Time}
-    {B : Blk sp} {j j' : Nat}
-    {σ : State sp binding}
-    (h : DeliverSeq proposer tr dg io hs y u (visit io hs σ (forwardObj sp (binding
-        := binding) x t none B)).1 j j') :
-    ∃ σ' : State sp binding,
-      DeliverSeq proposer tr dg io hs y u
-        (visit io hs σ' (blockObj sp (binding := binding) B)).1 j j' := by
-  have hz : canonEvent sp (binding := binding) io hs (forwardObj sp x t none B) = none := by
-    simp [canonEvent_eq, forwardObj, decodeBlock_eq, decodeVoteObj, presented, decodeAttObj]
-  rcases visit_cases io hs σ (forwardObj sp x t none B) with ⟨hr, -⟩ | ⟨-, hv⟩
-  · exact absurd hr (not_refuses_of_data io hs rfl)
-  rw [hv] at h
-  cases h with
-  | event e he _ _ => rw [hz] at he; cases he
-  | noCut e he _ _ => rw [hz] at he; cases he
-  | drop _ htail =>
-    simp only [forwardObj, Model.Obj.carried, Option.toList_none, List.nil_append,
-      visitList_cons] at htail
-    rw [visitList_nil_eq, List.append_nil] at htail
-    exact ⟨_, htail⟩
 
 end Consensus.Goldilocks.Simulation
 

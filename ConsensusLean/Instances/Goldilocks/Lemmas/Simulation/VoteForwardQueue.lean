@@ -596,7 +596,7 @@ private theorem releaseAll_voteForward_suffix (hash : Blocks.Header Info → Nat
   obtain ⟨z, hz, hh⟩ := hheld tv htv
   rw [hz]
   refine ⟨releasable_voteForward S x _ tv.1 tv.2.1 z ?_,
-    dependencies_voteForward _ x tv.1 tv.2.1 z⟩
+    witnessedDependencies_voteForward _ x tv.1 tv.2.1 z⟩
   exact Model.closure_mono (fun _ h => List.mem_append_left _ h) hh
 
 omit [DecidableEq V] in

@@ -211,16 +211,16 @@ theorem releaseAll_of_prefix_guards {pub : Public} {O : Type} (P : Protocol pub 
 private theorem forward_batch_guards {V : Type} [Fintype V] {E : Env V} (S : Setup)
     (hn : 1 ≤ Fintype.card V) (x : Fin (Fintype.card V))
     (seen cs : List (Wire (Fintype.card V) S.vote)) (hr : PendingReady seen cs)
-    (hshape : ∀ o ∈ cs, ∃ t p B, o = forwardObj (S.params (pubOf E) hn) x t p B) :
+    (hshape : ∀ o ∈ cs, ∃ t p ws B, o = witnessedForwardObj (S.params (pubOf E) hn) x t p ws B) :
     ∀ i o, cs[i]? = some o →
       Model.releasable (P := protoOf (compiled (goldilocks S)) E) (seen ++ cs.take i) o = true ∧
       (protoOf (compiled (goldilocks S)) E).dependencies.ready
         (Model.closure (seen ++ cs.take i)) o = true := by
   intro i o hi
-  obtain ⟨t, p, B, he⟩ := hshape o (List.mem_of_getElem? hi)
+  obtain ⟨t, p, ws, B, he⟩ := hshape o (List.mem_of_getElem? hi)
   have hh := (pendingReady_iff seen cs).mp hr i o hi
   subst o
-  exact forwardObj_release_guards S hn (seen ++ cs.take i) x t p B hh
+  exact witnessedForwardObj_release_guards S hn (seen ++ cs.take i) x t p ws B hh
 
 /-- A ready canonical forwarding suffix is released completely from its actual
 post-prefix node. This allows an ordinary poll emission to precede the block queue. -/
@@ -229,7 +229,7 @@ private theorem releaseAll_forward_batch {V : Type} [Fintype V] {E : Env V} (S :
     (nd : Model.Node (protoOf (compiled (goldilocks S)) E))
     (cs : List (protoOf (compiled (goldilocks S)) E).Object)
     (hr : PendingReady nd.seen cs)
-    (hshape : ∀ o ∈ cs, ∃ t p B, o = forwardObj (S.params (pubOf E) hn) x t p B) :
+    (hshape : ∀ o ∈ cs, ∃ t p ws B, o = witnessedForwardObj (S.params (pubOf E) hn) x t p ws B) :
     (Model.releaseAll (protoOf (compiled (goldilocks S)) E) hash x nd cs).2 = cs ∧
       (Model.releaseAll (protoOf (compiled (goldilocks S)) E) hash x nd cs).1.seen =
         nd.seen ++ cs := by
@@ -243,7 +243,7 @@ private theorem releaseAll_forward_suffix {V : Type} [Fintype V] {E : Env V} (S 
     (nd : Model.Node (protoOf (compiled (goldilocks S)) E))
     (pre cs : List (protoOf (compiled (goldilocks S)) E).Object)
     (hr : PendingReady nd.seen cs)
-    (hshape : ∀ o ∈ cs, ∃ t p B, o = forwardObj (S.params (pubOf E) hn) x t p B) :
+    (hshape : ∀ o ∈ cs, ∃ t p ws B, o = witnessedForwardObj (S.params (pubOf E) hn) x t p ws B) :
     (Model.releaseAll (protoOf (compiled (goldilocks S)) E) hash x nd (pre ++ cs)).2 =
       (Model.releaseAll (protoOf (compiled (goldilocks S)) E) hash x nd pre).2 ++ cs := by
   rw [Model.releaseAll_append (P := protoOf (compiled (goldilocks S)) E) hash x nd pre cs]
@@ -288,8 +288,8 @@ theorem dutyStep_poll_pending {V : Type} [Fintype V] {E : Env V} (S : Setup)
     (hsel : rho.ownKey v ∈ rho.sel .poll)
     (hself : (shapeOf S hn nd).self = rho.ownKey v)
     (hr : PendingReady nd.seen (pendingWrappers (shapeOf S hn nd)))
-    (hshape : ∀ o ∈ pendingWrappers (shapeOf S hn nd), ∃ τ p B,
-      o = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) τ p B) :
+    (hshape : ∀ o ∈ pendingWrappers (shapeOf S hn nd), ∃ τ p ws B,
+      o = witnessedForwardObj (S.params (pubOf E) hn) (rho.ownKey v) τ p ws B) :
     ∀ o ∈ pendingWrappers (shapeOf S hn nd), o ∈ (rho.dutyStep v nd (.poll t)).2 := by
   intro o ho
   unfold Model.Run.dutyStep
@@ -340,8 +340,8 @@ theorem dutyStep_poll_wrappers_held {V : Type} [Fintype V] {E : Env V} (S : Setu
     (ha : WrappersAccounted (sp := S.params (pubOf E) hn)
       (fun c => c ∈ nd.seen.flatMap Obj.parts) (shapeOf S hn nd))
     (hr : PendingReady nd.seen (pendingWrappers (shapeOf S hn nd)))
-    (hc : ∀ o ∈ pendingWrappers (shapeOf S hn nd), ∃ τ p B,
-      o = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) τ p B) :
+    (hc : ∀ o ∈ pendingWrappers (shapeOf S hn nd), ∃ τ p ws B,
+      o = witnessedForwardObj (S.params (pubOf E) hn) (rho.ownKey v) τ p ws B) :
     ∀ root o, (shapeOf S hn (rho.dutyStep v nd (.poll t)).1).wrappers root = some o →
       o ∈ (rho.dutyStep v nd (.poll t)).1.seen.flatMap Obj.parts := by
   intro root o hw

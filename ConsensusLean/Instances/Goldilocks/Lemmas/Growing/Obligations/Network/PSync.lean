@@ -261,7 +261,7 @@ theorem received_forward_stamp_le_of_stamp_at (hn : 1 ≤ Fintype.card V)
     {p : Option (Wire (Fintype.card V) S.vote)} {B : Blk (S.params (Model.pubOf E) hn)}
     (he : rho.events[i]? = some (.deliver v receipt u))
     (hc : Model.Obj.Contains receipt o) (hx : rho.key x ∉ rho.faultyAt t)
-    (hd : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
+    (hd : witnessedDecodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
       some (x, t, p, B)) : t ≤ u := by
   by_contra h
   have hut : u ≤ t := (lt_of_not_ge h).le
@@ -310,7 +310,7 @@ theorem held_forward_blockCall_before_at {V : Type} [Fintype V] [DecidableEq V] 
     {B : Blk (S.params (Model.pubOf E) hn)}
     (hx : rho.key x ∉ rho.faultyAt t)
     (hheld : rho.log.Held rho.point (rho.key y) o d)
-    (hdecode : decodeForward (S.params
+    (hdecode : witnessedDecodeForward (S.params
       (Model.pubOf E) hn) (Model.digests rho.hash o) o =
       some (x, t, p, B))
     (hd : d < D) (hj : D ≤ (simTraceAt S rho hn).time j) :

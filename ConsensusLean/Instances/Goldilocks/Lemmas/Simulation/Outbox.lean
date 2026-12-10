@@ -512,8 +512,8 @@ theorem pollObj_ready (v : V) (held : List (Model.protoOf (compiled (goldilocks 
     (b : Body) :
     (Model.protoOf (compiled (goldilocks S)) E).dependencies.ready held (pollObj S rho v b)
         = true := by
-  change (dependencies _).ready _ (.mk (.signed _ (pollRole S.vote (pubOf E).n b)) (.data b) []) =
-    true
+  change (witnessedDependencies _).ready _
+    (.mk (.signed _ (pollRole S.vote (pubOf E).n b)) (.data b) []) = true
   generalize pollRole S.vote (pubOf E).n b = r
   cases r <;> cases b <;> rfl
 

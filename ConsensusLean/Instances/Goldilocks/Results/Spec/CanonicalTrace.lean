@@ -74,7 +74,7 @@ noncomputable def traceEncoding (S : Setup) (hn : 1 ≤ Fintype.card V) :
   voteBody := voteBody
   presented := AsChainShape.presented (binding := S.vote)
   role := S.vote.candidateRole _
-  dep := dependencies _ (binding := S.vote)
+  dep := witnessedDependencies _ (binding := S.vote)
   conflict := witnessedConflicts (binding := S.vote)
   isFGAtt := isFGAtt (binding := S.vote)
   shape_eq := rfl
@@ -142,7 +142,7 @@ theorem traceEncoding_induction {V : Type} [Fintype V] {E : Env V}
              voteBody := voteBody
              presented := AsChainShape.presented (binding := S.vote)
              role := S.vote.candidateRole _
-             dep := dependencies _ (binding := S.vote)
+             dep := witnessedDependencies _ (binding := S.vote)
              conflict := witnessedConflicts (binding := S.vote)
              isFGAtt := isFGAtt (binding := S.vote)
              shape_eq := rfl }

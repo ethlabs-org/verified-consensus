@@ -15,14 +15,14 @@ public section
 before `j` at a time `≤ d`) admits to its `K` every block of a received forwarding chain whose
 wrappers were each admitted to `K` by their signer at a cut at which the signer was honest. There
 is no premise on the receiver's `Σ.F`: admission to `K` reads only `K`, the kept states and the
-gate. The traversal is parent-first: a wrapper's parent wrapper is processed before its child;
-each step uses that an honest receiver and an honest signer record the same state for a block
-both keep (`keptσ_eq_at`), since kept blocks of honest nodes are told apart by their roots.
+gate. The traversal is dependency-first: a wrapper's parent and witness wrappers are processed
+before its child; each step uses that an honest receiver and an honest signer record the same
+state for a block both keep (`keptσ_eq_at`), since kept blocks of honest nodes are told apart by
+their roots.
 
-The envelope nests the parent's wrapper only. Under the witnessed timeout a gated witness may lie
-off the parent's chain, so this traversal does not supply the receiver's gate (the `sorry` in
-`forward_receipt_kept_at`): the envelope must gain witness children, and this traversal with them
-(`docs/notes/witnessed-timeout-stage-b.md`).
+The envelope nests the parent's wrapper and the wrappers of the block's witness roots: under the
+witnessed timeout a gated witness may lie off the parent's chain, and its wrapper, processed before
+the child, supplies the receiver's gate.
 
 `tree_of_kept_below_F` turns admission to `K` into acceptance into `Σ.T` for a block above the
 receiver's finalized block. -/
@@ -98,6 +98,42 @@ theorem keptσ_eq_at
         (hKx hZ') (Option.some.inj (hpar.symm.trans hpar'))
       obtain ⟨-, hs, hlt⟩ := sp.toParams.fg.stateTransition_L_s ht
       rw [ih _ (by omega) Z hZ hZ' rfl] at ht
+      exact Option.some.inj (ht.symm.trans ht')
+
+/-- **Nested dependency stores record one state per block.** Two reachable FG stores, the `K` of
+the first contained in the `K` of the second, record the same state for every block the first
+keeps: a kept block's state is its kept parent's transition, and the second store keeps the same
+parent block under that root. -/
+theorem keptσ_eq_of_kept_le {f₁ f₂ : NodeState (goldilocksNode sp)}
+    (h₁ : f₁.fg.Reachable (goldilocksNode sp).genesisPayload)
+    (h₂ : f₂.fg.Reachable (goldilocksNode sp).genesisPayload)
+    (hle : ∀ X ∈ f₁.fg.keptSet, X ∈ f₂.fg.keptSet) {X : Blk sp} (hX : X ∈ f₁.fg.keptSet) :
+    f₁.fg.keptσ X.root = f₂.fg.keptσ X.root := by
+  suffices ∀ n, ∀ X : Blk sp, X ∈ f₁.fg.keptSet → (f₁.fg.keptσ X.root).s = n →
+      f₁.fg.keptσ X.root = f₂.fg.keptσ X.root from this _ X hX rfl
+  intro n
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    intro X hX hn
+    have hX₂ := hle X hX
+    rcases h₁.kept_step hX with rfl | ⟨Z, hZ, hpar, ht⟩
+    · have hg := (Store.accepted_tree sp.toParams _ _ _ h₁).2.2.1
+      have hg' := (Store.accepted_tree sp.toParams _ _ _ h₂).2.2.1
+      rw [h₁.keptσ_eq (r := (sp.toParams.genesisBlock _).root) hg,
+        h₂.keptσ_eq (r := (sp.toParams.genesisBlock _).root) hg',
+        show (sp.toParams.genesisBlock (goldilocksNode sp).genesisPayload).root =
+          sp.toParams.genesisRoot from rfl, h₁.σ_genesis, h₂.σ_genesis]
+    · rcases h₂.kept_step hX₂ with hgx | ⟨Z', hZ', hpar', ht'⟩
+      · rw [hgx, genesis_parent] at hpar; cases hpar
+      have hZ₂ := hle Z hZ
+      obtain rfl : Z = Z' := by
+        have hr : Z.root = Z'.root := Option.some.inj (hpar.symm.trans hpar')
+        have e₁ : f₂.fg.kept Z.root = some Z := hZ₂
+        have e₂ : f₂.fg.kept Z'.root = some Z' := hZ'
+        rw [hr, e₂] at e₁
+        exact (Option.some.inj e₁).symm
+      obtain ⟨-, hs, hlt⟩ := sp.toParams.fg.stateTransition_L_s ht
+      rw [ih _ (by omega) Z hZ rfl] at ht
       exact Option.some.inj (ht.symm.trans ht')
 
 /-- An honest ancestry ending in a block of an honest `K` lies in that `K`. -/
@@ -212,13 +248,26 @@ theorem receipt_kept_at
       obtain ⟨-, -, -, -, -, -, -, rfl⟩ := Store.keep_eq_some hst'
       exact Function.update_self _ _ _
 
-/-- **Parent-first relay of `K` under growing faults.** A receiver honest at `d ≥ 0` through its
-reading cut `j` admits to its `K` every block of a received forwarding chain whose wrappers were
-each admitted to `K` by their signer at a cut where it was honest. No premise reads the
-receiver's `Σ.F`.
+/-- A canonical block object is not a forwarding envelope. -/
+private theorem witnessedDecodeForward_blockObj {hs : List (Header Info × Nat)} (B : Blk sp) :
+    witnessedDecodeForward sp hs (blockObj sp (binding := binding) B) = none := by
+  cases h : witnessedDecodeForward sp hs (blockObj sp (binding := binding) B) with
+  | none => rfl
+  | some v =>
+    obtain ⟨x, t, p, C⟩ := v
+    obtain ⟨c, cs, he, -⟩ := witnessedDecodeForward_shape h
+    rw [blockObj_eq] at he
+    cases he
 
-The envelope nests the parent's wrapper only; under the witnessed timeout the receiver's gate is
-not yet supplied (open: witness children). -/
+/-- **Relay of `K` under growing faults, with witness children.** A receiver honest at `d ≥ 0`
+through its reading cut `j` admits to its `K` every block of a received forwarding envelope whose
+contained wrappers were each admitted to `K` by their signer at a cut where it was honest, and
+each carry a wrapper of every witness root of their block (read against the signer's kept state of
+the parent), stamped no later than the carrying wrapper. No premise reads the receiver's `Σ.F`.
+
+The traversal follows the envelope: the parent's wrapper and the witness wrappers are processed
+before the child block, so at the child's call the receiver keeps its parent and, since honest
+nodes record one state per kept block (`keptσ_eq_at`), every block its gate names. -/
 theorem forward_receipt_kept_at
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {x y : Fin sp.n} {j : Nat} {d : Time}
@@ -226,62 +275,122 @@ theorem forward_receipt_kept_at
     {io : VoteAuth sp.n binding} {hs : List (Header Info × Nat)} {u : Time} :
     ∀ (A : Blk sp) (o : Wire sp.n binding) (σ : State sp binding) (t : Time)
       (p : Option (Wire sp.n binding)) (r e : Nat),
-      decodeForward sp hs o = some (x, t, p, A) →
+      witnessedDecodeForward sp hs o = some (x, t, p, A) →
       DeliverSeq proposer tr dg io hs y u (visit io hs σ o).1 r e → e ≤ j → t ≤ u →
       (∀ q tq pq C, Model.Obj.Contains o q →
-        decodeForward sp hs q = some (x, tq, pq, C) →
-          ∃ k, tr.KeptAt x k C ∧ x ∈ H (tr.time k)) →
+        witnessedDecodeForward sp hs q = some (x, tq, pq, C) →
+          ∃ k, tr.KeptAt x k C ∧ x ∈ H (tr.time k) ∧
+            ∀ pr, C.parent = some pr →
+              ∀ w ∈ witnessRoots sp ((tr.state x (k + 1)).fg.keptσ pr) C,
+                ∃ qw ∈ q.carried, ∃ tw pw W, witnessedDecodeForward sp hs qw = some (x, tw, pw, W) ∧
+                  W.root = w ∧ tw ≤ tq) →
       A ∈ (tr.state y e).fg.keptSet := by
-  intro A
-  induction hslot : A.slot using Nat.strong_induction_on generalizing A with
+  intro A o
+  induction hsz : sizeOf o using Nat.strong_induction_on generalizing A o with
   | h n ih =>
-    intro o σ t p r e hd' hseq hej htu hsource
-    obtain ⟨k, hk, hxk⟩ := hsource o t p A (Model.Obj.Contains.refl _) hd'
-    have hre := (deliverSeq_cover hseq).1
-    have child (m : Nat) (P : Blk sp) (hPe : P ∈ (tr.state y m).fg.keptSet)
-        (hp : A.parent = some P.root)
-        (σ' : State sp binding)
-        (hchild : DeliverSeq proposer tr dg io hs y u
-          (visit io hs σ' (blockObj sp A (binding := binding))).1 m e) :
-        A ∈ (tr.state y e).fg.keptSet := by
-      have htime := (decodeForward_child hd').2.trans htu
-      have hslot' : A.slot ≤ sp.toParams.slotOf u := by
-        apply Nat.le_findGreatest _ htime
-        have hcast := (le_slotTime sp.toParams A.slot).trans htime
-        exact (Int.le_toNat (le_trans (Int.natCast_nonneg _) hcast)).2 hcast
-      obtain ⟨rest, hrest⟩ := visit_head io hs σ' (blockObj sp A (binding := binding))
-      rw [hrest] at hchild
-      obtain ⟨hcall, hlt⟩ := deliverSeq_block_call (decodeForward_child hd').1 hchild
-        (not_lt.mpr hslot')
-      -- Stage B (witnessed timeout): the gate's blocks need not be `K`-ancestors of the parent,
-      -- so this traversal (parent wrapper only) does not supply them; the envelope's witness
-      -- children are to supply them, and this theorem is restated with them.
-      have hkept := receipt_kept_at hrun hnc hd hbj hy (by omega) hxk hk hp hPe sorry hcall
-      exact kept_mono_upTo hrun hbj hy (Nat.succ_le_of_lt hlt) hej hkept
-    rcases decodeForward_parent_cases hd' with ⟨hp, hgen⟩ |
-      ⟨parent, pt, pp, P, hp, hdec, hpar, _, hlt, hpt⟩
-    · subst p
-      have ho := forwardObj_of_decodeForward hs o x t none A hd'
-      rw [ho] at hseq
-      obtain ⟨σ', hchild⟩ := deliverSeq_forward_genesis hseq
-      apply child r (sp.toParams.genesisBlock (goldilocksNode sp).genesisPayload)
-      · have hR := reachable_upTo hrun hd (m := r) (fun k hk => hbj k (by omega)) hy
-        exact hR.tree_subset_kept (Store.accepted_tree sp.toParams _ _ _ hR).2.2.1
-      · exact hgen
-      · exact hchild
-    · subst p
-      have ho := forwardObj_of_decodeForward hs o x t (some parent) A hd'
-      have hc : Model.Obj.Contains o parent := by
-        rw [ho]
-        exact Model.Obj.Contains.step (by simp [forwardObj, Model.Obj.carried])
-          (Model.Obj.Contains.refl _)
-      rw [ho] at hseq
-      obtain ⟨m, σ₁, σ₂, hparent, hchild⟩ := deliverSeq_forward_parent hseq
-      have hme := (deliverSeq_cover hchild).1
-      have hkept := ih P.slot (by omega) P rfl parent σ₁ pt pp r m hdec hparent
-        (hme.trans hej) (hpt.trans htu)
-        (fun q tq pq C hq hqdec => hsource q tq pq C (hc.trans hq) hqdec)
-      exact child m P hkept hpar σ₂ hchild
+    intro σ t p r e hd' hseq hej htu hsource
+    obtain ⟨k, hk, hxk, hwit⟩ := hsource o t p A (Model.Obj.Contains.refl _) hd'
+    -- A carried wrapper whose visit ends by `b ≤ j` and whose stamp is at most `u` is kept by `b`.
+    have sub : ∀ q ∈ o.carried, ∀ tq pq C (σq : State sp binding) a b,
+        witnessedDecodeForward sp hs q = some (x, tq, pq, C) →
+        DeliverSeq proposer tr dg io hs y u (visit io hs σq q).1 a b → b ≤ j → tq ≤ u →
+        C ∈ (tr.state y b).fg.keptSet := by
+      intro q hq tq pq C σq a b hdq hseqq hb htq
+      have hlt : sizeOf q < n := by
+        subst hsz
+        obtain ⟨a, m, cs⟩ := o
+        have := List.sizeOf_lt_of_mem (show q ∈ cs from hq)
+        simp only [Model.Obj.mk.sizeOf_spec]
+        omega
+      exact ih _ hlt C q rfl σq tq pq a b hdq hseqq hb htq fun q' tq' pq' C' hc hdec =>
+        hsource q' tq' pq' C' (Model.Obj.Contains.step hq hc) hdec
+    obtain ⟨ws, ho⟩ := witnessedForwardObj_of_witnessedDecodeForward hs o x t p A hd'
+    have hcarried : o.carried = p.toList ++ ws ++ [blockObj sp A] := by
+      rw [ho]; rfl
+    rw [ho] at hseq
+    obtain ⟨m₁, m₂, σ₁, σ₂, σ₃, hpn, hps, hws, hblk⟩ := deliverSeq_forward_split hseq
+    have hm₁₂ := (deliverSeq_cover hws).1
+    have hm₂e := (deliverSeq_cover hblk).1
+    have hbm₂ : ∀ m < m₂, tr.time m ≤ d := fun m hm => hbj m (by omega)
+    have hR := reachable_upTo hrun hd hbm₂ hy
+    -- The parent is kept by the receiver once the parent's wrapper is processed.
+    obtain ⟨P, hpar, hP⟩ : ∃ P : Blk sp, A.parent = some P.root ∧
+        P ∈ (tr.state y m₂).fg.keptSet := by
+      rcases witnessedDecodeForward_parent_cases hd' with ⟨rfl, hgen⟩ |
+        ⟨parent, pt, pp, P, rfl, hdec, hpar, -, -, hpt⟩
+      · exact ⟨sp.toParams.genesisBlock (goldilocksNode sp).genesisPayload, hgen,
+          hR.tree_subset_kept (Store.accepted_tree sp.toParams _ _ _ hR).2.2.1⟩
+      · have hm : parent ∈ o.carried := by simp [hcarried]
+        have hPk := sub parent hm pt pp P σ₁ r m₁ hdec (hps parent rfl) (by omega)
+          (hpt.trans htu)
+        exact ⟨P, hpar, kept_mono_upTo hrun hbj hy hm₁₂ (by omega) hPk⟩
+    -- The signer keeps `P` after its cut.
+    obtain ⟨acc₀, hc₀, -, hpost₀⟩ := (RunTrace.keptAt_iff _ _ _ _).mp hk
+    have hbk : ∀ m < k + 1, tr.time m ≤ tr.time k := fun m hm => hrun.time_mono (by omega)
+    have hRx := reachable_upTo hrun (hrun.time_nonneg k) hbk hxk
+    have hAx : A ∈ (tr.state x (k + 1)).fg.keptSet := by
+      change (tr.state x (k + 1)).fg.kept A.root = some A
+      rw [tr.state_succ_of_call hc₀]; exact hpost₀
+    obtain ⟨Z, hZ, hpZ⟩ : ∃ Z : Blk sp, Z ∈ (tr.state x (k + 1)).fg.keptSet ∧
+        A.parent = some Z.root := by
+      rcases hRx.kept_step hAx with hg | ⟨Z, hZ, hpZ, -⟩
+      · rw [hg, genesis_parent] at hpar; cases hpar
+      · exact ⟨Z, hZ, hpZ⟩
+    obtain rfl : Z = P := Compose.Growing.honestKept_root_inj hrun.toLocalRun hnc
+      (Compose.Growing.mem_honestKept.2 ⟨x, k + 1, tr.time k, hrun.time_nonneg k, hbk, hxk, hZ⟩)
+      (Compose.Growing.mem_honestKept.2 ⟨y, m₂, d, hd, hbm₂, hy, hP⟩)
+      (Option.some.inj (hpZ.symm.trans hpar))
+    have hσ := keptσ_eq_at hrun hnc hd hbm₂ hy (hrun.time_nonneg k) hbk hxk hP hZ
+    -- Every block the gate names is kept by the receiver once the witness wrappers are processed.
+    have hW : ∀ w ∈ Store.gated ((tr.state y m₂).fg.keptσ Z.root) A.fgView,
+        ((tr.state y m₂).fg.kept w).isSome := by
+      intro w hw
+      by_cases hg : w = sp.genesisRoot
+      · subst w
+        have hgk := hR.tree_subset_kept (Store.accepted_tree sp.toParams _ _ _ hR).2.2.1
+        change (tr.state y m₂).fg.kept
+          (sp.toParams.genesisBlock (goldilocksNode sp).genesisPayload).root = some _ at hgk
+        rw [show (sp.toParams.genesisBlock (goldilocksNode sp).genesisPayload).root =
+          sp.toParams.genesisRoot from rfl] at hgk
+        rw [hgk]; rfl
+      have hwr : w ∈ witnessRoots sp ((tr.state x (k + 1)).fg.keptσ Z.root) A := by
+        rw [← hσ]
+        simp only [witnessRoots, List.mem_filter, List.mem_eraseDups, decide_eq_true_eq]
+        exact ⟨hw, hg⟩
+      obtain ⟨qw, hqw, tw, pw, W, hdw, hWr, htw⟩ := hwit Z.root hpZ w hwr
+      rw [← hWr]
+      rw [hcarried] at hqw
+      rcases List.mem_append.mp hqw with hqw | hqw
+      · rcases List.mem_append.mp hqw with hqw | hqw
+        · -- The witness is the parent.
+          rcases witnessedDecodeForward_parent_cases hd' with ⟨rfl, -⟩ |
+            ⟨parent, pt, pp, P', rfl, hdec, hpar', -, -, -⟩
+          · cases hqw
+          · obtain rfl : qw = parent := by simpa using hqw
+            rw [hdec] at hdw
+            simp only [Option.some.injEq, Prod.mk.injEq] at hdw
+            obtain ⟨-, -, -, rfl⟩ := hdw
+            have hroot : P'.root = Z.root := Option.some.inj (hpar'.symm.trans hpZ)
+            rw [hroot, hP]; rfl
+        · obtain ⟨σw, a, b, ha, hb, hseqw⟩ := deliverSeq_visitList_mem ws σ₂ hws qw hqw
+          have hm : qw ∈ o.carried := by simp [hcarried, hqw]
+          have hWk := sub qw hm tw pw W σw a b hdw hseqw (by omega) (htw.trans htu)
+          rw [kept_mono_upTo hrun hbj hy hb (by omega) hWk]; rfl
+      · obtain rfl := List.mem_singleton.mp hqw
+        rw [witnessedDecodeForward_blockObj] at hdw
+        cases hdw
+    -- The receiver's call of `A`.
+    have htime := (witnessedDecodeForward_child hd').2.trans htu
+    have hslot' : A.slot ≤ sp.toParams.slotOf u := by
+      apply Nat.le_findGreatest _ htime
+      have hcast := (le_slotTime sp.toParams A.slot).trans htime
+      exact (Int.le_toNat (le_trans (Int.natCast_nonneg _) hcast)).2 hcast
+    obtain ⟨rest, hrest⟩ := visit_head io hs σ₃ (blockObj sp A (binding := binding))
+    rw [hrest] at hblk
+    obtain ⟨hcall, hlt⟩ := deliverSeq_block_call (witnessedDecodeForward_child hd').1 hblk
+      (not_lt.mpr hslot')
+    have hkept := receipt_kept_at hrun hnc hd hbj hy (by omega) hxk hk hpZ hP hW hcall
+    exact kept_mono_upTo hrun hbj hy (Nat.succ_le_of_lt hlt) hej hkept
 
 end Consensus.Goldilocks.Simulation
 

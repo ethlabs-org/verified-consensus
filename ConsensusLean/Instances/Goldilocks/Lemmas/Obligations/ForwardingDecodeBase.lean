@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.WitnessedWrappersDecoded
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.ForwardingInvariant
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.PublicationDecode
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.GoldilocksAC
@@ -29,7 +30,7 @@ key. Existence of a decoding is supplied separately by `WrappersDecoded`. -/
 structure WrappersKept {sp : AC.ACParams}
     (tables : Wire sp.n binding → List (Header Info × Nat)) (st : State sp binding) : Prop where
   kept : ∀ root o t p B, st.wrappers root = some o →
-    decodeForward sp (tables o) o = some (st.self, t, p, B) →
+    witnessedDecodeForward sp (tables o) o = some (st.self, t, p, B) →
       st.node.fg.kept root = some B
 
 /-- Empty wrapper maps have no correspondence obligations. -/
@@ -62,7 +63,7 @@ theorem WrappersKept.insert {sp : AC.ACParams}
     (p : Option (Wire sp.n binding)) (hs : st'.self = st.self)
     (hw : st'.wrappers = Function.update st.wrappers B.root (some o))
     (hb : st'.node.fg.kept = Function.update st.node.fg.kept B.root (some B))
-    (hd : decodeForward sp (tables o) o = some (st.self, t, p, B)) :
+    (hd : witnessedDecodeForward sp (tables o) o = some (st.self, t, p, B)) :
     WrappersKept tables st' := by
   constructor
   intro root q u parent A hq hdec
@@ -91,7 +92,7 @@ private theorem WrappersKept.parent_slot_lt {sp : AC.ACParams}
     (hσ : sp.toParams.fg.stateTransition (st.node.fg.keptσ root) B.fgView = some σ')
     (parent : Wire sp.n binding) (pt : Time) (pp : Option (Wire sp.n binding)) (A : Blk sp)
     (hp : st.wrappers root = some parent)
-    (hd : decodeForward sp (tables parent) parent = some (st.self, pt, pp, A)) :
+    (hd : witnessedDecodeForward sp (tables parent) parent = some (st.self, pt, pp, A)) :
     A.slot < B.slot := by
   have hk := h.kept root parent pt pp A hp hd
   have hroot := hreach.kept_root hk
@@ -124,15 +125,19 @@ theorem WrappersKept.admit {sp : AC.ACParams}
     (hr : B.parent = some root)
     (hp : (if root = sp.genesisRoot then some none else
       (st.wrappers root).map some) = some p)
-    (hf : NewlyKept st B)
-    (hd : decodeForward sp (tables (forwardObj sp st.self st.now p B))
-      (forwardObj sp st.self st.now p B) = some (st.self, st.now, p, B)) :
+    (hf : NewlyKept st B) {u : Time} {q : Option (Wire sp.n binding)}
+    (hd : witnessedDecodeForward sp
+      (tables (witnessedForwardObj sp st.self st.now p
+        ((witnessRoots sp (st.node.fg.keptσ root) B).filterMap st.wrappers) B))
+      (witnessedForwardObj sp st.self st.now p
+        ((witnessRoots sp (st.node.fg.keptσ root) B).filterMap st.wrappers) B) =
+        some (st.self, u, q, B)) :
     WrappersKept tables (witnessedApply st none (Node.onBlock st.self st.node st.now B)) := by
   obtain ⟨-, hk, -⟩ := (node_onBlock_fresh_iff st.self st.node st.now B).1 hf
-  apply h.insert B (forwardObj sp st.self st.now p B) st.now p
+  apply h.insert B _ u q
   · exact witnessedApply_self _ _ _
   · exact ((witnessedApply_onBlock_publications st B).1 hf).1.trans
-      (queueAccepted_of_parent st B root p hr hp).1
+      (witnessedQueueAccepted_of_parent st B root p hr hp).1
   · exact hk
   · exact hd
 
@@ -152,7 +157,8 @@ from the reachable FG store and durable-map correspondence. -/
 private theorem decoded_admission_enqueue {V : Type} [Fintype V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (st : State (S.params (pubOf E) hn) S.vote)
-    (hdec : WrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st)
+    (hdec : WitnessedWrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash)
+    st)
     (hkept : WrappersKept (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st)
     (hcover : WrappersCover st)
     (hreach : st.node.fg.Reachable (goldilocksNode (S.params (pubOf E) hn)).genesisPayload)
@@ -160,8 +166,8 @@ private theorem decoded_admission_enqueue {V : Type} [Fintype V] {E : Env V}
     (hb : decodeBlock (S.params (pubOf E) hn) (binding := S.vote) (digests rho.hash (blockObj _ B))
       (blockObj _ B) = some B)
     (ht : 0 ≤ st.now) :
-    WrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash)
-      (queueAccepted st B) := by
+    WitnessedWrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash)
+      (witnessedQueueAccepted st B) := by
   obtain ⟨root, p, hr, hp, _, _⟩ := onBlock_queues_acceptance_parent st B hcover hf
   obtain ⟨-, pr, σ', hpr, -, hσ⟩ := node_onBlock_fresh_facts st.self st.node st.now B hreach hf
   obtain rfl : pr = root := Option.some.inj (hpr.symm.trans hr)
@@ -170,17 +176,18 @@ private theorem decoded_admission_enqueue {V : Type} [Fintype V] {E : Env V}
     (fun parent pt pp A hp hd => hkept.parent_slot_lt hreach B pr hσ parent pt pp A hp hd)
 
 /-- Transfer the queue decoder invariant to the full handler state that admits a block to `K`. -/
-theorem _root_.Consensus.Goldilocks.Simulation.WrappersDecoded.admit {sp : AC.ACParams}
+theorem _root_.Consensus.Goldilocks.Simulation.WitnessedWrappersDecoded.admit {sp : AC.ACParams}
     {tables : Wire sp.n binding → List (Header Info × Nat)} (st : State sp binding) (B : Blk sp)
-    (h : WrappersDecoded tables (queueAccepted st B))
+    (h : WitnessedWrappersDecoded tables (witnessedQueueAccepted st B))
     (hcover : WrappersCover st) (hf : NewlyKept st B) :
-    WrappersDecoded tables (witnessedApply st none (Node.onBlock st.self st.node st.now B)) := by
+    WitnessedWrappersDecoded tables (witnessedApply st none (Node.onBlock st.self st.node st.now
+    B)) := by
   obtain ⟨root, p, hr, hp, hm, hq⟩ := onBlock_queues_acceptance_parent st B hcover hf
-  have hs : (queueAccepted st B).self = st.self := queueAccepted_self st B
+  have hs : (witnessedQueueAccepted st B).self = st.self := witnessedQueueAccepted_self st B
   exact h.mono ((witnessedApply_self _ _ _).trans hs.symm)
-    (hm.trans (queueAccepted_of_parent st B root p hr hp).1.symm)
-    (hq.trans (queueAccepted_of_parent st B root p hr hp).2.symm)
-    (by rw [witnessedApply_now, queueAccepted_now])
+    (hm.trans (witnessedQueueAccepted_of_parent st B root p hr hp).1.symm)
+    (hq.trans (witnessedQueueAccepted_of_parent st B root p hr hp).2.symm)
+    (by rw [witnessedApply_now, witnessedQueueAccepted_now])
 
 /-- A canonical child decoded during a receipt also decodes under its own digest table.
 This discharges child wire validity for delivery acceptances without any payload premise. -/
@@ -231,7 +238,7 @@ theorem own_proposal_decodes {V : Type} [Fintype V] {E : Env V}
 private theorem decoded_kept_admit {V : Type} [Fintype V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (st : State (S.params (pubOf E) hn) S.vote)
-    (hd : WrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st)
+    (hd : WitnessedWrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st)
     (hh : WrappersKept (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st)
     (hc : WrappersCover st)
     (hr : st.node.fg.Reachable (goldilocksNode (S.params (pubOf E) hn)).genesisPayload)
@@ -239,25 +246,29 @@ private theorem decoded_kept_admit {V : Type} [Fintype V] {E : Env V}
     (hb : decodeBlock (S.params (pubOf E) hn) (binding := S.vote) (digests rho.hash (blockObj _ B))
       (blockObj _ B) = some B) (ht : 0 ≤ st.now) :
     let st' := witnessedApply st none (Node.onBlock st.self st.node st.now B)
-    WrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st' ∧
+    WitnessedWrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st' ∧
     WrappersKept (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st' := by
   have hq := decoded_admission_enqueue S rho hn st hd hh hc hr B hf hb ht
   refine ⟨hq.admit st B hc hf, ?_⟩
   obtain ⟨root, p, hpar, hp, _, _⟩ := onBlock_queues_acceptance_parent st B hc hf
-  have hm := (queueAccepted_of_parent st B root p hpar hp).1
-  obtain ⟨u, q, C, hdec, _, _⟩ := hq.stored B.root
-    (forwardObj _ st.self st.now p B) (by rw [hm]; simp)
-  have hs : (queueAccepted st B).self = st.self := queueAccepted_self st B
+  have hm := (witnessedQueueAccepted_of_parent st B root p hpar hp).1
+  obtain ⟨u, q, C, hdec, _, _⟩ := hq.stored B.root (witnessedForwardObj _ st.self st.now p
+    ((witnessRoots (S.params (pubOf E) hn) (st.node.fg.keptσ root) B).filterMap st.wrappers) B)
+    (by rw [hm]; simp)
+  have hs : (witnessedQueueAccepted st B).self = st.self := witnessedQueueAccepted_self st B
   rw [hs] at hdec
-  have contains : Obj.Contains (forwardObj (S.params (pubOf E) hn) st.self st.now p B)
+  set ws := (witnessRoots (S.params (pubOf E) hn) (st.node.fg.keptσ root) B).filterMap
+    st.wrappers with hws
+  have contains : Obj.Contains (witnessedForwardObj (S.params (pubOf E) hn) st.self st.now p ws B)
       (blockObj _ B) :=
     Obj.Contains.step (List.mem_append_right _ (List.mem_singleton_self _)) (Obj.Contains.refl _)
   have hb' := decodeBlock_transport hb (show
-      rootOf (digests rho.hash (forwardObj (S.params (pubOf E) hn) st.self st.now p B))
+      rootOf (digests rho.hash (witnessedForwardObj (S.params (pubOf E) hn) st.self st.now p ws B))
         (headerOf _ B) = rootOf (digests rho.hash (blockObj _ B)) (headerOf _ B) by
     exact (rootOf_digests_of_mem S rho _ _ (List.mem_filterMap.mpr ⟨_, contains, rfl⟩)).trans
       (rootOf_digests_blockObj S rho hn B).symm)
-  obtain ⟨rfl, rfl, rfl⟩ := Prod.mk.inj (decoded_forward_fields _ _ _ _ _ hb' hdec)
+  obtain ⟨-, hCB⟩ := witnessed_decoded_forward_stamp_child _ _ _ _ _ _ hb' hdec
+  rw [hCB] at hdec
   exact hh.admit B root p hpar hp hf hdec
 
 /-- Block handling preserves the joint invariant whether or not it admits the block to `K`.
@@ -265,7 +276,7 @@ Only the admitting branch needs a valid child wire. -/
 private theorem decoded_kept_onBlock {V : Type} [Fintype V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (st : State (S.params (pubOf E) hn) S.vote)
-    (hd : WrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st)
+    (hd : WitnessedWrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st)
     (hh : WrappersKept (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st)
     (hc : WrappersCover st)
     (hr : st.node.fg.Reachable (goldilocksNode (S.params (pubOf E) hn)).genesisPayload)
@@ -274,7 +285,7 @@ private theorem decoded_kept_onBlock {V : Type} [Fintype V] {E : Env V}
       decodeBlock (S.params (pubOf E) hn) (binding := S.vote) (digests rho.hash (blockObj _ B))
         (blockObj _ B) = some B) (ht : 0 ≤ st.now) :
     let st' := witnessedApply st none (Node.onBlock st.self st.node st.now B)
-    WrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st' ∧
+    WitnessedWrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st' ∧
     WrappersKept (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st' := by
   by_cases hf : NewlyKept st B
   · exact decoded_kept_admit S rho hn st hd hh hc hr B hf (hb hf) ht
@@ -289,17 +300,17 @@ private theorem decoded_kept_onBlock {V : Type} [Fintype V] {E : Env V}
 
 /-- Processing a child carried by a receipt preserves decoding and kept correspondence.
 The decoder guard supplies the child's wire validity in the block branch. -/
-private theorem decoded_kept_processOne {V : Type} [Fintype V] {E : Env V}
+theorem decoded_kept_processOne {V : Type} [Fintype V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (io : VoteAuth (S.params (pubOf E) hn).n S.vote)
     (st : State (S.params (pubOf E) hn) S.vote)
-    (hd : WrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st)
+    (hd : WitnessedWrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st)
     (hh : WrappersKept (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st)
     (hc : WrappersCover st)
     (hr : st.node.fg.Reachable (goldilocksNode (S.params (pubOf E) hn)).genesisPayload)
     (receipt o : Wire (Fintype.card V) S.vote) (ho : Obj.Contains receipt o) (ht : 0 ≤ st.now) :
     let st' := processOne io (digests rho.hash receipt) st o
-    WrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st' ∧
+    WitnessedWrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st' ∧
     WrappersKept (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st' := by
   rw [AsChainShape.processOne_eq io (digests rho.hash receipt) st o]
   split
@@ -326,25 +337,25 @@ private theorem decoded_kept_processOne {V : Type} [Fintype V] {E : Env V}
 theorem decoded_kept_process {V : Type} [Fintype V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (st : State (S.params (pubOf E) hn) S.vote)
-    (hd : WrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st)
+    (hd : WitnessedWrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st)
     (hh : WrappersKept (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st)
     (hc : WrappersCover st)
     (hr : st.node.fg.Reachable (goldilocksNode (S.params (pubOf E) hn)).genesisPayload)
     (receipt : Wire (Fintype.card V) S.vote) (ht : 0 ≤ st.now) :
     let st' := process st receipt (digests rho.hash receipt)
-    WrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st' ∧
+    WitnessedWrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st' ∧
     WrappersKept (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st' := by
   let tables := digests (P := protoOf (compiled (goldilocks S)) E) rho.hash
-  refine Eq.mpr (congrArg (fun s => WrappersDecoded tables s ∧ WrappersKept tables s)
+  refine Eq.mpr (congrArg (fun s => WitnessedWrappersDecoded tables s ∧ WrappersKept tables s)
     (AsChainShape.process_eq st receipt (tables receipt))) ?_
   let io := st.voteIO
   have fold : ∀ (os : List (Wire (Fintype.card V) S.vote)),
       (∀ o ∈ os, Obj.Contains receipt o) → ∀ st,
-      WrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st →
+      WitnessedWrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st →
       WrappersKept (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st →
       WrappersCover st → st.node.fg.Reachable
         (goldilocksNode (S.params (pubOf E) hn)).genesisPayload → 0 ≤ st.now →
-      WrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash)
+      WitnessedWrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash)
         (os.foldl (processOne io (digests rho.hash receipt)) st) ∧
       WrappersKept (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash)
         (os.foldl (processOne io (digests rho.hash receipt)) st) := by
@@ -363,9 +374,10 @@ theorem decoded_kept_process {V : Type} [Fintype V] {E : Env V}
 /-- FG attestation work changes neither decoded wrapper inventory nor `K`. -/
 private theorem decoded_kept_fgUpdate {sp : AC.ACParams}
     {tables : Wire sp.n binding → List (Header Info × Nat)} (st : State sp binding)
-    (hd : WrappersDecoded tables st) (hh : WrappersKept tables st)
+    (hd : WitnessedWrappersDecoded tables st) (hh : WrappersKept tables st)
     (release : Fin sp.n → Time → Bool := fun _ _ => true) :
-    WrappersDecoded tables (fgUpdate st release) ∧ WrappersKept tables (fgUpdate st release) := by
+    WitnessedWrappersDecoded tables (fgUpdate st release) ∧ WrappersKept tables (fgUpdate st
+    release) := by
   rw [fgUpdate_eq st release]
   dsimp only
   split
@@ -384,12 +396,15 @@ private theorem decoded_kept_fgUpdate {sp : AC.ACParams}
 /-- Polling drains pending wrappers without losing durable decoding or kept correspondence. -/
 private theorem decoded_kept_poll {sp : AC.ACParams}
     {tables : Wire sp.n binding → List (Header Info × Nat)} (st : State sp binding) (t : Time)
-    (hd : WrappersDecoded tables st) (hh : WrappersKept tables st)
+    (hd : WitnessedWrappersDecoded tables st) (hh : WrappersKept tables st)
     (release : Fin sp.n → Time → Bool := fun _ _ => true) :
-    WrappersDecoded tables (poll st t release).1 ∧ WrappersKept tables (poll st t release).1 := by
-  have clear (s : State sp binding) (h : WrappersDecoded tables s) (g : WrappersKept tables s)
+    WitnessedWrappersDecoded tables (poll st t release).1 ∧ WrappersKept tables (poll st t
+    release).1 := by
+  have clear (s : State sp binding) (h : WitnessedWrappersDecoded tables s) (g : WrappersKept tables
+      s)
       (outbox : List Body) :
-      WrappersDecoded tables { s with outbox := outbox, forwards := [], voteForwards := [] } ∧
+      WitnessedWrappersDecoded tables { s with outbox := outbox, forwards := [], voteForwards := []
+      } ∧
       WrappersKept tables { s with outbox := outbox, forwards := [], voteForwards := [] } :=
     ⟨h.drain rfl rfl (by simp [pendingWrappers_eq]) le_rfl, g.preserve rfl rfl rfl⟩
   unfold poll
@@ -402,11 +417,11 @@ private theorem decoded_kept_poll {sp : AC.ACParams}
 /-- The batch poll preserves both wrapper invariants (emptying `held` touches neither). -/
 theorem decoded_kept_pollBatch {sp : AC.ACParams}
     {tables : Wire sp.n binding → List (Header Info × Nat)} (st : State sp binding) (t : Time)
-    (hd : WrappersDecoded tables st) (hh : WrappersKept tables st)
+    (hd : WitnessedWrappersDecoded tables st) (hh : WrappersKept tables st)
     (release : Fin sp.n → Time → Bool) :
-    WrappersDecoded tables (pollBatch st t release).1 ∧
+    WitnessedWrappersDecoded tables (pollBatch st t release).1 ∧
       WrappersKept tables (pollBatch st t release).1 :=
-  pollBatch_pres (Q := fun s => WrappersDecoded tables s ∧ WrappersKept tables s)
+  pollBatch_pres (Q := fun s => WitnessedWrappersDecoded tables s ∧ WrappersKept tables s)
     (fun s h => decoded_kept_poll s t h.1 h.2 release)
     (fun x h => by
       obtain ⟨_, hx⟩ := heldDrain_eq x
@@ -416,9 +431,10 @@ theorem decoded_kept_pollBatch {sp : AC.ACParams}
 /-- AC tick preparation preserves both wrapper invariants. -/
 private theorem decoded_kept_nodeTick {sp : AC.ACParams}
     {tables : Wire sp.n binding → List (Header Info × Nat)} (st : State sp binding)
-    (hd : WrappersDecoded tables st) (hh : WrappersKept tables st)
+    (hd : WitnessedWrappersDecoded tables st) (hh : WrappersKept tables st)
     (sign : Fin sp.n → Time → Bool := fun _ _ => true) :
-    WrappersDecoded tables (nodeTick st sign) ∧ WrappersKept tables (nodeTick st sign) := by
+    WitnessedWrappersDecoded tables (nodeTick st sign) ∧ WrappersKept tables (nodeTick st
+    sign) := by
   rw [nodeTick_eq st sign]
   split
   · exact ⟨hd.mono rfl rfl rfl le_rfl, hh.preserve rfl rfl rfl⟩
@@ -427,8 +443,8 @@ private theorem decoded_kept_nodeTick {sp : AC.ACParams}
 /-- Proposal preparation changes AC state, not wrapper or kept-block correspondence. -/
 theorem decoded_kept_propose {sp : AC.ACParams}
     {tables : Wire sp.n binding → List (Header Info × Nat)} (st : State sp binding) (s : Slot)
-    (hd : WrappersDecoded tables st) (hh : WrappersKept tables st) :
-    WrappersDecoded tables (propose st s).1 ∧ WrappersKept tables (propose st s).1 := by
+    (hd : WitnessedWrappersDecoded tables st) (hh : WrappersKept tables st) :
+    WitnessedWrappersDecoded tables (propose st s).1 ∧ WrappersKept tables (propose st s).1 := by
   rw [propose_eq]
   dsimp only
   split <;> exact ⟨hd.mono rfl rfl rfl le_rfl, hh.preserve rfl rfl rfl⟩
@@ -436,8 +452,8 @@ theorem decoded_kept_propose {sp : AC.ACParams}
 /-- Restart at a later clock preserves wrappers for the same node identity. -/
 theorem decoded_kept_restore {sp : AC.ACParams}
     {tables : Wire sp.n binding → List (Header Info × Nat)} (st : State sp binding) (t : Time)
-    (hd : WrappersDecoded tables st) (hh : WrappersKept tables st) (ht : st.now ≤ t) :
-    WrappersDecoded tables (restore st.self st t) ∧
+    (hd : WitnessedWrappersDecoded tables st) (hh : WrappersKept tables st) (ht : st.now ≤ t) :
+    WitnessedWrappersDecoded tables (restore st.self st t) ∧
     WrappersKept tables (restore st.self st t) := by
   exact ⟨hd.mono rfl rfl rfl ht, hh.preserve rfl rfl rfl⟩
 
@@ -446,16 +462,16 @@ wrapper invariant. This does not assume that a refused candidate was published. 
 theorem decoded_kept_deliver {V : Type} [Fintype V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (v : V) (nd : Model.Node (protoOf (compiled (goldilocks S)) E))
-    (hd : WrappersDecoded (digests rho.hash) (shapeOf S hn nd))
+    (hd : WitnessedWrappersDecoded (digests rho.hash) (shapeOf S hn nd))
     (hh : WrappersKept (digests rho.hash) (shapeOf S hn nd))
     (hc : WrappersCover (shapeOf S hn nd))
     (hr : (shapeOf S hn nd).node.fg.Reachable
       (goldilocksNode (S.params (pubOf E) hn)).genesisPayload)
     (o : Wire (Fintype.card V) S.vote) (t : Time) (ht : 0 ≤ (shapeOf S hn nd).now) :
     let st' := shapeOf S hn (rho.deliver nd v o t).1
-    WrappersDecoded (digests rho.hash) st' ∧ WrappersKept (digests rho.hash) st' := by
+    WitnessedWrappersDecoded (digests rho.hash) st' ∧ WrappersKept (digests rho.hash) st' := by
   apply deliver_pres S rho hn
-    (fun st => WrappersDecoded (digests rho.hash) st ∧ WrappersKept (digests rho.hash) st)
+    (fun st => WitnessedWrappersDecoded (digests rho.hash) st ∧ WrappersKept (digests rho.hash) st)
   · exact fun st t h => decoded_kept_pollBatch st t h.1 h.2 _
   · intro st m cs hs h
     rw [AsChainShape.recordOwn_eq]
@@ -470,14 +486,16 @@ theorem decoded_kept_deliver {V : Type} [Fintype V] {E : Env V}
 theorem decoded_kept_atProposal {V : Type} [Fintype V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (v : V) (nd : Model.Node (protoOf (compiled (goldilocks S)) E)) (t : Time)
-    (hd : WrappersDecoded (digests rho.hash) (shapeOf S hn nd))
+    (hd : WitnessedWrappersDecoded (digests rho.hash) (shapeOf S hn nd))
     (hh : WrappersKept (digests rho.hash) (shapeOf S hn nd))
     (ht : (shapeOf S hn nd).now ≤ t) (hsel : rho.ownKey v ∈ rho.sel .poll) :
     let st' := shapeOf S hn (atProposal S rho v nd t)
-    WrappersDecoded (digests rho.hash) st' ∧ WrappersKept (digests rho.hash) st' := by
+    WitnessedWrappersDecoded (digests rho.hash) st' ∧ WrappersKept (digests rho.hash) st' := by
   dsimp only
   rw [atProposal_shape S rho hn v nd t hsel]
-  have hc : WrappersDecoded (digests rho.hash) { shapeOf S hn nd with now := t, ticked := false } ∧
+  have hc :
+      WitnessedWrappersDecoded (digests rho.hash)
+        { shapeOf S hn nd with now := t, ticked := false } ∧
       WrappersKept (digests rho.hash) { shapeOf S hn nd with now := t, ticked := false } :=
     ⟨hd.mono rfl rfl rfl ht, hh.preserve rfl rfl rfl⟩
   have h1 := decoded_kept_pollBatch _ t.toNat hc.1 hc.2 (S.release (pubOf E))
@@ -489,7 +507,7 @@ theorem decoded_kept_atProposal {V : Type} [Fintype V] {E : Env V}
 private theorem decoded_kept_recordOwn_block {V : Type} [Fintype V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (st : State (S.params (pubOf E) hn) S.vote)
-    (hd : WrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st)
+    (hd : WitnessedWrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st)
     (hh : WrappersKept (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st)
     (hc : WrappersCover st)
     (hr : st.node.fg.Reachable (goldilocksNode (S.params (pubOf E) hn)).genesisPayload)
@@ -499,7 +517,7 @@ private theorem decoded_kept_recordOwn_block {V : Type} [Fintype V] {E : Env V}
       (blockObj _ B) = some B) (ht : 0 ≤ st.now) :
     let st' := recordOwn st (blockObj (S.params (pubOf E) hn) B)
       (digests rho.hash (blockObj _ B))
-    WrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st' ∧
+    WitnessedWrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st' ∧
     WrappersKept (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st' := by
   dsimp only
   rw [recordOwn_canonical_block S rho hn st B hpar hroot]
@@ -510,7 +528,7 @@ whether the engine releases it or rejects it. -/
 theorem decoded_kept_proposal_candidate {V : Type} [Fintype V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (v : V) (nd : Model.Node (protoOf (compiled (goldilocks S)) E)) (s : Slot) (hs : 0 < s)
-    (hd : WrappersDecoded (digests rho.hash) (shapeOf S hn nd))
+    (hd : WitnessedWrappersDecoded (digests rho.hash) (shapeOf S hn nd))
     (hh : WrappersKept (digests rho.hash) (shapeOf S hn nd))
     (hc : WrappersCover (propose (shapeOf S hn nd) s).1)
     (hr : (propose (shapeOf S hn nd) s).1.node.fg.Reachable
@@ -523,7 +541,7 @@ theorem decoded_kept_proposal_candidate {V : Type} [Fintype V] {E : Env V}
     (hcs : rho.signedCandidate v (.propose s hs)
       ((protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).2 = [blockObj _ B]) :
     let st' := shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1
-    WrappersDecoded (digests rho.hash) st' ∧ WrappersKept (digests rho.hash) st' := by
+    WitnessedWrappersDecoded (digests rho.hash) st' ∧ WrappersKept (digests rho.hash) st' := by
   have hp := decoded_kept_propose (shapeOf S hn nd) s hd hh
   dsimp only
   simp only [Model.Run.dutyStep,
@@ -531,7 +549,7 @@ theorem decoded_kept_proposal_candidate {V : Type} [Fintype V] {E : Env V}
     hsel, ↓reduceIte, hcs]
   erw [Model.releaseAll]
   split
-  · change WrappersDecoded (digests rho.hash) (recordOwn
+  · change WitnessedWrappersDecoded (digests rho.hash) (recordOwn
         (((protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).1.1 hn)
         (blockObj _ B) (digests rho.hash (blockObj _ B))) ∧
       WrappersKept (digests rho.hash) (recordOwn
@@ -540,7 +558,7 @@ theorem decoded_kept_proposal_candidate {V : Type} [Fintype V] {E : Env V}
     rw [shapeOf_act_propose S hn]
     exact decoded_kept_recordOwn_block S rho hn _ hp.1 hp.2 hc hr B hpar hroot hb
       ((propose_now (shapeOf S hn nd) s).symm ▸ ht)
-  · change WrappersDecoded (digests rho.hash)
+  · change WitnessedWrappersDecoded (digests rho.hash)
       (((protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).1.1 hn) ∧
       WrappersKept (digests rho.hash)
       (((protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).1.1 hn)
@@ -610,31 +628,37 @@ theorem stateAt_clock_bounds {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
         · subst w; rw [lastClock_succ_deliver S rho v he]; exact old
         · rw [lastClock_succ_other S rho v he hw]; exact old
 
-/-- A queued canonical wrapper decodes to its exact child, parent and acceptance stamp.
-The child decoder fixes identity without any root-injectivity assumption. -/
+/-- A queued canonical wrapper decodes to its exact child and acceptance stamp, and is the
+constructed wrapper of the parent reference and witness wrappers it decodes with. The child decoder
+fixes identity without any root-injectivity assumption. -/
 theorem pending_forward_decodes {V : Type} [Fintype V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (st : State (S.params (pubOf E) hn) S.vote)
-    (hd : WrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st)
-    (t : Time) (p : Option (Wire (Fintype.card V) S.vote)) (B : Blk (S.params (pubOf E) hn))
-    (hp : forwardObj _ st.self t p B ∈ pendingWrappers st)
+    (hd : WitnessedWrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st)
+    (t : Time) (p : Option (Wire (Fintype.card V) S.vote))
+    (ws : List (Wire (Fintype.card V) S.vote))
+    (B : Blk (S.params (pubOf E) hn))
+    (hp : witnessedForwardObj _ st.self t p ws B ∈ pendingWrappers st)
     (hb : decodeBlock (S.params (pubOf E) hn) (binding := S.vote) (digests rho.hash (blockObj _ B))
       (blockObj _ B) = some B) :
-    decodeForward (S.params (pubOf E) hn)
-      (digests rho.hash (forwardObj _ st.self t p B)) (forwardObj _ st.self t p B) =
-        some (st.self, t, p, B) := by
+    ∃ q ws', witnessedForwardObj _ st.self t p ws B = witnessedForwardObj _ st.self t q ws' B ∧
+      witnessedDecodeForward (S.params (pubOf E) hn)
+        (digests rho.hash (witnessedForwardObj _ st.self t p ws B)) (witnessedForwardObj _ st.self t
+        p ws B) =
+          some (st.self, t, q, B) := by
   obtain ⟨u, q, C, hc, _⟩ := hd.pending _ hp
-  have hcontains : Obj.Contains (forwardObj (S.params (pubOf E) hn) st.self t p B)
+  have hcontains : Obj.Contains (witnessedForwardObj (S.params (pubOf E) hn) st.self t p ws B)
       (blockObj _ B) :=
     Obj.Contains.step (List.mem_append_right _ (List.mem_singleton_self _)) (Obj.Contains.refl _)
   have hb' := decodeBlock_transport hb (show
-      rootOf (digests rho.hash (forwardObj (S.params (pubOf E) hn) st.self t p B))
+      rootOf (digests rho.hash (witnessedForwardObj (S.params (pubOf E) hn) st.self t p ws B))
         (headerOf _ B) = rootOf (digests rho.hash (blockObj _ B)) (headerOf _ B) by
     exact (rootOf_digests_of_mem S rho _ _ (List.mem_filterMap.mpr ⟨_, hcontains, rfl⟩)).trans
       (rootOf_digests_blockObj S rho hn B).symm)
-  have he := decoded_forward_fields _ st.self t p B hb' hc
-  cases he
-  exact hc
+  obtain ⟨hut, hCB⟩ := witnessed_decoded_forward_stamp_child _ st.self t p ws B hb' hc
+  rw [hut, hCB] at hc
+  obtain ⟨ws', hws'⟩ := witnessedForwardObj_of_witnessedDecodeForward _ _ _ _ _ _ hc
+  exact ⟨q, ws', hws', hc⟩
 
 end Consensus.Goldilocks.Obligations
 
