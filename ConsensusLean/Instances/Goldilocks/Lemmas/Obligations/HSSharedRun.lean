@@ -14,7 +14,8 @@ public section
 FG delay bound of `K S A` (a conjunct of its healthy regime) bounds the engine FG delay by the
 contract's bound (`ΔFG ≤ (4·fgSlots − 6)·ΔAC`), so the protocol FG delay
 `Δ_F,p = protoFGDelay (pubOf E)` satisfies `6Δ_p + Δ_F,p ≤ 4Δ_p·fgSlots`
-(`fgDelay_bound_iff`). No order between `Δ` and `Δ_F` is used. -/
+(`fgDelay_bound_iff`). No order between `Δ` and `Δ_F` is used; `seven_mul_le_fgSlots` gives the
+bound one `Δ` above the six (`fgDelay ≥ 1`), which pays the relay of a timeout's witness. -/
 
 namespace Consensus.Goldilocks.Obligations
 open AsChainShape Simulation
@@ -45,6 +46,11 @@ theorem protoFGDelay_delivery_of_fgDelay (run : (Sys (goldilocks S) V).Run)
   change run.1.ΔFG ≤ ((A.fgDelay : ℕ+) : Time) * run.1.ΔAC at h
   rw [protoFGDelay_eq]
   exact (fgDelay_bound_iff A run.1.ΔAC run.1.ΔFG).1 h
+
+/-- The contract's FG delay bound is at least one `Δ` (`fgDelay : ℕ+`): `7Δ ≤ 4Δ·fgSlots`. -/
+theorem seven_mul_le_fgSlots {Δ : Time} (hΔ : 0 ≤ Δ) : 7 * Δ ≤ 4 * Δ * (A.fgSlots : Time) := by
+  have h := (fgDelay_bound_iff A Δ Δ).1 (le_mul_of_one_le_left hΔ (by exact_mod_cast A.fgDelay.pos))
+  linarith
 
 end Consensus.Goldilocks.Obligations
 

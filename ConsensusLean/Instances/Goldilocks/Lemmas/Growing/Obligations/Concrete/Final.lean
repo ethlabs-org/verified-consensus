@@ -98,7 +98,11 @@ theorem final_window_extract_at
     (finalWindow_offsets A) (FinalQueryAt.hsSharedUpTo_at Q) (d := 0) (L := 0) le_rfl
     (by simp) (Gs := A.signGap) le_rfl (by simpa using Q.mature)
     (Generic.voteLatency_zero_from (simTraceAt_goldilocksRun S Q.run.2 Q.hn Q.valid).toLocalRun)
-    (by linarith [mul_le_mul_of_nonneg_left hT hΔ.le])
+    (by
+      have h7 := seven_mul_le_fgSlots S A hΔ.le
+      rcases max_cases Q.params.Δ (protoFGDelay (Model.pubOf Q.run.1) +
+          (A.releaseGap : Time) * Q.params.Δ) with ⟨hm, -⟩ | ⟨hm, -⟩ <;> rw [hm] <;>
+        linarith [mul_le_mul_of_nonneg_left hT hΔ.le])
     hcal (final_signGap_at S A V Q le_rfl) (signGap_δt A)
     (hd5 := by
       have h1 : (1 : Time) ≤ Q.params.Δ := Int.add_one_le_iff.2 Q.params.toParams.hΔ

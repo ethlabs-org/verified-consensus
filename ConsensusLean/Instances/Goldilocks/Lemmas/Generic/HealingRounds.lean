@@ -288,7 +288,7 @@ theorem round_of_warm_at_of_healing {hold : Time} (O : ACHealing A sg runs hold)
     Healing.Growing.CatchRun tr H g (2 * P.Δ) →
     Healing.Growing.NoRestartAfter tr H (gbar g) →
     (∀ s, P.slotTime s + 4 * P.Δ ≤ P.slotTime (s + 1)) →
-    (∀ s, shiftDelay P O.reportDelay (P.slotTime (s + 1) + 2 * P.Δ) + ΔF ≤
+    (∀ s, shiftDelay P O.reportDelay (P.slotTime (s + 1) + 2 * P.Δ) + max P.Δ ΔF ≤
       P.slotTime (s + P.δt)) →
     (∃ k, Healing.FirstCutAfter tr k (cutZ P g) ∧ tr.time k ≤ b) →
     gbar g + 4 * P.Δ ≤ P.slotTime s₀ → s₀ ≤ u → s₀ + O.warmup ≤ u → O.follow ≤ P.δt →
@@ -313,7 +313,7 @@ theorem round_of_warm_at_of_healing {hold : Time} (O : ACHealing A sg runs hold)
     have h := hrd 0
     have := hmono (show 0 + P.δt ≤ 0 + 1 by omega)
     rw [shiftDelay_eq_add] at h
-    linarith
+    linarith [le_max_left P.Δ ΔF]
   have hu1N : u + 1 ≤ N := by omega
   have hvx := (hrd u).trans (hmono hux)
   have hdeadline := shiftDelay_le (P := P) O.reportDelay
@@ -333,7 +333,7 @@ theorem round_of_warm_at_of_healing {hold : Time} (O : ACHealing A sg runs hold)
   have htX : tr.time kX = P.slotTime x := by rw [hX.2.2, hXs]
   have htB : tr.time kB = P.slotTime u := by rw [hB.2.2, hBs]
   have hvle : shiftDelay P O.reportDelay (P.slotTime (u + 1) + 2 * P.Δ) ≤ tr.time kX := by
-    rw [htX]; linarith
+    rw [htX]; linarith [le_max_left P.Δ ΔF]
   have hxb : tr.time kX ≤ b := by rw [htX]; linarith [hmono hxN]
   have hfol' := fun y (hy : y ∈ H (tr.time kX)) =>
     O.report_follow hβ hrun hP hframe hm hwarm hu1N hmb ⟨hz, hdes, hB, hBs⟩ y
@@ -359,7 +359,7 @@ theorem round_of_warm_at_of_healing {hold : Time} (O : ACHealing A sg runs hold)
     ⟨z, kB + 1, tr.time kB, hrl.time_nonneg kB, fun q hq => hrl.time_mono (by omega), hzk,
       proposal_mem_at_from hrl (runs.run_requirements hrun) (runs.run_root hrun) hnc hzk hB⟩
   refine round_cross_at_from hrl (runs.run_requirements hrun) (runs.run_root hrun) hnc
-    hsvc.signedRow hsvc.hold_le hnr hBH (hBRp.trans (hhx Rp hRpd)) hpar hp hX
+    hsvc.signedRow hsvc.hold_le hnr hsvc.kept hBH (hBRp.trans (hhx Rp hRpd)) hpar hp hX
     (hf _ (hrl.time_nonneg kX) hxb)
     (v := shiftDelay P O.reportDelay (P.slotTime (u + 1) + 2 * P.Δ))
     (by rw [shiftDelay_eq_add]; linarith [hmono (show s₀ ≤ u + 1 by omega)])

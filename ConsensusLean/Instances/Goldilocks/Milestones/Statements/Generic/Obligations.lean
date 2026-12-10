@@ -55,7 +55,7 @@ def ProposalGap (tr : RunTrace A) (H : Time → Set (Fin P.n))
   ∀ a, s₀ ≤ a → a + G ≤ N + 1 → ∃ x, a ≤ x ∧ x < a + G ∧
     proposer x ∈ H (P.slotTime x + P.Δ) ∧ ∃ k Q, tr.ProposesAt (proposer x) k Q ∧ Q.slot = x
 
-/-- Population message, block, relay and signed-row service. With a release hold `hold > 0`
+/-- Population message, block, relay, signed-row and `K`-relay service. With a release hold `hold > 0`
 (own signed attestations published up to `hold` after the effective signing time), a signing is
 served only when its signer is still honest at `max (time i) g + hold`, in the form of
 `SyncOnAt.attestation`, and the hold is within `ΔF`; at `hold = 0` both are implied. -/
@@ -85,8 +85,10 @@ structure Service (tr : RunTrace A) (H : Time → Set (Fin P.n)) (g ΔF b : Time
   hold_le : hold ≤ ΔF
   /-- **Witness availability: the relay of `K`** (the witnessed timeout). A block that a node
   honest at its cut `i` holds in its dependency store `K` is in the `K` of every node honest at a
-  reading call `j ≤ b` whose deadline for it, from the later of `i`'s time and `g`, is at most
-  `j`'s time, whether or not the block extends either node's `Σ.F`. A proposer includes a timeout
+  reading call `j ≤ b` whose deadline for it is at most `j`'s time, whether or not the block
+  extends either node's `Σ.F`. The deadline (`RunTrace.deadline`) is
+  `max (time i) g ⊔ w + Δ`, where `w` is the reader's last wake before `j`, and
+  `max (time i) g + Δ` when the reader has not restarted. A proposer includes a timeout
   at its parent's height only with the block that the timeout names in its `K`
   (`proposalAttestations`), and an honest timeout names a block of its signer's tree, so the
   healing rounds read the witnesses of honest timeouts through this law. -/
