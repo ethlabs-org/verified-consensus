@@ -442,9 +442,15 @@ theorem sign_of_report_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
         (Consensus.Goldilocks.Growing.LocalRun.client_record_origin
           hrun.toLocalRun h0 leR1 hz _ _).1 (Or.inl hb)
       exact ⟨k, att, hsk, (hrun.time_mono hk.le).trans hts'.le, hah⟩
-    · -- STAGE-B (witnessed timeout): the new refusals (one timeout per height, none after a
-      -- finality pair there) name no row for this entry. Open.
-      sorry
+    · -- the witnessed refusals: no high timeout is recorded (lemma N), and a recorded target
+      -- at the height is an earlier signing there
+      rcases hb with hb | ⟨hb, -⟩
+      · exact absurd (timeout_empty_before_at hp h0 hzz hrb (r + 1) leR1 _ hhT) hb
+      · obtain ⟨r', hr'⟩ := Option.ne_none_iff_exists'.1 hb
+        obtain ⟨k, hk, att, hsk, hah, -⟩ :=
+          (Consensus.Goldilocks.Growing.LocalRun.client_record_origin hrun.toLocalRun h0 leR1 hz
+            _ _).1 (Or.inl hr')
+        exact ⟨k, att, hsk, (hrun.time_mono hk.le).trans hts'.le, hah⟩
 
 /-- A bounded same-height report of a node honest at the report and at `c_z` supplies the exact
 entry attestation, with historical finality permission checked at the actual signing cut. -/

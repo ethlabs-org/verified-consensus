@@ -1411,6 +1411,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.LeftEntry
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.LocalSources
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.MemberTiming
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.NoTimeout
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.OptimisticResult
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.Pivot
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.PivotAnchor
@@ -2219,6 +2220,7 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Triggers
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Gate
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run

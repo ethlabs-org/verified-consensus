@@ -55,7 +55,7 @@ theorem finalized_compatible_clean_source_at
       exact Or.inl ((hFJ.mono hsub).trans hJC)
     · obtain ⟨_, _, _, _, v, d, _, hdn, _, _, hor⟩ :=
         hp.left_entry_origin_or_covered_at ht hle hy htb hJm hJT (by omega) hEW
-          (by have := Store.hj_lt_h hr hW; omega)
+          (by have := Store.hj_lt_h hr hW; omega) (hp.origins_pair_before_at hle htb)
       rcases hor with ⟨q, hqd, u, D, ho, hJD⟩ | ⟨-, hcov⟩
       · have hFD := (hFJ.mono hsub).trans hJD
         have hcomp := hp.clean_source_compatible_high_origin_at hx hC hs hrb ho

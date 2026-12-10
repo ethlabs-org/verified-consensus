@@ -125,12 +125,8 @@ theorem high_J_root_J_compatible_quarantine_at {cm : Time → Finset (Fin sp.n)}
       HZ tr H g + 1 ≤ ((tr.state y k).fg.σ E.root).h →
       ((tr.state y k).fg.σ E.root).Th = E.root → ¬ Compatible (tr.HonestBlocksAt H) E B →
       ∀ W ∈ (tr.state y k).fg.tree, ∀ att ∈ W.fgPayload,
-        (att.T = E.root ∨ (att.timeout = true ∧ att.h = ((tr.state y k).fg.σ E.root).h)) →
-        att.val ∉ H t := by
-    intro E hE hEh _ hncE W hW att ha haT' haH
-    -- STAGE-B (witnessed timeout): an honest timeout at the entry's height counts there whatever
-    -- block it names. Open: the healing argument for such rows.
-    have haT : att.T = E.root := haT'.elim id fun _ => sorry
+        att.T = E.root → att.timeout = false → att.val ∉ H t := by
+    intro E hE hEh _ hncE W hW att ha haT _ haH
     obtain ⟨_, hi, -, d, hd, hs⟩ := Consensus.Goldilocks.Growing.LocalRun.held_att_signed
       hrun.toLocalRun ht hle hy hW ha haH
     have hdk := hd.trans hi
@@ -186,12 +182,8 @@ theorem high_J_root_J_compatible_cover_at {cm : Time → Finset (Fin sp.n)} {βK
       HZ tr H g + 1 ≤ ((tr.state y k).fg.σ E.root).h →
       ((tr.state y k).fg.σ E.root).Th = E.root → ¬ Compatible (tr.HonestBlocksAt H) E B →
       ∀ W ∈ (tr.state y k).fg.tree, ∀ att ∈ W.fgPayload,
-        (att.T = E.root ∨ (att.timeout = true ∧ att.h = ((tr.state y k).fg.σ E.root).h)) →
-        att.val ∉ H t := by
-    intro E hE hEh _ hncE W hW att ha haT' haH
-    -- STAGE-B (witnessed timeout): an honest timeout at the entry's height counts there whatever
-    -- block it names. Open: the healing argument for such rows.
-    have haT : att.T = E.root := haT'.elim id fun _ => sorry
+        att.T = E.root → att.timeout = false → att.val ∉ H t := by
+    intro E hE hEh _ hncE W hW att ha haT _ haH
     obtain ⟨_, hi, -, d, hd, hs⟩ := Consensus.Goldilocks.Growing.LocalRun.held_att_signed
       hrun.toLocalRun ht hle hy hW ha haH
     have hdk := hd.trans hi
@@ -266,12 +258,8 @@ theorem high_J_root_of_held_cover_at {cm : Time → Finset (Fin sp.n)} {βK : �
       HZ tr H g + 1 ≤ ((tr.state y k).fg.σ E.root).h →
       ((tr.state y k).fg.σ E.root).Th = E.root → ¬ Compatible (tr.HonestBlocksAt H) E B →
       ∀ W ∈ (tr.state y k).fg.tree, ∀ att ∈ W.fgPayload,
-        (att.T = E.root ∨ (att.timeout = true ∧ att.h = ((tr.state y k).fg.σ E.root).h)) →
-        att.val ∉ H t := by
-    intro E hE hEh _ hncE W hW att ha haT' haH
-    -- STAGE-B (witnessed timeout): an honest timeout at the entry's height counts there whatever
-    -- block it names. Open: the healing argument for such rows.
-    have haT : att.T = E.root := haT'.elim id fun _ => sorry
+        att.T = E.root → att.timeout = false → att.val ∉ H t := by
+    intro E hE hEh _ hncE W hW att ha haT _ haH
     obtain ⟨_, hi, -, d, hd, hs⟩ := Consensus.Goldilocks.Growing.LocalRun.held_att_signed
       hrun.toLocalRun ht hle hy hW ha haH
     have hdk := hd.trans hi

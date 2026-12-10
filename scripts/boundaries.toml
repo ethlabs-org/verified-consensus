@@ -3650,6 +3650,7 @@ name = "ProtocolBlocks.Lemmas.FGStore"
 prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame",
+         "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Gate",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run",

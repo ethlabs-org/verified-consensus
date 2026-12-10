@@ -107,6 +107,7 @@ theorem proposal_entry_below_old_or_healed_at
   have hle : ∀ q < i, tr.time q ≤ tr.time i := fun _ hq => hp.run.time_mono hq.le
   obtain ⟨W, hW, att, ha, v, d, hv, hdi, hs, hT, hsource⟩ :=
     hp.left_entry_origin_or_covered_at ht hle hpH hib hE hET hEh hEC hlt
+      (hp.origins_pair_before_at hle hib)
   rcases hsource with ⟨r, hrd, l, O, ho, hEO⟩ | ⟨hvz, hcov⟩
   · have hlu := ProposalSources.origin_label_lt_at_proposal_at hp hpH hci hcall hti hib
       (by omega : r < i) ho

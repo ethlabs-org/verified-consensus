@@ -11,9 +11,9 @@ The core of `Store.quorum_free_entries` (G1.10) at one reachable FG store, with 
 replaced by a premise on the store itself: if no attestation of an
 honest signer on a block of the store names the entry `E`, then the progress set of every state
 with entry `E` holds faulty validators only (fewer than `q`), so no block above an ancestor with
-entry `E` leaves its height or entry (`entry_kept`). The justification of a state names its
-entry at the justified height (`J_entry_of_reachable`), so a store's `Σ.J` whose entry is kept
-would have a state of height `h_j`, against `h_j < h` (`J_compatible_of_rows`). -/
+entry `E` leaves its height or entry (`entry_kept`). A store's `Σ.J` has a quorum of target votes
+for it on the chain of the block that justifies it, so an entry without honest target votes is not
+`Σ.J` (`J_compatible_of_rows`). -/
 
 namespace Consensus.Goldilocks.Healing
 
@@ -52,17 +52,17 @@ theorem entry_kept (hr : st.Reachable acp₀) {H : Set (Fin P.n)} (hq : Hᶜ.nca
     (st.σ X.root).h = (st.σ A.root).h ∧ (st.σ X.root).Th = E.root :=
   Consensus.ProtocolBlocks.entry_kept hr hq hE hAX hATh
 
-/-- **A high `Σ.J` is compatible with `B`** when, for every high entry of
-the store that conflicts with `B`, no honest signer has an attestation naming it, or a timeout at
-its height, on a block of the store: otherwise its entry is kept above it (`entry_kept`),
-against `h_j < h` at the block
-whose state justifies it. A genesis `Σ.J` is below `B`. -/
+/-- **A high `Σ.J` is compatible with `B`** when, for every high entry of the store that
+conflicts with `B`, no honest signer has a target vote naming it on a block of the store. The
+block whose state justifies `Σ.J` holds a quorum of target votes for it on its chain
+(`justification_quorum`); one has an honest signer, so `Σ.J` is not such an entry. Timeouts need
+no premise: they set no target bit. A genesis `Σ.J` is below `B`. -/
 theorem J_compatible_of_rows (hr : st.Reachable acp₀) {H : Set (Fin P.n)}
     (hq : Hᶜ.ncard < P.fg.q) {U : Set (NodeBlock P ACP)} (hU : Coherent U) (hsub : st.tree ⊆ U)
     {B : NodeBlock P ACP} (hgB : Goldilocks.Anc U (P.genesisBlock acp₀) B) {Hz : Nat}
     (hrow : ∀ E ∈ st.tree, Hz + 1 ≤ (st.σ E.root).h → (st.σ E.root).Th = E.root →
       ¬ Compatible U E B → ∀ W ∈ st.tree, ∀ a ∈ W.fgPayload,
-        (a.T = E.root ∨ (a.timeout = true ∧ a.h = (st.σ E.root).h)) → a.val ∉ H)
+        a.T = E.root → a.timeout = false → a.val ∉ H)
     (hj : Hz + 1 ≤ st.hj) : Compatible U st.J B := by
   exact Consensus.ProtocolBlocks.J_compatible_of_rows hr hq hU hsub hgB hrow hj
 

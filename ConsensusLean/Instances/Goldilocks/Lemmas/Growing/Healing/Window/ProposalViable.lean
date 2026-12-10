@@ -1,5 +1,6 @@
 module
 import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Gate
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Store
 import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
@@ -278,9 +279,48 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
     have hlt : (st.σ W.root).hj < a.h := hwf ((st.σ W.root).hj, (st.σ W.root).J) (by simp [hfa])
     rcases hc with hc | ⟨hah, haT | haT⟩
     · omega
-    · -- STAGE-B (witnessed timeout): a finality pair carried by a timeout naming another block is
-      -- included only with its witness in `K`. Open.
-      sorry
+    · -- a timeout at `J`'s height, naming any block: the block carrying it counted it at its
+      -- parent's height, so its witness is kept (the gate) and `B` counts it as well
+      have hah' : a.h = st.hj := by omega
+      have hkept : (st.kept a.T).isSome := by
+        obtain ⟨pz, hpz⟩ : ∃ pz, Z.parent = some pz := by
+          cases hp : Z.parent with
+          | none =>
+            have hg : Z = P.genesisBlock acp₀ := by
+              rcases Relation.ReflTransGen.cases_tail
+                  ((Goldilocks.Store.accepted_tree _ _ _ _ hr).2.2.2 Z hZ) with he | ⟨C, -, hCZ⟩
+              · exact he
+              · exact (Option.some_ne_none _ (hCZ.2.2.symm.trans hp)).elim
+            subst hg
+            cases haZ
+          | some pz => exact ⟨pz, rfl⟩
+        obtain ⟨Zp, hZp, rfl, hstZ⟩ := Healing.Store.step_σ hr hZ hpz
+        have hZph : (st.σ Zp.root).h ≤ st.hj := by
+          rcases anc_parent hYp hpr hZY with rfl | h'
+          · obtain rfl : Zp = Yp := hroot hZp hYp (Option.some.inj (hpz.symm.trans hpr))
+            omega
+          · have := Healing.h_le_of_store_anc hr
+              (Relation.ReflTransGen.head ⟨hZp, hZ, hpz⟩ h')
+            omega
+        have hcnt : a.h = (st.σ Zp.root).h := by
+          rcases ((P.fg.stateTransition_eq_some.1 hstZ).1.2 a haZ).2 with h' | ⟨_, -, -, -, hlt⟩
+          · exact h'.1
+          · omega
+        exact hr.tree_gate hZ hZp hpz a.T
+          (mem_gated.2 ⟨a, haZ, haT, hcnt, rfl⟩)
+      by_cases hon : st.OnChain W a
+      · obtain ⟨Z', -, hZ'W, haZ'⟩ := hon
+        obtain ⟨-, hc'⟩ := hrowsW Z' hZ'W a haZ'
+        rcases hc' with hlt' | ⟨-, -, -, hf⟩
+        · omega
+        · exact bf _ (hf _ hfa hpend)
+      · have haB : a ∈ B.atts := by
+          rw [hB]
+          unfold Store.witnessedProposalAttestations
+          refine List.mem_filter.2 ⟨hpool Z hZ a haZ, ?_⟩
+          simp only [decide_eq_true_eq]
+          exact ⟨Or.inl ⟨by omega, Or.inl haT⟩, hon, fun _ _ => hkept⟩
+        exact (brow a haB (by simp only; omega)).2 _ hfa hpend
     · exact (hcount a (hpool Z hZ a haZ) (by omega) (haT.trans hYpT)).2 _ hfa hpend
   obtain ⟨h1, -, -⟩ := FGParams.justify_of_target_chain P.fg hcW hσ htq hfq
   have hc' : P.fg.chainState (cW.map Block.fgView ++ [B]) = some σ' := by
