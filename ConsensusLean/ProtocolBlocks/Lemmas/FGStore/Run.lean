@@ -69,8 +69,8 @@ theorem store_reachable_of_execWith {law : OnBlockLaw P ACP} (hr : FGExecWith la
     · obtain ⟨ℓ, -, hs⟩ := call_step hr hy hnode
       cases ℓ with
       | block B acc =>
-        rcases hs with ⟨-, h, -⟩ | ⟨-, -, he⟩
-        exacts [law.accept_reachable _ _ B _ ih h, he ▸ ih]
+        rcases hs with ⟨-, h, -⟩ | ⟨-, h, -⟩
+        exacts [law.accept_reachable _ _ B _ ih h, law.refuse_reachable _ _ B _ ih h]
       | attestation a =>
         rw [hs]
         exact law.attestation_reachable _ _ a ih
@@ -114,17 +114,17 @@ theorem tree_accepted {law : OnBlockLaw P ACP} (hr : FGLocalRunWith law acp₀ H
       rw [hnode.1] at hs
       cases ℓ with
       | block X acc =>
-        rcases hs with ⟨rfl, h, -⟩ | ⟨-, -, he⟩
-        · obtain ⟨pr, σ', -, hn, -, -, -, hout⟩ := law.accept_shape _ _ _ h
+        rcases hs with ⟨rfl, h, -⟩ | ⟨-, hrf, -⟩
+        · obtain ⟨pr, σ', k, kσ, -, hn, -, -, -, hout⟩ := law.accept_shape _ _ _ h
           obtain ⟨atts, he⟩ := addAtts_eq
             (updateFinality
               { (tr.store y i) with
                 blocks := Function.update (tr.store y i).blocks X.root (some X),
-                σ := Function.update (tr.store y i).σ X.root σ' } σ') X.fgPayload
+                σ := Function.update (tr.store y i).σ X.root σ', kept := k, keptσ := kσ } σ') X.fgPayload
           have hb := (updateFinality_spec
             { (tr.store y i) with
               blocks := Function.update (tr.store y i).blocks X.root (some X),
-              σ := Function.update (tr.store y i).σ X.root σ' } σ').1
+              σ := Function.update (tr.store y i).σ X.root σ', kept := k, keptσ := kσ } σ').1
           have ht : (tr.post i).1.tree = insert X (tr.store y i).tree := by
             rw [hout, he]
             ext Z
@@ -143,7 +143,8 @@ theorem tree_accepted {law : OnBlockLaw P ACP} (hr : FGLocalRunWith law acp₀ H
           rw [ht] at hB
           rcases hB with rfl | hB
           exacts [Or.inr ⟨i, Nat.lt_succ_self i, hnode.1, hℓ⟩, old hB]
-        · rw [he] at hB
+        · obtain ⟨_, _, he⟩ := law.refuse_shape _ _ _ hrf
+          rw [he] at hB
           exact old hB
       | attestation a =>
         rw [hs] at hB
@@ -177,19 +178,26 @@ private theorem σ_of_unheld {st : Store P ACP} (h : st.Reachable acp₀) {r : N
   induction h with
   | refl => exact fun _ => rfl
   | @tail st _ _ hs ih =>
-    rcases hs with ⟨B, hB⟩ | ⟨a, rfl⟩
+    rcases hs with ⟨B, hB⟩ | ⟨B, -, hB⟩ | ⟨a, rfl⟩
     · obtain ⟨pr, σ', -, -, -, -, -, rfl⟩ := onBlock_eq_some hB
       obtain ⟨atts, he⟩ := addAtts_eq (updateFinality { st with
         blocks := Function.update st.blocks B.root (some B),
-        σ := Function.update st.σ B.root σ' } σ') B.fgPayload
+        σ := Function.update st.σ B.root σ',
+        kept := Function.update st.kept B.root (some B),
+        keptσ := Function.update st.keptσ B.root σ' } σ') B.fgPayload
       obtain ⟨hb, hσ, -⟩ := updateFinality_spec { st with
         blocks := Function.update st.blocks B.root (some B),
-        σ := Function.update st.σ B.root σ' } σ'
+        σ := Function.update st.σ B.root σ',
+        kept := Function.update st.kept B.root (some B),
+        keptσ := Function.update st.keptσ B.root σ' } σ'
       intro hn
       rw [he] at hn ⊢
       simp only [hb, hσ, Function.update_apply] at hn ⊢
       split_ifs at hn ⊢
       exact ih hn
+    · obtain ⟨hb, -, -, -, -, -, hσ⟩ := keep_fields hB
+      rw [hb, hσ]
+      exact ih
     · obtain ⟨atts, he⟩ := st.onAttestation_eq a
       rw [he]
       exact ih

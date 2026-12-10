@@ -43,10 +43,10 @@ ancestry inside the raw store has a reflexive case. -/
 theorem proposalAttestations_subset_erase {P : Goldilocks.Params} {st : Store P (Header P.n)}
     {D : NodeBlock P (Header P.n)} (hD : D ∈ st.tree)
     (hinj : ∀ X ∈ st.tree, ∀ Y ∈ st.tree, X.root = Y.root → X = Y) :
-    ∀ a ∈ st.proposalAttestations D, a ∈ st.proposalAttestations (eraseBlock D) := by
+    ∀ a ∈ st.witnessedProposalAttestations D, a ∈ st.witnessedProposalAttestations (eraseBlock D) := by
   classical
   intro a ha
-  unfold Store.proposalAttestations at ha ⊢
+  unfold Store.witnessedProposalAttestations at ha ⊢
   simp only [List.mem_filter, decide_eq_true_eq] at ha ⊢
   refine ⟨ha.1, ha.2.1, ?_⟩
   rintro ⟨X, hX, hXD, hrow⟩
@@ -92,7 +92,7 @@ theorem own_accept_parent_inputs {ep : EpbsParams} {V : Type} [Fintype V] [Decid
     (hc : e.cut = .fg (.block B true)) :
     let pre := fgBeforeCall r y i p
     ∃ D ∈ pre.toFrame.tree, B.parent = some D.root ∧
-      (∀ a ∈ pre.proposalAttestations D, a ∈ B.fgPayload) ∧
+      (∀ a ∈ pre.witnessedProposalAttestations D, a ∈ B.fgPayload) ∧
       ∀ pay, B.acPayload.parentPayload = some pay →
         ReadyPayload D e.acPre.holds e.acPre.sampled id ∧ pay = D.acPayload.bid.digest := by
   intro pre
@@ -134,7 +134,7 @@ theorem own_accept_parent_inputs {ep : EpbsParams} {V : Type} [Fintype V] [Decid
     rw [hpar, FGProjection.Calls.parentRoot_parentRef, ← hd]
     rfl
   · intro a ha
-    change a ∈ pre.proposalAttestations D at ha
+    change a ∈ pre.witnessedProposalAttestations D at ha
     rw [hstore] at ha
     rw [hB]
     change a ∈ it.atts
@@ -809,7 +809,7 @@ def SignedProposalCut {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
       let proposalStore := fgBeforeCall r y i q
       let pre := fgBeforeCall r y i p
       proposalStore = pre ∧ ℓ.frame = proposalStore.toFrame ∧ D ∈ pre.tree ∧
-      B.fgView.atts = pre.proposalAttestations d.head ∧
+      B.fgView.atts = pre.witnessedProposalAttestations d.head ∧
       pre.onBlock B = some (fgBeforeCall r y i (p+1))
 
 /-- At the signed proposal's own acceptance cut, the payload covers every row
@@ -821,7 +821,7 @@ theorem SignedProposalCut.accepted_parent_rows {ep : EpbsParams} {V : Type} [Fin
     ∃ p e o D, (eventLog r y i)[p]? = some e ∧
       e.origin = .own (some (.propose B.slot)) o true ∧ e.cut = .fg (.block B true) ∧
       B.parent = some D.root ∧ D ∈ (fgBeforeCall r y i p).tree ∧
-      ∀ a ∈ (fgBeforeCall r y i p).proposalAttestations D, a ∈ B.fgPayload := by
+      ∀ a ∈ (fgBeforeCall r y i p).witnessedProposalAttestations D, a ∈ B.fgPayload := by
   obtain ⟨_, p, _, _, e, _, hp, _, _, _, _, d, _, _, o, _, _, ho, hc, D, _, hd, hpar,
     _, _, hD, hatts, _⟩ := h
   refine ⟨p, e, o, D, hp, ho, hc, hpar, hD, fun a ha => ?_⟩
@@ -846,7 +846,7 @@ theorem actLog_propose_item {ep : EpbsParams} {p : Model.Public}
       ℓ.frame = L.node.fg.toFrame ∧
       ((epbsAC (params L)).proposal e.acPre ℓ.frame L.time).2 = some (d, h) ∧
       parentRoot ep.genesisRoot it.parent = d.head.root ∧
-      it.atts = L.node.fg.proposalAttestations d.head ∧
+      it.atts = L.node.fg.witnessedProposalAttestations d.head ∧
       (CallLog.actLog L (.propose s)).1.1.node.fg = L.node.fg := by
   have hr : (Goldilocks.Node.acProposal L.node L.time).2.2 =
       ((epbsAC (params L)).proposal L.node.ac L.node.fg.toFrame L.time).2 := rfl

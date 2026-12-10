@@ -45,7 +45,7 @@ theorem record_step_of_cutLaw {law : OnBlockLaw P A.Payload} (y : Fin P.n) (i : 
     | ac ℓ => exact Or.inl (by rw [hsucc]; exact hlaw.2.2.2)
     | fg ℓ =>
       rcases ℓ with ⟨B, _ | _⟩ | a' | ⟨C, _ | a'⟩
-      · exact Or.inl (by rw [hsucc, hlaw.2])
+      · exact Or.inl (by rw [hsucc, hlaw.2.2])
       · exact Or.inl (by rw [hsucc]; exact hlaw.2.2.2)
       · exact Or.inl (by rw [hsucc]; exact hlaw.2.2)
       · exact Or.inl (by rw [hsucc, hlaw.2])

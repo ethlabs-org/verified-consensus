@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
 import ConsensusLean.Lemmas.Model.Candidates
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
@@ -103,7 +104,9 @@ theorem onBlock_keyed_F {st st' : Store P ACP} {B : NodeBlock P ACP}
     obtain ⟨hF₁, hb₁⟩ := addAtts_F_blocks (Store.updateFinality _ σ') B.fgPayload
     obtain ⟨hb₂, hF₂⟩ := updateFinality_F_blocks
       { st with blocks := Function.update st.blocks B.root (some B),
-                σ := Function.update st.σ B.root σ' } σ'
+                σ := Function.update st.σ B.root σ',
+                kept := Function.update st.kept B.root (some B),
+                keptσ := Function.update st.keptσ B.root σ' } σ'
     rcases hF₂ with e | e
     · exact Or.inl (hF₁.trans e)
     · exact Or.inr ⟨_, by rw [hb₁, hb₂, hF₁]; exact e⟩
@@ -200,7 +203,7 @@ private theorem node_onBlock_blocks (self : Fin p.n)
   split
   · exact Or.inl rfl
   split
-  · exact Or.inl rfl
+  · exact Or.inl (Store.keep_getD_fields _ B).1
   · rename_i fg hf
     exact Or.inr (store_onBlock_blocks hf)
 

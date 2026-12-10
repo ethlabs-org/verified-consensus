@@ -154,7 +154,7 @@ private theorem selected_record_step
     | ac ell => exact Or.inl (by rw [hsucc]; exact hlaw.2.2.2)
     | fg ell =>
       rcases ell with ⟨B, _ | _⟩ | a' | ⟨C, _ | a'⟩
-      · exact Or.inl (by rw [hsucc, hlaw.2])
+      · exact Or.inl (by rw [hsucc, hlaw.2.2])
       · exact Or.inl (by rw [hsucc]; exact hlaw.2.2.2)
       · exact Or.inl (by rw [hsucc]; exact hlaw.2.2)
       · exact Or.inl (by rw [hsucc, hlaw.2])

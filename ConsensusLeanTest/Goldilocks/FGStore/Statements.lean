@@ -18,7 +18,11 @@ On `Spec/FG/Store`, labelled by kind (CONTRIBUTING "Statements"):
 * (a) `relay_localRun`: an n = 2 FG trace with labelled cuts is an `FGLocalRun`, so the laws are
   exercised: validator `0` accepts its own proposal, signs in `attest` and processes its own
   attestation; validator `1` accepts the relayed proposal; the copy relayed back to validator `0`
-  is refused as a duplicate (an FG cut after the own acceptance at the same time). -/
+  is refused as a duplicate (an FG cut after the own acceptance at the same time).
+
+Gate assumption (witnessed timeout): no block here carries a timeout row at its parent state's
+height, so `Store.gated` names no root and the gate of `fg_on_block` passes trivially; the stores
+written out keep `K` equal to `Σ.T`. -/
 
 namespace Consensus.Goldilocks.Store.Test
 
@@ -64,8 +68,12 @@ theorem accepts_b₁ :
     have hneg : ¬ (((Store.init (P := P₁) ()).blocks 1).isSome = true ∨
         ((Store.init (P := P₁) ()).blocks 0).isNone = true ∨
         ¬ Goldilocks.Anc (insert b₁ (Store.init (P := P₁) ()).tree)
-          (Store.init (P := P₁) ()).F b₁) := by
-      simp [Store.init, P₁]; exact hanc
+          (Store.init (P := P₁) ()).F b₁ ∨
+        ((Store.init (P := P₁) ()).kept 1).isSome = true ∨
+        ((Store.init (P := P₁) ()).kept 0).isNone = true ∨
+        ∃ w ∈ gated ((Store.init (P := P₁) ()).σ 0) b₁.fgView,
+          ((Store.init (P := P₁) ()).kept w).isNone = true) := by
+      simp [Store.init, P₁, gated, b₁, Block.fgView]; exact hanc
     simp only [b₁] at hneg
     simp only [hneg, ↓reduceIte]
     simp only [b₁] at hσ'
@@ -153,7 +161,9 @@ def σB₂ : FG.ChainState P₂.fg.n := { FG.ChainState.init P₂.fg with s := 1
 def stB₂ : Store P₂ Unit :=
   { Store.init () with
     blocks := Function.update (Store.init (P := P₂) ()).blocks 1 (some B₂)
-    σ := Function.update (Store.init (P := P₂) ()).σ 1 σB₂ }
+    σ := Function.update (Store.init (P := P₂) ()).σ 1 σB₂
+    kept := Function.update (Store.init (P := P₂) ()).kept 1 (some B₂)
+    keptσ := Function.update (Store.init (P := P₂) ()).keptσ 1 σB₂ }
 
 /-- Validator `0`'s attestation with source `B₂`: the target vote for genesis at height `1`, no
 finality pair. -/
@@ -177,11 +187,18 @@ theorem onBlock_init_B₂ : (Store.init (P := P₂) ()).onBlock B₂ = some stB�
   have hneg : ¬ (((Store.init (P := P₂) ()).blocks B₂.root).isSome = true ∨
       ((Store.init (P := P₂) ()).blocks 0).isNone = true ∨
       ¬ Goldilocks.Anc (insert B₂ (Store.init (P := P₂) ()).tree)
-        (Store.init (P := P₂) ()).F B₂) := by
-    rintro (h | h | h)
+        (Store.init (P := P₂) ()).F B₂ ∨
+      ((Store.init (P := P₂) ()).kept B₂.root).isSome = true ∨
+      ((Store.init (P := P₂) ()).kept 0).isNone = true ∨
+      ∃ w ∈ gated ((Store.init (P := P₂) ()).σ 0) B₂.fgView,
+        ((Store.init (P := P₂) ()).kept w).isNone = true) := by
+    rintro (h | h | h | h | h | ⟨w, hw, -⟩)
     · simp [Store.init, B₂, P₂] at h
     · simp [Store.init, P₂] at h
     · exact h hanc
+    · simp [Store.init, B₂, P₂] at h
+    · simp [Store.init, P₂] at h
+    · simp [gated, B₂, Block.fgView] at hw
   unfold onBlock
   split
   · next h => cases h
@@ -218,6 +235,14 @@ theorem onBlock_stBa₂_B₂ : stBa₂.onBlock B₂ = none := by
   split
   · rfl
   · simp only [hheld, true_or, ↓reduceIte]
+
+/-- `stBa₂` refuses `B₂` for `K` too: its root is kept. -/
+theorem keep_stBa₂_B₂ : (stBa₂.keep B₂).getD stBa₂ = stBa₂ := by
+  have hkept : (stBa₂.kept B₂.root).isSome = true := rfl
+  unfold keep
+  split
+  · rfl
+  · simp only [hkept, true_or, ↓reduceIte, Option.getD_none]
 
 /-- The n = 2 trace at time `1`: validator `0` accepts its own proposal `B₂` (cut `0`), attests
 with source `B₂` and signs `a₂` (cut `1`), processes `a₂` (cut `2`); validator `1` accepts the
@@ -296,7 +321,7 @@ theorem relay_localRun :
       exact Or.inl ⟨rfl, onBlock_init_B₂, rfl⟩
     · change FGLabel.StepWith (OnBlockLaw.stock P₂ Unit) v₀ (tr₂.state v₀ 4) _ (stBa₂, Λ₂)
       rw [h4]
-      exact Or.inr ⟨rfl, onBlock_stBa₂_B₂, rfl⟩
+      exact Or.inr ⟨rfl, onBlock_stBa₂_B₂, keep_stBa₂_B₂.symm, rfl⟩
   tree_subset y _ i := by
     intro B hB
     change (tr₂.store y i).blocks B.root = some B at hB

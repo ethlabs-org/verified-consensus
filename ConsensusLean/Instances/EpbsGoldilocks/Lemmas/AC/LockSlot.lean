@@ -311,7 +311,11 @@ theorem lockSlot_onBlock {c : Nat} {nd : Goldilocks.NodeState (epbsAC sp)} (hn :
   · exact h
   rename_i hfut
   split
-  · exact h
+  · change LockSlot c {nd with fg := (nd.fg.keep B).getD nd.fg}
+    rw [lockSlot_iff] at h ⊢
+    have hT : ((nd.fg.keep B).getD nd.fg).tree = nd.fg.tree := Goldilocks.Store.keep_getD_tree _ _
+    rw [hT]
+    exact h
   · rename_i fg' hfg
     obtain ⟨hr, -, -, -⟩ := nodeChain_iff.mp hn
     have hT' : fg'.tree = insert B nd.fg.tree := (Store.tree_grows _ _ _ nd.fg hr).1 B fg' hfg

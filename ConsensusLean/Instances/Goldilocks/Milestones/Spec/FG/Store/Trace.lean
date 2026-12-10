@@ -44,11 +44,13 @@ variable {P : Params} {ACP : Type}
 abbrev FGState (P : Params) (ACP : Type) := Store P ACP × FG.Record
 
 /-- The block arm of an FG execution. The transition relation may retain hidden
-fork-local state; the admission, cache and pool writes are shared by all instances. -/
+fork-local state; the admission, cache and pool writes are shared by all instances. A block call
+that does not accept may write only the dependency store `K` (`kept`, `keptσ`); an acceptance
+may write `K` too, and which `K` writes an instance makes is its own. -/
 structure OnBlockLaw (P : Params) (ACP : Type) where
   transition : Store P ACP → Nat → NodeBlock P ACP → FG.ChainState P.n → Prop
   accept : Store P ACP → NodeBlock P ACP → Store P ACP → Prop
-  refuse : Store P ACP → NodeBlock P ACP → Prop
+  refuse : Store P ACP → NodeBlock P ACP → Store P ACP → Prop
   /-- Same-time FG cuts permitted before a validator's own attestation. -/
   preAttest : Fin P.n → Time → FGLabel P ACP → Prop
   /-- The store invariant retained by the selected block law. -/
@@ -59,25 +61,37 @@ structure OnBlockLaw (P : Params) (ACP : Type) where
   accept_reachable : ∀ a st B st', reachable a st → accept st B st' → reachable a st'
   /-- Pool admission preserves the selected store invariant. -/
   attestation_reachable : ∀ a st att, reachable a st → reachable a (st.onAttestation att)
+  /-- A block call that does not accept preserves the selected store invariant. -/
+  refuse_reachable : ∀ a st B st', reachable a st → refuse st B st' → reachable a st'
   accept_shape : ∀ st B st', accept st B st' →
-    ∃ pr σ', B.parent = some pr ∧ st.blocks B.root = none ∧ (st.blocks pr).isSome ∧
+    ∃ pr σ' kept keptσ, B.parent = some pr ∧ st.blocks B.root = none ∧ (st.blocks pr).isSome ∧
       Goldilocks.Anc (insert B st.tree) st.F B ∧ transition st pr B σ' ∧
       st' = (Store.updateFinality
         { st with blocks := Function.update st.blocks B.root (some B),
-                  σ := Function.update st.σ B.root σ' } σ').addAtts B.fgPayload
+                  σ := Function.update st.σ B.root σ',
+                  kept := kept, keptσ := keptσ } σ').addAtts B.fgPayload
+  /-- A block call that does not accept changes only `K`. -/
+  refuse_shape : ∀ st B st', refuse st B st' →
+    ∃ kept keptσ, st' = { st with kept := kept, keptσ := keptσ }
 
 open Classical in
-/-- The stock instance keeps the exact handler acceptance and refusal predicates. -/
+/-- The stock instance keeps the exact handler acceptance and refusal predicates: a block that
+`onBlock` refuses is admitted to `K` when `keep` admits it. -/
 noncomputable abbrev OnBlockLaw.stock (P : Params) (ACP : Type) : OnBlockLaw P ACP where
   transition st pr B σ' := P.fg.stateTransition (st.σ pr) B.fgView = some σ'
   accept st B st' := st.onBlock B = some st'
-  refuse st B := st.onBlock B = none
+  refuse st B st' := st.onBlock B = none ∧ st' = (st.keep B).getD st
   preAttest y t ℓ :=
     ∃ B acc, ℓ = .block B acc ∧ B.proposer = y ∧ P.slotTime B.slot = t
   reachable := Store.Reachable
   initial _ := .refl
   accept_reachable _ _ B _ hr hb := hr.tail (Or.inl ⟨B, hb⟩)
-  attestation_reachable _ _ att hr := hr.tail (Or.inr ⟨att, rfl⟩)
+  attestation_reachable _ _ att hr := hr.tail (Or.inr (Or.inr ⟨att, rfl⟩))
+  refuse_reachable _ st B _ hr h := by
+    obtain ⟨hn, rfl⟩ := h
+    cases hk : st.keep B with
+    | none => exact hr
+    | some st' => exact hr.tail (Or.inr (Or.inl ⟨B, hn, hk⟩))
   accept_shape st B st' h := by
     unfold Store.onBlock at h
     split at h
@@ -89,18 +103,32 @@ noncomputable abbrev OnBlockLaw.stock (P : Params) (ACP : Type) : OnBlockLaw P A
     rename_i σ' ht
     simp only [not_or, not_not, Bool.not_eq_true, Option.isSome_eq_false_iff,
       Option.isNone_iff_eq_none] at hc
-    exact ⟨pr, σ', hp, hc.1, Option.isSome_iff_ne_none.2 hc.2.1, hc.2.2, ht,
+    exact ⟨pr, σ', _, _, hp, hc.1, Option.isSome_iff_ne_none.2 hc.2.1, hc.2.2.1, ht,
       (Option.some.inj h).symm⟩
+  refuse_shape st B st' h := by
+    obtain ⟨-, rfl⟩ := h
+    cases hk : st.keep B with
+    | none => exact ⟨st.kept, st.keptσ, rfl⟩
+    | some st' =>
+      unfold Store.keep at hk
+      split at hk
+      · cases hk
+      split_ifs at hk
+      split at hk
+      · cases hk
+      cases hk
+      exact ⟨_, _, rfl⟩
 
 /-- The execution law of an FG call of validator `v`: the post-state of the call `ℓ` from `s`.
-`fg_on_block` writes only when it accepts; `fg_on_attestation` writes only the pool;
+`fg_on_block` writes `Σ.T` only when it accepts `B` into it; otherwise it writes only `K` (a
+`K` admission) or nothing; `fg_on_attestation` writes only the pool;
 `fg_attest` writes only the record and reports what it signed (the node then processes its own
 attestation at once, a separate `fg_on_attestation` cut). -/
 abbrev FGLabel.StepWith (law : OnBlockLaw P ACP) (v : Fin P.n) (s : FGState P ACP) :
     FGLabel P ACP → FGState P ACP → Prop
   | .block B accepted, s' =>
       (accepted = true ∧ law.accept s.1 B s'.1 ∧ s'.2 = s.2) ∨
-      (accepted = false ∧ law.refuse s.1 B ∧ s' = s)
+      (accepted = false ∧ law.refuse s.1 B s'.1 ∧ s'.2 = s.2)
   | .attestation a, s' => s' = (s.1.onAttestation a, s.2)
   | .attest src signed, s' =>
       s'.1 = s.1 ∧
@@ -113,7 +141,7 @@ noncomputable abbrev FGLabel.Step (v : Fin P.n) (s : FGState P ACP) :
     FGLabel P ACP → FGState P ACP → Prop
   | .block B accepted, s' =>
       (accepted = true ∧ s.1.onBlock B = some s'.1 ∧ s'.2 = s.2) ∨
-      (accepted = false ∧ s.1.onBlock B = none ∧ s' = s)
+      (accepted = false ∧ (s.1.onBlock B = none ∧ s'.1 = (s.1.keep B).getD s.1) ∧ s'.2 = s.2)
   | .attestation a, s' => s' = (s.1.onAttestation a, s.2)
   | .attest src signed, s' =>
       s'.1 = s.1 ∧

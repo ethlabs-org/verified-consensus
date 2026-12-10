@@ -65,12 +65,17 @@ simulated by a `GoldilocksRun` (claims C0.4 kept) and bind the evidence (G1.5). 
   Fresh vote insertions instead queue `.voteForward` envelopes, signed by the admitting node
   and stamped with its admission time. The envelope carries the canonical vote, which recursive
   delivery visits again. Restart stamping does not create vote envelopes.
-  Separately, successful block acceptance cuts queue fresh signed `.forward` wrappers, including
-  own proposals. The durable node-root map supplies exact same-origin parent wrappers. A selected
-  `pollBatch` emits its ordinary body, block wrappers in acceptance order, then vote envelopes;
-  `releaseAll` checks each against actual prefix holdings. Duplicate/refused calls neither mint
-  wrappers nor relay the block. Unsigned compatibility relay is retained, but certifies no
-  acceptance timestamp.
+  Separately, block cuts that newly write the block into the dependency store `K` (accepted into
+  `Σ.T`, or kept only, whatever `Σ.F`) queue fresh signed `.forward` wrappers, including own
+  proposals, and a block is relayed when it newly enters `K`. A wrapper nests its parent's
+  wrapper only: under today's attestation validity every gated witness is a `K`-ancestor of the
+  parent, so the parent chain covers it (a rule that lets a timeout name another block must add
+  witness children). The durable node-root map supplies exact same-origin parent wrappers.
+  A selected `pollBatch` emits its ordinary body, block wrappers in admission order, then vote
+  envelopes; `releaseAll` checks each against actual prefix holdings. A block call that admits
+  nothing new to `K` neither mints a wrapper nor relays the block; a `K`-only block is relayed as
+  a block, but what it carries is not processed (its attestations do not enter the pool).
+  Unsigned compatibility relay is retained, but certifies no acceptance timestamp.
 * **Restart.** `durable` keeps the whole state and `restore` applies `ac_restart`: as in the
   spec (composition.tex §"State"), `Σ` and `Λ` are kept and `𝒜` is replaced by
   `ac_restart(𝒜, Φ, t)`, which keeps only the locks and the latest confirmation. The queued
@@ -575,6 +580,39 @@ def apply (st : State sp (binding := binding))
     forwards := publications.forwards
     voteForwards := st.voteForwards ++ admitted.filterMap fun v => (objOf v).map (st.now, v, ·) }
 
+/-- `apply` of the witnessed timeout: record handler state and emissions, then queue a forwarding
+wrapper for each block the call newly admits to the dependency store `K` (accepted into `Σ.T` or
+kept only) and fresh vote insertions, as `apply` does. -/
+def witnessedApply (st : State sp (binding := binding))
+    (origin : Option (Wire sp.n (binding := binding)))
+    (r : NodeState (goldilocksNode sp) × List (Cut (goldilocksNode sp))) :
+    State sp (binding := binding) :=
+  let publications := r.2.foldl (fun s c => match c with
+    | .fg (.block B _) =>
+        if (st.node.fg.kept B.root).isNone ∧ (r.1.fg.kept B.root).isSome then queueAccepted s B
+        else s
+    | _ => s) st
+  let candidates := r.2.flatMap fun
+    | .fg _ => []
+    | .ac ℓ =>
+        (match ℓ.call with
+          | .message v => [v]
+          | _ => []) ++ ℓ.emits.map (·.msg)
+  let own := r.2.flatMap fun
+    | .fg _ => []
+    | .ac ℓ => ℓ.emits.map (·.msg)
+  let objOf : Vote sp.n → Option (Wire sp.n (binding := binding)) := fun v =>
+    if v ∈ own then (ownToken (binding := binding) st.voteIO v).map (voteObj (binding := binding) v)
+    else origin
+  let admitted := candidates.dedup.filter fun v =>
+    v ∉ st.node.ac.pool v.slot ∧ v ∈ r.1.ac.pool v.slot
+  { st with
+    node := r.1
+    outbox := st.outbox ++ emitted (binding := binding) st.voteIO r.2
+    wrappers := publications.wrappers
+    forwards := publications.forwards
+    voteForwards := st.voteForwards ++ admitted.filterMap fun v => (objOf v).map (st.now, v, ·) }
+
 variable (sp) in
 /-- The vote a received object is the canonical object of (`voteObj`), when the node's verifier
 accepts its evidence: the presented signed vote (`presented`), checked by `io.check`. A vote that
@@ -617,7 +655,7 @@ noncomputable def nodeAdapter (sp : ACParams)
   setNode st node := { st with node }
   setDue st fgDue := { st with fgDue }
   wake st self now := { st with self, now }
-  applyCuts := apply
+  applyCuts := witnessedApply
   relayIf := relayIf
   attest st node a :=
     if release st.self st.now then
@@ -1049,16 +1087,17 @@ theorem canonEvent_eq (io : VoteAuth sp.n binding) (hs : List (Header Info × Na
   cases decodeBlock sp hs o <;> cases decodeVoteObj sp io o <;> cases decodeAttObj sp o <;> rfl
 
 open Classical in
-/-- Dispatch a decoded receipt, relaying newly accepted blocks and attestations. -/
+/-- Dispatch a decoded receipt, relaying blocks newly admitted to `K` and attestations. -/
 theorem processOne_eq (io : VoteAuth sp.n binding) (hs : List (Header Info × Nat))
     (st : State sp binding) (o : Wire sp.n binding) :
     processOne io hs st o = (match canonEvent sp io hs o with
     | some (.block B) =>
       let r := Node.onBlock st.self st.node st.now B
-      relayIf (apply st none r)
-        (st.node.fg.blocks B.root ≠ some B ∧ r.1.fg.blocks B.root = some B) o
-    | some (.message v) => apply st (some o) (Node.onMessage st.self st.node st.now v)
-    | some (.attestation a) => relayIf (apply st none (Node.onAttestation st.node a)) True o
+      relayIf (witnessedApply st none r)
+        (st.node.fg.kept B.root ≠ some B ∧ r.1.fg.kept B.root = some B) o
+    | some (.message v) => witnessedApply st (some o) (Node.onMessage st.self st.node st.now v)
+    | some (.attestation a) =>
+      relayIf (witnessedApply st none (Node.onAttestation st.node a)) True o
     | _ => st) := by
   unfold processOne NodeAsChainShape.processOne
   have h : NodeAsChainShape.canonEvent (wireCodec sp binding io) hs o =
@@ -1120,7 +1159,7 @@ theorem recordOwn_eq (st : State sp binding) (o : Wire sp.n binding)
     | .mk (.signed k (.proposer _)) (.item h) _ =>
       match decodeInfo sp.n h.info, rootOf hs h with
       | some (atts, p), some d =>
-        apply st none (Node.onBlock st.self st.node st.now (blockOf sp d h k atts p))
+        witnessedApply st none (Node.onBlock st.self st.node st.now (blockOf sp d h k atts p))
       | _, _ => st
     | _ => st) := by
   obtain ⟨a, m, cs⟩ := o
@@ -1143,7 +1182,7 @@ theorem nodeTick_eq (st : State sp binding)
     (sign : Fin sp.n → Time → Bool := fun _ _ => true) : nodeTick st sign =
     if sp.toParams.IsPublic st.now then
       let r := Node.acCall st.self st.node st.now .tick
-      { apply st none (r.1, [r.2]) with fgDue := sign st.self st.now }
+      { witnessedApply st none (r.1, [r.2]) with fgDue := sign st.self st.now }
     else st := by rfl
 
 /-- A proposal updates node state and, if present, encodes the head and payloads. -/
@@ -1153,7 +1192,7 @@ theorem propose_eq (st : State sp binding) (s : Slot) : propose st s =
      match r.2.2 with
      | none => (st', none)
      | some (d, p) =>
-       let atts := r.1.fg.proposalAttestations d.head
+       let atts := r.1.fg.witnessedProposalAttestations d.head
        (st', some (parentRef sp.genesisRoot (some d.head.root), encodeInfo atts p,
          payloadObjs atts p))) := by
   unfold propose NodeAsChainShape.propose
@@ -1208,7 +1247,7 @@ theorem chainTo_succ_eq (blocks : Nat → Option (Blk sp)) (fuel : Nat) (B : Blk
 /-- Restart through the node handler, installing the key and time and clearing the FG duty flag. -/
 theorem restore_eq (k : Fin sp.n) (d : State sp binding) (t : Time) : restore k d t =
     (let r := Node.restart k d.node t
-     { apply { d with self := k, now := t } none r with fgDue := false }) := by rfl
+     { witnessedApply { d with self := k, now := t } none r with fgDue := false }) := by rfl
 
 end Consensus.Goldilocks.AsChainShape
 

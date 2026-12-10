@@ -18,7 +18,11 @@ On `Statements/FGStore/Service`, labelled by kind (CONTRIBUTING "Statements"):
 * (a) `trS_previousHeightNotJustifiedEntry_first`: on that trace the first conclusion of G1.7 holds
   with `X = Bs` (a sanity check of the reading).
 * (r) `trE_not_goodWindow`: the same run with a proposal `Be` that omits the pooled row is an
-  `FGLocalRun` (`trE_localRun`) but serves no good window (the inclusion rule P5). -/
+  `FGLocalRun` (`trE_localRun`) but serves no good window (the inclusion rule P5).
+
+Gate assumption (witnessed timeout): no block here carries a timeout row at its parent state's
+height, so `Store.gated` names no root and the gate of `fg_on_block` passes trivially; the stores
+written out keep `K` equal to `Σ.T`. -/
 
 namespace Consensus.Goldilocks.Store.Test
 
@@ -83,7 +87,9 @@ theorem stateTransition_Bs : P₁.fg.stateTransition (stA.σ 0) Bs.fgView = some
 def stBs₀ : Store P₁ Unit :=
   { stA with
     blocks := Function.update stA.blocks 1 (some Bs)
-    σ := Function.update stA.σ 1 σBs }
+    σ := Function.update stA.σ 1 σBs
+    kept := Function.update stA.kept 1 (some Bs)
+    keptσ := Function.update stA.keptσ 1 σBs }
 
 /-- The FG state after accepting `Bs` on `stA`: `Bs` and `σBs` added, `h_max = 2`, and the
 justification cache at genesis with height `1`; `F` stays at genesis. -/
@@ -113,11 +119,16 @@ theorem onBlock_stA_Bs : stA.onBlock Bs = some stBs := by
   have hanc : Goldilocks.Anc (insert Bs stA.tree) stA.F Bs :=
     Relation.ReflTransGen.single ⟨Or.inr g₁_mem_stA, Or.inl rfl, rfl⟩
   have hneg : ¬ ((stA.blocks Bs.root).isSome = true ∨ (stA.blocks 0).isNone = true ∨
-      ¬ Goldilocks.Anc (insert Bs stA.tree) stA.F Bs) := by
-    rintro (h | h | h)
+      ¬ Goldilocks.Anc (insert Bs stA.tree) stA.F Bs ∨ (stA.kept Bs.root).isSome = true ∨
+      (stA.kept 0).isNone = true ∨
+      ∃ w ∈ gated (stA.σ 0) Bs.fgView, (stA.kept w).isNone = true) := by
+    rintro (h | h | h | h | h | ⟨w, hw, -⟩)
     · simp [stA, Store.init, Bs, P₁] at h
     · simp [stA, Store.init, P₁] at h
     · exact h hanc
+    · simp [stA, Store.init, Bs, P₁] at h
+    · simp [stA, Store.init, P₁] at h
+    · simp [gated, Bs, Block.fgView, a₀] at hw
   unfold onBlock
   split
   · next h => cases h
@@ -329,7 +340,9 @@ theorem stateTransition_Be : P₁.fg.stateTransition (stA.σ 0) Be.fgView = some
 def stBe : Store P₁ Unit :=
   { stA with
     blocks := Function.update stA.blocks 1 (some Be)
-    σ := Function.update stA.σ 1 σBe }
+    σ := Function.update stA.σ 1 σBe
+    kept := Function.update stA.kept 1 (some Be)
+    keptσ := Function.update stA.keptσ 1 σBe }
 
 open Classical in
 /-- The finality update of `Be` on `stBe` changes nothing. -/
@@ -354,11 +367,16 @@ theorem onBlock_stA_Be : stA.onBlock Be = some stBe := by
   have hanc : Goldilocks.Anc (insert Be stA.tree) stA.F Be :=
     Relation.ReflTransGen.single ⟨Or.inr g₁_mem_stA, Or.inl rfl, rfl⟩
   have hneg : ¬ ((stA.blocks Be.root).isSome = true ∨ (stA.blocks 0).isNone = true ∨
-      ¬ Goldilocks.Anc (insert Be stA.tree) stA.F Be) := by
-    rintro (h | h | h)
+      ¬ Goldilocks.Anc (insert Be stA.tree) stA.F Be ∨ (stA.kept Be.root).isSome = true ∨
+      (stA.kept 0).isNone = true ∨
+      ∃ w ∈ gated (stA.σ 0) Be.fgView, (stA.kept w).isNone = true) := by
+    rintro (h | h | h | h | h | ⟨w, hw, -⟩)
     · simp [stA, Store.init, Be, P₁] at h
     · simp [stA, Store.init, P₁] at h
     · exact h hanc
+    · simp [stA, Store.init, Be, P₁] at h
+    · simp [stA, Store.init, P₁] at h
+    · simp [gated, Be, Block.fgView] at hw
   unfold onBlock
   split
   · next h => cases h

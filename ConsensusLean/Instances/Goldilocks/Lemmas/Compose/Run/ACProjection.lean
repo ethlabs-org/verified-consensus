@@ -55,7 +55,11 @@ private theorem frame_flat (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin 
           | block B acc =>
             cases acc with
             | true => exact Or.inr ⟨b, rfl, hab, ⟨B, hc⟩, heq⟩
-            | false => exact Or.inl (hlaw.2 ▸ heq)
+            | false =>
+              left
+              change (tr.post b).fg.toFrame = _
+              rw [hlaw.2.1.2]
+              exact (Store.toFrame_keep_getD _ B).trans heq
           | attestation a =>
             left
             change (tr.post b).fg.toFrame = _

@@ -277,7 +277,7 @@ theorem floor_run_view_with {y : Fin sp.n} {i : Nat}
       | block C acc =>
         cases acc with
         | true => rw [hlaw.2.2.1]; exact hfl
-        | false => rw [hlaw.2]; exact hfl
+        | false => rw [hlaw.2.2]; exact hfl
       | attestation a => rw [hlaw.2.1]; exact hfl
       | attest C s =>
         cases s with

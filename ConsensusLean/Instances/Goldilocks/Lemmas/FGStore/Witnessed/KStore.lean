@@ -187,11 +187,10 @@ end FGParams
 
 end FG
 
-/-- The FG state with a dependency store: today's `Σ` and the store `K` of validated blocks by
-root. `Σ.σ` records the chain state of every block of `K` (`Σ.T ⊆ K`). -/
-structure KStore (P : Params) (ACP : Type) extends Store P ACP where
-  /-- `K` by root: the kept block with each root, if any. -/
-  kept : Nat → Option (NodeBlock P ACP)
+/-- The FG state with a dependency store, for a transition and a gate given as parameters: the
+FG state `Σ`, whose `kept` field is the store `K` of validated blocks by root. `Σ.σ` records the
+chain state of every block of `K` (`Σ.T ⊆ K`). -/
+structure KStore (P : Params) (ACP : Type) extends Store P ACP
 
 namespace KStore
 
@@ -206,8 +205,7 @@ theorem mem_keptSet {st : KStore P ACP} {B : NodeBlock P ACP} :
     B ∈ st.keptSet ↔ st.kept B.root = some B := Iff.rfl
 
 /-- The initial state: today's initial `Σ`, and `K` holding genesis alone. -/
-def init (acp₀ : ACP) : KStore P ACP :=
-  { Store.init acp₀ with kept := (Store.init acp₀).blocks }
+def init (acp₀ : ACP) : KStore P ACP := { Store.init acp₀ with }
 
 theorem init_toStore (acp₀ : ACP) : (init acp₀ : KStore P ACP).toStore = Store.init acp₀ := by rfl
 
@@ -311,7 +309,14 @@ theorem keep_transfer {src src' dst : KStore P ACP} {B : NodeBlock P ACP} {pr : 
 
 theorem acceptT_kept (st : KStore P ACP) (B : NodeBlock P ACP) : (acceptT st B).kept = st.kept := by
   unfold acceptT
-  split_ifs <;> rfl
+  split_ifs
+  · obtain ⟨atts, he⟩ := Store.addAtts_eq (Store.updateFinality
+      { st.toStore with blocks := Function.update st.blocks B.root (some B) } (st.σ B.root))
+      B.fgPayload
+    change (Store.addAtts _ _).kept = _
+    rw [he]
+    exact (Store.updateFinality_kept _ _).1
+  · rfl
 
 theorem acceptT_σ (st : KStore P ACP) (B : NodeBlock P ACP) : (acceptT st B).σ = st.σ := by
   unfold acceptT
@@ -403,7 +408,10 @@ theorem onAttestation_toStore (st : KStore P ACP) (a : FG.Att P.n) :
     (onAttestation st a).toStore = st.toStore.onAttestation a := by rfl
 
 theorem onAttestation_kept (st : KStore P ACP) (a : FG.Att P.n) :
-    (onAttestation st a).kept = st.kept := by rfl
+    (onAttestation st a).kept = st.kept := by
+  obtain ⟨atts, he⟩ := Store.onAttestation_eq st.toStore a
+  change (st.toStore.onAttestation a).kept = _
+  rw [he]
 
 end KStore
 

@@ -24,7 +24,11 @@ so the `1 ≤ r` premise is not implied by `δ_t` (at `δ_t ≥ 1` it would be).
   `Bs` leaves height `1` at slot `1`, but the bound is `0 + max 0 0 + 1 − 1 = 0`, one slot short
   (the statement's docstring: rows for an entry of slot `u` are signed from `t_u` on).
 * (a) `crossing_one_le_r`: the same instance with `r = 1` satisfies every premise, `crossing`
-  gives its conclusion (bound `1`), and its only witness is `Bs`, at slot `1`. -/
+  gives its conclusion (bound `1`), and its only witness is `Bs`, at slot `1`.
+
+Gate assumption (witnessed timeout): no block here carries a timeout row at its parent state's
+height, so `Store.gated` names no root and the gate of `fg_on_block` passes trivially; the stores
+written out keep `K` equal to `Σ.T`. -/
 
 namespace Consensus.Goldilocks.Store.Test.DeltaZero
 
@@ -97,7 +101,9 @@ theorem stateTransition_Bs : P₀.fg.stateTransition (stA.σ 0) Bs.fgView = some
 def stBs₀ : Store P₀ Unit :=
   { stA with
     blocks := Function.update stA.blocks 1 (some Bs)
-    σ := Function.update stA.σ 1 σBs }
+    σ := Function.update stA.σ 1 σBs
+    kept := Function.update stA.kept 1 (some Bs)
+    keptσ := Function.update stA.keptσ 1 σBs }
 
 /-- The FG state after accepting `Bs` on `stA`: `Bs` and `σBs` added, `h_max = 2`, and the
 justification cache at genesis with height `1`; `F` stays at genesis. -/
@@ -126,11 +132,16 @@ theorem onBlock_stA_Bs : stA.onBlock Bs = some stBs := by
   have hanc : Goldilocks.Anc (insert Bs stA.tree) stA.F Bs :=
     Relation.ReflTransGen.single ⟨Or.inr g₀_mem_stA, Or.inl rfl, rfl⟩
   have hneg : ¬ ((stA.blocks Bs.root).isSome = true ∨ (stA.blocks 0).isNone = true ∨
-      ¬ Goldilocks.Anc (insert Bs stA.tree) stA.F Bs) := by
-    rintro (h | h | h)
+      ¬ Goldilocks.Anc (insert Bs stA.tree) stA.F Bs ∨ (stA.kept Bs.root).isSome = true ∨
+      (stA.kept 0).isNone = true ∨
+      ∃ w ∈ gated (stA.σ 0) Bs.fgView, (stA.kept w).isNone = true) := by
+    rintro (h | h | h | h | h | ⟨w, hw, -⟩)
     · simp [stA, Store.init, Bs, P₀] at h
     · simp [stA, Store.init, P₀] at h
     · exact h hanc
+    · simp [stA, Store.init, Bs, P₀] at h
+    · simp [stA, Store.init, P₀] at h
+    · simp [gated, Bs, Block.fgView, a₀] at hw
   unfold onBlock
   split
   · next h => cases h

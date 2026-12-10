@@ -92,7 +92,7 @@ theorem ready_proposer_proposes {ini} (hrun : GoldilocksRun proposer dg H tr ini
       have h1 : (Node.tickStep proposer dg p (tr.state p j) (sp.ts s) x .acTick).2.length = 1 := rfl
       change 2 < (Node.onTick proposer dg p (tr.state p j) (sp.ts s) x fgDue).2.length
       rw [Healing.onTick_eq, Healing.proposal_cuts_some hP hr]
-      simp only [List.length_append, List.length_cons, Node.onBlock, Node.mkBlock, lt_irrefl,
+      simp only [List.length_append, List.length_cons, Node.onBlock, Node.witnessedMkBlock, lt_irrefl,
         ↓reduceIte]
       split <;> simp <;> omega
     obtain ⟨j₀, e, k, hg₀, hjk, hk⟩ := call_in_group hrun.toLocalRun hp hacc
@@ -105,7 +105,7 @@ theorem ready_proposer_proposes {ini} (hrun : GoldilocksRun proposer dg H tr ini
     subst hjk
     exact absurd (group_start hg hg₀ (by omega) (by omega)) (by omega)
   · rw [ht₂]
-    simp only [Node.mkBlock]
+    simp only [Node.witnessedMkBlock]
     rw [hslot, sp.slotTime_eq]
     rfl
 

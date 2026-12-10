@@ -70,7 +70,7 @@ noncomputable def itemOf (L : Loc) (s : Nat) : Wire.Item pub2.n :=
     let evidence := AC.proposalEvidence sp2 (eraseState L.node.ac)
       (eraseFrame (Node.frame L.node)) L.time
     ⟨Wire.parentRef ep2.genesisRoot d.head.root, s, L.node.ac.input,
-      L.node.fg.proposalAttestations d.head, {hd with paymentEvidence := evidence}⟩
+      L.node.fg.witnessedProposalAttestations d.head, {hd with paymentEvidence := evidence}⟩
   | none => ⟨none, 1, 0, [], ⟨none, ⟨1, k0, 0, 0⟩, ⟨∅, ∅⟩, []⟩⟩
 
 /-- Without a restart the node has joined, so it proposes. -/

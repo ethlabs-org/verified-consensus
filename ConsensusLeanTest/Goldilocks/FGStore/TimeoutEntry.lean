@@ -46,7 +46,11 @@ are those of `trJ`. Then (cut, time: label, effect):
   justifies `Bc` (`J = Bc`, `h_j = 4`) and enters height `5`; `F` stays genesis, `h_F = 1`.
 
 The good window of `Bc` is `a = 0`, `c_F = 1`, `k_F = 0`, served by `Bx` at cut `14` with the rows
-`{aC}`. -/
+`{aC}`.
+
+Gate assumption (witnessed timeout): no block here carries a timeout row at its parent state's
+height, so `Store.gated` names no root and the gate of `fg_on_block` passes trivially; the stores
+written out keep `K` equal to `Σ.T`. -/
 
 namespace Consensus.Goldilocks.Store.Test
 
@@ -80,7 +84,9 @@ changes nothing (`(1, genesis)` is lex-below the cache `(2, Bs)`). -/
 def stK : Store P₁ Unit :=
   { stBf with
     blocks := Function.update stBf.blocks 3 (some Bk)
-    σ := Function.update stBf.σ 3 σBk }
+    σ := Function.update stBf.σ 3 σBk
+    kept := Function.update stBf.kept 3 (some Bk)
+    keptσ := Function.update stBf.keptσ 3 σBk }
 
 /-- `stK` holds genesis, `Bs`, `Bf` and `Bk`. -/
 theorem mem_tree_stK {X : NodeBlock P₁ Unit} (h : X ∈ stK.tree) :
@@ -115,11 +121,16 @@ theorem onBlock_stBf_Bk : stBf.onBlock Bk = some stK := by
   have hanc : Goldilocks.Anc (insert Bk stBf.tree) stBf.F Bk :=
     Relation.ReflTransGen.single ⟨Or.inr rfl, Or.inl rfl, rfl⟩
   have hneg : ¬ ((stBf.blocks Bk.root).isSome = true ∨ (stBf.blocks 0).isNone = true ∨
-      ¬ Goldilocks.Anc (insert Bk stBf.tree) stBf.F Bk) := by
-    rintro (h | h | h)
+      ¬ Goldilocks.Anc (insert Bk stBf.tree) stBf.F Bk ∨ (stBf.kept Bk.root).isSome = true ∨
+      (stBf.kept 0).isNone = true ∨
+      ∃ w ∈ gated (stBf.σ 0) Bk.fgView, (stBf.kept w).isNone = true) := by
+    rintro (h | h | h | h | h | h)
     · exact absurd h (by decide)
     · exact absurd h (by decide)
     · exact h hanc
+    · exact absurd h (by decide)
+    · exact absurd h (by decide)
+    · exact absurd h (by decide)
   unfold onBlock
   split
   · next h => cases h
@@ -190,7 +201,9 @@ theorem stateTransition_Bc : P₁.fg.stateTransition (stKb.σ 2) Bc.fgView = som
 def stC₀ : Store P₁ Unit :=
   { stKb with
     blocks := Function.update stKb.blocks 4 (some Bc)
-    σ := Function.update stKb.σ 4 σBc }
+    σ := Function.update stKb.σ 4 σBc
+    kept := Function.update stKb.kept 4 (some Bc)
+    keptσ := Function.update stKb.keptσ 4 σBc }
 
 /-- The FG state after accepting `Bc` on `stKb`: `Bc` and `σBc` added, `h_max = 4`. -/
 def stC : Store P₁ Unit := { stC₀ with hmax := 4 }
@@ -234,11 +247,16 @@ theorem onBlock_stKb_Bc : stKb.onBlock Bc = some stC := by
   have hanc : Goldilocks.Anc (insert Bc stKb.tree) stKb.F Bc :=
     anc_g₁_Bc (Or.inr rfl) (Or.inr rfl) (Or.inr rfl) (Or.inl rfl)
   have hneg : ¬ ((stKb.blocks Bc.root).isSome = true ∨ (stKb.blocks 2).isNone = true ∨
-      ¬ Goldilocks.Anc (insert Bc stKb.tree) stKb.F Bc) := by
-    rintro (h | h | h)
+      ¬ Goldilocks.Anc (insert Bc stKb.tree) stKb.F Bc ∨ (stKb.kept Bc.root).isSome = true ∨
+      (stKb.kept 2).isNone = true ∨
+      ∃ w ∈ gated (stKb.σ 2) Bc.fgView, (stKb.kept w).isNone = true) := by
+    rintro (h | h | h | h | h | h)
     · exact absurd h (by decide)
     · exact absurd h (by decide)
     · exact h hanc
+    · exact absurd h (by decide)
+    · exact absurd h (by decide)
+    · exact absurd h (by decide)
   unfold onBlock
   split
   · next h => cases h
@@ -295,7 +313,9 @@ theorem stateTransition_Bx : P₁.fg.stateTransition (stCa.σ 4) Bx.fgView = som
 def stX₀ : Store P₁ Unit :=
   { stCa with
     blocks := Function.update stCa.blocks 5 (some Bx)
-    σ := Function.update stCa.σ 5 σBx }
+    σ := Function.update stCa.σ 5 σBx
+    kept := Function.update stCa.kept 5 (some Bx)
+    keptσ := Function.update stCa.keptσ 5 σBx }
 
 /-- The FG state after accepting `Bx` on `stCa`: `Bx` and `σBx` added, `h_max = 5`, and the
 justification cache at `Bc` with height `4`; `F` stays at genesis. -/
@@ -333,11 +353,16 @@ theorem onBlock_stCa_Bx : stCa.onBlock Bx = some stX := by
     (anc_g₁_Bc (Or.inr rfl) (Or.inr rfl) (Or.inr rfl) (Or.inr rfl)).tail
       ⟨Or.inr rfl, Or.inl rfl, rfl⟩
   have hneg : ¬ ((stCa.blocks Bx.root).isSome = true ∨ (stCa.blocks 4).isNone = true ∨
-      ¬ Goldilocks.Anc (insert Bx stCa.tree) stCa.F Bx) := by
-    rintro (h | h | h)
+      ¬ Goldilocks.Anc (insert Bx stCa.tree) stCa.F Bx ∨ (stCa.kept Bx.root).isSome = true ∨
+      (stCa.kept 4).isNone = true ∨
+      ∃ w ∈ gated (stCa.σ 4) Bx.fgView, (stCa.kept w).isNone = true) := by
+    rintro (h | h | h | h | h | h)
     · exact absurd h (by decide)
     · exact absurd h (by decide)
     · exact h hanc
+    · exact absurd h (by decide)
+    · exact absurd h (by decide)
+    · exact absurd h (by decide)
   unfold onBlock
   split
   · next h => cases h

@@ -111,6 +111,43 @@ private structure Good (acp₀ : ACP) (st : Store P ACP) : Prop where
   hmax_ge : ∀ B ∈ st.tree, (st.σ B.root).h ≤ st.hmax
   hmax_eq : ∃ B ∈ st.tree, (st.σ B.root).h = st.hmax
   F_fin : ∃ B ∈ st.tree, (st.σ B.root).F = st.F.root
+  kept_root : ∀ r X, st.kept r = some X → X.root = r
+  tree_kept : ∀ r X, st.blocks r = some X → st.kept r = some X
+  kept_step : ∀ B ∈ st.keptSet, B = P.genesisBlock acp₀ ∨ ∃ A ∈ st.keptSet,
+    B.parent = some A.root ∧
+      P.fg.stateTransition (st.keptσ A.root) B.fgView = some (st.keptσ B.root)
+  kept_Th : ∀ X ∈ st.keptSet, ∃ E ∈ st.keptSet, E.root = (st.keptσ X.root).Th
+  keptσ_tree : ∀ r X, st.blocks r = some X → st.keptσ r = st.σ r
+  ext_F : ∀ X, Goldilocks.Anc st.keptSet st.F X → X ∈ st.tree
+
+/-- A store whose `K` is that of `st` with `B` added under its new root has the `K` of `st`
+with `B` inserted. -/
+private theorem keptSet_insert {st st' : Store P ACP} {B : NodeBlock P ACP}
+    (hnew : st.kept B.root = none)
+    (hk : st'.kept = Function.update st.kept B.root (some B)) :
+    st'.keptSet = insert B st.keptSet := by
+  ext Y
+  change st'.kept Y.root = some Y ↔ Y = B ∨ st.kept Y.root = some Y
+  rw [hk, Function.update_apply]
+  split_ifs with hY
+  · refine ⟨fun e => Or.inl (Option.some.inj e).symm, ?_⟩
+    rintro (rfl | e)
+    · rfl
+    · rw [hY, hnew] at e
+      cases e
+  · refine ⟨Or.inr, ?_⟩
+    rintro (rfl | e)
+    · exact absurd rfl hY
+    · exact e
+
+/-- Ancestry from `Σ.F` inside `K` stays inside `Σ.T` when every block extending `Σ.F` in `K` is
+in `Σ.T`. -/
+private theorem anc_tree_of_anc_kept {K T : Set (NodeBlock P ACP)} {F X : NodeBlock P ACP}
+    (hext : ∀ Y, Goldilocks.Anc K F Y → Y ∈ T) (h : Goldilocks.Anc K F X) :
+    Goldilocks.Anc T F X := by
+  induction h with
+  | refl => exact Relation.ReflTransGen.refl
+  | @tail Y Z hY e ih => exact ih.tail ⟨hext Y hY, hext Z (hY.tail e), e.2.2⟩
 
 private theorem mem_init_tree {acp₀ : ACP} {B : NodeBlock P ACP} :
     B ∈ (init (P := P) acp₀).tree ↔ B = P.genesisBlock acp₀ := by
@@ -124,7 +161,9 @@ private theorem good_init (acp₀ : ACP) : Good acp₀ (init (P := P) acp₀) :=
   refine ⟨fun r X h => ?_, by simp [init], rfl, ?_, fun B hB pr hp => ?_,
     fun B hB _ => mem_init_tree.1 hB, fun B hB => ⟨[], by simp, by simp [LinkedFromGenesis],
       (mem_init_tree.1 hB).symm⟩, hg, hg, Relation.ReflTransGen.refl,
-    ⟨_, hg, rfl, rfl⟩, fun _ _ => le_rfl, ⟨_, hg, rfl⟩, ⟨_, hg, rfl⟩⟩
+    ⟨_, hg, rfl, rfl⟩, fun _ _ => le_rfl, ⟨_, hg, rfl⟩, ⟨_, hg, rfl⟩, fun r X h => ?_,
+    fun r X h => h, fun B hB => Or.inl (mem_init_tree.1 hB),
+    fun X hX => ⟨_, hg, by rw [mem_init_tree.1 hX]; rfl⟩, fun _ _ _ => rfl, fun X hX => ?_⟩
   · simp only [init] at h
     split_ifs at h with hr
     · cases h; exact hr.symm
@@ -135,33 +174,132 @@ private theorem good_init (acp₀ : ACP) : Good acp₀ (init (P := P) acp₀) :=
       · simp at hr
   · rw [mem_init_tree.1 hB] at hp
     cases hp
+  · simp only [init] at h
+    split_ifs at h with hr
+    · cases h; exact hr.symm
+  · rcases (Relation.ReflTransGen.cases_tail_iff _ _ _).1 hX with e | ⟨_, _, e⟩
+    · rw [e]; exact hg
+    · exact e.2.1
 
 private theorem good_onAttestation {acp₀ : ACP} {st : Store P ACP} (h : Good acp₀ st)
     (a : FG.Att P.n) : Good acp₀ (st.onAttestation a) := by
   obtain ⟨atts, he⟩ := st.onAttestation_eq a
   rw [he]
   exact ⟨h.root, h.genesis, h.σ_genesis, h.finite, h.step, h.parent_none, h.chain, h.F_mem,
-    h.J_mem, h.F_J, h.J_just, h.hmax_ge, h.hmax_eq, h.F_fin⟩
+    h.J_mem, h.F_J, h.J_just, h.hmax_ge, h.hmax_eq, h.F_fin, h.kept_root, h.tree_kept,
+    h.kept_step, h.kept_Th, h.keptσ_tree, h.ext_F⟩
+
+/-- No kept block names a root new to `K` as its parent. -/
+private theorem good_leaf {acp₀ : ACP} {st : Store P ACP} (h : Good acp₀ st) {B : NodeBlock P ACP}
+    (hknew : st.kept B.root = none) : ∀ V ∈ st.keptSet, V.parent ≠ some B.root := by
+  intro V hV hVp
+  rcases h.kept_step V hV with rfl | ⟨W, hW, hWp, -⟩
+  · cases hVp
+  · rw [hWp] at hVp
+    rw [← Option.some.inj hVp, (hW : st.kept W.root = some W)] at hknew
+    cases hknew
+
+/-- A block extending `Σ.F` inside `K` with a new block `B` added is `B` or in `Σ.T`. -/
+private theorem good_ext_F_insert {acp₀ : ACP} {st : Store P ACP} (h : Good acp₀ st)
+    {B Y : NodeBlock P ACP} (hknew : st.kept B.root = none)
+    (hY : Goldilocks.Anc (insert B st.keptSet) st.F Y) : Y = B ∨ Y ∈ st.tree := by
+  by_cases hYB : Y = B
+  · exact Or.inl hYB
+  refine Or.inr ?_
+  by_cases hFY : st.F = Y
+  · exact hFY ▸ h.F_mem
+  have hYK : Y ∈ st.keptSet := (Set.mem_insert_iff.1 (Anc.mem hY hFY).2).resolve_left hYB
+  exact h.ext_F Y (Anc.of_insert hY hYK (good_leaf h hknew))
+
+/-- The parent-and-transition record of `K` after adding a block under a new root. -/
+private theorem good_kept_step {acp₀ : ACP} {st s : Store P ACP} (h : Good acp₀ st)
+    {B A : NodeBlock P ACP} {pr : Nat} {σ' : FG.ChainState P.n} (hknew : st.kept B.root = none)
+    (hsk : s.kept = Function.update st.kept B.root (some B))
+    (hsσ : s.keptσ = Function.update st.keptσ B.root σ') (hA : st.kept pr = some A)
+    (hAr : A.root = pr)
+    (hpar : B.parent = some pr) (hσ' : P.fg.stateTransition (st.keptσ pr) B.fgView = some σ') :
+    ∀ Y ∈ s.keptSet, Y = P.genesisBlock acp₀ ∨ ∃ Z ∈ s.keptSet,
+      Y.parent = some Z.root ∧
+        P.fg.stateTransition (s.keptσ Z.root) Y.fgView = some (s.keptσ Y.root) := by
+  have hK := keptSet_insert hknew hsk
+  have hne : ∀ Z ∈ st.keptSet, Z.root ≠ B.root := fun Z hZ e => by
+    rw [← e, (hZ : st.kept Z.root = some Z)] at hknew
+    cases hknew
+  have hσo : ∀ Z ∈ st.keptSet, s.keptσ Z.root = st.keptσ Z.root := fun Z hZ => by
+    rw [hsσ, Function.update_of_ne (hne Z hZ)]
+  have hAK : A ∈ st.keptSet := by
+    change st.kept A.root = some A
+    rw [hAr]; exact hA
+  rw [hK]
+  rintro Y (rfl | hY)
+  · refine Or.inr ⟨A, Set.mem_insert_of_mem _ hAK, hAr ▸ hpar, ?_⟩
+    rw [hσo A hAK, hsσ, Function.update_self, hAr]
+    exact hσ'
+  · rcases h.kept_step Y hY with hg | ⟨Z, hZ, hp, ht⟩
+    · exact Or.inl hg
+    · exact Or.inr ⟨Z, Set.mem_insert_of_mem _ hZ, hp, by rw [hσo Z hZ, hσo Y hY]; exact ht⟩
+
+/-- The entry record of `K` after adding a block under a new root. -/
+private theorem good_kept_Th {acp₀ : ACP} {st s : Store P ACP} (h : Good acp₀ st)
+    {B A : NodeBlock P ACP} {pr : Nat} {σ' : FG.ChainState P.n} (hknew : st.kept B.root = none)
+    (hsk : s.kept = Function.update st.kept B.root (some B))
+    (hsσ : s.keptσ = Function.update st.keptσ B.root σ') (hA : st.kept pr = some A)
+    (hAr : A.root = pr)
+    (hσ' : P.fg.stateTransition (st.keptσ pr) B.fgView = some σ') :
+    ∀ Y ∈ s.keptSet, ∃ E ∈ s.keptSet, E.root = (s.keptσ Y.root).Th := by
+  have hK := keptSet_insert hknew hsk
+  have hne : ∀ Z ∈ st.keptSet, Z.root ≠ B.root := fun Z hZ e => by
+    rw [← e, (hZ : st.kept Z.root = some Z)] at hknew
+    cases hknew
+  have hσo : ∀ Z ∈ st.keptSet, s.keptσ Z.root = st.keptσ Z.root := fun Z hZ => by
+    rw [hsσ, Function.update_of_ne (hne Z hZ)]
+  have hAK : A ∈ st.keptSet := by
+    change st.kept A.root = some A
+    rw [hAr]; exact hA
+  rw [hK]
+  rintro Y (rfl | hY)
+  · rw [hsσ, Function.update_self]
+    rcases (step_fields hσ').1 with ⟨-, hT⟩ | ⟨-, hT⟩
+    · obtain ⟨E, hE, hEr⟩ := h.kept_Th A hAK
+      exact ⟨E, Set.mem_insert_of_mem _ hE, by rw [hT, hEr, hAr]⟩
+    · exact ⟨Y, Set.mem_insert _ _, hT.symm⟩
+  · obtain ⟨E, hE, hEr⟩ := h.kept_Th Y hY
+    exact ⟨E, Set.mem_insert_of_mem _ hE, by rw [hσo Y hY]; exact hEr⟩
 
 private theorem good_onBlock {acp₀ : ACP} {st st' : Store P ACP} (h : Good acp₀ st)
     {B : NodeBlock P ACP} (hB : st.onBlock B = some st') : Good acp₀ st' := by
-  obtain ⟨pr, σ', hpar, hnew, hpr, -, hσ', rfl⟩ := onBlock_eq_some hB
+  obtain ⟨pr, σ', hpar, hnew, hpr, -, hσ', hst'⟩ := onBlock_eq_some hB
+  obtain ⟨hknew, -, -⟩ := onBlock_kept_guards hB hpar
+  subst hst'
   obtain ⟨hb, hσ, -, hm, hJ, hF⟩ := updateFinality_spec { st with
     blocks := Function.update st.blocks B.root (some B),
-    σ := Function.update st.σ B.root σ' } σ'
+    σ := Function.update st.σ B.root σ', kept := Function.update st.kept B.root (some B),
+        keptσ := Function.update st.keptσ B.root σ' } σ'
+  have hk := updateFinality_kept { st with
+    blocks := Function.update st.blocks B.root (some B),
+    σ := Function.update st.σ B.root σ', kept := Function.update st.kept B.root (some B),
+        keptσ := Function.update st.keptσ B.root σ' } σ'
   obtain ⟨atts, he⟩ := addAtts_eq (updateFinality { st with
     blocks := Function.update st.blocks B.root (some B),
-    σ := Function.update st.σ B.root σ' } σ') B.fgPayload
+    σ := Function.update st.σ B.root σ', kept := Function.update st.kept B.root (some B),
+        keptσ := Function.update st.keptσ B.root σ' } σ')
+    B.fgPayload
   rw [he]
   generalize hs : ({ (updateFinality { st with
     blocks := Function.update st.blocks B.root (some B),
-    σ := Function.update st.σ B.root σ' } σ') with atts := atts } : Store P ACP) = s
+    σ := Function.update st.σ B.root σ', kept := Function.update st.kept B.root (some B),
+        keptσ := Function.update st.keptσ B.root σ' } σ')
+    with atts := atts } : Store P ACP) = s
   have hsb : s.blocks = Function.update st.blocks B.root (some B) := hs ▸ hb
   have hsσ : s.σ = Function.update st.σ B.root σ' := hs ▸ hσ
+  have hsk : s.kept = Function.update st.kept B.root (some B) := hs ▸ hk.1
+  have hskσ : s.keptσ = Function.update st.keptσ B.root σ' := hs ▸ hk.2
   have hsm : s.hmax = max st.hmax σ'.h := hs ▸ hm
   have hst : s.tree = insert B st.tree := tree_insert hnew hsb
   have ht₁ : ({ st with blocks := Function.update st.blocks B.root (some B),
-                        σ := Function.update st.σ B.root σ' } : Store P ACP).tree =
+                        σ := Function.update st.σ B.root σ',
+                        kept := Function.update st.kept B.root (some B),
+                        keptσ := Function.update st.keptσ B.root σ' } : Store P ACP).tree =
       insert B st.tree :=
     tree_insert hnew rfl
   have hJ' : (s.J = st.J ∧ s.hj = st.hj) ∨ (Function.update st.blocks B.root (some B) σ'.J =
@@ -180,7 +318,7 @@ private theorem good_onBlock {acp₀ : ACP} {st st' : Store P ACP} (h : Good acp
     · exact Or.inl hF
     · rw [Store.Anc, ht₁] at h2 h4
       exact Or.inr ⟨h1, h2, h4⟩
-  clear hs hb hσ hm hJ hF he hB
+  clear hs hb hσ hm hJ hF he hB hk
   -- facts about the old tree and the new block
   have hne : ∀ Y ∈ st.tree, Y.root ≠ B.root := fun Y hY e => by
     rw [← e, (hY : st.blocks Y.root = some Y)] at hnew
@@ -211,7 +349,8 @@ private theorem good_onBlock {acp₀ : ACP} {st st' : Store P ACP} (h : Good acp
       exact hY
   have hσg : s.σ P.genesisRoot = st.σ P.genesisRoot :=
     hσold (Y := P.genesisBlock acp₀) h.genesis
-  refine ⟨hroot, ?_, hσg.trans h.σ_genesis, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hroot, ?_, hσg.trans h.σ_genesis, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+    ?_, ?_, ?_, ?_⟩
   · have hg : P.genesisRoot ≠ B.root := hne (P.genesisBlock acp₀) h.genesis
     rw [hsb, Function.update_of_ne hg]
     exact h.genesis
@@ -279,13 +418,126 @@ private theorem good_onBlock {acp₀ : ACP} {st st' : Store P ACP} (h : Good acp
     · obtain ⟨W, hW, hWe⟩ := h.F_fin
       exact ⟨W, hold hW, by rw [hσold hW, hWe, hF']⟩
     · exact ⟨B, hBt, by rw [hσB, hroot _ _ (hsb ▸ h1)]⟩
+  · intro r Y hY
+    rw [hsk, Function.update_apply] at hY
+    split_ifs at hY with hr
+    · cases hY; exact hr.symm
+    · exact h.kept_root r Y hY
+  · intro r Y hY
+    rw [hsb, Function.update_apply] at hY
+    rw [hsk, Function.update_apply]
+    split_ifs at hY ⊢ with hr
+    · exact hY
+    · exact h.tree_kept r Y hY
+  · have hσ'' : P.fg.stateTransition (st.keptσ pr) B.fgView = some σ' := by
+      rw [h.keptσ_tree _ _ hX]; exact hσ'
+    exact good_kept_step h hknew hsk hskσ (h.tree_kept _ _ hX) hXr hpar hσ''
+  · have hσ'' : P.fg.stateTransition (st.keptσ pr) B.fgView = some σ' := by
+      rw [h.keptσ_tree _ _ hX]; exact hσ'
+    exact good_kept_Th h hknew hsk hskσ (h.tree_kept _ _ hX) hXr hσ''
+  · intro r Y hY
+    rw [hsb, Function.update_apply] at hY
+    rw [hskσ, hsσ, Function.update_apply, Function.update_apply]
+    split_ifs at hY ⊢ with hr
+    · rfl
+    · exact h.keptσ_tree r Y hY
+  · intro Y hY
+    rw [keptSet_insert hknew hsk] at hY
+    have hFF : Goldilocks.Anc (insert B st.keptSet) st.F s.F := by
+      have hsub : s.tree ⊆ insert B st.keptSet := by
+        rw [hst]
+        exact Set.insert_subset_insert fun Z hZ => h.tree_kept _ _ hZ
+      rcases hF' with hF' | ⟨-, h2, -⟩
+      · rw [hF']
+        exact Relation.ReflTransGen.refl
+      · rw [Store.Anc] at h2
+        exact Anc.mono hsub h2
+    exact (good_ext_F_insert h hknew (hFF.trans hY)).elim (fun e => e ▸ hBt) hold
+
+private theorem good_keep {acp₀ : ACP} {st st' : Store P ACP} (h : Good acp₀ st)
+    {B : NodeBlock P ACP} (hon : st.onBlock B = none) (hB : st.keep B = some st') :
+    Good acp₀ st' := by
+  obtain ⟨pr, σ', hpar, hknew, hkpar, -, hσ', rfl⟩ := keep_eq_some hB
+  obtain ⟨A, hA⟩ := Option.isSome_iff_exists.1 hkpar
+  have hAr : A.root = pr := h.kept_root _ _ hA
+  have hnot : ∀ Y ∈ st.tree, Y.root ≠ B.root := fun Y hY e => by
+    have := h.tree_kept _ _ (hY : st.blocks Y.root = some Y)
+    rw [e, hknew] at this
+    cases this
+  refine ⟨h.root, h.genesis, h.σ_genesis, h.finite, h.step, h.parent_none, h.chain, h.F_mem,
+    h.J_mem, h.F_J, h.J_just, h.hmax_ge, h.hmax_eq, h.F_fin, fun r Y hY => ?_,
+    fun r Y hY => ?_, good_kept_step h hknew rfl rfl hA hAr hpar hσ',
+    good_kept_Th h hknew rfl rfl hA hAr hσ', fun r Y hY => ?_, fun Y hY => ?_⟩
+  · change Function.update st.kept B.root (some B) r = some Y at hY
+    rw [Function.update_apply] at hY
+    split_ifs at hY with hr
+    · cases hY; exact hr.symm
+    · exact h.kept_root r Y hY
+  · change Function.update st.kept B.root (some B) r = some Y
+    have hrB : r ≠ B.root := by
+      rintro rfl
+      rw [h.tree_kept _ _ hY] at hknew
+      cases hknew
+    rw [Function.update_of_ne hrB]
+    exact h.tree_kept r Y hY
+  · change Function.update st.keptσ B.root σ' r = st.σ r
+    have hrB : r ≠ B.root := by
+      rintro rfl
+      rw [h.tree_kept _ _ hY] at hknew
+      cases hknew
+    rw [Function.update_of_ne hrB]
+    exact h.keptσ_tree r Y hY
+  · have hK : ({ st with kept := Function.update st.kept B.root (some B),
+                         keptσ := Function.update st.keptσ B.root σ' } : Store P ACP).keptSet =
+        insert B st.keptSet :=
+      keptSet_insert hknew rfl
+    change Goldilocks.Anc _ st.F Y at hY
+    rw [hK] at hY
+    rcases good_ext_F_insert h hknew hY with rfl | hYT
+    · -- `B` would extend `Σ.F`, so `fg_on_block` would have accepted it.
+      exfalso
+      rcases (Relation.ReflTransGen.cases_tail_iff _ _ _).1 hY with e | ⟨Z, hZ, e⟩
+      · exact hnot _ h.F_mem (congrArg Block.root e.symm)
+      · have hZr : Z.root = pr := Option.some.inj (e.2.2.symm.trans hpar)
+        have hZB : Z ≠ Y := by
+          rintro rfl
+          rw [hZr, hA] at hknew
+          cases hknew
+        have hZK : Z ∈ st.keptSet := (Set.mem_insert_iff.1 e.1).resolve_left hZB
+        have hZ' : Goldilocks.Anc st.keptSet st.F Z := Anc.of_insert hZ hZK (good_leaf h hknew)
+        have hZT : Z ∈ st.tree := h.ext_F Z hZ'
+        have hanc : Goldilocks.Anc (insert Y st.tree) st.F Y :=
+          (Anc.mono (Set.subset_insert _ _) (anc_tree_of_anc_kept h.ext_F hZ')).tail
+            ⟨Set.mem_insert_of_mem _ hZT, Set.mem_insert _ _, e.2.2⟩
+        have hbn : st.blocks Y.root = none := by
+          cases hb : st.blocks Y.root with
+          | none => rfl
+          | some W =>
+            have := h.tree_kept _ _ hb
+            rw [hknew] at this
+            cases this
+        have hZb : st.blocks pr = some Z := by
+          rw [← hZr]; exact hZT
+        have hbp : (st.blocks pr).isSome := by rw [hZb]; rfl
+        have hkσ : st.keptσ pr = st.σ pr := h.keptσ_tree _ _ hZb
+        have := onBlock_isSome_of_guards hpar hbn hbp hanc hknew hkpar
+          (fun w hw => by
+            rw [← hkσ] at hw
+            rw [gated_eq_Th_of_stateTransition hσ' hw]
+            obtain ⟨E, hE, hEr⟩ := h.kept_Th A (show st.kept A.root = some A by rw [hAr]; exact hA)
+            rw [← hAr, ← hEr, (hE : st.kept E.root = some E)]
+            rfl) (by rw [← hkσ]; exact hσ')
+        rw [hon] at this
+        cases this
+    · exact hYT
 
 private theorem good {acp₀ : ACP} {st : Store P ACP} (h : st.Reachable acp₀) : Good acp₀ st := by
   induction h with
   | refl => exact good_init acp₀
   | tail _ hs ih =>
-    rcases hs with ⟨B, hB⟩ | ⟨a, rfl⟩
+    rcases hs with ⟨B, hB⟩ | ⟨B, hon, hB⟩ | ⟨a, rfl⟩
     · exact good_onBlock ih hB
+    · exact good_keep ih hon hB
     · exact good_onAttestation ih a
 
 /-! ## Consequences on one reachable state -/
@@ -395,7 +647,9 @@ theorem tree_grows : TreeGrows P ACP := by
   · obtain ⟨pr, σ', -, hnew, -, -, -, rfl⟩ := onBlock_eq_some hB
     obtain ⟨atts, he⟩ := addAtts_eq (updateFinality { st with
       blocks := Function.update st.blocks B.root (some B),
-      σ := Function.update st.σ B.root σ' } σ') B.fgPayload
+      σ := Function.update st.σ B.root σ', kept := Function.update st.kept B.root (some B),
+          keptσ := Function.update st.keptσ B.root σ' } σ')
+      B.fgPayload
     rw [he]
     exact tree_insert hnew (updateFinality_spec _ _).1
   · obtain ⟨atts, he⟩ := st.onAttestation_eq a
@@ -560,6 +814,127 @@ theorem Reachable.step_σ {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable a
     ∃ X ∈ st.tree, X.root = pr ∧
       P.fg.stateTransition (st.σ pr) W.fgView = some (st.σ W.root) :=
   (good hr).step W hW pr hp
+
+/-- The store after an `fg_on_block` that does not accept is reachable. -/
+theorem Reachable.keep_getD {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp₀)
+    {B : NodeBlock P ACP} (hon : st.onBlock B = none) : ((st.keep B).getD st).Reachable acp₀ := by
+  cases h : st.keep B with
+  | none => exact hr
+  | some st' => exact hr.tail (Or.inr (Or.inl ⟨B, hon, h⟩))
+
+/-- A kept root names the kept block with that root. -/
+theorem Reachable.kept_root {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp₀) {r : Nat}
+    {X : NodeBlock P ACP} (hX : st.kept r = some X) : X.root = r :=
+  (good hr).kept_root r X hX
+
+/-- `Σ.T ⊆ K`, by root. -/
+theorem Reachable.tree_kept {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp₀) {r : Nat}
+    {X : NodeBlock P ACP} (hX : st.blocks r = some X) : st.kept r = some X :=
+  (good hr).tree_kept r X hX
+
+/-- `Σ.T ⊆ K`. -/
+theorem Reachable.tree_subset_kept {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp₀) :
+    st.tree ⊆ st.keptSet := fun X hX => hr.tree_kept (r := X.root) hX
+
+/-- A kept block is genesis or has its kept parent, and its state is the parent's transition. -/
+theorem Reachable.kept_step {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp₀)
+    {B : NodeBlock P ACP} (hB : B ∈ st.keptSet) :
+    B = P.genesisBlock acp₀ ∨ ∃ A ∈ st.keptSet, B.parent = some A.root ∧
+      P.fg.stateTransition (st.keptσ A.root) B.fgView = some (st.keptσ B.root) :=
+  (good hr).kept_step B hB
+
+/-- On held roots, the state recorded for `K` is `Σ.σ`. -/
+theorem Reachable.keptσ_eq {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp₀) {r : Nat}
+    {X : NodeBlock P ACP} (hX : st.blocks r = some X) : st.keptσ r = st.σ r :=
+  (good hr).keptσ_tree r X hX
+
+/-- The entry of a kept block's state is a kept block. -/
+theorem Reachable.kept_Th {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp₀)
+    {X : NodeBlock P ACP} (hX : X ∈ st.keptSet) :
+    ∃ E ∈ st.keptSet, E.root = (st.keptσ X.root).Th :=
+  (good hr).kept_Th X hX
+
+/-- **A kept block extending `Σ.F` is in `Σ.T`.** -/
+theorem Reachable.kept_ext_F {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp₀)
+    {X : NodeBlock P ACP} (hX : Goldilocks.Anc st.keptSet st.F X) : X ∈ st.tree :=
+  (good hr).ext_F X hX
+
+/-- The state of a kept block is the chain state of some chain. -/
+theorem Reachable.kept_chainState {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp₀)
+    {X : NodeBlock P ACP} (hX : X ∈ st.keptSet) :
+    ∃ c, P.fg.chainState c = some (st.keptσ X.root) := by
+  have hg := good hr
+  suffices ∀ n, ∀ X ∈ st.keptSet, (st.keptσ X.root).s = n →
+      ∃ c, P.fg.chainState c = some (st.keptσ X.root) from this _ X hX rfl
+  intro n
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    intro X hX hn
+    rcases hg.kept_step X hX with rfl | ⟨A, hA, -, ht⟩
+    · exact ⟨[], by rw [show (P.genesisBlock acp₀).root = P.genesisRoot from rfl,
+        hg.keptσ_tree _ _ hg.genesis, hg.σ_genesis]; rfl⟩
+    · obtain ⟨-, hs, hlt⟩ := P.fg.stateTransition_L_s ht
+      obtain ⟨c, hc⟩ := ih _ (by omega) A hA rfl
+      exact ⟨List.append c [X.fgView], (P.fg.chainState_append c X.fgView).trans (by
+        rw [hc]; exact ht)⟩
+
+/-- The entry of a held block's state is kept. -/
+theorem Reachable.Th_kept {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp₀)
+    {X : NodeBlock P ACP} (hX : X ∈ st.tree) : (st.kept (st.σ X.root).Th).isSome := by
+  obtain ⟨E, hE, hEr⟩ := hr.kept_Th (hr.tree_subset_kept hX)
+  rw [← hr.keptσ_eq (r := X.root) hX, ← hEr, (hE : st.kept E.root = some E)]
+  rfl
+
+/-- Under today's chain rules the gate passes for a block whose parent is kept: the only root it
+names is the parent state's entry, a kept block. -/
+theorem Reachable.gate_kept {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp₀)
+    {A : NodeBlock P ACP} (hA : A ∈ st.keptSet) {B : NodeBlock P ACP} {σ' : FG.ChainState P.n}
+    (hσ : P.fg.stateTransition (st.keptσ A.root) B.fgView = some σ') :
+    ∀ w ∈ gated (st.keptσ A.root) B.fgView, (st.kept w).isSome := by
+  intro w hw
+  rw [gated_eq_Th_of_stateTransition hσ hw]
+  obtain ⟨E, hE, hEr⟩ := hr.kept_Th hA
+  rw [← hEr, (hE : st.kept E.root = some E)]
+  rfl
+
+/-- **The entry of a kept block's state is a `K`-ancestor of it.** On a reachable state, the
+block named by `keptσ[X].Th` is kept and is an ancestor of `X` inside `K`: the entry moves only
+to the block that enters a new height, else it is inherited from the parent. -/
+theorem Reachable.kept_Th_anc {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp₀)
+    {X : NodeBlock P ACP} (hX : X ∈ st.keptSet) :
+    ∃ E ∈ st.keptSet, E.root = (st.keptσ X.root).Th ∧ Goldilocks.Anc st.keptSet E X := by
+  have hg := good hr
+  suffices ∀ n, ∀ X ∈ st.keptSet, (st.keptσ X.root).s = n →
+      ∃ E ∈ st.keptSet, E.root = (st.keptσ X.root).Th ∧ Goldilocks.Anc st.keptSet E X from
+    this _ X hX rfl
+  intro n
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    intro X hX hn
+    rcases hg.kept_step X hX with rfl | ⟨A, hA, hpar, ht⟩
+    · refine ⟨P.genesisBlock acp₀, hX, ?_, .refl⟩
+      rw [show (P.genesisBlock acp₀).root = P.genesisRoot from rfl,
+        hg.keptσ_tree _ _ hg.genesis, hg.σ_genesis]
+      rfl
+    · obtain ⟨-, hs, hlt⟩ := P.fg.stateTransition_L_s ht
+      rcases (step_fields ht).1 with ⟨-, hT⟩ | ⟨-, hT⟩
+      · obtain ⟨E, hE, hEr, hEA⟩ := ih _ (by omega) A hA rfl
+        exact ⟨E, hE, by rw [hT, hEr], hEA.tail ⟨hA, hX, hpar⟩⟩
+      · exact ⟨X, hX, hT.symm, .refl⟩
+
+/-- **Under today's chain rules every gated witness is a `K`-ancestor of the parent.** For a block
+`B` whose state transition from its kept parent `A` succeeds, every root that the gate names is
+the root of a kept block that is an ancestor of `A` inside `K`. So a forwarding envelope that
+nests the parent's wrapper chain already carries every witness. -/
+theorem Reachable.gated_kept_anc {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp₀)
+    {A : NodeBlock P ACP} (hA : A ∈ st.keptSet) {B : NodeBlock P ACP} {σ' : FG.ChainState P.n}
+    (hσ : P.fg.stateTransition (st.keptσ A.root) B.fgView = some σ') :
+    ∀ w ∈ gated (st.keptσ A.root) B.fgView,
+      ∃ E ∈ st.keptSet, E.root = w ∧ Goldilocks.Anc st.keptSet E A := by
+  intro w hw
+  rw [gated_eq_Th_of_stateTransition hσ hw]
+  obtain ⟨E, hE, hEr, hEA⟩ := hr.kept_Th_anc hA
+  exact ⟨E, hE, hEr, hEA⟩
 
 end Consensus.Goldilocks.Store
 

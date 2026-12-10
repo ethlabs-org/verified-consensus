@@ -382,7 +382,7 @@ theorem dutyStepLog_propose_block (y : V) (nd : EngineNode ep E) (s : Nat) {e}
         (n₁, c₁, some (choice, h)) ∧
       ∃ i : Item (Model.pubOf E).n, ∃ digest k,
         i.parent = parentRef ep.genesisRoot choice.head.root ∧
-        i.slot = s ∧ i.atts = nd.st.node.fg.proposalAttestations choice.head ∧
+        i.slot = s ∧ i.atts = nd.st.node.fg.witnessedProposalAttestations choice.head ∧
         i.header.parentPayload = h.parentPayload ∧
         B = i.beacon ep.genesisRoot digest k ∧ (nd.st.node.fg.blocks B.root).isNone ∧
         (∀ a ∈ i.atts, a.WellFormed) ∧
@@ -422,7 +422,7 @@ theorem dutyStepLog_propose_refused (y : V) (nd : EngineNode ep E) (s : Nat) {e}
     ∃ choice h, (Goldilocks.Node.acProposal nd.st.node nd.st.time).2.2 = some (choice, h) ∧
       ∃ i : Item (Model.pubOf E).n, ∃ digest k,
         i.parent = parentRef ep.genesisRoot choice.head.root ∧
-        i.slot = s ∧ i.atts = nd.st.node.fg.proposalAttestations choice.head ∧
+        i.slot = s ∧ i.atts = nd.st.node.fg.witnessedProposalAttestations choice.head ∧
         B = i.beacon ep.genesisRoot digest k ∧ (nd.st.node.fg.blocks B.root).isNone ∧
         (∀ a ∈ i.atts, a.WellFormed) ∧
         nd.st.node.fg.onBlock B = none := by
@@ -685,7 +685,7 @@ theorem own_propose_block_entry {y : V} {k : Nat} {e} (he : e ∈ eventLog r y k
           (n₁, c₁, some (choice, h)) ∧
         ∃ i : Item (Fintype.card V), ∃ digest key,
           i.parent = parentRef ep.genesisRoot choice.head.root ∧
-          i.slot = s ∧ i.atts = L.node.fg.proposalAttestations choice.head ∧
+          i.slot = s ∧ i.atts = L.node.fg.witnessedProposalAttestations choice.head ∧
           i.header.parentPayload = h.parentPayload ∧
           B = i.beacon ep.genesisRoot digest key ∧ (L.node.fg.blocks B.root).isNone ∧
           (∀ a ∈ i.atts, a.WellFormed) ∧

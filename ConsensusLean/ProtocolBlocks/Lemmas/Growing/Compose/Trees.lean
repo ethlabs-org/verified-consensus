@@ -73,6 +73,58 @@ theorem honest_blocks_coherent_local
   exact (Store.accepted_tree _ _ _ _ (Compose.fg_reachable hr hy i)).2.1.2 Z
     (Compose.tree_mono hr hy hki.le hZt) X hXi hp
 
+/-- The blocks of the dependency stores `K` of the nodes while honest. -/
+def honestKept (tr : RunTrace A) (H : Time → Set (Fin P.n)) : Set A.Blk :=
+  {B | ∃ y i t, 0 ≤ t ∧ (∀ k < i, tr.time k ≤ t) ∧ y ∈ H t ∧ B ∈ (tr.state y i).fg.keptSet}
+
+theorem mem_honestKept {B : A.Blk} :
+    B ∈ honestKept tr H ↔
+      ∃ y i t, 0 ≤ t ∧ (∀ k < i, tr.time k ≤ t) ∧ y ∈ H t ∧ B ∈ (tr.state y i).fg.keptSet :=
+  Iff.rfl
+
+private theorem kept_block_cases
+    (h : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
+    {X : A.Blk} (hX : X ∈ honestKept tr H) :
+    X = P.genesisBlock A.genesisPayload ∨
+      tr.Occurs X ∧ X.RootOk dg ∧ X.proposer = proposer X.slot ∧ X.root ≠ P.genesisRoot := by
+  obtain ⟨y, i, t, ht, hb, hy, hX⟩ := hX
+  have hs := Trace.upTo_state tr y hb
+  have hp := h.upTo ht
+  rw [← hs] at hX
+  rcases Compose.kept_cases hp hy hX with hg | ⟨k, _, acc, hk, hnew, -⟩
+  · exact Or.inl hg
+  · obtain ⟨hr, hpr, hng⟩ := Compose.kept_facts hp hy hk hnew
+    exact Or.inr ⟨RunTrace.upTo_occurs ⟨y, k, acc, hk⟩, hr, hpr, hng⟩
+
+/-- **Blocks of the dependency stores held while honest are one block per root** under
+collision resistance. -/
+theorem honestKept_root_inj (h : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
+    (hnc : NoCollRun dg tr) {X Y : A.Blk}
+    (hX : X ∈ honestKept tr H) (hY : Y ∈ honestKept tr H)
+    (hr : X.root = Y.root) : X = Y := by
+  rcases kept_block_cases h hX with rfl | ⟨hx, hro, hpr, hng⟩ <;>
+    rcases kept_block_cases h hY with rfl | ⟨hy, hro', hpr', hng'⟩
+  · rfl
+  · exact absurd hr.symm hng'
+  · exact absurd hr hng
+  obtain ⟨h₁, h₂, h₃, h₄, h₅⟩ := hnc X (Or.inr hx) Y (Or.inr hy)
+    (by rw [← hro, ← hro', hr])
+  obtain ⟨r, pa, sl, pp, inp, fp, ap⟩ := X
+  obtain ⟨r', pa', sl', pp', inp', fp', ap'⟩ := Y
+  simp only at hr h₁ h₂ h₃ h₄ h₅ hpr hpr'
+  subst hr h₁ h₂ h₃ h₄ h₅
+  rw [hpr, hpr']
+
+/-- The blocks held while honest are in the dependency stores held while honest. -/
+theorem honestBlocks_subset_kept
+    (h : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini) :
+    tr.HonestBlocksAt H ⊆ honestKept tr H := by
+  rintro X ⟨y, i, t, ht, hb, hy, hX⟩
+  refine ⟨y, i, t, ht, hb, hy, ?_⟩
+  have hs := Trace.upTo_state tr y hb
+  rw [← hs] at hX ⊢
+  exact (Compose.fg_reachable (h.upTo ht) hy i).tree_subset_kept hX
+
 end Consensus.Goldilocks.Compose.Growing
 
 end

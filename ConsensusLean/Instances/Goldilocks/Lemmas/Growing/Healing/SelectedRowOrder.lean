@@ -46,7 +46,7 @@ theorem selected_sign_unique_at
         | block B acc =>
           cases acc with
           | true => rw [hlaw.2.2.2]; exact hb
-          | false => rw [hlaw.2]; exact hb
+          | false => rw [hlaw.2.2]; exact hb
         | attestation a => rw [hlaw.2.2]; exact hb
         | attest C s =>
           cases s with

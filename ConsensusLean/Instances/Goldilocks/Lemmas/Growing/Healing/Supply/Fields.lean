@@ -129,10 +129,10 @@ private theorem warm_proposal_store_bounds_at {ini}
   rw [hfgj] at hDm hDv
   have hpr' : pr = d.head.root := by
     rw [hB] at hpar
-    simp only [Node.mkBlock] at hpar
+    simp only [Node.witnessedMkBlock] at hpar
     exact (Option.some.inj hpar).symm
   subst hpr'
-  have hatts : P.fgView.atts = (tu.state z j).fg.proposalAttestations d.head := by
+  have hatts : P.fgView.atts = (tu.state z j).fg.witnessedProposalAttestations d.head := by
     rw [hB]
     rfl
   have hreach := Compose.fg_reachable h hzk j

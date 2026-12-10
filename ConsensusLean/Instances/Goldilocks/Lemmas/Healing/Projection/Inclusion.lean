@@ -79,7 +79,7 @@ private theorem honest_proposal_of_tick {ini : Fin sp.n → (goldilocksNode sp).
     (hr : (Node.acProposal (Node.tickStep proposer dg p (tr.state p j) t x .acTick).1 t).2.2 =
       some (d, pay)) :
     AC.HonestProposal tr.projAC p (sp.slot t)
-      (Node.mkBlock dg p (tr.state p j).fg t x d.head pay) := by
+      (Node.witnessedMkBlock dg p (tr.state p j).fg t x d.head pay) := by
   have h := hrun.toLocalRun
   obtain ⟨hc1, ht1, hst1⟩ := tick_proposal_call h hp hg hP
   obtain ⟨hacc, ht2⟩ := own_block_accepted h (Compose.requirements_from sp (hrun.vstart p)) hroot

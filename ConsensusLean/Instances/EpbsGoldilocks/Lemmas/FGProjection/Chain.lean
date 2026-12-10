@@ -79,7 +79,7 @@ theorem fgChain_of_cutChain {A : NodeAC P} {self : Fin P.n} {t : Time} {st st' :
       | block B acc =>
         cases acc with
         | true => exact Or.inl ⟨rfl, hs.2.1, hs.2.2.2⟩
-        | false => obtain ⟨hn, rfl⟩ := hs; exact Or.inr ⟨rfl, hn, rfl⟩
+        | false => obtain ⟨-, hn, he⟩ := hs; exact Or.inr ⟨rfl, hn, by rw [he], by rw [he]⟩
       | attestation a =>
         obtain ⟨hf, -, hr⟩ := hs
         change (st₁.fg, st₁.record) = (st.fg.onAttestation a, st.record)

@@ -35,7 +35,7 @@ private theorem act_proposal_parent_payload (L : Local ep p) (s : Nat)
     ∃ choice h Pr, (Node.acProposal L.node L.time).2.2 = some (choice, h) ∧
       Pr ∈ L.node.fg.tree ∧ eraseBlock Pr = choice.head ∧
       Wire.parentRoot ep.genesisRoot it.parent = Pr.root ∧
-      it.atts = L.node.fg.proposalAttestations choice.head := by
+      it.atts = L.node.fg.witnessedProposalAttestations choice.head := by
   classical
   unfold Family.act at hmem
   dsimp only at hmem
@@ -76,7 +76,7 @@ private theorem proposed_parent_payload_at_read {i : Nat} {B : Beacon (Fintype.c
     L.node.fg.F ∈ L.node.fg.tree →
     ∃ choice h Pr, (Node.acProposal L.node t).2.2 = some (choice, h) ∧
       Pr ∈ L.node.fg.tree ∧ eraseBlock Pr = choice.head ∧ B.parent = some Pr.root ∧
-      B.fgPayload = L.node.fg.proposalAttestations choice.head := by
+      B.fgPayload = L.node.fg.witnessedProposalAttestations choice.head := by
   intro t y P nd L hF
   obtain ⟨htick, o, ho, it, hm, _, hbeacon⟩ := hB
   obtain ⟨ht, ⟨args, hmem, _⟩, _, _, _⟩ := released_item_propose_read hpos htick ho hm
@@ -302,7 +302,7 @@ theorem proposal_parent_logged {i : Nat} {B : Beacon (Fintype.card V)} (hB : Pro
         (evtTime r i)).2 = some (choice, h) ∧
       Pr ∈ (fgBeforeCall r y i pp).tree ∧ eraseBlock Pr = choice.head ∧
       B.parent = some Pr.root ∧
-      B.fgPayload = (fgBeforeCall r y i pp).proposalAttestations (eraseBlock Pr) := by
+      B.fgPayload = (fgBeforeCall r y i pp).witnessedProposalAttestations (eraseBlock Pr) := by
   intro y
   obtain ⟨pp, e, he, hc, hpre, hfg⟩ := proposal_call_logged hB hpos
   have hreach := reachable_fgBeforeCall (r := r) y i pp

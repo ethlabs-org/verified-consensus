@@ -323,13 +323,6 @@ private theorem relayIf_eq (st : State sp binding) (c : Prop) [Decidable c]
   unfold relayIf
   split_ifs <;> simp
 
-/-- The block of an accepted block cut is held after the store's step. -/
-private theorem blocks_of_onBlock {st st' : Store sp.toParams (Payload sp.n)}
-    {B : Blk sp} (h : st.onBlock B = some st') : st'.blocks B.root = some B := by
-  obtain ⟨pr, σ', -, -, -, -, -, rfl⟩ := Store.onBlock_eq_some h
-  rw [(Store.addAtts_fields _ _).1, (Store.updateFinality_spec _ _).1]
-  simp
-
 /-- One delivered object: the node state its handler leaves (at the clock), its own index and
 clock kept, the relay queue extended by at most the object. -/
 theorem processOne_eq (proposer : Nat → Fin sp.n)
@@ -347,7 +340,7 @@ theorem processOne_eq (proposer : Nat → Fin sp.n)
   | some e =>
     rcases canonEvent_eq_some he with ⟨B, rfl, -⟩ | ⟨v, z, rfl, -⟩ | ⟨a, rfl, -⟩
     case inr.inl =>
-      exact ⟨[], by simp only [apply, Bool.decide_and, decide_not, List.append_nil], by simp,
+      exact ⟨[], by simp only [witnessedApply, Bool.decide_and, decide_not, List.append_nil], by simp,
         rfl, rfl, rfl⟩
     all_goals
       dsimp only
@@ -364,19 +357,11 @@ theorem processOne_voteIO (io : VoteAuth sp.n binding) (hs : List (Header Info �
   rcases (canonEvent sp io hs o) with _ | ⟨_ | _ | _ | _ | _⟩ <;> dsimp only <;>
     (try rw [relayIf_eq]) <;> rfl
 
-/-- The FG accepts only a block whose root it does not hold. -/
-private theorem not_held_of_onBlock {st st' : Store sp.toParams (Payload sp.n)} {B : Blk sp}
-    (h : st.onBlock B = some st') : st.blocks B.root ≠ some B := by
-  intro hs
-  unfold Store.onBlock at h
-  cases hp : B.parent <;> simp only [hp, hs, Option.isSome_some, true_or, ↓reduceIte] at h <;>
-    cases h
-
 private theorem processOne_block {io : VoteAuth sp.n binding} {hs : List (Header Info × Nat)}
     {σ : State sp binding}
     {o : Wire sp.n binding} {B : Blk sp} (he : canonEvent sp io hs o = some (.block B))
-    (h0 : σ.node.fg.blocks B.root ≠ some B)
-    (h : (Node.onBlock σ.self σ.node σ.now B).1.fg.blocks B.root = some B) :
+    (h0 : σ.node.fg.kept B.root ≠ some B)
+    (h : (Node.onBlock σ.self σ.node σ.now B).1.fg.kept B.root = some B) :
     o ∈ (processOne io hs σ o).relayBuf := by
   rw [AsChainShape.processOne_eq]
   rw [he]
@@ -426,9 +411,16 @@ private theorem group_relay (proposer : Nat → Fin sp.n)
         simp only [hfg, List.mem_cons, List.not_mem_nil, or_false] at hmem
         refine ⟨fun B' h => ?_, fun ℓ m h hc => ?_, fun a h => ?_⟩
         · rcases hmem with hmem | hmem <;> rw [hmem] at h <;> cases h
-          refine ⟨rfl, processOne_block he (not_held_of_onBlock hfg) ?_⟩
+          have hk0 : σ.node.fg.kept B.root = none := by
+            obtain ⟨pr, hp⟩ : ∃ pr, B.parent = some pr := by
+              cases hp : B.parent with
+              | none => simp [Store.onBlock, hp] at hfg
+              | some pr => exact ⟨pr, rfl⟩
+            exact (Store.onBlock_kept_guards hfg hp).1
+          refine ⟨rfl, processOne_block he (by rw [hk0]; simp) ?_⟩
           simp only [onBlock, acCall, hf, ↓reduceIte, hfg]
-          exact blocks_of_onBlock hfg
+          change fg'.kept B.root = some B
+          rw [(Store.onBlock_kept hfg).1, Function.update_self]
         · rcases hmem with hmem | hmem <;> rw [hmem] at h <;> cases h
           simp at hc
         · rcases hmem with hmem | hmem <;> rw [hmem] at h <;> cases h

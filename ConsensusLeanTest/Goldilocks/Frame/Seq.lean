@@ -58,8 +58,9 @@ theorem runFrame_ok (i : Nat) : FrameOK (runFrame i) :=
 theorem runFrame_seq : FrameSeq runFrame := frameSeq_iff.mpr fun i => by
   have hk := Store.accept_is_frame_step _ _ _ _ (state_fg_reachable i)
   rcases Healing.fg_step tickRun_goldilocksRun.toLocalRun (Set.mem_univ v0) i with
-    he | ⟨B, -, hB⟩ | ⟨a, -, he⟩
+    he | ⟨B, he⟩ | ⟨B, -, hB⟩ | ⟨a, -, he⟩
   · exact Or.inl (by rw [runFrame_eq, runFrame_eq, he])
+  · exact Or.inl (by rw [runFrame_eq, runFrame_eq, he, Store.toFrame_keep_getD])
   · exact Or.inr ⟨B, hk.1 B _ hB⟩
   · exact Or.inl (by rw [runFrame_eq, runFrame_eq, he, hk.2 a])
 

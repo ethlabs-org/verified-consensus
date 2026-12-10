@@ -13,11 +13,12 @@ the other. -/
 namespace Consensus.Goldilocks
 
 /-- An FG call of the node, with what it observes: `fg_on_block(Σ, B)` and whether the FG
-accepted `B`; `fg_on_attestation(Σ, a)`; `fg_attest(Σ, Λ, src)` and the attestation it signed,
-`none` when the record refused. A refused `fg_on_block` is a call with no write, so it is a
-label (`accepted := false`). -/
+accepted `B` into `Σ.T`; `fg_on_attestation(Σ, a)`; `fg_attest(Σ, Λ, src)` and the attestation
+it signed, `none` when the record refused. An `fg_on_block` that does not accept `B` into `Σ.T`
+admits it to the dependency store `K` only, or refuses it with no write; either is a label
+(`accepted := false`), and the store tells which. -/
 inductive FGLabel (P : Params) (ACP : Type) where
-  /-- `fg_on_block(Σ, B)`: accepted, or refused with no write. -/
+  /-- `fg_on_block(Σ, B)`: accepted into `Σ.T`, or not (admitted to `K` only, or refused). -/
   | block (B : NodeBlock P ACP) (accepted : Bool)
   /-- `fg_on_attestation(Σ, a)`. -/
   | attestation (a : FG.Att P.n)

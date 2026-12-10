@@ -281,29 +281,29 @@ theorem dutyStep_propose_full (v : V) (nd : Model.Node (Model.protoOf (compiled
       have hc : Model.releasable nd.seen (Model.Obj.mk (.signed (rho.ownKey v) (.proposer s))
           (.item ⟨parentRef (S.params (pubOf E) hn).genesisRoot (some d.head.root), s,
             encodeTxs nd.st.2, encodeInfo ((acProposal (shapeOf S hn nd).node
-              (shapeOf S hn nd).now).1.fg.proposalAttestations d.head) p⟩)
+              (shapeOf S hn nd).now).1.fg.witnessedProposalAttestations d.head) p⟩)
           (payloadObjs ((acProposal (shapeOf S hn nd).node
-              (shapeOf S hn nd).now).1.fg.proposalAttestations d.head) p)) = true := by
+              (shapeOf S hn nd).now).1.fg.witnessedProposalAttestations d.head) p)) = true := by
         unfold Model.releasable
         exact List.all_eq_true.2 fun o ho => decide_eq_true (hrel _ _ _ rfl o ho)
       have hB := blockOf_eq_mkBlock S rho hn (rho.ownKey v)
         (acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).1.fg (shapeOf S hn nd).now
         (encodeTxs nd.st.2) d.head p s hslot
       have hfut : ¬ (S.params (pubOf E) hn).toParams.slotOf (shapeOf S hn nd).now <
-          (mkBlock (A := goldilocksNode (S.params (pubOf E) hn)) (digestOf S rho)
+          (witnessedMkBlock (A := goldilocksNode (S.params (pubOf E) hn)) (digestOf S rho)
             (rho.ownKey v) (acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).1.fg
             (shapeOf S hn nd).now (encodeTxs nd.st.2) d.head p).slot := lt_irrefl _
       have hobj : blockObj (S.params (pubOf E) hn) (binding := S.vote)
-          (mkBlock (A := goldilocksNode (S.params (pubOf E) hn)) (digestOf S rho)
+          (witnessedMkBlock (A := goldilocksNode (S.params (pubOf E) hn)) (digestOf S rho)
             (rho.ownKey v) (acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).1.fg
             (shapeOf S hn nd).now (encodeTxs nd.st.2) d.head p) =
           Model.Obj.mk (.signed (rho.ownKey v) (.proposer s))
             (.item ⟨parentRef (S.params (pubOf E) hn).genesisRoot (some d.head.root), s,
               encodeTxs nd.st.2, encodeInfo ((acProposal (shapeOf S hn nd).node
-                (shapeOf S hn nd).now).1.fg.proposalAttestations d.head) p⟩)
+                (shapeOf S hn nd).now).1.fg.witnessedProposalAttestations d.head) p⟩)
             (payloadObjs ((acProposal (shapeOf S hn nd).node
-                (shapeOf S hn nd).now).1.fg.proposalAttestations d.head) p) := by
-        simp only [blockObj_eq, mkBlock, headerOf_eq, hslot]
+                (shapeOf S hn nd).now).1.fg.witnessedProposalAttestations d.head) p) := by
+        simp only [blockObj_eq, witnessedMkBlock, headerOf_eq, hslot]
       have hb : blockObjs (binding := S.vote)
           ((acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).2.1 ::
           (Node.proposeBlock (digestOf S rho) (rho.ownKey v)
@@ -312,9 +312,9 @@ theorem dutyStep_propose_full (v : V) (nd : Model.Node (Model.protoOf (compiled
           [Model.Obj.mk (.signed (rho.ownKey v) (.proposer s))
             (.item ⟨parentRef (S.params (pubOf E) hn).genesisRoot (some d.head.root), s,
               encodeTxs nd.st.2, encodeInfo ((acProposal (shapeOf S hn nd).node
-                (shapeOf S hn nd).now).1.fg.proposalAttestations d.head) p⟩)
+                (shapeOf S hn nd).now).1.fg.witnessedProposalAttestations d.head) p⟩)
             (payloadObjs ((acProposal (shapeOf S hn nd).node
-                (shapeOf S hn nd).now).1.fg.proposalAttestations d.head) p)] := by
+                (shapeOf S hn nd).now).1.fg.witnessedProposalAttestations d.head) p)] := by
         simp only [Node.proposeBlock, Node.onBlock, hfut, ite_false]
         simp only [Node.acProposal] at hobj ⊢
         split <;> simp only [blockObjs_cons, blockObjs_nil, List.append_nil,
@@ -328,7 +328,7 @@ theorem dutyStep_propose_full (v : V) (nd : Model.Node (Model.protoOf (compiled
           refine (congrArg State.outbox (AsChainShape.recordOwn_eq _ _ _)).trans ?_
           simp only [decodeInfo_encodeInfo]
           erw [rootOf_digests_item]
-          simp only [apply]
+          simp only [witnessedApply]
           erw [hB]
           simp only [Node.proposeBlock, hself, emitted, List.flatMap_cons, Node.acProposal]
           rfl

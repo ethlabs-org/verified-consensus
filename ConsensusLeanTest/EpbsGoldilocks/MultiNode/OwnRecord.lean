@@ -2,6 +2,7 @@ module
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Inv
 public import ConsensusLeanTest.EpbsGoldilocks.RunKit.Store
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FutureSlot
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 
 @[expose] public section
 
@@ -88,7 +89,7 @@ theorem node_onBlock_blocks {A : NodeAC P} (self : Fin P.n) (st : NodeState A) (
   split
   · rfl
   split
-  · rfl
+  · exact congrFun (Store.keep_getD_fields st.fg B).1 r
   rename_i fg' h
   change fg'.blocks r = _
   rw [onBlock_blocks h, Function.update_of_ne hr]
@@ -228,7 +229,8 @@ theorem ingest_frame (L : Loc) (o : Wire.Object pub2.n) (ds : List (Wire.Item pu
 
 theorem node_onBlock_fg {A : NodeAC sp2.toParams} (self : Fin sp2.n) (st : NodeState A) (t : Time)
     (B : A.Blk) : (Node.onBlock self st t B).1.fg =
-      if sp2.toParams.slotOf t < B.slot then st.fg else (st.fg.onBlock B).getD st.fg := by
+      if sp2.toParams.slotOf t < B.slot then st.fg else
+        (st.fg.onBlock B).getD ((st.fg.keep B).getD st.fg) := by
   unfold Node.onBlock
   split
   · rfl
@@ -253,7 +255,8 @@ theorem ingest_admit {L : Loc} {o : Wire.Object pub2.n} {i : Wire.Item pub2.n} {
       (i.header.bid.builder = k ∨ Family.backed o.parts (.bid i.header.bid))) :
     o ∈ (Family.ingest L o ds).seen ∧ fgOf (Family.ingest L o ds) =
       if sp2.toParams.slotOf L.time < i.slot then fgOf L else
-        ((fgOf L).onBlock (i.beacon ep2.genesisRoot d k)).getD (fgOf L) := by
+        ((fgOf L).onBlock (i.beacon ep2.genesisRoot d k)).getD
+          (((fgOf L).keep (i.beacon ep2.genesisRoot d k)).getD (fgOf L)) := by
   classical
   unfold Family.ingest
   rw [ite_eq_right_of_eq_false _ _ (eq_false (by
@@ -469,7 +472,7 @@ theorem S3_eq : (fgOf S3).blocks = blocks1 (blk itP) ∧ S3.pending = [] ∧
   refine ⟨?_, by rw [hV'.2.2.1, hfr.1, hp], ?_⟩
   · rw [← hV, fgOf_release, hadm.2, ht, ite_eq_right_of_eq_false _ _ (eq_false (by decide)), hf]
     rw [show ({st0 with atts := []} : Store sp2.toParams (Header sp2.n)) = st0 from rfl] at hon
-    change (Option.getD (Store.onBlock st0 (blk itP)) st0).blocks = _
+    change (Option.getD (Store.onBlock st0 (blk itP)) ((st0.keep (blk itP)).getD st0)).blocks = _
     rw [hon]; exact hs1.1
   · rw [hV'.2.1, hs] at *
     rcases hfr.2.2.2.1 with h | h <;> rw [h, hs]
@@ -650,7 +653,8 @@ retry after it handles `C`: ignored before slot `2`, else admitted with the stoc
 theorem recordOwn_env (T : Time) :
     let U := Family.recordOwn (Q T) oE (dg oE)
     (oC ∈ U.seen ↔ 2 ≤ sp2.toParams.slotOf T) ∧ U.pending = [] ∧ fgOf U =
-      if sp2.toParams.slotOf T < 2 then stP else (stP.onBlock blkC).getD stP := by
+      if sp2.toParams.slotOf T < 2 then stP else
+        (stP.onBlock blkC).getD ((stP.keep blkC).getD stP) := by
   classical
   intro U
   -- the envelope
@@ -726,7 +730,7 @@ theorem recordOwn_env (T : Time) :
     by rw [hrec, hX'.2.2.1, hfrC.1], ?_⟩
   rw [hrec, ← hX, fgOf_release, hadm.2]
   change (if sp2.toParams.slotOf V.time < 2 then fgOf V else
-    ((fgOf V).onBlock blkC).getD (fgOf V)) = _
+    ((fgOf V).onBlock blkC).getD (((fgOf V).keep blkC).getD (fgOf V))) = _
   rw [htime, hfV]
 
 /-- **The own sample retries.** At time `8` the queued `C` is admitted after the own sample. -/
@@ -1078,7 +1082,7 @@ theorem deferred_item_retried_when_parent_lands :
   have hbV : (fgOf V).blocks = blocks1 (blk itP) := by
     rw [← hV, fgOf_release, hadm.2, htC, ite_eq_right_of_eq_false _ _ (eq_false (by decide)), hfC]
     rw [show ({st0 with atts := []} : Store sp2.toParams (Header sp2.n)) = st0 from rfl] at hon
-    change (Option.getD (Store.onBlock st0 (blk itP)) st0).blocks = _
+    change (Option.getD (Store.onBlock st0 (blk itP)) ((st0.keep (blk itP)).getD st0)).blocks = _
     rw [hon]; exact hs1.1
   have hP : (fgOf V).blocks (blk itP).root = some (blk itP) := by
     rw [hbV]; exact blocks1_root _

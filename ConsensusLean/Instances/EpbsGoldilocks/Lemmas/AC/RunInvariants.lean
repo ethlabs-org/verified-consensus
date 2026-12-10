@@ -10,6 +10,7 @@ import ConsensusLean.Lemmas.Model.Credentials
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Model.SysLog
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 
 /-! # ePBS state invariants through local actions and run cuts -/
 
@@ -386,7 +387,16 @@ theorem BlockCorrespondence.onBlock {L : Local ep p} (h : BlockCorrespondence L)
   split
   · exact h
   split
-  · exact h
+  · have ht : ((L.node.fg.keep B).getD L.node.fg).tree = L.node.fg.tree :=
+      Goldilocks.Store.keep_getD_tree L.node.fg B
+    refine ⟨fun C hC => h.1 C ?_, fun C t hC => ?_⟩
+    · change C ∈ ((L.node.fg.keep B).getD L.node.fg).tree at hC
+      rwa [ht] at hC
+    · obtain ⟨D, hD, hDe⟩ := h.2 C t hC
+      refine ⟨D, ?_, hDe⟩
+      change D ∈ ((L.node.fg.keep B).getD L.node.fg).tree
+      rw [ht]
+      exact hD
   rename_i fg hfg
   obtain ⟨hn, hu⟩ := store_onBlock_blocks hfg
   let Φ := eraseFrame (Goldilocks.Node.frame {L.node with fg := fg})

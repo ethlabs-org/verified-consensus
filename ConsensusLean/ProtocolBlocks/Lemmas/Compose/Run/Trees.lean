@@ -28,15 +28,15 @@ variable {P : Params} {A : NodeAC P} {dg : Digest (List (FG.Att P.n)) A.Payload}
 
 private theorem accept_tree {law : OnBlockLaw P A.Payload} {st st' : Store P A.Payload}
     {B : A.Blk} (h : law.accept st B st') : st'.tree = insert B st.tree := by
-  obtain ⟨pr, σ', -, hn, -, -, -, rfl⟩ := law.accept_shape _ _ _ h
+  obtain ⟨pr, σ', k, kσ, -, hn, -, -, -, rfl⟩ := law.accept_shape _ _ _ h
   obtain ⟨atts, he⟩ := Store.addAtts_eq
     (Store.updateFinality
       { st with blocks := Function.update st.blocks B.root (some B),
-                σ := Function.update st.σ B.root σ' } σ') B.fgPayload
+                σ := Function.update st.σ B.root σ', kept := k, keptσ := kσ } σ') B.fgPayload
   rw [he]
   have hb := (Store.updateFinality_spec
     { st with blocks := Function.update st.blocks B.root (some B),
-              σ := Function.update st.σ B.root σ' } σ').1
+              σ := Function.update st.σ B.root σ', kept := k, keptσ := kσ } σ').1
   ext X
   change (Store.updateFinality _ σ').blocks X.root = some X ↔
     X = B ∨ st.blocks X.root = some X
@@ -50,6 +50,11 @@ private theorem accept_tree {law : OnBlockLaw P A.Payload} {st st' : Store P A.P
     · rw [hx, hn] at e
       cases e
   · exact ⟨Or.inr, fun h => h.elim (fun e => (hx (congrArg Block.root e)).elim) id⟩
+
+private theorem refuse_tree {law : OnBlockLaw P A.Payload} {st st' : Store P A.Payload}
+    {B : A.Blk} (h : law.refuse st B st') : st'.tree = st.tree := by
+  obtain ⟨k, kσ, rfl⟩ := law.refuse_shape _ _ _ h
+  rfl
 
 /-- **The tree of an honest node only grows.** -/
 theorem tree_monoWith {law : OnBlockLaw P A.Payload} {labels : RunTrace.EventLabels A}
@@ -70,7 +75,7 @@ theorem tree_monoWith {law : OnBlockLaw P A.Payload} {labels : RunTrace.EventLab
         cases ℓ with
         | block B accepted =>
           cases accepted
-          · rw [hs.2]
+          · rw [refuse_tree hs.2.1]
           · rw [accept_tree hs.2.1]; exact Set.subset_insert _ _
         | attestation a =>
           rw [hs.1]
@@ -120,7 +125,7 @@ theorem tree_casesWith {law : OnBlockLaw P A.Payload} {labels : RunTrace.EventLa
             rw [accept_tree hlaw.2.1] at hX
             rcases hX with rfl | hX
             exacts [Or.inr ⟨i, by omega, hc⟩, old hX]
-          | false => exact old (hlaw.2 ▸ hX)
+          | false => exact old (refuse_tree hlaw.2.1 ▸ hX)
         | attestation a =>
           rw [hlaw.1] at hX
           obtain ⟨atts, he⟩ := Store.onAttestation_eq (tr.state y i).fg a
@@ -138,6 +143,65 @@ theorem tree_cases (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin P.n} (hy
     {i : Nat} {X : A.Blk} (hX : X ∈ (tr.state y i).fg.tree) :
     X = P.genesisBlock A.genesisPayload ∨ ∃ k < i, tr.AcceptAt y k X :=
   tree_casesWith h hy hX
+
+/-- **A block of an honest `K` is genesis or was admitted to `K` by a block call of that node
+before**: a call at a cut where its root was not kept, after which it is kept. -/
+theorem kept_cases (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin P.n} (hy : y ∈ H)
+    {i : Nat} {X : A.Blk} (hX : X ∈ (tr.state y i).fg.keptSet) :
+    X = P.genesisBlock A.genesisPayload ∨
+      ∃ k < i, ∃ acc, tr.CallAt y k (.fg (.block X acc)) ∧
+        (tr.state y k).fg.kept X.root = none ∧ (tr.post k).fg.kept X.root = some X := by
+  induction i with
+  | zero =>
+    left
+    rw [Trace.state, h.init y hy] at hX
+    exact Store.mem_init_keptSet.1 hX
+  | succ i ih =>
+    have old : X ∈ (tr.state y i).fg.keptSet →
+        X = P.genesisBlock A.genesisPayload ∨ ∃ k < i + 1, ∃ acc,
+          tr.CallAt y k (.fg (.block X acc)) ∧ (tr.state y k).fg.kept X.root = none ∧
+            (tr.post k).fg.kept X.root = some X := fun hX =>
+      (ih hX).imp_right fun ⟨k, hk, hacc⟩ => ⟨k, by omega, hacc⟩
+    by_cases hc : ∃ c, tr.CallAt y i c
+    · obtain ⟨c, hc⟩ := hc
+      have hlaw := h.cutLaw y hy i c hc
+      rw [tr.state_succ_of_call hc] at hX
+      cases c with
+      | ac ℓ => exact old (hlaw.2.2.1 ▸ hX)
+      | fg ℓ =>
+        cases ℓ with
+        | block B acc =>
+          cases acc with
+          | true =>
+            obtain ⟨pr, -, hpr, -⟩ := Store.onBlock_eq_some hlaw.2.1
+            have hnew := (Store.onBlock_kept_guards hlaw.2.1 hpr).1
+            rw [Store.onBlock_keptSet hlaw.2.1] at hX
+            rcases hX with rfl | hX
+            · refine Or.inr ⟨i, by omega, true, hc, hnew, ?_⟩
+              rw [(Store.onBlock_kept hlaw.2.1).1, Function.update_self]
+            · exact old hX
+          | false =>
+            rw [hlaw.2.1.2] at hX
+            cases hk : (tr.state y i).fg.keep B with
+            | none => rw [hk] at hX; exact old hX
+            | some st' =>
+              obtain ⟨-, -, -, hnew, -⟩ := Store.keep_eq_some hk
+              rw [hk, Option.getD_some, Store.keep_keptSet hk] at hX
+              rcases hX with rfl | hX
+              · refine Or.inr ⟨i, by omega, false, hc, hnew, ?_⟩
+                rw [hlaw.2.1.2, hk, Option.getD_some]
+                obtain ⟨-, -, -, -, -, -, -, rfl⟩ := Store.keep_eq_some hk
+                exact Function.update_self _ _ _
+              · exact old hX
+        | attestation a =>
+          rw [hlaw.1, Store.onAttestation_keptSet] at hX
+          exact old hX
+        | attest C s =>
+          cases s with
+          | none => exact old (hlaw.2 ▸ hX)
+          | some a => exact old (hlaw.2.1 ▸ hX)
+    · rw [tr.state_succ_of_not fun c hc' => hc ⟨c, hc'⟩] at hX
+      exact old hX
 
 /-- **An accepted block has its digest as root, its slot's proposer, and a root not held
 before** (so not the genesis root). -/
@@ -167,6 +231,31 @@ theorem tree_subset_run (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin P.n
     (i : Nat) :
     (tr.state y i).fg.tree ⊆ insert (P.genesisBlock A.genesisPayload) {B | tr.Occurs B} :=
   fun _ hX => (tree_cases h hy hX).imp_right fun ⟨k, _, hk⟩ => ⟨y, k, true, hk⟩
+
+/-- **The blocks of an honest `K` are genesis or occur in the run.** -/
+theorem kept_subset_run (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin P.n} (hy : y ∈ H)
+    (i : Nat) :
+    (tr.state y i).fg.keptSet ⊆ insert (P.genesisBlock A.genesisPayload) {B | tr.Occurs B} :=
+  fun _ hX => (kept_cases h hy hX).imp_right fun ⟨k, _, acc, hk, _, _⟩ => ⟨y, k, acc, hk⟩
+
+/-- **A block that an honest node admits to `K` has its digest as root, its slot's proposer, and a
+root other than genesis.** -/
+theorem kept_facts (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin P.n} (hy : y ∈ H)
+    {k : Nat} {X : A.Blk} {acc : Bool} (hk : tr.CallAt y k (.fg (.block X acc)))
+    (hnew : (tr.state y k).fg.kept X.root = none) :
+    X.RootOk dg ∧ X.proposer = proposer X.slot ∧ X.root ≠ P.genesisRoot := by
+  refine ⟨?_, ?_, fun hg => ?_⟩
+  · rcases blockCall_cases h hy hk with hg | ⟨j, x, -, -, -, -, d, p, -, rfl, -⟩
+    · exact (h.wire y hy k _ _ hg).1
+    · rfl
+  · rcases blockCall_cases h hy hk with hg | ⟨j, x, -, -, -, hp, d, p, -, rfl, -⟩
+    · exact h.proposerCredential y hy k _ _ hg
+    · exact hp.2.2.symm
+  · have hG := (fg_reachable h hy k).tree_kept
+      (Store.accepted_tree P _ _ _ (fg_reachable h hy k)).2.2.1
+    change (tr.state y k).fg.kept P.genesisRoot = some _ at hG
+    rw [← hg, hnew] at hG
+    cases hG
 
 /-- **Under `NoColl`, blocks of honest trees with one root are one block.** -/
 private theorem tree_root_inj (h : Node.LocalRun proposer dg H sg tr ini) (hnc : NoCollRun dg tr)

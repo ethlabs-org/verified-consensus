@@ -19,7 +19,10 @@ key `1`'s batch (held back until `14`). Its tree holds nothing else of a slot `�
 walk selects a slot-`1` twin and `13 < t_1 + Δ = 15` (`twin_vote`). One vote per slot
 then puts every honest slot-`1` vote at a time `≤ 13` (`vote_time`), where the voter's tree is
 genesis and the twin's block: every honest vote of a slot `≤ 1` has the head genesis or the
-twin's block (`vote_head`). -/
+twin's block (`vote_head`).
+
+Gate assumption (witnessed timeout): the twin's block carries no attestation, so `Store.gated`
+names no root for it and the gate of its `fg_on_block` passes trivially. -/
 
 namespace Consensus.Goldilocks.Test.ProposerHold
 open AsChainShape Shape Blocks Simulation Node
@@ -136,15 +139,34 @@ theorem twin_event {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) :
 transition. -/
 theorem onBlock_some {P : Params} {ACP : Type} {st : Store P ACP} {B : NodeBlock P ACP} {pr : Nat}
     (hp : B.parent = some pr) (hnew : st.blocks B.root = none) (hpar : (st.blocks pr).isSome)
-    (hanc : Goldilocks.Anc (insert B st.tree) st.F B) {σ' : FG.ChainState P.n}
+    (hanc : Goldilocks.Anc (insert B st.tree) st.F B) (hknew : st.kept B.root = none)
+    (hkpar : (st.kept pr).isSome) (hgate : Store.gated (st.σ pr) B.fgView = [])
+    {σ' : FG.ChainState P.n}
     (hσ : P.fg.stateTransition (st.σ pr) B.fgView = some σ') : ∃ st', st.onBlock B = some st' := by
   unfold Store.onBlock
   rw [hp]
   dsimp only
   split
-  · rename_i h; simp [hnew, Option.isSome_iff_ne_none.mp hpar, hanc] at h
+  · rename_i h
+    simp [hnew, hknew, hgate, Option.isSome_iff_ne_none.mp hpar,
+      Option.isSome_iff_ne_none.mp hkpar, hanc] at h
   · rw [hσ]
     exact ⟨_, rfl⟩
+
+/-- On a reachable FG state, every kept block descends from genesis inside `K`. -/
+theorem genesis_anc_kept {P : Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
+    (hr : st.Reachable acp₀) {X : NodeBlock P ACP} (hX : X ∈ st.keptSet) :
+    Goldilocks.Anc st.keptSet (P.genesisBlock acp₀) X := by
+  suffices ∀ n, ∀ X ∈ st.keptSet, (st.keptσ X.root).s = n →
+      Goldilocks.Anc st.keptSet (P.genesisBlock acp₀) X from this _ X hX rfl
+  intro n
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    intro X hX hn
+    rcases hr.kept_step hX with rfl | ⟨A, hA, hpar, ht⟩
+    · exact Relation.ReflTransGen.refl
+    · obtain ⟨-, hs, hlt⟩ := P.fg.stateTransition_L_s ht
+      exact (ih _ (by omega) A hA rfl).tail ⟨hA, hX, hpar⟩
 
 /-- The cuts of a run before a cut of a group at `13` are at times `≤ 13`. -/
 theorem before_13 {j : Nat} (hj : (tr S).time j ≤ 13) : ∀ k < j, (tr S).time k ≤ 13 :=
@@ -186,7 +208,7 @@ theorem group_accept {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) {j : Nat}
   | true => exact ⟨j, twinBlk S, hcall, twinBlk_obj, hj13.le⟩
   | false =>
     exfalso
-    have hlaw := (rhoc_run.cutLaw y hy j _ hcall).1
+    have hlaw := (rhoc_run.cutLaw y hy j _ hcall).2.1
     have hreach := Compose.fg_reachable rhoc_run.toLocalRun hy j
     obtain ⟨-, htc, hgm, -⟩ := Store.accepted_tree _ _ _ _ hreach
     have hF := (Store.cache_invariants _ _ _ _ hreach).1
@@ -208,6 +230,15 @@ theorem group_accept {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) {j : Nat}
       (by
         rw [hFg]
         exact Relation.ReflTransGen.single ⟨Set.mem_insert_of_mem _ hgm, Set.mem_insert _ _, rfl⟩)
+      (by
+        by_contra hk
+        obtain ⟨X, hXk⟩ := Option.ne_none_iff_exists'.mp hk
+        have hXr := hreach.kept_root hXk
+        have hXK : X ∈ st.keptSet := by change st.kept X.root = some X; rwa [hXr]
+        have hXt := hreach.kept_ext_F (hFg ▸ genesis_anc_kept hreach hXK)
+        exact twinBlk_root_ne (hXr ▸ hX X hXt))
+      (Option.isSome_iff_exists.mpr ⟨_, hreach.tree_kept hgm⟩)
+      (by simp [Store.gated, Block.fgView, twinBlk, blockOf_eq])
       (σ' := (({ S with vote := AsChainShape.stock } : Setup).params
         (pubOf env) one_le_card).toParams.fg.heightEvents
         { (FG.ChainState.init (({ S with vote := AsChainShape.stock } : Setup).params

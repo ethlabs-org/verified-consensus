@@ -205,8 +205,7 @@ private theorem onBlock_queue {L : Local ep p} (B : Beacon p.n)
   split
   · exact ⟨⟨le_rfl, hv⟩, by simpa only [transition, List.flatMap_nil, List.append_nil] using h⟩
   split
-  · exact ⟨⟨le_rfl, hv⟩, by simpa only [transition, List.flatMap_cons, List.flatMap_nil,
-      List.nil_append, List.append_nil] using h⟩
+  · exact ⟨⟨le_rfl, hv⟩, transition_queue _ h le_rfl (fun l hl => by simp at hl)⟩
   · rename_i fg hfg
     let Φ := Goldilocks.Node.frame {L.node with fg := fg}
     let r := Goldilocks.Node.acCall L.key {L.node with fg := fg} L.time (.block B)

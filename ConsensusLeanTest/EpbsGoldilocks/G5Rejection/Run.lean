@@ -13,7 +13,11 @@ FG attestations that justify and then finalize `C`. One unsigned delivery at `16
 everything, including an unsigned sample of `B`'s payload, which honest nodes ignore. This file
 holds the parameters, the FG stores after each block, the AC facts before the node rejoins, and
 the run with its validity; `G5Rejection.Counterexample` evaluates the node and states the
-counterexample. -/
+counterexample.
+
+Gate assumption (witnessed timeout): no block here carries a timeout row at its parent state's
+height, so `Store.gated` names no root and the gate of `fg_on_block` passes trivially; the stores
+written out keep `K` equal to `Σ.T`. -/
 
 namespace Consensus.EpbsGoldilocks.G5Rejection
 
@@ -159,24 +163,34 @@ theorem genesisRoot3 : sp3.toParams.genesisRoot = 0 := rfl
 
 theorem st0_blocks (r : Nat) : st0.blocks r = if r = 0 then some bG else none := rfl
 
+theorem st0_kept (r : Nat) : st0.kept r = if r = 0 then some bG else none := rfl
+
 noncomputable def st1 : St :=
   { st0 with
     blocks := Function.update st0.blocks 2 (some bB)
-    «σ» := Function.update st0.σ 2 σB }
+    «σ» := Function.update st0.σ 2 σB
+    kept := Function.update st0.kept 2 (some bB)
+    keptσ := Function.update st0.keptσ 2 σB }
 noncomputable def st2 : St :=
   { st1 with
     blocks := Function.update st1.blocks 3 (some bC)
     «σ» := Function.update st1.σ 3 σC
+    kept := Function.update st1.kept 3 (some bC)
+    keptσ := Function.update st1.keptσ 3 σC
     hmax := 2, J := bG, hj := 1 }
 noncomputable def st3 : St :=
   { st2 with
     blocks := Function.update st2.blocks 4 (some bD)
     «σ» := Function.update st2.σ 4 σD
+    kept := Function.update st2.kept 4 (some bD)
+    keptσ := Function.update st2.keptσ 4 σD
     hmax := 3, J := bC, hj := 2 }
 noncomputable def st4 : St :=
   { st3 with
     blocks := Function.update st3.blocks 5 (some bE)
     «σ» := Function.update st3.σ 5 σE
+    kept := Function.update st3.kept 5 (some bE)
+    keptσ := Function.update st3.keptσ 5 σE
     hmax := 4, J := bD, hj := 3, F := bC }
 
 /-- The store after `k` of the four blocks, with any attestation pool. -/
@@ -215,19 +229,24 @@ theorem anc_tail {S : Set Blk} {X Y Z : Blk} (h : Goldilocks.Anc S X Y) (hY : Y 
 
 theorem onBlock_some {st : St} {b : Blk} {pr : Nat} {σ' : FG.ChainState sp3.n}
     (hp : b.parent = some pr) (hnew : st.blocks b.root = none) (hpar : st.blocks pr ≠ none)
-    (hanc : Goldilocks.Anc (insert b st.tree) st.F b)
+    (hanc : Goldilocks.Anc (insert b st.tree) st.F b) (hknew : st.kept b.root = none)
+    (hkpar : st.kept pr ≠ none) (hgate : Store.gated (st.σ pr) b.fgView = [])
     (ht : gp.stateTransition (st.σ pr) b.fgView = some σ') :
     st.onBlock b = some ((Store.updateFinality { st with
       blocks := Function.update st.blocks b.root (some b)
-      «σ» := Function.update st.σ b.root σ'} σ').addAtts b.fgPayload) := by
+      «σ» := Function.update st.σ b.root σ'
+      kept := Function.update st.kept b.root (some b)
+      keptσ := Function.update st.keptσ b.root σ'} σ').addAtts b.fgPayload) := by
   classical
   unfold Store.onBlock
   rw [hp]
   dsimp only
   have hc : ¬ ((st.blocks b.root).isSome ∨ (st.blocks pr).isNone ∨
-      ¬ Goldilocks.Anc (insert b st.tree) st.F b) := by
-    simp only [hnew, Option.isSome_none, Option.isNone_iff_eq_none, hpar]
-    simp only [Bool.false_eq_true, false_or, not_not]
+      ¬ Goldilocks.Anc (insert b st.tree) st.F b ∨ (st.kept b.root).isSome ∨
+      (st.kept pr).isNone ∨ ∃ w ∈ Store.gated (st.σ pr) b.fgView, (st.kept w).isNone) := by
+    simp only [hnew, hknew, hgate, Option.isSome_none, Option.isNone_iff_eq_none, hpar, hkpar]
+    simp only [Bool.false_eq_true, false_or, not_not, List.not_mem_nil, false_and, exists_false,
+      or_false]
     exact hanc
   rw [ite_eq_right hc]
   have ht' : sp3.toParams.fg.stateTransition (st.σ pr) b.fgView = some σ' := ht
@@ -241,7 +260,8 @@ theorem onBlock_B (as : List (FG.Att sp3.n)) :
     ∃ st', ({ st0 with atts := as } : St).onBlock bB = some st' ∧ StoreIs 1 st' := by
   have hG : bG ∈ ({ st0 with atts := as } : St).tree := rfl
   rw [onBlock_some (pr := 0) (σ' := σB) rfl rfl (by simp [st0_blocks])
-    (anc_tail Relation.ReflTransGen.refl (Set.mem_insert_of_mem _ hG) (Set.mem_insert _ _) rfl) tB]
+    (anc_tail Relation.ReflTransGen.refl (Set.mem_insert_of_mem _ hG) (Set.mem_insert _ _) rfl)
+    rfl (by simp [st0_kept]) (by simp [Store.gated, Block.fgView, bB]) tB]
   refine ⟨_, rfl, storeIs_addAtts ⟨as, ?_⟩ _⟩
   classical
   unfold Store.updateFinality
@@ -291,7 +311,9 @@ theorem onBlock_C (as : List (FG.Att sp3.n)) :
   have h2 : ({ st1 with atts := as } : St).blocks 2 = some bB := by simp [st1]
   rw [onBlock_some (pr := 2) (σ' := σC) rfl (by simp [st1, st0_blocks]) (by rw [h2]; simp)
     (anc_G_C (Set.mem_insert_of_mem _ h0) (Set.mem_insert_of_mem _ h2)
-      (Set.mem_insert _ _)) (by simp only [st1]; exact tC)]
+      (Set.mem_insert _ _)) (by simp [st1, st0_kept]) (by simp [st1])
+    (by simp [Store.gated, Block.fgView, bC, attsC, att, List.filter])
+    (by simp only [st1]; exact tC)]
   refine ⟨_, rfl, storeIs_addAtts ⟨as, ?_⟩ _⟩
   unfold Store.updateFinality
   simp [Store.LexLt, st0_blocks, Function.update_of_ne, st1, st2, stk]
@@ -304,7 +326,10 @@ theorem onBlock_D (as : List (FG.Att sp3.n)) :
   have h3 : ({ st2 with atts := as } : St).blocks 3 = some bC := by simp [st2]
   rw [onBlock_some (pr := 3) (σ' := σD) rfl (by simp [st2, st1, st0_blocks]) (by rw [h3]; simp)
     (anc_G_D (Set.mem_insert_of_mem _ h0) (Set.mem_insert_of_mem _ h2)
-      (Set.mem_insert_of_mem _ h3) (Set.mem_insert _ _)) (by simp only [st2]; exact tD)]
+      (Set.mem_insert_of_mem _ h3) (Set.mem_insert _ _))
+    (by simp [st2, st1, st0_kept]) (by simp [st2])
+    (by simp [Store.gated, Block.fgView, bD, attsD, att, List.filter])
+    (by simp only [st2]; exact tD)]
   refine ⟨_, rfl, storeIs_addAtts ⟨as, ?_⟩ _⟩
   unfold Store.updateFinality
   simp [Store.LexLt, st0_blocks, Function.update_of_ne, st1, st2, st3, stk, sanc_G_C]
@@ -320,6 +345,8 @@ theorem onBlock_E (as : List (FG.Att sp3.n)) :
     (by rw [h4]; simp)
     (anc_G_E (Set.mem_insert_of_mem _ h0) (Set.mem_insert_of_mem _ h2)
       (Set.mem_insert_of_mem _ h3) (Set.mem_insert_of_mem _ h4) (Set.mem_insert _ _))
+    (by simp [st3, st2, st1, st0_kept]) (by simp [st3])
+    (by simp [Store.gated, Block.fgView, bE, attsE, att, List.filter])
     (by simp only [st3]; exact tE)]
   refine ⟨_, rfl, storeIs_addAtts ⟨as, ?_⟩ _⟩
   unfold Store.updateFinality

@@ -117,8 +117,8 @@ private theorem poll_queuedInPool {release : Fin sp.n → Time → Bool} (st : S
   cases htv
 
 private theorem block_pool_subset (st : State sp binding) (B : Blk sp) (σ : Nat) :
-    st.node.ac.pool σ ⊆ (apply st none (Node.onBlock st.self st.node st.now B)).node.ac.pool σ := by
-  unfold apply Node.onBlock
+    st.node.ac.pool σ ⊆ (witnessedApply st none (Node.onBlock st.self st.node st.now B)).node.ac.pool σ := by
+  unfold witnessedApply Node.onBlock
   dsimp only
   split_ifs
   · exact List.Subset.refl _

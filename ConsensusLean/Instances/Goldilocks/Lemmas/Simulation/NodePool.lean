@@ -123,14 +123,14 @@ private theorem tickStep_atts (pr : Nat → Fin P.n) (dg : Digest (List (FG.Att 
         split
         · rfl
         · split
-          · rfl
+          · exact (Store.keep_getD_fields _ _).2.2.2.2.2.1
           · rename_i fg' hb
             obtain ⟨-, σ', -, -, -, -, -, rfl⟩ := Store.onBlock_eq_some hb
             change (Store.addAtts _ _).atts = _
             rw [addAtts_atts_of_subset _ _ fun a ha => ?_]
             · exact (Store.updateFinality_spec _ _).2.2.1
             · rw [(Store.updateFinality_spec _ _).2.2.1]
-              simp only [mkBlock, Store.proposalAttestations] at ha
+              simp only [witnessedMkBlock, Store.witnessedProposalAttestations] at ha
               exact (List.mem_filter.1 ha).1
     · rfl
   | fgUpdate =>

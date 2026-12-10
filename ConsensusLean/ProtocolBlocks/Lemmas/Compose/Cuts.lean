@@ -34,8 +34,8 @@ private theorem proposal_cuts (st : NodeState A) (t : Time) (x : Nat) :
       refine Or.inr ?_
       simp only [proposeBlock, onBlock]
       split_ifs with hf
-      · exact absurd hf (by simp [mkBlock])
-      · refine ⟨mkBlock dg self (Node.acProposal st t).1.fg t x d.head p, rfl, rfl, ?_⟩
+      · exact absurd hf (by simp [witnessedMkBlock])
+      · refine ⟨witnessedMkBlock dg self (Node.acProposal st t).1.fg t x d.head p, rfl, rfl, ?_⟩
         split
         · exact Or.inl rfl
         · exact Or.inr ⟨_, rfl, rfl⟩
@@ -123,7 +123,7 @@ private theorem onBlock_chain (st : NodeState A) (t : Time) (B : A.Blk) :
   · exact .nil _
   · split
     · rename_i h
-      exact chain_single self ⟨h, rfl⟩
+      exact chain_single self ⟨fun _ => Nat.le_of_not_lt hf, ⟨h, rfl⟩, rfl⟩
     · rename_i fg' h
       exact .cons (st₁ := { st with fg := fg' }) ⟨Nat.le_of_not_lt hf, h, rfl, rfl⟩
         (acCall_chain self _ t _)
@@ -151,7 +151,7 @@ theorem tickStep_chain (st : NodeState A) (t : Time) (x : Nat) (s : TickStep) :
       · rename_i d p _
         exact .cons (st₁ := (Node.acProposal st t).1) ⟨rfl, rfl, rfl, rfl⟩
           (onBlock_chain self (Node.acProposal st t).1 t
-            (mkBlock dg self (Node.acProposal st t).1.fg t x d.head p))
+            (witnessedMkBlock dg self (Node.acProposal st t).1.fg t x d.head p))
     · exact .nil _
   | fgUpdate =>
     simp only [tickStep]
@@ -210,7 +210,7 @@ theorem tick_block_cut_fields (st : NodeState A) (t : Time) (x : Nat) (fgDue : B
         split_ifs at hm
         · simp [Node.acProposal] at hm
         · split at hm <;> simp [acCall, Node.acProposal] at hm <;>
-            obtain ⟨rfl, _⟩ := hm <;> exact ⟨rfl, rfl, by simp [mkBlock], hzero⟩
+            obtain ⟨rfl, _⟩ := hm <;> exact ⟨rfl, rfl, by simp [witnessedMkBlock], hzero⟩
     · simp at hm
   cases fgDue
   · simp only [onTick, runSteps, tickSteps, Bool.false_eq_true, ↓reduceIte, List.foldl_cons,

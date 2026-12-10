@@ -24,7 +24,11 @@ From the initial store, `fg_on_block` accepts the three blocks of either chain i
 step lemmas are those of `Goldilocks/FG/FaultyFinalization`, stated for any parameters. The
 block digest `dg6` maps each of the six block contents to its root and every other content
 (genesis's included) to `0`: it is injective on the seven blocks (`dg6_blk`), the two first
-blocks being told apart by their input. -/
+blocks being told apart by their input.
+
+Gate assumption (witnessed timeout): no block here carries a timeout row at its parent state's
+height, so `Store.gated` names no root and the gate of `fg_on_block` passes trivially; the stores
+written out keep `K` equal to `Σ.T`. -/
 
 namespace Consensus.Goldilocks.ConflictRun
 
@@ -139,14 +143,19 @@ open Classical in
 theorem onBlock_of {st st' : Store P ACP} {B : NodeBlock P ACP} {pr : Nat}
     {σ' : ChainState P.n} (hp : B.parent = some pr) (hnew : st.blocks B.root = none)
     (hpr : (st.blocks pr).isSome) (hanc : Goldilocks.Anc (insert B st.tree) st.F B)
+    (hknew : st.kept B.root = none) (hkpr : (st.kept pr).isSome)
+    (hgate : Store.gated (st.σ pr) B.fgView = [])
     (hσ : P.fg.stateTransition (st.σ pr) B.fgView = some σ')
     (hu : Store.updateFinality
       { st with blocks := Function.update st.blocks B.root (some B)
-                σ := Function.update st.σ B.root σ' } σ' = st') :
+                σ := Function.update st.σ B.root σ',
+                kept := Function.update st.kept B.root (some B),
+                keptσ := Function.update st.keptσ B.root σ' } σ' = st') :
     st.onBlock B = some (st'.addAtts B.fgPayload) := by
   unfold Store.onBlock
-  simp only [hp, hnew, Option.isSome_none, Option.isNone_iff_eq_none,
-    Option.isSome_iff_ne_none.mp hpr, hanc, Bool.false_eq_true, not_true_eq_false, or_self,
+  simp only [hp, hnew, hknew, hgate, Option.isSome_none, Option.isNone_iff_eq_none,
+    Option.isSome_iff_ne_none.mp hpr, Option.isSome_iff_ne_none.mp hkpr, hanc,
+    Bool.false_eq_true, not_true_eq_false, List.not_mem_nil, false_and, exists_false, or_self,
     ↓reduceIte, hσ, hu]
 
 open Classical in
@@ -211,7 +220,9 @@ abbrev s₀ : Store P6 (AC.Payload 6) := Store.init ([], [])
 /-- `s₀` with block `1` and its chain state, before `update_finality`. -/
 def u₁ (c : Bool) : Store P6 (AC.Payload 6) :=
   { s₀ with blocks := Function.update s₀.blocks (blk c 1).root (some (blk c 1))
-            σ := Function.update s₀.σ (blk c 1).root (σ₁ c) }
+            σ := Function.update s₀.σ (blk c 1).root (σ₁ c)
+            kept := Function.update s₀.kept (blk c 1).root (some (blk c 1))
+            keptσ := Function.update s₀.keptσ (blk c 1).root (σ₁ c) }
 
 /-- The store after block `1`: `J = genesis` at `h_j = 1`. -/
 def s₁ (c : Bool) : Store P6 (AC.Payload 6) :=
@@ -221,7 +232,9 @@ def s₁ (c : Bool) : Store P6 (AC.Payload 6) :=
 /-- `s₁` with block `2`, before `update_finality`. -/
 def u₂ (c : Bool) : Store P6 (AC.Payload 6) :=
   { s₁ c with blocks := Function.update (s₁ c).blocks (blk c 2).root (some (blk c 2))
-              σ := Function.update (s₁ c).σ (blk c 2).root (σ₂ c) }
+              σ := Function.update (s₁ c).σ (blk c 2).root (σ₂ c)
+              kept := Function.update (s₁ c).kept (blk c 2).root (some (blk c 2))
+              keptσ := Function.update (s₁ c).keptσ (blk c 2).root (σ₂ c) }
 
 /-- The store after block `2`: `J` = block `1` at `h_j = 2`. -/
 def s₂ (c : Bool) : Store P6 (AC.Payload 6) :=
@@ -231,7 +244,9 @@ def s₂ (c : Bool) : Store P6 (AC.Payload 6) :=
 /-- `s₂` with block `3`, before `update_finality`. -/
 def u₃ (c : Bool) : Store P6 (AC.Payload 6) :=
   { s₂ c with blocks := Function.update (s₂ c).blocks (blk c 3).root (some (blk c 3))
-              σ := Function.update (s₂ c).σ (blk c 3).root (σ₃ c) }
+              σ := Function.update (s₂ c).σ (blk c 3).root (σ₃ c)
+              kept := Function.update (s₂ c).kept (blk c 3).root (some (blk c 3))
+              keptσ := Function.update (s₂ c).keptσ (blk c 3).root (σ₃ c) }
 
 /-- The store after block `3`: `J` = block `2` at `h_j = 3`, and `F` = block `1`. -/
 def s₃ (c : Bool) : Store P6 (AC.Payload 6) :=
@@ -254,12 +269,24 @@ theorem addAtts_hj : (st.addAtts l).hj = st.hj := by
   obtain ⟨atts, h⟩ := st.addAtts_eq l; rw [h]
 theorem addAtts_hmax : (st.addAtts l).hmax = st.hmax := by
   obtain ⟨atts, h⟩ := st.addAtts_eq l; rw [h]
+theorem addAtts_kept : (st.addAtts l).kept = st.kept := by
+  obtain ⟨atts, h⟩ := st.addAtts_eq l; rw [h]
 
 end Fields
 
 @[simp] theorem s₀_blocks (r : Nat) : s₀.blocks r = if r = 0 then some G else none := rfl
 
+@[simp] theorem s₀_kept (r : Nat) : s₀.kept r = if r = 0 then some G else none := rfl
+
 @[simp] theorem s₀_F : s₀.F = G := rfl
+
+/-- No block of the run carries a timeout, so the gate names no root. -/
+theorem gated_blk (σ : ChainState 6) (c : Bool) (i : Nat) :
+    Store.gated σ (blk c i).fgView = [] := by
+  simp only [Store.gated, Block.fgView, blk, List.map_eq_nil_iff, List.filter_eq_nil_iff]
+  intro a ha
+  unfold atts at ha
+  split at ha <;> simp only [tvs, List.mem_map] at ha <;> obtain ⟨_, _, rfl⟩ := ha <;> simp
 
 @[simp] theorem G_root : G.root = 0 := rfl
 
@@ -269,6 +296,9 @@ theorem s₁_blocks (c : Bool) :
 theorem s₁_σ (c : Bool) : (s₁ c).σ = Function.update s₀.σ (rt c 1) (σ₁ c) := by
   rw [s₁, addAtts_σ]; rfl
 theorem s₁_F (c : Bool) : (s₁ c).F = G := by rw [s₁, addAtts_F]; rfl
+theorem s₁_kept (c : Bool) :
+    (s₁ c).kept = Function.update s₀.kept (rt c 1) (some (blk c 1)) := by
+  rw [s₁, addAtts_kept]; rfl
 theorem s₁_J (c : Bool) : (s₁ c).J = G := by rw [s₁, addAtts_J]
 theorem s₁_hj (c : Bool) : (s₁ c).hj = (σ₁ c).hj := by rw [s₁, addAtts_hj]
 theorem s₁_hmax (c : Bool) : (s₁ c).hmax = max 1 (σ₁ c).h := by rw [s₁, addAtts_hmax]; rfl
@@ -279,6 +309,9 @@ theorem s₂_blocks (c : Bool) :
 theorem s₂_σ (c : Bool) : (s₂ c).σ = Function.update (s₁ c).σ (rt c 2) (σ₂ c) := by
   rw [s₂, addAtts_σ]; rfl
 theorem s₂_F (c : Bool) : (s₂ c).F = G := by rw [s₂, addAtts_F]; exact s₁_F c
+theorem s₂_kept (c : Bool) :
+    (s₂ c).kept = Function.update (s₁ c).kept (rt c 2) (some (blk c 2)) := by
+  rw [s₂, addAtts_kept]; rfl
 theorem s₂_J (c : Bool) : (s₂ c).J = blk c 1 := by rw [s₂, addAtts_J]
 theorem s₂_hj (c : Bool) : (s₂ c).hj = (σ₂ c).hj := by rw [s₂, addAtts_hj]
 theorem s₂_hmax (c : Bool) : (s₂ c).hmax = max (max 1 (σ₁ c).h) (σ₂ c).h := by
@@ -325,7 +358,8 @@ theorem onBlock₁ (c : Bool) : s₀.onBlock (blk c 1) = some (s₁ c) := by
     updateFinality_J (u₁ c) (σ₁ c) (by rw [hJ]; simp [u₁, blk, h1.symm])
       .refl hl (by rw [hF]; simp [u₁, blk, h1.symm])
   exact onBlock_of (pr := 0) rfl (by simp [blk, h1]) rfl
-    (.single ⟨Or.inr (mem_tree rfl), Or.inl rfl, rfl⟩) (stateTransition₁ c) hu
+    (.single ⟨Or.inr (mem_tree rfl), Or.inl rfl, rfl⟩) (by simp [blk, h1]) rfl (gated_blk _ c 1)
+    (stateTransition₁ c) hu
 
 /-- `s₁` accepts block `2`. -/
 theorem onBlock₂ (c : Bool) : (s₁ c).onBlock (blk c 2) = some (s₂ c) := by
@@ -352,10 +386,15 @@ theorem onBlock₂ (c : Bool) : (s₁ c).onBlock (blk c 2) = some (s₂ c) := by
     Or.inr (by change (s₁ c).blocks 0 = some G; rw [s₁_blocks]; simp [h1.symm])
   have h₁' : blk c 1 ∈ insert (blk c 2) (s₁ c).tree :=
     Or.inr (by change (s₁ c).blocks (rt c 1) = some _; rw [s₁_blocks]; simp)
-  refine onBlock_of (pr := rt c 1) (by simp [blk, par]) ?_ ?_ ?_ (stateTransition₂ c) hu
+  refine onBlock_of (pr := rt c 1) (by simp [blk, par]) ?_ ?_ ?_ ?_ ?_ (gated_blk _ c 2)
+    (stateTransition₂ c) hu
   · change (s₁ c).blocks (rt c 2) = none
     rw [s₁_blocks]; simp [h12.symm, h2]
   · rw [s₁_blocks]; simp
+  rotate_left
+  · change (s₁ c).kept (rt c 2) = none
+    rw [s₁_kept]; simp [h12.symm, h2]
+  · rw [s₁_kept]; simp
   · rw [s₁_F]
     exact anc_tail (Y := blk c 1) (.single ⟨hG', h₁', by simp [blk, par]⟩) h₁' (Or.inl rfl)
       (by simp [blk, par])
@@ -404,10 +443,15 @@ theorem onBlock₃ (c : Bool) : (s₂ c).onBlock (blk c 3) = some (s₃ c) := by
     change (s₂ c).blocks (rt c 1) = some _; rw [s₂_blocks, s₁_blocks]; simp [h12])
   have h₂' : blk c 2 ∈ insert (blk c 3) (s₂ c).tree := Or.inr (by
     change (s₂ c).blocks (rt c 2) = some _; rw [s₂_blocks]; simp)
-  refine onBlock_of (pr := rt c 2) (by simp [blk, par]) ?_ ?_ ?_ (stateTransition₃ c) hu
+  refine onBlock_of (pr := rt c 2) (by simp [blk, par]) ?_ ?_ ?_ ?_ ?_ (gated_blk _ c 3)
+    (stateTransition₃ c) hu
   · change (s₂ c).blocks (rt c 3) = none
     rw [s₂_blocks, s₁_blocks]; simp [h13.symm, h23.symm, h3]
   · rw [s₂_blocks]; simp
+  rotate_left
+  · change (s₂ c).kept (rt c 3) = none
+    rw [s₂_kept, s₁_kept]; simp [h13.symm, h23.symm, h3]
+  · rw [s₂_kept]; simp
   · rw [s₂_F]
     exact anc_tail (Y := blk c 2) (anc_tail (Y := blk c 1)
       (.single ⟨hG', h₁', by simp [blk, par]⟩) h₁' h₂' (by simp [blk, par])) h₂' (Or.inl rfl)

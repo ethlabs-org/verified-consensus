@@ -351,13 +351,14 @@ theorem selected_cut_lt_blockStamp_of_late
       cases htofg
   have hCk : C ∈ (tr.state z (k + 1)).fg.tree := by
     have ha := (hrun.cutLaw z k _ hAt (hrun.antitone hkt hz)).2.1
-    obtain ⟨pr, cs, _, _, _, _, _, he⟩ := law.accept_shape _ _ _ ha
+    obtain ⟨pr, cs, kk, kσ, _, _, _, _, _, he⟩ := law.accept_shape _ _ _ ha
     rw [tr.state_succ_of_call hAt, he]
     obtain ⟨atts, he'⟩ := Store.addAtts_eq
       (Store.updateFinality
         { (tr.state z k).fg with
           blocks := Function.update (tr.state z k).fg.blocks C.root (some C),
-          σ := Function.update (tr.state z k).fg.σ C.root cs } cs) C.fgPayload
+          σ := Function.update (tr.state z k).fg.σ C.root cs, kept := kk, keptσ := kσ } cs)
+      C.fgPayload
     rw [he']
     change (Store.updateFinality _ cs).blocks C.root = some C
     rw [(Store.updateFinality_spec _ _).1]

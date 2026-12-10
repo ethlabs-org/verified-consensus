@@ -24,7 +24,10 @@ digest `dgP`:
 * `acProjection_needs_payload`: all of these hold, and the AC projection is not an `ACLocalRun`,
   because that call breaks the frame law's input contract (`validPayload`). So requirement 5
   cannot be dropped from `ACProjection`;
-* `payloadAC_not_reqPayload`: requirement 5 is what fails (by `Compose.ac_projection`). -/
+* `payloadAC_not_reqPayload`: requirement 5 is what fails (by `Compose.ac_projection`).
+
+Gate assumption (witnessed timeout): the own block carries no attestation, so `Store.gated`
+names no root for it and the gate of its `fg_on_block` passes trivially. -/
 
 namespace Consensus.Goldilocks.Compose.Test.ProjectionRejection
 
@@ -113,7 +116,7 @@ theorem tickState_one : tickState payloadAC dgP 1 = Node.init payloadAC := by
 
 /-- The own block of time `1`, on the initial FG state. -/
 noncomputable abbrev ownBlock : payloadAC.Blk :=
-  mkBlock dgP v0 (Store.init (P := P₁) ()) 1 0 (P₁.genesisBlock ()) ()
+  witnessedMkBlock dgP v0 (Store.init (P := P₁) ()) 1 0 (P₁.genesisBlock ()) ()
 
 /-- The FG accepts the own block of time `1` on the initial FG state. -/
 theorem init_onBlock : ∃ fg', (Store.init (P := P₁) ()).onBlock ownBlock = some fg' := by
@@ -124,7 +127,7 @@ theorem init_onBlock : ∃ fg', (Store.init (P := P₁) ()).onBlock ownBlock = s
     · exact absurd (congrArg Prod.fst h) (by simp [genContent])
     · omega
   have hB : ownBlock = ⟨dgP (some 0) 1 0 [] (), some 0, 1, v0, 0, [], ()⟩ := by
-    simp only [ownBlock, mkBlock, hslot]
+    simp only [ownBlock, witnessedMkBlock, hslot]
     rfl
   rw [hB]
   have hg : P₁.genesisBlock () ∈ (Store.init (P := P₁) ()).tree := rfl
@@ -132,14 +135,21 @@ theorem init_onBlock : ∃ fg', (Store.init (P := P₁) ()).onBlock ownBlock = s
     change (if dgP (some 0) 1 0 [] () = 0 then some (P₁.genesisBlock ()) else none).isSome = false
     rw [ite_eq_right hroot]; rfl
   have h2 : ((Store.init (P := P₁) ()).blocks 0).isNone = false := rfl
+  have hk1 : ((Store.init (P := P₁) ()).kept (dgP (some 0) 1 0 [] ())).isSome = false := by
+    change (if dgP (some 0) 1 0 [] () = 0 then some (P₁.genesisBlock ()) else none).isSome = false
+    rw [ite_eq_right hroot]; rfl
+  have hk2 : ((Store.init (P := P₁) ()).kept 0).isNone = false := rfl
   unfold Store.onBlock
   dsimp only
   split_ifs with hc
   · exfalso
-    rcases hc with hc | hc | hc
+    rcases hc with hc | hc | hc | hc | hc | ⟨w, hw, -⟩
     · rw [h1] at hc; cases hc
     · rw [h2] at hc; cases hc
     · exact hc (Relation.ReflTransGen.single ⟨Set.mem_insert_of_mem _ hg, Set.mem_insert _ _, rfl⟩)
+    · rw [hk1] at hc; cases hc
+    · rw [hk2] at hc; cases hc
+    · exact List.not_mem_nil hw
   · split
     · rename_i hn
       unfold FG.FGParams.stateTransition at hn
@@ -161,9 +171,9 @@ theorem tickCuts_one :
   obtain ⟨fg', hon⟩ := init_onBlock
   simp only [ownBlock] at hon hsl ⊢
   have hob : ∀ st : NodeState payloadAC, st.fg = Store.init () →
-      (Node.onBlock v0 st 1 (mkBlock dgP v0 (Store.init ()) 1 0 (P₁.genesisBlock ()) ())).2 =
-        [.fg (.block (mkBlock dgP v0 (Store.init ()) 1 0 (P₁.genesisBlock ()) ()) true),
-          .ac ⟨.block (mkBlock dgP v0 (Store.init ()) 1 0 (P₁.genesisBlock ()) ()),
+      (Node.onBlock v0 st 1 (witnessedMkBlock dgP v0 (Store.init ()) 1 0 (P₁.genesisBlock ()) ())).2 =
+        [.fg (.block (witnessedMkBlock dgP v0 (Store.init ()) 1 0 (P₁.genesisBlock ()) ()) true),
+          .ac ⟨.block (witnessedMkBlock dgP v0 (Store.init ()) 1 0 (P₁.genesisBlock ()) ()),
             frame { st with fg := fg' }, []⟩] := by
     intro st hst
     simp only [Node.onBlock, hsl, ite_false, hst]

@@ -34,7 +34,7 @@ theorem proposal_data_of_tick {p : Fin sp.n} {j x s : Nat} {fgDue : Bool}
     (hPr : Node.Proposes proposer p (tr.time (j + 2)))
     (hr : (Node.acProposal (Node.tickStep proposer dg p (tr.state p j) (tr.time (j + 2)) x
       .acTick).1 (tr.time (j + 2))).2.2 = some (d, pay))
-    (hB : P = Node.mkBlock dg p (tr.state p j).fg (tr.time (j + 2)) x d.head pay)
+    (hB : P = Node.witnessedMkBlock dg p (tr.state p j).fg (tr.time (j + 2)) x d.head pay)
     (hts : tr.time (j + 2) = sp.ts s)
     (hcut : ∀ c, tr.CallAt p j c → Node.CutStep p (tr.time j) (tr.state p j) c (tr.post j))
     (hproj : tr.projAC.state p (j + 1) = (tr.state p (j + 1)).ac) :

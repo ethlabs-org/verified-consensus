@@ -6,10 +6,24 @@ public import ConsensusLean.Instances.Goldilocks.Spec.FG.Store.View
 /-! # Goldilocks FG store: the handlers
 
 fg.tex Figure "FG: handlers, finality caches and frame": `fg_on_attestation`,
-`update_finality` and `fg_on_block`. `fg_on_block` returns the new FG state, or `none` when it
-refuses the block: a held root, a parent that is not held, a block that does not extend `Σ.F`,
-or a failed assertion of `state_transition` (no write). An accepted block's attestations enter
-the pool after the block's finality update.
+`update_finality` and `fg_on_block`, with the dependency store `K` of the witnessed timeout.
+
+`fg_on_block` has three outcomes. A block enters `K` (`keep`) when its root is new to `K`, its
+parent and the witness of every gated row (`gated`: the timeouts at the parent state's height)
+are in `K`, and its state transition succeeds, whatever `Σ.F` is; `keptσ` records its state. A
+block entering `K` also enters `Σ.T` (`onBlock`) exactly when it extends `Σ.F`: then
+`update_finality` runs and its attestations enter the pool. A block `onBlock` refuses (it does
+not extend `Σ.F`, or another test fails) can still be written to `K` by `keep`, off `Σ.F`; only
+when `keep` refuses too is there no write. `onBlock` returns the state after a `Σ.T` acceptance
+and `none` otherwise; `keep` the state after a `K` admission (applied when `onBlock` is `none`).
+`onBlock` also tests that the root is new to `Σ.T` and the parent is in `Σ.T`: on reachable
+states these follow from the `K` tests (`Σ.T ⊆ K`, and a block of `K` that extends `Σ.F` is in
+`Σ.T`).
+
+Under today's chain rules a gated row names the parent chain's entry, a block of the parent's
+chain and so in `K`: on reachable states the gate passes for every block whose state transition
+from its kept parent succeeds (`Reachable.gate_kept`); it can name a missing root only for a
+block whose transition fails, which both handlers refuse anyway.
 
 This module holds only what the Challenge statements reach; `Store.Step` and `Reachable` are in
 `Milestones/Spec/FG/Store/Handlers` (`docs/decisions.md`
@@ -51,17 +65,43 @@ noncomputable def updateFinality (st : Store P ACP) (σ : FG.ChainState P.n) : S
       else st₂
   | none => st₂
 
+/-- The gate of the witnessed timeout for a block read against its parent's state `σ`: the roots
+named by its timeouts at `σ`'s height (the witnesses of the progress-counting timeouts). -/
+def gated {n : Nat} (σ : FG.ChainState n) (B : FG.FGBlock n) : List Nat :=
+  (B.atts.filter fun a => a.timeout && decide (a.h = σ.h)).map FG.Att.T
+
 open Classical in
-/-- `fg_on_block(Σ, B)`: refuse (`none`) a block whose root is held, whose parent is not held,
-that does not extend `Σ.F`, or whose state transition from the parent's state fails; otherwise
-add `B` and `σ[B]`, run `update_finality`, then `fg_on_attestation` for each attestation of
-`B` in order. -/
+/-- Admission to `K`: refuse (`none`) a block without a parent, whose root is kept, whose parent
+is not kept, for which a root that the gate names is not kept, or whose state transition from its
+parent's state (`keptσ`) fails; otherwise add `B` to `K` and its state to `keptσ`. Nothing else
+is written. -/
+noncomputable def keep (st : Store P ACP) (B : NodeBlock P ACP) : Option (Store P ACP) :=
+  match B.parent with
+  | none => none
+  | some pr =>
+      if (st.kept B.root).isSome ∨ (st.kept pr).isNone ∨
+          ∃ w ∈ gated (st.keptσ pr) B.fgView, (st.kept w).isNone then
+        none
+      else
+        match P.fg.stateTransition (st.keptσ pr) B.fgView with
+        | none => none
+        | some σ' =>
+            some { st with kept := Function.update st.kept B.root (some B),
+                           keptσ := Function.update st.keptσ B.root σ' }
+
+open Classical in
+/-- `fg_on_block(Σ, B)` when it accepts `B` into `Σ.T`: refuse (`none`) a block whose root is
+held or kept, whose parent is not held or not kept, for which a root that the gate names is not
+kept, that does not extend `Σ.F`, or whose state transition from the parent's state fails;
+otherwise add `B` to `Σ.T` and `K` and `σ[B]` (to `Σ.σ` and `keptσ`), run `update_finality`,
+then `fg_on_attestation` for each attestation of `B` in order. -/
 noncomputable def onBlock (st : Store P ACP) (B : NodeBlock P ACP) : Option (Store P ACP) :=
   match B.parent with
   | none => none
   | some pr =>
       if (st.blocks B.root).isSome ∨ (st.blocks pr).isNone ∨
-          ¬ Goldilocks.Anc (insert B st.tree) st.F B then
+          ¬ Goldilocks.Anc (insert B st.tree) st.F B ∨ (st.kept B.root).isSome ∨
+          (st.kept pr).isNone ∨ ∃ w ∈ gated (st.σ pr) B.fgView, (st.kept w).isNone then
         none
       else
         match P.fg.stateTransition (st.σ pr) B.fgView with
@@ -69,7 +109,9 @@ noncomputable def onBlock (st : Store P ACP) (B : NodeBlock P ACP) : Option (Sto
         | some σ' =>
             let st₁ : Store P ACP :=
               { st with blocks := Function.update st.blocks B.root (some B),
-                        σ := Function.update st.σ B.root σ' }
+                        σ := Function.update st.σ B.root σ',
+                        kept := Function.update st.kept B.root (some B),
+                        keptσ := Function.update st.keptσ B.root σ' }
             some ((updateFinality st₁ σ').addAtts B.fgPayload)
 
 end Consensus.Goldilocks.Store

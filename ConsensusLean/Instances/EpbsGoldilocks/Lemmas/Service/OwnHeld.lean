@@ -118,7 +118,7 @@ theorem ingestLog_own_proposal (L : Local ep p) (s : Nat) (hs : (params L).slot 
   dsimp only at hready ⊢
   have hpar : it.parent = parentRef ep.genesisRoot d.head.root := by rw [hit]
   have hsl : it.slot = s := by rw [hit]
-  have hatts : it.atts = L.node.fg.proposalAttestations d.head := by rw [hit]
+  have hatts : it.atts = L.node.fg.witnessedProposalAttestations d.head := by rw [hit]
   have hpp : it.header.parentPayload = h.parentPayload := by rw [hit]
   have hbid : it.header.bid = h.bid := by rw [hit]
   clear hit

@@ -237,6 +237,16 @@ private theorem inventory_mono {io : VoteAuth sp.n binding} {P Q : Wire sp.n bin
   ⟨h.reachable, fun B hB o ho => hPQ o (h.blocks B hB o ho),
     fun s v hv => (h.votes s v hv).imp fun _ => hPQ _, fun a ha => hPQ _ (h.atts a ha), h.gate⟩
 
+private theorem inventory_keep {io : VoteAuth sp.n binding} {P : Wire sp.n binding → Prop}
+    {st : NodeState (goldilocksNode sp)} (h : Inventory io P st) {B : Blk sp}
+    (hon : st.fg.onBlock B = none) :
+    Inventory io P { st with fg := (st.fg.keep B).getD st.fg } := by
+  obtain ⟨hb, -, -, -, -, ha, -⟩ := Store.keep_getD_fields st.fg B
+  refine ⟨h.reachable.keep_getD hon, fun X hX o ho => h.blocks X ?_ o ho, h.votes,
+    fun a ha' => h.atts a (by rw [← ha]; exact ha'), h.gate⟩
+  rw [← Store.keep_getD_tree st.fg B]
+  exact hX
+
 private theorem inventory_block {io : VoteAuth sp.n binding} {P : Wire sp.n binding → Prop}
   {st : NodeState
     (goldilocksNode sp)}
@@ -249,7 +259,8 @@ private theorem inventory_block {io : VoteAuth sp.n binding} {P : Wire sp.n bind
   split_ifs at he ⊢
   · exact h
   · split
-    · exact h
+    · rename_i hon
+      exact inventory_keep h hon
     · rename_i fg' hfg
       rw [hfg] at he
       apply inventory_call (inventory_accept h hfg hB) self t (.block B) trivial

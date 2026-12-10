@@ -524,7 +524,7 @@ theorem tickRun_readyProposal (s : Nat) (hs : 1 ≤ s) :
     exact ⟨_, _, rfl⟩
   obtain ⟨hacc, htk⟩ := Healing.own_block_accepted hrun.toLocalRun n1_requirements dg1_genesis
     hnc (Set.mem_univ v0) hg hP hr
-  set B := Node.mkBlock dg1 v0 (Node.acProposal (Node.tickStep (fun _ => v0) dg1 v0
+  set B := Node.witnessedMkBlock dg1 v0 (Node.acProposal (Node.tickStep (fun _ => v0) dg1 v0
     ((tickRun N1 dg1).state v0 (8 * t)) ((t : Nat) : Int) 0 .acTick).1 ((t : Nat) : Int)).1.fg
     ((t : Nat) : Int) 0 d.head pay with hB
   have hBslot : B.slot = s := hslot

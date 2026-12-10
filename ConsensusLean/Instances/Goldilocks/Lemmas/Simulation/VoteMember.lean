@@ -110,7 +110,7 @@ private theorem processOne_voteMember io hs (st : State sp binding) o (h : VoteM
     split <;> exact block_voteMember st _ h
   · exact acCall_voteMember st (some o) _ h
   · unfold relayIf
-    split <;> simpa only [VoteMember, apply, Node.onAttestation, emitted,
+    split <;> simpa only [VoteMember, witnessedApply, Node.onAttestation, emitted,
       List.flatMap_cons, List.flatMap_nil, List.nil_append, List.append_nil] using h
   · exact h
 
@@ -225,7 +225,7 @@ theorem emits_mayVote_of_mem_exec (proposer : Nat → Fin sp.n)
           cases f with
           | block B acc =>
             cases acc
-            · rw [hstep.2]
+            · rw [hstep.2.2]
             · rw [hstep.2.2.1]
           | attestation a => rw [hstep.2.1]
           | attest C r =>

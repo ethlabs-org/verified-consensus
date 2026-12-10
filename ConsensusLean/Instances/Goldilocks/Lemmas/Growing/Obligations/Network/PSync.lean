@@ -49,12 +49,12 @@ private theorem ownBlockAt_accept (hrun : LocalRun proposer dg H sg tr ini)
     have h := Compose.honest_block_accepted_from proposer dg y (hreq y)
       hroot cfg _ _ x fgDue hr hs hp dd pay (by rw [hst]; exact hdp)
     simp only [hst] at h
-    have key : Compose.NoCollOn dg (insert B ((tr.upTo d).state y j).fg.tree) →
+    have key : Compose.NoCollOn dg (insert B ((tr.upTo d).state y j).fg.keptSet) →
         ∃ fg', ((tr.upTo d).state y j).fg.onBlock B = some fg' := by
       rw [hB]
       exact fun hnc => (h.2.2.2.2.2.2 hnc).2
     have hon := key (hnc'.mono (Set.insert_subset_iff.2
-      ⟨Or.inr ⟨y, j + 2, acc, hc'⟩, Compose.tree_subset_run run hy j⟩))
+      ⟨Or.inr ⟨y, j + 2, acc, hc'⟩, Compose.kept_subset_run run hy j⟩))
     have he := hacc.mpr hon
     subst acc
     exact hc
@@ -333,14 +333,14 @@ theorem held_forward_blockCall_before_at {V : Type} [Fintype V] [DecidableEq V] 
     rw [hxy] at hdecode
     have hstamp : t = u := released_forward_stamp S rho hn hv hi ho hdecode
     have hacc : ∃ k < cutMap S rho hn (i + 1),
-        (simTrace S rho hn).AcceptAt (rho.ownKey (rho.key y)) k B ∧
+        (simTrace S rho hn).KeptAt (rho.ownKey (rho.key y)) k B ∧
         (simTrace S rho hn).time k = t := by
       rcases hi with he | ⟨receipt, he⟩
-      · exact tick_released_forward_acceptance S rho hn hv he ho hdecode
-      · exact delivery_released_forward_acceptance S rho hn hv he ho hdecode
+      · exact tick_released_forward_kept S rho hn hv he ho hdecode
+      · exact delivery_released_forward_kept S rho hn hv he ho hdecode
     obtain ⟨k, _, ha, ht⟩ := hacc
     have hk : (simTrace S rho hn).time k < D := ht ▸ hstamp ▸ huD
-    exact ⟨k, before hk, ht.ge, ⟨true, hkey ▸ ha⟩, hk⟩
+    exact ⟨k, before hk, ht.ge, hkey ▸ ha.blockCallAt, hk⟩
   · obtain ⟨i, hi⟩ := hr
     have htu := received_forward_stamp_le_of_stamp_at
       S rho hn hv hi (.refl o) hx hdecode

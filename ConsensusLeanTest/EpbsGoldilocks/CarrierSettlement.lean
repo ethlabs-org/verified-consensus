@@ -25,7 +25,9 @@ abbrev carrier : Wire.Object 2 := .mk (.signed 0 (.proposer 2)) (.item item) [si
 /-- Start at a finalized external block with the signed HEAD already seen. -/
 noncomputable def pre : Family.Local ep pub :=
   let L := Family.init ep pub 0 fun _ => false
-  let fg := {L.node.fg with F := B, J := B, blocks := Function.update L.node.fg.blocks 1 (some B)}
+  let fg := {L.node.fg with
+    F := B, J := B, blocks := Function.update L.node.fg.blocks 1 (some B),
+    kept := Function.update L.node.fg.kept 1 (some B)}
   {L with time := 8, seen := [signature], node := {L.node with fg := fg}}
 
 noncomputable abbrev post := Family.ingest pre carrier [(item, 1)]
@@ -47,7 +49,12 @@ private theorem admitted : ∃ st, pre.node.fg.onBlock C = some st := by
   unfold Store.onBlock
   rw [show C.parent = some 1 from rfl]
   dsimp only
-  rw [ite_eq_right_of_eq_false _ _ (eq_false (by simp [hn, hp]; exact ⟨rfl, ha⟩))]
+  rw [ite_eq_right_of_eq_false _ _ (eq_false (by
+    simp [hn, hp]; exact ⟨rfl, ha, rfl, by change some B ≠ none; simp,
+    fun x hx => by
+      simp only [Store.gated, Block.fgView, List.mem_map, List.mem_filter] at hx
+      obtain ⟨a, ⟨ha, -⟩, -⟩ := hx
+      exact (List.not_mem_nil (show a ∈ ([] : List (FG.Att 2)) from ha)).elim⟩))]
   erw [ht]
   exact ⟨_, rfl⟩
 

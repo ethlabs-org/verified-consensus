@@ -954,11 +954,11 @@ theorem tick_B0 {st : NodeState N1} (hg : Good st 1) :
 
 theorem mkBlock_tick {fg : Store sp1.toParams N1.Payload} {k : Nat} (h : FGGood fg k)
     (ha : fg.atts = attList k) :
-    Node.mkBlock dg1 v0 fg ((4 * (k + 1) : Nat) : Int) 0 (blk k) ([cv k], [cv k]) =
+    Node.witnessedMkBlock dg1 v0 fg ((4 * (k + 1) : Nat) : Int) 0 (blk k) ([cv k], [cv k]) =
       blk (k + 1) := by
   have hs : sp1.toParams.slotOf (((4 * (k + 1) : Nat) : Int)) = k + 1 := by
     rw [slotOf_nat]; omega
-  unfold Node.mkBlock
+  unfold Node.witnessedMkBlock
   rw [proposalAttestations_blk h ha, hs, blk_fgPayload]
   rfl
 
@@ -1047,7 +1047,8 @@ theorem tick_A {st : NodeState N1} {k : Nat} (hg : Good st (4 * (k + 1))) :
     rfl
   · have ht1 : tip (t + 1) = k + 1 := tip_A1 k
     refine ⟨?_, ?_, ?_, ?_⟩
-    · rw [honA, ht1]; exact ⟨hfg'.blocks, hfg'.sigma, hfg'.J, hfg'.hj, hfg'.hmax, hfg'.F⟩
+    · rw [honA, ht1]; exact ⟨hfg'.blocks, hfg'.sigma, hfg'.J, hfg'.hj, hfg'.hmax, hfg'.F,
+        hfg'.kept⟩
     · rw [honA, ht1]
     · rw [ht1]; exact hrec'
     · have hperm : A₃.mayVote = st.ac.mayVote := by

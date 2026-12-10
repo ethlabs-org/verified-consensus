@@ -169,7 +169,7 @@ theorem confirmed_inBy_at (hv : rho.ExecutionValid)
       exact False.elim (hpos (by simpa using h0))
     · obtain ⟨j, x, fgDue, _, _, _, d, p', _, hB, _⟩ := hg
       rw [hB, digestOf_eq S rho]
-      simp only [Node.mkBlock]
+      simp only [Node.witnessedMkBlock]
       erw [dgOf_eq]
       exact taggedRoot_ne _ _
   intro v hr

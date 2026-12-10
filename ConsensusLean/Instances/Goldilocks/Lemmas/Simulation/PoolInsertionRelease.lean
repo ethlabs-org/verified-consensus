@@ -413,10 +413,10 @@ private theorem queuedChecked_processOne (hs : List (Header Info × Nat)) (st : 
   · simp only [AsChainShape.processOne_eq, he]
     exact h
   · simp only [AsChainShape.processOne_eq, he]
-    refine hrelay _ _ _ (queuedChecked_apply S st none _ h hown
+    refine hrelay _ _ _ (queuedChecked_witnessedApply S st none _ h hown
       (fun ℓ hℓ => onBlock_val _ _ _ _ hℓ) (fun _ _ h => by cases h))
   · simp only [AsChainShape.processOne_eq, he]
-    refine queuedChecked_apply S st (some o) _ h hown ?_ ?_
+    refine queuedChecked_witnessedApply S st (some o) _ h hown ?_ ?_
     · intro ℓ hℓ
       simp only [Node.onMessage, List.mem_singleton] at hℓ
       exact acCall_val _ _ _ _ hℓ
@@ -432,7 +432,7 @@ private theorem queuedChecked_processOne (hs : List (Header Info × Nat)) (st : 
         exact ⟨z, ho, hck⟩
       · cases ha
   · simp only [AsChainShape.processOne_eq, he]
-    refine hrelay _ _ _ (queuedChecked_apply S st none _ h hown ?_ (fun _ _ h => by cases h))
+    refine hrelay _ _ _ (queuedChecked_witnessedApply S st none _ h hown ?_ (fun _ _ h => by cases h))
     intro ℓ hℓ
     simp [Node.onAttestation] at hℓ
 
@@ -459,7 +459,7 @@ theorem queuedChecked_recordOwn (st : State sp S.vote) o hs (h : QueuedChecked S
   split
   · exact (queuedChecked_iff S _).mpr hfields
   · split
-    · exact queuedChecked_apply S st none _ h hown (fun ℓ hℓ => onBlock_val _ _ _ _ hℓ)
+    · exact queuedChecked_witnessedApply S st none _ h hown (fun ℓ hℓ => onBlock_val _ _ _ _ hℓ)
         (fun _ _ h => by cases h)
     · exact h
   · exact h
@@ -478,7 +478,7 @@ theorem queuedChecked_nodeTick {sign : Fin sp.n → Time → Bool} (st : State s
   split
   · apply (queuedChecked_iff S _).mpr
     apply (queuedChecked_iff S _).mp
-      (queuedChecked_apply S st none _ h hown ?_ (fun _ _ h => by cases h))
+      (queuedChecked_witnessedApply S st none _ h hown ?_ (fun _ _ h => by cases h))
     intro ℓ hℓ
     exact acCall_val _ _ _ _ (List.mem_singleton.mp hℓ)
   · exact h

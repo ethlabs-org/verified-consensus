@@ -8,7 +8,11 @@ public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Run
 A node's FG store is the initial one until it accepts the slot-1 block `B` (`onBlock_init`), and
 then holds genesis and `B` with genesis finalized (`Store1`). The frames of both, erased, hold
 only genesis and `B`. `blk it` is the beacon of an item proposed by key `k0`; `FOK` is the frame
-predicate of the run: genesis, and `blk it` from time `4`, binding genesis EMPTY. -/
+predicate of the run: genesis, and `blk it` from time `4`, binding genesis EMPTY.
+
+Gate assumption (witnessed timeout): no block here carries a timeout row at its parent state's
+height, so `Store.gated` names no root and the gate of `fg_on_block` passes trivially; the stores
+written out keep `K` equal to `Σ.T`. -/
 
 namespace Consensus.EpbsGoldilocks.MultiNode
 
@@ -83,7 +87,11 @@ theorem onBlock_init (as : List (FG.Att sp2.toParams.n)) :
   have hanc : Goldilocks.Anc (insert B st0.tree) st0.F B :=
     Relation.ReflTransGen.single ⟨Set.mem_insert_of_mem _ (mem_tree_st0.2 rfl),
       Set.mem_insert _ _, hp⟩
-  rw [ite_eq_right_iff.2 (absurd · (by simp [hnone, st0_blocks]; exact hanc))]
+  have hknone : st0.kept B.root = none := by
+    change (if B.root = 0 then _ else none) = none; rw [ite_eq_right_iff.2 (absurd · hr)]
+  rw [ite_eq_right_iff.2 (absurd · (by
+    simp [hnone, hknone, st0_blocks, Store.gated, Block.fgView, hf]
+    exact ⟨hanc, by decide⟩))]
   obtain ⟨σ', ht, hJ, hF, hhj⟩ : ∃ σ', sp2.toParams.fg.stateTransition (st0.σ 0) B.fgView =
       some σ' ∧ σ'.J = 0 ∧ σ'.F = 0 ∧ σ'.hj = 0 := by
     have hc : (st0.σ 0).s < (Block.fgView B).slot ∧ ∀ a ∈ (Block.fgView B).atts,

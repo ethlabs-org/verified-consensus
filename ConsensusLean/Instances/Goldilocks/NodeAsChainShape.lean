@@ -112,13 +112,14 @@ def BlockShaped : ShapeObj P.n K I B → Prop
 variable [DecidableEq I] (C : WireCodec A K I B) (D : Adapter A K I B S)
 
 open Classical in
-/-- Dispatch a single receipt. Relay a block only on new acceptance, and relay attestations. -/
+/-- Dispatch a single receipt. Relay a block only when it newly enters the dependency store `K`
+(accepted into `Σ.T` or admitted to `K` only), and relay attestations. -/
 noncomputable def processOne (hs : List (Header I × Nat)) (st : S) (o : ShapeObj P.n K I B) : S :=
   match canonEvent C hs o with
   | some (.block b) =>
       let r := Node.onBlock (D.self st) (D.node st) (D.now st) b
       D.relayIf (D.applyCuts st none r)
-        ((D.node st).fg.blocks b.root ≠ some b ∧ r.1.fg.blocks b.root = some b) o
+        ((D.node st).fg.kept b.root ≠ some b ∧ r.1.fg.kept b.root = some b) o
   | some (.message m) =>
       D.applyCuts st (some o) (Node.onMessage (D.self st) (D.node st) (D.now st) m)
   | some (.attestation a) =>
@@ -176,7 +177,7 @@ noncomputable def propose (st : S) (_s : Slot) :
   match r.2.2 with
   | none => (st', none)
   | some (d, p) =>
-      let atts := r.1.fg.proposalAttestations d.head
+      let atts := r.1.fg.witnessedProposalAttestations d.head
       (st', some (parentRef P.genesisRoot (some d.head.root), C.encode atts p, C.carried atts p))
 
 /-- Apply the own-block call after release provided its digest. -/

@@ -94,7 +94,7 @@ theorem lineHeight_of_viable {lo hi : Time} {M : Nat} {top : Prop}
 /-- **The line height of a proposal accepted on a viable parent** (`LineHeight` from the math
 leaf `accepted_proposal_height`). When an honest node's logged cut in the window accepts `B` on
 a parent `D` held and viable in the store before the cut, carrying every row of that store's
-`proposalAttestations` for `D`, then at every honest call store of the window holding `B`, `B`
+`witnessedProposalAttestations` for `D`, then at every honest call store of the window holding `B`, `B`
 is at height at least `M - 1`, and at a tight cut strictly above `M - 1`. -/
 theorem lineHeight_of_accepted {lo hi : Time} {M : Nat} {top : Prop}
     {J B D : Beacon (Fintype.card V)} (hW : FrameWindow r lo hi M top J) (hclean : CleanRun r)
@@ -103,7 +103,7 @@ theorem lineHeight_of_accepted {lo hi : Time} {M : Nat} {top : Prop}
     (hx : r.2.point.HonestAt x (evtTime r k)) (hl : lo ≤ evtTime r k) (hh : evtTime r k ≤ hi)
     (hp : B.parent = some D.root) (hD : D ∈ (fgBeforeCall r x k p).tree)
     (hv : (fgBeforeCall r x k p).IsViable D)
-    (hatts : ∀ a ∈ (fgBeforeCall r x k p).proposalAttestations D, a ∈ B.fgPayload) :
+    (hatts : ∀ a ∈ (fgBeforeCall r x k p).witnessedProposalAttestations D, a ∈ B.fgPayload) :
     LineHeight r lo hi M top J B := by
   have hpl : p < (eventLog r x k).length := (List.getElem?_eq_some_iff.mp he).1
   have hkl : k < r.2.events.length := (isCall_of_log_index hpl).1

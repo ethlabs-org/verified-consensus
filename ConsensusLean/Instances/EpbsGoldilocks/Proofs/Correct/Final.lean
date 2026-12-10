@@ -28,9 +28,13 @@ private theorem fg_final_succ (y : Fin (Fintype.card V)) (i : Nat) :
     rw [hcall.1] at hs
     cases l with
     | block B acc =>
-      rcases hs with ⟨_, hb, _⟩ | ⟨_, _, he⟩
+      rcases hs with ⟨_, hb, _⟩ | ⟨_, _, he, -⟩
       · exact (Store.finalized_monotone _ _ _).1 B _ hb
-      · rw [he]; exact .refl
+      · rw [he]
+        obtain ⟨-, hF, -⟩ := Goldilocks.Store.keep_getD_fields
+          ((runTrace rho hn).projFG.state y i).1 B
+        rw [Goldilocks.Store.Anc, Goldilocks.Store.keep_getD_tree, hF]
+        exact .refl
     | attestation a =>
       rw [hs, (Store.finalized_monotone _ _ _).2 a]
       exact .refl

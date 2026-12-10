@@ -24,15 +24,21 @@ time of receipt.  A node that wakes restarts (Section~\ref{sec:store})
 before it runs a tick or processes an object at that time; a crash is a
 sleep.
 
-An honest node forwards an object when it accepts it: a block when the FG accepts it, an
-AC message when the AC admits it, and an attestation when it passes the
-checks.  This includes the attestations that a block carries: an
-attestation of an accepted block that enters the pool is forwarded as a
-wire object of its own, whether or not another node accepts the block.
+An honest node forwards an object when it accepts it: a block when it newly enters the FG's
+dependency store~$\Sigma.K$ (Section~\ref{sec:store}), whether or not the FG also accepts it
+into~$\Sigma.\T$; an AC message when the AC admits it; and an attestation when it passes the
+checks.  The forward of a block nests the forward of its parent, except when the parent is
+genesis; under the current attestation validity every block that the gate of a block names is
+an ancestor of its parent in~$\Sigma.K$, so the parent's chain of forwards carries it.  When the
+FG accepts a block into~$\Sigma.\T$, it processes the block's attestations in order, and the
+node forwards each of them as a wire object of its own, whether or not the attestation was
+already in the pool and whether or not another node accepts the block.  A block that enters
+$\Sigma.K$ but not $\Sigma.\T$ is forwarded as a block only: there is no separate processing or
+relay of what it carries, and its attestations travel inside it.
 The AC payload of a block carries no signed AC messages, only
 declarations of them (Section~\ref{sec:ac-views}); the AC admits nothing
-from it, and nothing of it is forwarded except the block.  A receipt that is refused is not
-forwarded.
+from it, and nothing of it is forwarded except the block.  A block that the FG rejects
+entirely, and a block already in~$\Sigma.K$, is not forwarded.
 
 Slot~$s$ starts at the public time~$t_s$, with $t_0=0$ and
 $t_s<t_{s+1}$, and has an assigned proposer.  The slot of a time~$t$, written $\slot(t)$, is
@@ -77,10 +83,16 @@ ties go to the smaller root.
 The node keeps the clock~$t$, the FG state~$\Sigma$ and the AC
 state~$\AC$.  The FG state is
 \[
- \Sigma=(\T,\sigma[\cdot],F,J,h_j,\hmax,\attestations).
+ \Sigma=(\T,\sigma[\cdot],K,\sigma_K[\cdot],F,J,h_j,\hmax,\attestations).
 \]
+$\Sigma.K$ is the dependency store: the blocks whose parent is in it, whose gate's blocks are
+in it, and whose state transition from the parent's state in it succeeds, whatever $\Sigma.F$
+is.  The \emph{gate} of a block is the list of blocks that its timeouts at the height of its
+parent's state name.  $\Sigma.\sigma_K[B]$ is the chain state of a block of~$\Sigma.K$.
 $\Sigma.\T$ is the tree of accepted blocks.  A block enters it only when
-it extends~$\Sigma.F$, and no rule removes a block.
+it enters~$\Sigma.K$ and extends~$\Sigma.F$, so $\Sigma.\T\subseteq\Sigma.K$ and
+$\Sigma.\sigma_K[B]=\Sigma.\sigma[B]$ for $B\in\Sigma.\T$.  No rule removes a block from
+either.
 $\Sigma.\sigma[B]$ is the immutable chain state of an accepted
 block.  $\Sigma.F$, $\Sigma.J$, $\Sigma.h_j$ and $\Sigma.\hmax$ are the
 finality caches.  Section~\ref{sec:fg} defines the chain state and the
@@ -208,13 +220,18 @@ that time's later FG update; a held attestation is not in its pool and no
 proposal carries it.  The pool is in admission order, which can differ from
 signing order and from the order of publication.
 
-The node drops a block of a future slot.  The FG then accepts the block
-only when its full parent is held, no held block has its root, it
-extends~$\Sigma.F$, and the assertions of its state transition hold.  A
-failed test or assertion refuses the block before any write, and the AC
-does not see a refused block.
-No handler then runs for an object that it carries, and a later delivery
-can call the handler again.  The proposer takes the parent and the AC
+The node drops a block of a future slot.  The FG then writes the block
+into~$\Sigma.K$ only when its parent is in~$\Sigma.K$, no block of~$\Sigma.K$ has its root,
+every block of its gate is in~$\Sigma.K$, and the assertions of its state transition from
+$\Sigma.\sigma_K$ of the parent hold.  It accepts the block into~$\Sigma.\T$ only when, in
+addition, its full parent is held, no held block has its root, and it extends~$\Sigma.F$.  A
+block that fails a test or assertion of~$\Sigma.K$ is \emph{rejected entirely}: nothing is
+written, and a later delivery can call the handler again.  A block that passes the tests
+of~$\Sigma.K$ but fails one of~$\Sigma.\T$ is \emph{rejected only for}~$\Sigma.\T$: the FG writes
+it into~$\Sigma.K$ with its chain state and nothing else; a later delivery finds it
+in~$\Sigma.K$ and is refused, so it never enters~$\Sigma.\T$.  The AC sees only blocks that
+the FG accepts into~$\Sigma.\T$, and for a block rejected entirely or only for~$\Sigma.\T$ no
+handler runs for an object that it carries.  The proposer takes the parent and the AC
 payload from the AC; when the AC returns~$\bot$, it makes no proposal.  It includes every attestation of its pool that is
 valid against the state of the parent and is not already on the parent's
 chain, in the order of its pool.
@@ -263,8 +280,11 @@ the clock~$t$ and pass $\Sigma$, $\AC$ and~$\Lambda$ to the two parts.
 \vspace{1pt}
 \Function{on\_block}{$B$}
   \If{$B.\slot>\slot(t)$} \State \Return \EndIf
-  \If{not $\Call{fg\_on\_block}{\Sigma,B}$} \State \Return
-    \Comment{the FG accepts or refuses the block}
+  \If{not $\Call{fg\_on\_block}{\Sigma,B}$}
+    \Comment{the FG accepts $B$ into $\Sigma.\T$ or rejects it for $\Sigma.\T$}
+    \State $\Call{fg\_keep}{\Sigma,B}$
+    \Comment{writes $B$ into $\Sigma.K$ only, or rejects it entirely}
+    \State \Return
   \EndIf
   \State $\Fr\gets\Call{fg\_to\_ac}{\Sigma}$; \Call{ac\_on\_block}{$\AC,\Fr,t,B$}
     \Comment{the frame after the FG accepted $B$}

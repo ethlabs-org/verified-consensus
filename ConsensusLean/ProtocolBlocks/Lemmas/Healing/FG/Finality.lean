@@ -220,9 +220,11 @@ theorem replay_finalized_below_justification {P : Goldilocks.Params} {ACP : Type
 The two replay premises are supplied by selected-certificate safety and replay geometry. -/
 theorem accepted_replay_finalized_cachedWith {P : Goldilocks.Params} {ACP : Type}
     {pre post : Store P ACP} {B X : NodeBlock P ACP} {σ : FG.ChainState P.n}
+    {kept : Nat → Option (NodeBlock P ACP)} {keptσ : Nat → FG.ChainState P.n}
     (hp : post = (Goldilocks.Store.updateFinality
       { pre with blocks := Function.update pre.blocks B.root (some B),
-                 σ := Function.update pre.σ B.root σ } σ).addAtts B.fgPayload)
+                 σ := Function.update pre.σ B.root σ, kept := kept, keptσ := keptσ } σ).addAtts
+        B.fgPayload)
     (hX : X ∈ post.tree) (hXr : X.root = (post.σ B.root).F)
     (hFX : post.Anc pre.F X) (hmono : post.Anc pre.F post.F)
     (hXB : post.Anc X B) (hfin : (post.σ B.root).hF ≤ (post.σ B.root).hj)
@@ -238,7 +240,7 @@ theorem accepted_replay_finalized_cachedWith {P : Goldilocks.Params} {ACP : Type
   classical
   let ins : Store P ACP :=
     { pre with blocks := Function.update pre.blocks B.root (some B),
-               σ := Function.update pre.σ B.root σ }
+               σ := Function.update pre.σ B.root σ, kept := kept, keptσ := keptσ }
   obtain ⟨atts, hatts⟩ := Goldilocks.Store.addAtts_eq (ins.updateFinality σ) B.fgPayload
   have heq : post = { ins.updateFinality σ with atts := atts } := hp.trans hatts
   have hb : post.blocks = ins.blocks := by
@@ -322,7 +324,9 @@ theorem accepted_replay_finalized_cached {P : Goldilocks.Params} {ACP : Type} {a
   obtain ⟨pr, σ, _, _, _, _, _, hp⟩ := Goldilocks.Store.onBlock_eq_some hab
   let ins : Goldilocks.Store P ACP :=
     { pre with blocks := Function.update pre.blocks B.root (some B),
-               σ := Function.update pre.σ B.root σ }
+               σ := Function.update pre.σ B.root σ,
+               kept := Function.update pre.kept B.root (some B),
+               keptσ := Function.update pre.keptσ B.root σ }
   have hp' : post = (ins.updateFinality σ).addAtts B.fgPayload := hp
   obtain ⟨atts, hatts⟩ := Goldilocks.Store.addAtts_eq (ins.updateFinality σ) B.fgPayload
   have heq : post = { ins.updateFinality σ with atts := atts } := hp'.trans hatts

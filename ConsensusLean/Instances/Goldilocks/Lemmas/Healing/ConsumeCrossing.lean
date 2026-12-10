@@ -51,8 +51,9 @@ private theorem atts_mono (h : Node.LocalRun proposer dg H sg tr ini)
   | base => exact ha
   | succ j _ ih =>
     have ha := ih
-    rcases fg_step h hy j with he | ⟨B, -, hB⟩ | ⟨b, -, he⟩
+    rcases fg_step h hy j with he | ⟨B, he⟩ | ⟨B, -, hB⟩ | ⟨b, -, he⟩
     · rwa [he]
+    · rwa [he, (Goldilocks.Store.keep_getD_fields _ B).2.2.2.2.2.1]
     · exact mem_onBlock hB (Or.inl ha)
     · rw [he]
       exact Goldilocks.Store.mem_onAttestation (Or.inl ha)

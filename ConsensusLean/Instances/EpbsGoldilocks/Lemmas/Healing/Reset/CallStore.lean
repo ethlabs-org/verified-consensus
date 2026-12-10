@@ -1148,7 +1148,7 @@ open Goldilocks in
 /-- The actual proposal carries a valid pooled row unless the selected parent's
 chain already carries it. Pool membership here is at the proposal read, not receipt. -/
 theorem proposal_places_progress_row {y i p Pr row} {X : Beacon (Fintype.card V)}
-    (hpayload : X.fgPayload = (fgBeforeCall r y i p).proposalAttestations Pr)
+    (hpayload : X.fgPayload = (fgBeforeCall r y i p).witnessedProposalAttestations Pr)
     (hpool : row ∈ (fgBeforeCall r y i p).atts)
     (hvalid : ((fgBeforeCall r y i p).σ Pr.root).validAtt row) :
     row ∈ X.fgPayload ∨ (fgBeforeCall r y i p).OnChain Pr row := by
@@ -1166,7 +1166,7 @@ theorem proposal_places_progress_row_of_earlier {y j k i p e Pr row} {X : Beacon
     (hk : Earlier j k i p) (he : (eventLog r y j)[k]? = some e)
     (hprocessed : e.cut = .fg (.attestation row) ∨ ∃ C, e.cut = .fg (.block C true) ∧
       row ∈ C.fgPayload)
-    (hpayload : X.fgPayload = (fgBeforeCall r y i p).proposalAttestations Pr)
+    (hpayload : X.fgPayload = (fgBeforeCall r y i p).witnessedProposalAttestations Pr)
     (hvalid : ((fgBeforeCall r y i p).σ Pr.root).validAtt row) :
     row ∈ X.fgPayload ∨ (fgBeforeCall r y i p).OnChain Pr row := by
   apply proposal_places_progress_row hpayload _ hvalid
@@ -1186,7 +1186,7 @@ theorem proposal_places_served_row {z : Time} (hnet : NetService r g z)
     (hx : r.2.point.HonestAt x (evtTime r j)) (hs : SignAt r x j row)
     (hy : r.2.point.HonestAt y (evtTime r i)) (hi : IsCall r y i) (hiz : evtTime r i ≤ z)
     (hd : deadline r y i (max (evtTime r j) g) r.1.ΔFG ≤ evtTime r i)
-    (hpayload : X.fgPayload = (fgBeforeCall r y i p).proposalAttestations Pr)
+    (hpayload : X.fgPayload = (fgBeforeCall r y i p).witnessedProposalAttestations Pr)
     (hvalid : ((fgBeforeCall r y i p).σ Pr.root).validAtt row) :
     row ∈ X.fgPayload ∨ (fgBeforeCall r y i p).OnChain Pr row := by
   obtain ⟨k, hki, hproc, htime⟩ := hnet.signedRow x j row hx hs y i hy hi hiz hd

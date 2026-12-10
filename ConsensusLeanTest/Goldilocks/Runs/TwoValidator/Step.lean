@@ -489,8 +489,8 @@ theorem deliver_att {st : St} {y : Fin sp.n} {τ k nr : Nat} {vs : Int}
         lk tl lc rp us := by
   rw [onAttestation_eq, onAttestation_new (by rw [h.atts]; exact poolAt_not_mem y k)]
   refine ⟨rfl, ⟨?_, ?_, h.record, h.ac⟩⟩
-  · obtain ⟨hb, hs, hJ, hj, hm, hF⟩ := h.fg
-    exact ⟨hb, hs, hJ, hj, hm, hF⟩
+  · obtain ⟨hb, hs, hJ, hj, hm, hF, hk⟩ := h.fg
+    exact ⟨hb, hs, hJ, hj, hm, hF, hk⟩
   · change st.fg.atts ++ [poolAt y k] = _; rw [h.atts, poolOf_succ]
 
 theorem ac_report {A : ACState sp.n} {Φ : N.Frm} {f s : Nat} (hf : ChainFrame Φ f (jx s) s)
@@ -761,10 +761,10 @@ theorem onBlock_blk {st : St} {y : Fin sp.n} {s : Nat} (hs : 1 ≤ s)
 /-! ## The proposal -/
 
 theorem mkBlock_blk {fg : Store sp.toParams N.Payload} {k : Nat}
-    (hpa : fg.proposalAttestations (blk k) = (blk (k + 1)).fgPayload) :
-    mkBlock dg w0 fg ((4 * (k + 1) : Nat) : Int) 0 (blk k)
+    (hpa : fg.witnessedProposalAttestations (blk k) = (blk (k + 1)).fgPayload) :
+    witnessedMkBlock dg w0 fg ((4 * (k + 1) : Nat) : Int) 0 (blk k)
       ([vote w0 k, vote w1 k], [vote w0 k, vote w1 k]) = blk (k + 1) := by
-  unfold mkBlock
+  unfold witnessedMkBlock
   rw [hpa, slotOf_nat, show 4 * (k + 1) / 4 = k + 1 by omega, ← blk_acPayload]
   have e1 := blk_root_succ k
   have e2 := blk_parent_succ k
@@ -790,9 +790,9 @@ theorem other_w0 : other w0 = w1 := rfl
 and not yet on its chain. -/
 theorem proposalAttestations_blk {fg : Store sp.toParams N.Payload} {k : Nat} (h : FGGood fg k)
     (ha : fg.atts = poolOf w0 ((k + 9) / 10 + k / 10)) :
-    fg.proposalAttestations (blk k) = (blk (k + 1)).fgPayload := by
+    fg.witnessedProposalAttestations (blk k) = (blk (k + 1)).fgPayload := by
   classical
-  unfold Store.proposalAttestations
+  unfold Store.witnessedProposalAttestations
   rw [ha, h.sigma k le_rfl, csN_eq]
   apply filter_eq_of_mem_iff (poolOf_nodup _ _)
   · rw [blk_fgPayload]; split_ifs <;> simp
@@ -801,7 +801,7 @@ theorem proposalAttestations_blk {fg : Store sp.toParams N.Payload} {k : Nat} (h
   have hq := hgt_pos k
   rw [mem_poolOf, blk_fgPayload]
   constructor
-  · rintro ⟨⟨i, hi, rfl⟩, hv, hnc⟩
+  · rintro ⟨⟨i, hi, rfl⟩, hv, hnc, -⟩
     unfold poolAt at hv hnc ⊢
     replace hv := (row_valid_iff (m := k) _ (by omega)).1 hv
     by_cases hpar : i % 2 = 0
@@ -818,12 +818,14 @@ theorem proposalAttestations_blk {fg : Store sp.toParams N.Payload} {k : Nat} (h
   · intro hm
     split_ifs at hm with h1 h2
     · rw [List.mem_singleton] at hm; subst hm
-      refine ⟨⟨2 * (hgt k - 1), ?_, ?_⟩, (row_valid_iff _ hq).2 rfl, ?_⟩
+      refine ⟨⟨2 * (hgt k - 1), ?_, ?_⟩, (row_valid_iff _ hq).2 rfl, ?_,
+        fun ht => by simp [row, rowF] at ht⟩
       · unfold hgt; split_ifs <;> omega
       · unfold poolAt; rw [ite_eq_left (by omega)]; congr 1; omega
       · rw [onChain_row0 h]; unfold car0 hgt; split_ifs <;> omega
     · rw [List.mem_singleton] at hm; subst hm
-      refine ⟨⟨2 * (hgt k - 1) + 1, ?_, ?_⟩, (row_valid_iff _ hq).2 rfl, ?_⟩
+      refine ⟨⟨2 * (hgt k - 1) + 1, ?_, ?_⟩, (row_valid_iff _ hq).2 rfl, ?_,
+        fun ht => by simp [row, rowF] at ht⟩
       · unfold hgt; split_ifs <;> omega
       · unfold poolAt; rw [ite_eq_right (by omega), other_w0]; congr 1; omega
       · rw [onChain_row1 h]; unfold car1 hgt; split_ifs <;> omega
@@ -861,7 +863,7 @@ theorem tick_propose {st : St} {s : Nat} (hs : 1 ≤ s) (h : Good st w0 (4 * s))
   obtain ⟨L₁, d, hprop, hd, hL₁, htip₁⟩ :=
     acProposal_tick hf hac.restart hpk hvst hbst hac.locks hac.tipLock
   set st₁ : St := { st with ac := { st.ac with locks := L₁ } }
-  have hpa : st₁.fg.proposalAttestations (blk k) = (blk (k + 1)).fgPayload :=
+  have hpa : st₁.fg.witnessedProposalAttestations (blk k) = (blk (k + 1)).fgPayload :=
     proposalAttestations_blk hfg (by rw [hatts, cnt_w0_four])
   have hns₁ : NS st₁ w0 k (cnt w0 (4 * (k + 1))) (nrw (4 * (k + 1))) (vsT (4 * (k + 1)))
       (poolT w0 (4 * (k + 1))) k k k k (nsv (4 * (k + 1))) :=

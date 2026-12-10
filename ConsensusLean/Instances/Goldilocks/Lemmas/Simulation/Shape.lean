@@ -552,13 +552,26 @@ variable {sp : ACParams}
 
 /-- `apply` keeps the key. -/
 theorem apply_self (st : State sp binding) origin r : (apply st origin r).self = st.self := rfl
+
+/-- `witnessedApply` keeps the key. -/
+theorem witnessedApply_self (st : State sp binding) origin r : (witnessedApply st origin r).self = st.self := rfl
 /-- `apply` keeps the clock. -/
 theorem apply_now (st : State sp binding) origin r : (apply st origin r).now = st.now := rfl
+
+/-- `witnessedApply` keeps the clock. -/
+theorem witnessedApply_now (st : State sp binding) origin r : (witnessedApply st origin r).now = st.now := rfl
 /-- `apply` keeps the FG-due flag. -/
 theorem apply_fgDue (st : State sp binding) origin r : (apply st origin r).fgDue = st.fgDue :=
   rfl
+
+/-- `witnessedApply` keeps the FG-due flag. -/
+theorem witnessedApply_fgDue (st : State sp binding) origin r : (witnessedApply st origin r).fgDue = st.fgDue :=
+  rfl
 /-- `apply` installs the node state of its handler result. -/
 theorem apply_node (st : State sp binding) origin r : (apply st origin r).node = r.1 := rfl
+
+/-- `witnessedApply` installs the node state of its handler result. -/
+theorem witnessedApply_node (st : State sp binding) origin r : (witnessedApply st origin r).node = r.1 := rfl
 
 /-- A newly queued envelope has the handler's clock and an actual fresh pool insertion.
 This is local queue provenance, not a release or service theorem. -/
@@ -568,6 +581,21 @@ theorem apply_voteForward_fresh (st : State sp binding) origin r (t : Time) (v :
     t = st.now ∧ v ∉ st.node.ac.pool v.slot ∧ v ∈ r.1.ac.pool v.slot := by
   classical
   simp only [apply, List.mem_append] at h
+  obtain h | h := h
+  · exact False.elim (hold h)
+  obtain ⟨w, hw, he⟩ := List.mem_filterMap.mp h
+  obtain ⟨_, _, he⟩ := Option.map_eq_some_iff.mp he
+  cases he
+  exact ⟨rfl, of_decide_eq_true (List.mem_filter.mp hw).2⟩
+
+/-- A newly queued envelope has the handler's clock and an actual fresh pool insertion.
+This is local queue provenance, not a release or service theorem. -/
+theorem witnessedApply_voteForward_fresh (st : State sp binding) origin r (t : Time) (v : Vote sp.n)
+    (o : Wire sp.n binding) (h : (t, v, o) ∈ (witnessedApply st origin r).voteForwards)
+    (hold : (t, v, o) ∉ st.voteForwards) :
+    t = st.now ∧ v ∉ st.node.ac.pool v.slot ∧ v ∈ r.1.ac.pool v.slot := by
+  classical
+  simp only [witnessedApply, List.mem_append] at h
   obtain h | h := h
   · exact False.elim (hold h)
   obtain ⟨w, hw, he⟩ := List.mem_filterMap.mp h
@@ -598,6 +626,29 @@ theorem apply_voteForward_of_admission (st : State sp binding) origin r (v : Vot
   · simp only [hm, List.cons_append, List.nil_append, List.mem_cons, List.mem_map, true_or]
   · exact List.mem_append_right _ (List.mem_map.mpr ⟨e, he, hv⟩)
 
+/-- Wire and own-emission candidates surviving a fresh handler insertion
+are queued at that handler's clock. Completeness of these candidates is a separate obligation. -/
+theorem witnessedApply_voteForward_of_admission (st : State sp binding) origin r (v : Vote sp.n)
+    (ℓ : ACLabel (goldilocksNode sp)) (hℓ : .ac ℓ ∈ r.2)
+    (hsource : ℓ.call = .message v ∨ ∃ e ∈ ℓ.emits, e.msg = v)
+    (hold : v ∉ st.node.ac.pool v.slot) (hnew : v ∈ r.1.ac.pool v.slot)
+    {o : Wire sp.n binding}
+    (hobj : (if v ∈ r.2.flatMap (fun
+        | .fg _ => []
+        | .ac l => l.emits.map (·.msg)) then
+        (ownToken st.voteIO v).map (voteObj v) else origin) = some o) :
+    (st.now, v, o) ∈ (witnessedApply st origin r).voteForwards := by
+  apply List.mem_append_right
+  apply List.mem_filterMap.mpr
+  refine ⟨v, List.mem_filter.mpr ⟨List.mem_dedup.mpr ?_, by simp [hold, hnew]⟩, ?_⟩
+  swap
+  · exact congrArg (Option.map fun x => (st.now, v, x)) hobj
+  apply List.mem_flatMap.mpr
+  refine ⟨.ac ℓ, hℓ, ?_⟩
+  rcases hsource with hm | ⟨e, he, hv⟩
+  · simp only [hm, List.cons_append, List.nil_append, List.mem_cons, List.mem_map, true_or]
+  · exact List.mem_append_right _ (List.mem_map.mpr ⟨e, he, hv⟩)
+
 /-- `relayIf` keeps the key. -/
 theorem relayIf_self (st : State sp binding) (c : Prop) [Decidable c] o :
     (relayIf st c o).self = st.self := by unfold relayIf; split <;> rfl
@@ -614,15 +665,15 @@ theorem relayIf_node (st : State sp binding) (c : Prop) [Decidable c] o :
 /-- Processing one delivered object keeps the key. -/
 theorem processOne_self io hs (st : State sp binding) o :
     (processOne io hs st o).self = st.self := by
-  rw [processOne_eq]; split <;> simp [relayIf_self, apply_self]
+  rw [processOne_eq]; split <;> simp [relayIf_self, witnessedApply_self]
 /-- Processing one delivered object keeps the clock. -/
 theorem processOne_now io hs (st : State sp binding) o :
     (processOne io hs st o).now = st.now := by
-  rw [processOne_eq]; split <;> simp [relayIf_now, apply_now]
+  rw [processOne_eq]; split <;> simp [relayIf_now, witnessedApply_now]
 /-- Processing one delivered object keeps the FG-due flag. -/
 theorem processOne_fgDue io hs (st : State sp binding) o :
     (processOne io hs st o).fgDue = st.fgDue := by
-  rw [processOne_eq]; split <;> simp [relayIf_fgDue, apply_fgDue]
+  rw [processOne_eq]; split <;> simp [relayIf_fgDue, witnessedApply_fgDue]
 
 /-- Processing one object preserves all previously queued admission envelopes. -/
 private theorem processOne_voteForwards_subset io hs (st : State sp binding) o :
@@ -650,10 +701,10 @@ private theorem processOne_voteForward_stamp io hs (st : State sp binding) o (t 
   split at h
   · dsimp only at h
     unfold relayIf at h
-    split at h <;> exact (apply_voteForward_fresh st _ _ t m w h hold).1
-  · exact (apply_voteForward_fresh st _ _ t m w h hold).1
+    split at h <;> exact (witnessedApply_voteForward_fresh st _ _ t m w h hold).1
+  · exact (witnessedApply_voteForward_fresh st _ _ t m w h hold).1
   · unfold relayIf at h
-    split at h <;> exact (apply_voteForward_fresh st _ _ t m w h hold).1
+    split at h <;> exact (witnessedApply_voteForward_fresh st _ _ t m w h hold).1
   · exact False.elim (hold h)
 
 /-- Recursive receipt processing cannot introduce a vote stamp from a different

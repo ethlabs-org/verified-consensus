@@ -59,8 +59,9 @@ private theorem onBlock_reachable {P : Params} {A : NodeAC P} (self : Fin P.n)
   · obtain ⟨_, fg', hf, he⟩ := Node.mem_onBlock_accepted self st t B ha
     rw [he]
     exact h.tail (Or.inl ⟨B, hf⟩)
-  · rw [Node.onBlock_eq_of_not_accepted self st t B ha]
-    exact h
+  · rcases (Node.onBlock_eq_of_not_accepted self st t B ha).2.2 with he | ⟨hn, he⟩
+    · rw [he]; exact h
+    · rw [he]; exact h.keep_getD hn
 
 private theorem processOne_record {sp : AC.ACParams}
     (io : VoteAuth sp.n binding) (hs : List (Header Info × Nat))
@@ -68,7 +69,7 @@ private theorem processOne_record {sp : AC.ACParams}
     (processOne io hs st o).node.record = st.node.record := by
   rw [processOne_eq]
   split
-  · simp only [relayIf, apply]
+  · simp only [relayIf, witnessedApply]
     split <;> exact onBlock_record _ _ _ _
   · rfl
   · rfl
@@ -93,10 +94,10 @@ theorem processOne_reachable {sp : AC.ACParams}
     (processOne io hs st o).node.fg.Reachable (goldilocksNode sp).genesisPayload := by
   rw [processOne_eq]
   split
-  · simp only [relayIf, apply]
+  · simp only [relayIf, witnessedApply]
     split <;> exact onBlock_reachable _ _ _ _ h
   · exact h
-  · exact h.tail (Or.inr ⟨_, rfl⟩)
+  · exact h.tail (Or.inr (Or.inr ⟨_, rfl⟩))
   · exact h
 
 private theorem recordOwn_reachable {sp : AC.ACParams}
@@ -145,7 +146,7 @@ private theorem fgUpdate_history {sp : AC.ACParams}
       · rw [hrun]
         exact List.subset_append_left _ _
       · split
-        · exact hreach.tail (Or.inr ⟨a, rfl⟩)
+        · exact hreach.tail (Or.inr (Or.inr ⟨a, rfl⟩))
         · exact hreach
 
 private theorem process_record {sp : AC.ACParams}
@@ -226,7 +227,7 @@ private theorem history_poll_sign {sp : AC.ACParams}
     refine ⟨(fgUpdate_self (release := release) st).trans hk, ?_, ins ++ [σ], ?_, ?_, ?_⟩
     · simp only [fgUpdate_eq, hC, ha]
       split
-      · exact hr.tail (Or.inr ⟨a, rfl⟩)
+      · exact hr.tail (Or.inr (Or.inr ⟨a, rfl⟩))
       · exact hr
     · intro x hx
       rcases List.mem_append.mp hx with hx | hx
@@ -257,7 +258,7 @@ private theorem history_heldDrain {sp : AC.ACParams}
     intro l
     induction l with
     | nil => exact fun _ h => h
-    | cons a l ih => exact fun n h => ih _ (h.tail (Or.inr ⟨a, rfl⟩))
+    | cons a l ih => exact fun n h => ih _ (h.tail (Or.inr (Or.inr ⟨a, rfl⟩)))
   obtain ⟨atts, hd⟩ := heldDrain_eq st
   refine ⟨(heldDrain_self st).trans hk, ?_, ins, hi, ?_, hout⟩
   · rw [heldDrain_node]
@@ -784,6 +785,12 @@ private theorem apply_att {sp : AC.ACParams}
     Body.att a ∈ (apply st origin r).outbox ↔ Body.att a ∈ st.outbox := by
   simp only [apply, List.mem_append, emitted_no_att, or_false]
 
+private theorem witnessedApply_att {sp : AC.ACParams}
+    (st : State sp binding)
+    (origin) (r) (a : WireAtt) :
+    Body.att a ∈ (witnessedApply st origin r).outbox ↔ Body.att a ∈ st.outbox := by
+  simp only [witnessedApply, List.mem_append, emitted_no_att, or_false]
+
 private theorem processOne_att {sp : AC.ACParams}
     (io) (hs) (st : State sp binding) (o)
         (a : WireAtt) :
@@ -791,9 +798,9 @@ private theorem processOne_att {sp : AC.ACParams}
   rw [processOne_eq]
   split
   · simp only [relayIf]
-    split <;> exact apply_att st none _ a
-  · exact apply_att st (some o) _ a
-  · exact apply_att st none _ a
+    split <;> exact witnessedApply_att st none _ a
+  · exact witnessedApply_att st (some o) _ a
+  · exact witnessedApply_att st none _ a
   · rfl
 
 private theorem recordOwn_att {sp : AC.ACParams}
@@ -804,7 +811,7 @@ private theorem recordOwn_att {sp : AC.ACParams}
   split
   · rfl
   · split
-    · exact apply_att _ _ _ _
+    · exact witnessedApply_att _ _ _ _
     · rfl
   · rfl
 
@@ -832,14 +839,14 @@ private theorem nodeTick_att {sp : AC.ACParams}
     Body.att a ∈ (nodeTick st sign).outbox ↔ Body.att a ∈ st.outbox := by
   rw [nodeTick_eq (sign := _)]
   split
-  · exact apply_att st none _ a
+  · exact witnessedApply_att st none _ a
   · rfl
 
 private theorem restore_att {sp : AC.ACParams}
     (st : State sp binding) (k t) (a : WireAtt) :
     Body.att a ∈ (restore k st t).outbox ↔ Body.att a ∈ st.outbox := by
   rw [restore_eq]
-  exact apply_att { st with self := k, now := t } none _ a
+  exact witnessedApply_att { st with self := k, now := t } none _ a
 
 theorem createAtt_val {n : Nat} {Λ Λ' : FG.Record} {v : Fin n} {σ : FG.ChainState n}
     {a : FG.Att n} (h : Λ.createAtt v σ = some (a, Λ')) : a.val = v := by

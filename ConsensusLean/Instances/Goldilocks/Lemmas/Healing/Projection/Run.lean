@@ -220,7 +220,7 @@ theorem proposal_cuts_some {y : Fin P.n} {st : NodeState A} {t : Time} {x : Nat}
     (hr : (Node.acProposal st t).2.2 = some (d, pay)) :
     (tickStep proposer dg y st t x .proposal).2 = (Node.acProposal st t).2.1 ::
       (onBlock y (Node.acProposal st t).1 t
-        (mkBlock dg y (Node.acProposal st t).1.fg t x d.head pay)).2 := by
+        (witnessedMkBlock dg y (Node.acProposal st t).1.fg t x d.head pay)).2 := by
   simp only [Node.tickStep, hP, ↓reduceIte, hr, Node.proposeBlock]
 
 /-- The cut after a tick's `ac_on_tick`, for a proposer: `ac_proposal`, from the AC state the
@@ -257,13 +257,13 @@ theorem own_block_accepted (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin 
     {d : DutyHead P.n (List (FG.Att P.n)) A.Payload} {pay : A.Payload}
     (hr : (Node.acProposal (tickStep proposer dg y (tr.state y j) t x .acTick).1 t).2.2 =
       some (d, pay)) :
-    tr.AcceptAt y (j + 2) (mkBlock dg y
+    tr.AcceptAt y (j + 2) (witnessedMkBlock dg y
       (Node.acProposal (tickStep proposer dg y (tr.state y j) t x .acTick).1 t).1.fg
         t x d.head pay) ∧
       tr.time (j + 2) = t := by
   have hcs : ∀ l, (onBlock y
       (Node.acProposal (tickStep proposer dg y (tr.state y j) t x .acTick).1 t).1 t
-      (mkBlock dg y (Node.acProposal (tickStep proposer dg y (tr.state y j) t x .acTick).1 t).1.fg
+      (witnessedMkBlock dg y (Node.acProposal (tickStep proposer dg y (tr.state y j) t x .acTick).1 t).1.fg
         t x d.head pay)).2[0]? = some l →
       (exec proposer dg y (tr.state y j) t (.tick x fgDue)).2[2]? = some l := by
     intro l hl
@@ -274,16 +274,16 @@ theorem own_block_accepted (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin 
     simp only [List.cons_append, List.nil_append, List.getElem?_cons_succ]
     rw [List.getElem?_append_left (List.getElem?_eq_some_iff.1 hl).1]
     exact hl
-  have hs : ¬ P.slotOf t < (mkBlock dg y
+  have hs : ¬ P.slotOf t < (witnessedMkBlock dg y
       (Node.acProposal (tickStep proposer dg y (tr.state y j) t x .acTick).1 t).1.fg t x d.head
         pay).slot :=
     lt_irrefl _
-  have hoc : tr.Occurs (mkBlock dg y
+  have hoc : tr.Occurs (witnessedMkBlock dg y
       (Node.acProposal (tickStep proposer dg y (tr.state y j) t x .acTick).1 t).1.fg
         t x d.head pay) := by
     cases hb :
       (Node.acProposal (tickStep proposer dg y (tr.state y j) t x .acTick).1 t).1.fg.onBlock
-        (mkBlock dg y
+        (witnessedMkBlock dg y
           (Node.acProposal (tickStep proposer dg y (tr.state y j) t x .acTick).1 t).1.fg
           t x d.head pay) with
     | none =>
@@ -295,12 +295,12 @@ theorem own_block_accepted (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin 
   subst hst
   obtain ⟨-, -, -, -, -, -, hacc⟩ :=
     Compose.honest_block_accepted_from proposer dg y hq hroot _ _ t x fgDue hR hS hP d pay hr
-  have hsub : insert (mkBlock dg y
+  have hsub : insert (witnessedMkBlock dg y
       (Node.acProposal (tickStep proposer dg y (tr.state y j) t x .acTick).1 t).1.fg t x d.head pay)
-      (tr.state y j).fg.tree ⊆ insert (P.genesisBlock A.genesisPayload) {B | tr.Occurs B} :=
-    Set.insert_subset (Set.mem_insert_of_mem _ hoc) (Compose.tree_subset_run h hy j)
+      (tr.state y j).fg.keptSet ⊆ insert (P.genesisBlock A.genesisPayload) {B | tr.Occurs B} :=
+    Set.insert_subset (Set.mem_insert_of_mem _ hoc) (Compose.kept_subset_run h hy j)
   obtain ⟨-, fg', hb⟩ := hacc (Compose.NoCollOn.mono hnc hsub)
-  have h2 := hcs (.fg (.block (mkBlock dg y
+  have h2 := hcs (.fg (.block (witnessedMkBlock dg y
     (Node.acProposal (tickStep proposer dg y (tr.state y j) t x .acTick).1 t).1.fg
       t x d.head pay) true))
     (by simp [Node.onBlock, hs, hb])

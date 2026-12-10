@@ -111,7 +111,7 @@ theorem proposal_rows_placed_from (h : Node.LocalRun proposer dg H sg tr ini)
   rcases Compose.blockCall_cases h hp hacc with hg |
     ⟨j, x, fgDue, -, -, -, d, pay, -, hB, -, -, -, hfgj⟩
   · exact absurd (by simpa using (hg.2.1 0 (List.length_pos_iff.2 hg.1)).2.2.2.1) hX.1.2
-  have hpay : X.fgPayload = (tr.state p kX).fg.proposalAttestations d.head := by
+  have hpay : X.fgPayload = (tr.state p kX).fg.witnessedProposalAttestations d.head := by
     rw [hfgj, hB]; rfl
   have hdroot : d.head.root = Pr.root := by
     have : X.parent = some d.head.root := by rw [hB]; rfl
@@ -137,9 +137,11 @@ theorem proposal_rows_placed_from (h : Node.LocalRun proposer dg H sg tr ini)
     exact ⟨Z, hmono hZ, hZd.mono hmono, haZ⟩
   · left
     rw [hpay]
-    refine List.mem_filter.2 ⟨hpool, decide_eq_true ⟨Or.inl ⟨?_, ?_⟩, hon⟩⟩
+    refine List.mem_filter.2 ⟨hpool, decide_eq_true ⟨Or.inl ⟨?_, ?_⟩, hon, fun _ _ => ?_⟩⟩
     · rw [hdroot, hah]
     · rw [hdroot, haT]
+    · rw [haT]
+      exact (Compose.fg_reachable h hp kX).Th_kept hPr
 
 end AnyAC
 

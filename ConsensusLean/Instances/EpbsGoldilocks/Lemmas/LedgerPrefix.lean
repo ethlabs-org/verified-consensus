@@ -47,7 +47,7 @@ private theorem onBlock_store (L : Family.Local ep p) (B : Beacon p.n) :
   split
   · exact Or.inl rfl
   split
-  · exact Or.inl rfl
+  · exact Or.inl (Goldilocks.Store.keep_getD_fields L.node.fg _).1
   · rename_i fg hfg
     exact Or.inr (store_onBlock_blocks hfg).2
 

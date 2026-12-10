@@ -313,7 +313,7 @@ theorem ac_of_fg (hrun : GoldilocksRunWith law labels proposer dg H tr ini ownOr
   cases ℓ with
   | block B acc =>
     cases acc
-    · rw [hlaw.2]
+    · rw [hlaw.2.2]
     · exact hlaw.2.2.1
   | attestation a => exact hlaw.2.1
   | attest C s =>

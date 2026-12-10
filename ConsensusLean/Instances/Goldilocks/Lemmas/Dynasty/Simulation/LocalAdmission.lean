@@ -41,12 +41,14 @@ theorem fgStep_new_attestation_origin {p : Params} {ACP : Type}
     · subst b; exact Or.inl rfl
   | attest B signed => exact (hpre (hs.1 ▸ hpost)).elim
   | block B accepted =>
-    rcases hs with ⟨rfl, hb, _⟩ | ⟨rfl, _, rfl⟩
+    rcases hs with ⟨rfl, hb, _⟩ | ⟨rfl, hr, _⟩
     · obtain ⟨_, _, _, _, _, _, _, _, ha⟩ := Goldilocks.Store.onBlock_fieldsWith hb
       rcases ha a hpost with ha | ha
       · exact (hpre ha).elim
       · exact Or.inr ⟨B, rfl, ha⟩
-    · exact (hpre hpost).elim
+    · obtain ⟨_, _, he⟩ := law.refuse_shape _ _ _ hr
+      rw [he] at hpost
+      exact (hpre hpost).elim
 
 /-- A released fresh signature is locally admitted by the same update. -/
 theorem updateAdmissions_signed (release : Fin sp.n → Time → Bool)

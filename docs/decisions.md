@@ -637,6 +637,58 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   `highest_lock_sibling_tip` states the new behaviour on such a set, and the singleton-lock rejections are
   unchanged. The pq-dc specification follows after this lands.
 
+- **The witnessed-timeout dependency store `K`.** The FG store keeps, next to `Σ.T`, the store `K` of
+  validated blocks (`Store.kept`, with each kept root's chain state in `Store.keptσ`). A block enters `K`
+  (`Store.keep`) when its root is new to `K`, its parent and the witness of every gated row (a timeout at the
+  parent state's height, `Store.gated`) are in `K`, and its state transition succeeds, whatever `Σ.F` is; it
+  also enters `Σ.T` (`Store.onBlock`) exactly when it extends `Σ.F`. Caches and the frame read `Σ.T` only.
+  A `K`-only admission reuses the label `.block B false` (the store shows the write) instead of a new label
+  constructor, and `keptσ` is a field of its own so that `Σ.σ` keeps its meaning on `Σ.T`.
+
+  C0.3 (`HonestBlockAccepted`) assumes the digest collision free on `insert B K`, not on `insert B Σ.T`.
+  The rule forces this: `fg_on_block` refuses a block whose root is already kept, so a block `X` of `K` not in
+  `Σ.T`, with `X.root = B.root` and `X ≠ B`, makes the node refuse an honest `B` while the digest is still
+  collision free on `insert B Σ.T`. Under the stronger premise no kept block shares `B`'s root.
+
+  Forwarding follows `K`: a node queues a signed forwarding wrapper and relays a block when the block newly
+  enters `K`, not only `Σ.T`. The relay of `K` (`received_forward_kept_before_of_released_at`, by the
+  parent-first traversal `forward_receipt_kept_at`) has no premise on the receiver's `Σ.F`; today's
+  acceptance relay (`received_forward_accepted_before_of_released_at`, statement unchanged) is its corollary
+  for a block above the receiver's `Σ.F` (`tree_of_kept_below_F`). Publication is complete on entry into
+  `K`: every fresh admission by an honest node, accepted into `Σ.T` or not, is published in the same event
+  (`forwardAtKept_at`), and within the synchrony window every honest recipient admits the block to its `K`
+  before the observation deadline (`kept_relay_syncUntil_at`). The wrapper nests its parent's wrapper
+  only. Under today's attestation validity a gated row's witness is the entry of the parent's chain, a
+  `K`-ancestor of the parent (`Store.Reachable.gated_kept_anc`), so the parent's wrapper chain already
+  carries it and the relay of `K` needs no witness children. This is deferred, not
+  dropped: a rule that lets a current-height timeout name a block off the parent's chain must extend the
+  envelope with the witnesses' wrappers (and `decodeForward` and the release dependencies with it).
+
+  EPBS shares the stock node, so its stores carry `K`, and its proposals use the witnessed filter
+  (`Store.witnessedProposalAttestations`), so no EPBS proposal carries a gated timeout without its witness. Its
+  ingest still requires the parent in `Σ.T` before the handler runs (a `K`-only parent stalls the child as a
+  missing dependency) and its forwarding and relay still follow `Σ.T` acceptance. No EPBS theorem claims the
+  relay of `K`.
+
+  Dynasty instances keep today's definitions. The dynasty specification reads the shared stock definitions
+  (`Store.proposalAttestations`, `AsChainShape.apply`, `Node.mkBlock`), so these keep their meaning, and the
+  witnessed store's stock uses go through new definitions: `Store.witnessedProposalAttestations` (the gated
+  filter), `AsChainShape.witnessedApply` (forwarding on entry into `K`, the stock adapter's handler) and
+  `Node.witnessedMkBlock`. A dynasty store never writes `K`. The selected block law (`OnBlockLaw`) takes a
+  relational refusal, `refuse st B st'`, with `refuse_shape` (a block call that does not accept writes only
+  `kept` and `keptσ`), `refuse_reachable`, and an `accept_shape` whose `K` write is the instance's own: the
+  stock law refuses with `onBlock B = none ∧ st' = (keep B).getD st` and accepts with the handler's `K`
+  write; the dynasty law refuses with its native refusal and `st' = st`, and its `accept_shape` witnesses the
+  unchanged `K` (dynasty's `onBlock` writes nothing to `K`). The refused-block cut law requires a slot that is
+  not in the future only when the call writes (`CutStepWith`). Moving dynasty instances to the witnessed rule
+  is a separate decision.
+
+  The off-frame case is tested on a run, not on an engine run. `ConsensusLeanTest/Goldilocks/Run/OffFrame`
+  proves the off-frame premises on a reachable store of `conflictRun` (a `RunTrace` run) and runs the
+  node's block handler there: the block enters `K` and not `Σ.T`. No test delivers a released forwarding
+  wrapper to a second engine of a concrete `Model.Run`, because the repository has no concrete Goldilocks
+  engine run; the engine side rests on the proved `forwardAtKept_at` and `kept_relay_syncUntil_at`.
+
 ### Committee modelling
 
 - **One family for every vote binding.** `goldilocks S` is the Goldilocks family at a

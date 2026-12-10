@@ -22,7 +22,11 @@ step:
   the previous slot's attestation alone.
 * **The frames** (`ChainFrame`): the frame of an FG store with the chain up to `τ` is the chain from
   the finalized root `F = Σ.F` to the tip, with viable heads from slot `jexp τ` to `τ`
-  (`fgGood_frame`). -/
+  (`fgGood_frame`).
+
+Gate assumption (witnessed timeout): no block here carries a timeout row at its parent state's
+height, so `Store.gated` names no root and the gate of `fg_on_block` passes trivially; the stores
+written out keep `K` equal to `Σ.T`. -/
 
 namespace Consensus.Goldilocks.Witness.One
 
@@ -126,6 +130,20 @@ theorem att_eq {s : Nat} (hs : 2 ≤ s) :
   by_cases h2 : s + 1 = 2
   · rw [ite_pos h2, ite_pos (by omega)]; rfl
   · rw [ite_neg h2, ite_neg (by omega), blk_parent_succ]; rfl
+
+theorem att_timeout (s : Nat) : (att s).timeout = false := by
+  unfold att attOf; split_ifs <;> rfl
+
+/-- No block of the chain carries a timeout, so the gate names no root. -/
+theorem gated_blk (σ : FG.ChainState sp1.n) (s : Nat) : Store.gated σ (blk s).fgView = [] := by
+  rcases s with _ | s
+  · rfl
+  simp only [Store.gated, Block.fgView, blk_fgPayload, List.map_eq_nil_iff,
+    List.filter_eq_nil_iff]
+  intro a ha
+  split_ifs at ha
+  · simp at ha
+  · rw [List.mem_singleton] at ha; subst ha; simp [att_timeout]
 
 theorem att_h : ∀ s, 1 ≤ s → (att s).h = s
   | 1, _ => rfl
@@ -335,6 +353,7 @@ structure FGGood (fg : Store sp1.toParams N1.Payload) (τ : Nat) : Prop where
   hj : fg.hj = τ - 1
   hmax : fg.hmax = hexp τ
   F : ∃ f ≤ jexp τ, fg.F = blk f
+  kept : fg.kept = chainBlocks τ
 
 theorem jexp_le (m : Nat) : jexp m ≤ m := by unfold jexp; split_ifs <;> omega
 
@@ -466,7 +485,8 @@ theorem addAtts_present {ACP : Type} :
     exact addAtts_present l st fun b hb => h b (List.mem_cons_of_mem _ hb)
 
 theorem fgGood_init : FGGood (Store.init N1.genesisPayload) 0 :=
-  ⟨rfl, fun m hm => by rw [Nat.le_zero.1 hm]; exact shape_init, rfl, rfl, rfl, 0, le_rfl, rfl⟩
+  ⟨rfl, fun m hm => by rw [Nat.le_zero.1 hm]; exact shape_init, rfl, rfl, rfl, ⟨0, le_rfl, rfl⟩,
+    rfl⟩
 
 theorem shape_update {τ : Nat} (σf : Nat → FG.ChainState sp1.n) (σ0 : FG.ChainState sp1.n)
     (h : ∀ m ≤ τ, Shape m (σf (blk m).root)) (h0 : Shape (τ + 1) σ0) :
@@ -489,6 +509,8 @@ theorem fgGood_onBlock {fg : Store sp1.toParams N1.Payload} {τ : Nat} (h : FGGo
     · obtain ⟨m, hm, -, hr⟩ := chainBlocks_eq_some.1 hc
       have := blk_root_inj hr; omega
   have hpar : fg.blocks (blk τ).root = some (blk τ) := blocks_blk h.blocks le_rfl
+  have hknew : fg.kept (blk (τ + 1)).root = none := by rw [h.kept, ← h.blocks]; exact hnew
+  have hkpar : fg.kept (blk τ).root = some (blk τ) := by rw [h.kept, ← h.blocks]; exact hpar
   obtain ⟨f, hf, hFe⟩ := h.F
   have hanc : Goldilocks.Anc (insert (blk (τ + 1)) fg.tree) fg.F (blk (τ + 1)) := by
     rw [hFe]
@@ -501,24 +523,29 @@ theorem fgGood_onBlock {fg : Store sp1.toParams N1.Payload} {τ : Nat} (h : FGGo
   dsimp only
   split_ifs with hc
   · exfalso
-    simp only [hnew, hpar, Option.isSome_none, Option.isNone_some] at hc
+    simp only [hnew, hpar, hknew, hkpar, Option.isSome_none, Option.isNone_some] at hc
     simp at hc
-    exact hc hanc
+    rcases hc with hc | ⟨w, hw, -⟩
+    · exact hc hanc
+    · rw [gated_blk] at hw; cases hw
   split
   · rename_i hn; rw [hσ'] at hn; cases hn
   rename_i σ'' hn
   rw [hσ'] at hn; cases hn
   set st₁ : Store sp1.toParams N1.Payload :=
     { fg with blocks := Function.update fg.blocks (blk (τ + 1)).root (some (blk (τ + 1))),
-              σ := Function.update fg.σ (blk (τ + 1)).root σ' } with hst₁
+              σ := Function.update fg.σ (blk (τ + 1)).root σ',
+              kept := Function.update fg.kept (blk (τ + 1)).root (some (blk (τ + 1))),
+              keptσ := Function.update fg.keptσ (blk (τ + 1)).root σ' } with hst₁
   have hb₁ : st₁.blocks = chainBlocks (τ + 1) := by rw [hst₁]; dsimp only; rw [h.blocks]; rfl
+  have hk₁ : st₁.kept = chainBlocks (τ + 1) := by rw [hst₁]; dsimp only; rw [h.kept]; rfl
   obtain ⟨J, hj, F, he, hJ, hhj, hF⟩ :=
     updateFinality_chain hb₁ hS' h.J h.hj h.hmax ⟨f, hf, hFe⟩
   have hatts' : ∀ a ∈ (blk (τ + 1)).fgPayload,
       a ∈ ({ st₁ with hmax := hexp (τ + 1), J := J, hj := hj, F := F } : Store _ _).atts := hatts
   refine ⟨_, rfl, ?_, ?_⟩
   · rw [he, addAtts_present _ _ hatts']
-    refine ⟨hb₁, fun m hm => ?_, hJ, hhj, rfl, hF⟩
+    refine ⟨hb₁, fun m hm => ?_, hJ, hhj, rfl, hF, hk₁⟩
     exact shape_update fg.σ σ' h.sigma hS' m hm
   · rw [he, addAtts_present _ _ hatts']
 
@@ -655,16 +682,18 @@ theorem hexp_succ (k : Nat) : hexp (k + 1) = k + 1 := by unfold hexp; split_ifs 
 /-- The attestations an own block carries: those of the pool valid on its parent's chain state
 and not yet on its chain, the previous slot's attestation alone. -/
 theorem proposalAttestations_blk {fg : Store sp1.toParams N1.Payload} {τ : Nat} (h : FGGood fg τ)
-    (ha : fg.atts = attList τ) : fg.proposalAttestations (blk τ) = (blk (τ + 1)).fgPayload := by
+    (ha : fg.atts = attList τ) : fg.witnessedProposalAttestations (blk τ) = (blk (τ + 1)).fgPayload := by
   classical
-  unfold Store.proposalAttestations
+  unfold Store.witnessedProposalAttestations
   rw [ha, blk_fgPayload]
   rcases τ with _ | k
   · rfl
   rw [ite_neg (by omega), attList_succ, List.filter_append]
   have hS := h.sigma (k + 1) le_rfl
   have hnone : (attList k).filter (fun a => decide ((fg.σ (blk (k + 1)).root).validAtt a ∧
-      ¬ fg.OnChain (blk (k + 1)) a)) = [] := by
+      ¬ fg.OnChain (blk (k + 1)) a ∧
+      (a.timeout = true → a.h = (fg.σ (blk (k + 1)).root).h → (fg.kept a.T).isSome = true))) =
+      [] := by
     rw [List.filter_eq_nil_iff]
     intro a hmem hdec
     obtain ⟨j, hj1, hjk, rfl⟩ := mem_attList.1 hmem
@@ -694,7 +723,10 @@ theorem proposalAttestations_blk {fg : Store sp1.toParams N1.Payload} {τ : Nat}
         have := att_inj (by omega) (by omega) hmem
         omega
   rw [show decide ((fg.σ (blk (k + 1)).root).validAtt (att (k + 1)) ∧
-    ¬ fg.OnChain (blk (k + 1)) (att (k + 1))) = true from decide_eq_true ⟨hval, hnot⟩]
+    ¬ fg.OnChain (blk (k + 1)) (att (k + 1)) ∧
+    ((att (k + 1)).timeout = true → (att (k + 1)).h = (fg.σ (blk (k + 1)).root).h →
+      (fg.kept (att (k + 1)).T).isSome = true)) = true from
+    decide_eq_true ⟨hval, hnot, fun ht => by rw [att_timeout] at ht; cases ht⟩]
   rfl
 
 theorem onAttestation_att {fg : Store sp1.toParams N1.Payload} {s : Nat} (hs : 1 ≤ s)

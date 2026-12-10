@@ -355,7 +355,7 @@ theorem nodeTick_public (st : State (S.params (pubOf E) hn) S.vote)
       (nodeTick st (S.sign (pubOf E))).now = st.now := by
   rw [nodeTick_eq (sign := _)]
   rw [ite_eq_left hp]
-  simp [apply, h0]
+  simp [witnessedApply, h0]
 
 omit [DecidableEq V] in
 /-- The tick's two trailing polls, after the tick step (the tick flag set): the first releases

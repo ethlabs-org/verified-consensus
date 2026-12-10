@@ -17,7 +17,11 @@ its FG side:
   which justifies the entry of height `q − 1` and finalizes that of `q − 2` (the rows of a height
   carry the finality pair of the previous one). Height `1` is genesis's.
 * **Chain states** (`cs`): explicit, and `cs_trans`: the state transition of each block of the
-  chain on its parent's state. -/
+  chain on its parent's state.
+
+Gate assumption (witnessed timeout): no block here carries a timeout row at its parent state's
+height, so `Store.gated` names no root and the gate of `fg_on_block` passes trivially; the stores
+written out keep `K` equal to `Σ.T`. -/
 
 namespace Consensus.Goldilocks.Witness.TwoRun
 
@@ -112,6 +116,16 @@ theorem blk_fgPayload (s : Nat) : (blk (s + 1)).fgPayload =
   rw [blk_succ]; rfl
 
 theorem blk_fgPayload_zero : (blk 0).fgPayload = [] := rfl
+
+/-- No block of the chain carries a timeout, so the gate names no root. -/
+theorem gated_blk (σ : FG.ChainState sp.n) (s : Nat) : Store.gated σ (blk s).fgView = [] := by
+  rcases s with _ | s
+  · simp [Store.gated, Block.fgView, blk_fgPayload_zero]
+  simp only [Store.gated, Block.fgView, blk_fgPayload, List.map_eq_nil_iff,
+    List.filter_eq_nil_iff]
+  intro a ha
+  split_ifs at ha <;> simp only [List.mem_singleton, List.not_mem_nil] at ha <;> subst ha <;>
+    simp [row, rowF]
 
 theorem blk_acPayload (s : Nat) :
     (blk (s + 1)).acPayload = ([vote w0 s, vote w1 s], [vote w0 s, vote w1 s]) := by
@@ -754,6 +768,7 @@ structure FGGood (fg : Store sp.toParams N.Payload) (τ : Nat) : Prop where
   hj : fg.hj = hgt τ - 1
   hmax : fg.hmax = hgt τ
   F : ∃ f ≤ jx τ, fg.F = blk f
+  kept : fg.kept = chainBlocks τ
 
 theorem mem_tree_iff {fg : Store sp.toParams N.Payload} {τ : Nat}
     (h : fg.blocks = chainBlocks τ) {B : N.Blk} : B ∈ fg.tree ↔ ∃ m ≤ τ, B = blk m := by
@@ -869,7 +884,7 @@ theorem addAtts_present {ACP : Type} :
     exact addAtts_present l st fun b hb => h b (List.mem_cons_of_mem _ hb)
 
 theorem fgGood_init : FGGood (Store.init N.genesisPayload) 0 :=
-  ⟨rfl, fun m hm => by rw [Nat.le_zero.1 hm]; rfl, rfl, rfl, rfl, 0, le_rfl, rfl⟩
+  ⟨rfl, fun m hm => by rw [Nat.le_zero.1 hm]; rfl, rfl, rfl, rfl, ⟨0, le_rfl, rfl⟩, rfl⟩
 
 theorem sigma_update {τ : Nat} (σf : Nat → FG.ChainState sp.n)
     (h : ∀ m ≤ τ, σf (blk m).root = csN m) :
@@ -896,6 +911,8 @@ theorem fgGood_onBlock {fg : Store sp.toParams N.Payload} {τ : Nat} (h : FGGood
     · obtain ⟨m, hm, -, hr⟩ := chainBlocks_eq_some.1 hc
       have := blk_root_inj hr; omega
   have hpar : fg.blocks (blk τ).root = some (blk τ) := blocks_blk h.blocks le_rfl
+  have hknew : fg.kept (blk (τ + 1)).root = none := by rw [h.kept, ← h.blocks]; exact hnew
+  have hkpar : fg.kept (blk τ).root = some (blk τ) := by rw [h.kept, ← h.blocks]; exact hpar
   obtain ⟨f, hf, hFe⟩ := h.F
   have hanc : Goldilocks.Anc (insert (blk (τ + 1)) fg.tree) fg.F (blk (τ + 1)) := by
     rw [hFe]
@@ -908,24 +925,29 @@ theorem fgGood_onBlock {fg : Store sp.toParams N.Payload} {τ : Nat} (h : FGGood
   dsimp only
   split_ifs with hc
   · exfalso
-    simp only [hnew, hpar, Option.isSome_none, Option.isNone_some] at hc
+    simp only [hnew, hpar, hknew, hkpar, Option.isSome_none, Option.isNone_some] at hc
     simp at hc
-    exact hc hanc
+    rcases hc with hc | ⟨w, hw, -⟩
+    · exact hc hanc
+    · rw [gated_blk] at hw; cases hw
   split
   · rename_i hn; rw [hσ'] at hn; cases hn
   rename_i σ'' hn
   rw [hσ'] at hn; cases hn
   set st₁ : Store sp.toParams N.Payload :=
     { fg with blocks := Function.update fg.blocks (blk (τ + 1)).root (some (blk (τ + 1))),
-              σ := Function.update fg.σ (blk (τ + 1)).root (cs (τ + 1)) } with hst₁
+              σ := Function.update fg.σ (blk (τ + 1)).root (cs (τ + 1)),
+              kept := Function.update fg.kept (blk (τ + 1)).root (some (blk (τ + 1))),
+              keptσ := Function.update fg.keptσ (blk (τ + 1)).root (cs (τ + 1)) } with hst₁
   have hb₁ : st₁.blocks = chainBlocks (τ + 1) := by rw [hst₁]; dsimp only; rw [h.blocks]; rfl
+  have hk₁ : st₁.kept = chainBlocks (τ + 1) := by rw [hst₁]; dsimp only; rw [h.kept]; rfl
   obtain ⟨J, hj, F, he, hJ, hhj, hF⟩ :=
     updateFinality_chain hb₁ h.J h.hj h.hmax ⟨f, hf, hFe⟩
   have hatts' : ∀ a ∈ (blk (τ + 1)).fgPayload,
       a ∈ ({ st₁ with hmax := hgt (τ + 1), J := J, hj := hj, F := F } : Store _ _).atts := hatts
   refine ⟨_, rfl, ?_, ?_⟩
   · rw [he, addAtts_present _ _ hatts']
-    exact ⟨hb₁, sigma_update fg.σ h.sigma, hJ, hhj, rfl, hF⟩
+    exact ⟨hb₁, sigma_update fg.σ h.sigma, hJ, hhj, rfl, hF, hk₁⟩
   · rw [he, addAtts_present _ _ hatts']
 
 /-! ## The frames -/

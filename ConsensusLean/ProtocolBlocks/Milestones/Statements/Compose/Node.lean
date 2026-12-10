@@ -61,7 +61,7 @@ drops blocks of a future slot); every attestation of `B` is valid against `Σ.σ
 formed (the form of fg.tex §"Attestations", checked on the wire by composition.tex §"Blocks";
 the Lean `state_transition` folds that check into the FG); `B`'s payload
 passes `ac_valid_payload` (requirement 5); `B`'s root is the digest of its content; and, when
-the digest is collision free on the tree with `B`, no held block has its root and
+the digest is collision free on the dependency store `K` with `B`, no held block has its root and
 `fg_on_block(Σ, B)` accepts `B`. -/
 def HonestBlockAccepted
     (V : HeadViability P.n (List (FG.Att P.n)) A.Payload A.State A.Msg := .beacon) : Prop :=
@@ -71,11 +71,11 @@ def HonestBlockAccepted
       let st₁ := (tickStep proposer dg self cfg.st t x .acTick).1
       let r := acProposal st₁ t
       ∀ d p, r.2.2 = some (d, p) →
-        let B := mkBlock dg self r.1.fg t x d.head p
+        let B := witnessedMkBlock dg self r.1.fg t x d.head p
         d.head ∈ r.1.fg.tree ∧ r.1.fg.Anc r.1.fg.F d.head ∧ d.head.slot < B.slot ∧
         (∀ a ∈ B.fgPayload, a.WellFormed ∧ (r.1.fg.σ d.head.root).validAtt a) ∧
         A.validPayload B ∧ B.RootOk dg ∧
-        (NoCollOn dg (insert B r.1.fg.tree) → r.1.fg.blocks B.root = none ∧
+        (NoCollOn dg (insert B r.1.fg.keptSet) → r.1.fg.blocks B.root = none ∧
           ∃ fg', r.1.fg.onBlock B = some fg')
 
 /-- The cuts of the proposal step at validator `self` and time `t`: none when `self` does not

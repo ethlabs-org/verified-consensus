@@ -82,12 +82,14 @@ theorem payload_mem_atts (hr : st.Reachable acp₀) :
     cases hB
     cases ha
   | @tail s s' _ hs ih =>
-    rcases hs with ⟨B', hB'⟩ | ⟨b, rfl⟩
+    rcases hs with ⟨B', hB'⟩ | ⟨B', -, hB'⟩ | ⟨b, rfl⟩
     · obtain ⟨pr, σ', -, -, -, -, -, rfl⟩ := Goldilocks.Store.onBlock_eq_some hB'
       intro B hB a ha
       set st₁ : Store P ACP :=
         { s with blocks := Function.update s.blocks B'.root (some B'),
-                 σ := Function.update s.σ B'.root σ' } with hst₁
+                 σ := Function.update s.σ B'.root σ',
+                 kept := Function.update s.kept B'.root (some B'),
+                 keptσ := Function.update s.keptσ B'.root σ' } with hst₁
       obtain ⟨hb, -, hat, -⟩ := Goldilocks.Store.updateFinality_spec st₁ σ'
       obtain ⟨hb2, -⟩ := Goldilocks.Store.addAtts_fields (Store.updateFinality st₁ σ') B'.fgPayload
       have hB2 : (Function.update s.blocks B'.root (some B')) B.root = some B := by
@@ -102,6 +104,12 @@ theorem payload_mem_atts (hr : st.Reachable acp₀) :
         refine mem_addAtts (Or.inl ?_)
         rw [hat]
         exact ih B hB2 a ha
+    · obtain ⟨hb, -, -, -, -, hat, -⟩ := Goldilocks.Store.keep_fields hB'
+      intro B hB a ha
+      change s'.blocks B.root = some B at hB
+      rw [hb] at hB
+      rw [hat]
+      exact ih B hB a ha
     · intro B hB a ha
       change (s.onAttestation b).blocks B.root = some B at hB
       rw [(onAttestation_fields s b).1] at hB
@@ -143,7 +151,7 @@ quorum and, at an entry whose previous height is justified, the predecessor's fi
 quorum, both on the chain of a held justification of `J`. -/
 theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
     (hh : (st.σ W.root).h = st.hj) (hJW : st.Anc st.J W)
-    {B : FGBlock P.n} (hB : B.atts = st.proposalAttestations W) {σ' : ChainState P.n}
+    {B : FGBlock P.n} (hB : B.atts = st.witnessedProposalAttestations W) {σ' : ChainState P.n}
     (hσ : P.fg.stateTransition (st.σ W.root) B = some σ') : st.hj < σ'.h := by
   classical
   have hcoh := (Goldilocks.Store.accepted_tree _ _ _ _ hr).2.1
@@ -176,10 +184,11 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
       · exact ⟨fun h' => bt (ht h'), fun pr hpr hm => bf _ (hf pr hpr hm)⟩
     · have haB : a ∈ B.atts := by
         rw [hB]
-        unfold Store.proposalAttestations
+        unfold Store.witnessedProposalAttestations
         refine List.mem_filter.2 ⟨ha, ?_⟩
         simp only [decide_eq_true_eq]
-        exact ⟨Or.inl ⟨by omega, haT.trans hWT.symm⟩, hon⟩
+        exact ⟨Or.inl ⟨by omega, haT.trans hWT.symm⟩, hon, fun _ _ => by
+          rw [haT, hr.tree_kept (r := st.J.root) hJm]; rfl⟩
       exact brow a haB (by simp only; omega) (by simp only; rw [hWT]; exact haT)
   -- the target quorum of `J`'s justification
   obtain ⟨cX, hcX, -, hattX⟩ := Goldilocks.Store.held_chain hr hX
@@ -297,7 +306,7 @@ theorem hmax_pred_le_of_isViable {D : NodeBlock P ACP} (hv : st.IsViable D)
 
 /-- A proposal on a viable parent crosses the store's justified height. -/
 theorem hj_lt_of_isViable {D : NodeBlock P ACP} (hD : D ∈ st.tree) (hv : st.IsViable D)
-    {B : FGBlock P.n} (hB : B.atts = st.proposalAttestations D) {σ' : ChainState P.n}
+    {B : FGBlock P.n} (hB : B.atts = st.witnessedProposalAttestations D) {σ' : ChainState P.n}
     (hσ : P.fg.stateTransition (st.σ D.root) B = some σ') : st.hj < σ'.h := by
   have hj := Healing.Store.hj_lt_hmax_of_reachable hr
   have hmono : (st.σ D.root).h ≤ σ'.h := by

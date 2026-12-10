@@ -47,7 +47,8 @@ theorem cutPost_stepWith (self : Fin sp.n) (t : Time)
       | false =>
         rcases hf with ⟨hfalse, _, _⟩ | ⟨_, hrefuse, heq⟩
         · cases hfalse
-        · exact ⟨hrefuse, by rw [Node.cutPost_block_false]⟩
+        · refine ⟨fun hne => (hne ?_).elim, hrefuse, by rw [Node.cutPost_block_false]⟩
+          rw [Node.cutPost_block_false]
     | attestation a =>
       exact ⟨congrArg Prod.fst hf, hac, congrArg Prod.snd hf⟩
     | attest B signed =>

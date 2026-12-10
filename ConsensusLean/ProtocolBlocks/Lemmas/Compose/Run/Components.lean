@@ -63,7 +63,7 @@ theorem projAC_stateWith (h : Node.LocalRunWith law labels proposer dg H sg tr i
             cases ℓ with
             | block B acc =>
               cases acc
-              · rw [hlaw.2]
+              · rw [hlaw.2.2]
               · exact hlaw.2.2.1
             | attestation a => exact hlaw.2.1
             | attest C s =>
@@ -127,7 +127,7 @@ theorem fg_reachableWith (h : Node.LocalRunWith law labels proposer dg H sg tr i
         cases ℓ with
         | block B accepted =>
           cases accepted
-          · rwa [hs.2]
+          · exact law.refuse_reachable _ _ B _ ih hs.2.1
           · exact law.accept_reachable _ _ B _ ih hs.2.1
         | attestation a => rw [hs.1]; exact law.attestation_reachable _ _ a ih
         | attest C signed =>

@@ -271,7 +271,7 @@ private theorem proposal_block (dg : Digest (List (FG.Att P.n)) A.Payload) (y : 
     (st : NodeState A) (t : Time) (x : Nat) {B : A.Blk} {acc : Bool} {m : Nat}
     (hm : (tickStep proposer dg y st t x .proposal).2[m]? = some (.fg (.block B acc))) :
     m = 1 ∧ Proposes proposer y t ∧ ∃ d p, (acProposal st t).2.2 = some (d, p) ∧
-      B = mkBlock dg y st.fg t x d.head p ∧
+      B = witnessedMkBlock dg y st.fg t x d.head p ∧
       (acc = true ↔ ∃ fg', st.fg.onBlock B = some fg') := by
   simp only [tickStep] at hm
   split_ifs at hm with hp
@@ -283,7 +283,7 @@ private theorem proposal_block (dg : Digest (List (FG.Att P.n)) A.Payload) (y : 
     rcases m with _ | m
     · simp only [Node.acProposal, List.getElem?_cons_zero, Option.some.injEq, reduceCtorEq] at hm
     simp only [List.getElem?_cons_succ] at hm
-    obtain ⟨rfl, rfl⟩ := onBlock_block (B' := mkBlock dg y _ t x d.head p) hm
+    obtain ⟨rfl, rfl⟩ := onBlock_block (B' := witnessedMkBlock dg y _ t x d.head p) hm
     refine ⟨rfl, hp, d, p, hdp, rfl, ?_⟩
     simp only [proposeBlock, onBlock] at hm
     split_ifs at hm
@@ -303,7 +303,7 @@ theorem exec_block (dg : Digest (List (FG.Att P.n)) A.Payload) (y : Fin P.n)
     (hk : (exec proposer dg y st t e).2[k]? = some (.fg (.block B acc))) :
     (e = .block B ∧ k = 0) ∨ (∃ x fgDue, e = .tick x fgDue ∧ k = 2 ∧ Proposes proposer y t ∧ ∃ d p,
       (acProposal (tickStep proposer dg y st t x .acTick).1 t).2.2 = some (d, p) ∧
-      B = mkBlock dg y st.fg t x d.head p ∧ (acc = true ↔ ∃ fg', st.fg.onBlock B = some fg') ∧
+      B = witnessedMkBlock dg y st.fg t x d.head p ∧ (acc = true ↔ ∃ fg', st.fg.onBlock B = some fg') ∧
       (∃ ℓ : ACLabel A, (exec proposer dg y st t e).2[0]? = some (.ac ℓ)) ∧
       ∃ ℓ : ACLabel A, (exec proposer dg y st t e).2[1]? = some (.ac ℓ)) := by
   cases e with
@@ -678,7 +678,7 @@ theorem blockCall_cases (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin P.n
       Proposes proposer y (tr.time i) ∧ ∃ d p,
       (acProposal (tickStep proposer dg y (tr.state y j) (tr.time i) x .acTick).1 (tr.time i)).2.2 =
         some (d, p) ∧
-      B = mkBlock dg y (tr.state y j).fg (tr.time i) x d.head p ∧
+      B = witnessedMkBlock dg y (tr.state y j).fg (tr.time i) x d.head p ∧
       (acc = true ↔ ∃ fg', (tr.state y j).fg.onBlock B = some fg') ∧
       (∃ ℓ : ACLabel A, tr.CallAt y j (.ac ℓ)) ∧ (∃ ℓ : ACLabel A, tr.CallAt y (j + 1) (.ac ℓ)) ∧
       (tr.state y i).fg = (tr.state y j).fg := by

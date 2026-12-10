@@ -151,15 +151,15 @@ theorem denied_proposal_omits_held :
   obtain ⟨L, d, hprop, hd, _, _⟩ :=
     acProposal_tick hf hac.restart hp hv hb hac.locks hac.tipLock
   change AC.acProposal sp ((world 8).1 w0).ac (Node.frame ((world 8).1 w0)) 8 = _ at hprop
-  have ha : ((world 8).1 w0).fg.proposalAttestations (blk 1) = [row w0 1] := by
+  have ha : ((world 8).1 w0).fg.witnessedProposalAttestations (blk 1) = [row w0 1] := by
     rw [proposalAttestations_blk hfg (by rw [hatts]; rfl), blk_fgPayload]
     rfl
   obtain ⟨Λ, hs⟩ := signingPoll_spec (stop := 9) (by decide)
   have hhold : proposalState.held = [row w0 1] := by
     change (signingPoll 9).1.held = _
     rw [hs]
-  have hempty : proposalState.node.fg.proposalAttestations (blk 1) = [] := by
-    simp [proposalState, Store.proposalAttestations]
+  have hempty : proposalState.node.fg.witnessedProposalAttestations (blk 1) = [] := by
+    simp [proposalState, Store.witnessedProposalAttestations]
   have hpre : pollBatch proposalState 8 (releaseUntil 9) = (proposalState, []) := by
     rfl
   dsimp only
@@ -167,7 +167,7 @@ theorem denied_proposal_omits_held :
   have hjust (st : State sp) (hac' : st.node.ac = ((world 8).1 w0).ac)
       (hf' : Node.frame st.node = Node.frame ((world 8).1 w0)) (ht : st.now = 8) :
       let p := ([vote w0 1, vote w1 1], [vote w0 1, vote w1 1])
-      let atts := st.node.fg.proposalAttestations (blk 1)
+      let atts := st.node.fg.witnessedProposalAttestations (blk 1)
       propose st 2 =
         ({ st with node := { st.node with ac := { ((world 8).1 w0).ac with locks := L } } },
           some (parentRef sp.genesisRoot (some (blk 1).root),

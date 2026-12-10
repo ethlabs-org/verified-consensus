@@ -19,19 +19,28 @@ namespace Store
 
 variable {P : Params} {ACP : Type}
 
-/-- `fg_on_block` accepts a new block whose parent is held, whose transition from the parent's
-state succeeds, and that extends the finalized tip. -/
-theorem onBlock_of_transition {dst : Store P ACP} {B : NodeBlock P ACP} {pr : Nat}
-    {σ' : FG.ChainState P.n} (hparent : B.parent = some pr) (hnew : dst.blocks B.root = none)
+/-- `fg_on_block` accepts, at a reachable store, a block new to `K` whose parent is held, whose
+transition from the parent's state succeeds, and that extends the finalized tip. -/
+theorem onBlock_of_transition {acp₀ : ACP} {dst : Store P ACP} (hr : dst.Reachable acp₀)
+    {B : NodeBlock P ACP} {pr : Nat}
+    {σ' : FG.ChainState P.n} (hparent : B.parent = some pr) (hknew : dst.kept B.root = none)
     (hheld : (dst.blocks pr).isSome)
     (htransition : P.fg.stateTransition (dst.σ pr) B.fgView = some σ')
     (hanc : Goldilocks.Anc (insert B dst.tree) dst.F B) :
     ∃ dst', dst.onBlock B = some dst' := by
-  obtain ⟨parent, hparentHeld⟩ := Option.isSome_iff_exists.mp hheld
-  unfold onBlock
-  simp only [hparent, hnew, hparentHeld, Option.isSome_none, Option.isNone_some,
-    Bool.false_eq_true, hanc, not_true_eq_false, or_self, ↓reduceIte, htransition]
-  exact ⟨_, rfl⟩
+  obtain ⟨X, hX⟩ := Option.isSome_iff_exists.mp hheld
+  have hXr : X.root = pr := hr.blocks_root hX
+  have hnew : dst.blocks B.root = none := by
+    cases hb : dst.blocks B.root with
+    | none => rfl
+    | some Y => rw [hr.tree_kept hb] at hknew; cases hknew
+  have hkσ : dst.keptσ X.root = dst.σ X.root := by rw [hXr]; exact hr.keptσ_eq hX
+  have hXK : X ∈ dst.keptSet := hr.tree_subset_kept (show dst.blocks X.root = some X by
+    rw [hXr]; exact hX)
+  have hgate := hr.gate_kept hXK (B := B) (by rw [hkσ, hXr]; exact htransition)
+  rw [hkσ, hXr] at hgate
+  exact Option.isSome_iff_exists.1 (onBlock_isSome_of_guards hparent hnew (by rw [hX]; rfl) hanc
+    hknew (by rw [hr.tree_kept hX]; rfl) hgate htransition)
 
 /-- **The finalized tip stays below an accepted block.** -/
 theorem F_anc_of_onBlock {acp₀ : ACP} {st st' : Store P ACP} (hr : st.Reachable acp₀)
@@ -83,7 +92,7 @@ theorem onBlock_accepts_of_accepted {acp₀ : ACP} {st st' : Store P ACP}
     (hr : st.Reachable acp₀) (hr' : st'.Reachable acp₀)
     (hSame : ∀ X ∈ st.tree, ∀ Y ∈ st'.tree, X.root = Y.root → X = Y)
     {B : NodeBlock P ACP} {pr : Nat} (hp : B.parent = some pr) (hP : (st.blocks pr).isSome)
-    (hnew : st.blocks B.root = none) (hF : Goldilocks.Anc (insert B st.tree) st.F B)
+    (hnew : st.kept B.root = none) (hF : Goldilocks.Anc (insert B st.tree) st.F B)
     (hacc : (st'.onBlock B).isSome) : (st.onBlock B).isSome := by
   obtain ⟨st'', h''⟩ := Option.isSome_iff_exists.mp hacc
   obtain ⟨pr', σ', hp', -, hP', -, hσ', -⟩ := onBlock_eq_some h''
@@ -101,7 +110,7 @@ theorem onBlock_accepts_of_accepted {acp₀ : ACP} {st st' : Store P ACP}
   obtain rfl : X = X' := hSame X hXt X' hX't (hXr.trans hX'r.symm)
   have hσ := σ_eq_of_shared hr hr' hSame hXt hX't
   rw [hXr] at hσ
-  obtain ⟨dst', h⟩ := onBlock_of_transition hp hnew hP (hσ ▸ hσ') hF
+  obtain ⟨dst', h⟩ := onBlock_of_transition hr hp hnew hP (hσ ▸ hσ') hF
   rw [h]; rfl
 
 end Store
@@ -113,11 +122,13 @@ variable {P : Params} {ACP : Type} {acp₀ : ACP}
 
 /-- **An honest block is accepted where its parent is held below the finalized tip.** A block
 held by honest `p` at cut `i` is, at honest `y`'s cut `j` whose store holds its parent below the
-finalized tip, already held or accepted by `fg_on_block`. -/
+finalized tip and keeps no other block under its root, already held or accepted by
+`fg_on_block`. -/
 theorem onBlock_of_held (hr : Goldilocks.Growing.FGLocalRun acp₀ H U tr)
     {p y : Fin P.n} {i j : Nat} (hp : p ∈ H (tr.time i)) (hy : y ∈ H (tr.time j))
     {b D : NodeBlock P ACP} (hb : b ∈ (tr.store p i).tree) (hpar : b.parent = some D.root)
-    (hD : D ∈ (tr.store y j).tree) (hFD : (tr.store y j).Anc (tr.store y j).F D) :
+    (hD : D ∈ (tr.store y j).tree) (hFD : (tr.store y j).Anc (tr.store y j).F D)
+    (hK : ∀ X, (tr.store y j).kept b.root = some X → X = b) :
     b ∈ (tr.store y j).tree ∨ ∃ st', (tr.store y j).onBlock b = some st' := by
   have hi : ∀ k < i, tr.time k ≤ tr.time i := fun _ hk => hr.time_mono hk.le
   have hj : ∀ k < j, tr.time k ≤ tr.time j := fun _ hk => hr.time_mono hk.le
@@ -134,6 +145,16 @@ theorem onBlock_of_held (hr : Goldilocks.Growing.FGLocalRun acp₀ H U tr)
     have hXb : X = b := hr.coherent.1 hUX hUb hXr
     exact hXb ▸ hXt
   | none =>
+    have hry := hr.store_reachable hy
+    have hanc := anc_insert_of_parent hD hFD hpar
+    cases hk : (tr.store y j).kept b.root with
+    | some X =>
+      left
+      obtain rfl := hK X hk
+      have hXK : X ∈ (tr.store y j).keptSet := hk
+      exact hry.kept_ext_F ((Goldilocks.Anc.mono hry.tree_subset_kept hFD).tail
+        ⟨hry.tree_subset_kept hD, hXK, hpar⟩)
+    | none =>
     right
     obtain ⟨D', hD', hD'r, htr⟩ := hrp.step_σ hb hpar
     have hD'D : D' = D := hr.coherent.1
@@ -141,10 +162,8 @@ theorem onBlock_of_held (hr : Goldilocks.Growing.FGLocalRun acp₀ H U tr)
       (hr.tree_subset y j _ (hr.time_nonneg j) hj hy hD) hD'r
     subst D'
     have hσ := σ_eq_of_held hr (hr.time_nonneg j) (hr.time_nonneg i) hy hp hj hi hD hD'
-    refine Store.onBlock_of_transition hpar hX ?_ (hσ ▸ htr) ?_
-    · exact Option.isSome_iff_exists.mpr ⟨D, hD⟩
-    · exact (Goldilocks.Anc.mono (Set.subset_insert _ _) hFD).tail
-        ⟨Set.mem_insert_of_mem _ hD, Set.mem_insert _ _, hpar⟩
+    exact Store.onBlock_of_transition hry hpar hk (Option.isSome_iff_exists.mpr ⟨D, hD⟩)
+      (hσ ▸ htr) hanc
 
 end Store.Growing
 

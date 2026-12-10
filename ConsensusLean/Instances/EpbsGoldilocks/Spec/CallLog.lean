@@ -186,7 +186,7 @@ noncomputable def actLog (L : Local ep p) (d : Duty) :
       let evidence := AC.proposalEvidence (params L) (eraseState L.node.ac)
         (eraseFrame (Goldilocks.Node.frame L.node)) L.time
       let i : Item p.n := ⟨parentRef ep.genesisRoot choice.head.root,s,L.node.ac.input,
-        L.node.fg.proposalAttestations choice.head,{h with paymentEvidence := evidence}⟩
+        L.node.fg.witnessedProposalAttestations choice.head,{h with paymentEvidence := evidence}⟩
       (({L with node := r.1},[(.item i,L.seen.filter fun o => o.auth ≠ .none)]), log)
   | .offer _ | .release => (act L d, [])
   | .attest =>

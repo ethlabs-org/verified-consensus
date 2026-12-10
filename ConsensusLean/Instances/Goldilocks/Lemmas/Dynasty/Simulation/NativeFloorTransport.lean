@@ -98,7 +98,7 @@ theorem projectedTrace_fast_floor_succ (hv : rho.ExecutionValid)
         cases ell with
         | block B acc => cases acc with
           | true => rw [hlaw.2.2.1]; exact hfloor
-          | false => rw [hlaw.2]; exact hfloor
+          | false => rw [hlaw.2.2]; exact hfloor
         | attestation a => rw [hlaw.2.1]; exact hfloor
         | attest C a => cases a with
           | none => rw [hlaw.2]; exact hfloor

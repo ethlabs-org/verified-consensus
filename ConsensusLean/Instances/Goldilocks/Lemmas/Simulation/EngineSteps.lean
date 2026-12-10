@@ -81,7 +81,7 @@ theorem processOne_node (proposer : Nat → Fin sp.n)
       | some e => (exec proposer dg st.self st.node st.now e).1
       | none => st.node := by
   rcases canonEvent_cases io hs o with h | ⟨B, h⟩ | ⟨v, h⟩ | ⟨a, h⟩ <;>
-    simp [processOne_eq, h, relayIf_node, apply_node, exec]
+    simp [processOne_eq, h, relayIf_node, witnessedApply_node, exec]
 
 /-- Processing a list of delivered objects runs `deliverState` on the node state. -/
 theorem foldl_processOne_node (proposer : Nat → Fin sp.n)
@@ -285,7 +285,7 @@ theorem act_propose_snd (nd : Model.Node (Model.protoOf (compiled (goldilocks S)
   rfl
 
 omit [DecidableEq V] in
-/-- The block the engine decodes from the proposal item is the node's `mkBlock` with the engine's
+/-- The block the engine decodes from the proposal item is the node's `witnessedMkBlock` with the engine's
 digests. -/
 theorem blockOf_eq_mkBlock (k : Fin (Fintype.card V))
     (fg : Store (S.params (pubOf E) hn).toParams (Payload (Fintype.card V))) (t : Time)
@@ -293,14 +293,14 @@ theorem blockOf_eq_mkBlock (k : Fin (Fintype.card V))
     (hslot : (S.params (pubOf E) hn).toParams.slotOf t = s) :
     blockOf (S.params (pubOf E) hn)
         (rho.hash ⟨parentRef (S.params (pubOf E) hn).genesisRoot (some H.root), s, x,
-          encodeInfo (fg.proposalAttestations H) p⟩)
+          encodeInfo (fg.witnessedProposalAttestations H) p⟩)
         ⟨parentRef (S.params (pubOf E) hn).genesisRoot (some H.root), s, x,
-          encodeInfo (fg.proposalAttestations H) p⟩
-        k (fg.proposalAttestations H) p =
-      mkBlock (A := goldilocksNode (S.params (pubOf E) hn)) (digestOf S rho) k fg t x
+          encodeInfo (fg.witnessedProposalAttestations H) p⟩
+        k (fg.witnessedProposalAttestations H) p =
+      witnessedMkBlock (A := goldilocksNode (S.params (pubOf E) hn)) (digestOf S rho) k fg t x
         H p := by
   subst hslot
-  simp only [blockOf_eq, mkBlock, digestOf_eq]
+  simp only [blockOf_eq, witnessedMkBlock, digestOf_eq]
   erw [dgOf_eq]
   rw [parentRoot_parentRef]
 
@@ -370,7 +370,7 @@ theorem dutyStep_propose_node (v : V) (nd : Model.Node (Model.protoOf (compiled
         refine (congrArg State.node (recordOwn_eq _ _ _)).trans ?_
         simp only [decodeInfo_encodeInfo]
         erw [rootOf_digests_item]
-        simp only [apply_node]
+        simp only [witnessedApply_node]
         have hb := blockOf_eq_mkBlock S rho hn (rho.ownKey v)
           (acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).1.fg (shapeOf S hn nd).now
           (encodeTxs nd.st.2) d.head p s hslot
@@ -683,9 +683,9 @@ theorem atProposal_node (v : V) (nd : Model.Node (Model.protoOf (compiled (goldi
   rw [nodeTick_eq (sign := _)]
   rw [h3]
   by_cases hp : (S.params (pubOf E) hn).toParams.IsPublic t
-  · simp only [hp, ite_true, apply_node, h1, h2]
+  · simp only [hp, ite_true, witnessedApply_node, h1, h2]
     rw [nodeTick_eq (sign := _)]
-    simp [hp, apply_node]
+    simp [hp, witnessedApply_node]
   · simp only [hp, ite_false, h1]
     rw [nodeTick_eq (sign := _)]
     simp [hp]

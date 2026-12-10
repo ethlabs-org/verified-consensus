@@ -89,8 +89,8 @@ noncomputable def OnBlockLaw.dynasty {P : Params} {ACP : Type}
       (Dynasty.Store.blockView encode B) = some next ∧ next.toChainState = σ'
   accept st B st' := ∃ full next : Dynasty.Store P ACP R,
     full.toStore = st ∧ Dynasty.Store.onBlock encode full B = some next ∧ next.toStore = st'
-  refuse st B := ∃ full : Dynasty.Store P ACP R,
-    full.toStore = st ∧ Dynasty.Store.onBlock encode full B = none
+  refuse st B st' := (∃ full : Dynasty.Store P ACP R,
+    full.toStore = st ∧ Dynasty.Store.onBlock encode full B = none) ∧ st' = st
   preAttest y t ℓ :=
     (∃ B acc, ℓ = .block B acc ∧ B.proposer = y ∧ P.slotTime B.slot = t) ∨
       ∃ a, ℓ = .attestation a
@@ -103,10 +103,13 @@ noncomputable def OnBlockLaw.dynasty {P : Params} {ACP : Type}
     obtain ⟨full, next, hs, hb, hs'⟩ := hb
     exact hr.tail (Or.inl ⟨full, next, B, hs, hb, hs'⟩)
   attestation_reachable _ _ att hr := hr.tail (Or.inr ⟨att, rfl⟩)
+  refuse_reachable _ _ _ _ hr h := h.2 ▸ hr
   accept_shape st B st' h := by
     obtain ⟨full, next, rfl, hb, rfl⟩ := h
     obtain ⟨pr, σ', hp, hn, hs, ha, ht, rfl⟩ := Dynasty.Store.onBlock_eq_some hb
-    exact ⟨pr, σ'.toChainState, hp, hn, hs, ha, ⟨full, rfl, σ', ht, rfl⟩, rfl⟩
+    exact ⟨pr, σ'.toChainState, full.kept, full.keptσ, hp, hn, hs, ha,
+      ⟨full, rfl, σ', ht, rfl⟩, rfl⟩
+  refuse_shape st _ _ h := ⟨st.kept, st.keptσ, h.2⟩
 
 /-- A successful native block call supplies the projected abstract block arm. -/
 theorem OnBlockLaw.dynasty_accept {P : Params} {ACP : Type} {R : Dynasty.Registry P.n}
@@ -119,8 +122,8 @@ theorem OnBlockLaw.dynasty_accept {P : Params} {ACP : Type} {R : Dynasty.Registr
 theorem OnBlockLaw.dynasty_refuse {P : Params} {ACP : Type} {R : Dynasty.Registry P.n}
     {encode : ACP → Nat} {st : Dynasty.Store P ACP R} {B : NodeBlock P ACP}
     (h : Dynasty.Store.onBlock encode st B = none) :
-    (OnBlockLaw.dynasty R encode).refuse st.toStore B := by
-  exact ⟨st, rfl, h⟩
+    (OnBlockLaw.dynasty R encode).refuse st.toStore B st.toStore := by
+  exact ⟨⟨st, rfl, h⟩, rfl⟩
 
 end Consensus.Goldilocks
 

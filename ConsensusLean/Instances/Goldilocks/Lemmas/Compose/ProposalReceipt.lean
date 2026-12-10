@@ -28,7 +28,7 @@ theorem proposal_step_eq_onBlock
     (hduty : Proposes proposer self t)
     (hbuild : (acProposal st t).2.2 = some (d, p)) :
     tickStep proposer dg self st t x .proposal =
-      let r := onBlock self st t (mkBlock dg self st.fg t x d.head p)
+      let r := onBlock self st t (witnessedMkBlock dg self st.fg t x d.head p)
       (r.1, (acProposal st t).2.1 :: r.2) := by
   simp only [tickStep, ite_eq_left hduty, hbuild, proposeBlock, acProposal_state]
 
@@ -43,7 +43,7 @@ theorem proposal_step_strip_eq_onBlock
     (hduty : Proposes proposer self t)
     (hbuild : (acProposal st t).2.2 = some (d, p)) :
     let r := tickStep proposer dg self st t x .proposal
-    (r.1, r.2.tail) = onBlock self st t (mkBlock dg self st.fg t x d.head p) := by
+    (r.1, r.2.tail) = onBlock self st t (witnessedMkBlock dg self st.fg t x d.head p) := by
   rw [proposal_step_eq_onBlock proposer dg self st t x d p hduty hbuild]
   rfl
 

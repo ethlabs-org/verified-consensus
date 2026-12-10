@@ -12,11 +12,13 @@ namespace Consensus.Goldilocks.Node
 
 variable {P : Params} {A : NodeAC P}
 
-/-- A block is dropped as future, refused by the FG, or accepted and passed to the AC. -/
+/-- A block is dropped as future, not accepted by the FG (admitted to `K` only, or refused), or
+accepted and passed to the AC. -/
 theorem onBlock_cuts (self : Fin P.n) (st : NodeState A) (t : Time) (B : A.Blk) :
     (P.slotOf t < B.slot ∧ onBlock self st t B = (st, [])) ∨
       (B.slot ≤ P.slotOf t ∧
-        ((st.fg.onBlock B = none ∧ onBlock self st t B = (st, [.fg (.block B false)])) ∨
+        ((st.fg.onBlock B = none ∧ onBlock self st t B =
+            ({ st with fg := (st.fg.keep B).getD st.fg }, [.fg (.block B false)])) ∨
           ∃ fg', ∃ ℓ : ACLabel A, st.fg.onBlock B = some fg' ∧ ℓ.call = .block B ∧
             (onBlock self st t B).2 = [.fg (.block B true), .ac ℓ])) := by
   unfold onBlock
@@ -83,12 +85,17 @@ theorem mem_onBlock_accepted (self : Fin P.n) (st : NodeState A) (t : Time) (B :
         cases hc
         exact ⟨ht, _, hs.2.1, hs'.2.2.1⟩
 
-/-- A block delivery that did not accept leaves the whole node state unchanged. -/
+/-- A block delivery that did not accept leaves the AC state and the record, and leaves the FG
+state or admits the block to `K` only. -/
 theorem onBlock_eq_of_not_accepted (self : Fin P.n) (st : NodeState A) (t : Time) (B : A.Blk)
     (h : Cut.fg (.block B true) ∉ (onBlock self st t B).2) :
-    (onBlock self st t B).1 = st := by
-  rcases onBlock_cuts self st t B with ⟨_, he⟩ | ⟨_, ⟨_, he⟩ | ⟨_, ℓ, _, _, he⟩⟩ <;>
-    simp_all
+    (onBlock self st t B).1.ac = st.ac ∧ (onBlock self st t B).1.record = st.record ∧
+      ((onBlock self st t B).1.fg = st.fg ∨
+        (st.fg.onBlock B = none ∧ (onBlock self st t B).1.fg = (st.fg.keep B).getD st.fg)) := by
+  rcases onBlock_cuts self st t B with ⟨_, he⟩ | ⟨_, ⟨hn, he⟩ | ⟨_, ℓ, _, _, he⟩⟩
+  · rw [he]; exact ⟨rfl, rfl, Or.inl rfl⟩
+  · rw [he]; exact ⟨rfl, rfl, Or.inr ⟨hn, rfl⟩⟩
+  · simp_all
 
 /-- The frame depends only on the FG component. -/
 theorem frame_congr {st st' : NodeState A} (h : st.fg = st'.fg) : frame st = frame st' := by

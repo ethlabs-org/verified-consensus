@@ -1669,7 +1669,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Final
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.FinalWindowSupply
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Forward.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Forward.AtAcceptance
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Forward.Held
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Forward.Kept
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Forward.Receipt
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Forward.Tick
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.GoldilocksBridge
@@ -1950,6 +1950,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.HeldQueue
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.HeldRefusal
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.HeldSign
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Interface
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.KeptEntry
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeBlockView
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeDeliveryOrigin
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeInventory

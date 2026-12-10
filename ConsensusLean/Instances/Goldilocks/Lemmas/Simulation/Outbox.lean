@@ -961,7 +961,7 @@ theorem outbox_after_pre (v : V) (σ : State (S.params (pubOf E) hn) S.vote) (t 
     dsimp only
     rw [nodeTick_eq (sign := _)]
     split_ifs
-    · simp only [apply, h2, List.nil_append, emitted, acCall, List.flatMap_cons,
+    · simp only [witnessedApply, h2, List.nil_append, emitted, acCall, List.flatMap_cons,
         List.flatMap_nil, List.append_nil]
       rw [h2s]
       constructor
@@ -1247,7 +1247,7 @@ theorem atProposal_outbox_nil (hv : rho.ExecutionValid) (i : Nat) {v : V} {t : T
     (S.release (pubOf E))).1 (S.sign (pubOf E))).outbox = []
   rw [nodeTick_eq (sign := _)]
   split_ifs
-  · simp only [apply, hout2, List.nil_append, emitted, acCall, List.flatMap_cons,
+  · simp only [witnessedApply, hout2, List.nil_append, emitted, acCall, List.flatMap_cons,
       List.flatMap_nil, List.append_nil]
     by_contra hne
     rw [hnow2] at hne
@@ -1415,7 +1415,7 @@ theorem voteForwards_empty (hv : rho.ExecutionValid) (v : V) :
           have hnil := restart_emits_nil (rho.ownKey v)
             (stateAt S rho hn v i).node.ac (frame (stateAt S rho hn v i).node) t ht
           rw [restore_eq]
-          simp only [apply, Node.restart, acCall, hnil, List.map_nil,
+          simp only [witnessedApply, Node.restart, acCall, hnil, List.map_nil,
             List.flatMap_cons, List.flatMap_nil, List.append_nil,
             List.dedup_nil, List.filter_nil, ih, List.filterMap_nil]
       · rw [state_of_other S rho hn v i ev he hnode]; exact ih

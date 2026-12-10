@@ -38,11 +38,19 @@ noncomputable def mkBlock (dg : Digest (List (FG.Att P.n)) A.Payload) (self : Fi
   { root := dg (some H.root) (P.slotOf t) x atts p, parent := some H.root, slot := P.slotOf t,
     proposer := self, input := x, fgPayload := atts, acPayload := p }
 
+/-- The block `propose_block` makes under the witnessed timeout: `mkBlock` with the attestations
+`witnessedProposalAttestations(Σ, H)` (a gated timeout only with its named block in `K`). -/
+noncomputable def witnessedMkBlock (dg : Digest (List (FG.Att P.n)) A.Payload) (self : Fin P.n)
+    (fg : Store P A.Payload) (t : Time) (x : Nat) (H : A.Blk) (p : A.Payload) : A.Blk :=
+  let atts := fg.witnessedProposalAttestations H
+  { root := dg (some H.root) (P.slotOf t) x atts p, parent := some H.root, slot := P.slotOf t,
+    proposer := self, input := x, fgPayload := atts, acPayload := p }
+
 /-- `propose_block(H, p)`: the block (with the tick's input `x`), then the own `on_block`. -/
 noncomputable def proposeBlock (dg : Digest (List (FG.Att P.n)) A.Payload) (self : Fin P.n)
     (st : NodeState A) (t : Time) (x : Nat) (H : A.Blk) (p : A.Payload) :
     NodeState A × List (Cut A) :=
-  onBlock self st t (mkBlock dg self st.fg t x H p)
+  onBlock self st t (witnessedMkBlock dg self st.fg t x H p)
 
 /-- `attest(C)` at validator `self`: `fg_attest(Σ, Λ, C)`; when it signs `a`, the new record
 only (the own `on_attestation(a)` runs at the release of `a`). -/

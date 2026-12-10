@@ -111,7 +111,7 @@ theorem proposal_step (L : e.OpLaws due) (rho : Model.Run (compiled F) E)
       exact (L.setNode_obs _ _).1
     | some ab =>
       obtain ⟨head, payload⟩ := ab
-      let atts := r.1.fg.proposalAttestations head.head
+      let atts := r.1.fg.witnessedProposalAttestations head.head
       let par := parentRef (paramsAtCount p (Fintype.card V) hN hn).genesisRoot
         (some head.head.root)
       let info := e.codec.encode atts payload
@@ -145,9 +145,9 @@ theorem proposal_step (L : e.OpLaws due) (rho : Model.Run (compiled F) E)
           rfl
       have hb : blockOf (P := paramsAtCount p (Fintype.card V) hN hn) (rho.hash header)
           header (rho.ownKey v) atts payload =
-          mkBlock (digestOf e rho) (rho.ownKey v) r.1.fg t (encodeTxs nd.st.2)
+          witnessedMkBlock (digestOf e rho) (rho.ownKey v) r.1.fg t (encodeTxs nd.st.2)
             head.head payload := by
-        simp only [blockOf, mkBlock, hslot, digestOf_eq, header, info, par, atts]
+        simp only [blockOf, witnessedMkBlock, hslot, digestOf_eq, header, info, par, atts]
         have hp : parentRoot p.genesisRoot (parentRef p.genesisRoot (some head.head.root)) =
             some head.head.root := Simulation.parentRoot_parentRef _ _
         rw (config := { transparency := .default }) [hp]
@@ -163,7 +163,7 @@ theorem proposal_step (L : e.OpLaws due) (rho : Model.Run (compiled F) E)
           split at h
           · simp at h
           · split at h <;> simp [acCall] at h <;> rw [h.1] <;>
-              simp [o, blockObj, header, headerOf, mkBlock, atts, info, par, cs] <;>
+              simp [o, blockObj, header, headerOf, witnessedMkBlock, atts, info, par, cs] <;>
               exact congrArg (fun k => engineObj e (.mk (.signed (rho.ownKey v) (.proposer k))
                 (.item ⟨par, k, encodeTxs nd.st.2, info⟩) cs)) hslot
       refine hrec.trans ?_

@@ -92,7 +92,7 @@ theorem node_onBlock_tree {P : Goldilocks.Params} {A : NodeAC P} (self : Fin P.n
   split at hX
   · exact Set.mem_insert_of_mem _ hX
   split at hX
-  · exact Set.mem_insert_of_mem _ hX
+  · exact Set.mem_insert_of_mem _ ((Store.keep_getD_tree _ B) ▸ hX)
   rename_i fg' hfg
   change fg'.blocks X.root = some X at hX
   obtain ⟨-, -, -, -, -, -, hb, -, -⟩ := Store.onBlock_fields hfg

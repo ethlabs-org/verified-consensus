@@ -279,7 +279,7 @@ private theorem voteStamped_recordOwn {sp : AC.ACParams}
   split
   · simpa only [voteQueueStamped_iff] using h
   · split
-    · exact voteStamped_apply t st none _ h
+    · exact voteStamped_witnessedApply t st none _ h
     · exact h
   · exact h
 
@@ -296,7 +296,7 @@ private theorem voteStamped_nodeTick {sp : AC.ACParams}
     (h : VoteQueueStamped t st) : VoteQueueStamped t (nodeTick st sign) := by
   rw [nodeTick_eq (sign := _)]
   split
-  · simpa only [voteQueueStamped_iff] using voteStamped_apply t st none _ h
+  · simpa only [voteQueueStamped_iff] using voteStamped_witnessedApply t st none _ h
   · exact h
 
 private theorem voteStamped_poll {sp : AC.ACParams}

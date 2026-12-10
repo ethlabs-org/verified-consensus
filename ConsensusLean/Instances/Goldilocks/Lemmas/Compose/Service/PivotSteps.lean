@@ -63,7 +63,7 @@ theorem honest_eq_proposal_of_root {ini} (hrun : GoldilocksRun proposer dg H tr 
   have hpr : P.proposer = proposer P.slot := by
     rw [hpp, hB]
     exact hPr.2.2.symm
-  have hpar : P.parent ≠ none := by rw [hB]; simp [Node.mkBlock]
+  have hpar : P.parent ≠ none := by rw [hB]; simp [Node.witnessedMkBlock]
   have hocc : tr.Occurs P := ⟨p, _, acc, hcB⟩
   obtain ⟨y, hy, i, hRt⟩ := hR
   rcases tree_cases hrun.toLocalRun hy hRt with rfl | ⟨k', -, hk'⟩

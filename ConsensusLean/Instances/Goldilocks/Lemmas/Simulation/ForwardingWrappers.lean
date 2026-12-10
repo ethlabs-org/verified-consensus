@@ -70,6 +70,136 @@ theorem queueAccepted_of_parent {sp : AC.ACParams}
     (queueAccepted st B).forwards = st.forwards ++ [(st.now, p.toList ++ [blockObj sp B])] := by
   simp [queueAccepted, hr, hp]
 
+/-- The own index is unchanged while constructing a wrapper. -/
+theorem queueAccepted_self {sp : AC.ACParams}
+    (st : State sp binding) (B : Blk sp) :
+    (queueAccepted st B).self = st.self := by
+  unfold queueAccepted
+  split
+  · rfl
+  · dsimp only
+    split <;> rfl
+
+/-- `on_block` changes `K` only by admitting its block under a new root, with a kept parent;
+otherwise `K` is unchanged. -/
+theorem node_onBlock_kept {sp : AC.ACParams} (self : Fin sp.n)
+    (nd : NodeState (goldilocksNode sp)) (t : Time) (B : Blk sp) :
+    (Node.onBlock self nd t B).1.fg.kept = nd.fg.kept ∨
+      (nd.fg.kept B.root = none ∧
+        (Node.onBlock self nd t B).1.fg.kept = Function.update nd.fg.kept B.root (some B) ∧
+        ∃ pr, B.parent = some pr ∧ (nd.fg.kept pr).isSome) := by
+  unfold Node.onBlock
+  split
+  · exact Or.inl rfl
+  · split
+    · cases hk : nd.fg.keep B with
+      | none => left; simp only [Option.getD_none]
+      | some st' =>
+        obtain ⟨pr, σ', hp, hkn, hkp, -, -, rfl⟩ := Store.keep_eq_some hk
+        exact Or.inr ⟨hkn, by simp only [Option.getD_some], pr, hp, hkp⟩
+    · rename_i fg' hfg
+      obtain ⟨pr, -, hp, -, -, -, -, -⟩ := Store.onBlock_eq_some hfg
+      obtain ⟨hkn, hkp, -⟩ := Store.onBlock_kept_guards hfg hp
+      exact Or.inr ⟨hkn, (Store.onBlock_kept hfg).1, pr, hp, hkp⟩
+
+/-- `on_block`'s block is newly kept exactly when the call admits it to `K`. -/
+theorem node_onBlock_fresh_iff {sp : AC.ACParams} (self : Fin sp.n)
+    (nd : NodeState (goldilocksNode sp)) (t : Time) (B : Blk sp) :
+    ((nd.fg.kept B.root).isNone ∧ ((Node.onBlock self nd t B).1.fg.kept B.root).isSome) ↔
+      (nd.fg.kept B.root = none ∧
+        (Node.onBlock self nd t B).1.fg.kept = Function.update nd.fg.kept B.root (some B) ∧
+        ∃ pr, B.parent = some pr ∧ (nd.fg.kept pr).isSome) := by
+  constructor
+  · rintro ⟨h0, h1⟩
+    rcases node_onBlock_kept self nd t B with he | h
+    · rw [he] at h1
+      rw [Option.isNone_iff_eq_none] at h0
+      rw [h0] at h1
+      cases h1
+    · exact h
+  · rintro ⟨h0, he, -⟩
+    rw [he, Function.update_self, h0]
+    exact ⟨rfl, rfl⟩
+
+/-- A block call that newly admits its block to `K` is not of a future slot, and its block's state
+is the transition of its kept parent's state. -/
+theorem node_onBlock_fresh_facts {sp : AC.ACParams} (self : Fin sp.n)
+    (nd : NodeState (goldilocksNode sp)) (t : Time) (B : Blk sp)
+    (hr : nd.fg.Reachable (goldilocksNode sp).genesisPayload)
+    (hf : (nd.fg.kept B.root).isNone ∧ ((Node.onBlock self nd t B).1.fg.kept B.root).isSome) :
+    B.slot ≤ sp.toParams.slotOf t ∧ ∃ pr, ∃ σ' : FG.ChainState sp.n, B.parent = some pr ∧
+      (nd.fg.kept pr).isSome ∧
+        sp.toParams.fg.stateTransition (nd.fg.keptσ pr) B.fgView = some σ' := by
+  obtain ⟨h0, h1⟩ := hf
+  rw [Option.isNone_iff_eq_none] at h0
+  unfold Node.onBlock at h1
+  split at h1
+  · simp only [h0, Option.isSome_none, Bool.false_eq_true] at h1
+  · rename_i hfut
+    refine ⟨Nat.le_of_not_lt hfut, ?_⟩
+    split at h1
+    · cases hk : nd.fg.keep B with
+      | none =>
+        simp only [hk, Option.getD_none, h0, Option.isSome_none, Bool.false_eq_true] at h1
+      | some st' =>
+        obtain ⟨pr, σ', hp, -, hkp, -, hσ, -⟩ := Store.keep_eq_some hk
+        exact ⟨pr, σ', hp, hkp, hσ⟩
+    · rename_i fg' hfg
+      obtain ⟨pr, σ', hp, -, hheld, -, hσ, -⟩ := Store.onBlock_eq_some hfg
+      obtain ⟨Q, hQ⟩ := Option.isSome_iff_exists.mp hheld
+      have hkσ := hr.keptσ_eq (r := pr) hQ
+      refine ⟨pr, σ', hp, (Store.onBlock_kept_guards hfg hp).2.1, ?_⟩
+      rw [hkσ]; exact hσ
+
+/-- An accepting block call newly admits its block to `K`. -/
+theorem node_onBlock_fresh_of_accepted {sp : AC.ACParams} (self : Fin sp.n)
+    (nd : NodeState (goldilocksNode sp)) (t : Time) (B : Blk sp)
+    (h : Cut.fg (.block B true) ∈ (Node.onBlock self nd t B).2) :
+    (nd.fg.kept B.root).isNone ∧ ((Node.onBlock self nd t B).1.fg.kept B.root).isSome := by
+  unfold Node.onBlock at h ⊢
+  split at h
+  · simp at h
+  · rename_i hf
+    simp only [hf, ↓reduceIte]
+    split at h
+    · simp at h
+    · rename_i fg' hfg
+      rw [hfg]
+      obtain ⟨pr, -, hp, -⟩ := Store.onBlock_eq_some hfg
+      refine ⟨by rw [(Store.onBlock_kept_guards hfg hp).1]; rfl, ?_⟩
+      change (fg'.kept B.root).isSome
+      rw [(Store.onBlock_kept hfg).1, Function.update_self]; rfl
+
+/-- The publications of a block receipt: when the call newly admits its block to `K`, those of
+`queueAccepted`; otherwise none. -/
+theorem witnessedApply_onBlock_publications {sp : AC.ACParams}
+    (st : State sp binding) (B : Blk sp) :
+    ((st.node.fg.kept B.root).isNone ∧
+        ((Node.onBlock st.self st.node st.now B).1.fg.kept B.root).isSome →
+      (witnessedApply st none (Node.onBlock st.self st.node st.now B)).wrappers =
+          (queueAccepted st B).wrappers ∧
+        (witnessedApply st none (Node.onBlock st.self st.node st.now B)).forwards =
+          (queueAccepted st B).forwards) ∧
+    (¬ ((st.node.fg.kept B.root).isNone ∧
+        ((Node.onBlock st.self st.node st.now B).1.fg.kept B.root).isSome) →
+      (witnessedApply st none (Node.onBlock st.self st.node st.now B)).wrappers = st.wrappers ∧
+        (witnessedApply st none (Node.onBlock st.self st.node st.now B)).forwards = st.forwards) := by
+  unfold Node.onBlock
+  split
+  · refine ⟨fun h => ?_, fun _ => ⟨rfl, rfl⟩⟩
+    obtain ⟨h0, h1⟩ := h
+    rw [Option.isNone_iff_eq_none] at h0
+    simp only [h0, Option.isSome_none, Bool.false_eq_true] at h1
+  · split
+    · refine ⟨fun h => ?_, fun h => ?_⟩ <;>
+        simp only [witnessedApply, List.foldl_cons, List.foldl_nil]
+      · rw [ite_eq_left_of_eq_true _ _ (eq_true h)]; exact ⟨rfl, rfl⟩
+      · rw [ite_eq_right_of_eq_false _ _ (eq_false h)]; exact ⟨rfl, rfl⟩
+    · refine ⟨fun h => ?_, fun h => ?_⟩ <;>
+        simp only [witnessedApply, List.foldl_cons, List.foldl_nil]
+      · rw [ite_eq_left_of_eq_true _ _ (eq_true h)]; exact ⟨rfl, rfl⟩
+      · rw [ite_eq_right_of_eq_false _ _ (eq_false h)]; exact ⟨rfl, rfl⟩
+
 /-- The immutable signed forwarding queue, before a poll clears its returned state. -/
 def pendingWrappers {sp : AC.ACParams}
     (st : State sp binding) : List (Wire sp.n binding) :=
@@ -236,24 +366,16 @@ private theorem pendingReady_onBlock {sp : AC.ACParams}
     (hr : PendingReady seen (pendingWrappers st))
     (hb : blockObj sp B ∈ seen.flatMap Obj.parts) :
     PendingReady seen
-      (pendingWrappers (apply st none (Node.onBlock st.self st.node st.now B))) := by
-  unfold Node.onBlock
-  split
-  · exact hr
-  · split
-    · exact hr
-    · have hs : (queueAccepted st B).self = st.self := by
-        unfold queueAccepted
-        cases B.parent with
-        | none => rfl
-        | some root =>
-          dsimp only
-          cases (if root = sp.genesisRoot then some none else
-            (st.wrappers root).map some) <;> rfl
-      have hq := pendingReady_queueAccepted seen st B ha hr hb
-      rw [pendingWrappers_eq, hs] at hq
-      rw [pendingWrappers_eq]
-      exact hq
+      (pendingWrappers (witnessedApply st none (Node.onBlock st.self st.node st.now B))) := by
+  have hpub := witnessedApply_onBlock_publications st B
+  by_cases hf : (st.node.fg.kept B.root).isNone ∧
+      ((Node.onBlock st.self st.node st.now B).1.fg.kept B.root).isSome
+  · have hq := pendingReady_queueAccepted seen st B ha hr hb
+    rw [pendingWrappers_eq, queueAccepted_self] at hq
+    rw [pendingWrappers_eq, (hpub.1 hf).2]
+    exact hq
+  · rw [pendingWrappers_eq, (hpub.2 hf).2]
+    exact hr
 
 /-- After a complete drain, every durable entry is held: old entries were held already
 and every previously pending envelope is now in the actual release output. -/
@@ -286,9 +408,11 @@ private theorem wrappersAccounted_apply {sp : AC.ACParams}
     (st : State sp binding)
     (origin : Option (Wire sp.n binding))
     (r : NodeState (goldilocksNode sp) × List (Cut (goldilocksNode sp)))
-    (h : WrappersAccounted prior st) : WrappersAccounted prior (apply st origin r) := by
+    (h : WrappersAccounted prior st) : WrappersAccounted prior (witnessedApply st origin r) := by
   let step := fun (s : State sp binding) (c : Cut (goldilocksNode sp)) => match c with
-    | .fg (.block B true) => queueAccepted s B
+    | .fg (.block B _) =>
+        if (st.node.fg.kept B.root).isNone ∧ (r.1.fg.kept B.root).isSome then queueAccepted s B
+        else s
     | _ => s
   have hstep (s : State sp binding) (c : Cut (goldilocksNode sp))
       (hs : WrappersAccounted prior s) :
@@ -300,18 +424,10 @@ private theorem wrappersAccounted_apply {sp : AC.ACParams}
       | attest C a => exact ⟨hs, rfl⟩
       | attestation a => exact ⟨hs, rfl⟩
       | block B accepted =>
-        cases accepted with
-        | false => exact ⟨hs, rfl⟩
-        | true =>
-          refine ⟨wrappersAccounted_queueAccepted prior s B hs, ?_⟩
-          change (queueAccepted s B).self = s.self
-          unfold queueAccepted
-          cases B.parent with
-          | none => rfl
-          | some root =>
-            dsimp only
-            cases (if root = sp.genesisRoot then some none else
-              (s.wrappers root).map some) <;> rfl
+        change WrappersAccounted prior (if _ then _ else _) ∧ (if _ then _ else s).self = s.self
+        split
+        · exact ⟨wrappersAccounted_queueAccepted prior s B hs, queueAccepted_self s B⟩
+        · exact ⟨hs, rfl⟩
   have hfold (cs : List (Cut (goldilocksNode sp))) : ∀ s,
       WrappersAccounted prior s →
       WrappersAccounted prior (cs.foldl step s) ∧ (cs.foldl step s).self = s.self := by
@@ -352,10 +468,10 @@ private theorem pendingReady_processOne {sp : AC.ACParams}
     unfold relayIf
     dsimp only
     split <;> exact h
-  · unfold Node.onMessage Node.acCall apply
+  · unfold Node.onMessage Node.acCall witnessedApply
     dsimp only
     exact hr
-  · unfold relayIf Node.onAttestation apply
+  · unfold relayIf Node.onAttestation witnessedApply
     simp only [↓reduceIte]
     exact hr
   · exact hr
@@ -628,122 +744,141 @@ theorem apply_forward_origin {sp : AC.ACParams}
                 by simpa only [queueAccepted_now] using he⟩
   exact hfold r.2 st hq
 
-/-- The durable wrapper-map invariant required at a block call: each held non-genesis
+/-- Every fresh pending wrapper in a handler result comes from a block cut of that very result
+that newly admits its block to `K`, with the handler's clock. Fold induction preserves the
+original clock and retains list membership, including several admissions within one event. -/
+theorem witnessedApply_forward_origin {sp : AC.ACParams}
+    (st : State sp binding)
+    (origin : Option (Wire sp.n binding))
+    (r : NodeState (goldilocksNode sp) × List (Cut (goldilocksNode sp)))
+    (q : Time × List (Wire sp.n binding)) (hq : q ∈ (witnessedApply st origin r).forwards) :
+    q ∈ st.forwards ∨ ∃ B acc, ∃ p : Option (Wire sp.n binding), .fg (.block B acc) ∈ r.2 ∧
+      (st.node.fg.kept B.root).isNone ∧ (r.1.fg.kept B.root).isSome ∧
+      q = (st.now, p.toList ++ [blockObj sp B]) := by
+  have hfold : ∀ (cs : List (Cut (goldilocksNode sp))) (s : State sp binding),
+      q ∈ (cs.foldl (fun s c => match c with
+        | .fg (.block B _) =>
+            if (st.node.fg.kept B.root).isNone ∧ (r.1.fg.kept B.root).isSome then
+              queueAccepted s B
+            else s
+        | _ => s) s).forwards →
+      q ∈ s.forwards ∨ ∃ B acc, ∃ p : Option (Wire sp.n binding), .fg (.block B acc) ∈ cs ∧
+        (st.node.fg.kept B.root).isNone ∧ (r.1.fg.kept B.root).isSome ∧
+        q = (s.now, p.toList ++ [blockObj sp B]) := by
+    intro cs
+    induction cs with
+    | nil => intro s h; exact Or.inl h
+    | cons c cs ih =>
+      intro s h
+      simp only [List.foldl_cons] at h
+      have keep (s' : State sp binding) (hs' : s'.now = s.now)
+          (h' : q ∈ s'.forwards ∨ ∃ B acc, ∃ p : Option (Wire sp.n binding),
+            .fg (.block B acc) ∈ cs ∧ (st.node.fg.kept B.root).isNone ∧
+            (r.1.fg.kept B.root).isSome ∧ q = (s'.now, p.toList ++ [blockObj sp B]))
+          (hold : q ∈ s'.forwards → q ∈ s.forwards ∨ ∃ B acc, ∃ p : Option (Wire sp.n binding),
+            .fg (.block B acc) ∈ c :: cs ∧ (st.node.fg.kept B.root).isNone ∧
+            (r.1.fg.kept B.root).isSome ∧ q = (s.now, p.toList ++ [blockObj sp B])) :
+          q ∈ s.forwards ∨ ∃ B acc, ∃ p : Option (Wire sp.n binding),
+            .fg (.block B acc) ∈ c :: cs ∧ (st.node.fg.kept B.root).isNone ∧
+            (r.1.fg.kept B.root).isSome ∧ q = (s.now, p.toList ++ [blockObj sp B]) := by
+        rcases h' with h' | ⟨B, acc, p, hm, h0, h1, he⟩
+        · exact hold h'
+        · exact Or.inr ⟨B, acc, p, List.mem_cons_of_mem _ hm, h0, h1, hs' ▸ he⟩
+      cases c with
+      | ac _ => exact keep s rfl (ih s h) Or.inl
+      | fg c =>
+        cases c with
+        | attest src signed => exact keep s rfl (ih s h) Or.inl
+        | attestation a => exact keep s rfl (ih s h) Or.inl
+        | block B accepted =>
+          by_cases hc : (st.node.fg.kept B.root).isNone ∧ (r.1.fg.kept B.root).isSome
+          · simp only [ite_eq_left_of_eq_true _ _ (eq_true hc)] at h
+            refine keep (queueAccepted s B) (queueAccepted_now s B) (ih _ h) fun h => ?_
+            rcases queueAccepted_forward_origin s B q h with h | ⟨root, p, _, _, he⟩
+            · exact Or.inl h
+            · exact Or.inr ⟨B, accepted, p, List.mem_cons_self, hc.1, hc.2, he⟩
+          · simp only [ite_eq_right_of_eq_false _ _ (eq_false hc)] at h
+            exact keep s rfl (ih s h) Or.inl
+  exact hfold r.2 st hq
+
+/-- The durable wrapper-map invariant required at a block call: each kept non-genesis
 root has an own wrapper. This local invariant is to be proved along execution, never
 added to the generic `ShapeObligations` or network premises. -/
 def WrappersCover {sp : AC.ACParams}
     (st : State sp binding) : Prop :=
-  ∀ root, root ≠ sp.genesisRoot → (st.node.fg.blocks root).isSome →
+  ∀ root, root ≠ sp.genesisRoot → (st.node.fg.kept root).isSome →
     (st.wrappers root).isSome
 
-/-- Coverage depends only on held roots and the durable wrapper map. -/
+/-- Coverage depends only on kept roots and the durable wrapper map. -/
 theorem wrappersCover_iff {sp : AC.ACParams}
     (st : State sp binding) :
     WrappersCover st ↔ ∀ root, root ≠ sp.genesisRoot →
-      (st.node.fg.blocks root).isSome → (st.wrappers root).isSome := by rfl
+      (st.node.fg.kept root).isSome → (st.wrappers root).isSome := by rfl
 
-/-- An actual successful block call cannot miss its parent wrapper when the map covers
-held roots. The store's acceptance guard supplies a held parent; genesis needs no wrapper.
-The node handler emits the acceptance before its AC cut, which cannot enqueue a block. -/
-theorem onBlock_queues_acceptance {sp : AC.ACParams}
-    (st : State sp binding) (B : Blk sp)
-    (hcover : WrappersCover st)
-    (hacc : .fg (.block B true) ∈ (Node.onBlock st.self st.node st.now B).2) :
+/-- A covered kept parent has a wrapper lookup. -/
+private theorem parent_lookup {sp : AC.ACParams} (st : State sp binding)
+    (hcover : WrappersCover st) {root : Nat} (hk : (st.node.fg.kept root).isSome) :
     ∃ p : Option (Wire sp.n binding),
-      (apply st none (Node.onBlock st.self st.node st.now B)).forwards =
-        st.forwards ++ [(st.now, p.toList ++ [blockObj sp B])] := by
-  unfold Node.onBlock at hacc ⊢
-  split at hacc
-  · simp at hacc
-  · rename_i htime
-    simp only [htime, ↓reduceIte]
-    split at hacc
-    · simp at hacc
-    · rename_i fg' hfg
-      rw [hfg]
-      obtain ⟨root, _, hr, _, hheld, _, _, _⟩ := Store.onBlock_eq_some hfg
-      have hp : ∃ p : Option (Wire sp.n binding),
-          (if root = sp.genesisRoot then some none else (st.wrappers root).map some) =
-            some p := by
-        by_cases hg : root = sp.genesisRoot
-        · exact ⟨none, ite_eq_left hg⟩
-        · obtain ⟨p, hp⟩ := Option.isSome_iff_exists.mp (hcover root hg hheld)
-          exact ⟨some p, by simp only [hg, ↓reduceIte, hp, Option.map_some]⟩
-      obtain ⟨p, hp⟩ := hp
-      refine ⟨p, ?_⟩
-      change (queueAccepted st B).forwards = _
-      exact (queueAccepted_of_parent st B root p hr hp).2
+      (if root = sp.genesisRoot then some none else (st.wrappers root).map some) = some p := by
+  by_cases hg : root = sp.genesisRoot
+  · exact ⟨none, ite_eq_left hg⟩
+  · obtain ⟨p, hp⟩ := Option.isSome_iff_exists.mp (hcover root hg hk)
+    exact ⟨some p, by simp only [hg, ↓reduceIte, hp, Option.map_some]⟩
 
-/-- Retain the exact parent lookup together with the appended queue and updated map.
-This lets a provenance invariant follow the selected parent, rather than merely knowing
-that some wrapper was appended. -/
+/-- Retain the exact parent lookup together with the appended queue and updated map, for a
+block call that newly admits its block to `K`. The parent is kept, so the covering map has its
+wrapper (genesis needs none). This lets a provenance invariant follow the selected parent. -/
 theorem onBlock_queues_acceptance_parent {sp : AC.ACParams}
     (st : State sp binding) (B : Blk sp)
     (hcover : WrappersCover st)
-    (hacc : .fg (.block B true) ∈ (Node.onBlock st.self st.node st.now B).2) :
+    (hf : (st.node.fg.kept B.root).isNone ∧
+      ((Node.onBlock st.self st.node st.now B).1.fg.kept B.root).isSome) :
     ∃ root p, B.parent = some root ∧
       (if root = sp.genesisRoot then some none else (st.wrappers root).map some) = some p ∧
-      (apply st none (Node.onBlock st.self st.node st.now B)).wrappers =
+      (witnessedApply st none (Node.onBlock st.self st.node st.now B)).wrappers =
         Function.update st.wrappers B.root (some (forwardObj sp st.self st.now p B)) ∧
-      (apply st none (Node.onBlock st.self st.node st.now B)).forwards =
+      (witnessedApply st none (Node.onBlock st.self st.node st.now B)).forwards =
         st.forwards ++ [(st.now, p.toList ++ [blockObj sp B])] := by
-  unfold Node.onBlock at hacc ⊢
-  split at hacc
-  · simp at hacc
-  · rename_i htime
-    simp only [htime, ↓reduceIte]
-    split at hacc
-    · simp at hacc
-    · rename_i fg' hfg
-      rw [hfg]
-      obtain ⟨root, _, hr, _, hheld, _, _, _⟩ := Store.onBlock_eq_some hfg
-      have hp : ∃ p : Option (Wire sp.n binding),
-          (if root = sp.genesisRoot then some none else (st.wrappers root).map some) =
-            some p := by
-        by_cases hg : root = sp.genesisRoot
-        · exact ⟨none, ite_eq_left hg⟩
-        · obtain ⟨p, hp⟩ := Option.isSome_iff_exists.mp (hcover root hg hheld)
-          exact ⟨some p, by simp only [hg, ↓reduceIte, hp, Option.map_some]⟩
-      obtain ⟨p, hp⟩ := hp
-      exact ⟨root, p, hr, hp, queueAccepted_of_parent st B root p hr hp⟩
+  obtain ⟨-, -, root, hr, hk⟩ := (node_onBlock_fresh_iff st.self st.node st.now B).1 hf
+  obtain ⟨p, hp⟩ := parent_lookup st hcover hk
+  have hq := queueAccepted_of_parent st B root p hr hp
+  have hpub := (witnessedApply_onBlock_publications st B).1 hf
+  exact ⟨root, p, hr, hp, hpub.1.trans hq.1, hpub.2.trans hq.2⟩
 
-/-- A successful block call grows the held-block map and wrapper map at the same root.
-All other roots keep their existing wrappers; refusal leaves both maps unchanged. -/
+/-- A block call that newly admits its block to `K` appends exactly one wrapper. -/
+theorem onBlock_queues_acceptance {sp : AC.ACParams}
+    (st : State sp binding) (B : Blk sp)
+    (hcover : WrappersCover st)
+    (hf : (st.node.fg.kept B.root).isNone ∧
+      ((Node.onBlock st.self st.node st.now B).1.fg.kept B.root).isSome) :
+    ∃ p : Option (Wire sp.n binding),
+      (witnessedApply st none (Node.onBlock st.self st.node st.now B)).forwards =
+        st.forwards ++ [(st.now, p.toList ++ [blockObj sp B])] := by
+  obtain ⟨-, p, -, -, -, h⟩ := onBlock_queues_acceptance_parent st B hcover hf
+  exact ⟨p, h⟩
+
+/-- A block call grows `K` and the wrapper map at the same root; all other roots keep their
+existing wrappers, and a call that admits nothing leaves both maps unchanged. -/
 private theorem wrappersCover_onBlock {sp : AC.ACParams}
     (st : State sp binding) (B : Blk sp)
     (hcover : WrappersCover st) :
-    WrappersCover (apply st none (Node.onBlock st.self st.node st.now B)) := by
-  unfold Node.onBlock
-  split
-  · exact hcover
-  · split
-    · exact hcover
-    · rename_i fg' hfg
-      obtain ⟨root, σ, hr, _, hheld, _, _, hstore⟩ := Store.onBlock_eq_some hfg
-      have hp : ∃ p : Option (Wire sp.n binding),
-          (if root = sp.genesisRoot then some none else (st.wrappers root).map some) =
-            some p := by
-        by_cases hg : root = sp.genesisRoot
-        · exact ⟨none, ite_eq_left hg⟩
-        · obtain ⟨p, hp⟩ := Option.isSome_iff_exists.mp (hcover root hg hheld)
-          exact ⟨some p, by simp only [hg, ↓reduceIte, hp, Option.map_some]⟩
-      obtain ⟨p, hp⟩ := hp
-      have hw := (queueAccepted_of_parent st B root p hr hp).1
-      have hb : fg'.blocks = Function.update st.node.fg.blocks B.root (some B) := by
-        rw [hstore]
-        obtain ⟨atts, he⟩ := Store.addAtts_eq _ B.fgPayload
-        rw [he]
-        exact (Store.updateFinality_spec _ σ).1
-      intro r hrg hheld'
-      change (fg'.blocks r).isSome at hheld'
-      change ((queueAccepted st B).wrappers r).isSome
-      rw [hw]
-      rw [hb] at hheld'
-      by_cases he : r = B.root
-      · subst r
-        simp
-      · rw [Function.update_of_ne he] at hheld' ⊢
-        exact hcover r hrg hheld'
+    WrappersCover (witnessedApply st none (Node.onBlock st.self st.node st.now B)) := by
+  intro r hrg hk
+  change ((Node.onBlock st.self st.node st.now B).1.fg.kept r).isSome at hk
+  by_cases hf : (st.node.fg.kept B.root).isNone ∧
+      ((Node.onBlock st.self st.node st.now B).1.fg.kept B.root).isSome
+  · obtain ⟨root, p, -, -, hw, -⟩ := onBlock_queues_acceptance_parent st B hcover hf
+    obtain ⟨-, he, -⟩ := (node_onBlock_fresh_iff st.self st.node st.now B).1 hf
+    rw [hw]
+    rw [he] at hk
+    by_cases hr : r = B.root
+    · subst r; simp
+    · rw [Function.update_of_ne hr] at hk ⊢
+      exact hcover r hrg hk
+  · rw [((witnessedApply_onBlock_publications st B).2 hf).1]
+    rcases node_onBlock_kept st.self st.node st.now B with he | ⟨h0, he, -⟩
+    · rw [he] at hk; exact hcover r hrg hk
+    · exact absurd ⟨by rw [h0]; rfl, by rw [he, Function.update_self]; rfl⟩ hf
 
 private theorem wrappersCover_recordOwn {sp : AC.ACParams}
     (st : State sp binding) o hs
@@ -769,7 +904,7 @@ theorem wrappersCover_processOne {sp : AC.ACParams}
   · exact h
   · rename_i a _
     obtain ⟨atts, he⟩ := Store.onAttestation_eq st.node.fg a
-    simpa only [WrappersCover, ne_eq, relayIf, ↓reduceIte, apply, Node.onAttestation, he,
+    simpa only [WrappersCover, ne_eq, relayIf, ↓reduceIte, witnessedApply, Node.onAttestation, he,
       List.foldl_cons, List.foldl_nil, not_and_self, decide_false, List.flatMap_cons,
       List.flatMap_nil, List.append_nil, List.dedup_nil, List.filter_nil, List.map_nil] using h
   · exact h

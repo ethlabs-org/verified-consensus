@@ -64,6 +64,10 @@ theorem fgSigned_eq (st : State sp binding) : fgSigned st =
 theorem apply_held (st : State sp binding) origin r : (apply st origin r).held = st.held := by
   rfl
 
+/-- Applying handler cuts keeps the held queue. -/
+theorem witnessedApply_held (st : State sp binding) origin r : (witnessedApply st origin r).held = st.held := by
+  rfl
+
 /-- Relaying keeps the held queue. -/
 theorem relayIf_held (st : State sp binding) (c : Prop) [Decidable c] o :
     (relayIf st c o).held = st.held := by
@@ -73,7 +77,7 @@ theorem relayIf_held (st : State sp binding) (c : Prop) [Decidable c] o :
 theorem processOne_held io hs (st : State sp binding) o :
     (processOne io hs st o).held = st.held := by
   rw [processOne_eq]
-  split <;> (try dsimp only) <;> simp only [relayIf_held, apply_held]
+  split <;> (try dsimp only) <;> simp only [relayIf_held, witnessedApply_held]
 
 /-- A delivery keeps the held queue. -/
 theorem process_held (st : State sp binding) o hs : (process st o hs).held = st.held := by
