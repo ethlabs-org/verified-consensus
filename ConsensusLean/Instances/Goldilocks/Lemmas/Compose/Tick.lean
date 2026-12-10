@@ -62,7 +62,7 @@ theorem fgUpdate_attest_mem_iff (st : NodeState A) (t : Time) (x : Nat)
     (C : A.Blk) (s : Option (FG.Att P.n)) :
     Cut.fg (.attest C s) ∈ (tickStep proposer dg self st t x .fgUpdate).2 ↔
       (acToFG st t).2.2 = some C ∧
-        s = ((acToFG st t).1.fg.attest (acToFG st t).1.record self C).map Prod.fst := by
+        s = ((acToFG st t).1.fg.witnessedAttest (acToFG st t).1.record self C).map Prod.fst := by
   simp only [tickStep]
   split
   · rename_i h

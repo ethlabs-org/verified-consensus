@@ -2187,6 +2187,7 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable.Internal
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable.Results
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientRule
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientStep
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.CountingRule
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Entry

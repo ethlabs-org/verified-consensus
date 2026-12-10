@@ -49,13 +49,13 @@ variable {binding : VoteBinding} {sp : ACParams}
 `ac_to_fg` returns. -/
 noncomputable def fgSigned (st : State sp binding) : Option (FG.Att sp.n) :=
   (Node.acToFG st.node st.now).2.2.bind fun C =>
-    ((Node.acToFG st.node st.now).1.fg.attest (Node.acToFG st.node st.now).1.record st.self
+    ((Node.acToFG st.node st.now).1.fg.witnessedAttest (Node.acToFG st.node st.now).1.record st.self
       C).map Prod.fst
 
 /-- The signed attestation is `fg_attest`'s at the source of `ac_to_fg`. -/
 theorem fgSigned_eq (st : State sp binding) : fgSigned st =
     (Node.acToFG st.node st.now).2.2.bind fun C =>
-      ((Node.acToFG st.node st.now).1.fg.attest (Node.acToFG st.node st.now).1.record st.self
+      ((Node.acToFG st.node st.now).1.fg.witnessedAttest (Node.acToFG st.node st.now).1.record st.self
         C).map Prod.fst := by rfl
 
 /-! ## The steps that keep `held` -/
@@ -160,7 +160,7 @@ theorem fgUpdate_held (st : State sp binding) : (fgUpdate st release).held =
   | none => simp
   | some C =>
     simp only [Option.bind_some]
-    cases (Node.acToFG st.node st.now).1.fg.attest (Node.acToFG st.node st.now).1.record
+    cases (Node.acToFG st.node st.now).1.fg.witnessedAttest (Node.acToFG st.node st.now).1.record
       st.self C with
     | none => simp
     | some ar => cases hr : release st.self st.now <;> simp
@@ -175,7 +175,7 @@ theorem fgUpdate_outbox (st : State sp binding) : (fgUpdate st release).outbox =
   | none => simp
   | some C =>
     simp only [Option.bind_some]
-    cases (Node.acToFG st.node st.now).1.fg.attest (Node.acToFG st.node st.now).1.record
+    cases (Node.acToFG st.node st.now).1.fg.witnessedAttest (Node.acToFG st.node st.now).1.record
       st.self C with
     | none => simp
     | some ar => cases hr : release st.self st.now <;> simp

@@ -727,7 +727,7 @@ so that its derived frame admits a natural-number slot alignment. -/
 theorem selectedTimedReset :
   Growing.LocalRunWith law labels proposer dg H sg tr ini ownOrigin →
   ∀ (facts : SelectedQuorumFacts K tr H) (_crossing : SelectedCrossingFacts facts)
-    (E : FGExecution P.fg K) (g r b D reportDelay : Time) (Gp L W : Nat),
+    {rule : Goldilocks.FG.CountingRule P.fg.n} (E : FGExecution P.fg K rule) (g r b D reportDelay : Time) (Gp L W : Nat),
   let ρ := P.δt + Gp - 1
   let T := r + (16 * (L : Time) + 24 * (ρ : Time) + 52) * P.Δ +
     4 * (D + reportDelay)

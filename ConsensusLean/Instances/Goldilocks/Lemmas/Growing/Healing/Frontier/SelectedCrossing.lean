@@ -16,7 +16,7 @@ namespace Consensus.Goldilocks.Healing.Growing
 open Consensus.ProtocolBlocks
 
 variable {P : Params} {A : NodeAC P} {ι : Type} {K : QuorumFamily ι P.n}
-  {tr : RunTrace A} {H : Time → Set (Fin P.n)} {E : FGExecution P.fg K}
+  {tr : RunTrace A} {H : Time → Set (Fin P.n)} {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule}
 
 /-- Supply the replay-free crossing interface from native held-chain executions.
 The observation map preserves the accepted certificate's root and counted height. -/

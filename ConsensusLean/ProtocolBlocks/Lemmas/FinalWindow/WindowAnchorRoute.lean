@@ -33,7 +33,7 @@ variable {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
 /-- A selected target quorum advances an anchor even before timeout maturity.
 Only an equal-height parent needs rows; an already higher parent suffices directly. -/
 theorem FGStoreExecution.anchor_height_step_or_crossed {ι : Type}
-    {K : QuorumFamily ι P.n} {E : FGExecution P.fg K}
+    {K : QuorumFamily ι P.n} {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule}
     (C : FGStoreExecution E acp₀ st)
     (hstep : ∀ Y Z, Y ∈ st.tree → Z ∈ st.tree → Z.parent = some Y.root →
       E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root))
@@ -128,7 +128,7 @@ private theorem coherent_slot_le (hc : Coherent st.tree) {A B : NodeBlock P ACP}
   | tail _ hp ih => exact ih.trans (hc.2 _ hp.1 _ hp.2.1 hp.2.2).le
 
 private theorem selected_slot_lt_ThSlot {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} (C : FGStoreExecution E acp₀ st)
+    {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} (C : FGStoreExecution E acp₀ st)
     (hstep : ∀ Y Z, Y ∈ st.tree → Z ∈ st.tree → Z.parent = some Y.root →
       E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root))
     (hc : Coherent st.tree) {A Z : NodeBlock P ACP} (hAZ : st.Anc A Z)
@@ -150,7 +150,7 @@ private theorem selected_slot_lt_ThSlot {ι : Type} {K : QuorumFamily ι P.n}
 /-- Three selected height steps within the timeout window cover the first anchor.
 Only concrete parent-step agreement, coherent held blocks and held genesis are used. -/
 theorem FGStoreExecution.coverage_of_anchor_window {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} (C : FGStoreExecution E acp₀ st)
+    {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} (C : FGStoreExecution E acp₀ st)
     (hstep : ∀ Y Z, Y ∈ st.tree → Z ∈ st.tree → Z.parent = some Y.root →
       E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root))
     (hc : Coherent st.tree) (hg : P.genesisBlock acp₀ ∈ st.tree)

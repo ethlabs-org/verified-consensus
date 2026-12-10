@@ -25,7 +25,7 @@ theorem attest_mem_exec_tick {P : Params} {A : NodeAC P} (proposer : Nat → Fin
     (hC : (acToFG (tickStep proposer dg self (tickStep proposer dg self st t x .acTick).1
       t x .proposal).1 t).2.2 = some C)
     (ha : (acToFG (tickStep proposer dg self (tickStep proposer dg self st t x .acTick).1
-      t x .proposal).1 t).1.fg.attest
+      t x .proposal).1 t).1.fg.witnessedAttest
         (acToFG (tickStep proposer dg self (tickStep proposer dg self st t x .acTick).1
           t x .proposal).1 t).1.record self C = some (a, Λ')) :
     Cut.fg (.attest C (some a)) ∈ (exec proposer dg self st t (.tick x true)).2 := by

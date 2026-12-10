@@ -92,7 +92,7 @@ def Aggregation : Prop :=
   ∀ (σe : ChainState gp.n) (Λ : Record) (v : Fin gp.n), σe.previousHeightJustified →
     (Λ.lock σe.h = none ∨ Λ.lock σe.h = some σe.Th) → Λ.timeout σe.h = ∅ →
     Λ.target σe.h = none →
-    ∃ a Λ', Λ.createAtt v σe = some (a, Λ') ∧
+    ∃ a Λ', Λ.witnessedCreateAtt v σe = some (a, Λ') ∧
       a.content = (σe.h, σe.Th, false,
         if Λ.permits σe.hj σe.J then some (σe.hj, σe.J) else none)
 

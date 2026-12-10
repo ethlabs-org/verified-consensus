@@ -41,6 +41,10 @@ structure CountingRule (n : Nat) where
     v ∈ σ.fin j ∨ (a.val = v ∧ ∃ p ∈ σ.pending, a.fin = some p ∧ p.1 = j)
   slash_of_counts : ∀ (a b : Att n) (j F E : Nat), a.val = b.val → a.fin = some (j, F) →
     Counts j E b → F ≠ E → slash a b
+  slash_of_e2 : ∀ a b : Att n, a.val = b.val → e2 a b → slash a b
+  counts_height : ∀ j E (a : Att n), Counts j E a → a.h = j
+  prog_le : ∀ σ a, σ.prog ⊆ (process σ a).prog ∧
+    (Counts σ.h σ.Th a → a.val ∈ (process σ a).prog)
 
 namespace CountingRule
 
@@ -112,6 +116,38 @@ theorem mem_foldl_fin {σ : ChainState n} {atts : List (Att n)} {v : Fin n} {j :
     · rw [hp] at hb'
       exact Or.inr ⟨b, List.mem_cons_of_mem _ hb, hb'⟩
 
+/-- Counting keeps the progress bits and sets those of the attestations that count. -/
+theorem mem_foldl_prog_of {σ : ChainState n} {atts : List (Att n)} {v : Fin n}
+    (h : v ∈ σ.prog ∨ ∃ a ∈ atts, a.val = v ∧ R.Counts σ.h σ.Th a) :
+    v ∈ (atts.foldl R.process σ).prog := by
+  induction atts generalizing σ with
+  | nil => exact h.resolve_right (by simp)
+  | cons a as ih =>
+    obtain ⟨hh, hT, -⟩ := R.process_fields σ a
+    rw [List.foldl_cons]
+    refine ih ?_
+    rw [hh, hT]
+    rcases h with h | ⟨b, hb, hbv, hc⟩
+    · exact Or.inl ((R.prog_le σ a).1 h)
+    · rcases List.mem_cons.1 hb with rfl | hb
+      · exact Or.inl (hbv ▸ (R.prog_le σ b).2 hc)
+      · exact Or.inr ⟨b, hb, hbv, hc⟩
+
+/-- A progress or target bit after counting is old or set by an attestation at the height. -/
+theorem foldl_bits (σ : ChainState n) (atts : List (Att n)) :
+    (atts.foldl R.process σ).h = σ.h ∧
+      ∀ v ∈ (atts.foldl R.process σ).prog ∪ (atts.foldl R.process σ).target,
+        v ∈ σ.prog ∪ σ.target ∨ ∃ a ∈ atts, a.val = v ∧ a.h = σ.h := by
+  obtain ⟨f, p, t, he⟩ := R.foldl_eq σ atts
+  refine ⟨by rw [he], fun v hv => ?_⟩
+  rcases Finset.mem_union.1 hv with hv | hv
+  · rcases R.mem_foldl_prog hv with hv | ⟨a, ha, hav, hc⟩
+    · exact Or.inl (Finset.mem_union_left _ hv)
+    · exact Or.inr ⟨a, ha, hav, R.counts_height _ _ _ hc⟩
+  · rcases R.mem_foldl_target hv with hv | ⟨a, ha, hav, hah, -⟩
+    · exact Or.inl (Finset.mem_union_right _ hv)
+    · exact Or.inr ⟨a, ha, hav, hah⟩
+
 end CountingRule
 
 section Instances
@@ -168,6 +204,11 @@ def CountingRule.targeted (n : Nat) : CountingRule n where
     all_goals split_ifs at h <;> aesop
   slash_of_counts a b j F E hv hf hc hne :=
     ⟨hv, Or.inl ⟨(j, F), by simp [hf], hc.1, fun h => hne (by simpa [hc.2] using h.symm)⟩⟩
+  slash_of_e2 _ _ hv h := ⟨hv, Or.inr (Or.inr h)⟩
+  counts_height _ _ _ h := h.1
+  prog_le σ a := by
+    unfold ChainState.processAtt
+    rcases hf : a.fin with _ | q <;> dsimp only <;> split_ifs <;> simp_all
 
 /-- The witnessed timeout's counting rule: a timeout at the height counts whatever block it
 names. -/
@@ -226,6 +267,12 @@ def CountingRule.witnessed (n : Nat) : CountingRule n where
     rcases hc.2 with ht | hT
     · exact Or.inr (Or.inr (Or.inl ⟨(j, F), by simp [hf], hc.1, ht⟩))
     · exact Or.inl ⟨(j, F), by simp [hf], hc.1, fun h => hne (by simpa [hT] using h.symm)⟩
+  slash_of_e2 _ _ hv h := ⟨hv, Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h))))⟩
+  counts_height _ _ _ h := h.1
+  prog_le σ a := by
+    unfold ChainState.witnessedProcessAtt
+    rcases hf : a.fin with _ | q <;> dsimp only <;> split_ifs <;>
+      simp_all [ChainState.CountsAt]
 
 @[simp] theorem CountingRule.targeted_valid (n : Nat) :
     (CountingRule.targeted n).valid = ChainState.validAtt := by rfl

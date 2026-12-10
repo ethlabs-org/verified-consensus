@@ -18,7 +18,7 @@ variable {sp : AC.ACParams} {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace 
 Placement retains the whole row, including its non-timeout and finality fields;
 progress membership alone would not justify the selected target test. -/
 theorem anchorStep_of_or_crossed_atWith {ι : Type}
-    {K : QuorumFamily ι sp.n} {E : FGExecution sp.toParams.fg K}
+    {K : QuorumFamily ι sp.n} {rule : Goldilocks.FG.CountingRule sp.toParams.fg.n} {E : FGExecution sp.toParams.fg K rule}
     {p : Fin sp.n} {kX : Nat} {A X Pr : AC.Blk sp.n (List (FG.Att sp.n))}
     (C : ProtocolBlocks.FGStoreExecution E (goldilocksNode sp).genesisPayload
       (tr.state p (kX + 1)).fg)
@@ -93,7 +93,7 @@ theorem anchor_window_advance_atWith {horizon : Time}
 /-- A selected held execution turns three transported anchor steps into coverage.
 All observations used for replay-state agreement are bounded by the horizon. -/
 theorem cacheCoverage_of_anchor_window_upTo_atWith {horizon : Time} {ι : Type}
-    {K : QuorumFamily ι sp.n} {E : FGExecution sp.toParams.fg K}
+    {K : QuorumFamily ι sp.n} {rule : Goldilocks.FG.CountingRule sp.toParams.fg.n} {E : FGExecution sp.toParams.fg K rule}
     (geo : Generic.HeldStoreGeometry horizon tr H)
     (htime : Monotone tr.time) (hzero : ∀ i, 0 ≤ tr.time i)
     (hbound : ∀ i, tr.time i ≤ horizon)
@@ -152,7 +152,7 @@ theorem reader_cache_covers_atWith {horizon : Time}
 /-- Mature seed rows force the first height step. Unlike the later short-gap
 anchors, seed rows may be timeout rows; maturity is retained explicitly. -/
 theorem seed_height_of_rows_atWith {ι : Type}
-    {K : QuorumFamily ι sp.n} {E : FGExecution sp.toParams.fg K}
+    {K : QuorumFamily ι sp.n} {rule : Goldilocks.FG.CountingRule sp.toParams.fg.n} {E : FGExecution sp.toParams.fg K rule}
     {p : Fin sp.n} {k : Nat} {Q X Pr : AC.Blk sp.n (List (FG.Att sp.n))}
     (C : ProtocolBlocks.FGStoreExecution E (goldilocksNode sp).genesisPayload
       (tr.state p (k + 1)).fg)

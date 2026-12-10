@@ -137,9 +137,15 @@ def GenesisFresh : Prop :=
 
 /-- **G1.5 (a), `conflicts` is E1/E2.** The instance's slashing rule holds of two objects exactly
 when they are the canonical objects of two `witnessedSlashable` attestations, at every vote binding. -/
+def WitnessedConflictsIff : Prop :=
+  ∀ (B : VoteBinding) (n : Nat) (o o' : Wire n B),
+    witnessedConflicts o o' = true ↔ ∃ a b : FG.Att n, o = attObj a ∧ o' = attObj b ∧ FG.witnessedSlashable a b
+
+/-- **G1.5 (a), `conflicts` is E1/E2.** The instance's slashing rule holds of two objects exactly
+when they are the canonical objects of two `slashable` attestations, at every vote binding. -/
 def ConflictsIff : Prop :=
   ∀ (B : VoteBinding) (n : Nat) (o o' : Wire n B),
-    conflicts o o' = true ↔ ∃ a b : FG.Att n, o = attObj a ∧ o' = attObj b ∧ FG.witnessedSlashable a b
+    conflicts o o' = true ↔ ∃ a b : FG.Att n, o = attObj a ∧ o' = attObj b ∧ FG.slashable a b
 
 /-- The initial shape clock. -/
 theorem lastClock_zero (v : V) : lastClock S rho v 0 = 0 := by rfl
@@ -169,10 +175,17 @@ theorem readIsOut_iff : ReadIsOut V S ↔
           outOf (stateAt S rho hn v i).node (stateAt S rho hn v i).now g := by rfl
 
 /-- Conflicts are exactly canonical slashable attestation pairs. -/
+theorem witnessedConflictsIff_iff : WitnessedConflictsIff ↔
+    ∀ (B : VoteBinding) (n : Nat) (o o' : Wire n B),
+      witnessedConflicts o o' = true ↔
+        ∃ a b : FG.Att n, o = attObj a ∧ o' = attObj b ∧ FG.witnessedSlashable a b := by
+  rfl
+
+/-- Conflicts are exactly canonical slashable attestation pairs. -/
 theorem conflictsIff_iff : ConflictsIff ↔
     ∀ (B : VoteBinding) (n : Nat) (o o' : Wire n B),
       conflicts o o' = true ↔
-        ∃ a b : FG.Att n, o = attObj a ∧ o' = attObj b ∧ FG.witnessedSlashable a b := by
+        ∃ a b : FG.Att n, o = attObj a ∧ o' = attObj b ∧ FG.slashable a b := by
   rfl
 
 end Consensus.Goldilocks.Simulation

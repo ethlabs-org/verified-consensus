@@ -119,6 +119,10 @@ theorem OnBlockLaw.dynasty_accept {P : Params} {ACP : Type} {R : Dynasty.Registr
     (OnBlockLaw.dynasty R encode).accept st.toStore B next.toStore := by
   exact ⟨st, next, rfl, h, rfl⟩
 
+/-- The native signing arm is today's targeted `fg_attest` on the projected store. -/
+theorem OnBlockLaw.dynasty_attest {P : Params} {ACP : Type} (R : Dynasty.Registry P.n)
+    (encode : ACP → Nat) : (OnBlockLaw.dynasty R encode).attest = fun st => st.attest := by rfl
+
 /-- A refused native block call supplies the unchanged abstract block arm. -/
 theorem OnBlockLaw.dynasty_refuse {P : Params} {ACP : Type} {R : Dynasty.Registry P.n}
     {encode : ACP → Nat} {st : Dynasty.Store P ACP R} {B : NodeBlock P ACP}

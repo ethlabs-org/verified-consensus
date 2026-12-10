@@ -22,9 +22,10 @@ the caches and the pool are today's.
 The store is parametric in the transition `δ` and the gate, so one set of lemmas covers today's
 chain rules (`FGParams.stateTransition`) and the witnessed ones (`FGParams.stateTransitionW`).
 The gate of the rule is `gated`: the roots named by the timeouts at the parent's current height.
-Under the witnessed rule, now the Spec's `valid_attestation` (`ChainState.CountsAt`), such a
-timeout may name any block (`validAttW`), whose state counts its progress bit at every chain of
-that height (`processAttW`). -/
+Under today's `valid_attestation` such a timeout names the parent chain's entry, a block of the
+parent's own chain (`gated_eq_Th_of_stateTransition`); under the witnessed rule it may name any
+block (`validAttW`), whose state counts its progress bit at every chain of that height
+(`processAttW`). -/
 
 namespace Consensus.Goldilocks
 
@@ -161,12 +162,15 @@ theorem chainStateBy_append_singleton {n : Nat}
   unfold chainStateBy
   rw [List.foldl_append, List.foldl_cons, List.foldl_nil]
 
-/-- The Spec's attestation validity is the witnessed one. -/
+/-- A block that today's transition accepts is accepted by the witnessed one with the same
+attestation validity: `validAttW` only adds the current-height timeouts naming other blocks. -/
 theorem validAttW_of_validAtt {σ : ChainState gp.n} {a : Att gp.n} (h : σ.validAtt a) :
     σ.validAttW a := by
   unfold ChainState.validAtt at h
   unfold ChainState.validAttW
-  exact h
+  rcases h with ⟨hh, hT⟩ | h
+  · exact Or.inl ⟨hh, Or.inr hT⟩
+  · exact Or.inr h
 
 end FGParams
 

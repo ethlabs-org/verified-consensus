@@ -55,7 +55,7 @@ private theorem step_pairs {n : Nat} (test : Finset (Fin n) → Prop) [Decidable
 /-- Finalized pairs retain actual held self-entry witnesses for a coherent concrete
 parent-step trajectory. No stock transition or quorum-size assumption is needed. -/
 theorem FGStoreExecution.fin_pair_self_entry {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} (C : FGStoreExecution E acp₀ st)
+    {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} (C : FGStoreExecution E acp₀ st)
     (hgen : st.σ P.genesisRoot = FG.ChainState.init P.fg)
     (hstep : ∀ Y Z, Y ∈ st.tree → Z ∈ st.tree → Z.parent = some Y.root →
       E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root))
@@ -114,7 +114,7 @@ Only the selected finality/crossing comparisons require budget evidence; equal-h
 entries are compared geometrically on the receiving store's actual trajectory. -/
 theorem FGStoreExecution.replay_finalized_below_justification {P : Goldilocks.Params}
     {ACP : Type} {acp₀ : ACP} {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} {st₁ st₂ : Store P ACP}
+    {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} {st₁ st₂ : Store P ACP}
     (C₁ : FGStoreExecution E acp₀ st₁) (C₂ : FGStoreExecution E acp₀ st₂)
     {U : Set (NodeBlock P ACP)} (hU : Coherent U)
     (hsub₁ : st₁.tree ⊆ U) (hsub₂ : st₂.tree ⊆ U)
@@ -380,7 +380,7 @@ strict-height coverage input is the selected-certificate safety result; equal-he
 justifications are discharged by actual replay entry geometry. -/
 theorem accepted_finality_cachedWith {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
     {pre post : Store P ACP} {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} (C : FGStoreExecution E acp₀ post)
+    {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} (C : FGStoreExecution E acp₀ post)
     (hcoh : Coherent post.tree)
     (hgen : post.σ P.genesisRoot = FG.ChainState.init P.fg)
     (hstep : ∀ Y Z, Y ∈ post.tree → Z ∈ post.tree → Z.parent = some Y.root →
@@ -500,7 +500,7 @@ private theorem actual_step_bits {n : Nat} (test : Finset (Fin n) → Prop)
 /-- Actual parent steps preserve credits for every carried row while its height remains
 current. Rows from an earlier height cannot become current again. -/
 theorem FGStoreExecution.rows_at {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
-    {st : Store P ACP} {ι : Type} {K : QuorumFamily ι P.n} {E : FGExecution P.fg K}
+    {st : Store P ACP} {ι : Type} {K : QuorumFamily ι P.n} {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule}
     (C : FGStoreExecution E acp₀ st)
     (hstep : ∀ Y Z, Y ∈ st.tree → Z ∈ st.tree → Z.parent = some Y.root →
       E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root))
@@ -528,12 +528,12 @@ theorem FGStoreExecution.rows_at {P : Goldilocks.Params} {ACP : Type} {acp₀ : 
     obtain ⟨bf, bt, brow⟩ := Store.foldl_bits { st.σ Y.root with s := Z.slot } Z.fgPayload
     have hrow : a.h < (st.σ Y.root).h ∨
         (a.h = (st.σ Y.root).h ∧ a.T = (st.σ Y.root).Th ∧
-          a.val ∈ (Z.fgPayload.foldl FG.ChainState.witnessedProcessAtt
+          a.val ∈ (Z.fgPayload.foldl rule.process
             { st.σ Y.root with s := Z.slot }).prog ∧
-          (a.timeout = false → a.val ∈ (Z.fgPayload.foldl FG.ChainState.witnessedProcessAtt
+          (a.timeout = false → a.val ∈ (Z.fgPayload.foldl rule.process
             { st.σ Y.root with s := Z.slot }).target) ∧
           ∀ pr, a.fin = some pr → pr ∈ (st.σ Y.root).pending →
-            a.val ∈ (Z.fgPayload.foldl FG.ChainState.witnessedProcessAtt
+            a.val ∈ (Z.fgPayload.foldl rule.process
               { st.σ Y.root with s := Z.slot }).fin pr.1) := by
       rcases Store.anc_parent hp.1 hp.2.2 hX with rfl | hXY
       · rcases (ht.2.1 a ha).2 with ⟨hh, hT⟩ | ⟨pr, _, _, _, hh⟩
@@ -556,7 +556,7 @@ theorem FGStoreExecution.rows_at {P : Goldilocks.Params} {ACP : Type} {acp₀ : 
 /-- On-chain rows at the current entry have their actual replay credits. Only the
 queried block's genesis ancestry and concrete parent steps are required. -/
 theorem FGStoreExecution.onChain_credit {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
-    {st : Store P ACP} {ι : Type} {K : QuorumFamily ι P.n} {E : FGExecution P.fg K}
+    {st : Store P ACP} {ι : Type} {K : QuorumFamily ι P.n} {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule}
     (C : FGStoreExecution E acp₀ st)
     (hstep : ∀ Y Z, Y ∈ st.tree → Z ∈ st.tree → Z.parent = some Y.root →
       E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root))
@@ -575,7 +575,7 @@ theorem FGStoreExecution.onChain_credit {P : Goldilocks.Params} {ACP : Type} {ac
 /-- Target rows justify an actual transition. Rows already on the parent chain supply
 only guarded target/finality credit; newly carried rows are counted by the actual payload. -/
 theorem FGStoreExecution.justify_step {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
-    {st : Store P ACP} {ι : Type} {K : QuorumFamily ι P.n} {E : FGExecution P.fg K}
+    {st : Store P ACP} {ι : Type} {K : QuorumFamily ι P.n} {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule}
     (C : FGStoreExecution E acp₀ st) {X Pr : NodeBlock P ACP}
     (hPr : Pr ∈ st.tree)
     (ht : E.step (C.stateAt Pr.root) (C.embed X) = some (C.stateAt X.root))
@@ -597,7 +597,7 @@ theorem FGStoreExecution.justify_step {P : Goldilocks.Params} {ACP : Type} {acp�
   have hv := C.view_stateAt
   have hb := C.block_view
   have htarget : (K.model (E.index (C.stateAt Pr.root))).Q
-      (X.fgPayload.foldl FG.ChainState.witnessedProcessAtt { st.σ Pr.root with s := X.slot }).target := by
+      (X.fgPayload.foldl rule.process { st.σ Pr.root with s := X.slot }).target := by
     apply (K.model (E.index (C.stateAt Pr.root))).mono (T := _) _ hS
     intro v hmem
     obtain ⟨a, rfl, hah, haT, hto, _, ha⟩ := hrow v hmem
@@ -608,7 +608,7 @@ theorem FGStoreExecution.justify_step {P : Goldilocks.Params} {ACP : Type} {acp�
   have hfin : (st.σ Pr.root).previousHeightJustified →
       ((st.σ Pr.root).hj, (st.σ Pr.root).J) ∈ (st.σ Pr.root).pending →
       (K.model (E.index (C.stateAt Pr.root))).Q
-        ((X.fgPayload.foldl FG.ChainState.witnessedProcessAtt
+        ((X.fgPayload.foldl rule.process
           { st.σ Pr.root with s := X.slot }).fin (st.σ Pr.root).hj) := by
     intro hprev hpend
     apply (K.model (E.index (C.stateAt Pr.root))).mono (T := _) _ hS
@@ -626,7 +626,7 @@ theorem FGStoreExecution.justify_step {P : Goldilocks.Params} {ACP : Type} {acp�
 /-- Progress rows cross on an actual mature transition. Parent credit is required only
 for on-chain rows at the parent's current height and target, with no timeout restriction. -/
 theorem FGStoreExecution.cross_step {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
-    {st : Store P ACP} {ι : Type} {K : QuorumFamily ι P.n} {E : FGExecution P.fg K}
+    {st : Store P ACP} {ι : Type} {K : QuorumFamily ι P.n} {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule}
     (C : FGStoreExecution E acp₀ st) {X Pr : NodeBlock P ACP}
     (ht : E.step (C.stateAt Pr.root) (C.embed X) = some (C.stateAt X.root))
     (S : Finset (Fin P.n)) (hS : (K.model (E.index (C.stateAt Pr.root))).Q S)
@@ -637,7 +637,7 @@ theorem FGStoreExecution.cross_step {P : Goldilocks.Params} {ACP : Type} {acp₀
     (hage : (st.σ Pr.root).ThSlot + P.fg.δt ≤ X.slot) :
     (st.σ X.root).h = (st.σ Pr.root).h + 1 ∧ (st.σ X.root).Th = X.root := by
   have hq : (K.model (E.index (C.stateAt Pr.root))).Q
-      (X.fgPayload.foldl FG.ChainState.witnessedProcessAtt { st.σ Pr.root with s := X.slot }).prog := by
+      (X.fgPayload.foldl rule.process { st.σ Pr.root with s := X.slot }).prog := by
     apply (K.model (E.index (C.stateAt Pr.root))).mono (T := _) _ hS
     intro v hv
     obtain ⟨a, rfl, hh, hT, ha | ha⟩ := hrow v hv
@@ -653,7 +653,7 @@ theorem FGStoreExecution.cross_step {P : Goldilocks.Params} {ACP : Type} {acp₀
   · exact ⟨hh, hT⟩
 
 private theorem actual_step_current {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
-    {st : Store P ACP} {ι : Type} {K : QuorumFamily ι P.n} {E : FGExecution P.fg K}
+    {st : Store P ACP} {ι : Type} {K : QuorumFamily ι P.n} {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule}
     (C : FGStoreExecution E acp₀ st) {Y Z : NodeBlock P ACP} (hY : Y ∈ st.tree)
     (ht : E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root))
     (hP : (st.σ Y.root).previousHeightJustified →
@@ -679,9 +679,9 @@ private theorem actual_step_current {P : Goldilocks.Params} {ACP : Type} {acp₀
   have he := (E.step_sound _ _ _ ht).2.2
   simp only [C.view_stateAt, C.block_view] at he
   change st.σ Z.root = @FG.QuorumStep.heightEvents P.n _ (Classical.decPred _) P.fg.δt
-    { Z.fgPayload.foldl FG.ChainState.witnessedProcessAtt { st.σ Y.root with s := Z.slot }
+    { Z.fgPayload.foldl rule.process { st.σ Y.root with s := Z.slot }
       with L := Z.root } at he
-  obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq
+  obtain ⟨f, p, t, hf⟩ := rule.foldl_eq
     { st.σ Y.root with s := Z.slot } Z.fgPayload
   rw [hf] at he
   exact @actual_current P.n _ (Classical.decPred _) P.fg _ _ he
@@ -690,7 +690,7 @@ private theorem actual_step_current {P : Goldilocks.Params} {ACP : Type} {acp₀
 /-- A mature actual crossing has the stock crossing's complete justification and
 predecessor-finalization suffix, without changing the published two-field core. -/
 theorem FGStoreExecution.cross_step_full {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
-    {st : Store P ACP} {ι : Type} {K : QuorumFamily ι P.n} {E : FGExecution P.fg K}
+    {st : Store P ACP} {ι : Type} {K : QuorumFamily ι P.n} {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule}
     (C : FGStoreExecution E acp₀ st) {X Pr : NodeBlock P ACP}
     (hPr : Pr ∈ st.tree)
     (ht : E.step (C.stateAt Pr.root) (C.embed X) = some (C.stateAt X.root))
@@ -718,9 +718,9 @@ theorem FGStoreExecution.cross_step_full {P : Goldilocks.Params} {ACP : Type} {a
     have he := (E.step_sound _ _ _ ht).2.2
     simp only [C.view_stateAt, C.block_view] at he
     change st.σ X.root = @FG.QuorumStep.heightEvents P.n _ (Classical.decPred _) P.fg.δt
-      { X.fgPayload.foldl FG.ChainState.witnessedProcessAtt { st.σ Pr.root with s := X.slot }
+      { X.fgPayload.foldl rule.process { st.σ Pr.root with s := X.slot }
         with L := X.root } at he
-    obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq
+    obtain ⟨f, p, t, hf⟩ := rule.foldl_eq
       { st.σ Pr.root with s := X.slot } X.fgPayload
     rw [hf] at he
     rw [he]
@@ -730,7 +730,7 @@ theorem FGStoreExecution.cross_step_full {P : Goldilocks.Params} {ACP : Type} {a
 /-- A serving proposal's target rows justify the entry before any timeout. The quorum
 test is that of the actual serving parent; no stock count or fixed snapshot is assumed. -/
 theorem FGStoreExecution.window_justifies {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
-    {st : Store P ACP} {ι : Type} {K : QuorumFamily ι P.n} {E : FGExecution P.fg K}
+    {st : Store P ACP} {ι : Type} {K : QuorumFamily ι P.n} {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule}
     (C : FGStoreExecution E acp₀ st) (hcoh : Coherent st.tree)
     (hstep : ∀ Y Z, Y ∈ st.tree → Z ∈ st.tree → Z.parent = some Y.root →
       E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root))

@@ -56,13 +56,13 @@ theorem tree_mono_at {y k i t} (ht : 0 ≤ t) (hle : ∀ q < i, tr.time q ≤ t)
 
 theorem attest_some {y k} {C : A.Blk} {a : FG.Att P.n}
     (hc : tr.CallAt y k (.fg (.attest C (some a)))) (hy : y ∈ H (tr.time k)) :
-    (tr.state y k).fg.attest (tr.state y k).record y C = some (a, (tr.post k).record) ∧
+    (tr.state y k).fg.witnessedAttest (tr.state y k).record y C = some (a, (tr.post k).record) ∧
       (tr.post k).fg = (tr.state y k).fg ∧ (tr.post k).ac = (tr.state y k).ac :=
   hrun.cutLaw y k _ hc hy
 
 theorem attest_none {y k} {C : A.Blk} (hc : tr.CallAt y k (.fg (.attest C none)))
     (hy : y ∈ H (tr.time k)) :
-    (tr.state y k).fg.attest (tr.state y k).record y C = none ∧ tr.post k = tr.state y k :=
+    (tr.state y k).fg.witnessedAttest (tr.state y k).record y C = none ∧ tr.post k = tr.state y k :=
   hrun.cutLaw y k _ hc hy
 
 theorem signAt_entry {y k} {att : FG.Att P.n} (hy : y ∈ H (tr.time k))

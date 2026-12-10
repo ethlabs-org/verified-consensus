@@ -15,36 +15,36 @@ namespace Consensus.ProtocolBlocks
 
 open Consensus.Goldilocks
 
-variable {ι : Type} {gp : FG.FGParams} {K : QuorumFamily ι gp.n}
+variable {ι : Type} {gp : FG.FGParams} {K : QuorumFamily ι gp.n} {rule : FG.CountingRule gp.n}
 
 /-- A naming quorum at an actual pre-step configuration on this replayed chain. -/
-def NamedQuorum (E : FGExecution gp K) (c : List E.Block) (T : Nat) : Prop :=
+def NamedQuorum (E : FGExecution gp K rule) (c : List E.Block) (T : Nat) : Prop :=
   ∃ pre B suf s t Q, c = pre ++ B :: suf ∧ E.replay pre = some s ∧ E.step s B = some t ∧
     (K.model (E.index s)).Q Q ∧
     (E.view s).Th = T ∧ (E.view t).hj = (E.view s).h ∧
-    Q = ((E.block B).atts.foldl FG.ChainState.witnessedProcessAtt
+    Q = ((E.block B).atts.foldl rule.process
       { E.view s with s := (E.block B).slot }).target ∧
     ∀ v ∈ Q, ∃ a ∈ gp.chainAtts (c.map E.block), a.val = v ∧ a.T = T
 
-theorem namedQuorum_iff (E : FGExecution gp K) (c : List E.Block) (T : Nat) :
+theorem namedQuorum_iff (E : FGExecution gp K rule) (c : List E.Block) (T : Nat) :
     NamedQuorum E c T ↔
       ∃ pre B suf s t Q, c = pre ++ B :: suf ∧ E.replay pre = some s ∧ E.step s B = some t ∧
         (K.model (E.index s)).Q Q ∧
         (E.view s).Th = T ∧ (E.view t).hj = (E.view s).h ∧
-        Q = ((E.block B).atts.foldl FG.ChainState.witnessedProcessAtt
+        Q = ((E.block B).atts.foldl rule.process
           { E.view s with s := (E.block B).slot }).target ∧
         ∀ v ∈ Q, ∃ a ∈ gp.chainAtts (c.map E.block), a.val = v ∧ a.T = T := by rfl
 
 /-- The justified and finalized roots of a chain state and its pending pairs are genesis or named
-by a quorum of attestations on the chain; its progress bits by attestations on its entry. -/
-private structure Named (E : FGExecution gp K) (c : List E.Block)
+by a quorum of attestations on the chain; its target bits by attestations on its entry. -/
+private structure Named (E : FGExecution gp K rule) (c : List E.Block)
     (σ : FG.ChainState gp.n) : Prop where
-  prog : ∀ v ∈ σ.prog, ∃ a ∈ gp.chainAtts (c.map E.block), a.val = v ∧ a.T = σ.Th
+  target : ∀ v ∈ σ.target, ∃ a ∈ gp.chainAtts (c.map E.block), a.val = v ∧ a.T = σ.Th
   pending : ∀ p ∈ σ.pending, NamedQuorum E c p.2
   J : σ.J = gp.genesis ∨ NamedQuorum E c σ.J
   F : σ.F = gp.genesis ∨ NamedQuorum E c σ.F
 
-private theorem named_step (E : FGExecution gp K) {c : List E.Block}
+private theorem named_step (E : FGExecution gp K rule) {c : List E.Block}
     {s s' : E.State} {b : E.Block} (hc : E.replay c = some s)
     (hN : Named E c (E.view s)) (h : E.step s b = some s') :
     Named E (c ++ [b]) (E.view s') := by
@@ -61,14 +61,12 @@ private theorem named_step (E : FGExecution gp K) {c : List E.Block}
     rintro T ⟨pre, B, suf, s, t, Q, he, hs, ht, hQ, hT, hj, heQ, hv⟩
     exact ⟨pre, B, suf ++ [b], s, t, Q, by simp [he], hs, ht, hQ, hT, hj, heQ,
       fun v hv' => let ⟨a, ha, h1⟩ := hv v hv'; ⟨a, liftA ha, h1⟩⟩
-  have hts := (E.invariant hc).target_subset
   rw [(E.step_sound s b s' h).2.2]
-  have hsub := FG.ChainState.foldl_witnessedProcessAtt_target_subset { σ with s := B.slot } B.atts hts
-  have hP := fun v => @Store.mem_foldl_prog _ { σ with s := B.slot } B.atts v
-  obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq { σ with s := B.slot } B.atts
-  rw [he] at hsub hP ⊢
-  dsimp only at hsub hP ⊢
-  have hprog : ∀ v ∈ p, ∃ a ∈ gp.chainAtts ((c ++ [b]).map E.block),
+  have hP := fun v => rule.mem_foldl_target (σ := { σ with s := B.slot }) (atts := B.atts) (v := v)
+  obtain ⟨f, p, t, he⟩ := rule.foldl_eq { σ with s := B.slot } B.atts
+  rw [he] at hP ⊢
+  dsimp only at hP ⊢
+  have htgt : ∀ v ∈ t, ∃ a ∈ gp.chainAtts ((c ++ [b]).map E.block),
       a.val = v ∧ a.T = σ.Th := by
     intro v hv
     rcases hP v hv with hv | ⟨a, ha, h1, -, h2, -⟩
@@ -89,7 +87,7 @@ private theorem named_step (E : FGExecution gp K) {c : List E.Block}
       ⟨c, b, [], s, s', t, by simp, hc, h, (FG.QuorumStep.justifies_iff _ _).mp hj |>.1,
         rfl, by rw [(E.step_sound s b s' h).2.2, he, he']; rfl,
         by rw [he],
-        fun v hv => hprog v (hsub hv)⟩
+        fun v hv => htgt v hv⟩
     refine ⟨by simp [FG.ChainState.advance], fun r hr => ?_, Or.inr hQ, hF₁⟩
     simp only [FG.ChainState.advance] at hr
     rcases List.mem_append.1 (List.mem_of_mem_drop hr) with hr | hr
@@ -100,7 +98,7 @@ private theorem named_step (E : FGExecution gp K) {c : List E.Block}
   · exact ⟨by simp [FG.ChainState.advance], hpend, hN.J.imp_right liftQ, hF₁⟩
   · exact ⟨htgt, hpend, hN.J.imp_right liftQ, hF₁⟩
 
-private theorem named (E : FGExecution gp K) {c : List E.Block} {s : E.State}
+private theorem named (E : FGExecution gp K rule) {c : List E.Block} {s : E.State}
     (h : E.replay c = some s) : Named E c (E.view s) := by
   refine E.replay_induction (P := fun c s => Named E c (E.view s)) ?_ ?_ h
   · rw [E.initial_view]
@@ -108,7 +106,7 @@ private theorem named (E : FGExecution gp K) {c : List E.Block} {s : E.State}
   · exact fun _ _ _ _ hc hN hB => named_step E hc hN hB
 
 /-- The two caches of any successfully replayed chain have actual naming certificates. -/
-theorem replay_cache_quorum (E : FGExecution gp K) {c : List E.Block} {s : E.State}
+theorem replay_cache_quorum (E : FGExecution gp K rule) {c : List E.Block} {s : E.State}
     (h : E.replay c = some s) :
     ((E.view s).J = gp.genesis ∨ NamedQuorum E c (E.view s).J) ∧
     ((E.view s).F = gp.genesis ∨ NamedQuorum E c (E.view s).F) :=
@@ -117,7 +115,7 @@ theorem replay_cache_quorum (E : FGExecution gp K) {c : List E.Block} {s : E.Sta
 /-- A projected store cache retains the actual pre-step quorum index and held-chain
 provenance, rather than choosing an index from the node's latest configuration. -/
 theorem cache_quorum_of_execution {P : Goldilocks.Params} {ACP : Type} {ι : Type}
-    {K : QuorumFamily ι P.n} {E : FGExecution P.fg K} {acp₀ : ACP} {st : Store P ACP}
+    {K : QuorumFamily ι P.n} {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} {acp₀ : ACP} {st : Store P ACP}
     (hs : FGStoreExecution E acp₀ st) {B : NodeBlock P ACP} (hB : B ∈ st.tree) {T : Nat}
     (hT : (st.σ B.root).J = T ∨ (st.σ B.root).F = T) :
     T = P.genesisRoot ∨

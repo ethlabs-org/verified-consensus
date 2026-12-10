@@ -284,7 +284,7 @@ private theorem NInv.attest {st : NodeState A} {t : Time} (h : NInv dg self s₀
       (st.fg.σ (st.fg.σ C.root).Th) = some (a, Λ') := by
     rw [← hrec]; exact heq
   exact ⟨h.fg, h.ac, ⟨σes ++ [st.fg.σ (st.fg.σ C.root).Th], by
-    rw [Store.run_append, hc]⟩, h.wf, h.roots⟩
+    rw [Store.witnessedRun_append, hc]⟩, h.wf, h.roots⟩
 
 private theorem NInv.tickStep {st : NodeState A} {t : Time} (h : NInv dg self s₀ st t)
     (x : Nat) (s : TickStep) : NInv dg self s₀ (tickStep proposer dg self st t x s).1 t := by
@@ -397,7 +397,7 @@ private theorem fgUpdate_attest {st : NodeState A} {t : Time} {C : A.Blk}
     rw [hC'] at h
     simp only [List.mem_cons, reduceCtorEq, false_or] at h
     simp only [Node.attest] at h ⊢
-    cases ha : st.fg.attest st.record self C' with
+    cases ha : st.fg.witnessedAttest st.record self C' with
     | none =>
       rw [ha] at h
       simp only [List.mem_singleton, Cut.fg.injEq, FGLabel.attest.injEq] at h
@@ -689,7 +689,7 @@ theorem honest_block_accepted_from {s₀ : A.State}
   have hgate : ∀ w ∈ Store.gated (fg.σ d.head.root) B.fgView, (fg.kept w).isSome := by
     intro w hw
     obtain ⟨a, ha, ht, hh, rfl⟩ := Store.mem_gated.1 hw
-    have ha' : a ∈ fg.proposalAttestations d.head := ha
+    have ha' : a ∈ fg.witnessedProposalAttestations d.head := ha
     obtain ⟨-, hv⟩ := List.mem_filter.1 ha'
     simp only [decide_eq_true_eq] at hv
     exact hv.2.2 ht hh

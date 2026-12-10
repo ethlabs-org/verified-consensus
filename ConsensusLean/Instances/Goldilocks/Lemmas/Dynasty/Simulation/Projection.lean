@@ -37,14 +37,6 @@ theorem mkBlock_project (dg : Digest (List (FG.Att P.n)) A.Payload) (self : Fin 
     Node.mkBlock dg self st t x H p =
       Goldilocks.Node.mkBlock dg self st.fg.toStore t x H p := by rfl
 
-theorem attest_project (self : Fin P.n) (st : NodeState A R) (C : A.Blk) :
-    (project (Node.attest self st C).1, (Node.attest self st C).2) =
-      Goldilocks.Node.attest self (project st) C := by
-  classical
-  unfold Node.attest Goldilocks.Node.attest project
-  dsimp only
-  split <;> simp_all only
-
 end Consensus.Goldilocks.Dynasty.Simulation
 
 end

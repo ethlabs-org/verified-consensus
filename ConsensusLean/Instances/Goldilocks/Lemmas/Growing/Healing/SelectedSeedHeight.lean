@@ -17,7 +17,7 @@ theorem selected_seed_height_of_reporters
     {P : Params} {A : NodeAC P} {ι : Type} {K : QuorumFamily ι P.n}
     {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b : Time}
     (G : HeldStoreGeometry b tr H) (facts : SelectedQuorumFacts K tr H)
-    (E : FGExecution P.fg K) {s s' : E.State} {X : E.Block}
+    {rule : Goldilocks.FG.CountingRule P.fg.n} (E : FGExecution P.fg K rule) {s s' : E.State} {X : E.Block}
     (hstep : E.step s X = some s') {c d : Time} (hcb : c ≤ b)
     (hbudget : facts.LiveBudget (E.index s) d)
     {p : Fin P.n} {k : Nat} {t : Time} {Q Pr : A.Blk} {h : Nat}
@@ -109,7 +109,7 @@ theorem selected_seed_height_of_reports
     {P : Params} {A : NodeAC P} {ι : Type} {K : QuorumFamily ι P.n}
     {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b : Time}
     (G : HeldStoreGeometry b tr H) (facts : SelectedQuorumFacts K tr H)
-    (E : FGExecution P.fg K) {s s' : E.State} {X : E.Block}
+    {rule : Goldilocks.FG.CountingRule P.fg.n} (E : FGExecution P.fg K rule) {s s' : E.State} {X : E.Block}
     (hstep : E.step s X = some s') {c d : Time} (hcb : c ≤ b)
     (hbudget : facts.LiveBudget (E.index s) d)
     {p : Fin P.n} {k : Nat} {t : Time} {Q Pr : A.Blk} {h : Nat}

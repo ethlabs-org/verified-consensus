@@ -10,7 +10,7 @@ open Consensus.Goldilocks
 namespace StrictReplay
 
 variable {ι : Type} {gp : FG.FGParams} {K : QuorumFamily ι gp.n}
-  (E : FGExecution gp K)
+  {rule : Goldilocks.FG.CountingRule gp.n} (E : FGExecution gp K rule)
 
 private theorem step_fields {s t : E.State} {B : E.Block} (ht : E.step s B = some t) :
     (E.view t).s = (E.block B).slot ∧
@@ -20,7 +20,7 @@ private theorem step_fields {s t : E.State} {B : E.Block} (ht : E.step s B = som
       A (E.view t).Th ∧ A (E.view t).F ∧ ∀ p ∈ (E.view t).pending, A p.2 := by
   classical
   rw [(E.step_sound _ _ _ ht).2.2]
-  obtain ⟨f, p, q, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq
+  obtain ⟨f, p, q, he⟩ := rule.foldl_eq
     { E.view s with s := (E.block B).slot } (E.block B).atts
   rw [he]
   obtain ⟨F, hF, mid, rfl, hc, cases⟩ := FG.QuorumStep.heightEvents_cases
@@ -96,7 +96,7 @@ end StrictReplay
 namespace FGStoreExecution
 
 variable {P : Goldilocks.Params} {ACP : Type} {ι : Type}
-  {K : QuorumFamily ι P.n} {E : FGExecution P.fg K} {acp₀ : ACP}
+  {K : QuorumFamily ι P.n} {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} {acp₀ : ACP}
   {st : Store P ACP} (C : FGStoreExecution E acp₀ st)
 
 include C

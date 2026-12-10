@@ -61,7 +61,7 @@ theorem convicted_count {A : Set (Model.protoOf (compiled (goldilocks S)) E).Obj
     refine ⟨attObj a, ha, attObj b, hb, ?_, ?_, ?_⟩
     · simp [Model.Run.signerOf, attObj, Model.Obj.signer?, Model.Obj.auth, hak]
     · simp [Model.Run.signerOf, attObj, Model.Obj.signer?, Model.Obj.auth, hbk]
-    · exact (conflictsIff_iff.mp conflicts_iff S.vote _ _ _).mpr ⟨a, b, rfl, rfl, hab⟩
+    · exact (witnessedConflictsIff_iff.mp witnessedConflicts_iff S.vote _ _ _).mpr ⟨a, b, rfl, rfl, hab⟩
   simpa only [Finset.card_image_of_injective W rho.key.injective] using
     Finset.card_le_card hsub
 

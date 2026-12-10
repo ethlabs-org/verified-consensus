@@ -18,54 +18,31 @@ section
 
 open Consensus.Goldilocks.Store
 
-/-- A target bit after counting is old or set by a counted non-timeout attestation on the
-entry. -/
-theorem mem_foldl_target {n : Nat} {σ : FG.ChainState n} {atts : List (FG.Att n)}
-    {v : Fin n} (h : v ∈ (atts.foldl FG.ChainState.witnessedProcessAtt σ).target) :
-    v ∈ σ.target ∨ ∃ a ∈ atts, a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th ∧ a.timeout = false := by
-  induction atts generalizing σ with
-  | nil => exact Or.inl h
-  | cons a as ih =>
-    obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq σ [a]
-    have hh : (σ.witnessedProcessAtt a).h = σ.h := by simpa using congrArg FG.ChainState.h he
-    have hT : (σ.witnessedProcessAtt a).Th = σ.Th := by simpa using congrArg FG.ChainState.Th he
-    rcases ih h with h | ⟨b, hb, hb'⟩
-    · have : v ∈ σ.target ∨ (a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th ∧ a.timeout = false) := by
-        clear ih he hh hT
-        unfold FG.ChainState.witnessedProcessAtt at h
-        dsimp only at h
-        repeat' split at h
-        all_goals simp only [FG.ChainState.CountsAt] at *
-        all_goals aesop
-      exact this.imp_right fun h => ⟨a, List.mem_cons_self, h⟩
-    · rw [hh, hT] at hb'
-      exact Or.inr ⟨b, List.mem_cons_of_mem _ hb, hb'⟩
-
 /-- A justification quorum, retaining the actual accepted step that tested it. -/
 def JustificationQuorum {ι : Type} {gp : FG.FGParams} {K : QuorumFamily ι gp.n}
-    (E : FGExecution gp K) (c : List E.Block) (j T : Nat) : Prop :=
+    {rule : Goldilocks.FG.CountingRule gp.n} (E : FGExecution gp K rule) (c : List E.Block) (j T : Nat) : Prop :=
   ∃ pre B suf s t Q, c = pre ++ B :: suf ∧ E.replay pre = some s ∧ E.step s B = some t ∧
     (E.view s).h = j ∧ (E.view s).Th = T ∧ (E.view t).hj = j ∧
     (K.model (E.index s)).Q Q ∧
-    Q = ((E.block B).atts.foldl FG.ChainState.witnessedProcessAtt
+    Q = ((E.block B).atts.foldl rule.process
       { E.view s with s := (E.block B).slot }).target ∧
     ∀ v ∈ Q, ∃ a ∈ gp.chainAtts (c.map E.block),
       a.val = v ∧ a.h = j ∧ a.T = T ∧ a.timeout = false
 
 theorem justificationQuorum_iff {ι : Type} {gp : FG.FGParams} {K : QuorumFamily ι gp.n}
-    (E : FGExecution gp K) (c : List E.Block) (j T : Nat) :
+    {rule : Goldilocks.FG.CountingRule gp.n} (E : FGExecution gp K rule) (c : List E.Block) (j T : Nat) :
     JustificationQuorum E c j T ↔
       ∃ pre B suf s t Q, c = pre ++ B :: suf ∧ E.replay pre = some s ∧ E.step s B = some t ∧
         (E.view s).h = j ∧ (E.view s).Th = T ∧ (E.view t).hj = j ∧
         (K.model (E.index s)).Q Q ∧
-        Q = ((E.block B).atts.foldl FG.ChainState.witnessedProcessAtt
+        Q = ((E.block B).atts.foldl rule.process
           { E.view s with s := (E.block B).slot }).target ∧
         ∀ v ∈ Q, ∃ a ∈ gp.chainAtts (c.map E.block),
           a.val = v ∧ a.h = j ∧ a.T = T ∧ a.timeout = false := by rfl
 
 /-- Every positive justification on a concrete replay has its actual quorum certificate. -/
 theorem replay_justification_quorum {ι : Type} {gp : FG.FGParams}
-    {K : QuorumFamily ι gp.n} (E : FGExecution gp K) {c : List E.Block}
+    {K : QuorumFamily ι gp.n} {rule : Goldilocks.FG.CountingRule gp.n} (E : FGExecution gp K rule) {c : List E.Block}
     {s : E.State} (h : E.replay c = some s) :
     (∀ v ∈ (E.view s).target, ∃ a ∈ gp.chainAtts (c.map E.block),
       a.val = v ∧ a.h = (E.view s).h ∧ a.T = (E.view s).Th ∧ a.timeout = false) ∧
@@ -95,8 +72,8 @@ theorem replay_justification_quorum {ι : Type} {gp : FG.FGParams}
       fun v hv' => let ⟨a, ha, h1⟩ := hv v hv'; ⟨a, liftA ha, h1⟩⟩
   have hsound := (E.step_sound s b s' hB).2.2
   rw [hsound]
-  have hT := fun v => @mem_foldl_target _ { σ with s := B.slot } B.atts v
-  obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq { σ with s := B.slot } B.atts
+  have hT := fun v => rule.mem_foldl_target (σ := { σ with s := B.slot }) (atts := B.atts) (v := v)
+  obtain ⟨f, p, t, he⟩ := rule.foldl_eq { σ with s := B.slot } B.atts
   rw [he] at hT ⊢
   dsimp only at hT
   have ht₀ : ∀ v ∈ t, ∃ a ∈ gp.chainAtts ((c ++ [b]).map E.block),
@@ -135,11 +112,11 @@ theorem justification_quorum (gp : FG.FGParams) {c : List (FG.FGBlock gp.n)}
   refine ⟨Q, (QuorumModel.stock_quorum gp Q).mp hQ, ?_⟩
   simpa using hv
 
-/-- Different targets justified at one height have a witnessedSlashable signer outside the fault
+/-- Different targets justified at one height have a slashable signer outside the fault
 set when the actual certificate indices are compatible and both budgets hold. Equal
 heights alone do not supply this compatibility. -/
 theorem justification_quorums_cross {ι : Type} {gp : FG.FGParams}
-    {K : QuorumFamily ι gp.n} (E : FGExecution gp K) {c₁ c₂ : List E.Block}
+    {K : QuorumFamily ι gp.n} {rule : Goldilocks.FG.CountingRule gp.n} (E : FGExecution gp K rule) {c₁ c₂ : List E.Block}
     {j T₁ T₂ : Nat} (h₁ : JustificationQuorum E c₁ j T₁)
     (h₂ : JustificationQuorum E c₂ j T₂) (hne : T₁ ≠ T₂) (F : Finset (Fin gp.n))
     (hbudget : ∀ c ∈ [c₁, c₂], ∀ pre B suf s t,
@@ -151,7 +128,7 @@ theorem justification_quorums_cross {ι : Type} {gp : FG.FGParams}
       c₂ = pre₂ ++ B₂ :: suf₂ → E.replay pre₂ = some s₂ → E.step s₂ B₂ = some t₂ →
       (E.view s₂).h = j → (E.view t₂).hj = j → K.Compat (E.index s₁) (E.index s₂)) :
     ∃ a ∈ gp.chainAtts (c₁.map E.block), ∃ b ∈ gp.chainAtts (c₂.map E.block),
-      a.val ∉ F ∧ FG.witnessedSlashable a b := by
+      a.val ∉ F ∧ rule.slash a b := by
   obtain ⟨pre₁, B₁, suf₁, s₁, t₁, Q₁, he₁, hr₁, hs₁, hh₁, -, hj₁, hQ₁, _, hv₁⟩ := h₁
   obtain ⟨pre₂, B₂, suf₂, s₂, t₂, Q₂, he₂, hr₂, hs₂, hh₂, -, hj₂, hQ₂, _, hv₂⟩ := h₂
   have hf₁ := hbudget c₁ (by simp) pre₁ B₁ suf₁ s₁ t₁ he₁ hr₁ hs₁ hh₁
@@ -161,7 +138,7 @@ theorem justification_quorums_cross {ι : Type} {gp : FG.FGParams}
   obtain ⟨v, hv, hvF⟩ := K.shareAcross _ _ F Q₁ Q₂ hc hf₁ hf₂ hQ₁ hQ₂
   obtain ⟨a, ha, hav, hah, haT, hat⟩ := hv₁ v (Finset.mem_inter.mp hv).1
   obtain ⟨b, hb, hbv, hbh, hbT, hbt⟩ := hv₂ v (Finset.mem_inter.mp hv).2
-  refine ⟨a, ha, b, hb, hav ▸ hvF, hav.trans hbv.symm, Or.inr (Or.inr ?_)⟩
+  refine ⟨a, ha, b, hb, hav ▸ hvF, rule.slash_of_e2 a b (hav.trans hbv.symm) ?_⟩
   exact ⟨hah.trans hbh.symm, hat, hbt, by rw [haT, hbT]; exact hne⟩
 
 variable {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
@@ -169,7 +146,7 @@ variable {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
 /-- Actual outer linkage lifts replay roots and attestations to held ancestors,
 independently of the quorum family used by the full execution. -/
 theorem FGStoreExecution.held_chain {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} {st : Store P ACP} (C : FGStoreExecution E acp₀ st)
+    {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} {st : Store P ACP} (C : FGStoreExecution E acp₀ st)
     (hg : P.genesisBlock acp₀ ∈ st.tree) {B : NodeBlock P ACP} (hB : B ∈ st.tree) :
     (∀ X ∈ P.genesisBlock acp₀ :: C.chains B.root, X ∈ st.tree ∧ st.Anc X B) ∧
       ∀ a ∈ P.fg.chainAtts (((C.chains B.root).map C.embed).map E.block),
@@ -214,7 +191,7 @@ theorem held_chain {st : Store P ACP} (hR : st.Reachable acp₀) {B : NodeBlock 
 /-- Conflicting held justifications expose their accepted quorum indices and payloads.
 Intersection and cross-configuration compatibility are left to the consumer. -/
 theorem FGStoreExecution.justified_crossing {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} {st₁ st₂ : Store P ACP}
+    {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} {st₁ st₂ : Store P ACP}
     (C₁ : FGStoreExecution E acp₀ st₁) (C₂ : FGStoreExecution E acp₀ st₂)
     (hg₁ : P.genesisBlock acp₀ ∈ st₁.tree) (hg₂ : P.genesisBlock acp₀ ∈ st₂.tree)
     {B B' : NodeBlock P ACP} (hB : B ∈ st₁.tree) (hB' : B' ∈ st₂.tree)
@@ -226,7 +203,7 @@ theorem FGStoreExecution.justified_crossing {ι : Type} {K : QuorumFamily ι P.n
       ∀ v ∈ Q₁ ∩ Q₂,
         ∃ a, (∃ Y ∈ st₁.tree, st₁.Anc Y B ∧ a ∈ Y.fgPayload) ∧
           ∃ b, (∃ Y ∈ st₂.tree, st₂.Anc Y B' ∧ b ∈ Y.fgPayload) ∧
-            a.val = v ∧ FG.witnessedSlashable a b := by
+            a.val = v ∧ rule.slash a b := by
   classical
   have hr₁ := C₁.replay B hB
   have hr₂ := C₂.replay B' hB'
@@ -257,13 +234,13 @@ theorem FGStoreExecution.justified_crossing {ι : Type} {K : QuorumFamily ι P.n
   obtain ⟨a, ha, rfl, hah, haT, hat⟩ := hv₁ v (Finset.mem_inter.1 hv).1
   obtain ⟨b, hb, hbv, hbh, hbT, hbt⟩ := hv₂ a.val (Finset.mem_inter.1 hv).2
   exact ⟨a, (C₁.held_chain hg₁ hB).2 a ha, b, (C₂.held_chain hg₂ hB').2 b hb, rfl,
-    hbv.symm, Or.inr (Or.inr ⟨by rw [hah, hbh, he], hat, hbt,
-      by rw [haT, hbT]; exact hne⟩)⟩
+    rule.slash_of_e2 a b hbv.symm ⟨by rw [hah, hbh, he], hat, hbt,
+      by rw [haT, hbT]; exact hne⟩⟩
 
 /-- An off-chain held finalization exposes the selected finality and crossing quorums,
 with signed witnesses on actual ancestors of the two readers. -/
 theorem FGStoreExecution.finalized_crossing {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} {st₁ st₂ : Store P ACP}
+    {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} {st₁ st₂ : Store P ACP}
     (C₁ : FGStoreExecution E acp₀ st₁) (C₂ : FGStoreExecution E acp₀ st₂)
     (hg₁ : P.genesisBlock acp₀ ∈ st₁.tree) (hg₂ : P.genesisBlock acp₀ ∈ st₂.tree)
     {X F W : NodeBlock P ACP} (hX : X ∈ st₁.tree)
@@ -276,7 +253,7 @@ theorem FGStoreExecution.finalized_crossing {ι : Type} {K : QuorumFamily ι P.n
       ∀ v ∈ Q₁ ∩ Q₂,
         ∃ a, (∃ Y ∈ st₁.tree, st₁.Anc Y X ∧ a ∈ Y.fgPayload) ∧
           ∃ b, (∃ Y ∈ st₂.tree, st₂.Anc Y W ∧ b ∈ Y.fgPayload) ∧
-            a.val = v ∧ FG.witnessedSlashable a b := by
+            a.val = v ∧ rule.slash a b := by
   have hr₁ := C₁.replay X hX
   have hr₂ := C₂.replay W hW
   have hh₁ := C₁.view_stateAt X.root
@@ -332,7 +309,8 @@ theorem justified_crossing {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable 
   obtain ⟨-, -, -, -, -, -, -, -, -, _, hq₂⟩ :=
     ((FGExecution.stock P.fg).countedQuorum_iff _ _ _).1 hQ₂
   rw [QuorumFamily.stock_model, QuorumModel.stock_quorum] at hq₁ hq₂
-  exact ⟨Q₁ ∩ Q₂, (FG.quorum_intersection P.fg Q₁ Q₂ hq₁ hq₂).1, hv⟩
+  exact ⟨Q₁ ∩ Q₂, (FG.quorum_intersection P.fg Q₁ Q₂ hq₁ hq₂).1,
+    by simpa only [FG.CountingRule.witnessed_slash] using hv⟩
 
 /-- **A finalization off a higher chain crosses it** (G1.2 at chain level). A block `F`
 finalized by the state of a held `X` of one reachable store, whose root is not the root of any
@@ -357,7 +335,8 @@ theorem finalized_crossing {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable 
   obtain ⟨-, -, -, -, -, -, -, -, -, _, hq₂⟩ :=
     ((FGExecution.stock P.fg).countedQuorum_iff _ _ _).1 hQ₂
   rw [QuorumFamily.stock_model, QuorumModel.stock_quorum] at hq₁ hq₂
-  exact ⟨Q₁ ∩ Q₂, (FG.quorum_intersection P.fg Q₁ Q₂ hq₁ hq₂).1, hv⟩
+  exact ⟨Q₁ ∩ Q₂, (FG.quorum_intersection P.fg Q₁ Q₂ hq₁ hq₂).1,
+    by simpa only [FG.CountingRule.witnessed_slash] using hv⟩
 
 end
 

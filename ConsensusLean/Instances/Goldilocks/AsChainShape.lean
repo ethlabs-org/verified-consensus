@@ -1220,7 +1220,7 @@ theorem fgUpdate_eq (st : State sp binding)
      let st₁ := { st with node := r.1, fgDue := false }
      match r.2.2 with
      | none => st₁
-     | some C => match r.1.fg.attest r.1.record st.self C with
+     | some C => match r.1.fg.witnessedAttest r.1.record st.self C with
        | none => st₁
        | some (a, Λ') =>
          if release st.self st.now then
@@ -1236,7 +1236,7 @@ theorem fgUpdate_eq (st : State sp binding)
   | none => simp only [nodeAdapter, h]
   | some B =>
     simp only [nodeAdapter, h]
-    cases (Node.acToFG st.node st.now).1.fg.attest
+    cases (Node.acToFG st.node st.now).1.fg.witnessedAttest
       (Node.acToFG st.node st.now).1.record st.self B with
     | none => rfl
     | some ar => rcases ar with ⟨a, r⟩; rfl

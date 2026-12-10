@@ -165,7 +165,7 @@ theorem fgUpdate_outbox_eq {release : Fin sp.n → Time → Bool} (proposer : Na
       List.mem_cons, reduceCtorEq, List.not_mem_nil, or_self,
       IsEmpty.forall_iff, implies_true, and_self, ite_self]
   · unfold Node.attest
-    rcases h' : (Node.acToFG st.node st.now).1.fg.attest (Node.acToFG st.node st.now).1.record
+    rcases h' : (Node.acToFG st.node st.now).1.fg.witnessedAttest (Node.acToFG st.node st.now).1.record
       st.self C with _ | ⟨a, Λ'⟩
     · simp only [Node.acToFG] at h'
       simp only [acToFG, h', attBodies_cons, attBodies_nil, List.flatMap_cons, List.flatMap_nil,

@@ -54,7 +54,7 @@ theorem dynasty_heightEvents {n : Nat} {App : Type} (gp : FG.FGParams)
 
 /-- Native dynasty execution. Its index is the installed pair, never a dynasty number. -/
 noncomputable abbrev FGExecution.dynasty (gp : Dynasty.FGParams) :
-    FGExecution gp.toFGParams (QuorumFamily.installed gp.n) where
+    FGExecution gp.toFGParams (QuorumFamily.installed gp.n) (FG.CountingRule.targeted gp.n) where
   State := Dynasty.ChainState gp.n gp.registry.App
   Block := Dynasty.FGBlock gp.n
   view := Dynasty.ChainState.toChainState
@@ -65,11 +65,12 @@ noncomputable abbrev FGExecution.dynasty (gp : Dynasty.FGParams) :
   initial_view := rfl
   step_sound s B t h := by
     obtain ⟨ha, rfl⟩ := (Dynasty.stateTransition_eq_some gp).mp h
-    refine ⟨ha.1, ha.2, ?_⟩
-    rw [QuorumFamily.installed_quorum]
+    refine ⟨ha.1, by simpa only [FG.CountingRule.targeted_valid] using ha.2, ?_⟩
+    rw [QuorumFamily.installed_quorum, FG.CountingRule.targeted_process]
     exact congrFun (dynasty_heightEvents gp.toFGParams s.cfg) _
   step_complete s B hs ha := by
-    exact ⟨_, (Dynasty.stateTransition_eq_some gp).mpr ⟨⟨hs, ha⟩, rfl⟩⟩
+    exact ⟨_, (Dynasty.stateTransition_eq_some gp).mpr
+      ⟨⟨hs, by simpa only [FG.CountingRule.targeted_valid] using ha⟩, rfl⟩⟩
   index_stable s B t h hh := by
     obtain ⟨ha, rfl⟩ := (Dynasty.stateTransition_eq_some gp).mp h
     dsimp only at hh ⊢

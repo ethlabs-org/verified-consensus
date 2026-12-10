@@ -23,7 +23,7 @@ noncomputable def cutPost (self : Fin P.n) (t : Time) (st : NodeState A) : Cut A
   | .fg (.attestation a) => { st with fg := st.fg.onAttestation a }
   | .fg (.attest _ none) => st
   | .fg (.attest C (some _)) =>
-      { st with record := ((st.fg.attest st.record self C).map Prod.snd).getD st.record }
+      { st with record := ((st.fg.witnessedAttest st.record self C).map Prod.snd).getD st.record }
 
 /-- The post-states of a list of cuts, each from the previous one's post-state. -/
 noncomputable def cutPosts (self : Fin P.n) (t : Time) :
@@ -40,7 +40,7 @@ theorem cutPost_eq (self : Fin P.n) (t : Time) (st : NodeState A) (c : Cut A) :
       | .fg (.attestation a) => { st with fg := st.fg.onAttestation a }
       | .fg (.attest _ none) => st
       | .fg (.attest C (some _)) =>
-          { st with record := ((st.fg.attest st.record self C).map Prod.snd).getD st.record } := by
+          { st with record := ((st.fg.witnessedAttest st.record self C).map Prod.snd).getD st.record } := by
   rfl
 
 /-- `cutPosts` of no cut. -/

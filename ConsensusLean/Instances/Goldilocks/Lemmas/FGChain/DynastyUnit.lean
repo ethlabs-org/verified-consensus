@@ -3,7 +3,19 @@ public import ConsensusLean.Instances.Goldilocks.Dynasty.Spec.FG.State
 
 public section
 
-namespace Consensus.Goldilocks.Dynasty
+namespace Consensus.Goldilocks
+
+/-- Today's targeted `state_transition` (`validAtt`, `processAtt`), which the stock Spec replaced
+with the witnessed timeout and the dynasty transition keeps: the unit-weight bridge compares the
+dynasty transition with it. -/
+def FG.FGParams.targetedStateTransition (gp : FG.FGParams) (σ : FG.ChainState gp.n)
+    (B : FG.FGBlock gp.n) : Option (FG.ChainState gp.n) :=
+  if σ.s < B.slot ∧ ∀ a ∈ B.atts, a.WellFormed ∧ σ.validAtt a then
+    some (gp.heightEvents
+      { B.atts.foldl FG.ChainState.processAtt { σ with s := B.slot } with L := B.root })
+  else none
+
+namespace Dynasty
 
 theorem unit_quorum_all_n (n k : Nat) :
     (0 < n ∧ 2 * n ≤ 3 * k) ↔ (0 < n ∧ (2 * n + 2) / 3 ≤ k) := by omega
@@ -42,13 +54,15 @@ theorem heightEvents_unit {App : Type} (gp : FG.FGParams)
 theorem stateTransition_unit (gp : FGParams) (s : ChainState gp.n gp.registry.App)
     (hc : UnitCfg s.cfg) (B : FGBlock gp.n) :
     (stateTransition gp s B).map ChainState.toChainState =
-      gp.toFGParams.stateTransition s.toChainState B.toFGBlock := by
-  unfold stateTransition FG.FGParams.stateTransition
+      gp.toFGParams.targetedStateTransition s.toChainState B.toFGBlock := by
+  unfold stateTransition FG.FGParams.targetedStateTransition
   split
   · simp only [Option.map_some]
     exact congrArg some (heightEvents_unit gp.toFGParams s.cfg hc _)
   · rfl
 
-end Consensus.Goldilocks.Dynasty
+end Dynasty
+
+end Consensus.Goldilocks
 
 end

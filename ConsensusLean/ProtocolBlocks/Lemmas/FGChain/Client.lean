@@ -183,12 +183,12 @@ end Record
 
 /-- **G0.5 for today's targeted client** (`createAtt`, `slashable`): a client that starts from the
 empty record and keeps it sends no slashable pair, also of one attestation with itself. -/
-theorem targeted_client_safety (gp : FGParams) (v : Fin gp.n) (ins : List (ChainState gp.n))
-    (hin : EntryInputs gp ins) :
+theorem targeted_client_safety {n : Nat} (v : Fin n) (ins : List (ChainState n))
+    (hin : ∀ σe ∈ ins, σe.hj < σe.h ∧ ∀ p ∈ σe.pending, p.1 < σe.h) :
     ∀ a ∈ (Record.run v Record.empty ins).2, ∀ b ∈ (Record.run v Record.empty ins).2,
       ¬ slashable a b := by
   intro a ha b hb
-  have := Record.tracks_run v ins Record.empty [] Record.tracks_empty (fun σe h => (hin σe h).2)
+  have := Record.tracks_run v ins Record.empty [] Record.tracks_empty hin
   rw [List.append_nil] at this
   exact Record.not_slashable_of_tracks this ha hb
 

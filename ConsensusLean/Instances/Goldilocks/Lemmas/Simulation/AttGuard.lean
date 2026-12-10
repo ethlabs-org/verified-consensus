@@ -80,10 +80,10 @@ theorem att_protected_of_signings {v : V}
     {j q : Nat} {a : FG.Att (Fintype.card V)} (ha : EngineSignsAt S rho hn v j q a) :
     Model.protects (Model.protoOf (compiled (goldilocks S)) E) (rho.ownKey v) nd.seen
       (attObj a) = true := by
-  have hself : conflicts (binding := S.vote) (attObj a) (attObj a) = false := by
+  have hself : witnessedConflicts (binding := S.vote) (attObj a) (attObj a) = false := by
     apply Bool.eq_false_iff.mpr
     intro h
-    obtain ⟨b, c, hb, hc', hbc⟩ := (conflictsIff_iff.mp conflicts_iff _ _ _ _).mp h
+    obtain ⟨b, c, hb, hc', hbc⟩ := (witnessedConflictsIff_iff.mp witnessedConflicts_iff _ _ _ _).mp h
     obtain rfl := attObj_inj S hb
     obtain rfl := attObj_inj S hc'
     exact hns ha ha hbc
@@ -94,17 +94,17 @@ theorem att_protected_of_signings {v : V}
     rw [List.all_eq_true]
     intro o ho
     by_cases hk : o.signer? = some (rho.ownKey v)
-    · have hconf : conflicts (attObj a) o = false ∧ conflicts o (attObj a) = false := by
+    · have hconf : witnessedConflicts (attObj a) o = false ∧ witnessedConflicts o (attObj a) = false := by
         constructor <;> apply Bool.eq_false_iff.mpr <;> intro h
-        · obtain ⟨b, c, hb, rfl, hbc⟩ := (conflictsIff_iff.mp conflicts_iff _ _ _ _).mp h
+        · obtain ⟨b, c, hb, rfl, hbc⟩ := (witnessedConflictsIff_iff.mp witnessedConflicts_iff _ _ _ _).mp h
           obtain rfl := attObj_inj S hb
           obtain ⟨j', q', hc'⟩ := hseen (Option.some.inj hk) ho
           exact hns ha hc' hbc
-        · obtain ⟨b, c, rfl, hc', hbc⟩ := (conflictsIff_iff.mp conflicts_iff _ _ _ _).mp h
+        · obtain ⟨b, c, rfl, hc', hbc⟩ := (witnessedConflictsIff_iff.mp witnessedConflicts_iff _ _ _ _).mp h
           obtain rfl := attObj_inj S hc'
           obtain ⟨j', q', hb⟩ := hseen (Option.some.inj hk) ho
           exact hns hb ha hbc
-      change (_ != _ || !(conflicts (attObj a) o || conflicts o (attObj a))) = true
+      change (_ != _ || !(witnessedConflicts (attObj a) o || witnessedConflicts o (attObj a))) = true
       simp [hconf.1, hconf.2]
     · simp [hk]
   · rfl

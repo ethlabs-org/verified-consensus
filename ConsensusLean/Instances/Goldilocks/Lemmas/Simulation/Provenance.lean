@@ -134,7 +134,7 @@ private theorem fgUpdate_history {sp : AC.ACParams}
       have hsign : st.node.record.witnessedCreateAtt st.self σ = some (a, Λ') := ha
       have hrun : FG.Record.witnessedRun st.self FG.Record.empty (inputs ++ [σ]) =
           (Λ', (FG.Record.witnessedRun st.self FG.Record.empty inputs).2 ++ [a]) := by
-        rw [Store.run_append, ← hr, hsign]
+        rw [Store.witnessedRun_append, ← hr, hsign]
       refine ⟨inputs ++ [σ], ?_, ?_, ?_, ?_⟩
       · intro x hx
         rcases List.mem_append.mp hx with hx | hx
@@ -214,7 +214,7 @@ private theorem history_poll_sign {sp : AC.ACParams}
     (t : Time) (release : Fin sp.n → Time → Bool) (hdue : st.fgDue = true) {C}
     {a : FG.Att sp.n} {Λ'}
     (hC : (Node.acToFG st.node st.now).2.2 = some C)
-    (ha : (Node.acToFG st.node st.now).1.fg.attest
+    (ha : (Node.acToFG st.node st.now).1.fg.witnessedAttest
       (Node.acToFG st.node st.now).1.record st.self C = some (a, Λ')) :
     HasHistory key (poll st t release).1 (fun b => signed b ∨ b = a) := by
   obtain ⟨hk, hr, ins, hi, he, hout⟩ := h
@@ -222,7 +222,7 @@ private theorem history_poll_sign {sp : AC.ACParams}
   have hsign : st.node.record.witnessedCreateAtt st.self σ = some (a, Λ') := ha
   have hrun : FG.Record.witnessedRun key FG.Record.empty (ins ++ [σ]) =
       (Λ', (FG.Record.witnessedRun key FG.Record.empty ins).2 ++ [a]) := by
-    rw [Store.run_append, ← he, ← hk, hsign]
+    rw [Store.witnessedRun_append, ← he, ← hk, hsign]
   have hup : HasHistory key (fgUpdate st release) (fun b => signed b ∨ b = a) := by
     refine ⟨(fgUpdate_self (release := release) st).trans hk, ?_, ins ++ [σ], ?_, ?_, ?_⟩
     · simp only [fgUpdate_eq, hC, ha]
@@ -282,7 +282,7 @@ private theorem history_pollBatch_sign {sp : AC.ACParams}
     (t : Time) (release : Fin sp.n → Time → Bool) (hdue : st.fgDue = true) {C}
     {a : FG.Att sp.n} {Λ'}
     (hC : (Node.acToFG st.node st.now).2.2 = some C)
-    (ha : (Node.acToFG st.node st.now).1.fg.attest
+    (ha : (Node.acToFG st.node st.now).1.fg.witnessedAttest
       (Node.acToFG st.node st.now).1.record st.self C = some (a, Λ')) :
     HasHistory key (pollBatch st t release).1 (fun b => signed b ∨ b = a) := by
   rw [pollBatch_fst]
@@ -431,7 +431,7 @@ private def Signs (v : V) (nd : Model.Node (Model.protoOf (compiled (goldilocks 
   ∃ k : Nat, d = .poll k ∧ rho.ownKey v ∈ rho.sel .poll ∧
     (nd.st.1 hn).fgDue = true ∧ ∃ C Λ',
       (Node.acToFG (nd.st.1 hn).node (nd.st.1 hn).now).2.2 = some C ∧
-      (Node.acToFG (nd.st.1 hn).node (nd.st.1 hn).now).1.fg.attest
+      (Node.acToFG (nd.st.1 hn).node (nd.st.1 hn).now).1.fg.witnessedAttest
         (Node.acToFG (nd.st.1 hn).node (nd.st.1 hn).now).1.record (nd.st.1 hn).self C =
           some (a, Λ')
 
@@ -551,7 +551,7 @@ def EngineSignsAt (v : V) (i p : Nat) (a : FG.Att (Fintype.card V)) : Prop :=
       rho.ownKey v ∈ rho.sel .poll ∧
       (nd.st.1 hn).fgDue = true ∧
       ∃ C Λ', (Node.acToFG (nd.st.1 hn).node (nd.st.1 hn).now).2.2 = some C ∧
-        (Node.acToFG (nd.st.1 hn).node (nd.st.1 hn).now).1.fg.attest
+        (Node.acToFG (nd.st.1 hn).node (nd.st.1 hn).now).1.fg.witnessedAttest
           (Node.acToFG (nd.st.1 hn).node (nd.st.1 hn).now).1.record (nd.st.1 hn).self C =
             some (a, Λ')
 
@@ -566,7 +566,7 @@ theorem engineSignsAt_iff (v : V) (i p : Nat) (a : FG.Att (Fintype.card V)) :
         rho.ownKey v ∈ rho.sel .poll ∧
         (nd.st.1 hn).fgDue = true ∧
         ∃ C Λ', (Node.acToFG (nd.st.1 hn).node (nd.st.1 hn).now).2.2 = some C ∧
-          (Node.acToFG (nd.st.1 hn).node (nd.st.1 hn).now).1.fg.attest
+          (Node.acToFG (nd.st.1 hn).node (nd.st.1 hn).now).1.fg.witnessedAttest
             (Node.acToFG (nd.st.1 hn).node (nd.st.1 hn).now).1.record (nd.st.1 hn).self C =
               some (a, Λ') := Iff.rfl
 
@@ -854,7 +854,7 @@ theorem witnessedCreateAtt_val {n : Nat} {Λ Λ' : FG.Record} {v : Fin n} {σ : 
 
 private theorem signingWitness {sp : AC.ACParams} {st : State sp binding} {a : FG.Att sp.n}
     (h : fgSigned st = some a) : ∃ C Λ', (Node.acToFG st.node st.now).2.2 = some C ∧
-      (Node.acToFG st.node st.now).1.fg.attest (Node.acToFG st.node st.now).1.record
+      (Node.acToFG st.node st.now).1.fg.witnessedAttest (Node.acToFG st.node st.now).1.record
         st.self C = some (a, Λ') := by
   rw [fgSigned_eq] at h
   simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff] at h

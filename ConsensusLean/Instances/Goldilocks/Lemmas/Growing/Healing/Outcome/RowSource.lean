@@ -59,7 +59,7 @@ theorem signed_entry_source
     rw [hfgeq]
     exact Healing.mem_tree_of_frame hrun hv hpc hCt
   have hcut := (hrun.cutLaw v hv (d' + 1) _ hcall).1
-  unfold Store.attest at hcut
+  unfold Store.witnessedAttest at hcut
   obtain ⟨hah, haT⟩ := Store.witnessedCreateAtt_eq hcut
   obtain ⟨⟨E, hE, hEr, hEC, hEh, hETh⟩, -⟩ :=
     Store.entry_state_of_source sp.toParams (Payload sp.n) _ _ hreach C hCst

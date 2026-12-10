@@ -11,7 +11,7 @@ open Consensus.Goldilocks
 /-- Replay evidence for the chains held by a store. Full execution states are retained;
 the store's FG projection is not assumed to execute the stock transition. -/
 structure FGStoreExecution {P : Goldilocks.Params} {ACP : Type} {ι : Type}
-    {K : QuorumFamily ι P.n} (E : FGExecution P.fg K) (acp₀ : ACP)
+    {K : QuorumFamily ι P.n} {rule : Goldilocks.FG.CountingRule P.fg.n} (E : FGExecution P.fg K rule) (acp₀ : ACP)
     (st : Store P ACP) where
   stateAt : Nat → E.State
   embed : NodeBlock P ACP → E.Block

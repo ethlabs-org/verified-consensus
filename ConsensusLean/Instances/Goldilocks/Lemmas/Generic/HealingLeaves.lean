@@ -175,23 +175,24 @@ with the stock admission relation. -/
 private theorem signed_run_record_with {P : Params} {ACP : Type}
     {law : OnBlockLaw P ACP} {acp₀ : ACP} {V : Set (Fin P.n)} {tr : FGTrace P ACP}
     (hr : Store.FGExecWith law acp₀ V tr)
+    {client : FG.ClientRule P.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     (hinput : ∀ v ∈ V, ∀ i r, 1 ≤ ((tr.state v i).1.σ r).h ∧
       ((tr.state v i).1.σ r).hj < ((tr.state v i).1.σ r).h ∧
       ∀ p ∈ ((tr.state v i).1.σ r).pending, p.1 < ((tr.state v i).1.σ r).h)
     {v : Fin P.n} (hv : v ∈ V) (i : Nat) :
     ∃ inputs : List (FG.ChainState P.n), FG.EntryInputs P.fg inputs ∧
-      (tr.state v i).2 = (FG.Record.witnessedRun v FG.Record.empty inputs).1 ∧
-      ∀ j < i, ∀ a, tr.SignAt v j a → a ∈ (FG.Record.witnessedRun v FG.Record.empty inputs).2 := by
+      (tr.state v i).2 = (FG.Record.runWith client.create v FG.Record.empty inputs).1 ∧
+      ∀ j < i, ∀ a, tr.SignAt v j a → a ∈ (FG.Record.runWith client.create v FG.Record.empty inputs).2 := by
   induction i with
   | zero =>
     refine ⟨[], fun _ h => absurd h List.not_mem_nil, ?_, fun _ h => absurd h (Nat.not_lt_zero _)⟩
     change (tr.init v).2 = _
-    rw [hr.init v hv]
-    rfl
+    rw [hr.init v hv, FG.Record.runWith_nil]
   | succ i ih =>
     obtain ⟨inputs, hin, hrec, hsign⟩ := ih
     have sign_of (h₀ : ∀ a src, tr.node i = v → tr.label i ≠ some (.attest src (some a))) :
-        ∀ j < i + 1, ∀ a, tr.SignAt v j a → a ∈ (FG.Record.witnessedRun v FG.Record.empty inputs).2 :=
+        ∀ j < i + 1, ∀ a, tr.SignAt v j a → a ∈ (FG.Record.runWith client.create v FG.Record.empty inputs).2 :=
       fun j hj a h => (Nat.lt_succ_iff_lt_or_eq.1 hj).elim (hsign j · a h) fun e => by
         obtain ⟨src, hn, h⟩ := h
         subst e
@@ -210,15 +211,14 @@ private theorem signed_run_record_with {P : Params} {ACP : Type}
       | attest src signed =>
         obtain ⟨-, hs⟩ := hs
         set σe := (tr.state v i).1.σ ((tr.state v i).1.σ src.root).Th
-        rw [show (tr.state v i).1.attest (tr.state v i).2 v src =
-          (tr.state v i).2.witnessedCreateAtt v σe from rfl] at hs
+        rw [hattest] at hs
         refine ⟨inputs ++ [σe], fun σ hσ => ?_, ?_⟩
         · rcases List.mem_append.1 hσ with h | h
           · exact hin σ h
           · rw [List.mem_singleton.1 h]
             exact hinput v hv i _
-        rw [Store.run_append, ← hrec]
-        rcases hc : (tr.state v i).2.witnessedCreateAtt v σe with _ | ⟨a, Λ'⟩ <;> rw [hc] at hs
+        rw [FG.Record.runWith_append, ← hrec]
+        rcases hc : client.create (tr.state v i).2 v σe with _ | ⟨a, Λ'⟩ <;> rw [hc] at hs
         · exact ⟨hs.2.trans hrec, sign_of fun a src' _ h => by simp [hℓ, hs.1] at h⟩
         refine ⟨hs.2, fun j hj b h => (Nat.lt_succ_iff_lt_or_eq.1 hj).elim
           (fun hj => List.mem_append_left _ (hsign j hj b h)) fun e => ?_⟩
@@ -231,7 +231,7 @@ private theorem signed_run_record_with {P : Params} {ACP : Type}
 /-- Successful selected replays supply the client-input bounds at projected
 observations; the native bridge supplies only the replay and its view. -/
 theorem projected_inputs_of_replay {P : Params} {A : NodeAC P} {ι : Type}
-    {K : QuorumFamily ι P.n} (E : FGExecution P.fg K)
+    {K : QuorumFamily ι P.n} {rule : Goldilocks.FG.CountingRule P.fg.n} (E : FGExecution P.fg K rule)
     {tr : RunTrace A} {H : Time → Set (Fin P.n)} {d : Time}
     (hentry : ∀ v ∈ H d, ∀ k r, ∃ c s, E.replay c = some s ∧
       ((((tr.upTo d).projFG).state v k).1.σ r) = E.view s) :
@@ -255,6 +255,8 @@ theorem held_atts_safe_at_with {P : Params} {A : NodeAC P}
     {H : Time → Set (Fin P.n)} {sg : A.Msg → Fin P.n} {tr : RunTrace A}
     {ini : Fin P.n → A.State} {ownOrigin : Fin P.n → Nat → A.Blk → Prop}
     (h : Growing.LocalRunWith law labels proposer dg H sg tr ini ownOrigin)
+    {client : FG.ClientRule P.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {y x : Fin P.n} {m i : Nat} {u t d : Time}
     (hinput : ∀ v ∈ H d, ∀ k r,
       1 ≤ ((((tr.upTo d).projFG).state v k).1.σ r).h ∧
@@ -267,7 +269,7 @@ theorem held_atts_safe_at_with {P : Params} {A : NodeAC P}
     (hud : u ≤ d) (htd : t ≤ d)
     (a b : FG.Att P.n) (ha : ∃ Y ∈ (tr.state y m).fg.tree, a ∈ Y.fgPayload)
     (hb : ∃ Y ∈ (tr.state x i).fg.tree, b ∈ Y.fgPayload) (hav : a.val ∈ H d) :
-    ¬ FG.witnessedSlashable a b := by
+    ¬ client.slash a b := by
   intro hab
   obtain ⟨k, hk, hka⟩ := held_att_signed_at_with h hu hm hy ha (h.antitone hud hav)
   obtain ⟨l, hl, hlb⟩ := held_att_signed_at_with h ht hi hx hb
@@ -278,8 +280,8 @@ theorem held_atts_safe_at_with {P : Params} {A : NodeAC P}
   have hlb' : (tr.upTo d).SignAt a.val l b :=
     (RunTrace.upTo_signAt tr).mpr ⟨(hi l hl).trans htd, hlb⟩
   obtain ⟨inputs, hin, _, hs⟩ := signed_run_record_with
-    (Compose.fg_execWith (h.upTo (hu.trans hud))) hinput hav (max k l + 1)
-  exact FG.client_safety P.fg a.val inputs hin
+    (Compose.fg_execWith (h.upTo (hu.trans hud))) hattest hinput hav (max k l + 1)
+  exact client.safe a.val inputs (fun σe h => (hin σe h).2)
     a (hs k (by omega) a ⟨_, Compose.projFG_callAt.mpr hka'.choose_spec⟩)
     b (hs l (by omega) b ⟨_, Compose.projFG_callAt.mpr hlb'.choose_spec⟩) hab
 
@@ -287,10 +289,10 @@ theorem held_atts_safe_at_with {P : Params} {A : NodeAC P}
 have set its progress bits. No compatibility or pairwise intersection is used. -/
 theorem selected_cross_of_progress {P : Params} {A : NodeAC P} {ι : Type}
     {K : QuorumFamily ι P.n} {tr : RunTrace A} {H : Time → Set (Fin P.n)}
-    (facts : SelectedQuorumFacts K tr H) (E : FGExecution P.fg K)
+    (facts : SelectedQuorumFacts K tr H) {rule : Goldilocks.FG.CountingRule P.fg.n} (E : FGExecution P.fg K rule)
     {s t : E.State} {B : E.Block} (hstep : E.step s B = some t) {u : Time}
     (hbudget : facts.LiveBudget (E.index s) u)
-    (hrows : ∀ v ∈ H u, v ∈ ((E.block B).atts.foldl FG.ChainState.witnessedProcessAtt
+    (hrows : ∀ v ∈ H u, v ∈ ((E.block B).atts.foldl rule.process
       { E.view s with s := (E.block B).slot }).prog)
     (hage : (E.view s).ThSlot + P.fg.δt ≤ (E.block B).slot) :
     (E.view t).h = (E.view s).h + 1 := by
@@ -448,6 +450,7 @@ theorem client_progress_of_lock_at_with {P : Params} {A : NodeAC P}
     {H : Time → Set (Fin P.n)} {sg : A.Msg → Fin P.n} {tr : RunTrace A}
     {ini : Fin P.n → A.State} {ownOrigin : Fin P.n → Nat → A.Blk → Prop}
     (hrun : Growing.LocalRunWith law labels proposer dg H sg tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = Λ.witnessedCreateAtt v (st.σ (st.σ C.root).Th))
     {y : Fin P.n} {k : Nat} {C : A.Blk} {signed : Option (FG.Att P.n)}
     (hy : y ∈ H (tr.time k)) (hc : tr.CallAt y k (.fg (.attest C signed)))
     {E : A.Blk} {h : Nat}
@@ -461,15 +464,13 @@ theorem client_progress_of_lock_at_with {P : Params} {A : NodeAC P}
   cases signed with
   | some a =>
     have hcl := (hrun.cutLaw y k _ hc hy).1
-    change (tr.state y k).record.witnessedCreateAtt y ((tr.state y k).fg.σ
-      ((tr.state y k).fg.σ C.root).Th) = some (a, _) at hcl
+    rw [hattest] at hcl
     rw [hTh] at hcl
     obtain ⟨-, -, hah, haT, -⟩ := FG.Record.witnessedCreateAtt_some hcl
     exact Or.inl ⟨a, rfl, hah.trans hEh, haT.trans hETh⟩
   | none =>
     have hcl := (hrun.cutLaw y k _ hc hy).1
-    change (tr.state y k).record.witnessedCreateAtt y ((tr.state y k).fg.σ
-      ((tr.state y k).fg.σ C.root).Th) = none at hcl
+    rw [hattest] at hcl
     rw [hTh] at hcl
     rcases FG.Record.witnessedCreateAtt_eq_none.1 hcl with ⟨h1, h2⟩ | hb
     · simp only [hEh, hETh] at h1 h2
@@ -578,6 +579,8 @@ theorem signed_atts_safe_at_fromWith {P : Params} {A : NodeAC P}
     {H : Time → Set (Fin P.n)} {sg : A.Msg → Fin P.n} {tr : RunTrace A}
     {ini : Fin P.n → A.State} {ownOrigin : Fin P.n → Nat → A.Blk → Prop}
     (h : Consensus.Goldilocks.Growing.LocalRunWith law labels proposer dg H sg tr ini ownOrigin)
+    {client : FG.ClientRule P.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     (hinput : ∀ v j src a, v ∈ H (tr.time j) →
       tr.CallAt v j (.fg (.attest src (some a))) →
       let σ := (tr.state v j).fg.σ ((tr.state v j).fg.σ src.root).Th
@@ -585,7 +588,7 @@ theorem signed_atts_safe_at_fromWith {P : Params} {A : NodeAC P}
     {v : Fin P.n} {k l : Nat} {d : Time} (hd : 0 ≤ d)
     (hkd : tr.time k ≤ d) (hld : tr.time l ≤ d) (hv : v ∈ H d)
     {a b : FG.Att P.n} (ha : tr.SignAt v k a) (hb : tr.SignAt v l b) :
-    ¬ FG.witnessedSlashable a b := by
+    ¬ client.slash a b := by
   have hr := h.upTo hd
   have inputs : ∀ w ∈ H d, ∀ j src a,
       (tr.upTo d).projFG.CallAt w j (.attest src (some a)) →
@@ -597,11 +600,11 @@ theorem signed_atts_safe_at_fromWith {P : Params} {A : NodeAC P}
     have hwj := h.antitone hjd hw
     simpa only [FGTrace.store, Compose.projFG_stateWith hr hw,
       RunTrace.upTo_state_of_le h.time_mono hjd] using hinput w j src a hwj hc
-  obtain ⟨ss, hin, hs⟩ := Store.signed_run_of_execWith (Compose.fg_execWith hr) inputs hv
+  obtain ⟨ss, hin, hs⟩ := Store.signed_run_of_execWith (Compose.fg_execWith hr) hattest inputs hv
     (max k l + 1)
   have ha' := (RunTrace.upTo_signAt tr).mpr ⟨hkd, ha⟩
   have hb' := (RunTrace.upTo_signAt tr).mpr ⟨hld, hb⟩
-  exact FG.client_safety P.fg v ss hin
+  exact client.safe v ss (fun σe h => (hin σe h).2)
     a (hs k (by omega) a ⟨_, Compose.projFG_callAt.mpr ha'.choose_spec⟩)
     b (hs l (by omega) b ⟨_, Compose.projFG_callAt.mpr hb'.choose_spec⟩)
 
@@ -626,6 +629,8 @@ theorem held_atts_safe_at_fromWith {P : Params} {A : NodeAC P}
     {H : Time → Set (Fin P.n)} {sg : A.Msg → Fin P.n} {tr : RunTrace A}
     {ini : Fin P.n → A.State} {ownOrigin : Fin P.n → Nat → A.Blk → Prop}
     (h : Consensus.Goldilocks.Growing.LocalRunWith law labels proposer dg H sg tr ini ownOrigin)
+    {client : FG.ClientRule P.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     (hinput : ∀ v j src a, v ∈ H (tr.time j) →
       tr.CallAt v j (.fg (.attest src (some a))) →
       let σ := (tr.state v j).fg.σ ((tr.state v j).fg.σ src.root).Th
@@ -635,12 +640,12 @@ theorem held_atts_safe_at_fromWith {P : Params} {A : NodeAC P}
     (ht : 0 ≤ t) (hxtime : ∀ k < i, tr.time k ≤ t) (hx : x ∈ H t) (hud : u ≤ d) (htd : t ≤ d)
     (a b : FG.Att P.n) (ha : ∃ Y ∈ (tr.state y m).fg.tree, a ∈ Y.fgPayload)
     (hb : ∃ Y ∈ (tr.state x i).fg.tree, b ∈ Y.fgPayload) (hav : a.val ∈ H d) :
-    ¬ FG.witnessedSlashable a b := fun hab => by
+    ¬ client.slash a b := fun hab => by
   obtain ⟨k, hk, hka⟩ := held_att_signed_at_fromWith h hu hytime hy ha (h.antitone hud hav)
   obtain ⟨l, hl, hlb⟩ := held_att_signed_at_fromWith h ht hxtime hx hb
     (hab.1 ▸ h.antitone htd hav)
   rw [← hab.1] at hlb
-  exact signed_atts_safe_at_fromWith h hinput (hu.trans hud)
+  exact signed_atts_safe_at_fromWith h hattest hinput (hu.trans hud)
     ((hytime k hk).trans hud) ((hxtime l hl).trans htd) hav hka hlb hab
 
 /-- An attestation on a block held at an observation honest at `t`, with a signer honest at `t`,
@@ -809,6 +814,7 @@ theorem reset_of_high_source_at_with {P : Params} {A : NodeAC P}
     {H : Time → Set (Fin P.n)} {sg : A.Msg → Fin P.n} {tr : RunTrace A}
     {ini : Fin P.n → A.State} {ownOrigin : Fin P.n → Nat → A.Blk → Prop}
     (hrun : Growing.LocalRunWith law labels proposer dg H sg tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = Λ.witnessedCreateAtt v (st.σ (st.σ C.root).Th))
     (hwf : ∀ y k att, y ∈ H (tr.time k) → tr.SignAt y k att → att.WellFormed)
     {g : Time}
     (hrows : ∀ y k att, y ∈ H (max (Healing.cutZ P g) (tr.time k)) →
@@ -845,13 +851,13 @@ theorem reset_of_high_source_at_with {P : Params} {A : NodeAC P}
     have hcl := (hrun.cutLaw y k _ hc hy).1
     apply reset_of_height_advance_at_with hrun hyz ⟨C, hc⟩ ?_
       (hrows y k att hyz ⟨C, hc⟩)
+    rw [hattest] at hcl
     rw [(Healing.Store.witnessedCreateAtt_eq hcl).1, he]
     exact hh
   | none =>
     have hcl := (hrun.cutLaw y k _ hc hy).1
     exfalso
-    change (tr.state y k).record.witnessedCreateAtt y ((tr.state y k).fg.σ
-      ((tr.state y k).fg.σ C.root).Th) = none at hcl
+    rw [hattest] at hcl
     have hc' := FG.Record.witnessedCreateAtt_eq_none.1 hcl
     rw [he] at hc'
     rcases hc' with hl | hb

@@ -30,7 +30,7 @@ variable {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
 reachable store, on a held `A ⪯ B` with `σ[A].h < σ[B].h`, a held `X` with `A ⪯ X ⪯ B` enters
 height `σ[A].h + 1` and is its own entry block (`σ[X].Th = X.root`). -/
 theorem FGStoreExecution.first_crossing_of_anc {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} (C : FGStoreExecution E acp₀ st)
+    {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} (C : FGStoreExecution E acp₀ st)
     (hstep : ∀ Y Z, Y ∈ st.tree → Z ∈ st.tree → Z.parent = some Y.root →
       E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root))
     {A B : NodeBlock P ACP}
@@ -78,7 +78,7 @@ theorem first_crossing_of_anc (hr : st.Reachable acp₀) {A B : NodeBlock P ACP}
 `B₀ ⪯ T` for every held `T` of root `σ[X].Th` (roots of held blocks are unique). This is the
 premise `hB₀` of `finalized_covers_of_window''`. -/
 theorem FGStoreExecution.entry_anc_of_self {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} (_C : FGStoreExecution E acp₀ st) (hcoh : Coherent st.tree)
+    {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} (_C : FGStoreExecution E acp₀ st) (hcoh : Coherent st.tree)
     {B₀ X : NodeBlock P ACP} (hX : X ∈ st.tree)
     (hXT : (st.σ X.root).Th = X.root) (hB : st.Anc B₀ X) :
     ∀ T ∈ st.tree, T.root = (st.σ X.root).Th → st.Anc B₀ T := by

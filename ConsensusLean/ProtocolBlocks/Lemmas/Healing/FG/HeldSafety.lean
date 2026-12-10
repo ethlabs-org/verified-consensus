@@ -32,7 +32,7 @@ variable {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
 /-- Conflicting held justifications select actual certificates whose compatibility and
 fault budgets cannot all hold. Consumers discharge only these selected tests. -/
 theorem FGStoreExecution.J_eq_or_budget_failure {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} {st₁ st₂ : Store P ACP}
+    {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} {st₁ st₂ : Store P ACP}
     (C₁ : FGStoreExecution E acp₀ st₁) (C₂ : FGStoreExecution E acp₀ st₂)
     (hg₁ : P.genesisBlock acp₀ ∈ st₁.tree) (hg₂ : P.genesisBlock acp₀ ∈ st₂.tree)
     (F : Finset (Fin P.n))
@@ -63,7 +63,7 @@ theorem FGStoreExecution.J_eq_or_budget_failure {ι : Type} {K : QuorumFamily ι
 /-- A finalized block off a higher held chain selects actual incompatible or over-budget
 certificates, rather than imposing a budget on every prefix of either chain. -/
 theorem FGStoreExecution.finalized_anc_or_budget_failure {ι : Type}
-    {K : QuorumFamily ι P.n} {E : FGExecution P.fg K} {st₁ st₂ : Store P ACP}
+    {K : QuorumFamily ι P.n} {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} {st₁ st₂ : Store P ACP}
     (C₁ : FGStoreExecution E acp₀ st₁) (C₂ : FGStoreExecution E acp₀ st₂)
     (hg₁ : P.genesisBlock acp₀ ∈ st₁.tree) (hg₂ : P.genesisBlock acp₀ ∈ st₂.tree)
     {U : Set (NodeBlock P ACP)} (hU : Coherent U)

@@ -57,6 +57,7 @@ theorem cutPost_of_cutStep {self : Fin P.n} {t : Time} {st st' : NodeState A} {c
         simp only [e]
       | some a =>
         obtain ⟨e, hfg, hac⟩ := h
+        change st.fg.witnessedAttest st.record self C = some _ at e
         simp only at hfg hac
         subst hfg hac
         simp only [e, Option.map_some, Option.getD_some]

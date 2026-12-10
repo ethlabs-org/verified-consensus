@@ -193,7 +193,7 @@ theorem canonEvent_attObj (io : VoteAuth sp.n binding) (hs : List (Header Info �
 /-! ## The slashing rule and the own-object guard -/
 
 /-- **G1.5 (a).** `conflicts` holds of two objects exactly when they are the canonical objects
-of two `witnessedSlashable` attestations. -/
+of two `slashable` attestations. -/
 theorem conflicts_iff : ConflictsIff := by
   rw [conflictsIff_iff]
   intro B n o o'
@@ -218,11 +218,38 @@ theorem conflicts_iff : ConflictsIff := by
   · rintro ⟨a, b, rfl, rfl, hab⟩
     simp [conflicts, attObj, decodeAtt_encodeAtt, hab]
 
+
+/-- **G1.5 (a).** `conflicts` holds of two objects exactly when they are the canonical objects
+of two `witnessedSlashable` attestations. -/
+theorem witnessedConflicts_iff : WitnessedConflictsIff := by
+  rw [witnessedConflictsIff_iff]
+  intro B n o o'
+  constructor
+  · intro hc
+    unfold witnessedConflicts at hc
+    split at hc
+    · rename_i k w k' w'
+      split at hc
+      · rename_i a b ha hb
+        simp only [decide_eq_true_eq] at hc
+        obtain ⟨hk, hk', hab⟩ := hc
+        refine ⟨a, b, ?_, ?_, hab⟩
+        · subst hk
+          simp only [attObj]
+          rw [decodeAtt_eq_some ha]
+        · subst hk'
+          simp only [attObj]
+          rw [decodeAtt_eq_some hb]
+      · exact absurd hc Bool.false_ne_true
+    · exact absurd hc Bool.false_ne_true
+  · rintro ⟨a, b, rfl, rfl, hab⟩
+    simp [witnessedConflicts, attObj, decodeAtt_encodeAtt, hab]
+
 /-- `conflicts` is false unless both objects are attestation data signed in the poll role:
 here the first is not. -/
 private theorem conflicts_eq_false_of_not_att {n : Nat} (o o' : Wire n binding)
-    (h : ∀ k w, o ≠ .mk (.signed k .poll) (.data (.att w)) []) : conflicts o o' = false := by
-  unfold conflicts
+    (h : ∀ k w, o ≠ .mk (.signed k .poll) (.data (.att w)) []) : witnessedConflicts o o' = false := by
+  unfold witnessedConflicts
   split
   · exact absurd rfl (h _ _)
   · rfl
@@ -230,8 +257,8 @@ private theorem conflicts_eq_false_of_not_att {n : Nat} (o o' : Wire n binding)
 /-- `conflicts` is false unless both objects are attestation data signed in the poll role:
 here the second is not. -/
 private theorem conflicts_eq_false_of_not_att' {n : Nat} (o o' : Wire n binding)
-    (h : ∀ k w, o' ≠ .mk (.signed k .poll) (.data (.att w)) []) : conflicts o o' = false := by
-  unfold conflicts
+    (h : ∀ k w, o' ≠ .mk (.signed k .poll) (.data (.att w)) []) : witnessedConflicts o o' = false := by
+  unfold witnessedConflicts
   split
   · exact absurd rfl (h _ _)
   · rfl
@@ -245,13 +272,13 @@ theorem protects_of_not_att {V : Type} [Fintype V] {E : Env V} (S : Setup)
     Model.protects (Model.protoOf (compiled (goldilocks S)) E) k seen c = true := by
   unfold Model.protects
   split
-  · have hc : ∀ o, conflicts c o = false := fun o => conflicts_eq_false_of_not_att c o h
+  · have hc : ∀ o, witnessedConflicts c o = false := fun o => conflicts_eq_false_of_not_att c o h
     simp only [Bool.and_eq_true, Bool.not_eq_true']
     refine ⟨hc c, ?_⟩
     simp only [List.all_eq_true]
     intro o _
-    have hc' : conflicts o c = false := conflicts_eq_false_of_not_att' o c h
-    change (_ != _ || !(conflicts c o || conflicts o c)) = true
+    have hc' : witnessedConflicts o c = false := conflicts_eq_false_of_not_att' o c h
+    change (_ != _ || !(witnessedConflicts c o || witnessedConflicts o c)) = true
     simp [hc o, hc']
   · rfl
 

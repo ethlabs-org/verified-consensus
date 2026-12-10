@@ -16,7 +16,7 @@ open Consensus.Goldilocks
 /-- Equal endpoint heights preserve the entry along an actual parent-step trajectory. -/
 theorem FGStoreExecution.entry_eq_of_anc {P : Goldilocks.Params} {ACP : Type}
     {acp₀ : ACP} {st : Store P ACP} {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} (C : FGStoreExecution E acp₀ st)
+    {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} (C : FGStoreExecution E acp₀ st)
     (hstep : ∀ Y Z, Y ∈ st.tree → Z ∈ st.tree → Z.parent = some Y.root →
       E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root))
     {A W : NodeBlock P ACP} (h : st.Anc A W) :
@@ -34,7 +34,7 @@ theorem FGStoreExecution.entry_eq_of_anc {P : Goldilocks.Params} {ACP : Type}
 /-- Same-height self-entries below one carrier agree for any concrete quorum execution. -/
 theorem FGStoreExecution.self_entries_eq {P : Goldilocks.Params} {ACP : Type}
     {acp₀ : ACP} {st : Store P ACP} {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} (C : FGStoreExecution E acp₀ st)
+    {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} (C : FGStoreExecution E acp₀ st)
     (hcoh : Coherent st.tree)
     (hstep : ∀ Y Z, Y ∈ st.tree → Z ∈ st.tree → Z.parent = some Y.root →
       E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root))
@@ -62,13 +62,13 @@ theorem self_entries_eq {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st 
 /-- One accepted block: its justification is the parent's, or the parent's entry at the parent's
 height; its pending pairs are the parent's or the parent's `(h, T_h)`. -/
 private theorem step_pending {n : Nat} (Q : Finset (Fin n) → Prop) [DecidablePred Q]
-    (δt : Nat) {σ σ' : FG.ChainState n} {B : FG.FGBlock n}
+    (δt : Nat) {σ σ' : FG.ChainState n} {B : FG.FGBlock n} {rule : Goldilocks.FG.CountingRule n}
     (h : σ' = FG.QuorumStep.heightEvents Q δt
-      { B.atts.foldl FG.ChainState.witnessedProcessAtt { σ with s := B.slot } with L := B.root }) :
+      { B.atts.foldl rule.process { σ with s := B.slot } with L := B.root }) :
     ((σ'.J = σ.J ∧ σ'.hj = σ.hj) ∨ (σ'.J = σ.Th ∧ σ'.hj = σ.h)) ∧
       ∀ p ∈ σ'.pending, p ∈ σ.pending ∨ p = (σ.h, σ.Th) := by
   rw [h]
-  obtain ⟨f, pr, t, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq { σ with s := B.slot } B.atts
+  obtain ⟨f, pr, t, he⟩ := rule.foldl_eq { σ with s := B.slot } B.atts
   rw [he]
   dsimp only
   obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := FG.QuorumStep.heightEvents_cases Q δt
@@ -90,7 +90,7 @@ private theorem step_pending {n : Nat} (Q : Finset (Fin n) → Prop) [DecidableP
 quorum-family execution with parent-step consistency and current-entry witnesses. -/
 theorem FGStoreExecution.chain_pairs_entry {P : Goldilocks.Params} {ACP : Type}
     {acp₀ : ACP} {st : Store P ACP} {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} (C : FGStoreExecution E acp₀ st)
+    {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} (C : FGStoreExecution E acp₀ st)
     (hgen : st.σ P.genesisRoot = FG.ChainState.init P.fg)
     (hstep : ∀ Y Z, Y ∈ st.tree → Z ∈ st.tree → Z.parent = some Y.root →
       E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root))
@@ -112,7 +112,7 @@ theorem FGStoreExecution.chain_pairs_entry {P : Goldilocks.Params} {ACP : Type}
     have ht := (E.step_sound _ _ _ (hstep _ _ hYW.1 hYW.2.1 hYW.2.2)).2.2
     rw [C.view_stateAt, C.view_stateAt, C.block_view] at ht
     obtain ⟨A, hA, hAr, hAY, hAh, hAT⟩ := hentry _ hYW.1
-    obtain ⟨hJ, hpend⟩ := @step_pending P.n _ (Classical.decPred _) _ _ _ _ ht
+    obtain ⟨hJ, hpend⟩ := @step_pending P.n _ (Classical.decPred _) _ _ _ _ _ ht
     refine ⟨fun h1 => ?_, fun p hp => ?_⟩
     · rcases hJ with ⟨hJ, hj⟩ | ⟨hJ, hj⟩
       · obtain ⟨Z, hZ, hZY, hZr, hZh, hZT⟩ := ih.1 (by rw [← hj]; exact h1)

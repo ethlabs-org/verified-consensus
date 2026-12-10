@@ -1560,7 +1560,7 @@ theorem engine_signings_nonFraming {v : V} {i p j q : Nat}
     (ha : EngineSignsAt S epochOf rho hn v i p a) (hb : EngineSignsAt S epochOf rho hn v j q b) :
     ¬ FG.slashable a b := by
   obtain ⟨inputs, hi, _, hs⟩ := engine_event_signing_history S epochOf rho hn v (max i j + 1)
-  exact FG.client_safety _ _ inputs hi a (hs i p a (by omega) ha)
+  exact FG.targeted_client_safety _ inputs (fun σe h => (hi σe h).2) a (hs i p a (by omega) ha)
     b (hs j q b (by omega) hb)
 
 /-- Every actual durable client record has a valid unchanged-client input history,

@@ -44,13 +44,13 @@ open Goldilocks.Healing (h_le_of_store_anc Th_eq_of_anc stateTransition_bits)
 
 /-- An actual selected step at unchanged height preserves its justification. -/
 private theorem selected_step_J_of_h {gp : FG.FGParams} {ι : Type}
-    {K : QuorumFamily ι gp.n} (E : FGExecution gp K) {s t : E.State} {B : E.Block}
+    {K : QuorumFamily ι gp.n} {rule : Goldilocks.FG.CountingRule gp.n} (E : FGExecution gp K rule) {s t : E.State} {B : E.Block}
     (ht : E.step s B = some t) (hh : (E.view t).h = (E.view s).h) :
     (E.view t).J = (E.view s).J ∧ (E.view t).hj = (E.view s).hj := by
   classical
   have he := (E.step_sound _ _ _ ht).2.2
   rw [he] at hh ⊢
-  obtain ⟨f, p, q, hf⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq
+  obtain ⟨f, p, q, hf⟩ := rule.foldl_eq
     { E.view s with s := (E.block B).slot } (E.block B).atts
   rw [hf] at hh ⊢
   dsimp only at hh ⊢
@@ -67,7 +67,7 @@ private theorem selected_step_J_of_h {gp : FG.FGParams} {ι : Type}
 /-- Equal endpoint heights preserve justification along an actual selected trajectory. -/
 theorem FGStoreExecution.J_hj_eq_of_anc {P : Goldilocks.Params} {ACP : Type}
     {acp₀ : ACP} {st : Store P ACP} {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} (C : FGStoreExecution E acp₀ st)
+    {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} (C : FGStoreExecution E acp₀ st)
     (hstep : ∀ Y Z, Y ∈ st.tree → Z ∈ st.tree → Z.parent = some Y.root →
       E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root))
     {A W : NodeBlock P ACP} (h : st.Anc A W)
@@ -87,7 +87,7 @@ theorem FGStoreExecution.J_hj_eq_of_anc {P : Goldilocks.Params} {ACP : Type}
 /-- Primitive held-entry geometry supplies the complete selected entry witness. -/
 theorem FGStoreExecution.entry_J_hj {P : Goldilocks.Params} {ACP : Type}
     {acp₀ : ACP} {st : Store P ACP} {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} (C : FGStoreExecution E acp₀ st)
+    {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} (C : FGStoreExecution E acp₀ st)
     (hstep : ∀ Y Z, Y ∈ st.tree → Z ∈ st.tree → Z.parent = some Y.root →
       E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root))
     (hentry : ∀ W ∈ st.tree, ∃ T ∈ st.tree,

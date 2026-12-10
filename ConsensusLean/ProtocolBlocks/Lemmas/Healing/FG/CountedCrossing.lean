@@ -14,12 +14,12 @@ open Consensus.Goldilocks
 Finality tests use the pending pair's height; target and guarded progress tests
 use the pre-event height. The accepted configuration is retained in every case. -/
 def SelectedCountedQuorum {ι : Type} {gp : FG.FGParams} {K : QuorumFamily ι gp.n}
-    (E : FGExecution gp K) (c : List E.Block) (cfg : ι) (j root : Nat)
+    {rule : Goldilocks.FG.CountingRule gp.n} (E : FGExecution gp K rule) (c : List E.Block) (cfg : ι) (j root : Nat)
     (Q : Finset (Fin gp.n)) : Prop :=
   letI := Classical.propDecidable
   ∃ pre B suf s t, c = pre ++ B :: suf ∧ E.replay pre = some s ∧
     E.step s B = some t ∧ E.index s = cfg ∧
-    let σ := { (E.block B).atts.foldl FG.ChainState.witnessedProcessAtt
+    let σ := { (E.block B).atts.foldl rule.process
       { E.view s with s := (E.block B).slot } with L := (E.block B).root }
     ((j, root) ∈ σ.pending ∧ Q = σ.fin j ∧ (K.model cfg).Q Q ∧
       (FG.QuorumStep.heightEvents (K.model cfg).Q gp.δt σ).hF = j ∧
@@ -33,20 +33,20 @@ def SelectedCountedQuorum {ι : Type} {gp : FG.FGParams} {K : QuorumFamily ι gp
             (FG.QuorumStep.finalizePrune (K.model cfg).Q σ))))
 
 theorem selectedCountedQuorum_iff {ι : Type} {gp : FG.FGParams}
-    {K : QuorumFamily ι gp.n} (E : FGExecution gp K) (c : List E.Block)
+    {K : QuorumFamily ι gp.n} {rule : Goldilocks.FG.CountingRule gp.n} (E : FGExecution gp K rule) (c : List E.Block)
     (cfg : ι) (j root : Nat) (Q : Finset (Fin gp.n)) :
     SelectedCountedQuorum E c cfg j root Q ↔ FGExecution.CountedAtHeight E c cfg j root Q := by
   exact (E.countedAtHeight_iff _ _ _ _ _).symm
 
 private theorem selected_of_countedAtHeight {ι : Type} {gp : FG.FGParams}
-    {K : QuorumFamily ι gp.n} {E : FGExecution gp K} {c : List E.Block}
+    {K : QuorumFamily ι gp.n} {rule : Goldilocks.FG.CountingRule gp.n} {E : FGExecution gp K rule} {c : List E.Block}
     {cfg : ι} {j root : Nat} {Q : Finset (Fin gp.n)}
     (h : FGExecution.CountedAtHeight E c cfg j root Q) :
     SelectedCountedQuorum E c cfg j root Q := by
   exact (E.countedAtHeight_iff _ _ _ _ _).1 h
 
 theorem SelectedCountedQuorum.forget {ι : Type} {gp : FG.FGParams}
-    {K : QuorumFamily ι gp.n} {E : FGExecution gp K} {c : List E.Block}
+    {K : QuorumFamily ι gp.n} {rule : Goldilocks.FG.CountingRule gp.n} {E : FGExecution gp K rule} {c : List E.Block}
     {cfg : ι} {j root : Nat} {Q : Finset (Fin gp.n)}
     (h : SelectedCountedQuorum E c cfg j root Q) : E.CountedQuorum c cfg Q := by
   exact FGExecution.CountedAtHeight.forget E ((E.countedAtHeight_iff _ _ _ _ _).2 h)
@@ -54,7 +54,7 @@ theorem SelectedCountedQuorum.forget {ι : Type} {gp : FG.FGParams}
 /-- Finality and crossing select accepted tests at the same semantic height.
 The finality test may occur at a strictly later pre-event height. -/
 theorem finalization_meets_counted_crossing {ι : Type} {gp : FG.FGParams}
-    {K : QuorumFamily ι gp.n} (E : FGExecution gp K)
+    {K : QuorumFamily ι gp.n} {rule : Goldilocks.FG.CountingRule gp.n} (E : FGExecution gp K rule)
     {c₁ c₂ : List E.Block} {s₁ s₂ : E.State}
     (h₁ : E.replay c₁ = some s₁) (h₂ : E.replay c₂ = some s₂)
     (hF : 1 ≤ (E.view s₁).hF) (hlt : (E.view s₁).hF < (E.view s₂).h)
@@ -78,24 +78,24 @@ theorem finalization_meets_counted_crossing {ι : Type} {gp : FG.FGParams}
 /-- A target quorum at its actual accepted counting step. Its configuration,
 signer set, root and height remain visible to selected-quorum consumers. -/
 def SelectedJustificationQuorum {ι : Type} {gp : FG.FGParams} {K : QuorumFamily ι gp.n}
-    (E : FGExecution gp K) (c : List E.Block) (cfg : ι) (Q : Finset (Fin gp.n))
+    {rule : Goldilocks.FG.CountingRule gp.n} (E : FGExecution gp K rule) (c : List E.Block) (cfg : ι) (Q : Finset (Fin gp.n))
     (root j : Nat) : Prop :=
   ∃ pre B suf s t, c = pre ++ B :: suf ∧ E.replay pre = some s ∧ E.step s B = some t ∧
     E.index s = cfg ∧ (E.view s).h = j ∧ (E.view s).Th = root ∧ (E.view t).hj = j ∧
-    (K.model cfg).Q Q ∧ Q = ((E.block B).atts.foldl FG.ChainState.witnessedProcessAtt
+    (K.model cfg).Q Q ∧ Q = ((E.block B).atts.foldl rule.process
       { E.view s with s := (E.block B).slot }).target
 
 theorem selectedJustificationQuorum_iff {ι : Type} {gp : FG.FGParams}
-    {K : QuorumFamily ι gp.n} (E : FGExecution gp K) (c : List E.Block)
+    {K : QuorumFamily ι gp.n} {rule : Goldilocks.FG.CountingRule gp.n} (E : FGExecution gp K rule) (c : List E.Block)
     (cfg : ι) (Q : Finset (Fin gp.n)) (root j : Nat) :
     SelectedJustificationQuorum E c cfg Q root j ↔
       ∃ pre B suf s t, c = pre ++ B :: suf ∧ E.replay pre = some s ∧ E.step s B = some t ∧
         E.index s = cfg ∧ (E.view s).h = j ∧ (E.view s).Th = root ∧ (E.view t).hj = j ∧
-        (K.model cfg).Q Q ∧ Q = ((E.block B).atts.foldl FG.ChainState.witnessedProcessAtt
+        (K.model cfg).Q Q ∧ Q = ((E.block B).atts.foldl rule.process
           { E.view s with s := (E.block B).slot }).target := by rfl
 
 theorem SelectedJustificationQuorum.counted {ι : Type} {gp : FG.FGParams}
-    {K : QuorumFamily ι gp.n} {E : FGExecution gp K} {c : List E.Block}
+    {K : QuorumFamily ι gp.n} {rule : Goldilocks.FG.CountingRule gp.n} {E : FGExecution gp K rule} {c : List E.Block}
     {cfg : ι} {Q : Finset (Fin gp.n)} {root j : Nat}
     (h : SelectedJustificationQuorum E c cfg Q root j) :
     SelectedCountedQuorum E c cfg j root Q := by
@@ -104,7 +104,7 @@ theorem SelectedJustificationQuorum.counted {ι : Type} {gp : FG.FGParams}
     (selectedJustificationQuorum_iff _ _ _ _ _ _).1 h
   apply (selectedCountedQuorum_iff _ _ _ _ _ _).2
   apply (E.countedAtHeight_iff _ _ _ _ _).2
-  obtain ⟨f, p, target, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq
+  obtain ⟨f, p, target, he⟩ := rule.foldl_eq
     { E.view s with s := (E.block B).slot } (E.block B).atts
   refine ⟨pre, B, suf, s, t, hc, hs, ht, hi, Or.inr ⟨?_, ?_, Or.inl ⟨hset, hQ, ?_⟩⟩⟩
   · rw [he]
@@ -129,7 +129,7 @@ variable {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
 /-- Off-chain held finality selects two accepted certificates at the finalized
 height, retaining held witnessedSlashable rows for every intersecting signer. -/
 theorem FGStoreExecution.finalized_counted_crossing {ι : Type}
-    {K : QuorumFamily ι P.n} {E : FGExecution P.fg K} {st₁ st₂ : Store P ACP}
+    {K : QuorumFamily ι P.n} {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} {st₁ st₂ : Store P ACP}
     (C₁ : FGStoreExecution E acp₀ st₁) (C₂ : FGStoreExecution E acp₀ st₂)
     (hg₁ : P.genesisBlock acp₀ ∈ st₁.tree) (hg₂ : P.genesisBlock acp₀ ∈ st₂.tree)
     {X F W : NodeBlock P ACP} (hX : X ∈ st₁.tree)
@@ -185,7 +185,7 @@ theorem FGStoreExecution.finalized_counted_crossing {ι : Type}
 /-- Conflicting held justifications select accepted target certificates at the
 same justified height, with E2 witnesses on the two held ancestor chains. -/
 theorem FGStoreExecution.justified_counted_crossing {ι : Type}
-    {K : QuorumFamily ι P.n} {E : FGExecution P.fg K} {st₁ st₂ : Store P ACP}
+    {K : QuorumFamily ι P.n} {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} {st₁ st₂ : Store P ACP}
     (C₁ : FGStoreExecution E acp₀ st₁) (C₂ : FGStoreExecution E acp₀ st₂)
     (hg₁ : P.genesisBlock acp₀ ∈ st₁.tree) (hg₂ : P.genesisBlock acp₀ ∈ st₂.tree)
     {B B' : NodeBlock P ACP} (hB : B ∈ st₁.tree) (hB' : B' ∈ st₂.tree)

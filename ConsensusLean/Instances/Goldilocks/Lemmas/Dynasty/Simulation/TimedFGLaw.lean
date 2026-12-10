@@ -100,13 +100,13 @@ theorem fgLaws_attest (encode : A.Payload → Nat) (self : Fin P.n) (t : Time)
     refine ⟨?_, trivial⟩
     rw [fgLabelLaw_fg, cutPost_attest_none]
     change _ = _ ∧ _
-    exact ⟨rfl, by simp only [he]; trivial⟩
+    exact ⟨rfl, by simp only [OnBlockLaw.dynasty_attest, he]; trivial⟩
   · rename_i a record he
     refine ⟨?_, trivial⟩
     rw [fgLabelLaw_fg, cutPost_attest_some]
     change _ = _ ∧ _
     refine ⟨rfl, ?_⟩
-    simp only [he, Option.map_some, Option.getD_some]
+    simp only [OnBlockLaw.dynasty_attest, he, Option.map_some, Option.getD_some]
     exact ⟨trivial, trivial⟩
 
 theorem fgLaws_getElem (encode : A.Payload → Nat) (self : Fin P.n) (t : Time)

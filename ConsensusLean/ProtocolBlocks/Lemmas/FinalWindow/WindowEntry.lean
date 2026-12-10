@@ -96,7 +96,7 @@ open Goldilocks.Store
 variable {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
 
 private theorem concrete_genesis {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} (C : FGStoreExecution E acp₀ st)
+    {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} (C : FGStoreExecution E acp₀ st)
     (hg : P.genesisBlock acp₀ ∈ st.tree) :
     C.stateAt P.genesisRoot = E.initial := by
   have hr := C.replay _ hg
@@ -117,7 +117,7 @@ private theorem concrete_genesis {ι : Type} {K : QuorumFamily ι P.n}
   exact (Option.some.inj hr).symm
 
 private theorem concrete_entry {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} (C : FGStoreExecution E acp₀ st)
+    {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} (C : FGStoreExecution E acp₀ st)
     (hg : P.genesisBlock acp₀ ∈ st.tree)
     (hstep : ∀ Y Z, Y ∈ st.tree → Z ∈ st.tree → Z.parent = some Y.root →
       E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root))
@@ -143,7 +143,7 @@ private theorem concrete_entry {ι : Type} {K : QuorumFamily ι P.n}
     · exact ⟨_, hp.2.1, hT.symm, .refl, rfl, hT⟩
 
 private theorem concrete_step {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} (C : FGStoreExecution E acp₀ st)
+    {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} (C : FGStoreExecution E acp₀ st)
     {Y Z : NodeBlock P ACP} (hY : Y ∈ st.tree)
     (ht : E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root)) :
     (st.σ Y.root).hF ≤ (st.σ Z.root).hF ∧
@@ -162,7 +162,7 @@ private theorem concrete_step {ι : Type} {K : QuorumFamily ι P.n}
   · exact ⟨hF, fun _ => hj⟩
 
 private theorem concrete_plateau {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} (C : FGStoreExecution E acp₀ st)
+    {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} (C : FGStoreExecution E acp₀ st)
     (hstep : ∀ Y Z, Y ∈ st.tree → Z ∈ st.tree → Z.parent = some Y.root →
       E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root))
     {A B : NodeBlock P ACP} (hAB : st.Anc A B)
@@ -177,7 +177,7 @@ private theorem concrete_plateau {ι : Type} {K : QuorumFamily ι P.n}
       (by omega)).trans (ih (by omega))
 
 private theorem concrete_crossing {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} (C : FGStoreExecution E acp₀ st)
+    {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} (C : FGStoreExecution E acp₀ st)
     (hstep : ∀ Y Z, Y ∈ st.tree → Z ∈ st.tree → Z.parent = some Y.root →
       E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root))
     {A B : NodeBlock P ACP} (hAB : st.Anc A B)
@@ -198,7 +198,7 @@ private theorem concrete_crossing {ι : Type} {K : QuorumFamily ι P.n}
       · exact ⟨Y, hp.1, Z, hp.2.1, hp.2.2, hAY, .refl, by omega, by omega⟩
 
 private theorem concrete_final_entry {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} (C : FGStoreExecution E acp₀ st)
+    {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} (C : FGStoreExecution E acp₀ st)
     (hg : P.genesisBlock acp₀ ∈ st.tree)
     (hstep : ∀ Y Z, Y ∈ st.tree → Z ∈ st.tree → Z.parent = some Y.root →
       E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root))
@@ -215,10 +215,10 @@ private theorem concrete_final_entry {ι : Type} {K : QuorumFamily ι P.n}
   | @tail Y Z hGY hp ih =>
     have he := (E.step_sound _ _ _ (hstep _ _ hp.1 hp.2.1 hp.2.2)).2.2
     rw [C.view_stateAt, C.view_stateAt, C.block_view] at he
-    obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq
+    obtain ⟨f, p, t, hf⟩ := rule.foldl_eq
       { st.σ Y.root with s := Z.slot } Z.fgPayload
     change st.σ Z.root = @FG.QuorumStep.heightEvents P.n _ (Classical.decPred _) P.fg.δt
-      { Z.fgPayload.foldl FG.ChainState.witnessedProcessAtt { st.σ Y.root with s := Z.slot }
+      { Z.fgPayload.foldl rule.process { st.σ Y.root with s := Z.slot }
         with L := Z.root } at he
     rw [hf] at he
     have hfin := (@FG.QuorumStep.step_fin P.n (K.model (E.index (C.stateAt Y.root))).Q
@@ -234,7 +234,7 @@ private theorem concrete_final_entry {ι : Type} {K : QuorumFamily ι P.n}
       exact Or.inl ⟨F, hF, hr, hFY.tail hp, hh, ht⟩
 
 private theorem concrete_justify {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} (C : FGStoreExecution E acp₀ st)
+    {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} (C : FGStoreExecution E acp₀ st)
     {Y Z : NodeBlock P ACP}
     (ht : E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root))
     (hh : (st.σ Z.root).h = (st.σ Y.root).h + 1)
@@ -251,10 +251,10 @@ private theorem concrete_justify {ι : Type} {K : QuorumFamily ι P.n}
   · refine ⟨hj, fun hb => ?_⟩
     have he := (E.step_sound _ _ _ ht).2.2
     rw [C.view_stateAt, C.view_stateAt, C.block_view] at he
-    obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq
+    obtain ⟨f, p, t, hf⟩ := rule.foldl_eq
       { st.σ Y.root with s := Z.slot } Z.fgPayload
     change st.σ Z.root = @FG.QuorumStep.heightEvents P.n _ (Classical.decPred _) P.fg.δt
-      { Z.fgPayload.foldl FG.ChainState.witnessedProcessAtt { st.σ Y.root with s := Z.slot }
+      { Z.fgPayload.foldl rule.process { st.σ Y.root with s := Z.slot }
         with L := Z.root } at he
     rw [hf] at he
     rw [he]
@@ -265,7 +265,7 @@ private theorem concrete_justify {ι : Type} {K : QuorumFamily ι P.n}
 /-- Actual selected-quorum window crossings finalize a block covering the entry.
 Only held genesis, coherent roots and the actual parent-step trajectory are required. -/
 theorem FGStoreExecution.finalized_covers_of_window'' {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} (C : FGStoreExecution E acp₀ st)
+    {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} (C : FGStoreExecution E acp₀ st)
     (hstep : ∀ Y Z, Y ∈ st.tree → Z ∈ st.tree → Z.parent = some Y.root →
       E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root))
     (hcoh : Coherent st.tree) (hg : P.genesisBlock acp₀ ∈ st.tree)

@@ -199,11 +199,11 @@ private theorem not_witnessedSlashable_of_tracks {Λ : Record} {atts : List (Att
 /-- A client run keeps the invariant over the attestations it sends. -/
 private theorem tracks_run (v : Fin n) : ∀ (ins : List (ChainState n)) (Λ : Record)
     (L : List (Att n)), Tracks Λ L → (∀ σe ∈ ins, σe.hj < σe.h ∧ ∀ p ∈ σe.pending, p.1 < σe.h) →
-    Tracks (run v Λ ins).1 ((run v Λ ins).2 ++ L)
+    Tracks (witnessedRun v Λ ins).1 ((witnessedRun v Λ ins).2 ++ L)
   | [], _, _, hΛ, _ => hΛ
   | σe :: rest, Λ, L, hΛ, hin => by
     have hrest := fun σ (h : σ ∈ rest) => hin σ (List.mem_cons_of_mem _ h)
-    unfold run
+    unfold witnessedRun
     split
     · exact tracks_run v rest Λ L hΛ hrest
     · rename_i a Λ' hc
@@ -223,12 +223,20 @@ theorem aggregation (gp : FGParams) : Aggregation gp := by
   refine ⟨a, Λ.recordAtt a, by simp [Record.witnessedCreateAtt, hhp, a], ?_⟩
   simp [a, Att.content, Record.finalityPair, hb]
 
-/-- **G0.5.** -/
-theorem client_safety (gp : FGParams) : ClientSafety gp := by
-  intro v ins hin a ha b hb
-  have := Record.tracks_run v ins Record.empty [] Record.tracks_empty (fun σe h => (hin σe h).2)
+/-- The witnessed client sends no `witnessedSlashable` pair from the empty record, over entry
+states whose justification and pending pairs are below their height. -/
+theorem witnessed_client_safety {n : Nat} (v : Fin n) (ins : List (ChainState n))
+    (hin : ∀ σe ∈ ins, σe.hj < σe.h ∧ ∀ p ∈ σe.pending, p.1 < σe.h) :
+    ∀ a ∈ (Record.witnessedRun v Record.empty ins).2,
+      ∀ b ∈ (Record.witnessedRun v Record.empty ins).2, ¬ witnessedSlashable a b := by
+  intro a ha b hb
+  have := Record.tracks_run v ins Record.empty [] Record.tracks_empty hin
   rw [List.append_nil] at this
   exact Record.not_witnessedSlashable_of_tracks this ha hb
+
+/-- **G0.5.** -/
+theorem client_safety (gp : FGParams) : ClientSafety gp :=
+  fun v ins hin => witnessed_client_safety v ins fun σe h => (hin σe h).2
 
 end Consensus.Goldilocks.FG
 

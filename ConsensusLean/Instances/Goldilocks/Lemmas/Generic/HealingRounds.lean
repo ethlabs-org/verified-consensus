@@ -49,7 +49,7 @@ one height. The report-delivery spacing `t_{s+1} + 2Δ + ΔF ≤ t_{s+δt}` give
 namespace Consensus.Goldilocks.Generic
 
 private theorem selected_step_bits {gp : FG.FGParams} {ι : Type} {K : QuorumFamily ι gp.n}
-    (E : FGExecution gp K) {c : List E.Block} {s t : E.State} {B : E.Block}
+    {rule : Goldilocks.FG.CountingRule gp.n} (E : FGExecution gp K rule) {c : List E.Block} {s t : E.State} {B : E.Block}
     (hr : E.replay c = some s) (ht : E.step s B = some t) :
     ((E.view t).h = (E.view s).h ∧ ∀ v ∈ (E.view t).prog ∪ (E.view t).target,
       v ∈ (E.view s).prog ∪ (E.view s).target ∨
@@ -59,12 +59,12 @@ private theorem selected_step_bits {gp : FG.FGParams} {ι : Type} {K : QuorumFam
         v ∈ (E.view s).prog ∪ (E.view s).target ∨
           ∃ a ∈ (E.block B).atts, a.val = v ∧ a.h = (E.view s).h) := by
   classical
-  have hbits := Healing.foldl_witnessedProcessAtt_bits
+  have hbits := rule.foldl_bits
     { E.view s with s := (E.block B).slot } (E.block B).atts
-  have hsub := FG.ChainState.foldl_witnessedProcessAtt_target_subset
+  have hsub := rule.foldl_target_subset
     { E.view s with s := (E.block B).slot } (E.block B).atts (E.invariant hr).target_subset
   rw [(E.step_sound _ _ _ ht).2.2]
-  obtain ⟨f, p, q, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq
+  obtain ⟨f, p, q, he⟩ := rule.foldl_eq
     { E.view s with s := (E.block B).slot } (E.block B).atts
   rw [he] at hbits hsub ⊢
   dsimp only at hbits hsub ⊢
@@ -85,7 +85,7 @@ private theorem selected_step_bits {gp : FG.FGParams} {ι : Type} {K : QuorumFam
 replay, provided each actual pre-step quorum has an honest signer. The full
 execution state and its configuration are retained throughout induction. -/
 theorem honest_row_below_replay_with {P : Params} {ι : Type} {K : QuorumFamily ι P.n}
-    (E : FGExecution P.fg K) (V : Set (Fin P.n))
+    {rule : Goldilocks.FG.CountingRule P.fg.n} (E : FGExecution P.fg K rule) (V : Set (Fin P.n))
     {c : List E.Block} {s : E.State} (hr : E.replay c = some s)
     (hhonest : ∀ d B s, d ++ [B] <+: c → E.replay d = some s →
       ∀ Q, (K.model (E.index s)).Q Q → ∃ v ∈ Q, v ∈ V)
@@ -136,26 +136,26 @@ theorem honest_row_below_replay_with {P : Params} {ι : Type} {K : QuorumFamily 
 /-- Crossing above a replayed entry height retains an honest row naming that entry's root.
 Only quorums tested before actual accepted steps need an honest signer. -/
 theorem honest_row_of_left_replay_with {P : Params} {ι : Type} {K : QuorumFamily ι P.n}
-    (E : FGExecution P.fg K) (V : Set (Fin P.n))
+    {rule : Goldilocks.FG.CountingRule P.fg.n} (E : FGExecution P.fg K rule) (V : Set (Fin P.n))
     {c d : List E.Block} {s entry : E.State}
     (hr : E.replay c = some s) (hd : d <+: c) (he : E.replay d = some entry)
     (hhonest : ∀ p B pre, p ++ [B] <+: c → E.replay p = some pre →
       ∀ Q, (K.model (E.index pre)).Q Q → ∃ v ∈ Q, v ∈ V)
     (hlt : (E.view entry).h < (E.view s).h) :
     ∃ W ∈ c, ∃ att ∈ (E.block W).atts,
-      att.val ∈ V ∧ att.h = (E.view entry).h ∧ att.T = (E.view entry).Th := by
+      att.val ∈ V ∧ rule.Counts (E.view entry).h (E.view entry).Th att := by
   classical
   apply ReplayRows.row_of_left_replay E (fun a => a.val ∈ V) hr hd he ?_ hlt
   intro p B pre post hprefix hp ht hh
   obtain ⟨Q, hQ, rows⟩ := ReplayRows.selected_cross_rows E hp ht hh
   obtain ⟨v, hv, hvV⟩ := hhonest p B pre hprefix hp Q hQ.quorum
-  obtain ⟨W, hW, a, ha, hav, hah, haT⟩ := rows v hv
-  exact ⟨W, hW, a, ha, hav ▸ hvV, hah, haT⟩
+  obtain ⟨W, hW, a, ha, hav, hc⟩ := rows v hv
+  exact ⟨W, hW, a, ha, hav ▸ hvV, hc⟩
 
 /-- Extract the frontier row from an actual held chain replay. Only prefixes
 feeding an actual step need honest quorums, not the terminal installed configuration. -/
 theorem held_row_below_replay_with {P : Params} {ACP : Type} {ι : Type}
-    {K : QuorumFamily ι P.n} (E : FGExecution P.fg K) (st : Store P ACP)
+    {K : QuorumFamily ι P.n} {rule : Goldilocks.FG.CountingRule P.fg.n} (E : FGExecution P.fg K rule) (st : Store P ACP)
     (embed : NodeBlock P ACP → E.Block)
     (hblock : ∀ B, E.block (embed B) = B.fgView)
     {c : List (NodeBlock P ACP)} {s : E.State}
@@ -208,12 +208,12 @@ otherwise honest supply pays the progress quorum. Replay and row delivery are
 native suppliers, not stock transition or cardinality assumptions. -/
 theorem round_cross_with {P : Params} {A : NodeAC P} {ι : Type}
     {K : QuorumFamily ι P.n} {tr : RunTrace A} {H : Time → Set (Fin P.n)}
-    (facts : SelectedQuorumFacts K tr H) (E : FGExecution P.fg K)
+    (facts : SelectedQuorumFacts K tr H) {rule : Goldilocks.FG.CountingRule P.fg.n} (E : FGExecution P.fg K rule)
     {s s' : E.State} {X : E.Block} (hstep : E.step s X = some s') {u : Time}
     (hbudget : facts.LiveBudget (E.index s) u) {h : Nat}
     (hparent : h ≤ (E.view s).h)
     (hrows : h = (E.view s).h → ∀ v ∈ H u,
-      v ∈ ((E.block X).atts.foldl FG.ChainState.witnessedProcessAtt
+      v ∈ ((E.block X).atts.foldl rule.process
         { E.view s with s := (E.block X).slot }).prog)
     (hage : h = (E.view s).h → (E.view s).ThSlot + P.fg.δt ≤ (E.block X).slot) :
     h + 1 ≤ (E.view s').h := by
@@ -226,18 +226,18 @@ proposal payload supply the selected round crossing. This is the native
 store-to-execution adapter; it preserves the actual step's index. -/
 theorem round_cross_at_with {P : Params} {A : NodeAC P} {ι : Type}
     {K : QuorumFamily ι P.n} {tr : RunTrace A} {H : Time → Set (Fin P.n)}
-    (facts : SelectedQuorumFacts K tr H) (E : FGExecution P.fg K)
+    (facts : SelectedQuorumFacts K tr H) {rule : Goldilocks.FG.CountingRule P.fg.n} (E : FGExecution P.fg K rule)
     {s s' : E.State} {X : E.Block} (hstep : E.step s X = some s') {u : Time}
     (hbudget : facts.LiveBudget (E.index s) u) {h : Nat}
     (hparent : h ≤ (E.view s).h)
     (hrows : h = (E.view s).h → ∀ v ∈ H u,
       v ∈ (E.view s).prog ∨ ∃ a ∈ (E.block X).atts,
-        a.val = v ∧ a.h = (E.view s).h ∧ a.T = (E.view s).Th)
+        a.val = v ∧ rule.Counts (E.view s).h (E.view s).Th a)
     (hage : h = (E.view s).h → (E.view s).ThSlot + P.fg.δt ≤ (E.block X).slot) :
     h + 1 ≤ (E.view s').h := by
   apply round_cross_with facts E hstep hbudget hparent ?_ hage
   intro he v hv
-  exact Store.mem_foldl_prog_of (hrows he v hv)
+  exact rule.mem_foldl_prog_of (hrows he v hv)
 
 /-- Signed-row service delivers historical rows before a later actual own
 block cut under any selected law and event labels. No proposal-admission
@@ -680,6 +680,8 @@ theorem selected_finalityPair_entry
 theorem selected_signed_fin_justified
     (G : HeldStoreGeometry horizon tr H)
     (hrun : Growing.LocalRunWith law labels proposer dg H sg tr ini ownOrigin)
+    {client : FG.ClientRule P.n}
+    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
     {y : Fin P.n} {k : Nat} {C : A.Blk} {att : FG.Att P.n}
     (hy : y ∈ H (tr.time k)) (hkb : tr.time k ≤ horizon)
     (hc : tr.CallAt y k (.fg (.attest C (some att))))
@@ -691,9 +693,8 @@ theorem selected_signed_fin_justified
   have hle : ∀ q < k, tr.time q ≤ tr.time k := fun _ hq => hrun.time_mono hq.le
   obtain ⟨⟨E, hE, hEr, _⟩, _⟩ := G.entry y k (tr.time k) ht hkb hle hy C hC
   have hcl := (hrun.cutLaw y k _ hc hy).1
-  change (tr.state y k).record.witnessedCreateAtt y ((tr.state y k).fg.σ
-    ((tr.state y k).fg.σ C.root).Th) = some (att, _) at hcl
-  obtain ⟨_, _, _, _, hfp, _⟩ := FG.Record.witnessedCreateAtt_some hcl
+  rw [hattest] at hcl
+  obtain ⟨_, _, _, _, hfp⟩ := client.create_some hcl
   rw [← hEr] at hfp
   exact selected_finalityPair_justified G ht hkb hle hy hE (hfp.symm.trans hfin)
 

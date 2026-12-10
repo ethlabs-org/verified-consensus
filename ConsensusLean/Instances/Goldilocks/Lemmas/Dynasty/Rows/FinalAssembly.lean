@@ -358,7 +358,7 @@ theorem final_anc_of_duty_head (Q : FinalQueryAt S A V cfg)
 
 omit [Fintype V] [DecidableEq V] in
 private theorem execution_cast {Pp : Goldilocks.Params} {ACP ι : Type}
-    {K : QuorumFamily ι Pp.n} {E : FGExecution Pp.fg K} {acp₀ : ACP}
+    {K : QuorumFamily ι Pp.n} {rule : Goldilocks.FG.CountingRule Pp.fg.n} {E : FGExecution Pp.fg K rule} {acp₀ : ACP}
     {s t : Goldilocks.Store Pp ACP} (h : s = t) (C : ProtocolBlocks.FGStoreExecution E acp₀ s) :
     (h ▸ C).stateAt = C.stateAt ∧ (h ▸ C).embed = C.embed := by
   subst h

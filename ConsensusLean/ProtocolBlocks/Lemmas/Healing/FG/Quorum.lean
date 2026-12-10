@@ -22,7 +22,7 @@ section
 variable {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
 
 private theorem replay_prog {ι : Type} {gp : FG.FGParams} {K : QuorumFamily ι gp.n}
-    (E : FGExecution gp K) {c : List E.Block} {s : E.State}
+    {rule : Goldilocks.FG.CountingRule gp.n} (E : FGExecution gp K rule) {c : List E.Block} {s : E.State}
     (hc : E.replay c = some s) :
     ∀ v ∈ (E.view s).prog, ∃ a ∈ gp.chainAtts (c.map E.block),
       a.val = v ∧ a.T = (E.view s).Th := by
@@ -36,7 +36,7 @@ private theorem replay_prog {ι : Type} {gp : FG.FGParams} {K : QuorumFamily ι 
   rw [(E.step_sound s b t ht).2.2]
   have hp := fun v => @Store.mem_foldl_prog _
     { E.view s with s := (E.block b).slot } (E.block b).atts v
-  obtain ⟨f, p, q, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq
+  obtain ⟨f, p, q, he⟩ := rule.foldl_eq
     { E.view s with s := (E.block b).slot } (E.block b).atts
   rw [he] at hp ⊢
   let σ₀ := E.view s
@@ -58,7 +58,7 @@ private theorem replay_prog {ι : Type} {gp : FG.FGParams} {K : QuorumFamily ι 
 /-- Leaving an entry along held ancestry selects an actual progress quorum naming it.
 The caller can discharge its budget at this witness, rather than at all prefixes. -/
 theorem FGStoreExecution.entry_change_quorum {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} (C : FGStoreExecution E acp₀ st)
+    {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} (C : FGStoreExecution E acp₀ st)
     (hg : P.genesisBlock acp₀ ∈ st.tree)
     (hstep : ∀ Y Z, Y ∈ st.tree → Z ∈ st.tree → Z.parent = some Y.root →
       E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root))
@@ -79,13 +79,13 @@ theorem FGStoreExecution.entry_change_quorum {ι : Type} {K : QuorumFamily ι P.
       have hr := C.replay X hX
       have hI := E.invariant hr
       have hs := (E.step_sound _ _ _ ht).2.2
-      have hsub := FG.ChainState.foldl_witnessedProcessAtt_target_subset
+      have hsub := rule.foldl_target_subset
         { E.view (C.stateAt X.root) with s := (E.block (C.embed Z)).slot }
         (E.block (C.embed Z)).atts hI.target_subset
       have hprog := fun v => @Store.mem_foldl_prog _
         { E.view (C.stateAt X.root) with s := (E.block (C.embed Z)).slot }
         (E.block (C.embed Z)).atts v
-      obtain ⟨f, p, q, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq
+      obtain ⟨f, p, q, he⟩ := rule.foldl_eq
         { E.view (C.stateAt X.root) with s := (E.block (C.embed Z)).slot }
         (E.block (C.embed Z)).atts
       rw [he] at hs hsub hprog
@@ -137,7 +137,7 @@ theorem FGStoreExecution.entry_change_quorum {ι : Type} {K : QuorumFamily ι P.
 
 /-- Entry retention follows by discharging only the selected contrary certificate. -/
 theorem FGStoreExecution.entry_kept {ι : Type} {K : QuorumFamily ι P.n}
-    {E : FGExecution P.fg K} (C : FGStoreExecution E acp₀ st)
+    {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} (C : FGStoreExecution E acp₀ st)
     (hg : P.genesisBlock acp₀ ∈ st.tree)
     (hstep : ∀ Y Z, Y ∈ st.tree → Z ∈ st.tree → Z.parent = some Y.root →
       E.step (C.stateAt Y.root) (C.embed Z) = some (C.stateAt Z.root))
@@ -160,7 +160,7 @@ theorem FGStoreExecution.entry_kept {ι : Type} {K : QuorumFamily ι P.n}
 /-- A high held justification is compatible, or leaving its entry selects an actual
 counted certificate whose fault budget fails. Only that selected budget is needed. -/
 theorem FGStoreExecution.J_compatible_or_budget_failure {ι : Type}
-    {K : QuorumFamily ι P.n} {E : FGExecution P.fg K} (C : FGStoreExecution E acp₀ st)
+    {K : QuorumFamily ι P.n} {rule : Goldilocks.FG.CountingRule P.fg.n} {E : FGExecution P.fg K rule} (C : FGStoreExecution E acp₀ st)
     (hg : P.genesisBlock acp₀ ∈ st.tree)
     (hgen : st.σ P.genesisRoot = FG.ChainState.init P.fg)
     (hstep : ∀ Y Z, Y ∈ st.tree → Z ∈ st.tree → Z.parent = some Y.root →

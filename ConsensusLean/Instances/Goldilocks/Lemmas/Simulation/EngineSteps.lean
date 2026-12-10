@@ -421,11 +421,11 @@ private theorem tickStep_fgUpdate_atts (proposer : Nat → Fin sp.n)
   rcases h : (Node.acToFG n t).2.2 with _ | C
   · rfl
   · simp only [Node.attest]
-    have hB : Store.attest { n.fg with atts := l } (Node.acToFG n t).1.record self C =
-        Store.attest (Node.acToFG n t).1.fg (Node.acToFG n t).1.record self C := rfl
+    have hB : Store.witnessedAttest { n.fg with atts := l } (Node.acToFG n t).1.record self C =
+        Store.witnessedAttest (Node.acToFG n t).1.fg (Node.acToFG n t).1.record self C := rfl
     dsimp only at hB
     rw [hB]
-    rcases (Node.acToFG n t).1.fg.attest (Node.acToFG n t).1.record self C with _ | ⟨a, Λ'⟩ <;> rfl
+    rcases (Node.acToFG n t).1.fg.witnessedAttest (Node.acToFG n t).1.record self C with _ | ⟨a, Λ'⟩ <;> rfl
 
 /-- The FG update keeps the FG store. -/
 theorem tickStep_fgUpdate_fg (proposer : Nat → Fin sp.n)
@@ -474,7 +474,7 @@ theorem fgUpdate_node {release : Fin sp.n → Time → Bool} (proposer : Nat →
   rcases h : (Node.acToFG st.node st.now).2.2 with _ | C
   · simp
   · simp only [Node.attest, Option.bind_some]
-    rcases h' : (Node.acToFG st.node st.now).1.fg.attest (Node.acToFG st.node st.now).1.record
+    rcases h' : (Node.acToFG st.node st.now).1.fg.witnessedAttest (Node.acToFG st.node st.now).1.record
       st.self C with _ | ⟨a, Λ'⟩
     · simp
     · cases release st.self st.now <;> rfl
