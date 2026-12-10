@@ -21,9 +21,10 @@ that the proposal-adoption bootstrap (S3P) applies them to the protected
 proposal.
 
 The store vocabulary (heights and entries along a held chain, the FG projection, the honest sources
-`IsHonestSource`, `HonestRowsSourced`, `RowsAbove`) is in `FrameBase`, imported publicly; the
-honest source of a crossing quorum and of `Σ.J` under `RowsAbove` (`frame_crossing_source_of`,
-`justified_honest_source_of`) is in `FrameSources`, imported privately.
+`IsHonestSource`, `HonestRowsSourced`, `RowsAbove`, `RowsFrom`) is in `FrameBase`, imported
+publicly; the named block of an honest crossing row and the honest source of `Σ.J`
+(`frame_named_source_of`, `frame_named_above`, `justified_honest_source_of`) are in
+`FrameSources`.
 
 `FrameFrozen` proves the frozen witness and `FrameLabels` assembles the following consequences:
 
@@ -65,17 +66,18 @@ include hrun hnc hf hy in
 /-- **`h_max − 1`, or a crossing source above the block**: when `h_max − 1` is above a held block
 `B`, a carrier of height `h_max` crossed it with an honest source `D`, whose entry `E` of height
 `h_max − 1` extends `B`. -/
-theorem floor_or_crossing_of (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
+theorem floor_or_crossing_of (hsrc : RowsFrom tr H G y i (tr.state y i).fg.hj)
     (hGG : ∀ D D', G D → G D' → Compatible (tr.HonestBlocks H) D D')
     {B : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hGB : ∀ D, G D → Compatible (tr.HonestBlocks H) D B) (hB : B ∈ (tr.state y i).fg.tree) :
+    (hGB : ∀ D, G D → Compatible (tr.HonestBlocks H) D B)
+    (hB : B ∈ (Node.frame (tr.state y i)).tree) :
     (tr.state y i).fg.hmax - 1 ≤ ((tr.state y i).fg.σ B.root).h ∨
       ∃ D E X, G D ∧ IsHonestSource tr H D E.root ∧ E ∈ (tr.state y i).fg.tree ∧
         (tr.state y i).fg.Anc B E ∧
         ((tr.state y i).fg.σ E.root).h = (tr.state y i).fg.hmax - 1 ∧
         X ∈ (tr.state y i).fg.tree ∧ (tr.state y i).fg.Anc E X ∧ (tr.state y i).fg.IsViable X := by
   obtain h | ⟨D, E, X, hD, hDs, hrest⟩ :=
-    FrameGeometry.floor_or_crossing_of hrun.toLocalRun (projFG_localRun hrun hnc)
+    FrameGeometry.floor_or_crossing_of hrun.toLocalRun (projFG_localRun hrun hnc) hnc
       hf hy hsrc.toFrameGeometry hGG hGB hB
   · exact Or.inl h
   · exact Or.inr ⟨D, E, X, hD,
@@ -84,26 +86,24 @@ theorem floor_or_crossing_of (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
 end Geometry
 
 /-- The scoped floor argument needs a fault bound, not the Sleepy regime. Only honest attestations
-whose entry height is at least the reader's `h_j` need source witnesses. -/
+at heights at least the reader's `h_j` need source witnesses. -/
 theorem floor_or_crossing_scoped {ini} (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr)
     (hf : 2 * Hᶜ.ncard < sp.n) {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
     {G : AC.Blk sp.n (List (FG.Att sp.n)) → Prop}
     (hsrc : ∀ X ∈ (tr.state y i).fg.tree, ∀ a ∈ X.fgPayload, a.val ∈ H →
-      (tr.state y i).fg.hj ≤ ((tr.state y i).fg.σ a.T).h →
-      ∃ D, G D ∧ IsHonestSource tr H D a.T)
+      (tr.state y i).fg.hj ≤ a.h → ∃ D, G D ∧ IsHonestSource tr H D a.T)
     (hGG : ∀ D D', G D → G D' → Compatible (tr.HonestBlocks H) D D')
     {B : AC.Blk sp.n (List (FG.Att sp.n))}
     (hGB : ∀ D, G D → Compatible (tr.HonestBlocks H) D B)
-    (hB : B ∈ (tr.state y i).fg.tree) :
+    (hB : B ∈ (tr.state y i).fg.tree) (hFB : (tr.state y i).fg.Anc (tr.state y i).fg.F B) :
     (tr.state y i).fg.hmax - 1 ≤ ((tr.state y i).fg.σ B.root).h ∨
       ∃ D E X, G D ∧ IsHonestSource tr H D E.root ∧ E ∈ (tr.state y i).fg.tree ∧
         (tr.state y i).fg.Anc B E ∧
         ((tr.state y i).fg.σ E.root).h = (tr.state y i).fg.hmax - 1 ∧
         X ∈ (tr.state y i).fg.tree ∧ (tr.state y i).fg.Anc E X ∧
         (tr.state y i).fg.IsViable X :=
-  floor_or_crossing_of hrun hnc hf hy
-    (rowsAbove_iff.2 fun X hX a ha hav _ h => hsrc X hX a ha hav h) hGG hGB hB
+  floor_or_crossing_of hrun hnc hf hy (rowsFrom_iff.2 hsrc) hGG hGB ⟨hB, hFB⟩
 
 section Wrappers
 
@@ -121,17 +121,6 @@ theorem justified_honest_source_before {ini} (hrun : GoldilocksRun proposer dg H
       ((tr.state y i).fg.σ (tr.state y i).fg.J.root).Th = (tr.state y i).fg.J.root ∧
       ∃ D, G D ∧ IsHonestSource tr H D (tr.state y i).fg.J.root :=
   justified_honest_source_of hrun hnc hf hy (hsrc.above _) hj
-
-/-- `frame_crossing_source` with the numerical fault bound in place of `Sleepy`. -/
-theorem frame_crossing_source_before {ini} (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n) {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
-    {G : AC.Blk sp.n (List (FG.Att sp.n)) → Prop} (hsrc : HonestRowsSourced tr H G y i)
-    {W : AC.Blk sp.n (List (FG.Att sp.n))} (hW : W ∈ (tr.state y i).fg.tree) {j : Nat}
-    (hj1 : 1 ≤ j) (hj2 : j < ((tr.state y i).fg.σ W.root).h) :
-    ∃ E ∈ (tr.state y i).fg.tree, (tr.state y i).fg.Anc E W ∧
-      ((tr.state y i).fg.σ E.root).h = j ∧ ((tr.state y i).fg.σ E.root).Th = E.root ∧
-      ∃ D, G D ∧ IsHonestSource tr H D E.root :=
-  frame_crossing_source_of hrun hnc hf hy (hsrc.above 0) hW (Nat.zero_le j) hj1 hj2
 
 end Wrappers
 

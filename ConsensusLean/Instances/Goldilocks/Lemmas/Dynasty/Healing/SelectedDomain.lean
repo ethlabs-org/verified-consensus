@@ -849,7 +849,7 @@ theorem native_seeded_witness {V : Type} [Fintype V] [DecidableEq V]
     obtain ⟨C, l, hC, hJC⟩ := member _ cache.2.1 (hJh ▸ hh) Z hZ att ha
       (fun hf => hav (run.2.faultyAt_mono hdb hf)) haT
     exact ⟨hJh, C, l, hC, hJC⟩
-  · intro W hB hW j hj0 hj1 hBj hjW
+  · intro W hB hW _ j hj0 hj1 hBj hjW
     change Healing.Growing.HZ tr H g + 1 ≤ j at hj0
     change ((tr.state y i).fg.σ B.root).h < j at hBj
     change j < ((tr.state y i).fg.σ W.root).h at hjW
@@ -871,7 +871,7 @@ theorem native_seeded_witness {V : Type} [Fintype V] [DecidableEq V]
       · rcases Anc.total coh hBC hEC with h | h
         · exact lift _ _ h hE
         · exact (no h).elim
-    exact ⟨E, hE, hEW, hEh, hBE, C, l, hC, hEC⟩
+    exact ⟨E, hE, hEh, hBE, C, l, hC, hEC⟩
 
 set_option backward.isDefEq.respectTransparency false in
 /-- A public native tick after continuous wakefulness is the reader's first

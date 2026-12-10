@@ -13,7 +13,10 @@ are supplied at heights above the reset seed, independently of quorum arithmetic
 namespace Consensus.Goldilocks.Compose.Growing
 
 /-- A low justification uses an actual held seed; a high justification uses a
-covered row. Both yield either finalized ancestry or a viable domain extension. -/
+covered row. Both yield either finalized ancestry or a viable domain extension. The crossing
+premise `hcross` supplies, at each height `j` above a block `B` extending `F` and below a held
+`X`, a held entry at `j` above `B` covered by a member; it need not lie below `X` (under the
+witnessed timeout it is the named block of an honest crossing row, not `X`'s entry at `j`). -/
 theorem seeded_witness_of_geometry {P : Params} {A : NodeAC P}
     {U : Set A.Blk} (hU : Coherent U) (st : Store P A.Payload)
     (hsU : st.tree ⊆ U)
@@ -24,9 +27,9 @@ theorem seeded_witness_of_geometry {P : Params} {A : NodeAC P}
     {Q : A.Blk → Nat → Prop} {h₀ : Nat} {B : A.Blk}
     (hjust : h₀ + 1 ≤ st.hj → (st.σ st.J.root).h = st.hj ∧
       ∃ C l, Q C l ∧ Anc U st.J C)
-    (hcross : ∀ X, B ∈ st.tree → X ∈ st.tree → ∀ j,
+    (hcross : ∀ X, B ∈ st.tree → X ∈ st.tree → Anc U st.F B → ∀ j,
       h₀ + 1 ≤ j → 1 ≤ j → (st.σ B.root).h < j → j < (st.σ X.root).h →
-      ∃ E ∈ st.tree, st.Anc E X ∧ (st.σ E.root).h = j ∧ st.Anc B E ∧
+      ∃ E ∈ st.tree, (st.σ E.root).h = j ∧ st.Anc B E ∧
         ∃ C l, Q C l ∧ Anc U E C)
     {domain : Set A.Blk} (hdom : domain ⊆ st.tree)
     (hGB : ∀ C l, Q C l → Compatible U C B)
@@ -67,10 +70,10 @@ theorem seeded_witness_of_geometry {P : Params} {A : NodeAC P}
       by_cases he : B = W
       · exact he ▸ hdom hW
       · exact (Anc.mem (hheld _ _ hBW (hdom hW)) he).1
-    obtain ⟨E, _, hEX, hEh, hBE, C, l, hC, hEC⟩ :=
-      hcross X hB hX (st.hmax - 1) hhigh (by omega) (by omega) (by omega)
+    obtain ⟨E, hE, hEh, hBE, C, l, hC, hEC⟩ :=
+      hcross X hB hX hFB (st.hmax - 1) hhigh (by omega) (by omega) (by omega)
     have hBE' := hBE.mono hsU
-    obtain ⟨V, hV, hEV⟩ := hlift E C l X hC hEC (hFB.trans hBE') hX hEX
+    obtain ⟨V, hV, hEV⟩ := hlift E C l E hC hEC (hFB.trans hBE') hE .refl
     exact ⟨V, hV, hBE'.trans hEV,
       above hEh.ge (hJor.imp_right (·.trans hBE')) hV hEV⟩
   by_cases hlow : st.hj ≤ h₀

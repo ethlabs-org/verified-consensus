@@ -33,7 +33,7 @@ theorem held_candidate_of_rows {ini} (hrun : GoldilocksRun proposer dg H tr ini)
     (hBt : B ∈ (Node.frame (tr.state y i)).tree) :
     (Node.frame (tr.state y i)).Anc B (Node.frame (tr.state y i)).F ∨
       B ∈ (Node.frame (tr.state y i)).viableTree (Node.frame (tr.state y i)).tree := by
-  apply FrameGeometry.held_candidate_of_rows hrun.toLocalRun (projFG_localRun hrun hnc)
+  apply FrameGeometry.held_candidate_of_rows hrun.toLocalRun (projFG_localRun hrun hnc) hnc
     hf hy i _ hGB hBt
   exact FrameGeometry.honestRowsSourced_iff.2 fun X hX a ha hav => by
     obtain ⟨D, hD, hDs⟩ := honestRowsSourced_iff.1 hsrc X hX a ha hav

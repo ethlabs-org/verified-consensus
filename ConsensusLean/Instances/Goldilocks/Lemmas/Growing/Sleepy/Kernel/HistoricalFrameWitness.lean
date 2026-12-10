@@ -88,7 +88,8 @@ theorem held_frozen_witnesses_of_rows
     rcases facts.store.J_self_entry y i t ht htb hi hy with ⟨_, hz⟩ | ⟨hh, _⟩
     · exact Or.inl (by have := (chain _ cache.2.1).1; omega)
     · exact Or.inr ⟨by omega, Or.inr .refl⟩
-  · intro hBt
+  · intro hBΦ
+    have hBt := hBΦ.1
     by_cases hle : (tr.state y i).fg.hmax - 1 ≤ ((tr.state y i).fg.σ B.root).h
     · exact Or.inl hle
     right

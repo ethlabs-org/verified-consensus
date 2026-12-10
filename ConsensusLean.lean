@@ -741,6 +741,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.DeadlineWake
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FGProjection
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FrameCandidate
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FrameGeometry
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FrameNamed
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FrameSourceGeometry
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FrameViability
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FrameWitness

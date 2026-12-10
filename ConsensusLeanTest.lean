@@ -111,6 +111,7 @@ public import ConsensusLeanTest.Goldilocks.FG.FaultyFinalization
 public import ConsensusLeanTest.Goldilocks.FG.FinalityGate
 public import ConsensusLeanTest.Goldilocks.FG.Retention
 public import ConsensusLeanTest.Goldilocks.FG.Statements
+public import ConsensusLeanTest.Goldilocks.FG.WitnessedCrossing
 public import ConsensusLeanTest.Goldilocks.FGStore.Coverage
 public import ConsensusLeanTest.Goldilocks.FGStore.Crossing
 public import ConsensusLeanTest.Goldilocks.FGStore.CrossingRejection

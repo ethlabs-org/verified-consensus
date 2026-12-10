@@ -27,12 +27,10 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
-/-! # Outage under growing faults: the Hi walk, Lo, and the supported rows
+/-! # Outage under growing faults: Lo and the supported rows
 
 At a vote of `y` at cut `i`, `y` honest at `t_i`, from `OutageLockInv D i`:
 
-* `vote_extends_of_hi_at` (H1, vote form): under Hi the walk over the viable vote domain passes
-  `P`; every viable head is strictly above `P` by G3′ (`above_of_hi_height_at`, counted at `t_i`);
 * `J_anc_of_lo_at`: Lo is `Σ.J ⪯ P`, at a cut read at a time at which its node is honest after
   every earlier cut;
 * `readPoint_liveLockBlocks_compatible_at`: the read point's live locks are compatible with every
@@ -52,159 +50,7 @@ variable {sp : ACParams}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
   {ini : Fin sp.n → (goldilocksNode sp).State}
 
-/-- Two blocks of one coherent set with the same parent root: one below the other is the other. -/
-private theorem eq_of_anc_sibling {S : Set (AC.Blk sp.n (List (FG.Att sp.n)))} (hS : Coherent S)
-    {Y Y' : AC.Blk sp.n (List (FG.Att sp.n))} (hY' : Y' ∈ S) (hpar : Y'.parent = Y.parent)
-    (h : Anc S Y' Y) : Y' = Y := by
-  obtain rfl | ⟨Z, hY'Z, hZY⟩ := (Relation.ReflTransGen.cases_tail_iff _ _ _).1 h
-  · rfl
-  have hZ : Z ∈ S := hZY.1
-  have h₁ := (Anc.slot_le hS hY'Z).1
-  have h₂ := hS.2 Z hZ Y' hY' (hpar.trans hZY.2.2)
-  omega
-
-/-- **Under Hi, every viable head is strictly above `P`.** By height (`hmax ≤ σ(W).h`, or
-`σ(W).h + 1 = hmax` with `hj + 1 < hmax`, both at least `hj + 1`, so G3′ applies) or by the J clause
-(`P ≺ J ⪯ W`). -/
-private theorem hi_viable_head_above {U : Set (AC.Blk sp.n (List (FG.Att sp.n)))} (hU : Coherent U)
-    {st : Store sp.toParams (Payload sp.n)} (hst : st.tree ⊆ U) (hjm : st.hj < st.hmax)
-    {Pb : AC.Blk sp.n (List (FG.Att sp.n))} (hPJ : Anc U Pb st.J) (hJP : st.J.root ≠ Pb.root)
-    (above : ∀ {X}, X ∈ st.tree → st.hj + 1 ≤ (st.σ X.root).h →
-      Anc U Pb X ∧ X.root ≠ Pb.root)
-    {W : AC.Blk sp.n (List (FG.Att sp.n))} (hW : W ∈ st.tree) (hv : st.IsViable W) :
-    Anc U Pb W ∧ W.root ≠ Pb.root := by
-  rcases hv with h | ⟨h1, h2 | h2⟩
-  · exact above hW (by omega)
-  · exact above hW (by omega)
-  · have hJW : Anc U st.J W := h2.mono hst
-    refine ⟨hPJ.trans hJW, fun hr => hJP ?_⟩
-    have hPne : Pb ≠ st.J := fun h => hJP (by rw [h])
-    have hPU : Pb ∈ U := (Anc.mem hPJ hPne).1
-    obtain rfl : W = Pb := hU.1 (hst hW) hPU hr
-    exact congrArg (·.root) (Anc.antisymm hU hJW hPJ)
-
 variable (D : OutageLockPremises tr H proposer dg ini)
-
-/-- **The Hi walk**: under Hi at cut `i`, `w` honest at `t_i` with `2 f_{t_i} < n`, a head walk
-of the node's frame over the viable tree of an ancestor-closed domain extends `P`, when the live
-lock blocks of the walked state are compatible with `P` and the domain's viable tree is nonempty or
-the domain is the whole tree. -/
-private theorem anc_getHead_of_hi {i : Nat} (hinv : OutageLockInv D i) {w : Fin sp.n}
-    (hw : w ∈ H (tr.time i)) (hf : 2 * (H (tr.time i))ᶜ.ncard < sp.n)
-    (hHi : HiAt tr H D.P w i) (A : AC.ACState sp.n) (t : Time) (V : AC.View sp.n)
-    (σ : Int) {dom : Set (AC.Blk sp.n (List (FG.Att sp.n)))}
-    (hdom : dom ⊆ (Node.frame (tr.state w i)).tree)
-    (hdomA : ∀ B ∈ dom, ∀ X, (Node.frame (tr.state w i)).Anc X B → X ∈ dom)
-    (hne : ((Node.frame (tr.state w i)).viableTree dom).Nonempty ∨
-      (Node.frame (tr.state w i)).tree ⊆ dom)
-    (hlocks : ∀ L ∈ AC.liveLockBlocks sp A.locks (Node.frame (tr.state w i)) t,
-      Compatible (tr.HonestBlocksAt H) L D.P) :
-    Anc (tr.HonestBlocksAt H) D.P
-      (AC.getHead sp A (Node.frame (tr.state w i)) t
-        ((Node.frame (tr.state w i)).viableTree dom) V σ) := by
-  have hU := D.coherent
-  have hd := D.hrun.time_nonneg i
-  have ht : ∀ k < i, tr.time k ≤ tr.time i := fun _ hk => D.hrun.time_mono hk.le
-  obtain ⟨hPJ, hJP⟩ := hiAt_iff.1 hHi
-  set st := (tr.state w i).fg
-  set Φ := Node.frame (tr.state w i)
-  have hΦ : FrameOK Φ := frameOK_at D.hrun hd hw ht
-  have hΦU : Φ.tree ⊆ tr.HonestBlocksAt H := fun Z hZ => tree_held_at hd hw ht hZ.1
-  have hR := reachable_at D.hrun hd hw ht
-  obtain ⟨-, -, -, -, -, ⟨Bm, hBmt, hBmh⟩, -⟩ := Store.cache_invariants _ _ _ _ hR
-  have hjm : st.hj < st.hmax := by
-    have h := Healing.hj_lt_hmax (D.hrun.upTo hd) hw i
-    rwa [Trace.upTo_state tr w ht] at h
-  replace hBmh : (st.σ Bm.root).h = st.hmax := hBmh
-  have above := fun {X} (hX : X ∈ st.tree) (hh : st.hj + 1 ≤ (st.σ X.root).h) =>
-    above_of_hi_height_at D hinv le_rfl hd ht hw hf hHi hX hh
-  have hFΦ : st.F ∈ Φ.tree := hΦ.rooted.1
-  -- below `Σ.F`: the head is a block of the tree, which extends `Σ.F`
-  by_cases hPF : Anc (tr.HonestBlocksAt H) D.P st.F
-  · have hmem := AC.getHead_mem_of_finalized_mem (T := Φ.viableTree dom) hFΦ
-      (Frame.viableTree_subset.trans hdom) A t V σ
-    exact hPF.trans (Anc.mono hΦU (hΦ.rooted.2 _ hmem))
-  have hFP : Anc (tr.HonestBlocksAt H) st.F D.P :=
-    ((hinv.caches_at_cut le_rfl hw).1).resolve_right hPF
-  -- `P` is held above `Σ.F`, given a held block above it
-  have hPΦ : ∀ W ∈ st.tree, Anc (tr.HonestBlocksAt H) D.P W → D.P ∈ Φ.tree := by
-    intro W hWt hPW
-    have h := held_anc_at D.hrun D.hnc hd hw ht hPW hWt
-    have hPt : D.P ∈ st.tree := by
-      by_cases he : D.P = W
-      · exact he ▸ hWt
-      · exact (Anc.mem h he).1
-    exact ⟨hPt, held_anc_at D.hrun D.hnc hd hw ht hFP hPt⟩
-  -- `fc_root = Σ.F ≺ P`, and every viable head is strictly above `P`
-  have hvh : ∀ W ∈ Φ.viableHeads, Anc (tr.HonestBlocksAt H) D.P W ∧ W.root ≠ D.P.root :=
-    fun W hW => hi_viable_head_above hU (fun Z hZ => tree_held_at hd hw ht hZ) hjm hPJ hJP above
-      hW.1 hW.2.2
-  -- a viable head in the domain, strictly above `P`
-  obtain ⟨W, hWd, hWv⟩ : ∃ W ∈ dom, W ∈ Φ.viableHeads := by
-    rcases hne with ⟨X, hX⟩ | hsub
-    · obtain ⟨W, hWd, hWv, -⟩ := Frame.viableTree_witness hX
-      exact ⟨W, hWd, hWv⟩
-    · have hFBm := held_anc_at D.hrun D.hnc hd hw ht (hFP.trans (above hBmt
-        (show st.hj + 1 ≤ (st.σ Bm.root).h by omega)).1) hBmt
-      exact ⟨Bm, hsub ⟨hBmt, hFBm⟩, hBmt, hFBm, Or.inl hBmh.ge⟩
-  have hPW := (hvh W hWv).1
-  have hWΦ : W ∈ Φ.tree := hdom hWd
-  have hPt := hPΦ W hWΦ.1 hPW
-  have hPWΦ := ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hΦU hPt hPW hWΦ
-  have hPv : D.P ∈ Φ.viableTree dom := Frame.mem_viableTree_iff.mpr
-    ⟨hdomA W hWd _ hPWΦ, ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hΦU hFΦ hFP hPt,
-      W, hWd, hWv, hPWΦ⟩
-  refine Anc.mono hΦU (AC.anc_getHead hU hΦ hΦU A t V σ hdom hdomA (Or.inl hPv) hlocks ?_)
-  intro X Cx hCx hpar hCxP
-  have hCxPU : Anc (tr.HonestBlocksAt H) Cx D.P := Anc.mono hΦU hCxP
-  have hCxΦ : Cx ∈ Φ.tree := hdom (Frame.viableTree_subset hCx)
-  refine ⟨⟨hCx, hpar, Or.inl ?_⟩, fun D' hD' hne => absurd ?_ hne⟩
-  · -- the parent of `Cx`, below `P`, is not a viable head
-    rintro ⟨W', hW', hW'p⟩
-    have hW'Cx : Anc (tr.HonestBlocksAt H) W' Cx :=
-      Relation.ReflTransGen.single ⟨hΦU ⟨hW'.1, hW'.2.1⟩, hΦU hCxΦ, hW'p.trans rfl⟩
-    obtain ⟨hPW', hW'P⟩ := hvh W' hW'
-    exact hW'P (congrArg (·.root) (Anc.antisymm hU (hW'Cx.trans hCxPU) hPW'))
-  · -- a viable sibling `D'` of `Cx` is comparable with `P`, hence equal to `Cx`
-    obtain ⟨hD'v, hD'p, -⟩ := hD'
-    obtain ⟨W', -, hW'v, hD'W'⟩ := Frame.viableTree_witness hD'v
-    have hD'Φ : D' ∈ Φ.tree := hdom (Frame.viableTree_subset hD'v)
-    have hpar' : D'.parent = Cx.parent := hD'p.trans hpar.symm
-    rcases Anc.total hU (Anc.mono hΦU hD'W') (hvh W' hW'v).1 with hD'P | hPD'
-    · rcases Anc.total hU hD'P hCxPU with h | h
-      · exact eq_of_anc_sibling hU (hΦU hD'Φ) hpar' h
-      · exact (eq_of_anc_sibling hU (hΦU hCxΦ) hpar'.symm h).symm
-    · exact (eq_of_anc_sibling hU (hΦU hCxΦ) hpar'.symm (hCxPU.trans hPD')).symm
-
-/-- **H1, vote form**: under Hi, a vote of a node honest at its cut extends `P`, given that the
-live lock blocks of its read point are compatible with `P`; counted at the cut's time. -/
-theorem vote_extends_of_hi_at {i : Nat} (hinv : OutageLockInv D i) {y : Fin sp.n}
-    (hy : y ∈ H (tr.time i)) {ℓ : ACLabel (goldilocksNode sp)}
-    {e : AC.Em sp (List (FG.Att sp.n))} (hc : AC.CastAt tr.projAC y i ℓ e)
-    (hHi : HiAt tr H D.P y i)
-    (hL : ∀ L ∈ AC.liveLockBlocks sp e.readPoint.locks ℓ.frame (tr.time i),
-      Compatible (tr.HonestBlocksAt H) L D.P) :
-    AC.VoteExtends (tr.HonestBlocksAt H) e.msg D.P := by
-  have hd := D.hrun.time_nonneg i
-  have hr := (acRun_upTo D.hrun D.hnc hd).localRun
-  have hcT : AC.CastAt (tr.projAC.upTo (tr.time i)) y i ℓ e := AC.upTo_castAt.mpr ⟨le_rfl, hc⟩
-  have hf := D.two_faults_lt_at hy ⟨_, projAC_callAt.1 hc.1⟩
-  have hfr : ℓ.frame = Node.frame (tr.state y i) := frame_of_projAC_at D.hrun hy hc.1
-  obtain ⟨hΦ, hΦU⟩ := frameIn_at D.hrun D.hnc hy hc.1
-  obtain ⟨-, -, -, hhead⟩ := castAt_spec_at D.hrun D.hnc hy hc
-  have hdomA := AC.voteDomain_ancU hr.toU D.hrun.vstart hy hcT
-  have hne : (ℓ.frame.viableTree (AC.voteDomain sp e.readPoint ℓ.frame e.msg.slot)).Nonempty ∨
-      ℓ.frame.tree ⊆ AC.voteDomain sp e.readPoint ℓ.frame e.msg.slot := by
-    by_cases hv :
-        (ℓ.frame.viableTree (AC.voterBlockTree sp e.readPoint ℓ.frame e.msg.slot)).Nonempty
-    · exact Or.inl (hv.mono AC.viableTree_voterBlockTree_subset_voteDomain)
-    · exact Or.inr (AC.voteDomain_eq_tree_of_not_viable hv).ge
-  rw [hfr] at hdomA hne hL hhead hΦU
-  have hanc := anc_getHead_of_hi D hinv hy hf hHi e.readPoint (tr.time i)
-    (AC.mergedVoteView sp e.readPoint (Node.frame (tr.state y i)) e.msg.slot)
-    ((e.msg.slot : Int) - 1) (fun B hB => AC.voteDomain_subset_tree hB) hdomA hne hL
-  exact ⟨_, hΦU (AC.getHead_mem_of_finalized_mem (hfr ▸ hΦ).rooted.1
-    (Frame.viableTree_subset.trans AC.voteDomain_subset_tree) _ _ _ _), hhead.symm, hanc⟩
 
 /-- **Lo is `Σ.J ⪯ P`**: `Σ.J`, read at a time at which its node is honest after every earlier
 cut, is compatible with `P` (OB-F) and not strictly above it. -/

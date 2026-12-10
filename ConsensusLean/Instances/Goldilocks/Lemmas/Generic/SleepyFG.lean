@@ -149,10 +149,10 @@ theorem conditional_viability {P : Params} {A : NodeAC P} {sg : A.Msg → Fin P.
   have hsub := RunTrace.honestBlocks_upTo_subset (H := H) hr.time_mono ht0
   let G : A.Blk → Prop := fun X =>
     X ∈ (tr.upTo t).HonestBlocks (H t) ∧ Anchored D tr H b t X
-  have hsrc : Compose.FrameGeometry.RowsAbove (tr.upTo t) (H t) G y i
+  have hsrc : Compose.FrameGeometry.RowsFrom (tr.upTo t) (H t) G y i
       ((tr.upTo t).state y i).fg.hj := by
-    apply Compose.FrameGeometry.rowsAbove_iff.2
-    intro X hX a ha hav hE hh
+    apply Compose.FrameGeometry.rowsFrom_iff.2
+    intro X hX a ha hav _
     obtain ⟨k, _, hkt, hsign⟩ := held_row_signed hr ht0 hi hy hX ha hav
     obtain ⟨E, hEU, hEr, hanchor⟩ := hrows a.val k a (hr.antitone hkt hav) hsign hkt
       (hkt.trans htb)
@@ -223,7 +223,7 @@ theorem conditional_viability {P : Params} {A : NodeAC P} {sg : A.Msg → Fin P.
     · exact Or.inl (RunTrace.anc_upTo_of_right hr hnc ht0 hBU h)
     · exact Or.inr (RunTrace.anc_upTo_of_right hr hnc ht0 hXU h)
   have hBt : B ∈ (Node.frame ((tr.upTo t).state y i)).tree := by rwa [hs]
-  have hv := Compose.FrameGeometry.held_viable_of hlocal hfg hf hy hsrc hGG hGB hBt
+  have hv := Compose.FrameGeometry.held_viable_of hlocal hfg (hnc.upTo _) hf hy hsrc hGG hGB hBt
   rwa [hs] at hv
 
 end Consensus.Goldilocks.Generic.SleepyLayer1

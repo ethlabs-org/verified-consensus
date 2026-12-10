@@ -24,7 +24,7 @@ theorem viable_of_frozen_witnesses {P : Params} {A : NodeAC P}
     (hJsource : st.hmax = st.hj + 1 → ¬ Anc U st.J B →
       ∃ D, G D ∧ Anc U st.J D)
     (hJviable : st.hmax = st.hj + 1 → st.IsViable st.J)
-    (hcross : B ∈ st.tree → st.hmax - 1 ≤ (st.σ B.root).h ∨
+    (hcross : B ∈ st.toFrame.tree → st.hmax - 1 ≤ (st.σ B.root).h ∨
       ∃ D E, G D ∧ E ∈ st.tree ∧ st.Anc B E ∧
         (st.σ E.root).h = st.hmax - 1 ∧ Anc U E D)
     {T : Set A.Blk} (hTt : T ⊆ st.toFrame.tree)
@@ -77,7 +77,7 @@ theorem viable_of_frozen_witnesses {P : Params} {A : NodeAC P}
     · exact Or.inl hm
     refine Or.inr ⟨by omega, hcase.imp id fun hJB => ?_⟩
     exact hlift _ _ (hJB.trans (hBW''.mono hsU)) hW'
-  rcases hcross hBt with hle | ⟨D, E, hD, hE, hBE, hEh, hED⟩
+  rcases hcross hBΦ with hle | ⟨D, E, hD, hE, hBE, hEh, hED⟩
   · exact head W hW hΦBW (viab W hWt.1 (Anc.mono hΦs hΦBW)
       (hle.trans (hheight _ _ (Anc.mono hΦs hΦBW))))
   · obtain ⟨W', hW', hDW'⟩ := hGW D hD (hFB.trans ((hBE.mono hsU).trans hED))

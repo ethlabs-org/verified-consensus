@@ -186,7 +186,7 @@ theorem vote_frame_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
   -- the store geometry on the prefix
   obtain ⟨hGG, hGB⟩ := below_tips_compatible hUp hQQ fun C hC =>
     compatible_upTo hrun hnc hd hBp (hQU C hC) (hQB C hC)
-  have h := vote_frame_of_witnesses hrun' hnc' hf hy hc' hs (by rw [hst]; exact hsrc.above _) hGG
+  have h := vote_frame_of_witnesses hrun' hnc' hf hy hc' hs (by rw [hst]; exact hsrc.from _) hGG
     (fun D ⟨C, ⟨j, hC, hj⟩, hDC⟩ hFD => by
       obtain ⟨x', k', e'', hv', -, hs'', Hd, hHd, hHdr, hCHd⟩ :=
         honest_supporter_at hrun hnc hKB (hsync.toFrom hrun) hBK (Nat.zero_le _)
