@@ -683,9 +683,14 @@ theorem honest_block_accepted_from {s₀ : A.State}
       rw [hnone] at hb
       cases hb
   have hkσ : fg.keptσ d.head.root = fg.σ d.head.root := Store.Reachable.keptσ_eq h₁.fg hHb
-  have hgate := Store.Reachable.gate_kept h₁.fg (h₁.fg.tree_subset_kept hHt.1)
-    (B := B) (by rw [hkσ]; exact hσ')
-  rw [hkσ] at hgate
+  -- The proposer includes a gated timeout only with its named block in `K`.
+  have hgate : ∀ w ∈ Store.gated (fg.σ d.head.root) B.fgView, (fg.kept w).isSome := by
+    intro w hw
+    obtain ⟨a, ha, ht, hh, rfl⟩ := Store.mem_gated.1 hw
+    have ha' : a ∈ fg.proposalAttestations d.head := ha
+    obtain ⟨-, hv⟩ := List.mem_filter.1 ha'
+    simp only [decide_eq_true_eq] at hv
+    exact hv.2.2 ht hh
   exact Option.isSome_iff_exists.1 (Store.onBlock_isSome_of_guards rfl hnone (by rw [hHb]; rfl)
     hanc hknone (by rw [h₁.fg.tree_kept hHb]; rfl) hgate hσ')
 

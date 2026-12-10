@@ -365,11 +365,14 @@ theorem reset_of_high_source_at_from {P : Params} {A : NodeAC P}
       ((tr.state y k).fg.σ C.root).Th) = none at hcl
     have hc' := FG.Record.createAtt_eq_none.1 hcl
     rw [he] at hc'
-    rcases hc' with hl | hb
+    rcases hc' with hl | hb | hb
     · exact hl.1 hlock
     · obtain ⟨j, hj, att, hs, hah, -⟩ :=
-        (hrun.client_record_origin (hrun.time_nonneg k) hle hy _ _).1 hb
+        (hrun.client_record_origin (hrun.time_nonneg k) hle hy _ _).1 (Or.inl hb)
       exact hprev ⟨j, hj, att, hs, hah.symm ▸ hh⟩
+    · -- STAGE-B (witnessed timeout): the client also refuses after its one timeout at the height,
+      -- or a timeout after a finality pair there; such a refusal names no row for this entry.
+      sorry
 
 /-! ## Leaf 6 -/
 
@@ -1113,13 +1116,16 @@ private theorem client_progress_of_lock_at
     change (tr.state y k).record.createAtt y ((tr.state y k).fg.σ
       ((tr.state y k).fg.σ C.root).Th) = none at hcl
     rw [hσe] at hcl
-    rcases FG.Record.createAtt_eq_none.1 hcl with ⟨h1, h2⟩ | hb
+    rcases FG.Record.createAtt_eq_none.1 hcl with ⟨h1, h2⟩ | hb | hb
     · simp only [hEh, hETh] at h1 h2
       rcases hlock with hl | hl
       · exact absurd hl h1
       · exact absurd hl h2
-    rw [hEh, hETh] at hb
-    exact Or.inr ((hrun.client_record_origin ht hle hy _ _).1 hb)
+    · rw [hEh, hETh] at hb
+      exact Or.inr ((hrun.client_record_origin ht hle hy _ _).1 (Or.inl hb))
+    · -- STAGE-B (witnessed timeout): the new refusals (a timeout already recorded at the height,
+      -- or a timeout forbidden by a finality pair there) name no row for this entry.
+      sorry
 
 /-- **Row or high, at an `fg_attest` call**: an attest call at cut `k` on a held source `C`
 above `B`, by a caller honest at it and at `c_z` before any height advance, with `B`'s kind at

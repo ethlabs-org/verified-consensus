@@ -19,11 +19,10 @@ gate. The traversal is parent-first: a wrapper's parent wrapper is processed bef
 each step uses that an honest receiver and an honest signer record the same state for a block
 both keep (`keptσ_eq_at`), since kept blocks of honest nodes are told apart by their roots.
 
-The envelope nests the parent's wrapper only. Under today's attestation validity every gated
-witness is a `K`-ancestor of the parent (`Store.Reachable.gated_kept_anc`), so the parent chain
-covers it and the gate passes at the receiver (`Store.Reachable.gate_kept`). A rule that lets a
-current-height timeout name a block off the parent's chain must extend the envelope with witness
-children and this traversal with them (`docs/decisions.md` §"Protocol rules").
+The envelope nests the parent's wrapper only. Under the witnessed timeout a gated witness may lie
+off the parent's chain, so this traversal does not supply the receiver's gate (the `sorry` in
+`forward_receipt_kept_at`): the envelope must gain witness children, and this traversal with them
+(`docs/notes/witnessed-timeout-stage-b.md`).
 
 `tree_of_kept_below_F` turns admission to `K` into acceptance into `Σ.T` for a block above the
 receiver's finalized block. -/
@@ -152,14 +151,16 @@ theorem keptAt_of_mem_kept
       ⟨acc, (Trace.upTo_callAt tr).mp hc |>.2, hnew, hpost⟩⟩
 
 /-- **One step of the relay of `K`.** At a block call of `A` by a receiver honest through `j`,
-when `A`'s parent `P` is in the receiver's `K` and a signer honest at its cut admitted `A` to its
-`K`, the receiver keeps `A` after the call. -/
+when `A`'s parent `P` and the blocks of `A`'s gate are in the receiver's `K` and a signer honest at
+its cut admitted `A` to its `K`, the receiver keeps `A` after the call. -/
 theorem receipt_kept_at
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {x y : Fin sp.n} {k r j : Nat} {d : Time}
     (hd : 0 ≤ d) (hbj : ∀ m < j, tr.time m ≤ d) (hy : y ∈ H d) (hrj : r < j)
     {A P : Blk sp} (hx : x ∈ H (tr.time k)) (hk : tr.KeptAt x k A)
     (hp : A.parent = some P.root) (hP : P ∈ (tr.state y r).fg.keptSet)
+    (hW : ∀ w ∈ Store.gated ((tr.state y r).fg.keptσ P.root) A.fgView,
+      ((tr.state y r).fg.kept w).isSome)
     (hcall : tr.BlockCallAt y r A) :
     (tr.state y (r + 1)).fg.kept A.root = some A := by
   have hbr : ∀ m < r, tr.time m ≤ d := fun m hm => hbj m (by omega)
@@ -203,10 +204,9 @@ theorem receipt_kept_at
     | false =>
       obtain ⟨-, -, hpost⟩ := hlaw
       rw [hpost]
-      have hgate := hR.gate_kept hP hσ
       obtain ⟨st', hst'⟩ := Option.isSome_iff_exists.mp
         (Store.keep_isSome_of_guards hp hk0 (by rw [show Z.root = Z.root from rfl, hP]; rfl)
-          hgate hσ)
+          hW hσ)
       change (((tr.state y r).fg.keep A).getD (tr.state y r).fg).kept A.root = some A
       rw [hst', Option.getD_some]
       obtain ⟨-, -, -, -, -, -, -, rfl⟩ := Store.keep_eq_some hst'
@@ -217,11 +217,8 @@ reading cut `j` admits to its `K` every block of a received forwarding chain who
 each admitted to `K` by their signer at a cut where it was honest. No premise reads the
 receiver's `Σ.F`.
 
-The envelope nests the parent's wrapper only. Under today's attestation validity every gated
-witness of a block is a `K`-ancestor of its parent (`Store.Reachable.gated_kept_anc`), so the
-parent chain covers it; a rule that lets
-a timeout name a block off the parent's chain must add witness children to the envelope and to
-this traversal. -/
+The envelope nests the parent's wrapper only; under the witnessed timeout the receiver's gate is
+not yet supplied (open: witness children). -/
 theorem forward_receipt_kept_at
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {x y : Fin sp.n} {j : Nat} {d : Time}
@@ -256,7 +253,10 @@ theorem forward_receipt_kept_at
       rw [hrest] at hchild
       obtain ⟨hcall, hlt⟩ := deliverSeq_block_call (decodeForward_child hd').1 hchild
         (not_lt.mpr hslot')
-      have hkept := receipt_kept_at hrun hnc hd hbj hy (by omega) hxk hk hp hPe hcall
+      -- Stage B (witnessed timeout): the gate's blocks need not be `K`-ancestors of the parent,
+      -- so this traversal (parent wrapper only) does not supply them; the envelope's witness
+      -- children are to supply them, and this theorem is restated with them.
+      have hkept := receipt_kept_at hrun hnc hd hbj hy (by omega) hxk hk hp hPe sorry hcall
       exact kept_mono_upTo hrun hbj hy (Nat.succ_le_of_lt hlt) hej hkept
     rcases decodeForward_parent_cases hd' with ⟨hp, hgen⟩ |
       ⟨parent, pt, pp, P, hp, hdec, hpar, _, hlt, hpt⟩

@@ -34,6 +34,7 @@ theorem mem_foldl_target {n : Nat} {σ : FG.ChainState n} {atts : List (FG.Att n
         unfold FG.ChainState.processAtt at h
         dsimp only at h
         repeat' split at h
+        all_goals simp only [FG.ChainState.CountsAt] at *
         all_goals aesop
       exact this.imp_right fun h => ⟨a, List.mem_cons_self, h⟩
     · rw [hh, hT] at hb'
@@ -128,7 +129,8 @@ theorem justified_crossing {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable 
   obtain ⟨a, ha, rfl, hah, haT, hat⟩ := hv₁ v (Finset.mem_inter.1 hv).1
   obtain ⟨b, hb, hvb, hbh, hbT, hbt⟩ := hv₂ a.val (Finset.mem_inter.1 hv).2
   exact ⟨a, ha₁ a ha, b, ha₂ b hb, rfl,
-    ⟨hvb.symm, Or.inr (Or.inr ⟨by rw [hah, hbh, he], hat, hbt, by rw [haT, hbT]; exact hne⟩)⟩⟩
+    ⟨hvb.symm, Or.inr (Or.inr (Or.inr (Or.inr (Or.inl
+      ⟨by rw [hah, hbh, he], hat, hbt, by rw [haT, hbT]; exact hne⟩))))⟩⟩
 
 /-- **A finalization off a higher chain crosses it** (G1.2 at chain level). A block `F`
 finalized by the state of a held `X` of one reachable store, whose root is not the root of any

@@ -36,7 +36,8 @@ theorem mem_foldl_prog_of {n : Nat} {σ : FG.ChainState n} {atts : List (FG.Att 
         (a.h = σ.h ∧ a.T = σ.Th → a.val ∈ (σ.processAtt a).prog) := by
       clear * - σ a
       unfold FG.ChainState.processAtt
-      rcases hf : a.fin with _ | q <;> dsimp only <;> split_ifs <;> simp_all
+      rcases hf : a.fin with _ | q <;> dsimp only <;> split_ifs <;>
+        simp_all [FG.ChainState.CountsAt]
     rw [List.foldl_cons]
     refine ih ?_
     rw [hh, hT]

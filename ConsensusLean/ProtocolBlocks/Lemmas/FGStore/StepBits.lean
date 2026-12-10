@@ -41,7 +41,8 @@ theorem foldl_processAtt_bits (σ : ChainState n) (atts : List (Att n)) :
       clear he ih
       unfold ChainState.processAtt at hv
       repeat' split at hv
-      all_goals simp only [Finset.mem_union, Finset.mem_insert] at hv
+      all_goals simp only [Finset.mem_union, Finset.mem_insert] at hv ⊢
+      all_goals simp only [ChainState.CountsAt] at *
       all_goals aesop
     obtain ⟨h1, h2⟩ := ih (σ.processAtt b)
     refine ⟨h1.trans hb.1, fun v hv => ?_⟩
@@ -90,30 +91,62 @@ end Consensus.Goldilocks.Healing
 
 namespace Consensus.Goldilocks.Store
 
-/-- A progress bit after counting is old or set by a counted attestation on the entry. -/
+/-- A progress bit after counting is old or set by a counted attestation: a timeout (naming any
+block) or a vote on the entry. -/
 theorem mem_foldl_prog {n : Nat} {σ : FG.ChainState n} {atts : List (FG.Att n)}
     {v : Fin n} (h : v ∈ (atts.foldl FG.ChainState.processAtt σ).prog) :
-    v ∈ σ.prog ∨ ∃ a ∈ atts, a.val = v ∧ a.T = σ.Th := by
+    v ∈ σ.prog ∨ ∃ a ∈ atts, a.val = v ∧ a.h = σ.h ∧ (a.timeout = true ∨ a.T = σ.Th) := by
   induction atts generalizing σ with
   | nil => exact Or.inl h
   | cons a as ih =>
     obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_processAtt_eq σ [a]
     have hT : (σ.processAtt a).Th = σ.Th := by simpa using congrArg FG.ChainState.Th he
+    have hh : (σ.processAtt a).h = σ.h := by simpa using congrArg FG.ChainState.h he
     rcases ih h with h | ⟨b, hb, hb'⟩
-    · have : v ∈ σ.prog ∨ (a.val = v ∧ a.T = σ.Th) := by
+    · have : v ∈ σ.prog ∨ (a.val = v ∧ a.h = σ.h ∧ (a.timeout = true ∨ a.T = σ.Th)) := by
+        unfold FG.ChainState.processAtt at h
+        dsimp only at h
+        split at h
+        · rename_i hc
+          have hp : v ∈ insert a.val σ.prog := by
+            revert h; split <;> (try split) <;> intro h <;> simpa using h
+          rcases Finset.mem_insert.1 hp with hp | hp
+          · exact Or.inr ⟨hp.symm, hc⟩
+          · exact Or.inl hp
+        · left
+          revert h; split <;> (try split) <;> intro h <;> simpa using h
+      exact this.imp_right fun h => ⟨a, List.mem_cons_self, h⟩
+    · exact Or.inr ⟨b, List.mem_cons_of_mem _ hb, hb'.1, hh ▸ hb'.2.1, hT ▸ hb'.2.2⟩
+
+/-- A target bit after counting is old or set by a counted target vote on the entry. -/
+theorem mem_foldl_target {n : Nat} {σ : FG.ChainState n} {atts : List (FG.Att n)}
+    {v : Fin n} (h : v ∈ (atts.foldl FG.ChainState.processAtt σ).target) :
+    v ∈ σ.target ∨ ∃ a ∈ atts, a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th ∧ a.timeout = false := by
+  induction atts generalizing σ with
+  | nil => exact Or.inl h
+  | cons a as ih =>
+    obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_processAtt_eq σ [a]
+    have hh : (σ.processAtt a).h = σ.h := by simpa using congrArg FG.ChainState.h he
+    have hT : (σ.processAtt a).Th = σ.Th := by simpa using congrArg FG.ChainState.Th he
+    rcases ih h with h | ⟨b, hb, hb'⟩
+    · have : v ∈ σ.target ∨ (a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th ∧ a.timeout = false) := by
+        clear ih he hh hT
         unfold FG.ChainState.processAtt at h
         dsimp only at h
         repeat' split at h
-        all_goals simp_all
-        all_goals exact h.elim (fun h => Or.inr h.symm) Or.inl
+        all_goals simp only [FG.ChainState.CountsAt] at *
+        all_goals aesop
       exact this.imp_right fun h => ⟨a, List.mem_cons_self, h⟩
-    · exact Or.inr ⟨b, List.mem_cons_of_mem _ hb, hb'.1, hT ▸ hb'.2⟩
+    · rw [hh, hT] at hb'
+      exact Or.inr ⟨b, List.mem_cons_of_mem _ hb, hb'⟩
 
-/-- A block counts progress, then keeps its height and entry or crosses with a quorum. -/
+/-- A block counts progress (timeouts at the height and votes on the entry), then keeps its height
+and entry or crosses with a quorum. -/
 theorem step_prog {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n} {B : FG.FGBlock gp.n}
     (h : gp.stateTransition σ B = some σ') (ht : σ.target ⊆ σ.prog) :
     σ'.target ⊆ σ'.prog ∧ ∃ p : Finset (Fin gp.n),
-      (∀ v ∈ p, v ∈ σ.prog ∨ ∃ a ∈ B.atts, a.val = v ∧ a.T = σ.Th) ∧
+      (∀ v ∈ p, v ∈ σ.prog ∨ ∃ a ∈ B.atts, a.val = v ∧ a.h = σ.h ∧
+        (a.timeout = true ∨ a.T = σ.Th)) ∧
       ((σ'.h = σ.h ∧ σ'.Th = σ.Th ∧ σ'.prog = p) ∨ (gp.q ≤ p.card ∧ σ'.prog = ∅)) := by
   obtain ⟨-, rfl⟩ := gp.stateTransition_eq_some.1 h
   have hsub := FG.ChainState.foldl_processAtt_target_subset { σ with s := B.slot } B.atts ht

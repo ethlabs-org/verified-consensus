@@ -51,6 +51,9 @@ theorem left_entry_origin_at
   have hU := hrun.toLocalRun.coherent hnc
   obtain ⟨W, hW, att, ha, haT, haHz⟩ := Healing.honest_att_of_left
     (Compose.Growing.reachable_at hrun ht hy hle) hq hET hEC hlt
+  -- STAGE-B (witnessed timeout): the honest attestation may be a timeout at the entry's height
+  -- naming another block. Open: its source in the healing argument.
+  replace haT : att.T = E.root := haT.elim id fun _ => sorry
   have haH := hrun.antitone (le_max_right _ _) haHz
   obtain ⟨_, hi, -, d, hd, hs⟩ := hrun.toLocalRun.held_att_signed ht hle hy hW ha haH
   have hdk := hd.trans hi
@@ -322,6 +325,9 @@ theorem left_entry_covered_before_at
   have hU := hrun.toLocalRun.coherent hnc
   obtain ⟨W, hW, att, ha, haT, haHz⟩ := Healing.honest_att_of_left
     (Compose.Growing.reachable_at hrun ht hy hle) hq hET hEC hlt
+  -- STAGE-B (witnessed timeout): the honest attestation may be a timeout at the entry's height
+  -- naming another block. Open: its source in the healing argument.
+  replace haT : att.T = E.root := haT.elim id fun _ => sorry
   have haH := hrun.antitone (le_max_right _ _) haHz
   obtain ⟨_, hi, -, d, hd, hs⟩ := hrun.toLocalRun.held_att_signed ht hle hy hW ha haH
   have hdk := hd.trans hi

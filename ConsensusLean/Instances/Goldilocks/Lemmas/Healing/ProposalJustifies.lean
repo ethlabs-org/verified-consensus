@@ -62,8 +62,8 @@ theorem justify_step' (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈ 
         v ∈ (X.fgPayload.foldl FG.ChainState.processAtt { σ with s := X.slot }).fin σ.hj) := by
     intro v hv
     obtain ⟨a, rfl, hah, haT, hto, hfin, hin | ⟨Z, -, hZ, haZ⟩⟩ := hrow v hv
-    · obtain ⟨h1, h2⟩ := brow a hin hah haT
-      exact ⟨h1 hto, fun hb hp => h2 _ (hfin hb hp) hp⟩
+    · obtain ⟨h1, h2⟩ := brow a hin hah
+      exact ⟨h1 hto haT, fun hb hp => h2 _ (hfin hb hp) hp⟩
     · obtain ⟨h1, h2⟩ := (rows_counted hr hy i hPr Z hZ a haZ).2 hah haT
       exact ⟨bt (h1 hto), fun hb hp => bf _ (h2 _ (hfin hb hp) hp)⟩
   obtain ⟨c, -, -, -, hc⟩ :=
@@ -137,7 +137,7 @@ theorem proposal_rows_placed_from (h : Node.LocalRun proposer dg H sg tr ini)
     exact ⟨Z, hmono hZ, hZd.mono hmono, haZ⟩
   · left
     rw [hpay]
-    refine List.mem_filter.2 ⟨hpool, decide_eq_true ⟨Or.inl ⟨?_, ?_⟩, hon, fun _ _ => ?_⟩⟩
+    refine List.mem_filter.2 ⟨hpool, decide_eq_true ⟨Or.inl ⟨?_, Or.inr ?_⟩, hon, fun _ _ => ?_⟩⟩
     · rw [hdroot, hah]
     · rw [hdroot, haT]
     · rw [haT]

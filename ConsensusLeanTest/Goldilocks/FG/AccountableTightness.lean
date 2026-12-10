@@ -53,8 +53,9 @@ theorem foldl_tvs_none (vs : List (Fin n)) (σ : ChainState n) (h T : Nat) (hh :
   | nil => simp [tvs]
   | cons v vs ih =>
     simp only [tvs, List.map_cons, List.foldl_cons] at ih ⊢
-    rw [ih _ (by simp [ChainState.processAtt, hh, hT]) (by simp [ChainState.processAtt, hh, hT])]
-    simp [ChainState.processAtt, hh, hT]
+    rw [ih _ (by simp [ChainState.processAtt, ChainState.CountsAt, hh, hT])
+      (by simp [ChainState.processAtt, ChainState.CountsAt, hh, hT])]
+    simp [ChainState.processAtt, ChainState.CountsAt, hh, hT]
 
 /-- Counting target votes for the chain's own entry, with a pending finality pair `p`. -/
 theorem foldl_tvs_some (vs : List (Fin n)) (σ : ChainState n) (h T : Nat) (p : Nat × Nat)
@@ -66,9 +67,10 @@ theorem foldl_tvs_some (vs : List (Fin n)) (σ : ChainState n) (h T : Nat) (p : 
   | nil => simp [tvs]
   | cons v vs ih =>
     simp only [tvs, List.map_cons, List.foldl_cons] at ih ⊢
-    rw [ih _ (by simp [ChainState.processAtt, hh, hT, hp])
-      (by simp [ChainState.processAtt, hh, hT, hp]) (by simp [ChainState.processAtt, hh, hT, hp])]
-    simp [ChainState.processAtt, hh, hT, hp]
+    rw [ih _ (by simp [ChainState.processAtt, ChainState.CountsAt, hh, hT, hp])
+      (by simp [ChainState.processAtt, ChainState.CountsAt, hh, hT, hp])
+      (by simp [ChainState.processAtt, ChainState.CountsAt, hh, hT, hp])]
+    simp [ChainState.processAtt, ChainState.CountsAt, hh, hT, hp]
 
 /-- The validators `[a, b)` with `b ≤ n` are `b − a`. -/
 theorem card_filter_Ico (a b : Nat) (hb : b ≤ n) :
@@ -142,7 +144,9 @@ theorem branch_F (vs : List (Fin n)) (hvs : (gp n).q ≤ vs.toFinset.card) (r₁
   simp [FGParams.chainState, FGParams.stateTransition, ChainState.init, foldl_tvs_none,
     foldl_tvs_some, mem_tvs, FGParams.heightEvents, FGParams.finalizePrune, FGParams.bestFinal,
     FGParams.justifies, FGParams.timesOut, ChainState.advance,
-    ChainState.previousHeightJustified, ChainState.validAtt, Att.WellFormed, hvs, FGParams.KW]
+    ChainState.previousHeightJustified, ChainState.validAtt, ChainState.CountsAt, Att.WellFormed,
+    hvs,
+    FGParams.KW]
 
 theorem mem_bothAtts (a : Att n) : a ∈ bothAtts n ↔
     (∃ v : Fin n, v.val < (gp n).q ∧ (⟨v, 1, 0, false, none⟩ : Att n) = a) ∨
@@ -165,7 +169,7 @@ theorem convicted_eq_overlap : convicted n = overlap n := by
         ⟨x, hx, rfl⟩ <;>
       rcases hb with ⟨y, hy, rfl⟩ | ⟨y, hy, rfl⟩ | ⟨y, hy, rfl⟩ | ⟨y, hy, rfl⟩ | ⟨y, hy, rfl⟩ |
         ⟨y, hy, rfl⟩ <;>
-      simp [slashable, e1, e2] at hab ⊢ <;>
+      simp [slashable, e1, e1', e2, e4, Att.content] at hab ⊢ <;>
       omega
   · rintro ⟨h1, h2⟩
     refine ⟨⟨v, 2, 1, false, some (1, 0)⟩, (mem_bothAtts n _).mpr ?_,

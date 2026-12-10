@@ -386,11 +386,11 @@ theorem processAtt_own {σ : FG.ChainState gp.n} {a : FG.Att gp.n} (hh : a.h = �
                  | none => σ.fin } := by
   unfold FG.ChainState.processAtt
   rcases hfa : a.fin with _ | p
-  · dsimp only; rw [ite_eq_left ⟨hh, hT⟩, hto]; rfl
+  · dsimp only; rw [ite_eq_left (show σ.CountsAt a from ⟨hh, Or.inr hT⟩), hto]; rfl
   · dsimp only
     rw [ite_eq_left (hf p (by rw [hfa]; rfl))]
     dsimp only
-    rw [ite_eq_left ⟨hh, hT⟩, hto]; rfl
+    rw [ite_eq_left (show σ.CountsAt a from ⟨hh, Or.inr hT⟩), hto]; rfl
 
 theorem heightEvents_quiet {σ : FG.ChainState gp.n}
     (hpend : σ.pending = [] ∨ ∃ p, σ.pending = [p] ∧ (σ.fin p.1).card < gp.q ∧ σ.hF < p.1)
@@ -421,7 +421,7 @@ theorem st_own {σ : FG.ChainState gp.n} {B : FG.FGBlock gp.n} {a : FG.Att gp.n}
   rw [stateTransition_eq gp hs (by
     rw [hb]; intro a' ha
     cases ha with
-    | head => exact ⟨hwf, Or.inl ⟨hh, hT⟩⟩
+    | head => exact ⟨hwf, Or.inl ⟨hh, Or.inr hT⟩⟩
     | tail _ h => cases h), hb, List.foldl_cons, List.foldl_nil,
     processAtt_own gp (σ := { σ with s := B.slot }) hh hT hto hf]
 
@@ -1106,7 +1106,7 @@ theorem row_valid_iff {m q : Nat} (y : Fin sp.n) (hq : 1 ≤ q) :
         split_ifs at hpp
         · cases hpp
         · simp only [List.mem_singleton, Prod.mk.injEq] at hpp; omega
-  · rintro rfl; exact Or.inl ⟨by rw [row_h, cs_h], by rw [row_T, cs_Th]⟩
+  · rintro rfl; exact Or.inl ⟨by rw [row_h, cs_h], Or.inr (by rw [row_T, cs_Th])⟩
 
 /-- The other validator. -/
 def other (y : Fin sp.n) : Fin sp.n := if y = w0 then w1 else w0

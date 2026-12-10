@@ -233,7 +233,8 @@ theorem quorum_free_entries : QuorumFreeEntries P ACP := by
   -- The progress set of a state holds the signers of attestations on its chain on its entry.
   have hU : ∀ W, st.Anc (P.genesisBlock acp₀) W →
       (st.σ W.root).target ⊆ (st.σ W.root).prog ∧ ∀ v ∈ (st.σ W.root).prog,
-        ∃ W' ∈ st.tree, st.Anc W' W ∧ ∃ a ∈ W'.fgPayload, a.val = v ∧ a.T = (st.σ W.root).Th := by
+        ∃ W' ∈ st.tree, st.Anc W' W ∧ ∃ a ∈ W'.fgPayload, a.val = v ∧
+          a.h = (st.σ W.root).h ∧ (a.timeout = true ∨ a.T = (st.σ W.root).Th) := by
     intro W hW
     induction hW with
     | refl =>
@@ -243,8 +244,8 @@ theorem quorum_free_entries : QuorumFreeEntries P ACP := by
       obtain ⟨-, h2, hp⟩ := id hpar
       obtain ⟨htp, p, hpv, hcase⟩ := step_prog (step_σ hr hy h2 hp) ih.1
       refine ⟨htp, ?_⟩
-      rcases hcase with ⟨-, hTh, hpe⟩ | ⟨-, hpe⟩
-      · rw [hpe, hTh]
+      rcases hcase with ⟨hhe, hTh, hpe⟩ | ⟨-, hpe⟩
+      · rw [hpe, hTh, hhe]
         intro v hv
         rcases hpv v hv with hv | ⟨a, ha, hav, haT⟩
         · obtain ⟨W', hW't, hW', a, ha, h'⟩ := ih.2 v hv
@@ -267,9 +268,13 @@ theorem quorum_free_entries : QuorumFreeEntries P ACP := by
       obtain ⟨-, p, hpv, hcase⟩ := step_prog (step_σ hr hy h2 hp) (hU _ (hg _ h1)).1
       have hpn : ∀ v ∈ p, v ∈ namers P ACP H tr T₀ E := by
         intro v hv
-        rcases hpv v hv with hv | ⟨a, ha, hav, haT⟩
-        · obtain ⟨W', hW't, hW', a, ha, hav, haT⟩ := (hU _ (hg _ h1)).2 v hv
-          exact hav ▸ hN W' hW't (hW'.trans hW₁X) a ha (haT.trans ihT)
+        -- STAGE-B (witnessed timeout): a timeout at the entry's height counts whatever block it
+        -- names, so its signer must be among the namers (G1.10 to be restated with timeouters).
+        rcases hpv v hv with hv | ⟨a, ha, hav, -, haT | haT⟩
+        · obtain ⟨W', hW't, hW', a, ha, hav, -, haT | haT⟩ := (hU _ (hg _ h1)).2 v hv
+          · sorry
+          · exact hav ▸ hN W' hW't (hW'.trans hW₁X) a ha (haT.trans ihT)
+        · sorry
         · exact hav ▸ hN _ h2 hWX a ha (haT.trans ihT)
       rcases hcase with ⟨hh, hTh, -⟩ | ⟨hq, -⟩
       · exact ⟨hh.trans ihh, hTh.trans ihT⟩
@@ -280,8 +285,9 @@ theorem quorum_free_entries : QuorumFreeEntries P ACP := by
     · exact hXt
   obtain ⟨hh, hTh⟩ := hP X hAX .refl
   refine ⟨hh, hTh, hcard _ fun v hv => ?_⟩
-  obtain ⟨W', hW't, hW', a, ha, hav, haT⟩ := (hU X (hg X hXt)).2 v hv
-  exact hav ▸ hN W' hW't hW' a ha (haT.trans hTh)
+  obtain ⟨W', hW't, hW', a, ha, hav, -, haT | haT⟩ := (hU X (hg X hXt)).2 v hv
+  · sorry -- STAGE-B (witnessed timeout): as above, timeouters at the entry's height.
+  · exact hav ▸ hN W' hW't hW' a ha (haT.trans hTh)
 
 end Consensus.Goldilocks.Store
 

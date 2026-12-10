@@ -19,16 +19,16 @@ private def Quorum (gp : FG.FGParams) (c : List (FG.FGBlock gp.n)) (T : Nat) : P
   ∃ Q : Finset (Fin gp.n), gp.q ≤ Q.card ∧ ∀ v ∈ Q, ∃ a ∈ gp.chainAtts c, a.val = v ∧ a.T = T
 
 /-- The justified and finalized roots of a chain state and its pending pairs are genesis or named
-by a quorum of attestations on the chain; its progress bits by attestations on its entry. -/
+by a quorum of attestations on the chain; its target bits by attestations on its entry. -/
 private structure Named (gp : FG.FGParams) (c : List (FG.FGBlock gp.n))
     (σ : FG.ChainState gp.n) : Prop where
-  prog : ∀ v ∈ σ.prog, ∃ a ∈ gp.chainAtts c, a.val = v ∧ a.T = σ.Th
+  target : ∀ v ∈ σ.target, ∃ a ∈ gp.chainAtts c, a.val = v ∧ a.T = σ.Th
   pending : ∀ p ∈ σ.pending, Quorum gp c p.2
   J : σ.J = gp.genesis ∨ Quorum gp c σ.J
   F : σ.F = gp.genesis ∨ Quorum gp c σ.F
 
 private theorem named_step (gp : FG.FGParams) {c : List (FG.FGBlock gp.n)}
-    {σ σ' : FG.ChainState gp.n} {B : FG.FGBlock gp.n} (hc : gp.chainState c = some σ)
+    {σ σ' : FG.ChainState gp.n} {B : FG.FGBlock gp.n} (_hc : gp.chainState c = some σ)
     (hN : Named gp c σ) (h : gp.stateTransition σ B = some σ') : Named gp (c ++ [B]) σ' := by
   have hatts : gp.chainAtts (c ++ [B]) = gp.chainAtts c ++ B.atts := by
     simp [FG.FGParams.chainAtts]
@@ -36,17 +36,15 @@ private theorem named_step (gp : FG.FGParams) {c : List (FG.FGBlock gp.n)}
     rw [hatts]; exact List.mem_append_left _ h
   have liftQ : ∀ {T}, Quorum gp c T → Quorum gp (c ++ [B]) T := fun ⟨Q, hQ, hv⟩ =>
     ⟨Q, hQ, fun v hv' => let ⟨a, ha, h1⟩ := hv v hv'; ⟨a, liftA ha, h1⟩⟩
-  obtain ⟨-, -, -, -, -, -, -, -, -, hts⟩ := FG.chain_invariants gp c σ hc
   obtain ⟨-, rfl⟩ := gp.stateTransition_eq_some.1 h
-  have hsub := FG.ChainState.foldl_processAtt_target_subset { σ with s := B.slot } B.atts hts
-  have hP := fun v => @Store.mem_foldl_prog _ { σ with s := B.slot } B.atts v
+  have hP := fun v => @Store.mem_foldl_target _ { σ with s := B.slot } B.atts v
   obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
-  rw [he] at hsub hP ⊢
-  dsimp only at hsub hP ⊢
-  have hprog : ∀ v ∈ p, ∃ a ∈ gp.chainAtts (c ++ [B]), a.val = v ∧ a.T = σ.Th := by
+  rw [he] at hP ⊢
+  dsimp only at hP ⊢
+  have htgt : ∀ v ∈ t, ∃ a ∈ gp.chainAtts (c ++ [B]), a.val = v ∧ a.T = σ.Th := by
     intro v hv
-    rcases hP v hv with hv | ⟨a, ha, h1, h2⟩
-    · obtain ⟨a, ha, h'⟩ := hN.prog v hv
+    rcases hP v hv with hv | ⟨a, ha, h1, -, h2, -⟩
+    · obtain ⟨a, ha, h'⟩ := hN.target v hv
       exact ⟨a, liftA ha, h'⟩
     · exact ⟨a, by rw [hatts]; exact List.mem_append_right _ ha, h1, h2⟩
   obtain ⟨F, hF, σ₁, rfl, hFc, hcase⟩ := gp.heightEvents_cases
@@ -58,7 +56,7 @@ private theorem named_step (gp : FG.FGParams) {c : List (FG.FGBlock gp.n)}
     · exact hN.F.imp_right liftQ
     · exact Or.inr (liftQ (hN.pending _ hm))
   rcases hcase with ⟨hj, he'⟩ | ⟨-, -, he'⟩ | ⟨-, -, he'⟩ <;> rw [he']
-  · have hQ : Quorum gp (c ++ [B]) σ.Th := ⟨t, hj.1, fun v hv => hprog v (hsub hv)⟩
+  · have hQ : Quorum gp (c ++ [B]) σ.Th := ⟨t, hj.1, htgt⟩
     refine ⟨by simp [FG.ChainState.advance], fun r hr => ?_, Or.inr hQ, hF₁⟩
     simp only [FG.ChainState.advance] at hr
     rcases List.mem_append.1 (List.mem_of_mem_drop hr) with hr | hr
@@ -67,7 +65,7 @@ private theorem named_step (gp : FG.FGParams) {c : List (FG.FGBlock gp.n)}
       subst hr
       exact hQ
   · exact ⟨by simp [FG.ChainState.advance], hpend, hN.J.imp_right liftQ, hF₁⟩
-  · exact ⟨hprog, hpend, hN.J.imp_right liftQ, hF₁⟩
+  · exact ⟨htgt, hpend, hN.J.imp_right liftQ, hF₁⟩
 
 private theorem named (gp : FG.FGParams) {c : List (FG.FGBlock gp.n)} {σ : FG.ChainState gp.n}
     (h : gp.chainState c = some σ) : Named gp c σ :=

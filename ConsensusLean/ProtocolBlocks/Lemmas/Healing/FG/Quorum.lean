@@ -46,23 +46,27 @@ theorem J_height_le (hr : st.Reachable acp₀) {W J : NodeBlock P ACP}
 /-- **The prefix-local quorum-free core** (the counting of
 `Store.quorum_free_entries` at one store). If no honest signer has an attestation naming `E` on a
 block of the store and the faulty validators are fewer than `q`, then every block above an
-ancestor with entry `E` keeps that ancestor's height and the entry `E`. -/
+ancestor with entry `E` keeps that ancestor's height and the entry `E`, when no honest signer has
+a timeout at that height either. -/
 theorem entry_kept (hr : st.Reachable acp₀) {H : Set (Fin P.n)} (hq : Hᶜ.ncard < P.fg.q)
-    {E : NodeBlock P ACP}
-    (hE : ∀ W ∈ st.tree, ∀ a ∈ W.fgPayload, a.T = E.root → a.val ∉ H)
-    {A X : NodeBlock P ACP} (hAX : st.Anc A X) (hATh : (st.σ A.root).Th = E.root) :
+    {E : NodeBlock P ACP} {A X : NodeBlock P ACP}
+    (hE : ∀ W ∈ st.tree, ∀ a ∈ W.fgPayload,
+      (a.T = E.root ∨ (a.timeout = true ∧ a.h = (st.σ A.root).h)) → a.val ∉ H)
+    (hAX : st.Anc A X) (hATh : (st.σ A.root).Th = E.root) :
     (st.σ X.root).h = (st.σ A.root).h ∧ (st.σ X.root).Th = E.root :=
   Goldilocks.Store.entry_kept P ACP hr hq hE hAX hATh
 
 /-- **A high `Σ.J` is compatible with `B`** when, for every high entry of
-the store that conflicts with `B`, no honest signer has an attestation naming it on a block of
-the store: otherwise its entry is kept above it (`entry_kept`), against `h_j < h` at the block
+the store that conflicts with `B`, no honest signer has an attestation naming it, or a timeout at
+its height, on a block of the store: otherwise its entry is kept above it (`entry_kept`),
+against `h_j < h` at the block
 whose state justifies it. A genesis `Σ.J` is below `B`. -/
 theorem J_compatible_of_rows (hr : st.Reachable acp₀) {H : Set (Fin P.n)}
     (hq : Hᶜ.ncard < P.fg.q) {U : Set (NodeBlock P ACP)} (hU : Coherent U) (hsub : st.tree ⊆ U)
     {B : NodeBlock P ACP} (hgB : Goldilocks.Anc U (P.genesisBlock acp₀) B) {Hz : Nat}
     (hrow : ∀ E ∈ st.tree, Hz + 1 ≤ (st.σ E.root).h → (st.σ E.root).Th = E.root →
-      ¬ Goldilocks.Compatible U E B → ∀ W ∈ st.tree, ∀ a ∈ W.fgPayload, a.T = E.root → a.val ∉ H)
+      ¬ Goldilocks.Compatible U E B → ∀ W ∈ st.tree, ∀ a ∈ W.fgPayload,
+        (a.T = E.root ∨ (a.timeout = true ∧ a.h = (st.σ E.root).h)) → a.val ∉ H)
     (hj : Hz + 1 ≤ st.hj) : Goldilocks.Compatible U st.J B := by
   obtain ⟨-, hJ, -, ⟨Bj, hBj, hBjJ, hBjhj⟩, -⟩ :=
     Goldilocks.Store.cache_invariants P ACP acp₀ st hr

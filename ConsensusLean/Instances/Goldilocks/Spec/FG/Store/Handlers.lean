@@ -20,10 +20,9 @@ and `none` otherwise; `keep` the state after a `K` admission (applied when `onBl
 states these follow from the `K` tests (`Σ.T ⊆ K`, and a block of `K` that extends `Σ.F` is in
 `Σ.T`).
 
-Under today's chain rules a gated row names the parent chain's entry, a block of the parent's
-chain and so in `K`: on reachable states the gate passes for every block whose state transition
-from its kept parent succeeds (`Reachable.gate_kept`); it can name a missing root only for a
-block whose transition fails, which both handlers refuse anyway.
+Under the witnessed timeout a gated row (a timeout at the parent state's height) may name any
+block, on the parent's chain or not; both handlers refuse a block while a block its gate names is
+missing from `K`.
 
 This module holds only what the Challenge statements reach; `Store.Step` and `Reachable` are in
 `Milestones/Spec/FG/Store/Handlers` (`docs/decisions.md`

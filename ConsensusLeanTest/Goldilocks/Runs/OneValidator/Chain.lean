@@ -244,9 +244,10 @@ theorem trans_gen {m : Nat} (hm : 2 ≤ m) (σ : FG.ChainState gp.n) (B : FG.FGB
   rw [ite_pos ⟨by rw [hs, hsl]; omega, by
     rw [hatts]; intro a ha
     rw [List.mem_singleton] at ha; subst ha
-    exact ⟨by simp [FG.Att.WellFormed]; omega, Or.inl ⟨hh.symm, hTh.symm⟩⟩⟩]
+    exact ⟨by simp [FG.Att.WellFormed]; omega, Or.inl ⟨hh.symm, Or.inr hTh.symm⟩⟩⟩]
   refine ⟨_, rfl, ?_⟩
-  simp [hatts, FG.ChainState.processAtt, FG.FGParams.heightEvents, FG.FGParams.finalizePrune,
+  simp [hatts, FG.ChainState.processAtt, FG.ChainState.CountsAt, FG.FGParams.heightEvents,
+    FG.FGParams.finalizePrune,
     FG.FGParams.bestFinal, FG.FGParams.justifies, FG.ChainState.advance,
     FG.ChainState.previousHeightJustified,
     FG.FGParams.KW, hq, hh, hTh, htg, hpg, hpd, hhj, hsl]
@@ -277,9 +278,10 @@ theorem trans_one (σ : FG.ChainState gp.n) (B : FG.FGBlock gp.n) (v : Fin gp.n)
   rw [ite_pos ⟨by rw [hs, hsl]; omega, by
     rw [hatts]; intro a ha
     rw [List.mem_singleton] at ha; subst ha
-    exact ⟨by simp [FG.Att.WellFormed], Or.inl ⟨hh.symm, hTh.symm⟩⟩⟩]
+    exact ⟨by simp [FG.Att.WellFormed], Or.inl ⟨hh.symm, Or.inr hTh.symm⟩⟩⟩]
   refine ⟨_, rfl, ?_⟩
-  simp [hatts, FG.ChainState.processAtt, FG.FGParams.heightEvents, FG.FGParams.finalizePrune,
+  simp [hatts, FG.ChainState.processAtt, FG.ChainState.CountsAt, FG.FGParams.heightEvents,
+    FG.FGParams.finalizePrune,
     FG.FGParams.bestFinal, FG.FGParams.justifies, FG.ChainState.advance,
     FG.ChainState.previousHeightJustified,
     FG.FGParams.KW, hq, hh, hTh, htg, hpg, hpd, hhj, hsl, hF, hhF]
@@ -710,7 +712,8 @@ theorem proposalAttestations_blk {fg : Store sp1.toParams N1.Payload} {τ : Nat}
         omega
   rw [hnone, List.nil_append, List.filter_singleton]
   have hval : (fg.σ (blk (k + 1)).root).validAtt (att (k + 1)) :=
-    Or.inl ⟨by rw [att_h _ (by omega), hS.h, hexp_succ], by rw [att_T (by omega), hS.Th]; rfl⟩
+    Or.inl ⟨by rw [att_h _ (by omega), hS.h, hexp_succ],
+      Or.inr (by rw [att_T (by omega), hS.Th]; rfl)⟩
   have hnot : ¬ fg.OnChain (blk (k + 1)) (att (k + 1)) := by
     rintro ⟨X, hX, -, hmem⟩
     obtain ⟨m, hm, rfl⟩ := (mem_tree_iff h.blocks).1 hX

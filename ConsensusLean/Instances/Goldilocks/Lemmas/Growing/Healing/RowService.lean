@@ -431,13 +431,17 @@ theorem sign_of_report_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     change (tr.state z (r + 1)).record.createAtt z ((tr.state z (r + 1)).fg.σ
       ((tr.state z (r + 1)).fg.σ C.root).Th) = none at hcl
     rw [hσe] at hcl
-    rcases FG.Record.createAtt_eq_none.1 hcl with ⟨hl, hl'⟩ | hb
+    rcases FG.Record.createAtt_eq_none.1 hcl with ⟨hl, hl'⟩ | hb | hb
     · obtain ⟨r', hr'⟩ := Option.ne_none_iff_exists'.1 hl
       have := hp.record_entry_eq_at h0 leR1 hzz hrb hhT (Or.inr (Or.inr hr'))
         ho hB hTB ht hle hy hT rfl hTe
       exact absurd (by rw [hr', this, hTe]) hl'
-    · obtain ⟨k, hk, att, hsk, hah, -⟩ := (hrun.toLocalRun.client_record_origin h0 leR1 hz _ _).1 hb
+    · obtain ⟨k, hk, att, hsk, hah, -⟩ :=
+        (hrun.toLocalRun.client_record_origin h0 leR1 hz _ _).1 (Or.inl hb)
       exact ⟨k, att, hsk, (hrun.time_mono hk.le).trans hts'.le, hah⟩
+    · -- STAGE-B (witnessed timeout): the new refusals (one timeout per height, none after a
+      -- finality pair there) name no row for this entry. Open.
+      sorry
 
 /-- A bounded same-height report of a node honest at the report and at `c_z` supplies the exact
 entry attestation, with historical finality permission checked at the actual signing cut. -/

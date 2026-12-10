@@ -187,9 +187,10 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
         unfold Store.proposalAttestations
         refine List.mem_filter.2 ⟨ha, ?_⟩
         simp only [decide_eq_true_eq]
-        exact ⟨Or.inl ⟨by omega, haT.trans hWT.symm⟩, hon, fun _ _ => by
+        exact ⟨Or.inl ⟨by omega, Or.inr (haT.trans hWT.symm)⟩, hon, fun _ _ => by
           rw [haT, hr.tree_kept (r := st.J.root) hJm]; rfl⟩
-      exact brow a haB (by simp only; omega) (by simp only; rw [hWT]; exact haT)
+      exact (brow a haB (by simp only; omega)).imp_left
+        fun h ht => h ht (by simp only; rw [hWT]; exact haT)
   -- the target quorum of `J`'s justification
   obtain ⟨cX, hcX, -, hattX⟩ := Goldilocks.Store.held_chain hr hX
   obtain ⟨Qt, hQt, hvt⟩ := (Goldilocks.Store.justification_quorum P.fg hcX).2 (by omega)
@@ -265,7 +266,7 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
     rw [hYhF, hYF, hYpj, hYpJ, ← hWj, ← hWJ] at hfa
     obtain ⟨Z, hZ, hZY, haZ⟩ := hattY a ha
     have hrow : a.WellFormed ∧ (a.h < (st.σ Yp.root).h ∨
-        (a.h = (st.σ Yp.root).h ∧ a.T = (st.σ Yp.root).Th)) := by
+        (a.h = (st.σ Yp.root).h ∧ (a.timeout = true ∨ a.T = (st.σ Yp.root).Th))) := by
       rcases anc_parent hYp hpr hZY with rfl | h'
       · have hv := (P.fg.stateTransition_eq_some.1 hstY).1.2 a haZ
         rcases hv.2 with hentry | ⟨_, -, -, -, hlt⟩
@@ -275,8 +276,11 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
         exact ⟨hwf, hc.imp_right fun h => ⟨h.1, h.2.1⟩⟩
     obtain ⟨⟨-, hwf⟩, hc⟩ := hrow
     have hlt : (st.σ W.root).hj < a.h := hwf ((st.σ W.root).hj, (st.σ W.root).J) (by simp [hfa])
-    rcases hc with hc | ⟨hah, haT⟩
+    rcases hc with hc | ⟨hah, haT | haT⟩
     · omega
+    · -- STAGE-B (witnessed timeout): a finality pair carried by a timeout naming another block is
+      -- included only with its witness in `K`. Open.
+      sorry
     · exact (hcount a (hpool Z hZ a haZ) (by omega) (haT.trans hYpT)).2 _ hfa hpend
   obtain ⟨h1, -, -⟩ := FGParams.justify_of_target_chain P.fg hcW hσ htq hfq
   have hc' : P.fg.chainState (cW.map Block.fgView ++ [B]) = some σ' := by
