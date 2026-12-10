@@ -10,7 +10,7 @@ public section
 
 A node's payload stamps are its envelope receipts: receiving an envelope stamps its slot, root
 and data, and stamps persist. So a node holding a binding envelope first at `e₀` holds the stamp
-from the receipt cut on, and the sampling deadline of `ServiceR` holds on every valid run, for
+from the receipt cut on, and the receipt deadline (`SampleDeadline`) holds on every valid run, for
 every availability predicate: before `e₀` the deadline asks nothing, and when the window starts
 after `e₀` the reader's awake tick at its start is a witnessing cut. -/
 

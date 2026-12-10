@@ -1,17 +1,18 @@
 module
-public import ConsensusLeanTest.EpbsGoldilocks.Singleton.Oracles
+public import ConsensusLeanTest.EpbsGoldilocks.Singleton.Released
 
 @[expose] public section
 
 /-! # ePBS Goldilocks M1: non-vacuity witnesses
 
 The silent singleton run `R1` (one validator holding every seat, `Δ = 1`, ticks at `0, …, 5`):
-at its tick of time `4` it proposes `B1`, admits it, releases the envelope binding it and samples
+at its tick of time `4` it proposes `B1`, accepts it, releases the envelope binding it and samples
 its own payload. The availability predicate is `releasedAvail R1`, the payloads of honestly
 released envelopes, which holds for `B1`'s payload from time `4` and for no payload before.
 
-* `run1_admissible`: `Admissible` holds jointly with `ExecutionValid` and `¬ Excuse`.
-* `run1_serviceR3_premises`: the third `ServiceR` clause is exercised: its premises hold for `B1`.
+* `run1_sampleSound`: every payload stamp the node holds is of a released payload.
+* `run1_deadline_premises`: the premises of the receipt deadline (`SampleDeadline`) hold for
+  `B1`.
 * `run1_proposalReads_premises`: the outer premises of G4(b) (`ProposalReads`) hold for `B1`:
   it is `Proposed` at event `4` and its proposer is a `ReadyRead` reader at `t = 4`; its
   builder releases the binding envelope at the proposal tick.
@@ -73,19 +74,9 @@ theorem run1_sampleSound : SampleSound R1 avail1 := by
   change b = payloadId B1 at hb
   rw [hb]; exact avail1_B1 τ ht
 
-theorem run1_serviceR : ServiceR R1 avail1 := by
-  obtain ⟨u, hu, _, _, _, -, h4, -⟩ := run_facts
-  refine ⟨releasedAvail_release R1, releasedAvail_mono R1,
-    serviceR3_of (fun _ _ h => h) run1_envelopeReceipts.1 run1_envelopeReceipts.2.2 ⟨u, hu, ?_⟩⟩
-  exact h4.reqO _ List.mem_cons_self
-
-theorem run1_admissible : (epbsSystem ep1 V1).Valid R1 ∧ ¬ (epbsSystem ep1 V1).Excuse R1 ∧
-    Admissible ep1 R1 avail1 :=
-  ⟨run1_valid, run1_noExcuse, ptcOracle_of avail1_B1, headOracle_of avail1_B1,
-    run1_serviceR, run1_sampleSound⟩
-
-/-- The first receipt of the envelope binding `B1` exercises the third `ServiceR` clause. -/
-theorem run1_serviceR3_premises :
+/-- The first receipt of the envelope binding `B1` meets the premises of the receipt deadline
+(`SampleDeadline`). -/
+theorem run1_deadline_premises :
     let envs := (Reads.atCut R1 0 R1.2.events.length).node.ac.envelopes
     P4.Binds B1 id ∧ avail1 (payloadId B1) 4 ∧ (P4, (4 : Time)) ∈ envs ∧
       (∀ τ, (P4, τ) ∈ envs → 4 ≤ τ) ∧

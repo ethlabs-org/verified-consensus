@@ -14,7 +14,7 @@ The step (`StatusCarryStep`) is the AC argument at the voter's walk: the walk pa
 beacon is above `B`); at `B`'s split the earlier ballots above `B`, all extending `⟨B, st⟩` by the
 induction, and the source's resolved supporters, relayed before the freeze, are a majority for
 `st` (`olderStatus`), so the walk takes `⟨B, st⟩`. It needs `⟨B, st⟩` in the walk domain: for
-FULL, the payload sample (`ReadyPayload`, from sample service, `Admissible`) and the FULL line
+FULL, the payload sample (`ReadyPayload`, from sample service, `Relayed`) and the FULL line
 FG-viable (the FG half). Without sample service it fails: an honest voter without the sample
 leaves FULL out of its domain and votes EMPTY above a FULL lock (X4). -/
 

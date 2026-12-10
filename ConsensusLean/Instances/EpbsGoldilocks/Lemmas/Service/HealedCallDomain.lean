@@ -53,8 +53,8 @@ private theorem g_le_floor_two (g d : Time) (hd : 0 < d) :
     (mul_le_mul_of_nonneg_left (by exact_mod_cast Nat.le_succ _) hd.le)
 
 /-- **Every high source lock is refined-comparable with a prefix of another.** For two high
-source locks `L` and `K` held by `z` in a drained admissible run, and `x ⪯ K.target`,
-`L.target` and `x` are comparable in the honest refined tree. -/
+source locks `L` and `K` held by `z` in a drained run with `Relayed` availability, and
+`x ⪯ K.target`, `L.target` and `x` are comparable in the honest refined tree. -/
 private theorem seed_nodesComparable (clean : CleanRun r) [Nonempty V] {g aR z : Time} {u : Nat}
     (drained : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop}
     (adm : Relayed r avail) {L K : Lock} {n n' : Nat} (hL : HighByZ r g z L n)

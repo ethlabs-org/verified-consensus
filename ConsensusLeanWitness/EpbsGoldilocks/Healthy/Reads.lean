@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanWitness.EpbsGoldilocks.Healthy.Admiss
+public import ConsensusLeanWitness.EpbsGoldilocks.Healthy.CutRead
 
 @[expose] public section
 

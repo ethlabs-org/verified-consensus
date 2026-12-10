@@ -598,8 +598,8 @@ section Frozen
 variable (ep : EpbsParams) {V : Type} [Fintype V] [DecidableEq V]
 
 /-- The context of G4(b) conjunct 2 at a proposal: the run is valid and excuse-free with an
-admissible availability predicate, `b` is proposed at event `i` with its proposer honest one delay
-into the slot, and the batch is Healthy (denominator 4) with a recovered drained start. -/
+availability predicate satisfying `Relayed`, `b` is proposed at event `i` with its proposer honest
+one delay into the slot, and the batch is Healthy (denominator 4) with a recovered drained start. -/
 def OptCtx (r : (epbsSystem ep V).Run) (avail : PayloadId → Time → Prop) (i : Nat)
     (b : Beacon (Fintype.card V)) : Prop :=
   (epbsSystem ep V).Valid r ∧ ¬ (epbsSystem ep V).Excuse r ∧ Relayed r avail ∧

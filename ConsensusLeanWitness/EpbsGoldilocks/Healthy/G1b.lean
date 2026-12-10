@@ -117,7 +117,7 @@ set_option maxHeartbeats 2000000 in
 -- One long proof over many reads of the run.
 /-- **G1 bundle on HK.** -/
 theorem g1_bundle : (epbsSystem epH VH).Valid RH ∧ ¬ (epbsSystem epH VH).Excuse RH ∧
-    Admissible epH RH availH ∧ ∃ B : Blk, WireProposal epH RH B ∧ Waiting epH RH B ∧
+    ∃ B : Blk, WireProposal epH RH B ∧ Waiting epH RH B ∧
     AlignedStart epH RH B.slot ∧ HeadFaultBound epH RH B.slot 5 (4 * RH.1.ΔAC * B.slot + RH.1.ΔAC) ∧
     (∃ i < RH.2.events.length, ∃ q ∈ Reads.releaseChecksAt RH (RH.2.key B.acPayload.bid.builder) i,
       q.root = B.root ∧ G1Qual B q) ∧
@@ -153,7 +153,7 @@ theorem g1_bundle : (epbsSystem epH VH).Valid RH ∧ ¬ (epbsSystem epH VH).Excu
     rw [hb1]; exact releaseChecksAt_eq hkOk hie v1
   have hlen : cutH 3 + 3 < RH.2.events.length := by
     rw [events_RH]; exact (List.getElem?_eq_some_iff.1 hev25).1
-  refine ⟨hk_valid', hk_noExcuse', hk_admissible', beaconOf x,
+  refine ⟨hk_valid', hk_noExcuse', beaconOf x,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   -- WireProposal
   · exact ⟨v0, 4, o, Or.inl (releases_of hkOk esH_B1 (simW_cutH (by decide)) (by decide) ho), o,

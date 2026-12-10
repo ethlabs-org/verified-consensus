@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Oracles
+public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Released
 
 @[expose] public section
 
@@ -11,24 +11,24 @@ bid. The eager external builder `k1` receives the proposal at time `4` and relea
 binding `B2` in that same delivery. `k0` receives a sample of `B2`'s payload and then the envelope,
 both at time `4`.
 
-* `eager_admissible`: validity, no excuse, and `Admissible` with `avail2`, the payloads of
-  honestly released envelopes (`releasedAvail`), which holds for `B2`'s payload from time `4` and
-  for no payload before.
+* `eager_valid`: validity, no excuse, and every held stamp is of a payload in `avail2`, the
+  payloads of honestly released envelopes (`releasedAvail`), which holds for `B2`'s payload from
+  time `4` and for no payload before.
 * `eager_release`: `B2` is `k0`'s proposal at event `9` and builds on `k1`'s bid; `k1` is eager;
   event `11` delivers the proposal to `k1`, and `k1` releases an authentic envelope binding `B2` at
   that event; no envelope is released before the proposal.
-* `eager_serviceR3_premises`: the third `ServiceR` clause, triggered by a held envelope, is
-  exercised at both nodes, for the envelope `P2env` each holds from time `4`.
+* `eager_deadline_premises`: the premises of the receipt deadline (`SampleDeadline`), triggered
+  by a held envelope, hold at both nodes, for the envelope `P2env` each holds from time `4`.
 * `eager_samples_available`: every sample a node holds at a cut is of a payload available at that
-  cut's time (`SampleSound`, at the receipt time, is part of `eager_admissible`). -/
+  cut's time (`SampleSound`, at the receipt time, is part of `eager_valid`). -/
 
 namespace Consensus.EpbsGoldilocks.MultiNode
 
 open Goldilocks Kit Model
 
-theorem eager_admissible : 2 ≤ Fintype.card V2 ∧ (epbsSystem ep2 V2).Valid R2 ∧
-    ¬ (epbsSystem ep2 V2).Excuse R2 ∧ Admissible ep2 R2 avail2 :=
-  ⟨le_rfl, run2_admissible⟩
+theorem eager_valid : 2 ≤ Fintype.card V2 ∧ (epbsSystem ep2 V2).Valid R2 ∧
+    ¬ (epbsSystem ep2 V2).Excuse R2 ∧ SampleSound R2 avail2 :=
+  ⟨le_rfl, run2_valid, run2_noExcuse, sampleSound2⟩
 
 theorem B2_slot : B2.slot = 1 := itemOK2.slot
 
@@ -61,10 +61,10 @@ theorem eager_release :
     simp only [decide_eq_true_eq] at this
     omega
 
-/-- The third `ServiceR` clause is exercised at both nodes: `B2`'s payload is available from `4`,
-`P2env` binds `B2`, each node holds `P2env` from `4` at the end of the run, and the deadline `5`
-is within the horizon. -/
-theorem eager_serviceR3_premises : ∀ v : V2,
+/-- The premises of the receipt deadline (`SampleDeadline`) hold at both nodes: `B2`'s payload is
+available from `4`, `P2env` binds `B2`, each node holds `P2env` from `4` at the end of the run, and
+the deadline `5` is within the horizon. -/
+theorem eager_deadline_premises : ∀ v : V2,
     let envelopes := (Reads.atCut R2 v R2.2.events.length).node.ac.envelopes
     avail2 (payloadId B2) 4 ∧ P2env.Binds B2 id ∧ (P2env, (4 : Time)) ∈ envelopes ∧
       (∀ τ, (P2env, τ) ∈ envelopes → 4 ≤ τ) ∧

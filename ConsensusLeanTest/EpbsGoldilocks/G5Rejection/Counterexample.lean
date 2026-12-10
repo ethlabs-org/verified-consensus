@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 public import ConsensusLeanTest.EpbsGoldilocks.G5Rejection.Run
 public import ConsensusLean.Lemmas.Model.Objects
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 import ConsensusLean.Lemmas.Model.Candidates
 
 @[expose] public section
@@ -13,11 +14,11 @@ import ConsensusLean.Lemmas.Model.Candidates
 `confirmedFullAncestorsAvailable_needs_sampleSound`: `SampleSound` is necessary for G5(a). G5(a)
 with only the M1 C1 fault bound and without sample soundness
 (`ConfirmedFullAncestorsAvailableNoSampleSound`, restated here) is false for the current Spec. In
-the run of `G5Rejection.Run` the faulty FG supermajority finalizes `C`, the honest reader admits `C`
-(it holds `B`'s signed envelope, whose receipt stamps `B`'s payload, as admission requires; the
+the run of `G5Rejection.Run` the faulty FG supermajority finalizes `C`, the honest reader accepts
+`C` (it holds `B`'s signed envelope, whose receipt stamps `B`'s payload, as admission requires; the
 injected unsigned sample is ignored), and its confirmed chain, which always reaches down from the
 finalized beacon, contains `(B, FULL)`. The availability predicate that is false everywhere
-satisfies both oracles and R: the reader has no tally and releases no envelope. It violates only
+satisfies `SampleService` and the release clause: the reader releases no envelope. It violates only
 sample soundness (`sampleSound3_fails`), so `SampleSound` is necessary for G5(a). -/
 
 namespace Consensus.EpbsGoldilocks.G5Rejection
@@ -1252,21 +1253,23 @@ theorem releases_fwd {v : V3} {o : P3.Object} {t : Time} (h : run3.releases v o 
       rw [List.getElem?_eq_none_iff, evs_length]; omega
     rw [e] at ho; cases ho
 
-/-- Admissibility without sample soundness: the two oracles and R. -/
-def AdmissibleNoSampleSound (r : (epbsSystem ep3 V3).Run) (avail : PayloadId → Time → Prop) :
+/-- The service facts without sample soundness: every honestly released binding envelope makes
+its payload available, availability persists, and the receipt deadline holds. -/
+def ServiceNoSampleSound (r : (epbsSystem ep3 V3).Run) (avail : PayloadId → Time → Prop) :
     Prop :=
-  PtcOracle r avail ∧ HeadOracle r avail ∧ ServiceR r avail
+  (∀ (v : V3) B (P : Envelope (Fintype.card V3)) o t, r.2.point.HonestAt v t →
+    r.2.key P.signer = v → P.Binds B id → r.2.releases v o t →
+    o.msg = .data (.ac (.envelope P)) → Wire.authentic o (.envelope P) → avail (payloadId B) t) ∧
+  SampleService r avail
 
-/-- G5(a) with the M1 C1 fault bound, over admissibility without sample soundness. -/
+/-- G5(a) with the M1 C1 fault bound, over the service facts without sample soundness. -/
 def ConfirmedFullAncestorsAvailableNoSampleSound : Prop := ∀ r avail,
-  (epbsSystem ep3 V3).Valid r → ¬ (epbsSystem ep3 V3).Excuse r → AdmissibleNoSampleSound r avail →
+  (epbsSystem ep3 V3).Valid r → ¬ (epbsSystem ep3 V3).Excuse r → ServiceNoSampleSound r avail →
   (∀ s : Nat, 4*r.1.ΔAC*s ≤ r.2.horizon → HeadFaultBound ep3 r s 2 r.2.horizon) →
     ∀ v t b, HonestRead r v t → OnChain ep3 r .confirmed v t b .full → avail (payloadId b) t
 
-theorem admissible3 : AdmissibleNoSampleSound R3 (fun _ _ => False) := by
-  refine ⟨?_, ?_, ?_, fun _ _ _ h _ _ => h, fun _ _ _ _ _ _ _ h => h.elim⟩
-  · intro v i _ q hq; rw [talliesAt_nil] at hq; cases hq
-  · intro v i _ q hq; rw [talliesAt_nil] at hq; cases hq
+theorem service3 : ServiceNoSampleSound R3 (fun _ _ => False) := by
+  refine ⟨?_, fun _ _ _ h _ _ => h, fun _ _ _ _ _ _ _ h => h.elim⟩
   · intro v B P o t _ _ _ hrel hm _
     rcases releases_fwd hrel with h | ⟨_, h | ⟨_, h⟩⟩ <;>
       exact absurd (h.symm.trans hm) (by intro h; cases h)
@@ -1276,16 +1279,15 @@ false. A faulty FG supermajority (validators `1` and `2` of three) finalizes blo
 the FULL status of a self-built `B` whose payload is never available, while every C1 committee is
 the honest validator `0` (so the C1 fault bound holds). Validator `0` wakes at `16`, receives the
 blocks, the faulty builder's envelope and an injected sample of `B`, and its confirmed chain
-contains `(B, FULL)`. Nothing in `Valid`, `¬Excuse`, the oracles or R bounds FG faults or injected
-samples. -/
+contains `(B, FULL)`. Nothing in `Valid`, `¬Excuse` or the service facts bounds FG faults. -/
 theorem confirmedFullAncestorsAvailable_needs_sampleSound :
     ¬ ConfirmedFullAncestorsAvailableNoSampleSound := by
   intro h
-  exact h R3 (fun _ _ => False) run3_valid run3_noExcuse admissible3
+  exact h R3 (fun _ _ => False) run3_valid run3_noExcuse service3
     (fun s _ => headFaultBound3 s) 0 16 bB honestRead3 onChain3
 
 /-- The run violates sample soundness for the false availability predicate: the honest reader
-holds the injected sample at the final cut. -/
+holds the stamp of `B`'s payload at the final cut. -/
 theorem sampleSound3_fails : ¬ SampleSound R3 (fun _ _ => False) := by
   intro h
   refine h 0 3 (le_refl _) ?_ oId 16 ?_

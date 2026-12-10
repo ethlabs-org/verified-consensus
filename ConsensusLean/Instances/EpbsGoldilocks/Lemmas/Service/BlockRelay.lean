@@ -79,13 +79,13 @@ theorem deadline_eq_of_healthy {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep 
       simp only [Option.elim]
       linarith [le_max_left τ w]
 
-/-- **Block-row step 3.** Under Healthy and admissible availability, every honest reader call at
+/-- **Block-row step 3.** Under Healthy and `Relayed` availability, every honest reader call at
 or after `D = max τ g + Δ` of an acceptance at `τ` of a child binding its parent `C` FULL is
 preceded by a cut strictly before `D` at which the reader holds a binding envelope of `C` and a
 sample of `C`'s payload. The acceptor's sample gives availability (`SampleSound`, then
-`ServiceR`'s persistence to `max τ g`); step 2 puts the envelope at the reader by `D − 1`; then
-`ServiceR`'s reader clause at `t := max τ g`, `w := max g 0` has deadline exactly `D`
-(`sample_before_of_service`, no slack). -/
+`SampleService`'s persistence to `max τ g`); step 2 puts the envelope at the reader by `D − 1`;
+then the receipt deadline (`SampleDeadline`) at `t := max τ g`, `w := max g 0` has deadline exactly
+`D` (`sample_before_of_service`, no slack). -/
 theorem reader_sample_before {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     {avail : PayloadId → Time → Prop} (hadm : Relayed r avail) {g z : Time}
     (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
@@ -146,7 +146,7 @@ theorem reader_sample_before {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V)
     simp only [S, List.mem_toFinset, List.mem_map, List.mem_filter]
     exact ⟨(P, τ), ⟨hτ, by simp⟩, rfl⟩
   have he₀u : e₀ ≤ u := S.min'_le u huS
-  -- ServiceR's reader clause with no slack
+  -- The receipt deadline with no slack
   have hpt : max a (max g 0) = a := max_eq_left hga
   have hHon : r.2.point.HonestAt y (max a (max g 0) + r.1.ΔAC) := by
     rw [hpt]; exact honestAt_of_le hd hy
@@ -306,7 +306,7 @@ theorem reader_sample_before_msg {r : (epbsSystem ep V).Run} (hv : (epbsSystem e
     simp only [S, List.mem_toFinset, List.mem_map, List.mem_filter]
     exact ⟨(P, τ), ⟨hτ, by simp⟩, rfl⟩
   have he₀u : e₀ ≤ u := S.min'_le u huS
-  -- ServiceR's reader clause with no slack
+  -- The receipt deadline with no slack
   have hpt : max a (max g 0) = a := max_eq_left hga
   have hHon : r.2.point.HonestAt y (max a (max g 0) + r.1.ΔAC) := by
     rw [hpt]; exact honestAt_of_le hd hy

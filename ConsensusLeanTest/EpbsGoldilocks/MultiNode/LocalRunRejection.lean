@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Oracles
+public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Released
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Model
 
 public section

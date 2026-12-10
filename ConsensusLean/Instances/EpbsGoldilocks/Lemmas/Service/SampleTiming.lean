@@ -4,8 +4,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
 
 /-! # Local samples from the availability service
 
-The regime-neutral core of local FULL readiness: `ServiceR`'s third clause
-(`Statements/Protocol.lean`) gives a reader's sample of a payload strictly before
+The regime-neutral core of local FULL readiness: the receipt deadline (`SampleDeadline`,
+`Milestones/Statements/Relayed.lean`) gives a reader's sample of a payload strictly before
 `if e₀ < a+Δ then a+Δ else e₀+Δ`, with `a = max t w`. When the reader's first receipt of the
 binding envelope is by `a + Δ − 1`, that deadline is `a + Δ`. Stock Goldilocks has no payload
 and needs no such step; it exists because ePBS separates the block from its payload. -/
@@ -53,7 +53,7 @@ theorem sample_deadline_le (a e₀ Δ : Time) :
   · have := le_max_right a e₀; unfold Time at *; omega
 
 /-- **A sample strictly before the later of the availability point and the first envelope
-receipt, plus one delay.** This form holds for both the current deadline of `ServiceR` and the
+receipt, plus one delay.** This form holds for both the current deadline of `SampleDeadline` and the
 relaxed `max a e₀ + Δ`; downstream timing should use it. -/
 theorem sample_before_max {r : (epbsSystem ep V).Run} {avail : PayloadId → Time → Prop}
     (hS : SampleService r avail) {B : Beacon (Fintype.card V)} {P : Envelope (Fintype.card V)}

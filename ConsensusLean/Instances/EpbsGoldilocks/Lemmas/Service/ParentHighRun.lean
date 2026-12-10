@@ -42,12 +42,12 @@ public section
 
 /-! # The parent of a post-drain honest proposal is high
 
-In an admissible run drained at `u`, the honest parent `R` of an honest proposal `B` of a slot
-after `u` lies above the target block `X` of the reset's high joint lock `l`
-(`highSeed_of_drained_held`): `l`'s target refines `⟨B, PENDING⟩`
-(`runExtends_proposal_of_highLock` with the seat witness `seatTarget_above_F`), and `X` is of slot
-at most `l.slot < B.slot`, so `X ≠ B`. `X` is held above the reset height, so `R` is above it in
-every store holding `R` (`parent_highAnchor_of_drained`, `proposalParentHigh_of_drained`).
+In a run with `Relayed` availability drained at `u`, the honest parent `R` of an honest proposal `B`
+of a slot after `u` lies above the target block `X` of the reset's high joint lock `l`
+(`highSeed_of_drained_held`): `l`'s target refines `⟨B, PENDING⟩` (`runExtends_proposal_of_highLock`
+with the seat witness `seatTarget_above_F`), and `X` is of slot at most `l.slot < B.slot`, so
+`X ≠ B`. `X` is held above the reset height, so `R` is above it in every store holding `R`
+(`parent_highAnchor_of_drained`, `proposalParentHigh_of_drained`).
 
 The proposal itself is high (`highAt_proposal_of_drained`). So a fast lock on `⟨B, PENDING⟩` of
 slot `B.slot` is a high joint lock, carried by every later honest ballot cast by `z`
@@ -240,7 +240,7 @@ theorem highAt_proposal_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
   exact highAt_iff.mpr ⟨_, i + 1, Nat.succ_le_of_lt hil, hy, B, hheld, rfl,
     height_lt_of_highAnchor hv hnc hXH hXh hXB hheld⟩
 
-/-- **`ProposalParentHigh` in an admissible drained run.** The high honest ancestor of the
+/-- **`ProposalParentHigh` in a relayed drained run.** The high honest ancestor of the
 parent (`parent_highAnchor_of_drained`) is held above the reset height; chain states agree across
 stores, and heights grow along ancestry, so the parent is above the reset height in every store
 holding it. -/
@@ -316,15 +316,14 @@ theorem nextBallotsAbove_of_lock [Nonempty V] (hv : (epbsSystem ep V).Valid r)
   change r.2.cutTime (jc + 1) ≤ slotStart r s + r.1.ΔAC at h
   linarith
 
-/-- **The regular close of a unanimous post-drain proposal installs its fast lock.** In an
-admissible run drained at `u`, for an honest proposal `C` with `u ≤ C.slot` whose slot's honest
-HEADs all target `⟨C, PENDING⟩` (`HeadsTargetProposal`), with `C`'s regular close
-`ts(C.slot + 1) + 2Δ` by `z`, an honest node holds the fast lock on `⟨C, PENDING⟩` of slot
-`C.slot` at a cut by `z`. The named inputs are the proposal on the next casters' lines
-(`NextCastLine`) and on the close readers' lines (`CloseLine`), and a reader ready at the close.
-The close installs the lock (`final_anchor_regular_lock_of_emitted`, with the reader's locks
-comparable by `closeStoredLocks_of_lines`), read at the close's end cut
-(`regularCall_at_endCut`). -/
+/-- **The regular close of a unanimous post-drain proposal installs its fast lock.** In a
+run with `Relayed` availability drained at `u`, for an honest proposal `C` with `u ≤ C.slot` whose
+slot's honest HEADs all target `⟨C, PENDING⟩` (`HeadsTargetProposal`), with `C`'s regular close
+`ts(C.slot + 1) + 2Δ` by `z`, an honest node holds the fast lock on `⟨C, PENDING⟩` of slot `C.slot`
+at a cut by `z`. The named inputs are the proposal on the next casters' lines (`NextCastLine`) and
+on the close readers' lines (`CloseLine`), and a reader ready at the close. The close installs the
+lock (`final_anchor_regular_lock_of_emitted`, with the reader's locks comparable by
+`closeStoredLocks_of_lines`), read at the close's end cut (`regularCall_at_endCut`). -/
 theorem closeLock_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop}
@@ -890,13 +889,13 @@ theorem nextBallotsAbove_of_drained_heads [Nonempty V] (hv : (epbsSystem ep V).V
     (closeLine_of_slotBallots hv hnc hD hAdm hC hu hsb hnext hclose floor)
     (closeReady_of_drained hv hD hu (by linarith only [hclose, hstep])) hs hsz
 
-/-- **Every high joint lock held by `z` is on a unanimous post-drain proposal's line.** In an
-admissible run drained at `u`, for an honest proposal `C` with `u ≤ C.slot` whose slot's honest
-HEADs all target `⟨C, PENDING⟩`, with `C`'s regular close `ts(C.slot + 1) + 2Δ` by `z`: every high
-joint lock of floor `slot(g) + 3` held at a cut by `z` is root-comparable with `C`. A lock up to
-`C`'s slot by `highLock_rootsComparable_of_slotBallots`; a later lock has an honest counted ballot
-of its slot, emitted before it, which extends `⟨C, PENDING⟩` (the close's fast lock on `C`,
-`closeLock_of_drained` with its inputs discharged, and `runExtends_of_proposalLock`). -/
+/-- **Every high joint lock held by `z` is on a unanimous post-drain proposal's line.** In a
+run with `Relayed` availability drained at `u`, for an honest proposal `C` with `u ≤ C.slot` whose
+slot's honest HEADs all target `⟨C, PENDING⟩`, with `C`'s regular close `ts(C.slot + 1) + 2Δ` by
+`z`: every high joint lock of floor `slot(g) + 3` held at a cut by `z` is root-comparable with `C`.
+A lock up to `C`'s slot by `highLock_rootsComparable_of_slotBallots`; a later lock has an honest
+counted ballot of its slot, emitted before it, which extends `⟨C, PENDING⟩` (the close's fast lock
+on `C`, `closeLock_of_drained` with its inputs discharged, and `runExtends_of_proposalLock`). -/
 theorem highLock_rootsComparable_of_drained_heads [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop}

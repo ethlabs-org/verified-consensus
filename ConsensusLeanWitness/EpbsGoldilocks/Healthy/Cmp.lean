@@ -145,9 +145,9 @@ theorem opt_true {α : Type} {o : Option α} {f : α → Bool} (h : o.map f = so
 `cutH 7 + 1`), `StatusVotes`, `FullVotesHeld` and `NextSlotFullMajority` hold, the last for every
 domain and with its antecedent met by B1. At `v0`'s proposer walk at `12` (event `cutH 11`),
 `StatusVotes`, `FullVotesHeld` and `FullDescentSupported` hold, the last with a strict HEAD majority
-for `(B1, FULL)`. Both walks are honest, in the valid, admissible HK. `FullVotesHeld` holds
+for `(B1, FULL)`. Both walks are honest, in the valid HK. `FullVotesHeld` holds
 vacuously: HK has no FULL HEAD vote. -/
-theorem cmp_hypotheses_reach : (epbsSystem epH VH).Valid RH ∧ Admissible epH RH availH ∧
+theorem cmp_hypotheses_reach : (epbsSystem epH VH).Valid RH ∧
     (∃ q ∈ Reads.talliesAt RH v1 (cutH 7 + 1), q.kind = .voter ∧
       StatusVotes q.frame (↑q.heads.held : Set _) ∧
       FullVotesHeld q.frame (Reads.atCut RH v1 (cutH 7 + 1)).node.ac ∧
@@ -172,7 +172,7 @@ theorem cmp_hypotheses_reach : (epbsSystem epH VH).Valid RH ∧ Admissible epH R
   have hok : (worldH 11 v0).S.Ok := (good_worldH hkOk (by decide) v0).ok
   have hR : Rooted (worldH 11 v0).S.c (worldH 11 v0).S.F := Sym.Ok.rooted hok
   have hw12 : simW w0 (esH.take (cutH 11)) = worldH 11 := simW_cutH (by decide)
-  refine ⟨hk_valid', hk_admissible', ⟨q, ?_, hk, ?_, ?_, p, hp, ?_, ?_⟩,
+  refine ⟨hk_valid', ⟨q, ?_, hk, ?_, ?_, p, hp, ?_, ?_⟩,
     ⟨q', ?_, hk', ?_, ?_, ?_, ?_⟩⟩
   · rw [talliesAt_eq hkOk esH_C2, W8_eq]; exact List.mem_of_getElem? hq
   · rw [hf]; exact statusVotes_of hsv

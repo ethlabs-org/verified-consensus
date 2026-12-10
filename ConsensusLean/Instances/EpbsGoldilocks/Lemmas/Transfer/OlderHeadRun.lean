@@ -386,7 +386,7 @@ walk input `A` holding the pre-cast cut's envelopes and observations: let the ca
 envelope `P` binding `B`, first received by `e`, with `B`'s payload available at `t`, the caster
 honest and awake on `[w, max (max t w) e + Δ]`, and that service deadline at most the cast time.
 Then `B`'s payload is ready in `tryHead`'s input form, its sample stamped before the cast slot's
-`ts + Δ` (ServiceR's sampling clause, `sample_before_max`). -/
+`ts + Δ` (`SampleDeadline`, `sample_before_max`). -/
 theorem castInput_ready_of_envelope {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     {avail : PayloadId → Time → Prop} (hS : SampleService r avail) {v : V} {j : Nat}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)

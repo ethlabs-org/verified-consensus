@@ -1,11 +1,10 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
 
-/-! # Availability at a confirming tally
+/-! # Actual extending signatures at a confirming tally
 
 Both confirmation thresholds convert to actual extending HEAD signatures for each FULL
-ancestor, including a status bound implicitly by a beacon header. Carrying these facts
-through records, locks and the FG projection is a separate run invariant. -/
+ancestor, including a status bound implicitly by a beacon header. -/
 
 public section
 
@@ -82,32 +81,6 @@ theorem actual_quorum_of_optimisticSelect {sp : Goldilocks.AC.ACParams} {Φ : Fr
   · contradiction
 
 end Confirmation
-
-variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
-  {r : (epbsSystem ep V).Run} {avail : PayloadId → Time → Prop} {v : V} {i : Nat}
-  {q : Tally (Fintype.card V)}
-
-/-- The regular source of G5(a): every FULL ancestor in the confirming frame is available
-at the prescribed honest regular tally. -/
-theorem available_of_regular_tally (hOracle : HeadOracle r avail)
-    (hi : i < r.2.events.length) (hq : q ∈ Reads.talliesAt r v i)
-    (hHonest : r.2.point.HonestAt v q.time) {x : Node}
-    (hConfirmed : Confirmation.getConfirmation q.frame q.slot q.heads = some x)
-    (hResolved : ∀ a ∈ q.heads.support, ∃ B ∈ q.frame.tree, B.root = a.target.root)
-    {B : Beacon (Fintype.card V)} (hB : B ∈ q.frame.tree)
-    (hAncestor : Extends q.frame ⟨B.root, .full⟩ x) : avail (payloadId B) q.time :=
-  hOracle v i hi q hq hHonest B hB <|
-    Confirmation.actual_majority_of_getConfirmation hConfirmed hResolved hAncestor
-
-/-- The strict PTC tiebreak suffices for this oracle argument. A FULL selected by score
-or domain alone need not satisfy this premise. -/
-theorem available_of_direct_split (hPtc : PtcOracle r avail)
-    (hi : i < r.2.events.length) (hq : q ∈ Reads.talliesAt r v i)
-    (hHonest : r.2.point.HonestAt v q.time) {B : Beacon (Fintype.card V)}
-    (hB : B ∈ q.frame.tree) (hSlot : B.slot = q.slot) {p : PtcCount (Fintype.card V)}
-    (hView : q.ptc = some p) {dom : Node → Prop} {signed : Envelope (Fintype.card V) → Prop}
-    (hSplit : ForkChoice.directSplit B p dom signed id) : avail (payloadId B) q.time :=
-  hPtc v i hi q hq hHonest p hView B hB hSlot hSplit.2.2
 
 end Consensus.EpbsGoldilocks
 

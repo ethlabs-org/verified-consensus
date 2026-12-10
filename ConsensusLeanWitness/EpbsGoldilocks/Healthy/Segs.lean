@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanWitness.EpbsGoldilocks.Healthy.Avail
+public import ConsensusLeanWitness.EpbsGoldilocks.Healthy.Released
 
 @[expose] public section
 

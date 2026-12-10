@@ -68,8 +68,8 @@ theorem envelope_stored_of_call (hv : (epbsSystem ep V).Valid r) {x : V} {i : Na
 
 /-- **Reader sample before `a + Δ`.** The acceptor of a child binding its parent `C` FULL holds a
 binding envelope, sent or admitted by the acceptance; the reader stores it by `a + Δ − 1`, and
-`ServiceR`'s reader clause at `t = w = a` (the reader awake on `[a, a + Δ]`) gives a cut before
-`a + Δ` with the envelope and a sample of `C`'s payload. -/
+the receipt deadline (`SampleDeadline`) at `t = w = a` (the reader awake on `[a, a + Δ]`) gives a
+cut before `a + Δ` with the envelope and a sample of `C`'s payload. -/
 theorem reader_sample_before_from (hv : (epbsSystem ep V).Valid r)
     {avail : PayloadId → Time → Prop} (hadm : Relayed r avail) {y : V} {a : Time}
     (henv : ∀ x' i' P, r.2.point.HonestAt x' (evtTime r i') →
