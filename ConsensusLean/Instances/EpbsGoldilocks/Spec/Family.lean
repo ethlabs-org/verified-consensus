@@ -412,7 +412,7 @@ noncomputable def act (L : Local ep p) (d : Duty) : Local ep p × List (Candidat
     let r := Goldilocks.Node.acToFG L.node L.time
     match r.2.2 with
     | none => ({L with node := r.1},[])
-    | some B => match r.1.fg.attest r.1.record L.key B with
+    | some B => match r.1.fg.witnessedAttest r.1.record L.key B with
       | none => ({L with node := r.1},[])
       | some (a,record) => ({L with node := {r.1 with record}},[(.data (.fg a),[])])
 
@@ -468,7 +468,7 @@ noncomputable def epbsFamily (ep : EpbsParams) : Model.ProtocolFamily epbsSchema
       node := (Goldilocks.Node.restart k L.node t).1}
     out := fun o L => Family.out L o
     conflicts := fun o u => match o.msg,u.msg with
-      | .data (.fg a),.data (.fg b) => decide (Goldilocks.FG.slashable a b)
+      | .data (.fg a),.data (.fg b) => decide (Goldilocks.FG.witnessedSlashable a b)
       | _,_ => false
     isFGAtt := Wire.isFGAtt }
 

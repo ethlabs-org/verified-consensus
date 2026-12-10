@@ -169,7 +169,7 @@ def ActualReadAccountability (M : RunMap rho payload) (runs : ACRun A M.signer) 
           BlockFinality.ChainAtts M.trace z j Y,
         ∃ b ∈ BlockFinality.ChainAtts M.trace y i X ∪
           BlockFinality.ChainAtts M.trace z j Y,
-          a.val = v ∧ FG.slashable a b
+          a.val = v ∧ FG.witnessedSlashable a b
 
 /-- Full-horizon preparation from `healthy_preparation_service_at`,
 `healthy_preparation_awake_at`, `healthy_preparation_faults_at`,

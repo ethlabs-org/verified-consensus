@@ -52,9 +52,10 @@ value (Section~\ref{sec:ac-schedule}).  Initially
 every array entry is false, and $\sigma.\pendingFinality$ is empty.
 
 Every attestation that a block includes must be valid against the
-parent's state: the attestation names the current entry of that state, or
-it is a vote below the height of that state whose finality pair is a
-pending pair of that state.
+parent's state~$\sigma$: it is a timeout at height~$\sigma.h$, whatever block (its
+\emph{witness}) it names; or a target vote at height~$\sigma.h$ that names the current
+entry~$\sigma.T_h$; or a vote at a height~$h$ with a finality pair $(j,F)$ that is a pending pair
+of~$\sigma$ and $j<h<\sigma.h$.
 
 \subsection{Finality caches and frame}\label{sec:fg-frame}
 
@@ -193,14 +194,21 @@ for each height~$h$, the first target that the validator sent at~$h$,
 the set of the blocks that its timeouts at~$h$ name, and the target of
 its first finality pair at~$h$, initially $(\bot,\emptyset,\bot)$.
 $\Call{record\_attestation}{}$ is its only writer. A timeout at a height
-follows a target vote there and names a different block. The timeout set
-is tested for emptiness for finality permission and for membership to
-avoid naming an entry twice.
+follows a target vote there for a different block, and the validator sends at most one timeout at
+a height.  The timeout set is tested for emptiness, for finality permission and before a timeout.
 
 The client sends an attestation only with a height pair.  It sends a
-target at a height only as its first vote at that height, and it names
-each entry at most once at a height.  After a finality pair $(h,T)$ it
-sends no attestation at~$h$, timeout or target vote, that names another block.
+target at a height only as its first vote at that height, and at most one
+timeout at a height, only after a target there for a different block.  After a finality pair
+$(h,T)$ it sends no timeout at~$h$, and no target vote at~$h$ that names another block; after a
+timeout at~$h$ it sends no finality pair $(h,\cdot)$.  So it sends at most two FG messages at a
+height.  A finality pair that the record permits but that the client's target and timeout at a
+height did not carry is carried by its next fresh target at a later height: this costs latency
+only, and the client needs no second timeout for it.
+The record is durable, and the client is serialized and atomic: it checks the record, writes the
+new attestation into the record durably, and only then sends it, one attestation at a time.  A
+crash between the write and the send loses at most the send.  Client safety (no slashable pair
+from one honest validator) rests on this contract.
 It reads the finality pair from the entry state of its source, not from
 the head.  At a height whose previous height is justified the
 pair is the predecessor $(h_j,J)$ when the record allows it, also when a
@@ -243,16 +251,20 @@ empty.
     \State \Return $(\bot,\bot,\bot)$
     \Comment{locked elsewhere: wait out the height}
   \EndIf
-  \If{$\Lambda.\mathsf{target}[h_c]=T_c$ or $T_c\in\Lambda.\mathsf{timeout}[h_c]$}
+  \If{$\Lambda.\mathsf{target}[h_c]=T_c$ or $\Lambda.\mathsf{timeout}[h_c]\neq\emptyset$}
     \State \Return $(\bot,\bot,\bot)$
-    \Comment{the client has already named this entry}
+    \Comment{already voted for this entry, or already timed out at $h_c$}
   \EndIf
   \If{$\Lambda.\mathsf{target}[h_c]=\bot$}
     \State \Return $(h_c,T_c,\mathsf{false})$
     \Comment{vote for the target of that chain}
   \EndIf
-  \State \Return $(h_c,T_c,\mathsf{true})$
-  \Comment{otherwise time out at $h_c$}
+  \If{$\mathit{lock}=\bot$}
+    \State \Return $(h_c,T_c,\mathsf{true})$
+    \Comment{the one timeout at $h_c$}
+  \EndIf
+  \State \Return $(\bot,\bot,\bot)$
+  \Comment{no timeout after a finality pair at $h_c$}
 \EndFunction
 \vspace{1pt}
 \Function{create\_attestation}{$\Lambda,h_c,T_c,\sigma_e$}
@@ -302,11 +314,17 @@ empty.
   \State \Return $\Call{process\_height\_events}{\sigma}$
 \EndFunction
 \vspace{1pt}
+\Function{counts\_at}{$\sigma,a$}
+  \State $(h,T,\tau)\gets a$'s height pair
+  \State \Return $h=\sigma.h$ and ($\tau$ or $T=\sigma.T_h$)
+  \Comment{a timeout at $\sigma.h$ names any block}
+\EndFunction
+\vspace{1pt}
 \Function{valid\_attestation}{$\sigma,a$}
   \State $(h,T,\tau,h_f,T_f)\gets a$'s height and finality pairs
-  \If{$(h,T)=(\sigma.h,\sigma.T_h)$}
+  \If{$\Call{counts\_at}{\sigma,a}$}
     \State \Return $\mathsf{true}$
-    \Comment{names the chain's own entry}
+    \Comment{a timeout at the chain's height, or a vote on its entry}
   \EndIf
   \State \Return $(h_f,T_f)\in\sigma.\pendingFinality$ and
     $h_f<h<\sigma.h$
@@ -319,8 +337,8 @@ empty.
   \If{$(h_f,T_f)\in\sigma.\pendingFinality$}
     \State $\sigma.\finalityParticipation[h_f][v]\gets\mathsf{true}$
   \EndIf
-  \If{$h=\sigma.h$ and $T=\sigma.T_h$}
-    \Comment{names the chain's own entry}
+  \If{$\Call{counts\_at}{\sigma,a}$}
+    \Comment{a timeout at $\sigma.h$ counts on every chain}
     \State $\sigma.\progressBit[v]\gets\mathsf{true}$
     \If{not $\tau$}
       \State $\sigma.\targetParticipation[v]\gets\mathsf{true}$
@@ -370,17 +388,20 @@ empty.
 \subsection{Slashing conditions}\label{sec:fg-slashing}
 
 Two attestations $a$ and~$b$ of one validator are \emph{slashable} when
-one of two conditions holds.  The two attestations can be the same one.
+one of four conditions holds.  The two attestations can be the same one.
 \begin{description}
  \item[E1:] the finality pair of one is $(h,T)$, and the height pair of
    the other is at height~$h$ and names a block $T'\neq T$, as a timeout
    or as a target vote;
+ \item[E1$'$:] the finality pair of one is $(h,T)$, and the height pair of
+   the other is a timeout at height~$h$, whatever block it names;
  \item[E2:] both height pairs are target votes at one height~$h$, for
-   different blocks.
+   different blocks;
+ \item[E4:] both height pairs are timeouts at one height~$h$, and the two
+   attestations differ in their height or finality pairs (an identical
+   retransmission is not slashable).
 \end{description}
-A timeout and a target vote at one height are not slashable, and two
-timeouts at one height are not slashable.  A timeout $(h,T,\mathsf{true})$
-and a finality pair $(h,T)$ are not slashable.  A validator is slashable in a
+A timeout and a target vote at one height are not slashable.  A validator is slashable in a
 set of attestations when the set holds a slashable pair of that validator.
 
 \captionof{figure}{FG: slashing conditions}\label{alg:fg-slashing}
@@ -401,9 +422,25 @@ set of attestations when the set holds a slashable pair of that validator.
   \State \Return $h=h'$ and not $\tau$ and not $\tau'$ and $T\neq T'$
 \EndFunction
 \vspace{1pt}
+\Function{e1$'$}{$a,b$}
+  \Comment{$a$'s finality pair against a timeout of $b$}
+  \State $(h_f,T_f)\gets a$'s finality pair;\quad
+    $(h',T',\tau')\gets b$'s height pair
+  \State \Return $T_f\neq\bot$ and $h'=h_f$ and $\tau'$
+\EndFunction
+\vspace{1pt}
+\Function{e4}{$a,b$}
+  \Comment{two different timeouts at one height}
+  \State $(h,T,\tau)\gets a$'s height pair;\quad
+    $(h',T',\tau')\gets b$'s height pair
+  \State \Return $h=h'$ and $\tau$ and $\tau'$ and $a$, $b$ differ in their height
+    or finality pairs
+\EndFunction
+\vspace{1pt}
 \Function{slashable}{$a,b$}
   \If{$a.\valindex\neq b.\valindex$} \State \Return $\mathsf{false}$ \EndIf
-  \State \Return $\Call{e1}{a,b}$ or $\Call{e1}{b,a}$ or $\Call{e2}{a,b}$
+  \State \Return $\Call{e1}{a,b}$ or $\Call{e1}{b,a}$ or $\Call{e1$'$}{a,b}$ or
+    $\Call{e1$'$}{b,a}$ or $\Call{e2}{a,b}$ or $\Call{e4}{a,b}$
 \EndFunction
 \end{algorithmic}
 }

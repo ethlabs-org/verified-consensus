@@ -52,7 +52,7 @@ one serialized client run. No honesty after `d` is required. -/
 theorem FGLocalRun.signed_run (hr : FGLocalRun acp₀ H U tr) {d : Time} (hd : 0 ≤ d)
     {v : Fin P.n} (hv : v ∈ H d) (i : Nat) (hi : ∀ k < i, tr.time k ≤ d) :
     ∃ inputs, FG.EntryInputs P.fg inputs ∧
-      ∀ j < i, ∀ a, tr.SignAt v j a → a ∈ (FG.Record.run v FG.Record.empty inputs).2 := by
+      ∀ j < i, ∀ a, tr.SignAt v j a → a ∈ (FG.Record.witnessedRun v FG.Record.empty inputs).2 := by
   obtain ⟨inputs, hin, hs⟩ := Store.signed_run_of_exec (hr.exec_upTo hd) hv i
   refine ⟨inputs, hin, fun j hj a ha => hs j hj a ?_⟩
   obtain ⟨src, hc⟩ := ha
@@ -61,7 +61,7 @@ theorem FGLocalRun.signed_run (hr : FGLocalRun acp₀ H U tr) {d : Time} (hd : 0
 /-- Two signatures made before compromise cannot constitute a slashable pair. -/
 theorem FGLocalRun.non_framing (hr : FGLocalRun acp₀ H U tr) {v : Fin P.n}
     {i j : Nat} {a b : FG.Att P.n} (ha : tr.SignAt v i a) (hb : tr.SignAt v j b)
-    (hv : v ∈ H (max (tr.time i) (tr.time j))) : ¬ FG.slashable a b := by
+    (hv : v ∈ H (max (tr.time i) (tr.time j))) : ¬ FG.witnessedSlashable a b := by
   obtain ⟨inputs, hin, hs⟩ := hr.signed_run
     ((hr.time_nonneg i).trans (le_max_left _ _)) hv (max i j + 1) (fun k hk => by
       have hki : k ≤ max i j := Nat.lt_succ_iff.mp hk

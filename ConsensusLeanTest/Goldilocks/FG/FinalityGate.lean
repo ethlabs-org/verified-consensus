@@ -55,7 +55,7 @@ theorem chainA_eq : chainA = chainA.take 2 ++ [B] := rfl
 /-- The state that `stateTransition σP B` hands to `heightEvents`: `B`'s attestations counted,
 the latest block set, before the finality step. -/
 def σPre : ChainState 4 :=
-  { B.atts.foldl ChainState.processAtt { σP with s := B.slot } with L := B.root }
+  { B.atts.foldl ChainState.witnessedProcessAtt { σP with s := B.slot } with L := B.root }
 
 /-- `B` is accepted on `σP`, and the accepted state is `heightEvents σPre`. -/
 theorem stateTransition_B : gp4.stateTransition σP B = some (gp4.heightEvents σPre) := by
@@ -126,7 +126,7 @@ theorem B'_eq :
 
 /-- The state that `stateTransition σP B'` hands to `heightEvents`. -/
 def σPre' : ChainState 4 :=
-  { B'.atts.foldl ChainState.processAtt { σP with s := B'.slot } with L := B'.root }
+  { B'.atts.foldl ChainState.witnessedProcessAtt { σP with s := B'.slot } with L := B'.root }
 
 /-- `B'` is accepted on `σP`, and the accepted state is `heightEvents σPre'`. -/
 theorem stateTransition_B' : gp4.stateTransition σP B' = some (gp4.heightEvents σPre') := by

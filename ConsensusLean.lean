@@ -2188,6 +2188,7 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable.Internal
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable.Results
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientStep
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.CountingRule
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Entry
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Finality
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.FinalityPair
@@ -2196,6 +2197,8 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Quorum
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.QuorumMargin
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.WitnessedClient
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.WitnessedClientStep
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Accountability
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Authentication
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Certificates

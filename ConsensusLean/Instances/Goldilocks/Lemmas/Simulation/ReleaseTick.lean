@@ -942,7 +942,7 @@ theorem attest_val_of_mem_node_exec {P : Params} {A : NodeAC P}
       rcases List.mem_cons.mp hm with hm | hm
       · subst hm
         obtain ⟨he, -, -⟩ := hstep
-        exact createAtt_val he
+        exact witnessedCreateAtt_val he
       · exact ih hm
   exact key (Compose.exec_is_cut_chain proposer dg self st t e) h
 

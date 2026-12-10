@@ -51,6 +51,8 @@ structure OnBlockLaw (P : Params) (ACP : Type) where
   transition : Store P ACP → Nat → NodeBlock P ACP → FG.ChainState P.n → Prop
   accept : Store P ACP → NodeBlock P ACP → Store P ACP → Prop
   refuse : Store P ACP → NodeBlock P ACP → Store P ACP → Prop
+  /-- The signing arm (`fg_attest`): the attestation and the new record, or `none`. -/
+  attest : Store P ACP → FG.Record → Fin P.n → NodeBlock P ACP → Option (FG.Att P.n × FG.Record)
   /-- Same-time FG cuts permitted before a validator's own attestation. -/
   preAttest : Fin P.n → Time → FGLabel P ACP → Prop
   /-- The store invariant retained by the selected block law. -/
@@ -81,6 +83,7 @@ noncomputable abbrev OnBlockLaw.stock (P : Params) (ACP : Type) : OnBlockLaw P A
   transition st pr B σ' := P.fg.stateTransition (st.σ pr) B.fgView = some σ'
   accept st B st' := st.onBlock B = some st'
   refuse st B st' := st.onBlock B = none ∧ st' = (st.keep B).getD st
+  attest st := st.witnessedAttest
   preAttest y t ℓ :=
     ∃ B acc, ℓ = .block B acc ∧ B.proposer = y ∧ P.slotTime B.slot = t
   reachable := Store.Reachable
@@ -132,7 +135,7 @@ abbrev FGLabel.StepWith (law : OnBlockLaw P ACP) (v : Fin P.n) (s : FGState P AC
   | .attestation a, s' => s' = (s.1.onAttestation a, s.2)
   | .attest src signed, s' =>
       s'.1 = s.1 ∧
-      match s.1.attest s.2 v src with
+      match law.attest s.1 s.2 v src with
       | some (a, Λ') => signed = some a ∧ s'.2 = Λ'
       | none => signed = none ∧ s'.2 = s.2
 
@@ -145,7 +148,7 @@ noncomputable abbrev FGLabel.Step (v : Fin P.n) (s : FGState P ACP) :
   | .attestation a, s' => s' = (s.1.onAttestation a, s.2)
   | .attest src signed, s' =>
       s'.1 = s.1 ∧
-      match s.1.attest s.2 v src with
+      match s.1.witnessedAttest s.2 v src with
       | some (a, Λ') => signed = some a ∧ s'.2 = Λ'
       | none => signed = none ∧ s'.2 = s.2
 

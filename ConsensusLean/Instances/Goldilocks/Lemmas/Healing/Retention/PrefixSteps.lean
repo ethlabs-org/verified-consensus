@@ -21,7 +21,7 @@ growing-fault siblings read them on the honest prefix they need:
 * **pools at a slot start** (`admit_pool_mem`, `receipt_pool_mem`, `step_pool_new`): at a slot
   start, a call other than a vote delivery takes in no vote but the node's own and those of the
   block it receives;
-* **one signing per attestation** (`createAtt_spec`, `sign_unique`): an honest client refuses to
+* **one signing per attestation** (`witnessedCreateAtt_spec`, `sign_unique`): an honest client refuses to
   sign a height pair it sent already;
 * **the slot-start write** (`slot_start_optimistic`): an optimistic write of slot `m` before a
   signing at `t_m` counts only the signer's slot-`m` votes, so the committee size is at most one
@@ -103,10 +103,10 @@ end Pools
 
 /-- `create_attestation` signs as `v`, records the attestation, and refuses a height pair whose
 height (for a target) or height and entry (for a timeout) it sent already. -/
-theorem createAtt_spec {n : Nat} {Λ Λ' : FG.Record} {v : Fin n} {σe : FG.ChainState n}
-    {a : FG.Att n} (h : Λ.createAtt v σe = some (a, Λ')) :
+theorem witnessedCreateAtt_spec {n : Nat} {Λ Λ' : FG.Record} {v : Fin n} {σe : FG.ChainState n}
+    {a : FG.Att n} (h : Λ.witnessedCreateAtt v σe = some (a, Λ')) :
     a.val = v ∧ Λ' = Λ.recordAtt a ∧ Λ.target a.h ≠ some a.T ∧ a.T ∉ Λ.timeout a.h := by
-  obtain ⟨hv, hr, -, -, -, -, ht, hm, -⟩ := FG.Record.createAtt_some h
+  obtain ⟨hv, hr, -, -, -, -, ht, hm, -⟩ := FG.Record.witnessedCreateAtt_some h
   exact ⟨hv, hr, ht, hm⟩
 
 variable {sp : ACParams}
@@ -142,7 +142,7 @@ private theorem entry_succ {ini : Fin sp.n → (goldilocksNode sp).State}
         | none =>
           rw [hlaw.2]; exact hb
         | some a' =>
-          obtain ⟨-, hr, -, -, -, -, -, -, ht⟩ := FG.Record.createAtt_some hlaw.1
+          obtain ⟨-, hr, -, -, -, -, -, -, ht⟩ := FG.Record.witnessedCreateAtt_some hlaw.1
           rw [hr, FG.Record.recordAtt_entry_iff ht.mp]
           exact Or.inl hb
   · rw [tr.state_succ_of_not fun cut hc' => hc ⟨cut, hc'⟩]
@@ -163,7 +163,7 @@ theorem sign_unique {ini : Fin sp.n → (goldilocksNode sp).State}
     have hcut' := hrun.cutLaw v hv d' _ hc'
     have h₀ : (tr.state v (d + 1)).record.target att.h = some att.T ∨
         att.T ∈ (tr.state v (d + 1)).record.timeout att.h := by
-      obtain ⟨-, hr, -, -, -, -, -, -, ht⟩ := FG.Record.createAtt_some hcut.1
+      obtain ⟨-, hr, -, -, -, -, -, -, ht⟩ := FG.Record.witnessedCreateAtt_some hcut.1
       rw [tr.state_succ_of_call hc, hr, FG.Record.recordAtt_entry_iff ht.mp]
       exact Or.inr ⟨rfl, rfl⟩
     have hmem : ∀ c, d + 1 ≤ c → (tr.state v c).record.target att.h = some att.T ∨
@@ -172,7 +172,7 @@ theorem sign_unique {ini : Fin sp.n → (goldilocksNode sp).State}
       induction c, hc using Nat.le_induction with
       | base => exact h₀
       | succ c _ ih => exact entry_succ hrun hv c ih
-    obtain ⟨-, -, ht, hm⟩ := createAtt_spec hcut'.1
+    obtain ⟨-, -, ht, hm⟩ := witnessedCreateAtt_spec hcut'.1
     exact (hmem d' hlt).elim ht hm
   rcases lt_trichotomy d d' with h | h | h
   · exact (key hs hs' h).elim

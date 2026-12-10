@@ -217,10 +217,10 @@ private theorem chain_attest_wf {t : Time} {st st' : NodeState N1} {cs : List (C
     rcases List.mem_cons.mp hm with heq | hm
     · subst heq
       have hsign := hs.1
-      change st₀.record.createAtt v0 (st₀.fg.σ (st₀.fg.σ C.root).Th) = some (a, st₁.record)
+      change st₀.record.witnessedCreateAtt v0 (st₀.fg.σ (st₀.fg.σ C.root).Th) = some (a, st₁.record)
         at hsign
       obtain ⟨h1, h2, h3⟩ := Store.entry_input hr (st₀.fg.σ C.root).Th
-      exact Compose.createAtt_wellFormed h1 h2 h3 hsign
+      exact Compose.witnessedCreateAtt_wellFormed h1 h2 h3 hsign
     · exact ih (Compose.chain_fg v0 (.cons hs (.nil _)) hr).1 hm
 
 /-- The FG state before every tick of the run is reachable. -/

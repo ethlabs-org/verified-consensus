@@ -203,7 +203,7 @@ private theorem admitsAt_tick_own (hv : rho.ExecutionValid) {i : Nat} {v : V} {t
   obtain ⟨p, nd, hc, h | h⟩ := mem_admitsAt_tick S rho hn hv he ha
   · exact (engine_held_att_signed S rho hn hc h).1.trans (cut_self S rho hn hc)
   · obtain ⟨nd', hc', -, -, -, -, C, Λ', -, hat⟩ := (engineSignsAt_iff S rho hn v i p a).1 h
-    exact (createAtt_val (by simpa only [Store.attest] using hat)).trans (cut_self S rho hn hc')
+    exact (witnessedCreateAtt_val (by simpa only [Store.attest] using hat)).trans (cut_self S rho hn hc')
 
 /-- Goldilocks' own-admission guard. -/
 theorem goldilocks_admitsOwn : (traceEncoding (E := E) S hn).AdmitsOwn :=

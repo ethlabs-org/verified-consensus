@@ -19,7 +19,7 @@ def SelectedCountedQuorum {ι : Type} {gp : FG.FGParams} {K : QuorumFamily ι gp
   letI := Classical.propDecidable
   ∃ pre B suf s t, c = pre ++ B :: suf ∧ E.replay pre = some s ∧
     E.step s B = some t ∧ E.index s = cfg ∧
-    let σ := { (E.block B).atts.foldl FG.ChainState.processAtt
+    let σ := { (E.block B).atts.foldl FG.ChainState.witnessedProcessAtt
       { E.view s with s := (E.block B).slot } with L := (E.block B).root }
     ((j, root) ∈ σ.pending ∧ Q = σ.fin j ∧ (K.model cfg).Q Q ∧
       (FG.QuorumStep.heightEvents (K.model cfg).Q gp.δt σ).hF = j ∧
@@ -63,7 +63,7 @@ theorem finalization_meets_counted_crossing {ι : Type} {gp : FG.FGParams}
       SelectedCountedQuorum E c₁ cfg (E.view s₁).hF (E.view s₁).F Q ∧
       SelectedCountedQuorum E c₂ cfg' (E.view s₁).hF R Q' ∧
       ∀ v ∈ Q ∩ Q', ∃ a ∈ gp.chainAtts (c₁.map E.block),
-        ∃ b ∈ gp.chainAtts (c₂.map E.block), a.val = v ∧ FG.slashable a b := by
+        ∃ b ∈ gp.chainAtts (c₂.map E.block), a.val = v ∧ FG.witnessedSlashable a b := by
   obtain ⟨cfg, Q, hQ, hv⟩ := E.replay_counted_finality h₁ hF
   obtain ⟨R, hR, cfg', Q', hQ', hv'⟩ := E.replay_counted_crossing h₂ _ hF hlt
   refine ⟨R, hR, cfg, cfg', Q, Q', selected_of_countedAtHeight hQ,
@@ -82,7 +82,7 @@ def SelectedJustificationQuorum {ι : Type} {gp : FG.FGParams} {K : QuorumFamily
     (root j : Nat) : Prop :=
   ∃ pre B suf s t, c = pre ++ B :: suf ∧ E.replay pre = some s ∧ E.step s B = some t ∧
     E.index s = cfg ∧ (E.view s).h = j ∧ (E.view s).Th = root ∧ (E.view t).hj = j ∧
-    (K.model cfg).Q Q ∧ Q = ((E.block B).atts.foldl FG.ChainState.processAtt
+    (K.model cfg).Q Q ∧ Q = ((E.block B).atts.foldl FG.ChainState.witnessedProcessAtt
       { E.view s with s := (E.block B).slot }).target
 
 theorem selectedJustificationQuorum_iff {ι : Type} {gp : FG.FGParams}
@@ -91,7 +91,7 @@ theorem selectedJustificationQuorum_iff {ι : Type} {gp : FG.FGParams}
     SelectedJustificationQuorum E c cfg Q root j ↔
       ∃ pre B suf s t, c = pre ++ B :: suf ∧ E.replay pre = some s ∧ E.step s B = some t ∧
         E.index s = cfg ∧ (E.view s).h = j ∧ (E.view s).Th = root ∧ (E.view t).hj = j ∧
-        (K.model cfg).Q Q ∧ Q = ((E.block B).atts.foldl FG.ChainState.processAtt
+        (K.model cfg).Q Q ∧ Q = ((E.block B).atts.foldl FG.ChainState.witnessedProcessAtt
           { E.view s with s := (E.block B).slot }).target := by rfl
 
 theorem SelectedJustificationQuorum.counted {ι : Type} {gp : FG.FGParams}
@@ -104,7 +104,7 @@ theorem SelectedJustificationQuorum.counted {ι : Type} {gp : FG.FGParams}
     (selectedJustificationQuorum_iff _ _ _ _ _ _).1 h
   apply (selectedCountedQuorum_iff _ _ _ _ _ _).2
   apply (E.countedAtHeight_iff _ _ _ _ _).2
-  obtain ⟨f, p, target, he⟩ := FG.ChainState.foldl_processAtt_eq
+  obtain ⟨f, p, target, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq
     { E.view s with s := (E.block B).slot } (E.block B).atts
   refine ⟨pre, B, suf, s, t, hc, hs, ht, hi, Or.inr ⟨?_, ?_, Or.inl ⟨hset, hQ, ?_⟩⟩⟩
   · rw [he]
@@ -127,7 +127,7 @@ theorem SelectedJustificationQuorum.counted {ι : Type} {gp : FG.FGParams}
 variable {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
 
 /-- Off-chain held finality selects two accepted certificates at the finalized
-height, retaining held slashable rows for every intersecting signer. -/
+height, retaining held witnessedSlashable rows for every intersecting signer. -/
 theorem FGStoreExecution.finalized_counted_crossing {ι : Type}
     {K : QuorumFamily ι P.n} {E : FGExecution P.fg K} {st₁ st₂ : Store P ACP}
     (C₁ : FGStoreExecution E acp₀ st₁) (C₂ : FGStoreExecution E acp₀ st₂)
@@ -143,7 +143,7 @@ theorem FGStoreExecution.finalized_counted_crossing {ι : Type}
       ∀ v ∈ Q ∩ Q',
         ∃ a, (∃ Y ∈ st₁.tree, st₁.Anc Y X ∧ a ∈ Y.fgPayload) ∧
           ∃ b, (∃ Y ∈ st₂.tree, st₂.Anc Y W ∧ b ∈ Y.fgPayload) ∧
-            a.val = v ∧ FG.slashable a b := by
+            a.val = v ∧ FG.witnessedSlashable a b := by
   have hr₁ := C₁.replay X hX
   have hr₂ := C₂.replay W hW
   have hh₁ := C₁.view_stateAt X.root
@@ -199,7 +199,7 @@ theorem FGStoreExecution.justified_counted_crossing {ι : Type}
       ∀ v ∈ Q ∩ Q',
         ∃ a, (∃ Y ∈ st₁.tree, st₁.Anc Y B ∧ a ∈ Y.fgPayload) ∧
           ∃ b, (∃ Y ∈ st₂.tree, st₂.Anc Y B' ∧ b ∈ Y.fgPayload) ∧
-            a.val = v ∧ FG.slashable a b := by
+            a.val = v ∧ FG.witnessedSlashable a b := by
   classical
   have hr₁ := C₁.replay B hB
   have hr₂ := C₂.replay B' hB'

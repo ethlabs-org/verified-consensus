@@ -117,7 +117,7 @@ theorem signAt_report_entry {ini} (hrun : GoldilocksRun proposer dg H tr ini) {v
   have hsigned := (hrun.cutLaw v hv (j + 1) _ hc).1
   rw [hfg] at hsigned
   obtain ⟨E, hE, hEr, hEC, hTh, hET, hEh, hCa⟩ :=
-    Store.entry_of_createAtt (Compose.fg_reachable hrun.toLocalRun hv j) hCt hsigned
+    Store.entry_of_witnessedCreateAtt (Compose.fg_reachable hrun.toLocalRun hv j) hCt hsigned
   refine ⟨j, rfl, ht, ℓ, C, E, ⟨hpc, hcall, ?_⟩, hCt, hE, hEr, hEC, hTh, hET, hEh, hCa⟩
   rw [Compose.projAC_state hrun.toLocalRun hv j]
   exact hret
@@ -194,7 +194,7 @@ theorem signAt_h_le (hrun : GoldilocksRun proposer dg H tr ini) {y : Fin sp.n} (
     {k : Nat}
     {att : FG.Att sp.n} (hs : tr.SignAt y k att) : att.h ≤ (tr.state y k).fg.hmax := by
   obtain ⟨src, hc⟩ := hs
-  exact Store.createAtt_h_le (Compose.fg_reachable hrun.toLocalRun hy k) (hrun.cutLaw y hy k _ hc).1
+  exact Store.witnessedCreateAtt_h_le (Compose.fg_reachable hrun.toLocalRun hy k) (hrun.cutLaw y hy k _ hc).1
 
 /-! ## HR.1 (a) -/
 

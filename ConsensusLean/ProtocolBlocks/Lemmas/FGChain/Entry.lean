@@ -56,7 +56,7 @@ private theorem stateTransition_fields {σ σ' : ChainState gp.n} {B : FGBlock g
       σ₀.Th = σ.Th ∧ σ₀.J = σ.J ∧ σ₀.F = σ.F ∧ σ₀.pending = σ.pending ∧
       gp.heightEvents σ₀ = σ' := by
   obtain ⟨⟨hs, -⟩, he⟩ := gp.stateTransition_eq_some.1 h
-  obtain ⟨f, p, t, hf⟩ := ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
+  obtain ⟨f, p, t, hf⟩ := ChainState.foldl_witnessedProcessAtt_eq { σ with s := B.slot } B.atts
   rw [hf] at he
   exact ⟨hs, { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t }, rfl, rfl, rfl,
     rfl, rfl, rfl, rfl, he⟩

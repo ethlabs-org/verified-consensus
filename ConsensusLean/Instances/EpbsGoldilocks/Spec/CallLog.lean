@@ -196,7 +196,7 @@ noncomputable def actLog (L : Local ep p) (d : Duty) :
     match r.2.2 with
     | none => (({L with node := r.1}, []), log)
     | some B =>
-      let a := r.1.fg.attest r.1.record L.key B
+      let a := r.1.fg.witnessedAttest r.1.record L.key B
       let e : LogEntry (params L) := ⟨.duty d, .fg (.attest B (a.map Prod.fst)), r.1.ac, r.1.ac⟩
       match a with
       | none => (({L with node := r.1}, []), log ++ [e])
@@ -225,7 +225,7 @@ theorem actLog_state (L : Local ep p) (d : Duty) : (actLog L d).1 = act L d := b
     generalize Goldilocks.Node.acToFG L.node L.time = r
     rcases r with ⟨st,c,_|B⟩ <;> try rfl
     dsimp only
-    cases st.fg.attest st.record L.key B <;> rfl
+    cases st.fg.witnessedAttest st.record L.key B <;> rfl
 
 variable {V : Type} [Fintype V] {E : Env V}
 

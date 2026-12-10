@@ -59,12 +59,12 @@ private theorem selected_step_bits {gp : FG.FGParams} {ι : Type} {K : QuorumFam
         v ∈ (E.view s).prog ∪ (E.view s).target ∨
           ∃ a ∈ (E.block B).atts, a.val = v ∧ a.h = (E.view s).h) := by
   classical
-  have hbits := Healing.foldl_processAtt_bits
+  have hbits := Healing.foldl_witnessedProcessAtt_bits
     { E.view s with s := (E.block B).slot } (E.block B).atts
-  have hsub := FG.ChainState.foldl_processAtt_target_subset
+  have hsub := FG.ChainState.foldl_witnessedProcessAtt_target_subset
     { E.view s with s := (E.block B).slot } (E.block B).atts (E.invariant hr).target_subset
   rw [(E.step_sound _ _ _ ht).2.2]
-  obtain ⟨f, p, q, he⟩ := FG.ChainState.foldl_processAtt_eq
+  obtain ⟨f, p, q, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq
     { E.view s with s := (E.block B).slot } (E.block B).atts
   rw [he] at hbits hsub ⊢
   dsimp only at hbits hsub ⊢
@@ -213,7 +213,7 @@ theorem round_cross_with {P : Params} {A : NodeAC P} {ι : Type}
     (hbudget : facts.LiveBudget (E.index s) u) {h : Nat}
     (hparent : h ≤ (E.view s).h)
     (hrows : h = (E.view s).h → ∀ v ∈ H u,
-      v ∈ ((E.block X).atts.foldl FG.ChainState.processAtt
+      v ∈ ((E.block X).atts.foldl FG.ChainState.witnessedProcessAtt
         { E.view s with s := (E.block X).slot }).prog)
     (hage : h = (E.view s).h → (E.view s).ThSlot + P.fg.δt ≤ (E.block X).slot) :
     h + 1 ≤ (E.view s').h := by
@@ -691,9 +691,9 @@ theorem selected_signed_fin_justified
   have hle : ∀ q < k, tr.time q ≤ tr.time k := fun _ hq => hrun.time_mono hq.le
   obtain ⟨⟨E, hE, hEr, _⟩, _⟩ := G.entry y k (tr.time k) ht hkb hle hy C hC
   have hcl := (hrun.cutLaw y k _ hc hy).1
-  change (tr.state y k).record.createAtt y ((tr.state y k).fg.σ
+  change (tr.state y k).record.witnessedCreateAtt y ((tr.state y k).fg.σ
     ((tr.state y k).fg.σ C.root).Th) = some (att, _) at hcl
-  obtain ⟨_, _, _, _, hfp, _⟩ := FG.Record.createAtt_some hcl
+  obtain ⟨_, _, _, _, hfp, _⟩ := FG.Record.witnessedCreateAtt_some hcl
   rw [← hEr] at hfp
   exact selected_finalityPair_justified G ht hkb hle hy hE (hfp.symm.trans hfin)
 

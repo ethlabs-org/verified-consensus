@@ -172,9 +172,9 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
   -- every pool attestation on `W`'s entry is counted by `B`
   have hcount : ∀ a, a ∈ st.atts → a.h = st.hj → a.T = st.J.root →
       (a.timeout = false →
-        a.val ∈ (B.atts.foldl ChainState.processAtt { st.σ W.root with s := B.slot }).target) ∧
+        a.val ∈ (B.atts.foldl ChainState.witnessedProcessAtt { st.σ W.root with s := B.slot }).target) ∧
       ∀ pr, a.fin = some pr → pr ∈ (st.σ W.root).pending →
-        a.val ∈ (B.atts.foldl ChainState.processAtt { st.σ W.root with s := B.slot }).fin pr.1 := by
+        a.val ∈ (B.atts.foldl ChainState.witnessedProcessAtt { st.σ W.root with s := B.slot }).fin pr.1 := by
     intro a ha hah haT
     by_cases hon : st.OnChain W a
     · obtain ⟨Z, -, hZW, haZ⟩ := hon
@@ -187,14 +187,15 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
         unfold Store.witnessedProposalAttestations
         refine List.mem_filter.2 ⟨ha, ?_⟩
         simp only [decide_eq_true_eq]
-        exact ⟨Or.inl ⟨by omega, haT.trans hWT.symm⟩, hon, fun _ _ => by
+        exact ⟨Or.inl ⟨by omega, Or.inr (haT.trans hWT.symm)⟩, hon, fun _ _ => by
           rw [haT, hr.tree_kept (r := st.J.root) hJm]; rfl⟩
-      exact brow a haB (by simp only; omega) (by simp only; rw [hWT]; exact haT)
+      exact (brow a haB (by simp only; omega)).imp_left
+        fun h ht => h ht (by simp only; rw [hWT]; exact haT)
   -- the target quorum of `J`'s justification
   obtain ⟨cX, hcX, -, hattX⟩ := Goldilocks.Store.held_chain hr hX
   obtain ⟨Qt, hQt, hvt⟩ := (Goldilocks.Store.justification_quorum P.fg hcX).2 (by omega)
   have htq : P.fg.q ≤
-      (B.atts.foldl ChainState.processAtt { st.σ W.root with s := B.slot }).target.card := by
+      (B.atts.foldl ChainState.witnessedProcessAtt { st.σ W.root with s := B.slot }).target.card := by
     refine hQt.trans (Finset.card_le_card fun v hv => ?_)
     obtain ⟨a, ha, rfl, hah, haT, hto⟩ := hvt v hv
     obtain ⟨Z, hZ, -, haZ⟩ := hattX a ha
@@ -202,7 +203,7 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
   -- the finality quorum of the predecessor
   have hfq : (st.σ W.root).previousHeightJustified →
       ((st.σ W.root).hj, (st.σ W.root).J) ∈ (st.σ W.root).pending →
-      P.fg.q ≤ ((B.atts.foldl ChainState.processAtt
+      P.fg.q ≤ ((B.atts.foldl ChainState.witnessedProcessAtt
         { st.σ W.root with s := B.slot }).fin (st.σ W.root).hj).card := by
     intro hb hpend
     obtain ⟨hb0, hb1⟩ := hb
@@ -265,7 +266,7 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
     rw [hYhF, hYF, hYpj, hYpJ, ← hWj, ← hWJ] at hfa
     obtain ⟨Z, hZ, hZY, haZ⟩ := hattY a ha
     have hrow : a.WellFormed ∧ (a.h < (st.σ Yp.root).h ∨
-        (a.h = (st.σ Yp.root).h ∧ a.T = (st.σ Yp.root).Th)) := by
+        (a.h = (st.σ Yp.root).h ∧ (a.timeout = true ∨ a.T = (st.σ Yp.root).Th))) := by
       rcases anc_parent hYp hpr hZY with rfl | h'
       · have hv := (P.fg.stateTransition_eq_some.1 hstY).1.2 a haZ
         rcases hv.2 with hentry | ⟨_, -, -, -, hlt⟩
@@ -275,8 +276,11 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
         exact ⟨hwf, hc.imp_right fun h => ⟨h.1, h.2.1⟩⟩
     obtain ⟨⟨-, hwf⟩, hc⟩ := hrow
     have hlt : (st.σ W.root).hj < a.h := hwf ((st.σ W.root).hj, (st.σ W.root).J) (by simp [hfa])
-    rcases hc with hc | ⟨hah, haT⟩
+    rcases hc with hc | ⟨hah, haT | haT⟩
     · omega
+    · -- STAGE-B (witnessed timeout): a finality pair carried by a timeout naming another block is
+      -- included only with its witness in `K`. Open.
+      sorry
     · exact (hcount a (hpool Z hZ a haZ) (by omega) (haT.trans hYpT)).2 _ hfa hpend
   obtain ⟨h1, -, -⟩ := FGParams.justify_of_target_chain P.fg hcW hσ htq hfq
   have hc' : P.fg.chainState (cW.map Block.fgView ++ [B]) = some σ' := by

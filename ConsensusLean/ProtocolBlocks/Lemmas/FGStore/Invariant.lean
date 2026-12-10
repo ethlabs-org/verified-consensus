@@ -457,7 +457,7 @@ private theorem good_onBlock {acp₀ : ACP} {st st' : Store P ACP} (h : Good acp
 private theorem good_keep {acp₀ : ACP} {st st' : Store P ACP} (h : Good acp₀ st)
     {B : NodeBlock P ACP} (hon : st.onBlock B = none) (hB : st.keep B = some st') :
     Good acp₀ st' := by
-  obtain ⟨pr, σ', hpar, hknew, hkpar, -, hσ', rfl⟩ := keep_eq_some hB
+  obtain ⟨pr, σ', hpar, hknew, hkpar, hgate, hσ', rfl⟩ := keep_eq_some hB
   obtain ⟨A, hA⟩ := Option.isSome_iff_exists.1 hkpar
   have hAr : A.root = pr := h.kept_root _ _ hA
   have hnot : ∀ Y ∈ st.tree, Y.root ≠ B.root := fun Y hY e => by
@@ -521,12 +521,7 @@ private theorem good_keep {acp₀ : ACP} {st st' : Store P ACP} (h : Good acp₀
         have hbp : (st.blocks pr).isSome := by rw [hZb]; rfl
         have hkσ : st.keptσ pr = st.σ pr := h.keptσ_tree _ _ hZb
         have := onBlock_isSome_of_guards hpar hbn hbp hanc hknew hkpar
-          (fun w hw => by
-            rw [← hkσ] at hw
-            rw [gated_eq_Th_of_stateTransition hσ' hw]
-            obtain ⟨E, hE, hEr⟩ := h.kept_Th A (show st.kept A.root = some A by rw [hAr]; exact hA)
-            rw [← hAr, ← hEr, (hE : st.kept E.root = some E)]
-            rfl) (by rw [← hkσ]; exact hσ')
+          (fun w hw => by rw [← hkσ] at hw; exact hgate w hw) (by rw [← hkσ]; exact hσ')
         rw [hon] at this
         cases this
     · exact hYT
@@ -749,11 +744,13 @@ theorem entry_at_height {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp
           (clear * - hlt hh; omega))
       exact ⟨Z, hZ, hZY.tail hYW, hZh, hZT⟩
 
-/-- If every attestation naming an entry is faulty, no descendant leaves its height or entry. -/
+/-- If every attestation naming an entry, and every timeout at its height, is faulty, no
+descendant leaves its height or entry. -/
 theorem entry_kept {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp₀)
-    {H : Set (Fin P.n)} (hq : Hᶜ.ncard < P.fg.q) {E : NodeBlock P ACP}
-    (hE : ∀ W ∈ st.tree, ∀ a ∈ W.fgPayload, a.T = E.root → a.val ∉ H)
-    {A X : NodeBlock P ACP} (hAX : st.Anc A X) (hATh : (st.σ A.root).Th = E.root) :
+    {H : Set (Fin P.n)} (hq : Hᶜ.ncard < P.fg.q) {E : NodeBlock P ACP} {A X : NodeBlock P ACP}
+    (hE : ∀ W ∈ st.tree, ∀ a ∈ W.fgPayload,
+      (a.T = E.root ∨ (a.timeout = true ∧ a.h = (st.σ A.root).h)) → a.val ∉ H)
+    (hAX : st.Anc A X) (hATh : (st.σ A.root).Th = E.root) :
     (st.σ X.root).h = (st.σ A.root).h ∧ (st.σ X.root).Th = E.root := by
   have hg := good hr
   have hcard : ∀ p : Finset (Fin P.n), (∀ v ∈ p, v ∉ H) → p.card < P.fg.q := fun p hp => by
@@ -763,7 +760,7 @@ theorem entry_kept {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp₀)
   have hU : ∀ W, st.Anc (P.genesisBlock acp₀) W →
       (st.σ W.root).target ⊆ (st.σ W.root).prog ∧ ∀ v ∈ (st.σ W.root).prog,
         ∃ W' ∈ st.tree, st.Anc W' W ∧ ∃ a ∈ W'.fgPayload, a.val = v ∧
-          a.T = (st.σ W.root).Th := by
+          a.h = (st.σ W.root).h ∧ (a.timeout = true ∨ a.T = (st.σ W.root).Th) := by
     intro W hW
     induction hW with
     | refl =>
@@ -774,8 +771,8 @@ theorem entry_kept {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp₀)
       obtain ⟨-, -, -, ht⟩ := hg.step _ h2 _ hp
       obtain ⟨htp, p, hpv, hcase⟩ := step_prog ht ih.1
       refine ⟨htp, ?_⟩
-      rcases hcase with ⟨-, hTh, hpe⟩ | ⟨-, hpe⟩
-      · rw [hpe, hTh]
+      rcases hcase with ⟨hhe, hTh, hpe⟩ | ⟨-, hpe⟩
+      · rw [hpe, hTh, hhe]
         intro v hv
         rcases hpv v hv with hv | ⟨a, ha, hav, haT⟩
         · obtain ⟨W', hW't, hW', a, ha, h'⟩ := ih.2 v hv
@@ -786,17 +783,24 @@ theorem entry_kept {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp₀)
   have hgen := (accepted_tree P ACP acp₀ st hr).2.2.2
   induction hAX with
   | refl => exact ⟨rfl, hATh⟩
-  | tail _ hpar ih =>
+  | @tail Y Z _ hpar ih =>
     obtain ⟨h1, h2, hp⟩ := hpar
     obtain ⟨-, -, -, ht⟩ := hg.step _ h2 _ hp
     obtain ⟨ihh, ihT⟩ := ih
     obtain ⟨-, p, hpv, hcase⟩ := step_prog ht (hU _ (hgen _ h1)).1
     have hpn : ∀ v ∈ p, v ∉ H := by
       intro v hv
-      rcases hpv v hv with hv | ⟨a, ha, hav, haT⟩
-      · obtain ⟨W', hW't, -, a, ha, hav, haT⟩ := (hU _ (hgen _ h1)).2 v hv
-        exact hav ▸ hE W' hW't a ha (haT.trans ihT)
-      · exact hav ▸ hE _ h2 a ha (haT.trans ihT)
+      have hcount : ∀ a : FG.Att P.n, a.h = (st.σ Y.root).h →
+          (a.timeout = true ∨ a.T = (st.σ Y.root).Th) →
+          a.T = E.root ∨ (a.timeout = true ∧ a.h = (st.σ A.root).h) := by
+        intro a hah haT
+        rcases haT with ht | hT
+        · exact Or.inr ⟨ht, hah.trans ihh⟩
+        · exact Or.inl (hT.trans ihT)
+      rcases hpv v hv with hv | ⟨a, ha, hav, hah, haT⟩
+      · obtain ⟨W', hW't, -, a, ha, hav, hah, haT⟩ := (hU _ (hgen _ h1)).2 v hv
+        exact hav ▸ hE W' hW't a ha (hcount a hah haT)
+      · exact hav ▸ hE _ h2 a ha (hcount a hah haT)
     rcases hcase with ⟨hh, hTh, -⟩ | ⟨hq', -⟩
     · exact ⟨hh.trans ihh, hTh.trans ihT⟩
     · exact absurd hq' (not_le.2 (hcard p hpn))
@@ -885,18 +889,6 @@ theorem Reachable.Th_kept {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable a
   rw [← hr.keptσ_eq (r := X.root) hX, ← hEr, (hE : st.kept E.root = some E)]
   rfl
 
-/-- Under today's chain rules the gate passes for a block whose parent is kept: the only root it
-names is the parent state's entry, a kept block. -/
-theorem Reachable.gate_kept {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp₀)
-    {A : NodeBlock P ACP} (hA : A ∈ st.keptSet) {B : NodeBlock P ACP} {σ' : FG.ChainState P.n}
-    (hσ : P.fg.stateTransition (st.keptσ A.root) B.fgView = some σ') :
-    ∀ w ∈ gated (st.keptσ A.root) B.fgView, (st.kept w).isSome := by
-  intro w hw
-  rw [gated_eq_Th_of_stateTransition hσ hw]
-  obtain ⟨E, hE, hEr⟩ := hr.kept_Th hA
-  rw [← hEr, (hE : st.kept E.root = some E)]
-  rfl
-
 /-- **The entry of a kept block's state is a `K`-ancestor of it.** On a reachable state, the
 block named by `keptσ[X].Th` is kept and is an ancestor of `X` inside `K`: the entry moves only
 to the block that enters a new height, else it is inherited from the parent. -/
@@ -921,20 +913,6 @@ theorem Reachable.kept_Th_anc {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachab
       · obtain ⟨E, hE, hEr, hEA⟩ := ih _ (by omega) A hA rfl
         exact ⟨E, hE, by rw [hT, hEr], hEA.tail ⟨hA, hX, hpar⟩⟩
       · exact ⟨X, hX, hT.symm, .refl⟩
-
-/-- **Under today's chain rules every gated witness is a `K`-ancestor of the parent.** For a block
-`B` whose state transition from its kept parent `A` succeeds, every root that the gate names is
-the root of a kept block that is an ancestor of `A` inside `K`. So a forwarding envelope that
-nests the parent's wrapper chain already carries every witness. -/
-theorem Reachable.gated_kept_anc {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp₀)
-    {A : NodeBlock P ACP} (hA : A ∈ st.keptSet) {B : NodeBlock P ACP} {σ' : FG.ChainState P.n}
-    (hσ : P.fg.stateTransition (st.keptσ A.root) B.fgView = some σ') :
-    ∀ w ∈ gated (st.keptσ A.root) B.fgView,
-      ∃ E ∈ st.keptSet, E.root = w ∧ Goldilocks.Anc st.keptSet E A := by
-  intro w hw
-  rw [gated_eq_Th_of_stateTransition hσ hw]
-  obtain ⟨E, hE, hEr, hEA⟩ := hr.kept_Th_anc hA
-  exact ⟨E, hE, hEr, hEA⟩
 
 end Consensus.Goldilocks.Store
 

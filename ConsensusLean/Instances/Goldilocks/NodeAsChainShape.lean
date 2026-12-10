@@ -198,7 +198,7 @@ noncomputable def fgUpdate (D : Adapter A K I B S) (st : S) : S :=
   match r.2.2 with
   | none => st₁
   | some b =>
-      match r.1.fg.attest r.1.record (D.self st) b with
+      match r.1.fg.witnessedAttest r.1.record (D.self st) b with
       | none => st₁
       | some (a, record) => D.attest st₁ { r.1 with record := record } a
 

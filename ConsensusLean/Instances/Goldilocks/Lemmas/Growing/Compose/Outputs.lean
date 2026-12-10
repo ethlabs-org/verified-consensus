@@ -87,7 +87,7 @@ private theorem store_eq {sp : AC.ACParams}
     RunTrace.upTo_state_of_le hrun.time_mono le_rfl] at h
   exact congrArg Prod.fst h
 
-/-- Conflicting finalizations expose a slashable quorum intersection in the held chains. -/
+/-- Conflicting finalizations expose a witnessedSlashable quorum intersection in the held chains. -/
 theorem final_accountable : FinalAccountable := by
   intro sp dg H tr proposer hrun hnc y z i j hy hz hne
   have hr := fg_run hrun hnc

@@ -260,7 +260,7 @@ theorem faulty_run_safe :
       ∀ v ∈ honestKeys { S with vote := stock } rho, ∀ k k' a b,
         (simTrace { S with vote := stock } rho one_le_card).SignAt
           v k a →
-        (simTrace { S with vote := stock } rho one_le_card).SignAt v k' b → ¬ FG.slashable a b := by
+        (simTrace { S with vote := stock } rho one_le_card).SignAt v k' b → ¬ FG.witnessedSlashable a b := by
   obtain ⟨rho, hp, -, -, hv, hrun, hnc, hf, hlt⟩ := faulty_run S
   exact ⟨rho, hp, hv, hf,
     fun _ hy _ hz i j => Regimes.Growing.Test.finalizedSafe_const hrun hnc hlt hy hz i j,

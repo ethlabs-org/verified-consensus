@@ -160,15 +160,15 @@ theorem tree_accepted {law : OnBlockLaw P ACP} (hr : FGLocalRunWith law acp₀ H
 `create_attestation` step. -/
 theorem run_append {n : Nat} (v : Fin n) (Λ : FG.Record) (l : List (FG.ChainState n))
     (σe : FG.ChainState n) :
-    FG.Record.run v Λ (l ++ [σe]) = match (FG.Record.run v Λ l).1.createAtt v σe with
-      | none => FG.Record.run v Λ l
-      | some (a, Λ') => (Λ', (FG.Record.run v Λ l).2 ++ [a]) := by
+    FG.Record.witnessedRun v Λ (l ++ [σe]) = match (FG.Record.witnessedRun v Λ l).1.witnessedCreateAtt v σe with
+      | none => FG.Record.witnessedRun v Λ l
+      | some (a, Λ') => (Λ', (FG.Record.witnessedRun v Λ l).2 ++ [a]) := by
   induction l generalizing Λ with
   | nil =>
-    rcases h : Λ.createAtt v σe with _ | ⟨a, Λ'⟩ <;> simp [FG.Record.run, h]
+    rcases h : Λ.witnessedCreateAtt v σe with _ | ⟨a, Λ'⟩ <;> simp [FG.Record.witnessedRun, h]
   | cons x l ih =>
-    rcases h : Λ.createAtt v x with _ | ⟨a, Λ'⟩ <;>
-      simp only [List.cons_append, FG.Record.run, h, ih]
+    rcases h : Λ.witnessedCreateAtt v x with _ | ⟨a, Λ'⟩ <;>
+      simp only [List.cons_append, FG.Record.witnessedRun, h, ih]
     split <;> rfl
 
 /-- An unheld root of a reachable store has the initial chain state. -/
@@ -224,8 +224,8 @@ theorem signed_run_recordWith {law : OnBlockLaw P ACP} (hr : FGExecWith law acp�
       1 ≤ σ.h ∧ σ.hj < σ.h ∧ ∀ p ∈ σ.pending, p.1 < σ.h)
     {v : Fin P.n} (hv : v ∈ H)
     (i : Nat) : ∃ inputs : List (FG.ChainState P.n), FG.EntryInputs P.fg inputs ∧
-      (tr.state v i).2 = (FG.Record.run v FG.Record.empty inputs).1 ∧
-      ∀ j < i, ∀ a, tr.SignAt v j a → a ∈ (FG.Record.run v FG.Record.empty inputs).2 := by
+      (tr.state v i).2 = (FG.Record.witnessedRun v FG.Record.empty inputs).1 ∧
+      ∀ j < i, ∀ a, tr.SignAt v j a → a ∈ (FG.Record.witnessedRun v FG.Record.empty inputs).2 := by
   induction i with
   | zero =>
     refine ⟨[], fun _ h => absurd h List.not_mem_nil, ?_, fun _ h => absurd h (Nat.not_lt_zero _)⟩
@@ -235,7 +235,7 @@ theorem signed_run_recordWith {law : OnBlockLaw P ACP} (hr : FGExecWith law acp�
   | succ i ih =>
     obtain ⟨inputs, hin, hrec, hsign⟩ := ih
     have sign_of (h₀ : ∀ a src, tr.node i = v → tr.label i ≠ some (.attest src (some a))) :
-        ∀ j < i + 1, ∀ a, tr.SignAt v j a → a ∈ (FG.Record.run v FG.Record.empty inputs).2 :=
+        ∀ j < i + 1, ∀ a, tr.SignAt v j a → a ∈ (FG.Record.witnessedRun v FG.Record.empty inputs).2 :=
       fun j hj a h => (Nat.lt_succ_iff_lt_or_eq.1 hj).elim (hsign j · a h) fun e => by
         obtain ⟨src, hn, h⟩ := h
         subst e
@@ -253,8 +253,8 @@ theorem signed_run_recordWith {law : OnBlockLaw P ACP} (hr : FGExecWith law acp�
         obtain ⟨-, hs⟩ := hs
         set σe := (tr.state v i).1.σ ((tr.state v i).1.σ src.root).Th
         rw [show (tr.state v i).1.attest (tr.state v i).2 v src =
-          (tr.state v i).2.createAtt v σe from rfl] at hs
-        rcases hc : (tr.state v i).2.createAtt v σe with _ | ⟨a, Λ'⟩ <;> rw [hc] at hs
+          (tr.state v i).2.witnessedCreateAtt v σe from rfl] at hs
+        rcases hc : (tr.state v i).2.witnessedCreateAtt v σe with _ | ⟨a, Λ'⟩ <;> rw [hc] at hs
         · exact ⟨inputs, hin, hs.2.trans hrec,
             sign_of fun a src' _ h => by simp [hℓ, hs.1] at h⟩
         refine ⟨inputs ++ [σe], fun σ hσ => ?_, ?_⟩
@@ -280,14 +280,14 @@ theorem signed_run_of_execWith {law : OnBlockLaw P ACP} (hr : FGExecWith law acp
       1 ≤ σ.h ∧ σ.hj < σ.h ∧ ∀ p ∈ σ.pending, p.1 < σ.h)
     {v : Fin P.n} (hv : v ∈ H) (i : Nat) :
     ∃ inputs, FG.EntryInputs P.fg inputs ∧
-      ∀ j < i, ∀ a, tr.SignAt v j a → a ∈ (FG.Record.run v FG.Record.empty inputs).2 :=
+      ∀ j < i, ∀ a, tr.SignAt v j a → a ∈ (FG.Record.witnessedRun v FG.Record.empty inputs).2 :=
   let ⟨inputs, h₁, _, h₂⟩ := signed_run_recordWith hr hinput hv i
   ⟨inputs, h₁, h₂⟩
 
 /-- Stock execution supplies valid client inputs from stock store reachability. -/
 theorem signed_run_of_exec (hr : FGExec acp₀ H tr) {v : Fin P.n} (hv : v ∈ H) (i : Nat) :
     ∃ inputs, FG.EntryInputs P.fg inputs ∧
-      ∀ j < i, ∀ a, tr.SignAt v j a → a ∈ (FG.Record.run v FG.Record.empty inputs).2 :=
+      ∀ j < i, ∀ a, tr.SignAt v j a → a ∈ (FG.Record.witnessedRun v FG.Record.empty inputs).2 :=
   signed_run_of_execWith hr (fun _ hv j _ _ _ =>
     entry_input (store_reachable_of_exec hr hv j) _) hv i
 
@@ -298,14 +298,14 @@ theorem signed_runWith {law : OnBlockLaw P ACP} (hr : FGLocalRunWith law acp₀ 
       1 ≤ σ.h ∧ σ.hj < σ.h ∧ ∀ p ∈ σ.pending, p.1 < σ.h)
     {v : Fin P.n} (hv : v ∈ H) (i : Nat) :
     ∃ inputs, FG.EntryInputs P.fg inputs ∧
-      ∀ j < i, ∀ a, tr.SignAt v j a → a ∈ (FG.Record.run v FG.Record.empty inputs).2 :=
+      ∀ j < i, ∀ a, tr.SignAt v j a → a ∈ (FG.Record.witnessedRun v FG.Record.empty inputs).2 :=
   signed_run_of_execWith hr.toExec hinput hv i
 
 /-- The attestations that an honest validator signs before cut `i` are among the output of one
 client run from the empty record over entry states of chains. -/
 theorem signed_run (hr : FGLocalRun acp₀ H U tr) {v : Fin P.n} (hv : v ∈ H) (i : Nat) :
     ∃ inputs, FG.EntryInputs P.fg inputs ∧
-      ∀ j < i, ∀ a, tr.SignAt v j a → a ∈ (FG.Record.run v FG.Record.empty inputs).2 :=
+      ∀ j < i, ∀ a, tr.SignAt v j a → a ∈ (FG.Record.witnessedRun v FG.Record.empty inputs).2 :=
   signed_run_of_exec hr.toExec hv i
 
 end Consensus.Goldilocks.Store

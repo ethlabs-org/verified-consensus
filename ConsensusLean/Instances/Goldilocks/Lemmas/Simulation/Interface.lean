@@ -34,7 +34,7 @@ kept)** and **G1.5, evidence binding**, over the Goldilocks shape of `AsChainSha
 * **Genesis freshness** (`GenesisFresh`): tagged roots exclude genesis from every observed item,
   so `NoColl` over the canonical engine trace needs no genesis premise.
 * **G1.5 (a), `conflicts` is E1/E2** (`ConflictsIff`): the instance's `conflicts` holds exactly
-  of two canonical attestation objects whose attestations are `slashable` (E1/E2 of fg.tex).
+  of two canonical attestation objects whose attestations are `witnessedSlashable` (E1/E2 of fg.tex).
   `nonFraming` is the generic `System.NonFraming` of the compiled family (`sysOf_nonFraming`,
   Lemmas), nothing to state here.
 
@@ -136,10 +136,10 @@ def GenesisFresh : Prop :=
   ∀ x, rho.ObservedItem x → taggedRoot S.genesisRoot (rho.hash x) ≠ S.genesisRoot
 
 /-- **G1.5 (a), `conflicts` is E1/E2.** The instance's slashing rule holds of two objects exactly
-when they are the canonical objects of two `slashable` attestations, at every vote binding. -/
+when they are the canonical objects of two `witnessedSlashable` attestations, at every vote binding. -/
 def ConflictsIff : Prop :=
   ∀ (B : VoteBinding) (n : Nat) (o o' : Wire n B),
-    conflicts o o' = true ↔ ∃ a b : FG.Att n, o = attObj a ∧ o' = attObj b ∧ FG.slashable a b
+    conflicts o o' = true ↔ ∃ a b : FG.Att n, o = attObj a ∧ o' = attObj b ∧ FG.witnessedSlashable a b
 
 /-- The initial shape clock. -/
 theorem lastClock_zero (v : V) : lastClock S rho v 0 = 0 := by rfl
@@ -172,7 +172,7 @@ theorem readIsOut_iff : ReadIsOut V S ↔
 theorem conflictsIff_iff : ConflictsIff ↔
     ∀ (B : VoteBinding) (n : Nat) (o o' : Wire n B),
       conflicts o o' = true ↔
-        ∃ a b : FG.Att n, o = attObj a ∧ o' = attObj b ∧ FG.slashable a b := by
+        ∃ a b : FG.Att n, o = attObj a ∧ o' = attObj b ∧ FG.witnessedSlashable a b := by
   rfl
 
 end Consensus.Goldilocks.Simulation

@@ -43,9 +43,9 @@ theorem named_step (gp : FG.FGParams) {c : List (FG.FGBlock gp.n)}
       ⟨Q, hQ, fun v hv' => let ⟨a, ha, h1⟩ := hv v hv'; ⟨a, liftA ha, h1⟩⟩
   obtain ⟨-, -, -, -, -, -, -, -, -, hts⟩ := FG.chain_invariants gp c σ hc
   obtain ⟨-, rfl⟩ := gp.stateTransition_eq_some.1 h
-  have hsub := FG.ChainState.foldl_processAtt_target_subset { σ with s := B.slot } B.atts hts
+  have hsub := FG.ChainState.foldl_witnessedProcessAtt_target_subset { σ with s := B.slot } B.atts hts
   have hP := fun v => @Store.mem_foldl_prog _ { σ with s := B.slot } B.atts v
-  obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
+  obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq { σ with s := B.slot } B.atts
   rw [he] at hsub hP ⊢
   dsimp only at hsub hP ⊢
   have hprog : ∀ v ∈ p, ∃ a ∈ gp.chainAtts (c ++ [B]), a.val = v ∧ a.T = σ.Th := by

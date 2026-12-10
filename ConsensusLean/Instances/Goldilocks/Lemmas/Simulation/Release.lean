@@ -182,7 +182,7 @@ theorem fgUpdate_outbox_eq {release : Fin sp.n → Time → Bool} (proposer : Na
       refine ⟨by split <;> simp_all, rfl, ?_⟩
       intro C' a' hm
       rcases hm with ⟨-, rfl⟩ | hm
-      · exact createAtt_val h'
+      · exact witnessedCreateAtt_val h'
       · simp at hm
 
 /-- The proposal step signs nothing. -/

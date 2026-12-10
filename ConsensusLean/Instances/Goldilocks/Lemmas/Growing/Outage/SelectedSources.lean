@@ -120,7 +120,7 @@ theorem rows_sourced_signed_with (y : Fin sp.n) {i : Nat} {t : Time}
     rw [hframe] at h
     rw [hfg]
     exact h.1
-  have hT := createAtt_T (D.hrun.cutLaw a.val (j + 1) _ hsign hav).1
+  have hT := witnessedCreateAtt_T (D.hrun.cutLaw a.val (j + 1) _ hsign hav).1
   obtain ⟨⟨E, _, hEr, _, _, hET⟩, _⟩ :=
     D.geometry.entry a.val (j + 1) _ hs0 hsh beforej1 hav S hSt
   rw [← hEr, hET] at hT

@@ -47,67 +47,75 @@ theorem mem_addAtts {st : Store P ACP} {a : FG.Att P.n} {l : List (FG.Att P.n)}
 
 /-! ## One block at chain level -/
 
-/-- Counting an attestation only adds bits; one on the entry sets its target bit (a target) and
-its finality bit (for a pending pair). -/
-private theorem processAtt_bits {n : Nat} (σ : FG.ChainState n) (a : FG.Att n) :
-    (∀ k, σ.fin k ⊆ (σ.processAtt a).fin k) ∧ σ.target ⊆ (σ.processAtt a).target ∧
-      (a.h = σ.h → a.T = σ.Th → (a.timeout = false → a.val ∈ (σ.processAtt a).target) ∧
-        ∀ pr, a.fin = some pr → pr ∈ σ.pending → a.val ∈ (σ.processAtt a).fin pr.1) := by
-  unfold FG.ChainState.processAtt
+/-- Counting an attestation only adds bits; one at the height sets its target bit (a target on
+the entry) and its finality bit (for a pending pair). -/
+private theorem witnessedProcessAtt_bits {n : Nat} (σ : FG.ChainState n) (a : FG.Att n) :
+    (∀ k, σ.fin k ⊆ (σ.witnessedProcessAtt a).fin k) ∧ σ.target ⊆ (σ.witnessedProcessAtt a).target ∧
+      (a.h = σ.h → (a.timeout = false → a.T = σ.Th → a.val ∈ (σ.witnessedProcessAtt a).target) ∧
+        ∀ pr, a.fin = some pr → pr ∈ σ.pending → a.val ∈ (σ.witnessedProcessAtt a).fin pr.1) := by
+  have hu : ∀ pr : Nat × Nat, ∀ k,
+      σ.fin k ⊆ Function.update σ.fin pr.1 (insert a.val (σ.fin pr.1)) k := by
+    intro pr k
+    rcases eq_or_ne k pr.1 with rfl | hk
+    · rw [Function.update_self]
+      exact Finset.subset_insert _ _
+    · rw [Function.update_of_ne hk]
   rcases hf : a.fin with _ | pr
-  · dsimp only
-    split_ifs with h1 h2 <;> simp_all
-  · have hu : ∀ k, σ.fin k ⊆ Function.update σ.fin pr.1 (insert a.val (σ.fin pr.1)) k := by
-      intro k
-      rcases eq_or_ne k pr.1 with rfl | hk
-      · rw [Function.update_self]
-        exact Finset.subset_insert _ _
-      · rw [Function.update_of_ne hk]
-    dsimp only
-    split_ifs with h1 h2 h3 h3 <;> simp_all [Function.update_apply]
+  · by_cases hc : σ.CountsAt a <;> by_cases ht : a.timeout = true <;>
+      simp only [FG.ChainState.witnessedProcessAtt, hc, ht, hf, ↓reduceIte] <;>
+      refine ⟨fun k => subset_rfl, ?_⟩ <;>
+      simp_all [FG.ChainState.CountsAt]
+  · by_cases hc : σ.CountsAt a <;> by_cases ht : a.timeout = true <;>
+      by_cases hp : pr ∈ σ.pending <;>
+      simp only [FG.ChainState.witnessedProcessAtt, hc, ht, hf, hp, ↓reduceIte] <;>
+      (first
+      | refine ⟨hu pr, ?_⟩
+      | refine ⟨fun k => subset_rfl, ?_⟩) <;>
+      simp_all [FG.ChainState.CountsAt]
 
-/-- Counting a list of attestations only adds bits; each one on the entry sets its target bit
-(a target) and its finality bit (for a pending pair). -/
+/-- Counting a list of attestations only adds bits; each one at the height sets its target bit
+(a target on the entry) and its finality bit (for a pending pair). -/
 theorem foldl_bits {n : Nat} (σ : FG.ChainState n) (atts : List (FG.Att n)) :
-    (∀ k, σ.fin k ⊆ (atts.foldl FG.ChainState.processAtt σ).fin k) ∧
-      σ.target ⊆ (atts.foldl FG.ChainState.processAtt σ).target ∧
-      ∀ a ∈ atts, a.h = σ.h → a.T = σ.Th →
-        (a.timeout = false → a.val ∈ (atts.foldl FG.ChainState.processAtt σ).target) ∧
+    (∀ k, σ.fin k ⊆ (atts.foldl FG.ChainState.witnessedProcessAtt σ).fin k) ∧
+      σ.target ⊆ (atts.foldl FG.ChainState.witnessedProcessAtt σ).target ∧
+      ∀ a ∈ atts, a.h = σ.h →
+        (a.timeout = false → a.T = σ.Th →
+          a.val ∈ (atts.foldl FG.ChainState.witnessedProcessAtt σ).target) ∧
         ∀ pr, a.fin = some pr → pr ∈ σ.pending →
-          a.val ∈ (atts.foldl FG.ChainState.processAtt σ).fin pr.1 := by
+          a.val ∈ (atts.foldl FG.ChainState.witnessedProcessAtt σ).fin pr.1 := by
   induction atts generalizing σ with
   | nil => exact ⟨fun _ => subset_rfl, subset_rfl, by simp⟩
   | cons b l ih =>
-    obtain ⟨f1, t1, r1⟩ := processAtt_bits σ b
-    obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_processAtt_eq σ [b]
-    have hh : (σ.processAtt b).h = σ.h := by simpa using congrArg FG.ChainState.h he
-    have hT : (σ.processAtt b).Th = σ.Th := by simpa using congrArg FG.ChainState.Th he
-    have hp : (σ.processAtt b).pending = σ.pending := by
+    obtain ⟨f1, t1, r1⟩ := witnessedProcessAtt_bits σ b
+    obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq σ [b]
+    have hh : (σ.witnessedProcessAtt b).h = σ.h := by simpa using congrArg FG.ChainState.h he
+    have hT : (σ.witnessedProcessAtt b).Th = σ.Th := by simpa using congrArg FG.ChainState.Th he
+    have hp : (σ.witnessedProcessAtt b).pending = σ.pending := by
       simpa using congrArg FG.ChainState.pending he
-    obtain ⟨f2, t2, r2⟩ := ih (σ.processAtt b)
-    refine ⟨fun k => (f1 k).trans (f2 k), t1.trans t2, fun a ha hah haT => ?_⟩
+    obtain ⟨f2, t2, r2⟩ := ih (σ.witnessedProcessAtt b)
+    refine ⟨fun k => (f1 k).trans (f2 k), t1.trans t2, fun a ha hah => ?_⟩
     rcases List.mem_cons.1 ha with rfl | ha
-    · obtain ⟨h1, h2⟩ := r1 hah haT
-      exact ⟨fun ht => t2 (h1 ht), fun pr hpr hm => f2 _ (h2 pr hpr hm)⟩
-    · obtain ⟨h1, h2⟩ := r2 a ha (hah.trans hh.symm) (haT.trans hT.symm)
-      exact ⟨h1, fun pr hpr hm => h2 pr hpr (hp ▸ hm)⟩
+    · obtain ⟨h1, h2⟩ := r1 hah
+      exact ⟨fun ht hT' => t2 (h1 ht hT'), fun pr hpr hm => f2 _ (h2 pr hpr hm)⟩
+    · obtain ⟨h1, h2⟩ := r2 a ha (hah.trans hh.symm)
+      exact ⟨fun ht hT' => h1 ht (hT'.trans hT.symm), fun pr hpr hm => h2 pr hpr (hp ▸ hm)⟩
 
-/-- An accepted block's attestations are not above its parent's height; the block keeps the height
-and entry (its pending pairs among the parent's, its bits those of the counting), or enters the
-next height as its own entry. -/
+/-- An accepted block's attestations are not above its parent's height, and those at it are
+timeouts or name its entry; the block keeps the height and entry (its pending pairs among the
+parent's, its bits those of the counting), or enters the next height as its own entry. -/
 private theorem step_shape {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n} {B : FG.FGBlock gp.n}
     (h : gp.stateTransition σ B = some σ') :
-    (∀ a ∈ B.atts, a.WellFormed ∧ (a.h < σ.h ∨ (a.h = σ.h ∧ a.T = σ.Th))) ∧
+    (∀ a ∈ B.atts, a.WellFormed ∧ (a.h < σ.h ∨ (a.h = σ.h ∧ (a.timeout = true ∨ a.T = σ.Th)))) ∧
       ((σ'.h = σ.h ∧ σ'.Th = σ.Th ∧ σ'.ThSlot = σ.ThSlot ∧ (∀ pr ∈ σ'.pending, pr ∈ σ.pending) ∧
-        σ'.target = (B.atts.foldl FG.ChainState.processAtt { σ with s := B.slot }).target ∧
-        σ'.fin = (B.atts.foldl FG.ChainState.processAtt { σ with s := B.slot }).fin) ∨
+        σ'.target = (B.atts.foldl FG.ChainState.witnessedProcessAtt { σ with s := B.slot }).target ∧
+        σ'.fin = (B.atts.foldl FG.ChainState.witnessedProcessAtt { σ with s := B.slot }).fin) ∨
       (σ'.h = σ.h + 1 ∧ σ'.Th = B.root ∧ σ'.ThSlot = B.slot)) := by
   obtain ⟨⟨-, hv⟩, he⟩ := gp.stateTransition_eq_some.1 h
   refine ⟨fun a ha => ⟨(hv a ha).1, ?_⟩, ?_⟩
   · rcases (hv a ha).2 with hcur | ⟨pr, -, -, -, hlt⟩
     · exact Or.inr hcur
     · exact Or.inl hlt
-  obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
+  obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq { σ with s := B.slot } B.atts
   rw [hf] at he ⊢
   subst he
   obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := gp.heightEvents_cases _
@@ -220,14 +228,14 @@ theorem step_current {gp : FG.FGParams} {c : List (FG.FGBlock gp.n)}
         (0 < j ∧ j + 1 = h₀ → (j, Jr) ∈ σ'.pending ∨ σ'.hF = j ∧ σ'.F = Jr)) ∨
       (σ'.h = h₀ + 1 ∧ σ'.Th = B.root ∧ σ'.hj = h₀ ∧ σ'.J = Tr ∧ (h₀, Tr) ∈ σ'.pending ∧
         (0 < j ∧ j + 1 = h₀ → σ'.F = Jr ∧ σ'.hF = j))) ∧
-    (gp.q ≤ (B.atts.foldl FG.ChainState.processAtt { σ with s := B.slot }).target.card →
+    (gp.q ≤ (B.atts.foldl FG.ChainState.witnessedProcessAtt { σ with s := B.slot }).target.card →
       (0 < j ∧ j + 1 = h₀ → (j, Jr) ∈ σ.pending →
-        gp.q ≤ ((B.atts.foldl FG.ChainState.processAtt { σ with s := B.slot }).fin j).card) →
+        gp.q ≤ ((B.atts.foldl FG.ChainState.witnessedProcessAtt { σ with s := B.slot }).fin j).card) →
       σ'.h = h₀ + 1 ∧ σ'.Th = B.root ∧ σ'.hj = h₀ ∧ σ'.J = Tr ∧ (h₀, Tr) ∈ σ'.pending ∧
         (0 < j ∧ j + 1 = h₀ → σ'.F = Jr ∧ σ'.hF = j)) := by
   obtain ⟨-, hFj, -, -, -, -, hpw, hmem, -, -⟩ := FG.chain_invariants gp c σ hc
   obtain ⟨-, he⟩ := gp.stateTransition_eq_some.1 hB
-  obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
+  obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq { σ with s := B.slot } B.atts
   rw [hf] at he ⊢
   exact events_current he hh hT hu hj hJ rfl hFj hpw hmem hP
 
@@ -245,12 +253,13 @@ theorem anc_parent {st : Store P ACP} {X W W' : NodeBlock P ACP} (hW' : W' ∈ s
     obtain rfl : Z = W' := Option.some.inj (hZ.symm.trans (hr ▸ hW'))
     exact Or.inr hXZ
 
-/-- Rows on a held block's chain are well formed and below or on its entry. The current
-rows have set their target bits and their finality bits for pairs still pending. -/
+/-- Rows on a held block's chain are well formed and below its height, or at it as timeouts or
+votes on its entry. The current rows have set their target bits (targets) and their finality bits
+for pairs still pending. -/
 theorem Reachable.rows_at {st : Store P ACP} (hr : st.Reachable acp₀)
     {W : NodeBlock P ACP} (hW : W ∈ st.tree) :
     ∀ X, st.Anc X W → ∀ r ∈ X.fgPayload, r.WellFormed ∧ (r.h < (st.σ W.root).h ∨
-      (r.h = (st.σ W.root).h ∧ r.T = (st.σ W.root).Th ∧
+      (r.h = (st.σ W.root).h ∧ (r.timeout = true ∨ r.T = (st.σ W.root).Th) ∧
         (r.timeout = false → r.val ∈ (st.σ W.root).target) ∧
         ∀ pr, r.fin = some pr → pr ∈ (st.σ W.root).pending → r.val ∈ (st.σ W.root).fin pr.1)) := by
   have hg := (accepted_tree P ACP acp₀ _ hr).2.2.2 W hW
@@ -268,17 +277,21 @@ theorem Reachable.rows_at {st : Store P ACP} (hr : st.Reachable acp₀)
     intro X hX r hrX
     obtain ⟨bf, bt, brow⟩ := foldl_bits { st.σ W'.root with s := W.slot } W.fgView.atts
     have hrow : r.WellFormed ∧ (r.h < (st.σ W'.root).h ∨
-        (r.h = (st.σ W'.root).h ∧ r.T = (st.σ W'.root).Th ∧
+        (r.h = (st.σ W'.root).h ∧ (r.timeout = true ∨ r.T = (st.σ W'.root).Th) ∧
           (r.timeout = false →
-            r.val ∈ (W.fgView.atts.foldl FG.ChainState.processAtt
+            r.val ∈ (W.fgView.atts.foldl FG.ChainState.witnessedProcessAtt
               { st.σ W'.root with s := W.slot }).target) ∧
           ∀ pr, r.fin = some pr → pr ∈ (st.σ W'.root).pending →
-            r.val ∈ (W.fgView.atts.foldl FG.ChainState.processAtt
+            r.val ∈ (W.fgView.atts.foldl FG.ChainState.witnessedProcessAtt
               { st.σ W'.root with s := W.slot }).fin pr.1)) := by
       rcases anc_parent h1 hp hX with rfl | hX'
       · obtain ⟨hwf, hlt | ⟨hh, hT⟩⟩ := hval r hrX
         · exact ⟨hwf, Or.inl hlt⟩
-        · exact ⟨hwf, Or.inr ⟨hh, hT, brow r hrX hh hT⟩⟩
+        · obtain ⟨hb1, hb2⟩ := brow r hrX hh
+          refine ⟨hwf, Or.inr ⟨hh, hT, fun ht => hb1 ht ?_, hb2⟩⟩
+          rcases hT with hT | hT
+          · rw [ht] at hT; cases hT
+          · exact hT
       · obtain ⟨hwf, hlt | ⟨hh, hT, ht, hf⟩⟩ := ih X hX' r hrX
         · exact ⟨hwf, Or.inl hlt⟩
         · exact ⟨hwf, Or.inr ⟨hh, hT, fun h => bt (ht h), fun pr h hm => bf _ (hf pr h hm)⟩⟩
@@ -446,9 +459,9 @@ theorem window_justifies (hr : FGLocalRun acp₀ H U tr) {cF : Nat} {T : NodeBlo
   obtain ⟨bf, bt, brow⟩ := foldl_bits { st'.σ Pr.root with s := Bs.slot } Bs.fgView.atts
   have hrc := rows_counted hr hp (i + 1) (hsub hPr)
   have hR : ∀ r ∈ R, r.val ∈
-      (Bs.fgView.atts.foldl FG.ChainState.processAtt { st'.σ Pr.root with s := Bs.slot }).target ∧
+      (Bs.fgView.atts.foldl FG.ChainState.witnessedProcessAtt { st'.σ Pr.root with s := Bs.slot }).target ∧
       (ε.previousHeightJustified → (ε.hj, ε.J) ∈ (st'.σ Pr.root).pending → r.val ∈
-        ((Bs.fgView.atts.foldl FG.ChainState.processAtt
+        ((Bs.fgView.atts.foldl FG.ChainState.witnessedProcessAtt
           { st'.σ Pr.root with s := Bs.slot }).fin ε.hj)) := by
     intro r hrR
     obtain ⟨rh, rT, rto, rfin⟩ := hrows r hrR
@@ -460,8 +473,8 @@ theorem window_justifies (hr : FGLocalRun acp₀ H U tr) {cF : Nat} {T : NodeBlo
       exact ⟨bt (a1 rto), fun hb hm => bf _ (a2 _ (rfin hb) hm)⟩
     · have hin : r ∈ Bs.fgPayload :=
         hincl r ((hpool r hrR).resolve_left hon) rh' rT' hon
-      obtain ⟨a1, a2⟩ := brow r hin rh' rT'
-      exact ⟨a1 rto, fun hb hm => a2 _ (rfin hb) hm⟩
+      obtain ⟨a1, a2⟩ := brow r hin rh'
+      exact ⟨a1 rto rT', fun hb hm => a2 _ (rfin hb) hm⟩
   have hcard : ∀ s : Finset (Fin P.n), (∀ r ∈ R, r.val ∈ s) → P.fg.q ≤ s.card := by
     intro s hs
     refine hq.trans (Finset.card_le_card fun v hv => ?_)

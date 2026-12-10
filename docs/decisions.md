@@ -658,11 +658,9 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   `K`: every fresh admission by an honest node, accepted into `Σ.T` or not, is published in the same event
   (`forwardAtKept_at`), and within the synchrony window every honest recipient admits the block to its `K`
   before the observation deadline (`kept_relay_syncUntil_at`). The wrapper nests its parent's wrapper
-  only. Under today's attestation validity a gated row's witness is the entry of the parent's chain, a
-  `K`-ancestor of the parent (`Store.Reachable.gated_kept_anc`), so the parent's wrapper chain already
-  carries it and the relay of `K` needs no witness children. This is deferred, not
-  dropped: a rule that lets a current-height timeout name a block off the parent's chain must extend the
-  envelope with the witnesses' wrappers (and `decodeForward` and the release dependencies with it).
+  only. Under the witnessed timeout a gated row's witness may lie off the parent's chain, so the envelope
+  must be extended with the witnesses' wrappers (and `decodeForward` and the release dependencies with
+  it); until then the relay of `K` is open (`docs/notes/witnessed-timeout-stage-b.md`).
 
   EPBS shares the stock node, so its stores carry `K`, and its proposals use the witnessed filter
   (`Store.witnessedProposalAttestations`), so no EPBS proposal carries a gated timeout without its witness. Its

@@ -41,13 +41,15 @@ theorem entry_at_height {P : Params} {ACP : Type} {acp₀ : ACP} {st : Store P A
     ∃ Z ∈ st.tree, st.Anc Z C ∧ (st.σ Z.root).h = h ∧ (st.σ Z.root).Th = Z.root := by
   exact Consensus.ProtocolBlocks.entry_at_height hr hC h1 hle
 
-/-- **A chain that left an entry carries an honest attestation naming it** (the contrapositive of
-`Store.entry_kept`, G0.2 (f)): fewer than `q` faulty validators cannot leave a height. -/
+/-- **A chain that left an entry carries an honest attestation naming it, or an honest timeout at
+its height** (the contrapositive of `Store.entry_kept`, G0.2 (f)): fewer than `q` faulty
+validators cannot leave a height. -/
 theorem honest_att_of_left {P : Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
     (hr : st.Reachable acp₀) {H : Set (Fin P.n)} (hq : Hᶜ.ncard < P.fg.q)
     {E C : NodeBlock P ACP} (hET : (st.σ E.root).Th = E.root) (hEC : st.Anc E C)
     (hlt : (st.σ E.root).h < (st.σ C.root).h) :
-    ∃ W ∈ st.tree, ∃ att ∈ W.fgPayload, att.T = E.root ∧ att.val ∈ H := by
+    ∃ W ∈ st.tree, ∃ att ∈ W.fgPayload,
+      (att.T = E.root ∨ (att.timeout = true ∧ att.h = (st.σ E.root).h)) ∧ att.val ∈ H := by
   exact Consensus.ProtocolBlocks.honest_att_of_left hr hq hET hEC hlt
 
 variable {sp : ACParams}
@@ -156,7 +158,7 @@ theorem ResetPremisesUpTo.row_origin_not_current {b : Time}
   rcases Compose.tree_cases hp.run.toLocalRun hy hW with rfl | ⟨i, hik, hA⟩
   · cases ha
   obtain ⟨C, hcd⟩ := id hs
-  have hav : att.val = v := (createAtt_spec (hp.run.cutLaw v hv d _ hcd).1).1
+  have hav : att.val = v := (witnessedCreateAtt_spec (hp.run.cutLaw v hv d _ hcd).1).1
   obtain ⟨d₀, hd₀, hs₀⟩ :=
     hp.run.att_unforgeable y hy i att (Or.inr ⟨W, ⟨true, hA⟩, ha⟩) (hav ▸ hv)
   rw [hav] at hs₀

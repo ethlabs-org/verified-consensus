@@ -81,7 +81,7 @@ theorem signAt_val (h : Node.LocalRun proposer dg H sg tr ini)
     {att : FG.Att P.n} (hs : tr.SignAt y k att) : att.val = y := by
   obtain ⟨src, hc⟩ := hs
   have h := (h.cutLaw y hy k _ hc).1
-  exact (FG.Record.createAtt_some h).1
+  exact (FG.Record.witnessedCreateAtt_some h).1
 
 end Pool
 

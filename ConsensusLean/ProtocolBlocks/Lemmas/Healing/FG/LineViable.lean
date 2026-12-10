@@ -29,25 +29,25 @@ variable {n : Nat}
 /-- Counting attestations: every new bit is the signer of a counted attestation at the height,
 naming the entry. -/
 private theorem foldl_bits_entry (σ : FG.ChainState n) (atts : List (FG.Att n)) :
-    ∀ v ∈ (atts.foldl FG.ChainState.processAtt σ).prog ∪
-        (atts.foldl FG.ChainState.processAtt σ).target,
+    ∀ v ∈ (atts.foldl FG.ChainState.witnessedProcessAtt σ).prog ∪
+        (atts.foldl FG.ChainState.witnessedProcessAtt σ).target,
       v ∈ σ.prog ∪ σ.target ∨ ∃ a ∈ atts, a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th := by
   induction atts generalizing σ with
   | nil => exact fun v hv => Or.inl hv
   | cons b l ih =>
-    have hb : ∀ v ∈ (σ.processAtt b).prog ∪ (σ.processAtt b).target,
+    have hb : ∀ v ∈ (σ.witnessedProcessAtt b).prog ∪ (σ.witnessedProcessAtt b).target,
         v ∈ σ.prog ∪ σ.target ∨ (b.val = v ∧ b.h = σ.h ∧ b.T = σ.Th) := by
       intro v hv
-      unfold FG.ChainState.processAtt at hv
+      unfold FG.ChainState.witnessedProcessAtt at hv
       repeat' split at hv
       all_goals simp only [Finset.mem_union, Finset.mem_insert] at hv
       all_goals aesop
-    obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_processAtt_eq σ [b]
-    have hh : (σ.processAtt b).h = σ.h := by simpa using congrArg FG.ChainState.h he
-    have hT : (σ.processAtt b).Th = σ.Th := by simpa using congrArg FG.ChainState.Th he
+    obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq σ [b]
+    have hh : (σ.witnessedProcessAtt b).h = σ.h := by simpa using congrArg FG.ChainState.h he
+    have hT : (σ.witnessedProcessAtt b).Th = σ.Th := by simpa using congrArg FG.ChainState.Th he
     intro v hv
     rw [List.foldl_cons] at hv
-    rcases ih (σ.processAtt b) v hv with hv | ⟨a, ha, rfl, hah, haT⟩
+    rcases ih (σ.witnessedProcessAtt b) v hv with hv | ⟨a, ha, rfl, hah, haT⟩
     · rcases hb _ hv with hv | ⟨rfl, hbh, hbT⟩
       · exact Or.inl hv
       · exact Or.inr ⟨b, List.mem_cons_self, rfl, hbh, hbT⟩
@@ -63,7 +63,7 @@ private theorem step_bits_entry {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n}
         ∀ v ∈ S, v ∈ σ.prog ∪ σ.target ∨ ∃ a ∈ B.atts, a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th) := by
   obtain ⟨-, rfl⟩ := (gp.stateTransition_eq_some).1 h
   have h2 := foldl_bits_entry { σ with s := B.slot } B.atts
-  obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
+  obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq { σ with s := B.slot } B.atts
   rw [he] at h2 ⊢
   dsimp only at h2 ⊢
   obtain ⟨F, hF, σ₁, rfl, -, hc⟩ := gp.heightEvents_cases

@@ -55,7 +55,7 @@ theorem targetNamed_step (gp : FG.FGParams) {c : List (FG.FGBlock gp.n)}
       ⟨Q, hQ, fun v hv' => let ⟨a, ha, h1⟩ := hv v hv'; ⟨a, liftA ha, h1⟩⟩
   obtain ⟨-, rfl⟩ := gp.stateTransition_eq_some.1 h
   have hT := fun v => @mem_foldl_target _ { σ with s := B.slot } B.atts v
-  obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
+  obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq { σ with s := B.slot } B.atts
   rw [he] at hT ⊢
   dsimp only at hT
   have ht₀ : ∀ v ∈ t, ∃ a ∈ gp.chainAtts (c ++ [B]),

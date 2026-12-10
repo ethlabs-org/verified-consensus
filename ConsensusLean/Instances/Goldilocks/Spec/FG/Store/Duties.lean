@@ -22,6 +22,12 @@ def attest (Λ : FG.Record) (v : Fin P.n) (src : NodeBlock P ACP) :
     Option (FG.Att P.n × FG.Record) :=
   Λ.createAtt v (st.σ (st.σ src.root).Th)
 
+/-- `fg_attest` of the witnessed timeout: `attest` with the witnessed client
+(`witnessedCreateAtt`). -/
+def witnessedAttest (Λ : FG.Record) (v : Fin P.n) (src : NodeBlock P ACP) :
+    Option (FG.Att P.n × FG.Record) :=
+  Λ.witnessedCreateAtt v (st.σ (st.σ src.root).Th)
+
 /-- An attestation is on the chain of `H`: some accepted block at or below `H` carries it. -/
 def OnChain (H : NodeBlock P ACP) (a : FG.Att P.n) : Prop :=
   ∃ X ∈ st.tree, st.Anc X H ∧ a ∈ X.fgPayload
@@ -34,10 +40,10 @@ noncomputable def proposalAttestations (H : NodeBlock P ACP) : List (FG.Att P.n)
 
 open Classical in
 /-- `proposal_attestations(Σ, H)` of the witnessed timeout: the attestations of the pool that are
-valid against `Σ.σ[H]`, not on `H`'s chain, and, for a timeout at `Σ.σ[H]`'s height (a gated
+valid against `Σ.σ[H]` under the witnessed rule (`witnessedValidAtt`), not on `H`'s chain, and, for a timeout at `Σ.σ[H]`'s height (a gated
 row), whose named block is in `K`, in the order of the pool. -/
 noncomputable def witnessedProposalAttestations (H : NodeBlock P ACP) : List (FG.Att P.n) :=
-  st.atts.filter (fun a => (st.σ H.root).validAtt a ∧ ¬ st.OnChain H a ∧
+  st.atts.filter (fun a => (st.σ H.root).witnessedValidAtt a ∧ ¬ st.OnChain H a ∧
     (a.timeout = true → a.h = (st.σ H.root).h → (st.kept a.T).isSome))
 
 end Consensus.Goldilocks.Store

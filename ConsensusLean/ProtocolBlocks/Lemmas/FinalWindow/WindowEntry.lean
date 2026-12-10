@@ -154,7 +154,7 @@ private theorem concrete_step {ι : Type} {K : QuorumFamily ι P.n}
   rw [C.view_stateAt] at hi
   rw [C.view_stateAt, C.view_stateAt, C.block_view] at he
   obtain ⟨s, _, hF, hh, _, _, hj, _, _, hc⟩ :=
-    FG.QuorumStep.step_cases P.fg _ hi he.symm
+    FG.QuorumStep.step_cases P.fg _ _ hi he.symm
   rcases hc with ⟨_, he'⟩ | ⟨_, _, he'⟩ | ⟨_, _, he'⟩ <;> rw [he'] <;>
     simp only [FG.ChainState.advance] at *
   · exact ⟨hF, fun h => by omega⟩
@@ -215,10 +215,10 @@ private theorem concrete_final_entry {ι : Type} {K : QuorumFamily ι P.n}
   | @tail Y Z hGY hp ih =>
     have he := (E.step_sound _ _ _ (hstep _ _ hp.1 hp.2.1 hp.2.2)).2.2
     rw [C.view_stateAt, C.view_stateAt, C.block_view] at he
-    obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_processAtt_eq
+    obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq
       { st.σ Y.root with s := Z.slot } Z.fgPayload
     change st.σ Z.root = @FG.QuorumStep.heightEvents P.n _ (Classical.decPred _) P.fg.δt
-      { Z.fgPayload.foldl FG.ChainState.processAtt { st.σ Y.root with s := Z.slot }
+      { Z.fgPayload.foldl FG.ChainState.witnessedProcessAtt { st.σ Y.root with s := Z.slot }
         with L := Z.root } at he
     rw [hf] at he
     have hfin := (@FG.QuorumStep.step_fin P.n (K.model (E.index (C.stateAt Y.root))).Q
@@ -251,10 +251,10 @@ private theorem concrete_justify {ι : Type} {K : QuorumFamily ι P.n}
   · refine ⟨hj, fun hb => ?_⟩
     have he := (E.step_sound _ _ _ ht).2.2
     rw [C.view_stateAt, C.view_stateAt, C.block_view] at he
-    obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_processAtt_eq
+    obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq
       { st.σ Y.root with s := Z.slot } Z.fgPayload
     change st.σ Z.root = @FG.QuorumStep.heightEvents P.n _ (Classical.decPred _) P.fg.δt
-      { Z.fgPayload.foldl FG.ChainState.processAtt { st.σ Y.root with s := Z.slot }
+      { Z.fgPayload.foldl FG.ChainState.witnessedProcessAtt { st.σ Y.root with s := Z.slot }
         with L := Z.root } at he
     rw [hf] at he
     rw [he]

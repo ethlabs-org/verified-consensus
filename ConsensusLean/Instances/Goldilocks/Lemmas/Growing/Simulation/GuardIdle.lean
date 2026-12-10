@@ -19,7 +19,7 @@ the batch flushes at a time the release schedule allows. Each is an engine signi
 (`batch_att_candidate`) and is checked against the `seen` log at its own turn: the poll's duty
 prefix plus the batch's earlier releases, whose own attestations are engine signings too
 (`guardRefusals_eq_nil_of_preserves`). The node's own FG record admits it there: no two engine
-signings of an honest node are slashable (`FG.client_safety`). Every other candidate (proposals,
+signings of an honest node are witnessedSlashable (`FG.client_safety`). Every other candidate (proposals,
 forwarding and vote-forward envelopes, unsigned gossip) passes against any `seen` log. -/
 
 namespace Consensus.Goldilocks.Simulation

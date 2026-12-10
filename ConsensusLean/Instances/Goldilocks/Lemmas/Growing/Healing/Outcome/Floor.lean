@@ -88,7 +88,7 @@ theorem row_lock_label_lt_at
       · obtain ⟨src, hcall⟩ := hs
         exfalso
         have hvd := hp.run.antitone (hp.run.time_mono hdk.le) hv
-        have hval : att.val = v := (FG.Record.createAtt_some (hp.run.cutLaw v d _ hcall hvd).1).1
+        have hval : att.val = v := (FG.Record.witnessedCreateAtt_some (hp.run.cutLaw v d _ hcall hvd).1).1
         have hav : att.val ∈ H (tr.time k) := hval ▸ hv
         obtain ⟨m, hmk, hA', d₀, hd₀, hs₀⟩ := Consensus.Goldilocks.Growing.LocalRun.held_att_signed
           hp.run.toLocalRun

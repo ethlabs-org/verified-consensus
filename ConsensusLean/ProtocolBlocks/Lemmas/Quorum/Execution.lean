@@ -2,6 +2,7 @@ module
 public import ConsensusLean.ProtocolBlocks.Lemmas.Quorum.Interface
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.CountingRule
 
 public section
 
@@ -18,8 +19,10 @@ theorem stock_heightEvents (gp : FG.FGParams) :
   simpa only [hQ] using gp.heightEvents_quorumStep s
 
 /-- A concrete FG execution, retaining its full state and block while exposing the
-quorum-parametric counted step. The family index is the pre-step configuration. -/
-structure FGExecution {ι : Type} (gp : FG.FGParams) (K : QuorumFamily ι gp.n) where
+quorum-parametric counted step under the counting rule `R`.
+The family index is the pre-step configuration. -/
+structure FGExecution {ι : Type} (gp : FG.FGParams) (K : QuorumFamily ι gp.n)
+    (R : FG.CountingRule gp.n) where
   State : Type
   Block : Type
   view : State → FG.ChainState gp.n
@@ -30,20 +33,21 @@ structure FGExecution {ι : Type} (gp : FG.FGParams) (K : QuorumFamily ι gp.n) 
   initial_view : view initial = FG.ChainState.init gp
   step_sound : ∀ s B t, step s B = some t →
     (view s).s < (block B).slot ∧
-    (∀ a ∈ (block B).atts, a.WellFormed ∧ (view s).validAtt a) ∧
+    (∀ a ∈ (block B).atts, a.WellFormed ∧ R.valid (view s) a) ∧
     view t = @FG.QuorumStep.heightEvents gp.n (K.model (index s)).Q
       (Classical.decPred _) gp.δt
-      { (block B).atts.foldl FG.ChainState.processAtt { view s with s := (block B).slot }
+      { (block B).atts.foldl R.process { view s with s := (block B).slot }
         with L := (block B).root }
   step_complete : ∀ s B, (view s).s < (block B).slot →
-    (∀ a ∈ (block B).atts, a.WellFormed ∧ (view s).validAtt a) →
+    (∀ a ∈ (block B).atts, a.WellFormed ∧ R.valid (view s) a) →
     ∃ t, step s B = some t
   index_stable : ∀ s B t, step s B = some t →
     (view t).h = (view s).h → index t = index s
 
 namespace FGExecution
 
-variable {ι : Type} {gp : FG.FGParams} {K : QuorumFamily ι gp.n} (E : FGExecution gp K)
+variable {ι : Type} {gp : FG.FGParams} {K : QuorumFamily ι gp.n} {R : FG.CountingRule gp.n}
+  (E : FGExecution gp K R)
 
 /-- Replay is the actual concrete step fold, not an independent interface field. -/
 def replay (blocks : List E.Block) : Option E.State :=
@@ -76,7 +80,7 @@ theorem invariant {c : List E.Block} {s : E.State} (h : E.replay c = some s) :
   · rw [E.initial_view]
     exact FG.QuorumStep.invariant_init gp
   · intro c s B t _ ih ht
-    exact FG.QuorumStep.invariant_step gp (K.model (E.index s)).Q ih
+    exact FG.QuorumStep.invariant_step gp R (K.model (E.index s)).Q ih
       (E.step_sound s B t ht).2.2.symm
 
 /-- Concrete execution inherits the quorum-independent entry geometry. -/
@@ -87,7 +91,7 @@ theorem step_ThSlot {s t : E.State} {B : E.Block} (ht : E.step s B = some t) :
       (E.view t).Th = (E.block B).root) := by
   classical
   rw [(E.step_sound _ _ _ ht).2.2]
-  obtain ⟨f, p, q, he⟩ := FG.ChainState.foldl_processAtt_eq
+  obtain ⟨f, p, q, he⟩ := R.foldl_eq
     { E.view s with s := (E.block B).slot } (E.block B).atts
   rw [he]
   exact FG.QuorumStep.heightEvents_ThSlot (K.model (E.index s)).Q gp.δt _
@@ -95,13 +99,13 @@ theorem step_ThSlot {s t : E.State} {B : E.Block} (ht : E.step s B = some t) :
 /-- A mature counted progress quorum crosses under the pre-step family's test. -/
 theorem cross_of_progress {s t : E.State} {B : E.Block} (ht : E.step s B = some t)
     (hq : (K.model (E.index s)).Q
-      ((E.block B).atts.foldl FG.ChainState.processAtt
+      ((E.block B).atts.foldl R.process
         { E.view s with s := (E.block B).slot }).prog)
     (hage : (E.view s).ThSlot + gp.δt ≤ (E.block B).slot) :
     (E.view t).h = (E.view s).h + 1 := by
   classical
   rw [(E.step_sound _ _ _ ht).2.2]
-  obtain ⟨f, p, q, he⟩ := FG.ChainState.foldl_processAtt_eq
+  obtain ⟨f, p, q, he⟩ := R.foldl_eq
     { E.view s with s := (E.block B).slot } (E.block B).atts
   rw [he] at hq ⊢
   exact FG.QuorumStep.cross_of_progress (K.model (E.index s)).Q gp.δt _ hq hage
@@ -114,7 +118,7 @@ theorem early_cross_justifies {s t : E.State} {B : E.Block} (ht : E.step s B = s
       ((E.view s).previousHeightJustified → (E.view t).hF = (E.view s).hj) := by
   classical
   have he := (E.step_sound _ _ _ ht).2.2
-  obtain ⟨f, p, q, hf⟩ := FG.ChainState.foldl_processAtt_eq
+  obtain ⟨f, p, q, hf⟩ := R.foldl_eq
     { E.view s with s := (E.block B).slot } (E.block B).atts
   rw [hf] at he
   have hj : (E.view t).hj = (E.view s).h := by
@@ -131,21 +135,21 @@ theorem early_cross_justifies {s t : E.State} {B : E.Block} (ht : E.step s B = s
 theorem justify_of_target {c : List E.Block} {s t : E.State} {B : E.Block}
     (hc : E.replay c = some s) (ht : E.step s B = some t)
     (hq : (K.model (E.index s)).Q
-      ((E.block B).atts.foldl FG.ChainState.processAtt
+      ((E.block B).atts.foldl R.process
         { E.view s with s := (E.block B).slot }).target)
     (hf : (E.view s).previousHeightJustified →
       ((E.view s).hj, (E.view s).J) ∈ (E.view s).pending →
       (K.model (E.index s)).Q
-        (((E.block B).atts.foldl FG.ChainState.processAtt
+        (((E.block B).atts.foldl R.process
           { E.view s with s := (E.block B).slot }).fin (E.view s).hj)) :
     (E.view t).hj = (E.view s).h ∧ (E.view t).J = (E.view s).Th ∧
       ((E.view s).previousHeightJustified → (E.view t).hF = (E.view s).hj) := by
   classical
   have hI := E.invariant hc
-  have hsub := FG.ChainState.foldl_processAtt_target_subset
+  have hsub := R.foldl_target_subset
     { E.view s with s := (E.block B).slot } (E.block B).atts hI.target_subset
   rw [(E.step_sound _ _ _ ht).2.2]
-  obtain ⟨f, p, q, he⟩ := FG.ChainState.foldl_processAtt_eq
+  obtain ⟨f, p, q, he⟩ := R.foldl_eq
     { E.view s with s := (E.block B).slot } (E.block B).atts
   rw [he] at hq hf hsub ⊢
   exact FG.QuorumStep.justify_of_target gp _ (K.model (E.index s)).Q
@@ -154,9 +158,9 @@ theorem justify_of_target {c : List E.Block} {s t : E.State} {B : E.Block}
 
 end FGExecution
 
-/-- Stock execution has one constant configuration. -/
+/-- Stock execution has one constant configuration and counts with the witnessed timeout. -/
 noncomputable abbrev FGExecution.stock (gp : FG.FGParams) :
-    FGExecution gp (QuorumFamily.stock Unit gp) where
+    FGExecution gp (QuorumFamily.stock Unit gp) (FG.CountingRule.witnessed gp.n) where
   State := FG.ChainState gp.n
   Block := FG.FGBlock gp.n
   view := id
@@ -167,11 +171,12 @@ noncomputable abbrev FGExecution.stock (gp : FG.FGParams) :
   initial_view := rfl
   step_sound s B t h := by
     obtain ⟨ha, he⟩ := gp.stateTransition_eq_some.mp h
-    refine ⟨ha.1, ha.2, ?_⟩
-    rw [QuorumFamily.stock_model]
+    refine ⟨ha.1, by simpa only [FG.CountingRule.witnessed_valid, id] using ha.2, ?_⟩
+    rw [QuorumFamily.stock_model, FG.CountingRule.witnessed_process]
     exact he.symm.trans (congrFun (stock_heightEvents gp) _)
   step_complete s B hs ha := by
-    exact ⟨_, gp.stateTransition_eq_some.mpr ⟨⟨hs, ha⟩, rfl⟩⟩
+    exact ⟨_, gp.stateTransition_eq_some.mpr
+      ⟨⟨hs, by simpa only [FG.CountingRule.witnessed_valid, id] using ha⟩, rfl⟩⟩
   index_stable _ _ _ _ _ := rfl
 
 theorem FGExecution.stock_replay (gp : FG.FGParams) (c : List (FG.FGBlock gp.n)) :

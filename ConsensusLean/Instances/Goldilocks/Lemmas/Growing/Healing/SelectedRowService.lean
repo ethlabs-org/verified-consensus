@@ -124,7 +124,7 @@ theorem selected_timeout_false_of_sign
   obtain ⟨E, hE, hEr, hEC, hEh, hET⟩ :=
     Generic.selected_signed_entry_of_geometry G hrun hy hkb hc hC
   have hcl := (hrun.cutLaw y (j + 1) _ hc hy).1
-  obtain ⟨_, _, hah, haT, _, _, hne, _, htimeout⟩ := FG.Record.createAtt_some hcl
+  obtain ⟨_, _, hah, haT, _, _, hne, _, htimeout⟩ := FG.Record.witnessedCreateAtt_some hcl
   apply htimeout.mpr
   cases he : (tr.state y (j + 1)).record.target att.h with
   | none => rfl
@@ -158,7 +158,7 @@ private theorem selected_record_step
       · exact Or.inl (by rw [hsucc]; exact hlaw.2.2.2)
       · exact Or.inl (by rw [hsucc]; exact hlaw.2.2)
       · exact Or.inl (by rw [hsucc, hlaw.2])
-      · exact Or.inr ⟨a', ⟨C, hc⟩, hsucc ▸ (FG.Record.createAtt_some hlaw.1).2.1⟩
+      · exact Or.inr ⟨a', ⟨C, hc⟩, hsucc ▸ (FG.Record.witnessedCreateAtt_some hlaw.1).2.1⟩
   · exact Or.inl (by rw [tr.state_succ_of_not fun c hc' => hc ⟨c, hc'⟩])
 
 /-- Compatible signing sources leave no recorded timeout at the observed height. -/
@@ -229,7 +229,7 @@ theorem selected_row_target_of_sign
   have heq := selected_entry_root_eq G (hrun.time_nonneg r)
     (htime.trans_le hjb) (fun q hq => hrun.time_mono hq.le) hzr
     ht htb hm hy hE hT hcomp (hEh.trans hatt) hET hTe
-  exact ⟨(FG.Record.createAtt_some (hrun.cutLaw z j _ hc hz).1).1,
+  exact ⟨(FG.Record.witnessedCreateAtt_some (hrun.cutLaw z j _ hc hz).1).1,
     hEr.symm.trans heq, selected_timeout_false_of_sign G S hcoh hrun hz hjb hc hsources⟩
 
 /-- Equal-justification safety identifies a historical lock with any currently
@@ -316,11 +316,11 @@ theorem selected_row_of_sign
   subst E
   have hshared := G.shared_state z j (tr.time j) y m t hj0 hjb hjle hz ht htb hm hy T hE hT
   have hcl := (hrun.cutLaw z j _ hc hz).1
-  obtain ⟨_, _, haT, hfin, _, _⟩ := createAtt_fields hcl
+  obtain ⟨_, _, haT, hfin, _, _⟩ := witnessedCreateAtt_fields hcl
   have hinput : ((tr.state z j).fg.σ C.root).Th = T.root := by
     have hentry := (G.entry z j (tr.time j) hj0 hjb hjle hz C hC).1
     obtain ⟨X, hX, hXr, _, _, hXT⟩ := hentry
-    have hh := (Healing.Store.createAtt_eq hcl).2
+    have hh := (Healing.Store.witnessedCreateAtt_eq hcl).2
     change att.T = ((tr.state z j).fg.σ ((tr.state z j).fg.σ C.root).Th).Th at hh
     rw [← hXr] at hh
     exact hXT.symm.trans (hh.symm.trans hroot)
@@ -407,9 +407,9 @@ theorem selected_record_entry_eq
     have hCk : C ∈ (tr.state y (i' + 1)).fg.tree := hfg ▸ hC
     obtain ⟨⟨X, hX, hXr, hXC, hXh, hXT⟩, _⟩ := G.entry y _ _ hk0 hkb hpk hyk C hCk
     have hcl := (hrun.cutLaw y _ _ hc hyk).1
-    change (tr.state y (i' + 1)).record.createAtt y ((tr.state y (i' + 1)).fg.σ
+    change (tr.state y (i' + 1)).record.witnessedCreateAtt y ((tr.state y (i' + 1)).fg.σ
       ((tr.state y (i' + 1)).fg.σ C.root).Th) = some (att, _) at hcl
-    obtain ⟨_, _, hah, haT, hfp, _⟩ := FG.Record.createAtt_some hcl
+    obtain ⟨_, _, hah, haT, hfp, _⟩ := FG.Record.witnessedCreateAtt_some hcl
     rw [← hXr] at hah haT hfp
     have hsub : (tr.state y (i' + 1)).fg.tree ⊆ tr.HonestBlocksAt H :=
       fun W hW => ⟨y, i' + 1, tr.time (i' + 1), hk0, hpk, hyk, hW⟩
@@ -491,17 +491,17 @@ theorem selected_sign_of_report_of_lock
   cases signed with
   | some att =>
     have hcl := (hrun.cutLaw z (r + 1) _ hc hz').1
-    change (tr.state z (r + 1)).record.createAtt z
+    change (tr.state z (r + 1)).record.witnessedCreateAtt z
       ((tr.state z (r + 1)).fg.σ ((tr.state z (r + 1)).fg.σ C.root).Th) = _ at hcl
     rw [hCTh, hshared] at hcl
-    exact ⟨r + 1, att, ⟨C, hc⟩, htime.le, (FG.Record.createAtt_some hcl).2.2.1,
-      (FG.Record.createAtt_some hcl).2.2.2.1.trans hTe⟩
+    exact ⟨r + 1, att, ⟨C, hc⟩, htime.le, (FG.Record.witnessedCreateAtt_some hcl).2.2.1,
+      (FG.Record.witnessedCreateAtt_some hcl).2.2.2.1.trans hTe⟩
   | none =>
     have hcl := (hrun.cutLaw z (r + 1) _ hc hz').1
-    change (tr.state z (r + 1)).record.createAtt z
+    change (tr.state z (r + 1)).record.witnessedCreateAtt z
       ((tr.state z (r + 1)).fg.σ ((tr.state z (r + 1)).fg.σ C.root).Th) = none at hcl
     rw [hCTh, hshared] at hcl
-    rcases FG.Record.createAtt_eq_none.1 hcl with ⟨hl, hne⟩ | hb
+    rcases FG.Record.witnessedCreateAtt_eq_none.1 hcl with ⟨hl, hne⟩ | hb
     · rcases hlock with h | h
       · exact (hl h).elim
       · rw [hTe] at hne

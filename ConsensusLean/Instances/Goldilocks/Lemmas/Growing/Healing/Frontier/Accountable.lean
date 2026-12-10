@@ -46,7 +46,7 @@ def ChainConvictedBelow (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n)) 
     ∀ X₁ ∈ (tr.state y i).fg.tree, ∀ X₂ ∈ (tr.state z j).fg.tree, ∀ W : Finset (Fin sp.n),
       (∀ v ∈ W, ∃ a ∈ Regimes.ChainAtts tr y i X₁ ∪ Regimes.ChainAtts tr z j X₂,
         ∃ b ∈ Regimes.ChainAtts tr y i X₁ ∪ Regimes.ChainAtts tr z j X₂,
-          a.val = v ∧ FG.slashable a b) →
+          a.val = v ∧ FG.witnessedSlashable a b) →
       3 * W.card < sp.n
 
 theorem chainConvictedBelow_iff {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)} :
@@ -56,7 +56,7 @@ theorem chainConvictedBelow_iff {tr : GoldilocksTrace sp} {H : Time → Set (Fin
       ∀ X₁ ∈ (tr.state y i).fg.tree, ∀ X₂ ∈ (tr.state z j).fg.tree, ∀ W : Finset (Fin sp.n),
         (∀ v ∈ W, ∃ a ∈ Regimes.ChainAtts tr y i X₁ ∪ Regimes.ChainAtts tr z j X₂,
           ∃ b ∈ Regimes.ChainAtts tr y i X₁ ∪ Regimes.ChainAtts tr z j X₂,
-            a.val = v ∧ FG.slashable a b) →
+            a.val = v ∧ FG.witnessedSlashable a b) →
         3 * W.card < sp.n :=
   Iff.rfl
 
@@ -70,7 +70,7 @@ def ChainConvictedBelowUpTo (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.
     ∀ X₁ ∈ (tr.state y i).fg.tree, ∀ X₂ ∈ (tr.state z j).fg.tree, ∀ W : Finset (Fin sp.n),
       (∀ v ∈ W, ∃ a ∈ Regimes.ChainAtts tr y i X₁ ∪ Regimes.ChainAtts tr z j X₂,
         ∃ b ∈ Regimes.ChainAtts tr y i X₁ ∪ Regimes.ChainAtts tr z j X₂,
-          a.val = v ∧ FG.slashable a b) →
+          a.val = v ∧ FG.witnessedSlashable a b) →
       3 * W.card < sp.n
 
 theorem chainConvictedBelowUpTo_iff {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)}
@@ -81,7 +81,7 @@ theorem chainConvictedBelowUpTo_iff {tr : GoldilocksTrace sp} {H : Time → Set 
       ∀ X₁ ∈ (tr.state y i).fg.tree, ∀ X₂ ∈ (tr.state z j).fg.tree, ∀ W : Finset (Fin sp.n),
         (∀ v ∈ W, ∃ a ∈ Regimes.ChainAtts tr y i X₁ ∪ Regimes.ChainAtts tr z j X₂,
           ∃ b ∈ Regimes.ChainAtts tr y i X₁ ∪ Regimes.ChainAtts tr z j X₂,
-            a.val = v ∧ FG.slashable a b) →
+            a.val = v ∧ FG.witnessedSlashable a b) →
         3 * W.card < sp.n :=
   Iff.rfl
 

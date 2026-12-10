@@ -15,7 +15,7 @@ The store facts that HR.1 reads at the honest nodes of a run:
 * an unheld root has the initial chain state, and so does genesis (`σ_of_blocks_none`,
   `σ_genesis`); an accepted block's state is the transition of its parent's (`step_σ`);
 * the height pair `(h, T)` that `fg_attest` signs names a held block `E` with root `T` whose state
-  has height `h` (`exists_entry_of_createAtt`), so `h ≤ Σ.h_max`;
+  has height `h` (`exists_entry_of_witnessedCreateAtt`), so `h ≤ Σ.h_max`;
 * two reachable stores whose trees lie in a set with injective roots give a common block the same
   state (`σ_eq_of_mem`);
 * **G0.2 (f)**: a chain leaves a height only with a progress quorum of attestations of that height
@@ -58,27 +58,27 @@ theorem step_σ (hr : st.Reachable acp₀) {W : NodeBlock P ACP} (hW : W ∈ st.
 
 /-- A report from a held source preserves its entry ancestor, self-entry and
 source-height witnesses, not only the height pair that is signed. -/
-theorem entry_of_createAtt (hr : st.Reachable acp₀) {Λ Λ' : FG.Record} {v : Fin P.n}
+theorem entry_of_witnessedCreateAtt (hr : st.Reachable acp₀) {Λ Λ' : FG.Record} {v : Fin P.n}
     {src : NodeBlock P ACP} {a : Att P.n} (hsrc : src ∈ st.tree)
-    (h : Λ.createAtt v (st.σ (st.σ src.root).Th) = some (a, Λ')) :
+    (h : Λ.witnessedCreateAtt v (st.σ (st.σ src.root).Th) = some (a, Λ')) :
     ∃ E ∈ st.tree, E.root = a.T ∧ st.Anc E src ∧
       (st.σ src.root).Th = E.root ∧ (st.σ E.root).Th = E.root ∧
       (st.σ E.root).h = (st.σ src.root).h ∧ (st.σ src.root).h = a.h := by
-  exact Consensus.ProtocolBlocks.entry_of_createAtt hr hsrc h
+  exact Consensus.ProtocolBlocks.entry_of_witnessedCreateAtt hr hsrc h
 
 /-- **The height pair that `fg_attest` signs names a held block**: its root is the pair's
 `T` and its state has the pair's height. -/
-theorem exists_entry_of_createAtt (hr : st.Reachable acp₀) {Λ Λ' : FG.Record} {v : Fin P.n}
+theorem exists_entry_of_witnessedCreateAtt (hr : st.Reachable acp₀) {Λ Λ' : FG.Record} {v : Fin P.n}
     {src : NodeBlock P ACP} {a : Att P.n}
-    (h : Λ.createAtt v (st.σ (st.σ src.root).Th) = some (a, Λ')) :
+    (h : Λ.witnessedCreateAtt v (st.σ (st.σ src.root).Th) = some (a, Λ')) :
     ∃ E ∈ st.tree, E.root = a.T ∧ (st.σ E.root).h = a.h := by
-  exact Consensus.ProtocolBlocks.exists_entry_of_createAtt hr h
+  exact Consensus.ProtocolBlocks.exists_entry_of_witnessedCreateAtt hr h
 
 /-- The height pair that `fg_attest` signs is at most `Σ.h_max`. -/
-theorem createAtt_h_le (hr : st.Reachable acp₀) {Λ Λ' : FG.Record} {v : Fin P.n}
+theorem witnessedCreateAtt_h_le (hr : st.Reachable acp₀) {Λ Λ' : FG.Record} {v : Fin P.n}
     {src : NodeBlock P ACP} {a : Att P.n}
-    (h : Λ.createAtt v (st.σ (st.σ src.root).Th) = some (a, Λ')) : a.h ≤ st.hmax := by
-  exact Consensus.ProtocolBlocks.createAtt_h_le hr h
+    (h : Λ.witnessedCreateAtt v (st.σ (st.σ src.root).Th) = some (a, Λ')) : a.h ≤ st.hmax := by
+  exact Consensus.ProtocolBlocks.witnessedCreateAtt_h_le hr h
 
 /-- **One state per block across stores**: two reachable stores whose trees lie in a set with
 injective roots give a block they both hold the same state. -/

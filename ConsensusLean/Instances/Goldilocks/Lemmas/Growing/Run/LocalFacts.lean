@@ -128,7 +128,7 @@ theorem held_atts_safe_at {y x : Fin P.n} {m i : Nat} {u t d : Time}
     (hud : u ≤ d) (htd : t ≤ d) (a b : FG.Att P.n)
     (ha : ∃ Y ∈ (tr.state y m).fg.tree, a ∈ Y.fgPayload)
     (hb : ∃ Y ∈ (tr.state x i).fg.tree, b ∈ Y.fgPayload) (hav : a.val ∈ H d) :
-    ¬ FG.slashable a b := by
+    ¬ FG.witnessedSlashable a b := by
   intro hab
   obtain ⟨X, hX, haX⟩ := ha
   obtain ⟨Y, hY, hbY⟩ := hb

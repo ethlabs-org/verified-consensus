@@ -8,18 +8,18 @@ public section
 namespace Consensus.Goldilocks.Generic.ReplayRows
 
 theorem fold_progress_rows {n : Nat} (σ : FG.ChainState n) (atts : List (FG.Att n)) :
-    ∀ v ∈ (atts.foldl FG.ChainState.processAtt σ).prog,
+    ∀ v ∈ (atts.foldl FG.ChainState.witnessedProcessAtt σ).prog,
       v ∈ σ.prog ∨ ∃ a ∈ atts, a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th := by
   induction atts generalizing σ with
   | nil => exact fun _ h => Or.inl h
   | cons a as ih =>
-    obtain ⟨f, p, q, he⟩ := FG.ChainState.foldl_processAtt_eq σ [a]
-    have hh : (σ.processAtt a).h = σ.h := by simpa using congrArg FG.ChainState.h he
-    have hT : (σ.processAtt a).Th = σ.Th := by simpa using congrArg FG.ChainState.Th he
+    obtain ⟨f, p, q, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq σ [a]
+    have hh : (σ.witnessedProcessAtt a).h = σ.h := by simpa using congrArg FG.ChainState.h he
+    have hT : (σ.witnessedProcessAtt a).Th = σ.Th := by simpa using congrArg FG.ChainState.Th he
     intro v hv
-    rcases ih (σ.processAtt a) v hv with hv | ⟨b, hb, hbv, hbh, hbT⟩
+    rcases ih (σ.witnessedProcessAtt a) v hv with hv | ⟨b, hb, hbv, hbh, hbT⟩
     · have hbit : v ∈ σ.prog ∨ (a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th) := by
-        unfold FG.ChainState.processAtt at hv
+        unfold FG.ChainState.witnessedProcessAtt at hv
         dsimp only at hv
         repeat' split at hv
         all_goals simp_all
@@ -42,7 +42,7 @@ theorem selected_progress_rows {gp : FG.FGParams} {ι : Type} {K : QuorumFamily 
   have hbits := fold_progress_rows
     { E.view s with s := (E.block B).slot } (E.block B).atts
   rw [(E.step_sound _ _ _ ht).2.2] at hv ⊢
-  obtain ⟨f, p, q, he⟩ := FG.ChainState.foldl_processAtt_eq
+  obtain ⟨f, p, q, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq
     { E.view s with s := (E.block B).slot } (E.block B).atts
   rw [he] at hv ⊢
   dsimp only at hv ⊢
@@ -52,7 +52,7 @@ theorem selected_progress_rows {gp : FG.FGParams} {ι : Type} {K : QuorumFamily 
   rcases hcase with ⟨_, he'⟩ | ⟨_, _, he'⟩ | ⟨_, _, he'⟩ <;> rw [he'] at hv ⊢
   · simp [FG.ChainState.advance] at hv
   · simp [FG.ChainState.advance] at hv
-  have hvp : v ∈ ((E.block B).atts.foldl FG.ChainState.processAtt
+  have hvp : v ∈ ((E.block B).atts.foldl FG.ChainState.witnessedProcessAtt
       { E.view s with s := (E.block B).slot }).prog := by simpa [he] using hv
   rcases hbits v hvp with hv | ⟨a, ha, hav, hah, haT⟩
   · obtain ⟨W, hW, a, ha, hav, hah, haT⟩ := ih v hv
@@ -67,17 +67,17 @@ theorem selected_cross_rows {gp : FG.FGParams} {ι : Type} {K : QuorumFamily ι 
     (hr : E.replay c = some s) (ht : E.step s B = some t)
     (hh : (E.view s).h < (E.view t).h) :
     ∃ Q, @FG.QuorumStep.Tested gp.n (K.model (E.index s)).Q (Classical.decPred _)
-        { (E.block B).atts.foldl FG.ChainState.processAtt
+        { (E.block B).atts.foldl FG.ChainState.witnessedProcessAtt
           { E.view s with s := (E.block B).slot } with L := (E.block B).root } Q ∧
       ∀ v ∈ Q, ∃ W ∈ c ++ [B], ∃ a ∈ (E.block W).atts,
         a.val = v ∧ a.h = (E.view s).h ∧ a.T = (E.view s).Th := by
   classical
   have hbits := fold_progress_rows
     { E.view s with s := (E.block B).slot } (E.block B).atts
-  have hsub := FG.ChainState.foldl_processAtt_target_subset
+  have hsub := FG.ChainState.foldl_witnessedProcessAtt_target_subset
     { E.view s with s := (E.block B).slot } (E.block B).atts (E.invariant hr).target_subset
   have hstep := (E.step_sound _ _ _ ht).2.2
-  obtain ⟨f, p, q, hfold⟩ := FG.ChainState.foldl_processAtt_eq
+  obtain ⟨f, p, q, hfold⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq
     { E.view s with s := (E.block B).slot } (E.block B).atts
   have hcross : (E.view t).h = (E.view s).h + 1 := by
     rcases E.step_ThSlot ht with ⟨he, _, _⟩ | ⟨he, _, _⟩
@@ -85,7 +85,7 @@ theorem selected_cross_rows {gp : FG.FGParams} {ι : Type} {K : QuorumFamily ι 
     · exact he
   have hc := @FG.QuorumStep.crossing_test gp.n (K.model (E.index s)).Q
     (Classical.decPred _) gp.δt
-    { (E.block B).atts.foldl FG.ChainState.processAtt
+    { (E.block B).atts.foldl FG.ChainState.witnessedProcessAtt
       { E.view s with s := (E.block B).slot } with L := (E.block B).root }
     hsub (by rw [← hstep, hfold]; exact hcross)
   obtain ⟨Q, hQ, hQsub⟩ := hc

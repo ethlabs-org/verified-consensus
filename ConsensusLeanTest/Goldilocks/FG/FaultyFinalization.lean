@@ -525,11 +525,11 @@ theorem honest_votes_do_not_finalize :
   exact ⟨by decide, by decide⟩
 
 /-- (a) The faulty validator equivocates: its vote for genesis at height `1`, counted in `B₁`'s
-justification of genesis, and its vote for root `5` at height `1` are slashable (E2), and both
+justification of genesis, and its vote for root `5` at height `1` are witnessedSlashable (E2), and both
 are in honest validator `0`'s pool after cut `11`. -/
 theorem faulty_finalizer_equivocates :
     v₀ ∈ H₄ ∧ v₃ ∉ H₄ ∧ (vote₁ v₃).val = v₃ ∧ equiv₃.val = v₃ ∧
-      e2 (vote₁ v₃) equiv₃ ∧ slashable (vote₁ v₃) equiv₃ ∧ vote₁ v₃ ∈ B₁.fgPayload ∧
+      e2 (vote₁ v₃) equiv₃ ∧ witnessedSlashable (vote₁ v₃) equiv₃ ∧ vote₁ v₃ ∈ B₁.fgPayload ∧
       vote₁ v₃ ∈ (ffTr.store v₀ 12).atts ∧ equiv₃ ∈ (ffTr.store v₀ 12).atts := by
   rw [FGTrace.store, ffTr_state.2.2.2.2.2.2.2.2.2.2.2.2]
   exact ⟨v₀_mem, v₃_not_mem, rfl, rfl, by decide, by decide, by decide, by decide, by decide⟩

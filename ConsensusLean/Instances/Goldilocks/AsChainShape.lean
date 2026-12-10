@@ -82,7 +82,8 @@ simulated by a `GoldilocksRun` (claims C0.4 kept) and bind the evidence (G1.5). 
   bodies are kept and leave at the tick that follows the restart at the wake time.
 * **Outputs.** `confirmed` is `ac_confirmed`, `finalized` is `Σ.F`, each as the chain of
   headers from genesis (excluded) to the block, read from `Σ.T` by parent walk (fuel: the slot).
-* **Slashing rule.** `conflicts` is `FG.slashable` on two canonical attestation objects.
+* **Slashing rule.** `witnessedConflicts` is `FG.witnessedSlashable` on two canonical attestation
+  objects (`conflicts`, with today's `FG.slashable`, is the rule of the instances on today's FG).
 * **Family.** `goldilocks S` fixes the public parameters from `pub` (`ΔAC`, `n`) and the rest from a
   `Setup`. `Params` needs `1 ≤ n`; the family keeps that dependence out of its types
   (`PubState`), so that a run's state is a Goldilocks state at any proof of `1 ≤ n`. -/
@@ -388,6 +389,16 @@ def conflicts {n : Nat} :
   | .mk (.signed k .poll) (.data (.att w)) [], .mk (.signed k' .poll) (.data (.att w')) [] =>
       match decodeAtt n w, decodeAtt n w' with
       | some a, some b => decide (k = a.val ∧ k' = b.val ∧ FG.slashable a b)
+      | _, _ => false
+  | _, _ => false
+
+/-- The slashing rule of the witnessed timeout: two canonical attestation objects whose
+attestations are `witnessedSlashable` (E1, E1′, E2, E4 of fg.tex). -/
+def witnessedConflicts {n : Nat} :
+    Wire n (binding := binding) → Wire n (binding := binding) → Bool
+  | .mk (.signed k .poll) (.data (.att w)) [], .mk (.signed k' .poll) (.data (.att w')) [] =>
+      match decodeAtt n w, decodeAtt n w' with
+      | some a, some b => decide (k = a.val ∧ k' = b.val ∧ FG.witnessedSlashable a b)
       | _, _ => false
   | _, _ => false
 
@@ -872,7 +883,7 @@ noncomputable def goldilocksShape (binding : VoteBinding := stock) :
     grid := ⟨4 * sp.Δ, mul_pos (by decide) sp.toParams.hΔ⟩ }
     (nodeOps sp binding) (voteClaim (binding := binding) sp.n) voteBody
     (presented (binding := binding)) (binding.candidateRole sp.n)
-    (dependencies sp.n (binding := binding)) (conflicts (binding := binding))
+    (dependencies sp.n (binding := binding)) (witnessedConflicts (binding := binding))
     (isFGAtt (binding := binding))
 
 /-! ## The family -/
@@ -951,7 +962,7 @@ noncomputable def goldilocks (S : Setup) :
       nodeOps (S.params pub hn) binding (S.sign pub) (S.release pub))
     (voteClaim (binding := binding) pub.n) voteBody (presented (binding := binding))
     (binding.candidateRole pub.n) (dependencies pub.n (binding := binding))
-    (conflicts (binding := binding)) (isFGAtt (binding := binding))
+    (witnessedConflicts (binding := binding)) (isFGAtt (binding := binding))
 
 /-! ## Equations for the Goldilocks wire and state -/
 

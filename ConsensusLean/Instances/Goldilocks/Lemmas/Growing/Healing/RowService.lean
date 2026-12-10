@@ -162,7 +162,7 @@ private theorem signed_sourceChain_at {cm : Time → Finset (Fin sp.n)} {βK : �
   have hle : ∀ q < i + 1, tr.time q ≤ tr.time (i + 1) := fun _ hq => hp.run.time_mono hq.le
   have hcut := (hp.run.cutLaw y (i + 1) _ hcall hy).1
   obtain ⟨E, hE, hEr, hEC, -, hET, hEh, hCh⟩ :=
-    Healing.Store.entry_of_createAtt (fg_reachable_at hp.run hi0 hle hy) hC hcut
+    Healing.Store.entry_of_witnessedCreateAtt (fg_reachable_at hp.run hi0 hle hy) hC hcut
   rw [hfg] at hCh
   have hCy := hp.high_or_covered_at (htime ▸ hyz) hrep (htime ▸ hkb) (hCh ▸ hh)
   exact ⟨E, hE, sourceChain_down (honest_anc_of_store_anc_at hi0 hle hy hEC) hCy, hEr,
@@ -248,9 +248,9 @@ private theorem sign_target_before_at {cm : Time → Finset (Fin sp.n)} {βK : �
   have leC : ∀ k : Nat, ∀ q < k, tr.time q ≤ tr.time k := fun _ _ hq => hp.run.time_mono hq.le
   obtain ⟨src, hc⟩ := hs
   have hcl := (hp.run.cutLaw y k _ hc (hp.run.antitone (le_max_right _ _) hyz)).1
-  change (tr.state y k).record.createAtt y ((tr.state y k).fg.σ
+  change (tr.state y k).record.witnessedCreateAtt y ((tr.state y k).fg.σ
     ((tr.state y k).fg.σ src.root).Th) = some (att, _) at hcl
-  obtain ⟨_, hah, haT, _, _, hτ⟩ := createAtt_fields hcl
+  obtain ⟨_, hah, haT, _, _, hτ⟩ := witnessedCreateAtt_fields hcl
   rw [← Bool.not_eq_true]
   intro hto
   rw [← hah, ← haT] at hτ
@@ -311,9 +311,9 @@ theorem row_target_of_sign_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
   have hh : HZ tr H g + 1 ≤ att.h := hatt ▸ hhT
   obtain ⟨src, hc⟩ := hs
   have hcl := (hp.run.cutLaw z j _ hc (hp.run.antitone (le_max_right _ _) hzz)).1
-  change (tr.state z j).record.createAtt z ((tr.state z j).fg.σ
+  change (tr.state z j).record.witnessedCreateAtt z ((tr.state z j).fg.σ
     ((tr.state z j).fg.σ src.root).Th) = some (att, _) at hcl
-  obtain ⟨hv, _, _, _, _, _⟩ := createAtt_fields hcl
+  obtain ⟨hv, _, _, _, _, _⟩ := witnessedCreateAtt_fields hcl
   obtain ⟨E, hE, hchain, hEr, hEh, hET⟩ := signed_sourceChain_at hp hzz ⟨src, hc⟩ hjb hh
   have hj0 := hp.run.time_nonneg j
   have hz := hp.run.antitone (le_max_right _ _) hzz
@@ -349,9 +349,9 @@ theorem row_of_sign_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     hp.row_target_of_sign_at hzz hs hjb ht hle hy hT rfl hTe hhT ho hB hTB hatt
   obtain ⟨src, hc⟩ := hs
   have hcl := (hrun.cutLaw z j _ hc hz).1
-  change (tr.state z j).record.createAtt z ((tr.state z j).fg.σ
+  change (tr.state z j).record.witnessedCreateAtt z ((tr.state z j).fg.σ
     ((tr.state z j).fg.σ src.root).Th) = some (att, _) at hcl
-  obtain ⟨_, _, haT, hfin, _, _⟩ := createAtt_fields hcl
+  obtain ⟨_, _, haT, hfin, _, _⟩ := witnessedCreateAtt_fields hcl
   refine ⟨hv, hTr, htimeout, fun hb => ?_⟩
   obtain ⟨E', hE', hE'r, hE'T⟩ := source_entry (fg_reachable_at hrun hj0 (leC j) hz) src
   have hR : ((tr.state z j).fg.σ src.root).Th = T.root := by
@@ -425,23 +425,26 @@ theorem sign_of_report_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
   cases s with
   | some att =>
     have hcl := (hrun.cutLaw z _ _ hs' hz1).1
-    change (tr.state z (r + 1)).record.createAtt z ((tr.state z (r + 1)).fg.σ
+    change (tr.state z (r + 1)).record.witnessedCreateAtt z ((tr.state z (r + 1)).fg.σ
       ((tr.state z (r + 1)).fg.σ C.root).Th) = some (att, _) at hcl
-    exact ⟨r + 1, att, ⟨C, hs'⟩, hts'.le, by rw [(createAtt_fields hcl).2.1, hσe]⟩
+    exact ⟨r + 1, att, ⟨C, hs'⟩, hts'.le, by rw [(witnessedCreateAtt_fields hcl).2.1, hσe]⟩
   | none =>
     have hcl := (hrun.cutLaw z _ _ hs' hz1).1
-    change (tr.state z (r + 1)).record.createAtt z ((tr.state z (r + 1)).fg.σ
+    change (tr.state z (r + 1)).record.witnessedCreateAtt z ((tr.state z (r + 1)).fg.σ
       ((tr.state z (r + 1)).fg.σ C.root).Th) = none at hcl
     rw [hσe] at hcl
-    rcases FG.Record.createAtt_eq_none.1 hcl with ⟨hl, hl'⟩ | hb
+    rcases FG.Record.witnessedCreateAtt_eq_none.1 hcl with ⟨hl, hl'⟩ | hb | hb
     · obtain ⟨r', hr'⟩ := Option.ne_none_iff_exists'.1 hl
       have := hp.record_entry_eq_at h0 leR1 hzz hrb hhT (Or.inr (Or.inr hr'))
         ho hB hTB ht hle hy hT rfl hTe
       exact absurd (by rw [hr', this, hTe]) hl'
     · obtain ⟨k, hk, att, hsk, hah, -⟩ :=
         (Consensus.Goldilocks.Growing.LocalRun.client_record_origin
-          hrun.toLocalRun h0 leR1 hz _ _).1 hb
+          hrun.toLocalRun h0 leR1 hz _ _).1 (Or.inl hb)
       exact ⟨k, att, hsk, (hrun.time_mono hk.le).trans hts'.le, hah⟩
+    · -- STAGE-B (witnessed timeout): the new refusals (one timeout per height, none after a
+      -- finality pair there) name no row for this entry. Open.
+      sorry
 
 /-- A bounded same-height report of a node honest at the report and at `c_z` supplies the exact
 entry attestation, with historical finality permission checked at the actual signing cut. -/

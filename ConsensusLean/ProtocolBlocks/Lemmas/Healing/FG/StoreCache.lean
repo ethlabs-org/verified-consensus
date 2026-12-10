@@ -22,9 +22,9 @@ theorem J_eq_of_cache_hj_eq_of_safe {st₁ st₂ : Store P ACP} (hR₁ : st₁.R
     (hsub₁ : st₁.tree ⊆ U) (hsub₂ : st₂.tree ⊆ U) {V : Set (Fin P.n)}
     (hV : Vᶜ.ncard < 2 * P.fg.q - P.n)
     -- Safety: attestations on held blocks of `st₁` and `st₂` with a signer in `V` are not
-    -- slashable.
+    -- witnessedSlashable.
     (hsafe : ∀ a b, (∃ Y ∈ st₁.tree, a ∈ Y.fgPayload) → (∃ Y ∈ st₂.tree, b ∈ Y.fgPayload) →
-      a.val ∈ V → ¬ FG.slashable a b)
+      a.val ∈ V → ¬ FG.witnessedSlashable a b)
     (he : st₁.hj = st₂.hj) : st₁.J = st₂.J := by
   obtain ⟨-, hJ₁, -, ⟨B₁, hB₁, hB₁J, hB₁hj⟩, -⟩ := Goldilocks.Store.cache_invariants _ _ _ _ hR₁
   obtain ⟨-, hJ₂, -, ⟨B₂, hB₂, hB₂J, hB₂hj⟩, -⟩ := Goldilocks.Store.cache_invariants _ _ _ _ hR₂
@@ -37,9 +37,9 @@ theorem F_anc_of_hj_lt_of_safe {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reacha
     (hsub₁ : st₁.tree ⊆ U) (hsub₂ : st₂.tree ⊆ U) {V : Set (Fin P.n)}
     (hV : Vᶜ.ncard < 2 * P.fg.q - P.n)
     -- Safety: attestations on held blocks of `st₁` and `st₂` with a signer in `V` are not
-    -- slashable.
+    -- witnessedSlashable.
     (hsafe : ∀ a b, (∃ Y ∈ st₁.tree, a ∈ Y.fgPayload) → (∃ Y ∈ st₂.tree, b ∈ Y.fgPayload) →
-      a.val ∈ V → ¬ FG.slashable a b)
+      a.val ∈ V → ¬ FG.witnessedSlashable a b)
     {B : NodeBlock P ACP} (hB : B ∈ st₂.tree) (hlt : st₁.hj < (st₂.σ B.root).h) :
     st₂.Anc st₁.F B := by
   have hcoh : Coherent st₁.tree := hU.mono hsub₁

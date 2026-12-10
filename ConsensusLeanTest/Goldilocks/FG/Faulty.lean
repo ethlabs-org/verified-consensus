@@ -57,7 +57,7 @@ def bothAtts : List (Att 4) := gp4.chainAtts chainA ++ gp4.chainAtts chainB
 
 /-- The validators with a slashable pair among the attestations of the two chains. -/
 def convicted : Finset (Fin 4) :=
-  Finset.univ.filter fun v => ∃ a ∈ bothAtts, ∃ b ∈ bothAtts, a.val = v ∧ slashable a b
+  Finset.univ.filter fun v => ∃ a ∈ bothAtts, ∃ b ∈ bothAtts, a.val = v ∧ witnessedSlashable a b
 
 /-- (a) The hypotheses of `AccountableSafety` at `n = 4`: chain A finalizes `1`, chain B
 finalizes `11`, and neither finalized block is on the other chain. Exactly validators `1` and
@@ -74,7 +74,7 @@ validators, each with a slashable pair among their attestations, is contained in
 `convicted = {1, 2}`, so it is `{1, 2}`. -/
 theorem faulty_conviction :
     ∃ S : Finset (Fin gp4.n), 2 * gp4.q - gp4.n ≤ S.card ∧ S = {1, 2} ∧
-      ∀ v ∈ S, ∃ a ∈ bothAtts, ∃ b ∈ bothAtts, a.val = v ∧ slashable a b := by
+      ∀ v ∈ S, ∃ a ∈ bothAtts, ∃ b ∈ bothAtts, a.val = v ∧ witnessedSlashable a b := by
   obtain ⟨hA, hB, h1, h11, hc, -⟩ := faulty_conflicting_finalizations
   obtain ⟨σA, hσA, -⟩ := Option.map_eq_some_iff.mp hA
   obtain ⟨σB, hσB, -⟩ := Option.map_eq_some_iff.mp hB
@@ -134,7 +134,7 @@ def a₃ : Att P₄.n := ⟨v₃, 1, 0, false, none⟩
 def a₃' : Att P₄.n := ⟨v₃, 1, 5, false, none⟩
 
 /-- The two votes are slashable with each other (E2). -/
-theorem a₃_slashable : slashable a₃ a₃' := by decide
+theorem a₃_slashable : witnessedSlashable a₃ a₃' := by decide
 
 /-- Validator `0`'s FG state after processing `a₃`. -/
 def st₁ : Store P₄ Unit := (Store.init ()).onAttestation a₃
@@ -228,7 +228,7 @@ theorem faulty_localRun : FGLocalRun () H₄ {P₄.genesisBlock ()} trF where
 /-- The faulty validator's two slashable attestations are both in honest validator `0`'s pool
 after cut `1`. -/
 theorem faulty_equivocation_processed :
-    v₀ ∈ H₄ ∧ v₃ ∉ H₄ ∧ a₃.val = v₃ ∧ a₃'.val = v₃ ∧ slashable a₃ a₃' ∧
+    v₀ ∈ H₄ ∧ v₃ ∉ H₄ ∧ a₃.val = v₃ ∧ a₃'.val = v₃ ∧ witnessedSlashable a₃ a₃' ∧
       a₃ ∈ (trF.store v₀ 2).atts ∧ a₃' ∈ (trF.store v₀ 2).atts := by
   refine ⟨show v₀.val < 3 by decide, show ¬ v₃.val < 3 by decide, rfl, rfl, a₃_slashable,
     ?_, ?_⟩ <;>

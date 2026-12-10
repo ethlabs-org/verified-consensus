@@ -9,7 +9,8 @@ namespace Consensus.Goldilocks.FGExecution
 
 open FG
 
-variable {ι : Type} {gp : FGParams} {K : QuorumFamily ι gp.n} (E : FGExecution gp K)
+variable {ι : Type} {gp : FGParams} {K : QuorumFamily ι gp.n} {rule : CountingRule gp.n}
+  (E : FGExecution gp K rule)
 
 /-- Finality signers are a quorum at an accepted certificate index, not necessarily
 the terminal configuration. -/
@@ -28,14 +29,13 @@ theorem finalization_meets_crossing {c₁ c₂ : List E.Block} {s₁ s₂ : E.St
     (hnot : (E.view s₁).F ∉ gp.roots (c₂.map E.block)) :
     ∃ i j Q₁ Q₂, E.CountedQuorum c₁ i Q₁ ∧ E.CountedQuorum c₂ j Q₂ ∧
       ∀ v ∈ Q₁ ∩ Q₂, ∃ a ∈ gp.chainAtts (c₁.map E.block),
-        ∃ b ∈ gp.chainAtts (c₂.map E.block), a.val = v ∧ slashable a b := by
+        ∃ b ∈ gp.chainAtts (c₂.map E.block), a.val = v ∧ rule.slash a b := by
   obtain ⟨i, Q₁, hQ₁, hv₁⟩ := E.finalized_quorum h₁ hF
   obtain ⟨R, hR, j, Q₂, hQ₂, hv₂⟩ := E.replay_counted_crossing h₂ _ hF hlt
   refine ⟨i, j, Q₁, Q₂, hQ₁, hQ₂.forget E, fun v hv => ?_⟩
   obtain ⟨a, ha, rfl, hfa⟩ := hv₁ v (Finset.mem_inter.1 hv).1
-  obtain ⟨b, hb, hvb, hbh, rfl⟩ := hv₂ a.val (Finset.mem_inter.1 hv).2
-  refine ⟨a, ha, b, hb, rfl, hvb.symm,
-    Or.inl ⟨((E.view s₁).hF, (E.view s₁).F), by simp [hfa], hbh, ?_⟩⟩
+  obtain ⟨b, hb, hvb, hbc⟩ := hv₂ a.val (Finset.mem_inter.1 hv).2
+  refine ⟨a, ha, b, hb, rfl, rule.slash_of_counts a b _ _ R hvb.symm hfa hbc ?_⟩
   intro he
   exact hnot (by simpa [he] using hR)
 
@@ -60,13 +60,14 @@ theorem finalized_quorum {c : List (FGBlock gp.n)} {σ : ChainState gp.n}
   exact ⟨Q, hq, by simpa using hv⟩
 
 /-- **G1.2.** A finalization at `j ≥ 1` on one chain meets the crossing of `j` on a chain
-without the finalized block in `2q − n` validators with an E1 pair. -/
+without the finalized block in `2q − n` validators with an E1 or E1′ pair. -/
 theorem finalization_meets_crossing {c₁ c₂ : List (FGBlock gp.n)}
     {σ₁ σ₂ : ChainState gp.n} (h₁ : gp.chainState c₁ = some σ₁)
     (h₂ : gp.chainState c₂ = some σ₂) (hF : 1 ≤ σ₁.hF) (hlt : σ₁.hF < σ₂.h)
     (hnot : σ₁.F ∉ gp.roots c₂) :
     ∃ S : Finset (Fin gp.n), 2 * gp.q - gp.n ≤ S.card ∧
-      ∀ v ∈ S, ∃ a ∈ gp.chainAtts c₁, ∃ b ∈ gp.chainAtts c₂, a.val = v ∧ slashable a b := by
+      ∀ v ∈ S, ∃ a ∈ gp.chainAtts c₁, ∃ b ∈ gp.chainAtts c₂, a.val = v ∧
+        witnessedSlashable a b := by
   obtain ⟨i, j, Q₁, Q₂, hQ₁, hQ₂, hv⟩ :=
     (FGExecution.stock gp).finalization_meets_crossing
       ((FGExecution.stock_replay gp c₁).trans h₁)

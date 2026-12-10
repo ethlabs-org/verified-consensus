@@ -91,6 +91,7 @@ noncomputable def OnBlockLaw.dynasty {P : Params} {ACP : Type}
     full.toStore = st ∧ Dynasty.Store.onBlock encode full B = some next ∧ next.toStore = st'
   refuse st B st' := (∃ full : Dynasty.Store P ACP R,
     full.toStore = st ∧ Dynasty.Store.onBlock encode full B = none) ∧ st' = st
+  attest st := st.attest
   preAttest y t ℓ :=
     (∃ B acc, ℓ = .block B acc ∧ B.proposer = y ∧ P.slotTime B.slot = t) ∨
       ∃ a, ℓ = .attestation a

@@ -351,7 +351,7 @@ private theorem slowLock_extending_vote_at {x : Fin sp.n} {i : Nat} (hx : x ∈ 
 /-- **The attestations at a restored vote are supported, with their signing records** (source
 support): at a slot-`(q+1)` vote of `y` honest at its cut `i`, every attestation of `y`'s tree by
 a validator honest at `t_i` has a source compatible with `P` ((SRC) before `i`), held by its signer
-at a cut `≤ i` whose state there has the attestation's height and entry (`createAtt_some`, the
+at a cut `≤ i` whose state there has the attestation's height and entry (`witnessedCreateAtt_some`, the
 entry's height read through `entry_state_of_source`), and extended by a vote, of a node honest at
 its cast, of a slot `≤ q`. A live fast or slow lock supplies an extending supporter at its write;
 a finalized fallback follows an honest target vote for `Σ.F` (the cached finalization's target
@@ -409,8 +409,8 @@ theorem rows_supported_signed_at {i : Nat} (hinv : OutageLockInv D i) {y : Fin s
   rw [hst a.val (j + 1) hj1] at hR
   obtain ⟨⟨E, -, hEr, -, hEh, hET⟩, -⟩ := Store.entry_state_of_source _ _ _ _ hR _ hst'
   have hatt := (hrun.cutLaw a.val (j + 1) _ hcall havk).1
-  have hT := createAtt_T hatt
-  have hH := (FG.Record.createAtt_some hatt).2.2.1
+  have hT := witnessedCreateAtt_T hatt
+  have hH := (FG.Record.witnessedCreateAtt_some hatt).2.2.1
   rw [← hEr, hET] at hT
   rw [← hEr, hEh] at hH
   refine ⟨src, ⟨hinv.sources a.val j (by omega) hav' ℓz src hto, ?_⟩, j + 1, hj1,
@@ -472,7 +472,7 @@ theorem rows_supported_signed_at {i : Nat} (hinv : OutageLockInv D i) {y : Fin s
     have hr' := Healing.Growing.fg_reachable_at (i := c' + 1) hrun hd
       (fun p hp => hm (show p ≤ i by omega)) hwH
     obtain ⟨⟨E', _, hEr', _, _, hET'⟩, _⟩ := Store.entry_state_of_source _ _ _ _ hr' src' hsrcT
-    have hTT := createAtt_T (hrun.cutLaw row.val (c' + 1) _ hcall'
+    have hTT := witnessedCreateAtt_T (hrun.cutLaw row.val (c' + 1) _ hcall'
       (hrun.antitone (hm (show c' + 1 ≤ i by omega)) hwH)).1
     rw [← hEr', hET'] at hTT
     have hFs := (Store.cache_invariants _ _ _ _ hrc).1

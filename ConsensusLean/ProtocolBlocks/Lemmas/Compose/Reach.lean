@@ -132,7 +132,7 @@ genesis has its digest as root, every kept block does. -/
 private structure NInv (v : Fin P.n) (s₀ : A.State) (st : NodeState A) (t : Time) : Prop where
   fg : st.fg.Reachable A.genesisPayload
   ac : A.ReqPayloadFrom s₀ v → ∃ t₀ ≤ t, A.ReachableAtFrom s₀ v st.fg.tree st.ac (frame st) t₀
-  rcd : ∃ σes : List (FG.ChainState P.n), st.record = (FG.Record.run v FG.Record.empty σes).1
+  rcd : ∃ σes : List (FG.ChainState P.n), st.record = (FG.Record.witnessedRun v FG.Record.empty σes).1
   wf : ∀ a ∈ st.fg.atts, a.WellFormed
   roots : (P.genesisBlock A.genesisPayload).RootOk dg → ∀ X ∈ st.fg.keptSet, X.RootOk dg
 
@@ -150,10 +150,10 @@ private theorem reachableAt_mono {U U' : Set A.Blk} (hUU : U ⊆ U') {s : A.Stat
 
 /-- `create_attestation` at an entry state with the chain invariants (`1 ≤ h`, `h_j < h`, the
 pending pairs below `h`) signs a well-formed attestation. -/
-theorem createAtt_wellFormed {Λ Λ' : FG.Record} {v : Fin P.n} {σe : FG.ChainState P.n}
+theorem witnessedCreateAtt_wellFormed {Λ Λ' : FG.Record} {v : Fin P.n} {σe : FG.ChainState P.n}
     {a : FG.Att P.n} (h1 : 1 ≤ σe.h) (h2 : σe.hj < σe.h) (h3 : ∀ p ∈ σe.pending, p.1 < σe.h)
-    (h : Λ.createAtt v σe = some (a, Λ')) : a.WellFormed := by
-  obtain ⟨-, -, hh, -, hf, -⟩ := FG.Record.createAtt_some h
+    (h : Λ.witnessedCreateAtt v σe = some (a, Λ')) : a.WellFormed := by
+  obtain ⟨-, -, hh, -, hf, -⟩ := FG.Record.witnessedCreateAtt_some h
   refine ⟨hh ▸ h1, fun p hp => ?_⟩
   rw [hh]
   have hp' := hf.symm.trans (Option.mem_toList.1 hp)
@@ -280,7 +280,7 @@ private theorem NInv.attest {st : NodeState A} {t : Time} (h : NInv dg self s₀
   · exact h
   rename_i a Λ' heq
   obtain ⟨σes, hrec⟩ := h.rcd
-  have hc : (FG.Record.run self FG.Record.empty σes).1.createAtt self
+  have hc : (FG.Record.witnessedRun self FG.Record.empty σes).1.witnessedCreateAtt self
       (st.fg.σ (st.fg.σ C.root).Th) = some (a, Λ') := by
     rw [← hrec]; exact heq
   exact ⟨h.fg, h.ac, ⟨σes ++ [st.fg.σ (st.fg.σ C.root).Th], by
@@ -606,7 +606,7 @@ theorem honest_block_accepted_from {s₀ : A.State}
     ∀ d p, r.2.2 = some (d, p) →
       let B := witnessedMkBlock dg self r.1.fg t x d.head p
       d.head ∈ r.1.fg.tree ∧ r.1.fg.Anc r.1.fg.F d.head ∧ d.head.slot < B.slot ∧
-      (∀ a ∈ B.fgPayload, a.WellFormed ∧ (r.1.fg.σ d.head.root).validAtt a) ∧
+      (∀ a ∈ B.fgPayload, a.WellFormed ∧ (r.1.fg.σ d.head.root).witnessedValidAtt a) ∧
       A.validPayload B ∧ B.RootOk dg ∧
       (NoCollOn dg (insert B r.1.fg.keptSet) → r.1.fg.blocks B.root = none ∧
         ∃ fg', r.1.fg.onBlock B = some fg') := by
@@ -628,7 +628,7 @@ theorem honest_block_accepted_from {s₀ : A.State}
   have hatts : ∀ a ∈
       (witnessedMkBlock dg self (tickStep proposer dg self cfg.st t x .acTick).1.fg t x d.head p).fgPayload,
       a.WellFormed ∧
-        ((tickStep proposer dg self cfg.st t x .acTick).1.fg.σ d.head.root).validAtt a := by
+        ((tickStep proposer dg self cfg.st t x .acTick).1.fg.σ d.head.root).witnessedValidAtt a := by
     intro a ha
     obtain ⟨ha, hv⟩ := List.mem_filter.1 ha
     simp only [decide_eq_true_eq] at hv
@@ -685,9 +685,14 @@ theorem honest_block_accepted_from {s₀ : A.State}
       rw [hnone] at hb
       cases hb
   have hkσ : fg.keptσ d.head.root = fg.σ d.head.root := Store.Reachable.keptσ_eq h₁.fg hHb
-  have hgate := Store.Reachable.gate_kept h₁.fg (h₁.fg.tree_subset_kept hHt.1)
-    (B := B) (by rw [hkσ]; exact hσ')
-  rw [hkσ] at hgate
+  -- The proposer includes a gated timeout only with its named block in `K`.
+  have hgate : ∀ w ∈ Store.gated (fg.σ d.head.root) B.fgView, (fg.kept w).isSome := by
+    intro w hw
+    obtain ⟨a, ha, ht, hh, rfl⟩ := Store.mem_gated.1 hw
+    have ha' : a ∈ fg.proposalAttestations d.head := ha
+    obtain ⟨-, hv⟩ := List.mem_filter.1 ha'
+    simp only [decide_eq_true_eq] at hv
+    exact hv.2.2 ht hh
   exact Option.isSome_iff_exists.1 (Store.onBlock_isSome_of_guards rfl hnone (by rw [hHb]; rfl)
     hanc hknone (by rw [h₁.fg.tree_kept hHb]; rfl) hgate hσ')
 

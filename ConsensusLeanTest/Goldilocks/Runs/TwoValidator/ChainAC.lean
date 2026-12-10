@@ -67,12 +67,12 @@ theorem attest_new {fg : Store sp.toParams N.Payload} {τ s : Nat} (h : FGGood f
         · rw [hΛ.target, ite_eq_left ⟨by omega, le_rfl⟩]
         · rw [hΛ.lock, ite_eq_right (by omega)]
       rw [ite_eq_left hb, ite_eq_left hperm, he_hj, he_J, ite_eq_right (by omega)]
-  have hhp : Λ.heightPair q (blk (ent q)).root = some (q, (blk (ent q)).root, false) := by
+  have hhp : Λ.witnessedHeightPair q (blk (ent q)).root = some (q, (blk (ent q)).root, false) := by
     have hl : Λ.lock q = none := by rw [hΛ.lock, ite_eq_right (by omega)]
     have ht : Λ.target q = none := by rw [hΛ.target, ite_eq_right (by omega)]
-    simp [FG.Record.heightPair, hl, ht, hΛ.timeout]
+    simp [FG.Record.witnessedHeightPair, hl, ht, hΛ.timeout]
   refine ⟨Λ.recordAtt (row y q), ?_, ?_⟩
-  · unfold Store.attest FG.Record.createAtt
+  · unfold Store.attest FG.Record.witnessedCreateAtt
     rw [hent, he_h, he_Th, hhp]
     rw [hfin]
     rfl
@@ -110,7 +110,7 @@ theorem attest_signed {fg : Store sp.toParams N.Payload} {τ s nr : Nat} (h : FG
   have he_h : (csN (ent q)).h = q := by rw [csN_eq, cs_h, hgt_ent hq]
   have he_Th : (csN (ent q)).Th = (blk (ent q)).root := by rw [csN_eq, cs_Th, hgt_ent hq]
   unfold Store.attest
-  apply FG.Record.createAtt_eq_none.2
+  apply FG.Record.witnessedCreateAtt_eq_none.2
   rw [hent, he_h, he_Th]
   exact Or.inr (Or.inl (by rw [hΛ.target, ite_eq_left ⟨hq, hh⟩]))
 

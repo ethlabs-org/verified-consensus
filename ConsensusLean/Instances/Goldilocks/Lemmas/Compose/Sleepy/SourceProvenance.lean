@@ -136,7 +136,7 @@ theorem provenance_at
         exact h'.1
       obtain ⟨E, hE, hEr, hEsrc, hETh⟩ := entry x hx (j + 1) hib src hsrcT
       have haT : a.T = E.root := by
-        rw [createAtt_T (run.cutLaw x hx (j + 1) _ hc).1, ← hEr, hETh, hEr]
+        rw [witnessedCreateAtt_T (run.cutLaw x hx (j + 1) _ hc).1, ← hEr, hETh, hEr]
       have hsub : (tr.state x (j + 1)).fg.tree ⊆ tr.HonestBlocks H := fun X hX => ⟨x, hx, j + 1, hX⟩
       refine ⟨j, Nat.lt_succ_self j, ⟨x, hx, by omega⟩, src, E,
         ⟨ℓ, hsource⟩, hsub hE, haT.symm, ?_⟩

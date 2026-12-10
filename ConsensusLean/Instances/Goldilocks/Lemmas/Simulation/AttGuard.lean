@@ -11,7 +11,7 @@ public section
 /-! # Slashing protection at an engine duty prefix, given the signing facts
 
 The argument behind `guardIdle` (`Growing/Simulation/GuardIdle`). An actual engine signing passes
-slashing protection against a `seen` log when no two engine signings of the node are slashable
+slashing protection against a `seen` log when no two engine signings of the node are witnessedSlashable
 (`hns`) and every own-signed attestation the log has seen is an engine signing (`hseen`,
 `att_protected_of_signings`). A batch releases its candidates one after the other, each checked
 against the log at its own turn, which holds the candidates released before it
@@ -74,7 +74,7 @@ excluded by `hns`; any conflicting own-signed object `nd` has seen is another en
 theorem att_protected_of_signings {v : V}
     {nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)}
     (hns : ∀ {j q j' q' : Nat} {a b : FG.Att (Fintype.card V)},
-      EngineSignsAt S rho hn v j q a → EngineSignsAt S rho hn v j' q' b → ¬ FG.slashable a b)
+      EngineSignsAt S rho hn v j q a → EngineSignsAt S rho hn v j' q' b → ¬ FG.witnessedSlashable a b)
     (hseen : ∀ {a : FG.Att (Fintype.card V)}, a.val = rho.ownKey v →
       attObj a ∈ Model.closure nd.seen → ∃ j q, EngineSignsAt S rho hn v j q a)
     {j q : Nat} {a : FG.Att (Fintype.card V)} (ha : EngineSignsAt S rho hn v j q a) :

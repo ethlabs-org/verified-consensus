@@ -30,7 +30,7 @@ executes the FG at the honest nodes, whose clients sign no slashable pair. -/
 theorem goldilocksRun_nonFraming {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : GoldilocksRun proposer dg H tr ini) {v : Fin sp.n} (hv : v ∈ H)
     {k k' : Nat} {a b : FG.Att sp.n} (ha : tr.SignAt v k a) (hb : tr.SignAt v k' b) :
-    ¬ FG.slashable a b := by
+    ¬ FG.witnessedSlashable a b := by
   obtain ⟨inputs, hin, hsign⟩ := Store.signed_run_of_exec (fg_exec hrun.toLocalRun) hv
     (max k k' + 1)
   have conv : ∀ m c, tr.SignAt v m c → tr.projFG.SignAt v m c := fun m c ⟨src, hs⟩ =>

@@ -188,7 +188,7 @@ theorem frameWindow_of_frameKey_eq_obs_with {P : Params} {A : NodeAC P} {ι : Ty
       ∀ a b : FG.Att P.n,
         (∃ Y ∈ (tr.state y i).fg.tree, a ∈ Y.fgPayload) →
         (∃ Y ∈ (tr.state z k).fg.tree, b ∈ Y.fgPayload) →
-        a.val ∈ H d → ¬ FG.slashable a b)
+        a.val ∈ H d → ¬ FG.witnessedSlashable a b)
     (hK : ∀ y z i k, y ∈ H (tr.time i) → z ∈ H (tr.time k) →
       lo ≤ tr.time i → tr.time i ≤ hi → lo ≤ tr.time k → tr.time k ≤ hi →
       frameKey A (tr.state y i).fg = frameKey A (tr.state z k).fg) :
@@ -767,7 +767,7 @@ theorem selectedTimedReset :
   (∀ y z i k, y ∈ H (tr.time i) → z ∈ H (tr.time k) →
     lo ≤ tr.time i → tr.time i < T → lo ≤ tr.time k → tr.time k < T →
     ∀ a c : FG.Att P.n, (∃ Y ∈ (tr.state y i).fg.tree, a ∈ Y.fgPayload) →
-      (∃ Y ∈ (tr.state z k).fg.tree, c ∈ Y.fgPayload) → a.val ∈ H b → ¬ FG.slashable a c) →
+      (∃ Y ∈ (tr.state z k).fg.tree, c ∈ Y.fgPayload) → a.val ∈ H b → ¬ FG.witnessedSlashable a c) →
   (∀ s₀ N, lo ≤ P.slotTime s₀ → P.slotTime N + 2 * P.Δ + reportDelay + D < T →
     ProposalGap tr H proposer Gp s₀ N) →
   (∀ af bf M top J u z k B, lo ≤ af → bf < T →

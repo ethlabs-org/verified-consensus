@@ -12,7 +12,7 @@ On the pure FG of `Instances/Goldilocks/Spec/FG`, labelled by kind (CONTRIBUTING
   the same block, before the gate), then finalizes block `1`.
 * (a) `conflicting_finalizations`: two chains that finalize conflicting blocks exist (the
   hypotheses of `AccountableSafety`), and the one validator's height-2 targets on them are
-  slashable (E2).
+  witnessedSlashable (E2).
 * (b) `previousHeightJustified_entry_after_justification`: after the second block the height has its
   previous height justified (`HeightStep`'s case of a justified previous height is reachable).
 * (b) `gate_keeps_target_quorum`: a height whose previous height is justified and whose predecessor
@@ -53,7 +53,7 @@ theorem conflicting_finalizations :
     (gp1.chainState chainA).map (fun σ => σ.F) = some 1 ∧
       (gp1.chainState chainB).map (fun σ => σ.F) = some 11 ∧
       1 ∉ gp1.roots chainB ∧ 11 ∉ gp1.roots chainA ∧
-      slashable (tv 2 1 (some (1, 0))) (tv 2 11 (some (1, 0))) := by decide +kernel
+      witnessedSlashable (tv 2 1 (some (1, 0))) (tv 2 11 (some (1, 0))) := by decide +kernel
 
 /-- A timeout of validator `0` at height `h` for root `T`. -/
 def tmo (h T : Nat) : Att 1 := ⟨0, h, T, true, none⟩

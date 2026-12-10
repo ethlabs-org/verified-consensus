@@ -55,7 +55,7 @@ noncomputable def proposeBlock (dg : Digest (List (FG.Att P.n)) A.Payload) (self
 /-- `attest(C)` at validator `self`: `fg_attest(Σ, Λ, C)`; when it signs `a`, the new record
 only (the own `on_attestation(a)` runs at the release of `a`). -/
 def attest (self : Fin P.n) (st : NodeState A) (C : A.Blk) : NodeState A × List (Cut A) :=
-  match st.fg.attest st.record self C with
+  match st.fg.witnessedAttest st.record self C with
   | none => (st, [.fg (.attest C none)])
   | some (a, Λ') => ({ st with record := Λ' }, [.fg (.attest C (some a))])
 

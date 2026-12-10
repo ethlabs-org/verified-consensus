@@ -50,7 +50,7 @@ private theorem selected_step_J_of_h {gp : FG.FGParams} {ι : Type}
   classical
   have he := (E.step_sound _ _ _ ht).2.2
   rw [he] at hh ⊢
-  obtain ⟨f, p, q, hf⟩ := FG.ChainState.foldl_processAtt_eq
+  obtain ⟨f, p, q, hf⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq
     { E.view s with s := (E.block B).slot } (E.block B).atts
   rw [hf] at hh ⊢
   dsimp only at hh ⊢
@@ -106,7 +106,7 @@ private theorem step_J_of_h {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n}
     {B : FG.FGBlock gp.n} (h : gp.stateTransition σ B = some σ') (hh : σ'.h = σ.h) :
     σ'.J = σ.J ∧ σ'.hj = σ.hj := by
   obtain ⟨-, rfl⟩ := gp.stateTransition_eq_some.1 h
-  obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
+  obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq { σ with s := B.slot } B.atts
   rw [he] at hh ⊢
   dsimp only at hh ⊢
   obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := gp.heightEvents_cases

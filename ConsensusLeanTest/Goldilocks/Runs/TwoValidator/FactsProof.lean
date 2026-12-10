@@ -189,7 +189,7 @@ theorem run_facts : RunFacts where
       refine not_lt.1 fun hlt => hpre ?_
       rw [ha]
       exact atts_full x z q i hq hlt
-  processAtt z y q hq := by
+  witnessedProcessAtt z y q hq := by
     have h1 : 1 ≤ 10 * (q - 1) + 1 := by omega
     have h10 : (10 * (q - 1) + 1) % 10 = 1 := by omega
     rcases eq_w0_or_w1 z with rfl | rfl <;> rcases eq_w0_or_w1 y with rfl | rfl

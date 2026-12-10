@@ -21,20 +21,21 @@ open Consensus.Goldilocks.Store
 /-- A target bit after counting is old or set by a counted non-timeout attestation on the
 entry. -/
 theorem mem_foldl_target {n : Nat} {σ : FG.ChainState n} {atts : List (FG.Att n)}
-    {v : Fin n} (h : v ∈ (atts.foldl FG.ChainState.processAtt σ).target) :
+    {v : Fin n} (h : v ∈ (atts.foldl FG.ChainState.witnessedProcessAtt σ).target) :
     v ∈ σ.target ∨ ∃ a ∈ atts, a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th ∧ a.timeout = false := by
   induction atts generalizing σ with
   | nil => exact Or.inl h
   | cons a as ih =>
-    obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_processAtt_eq σ [a]
-    have hh : (σ.processAtt a).h = σ.h := by simpa using congrArg FG.ChainState.h he
-    have hT : (σ.processAtt a).Th = σ.Th := by simpa using congrArg FG.ChainState.Th he
+    obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq σ [a]
+    have hh : (σ.witnessedProcessAtt a).h = σ.h := by simpa using congrArg FG.ChainState.h he
+    have hT : (σ.witnessedProcessAtt a).Th = σ.Th := by simpa using congrArg FG.ChainState.Th he
     rcases ih h with h | ⟨b, hb, hb'⟩
     · have : v ∈ σ.target ∨ (a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th ∧ a.timeout = false) := by
         clear ih he hh hT
-        unfold FG.ChainState.processAtt at h
+        unfold FG.ChainState.witnessedProcessAtt at h
         dsimp only at h
         repeat' split at h
+        all_goals simp only [FG.ChainState.CountsAt] at *
         all_goals aesop
       exact this.imp_right fun h => ⟨a, List.mem_cons_self, h⟩
     · rw [hh, hT] at hb'
@@ -46,7 +47,7 @@ def JustificationQuorum {ι : Type} {gp : FG.FGParams} {K : QuorumFamily ι gp.n
   ∃ pre B suf s t Q, c = pre ++ B :: suf ∧ E.replay pre = some s ∧ E.step s B = some t ∧
     (E.view s).h = j ∧ (E.view s).Th = T ∧ (E.view t).hj = j ∧
     (K.model (E.index s)).Q Q ∧
-    Q = ((E.block B).atts.foldl FG.ChainState.processAtt
+    Q = ((E.block B).atts.foldl FG.ChainState.witnessedProcessAtt
       { E.view s with s := (E.block B).slot }).target ∧
     ∀ v ∈ Q, ∃ a ∈ gp.chainAtts (c.map E.block),
       a.val = v ∧ a.h = j ∧ a.T = T ∧ a.timeout = false
@@ -57,7 +58,7 @@ theorem justificationQuorum_iff {ι : Type} {gp : FG.FGParams} {K : QuorumFamily
       ∃ pre B suf s t Q, c = pre ++ B :: suf ∧ E.replay pre = some s ∧ E.step s B = some t ∧
         (E.view s).h = j ∧ (E.view s).Th = T ∧ (E.view t).hj = j ∧
         (K.model (E.index s)).Q Q ∧
-        Q = ((E.block B).atts.foldl FG.ChainState.processAtt
+        Q = ((E.block B).atts.foldl FG.ChainState.witnessedProcessAtt
           { E.view s with s := (E.block B).slot }).target ∧
         ∀ v ∈ Q, ∃ a ∈ gp.chainAtts (c.map E.block),
           a.val = v ∧ a.h = j ∧ a.T = T ∧ a.timeout = false := by rfl
@@ -95,7 +96,7 @@ theorem replay_justification_quorum {ι : Type} {gp : FG.FGParams}
   have hsound := (E.step_sound s b s' hB).2.2
   rw [hsound]
   have hT := fun v => @mem_foldl_target _ { σ with s := B.slot } B.atts v
-  obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
+  obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq { σ with s := B.slot } B.atts
   rw [he] at hT ⊢
   dsimp only at hT
   have ht₀ : ∀ v ∈ t, ∃ a ∈ gp.chainAtts ((c ++ [b]).map E.block),
@@ -134,7 +135,7 @@ theorem justification_quorum (gp : FG.FGParams) {c : List (FG.FGBlock gp.n)}
   refine ⟨Q, (QuorumModel.stock_quorum gp Q).mp hQ, ?_⟩
   simpa using hv
 
-/-- Different targets justified at one height have a slashable signer outside the fault
+/-- Different targets justified at one height have a witnessedSlashable signer outside the fault
 set when the actual certificate indices are compatible and both budgets hold. Equal
 heights alone do not supply this compatibility. -/
 theorem justification_quorums_cross {ι : Type} {gp : FG.FGParams}
@@ -150,7 +151,7 @@ theorem justification_quorums_cross {ι : Type} {gp : FG.FGParams}
       c₂ = pre₂ ++ B₂ :: suf₂ → E.replay pre₂ = some s₂ → E.step s₂ B₂ = some t₂ →
       (E.view s₂).h = j → (E.view t₂).hj = j → K.Compat (E.index s₁) (E.index s₂)) :
     ∃ a ∈ gp.chainAtts (c₁.map E.block), ∃ b ∈ gp.chainAtts (c₂.map E.block),
-      a.val ∉ F ∧ FG.slashable a b := by
+      a.val ∉ F ∧ FG.witnessedSlashable a b := by
   obtain ⟨pre₁, B₁, suf₁, s₁, t₁, Q₁, he₁, hr₁, hs₁, hh₁, -, hj₁, hQ₁, _, hv₁⟩ := h₁
   obtain ⟨pre₂, B₂, suf₂, s₂, t₂, Q₂, he₂, hr₂, hs₂, hh₂, -, hj₂, hQ₂, _, hv₂⟩ := h₂
   have hf₁ := hbudget c₁ (by simp) pre₁ B₁ suf₁ s₁ t₁ he₁ hr₁ hs₁ hh₁
@@ -225,7 +226,7 @@ theorem FGStoreExecution.justified_crossing {ι : Type} {K : QuorumFamily ι P.n
       ∀ v ∈ Q₁ ∩ Q₂,
         ∃ a, (∃ Y ∈ st₁.tree, st₁.Anc Y B ∧ a ∈ Y.fgPayload) ∧
           ∃ b, (∃ Y ∈ st₂.tree, st₂.Anc Y B' ∧ b ∈ Y.fgPayload) ∧
-            a.val = v ∧ FG.slashable a b := by
+            a.val = v ∧ FG.witnessedSlashable a b := by
   classical
   have hr₁ := C₁.replay B hB
   have hr₂ := C₂.replay B' hB'
@@ -275,7 +276,7 @@ theorem FGStoreExecution.finalized_crossing {ι : Type} {K : QuorumFamily ι P.n
       ∀ v ∈ Q₁ ∩ Q₂,
         ∃ a, (∃ Y ∈ st₁.tree, st₁.Anc Y X ∧ a ∈ Y.fgPayload) ∧
           ∃ b, (∃ Y ∈ st₂.tree, st₂.Anc Y W ∧ b ∈ Y.fgPayload) ∧
-            a.val = v ∧ FG.slashable a b := by
+            a.val = v ∧ FG.witnessedSlashable a b := by
   have hr₁ := C₁.replay X hX
   have hr₂ := C₂.replay W hW
   have hh₁ := C₁.view_stateAt X.root
@@ -320,7 +321,7 @@ theorem justified_crossing {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable 
     (he : (st₁.σ B.root).hj = (st₂.σ B'.root).hj) (hne : (st₁.σ B.root).J ≠ (st₂.σ B'.root).J) :
     ∃ W : Finset (Fin P.n), 2 * P.fg.q - P.n ≤ W.card ∧ ∀ v ∈ W,
       ∃ a, (∃ Y ∈ st₁.tree, st₁.Anc Y B ∧ a ∈ Y.fgPayload) ∧
-        ∃ b, (∃ Y ∈ st₂.tree, st₂.Anc Y B' ∧ b ∈ Y.fgPayload) ∧ a.val = v ∧ FG.slashable a b := by
+        ∃ b, (∃ Y ∈ st₂.tree, st₂.Anc Y B' ∧ b ∈ Y.fgPayload) ∧ a.val = v ∧ FG.witnessedSlashable a b := by
   obtain ⟨-, -, hg₁, -⟩ := accepted_tree P ACP acp₀ _ hR₁
   obtain ⟨-, -, hg₂, -⟩ := accepted_tree P ACP acp₀ _ hR₂
   obtain ⟨i, j, Q₁, Q₂, hQ₁, hQ₂, hv⟩ :=
@@ -345,7 +346,7 @@ theorem finalized_crossing {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable 
     (hoff : ∀ Y ∈ st₂.tree, st₂.Anc Y W → Y.root ≠ F.root) :
     ∃ S : Finset (Fin P.n), 2 * P.fg.q - P.n ≤ S.card ∧ ∀ v ∈ S,
       ∃ a, (∃ Y ∈ st₁.tree, st₁.Anc Y X ∧ a ∈ Y.fgPayload) ∧
-        ∃ b, (∃ Y ∈ st₂.tree, st₂.Anc Y W ∧ b ∈ Y.fgPayload) ∧ a.val = v ∧ FG.slashable a b := by
+        ∃ b, (∃ Y ∈ st₂.tree, st₂.Anc Y W ∧ b ∈ Y.fgPayload) ∧ a.val = v ∧ FG.witnessedSlashable a b := by
   obtain ⟨-, -, hg₁, -⟩ := accepted_tree P ACP acp₀ _ hR₁
   obtain ⟨-, -, hg₂, -⟩ := accepted_tree P ACP acp₀ _ hR₂
   obtain ⟨i, j, Q₁, Q₂, hQ₁, hQ₂, hv⟩ :=

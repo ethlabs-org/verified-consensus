@@ -259,7 +259,7 @@ private theorem finalized_below_viable {ACP : Type} {acp₀ : ACP} {st : Store P
     (hsub : st.tree ⊆ U) {V : Set (Fin P.n)}
     (hV : Vᶜ.ncard < 2 * P.fg.q - P.n)
     (hsafe : ∀ a b, (∃ Y ∈ st.tree, a ∈ Y.fgPayload) →
-      (∃ Y ∈ st.tree, b ∈ Y.fgPayload) → a.val ∈ V → ¬ FG.slashable a b)
+      (∃ Y ∈ st.tree, b ∈ Y.fgPayload) → a.val ∈ V → ¬ FG.witnessedSlashable a b)
     {Q : NodeBlock P ACP} (hQ : Q ∈ st.tree) (hv : st.IsViable Q) : st.Anc st.F Q := by
   have hj := Healing.Store.hj_lt_hmax_of_reachable hR
   rcases (Store.isViable_iff st Q).mp hv with hh | ⟨hh, hgap | hJ⟩

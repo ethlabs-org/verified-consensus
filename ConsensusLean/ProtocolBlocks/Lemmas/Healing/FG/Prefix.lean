@@ -19,13 +19,15 @@ theorem entry_at_height {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st 
     ∃ Z ∈ st.tree, st.Anc Z C ∧ (st.σ Z.root).h = h ∧ (st.σ Z.root).Th = Z.root :=
   Goldilocks.Store.entry_at_height P ACP hr hC h1 hle
 
-/-- **A chain that left an entry carries an honest attestation naming it** (the contrapositive of
-`Store.entry_kept`, G0.2 (f)): fewer than `q` faulty validators cannot leave a height. -/
+/-- **A chain that left an entry carries an honest attestation naming it, or an honest timeout at
+its height** (the contrapositive of `Store.entry_kept`, G0.2 (f)): fewer than `q` faulty
+validators cannot leave a height. -/
 theorem honest_att_of_left {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
     (hr : st.Reachable acp₀) {H : Set (Fin P.n)} (hq : Hᶜ.ncard < P.fg.q)
     {E C : NodeBlock P ACP} (hET : (st.σ E.root).Th = E.root) (hEC : st.Anc E C)
     (hlt : (st.σ E.root).h < (st.σ C.root).h) :
-    ∃ W ∈ st.tree, ∃ att ∈ W.fgPayload, att.T = E.root ∧ att.val ∈ H := by
+    ∃ W ∈ st.tree, ∃ att ∈ W.fgPayload,
+      (att.T = E.root ∨ (att.timeout = true ∧ att.h = (st.σ E.root).h)) ∧ att.val ∈ H := by
   by_contra hn
   push Not at hn
   have := (Goldilocks.Store.entry_kept P ACP hr hq hn hEC hET).1

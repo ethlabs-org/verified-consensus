@@ -9,7 +9,7 @@ public section
 
 The crossing sets of `FGStore/HeldChains` have at least `2q − n` validators; a signer set `V`
 with `|Vᶜ| < 2q − n` meets them. A premise that two attestations on held blocks with a signer in
-`V` are never slashable then completes G1.1 and G1.2 at the stores. The premise is all that is
+`V` are never witnessedSlashable then completes G1.1 and G1.2 at the stores. The premise is all that is
 read from the run, so readers honest at different cuts, under constant or growing faults, supply
 it from their own signatures.
 
@@ -20,7 +20,7 @@ it from their own signatures.
   `Store.F_anc_of_hmax_le_of_safe`: so `Σ.F` of the first store is below every block of the
   other of state height `≥ h_max` (`h_F ≤ h_j < h ≤ h_max`).
 * `held_atts_safe`: over an FG trace, attestations on blocks held by honest nodes with an honest
-  signer are not slashable (unforgeability, `Store.signed_run`, client safety G0.5). -/
+  signer are not witnessedSlashable (unforgeability, `Store.signed_run`, client safety G0.5). -/
 
 namespace Consensus.Goldilocks
 
@@ -33,9 +33,9 @@ one height with different `J` meet in `2q − n` validators with E2 pairs, one o
 theorem J_eq_of_hj_eq_of_safe {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable acp₀)
     (hR₂ : st₂.Reachable acp₀) {V : Set (Fin P.n)} (hV : Vᶜ.ncard < 2 * P.fg.q - P.n)
     -- Safety: attestations on held blocks of `st₁` and `st₂` with a signer in `V` are not
-    -- slashable.
+    -- witnessedSlashable.
     (hsafe : ∀ a b, (∃ Y ∈ st₁.tree, a ∈ Y.fgPayload) → (∃ Y ∈ st₂.tree, b ∈ Y.fgPayload) →
-      a.val ∈ V → ¬ FG.slashable a b)
+      a.val ∈ V → ¬ FG.witnessedSlashable a b)
     {B B' : NodeBlock P ACP} (hB : B ∈ st₁.tree) (hB' : B' ∈ st₂.tree)
     (he : (st₁.σ B.root).hj = (st₂.σ B'.root).hj) :
     (st₁.σ B.root).J = (st₂.σ B'.root).J := by
@@ -50,9 +50,9 @@ theorem finalized_anc_of_safe {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachab
     (hsub₁ : st₁.tree ⊆ U) (hsub₂ : st₂.tree ⊆ U) {V : Set (Fin P.n)}
     (hV : Vᶜ.ncard < 2 * P.fg.q - P.n)
     -- Safety: attestations on held blocks of `st₁` and `st₂` with a signer in `V` are not
-    -- slashable.
+    -- witnessedSlashable.
     (hsafe : ∀ a b, (∃ Y ∈ st₁.tree, a ∈ Y.fgPayload) → (∃ Y ∈ st₂.tree, b ∈ Y.fgPayload) →
-      a.val ∈ V → ¬ FG.slashable a b)
+      a.val ∈ V → ¬ FG.witnessedSlashable a b)
     {X F W : NodeBlock P ACP} (hX : X ∈ st₁.tree) (hF : F ∈ st₁.tree)
     (hFr : F.root = (st₁.σ X.root).F) (hW : W ∈ st₂.tree)
     (hlt : (st₁.σ X.root).hF < (st₂.σ W.root).h) : st₂.Anc F W := by
@@ -66,9 +66,9 @@ theorem F_anc_of_hmax_le_of_safe {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reac
     (hsub₁ : st₁.tree ⊆ U) (hsub₂ : st₂.tree ⊆ U) {V : Set (Fin P.n)}
     (hV : Vᶜ.ncard < 2 * P.fg.q - P.n)
     -- Safety: attestations on held blocks of `st₁` and `st₂` with a signer in `V` are not
-    -- slashable.
+    -- witnessedSlashable.
     (hsafe : ∀ a b, (∃ Y ∈ st₁.tree, a ∈ Y.fgPayload) → (∃ Y ∈ st₂.tree, b ∈ Y.fgPayload) →
-      a.val ∈ V → ¬ FG.slashable a b)
+      a.val ∈ V → ¬ FG.witnessedSlashable a b)
     {B : NodeBlock P ACP} (hB : B ∈ st₂.tree) (hle : st₁.hmax ≤ (st₂.σ B.root).h) :
     st₂.Anc st₁.F B := by
   exact Consensus.ProtocolBlocks.F_anc_of_hmax_le_of_safe hR₁ hR₂ hU hsub₁ hsub₂ hV hsafe hB hle
@@ -80,13 +80,13 @@ namespace Healing
 variable {P : Params} {ACP : Type} {acp₀ : ACP} {H : Set (Fin P.n)} {U : Set (NodeBlock P ACP)}
   {tr : FGTrace P ACP}
 
-/-- **Honest held attestations are not slashable.** Two attestations on blocks held by honest
+/-- **Honest held attestations are not witnessedSlashable.** Two attestations on blocks held by honest
 stores, with an honest signer, were signed by that signer's client run, which client safety
 (G0.5) keeps free of slashable pairs. -/
 theorem held_atts_safe (hr : FGLocalRun acp₀ H U tr) {y z : Fin P.n} (hy : y ∈ H) (hz : z ∈ H)
     (i j : Nat) (a b : FG.Att P.n) (ha : ∃ Y ∈ (tr.store y i).tree, a ∈ Y.fgPayload)
     (hb : ∃ Y ∈ (tr.store z j).tree, b ∈ Y.fgPayload) (hav : a.val ∈ H) :
-    ¬ FG.slashable a b := by
+    ¬ FG.witnessedSlashable a b := by
   exact Consensus.ProtocolBlocks.held_atts_safe hr hy hz i j a b ha hb hav
 
 end Healing

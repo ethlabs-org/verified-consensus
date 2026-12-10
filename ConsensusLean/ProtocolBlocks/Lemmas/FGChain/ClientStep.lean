@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Spec.FG.Client
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.WitnessedClientStep
 
 /-! # One validator client step
 

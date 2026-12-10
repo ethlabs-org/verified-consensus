@@ -97,7 +97,7 @@ theorem selected_signed_entry_of_geometry
   obtain ⟨⟨B, hB, hBr, hBC, hBh, hBT⟩, _⟩ :=
     G.entry v q (tr.time q) (hrun.time_nonneg q) hqb
       (fun _ hk => hrun.time_mono hk.le) hv C hC
-  obtain ⟨hh, hT⟩ := Healing.Store.createAtt_eq (hrun.cutLaw v q _ hc hv).1
+  obtain ⟨hh, hT⟩ := Healing.Store.witnessedCreateAtt_eq (hrun.cutLaw v q _ hc hv).1
   change att.h = ((tr.state v q).fg.σ ((tr.state v q).fg.σ C.root).Th).h at hh
   change att.T = ((tr.state v q).fg.σ ((tr.state v q).fg.σ C.root).Th).Th at hT
   rw [← hBr] at hh hT
@@ -921,7 +921,7 @@ theorem selected_raw_row_of_equal_parent
   rcases hrow with ⟨j, att, hvj, hs, hji, hah, haT⟩ | hhigh
   · obtain ⟨C, hc⟩ := hs
     refine ⟨att, j, ⟨C, hc⟩, hwf v j att hvj ⟨C, hc⟩,
-      (FG.Record.createAtt_some (hrun.cutLaw v j _ hc hvj).1).1, ?_, ?_, hji⟩
+      (FG.Record.witnessedCreateAtt_some (hrun.cutLaw v j _ hc hvj).1).1, ?_, ?_, hji⟩
     · rw [hah, hBs, heq]
     · rw [haT, hBs]
       exact ((G.height p k t ht htb hle hp B P hBP).2 heq.symm).symm

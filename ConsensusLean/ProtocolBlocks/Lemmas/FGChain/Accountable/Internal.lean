@@ -19,69 +19,13 @@ finalized block is genesis, which is on both chains); the other chain left heigh
 a root that is not the finalized block; quorum intersection gives `2q − n` validators with a
 finality pair `(j, F)` and a height pair `(j, E)`, `E ≠ F`: E1. -/
 
-namespace Consensus.Goldilocks.FG
-
-namespace ChainState
-
-variable {n : Nat}
-
-private theorem processAtt_fields (σ : ChainState n) (a : Att n) :
-    (σ.processAtt a).h = σ.h ∧ (σ.processAtt a).Th = σ.Th ∧
-      (σ.processAtt a).pending = σ.pending := by
-  obtain ⟨f, p, t, he⟩ := foldl_processAtt_eq σ [a]
-  simp only [List.foldl_cons, List.foldl_nil] at he
-  simp [he]
-
-/-- A progress bit after counting is old or set by a counted attestation on the entry. -/
-private theorem mem_foldl_processAtt_prog {σ : ChainState n} {atts : List (Att n)} {v : Fin n}
-    (h : v ∈ (atts.foldl processAtt σ).prog) :
-    v ∈ σ.prog ∨ ∃ a ∈ atts, a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th := by
-  induction atts generalizing σ with
-  | nil => exact Or.inl h
-  | cons a as ih =>
-    obtain ⟨hh, hT, -⟩ := σ.processAtt_fields a
-    rcases ih h with h | ⟨b, hb, hb'⟩
-    · have : v ∈ σ.prog ∨ (a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th) := by
-        clear ih hh hT
-        unfold processAtt at h
-        dsimp only at h
-        repeat' split at h
-        all_goals simp_all
-        all_goals exact h.elim (fun h => Or.inr h.symm) Or.inl
-      exact this.imp_right fun h => ⟨a, List.mem_cons_self, h⟩
-    · rw [hh, hT] at hb'
-      exact Or.inr ⟨b, List.mem_cons_of_mem _ hb, hb'⟩
-
-/-- A finality bit after counting is old or set by a counted attestation whose finality pair
-is pending at that height. -/
-private theorem mem_foldl_processAtt_fin {σ : ChainState n} {atts : List (Att n)} {v : Fin n}
-    {j : Nat} (h : v ∈ (atts.foldl processAtt σ).fin j) :
-    v ∈ σ.fin j ∨ ∃ a ∈ atts, a.val = v ∧ ∃ p ∈ σ.pending, a.fin = some p ∧ p.1 = j := by
-  induction atts generalizing σ with
-  | nil => exact Or.inl h
-  | cons a as ih =>
-    obtain ⟨-, -, hp⟩ := σ.processAtt_fields a
-    rcases ih h with h | ⟨b, hb, hb'⟩
-    · have : v ∈ σ.fin j ∨ (a.val = v ∧ ∃ p ∈ σ.pending, a.fin = some p ∧ p.1 = j) := by
-        clear ih hp
-        unfold processAtt at h
-        dsimp only at h
-        repeat' split at h
-        all_goals simp_all [Function.update_apply]
-        all_goals split_ifs at h <;> aesop
-      exact this.imp_right fun h => ⟨a, List.mem_cons_self, h⟩
-    · rw [hp] at hb'
-      exact Or.inr ⟨b, List.mem_cons_of_mem _ hb, hb'⟩
-
-end ChainState
-
-end Consensus.Goldilocks.FG
 
 namespace Consensus.Goldilocks.FGExecution
 
 open FG
 
-variable {ι : Type} {gp : FGParams} {K : QuorumFamily ι gp.n} (E : FGExecution gp K)
+variable {ι : Type} {gp : FGParams} {K : QuorumFamily ι gp.n} {rule : CountingRule gp.n}
+  (E : FGExecution gp K rule)
 
 /-- A successful evaluated test at an actual accepted pre-step index on this chain.
 The exact signer set belongs to a pending finality, target, or guarded progress test. -/
@@ -89,7 +33,7 @@ def CountedQuorum (c : List E.Block) (i : ι) (Q : Finset (Fin gp.n)) : Prop :=
   ∃ pre B suf s t, c = pre ++ B :: suf ∧ E.replay pre = some s ∧
     E.step s B = some t ∧ E.index s = i ∧
     @QuorumStep.Tested gp.n (K.model i).Q (Classical.decPred _)
-      { (E.block B).atts.foldl ChainState.processAtt
+      { (E.block B).atts.foldl rule.process
         { E.view s with s := (E.block B).slot } with L := (E.block B).root } Q ∧
     (K.model i).Q Q
 
@@ -98,7 +42,7 @@ theorem countedQuorum_iff (c : List E.Block) (i : ι) (Q : Finset (Fin gp.n)) :
       ∃ pre B suf s t, c = pre ++ B :: suf ∧ E.replay pre = some s ∧
         E.step s B = some t ∧ E.index s = i ∧
         @QuorumStep.Tested gp.n (K.model i).Q (Classical.decPred _)
-          { (E.block B).atts.foldl ChainState.processAtt
+          { (E.block B).atts.foldl rule.process
             { E.view s with s := (E.block B).slot } with L := (E.block B).root } Q ∧
         (K.model i).Q Q := by rfl
 
@@ -119,7 +63,7 @@ def CountedAtHeight (c : List E.Block) (i : ι) (j root : Nat)
   ∃ pre B suf s t, c = pre ++ B :: suf ∧ E.replay pre = some s ∧
     E.step s B = some t ∧ E.index s = i ∧
     TestedAtHeight K i
-      { (E.block B).atts.foldl ChainState.processAtt
+      { (E.block B).atts.foldl rule.process
         { E.view s with s := (E.block B).slot } with L := (E.block B).root } j root Q
 
 theorem countedAtHeight_iff (c : List E.Block) (i : ι) (j root : Nat)
@@ -128,7 +72,7 @@ theorem countedAtHeight_iff (c : List E.Block) (i : ι) (j root : Nat)
       letI := Classical.propDecidable
       ∃ pre B suf s t, c = pre ++ B :: suf ∧ E.replay pre = some s ∧
         E.step s B = some t ∧ E.index s = i ∧
-        let σ := { (E.block B).atts.foldl ChainState.processAtt
+        let σ := { (E.block B).atts.foldl rule.process
           { E.view s with s := (E.block B).slot } with L := (E.block B).root }
         ((j, root) ∈ σ.pending ∧ Q = σ.fin j ∧ (K.model i).Q Q ∧
           (QuorumStep.heightEvents (K.model i).Q gp.δt σ).hF = j ∧
@@ -160,7 +104,7 @@ of the chain, and a finalized height `h_F ≥ 1` a quorum of finality pairs `(h_
 private def Witnessed (c : List E.Block) (σ : ChainState gp.n) : Prop :=
   (∀ j, 1 ≤ j → j < σ.h → ∃ R ∈ gp.roots (c.map E.block), ∃ i Q,
     CountedAtHeight E c i j R Q ∧
-    ∀ v ∈ Q, ∃ a ∈ gp.chainAtts (c.map E.block), a.val = v ∧ a.h = j ∧ a.T = R) ∧
+    ∀ v ∈ Q, ∃ a ∈ gp.chainAtts (c.map E.block), a.val = v ∧ rule.Counts j R a) ∧
   (1 ≤ σ.hF → ∃ i Q, CountedAtHeight E c i σ.hF σ.F Q ∧
     ∀ v ∈ Q, ∃ a ∈ gp.chainAtts (c.map E.block), a.val = v ∧ a.fin = some (σ.hF, σ.F))
 
@@ -169,7 +113,7 @@ pending pair has its attestation on the chain, and the entry is a root of the ch
 private structure Evidence (c : List E.Block) (σ : ChainState gp.n) : Prop where
   witnessed : Witnessed E c σ
   Th_mem : σ.Th ∈ gp.roots (c.map E.block)
-  prog : ∀ v ∈ σ.prog, ∃ a ∈ gp.chainAtts (c.map E.block), a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th
+  prog : ∀ v ∈ σ.prog, ∃ a ∈ gp.chainAtts (c.map E.block), a.val = v ∧ rule.Counts σ.h σ.Th a
   fin : ∀ p ∈ σ.pending, ∀ v ∈ σ.fin p.1, ∃ a ∈ gp.chainAtts (c.map E.block),
     a.val = v ∧ a.fin = some p
 
@@ -202,20 +146,20 @@ private theorem evidence_step {c : List E.Block} {s s' : E.State}
     rintro i j root Q ⟨pre, B, suf, s, t, he, hs, ht, hi, htest⟩
     exact ⟨pre, B, suf ++ [b], s, t, by simp [he], hs, ht, hi, htest⟩
   have counted : ∀ Q j root, TestedAtHeight K (E.index s)
-      { B.atts.foldl ChainState.processAtt { σ with s := B.slot } with L := B.root } j root Q →
+      { B.atts.foldl rule.process { σ with s := B.slot } with L := B.root } j root Q →
       CountedAtHeight E (c ++ [b]) (E.index s) j root Q :=
     fun Q j root htest => ⟨c, b, [], s, s', by simp, hc, h, rfl, htest⟩
   obtain ⟨⟨hcross, hfinal⟩, hTh, hprog, hfin⟩ := hE
   rw [(E.step_sound s b s' h).2.2]
-  have hsub := ChainState.foldl_processAtt_target_subset { σ with s := B.slot } B.atts hts
-  have hP := fun v => @ChainState.mem_foldl_processAtt_prog _ { σ with s := B.slot } B.atts v
-  have hF := fun v j => @ChainState.mem_foldl_processAtt_fin _ { σ with s := B.slot } B.atts v j
-  obtain ⟨f, p, t, he⟩ := ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
+  have hsub := rule.foldl_target_subset { σ with s := B.slot } B.atts hts
+  have hP := fun v => @CountingRule.mem_foldl_prog _ rule { σ with s := B.slot } B.atts v
+  have hF := fun v j => @CountingRule.mem_foldl_fin _ rule { σ with s := B.slot } B.atts v j
+  obtain ⟨f, p, t, he⟩ := rule.foldl_eq { σ with s := B.slot } B.atts
   rw [he] at hsub hP hF ⊢
   rw [he] at counted
   dsimp only at hsub hP hF
   have hprog₀ : ∀ v ∈ p, ∃ a ∈ gp.chainAtts ((c ++ [b]).map E.block),
-      a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th := by
+      a.val = v ∧ rule.Counts σ.h σ.Th a := by
     intro v hv
     rcases hP v hv with hv | ⟨a, ha, h'⟩
     · obtain ⟨a, ha, h'⟩ := hprog v hv; exact ⟨a, liftA ha, h'⟩
@@ -236,7 +180,7 @@ private theorem evidence_step {c : List E.Block} {s s' : E.State}
     rcases hcase with ⟨_, he⟩ | ⟨_, _, he⟩ | ⟨_, _, he⟩ <;> rw [he] <;> exact ⟨rfl, rfl⟩
   have hcross₁ : ∀ j, 1 ≤ j → j < σ.h → ∃ R ∈ gp.roots ((c ++ [b]).map E.block), ∃ i Q,
       CountedAtHeight E (c ++ [b]) i j R Q ∧ ∀ v ∈ Q,
-        ∃ a ∈ gp.chainAtts ((c ++ [b]).map E.block), a.val = v ∧ a.h = j ∧ a.T = R := by
+        ∃ a ∈ gp.chainAtts ((c ++ [b]).map E.block), a.val = v ∧ rule.Counts j R a := by
     intro j h1 h2
     obtain ⟨R, hR, i, Q, hQ, hv⟩ := hcross j h1 h2
     exact ⟨R, liftR hR, i, Q, liftQ hQ, fun v h => let ⟨a, ha, h'⟩ := hv v h; ⟨a, liftA ha, h'⟩⟩
@@ -257,7 +201,7 @@ private theorem evidence_step {c : List E.Block} {s s' : E.State}
       votes ⊆ p → ∀ j, 1 ≤ j → j < σ.h + 1 →
       ∃ R ∈ gp.roots ((c ++ [b]).map E.block),
       ∃ i Q, CountedAtHeight E (c ++ [b]) i j R Q ∧
-        ∀ v ∈ Q, ∃ a ∈ gp.chainAtts ((c ++ [b]).map E.block), a.val = v ∧ a.h = j ∧ a.T = R := by
+        ∀ v ∈ Q, ∃ a ∈ gp.chainAtts ((c ++ [b]).map E.block), a.val = v ∧ rule.Counts j R a := by
     intro votes htest hvp j h1 h2
     rcases Nat.lt_succ_iff_lt_or_eq.1 h2 with h2 | rfl
     · exact hcross₁ j h1 h2
@@ -271,7 +215,7 @@ private theorem evidence_step {c : List E.Block} {s s' : E.State}
       ∀ j, 1 ≤ j → j < σ.h + 1 → ∃ R ∈ gp.roots ((c ++ [b]).map E.block),
         ∃ i Q, CountedAtHeight E (c ++ [b]) i j R Q ∧ ∀ v ∈ Q,
           ∃ a ∈ gp.chainAtts ((c ++ [b]).map E.block),
-            a.val = v ∧ a.h = j ∧ a.T = R := by
+            a.val = v ∧ rule.Counts j R a := by
     intro hh
     let τ := { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t }
     have hb := QuorumStep.finalizePrune_bits (K.model (E.index s)).Q τ
@@ -326,7 +270,7 @@ theorem replay_counted_finality {c : List E.Block} {s : E.State}
 theorem replay_counted_crossing {c : List E.Block} {s : E.State}
     (h : E.replay c = some s) (j : Nat) (hpos : 1 ≤ j) (hlt : j < (E.view s).h) :
     ∃ R ∈ gp.roots (c.map E.block), ∃ i Q, CountedAtHeight E c i j R Q ∧
-      ∀ v ∈ Q, ∃ a ∈ gp.chainAtts (c.map E.block), a.val = v ∧ a.h = j ∧ a.T = R :=
+      ∀ v ∈ Q, ∃ a ∈ gp.chainAtts (c.map E.block), a.val = v ∧ rule.Counts j R a :=
   (evidence E h).witnessed.1 j hpos hlt
 
 end Consensus.Goldilocks.FGExecution

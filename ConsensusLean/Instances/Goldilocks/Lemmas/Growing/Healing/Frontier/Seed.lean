@@ -234,7 +234,7 @@ private theorem signed_row_on_healed_chain_at {ini : Fin sp.n → (goldilocksNod
     hrun hnc hyj (htj ▸ hdk) (htj ▸ hkb) (hfinal j (by omega) htj) hto)
   have hsk : src ∈ (tr.state y (j + 1)).fg.tree := by
     rw [hfg]; exact Healing.Growing.toFG_mem_tree_at hrun hyj hto
-  have hT := Compose.createAtt_T (hrun.cutLaw y (j + 1) _ hcall hy).1
+  have hT := Compose.witnessedCreateAtt_T (hrun.cutLaw y (j + 1) _ hcall hy).1
   have h0 := hrun.time_nonneg (j + 1)
   have hle : ∀ q < j + 1, tr.time q ≤ tr.time (j + 1) := fun _ h => hrun.time_mono h.le
   obtain ⟨⟨E, hE, hEr, hEs, -, hET⟩, -⟩ := Goldilocks.Store.entry_state_of_source _ _ _ _

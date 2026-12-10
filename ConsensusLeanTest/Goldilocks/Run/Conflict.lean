@@ -872,9 +872,9 @@ theorem conflictRun_accountable :
       ∃ S : Finset (Fin 6), 2 ≤ S.card ∧
         ∀ v ∈ S, ∃ a ∈ Regimes.ChainAtts conflictRun 4 7 X₁ ∪ Regimes.ChainAtts conflictRun 5 14 X₂,
           ∃ b ∈ Regimes.ChainAtts conflictRun 4 7 X₁ ∪ Regimes.ChainAtts conflictRun 5 14 X₂,
-            a.val = v ∧ slashable a b) ∧
+            a.val = v ∧ witnessedSlashable a b) ∧
     ∀ v ∈ H, ∀ k k' a b, conflictRun.SignAt v k a → conflictRun.SignAt v k' b →
-      ¬ slashable a b := by
+      ¬ witnessedSlashable a b := by
   obtain ⟨h4, h5, -, -, hc⟩ := conflicting_finalized
   refine ⟨?_, fun _ hv _ _ _ _ ha hb =>
     Regimes.Growing.Test.nonFraming_const conflictRun_goldilocksRun hv ha hb⟩

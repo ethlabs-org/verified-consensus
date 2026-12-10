@@ -25,12 +25,12 @@ variable {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
 private theorem step_pairs {n : Nat} (test : Finset (Fin n) → Prop) [DecidablePred test]
     (δt : Nat) {σ σ' : FG.ChainState n} {B : FG.FGBlock n}
     (h : σ' = FG.QuorumStep.heightEvents test δt
-      { B.atts.foldl FG.ChainState.processAtt { σ with s := B.slot } with L := B.root })
+      { B.atts.foldl FG.ChainState.witnessedProcessAtt { σ with s := B.slot } with L := B.root })
     (Q : Nat × Nat → Prop)
     (hp : ∀ p ∈ σ.pending, Q p) (hF : Q (σ.hF, σ.F)) (hE : Q (σ.h, σ.Th)) :
     (∀ p ∈ σ'.pending, Q p) ∧ Q (σ'.hF, σ'.F) := by
   rw [h]
-  obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
+  obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq { σ with s := B.slot } B.atts
   rw [he]
   dsimp only
   obtain ⟨F, hF', σ₁, rfl, hFc, hcase⟩ := FG.QuorumStep.heightEvents_cases test δt
@@ -481,14 +481,14 @@ private theorem actual_current {n : Nat} (test : Finset (Fin n) → Prop)
 private theorem actual_step_bits {n : Nat} (test : Finset (Fin n) → Prop)
     [DecidablePred test] (δt : Nat) {σ σ' : FG.ChainState n} {B : FG.FGBlock n}
     (he : σ' = FG.QuorumStep.heightEvents test δt
-      { B.atts.foldl FG.ChainState.processAtt { σ with s := B.slot } with L := B.root }) :
+      { B.atts.foldl FG.ChainState.witnessedProcessAtt { σ with s := B.slot } with L := B.root }) :
     (σ'.h = σ.h ∧ σ'.Th = σ.Th ∧
       (∀ pr ∈ σ'.pending, pr ∈ σ.pending) ∧
-      σ'.prog = (B.atts.foldl FG.ChainState.processAtt { σ with s := B.slot }).prog ∧
-      σ'.target = (B.atts.foldl FG.ChainState.processAtt { σ with s := B.slot }).target ∧
-      σ'.fin = (B.atts.foldl FG.ChainState.processAtt { σ with s := B.slot }).fin) ∨
+      σ'.prog = (B.atts.foldl FG.ChainState.witnessedProcessAtt { σ with s := B.slot }).prog ∧
+      σ'.target = (B.atts.foldl FG.ChainState.witnessedProcessAtt { σ with s := B.slot }).target ∧
+      σ'.fin = (B.atts.foldl FG.ChainState.witnessedProcessAtt { σ with s := B.slot }).fin) ∨
       σ'.h = σ.h + 1 := by
-  obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
+  obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq { σ with s := B.slot } B.atts
   rw [hf] at he ⊢
   rw [he]
   obtain ⟨F, hF, σ₁, rfl, _, hcase⟩ := FG.QuorumStep.heightEvents_cases test δt _
@@ -528,12 +528,12 @@ theorem FGStoreExecution.rows_at {P : Goldilocks.Params} {ACP : Type} {acp₀ : 
     obtain ⟨bf, bt, brow⟩ := Store.foldl_bits { st.σ Y.root with s := Z.slot } Z.fgPayload
     have hrow : a.h < (st.σ Y.root).h ∨
         (a.h = (st.σ Y.root).h ∧ a.T = (st.σ Y.root).Th ∧
-          a.val ∈ (Z.fgPayload.foldl FG.ChainState.processAtt
+          a.val ∈ (Z.fgPayload.foldl FG.ChainState.witnessedProcessAtt
             { st.σ Y.root with s := Z.slot }).prog ∧
-          (a.timeout = false → a.val ∈ (Z.fgPayload.foldl FG.ChainState.processAtt
+          (a.timeout = false → a.val ∈ (Z.fgPayload.foldl FG.ChainState.witnessedProcessAtt
             { st.σ Y.root with s := Z.slot }).target) ∧
           ∀ pr, a.fin = some pr → pr ∈ (st.σ Y.root).pending →
-            a.val ∈ (Z.fgPayload.foldl FG.ChainState.processAtt
+            a.val ∈ (Z.fgPayload.foldl FG.ChainState.witnessedProcessAtt
               { st.σ Y.root with s := Z.slot }).fin pr.1) := by
       rcases Store.anc_parent hp.1 hp.2.2 hX with rfl | hXY
       · rcases (ht.2.1 a ha).2 with ⟨hh, hT⟩ | ⟨pr, _, _, _, hh⟩
@@ -597,7 +597,7 @@ theorem FGStoreExecution.justify_step {P : Goldilocks.Params} {ACP : Type} {acp�
   have hv := C.view_stateAt
   have hb := C.block_view
   have htarget : (K.model (E.index (C.stateAt Pr.root))).Q
-      (X.fgPayload.foldl FG.ChainState.processAtt { st.σ Pr.root with s := X.slot }).target := by
+      (X.fgPayload.foldl FG.ChainState.witnessedProcessAtt { st.σ Pr.root with s := X.slot }).target := by
     apply (K.model (E.index (C.stateAt Pr.root))).mono (T := _) _ hS
     intro v hmem
     obtain ⟨a, rfl, hah, haT, hto, _, ha⟩ := hrow v hmem
@@ -608,7 +608,7 @@ theorem FGStoreExecution.justify_step {P : Goldilocks.Params} {ACP : Type} {acp�
   have hfin : (st.σ Pr.root).previousHeightJustified →
       ((st.σ Pr.root).hj, (st.σ Pr.root).J) ∈ (st.σ Pr.root).pending →
       (K.model (E.index (C.stateAt Pr.root))).Q
-        ((X.fgPayload.foldl FG.ChainState.processAtt
+        ((X.fgPayload.foldl FG.ChainState.witnessedProcessAtt
           { st.σ Pr.root with s := X.slot }).fin (st.σ Pr.root).hj) := by
     intro hprev hpend
     apply (K.model (E.index (C.stateAt Pr.root))).mono (T := _) _ hS
@@ -637,7 +637,7 @@ theorem FGStoreExecution.cross_step {P : Goldilocks.Params} {ACP : Type} {acp₀
     (hage : (st.σ Pr.root).ThSlot + P.fg.δt ≤ X.slot) :
     (st.σ X.root).h = (st.σ Pr.root).h + 1 ∧ (st.σ X.root).Th = X.root := by
   have hq : (K.model (E.index (C.stateAt Pr.root))).Q
-      (X.fgPayload.foldl FG.ChainState.processAtt { st.σ Pr.root with s := X.slot }).prog := by
+      (X.fgPayload.foldl FG.ChainState.witnessedProcessAtt { st.σ Pr.root with s := X.slot }).prog := by
     apply (K.model (E.index (C.stateAt Pr.root))).mono (T := _) _ hS
     intro v hv
     obtain ⟨a, rfl, hh, hT, ha | ha⟩ := hrow v hv
@@ -679,9 +679,9 @@ private theorem actual_step_current {P : Goldilocks.Params} {ACP : Type} {acp₀
   have he := (E.step_sound _ _ _ ht).2.2
   simp only [C.view_stateAt, C.block_view] at he
   change st.σ Z.root = @FG.QuorumStep.heightEvents P.n _ (Classical.decPred _) P.fg.δt
-    { Z.fgPayload.foldl FG.ChainState.processAtt { st.σ Y.root with s := Z.slot }
+    { Z.fgPayload.foldl FG.ChainState.witnessedProcessAtt { st.σ Y.root with s := Z.slot }
       with L := Z.root } at he
-  obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_processAtt_eq
+  obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq
     { st.σ Y.root with s := Z.slot } Z.fgPayload
   rw [hf] at he
   exact @actual_current P.n _ (Classical.decPred _) P.fg _ _ he
@@ -718,9 +718,9 @@ theorem FGStoreExecution.cross_step_full {P : Goldilocks.Params} {ACP : Type} {a
     have he := (E.step_sound _ _ _ ht).2.2
     simp only [C.view_stateAt, C.block_view] at he
     change st.σ X.root = @FG.QuorumStep.heightEvents P.n _ (Classical.decPred _) P.fg.δt
-      { X.fgPayload.foldl FG.ChainState.processAtt { st.σ Pr.root with s := X.slot }
+      { X.fgPayload.foldl FG.ChainState.witnessedProcessAtt { st.σ Pr.root with s := X.slot }
         with L := X.root } at he
-    obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_processAtt_eq
+    obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq
       { st.σ Pr.root with s := X.slot } X.fgPayload
     rw [hf] at he
     rw [he]

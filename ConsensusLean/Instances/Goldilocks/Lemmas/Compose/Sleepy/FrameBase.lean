@@ -200,7 +200,7 @@ theorem attestation_source {ini} (hrun : GoldilocksRun proposer dg H tr ini)
   rw [(hrun.cutLaw x hx j _ hcj).1] at hsv
   -- the attestation names the entry of the source's state
   have hatt := (hrun.cutLaw x hx (j + 1) _ hcall).1
-  have hT := createAtt_T hatt
+  have hT := witnessedCreateAtt_T hatt
   have hst : src ∈ (tr.state x (j + 1)).fg.tree := by
     rw [hfg]; exact hsv.1.1
   obtain ⟨⟨E, -, hEr, -, -, hET⟩, -⟩ :=

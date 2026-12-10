@@ -20,7 +20,7 @@ private theorem step_fields {s t : E.State} {B : E.Block} (ht : E.step s B = som
       A (E.view t).Th ∧ A (E.view t).F ∧ ∀ p ∈ (E.view t).pending, A p.2 := by
   classical
   rw [(E.step_sound _ _ _ ht).2.2]
-  obtain ⟨f, p, q, he⟩ := FG.ChainState.foldl_processAtt_eq
+  obtain ⟨f, p, q, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq
     { E.view s with s := (E.block B).slot } (E.block B).atts
   rw [he]
   obtain ⟨F, hF, mid, rfl, hc, cases⟩ := FG.QuorumStep.heightEvents_cases

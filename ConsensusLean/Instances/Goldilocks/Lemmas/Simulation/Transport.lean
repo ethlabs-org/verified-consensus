@@ -39,7 +39,7 @@ omit [DecidableEq V] in
 `conflicts_iff` gives E1/E2 on the two canonical attestation objects; their signed poll keys
 are transported by `rho.key`. Its injectivity preserves distinct witnesses in the count.
 
-Paper argument: for each `k ∈ W`, take its witnesses a,b. `slashable a b` includes
+Paper argument: for each `k ∈ W`, take its witnesses a,b. `witnessedSlashable a b` includes
 `a.val = b.val`; with `a.val = k`, both canonical objects have signer `rho.key k`.
 `conflicts_iff` makes their conflict test true, so `rho.Slashable A (rho.key k)` holds.
 Thus the finset image of W under the equivalence `rho.key` is contained in `convicted ... A`.
@@ -49,7 +49,7 @@ Status: proved directly from definitions. -/
 theorem convicted_count {A : Set (Model.protoOf (compiled (goldilocks S)) E).Object}
     (W : Finset (Fin (Fintype.card V)))
     (hw : ∀ k ∈ W, ∃ a b : FG.Att (Fintype.card V),
-      attObj a ∈ A ∧ attObj b ∈ A ∧ a.val = k ∧ FG.slashable a b) :
+      attObj a ∈ A ∧ attObj b ∈ A ∧ a.val = k ∧ FG.witnessedSlashable a b) :
     W.card ≤ (convicted rho.Slashable A).card := by
   classical
   have hsub : W.image rho.key ⊆ convicted rho.Slashable A := by

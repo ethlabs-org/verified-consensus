@@ -334,9 +334,9 @@ section Generic
 variable (gp : FG.FGParams)
 
 theorem stateTransition_eq {σ : FG.ChainState gp.n} {B : FG.FGBlock gp.n} (hs : σ.s < B.slot)
-    (ha : ∀ a ∈ B.atts, a.WellFormed ∧ σ.validAtt a) :
+    (ha : ∀ a ∈ B.atts, a.WellFormed ∧ σ.witnessedValidAtt a) :
     gp.stateTransition σ B =
-      some (gp.heightEvents { B.atts.foldl FG.ChainState.processAtt { σ with s := B.slot } with
+      some (gp.heightEvents { B.atts.foldl FG.ChainState.witnessedProcessAtt { σ with s := B.slot } with
         L := B.root }) := by
   unfold FG.FGParams.stateTransition; exact ite_eq_left ⟨hs, ha⟩
 
@@ -377,20 +377,20 @@ theorem bestFinal_one_ge {σ : FG.ChainState gp.n} {p : Nat × Nat} (h : σ.pend
   rw [ite_eq_left hc]
 
 /-- An attestation for the chain's own entry, its finality pair pending or absent. -/
-theorem processAtt_own {σ : FG.ChainState gp.n} {a : FG.Att gp.n} (hh : a.h = σ.h)
+theorem witnessedProcessAtt_own {σ : FG.ChainState gp.n} {a : FG.Att gp.n} (hh : a.h = σ.h)
     (hT : a.T = σ.Th) (hto : a.timeout = false) (hf : ∀ p ∈ a.fin, p ∈ σ.pending) :
-    σ.processAtt a =
+    σ.witnessedProcessAtt a =
       { σ with prog := insert a.val σ.prog, target := insert a.val σ.target,
                fin := match a.fin with
                  | some p => Function.update σ.fin p.1 (insert a.val (σ.fin p.1))
                  | none => σ.fin } := by
-  unfold FG.ChainState.processAtt
+  unfold FG.ChainState.witnessedProcessAtt
   rcases hfa : a.fin with _ | p
-  · dsimp only; rw [ite_eq_left ⟨hh, hT⟩, hto]; rfl
+  · dsimp only; rw [ite_eq_left (show σ.CountsAt a from ⟨hh, Or.inr hT⟩), hto]; rfl
   · dsimp only
     rw [ite_eq_left (hf p (by rw [hfa]; rfl))]
     dsimp only
-    rw [ite_eq_left ⟨hh, hT⟩, hto]; rfl
+    rw [ite_eq_left (show σ.CountsAt a from ⟨hh, Or.inr hT⟩), hto]; rfl
 
 theorem heightEvents_quiet {σ : FG.ChainState gp.n}
     (hpend : σ.pending = [] ∨ ∃ p, σ.pending = [p] ∧ (σ.fin p.1).card < gp.q ∧ σ.hF < p.1)
@@ -421,9 +421,9 @@ theorem st_own {σ : FG.ChainState gp.n} {B : FG.FGBlock gp.n} {a : FG.Att gp.n}
   rw [stateTransition_eq gp hs (by
     rw [hb]; intro a' ha
     cases ha with
-    | head => exact ⟨hwf, Or.inl ⟨hh, hT⟩⟩
+    | head => exact ⟨hwf, Or.inl ⟨hh, Or.inr hT⟩⟩
     | tail _ h => cases h), hb, List.foldl_cons, List.foldl_nil,
-    processAtt_own gp (σ := { σ with s := B.slot }) hh hT hto hf]
+    witnessedProcessAtt_own gp (σ := { σ with s := B.slot }) hh hT hto hf]
 
 
 theorem st_own_none {σ : FG.ChainState gp.n} {B : FG.FGBlock gp.n} {a : FG.Att gp.n}
@@ -1092,7 +1092,7 @@ theorem mem_blk_fgPayload {m : Nat} {a : FG.Att sp.n} : a ∈ (blk m).fgPayload 
         fun q hq1 h => by unfold car1 at h; omega⟩
 
 theorem row_valid_iff {m q : Nat} (y : Fin sp.n) (hq : 1 ≤ q) :
-    (cs m).validAtt (row y q) ↔ q = hgt m := by
+    (cs m).witnessedValidAtt (row y q) ↔ q = hgt m := by
   constructor
   · rintro (⟨hh, -⟩ | ⟨p, hp, hpp, hlt, hlt'⟩)
     · rw [row_h, cs_h] at hh; exact hh
@@ -1106,7 +1106,7 @@ theorem row_valid_iff {m q : Nat} (y : Fin sp.n) (hq : 1 ≤ q) :
         split_ifs at hpp
         · cases hpp
         · simp only [List.mem_singleton, Prod.mk.injEq] at hpp; omega
-  · rintro rfl; exact Or.inl ⟨by rw [row_h, cs_h], by rw [row_T, cs_Th]⟩
+  · rintro rfl; exact Or.inl ⟨by rw [row_h, cs_h], Or.inr (by rw [row_T, cs_Th])⟩
 
 /-- The other validator. -/
 def other (y : Fin sp.n) : Fin sp.n := if y = w0 then w1 else w0

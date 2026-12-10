@@ -14,7 +14,7 @@ public section
 /-! # Engine signings: client safety
 
 Consequences of the engine signing history (`Provenance`): the actual engine input of a selected
-proposal duty (`EngineProposalAt`) and pairwise non-slashable engine signings by the paper's G0.5
+proposal duty (`EngineProposalAt`) and pairwise non-witnessedSlashable engine signings by the paper's G0.5
 (`engine_signings_nonFraming`). -/
 
 namespace Consensus.Goldilocks.Simulation
@@ -61,7 +61,7 @@ signings in the history before an event after both signings, then apply client s
 theorem engine_signings_nonFraming (hv : rho.ExecutionValid) {v : V}
     (hv' : v ∉ rho.faultyAt 0) {i p j q : Nat} {a b : FG.Att (Fintype.card V)}
     (ha : EngineSignsAt S rho hn v i p a) (hb : EngineSignsAt S rho hn v j q b) :
-    ¬ FG.slashable a b := by
+    ¬ FG.witnessedSlashable a b := by
   obtain ⟨inputs, hi, _, hs⟩ := engine_event_signing_history S rho hn hv hv' (max i j + 1)
   exact FG.client_safety _ _ inputs hi a (hs i p a (by omega) ha)
     b (hs j q b (by omega) hb)

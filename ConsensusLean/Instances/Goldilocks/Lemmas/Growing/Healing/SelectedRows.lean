@@ -121,7 +121,7 @@ theorem selected_finalized_anc_obs (facts : Generic.SelectedQuorumFacts K tr H)
     (hcoh : Coherent (tr.HonestBlocksAt H))
     (hsafe : ∀ Z ∈ (tr.state y m).fg.tree, ∀ a ∈ Z.fgPayload,
       ∀ V ∈ (tr.state x i).fg.tree, ∀ b ∈ V.fgPayload,
-        a.val ∈ H (max u t) → ¬ FG.slashable a b)
+        a.val ∈ H (max u t) → ¬ FG.witnessedSlashable a b)
     {X F W : A.Blk} (hX : X ∈ (tr.state y m).fg.tree)
     (hF : F ∈ (tr.state y m).fg.tree) (hFr : F.root = ((tr.state y m).fg.σ X.root).F)
     (hW : W ∈ (tr.state x i).fg.tree)
@@ -145,7 +145,7 @@ theorem selected_justified_roots_eq_obs (facts : Generic.SelectedQuorumFacts K t
     (hbx : ∀ cfg Q root j, facts.Counted x i cfg Q root j → facts.LiveBudget cfg (max u t))
     (hsafe : ∀ Z ∈ (tr.state y m).fg.tree, ∀ a ∈ Z.fgPayload,
       ∀ V ∈ (tr.state x i).fg.tree, ∀ b ∈ V.fgPayload,
-        a.val ∈ H (max u t) → ¬ FG.slashable a b)
+        a.val ∈ H (max u t) → ¬ FG.witnessedSlashable a b)
     {B B' : A.Blk} (hB : B ∈ (tr.state y m).fg.tree) (hB' : B' ∈ (tr.state x i).fg.tree)
     (he : ((tr.state y m).fg.σ B.root).hj = ((tr.state x i).fg.σ B'.root).hj) :
     ((tr.state y m).fg.σ B.root).J = ((tr.state x i).fg.σ B'.root).J := by
@@ -166,7 +166,7 @@ theorem selected_finalized_below_of_hj_lt_at (facts : Generic.SelectedQuorumFact
     (hcoh : Coherent (tr.HonestBlocksAt H))
     (hsafe : ∀ Z ∈ (tr.state y m).fg.tree, ∀ a ∈ Z.fgPayload,
       ∀ V ∈ (tr.state x i).fg.tree, ∀ b ∈ V.fgPayload,
-        a.val ∈ H (max u t) → ¬ FG.slashable a b)
+        a.val ∈ H (max u t) → ¬ FG.witnessedSlashable a b)
     (hF : (tr.state y m).fg.F ∈ (tr.state y m).fg.tree)
     (hcache : ∃ X ∈ (tr.state y m).fg.tree,
       (tr.state y m).fg.F.root = ((tr.state y m).fg.σ X.root).F ∧
@@ -192,7 +192,7 @@ theorem selected_cache_justified_eq_obs (facts : Generic.SelectedQuorumFacts K t
     (hcoh : Coherent (tr.HonestBlocksAt H))
     (hsafe : ∀ Z ∈ (tr.state y m).fg.tree, ∀ a ∈ Z.fgPayload,
       ∀ V ∈ (tr.state x i).fg.tree, ∀ b ∈ V.fgPayload,
-        a.val ∈ H (max u t) → ¬ FG.slashable a b)
+        a.val ∈ H (max u t) → ¬ FG.witnessedSlashable a b)
     (hJy : (tr.state y m).fg.J ∈ (tr.state y m).fg.tree)
     (hJx : (tr.state x i).fg.J ∈ (tr.state x i).fg.tree)
     (hcy : ∃ B ∈ (tr.state y m).fg.tree,
@@ -227,7 +227,7 @@ theorem selected_held_rows_safe_with
     (ht : 0 ≤ t) (hxtime : ∀ k < i, tr.time k ≤ t) (hx : x ∈ H t) :
     ∀ Z ∈ (tr.state y m).fg.tree, ∀ a ∈ Z.fgPayload,
       ∀ V ∈ (tr.state x i).fg.tree, ∀ b ∈ V.fgPayload,
-        a.val ∈ H (max u t) → ¬ FG.slashable a b := by
+        a.val ∈ H (max u t) → ¬ FG.witnessedSlashable a b := by
   intro Z hZ a ha V hV b hb hav
   exact Generic.held_atts_safe_at_fromWith hrun hinput hu hytime hy ht hxtime hx
     (le_max_left _ _) (le_max_right _ _) a b ⟨Z, hZ, ha⟩ ⟨V, hV, hb⟩ hav

@@ -57,7 +57,7 @@ structure RunMap (rho : Model.Run (compiled F) E) (payload : A.Blk → Set Nat) 
     proposalObject B = .mk (.signed (keyIndex B.proposer) r) (.item (header B)) cs
   attObject : FG.Att P.n → (Model.protoOf (compiled F) E).Object
   att_signer : ∀ a, rho.signerOf (attObject a) = some (validator a.val)
-  att_conflict : ∀ a b, FG.slashable a b →
+  att_conflict : ∀ a b, FG.witnessedSlashable a b →
     (Model.protoOf (compiled F) E).conflicts (attObject a) (attObject b) = true
   tip : O.Id → NodeState A → Time → A.Blk
   chain : NodeState A → A.Blk → List A.Blk

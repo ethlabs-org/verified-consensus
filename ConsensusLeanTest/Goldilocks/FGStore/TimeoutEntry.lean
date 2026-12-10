@@ -20,7 +20,7 @@ permits. So when every row of the justifying quorum comes from a record that per
 quorum row without that pair. Here, with one honest validator (`n = 1`, no faulty rows), the
 record of `w₀` does not permit `(2, Bs)`, because after its target vote for
 `Bs` at height `2` it signs a timeout at height `2` naming the fork entry `Bk`
-(`heightPair` gives a timeout since `target[2] = Bs ≠ Bk`; the `sent` check blocks only the same
+(`witnessedHeightPair` gives a timeout since `target[2] = Bs ≠ Bk`; the `sent` check blocks only the same
 root), so `timeout[2] = {Bk} ⊄ {Bs}`. Then its target row for `Bf` (height `3`, previous height
 justified) carries no finality pair, so `Bc` does not finalize `(2, Bs)` and cannot justify `Bf`
 (`h_F = 1 ≠ 2 = h_j`): it times out into the entry `Bc` (height `4`, `h_j = 2`). The row for

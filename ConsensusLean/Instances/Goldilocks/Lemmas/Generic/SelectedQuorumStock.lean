@@ -23,7 +23,7 @@ def StockCounted (y : Fin P.n) (i : Nat) (_cfg : Unit) (Q : Finset (Fin P.n))
     (∀ b ∈ c, ∃ B ∈ (tr.state y i).fg.tree, B.fgView = b) ∧
     ∃ pre b suf s t, c = pre ++ b :: suf ∧ P.fg.chainState pre = some s ∧
       P.fg.stateTransition s b = some t ∧ P.fg.q ≤ Q.card ∧ s.Th = root ∧ s.h = j ∧
-      t.hj = s.h ∧ Q = (b.atts.foldl FG.ChainState.processAtt { s with s := b.slot }).target
+      t.hj = s.h ∧ Q = (b.atts.foldl FG.ChainState.witnessedProcessAtt { s with s := b.slot }).target
 
 /-- Stock arithmetic and actual cache replay instantiate the selected facts.
 The two budgets are deliberately different in the sleepy regime. -/

@@ -28,7 +28,7 @@ theorem key_le_of_relay {acp₀ : A.Payload} {stx stz : Store P A.Payload}
     (hsubx : stx.tree ⊆ U) (hsubz : stz.tree ⊆ U) {V : Set (Fin P.n)}
     (hV : Vᶜ.ncard < 2 * P.fg.q - P.n)
     (hsafe : ∀ a b, (∃ Y ∈ stz.tree, a ∈ Y.fgPayload) →
-      (∃ Y ∈ stx.tree, b ∈ Y.fgPayload) → a.val ∈ V → ¬ FG.slashable a b)
+      (∃ Y ∈ stx.tree, b ∈ Y.fgPayload) → a.val ∈ V → ¬ FG.witnessedSlashable a b)
     (hancz : ∀ A C, Anc U A C → C ∈ stz.tree → stz.Anc A C)
     (hheld : ∀ B ∈ stx.tree, stz.hmax ≤ (stx.σ B.root).h → B ∈ stz.tree) :
     2 * stx.hmax + (if stx.hmax = stx.hj + 1 then 1 else 0) ≤

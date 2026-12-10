@@ -22,7 +22,7 @@ def NamedQuorum (E : FGExecution gp K) (c : List E.Block) (T : Nat) : Prop :=
   ∃ pre B suf s t Q, c = pre ++ B :: suf ∧ E.replay pre = some s ∧ E.step s B = some t ∧
     (K.model (E.index s)).Q Q ∧
     (E.view s).Th = T ∧ (E.view t).hj = (E.view s).h ∧
-    Q = ((E.block B).atts.foldl FG.ChainState.processAtt
+    Q = ((E.block B).atts.foldl FG.ChainState.witnessedProcessAtt
       { E.view s with s := (E.block B).slot }).target ∧
     ∀ v ∈ Q, ∃ a ∈ gp.chainAtts (c.map E.block), a.val = v ∧ a.T = T
 
@@ -31,7 +31,7 @@ theorem namedQuorum_iff (E : FGExecution gp K) (c : List E.Block) (T : Nat) :
       ∃ pre B suf s t Q, c = pre ++ B :: suf ∧ E.replay pre = some s ∧ E.step s B = some t ∧
         (K.model (E.index s)).Q Q ∧
         (E.view s).Th = T ∧ (E.view t).hj = (E.view s).h ∧
-        Q = ((E.block B).atts.foldl FG.ChainState.processAtt
+        Q = ((E.block B).atts.foldl FG.ChainState.witnessedProcessAtt
           { E.view s with s := (E.block B).slot }).target ∧
         ∀ v ∈ Q, ∃ a ∈ gp.chainAtts (c.map E.block), a.val = v ∧ a.T = T := by rfl
 
@@ -63,16 +63,16 @@ private theorem named_step (E : FGExecution gp K) {c : List E.Block}
       fun v hv' => let ⟨a, ha, h1⟩ := hv v hv'; ⟨a, liftA ha, h1⟩⟩
   have hts := (E.invariant hc).target_subset
   rw [(E.step_sound s b s' h).2.2]
-  have hsub := FG.ChainState.foldl_processAtt_target_subset { σ with s := B.slot } B.atts hts
+  have hsub := FG.ChainState.foldl_witnessedProcessAtt_target_subset { σ with s := B.slot } B.atts hts
   have hP := fun v => @Store.mem_foldl_prog _ { σ with s := B.slot } B.atts v
-  obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
+  obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq { σ with s := B.slot } B.atts
   rw [he] at hsub hP ⊢
   dsimp only at hsub hP ⊢
   have hprog : ∀ v ∈ p, ∃ a ∈ gp.chainAtts ((c ++ [b]).map E.block),
       a.val = v ∧ a.T = σ.Th := by
     intro v hv
-    rcases hP v hv with hv | ⟨a, ha, h1, h2⟩
-    · obtain ⟨a, ha, h'⟩ := hN.prog v hv
+    rcases hP v hv with hv | ⟨a, ha, h1, -, h2, -⟩
+    · obtain ⟨a, ha, h'⟩ := hN.target v hv
       exact ⟨a, liftA ha, h'⟩
     · exact ⟨a, by rw [hatts]; exact List.mem_append_right _ ha, h1, h2⟩
   obtain ⟨F, hF, σ₁, rfl, hFc, hcase⟩ := FG.QuorumStep.heightEvents_cases
@@ -98,7 +98,7 @@ private theorem named_step (E : FGExecution gp K) {c : List E.Block}
       subst hr
       exact hQ
   · exact ⟨by simp [FG.ChainState.advance], hpend, hN.J.imp_right liftQ, hF₁⟩
-  · exact ⟨hprog, hpend, hN.J.imp_right liftQ, hF₁⟩
+  · exact ⟨htgt, hpend, hN.J.imp_right liftQ, hF₁⟩
 
 private theorem named (E : FGExecution gp K) {c : List E.Block} {s : E.State}
     (h : E.replay c = some s) : Named E c (E.view s) := by

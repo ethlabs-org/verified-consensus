@@ -47,28 +47,30 @@ theorem mem_tvs (vs : List (Fin n)) (h T : Nat) (f : Option (Nat × Nat)) (a : A
 /-- Counting target votes for the chain's own entry, without a finality pair. -/
 theorem foldl_tvs_none (vs : List (Fin n)) (σ : ChainState n) (h T : Nat) (hh : σ.h = h)
     (hT : σ.Th = T) :
-    (tvs n vs h T none).foldl ChainState.processAtt σ =
+    (tvs n vs h T none).foldl ChainState.witnessedProcessAtt σ =
       { σ with prog := σ.prog ∪ vs.toFinset, target := σ.target ∪ vs.toFinset } := by
   induction vs generalizing σ with
   | nil => simp [tvs]
   | cons v vs ih =>
     simp only [tvs, List.map_cons, List.foldl_cons] at ih ⊢
-    rw [ih _ (by simp [ChainState.processAtt, hh, hT]) (by simp [ChainState.processAtt, hh, hT])]
-    simp [ChainState.processAtt, hh, hT]
+    rw [ih _ (by simp [ChainState.witnessedProcessAtt, ChainState.CountsAt, hh, hT])
+      (by simp [ChainState.witnessedProcessAtt, ChainState.CountsAt, hh, hT])]
+    simp [ChainState.witnessedProcessAtt, ChainState.CountsAt, hh, hT]
 
 /-- Counting target votes for the chain's own entry, with a pending finality pair `p`. -/
 theorem foldl_tvs_some (vs : List (Fin n)) (σ : ChainState n) (h T : Nat) (p : Nat × Nat)
     (hh : σ.h = h) (hT : σ.Th = T) (hp : p ∈ σ.pending) :
-    (tvs n vs h T (some p)).foldl ChainState.processAtt σ =
+    (tvs n vs h T (some p)).foldl ChainState.witnessedProcessAtt σ =
       { σ with prog := σ.prog ∪ vs.toFinset, target := σ.target ∪ vs.toFinset,
                fin := Function.update σ.fin p.1 (σ.fin p.1 ∪ vs.toFinset) } := by
   induction vs generalizing σ with
   | nil => simp [tvs]
   | cons v vs ih =>
     simp only [tvs, List.map_cons, List.foldl_cons] at ih ⊢
-    rw [ih _ (by simp [ChainState.processAtt, hh, hT, hp])
-      (by simp [ChainState.processAtt, hh, hT, hp]) (by simp [ChainState.processAtt, hh, hT, hp])]
-    simp [ChainState.processAtt, hh, hT, hp]
+    rw [ih _ (by simp [ChainState.witnessedProcessAtt, ChainState.CountsAt, hh, hT, hp])
+      (by simp [ChainState.witnessedProcessAtt, ChainState.CountsAt, hh, hT, hp])
+      (by simp [ChainState.witnessedProcessAtt, ChainState.CountsAt, hh, hT, hp])]
+    simp [ChainState.witnessedProcessAtt, ChainState.CountsAt, hh, hT, hp]
 
 /-- The validators `[a, b)` with `b ≤ n` are `b − a`. -/
 theorem card_filter_Ico (a b : Nat) (hb : b ≤ n) :
@@ -131,7 +133,7 @@ def overlap : Finset (Fin n) :=
 
 /-- The validators with a slashable pair among the attestations of the two chains. -/
 def convicted : Finset (Fin n) :=
-  Finset.univ.filter fun v => ∃ a ∈ bothAtts n, ∃ b ∈ bothAtts n, a.val = v ∧ slashable a b
+  Finset.univ.filter fun v => ∃ a ∈ bothAtts n, ∃ b ∈ bothAtts n, a.val = v ∧ witnessedSlashable a b
 
 /-- A three-block branch on genesis whose blocks carry target votes of at least `q` validators
 finalizes its first block. -/
@@ -142,7 +144,9 @@ theorem branch_F (vs : List (Fin n)) (hvs : (gp n).q ≤ vs.toFinset.card) (r₁
   simp [FGParams.chainState, FGParams.stateTransition, ChainState.init, foldl_tvs_none,
     foldl_tvs_some, mem_tvs, FGParams.heightEvents, FGParams.finalizePrune, FGParams.bestFinal,
     FGParams.justifies, FGParams.timesOut, ChainState.advance,
-    ChainState.previousHeightJustified, ChainState.validAtt, Att.WellFormed, hvs, FGParams.KW]
+    ChainState.previousHeightJustified, ChainState.witnessedValidAtt, ChainState.CountsAt, Att.WellFormed,
+    hvs,
+    FGParams.KW]
 
 theorem mem_bothAtts (a : Att n) : a ∈ bothAtts n ↔
     (∃ v : Fin n, v.val < (gp n).q ∧ (⟨v, 1, 0, false, none⟩ : Att n) = a) ∨
@@ -165,14 +169,14 @@ theorem convicted_eq_overlap : convicted n = overlap n := by
         ⟨x, hx, rfl⟩ <;>
       rcases hb with ⟨y, hy, rfl⟩ | ⟨y, hy, rfl⟩ | ⟨y, hy, rfl⟩ | ⟨y, hy, rfl⟩ | ⟨y, hy, rfl⟩ |
         ⟨y, hy, rfl⟩ <;>
-      simp [slashable, e1, e2] at hab ⊢ <;>
+      simp [witnessedSlashable, e1, e1', e2, e4, Att.content] at hab ⊢ <;>
       omega
   · rintro ⟨h1, h2⟩
     refine ⟨⟨v, 2, 1, false, some (1, 0)⟩, (mem_bothAtts n _).mpr ?_,
       ⟨v, 2, 11, false, some (1, 0)⟩, (mem_bothAtts n _).mpr ?_, rfl, ?_⟩
     · exact Or.inr (Or.inl ⟨v, h2, rfl⟩)
     · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨v, by omega, rfl⟩))))
-    · simp [slashable, e2]
+    · simp [witnessedSlashable, e2]
 
 /-- The overlap has `2q − n` validators. -/
 theorem overlap_card : (overlap n).card = 2 * (gp n).q - n := by
@@ -200,7 +204,7 @@ theorem conflicting_finalizations :
 /-- Every set of validators with a slashable pair among the attestations of the two chains lies
 in the overlap, so it has at most `2q − n` validators. -/
 theorem slashable_card_le (S : Finset (Fin n))
-    (hS : ∀ v ∈ S, ∃ a ∈ bothAtts n, ∃ b ∈ bothAtts n, a.val = v ∧ slashable a b) :
+    (hS : ∀ v ∈ S, ∃ a ∈ bothAtts n, ∃ b ∈ bothAtts n, a.val = v ∧ witnessedSlashable a b) :
     S ⊆ overlap n ∧ S.card ≤ 2 * (gp n).q - n := by
   have hsub : S ⊆ overlap n := by
     rw [← convicted_eq_overlap]
@@ -212,7 +216,7 @@ a set of at least `2q − n` validators, each with a slashable pair among their 
 any such set is the overlap. -/
 theorem accountable_safety_tight :
     ∃ S : Finset (Fin (gp n).n), 2 * (gp n).q - (gp n).n ≤ S.card ∧ S = overlap n ∧
-      ∀ v ∈ S, ∃ a ∈ bothAtts n, ∃ b ∈ bothAtts n, a.val = v ∧ slashable a b := by
+      ∀ v ∈ S, ∃ a ∈ bothAtts n, ∃ b ∈ bothAtts n, a.val = v ∧ witnessedSlashable a b := by
   obtain ⟨σA, σB, hσA, hσB, -, -, h1, h11, -⟩ := conflicting_finalizations n
   obtain ⟨S, hS, hv⟩ := accountable_safety (gp n) (chainA n) (chainB n) σA σB hσA hσB h1 h11
   obtain ⟨hsub, -⟩ := slashable_card_le n S hv
@@ -224,7 +228,7 @@ theorem accountable_safety_tight :
 theorem tightness_four :
     (gp 4).q = 3 ∧ 2 * (gp 4).q - 4 = 2 ∧ overlap 4 = {1, 2} ∧
       ∃ S : Finset (Fin 4), 2 ≤ S.card ∧ S = {1, 2} ∧
-        ∀ v ∈ S, ∃ a ∈ bothAtts 4, ∃ b ∈ bothAtts 4, a.val = v ∧ slashable a b := by
+        ∀ v ∈ S, ∃ a ∈ bothAtts 4, ∃ b ∈ bothAtts 4, a.val = v ∧ witnessedSlashable a b := by
   have h : overlap 4 = {1, 2} := by decide
   obtain ⟨S, hS, rfl, hv⟩ := accountable_safety_tight 4
   exact ⟨by decide, by decide, h, _, hS, h, hv⟩
@@ -233,7 +237,7 @@ theorem tightness_four :
 theorem tightness_seven :
     (gp 7).q = 5 ∧ 2 * (gp 7).q - 7 = 3 ∧ overlap 7 = {2, 3, 4} ∧
       ∃ S : Finset (Fin 7), 3 ≤ S.card ∧ S = {2, 3, 4} ∧
-        ∀ v ∈ S, ∃ a ∈ bothAtts 7, ∃ b ∈ bothAtts 7, a.val = v ∧ slashable a b := by
+        ∀ v ∈ S, ∃ a ∈ bothAtts 7, ∃ b ∈ bothAtts 7, a.val = v ∧ witnessedSlashable a b := by
   have h : overlap 7 = {2, 3, 4} := by decide
   obtain ⟨S, hS, rfl, hv⟩ := accountable_safety_tight 7
   exact ⟨by decide, by decide, h, _, hS, h, hv⟩
@@ -242,7 +246,7 @@ theorem tightness_seven :
 theorem tightness_ten :
     (gp 10).q = 7 ∧ 2 * (gp 10).q - 10 = 4 ∧ overlap 10 = {3, 4, 5, 6} ∧
       ∃ S : Finset (Fin 10), 4 ≤ S.card ∧ S = {3, 4, 5, 6} ∧
-        ∀ v ∈ S, ∃ a ∈ bothAtts 10, ∃ b ∈ bothAtts 10, a.val = v ∧ slashable a b := by
+        ∀ v ∈ S, ∃ a ∈ bothAtts 10, ∃ b ∈ bothAtts 10, a.val = v ∧ witnessedSlashable a b := by
   have h : overlap 10 = {3, 4, 5, 6} := by decide
   obtain ⟨S, hS, rfl, hv⟩ := accountable_safety_tight 10
   exact ⟨by decide, by decide, h, _, hS, h, hv⟩

@@ -124,7 +124,7 @@ theorem provenance_at (facts : HistoricalFacts law labels b proposer dg H tr ini
         exact h.1
       obtain ⟨⟨E, hE, hEr, hED, _, hT⟩, _⟩ := facts.store.entry x i _ ht hib times hx src hsrcT
       have haT : a.T = E.root := by
-        have h := createAtt_T (hr.cutLaw x hx i _ hc).1
+        have h := witnessedCreateAtt_T (hr.cutLaw x hx i _ hc).1
         rw [st x, ← hEr, hT] at h
         exact h.trans hEr.symm
       have hxj := facts.run.antitone (times j hjlt) hx
@@ -205,7 +205,7 @@ theorem signed_source_entry (facts : HistoricalFacts law labels b proposer dg H 
     exact hd.1
   obtain ⟨⟨E, hE, hEr, hED, hh, hT⟩, _⟩ := facts.store.entry x k _ ht hkb times hx D hD
   have haT : a.T = E.root := by
-    have h := createAtt_T (hr.cutLaw x hx k _ hc).1
+    have h := witnessedCreateAtt_T (hr.cutLaw x hx k _ hc).1
     rw [st x, ← hEr, hT] at h
     exact h.trans hEr.symm
   have hxj := facts.run.antitone (times j hjk) hx

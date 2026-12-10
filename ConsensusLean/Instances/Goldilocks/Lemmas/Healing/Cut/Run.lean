@@ -38,7 +38,7 @@ theorem signAt_entry_from (h : LocalRun proposer dg H sg tr ini) (hy : y ∈ H) 
     {att : FG.Att P.n} (hs : tr.SignAt y k att) :
     ∃ E ∈ (tr.state y k).fg.tree, E.root = att.T ∧ ((tr.state y k).fg.σ E.root).h = att.h := by
   obtain ⟨src, hc⟩ := hs
-  exact Store.exists_entry_of_createAtt (Compose.fg_reachable h hy k)
+  exact Store.exists_entry_of_witnessedCreateAtt (Compose.fg_reachable h hy k)
     (h.cutLaw y hy k _ hc).1
 
 /-- One cut of an honest node: its FG state stays, accepts a block, or processes an

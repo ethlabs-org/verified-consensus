@@ -285,17 +285,6 @@ theorem mem_gated {n : Nat} {σ : FG.ChainState n} {B : FG.FGBlock n} {w : Nat} 
   · rintro ⟨a, ha, ht, hh, rfl⟩
     exact ⟨a, ⟨ha, ht, hh⟩, rfl⟩
 
-/-- Under today's chain rules the gate names only the parent state's entry: a block that the
-transition accepts names, in each timeout at its parent state's height, that state's entry. -/
-theorem gated_eq_Th_of_stateTransition {σ σ' : FG.ChainState P.n} {B : FG.FGBlock P.n}
-    (h : P.fg.stateTransition σ B = some σ') {w : Nat} (hw : w ∈ gated σ B) : w = σ.Th := by
-  obtain ⟨a, ha, -, hh, rfl⟩ := mem_gated.1 hw
-  unfold FG.FGParams.stateTransition at h
-  split_ifs at h with hc
-  rcases (hc.2 a ha).2 with ⟨-, hT⟩ | ⟨_, _, _, _, hlt⟩
-  · exact hT
-  · omega
-
 /-- `fg_on_block` accepts when every test passes. -/
 theorem onBlock_isSome_of_guards {st : Store P ACP} {B : NodeBlock P ACP} {pr : Nat}
     {σ' : FG.ChainState P.n} (hparent : B.parent = some pr)

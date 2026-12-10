@@ -65,6 +65,41 @@ theorem foldl_processAtt_target_subset (σ : ChainState n) (atts : List (Att n))
       | exact Finset.insert_subset_insert _ h
       | exact h.trans (Finset.subset_insert _ _)
 
+private theorem witnessedProcessAtt_eq (σ : ChainState n) (a : Att n) :
+    ∃ fin prog target, σ.witnessedProcessAtt a = { σ with fin := fin, prog := prog, target := target } := by
+  unfold witnessedProcessAtt
+  dsimp only
+  repeat' split
+  all_goals exact ⟨_, _, _, rfl⟩
+
+/-- Witnessed counting changes only the finality, progress and target bits. -/
+theorem foldl_witnessedProcessAtt_eq (σ : ChainState n) (atts : List (Att n)) :
+    ∃ fin prog target, atts.foldl witnessedProcessAtt σ =
+      { σ with fin := fin, prog := prog, target := target } := by
+  induction atts generalizing σ with
+  | nil => exact ⟨_, _, _, rfl⟩
+  | cons a as ih =>
+    obtain ⟨f, p, t, he⟩ := σ.witnessedProcessAtt_eq a
+    obtain ⟨f', p', t', he'⟩ := ih (σ.witnessedProcessAtt a)
+    rw [List.foldl_cons, he', he]
+    exact ⟨f', p', t', rfl⟩
+
+/-- Witnessed counting keeps `Q_target ⊆ Q_prog`. -/
+theorem foldl_witnessedProcessAtt_target_subset (σ : ChainState n) (atts : List (Att n))
+    (h : σ.target ⊆ σ.prog) :
+    (atts.foldl witnessedProcessAtt σ).target ⊆ (atts.foldl witnessedProcessAtt σ).prog := by
+  induction atts generalizing σ with
+  | nil => exact h
+  | cons a as ih =>
+    refine ih _ ?_
+    unfold witnessedProcessAtt
+    dsimp only
+    repeat' split
+    all_goals first
+      | exact h
+      | exact Finset.insert_subset_insert _ h
+      | exact h.trans (Finset.subset_insert _ _)
+
 end ChainState
 
 namespace FGParams
@@ -93,9 +128,10 @@ theorem chainState_induction {P : List (FGBlock gp.n) → ChainState gp.n → Pr
 theorem stateTransition_eq_some {σ σ' : ChainState gp.n} {B : FGBlock gp.n} :
     gp.stateTransition σ B = some σ' ↔
       (σ.s < B.slot ∧
-        ∀ a ∈ B.atts, a.WellFormed ∧ σ.validAtt a) ∧
+        ∀ a ∈ B.atts, a.WellFormed ∧ σ.witnessedValidAtt a) ∧
       gp.heightEvents
-        { B.atts.foldl ChainState.processAtt { σ with s := B.slot } with L := B.root } = σ' := by
+        { B.atts.foldl ChainState.witnessedProcessAtt { σ with s := B.slot } with L := B.root } =
+          σ' := by
   unfold stateTransition
   split_ifs with h
   · exact ⟨fun e => ⟨h, Option.some.inj e⟩, fun ⟨_, e⟩ => congrArg some e⟩

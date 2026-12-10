@@ -3,6 +3,7 @@ public import ConsensusLean.ProtocolBlocks.Milestones.Statements.FGSafety
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientStep
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.FinalityPair
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.WitnessedClient
 
 public section
 
@@ -180,18 +181,13 @@ private theorem tracks_run (v : Fin n) : ∀ (ins : List (ChainState n)) (Λ : R
 
 end Record
 
-/-- **G0.10.** -/
-theorem aggregation (gp : FGParams) : Aggregation gp := by
-  intro σe Λ v hb hlock hto htgt
-  have hhp : Λ.heightPair σe.h σe.Th = some (σe.h, σe.Th, false) := by
-    rcases hlock with h | h <;> simp [Record.heightPair, h, hto, htgt]
-  let a : Att gp.n := ⟨v, σe.h, σe.Th, false, Λ.finalityPair σe⟩
-  refine ⟨a, Λ.recordAtt a, by simp [Record.createAtt, hhp, a], ?_⟩
-  simp [a, Att.content, Record.finalityPair, hb]
-
-/-- **G0.5.** -/
-theorem client_safety (gp : FGParams) : ClientSafety gp := by
-  intro v ins hin a ha b hb
+/-- **G0.5 for today's targeted client** (`createAtt`, `slashable`): a client that starts from the
+empty record and keeps it sends no slashable pair, also of one attestation with itself. -/
+theorem targeted_client_safety (gp : FGParams) (v : Fin gp.n) (ins : List (ChainState gp.n))
+    (hin : EntryInputs gp ins) :
+    ∀ a ∈ (Record.run v Record.empty ins).2, ∀ b ∈ (Record.run v Record.empty ins).2,
+      ¬ slashable a b := by
+  intro a ha b hb
   have := Record.tracks_run v ins Record.empty [] Record.tracks_empty (fun σe h => (hin σe h).2)
   rw [List.append_nil] at this
   exact Record.not_slashable_of_tracks this ha hb

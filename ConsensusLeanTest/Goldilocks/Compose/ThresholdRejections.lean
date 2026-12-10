@@ -249,7 +249,7 @@ theorem honestBlockAccepted_needs_genesisRoot :
           ∀ d p, r.2.2 = some (d, p) →
             let B := Node.witnessedMkBlock dg₂ v₀ r.1.fg t x d.head p
             d.head ∈ r.1.fg.tree ∧ r.1.fg.Anc r.1.fg.F d.head ∧ d.head.slot < B.slot ∧
-            (∀ a ∈ B.fgPayload, a.WellFormed ∧ (r.1.fg.σ d.head.root).validAtt a) ∧
+            (∀ a ∈ B.fgPayload, a.WellFormed ∧ (r.1.fg.σ d.head.root).witnessedValidAtt a) ∧
             rootAC.validPayload B ∧ B.RootOk dg₂ ∧
             (Compose.NoCollOn dg₂ (insert B r.1.fg.keptSet) → r.1.fg.blocks B.root = none ∧
               ∃ fg', r.1.fg.onBlock B = some fg')) := by

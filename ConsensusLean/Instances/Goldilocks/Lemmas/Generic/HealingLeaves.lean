@@ -49,7 +49,7 @@ a healing supplier (`ACHealing`) are in `HealingRounds`, which imports this modu
 
 Held attestations: an attestation on a block held at an observation honest at `t`, with a signer
 honest at `t`, was signed before the cut (`held_att_signed_at_from`); two such attestations, with
-a signer honest at a time after both observations, are not slashable (`held_atts_safe_at_from`).
+a signer honest at a time after both observations, are not witnessedSlashable (`held_atts_safe_at_from`).
 
 Leaf 2, lower bound (`HZ_le_hmax_at_from`): after its relay obligation is paid, a receiver honest
 at its cut has at least the snapshot height `HZ`. Relay and catch-up carry a held block of
@@ -180,8 +180,8 @@ private theorem signed_run_record_with {P : Params} {ACP : Type}
       ∀ p ∈ ((tr.state v i).1.σ r).pending, p.1 < ((tr.state v i).1.σ r).h)
     {v : Fin P.n} (hv : v ∈ V) (i : Nat) :
     ∃ inputs : List (FG.ChainState P.n), FG.EntryInputs P.fg inputs ∧
-      (tr.state v i).2 = (FG.Record.run v FG.Record.empty inputs).1 ∧
-      ∀ j < i, ∀ a, tr.SignAt v j a → a ∈ (FG.Record.run v FG.Record.empty inputs).2 := by
+      (tr.state v i).2 = (FG.Record.witnessedRun v FG.Record.empty inputs).1 ∧
+      ∀ j < i, ∀ a, tr.SignAt v j a → a ∈ (FG.Record.witnessedRun v FG.Record.empty inputs).2 := by
   induction i with
   | zero =>
     refine ⟨[], fun _ h => absurd h List.not_mem_nil, ?_, fun _ h => absurd h (Nat.not_lt_zero _)⟩
@@ -191,7 +191,7 @@ private theorem signed_run_record_with {P : Params} {ACP : Type}
   | succ i ih =>
     obtain ⟨inputs, hin, hrec, hsign⟩ := ih
     have sign_of (h₀ : ∀ a src, tr.node i = v → tr.label i ≠ some (.attest src (some a))) :
-        ∀ j < i + 1, ∀ a, tr.SignAt v j a → a ∈ (FG.Record.run v FG.Record.empty inputs).2 :=
+        ∀ j < i + 1, ∀ a, tr.SignAt v j a → a ∈ (FG.Record.witnessedRun v FG.Record.empty inputs).2 :=
       fun j hj a h => (Nat.lt_succ_iff_lt_or_eq.1 hj).elim (hsign j · a h) fun e => by
         obtain ⟨src, hn, h⟩ := h
         subst e
@@ -211,14 +211,14 @@ private theorem signed_run_record_with {P : Params} {ACP : Type}
         obtain ⟨-, hs⟩ := hs
         set σe := (tr.state v i).1.σ ((tr.state v i).1.σ src.root).Th
         rw [show (tr.state v i).1.attest (tr.state v i).2 v src =
-          (tr.state v i).2.createAtt v σe from rfl] at hs
+          (tr.state v i).2.witnessedCreateAtt v σe from rfl] at hs
         refine ⟨inputs ++ [σe], fun σ hσ => ?_, ?_⟩
         · rcases List.mem_append.1 hσ with h | h
           · exact hin σ h
           · rw [List.mem_singleton.1 h]
             exact hinput v hv i _
         rw [Store.run_append, ← hrec]
-        rcases hc : (tr.state v i).2.createAtt v σe with _ | ⟨a, Λ'⟩ <;> rw [hc] at hs
+        rcases hc : (tr.state v i).2.witnessedCreateAtt v σe with _ | ⟨a, Λ'⟩ <;> rw [hc] at hs
         · exact ⟨hs.2.trans hrec, sign_of fun a src' _ h => by simp [hℓ, hs.1] at h⟩
         refine ⟨hs.2, fun j hj b h => (Nat.lt_succ_iff_lt_or_eq.1 hj).elim
           (fun hj => List.mem_append_left _ (hsign j hj b h)) fun e => ?_⟩
@@ -267,7 +267,7 @@ theorem held_atts_safe_at_with {P : Params} {A : NodeAC P}
     (hud : u ≤ d) (htd : t ≤ d)
     (a b : FG.Att P.n) (ha : ∃ Y ∈ (tr.state y m).fg.tree, a ∈ Y.fgPayload)
     (hb : ∃ Y ∈ (tr.state x i).fg.tree, b ∈ Y.fgPayload) (hav : a.val ∈ H d) :
-    ¬ FG.slashable a b := by
+    ¬ FG.witnessedSlashable a b := by
   intro hab
   obtain ⟨k, hk, hka⟩ := held_att_signed_at_with h hu hm hy ha (h.antitone hud hav)
   obtain ⟨l, hl, hlb⟩ := held_att_signed_at_with h ht hi hx hb
@@ -290,7 +290,7 @@ theorem selected_cross_of_progress {P : Params} {A : NodeAC P} {ι : Type}
     (facts : SelectedQuorumFacts K tr H) (E : FGExecution P.fg K)
     {s t : E.State} {B : E.Block} (hstep : E.step s B = some t) {u : Time}
     (hbudget : facts.LiveBudget (E.index s) u)
-    (hrows : ∀ v ∈ H u, v ∈ ((E.block B).atts.foldl FG.ChainState.processAtt
+    (hrows : ∀ v ∈ H u, v ∈ ((E.block B).atts.foldl FG.ChainState.witnessedProcessAtt
       { E.view s with s := (E.block B).slot }).prog)
     (hage : (E.view s).ThSlot + P.fg.δt ≤ (E.block B).slot) :
     (E.view t).h = (E.view s).h + 1 := by
@@ -315,7 +315,7 @@ variable {P : Params} {A : NodeAC P} {ι : Type} {K : QuorumFamily ι P.n}
   (hsafe : ∀ a b : FG.Att P.n,
     (∃ Y ∈ (tr.state y i).fg.tree, a ∈ Y.fgPayload) →
     (∃ Y ∈ (tr.state z k).fg.tree, b ∈ Y.fgPayload) →
-    a.val ∈ H d → ¬ FG.slashable a b)
+    a.val ∈ H d → ¬ FG.witnessedSlashable a b)
 
 include crossing ht hi hy hu hk hz hth huh hb₁ hb₂ hsafe
 
@@ -461,17 +461,17 @@ theorem client_progress_of_lock_at_with {P : Params} {A : NodeAC P}
   cases signed with
   | some a =>
     have hcl := (hrun.cutLaw y k _ hc hy).1
-    change (tr.state y k).record.createAtt y ((tr.state y k).fg.σ
+    change (tr.state y k).record.witnessedCreateAtt y ((tr.state y k).fg.σ
       ((tr.state y k).fg.σ C.root).Th) = some (a, _) at hcl
     rw [hTh] at hcl
-    obtain ⟨-, -, hah, haT, -⟩ := FG.Record.createAtt_some hcl
+    obtain ⟨-, -, hah, haT, -⟩ := FG.Record.witnessedCreateAtt_some hcl
     exact Or.inl ⟨a, rfl, hah.trans hEh, haT.trans hETh⟩
   | none =>
     have hcl := (hrun.cutLaw y k _ hc hy).1
-    change (tr.state y k).record.createAtt y ((tr.state y k).fg.σ
+    change (tr.state y k).record.witnessedCreateAtt y ((tr.state y k).fg.σ
       ((tr.state y k).fg.σ C.root).Th) = none at hcl
     rw [hTh] at hcl
-    rcases FG.Record.createAtt_eq_none.1 hcl with ⟨h1, h2⟩ | hb
+    rcases FG.Record.witnessedCreateAtt_eq_none.1 hcl with ⟨h1, h2⟩ | hb
     · simp only [hEh, hETh] at h1 h2
       rcases hlock with hl | hl
       · exact absurd hl h1
@@ -585,7 +585,7 @@ theorem signed_atts_safe_at_fromWith {P : Params} {A : NodeAC P}
     {v : Fin P.n} {k l : Nat} {d : Time} (hd : 0 ≤ d)
     (hkd : tr.time k ≤ d) (hld : tr.time l ≤ d) (hv : v ∈ H d)
     {a b : FG.Att P.n} (ha : tr.SignAt v k a) (hb : tr.SignAt v l b) :
-    ¬ FG.slashable a b := by
+    ¬ FG.witnessedSlashable a b := by
   have hr := h.upTo hd
   have inputs : ∀ w ∈ H d, ∀ j src a,
       (tr.upTo d).projFG.CallAt w j (.attest src (some a)) →
@@ -635,7 +635,7 @@ theorem held_atts_safe_at_fromWith {P : Params} {A : NodeAC P}
     (ht : 0 ≤ t) (hxtime : ∀ k < i, tr.time k ≤ t) (hx : x ∈ H t) (hud : u ≤ d) (htd : t ≤ d)
     (a b : FG.Att P.n) (ha : ∃ Y ∈ (tr.state y m).fg.tree, a ∈ Y.fgPayload)
     (hb : ∃ Y ∈ (tr.state x i).fg.tree, b ∈ Y.fgPayload) (hav : a.val ∈ H d) :
-    ¬ FG.slashable a b := fun hab => by
+    ¬ FG.witnessedSlashable a b := fun hab => by
   obtain ⟨k, hk, hka⟩ := held_att_signed_at_fromWith h hu hytime hy ha (h.antitone hud hav)
   obtain ⟨l, hl, hlb⟩ := held_att_signed_at_fromWith h ht hxtime hx hb
     (hab.1 ▸ h.antitone htd hav)
@@ -663,7 +663,7 @@ theorem held_att_signed_at_from {P : Params} {A : NodeAC P} {proposer : Nat → 
       (h.antitone (hle k hk) hav)
     exact ⟨k', hk'.trans hk, hs'⟩
 
-/-- **Held attestations at independently honest observations are not slashable**, for any node
+/-- **Held attestations at independently honest observations are not witnessedSlashable**, for any node
 run under growing faults from any starts `ini`. Attestations on blocks held by `y` (observed while
 honest at `u`) and by `x` (observed while honest at `t`), with a signer honest at a time `d` after
 both observations, were signed by that signer's client run on the prefix up to `d`, which client
@@ -677,7 +677,7 @@ theorem held_atts_safe_at_from {P : Params} {A : NodeAC P} {proposer : Nat → F
     (ht : 0 ≤ t) (hxtime : ∀ k < i, tr.time k ≤ t) (hx : x ∈ H t) (hud : u ≤ d) (htd : t ≤ d)
     (a b : FG.Att P.n) (ha : ∃ Y ∈ (tr.state y m).fg.tree, a ∈ Y.fgPayload)
     (hb : ∃ Y ∈ (tr.state x i).fg.tree, b ∈ Y.fgPayload) (hav : a.val ∈ H d) :
-    ¬ FG.slashable a b :=
+    ¬ FG.witnessedSlashable a b :=
   h.held_atts_safe_at hu hytime hy ht hxtime hx hud htd a b ha hb hav
 
 /-! ## Leaf 2, upper bound -/
@@ -845,14 +845,14 @@ theorem reset_of_high_source_at_with {P : Params} {A : NodeAC P}
     have hcl := (hrun.cutLaw y k _ hc hy).1
     apply reset_of_height_advance_at_with hrun hyz ⟨C, hc⟩ ?_
       (hrows y k att hyz ⟨C, hc⟩)
-    rw [(Healing.Store.createAtt_eq hcl).1, he]
+    rw [(Healing.Store.witnessedCreateAtt_eq hcl).1, he]
     exact hh
   | none =>
     have hcl := (hrun.cutLaw y k _ hc hy).1
     exfalso
-    change (tr.state y k).record.createAtt y ((tr.state y k).fg.σ
+    change (tr.state y k).record.witnessedCreateAtt y ((tr.state y k).fg.σ
       ((tr.state y k).fg.σ C.root).Th) = none at hcl
-    have hc' := FG.Record.createAtt_eq_none.1 hcl
+    have hc' := FG.Record.witnessedCreateAtt_eq_none.1 hcl
     rw [he] at hc'
     rcases hc' with hl | hb
     · exact hl.1 hlock
@@ -910,20 +910,23 @@ theorem reset_of_high_source_at_from {P : Params} {A : NodeAC P}
   | some att =>
     have hcl := (hrun.attest_some hc hy).1
     apply reset_of_height_advance_at_from hrun hq hyz ⟨C, hc⟩
-    rw [(Healing.Store.createAtt_eq hcl).1, he]
+    rw [(Healing.Store.witnessedCreateAtt_eq hcl).1, he]
     exact hh
   | none =>
     have hcl := (hrun.attest_none hc hy).1
     exfalso
-    change (tr.state y k).record.createAtt y ((tr.state y k).fg.σ
+    change (tr.state y k).record.witnessedCreateAtt y ((tr.state y k).fg.σ
       ((tr.state y k).fg.σ C.root).Th) = none at hcl
-    have hc' := FG.Record.createAtt_eq_none.1 hcl
+    have hc' := FG.Record.witnessedCreateAtt_eq_none.1 hcl
     rw [he] at hc'
-    rcases hc' with hl | hb
+    rcases hc' with hl | hb | hb
     · exact hl.1 hlock
     · obtain ⟨j, hj, att, hs, hah, -⟩ :=
-        (hrun.client_record_origin (hrun.time_nonneg k) hle hy _ _).1 hb
+        (hrun.client_record_origin (hrun.time_nonneg k) hle hy _ _).1 (Or.inl hb)
       exact hprev ⟨j, hj, att, hs, hah.symm ▸ hh⟩
+    · -- STAGE-B (witnessed timeout): the client also refuses after its one timeout at the height,
+      -- or a timeout after a finality pair there; such a refusal names no row for this entry.
+      sorry
 
 /-! ## Leaf 6 -/
 
@@ -1030,7 +1033,7 @@ theorem sign_from_report_at_from {P : Params} {A : NodeAC P}
   rw [hsi] at hC hCt hreach
   rw [hsk, hsi] at hfg
   obtain ⟨⟨E, hE, hEr, hEC, hEh, hETh⟩, -⟩ := Store.entry_state_of_source _ _ _ _ hreach C hCt
-  obtain ⟨hah, haT⟩ := Healing.Store.createAtt_eq (hrun.cutLaw y (i + 1) _ hc hy).1
+  obtain ⟨hah, haT⟩ := Healing.Store.witnessedCreateAtt_eq (hrun.cutLaw y (i + 1) _ hc hy).1
   rw [hfg, ← hEr] at hah haT
   have hETh' : ((tr.state y i).fg.σ E.root).Th = E.root := by rw [hETh, hEr]
   refine ⟨i, by omega, C, ⟨ℓ, ((Trace.upTo_callAt tr).mp hci).2, hto, hC⟩, ht',
@@ -1422,7 +1425,7 @@ theorem round_cross_at_from
       have hval : att.val = y := by
         obtain ⟨src, hc⟩ := hsig
         have hc' := (hrun.attest_some hc hyk).1
-        exact (FG.Record.createAtt_some hc').1
+        exact (FG.Record.witnessedCreateAtt_some hc').1
       rw [← hσD']
       refine ⟨att, hval, hah.trans hDh.symm, haT.trans hDTh.symm, ?_⟩
       exact hplace att hproc (hah.trans hDh.symm) (haT.trans hDTh.symm)
@@ -1476,9 +1479,9 @@ private theorem signed_fin_justified_at
   have hcl := (hrun.attest_some hc hy).1
   have hr := hrun.reachable_at (hrun.time_nonneg k)
     (fun q hq => hrun.time_mono hq.le) hy
-  change (tr.state y k).record.createAtt y ((tr.state y k).fg.σ
+  change (tr.state y k).record.witnessedCreateAtt y ((tr.state y k).fg.σ
     ((tr.state y k).fg.σ src.root).Th) = some (att, _) at hcl
-  obtain ⟨-, -, -, -, hfp, -⟩ := FG.Record.createAtt_some hcl
+  obtain ⟨-, -, -, -, hfp, -⟩ := FG.Record.witnessedCreateAtt_some hcl
   have hentry : ∃ W ∈ (tr.state y k).fg.tree,
       (tr.state y k).fg.σ ((tr.state y k).fg.σ src.root).Th =
         (tr.state y k).fg.σ W.root := by
@@ -1656,23 +1659,26 @@ private theorem client_progress_of_lock_at
   cases signed with
   | some a =>
     have hcl := (hrun.attest_some hc hyk).1
-    change (tr.state y k).record.createAtt y ((tr.state y k).fg.σ
+    change (tr.state y k).record.witnessedCreateAtt y ((tr.state y k).fg.σ
       ((tr.state y k).fg.σ C.root).Th) = some (a, _) at hcl
     rw [hσe] at hcl
-    obtain ⟨-, -, hah, haT, -⟩ := FG.Record.createAtt_some hcl
+    obtain ⟨-, -, hah, haT, -⟩ := FG.Record.witnessedCreateAtt_some hcl
     exact Or.inl ⟨a, rfl, hah.trans hEh, haT.trans hETh⟩
   | none =>
     have hcl := (hrun.attest_none hc hyk).1
-    change (tr.state y k).record.createAtt y ((tr.state y k).fg.σ
+    change (tr.state y k).record.witnessedCreateAtt y ((tr.state y k).fg.σ
       ((tr.state y k).fg.σ C.root).Th) = none at hcl
     rw [hσe] at hcl
-    rcases FG.Record.createAtt_eq_none.1 hcl with ⟨h1, h2⟩ | hb
+    rcases FG.Record.witnessedCreateAtt_eq_none.1 hcl with ⟨h1, h2⟩ | hb | hb
     · simp only [hEh, hETh] at h1 h2
       rcases hlock with hl | hl
       · exact absurd hl h1
       · exact absurd hl h2
-    rw [hEh, hETh] at hb
-    exact Or.inr ((hrun.client_record_origin ht hle hy _ _).1 hb)
+    · rw [hEh, hETh] at hb
+      exact Or.inr ((hrun.client_record_origin ht hle hy _ _).1 (Or.inl hb))
+    · -- STAGE-B (witnessed timeout): the new refusals (a timeout already recorded at the height,
+      -- or a timeout forbidden by a finality pair there) name no row for this entry.
+      sorry
 
 /-- **Row or high, at an `fg_attest` call**: an attest call at cut `k` on a held source `C`
 above `B`, by a caller honest at it and at `c_z` before any height advance, with `B`'s kind at

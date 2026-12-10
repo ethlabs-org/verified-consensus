@@ -25,18 +25,19 @@ variable {P : Params} {ACP : Type} {acp₀ : ACP} {H : Set (Fin P.n)} {U : Set (
 -/
 theorem mem_foldl_prog_of {n : Nat} {σ : FG.ChainState n} {atts : List (FG.Att n)}
     {v : Fin n} (h : v ∈ σ.prog ∨ ∃ a ∈ atts, a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th) :
-    v ∈ (atts.foldl FG.ChainState.processAtt σ).prog := by
+    v ∈ (atts.foldl FG.ChainState.witnessedProcessAtt σ).prog := by
   induction atts generalizing σ with
   | nil => exact h.resolve_right (by simp)
   | cons a as ih =>
-    obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_processAtt_eq σ [a]
-    have hh : (σ.processAtt a).h = σ.h := by simpa using congrArg FG.ChainState.h he
-    have hT : (σ.processAtt a).Th = σ.Th := by simpa using congrArg FG.ChainState.Th he
-    have key : σ.prog ⊆ (σ.processAtt a).prog ∧
-        (a.h = σ.h ∧ a.T = σ.Th → a.val ∈ (σ.processAtt a).prog) := by
+    obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq σ [a]
+    have hh : (σ.witnessedProcessAtt a).h = σ.h := by simpa using congrArg FG.ChainState.h he
+    have hT : (σ.witnessedProcessAtt a).Th = σ.Th := by simpa using congrArg FG.ChainState.Th he
+    have key : σ.prog ⊆ (σ.witnessedProcessAtt a).prog ∧
+        (a.h = σ.h ∧ a.T = σ.Th → a.val ∈ (σ.witnessedProcessAtt a).prog) := by
       clear * - σ a
-      unfold FG.ChainState.processAtt
-      rcases hf : a.fin with _ | q <;> dsimp only <;> split_ifs <;> simp_all
+      unfold FG.ChainState.witnessedProcessAtt
+      rcases hf : a.fin with _ | q <;> dsimp only <;> split_ifs <;>
+        simp_all [FG.ChainState.CountsAt]
     rw [List.foldl_cons]
     refine ih ?_
     rw [hh, hT]
@@ -57,7 +58,7 @@ theorem step_entry {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n} {B : FG.FGBl
   obtain ⟨-, rfl⟩ := gp.stateTransition_eq_some.1 h
   have hP := fun v (hv : v ∈ σ.prog ∨ ∃ a ∈ B.atts, a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th) =>
     mem_foldl_prog_of (σ := { σ with s := B.slot }) hv
-  obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
+  obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq { σ with s := B.slot } B.atts
   rw [he] at hP ⊢
   dsimp only at hP ⊢
   obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := gp.heightEvents_cases

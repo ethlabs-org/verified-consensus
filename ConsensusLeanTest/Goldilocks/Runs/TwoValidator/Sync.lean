@@ -76,7 +76,7 @@ theorem run_gst (hf : RunFacts) : run.GSTRun Set.univ 36 0 where
     omega
   attestation x _ i a ha _ z _ j _ hj := by
     obtain ⟨y, q, hq, rfl, ht⟩ := hf.admitAtt x i a ha
-    obtain ⟨k, hk, hkt⟩ := hf.processAtt z y q hq
+    obtain ⟨k, hk, hkt⟩ := hf.witnessedProcessAtt z y q hq
     have hhi : run.time k < (rowRecv x y q : Int) + 36 := by
       simp only [hkt, rowRecv]
       split_ifs <;> push_cast <;> dsimp only [Time] at * <;> omega

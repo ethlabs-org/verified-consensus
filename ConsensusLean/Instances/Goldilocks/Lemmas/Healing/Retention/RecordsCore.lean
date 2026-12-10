@@ -24,10 +24,10 @@ variable {P : Params} {A : NodeAC P} {dg : Digest (List (FG.Att P.n)) A.Payload}
   {tr : RunTrace A} {ini : Fin P.n → A.State} {y : Fin P.n}
 
 /-- Creating an attestation records precisely that attestation. -/
-private theorem createAtt_record {n : Nat} {Λ Λ' : FG.Record} {v : Fin n}
-    {σe : FG.ChainState n} {a : FG.Att n} (h : Λ.createAtt v σe = some (a, Λ')) :
+private theorem witnessedCreateAtt_record {n : Nat} {Λ Λ' : FG.Record} {v : Fin n}
+    {σe : FG.ChainState n} {a : FG.Att n} (h : Λ.witnessedCreateAtt v σe = some (a, Λ')) :
     Λ' = Λ.recordAtt a := by
-  exact (FG.Record.createAtt_some h).2.1
+  exact (FG.Record.witnessedCreateAtt_some h).2.1
 
 /-- **A record step under the cut law**: when every call at `(y, i)` obeys the cut law, the
 record at `i + 1` is the record at `i` or records an attestation signed at `i`. -/
@@ -49,7 +49,7 @@ theorem record_step_of_cutLaw {law : OnBlockLaw P A.Payload} (y : Fin P.n) (i : 
       · exact Or.inl (by rw [hsucc]; exact hlaw.2.2.2)
       · exact Or.inl (by rw [hsucc]; exact hlaw.2.2)
       · exact Or.inl (by rw [hsucc, hlaw.2])
-      · exact Or.inr ⟨a', ⟨C, hc⟩, hsucc ▸ createAtt_record hlaw.1⟩
+      · exact Or.inr ⟨a', ⟨C, hc⟩, hsucc ▸ witnessedCreateAtt_record hlaw.1⟩
   · exact Or.inl (by rw [tr.state_succ_of_not fun c hc' => hc ⟨c, hc'⟩])
 
 /-- An honest record changes only by recording an attestation signed at that cut. -/
@@ -137,13 +137,13 @@ theorem signAt_wellFormed_from (hrun : LocalRun proposer dg H sg tr ini) (hy : y
   obtain ⟨src, hc⟩ := hs
   have hcl := (hrun.cutLaw y hy k _ hc).1
   have hr := Compose.fg_reachable hrun hy k
-  change (tr.state y k).record.createAtt y ((tr.state y k).fg.σ
+  change (tr.state y k).record.witnessedCreateAtt y ((tr.state y k).fg.σ
     ((tr.state y k).fg.σ src.root).Th) = some (att, _) at hcl
   rcases hsrc : (tr.state y k).fg.blocks src.root with _ | X
   · have hg : ((tr.state y k).fg.σ src.root).Th = P.genesisRoot := by
       rw [Store.σ_of_blocks_none hr hsrc]; rfl
     rw [hg, Store.σ_genesis hr] at hcl
-    exact Compose.createAtt_wellFormed le_rfl Nat.one_pos (by simp [FG.ChainState.init]) hcl
+    exact Compose.witnessedCreateAtt_wellFormed le_rfl Nat.one_pos (by simp [FG.ChainState.init]) hcl
   · have hXr := Goldilocks.Store.Reachable.blocks_root hr hsrc
     have hX : X ∈ (tr.state y k).fg.tree := by
       change (tr.state y k).fg.blocks X.root = some X
@@ -153,7 +153,7 @@ theorem signAt_wellFormed_from (hrun : LocalRun proposer dg H sg tr ini) (hy : y
     obtain ⟨h1, -, h3, -, -, -, -, h8, -⟩ := FG.chain_invariants P.fg _ _ hcs
     rw [hXr] at hEr
     rw [← hEr] at hcl
-    exact Compose.createAtt_wellFormed h1 h3 (fun p hp => lt_of_le_of_lt (h8 p hp).2 h3) hcl
+    exact Compose.witnessedCreateAtt_wellFormed h1 h3 (fun p hp => lt_of_le_of_lt (h8 p hp).2 h3) hcl
 
 end Consensus.Goldilocks.Healing
 

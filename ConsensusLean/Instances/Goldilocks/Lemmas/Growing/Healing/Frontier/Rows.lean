@@ -318,13 +318,13 @@ private theorem signed_source_lock (hrun : Growing.GoldilocksRun proposer dg H t
   obtain ⟨hsrc, hlock | ⟨j, hkj, heq, _, hng⟩⟩ :=
     Healing.Growing.Outcome.signed_source_lock_after_drain_at hrun hnc hv hcall (hdrain ▸ hk)
   swap
-  · obtain ⟨E, -, hEr, -, hTh, -⟩ := Healing.Store.entry_of_createAtt
+  · obtain ⟨E, -, hEr, -, hTh, -⟩ := Healing.Store.entry_of_witnessedCreateAtt
       (Consensus.Goldilocks.Growing.LocalRun.reachable_at hrun.toLocalRun
         (hrun.time_nonneg k) (fun _ h => hrun.time_mono h.le) hv)
       hsrc (hrun.cutLaw v k _ hcall hv).1
     exact ⟨src, hsrc, hTh.trans hEr, Or.inr ⟨j, hkj, heq, hng⟩⟩
   obtain ⟨c, hck, l, C, hl, hlock, hsrcC⟩ := hlock
-  obtain ⟨E, -, hEr, -, hTh, -⟩ := Healing.Store.entry_of_createAtt
+  obtain ⟨E, -, hEr, -, hTh, -⟩ := Healing.Store.entry_of_witnessedCreateAtt
     (Consensus.Goldilocks.Growing.LocalRun.reachable_at hrun.toLocalRun
       (hrun.time_nonneg k) (fun _ h => hrun.time_mono h.le) hv)
     hsrc (hrun.cutLaw v k _ hcall hv).1
@@ -413,7 +413,7 @@ private theorem high_row_member (hrun : Growing.GoldilocksRun proposer dg H tr i
     · intro v k a D j hav hkd hS hah hD hDT hjk hDF hng
       have hva : a.val = v := by
         obtain ⟨src, hc⟩ := hS
-        exact (FG.Record.createAtt_some (hrun.cutLaw v k _ hc (hrun.antitone hkd hav)).1).1
+        exact (FG.Record.witnessedCreateAtt_some (hrun.cutLaw v k _ hc (hrun.antitone hkd hav)).1).1
       subst v
       have hv := hrun.antitone hkd hav
       have hk0 := hrun.time_nonneg k

@@ -102,11 +102,13 @@ def EntryInputs (inputs : List (ChainState gp.n)) : Prop :=
   ∀ σe ∈ inputs, 1 ≤ σe.h ∧ σe.hj < σe.h ∧ ∀ p ∈ σe.pending, p.1 < σe.h
 
 /-- **G0.5, client safety.** A client that starts from the empty record and keeps it
-sends no slashable pair (E1 weakened, E2), also of one attestation with itself. -/
+sends no slashable pair (`witnessedSlashable`: E1 weakened, E1′, E2, E4), also of one attestation
+with itself, under the witnessed client. -/
 def ClientSafety : Prop :=
   ∀ (v : Fin gp.n) (inputs : List (ChainState gp.n)), EntryInputs gp inputs →
-    ∀ a ∈ (Record.run v Record.empty inputs).2, ∀ b ∈ (Record.run v Record.empty inputs).2,
-      ¬ slashable a b
+    ∀ a ∈ (Record.witnessedRun v Record.empty inputs).2,
+      ∀ b ∈ (Record.witnessedRun v Record.empty inputs).2,
+        ¬ witnessedSlashable a b
 
 /-- **G1.3, accountable safety (chain level).** If two chains finalize conflicting
 blocks (neither finalized block is on the other chain, genesis included), at least
@@ -118,7 +120,7 @@ def AccountableSafety : Prop :=
     σ₁.F ∉ gp.roots c₂ → σ₂.F ∉ gp.roots c₁ →
     ∃ S : Finset (Fin gp.n), 2 * gp.q - gp.n ≤ S.card ∧
       ∀ v ∈ S, ∃ a ∈ gp.chainAtts c₁ ++ gp.chainAtts c₂,
-        ∃ b ∈ gp.chainAtts c₁ ++ gp.chainAtts c₂, a.val = v ∧ slashable a b
+        ∃ b ∈ gp.chainAtts c₁ ++ gp.chainAtts c₂, a.val = v ∧ witnessedSlashable a b
 
 /-- The statements of milestone M₁ at parameters `gp`. -/
 structure FGSafetyAt : Prop where

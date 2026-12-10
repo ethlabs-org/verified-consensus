@@ -173,7 +173,7 @@ private theorem signed_att_wellFormed
   have hreach := Compose.fg_reachable (hr.upTo (hr.time_nonneg i)) hy i
   rw [hst] at hreach
   obtain ⟨h1, h2, h3⟩ := Store.entry_input hreach (((simTrace e rho).state y i).fg.σ C.root).Th
-  exact Compose.createAtt_wellFormed h1 h2 h3 hsign
+  exact Compose.witnessedCreateAtt_wellFormed h1 h2 h3 hsign
 
 /-- A holding is backed by own processing no later than release, or by processing at receipt. -/
 private theorem held_att_processed_before

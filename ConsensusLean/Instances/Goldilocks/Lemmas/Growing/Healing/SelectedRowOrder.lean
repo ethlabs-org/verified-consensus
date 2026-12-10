@@ -52,7 +52,7 @@ theorem selected_sign_unique_at
           cases s with
           | none => rw [hlaw.2]; exact hb
           | some a =>
-            obtain ⟨_, hr, _, _, _, _, _, _, ht⟩ := FG.Record.createAtt_some hlaw.1
+            obtain ⟨_, hr, _, _, _, _, _, _, ht⟩ := FG.Record.witnessedCreateAtt_some hlaw.1
             rw [hr, FG.Record.recordAtt_entry_iff ht.mp]
             exact Or.inl hb
     · rw [tr.state_succ_of_not fun cut hc' => hc ⟨cut, hc'⟩]
@@ -63,7 +63,7 @@ theorem selected_sign_unique_at
   have hcut' := hrun.cutLaw v d _ hd hv
   have hstart : (tr.state v (d' + 1)).record.target att.h = some att.T ∨
       att.T ∈ (tr.state v (d' + 1)).record.timeout att.h := by
-    obtain ⟨_, hr, _, _, _, _, _, _, ht⟩ := FG.Record.createAtt_some hcut.1
+    obtain ⟨_, hr, _, _, _, _, _, _, ht⟩ := FG.Record.witnessedCreateAtt_some hcut.1
     rw [tr.state_succ_of_call hc, hr, FG.Record.recordAtt_entry_iff ht.mp]
     exact Or.inr ⟨rfl, rfl⟩
   have hmem : ∀ c, d' + 1 ≤ c → c ≤ d →
@@ -73,7 +73,7 @@ theorem selected_sign_unique_at
     induction c, hdc using Nat.le_induction with
     | base => exact fun _ => hstart
     | succ c hdc ih => exact fun hcd => retain c (by omega) _ _ (ih (by omega))
-  obtain ⟨_, _, _, _, _, _, ht, hm, _⟩ := FG.Record.createAtt_some hcut'.1
+  obtain ⟨_, _, _, _, _, _, ht, hm, _⟩ := FG.Record.witnessedCreateAtt_some hcut'.1
   exact (hmem d hlt le_rfl).elim ht hm
 
 /-- An honest signature carried by an accepted row strictly precedes acceptance. -/
@@ -86,7 +86,7 @@ theorem selected_sign_before_accept
   by_contra hdi
   have hid : i ≤ d := by omega
   obtain ⟨C, hc⟩ := hs
-  have hav : att.val = v := (FG.Record.createAtt_some (hrun.cutLaw v d _ hc hv).1).1
+  have hav : att.val = v := (FG.Record.witnessedCreateAtt_some (hrun.cutLaw v d _ hc hv).1).1
   have hvi := hrun.antitone (hrun.time_mono hid) hv
   obtain ⟨d₀, hd₀, hs₀⟩ := hrun.att_unforgeable y i att hy
     (Or.inr ⟨W, ⟨true, hA⟩, ha⟩) (hav ▸ hvi)

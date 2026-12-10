@@ -16,7 +16,7 @@ private theorem step_pending_just {gp : FG.FGParams} {σ σ' : FG.ChainState gp.
     {B : FG.FGBlock gp.n} (h : gp.stateTransition σ B = some σ') :
     ∀ p ∈ σ'.pending, p ∈ σ.pending ∨ p = (σ'.hj, σ'.J) := by
   obtain ⟨-, rfl⟩ := gp.stateTransition_eq_some.1 h
-  obtain ⟨f, pr, t, he⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
+  obtain ⟨f, pr, t, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq { σ with s := B.slot } B.atts
   rw [he]
   obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := gp.heightEvents_cases
     { σ with s := B.slot, L := B.root, fin := f, prog := pr, target := t }

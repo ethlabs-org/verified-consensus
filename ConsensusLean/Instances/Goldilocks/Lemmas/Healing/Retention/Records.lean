@@ -87,9 +87,9 @@ theorem signed_fin_pair_entry_of_run {ini} (hrun : GoldilocksRun proposer dg H t
   obtain ⟨src, hc⟩ := hs
   have hcl := (hrun.cutLaw y hy k _ hc).1
   have hr := Compose.fg_reachable hrun.toLocalRun hy k
-  change (tr.state y k).record.createAtt y ((tr.state y k).fg.σ
+  change (tr.state y k).record.witnessedCreateAtt y ((tr.state y k).fg.σ
     ((tr.state y k).fg.σ src.root).Th) = some (att, _) at hcl
-  obtain ⟨-, -, -, hT, hfp, -⟩ := FG.Record.createAtt_some hcl
+  obtain ⟨-, -, -, hT, hfp, -⟩ := FG.Record.witnessedCreateAtt_some hcl
   rw [hfin] at hfp
   rcases hs' : (tr.state y k).fg.blocks src.root with _ | X
   · have hg : ((tr.state y k).fg.σ src.root).Th = sp.genesisRoot := by

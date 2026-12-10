@@ -112,9 +112,9 @@ def CutStepWith (law : OnBlockLaw P A.Payload)
         st' = { st with fg := st'.fg }
   | .fg (.attestation a), st' =>
       st'.fg = st.fg.onAttestation a ∧ st'.ac = st.ac ∧ st'.record = st.record
-  | .fg (.attest C none), st' => st.fg.attest st.record self C = none ∧ st' = st
+  | .fg (.attest C none), st' => law.attest st.fg st.record self C = none ∧ st' = st
   | .fg (.attest C (some a)), st' =>
-      st.fg.attest st.record self C = some (a, st'.record) ∧ st'.fg = st.fg ∧ st'.ac = st.ac
+      law.attest st.fg st.record self C = some (a, st'.record) ∧ st'.fg = st.fg ∧ st'.ac = st.ac
 
 /-- The stock cut law retains the original handler execution. -/
 noncomputable abbrev CutStep := @CutStepWith P A (OnBlockLaw.stock P A.Payload)

@@ -94,7 +94,7 @@ theorem row_provenance {P : Params} {A : NodeAC P} {sg : A.Msg → Fin P.n}
   obtain ⟨⟨E, hE, hEr, hEC, -, hET⟩, -⟩ :=
     Store.entry_state_of_source _ _ _ _ hR src hst
   have hcut := (hr.cutLaw x k _ hc hx).1
-  have hT := Compose.createAtt_T hcut
+  have hT := Compose.witnessedCreateAtt_T hcut
   have hTE : a.T = E.root := by rw [hT, ← hEr, hET, hEr]
   have hsub : (tr.state x k).fg.tree ⊆ tr.HonestBlocksAt H :=
     fun X hX => ⟨x, k, tr.time k, hd, fun m hm => hr.time_mono hm.le, hx, hX⟩
@@ -158,7 +158,7 @@ theorem conditional_viability {P : Params} {A : NodeAC P} {sg : A.Msg → Fin P.
       (hkt.trans htb)
     obtain ⟨src, hc⟩ := hsign
     have hcut := (hr.cutLaw a.val k _ hc (hr.antitone hkt hav)).1
-    have hT := Compose.createAtt_T hcut
+    have hT := Compose.witnessedCreateAtt_T hcut
     have hkstate := Trace.upTo_state tr a.val (fun j hj => (hr.time_mono hj.le).trans hkt)
     have hR := Compose.fg_reachable hlocal hav k
     rw [hkstate] at hR

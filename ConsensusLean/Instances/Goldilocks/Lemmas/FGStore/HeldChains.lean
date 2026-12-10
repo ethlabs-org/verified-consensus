@@ -24,20 +24,21 @@ namespace Consensus.Goldilocks.Store
 /-- A target bit after counting is old or set by a counted non-timeout attestation on the
 entry. -/
 theorem mem_foldl_target {n : Nat} {σ : FG.ChainState n} {atts : List (FG.Att n)}
-    {v : Fin n} (h : v ∈ (atts.foldl FG.ChainState.processAtt σ).target) :
+    {v : Fin n} (h : v ∈ (atts.foldl FG.ChainState.witnessedProcessAtt σ).target) :
     v ∈ σ.target ∨ ∃ a ∈ atts, a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th ∧ a.timeout = false := by
   induction atts generalizing σ with
   | nil => exact Or.inl h
   | cons a as ih =>
-    obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_processAtt_eq σ [a]
-    have hh : (σ.processAtt a).h = σ.h := by simpa using congrArg FG.ChainState.h he
-    have hT : (σ.processAtt a).Th = σ.Th := by simpa using congrArg FG.ChainState.Th he
+    obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq σ [a]
+    have hh : (σ.witnessedProcessAtt a).h = σ.h := by simpa using congrArg FG.ChainState.h he
+    have hT : (σ.witnessedProcessAtt a).Th = σ.Th := by simpa using congrArg FG.ChainState.Th he
     rcases ih h with h | ⟨b, hb, hb'⟩
     · have : v ∈ σ.target ∨ (a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th ∧ a.timeout = false) := by
         clear ih he hh hT
-        unfold FG.ChainState.processAtt at h
+        unfold FG.ChainState.witnessedProcessAtt at h
         dsimp only at h
         repeat' split at h
+        all_goals simp only [FG.ChainState.CountsAt] at *
         all_goals aesop
       exact this.imp_right fun h => ⟨a, List.mem_cons_self, h⟩
     · rw [hh, hT] at hb'
@@ -66,7 +67,7 @@ theorem justification_quorum (gp : FG.FGParams) {c : List (FG.FGBlock gp.n)}
     exact Or.inr (by simpa using h)
   obtain ⟨-, rfl⟩ := gp.stateTransition_eq_some.1 hB
   have hT := fun v => @mem_foldl_target _ { σ with s := B.slot } B.atts v
-  obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
+  obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq { σ with s := B.slot } B.atts
   rw [he] at hT ⊢
   dsimp only at hT
   have ht₀ : ∀ v ∈ t, ∃ a ∈ gp.chainAtts (c ++ [B]),
@@ -119,7 +120,7 @@ theorem justified_crossing {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable 
     (he : (st₁.σ B.root).hj = (st₂.σ B'.root).hj) (hne : (st₁.σ B.root).J ≠ (st₂.σ B'.root).J) :
     ∃ W : Finset (Fin P.n), 2 * P.fg.q - P.n ≤ W.card ∧ ∀ v ∈ W,
       ∃ a, (∃ Y ∈ st₁.tree, st₁.Anc Y B ∧ a ∈ Y.fgPayload) ∧
-        ∃ b, (∃ Y ∈ st₂.tree, st₂.Anc Y B' ∧ b ∈ Y.fgPayload) ∧ a.val = v ∧ FG.slashable a b := by
+        ∃ b, (∃ Y ∈ st₂.tree, st₂.Anc Y B' ∧ b ∈ Y.fgPayload) ∧ a.val = v ∧ FG.witnessedSlashable a b := by
   obtain ⟨c₁, h₁, -, ha₁⟩ := held_chain hR₁ hB
   obtain ⟨c₂, h₂, -, ha₂⟩ := held_chain hR₂ hB'
   have h0 : 1 ≤ (st₁.σ B.root).hj := by
@@ -132,7 +133,8 @@ theorem justified_crossing {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable 
   obtain ⟨a, ha, rfl, hah, haT, hat⟩ := hv₁ v (Finset.mem_inter.1 hv).1
   obtain ⟨b, hb, hvb, hbh, hbT, hbt⟩ := hv₂ a.val (Finset.mem_inter.1 hv).2
   exact ⟨a, ha₁ a ha, b, ha₂ b hb, rfl,
-    ⟨hvb.symm, Or.inr (Or.inr ⟨by rw [hah, hbh, he], hat, hbt, by rw [haT, hbT]; exact hne⟩)⟩⟩
+    ⟨hvb.symm, Or.inr (Or.inr (Or.inr (Or.inr (Or.inl
+      ⟨by rw [hah, hbh, he], hat, hbt, by rw [haT, hbT]; exact hne⟩))))⟩⟩
 
 /-- **A finalization off a higher chain crosses it** (G1.2 at chain level). A block `F`
 finalized by the state of a held `X` of one reachable store, whose root is not the root of any
@@ -146,7 +148,7 @@ theorem finalized_crossing {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable 
     (hoff : ∀ Y ∈ st₂.tree, st₂.Anc Y W → Y.root ≠ F.root) :
     ∃ S : Finset (Fin P.n), 2 * P.fg.q - P.n ≤ S.card ∧ ∀ v ∈ S,
       ∃ a, (∃ Y ∈ st₁.tree, st₁.Anc Y X ∧ a ∈ Y.fgPayload) ∧
-        ∃ b, (∃ Y ∈ st₂.tree, st₂.Anc Y W ∧ b ∈ Y.fgPayload) ∧ a.val = v ∧ FG.slashable a b := by
+        ∃ b, (∃ Y ∈ st₂.tree, st₂.Anc Y W ∧ b ∈ Y.fgPayload) ∧ a.val = v ∧ FG.witnessedSlashable a b := by
   obtain ⟨c₁, hσ₁, -, ha₁⟩ := held_chain hR₁ hX
   obtain ⟨c₂, hσ₂, hc₂, ha₂⟩ := held_chain hR₂ hW
   have hnot : (st₁.σ X.root).F ∉ P.fg.roots (c₂.map Block.fgView) := by

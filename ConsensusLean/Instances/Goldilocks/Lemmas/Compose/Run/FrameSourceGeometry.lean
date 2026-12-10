@@ -73,7 +73,8 @@ variable {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
 private theorem prog_rows (hR : st.Reachable acp₀)
     {W : NodeBlock P ACP} (hW : W ∈ st.tree) :
     ∀ v ∈ (st.σ W.root).prog, ∃ X ∈ st.tree,
-      st.Anc X W ∧ ∃ a ∈ X.fgPayload, a.val = v ∧ a.T = (st.σ W.root).Th := by
+      st.Anc X W ∧ ∃ a ∈ X.fgPayload, a.val = v ∧ a.h = (st.σ W.root).h ∧
+        (a.timeout = true ∨ a.T = (st.σ W.root).Th) := by
   have hg := (Store.accepted_tree P ACP acp₀ _ hR).2.2.2 W hW
   clear hW
   induction hg with
@@ -88,13 +89,14 @@ private theorem prog_rows (hR : st.Reachable acp₀)
     obtain ⟨-, -, -, ht⟩ := hR.step_σ h2 hp
     obtain ⟨-, p, hpv, hcase⟩ := Store.step_prog ht
       (FG.chain_invariants P.fg _ _ hc).2.2.2.2.2.2.2.2.2
-    rcases hcase with ⟨-, hT, hpe⟩ | ⟨-, he⟩
+    rcases hcase with ⟨hhe, hT, hpe⟩ | ⟨-, he⟩
     · intro v hv
       rw [hpe] at hv
+      rw [hhe, hT]
       rcases hpv v hv with hv | ⟨a, ha, hav, haT⟩
       · obtain ⟨X, hX, hXW, a, ha, hav, haT⟩ := ih v hv
-        exact ⟨X, hX, hXW.tail ⟨h1, h2, hp⟩, a, ha, hav, haT.trans hT.symm⟩
-      · exact ⟨W, h2, .refl, a, ha, hav, haT.trans hT.symm⟩
+        exact ⟨X, hX, hXW.tail ⟨h1, h2, hp⟩, a, ha, hav, haT⟩
+      · exact ⟨W, h2, .refl, a, ha, hav, haT⟩
     · intro v hv
       rw [he] at hv
       exact absurd hv (Finset.notMem_empty v)
@@ -104,7 +106,8 @@ private theorem crossing_quorum (hR : st.Reachable acp₀)
     ∀ j, 1 ≤ j → j < (st.σ W.root).h →
       ∃ E ∈ st.tree, st.Anc E W ∧ (st.σ E.root).h = j ∧ (st.σ E.root).Th = E.root ∧
         ∃ Q : Finset (Fin P.n), P.fg.q ≤ Q.card ∧ ∀ v ∈ Q, ∃ X ∈ st.tree,
-          st.Anc X W ∧ ∃ a ∈ X.fgPayload, a.val = v ∧ a.T = E.root := by
+          st.Anc X W ∧ ∃ a ∈ X.fgPayload, a.val = v ∧ a.h = j ∧
+            (a.timeout = true ∨ a.T = E.root) := by
   have hg := (Store.accepted_tree P ACP acp₀ _ hR).2.2.2 W hW
   clear hW
   induction hg with
@@ -138,17 +141,18 @@ private theorem crossing_quorum (hR : st.Reachable acp₀)
       obtain ⟨⟨E, hE, hEr, hEW', hEh, hET⟩, -⟩ :=
         Store.entry_state_of_source P ACP acp₀ _ hR W' h1
       refine ⟨E, hE, lift E hEW', hEh.trans hjeq.symm, hET.trans hEr.symm, p, hq, fun v hv => ?_⟩
-      rcases hpv v hv with hv | ⟨a, ha, hav, haT⟩
-      · obtain ⟨X, hX, hXW, a, ha, hav, haT⟩ := prog_rows hR h1 v hv
-        exact ⟨X, hX, lift X hXW, a, ha, hav, haT.trans hEr.symm⟩
-      · exact ⟨W, h2, .refl, a, ha, hav, haT.trans hEr.symm⟩
+      have hEr' : (st.σ W'.root).Th = E.root := hEr.symm
+      rcases hpv v hv with hv | ⟨a, ha, hav, hah, haT⟩
+      · obtain ⟨X, hX, hXW, a, ha, hav, hah, haT⟩ := prog_rows hR h1 v hv
+        exact ⟨X, hX, lift X hXW, a, ha, hav, hah.trans hjeq.symm, hEr' ▸ haT⟩
+      · exact ⟨W, h2, .refl, a, ha, hav, hah.trans hjeq.symm, hEr' ▸ haT⟩
 
 /-- An accepted block retains the justification or justifies its parent's entry. -/
 theorem step_J {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n} {B : FG.FGBlock gp.n}
     (h : gp.stateTransition σ B = some σ') :
     (σ'.J = σ.J ∧ σ'.hj = σ.hj) ∨ (σ'.J = σ.Th ∧ σ'.hj = σ.h) := by
   obtain ⟨-, rfl⟩ := gp.stateTransition_eq_some.1 h
-  obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
+  obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq { σ with s := B.slot } B.atts
   rw [he]
   obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := gp.heightEvents_cases
     { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t }
@@ -205,7 +209,11 @@ theorem frame_crossing_source_of {ini} (hr : Node.LocalRun proposer dg H sg tr i
   obtain ⟨E, hE, hEW, hEh, hET, Q, hQ, hv⟩ :=
     crossing_quorum (fg_reachable hr hy i) hW j hj1 hj2
   obtain ⟨v, hvQ, hvH⟩ := honest_mem hbound hQ
-  obtain ⟨X, hX, -, a, ha, rfl, haT⟩ := hv v hvQ
+  obtain ⟨X, hX, -, a, ha, rfl, -, haT | haT⟩ := hv v hvQ
+  · -- STAGE-B (witnessed timeout): the honest member of the crossing quorum may be a timeout
+    -- naming another block, so its row sources that block, not the entry `E`. Open: the frame
+    -- geometry under the witnessed rule.
+    sorry
   obtain ⟨D, hD, hDs⟩ :=
     rowsAbove_iff.1 hsrc X hX a ha hvH ⟨E, hE, haT.symm⟩ (by rw [haT, hEh]; exact hj0)
   exact ⟨E, hE, hEW, hEh, hET, D, hD, haT ▸ hDs⟩

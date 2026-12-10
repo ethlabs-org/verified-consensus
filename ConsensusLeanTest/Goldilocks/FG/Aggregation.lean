@@ -15,12 +15,12 @@ run from the empty record on entry states of accepted chains (`EntryInputs`), me
 
 * (a) `permitting_premises`: validator `0` attested on the entry states of chain A's prefixes of one
   and two blocks (its own attestations in blocks `2` and `3`); its record permits `(3, 2)`. The
-  client computes the target `(4, 3, target; (3, 2))` (`permitting_createAtt`), which is what
+  client computes the target `(4, 3, target; (3, 2))` (`permitting_witnessedCreateAtt`), which is what
   `aggregation` gives (`permitting_aggregation`).
 * (a) `nonpermitting_premises`: validator `3` attested on the entry state of chain A's first prefix
   and on the entry state of a fork whose block `22` entered height `3`, so its target at height `3`
   names `22`; its record does not permit `(3, 2)`. The client computes the target
-  `(4, 3, target; none)`, not a timeout (`nonpermitting_createAtt`), which is what `aggregation`
+  `(4, 3, target; none)`, not a timeout (`nonpermitting_witnessedCreateAtt`), which is what `aggregation`
   gives (`nonpermitting_aggregation`). -/
 
 namespace Consensus.Goldilocks.AggregationWitness
@@ -78,14 +78,14 @@ theorem inputs_eq :
 def insP : List (ChainState gp4.n) := [σ₁, σ₂]
 
 /-- Validator `0`'s record after attesting on `insP`. -/
-def Λp : Record := (Record.run 0 Record.empty insP).1
+def Λp : Record := (Record.witnessedRun 0 Record.empty insP).1
 
 /-- The honest run: the inputs are entry states, the attestations sent are validator `0`'s
 attestations of chain A's blocks `2` and `3`, and the record holds targets `1, 2` at heights
 `2, 3` and locks `0, 1` at heights `1, 2`, no timeout. -/
 theorem insP_run :
     EntryInputs gp4 insP ∧
-      (Record.run 0 Record.empty insP).2 = [tv 0 2 1 (some (1, 0)), tv 0 3 2 (some (2, 1))] ∧
+      (Record.witnessedRun 0 Record.empty insP).2 = [tv 0 2 1 (some (1, 0)), tv 0 3 2 (some (2, 1))] ∧
       Λp.target 2 = some 1 ∧ Λp.target 3 = some 2 ∧ Λp.lock 1 = some 0 ∧ Λp.lock 2 = some 1 ∧
       Λp.lock 3 = none ∧ Λp.timeout 2 = ∅ ∧ Λp.timeout 3 = ∅ := by
   unfold EntryInputs
@@ -101,15 +101,15 @@ theorem permitting_premises :
 
 /-- The client's attestation at `σe`, computed: the target `(4, 3)` with the finality pair
 `(h_j, J) = (3, 2)`. -/
-theorem permitting_createAtt :
-    (Λp.createAtt 0 σe).map Prod.fst = some ⟨0, 4, 3, false, some (3, 2)⟩ ∧
-      (Λp.createAtt 0 σe).map (fun r => r.1.content) =
+theorem permitting_witnessedCreateAtt :
+    (Λp.witnessedCreateAtt 0 σe).map Prod.fst = some ⟨0, 4, 3, false, some (3, 2)⟩ ∧
+      (Λp.witnessedCreateAtt 0 σe).map (fun r => r.1.content) =
         some (σe.h, σe.Th, false, some (σe.hj, σe.J)) := by
   decide +kernel
 
 /-- `aggregation` at `σe` and `Λp`, its `if` reduced: the content `(4, 3, target; (3, 2))`. -/
 theorem permitting_aggregation :
-    ∃ a Λ', Λp.createAtt 0 σe = some (a, Λ') ∧ a.content = (4, 3, false, some (3, 2)) := by
+    ∃ a Λ', Λp.witnessedCreateAtt 0 σe = some (a, Λ') ∧ a.content = (4, 3, false, some (3, 2)) := by
   obtain ⟨hb, hl, hto, htg, hp⟩ := permitting_premises
   obtain ⟨a, Λ', hc, ha⟩ := aggregation gp4 σe Λp 0 hb hl hto htg
   rw [ite_eq_left hp] at ha
@@ -122,13 +122,13 @@ theorem permitting_aggregation :
 def insN : List (ChainState gp4.n) := [σ₁, σ₂']
 
 /-- Validator `3`'s record after attesting on `insN`. -/
-def Λn : Record := (Record.run 3 Record.empty insN).1
+def Λn : Record := (Record.witnessedRun 3 Record.empty insN).1
 
 /-- The honest run: the inputs are entry states, and the record holds targets `1, 22` at
 heights `2, 3` and locks `0, 1` at heights `1, 2`, no timeout. -/
 theorem insN_run :
     EntryInputs gp4 insN ∧
-      (Record.run 3 Record.empty insN).2 = [tv 3 2 1 (some (1, 0)), tv 3 3 22 (some (2, 1))] ∧
+      (Record.witnessedRun 3 Record.empty insN).2 = [tv 3 2 1 (some (1, 0)), tv 3 3 22 (some (2, 1))] ∧
       Λn.target 2 = some 1 ∧ Λn.target 3 = some 22 ∧ Λn.lock 1 = some 0 ∧ Λn.lock 2 = some 1 ∧
       Λn.lock 3 = none ∧ Λn.timeout 2 = ∅ ∧ Λn.timeout 3 = ∅ := by
   unfold EntryInputs
@@ -144,14 +144,14 @@ theorem nonpermitting_premises :
 
 /-- The client's attestation at `σe`, computed: the target `(4, 3)` (not a timeout) with no
 finality pair. -/
-theorem nonpermitting_createAtt :
-    (Λn.createAtt 3 σe).map Prod.fst = some ⟨3, 4, 3, false, none⟩ ∧
-      (Λn.createAtt 3 σe).map (fun r => r.1.content) = some (σe.h, σe.Th, false, none) := by
+theorem nonpermitting_witnessedCreateAtt :
+    (Λn.witnessedCreateAtt 3 σe).map Prod.fst = some ⟨3, 4, 3, false, none⟩ ∧
+      (Λn.witnessedCreateAtt 3 σe).map (fun r => r.1.content) = some (σe.h, σe.Th, false, none) := by
   decide +kernel
 
 /-- `aggregation` at `σe` and `Λn`, its `if` reduced: the content `(4, 3, target; none)`. -/
 theorem nonpermitting_aggregation :
-    ∃ a Λ', Λn.createAtt 3 σe = some (a, Λ') ∧ a.content = (4, 3, false, none) := by
+    ∃ a Λ', Λn.witnessedCreateAtt 3 σe = some (a, Λ') ∧ a.content = (4, 3, false, none) := by
   obtain ⟨hb, hl, hto, htg, hp⟩ := nonpermitting_premises
   obtain ⟨a, Λ', hc, ha⟩ := aggregation gp4 σe Λn 3 hb hl hto htg
   rw [ite_eq_right hp] at ha

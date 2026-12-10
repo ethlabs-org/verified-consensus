@@ -14,7 +14,7 @@ namespace Consensus.ProtocolBlocks
 
 open Consensus.Goldilocks
 open Goldilocks.Healing (stateTransition_bits h_le_of_store_anc)
-open Goldilocks.Healing.Store (createAtt_eq)
+open Goldilocks.Healing.Store (witnessedCreateAtt_eq)
 
 section
 
@@ -144,13 +144,13 @@ theorem step_σ (hr : st.Reachable acp₀) {W : NodeBlock P ACP} (hW : W ∈ st.
 
 /-- A report from a held source preserves its entry ancestor, self-entry and
 source-height witnesses, not only the height pair that is signed. -/
-theorem entry_of_createAtt (hr : st.Reachable acp₀) {Λ Λ' : FG.Record} {v : Fin P.n}
+theorem entry_of_witnessedCreateAtt (hr : st.Reachable acp₀) {Λ Λ' : FG.Record} {v : Fin P.n}
     {src : NodeBlock P ACP} {a : Att P.n} (hsrc : src ∈ st.tree)
-    (h : Λ.createAtt v (st.σ (st.σ src.root).Th) = some (a, Λ')) :
+    (h : Λ.witnessedCreateAtt v (st.σ (st.σ src.root).Th) = some (a, Λ')) :
     ∃ E ∈ st.tree, E.root = a.T ∧ st.Anc E src ∧
       (st.σ src.root).Th = E.root ∧ (st.σ E.root).Th = E.root ∧
       (st.σ E.root).h = (st.σ src.root).h ∧ (st.σ src.root).h = a.h := by
-  obtain ⟨hh, hT⟩ := createAtt_eq h
+  obtain ⟨hh, hT⟩ := witnessedCreateAtt_eq h
   obtain ⟨⟨E, hE, hEr, hEC, hEh, hET⟩, _⟩ :=
     Goldilocks.Store.entry_state_of_source P ACP acp₀ st hr src hsrc
   refine ⟨E, hE, ?_, hEC, hEr.symm, hET.trans hEr.symm, hEh, ?_⟩
@@ -160,11 +160,11 @@ theorem entry_of_createAtt (hr : st.Reachable acp₀) {Λ Λ' : FG.Record} {v : 
 
 /-- **The height pair that `fg_attest` signs names a held block**: its root is the pair's
 `T` and its state has the pair's height. -/
-theorem exists_entry_of_createAtt (hr : st.Reachable acp₀) {Λ Λ' : FG.Record} {v : Fin P.n}
+theorem exists_entry_of_witnessedCreateAtt (hr : st.Reachable acp₀) {Λ Λ' : FG.Record} {v : Fin P.n}
     {src : NodeBlock P ACP} {a : Att P.n}
-    (h : Λ.createAtt v (st.σ (st.σ src.root).Th) = some (a, Λ')) :
+    (h : Λ.witnessedCreateAtt v (st.σ (st.σ src.root).Th) = some (a, Λ')) :
     ∃ E ∈ st.tree, E.root = a.T ∧ (st.σ E.root).h = a.h := by
-  obtain ⟨hh, hT⟩ := createAtt_eq h
+  obtain ⟨hh, hT⟩ := witnessedCreateAtt_eq h
   rcases hs : st.blocks src.root with _ | X
   · have hg : (st.σ src.root).Th = P.genesisRoot := by rw [σ_of_blocks_none hr hs]; rfl
     rw [hg, σ_genesis hr] at hh hT
@@ -182,10 +182,10 @@ theorem exists_entry_of_createAtt (hr : st.Reachable acp₀) {Λ Λ' : FG.Record
     · rw [hh, ← hEr]
 
 /-- The height pair that `fg_attest` signs is at most `Σ.h_max`. -/
-theorem createAtt_h_le (hr : st.Reachable acp₀) {Λ Λ' : FG.Record} {v : Fin P.n}
+theorem witnessedCreateAtt_h_le (hr : st.Reachable acp₀) {Λ Λ' : FG.Record} {v : Fin P.n}
     {src : NodeBlock P ACP} {a : Att P.n}
-    (h : Λ.createAtt v (st.σ (st.σ src.root).Th) = some (a, Λ')) : a.h ≤ st.hmax := by
-  obtain ⟨E, hE, -, hEh⟩ := exists_entry_of_createAtt hr h
+    (h : Λ.witnessedCreateAtt v (st.σ (st.σ src.root).Th) = some (a, Λ')) : a.h ≤ st.hmax := by
+  obtain ⟨E, hE, -, hEh⟩ := exists_entry_of_witnessedCreateAtt hr h
   exact hEh ▸ (Goldilocks.Store.cache_invariants P ACP acp₀ st hr).2.2.2.2.1 E hE
 
 /-- **One state per block across stores**: two reachable stores whose trees lie in a set with

@@ -64,11 +64,11 @@ height; its pending pairs are the parent's or the parent's `(h, T_h)`. -/
 private theorem step_pending {n : Nat} (Q : Finset (Fin n) → Prop) [DecidablePred Q]
     (δt : Nat) {σ σ' : FG.ChainState n} {B : FG.FGBlock n}
     (h : σ' = FG.QuorumStep.heightEvents Q δt
-      { B.atts.foldl FG.ChainState.processAtt { σ with s := B.slot } with L := B.root }) :
+      { B.atts.foldl FG.ChainState.witnessedProcessAtt { σ with s := B.slot } with L := B.root }) :
     ((σ'.J = σ.J ∧ σ'.hj = σ.hj) ∨ (σ'.J = σ.Th ∧ σ'.hj = σ.h)) ∧
       ∀ p ∈ σ'.pending, p ∈ σ.pending ∨ p = (σ.h, σ.Th) := by
   rw [h]
-  obtain ⟨f, pr, t, he⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
+  obtain ⟨f, pr, t, he⟩ := FG.ChainState.foldl_witnessedProcessAtt_eq { σ with s := B.slot } B.atts
   rw [he]
   dsimp only
   obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := FG.QuorumStep.heightEvents_cases Q δt

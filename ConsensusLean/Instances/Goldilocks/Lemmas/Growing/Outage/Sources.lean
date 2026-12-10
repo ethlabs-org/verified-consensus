@@ -65,7 +65,7 @@ with every FG source, at a cut
 before `n` of a node honest then, compatible with `B`, every attestation of the tree at cut `n` of
 a node honest at a time `t ≥ 0` after every cut before `n`, by a validator honest at `t`, has a
 source compatible with `B`, held by that validator at its signing cut before `n`, with the
-attestation's height and entry (`createAtt_some`). -/
+attestation's height and entry (`witnessedCreateAtt_some`). -/
 theorem rows_sourced_signed_by {ini}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {B : AC.Blk sp.n (List (FG.Att sp.n))} {n : Nat}
@@ -104,8 +104,8 @@ theorem rows_sourced_signed_by {ini}
   rw [Trace.upTo_state tr a.val hjt] at hR
   obtain ⟨⟨E, -, hEr, -, hEh, hET⟩, -⟩ := Store.entry_state_of_source _ _ _ _ hR _ hst'
   have hatt := (hrun.cutLaw a.val (j + 1) _ hcall hav1).1
-  have hT := createAtt_T hatt
-  have hH := (FG.Record.createAtt_some hatt).2.2.1
+  have hT := witnessedCreateAtt_T hatt
+  have hH := (FG.Record.witnessedCreateAtt_some hatt).2.2.1
   rw [← hEr, hET] at hT
   rw [← hEr, hEh] at hH
   exact ⟨src, hsrc a.val j (by omega) hav' ℓ src hto, j + 1, hj1, hst', hT.symm, hH.symm⟩

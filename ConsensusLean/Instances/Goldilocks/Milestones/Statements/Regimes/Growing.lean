@@ -108,7 +108,7 @@ def FinalAccountable : Prop :=
       ∃ X₁ ∈ (tr.state y i).fg.tree, ∃ X₂ ∈ (tr.state z j).fg.tree,
         ∃ S : Finset (Fin sp.n), 2 * sp.toParams.q - sp.n ≤ S.card ∧
           ∀ v ∈ S, ∃ a ∈ ChainAtts tr y i X₁ ∪ ChainAtts tr z j X₂,
-            ∃ b ∈ ChainAtts tr y i X₁ ∪ ChainAtts tr z j X₂, a.val = v ∧ FG.slashable a b
+            ∃ b ∈ ChainAtts tr y i X₁ ∪ ChainAtts tr z j X₂, a.val = v ∧ FG.witnessedSlashable a b
 
 /-- **R.7, `nonFraming`, under growing faults.** A validator honest at the later of two of its
 signings signs no slashable pair with them. -/
@@ -118,7 +118,7 @@ def NonFraming : Prop :=
     (tr : GoldilocksTrace sp) (proposer : Nat → Fin sp.n),
     Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr →
     ∀ v k k' a b, tr.SignAt v k a → tr.SignAt v k' b → v ∈ H (max (tr.time k) (tr.time k')) →
-      ¬ FG.slashable a b
+      ¬ FG.witnessedSlashable a b
 
 /-- **R.7, `finalized_safe_below_third`, under growing faults.** With fewer than `2q − n`
 validators compromised by the later of the two reads, the finalized tips of two nodes, each honest

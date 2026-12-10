@@ -47,8 +47,19 @@ theorem high_roots_before (acp₀ : ACP)
     rcases hprior _ r l O hrk hrb ho with hBO | hOB
     · exact hnc (Anc.total hU hEO hBO)
     · exact hnc (Or.inl (hEO.trans hOB))
+  -- STAGE-B (witnessed timeout): an honest timeout at a conflicting high entry's height counts
+  -- there whatever it names; the rows hypothesis covers only rows naming the entry. Open.
+  have hrow' : ∀ E ∈ (st y k).tree, Hz + 1 ≤ ((st y k).σ E.root).h →
+      ((st y k).σ E.root).Th = E.root → ¬ Compatible U E B →
+      ∀ W ∈ (st y k).tree, ∀ att ∈ W.fgPayload,
+        (att.T = E.root ∨ (att.timeout = true ∧ att.h = ((st y k).σ E.root).h)) →
+          att.val ∉ H (time k) := by
+    intro E hE hEh hET hnc W hW att ha hatt
+    rcases hatt with haT | -
+    · exact hrow E hE hEh hET hnc W hW att ha haT
+    · sorry
   have hJ := Healing.Store.J_compatible_of_rows hreach hq hU (hsub _ _ hy hkb)
-    hgen hrow hhigh
+    hgen hrow' hhigh
   have hF : Compatible U (st y k).F B := by
     obtain ⟨_, _, hFJ, _⟩ := Store.cache_invariants _ _ _ _ hreach
     rcases hJ with hJB | hBJ

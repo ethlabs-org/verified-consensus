@@ -23,7 +23,7 @@ restart. Queue provenance and unforgeability give the inverse from seen attestat
 
 The paper's G0.5 supplies client safety, not the correspondence between engine execution and
 client inputs. The latter and the release provenance obligations below have NO PAPER PROOF.
-`ProvenanceGuard` derives non-slashable engine signings and the own-object guard from them.
+`ProvenanceGuard` derives non-witnessedSlashable engine signings and the own-object guard from them.
 -/
 
 namespace Consensus.Goldilocks.Simulation
@@ -117,11 +117,11 @@ private theorem fgUpdate_history {sp : AC.ACParams}
     (release : Fin sp.n → Time → Bool)
     (hreach : st.node.fg.Reachable (goldilocksNode sp).genesisPayload)
     (inputs : List (FG.ChainState sp.n)) (hi : FG.EntryInputs sp.toParams.fg inputs)
-    (hr : st.node.record = (FG.Record.run st.self FG.Record.empty inputs).1) :
+    (hr : st.node.record = (FG.Record.witnessedRun st.self FG.Record.empty inputs).1) :
     ∃ inputs' : List (FG.ChainState sp.n), FG.EntryInputs sp.toParams.fg inputs' ∧
-      (fgUpdate st release).node.record = (FG.Record.run st.self FG.Record.empty inputs').1 ∧
-      (FG.Record.run st.self FG.Record.empty inputs).2 ⊆
-        (FG.Record.run st.self FG.Record.empty inputs').2 ∧
+      (fgUpdate st release).node.record = (FG.Record.witnessedRun st.self FG.Record.empty inputs').1 ∧
+      (FG.Record.witnessedRun st.self FG.Record.empty inputs).2 ⊆
+        (FG.Record.witnessedRun st.self FG.Record.empty inputs').2 ∧
       (fgUpdate st release).node.fg.Reachable (goldilocksNode sp).genesisPayload := by
   simp only [fgUpdate_eq]
   split
@@ -131,9 +131,9 @@ private theorem fgUpdate_history {sp : AC.ACParams}
     · exact ⟨inputs, hi, hr, fun _ h => h, hreach⟩
     · rename_i a Λ' ha
       let σ := st.node.fg.σ (st.node.fg.σ C.root).Th
-      have hsign : st.node.record.createAtt st.self σ = some (a, Λ') := ha
-      have hrun : FG.Record.run st.self FG.Record.empty (inputs ++ [σ]) =
-          (Λ', (FG.Record.run st.self FG.Record.empty inputs).2 ++ [a]) := by
+      have hsign : st.node.record.witnessedCreateAtt st.self σ = some (a, Λ') := ha
+      have hrun : FG.Record.witnessedRun st.self FG.Record.empty (inputs ++ [σ]) =
+          (Λ', (FG.Record.witnessedRun st.self FG.Record.empty inputs).2 ++ [a]) := by
         rw [Store.run_append, ← hr, hsign]
       refine ⟨inputs ++ [σ], ?_, ?_, ?_, ?_⟩
       · intro x hx
@@ -176,8 +176,8 @@ private def HasHistory {sp : AC.ACParams}
         => False) : Prop :=
   st.self = key ∧ st.node.fg.Reachable (goldilocksNode sp).genesisPayload ∧
     ∃ inputs : List (FG.ChainState sp.n), FG.EntryInputs sp.toParams.fg inputs ∧
-      st.node.record = (FG.Record.run key FG.Record.empty inputs).1 ∧
-      ∀ a, signed a → a ∈ (FG.Record.run key FG.Record.empty inputs).2
+      st.node.record = (FG.Record.witnessedRun key FG.Record.empty inputs).1 ∧
+      ∀ a, signed a → a ∈ (FG.Record.witnessedRun key FG.Record.empty inputs).2
 
 private theorem history_recordOwn {sp : AC.ACParams}
     {key : Fin sp.n}
@@ -219,9 +219,9 @@ private theorem history_poll_sign {sp : AC.ACParams}
     HasHistory key (poll st t release).1 (fun b => signed b ∨ b = a) := by
   obtain ⟨hk, hr, ins, hi, he, hout⟩ := h
   let σ := st.node.fg.σ (st.node.fg.σ C.root).Th
-  have hsign : st.node.record.createAtt st.self σ = some (a, Λ') := ha
-  have hrun : FG.Record.run key FG.Record.empty (ins ++ [σ]) =
-      (Λ', (FG.Record.run key FG.Record.empty ins).2 ++ [a]) := by
+  have hsign : st.node.record.witnessedCreateAtt st.self σ = some (a, Λ') := ha
+  have hrun : FG.Record.witnessedRun key FG.Record.empty (ins ++ [σ]) =
+      (Λ', (FG.Record.witnessedRun key FG.Record.empty ins).2 ++ [a]) := by
     rw [Store.run_append, ← he, ← hk, hsign]
   have hup : HasHistory key (fgUpdate st release) (fun b => signed b ∨ b = a) := by
     refine ⟨(fgUpdate_self (release := release) st).trans hk, ?_, ins ++ [σ], ?_, ?_, ?_⟩
@@ -727,9 +727,9 @@ theorem engine_event_signing_history (_hv : rho.ExecutionValid) {v : V}
     (_hv' : v ∉ rho.faultyAt 0) (i : Nat) :
     ∃ inputs, FG.EntryInputs (S.params (pubOf E) hn).toParams.fg inputs ∧
       (stateAt S rho hn v i).node.record =
-        (FG.Record.run (rho.ownKey v) FG.Record.empty inputs).1 ∧
+        (FG.Record.witnessedRun (rho.ownKey v) FG.Record.empty inputs).1 ∧
       ∀ j q a, j < i → EngineSignsAt S rho hn v j q a →
-        a ∈ (FG.Record.run (rho.ownKey v) FG.Record.empty inputs).2 := by
+        a ∈ (FG.Record.witnessedRun (rho.ownKey v) FG.Record.empty inputs).2 := by
   rw [stateAt_eq]
   obtain ⟨_, _, ins, hi, hr, hout⟩ := history_events S rho hn v i
   exact ⟨ins, hi, hr, fun j q a hj hs => hout a ⟨j, q, hj, hs⟩⟩
@@ -740,23 +740,23 @@ inputs. -/
 private theorem engine_signing_history (v : V) (i : Nat) :
     ∃ inputs, FG.EntryInputs (S.params (pubOf E) hn).toParams.fg inputs ∧
       ∀ j q a, j < i → EngineSignsAt S rho hn v j q a →
-        a ∈ (FG.Record.run (rho.ownKey v) FG.Record.empty inputs).2 := by
+        a ∈ (FG.Record.witnessedRun (rho.ownKey v) FG.Record.empty inputs).2 := by
   obtain ⟨_, _, ins, hi, -, hout⟩ := history_events S rho hn v i
   exact ⟨ins, hi, fun j q a hj hs => hout a ⟨j, q, hj, hs⟩⟩
 
 private theorem run_wellFormed {P : Params} {v : Fin P.n} :
     ∀ (inputs : List (FG.ChainState P.n)) (Λ : FG.Record), FG.EntryInputs P.fg inputs →
-      ∀ a ∈ (FG.Record.run v Λ inputs).2, a.WellFormed
-  | [], _, _, a, ha => by simp [FG.Record.run] at ha
+      ∀ a ∈ (FG.Record.witnessedRun v Λ inputs).2, a.WellFormed
+  | [], _, _, a, ha => by simp [FG.Record.witnessedRun] at ha
   | σe :: rest, Λ, hi, a, ha => by
     have hrest : FG.EntryInputs P.fg rest := fun x hx => hi x (List.mem_cons_of_mem _ hx)
-    simp only [FG.Record.run] at ha
+    simp only [FG.Record.witnessedRun] at ha
     split at ha
     · exact run_wellFormed rest Λ hrest a ha
     · rename_i a' Λ' hc
       rcases List.mem_cons.mp ha with rfl | ha
       · obtain ⟨h1, h2, h3⟩ := hi σe List.mem_cons_self
-        exact Compose.createAtt_wellFormed h1 h2 h3 hc
+        exact Compose.witnessedCreateAtt_wellFormed h1 h2 h3 hc
       · exact run_wellFormed rest Λ' hrest a ha
 
 /-- An attestation an engine poll signs is well-formed: it is an output of the node's client run
@@ -848,9 +848,9 @@ private theorem restore_att {sp : AC.ACParams}
   rw [restore_eq]
   exact witnessedApply_att { st with self := k, now := t } none _ a
 
-theorem createAtt_val {n : Nat} {Λ Λ' : FG.Record} {v : Fin n} {σ : FG.ChainState n}
-    {a : FG.Att n} (h : Λ.createAtt v σ = some (a, Λ')) : a.val = v := by
-  exact (FG.Record.createAtt_some h).1
+theorem witnessedCreateAtt_val {n : Nat} {Λ Λ' : FG.Record} {v : Fin n} {σ : FG.ChainState n}
+    {a : FG.Att n} (h : Λ.witnessedCreateAtt v σ = some (a, Λ')) : a.val = v := by
+  exact (FG.Record.witnessedCreateAtt_some h).1
 
 private theorem signingWitness {sp : AC.ACParams} {st : State sp binding} {a : FG.Att sp.n}
     (h : fgSigned st = some a) : ∃ C Λ', (Node.acToFG st.node st.now).2.2 = some C ∧
@@ -888,7 +888,7 @@ private theorem poll_queued {sp : AC.ACParams}
       have hfresh (a) (ha : a ∈ (fgSigned st).toList) : a.val = st.self ∧ p a := by
         have hs := Option.mem_toList.mp ha
         obtain ⟨_, _, _, hatt⟩ := signingWitness hs
-        exact ⟨createAtt_val hatt, Or.inr ⟨hd, hs⟩⟩
+        exact ⟨witnessedCreateAtt_val hatt, Or.inr ⟨hd, hs⟩⟩
       constructor
       · intro w hw
         rw [fgUpdate_outbox] at hw

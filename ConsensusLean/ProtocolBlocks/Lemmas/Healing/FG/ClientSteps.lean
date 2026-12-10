@@ -33,11 +33,11 @@ end Store
 
 /-- `create_attestation` signs `(h, T_h)` of its input with the record's finality pair and
 records it; a timeout only on a recorded timeout or another target at that height. -/
-theorem createAtt_fields {n : Nat} {Λ Λ' : FG.Record} {v : Fin n} {σe : FG.ChainState n}
-    {a : FG.Att n} (h : Λ.createAtt v σe = some (a, Λ')) :
+theorem witnessedCreateAtt_fields {n : Nat} {Λ Λ' : FG.Record} {v : Fin n} {σe : FG.ChainState n}
+    {a : FG.Att n} (h : Λ.witnessedCreateAtt v σe = some (a, Λ')) :
     a.val = v ∧ a.h = σe.h ∧ a.T = σe.Th ∧ a.fin = Λ.finalityPair σe ∧ Λ' = Λ.recordAtt a ∧
       (a.timeout = true → Λ.timeout σe.h ≠ ∅ ∨ ∃ T', Λ.target σe.h = some T' ∧ T' ≠ σe.Th) := by
-  obtain ⟨hv, hrec, hh, hT, hfin, -, hne, -, ht⟩ := FG.Record.createAtt_some h
+  obtain ⟨hv, hrec, hh, hT, hfin, -, hne, -, ht⟩ := FG.Record.witnessedCreateAtt_some h
   refine ⟨hv, hh, hT, hfin, hrec, fun hτ => ?_⟩
   have hn : Λ.target a.h ≠ none := by simpa [hτ] using ht
   obtain ⟨R, hR⟩ := Option.ne_none_iff_exists'.1 hn

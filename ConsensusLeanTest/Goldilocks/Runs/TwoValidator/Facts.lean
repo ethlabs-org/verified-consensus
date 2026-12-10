@@ -56,7 +56,7 @@ structure RunFacts : Prop where
   admitAtt : ∀ x i a, run.SendOrAdmitAttAt x i a → ∃ y q, 1 ≤ q ∧ a = row y q ∧
     run.time i = (rowRecv x y q : Int)
   /-- Every row is processed by each node at its receipt time. -/
-  processAtt : ∀ z y q, 1 ≤ q →
+  witnessedProcessAtt : ∀ z y q, 1 ≤ q →
     ∃ i, run.AttCallAt z i (row y q) ∧ run.time i = (rowRecv z y q : Int)
 
 end Consensus.Goldilocks.Witness.TwoRun

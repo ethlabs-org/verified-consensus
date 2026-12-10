@@ -52,6 +52,9 @@ theorem left_entry_origin_at
   have hU := Consensus.Goldilocks.Growing.LocalRun.coherent hrun.toLocalRun hnc
   obtain ⟨W, hW, att, ha, haT, haHz⟩ := Healing.honest_att_of_left
     (Compose.Growing.reachable_at hrun ht hy hle) hq hET hEC hlt
+  -- STAGE-B (witnessed timeout): the honest attestation may be a timeout at the entry's height
+  -- naming another block. Open: its source in the healing argument.
+  replace haT : att.T = E.root := haT.elim id fun _ => sorry
   have haH := hrun.antitone (le_max_right _ _) haHz
   obtain ⟨_, hi, -, d, hd, hs⟩ := Consensus.Goldilocks.Growing.LocalRun.held_att_signed
     hrun.toLocalRun ht hle hy hW ha haH
@@ -227,7 +230,7 @@ theorem signed_row_lock_member_before_at
     have he : E' = (tr.state v j).fg.F := hU.1 hE'U (hsub hFm) (hEr'.trans hrowF)
     have hd0 := hrun.time_nonneg d
     have hled : ∀ q < d, tr.time q ≤ tr.time d := fun _ hq => hrun.time_mono hq.le
-    obtain ⟨E, hE, hEr, hEC, _, _, _, hFh⟩ := Healing.Store.entry_of_createAtt
+    obtain ⟨E, hE, hEr, hEC, _, _, _, hFh⟩ := Healing.Store.entry_of_witnessedCreateAtt
       (Consensus.Goldilocks.Growing.LocalRun.reachable_at hrun.toLocalRun hd0 hled hv)
       hsrc (hrun.cutLaw v d _ hcall hv).1
     have hFj : src ∈ (tr.state v j).fg.tree := hsrcF ▸ hFm
@@ -251,7 +254,7 @@ theorem signed_row_lock_member_before_at
   have hvr := hrun.antitone (hrun.time_mono hrd.le) hv
   have hd := hrun.time_nonneg d
   have hle : ∀ q < d, tr.time q ≤ tr.time d := fun _ hq => hrun.time_mono hq.le
-  obtain ⟨E, hE, hEr, hEC, -⟩ := Healing.Store.entry_of_createAtt
+  obtain ⟨E, hE, hEr, hEC, -⟩ := Healing.Store.entry_of_witnessedCreateAtt
     (Consensus.Goldilocks.Growing.LocalRun.reachable_at hrun.toLocalRun hd hle hv)
     hsrc (hrun.cutLaw v d _ hcall hv).1
   exact ⟨E, ⟨v, d, _, hd, hle, hv, hE⟩, hEr, r, hrd, s, D, D,
@@ -316,6 +319,9 @@ theorem left_entry_covered_before_at
   have hU := Consensus.Goldilocks.Growing.LocalRun.coherent hrun.toLocalRun hnc
   obtain ⟨W, hW, att, ha, haT, haHz⟩ := Healing.honest_att_of_left
     (Compose.Growing.reachable_at hrun ht hy hle) hq hET hEC hlt
+  -- STAGE-B (witnessed timeout): the honest attestation may be a timeout at the entry's height
+  -- naming another block. Open: its source in the healing argument.
+  replace haT : att.T = E.root := haT.elim id fun _ => sorry
   have haH := hrun.antitone (le_max_right _ _) haHz
   obtain ⟨_, hi, -, d, hd, hs⟩ := Consensus.Goldilocks.Growing.LocalRun.held_att_signed
     hrun.toLocalRun ht hle hy hW ha haH

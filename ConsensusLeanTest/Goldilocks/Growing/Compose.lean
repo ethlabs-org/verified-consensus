@@ -87,14 +87,14 @@ theorem finalAccountable_const (hrun : Consensus.Goldilocks.GoldilocksRun propos
     ∃ X₁ ∈ (tr.state y i).fg.tree, ∃ X₂ ∈ (tr.state z j).fg.tree,
       ∃ S : Finset (Fin sp.n), 2 * sp.toParams.q - sp.n ≤ S.card ∧
         ∀ v ∈ S, ∃ a ∈ ChainAtts tr y i X₁ ∪ ChainAtts tr z j X₂,
-          ∃ b ∈ ChainAtts tr y i X₁ ∪ ChainAtts tr z j X₂, a.val = v ∧ FG.slashable a b :=
+          ∃ b ∈ ChainAtts tr y i X₁ ∪ ChainAtts tr z j X₂, a.val = v ∧ FG.witnessedSlashable a b :=
   always_statements.finalAccountable sp dg _ tr proposer (goldilocksRun_const hrun) hnc
     y z i j hy hz fun h => hne (compatible_of_const h)
 
 /-- R.7 `nonFraming` over a fixed honest set, from the growing row. -/
 theorem nonFraming_const (hrun : Consensus.Goldilocks.GoldilocksRun proposer dg H tr)
     {v : Fin sp.n} (hv : v ∈ H) {k k' : Nat} {a b : FG.Att sp.n} (ha : tr.SignAt v k a)
-    (hb : tr.SignAt v k' b) : ¬ FG.slashable a b :=
+    (hb : tr.SignAt v k' b) : ¬ FG.witnessedSlashable a b :=
   always_statements.nonFraming sp dg _ tr proposer (goldilocksRun_const hrun) v k k' a b
     ha hb hv
 

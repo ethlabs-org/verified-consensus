@@ -56,7 +56,7 @@ theorem finalAccountable_readPoint {ini : Fin sp.n → (goldilocksNode sp).State
       ∃ W : Finset (Fin sp.n), 2 * sp.toParams.q - sp.n ≤ W.card ∧
         ∀ v ∈ W, ∃ a ∈ Regimes.ChainAtts tr y i X₁ ∪ Regimes.ChainAtts tr z j X₂,
           ∃ b ∈ Regimes.ChainAtts tr y i X₁ ∪ Regimes.ChainAtts tr z j X₂,
-            a.val = v ∧ FG.slashable a b := by
+            a.val = v ∧ FG.witnessedSlashable a b := by
   obtain ⟨c₁, σ₁, h₁, hF₁, hU₁, hc₁, -, X₁, hX₁, hb₁⟩ :=
     Store.finalized_chain (fgRun_upTo hrun hnc ht) hy i
   obtain ⟨c₂, σ₂, h₂, hF₂, hU₂, hc₂, -, X₂, hX₂, hb₂⟩ :=

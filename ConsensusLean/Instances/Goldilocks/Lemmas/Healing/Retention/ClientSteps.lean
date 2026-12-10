@@ -8,8 +8,8 @@ public section
 
 Facts that the report service (`Outcome/Service`), its growing-fault sibling
 (`Growing/Healing/RowService`) and the retention rows (`Retention/Rows`) share: the entry named by
-a source's `T_h` (`source_entry`), what `create_attestation` signs (`createAtt_fields`) and when
-it refuses (`FG.Record.createAtt_eq_none`), and the frame of a fast-lock write
+a source's `T_h` (`source_entry`), what `create_attestation` signs (`witnessedCreateAtt_fields`) and when
+it refuses (`FG.Record.witnessedCreateAtt_eq_none`), and the frame of a fast-lock write
 (`fastLockAt_frame_mem`). -/
 
 namespace Consensus.Goldilocks.Healing
@@ -29,11 +29,11 @@ end Store
 
 /-- `create_attestation` signs `(h, T_h)` of its input with the record's finality pair and
 records it; a timeout only on a recorded timeout or another target at that height. -/
-theorem createAtt_fields {n : Nat} {Λ Λ' : FG.Record} {v : Fin n} {σe : FG.ChainState n}
-    {a : FG.Att n} (h : Λ.createAtt v σe = some (a, Λ')) :
+theorem witnessedCreateAtt_fields {n : Nat} {Λ Λ' : FG.Record} {v : Fin n} {σe : FG.ChainState n}
+    {a : FG.Att n} (h : Λ.witnessedCreateAtt v σe = some (a, Λ')) :
     a.val = v ∧ a.h = σe.h ∧ a.T = σe.Th ∧ a.fin = Λ.finalityPair σe ∧ Λ' = Λ.recordAtt a ∧
       (a.timeout = true → Λ.timeout σe.h ≠ ∅ ∨ ∃ T', Λ.target σe.h = some T' ∧ T' ≠ σe.Th) := by
-  exact Consensus.ProtocolBlocks.createAtt_fields h
+  exact Consensus.ProtocolBlocks.witnessedCreateAtt_fields h
 
 variable {sp : ACParams} {tr : GoldilocksTrace sp}
 

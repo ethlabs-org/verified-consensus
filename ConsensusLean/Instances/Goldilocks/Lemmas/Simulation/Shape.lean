@@ -193,7 +193,7 @@ theorem canonEvent_attObj (io : VoteAuth sp.n binding) (hs : List (Header Info Ã
 /-! ## The slashing rule and the own-object guard -/
 
 /-- **G1.5 (a).** `conflicts` holds of two objects exactly when they are the canonical objects
-of two `slashable` attestations. -/
+of two `witnessedSlashable` attestations. -/
 theorem conflicts_iff : ConflictsIff := by
   rw [conflictsIff_iff]
   intro B n o o'

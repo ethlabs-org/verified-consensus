@@ -73,7 +73,7 @@ def HonestBlockAccepted
       ∀ d p, r.2.2 = some (d, p) →
         let B := witnessedMkBlock dg self r.1.fg t x d.head p
         d.head ∈ r.1.fg.tree ∧ r.1.fg.Anc r.1.fg.F d.head ∧ d.head.slot < B.slot ∧
-        (∀ a ∈ B.fgPayload, a.WellFormed ∧ (r.1.fg.σ d.head.root).validAtt a) ∧
+        (∀ a ∈ B.fgPayload, a.WellFormed ∧ (r.1.fg.σ d.head.root).witnessedValidAtt a) ∧
         A.validPayload B ∧ B.RootOk dg ∧
         (NoCollOn dg (insert B r.1.fg.keptSet) → r.1.fg.blocks B.root = none ∧
           ∃ fg', r.1.fg.onBlock B = some fg')
@@ -172,13 +172,13 @@ def FGStatesReachable : Prop :=
   ∀ cfg : Config A, Reachable proposer dg self cfg → cfg.st.fg.Reachable A.genesisPayload
 
 /-- **C0.5 (c), the record is a client run.** At a reachable configuration of an honest node,
-the record is the record of the client run (`FG.Record.run`) over the entry states of the
+the record is the record of the client run (`FG.Record.witnessedRun`) over the entry states of the
 sources given to `fg_attest`, in order. (A signed attestation enters the pool only at its
 release, so the pool need not hold it.) -/
 def RecordIsClientRun : Prop :=
   ∀ cfg : Config A, Reachable proposer dg self cfg →
     ∃ σes : List (FG.ChainState P.n),
-      cfg.st.record = (FG.Record.run self FG.Record.empty σes).1
+      cfg.st.record = (FG.Record.witnessedRun self FG.Record.empty σes).1
 
 /-- **C0.5 (c), the sources are held.** In the tick of an honest node at a reachable
 configuration, the source `C` given to `fg_attest` is a block of the tree of the frame after

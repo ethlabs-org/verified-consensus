@@ -303,7 +303,7 @@ theorem selected_high_row_member_of_geometry
         G S hrun hac hini (hrun.antitone hkd hv) (hkd.trans hdb) hc
           (hdrain.trans (not_le.mp hp).le)
       all_goals
-        obtain ⟨_, hT⟩ := Healing.Store.createAtt_eq (hrun.cutLaw v k _ hc
+        obtain ⟨_, hT⟩ := Healing.Store.witnessedCreateAtt_eq (hrun.cutLaw v k _ hc
           (hrun.antitone hkd hv)).1
         obtain ⟨⟨E, _, hEr, _, _, hET⟩, _⟩ := G.entry v k (tr.time k)
           (hrun.time_nonneg k) (hkd.trans hdb) (fun _ h => hrun.time_mono h.le)

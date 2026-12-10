@@ -244,9 +244,10 @@ theorem trans_gen {m : Nat} (hm : 2 ≤ m) (σ : FG.ChainState gp.n) (B : FG.FGB
   rw [ite_pos ⟨by rw [hs, hsl]; omega, by
     rw [hatts]; intro a ha
     rw [List.mem_singleton] at ha; subst ha
-    exact ⟨by simp [FG.Att.WellFormed]; omega, Or.inl ⟨hh.symm, hTh.symm⟩⟩⟩]
+    exact ⟨by simp [FG.Att.WellFormed]; omega, Or.inl ⟨hh.symm, Or.inr hTh.symm⟩⟩⟩]
   refine ⟨_, rfl, ?_⟩
-  simp [hatts, FG.ChainState.processAtt, FG.FGParams.heightEvents, FG.FGParams.finalizePrune,
+  simp [hatts, FG.ChainState.witnessedProcessAtt, FG.ChainState.CountsAt, FG.FGParams.heightEvents,
+    FG.FGParams.finalizePrune,
     FG.FGParams.bestFinal, FG.FGParams.justifies, FG.ChainState.advance,
     FG.ChainState.previousHeightJustified,
     FG.FGParams.KW, hq, hh, hTh, htg, hpg, hpd, hhj, hsl]
@@ -277,9 +278,10 @@ theorem trans_one (σ : FG.ChainState gp.n) (B : FG.FGBlock gp.n) (v : Fin gp.n)
   rw [ite_pos ⟨by rw [hs, hsl]; omega, by
     rw [hatts]; intro a ha
     rw [List.mem_singleton] at ha; subst ha
-    exact ⟨by simp [FG.Att.WellFormed], Or.inl ⟨hh.symm, hTh.symm⟩⟩⟩]
+    exact ⟨by simp [FG.Att.WellFormed], Or.inl ⟨hh.symm, Or.inr hTh.symm⟩⟩⟩]
   refine ⟨_, rfl, ?_⟩
-  simp [hatts, FG.ChainState.processAtt, FG.FGParams.heightEvents, FG.FGParams.finalizePrune,
+  simp [hatts, FG.ChainState.witnessedProcessAtt, FG.ChainState.CountsAt, FG.FGParams.heightEvents,
+    FG.FGParams.finalizePrune,
     FG.FGParams.bestFinal, FG.FGParams.justifies, FG.ChainState.advance,
     FG.ChainState.previousHeightJustified,
     FG.FGParams.KW, hq, hh, hTh, htg, hpg, hpd, hhj, hsl, hF, hhF]
@@ -617,12 +619,12 @@ theorem attest_blk {fg : Store sp1.toParams N1.Payload} {s : Nat} (hs : 1 ≤ s)
         · rw [hΛ.lock, ite_neg (by unfold ent; split_ifs <;> omega)]
       rw [ite_pos hb, ite_pos hperm, att_eq h2, hSe.hj, hSe.J]
       unfold ent; rw [ite_neg (by omega), ← eroot_pred h2]
-  have hhp : Λ.heightPair s (eroot s) = some (s, eroot s, false) := by
+  have hhp : Λ.witnessedHeightPair s (eroot s) = some (s, eroot s, false) := by
     have hl : Λ.lock s = none := by rw [hΛ.lock, ite_neg (by omega)]
     have ht : Λ.target s = none := by rw [hΛ.target, ite_neg (by omega)]
-    simp [FG.Record.heightPair, hl, ht, hΛ.timeout]
+    simp [FG.Record.witnessedHeightPair, hl, ht, hΛ.timeout]
   refine ⟨Λ.recordAtt (att s), ?_, ?_⟩
-  · unfold Store.attest FG.Record.createAtt
+  · unfold Store.attest FG.Record.witnessedCreateAtt
     rw [hTh, he_h, he_Th, hhp]
     simp only [Option.some.injEq, Prod.mk.injEq]
     rw [hfin]
@@ -673,7 +675,7 @@ theorem attest_old {fg : Store sp1.toParams N1.Payload} {τ s : Nat} (h : FGGood
   have h1 : 1 ≤ hexp s := by unfold hexp; split_ifs <;> omega
   have her : ent (hexp s) = ent s := by unfold hexp ent; split_ifs <;> omega
   unfold Store.attest
-  apply FG.Record.createAtt_eq_none.2
+  apply FG.Record.witnessedCreateAtt_eq_none.2
   rw [hS.Th, hE.h, hE.Th, he]
   exact Or.inr (Or.inl (by rw [hΛ.target, ite_pos ⟨h1, hh⟩]; simp [eroot, ent_ent, her]))
 
@@ -690,7 +692,7 @@ theorem proposalAttestations_blk {fg : Store sp1.toParams N1.Payload} {τ : Nat}
   · rfl
   rw [ite_neg (by omega), attList_succ, List.filter_append]
   have hS := h.sigma (k + 1) le_rfl
-  have hnone : (attList k).filter (fun a => decide ((fg.σ (blk (k + 1)).root).validAtt a ∧
+  have hnone : (attList k).filter (fun a => decide ((fg.σ (blk (k + 1)).root).witnessedValidAtt a ∧
       ¬ fg.OnChain (blk (k + 1)) a ∧
       (a.timeout = true → a.h = (fg.σ (blk (k + 1)).root).h → (fg.kept a.T).isSome = true))) =
       [] := by
@@ -709,8 +711,9 @@ theorem proposalAttestations_blk {fg : Store sp1.toParams N1.Payload} {τ : Nat}
         simp only [List.mem_singleton, Prod.mk.injEq] at hpp
         omega
   rw [hnone, List.nil_append, List.filter_singleton]
-  have hval : (fg.σ (blk (k + 1)).root).validAtt (att (k + 1)) :=
-    Or.inl ⟨by rw [att_h _ (by omega), hS.h, hexp_succ], by rw [att_T (by omega), hS.Th]; rfl⟩
+  have hval : (fg.σ (blk (k + 1)).root).witnessedValidAtt (att (k + 1)) :=
+    Or.inl ⟨by rw [att_h _ (by omega), hS.h, hexp_succ],
+      Or.inr (by rw [att_T (by omega), hS.Th]; rfl)⟩
   have hnot : ¬ fg.OnChain (blk (k + 1)) (att (k + 1)) := by
     rintro ⟨X, hX, -, hmem⟩
     obtain ⟨m, hm, rfl⟩ := (mem_tree_iff h.blocks).1 hX
@@ -722,7 +725,7 @@ theorem proposalAttestations_blk {fg : Store sp1.toParams N1.Payload} {τ : Nat}
       · rw [List.mem_singleton] at hmem
         have := att_inj (by omega) (by omega) hmem
         omega
-  rw [show decide ((fg.σ (blk (k + 1)).root).validAtt (att (k + 1)) ∧
+  rw [show decide ((fg.σ (blk (k + 1)).root).witnessedValidAtt (att (k + 1)) ∧
     ¬ fg.OnChain (blk (k + 1)) (att (k + 1)) ∧
     ((att (k + 1)).timeout = true → (att (k + 1)).h = (fg.σ (blk (k + 1)).root).h →
       (fg.kept (att (k + 1)).T).isSome = true)) = true from
