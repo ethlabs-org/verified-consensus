@@ -68,6 +68,8 @@ private theorem cache_row_height_ge {sp : AC.ACParams} {tr : GoldilocksTrace sp}
     {ownOrigin : Fin sp.n → Nat → AC.Blk sp.n (List (FG.Att sp.n)) → Prop}
     (G : Generic.HeldStoreGeometry horizon tr H) (Sc : Generic.SelectedSourceCalls tr H horizon)
     (hrun : Growing.LocalRunWith law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted sp.n).create Λ v (st.σ (st.σ C.root).Th))
     (hU : Coherent (tr.HonestBlocksAt H))
     {y : Fin sp.n} {i : Nat} {t : Time} (ht : 0 ≤ t) (htb : t ≤ horizon)
     (hle : ∀ k < i, tr.time k ≤ t) (hy : y ∈ H t)
@@ -79,7 +81,7 @@ private theorem cache_row_height_ge {sp : AC.ACParams} {tr : GoldilocksTrace sp}
   have hkt := hle k hki
   have hvk := hrun.antitone hkt hav
   obtain ⟨r, -, -, hrt, B, hB, hBr, -, hBh, -⟩ :=
-    Generic.selected_sign_from_report_of_geometry G Sc hrun (OnBlockLaw.dynasty_client _ _) hvk (hkt.trans htb) hc
+    Generic.selected_sign_from_report_of_geometry G Sc hrun hattest hvk (hkt.trans htb) hc
   have hrt' : tr.time r ≤ t := hrt ▸ hkt
   have hvr := hrun.antitone hrt' hav
   have hJ := (G.cache y i t ht htb hle hy).2.1
@@ -147,7 +149,8 @@ theorem final_healed_floor (Q : HealthyQueryAt S A V cfg cap) {a : Time}
     rfl
   have hvd : Q.run.2.key att.val ∉ Q.run.2.faultyAt d := hav ▸ hv
   have hjh : (Q.trace.state p c).fg.hj ≤ att.h :=
-    cache_row_height_ge G src hrun.toLocalRun hU hd0 hdb hi hp hZ hatt hvd haT
+    cache_row_height_ge G src hrun.toLocalRun (OnBlockLaw.dynasty_client _ _) hU hd0 hdb hi hp hZ
+    hatt hvd haT
   have hΔ := Q.params.toParams.hΔ
   obtain ⟨m, hmc, -, k, hkm, -, D, ⟨q, hqk, hD, hDT⟩, w, hwk, C, l, O, OV, hC, -, hDC, -⟩ :=
     final_high_row_member Q ha (T := Healing.drainTime Q.params a) (by linarith) le_rfl hd0 hdb
@@ -247,7 +250,8 @@ theorem final_healed_member_viable_at (Q : HealthyQueryAt S A V cfg cap) {a : Ti
   · exact viable_of_above hC hSC hCt
   -- below the seed: the finalized block is on the healed chain, so comparable with the seed
   have hzt : Healing.cutZ Q.params.toParams Q.gst ≤ t := by
-    have hca := Generic.selected_cutZ_lt_reset_of_geometry G src hrun (OnBlockLaw.dynasty_client _ _) hz0 hzd hsnap ha hab
+    have hca := Generic.selected_cutZ_lt_reset_of_geometry G src hrun (OnBlockLaw.dynasty_client _
+        _) hz0 hzd hsnap ha hab
     change Healing.cutZ Q.params.toParams Q.gst < a at hca
     linarith
   have hFS : Anc (Q.trace.HonestBlocksAt
@@ -743,7 +747,8 @@ theorem final_healed_record_sources (Q : HealthyQueryAt S A V cfg cap) {a : Time
         Q.params.toParams.hΔ]
   have hfloor := final_reset_slot_floor Q hreset hab hqa
   have hzt : Healing.cutZ Q.params.toParams Q.gst ≤ t := by
-    have hca := Generic.selected_cutZ_lt_reset_of_geometry G src hrun (OnBlockLaw.dynasty_client _ _) hz0 hzd hsnap hreset hab
+    have hca := Generic.selected_cutZ_lt_reset_of_geometry G src hrun (OnBlockLaw.dynasty_client _
+        _) hz0 hzd hsnap hreset hab
     change Healing.cutZ Q.params.toParams Q.gst < a at hca
     linarith [Q.params.toParams.hΔ]
   have h₀ := final_healed_record_base Q hreset hcover hR hgu hBs ho hta hdes hz hup hjt htb hyt
@@ -822,7 +827,8 @@ theorem final_healed_record_interval (Q : HealthyQueryAt S A V cfg cap) {a : Tim
     · linarith [hc.drain_le D hD, Healing.lt_drainTime (sp := Q.params) ha0]
   have hfloor := final_reset_slot_floor Q hreset hab hqa
   have hzt : Healing.cutZ Q.params.toParams Q.gst ≤ t := by
-    have hca := Generic.selected_cutZ_lt_reset_of_geometry G src hrun (OnBlockLaw.dynasty_client _ _) hz0 hzd hsnap hreset hab
+    have hca := Generic.selected_cutZ_lt_reset_of_geometry G src hrun (OnBlockLaw.dynasty_client _
+        _) hz0 hzd hsnap hreset hab
     change Healing.cutZ Q.params.toParams Q.gst < a at hca
     linarith [(add_delta_le_drainTime Q.params ha0).trans hR]
   have cmp := fun {C D : Blk Q.params} {l l' : Nat} =>

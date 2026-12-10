@@ -131,10 +131,11 @@ theorem final_held_viable_or_higher_report (Q : HealthyQueryAt S A V cfg cap) {a
       (fun q hq => by simpa only [projectedTrace_time] using hle q hq) hpH hW hEW hlt
     have havh : Q.run.2.key att.val ∉ Q.run.2.faultyAt Q.run.2.horizon := hav
     obtain ⟨q, hqc, hs, hvq, -, -, -⟩ := Generic.selected_observed_row_entry_of_geometry Gall
-      srcAll hU hr ht hcb' le_rfl hle hpH hE hX ha (haT.trans hET) havh
+      srcAll hU hr (OnBlockLaw.dynasty_client _ _) ht hcb' le_rfl hle hpH hE hX ha (haT.trans hET)
+      havh
     have hqh : Q.trace.time q ≤ Q.run.2.horizon := (hle q hqc).trans hcb'
     obtain ⟨i, hiq, hti, D, hrep, hDt, hBD, hlt'⟩ := Generic.selected_report_above_signed_target
-      Gall srcAll hr hU hvq hqh hs (hsub hE) (haT.trans hET) hBE hne
+      Gall srcAll hr (OnBlockLaw.dynasty_client _ _) hU hvq hqh hs (hsub hE) (haT.trans hET) hBE hne
     obtain ⟨e, hto⟩ := (Generic.reportAt_iff_toFGAtWith hR (hti ▸ hvq)).mp hrep
     refine ⟨att.val, i, e, D, ?_, hiq.trans hqc, hto, hDt, hBD, hlt'⟩
     intro hf
@@ -320,7 +321,7 @@ private theorem final_label_cutZ (Q : HealthyQueryAt S A V cfg cap) {a : Time}
     have := (AC.ts_le_iff Q.params).mpr (show ((Q.params.slot a + 1 : Nat) : Int) ≤ u by omega)
     linarith
   obtain ⟨x₀, r₀, m₀, S₀, hS, hr₀a, hm₀⟩ := Generic.selected_reset_seed_of_geometry G src
-    pairing hrun hac.localRun hac.vstart hz0 hzd hsnap hreset had
+    pairing hrun (OnBlockLaw.dynasty_client _ _) hac.localRun hac.vstart hz0 hzd hsnap hreset had
     (final_reset_quarantine Q hcover ha0 had)
   have hcutS := Generic.selected_origin_cutZ_le_label_geometry G src hrun hac hpos hS
     (hr₀a.trans had) hz0 hzd hsnap
@@ -517,7 +518,7 @@ private theorem final_renewal_low (Q : HealthyQueryAt S A V cfg cap) {a : Time}
     have := (AC.ts_le_iff Q.params).mpr (show ((Q.params.slot a + 1 : Nat) : Int) ≤ u by omega)
     linarith [Q.params.toParams.hΔ]
   obtain ⟨x₀, r₀, m₀, S₀, hS, hr₀a, hm₀⟩ := Generic.selected_reset_seed_of_geometry G src
-    pairing hrun hac.localRun hac.vstart hz0 hzd hsnap hreset had
+    pairing hrun (OnBlockLaw.dynasty_client _ _) hac.localRun hac.vstart hz0 hzd hsnap hreset had
     (final_reset_quarantine Q hcover ha0 had)
   have hr₀b := hr₀a.trans had
   exact (Generic.selected_low_finalized_below_origin_geometry Gall srcAll hrun

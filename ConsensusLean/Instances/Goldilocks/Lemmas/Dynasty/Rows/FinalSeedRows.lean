@@ -61,7 +61,7 @@ theorem final_high_row_member (Q : HealthyQueryAt S A V cfg cap) {a T d : Time}
   have hac := projectedTrace_acRun S policy Q.run.2 Q.hn Q.valid rfl Q.noCollision
   obtain ⟨-, hz0, -, c, hsnap⟩ := final_cutZ_snapshot Q
   exact native_high_row_member S cfg.epochOf Q.run Q.hn Q.valid Q.noCollision
-    Q.observationBudget.1 Q.gst _ _ _ _ _ _ hrun.toLocalRun
+    Q.observationBudget.1 Q.gst _ _ _ _ _ _ hrun.toLocalRun (OnBlockLaw.dynasty_client _ _)
     (Simulation.nativeEventLabels_eventPairing S policy Q.run.2 Q.hn _ _ _)
     _ hac.localRun hrun.vstart a T d c hd (hdb.trans Q.deadline_bounded) hzd hz0 hsnap
     (fun k hk => final_quarantine_through_drain Q ha (hk.trans hT)) hdrain
@@ -95,7 +95,7 @@ theorem final_seed_causal_rows (Q : HealthyQueryAt S A V cfg cap) {a T : Time}
     (heldStoreGeometry S policy Q.run.2 Q.hn Q.deadline Q.valid Q.noCollision)
     (Simulation.projectedTrace_sourceCalls S policy Q.run.2 Q.hn _ Q.deadline)
     (Simulation.nativeEventLabels_eventPairing S policy Q.run.2 Q.hn _ _ _)
-    hrun.toLocalRun hac.localRun hrun.vstart hz0 hzd hsnap hTd
+    hrun.toLocalRun (OnBlockLaw.dynasty_client _ _) hac.localRun hrun.vstart hz0 hzd hsnap hTd
     (fun k hk => final_quarantine_through_drain Q ha (hk.trans hT))
 
 set_option backward.isDefEq.respectTransparency false in
@@ -163,7 +163,7 @@ theorem final_seed_held (Q : HealthyQueryAt S A V cfg cap) {a T : Time}
     (heldStoreGeometry S policy Q.run.2 Q.hn Q.deadline Q.valid Q.noCollision)
     (Simulation.projectedTrace_sourceCalls S policy Q.run.2 Q.hn _ Q.deadline)
     (Simulation.nativeEventLabels_eventPairing S policy Q.run.2 Q.hn _ _ _)
-    hrun.toLocalRun hac hz0 hzd hsnap ha (haT.trans hTd) hqa
+    hrun.toLocalRun (OnBlockLaw.dynasty_client _ _) hac hz0 hzd hsnap ha (haT.trans hTd) hqa
     (final_syncACAt Q le_rfl) (by
     intro y k hy hkb hr
     have hnext : AC.gbar Q.gst < Q.params.ts (Q.params.slot (AC.gbar Q.gst) + 1 : Nat) := by

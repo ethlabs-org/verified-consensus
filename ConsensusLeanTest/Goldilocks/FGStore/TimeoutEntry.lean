@@ -20,10 +20,10 @@ permits. So when every row of the justifying quorum comes from a record that per
 quorum row without that pair. Here, with one honest validator (`n = 1`, no faulty rows), the
 record of `w₀` does not permit `(2, Bs)`, because after its target vote for
 `Bs` at height `2` it signs a timeout at height `2` naming the fork entry `Bk`
-(`witnessedHeightPair` gives a timeout since `target[2] = Bs ≠ Bk`; the `sent` check blocks only the same
-root), so `timeout[2] = {Bk} ⊄ {Bs}`. Then its target row for `Bf` (height `3`, previous height
-justified) carries no finality pair, so `Bc` does not finalize `(2, Bs)` and cannot justify `Bf`
-(`h_F = 1 ≠ 2 = h_j`): it times out into the entry `Bc` (height `4`, `h_j = 2`). The row for
+(`witnessedHeightPair` gives a timeout since `target[2] = Bs ≠ Bk`; the `sent` check blocks only
+the same root), so `timeout[2] = {Bk} ⊄ {Bs}`. Then its target row for `Bf` (height `3`, previous
+height justified) carries no finality pair, so `Bc` does not finalize `(2, Bs)` and cannot justify
+`Bf` (`h_F = 1 ≠ 2 = h_j`): it times out into the entry `Bc` (height `4`, `h_j = 2`). The row for
 `Bc` again carries no finality pair, so the justifier `Bx` finalizes nothing: `σ[Bx].F` is
 genesis with `h_F = 1`, against `σ[Bc].J = Bs`, `σ[Bc].h_j = 2`. (The other route, a faulty
 row in an `n = 4` quorum that omits the pair, is not needed.)
@@ -154,7 +154,8 @@ def ΛK : FG.Record := Λ₁.recordAtt aK
 
 /-- On `stK` and `Λ₁`, `fg_attest` with source `Bk` signs the timeout `aK`: `target[2] = Bs`
 names another block, and `a₁` (a target vote for `Bs`) does not block a timeout for `Bk`. -/
-theorem attest_stK : stK.attest Λ₁ w₀ Bk = some (aK, ΛK) := rfl
+theorem attest_stK :
+    stK.witnessedAttest Λ₁ w₀ Bk = some (aK, ΛK) := rfl
 
 /-- `stK` with `aK` pooled. -/
 def stKa : Store P₁ Unit := { stK with atts := [a₀, a₁, aK] }
@@ -167,7 +168,8 @@ def aF : FG.Att P₁.n := ⟨w₀, 3, 2, false, none⟩
 def ΛF : FG.Record := ΛK.recordAtt aF
 
 /-- On `stKa` and `ΛK`, `fg_attest` with source `Bf` signs `aF`. -/
-theorem attest_stKa : stKa.attest ΛK w₀ Bf = some (aF, ΛF) := rfl
+theorem attest_stKa :
+    stKa.witnessedAttest ΛK w₀ Bf = some (aF, ΛF) := rfl
 
 /-- `stK` with `aK` and `aF` pooled. -/
 def stKb : Store P₁ Unit := { stK with atts := [a₀, a₁, aK, aF] }
@@ -279,7 +281,8 @@ def aC : FG.Att P₁.n := ⟨w₀, 4, 4, false, none⟩
 def ΛC : FG.Record := ΛF.recordAtt aC
 
 /-- On `stC` and `ΛF`, `fg_attest` with source `Bc` signs `aC`. -/
-theorem attest_stC : stC.attest ΛF w₀ Bc = some (aC, ΛC) := rfl
+theorem attest_stC :
+    stC.witnessedAttest ΛF w₀ Bc = some (aC, ΛC) := rfl
 
 /-- `stC` with `aC` pooled. -/
 def stCa : Store P₁ Unit := { stC with atts := [a₀, a₁, aK, aF, aC] }
@@ -498,7 +501,9 @@ theorem trT_exec (i : Nat) (ℓ : FGLabel P₁ Unit) (h : trT.label i = some ℓ
     ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
   · change FGLabel.Step w₀ (trT.state w₀ 0) _ (Store.init (), Λ₀)
     rw [h0]
-    exact ⟨rfl, by rw [attest_init]; exact ⟨rfl, rfl⟩⟩
+    exact ⟨rfl, by
+      rw [show (Store.init ()).witnessedAttest FG.Record.empty w₀ g₁ = _ from attest_init]
+      exact ⟨rfl, rfl⟩⟩
   · change FGLabel.Step w₀ (trT.state w₀ 1) _ (stA, Λ₀)
     rw [h1]
     rfl
@@ -507,7 +512,7 @@ theorem trT_exec (i : Nat) (ℓ : FGLabel P₁ Unit) (h : trT.label i = some ℓ
     exact Or.inl ⟨rfl, onBlock_stA_Bs, rfl⟩
   · change FGLabel.Step w₀ (trT.state w₀ 3) _ (stBs, Λ₁)
     rw [h3]
-    exact ⟨rfl, by rw [attest_stBs]; exact ⟨rfl, rfl⟩⟩
+    exact ⟨rfl, by rw [show stBs.witnessedAttest Λ₀ w₀ Bs = _ from attest_stBs]; exact ⟨rfl, rfl⟩⟩
   · change FGLabel.Step w₀ (trT.state w₀ 4) _ (stBa, Λ₁)
     rw [h4]
     rfl

@@ -35,6 +35,8 @@ theorem native_high_origin_votes_before
     ∀ law labels proposer dg ini ownOrigin,
     Growing.LocalRunWith law labels proposer dg H
       (fun v : AC.Vote (Fintype.card V) => v.val) tr ini ownOrigin →
+    (∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th)) →
     Compose.EventPairing labels → Compose.SelectedEventLaws tr H labels →
     Compose.TickCalendar labels →
     ∀ (cm : Time → Finset (Fin sp.n)) (βK : ℚ),
@@ -53,7 +55,7 @@ theorem native_high_origin_votes_before
       ∀ y ell e, y ∈ H (tr.time k) → AC.CastAt tr.projAC y k ell e → j < e.msg.slot →
         AC.VoteExtends (tr.HonestBlocksAt H) e.msg B := by
   dsimp only
-  intro law labels proposer dg ini ownOrigin hrun pairing events calendar cm βK hac hK
+  intro law labels proposer dg ini ownOrigin hrun hattest pairing events calendar cm βK hac hK
     hcf hβ hpos hawake c hz0 hzb hsnap hq hsync
   let tr := projectedTrace S epochOf run.2 hn
   let sp := S.params (Model.pubOf run.1) hn
@@ -87,7 +89,7 @@ theorem native_high_origin_votes_before
   · intro y k ell e hy hkb hc E C hE hET hEh hEC hlt
     have hC := (Anc.mem hEC (fun h => by subst C; omega)).2
     exact native_left_entry_vote_origin S epochOf run hn hv hcol hb g hz0 (hzb.trans hbh)
-      law labels proposer dg ini ownOrigin hrun pairing events calendar ini
+      law labels proposer dg ini ownOrigin hrun hattest pairing events calendar ini
       (Generic.dictOfTime sp cm) hac hK y k c hy (hkb.trans hbh) hsnap
       (fun D hD => hkb.trans (hq D hD)) hc hC hE hET hEh hEC hlt
 
@@ -156,6 +158,8 @@ private theorem signed_source_high_origin
     {ini : Fin sp.n → (goldilocksNode sp).State}
     {ownOrigin : Fin sp.n → Nat → AC.Blk sp.n (List (FG.Att sp.n)) → Prop}
     (hrun : Growing.LocalRunWith law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (pairing : Compose.EventPairing labels)
     (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) ini)
     {c : Nat} (hz0 : 0 ≤ Healing.cutZ sp.toParams g)
@@ -169,7 +173,7 @@ private theorem signed_source_high_origin
       Anc (tr.HonestBlocksAt H) C O := by
   have hvk := hrun.antitone (le_max_right _ _) hv
   obtain ⟨r, hrk, hR, ht, E, hE, _, hEC, hEh, _⟩ :=
-    Generic.selected_sign_from_report_of_geometry G src hrun (OnBlockLaw.dynasty_client _ _) hvk hkb hc
+    Generic.selected_sign_from_report_of_geometry G src hrun hattest hvk hkb hc
   have hvr := hrun.antitone (hrun.time_mono hrk.le) hvk
   have hrb := (hrun.time_mono hrk.le).trans hkb
   have hhC : Healing.Growing.HZ tr H g + 1 ≤ ((tr.state v r).fg.σ C.root).h :=
@@ -207,6 +211,8 @@ theorem native_high_signing_sources_compatible
     ∀ law labels proposer dg ini ownOrigin,
     Growing.LocalRunWith law labels proposer dg H
       (fun v : AC.Vote (Fintype.card V) => v.val) tr ini ownOrigin →
+    (∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th)) →
     Compose.EventPairing labels → Compose.SelectedEventLaws tr H labels →
     Compose.TickCalendar labels →
     ∀ (cm : Time → Finset (Fin sp.n)) (βK : ℚ),
@@ -227,7 +233,7 @@ theorem native_high_signing_sources_compatible
     tr.CallAt w l (.fg (.attest D (some row))) → Healing.Growing.HZ tr H g + 1 ≤ row.h →
       Compatible (tr.HonestBlocksAt H) C D := by
   dsimp only
-  intro law labels proposer dg ini ownOrigin hrun pairing events calendar cm βK hac hK
+  intro law labels proposer dg ini ownOrigin hrun hattest pairing events calendar cm βK hac hK
     hcf hβ hpos hawake c hz0 hzb hsnap hq hsync v k C att w l D row
     hvk hkb hc hh hwl hlb hd hrow
   let tr := projectedTrace S epochOf run.2 hn
@@ -237,13 +243,13 @@ theorem native_high_signing_sources_compatible
   have src := Simulation.projectedTrace_sourceCalls S epochOf
     run.2 hn H b
   obtain ⟨i, hik, j, O, ho, hCO⟩ :=
-    signed_source_high_origin G src hrun pairing hac hz0 hzb hsnap hq hvk hkb hc hh
+    signed_source_high_origin G src hrun hattest pairing hac hz0 hzb hsnap hq hvk hkb hc hh
   obtain ⟨r, hrl, m, W, hW, hDW⟩ :=
-    signed_source_high_origin G src hrun pairing hac hz0 hzb hsnap hq hwl hlb hd hrow
+    signed_source_high_origin G src hrun hattest pairing hac hz0 hzb hsnap hq hwl hlb hd hrow
   have hib := (hrun.time_mono hik.le).trans hkb
   have hrb := (hrun.time_mono hrl.le).trans hlb
   have high := native_high_origin_votes_before S epochOf run hn hv hcol hb hobs g b hbh
-    law labels proposer dg ini ownOrigin hrun pairing events calendar cm βK hac hK
+    law labels proposer dg ini ownOrigin hrun hattest pairing events calendar cm βK hac hK
     hcf hβ hpos hawake c hz0 hzb hsnap hq hsync
   have count : ∀ x q s B, Healing.Growing.HighOrigin tr H g x q s B →
       tr.time q ≤ b → ∀ t, 0 ≤ t → t ≤ b →
@@ -287,6 +293,8 @@ theorem native_high_reset_row_fields
     ∀ law labels proposer dg ini ownOrigin,
     Growing.LocalRunWith law labels proposer dg H
       (fun v : AC.Vote (Fintype.card V) => v.val) tr ini ownOrigin →
+    (∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th)) →
     Compose.EventPairing labels → Compose.SelectedEventLaws tr H labels →
     Compose.TickCalendar labels →
     ∀ (cm : Time → Finset (Fin sp.n)) (βK : ℚ),
@@ -322,14 +330,14 @@ theorem native_high_reset_row_fields
         a.fin = some (((tr.state y m).fg.σ T.root).hj,
           ((tr.state y m).fg.σ T.root).J)) := by
   dsimp only
-  intro law labels proposer dg ini ownOrigin hrun pairing events calendar cm βK hac hK
+  intro law labels proposer dg ini ownOrigin hrun hattest pairing events calendar cm βK hac hK
     hcf hβ hpos hawake c hz0 hzb hsnap hq hsync z j a C y m t T
     hz hjb hc ht htb hm hy hT hTe hah hh hprev hwitness hjust
   let tr := projectedTrace S epochOf run.2 hn
   let sp := S.params (Model.pubOf run.1) hn
   let H := fun t => {y | run.2.key y ∉ run.2.faultyAt t}
   have pair := native_high_signing_sources_compatible S epochOf run hn hv hcol hb hobs g b hbh
-    law labels proposer dg ini ownOrigin hrun pairing events calendar cm βK hac hK
+    law labels proposer dg ini ownOrigin hrun hattest pairing events calendar cm βK hac hK
     hcf hβ hpos hawake c hz0 hzb hsnap hq hsync
   have priorHonest : ∀ k, k ≤ j → z ∈ H (max (Healing.cutZ sp.toParams g) (tr.time k)) :=
     fun k hkj => hrun.antitone (max_le_max le_rfl (hrun.time_mono hkj)) hz

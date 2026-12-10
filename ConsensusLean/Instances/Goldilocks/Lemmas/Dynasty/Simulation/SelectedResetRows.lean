@@ -62,7 +62,8 @@ theorem selected_reset_row_fields (hv : rho.ExecutionValid) (hcol : ¬ rho.HashC
     (projectedTrace_sourceCalls S epochOf rho hn H horizon)
     (projectedTrace_honest_blocks_coherent S epochOf rho hn hv hcol)
     (projectedTrace_localRun S epochOf rho hn hv hcol)
-    hz hjb hc ht htb hm hy hT hTe hah hCT hsources hjust hprev hpairs
+    (OnBlockLaw.dynasty_client _ _) hz hjb hc ht htb hm hy hT hTe hah hCT hsources hjust hprev
+    hpairs
   exact ⟨fields.2.2.1, fun hprev _ => fields.2.2.2 hprev⟩
 
 end Consensus.Goldilocks.Dynasty.Simulation
@@ -111,7 +112,7 @@ theorem final_signing_justified_roots_eq (Q : HealthyQueryAt S A V cfg cap)
     (hr.time_nonneg j) (fun q hq => hr.time_mono hq.le) hz
     (hr.time_nonneg j) (fun q hq => hr.time_mono hq.le) hz
     hhorizon hhorizon budget budget ?_ hW hD he
-  apply Healing.Growing.selected_held_rows_safe_with hr ?_
+  apply Healing.Growing.selected_held_rows_safe_with hr (OnBlockLaw.dynasty_client _ _) ?_
     (hr.time_nonneg j) (fun q hq => hr.time_mono hq.le) hz
     (hr.time_nonneg j) (fun q hq => hr.time_mono hq.le) hz
   intro v k src a _ _

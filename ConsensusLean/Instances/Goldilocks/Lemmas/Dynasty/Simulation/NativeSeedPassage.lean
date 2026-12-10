@@ -354,6 +354,7 @@ theorem final_high_finalized_origin (Q : HealthyQueryAt S A V cfg cap)
     fun hf => hav (Q.run.2.faultyAt_mono hrh hf)
   obtain ⟨_, _, _, _, _, hrow, hheight⟩ :=
     Generic.selected_observed_row_entry_of_geometry G src hU hr.toLocalRun
+    (OnBlockLaw.dynasty_client _ _)
       ht le_rfl hrh hle hz hF hX ha haT havr
   have hah : Healing.Growing.HZ Q.trace
       (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t}) Q.gst + 1 ≤ att.h := by
@@ -362,7 +363,9 @@ theorem final_high_finalized_origin (Q : HealthyQueryAt S A V cfg cap)
   obtain ⟨m, hmr, _, k, hkm, _, D, ⟨q, hqk, hD, hDT⟩,
       w, hwk, C, l, O, OV, hC, hO, hDC, _⟩ :=
     native_high_row_member S cfg.epochOf Q.run Q.hn Q.valid Q.noCollision
-      Q.observationBudget.1 Q.gst _ _ _ _ _ _ hr.toLocalRun pairing _ hac.localRun
+      Q.observationBudget.1 Q.gst _ _ _ _ _ _ hr.toLocalRun (OnBlockLaw.dynasty_client _ _) pairing
+      _
+        hac.localRun
       hac.vstart a T (Q.trace.time r) c ht hrh hzr hz0 hsnap hpre hdrain
       z r hle hz X hX att ha havr hah
   have hqt : ∀ j < q, Q.trace.time j ≤ Q.trace.time r :=
@@ -1042,7 +1045,7 @@ theorem final_seed_signatures (Q : HealthyQueryAt S A V cfg cap) {a : Time}
     · exact Or.inl rfl
     right
     congr 1
-    apply Healing.Growing.selected_record_entry_eq G src hr
+    apply Healing.Growing.selected_record_entry_eq G src hr (OnBlockLaw.dynasty_client _ _)
       (fun W => Anc (Q.trace.HonestBlocksAt H) W Pr)
       (fun _ _ hWV hV => hWV.trans hV) (fun _ _ hW hV => Anc.total hcoh hW hV)
       (hr.time_nonneg r) hrb (fun j hj => hr.time_mono (by omega)) hzr h1 ?_
@@ -1064,11 +1067,13 @@ theorem final_seed_signatures (Q : HealthyQueryAt S A V cfg cap) {a : Time}
     obtain rfl : P = Pr := hcoh.1 (hsub hP') (hsub hPr) hPr'
     exact hCP'.mono hsub
   obtain ⟨j, att, hs, hjr, hah, haT⟩ := Healing.Growing.selected_sign_of_report_of_lock G src
-    hr hzr hrb hrep hatt htime hfg hp0 hpb hpk hp hT hTe hTR hRh hlock
+    hr (OnBlockLaw.dynasty_client _ _) hzr hrb hrep hatt htime hfg hp0 hpb hpk hp hT hTe hTR hRh
+    hlock
   obtain ⟨C', hc'⟩ := hs
   have hzj : z ∈ H (Q.trace.time j) := fun hf => hzr (Q.run.2.faultyAt_mono hjr hf)
-  exact ⟨j, att, ⟨C', hc'⟩, hjr.trans hrc,
-    (FG.Record.createAtt_some (hr.cutLaw z j _ hc' hzj).1).1, hah, haT⟩
+  have hatt := (hr.cutLaw z j _ hc' hzj).1
+  rw [OnBlockLaw.dynasty_client, FG.ClientRule.targeted_create] at hatt
+  exact ⟨j, att, ⟨C', hc'⟩, hjr.trans hrc, (FG.Record.createAtt_some hatt).1, hah, haT⟩
 
 set_option backward.isDefEq.respectTransparency false in
 /-- **The native seed height** on the actual own step: a seed with

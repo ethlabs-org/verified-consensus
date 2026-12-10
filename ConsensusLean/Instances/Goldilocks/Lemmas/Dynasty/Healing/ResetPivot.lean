@@ -44,6 +44,8 @@ theorem native_reset_pivot {V : Type} [Fintype V] [DecidableEq V]
       (fun t => {y | run.2.key y ∉ run.2.faultyAt t})
       (fun v : AC.Vote (Fintype.card V) => v.val)
         (projectedTrace S epochOf run.2 hn) ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (pairing : Compose.EventPairing labels)
     (events : Compose.SelectedEventLaws (projectedTrace S epochOf run.2 hn)
       (fun t => {y | run.2.key y ∉ run.2.faultyAt t}) labels)
@@ -232,7 +234,8 @@ theorem native_reset_pivot {V : Type} [Fintype V] [DecidableEq V]
     refine Healing.proposal_suffix_viable_of_floor hPhi hPhiU hfr hd hDt hsD ?_
     intro X hX hDX
     exact (native_reset_proposal_floor S epochOf run hn hv hcol hb hobs g a b hz0 hzb law labels
-      proposer dg ini ownOrigin hrun pairing acIni K hac hK hfrac c hsnap reset hcover hbh hp hci
+      proposer dg ini ownOrigin hrun hattest pairing acIni K hac hK hfrac c hsnap reset hcover hbh
+      hp hci
       hcall hti hib hgu hR (W := X)
       (fun x r l O ho hrt => (hDold O (Or.inl ⟨x, r, l, ho, hrt⟩)).trans hDX)
       (fun hc C s hM hs => (hDold C (Or.inr ⟨hc, s, hM, hs⟩)).trans hDX)).2 hX
@@ -265,7 +268,8 @@ theorem native_reset_pivot {V : Type} [Fintype V] [DecidableEq V]
     obtain ⟨hy, hc, hes, hjb, hE⟩ := h
     exact native_reset_vote_anchor S epochOf run hn hv hcol hb hobs ahead hahead hbP g a b hz0 hzb
         law
-      labels proposer dg ini ownOrigin hrun pairing events calendar acIni K hac hK hfrac hpos c
+      labels proposer dg ini ownOrigin hrun hattest pairing events calendar acIni K hac hK hfrac
+      hpos c
           hsnap
       reset hcover hti hgu hR hBU hBQ hQU hDQ
       (fun x r l O ho hrt => hDold O (Or.inl ⟨x, r, l, ho, hrt⟩))

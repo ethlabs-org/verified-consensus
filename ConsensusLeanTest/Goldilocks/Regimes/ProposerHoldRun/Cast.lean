@@ -251,7 +251,7 @@ theorem group_accept {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) {j : Nat}
         · rfl
         · rename_i h
           exact absurd ⟨Nat.zero_lt_one, fun a ha => (List.not_mem_nil (a := a) ha).elim⟩ h)
-    rw [hlaw] at hst'
+    rw [hlaw.1] at hst'
     cases hst'
 
 /-! ### The vote on a ready receipt -/

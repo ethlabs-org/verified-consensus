@@ -45,6 +45,8 @@ theorem ownProposalAt_window_witness
       (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot)
       (fun t => {y | rho.key y ∉ rho.faultyAt t})
       (projectedTrace S epochOf rho hn) ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (hac : AC.Growing.ACRun proposer (projectedTrace S epochOf rho hn).projAC
       (fun t => {y | rho.key y ∉ rho.faultyAt t})
       ((projectedTrace S epochOf rho hn).HonestBlocksAt
@@ -98,7 +100,7 @@ theorem ownProposalAt_window_witness
     have he : rho.horizon = horizon := Option.some.inj (Option.mem_def.mp hhorizon)
     subst horizon
     exact hawake.2.2
-  have hfull := Healing.Growing.full_frame_viable_witness_atWith facts crossing hrun
+  have hfull := Healing.Growing.full_frame_viable_witness_atWith facts crossing hrun hattest
     hinput hac.localRun.coherent hhon hqh hbudget hF hcarrier hj hmax
   exact Healing.Growing.proposal_window_witness_of_placement hrun.time_mono hwin
     (ownProposalAt_window_placement S epochOf rho hn hv hcol hac ho hh hslot hlo hhi hfull)
@@ -121,6 +123,8 @@ theorem ownProposalAt_accepted_window_witness
       (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot)
       (fun t => {y | rho.key y ∉ rho.faultyAt t})
       (projectedTrace S epochOf rho hn) ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (hac : AC.Growing.ACRun proposer (projectedTrace S epochOf rho hn).projAC
       (fun t => {y | rho.key y ∉ rho.faultyAt t})
       ((projectedTrace S epochOf rho hn).HonestBlocksAt
@@ -163,7 +167,8 @@ theorem ownProposalAt_accepted_window_witness
       (isTop → (((projectedTrace S epochOf rho hn).state y (k + 1)).fg.σ B.root).h = M - 1 →
         Anc ((projectedTrace S epochOf rho hn).HonestBlocksAt
           (fun t => {y | rho.key y ∉ rho.faultyAt t})) J B) := by
-  have bound := ownProposalAt_window_witness S epochOf rho hn hv hcol facts crossing hrun hac
+  have bound := ownProposalAt_window_witness S epochOf rho hn hv hcol facts crossing hrun hattest
+      hac
     hinput hwin ho hh hslot hlo hhi hbudget hF hcarrier hj hmax
   obtain ⟨_, _, _, _, _, hc, _, _⟩ :=
     (Compose.ownProposalAt_iff _ _ _ _ _ _).mp ho
@@ -192,6 +197,8 @@ theorem optimistic_next_proposal_of_early_call
     (hrun : Growing.GoldilocksRunWith law labels proposer
       (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot) H
       (projectedTrace S epochOf rho hn) ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     {CK : AC.CommitteeDict (Fintype.card V)}
     (hac : AC.Growing.ACRun proposer (projectedTrace S epochOf rho hn).projAC H
       ((projectedTrace S epochOf rho hn).HonestBlocksAt H) acini)
@@ -253,7 +260,8 @@ theorem optimistic_next_proposal_of_early_call
       2 * (CK.committee r ∩ (H ((projectedTrace S epochOf rho hn).time i))ᶜ).ncard <
         (S.params (pubOf E) hn).committeeSize) :
     Anc ((projectedTrace S epochOf rho hn).HonestBlocksAt H) X d.head := by
-  apply Healing.Growing.optimistic_next_proposal_of_early_call_atWith facts crossing hrun (OnBlockLaw.dynasty_client _ _) hac
+  apply Healing.Growing.optimistic_next_proposal_of_early_call_atWith facts crossing hrun hattest
+      hac
     hPK hsize hinput hac.localRun.coherent hframe geometry hhorizon hbudget hsync hcatch hg
     hx hopt hXD hXQ hw halo hahi ha hat hvi hy hilo hihi hc hcall hti hd
   · intro k hki C CV
@@ -278,6 +286,8 @@ theorem later_heads_of_early_call
     (hrun : Growing.GoldilocksRunWith law labels proposer
       (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot) H
       (projectedTrace S epochOf rho hn) ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     {CK : AC.CommitteeDict (Fintype.card V)}
     (hac : AC.Growing.ACRun proposer (projectedTrace S epochOf rho hn).projAC H
       ((projectedTrace S epochOf rho hn).HonestBlocksAt H) acini)
@@ -375,7 +385,8 @@ theorem later_heads_of_early_call
         (AC.acProposal (S.params (pubOf E) hn) ((projectedTrace S epochOf rho hn).projAC.state y i)
           ell.frame ((projectedTrace S epochOf rho hn).time i)).2 = some (d, pay) →
           Anc ((projectedTrace S epochOf rho hn).HonestBlocksAt H) X d.head) := by
-  apply Healing.Growing.later_heads_of_early_call_atWith facts crossing hrun (OnBlockLaw.dynasty_client _ _) hac hPK hTK hsize
+  apply Healing.Growing.later_heads_of_early_call_atWith facts crossing hrun hattest hac hPK hTK
+      hsize
     hinput hframe geometry hhorizon hbudget hsync hcatch hg hlo hXQ hw halo hahi ha hat hvi
     hbase hbatch
   intro m hsm hmN y i ell hy hc hcall hti hib
@@ -402,6 +413,8 @@ theorem optimistic_later_heads_of_early_call
     (hrun : Growing.GoldilocksRunWith law labels proposer
       (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot) H
       (projectedTrace S epochOf rho hn) ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     {CK : AC.CommitteeDict (Fintype.card V)}
     (hac : AC.Growing.ACRun proposer (projectedTrace S epochOf rho hn).projAC H
       ((projectedTrace S epochOf rho hn).HonestBlocksAt H) acini)
@@ -508,9 +521,10 @@ theorem optimistic_later_heads_of_early_call
   intro r hr hrN
   have hsync0 := hsync s le_rfl (hr.trans hrN)
   have hbase := Healing.Growing.optimistic_next_votes_of_early_call_atWith facts crossing
-    hrun hac hPK hTK hsize hinput hac.localRun.coherent hframe geometry hhorizon hbudget
+    hrun hattest hac hPK hTK hsize hinput hac.localRun.coherent hframe geometry hhorizon hbudget
     hsync0 hcatch hg hlo hx hopt hXD hXQ hw halo hahi ha hat hvi hfirst
-  obtain ⟨hvotes, hprops⟩ := later_heads_of_early_call S epochOf rho hn hv facts crossing hrun hac
+  obtain ⟨hvotes, hprops⟩ := later_heads_of_early_call S epochOf rho hn hv facts crossing hrun
+      hattest hac
     hPK hTK hsize hinput hframe geometry hhorizon hbudget
     (fun m hsm hmN => hsync m (by omega) hmN) hcatch hg hlo hXQ hw halo hahi ha hat hvi
     hbase hbatch (fun m hsm hmN y i ell hy hc hcall hti hib => by
@@ -520,7 +534,8 @@ theorem optimistic_later_heads_of_early_call
   by_cases heq : r = s + 1
   · subst r
     intro y i ell hy hc hcall hti hib d pay hd
-    exact optimistic_next_proposal_of_early_call S epochOf rho hn hv facts crossing hrun hac hPK
+    exact optimistic_next_proposal_of_early_call S epochOf rho hn hv facts crossing hrun hattest hac
+        hPK
       hsize hinput hframe geometry hhorizon hbudget hsync0 hcatch hg hx hopt hXD hXQ
       hw halo hahi ha hat hvi hy (hti ▸ hlo) hib hc hcall hti hd
       (hproposal s le_rfl hrN y i ell hy hc hcall hti hib).1
@@ -541,6 +556,8 @@ theorem regular_later_heads_of_early_call
     (hrun : Growing.GoldilocksRunWith law labels proposer
       (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot) H
       (projectedTrace S epochOf rho hn) ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     {CK : AC.CommitteeDict (Fintype.card V)}
     (hac : AC.Growing.ACRun proposer (projectedTrace S epochOf rho hn).projAC H
       ((projectedTrace S epochOf rho hn).HonestBlocksAt H) acini)
@@ -647,7 +664,7 @@ theorem regular_later_heads_of_early_call
         (AC.acProposal (S.params (pubOf E) hn) ((projectedTrace S epochOf rho hn).projAC.state y i)
           ell.frame ((projectedTrace S epochOf rho hn).time i)).2 = some (d, pay) →
           Anc ((projectedTrace S epochOf rho hn).HonestBlocksAt H) D d.head) := by
-  apply Healing.Growing.regular_later_heads_of_early_call_atWith facts crossing hrun (OnBlockLaw.dynasty_client _ _) (OnBlockLaw.dynasty_client _ _) hac
+  apply Healing.Growing.regular_later_heads_of_early_call_atWith facts crossing hrun hattest hac
     hPK hTK hsize hinput hframe geometry hhorizon hbudget hsync hcatch hg hslow hlo hN
     hx horigin hchi hDQ hw halo hahi ha hat hvi hfirst hbatch
   intro m hsm hmN y i ell hy hc hcall hti hib
@@ -676,6 +693,8 @@ theorem regular_result_classification_of_window
     (hrun : Growing.GoldilocksRunWith law labels proposer
       (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot) H
       (projectedTrace S epochOf rho hn) ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     {CK : AC.CommitteeDict (Fintype.card V)}
     (hac : AC.Growing.ACRun proposer (projectedTrace S epochOf rho hn).projAC H
       ((projectedTrace S epochOf rho hn).HonestBlocksAt H) acini)
@@ -735,7 +754,7 @@ theorem regular_result_classification_of_window
           ∃ L ∈ (projectedTrace S epochOf rho hn).HonestBlocksAt H, L.root = l.block ∧
             ell.frame.Anc Hd L ∧ Anc ((projectedTrace S epochOf rho hn).HonestBlocksAt
                 H) L D)) := by
-  apply Healing.PU.regular_result_classification_of_window_atWith facts crossing hrun (OnBlockLaw.dynasty_client _ _) hac
+  apply Healing.PU.regular_result_classification_of_window_atWith facts crossing hrun hattest hac
     hinput hframe geometry hhorizon hbudget hsync hm hwarm hpos hs₀ ?_ hawake hnr
     hx hres hchi hbatch hpool hf
   intro y t hy _ hp hw
@@ -763,6 +782,8 @@ theorem regular_later_heads_of_window
     (hrun : Growing.GoldilocksRunWith law labels proposer
       (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot) H
       (projectedTrace S epochOf rho hn) ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     {CK : AC.CommitteeDict (Fintype.card V)}
     (hac : AC.Growing.ACRun proposer (projectedTrace S epochOf rho hn).projAC H
       ((projectedTrace S epochOf rho hn).HonestBlocksAt H) acini)
@@ -877,7 +898,7 @@ theorem regular_later_heads_of_window
         (AC.acProposal (S.params (pubOf E) hn) ((projectedTrace S epochOf rho hn).projAC.state y i)
           ell.frame ((projectedTrace S epochOf rho hn).time i)).2 = some (d, pay) →
           Anc ((projectedTrace S epochOf rho hn).HonestBlocksAt H) D d.head) := by
-  apply Healing.Growing.regular_later_heads_of_window_atWith facts crossing hrun (OnBlockLaw.dynasty_client _ _) hac
+  apply Healing.Growing.regular_later_heads_of_window_atWith facts crossing hrun hattest hac
     hPK hTK hsize hinput hframe geometry hhorizon hbudget hsync hcatch hm hwarm hpos hs₀
     hslow hN hsN ?_ hawake hnr hx horigin hchi hresultBatch hresultPool hresultHalf hfirst
     hbatch
@@ -916,6 +937,8 @@ theorem regular_later_heads_of_lock_origin_window
     (hrun : Growing.GoldilocksRunWith law labels proposer
       (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot) H
       (projectedTrace S epochOf rho hn) ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     {CK : AC.CommitteeDict (Fintype.card V)}
     (hac : AC.Growing.ACRun proposer (projectedTrace S epochOf rho hn).projAC H
       ((projectedTrace S epochOf rho hn).HonestBlocksAt H) acini)
@@ -1043,7 +1066,7 @@ theorem regular_later_heads_of_lock_origin_window
     rw [AC.ts_succ]
     linarith
   have hjs₀ : s₀ ≤ j - 1 := by omega
-  apply regular_later_heads_of_window S epochOf rho hn hv hH facts crossing hrun hac
+  apply regular_later_heads_of_window S epochOf rho hn hv hH facts crossing hrun hattest hac
     hPK hTK hsize hinput hframe geometry hhorizon hbudget hsync hcatch
     (hm.trans (hts hjs₀)) hjwarm (by omega) hjs₀ hslow hN (by omega) hawake hnr hxa horigin
     hahi (hbatch j (by omega) (by omega) x a hxa hat hahi) hpool hh
@@ -1077,6 +1100,8 @@ theorem optimistic_later_heads_of_lock_origin_window
     (hrun : Growing.GoldilocksRunWith law labels proposer
       (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot) H
       (projectedTrace S epochOf rho hn) ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     {CK : AC.CommitteeDict (Fintype.card V)}
     (hac : AC.Growing.ACRun proposer (projectedTrace S epochOf rho hn).projAC H
       ((projectedTrace S epochOf rho hn).HonestBlocksAt H) acini)
@@ -1193,7 +1218,7 @@ theorem optimistic_later_heads_of_lock_origin_window
     change (m + 1 : Int) ≤ (sp.slot (tr.time q) : Int)
     rw [hslot]
     omega
-  apply optimistic_later_heads_of_early_call S epochOf rho hn hv facts crossing hrun hac
+  apply optimistic_later_heads_of_early_call S epochOf rho hn hv facts crossing hrun hattest hac
     hPK hTK hsize hinput hframe geometry hhorizon hbudget
     (fun m hjm hmN => hsync g _ le_rfl (by
       have h := hts hmN
@@ -1229,6 +1254,8 @@ theorem later_proposal_head_of_lock_origin_window
     (hrun : Growing.GoldilocksRunWith law labels proposer
       (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot) H
       (projectedTrace S epochOf rho hn) ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     {CK : AC.CommitteeDict (Fintype.card V)}
     (hac : AC.Growing.ACRun proposer (projectedTrace S epochOf rho hn).projAC H
       ((projectedTrace S epochOf rho hn).HonestBlocksAt H) acini)
@@ -1348,7 +1375,7 @@ theorem later_proposal_head_of_lock_origin_window
     have hclo : sp.ts s₀ ≤ tr.time c := by rw [hti]; exact halo.trans hat.le
     have hfr := (hrun.cutLaw x a _ (Compose.projAC_callAt.mp ha) hxa).1
     rw [hfr, Node.frame_eq, Store.toFrame_F] at hRF
-    exact hRF.trans (Shadow.PU.Growing.F_anc_proposal_head_atWith facts crossing hrun (OnBlockLaw.dynasty_client _ _) hac
+    exact hRF.trans (Shadow.PU.Growing.F_anc_proposal_head_atWith facts crossing hrun hattest hac
       hinput hac.localRun.coherent hframe geometry hhorizon hbudget hxa hz
       halo hahi hclo hchi hcp hcall hti hd)
   rcases horigin with ⟨hregular, hjw, hXD⟩ | ⟨ellw, CV, ha, hD, hopt, hjw, hRA⟩ |
@@ -1365,7 +1392,8 @@ theorem later_proposal_head_of_lock_origin_window
       change tr.time a < sp.ts r at hat
       linarith
     exact hXD.trans ((regular_later_heads_of_lock_origin_window S epochOf rho hn hv hH facts
-      crossing hrun hac hPK hTK hsize hinput hframe geometry hhorizon hbudget hsync hcatch hm hN
+      crossing hrun hattest hac hPK hTK hsize hinput hframe geometry hhorizon hbudget hsync hcatch
+      hm hN
       hawake hnr hhalf hCS hbatch hproposal hxa hahi hregular hjw (by omega) r (by omega)
       hrN).2 hjr2 z c ellp hz hcp hcall hti hchi d pay hd)
   · have hya := hxa
@@ -1395,6 +1423,7 @@ theorem later_proposal_head_of_lock_origin_window
         ((AC.upTo_optimisticLockAt hrun.time_mono).mpr ⟨le_rfl, hopt⟩)
         (AC.CommitteeDict.full sp.n) (fun _ _ _ => AC.mem_full _ _)).1
     exact (optimistic_later_heads_of_lock_origin_window S epochOf rho hn hv facts crossing hrun
+        hattest
       hac hPK hTK hsize hinput hframe geometry hhorizon hbudget hsync hcatch hm hN
       hhalf hCS hbatch hproposal hya hopt hRD hRQT (by omega) (by omega) hya halo hahi ha hat hvQ
       r (by omega) hrN).2 z c ellp hz hcp hcall hti hchi d pay hd
@@ -1417,6 +1446,8 @@ theorem toFG_later_proposal_head_of_window
     (hrun : Growing.GoldilocksRunWith law labels proposer
       (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot) H
       (projectedTrace S epochOf rho hn) ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     {CK : AC.CommitteeDict (Fintype.card V)}
     (hac : AC.Growing.ACRun proposer (projectedTrace S epochOf rho hn).projAC H
       ((projectedTrace S epochOf rho hn).HonestBlocksAt H) acini)
@@ -1528,7 +1559,8 @@ theorem toFG_later_proposal_head_of_window
     omega
   have hkernel {a j D} (hya : y ∈ H (tr.time a)) (hahi : tr.time a ≤ hi)
       (hat : tr.time a < sp.ts r) := fun horigin =>
-    later_proposal_head_of_lock_origin_window S epochOf rho hn hv hH facts crossing hrun hac hPK hTK
+    later_proposal_head_of_lock_origin_window S epochOf rho hn hv hH facts crossing hrun hattest hac
+    hPK hTK
       hsize hinput hframe geometry hhorizon hbudget hsync hcatch hm hN hawake hnr hhalf
       hCS hbatch hproposal
       (x := y) (a := a) (j := j) (X := R) (D := D) hya hahi hat hrN horigin

@@ -152,7 +152,7 @@ theorem final_finalized_compatible_before_update (Q : HealthyQueryAt S A V cfg c
   refine final_finalized_compatible Q hcover hy hkb hO1 (fun _ => hO2) fun hlow => ?_
   -- a low cache is below the reset seed
   obtain ⟨x₀, r₀, m₀, S₀, hS, hr₀a, hm₀⟩ := Generic.selected_reset_seed_of_geometry G src
-    pairing hrun hac.localRun hac.vstart hz0 hzd hsnap hreset had
+    pairing hrun (OnBlockLaw.dynasty_client _ _) hac.localRun hac.vstart hz0 hzd hsnap hreset had
     (final_reset_quarantine Q hcover ha0 had)
   have hr₀b := hr₀a.trans had
   exact (Generic.selected_low_finalized_below_origin_geometry Gall srcAll hrun

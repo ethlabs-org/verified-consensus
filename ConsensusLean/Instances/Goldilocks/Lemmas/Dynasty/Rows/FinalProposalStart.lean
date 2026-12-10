@@ -110,7 +110,7 @@ theorem final_proposal_start_supported (Q : HealthyQueryAt S A V cfg cap) {a : T
   · rw [hfp]
     refine (native_reset_proposal_floor S cfg.epochOf Q.run Q.hn Q.valid Q.noCollision
       Q.observationBudget.1 Q.observationBudget Q.gst a Q.deadline hz0
-      (hzb.trans Q.deadline_bounded) _ _ _ _ _ _ hr.toLocalRun
+      (hzb.trans Q.deadline_bounded) _ _ _ _ _ _ hr.toLocalRun (OnBlockLaw.dynasty_client _ _)
       (Simulation.nativeEventLabels_eventPairing S policy Q.run.2 Q.hn _ _ _)
       _ _ hac hK hfrac c hsnap reset hcover Q.deadline_bounded hp hci hcall hti hib hgu hR
       ?_ ?_).1

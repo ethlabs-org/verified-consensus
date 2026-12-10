@@ -223,7 +223,8 @@ theorem onBlock_init_B₂ : (Store.init (P := P₂) ()).onBlock B₂ = some stB�
   · rfl
 
 /-- Validator `0` signs `a₂` with source `B₂` on `stB₂` and the empty record. -/
-theorem attest_stB₂ : stB₂.attest FG.Record.empty v₀ B₂ = some (a₂, Λ₂) := rfl
+theorem attest_stB₂ :
+    (OnBlockLaw.stock P₂ Unit).attest stB₂ FG.Record.empty v₀ B₂ = some (a₂, Λ₂) := rfl
 
 /-- The FG state of validator `0` after accepting `B₂` and processing its own `a₂`. -/
 def stBa₂ : Store P₂ Unit := stB₂.onAttestation a₂
@@ -321,7 +322,7 @@ theorem relay_localRun :
       exact Or.inl ⟨rfl, onBlock_init_B₂, rfl⟩
     · change FGLabel.StepWith (OnBlockLaw.stock P₂ Unit) v₀ (tr₂.state v₀ 4) _ (stBa₂, Λ₂)
       rw [h4]
-      exact Or.inr ⟨rfl, onBlock_stBa₂_B₂, keep_stBa₂_B₂.symm, rfl⟩
+      exact Or.inr ⟨rfl, ⟨onBlock_stBa₂_B₂, keep_stBa₂_B₂.symm⟩, rfl⟩
   tree_subset y _ i := by
     intro B hB
     change (tr₂.store y i).blocks B.root = some B at hB

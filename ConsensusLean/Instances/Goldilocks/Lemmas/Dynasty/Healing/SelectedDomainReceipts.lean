@@ -158,7 +158,8 @@ theorem native_seeded_vote_frame_of_writers {V : Type} [Fintype V] [DecidableEq 
       (by linarith) hFD
     exact ⟨k, hkj, hk, by linarith⟩
   apply native_seeded_vote_frame_of_members S epochOf run hn hv hcol hb hobs g hnet hawake _ _ _ _
-    _ _ facts.run.toLocalRun facts.pairing _ facts.acRun a T ΔF hold c hz0 hzb hsnap hpre
+    _ _ facts.run.toLocalRun (OnBlockLaw.dynasty_client _ _) facts.pairing _ facts.acRun a T ΔF hold
+    c hz0 hzb hsnap hpre
     hdrain reset hab hq hsvc y i j s ell e hy hc hs hib hzi hji hjfreeze q b hpub hjoin hw
     hdelay hqj hcatch Q
     (fun m hm X hX att ha hav k hk hsign w hw C l O OV hC hz hCO =>

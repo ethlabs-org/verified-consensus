@@ -62,7 +62,8 @@ def a₀ : FG.Att P₀.n := ⟨w₀, 1, 0, false, none⟩
 def Λ₀ : FG.Record := FG.Record.empty.recordAtt a₀
 
 /-- On the initial state and the empty record, `fg_attest` with source genesis signs `a₀`. -/
-theorem attest_init : (Store.init (P := P₀) ()).attest FG.Record.empty w₀ g₀ = some (a₀, Λ₀) :=
+theorem attest_init :
+    (OnBlockLaw.stock P₀ Unit).attest (Store.init ()) FG.Record.empty w₀ g₀ = some (a₀, Λ₀) :=
   rfl
 
 /-- The initial state with `a₀` pooled. -/

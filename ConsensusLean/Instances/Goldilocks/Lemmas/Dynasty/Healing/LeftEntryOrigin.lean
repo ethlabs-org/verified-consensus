@@ -27,6 +27,8 @@ theorem native_left_entry_vote_origin {V : Type} [Fintype V] [DecidableEq V]
     (hrun : Growing.LocalRunWith law labels proposer dg
       (fun t => {y | run.2.key y ∉ run.2.faultyAt t}) (fun v : AC.Vote (Fintype.card V) => v.val)
       (projectedTrace S epochOf run.2 hn) ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (pairing : Compose.EventPairing labels)
     (events : Compose.SelectedEventLaws
       (projectedTrace S epochOf run.2 hn)
@@ -72,7 +74,7 @@ theorem native_left_entry_vote_origin {V : Type} [Fintype V] [DecidableEq V]
   have G := heldStoreGeometry S epochOf run.2 hn run.2.horizon hv hcol
   have src := Simulation.projectedTrace_sourceCalls S epochOf run.2 hn
     (fun t => {y | run.2.key y ∉ run.2.faultyAt t}) run.2.horizon
-  apply Generic.selected_left_entry_vote_origin_of_rows_geometry G src pairing hrun (OnBlockLaw.dynasty_client _ _)
+  apply Generic.selected_left_entry_vote_origin_of_rows_geometry G src pairing hrun hattest
     hac.localRun.coherent hac hK events calendar hy hkb hc hz0 hzb hsnap hq hE hET hEh
   obtain ⟨W, hW, att, ha, hav, hah, haT⟩ :=
     native_left_honest_row S epochOf run hn hv hb y k _ (hrun.time_nonneg k)

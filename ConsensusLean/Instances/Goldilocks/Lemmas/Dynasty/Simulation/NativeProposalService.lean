@@ -470,6 +470,8 @@ theorem projectedTrace_later_heads_of_early_call
       (NodeAsChainShape.CanonicalTrace.runProposer rho hn)
       (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot)
       (fun t => {y | rho.key y ∉ rho.faultyAt t}) (projectedTrace S epochOf rho hn) ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (hinput : ∀ v j src a, rho.key v ∉ rho.faultyAt ((projectedTrace S epochOf rho hn).time j) →
       (projectedTrace S epochOf rho hn).CallAt v j (.fg (.attest src (some a))) →
       let σ := ((projectedTrace S epochOf rho hn).state v j).fg.σ
@@ -547,7 +549,7 @@ theorem projectedTrace_later_heads_of_early_call
     hboot hawake hf hcs hnr (m := m) (c := c)
   have hfault := fun {m t} =>
     projectedTrace_warm_faultBoundK S epochOf rho hn hv hcol hawake hnr (m := m) (t := t)
-  apply Dynasty.later_heads_of_early_call S epochOf rho hn hv facts crossing hrun hac
+  apply Dynasty.later_heads_of_early_call S epochOf rho hn hv facts crossing hrun hattest hac
     hPK hTK hsize hinput hframe geometry hhorizon hbudget hsync
     (fun _ _ _ hw hac ht _ _ _ hy hc hti hF =>
       projectedTrace_historical_ac_catch S epochOf rho hn hv hcol hnet hboot

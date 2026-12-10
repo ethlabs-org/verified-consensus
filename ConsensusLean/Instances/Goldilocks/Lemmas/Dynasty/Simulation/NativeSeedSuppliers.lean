@@ -85,7 +85,7 @@ theorem final_high_origin_votes_before (Q : HealthyQueryAt S A V cfg cap)
   obtain ⟨hb, _, _, hawake, _⟩ := final_native_regime Q hdl
   exact native_high_origin_votes_before S cfg.epochOf Q.run Q.hn Q.valid
     Q.noCollision Q.observationBudget.1 Q.observationBudget Q.gst hi hb
-    _ _ _ _ _ _ hr.toLocalRun
+    _ _ _ _ _ _ hr.toLocalRun (OnBlockLaw.dynasty_client _ _)
     (Simulation.nativeEventLabels_eventPairing S policy Q.run.2 Q.hn _ _ _)
     (Simulation.projectedTrace_selectedEventLaws S policy Q.run.2 Q.hn Q.valid _ _ _)
     (Simulation.nativeEventLabels_tickCalendar S policy Q.run.2 Q.hn Q.valid _ _ _)
@@ -143,7 +143,7 @@ theorem final_high_reset_row_fields (Q : HealthyQueryAt S A V cfg cap)
     (hjb.trans hdl) ⟨C, hc⟩ ht hm hy hT haT
   exact native_high_reset_row_fields S cfg.epochOf Q.run Q.hn Q.valid
     Q.noCollision Q.observationBudget.1 Q.observationBudget Q.gst hi hb
-    _ _ _ _ _ _ hr.toLocalRun
+    _ _ _ _ _ _ hr.toLocalRun (OnBlockLaw.dynasty_client _ _)
     (Simulation.nativeEventLabels_eventPairing S policy Q.run.2 Q.hn _ _ _)
     (Simulation.projectedTrace_selectedEventLaws S policy Q.run.2 Q.hn Q.valid _ _ _)
     (Simulation.nativeEventLabels_tickCalendar S policy Q.run.2 Q.hn Q.valid _ _ _)
@@ -654,7 +654,7 @@ theorem final_reset_high_origin (Q : HealthyQueryAt S A V cfg cap)
     (heldStoreGeometry S policy Q.run.2 Q.hn hi Q.valid Q.noCollision)
     (Simulation.projectedTrace_sourceCalls S policy Q.run.2 Q.hn _ hi)
     (Simulation.nativeEventLabels_eventPairing S policy Q.run.2 Q.hn _ _ _)
-    hr.toLocalRun hac.localRun hac.vstart hz0 hzb hsnap reset ha hq
+    hr.toLocalRun (OnBlockLaw.dynasty_client _ _) hac.localRun hac.vstart hz0 hzb hsnap reset ha hq
 
 set_option backward.isDefEq.respectTransparency false in
 /-- A writing cut after the warm vote deadline contains an honest committee

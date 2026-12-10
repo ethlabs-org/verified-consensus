@@ -3482,7 +3482,9 @@ about = "AC-parametric run cuts, honest trees and static FG projection"
 [[layer]]
 name = "ProtocolBlocks.Lemmas.FGChain"
 prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client",
+         "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientRule",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientStep",
+         "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.CountingRule",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Entry",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Finality",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.FinalityPair",
@@ -3490,7 +3492,9 @@ prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Quorum",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.QuorumMargin",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition"]
+         "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition",
+         "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.WitnessedClient",
+         "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.WitnessedClientStep"]
 sorry = false
 allow = ["Core",
          "Init",

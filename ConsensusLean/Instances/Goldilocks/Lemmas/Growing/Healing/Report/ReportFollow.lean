@@ -99,7 +99,7 @@ theorem F_anc_proposal_head_atWith
     (hrun.time_nonneg c) hchi (fun k hk => hrun.time_mono hk.le) hz
   have hjc := geometry.hj_lt_hmax z c (tr.time c) (hrun.time_nonneg c) hchi
     (fun k hk => hrun.time_mono hk.le) hz
-  have hfull := Healing.Growing.full_frame_viable_witness_atWith facts crossing hrun hinput
+  have hfull := Healing.Growing.full_frame_viable_witness_atWith facts crossing hrun hattest hinput
     hcoh hz (fun horizon hh => hchi.trans (hhorizon horizon hh))
     (fun cfg S root k hcount => facts.live_mono cfg hi (tr.time c)
       (hbudget z c hz hclo hchi cfg S root k hcount) hchi)

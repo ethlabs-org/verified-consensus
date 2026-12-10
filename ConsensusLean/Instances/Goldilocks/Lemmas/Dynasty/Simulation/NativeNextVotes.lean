@@ -152,7 +152,8 @@ theorem projectedTrace_next_votes_of_early_call
   apply Healing.Growing.unanimous_next_votes_of_windowWitness_atWith (b := hi) hac hsync
     hcatch (by linarith) hPK hTK hsize hXQ
   · intro y i ell e hy hc he hib
-    exact Healing.viableHead_receives_atWith facts crossing hrun (OnBlockLaw.dynasty_client _ _) hac hinput
+    exact Healing.viableHead_receives_atWith facts crossing hrun (OnBlockLaw.dynasty_client _ _) hac
+        hinput
       hac.localRun.coherent hframe geometry hhorizon
       (fun y j hy hl hh cfg Q root k hk => hbudget y j hy hl hh cfg Q root k hk)
       hsync hcatch (by linarith) hw hy halo hahi (hlo.trans (hcast hy hc he)) hib ha hat hvi hc he
@@ -366,6 +367,7 @@ theorem projectedTrace_regular_later_heads_of_lock_origin
     hcs hnr hm hN
   exact Dynasty.regular_later_heads_of_lock_origin_window S epochOf rho hn hv (fun _ _ h => h)
     facts crossing (projectedTrace_goldilocksRun S epochOf rho hn hv hcol)
+    (OnBlockLaw.dynasty_client _ _)
     (projectedTrace_acRun S epochOf rho hn hv rfl hcol) (projectedTrace_committeePAt S epochOf rho
         hn hv hcol)
     (projectedTrace_committeeT S epochOf rho hn hv hcol) (voteK_ncard S epochOf rho hn hv)
@@ -446,6 +448,7 @@ theorem projectedTrace_optimistic_later_heads_of_lock_origin
     hcs hnr hm hN
   exact Dynasty.optimistic_later_heads_of_lock_origin_window S epochOf rho hn hv
     facts crossing (projectedTrace_goldilocksRun S epochOf rho hn hv hcol)
+    (OnBlockLaw.dynasty_client _ _)
     (projectedTrace_acRun S epochOf rho hn hv rfl hcol) (projectedTrace_committeePAt S epochOf rho
         hn hv hcol)
     (projectedTrace_committeeT S epochOf rho hn hv hcol) (voteK_ncard S epochOf rho hn hv)
@@ -516,6 +519,7 @@ theorem projectedTrace_toFG_later_proposal_head
     hcs hnr hm hN
   exact Dynasty.toFG_later_proposal_head_of_window S epochOf rho hn hv (fun _ _ h => h)
     facts crossing (projectedTrace_goldilocksRun S epochOf rho hn hv hcol)
+    (OnBlockLaw.dynasty_client _ _)
     (projectedTrace_acRun S epochOf rho hn hv rfl hcol) (projectedTrace_committeePAt S epochOf rho
         hn hv hcol)
     (projectedTrace_committeeT S epochOf rho hn hv hcol) (voteK_ncard S epochOf rho hn hv)
@@ -593,6 +597,7 @@ theorem projectedTrace_later_proposal_head_of_lock_origin
     hcs hnr hm hN
   exact Dynasty.later_proposal_head_of_lock_origin_window S epochOf rho hn hv (fun _ _ h => h)
     facts crossing (projectedTrace_goldilocksRun S epochOf rho hn hv hcol)
+    (OnBlockLaw.dynasty_client _ _)
     (projectedTrace_acRun S epochOf rho hn hv rfl hcol) (projectedTrace_committeePAt S epochOf rho
         hn hv hcol)
     (projectedTrace_committeeT S epochOf rho hn hv hcol) (voteK_ncard S epochOf rho hn hv)

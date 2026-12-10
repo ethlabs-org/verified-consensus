@@ -100,7 +100,8 @@ theorem final_entry_compatible_before (Q : HealthyQueryAt S A V cfg cap) {a : Ti
         (max (Healing.cutZ Q.params.toParams Q.gst) t) :=
       fun hf => hav (Q.run.2.faultyAt_mono (max_le (hzd.trans hbh) (htb.trans hbh)) hf)
     obtain ⟨_, _, _, _, d, hdk, _, _, _, r', hr'd, l', O', ho', hEO'⟩ :=
-      Generic.selected_left_entry_origin_of_rows_geometry Gall srcAll pairing hrun (OnBlockLaw.dynasty_client _ _) hU
+      Generic.selected_left_entry_origin_of_rows_geometry Gall srcAll pairing hrun
+      (OnBlockLaw.dynasty_client _ _) hU
         hac.localRun hac.vstart ht (htb.trans hbh) hle hy hz0 (hzd.trans hbh) hsnap hqt
         hE hET hEh ⟨X, hX, att, ha, havz, hah, haT⟩
     exact Compose.Growing.compatible_of_anc_left hU hEO' (hO1 _ _ _ _ ho' (hr'd.trans hdk))
@@ -120,7 +121,8 @@ theorem final_entry_compatible_before (Q : HealthyQueryAt S A V cfg cap) {a : Ti
     obtain ⟨m, hmk, -, k', hk'm, -, D', ⟨q, hqk', hD', hD'T⟩, w, hwk', C, l', O', OV, hC,
         ⟨zw, -, hzw, hwit⟩, hD'C, hCO'⟩ :=
       native_high_row_member S cfg.epochOf Q.run Q.hn Q.valid Q.noCollision
-        Q.observationBudget.1 Q.gst _ _ _ _ _ _ hrun pairing _ hac.localRun hac.vstart a
+        Q.observationBudget.1 Q.gst _ _ _ _ _ _ hrun (OnBlockLaw.dynasty_client _ _) pairing _
+        hac.localRun hac.vstart a
         (Healing.cutZ Q.params.toParams Q.gst + 4 * D * Q.params.Δ) t c ht (htb.trans hbh)
         hzt hz0 hsnap
         (fun k _ D' hD' => by
@@ -1031,7 +1033,8 @@ theorem final_healed_member_below_proposal_head (Q : HealthyQueryAt S A V cfg ca
   have haT : a < Q.params.ts u := (Healing.lt_drainTime (sp := Q.params) ha0).trans_le hR
   have had : a ≤ Q.deadline := haT.le.trans (hti ▸ hib)
   obtain ⟨x₀, r₀, m₀, S₀, hS, hr₀a, hm₀⟩ := Generic.selected_reset_seed_of_geometry Gall srcAll
-    pairing hrun hac.localRun hac.vstart hz0 (hzd.trans hbh) hsnap ha (had.trans hbh) hqa
+    pairing hrun (OnBlockLaw.dynasty_client _ _) hac.localRun hac.vstart hz0 (hzd.trans hbh) hsnap
+    ha (had.trans hbh) hqa
   have hS₀b : Q.trace.time r₀ ≤ Q.deadline := hr₀a.trans had
   have hcutS := Generic.selected_origin_cutZ_le_label_geometry Gall srcAll hrun hac hpos hS
     (hS₀b.trans hbh) hz0 (hzd.trans hbh) hsnap

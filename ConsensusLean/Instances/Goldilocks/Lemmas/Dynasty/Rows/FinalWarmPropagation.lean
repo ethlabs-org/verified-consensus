@@ -474,7 +474,7 @@ theorem final_warm_parent_of_early_call (Q : HealthyQueryAt S A V cfg cap)
     Q.valid Q.noCollision hnet (hdl.trans Q.deadline_bounded) hboot hawake hf hcs hnr
     facts crossing
     (Simulation.projectedTrace_goldilocksRun S policy Q.run.2 Q.hn Q.valid Q.noCollision)
-    (fun _ _ _ _ hy hc => final_attest_input Q hy hc) win
+    (OnBlockLaw.dynasty_client _ _) (fun _ _ _ _ hy hc => final_attest_input Q hy hc) win
     (heldStoreGeometry S policy Q.run.2 Q.hn hi Q.valid Q.noCollision) hhorizon
     hbudget hg hN hlo hBD hw (hls.trans (hsu'.trans hal)) (hau.trans hUi) ha hat hvi hbase
   apply final_warm_parent_ancestry Q hpX ho ht
@@ -556,7 +556,7 @@ theorem final_warm_later_votes_extend (Q : HealthyQueryAt S A V cfg cap)
   have hlater := Simulation.projectedTrace_later_heads_of_early_call S policy Q.run.2 Q.hn
     Q.valid Q.noCollision hnet hb hboot hawake hf hcs hnr facts crossing
     (Simulation.projectedTrace_goldilocksRun S policy Q.run.2 Q.hn Q.valid Q.noCollision)
-    (fun _ _ _ _ hy hc => final_attest_input Q hy hc) win
+    (OnBlockLaw.dynasty_client _ _) (fun _ _ _ _ hy hc => final_attest_input Q hy hc) win
     (heldStoreGeometry S policy Q.run.2 Q.hn hi Q.valid Q.noCollision) hhorizon
     (fun _ _ hy _ _ _ _ _ _ hc => final_counted_budget_at Q hy hc hdl)
     hg hN (hls.trans (by rw [AC.ts_succ]; linarith)) hBD hw

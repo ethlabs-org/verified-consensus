@@ -594,7 +594,7 @@ theorem recGood_empty : RecGood FG.Record.empty 0 :=
 /-- **The attestation of slot `s`**, signed on the block of slot `s`. -/
 theorem attest_blk {fg : Store sp1.toParams N1.Payload} {s : Nat} (hs : 1 ≤ s) (h : FGGood fg s)
     {Λ : FG.Record} (hΛ : RecGood Λ (s - 1)) :
-    ∃ Λ', fg.attest Λ w0 (blk s) = some (att s, Λ') ∧ RecGood Λ' s := by
+    ∃ Λ', fg.witnessedAttest Λ w0 (blk s) = some (att s, Λ') ∧ RecGood Λ' s := by
   have hTh : (fg.σ (blk s).root).Th = (blk (ent s)).root := (h.sigma s le_rfl).Th
   have hSe : Shape (ent s) (fg.σ (blk (ent s)).root) :=
     h.sigma _ (by unfold ent; split_ifs <;> omega)
@@ -624,7 +624,7 @@ theorem attest_blk {fg : Store sp1.toParams N1.Payload} {s : Nat} (hs : 1 ≤ s)
     have ht : Λ.target s = none := by rw [hΛ.target, ite_neg (by omega)]
     simp [FG.Record.witnessedHeightPair, hl, ht, hΛ.timeout]
   refine ⟨Λ.recordAtt (att s), ?_, ?_⟩
-  · unfold Store.attest FG.Record.witnessedCreateAtt
+  · unfold Store.witnessedAttest FG.Record.witnessedCreateAtt
     rw [hTh, he_h, he_Th, hhp]
     simp only [Option.some.injEq, Prod.mk.injEq]
     rw [hfin]
@@ -668,13 +668,13 @@ theorem attest_blk {fg : Store sp1.toParams N1.Payload} {s : Nat} (hs : 1 ≤ s)
 /-- The client refuses an entry whose height has already been signed. -/
 theorem attest_old {fg : Store sp1.toParams N1.Payload} {τ s : Nat} (h : FGGood fg τ)
     {Λ : FG.Record} (hΛ : RecGood Λ τ) (hs : s ≤ τ) (hh : hexp s ≤ τ) :
-    fg.attest Λ w0 (blk s) = none := by
+    fg.witnessedAttest Λ w0 (blk s) = none := by
   have hS := h.sigma s hs
   have hE := h.sigma (ent s) (by unfold ent; split_ifs <;> omega)
   have he : hexp (ent s) = hexp s := by unfold hexp ent; split_ifs <;> omega
   have h1 : 1 ≤ hexp s := by unfold hexp; split_ifs <;> omega
   have her : ent (hexp s) = ent s := by unfold hexp ent; split_ifs <;> omega
-  unfold Store.attest
+  unfold Store.witnessedAttest
   apply FG.Record.witnessedCreateAtt_eq_none.2
   rw [hS.Th, hE.h, hE.Th, he]
   exact Or.inr (Or.inl (by rw [hΛ.target, ite_pos ⟨h1, hh⟩]; simp [eroot, ent_ent, her]))
@@ -684,7 +684,8 @@ theorem hexp_succ (k : Nat) : hexp (k + 1) = k + 1 := by unfold hexp; split_ifs 
 /-- The attestations an own block carries: those of the pool valid on its parent's chain state
 and not yet on its chain, the previous slot's attestation alone. -/
 theorem proposalAttestations_blk {fg : Store sp1.toParams N1.Payload} {τ : Nat} (h : FGGood fg τ)
-    (ha : fg.atts = attList τ) : fg.witnessedProposalAttestations (blk τ) = (blk (τ + 1)).fgPayload := by
+    (ha : fg.atts = attList τ) :
+    fg.witnessedProposalAttestations (blk τ) = (blk (τ + 1)).fgPayload := by
   classical
   unfold Store.witnessedProposalAttestations
   rw [ha, blk_fgPayload]

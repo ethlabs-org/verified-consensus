@@ -360,12 +360,13 @@ theorem acceptance_publication_order {sp : AC.ACParams}
     (hroot : A.root ≠ sp.genesisRoot) (hq : st.forwards = [])
     (hA0 : st.node.fg.kept A.root = none) (hB0 : st.node.fg.kept B.root = none)
     (hA1 : nd.fg.kept A.root = some A) (hB1 : nd.fg.kept B.root = some B) :
-    (apply st none (nd, [.fg (.block A true), .fg (.block B true)])).forwards =
+    (witnessedApply st none (nd, [.fg (.block A true), .fg (.block B true)])).forwards =
       [(st.now, [blockObj sp A]),
        (st.now, [forwardObj sp st.self st.now none A, blockObj sp B])] ∧
-    (apply st none (nd, [.fg (.block A false)])).forwards = [(st.now, [blockObj sp A])] ∧
-    (apply st none (st.node, [.fg (.block A false)])).forwards = [] := by
-  simp [apply, queueAccepted, ha, hb, hroot, hq, Function.update, hA0, hB0, hA1, hB1]
+    (witnessedApply st none (nd, [.fg (.block A false)])).forwards =
+      [(st.now, [blockObj sp A])] ∧
+    (witnessedApply st none (st.node, [.fg (.block A false)])).forwards = [] := by
+  simp [witnessedApply, queueAccepted, ha, hb, hroot, hq, Function.update, hA0, hB0, hA1, hB1]
 
 /-- **An off-frame block is written into `K` and forwarded.** A block whose parent is kept and
 that passes the gate and the transition from its parent's kept state, but does not extend the
@@ -460,7 +461,7 @@ theorem restart_replay_forwards_nothing {sp : AC.ACParams}
       (restore k d t).relayBuf = d.relayBuf ∧ (restore k d t).outbox = d.outbox := by
   have hnil := restart_emits_nil k d.node.ac (Node.frame d.node) t ht
   rw [restore_eq]
-  simp only [apply, Node.restart, Node.acCall, hnil, emitted, List.filterMap_nil,
+  simp only [witnessedApply, Node.restart, Node.acCall, hnil, emitted, List.filterMap_nil,
     List.flatMap_cons, List.flatMap_nil, List.append_nil, List.map_nil,
     List.dedup_nil, List.filter_nil, List.foldl_cons, List.foldl_nil, and_self]
 

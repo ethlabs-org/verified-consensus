@@ -128,6 +128,7 @@ theorem final_entry_row_fields (Q : HealthyQueryAt S A V cfg cap) {a : Time}
     obtain ⟨⟨E, _, hEr, _, hEh, _⟩, _⟩ :=
       G.entry z (i + 1) _ (hr.time_nonneg _) (hkj.trans hjd) (pre _) hzk B hBk
     have hcl := (hr.cutLaw z _ _ hcB hzk).1
+    rw [OnBlockLaw.dynasty_client, FG.ClientRule.targeted_create] at hcl
     change (Q.trace.state z (i + 1)).record.createAtt z ((Q.trace.state z (i + 1)).fg.σ
       ((Q.trace.state z (i + 1)).fg.σ B.root).Th) = some (b, _) at hcl
     obtain ⟨_, _, hbh, _⟩ := FG.Record.createAtt_some hcl
@@ -137,7 +138,8 @@ theorem final_entry_row_fields (Q : HealthyQueryAt S A V cfg cap) {a : Time}
     change Healing.Growing.HZ Q.trace H Q.gst + 2 ≤ _ at hhigh
     omega
   have hCPr := srcBelow j le_rfl att C hcall hHZ
-  have hto := Healing.Growing.selected_timeout_false_of_sign G src hcoh hr hzj hjd hcall
+  have hto := Healing.Growing.selected_timeout_false_of_sign G src hcoh hr
+      (OnBlockLaw.dynasty_client _ _) hzj hjd hcall
     (fun k hk b _ hbh B hcB => Anc.total hcoh
       (srcBelow k (pre j k hk) b B hcB (hbh ▸ hHZ)) hCPr)
   refine ⟨hto, fun hprev _ => ?_⟩
@@ -149,6 +151,7 @@ theorem final_entry_row_fields (Q : HealthyQueryAt S A V cfg cap) {a : Time}
   obtain ⟨⟨E, hE, hEr, _, _, hETh⟩, _⟩ :=
     G.entry z (i + 1) _ (hr.time_nonneg _) hjd (pre _) hzj C hCk
   have hcl := (hr.cutLaw z _ _ hcall hzj).1
+  rw [OnBlockLaw.dynasty_client, FG.ClientRule.targeted_create] at hcl
   change (Q.trace.state z (i + 1)).record.createAtt z ((Q.trace.state z (i + 1)).fg.σ
     ((Q.trace.state z (i + 1)).fg.σ C.root).Th) = some (att, _) at hcl
   obtain ⟨_, _, _, haT', hfin, _⟩ := FG.Record.createAtt_some hcl
@@ -175,6 +178,7 @@ theorem final_entry_row_fields (Q : HealthyQueryAt S A V cfg cap) {a : Time}
     change Healing.Growing.HZ Q.trace H Q.gst + 2 ≤ _ at hhigh
     omega
   have entry := fun (r : Nat) hrec => Healing.Growing.selected_record_entry_eq G src hr
+      (OnBlockLaw.dynasty_client _ _)
     (fun W => Anc (Q.trace.HonestBlocksAt H) W Pr)
     (fun _ _ hWV hV => hWV.trans hV) (fun _ _ hW hV => Anc.total hcoh hW hV)
     (hr.time_nonneg _) hjd (pre _) hzj (r := r) hpos

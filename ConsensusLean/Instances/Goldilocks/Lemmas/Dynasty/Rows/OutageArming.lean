@@ -301,7 +301,7 @@ theorem native_outageLockPremises_spec
   intro D
   obtain ⟨h₁, -, hK, hP⟩ := outageLockPremisesWith_of_arming_spec
     _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-    _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
   exact ⟨h₁, hK, hP⟩
 
 end Consensus.Goldilocks.Dynasty

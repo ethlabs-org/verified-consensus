@@ -40,7 +40,7 @@ theorem entry_state {fg : Store sp.toParams N.Payload} {τ s : Nat} (h : FGGood 
 /-- **A new row**: the node signs its row of the height of its source. -/
 theorem attest_new {fg : Store sp.toParams N.Payload} {τ s : Nat} (h : FGGood fg τ)
     (hs : s ≤ τ) (y : Fin sp.n) {Λ : FG.Record} (hΛ : RecGood Λ (hgt s - 1)) :
-    ∃ Λ', fg.attest Λ y (blk s) = some (row y (hgt s), Λ') ∧ RecGood Λ' (hgt s) := by
+    ∃ Λ', fg.witnessedAttest Λ y (blk s) = some (row y (hgt s), Λ') ∧ RecGood Λ' (hgt s) := by
   have hq := hgt_pos s
   set q := hgt s with hqd
   have hent := entry_state h hs
@@ -72,7 +72,7 @@ theorem attest_new {fg : Store sp.toParams N.Payload} {τ s : Nat} (h : FGGood f
     have ht : Λ.target q = none := by rw [hΛ.target, ite_eq_right (by omega)]
     simp [FG.Record.witnessedHeightPair, hl, ht, hΛ.timeout]
   refine ⟨Λ.recordAtt (row y q), ?_, ?_⟩
-  · unfold Store.attest FG.Record.witnessedCreateAtt
+  · unfold Store.witnessedAttest FG.Record.witnessedCreateAtt
     rw [hent, he_h, he_Th, hhp]
     rw [hfin]
     rfl
@@ -102,14 +102,14 @@ theorem attest_new {fg : Store sp.toParams N.Payload} {τ s : Nat} (h : FGGood f
 /-- All previously signed entry heights are refused, not only the most recent one. -/
 theorem attest_signed {fg : Store sp.toParams N.Payload} {τ s nr : Nat} (h : FGGood fg τ)
     (hs : s ≤ τ) (y : Fin sp.n) {Λ : FG.Record} (hΛ : RecGood Λ nr) (hh : hgt s ≤ nr) :
-    fg.attest Λ y (blk s) = none := by
+    fg.witnessedAttest Λ y (blk s) = none := by
   have hq := hgt_pos s
   set q := hgt s with hqd
   have hent := entry_state h hs
   rw [← hqd] at hent
   have he_h : (csN (ent q)).h = q := by rw [csN_eq, cs_h, hgt_ent hq]
   have he_Th : (csN (ent q)).Th = (blk (ent q)).root := by rw [csN_eq, cs_Th, hgt_ent hq]
-  unfold Store.attest
+  unfold Store.witnessedAttest
   apply FG.Record.witnessedCreateAtt_eq_none.2
   rw [hent, he_h, he_Th]
   exact Or.inr (Or.inl (by rw [hΛ.target, ite_eq_left ⟨hq, hh⟩]))
@@ -118,7 +118,7 @@ theorem attest_signed {fg : Store sp.toParams N.Payload} {τ s nr : Nat} (h : FG
 nothing. -/
 theorem attest_old {fg : Store sp.toParams N.Payload} {τ s : Nat} (h : FGGood fg τ)
     (hs : s ≤ τ) (y : Fin sp.n) {Λ : FG.Record} (hΛ : RecGood Λ (hgt s)) :
-    fg.attest Λ y (blk s) = none := by
+    fg.witnessedAttest Λ y (blk s) = none := by
   exact attest_signed h hs y hΛ le_rfl
 
 /-! ## The AC on a chain frame -/

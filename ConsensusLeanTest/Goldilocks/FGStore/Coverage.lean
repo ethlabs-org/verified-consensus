@@ -46,7 +46,7 @@ def aX : FG.Att P₁.n := ⟨w₀, 5, 5, false, some (4, 4)⟩
 def ΛX : FG.Record := ΛC.recordAtt aX
 
 /-- On `stX` and `ΛC`, `fg_attest` with source `Bx` signs `aX`: `ΛC` permits `(4, Bc)`. -/
-theorem attest_stX : stX.attest ΛC w₀ Bx = some (aX, ΛX) := rfl
+theorem attest_stX : stX.witnessedAttest ΛC w₀ Bx = some (aX, ΛX) := rfl
 
 /-- `stX` with `aX` pooled. -/
 def stXa : Store P₁ Unit := { stX with atts := [a₀, a₁, aK, aF, aC, aX] }

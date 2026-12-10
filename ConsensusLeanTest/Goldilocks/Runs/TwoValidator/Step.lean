@@ -154,7 +154,7 @@ theorem readCuts_eq {st : St} {f j τ b : Nat} {vs : Int}
 
 theorem tickStep_fgUpdate_refused {y : Fin sp.n} {st : St} (n : Time) (x : Nat)
     (hatt : ∀ C, (AC.acToFG sp st.ac (Node.frame st) n).2 = some C →
-      st.fg.attest st.record y C = none) :
+      st.fg.witnessedAttest st.record y C = none) :
     tickStep prop dg y st n x .fgUpdate = (st, readCuts st n) := by
   have h1 : (AC.acToFG sp st.ac (Node.frame st) n).1 = st.ac := by
     unfold AC.acToFG; split <;> rfl
@@ -553,7 +553,7 @@ theorem tick_report_new {st : St} {y : Fin sp.n} {s : Nat} (hs : 1 ≤ s) (h10 :
     split_ifs with h1 h2 h3 <;> (try subst h1) <;> first
       | omega | (congr 1; omega)
   set st' : St := st
-  have hatt' : st'.fg.attest st'.record y (blk s) = some (row y (hgt s), Λ') := hatt
+  have hatt' : st'.fg.witnessedAttest st'.record y (blk s) = some (row y (hgt s), Λ') := hatt
   have hns : NS { st' with record := Λ' } y s (cnt y (4 * s + 1)) (hgt s) (vsT (4 * s + 1))
       (poolT y (4 * s + 1)) s s s s (nsv (4 * s + 1)) :=
     ⟨hfg, hatts, hrec', ac_reported hac s⟩
@@ -593,7 +593,7 @@ theorem tick_report_old {st : St} {y : Fin sp.n} {s : Nat} (hs : 1 ≤ s) (h10 :
       tickStep_proposal_no (by omega), tickStep_report hf hs hac]
     dsimp only
     unfold Node.attest
-    rw [show st.fg.attest st.record y (blk s) = none from hatt]
+    rw [show st.fg.witnessedAttest st.record y (blk s) = none from hatt]
     rfl
   · refine ⟨by rw [tip_four2]; exact hfg, ?_, ?_, ?_⟩
     · rw [show cnt y (4 * s + 2) = cnt y (4 * s + 1) by

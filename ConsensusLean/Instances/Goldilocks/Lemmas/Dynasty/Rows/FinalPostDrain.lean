@@ -180,7 +180,8 @@ theorem final_post_drain_unanimous_of (Q : HealthyQueryAt S A V cfg cap) {a b : 
   have src := Simulation.projectedTrace_sourceCalls S policy Q.run.2 Q.hn
       (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t}) Q.run.2.horizon
   obtain ⟨x₀, r₀, m₀, O₀, ho₀, hr₀, hm₀⟩ := Generic.selected_reset_seed_of_geometry G src
-    pairing hrun hac.localRun hac.vstart hz0 hzb hsnap hreset hab hqa
+    pairing hrun (OnBlockLaw.dynasty_client _ _) hac.localRun hac.vstart hz0 hzb hsnap hreset hab
+    hqa
   have hcz := Generic.selected_origin_cutZ_le_label_geometry G src hrun hac hpos ho₀
     (hr₀.trans hab) hz0 hzb hsnap
   -- GST is before the drained slot
@@ -236,7 +237,8 @@ theorem final_post_drain_unanimous_of (Q : HealthyQueryAt S A V cfg cap) {a b : 
     refine native_reset_voter_floor S cfg.epochOf Q.run Q.hn Q.valid Q.noCollision
       Q.observationBudget.1 Q.observationBudget ahead hahead hbP Q.gst a Q.deadline hz0 hzb _ _ _ _
           _ _
-      hrun pairing events calendar _ _ hac hK (fun t ht htb r h1 h2 => hfrac t ht htb r h1 h2)
+      hrun (OnBlockLaw.dynasty_client _ _) pairing events calendar _ _ hac hK (fun t ht htb r h1
+      h2 => hfrac t ht htb r h1 h2)
       c hsnap hreset y j hy ((hjb.trans hb).trans hbh) (hjb.trans hb) hcover hcy
           (by rw [hes]; exact hgu)
       (by linarith) (by omega) ?_ ?_
@@ -257,7 +259,7 @@ theorem final_post_drain_unanimous_of (Q : HealthyQueryAt S A V cfg cap) {a b : 
   obtain ⟨D, hsD, hDQ, hviab, hcast⟩ := native_reset_pivot S cfg.epochOf Q.run Q.hn Q.valid
     Q.noCollision Q.observationBudget.1 Q.observationBudget ahead hahead hbP Q.gst a Q.deadline hz0
         hzb
-    _ _ _ _ _ _ hrun pairing events calendar _ _ hac hK
+    _ _ _ _ _ _ hrun (OnBlockLaw.dynasty_client _ _) pairing events calendar _ _ hac hK
     (fun t ht htb r h1 h2 => hfrac t ht htb r h1 h2) hpos c hsnap hreset hcover hbh hzi
     hc hcall hd hti (hib.trans hb) hgu hR hBU hPQ passHigh passHealed hvotesHigh
     (hstart hzi hc hcall hd hti (hib.trans hb))
@@ -285,7 +287,8 @@ theorem final_post_drain_unanimous_of (Q : HealthyQueryAt S A V cfg cap) {a b : 
   -- the duty head is viable at the proposer and at the deadline voter
   have hQp : d.head ∈ ellp.frame.viableHeads := by
     have hfl := native_reset_proposal_floor S cfg.epochOf Q.run Q.hn Q.valid Q.noCollision
-      Q.observationBudget.1 Q.observationBudget Q.gst a Q.deadline hz0 hzb _ _ _ _ _ _ hrun pairing
+      Q.observationBudget.1 Q.observationBudget Q.gst a Q.deadline hz0 hzb _ _ _ _ _ _ hrun
+          (OnBlockLaw.dynasty_client _ _) pairing
           _ _ hac
       hK (fun t ht htb r h1 h2 => hfrac t ht htb r h1 h2) c hsnap hreset hcover hbh hzi
       hc hcall hti (hib.trans hb) hgu hR (W := d.head)

@@ -265,7 +265,8 @@ theorem root_witness_of_earlier_call_atWith
     (hrun.time_nonneg a) hahi (fun k hk => hrun.time_mono hk.le) hya
   have hj := geometry.hj_lt_hmax y a (tr.time a) (hrun.time_nonneg a) hahi
     (fun k hk => hrun.time_mono hk.le) hya
-  obtain ⟨Q, _, hv, _⟩ := Growing.full_frame_viable_witness_atWith facts crossing hrun hinput
+  obtain ⟨Q, _, hv, _⟩ := Growing.full_frame_viable_witness_atWith facts crossing hrun hattest
+      hinput
     hcoh hya (fun horizon hh => hahi.trans (hhorizon horizon hh))
     (hbudget y a hya halo hahi) hF hcarrier hj hmax
   rw [← hfr] at hv
@@ -800,7 +801,7 @@ theorem PU.regular_result_classification_of_window_atWith
   have hfreeze : tr.time a < AC.freeze sp e.msg.slot := by
     rw [hes]; unfold AC.freeze; rw [← hp]; linarith
   obtain ⟨Hd, hHd, hHdr, hclass⟩ := PU.vote_head_classification_of_window_atWith facts crossing
-    hrun hac hinput hac.localRun.coherent hframe geometry hhorizon
+    hrun hattest hac hinput hac.localRun.coherent hframe geometry hhorizon
     (fun y j hy hlo hhi cfg Q root k hcount =>
       facts.live_mono cfg hi (tr.time j) (hbudget y j hy hlo hhi cfg Q root k hcount) hhi)
     hz haq halo hqhi ha hcast hfreeze
@@ -848,7 +849,7 @@ theorem Growing.anchor_viable_head_atWith
   have hfr := (hrun.cutLaw y i _ (Compose.projAC_callAt.mp hc) hy).1
   obtain ⟨hF, _, _, _, _, hmax, hcarrier⟩ := geometry.cache y i (tr.time i) ht hihi hle hy
   obtain ⟨W, hW, hvW, hFW⟩ := Growing.full_frame_viable_witness_atWith facts crossing hrun
-    hinput hcoh hy (fun horizon hh => hihi.trans (hhorizon horizon hh))
+    hattest hinput hcoh hy (fun horizon hh => hihi.trans (hhorizon horizon hh))
     (fun cfg Q root k hcount => facts.live_mono cfg hi (tr.time i)
       (hbudget cfg Q root k hcount) hihi)
     hF hcarrier (geometry.hj_lt_hmax y i (tr.time i) ht hihi hle hy) hmax

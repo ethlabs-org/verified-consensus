@@ -111,7 +111,7 @@ theorem projectedTrace_finalized_anc_head_at_cast
   have hj := geom.hj_lt_hmax z c (tr.time c) (hr.time_nonneg c) hchi
     (fun k hk => hr.time_mono hk.le) hz
   exact Healing.Growing.Shadow.finalized_anc_head_at_cast_atWith
-    facts crossing hr hac input hframe hz hy
+    facts crossing hr (OnBlockLaw.dynasty_client _ _) hac input hframe hz hy
     (fun horizon hh => hchi.trans (hhorizon horizon hh))
     (fun horizon hh => hihi.trans (hhorizon horizon hh))
     (fun cfg Q root k hcount => facts.live_mono cfg hi _

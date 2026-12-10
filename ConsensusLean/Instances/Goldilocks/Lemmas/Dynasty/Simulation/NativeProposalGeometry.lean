@@ -73,7 +73,8 @@ private theorem held_window_call
       fun p hp => (inv.mem_pending p hp).2.trans_lt inv.hj_lt_h⟩
   have hcoh := projectedTrace_honest_blocks_coherent S epochOf rho hn hv hcol
   have hheld := Healing.windowWitness_of_frameWindowWith
-    (sp := S.params (pubOf E) hn) (ι := ι) (K := K) facts crossing hr input hcoh
+    (sp := S.params (pubOf E) hn) (ι := ι) (K := K) facts crossing hr (OnBlockLaw.dynasty_client _
+    _) input hcoh
     hframe hhorizon hbudget
     (by intro w j hw hlo hhi
         obtain ⟨hF, _, hFJ, _, _, _, hcarrier⟩ := geometry.cache w j (tr.time j)
@@ -186,7 +187,7 @@ private theorem accepted_window_call
     (fun k hk => hr.time_mono hk.le) hy
   have hcoh := projectedTrace_honest_blocks_coherent S epochOf rho hn hv hcol
   have hFB := hframe.finalized_below_descendant_atWith
-    (ι := ι) (K := K) facts crossing hr input hcoh hy hza
+    (ι := ι) (K := K) facts crossing hr (OnBlockLaw.dynasty_client _ _) input hcoh hy hza
     (fun _ hh => hihi.trans (hhorizon _ hh))
     (fun _ hh => hahi.trans (hhorizon _ hh))
     (fun cfg Q root k hcount => facts.live_mono cfg hi _
@@ -312,7 +313,8 @@ theorem projectedTrace_proposal_viable_at_call
   have hj := geom.hj_lt_hmax z q (tr.time q) (hr.time_nonneg q) hqhi
     (fun j hj => hr.time_mono hj.le) hzq
   obtain ⟨ella, hca, _, _, hta, hwit⟩ := ownProposalAt_accepted_window_witness
-    S epochOf rho hn hv hcol facts crossing hr hac input hframe ho hz
+    S epochOf rho hn hv hcol facts crossing hr (OnBlockLaw.dynasty_client _ _) hac input hframe ho
+    hz
     (by simpa only [hBs] using hslot) (by rw [hslot]) hkhi
     (fun cfg Q root j hcount => facts.live_mono cfg hi _
       (hbudget z q hzq (by rw [hqtime]) hqhi cfg Q root j hcount) hqhi)

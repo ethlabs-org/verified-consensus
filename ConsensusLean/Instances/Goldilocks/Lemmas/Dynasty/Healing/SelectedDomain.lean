@@ -56,6 +56,8 @@ theorem native_left_entries_vote_origins {V : Type} [Fintype V] [DecidableEq V]
     (hrun : Growing.LocalRunWith law labels proposer dg
       (fun t => {y | run.2.key y ∉ run.2.faultyAt t}) (fun v : AC.Vote (Fintype.card V) => v.val)
       (projectedTrace S epochOf run.2 hn) ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (pairing : Compose.EventPairing labels)
     (events : Compose.SelectedEventLaws
       (projectedTrace S epochOf run.2 hn)
@@ -100,7 +102,7 @@ theorem native_left_entries_vote_origins {V : Type} [Fintype V] [DecidableEq V]
   intro y k ell e hy hkb hc E C hE hET hEh hEC hlt
   have hC := (Anc.mem hEC (fun h => by subst C; omega)).2
   exact native_left_entry_vote_origin S epochOf run hn hv hcol hb g hz0 hzb
-    law labels proposer dg ini ownOrigin hrun pairing events calendar acIni K hac hK
+    law labels proposer dg ini ownOrigin hrun hattest pairing events calendar acIni K hac hK
     y k c hy hkb hsnap (hq k hkb) hc hC hE hET hEh hEC hlt
 
 set_option backward.isDefEq.respectTransparency false in
@@ -120,6 +122,8 @@ private theorem native_high_origin_votes {V : Type} [Fintype V] [DecidableEq V]
     ∀ (law) (labels) (proposer) (dg) (ini) (ownOrigin)
     (_ : Growing.LocalRunWith law labels proposer dg H
       (fun v : AC.Vote (Fintype.card V) => v.val) tr ini ownOrigin)
+    (_ : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (_ : Compose.EventPairing labels)
     (_ : Compose.SelectedEventLaws tr H labels) (_ : Compose.TickCalendar labels)
     (acIni) (K)
@@ -160,7 +164,7 @@ private theorem native_high_origin_votes {V : Type} [Fintype V] [DecidableEq V]
       ∀ y ell e, y ∈ H (tr.time k) → AC.CastAt tr.projAC y k ell e → j < e.msg.slot →
         AC.VoteExtends (tr.HonestBlocksAt H) e.msg B := by
   dsimp only
-  intro law labels proposer dg ini ownOrigin hrun pairing events calendar acIni K hac hK
+  intro law labels proposer dg ini ownOrigin hrun hattest pairing events calendar acIni K hac hK
     hpos c hz0 hzb hsnap hq hcount hcountEnd horiginSync htransfer hsync
   have G := heldStoreGeometry S epochOf run.2 hn run.2.horizon hv hcol
   have src := Simulation.projectedTrace_sourceCalls S epochOf run.2 hn
@@ -169,7 +173,7 @@ private theorem native_high_origin_votes {V : Type} [Fintype V] [DecidableEq V]
     (nativeChainAccountabilityFacts S epochOf run hn hv hcol hobs _) hz0 hzb hsnap
     hcount hcountEnd horiginSync htransfer hsync
     (native_left_entries_vote_origins S epochOf run hn hv hcol hb g hz0 hzb law labels proposer
-      dg ini ownOrigin hrun pairing events calendar acIni K hac hK c hsnap
+      dg ini ownOrigin hrun hattest pairing events calendar acIni K hac hK c hsnap
       (fun k hkb D hD => hkb.trans (hq D hD)))
 
 /-- Healthy committee bounds and awake participation discharge the numerical
@@ -190,6 +194,8 @@ private theorem native_high_origin_votes_of_healthy_committees
     ∀ (law) (labels) (proposer) (dg) (ini) (ownOrigin)
     (_ : Growing.LocalRunWith law labels proposer dg H
       (fun v : AC.Vote (Fintype.card V) => v.val) tr ini ownOrigin)
+    (_ : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (_ : Compose.EventPairing labels)
     (_ : Compose.SelectedEventLaws tr H labels) (_ : Compose.TickCalendar labels)
     (cm : Time → Finset (Fin sp.n)) (βK : ℚ)
@@ -212,7 +218,7 @@ private theorem native_high_origin_votes_of_healthy_committees
       ∀ y ell e, y ∈ H (tr.time k) → AC.CastAt tr.projAC y k ell e → j < e.msg.slot →
         AC.VoteExtends (tr.HonestBlocksAt H) e.msg B := by
   dsimp only
-  intro law labels proposer dg ini ownOrigin hrun pairing events calendar cm βK hac hK
+  intro law labels proposer dg ini ownOrigin hrun hattest pairing events calendar cm βK hac hK
     hcf hβ hpos hawake c hz0 hzb hsnap hq horiginSync hsync
   let tr := projectedTrace S epochOf run.2 hn
   let sp := S.params (Model.pubOf run.1) hn
@@ -221,7 +227,7 @@ private theorem native_high_origin_votes_of_healthy_committees
   have src := Simulation.projectedTrace_sourceCalls S epochOf run.2 hn
     (fun t => {y | run.2.key y ∉ run.2.faultyAt t}) run.2.horizon
   apply native_high_origin_votes S epochOf run hn hv hcol hb hobs g law labels proposer dg ini
-    ownOrigin hrun pairing events calendar ini (Generic.dictOfTime sp cm) hac hK hpos
+    ownOrigin hrun hattest pairing events calendar ini (Generic.dictOfTime sp cm) hac hK hpos
     c hz0 hzb hsnap hq
   · intro x i j B ho hib
     exact Generic.selected_high_origin_committee_count_geometry G src hrun hac hcf hβ hpos
@@ -293,6 +299,8 @@ theorem native_high_origin_votes_of_bounded_service
     ∀ (law) (labels) (proposer) (dg) (ini) (ownOrigin)
     (_ : Growing.LocalRunWith law labels proposer dg H
       (fun v : AC.Vote (Fintype.card V) => v.val) tr ini ownOrigin)
+    (_ : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (_ : Compose.EventPairing labels)
     (_ : Compose.SelectedEventLaws tr H labels) (_ : Compose.TickCalendar labels)
     (cm : Time → Finset (Fin sp.n)) (βK : ℚ)
@@ -312,13 +320,13 @@ theorem native_high_origin_votes_of_bounded_service
       ∀ y ell e, y ∈ H (tr.time k) → AC.CastAt tr.projAC y k ell e → j < e.msg.slot →
         AC.VoteExtends (tr.HonestBlocksAt H) e.msg B := by
   dsimp only
-  intro law labels proposer dg ini ownOrigin hrun pairing events calendar cm βK hac hK
+  intro law labels proposer dg ini ownOrigin hrun hattest pairing events calendar cm βK hac hK
     hcf hβ hpos hawake c hz0 hzb hsnap hq hsync
   have G := heldStoreGeometry S epochOf run.2 hn run.2.horizon hv hcol
   have src := Simulation.projectedTrace_sourceCalls S epochOf run.2 hn
     (fun t => {y | run.2.key y ∉ run.2.faultyAt t}) run.2.horizon
   apply native_high_origin_votes_of_healthy_committees S epochOf run hn hv hcol hb hobs g
-    law labels proposer dg ini ownOrigin hrun pairing events calendar cm βK hac hK
+    law labels proposer dg ini ownOrigin hrun hattest pairing events calendar cm βK hac hK
     hcf hβ hpos hawake c hz0 hzb hsnap hq ?_ hsync
   intro x i j B ho hib
   apply projectedTrace_syncACAt_window S epochOf run.2 hn hv _ hsync
@@ -344,6 +352,8 @@ theorem native_result_prefix_votes_of_seed_margin
     ∀ (law) (labels) (proposer) (dg) (ini) (ownOrigin)
     (_ : Growing.LocalRunWith law labels proposer dg H
       (fun v : AC.Vote (Fintype.card V) => v.val) tr ini ownOrigin)
+    (_ : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (_ : Compose.EventPairing labels)
     (_ : Compose.SelectedEventLaws tr H labels) (_ : Compose.TickCalendar labels)
     (cm : Time → Finset (Fin sp.n)) (βK : ℚ)
@@ -374,7 +384,7 @@ theorem native_result_prefix_votes_of_seed_margin
       AC.CastAt tr.projAC y i ell e → s < e.msg.slot →
       AC.VoteExtends (tr.HonestBlocksAt H) e.msg B := by
   dsimp only
-  intro law labels proposer dg ini ownOrigin hrun pairing events calendar cm βK hac hK
+  intro law labels proposer dg ini ownOrigin hrun hattest pairing events calendar cm βK hac hK
     hcf hβ hpos hawake c hz0 hzb hsnap hq hsync hcatch B C s w q CV hw hqb hres hBC
     hfloor x r m O ho hrb hrt hm
   have G := heldStoreGeometry S epochOf run.2 hn run.2.horizon hv hcol
@@ -386,10 +396,11 @@ theorem native_result_prefix_votes_of_seed_margin
   · intro x r m O ho hrb z j e hz hjb hv hms
     obtain ⟨ell, hc⟩ := hv
     exact native_high_origin_votes_of_bounded_service S epochOf run hn hv hcol hb hobs g
-      law labels proposer dg ini ownOrigin hrun pairing events calendar cm βK hac hK
+      law labels proposer dg ini ownOrigin hrun hattest pairing events calendar cm βK hac hK
       hcf hβ hpos hawake c hz0 hzb hsnap hq hsync j hjb x r m O ho hrb z ell e hz hc hms
   · exact native_left_entries_vote_origins S epochOf run hn hv hcol hb g hz0 hzb law labels proposer
-      dg ini ownOrigin hrun pairing events calendar ini (Generic.dictOfTime _ cm) hac hK c hsnap
+      dg ini ownOrigin hrun hattest pairing events calendar ini (Generic.dictOfTime _ cm) hac hK c
+      hsnap
       (fun k hkb D hD => hkb.trans (hq D hD))
 
 /-- An actual reset supplies the seed and both margin bounds for native result
@@ -409,6 +420,8 @@ theorem native_result_prefix_votes_of_reset
     ∀ (law) (labels) (proposer) (dg) (ini) (ownOrigin)
     (_ : Growing.LocalRunWith law labels proposer dg H
       (fun v : AC.Vote (Fintype.card V) => v.val) tr ini ownOrigin)
+    (_ : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (_ : Compose.EventPairing labels)
     (_ : Compose.SelectedEventLaws tr H labels) (_ : Compose.TickCalendar labels)
     (cm : Time → Finset (Fin sp.n)) (βK : ℚ)
@@ -437,17 +450,18 @@ theorem native_result_prefix_votes_of_reset
       AC.CastAt tr.projAC y i ell e → s < e.msg.slot →
       AC.VoteExtends (tr.HonestBlocksAt H) e.msg B := by
   dsimp only
-  intro law labels proposer dg ini ownOrigin hrun pairing events calendar cm βK hac hK
+  intro law labels proposer dg ini ownOrigin hrun hattest pairing events calendar cm βK hac hK
     hcf hβ hpos hawake c hz0 hzb hsnap hq hsync hcatch a reset hab B C s w q CV
     hw hqb hres hBC hfloor hmargin
   have G := heldStoreGeometry S epochOf run.2 hn run.2.horizon hv hcol
   have src := Simulation.projectedTrace_sourceCalls S epochOf run.2 hn
     (fun t => {y | run.2.key y ∉ run.2.faultyAt t}) run.2.horizon
   obtain ⟨x, r, m, O, ho, hrb, hrt, hm⟩ :=
-    Generic.selected_reset_seed_margin_of_geometry G src pairing hrun (OnBlockLaw.dynasty_client _ _) hac.localRun hac.vstart
+    Generic.selected_reset_seed_margin_of_geometry G src pairing hrun (client := .targeted _)
+    hattest hac.localRun hac.vstart
       hz0 hzb hsnap reset hab (fun D hD => hab.trans (hq D hD)) hmargin
   exact native_result_prefix_votes_of_seed_margin S epochOf run hn hv hcol hb hobs g
-    law labels proposer dg ini ownOrigin hrun pairing events calendar cm βK hac hK
+    law labels proposer dg ini ownOrigin hrun hattest pairing events calendar cm βK hac hK
     hcf hβ hpos hawake c hz0 hzb hsnap hq hsync hcatch B C s w q CV hw hqb hres hBC
     hfloor x r m O ho hrb hrt hm
 
@@ -469,6 +483,8 @@ theorem native_healed_votes_of_reset
     ∀ (law) (labels) (proposer) (dg) (ini) (ownOrigin)
     (_ : Growing.LocalRunWith law labels proposer dg H
       (fun v : AC.Vote (Fintype.card V) => v.val) tr ini ownOrigin)
+    (_ : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (_ : Compose.EventPairing labels)
     (_ : Compose.SelectedEventLaws tr H labels) (_ : Compose.TickCalendar labels)
     (cm : Time → Finset (Fin sp.n)) (βK : ℚ)
@@ -495,21 +511,23 @@ theorem native_healed_votes_of_reset
     ∀ y i e, Compose.Growing.HVoteAt tr H y i e → tr.time i ≤ run.2.horizon →
       s < e.msg.slot → AC.VoteExtends (tr.HonestBlocksAt H) e.msg B := by
   dsimp only
-  intro law labels proposer dg ini ownOrigin hrun pairing events calendar cm βK hac hK
+  intro law labels proposer dg ini ownOrigin hrun hattest pairing events calendar cm βK hac hK
     hcf hβ hpos hawake c hz0 hzb hsnap hq hsync hcatch a reset hab hfloor B s hB
   have G := heldStoreGeometry S epochOf run.2 hn run.2.horizon hv hcol
   have src := Simulation.projectedTrace_sourceCalls S epochOf run.2 hn
     (fun t => {y | run.2.key y ∉ run.2.faultyAt t}) run.2.horizon
-  apply Generic.selected_healed_votes_of_reset G src hrun pairing calendar hac hK hcf hβ hpos
+  apply Generic.selected_healed_votes_of_reset G src hrun hattest pairing calendar hac hK hcf hβ
+      hpos
     hawake hsync hcatch (nativeChainAccountabilityFacts S epochOf run hn hv hcol hobs _)
     hz0 hzb hsnap ?_ ?_ reset hab (fun D hD => hab.trans (hq D hD)) hfloor hB
   · intro x r m O ho hrb z j e hz hjb hv hms
     obtain ⟨ell, hc⟩ := hv
     exact native_high_origin_votes_of_bounded_service S epochOf run hn hv hcol hb hobs g
-      law labels proposer dg ini ownOrigin hrun pairing events calendar cm βK hac hK
+      law labels proposer dg ini ownOrigin hrun hattest pairing events calendar cm βK hac hK
       hcf hβ hpos hawake c hz0 hzb hsnap hq hsync j hjb x r m O ho hrb z ell e hz hc hms
   · exact native_left_entries_vote_origins S epochOf run hn hv hcol hb g hz0 hzb law labels proposer
-      dg ini ownOrigin hrun pairing events calendar ini (Generic.dictOfTime _ cm) hac hK c hsnap
+      dg ini ownOrigin hrun hattest pairing events calendar ini (Generic.dictOfTime _ cm) hac hK c
+      hsnap
       (fun k hkb D hD => hkb.trans (hq D hD))
 
 set_option backward.isDefEq.respectTransparency false in
@@ -530,6 +548,8 @@ theorem native_healed_compatible_of_reset
     ∀ (law) (labels) (proposer) (dg) (ini) (ownOrigin)
     (_ : Growing.LocalRunWith law labels proposer dg H
       (fun v : AC.Vote (Fintype.card V) => v.val) tr ini ownOrigin)
+    (_ : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (_ : Compose.EventPairing labels)
     (_ : Compose.SelectedEventLaws tr H labels) (_ : Compose.TickCalendar labels)
     (cm : Time → Finset (Fin sp.n)) (βK : ℚ)
@@ -557,19 +577,19 @@ theorem native_healed_compatible_of_reset
       (Healing.Growing.healedOriginFloor sp a) C u run.2.horizon),
     Compatible (tr.HonestBlocksAt H) B C := by
   dsimp only
-  intro law labels proposer dg ini ownOrigin hrun pairing events calendar cm βK hac hK
+  intro law labels proposer dg ini ownOrigin hrun hattest pairing events calendar cm βK hac hK
     hcf hβ hpos hawake c hz0 hzb hsnap hq hsync hcatch a reset hab hfloor B C s u hB hC
   have G := heldStoreGeometry S epochOf run.2 hn run.2.horizon hv hcol
   have src := Simulation.projectedTrace_sourceCalls S epochOf run.2 hn
     (fun t => {y | run.2.key y ∉ run.2.faultyAt t}) run.2.horizon
   have highVotes := native_high_origin_votes_of_bounded_service S epochOf run hn hv hcol hb hobs g
-    law labels proposer dg ini ownOrigin hrun pairing events calendar cm βK hac hK
+    law labels proposer dg ini ownOrigin hrun hattest pairing events calendar cm βK hac hK
     hcf hβ hpos hawake c hz0 hzb hsnap hq hsync
   apply Generic.selected_healed_compatible_of_votes G src hrun calendar hac hK hcf hβ hpos
     hawake hsync hfloor ?_ ?_ hB hC
   · intro D j hD
     exact native_healed_votes_of_reset S epochOf run hn hv hcol hb hobs g
-      law labels proposer dg ini ownOrigin hrun pairing events calendar cm βK hac hK
+      law labels proposer dg ini ownOrigin hrun hattest pairing events calendar cm βK hac hK
       hcf hβ hpos hawake c hz0 hzb hsnap hq hsync hcatch a reset hab hfloor D j hD
   · intro x i j D x' i' j' D' ho hib ho' hib'
     apply Generic.selected_high_origins_compatible_geometry G src hrun hac hK
@@ -603,6 +623,8 @@ theorem native_high_row_member {V : Type} [Fintype V] [DecidableEq V]
     ∀ (law) (labels) (proposer) (dg) (ini) (ownOrigin)
     (_ : Growing.LocalRunWith law labels proposer dg H
       (fun v : AC.Vote (Fintype.card V) => v.val) tr ini ownOrigin)
+    (_ : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (_ : Compose.EventPairing labels) (acIni)
     (_ : Growing.ACLocalRun (goldilocksNode sp) H (tr.HonestBlocksAt H) tr.projAC acIni)
     (_ : ∀ y, AC.VoteStart sp.genesisRoot (acIni y))
@@ -626,14 +648,15 @@ theorem native_high_row_member {V : Type} [Fintype V] [DecidableEq V]
           (AC.ResultAt tr.projAC z w l O OV ∨ AC.OptimisticLockAt tr.projAC z w l O OV)) ∧
         Anc (tr.HonestBlocksAt H) D C ∧ Anc (tr.HonestBlocksAt H) C O := by
   dsimp only
-  intro law labels proposer dg ini ownOrigin hrun pairing acIni hac hini a T d c
+  intro law labels proposer dg ini ownOrigin hrun hattest pairing acIni hac hini a T d c
     hd hdb hzd hz0 hsnap hpre hdrain y i hi hy X hX att ha hav hah
   have G := heldStoreGeometry S epochOf run.2 hn run.2.horizon hv hcol
   have src := Simulation.projectedTrace_sourceCalls S epochOf run.2 hn
     (fun t => {y | run.2.key y ∉ run.2.faultyAt t}) run.2.horizon
   apply Compose.Growing.selected_high_row_member_of_geometry G src
     (Simulation.projectedTrace_honest_blocks_coherent S epochOf
-      run.2 hn hv hcol) pairing hrun hac hini hd hdb hzd hz0 hsnap hpre hdrain
+      run.2 hn hv hcol) pairing hrun (client := .targeted _) hattest hac hini hd hdb hzd hz0 hsnap
+      hpre hdrain
     ?_ hi hy hX ha hav hah
   intro v j hj hvd hng
   obtain ⟨Z, hZ, b, hb, hvb, hT⟩ := native_cache_honest_row S epochOf run hn hv hb v j d hd
@@ -654,6 +677,8 @@ theorem native_rows_above {V : Type} [Fintype V] [DecidableEq V]
     ∀ (law) (labels) (proposer) (dg) (ini) (ownOrigin)
     (_ : Growing.LocalRunWith law labels proposer dg H
       (fun v : AC.Vote (Fintype.card V) => v.val) tr ini ownOrigin)
+    (_ : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (_ : Compose.EventPairing labels) (acIni)
     (_ : Growing.ACLocalRun (goldilocksNode sp) H (tr.HonestBlocksAt H) tr.projAC acIni)
     (_ : ∀ y, AC.VoteStart sp.genesisRoot (acIni y))
@@ -676,7 +701,7 @@ theorem native_rows_above {V : Type} [Fintype V] [DecidableEq V]
       (fun D => ∃ C l, Q C l ∧ Anc (tr.HonestBlocksAt H) D C) y i
       (Healing.Growing.HZ tr H g + 1) := by
   dsimp only
-  intro law labels proposer dg ini ownOrigin hrun pairing acIni hac hini a T d c
+  intro law labels proposer dg ini ownOrigin hrun hattest pairing acIni hac hini a T d c
     hd hdb hzd hz0 hsnap hpre hdrain y i hi hy Q hQ
   let tr := projectedTrace S epochOf run.2 hn
   have G := heldStoreGeometry S epochOf run.2 hn run.2.horizon hv hcol
@@ -688,7 +713,7 @@ theorem native_rows_above {V : Type} [Fintype V] [DecidableEq V]
   refine Compose.rowsAbove_iff.mpr fun X hX att ha hav ⟨E, hE, hEr⟩ hh => ?_
   rw [hst] at hX hE hh
   obtain ⟨q, _, _, _, _, hEq, hqh⟩ := Generic.selected_observed_row_entry_of_geometry
-    G src coh hrun hd le_rfl hdb hi hy hE hX ha hEr.symm hav
+    G src coh hrun (client := .targeted _) hattest hd le_rfl hdb hi hy hE hX ha hEr.symm hav
   have hah : Healing.Growing.HZ tr (fun t => {y | run.2.key y ∉ run.2.faultyAt t}) g + 1 ≤
       att.h := by
     rw [← hEq, hqh, hEr]
@@ -696,7 +721,7 @@ theorem native_rows_above {V : Type} [Fintype V] [DecidableEq V]
   obtain ⟨m, hmi, hA, k, hkm, hs, D, ⟨p, hpk, hD, hDT⟩,
       w, hwk, C, l, O, OV, hC, hO, hDC, hCO⟩ :=
     native_high_row_member S epochOf run hn hv hcol hb g law labels proposer dg ini ownOrigin
-      hrun pairing acIni hac hini a T d c hd hdb hzd hz0 hsnap hpre hdrain
+      hrun hattest pairing acIni hac hini a T d c hd hdb hzd hz0 hsnap hpre hdrain
       y i hi hy X hX att ha hav hah
   have hp : ∀ j < p, tr.time j ≤ d := fun j hj => hi j (by omega)
   refine ⟨D, ⟨C, l, hQ m hmi X hA att ha hav k hkm hs w hwk C l O OV hC hO hCO, hDC⟩,
@@ -720,6 +745,8 @@ theorem native_seeded_witness {V : Type} [Fintype V] [DecidableEq V]
     ∀ (law) (labels) (proposer) (dg) (ini) (ownOrigin)
     (_ : Growing.LocalRunWith law labels proposer dg H
       (fun v : AC.Vote (Fintype.card V) => v.val) tr ini ownOrigin)
+    (_ : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (_ : Compose.EventPairing labels) (acIni)
     (_ : Growing.ACLocalRun (goldilocksNode sp) H (tr.HonestBlocksAt H) tr.projAC acIni)
     (_ : ∀ y, AC.VoteStart sp.genesisRoot (acIni y))
@@ -755,7 +782,7 @@ theorem native_seeded_witness {V : Type} [Fintype V] [DecidableEq V]
       (Anc (tr.HonestBlocksAt H) (tr.state y i).fg.F B ∧
         ∃ W ∈ domain, Anc (tr.HonestBlocksAt H) B W ∧ (tr.state y i).fg.IsViable W) := by
   dsimp only
-  intro law labels proposer dg ini ownOrigin hrun pairing acIni hac hini a T d c
+  intro law labels proposer dg ini ownOrigin hrun hattest pairing acIni hac hini a T d c
     hd hdb hzd hz0 hsnap hpre hdrain y i hi hy Q hQ B domain hdom hGB hseed hlift htarget
   let tr := projectedTrace S epochOf run.2 hn
   let H := fun t => {y | run.2.key y ∉ run.2.faultyAt t}
@@ -785,14 +812,14 @@ theorem native_seeded_witness {V : Type} [Fintype V] [DecidableEq V]
     have src := Simulation.projectedTrace_sourceCalls S epochOf
       run.2 hn H run.2.horizon
     obtain ⟨q, _, _, _, _, hEq, hqh⟩ := Generic.selected_observed_row_entry_of_geometry
-      G src coh hrun hd le_rfl hdb hi hy hE hZ ha haT hav
+      G src coh hrun (client := .targeted _) hattest hd le_rfl hdb hi hy hE hZ ha haT hav
     have hah : Healing.Growing.HZ tr H g + 1 ≤ att.h := by
       rw [← hEq, hqh]
       exact hh
     obtain ⟨m, hmi, hA, k, hkm, hs, D, ⟨p, hpk, hD, hDT⟩,
         w, hwk, C, l, O, OV, hC, hO, hDC, hCO⟩ :=
       native_high_row_member S epochOf run hn hv hcol hb g law labels proposer dg ini ownOrigin
-        hrun pairing acIni hac hini a T d c hd hdb hzd hz0 hsnap hpre hdrain
+        hrun hattest pairing acIni hac hini a T d c hd hdb hzd hz0 hsnap hpre hdrain
         y i hi hy Z hZ att ha hav hah
     have hED := Compose.Growing.selected_source_link_of_geometry G coh hd hi hy hd hdb
       (fun j hj => hi j (by omega)) hav hE hD (hDT.trans haT)
@@ -963,6 +990,8 @@ theorem native_low_reset_seed_held {V : Type} [Fintype V] [DecidableEq V]
     ∀ (law) (labels) (proposer) (dg) (ini) (ownOrigin)
     (_ : Growing.LocalRunWith law labels proposer dg H
       (fun v : AC.Vote (Fintype.card V) => v.val) tr ini ownOrigin)
+    (_ : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (_ : Compose.EventPairing labels) (acIni)
     (_ : Growing.ACLocalRun (goldilocksNode sp) H (tr.HonestBlocksAt H) tr.projAC acIni)
     (_ : ∀ y, AC.VoteStart sp.genesisRoot (acIni y))
@@ -981,7 +1010,7 @@ theorem native_low_reset_seed_held {V : Type} [Fintype V] [DecidableEq V]
       m ≤ sp.slot a ∧ Anc (tr.HonestBlocksAt H) (tr.state y i).fg.F O ∧
       O ∈ (tr.state y i).fg.tree := by
   dsimp only
-  intro law labels proposer dg ini ownOrigin hrun pairing acIni hac hini a d ΔF hold c
+  intro law labels proposer dg ini ownOrigin hrun hattest pairing acIni hac hini a d ΔF hold c
     hz0 hzb hsnap reset hab hq hsvc y i hd hdb hid hy hlow hcall hcatchTime
   let tr := projectedTrace S epochOf run.2 hn
   let H := fun t => {y | run.2.key y ∉ run.2.faultyAt t}
@@ -990,7 +1019,7 @@ theorem native_low_reset_seed_held {V : Type} [Fintype V] [DecidableEq V]
   have src := Simulation.projectedTrace_sourceCalls S epochOf
     run.2 hn H run.2.horizon
   obtain ⟨x, r, m, O, ho, hr, hm⟩ := Generic.selected_reset_seed_of_geometry G src pairing
-    hrun hac hini hz0 hzb hsnap reset hab hq
+    hrun (client := .targeted _) hattest hac hini hz0 hzb hsnap reset hab hq
   have hFO := Generic.selected_low_finalized_below_origin_geometry G src hrun
     (nativeChainAccountabilityFacts S epochOf run hn hv hcol hobs _) hd hdb hi hy hlow ho
     (hr.trans hab)
@@ -1029,6 +1058,8 @@ theorem native_low_reset_seed_held_of_awake {V : Type} [Fintype V] [DecidableEq 
     ∀ (law) (labels) (proposer) (dg) (ini) (ownOrigin)
     (_ : Growing.LocalRunWith law labels proposer dg H
       (fun v : AC.Vote (Fintype.card V) => v.val) tr ini ownOrigin)
+    (_ : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (_ : Compose.EventPairing labels) (acIni)
     (_ : Growing.ACLocalRun (goldilocksNode sp) H (tr.HonestBlocksAt H) tr.projAC acIni)
     (_ : ∀ y, AC.VoteStart sp.genesisRoot (acIni y))
@@ -1050,11 +1081,11 @@ theorem native_low_reset_seed_held_of_awake {V : Type} [Fintype V] [DecidableEq 
       m ≤ sp.slot a ∧ Anc (tr.HonestBlocksAt H) (tr.state y i).fg.F O ∧
       O ∈ (tr.state y i).fg.tree := by
   dsimp only
-  intro law labels proposer dg ini ownOrigin hrun pairing acIni hac hini a d ΔF hold c
+  intro law labels proposer dg ini ownOrigin hrun hattest pairing acIni hac hini a d ΔF hold c
     hz0 hzb hsnap reset hab hq hsvc y i hd hdb hid hy hlow q b hpub hb hw hdelay hqi hcatch
   apply native_low_reset_seed_held S epochOf run hn hv hcol hobs g hnet hawake law labels proposer
       dg
-    ini ownOrigin hrun pairing acIni hac hini a d ΔF hold c hz0 hzb hsnap reset hab hq hsvc
+    ini ownOrigin hrun hattest pairing acIni hac hini a d ΔF hold c hz0 hzb hsnap reset hab hq hsvc
     y i hd hdb hid hy hlow ?_ hcatch
   exact native_paid_call_of_awake S epochOf run.2 hn hv hcol
     proposer dg (hrun.antitone hid hy) hpub hb hw hdelay hqi
@@ -1074,6 +1105,8 @@ theorem native_seeded_viable_of_seed {V : Type} [Fintype V] [DecidableEq V]
     ∀ (law) (labels) (proposer) (dg) (ini) (ownOrigin)
     (_ : Growing.LocalRunWith law labels proposer dg H
       (fun v : AC.Vote (Fintype.card V) => v.val) tr ini ownOrigin)
+    (_ : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (_ : Compose.EventPairing labels) (acIni)
     (_ : Growing.ACLocalRun (goldilocksNode sp) H (tr.HonestBlocksAt H) tr.projAC acIni)
     (_ : ∀ y, AC.VoteStart sp.genesisRoot (acIni y))
@@ -1104,7 +1137,7 @@ theorem native_seeded_viable_of_seed {V : Type} [Fintype V] [DecidableEq V]
         ∃ W ∈ (tr.state y i).fg.tree,
           Anc (tr.HonestBlocksAt H) B W ∧ (tr.state y i).fg.IsViable W) := by
   dsimp only
-  intro law labels proposer dg ini ownOrigin hrun pairing acIni hac hini a T d c
+  intro law labels proposer dg ini ownOrigin hrun hattest pairing acIni hac hini a T d c
     hd hdb hzd hz0 hsnap hpre hdrain y i hi hy Q hQ B hB hcomp hseed
   let tr := projectedTrace S epochOf run.2 hn
   let H := fun t => {y | run.2.key y ∉ run.2.faultyAt t}
@@ -1114,7 +1147,7 @@ theorem native_seeded_viable_of_seed {V : Type} [Fintype V] [DecidableEq V]
   have sub : (tr.state y i).fg.tree ⊆ tr.HonestBlocksAt H :=
     fun _ h => ⟨y, i, d, hd, hi, hy, h⟩
   apply native_seeded_witness S epochOf run hn hv hcol hb g law labels proposer dg ini ownOrigin
-    hrun pairing acIni hac hini a T d c hd hdb hzd hz0 hsnap hpre hdrain y i hi hy Q hQ
+    hrun hattest pairing acIni hac hini a T d c hd hdb hzd hz0 hsnap hpre hdrain y i hi hy Q hQ
     B (tr.state y i).fg.tree (fun _ h => h) hcomp
   · intro hlow
     obtain ⟨x, r, m, O, ho, hr, hO, hFO, hOB⟩ := hseed hlow
@@ -1144,6 +1177,8 @@ theorem native_seeded_viable_of_reset {V : Type} [Fintype V] [DecidableEq V]
     ∀ (law) (labels) (proposer) (dg) (ini) (ownOrigin)
     (_ : Growing.LocalRunWith law labels proposer dg H
       (fun v : AC.Vote (Fintype.card V) => v.val) tr ini ownOrigin)
+    (_ : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (_ : Compose.EventPairing labels) (acIni)
     (_ : Growing.ACLocalRun (goldilocksNode sp) H (tr.HonestBlocksAt H) tr.projAC acIni)
     (_ : ∀ y, AC.VoteStart sp.genesisRoot (acIni y))
@@ -1179,17 +1214,17 @@ theorem native_seeded_viable_of_reset {V : Type} [Fintype V] [DecidableEq V]
         ∃ W ∈ (tr.state y i).fg.tree,
           Anc (tr.HonestBlocksAt H) B W ∧ (tr.state y i).fg.IsViable W) := by
   dsimp only
-  intro law labels proposer dg ini ownOrigin hrun pairing acIni hac hini a T d ΔF hold c
+  intro law labels proposer dg ini ownOrigin hrun hattest pairing acIni hac hini a T d ΔF hold c
     hd hdb hzd hz0 hsnap hpre hdrain reset hab hq hsvc y i hid hy q b hpub hjoin hw hdelay
     hqi hcatch Q hQ B hB hcomp hhigh
   have hi := fun k (hk : k < i) => (hrun.time_mono hk.le).trans hid
   apply native_seeded_viable_of_seed S epochOf run hn hv hcol hb g law labels proposer dg ini
-    ownOrigin hrun pairing acIni hac hini a T d c hd hdb hzd hz0 hsnap hpre hdrain
+    ownOrigin hrun hattest pairing acIni hac hini a T d c hd hdb hzd hz0 hsnap hpre hdrain
     y i hi hy Q hQ B hB hcomp
   intro hlow
   obtain ⟨x, r, m, O, ho, hr, _, hFO, hO⟩ :=
     native_low_reset_seed_held_of_awake S epochOf run hn hv hcol hobs g hnet hawake law labels
-      proposer dg ini ownOrigin hrun pairing acIni hac hini a d ΔF hold c hz0
+      proposer dg ini ownOrigin hrun hattest pairing acIni hac hini a d ΔF hold c hz0
       (hzd.trans hdb) hsnap reset hab hq hsvc y i hd hdb hid hy hlow q b hpub hjoin hw
       hdelay hqi hcatch
   exact ⟨x, r, m, O, ho, hr.trans hab, hO, hFO, hhigh x r m O ho hr⟩
@@ -1212,6 +1247,8 @@ theorem native_low_reset_seed_frozen_of_awake {V : Type} [Fintype V] [DecidableE
     ∀ (law) (labels) (proposer) (dg) (ini) (ownOrigin)
     (_ : Growing.LocalRunWith law labels proposer dg H
       (fun v : AC.Vote (Fintype.card V) => v.val) tr ini ownOrigin)
+    (_ : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (_ : Compose.EventPairing labels) (acIni)
     (_ : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acIni)
     (a ΔF hold : Time) (c : Nat)
@@ -1236,7 +1273,7 @@ theorem native_low_reset_seed_frozen_of_awake {V : Type} [Fintype V] [DecidableE
     ∃ x r m O, Healing.Growing.HighOrigin tr H g x r m O ∧ tr.time r ≤ a ∧
       m ≤ sp.slot a ∧ O ∈ AC.voterBlockTree sp e.readPoint ell.frame (s + 1) := by
   dsimp only
-  intro law labels proposer dg ini ownOrigin hrun pairing acIni hac a ΔF hold c hz0 hzb
+  intro law labels proposer dg ini ownOrigin hrun hattest pairing acIni hac a ΔF hold c hz0 hzb
     hsnap reset hab hq hsvc y i j s ell e hy hc hs hib hji hjfreeze hlow q b hpub hjoin hw
     hdelay hqj hcatch hF
   let tr := projectedTrace S epochOf run.2 hn
@@ -1248,7 +1285,7 @@ theorem native_low_reset_seed_frozen_of_awake {V : Type} [Fintype V] [DecidableE
     (fun k hk => hrun.time_mono hk.le) hy j hji.le).trans hlow
   obtain ⟨x, r, m, O, ho, hr, hm, _, hO⟩ :=
     native_low_reset_seed_held_of_awake S epochOf run hn hv hcol hobs g hnet hawake law labels
-      proposer dg ini ownOrigin hrun pairing acIni hac.localRun hac.vstart a (tr.time j)
+      proposer dg ini ownOrigin hrun hattest pairing acIni hac.localRun hac.vstart a (tr.time j)
       ΔF hold c hz0 hzb hsnap reset hab hq hsvc y j (hrun.time_nonneg j) hjb le_rfl hyj
       hlowj q b hpub hjoin hw hdelay hqj hcatch
   have acc : AC.AcceptedBefore tr.projAC y O
@@ -1286,6 +1323,8 @@ theorem native_seeded_vote_witness_of_reset {V : Type} [Fintype V] [DecidableEq 
     ∀ (law) (labels) (proposer) (dg) (ini) (ownOrigin)
     (_ : Growing.LocalRunWith law labels proposer dg H
       (fun v : AC.Vote (Fintype.card V) => v.val) tr ini ownOrigin)
+    (_ : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (_ : Compose.EventPairing labels) (acIni)
     (_ : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acIni)
     (a T ΔF hold : Time) (c : Nat)
@@ -1333,7 +1372,7 @@ theorem native_seeded_vote_witness_of_reset {V : Type} [Fintype V] [DecidableEq 
         ∃ W ∈ AC.voterBlockTree sp e.readPoint ell.frame (s + 1),
           Anc (tr.HonestBlocksAt H) B W ∧ (tr.state y i).fg.IsViable W) := by
   dsimp only
-  intro law labels proposer dg ini ownOrigin hrun pairing acIni hac a T ΔF hold c hz0 hzb
+  intro law labels proposer dg ini ownOrigin hrun hattest pairing acIni hac a T ΔF hold c hz0 hzb
     hsnap hpre hdrain reset hab hq hsvc y i j s ell e hy hc hs hib hzi hji hjfreeze q b
     hpub hjoin hw hdelay hqj hcatch Q hQ B hcomp hhigh hfrozen htarget
   let tr := projectedTrace S epochOf run.2 hn
@@ -1351,7 +1390,7 @@ theorem native_seeded_vote_witness_of_reset {V : Type} [Fintype V] [DecidableEq 
     exact this.1
   have hi := fun k (hk : k < i) => hrun.time_mono hk.le
   have result := native_seeded_witness S epochOf run hn hv hcol hb g law labels proposer dg ini
-    ownOrigin hrun pairing acIni hac.localRun hac.vstart a T (tr.time i) c
+    ownOrigin hrun hattest pairing acIni hac.localRun hac.vstart a T (tr.time i) c
     (hrun.time_nonneg i) hib hzi hz0 hsnap hpre hdrain y i hi hy Q hQ B
     (AC.voterBlockTree (S.params (Model.pubOf run.1) hn) e.readPoint ell.frame (s + 1)) dom
     hcomp
@@ -1363,7 +1402,7 @@ theorem native_seeded_vote_witness_of_reset {V : Type} [Fintype V] [DecidableEq 
     intro hlow
     obtain ⟨x, r, m, O, ho, hr, _, hO⟩ := native_low_reset_seed_frozen_of_awake
       S epochOf run hn hv hcol hobs g hnet hawake law labels proposer dg ini ownOrigin hrun
-      pairing acIni hac a ΔF hold c hz0 hzb hsnap reset hab hq hsvc y i j s ell e
+      hattest pairing acIni hac a ΔF hold c hz0 hzb hsnap reset hab hq hsvc y i j s ell e
       hy hc hs hib hji hjfreeze hlow q b hpub hjoin hw hdelay hqj hcatch
       (fun x r m O ho hr => (hhigh hlow x r m O ho hr).1)
     have hFO := (hhigh hlow x r m O ho hr).1
@@ -1402,6 +1441,8 @@ theorem native_seeded_vote_frame_of_members {V : Type} [Fintype V] [DecidableEq 
     ∀ (law) (labels) (proposer) (dg) (ini) (ownOrigin)
     (_ : Growing.LocalRunWith law labels proposer dg H
       (fun v : AC.Vote (Fintype.card V) => v.val) tr ini ownOrigin)
+    (_ : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (_ : Compose.EventPairing labels) (acIni)
     (_ : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acIni)
     (a T ΔF hold : Time) (c : Nat)
@@ -1447,11 +1488,11 @@ theorem native_seeded_vote_frame_of_members {V : Type} [Fintype V] [DecidableEq 
     B ∈ ell.frame.viableTree (AC.voterBlockTree sp e.readPoint ell.frame (s + 1)) ∨
       Anc (tr.HonestBlocksAt H) B ell.frame.F := by
   dsimp only
-  intro law labels proposer dg ini ownOrigin hrun pairing acIni hac a T ΔF hold c hz0 hzb
+  intro law labels proposer dg ini ownOrigin hrun hattest pairing acIni hac a T ΔF hold c hz0 hzb
     hsnap hpre hdrain reset hab hq hsvc y i j s ell e hy hc hs hib hzi hji hjfreeze
     q b hpub hjoin hw hdelay hqj hcatch Q hQ B hcomp hhigh hmembers htarget
   have witness := native_seeded_vote_witness_of_reset S epochOf run hn hv hcol hb hobs g hnet
-    hawake law labels proposer dg ini ownOrigin hrun pairing acIni hac a T ΔF hold c hz0 hzb
+    hawake law labels proposer dg ini ownOrigin hrun hattest pairing acIni hac a T ΔF hold c hz0 hzb
     hsnap hpre hdrain reset hab hq hsvc y i j s ell e hy hc hs hib hzi hji hjfreeze q b hpub
     hjoin hw hdelay hqj hcatch Q hQ B hcomp hhigh hmembers htarget
   rcases witness with h | ⟨hFB, W, hW, hBW, hviable⟩

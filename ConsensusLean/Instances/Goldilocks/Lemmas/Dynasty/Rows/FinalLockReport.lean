@@ -86,7 +86,7 @@ theorem final_high_above_unanimous (Q : HealthyQueryAt S A V cfg cap) {a : Time}
     push_cast at this
     omega
   obtain ⟨x₀, r₀, m₀, S₀, hS, hr₀a, hm₀⟩ := Generic.selected_reset_seed_of_geometry G src
-    pairing hrun hac.localRun hac.vstart hz0 hzd hsnap hreset had
+    pairing hrun (OnBlockLaw.dynasty_client _ _) hac.localRun hac.vstart hz0 hzd hsnap hreset had
     (final_reset_quarantine Q hcover ha0 had)
   have hm₀' : m₀ ≤ Q.params.slot a := hm₀
   have hSP := final_high_origin_below_unanimous Q hcover hP hun hgu hub hS (by omega)
@@ -152,10 +152,11 @@ theorem final_finality_below_or_higher_report_of_compatible (Q : HealthyQueryAt 
     (fun q hq => by simpa only [projectedTrace_time] using hle q hq) hy (Or.inr rfl) hng
   have havh : Q.run.2.key att.val ∉ Q.run.2.faultyAt Q.run.2.horizon := hav
   obtain ⟨q, hqj, hs, hvq, -, -, -⟩ := Generic.selected_observed_row_entry_of_geometry Gall
-    srcAll hU hr ht0 hjh le_rfl hle hy hFt hW ha haT havh
+    srcAll hU hr (OnBlockLaw.dynasty_client _ _) ht0 hjh le_rfl hle hy hFt hW ha haT havh
   have hqh : Q.trace.time q ≤ Q.run.2.horizon := (hle q hqj).trans hjh
   obtain ⟨i, hiq, hti, D, hrep, hDt, hOD, hlt⟩ := Generic.selected_report_above_signed_target
-    Gall srcAll hr hU hvq hqh hs ⟨y, j, _, ht0, hle, hy, hFt⟩ haT hOF he
+    Gall srcAll hr (OnBlockLaw.dynasty_client _ _) hU hvq hqh hs ⟨y, j, _, ht0, hle, hy, hFt⟩ haT
+    hOF he
   obtain ⟨e, hto⟩ := (Generic.reportAt_iff_toFGAtWith hR (hti ▸ hvq)).mp hrep
   refine ⟨att.val, i, e, D, ?_, hiq.trans hqj, hto, hDt, hOD, hlt⟩
   intro hf

@@ -63,7 +63,7 @@ theorem final_healed_votes_of_cover (Q : HealthyQueryAt S A V cfg cap) {a : Time
   have src := Simulation.projectedTrace_sourceCalls S policy Q.run.2 Q.hn
     (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t}) Q.deadline
   have hsync := final_syncACAt Q (hi := Q.deadline) le_rfl
-  apply Generic.selected_healed_votes_of_reset G src hr.toLocalRun
+  apply Generic.selected_healed_votes_of_reset G src hr.toLocalRun (OnBlockLaw.dynasty_client _ _)
     (Simulation.nativeEventLabels_eventPairing S policy Q.run.2 Q.hn _ _ _)
     (Simulation.nativeEventLabels_tickCalendar S policy Q.run.2 Q.hn Q.valid _ _ _)
     hac hK
@@ -82,7 +82,7 @@ theorem final_healed_votes_of_cover (Q : HealthyQueryAt S A V cfg cap) {a : Time
     obtain ⟨ell, hc⟩ := hv
     exact native_high_origin_votes_before S cfg.epochOf Q.run Q.hn Q.valid
       Q.noCollision Q.observationBudget.1 Q.observationBudget Q.gst Q.deadline
-      Q.deadline_bounded _ _ _ _ _ _ hr.toLocalRun
+      Q.deadline_bounded _ _ _ _ _ _ hr.toLocalRun (OnBlockLaw.dynasty_client _ _)
       (Simulation.nativeEventLabels_eventPairing S policy Q.run.2 Q.hn _ _ _)
       (Simulation.projectedTrace_selectedEventLaws S policy Q.run.2 Q.hn Q.valid _ _ _)
       (Simulation.nativeEventLabels_tickCalendar S policy Q.run.2 Q.hn Q.valid _ _ _)
@@ -95,7 +95,7 @@ theorem final_healed_votes_of_cover (Q : HealthyQueryAt S A V cfg cap) {a : Time
     have hD := (Anc.mem hED (fun h => by subst D; omega)).2
     exact native_left_entry_vote_origin S cfg.epochOf Q.run Q.hn Q.valid Q.noCollision
       Q.observationBudget.1 Q.gst hz0 (hzb.trans Q.deadline_bounded)
-      _ _ _ _ _ _ hr.toLocalRun
+      _ _ _ _ _ _ hr.toLocalRun (OnBlockLaw.dynasty_client _ _)
       (Simulation.nativeEventLabels_eventPairing S policy Q.run.2 Q.hn _ _ _)
       (Simulation.projectedTrace_selectedEventLaws S policy Q.run.2 Q.hn Q.valid _ _ _)
       (Simulation.nativeEventLabels_tickCalendar S policy Q.run.2 Q.hn Q.valid _ _ _)

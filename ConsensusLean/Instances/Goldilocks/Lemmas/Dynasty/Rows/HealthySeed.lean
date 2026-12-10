@@ -68,7 +68,7 @@ theorem healthy_seed_proposal (Q : HealthyQueryAt S A V cfg cap) {a : Time}
   have hca := Generic.selected_cutZ_lt_reset_of_geometry
     (heldStoreGeometry S policy Q.run.2 Q.hn Q.deadline Q.valid Q.noCollision)
     (Simulation.projectedTrace_sourceCalls S policy Q.run.2 Q.hn _ Q.deadline)
-    hrun.toLocalRun hz0 hzd hsnap ha (by linarith)
+    hrun.toLocalRun (OnBlockLaw.dynasty_client _ _) hz0 hzd hsnap ha (by linarith)
   change Healing.cutZ Q.params.toParams Q.gst < a at hca
   have hcz := Healing.lt_cutZ Q.params Q.gst
   have hg0 := AC.gbar_nonneg Q.gst

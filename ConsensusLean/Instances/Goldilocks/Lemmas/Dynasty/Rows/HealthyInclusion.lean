@@ -89,7 +89,8 @@ theorem final_healed_read_eq_record (Q : HealthyQueryAt S A V cfg cap) {a : Time
     obtain ⟨_, k', _, _, _, _, hk'⟩ := hreset.1
     exact hk' ▸ hrun0.toLocalRun.time_nonneg k'
   have hzu : Healing.cutZ Q.params.toParams Q.gst ≤ Q.params.ts u := by
-    have hca := Generic.selected_cutZ_lt_reset_of_geometry G src hrun0.toLocalRun hz0 hzd hsnap
+    have hca := Generic.selected_cutZ_lt_reset_of_geometry G src hrun0.toLocalRun
+        (OnBlockLaw.dynasty_client _ _) hz0 hzd hsnap
       hreset (by linarith [Healing.lt_drainTime (sp := Q.params) ha0])
     have := Healing.lt_drainTime (sp := Q.params) ha0
     change Healing.cutZ Q.params.toParams Q.gst < a at hca

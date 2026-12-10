@@ -116,7 +116,8 @@ private theorem clean_lock_below_head (Q : HealthyQueryAt S A V cfg cap) {a : Ti
   have haT : a < Q.params.ts u := (Healing.lt_drainTime (sp := Q.params) ha0).trans_le hR
   have had : a ≤ Q.deadline := haT.le.trans (hti ▸ hib)
   obtain ⟨x₀, r₀, m₀, S₀, hS, hr₀a, hm₀⟩ := Generic.selected_reset_seed_of_geometry Gall srcAll
-    pairing hrun hac.localRun hac.vstart hz0 (hzd.trans hbh) hsnap ha (had.trans hbh) hqa
+    pairing hrun (OnBlockLaw.dynasty_client _ _) hac.localRun hac.vstart hz0 (hzd.trans hbh) hsnap
+    ha (had.trans hbh) hqa
   have hS₀b : Q.trace.time r₀ ≤ Q.deadline := hr₀a.trans had
   have hcutS := Generic.selected_origin_cutZ_le_label_geometry Gall srcAll hrun hac hpos hS
     (hS₀b.trans hbh) hz0 (hzd.trans hbh) hsnap

@@ -343,6 +343,8 @@ theorem native_reset_voter_floor {V : Type} [Fintype V] [DecidableEq V]
     (hrun : Growing.LocalRunWith law labels proposer dg
       (fun t => {y | run.2.key y ∉ run.2.faultyAt t}) (fun v : AC.Vote (Fintype.card V) => v.val)
       (projectedTrace S epochOf run.2 hn) ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (pairing : Compose.EventPairing labels)
     (events : Compose.SelectedEventLaws
       (projectedTrace S epochOf run.2 hn)
@@ -428,7 +430,7 @@ theorem native_reset_voter_floor {V : Type} [Fintype V] [DecidableEq V]
       · linarith [Healing.lt_drainTime (sp := S.params (Model.pubOf run.1) hn) ha0]
       · linarith
   obtain ⟨x₀, r₀, m₀, O₀, ho₀, hr₀, hm₀⟩ := Generic.selected_reset_seed_of_geometry G src
-    pairing hrun hac.localRun hac.vstart hz0 hzb hsnap reset hab hqa
+    pairing hrun hattest hac.localRun hac.vstart hz0 hzb hsnap reset hab hqa
   have hr₀k : r₀ < k := lt_of_not_ge fun h => absurd ((hrun.time_mono h).trans hr₀) (not_le.mpr hak)
   have hO₀W := hbound x₀ r₀ m₀ O₀ ho₀ hr₀k (by omega)
   -- every high left entry of the voter's store is below `W`
@@ -443,7 +445,8 @@ theorem native_reset_voter_floor {V : Type} [Fintype V] [DecidableEq V]
         (S.params (Model.pubOf run.1) hn) g (tr.time k)
     · obtain ⟨v, r, l, O, ho, hrk, hl,
         hEO⟩ := native_left_entry_vote_origin S epochOf run hn hv hcol
-        hb g hz0 hzb law labels proposer dg ini ownOrigin hrun pairing events calendar acIni K
+        hb g hz0 hzb law labels proposer dg ini ownOrigin hrun hattest pairing events calendar acIni
+        K
         hac hK y k c hy hkb hsnap hqk hc hC hE hET hEh hEC hlt
       exact hEO.trans (hbound v r l O ho hrk hl)
     -- past the deep quarantine: the entry is below a healed member of the cover
@@ -465,6 +468,7 @@ theorem native_reset_voter_floor {V : Type} [Fintype V] [DecidableEq V]
     obtain ⟨m, hmk, hA, d, hdm, hs, D', ⟨q, hqd, hD', hD'T⟩, w, hwd, C', l, O', OV, hC',
         ⟨z, -, hz, hres⟩, hD'C, -⟩ :=
       native_high_row_member S epochOf run hn hv hcol hb g law labels proposer dg ini ownOrigin hrun
+      hattest
         pairing acIni hac.localRun hac.vstart a
         (Healing.cutZ (S.params (Model.pubOf run.1) hn).toParams g +
           4 * D * (S.params (Model.pubOf run.1) hn).Δ) (tr.time k) c ht hkb hzt hz0 hsnap
@@ -518,6 +522,8 @@ theorem native_reset_cut_floor {V : Type} [Fintype V] [DecidableEq V]
       (fun t => {y | run.2.key y ∉ run.2.faultyAt t})
       (fun v : AC.Vote (Fintype.card V) => v.val)
         (projectedTrace S epochOf run.2 hn) ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (pairing : Compose.EventPairing labels) (acIni)
     (hac : AC.Growing.ACRun proposer (projectedTrace S epochOf run.2 hn).projAC
       (fun t => {y | run.2.key y ∉ run.2.faultyAt t})
@@ -594,7 +600,7 @@ theorem native_reset_cut_floor {V : Type} [Fintype V] [DecidableEq V]
       · linarith [Healing.lt_drainTime (sp := (S.params (Model.pubOf run.1) hn)) ha0]
       · linarith
   obtain ⟨x₀, r₀, m₀, O₀, ho₀, hr₀, hm₀⟩ := Generic.selected_reset_seed_of_geometry G src
-    pairing hrun hac.localRun hac.vstart hz0 hzb hsnap reset hab hqa
+    pairing hrun hattest hac.localRun hac.vstart hz0 hzb hsnap reset hab hqa
   have hr₀i : r₀ < i := lt_of_not_ge fun h => absurd ((hrun.time_mono h).trans hr₀) (not_le.mpr hai)
   have hm₀σ : (m₀ : Int) < σ := by
     by_contra hc
@@ -616,7 +622,7 @@ theorem native_reset_cut_floor {V : Type} [Fintype V] [DecidableEq V]
       (max (Healing.cutZ (S.params (Model.pubOf run.1) hn).toParams g) (tr.time i)) :=
       fun hf => hav (run.2.faultyAt_mono (max_le hzb hih) hf)
     obtain ⟨_, _, _, _, d, hdi, _, _, _, r, hrd, l, O, ho, hEO⟩ :=
-      Generic.selected_left_entry_origin_of_rows_geometry G src pairing hrun (OnBlockLaw.dynasty_client _ _) hU
+      Generic.selected_left_entry_origin_of_rows_geometry G src pairing hrun hattest hU
         hac.localRun hac.vstart ht hih hpre hp hz0 hzb hsnap hqi hE hET hEh
         ⟨X, hX, att, ha, havz, hah, haT⟩
     have hri : r < i := hrd.trans hdi
@@ -642,6 +648,7 @@ theorem native_reset_cut_floor {V : Type} [Fintype V] [DecidableEq V]
   obtain ⟨m, hmi, -, d, hdm, -, D', ⟨q, hqd, hD', hD'T⟩, w, hwd, C', l, O', OV, hC',
       ⟨z, -, hz, hres⟩, hD'C, -⟩ :=
     native_high_row_member S epochOf run hn hv hcol hb g law labels proposer dg ini ownOrigin hrun
+    hattest
       pairing acIni hac.localRun hac.vstart a
       (Healing.cutZ (S.params (Model.pubOf run.1) hn).toParams g + 4 * D *
         (S.params (Model.pubOf run.1) hn).Δ) (tr.time i) c ht hih hzt hz0 hsnap
@@ -681,6 +688,8 @@ theorem native_reset_proposal_floor {V : Type} [Fintype V] [DecidableEq V]
       (fun t => {y | run.2.key y ∉ run.2.faultyAt t})
       (fun v : AC.Vote (Fintype.card V) => v.val)
         (projectedTrace S epochOf run.2 hn) ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (pairing : Compose.EventPairing labels) (acIni) (K)
     (hac : AC.Growing.ACRun proposer (projectedTrace S epochOf run.2 hn).projAC
       (fun t => {y | run.2.key y ∉ run.2.faultyAt t})
@@ -749,7 +758,7 @@ theorem native_reset_proposal_floor {V : Type} [Fintype V] [DecidableEq V]
       linarith
   refine native_reset_cut_floor S epochOf run hn hv hcol hb hobs g a b hz0 hzb law labels proposer
       dg
-    ini ownOrigin hrun pairing acIni hac c hsnap reset hcover hbh hp hib hai u hσa
+    ini ownOrigin hrun hattest pairing acIni hac c hsnap reset hcover hbh hp hib hai u hσa
     (fun x r m hx hri hw => native_label_lt_at_proposal S epochOf run hn hv proposer dg acIni hac hK
       hfrac hci hcall hti hgu hib hx hri hw)
     (fun C s t₀ ht₀ hs hC => healed_member_before_slot S epochOf run hn proposer acIni hac (b := b)
@@ -847,6 +856,8 @@ theorem native_reset_vote_anchor {V : Type} [Fintype V] [DecidableEq V]
       (fun t => {y | run.2.key y ∉ run.2.faultyAt t})
       (fun v : AC.Vote (Fintype.card V) => v.val)
         (projectedTrace S epochOf run.2 hn) ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted _).create Λ v (st.σ (st.σ C.root).Th))
     (pairing : Compose.EventPairing labels)
     (events : Compose.SelectedEventLaws (projectedTrace S epochOf run.2 hn)
       (fun t => {y | run.2.key y ∉ run.2.faultyAt t}) labels)
@@ -969,7 +980,8 @@ theorem native_reset_vote_anchor {V : Type} [Fintype V] [DecidableEq V]
     omega
   have hfloor := native_reset_voter_floor S epochOf run hn hv hcol hb hobs ahead hahead hbP g a b
       hz0 hzb
-    law labels proposer dg ini ownOrigin hrun pairing events calendar acIni K hac hK hfrac c hsnap
+    law labels proposer dg ini ownOrigin hrun hattest pairing events calendar acIni K hac hK hfrac c
+    hsnap
     reset y k hy hkb hkb' hcover hc (by rw [hes]; exact hgu) hak (by rw [hes]; exact hu0) (W := D)
     (fun v r l O ho hrk hl => hDold v r l O ho (by
       obtain ⟨_, _, ⟨CV, ell', D', _, hfl, _⟩, _⟩ := id ho

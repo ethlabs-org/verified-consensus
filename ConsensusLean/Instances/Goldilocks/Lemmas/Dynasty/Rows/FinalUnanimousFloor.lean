@@ -301,7 +301,7 @@ theorem final_healed_supporter (Q : HealthyQueryAt S A V cfg cap) {a : Time}
   have hqa := final_reset_quarantine Q hcover ha0 had
   -- the reset seed places `c_z` before every floor label
   obtain ⟨x₀, r₀, m₀, S₀, hS, hr₀a, hm₀⟩ := Generic.selected_reset_seed_of_geometry G src
-    pairing hrun hac.localRun hac.vstart hz0 hzd hsnap ha had hqa
+    pairing hrun (OnBlockLaw.dynasty_client _ _) hac.localRun hac.vstart hz0 hzd hsnap ha had hqa
   have hcutS := Generic.selected_origin_cutZ_le_label_geometry G src hrun hac hpos hS
     (hr₀a.trans had) hz0 hzd hsnap
   have hfl : Healing.Growing.healedLockFloor Q.params a =
@@ -459,7 +459,7 @@ theorem final_unanimous_voter_floor (Q : HealthyQueryAt S A V cfg cap) {a : Time
     (Valset.pairBudget_of_horizonBudget Q.observationBudget.1 0) Q.gst a Q.deadline hz0
     (hzd.trans hbh) _ _ _ _ _ _
     (Simulation.projectedTrace_goldilocksRun S policy Q.run.2 Q.hn Q.valid
-      Q.noCollision).toLocalRun
+      Q.noCollision).toLocalRun (OnBlockLaw.dynasty_client _ _)
     (Simulation.nativeEventLabels_eventPairing S policy Q.run.2 Q.hn _ _ _)
     (Simulation.projectedTrace_selectedEventLaws S policy Q.run.2 Q.hn Q.valid _ _ _)
     (Simulation.nativeEventLabels_tickCalendar S policy Q.run.2 Q.hn Q.valid _ _ _) _

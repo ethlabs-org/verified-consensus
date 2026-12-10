@@ -65,6 +65,7 @@ end Consensus.Goldilocks.Test.Dynasty
 
 namespace Consensus.Goldilocks.Dynasty.Store
 
+open Classical in
 /-- Today's targeted stock admission: the stock `fg_on_block` before the witnessed timeout and the
 dependency store `K`, with the targeted `state_transition`. The stock specification now admits with
 the witnessed rule and writes `K`; the dynasty instances keep the targeted rule and never write `K`,

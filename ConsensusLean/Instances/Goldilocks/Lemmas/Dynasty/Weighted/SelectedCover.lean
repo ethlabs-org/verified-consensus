@@ -26,6 +26,8 @@ theorem selected_healed_votes_of_reset
     {ini : Fin sp.n → (goldilocksNode sp).State}
     {ownOrigin : Fin sp.n → Nat → AC.Blk sp.n (List (FG.Att sp.n)) → Prop}
     (hrun : Growing.LocalRunWith law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
+    (hattest : ∀ st Λ v C, law.attest st Λ v C =
+      (FG.ClientRule.targeted sp.n).create Λ v (st.σ (st.σ C.root).Th))
     (pairing : Compose.EventPairing labels) (calendar : Compose.TickCalendar labels)
     (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) ini)
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ} {g a : Time}
@@ -75,7 +77,7 @@ theorem selected_healed_votes_of_reset
       Healing.cleanLabel_eq]
     omega
   obtain ⟨x, r, m, O, ho, hr, hm⟩ :=
-    selected_reset_seed_of_geometry G S pairing hrun (OnBlockLaw.dynasty_client _ _) hac.localRun hac.vstart hz0 hzb hsnap
+    selected_reset_seed_of_geometry G S pairing hrun hattest hac.localRun hac.vstart hz0 hzb hsnap
       reset hab hq
   have ha0 := (hrun.time_nonneg r).trans hr
   have hat : a < sp.ts ((sp.slot a : Int) + 1) := by
@@ -88,7 +90,7 @@ theorem selected_healed_votes_of_reset
   rcases Compose.Growing.healedOrigin_iff.mp hB with ⟨hsB, hB⟩ | ⟨hsB, hB⟩ | ⟨z, q, hqb, hB⟩
   · obtain ⟨z, q, CV, hz, hqb, hres | hop⟩ := Compose.Growing.originWithin_iff.mp hB
     · obtain ⟨x', r', m', O', ho', hrb', hrt', hm'⟩ :=
-        selected_reset_seed_margin_of_geometry G S pairing hrun (OnBlockLaw.dynasty_client _ _) hac.localRun hac.vstart
+        selected_reset_seed_margin_of_geometry G S pairing hrun hattest hac.localRun hac.vstart
           (s := s) hz0 hzb hsnap reset hab hq (by omega)
       exact selected_result_prefix_votes_of_seed_margin G S hrun calendar hac hK hcf hβ hpos
         hawake hs hcatch facts hz0 hzb hsnap hhigh hleft hz hqb hres .refl (by omega)

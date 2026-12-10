@@ -774,7 +774,7 @@ noncomputable def readCuts (st : NodeState N1) (t : Time) : List (Cut N1) :=
 
 theorem tickStep_fgUpdate_refused {st : NodeState N1} (n : Time) (x : Nat)
     (hatt : ∀ C, (AC.acToFG sp1 st.ac (Node.frame st) n).2 = some C →
-      st.fg.attest st.record v0 C = none) :
+      st.fg.witnessedAttest st.record v0 C = none) :
     tickStep (fun _ => v0) dg1 v0 st (n : Int) x .fgUpdate =
       (st, readCuts st n) := by
   have h1 : (AC.acToFG sp1 st.ac (Node.frame st) n).1 = st.ac := by

@@ -58,7 +58,7 @@ theorem final_viable_head_persists_at_cut (Q : HealthyQueryAt S A V cfg cap)
     exact ⟨inv.one_le_h, inv.hj_lt_h,
       fun p hp => (inv.mem_pending p hp).2.trans_lt inv.hj_lt_h⟩
   obtain ⟨hB, hFB, hhead⟩ := Healing.viableHead_persists_of_window_atWith
-    facts crossing hr input
+    facts crossing hr (OnBlockLaw.dynasty_client _ _) input
     (Simulation.projectedTrace_honest_blocks_coherent S policy Q.run.2 Q.hn
       Q.valid Q.noCollision) win geom hhorizon
     (by intro y j hy _ hjb pair q root k hc

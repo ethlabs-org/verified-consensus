@@ -176,7 +176,8 @@ private theorem finalized_descendant_report_at {cm : Time → Finset (Fin sp.n)}
     (Compose.Growing.SleepyKernel.stock_geometry hrun hp.noColl b)
     (Generic.selected_source_calls_of_signing hrun.toLocalRun
       (fun d hd => Compose.stock_attestSources (hrun.upTo hd).toLocalRun))
-    hrun.toLocalRun hU has ((hm (hsm.trans hmk).le).trans hkb) hs (hsub_s hE) hEr.symm hPE
+    hrun.toLocalRun (OnBlockLaw.stock_client _ _) hU has ((hm (hsm.trans hmk).le).trans hkb) hs
+    (hsub_s hE) hEr.symm hPE
     hPEne
   have hsZ := hrun.antitone (max_le_max le_rfl (hm (hsm.trans hmk).le)) haHz
   obtain ⟨ell, hto⟩ := (Generic.reportAt_iff_toFGAtWith hrun (hrt ▸ has)).mp hrep

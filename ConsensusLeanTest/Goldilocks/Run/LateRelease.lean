@@ -36,7 +36,7 @@ private theorem signer_reports : (Node.acToFG signer.node 5).2.2 = some (blk 1) 
   obtain ⟨f, hf⟩ := fgGood_frame hfg
   exact (ac_report hf (by decide) hac).2
 
-private theorem signer_attests : ∃ Λ, (Node.acToFG signer.node 5).1.fg.attest
+private theorem signer_attests : ∃ Λ, (Node.acToFG signer.node 5).1.fg.witnessedAttest
     (Node.acToFG signer.node 5).1.record w0 (blk 1) = some (row w0 1, Λ) := by
   obtain ⟨hfg, _, hrec, _⟩ := world_good 5 w0
   rw [show tip 5 = 1 from rfl] at hfg

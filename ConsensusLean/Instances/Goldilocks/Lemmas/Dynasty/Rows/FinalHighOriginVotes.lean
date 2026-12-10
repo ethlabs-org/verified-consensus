@@ -213,7 +213,8 @@ theorem final_reset_slot_floor (Q : HealthyQueryAt S A V cfg cap) {a : Time}
     (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t}) Q.deadline
   obtain ⟨x, r, m, O, ho, hrb, hma⟩ := Generic.selected_reset_seed_of_geometry G src
     (Simulation.nativeEventLabels_eventPairing S policy Q.run.2 Q.hn _ _ _)
-    hr.toLocalRun hac.localRun hac.vstart hz0 hzb hsnap reset hab hqa
+    hr.toLocalRun (OnBlockLaw.dynasty_client _ _) hac.localRun hac.vstart hz0 hzb hsnap reset hab
+    hqa
   have hcut := Generic.selected_origin_cutZ_le_label_geometry G src hr.toLocalRun hac
     hpos ho (hrb.trans hab) hz0 hzb hsnap
   rw [Healing.cutZ_eq] at hcut

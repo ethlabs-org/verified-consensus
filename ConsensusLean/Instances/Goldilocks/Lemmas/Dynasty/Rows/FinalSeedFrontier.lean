@@ -71,7 +71,8 @@ theorem final_seed_frontier (Q : HealthyQueryAt S A V cfg cap) {a T : Time}
   have srcAll := Simulation.projectedTrace_sourceCalls S policy Q.run.2 Q.hn
     (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t}) Q.deadline
   obtain ⟨x, r, m, O, ho, hra, hma⟩ := Generic.selected_reset_seed_of_geometry Gall srcAll
-    pairing hr.toLocalRun hac.localRun hac.vstart hz0 hzd hsnap ha (haT.trans hTd) hqa
+    pairing hr.toLocalRun (OnBlockLaw.dynasty_client _ _) hac.localRun hac.vstart hz0 hzd hsnap ha
+    (haT.trans hTd) hqa
   have hcut := Generic.selected_origin_cutZ_le_label_geometry Gall srcAll hr.toLocalRun hac
     hpos ho (hra.trans (haT.trans hTd)) hz0 hzd hsnap
   have hfloor : Q.params.slot (AC.gbar Q.gst) + 3 ≤ Q.params.slot a := by
@@ -100,7 +101,8 @@ theorem final_seed_frontier (Q : HealthyQueryAt S A V cfg cap) {a T : Time}
         AC.VoteExtends (Q.trace.HonestBlocksAt
           (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t})) e.msg B := by
     intro B j hB
-    apply Generic.selected_healed_votes_of_reset G src hr.toLocalRun pairing calendar hac
+    apply Generic.selected_healed_votes_of_reset G src hr.toLocalRun (OnBlockLaw.dynasty_client _ _)
+        pairing calendar hac
       hK hcf le_rfl hpos hawake hsync (by
         intro x q D hx hq hqt y i ell hy hc hgt hF
         exact Simulation.projectedTrace_historical_ac_catch S policy Q.run.2 Q.hn
@@ -114,6 +116,7 @@ theorem final_seed_frontier (Q : HealthyQueryAt S A V cfg cap) {a T : Time}
       exact native_left_entry_vote_origin S cfg.epochOf Q.run Q.hn Q.valid
         Q.noCollision Q.observationBudget.1 Q.gst hz0
         (hzT.trans (hTd.trans Q.deadline_bounded)) _ _ _ _ _ _ hr.toLocalRun
+        (OnBlockLaw.dynasty_client _ _)
         pairing events calendar _ _ hac hK y i c hy
         (hiT.trans (hTd.trans Q.deadline_bounded)) hsnap
         (final_quarantine_through_drain Q ha (hiT.trans hT)) hc hD hE hET hEh hED hlt

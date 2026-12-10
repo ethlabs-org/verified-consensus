@@ -114,11 +114,11 @@ variable {ι : Type} {K : QuorumFamily ι sp.n}
   {ownOrigin : Fin sp.n → Nat → (goldilocksNode sp).Blk → Prop}
   {acini : Fin sp.n → AC.ACState sp.n}
   (facts : Generic.SelectedQuorumFacts K tr H)
-    {client : FG.ClientRule sp.n}
+  {client : FG.ClientRule sp.n}
   (crossing : Generic.SelectedCrossingFacts facts client.slash)
   (hrun : Consensus.Goldilocks.Growing.GoldilocksRunWith
     law labels proposer dg H tr ini ownOrigin)
-    (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
+  (hattest : ∀ st Λ v C, law.attest st Λ v C = client.create Λ v (st.σ (st.σ C.root).Th))
   (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acini)
   (hinput : ∀ v j src a, v ∈ H (tr.time j) →
     tr.CallAt v j (.fg (.attest src (some a))) →
@@ -154,7 +154,7 @@ variable {ι : Type} {K : QuorumFamily ι sp.n}
   (hY : Y ∈ AC.voterBlockTree sp e.readPoint ell.frame e.msg.slot)
   (hvY : Y ∈ ell.frame.viableHeads)
 
-include facts crossing hrun hac hinput hframe hz hy hch hih hb₁ hb₂
+include facts crossing hrun hattest hac hinput hframe hz hy hch hih hb₁ hb₂
   hclo hchi hilo hihi hF hFJ hj hcarrier hroot hheight hc hcallFrame hY hvY
 
 /-- Selected replay certificates put a separate finalized observation below
@@ -211,7 +211,7 @@ theorem fcRoot_anc_head_at_cast_atWith
   have hrootFrame : ellz.frame.F = (tr.state z c).fg.F := by
     rw [hsourceFrame, Node.frame_eq, Store.toFrame_F]
   rw [hrootFrame] at haF ⊢
-  exact finalized_anc_head_at_cast_atWith facts crossing hrun hac hinput hframe hz hy
+  exact finalized_anc_head_at_cast_atWith facts crossing hrun hattest hac hinput hframe hz hy
     hch hih hb₁ hb₂ hclo hchi hilo hihi hF hFJ hj hcarrier hroot hheight hc hcallFrame hY hvY haF
 
 end Selected

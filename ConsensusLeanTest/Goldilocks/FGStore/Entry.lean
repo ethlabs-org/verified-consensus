@@ -142,7 +142,8 @@ def Λ₁ : FG.Record := Λ₀.recordAtt a₁
 
 /-- On `stBs` and the record `Λ₀`, `fg_attest` with source `Bs` signs `a₁`: the entry state is
 `σBs` (height `2`, entry `Bs`, previous height justified by genesis), and `Λ₀` permits `(1, 0)`. -/
-theorem attest_stBs : stBs.attest Λ₀ w₀ Bs = some (a₁, Λ₁) := rfl
+theorem attest_stBs :
+    (OnBlockLaw.stock P₁ Unit).attest stBs Λ₀ w₀ Bs = some (a₁, Λ₁) := rfl
 
 /-- `stBs` with `a₁` pooled. -/
 def stBa : Store P₁ Unit := { stBs with atts := [a₀, a₁] }

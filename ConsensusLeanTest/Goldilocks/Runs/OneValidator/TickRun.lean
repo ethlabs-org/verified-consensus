@@ -211,7 +211,8 @@ theorem onTick_shape (self : Fin P.n) (st : NodeState A) (t : Time) (x : Nat) :
               refine ⟨fun _ h => (by cases h), fun _ _ h => (by cases h), fun B acc h a ha => ?_⟩
               simp only [Cut.fg.injEq, FGLabel.block.injEq] at h
               obtain ⟨rfl, -⟩ := h
-              simp only [witnessedMkBlock, Store.witnessedProposalAttestations, List.mem_filter] at ha
+              simp only [witnessedMkBlock, Store.witnessedProposalAttestations, List.mem_filter]
+                  at ha
               simpa [acProposal, hfg] using ha.1
             · simp only [acCall, List.mem_cons, List.not_mem_nil, or_false] at hc
               rcases hc with hc | hc
@@ -219,7 +220,8 @@ theorem onTick_shape (self : Fin P.n) (st : NodeState A) (t : Time) (x : Nat) :
                 refine ⟨fun _ h => (by cases h), fun _ _ h => (by cases h), fun B acc h a ha => ?_⟩
                 simp only [Cut.fg.injEq, FGLabel.block.injEq] at h
                 obtain ⟨rfl, -⟩ := h
-                simp only [witnessedMkBlock, Store.witnessedProposalAttestations, List.mem_filter] at ha
+                simp only [witnessedMkBlock, Store.witnessedProposalAttestations, List.mem_filter]
+                    at ha
                 simpa [acProposal, hfg] using ha.1
               · subst hc
                 exact ⟨fun _ h => (by cases h), fun _ _ h => (by cases h), fun _ _ h => by cases h⟩
@@ -342,7 +344,8 @@ theorem onTick_block_made (self : Fin P.n) (st : NodeState A) (t : Time) (x : Na
     (hc : c ∈ (stockTick A dg self st t x).2) {B : A.Blk}
     (hB : (∃ acc, c = .fg (.block B acc)) ∨ ∃ ℓ : ACLabel A, c = .ac ℓ ∧ ℓ.call = .block B) :
     ∃ d p, (Node.acProposal (acCall self st t .tick).1 t).2.2 = some (d, p) ∧
-      B = witnessedMkBlock dg self (Node.acProposal (acCall self st t .tick).1 t).1.fg t x d.head p := by
+      B = witnessedMkBlock dg self (Node.acProposal (acCall self st t .tick).1 t).1.fg t x d.head
+      p := by
   obtain ⟨L2, ct, L3, he, hL2e, ⟨ℓt, rfl, hℓt⟩, -, hL3⟩ := onTick_shape A dg self st t x
   rw [he] at hc
   rcases List.mem_cons.1 hc with rfl | hc
@@ -507,7 +510,7 @@ theorem cutStep_atts {self : Fin P.n} {t : Time} {st st' : NodeState A} {c : Cut
     · exact Or.inl h'
     · exact Or.inr (Or.inl ⟨B, rfl, h'⟩)
   | .fg (.block B false), h =>
-    rw [h.2.2] at ha
+    rw [h.2.1.2] at ha
     exact Or.inl ((Store.keep_getD_fields st.fg B).2.2.2.2.2.1 ▸ ha)
   | .fg (.attestation a'), h =>
     rw [h.1] at ha

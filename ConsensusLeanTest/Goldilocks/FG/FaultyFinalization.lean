@@ -144,13 +144,16 @@ theorem stateTransition_B₂ : P₄.fg.stateTransition (s₁.σ 1) B₂.fgView =
 theorem stateTransition_B₃ : P₄.fg.stateTransition (s₂.σ 2) B₃.fgView = some σ₃ := rfl
 
 /-- `fg_attest` of validator `v` with source genesis on the initial state: `vote₁ v`. -/
-theorem attest_s₀ (v : Fin P₄.n) : s₀.attest Record.empty v G = some (vote₁ v, rec₁ v) := rfl
+theorem attest_s₀ (v : Fin P₄.n) :
+    (OnBlockLaw.stock P₄ Unit).attest s₀ Record.empty v G = some (vote₁ v, rec₁ v) := rfl
 
 /-- `fg_attest` of validator `v` with source `B₁` after `B₁` and `vote₁ v`: `vote₂ v`. -/
-theorem attest_s₁ (v : Fin P₄.n) : s₁.attest (rec₁ v) v B₁ = some (vote₂ v, rec₂ v) := rfl
+theorem attest_s₁ (v : Fin P₄.n) :
+    (OnBlockLaw.stock P₄ Unit).attest s₁ (rec₁ v) v B₁ = some (vote₂ v, rec₂ v) := rfl
 
 /-- `fg_attest` of validator `v` with source `B₂` after `B₂` and `vote₂ v`: `vote₃ v`. -/
-theorem attest_s₂ (v : Fin P₄.n) : s₂.attest (rec₂ v) v B₂ = some (vote₃ v, rec₃ v) := rfl
+theorem attest_s₂ (v : Fin P₄.n) :
+    (OnBlockLaw.stock P₄ Unit).attest s₂ (rec₂ v) v B₂ = some (vote₃ v, rec₃ v) := rfl
 
 /-- Processing attestations keeps the blocks. -/
 theorem addAtts_blocks (st : Store P₄ Unit) (l : List (Att P₄.n)) :
@@ -525,8 +528,8 @@ theorem honest_votes_do_not_finalize :
   exact ⟨by decide, by decide⟩
 
 /-- (a) The faulty validator equivocates: its vote for genesis at height `1`, counted in `B₁`'s
-justification of genesis, and its vote for root `5` at height `1` are witnessedSlashable (E2), and both
-are in honest validator `0`'s pool after cut `11`. -/
+justification of genesis, and its vote for root `5` at height `1` are witnessedSlashable (E2), and
+both are in honest validator `0`'s pool after cut `11`. -/
 theorem faulty_finalizer_equivocates :
     v₀ ∈ H₄ ∧ v₃ ∉ H₄ ∧ (vote₁ v₃).val = v₃ ∧ equiv₃.val = v₃ ∧
       e2 (vote₁ v₃) equiv₃ ∧ witnessedSlashable (vote₁ v₃) equiv₃ ∧ vote₁ v₃ ∈ B₁.fgPayload ∧

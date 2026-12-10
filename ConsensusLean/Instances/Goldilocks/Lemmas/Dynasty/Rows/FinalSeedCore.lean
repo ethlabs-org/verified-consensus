@@ -43,7 +43,7 @@ theorem final_seed_core (Q : HealthyQueryAt S A V cfg cap) {a T : Time} {r σ : 
   have hca := Generic.selected_cutZ_lt_reset_of_geometry
     (heldStoreGeometry S policy Q.run.2 Q.hn Q.deadline Q.valid Q.noCollision)
     (Simulation.projectedTrace_sourceCalls S policy Q.run.2 Q.hn _ Q.deadline)
-    hrun.toLocalRun hz0 hzd hsnap ha (haT.trans hTd)
+    hrun.toLocalRun (OnBlockLaw.dynasty_client _ _) hz0 hzd hsnap ha (haT.trans hTd)
   change Healing.cutZ Q.params.toParams Q.gst < a at hca
   have timing := Compose.Growing.SleepyKernel.handover_reset_timing hca hr hσ hrσ
   obtain ⟨_, hnet, hboot, hawake, _⟩ := final_native_regime Q hTd
@@ -107,7 +107,8 @@ theorem final_low_seed_held (Q : HealthyQueryAt S A V cfg cap) {a T t : Time} {r
     (nativeChainAccountabilityFacts S cfg.epochOf Q.run Q.hn Q.valid Q.noCollision
       Q.observationBudget _) ht0 htd hi hy hlow ho (hqa.trans (haT.trans hTd))
   obtain ⟨_, hz0, hzd, c, hsnap⟩ := final_cutZ_snapshot Q
-  have hca := Generic.selected_cutZ_lt_reset_of_geometry G src hrun.toLocalRun (OnBlockLaw.dynasty_client _ _)
+  have hca := Generic.selected_cutZ_lt_reset_of_geometry G src hrun.toLocalRun
+      (OnBlockLaw.dynasty_client _ _)
     hz0 hzd hsnap ha (haT.trans hTd)
   have timing := Compose.Growing.SleepyKernel.handover_reset_timing hca hr
     core.timing.1 core.timing.2.1

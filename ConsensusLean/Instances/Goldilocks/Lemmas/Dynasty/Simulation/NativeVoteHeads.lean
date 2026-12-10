@@ -467,7 +467,8 @@ private theorem viable_head_transfer
     exact ⟨inv.one_le_h, inv.hj_lt_h,
       fun p hp => (inv.mem_pending p hp).2.trans_lt inv.hj_lt_h⟩
   have hheld := Healing.windowWitness_of_frameWindowWith
-    (sp := S.params (pubOf E) hn) (ι := ι) (K := K) facts crossing hr input
+    (sp := S.params (pubOf E) hn) (ι := ι) (K := K) facts crossing hr (OnBlockLaw.dynasty_client _
+    _) input
     (projectedTrace_honest_blocks_coherent S epochOf rho hn hv hcol) hframe hhorizon hbudget
     (by intro y i hy hlo hhi
         obtain ⟨hF, _, hFJ, _, _, _, hcarrier⟩ := geometry.cache y i (tr.time i)
@@ -535,7 +536,8 @@ private theorem proposal_parent_viable
   obtain ⟨hF, _, _, _, _, hmax, hcarrier⟩ := geo.cache y i (tr.time i)
     (hr.time_nonneg i) le_rfl (fun k hk => hr.time_mono hk.le) hy
   have hfull := Healing.Growing.full_frame_viable_witness_atWith
-    (sp := S.params (pubOf E) hn) (ι := ι) (K := K) facts crossing hr input
+    (sp := S.params (pubOf E) hn) (ι := ι) (K := K) facts crossing hr (OnBlockLaw.dynasty_client _
+    _) input
     (projectedTrace_honest_blocks_coherent S epochOf rho hn hv hcol) hy hhorizon hbudget
     hF hcarrier (geo.hj_lt_hmax y i (tr.time i) (hr.time_nonneg i) le_rfl
       (fun k hk => hr.time_mono hk.le) hy) hmax
@@ -1146,7 +1148,8 @@ theorem projectedTrace_warm_vote_heads_eq
     rwa [hes] at h
   -- the proposal head is viable at the cast
   have hFd : Anc (tr.HonestBlocksAt H) ell.frame.F d.head := by
-    have hFF := Shadow.PU.Growing.F_anc_proposal_head_atWith facts crossing hrun (OnBlockLaw.dynasty_client _ _) hac
+    have hFF := Shadow.PU.Growing.F_anc_proposal_head_atWith facts crossing hrun
+        (OnBlockLaw.dynasty_client _ _) hac
       (projectedTrace_attest_input S epochOf rho hn) hac.localRun.coherent hframe
       (heldStoreGeometry S epochOf rho hn _ hv hcol) hhorizon
       (fun y j hy hl hh cfg Q root k hk => hbudget y j hy hl hh cfg Q root k hk)

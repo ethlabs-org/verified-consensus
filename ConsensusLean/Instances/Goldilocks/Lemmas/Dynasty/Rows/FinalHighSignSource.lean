@@ -36,7 +36,7 @@ theorem final_signed_source_above_target (Q : HealthyQueryAt S A V cfg cap)
   obtain ⟨i, _, _, htime, E, hE, hEr, hED, _, _⟩ :=
     Generic.selected_sign_from_report_of_geometry G
       (Simulation.projectedTrace_sourceCalls S policy Q.run.2 Q.hn _ Q.deadline)
-      hr hz hjb hc
+      hr (OnBlockLaw.dynasty_client _ _) hz hjb hc
   have hEU : E ∈ Q.trace.HonestBlocksAt
       (fun u => {x | Q.run.2.key x ∉ Q.run.2.faultyAt u}) :=
     ⟨z, i, Q.trace.time j, hr.time_nonneg j,
@@ -94,7 +94,8 @@ theorem final_report_high_sign_source (Q : HealthyQueryAt S A V cfg cap)
     (heldStoreGeometry S policy Q.run.2 Q.hn Q.deadline Q.valid Q.noCollision)
     (Simulation.projectedTrace_sourceCalls S policy Q.run.2 Q.hn _ Q.deadline)
     (Simulation.projectedTrace_honest_blocks_coherent S policy Q.run.2 Q.hn
-      Q.valid Q.noCollision) hr hz hrb hrep hc htime hfg ht htb hm hy hT hTe hTC hCh
+      Q.valid Q.noCollision) hr (OnBlockLaw.dynasty_client _ _) hz hrb hrep hc htime hfg ht htb hm
+      hy hT hTe hTC hCh
       hfinal hjust hkind
   obtain ⟨D, hD, hTD⟩ := final_signed_source_above_target Q
     (fun hf => hz (Q.run.2.faultyAt_mono hjr hf)) (hjr.trans hrb) hs ht hm hy hT haT
