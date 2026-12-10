@@ -55,9 +55,9 @@ def ProposalGap (tr : RunTrace A) (H : Time → Set (Fin P.n))
   ∀ a, s₀ ≤ a → a + G ≤ N + 1 → ∃ x, a ≤ x ∧ x < a + G ∧
     proposer x ∈ H (P.slotTime x + P.Δ) ∧ ∃ k Q, tr.ProposesAt (proposer x) k Q ∧ Q.slot = x
 
-/-- Population message, block, relay, signed-row and `K`-relay service. With a release hold `hold > 0`
-(own signed attestations published up to `hold` after the effective signing time), a signing is
-served only when its signer is still honest at `max (time i) g + hold`, in the form of
+/-- Population message, block, relay, signed-row and `K`-relay service. With a release hold
+`hold > 0` (own signed attestations published up to `hold` after the effective signing time), a
+signing is served only when its signer is still honest at `max (time i) g + hold`, in the form of
 `SyncOnAt.attestation`, and the hold is within `ΔF`; at `hold = 0` both are implied. -/
 structure Service (tr : RunTrace A) (H : Time → Set (Fin P.n)) (g ΔF b : Time)
     (hold : Time := 0) : Prop where
