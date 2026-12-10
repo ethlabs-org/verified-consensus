@@ -1034,26 +1034,30 @@ a finalization on an ancestor's chain that the caches refused is not re-read.}
 growing faults, without the reset or the height bound.}
 
 \dagnode{G1.10}{Quorum-free entries (the cut)}{An FG fact, parametric in
-its scope.  Let $\mathcal E$ be a set of blocks (the \emph{excluded entries}),
+its scope.  Let $\mathcal E$ be a set of pairs $(E,h_E)$ of a block and a height (the
+\emph{excluded entries} with their heights),
 $T_0$ and $T$ public times (multiples of~$\Delta$), and $y$ an honest node.
 Assume $\mathsf{NoColl}$, unforgeable signatures, that honest attestations are
 signed only at public times and that a block an honest node proposes at a
 public time~$a$ carries only honest attestations signed before~$a$ (C0.5 (c), C0.4),
 and:
-($\mathrm K1_{\mathcal E}$) for every $E\in\mathcal E$, the validators that are
-faulty, or honest and sign at or before $T_0$ an attestation whose height pair
-names~$E$, have weight less than~$q$; and every attestation that an honest
-validator signs in $(T_0,T]$ names no block of~$\mathcal E$ in its height pair
+($\mathrm K1'_{\mathcal E}$) for every $(E,h_E)\in\mathcal E$, the validators that are
+faulty, or sign at or before $T_0$ an attestation whose height pair
+names~$E$ or a timeout at height~$h_E$ (whatever block it names), have weight less
+than~$q$; and every attestation that an honest validator signs in $(T_0,T]$ names
+no block of~$\mathcal E$ in its height pair and is no timeout at a height of~$\mathcal E$
 (no assumption when $T\leq T_0$).
 Let $\mathcal X$ be the blocks that $y$ accepts before $T+\Delta$, and a block
 that $y$ proposes at $T+\Delta$ (its attestations come from $y$'s pool at the
 proposal, so its honest attestations were signed at or before~$T$).  Then for every
-$X\in\mathcal X$ and every $E\in\mathcal E$ that is the entry of a height~$h$ on
+$X\in\mathcal X$ and every $(E,h)\in\mathcal E$ such that $E$ is the entry of height~$h$ on
 the chain of~$X$: $E$ gets neither a target nor a progress quorum on that chain,
-so $E$ is not justified there and $\sigma[X].h=h$.  (Attestations for $E$ on any chain
-come from the validators of ($\mathrm K1_{\mathcal E}$) and quorums need weight
-$q$ (G0.2 (f)).  Honest attestations are signed only in ticks, at public times;
-faulty attestations are counted in ($\mathrm K1_{\mathcal E}$) whenever signed.)
+so $E$ is not justified there and $\sigma[X].h=h$.  (The attestations that count at
+height~$h$ on a chain with entry~$E$ are target votes for~$E$ and, under the witnessed
+timeout, timeouts at~$h$ naming any block; on any chain they come from the validators
+of ($\mathrm K1'_{\mathcal E}$), and quorums need weight $q$ (G0.2 (f)).  Honest
+attestations are signed only in ticks, at public times; faulty attestations are counted
+in ($\mathrm K1'_{\mathcal E}$) whenever signed.)
 
 \emph{The scope of C1.1.}  For a block~$B$ and a slot~$s$, take $T_0=t_{s+1}+\Delta$
 and $\mathcal E$ the blocks that conflict with~$B$ and strictly extend the

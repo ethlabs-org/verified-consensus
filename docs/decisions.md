@@ -670,6 +670,18 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   wrapper to a second engine of a concrete `Model.Run`, because the repository has no concrete Goldilocks
   engine run; the engine side rests on the proved `forwardAtKept_at` and `kept_relay_syncUntil_at`.
 
+- **G1.10 counts the timeouters (K1′).** `Store.QuorumFreeEntries` and its growing form take the
+  excluded entries as entry-height pairs `(E, h)`, and (K1′) bounds the namers of `E` together with
+  `Store.timeouters`: the validators that sign by `T₀` a timeout at height `h`, whatever block it
+  names. The quiet window also excludes honest timeouts at the heights of `𝓔`. The rule forces this:
+  a timeout at a chain's current height counts for progress there whatever it names
+  (`ChainState.CountsAt`), so a chain with entry `E` at `h` leaves `h` by timeout on a progress
+  quorum of timeouts naming other blocks, none of whose signers names `E`; the old (K1) holds there
+  and the conclusion fails. The pair is needed because a timeout counts only at its own height, so
+  the timeouters are counted at the entry's height, not at every height. `Store.namers` is
+  unchanged, so the statements that read it at other scopes (C1.1's `Persist`, HR.1 (c)) keep their
+  meaning; their proofs do not use G1.10.
+
 ### Committee modelling
 
 - **One family for every vote binding.** `goldilocks S` is the Goldilocks family at a
