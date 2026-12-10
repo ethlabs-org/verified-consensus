@@ -682,6 +682,31 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   unchanged, so the statements that read it at other scopes (C1.1's `Persist`, HR.1 (c)) keep their
   meaning; their proofs do not use G1.10.
 
+- **The generic healing service carries the relay of `K` (`Generic.Service.kept`).** A block that
+  a node honest at its cut holds in `K` is in the `K` of every node honest at a reading call
+  `j ≤ b` whose deadline for it, from the later of the cut's time and GST, is at most `j`'s time
+  (the `Σ.T` form, for blocks above the reader's `Σ.F`, is `relay`). The rule forces it: a
+  proposer includes a timeout at its parent's height only with the block the timeout names in its
+  `K` (`proposalAttestations`), so a healing round that crosses a height on timeouts needs their
+  witnesses at the proposer, and the generic contract had no `K` law (`block` only delivers a
+  block; admission to an off-`Σ.F` `K` needs its ancestors and witnesses). The delay is the block
+  delay `Δ`, as for `relay`, since the witness travels as a forwarded block, not as an
+  attestation. The Goldilocks engine run supplies it after GST (`kept_service_psync_at`, from
+  `kept_relay_psync_at`: forwarding on entry into `K`, `forwardAtKept_at`, and the receiver's
+  admission, `held_forward_kept_before_at`); that admission reads the relay of the witness
+  children, `forward_receipt_kept_at`, whose envelope restatement is the other open item of the
+  witnessed timeout, so the field's supply depends on it and on nothing else new. The healing
+  reset service (`Healing.Growing.ResetService`) does not carry the field; `ResetService.toService`
+  takes it as an argument.
+- **Leaf 4 of the generic healing contract counts a timeout at the height
+  (`Generic.row_or_high_of_report_at`).** A report of a block at the lower block's height now
+  supplies a row at that height that names its entry or is a timeout, instead of one naming its
+  entry. The old statement is false under the witnessed timeout: an honest node that targeted `T₁`
+  at `h`, then timed out at `h` naming `T₂`, refuses every later source at `h`
+  (`heightPair`: a recorded timeout at the height), so a report of a third entry `E` at `h`, with
+  `h = H_z`, is neither higher nor backed by a row naming `E`. The timeout it signed counts at `h`
+  on `E`'s chain, which is what the crossing reads.
+
 ### Committee modelling
 
 - **One family for every vote binding.** `goldilocks S` is the Goldilocks family at a

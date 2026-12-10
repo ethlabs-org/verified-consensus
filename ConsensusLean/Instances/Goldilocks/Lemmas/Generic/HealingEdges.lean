@@ -385,6 +385,7 @@ private theorem service_truncH {tr : RunTrace A} {H : Time → Set (Fin P.n)} {g
   signedRow x i att hx hsg hxh y j hy :=
     hs.signedRow x i att hx.1 hsg (fun k hk hs' ht h0 => (hxh k hk hs' ht h0).1) y j hy.1
   hold_le := hs.hold_le
+  kept x i B hx hB y j hy := hs.kept x i B hx.1 hB y j hy.1
 
 /-- **The premises on the honest sets truncated after `b`**, with restarts bounded only up to
 `b`. Committee faults, faults, service, wakefulness and catch-up read honesty up to `b`, or only

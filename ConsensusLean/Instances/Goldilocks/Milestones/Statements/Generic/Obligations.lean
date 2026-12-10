@@ -83,6 +83,17 @@ structure Service (tr : RunTrace A) (H : Time → Set (Fin P.n)) (g ΔF b : Time
       ∃ k ≤ j, tr.ProcessAttAt y k att ∧ tr.time k < tr.deadline y k (max (tr.time i) g) ΔF
   /-- The release hold is within the attestation delay (at `hold = 0`, `deltaF`). -/
   hold_le : hold ≤ ΔF
+  /-- **Witness availability: the relay of `K`** (the witnessed timeout). A block that a node
+  honest at its cut `i` holds in its dependency store `K` is in the `K` of every node honest at a
+  reading call `j ≤ b` whose deadline for it, from the later of `i`'s time and `g`, is at most
+  `j`'s time, whether or not the block extends either node's `Σ.F`. A proposer includes a timeout
+  at its parent's height only with the block that the timeout names in its `K`
+  (`proposalAttestations`), and an honest timeout names a block of its signer's tree, so the
+  healing rounds read the witnesses of honest timeouts through this law. -/
+  kept : ∀ x i B, x ∈ H (tr.time i) → B ∈ (tr.state x i).fg.keptSet →
+    ∀ y j, y ∈ H (tr.time j) → tr.IsCall y j → tr.time j ≤ b →
+      tr.deadline y j (max (tr.time i) g) P.Δ ≤ tr.time j →
+      B ∈ (tr.state y j).fg.keptSet
 
 /-- Nonempty committees selected from GST onward obey the contract fraction at
 every charge time up to the horizon. No pre-GST selection count is assumed. -/

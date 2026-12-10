@@ -165,7 +165,7 @@ private theorem postStopService_of_bounded {g : Time}
   relay x i B hx hi y j hy hj := relay x i B hx hi y j hy hj (inHorizon hj)
 
 /-- The healthy service uses the same message and relay rows as post-stop service. The
-additional block-call and signed-row suppliers are consumed only in their own rows. -/
+additional block-call, signed-row and kept suppliers are consumed only in their own rows. -/
 private theorem service_of_postStop {g ΔF hold b : Time}
     (hs : Generic.PostStopService (simTrace e rho) (honestKeysAt rho) g)
     (hΔF : 0 < ΔF)
@@ -188,9 +188,16 @@ private theorem service_of_postStop {g ΔF hold b : Time}
         ∃ k ≤ j, (simTrace e rho).ProcessAttAt y k att ∧
           (simTrace e rho).time k <
             (simTrace e rho).deadline y k (max ((simTrace e rho).time i) g) ΔF)
-    (hhold : hold ≤ ΔF) :
+    (hhold : hold ≤ ΔF)
+    (kept : ∀ x i B, x ∈ honestKeysAt rho ((simTrace e rho).time i) →
+      B ∈ ((simTrace e rho).state x i).fg.keptSet →
+      ∀ y j, y ∈ honestKeysAt rho ((simTrace e rho).time j) → (simTrace e rho).IsCall y j →
+        (simTrace e rho).time j ≤ b →
+        (simTrace e rho).deadline y j (max ((simTrace e rho).time i) g) p.Δ ≤
+          (simTrace e rho).time j →
+        B ∈ ((simTrace e rho).state y j).fg.keptSet) :
     Generic.Service (simTrace e rho) (honestKeysAt rho) g ΔF b hold :=
-  ⟨hΔF, hs.message, block, fun x i B hx hi _ => hs.relay x i B hx hi, row, hhold⟩
+  ⟨hΔF, hs.message, block, fun x i B hx hi _ => hs.relay x i B hx hi, row, hhold, kept⟩
 
 /-- Catch up at the first snapshot after the publication window, even if the snapshot is a
 stutter beyond the horizon. The witness is an acceptance strictly before the snapshot cut. -/
@@ -497,6 +504,9 @@ theorem resetService_of_psync_upTo {V : Type} [Fintype V] [DecidableEq V] {E : E
       intro x i a hx hs hxh y j hy hj hjb
       exact (psyncFGAttTransportAt_iff S rho _ _ _ hold).mp hrow g hnet x i a hx hs hxh y j hy hj
         (hjb.trans hb) fun h0 v t ht htj => hawake h0 v t ht (htj.trans hjb)) hhold
+    (by
+      rw [← htr, ← hH]
+      exact kept_service_psync_at S rho hn hv hnc hnet hb)
   rw [← htr, ← hH] at h
   exact ⟨h.deltaF, h.message, h.block, h.relay, h.signedRow, h.hold_le⟩
 

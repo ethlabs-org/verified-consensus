@@ -120,7 +120,9 @@ theorem goldilocks_regimeTransport (S : Setup) (A : ContractAssumptions S) {E : 
     let M := goldilocksRunMap S rho hn hv
     refine ⟨?_, fun y t hgt htb hy => M.healthy_awake_at le_rfl hon y t hy hgt htb,
       fun _ _ hdb => M.healthy_population_at le_rfl hon hdb, M.committeeFaultsUpTo hcom⟩
-    simpa only [M, goldilocksRunMap_trace, goldilocksRunMap_honest, add_zero] using hs.toService
+    simpa only [M, goldilocksRunMap_trace, goldilocksRunMap_honest, add_zero] using
+      hs.toService (Obligations.Growing.kept_service_psync_at S rho hn hv'
+        (noCollRun_simTraceAt S rho hn hv' hc) ((Model.sysOf_delivers_iff _ _ _ _).mp hnet) le_rfl)
   · -- ready
     exact fun _ _ _ hi hr => (goldilocksRunMap S rho hn hv).readyReadAtCut hv hi hr
 

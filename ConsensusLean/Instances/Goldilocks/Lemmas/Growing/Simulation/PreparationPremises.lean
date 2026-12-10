@@ -95,6 +95,8 @@ theorem goldilocks_premises_at (hv : rho.ExecutionValid) (K : Contract ProgressR
           (by rw [Obligations.protoFGDelay_eq]; exact le_add_of_nonneg_left E.ΔFG_pos.le)
         rw [Obligations.protoFGDelay_eq] at hs
         exact Healing.Growing.ResetService.toService hs
+          (Obligations.Growing.kept_service_psync_at S rho hn hv hncr
+            ((Model.sysOf_delivers_iff _ _ _ _).mp hps) hb)
       awake := fun y t hy hg htb => haw y t hy hg (htb.trans hb)
       faults := fun t ht htb => hf t ht (htb.trans hb)
       catchUp := Obligations.Growing.catchRun_of_psync_at S rho hn hv hncr

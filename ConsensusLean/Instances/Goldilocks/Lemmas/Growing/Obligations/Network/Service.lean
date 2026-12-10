@@ -9,6 +9,11 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Core
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SentForward
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Forward.Kept
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Deadline
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.Deadline
+import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.PublicationQueue
+import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.KeptEntry
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Run
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Store
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -420,6 +425,86 @@ theorem kept_relay_syncUntil_at (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionV
     exact NodeAsChainShape.CanonicalTrace.publication_held_before_syncUntil hrun le_rfl hbh hnet
       hrel hxt hrow hy hj ht hb hd
   exact held_forward_kept_before_at S rho hn hv hnc hxt hrel hheld hdecode hdl hd
+
+/-- **The relay of `K` after GST.** As `kept_relay_syncUntil_at`, under partial synchrony with
+GST `g`: the deadline is measured from the later of the admission's time and `g`. -/
+theorem kept_relay_psync_at (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid)
+    (hnc : Compose.NoCollRun (digestOf S rho) (simTraceAt S rho hn))
+    {g : Time} (hnet : rho.log.PSync rho.point g)
+    {x : Fin (Fintype.card V)} {i : Nat}
+    (hx : x ∈ honestKeysAt S rho ((simTraceAt S rho hn).time i))
+    {B : Blk (S.params (Model.pubOf E) hn)}
+    (hk : (simTraceAt S rho hn).KeptAt x i B)
+    {y : Fin (Fintype.card V)} {j : Nat}
+    (hy : y ∈ honestKeysAt S rho ((simTraceAt S rho hn).time j))
+    (hj : (simTraceAt S rho hn).IsCall y j)
+    (hb : (simTraceAt S rho hn).deadline y j (max ((simTraceAt S rho hn).time i) g)
+      (S.params (Model.pubOf E) hn).Δ ≤ rho.horizon)
+    (hd : (simTraceAt S rho hn).deadline y j (max ((simTraceAt S rho hn).time i) g)
+      (S.params (Model.pubOf E) hn).Δ ≤ (simTraceAt S rho hn).time j) :
+    ∃ l < j, (simTraceAt S rho hn).KeptAt y l B ∧
+      (simTraceAt S rho hn).time l < (simTraceAt S rho hn).deadline y j
+        (max ((simTraceAt S rho hn).time i) g) (S.params (Model.pubOf E) hn).Δ := by
+  obtain ⟨acc, hc, -⟩ := (RunTrace.keptAt_iff _ _ _ _).mp hk
+  have hih : (simTraceAt S rho hn).time i ≤ rho.horizon :=
+    isCall_time_le_horizon S rho hn hv ⟨_, hc⟩
+  obtain ⟨r, parent, hr, horg, -, -, htime, _, hdecode⟩ :=
+    (forwardAtKeptAt_iff S rho hn _ _ _).mp (forwardAtKept_at S rho hn hv) x i B hx hk
+  have hs : rho.SendsAt (rho.key x) r.event ((simTraceAt S rho hn).time i) := by
+    rw [← horg, ← htime]
+    exact (publisherExecution S rho).actual_event r hr
+  have hrel : rho.releases (rho.key x) r.object ((simTraceAt S rho hn).time i) :=
+    ⟨r.event, hs, (publisherExecution S rho).actual_release r hr⟩
+  have hrow := not_isFGAtt_of_decodeForward hdecode
+  have hxt := not_faulty_of_mem_honestKeysAt S rho hx le_rfl hih
+  have htr := network_trace_eq S rho hn
+  have hrun := network_localRun S rho hn hv
+  obtain ⟨dl, hheld, hdl⟩ : ∃ dl, rho.log.Held rho.point (rho.key y) r.object dl ∧
+      dl < (simTraceAt S rho hn).deadline y j (max ((simTraceAt S rho hn).time i) g)
+        (S.params (Model.pubOf E) hn).Δ := by
+    rw [htr, network_honestKeysAt_eq] at hy
+    rw [htr] at hrel hxt hj hb hd ⊢
+    exact NodeAsChainShape.CanonicalTrace.publication_held_before_psync hrun le_rfl hnet
+      hrel hxt hrow hy hj (hrun.time_nonneg i) hb hd
+  exact held_forward_kept_before_at S rho hn hv hnc hxt hrel hheld hdecode hdl hd
+
+/-- **Witness availability (`Generic.Service.kept`) of the engine run after GST.** A block held
+in the `K` of a node honest at its cut `i` is in the `K` of every node honest at a reading call
+`j` whose deadline from the later of `i`'s time and `g` is at most `j`'s time, through any bound
+`b ≤ horizon`: the admission that wrote it (`keptAt_of_mem_kept`) is relayed
+(`kept_relay_psync_at`) and `K` only grows (`kept_state_mono`). -/
+theorem kept_service_psync_at (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid)
+    (hnc : Compose.NoCollRun (digestOf S rho) (simTraceAt S rho hn))
+    {g b : Time} (hnet : rho.log.PSync rho.point g) (hbh : b ≤ rho.horizon) :
+    ∀ x i B, x ∈ honestKeysAt S rho ((simTraceAt S rho hn).time i) →
+      B ∈ ((simTraceAt S rho hn).state x i).fg.keptSet →
+      ∀ y j, y ∈ honestKeysAt S rho ((simTraceAt S rho hn).time j) →
+        (simTraceAt S rho hn).IsCall y j → (simTraceAt S rho hn).time j ≤ b →
+        (simTraceAt S rho hn).deadline y j (max ((simTraceAt S rho hn).time i) g)
+          (S.params (Model.pubOf E) hn).Δ ≤ (simTraceAt S rho hn).time j →
+        B ∈ ((simTraceAt S rho hn).state y j).fg.keptSet := by
+  intro x i B hx hB y j hy hj hjb hd
+  have hrun := simTraceAt_goldilocksRun S rho hn hv
+  have hle : ∀ q < j, (simTraceAt S rho hn).time q ≤ (simTraceAt S rho hn).time j :=
+    fun _ hq => hrun.time_mono hq.le
+  by_cases hg : B = (S.params (Model.pubOf E) hn).toParams.genesisBlock
+      (goldilocksNode (S.params (Model.pubOf E) hn)).genesisPayload
+  · subst hg
+    have hr := Healing.Growing.fg_reachable_at hrun (hrun.time_nonneg j) hle hy
+    exact hr.tree_subset_kept (Healing.Store.genesis_mem hr)
+  obtain ⟨k, hki, hk⟩ := Simulation.keptAt_of_mem_kept hrun (hrun.time_nonneg i)
+    (fun q hq => hrun.time_mono hq.le) hx hB hg
+  have hxk := hrun.antitone (hrun.time_mono hki.le) hx
+  have hd' := (RunTrace.deadline_mono (tr := simTraceAt S rho hn) y j
+    (max_le_max (hrun.time_mono hki.le) le_rfl) _).trans hd
+  obtain ⟨l, hlj, hl, -⟩ := kept_relay_psync_at S rho hn hv hnc hnet hxk hk hy hj
+    (hd'.trans (hjb.trans hbh)) hd'
+  obtain ⟨acc, hc, -, hpost⟩ := (RunTrace.keptAt_iff _ _ _ _).mp hl
+  have hl1 : ((simTraceAt S rho hn).state y (l + 1)).fg.kept B.root = some B := by
+    rw [(simTraceAt S rho hn).state_succ_of_call hc]
+    exact hpost
+  rw [simTraceAt_eq] at hl1 ⊢
+  exact RunTrace.kept_state_mono (simTrace_cutLaw S rho hn hv y) hlj hl1
 
 end Consensus.Goldilocks.Obligations.Growing
 
