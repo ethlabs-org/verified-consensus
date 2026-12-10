@@ -102,7 +102,7 @@ def EntryInputs (inputs : List (ChainState gp.n)) : Prop :=
   ∀ σe ∈ inputs, 1 ≤ σe.h ∧ σe.hj < σe.h ∧ ∀ p ∈ σe.pending, p.1 < σe.h
 
 /-- **G0.5, client safety.** A client that starts from the empty record and keeps it
-sends no slashable pair (E1 weakened, E2), also of one attestation with itself. -/
+sends no slashable pair (E1 weakened, E1′, E2, E4), also of one attestation with itself. -/
 def ClientSafety : Prop :=
   ∀ (v : Fin gp.n) (inputs : List (ChainState gp.n)), EntryInputs gp inputs →
     ∀ a ∈ (Record.run v Record.empty inputs).2, ∀ b ∈ (Record.run v Record.empty inputs).2,

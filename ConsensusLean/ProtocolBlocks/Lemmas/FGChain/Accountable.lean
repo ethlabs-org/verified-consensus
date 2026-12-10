@@ -87,8 +87,9 @@ namespace FGParams
 
 variable (gp : FGParams)
 
-/-- The quorum witnesses of a chain: each height left has a quorum of height pairs on a root
-of the chain, and a finalized height `h_F ≥ 1` a quorum of finality pairs `(h_F, F)`. -/
+/-- The quorum witnesses of a chain: each height left has a quorum of height pairs at it, each a
+timeout or a vote on one root of the chain, and a finalized height `h_F ≥ 1` a quorum of finality
+pairs `(h_F, F)`. -/
 private def Witnessed (c : List (FGBlock gp.n)) (σ : ChainState gp.n) : Prop :=
   (∀ j, 1 ≤ j → j < σ.h → ∃ E ∈ gp.roots c, ∃ Q : Finset (Fin gp.n), gp.q ≤ Q.card ∧
     ∀ v ∈ Q, ∃ a ∈ gp.chainAtts c, a.val = v ∧ a.h = j ∧ (a.timeout = true ∨ a.T = E)) ∧
@@ -156,7 +157,7 @@ private theorem evidence_step {c : List (FGBlock gp.n)} {σ σ' : ChainState gp.
   have hfin₁ : ∀ r ∈ σ.pending.filter (fun r => hF' < r.1), ∀ v ∈ f r.1,
       ∃ a ∈ gp.chainAtts (c ++ [B]), a.val = v ∧ a.fin = some r :=
     fun r hr => hfin₀ r (List.mem_of_mem_filter hr)
-  -- the entry crossed by an advance: a progress quorum on `(σ.h, σ.Th)`
+  -- the entry crossed by an advance: a progress quorum of timeouts at `σ.h` and votes on `σ.Th`
   have hcrossed : gp.q ≤ p.card → ∀ j, 1 ≤ j → j < σ.h + 1 → ∃ E ∈ gp.roots (c ++ [B]),
       ∃ Q : Finset (Fin gp.n), gp.q ≤ Q.card ∧
         ∀ v ∈ Q, ∃ a ∈ gp.chainAtts (c ++ [B]), a.val = v ∧ a.h = j ∧
@@ -197,7 +198,7 @@ theorem finalized_quorum {c : List (FGBlock gp.n)} {σ : ChainState gp.n}
   (gp.evidence h).witnessed.2 hF
 
 /-- **G1.2.** A finalization at `j ≥ 1` on one chain meets the crossing of `j` on a chain
-without the finalized block in `2q − n` validators with an E1 pair. -/
+without the finalized block in `2q − n` validators with an E1 or E1′ pair. -/
 theorem finalization_meets_crossing {c₁ c₂ : List (FGBlock gp.n)}
     {σ₁ σ₂ : ChainState gp.n} (h₁ : gp.chainState c₁ = some σ₁)
     (h₂ : gp.chainState c₂ = some σ₂) (hF : 1 ≤ σ₁.hF) (hlt : σ₁.hF < σ₂.h)

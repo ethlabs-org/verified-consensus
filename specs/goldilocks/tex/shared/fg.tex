@@ -52,9 +52,10 @@ value (Section~\ref{sec:ac-schedule}).  Initially
 every array entry is false, and $\sigma.\pendingFinality$ is empty.
 
 Every attestation that a block includes must be valid against the
-parent's state: the attestation names the current entry of that state, or
-it is a vote below the height of that state whose finality pair is a
-pending pair of that state.
+parent's state~$\sigma$: it is a timeout at height~$\sigma.h$, whatever block (its
+\emph{witness}) it names; or a target vote at height~$\sigma.h$ that names the current
+entry~$\sigma.T_h$; or a vote at a height~$h$ with a finality pair $(j,F)$ that is a pending pair
+of~$\sigma$ and $j<h<\sigma.h$.
 
 \subsection{Finality caches and frame}\label{sec:fg-frame}
 
@@ -201,7 +202,13 @@ target at a height only as its first vote at that height, and at most one
 timeout at a height, only after a target there for a different block.  After a finality pair
 $(h,T)$ it sends no timeout at~$h$, and no target vote at~$h$ that names another block; after a
 timeout at~$h$ it sends no finality pair $(h,\cdot)$.  So it sends at most two FG messages at a
-height.
+height.  A finality pair that the record permits but that the client's target and timeout at a
+height did not carry is carried by its next fresh target at a later height: this costs latency
+only, and the client needs no second timeout for it.
+The record is durable, and the client is serialized and atomic: it checks the record, writes the
+new attestation into the record durably, and only then sends it, one attestation at a time.  A
+crash between the write and the send loses at most the send.  Client safety (no slashable pair
+from one honest validator) rests on this contract.
 It reads the finality pair from the entry state of its source, not from
 the head.  At a height whose previous height is justified the
 pair is the predecessor $(h_j,J)$ when the record allows it, also when a

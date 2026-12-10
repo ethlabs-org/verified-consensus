@@ -579,8 +579,9 @@ pairs, and each pair is $(j,E_j)$ with $\sigma.h_F<j\leq\sigma.h_j$;
 (e) if $\sigma.h_j>\sigma.h_F$ then the last pair is $(\sigma.h_j,\sigma.J)$;
 (f) for $1\leq j<\sigma.h$ there is $Q\subseteq V$ with $|Q|\geq q$ such that
 each $v\in Q$ has an attestation included in a block of the chain in
-$(E_j,E_{j+1}]$ whose height pair is $(j,E_j,\tau)$ for some~$\tau$ (the quorum
-is tested after the block's attestations are processed);
+$(E_j,E_{j+1}]$ whose height pair is a target vote $(j,E_j,\mathsf{false})$ or a timeout
+$(j,W,\mathsf{true})$ naming any block~$W$ (the quorum is tested after the block's attestations are
+processed);
 (g) if $\sigma.h_F=j\geq1$, there is $Q\subseteq V$ with $|Q|\geq q$ such that
 each $v\in Q$ has an attestation included in a block of the chain whose
 finality pair is $(j,E_j)$;
@@ -679,7 +680,7 @@ $\Sigma.\sigma[B].h+1=\Sigma.\hmax$ and
 
 \dagnode{G0.5}{Client safety}{An honest validator whose $\Lambda$ persists
 and whose client is serialized (check, record, send) never sends two
-attestations that are slashable (E1 in its weakened form, or E2), including
+attestations that are slashable (E1 in its weakened form, E1$'$, E2 or E4), including
 one attestation against itself.  Record invariants used: $\mathsf{target}[h]$
 is its first target at~$h$; $\mathsf{timeout}[h]$ is the set of roots its
 timeouts at~$h$ name; $\mathsf{lock}[h]$ is the target of its first finality
@@ -687,7 +688,9 @@ pair at~$h$; and after a finality pair $(h,T)$ it sends no attestation at~$h$ na
 block other than~$T$ ($\fname{height\_pair}$ tests the lock first), and
 after an attestation at~$h$ naming~$T'$ it sends no finality pair $(h,T)$ with
 $T\neq T'$ ($\fname{permits}$ requires $\mathsf{target}[h]\in\{\bot,T\}$ and
-$\mathsf{timeout}[h]=\emptyset$).  Hypotheses (discharged by G0.2 (a),
+$\mathsf{timeout}[h]=\emptyset$); after a finality pair $(h,T)$ it sends no timeout at~$h$, and
+after a timeout at~$h$ no finality pair at~$h$ (E1$'$); and it sends at most one timeout at a
+height (E4).  Hypotheses (discharged by G0.2 (a),
 (c), (d) where G1.4 uses this node): the state $\sigma_e$ passed to
 $\fname{create\_attestation}$ has $\sigma_e.h=h_c$ and all its pending pairs
 and its $(h_j,J)$ below $\sigma_e.h$; then the finality pair of every honest
@@ -919,11 +922,11 @@ with $\sigma_1.h_F=j>0$ and $\sigma_1.F=T$, and $\sigma_2$ a chain state whose
 chain does not contain~$T$ and has $\sigma_2.h>j$.  Then at least $2q-n$
 validators each signed an attestation on the chain of $\sigma_1$ with finality
 pair $(j,T)$ and an attestation on the chain of $\sigma_2$ whose height pair is
-at height~$j$ and names $E^{(2)}_j\neq T$ (as a target vote or a timeout);
-each such pair is slashable by E1, which compares roots.}
+at height~$j$ and is a target vote on $E^{(2)}_j\neq T$ or a timeout naming any block;
+each such pair is slashable, by E1 (which compares roots) or E1$'$.}
 {G0.2 (c), (f), (g), G1.1, F.3}{FG \S Slashing conditions; old
-\texttt{PureAccountableClaim}.}{S.  Proof: $E^{(2)}_j=T$ would put $T$ on the
-second chain.}
+\texttt{PureAccountableClaim}.}{S.  Proof: a timeout gives E1$'$; a target vote on
+$E^{(2)}_j=T$ would put $T$ on the second chain.}
 
 \dagnode{G1.3}{Accountable safety}{Assume $\mathsf{NoColl}$.  If two finalized blocks $F_1,F_2$ of
 accepted states conflict, then at least $2q-n$ validators are slashable in the
