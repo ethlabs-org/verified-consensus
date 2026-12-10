@@ -692,7 +692,12 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   (`Store.proposalAttestations`, `AsChainShape.apply`, `Node.mkBlock`), so these keep their meaning, and the
   witnessed store's stock uses go through new definitions: `Store.witnessedProposalAttestations` (the gated
   filter), `AsChainShape.witnessedApply` (forwarding on entry into `K`, the stock adapter's handler) and
-  `Node.witnessedMkBlock`. A dynasty store never writes `K`. The selected block law (`OnBlockLaw`) takes a
+  `Node.witnessedMkBlock`. A dynasty store never writes `K` (`Dynasty.Store.onBlock_kept`). Because the
+  dynasty store extends the shared store, which gains the fields `kept` and `keptσ`, two entries of the
+  dynasty sections of the protected-surface snapshot change without a change in meaning:
+  `Dynasty.Store.mk._flat_ctor` (the structure has the two fields) and `Dynasty.Store.onBlock` (its
+  structure update copies them unchanged); a `K`-free dynasty store would cost a separate store type for
+  no change in behaviour or statements. The selected block law (`OnBlockLaw`) takes a
   relational refusal, `refuse st B st'`, with `refuse_shape` (a block call that does not accept writes only
   `kept` and `keptσ`), `refuse_reachable`, and an `accept_shape` whose `K` write is the instance's own: the
   stock law refuses with `onBlock B = none ∧ st' = (keep B).getD st` and accepts with the handler's `K`

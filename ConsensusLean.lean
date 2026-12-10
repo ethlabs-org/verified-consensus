@@ -1212,6 +1212,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Store.Entry
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Store.Fields
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Store.Frame
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Store.Handlers
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Store.Kept
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Store.Keys
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Store.Replay
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Store.Targets
