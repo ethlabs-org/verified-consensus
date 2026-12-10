@@ -22,9 +22,17 @@ the caches and the pool are today's.
 The store is parametric in the transition `δ` and the gate, so one set of lemmas covers today's
 chain rules (`FGParams.stateTransition`) and the witnessed ones (`FGParams.stateTransitionW`).
 The gate of the rule is `gated`: the roots named by the timeouts at the parent's current height.
-Under the witnessed rule, now the Spec's `valid_attestation` (`ChainState.CountsAt`), such a
-timeout may name any block (`validAttW`), whose state counts its progress bit at every chain of
-that height (`processAttW`). -/
+Under the witnessed rule, the Spec's `valid_attestation` on this branch (`ChainState.CountsAt`),
+such a timeout may name any block (`validAttW`), whose state counts its progress bit at every
+chain of that height (`processAttW`).
+
+This module is main's, ported with these divergences (the Spec's FG rule here is the
+witnessed one, and the Spec's `Store` already has `K`): `KStore` declares no `kept` field (it is
+`Store.kept`); `gated_eq_Th_of_stateTransition` is omitted (false under the witnessed rule);
+`processAttW_of_timeout`, `processAttW_of_not` and `validAttW_of_validAtt` keep their statements
+with proofs for the witnessed Spec rule; `stateTransitionW_eq_stateTransition` is added;
+`acceptT_kept` and `onAttestation_kept` are proved through `Store.updateFinality_kept` and
+`Store.onAttestation_eq`. -/
 
 namespace Consensus.Goldilocks
 
@@ -56,6 +64,19 @@ def processAttW (σ : ChainState n) (a : Att n) : ChainState n :=
     { σ₁ with prog := insert a.val σ₁.prog,
               target := if a.timeout then σ₁.target else insert a.val σ₁.target }
   else σ₁
+
+/-- A timeout at the chain's height is counted as today's rule counts the same timeout naming the
+chain's entry. -/
+theorem processAttW_of_timeout {σ : ChainState n} {a : Att n} (ht : a.timeout = true)
+    (hh : a.h = σ.h) : σ.processAttW a = σ.processAtt { a with T := σ.Th } := by
+  obtain ⟨v, h, T, tmo, fin⟩ := a
+  cases ht
+  cases fin <;> simp [processAttW, processAtt, CountsAt]
+
+/-- Any other attestation is counted as today's rule counts it. -/
+theorem processAttW_of_not {σ : ChainState n} {a : Att n} (_h : ¬ (a.timeout = true ∧ a.h = σ.h)) :
+    σ.processAttW a = σ.processAtt a := by
+  rfl
 
 end ChainState
 
@@ -101,6 +122,18 @@ theorem stateTransitionW_isSome_iff {σ : ChainState gp.n} {B : FGBlock gp.n} :
   · exact ⟨fun _ => h, fun _ => rfl⟩
   · exact ⟨fun e => (by cases e), fun h' => absurd h' h⟩
 
+/-- `stateTransitionW` returns the height events of the witnessed counting when its assertions
+hold. -/
+theorem stateTransitionW_eq_some {σ σ' : ChainState gp.n} {B : FGBlock gp.n} :
+    gp.stateTransitionW σ B = some σ' ↔
+      (σ.s < B.slot ∧ ∀ a ∈ B.atts, a.WellFormed ∧ σ.validAttW a) ∧
+      gp.heightEvents
+        { B.atts.foldl ChainState.processAttW { σ with s := B.slot } with L := B.root } = σ' := by
+  unfold stateTransitionW
+  split_ifs with h
+  · exact ⟨fun e => ⟨h, Option.some.inj e⟩, fun ⟨_, e⟩ => congrArg some e⟩
+  · exact ⟨fun e => (nomatch e), fun ⟨h', _⟩ => absurd h' h⟩
+
 /-- The chain state after a chain (oldest first) under a transition `δ` from `σ₀`, or `none` if
 a block is refused. -/
 def chainStateBy {n : Nat} (δ : ChainState n → FGBlock n → Option (ChainState n))
@@ -122,20 +155,27 @@ theorem chainStateBy_append_singleton {n : Nat}
   unfold chainStateBy
   rw [List.foldl_append, List.foldl_cons, List.foldl_nil]
 
-/-- The Spec's attestation validity is the witnessed one. -/
+/-- On this branch the Spec's transition is the witnessed one (`CountsAt`): the two agree. -/
+theorem stateTransitionW_eq_stateTransition (σ : ChainState gp.n) (B : FGBlock gp.n) :
+    gp.stateTransitionW σ B = gp.stateTransition σ B := by
+  have hp : ChainState.processAttW (n := gp.n) = ChainState.processAtt := by
+    funext σ a; rfl
+  unfold stateTransitionW stateTransition
+  rw [hp]
+  congr
+
+/-- A block that today's transition accepts is accepted by the witnessed one with the same
+attestation validity: `validAttW` only adds the current-height timeouts naming other blocks. -/
 theorem validAttW_of_validAtt {σ : ChainState gp.n} {a : Att gp.n} (h : σ.validAtt a) :
     σ.validAttW a := by
-  unfold ChainState.validAtt at h
-  unfold ChainState.validAttW
   exact h
 
 end FGParams
 
 end FG
 
-/-- The FG state with a dependency store, for a transition and a gate given as parameters: the
-FG state `Σ`, whose `kept` field is the store `K` of validated blocks by root. `Σ.σ` records the
-chain state of every block of `K` (`Σ.T ⊆ K`). -/
+/-- The FG state with a dependency store: today's `Σ` and the store `K` of validated blocks by
+root. `Σ.σ` records the chain state of every block of `K` (`Σ.T ⊆ K`). -/
 structure KStore (P : Params) (ACP : Type) extends Store P ACP
 
 namespace KStore
@@ -151,7 +191,8 @@ theorem mem_keptSet {st : KStore P ACP} {B : NodeBlock P ACP} :
     B ∈ st.keptSet ↔ st.kept B.root = some B := Iff.rfl
 
 /-- The initial state: today's initial `Σ`, and `K` holding genesis alone. -/
-def init (acp₀ : ACP) : KStore P ACP := { Store.init acp₀ with }
+def init (acp₀ : ACP) : KStore P ACP :=
+  { Store.init acp₀ with kept := (Store.init acp₀).blocks }
 
 theorem init_toStore (acp₀ : ACP) : (init acp₀ : KStore P ACP).toStore = Store.init acp₀ := by rfl
 
@@ -327,6 +368,22 @@ theorem acceptT_spec {st : KStore P ACP} {B : NodeBlock P ACP} (hnew : st.blocks
   · refine Or.inr ⟨hA, ?_⟩
     unfold acceptT
     simp only [hA, ↓reduceIte]
+
+/-- `acceptT` of a block extending `Σ.F`: today's tree write, `update_finality` with the block's
+recorded state, and the pool. -/
+theorem acceptT_of_anc {st : KStore P ACP} {B : NodeBlock P ACP}
+    (hA : Goldilocks.Anc (insert B st.tree) st.F B) :
+    (acceptT st B).toStore = (Store.updateFinality
+      { st.toStore with blocks := Function.update st.blocks B.root (some B) }
+        (st.σ B.root)).addAtts B.fgPayload := by
+  unfold acceptT
+  simp only [hA, ↓reduceIte]
+
+/-- `acceptT` of a block not extending `Σ.F` changes nothing. -/
+theorem acceptT_of_not_anc {st : KStore P ACP} {B : NodeBlock P ACP}
+    (hA : ¬ Goldilocks.Anc (insert B st.tree) st.F B) : acceptT st B = st := by
+  unfold acceptT
+  simp only [hA, ↓reduceIte]
 
 theorem onBlock_eq_some_iff {st st' : KStore P ACP} {B : NodeBlock P ACP} :
     onBlock δ gate st B = some st' ↔ ∃ st₁, keep δ gate st B = some st₁ ∧ st' = acceptT st₁ B := by

@@ -17,9 +17,8 @@ dependency-first order (`DepEnv.visit`, `KStore.process`; a refused block change
 with the same states as the receiver's on their shared roots kept it, and each of its parent and
 gated roots is kept by the receiver before the visit or carried by a dependency), visiting the
 envelope keeps its block at the receiver. There is no `Σ.F` premise: `K` admission reads only `K`
-and `Σ.σ` (`keep_transfer`). The traversal is the dependency-first one of
-`forward_receipt_kept_at`: parent and witnesses before the child, anchored at the receiver's `K`
-(genesis for the leaves).
+and `Σ.σ` (`keep_transfer`). The traversal is the parent-first one of `forward_receipt_held_at`,
+with the witnesses as further children, anchored at the receiver's `K` (genesis for the leaves).
 `depEnv_accepted_of_anc_F`: the block also enters `Σ.T` when it extends the receiver's `Σ.F`.
 
 The `SameRootσ` premise against the receiver's store after the visit is discharged from
