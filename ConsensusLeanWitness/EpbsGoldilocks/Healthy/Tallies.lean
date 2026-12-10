@@ -8,8 +8,8 @@ public import ConsensusLeanWitness.EpbsGoldilocks.Healthy.Out
 Every AC call of the kit takes the node's chain frame `chainFrame c F hr` and records its tallies
 with that frame (`Grows`). The node's frame chain `c` is a suffix of its erased held chain `E`,
 which only grows at the end, so every tally a node ever holds has a chain frame whose chain is an
-infix of the node's current `E` (`FrS`). The availability oracles quantify over the blocks of a
-tally frame; with `FrS` they range over the node's held chain. -/
+infix of the node's current `E` (`FrS`). The availability conditions (`OrAt`) quantify over the
+blocks of a tally frame; with `FrS` they range over the node's held chain. -/
 
 namespace Consensus.EpbsGoldilocks.Healthy
 

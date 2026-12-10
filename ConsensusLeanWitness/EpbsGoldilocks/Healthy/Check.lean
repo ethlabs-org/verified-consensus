@@ -1,13 +1,12 @@
 module
-public import ConsensusLeanWitness.EpbsGoldilocks.Healthy.Avail
+public import ConsensusLeanWitness.EpbsGoldilocks.Healthy.Released
 
 @[expose] public section
 
 /-! # Healthy kit: the kernel check of HK
 
 The facts the bundles read from HK: the simulation and validity checks (`HKOk`), the end cuts
-(`EndOk`, `CutTimeOk`), the service clause (`ServOk`), sample soundness (`SampW`), the oracles
-(`OrW`) and the concrete reads of G5(a). Each fact is decided by its own kernel evaluation of the
+(`EndOk`) and the concrete reads of G5(a). Each fact is decided by its own kernel evaluation of the
 run; this module needs a large-memory job (see `HK.lean`). -/
 
 namespace Consensus.EpbsGoldilocks.Healthy
@@ -35,26 +34,6 @@ set_option maxRecDepth 100000 in
 set_option maxHeartbeats 0 in
 -- A kernel evaluation of the run, whose length the elaborator's heartbeats do not bound.
 theorem endOk : EndOk := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
--- A kernel evaluation of the run, whose length the elaborator's heartbeats do not bound.
-theorem cutTimeOk : CutTimeOk := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
--- A kernel evaluation of the run, whose length the elaborator's heartbeats do not bound.
-theorem servOk : ServOk := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
--- A kernel evaluation of the run, whose length the elaborator's heartbeats do not bound.
-theorem sampOk : SampW (envRel 18) w0 esH := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
--- A kernel evaluation of the run, whose length the elaborator's heartbeats do not bound.
-theorem orOk : OrW (envRel 18) w0 esH := by decide +kernel
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 0 in

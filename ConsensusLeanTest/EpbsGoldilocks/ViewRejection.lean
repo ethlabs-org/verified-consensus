@@ -16,8 +16,8 @@ the Spec's pure functions with concrete counts:
 * `false_yes_orphans_child` (F1-3): a 2/3 PTC YES majority does not open FULL for a node that
   does not hold the exact signed envelope; a node that holds it takes FULL. With
   `full_outside_domain_without_envelope`, the FULL-binding child of the second node is outside
-  the first node's domain. So a false YES majority orphans that child, which is why G4(c) is
-  bounded by the PTC sampling oracle.
+  the first node's domain. So a false YES majority orphans that child, which is why G4(c)
+  concerns only the status a node can enter with the envelope it holds, not a PTC majority.
 * `sample_at_deadline_not_ready` (F1-2): a self-builder's sample observed exactly at the HEAD
   deadline cannot justify an inherited FULL; one tick earlier it can.
 

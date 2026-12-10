@@ -24,10 +24,10 @@ public section
 
 /-! # The deadline cast of a post-drain honest proposal, without a frame window
 
-In an admissible run drained at `u`, take an honest proposal `Q` with `u ≤ Q.slot` and an honest
-HEAD cast at a cut no later than `Q`'s deadline `ts(Q) + Δ`, whose earlier honest HEADs of `Q`'s
-slot extend `⟨Q, PENDING⟩`. Every high joint lock held before the cast is on `Q`'s line
-(`highLock_rootsComparable_before_deadline`): a lock two or more slots older than `Q` refines
+In a run with `Relayed` availability drained at `u`, take an honest proposal `Q` with `u ≤ Q.slot`
+and an honest HEAD cast at a cut no later than `Q`'s deadline `ts(Q) + Δ`, whose earlier honest
+HEADs of `Q`'s slot extend `⟨Q, PENDING⟩`. Every high joint lock held before the cast is on `Q`'s
+line (`highLock_rootsComparable_before_deadline`): a lock two or more slots older than `Q` refines
 `⟨Q, PENDING⟩` (`runExtends_proposal_of_drained`), a lock of the previous slot is carried from
 before `ts(Q)` (`prevSlotLines_of_drained`), and a lock of `Q`'s slot has an earlier such HEAD as
 its counted ballot; no lock is of a later slot (`jointLock_slot_le_of_cutTime`).

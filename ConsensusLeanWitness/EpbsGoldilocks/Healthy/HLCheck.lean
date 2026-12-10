@@ -96,11 +96,9 @@ theorem hlNodup : (slotsFT 0 62).Nodup := by decide
 /-- Everything the kit decides about HL. -/
 theorem hlOk : HKOkOf 62 := (hkOk_of_pre hlPre hlNodup).1
 
-/-- **HL is a valid run without excuse, admissible for its released envelopes.** -/
-theorem hl_valid : (epbsSystem epH VH).Valid (RHof 62) ∧ ¬ (epbsSystem epH VH).Excuse (RHof 62) ∧
-    Admissible epH (RHof 62) (availOf 62) :=
-  ⟨hk_valid hlOk, hk_noExcuse hlOk, hk_admissible hlOk hlServ hlCutTime
-    (hkOk_of_pre hlPre hlNodup).2.1 (hkOk_of_pre hlPre hlNodup).2.2⟩
+/-- **HL is a valid run without excuse.** -/
+theorem hl_valid : (epbsSystem epH VH).Valid (RHof 62) ∧ ¬ (epbsSystem epH VH).Excuse (RHof 62) :=
+  ⟨hk_valid hlOk, hk_noExcuse hlOk⟩
 
 end Consensus.EpbsGoldilocks.Healthy
 

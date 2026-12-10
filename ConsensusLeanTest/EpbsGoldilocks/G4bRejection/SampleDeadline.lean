@@ -103,10 +103,10 @@ theorem proposer_binds_full (a : Node) (heads : Declaration sp.n Node) (ptc : Pt
       rw [show D = X sp from hD] at hb; cases hb.1]
     simp only [↓reduceIte, hst]; rfl
 
-/-- **ServiceR forces a timely sample.** Instantiate clause 3 with availability at `ts` and start
-`w = ts` (the voter is awake on `[ts, ts + Δ]` under Healthy): `a = max ts ts`, and with the
-envelope by `ts + Δ − 1` the deadline is `d = ts + Δ`, so every served sample `z < d` is before
-the vote deadline `ts + Δ`. -/
+/-- **The receipt deadline forces a timely sample.** Instantiate `SampleDeadline` with
+availability at `ts` and start `w = ts` (the voter is awake on `[ts, ts + Δ]` under Healthy):
+`a = max ts ts`, and with the envelope by `ts + Δ − 1` the deadline is `d = ts + Δ`, so every
+served sample `z < d` is before the vote deadline `ts + Δ`. -/
 theorem service_forces_timely_sample (Δ ts e₀ z : Int) (he : e₀ ≤ ts + Δ - 1)
     (hz : z < (let a := max ts ts; if e₀ < a + Δ then a + Δ else e₀ + Δ)) : z < ts + Δ := by
   simp only [max_self] at hz

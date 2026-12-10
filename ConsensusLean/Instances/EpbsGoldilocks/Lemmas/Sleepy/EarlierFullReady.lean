@@ -29,8 +29,8 @@ The voter of `c` sampled `B`'s payload by `ts(a.slot − 1) + Δ`
 (`payloadSample_of_emittedFull_honestCut`). The sampled envelope reaches `v` before
 `ts(a.slot − 1) + 2Δ` (`ACServiceBefore`'s message row at the cast; `v` restarted at most at
 `ts(a.slot − 1)`, `head_cast_restarts`), and `v` is awake from `ts(a.slot − 1)` through the cast,
-so ServiceR samples the payload in time (`castInput_ready_of_envelope`). No honesty at the
-horizon is assumed. -/
+so the receipt deadline (`SampleDeadline`) samples the payload in time
+(`castInput_ready_of_envelope`). No honesty at the horizon is assumed. -/
 
 public section
 

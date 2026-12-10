@@ -393,8 +393,8 @@ open Family in
 is available at `t`, and let `y` be honest and awake on `[w, ts(s) + 3Δ]` with
 `max (max t w) D + Δ ≤ ts(s) + 3Δ ≤ horizon`. Then at a cut of `y` before `ts(s) + 3Δ`, `y`
 holds `P`, first received at `e₀ < D`, and a sample of `B`'s payload. This combines the relay
-with `sample_before_max` (ServiceR's third clause); stock Goldilocks has no payload, so no
-analogue. -/
+with `sample_before_max` (the receipt deadline, `SampleDeadline`); stock Goldilocks has no payload,
+so no analogue. -/
 theorem envelope_sampled_before_freeze {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
     {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) {g z : Time}
     (hnet : NetService r g z) {avail : PayloadId → Time → Prop} (hS : SampleService r avail)

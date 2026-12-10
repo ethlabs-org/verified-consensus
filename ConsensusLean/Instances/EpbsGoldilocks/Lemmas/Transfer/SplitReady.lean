@@ -491,7 +491,7 @@ theorem payloadSample_of_receipts (hv : (epbsSystem ep V).Valid r)
 /-- **A payload sample by `T₀` with `T₀ + Δ` at most the slot start is ready at the proposal's
 read.** The sharp form of `proposalRead_ready_of_sample`: the relayed envelope's first receipt
 at the proposer is before `T₀ + Δ`, so the service's sampling deadline is `T₀ + Δ`
-(`ServiceR`'s sampling clause). The proposer is honest at its tick, awake on
+(`SampleDeadline`). The proposer is honest at its tick, awake on
 `[w, T₀ + Δ]` with `0 ≤ w ≤ T₀`, and restarts only by `T₀`; the GST is at most `T₀`. -/
 theorem proposalRead_ready_sharp (hv : (epbsSystem ep V).Valid r)
     {avail : PayloadId → Time → Prop} (hS : SampleService r avail) {g z : Time}
@@ -630,7 +630,7 @@ direct-majority disjunct), a cast-domain FULL rival passing `G` is in the propos
 A gate disjunct that does not force `B.slot = k` (the replay's older-FULL disjunct) instead
 supplies its own payload sample by the freeze, a named premise.
 
-Run-level premises: `ServiceR`, `SampleSound`, `NetService r g z`; the proposer honest at its
+Run-level premises: `SampleService`, `SampleSound`, `NetService r g z`; the proposer honest at its
 tick, awake on `[ts k, ts(k+1)]`, restarting only by `ts(k) + 3Δ`; the GST at most
 `ts(k) + 3Δ`; the caster honest at its cast event `j`, with the pre-cast state's envelopes and
 observations kept into the cut after `j` (`walkInput_of_head_cast_*`). -/

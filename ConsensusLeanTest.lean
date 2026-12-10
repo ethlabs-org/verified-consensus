@@ -37,15 +37,15 @@ public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.LongRun.Event4
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.LongRun.Frames
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.LongRun.Handlers
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.LongRun.Inv
-public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.LongRun.Oracles
+public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.LongRun.Released
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.LongRun.Run
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.LongRun.Step4
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.LongRun.Trace
-public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Oracles
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.OwnRecord
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Prefix
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Propose
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Reads
+public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Released
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Run
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Stages
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Trace
@@ -70,7 +70,7 @@ public import ConsensusLeanTest.EpbsGoldilocks.Singleton.Event4
 public import ConsensusLeanTest.EpbsGoldilocks.Singleton.Frames
 public import ConsensusLeanTest.EpbsGoldilocks.Singleton.Handlers
 public import ConsensusLeanTest.EpbsGoldilocks.Singleton.Inv
-public import ConsensusLeanTest.EpbsGoldilocks.Singleton.Oracles
+public import ConsensusLeanTest.EpbsGoldilocks.Singleton.Released
 public import ConsensusLeanTest.EpbsGoldilocks.Singleton.Run
 public import ConsensusLeanTest.EpbsGoldilocks.Singleton.Step4
 public import ConsensusLeanTest.EpbsGoldilocks.Singleton.Trace

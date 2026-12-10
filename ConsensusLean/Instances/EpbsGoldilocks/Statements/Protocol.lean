@@ -67,58 +67,6 @@ def OnChain (r : (epbsSystem ep V).Run) (o : Output) (v : V) (t : Time)
 
 variable {ep} {r : (epbsSystem ep V).Run}
 
-/-- Legacy availability-service predicate (no longer assumed by any headline statement): honest
-release implies availability, availability persists to the horizon, and once a node holds a
-binding envelope at e₀ it holds the envelope and its payload stamp within [max(a, e₀), d), where
-a = max(t, w) and d = if e₀ < a + Δ then a + Δ else e₀ + Δ. Under plain availability, envelope
-receipt stamps the payload immediately, so the third clause holds on every valid run for any
-predicate avail. -/
-def ServiceR (r : (epbsSystem ep V).Run) (avail : PayloadId → Time → Prop) : Prop :=
-  (∀ v B (P : Envelope (Fintype.card V)) o t, r.2.point.HonestAt v t → r.2.key P.signer = v →
-    P.Binds B id → r.2.releases v o t → o.msg = .data (.ac (.envelope P)) →
-    Wire.authentic o (.envelope P) → avail (payloadId B) t) ∧
-  (∀ b t u, avail b t → t ≤ u → u ≤ r.2.point.horizon → avail b u) ∧
-  ∀ B (P : Envelope (Fintype.card V)) e₀ t v w, P.Binds B id → avail (payloadId B) t → 0 ≤ w →
-    let b := payloadId B
-    let envelopes := (Reads.atCut r v r.2.events.length).node.ac.envelopes
-    (P, e₀) ∈ envelopes → (∀ τ, (P, τ) ∈ envelopes → e₀ ≤ τ) →
-    let a := max t w
-    let d := if e₀ < a+r.1.ΔAC then a+r.1.ΔAC else e₀+r.1.ΔAC
-    d ≤ r.2.horizon → r.2.point.HonestAt v d → r.2.point.AwakeOnClosed v w d →
-      ∃ i ≤ r.2.events.length, let z := r.2.cutTime i
-        max a e₀ ≤ z ∧ z < d ∧ (P, e₀) ∈ (Reads.atCut r v i).node.ac.envelopes ∧
-          ∃ receipt ≤ z, (b, receipt) ∈ Reads.samples (Reads.atCut r v i).node.ac
-
-/-- A majority of held extending ballots (signed, or a declared name for an equivocating seat)
-certifies availability of the indicated payload. -/
-def HeadOracle (r : (epbsSystem ep V).Run) (avail : PayloadId → Time → Prop) : Prop :=
-  ∀ v i, i < r.2.events.length → ∀ q ∈ Reads.talliesAt r v i, r.2.point.HonestAt v q.time →
-    ∀ B ∈ q.frame.tree,
-      let a := (Confirmation.actual q.frame q.heads ⟨B.root,.full⟩).card
-      q.heads.participants.card < 2*a → avail (payloadId B) q.time
-
-/-- PTC tallies record only the status view of the previous slot
-(for a voter, counted from the local PTC pool using the unique proposal's FULL binding, if any).
-The strict PTC majority counts all participants in that view in its denominator. -/
-def PtcOracle (r : (epbsSystem ep V).Run) (avail : PayloadId → Time → Prop) : Prop :=
-  ∀ v i, i < r.2.events.length → ∀ q ∈ Reads.talliesAt r v i, r.2.point.HonestAt v q.time →
-    ∀ p, q.ptc = some p → ∀ B ∈ q.frame.tree, B.slot = q.slot →
-      p.participants.card < 2*p.score (· = ⟨B.root, B.acPayload.bid.digest, true⟩) →
-      avail (payloadId B) q.time
-
-/-- Sample soundness: an honest node's payload stamp implies the payload is available at the
-stamp time, including stamps held at the final cut. A stamp is recorded only on receiving an
-envelope with that slot, root and data. -/
-def SampleSound (r : (epbsSystem ep V).Run) (avail : PayloadId → Time → Prop) : Prop :=
-  ∀ v i, i ≤ r.2.events.length → r.2.point.HonestAt v (r.2.cutTime i) →
-    ∀ b τ, (b, τ) ∈ Reads.samples (Reads.atCut r v i).node.ac → avail b τ
-
-/-- Legacy run filter, assumed by no headline statement: external availability satisfying both
-tally oracles, service and stamp soundness. -/
-def Admissible (ep : EpbsParams) (r : (epbsSystem ep V).Run)
-    (avail : PayloadId → Time → Prop) : Prop :=
-  PtcOracle r avail ∧ HeadOracle r avail ∧ ServiceR r avail ∧ SampleSound r avail
-
 /-- Honest awake read at a represented time (finite executions need not reach every deadline). -/
 def HonestRead (r : (epbsSystem ep V).Run) (v : V) (t : Time) : Prop :=
   0 ≤ t ∧ t ≤ ((epbsSystem ep V).pt r).horizon ∧ ((epbsSystem ep V).pt r).HonestAt v t ∧

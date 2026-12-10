@@ -197,33 +197,33 @@ theorem later_reads (h : HKOk) : ∃ (i : Nat) (B C : Blk) (q : Tally N), Propos
 
 /-! ## The bundles -/
 
-/-- **G5(b) next-slot bundle.** HK is valid without excuse and admissible for its released
-envelopes, and every premise of `NextProposalFullAvailable` holds at `v1`'s proposal `C2`: an
+/-- **G5(b) next-slot bundle.** HK is valid without excuse, and every premise of
+`NextProposalFullAvailable` holds at `v1`'s proposal `C2`: an
 honest proposer, its proposer tally, B1 as its frame's beacon of B1's root, and `C2` binding B1
-FULL. The conclusion holds too: B1's payload was released at `4`. -/
+FULL. B1's payload was released at `4`. -/
 theorem g5b_next_bundle : (epbsSystem epH VH).Valid RH ∧ ¬ (epbsSystem epH VH).Excuse RH ∧
-    Admissible epH RH availH ∧ ∃ (i : Nat) (B C : Blk) (q : Tally N), Proposed epH RH i C ∧
+    ∃ (i : Nat) (B C : Blk) (q : Tally N), Proposed epH RH i C ∧
     C.slot = B.slot + 1 ∧ RH.2.point.HonestAt (RH.2.key C.proposer) (4 * RH.1.ΔAC * C.slot) ∧
     q ∈ Reads.talliesAt RH (RH.2.key C.proposer) i ∧ q.kind = .proposer ∧
     C.parent = some B.root ∧
     B = AC.beacon (Family.params (Reads.atCut RH (RH.2.key C.proposer) i)) q.frame
       ⟨B.root, .pending⟩ ∧
     ChildBinds B C .full ∧ availH (payloadId B) (4 * RH.1.ΔAC * C.slot) :=
-  ⟨hk_valid', hk_noExcuse', hk_admissible', next_reads hkOk⟩
+  ⟨hk_valid', hk_noExcuse', next_reads hkOk⟩
 
 /-- **G5(b) two-slots-later bundle**, for the positive statement of `08d5f93fd`. HK is valid
-without excuse and admissible for its released envelopes, and every premise of
+without excuse, and every premise of
 `LaterProposalRejectsUnavailableFull` holds at `v0`'s proposal `C3` for B1: an honest proposer, its
 proposer tally, B1 in the tally's frame, and `(B1, FULL)` extending to the parent node `C3` binds.
-The conclusion holds too: B1's payload was released at `4`. -/
+B1's payload was released at `4`. -/
 theorem g5b_later_bundle : (epbsSystem epH VH).Valid RH ∧ ¬ (epbsSystem epH VH).Excuse RH ∧
-    Admissible epH RH availH ∧ ∃ (i : Nat) (B C : Blk) (q : Tally N), Proposed epH RH i C ∧
+    ∃ (i : Nat) (B C : Blk) (q : Tally N), Proposed epH RH i C ∧
     B.slot + 2 ≤ C.slot ∧ q ∈ Reads.talliesAt RH (RH.2.key C.proposer) i ∧ q.kind = .proposer ∧
     RH.2.point.HonestAt (RH.2.key C.proposer) (4 * RH.1.ΔAC * C.slot) ∧ B ∈ q.frame.tree ∧
     Extends q.frame ⟨B.root, .full⟩ ⟨C.parent.getD epH.genesisRoot,
       if C.acPayload.parentPayload.isSome then .full else .empty⟩ ∧
     availH (payloadId B) (4 * RH.1.ΔAC * C.slot) :=
-  ⟨hk_valid', hk_noExcuse', hk_admissible', later_reads hkOk⟩
+  ⟨hk_valid', hk_noExcuse', later_reads hkOk⟩
 
 end Consensus.EpbsGoldilocks.Healthy
 

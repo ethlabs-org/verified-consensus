@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.LongRun.Oracles
+public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.LongRun.Released
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.Agree
 
 @[expose] public section
@@ -10,7 +10,7 @@ The long run `LongRun.R1` (two validators, `Δ = 1`, horizon `14`): validator `0
 throughout, holds every C1 and PTC seat and self-builds `B1` at slot `1` (time `t = 4`);
 validator `1` is honest, never awake, and proposes the later slots, so nothing else is built.
 
-* `longRun_admissible`: validity, no excuse and the four-clause `Admissible` for `avail1`, the
+* `longRun_valid`: validity, no excuse, and every held stamp is of a payload in `avail1`, the
   payloads of honestly released envelopes (`B1`'s from time `4`, nothing before:
   `avail1_before`).
 * `longRun_reads`: the read premises of G4(b) (`ProposalReads`) for `B1`: it is `Proposed` at
@@ -76,14 +76,10 @@ theorem run1_sampleSound : SampleSound R1 avail1 := by
   · change (b, τ) ∈ (run1.stateBefore i 1).st.node.ac.observations at hs
     rw [sb_one] at hs; cases hs
 
-theorem run1_serviceR : ServiceR R1 avail1 :=
-  ⟨releasedAvail_release R1, releasedAvail_mono R1, serviceR3_of (fun _ _ h => h)⟩
-
-/-- **The long run is admissible.** -/
-theorem longRun_admissible : (epbsSystem ep1 V1).Valid R1 ∧ ¬ (epbsSystem ep1 V1).Excuse R1 ∧
-    Admissible ep1 R1 avail1 :=
-  ⟨run1_valid, run1_noExcuse, ptcOracle_of avail1_B1, headOracle_of avail1_B1,
-    run1_serviceR, run1_sampleSound⟩
+/-- **The long run is valid**, without excuse, and its stamps are of released payloads. -/
+theorem longRun_valid : (epbsSystem ep1 V1).Valid R1 ∧ ¬ (epbsSystem ep1 V1).Excuse R1 ∧
+    SampleSound R1 avail1 :=
+  ⟨run1_valid, run1_noExcuse, run1_sampleSound⟩
 
 theorem readyRead0 (t : Time) (h0 : 0 ≤ t) (h14 : t ≤ 14) : ReadyRead ep1 R1 0 t :=
   ⟨h0, h14, honest1 0 t, fun _ _ _ => rfl⟩

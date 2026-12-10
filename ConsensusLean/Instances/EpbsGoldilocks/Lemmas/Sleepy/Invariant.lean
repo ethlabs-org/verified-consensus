@@ -3511,7 +3511,8 @@ private theorem sample_at_cut_of_service {avail : PayloadId → Time → Prop}
 
 /-- Fresh-PTC and older-viable-parent receipt budgets, measured from the preceding
 slot start. In either case the reader has the sample before the next slot starts.
-The source and exact envelope admission bounds are inputs, not consequences of ServiceR. -/
+The source and exact envelope acceptance bounds are inputs, not consequences of
+`SampleDeadline`. -/
 private theorem sample_before_switch_of_service {avail : PayloadId → Time → Prop}
     (hR : SampleService r avail) (hv : (epbsSystem ep V).Valid r) {y : V} {j : Nat}
     (hj : j ≤ r.2.events.length) {B : Beacon (Fintype.card V)}

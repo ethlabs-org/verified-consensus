@@ -115,7 +115,7 @@ private theorem envelope_held_before_at_call (hv : (epbsSystem ep V).Valid r) {b
 /-- **`proposalRead_ready_sharp` under the AC service through the horizon.** A payload sample by
 `T₀` with `T₀ + Δ` at most the slot start is ready at the proposal's read: the relayed envelope's
 first receipt at the proposer is before `T₀ + Δ` (`envelope_held_before_at_call`), and the
-sampling clause of `ServiceR` does the rest, as in the healthy lemma. -/
+receipt deadline (`SampleDeadline`) does the rest, as in the healthy lemma. -/
 theorem proposalRead_ready_sharp_of_service (hv : (epbsSystem ep V).Valid r)
     {avail : PayloadId → Time → Prop} (hS : SampleService r avail)
     (hsvc : ACServiceBefore r r.2.horizon) {i k : Nat} {C : Beacon (Fintype.card V)}
