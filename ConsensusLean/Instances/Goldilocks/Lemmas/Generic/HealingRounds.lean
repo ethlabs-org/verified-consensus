@@ -535,7 +535,8 @@ theorem round_of_warm_at_of_healing {hold : Time} (O : ACHealing A sg runs hold)
     B ∈ (tr.state p (kX + 1)).fg.tree ∧ X ∈ (tr.state p (kX + 1)).fg.tree ∧
       ((tr.state p (kX + 1)).fg.σ B.root).h + 1 ≤ ((tr.state p (kX + 1)).fg.σ X.root).h := by
   intro cm proposer dg H tr βK g ΔF b T s₀ u x N floor kindJ J B X z kB p kX hβ hcom hframe
-    hrun hnc hsvc hkept hawake hf hcatch hnr hsl hrd hsnap hm hs₀u hwarm hfol htd hux hxN hmb hHb hTb hna
+    hrun hnc hsvc hkept hawake hf hcatch hnr hsl hrd hsnap hm hs₀u hwarm hfol htd hux hxN hmb hHb
+    hTb hna
     hT hz hdes hB hBs hp hdx hX hXs
   have hrl := runs.run_local hrun
   have hΔ := P.hΔ
