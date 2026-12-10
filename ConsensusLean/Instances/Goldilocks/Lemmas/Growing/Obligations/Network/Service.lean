@@ -373,12 +373,14 @@ theorem held_forward_kept_before_at (hn : 1 ≤ Fintype.card V) (hv : rho.Execut
       hi rfl hx hrel hdecode huD
     exact ⟨k, hk.trans_le (event_before hi rfl), hkey ▸ ha, ht⟩
 
-/-- **The relay of `K` within the synchrony window.** A fresh admission of `B` to `K` by a node
-honest at its cut `i`, accepted into `Σ.T` or not, is followed by a fresh admission of `B` to the
-`K` of every recipient honest at a reading call `j` whose observation deadline for the admission
-falls inside the window and no later than `j`; that admission is before the deadline. No premise
-reads either node's `Σ.F`: the forwarding is on entry into `K` (`forwardAtKept_at`) and the
-recipient's admission reads only its `K` (`held_forward_kept_before_at`). -/
+/-- **The relay of `K` within the synchrony window.** When a node honest at its cut `i` freshly
+admits `B` to `K`, accepted into `Σ.T` or not, every recipient honest at a reading call `j` whose
+observation deadline for that admission falls inside the window and no later than `j` freshly
+admits `B` to its own `K` at some cut before `j` and before that deadline. The recipient's
+admission may precede the sender's (it may have received `B` from elsewhere); the theorem bounds
+it from above only. No premise reads either node's `Σ.F`: the forwarding is on entry into `K`
+(`forwardAtKept_at`) and the recipient's admission reads only its `K`
+(`held_forward_kept_before_at`). -/
 theorem kept_relay_syncUntil_at (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid)
     (hnc : Compose.NoCollRun (digestOf S rho) (simTraceAt S rho hn))
     {b : Time} (hbh : b ≤ rho.horizon) (hnet : rho.log.SyncUntil rho.point b)
