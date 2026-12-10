@@ -8,7 +8,8 @@ public section
 
 The quorum witnesses of a chain (G0.2 (f), (g), not transcribed in `M₁`): every height
 `1 ≤ j < h` that the chain left has a quorum of attestations on the chain whose height pair
-is `(j, E)` for a root `E` of the chain, and a finalized `h_F ≥ 1` has a quorum of
+is at `j` and is a timeout or names a root `E` of the chain (one `E` for the
+quorum), and a finalized `h_F ≥ 1` has a quorum of
 attestations on the chain whose finality pair is `(h_F, F)`. They follow from the bits
 of the chain state (each progress bit and each finality bit of a pending pair has its
 attestation on the chain) by induction over the chain.
@@ -16,7 +17,8 @@ attestation on the chain) by induction over the chain.
 Then G1.2 and G1.3: take the chain with the lower finalized height `j ≥ 1` (neither
 finalized block is genesis, which is on both chains); the other chain left height `j`, with
 a root that is not the finalized block; quorum intersection gives `2q − n` validators with a
-finality pair `(j, F)` and a height pair `(j, E)`, `E ≠ F`: E1. -/
+finality pair `(j, F)` and a height pair at `j` that is a timeout (E1′) or a vote on `E ≠ F`
+(E1). -/
 
 namespace Consensus.Goldilocks.FG
 
@@ -31,22 +33,29 @@ private theorem processAtt_fields (σ : ChainState n) (a : Att n) :
   simp only [List.foldl_cons, List.foldl_nil] at he
   simp [he]
 
-/-- A progress bit after counting is old or set by a counted attestation on the entry. -/
+/-- A progress bit after counting is old or set by a counted attestation at the current height:
+a timeout (naming any block) or a vote on the entry. -/
 private theorem mem_foldl_processAtt_prog {σ : ChainState n} {atts : List (Att n)} {v : Fin n}
     (h : v ∈ (atts.foldl processAtt σ).prog) :
-    v ∈ σ.prog ∨ ∃ a ∈ atts, a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th := by
+    v ∈ σ.prog ∨ ∃ a ∈ atts, a.val = v ∧ a.h = σ.h ∧ (a.timeout = true ∨ a.T = σ.Th) := by
   induction atts generalizing σ with
   | nil => exact Or.inl h
   | cons a as ih =>
     obtain ⟨hh, hT, -⟩ := σ.processAtt_fields a
     rcases ih h with h | ⟨b, hb, hb'⟩
-    · have : v ∈ σ.prog ∨ (a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th) := by
+    · have : v ∈ σ.prog ∨ (a.val = v ∧ a.h = σ.h ∧ (a.timeout = true ∨ a.T = σ.Th)) := by
         clear ih hh hT
         unfold processAtt at h
         dsimp only at h
-        repeat' split at h
-        all_goals simp_all
-        all_goals exact h.elim (fun h => Or.inr h.symm) Or.inl
+        split at h
+        · rename_i hc
+          have hp : v ∈ insert a.val σ.prog := by
+            revert h; split <;> (try split) <;> intro h <;> simpa using h
+          rcases Finset.mem_insert.1 hp with hp | hp
+          · exact Or.inr ⟨hp.symm, hc.1, hc.2⟩
+          · exact Or.inl hp
+        · left
+          revert h; split <;> (try split) <;> intro h <;> simpa using h
       exact this.imp_right fun h => ⟨a, List.mem_cons_self, h⟩
     · rw [hh, hT] at hb'
       exact Or.inr ⟨b, List.mem_cons_of_mem _ hb, hb'⟩
@@ -82,7 +91,7 @@ variable (gp : FGParams)
 of the chain, and a finalized height `h_F ≥ 1` a quorum of finality pairs `(h_F, F)`. -/
 private def Witnessed (c : List (FGBlock gp.n)) (σ : ChainState gp.n) : Prop :=
   (∀ j, 1 ≤ j → j < σ.h → ∃ E ∈ gp.roots c, ∃ Q : Finset (Fin gp.n), gp.q ≤ Q.card ∧
-    ∀ v ∈ Q, ∃ a ∈ gp.chainAtts c, a.val = v ∧ a.h = j ∧ a.T = E) ∧
+    ∀ v ∈ Q, ∃ a ∈ gp.chainAtts c, a.val = v ∧ a.h = j ∧ (a.timeout = true ∨ a.T = E)) ∧
   (1 ≤ σ.hF → ∃ Q : Finset (Fin gp.n), gp.q ≤ Q.card ∧
     ∀ v ∈ Q, ∃ a ∈ gp.chainAtts c, a.val = v ∧ a.fin = some (σ.hF, σ.F))
 
@@ -91,7 +100,8 @@ pending pair has its attestation on the chain, and the entry is a root of the ch
 private structure Evidence (c : List (FGBlock gp.n)) (σ : ChainState gp.n) : Prop where
   witnessed : gp.Witnessed c σ
   Th_mem : σ.Th ∈ gp.roots c
-  prog : ∀ v ∈ σ.prog, ∃ a ∈ gp.chainAtts c, a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th
+  prog : ∀ v ∈ σ.prog, ∃ a ∈ gp.chainAtts c, a.val = v ∧ a.h = σ.h ∧
+    (a.timeout = true ∨ a.T = σ.Th)
   fin : ∀ p ∈ σ.pending, ∀ v ∈ σ.fin p.1, ∃ a ∈ gp.chainAtts c, a.val = v ∧ a.fin = some p
 
 private theorem evidence_step {c : List (FGBlock gp.n)} {σ σ' : ChainState gp.n}
@@ -116,7 +126,8 @@ private theorem evidence_step {c : List (FGBlock gp.n)} {σ σ' : ChainState gp.
   obtain ⟨f, p, t, he⟩ := ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
   rw [he] at hsub hP hF ⊢
   dsimp only at hsub hP hF
-  have hprog₀ : ∀ v ∈ p, ∃ a ∈ gp.chainAtts (c ++ [B]), a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th := by
+  have hprog₀ : ∀ v ∈ p, ∃ a ∈ gp.chainAtts (c ++ [B]), a.val = v ∧ a.h = σ.h ∧
+      (a.timeout = true ∨ a.T = σ.Th) := by
     intro v hv
     rcases hP v hv with hv | ⟨a, ha, h'⟩
     · obtain ⟨a, ha, h'⟩ := hprog v hv; exact ⟨a, liftA ha, h'⟩
@@ -130,7 +141,8 @@ private theorem evidence_step {c : List (FGBlock gp.n)} {σ σ' : ChainState gp.
   obtain ⟨F, hF', σ₁, rfl, hcase₁, hcase⟩ := gp.heightEvents_cases
     { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t }
   have hcross₁ : ∀ j, 1 ≤ j → j < σ.h → ∃ E ∈ gp.roots (c ++ [B]), ∃ Q : Finset (Fin gp.n),
-      gp.q ≤ Q.card ∧ ∀ v ∈ Q, ∃ a ∈ gp.chainAtts (c ++ [B]), a.val = v ∧ a.h = j ∧ a.T = E := by
+      gp.q ≤ Q.card ∧ ∀ v ∈ Q, ∃ a ∈ gp.chainAtts (c ++ [B]), a.val = v ∧ a.h = j ∧
+        (a.timeout = true ∨ a.T = E) := by
     intro j h1 h2
     obtain ⟨E, hE, Q, hQ, hv⟩ := hcross j h1 h2
     exact ⟨E, liftR hE, Q, hQ, fun v h => let ⟨a, ha, h'⟩ := hv v h; ⟨a, liftA ha, h'⟩⟩
@@ -147,7 +159,8 @@ private theorem evidence_step {c : List (FGBlock gp.n)} {σ σ' : ChainState gp.
   -- the entry crossed by an advance: a progress quorum on `(σ.h, σ.Th)`
   have hcrossed : gp.q ≤ p.card → ∀ j, 1 ≤ j → j < σ.h + 1 → ∃ E ∈ gp.roots (c ++ [B]),
       ∃ Q : Finset (Fin gp.n), gp.q ≤ Q.card ∧
-        ∀ v ∈ Q, ∃ a ∈ gp.chainAtts (c ++ [B]), a.val = v ∧ a.h = j ∧ a.T = E := by
+        ∀ v ∈ Q, ∃ a ∈ gp.chainAtts (c ++ [B]), a.val = v ∧ a.h = j ∧
+          (a.timeout = true ∨ a.T = E) := by
     intro hq j h1 h2
     rcases Nat.lt_succ_iff_lt_or_eq.1 h2 with h2 | rfl
     · exact hcross₁ j h1 h2
@@ -195,10 +208,13 @@ theorem finalization_meets_crossing {c₁ c₂ : List (FGBlock gp.n)}
   obtain ⟨E, hE, Q₂, hQ₂, hv₂⟩ := (gp.evidence h₂).witnessed.1 _ hF hlt
   refine ⟨Q₁ ∩ Q₂, (quorum_intersection gp Q₁ Q₂ hQ₁ hQ₂).1, fun v hv => ?_⟩
   obtain ⟨a, ha, rfl, hfa⟩ := hv₁ v (Finset.mem_inter.1 hv).1
-  obtain ⟨b, hb, hvb, hbh, rfl⟩ := hv₂ a.val (Finset.mem_inter.1 hv).2
-  refine ⟨a, ha, b, hb, rfl, hvb.symm, Or.inl ⟨(σ₁.hF, σ₁.F), by simp [hfa], hbh, ?_⟩⟩
-  intro he
-  exact hnot (by simpa [he] using hE)
+  obtain ⟨b, hb, hvb, hbh, hbE⟩ := hv₂ a.val (Finset.mem_inter.1 hv).2
+  refine ⟨a, ha, b, hb, rfl, hvb.symm, ?_⟩
+  rcases hbE with hbt | rfl
+  · exact Or.inr (Or.inr (Or.inl ⟨(σ₁.hF, σ₁.F), by simp [hfa], hbh, hbt⟩))
+  · refine Or.inl ⟨(σ₁.hF, σ₁.F), by simp [hfa], hbh, ?_⟩
+    intro he
+    exact hnot (by simpa [he] using hE)
 
 end FGParams
 

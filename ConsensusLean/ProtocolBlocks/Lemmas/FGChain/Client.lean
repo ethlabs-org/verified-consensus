@@ -10,10 +10,12 @@ public section
 
 Client safety (G0.5) from a record invariant over the attestations sent so far: each target
 is the recorded target at its height, each timeout's root is in the recorded timeout set at
-its height, and each finality pair is the lock at its height and stays permitted. The
-invariant holds for the empty record and `createAtt` keeps it when the entry state's pairs
-are below its height; at the end it rules out E1 (the permitted pair meets every attestation at its
-height) and E2 (one recorded target per height). Aggregation (G0.10) unfolds `createAtt`. -/
+its height, each finality pair is the lock at its height and stays permitted, and two timeouts
+at one height are one attestation. The invariant holds for the empty record and `createAtt` keeps
+it when the entry state's pairs are below its height; at the end it rules out E1 (the permitted
+pair meets every attestation at its height), E1′ (a permitted pair leaves its height without
+timeouts), E2 (one recorded target per height) and E4 (one timeout per height). Aggregation
+(G0.10) unfolds `createAtt`. -/
 
 namespace Consensus.Goldilocks.FG
 
@@ -25,7 +27,14 @@ variable {n : Nat}
 private def Tracks (Λ : Record) (atts : List (Att n)) : Prop :=
   ∀ a ∈ atts, (a.timeout = true → a.T ∈ Λ.timeout a.h) ∧
     (a.timeout = false → Λ.target a.h = some a.T) ∧
-    ∀ p ∈ a.fin.toList, Λ.lock p.1 = some p.2 ∧ Λ.permits p.1 p.2
+    (∀ p ∈ a.fin.toList, Λ.lock p.1 = some p.2 ∧ Λ.permits p.1 p.2) ∧
+    ∀ b ∈ atts, a.timeout = true → b.timeout = true → a.h = b.h → a = b
+
+/-- The invariant reads only which attestations were sent. -/
+private theorem Tracks.mono {Λ : Record} {atts atts' : List (Att n)} (h : Tracks Λ atts)
+    (hs : ∀ x ∈ atts', x ∈ atts) : Tracks Λ atts' := fun a ha =>
+  let ⟨h1, h2, h3, h4⟩ := h a (hs a ha)
+  ⟨h1, h2, h3, fun b hb => h4 b (hs b hb)⟩
 
 private theorem tracks_empty : Tracks empty ([] : List (Att n)) := by
   simp [Tracks]
@@ -110,13 +119,20 @@ private theorem tracks_createAtt {Λ Λ' : Record} {atts : List (Att n)} {v : Fi
     (hσ : σe.hj < σe.h ∧ ∀ p ∈ σe.pending, p.1 < σe.h)
     (h : Λ.createAtt v σe = some (a, Λ')) : Tracks Λ' (a :: atts) := by
   obtain ⟨v', hc, Tc, τ, fp⟩ := a
+  obtain ⟨hto₀, -⟩ := createAtt_some_timeout h
   obtain ⟨rfl, rfl, rfl, rfl, rfl, hlock, hne, -, htgt⟩ := createAtt_some h
   have hfin := fun p (hp : p ∈ (Λ.finalityPair σe).toList) =>
     finalityPair_spec hσ (Option.mem_toList.1 hp)
   generalize Λ.finalityPair σe = fp at *
+  -- No earlier timeout is at the new attestation's height.
+  have hfresh : ∀ y ∈ atts, y.timeout = true → y.h ≠ σe.h := by
+    intro y hy hyt hyh
+    have := (hΛ y hy).1 hyt
+    rw [hyh, hto₀] at this
+    simp at this
   intro x hx
   rcases List.mem_cons.1 hx with rfl | hx
-  · refine ⟨fun (ht : τ = true) => ?_, fun (ht : τ = false) => ?_, fun q hq => ?_⟩
+  · refine ⟨fun (ht : τ = true) => ?_, fun (ht : τ = false) => ?_, fun q hq => ?_, ?_⟩
     · simp [recordAtt, ht]
     · simp [recordAtt, ht, htgt.mp ht]
     · obtain ⟨hp, hlt⟩ := hfin q hq
@@ -125,9 +141,18 @@ private theorem tracks_createAtt {Λ Λ' : Record} {atts : List (Att n)} {v : Fi
       intro p hp' _
       obtain rfl : p = q := by simpa using hp'
       rfl
-  · obtain ⟨h1, h2, h3⟩ := hΛ x hx
+    · intro y hy ht hyt hh
+      rcases List.mem_cons.1 hy with rfl | hy
+      · rfl
+      · exact absurd hh.symm (hfresh y hy hyt)
+  · obtain ⟨h1, h2, h3, h4⟩ := hΛ x hx
     refine ⟨fun ht => timeout_subset_recordAtt _ _ _ (h1 ht), fun ht => target_recordAtt _ (h2 ht),
-      fun q hq => ?_⟩
+      fun q hq => ?_, ?_⟩
+    swap
+    · intro y hy hxt hyt hh
+      rcases List.mem_cons.1 hy with rfl | hy
+      · exact absurd hh (hfresh x hx hxt)
+      · exact h4 y hy hxt hyt hh
     obtain ⟨hl, hp⟩ := h3 q hq
     have hpc : ∀ p ∈ fp.toList, p.1 = q.1 → p.2 = q.2 := fun p hp he => by
       have := (hfin p hp).1.2.2
@@ -146,7 +171,7 @@ private theorem not_slashable_of_tracks {Λ : Record} {atts : List (Att n)} (hΛ
     {a b : Att n} (ha : a ∈ atts) (hb : b ∈ atts) : ¬ slashable a b := by
   have he1 : ∀ a ∈ atts, ∀ b ∈ atts, ¬ e1 a b := by
     rintro a ha b hb ⟨p, hp, hbh, hbT⟩
-    obtain ⟨-, ⟨ht, hto, -⟩⟩ := (hΛ a ha).2.2 p hp
+    obtain ⟨-, ⟨ht, hto, -⟩⟩ := (hΛ a ha).2.2.1 p hp
     rw [← hbh] at ht hto
     cases hτ : b.timeout
     · have := (hΛ b hb).2.1 hτ
@@ -155,12 +180,21 @@ private theorem not_slashable_of_tracks {Λ : Record} {atts : List (Att n)} (hΛ
       · exact hbT (Option.some.inj this).symm
     · have hm := (hΛ b hb).1 hτ
       simp [hto] at hm
-  rintro ⟨-, h | h | ⟨heq, hta, htb, hne⟩⟩
+  have he1' : ∀ a ∈ atts, ∀ b ∈ atts, ¬ e1' a b := by
+    rintro a ha b hb ⟨p, hp, hbh, hbt⟩
+    obtain ⟨-, ⟨-, hto, -⟩⟩ := (hΛ a ha).2.2.1 p hp
+    have hm := (hΛ b hb).1 hbt
+    rw [hbh, hto] at hm
+    simp at hm
+  rintro ⟨-, h | h | h | h | ⟨heq, hta, htb, hne⟩ | ⟨heq, hta, htb, hne⟩⟩
   · exact he1 a ha b hb h
   · exact he1 b hb a ha h
+  · exact he1' a ha b hb h
+  · exact he1' b hb a ha h
   · have := (hΛ a ha).2.1 hta
     rw [heq, (hΛ b hb).2.1 htb] at this
     exact hne (Option.some.inj this).symm
+  · exact hne (by rw [(hΛ a ha).2.2.2 b hb hta htb heq])
 
 /-- A client run keeps the invariant over the attestations it sends. -/
 private theorem tracks_run (v : Fin n) : ∀ (ins : List (ChainState n)) (Λ : Record)
@@ -175,8 +209,8 @@ private theorem tracks_run (v : Fin n) : ∀ (ins : List (ChainState n)) (Λ : R
     · rename_i a Λ' hc
       have := tracks_run v rest Λ' (a :: L) (tracks_createAtt hΛ (hin σe List.mem_cons_self) hc)
         hrest
-      intro x hx
-      exact this x (by simp only [List.cons_append, List.mem_append, List.mem_cons] at hx ⊢; tauto)
+      exact this.mono fun x hx => by
+        simp only [List.cons_append, List.mem_append, List.mem_cons] at hx ⊢; tauto
 
 end Record
 

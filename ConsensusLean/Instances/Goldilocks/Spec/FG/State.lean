@@ -141,17 +141,27 @@ def previousHeightJustified (σ : ChainState n) : Prop := 0 < σ.hj ∧ σ.hj + 
 instance (σ : ChainState n) : Decidable σ.previousHeightJustified :=
   inferInstanceAs (Decidable (0 < σ.hj ∧ σ.hj + 1 = σ.h))
 
-/-- `valid_attestation`: the attestation names the chain's own entry, or it is an
-older vote whose finality pair is pending. -/
+/-- An attestation *counts at the current height* of `σ`: its height pair is at `σ.h`, and it
+is a timeout (naming any block: the witnessed timeout) or names the chain's own entry. -/
+def CountsAt (σ : ChainState n) (a : Att n) : Prop :=
+  a.h = σ.h ∧ (a.timeout = true ∨ a.T = σ.Th)
+
+instance (σ : ChainState n) (a : Att n) : Decidable (σ.CountsAt a) :=
+  inferInstanceAs (Decidable (a.h = σ.h ∧ (a.timeout = true ∨ a.T = σ.Th)))
+
+/-- `valid_attestation`: the attestation counts at the chain's current height (a timeout at that
+height whatever block it names, or a target vote for the chain's own entry), or it is an older
+vote whose finality pair is pending. -/
 def validAtt (σ : ChainState n) (a : Att n) : Prop :=
-  (a.h = σ.h ∧ a.T = σ.Th) ∨ ∃ p ∈ a.fin.toList, p ∈ σ.pending ∧ p.1 < a.h ∧ a.h < σ.h
+  σ.CountsAt a ∨ ∃ p ∈ a.fin.toList, p ∈ σ.pending ∧ p.1 < a.h ∧ a.h < σ.h
 
 instance (σ : ChainState n) (a : Att n) : Decidable (σ.validAtt a) :=
-  inferInstanceAs (Decidable ((a.h = σ.h ∧ a.T = σ.Th) ∨
+  inferInstanceAs (Decidable (σ.CountsAt a ∨
     ∃ p ∈ a.fin.toList, p ∈ σ.pending ∧ p.1 < a.h ∧ a.h < σ.h))
 
-/-- `process_attestation`: set the finality bit for a pending finality pair, and the
-progress and target bits for the chain's own entry. -/
+/-- `process_attestation`: set the finality bit for a pending finality pair; for an attestation
+that counts at the current height set the progress bit, and for a target vote (which then names
+the chain's own entry) the target bit. -/
 def processAtt (σ : ChainState n) (a : Att n) : ChainState n :=
   let σ₁ : ChainState n :=
     match a.fin with
@@ -160,7 +170,7 @@ def processAtt (σ : ChainState n) (a : Att n) : ChainState n :=
           { σ with fin := Function.update σ.fin p.1 (insert a.val (σ.fin p.1)) }
         else σ
     | none => σ
-  if a.h = σ.h ∧ a.T = σ.Th then
+  if σ.CountsAt a then
     { σ₁ with prog := insert a.val σ₁.prog,
               target := if a.timeout then σ₁.target else insert a.val σ₁.target }
   else σ₁

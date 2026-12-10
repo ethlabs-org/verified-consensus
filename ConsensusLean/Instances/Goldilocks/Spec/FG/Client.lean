@@ -6,8 +6,9 @@ public import ConsensusLean.Instances.Goldilocks.Spec.FG.State
 /-! # Goldilocks FG: validator client and slashing conditions
 
 The validator client of fg.tex §"Validator client" with loose BJ (the
-finality pair is read from the entry state of the source), and the slashing
-conditions of fg.tex §"Slashing conditions". The client's input is the entry state
+finality pair is read from the entry state of the source) and the witnessed timeout (at most one
+timeout per height), and the slashing conditions of fg.tex §"Slashing conditions" (E1, E1′, E2,
+E4). The client's input is the entry state
 `σe = Σ.σ[T_c]` of its source (`fg_attest`): its height is the source's height `h_c`
 and its `Th` is `T_c` itself, so the height pair names `(σe.h, σe.Th)`.
 
@@ -58,13 +59,16 @@ def finalityPair {n : Nat} (Λ : Record) (σe : ChainState n) : Option (Nat × N
       | none => some p
       | some r => if r.1 < p.1 then some p else some r) none
 
-/-- `height_pair`: abstain when locked elsewhere or already signed for the entry.
-Otherwise sign a target at a fresh height, or a timeout when a target is recorded. -/
+/-- `height_pair`: abstain when locked elsewhere, when the target recorded at the height names
+the entry, or when a timeout at the height is recorded. Otherwise sign a target at a fresh height,
+or, after a target for another block, the one timeout of the height, unless a finality pair at the
+height is recorded. -/
 def heightPair (Λ : Record) (hc Tc : Nat) : Option (Nat × Nat × Bool) :=
   if Λ.lock hc ≠ none ∧ Λ.lock hc ≠ some Tc then none
-  else if Λ.target hc = some Tc ∨ Tc ∈ Λ.timeout hc then none
+  else if Λ.target hc = some Tc ∨ Λ.timeout hc ≠ ∅ then none
   else if Λ.target hc = none then some (hc, Tc, false)
-  else some (hc, Tc, true)
+  else if Λ.lock hc = none then some (hc, Tc, true)
+  else none
 
 /-- `record_attestation`, the only writer of the record. -/
 def recordAtt {n : Nat} (Λ : Record) (a : Att n) : Record where
@@ -99,14 +103,32 @@ instance {n : Nat} (a b : Att n) : Decidable (e1 a b) :=
 def e2 {n : Nat} (a b : Att n) : Prop :=
   a.h = b.h ∧ a.timeout = false ∧ b.timeout = false ∧ a.T ≠ b.T
 
-/-- Two attestations of one validator are slashable (they can be the same one). -/
-def slashable {n : Nat} (a b : Att n) : Prop := a.val = b.val ∧ (e1 a b ∨ e1 b a ∨ e2 a b)
-
 instance {n : Nat} (a b : Att n) : Decidable (e2 a b) :=
   inferInstanceAs (Decidable (a.h = b.h ∧ a.timeout = false ∧ b.timeout = false ∧ a.T ≠ b.T))
 
+/-- E1′: the finality pair `(h, T)` of `a` meets a timeout of `b` at height `h`, whatever block
+the timeout names. -/
+def e1' {n : Nat} (a b : Att n) : Prop := ∃ p ∈ a.fin.toList, b.h = p.1 ∧ b.timeout = true
+
+instance {n : Nat} (a b : Att n) : Decidable (e1' a b) :=
+  inferInstanceAs (Decidable (∃ p ∈ a.fin.toList, b.h = p.1 ∧ b.timeout = true))
+
+/-- E4: two timeouts at one height with unequal signed contents (an identical retransmission is
+not slashable). -/
+def e4 {n : Nat} (a b : Att n) : Prop :=
+  a.h = b.h ∧ a.timeout = true ∧ b.timeout = true ∧ a.content ≠ b.content
+
+instance {n : Nat} (a b : Att n) : Decidable (e4 a b) :=
+  inferInstanceAs (Decidable (a.h = b.h ∧ a.timeout = true ∧ b.timeout = true ∧
+    a.content ≠ b.content))
+
+/-- Two attestations of one validator are slashable (they can be the same one). -/
+def slashable {n : Nat} (a b : Att n) : Prop :=
+  a.val = b.val ∧ (e1 a b ∨ e1 b a ∨ e1' a b ∨ e1' b a ∨ e2 a b ∨ e4 a b)
+
 instance {n : Nat} (a b : Att n) : Decidable (slashable a b) :=
-  inferInstanceAs (Decidable (a.val = b.val ∧ (e1 a b ∨ e1 b a ∨ e2 a b)))
+  inferInstanceAs (Decidable (a.val = b.val ∧
+    (e1 a b ∨ e1 b a ∨ e1' a b ∨ e1' b a ∨ e2 a b ∨ e4 a b)))
 
 end Consensus.Goldilocks.FG
 
