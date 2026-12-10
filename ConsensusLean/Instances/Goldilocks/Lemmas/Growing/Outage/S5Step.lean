@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.S5Walk
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.S5Carry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Count
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Local
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Witnessed
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameKey
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Count
@@ -28,11 +29,10 @@ public section
 Inside lock safety's cut induction, at a vote of slot `q + 1 > r` at cut `k`, by a node honest
 then, from `OutageLockInv D i` (`k ≤ i`) and receiver service from `b₁`:
 
-* `viable_at_vote_of_lo_at` (G4): under Lo, `P` is viable at the vote: the witness head is
-  frozen (`honest_head_accepted_after_at`), and below the floor the `h_max` carrier's floor entry
-  is above `P` with a source extended by a slot-`≤ q` vote (`rows_supported_at`), whose head is
-  frozen and viable;
-* `outage_s5_inner_at` (INV): root cover, Hi (`vote_extends_of_hi_at`), or Lo with the batch walk.
+* `outage_s5_inner_at` (INV): root cover, or the batch walk in both Hi and Lo, with `P` viable at
+  the vote by the witnessed G4 (`viable_at_vote_witnessed_at`: through the named block of the
+  honest crossing row, since under the witnessed timeout the carrier's floor entry need not have a
+  source; no G3′).
   For `q > r` the batch is every slot-`q` vote (each extends `P` by induction on the cut), counted
   at the voter's cut (`vote_extends_of_batch_at`, `faults_lt_voters`). For `q = r` the batch is the
   members of the holders `A₀` in the slot-`r` committee `K_r`: the voters honest at the vote's time
@@ -89,150 +89,7 @@ private theorem vote_viable_at
     · exact Or.inr hBf
   · exact Or.inr h
 
-/-- A block held below a source's entry height is below the entry, in a static run. (As
-`Compose/Sleepy/Frame.lean`'s private `below_entry`.) -/
-private theorem below_entry {H₀ : Set (Fin sp.n)} {tr₀ : GoldilocksTrace sp}
-    (hrun : Consensus.Goldilocks.GoldilocksRun proposer dg H₀ tr₀ ini) (hnc : NoCollRun dg tr₀)
-    {y : Fin sp.n} (hy : y ∈ H₀) {i : Nat} {B Ds E : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hB : B ∈ (tr₀.state y i).fg.tree) (hE : E ∈ (tr₀.state y i).fg.tree)
-    (hD : IsHonestSource tr₀ H₀ Ds E.root) (hDB : Compatible (tr₀.HonestBlocks H₀) Ds B)
-    (hlt : ((tr₀.state y i).fg.σ B.root).h < ((tr₀.state y i).fg.σ E.root).h) :
-    (tr₀.state y i).fg.Anc B E := by
-  have hU := (projFG_localRun hrun hnc).coherent
-  obtain ⟨x, hx, k, -, -, hED, -, -⟩ := honest_source_entry hrun hnc hD ⟨y, hy, i, hE⟩ rfl
-  have hEDU : Anc (tr₀.HonestBlocks H₀) E Ds := hED.mono (fg_tree_subset_honest hx k)
-  have no : ¬ Anc (tr₀.HonestBlocks H₀) E B := fun h => by
-    have := (honest_held_height hrun hnc hy (honest_held_anc hrun hnc hy h hB)).1
-    omega
-  rcases hDB with h | h
-  · exact absurd (hEDU.trans h) no
-  · rcases Anc.total hU h hEDU with h' | h'
-    · exact honest_held_anc hrun hnc hy h' hE
-    · exact absurd h' no
-
 variable (D : OutageLockPremises tr H proposer dg ini)
-
-/-- **G4**: at a Lo vote of slot `q + 1 ≥ r + 1` above `Σ.F`, by a node honest at its cut `i`,
-with receiver service from `b₁`, a protected block `P` that a slot-`q` vote (of a node honest at
-its cast) extends is viable at the vote. The witness head is frozen; below the floor
-(`h_max − 1`, viable above `P` since `Σ.J ⪯ P` under Lo), the `h_max` carrier's floor entry is above
-`P` and the head of a vote extending its source (`rows_supported_at`) is frozen and viable. The
-store of `y` is read on the prefix through `t_i`. -/
-theorem viable_at_vote_of_lo_at {i : Nat} (hinv : OutageLockInv D i) {y : Fin sp.n}
-    (hy : y ∈ H (tr.time i)) (hS : ReceiverServiceAfterAt H (tr.HonestBlocksAt H) D.b₁ y tr.projAC)
-    {ℓ : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
-    (hc : AC.CastAt tr.projAC y i ℓ e) {q : Nat} (hs : e.msg.slot = q + 1) (hrq : D.r ≤ q)
-    (hLo : ¬ HiAt tr H D.P y i)
-    (hFP : Anc (tr.HonestBlocksAt H) (tr.state y i).fg.F D.P)
-    (hw : ∃ x k e', HVoteAt tr H x k e' ∧ e'.msg.slot = q ∧
-      AC.VoteExtends (tr.HonestBlocksAt H) e'.msg D.P) :
-    AC.ViableAtVote ℓ e (q + 1) D.P := by
-  have hrun := D.hrun
-  have hU := D.coherent
-  have hd := hrun.time_nonneg i
-  have hm := hrun.time_mono
-  have ht : ∀ k < i, tr.time k ≤ tr.time i := fun _ hk => hm hk.le
-  have hf := D.two_faults_lt_at hy ⟨_, projAC_callAt.1 hc.1⟩
-  have hfr : ℓ.frame = Node.frame (tr.state y i) := frame_of_projAC_at hrun hy hc.1
-  obtain ⟨hΦ, hΦU⟩ := frameIn_at hrun D.hnc hy hc.1
-  have hFℓ : ℓ.frame.F = (tr.state y i).fg.F := by rw [hfr]; rfl
-  have hg : D.b₁ ≤ sp.ts q + sp.Δ := by
-    have := ts_le_ts (sp := sp) hrq
-    linarith only [this, D.hr.1]
-  -- the head of a vote of a slot `≤ q` above `Σ.F` is frozen at `y`
-  have frozen : ∀ x k e', HVoteAt tr H x k e' → e'.msg.slot ≤ q →
-      ∀ Z, AC.VoteExtends (tr.HonestBlocksAt H) e'.msg Z →
-      Anc (tr.HonestBlocksAt H) (tr.state y i).fg.F Z →
-      ∃ W ∈ AC.voterBlockTree sp e.readPoint ℓ.frame (q + 1),
-        Anc (tr.HonestBlocksAt H) Z W := by
-    intro x k e' hv hs' Z ⟨Hd, hHd, hHdr, hZHd⟩ hFZ
-    have hFHd : Anc (tr.HonestBlocksAt H) ℓ.frame.F Hd := hFℓ ▸ hFZ.trans hZHd
-    exact ⟨Hd, accepted_voter_tree_at hrun D.hnc hy hc hs hHd
-      (honest_head_accepted_after_at hrun D.hnc hS hg hy hc hs hv hs' hHd hHdr hFHd) hFHd, hZHd⟩
-  have hvt : ∀ W ∈ AC.voterBlockTree sp e.readPoint ℓ.frame (q + 1),
-      W ∈ (tr.state y i).fg.tree := by
-    intro W hW
-    have := hW.1
-    rw [hfr] at this
-    exact this.1
-  -- the store of `y` on the prefix through `t_i`
-  have hr := hrun.upTo hd
-  have hnc' := D.hnc.upTo (tr.time i)
-  have hsub := upTo_subset hrun hd
-  have hst := Trace.upTo_state tr y ht
-  have toU : ∀ {A W : AC.Blk sp.n (List (FG.Att sp.n))}, W ∈ (tr.state y i).fg.tree →
-      Anc (tr.HonestBlocksAt H) A W →
-      Anc ((tr.upTo (tr.time i)).HonestBlocks (H (tr.time i))) A W := fun hW h =>
-    RunTrace.anc_upTo_of_right hrun.toLocalRun D.hnc hd ⟨y, hy, i, by rw [hst]; exact hW⟩ h
-  -- (K2): a frozen viable block above `P`
-  have hK2 : ∃ W ∈ AC.voterBlockTree sp e.readPoint ℓ.frame e.msg.slot,
-      Anc (tr.HonestBlocksAt H) D.P W ∧ (tr.state y i).fg.IsViable W := by
-    rw [hs]
-    have hR := reachable_at hrun hd hy ht
-    have hjm : (tr.state y i).fg.hj < (tr.state y i).fg.hmax := by
-      have h := Healing.hj_lt_hmax (hrun.upTo hd) hy i
-      rwa [Trace.upTo_state tr y ht] at h
-    have hJP := J_anc_of_lo_at D hinv le_rfl hd ht hy hLo
-    -- under Lo (`Σ.J ⪯ P`), a held block above `P` is viable once it is at height `h_max − 1`
-    have viab : ∀ {W}, W ∈ (tr.state y i).fg.tree → Anc (tr.HonestBlocksAt H) D.P W →
-        (tr.state y i).fg.hmax - 1 ≤ ((tr.state y i).fg.σ W.root).h →
-        (tr.state y i).fg.IsViable W := by
-      intro W hWt hPW hh
-      by_cases h1 : (tr.state y i).fg.hmax ≤ ((tr.state y i).fg.σ W.root).h
-      · exact Or.inl h1
-      by_cases h2 : (tr.state y i).fg.hj + 1 < (tr.state y i).fg.hmax
-      · exact Or.inr ⟨by omega, Or.inl h2⟩
-      · exact Or.inr ⟨by omega, Or.inr (held_anc_at hrun D.hnc hd hy ht (hJP.trans hPW) hWt)⟩
-    obtain ⟨x, k, e', hv, hs', hext⟩ := hw
-    obtain ⟨Hx, hHx, hPHx⟩ := frozen x k e' hv hs'.le D.P hext hFP
-    have hHxt := hvt Hx hHx
-    by_cases hle : (tr.state y i).fg.hmax - 1 ≤ ((tr.state y i).fg.σ Hx.root).h
-    · exact ⟨Hx, hHx, hPHx, viab hHxt hPHx hle⟩
-    -- below `h_max − 1`: the floor entry of an `h_max` carrier is above `P`
-    obtain ⟨-, -, -, -, -, ⟨X, hX, hXh⟩, -⟩ := Store.cache_invariants _ _ _ _ hR
-    have hHx1 : 1 ≤ ((tr.state y i).fg.σ Hx.root).h := by
-      have h := (honest_held_chain hr hy (i := i) (by rw [hst]; exact hHxt)).1
-      rwa [hst] at h
-    have hPHx' := held_anc_at hrun D.hnc hd hy ht hPHx hHxt
-    have hPt : D.P ∈ (tr.state y i).fg.tree := by
-      by_cases he : D.P = Hx
-      · exact he ▸ hHxt
-      · exact (Anc.mem hPHx' he).1
-    have hPh : ((tr.state y i).fg.σ D.P.root).h ≤ ((tr.state y i).fg.σ Hx.root).h := by
-      have h := (honest_held_height hr hnc' hy (i := i) (by rw [hst]; exact hPHx')).1
-      rwa [hst] at h
-    have hsrc := ((rows_supported_at D hinv hy hc hs).by_ hrun).upTo_held ht
-    obtain ⟨E, hEt, -, hEh, -, Ds, ⟨⟨hDsP, x', k', e'', hv', hs'', hext'⟩, hDsU⟩, hDs⟩ :=
-      frame_crossing_source_before hr hnc' hf hy (i := i) hsrc (by rw [hst]; exact hX)
-        (j := (tr.state y i).fg.hmax - 1) (by omega) (by rw [hst]; omega)
-    have hPU : D.P ∈ (tr.upTo (tr.time i)).HonestBlocks (H (tr.time i)) :=
-      ⟨y, hy, i, by rw [hst]; exact hPt⟩
-    have hEh' := hEh
-    rw [hst] at hEh'
-    have hPE := below_entry hr hnc' hy (by rw [hst]; exact hPt) hEt hDs
-      (compatible_upTo hrun D.hnc hd hDsU hPU hDsP) (by rw [hst]; omega)
-    obtain ⟨z, hz, kz, -, -, hEDs, -, -⟩ := honest_source_entry hr hnc' hDs
-      (fg_tree_subset_honest hy i hEt) rfl
-    have hEDsU : Anc ((tr.upTo (tr.time i)).HonestBlocks (H (tr.time i))) E Ds :=
-      Anc.mono (fg_tree_subset_honest hz kz) hEDs
-    have hPDs : Anc ((tr.upTo (tr.time i)).HonestBlocks (H (tr.time i))) D.P Ds :=
-      (Anc.mono (fg_tree_subset_honest hy i) hPE).trans hEDsU
-    obtain ⟨W, hW, hDsW⟩ := frozen x' k' e'' hv' hs'' Ds hext' (hFP.trans (Anc.mono hsub hPDs))
-    have hWt := hvt W hW
-    have hEW := honest_held_anc hr hnc' hy (hEDsU.trans (toU hWt hDsW))
-      (by rw [hst]; exact hWt)
-    have hWh := (honest_held_height hr hnc' hy hEW).1
-    rw [hst] at hWh
-    have hPW := (Anc.mono hsub hPDs).trans hDsW
-    exact ⟨W, hW, hPW, viab hWt hPW (by omega)⟩
-  rcases vote_viable_at hrun D.hnc hy hc (B := D.P) (hinv.caches_at_cut le_rfl hy)
-      (Or.inl hK2) with h | h
-  · rw [hs] at h
-    exact Or.inl h
-  · right
-    have hFP' : Anc (tr.HonestBlocksAt H) ℓ.frame.F D.P := hFℓ ▸ hFP
-    have hPt := AC.frame_mem_of_between sp hU hΦ hΦU hΦ.rooted.1 h hFP'
-    exact ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hΦU hPt h hΦ.rooted.1
 
 /-- The invariant at the cuts before `i` holds at the cuts before every `k ≤ i`. -/
 theorem OutageLockInv.mono {i k : Nat} (h : OutageLockInv D i) (hk : k ≤ i) :
@@ -248,7 +105,8 @@ theorem OutageLockInv.mono {i k : Nat} (h : OutageLockInv D i) (hk : k ≤ i) :
 
 /-- **INV, the inner cut induction**: from the invariant at the cuts before `i` and receiver
 service from `b₁`, every vote at a cut `≤ i` of a slot after `r`, by a node honest at its cut,
-extends `P`. Root cover, Hi (H1) or Lo (G4 and the batch walk). For `q > r` the slot-`q` votes all
+extends `P`. Root cover, or the batch walk in Hi and Lo alike, with the witnessed G4
+(`viable_at_vote_witnessed_at`). For `q > r` the slot-`q` votes all
 extend `P` by induction and are counted at the voter's cut; for `q = r` the holders `A₀` is counted
 against `(H z)ᶜ ∪ W` at `z ≥ t_k`. -/
 theorem outage_s5_inner_at
@@ -288,10 +146,7 @@ theorem outage_s5_inner_at
     exact ⟨Hd, hΦU hHd, hHdr, hPF.trans (hFℓ ▸ Anc.mono hΦU (hΦ.rooted.2 Hd hHd))⟩
   have hFP : Anc (tr.HonestBlocksAt H) (tr.state y k).fg.F D.P :=
     ((hinvk.caches_at_cut le_rfl hy).1).resolve_right hPF
-  -- Hi
-  by_cases hHi : HiAt tr H D.P y k
-  · exact vote_extends_of_hi_at D hinvk hy hcast hHi hL
-  -- Lo: a carried batch extending `P`
+  -- Hi or Lo: a carried batch extending `P`, viable at the vote by the witnessed G4
   have hcarry : ∀ SX : Set (Fin sp.n), (∀ x ∈ SX, ∀ j e', HVoteAt tr H x j e' →
       e'.msg.slot = q → AC.VoteExtends (tr.HonestBlocksAt H) e'.msg D.P) →
       AC.CarryAt tr.projAC (tr.HonestBlocksAt H) y k e q
@@ -303,7 +158,8 @@ theorem outage_s5_inner_at
     exact ⟨x, j, e', hve, rfl, hvs, Hd, hHd, hHdr, hFℓ ▸ hFP.trans hPHd⟩
   have hviab : (∃ x j e', HVoteAt tr H x j e' ∧ e'.msg.slot = q ∧
       AC.VoteExtends (tr.HonestBlocksAt H) e'.msg D.P) → AC.ViableAtVote ℓ e (q + 1) D.P :=
-    viable_at_vote_of_lo_at D hinvk hy (hS y) hcast hs hrq hHi hFP
+    fun ⟨x, j, e', hve, hvs, hext⟩ => viable_at_vote_witnessed_at D hinvk hy (hS y) hcast hs hrq
+      hFP (Or.inr ⟨x, j, e', hve, hvs.le, hext⟩)
   rcases hrq.lt_or_eq with hrq' | rfl
   · -- `q > r`: every earlier slot-`q` vote extends `P` (induction), counted at the voter's cut
     have hall : ∀ x j e', j < k → HVoteAt tr H x j e' → e'.msg.slot = q →

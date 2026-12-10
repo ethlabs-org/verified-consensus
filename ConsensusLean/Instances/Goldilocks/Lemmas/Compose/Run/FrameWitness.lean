@@ -22,14 +22,14 @@ variable {P : Params} {A : NodeAC P} {proposer : Nat → Fin P.n}
   {sg : A.Msg → Fin P.n} {tr : RunTrace A} {ini}
 
 /-- **S3 over sources `G`, with frozen witnesses in `T`**: a block `B` of the honest blocks,
-compatible with every source of the node's honest rows at heights `≥ h_j` (sources pairwise
+compatible with every source of the node's honest rows of heights `≥ h_j` (sources pairwise
 compatible), is in the viable tree of `T` or at or below `F`, when `T` is a part of the
 node's frame tree closed under ancestors and `B` and every source above `Σ.F` have witnesses in
 `T` above them. -/
 theorem viable_of_frozen_witnesses (hr : Node.LocalRun proposer dg H sg tr ini)
     (hfg : FGLocalRun A.genesisPayload H (tr.HonestBlocks H) tr.projFG)
-    (hf : 2 * Hᶜ.ncard < P.n) {y : Fin P.n} (hy : y ∈ H) {i : Nat} {G : A.Blk → Prop}
-    (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
+    (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < P.n) {y : Fin P.n} (hy : y ∈ H) {i : Nat}
+    {G : A.Blk → Prop} (hsrc : RowsFrom tr H G y i (tr.state y i).fg.hj)
     (hGG : ∀ D D', G D → G D' → Compatible (tr.HonestBlocks H) D D')
     {T : Set A.Blk} (hTt : T ⊆ (Node.frame (tr.state y i)).tree)
     (hTa : ∀ W ∈ T, ∀ X, (Node.frame (tr.state y i)).Anc X W → X ∈ T)
@@ -85,7 +85,7 @@ theorem viable_of_frozen_witnesses (hr : Node.LocalRun proposer dg H sg tr ini)
       by_contra h0
       have hJg := justified_genesis hr (show st.hj = 0 by omega) hy
       exact hcase (Or.inr (hJg ▸ (honest_genesis_anc hr hB).2))
-    obtain ⟨-, -, D, hD, hDs⟩ := justified_honest_source_of hr hfg hf hy hsrc h1
+    obtain ⟨-, -, D, hD, hDs⟩ := justified_honest_source_from hr hfg hf hy hsrc h1
     obtain ⟨x, hx, k, -, -, hJD, -, -⟩ := honest_source_entry hr hfg hDs ⟨y, hy, i, hJt⟩ rfl
     have hJDU : Anc (tr.HonestBlocks H) st.J D := hJD.mono (fg_tree_subset_honest hx k)
     obtain ⟨W', hW', hDW'⟩ := hGW D hD (hFB.trans (hBJ.trans hJDU))
@@ -103,7 +103,7 @@ theorem viable_of_frozen_witnesses (hr : Node.LocalRun proposer dg H sg tr ini)
     · exact Or.inl hm
     refine Or.inr ⟨by omega, hcase.imp id fun hJB => ?_⟩
     exact honest_held_anc hr hfg hy (hJB.trans (hBW''.mono hsU)) hW'
-  rcases floor_or_crossing_of hr hfg hf hy hsrc hGG hGB hBt with hle | ⟨D, E, -, hD, hDs, hE,
+  rcases floor_or_crossing_of hr hfg hnc hf hy hsrc hGG hGB hBΦ with hle | ⟨D, E, -, hD, hDs, hE,
     hBE, hEh, -⟩
   · exact head W hW hΦBW (viab W hWt.1 (Anc.mono hΦs hΦBW)
       (hle.trans (honest_held_height hr hy (Anc.mono hΦs hΦBW)).1))

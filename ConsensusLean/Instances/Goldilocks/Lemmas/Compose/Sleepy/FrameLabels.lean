@@ -33,14 +33,14 @@ at or below `F` or in the full viable tree. -/
 private theorem held_viable_of {ini} (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n) {y : Fin sp.n} (hy : y ∈ H) (i : Nat)
     {G : AC.Blk sp.n (List (FG.Att sp.n)) → Prop}
-    (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
+    (hsrc : RowsFrom tr H G y i (tr.state y i).fg.hj)
     (hGG : ∀ D D', G D → G D' → Compatible (tr.HonestBlocks H) D D')
     {B : AC.Blk sp.n (List (FG.Att sp.n))}
     (hGB : ∀ D, G D → Compatible (tr.HonestBlocks H) D B)
     (hBt : B ∈ (Node.frame (tr.state y i)).tree) :
     (Node.frame (tr.state y i)).Anc B (Node.frame (tr.state y i)).F ∨
       B ∈ (Node.frame (tr.state y i)).viableTree (Node.frame (tr.state y i)).tree := by
-  exact FrameGeometry.held_viable_of hrun.toLocalRun (projFG_localRun hrun hnc)
+  exact FrameGeometry.held_viable_of hrun.toLocalRun (projFG_localRun hrun hnc) hnc
     hf hy hsrc.toFrameGeometry hGG hGB hBt
 
 /-- Full-read viability of a held origin, with `f < n/2` and the origins whose event precedes the
@@ -65,7 +65,7 @@ private theorem held_origin_viable_of {ini} (hrun : GoldilocksRun proposer dg H 
     exact ⟨D, ⟨C, ⟨l, originBefore_iff.2 ⟨z, hz, k', by omega, CV, h⟩⟩, hDC⟩, hDs⟩
   obtain ⟨hGG, hGB⟩ := below_tips_compatible hU (Q := fun C => ∃ l, OriginBefore tr H C l i)
     (fun C C' ⟨l, hC⟩ ⟨l', hC'⟩ => hP C l C' l' hC hC') (fun C ⟨l, hC⟩ => hBc C l hC)
-  exact held_viable_of hrun hnc hf hy i (hsrc.above _) hGG hGB hBt
+  exact held_viable_of hrun hnc hf hy i (hsrc.from _) hGG hGB hBt
 
 /-- Full-read viability uses the finite frontier and fault bound, with no service premise. -/
 theorem held_origin_viable_before {b : Time} {ini} (hrun : GoldilocksRun proposer dg H tr ini)

@@ -18,13 +18,13 @@ variable {P : Params} {A : NodeAC P} {tr : RunTrace A}
 /-- A held block compatible with every source stays a viable-ancestor candidate. -/
 theorem held_candidate_of_rows {ini} (hr : Node.LocalRun proposer dg H sg tr ini)
     (hfg : FGLocalRun A.genesisPayload H (tr.HonestBlocks H) tr.projFG)
-    (hf : 2 * Hᶜ.ncard < P.n) {y : Fin P.n} (hy : y ∈ H) (i : Nat)
+    (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < P.n) {y : Fin P.n} (hy : y ∈ H) (i : Nat)
     {G : A.Blk → Prop} (hsrc : HonestRowsSourced tr H G y i) {B : A.Blk}
     (hGB : ∀ D, G D → Compatible (tr.HonestBlocks H) D B)
     (hBt : B ∈ (Node.frame (tr.state y i)).tree) :
     (Node.frame (tr.state y i)).Anc B (Node.frame (tr.state y i)).F ∨
       B ∈ (Node.frame (tr.state y i)).viableTree (Node.frame (tr.state y i)).tree :=
-  held_viable_of_rows hr hfg hf hy (hsrc.above _) hGB hBt
+  held_viable_of_rows hr hfg hnc hf hy (hsrc.from _) hGB hBt
 
 end Consensus.Goldilocks.Compose.FrameGeometry
 

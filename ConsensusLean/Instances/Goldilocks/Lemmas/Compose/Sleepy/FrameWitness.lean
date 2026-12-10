@@ -51,7 +51,7 @@ theorem vote_frame_of_witnesses {ini} (hrun : GoldilocksRun proposer dg H tr ini
     {e : AC.Em sp (List (FG.Att sp.n))} (hc : AC.CastAt tr.projAC y i ℓ e)
     (hs : e.msg.slot = s + 1)
     {G : AC.Blk sp.n (List (FG.Att sp.n)) → Prop}
-    (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
+    (hsrc : RowsFrom tr H G y i (tr.state y i).fg.hj)
     (hGG : ∀ D D', G D → G D' → Compatible (tr.HonestBlocks H) D D')
     (hGW : ∀ D, G D → Anc (tr.HonestBlocks H) ℓ.frame.F D →
       ∃ W ∈ AC.voterBlockTree sp e.readPoint ℓ.frame (s + 1), Anc (tr.HonestBlocks H) D W)
@@ -65,12 +65,8 @@ theorem vote_frame_of_witnesses {ini} (hrun : GoldilocksRun proposer dg H tr ini
   have hTa := AC.voterBlockTree_ancU (goldilocks_ac_projection_from hrun hnc).localRun.toU
     hrun.vstart hy hc
   rw [hs] at hTa
-  have hsrc' : FrameGeometry.RowsAbove tr H G y i (tr.state y i).fg.hj :=
-    FrameGeometry.rowsAbove_iff.2 fun X hX a ha hav hE hh =>
-      (rowsAbove_iff.1 hsrc X hX a ha hav hE hh).imp fun _ ⟨hD, hDs⟩ =>
-        ⟨hD, FrameGeometry.isHonestSource_iff.2 (isHonestSource_iff.1 hDs)⟩
-  have h := FrameGeometry.viable_of_frozen_witnesses hrun.toLocalRun (projFG_localRun hrun hnc) hf
-    hy hsrc' hGG (T := AC.voterBlockTree sp e.readPoint ℓ.frame (s + 1))
+  have h := FrameGeometry.viable_of_frozen_witnesses hrun.toLocalRun (projFG_localRun hrun hnc) hnc
+    hf hy hsrc.toFrameGeometry hGG (T := AC.voterBlockTree sp e.readPoint ℓ.frame (s + 1))
     (by rw [← hfr]; exact fun X hX => hX.1) (by rw [← hfr]; exact hTa) (by rw [← hfr]; exact hGW)
     hB hGB (by rw [← hfr]; exact hw)
   rwa [← hfr] at h

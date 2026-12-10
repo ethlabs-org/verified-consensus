@@ -7,6 +7,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.StoreCache
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Frame
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameSources
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -92,7 +93,7 @@ theorem seeded_reader_old
   have hzt : Healing.cutZ sp.toParams g ≤ t := by
     have := ts_le_ts (sp := sp) (show r ≤ r + sp.k by omega)
     linarith [Healing.cutZ_le sp g, hS.seed.timing.2.2]
-  have hsrc := rowsAbove_of hrun hnc hS.seed.toHandoverCore ht0 hzt hi hy hf
+  have hsrc := rowsFrom_of hrun hnc hS.seed.toHandoverCore ht0 hzt hi hy hf
     (Q := fun C _ => ∃ O, SeededOld tr H g r b s O ∧ Anc (tr.HonestBlocksAt H) C O)
     fun m hm X hX a ha hav k hkm hsg c hck C l O OV hC z hz hO => by
       have hct' : tr.time c ≤ t := (hrun.time_mono (show c ≤ m by omega)).trans (hi m hm)
@@ -127,9 +128,9 @@ theorem seeded_reader_old
     have hFJ' := Healing.Growing.honest_anc_of_store_anc_at ht0 hi hy hFJ
     have hJ : ∃ O, SeededOld tr H g r b s O ∧
         Anc (tr.HonestBlocksAt H) (tr.state y i).fg.J O := by
-      have hsrc' := rowsAbove_height_mono hsrc
+      have hsrc' := hsrc.mono
         (show Healing.Growing.HZ tr H g + 1 ≤ ((tr.upTo t).state y i).fg.hj by rw [hst]; omega)
-      obtain ⟨-, -, D, hD, hDs⟩ := Compose.justified_honest_source_of hrun' hnc' hf hy hsrc'
+      obtain ⟨-, -, D, hD, hDs⟩ := Compose.justified_honest_source_from hrun' hnc' hf hy hsrc'
         (by rw [hst]; omega)
       rw [hst] at hDs
       have hJP : (tr.state y i).fg.J ∈ (tr.upTo t).HonestBlocks (H t) :=
@@ -162,9 +163,9 @@ theorem seeded_reader_old
         have := Healing.h_le_of_store_anc hreach (held_anc_at hrun hnc ht0 hy hi hSB hB)
         omega
       · right
-        have hsrc' := rowsAbove_height_mono hsrc
+        have hsrc' := hsrc.mono
           (show Healing.Growing.HZ tr H g + 1 ≤ ((tr.upTo t).state y i).fg.hj by rw [hst]; omega)
-        obtain ⟨_, _, D, hD, hDs⟩ := Compose.justified_honest_source_of hrun' hnc' hf hy hsrc'
+        obtain ⟨_, _, D, hD, hDs⟩ := Compose.justified_honest_source_from hrun' hnc' hf hy hsrc'
           (by rw [hst]; omega)
         have hJm := (Goldilocks.Store.cache_invariants _ _ _ _ hreach).2.1
         obtain ⟨x', hx', k', _, _, hJD, _, _⟩ := Compose.honest_source_entry hrun' hnc' hDs
@@ -190,16 +191,15 @@ theorem seeded_reader_old
       · have := Healing.Store.hj_lt_hmax_of_reachable hreach
         omega
     obtain ⟨-, -, -, -, -, ⟨X, hX, hXh⟩, -⟩ := Goldilocks.Store.cache_invariants _ _ _ _ hreach
-    obtain ⟨E, hE, -, hEh, -, D, hD, hDs⟩ := Compose.frame_crossing_source_of hrun' hnc' hf hy
-      hsrc (W := X) (j := (tr.state y i).fg.hmax - 1) (by rw [hst]; exact hX) hhigh
-      (by omega) (by rw [hst, hXh]; omega)
-    obtain ⟨x', hx', k', -, -, hED, -, -⟩ :=
-      Compose.honest_source_entry hrun' hnc' hDs ⟨y, hy, i, hE⟩ rfl
-    have hEB : Anc ((tr.upTo t).HonestBlocks (H t)) E B :=
-      (hED.mono (Compose.fg_tree_subset_honest hx' k')).trans (hGB D hD)
-    have hle := Healing.h_le_of_store_anc hreach
-      (held_anc_at hrun hnc ht0 hy hi (hEB.mono hsub) hB)
-    rw [hst] at hEh
+    -- the named block of the honest crossing row at `h_max − 1` is below a source below `B`
+    obtain ⟨-, -, -, -, -, N, -, hNh, -, -, -, D, hD, -, hND⟩ := Compose.frame_named_source_of
+      hrun' hnc' hf hy hsrc (W := X) (j := (tr.state y i).fg.hmax - 1) (by rw [hst]; exact hX)
+      hhigh (by omega) (by rw [hst, hXh]; omega)
+    have hNB : Anc ((tr.upTo t).HonestBlocks (H t)) N B := hND.trans (hGB D hD)
+    have hNBs := held_anc_at hrun hnc ht0 hy hi (hNB.mono hsub) hB
+    have hle := Healing.h_le_of_store_anc hreach hNBs
+    have hNt : N ∈ (tr.state y i).fg.tree := Compose.anc_mem hNBs hB
+    rw [hst, hreach.keptσ_eq hNt] at hNh
     omega
 
 end Consensus.Goldilocks.Compose.Growing

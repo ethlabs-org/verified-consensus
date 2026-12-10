@@ -151,7 +151,9 @@ theorem vote_viable_of {ini} (hrun : GoldilocksRun proposer dg H tr ini) (hnc : 
     rcases floor_or_crossing_scoped hrun hnc hf hy
       (fun X hX a ha hav _ => honestRowsSourced_iff.1 hsrc X hX a ha hav)
       (fun D D' hD hD' => Anc.total hU (hGB D hD) (hGB D' hD'))
-      (fun D hD => Or.inl (hGB D hD)) hB with hle | ⟨D, E, -, hD, hDs, hE, -, hEh, -⟩
+      (fun D hD => Or.inl (hGB D hD)) hB
+      ((Store.cache_invariants _ _ _ _ (fg_reachable hrun.toLocalRun hy j)).2.2.1.trans hJB) with
+      hle | ⟨D, E, -, hD, hDs, hE, -, hEh, -⟩
     · exact hle
     obtain ⟨x, hx, k, -, -, hED, -, -⟩ := honest_source_entry hrun hnc hDs ⟨y, hy, j, hE⟩ rfl
     have hEB :=

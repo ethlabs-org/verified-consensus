@@ -170,6 +170,36 @@ theorem HonestRowsSourced.above {G : AC.Blk sp.n (List (FG.Att sp.n)) → Prop}
     RowsAbove tr H G y i h₀ :=
   fun X hX a ha hav _ _ => h X hX a ha hav
 
+/-- Every honest attestation on a block of `y`'s tree before cut `i` at a height at least `h₀` has a
+source satisfying `G`. The frame geometry keys sources on the row's height: under the witnessed
+timeout an honest crossing row may name a block the reader keeps but does not hold. -/
+def RowsFrom (tr : GoldilocksTrace sp) (H : Set (Fin sp.n))
+    (G : AC.Blk sp.n (List (FG.Att sp.n)) → Prop) (y : Fin sp.n) (i h₀ : Nat) : Prop :=
+  ∀ X ∈ (tr.state y i).fg.tree, ∀ a ∈ X.fgPayload, a.val ∈ H → h₀ ≤ a.h →
+    ∃ D, G D ∧ IsHonestSource tr H D a.T
+
+theorem rowsFrom_iff {G : AC.Blk sp.n (List (FG.Att sp.n)) → Prop} {y : Fin sp.n}
+    {i h₀ : Nat} : RowsFrom tr H G y i h₀ ↔
+      ∀ X ∈ (tr.state y i).fg.tree, ∀ a ∈ X.fgPayload, a.val ∈ H → h₀ ≤ a.h →
+        ∃ D, G D ∧ IsHonestSource tr H D a.T :=
+  Iff.rfl
+
+theorem RowsFrom.toFrameGeometry {G : AC.Blk sp.n (List (FG.Att sp.n)) → Prop}
+    {y : Fin sp.n} {i h₀ : Nat} (h : RowsFrom tr H G y i h₀) :
+    FrameGeometry.RowsFrom tr H G y i h₀ := by
+  simpa only [rowsFrom_iff, FrameGeometry.rowsFrom_iff,
+    isHonestSource_iff, FrameGeometry.isHonestSource_iff] using h
+
+theorem HonestRowsSourced.from {G : AC.Blk sp.n (List (FG.Att sp.n)) → Prop}
+    {y : Fin sp.n} {i : Nat} (h : HonestRowsSourced tr H G y i) (h₀ : Nat) :
+    RowsFrom tr H G y i h₀ :=
+  fun X hX a ha hav _ => h X hX a ha hav
+
+theorem RowsFrom.mono {G : AC.Blk sp.n (List (FG.Att sp.n)) → Prop}
+    {y : Fin sp.n} {i h₀ h₁ : Nat} (h : RowsFrom tr H G y i h₀) (hle : h₀ ≤ h₁) :
+    RowsFrom tr H G y i h₁ :=
+  fun X hX a ha hav hh => h X hX a ha hav (hle.trans hh)
+
 /-- The entry an honest source names is its ancestor, an entry block of the source's height. -/
 theorem honest_source_entry {ini} (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr)

@@ -48,6 +48,20 @@ theorem ofKept_hj (st : Store P ACP) : (ofKept st).hj = st.hj := by rfl
 
 theorem ofKept_hmax (st : Store P ACP) : (ofKept st).hmax = st.hmax := by rfl
 
+/-- On a reachable store, `ofKept` has the Spec's frame: `keptσ` and `Σ.σ` agree on held blocks. -/
+theorem ofKept_toFrame {acp₀ : ACP} {st : Store P ACP} (h : st.Reachable acp₀) :
+    (ofKept st).toFrame = st.toFrame := by
+  have hσ : ∀ B ∈ st.tree, st.keptσ B.root = st.σ B.root := fun B hB => h.keptσ_eq hB
+  have hv : ∀ B ∈ st.tree, (ofKept st).IsViable B ↔ st.IsViable B := fun B hB => by
+    unfold Store.IsViable
+    change st.hmax ≤ (st.keptσ B.root).h ∨ ((st.keptσ B.root).h + 1 = st.hmax ∧
+      (st.hj + 1 < st.hmax ∨ st.Anc st.J B)) ↔ _
+    rw [hσ B hB]
+  unfold Store.toFrame
+  congr 1
+  ext B
+  exact ⟨fun ⟨h1, h2, h3⟩ => ⟨h1, h2, (hv B h1).1 h3⟩, fun ⟨h1, h2, h3⟩ => ⟨h1, h2, (hv B h1).2 h3⟩⟩
+
 /-- The model's gate names the roots the Spec's gate names. -/
 private theorem gated_mem {n : Nat} {σ : FG.ChainState n} {B : FG.FGBlock n} {w : Nat}
     (h : w ∈ FG.gated σ B) : w ∈ Store.gated σ B := by

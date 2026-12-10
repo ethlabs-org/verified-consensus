@@ -4,6 +4,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
+import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Witnessed.EmbedKept
 
 public section
 
@@ -51,6 +52,27 @@ theorem HonestRowsSourced.above {G : A.Blk → Prop} {y : Fin P.n} {i : Nat}
   rw [honestRowsSourced_iff] at h
   exact rowsAbove_iff.2 fun X hX a ha hav _ _ => h X hX a ha hav
 
+/-- Only rows at heights at or above the specified one need sources. Under the witnessed rule an
+honest row that counts for a crossing at height `j` may be a timeout naming a block the reader keeps
+in `K` but does not hold, so the frame geometry keys its sources on the row's height `a.h`, not on
+a held entry it names (`RowsAbove`). -/
+def RowsFrom (tr : RunTrace A) (H : Set (Fin P.n)) (G : A.Blk → Prop)
+    (y : Fin P.n) (i h₀ : Nat) : Prop :=
+  ∀ X ∈ (tr.state y i).fg.tree, ∀ a ∈ X.fgPayload, a.val ∈ H → h₀ ≤ a.h →
+    ∃ D, G D ∧ IsHonestSource tr H D a.T
+
+theorem rowsFrom_iff {G : A.Blk → Prop} {y : Fin P.n} {i h₀ : Nat} :
+    RowsFrom tr H G y i h₀ ↔ ∀ X ∈ (tr.state y i).fg.tree, ∀ a ∈ X.fgPayload, a.val ∈ H →
+      h₀ ≤ a.h → ∃ D, G D ∧ IsHonestSource tr H D a.T := by rfl
+
+theorem HonestRowsSourced.from {G : A.Blk → Prop} {y : Fin P.n} {i : Nat}
+    (h : HonestRowsSourced tr H G y i) (h₀ : Nat) : RowsFrom tr H G y i h₀ :=
+  fun X hX a ha hav _ => honestRowsSourced_iff.1 h X hX a ha hav
+
+theorem RowsFrom.mono {G : A.Blk → Prop} {y : Fin P.n} {i h₀ h₁ : Nat}
+    (h : RowsFrom tr H G y i h₀) (hle : h₀ ≤ h₁) : RowsFrom tr H G y i h₁ :=
+  fun X hX a ha hav hh => h X hX a ha hav (hle.trans hh)
+
 /-- A source's named entry lies on its held chain. -/
 theorem honest_source_entry {ini} (hr : Node.LocalRun proposer dg H sg tr ini)
     (hf : FGLocalRun A.genesisPayload H (tr.HonestBlocks H) tr.projFG)
@@ -69,83 +91,6 @@ theorem honest_source_entry {ini} (hr : Node.LocalRun proposer dg H sg tr ini)
 section Store
 
 variable {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
-
-private theorem prog_rows (hR : st.Reachable acp₀)
-    {W : NodeBlock P ACP} (hW : W ∈ st.tree) :
-    ∀ v ∈ (st.σ W.root).prog, ∃ X ∈ st.tree,
-      st.Anc X W ∧ ∃ a ∈ X.fgPayload, a.val = v ∧ a.h = (st.σ W.root).h ∧
-        (a.timeout = true ∨ a.T = (st.σ W.root).Th) := by
-  have hg := (Store.accepted_tree P ACP acp₀ _ hR).2.2.2 W hW
-  clear hW
-  induction hg with
-  | refl =>
-    rw [show (P.genesisBlock acp₀).root = P.genesisRoot from rfl,
-      hR.σ_genesis]
-    intro v hv
-    exact absurd hv (Finset.notMem_empty v)
-  | @tail W' W _ hpar ih =>
-    obtain ⟨h1, h2, hp⟩ := hpar
-    obtain ⟨c, -, -, -, hc⟩ := Store.chain_state_of_chain P ACP acp₀ _ hR W' h1
-    obtain ⟨-, -, -, ht⟩ := hR.step_σ h2 hp
-    obtain ⟨-, p, hpv, hcase⟩ := Store.step_prog ht
-      (FG.chain_invariants P.fg _ _ hc).2.2.2.2.2.2.2.2.2
-    rcases hcase with ⟨hhe, hT, hpe⟩ | ⟨-, he⟩
-    · intro v hv
-      rw [hpe] at hv
-      rw [hhe, hT]
-      rcases hpv v hv with hv | ⟨a, ha, hav, haT⟩
-      · obtain ⟨X, hX, hXW, a, ha, hav, haT⟩ := ih v hv
-        exact ⟨X, hX, hXW.tail ⟨h1, h2, hp⟩, a, ha, hav, haT⟩
-      · exact ⟨W, h2, .refl, a, ha, hav, haT⟩
-    · intro v hv
-      rw [he] at hv
-      exact absurd hv (Finset.notMem_empty v)
-
-private theorem crossing_quorum (hR : st.Reachable acp₀)
-    {W : NodeBlock P ACP} (hW : W ∈ st.tree) :
-    ∀ j, 1 ≤ j → j < (st.σ W.root).h →
-      ∃ E ∈ st.tree, st.Anc E W ∧ (st.σ E.root).h = j ∧ (st.σ E.root).Th = E.root ∧
-        ∃ Q : Finset (Fin P.n), P.fg.q ≤ Q.card ∧ ∀ v ∈ Q, ∃ X ∈ st.tree,
-          st.Anc X W ∧ ∃ a ∈ X.fgPayload, a.val = v ∧ a.h = j ∧
-            (a.timeout = true ∨ a.T = E.root) := by
-  have hg := (Store.accepted_tree P ACP acp₀ _ hR).2.2.2 W hW
-  clear hW
-  induction hg with
-  | refl =>
-    intro j h1 h2
-    rw [show (P.genesisBlock acp₀).root = P.genesisRoot from rfl,
-      hR.σ_genesis] at h2
-    simp [FG.ChainState.init] at h2
-    omega
-  | @tail W' W _ hpar ih =>
-    obtain ⟨h1, h2, hp⟩ := hpar
-    obtain ⟨-, -, -, hst⟩ := hR.step_σ h2 hp
-    obtain ⟨c, -, -, -, hc⟩ := Store.chain_state_of_chain P ACP acp₀ _ hR W' h1
-    obtain ⟨hstep, -⟩ := FG.height_step P.fg _ _ _ _ hc hst
-    have lift : ∀ X, st.Anc X W' → st.Anc X W :=
-      fun X hX => hX.tail ⟨h1, h2, hp⟩
-    intro j hj1 hj2
-    by_cases hlt : j < (st.σ W'.root).h
-    · obtain ⟨E, hE, hEW, hEh, hET, Q, hQ, hv⟩ := ih j hj1 hlt
-      exact ⟨E, hE, lift E hEW, hEh, hET, Q, hQ, fun v hv' =>
-        let ⟨X, hX, hXW, a, ha, h⟩ := hv v hv'; ⟨X, hX, lift X hXW, a, ha, h⟩⟩
-    · have hjeq : j = (st.σ W'.root).h := by rcases hstep with h | h <;> omega
-      have hh : (st.σ W.root).h = (st.σ W'.root).h + 1 := by
-        rcases hstep with h | h <;> omega
-      obtain ⟨-, p, hpv, hcase⟩ := Store.step_prog hst
-        (FG.chain_invariants P.fg _ _ hc).2.2.2.2.2.2.2.2.2
-      have hq : P.fg.q ≤ p.card := by
-        rcases hcase with ⟨he, -⟩ | ⟨hq, -⟩
-        · omega
-        · exact hq
-      obtain ⟨⟨E, hE, hEr, hEW', hEh, hET⟩, -⟩ :=
-        Store.entry_state_of_source P ACP acp₀ _ hR W' h1
-      refine ⟨E, hE, lift E hEW', hEh.trans hjeq.symm, hET.trans hEr.symm, p, hq, fun v hv => ?_⟩
-      have hEr' : (st.σ W'.root).Th = E.root := hEr.symm
-      rcases hpv v hv with hv | ⟨a, ha, hav, hah, haT⟩
-      · obtain ⟨X, hX, hXW, a, ha, hav, hah, haT⟩ := prog_rows hR h1 v hv
-        exact ⟨X, hX, lift X hXW, a, ha, hav, hah.trans hjeq.symm, hEr' ▸ haT⟩
-      · exact ⟨W, h2, .refl, a, ha, hav, hah.trans hjeq.symm, hEr' ▸ haT⟩
 
 /-- An accepted block retains the justification or justifies its parent's entry. -/
 theorem step_J {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n} {B : FG.FGBlock gp.n}
@@ -188,7 +133,8 @@ private theorem J_entry (hr : FGLocalRun acp₀ H₀ U ftr) {y : Fin P.n} (hy : 
 
 end Store
 
-private theorem honest_mem (hf : 2 * Hᶜ.ncard < P.n) {Q : Finset (Fin P.n)}
+/-- A quorum has an honest member. -/
+theorem honest_mem (hf : 2 * Hᶜ.ncard < P.n) {Q : Finset (Fin P.n)}
     (hQ : P.fg.q ≤ Q.card) : ∃ v ∈ Q, v ∈ H := by
   by_contra hno
   have hsub : (↑Q : Set (Fin P.n)) ⊆ Hᶜ := fun v hv hvH => hno ⟨v, hv, hvH⟩
@@ -197,28 +143,41 @@ private theorem honest_mem (hf : 2 * Hᶜ.ncard < P.n) {Q : Finset (Fin P.n)}
   have hq : P.fg.q = (2 * P.n + 2) / 3 := rfl
   omega
 
-/-- A crossing quorum supplies an honest row at the crossing's entry. -/
-theorem frame_crossing_source_of {ini} (hr : Node.LocalRun proposer dg H sg tr ini)
+/-- **The justification quorum has an honest target vote.** At `h_j ≥ 1`, `Σ.J` is an entry
+block of height `h_j`, and an honest validator's target vote for it, at height `h_j`, lies on a
+block of the tree (`KStore.kept_justification_quorum` on the store read with `K`). -/
+theorem justified_honest_row {ini} (hr : Node.LocalRun proposer dg H sg tr ini)
+    (hf : FGLocalRun A.genesisPayload H (tr.HonestBlocks H) tr.projFG)
     (hbound : 2 * Hᶜ.ncard < P.n) {y : Fin P.n} (hy : y ∈ H) {i : Nat}
-    {G : A.Blk → Prop} {h₀ : Nat} (hsrc : RowsAbove tr H G y i h₀)
-    {W : A.Blk} (hW : W ∈ (tr.state y i).fg.tree) {j : Nat}
-    (hj0 : h₀ ≤ j) (hj1 : 1 ≤ j) (hj2 : j < ((tr.state y i).fg.σ W.root).h) :
-    ∃ E ∈ (tr.state y i).fg.tree, (tr.state y i).fg.Anc E W ∧
-      ((tr.state y i).fg.σ E.root).h = j ∧ ((tr.state y i).fg.σ E.root).Th = E.root ∧
-      ∃ D, G D ∧ IsHonestSource tr H D E.root := by
-  obtain ⟨E, hE, hEW, hEh, hET, Q, hQ, hv⟩ :=
-    crossing_quorum (fg_reachable hr hy i) hW j hj1 hj2
+    (hj : 1 ≤ (tr.state y i).fg.hj) :
+    ((tr.state y i).fg.σ (tr.state y i).fg.J.root).h = (tr.state y i).fg.hj ∧
+      ((tr.state y i).fg.σ (tr.state y i).fg.J.root).Th = (tr.state y i).fg.J.root ∧
+      ∃ Y ∈ (tr.state y i).fg.tree, ∃ a ∈ Y.fgPayload, a.val ∈ H ∧
+        a.h = (tr.state y i).fg.hj ∧ a.T = (tr.state y i).fg.J.root := by
+  have hR := fg_reachable hr hy i
+  have hW := KStore.wReachable_ofKept hR
+  obtain ⟨-, hJ, -, ⟨Z, hZ, hZJ, hZj⟩, -⟩ := Store.cache_invariants _ _ _ _ hR
+  have hcoh := (Store.accepted_tree _ _ _ _ hR).2.1
+  have hZ' := hZ
+  rw [← store_eq hr hy i] at hZ'
+  obtain ⟨E, hE, hEr, -, hEh, hET⟩ := J_entry hf hy hZ' (by rw [store_eq hr hy i]; omega)
+  rw [store_eq hr hy i] at hE hEr hEh hET
+  have hEJ : E = (tr.state y i).fg.J := hcoh.1 hE hJ (hEr.trans hZJ)
+  subst hEJ
+  have hσZ : (tr.state y i).fg.keptσ Z.root = (tr.state y i).fg.σ Z.root := hR.keptσ_eq hZ
+  have hZK : Z ∈ (KStore.ofKept (tr.state y i).fg).keptSet := by
+    rw [KStore.ofKept_keptSet]; exact hR.tree_subset_kept hZ
+  obtain ⟨Q, hQ, hv⟩ := KStore.kept_justification_quorum hW hZK
+    (by rw [KStore.ofKept_σ, hσZ, hZj]; exact hj)
   obtain ⟨v, hvQ, hvH⟩ := honest_mem hbound hQ
-  obtain ⟨X, hX, -, a, ha, rfl, -, haT | haT⟩ := hv v hvQ
-  · -- STAGE-B (witnessed timeout): the honest member of the crossing quorum may be a timeout
-    -- naming another block, so its row sources that block, not the entry `E`. Open: the frame
-    -- geometry under the witnessed rule.
-    sorry
-  obtain ⟨D, hD, hDs⟩ :=
-    rowsAbove_iff.1 hsrc X hX a ha hvH ⟨E, hE, haT.symm⟩ (by rw [haT, hEh]; exact hj0)
-  exact ⟨E, hE, hEW, hEh, hET, D, hD, haT ▸ hDs⟩
+  obtain ⟨Y, -, hYZ, a, ha, rfl, hah, haT, -⟩ := hv v hvQ
+  rw [KStore.ofKept_σ, hσZ] at hah haT
+  obtain ⟨hYt, -⟩ := KStore.anc_tree_of_anc_kept hW hYZ (by rw [KStore.ofKept_tree]; exact hZ)
+  rw [KStore.ofKept_tree] at hYt
+  exact ⟨hEh.trans hZj, hET, Y, hYt, a, ha, hvH, hah.trans hZj, haT.trans hZJ⟩
 
-/-- The justification entry has an honest source whenever its height is positive. -/
+/-- The justification entry has an honest source whenever its height is positive: an honest
+target vote of the justification quorum names `Σ.J` at height `h_j`. -/
 theorem justified_honest_source_of {ini} (hr : Node.LocalRun proposer dg H sg tr ini)
     (hf : FGLocalRun A.genesisPayload H (tr.HonestBlocks H) tr.projFG)
     (hbound : 2 * Hᶜ.ncard < P.n) {y : Fin P.n} (hy : y ∈ H) {i : Nat}
@@ -227,20 +186,24 @@ theorem justified_honest_source_of {ini} (hr : Node.LocalRun proposer dg H sg tr
     ((tr.state y i).fg.σ (tr.state y i).fg.J.root).h = (tr.state y i).fg.hj ∧
       ((tr.state y i).fg.σ (tr.state y i).fg.J.root).Th = (tr.state y i).fg.J.root ∧
       ∃ D, G D ∧ IsHonestSource tr H D (tr.state y i).fg.J.root := by
-  have hR := fg_reachable hr hy i
-  obtain ⟨-, hJ, -, ⟨Z, hZ, hZJ, hZj⟩, -⟩ := Store.cache_invariants _ _ _ _ hR
-  have hcoh := (Store.accepted_tree _ _ _ _ hR).2.1
-  have hZ' := hZ
-  rw [← store_eq hr hy i] at hZ'
-  obtain ⟨E, hE, hEr, hEZ, hEh, hET⟩ := J_entry hf hy hZ' (by rw [store_eq hr hy i]; omega)
-  rw [store_eq hr hy i] at hE hEr hEZ hEh hET
-  have hEJ : E = (tr.state y i).fg.J := hcoh.1 hE hJ (hEr.trans hZJ)
-  obtain ⟨E', -, hE'Z, hE'h, hE'T, D, hD, hDs⟩ :=
-    frame_crossing_source_of hr hbound hy hsrc hZ (j := ((tr.state y i).fg.σ Z.root).hj)
-      hZj.ge (by omega) (honest_held_chain hr hy hZ).2.1
-  have hEE' : E = E' := held_entry_unique hr hf hy hZ hEZ hE'Z (hEh.trans hE'h.symm) hET hE'T
-  rw [← hEJ]
-  exact ⟨hEh.trans hZj, hET, D, hD, hEE' ▸ hDs⟩
+  obtain ⟨hJh, hJT, Y, hY, a, ha, hav, -, haT⟩ := justified_honest_row hr hf hbound hy hj
+  have hJ := (Store.cache_invariants _ _ _ _ (fg_reachable hr hy i)).2.1
+  obtain ⟨D, hD, hDs⟩ :=
+    rowsAbove_iff.1 hsrc Y hY a ha hav ⟨_, hJ, haT.symm⟩ (by rw [haT, hJh])
+  exact ⟨hJh, hJT, D, hD, haT ▸ hDs⟩
+
+/-- `justified_honest_source_of` with the sources keyed on the row's height. -/
+theorem justified_honest_source_from {ini} (hr : Node.LocalRun proposer dg H sg tr ini)
+    (hf : FGLocalRun A.genesisPayload H (tr.HonestBlocks H) tr.projFG)
+    (hbound : 2 * Hᶜ.ncard < P.n) {y : Fin P.n} (hy : y ∈ H) {i : Nat}
+    {G : A.Blk → Prop} (hsrc : RowsFrom tr H G y i (tr.state y i).fg.hj)
+    (hj : 1 ≤ (tr.state y i).fg.hj) :
+    ((tr.state y i).fg.σ (tr.state y i).fg.J.root).h = (tr.state y i).fg.hj ∧
+      ((tr.state y i).fg.σ (tr.state y i).fg.J.root).Th = (tr.state y i).fg.J.root ∧
+      ∃ D, G D ∧ IsHonestSource tr H D (tr.state y i).fg.J.root := by
+  obtain ⟨hJh, hJT, Y, hY, a, ha, hav, hah, haT⟩ := justified_honest_row hr hf hbound hy hj
+  obtain ⟨D, hD, hDs⟩ := rowsFrom_iff.1 hsrc Y hY a ha hav hah.ge
+  exact ⟨hJh, hJT, D, hD, haT ▸ hDs⟩
 
 theorem justified_honest_source_before {ini} (hr : Node.LocalRun proposer dg H sg tr ini)
     (hf : FGLocalRun A.genesisPayload H (tr.HonestBlocks H) tr.projFG)
@@ -250,16 +213,6 @@ theorem justified_honest_source_before {ini} (hr : Node.LocalRun proposer dg H s
       ((tr.state y i).fg.σ (tr.state y i).fg.J.root).Th = (tr.state y i).fg.J.root ∧
       ∃ D, G D ∧ IsHonestSource tr H D (tr.state y i).fg.J.root :=
   justified_honest_source_of hr hf hbound hy (hsrc.above _) hj
-
-theorem frame_crossing_source_before {ini} (hr : Node.LocalRun proposer dg H sg tr ini)
-    (hbound : 2 * Hᶜ.ncard < P.n) {y : Fin P.n} (hy : y ∈ H) {i : Nat}
-    {G : A.Blk → Prop} (hsrc : HonestRowsSourced tr H G y i)
-    {W : A.Blk} (hW : W ∈ (tr.state y i).fg.tree) {j : Nat}
-    (hj1 : 1 ≤ j) (hj2 : j < ((tr.state y i).fg.σ W.root).h) :
-    ∃ E ∈ (tr.state y i).fg.tree, (tr.state y i).fg.Anc E W ∧
-      ((tr.state y i).fg.σ E.root).h = j ∧ ((tr.state y i).fg.σ E.root).Th = E.root ∧
-      ∃ D, G D ∧ IsHonestSource tr H D E.root :=
-  frame_crossing_source_of hr hbound hy (hsrc.above 0) hW (Nat.zero_le _) hj1 hj2
 
 end Consensus.Goldilocks.Compose.FrameGeometry
 
