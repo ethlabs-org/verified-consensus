@@ -14,9 +14,10 @@ time-indexed honest set `H` (antitone), over `Growing.FGLocalRun`:
   `2q − n` validators are compromised by the later of the two cuts.
 * **G1.10**: the namers of an entry are charged at a consumption horizon `d ≥ T + Δ`, which every
   acceptance the statement covers precedes: the validators compromised by `d`, or signing by `T₀`
-  an attestation naming it. The attestations signed in `(T₀, T]` are those of validators honest
-  at their signing; no premise excludes a compromise in `(T₀, T]`. The accepting node is honest at
-  its cut.
+  an attestation naming it, together with the validators that sign by `T₀` a timeout at the
+  entry's height (`Store.timeouters`). The attestations signed in `(T₀, T]` are those of
+  validators honest at their signing; no premise excludes a compromise in `(T₀, T]`. The
+  accepting node is honest at its cut.
 * **The good window**: the proposal is an honest proposal of a proposer honest at its proposal
   cut. An attestation of the window is on the parent's chain, or, when its signer is honest at the
   window's deadline `t_{u+a} + 6Δ`, signed by that deadline (`emitted`).
@@ -46,20 +47,22 @@ noncomputable def namers (H : Time → Set (Fin P.n)) (tr : FGTrace P ACP) (T₀
     (E : NodeBlock P ACP) : Set (Fin P.n) :=
   {v | v ∉ H d ∨ ∃ j a, tr.SignAt v j a ∧ tr.time j ≤ T₀ ∧ a.T = E.root}
 
-/-- **G1.10 under growing faults, quorum-free entries (the core).** -/
+/-- **G1.10 under growing faults, quorum-free entries (the core).** The excluded entries are
+entry-height pairs, and (K1′) counts the timeouters at the entry's height with its namers. -/
 def QuorumFreeEntries : Prop :=
   ∀ (acp₀ : ACP) (H : Time → Set (Fin P.n)) (U : Set (NodeBlock P ACP)) (tr : FGTrace P ACP)
-    (𝓔 : Set (NodeBlock P ACP)) (T₀ T d : Time) (y : Fin P.n),
+    (𝓔 : Set (NodeBlock P ACP × Nat)) (T₀ T d : Time) (y : Fin P.n),
     Consensus.Goldilocks.Growing.FGLocalRun acp₀ H U tr → P.IsPublic T₀ → P.IsPublic T →
-    T + P.Δ ≤ d → (∀ E ∈ 𝓔, (namers P ACP H tr T₀ d E).ncard < P.fg.q) →
+    T + P.Δ ≤ d →
+    (∀ e ∈ 𝓔, (namers P ACP H tr T₀ d e.1 ∪ Store.timeouters P ACP tr T₀ e.2).ncard < P.fg.q) →
     (∀ v j a, v ∈ H (tr.time j) → tr.SignAt v j a → T₀ < tr.time j → tr.time j ≤ T →
-      ∀ E ∈ 𝓔, a.T ≠ E.root) →
+      ∀ e ∈ 𝓔, a.T ≠ e.1.root ∧ (a.timeout = true → a.h ≠ e.2)) →
     ∀ i X, y ∈ H (tr.time i) → tr.AcceptAt y i X →
       (tr.time i < T + P.Δ ∨
         (tr.time i = T + P.Δ ∧ X.proposer = y ∧ P.slotTime X.slot = T + P.Δ)) →
-    ∀ E ∈ 𝓔, ∀ h, ∀ A ∈ (tr.store y (i + 1)).tree, (tr.store y (i + 1)).Anc A X →
-      ((tr.store y (i + 1)).σ A.root).h = h → ((tr.store y (i + 1)).σ A.root).Th = E.root →
-      ((tr.store y (i + 1)).σ X.root).h = h ∧ ((tr.store y (i + 1)).σ X.root).Th = E.root ∧
+    ∀ e ∈ 𝓔, ∀ A ∈ (tr.store y (i + 1)).tree, (tr.store y (i + 1)).Anc A X →
+      ((tr.store y (i + 1)).σ A.root).h = e.2 → ((tr.store y (i + 1)).σ A.root).Th = e.1.root →
+      ((tr.store y (i + 1)).σ X.root).h = e.2 ∧ ((tr.store y (i + 1)).σ X.root).Th = e.1.root ∧
         ((tr.store y (i + 1)).σ X.root).prog.card < P.fg.q
 
 /-- `B` is an honest proposal at cut `i` with parent `Pr`, by a proposer honest at that cut. -/

@@ -338,6 +338,7 @@ example := ``Consensus.Goldilocks.Store.Growing.FGStoreService
 example := ``Consensus.Goldilocks.Store.FinalizedSafety
 example := ``Consensus.Goldilocks.Store.QuorumFreeEntries
 example := ``Consensus.Goldilocks.Store.namers
+example := ``Consensus.Goldilocks.Store.timeouters
 example := ``Consensus.Goldilocks.Store.HasViableDescendant
 example := ``Consensus.Goldilocks.Store.IsViable
 example := ``Consensus.Goldilocks.Store.LexLt

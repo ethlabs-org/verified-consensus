@@ -8,7 +8,8 @@ public section
 /-! # Quorum-free entries with faults charged at consumption
 
 Retain only through the receiving cut, not through the possibly later consumption budget.
-Every namer of that retained run is a faulty-at-`d` or genuine early-signing namer.
+Every namer of that retained run is a faulty-at-`d` or genuine early-signing namer, and every
+timeouter of it a timeouter of the whole trace.
 -/
 
 namespace Consensus.Goldilocks.Store.Growing
@@ -28,16 +29,21 @@ theorem quorum_free_entries : QuorumFreeEntries P ACP := by
     rcases hv with hv | ⟨j, a, ⟨src, hc⟩, hj, ha⟩
     · exact Or.inl fun h => hv (hr.antitone hid h)
     · exact Or.inr ⟨j, a, ⟨src, ((Trace.upTo_callAt tr).mp hc).2⟩, hj, ha⟩
-  have hcount : ∀ E ∈ 𝓔,
-      (Store.namers P ACP (H (tr.time i)) (tr.upTo (tr.time i)) T₀ E).ncard < P.fg.q := by
-    intro E hE
-    exact (Set.ncard_le_ncard (hnamers E) (Set.toFinite _)).trans_lt (hK E hE)
+  have htimeouters : ∀ h, Store.timeouters P ACP (tr.upTo (tr.time i)) T₀ h ⊆
+      Store.timeouters P ACP tr T₀ h := by
+    rintro h v ⟨j, a, ⟨src, hc⟩, hj, ha⟩
+    exact ⟨j, a, ⟨src, ((Trace.upTo_callAt tr).mp hc).2⟩, hj, ha⟩
+  have hcount : ∀ e ∈ 𝓔, (Store.namers P ACP (H (tr.time i)) (tr.upTo (tr.time i)) T₀ e.1 ∪
+      Store.timeouters P ACP (tr.upTo (tr.time i)) T₀ e.2).ncard < P.fg.q := by
+    intro e he
+    exact (Set.ncard_le_ncard (Set.union_subset_union (hnamers e.1) (htimeouters e.2))
+      (Set.toFinite _)).trans_lt (hK e he)
   have hq := Store.quorum_free_entries P ACP acp₀ (H (tr.time i)) U
     (tr.upTo (tr.time i)) 𝓔 T₀ T y (hr.upTo (hr.time_nonneg i)) hT₀ hT hy hcount
-    (fun v hv j a ha hjT₀ hjT E hE => by
+    (fun v hv j a ha hjT₀ hjT e he => by
       obtain ⟨src, hc⟩ := ha
       obtain ⟨hji, hc⟩ := (Trace.upTo_callAt tr).mp hc
-      exact hquiet v j a (hr.antitone hji hv) ⟨src, hc⟩ hjT₀ hjT E hE)
+      exact hquiet v j a (hr.antitone hji hv) ⟨src, hc⟩ hjT₀ hjT e he)
     i X ((Trace.upTo_callAt tr).mpr ⟨le_rfl, hX⟩) ht
   simpa only [FGTrace.store, hs (i + 1) le_rfl] using hq
 
