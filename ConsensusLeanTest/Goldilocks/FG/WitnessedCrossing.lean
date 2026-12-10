@@ -6,9 +6,14 @@ public import ConsensusLean.Instances.Goldilocks.Spec.FG.State
 
 Under the witnessed rule a timeout at a chain's current height counts for its progress whatever
 block it names (`ChainState.CountsAt`). So a block can leave height `h` on a progress quorum of
-timeouts that all name another block: no row of the crossing names the chain's entry at `h`. The
-frame geometry therefore cannot take the honest member of a crossing quorum as a row naming the
-crossed entry; it reads the row's named block instead (`FrameGeometry.frame_named_source_of`).
+timeouts that all name another block: no row of the crossing names the chain's entry at `h`.
+
+This is a fact about the raw FG transition only. It is not a counterexample on a local run to the
+old frame conclusion (an honest source for the crossed entry): the instance is not a reachable
+store of a run, its block is not gated (the named root `7` is in no `K`) and its row is not shown
+to be honestly signed. It shows only that the transition gives no row naming the entry, which is
+why the frame geometry reads the crossing row's named block (`FrameGeometry.frame_named_source_of`)
+instead of the entry.
 
 The instance: one validator (`n = 1`, so `q = 1`), `δ_t = 0`, genesis root `0`. From the initial
 state (height `1`, entry `0`), the block of root `5` at slot `1` carries the single timeout

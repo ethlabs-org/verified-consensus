@@ -2,25 +2,27 @@
 
 Under the witnessed rule (`ChainState.CountsAt`: a timeout at a chain's current height counts
 there whatever block it names; one timeout per height; E1′ and E4), the FG safety milestone M₁
-(accountable safety G1.3, client safety G0.5) is proved without `sorry`. The rest of
-`ConsensusLean` builds with 1 `sorry`, in `Lemmas/`. Seven headline theorems depend on
-`sorryAx` through it; the axiom-pin tests that list them fail until it closes.
+(accountable safety G1.3, client safety G0.5) is proved without `sorry`, and so is the rest of
+`ConsensusLean`: no theorem depends on `sorryAx`.
 
 The forwarding envelope carries the wrappers of a block's witness roots, and the relay of `K`
 (`forward_receipt_kept_at`, `received_forward_kept_before_of_released_at`) is proved without
 `sorry` over it: every wrapper an honest node releases carries its witness wrappers
 (`tick_released_forward_witnessed`, `delivery_released_forward_witnessed`).
 
-## Open obligations (`sorry`, marked `STAGE-B` in the source)
+## Frame geometry: the named block of a crossing row
 
-| Group | Where | What is open |
-|---|---|---|
-| Frame geometry | `Compose/Run/FrameSourceGeometry.lean` (`frame_crossing_source_of`) | False under the rule: the honest member of a crossing quorum may be a timeout naming another block, whose row sources that block, not the crossed entry. Its callers are to be rerouted to the named-block form (fact N, `named_block_of_crossing`). |
-
-Theorems whose axioms now include `sorryAx`: `goldilocks_continues`, `goldilocksCorrect`,
-`goldilocksCorrectWithExcuses`, `meetsObligations`, `Obligations.Growing.sleepyGrowFinite`,
-`Regimes.Growing.growSleepy` and `Regimes.Growing.optimisticInclusion`. Not affected: FG safety (M₁), `cacheAcceptance`, the
-ePBS milestones.
+The old frame fact (`frame_crossing_source_of`: the honest member of a crossing quorum names the
+crossed entry) is false under the rule: a progress quorum may consist of timeouts naming other
+blocks (`ConsensusLeanTest/Goldilocks/FG/WitnessedCrossing`). It is replaced by its named-block
+form (`FrameGeometry.frame_named_source_of`, `frame_named_above`; main's fact N on the Spec's
+stores read with `K`, `witnessedRead_run`), with sources keyed on the row's height (`RowsFrom`;
+docs/decisions.md "The frame geometry reads the named block of a crossing row"). The
+justification's source comes from an honest target vote of the justification quorum
+(`justified_honest_source_of`, statement unchanged). The viability steps read the named block the
+way main's `held_candidate_of_rows` does: `FrameViability`, the healing read
+(`Healing/Frontier/Rows`, `rowsFrom_of`), the live reader, and the outage restored votes, which
+now go through the witnessed G4 (`Outage/Witnessed`) in both Hi and Lo; G3′ is removed.
 
 G1.10 (entry counting) is closed by a restatement: (K1′) counts the timeouters at the entry's
 height with its namers (`Store.timeouters`, entry-height pairs; docs/decisions.md "G1.10 counts

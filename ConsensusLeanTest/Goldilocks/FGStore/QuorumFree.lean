@@ -48,8 +48,7 @@ theorem trT_timeouters_four : timeouters P₁ Unit trT 4 4 = ∅ := by
   rcases trT_label j _ hj with ⟨rfl, h'⟩ | ⟨rfl, h'⟩ | ⟨rfl, h'⟩ | ⟨rfl, h'⟩ | ⟨rfl, h'⟩ |
       ⟨rfl, h'⟩ | ⟨rfl, h'⟩ | ⟨rfl, h'⟩ | ⟨rfl, h'⟩ | ⟨rfl, h'⟩ | ⟨rfl, h'⟩ | ⟨rfl, h'⟩ |
       ⟨rfl, h'⟩ | ⟨rfl, h'⟩ | ⟨rfl, h'⟩ <;>
-    cases h' <;> first | exact absurd hh (by decide) | exact absurd hto (by decide) |
-      exact absurd ht (by decide)
+    cases h' <;> first | exact absurd hh (by decide) | exact absurd hto (by decide)
 
 /-- (K1′) at `T₀ = 4` for `𝓔 = {(Bc, 4)}`: no namers and no timeouters, so weight `0 < q = 1`. -/
 theorem trT_namers_lt :
