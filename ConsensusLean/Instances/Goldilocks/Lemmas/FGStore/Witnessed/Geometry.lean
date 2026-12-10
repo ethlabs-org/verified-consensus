@@ -1,9 +1,9 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Witnessed.Tree
-public import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Witnessed.Normal
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Entry
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.HeldChains
 
 public section
@@ -11,9 +11,9 @@ public section
 /-! # Witnessed timeout: chain geometry of a reachable store
 
 The chain facts that the frame argument reads, for a store reachable under the witnessed rules
-(`WReachable`: `stateTransitionW` and the gate `gated`), along ancestry inside `K`:
+(`WReachable`: the Spec's `stateTransition` and the gate `Store.gated`), along ancestry inside `K`:
 
-* the states of `K` are chain states of today's rules (`kept_chain_invariants`); along a parent
+* the states of `K` are chain states (`kept_chain_invariants`); along a parent
   edge the height grows by at most one, a new height is entered by the block itself, and the
   justification stays or becomes the parent's entry (`kept_step_fields`); heights grow and entries
   stay on a height plateau along ancestry (`kept_anc_height`); every state's entry and
@@ -22,7 +22,7 @@ The chain facts that the frame argument reads, for a store reachable under the w
   `E` at `j` below it and a quorum of rows at height `j` on blocks below it, each naming `E` or a
   timeout whose witness is a block of `K` (the gate);
 * **justification quorum** (`kept_justification_quorum`, from `Store.justification_quorum` on the
-  normalized chain): a quorum of target votes `(h_j, J)` on blocks below. -/
+  chain of `K` below): a quorum of target votes `(h_j, J)` on blocks below. -/
 
 namespace Consensus.Goldilocks.KStore
 
@@ -30,16 +30,16 @@ variable {P : Params} {ACP : Type} {acp₀ : ACP}
 
 /-- The stores reachable under the witnessed rules. -/
 abbrev WReachable (acp₀ : ACP) (st : KStore P ACP) : Prop :=
-  Reachable (P.fg.stateTransitionW) FG.gated acp₀ st
+  Reachable P.fg.stateTransition Store.gated acp₀ st
 
 variable {st : KStore P ACP} (h : WReachable acp₀ st)
 include h
 
-/-- A kept block's state is today's step from its parent's state on the normalized block. -/
+/-- A kept block's state is the Spec's step from its parent's state. -/
 theorem kept_step {A B : NodeBlock P ACP} (hA : A ∈ st.keptSet) (hB : B ∈ st.keptSet)
     (hp : B.parent = some A.root) :
-    P.fg.stateTransition (st.σ A.root) (B.fgView.norm (st.σ A.root)) = some (st.σ B.root) :=
-  (P.fg.stateTransitionW_eq_norm _ _) ▸ kept_σ_step h hA hB hp
+    P.fg.stateTransition (st.σ A.root) B.fgView = some (st.σ B.root) :=
+  kept_σ_step h hA hB hp
 
 /-- A kept block's state is at its slot. -/
 theorem kept_σ_slot {B : NodeBlock P ACP} (hB : B ∈ st.keptSet) : (st.σ B.root).s = B.slot := by
@@ -47,23 +47,22 @@ theorem kept_σ_slot {B : NodeBlock P ACP} (hB : B ∈ st.keptSet) : (st.σ B.ro
   · change (st.σ P.genesisRoot).s = 0
     rw [kept_σ_genesis h]
     rfl
-  · exact (P.fg.stateTransition_L_s (kept_step h hA hB hp)).2.1.trans (FG.FGBlock.norm_slot _ _)
+  · exact (P.fg.stateTransition_L_s (kept_step h hA hB hp)).2.1
 
 /-- Slots increase along the parent edges of `K`. -/
 theorem kept_slot_lt {A B : NodeBlock P ACP} (hA : A ∈ st.keptSet) (hB : B ∈ st.keptSet)
     (hp : B.parent = some A.root) : A.slot < B.slot := by
   rw [← kept_σ_slot h hA]
-  exact lt_of_lt_of_eq (P.fg.stateTransition_L_s (kept_step h hA hB hp)).2.2
-    (FG.FGBlock.norm_slot _ _)
+  exact (P.fg.stateTransition_L_s (kept_step h hA hB hp)).2.2
 
-/-- The states of `K` are chain states of today's rules: G0.2 (a), (d) and `Q_target ⊆ Q_prog`. -/
+/-- The states of `K` are chain states: G0.2 (a), (d) and `Q_target ⊆ Q_prog`. -/
 theorem kept_chain_invariants {B : NodeBlock P ACP} (hB : B ∈ st.keptSet) :
     1 ≤ (st.σ B.root).h ∧ (st.σ B.root).hj < (st.σ B.root).h ∧
       ((st.σ B.root).hj = 0 → (st.σ B.root).J = P.genesisRoot) ∧
       (st.σ B.root).target ⊆ (st.σ B.root).prog := by
   obtain ⟨c, -, -, -, hc⟩ := kept_σ_chain h hB
-  obtain ⟨c', hc'⟩ := P.fg.chainState_of_chainStateByW hc
-  obtain ⟨h1, -, h2, h3, -, -, -, -, -, h4⟩ := FG.chain_invariants P.fg _ _ hc'
+  replace hc := (congrFun (FG.FGParams.chainStateBy_stateTransition P.fg) _).symm.trans hc
+  obtain ⟨h1, -, h2, h3, -, -, -, -, -, h4⟩ := FG.chain_invariants P.fg _ _ hc
   exact ⟨h1, h2, h3, h4⟩
 
 /-- Along a parent edge of `K`: the height stays with its entry or grows by one, entered by the
@@ -74,8 +73,7 @@ theorem kept_step_fields {A B : NodeBlock P ACP} (hA : A ∈ st.keptSet) (hB : B
       ((st.σ B.root).h = (st.σ A.root).h + 1 ∧ (st.σ B.root).Th = B.root)) ∧
     (((st.σ B.root).J = (st.σ A.root).J ∧ (st.σ B.root).hj = (st.σ A.root).hj) ∨
       ((st.σ B.root).J = (st.σ A.root).Th ∧ (st.σ B.root).hj = (st.σ A.root).h)) := by
-  have := Store.step_fields (kept_step h hA hB hp)
-  exact this.imp_left (Or.imp_right (And.imp_right fun e => e.trans (FG.FGBlock.norm_root _ _)))
+  exact Store.step_fields (kept_step h hA hB hp)
 
 /-- Heights grow along ancestry inside `K`, and the entry stays while the height does. -/
 theorem kept_anc_height {A B : NodeBlock P ACP} (hAB : Goldilocks.Anc st.keptSet A B) :
@@ -145,7 +143,7 @@ private theorem kept_prog_rows {W : NodeBlock P ACP} (hW : W ∈ st.keptSet) :
     intro v hv
     exact absurd hv (Finset.notMem_empty v)
   | @tail Y Z _ e ih =>
-    obtain ⟨p, hpv, hcase⟩ := P.fg.step_progW (kept_σ_step h e.1 e.2.1 e.2.2)
+    obtain ⟨-, p, hpv, hcase⟩ := Store.step_prog (kept_σ_step h e.1 e.2.1 e.2.2)
       (kept_chain_invariants h e.1).2.2.2
     rcases hcase with ⟨hh, hT, hpe⟩ | ⟨-, he⟩
     · intro v hv
@@ -156,7 +154,7 @@ private theorem kept_prog_rows {W : NodeBlock P ACP} (hW : W ∈ st.keptSet) :
       · refine ⟨Z, e.2.1, .refl, a, ha, hav, hah.trans hh.symm, ?_⟩
         rcases hat with ht | hT'
         · exact Or.inr ⟨ht, kept_gate_closed h e.1 e.2.1 e.2.2 a.T
-            (FG.mem_gated.2 ⟨a, ha, ht, hah, rfl⟩)⟩
+            (Store.mem_gated.2 ⟨a, ha, ht, hah, rfl⟩)⟩
         · exact Or.inl (hT'.trans hT.symm)
     · intro v hv
       rw [he] at hv
@@ -189,7 +187,7 @@ theorem kept_crossing_quorum {W : NodeBlock P ACP} (hW : W ∈ st.keptSet) {j : 
     have hs := (kept_step_fields h e.1 e.2.1 e.2.2).1
     have hjeq : j = (st.σ Y.root).h := by rcases hs with hs | hs <;> omega
     subst hjeq
-    obtain ⟨p, hpv, hcase⟩ := P.fg.step_progW (kept_σ_step h e.1 e.2.1 e.2.2)
+    obtain ⟨-, p, hpv, hcase⟩ := Store.step_prog (kept_σ_step h e.1 e.2.1 e.2.2)
       (kept_chain_invariants h e.1).2.2.2
     have hq : P.fg.q ≤ p.card := by
       rcases hcase with ⟨he, -⟩ | ⟨hq, -⟩
@@ -203,11 +201,11 @@ theorem kept_crossing_quorum {W : NodeBlock P ACP} (hW : W ∈ st.keptSet) {j : 
     · refine ⟨Z, e.2.1, .refl, a, ha, hav, hah, ?_⟩
       rcases hat with ht | hT'
       · exact Or.inr ⟨ht, kept_gate_closed h e.1 e.2.1 e.2.2 a.T
-          (FG.mem_gated.2 ⟨a, ha, ht, hah, rfl⟩)⟩
+          (Store.mem_gated.2 ⟨a, ha, ht, hah, rfl⟩)⟩
       · exact Or.inl (hT'.trans hEr.symm)
 
 /-- **Justification quorum under the witnessed rules** (`Store.justification_quorum` on the
-normalized chain). A kept state with `h_j ≥ 1` has a quorum of target votes `(h_j, J)` on blocks
+chain of `K` below). A kept state with `h_j ≥ 1` has a quorum of target votes `(h_j, J)` on blocks
 of `K` below it. -/
 theorem kept_justification_quorum {Z : NodeBlock P ACP} (hZ : Z ∈ st.keptSet)
     (hj : 1 ≤ (st.σ Z.root).hj) :
@@ -215,17 +213,14 @@ theorem kept_justification_quorum {Z : NodeBlock P ACP} (hZ : Z ∈ st.keptSet)
       Goldilocks.Anc st.keptSet Y Z ∧ ∃ a ∈ Y.fgPayload, a.val = v ∧
         a.h = (st.σ Z.root).hj ∧ a.T = (st.σ Z.root).J ∧ a.timeout = false := by
   obtain ⟨c, hc, hl, hend, hcs⟩ := kept_σ_chain h hZ
-  obtain ⟨Q, hQ, hv⟩ := (Store.justification_quorum P.fg (P.fg.chainState_normChain hcs)).2 hj
+  replace hcs := (congrFun (FG.FGParams.chainStateBy_stateTransition P.fg) _).symm.trans hcs
+  obtain ⟨Q, hQ, hv⟩ := (Store.justification_quorum P.fg hcs).2 hj
   refine ⟨Q, hQ, fun v hvQ => ?_⟩
   obtain ⟨a, ha, hav, hah, haT, hat⟩ := hv v hvQ
-  obtain ⟨a₀, ha₀, σ, rfl⟩ := P.fg.mem_chainAtts_of_normChain _ ha
-  obtain ⟨-, -, ht, -⟩ := σ.normAtt_fields a₀
-  have ht₀ : a₀.timeout = false := ht ▸ hat
-  rw [FG.ChainState.normAtt_of_timeout_false ht₀] at hav hah haT
   obtain ⟨_, hY, haY⟩ := List.mem_flatMap.1
-    (show a₀ ∈ (c.map Block.fgView).flatMap FG.FGBlock.atts from ha₀)
+    (show a ∈ (c.map Block.fgView).flatMap FG.FGBlock.atts from ha)
   obtain ⟨Y, hYc, rfl⟩ := List.mem_map.1 hY
-  exact ⟨Y, hc Y hYc, anc_of_kept_chain h hc hl hend Y (Or.inr hYc), a₀, haY, hav, hah, haT, ht₀⟩
+  exact ⟨Y, hc Y hYc, anc_of_kept_chain h hc hl hend Y (Or.inr hYc), a, haY, hav, hah, haT, hat⟩
 
 end Consensus.Goldilocks.KStore
 

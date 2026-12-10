@@ -1,16 +1,18 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Witnessed.Relay
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
 
 public section
 
 /-! # Witnessed timeout: the relay premises are inhabited
 
-A concrete two-level envelope under the witnessed rules (`stateTransitionW`, `gated`), received
-by the initial store: a block `W` on genesis, and a block `B` on genesis that carries a timeout at
-height `1` naming `W`. The envelope of `B` nests the envelope of `W` (no dependencies: its parent
-is genesis, which the receiver keeps). Every premise of `depEnv_kept` holds, and its conclusion
-is not trivial: the receiver did not keep `B` before, and could not keep `B` alone, since the
-gate needs `W` (`witnessEnvelope_premises`). -/
+A concrete two-level envelope under the witnessed rules (the Spec's `stateTransition`,
+`Store.gated`), received by the initial store: a block `W` on genesis, and a block `B` on genesis
+that carries a timeout at height `1` naming `W`. The envelope of `B` nests the envelope of `W`
+(no dependencies: its parent is genesis, which the receiver keeps). Every premise of `depEnv_kept`
+holds, and its conclusion is not trivial: the receiver did not keep `B` before, and could not
+keep `B` alone, since the gate needs `W` (`witnessEnvelope_premises`). -/
 
 namespace Consensus.Goldilocks.KStore
 
@@ -51,7 +53,13 @@ def witnessEnvelope : DepEnv (NodeBlock P ACP) :=
 /-- The transition of the witnessed rules, typed by `P.n`. -/
 noncomputable def witnessedTransition (P : Params) :
     FG.ChainState P.n → FG.FGBlock P.n → Option (FG.ChainState P.n) :=
-  P.fg.stateTransitionW
+  P.fg.stateTransition
+
+/-- The Spec's transition succeeds when its assertions hold. -/
+private theorem stateTransition_isSome {σ : FG.ChainState P.n} {B : FG.FGBlock P.n}
+    (h : σ.s < B.slot ∧ ∀ a ∈ B.atts, a.WellFormed ∧ σ.witnessedValidAtt a) :
+    (P.fg.stateTransition σ B).isSome :=
+  Option.isSome_iff_exists.2 ⟨_, P.fg.stateTransition_eq_some.2 ⟨h, rfl⟩⟩
 
 private theorem witnessEnvelope_visit :
     (witnessEnvelope acp₀ : DepEnv (NodeBlock P ACP)).visit =
@@ -71,27 +79,26 @@ private theorem init_σ_apply (r : Nat) :
 
 /-- The only root that the gate names for the witnessed block is the witness's. -/
 private theorem gated_witnessed {σ : FG.ChainState P.n} {w : Nat}
-    (hw : w ∈ FG.gated σ (witnessedBlock acp₀ : NodeBlock P ACP).fgView) :
+    (hw : w ∈ Store.gated σ (witnessedBlock acp₀ : NodeBlock P ACP).fgView) :
     w = P.genesisRoot + 1 := by
-  obtain ⟨a, ha, -, -, rfl⟩ := FG.mem_gated.1 hw
+  obtain ⟨a, ha, -, -, rfl⟩ := Store.mem_gated.1 hw
   change a ∈ [witnessTimeout] at ha
   rw [List.mem_singleton.1 ha]
   rfl
 
-private theorem stateTransitionW_witnessed {σ : FG.ChainState P.n} (hs : σ.s = 0)
+private theorem stateTransition_witnessedBlock {σ : FG.ChainState P.n} (hs : σ.s = 0)
     (hh : σ.h = 1) :
     (witnessedTransition P σ (witnessedBlock acp₀ : NodeBlock P ACP).fgView).isSome := by
-  refine (FG.FGParams.stateTransitionW_isSome_iff P.fg).2 ⟨?_, fun a ha => ?_⟩
+  refine stateTransition_isSome ⟨?_, fun a ha => ?_⟩
   · change σ.s < 2
     omega
   · change a ∈ [witnessTimeout] at ha
     rw [List.mem_singleton.1 ha]
-    refine ⟨⟨le_refl 1, by simp [witnessTimeout]⟩, (FG.FGParams.validAttW_iff P.fg).2
-      (Or.inl ⟨hh.symm, Or.inl rfl⟩)⟩
+    refine ⟨⟨le_refl 1, by simp [witnessTimeout]⟩, Or.inl ⟨hh.symm, Or.inl rfl⟩⟩
 
-private theorem stateTransitionW_witness {σ : FG.ChainState P.n} (hs : σ.s = 0) :
+private theorem stateTransition_witnessBlock {σ : FG.ChainState P.n} (hs : σ.s = 0) :
     (witnessedTransition P σ (witnessBlock acp₀ : NodeBlock P ACP).fgView).isSome := by
-  refine (FG.FGParams.stateTransitionW_isSome_iff P.fg).2 ⟨?_, fun a ha => ?_⟩
+  refine stateTransition_isSome ⟨?_, fun a ha => ?_⟩
   · change σ.s < 1
     omega
   · change a ∈ ([] : List (FG.Att P.n)) at ha
@@ -104,8 +111,8 @@ the conclusion is not trivial: the witnessed block was not kept before the visit
 receiver refuses it without its witness (`keep … = none`). Its gate does name the witness. -/
 theorem witnessEnvelope_premises :
     (∀ d, (witnessEnvelope (P := P) acp₀).Contains d →
-        NodeSound (witnessedTransition P) FG.gated (init acp₀)
-          (process (witnessedTransition P) FG.gated (init acp₀)
+        NodeSound (witnessedTransition P) Store.gated (init acp₀)
+          (process (witnessedTransition P) Store.gated (init acp₀)
             (witnessEnvelope (P := P) acp₀).visit) d) ∧
       (∀ X, (init acp₀ : KStore P ACP).kept (witnessEnvelope (P := P) acp₀).block.root = some X →
         X = (witnessEnvelope (P := P) acp₀).block) ∧
@@ -113,13 +120,14 @@ theorem witnessEnvelope_premises :
         X.root = (witnessEnvelope (P := P) acp₀).block.root →
           X = (witnessEnvelope (P := P) acp₀).block) ∧
       (witnessEnvelope (P := P) acp₀).block ∉ (init acp₀ : KStore P ACP).keptSet ∧
-      keep (witnessedTransition P) FG.gated (init acp₀)
+      keep (witnessedTransition P) Store.gated (init acp₀)
         (witnessEnvelope (P := P) acp₀).block = none ∧
       (witnessBlock acp₀ : NodeBlock P ACP).root ∈
-        FG.gated ((init acp₀ : KStore P ACP).σ P.genesisRoot)
+        Store.gated ((init acp₀ : KStore P ACP).σ P.genesisRoot)
           (witnessEnvelope (P := P) acp₀).block.fgView ∧
-      (witnessEnvelope (P := P) acp₀).block ∈ (process (witnessedTransition P) FG.gated (init acp₀)
-        (witnessEnvelope (P := P) acp₀).visit).keptSet := by
+      (witnessEnvelope (P := P) acp₀).block ∈
+        (process (witnessedTransition P) Store.gated (init acp₀)
+          (witnessEnvelope (P := P) acp₀).visit).keptSet := by
   set e := (witnessEnvelope acp₀ : DepEnv (NodeBlock P ACP))
   set dst := (init acp₀ : KStore P ACP)
   have hne1 : P.genesisRoot + 1 ≠ P.genesisRoot := by omega
@@ -138,14 +146,14 @@ theorem witnessEnvelope_premises :
   have hvisit : e.visit = [witnessBlock acp₀, witnessedBlock acp₀] := witnessEnvelope_visit acp₀
   -- The receiver keeps the witness.
   obtain ⟨σW, hσW⟩ := Option.isSome_iff_exists.1
-    (stateTransitionW_witness acp₀ (σ := dst.σ P.genesisRoot) (by rw [hσg]; rfl))
-  have hkW : keep (witnessedTransition P) FG.gated dst (witnessBlock acp₀) = some
+    (stateTransition_witnessBlock acp₀ (σ := dst.σ P.genesisRoot) (by rw [hσg]; rfl))
+  have hkW : keep (witnessedTransition P) Store.gated dst (witnessBlock acp₀) = some
       { dst with kept := Function.update dst.kept (P.genesisRoot + 1) (some (witnessBlock acp₀)),
                  σ := Function.update dst.σ (P.genesisRoot + 1) σW } := by
     refine (keep_eq_some_iff _ _).2 ⟨P.genesisRoot, σW, rfl, hW0, hgen, fun w hw => ?_, hσW, rfl⟩
-    obtain ⟨a, ha, -⟩ := FG.mem_gated.1 hw
+    obtain ⟨a, ha, -⟩ := Store.mem_gated.1 hw
     exact absurd ha List.not_mem_nil
-  set s₁ := process (witnessedTransition P) FG.gated dst [witnessBlock acp₀]
+  set s₁ := process (witnessedTransition P) Store.gated dst [witnessBlock acp₀]
   have hs₁ : s₁ = acceptT { dst with
       kept := Function.update dst.kept (P.genesisRoot + 1) (some (witnessBlock acp₀)),
       σ := Function.update dst.σ (P.genesisRoot + 1) σW } (witnessBlock acp₀) := by
@@ -160,9 +168,9 @@ theorem witnessEnvelope_premises :
     rw [Function.update_of_ne hne1.symm, hσg]
   -- The witnessed block is kept after the witness.
   obtain ⟨σB, hσB⟩ := Option.isSome_iff_exists.1
-    (stateTransitionW_witnessed acp₀ (σ := s₁.σ P.genesisRoot) (by rw [hσ₁]; rfl)
+    (stateTransition_witnessedBlock acp₀ (σ := s₁.σ P.genesisRoot) (by rw [hσ₁]; rfl)
       (by rw [hσ₁]; rfl))
-  have hkB : ∃ s₂, keep (witnessedTransition P) FG.gated s₁ (witnessedBlock acp₀) = some s₂ := by
+  have hkB : ∃ s₂, keep (witnessedTransition P) Store.gated s₁ (witnessedBlock acp₀) = some s₂ := by
     refine ⟨_, (keep_eq_some_iff _ _).2 ⟨P.genesisRoot, σB, rfl, ?_, ?_, fun w hw => ?_, hσB, rfl⟩⟩
     · change s₁.kept (P.genesisRoot + 2) = none
       rw [hk₁, Function.update_of_ne (by omega)]
@@ -172,13 +180,13 @@ theorem witnessEnvelope_premises :
     · rw [gated_witnessed acp₀ hw, hk₁, Function.update_self]
       rfl
   obtain ⟨s₂, hs₂⟩ := hkB
-  have hR : process (witnessedTransition P) FG.gated dst e.visit =
-      process (witnessedTransition P) FG.gated s₁ [witnessedBlock acp₀] := by
+  have hR : process (witnessedTransition P) Store.gated dst e.visit =
+      process (witnessedTransition P) Store.gated s₁ [witnessedBlock acp₀] := by
     rw [hvisit, show [witnessBlock acp₀, witnessedBlock acp₀] =
       [witnessBlock acp₀] ++ [witnessedBlock acp₀] from rfl, process_append]
   have hsound : ∀ d, e.Contains d →
-      NodeSound (witnessedTransition P) FG.gated dst
-        (process (witnessedTransition P) FG.gated dst e.visit) d := by
+      NodeSound (witnessedTransition P) Store.gated dst
+        (process (witnessedTransition P) Store.gated dst e.visit) d := by
     intro d hd
     have he : e = .mk [.mk [] (witnessBlock acp₀)] (witnessedBlock acp₀) := rfl
     rw [he] at hd
@@ -196,7 +204,7 @@ theorem witnessEnvelope_premises :
       · rw [nodeSound_iff, DepEnv.block_mk]
         refine ⟨dst, _, P.genesisRoot, rfl, hkW, ?_, Or.inl hgen, fun w hw => ?_⟩
         · exact sameRootσ_of_extends (extends_process _ _ dst _)
-        · obtain ⟨a, ha, -⟩ := FG.mem_gated.1 hw
+        · obtain ⟨a, ha, -⟩ := Store.mem_gated.1 hw
           exact absurd ha List.not_mem_nil
       · exact absurd hm List.not_mem_nil
   have hnew : ∀ X, dst.kept e.block.root = some X → X = e.block := by
@@ -213,15 +221,15 @@ theorem witnessEnvelope_premises :
       exact absurd hr (by change P.genesisRoot + 1 ≠ P.genesisRoot + 2; omega)
     · exact hblock.symm
   have hmem : (witnessBlock acp₀ : NodeBlock P ACP).root ∈
-      FG.gated (dst.σ P.genesisRoot) e.block.fgView := by
+      Store.gated (dst.σ P.genesisRoot) e.block.fgView := by
     rw [hblock]
-    exact FG.mem_gated.2 ⟨witnessTimeout, List.mem_singleton_self _, rfl, by rw [hσg]; rfl, rfl⟩
+    exact Store.mem_gated.2 ⟨witnessTimeout, List.mem_singleton_self _, rfl, by rw [hσg]; rfl, rfl⟩
   refine ⟨hsound, hnew, hnc, fun h => ?_, ?_, hmem, depEnv_kept _ _ hsound hnew hnc⟩
   · rw [mem_keptSet, hblock] at h
     change dst.kept (P.genesisRoot + 2) = _ at h
     rw [hB0] at h
     cases h
-  · cases h : keep (witnessedTransition P) FG.gated dst e.block with
+  · cases h : keep (witnessedTransition P) Store.gated dst e.block with
     | none => rfl
     | some s =>
       obtain ⟨pr, -, hp, -, -, hwit, -⟩ := keep_spec _ _ h

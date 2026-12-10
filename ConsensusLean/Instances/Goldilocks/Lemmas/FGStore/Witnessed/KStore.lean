@@ -19,127 +19,32 @@ the caches and the pool are today's.
 * `onBlock δ gate`: `keep`, then `acceptT`. Its success is `K` admission (and `Σ.T` acceptance
   when the block extends `Σ.F`); network or AC delivery is not modelled.
 
-The store is parametric in the transition `δ` and the gate, so one set of lemmas covers today's
-chain rules (`FGParams.stateTransition`) and the witnessed ones (`FGParams.stateTransitionW`).
-The gate of the rule is `gated`: the roots named by the timeouts at the parent's current height.
-Under today's `valid_attestation` such a timeout names the parent chain's entry, a block of the
-parent's own chain (`gated_eq_Th_of_stateTransition`); under the witnessed rule it may name any
-block (`validAttW`), whose state counts its progress bit at every chain of that height
-(`processAttW`). -/
+The store is parametric in the transition `δ` and the gate. The witnessed rules are the stock
+Spec's: `FGParams.stateTransition` (`witnessedValidAtt`, `witnessedProcessAtt`: a timeout at the
+parent's height counts whatever block it names) and the gate `Store.gated` (the roots named by
+the timeouts at the parent's current height).
+
+Divergences from main's version of this module and its siblings (main models the witnessed rule
+here, beside a Spec that still has today's rule): the Spec's `Store` already carries `K`
+(`Store.kept`, `Store.keptσ`), so `KStore` declares no `kept` field and `acceptT_kept`,
+`onAttestation_kept` are proved through `Store.updateFinality_kept` and `Store.onAttestation_eq`;
+main's `validAttW`, `processAttW` (with `processAttW_of_timeout`, `processAttW_of_not`),
+`stateTransitionW` (with `validAttW_iff`, `stateTransitionW_isSome_iff`,
+`stateTransitionW_eq_some`, `validAttW_of_validAtt`), `FG.gated` and `FG.mem_gated` are removed,
+their uses read the Spec's `stateTransition`, `Store.gated` and `Store.mem_gated`;
+`gated_eq_Th_of_stateTransition` is removed (false under the witnessed Spec rule). Main's
+`Witnessed/Normal` (today's step on a normalized block) is removed: the chain-state facts that
+`Witnessed/Geometry` read through it hold for the Spec's transition directly
+(`FG.chain_invariants`, `Store.step_prog`, `Store.justification_quorum`). Main's `Witnessed/Embed`
+(`ofStore`, `K = Σ.T`) is replaced by `Witnessed/EmbedKept` (`ofKept`: `K` is the Spec's `K`). -/
 
 namespace Consensus.Goldilocks
 
 namespace FG
 
-namespace ChainState
-
-variable {n : Nat}
-
-/-- `valid_attestation` under the witnessed timeout: an attestation at the chain's height that
-is a timeout (naming any block) or names the chain's entry, or an older vote whose finality pair
-is pending. -/
-def validAttW (σ : ChainState n) (a : Att n) : Prop :=
-  (a.h = σ.h ∧ (a.timeout = true ∨ a.T = σ.Th)) ∨
-    ∃ p ∈ a.fin.toList, p ∈ σ.pending ∧ p.1 < a.h ∧ a.h < σ.h
-
-/-- `process_attestation` under the witnessed timeout: the finality bit as today; a timeout at
-the chain's height sets the progress bit whatever block it names, and a target vote for the
-chain's entry sets the progress and target bits. -/
-def processAttW (σ : ChainState n) (a : Att n) : ChainState n :=
-  let σ₁ : ChainState n :=
-    match a.fin with
-    | some p =>
-        if p ∈ σ.pending then
-          { σ with fin := Function.update σ.fin p.1 (insert a.val (σ.fin p.1)) }
-        else σ
-    | none => σ
-  if a.h = σ.h ∧ (a.timeout = true ∨ a.T = σ.Th) then
-    { σ₁ with prog := insert a.val σ₁.prog,
-              target := if a.timeout then σ₁.target else insert a.val σ₁.target }
-  else σ₁
-
-/-- A timeout at the chain's height is counted as today's rule counts the same timeout naming the
-chain's entry. -/
-theorem processAttW_of_timeout {σ : ChainState n} {a : Att n} (ht : a.timeout = true)
-    (hh : a.h = σ.h) : σ.processAttW a = σ.processAtt { a with T := σ.Th } := by
-  unfold processAttW processAtt
-  have h1 : a.h = σ.h ∧ (a.timeout = true ∨ a.T = σ.Th) := ⟨hh, Or.inl ht⟩
-  have h2 : a.h = σ.h ∧ σ.Th = σ.Th := ⟨hh, rfl⟩
-  rw [ite_eq_left h1, ite_eq_left h2]
-  cases a.fin <;> rfl
-
-/-- Any other attestation is counted as today's rule counts it. -/
-theorem processAttW_of_not {σ : ChainState n} {a : Att n} (h : ¬ (a.timeout = true ∧ a.h = σ.h)) :
-    σ.processAttW a = σ.processAtt a := by
-  unfold processAttW processAtt
-  have hiff : (a.h = σ.h ∧ (a.timeout = true ∨ a.T = σ.Th)) ↔ (a.h = σ.h ∧ a.T = σ.Th) := by
-    constructor
-    · rintro ⟨h1, h2 | h2⟩
-      · exact absurd ⟨h2, h1⟩ h
-      · exact ⟨h1, h2⟩
-    · rintro ⟨h1, h2⟩
-      exact ⟨h1, Or.inr h2⟩
-  by_cases hc : a.h = σ.h ∧ a.T = σ.Th
-  · rw [ite_eq_left (hiff.2 hc), ite_eq_left hc]
-    cases a.fin <;> rfl
-  · rw [ite_eq_right (mt hiff.1 hc), ite_eq_right hc]
-    cases a.fin <;> rfl
-
-end ChainState
-
-/-- The roots that the gate requires for a block read against its parent's state `σ`: the block
-named by each timeout at `σ`'s height (the witnesses of the progress-counting timeouts). -/
-def gated {n : Nat} (σ : ChainState n) (B : FGBlock n) : List Nat :=
-  (B.atts.filter fun a => a.timeout && decide (a.h = σ.h)).map Att.T
-
-theorem mem_gated {n : Nat} {σ : ChainState n} {B : FGBlock n} {w : Nat} :
-    w ∈ gated σ B ↔ ∃ a ∈ B.atts, a.timeout = true ∧ a.h = σ.h ∧ a.T = w := by
-  unfold gated
-  simp only [List.mem_map, List.mem_filter, Bool.and_eq_true, decide_eq_true_eq]
-  constructor
-  · rintro ⟨a, ⟨ha, ht, hh⟩, rfl⟩
-    exact ⟨a, ha, ht, hh, rfl⟩
-  · rintro ⟨a, ha, ht, hh, rfl⟩
-    exact ⟨a, ⟨ha, ht, hh⟩, rfl⟩
-
 namespace FGParams
 
 variable (gp : FGParams)
-
-open Classical in
-/-- `state_transition` under the witnessed timeout: today's assertions with `validAttW`, the
-attestations counted with `processAttW`, and today's height events. -/
-noncomputable def stateTransitionW (σ : ChainState gp.n) (B : FGBlock gp.n) :
-    Option (ChainState gp.n) :=
-  if σ.s < B.slot ∧ ∀ a ∈ B.atts, a.WellFormed ∧ σ.validAttW a then
-    some (gp.heightEvents
-      { B.atts.foldl ChainState.processAttW { σ with s := B.slot } with L := B.root })
-  else none
-
-theorem validAttW_iff {σ : ChainState gp.n} {a : Att gp.n} :
-    σ.validAttW a ↔ (a.h = σ.h ∧ (a.timeout = true ∨ a.T = σ.Th)) ∨
-      ∃ p ∈ a.fin.toList, p ∈ σ.pending ∧ p.1 < a.h ∧ a.h < σ.h := Iff.rfl
-
-/-- `stateTransitionW` succeeds exactly when its assertions hold. -/
-theorem stateTransitionW_isSome_iff {σ : ChainState gp.n} {B : FGBlock gp.n} :
-    (gp.stateTransitionW σ B).isSome ↔
-      σ.s < B.slot ∧ ∀ a ∈ B.atts, a.WellFormed ∧ σ.validAttW a := by
-  unfold stateTransitionW
-  split_ifs with h
-  · exact ⟨fun _ => h, fun _ => rfl⟩
-  · exact ⟨fun e => (by cases e), fun h' => absurd h' h⟩
-
-/-- `stateTransitionW` returns the height events of the witnessed counting when its assertions
-hold. -/
-theorem stateTransitionW_eq_some {σ σ' : ChainState gp.n} {B : FGBlock gp.n} :
-    gp.stateTransitionW σ B = some σ' ↔
-      (σ.s < B.slot ∧ ∀ a ∈ B.atts, a.WellFormed ∧ σ.validAttW a) ∧
-      gp.heightEvents
-        { B.atts.foldl ChainState.processAttW { σ with s := B.slot } with L := B.root } = σ' := by
-  unfold stateTransitionW
-  split_ifs with h
-  · exact ⟨fun e => ⟨h, Option.some.inj e⟩, fun ⟨_, e⟩ => congrArg some e⟩
-  · exact ⟨fun e => (nomatch e), fun ⟨h', _⟩ => absurd h' h⟩
 
 /-- The chain state after a chain (oldest first) under a transition `δ` from `σ₀`, or `none` if
 a block is refused. -/
@@ -161,16 +66,6 @@ theorem chainStateBy_append_singleton {n : Nat}
     chainStateBy δ σ₀ (c ++ [B]) = (chainStateBy δ σ₀ c).bind (fun σ => δ σ B) := by
   unfold chainStateBy
   rw [List.foldl_append, List.foldl_cons, List.foldl_nil]
-
-/-- A block that today's transition accepts is accepted by the witnessed one with the same
-attestation validity: `validAttW` only adds the current-height timeouts naming other blocks. -/
-theorem validAttW_of_validAtt {σ : ChainState gp.n} {a : Att gp.n} (h : σ.validAtt a) :
-    σ.validAttW a := by
-  unfold ChainState.validAtt at h
-  unfold ChainState.validAttW
-  rcases h with ⟨hh, hT⟩ | h
-  · exact Or.inl ⟨hh, Or.inr hT⟩
-  · exact Or.inr h
 
 end FGParams
 

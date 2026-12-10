@@ -870,10 +870,11 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   the Hi head walk through G3′ (`above_of_hi_height_at`, which stays defined). The finalized-block fallback of
   source support follows a quorum of target votes for `Σ.F` (`cache_target_quorum`), not the progress rows of
   its carrier. Both hold for the current FG rules and also for a proposed witnessed-timeout rule, under which a
-  current-height timeout counts for progress whatever block it names. The modules under
-  `Lemmas/FGStore/Witnessed` and `Outage/Witnessed*` prototype that rule; it is not adopted, and today's run
-  reads its stores as witnessed stores with `K = Σ.T`. Open: the selected (VA) (`held_candidate_of_rows_with`)
-  still reads crossing rows that name the carrier entry.
+  current-height timeout counts for progress whatever block it names. The stock Spec now has that rule, and
+  the modules under `Lemmas/FGStore/Witnessed` read the Spec's transition and gate (`Store.gated`) directly;
+  `Outage/Witnessed*` read the run's stores with their own `K` (`KStore.ofKept`, `wReachable_ofKept`), with
+  collision resistance over the honest `K`s as the read premise's occurrence (`kOccurrence_ofKept`). Open: the
+  selected (VA) (`held_candidate_of_rows_with`) still reads crossing rows that name the carrier entry.
 
 ## Final liveness
 
