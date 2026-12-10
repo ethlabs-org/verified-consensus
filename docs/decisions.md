@@ -649,15 +649,27 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
 
   Forwarding follows `K`: a node queues a signed forwarding wrapper and relays a block when the block newly
   enters `K`, not only `Σ.T`. The relay of `K` (`received_forward_kept_before_of_released_at`, by the
-  parent-first traversal `forward_receipt_kept_at`) has no premise on the receiver's `Σ.F`; today's
+  dependency-first traversal `forward_receipt_kept_at`) has no premise on the receiver's `Σ.F`; today's
   acceptance relay (`received_forward_accepted_before_of_released_at`, statement unchanged) is its corollary
   for a block above the receiver's `Σ.F` (`tree_of_kept_below_F`). Publication is complete on entry into
   `K`: every fresh admission by an honest node, accepted into `Σ.T` or not, is published in the same event
   (`forwardAtKept_at`), and within the synchrony window every honest recipient admits the block to its `K`
-  before the observation deadline (`kept_relay_syncUntil_at`). The wrapper nests its parent's wrapper
-  only. Under the witnessed timeout a gated row's witness may lie off the parent's chain, so the envelope
-  must be extended with the witnesses' wrappers (and `decodeForward` and the release dependencies with
-  it); until then the relay of `K` is open (`docs/notes/witnessed-timeout-stage-b.md`).
+  before the observation deadline (`kept_relay_syncUntil_at`).
+
+  The wrapper carries its parent's wrapper (none for a genesis parent), then the stored wrappers of all
+  distinct witness roots of its block (`witnessRoots`: the roots its gate names against the parent's kept
+  state, in payload order, without genesis), then the block (`forwardObj`). Under the witnessed timeout a
+  gated row's witness may lie off the parent's chain; processing its wrapper before the child supplies the
+  receiver's gate (`forward_receipt_kept_at`, by induction on the envelope). Release waits for every carried
+  wrapper to be held (`forwardDeps`). `decodeForward` parses the parent chain only: the witness wrappers
+  are checked where they are used, by their own decoding. The queue collects witness wrappers with
+  `filterMap` rather than refusing on a missing one: the gate keeps every witness root in `K` before the
+  admission and the covering wrapper map has a wrapper for every kept root, so on reachable states none is
+  missing, and the relay proof needs the wrappers, not the refusal. Wire size is a deployment concern, not
+  modelled: an envelope nests its parent chain and, at each level, up to one witness wrapper per distinct
+  gated root, each with its own nesting, so its size is not bounded by the chain length alone. A deployment
+  bounds it by the number of gated roots per block (one timeout per validator per height) or by forwarding
+  witnesses by reference to wrappers already sent.
 
   EPBS is out of this change's scope. Its family shares the FG handler, so its stores carry `K`, but its
   ingest still requires the parent in `Σ.T` before the handler runs (a `K`-only parent stalls the child as a

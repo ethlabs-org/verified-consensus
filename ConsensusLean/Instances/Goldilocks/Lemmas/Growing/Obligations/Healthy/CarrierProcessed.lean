@@ -133,7 +133,7 @@ theorem carrier_processed_of_honest_at (Q : FinalQueryAt S A V) :
   have htk : Q.trace.time k = Q.params.ts s := by
     rw [hk.2.2, honestProposalRun_slot_at hP, Q.params.slotTime_eq]
     simp [AC.ACParams.ts]
-  obtain ⟨r, p, hr, horg, _, _, htime, _, hdecode⟩ :=
+  obtain ⟨r, p, -, hr, horg, _, _, htime, _, hdecode⟩ :=
     (forwardAtAcceptanceAt_iff S Q.run.2 Q.hn _ _ _).mp
       (forwardAtAcceptance_at S Q.run.2 Q.hn Q.valid) _ _ _ hmem hacc
   have hnet : Q.run.2.log.PSync Q.run.2.point Q.gst :=

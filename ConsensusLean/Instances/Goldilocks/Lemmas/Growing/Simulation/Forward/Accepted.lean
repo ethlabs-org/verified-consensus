@@ -25,10 +25,10 @@ The signer is honest at its stamp, with the envelope its genuine release there.
 
 Every wrapper nested in a genuine release is in the signer's view after it, hence was itself
 released, and admitted to `K`, by the signer while honest (`released_forward_source_kept_at`).
-The parent-first traversal is `forward_receipt_kept_at`, with the receiver read on its prefix
-through the later of `t₀` and the delivery. The envelope nests the parent's wrapper only:
-under the witnessed timeout a gated witness may lie off the parent's chain, and the envelope must
-gain witness children (open, `docs/notes/witnessed-timeout-stage-b.md`). -/
+Each such wrapper also carries the wrappers of its block's witness roots
+(`released_forward_witnesses_carried`). The dependency-first traversal is
+`forward_receipt_kept_at`, with the receiver read on its prefix through the later of `t₀` and the
+delivery. -/
 
 namespace Consensus.Goldilocks.Simulation
 
@@ -87,14 +87,39 @@ private theorem released_forward_source_kept_at (hv : rho.ExecutionValid)
   exact ⟨k, hk.trans_le (cutMap_mono S rho hn (by omega)), hkx ▸ ha, ht,
     hst ▸ sendsAt_time_le S rho hv hsj hs (by omega)⟩
 
+/-- **Witness wrappers in a genuine release.** A forwarding wrapper signed by `x`, contained in an
+object that `x` released while honest, and whose block `x` admitted to `K` at cut `k` while honest,
+carries a wrapper signed by `x` of every witness root of its block (read against `x`'s kept state
+of the parent after that cut), stamped no later than it.
+
+The wrapper was queued at that admission (`queueAccepted`), with the stored wrappers of the witness
+roots; each witness root is kept before the admission (the gate), so the covering wrapper map
+(`WrappersCover`) has its wrapper, which decodes with origin `x` (`WrappersDecoded`). Open
+(`docs/notes/witnessed-timeout-stage-b.md`). -/
+private theorem released_forward_witnesses_carried (hv : rho.ExecutionValid)
+    {j₀ : Nat} {x : Fin (Fintype.card V)} {t : Time} {o q : Wire (Fintype.card V) S.vote}
+    (hs : rho.SendsAt (rho.key x) j₀ t) (ho : o ∈ rho.releasesAt j₀)
+    (hx : rho.key x ∉ rho.faultyAt t) (hq : Model.Obj.Contains o q)
+    {tq : Time} {pq : Option (Wire (Fintype.card V) S.vote)} {C : Blk (S.params (Model.pubOf E) hn)}
+    (hd : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash q) q =
+      some (x, tq, pq, C))
+    {k : Nat} (hk : (simTraceAt S rho hn).KeptAt x k C)
+    (hxk : x ∈ honestKeysAt S rho ((simTraceAt S rho hn).time k)) :
+    ∀ pr, C.parent = some pr →
+      ∀ w ∈ witnessRoots (S.params (Model.pubOf E) hn)
+          (((simTraceAt S rho hn).state x (k + 1)).fg.keptσ pr) C,
+        ∃ qw ∈ q.carried, ∃ tw pw W,
+          decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash q) qw =
+            some (x, tw, pw, W) ∧ W.root = w ∧ tw ≤ tq := by
+  sorry -- STAGE-B: witness wrappers of a released forward
+
 /-- **The relay of `K` at a receipt.** A receipt of a forwarding envelope that its signer released
 while honest at its stamp `t` puts the forwarded block in the recipient's `K` by the end of the
 receipt's event, at the recipient's cut at the latest: the result is read at the end of the
 event's cuts `cutMap (i + 1)`, through which the recipient, honest at the delivery, is read on its
 prefix. No premise reads the recipient's `Σ.F`. The signer may be compromised before the delivery.
-
-The envelope nests the parent's wrapper only; under the witnessed timeout the receiver's gate is
-not yet supplied (open: witness children). -/
+The envelope's witness wrappers supply the recipient's gate (`released_forward_witnesses_carried`).
+-/
 theorem received_forward_kept_end_of_released_at (hv : rho.ExecutionValid)
     (hnc : Compose.NoCollRun (digestOf S rho) (simTraceAt S rho hn))
     {i : Nat} {v : V} {receipt o : Wire (Fintype.card V) S.vote}
@@ -154,13 +179,28 @@ theorem received_forward_kept_end_of_released_at (hv : rho.ExecutionValid)
       decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash receipt) q =
         some (x, tq, pq, C) →
       ∃ k, (simTraceAt S rho hn).KeptAt x k C ∧
-        x ∈ honestKeysAt S rho ((simTraceAt S rho hn).time k) := by
+        x ∈ honestKeysAt S rho ((simTraceAt S rho hn).time k) ∧
+        ∀ pr, C.parent = some pr →
+          ∀ w ∈ witnessRoots (S.params (Model.pubOf E) hn)
+              (((simTraceAt S rho hn).state x (k + 1)).fg.keptσ pr) C,
+            ∃ qw ∈ q.carried, ∃ tw pw W,
+              decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash receipt) qw =
+                some (x, tw, pw, W) ∧ W.root = w ∧ tw ≤ tq := by
     intro q tq pq C hq hdec
-    obtain ⟨k, _, ha, hk, htq⟩ := released_forward_source_kept_at S rho hn hv hs₀ ho₀ hx hq
-      ((decodeForward_receipt_iff S rho hn (hc.trans hq)).mp hdec)
-    refine ⟨k, ha, ?_⟩
-    rw [mem_honestKeysAt_iff, hk]
-    exact fun h => hx (rho.faultyAt_mono ((min_le_left _ _).trans htq) h)
+    have hdec' := (decodeForward_receipt_iff S rho hn (hc.trans hq)).mp hdec
+    obtain ⟨k, _, ha, hk, htq⟩ := released_forward_source_kept_at S rho hn hv hs₀ ho₀ hx hq hdec'
+    have hxk : x ∈ honestKeysAt S rho ((simTraceAt S rho hn).time k) := by
+      rw [mem_honestKeysAt_iff, hk]
+      exact fun h => hx (rho.faultyAt_mono ((min_le_left _ _).trans htq) h)
+    refine ⟨k, ha, hxk, fun pr hpr w hw => ?_⟩
+    obtain ⟨qw, hqw, tw, pw, W, hdw, hW, htw⟩ :=
+      released_forward_witnesses_carried S rho hn hv hs₀ ho₀ hx hq hdec' ha hxk pr hpr w hw
+    have hcw : Model.Obj.Contains receipt qw :=
+      hc.trans (hq.trans (Model.Obj.Contains.step hqw (.refl _)))
+    refine ⟨qw, hqw, tw, pw, W, ?_, hW, htw⟩
+    rw [decodeForward_receipt_iff S rho hn hcw,
+      ← decodeForward_receipt_iff S rho hn (Model.Obj.Contains.step hqw (.refl _))]
+    exact hdw
   exact ⟨e, hej, forward_receipt_kept_at hrun hnc hu0 hbe hyu B o σ t p r e hd' hsub hej htu
     hsource⟩
 

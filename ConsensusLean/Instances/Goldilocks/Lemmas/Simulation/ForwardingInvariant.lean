@@ -29,14 +29,15 @@ variable {binding : VoteBinding}
 whether their guards succeed or whether the parent has already been published. -/
 def ForwardQueueCanonical {sp : AC.ACParams}
     (st : State sp binding) : Prop :=
-  ∀ q ∈ st.forwards, ∃ p : Option (Wire sp.n binding), ∃ B, q.2 = p.toList ++ [blockObj sp B]
+  ∀ q ∈ st.forwards, ∃ (p : Option (Wire sp.n binding)) (ws : List _) (B : Blk sp),
+    q.2 = p.toList ++ ws ++ [blockObj sp B]
 
 /-- Expose only the queue-shape proposition, not the definition body. -/
 theorem forwardQueueCanonical_iff {sp : AC.ACParams}
     (st : State sp binding) :
     ForwardQueueCanonical st ↔
-      ∀ q ∈ st.forwards, ∃ p : Option (Wire sp.n binding), ∃ B,
-        q.2 = p.toList ++ [blockObj sp B] := by rfl
+      ∀ q ∈ st.forwards, ∃ (p : Option (Wire sp.n binding)) (ws : List _) (B : Blk sp),
+        q.2 = p.toList ++ ws ++ [blockObj sp B] := by rfl
 
 /-- The handler's acceptance fold preserves canonical payload shape. -/
 private theorem forwardQueueCanonical_apply {sp : AC.ACParams}
@@ -44,21 +45,21 @@ private theorem forwardQueueCanonical_apply {sp : AC.ACParams}
     (h : ForwardQueueCanonical st) : ForwardQueueCanonical (apply st origin r) := by
   rw [forwardQueueCanonical_iff] at h ⊢
   intro q hq
-  rcases apply_forward_origin st origin r q hq with hq | ⟨B, acc, p, _, _, _, he⟩
+  rcases apply_forward_origin st origin r q hq with hq | ⟨B, acc, p, ws, _, _, _, he⟩
   · exact h q hq
-  · exact ⟨p, B, congrArg Prod.snd he⟩
+  · exact ⟨p, ws, B, congrArg Prod.snd he⟩
 
 /-- Canonical queue payloads become canonical signed forwarding objects. -/
 private theorem forwardQueueCanonical_pending {sp : AC.ACParams}
     (st : State sp binding)
     (h : ForwardQueueCanonical st) :
-    ∀ o ∈ pendingWrappers st, ∃ t p B, o = forwardObj sp st.self t p B := by
+    ∀ o ∈ pendingWrappers st, ∃ t p ws B, o = forwardObj sp st.self t p ws B := by
   rw [forwardQueueCanonical_iff] at h
   intro o ho
   rw [pendingWrappers_eq] at ho
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp ho
-  obtain ⟨p, B, he⟩ := h q hq
-  exact ⟨q.1, p, B, by simp only [he, forwardObj]⟩
+  obtain ⟨p, ws, B, he⟩ := h q hq
+  exact ⟨q.1, p, ws, B, by simp only [he, forwardObj]⟩
 
 private theorem canonical_recordOwn {sp : AC.ACParams}
     (st : State sp binding) o hs
@@ -704,12 +705,13 @@ private theorem processOne_acceptance_pending {sp : AC.ACParams}
     (tail : List (Wire sp.n binding)) (hcover : WrappersCover st)
     (he : canonEvent sp io hs o = some (.block B))
     (ha : .fg (.block B true) ∈ (Node.onBlock st.self st.node st.now B).2) :
-    ∃ p : Option (Wire sp.n binding), (st.now, p.toList ++ [blockObj sp B]) ∈
+    ∃ (p : Option (Wire sp.n binding)) (ws : List _),
+      (st.now, p.toList ++ ws ++ [blockObj sp B]) ∈
       (tail.foldl (processOne io hs) (processOne io hs st o)).forwards := by
-  obtain ⟨p, hp⟩ := onBlock_queues_acceptance st B hcover
+  obtain ⟨p, ws, hp⟩ := onBlock_queues_acceptance st B hcover
     (node_onBlock_fresh_of_accepted st.self st.node st.now B ha)
-  refine ⟨p, process_fold_forwards_mono io hs tail _ ?_⟩
-  have hm : (st.now, p.toList ++ [blockObj sp B]) ∈
+  refine ⟨p, ws, process_fold_forwards_mono io hs tail _ ?_⟩
+  have hm : (st.now, p.toList ++ ws ++ [blockObj sp B]) ∈
       (apply st none (Node.onBlock st.self st.node st.now B)).forwards := by
     rw [hp]
     exact List.mem_append_right _ (List.mem_singleton_self _)
@@ -727,7 +729,8 @@ theorem deliverRecs_acceptance_pending {sp : AC.ACParams}
     (hcover : WrappersCover st) (r : CutRec sp) (B : Blk sp)
     (hr : r ∈ deliverRecs io proposer dg hs st.self st.now event xs st.node sub)
     (hb : r.label = .fg (.block B true)) :
-    ∃ p : Option (Wire sp.n binding), (st.now, p.toList ++ [blockObj sp B]) ∈
+    ∃ (p : Option (Wire sp.n binding)) (ws : List _),
+      (st.now, p.toList ++ ws ++ [blockObj sp B]) ∈
       (xs.foldl (processOne io hs) st).forwards := by
   induction xs generalizing st sub with
   | nil => simp only [deliverRecs_nil, List.not_mem_nil] at hr
@@ -774,7 +777,8 @@ private theorem processOne_kept_entry_pending {sp : AC.ACParams}
     (st : State sp binding) (o : Wire sp.n binding) (B : Blk sp) (hcover : WrappersCover st)
     (h0 : st.node.fg.kept B.root = none)
     (h1 : (processOne io hs st o).node.fg.kept B.root = some B) :
-    ∃ p : Option (Wire sp.n binding), (st.now, p.toList ++ [blockObj sp B]) ∈
+    ∃ (p : Option (Wire sp.n binding)) (ws : List _),
+      (st.now, p.toList ++ ws ++ [blockObj sp B]) ∈
       (processOne io hs st o).forwards := by
   have hnode := processOne_node (fun _ => st.self) (fun _ _ _ _ _ => 0) io hs st o
   -- An event without block cuts leaves `K` unchanged.
@@ -805,13 +809,13 @@ private theorem processOne_kept_entry_pending {sp : AC.ACParams}
         by_cases hr : B.root = C.root
         · rw [hr, Function.update_self] at hk; exact Option.some.inj hk
         · rw [Function.update_of_ne hr, h0] at hk; cases hk
-    obtain ⟨p, hp⟩ := onBlock_queues_acceptance st C hcover
+    obtain ⟨p, ws, hp⟩ := onBlock_queues_acceptance st C hcover
       ⟨by rw [h0]; rfl, by rw [hk]; rfl⟩
-    have hm : (st.now, p.toList ++ [blockObj sp C]) ∈
+    have hm : (st.now, p.toList ++ ws ++ [blockObj sp C]) ∈
         (apply st none (Node.onBlock st.self st.node st.now C)).forwards := by
       rw [hp]
       exact List.mem_append_right _ (List.mem_singleton_self _)
-    refine ⟨p, ?_⟩
+    refine ⟨p, ws, ?_⟩
     simp only [AsChainShape.processOne_eq, he]
     unfold relayIf
     split <;> exact hm
@@ -841,7 +845,8 @@ theorem foldl_processOne_kept_entry_pending {sp : AC.ACParams}
     ∀ (xs : List (Wire sp.n binding)) (st : State sp binding), WrappersCover st →
       st.node.fg.kept B.root = none →
       (xs.foldl (processOne io hs) st).node.fg.kept B.root = some B →
-      ∃ p : Option (Wire sp.n binding), (st.now, p.toList ++ [blockObj sp B]) ∈
+      ∃ (p : Option (Wire sp.n binding)) (ws : List _),
+      (st.now, p.toList ++ ws ++ [blockObj sp B]) ∈
         (xs.foldl (processOne io hs) st).forwards := by
   intro xs
   induction xs with
@@ -857,8 +862,8 @@ theorem foldl_processOne_kept_entry_pending {sp : AC.ACParams}
       have hXB := foldl_processOne_kept_mono io hs os _ hX
       rw [h1] at hXB
       obtain rfl := (Option.some.inj hXB).symm
-      obtain ⟨p, hp⟩ := processOne_kept_entry_pending io hs st o X hcover h0 hX
-      exact ⟨p, process_fold_forwards_mono io hs os _ hp⟩
+      obtain ⟨p, ws, hp⟩ := processOne_kept_entry_pending io hs st o X hcover h0 hX
+      exact ⟨p, ws, process_fold_forwards_mono io hs os _ hp⟩
 
 /-- A record of a recursive receipt traversal leaves its kept blocks kept at the traversal's
 end. -/
@@ -911,7 +916,8 @@ theorem deliverRecs_kept_entry_pending {sp : AC.ACParams}
     (hcover : WrappersCover st) (r : CutRec sp) (B : Blk sp)
     (hr : r ∈ deliverRecs io proposer dg hs st.self st.now event xs st.node sub)
     (hk : r.post.fg.kept B.root = some B) (h0 : st.node.fg.kept B.root = none) :
-    ∃ p : Option (Wire sp.n binding), (st.now, p.toList ++ [blockObj sp B]) ∈
+    ∃ (p : Option (Wire sp.n binding)) (ws : List _),
+      (st.now, p.toList ++ ws ++ [blockObj sp B]) ∈
       (xs.foldl (processOne io hs) st).forwards :=
   foldl_processOne_kept_entry_pending io hs B xs st hcover h0
     (deliverRecs_post_kept proposer dg io hs event hk xs st sub hr)
@@ -1169,20 +1175,20 @@ private theorem dutyStep_propose_kept_pending {V : Type} [Fintype V] {E : Env V}
     (hf : ((propose (shapeOf S hn nd) s).1.node.fg.kept B.root).isNone ∧
       ((Node.onBlock (propose (shapeOf S hn nd) s).1.self (propose (shapeOf S hn nd) s).1.node
         (propose (shapeOf S hn nd) s).1.now B).1.fg.kept B.root).isSome) :
-    ∃ p, forwardObj (S.params (pubOf E) hn) (shapeOf S hn nd).self
-      (shapeOf S hn nd).now p B ∈
+    ∃ p ws, forwardObj (S.params (pubOf E) hn) (shapeOf S hn nd).self
+      (shapeOf S hn nd).now p ws B ∈
         pendingWrappers (shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1) := by
   obtain ⟨hsel, hcs⟩ := dutyStep_propose_candidate_eq S rho v nd s hs _ ho
   have hrole : (protoOf (compiled (goldilocks S)) E).role (.propose s hs) = .proposer s := rfl
   simp only [Model.Run.dutyStep, hrole, hsel, ↓reduceIte, hcs] at ho ⊢
   rw [releaseAll_singleton_recorded _ _ _ _ _ ho]
-  change ∃ p, forwardObj (S.params (pubOf E) hn) (shapeOf S hn nd).self
-    (shapeOf S hn nd).now p B ∈ pendingWrappers
+  change ∃ p ws, forwardObj (S.params (pubOf E) hn) (shapeOf S hn nd).self
+    (shapeOf S hn nd).now p ws B ∈ pendingWrappers
       (recordOwn (((protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).1.1 hn)
         (blockObj _ B) (digests rho.hash (blockObj _ B)))
   rw [shapeOf_act_propose S hn, recordOwn_canonical_block S rho hn _ B hpar hroot]
-  obtain ⟨p, hp⟩ := onBlock_queues_acceptance _ B hc hf
-  refine ⟨p, ?_⟩
+  obtain ⟨p, ws, hp⟩ := onBlock_queues_acceptance _ B hc hf
+  refine ⟨p, ws, ?_⟩
   rw [pendingWrappers_eq, hp]
   refine List.mem_map.mpr ⟨_, List.mem_append_right _ (List.mem_singleton_self _), ?_⟩
   change (Obj.mk (.signed (propose (shapeOf S hn nd) s).1.self .poll) _ _ :
@@ -1225,8 +1231,8 @@ theorem dutyStep_propose_acceptance_queued {V : Type} [Fintype V] {E : Env V}
     (ha : .fg (.block B true) ∈ (Node.tickStep (runProposer S rho hn) (digestOf S rho)
       (rho.ownKey v) (shapeOf S hn nd).node (shapeOf S hn nd).now
       (encodeTxs nd.st.2) .proposal).2) :
-    ∃ p, forwardObj (S.params (pubOf E) hn) (shapeOf S hn nd).self
-      (shapeOf S hn nd).now p B ∈
+    ∃ p ws, forwardObj (S.params (pubOf E) hn) (shapeOf S hn nd).self
+      (shapeOf S hn nd).now p ws B ∈
         pendingWrappers (shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1) := by
   obtain ⟨hroot, hpar⟩ := proposal_acceptance_block_fields _ _ _ _ _ _ B ha
   exact dutyStep_propose_kept_pending S rho hn v nd s hs B hpar hroot
@@ -1284,8 +1290,8 @@ theorem dutyStep_propose_kept_queued {V : Type} [Fintype V] {E : Env V}
     (h1 : ((Node.tickStep (runProposer S rho hn) (digestOf S rho)
       (rho.ownKey v) (shapeOf S hn nd).node (shapeOf S hn nd).now
       (encodeTxs nd.st.2) .proposal).1.fg.kept B.root).isSome) :
-    ∃ p, forwardObj (S.params (pubOf E) hn) (shapeOf S hn nd).self
-      (shapeOf S hn nd).now p B ∈
+    ∃ p ws, forwardObj (S.params (pubOf E) hn) (shapeOf S hn nd).self
+      (shapeOf S hn nd).now p ws B ∈
         pendingWrappers (shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1) := by
   obtain ⟨hroot, hpar, hpost⟩ := proposal_block_onBlock _ _ _ _ _ _ B ha
   have hnode : (propose (shapeOf S hn nd) s).1.node =
@@ -1385,8 +1391,12 @@ theorem WrappersDecoded.enqueue {sp : AC.ACParams}
     (root : Nat) (p : Option (Wire sp.n binding)) (hr : B.parent = some root)
     (hp : (if root = sp.genesisRoot then some none else
       (st.wrappers root).map some) = some p)
-    (hd : decodeForward sp (tables (forwardObj sp st.self st.now p B))
-      (forwardObj sp st.self st.now p B) = some (st.self, st.now, p, B)) :
+    (hd : decodeForward sp
+      (tables (forwardObj sp st.self st.now p
+        ((witnessRoots sp (st.node.fg.keptσ root) B).filterMap st.wrappers) B))
+      (forwardObj sp st.self st.now p
+        ((witnessRoots sp (st.node.fg.keptσ root) B).filterMap st.wrappers) B) =
+        some (st.self, st.now, p, B)) :
     WrappersDecoded tables (queueAccepted st B) := by
   have hm := (queueAccepted_of_parent st B root p hr hp).1
   have hq := (queueAccepted_of_parent st B root p hr hp).2
@@ -1431,25 +1441,27 @@ theorem WrappersDecoded.engine_enqueue {V : Type} [Fintype V] {E : Env V}
     WrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash)
       (queueAccepted st B) := by
   apply h.enqueue B root p hr hp
-  have hc : Obj.Contains (forwardObj (S.params (pubOf E) hn) st.self st.now p B)
+  generalize (witnessRoots (S.params (pubOf E) hn) (st.node.fg.keptσ root) B).filterMap
+    st.wrappers = ws
+  have hc : Obj.Contains (forwardObj (S.params (pubOf E) hn) st.self st.now p ws B)
       (blockObj _ B) :=
     Obj.Contains.step (List.mem_append_right _ (List.mem_singleton_self _)) (Obj.Contains.refl _)
   have hb' := decodeBlock_transport hb (show
-      rootOf (digests rho.hash (forwardObj (S.params (pubOf E) hn) st.self st.now p B))
+      rootOf (digests rho.hash (forwardObj (S.params (pubOf E) hn) st.self st.now p ws B))
         (headerOf _ B) = rootOf (digests rho.hash (blockObj _ B)) (headerOf _ B) by
     exact (rootOf_digests_of_mem S rho _ _ (List.mem_filterMap.mpr ⟨_, hc, rfl⟩)).trans
       (rootOf_digests_blockObj S rho hn B).symm)
   by_cases hg : root = (S.params (pubOf E) hn).genesisRoot
   · simp only [hg, ↓reduceIte, Option.some.injEq] at hp
     subst p
-    exact decodeForward_genesis _ _ _ B hb' (hr.trans (congrArg some hg)) ht hs
+    exact decodeForward_genesis _ _ _ _ B hb' (hr.trans (congrArg some hg)) ht hs
   · simp only [hg, ↓reduceIte, Option.map_eq_some_iff] at hp
     obtain ⟨parent, hparent, rfl⟩ := hp
     obtain ⟨pt, pp, A, hd, hroot, htime⟩ := h.stored root parent hparent
     have hcontains : Obj.Contains
-        (forwardObj (S.params (pubOf E) hn) st.self st.now (some parent) B) parent :=
+        (forwardObj (S.params (pubOf E) hn) st.self st.now (some parent) ws B) parent :=
       Obj.Contains.step (by simp [forwardObj, Obj.carried]) (Obj.Contains.refl _)
-    exact decodeForward_parent _ st.self st.now pt B A parent pp hb'
+    exact decodeForward_parent _ st.self st.now pt ws B A parent pp hb'
       ((decodeForward_receipt_iff S rho hn hcontains).mpr hd)
       (hr.trans (congrArg some hroot.symm)) (hroot ▸ hg)
       (hslot parent pt pp A hparent hd) htime ht hs

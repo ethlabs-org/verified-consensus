@@ -261,7 +261,7 @@ theorem dependencies_voteForward {n : Nat} (held : List (Wire n binding))
     (dependencies n).ready held
       (.mk (.signed x .poll) (.data (.voteForward t (encodeVote v))) [voteObj v z]) = true := by
   cases hp : binding.participationKind <;>
-    simp only [dependencies, forwardParent?, voteObj, VoteBinding.voteRole, hp,
+    simp only [dependencies, forwardDeps, voteObj, VoteBinding.voteRole, hp,
       Model.Obj.parts, Model.Obj.parts.partsList,
       List.append_nil, List.all_cons, List.all_nil, Bool.and_self]
 
@@ -283,22 +283,20 @@ theorem dependencies_item {n : Nat} (held : List (Wire n binding))
     (auth : Model.Auth n (ShapeRole binding.Kind)) (h : Header Info)
     (atts : List (FG.Att n)) (p : Payload n) :
     (dependencies n).ready held (.mk auth (.item h) (payloadObjs atts p)) = true := by
-  simp only [dependencies, forwardParent?, payloadObjs, Model.Obj.parts,
-      List.all_cons, Bool.true_and, List.all_eq_true]
-  simp only [Model.Obj.partsList_eq]
-  simp only [List.mem_flatMap, List.mem_map, attObj,
-      exists_exists_and_eq_and, Model.Obj.parts, Model.Obj.parts.partsList, List.mem_cons,
-      List.not_mem_nil, or_false]
-  rintro x ⟨a, _, rfl⟩
-  rfl
+  simp only [dependencies, List.all_eq_true, decide_eq_true_eq]
+  intro part hp dep hd
+  simp only [payloadObjs, Model.Obj.parts, Model.Obj.partsList_eq, List.mem_cons,
+    List.mem_flatMap, List.mem_map, attObj, exists_exists_and_eq_and, Model.Obj.parts.partsList,
+    List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | ⟨a, -, rfl⟩ <;> simp [forwardDeps] at hd
 
 /-- A dependency projected from a forwarding shape is a carried object. -/
-private theorem forwardParent_contains {n : Nat} (o parent : Wire n binding)
-    (h : forwardParent? o = some parent) : Model.Obj.Contains o parent := by
-  unfold forwardParent? at h
+private theorem forwardDeps_contains {n : Nat} (o dep : Wire n binding)
+    (h : dep ∈ forwardDeps o) : Model.Obj.Contains o dep := by
+  unfold forwardDeps at h
   split at h
-  · cases h
-    exact Model.Obj.Contains.step (by simp [Model.Obj.carried]) (.refl _)
+  · exact Model.Obj.Contains.step (by simpa [Model.Obj.carried] using List.dropLast_subset _ h)
+      (.refl _)
   · cases h
 
 /-- Relaying already-held objects cannot introduce an unmet wrapper dependency. -/
@@ -306,143 +304,200 @@ theorem dependencies_relay {n : Nat} (seen cs : List (Wire n binding))
     (h : ∀ c ∈ cs, c ∈ seen.flatMap Model.Obj.parts) :
     (dependencies n (binding := binding)).ready (seen.flatMap Model.Obj.parts)
       (.mk .none (.data .relay) cs) = true := by
-  have hrelay : forwardParent? (binding := binding) (.mk .none (.data .relay) cs) = none := rfl
-  simp only [dependencies, Model.Obj.parts, List.all_cons, hrelay, Bool.true_and,
-    Model.Obj.partsList_eq, List.all_eq_true]
-  intro part hp
+  have hrelay : forwardDeps (binding := binding) (.mk .none (.data .relay) cs) = [] := rfl
+  simp only [dependencies, Model.Obj.parts, List.all_cons, hrelay, List.all_nil, Bool.true_and,
+    Model.Obj.partsList_eq, List.all_eq_true, decide_eq_true_eq]
+  intro part hp dep hd
   obtain ⟨c, hc, hp⟩ := List.mem_flatMap.mp hp
-  cases he : forwardParent? (binding := binding) part with
-  | none => rfl
-  | some parent =>
-    apply decide_eq_true
-    obtain ⟨root, hr, hd⟩ := List.mem_flatMap.mp (h c hc)
-    exact List.mem_flatMap.mpr
-      ⟨root, hr, (show Model.Obj.Contains root c from hd).trans
-        ((show Model.Obj.Contains c part from hp).trans (forwardParent_contains part parent he))⟩
+  obtain ⟨root, hr, hdr⟩ := List.mem_flatMap.mp (h c hc)
+  exact List.mem_flatMap.mpr
+    ⟨root, hr, (show Model.Obj.Contains root c from hdr).trans
+      ((show Model.Obj.Contains c part from hp).trans (forwardDeps_contains part dep hd))⟩
 
-/-- The parameter-free dependency projection preserves the exact parent reference. -/
-theorem forwardParent_forwardObj (origin : Fin sp.n) (t : Time)
-    (parent : Option (Wire sp.n binding)) (B : Blk sp) :
-    forwardParent? (forwardObj sp origin t parent B) = parent := by
-  cases parent <;> rfl
+/-- The parameter-free dependency projection gives the exact parent and witness references. -/
+theorem forwardDeps_forwardObj (origin : Fin sp.n) (t : Time)
+    (parent : Option (Wire sp.n binding)) (ws : List (Wire sp.n binding)) (B : Blk sp) :
+    forwardDeps (forwardObj sp origin t parent ws B) = parent.toList ++ ws := by
+  simp [forwardDeps, forwardObj]
 
 /-- A forwarding wrapper passes the dependency guard once its exact carried objects
 are held. Nested dependencies are already contained in those held objects. -/
 private theorem dependencies_forwardObj (seen : List (Wire sp.n binding)) (origin : Fin sp.n)
-    (t : Time)
-    (parent : Option (Wire sp.n binding)) (B : Blk sp)
-    (h : ∀ c ∈ parent.toList ++ [blockObj sp B], c ∈ seen.flatMap Model.Obj.parts) :
+    (t : Time) (parent : Option (Wire sp.n binding)) (ws : List (Wire sp.n binding))
+    (B : Blk sp)
+    (h : ∀ c ∈ parent.toList ++ ws ++ [blockObj sp B], c ∈ seen.flatMap Model.Obj.parts) :
     (dependencies sp.n).ready (seen.flatMap Model.Obj.parts)
-      (forwardObj sp origin t parent B) = true := by
+      (forwardObj sp origin t parent ws B) = true := by
   classical
-  have htail := dependencies_relay seen (parent.toList ++ [blockObj sp B]) h
+  have htail := dependencies_relay seen (parent.toList ++ ws ++ [blockObj sp B]) h
   simp only [dependencies, Model.Obj.parts, List.all_cons,
     Model.Obj.partsList_eq] at htail
-  simp only [show forwardParent? (.mk .none (.data .relay)
-    (parent.toList ++ [blockObj sp B])) = none from rfl, Bool.true_and] at htail
-  have hparts : (forwardObj sp origin t parent B).parts =
-      forwardObj sp origin t parent B ::
-        (parent.toList ++ [blockObj sp B]).flatMap Model.Obj.parts := by
+  simp only [show forwardDeps (.mk .none (.data .relay)
+    (parent.toList ++ ws ++ [blockObj sp B])) = [] from rfl, List.all_nil, Bool.true_and] at htail
+  have hparts : (forwardObj sp origin t parent ws B).parts =
+      forwardObj sp origin t parent ws B ::
+        (parent.toList ++ ws ++ [blockObj sp B]).flatMap Model.Obj.parts := by
     simp only [forwardObj, Model.Obj.parts, Model.Obj.partsList_eq]
-  simp only [dependencies, hparts, List.all_cons, forwardParent_forwardObj, Bool.and_eq_true]
-  constructor
-  · cases parent with
-    | none => rfl
-    | some p => exact decide_eq_true (h p (by simp))
-  · exact htail
+  simp only [dependencies, hparts, List.all_cons, forwardDeps_forwardObj, Bool.and_eq_true]
+  refine ⟨?_, htail⟩
+  simp only [List.all_eq_true, decide_eq_true_eq]
+  intro c hc
+  exact h c (List.mem_append_left _ hc)
 
-/-- Exact held parent and child suffice for both forwarding release guards.
+/-- Exact held parent, witnesses and child suffice for both forwarding release guards.
 The remaining completeness obligation is to establish these holdings at each actual prefix. -/
 theorem forwardObj_release_guards {V : Type} [Fintype V] {E : Env V} (S : Setup)
     (hn : 1 ≤ Fintype.card V) (seen : List (Wire (Fintype.card V) S.vote))
     (x : Fin (Fintype.card V)) (t : Time) (p : Option (Wire (Fintype.card V) S.vote))
+    (ws : List (Wire (Fintype.card V) S.vote))
     (B : Blk (S.params (Model.pubOf E) hn))
-    (h : ∀ c ∈ p.toList ++ [blockObj _ B], c ∈ seen.flatMap Model.Obj.parts) :
+    (h : ∀ c ∈ p.toList ++ ws ++ [blockObj _ B], c ∈ seen.flatMap Model.Obj.parts) :
     Model.releasable (P := Model.protoOf (compiled (goldilocks S)) E) seen
-        (forwardObj _ x t p B) = true ∧
+        (forwardObj _ x t p ws B) = true ∧
       (Model.protoOf (compiled (goldilocks S)) E).dependencies.ready (Model.closure seen)
-        (forwardObj _ x t p B) = true := by
+        (forwardObj _ x t p ws B) = true := by
   classical
   refine ⟨?_, ?_⟩
-  · change (p.toList ++ [blockObj _ B]).all _ = true
+  · change (p.toList ++ ws ++ [blockObj _ B]).all _ = true
     apply List.all_eq_true.mpr
     intro c hc
     simp only [decide_eq_true_eq]
     exact h c hc
-  · exact dependencies_forwardObj seen x t p B h
+  · exact dependencies_forwardObj seen x t p ws B h
 
 variable (sp) in
 open Classical in
-/-- Parse a canonical authenticated forwarding chain, using the same engine digests for all
-nested blocks. A parent wrapper has the same origin, an earlier slot and no later timestamp.
-The genesis-root parent terminates the chain. These are wire checks only: actual acceptance
-and first-release provenance must be established separately for honest origins. -/
+/-- Parse a canonical authenticated forwarding envelope, using the same engine digests for all
+nested blocks. The last carried object is the canonical child. For a genesis-root parent every
+earlier object is a witness wrapper; otherwise the first is the parent wrapper (same origin, an
+earlier slot, no later timestamp) and the rest are witness wrappers. Witness wrappers are not
+parsed: the receiver processes them as delivered objects. These are wire checks only: actual
+admission, first-release provenance and witness completeness are established separately for
+honest origins. -/
 noncomputable def decodeForward (hs : List (Header Info × Nat)) :
     Wire sp.n binding → Option (Fin sp.n × Time × Option (Wire sp.n binding) × Blk sp)
-  | .mk (.signed origin .poll) (.data (.forward t)) [child] => do
+  | .mk (.signed origin .poll) (.data (.forward t)) (c :: cs) => do
+      let child := (c :: cs).getLast (List.cons_ne_nil c cs)
       let B ← decodeBlock sp hs child
-      if child = blockObj sp B ∧ B.parent = some sp.genesisRoot ∧
-          0 ≤ t ∧ sp.toParams.slotTime B.slot ≤ t then
-        some (origin, t, none, B)
-      else none
-  | .mk (.signed origin .poll) (.data (.forward t)) [parent, child] => do
-      let B ← decodeBlock sp hs child
-      let (parentOrigin, parentTime, _, A) ← decodeForward hs parent
-      if child = blockObj sp B ∧ parentOrigin = origin ∧ B.parent = some A.root ∧
-          A.root ≠ sp.genesisRoot ∧ A.slot < B.slot ∧ parentTime ≤ t ∧
-          0 ≤ t ∧ sp.toParams.slotTime B.slot ≤ t then
-        some (origin, t, some parent, B)
+      if child = blockObj sp B ∧ 0 ≤ t ∧ sp.toParams.slotTime B.slot ≤ t then
+        if B.parent = some sp.genesisRoot then some (origin, t, none, B)
+        else if cs = [] then none
+        else do
+          let (parentOrigin, parentTime, _, A) ← decodeForward hs c
+          if parentOrigin = origin ∧ B.parent = some A.root ∧ A.root ≠ sp.genesisRoot ∧
+              A.slot < B.slot ∧ parentTime ≤ t then
+            some (origin, t, some c, B)
+          else none
       else none
   | _ => none
 termination_by o => sizeOf o
 
-/-- A genesis-parent forwarding wrapper decodes under the explicit wire checks. -/
+/-- The defining equation of the parser on a forwarding shape. -/
+theorem decodeForward_cons (hs : List (Header Info × Nat)) (origin : Fin sp.n) (t : Time)
+    (c : Wire sp.n binding) (cs : List (Wire sp.n binding)) :
+    decodeForward sp hs (.mk (.signed origin .poll) (.data (.forward t)) (c :: cs)) =
+      (decodeBlock sp hs ((c :: cs).getLast (List.cons_ne_nil c cs))).bind fun B =>
+        if (c :: cs).getLast (List.cons_ne_nil c cs) = blockObj sp B ∧ 0 ≤ t ∧
+            sp.toParams.slotTime B.slot ≤ t then
+          if B.parent = some sp.genesisRoot then some (origin, t, none, B)
+          else if cs = [] then none
+          else (decodeForward sp hs c).bind fun r =>
+            if r.1 = origin ∧ B.parent = some r.2.2.2.root ∧ r.2.2.2.root ≠ sp.genesisRoot ∧
+                r.2.2.2.slot < B.slot ∧ r.2.1 ≤ t then
+              some (origin, t, some c, B)
+            else none
+        else none := by
+  rw [decodeForward]
+  rfl
+
+/-- Only forwarding shapes with a carried object parse. -/
+theorem decodeForward_shape {hs : List (Header Info × Nat)} {o : Wire sp.n binding}
+    {x : Fin sp.n} {t : Time} {p : Option (Wire sp.n binding)} {B : Blk sp}
+    (h : decodeForward sp hs o = some (x, t, p, B)) :
+    ∃ c cs, o = .mk (.signed x .poll) (.data (.forward t)) (c :: cs) ∧
+      (c :: cs).getLast (List.cons_ne_nil c cs) = blockObj sp (binding := binding) B ∧
+      decodeBlock sp (binding := binding) hs (blockObj sp (binding := binding) B) = some B ∧
+      0 ≤ t ∧ sp.toParams.slotTime B.slot ≤ t ∧
+      ((p = none ∧ B.parent = some sp.genesisRoot) ∨
+        (p = some c ∧ cs ≠ [] ∧ ∃ pt pp A, decodeForward sp hs c = some (x, pt, pp, A) ∧
+          B.parent = some A.root ∧ A.root ≠ sp.genesisRoot ∧ A.slot < B.slot ∧ pt ≤ t)) := by
+  unfold decodeForward at h
+  split at h
+  · rename_i origin u c cs
+    simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    obtain ⟨C, hC, h⟩ := h
+    split at h
+    · rename_i hok
+      split at h
+      · rename_i hg
+        cases h
+        exact ⟨c, cs, rfl, hok.1, hok.1 ▸ hC, hok.2.1, hok.2.2, Or.inl ⟨rfl, hg⟩⟩
+      · split at h
+        · cases h
+        · rename_i hcs
+          simp only [Option.bind_eq_some_iff] at h
+          obtain ⟨⟨y, pt, pp, A⟩, hd, h⟩ := h
+          split at h
+          · rename_i hp
+            cases h
+            exact ⟨c, cs, rfl, hok.1, hok.1 ▸ hC, hok.2.1, hok.2.2,
+              Or.inr ⟨rfl, hcs, pt, pp, A, hp.1 ▸ hd, hp.2.1, hp.2.2.1, hp.2.2.2.1, hp.2.2.2.2⟩⟩
+          · cases h
+    · cases h
+  · cases h
+
+/-- A genesis-parent forwarding wrapper decodes under the explicit wire checks, whatever
+witnesses it carries. -/
 theorem decodeForward_genesis (hs : List (Header Info × Nat)) (origin : Fin sp.n)
-    (t : Time) (B : Blk sp)
+    (t : Time) (ws : List (Wire sp.n binding)) (B : Blk sp)
     (hb : decodeBlock sp (binding := binding) hs (blockObj sp (binding := binding) B) = some B)
     (hp : B.parent = some sp.genesisRoot) (ht : 0 ≤ t)
     (hslt : sp.toParams.slotTime B.slot ≤ t) :
-    decodeForward sp hs (forwardObj sp (binding := binding) origin t none B) =
+    decodeForward sp hs (forwardObj sp (binding := binding) origin t none ws B) =
       some (origin, t, none, B) := by
-  simp only [forwardObj, Option.toList_none, List.nil_append, decodeForward, hb, ht, true_and,
-    Option.bind_eq_bind, Option.bind_some, hp, hslt, and_self, ↓reduceIte]
+  obtain ⟨c, cs, hcs⟩ : ∃ c cs, ws ++ [blockObj sp (binding := binding) B] = c :: cs := by
+    cases ws with
+    | nil => exact ⟨_, [], rfl⟩
+    | cons w ws => exact ⟨w, ws ++ [_], rfl⟩
+  have hl : (c :: cs).getLast (List.cons_ne_nil c cs) = blockObj sp (binding := binding) B := by
+    simp only [← hcs, List.getLast_append_singleton]
+  simp only [forwardObj, Option.toList_none, List.nil_append, hcs, decodeForward_cons, hl, hb,
+    Option.bind_some, ht, hslt, and_self, ↓reduceIte, hp]
 
-/-- A non-genesis forwarding wrapper retains the exact same-origin parent wrapper. -/
+/-- A non-genesis forwarding wrapper retains the exact same-origin parent wrapper, whatever
+witnesses it carries. -/
 theorem decodeForward_parent (hs : List (Header Info × Nat)) (origin : Fin sp.n)
-    (t pt : Time) (B A : Blk sp) (parent : Wire sp.n binding) (pp : Option (Wire sp.n binding))
+    (t pt : Time) (ws : List (Wire sp.n binding)) (B A : Blk sp) (parent : Wire sp.n binding)
+    (pp : Option (Wire sp.n binding))
     (hb : decodeBlock sp (binding := binding) hs (blockObj sp (binding := binding) B) = some B)
     (hparent : decodeForward sp hs parent = some (origin, pt, pp, A))
     (hp : B.parent = some A.root) (hg : A.root ≠ sp.genesisRoot)
     (hslot : A.slot < B.slot) (hpt : pt ≤ t) (ht : 0 ≤ t)
     (hslt : sp.toParams.slotTime B.slot ≤ t) :
-    decodeForward sp hs (forwardObj sp origin t (some parent) B) =
+    decodeForward sp hs (forwardObj sp origin t (some parent) ws B) =
       some (origin, t, some parent, B) := by
-  simp only [forwardObj, Option.toList_some, List.cons_append, List.nil_append, decodeForward,
-    hb, hparent, ne_eq, ht, true_and, Option.bind_eq_bind, Option.bind_some, hg, not_false_eq_true,
-    hpt, hp, hslot, hslt, and_self, ↓reduceIte]
+  have hl : (parent :: (ws ++ [blockObj sp (binding := binding) B])).getLast
+      (List.cons_ne_nil _ _) = blockObj sp (binding := binding) B := by
+    rw [List.getLast_cons (by simp), List.getLast_append_singleton]
+  simp only [forwardObj, Option.toList_some, List.cons_append, List.nil_append,
+    decodeForward_cons, hl, hb, Option.bind_some, ht, hslt, and_self, ↓reduceIte,
+    List.append_eq_nil_iff, List.cons_ne_nil, and_false, hparent, hp, ne_eq, hg,
+    not_false_eq_true, hslot, hpt, and_self, Option.some.injEq]
 
-/-- Successful parsing identifies the entire authenticated object, not only its timestamp. -/
+/-- Successful parsing identifies the authenticated object up to its witness wrappers. -/
 theorem forwardObj_of_decodeForward (hs : List (Header Info × Nat)) (o : Wire sp.n binding)
     (origin : Fin sp.n) (t : Time) (parent : Option (Wire sp.n binding)) (B : Blk sp)
     (h : decodeForward sp hs o = some (origin, t, parent, B)) :
-    o = forwardObj sp origin t parent B := by
-  unfold decodeForward at h
-  split at h
-  · simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-    obtain ⟨C, _, h⟩ := h
-    split at h
-    · simp_all only [Option.some.injEq, Prod.mk.injEq, forwardObj, Model.Obj.mk.injEq,
-        List.self_eq_append_left, Option.toList_eq_nil_iff, and_self]
-    · cases h
-  · simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-    obtain ⟨C, _, ⟨⟨k, pt, pp, A⟩, _, h⟩⟩ := h
-    split at h
-    · simp_all only [ne_eq, Option.some.injEq, Prod.mk.injEq, forwardObj, Model.Obj.mk.injEq,
-        true_and, not_false_eq_true, and_self]
-      rw [← h.2.2.1]
-      rfl
-    · cases h
-  · simp at h
+    ∃ ws, o = forwardObj sp origin t parent ws B := by
+  obtain ⟨c, cs, rfl, hl, -, -, -, hcase⟩ := decodeForward_shape h
+  rcases hcase with ⟨rfl, -⟩ | ⟨rfl, hcs, -⟩
+  · refine ⟨(c :: cs).dropLast, ?_⟩
+    simp only [forwardObj, Option.toList_none, List.nil_append, ← hl,
+      List.dropLast_append_getLast]
+  · refine ⟨cs.dropLast, ?_⟩
+    have hl' : cs.getLast hcs = blockObj sp B := by rwa [List.getLast_cons hcs] at hl
+    simp only [forwardObj, Option.toList_some, List.cons_append, List.nil_append, ← hl',
+      List.dropLast_append_getLast]
 
 /-- Decoding a forwarding envelope identifies its canonical child using the supplied
 digests and bounds the child's slot by the acceptance stamp. -/
@@ -451,23 +506,8 @@ theorem decodeForward_child {hs : List (Header Info × Nat)} {o : Wire sp.n bind
     (h : decodeForward sp hs o = some (x, t, p, B)) :
     decodeBlock sp (binding := binding) hs (blockObj sp (binding := binding) B) = some B ∧
       sp.toParams.slotTime B.slot ≤ t := by
-  unfold decodeForward at h
-  split at h
-  · simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-    obtain ⟨C, hc, h⟩ := h
-    split at h
-    · rename_i hp
-      cases h
-      exact ⟨by simpa only [hp.1] using hc, hp.2.2.2⟩
-    · simp at h
-  · simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-    obtain ⟨C, hc, ⟨⟨y, pt, pp, A⟩, _, h⟩⟩ := h
-    split at h
-    · rename_i hp
-      cases h
-      exact ⟨by simpa only [hp.1] using hc, hp.2.2.2.2.2.2.2⟩
-    · simp at h
-  · simp at h
+  obtain ⟨c, cs, -, -, hb, -, hs', -⟩ := decodeForward_shape h
+  exact ⟨hb, hs'⟩
 
 /-- The parser's recursive parent is authenticated by the same source, precedes the
 child's slot and stamp, and names its exact parent root; the leaf names genesis. -/
@@ -478,73 +518,68 @@ theorem decodeForward_parent_cases {hs : List (Header Info × Nat)} {o : Wire sp
       ∃ parent pt pp A, p = some parent ∧
         decodeForward sp hs parent = some (x, pt, pp, A) ∧
         B.parent = some A.root ∧ A.root ≠ sp.genesisRoot ∧ A.slot < B.slot ∧ pt ≤ t := by
-  unfold decodeForward at h
-  split at h
-  · simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-    obtain ⟨C, _, h⟩ := h
-    split at h
-    · rename_i hp
-      cases h
-      exact Or.inl ⟨rfl, hp.2.1⟩
-    · simp at h
-  · simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-    obtain ⟨C, _, ⟨⟨y, pt, pp, A⟩, hd, h⟩⟩ := h
-    split at h
-    · rename_i hp
-      cases h
-      exact Or.inr ⟨_, pt, pp, A, rfl, hp.2.1 ▸ hd,
-        hp.2.2.1, hp.2.2.2.1, hp.2.2.2.2.1, hp.2.2.2.2.2.1⟩
-    · simp at h
-  · simp at h
+  obtain ⟨c, cs, -, -, -, -, -, hcase⟩ := decodeForward_shape h
+  rcases hcase with h | ⟨hp, -, pt, pp, A, hd, h1, h2, h3, h4⟩
+  · exact Or.inl h
+  · exact Or.inr ⟨c, pt, pp, A, hp, hd, h1, h2, h3, h4⟩
 
 /-- A decoded forwarding stamp is nonnegative. -/
 theorem decodeForward_time_nonneg {hs : List (Header Info × Nat)} {o : Wire sp.n binding}
     {x : Fin sp.n} {t : Time} {p : Option (Wire sp.n binding)} {B : Blk sp}
     (h : decodeForward sp hs o = some (x, t, p, B)) : 0 ≤ t := by
-  unfold decodeForward at h
-  split at h
-  · simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-    obtain ⟨C, _, h⟩ := h
-    split at h
-    · rename_i hp
-      cases h
-      exact hp.2.2.1
-    · simp at h
-  · simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-    obtain ⟨C, _, ⟨⟨y, pt, pp, A⟩, _, h⟩⟩ := h
-    split at h
-    · rename_i hp
-      cases h
-      exact hp.2.2.2.2.2.2.1
-    · simp at h
-  · simp at h
+  obtain ⟨c, cs, -, -, -, ht, -⟩ := decodeForward_shape h
+  exact ht
 
-/-- A successful decode of a constructed wrapper preserves its explicit stamp and parent
-when the canonical child has already been decoded in that table. -/
-theorem decoded_forward_fields {sp : AC.ACParams} (hs : List (Header Info × Nat))
-    (x : Fin sp.n) (t : Time) (p : Option (Wire sp.n binding)) (B : Blk sp)
+/-- A successful decode of a constructed wrapper preserves its explicit stamp and child, when the
+canonical child has already been decoded in that table. -/
+theorem decoded_forward_stamp_child {sp : AC.ACParams} (hs : List (Header Info × Nat))
+    (x : Fin sp.n) (t : Time) (p : Option (Wire sp.n binding)) (ws : List (Wire sp.n binding))
+    (B : Blk sp)
     (hb : decodeBlock sp (binding := binding) hs (blockObj sp (binding := binding) B) = some B)
+    {x' : Fin sp.n} {u : Time} {q : Option (Wire sp.n binding)} {C : Blk sp}
+    (hd : decodeForward sp hs (forwardObj sp x t p ws B) = some (x', u, q, C)) :
+    u = t ∧ C = B := by
+  obtain ⟨c, cs, he, hl, hC, -, -, -⟩ := decodeForward_shape hd
+  simp only [forwardObj, Model.Obj.mk.injEq] at he
+  obtain ⟨-, hu, he⟩ := he
+  cases hu
+  have hl' : (c :: cs).getLast (List.cons_ne_nil c cs) = blockObj sp B := by
+    simp only [← he, List.getLast_append_singleton]
+  rw [← hl, hl', hb] at hC
+  exact ⟨rfl, (Option.some.inj hC).symm⟩
+
+/-- A successful decode of a constructed wrapper preserves its explicit stamp, parent and child,
+when the parent reference matches the child's parent (none exactly for a genesis parent) and the
+canonical child has already been decoded in that table. -/
+theorem decoded_forward_fields {sp : AC.ACParams} (hs : List (Header Info × Nat))
+    (x : Fin sp.n) (t : Time) (p : Option (Wire sp.n binding)) (ws : List (Wire sp.n binding))
+    (B : Blk sp)
+    (hb : decodeBlock sp (binding := binding) hs (blockObj sp (binding := binding) B) = some B)
+    (hpar : p = none ↔ B.parent = some sp.genesisRoot)
     {u : Time} {q : Option (Wire sp.n binding)} {C : Blk sp}
-    (hd : decodeForward sp hs (forwardObj sp x t p B) = some (x, u, q, C)) :
+    (hd : decodeForward sp hs (forwardObj sp x t p ws B) = some (x, u, q, C)) :
     (u, q, C) = (t, p, B) := by
-  cases p with
-  | none =>
-    simp only [forwardObj, Option.toList_none, List.nil_append, decodeForward, hb,
-      Option.bind_eq_bind, Option.bind_some] at hd
-    split at hd
-    · cases hd; rfl
-    · cases hd
-  | some parent =>
-    simp only [forwardObj, Option.toList_some, List.cons_append, List.nil_append,
-      decodeForward, hb, Option.bind_eq_bind, Option.bind_some] at hd
-    cases hp : decodeForward sp hs parent with
-    | none => simp [hp] at hd
-    | some result =>
-      obtain ⟨origin, stamp, pp, A⟩ := result
-      simp only [hp, Option.bind_some] at hd
-      split at hd
-      · cases hd; rfl
-      · cases hd
+  obtain ⟨c, cs, he, hl, hC, -, -, hcase⟩ := decodeForward_shape hd
+  simp only [forwardObj, Model.Obj.mk.injEq] at he
+  obtain ⟨-, hu, he⟩ := he
+  cases hu
+  have hl' : (c :: cs).getLast (List.cons_ne_nil c cs) = blockObj sp B := by
+    simp only [← he, List.getLast_append_singleton]
+  have hBC : C = B := by
+    rw [← hl, hl', hb] at hC
+    exact (Option.some.inj hC).symm
+  subst hBC
+  rcases hcase with ⟨rfl, hg⟩ | ⟨rfl, -, pt, pp, A, -, hpA, hgA, -⟩
+  · rw [hpar.2 hg]
+  · cases p with
+    | none =>
+      exfalso
+      have hg := hpar.1 rfl
+      rw [hpA] at hg
+      exact hgA (Option.some.inj hg)
+    | some parent =>
+      simp only [Option.toList_some, List.cons_append, List.nil_append, List.cons.injEq] at he
+      rw [he.1]
 
 /-! ## Shape-level preservation -/
 

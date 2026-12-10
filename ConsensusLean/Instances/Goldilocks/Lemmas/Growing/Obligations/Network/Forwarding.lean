@@ -125,9 +125,9 @@ private theorem delivery_acceptance_decoded_publication_at {V : Type} [Fintype V
     (hchild : decodeBlock (S.params (pubOf E) hn) (binding := S.vote)
       (digests rho.hash (blockObj _ B))
       (blockObj _ B) = some B) :
-    ∃ p q, (publisherExecution S rho).actual q ∧ q.event = i ∧
+    ∃ p ws q, (publisherExecution S rho).actual q ∧ q.event = i ∧
       q.origin = rho.ownKey v ∧
-      q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∧
+      q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p ws B ∧
       decodeForward (S.params (pubOf E) hn) (digests rho.hash q.object) q.object =
         some (rho.ownKey v, t, p, B) := by
   exact delivery_acceptance_decoded_publication_of_held S rho hn hv he r B hr hb hchild
@@ -144,9 +144,9 @@ private theorem tick_acceptance_decoded_publication_at {V : Type} [Fintype V] [D
     (hchild : decodeBlock (S.params (pubOf E) hn) (binding := S.vote)
       (digests rho.hash (blockObj _ B))
       (blockObj _ B) = some B) :
-    ∃ p q, (publisherExecution S rho).actual q ∧ q.event = i ∧
+    ∃ p ws q, (publisherExecution S rho).actual q ∧ q.event = i ∧
       q.origin = rho.ownKey v ∧
-      q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∧
+      q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p ws B ∧
       decodeForward (S.params (pubOf E) hn) (digests rho.hash q.object) q.object =
         some (rho.ownKey v, t, p, B) := by
   exact tick_acceptance_decoded_publication_of_queued S rho hn hv v i t he r B hr hb hchild

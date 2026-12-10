@@ -227,20 +227,22 @@ theorem unsigned_forward_rejected (sp : AC.ACParams) (hs : List (Blocks.Header I
     decodeForward sp hs (.mk .none (.data (.forward t)) cs) = none := by
   simp [decodeForward]
 
-/-- A parent signed by a different origin cannot satisfy the forwarding chain. -/
+/-- A parent signed by a different origin cannot satisfy the forwarding chain (for a block whose
+parent is not genesis; under a genesis parent every earlier object is a witness wrapper). -/
 theorem foreign_parent_rejected (sp : AC.ACParams) (hs : List (Blocks.Header Info × Nat))
     (x y : Fin sp.n) (hne : y ≠ x) (t pt : Time) (B A : Blk sp)
     (p : Wire sp.n) (pp : Option (Wire sp.n))
     (hb : decodeBlock sp hs (blockObj sp (binding := stock) B) = some B)
+    (hg : B.parent ≠ some sp.genesisRoot)
     (hp : decodeForward sp hs p = some (y, pt, pp, A)) :
-    decodeForward sp hs (forwardObj sp x t (some p) B) = none := by
-  simp [forwardObj, decodeForward, hb, hp, hne]
+    decodeForward sp hs (forwardObj sp x t (some p) [] B) = none := by
+  simp [forwardObj, decodeForward, hb, hp, hne, hg]
 
 /-- A negative claimed acceptance time is rejected even for a canonical genesis child. -/
 theorem negative_forward_rejected (sp : AC.ACParams) (hs : List (Blocks.Header Info × Nat))
     (x : Fin sp.n) (t : Time) (ht : t < 0) (B : Blk sp)
     (hb : decodeBlock sp hs (blockObj sp (binding := stock) B) = some B) :
-    decodeForward sp (binding := stock) hs (forwardObj sp x t none B) = none := by
+    decodeForward sp (binding := stock) hs (forwardObj sp x t none [] B) = none := by
   simp [forwardObj, decodeForward, hb, not_le.mpr ht]
 
 /-- Carrying a parent in the current envelope is insufficient: the exact parent
@@ -353,19 +355,33 @@ theorem protocol_delivery_bound_not_strict (S : Setup) (pub : Model.Public) (hn 
 /-- Cuts that newly write blocks into `K` queue a parent and child at one timestamp, with the
 child's exact parent wrapper supplied by the persistent root map; this holds for a block kept
 only (a `false` cut that writes `K`) as for an accepted one. A cut that admits nothing queues
-nothing. -/
+nothing. Here neither block has a witness root. -/
 theorem acceptance_publication_order {sp : AC.ACParams}
     (st : State sp) (nd : NodeState (goldilocksNode sp)) (A B : Blk sp)
     (ha : A.parent = some sp.genesisRoot) (hb : B.parent = some A.root)
     (hroot : A.root ≠ sp.genesisRoot) (hq : st.forwards = [])
+    (hwA : witnessRoots sp (st.node.fg.keptσ sp.genesisRoot) A = [])
+    (hwB : witnessRoots sp (st.node.fg.keptσ A.root) B = [])
     (hA0 : st.node.fg.kept A.root = none) (hB0 : st.node.fg.kept B.root = none)
     (hA1 : nd.fg.kept A.root = some A) (hB1 : nd.fg.kept B.root = some B) :
     (apply st none (nd, [.fg (.block A true), .fg (.block B true)])).forwards =
       [(st.now, [blockObj sp A]),
-       (st.now, [forwardObj sp st.self st.now none A, blockObj sp B])] ∧
+       (st.now, [forwardObj sp st.self st.now none [] A, blockObj sp B])] ∧
     (apply st none (nd, [.fg (.block A false)])).forwards = [(st.now, [blockObj sp A])] ∧
     (apply st none (st.node, [.fg (.block A false)])).forwards = [] := by
-  simp [apply, queueAccepted, ha, hb, hroot, hq, Function.update, hA0, hB0, hA1, hB1]
+  simp [apply, queueAccepted, ha, hb, hroot, hq, Function.update, hA0, hB0, hA1, hB1, hwA, hwB]
+
+/-- The wrappers of a block's witness roots are nested between its parent's wrapper and the
+block, in the order of its witness roots; a witness root without a stored wrapper is skipped. -/
+theorem witness_wrappers_nested {sp : AC.ACParams} (st : State sp) (A B : Blk sp)
+    (hb : B.parent = some A.root) (hroot : A.root ≠ sp.genesisRoot) (oa ow : Wire sp.n)
+    (w w' : Nat) (hoa : st.wrappers A.root = some oa) (how : st.wrappers w = some ow)
+    (hw' : st.wrappers w' = none)
+    (hW : witnessRoots sp (st.node.fg.keptσ A.root) B = [w', w]) :
+    (queueAccepted st B).forwards = st.forwards ++ [(st.now, [oa, ow, blockObj sp B])] ∧
+      (queueAccepted st B).wrappers B.root =
+        some (forwardObj sp st.self st.now (some oa) [ow] B) := by
+  simp [queueAccepted, hb, hroot, hoa, how, hw', hW]
 
 /-- **An off-frame block is written into `K` and forwarded.** A block whose parent is kept and
 that passes the gate and the transition from its parent's kept state, but does not extend the
@@ -386,7 +402,8 @@ theorem off_frame_kept_forwarded {sp : AC.ACParams} (hs : List (Blocks.Header In
     (hcover : WrappersCover st) :
     (Node.onBlock st.self st.node st.now B).2 = [.fg (.block B false)] ∧
       (Node.onBlock st.self st.node st.now B).1.fg.kept B.root = some B ∧
-      ∃ p : Option (Wire sp.n), (st.now, p.toList ++ [blockObj sp B]) ∈
+      ∃ (p : Option (Wire sp.n)) (ws : List (Wire sp.n)),
+        (st.now, p.toList ++ ws ++ [blockObj sp B]) ∈
         (processOne st.voteIO hs st o).forwards := by
   have hon : st.node.fg.onBlock B = none := by simp [Store.onBlock, hpar, hoff]
   obtain ⟨st', hst'⟩ := Option.isSome_iff_exists.mp
@@ -480,7 +497,7 @@ theorem readmitted_after_restart_forwarded {sp : AC.ACParams}
 Publication provenance must use decoding with the engine digest, not only `forwardObj` equality. -/
 theorem forwarding_root_alias (sp : AC.ACParams) (x : Fin sp.n) (t : Time)
     (p : Option (Wire sp.n)) (B : Blk sp) :
-    forwardObj sp x t p { B with root := B.root + 1 } = forwardObj sp x t p B ∧
+    forwardObj sp x t p [] { B with root := B.root + 1 } = forwardObj sp x t p [] B ∧
       ({ B with root := B.root + 1 } : Blk sp) ≠ B := by
   refine ⟨rfl, ?_⟩
   intro h

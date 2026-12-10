@@ -305,9 +305,9 @@ theorem delivery_acceptance_decoded_publication_of_held {V : Type} [Fintype V] [
       (blockObj _ B) = some B)
     -- Own proposals of `v` decode.
     (hown : OwnProposalsDecode S rho hn v) :
-    ∃ p q, (publisherExecution S rho).actual q ∧ q.event = i ∧
+    ∃ p ws q, (publisherExecution S rho).actual q ∧ q.event = i ∧
       q.origin = rho.ownKey v ∧
-      q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∧
+      q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p ws B ∧
       decodeForward (S.params (pubOf E) hn) (digests rho.hash q.object) q.object =
         some (rho.ownKey v, t, p, B) := by
   have hstate := stateAt_decoded_kept_of_own S rho hn hv v hown i
@@ -320,11 +320,11 @@ theorem delivery_acceptance_decoded_publication_of_held {V : Type} [Fintype V] [
       (delivered io (Model.digests rho.hash o) (stateAt S rho hn v i) o)
         (stateAt S rho hn v i).node 0 := by
     simpa only [io, stateAt_voteIO, self_eq_ownKey, ht] using hr
-  obtain ⟨p, hp⟩ := deliverRecs_acceptance_pending (runProposer S rho hn) (digestOf S rho)
+  obtain ⟨p, ws, hp⟩ := deliverRecs_acceptance_pending (runProposer S rho hn) (digestOf S rho)
     io (digests rho.hash o) i _ _ 0 (stateAt_wrappersCover S rho hn v i) r B hr' hb
   have hself : (process (stateAt S rho hn v i) o (digests rho.hash o)).self =
       rho.ownKey v := (process_self _ _ _).trans (self_eq_ownKey S rho hn v i)
-  have hc : forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∈
+  have hc : forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p ws B ∈
       pendingWrappers (process (stateAt S rho hn v i) o (digests rho.hash o)) := by
     rw [pendingWrappers_eq]
     refine List.mem_map.mpr ⟨_, hp, ?_⟩
@@ -333,11 +333,12 @@ theorem delivery_acceptance_decoded_publication_of_held {V : Type} [Fintype V] [
   have hprocessed := decoded_kept_process S rho hn _ hstate.1 hstate.2
     (stateAt_wrappersCover S rho hn v i) (stateAt_fg_reachable S rho hn v i) o
     (stateAt_clock_bounds S rho hn hv v i).1
-  have hd := pending_forward_decodes S rho hn _ hprocessed.1 t p B
+  have hd := pending_forward_decodes S rho hn _ hprocessed.1 t p ws B
     (hself.symm ▸ hc) hchild
   rw [hself] at hd
+  obtain ⟨p', ws', heq, hd⟩ := hd
   obtain ⟨q, hq, hi, hx, ho⟩ := delivery_pending_publication S rho hn hv he _ hc
-  exact ⟨p, q, hq, hi, hx, ho, ho.symm ▸ hd⟩
+  exact ⟨p', ws', q, hq, hi, hx, ho.trans heq, ho.symm ▸ hd⟩
 
 /-- Scheduled proposal acceptance publishes its exact decoded wrapper in the same tick. -/
 private theorem tick_proposal_acceptance_decoded_publication_of_queued {V : Type} [Fintype V]
@@ -354,15 +355,15 @@ private theorem tick_proposal_acceptance_decoded_publication_of_queued {V : Type
     -- Own proposals of `v` decode.
     (hown : OwnProposalsDecode S rho hn v)
     -- Queueing: the proposal duty queues the exact wrapper of `B`.
-    (hqueued : ∃ p, forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∈
+    (hqueued : ∃ p ws, forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p ws B ∈
       pendingWrappers (shapeOf S hn
         (rho.dutyStep v (atProposal S rho v (rho.stateBefore i v) t) (.propose s hs)).1)) :
-    ∃ p q, (publisherExecution S rho).actual q ∧ q.event = i ∧
+    ∃ p ws q, (publisherExecution S rho).actual q ∧ q.event = i ∧
       q.origin = rho.ownKey v ∧
-      q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∧
+      q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p ws B ∧
       decodeForward (S.params (pubOf E) hn) (digests rho.hash q.object) q.object =
         some (rho.ownKey v, t, p, B) := by
-  obtain ⟨p, hp⟩ := hqueued
+  obtain ⟨p, ws, hp⟩ := hqueued
   have hstate := stateAt_decoded_kept_of_own S rho hn hv v hown i
   have hclock := (stateAt_clock_bounds S rho hn hv v i).2 i _ le_rfl he
   rw [stateAt_eq] at hstate hclock
@@ -381,12 +382,12 @@ private theorem tick_proposal_acceptance_decoded_publication_of_queued {V : Type
       (fun st t h => (pollBatch_self st t).trans h)
     exact (atProposal_self S rho hn v _ t (poll_selected S rho hv v)).trans
       (by simpa only [stateAt_eq] using self_eq_ownKey S rho hn v i)
-  have hd := pending_forward_decodes S rho hn _ hprop.1 t p B
+  have hd := pending_forward_decodes S rho hn _ hprop.1 t p ws B
     (hself.symm ▸ hp) hchild
   rw [hself] at hd
   have hpub : ∃ q, (publisherExecution S rho).actual q ∧ q.event = i ∧
       q.origin = rho.ownKey v ∧
-      q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B := by
+      q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p ws B := by
     apply tick_pending_publication S rho hn hv he
       ([ShapeDuty.poll t.toNat, .poll t.toNat, .pollPropose t.toNat] ++ [.propose s hs])
       [ShapeDuty.poll t.toNat]
@@ -395,8 +396,9 @@ private theorem tick_proposal_acceptance_decoded_publication_of_queued {V : Type
       rfl
     · erw [runDuties_fst_append, runDuties_fst_cons, runDuties_fst_nil]
       rwa [atProposal_eq] at hp
+  obtain ⟨p', ws', heq, hd⟩ := hd
   obtain ⟨q, hq, hi, hx, ho⟩ := hpub
-  exact ⟨p, q, hq, hi, hx, ho, ho.symm ▸ hd⟩
+  exact ⟨p', ws', q, hq, hi, hx, ho.trans heq, ho.symm ▸ hd⟩
 
 /-- Every accepting cut of a tick has a successfully decoded publication. -/
 theorem tick_acceptance_decoded_publication_of_queued {V : Type} [Fintype V] [DecidableEq V]
@@ -417,12 +419,12 @@ theorem tick_acceptance_decoded_publication_of_queued {V : Type} [Fintype V] [De
       .fg (.block B true) ∈ (Node.tickStep (runProposer S rho hn) (digestOf S rho)
         (rho.ownKey v) (shapeOf S hn (atProposal S rho v (rho.stateBefore i v) t)).node
         t (encodeTxs (mempool rho.inbox v t)) .proposal).2 →
-      ∃ p, forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∈
+      ∃ p ws, forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p ws B ∈
         pendingWrappers (shapeOf S hn
           (rho.dutyStep v (atProposal S rho v (rho.stateBefore i v) t) (.propose s hs)).1)) :
-    ∃ p q, (publisherExecution S rho).actual q ∧ q.event = i ∧
+    ∃ p ws q, (publisherExecution S rho).actual q ∧ q.event = i ∧
       q.origin = rho.ownKey v ∧
-      q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∧
+      q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p ws B ∧
       decodeForward (S.params (pubOf E) hn) (digests rho.hash q.object) q.object =
         some (rho.ownKey v, t, p, B) := by
   have hnotTail : r ∉ tickTail S rho hn v i t := by
@@ -470,23 +472,23 @@ theorem forward_publication_of_events {V : Type} [Fintype V] [DecidableEq V] {E 
     -- decoded wrapper of `B` in that tick.
     (htick : ∀ v i t r, rho.events[i]? = some (.tick v t) → rho.ownKey v = x →
       r ∈ eventCuts S rho hn i → r.label = .fg (.block B true) →
-      ∃ p q, (publisherExecution S rho).actual q ∧ q.event = i ∧
+      ∃ p ws q, (publisherExecution S rho).actual q ∧ q.event = i ∧
         q.origin = rho.ownKey v ∧
-        q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∧
+        q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p ws B ∧
         decodeForward (S.params (pubOf E) hn) (digests rho.hash q.object) q.object =
           some (rho.ownKey v, t, p, B))
     -- Delivery publication: the same for an accepting cut of a delivery.
     (hdeliver : ∀ v i o t r, rho.events[i]? = some (.deliver v o t) → rho.ownKey v = x →
       r ∈ eventCuts S rho hn i → r.label = .fg (.block B true) →
-      ∃ p q, (publisherExecution S rho).actual q ∧ q.event = i ∧
+      ∃ p ws q, (publisherExecution S rho).actual q ∧ q.event = i ∧
         q.origin = rho.ownKey v ∧
-        q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∧
+        q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p ws B ∧
         decodeForward (S.params (pubOf E) hn) (digests rho.hash q.object) q.object =
           some (rho.ownKey v, t, p, B)) :
-    ∃ r p, (publisherExecution S rho).actual r ∧ r.origin = x ∧
+    ∃ r p ws, (publisherExecution S rho).actual r ∧ r.origin = x ∧
       cutMap S rho hn r.event ≤ k ∧ k < cutMap S rho hn (r.event + 1) ∧
       (publisherExecution S rho).eventTime r.event = (simTrace S rho hn).time k ∧
-      r.object = forwardObj (S.params (pubOf E) hn) x ((simTrace S rho hn).time k) p B ∧
+      r.object = forwardObj (S.params (pubOf E) hn) x ((simTrace S rho hn).time k) p ws B ∧
       decodeForward (S.params (pubOf E) hn) (digests rho.hash r.object) r.object =
         some (x, (simTrace S rho hn).time k, p, B) := by
   obtain ⟨hxk, hlab⟩ := ha
@@ -496,9 +498,9 @@ theorem forward_publication_of_events {V : Type} [Fintype V] [DecidableEq V] {E 
   have hb : r.label = .fg (.block B true) := Option.some.inj (hlabel.symm.trans hlab)
   have hr := List.mem_of_getElem? hidx
   have hxev : rho.ownKey ev.node = x := hnode.symm.trans hxk
-  have hp : ∃ p q, (publisherExecution S rho).actual q ∧ q.event = i ∧
+  have hp : ∃ p ws q, (publisherExecution S rho).actual q ∧ q.event = i ∧
       q.origin = rho.ownKey ev.node ∧
-      q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey ev.node) ev.time p B ∧
+      q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey ev.node) ev.time p ws B ∧
       decodeForward (S.params (pubOf E) hn) (digests rho.hash q.object) q.object =
         some (rho.ownKey ev.node, ev.time, p, B) := by
     cases ev with
@@ -512,8 +514,8 @@ theorem forward_publication_of_events {V : Type} [Fintype V] [DecidableEq V] {E 
       rw [hjr, hb] at hc
       have hm := hc.symm ▸ List.getElem_mem (by simpa only [length_groupRecs] using hj)
       simp [Node.exec, Node.restart, Node.acCall] at hm
-  obtain ⟨p, q, hq, hqi, hqx, hqo, hd⟩ := hp
-  refine ⟨q, p, hq, hqx.trans hxev, hqi ▸ hlo, hqi ▸ hhi, ?_, ?_, ?_⟩
+  obtain ⟨p, ws, q, hq, hqi, hqx, hqo, hd⟩ := hp
+  refine ⟨q, p, ws, hq, hqx.trans hxev, hqi ▸ hlo, hqi ▸ hhi, ?_, ?_, ?_⟩
   · rw [hqi, publisherExecution_eventTime_eq, he]
     exact htime.symm
   · simpa only [hxev, ← htime] using hqo
@@ -535,9 +537,9 @@ theorem delivery_kept_decoded_publication_of_held {V : Type} [Fintype V] [Decida
       (blockObj _ B) = some B)
     -- Own proposals of `v` decode.
     (hown : OwnProposalsDecode S rho hn v) :
-    ∃ p q, (publisherExecution S rho).actual q ∧ q.event = i ∧
+    ∃ p ws q, (publisherExecution S rho).actual q ∧ q.event = i ∧
       q.origin = rho.ownKey v ∧
-      q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∧
+      q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p ws B ∧
       decodeForward (S.params (pubOf E) hn) (digests rho.hash q.object) q.object =
         some (rho.ownKey v, t, p, B) := by
   have hstate := stateAt_decoded_kept_of_own S rho hn hv v hown i
@@ -550,11 +552,11 @@ theorem delivery_kept_decoded_publication_of_held {V : Type} [Fintype V] [Decida
       (delivered io (Model.digests rho.hash o) (stateAt S rho hn v i) o)
         (stateAt S rho hn v i).node 0 := by
     simpa only [io, stateAt_voteIO, self_eq_ownKey, ht] using hr
-  obtain ⟨p, hp⟩ := deliverRecs_kept_entry_pending (runProposer S rho hn) (digestOf S rho)
+  obtain ⟨p, ws, hp⟩ := deliverRecs_kept_entry_pending (runProposer S rho hn) (digestOf S rho)
     io (digests rho.hash o) i _ _ 0 (stateAt_wrappersCover S rho hn v i) r B hr' hk h0
   have hself : (process (stateAt S rho hn v i) o (digests rho.hash o)).self =
       rho.ownKey v := (process_self _ _ _).trans (self_eq_ownKey S rho hn v i)
-  have hc : forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∈
+  have hc : forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p ws B ∈
       pendingWrappers (process (stateAt S rho hn v i) o (digests rho.hash o)) := by
     rw [pendingWrappers_eq]
     refine List.mem_map.mpr ⟨_, hp, ?_⟩
@@ -563,11 +565,12 @@ theorem delivery_kept_decoded_publication_of_held {V : Type} [Fintype V] [Decida
   have hprocessed := decoded_kept_process S rho hn _ hstate.1 hstate.2
     (stateAt_wrappersCover S rho hn v i) (stateAt_fg_reachable S rho hn v i) o
     (stateAt_clock_bounds S rho hn hv v i).1
-  have hd := pending_forward_decodes S rho hn _ hprocessed.1 t p B
+  have hd := pending_forward_decodes S rho hn _ hprocessed.1 t p ws B
     (hself.symm ▸ hc) hchild
   rw [hself] at hd
+  obtain ⟨p', ws', heq, hd⟩ := hd
   obtain ⟨q, hq, hi, hx, ho⟩ := delivery_pending_publication S rho hn hv he _ hc
-  exact ⟨p, q, hq, hi, hx, ho, ho.symm ▸ hd⟩
+  exact ⟨p', ws', q, hq, hi, hx, ho.trans heq, ho.symm ▸ hd⟩
 
 /-- **Forwarding on entry into `K` at a tick.** A record of a tick that keeps `B`, whose root is
 absent from the node's `K` before the tick, publishes in that tick a wrapper of `B` that decodes,
@@ -597,12 +600,12 @@ theorem tick_kept_decoded_publication_of_queued {V : Type} [Fintype V] [Decidabl
       ((Node.tickStep (runProposer S rho hn) (digestOf S rho)
         (rho.ownKey v) (shapeOf S hn (atProposal S rho v (rho.stateBefore i v) t)).node
         t (encodeTxs (mempool rho.inbox v t)) .proposal).1.fg.kept B.root).isSome →
-      ∃ p, forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∈
+      ∃ p ws, forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p ws B ∈
         pendingWrappers (shapeOf S hn
           (rho.dutyStep v (atProposal S rho v (rho.stateBefore i v) t) (.propose s hs)).1)) :
-    ∃ p q, (publisherExecution S rho).actual q ∧ q.event = i ∧
+    ∃ p ws q, (publisherExecution S rho).actual q ∧ q.event = i ∧
       q.origin = rho.ownKey v ∧
-      q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∧
+      q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p ws B ∧
       decodeForward (S.params (pubOf E) hn) (digests rho.hash q.object) q.object =
         some (rho.ownKey v, t, p, B) := by
   have hnotTail : r ∉ tickTail S rho hn v i t := by
@@ -648,11 +651,11 @@ theorem tick_kept_decoded_publication_of_queued {V : Type} [Fintype V] [Decidabl
       (fun s hs h => hno s hs (h.trans (slotTime_eq S hn s)))
     simp only [Node.tickStep, hnp, ↓reduceIte, List.not_mem_nil] at ha
   · have ht := htime.trans (slotTime_eq S hn s).symm
-    obtain ⟨p, hp⟩ := hqueued s hs hone ht (by rw [hnode]; exact ha) (by rw [hnode]; exact h0)
+    obtain ⟨p, ws, hp⟩ := hqueued s hs hone ht (by rw [hnode]; exact ha) (by rw [hnode]; exact h0)
       (by rw [hnode]; exact Option.isSome_iff_exists.mpr ⟨B, hexec⟩)
     -- Publication of the queued wrapper, as for an accepting proposal.
     exact tick_proposal_acceptance_decoded_publication_of_queued S rho hn hv v i t he s hs hone
-      ht B hchild hown ⟨p, hp⟩
+      ht B hchild hown ⟨p, ws, hp⟩
 
 /-- **Every fresh entry into `K` is forwarded.** Every fresh admission to `K` in the simulating
 trace, accepted into `Σ.T` or not, has an actual, exactly decoded same-event publication, once
@@ -668,24 +671,24 @@ theorem forward_publication_of_kept_events {V : Type} [Fintype V] [DecidableEq V
     (htick : ∀ v i t r acc, rho.events[i]? = some (.tick v t) → rho.ownKey v = x →
       r ∈ eventCuts S rho hn i → r.label = .fg (.block B acc) →
       r.post.fg.kept B.root = some B → (stateAt S rho hn v i).node.fg.kept B.root = none →
-      ∃ p q, (publisherExecution S rho).actual q ∧ q.event = i ∧
+      ∃ p ws q, (publisherExecution S rho).actual q ∧ q.event = i ∧
         q.origin = rho.ownKey v ∧
-        q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∧
+        q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p ws B ∧
         decodeForward (S.params (pubOf E) hn) (digests rho.hash q.object) q.object =
           some (rho.ownKey v, t, p, B))
     -- Delivery publication: the same for a record of a delivery.
     (hdeliver : ∀ v i o t r, rho.events[i]? = some (.deliver v o t) → rho.ownKey v = x →
       r ∈ eventCuts S rho hn i →
       r.post.fg.kept B.root = some B → (stateAt S rho hn v i).node.fg.kept B.root = none →
-      ∃ p q, (publisherExecution S rho).actual q ∧ q.event = i ∧
+      ∃ p ws q, (publisherExecution S rho).actual q ∧ q.event = i ∧
         q.origin = rho.ownKey v ∧
-        q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∧
+        q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p ws B ∧
         decodeForward (S.params (pubOf E) hn) (digests rho.hash q.object) q.object =
           some (rho.ownKey v, t, p, B)) :
-    ∃ r p, (publisherExecution S rho).actual r ∧ r.origin = x ∧
+    ∃ r p ws, (publisherExecution S rho).actual r ∧ r.origin = x ∧
       cutMap S rho hn r.event ≤ k ∧ k < cutMap S rho hn (r.event + 1) ∧
       (publisherExecution S rho).eventTime r.event = (simTrace S rho hn).time k ∧
-      r.object = forwardObj (S.params (pubOf E) hn) x ((simTrace S rho hn).time k) p B ∧
+      r.object = forwardObj (S.params (pubOf E) hn) x ((simTrace S rho hn).time k) p ws B ∧
       decodeForward (S.params (pubOf E) hn) (digests rho.hash r.object) r.object =
         some (x, (simTrace S rho hn).time k, p, B) := by
   obtain ⟨acc, ⟨hxk, hlab⟩, h0k, h1k⟩ := (RunTrace.keptAt_iff _ _ _ _).mp ha
@@ -706,9 +709,9 @@ theorem forward_publication_of_kept_events {V : Type} [Fintype V] [DecidableEq V
         (List.getElem?_eq_some_iff.mp he).1.le, hxev] at hX
       rw [RunTrace.kept_state_mono (simTrace_cutLaw S rho hn hv x) hlo hX] at h0k
       cases h0k
-  have hp : ∃ p q, (publisherExecution S rho).actual q ∧ q.event = i ∧
+  have hp : ∃ p ws q, (publisherExecution S rho).actual q ∧ q.event = i ∧
       q.origin = rho.ownKey ev.node ∧
-      q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey ev.node) ev.time p B ∧
+      q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey ev.node) ev.time p ws B ∧
       decodeForward (S.params (pubOf E) hn) (digests rho.hash q.object) q.object =
         some (rho.ownKey ev.node, ev.time, p, B) := by
     cases ev with
@@ -722,8 +725,8 @@ theorem forward_publication_of_kept_events {V : Type} [Fintype V] [DecidableEq V
       rw [hjr, hb] at hc
       have hm := hc.symm ▸ List.getElem_mem (by simpa only [length_groupRecs] using hj)
       simp [Node.exec, Node.restart, Node.acCall] at hm
-  obtain ⟨p, q, hq, hqi, hqx, hqo, hd⟩ := hp
-  refine ⟨q, p, hq, hqx.trans hxev, hqi ▸ hlo, hqi ▸ hhi, ?_, ?_, ?_⟩
+  obtain ⟨p, ws, q, hq, hqi, hqx, hqo, hd⟩ := hp
+  refine ⟨q, p, ws, hq, hqx.trans hxev, hqi ▸ hlo, hqi ▸ hhi, ?_, ?_, ?_⟩
   · rw [hqi, publisherExecution_eventTime_eq, he]
     exact htime.symm
   · simpa only [hxev, ← htime] using hqo

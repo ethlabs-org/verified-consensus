@@ -308,13 +308,14 @@ abbrev Wire (n : Nat) (binding : VoteBinding := stock) := ShapeObj n binding.Kin
 variable (sp : ACParams)
   {binding : optParam VoteBinding stock}
 
-/-- The exact dependency reference of a parent-bearing forwarding shape. This computable
+/-- The exact dependency references of a forwarding shape: every carried object but the last (the
+parent wrapper, when the parent is not genesis, then the witness wrappers). This computable
 projection needs no protocol parameters or digests and certifies no validity or provenance.
-Raw blocks and genesis-wrapper shapes have no dependency reference. -/
-def forwardParent? {n : Nat} :
-    Wire n (binding := binding) → Option (Wire n (binding := binding))
-  | .mk (.signed _ .poll) (.data (.forward _)) [parent, _] => some parent
-  | _ => none
+Other shapes have no dependency reference. -/
+def forwardDeps {n : Nat} :
+    Wire n (binding := binding) → List (Wire n (binding := binding))
+  | .mk (.signed _ .poll) (.data (.forward _)) cs => cs.dropLast
+  | _ => []
 
 /-- The canonical object of a vote with evidence `z`: signed by its validator in the binding's
 effective vote role, carrying nothing. -/
@@ -520,33 +521,44 @@ noncomputable def decodeBlock
     (payloadObjs (binding := binding)) AC.validPayload hs
 
 variable (sp) in
-/-- A signed forwarding wrapper. The optional exact parent wrapper precedes the canonical
-child block, so recursive delivery processing replays the parent first. Construction alone
-does not certify acceptance, freshness, or dependency readiness. -/
+/-- A signed forwarding wrapper. The optional exact parent wrapper and the witness wrappers precede
+the canonical child block, so recursive delivery processing replays the parent and the witnesses
+first. Construction alone does not certify acceptance, freshness, or dependency readiness. -/
 def forwardObj (origin : Fin sp.n) (acceptedAt : Time)
     (parent : Option (Wire sp.n (binding := binding)))
+    (witnesses : List (Wire sp.n (binding := binding)))
     (B : Blk sp) : Wire sp.n (binding := binding) :=
   .mk (.signed origin .poll) (.data (.forward acceptedAt))
-    (parent.toList ++ [blockObj sp (binding := binding) B])
+    (parent.toList ++ witnesses ++ [blockObj sp (binding := binding) B])
 
-/-- Queue a wrapper only for a block cut that newly admits the block to `K`. Parent lookup uses
-node roots; the wire encoding stays in `blockObj`. A missing non-genesis parent leaves the queue
-unchanged: the reachable-state invariant must rule out that case, rather than minting an orphan
-wrapper. -/
+variable (sp) in
+/-- The witness roots of a block read against its parent's kept state `σ`: the distinct roots
+that its gate names, in payload order, without genesis (which has no wrapper and is kept by every
+node). -/
+def witnessRoots (σ : FG.ChainState sp.n) (B : Blk sp) : List Nat :=
+  ((Store.gated σ B.fgView).dedup).filter (· ≠ sp.genesisRoot)
+
+/-- Queue a wrapper only for a block cut that newly admits the block to `K`. The wrapper nests
+the parent's wrapper (none for a genesis parent) and, in payload order, the wrappers of the
+block's witness roots (`witnessRoots`, read against the parent's kept state); every witness root
+is kept, so on reachable states each has a wrapper. Lookup uses node roots; the wire encoding
+stays in `blockObj`. A missing non-genesis parent wrapper leaves the queue unchanged: the
+reachable-state invariant must rule out that case, rather than minting an orphan wrapper. -/
 def queueAccepted (st : State sp (binding := binding))
     (B : Blk sp) : State sp (binding := binding) :=
   match B.parent with
   | none => st
   | some root =>
       let parent := if root = sp.genesisRoot then some none else (st.wrappers root).map some
+      let ws := (witnessRoots sp (st.node.fg.keptσ root) B).filterMap st.wrappers
       match parent with
       | none => st
       | some p =>
           { st with
             wrappers := Function.update st.wrappers B.root
-              (some (forwardObj sp (binding := binding) st.self st.now p B))
+              (some (forwardObj sp (binding := binding) st.self st.now p ws B))
             forwards := st.forwards ++
-              [(st.now, p.toList ++ [blockObj sp (binding := binding) B])] }
+              [(st.now, p.toList ++ ws ++ [blockObj sp (binding := binding) B])] }
 
 /-- Record handler state and emissions, then queue a forwarding wrapper for each block the call
 newly admits to the dependency store `K` (accepted into `Σ.T` or kept only) and fresh vote
@@ -699,26 +711,19 @@ noncomputable def process
     State sp (binding := binding) :=
   NodeAsChainShape.process (wireCodec sp binding st.voteIO) (nodeAdapter sp binding) st o hs
 
-/-- Releasing a forwarding shape requires its exact parent wrapper to be held before
+/-- Releasing a forwarding shape requires its exact parent and witness wrappers to be held before
 the envelope. Raw blocks have no release dependency. This policy does not restrict arrivals:
 `process` traverses carried objects. Parsing and honest provenance, not this shape-only
 release policy, establish same-origin acceptance and freshness. -/
 def dependencies (n : Nat) {binding : optParam VoteBinding stock} :
     Model.DependencyPolicy (Wire n (binding := binding)) where
   ready held o := o.parts.all fun part =>
-    match forwardParent? (binding := binding) part with
-    | none => true
-    | some parent => decide (parent ∈ held)
+    (forwardDeps (binding := binding) part).all fun dep => decide (dep ∈ held)
   mono := by
     intro held held' o hsub h
-    simp only [List.all_eq_true] at h ⊢
-    intro part hp
-    specialize h part hp
-    cases hi : forwardParent? (binding := binding) part with
-    | none => simp
-    | some parent =>
-      simp only [hi, decide_eq_true_eq] at h ⊢
-      exact hsub h
+    simp only [List.all_eq_true, decide_eq_true_eq] at h ⊢
+    intro part hp dep hd
+    exact hsub (h part hp dep hd)
 
 /-- Recording an own released object: the relay wrapper empties the relay queue; the own block
 (now with its digest) goes through the own `on_block`, as `propose_block` does; a released vote

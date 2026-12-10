@@ -54,17 +54,17 @@ theorem tick_proposal_acceptance_queued_at (hv : rho.ExecutionValid)
     (ha : .fg (.block B true) ∈ (Node.tickStep (runProposer S rho hn) (digestOf S rho)
       (rho.ownKey v) (shapeOf S hn (atProposal S rho v (rho.stateBefore i v) t)).node
       t (encodeTxs (mempool rho.inbox v t)) .proposal).2) :
-    ∃ p, forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∈
+    ∃ p ws, forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p ws B ∈
       pendingWrappers (shapeOf S hn
         (rho.dutyStep v (atProposal S rho v (rho.stateBefore i v) t) (.propose s hs)).1) := by
   obtain ⟨hself, hnow, hcover⟩ := tick_proposal_state_at S rho hn hv v i t s
-  obtain ⟨p, hp⟩ := dutyStep_propose_acceptance_queued S rho hn v _ s hs
+  obtain ⟨p, ws, hp⟩ := dutyStep_propose_acceptance_queued S rho hn v _ s hs
     (selValid_proposer S rho hn hv.selValid s) hself
     (by rw [hnow, ht]; exact slotOf_slotTime _ s) (hnow.trans ht)
     (fun hselected par info cs hprop =>
       proposal_releasable S rho hn hv v i t he s par info cs hs hone hselected hprop)
     hcover B (by simpa only [hnow, atProposal_mempool] using ha)
-  exact ⟨p, by simpa only [hself, hnow] using hp⟩
+  exact ⟨p, ws, by simpa only [hself, hnow] using hp⟩
 
 /-- At a scheduled tick, a proposal cut that writes its block into `K` (its root absent from the
 node's `K` before the proposal step, kept after it) queues its exact wrapper, whether or not the
@@ -82,18 +82,18 @@ theorem tick_proposal_kept_queued_at (hv : rho.ExecutionValid)
     (h1 : ((Node.tickStep (runProposer S rho hn) (digestOf S rho)
       (rho.ownKey v) (shapeOf S hn (atProposal S rho v (rho.stateBefore i v) t)).node
       t (encodeTxs (mempool rho.inbox v t)) .proposal).1.fg.kept B.root).isSome) :
-    ∃ p, forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∈
+    ∃ p ws, forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p ws B ∈
       pendingWrappers (shapeOf S hn
         (rho.dutyStep v (atProposal S rho v (rho.stateBefore i v) t) (.propose s hs)).1) := by
   obtain ⟨hself, hnow, hcover⟩ := tick_proposal_state_at S rho hn hv v i t s
-  obtain ⟨p, hp⟩ := dutyStep_propose_kept_queued S rho hn v _ s hs
+  obtain ⟨p, ws, hp⟩ := dutyStep_propose_kept_queued S rho hn v _ s hs
     (selValid_proposer S rho hn hv.selValid s) hself
     (by rw [hnow, ht]; exact slotOf_slotTime _ s) (hnow.trans ht)
     (fun hselected par info cs hprop =>
       proposal_releasable S rho hn hv v i t he s par info cs hs hone hselected hprop)
     hcover B (by simpa only [hnow, atProposal_mempool] using ha) h0
     (by simpa only [hnow, atProposal_mempool] using h1)
-  exact ⟨p, by simpa only [hself, hnow] using hp⟩
+  exact ⟨p, ws, by simpa only [hself, hnow] using hp⟩
 
 end Consensus.Goldilocks.Simulation
 
