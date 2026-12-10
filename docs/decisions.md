@@ -792,10 +792,13 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   (`round_of_warm_at`, `rise_reset_rounds_at` and the lemmas that supply them) take `KeptRelay`.
   The Goldilocks engine run supplies it after GST (`kept_service_psync_at`, from
   `kept_relay_psync_at`: forwarding on entry into `K`, `forwardAtKept_at`, and the receiver's
-  admission, `held_forward_kept_before_at`, which reads the relay of the witness children,
-  `forward_receipt_kept_at`). The healing reset service (`Healing.Growing.ResetService`) and the
-  regime transport (`RegimeTransport`) do not carry it; the healthy reset suppliers take it from
-  the engine run directly.
+  admission, `held_forward_kept_before_at`); that admission reads the relay of the witness
+  children, `forward_receipt_kept_at`, proved over the envelope that carries the witness wrappers
+  (every released wrapper carries them, `released_forward_witnesses_carried`, from the stored
+  wrappers of the witness roots, `witnessWrappers_mapM`), so the premise is supplied without
+  `sorry`. The healing reset service (`Healing.Growing.ResetService`) and the regime transport
+  (`RegimeTransport`) do not carry it; the healthy reset suppliers take it from the engine run
+  directly.
 - **Leaf 4 of the generic healing contract counts a timeout at the height
   (`Generic.row_or_high_of_report_at`).** A report of a block at the lower block's height now
   supplies a row at that height that names its entry or is a timeout, instead of one naming its
@@ -811,9 +814,9 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   proposal only with their witnesses in the proposer's `K` (`witnessedProposalAttestations`),
   so `round_cross_at_from` reads `KeptRelay`: the witness, in the signer's tree at the signing, is
   in the proposer's `K` by `v + Δ`. The spacing premises of the healing rounds
-  (`round_of_warm_at`, `rise_reset_rounds_at`, `exists_reset_within`) take `KeptRelay` and change from
-  `+ ΔF` to `+ max Δ ΔF`: the row must arrive within `ΔF` and its witness within `Δ`, and the
-  generic contract orders neither delay. `Service` gains no order between them, keeping
+  (`round_of_warm_at`, `rise_reset_rounds_at`, `exists_reset_within`) take `KeptRelay` and
+  change from `+ ΔF` to `+ max Δ ΔF`: the row must arrive within `ΔF` and its witness within
+  `Δ`, and the generic contract orders neither delay. `Service` gains no order between them, keeping
   EngineTransport's no-order design. The Goldilocks instance still meets the spacing with the same
   constants: its FG delay bound is `(fgDelay)·Δ` with `fgDelay ≥ 1` (`seven_mul_le_fgSlots`:
   `7Δ ≤ 4Δ·fgSlots`), so `6Δ + max Δ (Δ_F,p + R·Δ) ≤ 4Δ·fgSlots + R·Δ` as before; no headline
