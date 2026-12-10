@@ -174,8 +174,10 @@ with a viable descendant.
 \vspace{1pt}
 \Function{proposal\_attestations}{$\Sigma,H$}
   \State \Return the $a\in\Sigma.\attestations$ with
-    $\Call{valid\_attestation}{\Sigma.\sigma[H],a}$ that are not on $H$'s chain,
+    $\Call{valid\_attestation}{\Sigma.\sigma[H],a}$ that are not on $H$'s chain
+    and, for a timeout $a$ at height $\Sigma.\sigma[H].h$, whose named block is in $\Sigma.K$,
   \Statex \hspace{2em}in the order of the pool
+  \Comment{the gate of the proposal passes}
 \EndFunction
 \end{algorithmic}
 }
