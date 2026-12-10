@@ -164,34 +164,6 @@ private theorem postStopService_of_bounded {g : Time}
   message x i m hx hi y j hy hj := message x i m hx hi y j hy hj (inHorizon hj)
   relay x i B hx hi y j hy hj := relay x i B hx hi y j hy hj (inHorizon hj)
 
-/-- The healthy service uses the same message and relay rows as post-stop service. The
-additional block-call and signed-row suppliers are consumed only in their own rows. -/
-private theorem service_of_postStop {g ΔF hold b : Time}
-    (hs : Generic.PostStopService (simTrace e rho) (honestKeysAt rho) g)
-    (hΔF : 0 < ΔF)
-    (block : ∀ x i B, x ∈ honestKeysAt rho ((simTrace e rho).time i) →
-      (simTrace e rho).AcceptAt x i B ∨ (simTrace e rho).OwnBlockAt x i B →
-      ∀ y j, y ∈ honestKeysAt rho ((simTrace e rho).time j) → (simTrace e rho).IsCall y j →
-        (simTrace e rho).deadline y j (max ((simTrace e rho).time i) g) p.Δ ≤
-          (simTrace e rho).time j →
-        (simTrace e rho).BlockDeliveredBy y j ((simTrace e rho).time i)
-          (max ((simTrace e rho).time i) g) B)
-    (row : ∀ x i att, x ∈ honestKeysAt rho ((simTrace e rho).time i) →
-      (simTrace e rho).SignAt x i att →
-      (∀ k ≤ i, (simTrace e rho).SignAt x k att →
-        (simTrace e rho).time k = (simTrace e rho).time i → hold ≠ 0 →
-        x ∈ honestKeysAt rho (max ((simTrace e rho).time i) g + hold)) →
-      ∀ y j, y ∈ honestKeysAt rho ((simTrace e rho).time j) → (simTrace e rho).IsCall y j →
-        (simTrace e rho).time j ≤ b →
-        (simTrace e rho).deadline y j (max ((simTrace e rho).time i) g) ΔF ≤
-          (simTrace e rho).time j →
-        ∃ k ≤ j, (simTrace e rho).ProcessAttAt y k att ∧
-          (simTrace e rho).time k <
-            (simTrace e rho).deadline y k (max ((simTrace e rho).time i) g) ΔF)
-    (hhold : hold ≤ ΔF) :
-    Generic.Service (simTrace e rho) (honestKeysAt rho) g ΔF b hold :=
-  ⟨hΔF, hs.message, block, fun x i B hx hi _ => hs.relay x i B hx hi, row, hhold⟩
-
 /-- Catch up at the first snapshot after the publication window, even if the snapshot is a
 stutter beyond the horizon. The witness is an acceptance strictly before the snapshot cut. -/
 private theorem catchUp_at_snapshot (hΔ : E.ΔAC ≤ p.Δ) {g : Time}
@@ -482,23 +454,15 @@ theorem resetService_of_psync_upTo {V : Type} [Fintype V] [DecidableEq V] {E : E
     (hΔF : 0 < ΔF) (hhold : hold ≤ ΔF) :
     Healing.Growing.ResetService (simTraceAt S rho hn)
       (honestKeysAt S rho) g ΔF b hold := by
-  have htr := network_trace_eq S rho hn
-  have hH := network_honestKeysAt_eq S rho
   have hs := postStopService_of_psync_at S rho hn hv hnc hnet
-  rw [htr, hH] at hs
-  have h := NodeAsChainShape.CanonicalTrace.service_of_postStop hs hΔF
-    (by
-      rw [← htr, ← hH]
-      intro x i B hx hi y j hy hj hd
-      exact block_service_psync_at S rho hn hv hnc hnet hx hi hy hj
-        (isCall_time_le_horizon S rho hn hv hj) hd)
-    (by
-      rw [← htr, ← hH]
-      intro x i a hx hs hxh y j hy hj hjb
-      exact (psyncFGAttTransportAt_iff S rho _ _ _ hold).mp hrow g hnet x i a hx hs hxh y j hy hj
-        (hjb.trans hb) fun h0 v t ht htj => hawake h0 v t ht (htj.trans hjb)) hhold
-  rw [← htr, ← hH] at h
-  exact ⟨h.deltaF, h.message, h.block, h.relay, h.signedRow, h.hold_le⟩
+  exact ⟨hΔF, hs.message,
+    fun x i B hx hi y j hy hj hd => block_service_psync_at S rho hn hv hnc hnet hx hi hy hj
+      (isCall_time_le_horizon S rho hn hv hj) hd,
+    fun x i B hx hi _ => hs.relay x i B hx hi,
+    fun x i a hx hs' hxh y j hy hj hjb =>
+      (psyncFGAttTransportAt_iff S rho _ _ _ hold).mp hrow g hnet x i a hx hs' hxh y j hy hj
+        (hjb.trans hb) fun h0 v t ht htj => hawake h0 v t ht (htj.trans hjb),
+    hhold⟩
 
 /-- `resetService_of_psync_upTo` through the horizon. -/
 theorem resetService_of_psync_at {V : Type} [Fintype V] [DecidableEq V] {E : Env V}

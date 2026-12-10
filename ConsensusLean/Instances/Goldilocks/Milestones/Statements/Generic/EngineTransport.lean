@@ -15,10 +15,11 @@ variable {P : Params} {A : NodeAC P} {O : OutputSchema} {Info : Type}
 variable {rho : Model.Run (compiled F) E} {payload : A.Blk → Set Nat}
 
 /-- Regime transport to the run map. The healthy leg supplies the generic `Service` consumed by
-`Premises.sync` (message, block and relay service from GST, signed-row service through the
-horizon), and the sleepy leg the service form `SleepyServicePrefix` at the local look-ahead;
-neither asks an order between `ΔAC` and `ΔFG`. With a release hold `hold` (own signed
-attestations published up to `hold` after the effective signing time), the healthy leg serves
+`Premises.sync` (message, block, relay and `K`-relay service from GST, signed-row service
+through the horizon; the `K` relay delivers the witnesses of timeouts, `Service.kept`), and the
+sleepy leg the service form `SleepyServicePrefix` at the local look-ahead; neither asks an order
+between `ΔAC` and `ΔFG`. With a release hold `hold` (own signed attestations published up to
+`hold` after the effective signing time), the healthy leg serves
 signed rows at the FG delay `ΔFG + hold`, for signers still honest when their release falls due;
 at `hold = 0` this is service at `ΔFG`. -/
 structure RegimeTransport (M : RunMap rho payload) (K : Contract ProgressReq)

@@ -48,9 +48,12 @@ def exists_slot_align : Prop :=
     ∀ af : Time, 0 ≤ af → ∃ s₀ : Nat,
       af ≤ P.slotTime s₀ ∧ 4 * P.Δ * (s₀ : ℤ) < af + 4 * P.Δ
 
-/-- Leaf 4: explicit report-tree membership avoids an AC-specific inference. Proved for any run
-predicate by `row_or_high_of_report_at_from` (Lemmas/Generic/HealingLeaves), through
-`ACRun.run_local`. -/
+/-- Leaf 4: explicit report-tree membership avoids an AC-specific inference. The reporter has
+signed a row at the lower block's height that names its entry or is a timeout there (under the
+witnessed timeout a node signs one timeout per height and then refuses that height, so a third
+entry at a height it timed out at gets no row naming it; the timeout counts at that height on
+every chain), or the report is strictly higher. Proved for any run predicate by
+`row_or_high_of_report_at_from` (Lemmas/Generic/HealingLeaves), through `ACRun.run_local`. -/
 def row_or_high_of_report_at (runs : ACRun A sg) : Prop :=
   ∀ {cm proposer dg H tr} {g T : Time} {y : Fin P.n} {i : Nat} {R B : A.Blk},
     runs.Run cm proposer dg H tr → Compose.NoCollRun dg tr →
@@ -65,7 +68,7 @@ def row_or_high_of_report_at (runs : ACRun A sg) : Prop :=
     B ∈ (tr.state y i).fg.tree ∧ R ∈ (tr.state y i).fg.tree ∧
       ((∃ k att, y ∈ H (tr.time k) ∧ tr.SignAt y k att ∧ tr.time k ≤ tr.time i ∧
         att.h = ((tr.state y i).fg.σ B.root).h ∧
-        att.T = ((tr.state y i).fg.σ B.root).Th) ∨
+        (att.T = ((tr.state y i).fg.σ B.root).Th ∨ att.timeout = true)) ∨
         ((tr.state y i).fg.σ B.root).h < ((tr.state y i).fg.σ R.root).h)
 
 /-- Leaf 6: a high report by a reporter honest at it and at `c_z` implies a reset. Proved for any
@@ -142,7 +145,7 @@ def round_of_warm_at (O : ACHealing A sg runs hold) : Prop :=
     (∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ P.n - 1) →
     CatchRun tr H g (2 * P.Δ) → NoRestartAfter tr H (gbar g) →
     (∀ s, P.slotTime s + 4 * P.Δ ≤ P.slotTime (s + 1)) →
-    (∀ s, shiftDelay P O.reportDelay (P.slotTime (s + 1) + 2 * P.Δ) + ΔF ≤
+    (∀ s, shiftDelay P O.reportDelay (P.slotTime (s + 1) + 2 * P.Δ) + max P.Δ ΔF ≤
       P.slotTime (s + P.δt)) →
     (∃ k, FirstCutAfter tr k (cutZ P g) ∧ tr.time k ≤ b) →
     gbar g + 4 * P.Δ ≤ P.slotTime s₀ → s₀ ≤ u → s₀ + O.warmup ≤ u → O.follow ≤ P.δt →

@@ -370,9 +370,14 @@ theorem reset_of_high_source_at_from {P : Params} {A : NodeAC P}
     · obtain ⟨j, hj, att, hs, hah, -⟩ :=
         (hrun.client_record_origin (hrun.time_nonneg k) hle hy _ _).1 (Or.inl hb)
       exact hprev ⟨j, hj, att, hs, hah.symm ▸ hh⟩
-    · -- STAGE-B (witnessed timeout): the client also refuses after its one timeout at the height,
-      -- or a timeout after a finality pair there; such a refusal names no row for this entry.
-      sorry
+    · -- the witnessed refusals: a recorded timeout is an earlier signing at the height, and a
+      -- recorded finality pair there is excluded by the free lock
+      rcases hb with hb | ⟨-, hl⟩
+      · obtain ⟨r, hr⟩ := Finset.nonempty_of_ne_empty hb
+        obtain ⟨j, hj, att, hs, hah, -⟩ :=
+          (hrun.client_record_origin (hrun.time_nonneg k) hle hy _ _).1 (Or.inr hr)
+        exact hprev ⟨j, hj, att, hs, hah.symm ▸ hh⟩
+      · exact hl hlock
 
 /-! ## Leaf 6 -/
 
@@ -788,17 +793,21 @@ theorem round_cross_at_from
         ∃ k ≤ j, tr.ProcessAttAt y k att ∧
           tr.time k < tr.deadline y k (max (tr.time i) g) ΔF)
     (hhold : hold ≤ ΔF) (hnr : NoRestartAfter tr H (gbar g))
+    (hkept : ∀ x i K, x ∈ H (tr.time i) → K ∈ (tr.state x i).fg.keptSet →
+      ∀ y j, y ∈ H (tr.time j) → tr.IsCall y j → tr.time j ≤ b →
+        tr.deadline y j (max (tr.time i) g) P.Δ ≤ tr.time j →
+        K ∈ (tr.state y j).fg.keptSet)
     {B D X : A.Blk} (hBH : B ∈ tr.HonestBlocksAt H)
     (hBD : Anc (tr.HonestBlocksAt H) B D) (hpar : X.parent = some D.root)
     {p : Fin P.n} {kX : Nat} (hp : p ∈ H (tr.time kX))
     (hX : tr.ProposesAt p kX X) (hf : 3 * (H (tr.time kX))ᶜ.ncard ≤ P.n - 1)
-    (hv : gbar g ≤ v) (hvx : v + ΔF ≤ tr.time kX) (hkb : tr.time kX ≤ b)
+    (hv : gbar g ≤ v) (hvx : v + max P.Δ ΔF ≤ tr.time kX) (hkb : tr.time kX ≤ b)
     (hage : B.slot + P.δt ≤ X.slot)
     (hrow : ∀ y ∈ H (tr.time kX),
       (∃ w c, w ∈ H (tr.time c) ∧ B ∈ (tr.state w c).fg.tree ∧
         ∃ k att, y ∈ H (tr.time k) ∧ tr.SignAt y k att ∧
           tr.time k ≤ v ∧ att.h = ((tr.state w c).fg.σ B.root).h ∧
-          att.T = ((tr.state w c).fg.σ B.root).Th) ∨
+          (att.T = ((tr.state w c).fg.σ B.root).Th ∨ att.timeout = true)) ∨
       ∃ R, Anc (tr.HonestBlocksAt H) R D ∧ ∃ w c, w ∈ H (tr.time c) ∧
         B ∈ (tr.state w c).fg.tree ∧ R ∈ (tr.state w c).fg.tree ∧
           ((tr.state w c).fg.σ B.root).h < ((tr.state w c).fg.σ R.root).h) :
@@ -856,7 +865,7 @@ theorem round_cross_at_from
     omega
   obtain ⟨hXt, hDt, -, hσD', hplace⟩ :=
     hrun.proposal_rows_placed hnc hroot hq hp hX hpar hPr
-  have hcross := Store.cross_of_rows hR1 hXt hDt hpar S hScard ?_ ?_
+  have hcross := Store.cross_of_counting_rows hR1 hXt hDt hpar S hScard ?_ ?_
   · have h1 := hcross
     rw [← hσD'] at h1
     omega
@@ -867,15 +876,33 @@ theorem round_cross_at_from
     · have hσ := σ_eq_honest_at_from hrun hnc (hrun.time_nonneg c)
         (fun q hq => hrun.time_mono hq.le) hw hd hle hp hBw hBst
       rw [hσ] at hah haT
-      have hproc :=
-        rows_delivered_service_at_from hrows hhold hnr hrun hv hp hX hvx hkb hyk hsig hk hy
+      have hproc := rows_delivered_service_at_from hrows hhold hnr hrun hv hp hX
+        (by linarith [le_max_right P.Δ ΔF]) hkb hyk hsig hk hy
       have hval : att.val = y := by
         obtain ⟨src, hc⟩ := hsig
         have hc' := (hrun.attest_some hc hyk).1
         exact (FG.Record.createAtt_some hc').1
       rw [← hσD']
-      refine ⟨att, hval, hah.trans hDh.symm, haT.trans hDTh.symm, ?_⟩
-      exact hplace att hproc (hah.trans hDh.symm) (haT.trans hDTh.symm)
+      rcases haT with haT | hto
+      · refine ⟨att, hval, hah.trans hDh.symm, Or.inr (haT.trans hDTh.symm), ?_⟩
+        exact hplace att hproc (hah.trans hDh.symm) (Or.inl (haT.trans hDTh.symm))
+      · -- the timeout's witness reaches the proposer's `K` by the relay
+        obtain ⟨E, hE, hEr, -⟩ := hrun.signAt_entry hyk hsig
+        have hEk := (hrun.reachable_at (hrun.time_nonneg k)
+          (fun q hq => hrun.time_mono hq.le) hyk).tree_subset_kept hE
+        have hdl : tr.deadline p kX (max (tr.time k) g) P.Δ ≤ v + P.Δ := by
+          have h1 := Compose.deadline_le_of_restarts
+            (fun k' hk' hr => hnr p k' (hrun.antitone (hrun.time_mono hk') hp) hr)
+            (max (tr.time k) g) P.Δ
+          have h2 : max (max (tr.time k) g) (gbar g) ≤ v :=
+            max_le (max_le hk ((le_max_left g 0).trans hv)) hv
+          linarith
+        have hEp := hkept y k E hyk hEk p kX hp ⟨_, hX.1.1.choose_spec⟩ hkb
+          (by linarith [le_max_left P.Δ ΔF])
+        have hks : ((tr.state p kX).fg.kept att.T).isSome := by
+          rw [← hEr, show (tr.state p kX).fg.kept E.root = some E from hEp]; rfl
+        exact ⟨att, hval, hah.trans hDh.symm, Or.inl hto,
+          hplace att hproc (hah.trans hDh.symm) (Or.inr ⟨hto, hks⟩)⟩
     · exfalso
       have hRDs := hrun.held_anc_at hnc hd hle hp hRD hPr
       have hRst : R ∈ (tr.state p kX).fg.tree := by
@@ -1095,7 +1122,8 @@ private theorem client_progress_of_lock_at
     (hE : EntryOf (tr.state y k).fg C E h) (hCh : ((tr.state y k).fg.σ C.root).h = h)
     (hlock : (tr.state y k).record.lock h = none ∨ (tr.state y k).record.lock h = some E.root) :
     (∃ att, signed = some att ∧ att.h = h ∧ att.T = E.root) ∨
-      ∃ k' < k, ∃ att, tr.SignAt y k' att ∧ att.h = h ∧ att.T = E.root := by
+      ∃ k' < k, ∃ att, tr.SignAt y k' att ∧ att.h = h ∧
+        (att.T = E.root ∨ att.timeout = true) := by
   have hr := hrun.reachable_at ht hle hy
   have hyk := hrun.antitone hkt hy
   obtain ⟨⟨-, hETh⟩, hEh, hEC⟩ := hE
@@ -1122,10 +1150,21 @@ private theorem client_progress_of_lock_at
       · exact absurd hl h1
       · exact absurd hl h2
     · rw [hEh, hETh] at hb
-      exact Or.inr ((hrun.client_record_origin ht hle hy _ _).1 (Or.inl hb))
-    · -- STAGE-B (witnessed timeout): the new refusals (a timeout already recorded at the height,
-      -- or a timeout forbidden by a finality pair there) name no row for this entry.
-      sorry
+      obtain ⟨k', hk', att, hs, hah, haT⟩ :=
+        (hrun.client_record_origin ht hle hy _ _).1 (Or.inl hb)
+      exact Or.inr ⟨k', hk', att, hs, hah, Or.inl haT⟩
+    · -- the witnessed refusals: a recorded timeout at the height is an earlier timeout there;
+      -- a recorded target beside a recorded lock is the lock's target, which is `E`'s root
+      rw [hEh] at hb
+      rcases hb with hb | ⟨ht', hl⟩
+      · obtain ⟨r, hr'⟩ := Finset.nonempty_of_ne_empty hb
+        obtain ⟨k', hk', att, hs, hah, -, hto⟩ := hrun.client_timeout_origin ht hle hy hr'
+        exact Or.inr ⟨k', hk', att, hs, hah, Or.inr hto⟩
+      · have hlE : (tr.state y k).record.lock h = some E.root := hlock.resolve_left hl
+        obtain ⟨hperm, -, -⟩ := hrun.client_lock_permits ht hle hy hlE
+        obtain ⟨k', hk', att, hs, hah, haT⟩ := (hrun.client_record_origin ht hle hy _ _).1
+          (Or.inl (hperm.resolve_left ht'))
+        exact Or.inr ⟨k', hk', att, hs, hah, Or.inl haT⟩
 
 /-- **Row or high, at an `fg_attest` call**: an attest call at cut `k` on a held source `C`
 above `B`, by a caller honest at it and at `c_z` before any height advance, with `B`'s kind at
@@ -1147,7 +1186,7 @@ theorem row_or_high_of_attest_at_from
     B ∈ (tr.state y k).fg.tree ∧ C ∈ (tr.state y k).fg.tree ∧
       ((∃ j att, y ∈ H (tr.time j) ∧ tr.SignAt y j att ∧ tr.time j ≤ tr.time k ∧
         att.h = ((tr.state y k).fg.σ B.root).h ∧
-        att.T = ((tr.state y k).fg.σ B.root).Th) ∨
+        (att.T = ((tr.state y k).fg.σ B.root).Th ∨ att.timeout = true)) ∨
         ((tr.state y k).fg.σ B.root).h < ((tr.state y k).fg.σ C.root).h) := by
   have hy := hrun.antitone (le_max_right _ _) hyz
   have ht0 := hrun.time_nonneg k
@@ -1184,9 +1223,9 @@ theorem row_or_high_of_attest_at_from
   rcases client_progress_of_lock_at hrun ht0 hle le_rfl hy hc hEnt
       heq.symm hlock with
     ⟨att, rfl, hah, haT⟩ | ⟨j, hj, att, hsign, hah, haT⟩
-  · exact ⟨k, att, hy, ⟨C, hc⟩, le_rfl, hah, haT.trans hTh⟩
+  · exact ⟨k, att, hy, ⟨C, hc⟩, le_rfl, hah, Or.inl (haT.trans hTh)⟩
   · have hjt := hle j hj
-    exact ⟨j, att, hrun.antitone hjt hy, hsign, hjt, hah, haT.trans hTh⟩
+    exact ⟨j, att, hrun.antitone hjt hy, hsign, hjt, hah, haT.imp_left (·.trans hTh)⟩
 
 /-- Leaf 4: a held report by a reporter honest at it and at `c_z`, before any height advance and
 under the fault bound, either supplies a row of the lower block signed while honest, or is strictly
@@ -1206,7 +1245,7 @@ theorem row_or_high_of_report_at_from
     B ∈ (tr.state y i).fg.tree ∧ R ∈ (tr.state y i).fg.tree ∧
       ((∃ k att, y ∈ H (tr.time k) ∧ tr.SignAt y k att ∧ tr.time k ≤ tr.time i ∧
         att.h = ((tr.state y i).fg.σ B.root).h ∧
-        att.T = ((tr.state y i).fg.σ B.root).Th) ∨
+        (att.T = ((tr.state y i).fg.σ B.root).Th ∨ att.timeout = true)) ∨
         ((tr.state y i).fg.σ B.root).h < ((tr.state y i).fg.σ R.root).h) := by
   have hy := hrun.antitone (le_max_right _ _) hyz
   have ht0 := hrun.time_nonneg i

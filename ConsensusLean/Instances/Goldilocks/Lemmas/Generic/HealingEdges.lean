@@ -228,7 +228,7 @@ theorem rise_reset_rounds_within_of {hold : Time} (O : ACHealing A sg runs hold)
     (hβ : βK ≤ 1 / 2) (hframe : SlotWindowWithin tr H O.reportDelay s₀ N M isTop J)
     (hrun : runs.Run cm proposer dg H tr) (hP : Premises tr H cm βK proposer dg sg g ΔF b hold)
     (hlat : VoteLatencyAt tr H D) (hD : 0 ≤ D)
-    (hsp : ∀ s, shiftDelay P O.reportDelay (P.slotTime (s + 1) + 2 * P.Δ) + ΔF ≤
+    (hsp : ∀ s, shiftDelay P O.reportDelay (P.slotTime (s + 1) + 2 * P.Δ) + max P.Δ ΔF ≤
       P.slotTime (s + P.δt))
     (hm : gbar g + 4 * P.Δ ≤ P.slotTime s₀) (hfol : O.follow ≤ P.δt) (hG : 1 ≤ Gp)
     (hgp : ProposalGap tr H proposer Gp s₀ N)
@@ -252,6 +252,7 @@ theorem rise_reset_rounds_within_of {hold : Time} (O : ACHealing A sg runs hold)
   have hδ2 : 2 ≤ P.δt := by
     by_contra h1
     have h := hsp 0
+    have := le_max_right P.Δ ΔF
     have := hmono (show 0 + P.δt ≤ 0 + 1 by omega)
     rw [shiftDelay_eq_add] at h
     have : 0 ≤ (O.reportDelay : Time) * P.Δ := by positivity
@@ -385,6 +386,7 @@ private theorem service_truncH {tr : RunTrace A} {H : Time → Set (Fin P.n)} {g
   signedRow x i att hx hsg hxh y j hy :=
     hs.signedRow x i att hx.1 hsg (fun k hk hs' ht h0 => (hxh k hk hs' ht h0).1) y j hy.1
   hold_le := hs.hold_le
+  kept x i B hx hB y j hy := hs.kept x i B hx.1 hB y j hy.1
 
 /-- **The premises on the honest sets truncated after `b`**, with restarts bounded only up to
 `b`. Committee faults, faults, service, wakefulness and catch-up read honesty up to `b`, or only
@@ -451,7 +453,8 @@ theorem exists_reset_within {hold : Time} (O : ACHealing A sg runs hold)
     (hrun : runs.Run cm proposer dg H tr)
     (hP : Premises tr (truncH H b) cm βK proposer dg sg g ΔF b hold)
     (hlat : VoteLatencyAt tr H D) (hD : 0 ≤ D)
-    (hΔF : 6 * P.Δ + (D + (O.reportDelay : Time) * P.Δ) + ΔF ≤ 4 * P.Δ * (P.δt : Time))
+    (hΔF : 6 * P.Δ + (D + (O.reportDelay : Time) * P.Δ) + max P.Δ ΔF ≤
+      4 * P.Δ * (P.δt : Time))
     (hG : 1 ≤ Gp) (hL : O.warmup + Gp ≤ L + 1)
     (hgr : gbar g ≤ r) (hcz : cutZ P g + P.Δ + 1 ≤ r + 4 * P.Δ)
     (hgp : ∀ s₀ N : Nat, r + 4 * P.Δ ≤ P.slotTime s₀ →
@@ -560,7 +563,7 @@ theorem exists_reset_within {hold : Time} (O : ACHealing A sg runs hold)
     (hrl.antitone (by linarith) hpu) rfl hB hBs
     (hf2 _ hu0 (by linarith))
   -- the rise under latency
-  have hsp : ∀ s, shiftDelay P O.reportDelay (P.slotTime (s + 1) + 2 * P.Δ) + ΔF ≤
+  have hsp : ∀ s, shiftDelay P O.reportDelay (P.slotTime (s + 1) + 2 * P.Δ) + max P.Δ ΔF ≤
       P.slotTime (s + P.δt) := by
     intro s
     simp only [shiftDelay_eq_add, grid_span hgrid s, Nat.cast_one, mul_one]

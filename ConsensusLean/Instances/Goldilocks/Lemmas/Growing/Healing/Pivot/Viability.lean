@@ -68,6 +68,7 @@ theorem held_high_origin_viable_at
     intro E W hE hET hEh hEW hlt
     obtain ⟨_, _, _, _, v, d, _, hdc, _, _, hor⟩ :=
       hp.left_entry_origin_or_covered_at ht hle hpH hcb hE hET hEh hEW hlt
+        (hp.origins_pair_before_at hle hcb)
     rcases hor with ⟨r, hrd, l, O, hoO, hEO⟩ | ⟨-, hcov⟩
     · rcases hp.origins_compatible_at hoO
           ((hp.run.time_mono (show r ≤ c by omega)).trans hcb) ho hib with h | h

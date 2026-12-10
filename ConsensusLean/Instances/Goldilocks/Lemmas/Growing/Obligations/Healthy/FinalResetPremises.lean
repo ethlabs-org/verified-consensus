@@ -15,6 +15,8 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.RunSchedule
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.CallLag
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.BoundariesCover
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingEdges
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.M1.FrameLag
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Network.Service
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -77,7 +79,7 @@ theorem final_reset_premises_of_shared_within_at
     (hmature : (Sys (goldilocks S) V).heal (K S A) .final Q.index Q.gst Q.run +
       5 * (L : Time) * Q.run.1.ΔAC ≤ Q.query)
     (hlat : Generic.VoteLatencyAt Q.trace Q.keys d)
-    (htimeout : 6 * Q.params.Δ + (d + (Gs : Time) * Q.params.Δ) + ΔF ≤
+    (htimeout : 6 * Q.params.Δ + (d + (Gs : Time) * Q.params.Δ) + max Q.params.Δ ΔF ≤
       4 * Q.params.Δ * (S.δt : Time))
     {sign : Fin Q.params.n → Time → Bool}
     (hcal : Q.trace.SignCalendarAt (runProposer S Q.run.2 Q.hn) (digestOf S Q.run.2) Q.keys sign)
@@ -150,8 +152,9 @@ theorem final_reset_premises_of_shared_within_at
   have hPr := Generic.premises_truncH (b := Q.run.2.horizon)
     (sg := fun v : (goldilocksNode Q.params).Msg => v.val)
     (proposer := runProposer S Q.run.2 Q.hn) hcf hs.noColl
-    ⟨hs.sync.deltaF, hs.sync.message, hs.sync.block, hs.sync.relay, hs.sync.signedRow,
-      hs.sync.hold_le⟩ hs.awake hs.faults hcatch
+    (Healing.Growing.ResetService.toService hs.sync (Growing.kept_service_psync_at S Q.run.2 Q.hn
+      Q.valid hs.noColl ((Model.sysOf_delivers_iff _ _ _ _).mp Q.healthy.1) le_rfl))
+    hs.awake hs.faults hcatch
     (fun y k hy hr hk => hs.noRestart y k hy hr hk)
     ((Generic.timeout_grid_equation _ hgrid).mpr hs.timeoutDelay)
     (Generic.slotLen_of_grid hgrid) ⟨j, hj, hjt⟩ hH

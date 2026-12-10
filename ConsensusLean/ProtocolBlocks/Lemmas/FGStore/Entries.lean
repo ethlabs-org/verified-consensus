@@ -192,16 +192,19 @@ variable (P ACP)
 
 /-- **G1.10, the core.** -/
 theorem quorum_free_entries : QuorumFreeEntries P ACP := by
-  intro acp₀ H U tr 𝓔 T₀ T y hr _ hT hy hK hK' i X hX htime E hE h A hA hAX hAh hATh
+  intro acp₀ H U tr 𝓔 T₀ T y hr _ hT hy hK hK' i X hX htime e he A hA hAX hAh hATh
+  obtain ⟨E, h⟩ := e
   set st := tr.store y (i + 1)
   have hreach := store_reachable hr hy (i + 1)
-  -- The attestations on the chain of `X` that name `E` are signed by namers of `E`.
-  have hN : ∀ W ∈ st.tree, st.Anc W X → ∀ a ∈ W.fgPayload, a.T = E.root →
-      a.val ∈ namers P ACP H tr T₀ E := by
+  set N := namers P ACP H tr T₀ E ∪ timeouters P ACP tr T₀ h
+  -- The attestations on the chain of `X` that name `E` or time out at `h` are signed by
+  -- namers or timeouters.
+  have hN : ∀ W ∈ st.tree, st.Anc W X → ∀ a ∈ W.fgPayload,
+      a.T = E.root ∨ (a.timeout = true ∧ a.h = h) → a.val ∈ N := by
     intro W hW _ a ha haT
     by_cases hv : a.val ∈ H
     swap
-    · exact Or.inl hv
+    · exact Or.inl (Or.inl hv)
     have hlt : ∀ k < i, ∀ ℓ, tr.CallAt y k ℓ → tr.time k < T + P.Δ := by
       intro k hk ℓ hℓ
       rcases htime with ht | ⟨ht, hpX, hsX⟩
@@ -223,13 +226,18 @@ theorem quorum_free_entries : QuorumFreeEntries P ACP := by
     have hjT : tr.time j ≤ T := le_of_dvd_lt P.hΔ
       (hr.attest_public a.val hv j src (some a) hsign) hT
       (lt_of_le_of_lt (hr.time_mono hj.le) hk)
-    exact Or.inr ⟨j, a, ⟨src, hsign⟩,
-      not_lt.1 fun h' => hK' a.val hv j a ⟨src, hsign⟩ h' hjT E hE haT, haT⟩
-  have hcard : ∀ p : Finset (Fin P.n), (∀ v ∈ p, v ∈ namers P ACP H tr T₀ E) →
-      p.card < P.fg.q := fun p hp => by
+    have hj₀ : tr.time j ≤ T₀ := not_lt.1 fun h' => by
+      have := hK' a.val hv j a ⟨src, hsign⟩ h' hjT _ he
+      rcases haT with haT | ⟨hto, hah⟩
+      · exact this.1 haT
+      · exact this.2 hto hah
+    rcases haT with haT | ⟨hto, hah⟩
+    · exact Or.inl (Or.inr ⟨j, a, ⟨src, hsign⟩, hj₀, haT⟩)
+    · exact Or.inr ⟨j, a, ⟨src, hsign⟩, hj₀, hto, hah⟩
+  have hcard : ∀ p : Finset (Fin P.n), (∀ v ∈ p, v ∈ N) → p.card < P.fg.q := fun p hp => by
     have := Set.ncard_le_ncard (s := (p : Set (Fin P.n))) hp (Set.toFinite _)
     rw [Set.ncard_coe_finset] at this
-    exact lt_of_le_of_lt this (hK E hE)
+    exact lt_of_le_of_lt this (hK _ he)
   -- The progress set of a state holds the signers of attestations on its chain on its entry.
   have hU : ∀ W, st.Anc (P.genesisBlock acp₀) W →
       (st.σ W.root).target ⊆ (st.σ W.root).prog ∧ ∀ v ∈ (st.σ W.root).prog,
@@ -266,16 +274,14 @@ theorem quorum_free_entries : QuorumFreeEntries P ACP := by
       have hW₁X := Relation.ReflTransGen.head ⟨h1, h2, hp⟩ hWX
       obtain ⟨ihh, ihT⟩ := ih hW₁X
       obtain ⟨-, p, hpv, hcase⟩ := step_prog (step_σ hr hy h2 hp) (hU _ (hg _ h1)).1
-      have hpn : ∀ v ∈ p, v ∈ namers P ACP H tr T₀ E := by
+      have hpn : ∀ v ∈ p, v ∈ N := by
         intro v hv
-        -- STAGE-B (witnessed timeout): a timeout at the entry's height counts whatever block it
-        -- names, so its signer must be among the namers (G1.10 to be restated with timeouters).
-        rcases hpv v hv with hv | ⟨a, ha, hav, -, haT | haT⟩
-        · obtain ⟨W', hW't, hW', a, ha, hav, -, haT | haT⟩ := (hU _ (hg _ h1)).2 v hv
-          · sorry
-          · exact hav ▸ hN W' hW't (hW'.trans hW₁X) a ha (haT.trans ihT)
-        · sorry
-        · exact hav ▸ hN _ h2 hWX a ha (haT.trans ihT)
+        rcases hpv v hv with hv | ⟨a, ha, hav, hah, haT | haT⟩
+        · obtain ⟨W', hW't, hW', a, ha, hav, hah, haT | haT⟩ := (hU _ (hg _ h1)).2 v hv
+          · exact hav ▸ hN W' hW't (hW'.trans hW₁X) a ha (Or.inr ⟨haT, hah.trans ihh⟩)
+          · exact hav ▸ hN W' hW't (hW'.trans hW₁X) a ha (Or.inl (haT.trans ihT))
+        · exact hav ▸ hN _ h2 hWX a ha (Or.inr ⟨haT, hah.trans ihh⟩)
+        · exact hav ▸ hN _ h2 hWX a ha (Or.inl (haT.trans ihT))
       rcases hcase with ⟨hh, hTh, -⟩ | ⟨hq, -⟩
       · exact ⟨hh.trans ihh, hTh.trans ihT⟩
       · exact absurd hq (not_le.2 (hcard p hpn))
@@ -285,9 +291,9 @@ theorem quorum_free_entries : QuorumFreeEntries P ACP := by
     · exact hXt
   obtain ⟨hh, hTh⟩ := hP X hAX .refl
   refine ⟨hh, hTh, hcard _ fun v hv => ?_⟩
-  obtain ⟨W', hW't, hW', a, ha, hav, -, haT | haT⟩ := (hU X (hg X hXt)).2 v hv
-  · sorry -- STAGE-B (witnessed timeout): as above, timeouters at the entry's height.
-  · exact hav ▸ hN W' hW't hW' a ha (haT.trans hTh)
+  obtain ⟨W', hW't, hW', a, ha, hav, hah, haT | haT⟩ := (hU X (hg X hXt)).2 v hv
+  · exact hav ▸ hN W' hW't hW' a ha (Or.inr ⟨haT, hah.trans hh⟩)
+  · exact hav ▸ hN W' hW't hW' a ha (Or.inl (haT.trans hTh))
 
 end Consensus.Goldilocks.Store
 

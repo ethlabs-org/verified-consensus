@@ -10,6 +10,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Local
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.NoTimeout
 
 public section
 
@@ -43,7 +44,10 @@ theorem left_entry_origin_at
     (hEC : (tr.state y k).fg.Anc E C)
     (hlt : ((tr.state y k).fg.σ E.root).h < ((tr.state y k).fg.σ C.root).h)
     (hsnap : ∃ k, FirstCutAfter tr k (cutZ sp.toParams g))
-    (hqt : ResetPremisesUpTo.InQuarantine sp g t) :
+    (hqt : ResetPremisesUpTo.InQuarantine sp g t)
+    (hpair : ∀ z d n O, d < k → HighOrigin tr H g z d n O →
+      ∀ z' d' n' O', d' < k → HighOrigin tr H g z' d' n' O' →
+      Compatible (tr.HonestBlocksAt H) O O') :
     ∃ W ∈ (tr.state y k).fg.tree, ∃ att ∈ W.fgPayload, ∃ v ∈ H t,
       ∃ d < k, tr.SignAt v d att ∧ att.T = E.root ∧
         ∃ r < d, ∃ l O, HighOrigin tr H g v r l O ∧
@@ -51,13 +55,16 @@ theorem left_entry_origin_at
   have hU := hrun.toLocalRun.coherent hnc
   obtain ⟨W, hW, att, ha, haT, haHz⟩ := Healing.honest_att_of_left
     (Compose.Growing.reachable_at hrun ht hy hle) hq hET hEC hlt
-  -- STAGE-B (witnessed timeout): the honest attestation may be a timeout at the entry's height
-  -- naming another block. Open: its source in the healing argument.
-  replace haT : att.T = E.root := haT.elim id fun _ => sorry
   have haH := hrun.antitone (le_max_right _ _) haHz
   obtain ⟨_, hi, -, d, hd, hs⟩ := hrun.toLocalRun.held_att_signed ht hle hy hW ha haH
   have hdk := hd.trans hi
   have hv := hrun.antitone (hle d hdk) haH
+  have hvz := hrun.antitone (max_le_max le_rfl (hle d hdk)) haHz
+  -- an honest timeout at the entry's height is excluded above `H_z` (lemma N)
+  replace haT : att.T = E.root := haT.elim id fun ⟨hto, hah⟩ => absurd hto (by
+    rw [no_high_timeout_of_pair hrun hnc hpair hsnap hdk hvz
+      (fun D hD => (hle d hdk).trans (hqt D hD)) hs (by rw [hah]; exact hEh)]
+    decide)
   obtain ⟨E', hE', hE'r, hE'h⟩ := hrun.toLocalRun.signAt_entry hv hs
   have hsub : (tr.state y k).fg.tree ⊆ tr.HonestBlocksAt H :=
     fun _ h => ⟨y, k, t, ht, hle, hy, h⟩
@@ -325,13 +332,25 @@ theorem left_entry_covered_before_at
   have hU := hrun.toLocalRun.coherent hnc
   obtain ⟨W, hW, att, ha, haT, haHz⟩ := Healing.honest_att_of_left
     (Compose.Growing.reachable_at hrun ht hy hle) hq hET hEC hlt
-  -- STAGE-B (witnessed timeout): the honest attestation may be a timeout at the entry's height
-  -- naming another block. Open: its source in the healing argument.
-  replace haT : att.T = E.root := haT.elim id fun _ => sorry
   have haH := hrun.antitone (le_max_right _ _) haHz
   obtain ⟨_, hi, -, d, hd, hs⟩ := hrun.toLocalRun.held_att_signed ht hle hy hW ha haH
   have hdk := hd.trans hi
   have hv := hrun.antitone (hle d hdk) haH
+  have hvz := hrun.antitone (max_le_max le_rfl (hle d hdk)) haHz
+  -- an honest timeout at the entry's height is excluded above `H_z` (lemma N): under the cover
+  -- the high signings name entries below the healed family, which `s1` compares
+  replace haT : att.T = E.root := haT.elim id fun ⟨hto, hah⟩ => absurd hto (by
+    rw [no_high_timeout_of_sources hrun hnc (k := d)
+      (𝒮 := {C | ∃ s, Compose.Growing.HealedOrigin tr H g (healedLockFloor sp a)
+        (healedOriginFloor sp a) C s b})
+      (fun _ ⟨s, hC⟩ _ ⟨s', hC'⟩ => hc.s1 _ s _ s' hC hC')
+      (fun v' d' att' hd' hvz' hs' hh' => by
+        obtain ⟨E₀, hE₀, hE₀r, hcov⟩ := signed_row_covered_before_at hrun hnc
+          hvz' hs' hh' hsnap hc (((hrun.time_mono hd').trans (hle d hdk)).trans htb) hf
+        obtain ⟨-, C, s, hC, -, hE₀C⟩ := coveredBefore_iff.1 hcov
+        exact ⟨E₀, hE₀, hE₀r, C, ⟨s, hC.healedOrigin⟩, hE₀C⟩)
+      le_rfl hvz hs (by rw [hah]; exact hEh)]
+    decide)
   obtain ⟨E', hE', hE'r, hE'h⟩ := hrun.toLocalRun.signAt_entry hv hs
   have hsub : (tr.state y k).fg.tree ⊆ tr.HonestBlocksAt H :=
     fun _ h => ⟨y, k, t, ht, hle, hy, h⟩

@@ -107,6 +107,18 @@ theorem ResetPremisesUpTo.origins_compatible_at
   obtain ⟨ell, hc⟩ := hv
   exact hp.high_origin_votes_before_at c hcb x₀ i₀ j₀ B₀ ho₀ hi₀ y ell e hy hc hj
 
+/-- The high origins written before a cut `k` whose earlier cuts are at times `≤ t ≤ b` are
+pairwise compatible (`origins_compatible_at`), in the form the left-entry provenance reads. -/
+theorem ResetPremisesUpTo.origins_pair_before_at
+    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+    (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold) {k : Nat} {t : Time}
+    (hle : ∀ q < k, tr.time q ≤ t) (htb : t ≤ b) :
+    ∀ z d n O, d < k → HighOrigin tr H g z d n O →
+      ∀ z' d' n' O', d' < k → HighOrigin tr H g z' d' n' O' →
+      Compatible (tr.HonestBlocksAt H) O O' :=
+  fun _ d _ _ hd ho _ d' _ _ hd' ho' =>
+    hp.origins_compatible_at ho ((hle d hd).trans htb) ho' ((hle d' hd').trans htb)
+
 /-- Finite domain reduction with independently honest source and cast observations,
 inside the deep quarantine (`hpre`). -/
 theorem ResetPremisesUpTo.held_target_vote_domain_before_of_quarantine_at
