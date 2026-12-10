@@ -24,15 +24,22 @@ time of receipt.  A node that wakes restarts (Section~\ref{sec:store})
 before it runs a tick or processes an object at that time; a crash is a
 sleep.
 
-An honest node forwards an object when it accepts it: a block when the FG accepts it, an
+An honest node forwards an object when it accepts it: a block when it newly enters the FG's
+dependency store~$K$ (whether or not the FG also accepts it into $\Sigma.T$), an
 AC message when the AC admits it, and an attestation when it passes the
-checks.  This includes the attestations that a block carries: an
-attestation of an accepted block that enters the pool is forwarded as a
-wire object of its own, whether or not another node accepts the block.
+checks.  The store~$K$ holds every validated block whose parent and gated witnesses are in~$K$,
+whatever $\Sigma.F$ is; a block enters $\Sigma.T$ exactly when it enters~$K$ and extends
+$\Sigma.F$.  The forward of a block nests the forward of its parent; under the current
+attestation validity every gated witness is an ancestor of the parent in~$K$, so the parent's
+chain carries it.  The attestations that a block carries are forwarded only when the FG accepts
+the block into $\Sigma.T$: an attestation of an accepted block that enters the pool is forwarded
+as a wire object of its own, whether or not another node accepts the block.  A block that
+enters $K$ but not $\Sigma.T$ is forwarded as a block, and nothing it carries is processed or
+forwarded.
 The AC payload of a block carries no signed AC messages, only
 declarations of them (Section~\ref{sec:ac-views}); the AC admits nothing
-from it, and nothing of it is forwarded except the block.  A receipt that is refused is not
-forwarded.
+from it, and nothing of it is forwarded except the block.  A refused receipt, and a block
+already in~$K$, is not forwarded.
 
 Slot~$s$ starts at the public time~$t_s$, with $t_0=0$ and
 $t_s<t_{s+1}$, and has an assigned proposer.  The slot of a time~$t$, written $\slot(t)$, is

@@ -651,9 +651,13 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   enters `K`, not only `Σ.T`. The relay of `K` (`received_forward_kept_before_of_released_at`, by the
   parent-first traversal `forward_receipt_kept_at`) has no premise on the receiver's `Σ.F`; today's
   acceptance relay (`received_forward_accepted_before_of_released_at`, statement unchanged) is its corollary
-  for a block above the receiver's `Σ.F` (`tree_of_kept_below_F`). The wrapper nests its parent's wrapper only. Under today's attestation validity
-  a gated row's witness is the entry of the parent's chain, a `K`-ancestor of the parent, so the parent's
-  wrapper chain already carries it and the relay of `K` needs no witness children. This is deferred, not
+  for a block above the receiver's `Σ.F` (`tree_of_kept_below_F`). Publication is complete on entry into
+  `K`: every fresh admission by an honest node, accepted into `Σ.T` or not, is published in the same event
+  (`forwardAtKept_at`), and within the synchrony window every honest recipient admits the block to its `K`
+  before the observation deadline (`kept_relay_syncUntil_at`). The wrapper nests its parent's wrapper
+  only. Under today's attestation validity a gated row's witness is the entry of the parent's chain, a
+  `K`-ancestor of the parent (`Store.Reachable.gated_kept_anc`), so the parent's wrapper chain already
+  carries it and the relay of `K` needs no witness children. This is deferred, not
   dropped: a rule that lets a current-height timeout name a block off the parent's chain must extend the
   envelope with the witnesses' wrappers (and `decodeForward` and the release dependencies with it).
 

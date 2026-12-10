@@ -1,6 +1,8 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ForwardingDecodeBase
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.PublicationDecode
+import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.PublicationQueue
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.KeptEntry
 
 public section
 
@@ -502,6 +504,216 @@ theorem forward_publication_of_events {V : Type} [Fintype V] [DecidableEq V] {E 
     cases ev with
     | tick v t => exact htick v i t r he hxev hr hb
     | deliver v o t => exact hdeliver v i o t r he hxev hr hb
+    | restart v t =>
+      rw [eventCuts_restart S rho hn i v t he] at hr
+      obtain ⟨j, hj, hjr⟩ := List.getElem_of_mem hr
+      have hc := (getElem_groupRecs (runProposer S rho hn) (digestOf S rho)
+        (rho.ownKey v) (stateAt S rho hn v i).node t (Nat.pair i 0) .restart j hj).2.2.2.2
+      rw [hjr, hb] at hc
+      have hm := hc.symm ▸ List.getElem_mem (by simpa only [length_groupRecs] using hj)
+      simp [Node.exec, Node.restart, Node.acCall] at hm
+  obtain ⟨p, q, hq, hqi, hqx, hqo, hd⟩ := hp
+  refine ⟨q, p, hq, hqx.trans hxev, hqi ▸ hlo, hqi ▸ hhi, ?_, ?_, ?_⟩
+  · rw [hqi, publisherExecution_eventTime_eq, he]
+    exact htime.symm
+  · simpa only [hxev, ← htime] using hqo
+  · simpa only [hxev, ← htime] using hd
+
+/-- **Forwarding on entry into `K` at a receipt.** A record of a delivery that keeps `B`, whose
+root is absent from the node's `K` before the delivery, publishes in that event a wrapper of `B`
+that decodes, whether or not `B` enters `Σ.T`. -/
+theorem delivery_kept_decoded_publication_of_held {V : Type} [Fintype V] [DecidableEq V]
+    {E : Env V} (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E)
+    (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid)
+    {v : V} {i : Nat} {o : (protoOf (compiled (goldilocks S)) E).Object} {t : Time}
+    (he : rho.events[i]? = some (.deliver v o t))
+    (r : CutRec (S.params (pubOf E) hn)) (B : Blk (S.params (pubOf E) hn))
+    (hr : r ∈ eventCuts S rho hn i) (hk : r.post.fg.kept B.root = some B)
+    (h0 : (stateAt S rho hn v i).node.fg.kept B.root = none)
+    (hchild : decodeBlock (S.params (pubOf E) hn) (binding := S.vote)
+      (digests rho.hash (blockObj _ B))
+      (blockObj _ B) = some B)
+    -- Own proposals of `v` decode.
+    (hown : OwnProposalsDecode S rho hn v) :
+    ∃ p q, (publisherExecution S rho).actual q ∧ q.event = i ∧
+      q.origin = rho.ownKey v ∧
+      q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∧
+      decodeForward (S.params (pubOf E) hn) (digests rho.hash q.object) q.object =
+        some (rho.ownKey v, t, p, B) := by
+  have hstate := stateAt_decoded_kept_of_own S rho hn hv v hown i
+  have ht : (stateAt S rho hn v i).now = t :=
+    (now_eq_lastClock S rho hn hv v i).trans (lastClock_deliver S rho hv he)
+  rw [eventCuts_deliver S rho hn i v o t he] at hr
+  let io := (stateAt S rho hn v i).voteIO
+  have hr' : r ∈ deliverRecs io (runProposer S rho hn) (digestOf S rho)
+      (digests rho.hash o) (stateAt S rho hn v i).self (stateAt S rho hn v i).now i
+      (delivered io (Model.digests rho.hash o) (stateAt S rho hn v i) o)
+        (stateAt S rho hn v i).node 0 := by
+    simpa only [io, stateAt_voteIO, self_eq_ownKey, ht] using hr
+  obtain ⟨p, hp⟩ := deliverRecs_kept_entry_pending (runProposer S rho hn) (digestOf S rho)
+    io (digests rho.hash o) i _ _ 0 (stateAt_wrappersCover S rho hn v i) r B hr' hk h0
+  have hself : (process (stateAt S rho hn v i) o (digests rho.hash o)).self =
+      rho.ownKey v := (process_self _ _ _).trans (self_eq_ownKey S rho hn v i)
+  have hc : forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∈
+      pendingWrappers (process (stateAt S rho hn v i) o (digests rho.hash o)) := by
+    rw [pendingWrappers_eq]
+    refine List.mem_map.mpr ⟨_, hp, ?_⟩
+    simp only [ht, forwardObj]
+    rw [hself]
+  have hprocessed := decoded_kept_process S rho hn _ hstate.1 hstate.2
+    (stateAt_wrappersCover S rho hn v i) (stateAt_fg_reachable S rho hn v i) o
+    (stateAt_clock_bounds S rho hn hv v i).1
+  have hd := pending_forward_decodes S rho hn _ hprocessed.1 t p B
+    (hself.symm ▸ hc) hchild
+  rw [hself] at hd
+  obtain ⟨q, hq, hi, hx, ho⟩ := delivery_pending_publication S rho hn hv he _ hc
+  exact ⟨p, q, hq, hi, hx, ho, ho.symm ▸ hd⟩
+
+/-- **Forwarding on entry into `K` at a tick.** A record of a tick that keeps `B`, whose root is
+absent from the node's `K` before the tick, publishes in that tick a wrapper of `B` that decodes,
+whether or not `B` enters `Σ.T`. -/
+theorem tick_kept_decoded_publication_of_queued {V : Type} [Fintype V] [DecidableEq V]
+    {E : Env V} (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E)
+    (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid)
+    (v : V)
+    (i : Nat) (t : Time) (he : rho.events[i]? = some (.tick v t))
+    (r : CutRec (S.params (pubOf E) hn)) (B : Blk (S.params (pubOf E) hn)) {acc : Bool}
+    (hr : r ∈ eventCuts S rho hn i) (hb : r.label = .fg (.block B acc))
+    (hk : r.post.fg.kept B.root = some B)
+    (h0 : (stateAt S rho hn v i).node.fg.kept B.root = none)
+    (hchild : decodeBlock (S.params (pubOf E) hn) (binding := S.vote)
+      (digests rho.hash (blockObj _ B))
+      (blockObj _ B) = some B)
+    -- Own proposals of `v` decode.
+    (hown : OwnProposalsDecode S rho hn v)
+    -- Queueing: a scheduled proposal of this tick that writes `B` into `K` queues the exact
+    -- wrapper of `B`.
+    (hqueued : ∀ s (hs : 0 < s), (skeleton (pubOf E) S.vote).proposeAt t = [.propose s hs] →
+      t = (S.params (pubOf E) hn).toParams.slotTime s →
+      .fg (.block B acc) ∈ (Node.tickStep (runProposer S rho hn) (digestOf S rho)
+        (rho.ownKey v) (shapeOf S hn (atProposal S rho v (rho.stateBefore i v) t)).node
+        t (encodeTxs (mempool rho.inbox v t)) .proposal).2 →
+      (shapeOf S hn (atProposal S rho v (rho.stateBefore i v) t)).node.fg.kept B.root = none →
+      ((Node.tickStep (runProposer S rho hn) (digestOf S rho)
+        (rho.ownKey v) (shapeOf S hn (atProposal S rho v (rho.stateBefore i v) t)).node
+        t (encodeTxs (mempool rho.inbox v t)) .proposal).1.fg.kept B.root).isSome →
+      ∃ p, forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∈
+        pendingWrappers (shapeOf S hn
+          (rho.dutyStep v (atProposal S rho v (rho.stateBefore i v) t) (.propose s hs)).1)) :
+    ∃ p q, (publisherExecution S rho).actual q ∧ q.event = i ∧
+      q.origin = rho.ownKey v ∧
+      q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∧
+      decodeForward (S.params (pubOf E) hn) (digests rho.hash q.object) q.object =
+        some (rho.ownKey v, t, p, B) := by
+  have hnotTail : r ∉ tickTail S rho hn v i t := by
+    intro htail
+    obtain ⟨_, a, ha⟩ := tickTail_label S rho hn htail
+    rw [hb] at ha
+    cases ha
+  have hpub : (S.params (pubOf E) hn).toParams.IsPublic t := by
+    by_contra h
+    rw [eventCuts_tick_other S rho hn i v t he h] at hr
+    exact hnotTail hr
+  rw [eventCuts_tick_public S rho hn i v t he hpub] at hr
+  obtain ⟨k, hk', hkr⟩ := List.getElem_of_mem ((List.mem_append.mp hr).resolve_right hnotTail)
+  have hl := (getElem_groupRecs (runProposer S rho hn) (digestOf S rho)
+    (rho.ownKey v) (stateAt S rho hn v i).node t (Nat.pair i 0)
+    (.tick (encodeTxs (mempool rho.inbox v t)) (S.sign (pubOf E) (rho.ownKey v) t)) k hk').2.2.2.2
+  rw [hkr, hb] at hl
+  have ha := Compose.tick_block_cut_proposal (runProposer S rho hn) (digestOf S rho)
+    (rho.ownKey v) (stateAt S rho hn v i).node t (encodeTxs (mempool rho.inbox v t)) _
+    (hl.symm ▸ List.getElem_mem _)
+  -- The tick's FG state is the proposal step's, and keeps `B`.
+  have hpost := getElem_groupRecs_post (runProposer S rho hn) (digestOf S rho)
+    (rho.ownKey v) (stateAt S rho hn v i).node t (Nat.pair i 0)
+    (.tick (encodeTxs (mempool rho.inbox v t)) (S.sign (pubOf E) (rho.ownKey v) t)) k hk'
+  rw [hkr] at hpost
+  rw [hpost] at hk
+  have hexec := Node.kept_foldl_mono (rho.ownKey v) t
+    ((Node.exec (runProposer S rho hn) (digestOf S rho) (rho.ownKey v) (stateAt S rho hn v i).node t
+      (.tick (encodeTxs (mempool rho.inbox v t)) (S.sign (pubOf E) (rho.ownKey v) t))).2.drop
+        (k + 1)) _ hk
+  rw [← List.foldl_append, List.take_append_drop, Node.foldl_cutPost_exec,
+    Compose.tick_exec_fg] at hexec
+  have hsel := poll_selected S rho hv v
+  have hnode : (shapeOf S hn (atProposal S rho v (rho.stateBefore i v) t)).node =
+      (Node.acCall (rho.ownKey v) (stateAt S rho hn v i).node t .tick).1 := by
+    rw [atProposal_node S rho hn v _ t
+      (by simpa only [stateAt_eq] using fgDue_eq_false S rho hn v i) hsel,
+      nodeTick_node_public _ hpub, ← stateAt_eq S rho hn v i]
+    exact congrArg (fun key => (Node.acCall key _ t .tick).1) (self_eq_ownKey S rho hn v i)
+  rcases Skeleton.proposeAt_cases (skeleton (pubOf E) S.vote) t with
+    ⟨hnil, hno⟩ | ⟨s, hs, hone, htime⟩
+  · have hnp := not_proposes S hn (runProposer S rho hn) (rho.ownKey v) t
+      (fun s hs h => hno s hs (h.trans (slotTime_eq S hn s)))
+    simp only [Node.tickStep, hnp, ↓reduceIte, List.not_mem_nil] at ha
+  · have ht := htime.trans (slotTime_eq S hn s).symm
+    obtain ⟨p, hp⟩ := hqueued s hs hone ht (by rw [hnode]; exact ha) (by rw [hnode]; exact h0)
+      (by rw [hnode]; exact Option.isSome_iff_exists.mpr ⟨B, hexec⟩)
+    -- Publication of the queued wrapper, as for an accepting proposal.
+    exact tick_proposal_acceptance_decoded_publication_of_queued S rho hn hv v i t he s hs hone
+      ht B hchild hown ⟨p, hp⟩
+
+/-- **Every fresh entry into `K` is forwarded.** Every fresh admission to `K` in the simulating
+trace, accepted into `Σ.T` or not, has an actual, exactly decoded same-event publication, once
+every record of a tick or a delivery of the admitting node that writes `B` into `K` publishes its
+decoded wrapper. A restart admits no block. -/
+theorem forward_publication_of_kept_events {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
+    (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
+    (hv : rho.ExecutionValid)
+    {x : Fin (Fintype.card V)} {k : Nat} {B : Blk (S.params (pubOf E) hn)}
+    (ha : (simTrace S rho hn).KeptAt x k B)
+    -- Tick publication: a record of a tick of the node with key `x` that writes `B` into `K`
+    -- publishes the decoded wrapper of `B` in that tick.
+    (htick : ∀ v i t r acc, rho.events[i]? = some (.tick v t) → rho.ownKey v = x →
+      r ∈ eventCuts S rho hn i → r.label = .fg (.block B acc) →
+      r.post.fg.kept B.root = some B → (stateAt S rho hn v i).node.fg.kept B.root = none →
+      ∃ p q, (publisherExecution S rho).actual q ∧ q.event = i ∧
+        q.origin = rho.ownKey v ∧
+        q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∧
+        decodeForward (S.params (pubOf E) hn) (digests rho.hash q.object) q.object =
+          some (rho.ownKey v, t, p, B))
+    -- Delivery publication: the same for a record of a delivery.
+    (hdeliver : ∀ v i o t r, rho.events[i]? = some (.deliver v o t) → rho.ownKey v = x →
+      r ∈ eventCuts S rho hn i →
+      r.post.fg.kept B.root = some B → (stateAt S rho hn v i).node.fg.kept B.root = none →
+      ∃ p q, (publisherExecution S rho).actual q ∧ q.event = i ∧
+        q.origin = rho.ownKey v ∧
+        q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∧
+        decodeForward (S.params (pubOf E) hn) (digests rho.hash q.object) q.object =
+          some (rho.ownKey v, t, p, B)) :
+    ∃ r p, (publisherExecution S rho).actual r ∧ r.origin = x ∧
+      cutMap S rho hn r.event ≤ k ∧ k < cutMap S rho hn (r.event + 1) ∧
+      (publisherExecution S rho).eventTime r.event = (simTrace S rho hn).time k ∧
+      r.object = forwardObj (S.params (pubOf E) hn) x ((simTrace S rho hn).time k) p B ∧
+      decodeForward (S.params (pubOf E) hn) (digests rho.hash r.object) r.object =
+        some (x, (simTrace S rho hn).time k, p, B) := by
+  obtain ⟨acc, ⟨hxk, hlab⟩, h0k, h1k⟩ := (RunTrace.keptAt_iff _ _ _ _).mp ha
+  have hl : (simTrace S rho hn).label k ≠ none := by rw [hlab]; simp
+  obtain ⟨r, i, ev, hall, he, hlo, hhi, hidx, hnode, htime, _, hlabel⟩ :=
+    simTrace_cut_origin S rho hn hl
+  have hb : r.label = .fg (.block B acc) := Option.some.inj (hlabel.symm.trans hlab)
+  have hr := List.mem_of_getElem? hidx
+  have hxev : rho.ownKey ev.node = x := hnode.symm.trans hxk
+  have hk : r.post.fg.kept B.root = some B := by
+    rw [simTrace_post, hall] at h1k
+    exact h1k
+  have h0 : (stateAt S rho hn ev.node i).node.fg.kept B.root = none := by
+    cases hX : (stateAt S rho hn ev.node i).node.fg.kept B.root with
+    | none => rfl
+    | some X =>
+      rw [← simTrace_state_event S rho hn hv ev.node
+        (List.getElem?_eq_some_iff.mp he).1.le, hxev] at hX
+      rw [RunTrace.kept_state_mono (simTrace_cutLaw S rho hn hv x) hlo hX] at h0k
+      cases h0k
+  have hp : ∃ p q, (publisherExecution S rho).actual q ∧ q.event = i ∧
+      q.origin = rho.ownKey ev.node ∧
+      q.object = forwardObj (S.params (pubOf E) hn) (rho.ownKey ev.node) ev.time p B ∧
+      decodeForward (S.params (pubOf E) hn) (digests rho.hash q.object) q.object =
+        some (rho.ownKey ev.node, ev.time, p, B) := by
+    cases ev with
+    | tick v t => exact htick v i t r acc he hxev hr hb hk h0
+    | deliver v o t => exact hdeliver v i o t r he hxev hr hk h0
     | restart v t =>
       rw [eventCuts_restart S rho hn i v t he] at hr
       obtain ⟨j, hj, hjr⟩ := List.getElem_of_mem hr

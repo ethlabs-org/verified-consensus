@@ -7,6 +7,7 @@ import all ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Shape
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Steps
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.RunSimulates
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.VoteForwardQueue
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.ForwardingInvariant
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Run
 public import ConsensusLean.ProtocolBlocks.Lemmas.Growing.Compose.Const
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.Sleepy
@@ -365,6 +366,44 @@ theorem acceptance_publication_order {sp : AC.ACParams}
     (apply st none (nd, [.fg (.block A false)])).forwards = [(st.now, [blockObj sp A])] ∧
     (apply st none (st.node, [.fg (.block A false)])).forwards = [] := by
   simp [apply, queueAccepted, ha, hb, hroot, hq, Function.update, hA0, hB0, hA1, hB1]
+
+/-- **An off-frame block is written into `K` and forwarded.** A block whose parent is kept and
+that passes the gate and the transition from its parent's kept state, but does not extend the
+node's finalized block `Σ.F`, is refused by `Σ.T` (its handler's only cut is
+`fg_on_block(B) = false`) and written into `K`; processing its canonical object queues its stamped
+forwarding wrapper, which the poll then releases (`publisher_poll_drain`). At a receiver under the
+same guards the same call is the receipt: it writes the block into the receiver's `K` without
+`Σ.T`. -/
+theorem off_frame_kept_forwarded {sp : AC.ACParams} (hs : List (Blocks.Header Info × Nat))
+    (st : State sp) (o : Wire sp.n) (B : Blk sp) {pr : Nat} {σ' : FG.ChainState sp.n}
+    (hc : canonEvent sp st.voteIO hs o = some (.block B))
+    (hslot : B.slot ≤ sp.toParams.slotOf st.now)
+    (hpar : B.parent = some pr) (hknew : st.node.fg.kept B.root = none)
+    (hkheld : (st.node.fg.kept pr).isSome)
+    (hgate : ∀ w ∈ Store.gated (st.node.fg.keptσ pr) B.fgView, (st.node.fg.kept w).isSome)
+    (hσ : sp.toParams.fg.stateTransition (st.node.fg.keptσ pr) B.fgView = some σ')
+    (hoff : ¬ Anc (insert B st.node.fg.tree) st.node.fg.F B)
+    (hcover : WrappersCover st) :
+    (Node.onBlock st.self st.node st.now B).2 = [.fg (.block B false)] ∧
+      (Node.onBlock st.self st.node st.now B).1.fg.kept B.root = some B ∧
+      ∃ p : Option (Wire sp.n), (st.now, p.toList ++ [blockObj sp B]) ∈
+        (processOne st.voteIO hs st o).forwards := by
+  have hon : st.node.fg.onBlock B = none := by simp [Store.onBlock, hpar, hoff]
+  obtain ⟨st', hst'⟩ := Option.isSome_iff_exists.mp
+    (Store.keep_isSome_of_guards hpar hknew hkheld hgate hσ)
+  have hkept : st'.kept B.root = some B := by
+    obtain ⟨-, -, -, -, -, -, -, rfl⟩ := Store.keep_eq_some hst'
+    exact Function.update_self _ _ _
+  have hnode : Node.onBlock st.self st.node st.now B =
+      ({ st.node with fg := st' }, [.fg (.block B false)]) := by
+    unfold Node.onBlock
+    simp [not_lt.mpr hslot, hon, hst']
+  have hpk : (processOne st.voteIO hs st o).node.fg.kept B.root = some B := by
+    rw [processOne_node (fun _ => st.self) (fun _ _ _ _ _ => 0), hc]
+    simpa [Node.exec, hnode] using hkept
+  refine ⟨by rw [hnode], by rw [hnode]; exact hkept, ?_⟩
+  simpa using foldl_processOne_kept_entry_pending st.voteIO hs B [o] st hcover hknew
+    (by simpa using hpk)
 
 /-- The installed poll drains all timestamped wrappers in order and retains their durable map. -/
 theorem publisher_poll_drain {sp : AC.ACParams}

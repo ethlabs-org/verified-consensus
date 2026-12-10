@@ -20,10 +20,10 @@ each step uses that an honest receiver and an honest signer record the same stat
 both keep (`keptσ_eq_at`), since kept blocks of honest nodes are told apart by their roots.
 
 The envelope nests the parent's wrapper only. Under today's attestation validity every gated
-witness is a `K`-ancestor of the parent, so the parent chain covers it and the gate passes at the
-receiver (`Store.Reachable.gate_kept`). A rule that lets a current-height timeout name a block off
-the parent's chain must extend the envelope with witness children and this traversal with them
-(`docs/decisions.md` §"Protocol rules").
+witness is a `K`-ancestor of the parent (`Store.Reachable.gated_kept_anc`), so the parent chain
+covers it and the gate passes at the receiver (`Store.Reachable.gate_kept`). A rule that lets a
+current-height timeout name a block off the parent's chain must extend the envelope with witness
+children and this traversal with them (`docs/decisions.md` §"Protocol rules").
 
 `tree_of_kept_below_F` turns admission to `K` into acceptance into `Σ.T` for a block above the
 receiver's finalized block. -/
@@ -145,9 +145,11 @@ theorem keptAt_of_mem_kept
     (hg : B ≠ sp.toParams.genesisBlock (goldilocksNode sp).genesisPayload) :
     ∃ k < e, tr.KeptAt y k B := by
   rw [← Trace.upTo_state tr y hbe] at hB
-  rcases Compose.kept_cases (hrun.upTo hd).toLocalRun hy hB with h | ⟨k, hk, acc, hc, -, hpost⟩
+  rcases Compose.kept_cases (hrun.upTo hd).toLocalRun hy hB with h | ⟨k, hk, acc, hc, hnew, hpost⟩
   · exact absurd h hg
-  · exact ⟨k, hk, (RunTrace.keptAt_iff _ _ _ _).mpr ⟨acc, (Trace.upTo_callAt tr).mp hc |>.2, hpost⟩⟩
+  · rw [Trace.upTo_state tr y (fun m hm => hbe m (by omega))] at hnew
+    exact ⟨k, hk, (RunTrace.keptAt_iff _ _ _ _).mpr
+      ⟨acc, (Trace.upTo_callAt tr).mp hc |>.2, hnew, hpost⟩⟩
 
 /-- **One step of the relay of `K`.** At a block call of `A` by a receiver honest through `j`,
 when `A`'s parent `P` is in the receiver's `K` and a signer honest at its cut admitted `A` to its
@@ -163,7 +165,7 @@ theorem receipt_kept_at
   have hbr : ∀ m < r, tr.time m ≤ d := fun m hm => hbj m (by omega)
   have hR := reachable_upTo hrun hd hbr hy
   -- The signer keeps `A` after its cut, as the transition of its kept parent `P`.
-  obtain ⟨acc₀, hc₀, hpost₀⟩ := (RunTrace.keptAt_iff _ _ _ _).mp hk
+  obtain ⟨acc₀, hc₀, -, hpost₀⟩ := (RunTrace.keptAt_iff _ _ _ _).mp hk
   have hbk : ∀ m < k + 1, tr.time m ≤ tr.time k := fun m hm => hrun.time_mono (by omega)
   have hRx := reachable_upTo hrun (hrun.time_nonneg k) hbk hx
   have hAx : A ∈ (tr.state x (k + 1)).fg.keptSet := by
@@ -216,7 +218,8 @@ each admitted to `K` by their signer at a cut where it was honest. No premise re
 receiver's `Σ.F`.
 
 The envelope nests the parent's wrapper only. Under today's attestation validity every gated
-witness of a block is a `K`-ancestor of its parent, so the parent chain covers it; a rule that lets
+witness of a block is a `K`-ancestor of its parent (`Store.Reachable.gated_kept_anc`), so the
+parent chain covers it; a rule that lets
 a timeout name a block off the parent's chain must add witness children to the envelope and to
 this traversal. -/
 theorem forward_receipt_kept_at

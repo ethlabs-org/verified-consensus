@@ -897,6 +897,45 @@ theorem Reachable.gate_kept {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable
   rw [← hEr, (hE : st.kept E.root = some E)]
   rfl
 
+/-- **The entry of a kept block's state is a `K`-ancestor of it.** On a reachable state, the
+block named by `keptσ[X].Th` is kept and is an ancestor of `X` inside `K`: the entry moves only
+to the block that enters a new height, else it is inherited from the parent. -/
+theorem Reachable.kept_Th_anc {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp₀)
+    {X : NodeBlock P ACP} (hX : X ∈ st.keptSet) :
+    ∃ E ∈ st.keptSet, E.root = (st.keptσ X.root).Th ∧ Goldilocks.Anc st.keptSet E X := by
+  have hg := good hr
+  suffices ∀ n, ∀ X ∈ st.keptSet, (st.keptσ X.root).s = n →
+      ∃ E ∈ st.keptSet, E.root = (st.keptσ X.root).Th ∧ Goldilocks.Anc st.keptSet E X from
+    this _ X hX rfl
+  intro n
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    intro X hX hn
+    rcases hg.kept_step X hX with rfl | ⟨A, hA, hpar, ht⟩
+    · refine ⟨P.genesisBlock acp₀, hX, ?_, .refl⟩
+      rw [show (P.genesisBlock acp₀).root = P.genesisRoot from rfl,
+        hg.keptσ_tree _ _ hg.genesis, hg.σ_genesis]
+      rfl
+    · obtain ⟨-, hs, hlt⟩ := P.fg.stateTransition_L_s ht
+      rcases (step_fields ht).1 with ⟨-, hT⟩ | ⟨-, hT⟩
+      · obtain ⟨E, hE, hEr, hEA⟩ := ih _ (by omega) A hA rfl
+        exact ⟨E, hE, by rw [hT, hEr], hEA.tail ⟨hA, hX, hpar⟩⟩
+      · exact ⟨X, hX, hT.symm, .refl⟩
+
+/-- **Under today's chain rules every gated witness is a `K`-ancestor of the parent.** For a block
+`B` whose state transition from its kept parent `A` succeeds, every root that the gate names is
+the root of a kept block that is an ancestor of `A` inside `K`. So a forwarding envelope that
+nests the parent's wrapper chain already carries every witness. -/
+theorem Reachable.gated_kept_anc {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp₀)
+    {A : NodeBlock P ACP} (hA : A ∈ st.keptSet) {B : NodeBlock P ACP} {σ' : FG.ChainState P.n}
+    (hσ : P.fg.stateTransition (st.keptσ A.root) B.fgView = some σ') :
+    ∀ w ∈ gated (st.keptσ A.root) B.fgView,
+      ∃ E ∈ st.keptSet, E.root = w ∧ Goldilocks.Anc st.keptSet E A := by
+  intro w hw
+  rw [gated_eq_Th_of_stateTransition hσ hw]
+  obtain ⟨E, hE, hEr, hEA⟩ := hr.kept_Th_anc hA
+  exact ⟨E, hE, hEr, hEA⟩
+
 end Consensus.Goldilocks.Store
 
 namespace Consensus.Goldilocks.Healing

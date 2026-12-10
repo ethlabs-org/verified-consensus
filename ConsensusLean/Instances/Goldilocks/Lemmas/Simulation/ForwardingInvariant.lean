@@ -8,6 +8,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.PublicationDecode
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.PublicationProvenance
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
+import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Trace
 
 public section
 
@@ -766,6 +767,155 @@ theorem deliverRecs_acceptance_pending {sp : AC.ACParams}
           simpa only [processOne_self, processOne_now, processOne_node proposer dg, he] using hr
         simpa only [List.foldl_cons, processOne_now] using ih _ (sub + 1) hc hh
 
+/-- A delivered object whose processing writes `B` into `K` (its root absent before, `B` kept
+after) queues `B`'s stamped wrapper, whether or not `B` enters `Σ.T`. -/
+private theorem processOne_kept_entry_pending {sp : AC.ACParams}
+    (io : VoteAuth sp.n binding) (hs : List (Header Info × Nat))
+    (st : State sp binding) (o : Wire sp.n binding) (B : Blk sp) (hcover : WrappersCover st)
+    (h0 : st.node.fg.kept B.root = none)
+    (h1 : (processOne io hs st o).node.fg.kept B.root = some B) :
+    ∃ p : Option (Wire sp.n binding), (st.now, p.toList ++ [blockObj sp B]) ∈
+      (processOne io hs st o).forwards := by
+  have hnode := processOne_node (fun _ => st.self) (fun _ _ _ _ _ => 0) io hs st o
+  -- An event without block cuts leaves `K` unchanged.
+  have hnoblock : ∀ e : Node.Event (goldilocksNode sp),
+      (∀ C acc, Cut.fg (.block C acc) ∉
+        (Node.exec (fun _ => st.self) (fun _ _ _ _ _ => 0) st.self st.node st.now e).2) →
+      canonEvent sp io hs o = some e → False := by
+    intro e hno he
+    rw [he] at hnode
+    simp only at hnode
+    rw [hnode, ← Node.foldl_cutPost_exec] at h1
+    obtain ⟨j, hj, acc, hcj, -⟩ := Node.kept_entry (P := sp.toParams) (A := goldilocksNode sp)
+      st.self st.now B _ st.node (fun C acc h => absurd h (hno C acc)) h0 (by rw [h1]; rfl)
+    exact hno B acc (hcj ▸ List.getElem_mem hj)
+  rcases canonEvent_cases io hs o with he | ⟨C, he⟩ | ⟨m, he⟩ | ⟨a, he⟩
+  · rw [he] at hnode
+    simp only at hnode
+    rw [hnode, h0] at h1
+    cases h1
+  · rw [he] at hnode
+    have hk : (Node.onBlock st.self st.node st.now C).1.fg.kept B.root = some B := by
+      rw [hnode] at h1
+      simpa only [Node.exec] using h1
+    obtain rfl : C = B := by
+      rcases node_onBlock_kept st.self st.node st.now C with hu | ⟨-, hu, -⟩
+      · rw [hu, h0] at hk; cases hk
+      · rw [hu] at hk
+        by_cases hr : B.root = C.root
+        · rw [hr, Function.update_self] at hk; exact Option.some.inj hk
+        · rw [Function.update_of_ne hr, h0] at hk; cases hk
+    obtain ⟨p, hp⟩ := onBlock_queues_acceptance st C hcover
+      ⟨by rw [h0]; rfl, by rw [hk]; rfl⟩
+    have hm : (st.now, p.toList ++ [blockObj sp C]) ∈
+        (apply st none (Node.onBlock st.self st.node st.now C)).forwards := by
+      rw [hp]
+      exact List.mem_append_right _ (List.mem_singleton_self _)
+    refine ⟨p, ?_⟩
+    simp only [AsChainShape.processOne_eq, he]
+    unfold relayIf
+    split <;> exact hm
+  · have hno : ∀ C acc, Cut.fg (.block C acc) ∉ (Node.exec (fun _ => st.self)
+        (fun _ _ _ _ _ => 0) st.self st.node st.now (.message m)).2 := by
+      intro C acc hC
+      have hx := Compose.event_of_mem_exec (A := goldilocksNode sp) _ _
+        st.self st.node st.now (.message m) hC
+      rcases hx with hx | ⟨_, _, hx⟩ <;> cases hx
+    exact False.elim (hnoblock _ hno he)
+  · exact False.elim (hnoblock _ (fun C acc hC => by simp [Node.exec, Node.onAttestation] at hC)
+      he)
+
+/-- Processing a list of delivered objects only grows the node's `K`. -/
+private theorem foldl_processOne_kept_mono {sp : AC.ACParams}
+    (io : VoteAuth sp.n binding) (hs : List (Header Info × Nat)) {r : Nat} {X : Blk sp} :
+    ∀ (xs : List (Wire sp.n binding)) (st : State sp binding), st.node.fg.kept r = some X →
+      (xs.foldl (processOne io hs) st).node.fg.kept r = some X
+  | [], _, h => h
+  | o :: os, st, h => foldl_processOne_kept_mono io hs os _ (processOne_kept_mono io hs st o h)
+
+/-- **Forwarding on entry into `K` in a receipt.** A recursive receipt traversal that writes `B`
+into `K` (its root absent from the starting node's `K`, `B` kept at the end) leaves `B`'s stamped
+wrapper in its final queue, whether or not `B` enters `Σ.T`. -/
+theorem foldl_processOne_kept_entry_pending {sp : AC.ACParams}
+    (io : VoteAuth sp.n binding) (hs : List (Header Info × Nat)) (B : Blk sp) :
+    ∀ (xs : List (Wire sp.n binding)) (st : State sp binding), WrappersCover st →
+      st.node.fg.kept B.root = none →
+      (xs.foldl (processOne io hs) st).node.fg.kept B.root = some B →
+      ∃ p : Option (Wire sp.n binding), (st.now, p.toList ++ [blockObj sp B]) ∈
+        (xs.foldl (processOne io hs) st).forwards := by
+  intro xs
+  induction xs with
+  | nil => intro st _ h0 h1; rw [List.foldl_nil, h0] at h1; cases h1
+  | cons o os ih =>
+    intro st hcover h0 h1
+    rw [List.foldl_cons] at h1 ⊢
+    cases hX : (processOne io hs st o).node.fg.kept B.root with
+    | none =>
+      simpa only [processOne_now] using
+        ih _ (wrappersCover_processOne io st o hs hcover) hX h1
+    | some X =>
+      have hXB := foldl_processOne_kept_mono io hs os _ hX
+      rw [h1] at hXB
+      obtain rfl := (Option.some.inj hXB).symm
+      obtain ⟨p, hp⟩ := processOne_kept_entry_pending io hs st o X hcover h0 hX
+      exact ⟨p, process_fold_forwards_mono io hs os _ hp⟩
+
+/-- A record of a recursive receipt traversal leaves its kept blocks kept at the traversal's
+end. -/
+private theorem deliverRecs_post_kept {sp : AC.ACParams}
+    (proposer : Nat → Fin sp.n)
+    (dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n)) (io : VoteAuth sp.n binding)
+    (hs : List (Header Info × Nat)) (event : Nat) {r : CutRec sp} {R : Nat} {X : Blk sp}
+    (hk : r.post.fg.kept R = some X) :
+    ∀ (xs : List (Wire sp.n binding)) (st : State sp binding) (sub : Nat),
+      r ∈ deliverRecs io proposer dg hs st.self st.now event xs st.node sub →
+      (xs.foldl (processOne io hs) st).node.fg.kept R = some X := by
+  intro xs
+  induction xs with
+  | nil => intro st sub hr; simp only [deliverRecs_nil, List.not_mem_nil] at hr
+  | cons o os ih =>
+    intro st sub hr
+    cases he : canonEvent sp io hs o with
+    | none =>
+      rw [deliverRecs_cons_none _ _ _ _ _ _ _ _ _ _ _ he] at hr
+      simpa only [List.foldl_cons, AsChainShape.processOne_eq, he] using ih st (sub + 1) hr
+    | some e =>
+      rw [deliverRecs_cons_some _ _ _ _ _ _ _ _ _ _ _ _ he] at hr
+      rw [List.foldl_cons]
+      rcases List.mem_append.mp hr with hr | hr
+      · obtain ⟨k, hk', hkr⟩ := List.getElem_of_mem hr
+        have hpost := getElem_groupRecs_post proposer dg st.self st.node st.now
+          (Nat.pair event sub) e k hk'
+        rw [hkr] at hpost
+        rw [hpost] at hk
+        have hexec : (Node.exec proposer dg st.self st.node st.now e).1.fg.kept R = some X := by
+          rw [← Node.foldl_cutPost_exec, ← List.take_append_drop (k + 1)
+            (Node.exec proposer dg st.self st.node st.now e).2, List.foldl_append]
+          exact Node.kept_foldl_mono _ _ _ _ hk
+        apply foldl_processOne_kept_mono io hs os
+        rw [processOne_node proposer dg, he]
+        exact hexec
+      · have hh : r ∈ deliverRecs io proposer dg hs (processOne io hs st o).self
+            (processOne io hs st o).now event os (processOne io hs st o).node (sub + 1) := by
+          simpa only [processOne_self, processOne_now, processOne_node proposer dg, he] using hr
+        exact ih _ (sub + 1) hh
+
+/-- **Forwarding on entry into `K` at a receipt record.** A record of a recursive receipt
+traversal that keeps `B`, whose root is absent from the starting node's `K`, leaves `B`'s stamped
+wrapper in the traversal's final queue. -/
+theorem deliverRecs_kept_entry_pending {sp : AC.ACParams}
+    (proposer : Nat → Fin sp.n)
+    (dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n)) (io : VoteAuth sp.n binding)
+    (hs : List (Header Info × Nat))
+    (event : Nat) (xs : List (Wire sp.n binding)) (st : State sp binding) (sub : Nat)
+    (hcover : WrappersCover st) (r : CutRec sp) (B : Blk sp)
+    (hr : r ∈ deliverRecs io proposer dg hs st.self st.now event xs st.node sub)
+    (hk : r.post.fg.kept B.root = some B) (h0 : st.node.fg.kept B.root = none) :
+    ∃ p : Option (Wire sp.n binding), (st.now, p.toList ++ [blockObj sp B]) ∈
+      (xs.foldl (processOne io hs) st).forwards :=
+  foldl_processOne_kept_entry_pending io hs B xs st hcover h0
+    (deliverRecs_post_kept proposer dg io hs event hk xs st sub hr)
+
 /-- Every intermediate duty prefix of a tick inherits the reachable forwarding inventory.
 No release-success premise is supplied by the caller. -/
 private theorem tick_duty_prefix_inventory {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
@@ -898,8 +1048,8 @@ theorem tick_duty_prefix_wrappersCover {V : Type} [Fintype V] [DecidableEq V] {E
   have h := (wrappersCover_iff _).mp (stateAt_wrappersCover S rho hn v i)
   simpa only [wrappersCover_iff, shapeOf, shapeOf_clock S hn, stateAt_eq] using h
 
-/-- A successful proposal-step block cut releases its canonical block in that duty.
-The carried-object premise is the existing proposal release contract. -/
+/-- A proposal-step block cut releases its canonical block in that duty, whether or not the
+block enters `Σ.T`. The carried-object premise is the existing proposal release contract. -/
 private theorem dutyStep_propose_accepted_release {V : Type} [Fintype V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (v : V) (nd : Model.Node (protoOf (compiled (goldilocks S)) E)) (s : Slot) (hs : 0 < s)
@@ -910,13 +1060,13 @@ private theorem dutyStep_propose_accepted_release {V : Type} [Fintype V] {E : En
     (hrel : rho.ownKey v ∈ rho.sel (.proposer s) →
       ∀ par info cs, (propose (shapeOf S hn nd) s).2 = some (par, info, cs) →
       ∀ o ∈ cs, o ∈ Model.closure nd.seen)
-    (B : Blk (S.params (pubOf E) hn))
-    (ha : .fg (.block B true) ∈ (Node.tickStep (runProposer S rho hn) (digestOf S rho)
+    (B : Blk (S.params (pubOf E) hn)) {acc : Bool}
+    (ha : .fg (.block B acc) ∈ (Node.tickStep (runProposer S rho hn) (digestOf S rho)
       (rho.ownKey v) (shapeOf S hn nd).node (shapeOf S hn nd).now
       (encodeTxs nd.st.2) .proposal).2) :
     blockObj (S.params (pubOf E) hn) B ∈ (rho.dutyStep v nd (.propose s hs)).2 := by
   rw [(dutyStep_propose_full S rho hn v nd s hs hsel hself hslot hst hrel).1]
-  exact mem_blockObjs.mpr ⟨B, true, ha, rfl⟩
+  exact mem_blockObjs.mpr ⟨B, acc, ha, rfl⟩
 
 /-- A proposal duty that releases a given object had exactly that singleton candidate.
 This rules out confusing its release with a rejected duplicate at another index. -/
@@ -1007,19 +1157,18 @@ theorem recordOwn_canonical_block {V : Type} [Fintype V] {E : Env V}
   erw [rootOf_digests_item]
   exact congrArg (fun b => apply st none (Node.onBlock st.self st.node st.now b)) hb
 
-/-- A released canonical proposal accepted by its actual proposal step enters the
-forward queue. Receipt-decoder validity is not a premise of this own-recording bridge. -/
-private theorem dutyStep_propose_accepted_pending {V : Type} [Fintype V] {E : Env V}
+/-- A released canonical proposal whose own recording writes it into `K` enters the forward
+queue. Receipt-decoder validity is not a premise of this own-recording bridge. -/
+private theorem dutyStep_propose_kept_pending {V : Type} [Fintype V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (v : V) (nd : Model.Node (protoOf (compiled (goldilocks S)) E)) (s : Slot) (hs : 0 < s)
-    (hself : (shapeOf S hn nd).self = rho.ownKey v)
     (B : Blk (S.params (pubOf E) hn))
     (hpar : B.parent ≠ none) (hroot : B.RootOk (digestOf S rho))
     (ho : blockObj (S.params (pubOf E) hn) B ∈ (rho.dutyStep v nd (.propose s hs)).2)
     (hc : WrappersCover (propose (shapeOf S hn nd) s).1)
-    (ha : .fg (.block B true) ∈ (Node.tickStep (runProposer S rho hn) (digestOf S rho)
-      (rho.ownKey v) (shapeOf S hn nd).node (shapeOf S hn nd).now
-      (encodeTxs nd.st.2) .proposal).2) :
+    (hf : ((propose (shapeOf S hn nd) s).1.node.fg.kept B.root).isNone ∧
+      ((Node.onBlock (propose (shapeOf S hn nd) s).1.self (propose (shapeOf S hn nd) s).1.node
+        (propose (shapeOf S hn nd) s).1.now B).1.fg.kept B.root).isSome) :
     ∃ p, forwardObj (S.params (pubOf E) hn) (shapeOf S hn nd).self
       (shapeOf S hn nd).now p B ∈
         pendingWrappers (shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1) := by
@@ -1032,9 +1181,7 @@ private theorem dutyStep_propose_accepted_pending {V : Type} [Fintype V] {E : En
       (recordOwn (((protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).1.1 hn)
         (blockObj _ B) (digests rho.hash (blockObj _ B)))
   rw [shapeOf_act_propose S hn, recordOwn_canonical_block S rho hn _ B hpar hroot]
-  have hh := proposal_acceptance_recording_handler S rho hn v nd s hself B ha
-  obtain ⟨p, hp⟩ := onBlock_queues_acceptance _ B hc
-    (node_onBlock_fresh_of_accepted _ _ _ B hh)
+  obtain ⟨p, hp⟩ := onBlock_queues_acceptance _ B hc hf
   refine ⟨p, ?_⟩
   rw [pendingWrappers_eq, hp]
   refine List.mem_map.mpr ⟨_, List.mem_append_right _ (List.mem_singleton_self _), ?_⟩
@@ -1082,9 +1229,80 @@ theorem dutyStep_propose_acceptance_queued {V : Type} [Fintype V] {E : Env V}
       (shapeOf S hn nd).now p B ∈
         pendingWrappers (shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1) := by
   obtain ⟨hroot, hpar⟩ := proposal_acceptance_block_fields _ _ _ _ _ _ B ha
-  exact dutyStep_propose_accepted_pending S rho hn v nd s hs hself B hpar hroot
+  exact dutyStep_propose_kept_pending S rho hn v nd s hs B hpar hroot
     (dutyStep_propose_accepted_release S rho hn v nd s hs hsel hself hslot hst hrel B ha)
-    hc ha
+    hc (node_onBlock_fresh_of_accepted _ _ _ B
+      (proposal_acceptance_recording_handler S rho hn v nd s hself B ha))
+
+/-- A block cut of the proposal step is a cut of the own `on_block` of the block it constructs,
+run on the node after `ac_proposal`; the step's post-state is that handler's. -/
+private theorem proposal_block_onBlock {sp : AC.ACParams}
+    (proposer : Nat → Fin sp.n) (dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n))
+    (self : Fin sp.n) (st : NodeState (goldilocksNode sp)) (t : Time) (x : Nat)
+    (B : Blk sp) {acc : Bool}
+    (ha : .fg (.block B acc) ∈ (Node.tickStep proposer dg self st t x .proposal).2) :
+    B.RootOk dg ∧ B.parent ≠ none ∧
+      (Node.tickStep proposer dg self st t x .proposal).1 =
+        (Node.onBlock self (Node.acProposal st t).1 t B).1 := by
+  simp only [Node.tickStep] at ha ⊢
+  split at ha
+  · rename_i hp
+    simp only [hp, ↓reduceIte]
+    split at ha
+    · simp [Node.acProposal] at ha
+    · rename_i d p hdp
+      have hm : .fg (.block B acc) ∈
+          (Node.onBlock self (Node.acProposal st t).1 t
+            (Node.mkBlock dg self (Node.acProposal st t).1.fg t x d.head p)).2 := by
+        simpa only [List.mem_cons, Node.proposeBlock] using
+          (List.mem_cons.mp ha).resolve_left (by simp [Node.acProposal])
+      have hB := Node.mem_onBlock_block _ _ _ _ hm
+      subst hB
+      exact ⟨rfl, by simp [Node.mkBlock], rfl⟩
+  · exact False.elim (List.not_mem_nil ha)
+
+/-- **Forwarding an own proposal on entry into `K`.** With the existing proposal release
+contract, a proposal step whose block cut writes its block into `K` (its root absent from the
+node's `K` before the step, kept after it) queues the exact canonical wrapper, whether or not the
+block enters `Σ.T`. Its root, parent and release are derived, not assumed. -/
+theorem dutyStep_propose_kept_queued {V : Type} [Fintype V] {E : Env V}
+    (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
+    (v : V) (nd : Model.Node (protoOf (compiled (goldilocks S)) E)) (s : Slot) (hs : 0 < s)
+    (hsel : rho.sel (.proposer s) = {runProposer S rho hn s})
+    (hself : (shapeOf S hn nd).self = rho.ownKey v)
+    (hslot : (S.params (pubOf E) hn).toParams.slotOf (shapeOf S hn nd).now = s)
+    (hst : (shapeOf S hn nd).now = (S.params (pubOf E) hn).toParams.slotTime s)
+    (hrel : rho.ownKey v ∈ rho.sel (.proposer s) →
+      ∀ par info cs, (propose (shapeOf S hn nd) s).2 = some (par, info, cs) →
+      ∀ o ∈ cs, o ∈ Model.closure nd.seen)
+    (hc : WrappersCover (propose (shapeOf S hn nd) s).1)
+    (B : Blk (S.params (pubOf E) hn)) {acc : Bool}
+    (ha : .fg (.block B acc) ∈ (Node.tickStep (runProposer S rho hn) (digestOf S rho)
+      (rho.ownKey v) (shapeOf S hn nd).node (shapeOf S hn nd).now
+      (encodeTxs nd.st.2) .proposal).2)
+    (h0 : (shapeOf S hn nd).node.fg.kept B.root = none)
+    (h1 : ((Node.tickStep (runProposer S rho hn) (digestOf S rho)
+      (rho.ownKey v) (shapeOf S hn nd).node (shapeOf S hn nd).now
+      (encodeTxs nd.st.2) .proposal).1.fg.kept B.root).isSome) :
+    ∃ p, forwardObj (S.params (pubOf E) hn) (shapeOf S hn nd).self
+      (shapeOf S hn nd).now p B ∈
+        pendingWrappers (shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1) := by
+  obtain ⟨hroot, hpar, hpost⟩ := proposal_block_onBlock _ _ _ _ _ _ B ha
+  have hnode : (propose (shapeOf S hn nd) s).1.node =
+      (Node.acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).1 := by
+    rw [propose_eq]
+    dsimp only
+    split <;> rfl
+  refine dutyStep_propose_kept_pending S rho hn v nd s hs B hpar hroot
+    (dutyStep_propose_accepted_release S rho hn v nd s hs hsel hself hslot hst hrel B ha) hc
+    ⟨?_, ?_⟩
+  · rw [hnode]
+    change ((shapeOf S hn nd).node.fg.kept B.root).isNone
+    rw [h0]
+    rfl
+  · rw [hnode, propose_self, propose_now, hself]
+    rw [hpost] at h1
+    exact h1
 
 /-- A block acceptance in a tick belongs to the proposal step, not the AC tick or FG update. -/
 theorem tick_acceptance_proposal {sp : AC.ACParams}

@@ -225,9 +225,9 @@ theorem tick_released_forward_kept (hv : rho.ExecutionValid) {i : Nat} {v : V}
   have hmrec := List.mem_append_left (tickTail S rho hn v i u) hr
   have hr' := (congrArg (fun rs => r ∈ rs)
     (eventCuts_tick_public S rho hn i v u he hpub)).mpr hmrec
-  obtain ⟨k, hk', ha, htime⟩ := keptAt_of_eventCuts S rho hn
-    (List.getElem?_eq_some_iff.mp he).1 hr' hl hk
-  exact ⟨k, hk', hn' ▸ ha, htime.trans (ht'.trans ht.symm)⟩
+  obtain ⟨k, hk', ha, htime⟩ := keptAt_of_eventCuts S rho hn hv he hr' hn' hl hk
+    (Option.isNone_iff_eq_none.mp h0)
+  exact ⟨k, hk', ha, htime.trans (ht'.trans ht.symm)⟩
 
 omit [DecidableEq V] in
 /-- A nested forwarding parse uses the same digest-backed roots whether decoded

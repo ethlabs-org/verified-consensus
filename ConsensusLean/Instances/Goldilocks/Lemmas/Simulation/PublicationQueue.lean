@@ -2,6 +2,9 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.PublicationDecode
 import ConsensusLean.Lemmas.Model.Constant
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.GoldilocksStateAgreement
+import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.EventGroups
+import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Groups
 
 public section
 
@@ -125,7 +128,7 @@ private theorem stamped_process (t : Time) (st : State sp binding) o hs
   intro q hq
   rcases foldl_processOne_forward_origin (fun _ => st.self)
       (fun _ _ _ _ _ => 0) st.voteIO hs 0 q _ st 0 hq with
-    hq | ⟨B, acc, p, r, _, _, _, _, _, he, _⟩
+    hq | ⟨B, acc, p, r, _, _, _, _, _, _, he, _⟩
   · exact h.2 q hq
   · rw [he]
     exact h.1
@@ -482,33 +485,71 @@ theorem released_forward_stamp (hv : rho.ExecutionValid) {i : Nat} {v : V} {u : 
   obtain ⟨b, hb, ho⟩ := released_candidate_batch S rho he ho
   exact eventBatches_forward_stamp S rho hn hv he b hb ho hd
 
-/-- An indexed canonical block cut whose post-state keeps its block supplies an admission to `K`
-at its actual recorded time. -/
-private theorem keptAt_of_allCuts {k : Nat} {r : CutRec (S.params (Model.pubOf E) hn)}
-    {B : Blk (S.params (Model.pubOf E) hn)} {acc : Bool}
-    (hr : (allCuts S rho hn)[k]? = some r) (hb : r.label = .fg (.block B acc))
-    (hk : r.post.fg.kept B.root = some B) :
-    (simTrace S rho hn).KeptAt r.node k B ∧ (simTrace S rho hn).time k = r.time := by
-  refine ⟨(RunTrace.keptAt_iff _ _ _ _).mpr
-    ⟨acc, ⟨by simp [simTrace_node, hr], by simp [simTrace_label, hr, hb]⟩, ?_⟩, ?_⟩
-  · rw [simTrace_post, hr]; exact hk
-  · simp [simTrace_time, hr]
+/-- The canonical trace follows the cut law at every call, honest or not. -/
+theorem simTrace_cutLaw (hv : rho.ExecutionValid) (y : Fin (Fintype.card V)) :
+    ∀ k c, (simTrace S rho hn).CallAt y k c →
+      CutStep y ((simTrace S rho hn).time k) ((simTrace S rho hn).state y k) c
+        ((simTrace S rho hn).post k) := by
+  rw [(simTrace_encoding S rho hn).1]
+  exact NodeAsChainShape.CanonicalTrace.cutLaw _ rho (traceEncoding_lawful S hn) hv y
 
-/-- An admission to `K` in an actual event's record list gives the strict event-prefix bound. -/
-theorem keptAt_of_eventCuts {i : Nat} (hi : i < rho.events.length)
+/-- The trace state of an event's node at the event's first cut is the engine node state
+before the event. -/
+theorem simTrace_state_event (hv : rho.ExecutionValid) (v : V) {i : Nat}
+    (hi : i ≤ rho.events.length) :
+    (simTrace S rho hn).state (rho.ownKey v) (cutMap S rho hn i) = (stateAt S rho hn v i).node :=
+  (simTrace_state_of S rho hn hv (fun he hnode => hnode ▸ fun hf => hv.honest_only _
+    (List.mem_of_getElem? he) (rho.faultyAt_mono (hv.in_horizon _ (List.mem_of_getElem? he)).1
+      hf)) i hi).symm
+
+/-- **A record of an event that writes its block into `K` gives a fresh admission at the event's
+time.** When the event's node does not keep the block's root at the event's start, a cut of the
+event freshly admits the block (`KeptAt`), at the record's time. -/
+theorem keptAt_of_eventCuts (hv : rho.ExecutionValid) {i : Nat} {v : V}
+    {ev : Model.Event V (Wire (Fintype.card V) S.vote)} (he : rho.events[i]? = some ev)
     {r : CutRec (S.params (Model.pubOf E) hn)}
     {B : Blk (S.params (Model.pubOf E) hn)} {acc : Bool}
-    (hr : r ∈ eventCuts S rho hn i) (hb : r.label = .fg (.block B acc))
-    (hk : r.post.fg.kept B.root = some B) :
-    ∃ k < cutMap S rho hn (i + 1),
-      (simTrace S rho hn).KeptAt r.node k B ∧
-      (simTrace S rho hn).time k = r.time := by
-  obtain ⟨j, hj, he⟩ := List.getElem_of_mem hr
+    (hr : r ∈ eventCuts S rho hn i) (hn' : r.node = rho.ownKey v)
+    (hb : r.label = .fg (.block B acc)) (hk : r.post.fg.kept B.root = some B)
+    (h0 : (stateAt S rho hn v i).node.fg.kept B.root = none) :
+    ∃ m < cutMap S rho hn (i + 1),
+      (simTrace S rho hn).KeptAt (rho.ownKey v) m B ∧
+      (simTrace S rho hn).time m = r.time := by
+  have hi : i < rho.events.length := (List.getElem?_eq_some_iff.mp he).1
+  obtain ⟨j, hj, hej⟩ := List.getElem_of_mem hr
   have hk' : (allCuts S rho hn)[cutMap S rho hn i + j]? = some r := by
-    rw [allCuts_getElem?_add S rho hn i j hi hj, List.getElem?_eq_getElem hj, he]
-  refine ⟨cutMap S rho hn i + j, ?_, keptAt_of_allCuts S rho hn hk' hb hk⟩
-  rw [cutMap_succ]
-  omega
+    rw [allCuts_getElem?_add S rho hn i j hi hj, List.getElem?_eq_getElem hj, hej]
+  have hend : cutMap S rho hn i + j < cutMap S rho hn (i + 1) := by rw [cutMap_succ]; omega
+  have hcall : (simTrace S rho hn).CallAt (rho.ownKey v) (cutMap S rho hn i + j)
+      (.fg (.block B acc)) :=
+    ⟨by simp [simTrace_node, hk', hn'], by simp [simTrace_label, hk', hb]⟩
+  have h1 : ((simTrace S rho hn).state (rho.ownKey v) (cutMap S rho hn i + j + 1)).fg.kept
+      B.root = some B := by
+    rw [(simTrace S rho hn).state_succ_of_call hcall, simTrace_post, hk']; exact hk
+  have h0' : ((simTrace S rho hn).state (rho.ownKey v) (cutMap S rho hn i)).fg.kept B.root =
+      none := by rw [simTrace_state_event S rho hn hv v hi.le]; exact h0
+  obtain ⟨m, him, hmk, hm⟩ := RunTrace.keptAt_first (simTrace_cutLaw S rho hn hv _)
+    (Nat.le_add_right _ j) h0' h1
+  refine ⟨m, by omega, hm, ?_⟩
+  -- `m` and the record's cut lie in the same event, whose cuts share its time.
+  have hevent (l : Nat) (hl : (simTrace S rho hn).label l ≠ none)
+      (hlo : cutMap S rho hn i ≤ l) (hhi : l < cutMap S rho hn (i + 1)) :
+      (simTrace S rho hn).time l = ev.time := by
+    obtain ⟨_, i', ev', _, he', hlo', hhi', _, _, ht', _, _⟩ := simTrace_cut_origin S rho hn hl
+    have hii : i' = i := by
+      rcases lt_trichotomy i' i with h | h | h
+      · have := cutMap_mono S rho hn (show i' + 1 ≤ i by omega); omega
+      · exact h
+      · have := cutMap_mono S rho hn (show i + 1 ≤ i' by omega); omega
+    subst hii
+    rw [he] at he'
+    cases he'
+    exact ht'
+  obtain ⟨acc', hcm, -, -⟩ := (RunTrace.keptAt_iff _ _ _ _).mp hm
+  have htm := hevent m (by rw [hcm.2]; simp) him (by omega)
+  have htk := hevent _ (by rw [hcall.2]; simp) (Nat.le_add_right _ j) hend
+  rw [htm, ← htk, simTrace_time, hk']
+  rfl
 
 /-- The processing phase of an actual delivery queues only wrappers for admissions to `K` in
 that delivery, at its actual time. The event-boundary queue is empty, not a premise. -/
@@ -529,16 +570,16 @@ private theorem delivery_forward_acceptance_decoded (hv : rho.ExecutionValid) {i
   rcases foldl_processOne_forward_origin (runProposer S rho hn) (digestOf S rho)
       (stateAt S rho hn v i).voteIO (Model.digests rho.hash o) i q _ (stateAt S rho hn v i) 0
       hq with
-    h | ⟨B, acc, p, r, hr, hb, hkr, hn', ht', hq, hd, ho⟩
+    h | ⟨B, acc, p, r, hr, hb, hkr, hk0, hn', ht', hq, hd, ho⟩
   · rw [forwards_empty S rho hn hv v i] at h
     exact False.elim (List.not_mem_nil h)
-  · simp only [self_eq_ownKey, ht] at hr hn' ht' hq
+  · simp only [self_eq_ownKey, ht] at hr ht' hq
     have hr' : r ∈ eventCuts S rho hn i := by
       rw [eventCuts_deliver S rho hn i v o t he, ← stateAt_voteIO S rho hn v i]
       exact hr
-    obtain ⟨k, hk, ha, htime⟩ := keptAt_of_eventCuts S rho hn
-      (List.getElem?_eq_some_iff.mp he).1 hr' hb hkr
-    exact ⟨B, p, k, hk, hn' ▸ ha, htime.trans ht', hq, hd,
+    obtain ⟨k, hk, ha, htime⟩ := keptAt_of_eventCuts S rho hn hv he hr'
+      (hn'.trans (self_eq_ownKey S rho hn v i)) hb hkr hk0
+    exact ⟨B, p, k, hk, ha, htime.trans ht', hq, hd,
       contains_of_mem_delivered ho⟩
 
 /-- Digest-backed decoding identifies the exact accepted block behind a delivery queue

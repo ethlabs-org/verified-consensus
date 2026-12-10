@@ -194,8 +194,19 @@ private theorem accepted_canonEvent_block (proposer : Nat → Fin sp.n)
     subst e
     simp [exec, onAttestation] at hb
 
-/-- A fresh queue entry from recursive receipt has a successful record in that exact
-delivery traversal, including its node and clock. -/
+/-- Processing one object only grows the node's `K`. -/
+theorem processOne_kept_mono (io : VoteAuth sp.n binding) (hs : List (Header Info × Nat))
+    (st : State sp binding) (o : Wire sp.n binding) {r : Nat} {X : Blk sp}
+    (h : st.node.fg.kept r = some X) : (processOne io hs st o).node.fg.kept r = some X := by
+  rw [processOne_node (fun _ => st.self) (fun _ _ _ _ _ => 0)]
+  split
+  · rw [← foldl_cutPost_exec]
+    exact kept_foldl_mono st.self st.now _ _ h
+  · exact h
+
+/-- A fresh queue entry from recursive receipt has a record in that exact delivery traversal
+that writes its block into `K`, including its node and clock; the block's root is absent from
+the starting node's `K`. -/
 theorem foldl_processOne_forward_origin (proposer : Nat → Fin sp.n)
     (dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n))
     (io : VoteAuth sp.n binding)
@@ -205,7 +216,7 @@ theorem foldl_processOne_forward_origin (proposer : Nat → Fin sp.n)
     q ∈ st.forwards ∨ ∃ B acc, ∃ p : Option (Wire sp.n binding), ∃ r,
       r ∈ deliverRecs io proposer dg hs st.self st.now i os st.node sub ∧
       r.label = .fg (.block B acc) ∧ r.post.fg.kept B.root = some B ∧
-      r.node = st.self ∧ r.time = st.now ∧
+      st.node.fg.kept B.root = none ∧ r.node = st.self ∧ r.time = st.now ∧
       q = (st.now, p.toList ++ [blockObj sp B]) ∧
       decodeBlock sp (binding := binding) hs (blockObj sp B) = some B ∧ blockObj sp B ∈ os := by
   intro os
@@ -214,7 +225,7 @@ theorem foldl_processOne_forward_origin (proposer : Nat → Fin sp.n)
   | cons o os ih =>
     intro st sub h
     rcases ih (processOne io hs st o) (sub + 1) h with
-      h | ⟨B, acc, p, r, hm, hl, hk, hn, ht, hq, hd, ho⟩
+      h | ⟨B, acc, p, r, hm, hl, hk, hk0, hn, ht, hq, hd, ho⟩
     · rcases processOne_forward_origin proposer dg io hs st o q h with
         h | ⟨e, B, acc, p, he, hm, h0, h1, hq⟩
       · exact Or.inl h
@@ -223,14 +234,20 @@ theorem foldl_processOne_forward_origin (proposer : Nat → Fin sp.n)
         have hd := accepted_canonEvent_block proposer dg io hs st o he hm
         have hd' : decodeBlock sp (binding := binding) hs (blockObj sp B) = some B := by
           rwa [eq_blockObj_of_decodeBlock hd] at hd
-        refine Or.inr ⟨B, acc', p, r, ?_, hl, hk, hn, ht, hq, hd', ?_⟩
+        refine Or.inr ⟨B, acc', p, r, ?_, hl, hk, Option.isNone_iff_eq_none.mp h0, hn, ht, hq,
+          hd', ?_⟩
         · rw [deliverRecs_cons_some _ _ _ _ _ _ _ _ _ _ _ _ he]
           exact List.mem_append_left _ hr
         · rw [eq_blockObj_of_decodeBlock hd]
           exact List.mem_cons_self
     · simp only [processOne_self, processOne_now] at hm hn ht hq
       rw [processOne_node proposer dg] at hm
-      refine Or.inr ⟨B, acc, p, r, ?_, hl, hk, hn, ht, hq, hd, List.mem_cons_of_mem _ ho⟩
+      have hk0' : st.node.fg.kept B.root = none := by
+        cases hX : st.node.fg.kept B.root with
+        | none => rfl
+        | some X =>
+          rw [processOne_kept_mono io hs st o hX] at hk0; cases hk0
+      refine Or.inr ⟨B, acc, p, r, ?_, hl, hk, hk0', hn, ht, hq, hd, List.mem_cons_of_mem _ ho⟩
       cases he : canonEvent sp io hs o with
       | none =>
         rw [deliverRecs_cons_none _ _ _ _ _ _ _ _ _ _ _ he]

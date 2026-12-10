@@ -27,7 +27,8 @@ Every wrapper nested in a genuine release is in the signer's view after it, henc
 released, and admitted to `K`, by the signer while honest (`released_forward_source_kept_at`).
 The parent-first traversal is `forward_receipt_kept_at`, with the receiver read on its prefix
 through the later of `t₀` and the delivery. The envelope nests the parent's wrapper only: under
-today's attestation validity every gated witness is a `K`-ancestor of the parent, and a rule
+today's attestation validity every gated witness is a `K`-ancestor of the parent
+(`Store.Reachable.gated_kept_anc`), and a rule
 that lets a timeout name a block off the parent's chain must add witness children. -/
 
 namespace Consensus.Goldilocks.Simulation
@@ -94,7 +95,8 @@ event's cuts `cutMap (i + 1)`, through which the recipient, honest at the delive
 prefix. No premise reads the recipient's `Σ.F`. The signer may be compromised before the delivery.
 
 The envelope nests the parent's wrapper only: under today's attestation validity every gated
-witness is a `K`-ancestor of the parent, so the parent chain covers it; a rule that lets a timeout
+witness is a `K`-ancestor of the parent (`Store.Reachable.gated_kept_anc`), so the parent chain
+covers it; a rule that lets a timeout
 name a block off the parent's chain must add witness children. -/
 theorem received_forward_kept_end_of_released_at (hv : rho.ExecutionValid)
     (hnc : Compose.NoCollRun (digestOf S rho) (simTraceAt S rho hn))

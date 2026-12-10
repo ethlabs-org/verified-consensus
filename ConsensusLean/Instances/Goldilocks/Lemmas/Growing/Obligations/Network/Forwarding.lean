@@ -12,6 +12,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Forwa
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Forward.AtAcceptance
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ForwardingChain
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 
 public section
 
@@ -21,7 +22,10 @@ public section
 cut has an actual, exactly decoded same-event forwarding publication. The decoder invariant of a
 node's engine state (`stateAt_decoded_kept_of_own` with `scheduled_proposal_child_decodes_at`) needs
 no honesty premise: every engine event's node is honest at the event (`ExecutionValid.honest_only`),
-and the node-local run facts of an event are read on the prefix through its time. -/
+and the node-local run facts of an event are read on the prefix through its time.
+
+`forwardAtKept_at`: the same for every fresh admission to the dependency store `K`, accepted into
+`Σ.T` or not, so a block that does not extend the admitting node's `Σ.F` is forwarded too. -/
 
 namespace Consensus.Goldilocks.Obligations.Growing
 open AsChainShape Simulation Obligations
@@ -165,6 +169,69 @@ theorem forwardAtAcceptance_at {V : Type} [Fintype V] [DecidableEq V] {E : Env V
       tick_acceptance_decoded_publication_at S rho hn hv v i t he r B hr hb hchild)
     (fun v i o t r he _ hr hb =>
       delivery_acceptance_decoded_publication_at S rho hn hv he r B hr hb hchild)
+
+/-- Every fresh admission to `K` of the canonical growing trace by a node honest at its cut,
+accepted into `Σ.T` or not, has a valid canonical child wire. Receipt validity and own-proposal
+validity are the run laws on the prefix through the cut. -/
+theorem kept_child_decodes_at {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
+    (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
+    (hv : rho.ExecutionValid)
+    (y : Fin (Fintype.card V)) (i : Nat)
+    (hy : y ∈ honestKeysAt S rho ((simTraceAt S rho hn).time i))
+    (B : Blk (S.params (pubOf E) hn))
+    (hk : (simTraceAt S rho hn).KeptAt y i B) :
+    decodeBlock (S.params (pubOf E) hn) (binding := S.vote) (digests rho.hash (blockObj _ B))
+      (blockObj _ B) = some B := by
+  obtain ⟨acc, hc, h0, h1⟩ := (RunTrace.keptAt_iff _ _ _ _).mp hk
+  have hrun := simTraceAt_goldilocksRun S rho hn hv
+  have run := hrun.upTo (hrun.time_nonneg i)
+  have hc' := (Trace.upTo_callAt_of_le _ le_rfl).mpr hc
+  rcases Compose.blockCall_cases run.toLocalRun hy hc' with hg |
+    ⟨j, x, fgDue, _, hg, hp, d, p, hdp, hB, _, _, _, _⟩
+  · have hw := run.wire y hy i _ _ hg
+    -- A block written into `K` names a parent.
+    have hpar : B.parent ≠ none := by
+      have hlaw := hrun.cutLaw y i _ hc hy
+      cases acc with
+      | true =>
+        obtain ⟨root, _, hr, _, _, _, _, _⟩ := Store.onBlock_eq_some hlaw.2.1
+        rw [hr]; simp
+      | false =>
+        obtain ⟨-, -, hpost⟩ := hlaw
+        rw [hpost] at h1
+        cases hkeep : ((simTraceAt S rho hn).state y i).fg.keep B with
+        | none => simp [hkeep, h0] at h1
+        | some st' =>
+          obtain ⟨pr, -, hpr, -⟩ := Store.keep_eq_some hkeep
+          rw [hpr]; simp
+    exact canonical_block_decodes S rho hn B hpar hw.1 hw.2.1 hw.2.2
+  · obtain ⟨cfg, hr, hst, hs⟩ := Compose.group_step run.toLocalRun hy hg
+    have hd := own_proposal_decodes S rho hn (runProposer S rho hn) y cfg _ _ x
+      run.genesis_root_ok hr (simIni_voteStart S rho hn y) hs hp d p (by rw [hst]; exact hdp)
+    simpa only [hst, Node.acProposal, Node.tickStep, Node.acCall, hB] using hd
+
+/-- **Forwarding on entry into `K` under growing faults.** Every fresh admission to `K` by a node
+honest at its cut, accepted into `Σ.T` or not, has an actual, exactly decoded same-event
+publication. All decoding premises follow from execution validity and reachable state invariants;
+no premise reads the node's `Σ.F`. -/
+theorem forwardAtKept_at {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
+    (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
+    (hv : rho.ExecutionValid) :
+    ForwardAtKeptAt S rho hn (simTraceAt S rho hn) (cutMap S rho hn)
+      (publisherExecution S rho) := by
+  rw [forwardAtKeptAt_iff]
+  intro x k B hx hk
+  have hchild := kept_child_decodes_at S rho hn hv x k hx B hk
+  rw [simTraceAt_eq] at hk ⊢
+  exact forward_publication_of_kept_events S rho hn hv hk
+    (fun v i t r acc he _ hr hb hpost h0 =>
+      tick_kept_decoded_publication_of_queued S rho hn hv v i t he r B hr hb hpost h0 hchild
+        ⟨scheduled_proposal_child_decodes_at S rho hn hv v⟩
+        (fun s hs hone ht ha h0' h1' =>
+          tick_proposal_kept_queued_at S rho hn hv v i t he s hs hone ht B ha h0' h1'))
+    (fun v i o t r he _ hr hpost h0 =>
+      delivery_kept_decoded_publication_of_held S rho hn hv he r B hr hpost h0 hchild
+        ⟨scheduled_proposal_child_decodes_at S rho hn hv v⟩)
 
 end Consensus.Goldilocks.Obligations.Growing
 

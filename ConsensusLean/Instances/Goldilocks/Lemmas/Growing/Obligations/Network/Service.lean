@@ -21,6 +21,8 @@ and recipients honest at their reading call:
 * `held_forward_accepted_before_at`: holdings of a forwarding wrapper that is its signer's release
   give an acceptance before the observation deadline;
 * `acceptance_relay_syncUntil_at`: acceptance relay within the synchrony window;
+* `held_forward_kept_before_at` and `kept_relay_syncUntil_at`: the same for admission to the
+  dependency store `K`, with no premise on either node's `Σ.F`;
 * `Simulation.sleepyServiceBefore_of_syncUntil_at`: the finite Sleepy service from raw synchrony
   through its deadline bound. -/
 
@@ -261,7 +263,7 @@ theorem held_forward_accepted_before_at (hn : 1 ≤ Fintype.card V) (hv : rho.Ex
     have hyt₀ : y ∈ honestKeysAt S rho t₀ := by
       rw [mem_honestKeysAt_iff]
       exact fun hf => hy (rho.faultyAt_mono (min_le_left _ _) hf)
-    obtain ⟨acc, hc, hpost⟩ := (RunTrace.keptAt_iff _ _ _ _).mp ha
+    obtain ⟨acc, hc, -, hpost⟩ := (RunTrace.keptAt_iff _ _ _ _).mp ha
     have hBk : B ∈ ((simTraceAt S rho hn).state y (k + 1)).fg.keptSet := by
       change ((simTraceAt S rho hn).state y (k + 1)).fg.kept B.root = some B
       rw [simTraceAt_eq, (simTrace S rho hn).state_succ_of_call hc]
@@ -333,6 +335,89 @@ private theorem acceptance_relay_syncUntil_at (hn : 1 ≤ Fintype.card V) (hv : 
   rw [← htr] at hj₀ hd ⊢
   rw [← htr, ← network_honestKeysAt_eq S rho] at hF
   exact held_forward_accepted_before_at S rho hn hv hnc hj₀ hy hx hrel held hdecode hlt hd hF
+
+/-- **Holdings of a released forwarding wrapper give admission to `K` before the observation
+deadline.** Network holdings by `y` of a forwarding wrapper that its signer released while
+honest give a fresh admission of the forwarded block to `y`'s `K` before `D`, at a cut before any
+cut `j` at time `≥ D`. No premise reads `y`'s `Σ.F`, and `y` need not be honest after the
+holding. -/
+theorem held_forward_kept_before_at (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid)
+    (hnc : Compose.NoCollRun (digestOf S rho) (simTraceAt S rho hn))
+    {y x : Fin (Fintype.card V)} {j : Nat}
+    {o : Wire (Fintype.card V) S.vote} {t d D : Time}
+    {p : Option (Wire (Fintype.card V) S.vote)} {B : Blk (S.params (Model.pubOf E) hn)}
+    (hx : rho.key x ∉ rho.faultyAt t) (hrel : rho.releases (rho.key x) o t)
+    (hheld : rho.log.Held rho.point (rho.key y) o d)
+    (hdecode : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
+      some (x, t, p, B))
+    (hd : d < D) (hj : D ≤ (simTraceAt S rho hn).time j) :
+    ∃ k < j, (simTraceAt S rho hn).KeptAt y k B ∧ (simTraceAt S rho hn).time k < D := by
+  obtain ⟨u, hud, hsource, _⟩ := hheld
+  have huD : u < D := hud.trans_lt hd
+  have event_before {i : Nat} {ev : Model.Event V (Wire (Fintype.card V) S.vote)}
+      (he : rho.events[i]? = some ev) (hu : ev.time = u) : cutMap S rho hn (i + 1) ≤ j :=
+    cutMap_succ_le_of_time_lt S rho hn hv he
+      (hu.trans_lt (huD.trans_le (by rwa [simTraceAt_eq] at hj)))
+  have hkey : rho.ownKey (rho.key y) = y := rho.key.symm_apply_apply _
+  rcases hsource with hs | hr
+  · -- `y`'s own release: `y` wrote `B` into `K` at the release's stamp.
+    obtain ⟨i, hi, ho⟩ := hs
+    obtain ⟨hstamp, k, hk, ha, ht⟩ := sent_forward_kept S rho hn hv hi ho hdecode
+    have hcut : cutMap S rho hn (i + 1) ≤ j := by
+      rcases hi with he | ⟨receipt, he⟩ <;> exact event_before he rfl
+    refine ⟨k, hk.trans_le hcut, by rwa [simTraceAt_eq], ?_⟩
+    rw [simTraceAt_eq, ht, hstamp]
+    exact huD
+  · obtain ⟨i, hi⟩ := hr
+    obtain ⟨k, hk, ha, _, ht⟩ := received_forward_kept_before_of_released_at S rho hn hv hnc
+      hi rfl hx hrel hdecode huD
+    exact ⟨k, hk.trans_le (event_before hi rfl), hkey ▸ ha, ht⟩
+
+/-- **The relay of `K` within the synchrony window.** A fresh admission of `B` to `K` by a node
+honest at its cut `i`, accepted into `Σ.T` or not, is followed by a fresh admission of `B` to the
+`K` of every recipient honest at a reading call `j` whose observation deadline for the admission
+falls inside the window and no later than `j`; that admission is before the deadline. No premise
+reads either node's `Σ.F`: the forwarding is on entry into `K` (`forwardAtKept_at`) and the
+recipient's admission reads only its `K` (`held_forward_kept_before_at`). -/
+theorem kept_relay_syncUntil_at (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid)
+    (hnc : Compose.NoCollRun (digestOf S rho) (simTraceAt S rho hn))
+    {b : Time} (hbh : b ≤ rho.horizon) (hnet : rho.log.SyncUntil rho.point b)
+    {x : Fin (Fintype.card V)} {i : Nat}
+    (hx : x ∈ honestKeysAt S rho ((simTraceAt S rho hn).time i))
+    {B : Blk (S.params (Model.pubOf E) hn)}
+    (hk : (simTraceAt S rho hn).KeptAt x i B) (ht : 0 ≤ (simTraceAt S rho hn).time i)
+    {y : Fin (Fintype.card V)} {j : Nat}
+    (hy : y ∈ honestKeysAt S rho ((simTraceAt S rho hn).time j))
+    (hj : (simTraceAt S rho hn).IsCall y j)
+    (hb : (simTraceAt S rho hn).deadline y j ((simTraceAt S rho hn).time i)
+      (S.params (Model.pubOf E) hn).Δ ≤ b)
+    (hd : (simTraceAt S rho hn).deadline y j ((simTraceAt S rho hn).time i)
+      (S.params (Model.pubOf E) hn).Δ ≤ (simTraceAt S rho hn).time j) :
+    ∃ l < j, (simTraceAt S rho hn).KeptAt y l B ∧
+      (simTraceAt S rho hn).time l < (simTraceAt S rho hn).deadline y j
+        ((simTraceAt S rho hn).time i) (S.params (Model.pubOf E) hn).Δ := by
+  obtain ⟨acc, hc, -⟩ := (RunTrace.keptAt_iff _ _ _ _).mp hk
+  have hih : (simTraceAt S rho hn).time i ≤ rho.horizon :=
+    isCall_time_le_horizon S rho hn hv ⟨_, hc⟩
+  obtain ⟨r, parent, hr, horg, -, -, htime, _, hdecode⟩ :=
+    (forwardAtKeptAt_iff S rho hn _ _ _).mp (forwardAtKept_at S rho hn hv) x i B hx hk
+  have hs : rho.SendsAt (rho.key x) r.event ((simTraceAt S rho hn).time i) := by
+    rw [← horg, ← htime]
+    exact (publisherExecution S rho).actual_event r hr
+  have hrel : rho.releases (rho.key x) r.object ((simTraceAt S rho hn).time i) :=
+    ⟨r.event, hs, (publisherExecution S rho).actual_release r hr⟩
+  have hrow := not_isFGAtt_of_decodeForward hdecode
+  have hxt := not_faulty_of_mem_honestKeysAt S rho hx le_rfl hih
+  have htr := network_trace_eq S rho hn
+  have hrun := network_localRun S rho hn hv
+  obtain ⟨dl, hheld, hdl⟩ : ∃ dl, rho.log.Held rho.point (rho.key y) r.object dl ∧
+      dl < (simTraceAt S rho hn).deadline y j ((simTraceAt S rho hn).time i)
+        (S.params (Model.pubOf E) hn).Δ := by
+    rw [htr, network_honestKeysAt_eq] at hy
+    rw [htr] at hrel hxt hj ht hb hd ⊢
+    exact NodeAsChainShape.CanonicalTrace.publication_held_before_syncUntil hrun le_rfl hbh hnet
+      hrel hxt hrow hy hj ht hb hd
+  exact held_forward_kept_before_at S rho hn hv hnc hxt hrel hheld hdecode hdl hd
 
 end Consensus.Goldilocks.Obligations.Growing
 

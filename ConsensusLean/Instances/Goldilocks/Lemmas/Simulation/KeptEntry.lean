@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Cuts
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
+import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Groups
 
 public section
 
@@ -12,8 +13,10 @@ A node queues a forwarding wrapper for a block when a handler call newly admits 
 dependency store `K` (`AsChainShape.apply`). This module locates that admission at a cut: the cut
 that first writes the root into `K` is a block cut of that very block, and the block is kept in
 its post-state (`kept_entry`). On a trace, `RunTrace.KeptAt` names such a cut: a block call of
-`y` after which the block is in `y`'s `K`, whether the call accepted it into `Σ.T` or kept it
-only. -/
+`y` at which the block's root is new to `y`'s `K` and after which the block is in it, whether the
+call accepted it into `Σ.T` or kept it only. On a trace whose calls follow the cut law,
+`RunTrace.keptAt_first` finds the cut of fresh admission between a cut where the root is absent
+and one after which the block is kept. -/
 
 namespace Consensus.Goldilocks
 
@@ -21,14 +24,16 @@ namespace RunTrace
 
 variable {P : Params} {A : NodeAC P} (tr : RunTrace A)
 
-/-- `y` admits `B` to `K` at cut `k`: an `fg_on_block(B)` call, accepted into `Σ.T` or not,
-after which `B` is the kept block of its root. -/
+/-- `y` freshly admits `B` to `K` at cut `k`: an `fg_on_block(B)` call, accepted into `Σ.T` or
+not, at which `B`'s root is not in `y`'s `K` and after which `B` is the kept block of its root. -/
 def KeptAt (y : Fin P.n) (k : Nat) (B : A.Blk) : Prop :=
-  ∃ acc, tr.CallAt y k (.fg (.block B acc)) ∧ (tr.post k).fg.kept B.root = some B
+  ∃ acc, tr.CallAt y k (.fg (.block B acc)) ∧ (tr.state y k).fg.kept B.root = none ∧
+    (tr.post k).fg.kept B.root = some B
 
 theorem keptAt_iff (y : Fin P.n) (k : Nat) (B : A.Blk) :
     tr.KeptAt y k B ↔
-      ∃ acc, tr.CallAt y k (.fg (.block B acc)) ∧ (tr.post k).fg.kept B.root = some B :=
+      ∃ acc, tr.CallAt y k (.fg (.block B acc)) ∧ (tr.state y k).fg.kept B.root = none ∧
+        (tr.post k).fg.kept B.root = some B :=
   Iff.rfl
 
 /-- A cut that admits `B` to `K` is a block call of `B`. -/
@@ -119,6 +124,73 @@ theorem kept_entry (self : Fin P.n) (t : Time) (B : A.Blk) :
 
 end Node
 
+namespace RunTrace
+
+open Node
+
+variable {P : Params} {A : NodeAC P} {tr : RunTrace A} {y : Fin P.n}
+
+/-- On a trace whose calls of `y` follow the cut law, `y`'s `K` only grows. -/
+theorem kept_state_mono
+    (hlaw : ∀ k c, tr.CallAt y k c → CutStep y (tr.time k) (tr.state y k) c (tr.post k))
+    {m n : Nat} (hmn : m ≤ n) {r : Nat} {X : A.Blk}
+    (h : (tr.state y m).fg.kept r = some X) : (tr.state y n).fg.kept r = some X := by
+  induction n, hmn using Nat.le_induction with
+  | base => exact h
+  | succ n _ ih =>
+    by_cases hc : ∃ c, tr.CallAt y n c
+    · obtain ⟨c, hc⟩ := hc
+      rw [tr.state_succ_of_call hc, ← cutPost_of_cutStep (hlaw n c hc)]
+      exact kept_foldl_mono y (tr.time n) [c] _ ih
+    · rw [tr.state_succ_of_not fun c hc' => hc ⟨c, hc'⟩]
+      exact ih
+
+/-- A cut at which `B`'s root is absent from `y`'s `K` and after which `B` is kept is a fresh
+admission of `B`. -/
+theorem keptAt_of_step
+    (hlaw : ∀ k c, tr.CallAt y k c → CutStep y (tr.time k) (tr.state y k) c (tr.post k))
+    {m : Nat} {B : A.Blk} (h0 : (tr.state y m).fg.kept B.root = none)
+    (h1 : (tr.state y (m + 1)).fg.kept B.root = some B) : tr.KeptAt y m B := by
+  by_cases hc : ∃ c, tr.CallAt y m c
+  · obtain ⟨c, hc⟩ := hc
+    have hpost : tr.post m = cutPost y (tr.time m) (tr.state y m) c :=
+      (cutPost_of_cutStep (hlaw m c hc)).symm
+    rw [tr.state_succ_of_call hc, hpost] at h1
+    rcases cutPost_kept y (tr.time m) (tr.state y m) c with he | ⟨C, acc, rfl, -, he⟩
+    · rw [he, h0] at h1; cases h1
+    · rw [he] at h1
+      by_cases hr : B.root = C.root
+      · rw [hr, Function.update_self] at h1
+        obtain rfl := (Option.some.inj h1).symm
+        exact ⟨acc, hc, h0, by rw [hpost, he, Function.update_self]⟩
+      · rw [Function.update_of_ne hr, h0] at h1; cases h1
+  · rw [tr.state_succ_of_not fun c hc' => hc ⟨c, hc'⟩, h0] at h1
+    cases h1
+
+/-- **The cut of fresh admission.** On a trace whose calls of `y` follow the cut law, between a
+cut `a` at which `B`'s root is absent from `y`'s `K` and a cut `k ≥ a` after which `B` is kept, a
+cut `m ∈ [a, k]` freshly admits `B`. -/
+theorem keptAt_first
+    (hlaw : ∀ k c, tr.CallAt y k c → CutStep y (tr.time k) (tr.state y k) c (tr.post k))
+    {a k : Nat} (hak : a ≤ k) {B : A.Blk} (h0 : (tr.state y a).fg.kept B.root = none)
+    (h1 : (tr.state y (k + 1)).fg.kept B.root = some B) :
+    ∃ m, a ≤ m ∧ m ≤ k ∧ tr.KeptAt y m B := by
+  induction k, hak using Nat.le_induction with
+  | base => exact ⟨a, le_rfl, le_rfl, keptAt_of_step hlaw h0 h1⟩
+  | succ k hak ih =>
+    by_cases hk : (tr.state y (k + 1)).fg.kept B.root = some B
+    · obtain ⟨m, ham, hmk, hm⟩ := ih hk
+      exact ⟨m, ham, by omega, hm⟩
+    · cases hX : (tr.state y (k + 1)).fg.kept B.root with
+      | none => exact ⟨k + 1, by omega, le_rfl, keptAt_of_step hlaw hX h1⟩
+      | some X =>
+        have := kept_state_mono hlaw (Nat.le_succ (k + 1)) hX
+        rw [h1] at this
+        obtain rfl := Option.some.inj this
+        exact absurd hX hk
+
+end RunTrace
+
 namespace Compose
 
 open Node
@@ -143,7 +215,7 @@ private theorem proposal_block_cuts_eq (st : NodeState A) (t : Time) (x : Nat)
   · simp at h
 
 /-- A block cut of a tick is a cut of its proposal step. -/
-private theorem tick_block_cut_proposal (st : NodeState A) (t : Time) (x : Nat) (fgDue : Bool)
+theorem tick_block_cut_proposal (st : NodeState A) (t : Time) (x : Nat) (fgDue : Bool)
     {b : A.Blk} {acc : Bool}
     (h : Cut.fg (.block b acc) ∈ (exec proposer dg self st t (.tick x fgDue)).2) :
     Cut.fg (.block b acc) ∈ (tickStep proposer dg self
