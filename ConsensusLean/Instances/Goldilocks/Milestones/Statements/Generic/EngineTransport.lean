@@ -20,7 +20,9 @@ horizon), and the sleepy leg the service form `SleepyServicePrefix` at the local
 neither asks an order between `ΔAC` and `ΔFG`. With a release hold `hold` (own signed
 attestations published up to `hold` after the effective signing time), the healthy leg serves
 signed rows at the FG delay `ΔFG + hold`, for signers still honest when their release falls due;
-at `hold = 0` this is service at `ΔFG`. -/
+at `hold = 0` this is service at `ΔFG`. The relay of the dependency store `K` (`KeptRelay`, read
+by the healing rounds for the witnesses of timeouts) is not part of this transport: the healthy
+reset suppliers take it from the engine run directly. -/
 structure RegimeTransport (M : RunMap rho payload) (K : Contract ProgressReq)
     {fgHold : Time} (C : ACCorrectLocal A M.signer fgHold) (hold : Time := 0) : Prop where
   sleepy : rho.ExecutionValid → ¬ rho.HashCollision →

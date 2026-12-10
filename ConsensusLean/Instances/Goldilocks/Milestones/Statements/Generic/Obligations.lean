@@ -58,7 +58,9 @@ def ProposalGap (tr : RunTrace A) (H : Time → Set (Fin P.n))
 /-- Population message, block, relay and signed-row service. With a release hold `hold > 0`
 (own signed attestations published up to `hold` after the effective signing time), a signing is
 served only when its signer is still honest at `max (time i) g + hold`, in the form of
-`SyncOnAt.attestation`, and the hold is within `ΔF`; at `hold = 0` both are implied. -/
+`SyncOnAt.attestation`, and the hold is within `ΔF`; at `hold = 0` both are implied. The relay of
+the dependency store `K`, which the healing rounds read for the witnesses of timeouts, is the
+separate premise `KeptRelay`. -/
 structure Service (tr : RunTrace A) (H : Time → Set (Fin P.n)) (g ΔF b : Time)
     (hold : Time := 0) : Prop where
   deltaF : 0 < ΔF
@@ -83,6 +85,20 @@ structure Service (tr : RunTrace A) (H : Time → Set (Fin P.n)) (g ΔF b : Time
       ∃ k ≤ j, tr.ProcessAttAt y k att ∧ tr.time k < tr.deadline y k (max (tr.time i) g) ΔF
   /-- The release hold is within the attestation delay (at `hold = 0`, `deltaF`). -/
   hold_le : hold ≤ ΔF
+
+/-- **Witness availability: the relay of `K`** (the witnessed timeout), the service premise read
+beside `Service`. A block in the dependency store `K` at a cut `i` of a node honest at `time i` is
+in the `K` at every reading call `j` of a node honest at `time j`, when `time j ≤ b` and
+`max (time i, g, the receiver's last wake at j) + Δ ≤ time j` (`RunTrace.deadline`; no wake term
+when the receiver has not woken), whether or not the block extends either node's `Σ.F`. A
+proposer includes a timeout at its parent's height only with the block that the timeout names in
+its `K` (`witnessedProposalAttestations`), and an honest timeout names a block of its signer's
+tree, so the healing rounds read the witnesses of honest timeouts through this law. -/
+def KeptRelay (tr : RunTrace A) (H : Time → Set (Fin P.n)) (g b : Time) : Prop :=
+  ∀ x i B, x ∈ H (tr.time i) → B ∈ (tr.state x i).fg.keptSet →
+    ∀ y j, y ∈ H (tr.time j) → tr.IsCall y j → tr.time j ≤ b →
+      tr.deadline y j (max (tr.time i) g) P.Δ ≤ tr.time j →
+      B ∈ (tr.state y j).fg.keptSet
 
 /-- Nonempty committees selected from GST onward obey the contract fraction at
 every charge time up to the horizon. No pre-GST selection count is assumed. -/

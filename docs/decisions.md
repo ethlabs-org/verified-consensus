@@ -775,6 +775,27 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   the timeouters are counted at the entry's height, not at every height. `Store.namers` is
   unchanged, so the statements that read it at other scopes (C1.1's `Persist`, HR.1 (c)) keep their
   meaning; their proofs do not use G1.10.
+- **The generic healing contract reads the relay of `K` as its own premise
+  (`Generic.KeptRelay`).** A block in `K` at a cut `i` of a node honest at `time i` is in `K` at
+  every reading call `j` of a node honest at `time j`, when `time j ≤ b` and
+  `max (time i, g, the receiver's last wake at j) + Δ ≤ time j` (no wake term when there is none);
+  there is no `Σ.F` premise (the `Σ.T` form, for blocks above the reader's `Σ.F`, is
+  `Service.relay`, which keeps its `Σ.F` premise and post-GST window). The rule forces it: a
+  proposer includes a timeout at its parent's height only with the block the timeout names in its
+  `K` (`witnessedProposalAttestations`), so a healing round that crosses a height on timeouts needs
+  their witnesses at the proposer, and `Service` has no `K` law (`block` only delivers a block;
+  admission to an off-`Σ.F` `K` needs its ancestors and witnesses). `SyncOn` and GST do not imply
+  it. The delay is the block delay `Δ`, as for `relay`, since the witness travels as a forwarded
+  block, not as an attestation. The premise sits beside `Service` (the healing lemmas read
+  `Service ∧ KeptRelay`) instead of in it, because dynasty instances read `Service` and never
+  write `K`: `Service` is unchanged, and only the stock-only healing statements
+  (`round_of_warm_at`, `rise_reset_rounds_at` and the lemmas that supply them) take `KeptRelay`.
+  The Goldilocks engine run supplies it after GST (`kept_service_psync_at`, from
+  `kept_relay_psync_at`: forwarding on entry into `K`, `forwardAtKept_at`, and the receiver's
+  admission, `held_forward_kept_before_at`, which reads the relay of the witness children,
+  `forward_receipt_kept_at`). The healing reset service (`Healing.Growing.ResetService`) and the
+  regime transport (`RegimeTransport`) do not carry it; the healthy reset suppliers take it from
+  the engine run directly.
 
 ### Committee modelling
 
