@@ -705,10 +705,25 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   function, its slashing relation and its safety) and the premise `law.attest = client.create`;
   the dynasty law discharges it with `OnBlockLaw.dynasty_client`, the stock law with
   `OnBlockLaw.stock_client`. Crossing suppliers (`SelectedCrossingFacts`) name their slashing
-  relation. The rule instances are `abbrev`s so that a fixed rule's fields unfold to the shared
-  definitions. Lemmas whose proofs use the targeted client's refusals (`client_progress_of_lock_at_with`,
-  `reset_of_high_source_at_with` and their selected consumers) take the targeted client; the stock
-  run uses witnessed twins. A lemma gets a `witnessed` twin only where no parameter fits.
+  relation. Lemmas whose proofs use the targeted client's refusals
+  (`client_progress_of_lock_at_with`, `reset_of_high_source_at_with` and their selected consumers)
+  take the targeted client; the stock run uses witnessed twins. A lemma gets a `witnessed` twin only
+  where no parameter fits.
+
+  The four rule instances (`CountingRule.targeted`/`witnessed`, `ClientRule.targeted`/`witnessed`)
+  are `abbrev`s, an exception to the rule that only notation-like definitions are. A generic lemma
+  concludes `rule.slash a b`, `rule.Counts j E a` or `client.create Λ v σ = …`, and its dynasty and
+  stock consumers, stated with the shared definitions (`slashable`, `processAtt`,
+  `Record.createAtt`), use it directly; the implicit rule is also inferred from those shared terms.
+  With plain definitions, whose bodies other modules cannot unfold, every such use would need a
+  characterising-lemma rewrite and an explicit rule argument. The characterising `@[simp]` lemmas
+  (`targeted_slash`, `witnessed_create`, …) exist for consumers that rewrite. The exported bodies
+  hold no proofs: each instance is `withData` (a generic transport that replaces a rule's data
+  fields by equal ones) applied to a plain definition holding the law proofs (`targetedLaws`,
+  `witnessedLaws`), whose body is not exported. A proof edit to a law therefore rebuilds no
+  importer, which was checked: the same one-term proof edit rebuilt every direct importer while the
+  laws were written inside the `abbrev`, and only the defining module afterwards. Only a change to a
+  rule's data fields or to the structure changes the exported bodies.
 
   The dynasty test `onBlock_unit` compares unit-weight dynasty admission with a test-local copy of
   today's targeted stock admission (`targetedOnBlock`: no `K`, targeted transition), because the

@@ -78,8 +78,20 @@ structure ClientRule (n : Nat) where
     ∀ a ∈ (Record.runWith create v Record.empty ins).2,
       ∀ b ∈ (Record.runWith create v Record.empty ins).2, ¬ slash a b
 
-/-- Today's targeted client. -/
-abbrev ClientRule.targeted (n : Nat) : ClientRule n where
+/-- `C` with its data fields replaced by equal ones and its laws transported (as
+`CountingRule.withData`). -/
+abbrev ClientRule.withData {n : Nat} (C : ClientRule n)
+    (create : Record → Fin n → ChainState n → Option (Att n × Record))
+    (slash : Att n → Att n → Prop) (hc : C.create = create) (hs : C.slash = slash) :
+    ClientRule n where
+  create := create
+  slash := slash
+  slash_val := by subst hc hs; exact C.slash_val
+  create_some := by subst hc hs; exact C.create_some
+  safe := by subst hc hs; exact C.safe
+
+/-- Today's targeted client with its law proofs; use `targeted`, whose fields unfold. -/
+def ClientRule.targetedLaws (n : Nat) : ClientRule n where
   create := Record.createAtt
   slash := slashable
   slash_val _ _ h := h.1
@@ -88,8 +100,8 @@ abbrev ClientRule.targeted (n : Nat) : ClientRule n where
     rw [Record.runWith_createAtt]
     exact targeted_client_safety v ins hin
 
-/-- The witnessed timeout's client. -/
-abbrev ClientRule.witnessed (n : Nat) : ClientRule n where
+/-- The witnessed timeout's client with its law proofs; use `witnessed`, whose fields unfold. -/
+def ClientRule.witnessedLaws (n : Nat) : ClientRule n where
   create := Record.witnessedCreateAtt
   slash := witnessedSlashable
   slash_val _ _ h := h.1
@@ -98,6 +110,16 @@ abbrev ClientRule.witnessed (n : Nat) : ClientRule n where
   safe v ins hin := by
     rw [Record.runWith_witnessedCreateAtt]
     exact witnessed_client_safety v ins hin
+
+/-- Today's targeted client. Its fields are the shared definitions (an `abbrev`, so they unfold
+at use sites); the law proofs are `targetedLaws`', which are not exported (`docs/decisions.md`). -/
+abbrev ClientRule.targeted (n : Nat) : ClientRule n :=
+  (ClientRule.targetedLaws n).withData Record.createAtt slashable (by rfl) (by rfl)
+
+/-- The witnessed timeout's client. Fields and laws as for `targeted`. -/
+abbrev ClientRule.witnessed (n : Nat) : ClientRule n :=
+  (ClientRule.witnessedLaws n).withData Record.witnessedCreateAtt witnessedSlashable (by rfl)
+    (by rfl)
 
 @[simp] theorem ClientRule.targeted_create (n : Nat) :
     (ClientRule.targeted n).create = Record.createAtt := by rfl

@@ -188,12 +188,36 @@ private theorem fin_update_subset {n : Nat} (σ : ChainState n) (v : Fin n) (pr 
     exact Finset.subset_insert _ _
   · rw [Function.update_of_ne hk]
 
+/-- `R` with its data fields replaced by equal ones and its laws transported. The rule instances
+use it so that their fields unfold to the shared definitions while their law proofs stay in a
+definition whose body is not exported (`docs/decisions.md`). -/
+abbrev CountingRule.withData {n : Nat} (R : CountingRule n) (valid : ChainState n → Att n → Prop)
+    (process : ChainState n → Att n → ChainState n) (Counts : Nat → Nat → Att n → Prop)
+    (slash : Att n → Att n → Prop) (hv : R.valid = valid) (hp : R.process = process)
+    (hc : R.Counts = Counts) (hs : R.slash = slash) : CountingRule n where
+  valid := valid
+  process := process
+  Counts := Counts
+  slash := slash
+  process_eq := by subst hv hp hc hs; exact R.process_eq
+  target_subset := by subst hv hp hc hs; exact R.target_subset
+  prog_mem := by subst hv hp hc hs; exact R.prog_mem
+  target_mem := by subst hv hp hc hs; exact R.target_mem
+  fin_mem := by subst hv hp hc hs; exact R.fin_mem
+  slash_of_counts := by subst hv hp hc hs; exact R.slash_of_counts
+  slash_of_e2 := by subst hv hp hc hs; exact R.slash_of_e2
+  counts_height := by subst hv hp hc hs; exact R.counts_height
+  prog_le := by subst hv hp hc hs; exact R.prog_le
+  valid_cases := by subst hv hp hc hs; exact R.valid_cases
+  counts_of_target := by subst hv hp hc hs; exact R.counts_of_target
+  bits := by subst hv hp hc hs; exact R.bits
+
 section Instances
 
 variable {n : Nat}
 
-/-- Today's targeted counting rule: a vote counts at a height only when it names the entry. -/
-abbrev CountingRule.targeted (n : Nat) : CountingRule n where
+/-- Today's targeted counting rule with its law proofs; use `targeted`, whose fields unfold. -/
+def CountingRule.targetedLaws (n : Nat) : CountingRule n where
   valid := ChainState.validAtt
   process := ChainState.processAtt
   Counts j E a := a.h = j ∧ a.T = E
@@ -263,9 +287,9 @@ abbrev CountingRule.targeted (n : Nat) : CountingRule n where
         | refine ⟨fun k => subset_rfl, ?_⟩) <;>
         simp_all
 
-/-- The witnessed timeout's counting rule: a timeout at the height counts whatever block it
-names. -/
-abbrev CountingRule.witnessed (n : Nat) : CountingRule n where
+/-- The witnessed timeout's counting rule with its law proofs; use `witnessed`, whose fields
+unfold. -/
+def CountingRule.witnessedLaws (n : Nat) : CountingRule n where
   valid := ChainState.witnessedValidAtt
   process := ChainState.witnessedProcessAtt
   Counts j E a := a.h = j ∧ (a.timeout = true ∨ a.T = E)
@@ -341,6 +365,20 @@ abbrev CountingRule.witnessed (n : Nat) : CountingRule n where
         | refine ⟨fin_update_subset σ a.val pr, ?_⟩
         | refine ⟨fun k => subset_rfl, ?_⟩) <;>
         simp_all [ChainState.CountsAt]
+
+/-- Today's targeted counting rule: a vote counts at a height only when it names the entry. Its
+fields are the shared definitions (an `abbrev`, so they unfold at use sites); the law proofs are
+`targetedLaws`', which are not exported (`docs/decisions.md`). -/
+abbrev CountingRule.targeted (n : Nat) : CountingRule n :=
+  (CountingRule.targetedLaws n).withData ChainState.validAtt ChainState.processAtt
+    (fun j E a => a.h = j ∧ a.T = E) slashable (by rfl) (by rfl) (by rfl) (by rfl)
+
+/-- The witnessed timeout's counting rule: a timeout at the height counts whatever block it
+names. Fields and laws as for `targeted`. -/
+abbrev CountingRule.witnessed (n : Nat) : CountingRule n :=
+  (CountingRule.witnessedLaws n).withData ChainState.witnessedValidAtt
+    ChainState.witnessedProcessAtt (fun j E a => a.h = j ∧ (a.timeout = true ∨ a.T = E))
+    witnessedSlashable (by rfl) (by rfl) (by rfl) (by rfl)
 
 @[simp] theorem CountingRule.targeted_valid (n : Nat) :
     (CountingRule.targeted n).valid = ChainState.validAtt := by rfl
