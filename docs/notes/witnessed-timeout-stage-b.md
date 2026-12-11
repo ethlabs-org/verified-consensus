@@ -1,3 +1,10 @@
+> **Paused (2026-12-11).** Work on the witnessed timeout is paused at the protocol owner's request. This
+> branch is the rebase onto main 4e5090aa9d, not restacked: groups 1–6 are done, nothing outside ePBS has a
+> `sorry`, ePBS proofs are not ported, and no full-tier check has run. The witnessed rule is not adopted;
+> main keeps the targeted rule. Before resuming: restack, a fresh-tree dynasty const-diff and axiom check, a
+> decision on ePBS (port it or keep it on the targeted rule), the healing timing form, review and fidelity
+> read-back of the rebased head, and the full tier.
+
 # Witnessed timeout, Stage B: what the rule change breaks
 
 Under the witnessed rule (`ChainState.CountsAt`: a timeout at a chain's current height counts
