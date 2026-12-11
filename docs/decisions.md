@@ -843,6 +843,16 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   (`Compose.Growing.seeded_witness_of_geometry`) asks of its crossing premise only a held entry at
   the height, above the target and covered by a member, not one below the carrier: the stock
   supplier gives the named block (`frame_named_above`), the dynasty supplier its chain's entry.
+- **The selected outage contract keeps the targeted crossing.** The selected lock premise package
+  (`OutageLockPremisesWith.crossing`, read through `crossing_source_with` by the selected candidate,
+  Hi, Lo and S5 geometry) states that the honest crossing row at a height names the chain's entry
+  there. That is the crossing of the targeted rule, under which a row counts toward progress only
+  when it names the entry. A supplier under the witnessed rule could not meet it: a progress
+  quorum may consist of timeouts naming other blocks (`WitnessedCrossing`), so the field would
+  need the named-block form of the stock frame. Only dynasty instances build the package
+  (`native_outageLockPremises`, from `selectedCrossingFacts`), and dynasty keeps the targeted rule,
+  where the entry form holds; so the contract is not ported. Moving dynasty to the witnessed rule
+  would require restating this field to the named-block form with its consumers and suppliers.
 
 ### Committee modelling
 
