@@ -230,6 +230,22 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   `Unforgeable` binds a signer honest at the delivery time, and `Credentials` binds every key, compromised or not.
   No forward security and no corruption delay are modelled. A delay would need corruption requests as well as
   effective compromise, and it does not stop old-key forgery once the key is extracted.
+- **Forward-secure vote keys (untrusted extension).** `Growing.ForwardSecureVotes` (`Results/Spec/ForwardSecure`)
+  restricts runs: a slot-`s` vote whose validator is honest at the earlier of its receipt and `t_s + Δ` was emitted
+  by that validator by `t_s + Δ`. The bound on the emission matters: after its compromise a node's cuts follow no
+  law, so an emission at any earlier cut could be the adversary's own. `t_s + Δ` is the last time an honest node votes in slot `s` (`goldilocks-spec.tex` §"When the
+  node votes"), so honest code never needs the key later (`HonestVotesByDeadline`). The law reads the slot a vote
+  claims, not a signing role: at the model level the stock vote binding signs votes in `.poll`, which has no slot,
+  so a model-level form needs a committee binding. Blocks and attestations keep ordinary keys; FG attestations carry
+  no slot or time. Its first consumer is optimistic inclusion, whose count at `t_p + 2Δ` exists only against
+  backdated second votes (`OptimisticInclusionForwardSecure`). The Spec and the certified statements keep ordinary
+  keys.
+  In the execution model the same restriction is `Model.Run.ForwardUnforgeable` (`Results/Spec/ForwardSecureModel`),
+  read on the role an object is signed in: the committee vote role of slot `s` has deadline `t_s + ΔAC`, the
+  proposer and poll roles have none. The deadline is a public number per role, not a protocol predicate, and it is
+  held to honest behaviour by `Model.Run.SignsByDeadline`: a deadline earlier than honest signing would restrict the
+  adversary below any deployment. At the population vote binding votes are signed in the poll role, which carries
+  no slot, so the model-level statements are made at committee bindings.
 - **Charging at consumption.** An honest signature made at `t` and consumed at `d` could be counted twice if its
   signer were compromised in between and signed a conflicting object. Every participation budget is therefore the
   static count on the view retained through the consumption horizon (`EnvPoint.retain`, `lookAhead`): support at
