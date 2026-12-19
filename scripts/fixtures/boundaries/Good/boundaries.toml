@@ -91,4 +91,6 @@ reason = "fixture: milestone Q builds on milestone P"
 
 [checks]
 proofs_component_prefixes = ["Fx.Proofs"]
+# Before trusted_paths: cases replace that line with it and [[independence]] tables.
+readback_paths = ["Fx/Statements", "Fx/Spec"]
 trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]

@@ -48,7 +48,8 @@ status) and `docs/decisions.md` (the design rationale). Checks and CI tiers: `do
 - **Commit messages** state the reason if the change makes build or CI time worse, and name the declarations
   added or changed, their assumptions, every open `sorry`, and the commands actually run with their result.
   Never claim a check you did not run. Two requirements are checked: a `Trusted-surface:` line in every
-  non-merge commit that touches the trusted surface (below), and author, committer and `Co-authored-by:`
+  non-merge commit that touches the trusted surface (and a `Fidelity read-back: PASS` line in every one that changes a
+  statement or spec file; below), and author, committer and `Co-authored-by:`
   addresses on the public allowlist `scripts/commit-emails.toml` (`scripts/check-commit-emails.py`, in `check` and push-main).
 - **Trusted surface** (`ConsensusLean/{Init,Core,Spec,Statements,ToMathlib}` as `X.lean` and `X/**`,
   `Challenge.lean`, `comparator.json`, `lean-toolchain`, `lake-manifest.json`,
@@ -58,8 +59,9 @@ status) and `docs/decisions.md` (the design rationale). Checks and CI tiers: `do
   non-merge commit that touches a trusted path carries a line `Trusted-surface: <what changes and why>` in its
   message; `scripts/review-boundary.sh` fails without it and records each commit's trusted paths in the summary of its
   `check` run. A statement change gets a fidelity read-back before landing (the Lean read back into prose and
-  compared with the reference), recorded as a line `Fidelity read-back: PASS` in its commit message; the
-  snapshots (step 4) are regenerated and committed.
+  compared with the reference), recorded as a line `Fidelity read-back: PASS` in its commit message, which
+  `scripts/review-boundary.sh` requires of every non-merge commit that changes a file under `[checks] readback_paths`
+  (the statement and spec files of `trusted_paths`); the snapshots (step 4) are regenerated and committed.
 - **Check infrastructure** (`scripts/**`, `.github/**`, the lakefile) is not on the trusted surface: a change to
   what a trust check checks comes with fixtures that show the new verdicts; a pure speedup shows that every
   check's verdict is unchanged (the same pass/fail on the fixtures; `TRUST.md`).

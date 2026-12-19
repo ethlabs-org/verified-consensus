@@ -92,7 +92,10 @@ a diff is read per surface.
 **Changes are recorded, not gated.** Every non-merge commit that touches a trusted path carries a line
 `Trusted-surface: <what changes and why>`; `scripts/review-boundary.sh` (self-tested on throwaway repositories)
 fails a change without it, reading the lists at HEAD and at the base as literal paths, united. So
-`git log --grep='^Trusted-surface:'` lists every change. In CI the review boundary also writes each such
+`git log --grep='^Trusted-surface:'` lists every change. A commit that changes a statement or spec file (`[checks]
+readback_paths` in `scripts/boundaries.toml`: the trusted Spec, Statements and `Challenge.lean`, each instance's
+Spec, Statements and AsChainShape files) must also carry a line `Fidelity read-back: PASS`, or the review boundary
+fails. In CI the review boundary also writes each such
 commit's trusted paths, the protected surfaces whose snapshots it changes, and its Trusted-surface line to the
 summary of the `check` run, so the check run of every
 push and pull request records them. The record covers the listed files' text, not everything

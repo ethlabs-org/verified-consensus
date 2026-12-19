@@ -6742,6 +6742,32 @@ trusted_paths = ["ConsensusLean/Init.lean",
                   "ConsensusLean/Instances/Goldilocks/Dynasty/AsChainShape.lean",
                   "ConsensusLean/Instances/Goldilocks/Dynasty/NodeAsChainShape.lean",
                   "ConsensusLean/Instances/Goldilocks/Dynasty/Statements.lean"]
+# The statement and spec files: the trusted_paths entries whose content defines what is proved. Every commit that
+# changes one carries a line `Fidelity read-back: PASS` (scripts/review-boundary.sh, united with the list at the
+# base). The rest of trusted_paths (Init, Core, ToMathlib, comparator.json, toolchain, manifest, review pins) needs
+# only its Trusted-surface line. check-boundaries.py: non-empty, each entry a trusted_paths entry naming a file or
+# directory of the tree, or the root file X.lean of a directory X (as trusted_paths lists them).
+readback_paths = ["ConsensusLean/Spec.lean",
+                  "ConsensusLean/Spec",
+                  "ConsensusLean/Statements.lean",
+                  "ConsensusLean/Statements",
+                  "Challenge.lean",
+                  "ConsensusLean/Instances/Goldilocks/Spec.lean",
+                  "ConsensusLean/Instances/Goldilocks/Spec",
+                  "ConsensusLean/Instances/Goldilocks/Statements.lean",
+                  "ConsensusLean/Instances/Goldilocks/Statements",
+                  "ConsensusLean/Instances/Goldilocks/AsChainShape.lean",
+                  "ConsensusLean/Instances/Goldilocks/NodeAsChainShape.lean",
+                  "ConsensusLean/Instances/EpbsGoldilocks/Spec.lean",
+                  "ConsensusLean/Instances/EpbsGoldilocks/Spec",
+                  "ConsensusLean/Instances/EpbsGoldilocks/Statements.lean",
+                  "ConsensusLean/Instances/EpbsGoldilocks/Statements",
+                  "ConsensusLean/Dynamic/Spec",
+                  "ConsensusLean/Dynamic/Statements.lean",
+                  "ConsensusLean/Instances/Goldilocks/Dynasty/Spec",
+                  "ConsensusLean/Instances/Goldilocks/Dynasty/AsChainShape.lean",
+                  "ConsensusLean/Instances/Goldilocks/Dynasty/NodeAsChainShape.lean",
+                  "ConsensusLean/Instances/Goldilocks/Dynasty/Statements.lean"]
 
 [[exception]]
 from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ProposerNodeFloorGuard"]

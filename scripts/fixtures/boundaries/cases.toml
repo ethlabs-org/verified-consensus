@@ -795,6 +795,29 @@ edit."Fx.lean" = [["public import Fx.Lemmas.N\n", "public import Fx.Lemmas.N\npu
 expect = "FAIL[config] Fx/Init.lean (module Fx.Init, layer Init) is not covered by trusted_paths"
 edit."boundaries.toml" = [['trusted_paths = ["Fx/Init.lean", ', 'trusted_paths = [']]
 
+# readback_paths (review-boundary.sh's statement and spec files): non-empty, trusted_paths entries naming files
+# (or the root file X.lean of a directory X, which need not exist yet: ReadbackRootFile).
+[ReadbackMissing]
+expect = "FAIL[config] readback_paths is missing or empty"
+edit."boundaries.toml" = [['readback_paths = ["Fx/Statements", "Fx/Spec"]', '']]
+
+[ReadbackEmpty]
+expect = "FAIL[config] readback_paths is missing or empty"
+edit."boundaries.toml" = [['readback_paths = ["Fx/Statements", "Fx/Spec"]', 'readback_paths = []']]
+
+[ReadbackNotTrusted]
+expect = "FAIL[config] readback_paths entry 'Fx/Lemmas': not a trusted_paths entry"
+edit."boundaries.toml" = [['readback_paths = ["Fx/Statements", "Fx/Spec"]', 'readback_paths = ["Fx/Lemmas", "Fx/Spec"]']]
+
+[ReadbackNoFile]
+expect = "FAIL[config] readback_paths entry 'Fx/Statement': names no file or directory"
+edit."boundaries.toml" = [['trusted_paths = ["Fx/Init.lean", ', 'trusted_paths = ["Fx/Statement", "Fx/Init.lean", '],
+                          ['readback_paths = ["Fx/Statements", "Fx/Spec"]', 'readback_paths = ["Fx/Spec", "Fx/Statement"]']]
+
+[ReadbackRootFile]
+edit."boundaries.toml" = [['trusted_paths = ["Fx/Init.lean", ', 'trusted_paths = ["Fx/Spec.lean", "Fx/Init.lean", '],
+                          ['readback_paths = ["Fx/Statements", "Fx/Spec"]', 'readback_paths = ["Fx/Spec.lean", "Fx/Spec"]']]
+
 [ProtectedUncovered]
 expect = "FAIL[config] Fx/Lemmas/L.lean (module Fx.Lemmas.L, layer Lemmas) is not covered by trusted_paths"
 edit."boundaries.toml" = [['name = "Lemmas"', '''name = "Lemmas"

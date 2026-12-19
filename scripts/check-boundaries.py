@@ -51,6 +51,9 @@ check-decls exemptions: a module with a `Proofs` component must be under
 `[checks].trusted_paths` (CI's review-boundary list) holds plain relative paths only and covers the file
   of every module of a trusted layer and of every `protected` layer (an untrusted layer whose files the tag
   still covers: the instance semantics and statements).
+`[checks].readback_paths` (the statement and spec files, whose commits review-boundary.sh requires to carry a
+  `Fidelity read-back: PASS` line) is a non-empty list of trusted_paths entries, each naming a file or directory or the root file X.lean of a
+  directory X.
 Protected surface (the inventory's 6th column; check.sh step 4's instance snapshots): every module of a default
   lib whose file `trusted_paths` covers and whose layer is not trusted. Every module of a `protected` layer must
   be in it, and none of a trusted layer.
@@ -78,7 +81,7 @@ TOP_KEYS = REQUIRED_KEYS | {"exception", "tool_libs", "independence"}
 CHECKS_KEYS = {"proofs_component_prefixes", "noconst_exempt", "theorems_mode", "review_axioms_module", "review_root",
                "challenge_module", "solution_module", "statements_module", "milestone_statements_modules",
                "proved_milestone_modules",
-               "extra_build_targets", "trusted_paths", "protected_surfaces",
+               "extra_build_targets", "trusted_paths", "readback_paths", "protected_surfaces",
                "canary_module", "canary_proof_edit", "canary_statement_edit", "doc_name_files", "name_index_module"}
 LIB_KEYS = {"name", "default", "test_driver", "root_lists_all", "separate"}
 LAYER_KEYS = {"name", "prefixes", "allow", "trusted", "protected", "surface", "sorry", "expose", "may_import_roots",
@@ -507,6 +510,15 @@ def check(tree, cfg_path, lakefile, parse=deps_json, inventory_out=None, graph_o
         if not (isinstance(t, str) and re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*", t)
                 and ".." not in t.split("/")):
             fails.append(f"FAIL[config] trusted_paths entry {t!r}: not a plain relative path")
+    readback_paths = cfg.get("checks", {}).get("readback_paths", [])
+    if not readback_paths:
+        fails.append("FAIL[config] readback_paths is missing or empty (the statement and spec files)")
+    for t in readback_paths:
+        if t not in trusted_paths:
+            fails.append(f"FAIL[config] readback_paths entry {t!r}: not a trusted_paths entry")
+        elif not ((tree / t).exists() or (t.endswith(".lean") and (tree / t.removesuffix(".lean")).is_dir())):
+            fails.append(f"FAIL[config] readback_paths entry {t!r}: names no file or directory (nor the root file "
+                         f"X.lean of a directory X)")
     # The protected surface (check.sh step 4, scripts/instance-spec-snapshot/*.txt): every module of a default
     # library whose file trusted_paths covers, outside the trusted layers (which the Spec snapshot holds).
     protected_surface = set()

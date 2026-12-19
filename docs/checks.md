@@ -89,7 +89,8 @@ dispatch has no base): a pre-commit check on a free runner when the local machin
    `lake build` builds `ConsensusLean` by default; `lake test` builds `ConsensusLeanTest`.
 2. Before committing, check what changed: `RUN_DIR="$(mktemp -d)" scripts/check-changed.sh [<base>]`.
 3. Land with `scripts/push-main.sh` (it rebases on `origin/main`, reruns step 2 against it and pushes only if it
-   passes; a trusted-surface change needs a `Trusted-surface:` line in each commit). The `check` workflow then runs
+   passes; a trusted-surface change needs a `Trusted-surface:` line in each commit, and a commit that changes a
+   statement or spec file (`[checks] readback_paths`) also a `Fidelity read-back: PASS` line). The `check` workflow then runs
    on the new main head; verify its result (`gh run list --workflow ci.yml --commit <sha>`). Before a milestone or a
    toolchain/Mathlib bump, run the full tier on the exact commit: `gh workflow run full.yml --ref <branch or tag>`,
    and verify it passed.

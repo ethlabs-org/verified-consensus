@@ -11,17 +11,27 @@
 #   - Otherwise it prints the trusted files changed, and every non-merge commit of <base>..HEAD that touches a trusted
 #     path must carry a trailer line `Trusted-surface: <what changes and why>` (fail if one does not), so that
 #     `git log --grep='^Trusted-surface:'` lists every such change.
+#   - The statement and spec files are those under `[checks] readback_paths` (a subset of trusted_paths: the files
+#     that define what is proved), again at HEAD and at <base>, united. Every non-merge commit of <base>..HEAD that
+#     changes one must also carry a line `Fidelity read-back: PASS` (fail if one does not). A trusted change outside
+#     them (toolchain, manifest, comparator.json, the review pins, Init, Core, ToMathlib) needs only the label.
 # With GITHUB_STEP_SUMMARY set (GitHub Actions), it also appends the per-commit record to the run's summary: for each
 # commit of <base>..HEAD that touches a trusted path, the paths it touches, the protected-surface snapshots it changes
-# (scripts/instance-spec-snapshot/<surface>.txt) and its Trusted-surface line, then the
-# verdict. So the `check` run of every push and pull request shows which trusted paths each commit changed.
+# (scripts/instance-spec-snapshot/<surface>.txt), its Trusted-surface line and whether it needs and carries the
+# read-back line, then the verdict. So the `check` run of every push and pull request shows which trusted paths each
+# commit changed.
 # Exit 0 = pass, 1 = fail.
 set -euo pipefail
 export GIT_LITERAL_PATHSPECS=1
 
-paths_at() {  # paths_at <rev>: the list in <rev>'s boundaries.toml, one per line (nothing if absent)
+paths_at() {  # paths_at <rev> [<key>]: the [checks] list <key> (default trusted_paths) in <rev>'s boundaries.toml,
+  # one per line (nothing if absent)
   git show "$1:scripts/boundaries.toml" 2>/dev/null | python3 -I -c 'import sys, tomllib
-print("\n".join(tomllib.loads(sys.stdin.read()).get("checks", {}).get("trusted_paths", [])))' 2>/dev/null || true
+print("\n".join(tomllib.loads(sys.stdin.read()).get("checks", {}).get(sys.argv[1], [])))' "${2:-trusted_paths}" \
+    2>/dev/null || true
+}
+readback_of() {  # readback_of <commit>: whether its message has the line `Fidelity read-back: PASS`
+  git log -1 --format=%B "$1" | grep -qE '^Fidelity read-back: PASS'
 }
 err() { echo "::error::$*"; }
 summary() { [[ -z "${GITHUB_STEP_SUMMARY:-}" ]] || printf '%s\n' "$@" >>"$GITHUB_STEP_SUMMARY"; }
@@ -39,20 +49,24 @@ label_text_of() {  # label_text_of <commit>: that line with its continuation lin
 }
 record() {  # record <commit...>: the summary table, one row per commit touching a trusted path; its protected
   # surfaces are the snapshots scripts/instance-spec-snapshot/<surface>.txt it changes (check.sh step 4)
-  local c paths label surfaces
-  summary "| Commit | Subject | Trusted paths touched | Protected surfaces (snapshots changed) | Trusted-surface line |" \
-    "| --- | --- | --- | --- | --- |"
+  local c paths label surfaces rb
+  summary "| Commit | Subject | Trusted paths touched | Protected surfaces (snapshots changed) | Trusted-surface line | Read-back line |" \
+    "| --- | --- | --- | --- | --- | --- |"
   for c in "$@"; do
+    if ((${#statement[@]} == 0)) || [[ -z "$(git show --format= --name-only "$c" -- "${statement[@]}")" ]]; then
+      rb="not needed"
+    elif readback_of "$c"; then rb="PASS"
+    else rb="**missing**"; fi
     paths="$(git show --format= --name-only "$c" -- "${protected[@]}" | sed 's/.*/`&`/' | paste -sd ' ' -)"
     surfaces="$(git show --format= --name-only "$c" -- scripts/instance-spec-snapshot |
       sed -n 's|^scripts/instance-spec-snapshot/\(.*\)\.txt$|\1|p' | paste -sd ' ' -)"
     label="$(label_text_of "$c")"
-    summary "| \`$(git rev-parse --short "$c")\` | $(cell "$(git log -1 --format=%s "$c")") | $paths | ${surfaces:-none} | $(cell "${label:-(none)}") |"
+    summary "| \`$(git rev-parse --short "$c")\` | $(cell "$(git log -1 --format=%s "$c")") | $paths | ${surfaces:-none} | $(cell "${label:-(none)}") | $rb |"
   done
 }
 
 check() {
-  local base="${1:-}" use_base=0 p c protected=() unlabeled=() touching=()
+  local base="${1:-}" use_base=0 p c protected=() statement=() unlabeled=() touching=() unread=() files
   if [[ -n "$base" && ! "$base" =~ ^0+$ ]] && git cat-file -e "$base^{commit}" 2>/dev/null &&
      git merge-base --is-ancestor "$base" HEAD 2>/dev/null; then
     use_base=1
@@ -65,7 +79,14 @@ check() {
     [[ "$p" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$ && "/$p/" != */../* ]] ||
       { err "trusted_paths entry '$p' is not a plain relative path"; return 1; }
   done
+  mapfile -t statement < <({ paths_at HEAD readback_paths; ((!use_base)) || paths_at "$base" readback_paths; } |
+    awk NF | LC_ALL=C sort -u)
+  for p in "${statement[@]}"; do
+    printf '%s\n' "${protected[@]}" | grep -qxF -- "$p" ||
+      { err "readback_paths entry '$p' is not a trusted_paths entry"; return 1; }
+  done
   echo "trusted paths: ${protected[*]}"
+  echo "statement and spec paths (read-back required): ${statement[*]:-(none)}"
   summary "### Trusted surface (review boundary)" ""
   if ((!use_base)); then
     echo "no usable base: nothing to compare (pass)"
@@ -82,19 +103,26 @@ check() {
   git diff --stat "$base" HEAD -- "${protected[@]}"
   for c in "${touching[@]}"; do
     [[ -n "$(label_of "$c")" ]] || unlabeled+=("$c")
+    if ((${#statement[@]})) && ! readback_of "$c" &&
+       [[ -n "$(git show --format= --name-only "$c" -- "${statement[@]}")" ]]; then
+      unread+=("$c")
+    fi
   done
   summary "The change \`$range\` touches trusted paths in ${#touching[@]} commit(s):" ""
   record "${touching[@]}"
   summary ""
-  if ((${#unlabeled[@]})); then
-    for c in "${unlabeled[@]}"; do
-      err "commit $(git log -1 --format='%h %s' "$c") touches the trusted surface without a 'Trusted-surface: <what and why>' line in its message"
-    done
-    summary "**FAIL:** ${#unlabeled[@]} commit(s) without a Trusted-surface line."
-    return 1
-  fi
-  echo "every commit touching it carries a Trusted-surface line: pass"
-  summary "Every commit touching it carries a Trusted-surface line (pass)."
+  for c in "${unlabeled[@]}"; do
+    err "commit $(git log -1 --format='%h %s' "$c") touches the trusted surface without a 'Trusted-surface: <what and why>' line in its message"
+  done
+  for c in "${unread[@]}"; do
+    files="$(git show --format= --name-only "$c" -- "${statement[@]}" | paste -sd ' ' -)"
+    err "commit $(git log -1 --format='%h %s' "$c") changes statement or spec files ($files) without a 'Fidelity read-back: PASS' line in its message (AGENTS.md, \"Trusted surface\")"
+  done
+  ((${#unlabeled[@]} == 0)) || summary "**FAIL:** ${#unlabeled[@]} commit(s) without a Trusted-surface line."
+  ((${#unread[@]} == 0)) || summary "**FAIL:** ${#unread[@]} commit(s) change statement or spec files without a Fidelity read-back: PASS line."
+  ((${#unlabeled[@]} + ${#unread[@]} == 0)) || return 1
+  echo "every commit touching it carries a Trusted-surface line, and every statement change a read-back line: pass"
+  summary "Every commit touching it carries a Trusted-surface line, and every statement or spec change a read-back line (pass)."
 }
 
 # --- self-test: verdicts on throwaway repositories ------------------------------------------------
@@ -234,6 +262,58 @@ self_test() {
   acc="$(commit 'Goldilocks endpoint statement, unlabeled')"
   expect fail "repository list: an unlabeled change of the endpoint statement (Statements/Obligations)" \
     "$acc" "$real"
+  git checkout -q --detach "$real"; echo g3 >$G/Spec/Frame.lean; commit "Goldilocks Spec, labeled$L" >/dev/null
+  expect fail "repository list: a labeled Goldilocks Spec change without a read-back line" HEAD "$real"
+  git checkout -q --detach "$real"; echo t >lean-toolchain; commit "toolchain, labeled$L" >/dev/null
+  expect pass "repository list: a labeled toolchain bump without a read-back line" HEAD "$real"
+  # readback_paths: a commit changing a statement or spec file also carries `Fidelity read-back: PASS`.
+  local R=$'\nFidelity read-back: PASS' r0 st st_r tc ax un rbdrop
+  git checkout -q --detach "$m0"; mkdir -p ConsensusLeanTest; echo t >lean-toolchain; echo x >ConsensusLeanTest/ReviewAxioms.lean
+  printf '[checks]\ntrusted_paths = ["Spec", "Challenge.lean", "lean-toolchain", "ConsensusLeanTest/ReviewAxioms.lean"]\nreadback_paths = ["Spec", "Challenge.lean"]\n' \
+    >scripts/boundaries.toml
+  r0="$(commit "readback_paths$L")"
+  echo s1 >Spec/A.lean; st="$(commit "Spec, labeled, no read-back$L")"
+  expect fail "a labeled statement change without a read-back line" "$st" "$r0"
+  local out
+  out="$(GITHUB_STEP_SUMMARY='' bash "$script" "$r0" 2>&1 || true)"
+  if grep -qF "commit $(short "$st") Spec, labeled, no read-back changes statement or spec files (Spec/A.lean) without a 'Fidelity read-back: PASS' line" <<<"$out"
+  then echo "  ok (message): the failure names the commit and its statement files"
+  else echo "  WRONG (message): the failure names the commit and its statement files"; sed 's/^/    /' <<<"$out"; fails=1; fi
+  expect_summary "a statement change without a read-back line: its row says missing, the verdict fails" "$st" "$r0" \
+    "| \`$(short "$st")\` | Spec, labeled, no read-back | \`Spec/A.lean\` | none | test change | **missing** |" \
+    "**FAIL:** 1 commit(s) change statement or spec files" "!(pass)"
+  git checkout -q --detach "$r0"; echo s2 >Spec/A.lean; st_r="$(commit "Spec, labeled, read back$L$R")"
+  expect pass "the same statement change with a read-back line" "$st_r" "$r0"
+  expect_summary "a statement change with a read-back line: its row says PASS" "$st_r" "$r0" \
+    "| test change | PASS |" "(pass)"
+  git checkout -q --detach "$r0"; echo c6 >Challenge.lean; commit "Challenge.lean, labeled, no read-back$L" >/dev/null
+  expect fail "a labeled change of Challenge.lean (a statement file) without a read-back line" HEAD "$r0"
+  git checkout -q --detach "$r0"; echo t2 >lean-toolchain; tc="$(commit "toolchain, labeled$L")"
+  expect pass "a labeled trusted non-statement change (lean-toolchain) without a read-back line" "$tc" "$r0"
+  expect_summary "a trusted non-statement change: its row says not needed" "$tc" "$r0" \
+    "| \`lean-toolchain\` | none | test change | not needed |" "(pass)"
+  git checkout -q --detach "$r0"; echo x2 >ConsensusLeanTest/ReviewAxioms.lean; ax="$(commit "ReviewAxioms, labeled$L")"
+  expect pass "a labeled trusted non-statement change (ReviewAxioms) without a read-back line" "$ax" "$r0"
+  git checkout -q --detach "$r0"; echo x3 >ConsensusLeanTest/ReviewAxioms.lean; commit 'ReviewAxioms, unlabeled' >/dev/null
+  expect fail "the control: an unlabeled trusted non-statement change still fails" HEAD "$r0"
+  git checkout -q --detach "$r0"; echo p4 >Proofs/P.lean; un="$(commit 'proofs only, no lines')"
+  expect pass "a change outside the trusted paths, with neither line" "$un" "$r0"
+  git checkout -q --detach "$st_r"; echo p5 >Proofs/P.lean; commit 'proofs on top, no lines' >/dev/null
+  expect pass "a read-back statement commit followed by an untrusted one" HEAD "$r0"
+  git checkout -q --detach "$st_r"; echo s3 >Spec/A.lean; commit "Spec again, labeled, no read-back$L" >/dev/null
+  expect fail "two statement commits, the second without a read-back line" HEAD "$r0"
+  git checkout -q --detach "$r0"; echo s4 >Spec/A.lean; commit $'Spec\n\nTrusted-surface: x\nnot a trailer: Fidelity read-back: PASS' >/dev/null
+  expect fail "a read-back mention that is not its own line" HEAD "$r0"
+  git checkout -q --detach "$r0"; echo s5 >Spec/A.lean; commit "Spec, labeled, read-back FAIL$L"$'\nFidelity read-back: FAIL' >/dev/null
+  expect fail "a read-back line that does not say PASS" HEAD "$r0"
+  git checkout -q --detach "$r0"; sed -i 's/^readback_paths = .*/readback_paths = ["Challenge.lean"]/' scripts/boundaries.toml
+  echo s6 >Spec/A.lean; rbdrop="$(commit "drops Spec from readback_paths, edits it$L")"
+  expect fail "a statement change that drops its path from readback_paths (united with the base)" "$rbdrop" "$r0"
+  git checkout -q --detach "$r0"; sed -i 's/^readback_paths = .*/readback_paths = ["Spec", "Proofs"]/' scripts/boundaries.toml
+  commit "readback_paths entry outside trusted_paths$L" >/dev/null
+  expect fail "a readback_paths entry that is not a trusted_paths entry" HEAD "$r0"
+  git checkout -q --detach "$other"; git merge -q --no-ff --no-edit "$st_r"
+  expect pass "a merge (no read-back line on the merge commit) of a read-back statement commit" HEAD "$other"
   return "$fails"
 }
 
