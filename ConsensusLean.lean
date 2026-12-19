@@ -347,6 +347,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.FinalParentL
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.FinalParentLineRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.FinalWindow
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.Finalized
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.FinalizedBefore
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.FullDomain
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.HealedTipTerminal
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.HealedTipTerminalSupply

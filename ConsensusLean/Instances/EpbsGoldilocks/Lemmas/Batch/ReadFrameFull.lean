@@ -7,6 +7,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticFull
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticFullRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadCuts
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.FinalizedTwo
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastViableRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastPayload
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Walk
@@ -34,7 +35,8 @@ the reader's finalized block is below `b` at its cuts up to `T`
 tick at `T` (`line_stored_before_freeze_call`), and at the read `⟨b, FULL⟩` is in the domain of
 the node's frame (`status_domain_at_store`, FullDomain.lean): every honest attestation since the
 reset names a block below `b` or above a child of `b` binding its payload
-(`releasedTarget_fullSide`), and `b`'s payload is ready (`payload_ready_at_read`). -/
+(`releasedTarget_fullSide`, CastViableRun.lean), and `b`'s payload is ready
+(`payload_ready_at_read`). -/
 
 public section
 
@@ -43,85 +45,6 @@ namespace Consensus.EpbsGoldilocks
 open Goldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
-
-open FGProjection.RunCuts in
-/-- **An honest high attestation released before cut `N` names a block below `b` or above `b`'s
-FULL child**, in every store holding both: it is sourced by a high joint lock
-(`attSourcedByLock_high`) with a counted honest ballot above it (`countedBallot_joint`); a
-ballot of slot after `b` emitted before `N` extends `⟨b, FULL⟩` (`hBal`), and the lock of an
-older one is below `b` (`hlines`). -/
-theorem releasedTarget_fullSide (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    {b : Beacon (Fintype.card V)} (hbH : b ∈ HonestBlocks r) {N : Nat}
-    (hBal : ∀ d jd, jd < N → EmittedAt r d jd →
-      r.2.point.HonestAt (r.2.key d.signer) r.2.horizon → b.slot + 1 ≤ d.slot →
-      RunExtends r ⟨b.root, .full⟩ d.target)
-    (hlines : ∀ l n, n ≤ N → HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n →
-      RootsComparable r l.target.root b.root)
-    {j' : Nat} (hj' : j' < N) {w : V} {t : Time} {o : Wire.Object (Fintype.card V)}
-    (hs : r.2.SendsAt w j' t) (ho : o ∈ r.2.releasesAt j')
-    (hw : r.2.point.HonestAt w r.2.horizon) {a : Goldilocks.FG.Att (Fintype.card V)}
-    (hm : o.msg = .data (.fg a)) (hH : resetHeight r g < a.h)
-    {y : V} {i : Nat} {X : Beacon (Fintype.card V)} (hX : X ∈ (Reads.atCut r y i).node.fg.tree)
-    (hXr : X.root = a.T) (hb : b ∈ (Reads.atCut r y i).node.fg.tree) :
-    (Reads.atCut r y i).node.fg.Anc X b ∨ ∃ C ∈ (Reads.atCut r y i).node.fg.tree,
-      ChildBinds b C .full ∧ (Reads.atCut r y i).node.fg.Anc C X := by
-  have hcoh := heldBlocks_coherent hv hnc
-  have hinjH : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
-    hcoh.1.mono honestBlocks_subset_held
-  have hXh : X ∈ HeldBlocks r := FGProjection.RunCuts.mem_heldBlocks.mpr ⟨y, i, hX⟩
-  have hA := attSourcedByLock_high hv hnc (resetCut_le_horizon hD) (highSourceFloor_of hv hnc hD hF)
-  obtain ⟨l, hl, T, hT, hTr, Lb, hL, hLr, hTL⟩ :=
-    attSourcedByLock_iff.mp hA j' w t o hs ho hw a hm hH
-  obtain rfl : T = X := hcoh.1 hT hXh (hTr.trans hXr.symm)
-  obtain ⟨d, jd, hjd, hd, hds, hdA, hdH⟩ := countedBallot_joint hv hF (highLock_iff.mp hl).1
-  obtain ⟨R, hR, hRr, T', hT', hT'r, hRT'⟩ := ballotAbove_iff.mp hdA
-  obtain rfl : R = Lb := hcoh.1 (honestBlocks_subset_held hR) hL (hRr.trans hLr.symm)
-  have hRT'h := hRT'.mono honestBlocks_subset_held
-  have hET' : Goldilocks.Anc (HeldBlocks r) T T' := hTL.trans hRT'h
-  by_cases hdsl : b.slot + 1 ≤ d.slot
-  · have hext := hBal d jd (by omega) hd hdH hdsl
-    obtain ⟨B₀, -, hextΦ⟩ := runExtends_iff.mp hext
-    by_cases hdb : d.target.root = b.root
-    · obtain rfl : T' = b := hinjH hT' hbH (hT'r.trans hdb)
-      exact Or.inl (store_anc_of_held_anc hcoh hET' hb)
-    obtain ⟨st', c, hc, hbind, hst', hcd⟩ :=
-      extends_child (Φ := ⟨HonestBlocks r, B₀, ∅⟩) hinjH hbH hextΦ hdb
-    have hstf : st' = .full := by
-      rcases hst' with h | h
-      · cases h
-      · exact h.symm
-    subst hstf
-    obtain ⟨T₃, hT₃, hT₃r, hcT₃⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, B₀, ∅⟩) hinjH hc hcd
-    obtain rfl : T₃ = T' := hinjH hT₃ hT' (hT₃r.trans hT'r.symm)
-    rcases anc_comparable_of_common hcoh.1 (hcT₃.mono honestBlocks_subset_held) hET' with
-      hcT | hTc
-    · have hcSt := store_anc_of_held_anc hcoh hcT hX
-      have hcm : c ∈ (Reads.atCut r y i).node.fg.tree := by
-        rcases Relation.ReflTransGen.cases_head hcSt with h | ⟨_, hp, _⟩
-        · exact h ▸ hX
-        · exact hp.1
-      exact Or.inr ⟨c, hcm, hbind, hcSt⟩
-    · rcases Relation.ReflTransGen.cases_tail hTc with rfl | ⟨P', hTP, hPc⟩
-      · exact Or.inr ⟨_, hX, hbind, .refl⟩
-      · obtain rfl : P' = b := hcoh.1 hPc.1 (honestBlocks_subset_held hbH)
-          (Option.some.inj (hPc.2.2.symm.trans hbind.1))
-        exact Or.inl (store_anc_of_held_anc hcoh hTP hb)
-  · rcases rootsComparable_iff.mp (hlines l (j' + 1) (by omega) hl) R hL hLr b
-      (honestBlocks_subset_held hbH) rfl with hLb | hbL
-    · exact Or.inl (store_anc_of_held_anc hcoh (hTL.trans hLb) hb)
-    · obtain ⟨T₄, hT₄, hT₄r, hT₄s⟩ := emitted_target_slot_le hv hd
-      obtain ⟨-, hBd4, -, -⟩ :=
-        AC.nodeChain_iff.mp (Family.nodeChain_atCut r (r.2.key d.signer) (jd + 1))
-      obtain rfl : T₄ = T' := hcoh.1 (FGProjection.RunCuts.mem_heldBlocks.mpr ⟨_, _, hT₄⟩)
-        (honestBlocks_subset_held hT') (hT₄r.trans hT'r.symm)
-      have hbT := store_anc_of_held_anc hcoh (hbL.trans hRT'h) hT₄
-      rcases AC.slot_lt_of_store_anc hBd4 hbT with heq | hlt
-      · subst heq
-        exact Or.inl (store_anc_of_held_anc hcoh (hTL.trans hRT'h) hb)
-      · omega
 
 /-- Store ancestry from the finalized tip is ancestry in the store's frame. -/
 private theorem anc_toFrame' {y : V} {K : Nat} {X : Beacon (Fintype.card V)}
