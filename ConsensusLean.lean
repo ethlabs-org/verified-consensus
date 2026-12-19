@@ -69,9 +69,13 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastAnchorNode
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastLocksLine
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastPayload
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastReady
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastReadyFull
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastStep
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastStepFull
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastStore
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastViableRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.ChainReads
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.FinalizedTwo
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.FrameHeaders
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.GapLocks
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.HonestBallots
@@ -80,6 +84,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomainFull
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LockLine
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.NextCast
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.NextCastViable
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.NextComparable
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.NextReset
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.NextSlot
@@ -87,6 +92,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.OldLift
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.OldLocks
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Output
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.ReadFrame
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.ReadFrameFull
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.ReaderLocks
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.ReaderNode
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.ReaderOld
@@ -94,11 +100,15 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.ReaderWindow
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.ReaderWindowNode
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Recovered
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RegularAboveFull
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RegularBeacon
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RegularFullRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RegularVotes
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RunFrame
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.SlowLocks
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.TallyFrames
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.UnlockFull
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.ViableFullBranch
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Votes
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Walk
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.WalkFull
@@ -344,6 +354,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.LockComparab
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.NextSlotLine
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticBase
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticFull
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticFullRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticPremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticRead
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticReads
@@ -555,6 +566,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relay
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Service
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch.Main
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch.OptimisticFull
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch.RegularFull
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch.SleepyBeacon
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Compose.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.ConfirmedFullAncestorsAvailable.Main
