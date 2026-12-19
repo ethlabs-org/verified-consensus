@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch.SleepyBeacon
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch.OptimisticFull
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch.RegularFull
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.PaymentNonInterference.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Regime
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SleepyProvenance
@@ -88,6 +89,11 @@ theorem honestProposalIncludedConfirmed : HonestProposalIncludedConfirmed (V := 
     exact Batch.optimisticFull r hv hnc i b hP hready hPR
   · intro hPR hB hD hprop v hv'
     exact Batch.regularFull r hv hnc i b hP hready hPR hB hD hprop v hv'
+
+/-- **G4(c)** (`OracleBoundedPtcImmunity`): G4(a) (`Correct.correct_of_valid`), G4(b)
+(`honestProposalIncludedConfirmed`) and payment non-interference (`payment_non_interference`). -/
+theorem oracleBoundedPtcImmunity : OracleBoundedPtcImmunity (V := V) ep :=
+  ⟨Correct.correct_of_valid, honestProposalIncludedConfirmed, payment_non_interference ep⟩
 
 end Consensus.EpbsGoldilocks
 

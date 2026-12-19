@@ -86,6 +86,7 @@ Mapping from the ePBS Goldilocks claims to the Lean names: `docs/epbs-goldilocks
 |---|---|---|---|
 | G4(a) correctness, with the network service premise proved from the run model (`Consensus.EpbsGoldilocks.regimeService_of_valid`: the healthy, sleepy, outage and admission fields), plus any-timeout safety rows | `Consensus.EpbsGoldilocks.EpbsGoldilocksCorrect`, `Consensus.EpbsGoldilocks.EpbsGoldilocksCorrectAll` | `Consensus.EpbsGoldilocks.Correct.correct_of_valid`, `Consensus.EpbsGoldilocks.epbsGoldilocksCorrectAll` | proved (standard axioms); certified in `Solution` (`Challenge.lean`, `comparator.json`) |
 | G4(b) the four reads of an honest proposal: the regular and optimistic beacon reads, the optimistic FULL read and the regular FULL read | `Consensus.EpbsGoldilocks.HonestProposalIncludedConfirmed` | `Consensus.EpbsGoldilocks.honestProposalIncludedConfirmed` | proved (standard axioms) |
+| G4(c) G4(a), G4(b) and payment non-interference, with no PTC participation floor | `Consensus.EpbsGoldilocks.OracleBoundedPtcImmunity` | `Consensus.EpbsGoldilocks.oracleBoundedPtcImmunity` | proved (standard axioms) |
 
 ## Shape examples
 

@@ -234,6 +234,9 @@ info: 'Consensus.Goldilocks.Healing.Growing.cacheAcceptance' depends on axioms: 
 /-- info: 'Consensus.EpbsGoldilocks.honestProposalIncludedConfirmed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.EpbsGoldilocks.honestProposalIncludedConfirmed
 
+/-- info: 'Consensus.EpbsGoldilocks.oracleBoundedPtcImmunity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Consensus.EpbsGoldilocks.oracleBoundedPtcImmunity
+
 -- ePBS Goldilocks G4(c), payment erasure: a protected statement, proved directly.
 /-- info: 'Consensus.EpbsGoldilocks.payment_non_interference' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.EpbsGoldilocks.payment_non_interference

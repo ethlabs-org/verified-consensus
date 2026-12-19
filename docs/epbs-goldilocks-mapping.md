@@ -26,7 +26,9 @@ regular beacon read (`Consensus.EpbsGoldilocks.Correct.healthyBeacon` on the Hea
 `Consensus.EpbsGoldilocks.Batch.sleepyBeacon` on the Sleepy branch), the optimistic beacon read
 (`Consensus.EpbsGoldilocks.Correct.optimisticBeacon`), the optimistic FULL read
 (`Consensus.EpbsGoldilocks.Batch.optimisticFull`) and the regular FULL read
-(`Consensus.EpbsGoldilocks.Batch.regularFull`).
+(`Consensus.EpbsGoldilocks.Batch.regularFull`). G4(c) is proved as
+`Consensus.EpbsGoldilocks.oracleBoundedPtcImmunity`, the conjunction of G4(a), G4(b) and
+`Consensus.EpbsGoldilocks.payment_non_interference`.
 
 The optimistic readers in G1 and G4(b) have Goldilocks `OptimisticInclusion`'s scope:
 ready at the cutoff and awake and AC-joined throughout the closed window ending there.
