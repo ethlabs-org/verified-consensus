@@ -6637,6 +6637,27 @@ allow = ["Core",
          "ProtocolBlocks.Lemmas.Quorum"]
 about = "Quorum-family accountability evidence above the quorum-independent chain core"
 
+# Static independence (check-boundaries.py FAIL[independence]): the whole import closure of each entry's roots,
+# whatever the layer matrix and the exceptions allow, holds no module under an `exclude` prefix. The static
+# certified roots never read the dynamic extension, and the static Goldilocks surface never reads ePBS (which has
+# its own Challenge root).
+[[independence]]
+name = "static Goldilocks surface"
+surfaces = ["goldilocks"]
+exclude = ["ConsensusLean.Dynamic", "ConsensusLean.Instances.Goldilocks.Dynasty",
+           "ConsensusLean.Instances.EpbsGoldilocks"]
+
+[[independence]]
+name = "trusted layers"
+trusted = true
+exclude = ["ConsensusLean.Dynamic", "ConsensusLean.Instances.Goldilocks.Dynasty",
+           "ConsensusLean.Instances.EpbsGoldilocks"]
+
+[[independence]]
+name = "Solution"
+modules = ["Solution"]
+exclude = ["ConsensusLean.Dynamic", "ConsensusLean.Instances.Goldilocks.Dynasty"]
+
 [checks]
 proofs_component_prefixes = ["ConsensusLean.Proofs",
                               "ConsensusLean.Instances.Goldilocks.Proofs",

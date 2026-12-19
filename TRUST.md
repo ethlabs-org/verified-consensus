@@ -110,6 +110,7 @@ change; the comparator cannot replace that reading.
 | Invalid proofs | leanchecker (5), `lake check` (10), comparator (11) | Kernel replay of every leaf module; the default targets exported and replayed with what they use of the dependencies; `Solution` against `Challenge` replayed by Lean's kernel and, with `--paranoid`, by every external kernel bundled with Lean. |
 | Wrong statements proved | review pins (6), comparator config (9), comparator (11) | The review statements are alpha-equal to their source theorems with exact axiom lists; `Solution` proves exactly the statements of `Challenge`, built from Spec alone, with identical reachable constants in both exports. |
 | Layering | `check-boundaries.py` (2) | The import matrix of `scripts/boundaries.toml`; the trusted closure contains only trusted modules. |
+| Static independence | `check-boundaries.py` (2) | Whatever the matrix and its exceptions allow, the whole import closure of the static Goldilocks surface and of the trusted layers holds no `Dynamic`, `Instances/Goldilocks/Dynasty` or `Instances/EpbsGoldilocks` module, and that of `Solution` no `Dynamic` or `Dynasty` module (`[[independence]]` in `scripts/boundaries.toml`). |
 | Cited names | docs (12) | Every `Consensus.…` name in `docs/roadmap.md` and `docs/goldilocks-mapping.md` exists; the trusted-file list of `docs/definition.md` is complete. |
 | Unrecorded trusted change | `review-boundary.sh` | Every non-merge commit touching a trusted path carries its `Trusted-surface:` line. |
 
