@@ -800,12 +800,41 @@ expect = "FAIL[config] Fx/Lemmas/L.lean (module Fx.Lemmas.L, layer Lemmas) is no
 edit."boundaries.toml" = [['name = "Lemmas"', '''name = "Lemmas"
 protected = true''']]
 
-# The protected surface (check.sh step 4's instance snapshot): a default lib's module covered by trusted_paths
+# The protected surface (check.sh step 4's instance snapshots): a default lib's module covered by trusted_paths
 # outside the trusted layers. Selected: a `protected` instance layer's module (Fx.Inst.A) and a covered module of an
 # unprotected untrusted layer (Fx.Lemmas.L). Not selected: the trusted layers'
 # modules (the Spec snapshot holds them), an uncovered Lemmas module, and a covered module of the test lib.
+# Each selected module's layer names its snapshot (`surface`, the inventory's 7th column).
 [ProtectedSurface]
 protected = ["Fx.Inst.A", "Fx.Lemmas.L"]
+surfaces = {"Fx.Inst.A" = "a", "Fx.Lemmas.L" = "b"}
+files."Fx/Inst/A.lean" = '''module
+
+public import Fx.Init
+
+def a : Nat := 0
+'''
+edit."Fx.lean" = [['public import Fx.Init', '''public import Fx.Init
+public import Fx.Inst.A''']]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Lemmas"''', '''[[layer]]
+name = "Inst"
+prefixes = ["Fx.Inst"]
+allow = ["Init", "ToMathlib", "Spec"]
+protected = true
+surface = "a"
+
+[[layer]]
+name = "Lemmas"
+surface = "b"'''], ['trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]',
+  '''protected_surfaces = ["a", "b"]
+trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements", "Fx/Inst", "Fx/Lemmas/L.lean", "FxTest/T.lean"]'''],
+  ['allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P", "Proofs.Q", "Main", "Sol"]',
+   'allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P", "Proofs.Q", "Main", "Sol", "Inst"]']]
+
+# The same without the protected layer's surface: its modules would be in no snapshot.
+[ProtectedNoSurface]
+expect = "FAIL[config] protected layer Inst has no surface"
 files."Fx/Inst/A.lean" = '''module
 
 public import Fx.Init
@@ -822,10 +851,84 @@ allow = ["Init", "ToMathlib", "Spec"]
 protected = true
 
 [[layer]]
-name = "Lemmas"'''], ['trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]',
-  'trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements", "Fx/Inst", "Fx/Lemmas/L.lean", "FxTest/T.lean"]'],
+name = "Lemmas"
+surface = "b"'''], ['trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]',
+  '''protected_surfaces = ["a", "b"]
+trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements", "Fx/Inst", "Fx/Lemmas/L.lean", "FxTest/T.lean"]'''],
   ['allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P", "Proofs.Q", "Main", "Sol"]',
    'allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P", "Proofs.Q", "Main", "Sol", "Inst"]']]
+
+# A surface outside [checks].protected_surfaces (a typo would name a snapshot that nothing compares).
+[ProtectedUnknownSurface]
+expect = "FAIL[config] layer Inst: surface 'c' is not in protected_surfaces"
+files."Fx/Inst/A.lean" = '''module
+
+public import Fx.Init
+
+def a : Nat := 0
+'''
+edit."Fx.lean" = [['public import Fx.Init', '''public import Fx.Init
+public import Fx.Inst.A''']]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Lemmas"''', '''[[layer]]
+name = "Inst"
+prefixes = ["Fx.Inst"]
+allow = ["Init", "ToMathlib", "Spec"]
+protected = true
+surface = "c"
+
+[[layer]]
+name = "Lemmas"
+surface = "b"'''], ['trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]',
+  '''protected_surfaces = ["a", "b"]
+trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements", "Fx/Inst", "Fx/Lemmas/L.lean", "FxTest/T.lean"]'''],
+  ['allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P", "Proofs.Q", "Main", "Sol"]',
+   'allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P", "Proofs.Q", "Main", "Sol", "Inst"]']]
+
+# A covered module of an unprotected layer without a surface: also in no snapshot.
+[ProtectedSurfaceModuleNoSurface]
+expect = "FAIL[config] Fx.Lemmas.L: in the protected surface, but its layer Lemmas has no surface"
+files."Fx/Inst/A.lean" = '''module
+
+public import Fx.Init
+
+def a : Nat := 0
+'''
+edit."Fx.lean" = [['public import Fx.Init', '''public import Fx.Init
+public import Fx.Inst.A''']]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Lemmas"''', '''[[layer]]
+name = "Inst"
+prefixes = ["Fx.Inst"]
+allow = ["Init", "ToMathlib", "Spec"]
+protected = true
+surface = "a"
+
+[[layer]]
+name = "Lemmas"'''], ['trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]',
+  '''protected_surfaces = ["a", "b"]
+trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements", "Fx/Inst", "Fx/Lemmas/L.lean", "FxTest/T.lean"]'''],
+  ['allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P", "Proofs.Q", "Main", "Sol"]',
+   'allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P", "Proofs.Q", "Main", "Sol", "Inst"]']]
+
+# A listed surface that no module selects (an empty snapshot).
+[ProtectedSurfaceUnused]
+expect = "FAIL[config] protected surface b has no module"
+edit."boundaries.toml" = [['trusted_paths = ["Fx/Init.lean"', '''protected_surfaces = ["b"]
+trusted_paths = ["Fx/Init.lean"''']]
+
+# A surface on a trusted layer (the Spec snapshot holds its modules).
+[TrustedLayerSurface]
+expect = "FAIL[config] trusted layer Spec has a surface"
+edit."boundaries.toml" = [['name = "Spec"', '''name = "Spec"
+surface = "b"'''], ['trusted_paths = ["Fx/Init.lean"', '''protected_surfaces = ["b"]
+trusted_paths = ["Fx/Init.lean"''']]
+
+# protected_surfaces: distinct lowercase names (each names a file scripts/instance-spec-snapshot/<surface>.txt).
+[ProtectedSurfacesNotNames]
+expect = "FAIL[config] protected_surfaces ['b', 'b']"
+edit."boundaries.toml" = [['trusted_paths = ["Fx/Init.lean"', '''protected_surfaces = ["b", "b"]
+trusted_paths = ["Fx/Init.lean"''']]
 
 # A `protected` layer allows only trusted and protected layers, so the protected surface never reaches an untrusted
 # layer such as the Goldilocks Milestones (docs/decisions.md §"Trusted surface and Challenge scope"); ProtectedSurface is the control.
@@ -1493,6 +1596,7 @@ name = "InstG.Spec"
 prefixes = ["Fx.InstG.Spec"]
 allow = ["Init", "ToMathlib", "Spec"]
 protected = true
+surface = "g"
 expose = true
 [[layer]]
 name = "InstG.Lemmas"
@@ -1504,10 +1608,12 @@ name = "InstE.Spec"
 prefixes = ["Fx.InstE.Spec"]
 allow = ["Init", "ToMathlib", "Spec", "InstG.Spec"]
 protected = true
+surface = "e"
 expose = true
 [[layer]]
 name = "Main"'''], ['trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]',
-  'trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements", "Fx/InstG/Spec", "Fx/InstE/Spec"]'],
+  '''protected_surfaces = ["g", "e"]
+trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements", "Fx/InstG/Spec", "Fx/InstE/Spec"]'''],
   ['"Main", "Sol"]', '"Main", "Sol", "InstG.Spec", "InstG.Lemmas", "InstE.Spec"]']]
 
 # Shared protocol lemmas can support instance proofs without entering protected specs.

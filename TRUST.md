@@ -93,7 +93,8 @@ a diff is read per surface.
 `Trusted-surface: <what changes and why>`; `scripts/review-boundary.sh` (self-tested on throwaway repositories)
 fails a change without it, reading the lists at HEAD and at the base as literal paths, united. So
 `git log --grep='^Trusted-surface:'` lists every change. In CI the review boundary also writes each such
-commit's trusted paths and its Trusted-surface line to the summary of the `check` run, so the check run of every
+commit's trusted paths, the protected surfaces whose snapshots it changes, and its Trusted-surface line to the
+summary of the `check` run, so the check run of every
 push and pull request records them. The record covers the listed files' text, not everything
 they import, and it records changes; it does not approve them. Reading the snapshot diff is part of making a Spec
 change; the comparator cannot replace that reading.
@@ -103,7 +104,7 @@ change; the comparator cannot replace that reading.
 | Risk | Check (step of `scripts/check.sh`) | What it guarantees |
 |---|---|---|
 | Spec drift | Spec snapshot diff (4) | Every Spec-owned constant (readable text and structural hashes) equals `scripts/spec-snapshot.txt`; a change fails until the snapshot is regenerated and its diff committed. |
-| Protected-surface drift | protected snapshot diff (4) | The same for every protected module, against `scripts/instance-spec-snapshot.txt` (`check-boundaries.py --inventory-out` lists the modules). |
+| Protected-surface drift | protected snapshot diff (4) | The same for every protected module, against its surface's file `scripts/instance-spec-snapshot/<surface>.txt` (`goldilocks`, `epbs`, `dynamic`; `check-boundaries.py --inventory-out` lists the modules and their surfaces). |
 | Dependency drift | pins (0) | Exact toolchain, manifest and revisions, clean checkouts, Lake's resolution. The v4.35.0 upgrade was also audited constant by constant (`docs/checks.md`). |
 | Unfinished proofs, extra axioms | check-decls (3), axiom audit (3b), grep (7) | `sorry` only in the `sorry = true` layers (`Lemmas`, `Proofs.<M>`), never an axiom; every declaration in the closure of `Solution`, of each `proved_milestone_modules` entry and of every test uses only the three standard axioms; no proof `example`s. |
 | Invalid proofs | leanchecker (5), `lake check` (10), comparator (11) | Kernel replay of every leaf module; the default targets exported and replayed with what they use of the dependencies; `Solution` against `Challenge` replayed by Lean's kernel and, with `--paranoid`, by every external kernel bundled with Lean. |

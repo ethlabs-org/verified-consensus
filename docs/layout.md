@@ -95,7 +95,7 @@ In `scripts/`:
 - `check.sh`: the single driver, fixture self-tests and pass/fail/skip summary.
 - `check-boundaries.py`, `boundaries.toml`: the layer matrix, its exceptions and the library inventory.
 - `check-pins.py`, `pins.toml`: toolchain, dependency revisions, clean checkouts and resolution checks.
-- `SpecSurface.lean`, `spec-extensions.txt`, `spec-theorems.txt`, `spec-snapshot.txt`, `instance-spec-snapshot.txt`: persisted-extension policy, theorem hygiene and the reviewed Spec and protected-surface snapshots.
+- `SpecSurface.lean`, `spec-extensions.txt`, `spec-theorems.txt`, `spec-snapshot.txt`, `instance-spec-snapshot/<surface>.txt`: persisted-extension policy, theorem hygiene and the reviewed Spec and protected-surface snapshots (one file per protected surface).
 - `CheckDecls.lean`, `check_decls_baseline.txt`: EthLib declaration checker (three local patches, see TRUST.md) and reviewed exceptions.
 - `AxiomAudit.lean`, `AxiomAuditMain.lean`, `LICENSE.axiom-audit`: leanprover-community/axiom-audit v0.1.2 (verbatim; step 3b).
 - `test_check_decls.sh`, `CheckDeclsTest.lean`, `CheckDeclsTest/`, `CheckDeclsForeign.lean`: verbatim EthLib fixture suite.
@@ -174,7 +174,7 @@ follow the numbered groups in the last column in order:
    change; semantic laws describe the stock recipes and must be revisited when those recipes change.
 3. **Consumers:** update affected rule-specific proofs and concrete-run tests. Check whether any
    milestone statements name the old rule directly; restatements need separate review.
-4. **Review records:** regenerate `scripts/instance-spec-snapshot.txt` for protected changes;
+4. **Review records:** regenerate `scripts/instance-spec-snapshot/goldilocks.txt` for protected changes;
    update `docs/goldilocks-mapping.md` and `ConsensusLeanTest/Index.lean` for affected citations,
    and regenerate library roots if modules were added or moved.
 

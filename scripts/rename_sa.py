@@ -40,8 +40,8 @@ Instances.Goldilocks.Spec.GoldilocksAC, likewise under Milestones), now with exp
 so the "any AC" layers still cannot import the Goldilocks AC. A new file under Spec/AC must be added to
 one of the two prefix lists (check-boundaries.py fails on an unlisted module).
 
-Snapshots (scripts/*snapshot.txt) are not rewritten: regenerate them with scripts/check.sh
---update-snapshot after the rename; their hashes cover names.
+Snapshots (scripts/spec-snapshot.txt, scripts/instance-spec-snapshot/*.txt) are not rewritten: regenerate them
+with scripts/check.sh --update-snapshot after the rename; their hashes cover names.
 
 Const-diff (the rename changes names only), each dump in its own built tree:
   base:    lake exe const-dump base.tsv ConsensusLean Solution ConsensusLeanTest
@@ -223,13 +223,14 @@ def sort_imports(t):
         lines[i] = l
     return "\n".join(lines)
 TEXT_SUFFIXES = {".lean", ".md", ".tex", ".toml", ".json", ".py", ".sh", ".txt", ".tsv", ".yaml", ".yml", ""}
-SKIP = {"scripts/spec-snapshot.txt", "scripts/instance-spec-snapshot.txt"}
+SKIP = {"scripts/spec-snapshot.txt"}
+SKIP_DIRS = ("scripts/instance-spec-snapshot/",)  # the protected-surface snapshots, one per surface
 # the rename's own tooling: its rules and fixtures name the old names on purpose
 OWN = ("scripts/rename_sa.py",)
 
 
 def skipped(f):
-    return f in SKIP or f.startswith(OWN)
+    return f in SKIP or f.startswith(OWN + SKIP_DIRS)
 
 # known non-leftover SA tokens, allowed by `check`
 ALLOWED = [r"FG-SA", r"plain-SA", r"\bfgsa", r"\bSAME\b", r"\bhSA\b", r"ml-dsa", r"Runs\.SAHealing"]
@@ -543,9 +544,9 @@ def selftest():
         git("init", "-q", "-b", "main")
         spec = "ConsensusLean/Instances/Goldilocks/Spec"
         (g / spec / "SA").mkdir(parents=True)
-        (g / "scripts").mkdir()
+        (g / "scripts/instance-spec-snapshot").mkdir(parents=True)
         (g / spec / "SA/F.lean").write_text("namespace Consensus.Goldilocks.SA\ndef goldfishScore := 1\n")
-        (g / "scripts/instance-spec-snapshot.txt").write_text("old\n")
+        (g / "scripts/instance-spec-snapshot/goldilocks.txt").write_text("old\n")
         git("add", "-A"); git("commit", "-qm", "base")
         git("checkout", "-qb", "feat")
         (g / spec / "SA/G.lean").write_text("open SA\ntheorem t : SA.goldfishScore = 1 := rfl\n")
@@ -558,7 +559,7 @@ def selftest():
         git("add", "-A"); git("commit", "-qm", "tooling")
         with contextlib.redirect_stdout(io.StringIO()):
             apply(str(g))
-        (g / "scripts/instance-spec-snapshot.txt").write_text("new\n")
+        (g / "scripts/instance-spec-snapshot/goldilocks.txt").write_text("new\n")
         git("add", "-A"); git("commit", "-qm", "rename")
         with contextlib.redirect_stdout(io.StringIO()):
             out = rebase_branch(str(g), "feat", "main")
@@ -566,17 +567,17 @@ def selftest():
         show = lambda p: git("show", f"{out}:{p}")
         verdict({"scripts/tool.txt", f"{spec}/AC/F.lean", f"{spec}/AC/G.lean"} <= files
                 and not any("/SA/" in f for f in files)
-                and show("scripts/instance-spec-snapshot.txt") == "new"
+                and show("scripts/instance-spec-snapshot/goldilocks.txt") == "new"
                 and "def ACParams := Nat" in show(f"{spec}/AC/F.lean")
                 and "AC.headScore" in show(f"{spec}/AC/G.lean")
                 and git("log", "--format=%s", f"main..{out}").split("\n") == ["feat: F", "feat: G"],
                 "rebase-branch keeps the tip-only file and snapshot and replays both commits renamed")
         git("checkout", "-q", "feat")
-        (g / "scripts/instance-spec-snapshot.txt").write_text("edited on the branch\n")
+        (g / "scripts/instance-spec-snapshot/goldilocks.txt").write_text("edited on the branch\n")
         git("commit", "-qam", "feat: snapshot")
         r = subprocess.run([sys.executable, "-I", __file__, "rebase-branch", str(g), "feat", "main"],
                            capture_output=True, text=True)
-        verdict(r.returncode != 0 and "instance-spec-snapshot.txt" in r.stdout + r.stderr,
+        verdict(r.returncode != 0 and "instance-spec-snapshot/goldilocks.txt" in r.stdout + r.stderr,
                 "rebase-branch stops on a branch commit that edits a snapshot, naming it")
         if ceiling is None:
             del os.environ["GIT_CEILING_DIRECTORIES"]

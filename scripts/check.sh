@@ -19,9 +19,9 @@
 #                       axioms (gate); unfinished declarations of the default library (report)
 #   3c sorry inventory  MeetsObligations proof closure and ledger (REPORT ONLY; JSON in WORK)
 #   4  Spec surface     persisted extensions, snapshot, theorems, noconst,      (SpecSurface.lean)
-#                       reach (report); the protected-surface snapshot (the instance Spec, Statements and
+#                       reach (report); the protected-surface snapshots (the instance Spec, Statements and
 #                       AsChainShape and every other default-library module under trusted_paths outside
-#                       the trusted layers: scripts/instance-spec-snapshot.txt)
+#                       the trusted layers: scripts/instance-spec-snapshot/<surface>.txt, one per surface)
 #   5  kernel replay    every leaf module of every checked library              (leanchecker)
 #   6  review pins      ReviewAxioms compiled into the tests root               (#guard_msgs)
 #   7  backstop         grep for sorry/admit outside the sorry layers (count inside them reported), proof `example`s,
@@ -68,7 +68,7 @@
 #   --canary             in --fast mode, also run step 14 (CI passes it when the build configuration changed)
 #   --selftests          also run the self-tests (fixtures) in --fast mode; with --changed, runs --fast
 #   --no-build           do not compile; `lake build --no-build` still fails on anything stale
-#   --update-snapshot    rewrite scripts/spec-snapshot.txt and scripts/instance-spec-snapshot.txt (the run then
+#   --update-snapshot    rewrite scripts/spec-snapshot.txt and scripts/instance-spec-snapshot/*.txt (the run then
 #                        FAILS: review + commit them)
 #   --update-extensions  rewrite scripts/spec-extensions.txt likewise
 # Every skipped step prints `SKIP  <step> (<reason>)`; only --full ends with `check.sh: ALL CHECKS PASSED`.
@@ -226,6 +226,7 @@ mapfile -t CANARY_PROOF < <(cfg canary_proof_edit)
 mapfile -t CANARY_STMT < <(cfg canary_statement_edit)
 SPEC_MODULES=()  # every module of the inventory in a trusted layer (the Spec surface); filled after step 2
 PROTECTED_MODULES=()  # the inventory's protected surface (check-boundaries.py, 6th column); filled after step 2
+mapfile -t PROTECTED_SURFACES < <(cfg protected_surfaces)  # step 4: one snapshot per surface (inventory, 7th column)
 mapfile -t EXTRA_TARGETS < <(cfg extra_build_targets)
 mapfile -t FIXTURE_LIBS < <(cfg fixture_libs)
 mapfile -t NOCONST_EXEMPT < <(cfg noconst_exempt)
@@ -365,8 +366,8 @@ PY
   return 0
 }
 
-# Inventory queries (written by step 2: lib, module, leaf|parent, layer, trusted|-): modules of a library;
-# modules of the trusted layers (the Spec surface); leaf or parent modules of all libraries.
+# Inventory queries (written by step 2: lib, module, leaf|parent, layer, trusted|-, protected|-, surface|-): modules
+# of a library; modules of the trusted layers (the Spec surface); leaf or parent modules of all libraries.
 inv_modules() { awk -F'\t' -v l="$1" '$1 == l { print $2 }' "$INV"; }
 inv_trusted() { awk -F'\t' '$5 == "trusted" { print $2 }' "$INV"; }
 inv_protected() { awk -F'\t' '$6 == "protected" { print $2 }' "$INV"; }
@@ -845,25 +846,41 @@ step_noconst() {
     echo "  NOTE  exempt from noconst, hence not replayed by leanchecker here (step 10 lake check replays them): ${NOCONST_EXEMPT[*]}"
   "${SURFACE[@]}" noconst --modules "${parents[@]}"
 }
-# The protected-surface snapshot (part of step 4): the instance semantics and statements and every other
+# The protected-surface snapshots (part of step 4): the instance semantics and statements and every other
 # default-library module that trusted_paths covers outside the trusted layers (the inventory's 6th column, from
-# boundaries.toml alone). Same generator and verdict as the Spec snapshot; no extensions or theorems policy here.
+# boundaries.toml alone), one file scripts/instance-spec-snapshot/<surface>.txt per name of [checks]
+# protected_surfaces, holding the modules whose layer has that `surface` (the inventory's 7th column). Same
+# generator and verdict as the Spec snapshot; no extensions or theorems policy here.
 step_protected() {
-  local rc=0
-  echo "  snapshot over ${#PROTECTED_MODULES[@]} protected-surface modules"
+  local rc=0 s f mods=() n=0
+  echo "  snapshots over ${#PROTECTED_MODULES[@]} protected-surface modules: ${PROTECTED_SURFACES[*]}"
   ((${#PROTECTED_MODULES[@]})) || { echo "  FAIL[config] the protected surface is empty"; return 1; }
-  if SNAPSHOT_TITLE="$PROTECTED_TITLE" make_snapshot "$WORK/instance-spec-snapshot.txt" "${PROTECTED_MODULES[@]}"; then
-    if ((update_snapshot)); then
-      cp "$WORK/instance-spec-snapshot.txt" scripts/instance-spec-snapshot.txt
-      echo "  FAIL  snapshot updated: review and commit scripts/instance-spec-snapshot.txt as a protected change"
-      rc=1
+  for f in scripts/instance-spec-snapshot/*.txt; do  # a committed snapshot of no configured surface: stale
+    [[ -e "$f" ]] || continue
+    printf '%s\n' "${PROTECTED_SURFACES[@]}" | grep -qxF "$(basename "$f" .txt)" ||
+      { echo "  FAIL[config] $f: no such protected surface (remove the file)"; rc=1; }
+  done
+  mkdir -p "$WORK/instance-spec-snapshot"
+  for s in "${PROTECTED_SURFACES[@]}"; do
+    f="instance-spec-snapshot/$s.txt"
+    mapfile -t mods < <(awk -F'\t' -v s="$s" '$6 == "protected" && $7 == s { print $2 }' "$INV")
+    echo "  $f: ${#mods[@]} modules"
+    n=$((n + ${#mods[@]}))
+    ((${#mods[@]})) || { echo "  FAIL[config] the protected surface $s is empty"; rc=1; continue; }
+    if SNAPSHOT_TITLE="$PROTECTED_TITLE" make_snapshot "$WORK/$f" "${mods[@]}"; then
+      if ((update_snapshot)); then
+        cp "$WORK/$f" "scripts/$f"
+        echo "  FAIL  snapshot updated: review and commit scripts/$f as a protected change"
+        rc=1
+      else
+        snapshot_verdict "scripts/$f" "$WORK/$f" "the protected surface $s" || rc=1
+      fi
     else
-      snapshot_verdict scripts/instance-spec-snapshot.txt "$WORK/instance-spec-snapshot.txt" \
-        "the protected surface" || rc=1
+      echo "  snapshot generation failed ($s)"; rc=1
     fi
-  else
-    echo "  snapshot generation failed"; rc=1
-  fi
+  done
+  ((n == ${#PROTECTED_MODULES[@]})) ||  # every module in exactly one snapshot (check-boundaries.py: one surface each)
+    { echo "  FAIL[config] the surface snapshots hold $n of the ${#PROTECTED_MODULES[@]} protected-surface modules"; rc=1; }
   return "$rc"
 }
 # snap_compare <A> <B>: snapshots of two fixture modules (separate processes), `## ` lines dropped.
@@ -1713,7 +1730,7 @@ else
   run_if "${#DECL_LIBS[@]}" "no library affected" "4 noconst (every module with descendants)" step_noconst
 fi
 run_if "$do_protected" "no module of the protected surface in the downstream cone of the change, and no .lean file under trusted_paths deleted or outside the checked libraries" \
-  "4 protected-surface snapshot (scripts/instance-spec-snapshot.txt)" step_protected
+  "4 protected-surface snapshots (scripts/instance-spec-snapshot/<surface>.txt)" step_protected
 run_selftest "4 Spec surface self-test (CheckFixtures)" selftest_surface
 if ((defer_replay)); then
   echo "DEFER 5 kernel replay (owned by replay shards)"

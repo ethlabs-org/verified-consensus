@@ -51,9 +51,13 @@ check-decls exemptions: a module with a `Proofs` component must be under
 `[checks].trusted_paths` (CI's review-boundary list) holds plain relative paths only and covers the file
   of every module of a trusted layer and of every `protected` layer (an untrusted layer whose files the tag
   still covers: the instance semantics and statements).
-Protected surface (the inventory's 6th column; check.sh step 4's instance snapshot): every module of a default
+Protected surface (the inventory's 6th column; check.sh step 4's instance snapshots): every module of a default
   lib whose file `trusted_paths` covers and whose layer is not trusted. Every module of a `protected` layer must
   be in it, and none of a trusted layer.
+Surfaces (the inventory's 7th column; one snapshot file scripts/instance-spec-snapshot/<surface>.txt each): a
+  layer's `surface` is one name of `[checks].protected_surfaces`. Every `protected` layer has one, a trusted
+  layer none, every module of the protected surface lies in a layer with one, and every listed surface has a
+  module of the protected surface.
 Failure tags: FAIL[config] FAIL[layer] FAIL[milestone] FAIL[import] FAIL[entry] FAIL[umbrella]
   FAIL[import-all] FAIL[root] FAIL[root-import] FAIL[aggregate] FAIL[init] FAIL[base] FAIL[fixture]
   FAIL[expose] FAIL[separate].
@@ -68,11 +72,11 @@ TOP_KEYS = REQUIRED_KEYS | {"exception", "tool_libs"}
 CHECKS_KEYS = {"proofs_component_prefixes", "noconst_exempt", "theorems_mode", "review_axioms_module", "review_root",
                "challenge_module", "solution_module", "statements_module", "milestone_statements_modules",
                "proved_milestone_modules",
-               "extra_build_targets", "trusted_paths",
+               "extra_build_targets", "trusted_paths", "protected_surfaces",
                "canary_module", "canary_proof_edit", "canary_statement_edit", "doc_name_files", "name_index_module"}
 LIB_KEYS = {"name", "default", "test_driver", "root_lists_all", "separate"}
-LAYER_KEYS = {"name", "prefixes", "allow", "trusted", "protected", "sorry", "expose", "may_import_roots", "may_import_all",
-              "about"}
+LAYER_KEYS = {"name", "prefixes", "allow", "trusted", "protected", "surface", "sorry", "expose", "may_import_roots",
+              "may_import_all", "about"}
 EXCEPTION_KEYS = {"from", "to", "reason"}
 
 def under(m, prefix):  # module-name prefix, component-wise: A covers A and A.x, not AB
@@ -352,6 +356,19 @@ def check(tree, cfg_path, lakefile, parse=deps_json, inventory_out=None, graph_o
     for n in sorted(protected):  # the protected surface's closure stays inside it (docs/decisions.md §"Trusted surface and Challenge scope")
         for x in sorted(allow[n] - trusted - protected):
             fails.append(f"FAIL[config] protected layer {n} allows the unprotected layer {x}")
+    surfaces = cfg.get("checks", {}).get("protected_surfaces", [])  # check.sh step 4: one snapshot file each
+    if not strings(surfaces) or len(set(surfaces)) != len(surfaces) or \
+            not all(re.fullmatch(r"[a-z][a-z0-9-]*", x) for x in surfaces):
+        fails.append(f"FAIL[config] protected_surfaces {surfaces!r}: not a list of distinct lowercase names")
+        surfaces = []
+    for n, l in sorted(layers.items()):
+        if "surface" not in l:
+            if n in protected:
+                fails.append(f"FAIL[config] protected layer {n} has no surface (one of protected_surfaces)")
+        elif l["surface"] not in surfaces:
+            fails.append(f"FAIL[config] layer {n}: surface {l['surface']!r} is not in protected_surfaces")
+        elif n in trusted:
+            fails.append(f"FAIL[config] trusted layer {n} has a surface (the Spec snapshot holds it)")
     for n, l in sorted(layers.items()):  # `sorry = true` (check.sh steps 3, 7): only Lemmas and Proofs
         if l.get("sorry") is True:
             if n in trusted:
@@ -464,7 +481,7 @@ def check(tree, cfg_path, lakefile, parse=deps_json, inventory_out=None, graph_o
         if not (isinstance(t, str) and re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*", t)
                 and ".." not in t.split("/")):
             fails.append(f"FAIL[config] trusted_paths entry {t!r}: not a plain relative path")
-    # The protected surface (check.sh step 4, scripts/instance-spec-snapshot.txt): every module of a default
+    # The protected surface (check.sh step 4, scripts/instance-spec-snapshot/*.txt): every module of a default
     # library whose file trusted_paths covers, outside the trusted layers (which the Spec snapshot holds).
     protected_surface = set()
     for n, mods in inv.items():
@@ -483,6 +500,12 @@ def check(tree, cfg_path, lakefile, parse=deps_json, inventory_out=None, graph_o
                              f"(a default library's module covered by trusted_paths)")
             if m in protected_surface and layer.get(m) in trusted:
                 fails.append(f"FAIL[config] {m}: in the protected surface and in the trusted layer {layer[m]}")
+            if m in protected_surface and "surface" not in layers.get(layer.get(m), {}):
+                fails.append(f"FAIL[config] {m}: in the protected surface, but its layer {layer.get(m)} has no surface")
+    surface_of = {m: layers.get(layer.get(m), {}).get("surface", "-") for m in protected_surface}
+    for x in surfaces:
+        if x not in surface_of.values():
+            fails.append(f"FAIL[config] protected surface {x} has no module (an empty snapshot)")
 
     # --- imports (lean --deps-json; the implicit prelude `Init` dropped)
     files = [str(p) for mods in inv.values() for _, p in mods]
@@ -615,7 +638,7 @@ def check(tree, cfg_path, lakefile, parse=deps_json, inventory_out=None, graph_o
     for m in owner:
         if layer.get(m) and m not in public and not any(under(m, p) for p in cfg.get("init_exempt", [])):
             fails.append(f"FAIL[init] {m} does not reach {init} through public imports")
-    if inventory_out:  # lib, module, leaf|parent, layer (`-`: a generated root), trusted|-, protected|-
+    if inventory_out:  # lib, module, leaf|parent, layer (`-`: a generated root), trusted|-, protected|-, surface|-
         with open(inventory_out, "w") as out:
             for n, mods in inv.items():
                 if n in separate:
@@ -624,13 +647,14 @@ def check(tree, cfg_path, lakefile, parse=deps_json, inventory_out=None, graph_o
                     kind = "parent" if any(under(o, m) and o != m for o, _ in mods) else "leaf"
                     t = "trusted" if layer.get(m) in trusted else "-"
                     pr = "protected" if m in protected_surface else "-"
-                    out.write(f"{n}\t{m}\t{kind}\t{layer.get(m) or '-'}\t{t}\t{pr}\n")
+                    out.write(f"{n}\t{m}\t{kind}\t{layer.get(m) or '-'}\t{t}\t{pr}\t{surface_of.get(m, '-')}\n")
     return sorted(set(fails), key=fails.index)
 
 def self_test(fixtures):
     """Every case of <fixtures>/cases.toml: a copy of <fixtures>/Good with the case's edits must fail with a
     finding that starts with `expect` (or pass, without `expect`); with `protected`, the inventory's protected
-    surface (6th column) must be exactly that list. One lean --deps-json call for all cases."""
+    surface (6th column) must be exactly that list; with `surfaces` (module = surface), its 7th column for those
+    modules. One lean --deps-json call for all cases."""
     fixtures = Path(fixtures)
     cases = tomllib.loads((fixtures / "cases.toml").read_text())
     ok = "Good" in cases and "expect" not in cases["Good"]
@@ -641,7 +665,7 @@ def self_test(fixtures):
         for case, c in cases.items():
             d = work / case
             shutil.copytree(fixtures / "Good", d)
-            for k in sorted(set(c) - {"expect", "files", "edit", "delete", "protected"}):
+            for k in sorted(set(c) - {"expect", "files", "edit", "delete", "protected", "surfaces"}):
                 print(f"FAIL self-test {case}: unknown key {k}"); ok = False
             for rel in c.get("delete", []):
                 (d / rel).unlink()
@@ -672,6 +696,12 @@ def self_test(fixtures):
                 print(f"{'ok  ' if good else 'FAIL'} self-test {case}: protected surface {got}, "
                       f"expected {sorted(c['protected'])}")
                 ok &= good
+            if "surfaces" in c:
+                rows = [r.split("\t") for r in inv.read_text().splitlines()] if inv.exists() else []
+                got = {r[1]: r[6] for r in rows if r[1] in c["surfaces"]}
+                good = got == c["surfaces"]
+                print(f"{'ok  ' if good else 'FAIL'} self-test {case}: surfaces {got}, expected {c['surfaces']}")
+                ok &= good
     finally:
         shutil.rmtree(work)
     assert under("A.B", "A") and under("A", "A") and not under("AB", "A") and not under("A", "A.B")
@@ -701,7 +731,7 @@ if __name__ == "__main__":
     ap.add_argument("--lakefile", default="lakefile.toml")
     ap.add_argument("--tree", default=".")
     ap.add_argument("--inventory-out",
-                    help="write the inventory (lib, module, leaf|parent, layer, trusted|-, protected|-)")
+                    help="write the inventory (lib, module, leaf|parent, layer, trusted|-, protected|-, surface|-)")
     ap.add_argument("--graph-out", help="write the import graph of the checked libraries (lib, module, import)")
     ap.add_argument("--self-test", metavar="FIXTURES_DIR", nargs="?", const="scripts/fixtures/boundaries")
     a = ap.parse_args()

@@ -12,7 +12,8 @@
 #     path must carry a trailer line `Trusted-surface: <what changes and why>` (fail if one does not), so that
 #     `git log --grep='^Trusted-surface:'` lists every such change.
 # With GITHUB_STEP_SUMMARY set (GitHub Actions), it also appends the per-commit record to the run's summary: for each
-# commit of <base>..HEAD that touches a trusted path, the paths it touches and its Trusted-surface line, then the
+# commit of <base>..HEAD that touches a trusted path, the paths it touches, the protected-surface snapshots it changes
+# (scripts/instance-spec-snapshot/<surface>.txt) and its Trusted-surface line, then the
 # verdict. So the `check` run of every push and pull request shows which trusted paths each commit changed.
 # Exit 0 = pass, 1 = fail.
 set -euo pipefail
@@ -36,13 +37,17 @@ label_text_of() {  # label_text_of <commit>: that line with its continuation lin
     on {sub(/^[[:space:]]+/, ""); t = t " " $0}
     END {print t}'
 }
-record() {  # record <commit...>: the summary table, one row per commit touching a trusted path
-  local c paths label
-  summary "| Commit | Subject | Trusted paths touched | Trusted-surface line |" "| --- | --- | --- | --- |"
+record() {  # record <commit...>: the summary table, one row per commit touching a trusted path; its protected
+  # surfaces are the snapshots scripts/instance-spec-snapshot/<surface>.txt it changes (check.sh step 4)
+  local c paths label surfaces
+  summary "| Commit | Subject | Trusted paths touched | Protected surfaces (snapshots changed) | Trusted-surface line |" \
+    "| --- | --- | --- | --- | --- |"
   for c in "$@"; do
     paths="$(git show --format= --name-only "$c" -- "${protected[@]}" | sed 's/.*/`&`/' | paste -sd ' ' -)"
+    surfaces="$(git show --format= --name-only "$c" -- scripts/instance-spec-snapshot |
+      sed -n 's|^scripts/instance-spec-snapshot/\(.*\)\.txt$|\1|p' | paste -sd ' ' -)"
     label="$(label_text_of "$c")"
-    summary "| \`$(git rev-parse --short "$c")\` | $(cell "$(git log -1 --format=%s "$c")") | $paths | $(cell "${label:-(none)}") |"
+    summary "| \`$(git rev-parse --short "$c")\` | $(cell "$(git log -1 --format=%s "$c")") | $paths | ${surfaces:-none} | $(cell "${label:-(none)}") |"
   done
 }
 
@@ -170,9 +175,9 @@ self_test() {
   local both
   short() { git rev-parse --short "$1"; }
   expect_summary "a labeled Spec change: its row, its paths, its label, pass" "$spec_l" "$m0" \
-    "| \`$(short "$spec_l")\` | Spec, labeled | \`Spec/A.lean\` | test change |" "1 commit(s)" "(pass)"
+    "| \`$(short "$spec_l")\` | Spec, labeled | \`Spec/A.lean\` | none | test change |" "1 commit(s)" "(pass)"
   expect_summary "an unlabeled Spec change: its row says (none), and the verdict fails" "$spec" "$m0" \
-    "| \`$(short "$spec")\` | Spec, unlabeled | \`Spec/A.lean\` | (none) |" "**FAIL:** 1 commit(s)" "!(pass)"
+    "| \`$(short "$spec")\` | Spec, unlabeled | \`Spec/A.lean\` | none | (none) |" "**FAIL:** 1 commit(s)" "!(pass)"
   expect_summary "an untrusted commit on top of a labeled one gets no row" "$mixed" "$m0" \
     "| \`$(short "$spec_l")\` |" "!$(short "$mixed")\` |" "1 commit(s)"
   expect_summary "a change outside the trusted paths: no table" "$other" "$m0" "touches no trusted path (pass)" "!| Commit |"
@@ -185,7 +190,13 @@ self_test() {
   expect_summary "a multi-line Trusted-surface line: the row shows all of it, up to the next trailer" "$multi" "$m0" \
     "| first line of the label, continued here and here. |" "!Fidelity read-back"
   expect_summary "a commit touching two trusted paths lists both; a | in the subject is escaped" "$both" "$m0" \
-    "| Spec \\| Challenge | \`Challenge.lean\` \`Spec/A.lean\` | test change |"
+    "| Spec \\| Challenge | \`Challenge.lean\` \`Spec/A.lean\` | none | test change |"
+  local snaps
+  git checkout -q --detach "$m0"; echo a10 >Spec/A.lean; mkdir -p scripts/instance-spec-snapshot
+  echo g >scripts/instance-spec-snapshot/gold.txt; echo e >scripts/instance-spec-snapshot/epbs.txt
+  snaps="$(commit "Spec and two surface snapshots$L")"
+  expect_summary "a commit that changes two surface snapshots names both surfaces" "$snaps" "$m0" \
+    "| \`Spec/A.lean\` | epbs gold | test change |"
   # Both edits must remain recorded even when the final tree equals the base.
   local restored restored_l
   git checkout -q --detach "$spec"; echo a >Spec/A.lean

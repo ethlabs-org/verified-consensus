@@ -73,6 +73,7 @@ name = "Dynamic.Spec"
 prefixes = ["ConsensusLean.Dynamic.Spec"]
 expose = true
 protected = true
+surface = "dynamic"
 allow = ["Init", "ToMathlib", "Core", "Spec"]
 
 [[layer]]
@@ -80,6 +81,7 @@ name = "Dynamic.Statements"
 prefixes = ["ConsensusLean.Dynamic.Statements"]
 expose = true
 protected = true
+surface = "dynamic"
 allow = ["Init", "ToMathlib", "Core", "Spec", "Dynamic.Spec"]
 
 [[layer]]
@@ -87,6 +89,7 @@ name = "Instances.Goldilocks.Dynasty.Spec"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Dynasty.Spec"]
 expose = true
 protected = true
+surface = "dynamic"
 allow = ["Init", "ToMathlib", "Core", "Spec", "Dynamic.Spec",
          "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.FG",
          "Instances.Goldilocks.Spec.Frame", "Instances.Goldilocks.Spec.FGStore",
@@ -98,6 +101,7 @@ prefixes = ["ConsensusLean.Instances.Goldilocks.Dynasty.AsChainShape",
             "ConsensusLean.Instances.Goldilocks.Dynasty.NodeAsChainShape"]
 expose = true
 protected = true
+surface = "dynamic"
 allow = ["Init", "ToMathlib", "Core", "Spec", "Dynamic.Spec",
          "Instances.Goldilocks.Dynasty.Spec", "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG", "Instances.Goldilocks.Spec.Frame",
@@ -110,6 +114,7 @@ name = "Instances.Goldilocks.Dynasty.Statements"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Dynasty.Statements"]
 expose = true
 protected = true
+surface = "dynamic"
 allow = ["Init", "ToMathlib", "Core", "Spec", "Statements", "Dynamic.Spec",
          "Instances.Goldilocks.Dynasty.Spec", "Instances.Goldilocks.Dynasty.AsChainShape",
          "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.FG",
@@ -151,7 +156,8 @@ reason = "Only the unit-weight bridge proofs read the dynamic FG extension."
 # where a definition used elsewhere gets characterising lemmas instead; check-boundaries.py refuses `expose` on a
 # Lemmas, Proofs, ToMathlib or Main layer). Solution and Test also have it: they are leaves (nothing imports them),
 # so exposure there costs no rebuild. `protected`: not trusted, but `trusted_paths` must cover its files (the tag
-# freezes their text; check-boundaries.py). An empty layer is allowed.
+# freezes their text; check-boundaries.py). `surface`: the protected-surface snapshot that holds the layer's modules
+# (`[checks].protected_surfaces`; required on a protected layer). An empty layer is allowed.
 
 [[layer]]
 name = "Instances.Goldilocks.Milestones.Statements.Generic"
@@ -3077,6 +3083,7 @@ prefixes = ["ConsensusLean.Instances.Goldilocks.Spec.Common"]
 expose = true
 allow = ["Init", "ToMathlib", "Core", "Spec"]
 protected = true
+surface = "goldilocks"
 about = "blocks (parametric in the FG and AC payloads), tree, params, validators"
 
 [[layer]]
@@ -3086,6 +3093,7 @@ prefixes = ["ConsensusLean.Instances.Goldilocks.Spec.FG.State", "ConsensusLean.I
 expose = true
 allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common"]
 protected = true
+surface = "goldilocks"
 about = "FG chain level, pure: state transition, client, slashing (one prefix per file, so Spec.FG.Store is its own layer)"
 
 [[layer]]
@@ -3094,6 +3102,7 @@ prefixes = ["ConsensusLean.Instances.Goldilocks.Spec.Frame"]
 expose = true
 allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common"]
 protected = true
+surface = "goldilocks"
 about = "the FG frame the AC reads: viable tree, viable_ancestor, FrameOK, frame steps"
 
 [[layer]]
@@ -3103,6 +3112,7 @@ expose = true
 allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.FG",
          "Instances.Goldilocks.Spec.Frame"]
 protected = true
+surface = "goldilocks"
 about = "FG store level: Sigma, handlers, frame, duties, FG traces"
 
 [[layer]]
@@ -3112,6 +3122,7 @@ prefixes = ["ConsensusLean.Instances.Goldilocks.Spec.AC.Interface",
 expose = true
 allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.Frame"]
 protected = true
+surface = "goldilocks"
 about = "the generic AC interface (any AC), A.Reachable, Requirements, AC traces; shares Spec/AC with the separate Goldilocks AC layer (GoldilocksAC), hence explicit prefixes"
 
 [[layer]]
@@ -3127,6 +3138,7 @@ expose = true
 allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.Frame",
          "Instances.Goldilocks.Spec.AC"]
 protected = true
+surface = "goldilocks"
 about = "the Goldilocks AC (polymorphic in the FG payload), a layer separate from the generic AC interface whose directory Spec/AC it shares (explicit prefixes); no FG import"
 
 [[layer]]
@@ -3136,6 +3148,7 @@ expose = true
 allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.FG",
          "Instances.Goldilocks.Spec.Frame", "Instances.Goldilocks.Spec.FGStore", "Instances.Goldilocks.Spec.AC"]
 protected = true
+surface = "goldilocks"
 about = "the node, parametric in the AC: tick steps, handlers, Node.Reachable"
 
 [[layer]]
@@ -3146,6 +3159,7 @@ allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common"
          "Instances.Goldilocks.Spec.Frame", "Instances.Goldilocks.Spec.FGStore", "Instances.Goldilocks.Spec.AC",
          "Instances.Goldilocks.Spec.GoldilocksAC", "Instances.Goldilocks.Spec.Node"]
 protected = true
+surface = "goldilocks"
 about = "runs (Trace NodeState, Node.LocalRun), premises, outputs, the concrete Goldilocks; never AsChainShape"
 
 [[layer]]
@@ -3166,6 +3180,7 @@ allow = ["Init",
          "Instances.Goldilocks.Spec.Node",
          "Instances.Goldilocks.Spec.Run"]
 protected = true
+surface = "goldilocks"
 about = "the node as a chain Shape; compile"
 
 [[layer]]
@@ -3177,6 +3192,7 @@ allow = ["Init", "ToMathlib", "Core", "Spec", "Statements", "Instances.Goldilock
          "Instances.Goldilocks.Spec.AC", "Instances.Goldilocks.Spec.GoldilocksAC", "Instances.Goldilocks.Spec.Node",
          "Instances.Goldilocks.Spec.Run", "Instances.Goldilocks.AsChainShape"]
 protected = true
+surface = "goldilocks"
 about = "the concrete Goldilocks obligations endpoint (simulation vocabulary is proof-side)"
 
 [[layer]]
@@ -4828,6 +4844,7 @@ name = "Instances.EpbsGoldilocks.Spec"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Spec"]
 expose = true
 protected = true
+surface = "epbs"
 allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG", "Instances.Goldilocks.Spec.Frame", "Instances.Goldilocks.Spec.FGStore",
          "Instances.Goldilocks.Spec.AC", "Instances.Goldilocks.Spec.GoldilocksAC", "Instances.Goldilocks.Spec.Node"]
@@ -4838,6 +4855,7 @@ name = "Instances.EpbsGoldilocks.Statements"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Statements"]
 expose = true
 protected = true
+surface = "epbs"
 allow = ["Init", "ToMathlib", "Core", "Spec", "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG", "Instances.Goldilocks.Spec.Frame", "Instances.Goldilocks.Spec.FGStore",
          "Instances.Goldilocks.Spec.AC", "Instances.Goldilocks.Spec.GoldilocksAC", "Instances.Goldilocks.Spec.Node",
@@ -6670,6 +6688,9 @@ canary_statement_edit = ["theorem slotTime_add (s j : Slot) :",
                           "theorem slotTime_add (s j : Slot) [Inhabited Unit] :"]
 doc_name_files = ["docs/roadmap.md", "docs/goldilocks-mapping.md", "docs/epbs-goldilocks-mapping.md"]
 name_index_module = "ConsensusLeanTest.Index"
+# The protected-surface snapshots of check.sh step 4: one file scripts/instance-spec-snapshot/<surface>.txt per name,
+# holding the modules of the layers with that `surface` (check-boundaries.py: every protected layer has one).
+protected_surfaces = ["goldilocks", "epbs", "dynamic"]
 trusted_paths = ["ConsensusLean/Init.lean",
                   "ConsensusLean/Init",
                   "ConsensusLean/Core.lean",
