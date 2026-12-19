@@ -851,7 +851,14 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   modules with characterising lemmas would be a large diff for no gain in review surface.
 - **Protocol instance files are trusted.** Every protocol instance's `Spec`, `Statements` and `AsChainShape.lean`
   are in `trusted_paths`, and their layers are `protected`, so check-boundaries.py requires them to be covered.
-  Goldilocks is the only instance.
+  The instances are Goldilocks and EpbsGoldilocks. The dynamic extension's `Dynamic/{Spec,Statements}` and
+  `Instances/Goldilocks/Dynasty/{Spec,AsChainShape,NodeAsChainShape,Statements}` are protected the same way; they are
+  proved, not certified, and no static layer imports them.
+- **The two delivery classes are protocol-neutral.** The generic model has two delivery bounds, `Env.ΔAC` for
+  every message and `Env.ΔFG` for the class `CommLog.fgAtt` (`Protocol.isFGAtt`, default `False`), with the regime
+  coefficient `Params.fgDelay`. The second class is a slot for any message kind a protocol delivers under its own
+  bound; with the default, a protocol has none. The names come from Goldilocks' available chain and finality gadget.
+  Reason they stay: a rename would touch every trusted file and proof without changing any meaning.
 - **The Shape examples are not on the trusted surface.** `ConsensusLean/Examples/Shape/{Bft,Streamlet,Tendermint}`
   form one unprotected `Examples` layer. Reason: they are demonstrations of `Shape` (contract values with fit and
   tolerance proofs), not protocol instances, and no Challenge or comparator statement reaches them (a compiled

@@ -38,7 +38,7 @@ unchanged.
 | Part | Paths | Rule |
 |---|---|---|
 | Trusted layers | `ConsensusLean/{Init,Core,Spec,Statements,ToMathlib}`, each as `X.lean` and `X/**` | They import only trusted layers, so their closure holds only trusted modules and the pinned base set; it cannot reach proofs, instances, the solution, tests or fixtures. The files, in reading order: [`docs/definition.md`](docs/definition.md#reading-order-the-trusted-files). |
-| Protected layers | `ConsensusLean/Instances/<P>/{Spec,Statements}` (as `X.lean` and `X/**`; today Goldilocks and EpbsGoldilocks), `ConsensusLean/Instances/<P>/AsChainShape.lean`, and `ConsensusLean/Instances/Goldilocks/NodeAsChainShape.lean` | Not trusted layers, but on the surface: they import only trusted and protected layers, so the closure of the instance endpoint stays inside the surface. |
+| Protected layers | `ConsensusLean/Instances/<P>/{Spec,Statements}` (as `X.lean` and `X/**`; today Goldilocks and EpbsGoldilocks), `ConsensusLean/Instances/<P>/AsChainShape.lean`, and `ConsensusLean/Instances/Goldilocks/NodeAsChainShape.lean`; the dynamic extension's `ConsensusLean/Dynamic/{Spec,Statements}` and `ConsensusLean/Instances/Goldilocks/Dynasty/{Spec,AsChainShape,NodeAsChainShape,Statements}` | Not trusted layers, but on the surface: they import only trusted and protected layers, so the closure of the instance endpoint stays inside the surface. No static layer imports a Dynamic or Dynasty layer. |
 | Files | `Challenge.lean`, `comparator.json`, `lean-toolchain`, `lake-manifest.json`, `ConsensusLeanTest/ReviewAxioms.lean`, `ConsensusLeanTest/ReviewGuard.lean` | The certified statements, how they are compared, the toolchain and dependency pins, and the statement and axiom pins. |
 
 The list lives in `scripts/boundaries.toml` (`[checks] trusted_paths`); `check-boundaries.py` requires it to cover
@@ -66,6 +66,28 @@ final monotonicity hold on every valid run, and accountable safety up to hash co
 (`EpbsSafetyUnrestricted`). `2 ≤ ep.fgSlots` is the standing bound of every `EpbsParams`. Beyond the other
 roots, its import closure is `Statements/Protocol`, `Statements/NetService`, `Spec/CallLog` and the rest of the
 ePBS Spec, all protected.
+
+The dynamic extension (weighted, changing FG validator tables from finalized deposit and exit requests) is
+protected but **not certified**: no Challenge root reaches it. Its headlines (`dynamic_goldilocks_correct`, the
+form with excuses, `dynamic_meets_obligations`, `dynamic_premises_realizable`, statements in
+`Instances/Goldilocks/Dynasty/Statements.lean`) are proved lemmas gated like the other proved milestones
+(`proved_milestone_modules`, `ConsensusLeanTest/MilestoneAxioms.lean`). A reviewer certifying static Goldilocks or
+ePBS reads none of its files.
+
+**Reading the protected files.** The trusted layers have their order in `docs/definition.md`. For the protected
+files, read each surface on its own, in this order:
+
+1. Goldilocks (certified): `Instances/Goldilocks/Spec/{Common,FG,Frame,AC,Node,Run}`, then `AsChainShape.lean` and
+   `NodeAsChainShape.lean`, then `Statements/Obligations.lean`.
+2. EpbsGoldilocks (certified; it reuses the Goldilocks node Spec of step 1, so a change there also reaches it):
+   `Instances/EpbsGoldilocks/Spec/{CallLog,Ballots,AC,ForkChoice,Confirmation,Settlement,Reads,Family}`, then
+   `Statements/{Protocol,NetService,Correct}`.
+3. Dynamic extension (proved, not certified): `Dynamic/Spec/{Weights,Model,Membership,Binding,Correctness,Shape}`
+   and `Dynamic/Statements.lean`, then `Instances/Goldilocks/Dynasty/Spec/**`, `AsChainShape.lean`,
+   `NodeAsChainShape.lean` and `Statements.lean`.
+
+`scripts/instance-spec-snapshot.txt` holds all three surfaces in one file; its section headers name the module, so
+a diff is read per surface.
 
 **Changes are recorded, not gated.** Every non-merge commit that touches a trusted path carries a line
 `Trusted-surface: <what changes and why>`; `scripts/review-boundary.sh` (self-tested on throwaway repositories)
