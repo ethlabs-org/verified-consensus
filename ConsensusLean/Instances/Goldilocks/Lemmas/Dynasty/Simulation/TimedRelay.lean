@@ -25,7 +25,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- The native reader is awake from the effective source-or-wake start
@@ -133,7 +133,7 @@ theorem projectedTrace_post_carrier_accepted_before_upTo (hv : rho.ExecutionVali
       (fun a => max a g + E.ΔAC - 1) (fun a => max a g + E.ΔFG - 1) cut)
     (v : V) (a : Nat) {y : Fin (Fintype.card V)} {j : Nat} {τ : Time}
     {ea : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (hea : rho.events[a]? = some ea)
     (htime : ea.time = τ)
     {o : Wire (Fintype.card V) S.vote}
@@ -190,7 +190,7 @@ theorem projectedTrace_post_carrier_accepted_before_psync (hv : rho.ExecutionVal
     (hcol : ¬ rho.HashCollision) {g : Time} (hnet : rho.log.PSync rho.point g)
     (v : V) (a : Nat) {y : Fin (Fintype.card V)} {j : Nat} {τ : Time}
     {ea : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (hea : rho.events[a]? = some ea)
     (htime : ea.time = τ)
     {o : Wire (Fintype.card V) S.vote}
@@ -221,7 +221,7 @@ to the projected honest universe, even if the next event is much later. -/
 theorem post_event_tree_in_honestBlocksAt (hv : rho.ExecutionValid)
     (v : V) {a : Nat}
     {ea : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (hea : rho.events[a]? = some ea) (hx : v ∉ rho.faultyAt ea.time) :
     (stateAt S epochOf rho hn v (a + 1)).fg.tree ⊆
       (projectedTrace S epochOf rho hn).HonestBlocksAt
@@ -268,7 +268,7 @@ theorem projectedTrace_post_carrier_relay_upTo (hv : rho.ExecutionValid)
       (fun a => max a g + E.ΔAC - 1) (fun a => max a g + E.ΔFG - 1) cut)
     (v : V) (a : Nat) {y : Fin (Fintype.card V)} {j : Nat} {τ : Time}
     {ea : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (hea : rho.events[a]? = some ea) (htime : ea.time = τ)
     {o : Wire (Fintype.card V) S.vote}
     (ho : CarrierBlocks (stateAt S epochOf rho hn v (a + 1)).fg.tree o)
@@ -337,7 +337,7 @@ theorem projectedTrace_post_carrier_relay (hv : rho.ExecutionValid)
     (hcol : ¬ rho.HashCollision) {g : Time} (hnet : rho.log.PSync rho.point g)
     (v : V) (a : Nat) {y : Fin (Fintype.card V)} {j : Nat} {τ : Time}
     {ea : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (hea : rho.events[a]? = some ea) (htime : ea.time = τ)
     {o : Wire (Fintype.card V) S.vote}
     (ho : CarrierBlocks (stateAt S epochOf rho hn v (a + 1)).fg.tree o)

@@ -12,7 +12,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 private theorem scheduled_duty_fg_accept (hv : rho.ExecutionValid) (hcol : ¬ rho.HashCollision)
@@ -51,8 +51,7 @@ private theorem scheduled_duty_fg_accept (hv : rho.ExecutionValid) (hcol : ¬ rh
     (proposalPrefix_published S epochOf rho hn hv v i s) hpnode (rho.ownKey v)
     (encodeTxs pre.st.2)
   have hg' : Model.releasable pre.seen (blockObj sp C) = true ∧
-      (protoOf
-          (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).dependencies.ready
+      (dynastyProto S epochOf E).dependencies.ready
         (Model.closure pre.seen) (blockObj sp C) = true := hg
   have hrel : (rho.dutyStep v pre (.propose s hs)).2 = [blockObj sp C] :=
     proposalPrefix_duty_released S epochOf rho hn hv v i s hs hsel _ _ _ hpnode
@@ -73,7 +72,7 @@ private theorem scheduled_duty_fg_accept (hv : rho.ExecutionValid) (hcol : ¬ rh
     (Option.some_ne_none _) rfl
   rw [hcuts, proposalCuts_eq] at hc hc1
   simp only [List.singleton_append, List.getElem?_cons_succ] at hc1
-  let post := (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act
+  let post := (((dynastyProto S epochOf E).act
     pre.st (.propose s hs)).1.1 hn)
   rcases Node.onBlock_cuts_cases AsChainShape.encodeAC post.envelope.self post.envelope.now
       post.node C with h | h | ⟨fg, _, _, h⟩
@@ -90,7 +89,7 @@ private theorem scheduled_duty_fg_accept (hv : rho.ExecutionValid) (hcol : ¬ rh
 omit [DecidableEq V] in
 private theorem duties_fg_origin (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) ds
+        (dynastyProto S epochOf E)) ds
     {B : Blk (S.params (pubOf E) hn)} {acc : Bool}
     (hc : .fg (.block B acc) ∈ dutiesCuts S epochOf rho hn v nd ds) :
     ∃ pre post s hs, ds = pre ++ .propose s hs :: post ∧

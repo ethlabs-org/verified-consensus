@@ -12,7 +12,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- Pool membership comes from an earlier actual processing cut, including
@@ -88,7 +88,7 @@ the actual boundary event rather than by a fabricated receipt time. -/
 theorem pooled_attestation_processed_before_deadline (hv : rho.ExecutionValid)
     {v : V} {i : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e) {a : FG.Att (Fintype.card V)} {d : Time}
     (ha : a ∈ (stateAt S epochOf rho hn v i).fg.atts) (hd : e.time < d) :
     ∃ k < nativeCutMap S epochOf rho hn i,
