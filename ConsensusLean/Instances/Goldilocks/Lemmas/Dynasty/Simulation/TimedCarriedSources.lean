@@ -38,13 +38,13 @@ private theorem recordOwnCuts_carried_source (st : AsChainShape.State sp R bindi
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
 private theorem singleton_carried_seen
     (key : Fin (Fintype.card V))
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (o : Wire (Fintype.card V) S.vote)
     (hown : CanonicalOwn (sp := S.params (pubOf E) hn) o)
     {B : Blk (S.params (pubOf E) hn)} {acc : Bool}
@@ -67,15 +67,15 @@ omit [DecidableEq V] in
 /-- A carried row in an own proposal call was already in the proposal's
 input causal store. This includes a native block refusal. -/
 private theorem proposal_release_carried_seen (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (s : Nat) (hs : 0 < s) (hsel : rho.ownKey v ∈ rho.sel (.proposer s))
     {B : Blk (S.params (pubOf E) hn)} {acc : Bool}
     (hc : .fg (.block B acc) ∈ releaseCuts S epochOf rho hn (rho.ownKey v)
-      ⟨((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+      ⟨((dynastyProto S epochOf E).act nd.st
           (.propose s hs)).1,
         nd.seen⟩
       (rho.signedCandidate v (.propose s hs)
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+        ((dynastyProto S epochOf E).act nd.st
             (.propose s hs)).2))
     {a : FG.Att (Fintype.card V)} (ha : a ∈ B.fgPayload) :
     attObj a ∈ Model.closure nd.seen := by
@@ -96,7 +96,7 @@ omit [DecidableEq V] in
 /-- Own block calls carry only rows already in the duty's causal store,
 including calls refused by the dynasty handler. -/
 private theorem dutyCuts_carried_seen (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
         d
     {B : Blk (S.params (pubOf E) hn)} {acc : Bool}
     (hc : .fg (.block B acc) ∈ dutyCuts S epochOf rho hn v nd d)
@@ -109,8 +109,7 @@ private theorem dutyCuts_carried_seen (v : V)
 the duty's first native cut, not merely before the end of its event. -/
 theorem engine_carried_att_nativeSignAt (hv : rho.ExecutionValid) {v u : V}
     {i p : Nat}
-        {nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-            E)}
+        {nd : Model.Node (dynastyProto S epochOf E)}
     (hc : Guard.EngineDutyCut S epochOf rho v i p nd)
     (hu : u ∉ rho.faultyAt (rho.cutTime (i + 1)))
     {d} {B : Blk (S.params (pubOf E) hn)} {acc : Bool}

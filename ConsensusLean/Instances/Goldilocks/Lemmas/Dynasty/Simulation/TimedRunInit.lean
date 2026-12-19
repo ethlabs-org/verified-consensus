@@ -11,7 +11,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- Registry erasure starts from the node initialization with its actual
@@ -27,7 +27,8 @@ theorem projectedTrace_init (y : Fin (Fintype.card V)) :
   rw [nativeACTrace_init_eq, nativeTrace_init_eq, project_eq]
   change _ = Goldilocks.Node.initWith _
     ((rho.initWorld (rho.key y)).st.1 hn).node.ac
-  dsimp only [Model.Run.initWorld, protoOf, compiled, compile, withMempool,
+  dsimp only [Model.Run.initWorld, dynastyProto, dynastyFamily, protoOf, compiled, compile,
+    withMempool,
     Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
     Goldilocks.NodeAsChainShape.familyOps]
   rfl
