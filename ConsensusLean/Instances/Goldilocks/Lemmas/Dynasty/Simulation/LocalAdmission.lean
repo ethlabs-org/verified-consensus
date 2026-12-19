@@ -190,14 +190,14 @@ theorem two_polls_attestation_admitted (release : Fin sp.n → Time → Bool)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
 /-- Every scheduled duty prefix retains the exact signer and handler clock. -/
 theorem runDuties_identity (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) ds :
+        (dynastyProto S epochOf E)) ds :
     let post := (rho.runDuties v nd ds).1.st.1 hn
     (post.envelope.self, post.envelope.now) =
       ((nd.st.1 hn).envelope.self, (nd.st.1 hn).envelope.now) :=
@@ -211,12 +211,12 @@ theorem projectedTrace_sign_poll_origin (hv : rho.ExecutionValid)
     ∃ i t pre post n B,
       rho.events[i]? = some (.tick (rho.key y) t) ∧
       (projectedTrace S epochOf rho hn).time k = t ∧
-      (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t =
+      (dynastyProto S epochOf E).duties t =
         pre ++ .poll n :: post ∧
       y ∈ rho.sel .poll ∧
       .fg (.attest B (some a)) ∈ pollCuts (S.release (pubOf E))
         ((rho.runDuties (rho.key y)
-          ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+          ⟨(dynastyProto S epochOf E).clock
             (rho.stateBefore i (rho.key y)).st t (Model.mempool rho.inbox (rho.key y) t),
             (rho.stateBefore i (rho.key y)).seen⟩ pre).1.st.1 hn) := by
   obtain ⟨B, hc⟩ := hc
@@ -268,7 +268,7 @@ theorem projectedTrace_sendOrAdmitAtt_origin
 It does not replace a self-release by a fictitious network delivery. -/
 theorem timed_attestation_processAt {v : V} {i : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e) (hv : e.node = v)
     {a : FG.Att (Fintype.card V)} {t : Time}
     (hm : (t, .fg (.attestation a)) ∈ timedCutsAt S epochOf rho hn v i) :
@@ -291,7 +291,7 @@ theorem timed_attestation_processAt {v : V} {i : Nat}
 indexed service contract when its own clock meets the strict source budget. -/
 theorem timed_attestation_deliveredBy {v : V} {i r : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e) (hv : e.node = v)
     {a : FG.Att (Fintype.card V)} {t τ ΔF : Time}
     (hm : (t, .fg (.attestation a)) ∈ timedCutsAt S epochOf rho hn v i)
@@ -305,10 +305,10 @@ theorem timed_attestation_deliveredBy {v : V} {i r : Nat}
 omit [DecidableEq V] in
 /-- A cut at a scheduled duty prefix is a cut of the full duty fold. -/
 theorem dutiesCuts_mem_at_prefix (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (pre post : List
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+        (dynastyProto S epochOf E).Duty)
+    (d : (dynastyProto S epochOf E).Duty)
     {c : Cut (goldilocksNode (S.params (pubOf E) hn))}
     (hc : c ∈ dutyCuts S epochOf rho hn v (rho.runDuties v nd pre).1 d) :
     c ∈ dutiesCuts S epochOf rho hn v nd (pre ++ d :: post) := by
@@ -329,13 +329,13 @@ theorem tick_poll_attestation_processAt (hvalid : rho.ExecutionValid)
     {v : V} {i : Nat} {t : Time}
     (he : rho.events[i]? = some (.tick v t)) (n : Nat)
     (pre post : List
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+        (dynastyProto S epochOf E).Duty)
     (hschedule :
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t =
+        (dynastyProto S epochOf E).duties t =
       pre ++ .poll n :: post)
     (hsel : rho.ownKey v ∈ rho.sel .poll) {a : FG.Att (Fintype.card V)}
     (hadmit : let nd := (rho.runDuties v
-        ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+        ⟨(dynastyProto S epochOf E).clock
           (rho.stateBefore i v).st t (Model.mempool rho.inbox v t),
           (rho.stateBefore i v).seen⟩ pre).1
       .fg (.attestation a) ∈ pollCuts (S.release (pubOf E)) (nd.st.1 hn)) :
@@ -366,9 +366,8 @@ theorem projectedTrace_sign_admitted (hv : rho.ExecutionValid)
       (projectedTrace S epochOf rho hn).time j = (projectedTrace S epochOf rho hn).time k := by
   obtain ⟨i, t, pre, post, n, B, he, ht, hds, hsel, hpoll⟩ :=
     projectedTrace_sign_poll_origin S epochOf rho hn hv hc
-  let clk : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-      E) :=
-    ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+  let clk : Model.Node (dynastyProto S epochOf E) :=
+    ⟨(dynastyProto S epochOf E).clock
       (rho.stateBefore i (rho.key y)).st t (Model.mempool rho.inbox (rho.key y) t),
       (rho.stateBefore i (rho.key y)).seen⟩
   have hi := runDuties_identity S epochOf rho hn (rho.key y) clk pre
@@ -395,8 +394,8 @@ theorem delivery_poll_attestation_processAt (hvalid : rho.ExecutionValid)
     (he : rho.events[i]? = some (.deliver v o t))
     (hsel : rho.ownKey v ∈ rho.sel .poll) {a : FG.Att (Fintype.card V)}
     (hadmit : let nd : Model.Node
-                    (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E) :=
-        ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).process
+                    (dynastyProto S epochOf E) :=
+        ⟨(dynastyProto S epochOf E).process
           (rho.stateBefore i v).st o (Model.digests rho.hash o),
           List.append (α := Wire (Fintype.card V) S.vote) (rho.stateBefore i v).seen [o]⟩
       .fg (.attestation a) ∈ pollCuts (S.release (pubOf E)) (nd.st.1 hn)) :
@@ -412,8 +411,7 @@ theorem delivery_poll_attestation_processAt (hvalid : rho.ExecutionValid)
   apply List.mem_append_left
   rw (config := { transparency := .default })
     [show
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E).deliverDuties t =
+        (dynastyProto S epochOf E).deliverDuties t =
       [.poll t.toNat] from Goldilocks.Simulation.deliverDuties_eq S t
         (hvalid.in_horizon _ (List.mem_of_getElem? he)).1, dutiesCuts_cons]
   apply List.mem_append_left
@@ -427,7 +425,7 @@ a receipt. Its own processing cut satisfies the strict deadline. -/
 theorem timed_attestation_before_reader (hv : rho.ExecutionValid)
     {v : V} {i j : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e) (hnode : e.node = v)
     {a : FG.Att (Fintype.card V)} {t τ ΔF : Time}
     (hm : (t, .fg (.attestation a)) ∈ timedCutsAt S epochOf rho hn v i)

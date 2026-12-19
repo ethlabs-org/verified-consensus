@@ -37,7 +37,7 @@ budget is needed for this supplier. -/
 theorem native_seed_parent_maturity
     {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V)
     {p : Fin (Fintype.card V)} {k u x : Nat}
     {B Pr X : Blk (S.params (Model.pubOf E) hn)}
@@ -201,7 +201,7 @@ set_option backward.isDefEq.respectTransparency false in
 private theorem native_entry_justification
     {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (y : Fin (Fintype.card V)) (i : Nat)
     {T W : Blk (S.params (Model.pubOf E) hn)}
     (ha : ((Simulation.nativeTrace S epochOf rho hn).state y i).fg.toStore.Anc T W)

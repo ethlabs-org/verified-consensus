@@ -12,19 +12,19 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 private abbrev Inventory
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) :=
+        (dynastyProto S epochOf E)) :=
   Published (sp := S.params (pubOf E) hn) (binding := S.vote)
     (fun o => o ∈ Model.closure nd.seen) (nd.st.1 hn).fg
 
 omit [DecidableEq V] in
 private theorem release_inventory (k : Fin (Fintype.card V))
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) cs
+        (dynastyProto S epochOf E)) cs
     (h : Inventory S epochOf hn nd) (hc : ∀ o ∈ cs, CanonicalOwn (sp := S.params (pubOf E) hn) o) :
     Inventory S epochOf hn (Model.releaseAll _ rho.hash k nd cs).1 := by
   apply Model.releaseAll_pres_node rho.hash k (Inventory S epochOf hn) nd cs _ h
@@ -39,10 +39,10 @@ private theorem release_inventory (k : Fin (Fintype.card V))
 
 omit [DecidableEq V] in
 theorem candidate_canonical (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) o
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (d : (dynastyProto S epochOf E).Duty) o
     (ho : o ∈ rho.signedCandidate v d
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+      ((dynastyProto S epochOf E).act nd.st
           d).2) :
     CanonicalOwn (sp := S.params (pubOf E) hn) o := by
   obtain ⟨m, cs, hm, _, _, rfl⟩ := rho.mem_signedCandidate.mp ho
@@ -50,7 +50,7 @@ theorem candidate_canonical (v : V)
   cases d with
   | act s k => exact False.elim (List.not_mem_nil hm)
   | pollPropose t =>
-    dsimp only [protoOf, compiled, compile, withMempool,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps] at hm
     simp only [dite_eq_left hn, Option.map_none, Option.toList_none] at hm
@@ -63,7 +63,7 @@ theorem candidate_canonical (v : V)
     have bad : Model.Msg.data b = Model.Msg.item hd := congrArg Model.Obj.msg he
     cases bad
   | propose s hs =>
-    dsimp only [protoOf, compiled, compile, withMempool,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps] at hm
     rw [dite_eq_left hn] at hm
@@ -74,8 +74,7 @@ theorem candidate_canonical (v : V)
     injection hauth with hk _
     injection hmsg with hhd
     subst hk hhd hcs
-    have hr : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E).candidateRole
+    have hr : (dynastyProto S epochOf E).candidateRole
         (.propose s hs)
         (.item ⟨q.1, s, Blocks.encodeTxs nd.st.2, q.2.1⟩) = .proposer s := by
       change (S.vote.candidateRole (Fintype.card V) (.propose s hs) (.item _)).getD
@@ -87,31 +86,31 @@ theorem candidate_canonical (v : V)
 
 omit [DecidableEq V] in
 private theorem act_inventory
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (d : (dynastyProto S epochOf E).Duty)
     (h : Inventory S epochOf hn nd) :
     Inventory S epochOf hn
-      ⟨((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+      ⟨((dynastyProto S epochOf E).act nd.st
           d).1,
           nd.seen⟩ := by
   cases d with
   | act s k => exact h
   | propose s hs =>
-    dsimp only [Inventory, protoOf, compiled, compile, withMempool,
+    dsimp only [Inventory, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     simp only [AsChainShape.nodeOps, propose_fg]
     exact h
   | pollPropose t =>
-    dsimp only [Inventory, protoOf, compiled, compile, withMempool,
+    dsimp only [Inventory, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     simp only [AsChainShape.nodeOps, nodeTick_fg]
     exact h
   | poll t =>
-    dsimp only [Inventory, protoOf, compiled, compile,
+    dsimp only [Inventory, dynastyProto, dynastyFamily, protoOf, compiled, compile,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
@@ -120,7 +119,7 @@ private theorem act_inventory
 omit [DecidableEq V] in
 private theorem duty_inventory (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) d
+        (dynastyProto S epochOf E)) d
     (h : Inventory S epochOf hn nd) : Inventory S epochOf hn (rho.dutyStep v nd d).1 := by
   unfold Model.Run.dutyStep
   split
@@ -131,7 +130,7 @@ private theorem duty_inventory (v : V)
 omit [DecidableEq V] in
 private theorem duties_inventory (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) ds
+        (dynastyProto S epochOf E)) ds
     (h : Inventory S epochOf hn nd) : Inventory S epochOf hn (rho.runDuties v nd ds).1 := by
   induction ds generalizing nd with
   | nil => exact h
@@ -142,7 +141,7 @@ private theorem duties_inventory (v : V)
 omit [DecidableEq V] in
 private theorem gossip_inventory (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) t
+        (dynastyProto S epochOf E)) t
     (h : Inventory S epochOf hn nd) : Inventory S epochOf hn
       (Model.releaseAll _ rho.hash (rho.ownKey v) nd (Model.gossipCandidates _ nd.st t)).1 := by
   apply release_inventory S epochOf rho hn _ nd _ h

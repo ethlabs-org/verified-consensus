@@ -19,13 +19,13 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
 private theorem runDuties_release_split (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty)
     {o : Wire (Fintype.card V) S.vote} (ho : o ∈ (rho.runDuties v nd ds).2) :
     ∃ pre d post, ds = pre ++ d :: post ∧
       o ∈ (rho.dutyStep v (rho.runDuties v nd pre).1 d).2 := by
@@ -54,9 +54,9 @@ theorem released_proposal_at_prefix (hv : rho.ExecutionValid)
   obtain ⟨pre, d, post, hd, ho⟩ := runDuties_release_split S epochOf rho v _ _ hm
   have hc : blockObj (S.params (pubOf E) hn) B ∈
       rho.signedCandidate v d
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act
+        ((dynastyProto S epochOf E).act
           (rho.runDuties v
-            ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+            ⟨(dynastyProto S epochOf E).clock
               (rho.stateBefore i v).st t (Model.mempool rho.inbox v t),
               (rho.stateBefore i v).seen⟩ pre).1.st d).2 := by
     rw [rho.dutyStep_eq] at ho
@@ -105,7 +105,7 @@ theorem nativeTrace_block_call_proposal_return (hv : rho.ExecutionValid)
   rw [ht] at he ho
   have hcan : blockObj (S.params (pubOf E) hn) B ∈
       rho.signedCandidate (rho.key B.proposer) (.propose B.slot hp)
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act
+        ((dynastyProto S epochOf E).act
           (proposalPrefix S epochOf rho (rho.key B.proposer) j
             ((S.params (pubOf E) hn).ts B.slot)).st (.propose B.slot hp)).2 := by
     rw (config := { transparency := .default }) [rho.dutyStep_eq] at ho

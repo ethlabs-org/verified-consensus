@@ -32,12 +32,12 @@ private theorem recordOwnCuts_not_attestation (st : AsChainShape.State sp R bind
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
 private theorem releaseCuts_not_attestation (v : Fin (Fintype.card V))
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
         cs
     (a : FG.Att (Fintype.card V)) :
     .fg (.attestation a) ∉ releaseCuts S epochOf rho hn v nd cs := by
@@ -55,7 +55,7 @@ omit [DecidableEq V] in
 /-- A standalone local admission is in a selected polling action, at the
 same position as in that poll. Publication recording cannot introduce one. -/
 private theorem dutyCuts_attestation_origin (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
         d
     {q : Nat} {a : FG.Att (Fintype.card V)}
     (hq : (dutyCuts S epochOf rho hn v nd d)[q]? = some (.fg (.attestation a))) :
@@ -80,7 +80,7 @@ private theorem dutyCuts_attestation_origin (v : V)
 omit [DecidableEq V] in
 /-- The complete duty fold retains the admitting poll and its exact offset. -/
 theorem dutiesGossipCuts_attestation_origin (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
         ds
     {q : Nat} {a : FG.Att (Fintype.card V)}
     (hq : (dutiesGossipCuts S epochOf rho hn v t nd ds)[q]? = some (.fg (.attestation a))) :

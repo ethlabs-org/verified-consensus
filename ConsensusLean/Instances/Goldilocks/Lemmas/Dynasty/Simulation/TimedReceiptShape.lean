@@ -103,12 +103,12 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
 theorem receiptShape_releaseCuts (k : Model.Key (pubOf E))
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
         cs :
     ReceiptShape (releaseCuts S epochOf rho hn k nd cs) := by
   induction cs generalizing nd with
@@ -122,7 +122,7 @@ theorem receiptShape_releaseCuts (k : Model.Key (pubOf E))
 omit [DecidableEq V] in
 theorem receiptShape_dutyCuts_poll (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) t
+        (dynastyProto S epochOf E)) t
     (hd : (nd.st.1 hn).envelope.fgDue = false) :
     ReceiptShape (dutyCuts S epochOf rho hn v nd (.poll t)) := by
   rw (config := { transparency := .default }) [dutyCuts_eq]
@@ -136,15 +136,14 @@ theorem receiptShape_dutyCuts_poll (v : V)
 omit [DecidableEq V] in
 theorem receiptShape_engineDeliveryCuts (v : V) t
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) o
+        (dynastyProto S epochOf E)) o
     (ht : 0 ≤ t) (hd : (nd.st.1 hn).envelope.fgDue = false) :
     ReceiptShape (engineDeliveryCuts S epochOf rho hn v t nd o) := by
   rw [engineDeliveryCuts_eq, dutiesGossipCuts_eq]
   apply receiptShape_append (receiptShape_visitCuts _ _ _ _)
   apply receiptShape_append
   · have hlist :
-      (protoOf
-          (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).deliverDuties t =
+      (dynastyProto S epochOf E).deliverDuties t =
         [.poll t.toNat] := Goldilocks.Simulation.deliverDuties_eq S t ht
     rw (config := { transparency := .default })
       [hlist, dutiesCuts_cons, dutiesCuts_nil, List.append_nil]
@@ -153,7 +152,7 @@ theorem receiptShape_engineDeliveryCuts (v : V) t
   · exact receiptShape_releaseCuts S epochOf rho hn _ _ _
 
 theorem receiptShape_timedDelivery (hv : rho.ExecutionValid) {v : V} {i : Nat} {t : Time}
-    {o : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+    {o : (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some (.deliver v o t)) :
     ReceiptShape ((timedCutsAt S epochOf rho hn v i).map Prod.snd) := by
   have hl : (timedCutsAt S epochOf rho hn v i).map Prod.snd =
@@ -166,7 +165,7 @@ theorem receiptShape_timedDelivery (hv : rho.ExecutionValid) {v : V} {i : Nat} {
 
 omit [DecidableEq V] in
 theorem receiptShape_privateDuties (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (ds : List (ShapeDuty S.vote.Kind))
     (hds : ∀ d ∈ ds, (∃ t, d = .poll t) ∨ ∃ t, d = .pollPropose t)
     (hsel : rho.ownKey v ∈ rho.sel .poll)
@@ -212,7 +211,7 @@ theorem receiptShape_privateDuties (v : V)
 
 omit [DecidableEq V] in
 theorem receiptShape_enginePrivateTick (v : V) t
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (ht : 0 ≤ t) (hsel : rho.ownKey v ∈ rho.sel .poll)
     (hp : ¬ (S.params (pubOf E) hn).toParams.IsPublic t)
     (hd : (nd.st.1 hn).envelope.fgDue = false) :
@@ -228,8 +227,7 @@ theorem receiptShape_enginePrivateTick (v : V) t
         · apply (hp _).elim
           rw [hs, ← Goldilocks.Simulation.slotTime_eq S hn s]
           exact (S.params (pubOf E) hn).toParams.slotTime_public s
-      have hlist : (protoOf
-          (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t
+      have hlist : (dynastyProto S epochOf E).duties t
           =
           [.poll t.toNat, .poll t.toNat, .pollPropose t.toNat,
             .poll t.toNat, .poll t.toNat] := by
@@ -267,7 +265,7 @@ theorem receiptShape_timedPrivateTick (hv : rho.ExecutionValid) {v : V} {i : Nat
 
 theorem nativeSegmentStart_eq_iff (hv : rho.ExecutionValid) {i a q : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e)
     (ha : a < (timedCutsAt S epochOf rho hn e.node i).length)
     (hstart : nativeSegmentStart S epochOf rho hn i a = a)
@@ -299,7 +297,7 @@ theorem nativeSegmentStart_eq_iff (hv : rho.ExecutionValid) {i a q : Nat}
 
 theorem nativeSegmentLength_bound {i a : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e)
     (ha : a < (timedCutsAt S epochOf rho hn e.node i).length)
     (hstart : nativeSegmentStart S epochOf rho hn i a = a) :
@@ -331,7 +329,7 @@ theorem nativeSegmentLength_bound {i a : Nat}
 
 theorem nativeSegmentLabels_length {i a : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e)
     (ha : a < (timedCutsAt S epochOf rho hn e.node i).length)
     (hstart : nativeSegmentStart S epochOf rho hn i a = a) :
@@ -343,7 +341,7 @@ theorem nativeSegmentLabels_length {i a : Nat}
 
 theorem nativeSegmentLabels_getElem {i a q : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e) (hq : q < nativeSegmentLength S epochOf rho hn i a) :
     (nativeSegmentLabels S epochOf rho hn i a)[q]? =
       ((timedCutsAt S epochOf rho hn e.node i)[a + q]?).map Prod.snd := by
@@ -352,7 +350,7 @@ theorem nativeSegmentLabels_getElem {i a q : Nat}
 
 theorem nativeSegmentLabels_delivery_tag (hv : rho.ExecutionValid) {v : V} {i a : Nat}
     {t : Time}
-        {o : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        {o : (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some (.deliver v o t))
     (ha : a < (timedCutsAt S epochOf rho hn v i).length)
     (hstart : nativeSegmentStart S epochOf rho hn i a = a) :

@@ -17,13 +17,13 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
 private theorem dutiesCuts_getElem?_duty (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty)
     {p : Nat} {d} (hp : ds[p]? = some d)
     {q : Nat} {c : Cut (goldilocksNode (S.params (pubOf E) hn))}
     (hq : (dutyCuts S epochOf rho hn v (rho.runDuties v nd (ds.take p)).1 d)[q]? = some c) :
@@ -45,8 +45,8 @@ omit [DecidableEq V] in
 /-- Recover the duty and its exact native prefix from a cut's position in
 the duty fold. Empty duties do not consume a cut position. -/
 theorem dutiesCuts_origin (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty)
     {q : Nat} {c : Cut (goldilocksNode (S.params (pubOf E) hn))}
     (hq : (dutiesCuts S epochOf rho hn v nd ds)[q]? = some c) :
     ∃ p d r, ds[p]? = some d ∧
@@ -72,8 +72,8 @@ theorem dutiesCuts_origin (v : V)
 
 omit [DecidableEq V] in
 private theorem dutiesCuts_prefix_length_mono (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty)
     {p q : Nat} (hpq : p ≤ q) :
     (dutiesCuts S epochOf rho hn v nd (ds.take p)).length ≤
       (dutiesCuts S epochOf rho hn v nd (ds.take q)).length := by
@@ -85,8 +85,8 @@ private theorem dutiesCuts_prefix_length_mono (v : V)
 
 omit [DecidableEq V] in
 private theorem dutiesCuts_member_before_next (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty)
     {p : Nat} {d} (hp : ds[p]? = some d)
     {c : Cut (goldilocksNode (S.params (pubOf E) hn))}
     (hc : c ∈ dutyCuts S epochOf rho hn v (rho.runDuties v nd (ds.take p)).1 d) :
@@ -109,30 +109,29 @@ noncomputable def engineDutyPrefix (v : V) (i p : Nat) :
   match rho.events[i]? with
   | some (.tick _ t) =>
       dutiesCuts S epochOf rho hn v
-        ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+        ⟨(dynastyProto S epochOf E).clock
           (rho.stateBefore i v).st t (Model.mempool rho.inbox v t),
           (rho.stateBefore i v).seen⟩
-        (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties
+        (((dynastyProto S epochOf E).duties
             t).take p)
   | some (.deliver _ o t) =>
       visitCuts (stateAt S epochOf rho hn v i).envelope.voteIO (Model.digests rho.hash o)
         (stateAt S epochOf rho hn v i) o ++
       dutiesCuts S epochOf rho hn v
-        ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).process
+        ⟨(dynastyProto S epochOf E).process
           (rho.stateBefore i v).st o (Model.digests rho.hash o),
           (rho.stateBefore i v).seen ++ [o]⟩
-        (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-            E).deliverDuties
+        (((dynastyProto S epochOf E).deliverDuties
             t).take p)
   | _ => []
 
 theorem engineDutyPrefix_tick {v : V} {i p : Nat} {t : Time}
     (he : rho.events[i]? = some (.tick v t)) :
     engineDutyPrefix S epochOf rho hn v i p = dutiesCuts S epochOf rho hn v
-      ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+      ⟨(dynastyProto S epochOf E).clock
         (rho.stateBefore i v).st t (Model.mempool rho.inbox v t),
         (rho.stateBefore i v).seen⟩
-      (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t).take
+      (((dynastyProto S epochOf E).duties t).take
           p) :=
           by
   simp only [engineDutyPrefix, he]
@@ -143,11 +142,10 @@ theorem engineDutyPrefix_deliver {v : V} {i p : Nat} {t : Time} {o}
       visitCuts (stateAt S epochOf rho hn v i).envelope.voteIO (Model.digests rho.hash o)
         (stateAt S epochOf rho hn v i) o ++
       dutiesCuts S epochOf rho hn v
-        ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).process
+        ⟨(dynastyProto S epochOf E).process
           (rho.stateBefore i v).st o (Model.digests rho.hash o),
           (rho.stateBefore i v).seen ++ [o]⟩
-        (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-            E).deliverDuties
+        (((dynastyProto S epochOf E).deliverDuties
             t).take p) := by
   simp only [engineDutyPrefix, he]
 
@@ -167,11 +165,11 @@ theorem engineDutyPrefix_length_mono {v : V} {i p q : Nat} {nd}
 theorem engineDutyCut_native_at {v : V} {i p : Nat} {nd} {d}
     (hc : EngineDutyCut S epochOf rho v i p nd)
     (hd : (∃ t, rho.events[i]? = some (.tick v t) ∧
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t)[p]?
+        ((dynastyProto S epochOf E).duties t)[p]?
             =
             some d) ∨
       ∃ t o, rho.events[i]? = some (.deliver v o t) ∧
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).deliverDuties
+        ((dynastyProto S epochOf E).deliverDuties
             t)[p]? = some d)
     {q : Nat} {c : Cut (goldilocksNode (S.params (pubOf E) hn))}
     (hq : (dutyCuts S epochOf rho hn v nd d)[q]? = some c) :
@@ -207,20 +205,19 @@ theorem engineDutyCut_native_at {v : V} {i p : Nat} {nd} {d}
 theorem engineDutyCut_before_next {v : V} {i p : Nat} {nd} {d}
     (hc : EngineDutyCut S epochOf rho v i p nd)
     (hd : (∃ t, rho.events[i]? = some (.tick v t) ∧
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t)[p]?
+        ((dynastyProto S epochOf E).duties t)[p]?
             =
             some d) ∨
       ∃ t o, rho.events[i]? = some (.deliver v o t) ∧
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).deliverDuties
+        ((dynastyProto S epochOf E).deliverDuties
             t)[p]? = some d)
     {q : Nat} {c : Cut (goldilocksNode (S.params (pubOf E) hn))}
     (hq : (dutyCuts S epochOf rho hn v nd d)[q]? = some c) :
     (engineDutyPrefix S epochOf rho hn v i p).length + q <
       (engineDutyPrefix S epochOf rho hn v i (p + 1)).length := by
   have local_bound
-      (base : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-          E))
-      (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+      (base : Model.Node (dynastyProto S epochOf E))
+      (ds : List (dynastyProto S epochOf E).Duty)
       (hd : ds[p]? = some d)
       (hq : (dutyCuts S epochOf rho hn v (rho.runDuties v base (ds.take p)).1 d)[q]? = some c) :
       (dutiesCuts S epochOf rho hn v base (ds.take p)).length + q <

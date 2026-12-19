@@ -12,7 +12,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- Every actual tick block call supplies its own post-event carrier. The
@@ -83,7 +83,7 @@ theorem nativeACTrace_acceptance_carrier (hv : rho.ExecutionValid)
     (hc : (nativeACTrace S epochOf rho hn).AcceptAt y k B) :
     ∃ (i : Nat)
         (e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object),
+        (dynastyProto S epochOf E).Object),
       rho.events[i]? = some e ∧ e.node = rho.key y ∧
       e.time = (nativeACTrace S epochOf rho hn).time k ∧
       ∃ p : Option (Wire (Fintype.card V) S.vote),

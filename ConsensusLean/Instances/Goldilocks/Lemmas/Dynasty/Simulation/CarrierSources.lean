@@ -378,38 +378,38 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 private abbrev HeldInventory
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State) :=
+    (st : (dynastyProto S epochOf E).State) :=
   WrappersHeld (st.1 hn).fg.tree (st.1 hn).envelope
 
 omit [DecidableEq V] in
 private theorem act_heldInventory
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (st : (dynastyProto S epochOf E).State)
+    (d : (dynastyProto S epochOf E).Duty)
     (h : HeldInventory S epochOf hn st) :
     HeldInventory S epochOf hn
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act st
+        ((dynastyProto S epochOf E).act st
             d).1 := by
   cases d with
   | propose s hs =>
-    dsimp only [HeldInventory, protoOf, compiled, compile, withMempool,
+    dsimp only [HeldInventory, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     exact wrappersHeld_propose _ _ _ s h
   | act s k => exact h
   | pollPropose t =>
-    dsimp only [HeldInventory, protoOf, compiled, compile, withMempool,
+    dsimp only [HeldInventory, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     simpa only [wrappersHeld_iff, pendingWrappers_eq, AsChainShape.nodeOps] using
       wrappersHeld_nodeTick (S.sign (pubOf E)) (S.release (pubOf E)) (st.1 hn) h
   | poll t =>
-    dsimp only [HeldInventory, protoOf, compiled, compile,
+    dsimp only [HeldInventory, dynastyProto, dynastyFamily, protoOf, compiled, compile,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
@@ -418,16 +418,15 @@ private theorem act_heldInventory
 /-- Native wrapper sources survive all engine events, including recursive
 receipts, own releases, queue draining and restart clock transport. -/
 theorem step_wrappersHeld
-    (w : V → Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E))
+    (w : V → Model.Node (dynastyProto S epochOf E))
     (e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object) (v :
+        (dynastyProto S epochOf E).Object) (v :
             V)
     (h : WrappersHeld ((w v).st.1 hn).fg.tree ((w v).st.1 hn).envelope) :
     WrappersHeld ((rho.step w e v).st.1 hn).fg.tree
       ((rho.step w e v).st.1 hn).envelope := by
   have hr : ∀ st o hs, HeldInventory S epochOf hn st → HeldInventory S epochOf hn
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).recordOwn st o
+      ((dynastyProto S epochOf E).recordOwn st o
           hs) :=
           by
     intro st o hs h
@@ -441,7 +440,8 @@ theorem step_wrappersHeld
         (fun st d _ h => act_heldInventory S epochOf hn st d h)
         (fun st o hs _ h => hr st o hs h) (by
           simpa only [HeldInventory, wrappersHeld_iff, pendingWrappers_eq,
-            protoOf, compiled, compile, withMempool, Shape.unweighted, AsChainShape.goldilocks,
+            dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool, Shape.unweighted,
+            AsChainShape.goldilocks,
             Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps,
             dite_eq_left hn, AsChainShape.nodeOps] using h)
     · simpa only [Model.Run.step, Function.update_of_ne (Ne.symm he)] using h
@@ -491,9 +491,8 @@ theorem stateAt_wrappersHeld (v : V) (i : Nat) :
       rw [pendingWrappers_eq] at ho
       exact False.elim (List.not_mem_nil ho)
   have fold : ∀ (es : List (Model.Event V
-      (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object))
-      (w : V → Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-          E)),
+      (dynastyProto S epochOf E).Object))
+      (w : V → Model.Node (dynastyProto S epochOf E)),
       (∀ v, HeldInventory S epochOf hn (w v).st) →
       ∀ v, HeldInventory S epochOf hn ((es.foldl rho.step w) v).st := by
     intro es

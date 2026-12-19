@@ -74,7 +74,7 @@ theorem foldl_cutPost_reachable (encode : A.Payload → Nat) (acp₀ : A.Payload
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Goldilocks.AsChainShape.Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (Shape.compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 theorem timedMicroState_reachable (v : V) (i k : Nat) :

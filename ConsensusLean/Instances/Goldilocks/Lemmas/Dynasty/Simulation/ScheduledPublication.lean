@@ -12,21 +12,21 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- The actual proposal prefix after the clock write and the three leading duties. -/
 noncomputable def proposalPrefix (v : V) (i : Nat) (t : Time) :
-    Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E) :=
+    Model.Node (dynastyProto S epochOf E) :=
   (rho.runDuties v
-    ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+    ⟨(dynastyProto S epochOf E).clock
         (rho.stateBefore i v).st t
       (Model.mempool rho.inbox v t), (rho.stateBefore i v).seen⟩
     [.poll t.toNat, .poll t.toNat, .pollPropose t.toNat]).1
 
 theorem proposalPrefix_eq (v : V) (i : Nat) (t : Time) : proposalPrefix S epochOf rho v i t =
     (rho.runDuties v
-      ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+      ⟨(dynastyProto S epochOf E).clock
           (rho.stateBefore i v).st t
         (Model.mempool rho.inbox v t), (rho.stateBefore i v).seen⟩
       [.poll t.toNat, .poll t.toNat, .pollPropose t.toNat]).1 := by rfl
@@ -38,9 +38,8 @@ theorem proposalPrefix_published (hv : rho.ExecutionValid) (v : V) (i s : Nat) :
     ∀ a ∈ (nd.st.1 hn).fg.atts, attObj a ∈ nd.seen.flatMap Model.Obj.parts := by
   dsimp only
   let t := (S.params (pubOf E) hn).ts s
-  let clk : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-      E) :=
-    ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+  let clk : Model.Node (dynastyProto S epochOf E) :=
+    ⟨(dynastyProto S epochOf E).clock
         (rho.stateBefore i v).st t
       (Model.mempool rho.inbox v t), (rho.stateBefore i v).seen⟩
   have hi := engine_attInventory S epochOf rho hn v i
@@ -109,7 +108,7 @@ theorem scheduled_proposal_released_txs (hv : rho.ExecutionValid) {v : V} {i s :
     (Goldilocks.Simulation.slotAt?_zero_iff _ _ _).mpr
       ((S.params (pubOf E) hn).slotTime_eq s |>.symm |>.trans
         (Goldilocks.Simulation.slotTime_eq S hn s))
-  have hd : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t =
+  have hd : (dynastyProto S epochOf E).duties t =
       [.poll t.toNat, .poll t.toNat, .pollPropose t.toNat] ++
         .propose s hs :: [.poll t.toNat, .poll t.toNat] := by
     have hd := Goldilocks.Simulation.duties_eq (E := E) S t ht

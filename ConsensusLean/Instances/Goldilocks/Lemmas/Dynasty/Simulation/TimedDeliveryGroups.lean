@@ -7,7 +7,7 @@ open Shape Goldilocks.AsChainShape
 open Consensus.Model (pubOf protoOf)
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
@@ -33,7 +33,7 @@ theorem nativeTrace_delivery_groupAt (hv : rho.ExecutionValid)
     (proposer : Nat → Fin (Fintype.card V))
     (dg : Digest (List (FG.Att (Fintype.card V))) (AC.Payload (Fintype.card V)))
     {v : V} {i a : Nat} {t : Time}
-    {o : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+    {o : (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some (.deliver v o t))
     (ha : a < (timedCutsAt S epochOf rho hn v i).length)
     (hs : nativeSegmentStart S epochOf rho hn i a = a) :

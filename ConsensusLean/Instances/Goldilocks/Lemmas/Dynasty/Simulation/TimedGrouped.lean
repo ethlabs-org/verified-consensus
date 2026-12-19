@@ -9,7 +9,7 @@ open Shape Goldilocks.AsChainShape
 open Consensus.Model (pubOf protoOf)
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
   (tr : RunTrace (goldilocksNode (S.params (pubOf E) hn)))
   (hnodes : ∀ k, tr.node k = (nativeTrace S epochOf rho hn).node k)
@@ -25,7 +25,7 @@ theorem nativeTrace_event_group (hv : rho.ExecutionValid)
     (dg : Digest (List (FG.Att (Fintype.card V))) (AC.Payload (Fintype.card V)))
     {i a : Nat}
         {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e) (ha : a < (timedCutsAt S epochOf rho hn e.node i).length)
     (hs : nativeSegmentStart S epochOf rho hn i a = a) :
     ∃ tag, tr.GroupAtWith

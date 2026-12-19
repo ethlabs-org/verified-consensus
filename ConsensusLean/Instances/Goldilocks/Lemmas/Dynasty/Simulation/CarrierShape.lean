@@ -129,38 +129,38 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 private abbrev QueueShaped
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State) :=
+    (st : (dynastyProto S epochOf E).State) :=
   ForwardQueueCanonical (st.1 hn).envelope
 
 omit [DecidableEq V] in
 private theorem act_queueShaped
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (st : (dynastyProto S epochOf E).State)
+    (d : (dynastyProto S epochOf E).Duty)
     (h : QueueShaped S epochOf hn st) :
     QueueShaped S epochOf hn
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act st
+        ((dynastyProto S epochOf E).act st
             d).1 := by
   cases d with
   | propose s hs =>
-    dsimp only [QueueShaped, protoOf, compiled, compile, withMempool,
+    dsimp only [QueueShaped, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     exact propose_forwardQueueCanonical _ _ _ s h
   | act s k => exact h
   | pollPropose t =>
-    dsimp only [QueueShaped, protoOf, compiled, compile, withMempool,
+    dsimp only [QueueShaped, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     simpa only [forwardQueueCanonical_iff, AsChainShape.nodeOps] using
       nodeTick_forwardQueueCanonical (st.1 hn) (S.sign (pubOf E)) (S.release (pubOf E)) h
   | poll t =>
-    dsimp only [QueueShaped, protoOf, compiled, compile,
+    dsimp only [QueueShaped, dynastyProto, dynastyFamily, protoOf, compiled, compile,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
@@ -169,15 +169,14 @@ private theorem act_queueShaped
 /-- Every actual event preserves canonical carrier shape, without assumptions
 about successful publication, execution validity or honest participants. -/
 theorem step_forwardQueueCanonical
-    (w : V → Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E))
+    (w : V → Model.Node (dynastyProto S epochOf E))
     (e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object) (v :
+        (dynastyProto S epochOf E).Object) (v :
             V)
     (h : ForwardQueueCanonical ((w v).st.1 hn).envelope) :
     ForwardQueueCanonical ((rho.step w e v).st.1 hn).envelope := by
   have hr : ∀ st o hs, QueueShaped S epochOf hn st → QueueShaped S epochOf hn
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).recordOwn st o
+      ((dynastyProto S epochOf E).recordOwn st o
           hs) :=
           by
     intro st o hs h
@@ -224,9 +223,8 @@ theorem stateAt_forwardQueueCanonical (v : V) (i : Nat) :
     rw [forwardQueueCanonical_iff]
     exact fun q h => False.elim (List.not_mem_nil h)
   have fold : ∀ (es : List (Model.Event V
-      (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object))
-      (w : V → Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-          E)),
+      (dynastyProto S epochOf E).Object))
+      (w : V → Model.Node (dynastyProto S epochOf E)),
       (∀ v, ForwardQueueCanonical ((w v).st.1 hn).envelope) →
       ∀ v, ForwardQueueCanonical (((es.foldl rho.step w) v).st.1 hn).envelope := by
     intro es

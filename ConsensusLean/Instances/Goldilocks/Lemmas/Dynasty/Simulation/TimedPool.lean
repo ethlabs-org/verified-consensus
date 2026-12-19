@@ -91,14 +91,15 @@ private theorem proposal_payload_valid_of_pool {sp : AC.ACParams} {FGP : Type}
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 theorem nativeACTrace_init_pool (y : Fin (Fintype.card V)) (s : Nat) :
     ((nativeACTrace S epochOf rho hn).init y).pool s = [] := by
   rw [nativeACTrace_init_eq, nativeTrace_init_eq]
   change ((rho.initWorld (rho.key y)).st.1 hn).node.ac.pool s = []
-  dsimp only [Model.Run.initWorld, protoOf, compiled, compile, withMempool,
+  dsimp only [Model.Run.initWorld, dynastyProto, dynastyFamily, protoOf, compiled, compile,
+    withMempool,
     Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
     Goldilocks.NodeAsChainShape.familyOps]
   change ((Goldilocks.AsChainShape.nodeOps (S.params (pubOf E) hn) S.vote

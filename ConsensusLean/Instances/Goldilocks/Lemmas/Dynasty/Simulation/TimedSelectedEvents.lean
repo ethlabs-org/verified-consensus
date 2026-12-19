@@ -19,7 +19,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
   (tr : RunTrace (goldilocksNode (S.params (pubOf E) hn)))
   (hnodes : ∀ k, tr.node k = (nativeTrace S epochOf rho hn).node k)

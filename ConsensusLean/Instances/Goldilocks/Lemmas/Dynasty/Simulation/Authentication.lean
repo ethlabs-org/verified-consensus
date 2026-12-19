@@ -11,7 +11,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- Admission authenticates the tagged header hash from the actual received object's
@@ -257,13 +257,12 @@ section Engine
 variable [DecidableEq V]
 
 private abbrev Auth
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E)) :=
+    (nd : Model.Node (dynastyProto S epochOf E)) :=
   Authenticated rho.hash (nd.st.1 hn).fg
 
 omit [DecidableEq V] in
 private theorem release_auth (k : Fin (Fintype.card V))
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
         cs
     (h : Auth S epochOf rho hn nd)
     (hc : ∀ o ∈ cs, CanonicalOwn (sp := S.params (pubOf E) hn) o) :
@@ -274,30 +273,30 @@ private theorem release_auth (k : Fin (Fintype.card V))
 
 omit [DecidableEq V] in
 private theorem act_auth
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (d : (dynastyProto S epochOf E).Duty)
     (h : Auth S epochOf rho hn nd) : Auth S epochOf rho hn
-      ⟨((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+      ⟨((dynastyProto S epochOf E).act nd.st
           d).1,
           nd.seen⟩ := by
   cases d with
   | act s k => exact h
   | propose s hs =>
-    dsimp only [Auth, protoOf, compiled, compile, withMempool,
+    dsimp only [Auth, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     simp only [AsChainShape.nodeOps, propose_fg]
     exact h
   | pollPropose t =>
-    dsimp only [Auth, protoOf, compiled, compile, withMempool,
+    dsimp only [Auth, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     simp only [AsChainShape.nodeOps, nodeTick_fg]
     exact h
   | poll t =>
-    dsimp only [Auth, protoOf, compiled, compile,
+    dsimp only [Auth, dynastyProto, dynastyFamily, protoOf, compiled, compile,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
@@ -305,7 +304,7 @@ private theorem act_auth
 
 omit [DecidableEq V] in
 private theorem duties_auth (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
         ds
     (h : Auth S epochOf rho hn nd) : Auth S epochOf rho hn (rho.runDuties v nd ds).1 := by
   induction ds generalizing nd with
@@ -321,7 +320,7 @@ private theorem duties_auth (v : V)
 
 omit [DecidableEq V] in
 private theorem gossip_auth (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
         t
     (h : Auth S epochOf rho hn nd) : Auth S epochOf rho hn
       (Model.releaseAll _ rho.hash (rho.ownKey v) nd (Model.gossipCandidates _ nd.st t)).1 := by

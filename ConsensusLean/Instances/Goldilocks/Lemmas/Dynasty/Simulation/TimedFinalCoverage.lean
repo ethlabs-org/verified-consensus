@@ -22,7 +22,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- Three actual selected anchor steps give replay finality coverage at any
@@ -97,7 +97,7 @@ admission of the last carrier is supplied under finalized ancestry. This
 keeps processing, admission and cache adoption as distinct obligations. -/
 theorem native_anchor_reader_cache_covers
     (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run)
     {B : Fin 4 → Blk (S.params (pubOf run.1) hn)}
@@ -140,7 +140,7 @@ actual publication of the last anchor. Admission is derived from network
 service; chain and selected-step suppliers remain independent premises. -/
 theorem native_anchor_ready_cache_covers
     (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run)
     {g : Time} (hnet : run.2.log.PSync run.2.point g)
@@ -234,7 +234,7 @@ at different honest times. A later compromise of the source does not erase
 the already authenticated replay finalization. -/
 theorem native_reader_cache_covers_at_times
     (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run)
     (x y : Fin (Fintype.card V)) (i j : Nat) (t u : Time)

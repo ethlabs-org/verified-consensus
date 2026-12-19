@@ -52,12 +52,12 @@ end
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
 theorem calendarCalls_releaseCuts (k : Fin (Fintype.card V))
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
         cs :
     calendarCalls (releaseCuts S epochOf rho hn k nd cs) = [] := by
   induction cs generalizing nd with
@@ -71,7 +71,7 @@ theorem calendarCalls_releaseCuts (k : Fin (Fintype.card V))
 
 omit [DecidableEq V] in
 theorem calendarCalls_dutyCuts_propose (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
         s hs :
     calendarCalls (dutyCuts S epochOf rho hn v nd (.propose s hs)) = [] := by
   classical
@@ -84,7 +84,7 @@ theorem calendarCalls_dutyCuts_propose (v : V)
 
 omit [DecidableEq V] in
 theorem calendarCalls_dutyCuts_act (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
         s k :
     calendarCalls (dutyCuts S epochOf rho hn v nd (.act s k)) = [] := by
   classical
@@ -97,7 +97,7 @@ theorem calendarCalls_dutyCuts_act (v : V)
 
 omit [DecidableEq V] in
 theorem calendarCalls_dutyCuts_poll (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
         t
     (hsel : rho.ownKey v ∈ rho.sel .poll) :
     calendarCalls (dutyCuts S epochOf rho hn v nd (.poll t)) =
@@ -105,7 +105,7 @@ theorem calendarCalls_dutyCuts_poll (v : V)
   classical
   rw (config := { transparency := .default }) [dutyCuts_eq]
   rw [ite_eq_left (show rho.ownKey v ∈ rho.sel
-    ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).role (.poll t))
+    ((dynastyProto S epochOf E).role (.poll t))
         from
         hsel)]
   rw (config := { transparency := .default })
@@ -115,7 +115,7 @@ theorem calendarCalls_dutyCuts_poll (v : V)
 open Classical in
 omit [DecidableEq V] in
 theorem calendarCalls_dutyCuts_pollPropose (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
         t
     (hsel : rho.ownKey v ∈ rho.sel .poll) :
     calendarCalls (dutyCuts S epochOf rho hn v nd (.pollPropose t)) =
@@ -124,7 +124,7 @@ theorem calendarCalls_dutyCuts_pollPropose (v : V)
   classical
   rw (config := { transparency := .default }) [dutyCuts_eq]
   rw [ite_eq_left (show rho.ownKey v ∈ rho.sel
-    ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).role
+    ((dynastyProto S epochOf E).role
         (.pollPropose t))
         from hsel)]
   rw (config := { transparency := .default })
@@ -135,7 +135,7 @@ omit [DecidableEq V] in
 /-- Apart from the public tick duty, the engine can only consume a pending
 source update, never create a new tick or rearm the update flag. -/
 theorem calendarCalls_duties_no_tick (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (ds : List (ShapeDuty S.vote.Kind))
     (hds : ∀ t, .pollPropose t ∉ ds)
     (hsel : rho.ownKey v ∈ rho.sel .poll)
@@ -164,8 +164,7 @@ theorem calendarCalls_duties_no_tick (v : V)
       rw (config := { transparency := .default }) [rho.dutyStep_eq]
       split
       · apply Model.releaseAll_invariant
-          (fun st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-              E).State =>
+          (fun st : (dynastyProto S epochOf E).State =>
             (st.1 hn).envelope.fgDue = false) rho.hash (rho.ownKey v)
         · intro st o hs _ h
           exact (recordOwn_due (st.1 hn) o hs).trans h
@@ -177,7 +176,7 @@ omit [DecidableEq V] in
 /-- The leading drains are calendar stutters when the engine starts with no
 pending update; the public tick then supplies its unique clock call. -/
 theorem calendarCalls_leadingDuties (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
         t
     (hsel : rho.ownKey v ∈ rho.sel .poll)
     (hd : (nd.st.1 hn).envelope.fgDue = false) :
@@ -202,7 +201,7 @@ omit [DecidableEq V] in
 /-- The native flag immediately after the leading drains and public tick is
 the signing calendar at that clock, or false at a private clock. -/
 theorem leadingDuties_due (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
         t
     (hsel : rho.ownKey v ∈ rho.sel .poll) :
     let mid := (rho.dutyStep v (rho.dutyStep v nd (.poll t)).1 (.poll t)).1
@@ -220,7 +219,7 @@ theorem leadingDuties_due (v : V)
 
 omit [DecidableEq V] in
 theorem calendarCalls_proposeAt (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
         t :
     calendarCalls (dutiesCuts S epochOf rho hn v nd
       ((skeleton (pubOf E) S.vote).proposeAt t)) = [] ∧
@@ -242,7 +241,7 @@ theorem calendarCalls_proposeAt (v : V)
 
 omit [DecidableEq V] in
 theorem calendarCalls_duties_append (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (xs ys : List (ShapeDuty S.vote.Kind)) :
     calendarCalls (dutiesCuts S epochOf rho hn v nd (xs ++ ys)) =
       calendarCalls (dutiesCuts S epochOf rho hn v nd xs) ++
@@ -261,13 +260,13 @@ omit [DecidableEq V] in
 /-- The native duty sequence has one tick and, exactly when armed at that
 tick, one source update. The two trailing polls cannot sign twice. -/
 theorem calendarCalls_tickDuties (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
         t
     (ht : 0 ≤ t) (hsel : rho.ownKey v ∈ rho.sel .poll)
     (hd : (nd.st.1 hn).envelope.fgDue = false) :
     let mid := (rho.dutyStep v (rho.dutyStep v nd (.poll t.toNat)).1 (.poll t.toNat)).1
     calendarCalls (dutiesCuts S epochOf rho hn v nd
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t)) =
+      ((dynastyProto S epochOf E).duties t)) =
       if (S.params (pubOf E) hn).toParams.IsPublic (nd.st.1 hn).envelope.now then
         [false] ++ if S.sign (pubOf E) (mid.st.1 hn).envelope.self
           (nd.st.1 hn).envelope.now then [true] else []
@@ -278,8 +277,7 @@ theorem calendarCalls_tickDuties (v : V)
   let next := (rho.runDuties v pre ((skeleton (pubOf E) S.vote).proposeAt t)).1
   have hpre := leadingDuties_due S epochOf rho hn v nd t.toNat hsel
   have hnext := (calendarCalls_proposeAt S epochOf rho hn v pre t).2
-  have hduties : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-      E).duties t =
+  have hduties : (dynastyProto S epochOf E).duties t =
       [.poll t.toNat, .poll t.toNat, .pollPropose t.toNat] ++
         (skeleton (pubOf E) S.vote).proposeAt t ++ [.poll t.toNat, .poll t.toNat] := by
     change (skeleton (pubOf E) S.vote).duties t = _
@@ -311,22 +309,23 @@ theorem calendarCalls_tickDuties (v : V)
 
 omit [DecidableEq V] in
 private theorem dutyStep_poll_self (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
         t
     (hsel : rho.ownKey v ∈ rho.sel .poll) :
     ((rho.dutyStep v nd (.poll t)).1.st.1 hn).envelope.self =
       (nd.st.1 hn).envelope.self := by
   rw (config := { transparency := .default }) [rho.dutyStep_eq]
   rw [ite_eq_left (show rho.ownKey v ∈ rho.sel
-    ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).role (.poll t))
+    ((dynastyProto S epochOf E).role (.poll t))
         from
         hsel)]
   apply Model.releaseAll_invariant
-    (fun st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State =>
+    (fun st : (dynastyProto S epochOf E).State =>
       (st.1 hn).envelope.self = (nd.st.1 hn).envelope.self) rho.hash (rho.ownKey v)
   · intro st o hs _ h
     exact (congrArg Prod.fst (recordOwn_identity (st.1 hn) o hs)).trans h
-  · dsimp only [protoOf, compiled, compile, Shape.unweighted, AsChainShape.goldilocks,
+  · dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, Shape.unweighted,
+      AsChainShape.goldilocks,
       Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     exact congrArg Prod.fst (pollBatch_identity _ _ (t : Time))
@@ -336,7 +335,7 @@ omit [DecidableEq V] in
 /-- Calendar calls of an actual awake tick, with the signing calendar read
 at the engine key and the actual tick time. -/
 theorem calendarCalls_engineTickCuts (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
         t
     (ht : 0 ≤ t) (hsel : rho.ownKey v ∈ rho.sel .poll)
     (hd : (nd.st.1 hn).envelope.fgDue = false)
@@ -350,7 +349,7 @@ theorem calendarCalls_engineTickCuts (v : V)
   · rw [ite_eq_left hw, dutiesGossipCuts_eq, calendarCalls_append, calendarCalls_releaseCuts,
       List.append_nil]
     rw [calendarCalls_tickDuties S epochOf rho hn v
-      ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock nd.st t
+      ⟨(dynastyProto S epochOf E).clock nd.st t
         (Model.mempool rho.inbox v t), nd.seen⟩ t ht hsel hd]
     rw [dutyStep_poll_self S epochOf rho hn _ _ _ hsel,
       dutyStep_poll_self S epochOf rho hn _ _ _ hsel]
@@ -367,7 +366,7 @@ omit [DecidableEq V] in
 /-- Receipt traversal and the delivery poll do not tick or sign when the
 engine starts with its boundary invariant. -/
 theorem calendarCalls_engineDeliveryCuts (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
         t o
     (ht : 0 ≤ t) (hsel : rho.ownKey v ∈ rho.sel .poll)
     (hd : (nd.st.1 hn).envelope.fgDue = false) :
@@ -403,8 +402,7 @@ theorem calendarCalls_actual_tick (hv : rho.ExecutionValid) {v : V} {i : Nat} {t
     decide_eq_true_eq]
 
 theorem calendarCalls_actual_delivery (hv : rho.ExecutionValid) {v : V} {i : Nat}
-    {t : Time} {o : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E).Object}
+    {t : Time} {o : (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some (.deliver v o t)) :
     calendarCalls (engineDeliveryCuts S epochOf rho hn v t (rho.stateBefore i v) o) = [] :=
   calendarCalls_engineDeliveryCuts S epochOf rho hn v _ t o
@@ -416,7 +414,7 @@ open Classical in
 have no tick or source update; public ticks follow the setup calendar. -/
 theorem calendarCalls_timedCutsAt (hv : rho.ExecutionValid) {i : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e) :
     calendarCalls ((timedCutsAt S epochOf rho hn e.node i).map Prod.snd) =
       match e with

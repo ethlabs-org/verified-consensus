@@ -13,7 +13,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- Addresses of native micro-cuts in engine order, retaining the engine
@@ -25,7 +25,7 @@ noncomputable def nativeEventAddresses (i : Nat) : List (Nat × Nat) :=
 
 theorem nativeEventAddresses_length {i : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e) :
     (nativeEventAddresses S epochOf rho hn i).length =
       (timedCutsAt S epochOf rho hn e.node i).length := by
@@ -119,7 +119,7 @@ theorem nativeAddress_origin {n k i j : Nat}
 
 theorem nativeAddress_at {i j : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e) (hj : j < (timedCutsAt S epochOf rho hn e.node i).length) :
     (nativeAddresses S epochOf rho hn rho.events.length)[nativeCutMap S epochOf rho hn i + j]? =
       some (i, j) := by
@@ -324,7 +324,7 @@ theorem nativeFGTrace_eq : nativeFGTrace S epochOf rho hn = {
 
 theorem nativeTrace_at {i j : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     {tc : Time × Cut (goldilocksNode (S.params (pubOf E) hn))}
     (he : rho.events[i]? = some e) (hc : (timedCutsAt S epochOf rho hn e.node i)[j]? = some tc) :
     let k := nativeCutMap S epochOf rho hn i + j
@@ -350,7 +350,7 @@ theorem nativeACTrace_callAt (y : Fin (Fintype.card V)) (k : Nat)
 
 theorem nativeTrace_micro {i : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e) (j : Nat)
     (hj : j ≤ (timedCutsAt S epochOf rho hn e.node i).length)
     (hstart : ∀ y, (nativeTrace S epochOf rho hn).state y (nativeCutMap S epochOf rho hn i) =
@@ -420,7 +420,7 @@ theorem nativeTrace_state_boundary (i : Nat) (y : Fin (Fintype.card V)) :
 
 theorem nativeTrace_state_at {i j : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e) (hj : j ≤ (timedCutsAt S epochOf rho hn e.node i).length) :
     (nativeTrace S epochOf rho hn).state (rho.ownKey e.node) (nativeCutMap S epochOf rho hn i + j) =
       timedMicroState S epochOf rho hn e.node i j := by
@@ -476,7 +476,7 @@ theorem nativeACTrace_state (y : Fin (Fintype.card V)) (k : Nat) :
 
 theorem nativeACTrace_state_at {i j : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e) (hj : j ≤ (timedCutsAt S epochOf rho hn e.node i).length) :
     (nativeACTrace S epochOf rho hn).state (rho.ownKey e.node)
         (nativeCutMap S epochOf rho hn i + j) =

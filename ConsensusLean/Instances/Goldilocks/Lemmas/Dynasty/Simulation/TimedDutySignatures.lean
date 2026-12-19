@@ -14,7 +14,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- A successful native signature names the validator executing its cut. -/
@@ -53,11 +53,11 @@ private theorem engineSignsAt_before_next_duty {v : V} {i p : Nat}
     rw (config := { transparency := .default }) [actCuts_poll]
     exact hpoll
   have hds : (∃ t, rho.events[i]? = some (.tick v t) ∧
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t)[p]? =
+      ((dynastyProto S epochOf E).duties t)[p]? =
           some
           (.poll n)) ∨
       ∃ t o, rho.events[i]? = some (.deliver v o t) ∧
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).deliverDuties
+        ((dynastyProto S epochOf E).deliverDuties
             t)[p]? =
           some (.poll n) := by
     rcases hd with ⟨t, he, _, hd⟩ | ⟨t, o, he, hd⟩
@@ -103,11 +103,11 @@ including a held row flushed before the current update signs anything. -/
 private theorem engine_poll_att_nativeSignAt {v : V} {i p : Nat} {nd} {n}
     (hc : EngineDutyCut S epochOf rho v i p nd)
     (hd : (∃ t, rho.events[i]? = some (.tick v t) ∧
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t)[p]?
+        ((dynastyProto S epochOf E).duties t)[p]?
             =
             some (.poll n)) ∨
       ∃ t o, rho.events[i]? = some (.deliver v o t) ∧
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).deliverDuties
+        ((dynastyProto S epochOf E).deliverDuties
             t)[p]? =
           some (.poll n))
     (hsel : rho.ownKey v ∈ rho.sel .poll) {q : Nat} {a : FG.Att (Fintype.card V)}
@@ -148,11 +148,11 @@ identity. No honesty premise is needed for this local-client case. -/
 theorem engine_poll_att_native_unforgeable {v : V} {i p : Nat} {nd} {n}
     (hc : EngineDutyCut S epochOf rho v i p nd)
     (hd : (∃ t, rho.events[i]? = some (.tick v t) ∧
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t)[p]?
+        ((dynastyProto S epochOf E).duties t)[p]?
             =
             some (.poll n)) ∨
       ∃ t o, rho.events[i]? = some (.deliver v o t) ∧
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).deliverDuties
+        ((dynastyProto S epochOf E).deliverDuties
             t)[p]? =
           some (.poll n))
     (hsel : rho.ownKey v ∈ rho.sel .poll) {q : Nat} {a : FG.Att (Fintype.card V)}
@@ -168,8 +168,7 @@ theorem engine_poll_att_native_unforgeable {v : V} {i p : Nat} {nd} {n}
 strictly before the duty, even if its release was earlier in this event. -/
 theorem engine_seen_att_nativeSignAt (hv : rho.ExecutionValid) {v u : V}
     {i p : Nat}
-        {nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-            E)}
+        {nd : Model.Node (dynastyProto S epochOf E)}
     (hc : EngineDutyCut S epochOf rho v i p nd)
     (hu : u ∉ rho.faultyAt (rho.cutTime (i + 1)))
     {a : FG.Att (Fintype.card V)} (ha : a.val = rho.ownKey u)

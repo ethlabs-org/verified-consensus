@@ -118,7 +118,7 @@ omit hc hg ha in
 /-- Dynasty reads are nested already from local reachability and the AC frame law. -/
 theorem engine_nested {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (Shape.compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E) :
+    (rho : Model.Run (dynastyFamily S epochOf) E) :
     (Shape.chainTrace rho).Nested .finalized .confirmed := by
   intro v i _ _
   have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.mpr ⟨v⟩
@@ -159,7 +159,7 @@ omit hc hg ha in
 /-- Finalized chains extend between all engine cuts, independently of fault or clock laws. -/
 theorem engine_final_monotone {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (Shape.compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E) :
+    (rho : Model.Run (dynastyFamily S epochOf) E) :
     (Shape.chainTrace rho).Monotone .finalized 0 := by
   intro v i j _ hij _ _ _
   have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.mpr ⟨v⟩

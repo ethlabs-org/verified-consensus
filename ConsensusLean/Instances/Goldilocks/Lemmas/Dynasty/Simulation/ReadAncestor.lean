@@ -55,7 +55,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V]
   (S : Setup) (epochOf : Nat → Nat)
-  (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run) (hn : 1 ≤ Fintype.card V)
+  (run : (dynastySys S epochOf V).Run) (hn : 1 ≤ Fintype.card V)
 
 set_option backward.isDefEq.respectTransparency false in
 /-- **Honest ancestors of a captured block are captured.** At an honest engine boundary, a

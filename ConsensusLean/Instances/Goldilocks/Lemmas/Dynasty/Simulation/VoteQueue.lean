@@ -331,7 +331,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
@@ -339,14 +339,14 @@ omit [DecidableEq V] in
 exactly as the native poll left it. -/
 theorem dutyStep_poll_outbox (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) t
+        (dynastyProto S epochOf E)) t
     (hsel : rho.ownKey v ∈ rho.sel .poll) :
     ((rho.dutyStep v nd (.poll t)).1.st.1 hn).envelope.outbox =
       (AsChainShape.pollBatch (S.release (pubOf E)) (nd.st.1 hn)
         (t : Time)).1.envelope.outbox := by
   have hr : ∀
       (n : Model.Node
-          (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) cs,
+          (dynastyProto S epochOf E)) cs,
       (∀ o ∈ cs, ∃ a b children, o = Model.Obj.mk a (.data b) children) →
       ((Model.releaseAll _ rho.hash (rho.ownKey v) n cs).1.st.1 hn).envelope.outbox =
         (n.st.1 hn).envelope.outbox := by
@@ -363,11 +363,12 @@ theorem dutyStep_poll_outbox (v : V)
       · exact ih _ tail
   rw (config := { transparency := .default }) [rho.dutyStep_eq]
   rw [ite_eq_left (show rho.ownKey v ∈ rho.sel
-    ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).role
+    ((dynastyProto S epochOf E).role
         (.poll t)) from
         hsel)]
   rw [hr]
-  · dsimp only [protoOf, compiled, compile, Shape.unweighted, AsChainShape.goldilocks,
+  · dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, Shape.unweighted,
+      AsChainShape.goldilocks,
       Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     rfl
@@ -383,20 +384,21 @@ omit [DecidableEq V] in
 not rearm it. -/
 theorem dutyStep_poll_due (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) t
+        (dynastyProto S epochOf E)) t
     (hsel : rho.ownKey v ∈ rho.sel .poll) :
     ((rho.dutyStep v nd (.poll t)).1.st.1 hn).envelope.fgDue = false := by
   rw (config := { transparency := .default }) [rho.dutyStep_eq]
   rw [ite_eq_left (show rho.ownKey v ∈ rho.sel
-    ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).role
+    ((dynastyProto S epochOf E).role
         (.poll t)) from
         hsel)]
   apply Model.releaseAll_invariant
-    (fun st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State =>
+    (fun st : (dynastyProto S epochOf E).State =>
       (st.1 hn).envelope.fgDue = false) rho.hash (rho.ownKey v)
   · intro st o hs _ h
     exact (recordOwn_due (st.1 hn) o hs).trans h
-  · dsimp only [protoOf, compiled, compile, Shape.unweighted, AsChainShape.goldilocks,
+  · dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, Shape.unweighted,
+      AsChainShape.goldilocks,
       Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     exact pollBatch_due (S.release (pubOf E)) (nd.st.1 hn) (t : Time)
@@ -405,7 +407,7 @@ omit [DecidableEq V] in
 /-- A second native engine poll only drains the first poll's remaining queue. -/
 theorem two_duty_polls_empty (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) t t'
+        (dynastyProto S epochOf E)) t t'
     (hsel : rho.ownKey v ∈ rho.sel .poll)
     (hb : (nd.st.1 hn).envelope.outbox.length ≤ 1) :
     (((rho.dutyStep v (rho.dutyStep v nd (.poll t)).1 (.poll t')).1.st.1 hn)
@@ -424,7 +426,7 @@ omit [DecidableEq V] in
 native tick state with the held-release flag set. -/
 theorem dutyStep_pollPropose_state (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) t
+        (dynastyProto S epochOf E)) t
     (hsel : rho.ownKey v ∈ rho.sel .poll) :
     ((rho.dutyStep v nd (.pollPropose t)).1.st.1 hn) =
       let next := NodeAsChainShape.nodeTick
@@ -432,18 +434,20 @@ theorem dutyStep_pollPropose_state (v : V)
       {next with envelope := {next.envelope with ticked := true}} := by
   rw (config := { transparency := .default }) [rho.dutyStep_eq]
   rw [ite_eq_left (show rho.ownKey v ∈ rho.sel
-    ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).role
+    ((dynastyProto S epochOf E).role
         (.pollPropose t))
         from hsel)]
-  have hc : ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+  have hc : ((dynastyProto S epochOf E).act nd.st
       (.pollPropose t)).2 = [] := by
-    dsimp only [protoOf, compiled, compile, withMempool, Shape.unweighted, AsChainShape.goldilocks,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
+      Shape.unweighted, AsChainShape.goldilocks,
       Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     rfl
   simp only [hc, Model.Run.signedCandidate, List.filterMap_nil, ite_self,
     Model.releaseAll]
-  dsimp only [protoOf, compiled, compile, withMempool, Shape.unweighted, AsChainShape.goldilocks,
+  dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
+    Shape.unweighted, AsChainShape.goldilocks,
     Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
   rw [dite_eq_left hn]
   rfl
@@ -452,13 +456,13 @@ omit [DecidableEq V] in
 /-- Own-publication folds preserve the fixed-clock one-vote contract. -/
 theorem release_oneVote (k : Fin (Fintype.card V))
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) cs t
+        (dynastyProto S epochOf E)) cs t
     (ht : 0 ≤ t) (hnow : (nd.st.1 hn).envelope.now = t)
     (h : Goldilocks.Simulation.OneVote t (nd.st.1 hn).envelope) :
     let post := (Model.releaseAll _ rho.hash k nd cs).1.st.1 hn
     post.envelope.now = t ∧ Goldilocks.Simulation.OneVote t post.envelope := by
   apply Model.releaseAll_invariant
-    (fun st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State =>
+    (fun st : (dynastyProto S epochOf E).State =>
       (st.1 hn).envelope.now = t ∧ Goldilocks.Simulation.OneVote t (st.1 hn).envelope)
     rho.hash k nd cs
   · intro st o hs _ hi
@@ -474,7 +478,7 @@ omit [DecidableEq V] in
 /-- The proposal duty preserves one-vote even when its own block is recorded. -/
 theorem dutyStep_propose_oneVote (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) s hs
+        (dynastyProto S epochOf E)) s hs
     (ht : 0 ≤ (nd.st.1 hn).envelope.now)
     (h : Goldilocks.Simulation.OneVote (nd.st.1 hn).envelope.now (nd.st.1 hn).envelope) :
     let post := (rho.dutyStep v nd (.propose s hs)).1.st.1 hn
@@ -483,12 +487,14 @@ theorem dutyStep_propose_oneVote (v : V)
   split
   · apply (release_oneVote S epochOf rho hn (rho.ownKey v) _ _ _ ht ?_ ?_).2
     · dsimp only
-        [protoOf, compiled, compile, withMempool, Shape.unweighted, AsChainShape.goldilocks,
+        [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool, Shape.unweighted,
+        AsChainShape.goldilocks,
         Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
       rw [dite_eq_left hn]
       exact congrArg Prod.snd (propose_identity _ _ _ s)
     · dsimp only
-        [protoOf, compiled, compile, withMempool, Shape.unweighted, AsChainShape.goldilocks,
+        [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool, Shape.unweighted,
+        AsChainShape.goldilocks,
         Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
       rw [dite_eq_left hn]
       exact propose_oneVote _ _ _ _ h
@@ -498,7 +504,7 @@ omit [DecidableEq V] in
 /-- A proposal duty changes neither the engine clock nor the FG update flag. -/
 theorem dutyStep_propose_clock_due (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) s hs :
+        (dynastyProto S epochOf E)) s hs :
     let post := (rho.dutyStep v nd (.propose s hs)).1.st.1 hn
     (post.envelope.now, post.envelope.fgDue) =
       ((nd.st.1 hn).envelope.now, (nd.st.1 hn).envelope.fgDue) := by
@@ -506,7 +512,7 @@ theorem dutyStep_propose_clock_due (v : V)
   split
   · apply Model.releaseAll_invariant
       (fun st :
-          (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State =>
+          (dynastyProto S epochOf E).State =>
         ((st.1 hn).envelope.now, (st.1 hn).envelope.fgDue) =
           ((nd.st.1 hn).envelope.now, (nd.st.1 hn).envelope.fgDue))
       rho.hash (rho.ownKey v)
@@ -514,7 +520,8 @@ theorem dutyStep_propose_clock_due (v : V)
       exact (Prod.ext (congrArg Prod.snd (recordOwn_identity (st.1 hn) o hd))
         (recordOwn_due (st.1 hn) o hd)).trans h
     · dsimp only
-        [protoOf, compiled, compile, withMempool, Shape.unweighted, AsChainShape.goldilocks,
+        [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool, Shape.unweighted,
+        AsChainShape.goldilocks,
         Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
       rw [dite_eq_left hn]
       dsimp only [AsChainShape.nodeOps]
@@ -527,20 +534,21 @@ omit [DecidableEq V] in
 /-- Poll release preserves the clock as well as draining the queue. -/
 theorem dutyStep_poll_now (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) t
+        (dynastyProto S epochOf E)) t
     (hsel : rho.ownKey v ∈ rho.sel .poll) :
     ((rho.dutyStep v nd (.poll t)).1.st.1 hn).envelope.now = (nd.st.1 hn).envelope.now := by
   rw (config := { transparency := .default }) [rho.dutyStep_eq]
   rw [ite_eq_left (show rho.ownKey v ∈ rho.sel
-    ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).role
+    ((dynastyProto S epochOf E).role
         (.poll t)) from
         hsel)]
   apply Model.releaseAll_invariant
-    (fun st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State =>
+    (fun st : (dynastyProto S epochOf E).State =>
       (st.1 hn).envelope.now = (nd.st.1 hn).envelope.now) rho.hash (rho.ownKey v)
   · intro st o hs _ h
     exact (congrArg Prod.snd (recordOwn_identity (st.1 hn) o hs)).trans h
-  · dsimp only [protoOf, compiled, compile, Shape.unweighted, AsChainShape.goldilocks,
+  · dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, Shape.unweighted,
+      AsChainShape.goldilocks,
       Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     exact congrArg Prod.snd (pollBatch_identity _ _ (t : Time))
@@ -549,7 +557,7 @@ omit [DecidableEq V] in
 /-- The actual leading duties drain publications before starting the AC tick. -/
 theorem preDuties_oneVote (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) t
+        (dynastyProto S epochOf E)) t
     (hsel : rho.ownKey v ∈ rho.sel .poll)
     (ht : 0 ≤ (nd.st.1 hn).envelope.now)
     (hb : (nd.st.1 hn).envelope.outbox.length ≤ 1) :
@@ -580,7 +588,7 @@ omit [DecidableEq V] in
 /-- At a slot start the actual leading engine duties leave no queued body. -/
 theorem preDuties_outbox_empty (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) t
+        (dynastyProto S epochOf E)) t
         (s : Nat)
     (hsel : rho.ownKey v ∈ rho.sel .poll)
     (ht : (nd.st.1 hn).envelope.now = (S.params (pubOf E) hn).ts s)
@@ -603,7 +611,7 @@ omit [DecidableEq V] in
 /-- A scheduled proposal, if present, preserves the clock and the one-vote bound. -/
 theorem proposeAt_oneVote (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) t
+        (dynastyProto S epochOf E)) t
     (ht : 0 ≤ (nd.st.1 hn).envelope.now)
     (h : Goldilocks.Simulation.OneVote (nd.st.1 hn).envelope.now (nd.st.1 hn).envelope) :
     let post := (rho.runDuties v nd ((skeleton (pubOf E) S.vote).proposeAt t)).1.st.1 hn
@@ -621,15 +629,15 @@ omit [DecidableEq V] in
 /-- The two trailing engine polls drain the AC vote and the new FG attestation. -/
 theorem tickDuties_outbox_empty (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) t
+        (dynastyProto S epochOf E)) t
     (ht : 0 ≤ t) (hnow : (nd.st.1 hn).envelope.now = t)
     (hsel : rho.ownKey v ∈ rho.sel .poll)
     (hb : (nd.st.1 hn).envelope.outbox.length ≤ 1) :
     (((rho.runDuties v nd
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties
+      ((dynastyProto S epochOf E).duties
           t)).1.st.1 hn)
       ).envelope.outbox = [] := by
-  have hd : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t =
+  have hd : (dynastyProto S epochOf E).duties t =
       [.poll t.toNat, .poll t.toNat, .pollPropose t.toNat] ++
         (skeleton (pubOf E) S.vote).proposeAt t ++ [.poll t.toNat, .poll t.toNat] := by
     change (skeleton (pubOf E) S.vote).duties t = _
@@ -652,13 +660,13 @@ omit [DecidableEq V] in
 /-- Every nonnegative tick ends with a selected FG-clearing poll. -/
 theorem tickDuties_due (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) t
+        (dynastyProto S epochOf E)) t
     (ht : 0 ≤ t) (hsel : rho.ownKey v ∈ rho.sel .poll) :
     (((rho.runDuties v nd
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties
+      ((dynastyProto S epochOf E).duties
           t)).1.st.1 hn)
       ).envelope.fgDue = false := by
-  have hd : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t =
+  have hd : (dynastyProto S epochOf E).duties t =
       ([.poll t.toNat, .poll t.toNat, .pollPropose t.toNat] ++
         (skeleton (pubOf E) S.vote).proposeAt t ++ [.poll t.toNat]) ++ [.poll t.toNat] := by
     exact Goldilocks.Simulation.duties_eq S t ht

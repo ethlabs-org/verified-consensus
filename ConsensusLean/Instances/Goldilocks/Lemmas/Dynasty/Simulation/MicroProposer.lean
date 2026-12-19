@@ -14,18 +14,18 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 include hn
 
 omit [DecidableEq V] in
 private theorem candidate_item {v : V}
-    {nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)}
-    {d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty}
+    {nd : Model.Node (dynastyProto S epochOf E)}
+    {d : (dynastyProto S epochOf E).Duty}
     {o : Wire (Fintype.card V) S.vote} {hd : Blocks.Header Info}
     (ho : o ∈ rho.signedCandidate v d
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st d).2)
+      ((dynastyProto S epochOf E).act nd.st d).2)
     (hm : o.msg = .item hd) :
     ∃ hs : 0 < hd.pos, d = .propose hd.pos hs := by
   obtain ⟨m, cs, hm', _, _, he⟩ := rho.mem_signedCandidate.mp ho
@@ -34,7 +34,7 @@ private theorem candidate_item {v : V}
   cases d with
   | act s k => cases hm'
   | pollPropose t =>
-    dsimp only [protoOf, compiled, compile, withMempool,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps] at hm'
     simp only [dite_eq_left hn, Option.map_none, Option.toList_none] at hm'
@@ -43,7 +43,7 @@ private theorem candidate_item {v : V}
     obtain ⟨b, _, he⟩ := List.mem_map.mp hm'
     cases he
   | propose s hs =>
-    dsimp only [protoOf, compiled, compile, withMempool,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps] at hm'
     rw [dite_eq_left hn] at hm'
@@ -56,8 +56,8 @@ private theorem candidate_item {v : V}
 
 omit [DecidableEq V] in
 private theorem duty_item {v : V}
-    {nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)}
-    {d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty}
+    {nd : Model.Node (dynastyProto S epochOf E)}
+    {d : (dynastyProto S epochOf E).Duty}
     {o : Wire (Fintype.card V) S.vote} {hd : Blocks.Header Info}
     (ho : o ∈ (rho.dutyStep v nd d).2) (hm : o.msg = .item hd) :
     ∃ hs : 0 < hd.pos, d = .propose hd.pos hs := by
@@ -68,8 +68,8 @@ private theorem duty_item {v : V}
 
 omit [DecidableEq V] in
 private theorem duty_item_unique (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (d : (dynastyProto S epochOf E).Duty)
     {o o' : Wire (Fintype.card V) S.vote} {hd hd' : Blocks.Header Info}
     (ho : o ∈ (rho.dutyStep v nd d).2) (ho' : o' ∈ (rho.dutyStep v nd d).2)
     (hm : o.msg = .item hd) (_hm' : o'.msg = .item hd') : o = o' := by
@@ -94,8 +94,8 @@ private theorem duty_item_unique (v : V)
 
 omit [DecidableEq V] in
 private theorem duties_item (v : V)
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (ds : List (dynastyProto S epochOf E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
     {o : Wire (Fintype.card V) S.vote} {hd : Blocks.Header Info}
     (ho : o ∈ (rho.runDuties v nd ds).2) (hm : o.msg = .item hd) :
     ∃ hs : 0 < hd.pos, ShapeDuty.propose hd.pos hs ∈ ds := by
@@ -111,8 +111,8 @@ private theorem duties_item (v : V)
 
 omit [DecidableEq V] in
 private theorem duties_item_unique (v : V)
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (ds : List (dynastyProto S epochOf E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
     (hnd : (ds.filter (fun d : ShapeDuty S.vote.Kind =>
       match d with | .propose _ _ => true | _ => false)).Nodup)
     {o o' : Wire (Fintype.card V) S.vote} {hd hd' : Blocks.Header Info}
@@ -133,8 +133,7 @@ private theorem duties_item_unique (v : V)
       obtain ⟨hp', hmem⟩ := duties_item S epochOf rho hn v ds _ ho' hm'
       have he : ShapeDuty.propose hd'.pos hp' =
           (ShapeDuty.propose hd.pos hp :
-            (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-                E).Duty) := by
+            (dynastyProto S epochOf E).Duty) := by
         simp only [hs]
       have hnot := (List.nodup_cons.mp hnd).1
       exact (hnot (List.mem_filter.mpr ⟨he ▸ hmem, rfl⟩)).elim
@@ -142,8 +141,7 @@ private theorem duties_item_unique (v : V)
       obtain ⟨hp', hmem⟩ := duties_item S epochOf rho hn v ds _ ho hm
       have he : ShapeDuty.propose hd.pos hp' =
           (ShapeDuty.propose hd'.pos hp :
-            (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-                E).Duty) := by
+            (dynastyProto S epochOf E).Duty) := by
         simp only [hs]
       have hnot := (List.nodup_cons.mp hnd).1
       exact (hnot (List.mem_filter.mpr ⟨he ▸ hmem, rfl⟩)).elim
@@ -151,7 +149,7 @@ private theorem duties_item_unique (v : V)
 
 omit [DecidableEq V] hn in
 private theorem gossip_not_signed
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
+    (st : (dynastyProto S epochOf E).State)
     (t : Time) {o : Wire (Fintype.card V) S.vote}
     (ho : o ∈ Model.gossipCandidates _ st t) {k s} (ha : o.auth = .signed k (.proposer s)) :
     False := by
@@ -163,7 +161,7 @@ private theorem gossip_not_signed
 omit [DecidableEq V] in
 private theorem duties_proposal_time (t : Time) (s : Nat) (hs : 0 < s)
     (hm : ShapeDuty.propose s hs ∈
-      (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t) :
+      (dynastyProto S epochOf E).duties t) :
     t = (S.params (pubOf E) hn).ts s := by
   change ShapeDuty.propose s hs ∈ (skeleton (pubOf E) S.vote).duties t at hm
   simp only [Skeleton.duties, skeleton, List.flatMap_cons, List.flatMap_nil,
@@ -192,10 +190,10 @@ private theorem tick_item (hv : rho.ExecutionValid) {v : V} {i : Nat} {t : Time}
     (ho : o ∈ rho.releasesAt i) (hm : o.msg = .item hd)
     {k s} (ha : o.auth = .signed k (.proposer s)) :
     o ∈ (rho.runDuties v
-      ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+      ⟨(dynastyProto S epochOf E).clock
         (rho.stateBefore i v).st t (Model.mempool rho.inbox v t),
         (rho.stateBefore i v).seen⟩
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t)).2 ∧
+      ((dynastyProto S epochOf E).duties t)).2 ∧
       0 < hd.pos ∧ t = (S.params (pubOf E) hn).ts hd.pos := by
   have hw := hv.tick_awake v t (List.mem_of_getElem? he)
   simp only [Model.Run.releasesAt, he] at ho
@@ -234,10 +232,10 @@ theorem released_proposal_tick (hv : rho.ExecutionValid) {v : V} {i : Nat} {t : 
     rho.events[i]? = some (.tick v t) ∧
       0 < hd.pos ∧ t = (S.params (pubOf E) hn).ts hd.pos ∧
       o ∈ (rho.runDuties v
-        ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+        ⟨(dynastyProto S epochOf E).clock
           (rho.stateBefore i v).st t (Model.mempool rho.inbox v t),
           (rho.stateBefore i v).seen⟩
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties
+        ((dynastyProto S epochOf E).duties
             t)).2 := by
   obtain ⟨he, hp, ht⟩ := released_item_tick S epochOf rho hn hv hs ho hm ha
   exact ⟨he, hp, ht, (tick_item S epochOf rho hn hv he ho hm ha).1⟩
@@ -263,7 +261,8 @@ theorem released_proposal_item_unique (hv : rho.ExecutionValid) {v : V}
   have h := (tick_item S epochOf rho hn hv he ho hm ha).1
   have h' := (tick_item S epochOf rho hn hv he ho' hm' ha').1
   apply duties_item_unique S epochOf rho hn v _ _ ?_ h h' hm hm' hs
-  dsimp only [protoOf, compiled, compile, Shape.unweighted, AsChainShape.goldilocks,
+  dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, Shape.unweighted,
+    AsChainShape.goldilocks,
     Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
   simp only [Skeleton.duties, skeleton, List.flatMap_cons, List.flatMap_nil,
     Skeleton.stepAt, List.append_nil]

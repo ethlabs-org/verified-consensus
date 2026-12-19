@@ -126,12 +126,12 @@ private theorem recordBlockCuts_input (st : AsChainShape.State sp R binding)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
 private theorem nfb_act st
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (d : (dynastyProto S epochOf E).Duty) :
     NoFGBlock (actCuts S epochOf hn st d) := by
   classical
   cases d with
@@ -148,7 +148,7 @@ omit [DecidableEq V] in
 private theorem releaseCuts_fg_origin key nd cs B acc
     (hc : .fg (.block B acc) ∈ releaseCuts S epochOf rho hn key nd cs) :
     ∃ o ∈ cs, ∃ post : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E),
+        (dynastyProto S epochOf E),
       .fg (.block B acc) ∈ recordOwnCuts (post.st.1 hn) o (Model.digests rho.hash o) := by
   induction cs generalizing nd with
   | nil => rw [releaseCuts_nil] at hc; cases hc
@@ -167,11 +167,11 @@ theorem dutyCuts_fg_proposal_origin v nd d B acc
     (hc : .fg (.block B acc) ∈ dutyCuts S epochOf rho hn v nd d) :
     ∃ s hs, d = .propose s hs ∧ rho.ownKey v ∈ rho.sel (.proposer s) ∧
       .fg (.block B acc) ∈ releaseCuts S epochOf rho hn (rho.ownKey v)
-        ⟨((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act
+        ⟨((dynastyProto S epochOf E).act
             nd.st d).1,
             nd.seen⟩
         (rho.signedCandidate v d
-          ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+          ((dynastyProto S epochOf E).act nd.st
               d).2) := by
   rw [dutyCuts_eq] at hc
   split at hc
@@ -213,14 +213,14 @@ private theorem dutyCuts_fg_input v nd d B acc
 
 omit [DecidableEq V] in
 theorem native_proposal_release_input (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (s : Nat) (hs : 0 < s) (hsel : rho.ownKey v ∈ rho.sel (.proposer s)) l
     (hc : .ac l ∈ releaseCuts S epochOf rho hn (rho.ownKey v)
-      ⟨((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+      ⟨((dynastyProto S epochOf E).act nd.st
           (.propose s hs)).1,
         nd.seen⟩
       (rho.signedCandidate v (.propose s hs)
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+        ((dynastyProto S epochOf E).act nd.st
             (.propose s hs)).2))
     (B : (goldilocksNode (S.params (pubOf E) hn)).Blk) (hb : l.call = .block B) :
     B.input = encodeTxs nd.st.2 := by
@@ -242,7 +242,7 @@ theorem native_proposal_release_input (v : V)
 
 omit [DecidableEq V] in
 private theorem releaseAll_mempool (k : Fin (Fintype.card V))
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
         cs :
     (Model.releaseAll _ rho.hash k nd cs).1.st.2 = nd.st.2 := by
   induction cs generalizing nd with
@@ -255,9 +255,9 @@ private theorem releaseAll_mempool (k : Fin (Fintype.card V))
 
 omit [DecidableEq V] in
 theorem runDuties_mempool (v : V)
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (ds : List (dynastyProto S epochOf E).Duty)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) :
+        (dynastyProto S epochOf E)) :
     (rho.runDuties v nd ds).1.st.2 = nd.st.2 := by
   induction ds generalizing nd with
   | nil => rfl

@@ -11,14 +11,14 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- Source holdings after an event include that event's own acceptances.
 Their time is bounded by the source event, not by the next event's clock. -/
 theorem post_held_nativeACTrace_before (hv : rho.ExecutionValid) {v : V} {a : Nat}
     {ea : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (hea : rho.events[a]? = some ea) {D : Time} (hD : ea.time < D)
     (B : Blk (S.params (pubOf E) hn))
     (hg : B.root ≠ (S.params (pubOf E) hn).genesisRoot)
@@ -54,7 +54,7 @@ before the deadline is required, including for self-service. -/
 theorem post_carrier_service_before_native_call (hv : rho.ExecutionValid)
     (v : V) (a : Nat) {y : Fin (Fintype.card V)} {j : Nat} {d t D : Time}
     {ea : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (hea : rho.events[a]? = some ea) (hsourceTime : ea.time < D)
     {o : Wire (Fintype.card V) S.vote}
     (ho : CarrierBlocks (stateAt S epochOf rho hn v (a + 1)).fg.tree o)
@@ -101,7 +101,7 @@ theorem post_carrier_service_before_native_call (hv : rho.ExecutionValid)
 theorem post_carrier_service_before_call (hv : rho.ExecutionValid)
     (v : V) (a : Nat) {y : Fin (Fintype.card V)} {j : Nat} {d t D : Time}
     {ea : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (hea : rho.events[a]? = some ea) (hsourceTime : ea.time < D)
     {o : Wire (Fintype.card V) S.vote}
     (ho : CarrierBlocks (stateAt S epochOf rho hn v (a + 1)).fg.tree o)
@@ -131,7 +131,7 @@ theorem post_published_carrier_ready_before_call (hv : rho.ExecutionValid)
     {g : Time} (hnet : rho.log.PSync rho.point g)
     (v : V) (a : Nat) {y : Fin (Fintype.card V)} {j : Nat} {t τ D c : Time}
     {ea : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (hea : rho.events[a]? = some ea) (hsourceTime : ea.time < D)
     {o : Wire (Fintype.card V) S.vote}
     (ho : CarrierBlocks (stateAt S epochOf rho hn v (a + 1)).fg.tree o)

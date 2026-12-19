@@ -241,37 +241,37 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 private abbrev Covered
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State) :=
+    (st : (dynastyProto S epochOf E).State) :=
   WrappersCover (st.1 hn)
 
 omit [DecidableEq V] in
 private theorem act_covered
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (st : (dynastyProto S epochOf E).State)
+    (d : (dynastyProto S epochOf E).Duty)
     (h : Covered S epochOf hn st) :
     Covered S epochOf hn
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act st
+        ((dynastyProto S epochOf E).act st
             d).1 := by
   cases d with
   | propose s hs =>
-    dsimp only [Covered, protoOf, compiled, compile, withMempool,
+    dsimp only [Covered, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     exact wrappersCover_propose _ _ _ s h
   | act s k => exact h
   | pollPropose t =>
-    dsimp only [Covered, protoOf, compiled, compile, withMempool,
+    dsimp only [Covered, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     exact wrappersCover_nodeTick _ _ _ h
   | poll t =>
-    dsimp only [Covered, protoOf, compiled, compile,
+    dsimp only [Covered, dynastyProto, dynastyFamily, protoOf, compiled, compile,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
@@ -281,8 +281,8 @@ omit [DecidableEq V] in
 /-- Durable carrier coverage holds after any prefix of actual engine duties,
 including the action state immediately before an own proposal is recorded. -/
 theorem duties_wrappersCover (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty)
     (h : WrappersCover (nd.st.1 hn)) :
     WrappersCover ((rho.runDuties v nd ds).1.st.1 hn) := by
   apply rho.runDuties_invariant (Covered S epochOf hn) v ds nd
@@ -296,15 +296,14 @@ theorem duties_wrappersCover (v : V)
 /-- Carrier coverage is preserved by every actual engine event, independently
 of validity, honesty, synchrony or collision assumptions. -/
 theorem step_wrappersCover
-    (w : V → Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E))
+    (w : V → Model.Node (dynastyProto S epochOf E))
     (e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object) (v :
+        (dynastyProto S epochOf E).Object) (v :
             V)
     (h : WrappersCover ((w v).st.1 hn)) :
     WrappersCover ((rho.step w e v).st.1 hn) := by
   have hr : ∀ st o hs, Covered S epochOf hn st → Covered S epochOf hn
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).recordOwn st o
+      ((dynastyProto S epochOf E).recordOwn st o
           hs) :=
           by
     intro st o hs h
@@ -348,9 +347,8 @@ theorem stateAt_wrappersCover (v : V) (i : Nat) :
     simp only [hne, ↓reduceIte, Option.isSome_none] at hh
     contradiction
   have fold : ∀ (es : List (Model.Event V
-      (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object))
-      (w : V → Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-          E)),
+      (dynastyProto S epochOf E).Object))
+      (w : V → Model.Node (dynastyProto S epochOf E)),
       (∀ v, WrappersCover ((w v).st.1 hn)) →
       ∀ v, WrappersCover (((es.foldl rho.step w) v).st.1 hn) := by
     intro es

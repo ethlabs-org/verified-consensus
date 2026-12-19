@@ -16,7 +16,7 @@ separate suppliers; no stock transition or predecessor finality is assumed. -/
 theorem native_seed_height_of_reports
     {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hobs : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run)
     (b : Time) :

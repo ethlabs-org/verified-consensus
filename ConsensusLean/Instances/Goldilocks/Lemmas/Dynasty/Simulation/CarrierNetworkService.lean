@@ -11,7 +11,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- Network service for an actual stored native carrier. The network supplies
@@ -32,7 +32,7 @@ theorem publication_carrier_accepted_before (hv : rho.ExecutionValid)
     (hh : rho.point.HonestAt w (dl b)) (hawake : rho.point.AwakeOnClosed w b (dl b))
     {r : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[r]? = some e) (hread : dl b < e.time) (hdeadline : dl b < d)
     {U : Set (Blk (S.params (pubOf E) hn))} (hU : Goldilocks.Coherent U)
     (hsrc : (stateAt S epochOf rho hn v i).fg.tree ⊆ U)

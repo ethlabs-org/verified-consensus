@@ -14,14 +14,14 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- Holding before a reader comes from an actual earlier release or receipt.
 The release case cannot be replaced by a fictitious network delivery. -/
 theorem held_before_origin (hv : rho.ExecutionValid) {w : V} {r : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[r]? = some e) {o : Wire (Fintype.card V) S.vote} {d : Time}
     (hh : rho.log.Held rho.point w o d) (hd : d < e.time) :
     ∃ j < r, ∃ u ≤ d, (rho.SendsAt w j u ∧ o ∈ rho.releasesAt j) ∨
@@ -48,7 +48,7 @@ obligation; received rows use the actual native handler, even if already held. -
 theorem held_attestation_deliveredBy (hv : rho.ExecutionValid)
     {w : V} {r : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[r]? = some e) {a : FG.Att (Fintype.card V)}
     (hwf : a.WellFormed) {d τ ΔF : Time}
     (hh : rho.log.Held rho.point w (attObj (binding := S.vote) a) d)
@@ -86,7 +86,7 @@ theorem publication_attestation_deliveredBy (hv : rho.ExecutionValid)
     (hh : rho.point.HonestAt w (dlF b)) (hawake : rho.point.AwakeOnClosed w b (dlF b))
     {r : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[r]? = some e) (hread : dlF b < e.time)
     (hdeadline : dlF b < τ + ΔF)
     (hown : ∀ j < r, ∀ u ≤ dlF b, rho.SendsAt w j u →

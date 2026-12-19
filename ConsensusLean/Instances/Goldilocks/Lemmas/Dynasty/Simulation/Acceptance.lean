@@ -213,7 +213,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- Native tree growth inside one actual engine event. -/
@@ -288,7 +288,7 @@ theorem delivered_ready_at (hv : rho.ExecutionValid) {v : V} {i j : Nat} {t : Ti
     {o : Wire (Fintype.card V) S.vote}
     (he : rho.events[i]? = some (.deliver v o t))
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (hj : rho.events[j]? = some e) (hbound : t < e.time)
     (b : Blk (S.params (pubOf E) hn))
     (hd : Goldilocks.NodeAsChainShape.canonEvent

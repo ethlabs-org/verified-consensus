@@ -34,7 +34,7 @@ private theorem tick_index_unique {p : Params} {A : NodeAC p} {cs : List (Cut A)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 private theorem tick_at_event_start (hv : rho.ExecutionValid)

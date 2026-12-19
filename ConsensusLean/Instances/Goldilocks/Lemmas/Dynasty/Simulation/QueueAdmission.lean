@@ -59,14 +59,14 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
 /-- Own-recording folds cannot introduce ordinary queued rows. -/
 theorem releaseAll_pending_origin (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) cs
+        (dynastyProto S epochOf E)) cs
     (a : FG.Att (Fintype.card V))
     (ha : .att (encodeAtt a) ∈ ((Model.releaseAll _ rho.hash (rho.ownKey v)
       nd cs).1.st.1 hn).envelope.outbox) :
@@ -82,10 +82,10 @@ omit [DecidableEq V] in
 /-- A protocol action introduces a pending row only through an actual
 attestation admission cut in that action. -/
 theorem act_pending_admission_origin
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State) d
+    (st : (dynastyProto S epochOf E).State) d
     (a : FG.Att (Fintype.card V))
     (ha : .att (encodeAtt a) ∈
-      (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act st d).1.1
+      (((dynastyProto S epochOf E).act st d).1.1
           hn).envelope.outbox) :
     .att (encodeAtt a) ∈ (st.1 hn).envelope.outbox ∨
       .fg (.attestation a) ∈ actCuts S epochOf hn st d := by
@@ -93,14 +93,16 @@ theorem act_pending_admission_origin
   | act s k => exact Or.inl ha
   | poll n =>
     rw [actCuts_poll]
-    dsimp only [protoOf, compiled, compile, Shape.unweighted, AsChainShape.goldilocks,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, Shape.unweighted,
+      AsChainShape.goldilocks,
       Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps] at ha
     rw [dite_eq_left hn] at ha
     dsimp only [AsChainShape.nodeOps] at ha
     exact pollBatch_pending_admission_origin (S.release (pubOf E)) (st.1 hn) _ a ha
   | propose s hs =>
     left
-    dsimp only [protoOf, compiled, compile, withMempool, Shape.unweighted, AsChainShape.goldilocks,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
+      Shape.unweighted, AsChainShape.goldilocks,
       Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps] at ha
     rw [dite_eq_left hn] at ha
     dsimp only [AsChainShape.nodeOps] at ha
@@ -109,7 +111,8 @@ theorem act_pending_admission_origin
     split at ha <;> exact ha
   | pollPropose n =>
     left
-    dsimp only [protoOf, compiled, compile, withMempool, Shape.unweighted, AsChainShape.goldilocks,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
+      Shape.unweighted, AsChainShape.goldilocks,
       Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps] at ha
     rw [dite_eq_left hn] at ha
     dsimp only [AsChainShape.nodeOps] at ha
@@ -122,7 +125,7 @@ omit [DecidableEq V] in
 /-- Duty recording preserves the admission provenance of every queued row. -/
 theorem dutyStep_pending_admission_origin (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) d
+        (dynastyProto S epochOf E)) d
     (a : FG.Att (Fintype.card V))
     (ha : .att (encodeAtt a) ∈ ((rho.dutyStep v nd d).1.st.1 hn).envelope.outbox) :
     .att (encodeAtt a) ∈ (nd.st.1 hn).envelope.outbox ∨
@@ -142,7 +145,7 @@ omit [DecidableEq V] in
 /-- A duty fold's pending row was pending initially or has a real admission
 somewhere in the fold, regardless of its eventual emission position. -/
 theorem runDuties_pending_admission_origin (v : V) ds
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (a : FG.Att (Fintype.card V))
     (ha : .att (encodeAtt a) ∈ ((rho.runDuties v nd ds).1.st.1 hn).envelope.outbox) :
     .att (encodeAtt a) ∈ (nd.st.1 hn).envelope.outbox ∨
@@ -163,7 +166,7 @@ omit [DecidableEq V] in
 attestation bodies among the engine's duty candidates. -/
 theorem dutyStep_attestation_poll_origin (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) d
+        (dynastyProto S epochOf E)) d
     (a : FG.Att (Fintype.card V))
     (ha : attObj (binding := S.vote) a ∈ (rho.dutyStep v nd d).2) :
     ∃ n, d = .poll n ∧ rho.ownKey v ∈ rho.sel .poll ∧
@@ -180,7 +183,8 @@ theorem dutyStep_attestation_poll_origin (v : V)
     cases d with
     | poll n =>
       refine ⟨n, rfl, hsel, ?_⟩
-      dsimp only [protoOf, compiled, compile, Shape.unweighted, AsChainShape.goldilocks,
+      dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, Shape.unweighted,
+        AsChainShape.goldilocks,
         Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps] at hm
       rw [dite_eq_left hn] at hm
       obtain ⟨b, hb, he⟩ := List.mem_map.mp hm
@@ -193,7 +197,8 @@ theorem dutyStep_attestation_poll_origin (v : V)
     | act s k => cases hm
     | propose s hs =>
       dsimp only
-          [protoOf, compiled, compile, withMempool, Shape.unweighted, AsChainShape.goldilocks,
+          [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool, Shape.unweighted,
+        AsChainShape.goldilocks,
         Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps] at hm
       rw [dite_eq_left hn] at hm
       cases hp : ((AsChainShape.nodeOps (S.params (pubOf E) hn)
@@ -208,7 +213,8 @@ theorem dutyStep_attestation_poll_origin (v : V)
         cases congrArg Prod.fst he
     | pollPropose n =>
       dsimp only
-          [protoOf, compiled, compile, withMempool, Shape.unweighted, AsChainShape.goldilocks,
+          [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool, Shape.unweighted,
+        AsChainShape.goldilocks,
         Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps,
         AsChainShape.nodeOps] at hm
       rw [dite_eq_left hn] at hm
@@ -219,7 +225,7 @@ omit [DecidableEq V] in
 /-- A released row either predates the duty or has an admission in it. -/
 theorem dutyStep_attestation_admission_origin (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) d
+        (dynastyProto S epochOf E)) d
     (a : FG.Att (Fintype.card V))
     (ha : attObj (binding := S.vote) a ∈ (rho.dutyStep v nd d).2) :
     .att (encodeAtt a) ∈ (nd.st.1 hn).envelope.outbox ∨
@@ -243,7 +249,7 @@ omit [DecidableEq V] in
 /-- Every row published during a duty fold was pending before the fold or
 has a genuine admission cut somewhere in the fold. -/
 theorem runDuties_attestation_admission_origin (v : V) ds
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (a : FG.Att (Fintype.card V))
     (ha : attObj (binding := S.vote) a ∈ (rho.runDuties v nd ds).2) :
     .att (encodeAtt a) ∈ (nd.st.1 hn).envelope.outbox ∨
@@ -267,7 +273,7 @@ omit [DecidableEq V] in
 /-- Final gossip is unsigned and cannot account for a signed row release. -/
 theorem gossip_not_attestation (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) t
+        (dynastyProto S epochOf E)) t
     (a : FG.Att (Fintype.card V)) :
     attObj (binding := S.vote) a ∉
       (Model.releaseAll _ rho.hash (rho.ownKey v) nd

@@ -14,7 +14,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- The native post-proposal duty tree is contained in the actual post-tick
@@ -26,13 +26,11 @@ theorem proposalDuty_tree_post_tick (hv : rho.ExecutionValid) {v : V} {i s : Nat
       (.propose s hs)).1.st.1 hn).fg.tree) ⊆
         (stateAt S epochOf rho hn v (i + 1)).fg.tree := by
   let t := (S.params (pubOf E) hn).ts s
-  let clk : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-      E) :=
-    ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+  let clk : Model.Node (dynastyProto S epochOf E) :=
+    ⟨(dynastyProto S epochOf E).clock
       (rho.stateBefore i v).st t (Model.mempool rho.inbox v t),
       (rho.stateBefore i v).seen⟩
-  let ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-      E).Duty :=
+  let ds : List (dynastyProto S epochOf E).Duty :=
     [.poll t.toNat, .poll t.toNat, .pollPropose t.toNat]
   let xs := dutiesCuts S epochOf rho hn v clk ds
   let pre := proposalPrefix S epochOf rho v i t
@@ -74,7 +72,7 @@ theorem proposalDuty_tree_post_tick (hv : rho.ExecutionValid) {v : V} {i s : Nat
 omit [DecidableEq V] in
 /-- Proposal duties and their own-recording phase keep the source key and clock. -/
 theorem proposalDuty_identity (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (s : Nat) (hs : 0 < s) :
     let post := (rho.dutyStep v nd (.propose s hs)).1.st.1 hn
     (post.envelope.self, post.envelope.now) =
@@ -83,13 +81,13 @@ theorem proposalDuty_identity (v : V)
   unfold Model.Run.dutyStep
   split
   · apply Model.releaseAll_invariant
-      (P := protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+      (P := dynastyProto S epochOf E)
       (fun st => ((st.1 hn).envelope.self, (st.1 hn).envelope.now) =
         ((nd.st.1 hn).envelope.self, (nd.st.1 hn).envelope.now))
       rho.hash (rho.ownKey v)
     · intro st o hd _ h
       exact (recordOwn_identity (st.1 hn) o hd).trans h
-    · dsimp only [protoOf, compiled, compile, withMempool,
+    · dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
         Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
         Goldilocks.NodeAsChainShape.familyOps]
       rw [dite_eq_left hn]
@@ -180,18 +178,17 @@ theorem scheduled_recording_carrier_source (hv : rho.ExecutionValid)
     (hsel : rho.ownKey v ∈ rho.sel (.proposer s))
     (o : Wire (Fintype.card V) S.vote) (B : Blk (S.params (pubOf E) hn))
     (hcand : rho.signedCandidate v (.propose s hs)
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act
+      ((dynastyProto S epochOf E).act
         (proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)).st
         (.propose s hs)).2 = [o])
     (hr : Model.releasable
       (proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)).seen o = true)
     (hd :
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E).dependencies.ready
+        (dynastyProto S epochOf E).dependencies.ready
       (Model.closure (proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)).seen)
         o = true)
     (hc : let acted :=
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act
+        ((dynastyProto S epochOf E).act
         (proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)).st
         (.propose s hs)).1.1 hn
       .fg (.block B true) ∈ recordOwnCuts acted o (Model.digests rho.hash o)) :
@@ -206,7 +203,7 @@ theorem scheduled_recording_carrier_source (hv : rho.ExecutionValid)
       (proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)) (.propose s hs) := by
     rw (config := { transparency := .default }) [dutyCuts_eq,
       ite_eq_left (show rho.ownKey v ∈ rho.sel
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).role
+      ((dynastyProto S epochOf E).role
           (.propose s hs))
           from hsel)]
     dsimp only

@@ -174,13 +174,13 @@ open Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
 private theorem noRestart_actCuts
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (st : (dynastyProto S epochOf E).State)
+    (d : (dynastyProto S epochOf E).Duty) :
     NoRestart (actCuts S epochOf hn st d) := by
   cases d with
   | propose s hs => rw [actCuts_propose]; exact noRestart_proposalCuts _
@@ -190,9 +190,9 @@ private theorem noRestart_actCuts
 
 omit [DecidableEq V] in
 private theorem noRestart_releaseCuts (k : Model.Key (pubOf E))
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (cs : List
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object) :
+        (dynastyProto S epochOf E).Object) :
     NoRestart (releaseCuts S epochOf rho hn k nd cs) := by
   induction cs generalizing nd with
   | nil => rw [releaseCuts_nil]; exact noRestart_nil
@@ -204,8 +204,8 @@ private theorem noRestart_releaseCuts (k : Model.Key (pubOf E))
 
 omit [DecidableEq V] in
 private theorem noRestart_dutyCuts (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (d : (dynastyProto S epochOf E).Duty) :
     NoRestart (dutyCuts S epochOf rho hn v nd d) := by
   classical
   rw [dutyCuts_eq]
@@ -216,8 +216,8 @@ private theorem noRestart_dutyCuts (v : V)
 
 omit [DecidableEq V] in
 private theorem noRestart_dutiesCuts (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty) :
     NoRestart (dutiesCuts S epochOf rho hn v nd ds) := by
   induction ds generalizing nd with
   | nil => rw [dutiesCuts_nil]; exact noRestart_nil
@@ -227,8 +227,8 @@ private theorem noRestart_dutiesCuts (v : V)
 
 omit [DecidableEq V] in
 private theorem noRestart_dutiesGossipCuts (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty) :
     NoRestart (dutiesGossipCuts S epochOf rho hn v t nd ds) := by
   rw [dutiesGossipCuts_eq]
   exact noRestart_append (noRestart_dutiesCuts S epochOf rho hn _ _ _)
@@ -237,7 +237,7 @@ private theorem noRestart_dutiesGossipCuts (v : V) (t : Time)
 omit [DecidableEq V] in
 private theorem noRestart_engineTickCuts (v : V) (t : Time)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) :
+        (dynastyProto S epochOf E)) :
     NoRestart (engineTickCuts S epochOf rho hn v t nd) := by
   rw [engineTickCuts_eq]
   split
@@ -246,8 +246,8 @@ private theorem noRestart_engineTickCuts (v : V) (t : Time)
 
 omit [DecidableEq V] in
 private theorem noRestart_engineDeliveryCuts (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (o : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (o : (dynastyProto S epochOf E).Object) :
     NoRestart (engineDeliveryCuts S epochOf rho hn v t nd o) := by
   rw [engineDeliveryCuts_eq]
   exact noRestart_append (noRestart_visitCuts _ _ _ _)

@@ -14,7 +14,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- A restart engine event contributes its native AC restart at the event
@@ -81,7 +81,7 @@ theorem nativeACTrace_restart_at_wake (hv : rho.ExecutionValid)
 private theorem native_index_eq (hv : rho.ExecutionValid)
     {i j : Nat}
         {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (hi : rho.events[i]? = some e) (hj : rho.events[j]? = some e) : i = j := by
   obtain ⟨_, hi'⟩ := List.getElem?_eq_some_iff.mp hi
   obtain ⟨_, hj'⟩ := List.getElem?_eq_some_iff.mp hj

@@ -13,12 +13,12 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- Native carrier invariants shared by receipt and own-publication routes. -/
 def Inventory
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State) :=
+    (st : (dynastyProto S epochOf E).State) :=
   DecodesFromHeld rho.hash (st.1 hn) ∧
     Store.Reachable AsChainShape.encodeAC
       (goldilocksNode (S.params (pubOf E) hn)).genesisPayload (st.1 hn).fg ∧
@@ -27,7 +27,7 @@ def Inventory
 
 omit [DecidableEq V] in
 theorem inventory_iff
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State) :
+    (st : (dynastyProto S epochOf E).State) :
     Inventory S epochOf rho hn st ↔
       DecodesFromHeld rho.hash (st.1 hn) ∧
         Store.Reachable AsChainShape.encodeAC
@@ -37,10 +37,10 @@ theorem inventory_iff
 
 omit [DecidableEq V] in
 theorem record_inventory
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State) o hs
+    (st : (dynastyProto S epochOf E).State) o hs
     (h : Inventory S epochOf rho hn st) :
     Inventory S epochOf rho hn
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).recordOwn
+        ((dynastyProto S epochOf E).recordOwn
       st o hs) := by
   rw [inventory_iff] at h ⊢
   refine ⟨decodesFromHeld_recordOwn rho.hash (st.1 hn) o hs h.1 h.2.2.1
@@ -54,17 +54,17 @@ theorem record_inventory
 
 omit [DecidableEq V] in
 theorem act_inventory
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (st : (dynastyProto S epochOf E).State)
+    (d : (dynastyProto S epochOf E).Duty)
     (h : Inventory S epochOf rho hn st) :
     Inventory S epochOf rho hn
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act st
+        ((dynastyProto S epochOf E).act st
             d).1 := by
   rw [inventory_iff] at h ⊢
   cases d with
   | act s k => exact h
   | propose s hs =>
-    dsimp only [protoOf, compiled, compile, withMempool,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
@@ -77,7 +77,7 @@ theorem act_inventory
       dsimp only [Prod.snd] at ht
       exact ht.symm ▸ h.2.2.2.2
   | pollPropose t =>
-    dsimp only [protoOf, compiled, compile, withMempool,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
@@ -100,7 +100,7 @@ theorem act_inventory
       dsimp only [Prod.snd] at ht
       exact ht.symm ▸ h.2.2.2.2
   | poll t =>
-    dsimp only [protoOf, compiled, compile,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
@@ -115,10 +115,10 @@ theorem act_inventory
 
 omit [DecidableEq V] in
 private theorem process_inventory
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State) o hs
+    (st : (dynastyProto S epochOf E).State) o hs
     (h : Inventory S epochOf rho hn st) :
     Inventory S epochOf rho hn
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).process
+        ((dynastyProto S epochOf E).process
       st o hs) := by
   rw [inventory_iff] at h ⊢
   refine ⟨decodesFromHeld_visit rho.hash _ hs (st.1 hn) o h.1 h.2.2.1
@@ -134,8 +134,8 @@ omit [DecidableEq V] in
 /-- Every actual duty prefix preserves the same carrier inventory, including
 own recording after each released candidate. -/
 theorem duties_inventory (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty)
     (h : Inventory S epochOf rho hn nd.st) :
     Inventory S epochOf rho hn (rho.runDuties v nd ds).1.st := by
   apply rho.runDuties_invariant (Inventory S epochOf rho hn) v ds nd
@@ -173,10 +173,10 @@ theorem stateAt_decodesFromHeld (hv : rho.ExecutionValid) (v : V) (i : Nat) :
         · subst u
           simp only [Model.Run.step, Function.update_self]
           have hclock : Inventory S epochOf rho hn
-              ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+              ((dynastyProto S epochOf E).clock
                 (rho.stateBefore i v).st t (Model.mempool rho.inbox v t)) := by
             rw [inventory_iff]
-            dsimp only [protoOf, compiled, compile, withMempool,
+            dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
               Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
               Goldilocks.NodeAsChainShape.familyOps]
             dsimp only [AsChainShape.nodeOps]
@@ -226,7 +226,7 @@ theorem proposalPrefix_inventory (hv : rho.ExecutionValid) {v : V} {i : Nat} {t 
   apply duties_inventory S epochOf rho hn
   rw [inventory_iff]
   have h := (inventory_iff S epochOf rho hn _).mp (stateAt_inventory S epochOf rho hn hv v i)
-  dsimp only [protoOf, compiled, compile, withMempool,
+  dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
     Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
     Goldilocks.NodeAsChainShape.familyOps]
   dsimp only [AsChainShape.nodeOps]

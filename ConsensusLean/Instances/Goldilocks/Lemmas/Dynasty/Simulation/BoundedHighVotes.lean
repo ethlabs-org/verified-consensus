@@ -23,7 +23,7 @@ without requiring that later horizon to lie in quarantine. -/
 theorem native_high_origin_votes_before
     {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V)
     (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
@@ -98,7 +98,7 @@ seed floor then uses shared held geometry, not a stock transition. -/
 theorem native_seed_floor_of_unanimous_vote
     {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) (E := E))
+    (rho : Model.Run (dynastyFamily S epochOf) (E := E))
     (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid) (hcol : ¬ rho.HashCollision) (g b : Time) :
     let tr := projectedTrace S epochOf rho hn
@@ -195,7 +195,7 @@ compares those origins without an ordinary-source seed or a reset premise. -/
 theorem native_high_signing_sources_compatible
     {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V)
     (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
@@ -275,7 +275,7 @@ all chronological source comparisons are produced by bounded native induction. -
 theorem native_high_reset_row_fields
     {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V)
     (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)

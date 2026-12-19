@@ -11,7 +11,7 @@ open Consensus.Model (pubOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- Carried attestations of every actual held block are in the reader's view.
@@ -34,7 +34,7 @@ omit [DecidableEq V] in
 /-- Slashable pairs in actual engine views convict at least their distinct signer keys. -/
 theorem convicted_count
     {A : Set
-        (Model.protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (W : Finset (Fin (Fintype.card V)))
     (hw : ∀ k ∈ W, ∃ a b : FG.Att (Fintype.card V),
       attObj a ∈ A ∧ attObj b ∈ A ∧ a.val = k ∧ FG.slashable a b) :

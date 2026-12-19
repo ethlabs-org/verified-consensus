@@ -99,13 +99,13 @@ private theorem noBlock_pollCuts (release : Fin sp.n → Time → Bool)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
 private theorem actCuts_no_block
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (st : (dynastyProto S epochOf E).State)
+    (d : (dynastyProto S epochOf E).Duty) :
     NoBlock (actCuts S epochOf hn st d) := by
   cases d with
   | propose s hs => rw [actCuts_propose]; exact noBlock_proposalCuts _
@@ -116,19 +116,18 @@ private theorem actCuts_no_block
 omit [DecidableEq V] in
 theorem dutyCuts_block_proposal_origin
     (v : V)
-        (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-            E))
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+        (nd : Model.Node (dynastyProto S epochOf E))
+    (d : (dynastyProto S epochOf E).Duty)
     (l : ACLabel (goldilocksNode (S.params (pubOf E) hn)))
     (hc : Cut.ac l ∈ dutyCuts S epochOf rho hn v nd d)
     (b : (goldilocksNode (S.params (pubOf E) hn)).Blk) (hb : l.call = .block b) :
     ∃ s hs, d = .propose s hs ∧ rho.ownKey v ∈ rho.sel (.proposer s) ∧
       Cut.ac l ∈ releaseCuts S epochOf rho hn (rho.ownKey v)
-        ⟨((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+        ⟨((dynastyProto S epochOf E).act nd.st
             d).1,
             nd.seen⟩
         (rho.signedCandidate v d
-          ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+          ((dynastyProto S epochOf E).act nd.st
               d).2) := by
   classical
   rw [dutyCuts_eq] at hc
@@ -147,20 +146,19 @@ theorem dutyCuts_block_proposal_origin
 omit [DecidableEq V] in
 theorem dutiesCuts_block_proposal_origin
     (v : V)
-        (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-            E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+        (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty)
     (l : ACLabel (goldilocksNode (S.params (pubOf E) hn)))
     (hc : Cut.ac l ∈ dutiesCuts S epochOf rho hn v nd ds)
     (b : (goldilocksNode (S.params (pubOf E) hn)).Blk) (hb : l.call = .block b) :
     ∃ pre post s hs, ds = pre ++ .propose s hs :: post ∧
       rho.ownKey v ∈ rho.sel (.proposer s) ∧
       Cut.ac l ∈ releaseCuts S epochOf rho hn (rho.ownKey v)
-        ⟨((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act
+        ⟨((dynastyProto S epochOf E).act
           (rho.runDuties v nd pre).1.st (.propose s hs)).1,
           (rho.runDuties v nd pre).1.seen⟩
         (rho.signedCandidate v (.propose s hs)
-          ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act
+          ((dynastyProto S epochOf E).act
             (rho.runDuties v nd pre).1.st (.propose s hs)).2) := by
   induction ds generalizing nd with
   | nil => rw [dutiesCuts_nil] at hc; simp at hc
@@ -177,10 +175,9 @@ theorem dutiesCuts_block_proposal_origin
 
 omit [DecidableEq V] in
 theorem scheduled_proposal_prefix_unique (t : Time) (ht : 0 ≤ t)
-    (pre post : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E).Duty)
+    (pre post : List (dynastyProto S epochOf E).Duty)
     (s : Nat) (hs : 0 < s)
-    (hd : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t =
+    (hd : (dynastyProto S epochOf E).duties t =
       pre ++ .propose s hs :: post) :
     pre = [.poll t.toNat, .poll t.toNat, .pollPropose t.toNat] ∧
       t = (S.params (pubOf E) hn).toParams.slotTime s := by

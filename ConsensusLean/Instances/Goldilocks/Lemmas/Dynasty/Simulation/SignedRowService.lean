@@ -13,7 +13,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- Own publication supplies actual local processing in the publishing event. -/
@@ -110,7 +110,7 @@ own releases and receipts both have real native processing witnesses. -/
 theorem held_attestation_deliveredBy_native (hv : rho.ExecutionValid)
     {w : V} {r : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[r]? = some e) {a : FG.Att (Fintype.card V)}
     (hwf : a.WellFormed) {d τ ΔF : Time}
     (hh : rho.log.Held rho.point w (attObj (binding := S.vote) a) d)
@@ -136,7 +136,7 @@ theorem publication_attestation_deliveredBy_native (hv : rho.ExecutionValid)
     (hh : rho.point.HonestAt w (dlF b)) (hawake : rho.point.AwakeOnClosed w b (dlF b))
     {r : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[r]? = some e) (hread : dlF b < e.time)
     (hdeadline : dlF b < τ + ΔF) :
     (projectedTrace S epochOf rho hn).AttDeliveredBy (rho.ownKey w)

@@ -67,7 +67,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- Publication suppliers only need to cover admitted payloads in the actual native prefix. -/
@@ -92,8 +92,8 @@ theorem native_micro_attInventory (v : V) (i k : Nat)
 omit [DecidableEq V] in
 /-- A selected duty's actual admission fold supplies the inventory at its next boundary. -/
 theorem duty_attInventory (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (d : (dynastyProto S epochOf E).Duty)
     (available : Wire (Fintype.card V) S.vote → Prop)
     (h : AttInventory available (nd.st.1 hn).fg)
     (hc : ∀ c ∈ dutyCuts S epochOf rho hn v nd d, CutAttAvailable available c) :

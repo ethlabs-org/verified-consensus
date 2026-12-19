@@ -341,7 +341,7 @@ theorem pollBatch_att_origin (release : Fin sp.n → Time → Bool)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- A delivery cannot sign: the engine boundary cleared the FG duty and
@@ -473,21 +473,20 @@ theorem tick_poll_attestation_released (hv : rho.ExecutionValid)
     {v : V} {i : Nat} {t : Time}
     (he : rho.events[i]? = some (.tick v t)) (n : Nat)
     (pre post : List
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+        (dynastyProto S epochOf E).Duty)
     (hschedule :
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t =
+        (dynastyProto S epochOf E).duties t =
       pre ++ .poll n :: post)
     (a : FG.Att (Fintype.card V)) (ha : a.val = rho.ownKey v)
     (hemit : let nd := (rho.runDuties v
-        ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+        ⟨(dynastyProto S epochOf E).clock
           (rho.stateBefore i v).st t (Model.mempool rho.inbox v t),
           (rho.stateBefore i v).seen⟩ pre).1
       (.att (encodeAtt a), []) ∈
         (AsChainShape.pollBatch (S.release (pubOf E)) (nd.st.1 hn) (n : Time)).2) :
     attObj (binding := S.vote) a ∈ rho.releasesAt i := by
-  let clk : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-      E) :=
-    ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+  let clk : Model.Node (dynastyProto S epochOf E) :=
+    ⟨(dynastyProto S epochOf E).clock
       (rho.stateBefore i v).st t (Model.mempool rho.inbox v t),
       (rho.stateBefore i v).seen⟩
   have hrel := poll_att_released S epochOf rho hn v (rho.runDuties v clk pre).1 n
@@ -509,16 +508,15 @@ theorem delivery_poll_attestation_released (hv : rho.ExecutionValid)
     (he : rho.events[i]? = some (.deliver v o t))
     (a : FG.Att (Fintype.card V)) (ha : a.val = rho.ownKey v)
     (hemit : let nd : Model.Node
-                   (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E) :=
-        ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).process
+                   (dynastyProto S epochOf E) :=
+        ⟨(dynastyProto S epochOf E).process
           (rho.stateBefore i v).st o (Model.digests rho.hash o),
           List.append (α := Wire (Fintype.card V) S.vote) (rho.stateBefore i v).seen [o]⟩
       (.att (encodeAtt a), []) ∈
         (AsChainShape.pollBatch (S.release (pubOf E)) (nd.st.1 hn) (t.toNat : Time)).2) :
     attObj (binding := S.vote) a ∈ rho.releasesAt i := by
-  let nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-      E) :=
-    ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).process
+  let nd : Model.Node (dynastyProto S epochOf E) :=
+    ⟨(dynastyProto S epochOf E).process
       (rho.stateBefore i v).st o (Model.digests rho.hash o),
       List.append (α := Wire (Fintype.card V) S.vote) (rho.stateBefore i v).seen [o]⟩
   have hrel := poll_att_released S epochOf rho hn v nd t.toNat
@@ -527,8 +525,7 @@ theorem delivery_poll_attestation_released (hv : rho.ExecutionValid)
   unfold Model.Run.deliver
   rw (config := { transparency := .default })
     [show
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E).deliverDuties t =
+        (dynastyProto S epochOf E).deliverDuties t =
       [.poll t.toNat] from Goldilocks.Simulation.deliverDuties_eq S t
         (hv.in_horizon _ (List.mem_of_getElem? he)).1]
   apply List.mem_append_left
@@ -585,8 +582,7 @@ theorem nativeTrace_acceptance_carrier_or_proposal (hv : rho.ExecutionValid)
             intro s hs hm
             rw (config := { transparency := .default })
               [show
-                  (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-                  E).deliverDuties
+                  (dynastyProto S epochOf E).deliverDuties
                 e.time = [.poll e.time.toNat] from Goldilocks.Simulation.deliverDuties_eq
                   S e.time (hv.in_horizon _ (List.mem_of_getElem? he)).1] at hm
             cases List.mem_singleton.mp hm)
