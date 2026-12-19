@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.Evidence
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Targets
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Valset.Basic
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -13,7 +14,7 @@ open Model (pubOf)
 The conclusion is membership, so arbitrary source weights can be transported. -/
 theorem evidence_convicts {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (u v : V) (i j : Nat)
     {c d : List (FGBlock (Fintype.card V))} {h : Nat} {k : Fin (Fintype.card V)}
     (hc : ∀ b ∈ c, ∃ B ∈ (stateAt S epochOf rho hn u i).fg.toStore.tree,
@@ -41,7 +42,7 @@ theorem evidence_convicts {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
 accountability bound after transport through the run's actual key map. -/
 theorem evidence_weight_bound {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (u v : V) (i j : Nat)
     {c d : List (FGBlock (Fintype.card V))} {h : Nat}
     (hc : ∀ b ∈ c, ∃ B ∈ (stateAt S epochOf rho hn u i).fg.toStore.tree,

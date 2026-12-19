@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.TimedTraceFrames
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.Acceptance
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 
@@ -12,7 +13,7 @@ open Consensus.Goldilocks.Dynasty.Simulation
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 private theorem native_tree_mono (y : Fin (Fintype.card V)) {a b : Nat} (hab : a ≤ b) :

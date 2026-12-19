@@ -22,7 +22,7 @@ open Shape Goldilocks.AsChainShape Compose.Growing
 
 variable {V : Type} [Fintype V] [DecidableEq V]
   (S : Setup) (A : ContractAssumptions S) (epochOf : Nat → Nat)
-  (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+  (run : (dynastySys S epochOf V).Run)
   (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
   (hcol : ¬ run.2.HashCollision)
 
@@ -32,12 +32,12 @@ include hv hcol
 honest ancestor of every ready reader's confirmed read at its end-of-time cut of `t`, for
 `b₁ + recovery·ΔAC ≤ t ≤ horizon`. -/
 theorem native_outage_protected
-    {X : External (WSys (AsChainShape.goldilocks S epochOf) V).toSystem}
+    {X : External (dynastySys S epochOf V).toSystem}
     {T b₀ b₁ : Time}
-    (hout : (WSys (AsChainShape.goldilocks S epochOf) V).Outage X
+    (hout : (dynastySys S epochOf V).Outage X
       (goldilocksContract A (contract_coefficients S A)) T b₀ b₁ run)
     (hb : Valset.PairBudget _ (AsChainShape.interface S epochOf)
-      ((WSys (AsChainShape.goldilocks S epochOf) V).aheadDur
+      ((dynastySys S epochOf V).aheadDur
         (goldilocksContract A (contract_coefficients S A)) run) run)
     (hsl : ∀ δ : Time, 0 ≤ δ →
       δ ≤ ((goldilocksContract A (contract_coefficients S A)).params.η : Time) * run.1.ΔAC →
@@ -46,18 +46,18 @@ theorem native_outage_protected
           (max 0 (t - δ))))).map run.2.key.toEmbedding)
         (goldilocksContract A (contract_coefficients S A)).params.θ
         (((goldilocksContract A (contract_coefficients S A)).params.η : Time) * run.1.ΔAC)
-        (max ((WSys (AsChainShape.goldilocks S epochOf) V).cDur
+        (max ((dynastySys S epochOf V).cDur
             (goldilocksContract A (contract_coefficients S A)) run)
           (((goldilocksContract A (contract_coefficients S A)).params.η : Time) * run.1.ΔAC - 1))
-        ((WSys (AsChainShape.goldilocks S epochOf) V).committeeAheadDur
+        ((dynastySys S epochOf V).committeeAheadDur
           (goldilocksContract A (contract_coefficients S A)) run) 0 run.2.horizon)
     {v w : V} {t : Time}
-    (hvT : run.2.point.Ready ((WSys (AsChainShape.goldilocks S epochOf) V).cDur
+    (hvT : run.2.point.Ready ((dynastySys S epochOf V).cDur
       (goldilocksContract A (contract_coefficients S A)) run) v T)
-    (hrec : (WSys (AsChainShape.goldilocks S epochOf) V).recoveryAt
+    (hrec : (dynastySys S epochOf V).recoveryAt
       (goldilocksContract A (contract_coefficients S A)) b₁ run ≤ t)
     (hth : t ≤ run.2.horizon)
-    (hwt : run.2.point.Ready ((WSys (AsChainShape.goldilocks S epochOf) V).cDur
+    (hwt : run.2.point.Ready ((dynastySys S epochOf V).cDur
       (goldilocksContract A (contract_coefficients S A)) run) w t) :
     Anc ((projectedTrace S epochOf run.2 hn).HonestBlocksAt
         (fun u => {x | run.2.key x ∉ run.2.faultyAt u}))

@@ -15,7 +15,7 @@ open Shape Goldilocks.AsChainShape Compose.Growing
 /-- Native row witnesses close the frozen-frame arm of the genesis frontier. -/
 theorem native_frontier_at {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
     (law) (proposer) (dg) (ini)
@@ -64,7 +64,7 @@ theorem native_frontier_at {V : Type} [Fintype V] [DecidableEq V]
 on the original projected trace and historical honesty function. -/
 theorem native_sleepy_invariant_at {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
     (law) (proposer) (dg) (ini)

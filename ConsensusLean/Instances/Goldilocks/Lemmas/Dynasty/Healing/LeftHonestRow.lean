@@ -21,7 +21,7 @@ set_option backward.isDefEq.respectTransparency false in
 without an assumed row-existence or terminal post-state budget. -/
 theorem native_left_honest_row {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
     (y : Fin (Fintype.card V)) (k : Nat) (t : Time) (ht : 0 ≤ t)
@@ -55,7 +55,7 @@ set_option backward.isDefEq.respectTransparency false in
 through the run horizon. Honesty is charged to its actual consumed pair. -/
 theorem native_cache_honest_row {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
     (y : Fin (Fintype.card V)) (k : Nat) (t : Time) (ht : 0 ≤ t)

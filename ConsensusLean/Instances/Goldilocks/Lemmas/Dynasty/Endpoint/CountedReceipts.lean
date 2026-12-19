@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.HeldRec
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Store.Replay
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Store.Tree
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.Engine
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 
 public section
 namespace Consensus.Goldilocks.Dynasty.AsChainShape
@@ -127,7 +128,7 @@ open Model (pubOf)
 reader transition, with no validity, honesty or collision premise needed for extraction. -/
 theorem countedAt_consumed {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (v : V) (i : Nat)
     {chain candidate : List (FGBlock (Fintype.card V))} {j : Nat}
     {cfg : Cfg (Fintype.card V) (canonicalRegistry (Fintype.card V) epochOf).App}
@@ -153,7 +154,7 @@ theorem countedAt_consumed {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
 /-- Consumed receipt segments are exactly observations of the fixed engine reader. -/
 theorem receipt_engine_event {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (Shape.WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (v : V) (k : Nat)
     (r : AsChainShape.Receipt (S.params (pubOf run.1) hn)
       (canonicalRegistry (Fintype.card V) epochOf))

@@ -22,7 +22,7 @@ slot's vote deadline, unless that head is genesis. No frozen-domain premise
 or stock FG replay is needed. -/
 theorem native_supported_vote_receipt {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) :
     let tr := projectedTrace S epochOf run.2 hn
     let sp := S.params (Model.pubOf run.1) hn
@@ -70,7 +70,7 @@ of a label below the vote slot, hence in the frozen voter tree through window
 service or catch-up. The target's frozen descendant stays an input. -/
 theorem native_seeded_vote_frame_of_writers {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
     (hobs : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run)

@@ -27,7 +27,7 @@ set_option backward.isDefEq.respectTransparency false in
 walk, every positive-slot block below it. -/
 private theorem native_header_mem_of_tip {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     (hcol : ¬ run.2.HashCollision) (ahead : Time) (hahead : 0 ≤ ahead)
     (hb : Valset.PairBudget _ (AsChainShape.interface S epochOf) ahead run)
@@ -70,7 +70,7 @@ private theorem native_header_mem_of_tip {V : Type} [Fintype V] [DecidableEq V]
 header in that reader's confirmed engine read. -/
 theorem native_ready_read_header_mem {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     (hcol : ¬ run.2.HashCollision) (ahead : Time) (hahead : 0 ≤ ahead)
     (hb : Valset.PairBudget _ (AsChainShape.interface S epochOf) ahead run)
@@ -101,7 +101,7 @@ theorem native_ready_read_header_mem {V : Type} [Fintype V] [DecidableEq V]
 reader's finalized engine read. -/
 theorem native_ready_finalized_header_mem {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     (hcol : ¬ run.2.HashCollision) (ahead : Time) (hahead : 0 ≤ ahead)
     (hb : Valset.PairBudget _ (AsChainShape.interface S epochOf) ahead run)
@@ -133,19 +133,19 @@ vote-role selection. -/
 private theorem native_sleepy_regime (S : Setup) (A : ContractAssumptions S) {V : Type}
     [Fintype V] [DecidableEq V] (epochOf : Nat → Nat) {E : Env V}
     (rho : Model.Run
-      (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+      (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid)
-    (hs : (WSys (AsChainShape.goldilocks S epochOf) V).Sleepy
+    (hs : (dynastySys S epochOf V).Sleepy
       (shapeProgress (Shape.unweighted (AsChainShape.goldilocks S epochOf))
         V).toExternal
       (goldilocksContract A (contract_coefficients S A)) ⟨E, rho⟩) :
-    (WSys (AsChainShape.goldilocks S epochOf) V).cDur
+    (dynastySys S epochOf V).cDur
         (goldilocksContract A (contract_coefficients S A)) ⟨E, rho⟩ = 19 * E.ΔAC ∧
       rho.log.PSync rho.point 0 ∧
       rho.point.CommitteeSleepyOn
         (fun t => (rho.sel (S.vote.voteRole ((S.params (Model.pubOf E) hn).slot t))).map
           rho.key.toEmbedding) (1 / 2) 0 (19 * E.ΔAC) (5 * E.ΔAC) 0 rho.horizon := by
-  have hcD : (WSys (AsChainShape.goldilocks S epochOf) V).cDur
+  have hcD : (dynastySys S epochOf V).cDur
       (goldilocksContract A (contract_coefficients S A)) ⟨E, rho⟩ = 19 * E.ΔAC := by
     have h19 : (contract_catchUp S A : Nat) = 19 := rfl
     change ((contract_catchUp S A : Nat) : Time) * E.ΔAC = _

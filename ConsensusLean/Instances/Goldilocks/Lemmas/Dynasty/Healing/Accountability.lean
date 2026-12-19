@@ -18,10 +18,10 @@ engine tree. The projection forgets bookkeeping; it does not identify the
 intermediate state with the event boundary. -/
 theorem projectedTrace_tree_subset_engine_end {V : Type} [Fintype V] [DecidableEq V]
     {E : Env V} (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (y : Fin (Fintype.card V)) {i j : Nat}
     {e : Model.Event V
-        (Model.protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e)
     (hj : j ≤ (Simulation.timedCutsAt S epochOf rho hn e.node i).length) :
     ((projectedTrace S epochOf rho hn).state y
@@ -44,7 +44,7 @@ theorem projectedTrace_tree_subset_engine_end {V : Type} [Fintype V] [DecidableE
 labels retain the preceding tree, and every real post-state is bounded. -/
 theorem projectedTrace_tree_subset_engine_horizon {V : Type} [Fintype V] [DecidableEq V]
     {E : Env V} (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (y : Fin (Fintype.card V)) (k : Nat) :
     ((projectedTrace S epochOf rho hn).state y k).fg.tree ⊆
       (stateAt S epochOf rho hn (rho.key y) rho.events.length).fg.tree := by
@@ -81,7 +81,7 @@ any two bounded views. The budget is the horizon budget for that same snapshot,
 not an inferred equality of weight functions or an honest quorum premise. -/
 theorem counted_snapshot_evidence_budget {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (u v : V) (i k : Nat)
     (hi : i ≤ run.2.events.length) (hk : k ≤ run.2.events.length)
     (hv : run.2.ExecutionValid)
@@ -144,7 +144,7 @@ theorem counted_snapshot_evidence_budget {V : Type} [Fintype V] [DecidableEq V]
 budget, even when the counted witness is not on either selected read path. -/
 theorem held_badAt_excluded {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (u v : V) (i k : Nat)
     (hi : i ≤ run.2.events.length) (hk : k ≤ run.2.events.length)
     (hv : run.2.ExecutionValid)
@@ -176,7 +176,7 @@ theorem held_badAt_excluded {V : Type} [Fintype V] [DecidableEq V]
 Restricting those trees to `ChainAtts` only strengthens this hypothesis. -/
 theorem held_payload_evidence_convicts {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (u v : V) (i k : Nat)
     {x : Fin (Fintype.card V)} {a b : FG.Att (Fintype.card V)}
     (ha : (∃ B ∈ (stateAt S epochOf run.2 hn u i).fg.tree, a ∈ B.fgPayload) ∨

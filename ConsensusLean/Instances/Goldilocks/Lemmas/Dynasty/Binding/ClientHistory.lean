@@ -616,7 +616,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 private abbrev History (key : Fin (Fintype.card V))
@@ -1481,7 +1481,7 @@ theorem engine_seen_att_signed_at_bounded (hv : rho.ExecutionValid) {v u : V}
       (hm : attObj a ∈ Model.closure (rho.stateBefore i v).seen) :
       ∃ j q, (j < i ∨ j = i ∧ q < p) ∧ EngineSignsAt S epochOf rho hn u j q a := by
     have hlaws :=
-        (Model.sysOf_laws schema (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
+        (Model.sysOf_laws schema (dynastyFamily S epochOf)
         V).trace
       ⟨E, rho⟩ hv
     have ht := hlaws.cutTime_mono i (i + 1) (by omega)

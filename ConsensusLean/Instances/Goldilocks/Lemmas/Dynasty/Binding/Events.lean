@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Source
 public import ConsensusLean.Instances.Goldilocks.Dynasty.Statements
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 
 public section
 namespace Consensus.Goldilocks.Dynasty.Binding
@@ -44,8 +45,7 @@ private theorem receipt_verdict {sp : AC.ACParams} {R : Registry sp.n}
 
 theorem event_verdict {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (cfg : AsChainShape.AdapterConfig V)
-    (r : (WSys (AsChainShape.goldilocks S
-      cfg.epochOf) V).Run)
+    (r : (dynastySys S cfg.epochOf V).Run)
     (v : V) (i : Nat) (e : Valset.TestEvent V)
     (he : (AsChainShape.execution S cfg).eligibleTest r v i e) :
     e.passed = true ↔
@@ -80,8 +80,7 @@ theorem event_verdict {V : Type} [Fintype V] [DecidableEq V]
 set_option backward.isDefEq.respectTransparency false in
 theorem event_candidate {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (cfg : AsChainShape.AdapterConfig V)
-    (r : (WSys (AsChainShape.goldilocks S
-      cfg.epochOf) V).Run)
+    (r : (dynastySys S cfg.epochOf V).Run)
     (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (v : V) (i : Nat) (e : Valset.TestEvent V)
     (he : (AsChainShape.execution S cfg).eligibleTest r v i e) :
@@ -158,7 +157,7 @@ theorem event_candidate {V : Type} [Fintype V] [DecidableEq V]
 committed log, independently of the bundled execution-binding theorem. -/
 theorem consumed_predecessor_log (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
     (hh : r.2.point.HonestAt v (r.2.cutTime i))
@@ -184,8 +183,7 @@ theorem consumed_predecessor_log (S : Setup) (epochOf : Nat → Nat)
 failed quorum tests; no unfinished execution-binding witness is assumed. -/
 theorem event_predecessor_log {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (cfg : AsChainShape.AdapterConfig V)
-    (r : (WSys (AsChainShape.goldilocks S
-      cfg.epochOf) V).Run)
+    (r : (dynastySys S cfg.epochOf V).Run)
     (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (v : V) (i : Nat) (e : Valset.TestEvent V)
     (he : (AsChainShape.execution S cfg).eligibleTest r v i e) :
@@ -223,13 +221,10 @@ theorem event_predecessor_log {V : Type} [Fintype V] [DecidableEq V]
 theorem event_bounds (S : Setup)
     (V : Type) [Fintype V] [DecidableEq V]
     (cfg : AsChainShape.AdapterConfig V)
-    (r : (WSys (AsChainShape.goldilocks S
-      cfg.epochOf) V).Run)
+    (r : (dynastySys S cfg.epochOf V).Run)
     (v : V) (i : Nat) (e : Valset.TestEvent V)
-    (hv : (WSys (AsChainShape.goldilocks S
-      cfg.epochOf) V).Valid r ∧
-      ¬ (WSys (AsChainShape.goldilocks S
-        cfg.epochOf) V).Excuse r)
+    (hv : (dynastySys S cfg.epochOf V).Valid r ∧
+      ¬ (dynastySys S cfg.epochOf V).Excuse r)
     (he : (AsChainShape.execution S cfg).eligibleTest r v i e) :
     Valset.Bound (AsChainShape.interface S cfg.epochOf) r e.previous ∧
       Valset.Bound (AsChainShape.interface S cfg.epochOf) r e.current := by

@@ -2,6 +2,7 @@ module
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Targets
 public import ConsensusLean.Instances.Goldilocks.Dynasty.AsChainShape
 public import ConsensusLean.Lemmas.Model.Candidates
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 import ConsensusLean.Lemmas.Model.Objects
 
 public section
@@ -261,27 +262,27 @@ open Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 private abbrev Keeps (rs : List (AsChainShape.Receipt (S.params (pubOf E) hn)
     (canonicalRegistry (Fintype.card V) epochOf)))
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State) :=
+    (st : (dynastyProto S epochOf E).State) :=
   rs.IsPrefix (st.1 hn).consumed
 
 omit [DecidableEq V] in
 private theorem act_keeps_receipts
     (rs : List (AsChainShape.Receipt (S.params (pubOf E) hn)
       (canonicalRegistry (Fintype.card V) epochOf)))
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (st : (dynastyProto S epochOf E).State)
+    (d : (dynastyProto S epochOf E).Duty)
     (h : Keeps S epochOf hn rs st) :
     Keeps S epochOf hn rs
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act st
+        ((dynastyProto S epochOf E).act st
             d).1 := by
   cases d with
   | propose s hs =>
-    dsimp only [Keeps, protoOf, compiled, compile, withMempool,
+    dsimp only [Keeps, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
@@ -289,14 +290,14 @@ private theorem act_keeps_receipts
     split <;> exact h
   | act s k => exact h
   | pollPropose t =>
-    dsimp only [Keeps, protoOf, compiled, compile, withMempool,
+    dsimp only [Keeps, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     dsimp only [AsChainShape.nodeOps, NodeAsChainShape.nodeTick]
     split <;> exact h
   | poll t =>
-    dsimp only [Keeps, protoOf, compiled, compile,
+    dsimp only [Keeps, dynastyProto, dynastyFamily, protoOf, compiled, compile,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
@@ -305,15 +306,14 @@ private theorem act_keeps_receipts
 /-- A reader never loses a consumed receipt when the actual engine advances. -/
 theorem step_keeps_receipts
     (w : V → Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+        (dynastyProto S epochOf E))
     (e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-            E).Object) (v : V) :
+        (dynastyProto S epochOf E).Object) (v : V) :
     ((w v).st.1 hn).consumed.IsPrefix ((rho.step w e v).st.1 hn).consumed := by
   let rs := ((w v).st.1 hn).consumed
   have hr : ∀ st o hs, Keeps S epochOf hn rs st →
       Keeps S epochOf hn rs
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).recordOwn
+        ((dynastyProto S epochOf E).recordOwn
             st o
             hs) := by
     intro st o hs h

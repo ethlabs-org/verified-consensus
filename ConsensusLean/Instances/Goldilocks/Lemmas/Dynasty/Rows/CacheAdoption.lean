@@ -96,7 +96,7 @@ the held histories; replay agreement transports the two numeric states, and
 the resulting ancestry is restricted back to the receiving micro-store. -/
 theorem native_finalized_cover {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (Shape.WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run)
     (y z : Fin (Fintype.card V)) (i k : Nat) (t u : Time)
@@ -159,7 +159,7 @@ theorem native_finalized_cover {V : Type} [Fintype V] [DecidableEq V]
 
 private theorem native_accept_update {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) {y : Fin (Fintype.card V)} {k : Nat}
     {B : AsChainShape.Blk (S.params (Model.pubOf E) hn)}
     (hc : (Simulation.nativeTrace S epochOf rho hn).CallAt y k (.fg (.block B true))) :
@@ -184,7 +184,7 @@ private theorem native_accept_update {V : Type} [Fintype V] [DecidableEq V] {E :
 coverage is derived at the same native post-cut, not supplied by the caller. -/
 theorem native_accepted_finality_cached {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run)
     {y : Fin (Fintype.card V)} {k : Nat} {t : Time}
@@ -220,7 +220,7 @@ theorem native_accepted_finality_cached {V : Type} [Fintype V] [DecidableEq V]
 in the honest universe, including when their finalized heights are equal. -/
 theorem native_finalized_pair_compatible {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run)
     (y z : Fin (Fintype.card V)) (i k : Nat) (t u : Time)
@@ -288,7 +288,7 @@ theorem native_finalized_pair_compatible {V : Type} [Fintype V] [DecidableEq V]
 The cache's replay carrier is recovered from reachability, not assumed. -/
 theorem native_finalized_cache_compatible {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run)
     (y z : Fin (Fintype.card V)) (i k : Nat) (t u : Time)
@@ -321,7 +321,7 @@ Only the acceptance provenance is supplied; replay agreement, compatibility,
 adoption and native cache monotonicity are derived on the selected execution. -/
 theorem native_reader_cache_covers {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run)
     (x y : Fin (Fintype.card V)) (i j : Nat) (t : Time)

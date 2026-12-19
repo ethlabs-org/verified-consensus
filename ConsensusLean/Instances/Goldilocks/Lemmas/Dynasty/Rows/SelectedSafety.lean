@@ -14,7 +14,7 @@ open Consensus.Goldilocks.Dynasty.Simulation (stateAt)
 
 variable {V : Type} [Fintype V] [DecidableEq V]
   (S : Setup) (epochOf : Nat → Nat)
-  (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+  (run : (dynastySys S epochOf V).Run)
   (hn : 1 ≤ Fintype.card V)
 
 /-- Accountability cannot select an over-budget common snapshot from actual

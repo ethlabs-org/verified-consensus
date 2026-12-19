@@ -55,7 +55,7 @@ horizon-honest signers for every selected quorum at an actual step pre-index.
 No budget is assumed for an unused terminal post-state. -/
 theorem native_left_replay {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
     (y : Fin (Fintype.card V)) (k : Nat) (t : Time) (ht : 0 ≤ t)

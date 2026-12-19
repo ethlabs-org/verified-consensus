@@ -15,7 +15,7 @@ sleepy service on the original projected history and historical honest set, up
 to any deadline bound `b` at which delivery holds. -/
 theorem native_sleepyServiceBefore_upTo {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid) (hcol : ¬ rho.HashCollision)
     {b : Time} (hbh : b ≤ rho.horizon)
     (hnet : rho.log.Delivers rho.point
@@ -40,7 +40,7 @@ theorem native_sleepyServiceBefore_upTo {V : Type} [Fintype V] [DecidableEq V] {
 /-- `native_sleepyServiceBefore_upTo` at the horizon, from synchrony. -/
 theorem native_sleepyServiceBefore {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid) (hcol : ¬ rho.HashCollision)
     (hnet : rho.log.PSync rho.point 0) :
     SleepyServiceBefore (projectedTrace S epochOf rho hn)

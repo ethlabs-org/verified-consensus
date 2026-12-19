@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.ProposalPrefix
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.TimedRestartOrigin
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Trace
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -13,7 +14,7 @@ open Consensus.Goldilocks.Dynasty.Simulation
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 private theorem restartTime_origin (y : Fin (Fintype.card V)) (k : Nat) :
@@ -27,10 +28,10 @@ private theorem restartTime_origin (y : Fin (Fintype.card V)) (k : Nat) :
   | zero =>
     left
     rw [Trace.state, nativeACTrace_init_eq, nativeTrace_init_eq]
-    change (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).init
+    change (((dynastyProto S epochOf E).init
       (rho.ownKey (rho.key y)) (fun r => decide (rho.ownKey (rho.key y) ∈ rho.sel r))
       (rho.voteIO (rho.key y))).1 hn).node.ac.restartTime = ⊥
-    dsimp only [protoOf, compiled, compile, withMempool,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     change (S.vote.installVote

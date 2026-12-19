@@ -36,7 +36,7 @@ before an honest cast, has a label below the cast slot: a result's update time i
 same-slot optimistic lock is excluded by `no_optimistic` under the slot's committee count. -/
 private theorem row_member_label_lt {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (ahead : Time) (hahead : 0 ≤ ahead)
     (hbP : Valset.PairBudget _ (AsChainShape.interface S epochOf) ahead run)
@@ -117,7 +117,7 @@ above every high left entry of the reader's store is above its finalized block, 
 there when held. -/
 private theorem reset_store_floor {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hobs : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run) (g : Time)
     (law) (labels) (proposer) (dg) (ini) (ownOrigin)
@@ -214,7 +214,7 @@ set_option backward.isDefEq.respectTransparency false in
 `projected_proposal_no_optimistic` under the slot's committee count. -/
 theorem native_label_lt_at_proposal {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     (proposer : Nat → Fin (Fintype.card V))
     (dg : Digest (List (FG.Att (Fintype.card V))) (AC.Payload (Fintype.card V))) (acIni)
@@ -266,7 +266,7 @@ set_option backward.isDefEq.respectTransparency false in
 of the healed family written before that cut. -/
 private theorem healed_member_before_slot {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V)
     (proposer : Nat → Fin (Fintype.card V)) (acIni)
     (hac : AC.Growing.ACRun proposer (projectedTrace S epochOf run.2 hn).projAC
@@ -330,7 +330,7 @@ cast slot, and (under the cover) above every healed member written before `k` of
 cast slot, is above the voter's finalized block, and viable in the voter's store when held there. -/
 theorem native_reset_voter_floor {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
     (hobs : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run)
@@ -505,7 +505,7 @@ written before the cut with a label below `σ` is above the reader's finalized b
 in its store when held there. -/
 theorem native_reset_cut_floor {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
     (hobs : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run)
@@ -668,7 +668,7 @@ or under the high-source cover through `b`: a block `W` above every high origin 
 `u` is above the proposer's finalized block, and viable in its store when held there. -/
 theorem native_reset_proposal_floor {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
     (hobs : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run)
@@ -770,7 +770,7 @@ set_option backward.isDefEq.respectTransparency false in
 before the call at `t_u`. -/
 theorem native_healed_member_before_proposal {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V)
     (proposer : Nat → Fin (Fintype.card V)) (acIni)
     (hac : AC.Growing.ACRun proposer (projectedTrace S epochOf run.2 hn).projAC
@@ -832,7 +832,7 @@ below `P`. `Outcome.vote_anchor_cases_of` with the native reset voter floor at `
 live locks below `Q` (`hlocks`) stay an input. -/
 theorem native_reset_vote_anchor {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
     (hobs : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run)

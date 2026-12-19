@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.PolicyRe
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.PathSnapshots
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Events
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.CountedReceipts
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Store.Replay
 
 public section
@@ -91,7 +92,7 @@ theorem captured_source_prefix (base : FG.FGParams) (epochOf : Nat → Nat)
 blocks. Collision freedom is used here, not to manufacture read provenance. -/
 theorem resolve_held_chain (S : Goldilocks.AsChainShape.Setup)
     (epochOf : Nat → Nat) {V : Type} [Fintype V] [DecidableEq V]
-    (run : (Shape.WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     (hcol : ¬ run.2.HashCollision) (v : V) (i : Nat)
     (hi : i ≤ run.2.events.length) (hh : run.2.point.HonestAt v (run.2.cutTime i))
@@ -115,7 +116,7 @@ theorem resolve_held_chain (S : Goldilocks.AsChainShape.Setup)
 read itself, rather than on a later finality certificate candidate. -/
 theorem counted_source_onReadPath (S : Goldilocks.AsChainShape.Setup)
     (epochOf : Nat → Nat) {V : Type} [Fintype V] [DecidableEq V]
-    (run : (Shape.WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (g : Goldilocks.AsChainShape.Out) (v : V) (i : Nat)
     (chain : List (FGBlock (Fintype.card V)))
     (resolved : chain =
@@ -143,18 +144,15 @@ binding. This does not assume the receipt passed or accepted the current read. -
 theorem consumed_source_bound (S : Goldilocks.AsChainShape.Setup)
     (V : Type) [Fintype V] [DecidableEq V]
     (cfg : AsChainShape.AdapterConfig V)
-    (run : (Shape.WSys (AsChainShape.goldilocks S
-      cfg.epochOf) V).Run)
+    (run : (dynastySys S cfg.epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (v : V) (i : Nat)
     (r : AsChainShape.Receipt (S.params (Model.pubOf run.1) hn)
       (canonicalRegistry _ cfg.epochOf))
     (hr : r ∈ (Simulation.stateAt S cfg.epochOf run.2 hn
       v (i + 1)).consumed.drop (Simulation.stateAt S
         cfg.epochOf run.2 hn v i).consumed.length)
-    (hv : (Shape.WSys (AsChainShape.goldilocks S
-      cfg.epochOf) V).Valid run ∧
-      ¬ (Shape.WSys (AsChainShape.goldilocks S
-        cfg.epochOf) V).Excuse run)
+    (hv : (dynastySys S cfg.epochOf V).Valid run ∧
+      ¬ (dynastySys S cfg.epochOf V).Excuse run)
     (p : Snapshot (Fin (Fintype.card V)))
     (hp : p = r.test.previous ∨ p = r.test.current) :
     Valset.Bound (AsChainShape.interface S cfg.epochOf) run

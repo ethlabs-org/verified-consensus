@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Events
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Store.Targets
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 
 public section
 namespace Consensus.Goldilocks.Dynasty.Binding
@@ -422,7 +423,7 @@ theorem finality_batch_acceptance {sp : AC.ACParams} {binding : VoteBinding}
 actual consumed transition, rather than at an arbitrary later cut. -/
 theorem receipt_engine_acceptance {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (v : V) (k : Nat)
     (r : AsChainShape.Receipt (S.params (Model.pubOf run.1) hn) (canonicalRegistry _ epochOf))
     (hr : r ∈ (Simulation.stateAt S epochOf run.2 hn v (k + 1)).consumed.drop

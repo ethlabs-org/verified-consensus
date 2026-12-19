@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Decoder
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Metadata
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.PolicyReplay
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Markers
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Finality
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Reads
 
@@ -29,7 +30,7 @@ open Consensus Shape Goldilocks.AsChainShape
 distinct roots: honest stores determine blocks by their roots. -/
 theorem held_freshRoots (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
     (hh : r.2.point.HonestAt v (r.2.cutTime i))
@@ -52,7 +53,7 @@ root of its finalized prefix is at least the slot time of the post-marker finali
 block, which is its own slot time when that block is not genesis. -/
 theorem held_marker_clocks (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
     (hh : r.2.point.HonestAt v (r.2.cutTime i))
@@ -121,7 +122,7 @@ theorem held_marker_clocks (S : Setup) (epochOf : Nat → Nat)
 time is at most the slot time of `Y₂`. -/
 theorem held_handoff_entry_window (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
     (hh : r.2.point.HonestAt v (r.2.cutTime i))
@@ -208,7 +209,7 @@ theorem held_handoff_entry_window (S : Setup) (epochOf : Nat → Nat)
 the entry's epochs, with the entry's finalized epoch read at that root. -/
 theorem held_handoff_entry_root (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
     (hh : r.2.point.HonestAt v (r.2.cutTime i))
@@ -251,7 +252,7 @@ the slot time of `Y₁`'s finalized slot is at most that entry's entry time and 
 finalized-entry time. -/
 theorem held_handoff_entry (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
     (hh : r.2.point.HonestAt v (r.2.cutTime i))
@@ -283,7 +284,7 @@ theorem held_handoff_entry (S : Setup) (epochOf : Nat → Nat)
 stored blocks, parent-linked from genesis, avoiding genesis, and replaying. -/
 theorem readChain_held (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run) (hn : 1 ≤ Fintype.card V)
+    (r : (dynastySys S epochOf V).Run) (hn : 1 ≤ Fintype.card V)
     (g : Out) (v : V) (i : Nat) :
     ∃ c : List (FGBlock (Fintype.card V)),
       AsChainShape.readChain S epochOf r g v i = c.map (·.root) ∧
@@ -315,7 +316,7 @@ theorem readChain_held (S : Setup) (epochOf : Nat → Nat)
 entry time is at most the slot time of `Y₂`. -/
 theorem read_handoff_entry_window (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (g : Out) (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
     (hh : r.2.point.HonestAt v (r.2.cutTime i))
@@ -377,7 +378,7 @@ theorem read_handoff_entry_window (S : Setup) (epochOf : Nat → Nat)
 the entry's epochs, with the entry's finalized epoch read at that root. -/
 theorem read_handoff_entry_root (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (g : Out) (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
     (hh : r.2.point.HonestAt v (r.2.cutTime i))
@@ -421,7 +422,7 @@ Every time at most the slot time of `Y₁`'s finalized slot is at most its entry
 finalized-entry time on the read chain. -/
 theorem read_handoff_entry (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (g : Out) (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
     (hh : r.2.point.HonestAt v (r.2.cutTime i))
@@ -455,7 +456,7 @@ theorem read_handoff_entry (S : Setup) (epochOf : Nat → Nat)
 time is at most the slot time of `Y₂`. -/
 theorem read_handoff_window_entry {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (cfg : AsChainShape.AdapterConfig V)
-    (r : (WSys (AsChainShape.goldilocks S cfg.epochOf) V).Run)
+    (r : (dynastySys S cfg.epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (g : Out) (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
     (hh : r.2.point.HonestAt v (r.2.cutTime i))
@@ -502,7 +503,7 @@ finalized slot is at most the entry's entry time and finalized-entry time, and `
 entry's finalized epoch. -/
 theorem read_handoff_live_entry {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (cfg : AsChainShape.AdapterConfig V)
-    (r : (WSys (AsChainShape.goldilocks S cfg.epochOf) V).Run)
+    (r : (dynastySys S cfg.epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (g : Out) (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
     (hh : r.2.point.HonestAt v (r.2.cutTime i))

@@ -24,8 +24,7 @@ variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [Decidab
 /-- A healthy query at capability `cap`: progress holds from readiness through `stop`, the
 query is matured, and the reader is ready at an actual cut no earlier than the query. -/
 structure HealthyQueryAt (cap : Capability) where
-  run : (WSys (AsChainShape.goldilocks S
-    cfg.epochOf) V).Run
+  run : (dynastySys S cfg.epochOf V).Run
   hn : 1 ≤ Fintype.card V
   index : (goldilocksContract A (contract_coefficients S A)).Idx
   gst : Time
@@ -36,32 +35,26 @@ structure HealthyQueryAt (cap : Capability) where
   valid : run.2.ExecutionValid
   noCollision : ¬ run.2.HashCollision
   observationBudget : Valset.FGObservationBudget
-    (WSys (AsChainShape.goldilocks S
-      cfg.epochOf) V)
+    (dynastySys S cfg.epochOf V)
     (AsChainShape.interface S cfg.epochOf) run
-  healthy : (WSys (AsChainShape.goldilocks S
-    cfg.epochOf) V).Healthy
+  healthy : (dynastySys S cfg.epochOf V).Healthy
       (shapeProgress (Shape.unweighted (AsChainShape.goldilocks S
         cfg.epochOf)) V).toExternal
       (goldilocksContract A (contract_coefficients S A)) gst run
-  progress : (WSys (AsChainShape.goldilocks S
-    cfg.epochOf) V).prog
+  progress : (dynastySys S cfg.epochOf V).prog
       (shapeProgress (Shape.unweighted (AsChainShape.goldilocks S
         cfg.epochOf)) V)
       (goldilocksContract A (contract_coefficients S A)) cap index
-      ((WSys (AsChainShape.goldilocks S
-        cfg.epochOf) V).ready
+      ((dynastySys S cfg.epochOf V).ready
         (goldilocksContract A (contract_coefficients S A)) gst run) stop run
   stop_bounded : stop ≤ run.2.horizon
-  mature : (WSys (AsChainShape.goldilocks S
-    cfg.epochOf) V).heal
+  mature : (dynastySys S cfg.epochOf V).heal
       (goldilocksContract A (contract_coefficients S A)) cap index gst run ≤ query
   query_stop : query ≤ stop
   cut_bound : cut ≤ run.2.events.length
   query_deadline : query ≤ run.2.cutTime cut
   ready : run.2.point.Ready
-    ((WSys (AsChainShape.goldilocks S
-      cfg.epochOf) V).cDur
+    ((dynastySys S cfg.epochOf V).cDur
       (goldilocksContract A (contract_coefficients S A)) run) reader (run.2.cutTime cut)
 
 namespace HealthyQueryAt

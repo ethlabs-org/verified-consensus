@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Governing
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 public section
 namespace Consensus.Goldilocks.Dynasty.Binding
 open Consensus
@@ -55,7 +56,7 @@ set_option backward.isDefEq.respectTransparency false in
 theorem read_epochs_ordered (S : Goldilocks.AsChainShape.Setup)
     (epochOf : Nat → Nat) {V : Type} [Fintype V] [DecidableEq V]
     (hm : Monotone epochOf)
-    (r : (Shape.WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (g : Goldilocks.AsChainShape.Out) (v : V) (i : Nat) (hi : i ≤ r.2.events.length) :
     ((AsChainShape.interface S epochOf).finalLog r g v i).Pairwise

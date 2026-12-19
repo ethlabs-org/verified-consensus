@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Source
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Snapshots
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.FG.Markers
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 
 public section
 namespace Consensus.Goldilocks.Dynasty.Binding
@@ -288,8 +289,7 @@ set_option backward.isDefEq.respectTransparency false in
 predecessor. This receipt-origin fact also holds on runs with collisions. -/
 theorem event_installed_logs {V : Type} [Fintype V] [DecidableEq V]
     (S : Goldilocks.AsChainShape.Setup) (cfg : AsChainShape.AdapterConfig V)
-    (r : (Shape.WSys (AsChainShape.goldilocks S
-      cfg.epochOf) V).Run)
+    (r : (dynastySys S cfg.epochOf V).Run)
     (v : V) (i : Nat) (e : Valset.TestEvent V)
     (he : (AsChainShape.execution S cfg).eligibleTest r v i e) :
     e.previous.log = (Dynasty.markerPair e.preState).previous ∧

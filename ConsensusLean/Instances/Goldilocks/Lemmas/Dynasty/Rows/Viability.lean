@@ -18,7 +18,7 @@ set_option backward.isDefEq.respectTransparency false in
 premise. Honesty is charged at the held observation, bounded by the horizon. -/
 theorem native_held_origin_viable_read {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
     (law) (labels) (proposer) (dg) (ini)
@@ -51,7 +51,7 @@ the unchanged sleepy invariant. Frontier compatibility and vote extension
 remain the two induction outputs, not primitive execution assumptions. -/
 theorem native_sleepy_invariant_of_frontier {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
     (law) (labels) (proposer) (dg) (ini)
@@ -97,7 +97,7 @@ section Sources
 
 variable {V : Type} [Fintype V] [DecidableEq V]
   (S : Setup) (epochOf : Nat → Nat)
-  (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+  (run : (dynastySys S epochOf V).Run)
   (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
   (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
   (law) (labels) (proposer) (dg) (ini)

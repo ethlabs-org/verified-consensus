@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.ReceiptFacts
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 import ConsensusLean.Lemmas.Model.Objects
 
 public section
@@ -168,26 +169,26 @@ open Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 private abbrev FromBatch
     (start : AsChainShape.State (S.params (pubOf E) hn) (canonicalRegistry _ epochOf) S.vote)
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State) :=
+    (st : (dynastyProto S epochOf E).State) :=
   AsChainShape.BatchHistory start (st.1 hn)
 
 omit [DecidableEq V] in
 private theorem act_batchHistory
     (start : AsChainShape.State (S.params (pubOf E) hn) (canonicalRegistry _ epochOf) S.vote)
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (st : (dynastyProto S epochOf E).State)
+    (d : (dynastyProto S epochOf E).Duty)
     (h : FromBatch S epochOf hn start st) :
     FromBatch S epochOf hn start
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act st
+        ((dynastyProto S epochOf E).act st
             d).1 := by
   cases d with
   | propose s hs =>
-    dsimp only [FromBatch, protoOf, compiled, compile, withMempool,
+    dsimp only [FromBatch, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
@@ -195,14 +196,14 @@ private theorem act_batchHistory
     split <;> exact h
   | act s k => exact h
   | pollPropose t =>
-    dsimp only [FromBatch, protoOf, compiled, compile, withMempool,
+    dsimp only [FromBatch, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     dsimp only [AsChainShape.nodeOps, NodeAsChainShape.nodeTick]
     split <;> exact h
   | poll t =>
-    dsimp only [FromBatch, protoOf, compiled, compile,
+    dsimp only [FromBatch, dynastyProto, dynastyFamily, protoOf, compiled, compile,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
@@ -211,15 +212,14 @@ private theorem act_batchHistory
 /-- Each actual engine event factors into whole ordered block batches and pool updates. -/
 theorem step_batchHistory
     (w : V → Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+        (dynastyProto S epochOf E))
     (e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-            E).Object) (v : V) :
+        (dynastyProto S epochOf E).Object) (v : V) :
     AsChainShape.BatchHistory ((w v).st.1 hn) ((rho.step w e v).st.1 hn) := by
   let start := (w v).st.1 hn
   have own : ∀ st o hs, FromBatch S epochOf hn start st →
       FromBatch S epochOf hn start
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).recordOwn
+        ((dynastyProto S epochOf E).recordOwn
             st o
             hs) := by
     intro st o hs h

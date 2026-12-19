@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.Receipt
 import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Signers
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Valset.Basic
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.FG.CacheQuorum
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 
 public section
 
@@ -17,7 +18,7 @@ set_option backward.isDefEq.respectTransparency false in
 The signer is charged at that receipt's look-ahead, not the later reader. -/
 theorem cache_naming_at_consumption {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (v : V) (i : Nat) (ahead : Time)
     (hi : i ≤ run.2.events.length) (hv : run.2.ExecutionValid)
     (hh : run.2.point.HonestAt v (run.2.cutTime i))

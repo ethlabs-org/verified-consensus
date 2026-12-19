@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Dynasty.Valset
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.FG.Markers
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.PolicyReplay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Governing
@@ -426,7 +427,7 @@ theorem governing_applies_log (S : AsChainShape.Setup) {V : Type} [Fintype V] [D
       replay { base with registry := canonicalRegistry base.n epochOf } chain = some st →
       ∀ b h f, (st.cfg.app : CanonApp).log = b ++ [.handoff h f] →
         (st.cfg.app : CanonApp).applied = Finset.range (st.cfg.app : CanonApp).log.length)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run) (v : V) (i : Nat)
+    (r : (dynastySys S epochOf V).Run) (v : V) (i : Nat)
     (hinst : ∀ s ∈ (AsChainShape.interface S epochOf).governing r v i,
       s.log ∈ (markerPair ((AsChainShape.interface S epochOf).commitLog r
         ((AsChainShape.interface S epochOf).adoptedChain r v i))).logs) :
@@ -521,7 +522,7 @@ private theorem chains_prefix_of_anc {P : Params} {ACP : Type} {R : Registry P.n
     exact ih.trans (List.prefix_append _ _)
 
 variable (S : Setup) (epochOf : Nat → Nat)
-  (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+  (run : (dynastySys S epochOf V).Run)
 
 /-- One side of comparability: when the first reader's finalized height is at most the
 second's, the first reader's final ancestry is comparable with the second's. -/
@@ -671,26 +672,26 @@ theorem change_liveness_of_facts (S : AsChainShape.Setup) (A : ContractAssumptio
     (W R : (goldilocksContract A (contract_coefficients S A)).Idx → Nat)
     (hW : ∀ idx, W idx < handoffBound S A idx) (hR : ∀ idx, R idx ≤ handoffBound S A idx)
     (hwin : ∀ g, AsChainShape.schema.output .final = some g → ∀ idx gst,
-      (WSys (AsChainShape.goldilocks S cfg.epochOf) V).Holds
-        (fun r => (WSys (AsChainShape.goldilocks S cfg.epochOf) V).Healthy
+      (dynastySys S cfg.epochOf V).Holds
+        (fun r => (dynastySys S cfg.epochOf V).Healthy
             (shapeProgress (Shape.unweighted (AsChainShape.goldilocks S cfg.epochOf)) V).toExternal
             K.toCapabilityContract.base gst r ∧
           Valset.FGObservationBudget _ (AsChainShape.interface S cfg.epochOf) r ∧
-          (WSys (AsChainShape.goldilocks S cfg.epochOf) V).prog
+          (dynastySys S cfg.epochOf V).prog
             (shapeProgress (Shape.unweighted (AsChainShape.goldilocks S cfg.epochOf)) V)
             K.toCapabilityContract.base .final idx
-            ((WSys (AsChainShape.goldilocks S cfg.epochOf) V).ready
+            ((dynastySys S cfg.epochOf V).ready
               K.toCapabilityContract.base gst r)
-            ((WSys (AsChainShape.goldilocks S cfg.epochOf) V).pt r).horizon r)
+            ((dynastySys S cfg.epochOf V).pt r).horizon r)
         (fun r => ∀ (t : Time) v i,
-          i ≤ ((WSys (AsChainShape.goldilocks S cfg.epochOf) V).trace r).cuts →
-          (WSys (AsChainShape.goldilocks S cfg.epochOf) V).heal K.toCapabilityContract.base
+          i ≤ ((dynastySys S cfg.epochOf V).trace r).cuts →
+          (dynastySys S cfg.epochOf V).heal K.toCapabilityContract.base
             .final idx gst r ≤ t →
-          t + (R idx : Time) * ((WSys (AsChainShape.goldilocks S cfg.epochOf) V).pt r).env.ΔAC ≤
-            ((WSys (AsChainShape.goldilocks S cfg.epochOf) V).trace r).cutTime i →
-          ((WSys (AsChainShape.goldilocks S cfg.epochOf) V).pt r).Ready
-            ((WSys (AsChainShape.goldilocks S cfg.epochOf) V).cDur K.toCapabilityContract.base r)
-            v (((WSys (AsChainShape.goldilocks S cfg.epochOf) V).trace r).cutTime i) →
+          t + (R idx : Time) * ((dynastySys S cfg.epochOf V).pt r).env.ΔAC ≤
+            ((dynastySys S cfg.epochOf V).trace r).cutTime i →
+          ((dynastySys S cfg.epochOf V).pt r).Ready
+            ((dynastySys S cfg.epochOf V).cDur K.toCapabilityContract.base r)
+            v (((dynastySys S cfg.epochOf V).trace r).cutTime i) →
           ∃ pre h f post, (AsChainShape.interface S cfg.epochOf).finalLog r g v i =
               pre ++ .handoff h f :: post ∧
             t ≤ (AsChainShape.interface S cfg.epochOf).entryTime r
@@ -698,16 +699,16 @@ theorem change_liveness_of_facts (S : AsChainShape.Setup) (A : ContractAssumptio
             (AsChainShape.interface S cfg.epochOf).entryTime r
                 ((AsChainShape.interface S cfg.epochOf).readChain r g v i) pre.length ≤
               t + (W idx : Time) *
-                ((WSys (AsChainShape.goldilocks S cfg.epochOf) V).pt r).env.ΔAC)) :
+                ((dynastySys S cfg.epochOf V).pt r).env.ΔAC)) :
     Valset.ChangeLiveness (WSys (AsChainShape.dynamicAdapter S cfg).shape V)
       (AsChainShape.dynamicAdapter S cfg).interface
       (shapeProgress (Shape.unweighted (AsChainShape.dynamicAdapter S cfg).shape) V)
       K.toCapabilityContract.base K.service := by
-  have hinst : ∀ r, (WSys (AsChainShape.goldilocks S cfg.epochOf) V).Valid r →
-      ¬ (WSys (AsChainShape.goldilocks S cfg.epochOf) V).Excuse r → ∀ v i,
-      i ≤ ((WSys (AsChainShape.goldilocks S cfg.epochOf) V).trace r).cuts →
-      ((WSys (AsChainShape.goldilocks S cfg.epochOf) V).pt r).HonestAt v
-        (((WSys (AsChainShape.goldilocks S cfg.epochOf) V).trace r).cutTime i) →
+  have hinst : ∀ r, (dynastySys S cfg.epochOf V).Valid r →
+      ¬ (dynastySys S cfg.epochOf V).Excuse r → ∀ v i,
+      i ≤ ((dynastySys S cfg.epochOf V).trace r).cuts →
+      ((dynastySys S cfg.epochOf V).pt r).HonestAt v
+        (((dynastySys S cfg.epochOf V).trace r).cutTime i) →
       ∀ s ∈ (AsChainShape.interface S cfg.epochOf).governing r v i,
       s.log ∈ (markerPair ((AsChainShape.interface S cfg.epochOf).commitLog r
         ((AsChainShape.interface S cfg.epochOf).adoptedChain r v i))).logs := by
@@ -723,7 +724,7 @@ theorem change_liveness_of_facts (S : AsChainShape.Setup) (A : ContractAssumptio
     (fun idx => (H.latency idx).trans rfl) (fun idx => (hW idx).trans_le (H.handoff idx))
     (fun idx => (hR idx).trans (H.handoff idx)) hwin
     (fun _ r hv _ => by
-      by_cases hex : (WSys (AsChainShape.goldilocks S cfg.epochOf) V).Excuse r
+      by_cases hex : (dynastySys S cfg.epochOf V).Excuse r
       · exact Or.inr hex
       · exact Or.inl (Binding.faithful_stamps S A cfg K H r hv hex))
     (fun g hg r hv hex hb u k v i hk hi hu hw => by

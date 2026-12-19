@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Decoder
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.Chains
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.ReadAuth
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Requirements
 
 public section
@@ -72,7 +73,7 @@ theorem chainTo_stored {sp : AC.ACParams} {R : Registry sp.n}
 This equality needs neither validity nor collision freedom. -/
 theorem read_stored (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (g : Out) (v : V) (i : Nat) :
     ∃ B ∈ (Simulation.stateAt S epochOf r.2 hn v i).fg.toStore.tree,
       (chainTrace r.2).read g v i =
@@ -98,7 +99,7 @@ theorem read_stored (S : Setup) (epochOf : Nat → Nat)
 agree with the payload projection of every held archived chain. -/
 theorem held_transactions (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
     (hh : r.2.point.HonestAt v (r.2.cutTime i)) (root : Nat) :
@@ -124,11 +125,11 @@ theorem held_transactions (S : Setup) (epochOf : Nat → Nat)
 cut in a valid collision-free execution. -/
 theorem read_transactions (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (g : Out) (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
     (hh : r.2.point.HonestAt v (r.2.cutTime i)) :
-    ((WSys (AsChainShape.goldilocks S epochOf) V).trace r).read g v i =
+    ((dynastySys S epochOf V).trace r).read g v i =
       ((AsChainShape.interface S epochOf).transactions r
         ((AsChainShape.interface S epochOf).readChain r g v i)).eraseDups := by
   have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.mpr ⟨v⟩
@@ -145,14 +146,14 @@ theorem read_transactions (S : Setup) (epochOf : Nat → Nat)
 needed to authenticate the root-indexed decoder. -/
 theorem read_binding_at (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (g : Out) (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
     (hh : r.2.point.HonestAt v (r.2.cutTime i)) :
     (AsChainShape.interface S epochOf).finalLog r g v i =
         (AsChainShape.interface S epochOf).commitLog r
           ((AsChainShape.interface S epochOf).readChain r g v i) ∧
-      ((WSys (AsChainShape.goldilocks S epochOf) V).trace r).read g v i =
+      ((dynastySys S epochOf V).trace r).read g v i =
         ((AsChainShape.interface S epochOf).transactions r
           ((AsChainShape.interface S epochOf).readChain r g v i)).eraseDups :=
   ⟨rfl, read_transactions S epochOf r hv hcol g v i hi hh⟩
@@ -160,7 +161,7 @@ theorem read_binding_at (S : Setup) (epochOf : Nat → Nat)
 /-- Resolving an honest store's archived roots returns those exact blocks. -/
 theorem resolve_stored (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
     (hh : r.2.point.HonestAt v (r.2.cutTime i)) (root : Nat) :
@@ -194,7 +195,7 @@ theorem resolve_stored (S : Setup) (epochOf : Nat → Nat)
 reader is compromised. Initial states have no archived non-genesis chain. -/
 theorem heldBlock_chain (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (v : V) (i : Nat) (hi : i ≤ r.2.events.length) (root : Nat)
     {B : Blk (S.params (Model.pubOf r.1) hn)}
@@ -212,10 +213,10 @@ theorem heldBlock_chain (S : Setup) (epochOf : Nat → Nat)
 still honest at the cut. Execution validity supplies the earlier honest holder. -/
 theorem read_transactions_all (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (g : Out) (v : V) (i : Nat) (hi : i ≤ r.2.events.length) :
-    ((WSys (AsChainShape.goldilocks S epochOf) V).trace r).read g v i =
+    ((dynastySys S epochOf V).trace r).read g v i =
       ((AsChainShape.interface S epochOf).transactions r
         ((AsChainShape.interface S epochOf).readChain r g v i)).eraseDups := by
   have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.mpr ⟨v⟩
@@ -240,9 +241,9 @@ theorem read_transactions_all (S : Setup) (epochOf : Nat → Nat)
 /-- The unmodified read-binding text is true on all valid unexcused runs. -/
 theorem read_binding_clean (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision) :
-    Valset.ReadBinding (WSys (AsChainShape.goldilocks S epochOf) V)
+    Valset.ReadBinding (dynastySys S epochOf V)
       (AsChainShape.interface S epochOf) r := by
   intro g v i hi
   exact ⟨rfl, read_transactions_all S epochOf r hv hcol g v i hi⟩
@@ -250,7 +251,7 @@ theorem read_binding_clean (S : Setup) (epochOf : Nat → Nat)
 /-- All-reader resolution retains the exact stored candidate, not just roots. -/
 theorem resolve_stored_all (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (v : V) (i : Nat) (hi : i ≤ r.2.events.length) (root : Nat) :
     AsChainShape.resolveChain S epochOf r hn
@@ -281,9 +282,9 @@ set_option backward.isDefEq.respectTransparency false in
 /-- On clean valid runs, path provenance uses the exact local read history. -/
 theorem path_binding_clean (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (_hv : r.2.ExecutionValid) (_hcol : ¬ r.2.HashCollision) :
-    Valset.PathBinding (WSys (AsChainShape.goldilocks S epochOf) V)
+    Valset.PathBinding (dynastySys S epochOf V)
       (AsChainShape.interface S epochOf) r := by
   intro g v i hi
   have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.mpr ⟨v⟩
@@ -312,8 +313,7 @@ theorem path_binding_clean (S : Setup) (epochOf : Nat → Nat)
 all readers on valid clean runs. -/
 theorem read_actual_blocks {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (cfg : AsChainShape.AdapterConfig V)
-    (r : (WSys (AsChainShape.goldilocks S
-      cfg.epochOf) V).Run)
+    (r : (dynastySys S cfg.epochOf V).Run)
     (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (g : Out) (v : V) (i : Nat) (hi : i ≤ r.2.events.length) :
     ∀ root ∈ (AsChainShape.interface S cfg.epochOf).readChain r g v i,
@@ -333,7 +333,7 @@ theorem read_actual_blocks {V : Type} [Fintype V] [DecidableEq V]
 /-- Adjacent read roots retain the exact parent relation in the decoder. -/
 theorem read_parent_links (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (g : Out) (v : V) (i : Nat) (hi : i ≤ r.2.events.length) :
     ∀ pair ∈ ((AsChainShape.interface S epochOf).readChain r g v i).zip

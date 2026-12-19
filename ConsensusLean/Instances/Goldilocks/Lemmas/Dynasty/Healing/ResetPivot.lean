@@ -29,7 +29,7 @@ viable heads, and every honest cast of slot `u` by `b` before which every honest
 heads `B` passes from its anchor to its ghost head through `B` or through that walk. -/
 theorem native_reset_pivot {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
     (hobs : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run)

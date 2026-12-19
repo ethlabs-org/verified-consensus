@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.ReadCoverage
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.ReadPaths
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.Conviction
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 
 public section
 namespace Consensus.Goldilocks.Dynasty
@@ -12,7 +13,7 @@ open Consensus.Goldilocks.Dynasty.Simulation (stateAt)
 checkpoint, while the read remains only its accepted prefix. -/
 theorem final_read_candidate {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (v : V) (i : Nat)
     (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hi : i ≤ run.2.events.length) (hh : run.2.point.HonestAt v (run.2.cutTime i))
@@ -81,7 +82,7 @@ one-third evidence is already in the two read views, and both divergent opening
 tests lie on the reads, not on their later certifying candidates. -/
 theorem final_reads_accountability {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (u v : V) (i k : Nat)
     (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hi : i ≤ run.2.events.length) (hk : k ≤ run.2.events.length)

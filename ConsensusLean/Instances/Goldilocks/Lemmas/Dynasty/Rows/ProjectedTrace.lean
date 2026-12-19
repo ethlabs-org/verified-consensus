@@ -179,15 +179,15 @@ end Signing
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
 theorem releaseCuts_not_signing (key : Model.Key (Model.pubOf E))
     (nd : Model.Node
-        (Model.protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+        (dynastyProto S epochOf E))
     (cs : List
-        (Model.protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object)
+        (dynastyProto S epochOf E).Object)
     (C : (goldilocksNode (S.params (Model.pubOf E) hn)).Blk)
     (a : FG.Att (Fintype.card V)) :
     Cut.fg (.attest C (some a)) ∉ Simulation.releaseCuts S epochOf rho hn key nd cs := by
@@ -204,8 +204,8 @@ omit [DecidableEq V] in
 /-- A selected action can sign only in a due poll, at the actual admitted state. -/
 theorem dutyCuts_signing (v : V)
     (nd : Model.Node
-        (Model.protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (d : (Model.protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+        (dynastyProto S epochOf E))
+    (d : (dynastyProto S epochOf E).Duty)
     (C : (goldilocksNode (S.params (Model.pubOf E) hn)).Blk)
     (a : FG.Att (Fintype.card V))
     (hc : Cut.fg (.attest C (some a)) ∈ Simulation.dutyCuts S epochOf rho hn v nd d) :
@@ -239,9 +239,9 @@ omit [DecidableEq V] in
 /-- Duty-list provenance retains the exact prefix state used by that duty. -/
 theorem dutiesCuts_signing (v : V)
     (nd : Model.Node
-        (Model.protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+        (dynastyProto S epochOf E))
     (ds : List
-        (Model.protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+        (dynastyProto S epochOf E).Duty)
     (C : (goldilocksNode (S.params (Model.pubOf E) hn)).Blk)
     (a : FG.Att (Fintype.card V))
     (hc : Cut.fg (.attest C (some a)) ∈ Simulation.dutiesCuts S epochOf rho hn v nd ds) :
@@ -262,9 +262,9 @@ theorem dutiesCuts_signing (v : V)
 omit [DecidableEq V] in
 theorem dutiesGossipCuts_signing (v : V) (t : Time)
     (nd : Model.Node
-        (Model.protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+        (dynastyProto S epochOf E))
     (ds : List
-        (Model.protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+        (dynastyProto S epochOf E).Duty)
     (C : (goldilocksNode (S.params (Model.pubOf E) hn)).Blk)
     (a : FG.Att (Fintype.card V))
     (hc : Cut.fg (.attest C (some a)) ∈ Simulation.dutiesGossipCuts S epochOf rho hn v t nd ds) :
@@ -281,7 +281,7 @@ theorem dutiesGossipCuts_signing (v : V) (t : Time)
 event, with its exact duty-prefix state and successful client invocation. -/
 theorem timedCutsAt_signing {i j : Nat}
     {e : Model.Event V
-        (Model.protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e) (t : Time)
     (C : (goldilocksNode (S.params (Model.pubOf E) hn)).Blk)
     (a : FG.Att (Fintype.card V))

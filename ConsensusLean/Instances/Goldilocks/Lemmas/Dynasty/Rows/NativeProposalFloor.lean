@@ -24,7 +24,7 @@ set_option backward.isDefEq.respectTransparency false in
 /-- Every held block above all old origins is viable at an honest proposal cut. -/
 theorem native_proposal_viable_of_old {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     (hcol : ¬ run.2.HashCollision) (ahead : Time) (hahead : 0 ≤ ahead)
     (hb : Valset.PairBudget _ (AsChainShape.interface S epochOf) ahead run)
@@ -85,7 +85,7 @@ set_option backward.isDefEq.respectTransparency false in
 /-- The native proposal frame's suffix above every old origin consists of viable heads. -/
 theorem native_proposal_suffix_viable {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     (hcol : ¬ run.2.HashCollision) (ahead : Time) (hahead : 0 ≤ ahead)
     (hb : Valset.PairBudget _ (AsChainShape.interface S epochOf) ahead run)

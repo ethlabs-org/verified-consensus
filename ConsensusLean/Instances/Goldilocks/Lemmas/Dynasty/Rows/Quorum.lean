@@ -10,6 +10,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Valset.Basic
 import ConsensusLean.Lemmas.Tactic.Linarith
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.FG.Execution
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.FG.QuorumStep
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 
 public section
 
@@ -218,7 +219,7 @@ set_option backward.isDefEq.respectTransparency false in
 pre-state pair. Success of the recorded quorum test is not required. -/
 theorem step_prefix_consumed {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (v : V) (i : Nat)
     {chain pre : List (FGBlock (Fintype.card V))} {b : FGBlock (Fintype.card V)}
     {s t : ChainState (Fintype.card V) (canonicalRegistry _ epochOf).App}
@@ -269,7 +270,7 @@ theorem step_prefix_consumed {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
 receipt, preserving the pre-rotation snapshots and exactly the tested signer set. -/
 theorem tested_consumed {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (v : V) (i : Nat)
     {Y Z : AsChainShape.Blk (S.params (pubOf E) hn)}
     (hY : Y ∈ (stateAt S epochOf rho hn v i).fg.tree)
@@ -297,7 +298,7 @@ theorem tested_consumed {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
 actual consumed transition, not to an arbitrary quorum on the same snapshots. -/
 theorem countedQuorum_consumed {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (v : V) (i : Nat)
     {chain : List (FGBlock (Fintype.card V))} {idx : Goldilocks.InstalledPair (Fintype.card V)}
     {Q : Finset (Fin (Fintype.card V))}
@@ -366,7 +367,7 @@ theorem countedQuorum_consumed {V : Type} [Fintype V] [DecidableEq V] {E : Env V
 across forks, including the input and encoded AC payload. -/
 theorem held_chains_outerAuthenticated {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (v w : V) (i j : Nat) (hi : i ≤ run.2.events.length) (hj : j ≤ run.2.events.length)
     (hhv : run.2.point.HonestAt v (run.2.cutTime i))
@@ -428,14 +429,13 @@ theorem held_chains_outerAuthenticated {V : Type} [Fintype V] [DecidableEq V]
 /-- Honesty at an actual reader cut includes every preceding engine cut. -/
 theorem honest_before {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hv : run.2.ExecutionValid) (v : V) (i : Nat)
     (hi : i ≤ run.2.events.length)
     (hh : run.2.point.HonestAt v (run.2.cutTime i))
     (j : Nat) (hj : j ≤ i) : run.2.point.HonestAt v (run.2.cutTime j) := by
   have ht := ((Model.sysOf_laws AsChainShape.schema
-    (compiled
-        (Shape.unweighted (AsChainShape.goldilocks S epochOf))) V).trace run hv).cutTime_mono j i hj
+    (dynastyFamily S epochOf) V).trace run hv).cutTime_mono j i hj
         hi
   exact fun hf => hh (run.2.faultyAt_mono ht hf)
 
@@ -443,7 +443,7 @@ theorem honest_before {V : Type} [Fintype V] [DecidableEq V]
 reader transition where it was consumed. -/
 theorem countedQuorum_observation_budget {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (v : V) (i : Nat)
     (hi : i ≤ run.2.events.length)
     (hv : run.2.ExecutionValid)
@@ -481,7 +481,7 @@ theorem countedQuorum_observation_budget {V : Type} [Fintype V] [DecidableEq V]
 looked ahead from that cut, not from the later reader's current cache. -/
 theorem countedQuorum_pair_budget {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (v : V) (i : Nat) (ahead : Time)
     (hi : i ≤ run.2.events.length)
     (hv : run.2.ExecutionValid)
@@ -524,7 +524,7 @@ set_option backward.isDefEq.respectTransparency false in
 including failed tests, without charging an unused terminal configuration. -/
 theorem step_prefix_observation_budget {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (v : V) (i : Nat)
     (hi : i ≤ run.2.events.length) (hv : run.2.ExecutionValid)
     (hh : run.2.point.HonestAt v (run.2.cutTime i))
@@ -580,7 +580,7 @@ theorem step_prefix_observation_budget {V : Type} [Fintype V] [DecidableEq V]
 consumption cut, reindexed to the native quorum-family key slots. -/
 theorem countedAt_observation_budget {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (v : V) (i : Nat)
     (hi : i ≤ run.2.events.length) (hv : run.2.ExecutionValid)
     (hh : run.2.point.HonestAt v (run.2.cutTime i))
@@ -630,7 +630,7 @@ theorem countedAt_observation_budget {V : Type} [Fintype V] [DecidableEq V]
 held ancestry follows from that run's observation budget. -/
 theorem held_countedQuorum_budget {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (v : V) (i : Nat)
     (hi : i ≤ run.2.events.length) (hv : run.2.ExecutionValid)
     (hh : run.2.point.HonestAt v (run.2.cutTime i))
@@ -664,7 +664,7 @@ The nonfaulty naming signer is relative to that transition's look-ahead, not the
 later reader cut. -/
 theorem cache_nonfaulty_at_consumption {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (v : V) (i : Nat) (ahead : Time)
     (hi : i ≤ run.2.events.length) (hv : run.2.ExecutionValid)
     (hh : run.2.point.HonestAt v (run.2.cutTime i))

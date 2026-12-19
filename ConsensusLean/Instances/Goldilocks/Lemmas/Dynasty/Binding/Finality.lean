@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Execution
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.ReadAcceptance
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 public section
 namespace Consensus.Goldilocks.Dynasty.Binding
 open Consensus
@@ -137,8 +138,7 @@ theorem rootLinked_map {n : Nat} (parent : Nat → Nat) (genesis : Nat)
 set_option backward.isDefEq.respectTransparency false in
 theorem actual_chain_exact {V : Type} [Fintype V] [DecidableEq V]
     (S : Goldilocks.AsChainShape.Setup) (cfg : AsChainShape.AdapterConfig V)
-    (r : (Shape.WSys (AsChainShape.goldilocks S
-      cfg.epochOf) V).Run)
+    (r : (dynastySys S cfg.epochOf V).Run)
     (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision) (root : Nat)
     (hb : (AsChainShape.execution S cfg).actualBlock r root)
     (candidate : List Nat) (hlast : candidate.getLast? = some root)
@@ -230,8 +230,7 @@ theorem actual_chain_exact {V : Type} [Fintype V] [DecidableEq V]
 set_option backward.isDefEq.respectTransparency false in
 theorem finalized_prefix_exact {V : Type} [Fintype V] [DecidableEq V]
     (S : Goldilocks.AsChainShape.Setup) (cfg : AsChainShape.AdapterConfig V)
-    (r : (Shape.WSys (AsChainShape.goldilocks S
-      cfg.epochOf) V).Run)
+    (r : (dynastySys S cfg.epochOf V).Run)
     (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision) (root : Nat)
     (hb : (AsChainShape.execution S cfg).actualBlock r root)
     (candidate : List Nat) (hlast : candidate.getLast? = some root)
@@ -292,8 +291,7 @@ private theorem prefixThrough_last {n : Nat} (genesis root : Nat)
 set_option backward.isDefEq.respectTransparency false in
 theorem stamp_exact {V : Type} [Fintype V] [DecidableEq V]
     (S : Goldilocks.AsChainShape.Setup) (cfg : AsChainShape.AdapterConfig V)
-    (r : (Shape.WSys (AsChainShape.goldilocks S
-      cfg.epochOf) V).Run)
+    (r : (dynastySys S cfg.epochOf V).Run)
     (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision) (root : Nat)
     (hb : (AsChainShape.execution S cfg).actualBlock r root)
     (h f : Nat) (marker : (AsChainShape.decoder S cfg.epochOf r).marker root = some (h, f)) :

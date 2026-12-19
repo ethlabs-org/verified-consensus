@@ -16,7 +16,7 @@ open Model (pubOf)
 
 private theorem native_prefix_time {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     {n i : Nat} (hnlen : n ≤ run.2.events.length)
     (hi : i ≤ nativeCutMap S epochOf run.2 hn n) :
@@ -40,7 +40,7 @@ private theorem native_prefix_time {V : Type} [Fintype V] [DecidableEq V]
     simp only [Model.Run.cutTime, he]
   rw [← hc]
   exact ((Model.sysOf_laws AsChainShape.schema
-    (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) V).trace run hv).cutTime_mono
+    (dynastyFamily S epochOf) V).trace run hv).cutTime_mono
       (a + 1) n (by omega) hnlen
 
 set_option backward.isDefEq.respectTransparency false in
@@ -48,7 +48,7 @@ set_option backward.isDefEq.respectTransparency false in
 while its signer was honest, independently of later signer compromise. -/
 theorem native_cache_signed {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     (hcol : ¬ run.2.HashCollision) (ahead : Time) (hahead : 0 ≤ ahead)
     (hb : Valset.PairBudget _ (AsChainShape.interface S epochOf) ahead run)
@@ -132,7 +132,7 @@ set_option backward.isDefEq.respectTransparency false in
 signed while honest strictly before the native reader's micro-index. -/
 theorem native_crossing_signed {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     (hcol : ¬ run.2.HashCollision) (ahead : Time) (hahead : 0 ≤ ahead)
     (hb : Valset.PairBudget _ (AsChainShape.interface S epochOf) ahead run)

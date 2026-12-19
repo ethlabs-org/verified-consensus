@@ -126,13 +126,13 @@ end
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
 private theorem np_release (k : Model.Key (pubOf E))
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) cs :
+        (dynastyProto S epochOf E)) cs :
     NoProposal (releaseCuts S epochOf rho hn k nd cs) := by
   induction cs generalizing nd with
   | nil => rw [releaseCuts_nil]; exact np_nil
@@ -144,8 +144,8 @@ private theorem np_release (k : Model.Key (pubOf E))
 
 omit [DecidableEq V] in
 private theorem np_duties (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty)
     (hd : ∀ s hs, .propose s hs ∉ ds) : NoProposal (dutiesCuts S epochOf rho hn v nd ds) := by
   induction ds generalizing nd with
   | nil => rw [dutiesCuts_nil]; exact np_nil
@@ -170,8 +170,8 @@ private theorem np_duties (v : V)
 
 omit [DecidableEq V] in
 private theorem duties_proposal_source (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty)
     (l : ACLabel (goldilocksNode (S.params (pubOf E) hn)))
     (hc : .ac l ∈ dutiesCuts S epochOf rho hn v nd ds) (hp : l.call = .proposal) :
     ∃ pre post s hs, ds = pre ++ .propose s hs :: post ∧
@@ -333,9 +333,8 @@ private theorem tick_proposal_split (hv : rho.ExecutionValid) {v : V} {i s : Nat
       (∀ l, .ac l ∈ xs → ∀ B, l.call ≠ .block B) ∧
       (∀ l, Cut.fg l ∉ xs) := by
   let t := (S.params (pubOf E) hn).ts s
-  let clk : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-      E) :=
-    ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+  let clk : Model.Node (dynastyProto S epochOf E) :=
+    ⟨(dynastyProto S epochOf E).clock
       (rho.stateBefore i v).st t (Model.mempool rho.inbox v t), (rho.stateBefore i v).seen⟩
   let pre := proposalPrefix S epochOf rho v i t
   let xs := dutiesCuts S epochOf rho hn v clk [.poll t.toNat, .poll t.toNat, .pollPropose t.toNat]
@@ -345,7 +344,7 @@ private theorem tick_proposal_split (hv : rho.ExecutionValid) {v : V} {i s : Nat
     (Goldilocks.Simulation.slotAt?_zero_iff _ _ _).mpr
       ((S.params (pubOf E) hn).slotTime_eq s |>.symm |>.trans
         (Goldilocks.Simulation.slotTime_eq S hn s))
-  have hd : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t =
+  have hd : (dynastyProto S epochOf E).duties t =
       [.poll t.toNat, .poll t.toNat, .pollPropose t.toNat,
         .propose s hs, .poll t.toNat, .poll t.toNat] := by
     have hd := Goldilocks.Simulation.duties_eq (E := E) S t ht

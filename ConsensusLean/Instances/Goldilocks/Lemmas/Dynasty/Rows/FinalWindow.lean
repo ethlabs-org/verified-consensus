@@ -17,12 +17,12 @@ noncomputable abbrev HealthyQueryAt.grid {cap : Capability}
 
 noncomputable abbrev HealthyQueryAt.start {cap : Capability}
     (Q : HealthyQueryAt S A V cfg cap) :=
-  (WSys (AsChainShape.goldilocks S cfg.epochOf) V).ready
+  (dynastySys S cfg.epochOf V).ready
     (goldilocksContract A (contract_coefficients S A)) Q.gst Q.run
 
 noncomputable abbrev HealthyQueryAt.duration {cap : Capability}
     (Q : HealthyQueryAt S A V cfg cap) :=
-  (WSys (AsChainShape.goldilocks S cfg.epochOf) V).cDur
+  (dynastySys S cfg.epochOf V).cDur
     (goldilocksContract A (contract_coefficients S A)) Q.run
 
 /-- The progress premise is the capability's own pattern recurrence through the window end. -/
