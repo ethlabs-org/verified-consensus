@@ -211,7 +211,7 @@ Spec drift is checked by the snapshot diff, committed with each change.
   theorems), and so it does for every test declaration (a test built on an unfinished
   lemma proves nothing; grep step 7 refuses proof `example`s, which never enter the environment). `Solution` imports
   `Main`, every generic milestone and the obligations endpoint's `Main`, and `proved_milestone_modules` lists the
-  other finished instance milestones' `Main`s, so all of them must be finished; a new milestone may stay unfinished
+  other finished instance milestones' `Main`s and the two dynasty endpoint modules (headlines, premise realizability), so all of them must be finished; a new milestone may stay unfinished
   while neither imports it (step 3b's report lists what is unfinished). The instances reach the generic library only
   through `Main`, inside the closure, so everything they use is finished today. Step 9 and the comparator check the
   closed statements of the `milestone_statements_modules` (instance statements modules under `trusted_paths`: the
