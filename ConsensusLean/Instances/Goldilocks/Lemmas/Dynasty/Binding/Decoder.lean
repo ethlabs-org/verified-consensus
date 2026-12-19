@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.Coherence
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.ReceiptFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Store.Entry
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 
 public section
 namespace Consensus.Goldilocks.Dynasty.Binding
@@ -9,7 +10,7 @@ open Consensus Shape Goldilocks.AsChainShape
 
 theorem firstHolder_facts (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run) (hn : 1 ≤ Fintype.card V)
+    (r : (dynastySys S epochOf V).Run) (hn : 1 ≤ Fintype.card V)
     (root : Nat) (ik : Nat × Fin (Fintype.card V))
     (he : AsChainShape.firstHolder S epochOf r hn root = some ik) :
     ik.1 ≤ r.2.events.length ∧
@@ -27,7 +28,7 @@ theorem firstHolder_facts (S : Setup) (epochOf : Nat → Nat)
 
 theorem firstHolder_exists (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run) (hn : 1 ≤ Fintype.card V)
+    (r : (dynastySys S epochOf V).Run) (hn : 1 ≤ Fintype.card V)
     (root : Nat) (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
     (hh : r.2.point.HonestAt v (r.2.cutTime i))
     (hb : (((r.2.stateBefore i v).st.1 hn).fg.blocks root).isSome) :
@@ -45,7 +46,7 @@ theorem firstHolder_exists (S : Setup) (epochOf : Nat → Nat)
 
 theorem heldBlock_eq (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run) (hn : 1 ≤ Fintype.card V)
+    (r : (dynastySys S epochOf V).Run) (hn : 1 ≤ Fintype.card V)
     (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
     (hh : r.2.point.HonestAt v (r.2.cutTime i))
@@ -64,7 +65,7 @@ theorem heldBlock_eq (S : Setup) (epochOf : Nat → Nat)
 
 theorem decoder_fields (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V)
     (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
@@ -126,7 +127,7 @@ theorem replay_log (gp : FG.FGParams) (epochOf : Nat → Nat)
 
 theorem held_chains_auth (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run) (hn : 1 ≤ Fintype.card V)
+    (r : (dynastySys S epochOf V).Run) (hn : 1 ≤ Fintype.card V)
     (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (v w : V) (i j : Nat) (hi : i ≤ r.2.events.length) (hj : j ≤ r.2.events.length)
     (hh : r.2.point.HonestAt v (r.2.cutTime i))
@@ -207,7 +208,7 @@ theorem held_chain_latest {sp : AC.ACParams} {R : Registry sp.n}
 root-indexed decoder field of the tip reads this chain and its replay. -/
 theorem firstHolder_chain (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
     (hh : r.2.point.HonestAt v (r.2.cutTime i))
@@ -265,7 +266,7 @@ theorem firstHolder_chain (S : Setup) (epochOf : Nat → Nat)
 
 theorem decoder_marker (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
     (hh : r.2.point.HonestAt v (r.2.cutTime i))
@@ -294,7 +295,7 @@ theorem decoder_marker (S : Setup) (epochOf : Nat → Nat)
   rw [hc, List.dropLast_concat, hs, hfull]
 theorem held_replay_log (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
     (hh : r.2.point.HonestAt v (r.2.cutTime i))

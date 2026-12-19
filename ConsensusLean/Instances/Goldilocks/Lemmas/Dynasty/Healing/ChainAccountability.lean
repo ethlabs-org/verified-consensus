@@ -13,7 +13,7 @@ open ProtocolBlocks
 
 variable {V : Type} [Fintype V] [DecidableEq V]
   (S : Setup) (epochOf : Nat → Nat)
-  (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+  (run : (dynastySys S epochOf V).Run)
   (hn : 1 ≤ Fintype.card V)
 
 /-- The shared snapshot belongs to accepted certificates on these exact two

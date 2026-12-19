@@ -253,13 +253,13 @@ section Native
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 set_option backward.isDefEq.respectTransparency false in
 private theorem early_vote_selected
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid)
     (proposer : Nat → Fin (Fintype.card V))
     (dg : Digest (List (FG.Att (Fintype.card V))) (AC.Payload (Fintype.card V))) :
@@ -333,7 +333,7 @@ private theorem early_vote_selected
 set_option backward.isDefEq.respectTransparency false in
 theorem no_optimistic
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid) (proposer : Nat → Fin (Fintype.card V))
     (dg : Digest (List (FG.Att (Fintype.card V))) (AC.Payload (Fintype.card V)))
@@ -404,7 +404,7 @@ vote has a label at most `s`, given the slot-`s + 1` committee bound over the
 first `2Δ` of that slot. -/
 theorem native_vote_origin_label_le
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid)
     (proposer : Nat → Fin (Fintype.card V))
     (dg : Digest (List (FG.Att (Fintype.card V))) (AC.Payload (Fintype.card V)))
@@ -465,7 +465,7 @@ set_option backward.isDefEq.respectTransparency false in
 The source is genesis or below an origin whose label precedes the vote slot. -/
 theorem native_vote_row_source
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid)
     (proposer : Nat → Fin (Fintype.card V))
     (dg : Digest (List (FG.Att (Fintype.card V))) (AC.Payload (Fintype.card V)))
@@ -523,7 +523,7 @@ set_option backward.isDefEq.respectTransparency false in
 The named target may be read in another store; the source remains `D`. -/
 theorem native_vote_frame_sources
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid)
     (proposer : Nat → Fin (Fintype.card V))
     (dg : Digest (List (FG.Att (Fintype.card V))) (AC.Payload (Fintype.card V)))
@@ -567,7 +567,7 @@ set_option backward.isDefEq.respectTransparency false in
 the vote slot, even if the signer has since been compromised. -/
 theorem native_historical_vote_frame_sources
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid)
     (proposer : Nat → Fin (Fintype.card V))
     (dg : Digest (List (FG.Att (Fintype.card V))) (AC.Payload (Fintype.card V)))

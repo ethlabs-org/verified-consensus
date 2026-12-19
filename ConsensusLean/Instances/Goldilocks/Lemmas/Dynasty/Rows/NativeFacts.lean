@@ -22,7 +22,7 @@ set_option backward.isDefEq.respectTransparency false in
 The run packaging is independent of sleepy invariants and arming. -/
 theorem native_sleepy_facts {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     (hcol : ¬ run.2.HashCollision)
     (hobs : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run) :

@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Governing
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 public section
 namespace Consensus.Goldilocks.Dynasty.Binding
 open Consensus Shape Goldilocks.AsChainShape
@@ -8,8 +9,7 @@ variable {V : Type} [Fintype V] [DecidableEq V]
 
 set_option backward.isDefEq.respectTransparency false in
 theorem parent_slot_clean (S : Setup) (cfg : AsChainShape.AdapterConfig V)
-    (r : (WSys (AsChainShape.goldilocks S
-      cfg.epochOf) V).Run)
+    (r : (dynastySys S cfg.epochOf V).Run)
     (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision) (root : Nat)
     (hb : (AsChainShape.execution S cfg).actualBlock r root) :
     let D := AsChainShape.decoder S cfg.epochOf r
@@ -53,7 +53,7 @@ theorem parent_slot_clean (S : Setup) (cfg : AsChainShape.AdapterConfig V)
 
 set_option backward.isDefEq.respectTransparency false in
 private theorem authentic_source_of_captured (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (s : Valset.Source V) (ha : (AsChainShape.interface S epochOf).authentic r s)
     (property : Valset.Source V → Prop)
     (prove : ∀ (hn : 1 ≤ Fintype.card V) chain p (v : V) (i : Nat) state,
@@ -121,7 +121,7 @@ private theorem authentic_source_of_captured (S : Setup) (epochOf : Nat → Nat)
 decoder's log of its ledger, it applies its whole log, and it carries canonical membership
 of that log. -/
 theorem authentic_bound (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (s : Valset.Source V) (ha : (AsChainShape.interface S epochOf).authentic r s) :
     Valset.Bound (AsChainShape.interface S epochOf) r s := by
@@ -132,7 +132,7 @@ theorem authentic_bound (S : Setup) (epochOf : Nat → Nat)
   exact source_bound S epochOf r hn hv hcol v i hi hh hr linked ng nodup mem p captured
 
 theorem authentic_root_exact (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (s : Valset.Source V) (ha : (AsChainShape.interface S epochOf).authentic r s) :
     s.ledger <+: s.chain ∧
       s.snapshot.captureRoot = s.ledger.getLastD S.genesisRoot := by
@@ -144,7 +144,7 @@ theorem authentic_root_exact (S : Setup) (epochOf : Nat → Nat)
 
 /-- Every authenticated table is canonical membership of an applied set of its log. -/
 theorem authentic_provenance (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (s : Valset.Source V) (ha : (AsChainShape.interface S epochOf).authentic r s) :
     Valset.AppliedSet (Fintype.card V) s.log s.applied ∧
       s.snapshot.weights = Valset.pull r.2.key (Valset.membersOn s.log s.applied) := by
@@ -160,7 +160,7 @@ theorem authentic_provenance (S : Setup) (epochOf : Nat → Nat)
 
 /-- Every authenticated table applies its whole log. -/
 theorem authentic_applied (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (s : Valset.Source V) (ha : (AsChainShape.interface S epochOf).authentic r s) :
     s.applied = Finset.range s.log.length := by
   apply authentic_source_of_captured S epochOf r s ha
@@ -170,7 +170,7 @@ theorem authentic_applied (S : Setup) (epochOf : Nat → Nat)
 
 /-- Every authenticated table carries its dynasty capture index. -/
 theorem authentic_capture_indexed (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (s : Valset.Source V) (ha : (AsChainShape.interface S epochOf).authentic r s) :
     CaptureIndexed s := by
   apply authentic_source_of_captured S epochOf r s ha

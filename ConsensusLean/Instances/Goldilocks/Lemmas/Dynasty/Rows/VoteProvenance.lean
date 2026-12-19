@@ -561,12 +561,12 @@ end Receipt
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 private theorem vote_of_timed_cut {i : Nat}
     {ev : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some ev) {t : Time}
     {l : ACLabel (goldilocksNode (S.params (Model.pubOf E) hn))}
     (hl : (t, Cut.ac l) ∈ Simulation.timedCutsAt S epochOf rho hn ev.node i)
@@ -585,11 +585,11 @@ private theorem vote_of_timed_cut {i : Nat}
 
 omit [DecidableEq V] in
 private theorem act_outbox_vote
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (st : (dynastyProto S epochOf E).State)
+    (d : (dynastyProto S epochOf E).Duty)
     (data : WireVote) (token : Nat)
     (hm : Body.vote data token ∈
-      ((((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act st
+      ((((dynastyProto S epochOf E).act st
           d).1).1
           hn).envelope.outbox) :
     Body.vote data token ∈ (st.1 hn).envelope.outbox ∨
@@ -598,7 +598,7 @@ private theorem act_outbox_vote
   cases d with
   | act s k => exact Or.inl hm
   | propose s hs =>
-    dsimp only [protoOf, compiled, compile, withMempool,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps] at hm
     rw [dite_eq_left hn] at hm
@@ -606,14 +606,14 @@ private theorem act_outbox_vote
     rw [propose_outbox] at hm
     exact Or.inl hm
   | pollPropose t =>
-    dsimp only [protoOf, compiled, compile, withMempool,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps] at hm
     rw [dite_eq_left hn] at hm
     rw [Simulation.actCuts_pollPropose]
     exact tick_outbox_vote _ _ _ data token hm
   | poll t =>
-    dsimp only [protoOf, compiled, compile,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps] at hm
     rw [dite_eq_left hn] at hm
@@ -621,12 +621,12 @@ private theorem act_outbox_vote
 
 omit [DecidableEq V] in
 private theorem releaseAll_outbox_vote (k : Model.Key (Model.pubOf E))
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (cs : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (cs : List (dynastyProto S epochOf E).Object)
     (data : WireVote) (token : Nat)
     (hm : Body.vote data token ∈
       ((Model.releaseAll
-          (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+          (dynastyProto S epochOf E)
         rho.hash k nd cs).1.st.1 hn).envelope.outbox) :
     Body.vote data token ∈ (nd.st.1 hn).envelope.outbox ∨
       Body.vote data token ∈ emitted (nd.st.1 hn).envelope.voteIO
@@ -658,15 +658,15 @@ private theorem releaseAll_outbox_vote (k : Model.Key (Model.pubOf E))
 
 omit [DecidableEq V] in
 private theorem act_voteIO
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
-    ((((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act st d).1).1
+    (st : (dynastyProto S epochOf E).State)
+    (d : (dynastyProto S epochOf E).Duty) :
+    ((((dynastyProto S epochOf E).act st d).1).1
         hn).envelope.voteIO =
       (st.1 hn).envelope.voteIO := by
   cases d with
   | act s k => rfl
   | propose s hs =>
-    dsimp only [protoOf, compiled, compile, withMempool,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
@@ -675,7 +675,7 @@ private theorem act_voteIO
     dsimp only
     split <;> rfl
   | pollPropose t =>
-    dsimp only [protoOf, compiled, compile, withMempool,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
@@ -683,7 +683,7 @@ private theorem act_voteIO
     unfold NodeAsChainShape.nodeTick
     split <;> rfl
   | poll t =>
-    dsimp only [protoOf, compiled, compile,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
@@ -691,8 +691,8 @@ private theorem act_voteIO
 
 omit [DecidableEq V] in
 private theorem dutyStep_outbox_vote (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (d : (dynastyProto S epochOf E).Duty)
     (data : WireVote) (token : Nat)
     (hm : Body.vote data token ∈ ((rho.dutyStep v nd d).1.st.1 hn).envelope.outbox) :
     Body.vote data token ∈ (nd.st.1 hn).envelope.outbox ∨
@@ -715,13 +715,13 @@ private theorem dutyStep_outbox_vote (v : V)
 
 omit [DecidableEq V] in
 private theorem releaseAll_voteIO (k : Model.Key (Model.pubOf E))
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (cs : List
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object) :
-    ((Model.releaseAll (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+        (dynastyProto S epochOf E).Object) :
+    ((Model.releaseAll (dynastyProto S epochOf E)
       rho.hash k nd cs).1.st.1 hn).envelope.voteIO = (nd.st.1 hn).envelope.voteIO := by
   apply Model.releaseAll_invariant (fun st :
-    (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State =>
+    (dynastyProto S epochOf E).State =>
     (st.1 hn).envelope.voteIO = (nd.st.1 hn).envelope.voteIO) rho.hash k nd cs
   · intro st o hs _ h
     exact (recordOwn_voteIO (st.1 hn) o hs).trans h
@@ -729,8 +729,8 @@ private theorem releaseAll_voteIO (k : Model.Key (Model.pubOf E))
 
 omit [DecidableEq V] in
 private theorem dutyStep_voteIO (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (d : (dynastyProto S epochOf E).Duty) :
     ((rho.dutyStep v nd d).1.st.1 hn).envelope.voteIO = (nd.st.1 hn).envelope.voteIO := by
   unfold Model.Run.dutyStep
   split
@@ -739,8 +739,8 @@ private theorem dutyStep_voteIO (v : V)
 
 omit [DecidableEq V] in
 private theorem runDuties_outbox_vote (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty)
     (data : WireVote) (token : Nat)
     (hm : Body.vote data token ∈ ((rho.runDuties v nd ds).1.st.1 hn).envelope.outbox) :
     Body.vote data token ∈ (nd.st.1 hn).envelope.outbox ∨
@@ -762,8 +762,8 @@ private theorem runDuties_outbox_vote (v : V)
 
 omit [DecidableEq V] in
 private theorem dutyStep_vote_source (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (d : (dynastyProto S epochOf E).Duty)
     (m : AC.Vote (Fintype.card V)) (token : Nat)
     (hm : voteObj m token ∈ (rho.dutyStep v nd d).2) :
     Body.vote (encodeVote m) token ∈ (nd.st.1 hn).envelope.outbox := by
@@ -779,20 +779,20 @@ private theorem dutyStep_vote_source (v : V)
     cases d with
     | act s k => cases hc
     | propose s hs =>
-      dsimp only [protoOf, compiled, compile, withMempool,
+      dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
         Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
         Goldilocks.NodeAsChainShape.familyOps] at hc
       rw [dite_eq_left hn] at hc
       obtain ⟨_, _, he⟩ := Option.map_eq_some_iff.mp (Option.mem_toList.mp hc)
       cases he
     | pollPropose t =>
-      dsimp only [protoOf, compiled, compile, withMempool,
+      dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
         Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
         Goldilocks.NodeAsChainShape.familyOps] at hc
       rw [dite_eq_left hn] at hc
       cases hc
     | poll t =>
-      dsimp only [protoOf, compiled, compile,
+      dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile,
         Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
         Goldilocks.NodeAsChainShape.familyOps] at hc
       rw [dite_eq_left hn] at hc
@@ -806,8 +806,8 @@ private theorem dutyStep_vote_source (v : V)
 
 omit [DecidableEq V] in
 private theorem runDuties_vote_source (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty)
     (m : AC.Vote (Fintype.card V)) (token : Nat)
     (hm : voteObj m token ∈ (rho.runDuties v nd ds).2) :
     Body.vote (encodeVote m) token ∈ (nd.st.1 hn).envelope.outbox ∨
@@ -831,15 +831,15 @@ private theorem runDuties_vote_source (v : V)
 
 omit [DecidableEq V] in
 private theorem vote_not_gossip
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (k : Model.Key (Model.pubOf E)) (t : Time)
     (m : AC.Vote (Fintype.card V)) (token : Nat) :
     voteObj m token ∉
       (Model.releaseAll
-          (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+          (dynastyProto S epochOf E)
         rho.hash k nd
         (Model.gossipCandidates
-            (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+            (dynastyProto S epochOf E)
           nd.st t)).2 := by
   intro hm
   obtain ⟨_, _, he⟩ := Model.mem_gossipCandidates.mp
@@ -849,8 +849,8 @@ private theorem vote_not_gossip
 
 omit [DecidableEq V] in
 private theorem runDuties_voteIO (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty) :
     ((rho.runDuties v nd ds).1.st.1 hn).envelope.voteIO =
       (nd.st.1 hn).envelope.voteIO := by
   induction ds generalizing nd with
@@ -861,7 +861,7 @@ private theorem runDuties_voteIO (v : V)
 
 omit [DecidableEq V] in
 private theorem tick_vote_source (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (m : AC.Vote (Fintype.card V)) (token : Nat)
     (hm : voteObj m token ∈ (rho.tick nd v t).2) :
     Body.vote (encodeVote m) token ∈ (nd.st.1 hn).envelope.outbox ∨
@@ -876,7 +876,7 @@ private theorem tick_vote_source (v : V) (t : Time)
     · rcases runDuties_vote_source S epochOf rho hn v _ _ m token hm with hm | hm
       · exact Or.inl hm
       · have hv :
-            (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+            (((dynastyProto S epochOf E).clock
                 nd.st t
               (Model.mempool rho.inbox v t)).1 hn).envelope.voteIO =
               (nd.st.1 hn).envelope.voteIO := by rfl
@@ -889,8 +889,8 @@ private theorem tick_vote_source (v : V) (t : Time)
 
 omit [DecidableEq V] in
 private theorem deliver_vote_source (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (o : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (o : (dynastyProto S epochOf E).Object)
     (m : AC.Vote (Fintype.card V)) (token : Nat)
     (hm : voteObj m token ∈ (rho.deliver nd v o t).2) :
     Body.vote (encodeVote m) token ∈ (nd.st.1 hn).envelope.outbox ∨
@@ -918,7 +918,7 @@ private theorem deliver_vote_source (v : V) (t : Time)
 
 omit [DecidableEq V] in
 private theorem tick_outbox_source (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (data : WireVote) (token : Nat)
     (hm : Body.vote data token ∈ ((rho.tick nd v t).1.st.1 hn).envelope.outbox) :
     Body.vote data token ∈ (nd.st.1 hn).envelope.outbox ∨
@@ -931,7 +931,7 @@ private theorem tick_outbox_source (v : V) (t : Time)
     rw [ite_eq_left h]
     rw [Simulation.dutiesGossipCuts_eq]
     have hv :
-        (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+        (((dynastyProto S epochOf E).clock
             nd.st t
           (Model.mempool rho.inbox v t)).1 hn).envelope.voteIO =
             (nd.st.1 hn).envelope.voteIO := by rfl
@@ -948,8 +948,8 @@ private theorem tick_outbox_source (v : V) (t : Time)
 
 omit [DecidableEq V] in
 private theorem deliver_outbox_source (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (o : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (o : (dynastyProto S epochOf E).Object)
     (data : WireVote) (token : Nat)
     (hm : Body.vote data token ∈ ((rho.deliver nd v o t).1.st.1 hn).envelope.outbox) :
     Body.vote data token ∈ (nd.st.1 hn).envelope.outbox ∨
@@ -958,7 +958,7 @@ private theorem deliver_outbox_source (v : V) (t : Time)
   unfold Model.Run.deliver at hm
   rw [Simulation.engineDeliveryCuts_eq, Simulation.dutiesGossipCuts_eq]
   have hv :
-      (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).process
+      (((dynastyProto S epochOf E).process
           nd.st o
         (Model.digests rho.hash o)).1 hn).envelope.voteIO =
         (nd.st.1 hn).envelope.voteIO := visit_voteIO _ _ _ _
@@ -980,9 +980,9 @@ private theorem deliver_outbox_source (v : V) (t : Time)
 
 private theorem step_outbox_source (v : V)
     (w : V → Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+        (dynastyProto S epochOf E))
     (e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object)
+        (dynastyProto S epochOf E).Object)
     (data : WireVote) (token : Nat)
     (hm : Body.vote data token ∈ ((rho.step w e v).st.1 hn).envelope.outbox) :
     Body.vote data token ∈ ((w v).st.1 hn).envelope.outbox ∨
@@ -1009,7 +1009,7 @@ private theorem step_outbox_source (v : V)
     by_cases h : u = v
     · subst u
       simp only [Model.Run.step, Function.update_self] at hm
-      dsimp only [protoOf, compiled, compile, withMempool,
+      dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
         Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
         Goldilocks.NodeAsChainShape.familyOps, AsChainShape.nodeOps,
         NodeAsChainShape.restore, AsChainShape.adapter] at hm
@@ -1049,7 +1049,7 @@ private theorem outbox_event_source (v : V) (i : Nat) (data : WireVote) (token :
 
 private theorem vote_of_event_emitted {i : Nat} {v : V}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e) (m : AC.Vote (Fintype.card V)) (token : Nat)
     (hm : Body.vote (encodeVote m) token ∈
       emitted (Simulation.stateAt S epochOf rho hn v i).envelope.voteIO
@@ -1150,18 +1150,17 @@ theorem released_vote_before {i : Nat} {v : V} {t : Time}
 through restarts, recursive receipts and late publication. -/
 theorem engine_voteIO (v : V) (i : Nat) :
     (Simulation.stateAt S epochOf rho hn v i).envelope.voteIO = rho.voteIO v := by
-  let Q := fun st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-      E).State =>
+  let Q := fun st : (dynastyProto S epochOf E).State =>
     (st.1 hn).envelope.voteIO = rho.voteIO v
   have hr : ∀ st o hs, Q st →
       Q
-          ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).recordOwn
+          ((dynastyProto S epochOf E).recordOwn
               st o
           hs) := by
     intro st o hs h
     exact (recordOwn_voteIO (st.1 hn) o hs).trans h
   have ha : ∀ st d, Q st →
-      Q ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act st
+      Q ((dynastyProto S epochOf E).act st
           d).1 := by
     intro st d h
     exact (act_voteIO S epochOf hn st d).trans h
@@ -1199,7 +1198,7 @@ theorem engine_voteIO (v : V) (i : Nat) :
         by_cases huv : u = v
         · subst u
           simp only [Model.Run.step, Function.update_self]
-          dsimp only [protoOf, compiled, compile, withMempool,
+          dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
             Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
             Goldilocks.NodeAsChainShape.familyOps]
           dsimp only [AsChainShape.nodeOps, NodeAsChainShape.restore, AsChainShape.adapter]
@@ -1209,8 +1208,8 @@ theorem engine_voteIO (v : V) (i : Nat) :
 
 omit [DecidableEq V] in
 theorem actCuts_not_message
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (st : (dynastyProto S epochOf E).State)
+    (d : (dynastyProto S epochOf E).Duty)
     (l : ACLabel (goldilocksNode (S.params (Model.pubOf E) hn)))
     (m : AC.Vote (Fintype.card V))
     (hl : Cut.ac l ∈ Simulation.actCuts S epochOf hn st d) : l.call ≠ .message m := by
@@ -1228,8 +1227,8 @@ theorem actCuts_not_message
 
 omit [DecidableEq V] in
 theorem releaseCuts_not_message (k : Model.Key (Model.pubOf E))
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (cs : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (cs : List (dynastyProto S epochOf E).Object)
     (l : ACLabel (goldilocksNode (S.params (Model.pubOf E) hn)))
     (m : AC.Vote (Fintype.card V))
     (hl : Cut.ac l ∈ Simulation.releaseCuts S epochOf rho hn k nd cs) :
@@ -1246,8 +1245,8 @@ theorem releaseCuts_not_message (k : Model.Key (Model.pubOf E))
 
 omit [DecidableEq V] in
 theorem dutyCuts_not_message (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (d : (dynastyProto S epochOf E).Duty)
     (l : ACLabel (goldilocksNode (S.params (Model.pubOf E) hn)))
     (m : AC.Vote (Fintype.card V))
     (hl : Cut.ac l ∈ Simulation.dutyCuts S epochOf rho hn v nd d) :
@@ -1263,8 +1262,8 @@ theorem dutyCuts_not_message (v : V)
 
 omit [DecidableEq V] in
 theorem dutiesCuts_not_message (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty)
     (l : ACLabel (goldilocksNode (S.params (Model.pubOf E) hn)))
     (m : AC.Vote (Fintype.card V))
     (hl : Cut.ac l ∈ Simulation.dutiesCuts S epochOf rho hn v nd ds) :
@@ -1279,8 +1278,8 @@ theorem dutiesCuts_not_message (v : V)
 
 omit [DecidableEq V] in
 theorem dutiesGossipCuts_not_message (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty)
     (l : ACLabel (goldilocksNode (S.params (Model.pubOf E) hn)))
     (m : AC.Vote (Fintype.card V))
     (hl : Cut.ac l ∈ Simulation.dutiesGossipCuts S epochOf rho hn v t nd ds) :
@@ -1293,7 +1292,7 @@ theorem dutiesGossipCuts_not_message (v : V) (t : Time)
 
 omit [DecidableEq V] in
 theorem engineTickCuts_not_message (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (l : ACLabel (goldilocksNode (S.params (Model.pubOf E) hn)))
     (m : AC.Vote (Fintype.card V))
     (hl : Cut.ac l ∈ Simulation.engineTickCuts S epochOf rho hn v t nd) :
@@ -1308,8 +1307,8 @@ omit [DecidableEq V] in
 /-- Delivery duties and their own publications add no received messages, so
 the checked recursive receipt is the only possible source. -/
 theorem engineDeliveryCuts_message_verified (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (o : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (o : (dynastyProto S epochOf E).Object)
     (l : ACLabel (goldilocksNode (S.params (Model.pubOf E) hn)))
     (m : AC.Vote (Fintype.card V))
     (hl : Cut.ac l ∈ Simulation.engineDeliveryCuts S epochOf rho hn v t nd o)
@@ -1327,7 +1326,7 @@ theorem engineDeliveryCuts_message_verified (v : V) (t : Time)
 that event's actual receipt, not by an unrelated held object. -/
 theorem timedCutsAt_message_verified (i j : Nat)
     (e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object)
+        (dynastyProto S epochOf E).Object)
     (he : rho.events[i]? = some e) (t : Time)
     (l : ACLabel (goldilocksNode (S.params (Model.pubOf E) hn)))
     (m : AC.Vote (Fintype.card V))

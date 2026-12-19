@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Governing
 public import ConsensusLean.Lemmas.Model.Canonical.Construction
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.PolicyReplay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Source
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.HeldInput
@@ -22,7 +23,7 @@ variable {V : Type} [Fintype V] [DecidableEq V]
 set_option backward.isDefEq.respectTransparency false in
 /-- **A committed request of an authentic source decodes from a held block.** -/
 theorem authentic_request_held (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (s : Valset.Source V) (ha : (AsChainShape.interface S epochOf).authentic r s)
     {x t : Nat} (hm : Valset.Entry.request x t ∈ s.log) :
     ∃ (hn : 1 ≤ Fintype.card V) (v : V) (i : Nat), i ≤ r.2.events.length ∧
@@ -61,7 +62,7 @@ theorem authentic_request_held (S : Setup) (epochOf : Nat → Nat)
 /-- **A committed request of an authentic source is in an honest proposer's mempool**, when every
 non-genesis block an honest node holds has a proposer honest at that read. -/
 theorem authentic_request_mempool (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hv : r.2.ExecutionValid)
     (hprop : ∀ (hn : 1 ≤ Fintype.card V) (v : V) (i : Nat), i ≤ r.2.events.length →
       r.2.point.HonestAt v (r.2.cutTime i) →
@@ -80,7 +81,7 @@ theorem authentic_request_mempool (S : Setup) (epochOf : Nat → Nat)
 submitted.** No proposer honesty is assumed: a held block's proposer acted
 (`Simulation.held_input_causal`). -/
 theorem authentic_request_submitted (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hv : r.2.ExecutionValid) (hc : r.2.Causal)
     (hrel : r.2.relay = Model.eagerRelay r.1 r.2.faultyAt r.2.submit)
     (s : Valset.Source V) (ha : (AsChainShape.interface S epochOf).authentic r s)
@@ -97,7 +98,7 @@ set_option backward.isDefEq.respectTransparency false in
 submitted.** The decoder reads each root's input from the block of its first honest holder;
 read roots are never genesis. Neither the reader's honesty nor collision-freeness is assumed. -/
 theorem final_request_submitted (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hv : r.2.ExecutionValid) (hc : r.2.Causal)
     (hrel : r.2.relay = Model.eagerRelay r.1 r.2.faultyAt r.2.submit)
     (g : Out) (v : V) (i : Nat) {x t : Nat}

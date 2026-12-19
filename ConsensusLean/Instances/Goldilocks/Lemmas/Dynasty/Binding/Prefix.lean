@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Reads
 public import ConsensusLean.Lemmas.Model.Truncate
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 public section
 namespace Consensus.Goldilocks.Dynasty.Binding
 open Consensus Shape Goldilocks.AsChainShape
@@ -9,7 +10,7 @@ variable {V : Type} [Fintype V] [DecidableEq V]
 /-- A block in a bounded local store has a bounded honest holder. This does
 not identify same-root blocks and therefore needs no collision-free premise. -/
 theorem firstHolder_of_chain (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run) (hn : 1 ≤ Fintype.card V)
+    (r : (dynastySys S epochOf V).Run) (hn : 1 ≤ Fintype.card V)
     (hv : r.2.ExecutionValid) (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
     (root : Nat) {B : Blk (S.params (Model.pubOf r.1) hn)}
     (hb : B ∈ ((r.2.stateBefore i v).st.1 hn).fg.chains root) :
@@ -26,7 +27,7 @@ theorem firstHolder_of_chain (S : Setup) (epochOf : Nat → Nat)
 
 /-- Every read root is already visible to the first-holder search in this run. -/
 theorem read_firstHolder (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run) (hn : 1 ≤ Fintype.card V)
+    (r : (dynastySys S epochOf V).Run) (hn : 1 ≤ Fintype.card V)
     (hv : r.2.ExecutionValid) (g : Out) (v : V) (i : Nat)
     (hi : i ≤ r.2.events.length) (root : Nat)
     (hr : root ∈ AsChainShape.readChain S epochOf r g v i) :
@@ -39,7 +40,7 @@ theorem read_firstHolder (S : Setup) (epochOf : Nat → Nat)
 /-- Failed and successful tests expose only roots already held by the honest
 consumer at the test cut. -/
 theorem event_firstHolder (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid)
     (v : V) (i : Nat) (e : Valset.TestEvent V)
     (he : e ∈ (AsChainShape.interface S epochOf).events r v i)
@@ -97,7 +98,7 @@ theorem find_prefix_stable {α : Type} (p q : α → Bool) (xs ys : List α)
 
 set_option backward.isDefEq.respectTransparency false in
 theorem firstHolder_truncate (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run) (hn : 1 ≤ Fintype.card V)
+    (r : (dynastySys S epochOf V).Run) (hn : 1 ≤ Fintype.card V)
     (hv : r.2.ExecutionValid) (b : Time) (root : Nat)
     (hex : (AsChainShape.firstHolder S epochOf ⟨r.1, r.2.truncate b⟩ hn root).isSome) :
     AsChainShape.firstHolder S epochOf r hn root =
@@ -146,7 +147,7 @@ theorem firstHolder_truncate (S : Setup) (epochOf : Nat → Nat)
 
 set_option backward.isDefEq.respectTransparency false in
 theorem truncate_state (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run) (hv : r.2.ExecutionValid)
+    (r : (dynastySys S epochOf V).Run) (hv : r.2.ExecutionValid)
     (b : Time) (i : Nat) (hi : i ≤ (r.2.truncate b).events.length) :
     (r.2.truncate b).stateBefore i = r.2.stateBefore i := by
   obtain ⟨ys, split, _⟩ := r.2.truncate_split hv.sorted b
@@ -158,7 +159,7 @@ theorem truncate_state (S : Setup) (epochOf : Nat → Nat)
 
 set_option backward.isDefEq.respectTransparency false in
 theorem heldBlock_truncate (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run) (hn : 1 ≤ Fintype.card V)
+    (r : (dynastySys S epochOf V).Run) (hn : 1 ≤ Fintype.card V)
     (hv : r.2.ExecutionValid) (b : Time) (root : Nat)
     (hex : (AsChainShape.firstHolder S epochOf ⟨r.1, r.2.truncate b⟩ hn root).isSome) :
     AsChainShape.heldBlock S epochOf ⟨r.1, r.2.truncate b⟩ hn root =
@@ -172,7 +173,7 @@ theorem heldBlock_truncate (S : Setup) (epochOf : Nat → Nat)
 
 set_option backward.isDefEq.respectTransparency false in
 theorem decoder_truncate (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (b : Time) (root : Nat)
     (hex : (AsChainShape.firstHolder S epochOf
       ⟨r.1, r.2.truncate b⟩ hn root).isSome) :
@@ -195,7 +196,7 @@ theorem decoder_truncate (S : Setup) (epochOf : Nat → Nat)
     rw [key, truncate_state S epochOf r hv b ik.1 hi]
 
 theorem commitLog_truncate (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (b : Time) (L : List Nat)
     (hex : ∀ root ∈ L, (AsChainShape.firstHolder S epochOf
       ⟨r.1, r.2.truncate b⟩ hn root).isSome) :
@@ -221,7 +222,7 @@ theorem commitLog_truncate (S : Setup) (epochOf : Nat → Nat)
 
 set_option backward.isDefEq.respectTransparency false in
 theorem finalizedPrefix_truncate (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run) (hn : 1 ≤ Fintype.card V)
+    (r : (dynastySys S epochOf V).Run) (hn : 1 ≤ Fintype.card V)
     (hv : r.2.ExecutionValid) (b : Time) (root : Nat)
     (hex : (AsChainShape.firstHolder S epochOf ⟨r.1, r.2.truncate b⟩ hn root).isSome) :
     AsChainShape.finalizedPrefix S epochOf ⟨r.1, r.2.truncate b⟩ root =
@@ -235,7 +236,7 @@ theorem finalizedPrefix_truncate (S : Setup) (epochOf : Nat → Nat)
 
 set_option backward.isDefEq.respectTransparency false in
 theorem entryTime_truncate (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (b : Time) (L : List Nat)
     (hex : ∀ root ∈ L, (AsChainShape.firstHolder S epochOf
       ⟨r.1, r.2.truncate b⟩ hn root).isSome)
@@ -276,7 +277,7 @@ set_option backward.isDefEq.respectTransparency false in
 /-- Reads retain both their exact chain and all occurrence-indexed entry clocks
 under truncation, including on executions with hash collisions. -/
 theorem read_metadata_truncate (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hv : r.2.ExecutionValid) (b : Time) (hb : 0 ≤ b) (hbh : b ≤ r.2.horizon)
     (g : Out) (v : V) (i : Nat) (hi : i ≤ (r.2.truncate b).events.length) :
     let I := AsChainShape.interface S epochOf
@@ -305,7 +306,7 @@ theorem read_metadata_truncate (S : Setup) (epochOf : Nat → Nat)
   · exact entryTime_truncate S epochOf r hn hv b _ hex
 
 theorem resolveChain_truncate (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run) (hn : 1 ≤ Fintype.card V)
+    (r : (dynastySys S epochOf V).Run) (hn : 1 ≤ Fintype.card V)
     (hv : r.2.ExecutionValid) (b : Time) (L : List Nat)
     (hex : ∀ root ∈ L,
       (AsChainShape.firstHolder S epochOf ⟨r.1, r.2.truncate b⟩ hn root).isSome) :
@@ -321,7 +322,7 @@ theorem resolveChain_truncate (S : Setup) (epochOf : Nat → Nat)
 
 set_option backward.isDefEq.respectTransparency false in
 theorem read_path_truncate (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hv : r.2.ExecutionValid) (b : Time) (_hb : 0 ≤ b) (_hbh : b ≤ r.2.horizon)
     (g : Out) (v : V) (i : Nat) (hi : i ≤ (r.2.truncate b).events.length)
     (s : Valset.Source V) :
@@ -334,7 +335,7 @@ theorem read_path_truncate (S : Setup) (epochOf : Nat → Nat)
 
 set_option backward.isDefEq.respectTransparency false in
 theorem events_truncate (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hv : r.2.ExecutionValid) (b : Time) (v : V) (i : Nat)
     (hi : i ≤ (r.2.truncate b).events.length) :
     (AsChainShape.interface S epochOf).events ⟨r.1, r.2.truncate b⟩ v i =
@@ -361,7 +362,7 @@ theorem events_truncate (S : Setup) (epochOf : Nat → Nat)
 /-- Committed metadata is prefix-stable for precisely the read/test-root
 prefixes required by adequacy, without excluding collisions or failed tests. -/
 theorem observed_logs_truncate (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hv : r.2.ExecutionValid) (b : Time) (hb : 0 ≤ b) (hbh : b ≤ r.2.horizon)
     (L : List Nat)
     (hL : (∃ g v i, i ≤ (r.2.truncate b).events.length ∧
@@ -399,7 +400,7 @@ theorem observed_logs_truncate (S : Setup) (epochOf : Nat → Nat)
 
 set_option backward.isDefEq.respectTransparency false in
 theorem authentic_of_truncate (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hv : r.2.ExecutionValid) (b : Time) (s : Valset.Source V)
     (ha : AsChainShape.authentic S epochOf ⟨r.1, r.2.truncate b⟩ s) :
     AsChainShape.authentic S epochOf r s := by
@@ -421,7 +422,7 @@ theorem authentic_of_truncate (S : Setup) (epochOf : Nat → Nat)
 
 /-- A reader honest at some cut of a valid execution is honest at time zero. -/
 theorem honest_zero {S : Setup} {epochOf : Nat → Nat}
-    {r : (WSys (AsChainShape.goldilocks S epochOf) V).Run} (hv : r.2.ExecutionValid)
+    {r : (dynastySys S epochOf V).Run} (hv : r.2.ExecutionValid)
     {v : V} {j : Nat} (hh : r.2.point.HonestAt v (r.2.cutTime j)) :
     r.2.point.HonestAt v 0 := by
   refine fun hw => hh (r.2.faultyAt_mono ?_ hw)
@@ -435,7 +436,7 @@ theorem honest_zero {S : Setup} {epochOf : Nat → Nat}
 
 set_option backward.isDefEq.respectTransparency false in
 theorem stored_authentic (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run) (hn : 1 ≤ Fintype.card V)
+    (r : (dynastySys S epochOf V).Run) (hn : 1 ≤ Fintype.card V)
     (hv : r.2.ExecutionValid) (w : V) (hw : r.2.point.HonestAt w 0)
     (v : V) (i : Nat) (hi : i ≤ r.2.events.length) (root : Nat)
     (p : Snapshot (Fin (Fintype.card V)))
@@ -462,7 +463,7 @@ theorem stored_authentic (S : Setup) (epochOf : Nat → Nat)
 
 set_option backward.isDefEq.respectTransparency false in
 theorem path_authentic_prefix (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hv : r.2.ExecutionValid) (b : Time) (hb : 0 ≤ b) (hbh : b ≤ r.2.horizon)
     (g : Out) (v : V) (i : Nat) (hi : i ≤ (r.2.truncate b).events.length)
     (s : Valset.Source V)

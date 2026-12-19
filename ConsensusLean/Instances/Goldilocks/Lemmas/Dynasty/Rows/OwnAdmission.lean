@@ -15,15 +15,15 @@ open Consensus.Goldilocks.Dynasty.Simulation
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 include hn
 
 omit [DecidableEq V] in
 private theorem duty_release_candidate (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (d : (dynastyProto S epochOf E).Duty)
     {key : Fin (Fintype.card V)} {s : Nat} {hd : Header Info}
     {cs : List (Wire (Fintype.card V) S.vote)}
     (ho : Model.Obj.mk (.signed key (.proposer s)) (.item hd) cs ∈
@@ -31,7 +31,7 @@ private theorem duty_release_candidate (v : V)
     ∃ r hr, d = .propose r hr ∧ rho.ownKey v ∈ rho.sel (.proposer r) ∧
       Model.Obj.mk (.signed key (.proposer s)) (.item hd) cs ∈
         rho.signedCandidate v (.propose r hr)
-          ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+          ((dynastyProto S epochOf E).act nd.st
             (.propose r hr)).2 := by
   rw [rho.dutyStep_eq] at ho
   split at ho
@@ -44,8 +44,8 @@ private theorem duty_release_candidate (v : V)
 
 omit [DecidableEq V] in
 private theorem duties_release_candidate (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty)
     {key : Fin (Fintype.card V)} {s : Nat} {hd : Header Info}
     {cs : List (Wire (Fintype.card V) S.vote)}
     (ho : Model.Obj.mk (.signed key (.proposer s)) (.item hd) cs ∈
@@ -54,7 +54,7 @@ private theorem duties_release_candidate (v : V)
       rho.ownKey v ∈ rho.sel (.proposer r) ∧
       Model.Obj.mk (.signed key (.proposer s)) (.item hd) cs ∈
         rho.signedCandidate v (.propose r hr)
-          ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act
+          ((dynastyProto S epochOf E).act
             (rho.runDuties v nd pre).1.st (.propose r hr)).2 := by
   induction ds generalizing nd with
   | nil => rw [rho.runDuties_nil] at ho; cases ho
@@ -74,16 +74,16 @@ private theorem scheduled_candidate_origin
     (ht : 0 ≤ t)
     (ho : Model.Obj.mk (.signed key (.proposer s)) (.item hd) cs ∈
       (rho.runDuties v
-        ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+        ⟨(dynastyProto S epochOf E).clock
           (rho.stateBefore i v).st t (Model.mempool rho.inbox v t),
           (rho.stateBefore i v).seen⟩
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties
+        ((dynastyProto S epochOf E).duties
             t)).2) :
     ∃ hs : 0 < hd.pos, t = (S.params (pubOf E) hn).ts hd.pos ∧
       rho.ownKey v ∈ rho.sel (.proposer hd.pos) ∧
       Model.Obj.mk (.signed key (.proposer s)) (.item hd) cs ∈
         rho.signedCandidate v (.propose hd.pos hs)
-          ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act
+          ((dynastyProto S epochOf E).act
             (proposalPrefix S epochOf rho v i t).st (.propose hd.pos hs)).2 := by
   obtain ⟨pre, post, r, hr, hds, hsel, hc⟩ :=
     duties_release_candidate S epochOf rho hn v _ _ ho
@@ -102,7 +102,7 @@ private theorem scheduled_candidate_returns {v : V} {i s : Nat} (hs : 0 < s)
     (hsel : rho.ownKey v ∈ rho.sel (.proposer s))
     {o : Wire (Fintype.card V) S.vote}
     (ho : o ∈ rho.signedCandidate v (.propose s hs)
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act
+      ((dynastyProto S epochOf E).act
         (proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)).st
         (.propose s hs)).2) :
     ∃ d p, ((goldilocksNode (S.params (pubOf E) hn)).proposal

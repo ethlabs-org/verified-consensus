@@ -84,8 +84,7 @@ structure FinalWindowAt (Q : FinalQueryAt S A V cfg) where
   proposals : ∀ a, Q.trace.ProposesAt (block a).proposer (cut a) (block a)
   accepted : ∀ a, Q.trace.AcceptAt (block a).proposer (cut a) (block a)
   ready : ∀ a, Regimes.Growing.ReadyAt Q.trace Q.keys
-    ((WSys (AsChainShape.goldilocks S
-      cfg.epochOf) V).cDur
+    ((dynastySys S cfg.epochOf V).cDur
       (goldilocksContract A (contract_coefficients S A)) Q.run)
     (block a).proposer (Q.trace.time (cut a))
   fresh : Q.query < Q.trace.time (cut 0)

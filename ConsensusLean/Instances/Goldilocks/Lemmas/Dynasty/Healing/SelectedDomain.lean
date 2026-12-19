@@ -46,7 +46,7 @@ set_option backward.isDefEq.respectTransparency false in
 cast, without assuming the target's heldness separately. -/
 theorem native_left_entries_vote_origins {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
     (g : Time)
@@ -108,7 +108,7 @@ set_option backward.isDefEq.respectTransparency false in
 of strong vote induction; no source-cover or domain conclusion is assumed. -/
 private theorem native_high_origin_votes {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V)
     (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
@@ -178,7 +178,7 @@ synchrony remains an intermediate bounded-service obligation. -/
 private theorem native_high_origin_votes_of_healthy_committees
     {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V)
     (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
@@ -239,7 +239,7 @@ private theorem native_high_origin_votes_of_healthy_committees
 private theorem projectedTrace_call_time_le_horizon {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
     {E : Env V} (rho : Model.Run
-        (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+        (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid)
     {y : Fin (Fintype.card V)} {k : Nat} {c}
     (hc : (projectedTrace S epochOf rho hn).CallAt y k c) :
@@ -255,7 +255,7 @@ or acceptance belongs to a native call within the run horizon. -/
 theorem projectedTrace_syncACAt_window {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
     {E : Env V} (rho : Model.Run
-        (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+        (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid)
     (H : Time → Set (Fin (Fintype.card V))) {g lo hi : Time}
     (hsync : SyncACAt (goldilocksNode (S.params (Model.pubOf E) hn)) H
@@ -281,7 +281,7 @@ as separate premises. -/
 theorem native_high_origin_votes_of_bounded_service
     {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V)
     (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
@@ -332,7 +332,7 @@ domain inputs. Only the actual reset seed and bounded native service remain. -/
 theorem native_result_prefix_votes_of_seed_margin
     {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V)
     (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
@@ -397,7 +397,7 @@ votes. Native service and pre-stabilization catch-up remain independent inputs. 
 theorem native_result_prefix_votes_of_reset
     {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V)
     (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
@@ -457,7 +457,7 @@ inputs. Quarantine through the bounded horizon and native service remain explici
 theorem native_healed_votes_of_reset
     {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V)
     (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
@@ -518,7 +518,7 @@ votes. The bounded quarantine, service, catch-up and run premises remain explici
 theorem native_healed_compatible_of_reset
     {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V)
     (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
@@ -594,7 +594,7 @@ set_option backward.isDefEq.respectTransparency false in
 high-row provenance. This classification needs no network service premise. -/
 theorem native_high_row_member {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run) (g : Time) :
     let tr := projectedTrace S epochOf run.2 hn
@@ -645,7 +645,7 @@ set_option backward.isDefEq.respectTransparency false in
 covering its healed members. The source cut stays inside the reader prefix. -/
 theorem native_rows_above {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run) (g : Time) :
     let tr := projectedTrace S epochOf run.2 hn
@@ -711,7 +711,7 @@ set_option backward.isDefEq.respectTransparency false in
 seeded-witness geometry. The low seed and domain extensions remain actual witnesses. -/
 theorem native_seeded_witness {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run) (g : Time) :
     let tr := projectedTrace S epochOf run.2 hn
@@ -851,7 +851,7 @@ set_option backward.isDefEq.respectTransparency false in
 call at that clock. Joining is derived from the native restart history. -/
 theorem native_first_call_of_awake {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid) (hcol : ¬ rho.HashCollision)
     (proposer : Nat → Fin (Fintype.card V))
     (dg : Digest (List (FG.Att (Fintype.card V))) (AC.Payload (Fintype.card V)))
@@ -898,7 +898,7 @@ set_option backward.isDefEq.respectTransparency false in
 reader. Continuous wakefulness bounds every restart through the actual call. -/
 theorem native_paid_call_of_awake {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid) (hcol : ¬ rho.HashCollision)
     (proposer : Nat → Fin (Fintype.card V))
     (dg : Digest (List (FG.Att (Fintype.card V))) (AC.Payload (Fintype.card V)))
@@ -951,7 +951,7 @@ set_option backward.isDefEq.respectTransparency false in
 its relay deadline. Native catch-up covers seeds accepted before synchrony. -/
 theorem native_low_reset_seed_held {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hobs : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run)
     (g : Time) (hnet : run.2.log.PSync run.2.point g)
@@ -1017,7 +1017,7 @@ set_option backward.isDefEq.respectTransparency false in
 actual reset-seed transport, with no reset-seed heldness premise. -/
 theorem native_low_reset_seed_held_of_awake {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hobs : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run)
     (g : Time) (hnet : run.2.log.PSync run.2.point g)
@@ -1065,7 +1065,7 @@ The seed's height is transported from its actual high-origin store; the full
 held tree discharges both domain-extension obligations. -/
 theorem native_seeded_viable_of_seed {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run) (g : Time) :
     let tr := projectedTrace S epochOf run.2 hn
@@ -1131,7 +1131,7 @@ Only service, covered-row compatibility and compatibility with high origins
 through the reset time remain; no seed heldness or domain lift is assumed. -/
 theorem native_seeded_viable_of_reset {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
     (hobs : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run)
@@ -1200,7 +1200,7 @@ vote. Acceptance provenance and native AC pairing supply the actual
 pre-freeze receipt used by the shared voter-tree theorem. -/
 theorem native_low_reset_seed_frozen_of_awake {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hobs : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run)
     (g : Time) (hnet : run.2.log.PSync run.2.point g)
@@ -1273,7 +1273,7 @@ witness. Covered members and the target supply their frozen descendants;
 no frozen seed or arbitrary-domain extension premise remains. -/
 theorem native_seeded_vote_witness_of_reset {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
     (hobs : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run)
@@ -1389,7 +1389,7 @@ set_option backward.isDefEq.respectTransparency false in
 and the target; the viable-tree conclusion consumes the actual seeded witness. -/
 theorem native_seeded_vote_frame_of_members {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
     (hobs : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run)

@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.MarkerClocks
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Epochs
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Finality
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.StoredClock
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -49,7 +50,7 @@ epoch is at most its epoch. -/
 theorem read_entry_stamp (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
     (hm : Monotone epochOf)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (g : Out) (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
     (hh : r.2.point.HonestAt v (r.2.cutTime i))
@@ -138,10 +139,9 @@ theorem faithful_stamps (S : Setup) (A : Consensus.Goldilocks.ContractAssumption
     {V : Type} [Fintype V] [DecidableEq V]
     (cfg : AsChainShape.AdapterConfig V)
     (K : DynamicContract S A) (H : DynamicPremises S A V cfg K)
-    (r : (WSys (AsChainShape.goldilocks S cfg.epochOf) V).Run)
+    (r : (dynastySys S cfg.epochOf V).Run)
     (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision) :
-    Valset.FaithfulStamps (WSys (AsChainShape.goldilocks S
-        cfg.epochOf) V)
+    Valset.FaithfulStamps (dynastySys S cfg.epochOf V)
       (AsChainShape.interface S cfg.epochOf) K.service r := by
   intro g v i hi hh pre e post hsplit
   have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.mpr ⟨v⟩

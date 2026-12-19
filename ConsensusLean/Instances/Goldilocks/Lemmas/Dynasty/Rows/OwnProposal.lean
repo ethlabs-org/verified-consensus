@@ -349,24 +349,24 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 private abbrev Forms
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State) :=
+    (st : (dynastyProto S epochOf E).State) :=
   NativeForms (goldilocksNode (S.params (pubOf E) hn)).genesisPayload (st.1 hn)
 
 omit [DecidableEq V] in
 private theorem forms_act
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (st : (dynastyProto S epochOf E).State)
+    (d : (dynastyProto S epochOf E).Duty)
     (h : Forms S epochOf hn st) :
     Forms S epochOf hn
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act st
+        ((dynastyProto S epochOf E).act st
             d).1 := by
   cases d with
   | propose s hs =>
-    dsimp only [Forms, protoOf, compiled, compile, withMempool,
+    dsimp only [Forms, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
@@ -376,7 +376,7 @@ private theorem forms_act
     split <;> exact ⟨h.reach, h.pool, h.held⟩
   | act s k => exact h
   | pollPropose t =>
-    dsimp only [Forms, protoOf, compiled, compile, withMempool,
+    dsimp only [Forms, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
@@ -384,7 +384,7 @@ private theorem forms_act
     unfold NodeAsChainShape.nodeTick
     split <;> exact ⟨h.reach, h.pool, h.held⟩
   | poll t =>
-    dsimp only [Forms, protoOf, compiled, compile,
+    dsimp only [Forms, dynastyProto, dynastyFamily, protoOf, compiled, compile,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
@@ -392,21 +392,21 @@ private theorem forms_act
 
 omit [DecidableEq V] in
 private theorem forms_record
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (o : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object) hs
+    (st : (dynastyProto S epochOf E).State)
+    (o : (dynastyProto S epochOf E).Object) hs
     (h : Forms S epochOf hn st) :
     Forms S epochOf hn
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).recordOwn
+        ((dynastyProto S epochOf E).recordOwn
             st o
         hs) := by
-  dsimp only [Forms, protoOf, compiled, compile, withMempool,
+  dsimp only [Forms, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
     Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
     Goldilocks.NodeAsChainShape.familyOps]
   exact forms_recordOwn _ o hs h
 
 omit [DecidableEq V] in
 private theorem forms_tick
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (v : V) (t : Time) (h : Forms S epochOf hn nd.st) :
     Forms S epochOf hn (rho.tick nd v t).1.st := by
   apply rho.tick_invariant (Forms S epochOf hn) nd v t
@@ -418,9 +418,9 @@ private theorem forms_tick
 
 omit [DecidableEq V] in
 private theorem forms_deliver
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (v : V) (o :
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object)
+        (dynastyProto S epochOf E).Object)
         (t : Time)
     (h : Forms S epochOf hn nd.st) :
     Forms S epochOf hn (rho.deliver nd v o t).1.st := by
@@ -461,9 +461,9 @@ private theorem forms_engine (v : V) (i : Nat) :
     · exact fun _ ha => nomatch ha
     · exact fun _ ha => nomatch ha
   have fold : ∀ (es : List (Model.Event V
-      (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object))
+      (dynastyProto S epochOf E).Object))
       (w : V → Model.Node
-          (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)),
+          (dynastyProto S epochOf E)),
       (∀ v, Forms S epochOf hn (w v).st) →
       ∀ v, Forms S epochOf hn ((es.foldl rho.step w) v).st := by
     intro es
@@ -505,7 +505,7 @@ open Consensus.Model (pubOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- The projected proposal cut retains the complete native prefix, including

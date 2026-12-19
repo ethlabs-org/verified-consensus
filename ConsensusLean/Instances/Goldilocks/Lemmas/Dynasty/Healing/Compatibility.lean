@@ -225,7 +225,7 @@ cuts of the selected facts. No engine-boundary replacement or independent
 choice of held ancestry is made. -/
 theorem selectedCrossingFacts {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (H : Time → Set (Fin (Fintype.card V)))
     (facts : Generic.SelectedQuorumFacts (QuorumFamily.installed (Fintype.card V))
       (projectedTrace S epochOf rho hn) H)
@@ -314,7 +314,7 @@ snapshot under the observation budget. Both tip bounds are retained because
 the dynasty ordering determines which orientation of the accessor is used. -/
 theorem compat_of_budget {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (Shape.WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (u v : V) (i k : Nat)
     (hi : i ≤ run.2.events.length) (hk : k ≤ run.2.events.length)
     (hv : run.2.ExecutionValid)
@@ -378,7 +378,7 @@ theorem store_justification_witness {P : Params} {ACP : Type} {R : Registry P.n}
 entry read by any honest successful attest call does. -/
 theorem native_store_entry_replay {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (v : Fin (Fintype.card V)) (k r : Nat) :
     let exe := FGExecution.dynasty { (S.params (Model.pubOf E) hn).toParams.fg with
       registry := canonicalRegistry _ epochOf }
@@ -391,7 +391,7 @@ is the view of a successful native replay. Truncation selects an actual earlier
 cut; it does not invent a stock transition. -/
 theorem projectedFG_upTo_replay {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid)
     (d : Time) (v : Fin (Fintype.card V)) (k r : Nat) :
     let exe := FGExecution.dynasty { (S.params (Model.pubOf E) hn).toParams.fg with
@@ -451,7 +451,7 @@ theorem stores_shared_state {P : Params} {ACP : Type} {R : Registry P.n}
 native micro-cuts. No ordering or equality of the readers or cuts is assumed. -/
 theorem native_stores_shared_sigma {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid) (hcol : ¬ rho.HashCollision)
     (v w : Fin (Fintype.card V)) (i k : Nat)
     (hv' : rho.key v ∉ rho.faultyAt ((Simulation.nativeTrace S epochOf rho hn).time i))
@@ -486,7 +486,7 @@ set_option backward.isDefEq.respectTransparency false in
 registry-aware transition, retaining the complete pre- and post-state. -/
 theorem native_store_step {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (v : Fin (Fintype.card V)) (i : Nat)
     {Y Z : AsChainShape.Blk (S.params (Model.pubOf E) hn)}
     (hY : Y ∈ ((Simulation.nativeTrace S epochOf rho hn).state v i).fg.tree)
@@ -504,7 +504,7 @@ theorem native_store_step {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
 Only containment is asserted; the intermediate and event-end states may differ. -/
 theorem projectedTrace_tree_subset_engine_before {V : Type} [Fintype V] [DecidableEq V]
     {E : Env V} (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid)
     (y : Fin (Fintype.card V)) (k : Nat) (t : Time) (ht : 0 ≤ t)
     (hk : ∀ q < k, (Simulation.nativeTrace S epochOf rho hn).time q ≤ t) :
@@ -555,7 +555,7 @@ set_option backward.isDefEq.respectTransparency false in
 quorum member. The member stays honest through the run horizon. -/
 theorem native_step_prefix_honest {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
     (y : Fin (Fintype.card V)) (k : Nat) (t : Time) (ht : 0 ≤ t)
@@ -598,7 +598,7 @@ theorem native_step_prefix_honest {V : Type} [Fintype V] [DecidableEq V]
 certificate, rather than substituting the store's latest installed pair. -/
 theorem projected_cache_quorum {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (y : Fin (Fintype.card V)) (i : Nat)
     {X : (goldilocksNode (S.params (Model.pubOf E) hn)).Blk}
     (hX : X ∈ ({((projectedTrace S epochOf rho hn).state y i).fg.J,
@@ -620,7 +620,7 @@ theorem projected_cache_quorum {V : Type} [Fintype V] [DecidableEq V] {E : Env V
 its consumed test, even when the observation is inside an engine event. -/
 theorem native_heldCounted_budget {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
     (y : Fin (Fintype.card V)) (k : Nat) (t : Time) (ht : 0 ≤ t)
@@ -663,7 +663,7 @@ snapshot. The budget is the run's observation budget, not compatibility
 inserted into an installed pair's fault predicate. -/
 theorem native_heldCounted_compatible {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run)
     (y z : Fin (Fintype.card V)) (i k : Nat) (t u : Time)
@@ -777,7 +777,7 @@ theorem native_heldCounted_compatible {V : Type} [Fintype V] [DecidableEq V]
 section SelectedFacts
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 variable {S epochOf}
@@ -835,7 +835,7 @@ remain ordinary fault bounds, independent of certificate provenance. -/
 noncomputable def selectedQuorumFacts
     {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run) :
     Generic.SelectedQuorumFacts (QuorumFamily.installed (Fintype.card V))
@@ -870,7 +870,7 @@ noncomputable def selectedQuorumFacts
 theorem selectedQuorumFacts_counted_iff
     {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run)
     (y : Fin (Fintype.card V)) (i : Nat) (pair : Goldilocks.InstalledPair (Fintype.card V))
@@ -883,7 +883,7 @@ theorem selectedQuorumFacts_counted_iff
 theorem selectedQuorumFacts_liveBudget_iff
     {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run)
     (pair : Goldilocks.InstalledPair (Fintype.card V)) (t : Time) :
@@ -893,7 +893,7 @@ theorem selectedQuorumFacts_liveBudget_iff
 theorem selectedQuorumFacts_cacheBudget_iff
     {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (hb : Valset.FGObservationBudget _ (AsChainShape.interface S epochOf) run)
     (pair : Goldilocks.InstalledPair (Fintype.card V)) (t : Time) :

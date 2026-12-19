@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Dynasty.AsChainShape
 public import ConsensusLean.Instances.Goldilocks.Dynasty.Statements
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 
 public section
 namespace Consensus.Goldilocks.Dynasty.Binding
@@ -37,7 +38,7 @@ theorem entryRoot_at (D : Valset.Decoder) (before after : List Nat) (root j gene
 transaction-value lookup that could confuse repeated requests. -/
 theorem entry_clocks {V : Type} [Fintype V] [DecidableEq V]
     (S : Goldilocks.AsChainShape.Setup) (epochOf : Nat → Nat)
-    (r : (Shape.WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (before after : List Nat) (root j : Nat)
     (hj : j < ((AsChainShape.decoder S epochOf r).entries root).length) :
     let I := AsChainShape.interface S epochOf
@@ -68,7 +69,7 @@ theorem epoch_mono {V : Type} [Fintype V] [DecidableEq V]
 does not identify their replay logs with the global decoder's committed log. -/
 theorem governing_chain {V : Type} [Fintype V] [DecidableEq V]
     (S : Goldilocks.AsChainShape.Setup) (epochOf : Nat → Nat)
-    (r : (Shape.WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (v : V) (i : Nat) (s : Valset.Source V)
     (hs : s ∈ (AsChainShape.interface S epochOf).governing r v i) :
     s.chain = (AsChainShape.interface S epochOf).adoptedChain r v i := by

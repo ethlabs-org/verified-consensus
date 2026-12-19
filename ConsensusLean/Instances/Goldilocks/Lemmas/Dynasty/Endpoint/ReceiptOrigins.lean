@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.Receipt
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.Engine
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.History
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Store.Chains
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 
 public section
 namespace Consensus.Goldilocks.Dynasty.AsChainShape
@@ -185,24 +186,24 @@ open Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 private abbrev HasOrigins
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State) :=
+    (st : (dynastyProto S epochOf E).State) :=
   AsChainShape.Origins (st.1 hn)
 
 omit [DecidableEq V] in
 private theorem act_origins
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (st : (dynastyProto S epochOf E).State)
+    (d : (dynastyProto S epochOf E).Duty)
     (h : HasOrigins S epochOf hn st) :
     HasOrigins S epochOf hn
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act st
+        ((dynastyProto S epochOf E).act st
             d).1 := by
   cases d with
   | propose s hs =>
-    dsimp only [HasOrigins, protoOf, compiled, compile, withMempool,
+    dsimp only [HasOrigins, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
@@ -210,14 +211,14 @@ private theorem act_origins
     split <;> exact h
   | act s k => exact h
   | pollPropose t =>
-    dsimp only [HasOrigins, protoOf, compiled, compile, withMempool,
+    dsimp only [HasOrigins, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     dsimp only [AsChainShape.nodeOps, NodeAsChainShape.nodeTick]
     split <;> exact h
   | poll t =>
-    dsimp only [HasOrigins, protoOf, compiled, compile,
+    dsimp only [HasOrigins, dynastyProto, dynastyFamily, protoOf, compiled, compile,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
@@ -230,7 +231,7 @@ private theorem engine_origins (v : V) (i : Nat) :
     intro w hw e v
     have own : ∀ st o hs, HasOrigins S epochOf hn st →
         HasOrigins S epochOf hn
-          ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).recordOwn
+          ((dynastyProto S epochOf E).recordOwn
               st o
               hs) := by
       intro st o hs h
@@ -265,9 +266,9 @@ private theorem engine_origins (v : V) (i : Nat) :
     intro r hr
     cases hr
   have fold : ∀ (es : List (Model.Event V
-      (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object))
+      (dynastyProto S epochOf E).Object))
       (w : V → Model.Node
-          (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)),
+          (dynastyProto S epochOf E)),
       (∀ v, HasOrigins S epochOf hn (w v).st) →
       ∀ v, HasOrigins S epochOf hn ((es.foldl rho.step w) v).st := by
     intro es

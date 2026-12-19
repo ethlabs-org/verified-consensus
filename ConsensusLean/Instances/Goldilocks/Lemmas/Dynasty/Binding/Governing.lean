@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Reads
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.RoleLogs
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Triggers
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.FG.Execution
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.FG.ReplayRoots
 
 public section
@@ -14,7 +15,7 @@ set_option backward.isDefEq.respectTransparency false in
 valid collision-free runs, including readers compromised after their last step. -/
 theorem stored_log_clean (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (v : V) (i : Nat) (hi : i ≤ r.2.events.length) (root : Nat) :
     (((r.2.stateBefore i v).st.1 hn).fg.cfg root).app.log =
@@ -44,7 +45,7 @@ set_option backward.isDefEq.respectTransparency false in
 on a valid collision-free run. -/
 theorem stored_installed_logs_clean (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (v : V) (i : Nat) (hi : i ≤ r.2.events.length) (root : Nat) :
     let st := ((r.2.stateBefore i v).st.1 hn).fg
@@ -80,7 +81,7 @@ set_option backward.isDefEq.respectTransparency false in
 honesty restriction on the reader. Authentication needs a clean valid run. -/
 theorem governing_logs_clean (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (v : V) (i : Nat) (hi : i ≤ r.2.events.length) :
     let I := AsChainShape.interface S epochOf
@@ -112,7 +113,7 @@ set_option backward.isDefEq.respectTransparency false in
 needs no artificial cut bound. -/
 theorem governing_logs_clean_all (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (v : V) (i : Nat) :
     let I := AsChainShape.interface S epochOf
@@ -134,7 +135,7 @@ set_option backward.isDefEq.respectTransparency false in
 previous and current tables. -/
 theorem governingOf_replay (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run) (hn : 1 ≤ Fintype.card V)
+    (r : (dynastySys S epochOf V).Run) (hn : 1 ≤ Fintype.card V)
     (L : Ledger) {chain : List (FGBlock (Fintype.card V))}
     {st : ChainState (Fintype.card V) CanonApp}
     (hres : AsChainShape.resolveChain S epochOf r hn L = some chain)
@@ -166,7 +167,7 @@ theorem governingOf_replay (S : Setup) (epochOf : Nat → Nat)
 of its committed log, at indices `markers - 1` and `markers`. -/
 theorem dynasty_roles_of_replay (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run) (hn : 1 ≤ Fintype.card V)
+    (r : (dynastySys S epochOf V).Run) (hn : 1 ≤ Fintype.card V)
     (L : Ledger) {chain : List (FGBlock (Fintype.card V))}
     {st : ChainState (Fintype.card V) CanonApp}
     (hres : AsChainShape.resolveChain S epochOf r hn L = some chain)
@@ -174,7 +175,7 @@ theorem dynasty_roles_of_replay (S : Setup) (epochOf : Nat → Nat)
       registry := canonicalRegistry _ epochOf } chain = some st)
     (hg : ∀ b ∈ chain, b.root ≠ S.genesisRoot) (hu : (chain.map (·.root)).Nodup)
     (hlog : (AsChainShape.interface S epochOf).commitLog r L = st.cfg.app.log) :
-    DynastyRoles (WSys (AsChainShape.goldilocks S epochOf) V)
+    DynastyRoles (dynastySys S epochOf V)
       (AsChainShape.interface S epochOf) r L
       (AsChainShape.reindexSource r.2.key (AsChainShape.source
           (S.params (Model.pubOf r.1) hn).toParams.fg epochOf chain st.cfg.previous))
@@ -194,7 +195,7 @@ theorem dynasty_roles_of_replay (S : Setup) (epochOf : Nat → Nat)
 /-- Stored root chains have distinct roots. -/
 theorem stored_chain_nodup (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (v : V) (i : Nat) (root : Nat) :
     (((((r.2.stateBefore i v).st.1 hn).fg.chains root).map
       (Store.blockView AsChainShape.encodeAC)).map (·.root)).Nodup := by
@@ -208,7 +209,7 @@ theorem stored_chain_nodup (S : Setup) (epochOf : Nat → Nat)
         (Store.chains_mem hs root Y hY) he))
 
 private theorem stateBefore_final {V : Type} [Fintype V] [DecidableEq V] (S : Setup)
-    (epochOf : Nat → Nat) (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (epochOf : Nat → Nat) (r : (dynastySys S epochOf V).Run)
     (v : V) (i : Nat) (hi : ¬ i ≤ r.2.events.length) :
     r.2.stateBefore i v = r.2.stateBefore r.2.events.length v := by
   simp only [Model.Run.stateBefore, List.take_of_length_le (by omega : r.2.events.length ≤ i),
@@ -219,12 +220,12 @@ set_option backward.isDefEq.respectTransparency false in
 installs, and that chain has the dynasty roles of the reader's stored replay. -/
 private theorem governing_roles_at (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (v : V) (i : Nat) (hi : i ≤ r.2.events.length) :
     let I := AsChainShape.interface S epochOf
     I.governing r v i = I.governingOf r (I.adoptedChain r v i) ∧
-      ∃ a b, DynastyRoles (WSys (AsChainShape.goldilocks S epochOf) V) I r
+      ∃ a b, DynastyRoles (dynastySys S epochOf V) I r
         (I.adoptedChain r v i) a b := by
   classical
   have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.mpr ⟨v⟩
@@ -267,11 +268,11 @@ set_option backward.isDefEq.respectTransparency false in
 tables its adopted chain installs, and that chain has the dynasty roles. -/
 theorem governing_roles (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision) (v : V) (i : Nat) :
     let I := AsChainShape.interface S epochOf
     I.governing r v i = I.governingOf r (I.adoptedChain r v i) ∧
-      ∃ a b, DynastyRoles (WSys (AsChainShape.goldilocks S epochOf) V) I r
+      ∃ a b, DynastyRoles (dynastySys S epochOf V) I r
         (I.adoptedChain r v i) a b := by
   by_cases hi : i ≤ r.2.events.length
   · exact governing_roles_at S epochOf r hv hcol v i hi
@@ -284,7 +285,7 @@ theorem governing_roles (S : Setup) (epochOf : Nat → Nat)
 /-- Every governing table's log is a prefix of the adopted chain's committed log. -/
 theorem governing_log_prefix (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision) (v : V) (i : Nat)
     (s : Valset.Source V) (hs : s ∈ (AsChainShape.interface S epochOf).governing r v i) :
     s.log <+: (AsChainShape.interface S epochOf).commitLog r

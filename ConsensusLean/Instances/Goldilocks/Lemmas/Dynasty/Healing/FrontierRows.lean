@@ -21,7 +21,7 @@ open Shape Goldilocks.AsChainShape ProtocolBlocks
 set_option backward.isDefEq.respectTransparency false in
 private theorem native_cache_boundary_row {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
     (y : Fin (Fintype.card V)) (k : Nat) (t : Time) (ht : 0 ≤ t)
@@ -69,7 +69,7 @@ private theorem native_cache_boundary_row {V : Type} [Fintype V] [DecidableEq V]
 set_option backward.isDefEq.respectTransparency false in
 private theorem native_hmax_boundary_row {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
     (y : Fin (Fintype.card V)) (k : Nat) (t : Time) (ht : 0 ≤ t)
@@ -89,7 +89,7 @@ private theorem native_hmax_boundary_row {V : Type} [Fintype V] [DecidableEq V]
 set_option backward.isDefEq.respectTransparency false in
 private theorem native_sign_height {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V)
     {y : Fin (Fintype.card V)} {k : Nat} {a : FG.Att (Fintype.card V)}
     (hs : (projectedTrace S epochOf run.2 hn).SignAt y k a) :
@@ -121,7 +121,7 @@ set_option backward.isDefEq.respectTransparency false in
 that boundary, honest both at the reference time and at this signing cut. -/
 theorem native_signed_boundary_row {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
     (z : Time) (hz : z ≤ run.2.horizon) {h : Nat} (h1 : 1 ≤ h)
@@ -158,7 +158,7 @@ set_option backward.isDefEq.respectTransparency false in
 The observation is bounded, but no constant registry or stock replay is used. -/
 theorem native_frontier_boundary_row {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
     (z : Time) (hz : z ≤ run.2.horizon) {h : Nat} (h1 : 1 ≤ h)

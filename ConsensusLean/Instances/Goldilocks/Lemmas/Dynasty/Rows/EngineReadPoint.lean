@@ -17,7 +17,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 open Classical in
@@ -92,7 +92,7 @@ private theorem time_at_boundary (hv : rho.ExecutionValid) {i : Nat}
   | none =>
     rw [nativeTrace_time_none S epochOf rho hn hc]
     have hb := ((Model.sysOf_laws schema
-      (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) V).trace ⟨E, rho⟩
+      (dynastyFamily S epochOf) V).trace ⟨E, rho⟩
           hv).cutTime_le_horizon i hi
     exact hb.trans (le_add_of_nonneg_right (by decide))
   | some c =>
@@ -248,7 +248,7 @@ private theorem native_engine_ready_read_point_lastOwn (hv : rho.ExecutionValid)
   obtain ⟨hrp, hb, _, hread⟩ := native_engine_read_point_lastOwn S epochOf rho hn hv hi
   obtain ⟨ht0, hti⟩ := now_bounds_cut S epochOf rho hn hv v hi
   have hih := ((Model.sysOf_laws schema
-    (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) V).trace ⟨E, rho⟩
+    (dynastyFamily S epochOf) V).trace ⟨E, rho⟩
       hv).cutTime_le_horizon i hi
   have hth : (stateAt S epochOf rho hn v i).envelope.now ≤ rho.horizon := hti.trans hih
   have hready := ready_at_stored_now S epochOf rho hn hv hi hc hr

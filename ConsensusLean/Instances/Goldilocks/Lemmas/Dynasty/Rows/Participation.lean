@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.Timed
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.TimedTrace
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.CommitteeSelection
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Premises
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Groups
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.HandlerFields
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Emission
@@ -17,7 +18,7 @@ open Shape Goldilocks.AsChainShape
 
 variable {V : Type} [Fintype V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (Shape.compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
 
 /-- Committees are the run's actual role selections, not a second choice of keys. -/
 def voteK : AC.CommitteeDict (Fintype.card V) :=

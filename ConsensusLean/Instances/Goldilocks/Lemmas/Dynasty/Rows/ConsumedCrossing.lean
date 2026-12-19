@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.ConsumedCache
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Signers
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Valset.Basic
 
@@ -15,7 +16,7 @@ set_option backward.isDefEq.respectTransparency false in
 naming the pre-step height and root, honest at that receipt's look-ahead. -/
 theorem crossing_naming_at_consumption {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (v : V) (i : Nat) (ahead : Time)
     (hi : i ≤ run.2.events.length) (hv : run.2.ExecutionValid)
     (hh : run.2.point.HonestAt v (run.2.cutTime i))

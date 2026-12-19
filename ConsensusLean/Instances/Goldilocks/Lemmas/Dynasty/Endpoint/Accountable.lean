@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.FinalRe
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Reads
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Bind
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Dynasty.Rows
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 
 public section
 namespace Consensus.Goldilocks.Dynasty
@@ -13,8 +14,7 @@ open Consensus.Goldilocks.Dynasty.Simulation (stateAt)
 the same snapshot and capture log, although its candidate is only a prefix. -/
 theorem final_read_opening_event {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (cfg : AsChainShape.AdapterConfig V)
-    (run : (WSys (AsChainShape.goldilocks S
-      cfg.epochOf) V).Run)
+    (run : (dynastySys S cfg.epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid) (hcol : ¬ run.2.HashCollision)
     (v : V) (i : Nat) (hi : i ≤ run.2.events.length)
     (hh : run.2.point.HonestAt v (run.2.cutTime i))
@@ -107,7 +107,7 @@ predecessor equality is supplied by the concrete decoder. -/
 theorem accountable_of_role_prefixes {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (A : ContractAssumptions S) (cfg : AsChainShape.AdapterConfig V)
     (K : DynamicContract S A)
-    (roles : ∀ (r : (WSys (AsChainShape.goldilocks S cfg.epochOf) V).Run),
+    (roles : ∀ (r : (dynastySys S cfg.epochOf V).Run),
       r.2.ExecutionValid → ¬ r.2.HashCollision → ∀ v i e,
       (AsChainShape.execution S cfg).eligibleTest r v i e →
       e.previous.log <+: e.preState ∧ e.current.log <+: e.preState) :

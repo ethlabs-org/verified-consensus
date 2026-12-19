@@ -12,28 +12,27 @@ open Consensus.Goldilocks.Dynasty.Simulation
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
 /-- A released canonical candidate records the native proposal call before its block handler. -/
 theorem own_proposal_duty_cuts (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (s : Nat) (hs : 0 < s)
     (hsel : rho.ownKey v ∈ rho.sel (.proposer s))
     (B : Blk (S.params (pubOf E) hn))
     (hcand : rho.signedCandidate v (.propose s hs)
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+      ((dynastyProto S epochOf E).act nd.st
           (.propose s hs)).2 =
       [blockObj (S.params (pubOf E) hn) B])
     (hg : Model.releasable nd.seen (blockObj (S.params (pubOf E) hn) B) = true ∧
-      (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-          E).dependencies.ready
+      (dynastyProto S epochOf E).dependencies.ready
         (Model.closure nd.seen) (blockObj (S.params (pubOf E) hn) B) = true)
     (hparent : B.parent ≠ none)
     (hroot : B.root = taggedRoot S.genesisRoot
       (rho.hash (headerOf (S.params (pubOf E) hn) B))) :
-    let post := (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act
+    let post := (((dynastyProto S epochOf E).act
       nd.st (.propose s hs)).1.1 hn)
     dutyCuts S epochOf rho hn v nd (.propose s hs) =
       proposalCuts (nd.st.1 hn) ++
@@ -42,7 +41,7 @@ theorem own_proposal_duty_cuts (v : V)
   classical
   dsimp only
   rw (config := { transparency := .default }) [dutyCuts_eq, ite_eq_left (show rho.ownKey v ∈ rho.sel
-    ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).role
+    ((dynastyProto S epochOf E).role
         (.propose s hs))
         from hsel)]
   rw (config := { transparency := .default }) [actCuts_propose]
@@ -58,7 +57,7 @@ theorem own_proposal_duty_cuts (v : V)
 omit [DecidableEq V] in
 /-- Successful native proposals retain the actual prefix transaction input. -/
 theorem own_proposal_candidate (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (s : Nat) (hs : 0 < s)
     (hsel : rho.ownKey v ∈ rho.sel (.proposer s))
     {d : DutyHead (Fintype.card V) (List (FG.Att (Fintype.card V)))
@@ -73,7 +72,7 @@ theorem own_proposal_candidate (v : V)
     let B : Blk sp := ⟨taggedRoot sp.genesisRoot (rho.hash h), some d.head.root,
       s, rho.ownKey v, encodeTxs nd.st.2, atts, p⟩
     rho.signedCandidate v (.propose s hs)
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+      ((dynastyProto S epochOf E).act nd.st
           (.propose s hs)).2 =
       [blockObj sp B] := by
   rw [proposal_candidates S epochOf rho hn v nd s hs hsel]
@@ -85,17 +84,16 @@ theorem own_proposal_candidate (v : V)
 omit [DecidableEq V] in
 /-- Successful admission places the accepted block immediately after the proposal call. -/
 theorem own_proposal_duty_accept (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (s : Nat) (hs : 0 < s)
     (hsel : rho.ownKey v ∈ rho.sel (.proposer s))
     (B : Blk (S.params (pubOf E) hn))
     (hcand : rho.signedCandidate v (.propose s hs)
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+      ((dynastyProto S epochOf E).act nd.st
           (.propose s hs)).2 =
       [blockObj (S.params (pubOf E) hn) B])
     (hg : Model.releasable nd.seen (blockObj (S.params (pubOf E) hn) B) = true ∧
-      (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-          E).dependencies.ready
+      (dynastyProto S epochOf E).dependencies.ready
         (Model.closure nd.seen) (blockObj (S.params (pubOf E) hn) B) = true)
     (hparent : B.parent ≠ none)
     (hroot : B.root = taggedRoot S.genesisRoot
@@ -108,21 +106,23 @@ theorem own_proposal_duty_accept (v : V)
   rw [own_proposal_duty_cuts S epochOf rho hn v nd s hs hsel B hcand hg hparent hroot,
     proposalCuts_eq]
   simp only [List.singleton_append, List.getElem?_cons_succ]
-  have hfg : (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act
+  have hfg : (((dynastyProto S epochOf E).act
       nd.st (.propose s hs)).1.1 hn).fg = (nd.st.1 hn).fg := by
-    dsimp only [protoOf, compiled, compile, withMempool, Shape.unweighted, AsChainShape.goldilocks,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
+      Shape.unweighted, AsChainShape.goldilocks,
       Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     exact propose_fg _ _ _ _
-  have hnow : (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act
+  have hnow : (((dynastyProto S epochOf E).act
       nd.st (.propose s hs)).1.1 hn).envelope.now = (nd.st.1 hn).envelope.now := by
-    dsimp only [protoOf, compiled, compile, withMempool, Shape.unweighted, AsChainShape.goldilocks,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
+      Shape.unweighted, AsChainShape.goldilocks,
       Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     exact congrArg Prod.snd (propose_identity _ _ _ _)
   unfold Node.onBlock
   rw [hnow, ite_eq_right (not_lt.mpr ht)]
-  have hfg' : (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act
+  have hfg' : (((dynastyProto S epochOf E).act
       nd.st (.propose s hs)).1.1 hn).node.fg = (nd.st.1 hn).fg := hfg
   rw [hfg', ha]
   rfl
@@ -132,9 +132,8 @@ theorem scheduled_proposal_cuts_split (hv : rho.ExecutionValid) {v : V} {i s : N
     (hs : 0 < s)
     (he : rho.events[i]? = some (.tick v ((S.params (pubOf E) hn).ts s))) :
     let t := (S.params (pubOf E) hn).ts s
-    let clk : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E) :=
-      ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+    let clk : Model.Node (dynastyProto S epochOf E) :=
+      ⟨(dynastyProto S epochOf E).clock
         (rho.stateBefore i v).st t (Model.mempool rho.inbox v t),
         (rho.stateBefore i v).seen⟩
     let xs := dutiesCuts S epochOf rho hn v clk
@@ -149,7 +148,7 @@ theorem scheduled_proposal_cuts_split (hv : rho.ExecutionValid) {v : V} {i s : N
     (Goldilocks.Simulation.slotAt?_zero_iff _ _ _).mpr
       ((S.params (pubOf E) hn).slotTime_eq s |>.symm |>.trans
         (Goldilocks.Simulation.slotTime_eq S hn s))
-  have hd : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t =
+  have hd : (dynastyProto S epochOf E).duties t =
       [.poll t.toNat, .poll t.toNat, .pollPropose t.toNat] ++
         .propose s hs :: [.poll t.toNat, .poll t.toNat] := by
     have hd := Goldilocks.Simulation.duties_eq (E := E) S t ht
@@ -192,9 +191,8 @@ private theorem scheduled_proposal_accept_index_source (hv : rho.ExecutionValid)
       (nativeTrace S epochOf rho hn).pos (q + 1) ≠ 0 ∧
       (nativeTrace S epochOf rho hn).event (q + 1) = Nat.pair i 0 := by
   let t := (S.params (pubOf E) hn).ts s
-  let clk : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-      E) :=
-    ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+  let clk : Model.Node (dynastyProto S epochOf E) :=
+    ⟨(dynastyProto S epochOf E).clock
       (rho.stateBefore i v).st t (Model.mempool rho.inbox v t),
       (rho.stateBefore i v).seen⟩
   let xs := dutiesCuts S epochOf rho hn v clk
@@ -288,14 +286,13 @@ theorem scheduled_proposal_accept_index (hv : rho.ExecutionValid) {v : V} {i s :
 theorem scheduled_candidate_observed (hv : rho.ExecutionValid) {v : V} {i s : Nat}
     (hs : 0 < s)
     (he : rho.events[i]? = some (.tick v ((S.params (pubOf E) hn).ts s)))
-    {o : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+    {o : (dynastyProto S epochOf E).Object}
     (ho : o ∈ (rho.dutyStep v
       (proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)) (.propose s hs)).2) :
     o ∈ rho.Observed := by
   let t := (S.params (pubOf E) hn).ts s
-  let clk : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-      E) :=
-    ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+  let clk : Model.Node (dynastyProto S epochOf E) :=
+    ⟨(dynastyProto S epochOf E).clock
       (rho.stateBefore i v).st t (Model.mempool rho.inbox v t),
       (rho.stateBefore i v).seen⟩
   have ht : 0 ≤ t := le_trans (Int.natCast_nonneg s)
@@ -304,7 +301,7 @@ theorem scheduled_candidate_observed (hv : rho.ExecutionValid) {v : V} {i s : Na
     (Goldilocks.Simulation.slotAt?_zero_iff _ _ _).mpr
       ((S.params (pubOf E) hn).slotTime_eq s |>.symm |>.trans
         (Goldilocks.Simulation.slotTime_eq S hn s))
-  have hd : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t =
+  have hd : (dynastyProto S epochOf E).duties t =
       [.poll t.toNat, .poll t.toNat, .pollPropose t.toNat] ++
         .propose s hs :: [.poll t.toNat, .poll t.toNat] := by
     have hd := Goldilocks.Simulation.duties_eq (E := E) S t ht
@@ -380,8 +377,7 @@ theorem scheduled_proposal_accepted_pair_source (hv : rho.ExecutionValid)
     (proposalPrefix_published S epochOf rho hn hv v i s) hpnode (rho.ownKey v)
     (encodeTxs pre.st.2)
   have hg' : Model.releasable pre.seen (blockObj sp B) = true ∧
-      (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-          E).dependencies.ready
+      (dynastyProto S epochOf E).dependencies.ready
         (Model.closure pre.seen) (blockObj sp B) = true := hg
   have hrel : (rho.dutyStep v pre (.propose s hs)).2 = [blockObj sp B] :=
     proposalPrefix_duty_released S epochOf rho hn hv v i s hs hsel _ _ _ hpnode

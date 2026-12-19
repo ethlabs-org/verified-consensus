@@ -24,7 +24,7 @@ set_option backward.isDefEq.respectTransparency false in
 /-- Every held descendant of all old origins meets the native voter's floor. -/
 theorem native_vote_viable_of_old {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     (hcol : ¬ run.2.HashCollision) (ahead : Time) (hahead : 0 ≤ ahead)
     (hb : Valset.PairBudget _ (AsChainShape.interface S epochOf) ahead run)
@@ -84,7 +84,7 @@ set_option backward.isDefEq.respectTransparency false in
 The cache row's source label excludes an optimistic origin of the vote slot. -/
 theorem native_vote_fcRoot_old {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     (hcol : ¬ run.2.HashCollision) (ahead : Time) (hahead : 0 ≤ ahead)
     (hb : Valset.PairBudget _ (AsChainShape.interface S epochOf) ahead run)

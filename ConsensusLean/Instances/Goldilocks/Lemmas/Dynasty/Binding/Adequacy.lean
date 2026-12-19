@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Prefix
 public import ConsensusLean.Lemmas.Model.Adequate
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 public section
 namespace Consensus.Goldilocks.Dynasty.Binding
 open Consensus Shape Goldilocks.AsChainShape
@@ -8,10 +9,10 @@ variable {V : Type} [Fintype V] [DecidableEq V]
 
 set_option backward.isDefEq.respectTransparency false in
 theorem cut_observations_truncate (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hv : r.2.ExecutionValid) (b : Time) (v : V) (i : Nat)
     (hi : i ≤ (r.2.truncate b).events.length) :
-    let sys := WSys (AsChainShape.goldilocks S epochOf) V
+    let sys := dynastySys S epochOf V
     let I := AsChainShape.interface S epochOf
     sys.weights ⟨r.1, r.2.truncate b⟩ v i = sys.weights r v i ∧
       I.governing ⟨r.1, r.2.truncate b⟩ v i = I.governing r v i ∧
@@ -35,7 +36,7 @@ theorem cut_observations_truncate (S : Setup) (epochOf : Nat → Nat)
 
 set_option backward.isDefEq.respectTransparency false in
 theorem governing_authentic (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hv : r.2.ExecutionValid) (w : V) (hw : r.2.point.HonestAt w 0)
     (v : V) (i : Nat) (hi : i ≤ r.2.events.length) (s : Valset.Source V)
     (hs : s ∈ (AsChainShape.interface S epochOf).governing r v i) :
@@ -53,7 +54,7 @@ theorem governing_authentic (S : Setup) (epochOf : Nat → Nat)
 
 set_option backward.isDefEq.respectTransparency false in
 theorem event_authentic (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hv : r.2.ExecutionValid) (v : V) (i : Nat) (e : Valset.TestEvent V)
     (he : e ∈ (AsChainShape.interface S epochOf).events r v i) :
     (AsChainShape.interface S epochOf).authentic r e.previous ∧
@@ -102,7 +103,7 @@ theorem event_authentic (S : Setup) (epochOf : Nat → Nat)
 
 set_option backward.isDefEq.respectTransparency false in
 theorem observed_authentic_prefix (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hv : r.2.ExecutionValid) (b : Time) (hb : 0 ≤ b) (hbh : b ≤ r.2.horizon)
     (v : V) (i : Nat) (hi : i ≤ (r.2.truncate b).events.length) (s : Valset.Source V)
     (hs : s ∈ (AsChainShape.interface S epochOf).governing r v i ∨
@@ -136,7 +137,7 @@ theorem observed_authentic_prefix (S : Setup) (epochOf : Nat → Nat)
 
 set_option backward.isDefEq.respectTransparency false in
 theorem adequate (S : Setup) (epochOf : Nat → Nat) :
-    Valset.Adequate (WSys (AsChainShape.goldilocks S epochOf) V)
+    Valset.Adequate (dynastySys S epochOf V)
       (shapeProgress (Shape.unweighted (AsChainShape.goldilocks S epochOf)) V)
       (AsChainShape.interface S epochOf) := by
   refine ⟨Model.sysOf_adequate _ rfl, ?_⟩

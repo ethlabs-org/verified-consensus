@@ -17,7 +17,7 @@ set_option backward.isDefEq.respectTransparency false in
 bounded held-store geometry of the native trace. -/
 theorem native_read_mem_tree_of {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V)
     (store : Generic.HeldStoreGeometry run.2.horizon
       (projectedTrace S epochOf run.2 hn)
@@ -34,7 +34,7 @@ set_option backward.isDefEq.respectTransparency false in
 /-- A native confirmed read of an honest bounded observation is a held block. -/
 theorem native_read_mem_tree {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     (hcol : ¬ run.2.HashCollision) (ahead : Time) (hahead : 0 ≤ ahead)
     (hb : Valset.PairBudget _ (AsChainShape.interface S epochOf) ahead run)
@@ -52,7 +52,7 @@ of their header chains, whatever the two stores hold beyond them, over any bound
 held-store geometry and coherent held universe of the native trace. -/
 theorem native_chain_prefix_of {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V)
     (store : Generic.HeldStoreGeometry run.2.horizon
       (projectedTrace S epochOf run.2 hn)
@@ -99,7 +99,7 @@ set_option backward.isDefEq.respectTransparency false in
 of their header chains, whatever the two stores hold beyond them. -/
 theorem native_chain_prefix {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
     (hcol : ¬ run.2.HashCollision) (ahead : Time) (hahead : 0 ≤ ahead)
     (hb : Valset.PairBudget _ (AsChainShape.interface S epochOf) ahead run)

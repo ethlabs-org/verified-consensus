@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.ReadAcceptance
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.BatchConsumed
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 
 public section
 namespace Consensus.Goldilocks.Dynasty.Binding
@@ -12,7 +13,7 @@ set_option backward.isDefEq.respectTransparency false in
 its selected finality event, retaining the original candidate and installed pair. -/
 theorem read_accepted_by_finality {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (run : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (run : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (v : V) (i : Nat)
     (hg : (stateAt S epochOf run.2 hn v i).fg.F.root ≠ S.genesisRoot) :
     let sp := S.params (Model.pubOf run.1) hn
@@ -78,8 +79,7 @@ set_option backward.isDefEq.respectTransparency false in
 a passed event at an earlier consumed cut. -/
 theorem read_test_coverage {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (cfg : AsChainShape.AdapterConfig V)
-    (run : (WSys (AsChainShape.goldilocks S
-      cfg.epochOf) V).Run)
+    (run : (dynastySys S cfg.epochOf V).Run)
     (g : Out) (v : V) (i : Nat)
     (hfinal : schema.output .final = some g) :
     (AsChainShape.interface S cfg.epochOf).readChain run g v i = [] ∨

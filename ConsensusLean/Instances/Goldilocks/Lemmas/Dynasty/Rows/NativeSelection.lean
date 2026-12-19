@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.Participation
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Projection
 
 public section
@@ -15,19 +16,18 @@ set_option backward.isDefEq.respectTransparency false in
 exactly when its key is in the model's selected participation committee at `t`. -/
 theorem native_mem_voteK_iff_selected {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid) {t : Time} (ht : 0 ≤ t)
     (x : Fin (Fintype.card V)) :
     x ∈ (voteK S epochOf rho).committee ((S.params (Model.pubOf E) hn).slot t) ↔
       rho.key x ∈ (Model.sysExternal _
-        (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) V).selected E
+        (dynastyFamily S epochOf) V).selected E
         (rho.key, rho.sel) t := by
   have hslot : (t / (4 * (S.params (Model.pubOf E) hn).Δ)).toNat =
       (S.params (Model.pubOf E) hn).slot t := by
     have h := AC.slot_eq (S.params (Model.pubOf E) hn) ht
     omega
-  have hrole : (Model.protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-      E).participationRole t =
+  have hrole : (dynastyProto S epochOf E).participationRole t =
       S.vote.participationKind.map
         (fun k => ShapeRole.duty ((S.params (Model.pubOf E) hn).slot t) k) := by
     rw [← hslot]
@@ -47,9 +47,9 @@ set_option backward.isDefEq.respectTransparency false in
 actual vote-role selection at the native slot. -/
 theorem native_selected_eq {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid) {t : Time} (ht : 0 ≤ t) :
-    (Model.sysExternal _ (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
+    (Model.sysExternal _ (dynastyFamily S epochOf)
         V).selected E
         (rho.key, rho.sel) t =
       (rho.sel (S.vote.voteRole ((S.params (Model.pubOf E) hn).slot t))).map

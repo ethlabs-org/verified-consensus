@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.SourcePaths
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.FG.Execution
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 
 public section
 namespace Consensus.Goldilocks.Dynasty
@@ -123,7 +124,7 @@ open Model (pubOf)
 reader event. Its exact candidate is the prefix through that opening block. -/
 theorem read_opening_receipt {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (rho : Model.Run (dynastyFamily S epochOf) E)
     (hn : 1 ≤ Fintype.card V) (v : V) (i : Nat)
     {c d read : List (FGBlock (Fintype.card V))}
     {r : ChainState (Fintype.card V) (canonicalRegistry (Fintype.card V) epochOf).App}

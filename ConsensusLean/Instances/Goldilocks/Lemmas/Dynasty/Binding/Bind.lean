@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Executio
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Events
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Adequacy
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Metadata
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 
 public section
 namespace Consensus.Goldilocks.Dynasty.Binding
@@ -12,7 +13,7 @@ set_option backward.isDefEq.respectTransparency false in
 /-- The installed pair always supplies a governing source, including at genesis. -/
 theorem governing_nonempty {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (v : V) (i : Nat) : ((AsChainShape.interface S epochOf).governing r v i).Nonempty := by
   classical
   have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.mpr ⟨v⟩
@@ -25,9 +26,9 @@ set_option backward.isDefEq.respectTransparency false in
 /-- Consumption observations and test pairs retain precisely the same receipts. -/
 theorem uses_tests {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (epochOf : Nat → Nat)
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (v : V) (i : Nat) :
-    ((WSys (AsChainShape.goldilocks S epochOf) V).weights r v i).uses =
+    ((dynastySys S epochOf V).weights r v i).uses =
       (fun ab => (ab.1.snapshot, ab.2.snapshot)) ''
         (AsChainShape.interface S epochOf).tests r v i := by
   classical
@@ -68,7 +69,7 @@ theorem uses_tests {V : Type} [Fintype V] [DecidableEq V]
 /-- A list of blocks held by an honest reader at a bounded cut resolves to itself by root. -/
 theorem resolve_held (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
     (hh : r.2.point.HonestAt v (r.2.cutTime i)) (c : List (FGBlock (Fintype.card V)))
@@ -96,11 +97,11 @@ set_option backward.isDefEq.respectTransparency false in
 the candidate's parent chain installs. -/
 theorem event_dynasty_roles {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (cfg : AsChainShape.AdapterConfig V)
-    (r : (WSys (AsChainShape.goldilocks S cfg.epochOf) V).Run)
+    (r : (dynastySys S cfg.epochOf V).Run)
     (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
     (v : V) (i : Nat) (e : Valset.TestEvent V)
     (he : (AsChainShape.execution S cfg).eligibleTest r v i e) :
-    ∃ p c, DynastyRoles (WSys (AsChainShape.goldilocks S cfg.epochOf) V)
+    ∃ p c, DynastyRoles (dynastySys S cfg.epochOf V)
         (AsChainShape.interface S cfg.epochOf) r e.candidate.dropLast p c ∧
       p.SameTable e.previous ∧ c.SameTable e.current := by
   classical
@@ -175,7 +176,7 @@ log is a prefix of the current one, which is a prefix of the pre-state, and the 
 sets nest. -/
 theorem event_role_prefixes {V : Type} [Fintype V] [DecidableEq V]
     (S : Setup) (cfg : AsChainShape.AdapterConfig V)
-    (r : (WSys (AsChainShape.goldilocks S cfg.epochOf) V).Run)
+    (r : (dynastySys S cfg.epochOf V).Run)
     (hv : r.2.ExecutionValid) (v : V) (i : Nat) (e : Valset.TestEvent V)
     (he : (AsChainShape.execution S cfg).eligibleTest r v i e) :
     e.previous.log <+: e.current.log ∧ e.current.log <+: e.preState ∧
@@ -192,7 +193,7 @@ theorem event_role_prefixes {V : Type} [Fintype V] [DecidableEq V]
 /-- On a valid collision-free run, applied sets grow along nested ledgers. -/
 theorem applied_monotone (S : Setup) (epochOf : Nat → Nat)
     {V : Type} [Fintype V] [DecidableEq V]
-    (r : (WSys (AsChainShape.goldilocks S epochOf) V).Run)
+    (r : (dynastySys S epochOf V).Run)
     (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision) (a b : Valset.Source V)
     (ha : (AsChainShape.interface S epochOf).authentic r a)
     (hb : (AsChainShape.interface S epochOf).authentic r b) (hl : a.ledger <+: b.ledger) :
@@ -212,9 +213,9 @@ set_option backward.isDefEq.respectTransparency false in
 /-- Every clean valid run satisfies the binding contract. -/
 theorem bind_clean (S : Setup) {V : Type} [Fintype V] [DecidableEq V]
     (cfg : AsChainShape.AdapterConfig V)
-    (r : (WSys (AsChainShape.goldilocks S cfg.epochOf) V).Run)
+    (r : (dynastySys S cfg.epochOf V).Run)
     (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision) :
-    Valset.Bind (WSys (AsChainShape.goldilocks S cfg.epochOf) V)
+    Valset.Bind (dynastySys S cfg.epochOf V)
       (AsChainShape.interface S cfg.epochOf) r := by
   classical
   intro v i hi hh
@@ -241,9 +242,9 @@ theorem bind_clean (S : Setup) {V : Type} [Fintype V] [DecidableEq V]
 /-- On a valid collision-free run the dynasty pair schedule holds. -/
 theorem pair_schedule_clean (S : Setup) {V : Type} [Fintype V] [DecidableEq V]
     (cfg : AsChainShape.AdapterConfig V)
-    (r : (WSys (AsChainShape.goldilocks S cfg.epochOf) V).Run)
+    (r : (dynastySys S cfg.epochOf V).Run)
     (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision) :
-    PairSchedule (WSys (AsChainShape.goldilocks S cfg.epochOf) V)
+    PairSchedule (dynastySys S cfg.epochOf V)
       (AsChainShape.interface S cfg.epochOf) r := by
   refine ⟨fun s ha => authentic_capture_indexed S _ r s ha, ?_⟩
   intro v i _ _

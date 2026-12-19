@@ -5,6 +5,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Bind
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Epochs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Finality
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.ReadCoverage
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.ClientHistory
 
 public section
@@ -17,7 +18,7 @@ theorem Binding.execution_binding (S : Setup) (A : ContractAssumptions S)
     (cfg : AsChainShape.AdapterConfig V)
     (K : DynamicContract S A) (H : DynamicPremises S A V cfg K) :
     ∃ B : Valset.ExecutionBinding
-      (WSys (AsChainShape.goldilocks S cfg.epochOf) V) (AsChainShape.interface S cfg.epochOf),
+      (dynastySys S cfg.epochOf V) (AsChainShape.interface S cfg.epochOf),
       B.toExecutionData = AsChainShape.execution S cfg := by
   classical
   refine ⟨{ AsChainShape.execution S cfg with
@@ -75,19 +76,19 @@ theorem valset_bindings : ValsetBindings := by
   refine ⟨⟨AsChainShape.engine_pinned S cfg, binding⟩, binding, ?_, ?_, ?_, ?_,
     Binding.adequate S cfg.epochOf⟩
   · intro r hv _
-    by_cases hc : (WSys (AsChainShape.goldilocks S cfg.epochOf) V).Excuse r
+    by_cases hc : (dynastySys S cfg.epochOf V).Excuse r
     · exact Or.inr hc
     · exact Or.inl (Binding.bind_clean S cfg r hv hc)
   · intro r hv _
-    by_cases hc : (WSys (AsChainShape.goldilocks S cfg.epochOf) V).Excuse r
+    by_cases hc : (dynastySys S cfg.epochOf V).Excuse r
     · exact Or.inr hc
     · exact Or.inl (Binding.pair_schedule_clean S cfg r hv hc)
   · intro r hv _
-    by_cases hc : (WSys (AsChainShape.goldilocks S cfg.epochOf) V).Excuse r
+    by_cases hc : (dynastySys S cfg.epochOf V).Excuse r
     · exact Or.inr hc
     · exact Or.inl (Binding.read_binding_clean S cfg.epochOf r hv hc)
   · intro r hv _
-    by_cases hc : (WSys (AsChainShape.goldilocks S cfg.epochOf) V).Excuse r
+    by_cases hc : (dynastySys S cfg.epochOf V).Excuse r
     · exact Or.inr hc
     · exact Or.inl (Binding.path_binding_clean S cfg.epochOf r hv hc)
 
