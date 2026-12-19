@@ -21,6 +21,13 @@ G4(a) is proved without premises as `Consensus.EpbsGoldilocks.Correct.correct_of
 service premise holds of every valid run (`Consensus.EpbsGoldilocks.regimeService_of_valid`). It is certified
 by the comparator as `Consensus.EpbsGoldilocks.EpbsGoldilocksCorrectAll` (`Challenge.lean`).
 
+G4(b) is proved as `Consensus.EpbsGoldilocks.honestProposalIncludedConfirmed` from its rows: the
+regular beacon read (`Consensus.EpbsGoldilocks.Correct.healthyBeacon` on the Healthy branch,
+`Consensus.EpbsGoldilocks.Batch.sleepyBeacon` on the Sleepy branch), the optimistic beacon read
+(`Consensus.EpbsGoldilocks.Correct.optimisticBeacon`), the optimistic FULL read
+(`Consensus.EpbsGoldilocks.Batch.optimisticFull`) and the regular FULL read
+(`Consensus.EpbsGoldilocks.Batch.regularFull`).
+
 The optimistic readers in G1 and G4(b) have Goldilocks `OptimisticInclusion`'s scope:
 ready at the cutoff and awake and AC-joined throughout the closed window ending there.
 The window is [ts(s), ts(s)+2Δ] for the G4(b) beacon and [ts(s+1), ts(s+1)+2Δ] for

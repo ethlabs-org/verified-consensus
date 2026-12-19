@@ -8,6 +8,7 @@ public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Mai
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.SleepyGrowth.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.OptimisticInclusion.Main
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.CacheAcceptance
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Compose.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.HeadViability.Main
@@ -228,6 +229,10 @@ info: 'Consensus.Goldilocks.Healing.Growing.cacheAcceptance' depends on axioms: 
 -- ePBS Goldilocks G4(a), correctness with the network service premise proved.
 /-- info: 'Consensus.EpbsGoldilocks.Correct.correct_of_valid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.EpbsGoldilocks.Correct.correct_of_valid
+
+-- ePBS Goldilocks G4(b), the four reads of an honest proposal.
+/-- info: 'Consensus.EpbsGoldilocks.honestProposalIncludedConfirmed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Consensus.EpbsGoldilocks.honestProposalIncludedConfirmed
 
 -- ePBS Goldilocks G4(c), payment erasure: a protected statement, proved directly.
 /-- info: 'Consensus.EpbsGoldilocks.payment_non_interference' depends on axioms: [propext, Classical.choice, Quot.sound] -/

@@ -6690,7 +6690,8 @@ proved_milestone_modules = ["ConsensusLean.ProtocolBlocks.Proofs.FGSafety.Main",
                              "ConsensusLean.Instances.EpbsGoldilocks.Proofs.WaitingNoReleaseNoCharge.Main",
                              "ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main",
                              "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.Headlines",
-                             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Realizable.Targets"]
+                             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Realizable.Targets",
+                             "ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch.Main"]
 extra_build_targets = ["ConsensusLeanTest",
                         "Solution",
                         "CheckFixtures",

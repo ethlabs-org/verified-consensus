@@ -25,7 +25,7 @@ beacon row is `sleepyBeacon_of` on the Sleepy row inputs, which hold of every ru
 from the proved anchored frames, provenance and proposal coverage, the service from
 `regimeService_of_valid`, and the read inputs from the next-slot carry and the Sleepy deadline
 casts (the inputs G4(a) uses). The optimistic and regular FULL rows are `optimisticFull` and
-`regularFull`. -/
+`regularFull`. `honestProposalIncludedConfirmed` composes the rows into G4(b). -/
 
 public section
 
@@ -65,5 +65,30 @@ theorem sleepyBeacon : SleepyBeacon (V := V) ep :=
   sleepyBeacon_of sleepyRowInputs sleepyReadInputs
 
 end Consensus.EpbsGoldilocks.Batch
+
+namespace Consensus.EpbsGoldilocks
+
+variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
+
+/-- **G4(b)** (`HonestProposalIncludedConfirmed`) on every valid excuse-free run: the four reads of
+an honest proposal from the rows. Conjunct 1 is `Correct.healthyBeacon` on the Healthy branch and
+`Batch.sleepyBeacon` on the Sleepy branch; conjunct 2 is `Correct.optimisticBeacon`; conjunct 3 is
+`Batch.optimisticFull`; conjunct 4 is `Batch.regularFull`. -/
+theorem honestProposalIncludedConfirmed : HonestProposalIncludedConfirmed (V := V) ep := by
+  intro r hv hnc i b hP
+  dsimp only
+  intro hready
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · rintro (⟨hB, hD, hprop⟩ | ⟨hS, hprop⟩) v hv'
+    · exact Correct.healthyBeacon r hv hnc i b hP hready hB hD hprop v hv'
+    · exact Batch.sleepyBeacon r hv hnc i b hP hready hS hprop v hv'
+  · intro hB hD hprop v hv' hAJ
+    exact Correct.optimisticBeacon r hv hnc i b hP hready hB hD hprop v hv' hAJ
+  · intro hPR
+    exact Batch.optimisticFull r hv hnc i b hP hready hPR
+  · intro hPR hB hD hprop v hv'
+    exact Batch.regularFull r hv hnc i b hP hready hPR hB hD hprop v hv'
+
+end Consensus.EpbsGoldilocks
 
 end
