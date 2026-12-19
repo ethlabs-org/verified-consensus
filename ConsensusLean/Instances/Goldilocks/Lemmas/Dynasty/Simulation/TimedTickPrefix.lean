@@ -24,12 +24,12 @@ theorem pollCuts_before_tick (release : Fin sp.n → Time → Bool)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
 private theorem releaseCuts_data (k : Model.Key (pubOf E))
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (cs : List (Wire (Fintype.card V) S.vote))
     (hc : ∀ o ∈ cs, ∃ b, o.msg = .data b) :
     releaseCuts S epochOf rho hn k nd cs = [] := by
@@ -57,22 +57,23 @@ private theorem releaseCuts_data (k : Model.Key (pubOf E))
 omit [DecidableEq V] in
 /-- Poll candidates are data wires, never own proposer-block admissions. -/
 theorem releaseCuts_poll (v : V)
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (st : (dynastyProto S epochOf E).State)
+    (nd : Model.Node (dynastyProto S epochOf E))
         (u : Nat) :
     releaseCuts S epochOf rho hn (rho.ownKey v) nd
       (rho.signedCandidate v (.poll u)
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act st
+        ((dynastyProto S epochOf E).act st
             (.poll u)).2) = [] := by
   apply releaseCuts_data
   intro o ho
   obtain ⟨m, cs, hm, _, _, rfl⟩ := rho.mem_signedCandidate.mp ho
   have ha :
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act st
+      ((dynastyProto S epochOf E).act st
           (.poll u)).2 =
       (AsChainShape.pollBatch (S.release (pubOf E)) (st.1 hn) (u : Time)).2.map
         (fun q => (Model.Msg.data q.1, q.2)) := by
-    dsimp only [protoOf, compiled, compile, Shape.unweighted, AsChainShape.goldilocks,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, Shape.unweighted,
+      AsChainShape.goldilocks,
       Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     rfl
@@ -84,7 +85,7 @@ theorem releaseCuts_poll (v : V)
 omit [DecidableEq V] in
 /-- The two leading engine drains have no native cuts after the clock reset. -/
 theorem dutyCuts_poll_before_tick (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
         (u : Nat)
     (ht : (nd.st.1 hn).envelope.ticked = false)
     (hd : (nd.st.1 hn).envelope.fgDue = false) :
@@ -98,7 +99,7 @@ theorem dutyCuts_poll_before_tick (v : V)
 
 omit [DecidableEq V] in
 private theorem dutyStep_poll_ticked (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
         (u : Nat)
     (ht : (nd.st.1 hn).envelope.ticked = false)
     (hd : (nd.st.1 hn).envelope.fgDue = false) :
@@ -107,7 +108,7 @@ private theorem dutyStep_poll_ticked (v : V)
   split
   · apply Model.releaseAll_invariant
       (fun st :
-          (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State =>
+          (dynastyProto S epochOf E).State =>
         (st.1 hn).envelope.ticked = false) rho.hash (rho.ownKey v)
     · intro st o hs ho h
       have hc := Model.releaseAll_subset _ _ _ _ o ho
@@ -117,8 +118,7 @@ private theorem dutyStep_poll_ticked (v : V)
       subst m cs
       have he : (AsChainShape.recordOwn (st.1 hn) (Model.Obj.mk
           (.signed (rho.ownKey v)
-            ((protoOf
-                (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).candidateRole
+            ((dynastyProto S epochOf E).candidateRole
               (.poll u) (.data b))) (.data b) children) hs).envelope.ticked =
           (st.1 hn).envelope.ticked := by
         unfold AsChainShape.recordOwn
@@ -128,7 +128,8 @@ private theorem dutyStep_poll_ticked (v : V)
           cases congrArg Model.Obj.msg heq
         · rfl
       exact he.trans h
-    · dsimp only [protoOf, compiled, compile, Shape.unweighted, AsChainShape.goldilocks,
+    · dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, Shape.unweighted,
+        AsChainShape.goldilocks,
         Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
       rw [dite_eq_left hn]
       change (AsChainShape.pollBatch (S.release (pubOf E)) (nd.st.1 hn)
@@ -140,7 +141,7 @@ private theorem dutyStep_poll_ticked (v : V)
 omit [DecidableEq V] in
 /-- The first cut of a public engine tick is its AC tick, not a drain admission. -/
 theorem engineTickCuts_head (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (ht : 0 ≤ t) (hw : E.awake v t = true)
     (hp : (S.params (pubOf E) hn).toParams.IsPublic t)
     (hsel : rho.ownKey v ∈ rho.sel .poll)
@@ -151,8 +152,7 @@ theorem engineTickCuts_head (v : V) (t : Time)
   rw [engineTickCuts_eq, hw]
   simp only [ite_true]
   rw [dutiesGossipCuts_eq]
-  have hds : (protoOf
-      (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t =
+  have hds : (dynastyProto S epochOf E).duties t =
       [.poll t.toNat, .poll t.toNat, .pollPropose t.toNat] ++
         (skeleton (pubOf E) S.vote).proposeAt t ++ [.poll t.toNat, .poll t.toNat] := by
     change (skeleton (pubOf E) S.vote).duties t = _
@@ -162,8 +162,8 @@ theorem engineTickCuts_head (v : V) (t : Time)
     rfl
   rw [hds]
   let clocked : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E) :=
-    ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock nd.st t
+        (dynastyProto S epochOf E) :=
+    ⟨(dynastyProto S epochOf E).clock nd.st t
       (Model.mempool rho.inbox v t), nd.seen⟩
   have hct : (clocked.st.1 hn).envelope.ticked = false := rfl
   have hcd : (clocked.st.1 hn).envelope.fgDue = false := hd
@@ -181,7 +181,7 @@ theorem engineTickCuts_head (v : V) (t : Time)
       dutyCuts_poll_before_tick S epochOf rho hn _ _ _ h1t h1d, List.nil_append,
       dutiesCuts_cons, dutyCuts_eq]
   rw (config := { transparency := .default }) [ite_eq_left (show rho.ownKey v ∈ rho.sel
-    ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).role
+    ((dynastyProto S epochOf E).role
         (.pollPropose t.toNat))
       from hsel)]
   rw (config := { transparency := .default }) [actCuts_pollPropose, tickCuts_eq,

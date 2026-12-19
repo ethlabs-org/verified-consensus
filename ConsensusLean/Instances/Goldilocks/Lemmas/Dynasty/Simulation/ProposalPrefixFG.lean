@@ -47,13 +47,13 @@ private theorem recordOwn_ticked {sp : AC.ACParams} {R : Registry sp.n} {binding
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
 theorem releaseCuts_data_empty (key : Fin (Fintype.card V))
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) cs
+        (dynastyProto S epochOf E)) cs
     (hd : ∀ o ∈ cs, ∃ a b children, o = Model.Obj.mk a (.data b) children) :
     releaseCuts S epochOf rho hn key nd cs = [] := by
   induction cs generalizing nd with
@@ -76,7 +76,7 @@ theorem releaseCuts_data_empty (key : Fin (Fintype.card V))
 omit [DecidableEq V] in
 theorem dutyCuts_poll_empty (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) t
+        (dynastyProto S epochOf E)) t
     (ht : (nd.st.1 hn).envelope.ticked = false)
     (hd : (nd.st.1 hn).envelope.fgDue = false) :
     dutyCuts S epochOf rho hn v nd (.poll t) = [] := by
@@ -96,22 +96,23 @@ theorem dutyCuts_poll_empty (v : V)
 omit [DecidableEq V] in
 theorem dutyStep_poll_ticked (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) t
+        (dynastyProto S epochOf E)) t
     (hsel : rho.ownKey v ∈ rho.sel .poll)
     (ht : (nd.st.1 hn).envelope.ticked = false)
     (hd : (nd.st.1 hn).envelope.fgDue = false) :
     ((rho.dutyStep v nd (.poll t)).1.st.1 hn).envelope.ticked = false := by
   rw (config := { transparency := .default }) [rho.dutyStep_eq]
   rw [ite_eq_left (show rho.ownKey v ∈ rho.sel
-    ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).role
+    ((dynastyProto S epochOf E).role
         (.poll t)) from
         hsel)]
   apply Model.releaseAll_invariant
-    (fun st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State =>
+    (fun st : (dynastyProto S epochOf E).State =>
       (st.1 hn).envelope.ticked = false) rho.hash (rho.ownKey v)
   · intro st o hs _ h
     exact (recordOwn_ticked (st.1 hn) o hs).trans h
-  · dsimp only [protoOf, compiled, compile, Shape.unweighted, AsChainShape.goldilocks,
+  · dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, Shape.unweighted,
+      AsChainShape.goldilocks,
       Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     exact (pollBatch_quiet _ _ (t : Time) ht hd).2
@@ -119,7 +120,7 @@ theorem dutyStep_poll_ticked (v : V)
 omit [DecidableEq V] in
 theorem leading_dutiesCuts (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) t
+        (dynastyProto S epochOf E)) t
     (hsel : rho.ownKey v ∈ rho.sel .poll)
     (ht : (nd.st.1 hn).envelope.ticked = false)
     (hd : (nd.st.1 hn).envelope.fgDue = false) :
@@ -134,14 +135,15 @@ theorem leading_dutiesCuts (v : V)
     dutiesCuts_cons, dutiesCuts_nil, List.append_nil]
   rw (config := { transparency := .default }) [dutyCuts_eq]
   rw [ite_eq_left (show rho.ownKey v ∈ rho.sel
-    ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).role
+    ((dynastyProto S epochOf E).role
         (.pollPropose t))
         from hsel),
     actCuts_pollPropose]
-  have hc : ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act
+  have hc : ((dynastyProto S epochOf E).act
       (rho.dutyStep v (rho.dutyStep v nd (.poll t)).1 (.poll t)).1.st
       (.pollPropose t)).2 = [] := by
-    dsimp only [protoOf, compiled, compile, withMempool, Shape.unweighted, AsChainShape.goldilocks,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
+      Shape.unweighted, AsChainShape.goldilocks,
       Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     rfl
@@ -151,9 +153,8 @@ theorem leading_dutiesCuts (v : V)
 /-- No FG label occurs anywhere in the leading prefix, including its tick. -/
 theorem leading_dutiesCuts_no_fg (hv : rho.ExecutionValid) (v : V) (i : Nat) (t : Time)
     (l : FGLabel (S.params (pubOf E) hn).toParams (AC.Payload (Fintype.card V))) :
-    let clk : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E) :=
-      ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+    let clk : Model.Node (dynastyProto S epochOf E) :=
+      ⟨(dynastyProto S epochOf E).clock
           (rho.stateBefore i v).st t
         (Model.mempool rho.inbox v t), (rho.stateBefore i v).seen⟩
     Cut.fg l ∉ dutiesCuts S epochOf rho hn v clk
@@ -172,9 +173,8 @@ theorem leading_dutiesCuts_no_fg (hv : rho.ExecutionValid) (v : V) (i : Nat) (t 
 /-- The leading duties preserve the whole dynasty store, not merely its frame. -/
 theorem proposalPrefix_fg (hv : rho.ExecutionValid) (v : V) (i : Nat) (t : Time) :
     ((proposalPrefix S epochOf rho v i t).st.1 hn).fg = (stateAt S epochOf rho hn v i).fg := by
-  let clk : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-      E) :=
-    ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+  let clk : Model.Node (dynastyProto S epochOf E) :=
+    ⟨(dynastyProto S epochOf E).clock
         (rho.stateBefore i v).st t
       (Model.mempool rho.inbox v t), (rho.stateBefore i v).seen⟩
   have ht : (clk.st.1 hn).envelope.ticked = false := rfl

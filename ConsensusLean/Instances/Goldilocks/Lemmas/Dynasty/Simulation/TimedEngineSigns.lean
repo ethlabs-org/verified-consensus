@@ -43,15 +43,14 @@ theorem pollCuts_of_signature (release : Fin sp.n → Time → Bool)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
 private theorem dutiesCuts_member_of_getElem
     (v : V)
-        (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-            E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+        (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty)
     {p : Nat} {d} {c : Cut (goldilocksNode (S.params (pubOf E) hn))}
     (hp : ds[p]? = some d)
     (hc : c ∈ dutyCuts S epochOf rho hn v (rho.runDuties v nd (ds.take p)).1 d) :

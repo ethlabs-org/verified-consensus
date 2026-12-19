@@ -11,7 +11,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- A healthy selected proposal supplies a same-tick carrier, its actual
@@ -83,7 +83,7 @@ theorem scheduled_accepted_carrier_source (hv : rho.ExecutionValid)
     rw [blockObj_eq, headerOf_eq, hprop, hslot, hparent, hinput, hpay]
   rw [hwire] at hg
   change Model.releasable pre.seen (blockObj sp B) = true ∧
-    (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).dependencies.ready
+    (dynastyProto S epochOf E).dependencies.ready
       (Model.closure pre.seen) (blockObj sp B) = true at hg
   have hrel := proposalPrefix_duty_released S epochOf rho hn hv v i s hs hsel _ _ _ hpnode
   have hrel' : (rho.dutyStep v pre (.propose s hs)).2 = [blockObj sp B] := by
@@ -99,17 +99,19 @@ theorem scheduled_accepted_carrier_source (hv : rho.ExecutionValid)
   dsimp only
   rw (config := { transparency := .default })
     [own_record_cuts _ B rho.hash (hparent ▸ Option.some_ne_none _) hroot]
-  have hfg : (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act
+  have hfg : (((dynastyProto S epochOf E).act
       pre.st
       (.propose s hs)).1.1 hn).fg = st.fg := by
-    dsimp only [protoOf, compiled, compile, withMempool, Shape.unweighted, AsChainShape.goldilocks,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
+      Shape.unweighted, AsChainShape.goldilocks,
       Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     exact propose_fg _ _ _ _
-  have hnow : (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act
+  have hnow : (((dynastyProto S epochOf E).act
       pre.st
       (.propose s hs)).1.1 hn).envelope.now = sp.ts s := by
-    dsimp only [protoOf, compiled, compile, withMempool, Shape.unweighted, AsChainShape.goldilocks,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
+      Shape.unweighted, AsChainShape.goldilocks,
       Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     exact (congrArg Prod.snd (propose_identity _ _ _ _)).trans
@@ -120,7 +122,7 @@ theorem scheduled_accepted_carrier_source (hv : rho.ExecutionValid)
     exact (Goldilocks.Simulation.slotOf_slotTime sp.toParams s).ge
   rw [hnow, ite_eq_right (not_lt.mpr htime)]
   rw [show
-      (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act pre.st
+      (((dynastyProto S epochOf E).act pre.st
       (.propose s hs)).1.1 hn).node.fg = st.fg from hfg, ha]
   exact List.mem_cons_self
 

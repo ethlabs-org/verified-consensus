@@ -16,7 +16,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- Durable parent carriers survive the clock write and the actual leading
@@ -34,13 +34,12 @@ omit [DecidableEq V] in
 /-- Recording the single successful own candidate queues a carrier for the
 exact accepted block. The following poll can publish that carrier. -/
 theorem singleton_acceptance_pending
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (x : Fin (Fintype.card V)) (o : Wire (Fintype.card V) S.vote)
     (B : Blk (S.params (pubOf E) hn))
     (hcover : WrappersCover (nd.st.1 hn))
     (hr : Model.releasable nd.seen o = true)
-    (hd : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E).dependencies.ready
+    (hd : (dynastyProto S epochOf E).dependencies.ready
       (Model.closure nd.seen) o = true)
     (hc : .fg (.block B true) ∈ recordOwnCuts (nd.st.1 hn) o (Model.digests rho.hash o)) :
     ∃ p : Option (Wire (Fintype.card V) S.vote),
@@ -63,34 +62,31 @@ omit [DecidableEq V] in
 /-- The native selected proposal's singleton recording retains its exact
 acceptance carrier in the duty poststate. -/
 theorem proposal_duty_acceptance_pending (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (s : Nat) (hs : 0 < s) (hsel : rho.ownKey v ∈ rho.sel (.proposer s))
     (o : Wire (Fintype.card V) S.vote) (B : Blk (S.params (pubOf E) hn))
     (hcand : rho.signedCandidate v (.propose s hs)
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+      ((dynastyProto S epochOf E).act nd.st
           (.propose s hs)).2 = [o])
     (hcover : WrappersCover (nd.st.1 hn))
     (hr : Model.releasable nd.seen o = true)
-    (hd : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E).dependencies.ready
+    (hd : (dynastyProto S epochOf E).dependencies.ready
       (Model.closure nd.seen) o = true)
-    (hc : let acted := ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E).act
+    (hc : let acted := ((dynastyProto S epochOf E).act
         nd.st (.propose s hs)).1.1 hn
       .fg (.block B true) ∈ recordOwnCuts acted o (Model.digests rho.hash o)) :
     ∃ p : Option (Wire (Fintype.card V) S.vote),
       forwardObj (S.params (pubOf E) hn) (nd.st.1 hn).envelope.self
         (nd.st.1 hn).envelope.now p B ∈ pendingWrappers
           ((rho.dutyStep v nd (.propose s hs)).1.st.1 hn).envelope := by
-  let acted : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-      E) :=
-    ⟨((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+  let acted : Model.Node (dynastyProto S epochOf E) :=
+    ⟨((dynastyProto S epochOf E).act nd.st
         (.propose s hs)).1,
       nd.seen⟩
   have hact : acted.st.1 hn = (NodeAsChainShape.propose
       (wireCodec (S.params (pubOf E) hn) S.vote (nd.st.1 hn).envelope.voteIO)
       (AsChainShape.adapter (S.sign (pubOf E)) (S.release (pubOf E))) (nd.st.1 hn) s).1 := by
-    dsimp only [acted, protoOf, compiled, compile, withMempool,
+    dsimp only [acted, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
@@ -108,7 +104,7 @@ theorem proposal_duty_acceptance_pending (v : V)
   refine ⟨p, ?_⟩
   rw (config := { transparency := .default }) [rho.dutyStep_eq,
     ite_eq_left (show rho.ownKey v ∈ rho.sel
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).role
+      ((dynastyProto S epochOf E).role
           (.propose s hs))
           from hsel),
     hcand]
@@ -118,21 +114,18 @@ theorem proposal_duty_acceptance_pending (v : V)
 that tick, including carriers queued by earlier duties of the same event. -/
 theorem pending_carrier_tick_released (hv : rho.ExecutionValid) {v : V} {i : Nat} {t : Time}
     (he : rho.events[i]? = some (.tick v t)) (u : Nat)
-    (pre post : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E).Duty)
-    (hschedule : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E).duties t =
+    (pre post : List (dynastyProto S epochOf E).Duty)
+    (hschedule : (dynastyProto S epochOf E).duties t =
       pre ++ .poll u :: post)
     {o : Wire (Fintype.card V) S.vote}
     (ho : let nd := (rho.runDuties v
-        ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+        ⟨(dynastyProto S epochOf E).clock
           (rho.stateBefore i v).st t (Model.mempool rho.inbox v t),
           (rho.stateBefore i v).seen⟩ pre).1
       o ∈ pendingWrappers (nd.st.1 hn).envelope) :
     rho.releases v o t := by
-  let clk : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-      E) :=
-    ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+  let clk : Model.Node (dynastyProto S epochOf E) :=
+    ⟨(dynastyProto S epochOf E).clock
       (rho.stateBefore i v).st t (Model.mempool rho.inbox v t),
       (rho.stateBefore i v).seen⟩
   let nd := (rho.runDuties v clk pre).1
@@ -185,7 +178,7 @@ theorem scheduled_proposal_carrier_released (hv : rho.ExecutionValid)
     (Goldilocks.Simulation.slotAt?_zero_iff _ _ _).mpr
       ((S.params (pubOf E) hn).slotTime_eq s |>.symm |>.trans
         (Goldilocks.Simulation.slotTime_eq S hn s))
-  have hd : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t =
+  have hd : (dynastyProto S epochOf E).duties t =
       [.poll t.toNat, .poll t.toNat, .pollPropose t.toNat, .propose s hs] ++
         .poll t.toNat :: [.poll t.toNat] := by
     have hd := Goldilocks.Simulation.duties_eq (E := E) S t ht
@@ -200,7 +193,7 @@ theorem scheduled_proposal_carrier_released (hv : rho.ExecutionValid)
   dsimp only
   rw (config := { transparency := .default }) [show
     ([.poll t.toNat, .poll t.toNat, .pollPropose t.toNat, .propose s hs] :
-      List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) =
+      List (dynastyProto S epochOf E).Duty) =
     [.poll t.toNat, .poll t.toNat, .pollPropose t.toNat] ++ [.propose s hs] from rfl,
     rho.runDuties_append_fst]
   rw (config := { transparency := .default }) [rho.runDuties_cons, rho.runDuties_nil]
@@ -214,17 +207,15 @@ theorem scheduled_recording_carrier_released (hv : rho.ExecutionValid)
     (hsel : rho.ownKey v ∈ rho.sel (.proposer s))
     (o : Wire (Fintype.card V) S.vote) (B : Blk (S.params (pubOf E) hn))
     (hcand : rho.signedCandidate v (.propose s hs)
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act
+      ((dynastyProto S epochOf E).act
         (proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)).st
         (.propose s hs)).2 = [o])
     (hr : Model.releasable
       (proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)).seen o = true)
-    (hd : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E).dependencies.ready
+    (hd : (dynastyProto S epochOf E).dependencies.ready
       (Model.closure (proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)).seen)
         o = true)
-    (hc : let acted := ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E).act
+    (hc : let acted := ((dynastyProto S epochOf E).act
         (proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)).st
         (.propose s hs)).1.1 hn
       .fg (.block B true) ∈ recordOwnCuts acted o (Model.digests rho.hash o)) :

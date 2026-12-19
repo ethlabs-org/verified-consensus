@@ -10,7 +10,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- Later finalized ancestry authenticates the completed receipt traversal.
@@ -80,7 +80,7 @@ The source boundary supplies its own prior-acceptance witness separately. -/
 theorem carrier_service_reader_accepts_before_of_own (hv : rho.ExecutionValid)
     (v : V) (a : Nat) {y : Fin (Fintype.card V)} {r j : Nat} {d t D : Time}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[r]? = some e)
     {o : Wire (Fintype.card V) S.vote}
     (ho : CarrierBlocks (stateAt S epochOf rho hn v a).fg.tree o)
@@ -119,7 +119,7 @@ self-publication branch whose source boundary must also precede the deadline. -/
 theorem carrier_service_reader_accepts_before (hv : rho.ExecutionValid)
     (v : V) (a : Nat) {y : Fin (Fintype.card V)} {r j : Nat} {d t D : Time}
     {e ea : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[r]? = some e) (hea : rho.events[a]? = some ea)
     (hsourceTime : ea.time < D)
     {o : Wire (Fintype.card V) S.vote}
@@ -153,7 +153,7 @@ cut-map bound are recovered from that call, including calls inside duty prefixes
 theorem carrier_service_before_call (hv : rho.ExecutionValid)
     (v : V) (a : Nat) {y : Fin (Fintype.card V)} {j : Nat} {d t D : Time}
     {ea : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (hea : rho.events[a]? = some ea) (hsourceTime : ea.time < D)
     {o : Wire (Fintype.card V) S.vote}
     (ho : CarrierBlocks (stateAt S epochOf rho hn v a).fg.tree o)
@@ -192,7 +192,7 @@ theorem published_carrier_ready_before_call (hv : rho.ExecutionValid)
     {g : Time} (hnet : rho.log.PSync rho.point g)
     (v : V) (a : Nat) {y : Fin (Fintype.card V)} {j : Nat} {t τ D c : Time}
     {ea : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (hea : rho.events[a]? = some ea) (hsourceTime : ea.time < D)
     {o : Wire (Fintype.card V) S.vote}
     (ho : CarrierBlocks (stateAt S epochOf rho hn v a).fg.tree o)

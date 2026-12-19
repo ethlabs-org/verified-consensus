@@ -126,34 +126,34 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
 theorem act_forwardStampsBounded
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (st : (dynastyProto S epochOf E).State)
+    (d : (dynastyProto S epochOf E).Duty)
     (h : ForwardStampsBounded (st.1 hn).envelope) :
     ForwardStampsBounded
-      (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act st d).1.1
+      (((dynastyProto S epochOf E).act st d).1.1
           hn).envelope := by
   cases d with
   | act s k => exact h
   | propose s hs =>
-    dsimp only [protoOf, compiled, compile, withMempool,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     exact propose_forwardStampsBounded _ _ _ s h
   | pollPropose t =>
-    dsimp only [protoOf, compiled, compile, withMempool,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     simpa only [forwardStampsBounded_iff, AsChainShape.nodeOps] using
       nodeTick_forwardStampsBounded (st.1 hn) (S.sign (pubOf E)) (S.release (pubOf E)) h
   | poll t =>
-    dsimp only [protoOf, compiled, compile,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
@@ -165,7 +165,7 @@ theorem stateAt_forwardStampsBounded (hv : rho.ExecutionValid) (v : V) (i : Nat)
     ForwardStampsBounded (stateAt S epochOf rho hn v i).envelope := by
   have hr : ∀ st o hs, ForwardStampsBounded (st.1 hn).envelope →
       ForwardStampsBounded
-        (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).recordOwn
+        (((dynastyProto S epochOf E).recordOwn
           st o hs).1 hn).envelope := by
     intro st o hs h
     exact recordOwn_forwardStampsBounded (st.1 hn) o hs h
@@ -212,8 +212,7 @@ theorem stateAt_forwardStampsBounded (hv : rho.ExecutionValid) (v : V) (i : Nat)
 
 omit [DecidableEq V] in
 private theorem reached_stamps {ds}
-    {initial st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E).State}
+    {initial st : (dynastyProto S epochOf E).State}
     (hr : Model.TickReach _ ds initial st)
     (h : ForwardStampsBounded (initial.1 hn).envelope) :
     ForwardStampsBounded (st.1 hn).envelope ∧
@@ -231,23 +230,24 @@ omit [DecidableEq V] in
 /-- A decodable block-forward candidate comes from the pending native queue.
 Ordinary outbox bodies have no carried child and votes have a different tag. -/
 private theorem poll_candidate_stamp (v : V)
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
+    (st : (dynastyProto S epochOf E).State)
         (u : Nat)
     {o : Wire (Fintype.card V) S.vote} {t : Time}
     {p : Option (Wire (Fintype.card V) S.vote)} {B : Blk (S.params (pubOf E) hn)}
     (ho : o ∈ rho.signedCandidate v (.poll u)
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act st
+      ((dynastyProto S epochOf E).act st
           (.poll u)).2)
     (hd : decodeForward (S.params (pubOf E) hn) (Model.digests rho.hash o) o =
       some (rho.ownKey v, t, p, B))
     (h : ForwardStampsBounded (st.1 hn).envelope) : t ≤ (st.1 hn).envelope.now := by
   obtain ⟨m, cs, hm, _, _, rfl⟩ := rho.mem_signedCandidate.mp ho
   have ha :
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act st
+      ((dynastyProto S epochOf E).act st
           (.poll u)).2 =
       (AsChainShape.pollBatch (S.release (pubOf E)) (st.1 hn) (u : Time)).2.map
         (fun q => (Model.Msg.data q.1, q.2)) := by
-    dsimp only [protoOf, compiled, compile, Shape.unweighted, AsChainShape.goldilocks,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, Shape.unweighted,
+      AsChainShape.goldilocks,
       Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     rfl
@@ -289,12 +289,12 @@ private theorem poll_candidate_stamp (v : V)
 
 omit [DecidableEq V] in
 private theorem candidate_stamp (v : V)
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (st : (dynastyProto S epochOf E).State)
+    (d : (dynastyProto S epochOf E).Duty)
     {o : Wire (Fintype.card V) S.vote} {t : Time}
     {p : Option (Wire (Fintype.card V) S.vote)} {B : Blk (S.params (pubOf E) hn)}
     (ho : o ∈ rho.signedCandidate v d
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act st d).2)
+      ((dynastyProto S epochOf E).act st d).2)
     (hd : decodeForward (S.params (pubOf E) hn) (Model.digests rho.hash o) o =
       some (rho.ownKey v, t, p, B))
     (h : ForwardStampsBounded (st.1 hn).envelope) : t ≤ (st.1 hn).envelope.now := by
@@ -313,10 +313,10 @@ private theorem candidate_stamp (v : V)
       exact (propose_candidateRole_of_not_vote S s hs fun _ _ h => by cases h).symm.trans h
     cases hh
   | pollPropose u =>
-    have hempty : ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act
+    have hempty : ((dynastyProto S epochOf E).act
         st
         (.pollPropose u)).2 = [] := by
-      dsimp only [protoOf, compiled, compile, withMempool,
+      dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
         Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
         Goldilocks.NodeAsChainShape.familyOps]
       rw [dite_eq_left hn]
@@ -327,7 +327,7 @@ private theorem candidate_stamp (v : V)
 
 omit [DecidableEq V] in
 private theorem gossip_no_forward
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
+    (st : (dynastyProto S epochOf E).State)
         (u : Time)
     {o : Wire (Fintype.card V) S.vote} {x : Fin (Fintype.card V)} {t : Time}
     {p : Option (Wire (Fintype.card V) S.vote)} {B : Blk (S.params (pubOf E) hn)}
@@ -352,12 +352,12 @@ theorem released_forward_stamp_le (hv : rho.ExecutionValid) {i : Nat} {v : V} {u
     simp only [Model.Run.releasesAt, he] at ho
     rw [hrel] at ho
     rcases hc o (Model.releaseAll_subset
-      (P := protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E) _ _ _ _ o
+      (P := dynastyProto S epochOf E) _ _ _ _ o
           ho)
           with hc | hc
     · obtain ⟨d, _, st, hr, hc⟩ := rho.dutyCandidate_iff.mp hc
       have hclocked : ForwardStampsBounded
-          (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+          (((dynastyProto S epochOf E).clock
             (rho.stateBefore i v).st u (Model.mempool rho.inbox v u)).1 hn).envelope := by
         rw [forwardStampsBounded_iff] at hb ⊢
         exact fun q hq => (hb q hq).trans (now_le_event S epochOf rho hn hv v he)
@@ -369,7 +369,7 @@ theorem released_forward_stamp_le (hv : rho.ExecutionValid) {i : Nat} {v : V} {u
     simp only [Model.Run.releasesAt, he] at ho
     rw [hrel] at ho
     rcases hc o (Model.releaseAll_subset
-      (P := protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E) _ _ _ _ o
+      (P := dynastyProto S epochOf E) _ _ _ _ o
           ho)
           with hc | hc
     · obtain ⟨d, _, st, hr, hc⟩ := rho.deliverCandidate_iff.mp hc

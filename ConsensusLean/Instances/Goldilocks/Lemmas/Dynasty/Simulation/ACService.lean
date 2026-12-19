@@ -24,7 +24,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- Move native service back to its processing cut when a later restart has
@@ -340,7 +340,7 @@ No per-receipt clock assumption is added to the service interface. -/
 theorem honest_carrier_service_reader_accepts_before (hv : rho.ExecutionValid)
     (v : V) (a : Nat) {y : Fin (Fintype.card V)} {r j : Nat} {d t D : Time}
     {e ea : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[r]? = some e) (hea : rho.events[a]? = some ea)
     (hsourceTime : ea.time < D)
     {o : Wire (Fintype.card V) S.vote}

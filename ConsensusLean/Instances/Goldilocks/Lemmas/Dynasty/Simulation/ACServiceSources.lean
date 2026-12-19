@@ -26,7 +26,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- Every actual native engine boundary supplies own tokens for all slots
@@ -214,15 +214,14 @@ private theorem delivery_emission_released (hv : rho.ExecutionValid) (v : V) (i 
       ((process_due _ o _).trans (engine_outbox_due S epochOf rho hn hv v i).2)]
     exact hout
   have hrel := poll_own_vote_released S epochOf rho hn v
-    ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).process
+    ⟨(dynastyProto S epochOf E).process
       (rho.stateBefore i v).st o (Model.digests rho.hash o),
       List.append (α := Wire (Fintype.card V) S.vote) (rho.stateBefore i v).seen [o]⟩
     t.toNat (engine_poll_selected S epochOf rho hv v) em.msg z hkey hmem hhead
   simp only [Model.Run.releasesAt, he]
   unfold Model.Run.deliver
   rw (config := { transparency := .default })
-    [show (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E).deliverDuties t =
+    [show (dynastyProto S epochOf E).deliverDuties t =
       [.poll t.toNat] from Goldilocks.Simulation.deliverDuties_eq S t
         (hv.in_horizon _ (List.mem_of_getElem? he)).1]
   apply List.mem_append_left
@@ -672,8 +671,7 @@ private theorem delivery_emitting_cut_origin (hv : rho.ExecutionValid)
   · rw [dutiesGossipCuts_eq] at hl
     rcases List.mem_append.mp hl with hl | hl
     · rw (config := { transparency := .default })
-        [show (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-            E).deliverDuties
+        [show (dynastyProto S epochOf E).deliverDuties
             t =
         [.poll t.toNat] from Goldilocks.Simulation.deliverDuties_eq S t
           (hv.in_horizon _ (List.mem_of_getElem? he)).1,
@@ -869,7 +867,7 @@ theorem nativeACTrace_emission_verifies (hv : rho.ExecutionValid)
   obtain ⟨hval, _, z, hz⟩ := nativeACTrace_emission_token S epochOf rho hn hv hc he
   refine ⟨z, hz, fun v i => ?_⟩
   rw [stateAt_voteIO, hval]
-  have hclaim : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).claim
+  have hclaim : (dynastyProto S epochOf E).claim
       (encodeVote e.msg) = some (rho.ownKey (rho.key x), S.vote.voteRole e.msg.slot) := by
     change voteClaim (binding := S.vote) (Fintype.card V) (encodeVote e.msg) = _
     simp only [voteClaim, Goldilocks.Simulation.decodeVote_encodeVote, Option.map_some]

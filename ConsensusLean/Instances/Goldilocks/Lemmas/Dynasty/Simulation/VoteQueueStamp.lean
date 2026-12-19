@@ -134,32 +134,35 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
 private theorem act_voteStamped (t : Time)
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (st : (dynastyProto S epochOf E).State)
+    (d : (dynastyProto S epochOf E).Duty)
     (h : Goldilocks.Simulation.VoteQueueStamped t (st.1 hn).envelope) :
     Goldilocks.Simulation.VoteQueueStamped t
-      (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act st d).1.1
+      (((dynastyProto S epochOf E).act st d).1.1
           hn).envelope := by
   cases d with
   | act s k => exact h
   | propose s hs =>
-    dsimp only [protoOf, compiled, compile, withMempool, Shape.unweighted, AsChainShape.goldilocks,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
+      Shape.unweighted, AsChainShape.goldilocks,
       Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     exact propose_voteStamped t _ _ _ _ h
   | pollPropose u =>
-    dsimp only [protoOf, compiled, compile, withMempool, Shape.unweighted, AsChainShape.goldilocks,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
+      Shape.unweighted, AsChainShape.goldilocks,
       Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     simpa only [Goldilocks.Simulation.voteQueueStamped_iff, AsChainShape.nodeOps] using
       nodeTick_voteStamped t (st.1 hn) (S.sign (pubOf E)) (S.release (pubOf E)) h
   | poll u =>
-    dsimp only [protoOf, compiled, compile, Shape.unweighted, AsChainShape.goldilocks,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, Shape.unweighted,
+      AsChainShape.goldilocks,
       Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     exact pollBatch_voteStamped t _ _ (u : Time) h
@@ -169,7 +172,7 @@ omit [DecidableEq V] in
 the native envelope's fixed-clock vote-forward stamp invariant. -/
 theorem runDuties_voteStamped (t : Time) (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) ds
+        (dynastyProto S epochOf E)) ds
     (h : Goldilocks.Simulation.VoteQueueStamped t (nd.st.1 hn).envelope) :
     Goldilocks.Simulation.VoteQueueStamped t
       (((rho.runDuties v nd ds).1.st.1 hn).envelope) := by
@@ -183,23 +186,24 @@ theorem runDuties_voteStamped (t : Time) (v : V)
 
 omit [DecidableEq V] in
 private theorem poll_candidate_vote_queue (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
         (u : Nat)
     {t : Time} {m : AC.Vote (Fintype.card V)} {w : Wire (Fintype.card V) S.vote}
     (ho : Model.Obj.mk (.signed (rho.ownKey v) .poll)
       (.data (.voteForward t (encodeVote m))) [w] ∈ rho.signedCandidate v (.poll u)
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+        ((dynastyProto S epochOf E).act nd.st
             (.poll u)).2) :
     ∃ q ∈ (nd.st.1 hn).envelope.voteForwards, q.1 = t ∧ q.2.1 = m ∧ q.2.2 = w := by
   obtain ⟨body, cs, hm, _, _, he⟩ := rho.mem_signedCandidate.mp ho
   have hmsg := congrArg Model.Obj.msg he
   have hcar := congrArg Model.Obj.carried he
   have ha :
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+      ((dynastyProto S epochOf E).act nd.st
       (.poll u)).2 =
       ((AsChainShape.pollBatch (S.release (pubOf E)) (nd.st.1 hn) (u : Time)).2.map
         (fun p => (Model.Msg.data p.1, p.2))) := by
-    dsimp only [protoOf, compiled, compile, Shape.unweighted, AsChainShape.goldilocks,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, Shape.unweighted,
+      AsChainShape.goldilocks,
       Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     rfl
@@ -247,12 +251,12 @@ private theorem poll_candidate_vote_queue (v : V)
 omit [DecidableEq V] in
 private theorem duty_candidate_vote_stamp (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) d u
+        (dynastyProto S epochOf E)) d u
     (h : Goldilocks.Simulation.VoteQueueStamped u (nd.st.1 hn).envelope)
     {t : Time} {m : AC.Vote (Fintype.card V)} {w : Wire (Fintype.card V) S.vote}
     (ho : Model.Obj.mk (.signed (rho.ownKey v) .poll)
       (.data (.voteForward t (encodeVote m))) [w] ∈ rho.signedCandidate v d
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+        ((dynastyProto S epochOf E).act nd.st
             d).2) : t
             = u := by
   cases d with
@@ -266,8 +270,7 @@ private theorem duty_candidate_vote_stamp (v : V)
     obtain ⟨b, cs, _, _, _, he⟩ := rho.mem_signedCandidate.mp ho
     injection he with ha hm _
     subst b
-    have hr : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E).candidateRole
+    have hr : (dynastyProto S epochOf E).candidateRole
         (.propose s hs) (.data (.voteForward t (encodeVote m))) = .proposer s := by
       change (S.vote.candidateRole (Fintype.card V) (.propose s hs)
         (.data (.voteForward t (encodeVote m)))).getD (.proposer s) = _
@@ -278,11 +281,12 @@ private theorem duty_candidate_vote_stamp (v : V)
     have hc : (ShapeRole.poll : ShapeRole S.vote.Kind) = .proposer s := ha'.2.trans hr
     cases hc
   | pollPropose n =>
-    have he : ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act
+    have he : ((dynastyProto S epochOf E).act
         nd.st
         (.pollPropose n)).2 = [] := by
       dsimp only
-          [protoOf, compiled, compile, withMempool, Shape.unweighted, AsChainShape.goldilocks,
+          [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool, Shape.unweighted,
+        AsChainShape.goldilocks,
         Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
       rw [dite_eq_left hn]
       rfl
@@ -293,7 +297,7 @@ private theorem duty_candidate_vote_stamp (v : V)
 omit [DecidableEq V] in
 private theorem runDuties_released_vote_stamp (v : V) ds
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) u
+        (dynastyProto S epochOf E)) u
     (h : Goldilocks.Simulation.VoteQueueStamped u (nd.st.1 hn).envelope)
     {t : Time} {m : AC.Vote (Fintype.card V)} {w : Wire (Fintype.card V) S.vote}
     (ho : Model.Obj.mk (.signed (rho.ownKey v) .poll)
@@ -314,7 +318,7 @@ private theorem runDuties_released_vote_stamp (v : V) ds
 
 omit [DecidableEq V] in
 private theorem gossip_not_vote_wrapper
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (v : V) u t (m : AC.Vote (Fintype.card V)) (w : Wire (Fintype.card V) S.vote)
     (ho : Model.Obj.mk (.signed (rho.ownKey v) .poll)
       (.data (.voteForward t (encodeVote m))) [w] ∈
@@ -520,28 +524,31 @@ private theorem pollBatch_pool (st : AsChainShape.State sp R binding) release u 
 
 omit [DecidableEq V] in
 private theorem act_vote_pool
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State) d
+    (st : (dynastyProto S epochOf E).State) d
     (h : ∀ q ∈ (st.1 hn).envelope.voteForwards,
       q.2.1 ∈ (st.1 hn).node.ac.pool q.2.1.slot) :
     let post :=
-        (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act st
+        (((dynastyProto S epochOf E).act st
             d).1.1 hn)
     (∀ s, (st.1 hn).node.ac.pool s ⊆ post.node.ac.pool s) ∧
       ∀ q ∈ post.envelope.voteForwards, q.2.1 ∈ post.node.ac.pool q.2.1.slot := by
   cases d with
   | act s k => exact ⟨fun _ => List.Subset.refl _, h⟩
   | propose s hs =>
-    dsimp only [protoOf, compiled, compile, withMempool, Shape.unweighted, AsChainShape.goldilocks,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
+      Shape.unweighted, AsChainShape.goldilocks,
       Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     exact propose_vote_pool _ _ _ _ h
   | pollPropose u =>
-    dsimp only [protoOf, compiled, compile, withMempool, Shape.unweighted, AsChainShape.goldilocks,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
+      Shape.unweighted, AsChainShape.goldilocks,
       Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     exact nodeTick_vote_pool (st.1 hn) (S.sign (pubOf E)) (S.release (pubOf E)) h
   | poll u =>
-    dsimp only [protoOf, compiled, compile, Shape.unweighted, AsChainShape.goldilocks,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, Shape.unweighted,
+      AsChainShape.goldilocks,
       Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     refine ⟨?_, ?_⟩
@@ -556,7 +563,7 @@ private theorem act_vote_pool
 
 omit [DecidableEq V] in
 private theorem runDuties_vote_pool (v : V) ds
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (h : ∀ q ∈ (nd.st.1 hn).envelope.voteForwards,
       q.2.1 ∈ (nd.st.1 hn).node.ac.pool q.2.1.slot) :
     let post := ((rho.runDuties v nd ds).1.st.1 hn)
@@ -577,7 +584,7 @@ private theorem runDuties_vote_pool (v : V) ds
 omit [DecidableEq V] in
 private theorem dutyStep_vote_pool (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) d
+        (dynastyProto S epochOf E)) d
     (h : ∀ q ∈ (nd.st.1 hn).envelope.voteForwards,
       q.2.1 ∈ (nd.st.1 hn).node.ac.pool q.2.1.slot) :
     let post := ((rho.dutyStep v nd d).1.st.1 hn)
@@ -589,13 +596,13 @@ private theorem dutyStep_vote_pool (v : V)
 omit [DecidableEq V] in
 private theorem duty_candidate_vote_pool (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) d
+        (dynastyProto S epochOf E)) d
     (h : ∀ q ∈ (nd.st.1 hn).envelope.voteForwards,
       q.2.1 ∈ (nd.st.1 hn).node.ac.pool q.2.1.slot)
     {t : Time} {m : AC.Vote (Fintype.card V)} {w : Wire (Fintype.card V) S.vote}
     (ho : Model.Obj.mk (.signed (rho.ownKey v) .poll)
       (.data (.voteForward t (encodeVote m))) [w] ∈ rho.signedCandidate v d
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+        ((dynastyProto S epochOf E).act nd.st
             d).2) :
     m ∈ (nd.st.1 hn).node.ac.pool m.slot := by
   cases d with
@@ -609,8 +616,7 @@ private theorem duty_candidate_vote_pool (v : V)
     obtain ⟨b, cs, _, _, _, he⟩ := rho.mem_signedCandidate.mp ho
     injection he with ha hm _
     subst b
-    have hr : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E).candidateRole
+    have hr : (dynastyProto S epochOf E).candidateRole
         (.propose s hs) (.data (.voteForward t (encodeVote m))) = .proposer s := by
       change (S.vote.candidateRole (Fintype.card V) (.propose s hs)
         (.data (.voteForward t (encodeVote m)))).getD (.proposer s) = _
@@ -621,11 +627,12 @@ private theorem duty_candidate_vote_pool (v : V)
     have hc : (ShapeRole.poll : ShapeRole S.vote.Kind) = .proposer s := ha'.2.trans hr
     cases hc
   | pollPropose n =>
-    have he : ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act
+    have he : ((dynastyProto S epochOf E).act
         nd.st
         (.pollPropose n)).2 = [] := by
       dsimp only
-          [protoOf, compiled, compile, withMempool, Shape.unweighted, AsChainShape.goldilocks,
+          [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool, Shape.unweighted,
+        AsChainShape.goldilocks,
         Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
       rw [dite_eq_left hn]
       rfl
@@ -635,7 +642,7 @@ private theorem duty_candidate_vote_pool (v : V)
 
 omit [DecidableEq V] in
 private theorem runDuties_released_vote_pool (v : V) ds
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (h : ∀ q ∈ (nd.st.1 hn).envelope.voteForwards,
       q.2.1 ∈ (nd.st.1 hn).node.ac.pool q.2.1.slot)
     {t : Time} {m : AC.Vote (Fintype.card V)} {w : Wire (Fintype.card V) S.vote}
@@ -660,7 +667,7 @@ private theorem runDuties_released_vote_pool (v : V) ds
 omit [DecidableEq V] in
 private theorem gossip_pool (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) t
+        (dynastyProto S epochOf E)) t
     (m : AC.Vote (Fintype.card V)) (hm : m ∈ (nd.st.1 hn).node.ac.pool m.slot) :
     m ∈ ((Model.releaseAll _ rho.hash (rho.ownKey v) nd
       (Model.gossipCandidates _ nd.st t)).1.st.1 hn).node.ac.pool m.slot := by

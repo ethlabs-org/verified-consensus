@@ -100,12 +100,12 @@ private theorem nm_recordOwn (st : AsChainShape.State sp R binding)
   · exact nm_nil
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 omit [DecidableEq V] in
 private theorem nm_act
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (st : (dynastyProto S epochOf E).State)
+    (d : (dynastyProto S epochOf E).Duty) :
     NoMessage (actCuts S epochOf hn st d) := by
   cases d with
   | propose s hs => rw [actCuts_propose]; exact nm_proposal _
@@ -114,7 +114,7 @@ private theorem nm_act
   | poll t => rw [actCuts_poll]; exact nm_poll _ _
 omit [DecidableEq V] in
 private theorem nm_release (k : Model.Key (pubOf E))
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
         cs :
     NoMessage (releaseCuts S epochOf rho hn k nd cs) := by
   induction cs generalizing nd with
@@ -127,7 +127,7 @@ private theorem nm_release (k : Model.Key (pubOf E))
 omit [DecidableEq V] in
 private theorem nm_duty (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) d :
+        (dynastyProto S epochOf E)) d :
     NoMessage (dutyCuts S epochOf rho hn v nd d) := by
   classical
   rw [dutyCuts_eq]
@@ -136,7 +136,7 @@ private theorem nm_duty (v : V)
   · exact nm_nil
 omit [DecidableEq V] in
 private theorem nm_duties (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
         ds :
     NoMessage (dutiesCuts S epochOf rho hn v nd ds) := by
   induction ds generalizing nd with
@@ -144,7 +144,7 @@ private theorem nm_duties (v : V)
   | cons d ds ih => rw [dutiesCuts_cons]; exact nm_append (nm_duty S epochOf rho hn _ _ _) (ih _)
 omit [DecidableEq V] in
 theorem engineTickCuts_no_message (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (l : ACLabel (goldilocksNode (S.params (pubOf E) hn)))
     (hc : .ac l ∈ engineTickCuts S epochOf rho hn v t nd) (m) : l.call ≠ .message m := by
   have h : NoMessage (engineTickCuts S epochOf rho hn v t nd) := by
