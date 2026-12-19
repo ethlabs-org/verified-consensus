@@ -18,7 +18,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.FinalProposalPasse
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.FinalHighOriginVotes
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.FinalProposalStart
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.FinalOldLocks
-import ConsensusLean.Lemmas.Problem.Valset.Basic
+import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Valset.Basic
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section

@@ -58,16 +58,22 @@ Surfaces (the inventory's 7th column; one snapshot file scripts/instance-spec-sn
   layer's `surface` is one name of `[checks].protected_surfaces`. Every `protected` layer has one, a trusted
   layer none, every module of the protected surface lies in a layer with one, and every listed surface has a
   module of the protected surface.
+Independence: each `[[independence]]` entry selects root modules (`surfaces`: the protected-surface modules of
+  those surfaces; `trusted = true`: the trusted layers' modules; `modules`: module prefixes) and fails
+  (FAIL[independence], with a shortest import path) if their whole import closure, walked over every direct
+  import whatever the layer matrix and the exceptions allow, holds a module under an `exclude` prefix. A
+  surface outside protected_surfaces, a `modules` or `exclude` entry that meets no module, and an entry that
+  selects no module fail as config.
 Failure tags: FAIL[config] FAIL[layer] FAIL[milestone] FAIL[import] FAIL[entry] FAIL[umbrella]
   FAIL[import-all] FAIL[root] FAIL[root-import] FAIL[aggregate] FAIL[init] FAIL[base] FAIL[fixture]
-  FAIL[expose] FAIL[separate].
+  FAIL[expose] FAIL[separate] FAIL[independence].
 """
 import argparse, json, re, shutil, subprocess, sys, tempfile, tomllib
 from pathlib import Path
 
 REQUIRED_KEYS = {"base", "fixture_libs", "tool_exes", "init_module", "init_exempt", "milestone_parents",
                  "forbidden_imports", "lib", "layer", "checks"}
-TOP_KEYS = REQUIRED_KEYS | {"exception", "tool_libs"}
+TOP_KEYS = REQUIRED_KEYS | {"exception", "tool_libs", "independence"}
 # [checks]: read by scripts/check.sh (and trusted_paths by CI's review-boundary job); a new key is added here.
 CHECKS_KEYS = {"proofs_component_prefixes", "noconst_exempt", "theorems_mode", "review_axioms_module", "review_root",
                "challenge_module", "solution_module", "statements_module", "milestone_statements_modules",
@@ -78,6 +84,7 @@ LIB_KEYS = {"name", "default", "test_driver", "root_lists_all", "separate"}
 LAYER_KEYS = {"name", "prefixes", "allow", "trusted", "protected", "surface", "sorry", "expose", "may_import_roots",
               "may_import_all", "about"}
 EXCEPTION_KEYS = {"from", "to", "reason"}
+INDEPENDENCE_KEYS = {"name", "surfaces", "trusted", "modules", "exclude"}
 
 def under(m, prefix):  # module-name prefix, component-wise: A covers A and A.x, not AB
     return m == prefix or m.startswith(prefix + ".")
@@ -252,6 +259,25 @@ def validate(cfg):  # the shape of boundaries.toml (FAIL[config] findings)
                         bad(f"exception {n}: {k} must be a nonempty list of module prefixes")
                 if not isinstance(e.get("reason"), str) or not e.get("reason", "").strip():
                     bad(f"exception {n}: no reason")
+    entries = cfg.get("independence", [])
+    if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
+        bad("independence must be an array of tables [[independence]]")
+        entries = []
+    for n, e in enumerate(entries, 1):
+        what = f"[[independence]] {e.get('name', n)}"
+        for k in sorted(set(e) - INDEPENDENCE_KEYS):
+            bad(f"{what}: unknown key {k}")
+        if not isinstance(e.get("name"), str) or not e.get("name"):
+            bad(f"{what}: no name")
+        if "trusted" in e and not isinstance(e["trusted"], bool):
+            bad(f"{what}: trusted must be true or false")
+        for k in ("surfaces", "modules"):
+            if k in e and not strings(e[k], nonempty=True):
+                bad(f"{what}: {k} must be a nonempty list of names")
+        if not (e.get("surfaces") or e.get("modules") or e.get("trusted") is True):
+            bad(f"{what}: selects no root (surfaces, modules or trusted = true)")
+        if not strings(e.get("exclude"), nonempty=True):
+            bad(f"{what}: exclude must be a nonempty list of module prefixes")
     return fails
 
 def deps_json(files):  # lean --deps-json over files: one result per file, in order
@@ -629,6 +655,27 @@ def check(tree, cfg_path, lakefile, parse=deps_json, inventory_out=None, graph_o
                         fails.append(f"FAIL[config] exception {k}: pair {f} -> {t} covers no import: "
                                      "split the entry")
     fails.extend(block_instance_paths(direct))  # no exceptions or forwarding back into Instances
+    for e in cfg.get("independence", []):  # the whole import closure, whatever the matrix and exceptions allow
+        name = e["name"]
+        for x in e.get("surfaces", []):
+            if x not in surfaces:
+                fails.append(f"FAIL[config] [[independence]] {name}: surface {x!r} is not in protected_surfaces")
+        for x in e.get("modules", []) + e["exclude"]:
+            if not any(under(m, x) for m in owner):
+                fails.append(f"FAIL[config] [[independence]] {name}: {x} meets no module")
+        starts = sorted(m for m in owner if m not in roots and (
+            surface_of.get(m) in e.get("surfaces", []) or (e.get("trusted") is True and layer.get(m) in trusted)
+            or any(under(m, x) for x in e.get("modules", []))))
+        if not starts:
+            fails.append(f"FAIL[config] [[independence]] {name} selects no module"); continue
+        path, todo = {s: [s] for s in starts}, list(starts)
+        for m in todo:  # breadth-first (todo grows): each excluded module once, with a shortest path from a root
+            if (x := next((x for x in e["exclude"] if under(m, x)), None)):
+                fails.append(f"FAIL[independence] {name}: {' -> '.join(path[m])} reaches the excluded {x}")
+                continue
+            for i in direct[m]:
+                if i in owner and i not in path:
+                    path[i] = path[m] + [i]; todo.append(i)
     public, grew = {init}, True  # the init chain: modules reaching init_module through public imports
     while grew:
         grew = False

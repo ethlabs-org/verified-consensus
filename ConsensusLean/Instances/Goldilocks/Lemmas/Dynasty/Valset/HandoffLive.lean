@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Valset.HandoffLag
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.MarkerClocks
-public import ConsensusLean.Lemmas.Problem.Valset.HandoffWindow
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Valset.HandoffWindow
 import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.FinalEntry
 import ConsensusLean.Lemmas.Tactic.Linarith
 

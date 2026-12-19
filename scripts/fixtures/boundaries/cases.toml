@@ -1843,3 +1843,298 @@ may_import_all = true
 sorry = false
 
 [[exception]]''']]
+
+# Static independence ([[independence]]): the closure of the selected roots (the protected surface g, the trusted
+# layers, the solution) holds no module under an excluded prefix (Fx.Dyn), whatever the matrix and the exceptions
+# allow. Control: the dynamic layer reads the static surface, never the other way.
+[Independence]
+surfaces = {"Fx.Inst.A" = "g", "Fx.Dyn.D" = "d"}
+files."Fx/Inst/A.lean" = "module\npublic import Fx.Spec.A\npublic def g : Nat := 0\n"
+files."Fx/Dyn/D.lean" = "module\npublic import Fx.Inst.A\npublic def d : Nat := g\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Init\npublic import Fx.Dyn.D\npublic import Fx.Inst.A"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Inst"
+prefixes = ["Fx.Inst"]
+allow = ["Init", "ToMathlib", "Spec"]
+protected = true
+surface = "g"
+expose = true
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Inst"]
+protected = true
+surface = "d"
+expose = true
+[[layer]]
+name = "Main"'''], ['trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]', '''protected_surfaces = ["g", "d"]
+trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements", "Fx/Inst", "Fx/Dyn"]
+
+[[independence]]
+name = "static"
+surfaces = ["g"]
+trusted = true
+modules = ["FxSol"]
+exclude = ["Fx.Dyn"]'''], ['"Main", "Sol"]', '"Main", "Sol", "Inst", "Dyn"]']]
+
+# A static surface module that imports a dynamic one, though the matrix allows it.
+[IndependenceSurfaceReaches]
+expect = "FAIL[independence] static: Fx.Inst.A -> Fx.Dyn.D reaches the excluded Fx.Dyn"
+files."Fx/Inst/A.lean" = "module\npublic import Fx.Spec.A\npublic def g : Nat := 0\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Init\npublic import Fx.Dyn.D\npublic import Fx.Inst.A"]]
+files."Fx/Dyn/D.lean" = "module\npublic import Fx.Spec.A\npublic def d : Nat := 0\n"
+edit."Fx/Inst/A.lean" = [['public import Fx.Spec.A', "public import Fx.Spec.A\npublic import Fx.Dyn.D"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Inst"
+prefixes = ["Fx.Inst"]
+allow = ["Init", "ToMathlib", "Spec", "Dyn"]
+protected = true
+surface = "g"
+expose = true
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec"]
+protected = true
+surface = "d"
+expose = true
+[[layer]]
+name = "Main"'''], ['trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]', '''protected_surfaces = ["g", "d"]
+trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements", "Fx/Inst", "Fx/Dyn"]
+
+[[independence]]
+name = "static"
+surfaces = ["g"]
+trusted = true
+modules = ["FxSol"]
+exclude = ["Fx.Dyn"]'''], ['"Main", "Sol"]', '"Main", "Sol", "Inst", "Dyn"]']]
+
+# The solution reaches a dynamic module through Main (allowed by the matrix): the finding prints the path.
+[IndependenceSolutionReaches]
+expect = "FAIL[independence] static: FxSol -> Fx.Main -> Fx.Dyn.D reaches the excluded Fx.Dyn"
+files."Fx/Inst/A.lean" = "module\npublic import Fx.Spec.A\npublic def g : Nat := 0\n"
+files."Fx/Dyn/D.lean" = "module\npublic import Fx.Inst.A\npublic def d : Nat := g\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Init\npublic import Fx.Dyn.D\npublic import Fx.Inst.A"]]
+edit."Fx/Main.lean" = [['public import Fx.Proofs.Q.Main', "public import Fx.Proofs.Q.Main\npublic import Fx.Dyn.D"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Inst"
+prefixes = ["Fx.Inst"]
+allow = ["Init", "ToMathlib", "Spec"]
+protected = true
+surface = "g"
+expose = true
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Inst"]
+protected = true
+surface = "d"
+expose = true
+[[layer]]
+name = "Main"'''], ['trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]', '''protected_surfaces = ["g", "d"]
+trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements", "Fx/Inst", "Fx/Dyn"]
+
+[[independence]]
+name = "static"
+surfaces = ["g"]
+trusted = true
+modules = ["FxSol"]
+exclude = ["Fx.Dyn"]'''], ['"Main", "Sol"]', '"Main", "Sol", "Inst", "Dyn"]'], ['"Proofs.P", "Proofs.Q"]', '"Proofs.P", "Proofs.Q", "Inst", "Dyn"]'], ['"Proofs.Q", "Main"]', '"Proofs.Q", "Main", "Inst", "Dyn"]']]
+
+# The same path approved by exceptions (no FAIL[import]): the independence check still fails.
+[IndependenceIgnoresExceptions]
+expect = "FAIL[independence] static: FxSol -> Fx.Main -> Fx.Dyn.D reaches the excluded Fx.Dyn"
+files."Fx/Inst/A.lean" = "module\npublic import Fx.Spec.A\npublic def g : Nat := 0\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Init\npublic import Fx.Dyn.D\npublic import Fx.Inst.A"]]
+files."Fx/Dyn/D.lean" = "module\npublic import Fx.Spec.A\npublic def d : Nat := 0\n"
+edit."Fx/Main.lean" = [['public import Fx.Proofs.Q.Main', "public import Fx.Proofs.Q.Main\npublic import Fx.Dyn.D"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Inst"
+prefixes = ["Fx.Inst"]
+allow = ["Init", "ToMathlib", "Spec"]
+protected = true
+surface = "g"
+expose = true
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Inst"]
+protected = true
+surface = "d"
+expose = true
+[[layer]]
+name = "Main"'''], ['trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]', '''protected_surfaces = ["g", "d"]
+trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements", "Fx/Inst", "Fx/Dyn"]
+
+[[independence]]
+name = "static"
+surfaces = ["g"]
+trusted = true
+modules = ["FxSol"]
+exclude = ["Fx.Dyn"]'''], ['"Main", "Sol"]', '"Main", "Sol", "Inst", "Dyn"]'], ['[[exception]]', '''[[exception]]
+from = ["Fx.Main", "FxSol"]
+to = ["Fx.Dyn.D"]
+reason = "fixture: an exception the independence check ignores"
+[[exception]]''']]
+
+# `trusted = true` selects the trusted layers' modules.
+[IndependenceTrusted]
+expect = "FAIL[independence] trusted: Fx.Spec.B reaches the excluded Fx.Spec.B"
+files."Fx/Inst/A.lean" = "module\npublic import Fx.Spec.A\npublic def g : Nat := 0\n"
+files."Fx/Dyn/D.lean" = "module\npublic import Fx.Inst.A\npublic def d : Nat := g\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Init\npublic import Fx.Dyn.D\npublic import Fx.Inst.A"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Inst"
+prefixes = ["Fx.Inst"]
+allow = ["Init", "ToMathlib", "Spec"]
+protected = true
+surface = "g"
+expose = true
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Inst"]
+protected = true
+surface = "d"
+expose = true
+[[layer]]
+name = "Main"'''], ['trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]', '''protected_surfaces = ["g", "d"]
+trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements", "Fx/Inst", "Fx/Dyn"]
+
+[[independence]]
+name = "static"
+surfaces = ["g"]
+trusted = true
+modules = ["FxSol"]
+exclude = ["Fx.Dyn"]
+
+[[independence]]
+name = "trusted"
+trusted = true
+exclude = ["Fx.Spec.B"]'''], ['"Main", "Sol"]', '"Main", "Sol", "Inst", "Dyn"]']]
+
+# A surface outside protected_surfaces (a typo would select nothing).
+[IndependenceUnknownSurface]
+expect = "FAIL[config] [[independence]] static: surface 'z' is not in protected_surfaces"
+files."Fx/Inst/A.lean" = "module\npublic import Fx.Spec.A\npublic def g : Nat := 0\n"
+files."Fx/Dyn/D.lean" = "module\npublic import Fx.Inst.A\npublic def d : Nat := g\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Init\npublic import Fx.Dyn.D\npublic import Fx.Inst.A"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Inst"
+prefixes = ["Fx.Inst"]
+allow = ["Init", "ToMathlib", "Spec"]
+protected = true
+surface = "g"
+expose = true
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Inst"]
+protected = true
+surface = "d"
+expose = true
+[[layer]]
+name = "Main"'''], ['trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]', '''protected_surfaces = ["g", "d"]
+trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements", "Fx/Inst", "Fx/Dyn"]
+
+[[independence]]
+name = "static"
+surfaces = ["z"]
+modules = ["FxSol"]
+exclude = ["Fx.Dyn"]'''], ['"Main", "Sol"]', '"Main", "Sol", "Inst", "Dyn"]']]
+
+# An excluded prefix that meets no module (a typo would exclude nothing).
+[IndependenceExcludeMeetsNothing]
+expect = "FAIL[config] [[independence]] static: Fx.Dynn meets no module"
+files."Fx/Inst/A.lean" = "module\npublic import Fx.Spec.A\npublic def g : Nat := 0\n"
+files."Fx/Dyn/D.lean" = "module\npublic import Fx.Inst.A\npublic def d : Nat := g\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Init\npublic import Fx.Dyn.D\npublic import Fx.Inst.A"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Inst"
+prefixes = ["Fx.Inst"]
+allow = ["Init", "ToMathlib", "Spec"]
+protected = true
+surface = "g"
+expose = true
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Inst"]
+protected = true
+surface = "d"
+expose = true
+[[layer]]
+name = "Main"'''], ['trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]', '''protected_surfaces = ["g", "d"]
+trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements", "Fx/Inst", "Fx/Dyn"]
+
+[[independence]]
+name = "static"
+surfaces = ["g"]
+exclude = ["Fx.Dynn"]'''], ['"Main", "Sol"]', '"Main", "Sol", "Inst", "Dyn"]']]
+
+# An entry without roots checks nothing.
+[IndependenceNoRoot]
+expect = "FAIL[config] [[independence]] static: selects no root"
+files."Fx/Inst/A.lean" = "module\npublic import Fx.Spec.A\npublic def g : Nat := 0\n"
+files."Fx/Dyn/D.lean" = "module\npublic import Fx.Inst.A\npublic def d : Nat := g\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Init\npublic import Fx.Dyn.D\npublic import Fx.Inst.A"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Inst"
+prefixes = ["Fx.Inst"]
+allow = ["Init", "ToMathlib", "Spec"]
+protected = true
+surface = "g"
+expose = true
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Inst"]
+protected = true
+surface = "d"
+expose = true
+[[layer]]
+name = "Main"'''], ['trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]', '''protected_surfaces = ["g", "d"]
+trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements", "Fx/Inst", "Fx/Dyn"]
+
+[[independence]]
+name = "static"
+exclude = ["Fx.Dyn"]'''], ['"Main", "Sol"]', '"Main", "Sol", "Inst", "Dyn"]']]
+
+# An unknown key (a misspelt selector would check less).
+[IndependenceUnknownKey]
+expect = "FAIL[config] [[independence]] static: unknown key surface"
+files."Fx/Inst/A.lean" = "module\npublic import Fx.Spec.A\npublic def g : Nat := 0\n"
+files."Fx/Dyn/D.lean" = "module\npublic import Fx.Inst.A\npublic def d : Nat := g\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Init\npublic import Fx.Dyn.D\npublic import Fx.Inst.A"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Inst"
+prefixes = ["Fx.Inst"]
+allow = ["Init", "ToMathlib", "Spec"]
+protected = true
+surface = "g"
+expose = true
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Inst"]
+protected = true
+surface = "d"
+expose = true
+[[layer]]
+name = "Main"'''], ['trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]', '''protected_surfaces = ["g", "d"]
+trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements", "Fx/Inst", "Fx/Dyn"]
+
+[[independence]]
+name = "static"
+surface = ["g"]
+modules = ["FxSol"]
+exclude = ["Fx.Dyn"]'''], ['"Main", "Sol"]', '"Main", "Sol", "Inst", "Dyn"]']]

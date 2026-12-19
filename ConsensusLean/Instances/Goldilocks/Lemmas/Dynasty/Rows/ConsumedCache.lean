@@ -2,7 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.Quorum
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.ReceiptOrigins
 import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Signers
-import ConsensusLean.Lemmas.Problem.Valset.Basic
+import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Valset.Basic
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.FG.CacheQuorum
 
 public section

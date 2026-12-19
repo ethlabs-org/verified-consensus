@@ -6,7 +6,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.Coher
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CacheQuorum
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable.Results
 import ConsensusLean.Lemmas.Model.Laws
-import ConsensusLean.Lemmas.Problem.Valset.Basic
+import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Valset.Basic
 import ConsensusLean.Lemmas.Tactic.Linarith
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.FG.Execution
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.FG.QuorumStep
