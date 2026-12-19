@@ -39,7 +39,7 @@ theorem held_payload_wellFormed {st : Store sp.toParams (AC.Payload sp.n) R}
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- A held native child has valid AC data from its own actual earlier accepted

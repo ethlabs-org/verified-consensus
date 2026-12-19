@@ -113,14 +113,14 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
 /-- A selected poll cannot lose a pending own row during candidate recording. -/
 theorem dutyStep_pending_or_released (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) d
+        (dynastyProto S epochOf E)) d
     (hsel : rho.ownKey v ∈ rho.sel .poll) {a : FG.Att (Fintype.card V)}
     (ha : .att (encodeAtt a) ∈ (nd.st.1 hn).envelope.outbox)
     (hkey : a.val = rho.ownKey v) :
@@ -160,7 +160,8 @@ theorem dutyStep_pending_or_released (v : V)
       · intro st o hd _ hp
         exact recordOwn_mem_outbox (st.1 hn) o hd hp
       · dsimp only
-          [protoOf, compiled, compile, withMempool, Shape.unweighted, AsChainShape.goldilocks,
+          [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool, Shape.unweighted,
+          AsChainShape.goldilocks,
           Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
         rw [dite_eq_left hn]
         dsimp only [AsChainShape.nodeOps]
@@ -175,7 +176,7 @@ theorem runDuties_pending_or_released (v : V)
     (hsel : rho.ownKey v ∈ rho.sel .poll) {a : FG.Att (Fintype.card V)}
     (hkey : a.val = rho.ownKey v) :
     ∀ ds (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)),
+        (dynastyProto S epochOf E)),
       .att (encodeAtt a) ∈ (nd.st.1 hn).envelope.outbox →
       .att (encodeAtt a) ∈ ((rho.runDuties v nd ds).1.st.1 hn).envelope.outbox ∨
         attObj (binding := S.vote) a ∈ (rho.runDuties v nd ds).2 := by
@@ -195,7 +196,7 @@ omit [DecidableEq V] in
 /-- Enabled signing at a duty leaves the new row pending or actually released. -/
 theorem dutyStep_signed_pending_or_released (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) n
+        (dynastyProto S epochOf E)) n
     (hsel : rho.ownKey v ∈ rho.sel .poll)
     {B : Blk (S.params (pubOf E) hn)} {a : FG.Att (Fintype.card V)}
     (hkey : a.val = rho.ownKey v)
@@ -215,7 +216,7 @@ omit [DecidableEq V] in
 /-- Enabled signing survives the remaining duty fold as pending or released. -/
 theorem runDuties_signed_pending_or_released (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) pre
+        (dynastyProto S epochOf E)) pre
         post n
     (hsel : rho.ownKey v ∈ rho.sel .poll)
     {B : Blk (S.params (pubOf E) hn)} {a : FG.Att (Fintype.card V)}
@@ -255,9 +256,8 @@ theorem projectedTrace_sign_released (hv : rho.ExecutionValid)
       ((projectedTrace S epochOf rho hn).time k) := by
   obtain ⟨i, t, pre, post, n, B, he, ht, hds, hsel, hpoll⟩ :=
     projectedTrace_sign_poll_origin S epochOf rho hn hv hc
-  let clk : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-      E) :=
-    ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+  let clk : Model.Node (dynastyProto S epochOf E) :=
+    ⟨(dynastyProto S epochOf E).clock
       (rho.stateBefore i (rho.key y)).st t (Model.mempool rho.inbox (rho.key y) t),
       (rho.stateBefore i (rho.key y)).seen⟩
   have hi := runDuties_identity S epochOf rho hn (rho.key y) clk pre

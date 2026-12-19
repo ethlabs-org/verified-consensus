@@ -14,7 +14,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- Valid receipt scheduling writes the delivery time before processing it. -/
@@ -120,7 +120,7 @@ source. They can be the reader's own release, so a delivery-only conclusion
 would incorrectly discard the self-publication branch. -/
 theorem held_source_before_reader (hv : rho.ExecutionValid) {v : V} {r : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[r]? = some e) {o : Wire (Fintype.card V) S.vote} {d : Time}
     (hh : rho.log.Held rho.point v o d) (hd : d < e.time) :
     ∃ i < r, ∃ u ≤ d,
@@ -226,7 +226,7 @@ service is the reader's own publication or an actual earlier receipt. -/
 theorem carrier_service_reader_accepts (hv : rho.ExecutionValid)
     (v : V) (a : Nat) {y : Fin (Fintype.card V)} {r j : Nat} {d t : Time}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[r]? = some e)
     {o : Wire (Fintype.card V) S.vote}
     (ho : CarrierBlocks (stateAt S epochOf rho hn v a).fg.tree o)
@@ -272,7 +272,7 @@ theorem carrier_ready_reader_accepts (hv : rho.ExecutionValid)
     {g : Time} (hnet : rho.log.PSync rho.point g)
     (v : V) (a : Nat) {y : Fin (Fintype.card V)} {r j : Nat} {t τ c : Time}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[r]? = some e)
     {o : Wire (Fintype.card V) S.vote}
     (ho : CarrierBlocks (stateAt S epochOf rho hn v a).fg.tree o)
@@ -306,7 +306,7 @@ theorem carrier_service_honest_reader_accepts (hv : rho.ExecutionValid)
     (hcol : ¬ rho.HashCollision)
     (v : V) (a : Nat) {y : Fin (Fintype.card V)} {r j : Nat} {d t T : Time}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[r]? = some e)
     {o : Wire (Fintype.card V) S.vote}
     (ho : CarrierBlocks (stateAt S epochOf rho hn v a).fg.tree o)

@@ -18,7 +18,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 theorem nativeTrace_event_origin {k i a : Nat} (hi : i < rho.events.length)
@@ -49,7 +49,7 @@ theorem nativeTrace_groupAt
     (labels : RunTrace.EventLabels (goldilocksNode (S.params (pubOf E) hn)))
     {i a : Nat}
         {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e)
     (ha : a < (timedCutsAt S epochOf rho hn e.node i).length)
     (hstart : nativeSegmentStart S epochOf rho hn i a = a)
@@ -94,10 +94,9 @@ theorem nativeTrace_groupAt
     constructor <;> omega
 
 theorem engineEventCuts_accept_next (v : V)
-    (w : V → Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E))
+    (w : V → Model.Node (dynastyProto S epochOf E))
     (e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object)
+        (dynastyProto S epochOf E).Object)
     (hkey : ((w v).st.1 hn).envelope.self = rho.ownKey v)
     {k : Nat} {B : (goldilocksNode (S.params (pubOf E) hn)).Blk}
     (hc : (engineEventCuts S epochOf rho hn v w e)[k]? = some (.fg (.block B true))) :
@@ -109,10 +108,9 @@ theorem engineEventCuts_accept_next (v : V)
   refine ⟨_, hnext, rfl⟩
 
 theorem engineEventCuts_block_prev (v : V)
-    (w : V → Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E))
+    (w : V → Model.Node (dynastyProto S epochOf E))
     (e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object)
+        (dynastyProto S epochOf E).Object)
     (hkey : ((w v).st.1 hn).envelope.self = rho.ownKey v)
     {k : Nat} {l : ACLabel (goldilocksNode (S.params (pubOf E) hn))}
     {B : (goldilocksNode (S.params (pubOf E) hn)).Blk}
@@ -126,7 +124,7 @@ theorem engineEventCuts_block_prev (v : V)
 
 theorem nativeSegmentLabels_accept_next {i a k : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e)
     (hstart : nativeSegmentStart S epochOf rho hn i a = a)
     {B : (goldilocksNode (S.params (pubOf E) hn)).Blk}
@@ -168,7 +166,7 @@ theorem nativeSegmentLabels_accept_next {i a k : Nat}
 
 theorem nativeSegmentLabels_block_prev {i a k : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e)
     (hstart : nativeSegmentStart S epochOf rho hn i a = a)
     {l : ACLabel (goldilocksNode (S.params (pubOf E) hn))}

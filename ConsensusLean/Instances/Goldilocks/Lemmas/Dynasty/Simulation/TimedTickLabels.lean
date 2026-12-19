@@ -18,7 +18,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- A tick query locates one whole native engine event, not a sub-handler. -/
@@ -113,7 +113,7 @@ theorem nativeTickLabels_calendar (hv : rho.ExecutionValid)
 
 theorem timedCutsAt_labels {i : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e) :
     (timedCutsAt S epochOf rho hn e.node i).map Prod.snd =
       engineEventCuts S epochOf rho hn e.node (rho.stateBefore i) e := by

@@ -133,7 +133,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- A carrier traversal's accepted child maps to the native indexed AC trace
@@ -188,7 +188,7 @@ theorem held_accepted_before (v : V) (j : Nat)
 the observation bound, closing the nonfresh branch of carrier receipt. -/
 theorem held_nativeACTrace_before (hv : rho.ExecutionValid) {v : V} {j : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[j]? = some e) {d : Time} (hd : e.time < d)
     (B : Blk (S.params (pubOf E) hn))
     (hg : B.root ≠ (S.params (pubOf E) hn).genesisRoot)

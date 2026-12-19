@@ -7,7 +7,7 @@ open Shape Goldilocks.AsChainShape
 open Consensus.Model (pubOf protoOf)
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
@@ -22,7 +22,7 @@ private theorem no_admission_append {cs ds : List (Cut (goldilocksNode
 omit [DecidableEq V] in
 theorem dutyCuts_private_tick_eq_nil_of_no_admission (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) t
+        (dynastyProto S epochOf E)) t
     (hp : ¬ (S.params (pubOf E) hn).toParams.IsPublic (nd.st.1 hn).envelope.now)
     (h : deliveryTag (dutyCuts S epochOf rho hn v nd (.pollPropose t)) = none) :
     dutyCuts S epochOf rho hn v nd (.pollPropose t) = [] := by
@@ -39,7 +39,7 @@ theorem dutyCuts_private_tick_eq_nil_of_no_admission (v : V)
 
 omit [DecidableEq V] in
 theorem privateDuties_eq_nil_of_no_admission (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (ds : List (ShapeDuty S.vote.Kind))
     (hds : ∀ d ∈ ds, (∃ t, d = .poll t) ∨ ∃ t, d = .pollPropose t)
     (hsel : rho.ownKey v ∈ rho.sel .poll)
@@ -80,7 +80,7 @@ theorem privateDuties_eq_nil_of_no_admission (v : V)
 
 omit [DecidableEq V] in
 theorem enginePrivateTick_eq_nil_of_no_admission (v : V) t
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (ht : 0 ≤ t) (hsel : rho.ownKey v ∈ rho.sel .poll)
     (hp : ¬ (S.params (pubOf E) hn).toParams.IsPublic t)
     (hd : (nd.st.1 hn).envelope.fgDue = false)
@@ -101,8 +101,7 @@ theorem enginePrivateTick_eq_nil_of_no_admission (v : V) t
       · apply (hp _).elim
         rw [hs, ← Goldilocks.Simulation.slotTime_eq S hn s]
         exact (S.params (pubOf E) hn).toParams.slotTime_public s
-    have hlist : (protoOf
-        (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t =
+    have hlist : (dynastyProto S epochOf E).duties t =
         [.poll t.toNat, .poll t.toNat, .pollPropose t.toNat,
           .poll t.toNat, .poll t.toNat] := by
       change (skeleton (pubOf E) S.vote).duties t = _
@@ -112,7 +111,7 @@ theorem enginePrivateTick_eq_nil_of_no_admission (v : V) t
       rw (config := { transparency := .default }) [hprop]
       rfl
     refine privateDuties_eq_nil_of_no_admission S epochOf rho hn v _
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t) ?_
+      ((dynastyProto S epochOf E).duties t) ?_
           hsel ?_
           ?_ hds
     · rw [hlist]

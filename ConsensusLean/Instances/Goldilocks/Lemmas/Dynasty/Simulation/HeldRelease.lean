@@ -14,18 +14,18 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
 /-- Own-publication recording cannot discard a delayed signature. -/
 theorem releaseAll_held (k : Fin (Fintype.card V))
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) cs :
+        (dynastyProto S epochOf E)) cs :
     (((Model.releaseAll _ rho.hash k nd cs).1.st.1 hn).envelope.held) =
       (nd.st.1 hn).envelope.held := by
   apply Model.releaseAll_invariant
-    (fun st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State =>
+    (fun st : (dynastyProto S epochOf E).State =>
       (st.1 hn).envelope.held = (nd.st.1 hn).envelope.held) rho.hash k
   · intro st o hs _ h
     exact (recordOwn_held (st.1 hn) o hs).trans h
@@ -36,7 +36,7 @@ omit [DecidableEq V] in
 publishes its canonical object through the engine release fold. -/
 theorem dutyStep_poll_held_or_released (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) t
+        (dynastyProto S epochOf E)) t
     (hsel : rho.ownKey v ∈ rho.sel .poll) {a : FG.Att (Fintype.card V)}
     (ha : a ∈ (nd.st.1 hn).envelope.held) (hkey : a.val = rho.ownKey v) :
     a ∈ (((rho.dutyStep v nd (.poll t)).1.st.1 hn).envelope.held) ∨
@@ -46,11 +46,12 @@ theorem dutyStep_poll_held_or_released (v : V)
   · left
     rw (config := { transparency := .default }) [rho.dutyStep_eq]
     rw [ite_eq_left (show rho.ownKey v ∈ rho.sel
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).role
+      ((dynastyProto S epochOf E).role
           (.poll t)) from
           hsel)]
     rw [releaseAll_held S epochOf rho hn]
-    dsimp only [protoOf, compiled, compile, Shape.unweighted, AsChainShape.goldilocks,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, Shape.unweighted,
+      AsChainShape.goldilocks,
       Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     exact hheld
@@ -61,7 +62,7 @@ omit [DecidableEq V] in
 Proposing, ticking and recording publications preserve held rows verbatim. -/
 theorem dutyStep_held_or_released (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) d
+        (dynastyProto S epochOf E)) d
     (hsel : rho.ownKey v ∈ rho.sel .poll) {a : FG.Att (Fintype.card V)}
     (ha : a ∈ (nd.st.1 hn).envelope.held) (hkey : a.val = rho.ownKey v) :
     a ∈ (((rho.dutyStep v nd d).1.st.1 hn).envelope.held) ∨
@@ -87,7 +88,8 @@ theorem dutyStep_held_or_released (v : V)
     split
     · rw [releaseAll_held S epochOf rho hn]
       dsimp only
-          [protoOf, compiled, compile, withMempool, Shape.unweighted, AsChainShape.goldilocks,
+          [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool, Shape.unweighted,
+        AsChainShape.goldilocks,
         Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
       rw [dite_eq_left hn]
       dsimp only [AsChainShape.nodeOps]
@@ -102,7 +104,7 @@ theorem runDuties_held_or_released (v : V)
     (hsel : rho.ownKey v ∈ rho.sel .poll) {a : FG.Att (Fintype.card V)}
     (hkey : a.val = rho.ownKey v) :
     ∀ ds (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)),
+        (dynastyProto S epochOf E)),
       a ∈ (nd.st.1 hn).envelope.held →
       a ∈ (((rho.runDuties v nd ds).1.st.1 hn).envelope.held) ∨
         attObj (binding := S.vote) a ∈ (rho.runDuties v nd ds).2 := by
@@ -142,8 +144,8 @@ theorem event_held_or_released (hv : rho.ExecutionValid) (v : V) {i : Nat}
         simp only [Model.Run.step, Function.update_self]
         rw [rho.tick_of_awake _ v t (hv.tick_awake v t (List.mem_of_getElem? he))]
         rcases runDuties_held_or_released S epochOf rho hn v hsel hkey
-          ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t)
-          ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+          ((dynastyProto S epochOf E).duties t)
+          ⟨(dynastyProto S epochOf E).clock
             (rho.stateBefore i v).st t (Model.mempool rho.inbox v t),
             (rho.stateBefore i v).seen⟩ ha with hh | hr
         · left
@@ -166,9 +168,8 @@ theorem event_held_or_released (hv : rho.ExecutionValid) (v : V) {i : Nat}
           rw (config := { transparency := .default }) [process_held]
           exact ha
         rcases runDuties_held_or_released S epochOf rho hn v hsel hkey
-          ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-              E).deliverDuties t)
-          ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).process
+          ((dynastyProto S epochOf E).deliverDuties t)
+          ⟨(dynastyProto S epochOf E).process
             (rho.stateBefore i v).st o (Model.digests rho.hash o),
             (rho.stateBefore i v).seen ++ [o]⟩ hp with hh | hr
         · left

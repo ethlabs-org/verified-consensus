@@ -12,7 +12,7 @@ open Consensus.Goldilocks.Dynasty.Simulation
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- Selection locates the full native node state of the proposal call, including
@@ -29,9 +29,8 @@ theorem scheduled_proposal_native_call (hv : rho.ExecutionValid) {v : V} {i s : 
       l.frame = ((proposalPrefix S epochOf rho v i
         ((S.params (pubOf E) hn).ts s)).st.1 hn).fg.toStore.toFrame := by
   let t := (S.params (pubOf E) hn).ts s
-  let clk : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-      E) :=
-    ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+  let clk : Model.Node (dynastyProto S epochOf E) :=
+    ⟨(dynastyProto S epochOf E).clock
         (rho.stateBefore i v).st t
       (Model.mempool rho.inbox v t), (rho.stateBefore i v).seen⟩
   let pre := proposalPrefix S epochOf rho v i t
@@ -46,7 +45,7 @@ theorem scheduled_proposal_native_call (hv : rho.ExecutionValid) {v : V} {i s : 
     (Goldilocks.Simulation.slotAt?_zero_iff _ _ _).mpr
       ((S.params (pubOf E) hn).slotTime_eq s |>.symm |>.trans
         (Goldilocks.Simulation.slotTime_eq S hn s))
-  have hd : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t =
+  have hd : (dynastyProto S epochOf E).duties t =
       [.poll t.toNat, .poll t.toNat, .pollPropose t.toNat] ++
         .propose s hs :: [.poll t.toNat, .poll t.toNat] := by
     have hd := Goldilocks.Simulation.duties_eq (E := E) S t ht
@@ -66,7 +65,7 @@ theorem scheduled_proposal_native_call (hv : rho.ExecutionValid) {v : V} {i s : 
     rw [dutiesCuts_cons S epochOf rho hn v pre (.propose s hs)]
     rw [dutyCuts_eq S epochOf rho hn v pre (.propose s hs)]
     have hrole : rho.ownKey v ∈ rho.sel
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).role
+        ((dynastyProto S epochOf E).role
             (.propose s hs)) := hsel
     rw [ite_eq_left hrole]
     rw [actCuts_propose, proposalCuts_eq]

@@ -267,14 +267,14 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
 private theorem noSign_releaseCuts (k : Model.Key (pubOf E))
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (cs : List
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object) :
+        (dynastyProto S epochOf E).Object) :
     NoSign (releaseCuts S epochOf rho hn k nd cs) := by
   induction cs generalizing nd with
   | nil => rw [releaseCuts_nil]; intro C signed; simp
@@ -286,8 +286,8 @@ private theorem noSign_releaseCuts (k : Model.Key (pubOf E))
 
 omit [DecidableEq V] in
 theorem signLaws_actCuts
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (st : (dynastyProto S epochOf E).State)
+    (d : (dynastyProto S epochOf E).Duty) :
     Node.SignLaws AsChainShape.encodeAC (st.1 hn).envelope.self (st.1 hn).envelope.now
       (st.1 hn).node (actCuts S epochOf hn st d) := by
   classical
@@ -305,8 +305,8 @@ theorem signLaws_actCuts
 
 omit [DecidableEq V] in
 theorem signLaws_dutyCuts (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (d : (dynastyProto S epochOf E).Duty) :
     Node.SignLaws AsChainShape.encodeAC (nd.st.1 hn).envelope.self (nd.st.1 hn).envelope.now
       (nd.st.1 hn).node (dutyCuts S epochOf rho hn v nd d) := by
   classical
@@ -320,8 +320,8 @@ theorem signLaws_dutyCuts (v : V)
 
 omit [DecidableEq V] in
 theorem signLaws_dutiesCuts (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty) :
     Node.SignLaws AsChainShape.encodeAC (nd.st.1 hn).envelope.self (nd.st.1 hn).envelope.now
       (nd.st.1 hn).node (dutiesCuts S epochOf rho hn v nd ds) := by
   induction ds generalizing nd with
@@ -339,8 +339,8 @@ theorem signLaws_dutiesCuts (v : V)
 
 omit [DecidableEq V] in
 theorem signLaws_dutiesGossipCuts (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty) :
     Node.SignLaws AsChainShape.encodeAC (nd.st.1 hn).envelope.self (nd.st.1 hn).envelope.now
       (nd.st.1 hn).node (dutiesGossipCuts S epochOf rho hn v t nd ds) := by
   rw [dutiesGossipCuts_eq]
@@ -351,20 +351,20 @@ theorem signLaws_dutiesGossipCuts (v : V) (t : Time)
 omit [DecidableEq V] in
 theorem signLaws_engineTickCuts (v : V) (t : Time)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) :
+        (dynastyProto S epochOf E)) :
     Node.SignLaws AsChainShape.encodeAC (nd.st.1 hn).envelope.self t
       (nd.st.1 hn).node (engineTickCuts S epochOf rho hn v t nd) := by
   rw [engineTickCuts_eq]
   split
   · exact signLaws_dutiesGossipCuts S epochOf rho hn v t
-      ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock nd.st t
+      ⟨(dynastyProto S epochOf E).clock nd.st t
         (Model.mempool rho.inbox v t), nd.seen⟩ _
   · exact .nil _
 
 omit [DecidableEq V] in
 theorem signLaws_engineDeliveryCuts (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (o : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (o : (dynastyProto S epochOf E).Object) :
     Node.SignLaws AsChainShape.encodeAC (nd.st.1 hn).envelope.self (nd.st.1 hn).envelope.now
       (nd.st.1 hn).node (engineDeliveryCuts S epochOf rho hn v t nd o) := by
   rw [engineDeliveryCuts_eq]
@@ -376,19 +376,19 @@ theorem signLaws_engineDeliveryCuts (v : V) (t : Time)
     have ht := congrArg Prod.snd h
     dsimp only at hk ht
     have hr :
-        (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).process
+        (((dynastyProto S epochOf E).process
             nd.st o
         (Model.digests rho.hash o)).1 hn) =
         AsChainShape.process (nd.st.1 hn) o (Model.digests rho.hash o) := by rfl
     simpa only [hr, hk, ht] using signLaws_dutiesGossipCuts S epochOf rho hn v t
-      ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).process nd.st o
+      ⟨(dynastyProto S epochOf E).process nd.st o
         (Model.digests rho.hash o), nd.seen ++ [o]⟩ _
 
 theorem signLaws_engineEventCuts (v : V)
     (w : V → Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+        (dynastyProto S epochOf E))
     (e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object)
+        (dynastyProto S epochOf E).Object)
     (hkey : ((w v).st.1 hn).envelope.self = rho.ownKey v) :
     Node.SignLaws AsChainShape.encodeAC (rho.ownKey v)
       (engineEventClock S epochOf hn v w e) ((w v).st.1 hn).node
@@ -500,8 +500,8 @@ omit [DecidableEq V] in
 /-- A successful signature in an actual duty can only come from its poll
 action, never from recording one of the duty's released candidates. -/
 theorem dutyCuts_signed_poll_origin (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (d : (dynastyProto S epochOf E).Duty)
     {B : Blk (S.params (pubOf E) hn)} {a : FG.Att (Fintype.card V)}
     (hc : .fg (.attest B (some a)) ∈ dutyCuts S epochOf rho hn v nd d) :
     ∃ n, d = .poll n ∧ rho.ownKey v ∈ rho.sel .poll ∧
@@ -524,8 +524,8 @@ omit [DecidableEq V] in
 /-- Duty-fold provenance retains the exact prefix state that performed the
 successful signing poll; an arbitrary position in the fold is covered. -/
 theorem dutiesCuts_signed_poll_origin (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty)
     {B : Blk (S.params (pubOf E) hn)} {a : FG.Att (Fintype.card V)}
     (hc : .fg (.attest B (some a)) ∈ dutiesCuts S epochOf rho hn v nd ds) :
     ∃ pre post n, ds = pre ++ .poll n :: post ∧
@@ -547,8 +547,8 @@ omit [DecidableEq V] in
 /-- Final gossip cannot create a signature, so the exact signing prefix
 also survives the complete duty-and-gossip fold. -/
 theorem dutiesGossipCuts_signed_poll_origin (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty)
     {B : Blk (S.params (pubOf E) hn)} {a : FG.Att (Fintype.card V)}
     (hc : .fg (.attest B (some a)) ∈ dutiesGossipCuts S epochOf rho hn v t nd ds) :
     ∃ pre post n, ds = pre ++ .poll n :: post ∧
@@ -567,12 +567,12 @@ theorem tick_signed_poll_origin {v : V} {i : Nat} {t τ : Time}
     {B : Blk (S.params (pubOf E) hn)} {a : FG.Att (Fintype.card V)}
     (hc : (τ, .fg (.attest B (some a))) ∈ timedCutsAt S epochOf rho hn v i) :
     ∃ pre post n,
-      (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t =
+      (dynastyProto S epochOf E).duties t =
         pre ++ .poll n :: post ∧
       rho.ownKey v ∈ rho.sel .poll ∧
       .fg (.attest B (some a)) ∈ pollCuts (S.release (pubOf E))
         ((rho.runDuties v
-          ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock
+          ⟨(dynastyProto S epochOf E).clock
             (rho.stateBefore i v).st t (Model.mempool rho.inbox v t),
             (rho.stateBefore i v).seen⟩ pre).1.st.1 hn) := by
   rw [timedCutsAt_tick S epochOf rho hn v i t he] at hc
@@ -592,7 +592,7 @@ theorem delivery_signed_poll_origin (hv : rho.ExecutionValid)
     (hc : (τ, .fg (.attest B (some a))) ∈ timedCutsAt S epochOf rho hn v i) :
     rho.ownKey v ∈ rho.sel .poll ∧
       .fg (.attest B (some a)) ∈ pollCuts (S.release (pubOf E))
-        (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).process
+        (((dynastyProto S epochOf E).process
           (rho.stateBefore i v).st o (Model.digests rho.hash o)).1 hn) := by
   rw [timedCutsAt_deliver S epochOf rho hn v i t o he] at hc
   obtain ⟨c, hc, heq⟩ := List.mem_map.mp hc
@@ -603,8 +603,7 @@ theorem delivery_signed_poll_origin (hv : rho.ExecutionValid)
       dutiesGossipCuts_signed_poll_origin S epochOf rho hn v t _ _ hc
     rw
         [show
-            (protoOf
-            (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).deliverDuties
+            (dynastyProto S epochOf E).deliverDuties
         t =
       [.poll t.toNat] from Goldilocks.Simulation.deliverDuties_eq S t
         (hv.in_horizon _ (List.mem_of_getElem? he)).1] at hds

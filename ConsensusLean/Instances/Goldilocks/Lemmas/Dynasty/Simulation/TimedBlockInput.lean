@@ -9,7 +9,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 theorem engineTickCuts_block_payload_valid (hv : rho.ExecutionValid)
@@ -43,8 +43,8 @@ theorem engineTickCuts_block_payload_valid (hv : rho.ExecutionValid)
 omit [DecidableEq V] in
 theorem dutiesGossipCuts_nonproposal_no_block
     (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty)
     (hd : ∀ s hs, .propose s hs ∉ ds)
     (l : ACLabel (goldilocksNode (S.params (pubOf E) hn)))
     (hc : Cut.ac l ∈ dutiesGossipCuts S epochOf rho hn v t nd ds)
