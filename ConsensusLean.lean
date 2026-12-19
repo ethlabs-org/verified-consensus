@@ -871,6 +871,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Healing.ResetVot
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Healing.SelectedDomain
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Healing.SelectedDomainReceipts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Healing.VoteLatency
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Realizable.Fit
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Realizable.Lift
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Realizable.LightBudgets

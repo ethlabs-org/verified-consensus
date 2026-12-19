@@ -4,6 +4,7 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Invariants
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
 public import ConsensusLean.Instances.Goldilocks.Dynasty.AsChainShape
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Proto
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.Operations
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.Envelope
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.Clock
@@ -618,10 +619,6 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
   (hn : 1 ≤ Fintype.card V)
 
-/-- The compiled dynasty protocol of this run. -/
-noncomputable abbrev dynastyProto (E : Env V) :=
-  protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E
-
 private abbrev History (key : Fin (Fintype.card V))
     (st : (dynastyProto S epochOf E).State)
     (signed : FG.Att (Fintype.card V) → Prop := fun _ => False) :=
@@ -639,19 +636,19 @@ private theorem act_history {signed : FG.Att (Fintype.card V) → Prop}
   cases d with
   | act s k => exact h
   | propose s hs =>
-    dsimp only [History, dynastyProto, protoOf, compiled, compile, withMempool,
+    dsimp only [History, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     exact history_propose h _ _ s
   | pollPropose t =>
-    dsimp only [History, dynastyProto, protoOf, compiled, compile, withMempool,
+    dsimp only [History, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     exact history_tick h _ _
   | poll t =>
-    dsimp only [History, dynastyProto, protoOf, compiled, compile,
+    dsimp only [History, dynastyProto, dynastyFamily, protoOf, compiled, compile,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
@@ -724,20 +721,20 @@ private theorem queued_duty {v : V} {signed : FG.Att (Fintype.card V) → Prop}
     | act s k => exact queued_mono h fun _ ha => Or.inl ha
     | propose s hs =>
       dsimp only
-          [dynastyProto, protoOf, compiled, compile, withMempool, Shape.unweighted,
+          [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool, Shape.unweighted,
               AsChainShape.goldilocks,
         Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
       rw [dite_eq_left hn]
       exact queued_mono (queued_propose _ _ _ _ h) fun _ ha => Or.inl ha
     | pollPropose t =>
       dsimp only
-          [dynastyProto, protoOf, compiled, compile, withMempool, Shape.unweighted,
+          [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool, Shape.unweighted,
               AsChainShape.goldilocks,
         Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
       rw [dite_eq_left hn]
       exact queued_mono (queued_tick _ _ _ h) fun _ ha => Or.inl ha
     | poll t =>
-      dsimp only [dynastyProto, protoOf, compiled, compile, Shape.unweighted,
+      dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, Shape.unweighted,
           AsChainShape.goldilocks,
         Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
       rw [dite_eq_left hn]
@@ -788,7 +785,7 @@ private theorem history_duty_sign {v : V} {signed : FG.Att (Fintype.card V) → 
           (.poll k)
           = .poll from rfl, hsel, ↓reduceIte]
       apply history_release S epochOf rho hn
-      dsimp only [dynastyProto, protoOf, compiled, compile, Shape.unweighted,
+      dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, Shape.unweighted,
           AsChainShape.goldilocks,
         Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
       rw [dite_eq_left hn]
@@ -1338,13 +1335,13 @@ private theorem released_poll_at_bounded {v : V} {i p : Nat} {nd}
         exact h.trans hr
       cases hh
     | pollPropose t =>
-      dsimp only [dynastyProto, protoOf, compiled, compile, withMempool,
+      dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
         Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
         Goldilocks.NodeAsChainShape.familyOps] at hm
       rw [dite_eq_left hn] at hm
       cases hm
     | poll t =>
-      dsimp only [dynastyProto, protoOf, compiled, compile, Shape.unweighted,
+      dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, Shape.unweighted,
           AsChainShape.goldilocks,
         Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps] at hm
       rw [dite_eq_left hn] at hm
@@ -1729,7 +1726,7 @@ private theorem dutyRefusals_nil (hv : rho.ExecutionValid) {v : V} {i p : Nat} {
           (.poll k)).2 =
           (AsChainShape.pollBatch (S.release (pubOf E)) (nd.st.1 hn) k).2.map
             fun bc => (Model.Msg.data bc.1, bc.2) := by
-        dsimp only [dynastyProto, protoOf, compiled, compile, Shape.unweighted,
+        dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, Shape.unweighted,
             AsChainShape.goldilocks,
           Goldilocks.NodeAsChainShape.shape, Goldilocks.NodeAsChainShape.familyOps]
         rw [dite_eq_left hn]
@@ -1763,7 +1760,7 @@ private theorem dutyRefusals_nil (hv : rho.ExecutionValid) {v : V} {i p : Nat} {
       intro x w he
       have hmsg := (Model.Obj.mk.inj he).2.1
       subst m
-      dsimp only [dynastyProto, protoOf, compiled, compile, withMempool,
+      dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
         Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
         Goldilocks.NodeAsChainShape.familyOps] at hm
       rw [dite_eq_left hn] at hm
@@ -1778,7 +1775,7 @@ private theorem dutyRefusals_nil (hv : rho.ExecutionValid) {v : V} {i p : Nat} {
       apply guardRefusals_nil
       intro c hc' seen
       obtain ⟨m, cs, hm, _, _, rfl⟩ := rho.mem_signedCandidate.mp hc'
-      dsimp only [dynastyProto, protoOf, compiled, compile, withMempool,
+      dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
         Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
         Goldilocks.NodeAsChainShape.familyOps] at hm
       rw [dite_eq_left hn] at hm
