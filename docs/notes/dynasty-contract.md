@@ -172,7 +172,7 @@ For every positive population the unit dual quorum equals the stock q-test.
 Rotation preserves unit vectors although snapshot metadata may change. The
 projected unit core transition agrees with the stock transition. The unit
 quorum and transition bridges are proved in
-`Instances/Goldilocks/Lemmas/FGChain/DynastyUnit.lean`.
+`Instances/Goldilocks/Lemmas/Dynasty/FG/UnitWeight.lean`.
 
 `UnitWeights` requires all observed vectors to be all-one and one authentic
 all-one seed in every read history without identifying the roots and indices

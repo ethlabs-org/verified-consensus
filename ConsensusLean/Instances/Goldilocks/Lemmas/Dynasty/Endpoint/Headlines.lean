@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Dynasty.Statements
-import ConsensusLean.Lemmas.Problem.Valset.Targets
+import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Valset.Obligations
 import ConsensusLean.Lemmas.Shape.Trace
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.Targets

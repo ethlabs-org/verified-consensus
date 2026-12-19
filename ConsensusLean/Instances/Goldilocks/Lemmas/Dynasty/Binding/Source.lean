@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.Decoder
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Binding.PolicyReplay
-public import ConsensusLean.Lemmas.Problem.Valset.Basic
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Valset.Basic
 
 public section
 namespace Consensus.Goldilocks.Dynasty.Binding

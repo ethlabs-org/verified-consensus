@@ -21,7 +21,7 @@ claims the stock contract instead, with no change-liveness clause.
 Weights belong to the extension structures `WProtocol`, `WChainShape` and
 `WSystem`, not the stock protocol, shape or system and not `Interface`.
 `compileW` forwards weighted state observations, and `wsysOf.toSystem` is
-definitionally the unchanged `sysOf`. The `DynastyUnit` proofs provide the
+definitionally the unchanged `sysOf`. The `Dynasty/FG/UnitWeight` proofs provide the
 unit-weight bridge without a static claim branch or an equivalence headline.
 
 Committed logs (`CommittedLog`) hold requests with their inclusion epochs and the
@@ -145,7 +145,7 @@ by a ready reader's governing table after its deadline.
 Finite controls of the binding rows live in `ConsensusLeanTest/Valset`; they check
 single rows on small observations and are not full `DynamicCorrect`. There is no
 static claim branch or static equivalence theorem in the dynamic contract;
-`DynastyUnit` is the proof-level bridge.
+`Dynasty/FG/UnitWeight` is the proof-level bridge.
 
 The stock `ObligationsSufficient`, `ObligationsSufficientOn`, `RegimesRealizable`,
 `LogFaithful`, `HeldIffServed` and three Goldilocks endpoint statement types are

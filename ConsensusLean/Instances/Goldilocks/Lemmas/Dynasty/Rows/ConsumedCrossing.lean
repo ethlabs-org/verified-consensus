@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.ConsumedCache
 import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Signers
-import ConsensusLean.Lemmas.Problem.Valset.Basic
+import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Valset.Basic
 
 public section
 

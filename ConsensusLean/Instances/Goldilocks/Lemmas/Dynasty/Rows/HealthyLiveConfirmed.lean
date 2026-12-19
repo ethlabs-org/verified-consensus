@@ -5,7 +5,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.FinalResetNative
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.FinalSourceCover
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.NativeInclusion
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.NativeSleepyLive
-import ConsensusLean.Lemmas.Problem.Valset.Basic
+import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Valset.Basic
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # Healthy liveness of the confirmed output

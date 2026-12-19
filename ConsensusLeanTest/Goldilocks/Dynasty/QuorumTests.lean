@@ -3,7 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Spec.FG.State
 public import ConsensusLean.Instances.Goldilocks.Spec.Common.Block
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Block
 public import ConsensusLean.Instances.Goldilocks.Dynasty.AsChainShape
-public import ConsensusLean.Instances.Goldilocks.Lemmas.FGChain.DynastyUnit
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.FG.UnitWeight
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.FG.Execution
 
 @[expose] public section
