@@ -66,14 +66,14 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
 /-- The seen-or-pending invariant discharges both native proposal guards as
 soon as its actual duty prefix has drained the pending queue. -/
 theorem proposal_duty_released_of_inventory (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (s : Blocks.Slot) (hs : 0 < s) (hsel : rho.ownKey v ∈ rho.sel (.proposer s))
     (par : Blocks.ParentRef) (info : Info) (cs : List (Wire (Fintype.card V) S.vote))
     (hp : (NodeAsChainShape.propose (wireCodec (S.params (pubOf E) hn) S.vote

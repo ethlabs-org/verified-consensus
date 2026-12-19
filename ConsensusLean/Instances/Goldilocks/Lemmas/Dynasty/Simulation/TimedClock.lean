@@ -11,7 +11,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 private theorem clock_of_between (v : V) (t : Time) (j : Nat)
@@ -34,7 +34,7 @@ private theorem clock_of_between (v : V) (t : Time) (j : Nat)
 /-- A valid delivery runs after the receiver's tick at the same time. This uses
 only the schedule, not an FG replay or the registry's quorum predicate. -/
 theorem lastClock_of_deliver (hv : rho.ExecutionValid) (v : V) {i : Nat}
-    {o : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+    {o : (dynastyProto S epochOf E).Object}
         {t : Time}
     (he : rho.events[i]? = some (.deliver v o t)) : lastClock S epochOf rho v i = t := by
   have hm := List.mem_of_getElem? he
@@ -62,7 +62,7 @@ theorem lastClock_of_deliver (hv : rho.ExecutionValid) (v : V) {i : Nat}
 deliveries, which do not themselves write the clock. -/
 theorem now_after_local_event (hv : rho.ExecutionValid) {v : V} {i : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e) (hev : e.node = v) :
     (stateAt S epochOf rho hn v (i + 1)).envelope.now = e.time := by
   rw [now_eq_lastClock, lastClock_succ, he]

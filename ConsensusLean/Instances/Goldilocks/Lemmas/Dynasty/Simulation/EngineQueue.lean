@@ -12,7 +12,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- The native polling role selects every engine key in an admitted run. -/
@@ -27,12 +27,12 @@ omit [DecidableEq V] in
 /-- Final gossip candidates are unsigned, so they cannot queue an own-block vote. -/
 theorem gossip_outbox_due (k : Fin (Fintype.card V))
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) t :
+        (dynastyProto S epochOf E)) t :
     let post := (Model.releaseAll _ rho.hash k nd (Model.gossipCandidates _ nd.st t)).1.st.1 hn
     (post.envelope.outbox, post.envelope.fgDue) =
       ((nd.st.1 hn).envelope.outbox, (nd.st.1 hn).envelope.fgDue) := by
   apply Model.releaseAll_invariant
-    (fun st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State =>
+    (fun st : (dynastyProto S epochOf E).State =>
       ((st.1 hn).envelope.outbox, (st.1 hn).envelope.fgDue) =
         ((nd.st.1 hn).envelope.outbox, (nd.st.1 hn).envelope.fgDue)) rho.hash k
   · intro st o hs ho h
@@ -53,7 +53,7 @@ omit [DecidableEq V] in
 /-- An awake native tick drains all ordinary publications and clears the FG duty. -/
 theorem tick_outbox_due (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) t
+        (dynastyProto S epochOf E)) t
     (ht : 0 ≤ t) (hw : E.awake v t = true)
     (hsel : rho.ownKey v ∈ rho.sel .poll)
     (hb : (nd.st.1 hn).envelope.outbox.length ≤ 1) :
@@ -62,9 +62,9 @@ theorem tick_outbox_due (v : V)
   rw [rho.tick_of_awake nd v t hw]
   have hg := gossip_outbox_due S epochOf rho hn (rho.ownKey v)
     (rho.runDuties v
-      ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock nd.st t
+      ⟨(dynastyProto S epochOf E).clock nd.st t
         (Model.mempool rho.inbox v t), nd.seen⟩
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t)).1 t
+      ((dynastyProto S epochOf E).duties t)).1 t
   constructor
   · have he := congrArg Prod.fst hg
     dsimp only at he
@@ -79,7 +79,7 @@ omit [DecidableEq V] in
 /-- From an empty queue, a delivery emits at most one vote, which its poll drains. -/
 theorem deliver_outbox_due (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) o t
+        (dynastyProto S epochOf E)) o t
     (ht : 0 ≤ t) (hclock : 0 ≤ (nd.st.1 hn).envelope.now)
     (hsel : rho.ownKey v ∈ rho.sel .poll)
     (hq : (nd.st.1 hn).envelope.outbox = [])
@@ -92,8 +92,8 @@ theorem deliver_outbox_due (v : V)
     exact ⟨by simp only [hq, List.not_mem_nil, false_implies, implies_true], Or.inl hq⟩
   have hp := process_oneVote (nd.st.1 hn) o (Model.digests rho.hash o) hclock hi
   let processed : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E) :=
-    ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).process nd.st o
+        (dynastyProto S epochOf E) :=
+    ⟨(dynastyProto S epochOf E).process nd.st o
       (Model.digests rho.hash o), nd.seen ++ [o]⟩
   have hnil : ((rho.dutyStep v processed (.poll t.toNat)).1.st.1 hn).envelope.outbox = [] := by
     rw [dutyStep_poll_outbox S epochOf rho hn _ _ _ hsel]
@@ -104,8 +104,7 @@ theorem deliver_outbox_due (v : V)
       dsimp only at he
       rw (config := { transparency := .default }) [he]
       exact hp
-  have hds : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-      E).deliverDuties t
+  have hds : (dynastyProto S epochOf E).deliverDuties t
       =
       [.poll t.toNat] := Goldilocks.Simulation.deliverDuties_eq S t ht
   unfold Model.Run.deliver

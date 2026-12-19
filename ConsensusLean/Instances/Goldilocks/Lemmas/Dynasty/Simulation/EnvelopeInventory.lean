@@ -284,33 +284,33 @@ theorem pollBatch_att_of_held (release : Fin sp.n → Time → Bool)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
 theorem ownAttQueue_act
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (st : (dynastyProto S epochOf E).State)
+    (d : (dynastyProto S epochOf E).Duty)
     (h : OwnAttQueue (st.1 hn).envelope) :
     OwnAttQueue
-      (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act st d).1.1
+      (((dynastyProto S epochOf E).act st d).1.1
           hn).envelope := by
   cases d with
   | act s k => exact h
   | propose s hs =>
-    dsimp only [protoOf, compiled, compile, withMempool,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     exact ownAttQueue_propose _ _ _ s h
   | pollPropose t =>
-    dsimp only [protoOf, compiled, compile, withMempool,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     exact ownAttQueue_nodeTick _ _ _ h
   | poll t =>
-    dsimp only [protoOf, compiled, compile,
+    dsimp only [dynastyProto, dynastyFamily, protoOf, compiled, compile,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
@@ -319,8 +319,8 @@ theorem ownAttQueue_act
 omit [DecidableEq V] in
 /-- The envelope invariant follows the actual engine duty fold, including released own blocks. -/
 theorem ownAttQueue_runDuties (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty)
     (h : OwnAttQueue (nd.st.1 hn).envelope) :
     OwnAttQueue (((rho.runDuties v nd ds).1.st).1 hn).envelope := by
   apply rho.runDuties_invariant (fun st => OwnAttQueue (st.1 hn).envelope) v ds nd
@@ -333,7 +333,7 @@ theorem ownAttQueue_runDuties (v : V)
 omit [DecidableEq V] in
 theorem ownAttQueue_tick (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) t
+        (dynastyProto S epochOf E)) t
     (h : OwnAttQueue (nd.st.1 hn).envelope) :
     OwnAttQueue ((rho.tick nd v t).1.st.1 hn).envelope := by
   apply rho.tick_invariant (fun st => OwnAttQueue (st.1 hn).envelope) nd v t
@@ -346,7 +346,7 @@ theorem ownAttQueue_tick (v : V)
 omit [DecidableEq V] in
 theorem ownAttQueue_deliver (v : V)
     (nd : Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)) o t
+        (dynastyProto S epochOf E)) o t
     (h : OwnAttQueue (nd.st.1 hn).envelope) :
     OwnAttQueue ((rho.deliver nd v o t).1.st.1 hn).envelope := by
   apply rho.deliver_invariant (fun st => OwnAttQueue (st.1 hn).envelope) nd v o t
@@ -394,7 +394,7 @@ theorem engine_ownAttQueue (v : V) (i : Nat) :
 omit [DecidableEq V] in
 /-- The native queue invariant discharges a poll's emitted-attestation signer premise. -/
 theorem poll_att_seen_of_queue (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
         (t : Nat)
     (hsel : rho.ownKey v ∈ rho.sel .poll)
     (hk : (nd.st.1 hn).envelope.self = rho.ownKey v)

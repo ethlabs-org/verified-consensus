@@ -13,7 +13,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- Last clock write in the actual event sequence, including restarts and asleep ticks. -/
@@ -31,43 +31,43 @@ theorem lastClock_succ (v : V) (i : Nat) : lastClock S epochOf rho v (i + 1) =
     | _ => lastClock S epochOf rho v i := by rfl
 
 private abbrev Identity (k : Fin (Fintype.card V)) (t : Time)
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State) :=
+    (st : (dynastyProto S epochOf E).State) :=
   ((st.1 hn).envelope.self, (st.1 hn).envelope.now) = (k, t)
 
 omit [DecidableEq V] in
 private theorem record_identity (k t)
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State) o hs
+    (st : (dynastyProto S epochOf E).State) o hs
     (h : Identity S epochOf hn k t st) :
     Identity S epochOf hn k t
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).recordOwn
+        ((dynastyProto S epochOf E).recordOwn
             st o
         hs) :=
   (recordOwn_identity (st.1 hn) o hs).trans h
 
 omit [DecidableEq V] in
 private theorem act_identity (k t)
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (st : (dynastyProto S epochOf E).State)
+    (d : (dynastyProto S epochOf E).Duty)
     (h : Identity S epochOf hn k t st) :
     Identity S epochOf hn k t
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act st
+        ((dynastyProto S epochOf E).act st
             d).1 := by
   cases d with
   | act s r => exact h
   | propose s hs =>
-    dsimp only [Identity, protoOf, compiled, compile, withMempool,
+    dsimp only [Identity, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     exact (propose_identity _ _ _ s).trans h
   | pollPropose u =>
-    dsimp only [Identity, protoOf, compiled, compile, withMempool,
+    dsimp only [Identity, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     exact (nodeTick_identity _ _ _).trans h
   | poll u =>
-    dsimp only [Identity, protoOf, compiled, compile,
+    dsimp only [Identity, dynastyProto, dynastyFamily, protoOf, compiled, compile,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
@@ -133,7 +133,7 @@ theorem now_eq_lastClock (v : V) (i : Nat) :
 Unlike clock equality, this transport needs time ordering and nonnegative event times. -/
 theorem now_le_event (hv : rho.ExecutionValid) (v : V) {i : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e) : (stateAt S epochOf rho hn v i).envelope.now ≤ e.time := by
   rw [now_eq_lastClock]
   have bound : ∀ j ≤ i, lastClock S epochOf rho v j ≤ e.time := by

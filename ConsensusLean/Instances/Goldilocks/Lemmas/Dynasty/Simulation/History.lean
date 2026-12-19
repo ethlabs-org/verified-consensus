@@ -135,7 +135,7 @@ open Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
   (Q : Store (S.params (pubOf E) hn).toParams
     (AC.Payload (Fintype.card V)) (canonicalRegistry (Fintype.card V) epochOf) → Prop)
@@ -146,34 +146,34 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (hat : ∀ st a, Q st → Q { st with toStore := st.toStore.onAttestation a })
 
 private abbrev AtStore
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State) :=
+    (st : (dynastyProto S epochOf E).State) :=
   Q (st.1 hn).fg
 
 include hat in
 omit [DecidableEq V] in
 private theorem act_keeps
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (st : (dynastyProto S epochOf E).State)
+    (d : (dynastyProto S epochOf E).Duty)
     (h : AtStore S epochOf hn Q st) :
     AtStore S epochOf hn Q
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act st
+        ((dynastyProto S epochOf E).act st
             d).1 := by
   cases d with
   | propose s hs =>
-    dsimp only [AtStore, protoOf, compiled, compile, withMempool,
+    dsimp only [AtStore, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     simpa only [AsChainShape.nodeOps, propose_fg] using h
   | act s k => exact h
   | pollPropose t =>
-    dsimp only [AtStore, protoOf, compiled, compile, withMempool,
+    dsimp only [AtStore, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     simpa only [AsChainShape.nodeOps, nodeTick_fg] using h
   | poll t =>
-    dsimp only [AtStore, protoOf, compiled, compile,
+    dsimp only [AtStore, dynastyProto, dynastyFamily, protoOf, compiled, compile,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
@@ -183,14 +183,13 @@ include hb hat in
 /-- A single engine event preserves any local invariant kept by the two store handlers. -/
 theorem step_keeps
     (w : V → Model.Node
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+        (dynastyProto S epochOf E))
     (e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-            E).Object) (v : V)
+        (dynastyProto S epochOf E).Object) (v : V)
     (h : Q ((w v).st.1 hn).fg) : Q ((rho.step w e v).st.1 hn).fg := by
   have hrec : ∀ st o hs, AtStore S epochOf hn Q st →
       AtStore S epochOf hn Q
-          ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).recordOwn
+          ((dynastyProto S epochOf E).recordOwn
               st o
           hs) :=
     fun st o hs h => recordOwn_keeps Q (fun st B st' => hb st st' B) _ o hs h

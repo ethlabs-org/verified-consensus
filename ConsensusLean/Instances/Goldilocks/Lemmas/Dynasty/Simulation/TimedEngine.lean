@@ -18,13 +18,13 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- Native cuts from one protocol action, before its candidates are released. -/
 noncomputable def actCuts
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (st : (dynastyProto S epochOf E).State)
+    (d : (dynastyProto S epochOf E).Duty) :
     List (Cut (goldilocksNode (S.params (pubOf E) hn))) :=
   match d with
   | .propose _ _ => proposalCuts (st.1 hn)
@@ -34,49 +34,49 @@ noncomputable def actCuts
 
 omit [DecidableEq V] in
 theorem actCuts_propose
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
+    (st : (dynastyProto S epochOf E).State)
     (s hs) : actCuts S epochOf hn st (.propose s hs) = proposalCuts (st.1 hn) := by rfl
 
 omit [DecidableEq V] in
 theorem actCuts_act
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
+    (st : (dynastyProto S epochOf E).State)
     (s k) : actCuts S epochOf hn st (.act s k) = [] := by rfl
 
 omit [DecidableEq V] in
 theorem actCuts_pollPropose
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
+    (st : (dynastyProto S epochOf E).State)
     (t) : actCuts S epochOf hn st (.pollPropose t) = tickCuts (st.1 hn) := by rfl
 
 omit [DecidableEq V] in
 theorem actCuts_poll
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
+    (st : (dynastyProto S epochOf E).State)
     (t) : actCuts S epochOf hn st (.poll t) = pollCuts (S.release (pubOf E)) (st.1 hn) := by rfl
 
 omit [DecidableEq V] in
 theorem foldl_actCuts
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (st : (dynastyProto S epochOf E).State)
+    (d : (dynastyProto S epochOf E).Duty) :
     (actCuts S epochOf hn st d).foldl
       (Node.cutPost AsChainShape.encodeAC (st.1 hn).envelope.self (st.1 hn).envelope.now)
       (st.1 hn).node =
-      (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act st d).1.1
+      (((dynastyProto S epochOf E).act st d).1.1
           hn).node := by
   cases d with
   | act s k => rfl
   | propose s hs =>
-    dsimp only [actCuts, protoOf, compiled, compile, withMempool,
+    dsimp only [actCuts, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     exact foldl_proposalCuts (st.1 hn) (S.sign (pubOf E)) (S.release (pubOf E)) s
   | pollPropose t =>
-    dsimp only [actCuts, protoOf, compiled, compile, withMempool,
+    dsimp only [actCuts, dynastyProto, dynastyFamily, protoOf, compiled, compile, withMempool,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
     exact foldl_tickCuts (st.1 hn) (S.sign (pubOf E)) (S.release (pubOf E))
   | poll t =>
-    dsimp only [actCuts, protoOf, compiled, compile,
+    dsimp only [actCuts, dynastyProto, dynastyFamily, protoOf, compiled, compile,
       Shape.unweighted, AsChainShape.goldilocks, Goldilocks.NodeAsChainShape.shape,
       Goldilocks.NodeAsChainShape.familyOps]
     rw [dite_eq_left hn]
@@ -84,12 +84,12 @@ theorem foldl_actCuts
 
 /-- Own publications contribute cuts only when the engine actually admits them. -/
 noncomputable def releaseCuts (k : Model.Key (pubOf E)) :
-    Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E) →
-    List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object →
+    Model.Node (dynastyProto S epochOf E) →
+    List (dynastyProto S epochOf E).Object →
     List (Cut (goldilocksNode (S.params (pubOf E) hn)))
   | _, [] => []
   | nd, c :: cs =>
-      let pr := protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E
+      let pr := dynastyProto S epochOf E
       if Model.releasable nd.seen c && pr.dependencies.ready (Model.closure nd.seen) c then
         let hs := Model.digests rho.hash c
         recordOwnCuts (nd.st.1 hn) c hs ++
@@ -98,23 +98,21 @@ noncomputable def releaseCuts (k : Model.Key (pubOf E)) :
 
 omit [DecidableEq V] in
 theorem releaseCuts_nil (k : Model.Key (pubOf E))
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E)) :
+    (nd : Model.Node (dynastyProto S epochOf E)) :
     releaseCuts S epochOf rho hn k nd [] = [] := by rfl
 
 omit [DecidableEq V] in
 theorem releaseCuts_cons (k : Model.Key (pubOf E))
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (c : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (c : (dynastyProto S epochOf E).Object)
         (cs) :
     releaseCuts S epochOf rho hn k nd (c :: cs) =
       if Model.releasable nd.seen c &&
-          (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-              E).dependencies.ready
+          (dynastyProto S epochOf E).dependencies.ready
             (Model.closure nd.seen) c then
         recordOwnCuts (nd.st.1 hn) c (Model.digests rho.hash c) ++
           releaseCuts S epochOf rho hn k
-            ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).recordOwn
+            ⟨(dynastyProto S epochOf E).recordOwn
                 nd.st
                 c
               (Model.digests rho.hash c), nd.seen ++ [c]⟩ cs
@@ -122,14 +120,12 @@ theorem releaseCuts_cons (k : Model.Key (pubOf E))
 
 omit [DecidableEq V] in
 theorem foldl_releaseCuts (k : Model.Key (pubOf E))
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (cs : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E).Object) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (cs : List (dynastyProto S epochOf E).Object) :
     (releaseCuts S epochOf rho hn k nd cs).foldl
       (Node.cutPost AsChainShape.encodeAC (nd.st.1 hn).envelope.self (nd.st.1 hn).envelope.now)
       (nd.st.1 hn).node =
-      ((Model.releaseAll (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-          E)
+      ((Model.releaseAll (dynastyProto S epochOf E)
         rho.hash k nd cs).1.st.1 hn).node := by
   induction cs generalizing nd with
   | nil => rfl
@@ -143,24 +139,24 @@ theorem foldl_releaseCuts (k : Model.Key (pubOf E))
       have ht := congrArg Prod.snd h
       dsimp only at hk ht
       have hr :
-          (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).recordOwn
+          (((dynastyProto S epochOf E).recordOwn
               nd.st
           c
           (Model.digests rho.hash c)).1 hn) =
           AsChainShape.recordOwn (nd.st.1 hn) c (Model.digests rho.hash c) := by rfl
       simpa only [hr, hk, ht] using ih
-        ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).recordOwn
+        ⟨(dynastyProto S epochOf E).recordOwn
             nd.st c
           (Model.digests rho.hash c), nd.seen ++ [c]⟩
     · exact ih nd
 
 noncomputable def dutyCuts (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (d : (dynastyProto S epochOf E).Duty) :
     List (Cut (goldilocksNode (S.params (pubOf E) hn))) :=
   if rho.ownKey v ∈ rho.sel
-      ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).role d) then
-    let a := (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+      ((dynastyProto S epochOf E).role d) then
+    let a := (dynastyProto S epochOf E).act nd.st
         d
     actCuts S epochOf hn nd.st d ++
       releaseCuts S epochOf rho hn (rho.ownKey v) ⟨a.1, nd.seen⟩ (rho.signedCandidate v d a.2)
@@ -168,13 +164,13 @@ noncomputable def dutyCuts (v : V)
 
 omit [DecidableEq V] in
 theorem dutyCuts_eq (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (d : (dynastyProto S epochOf E).Duty) :
     dutyCuts S epochOf rho hn v nd d =
       if rho.ownKey v ∈ rho.sel
-          ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).role d)
+          ((dynastyProto S epochOf E).role d)
               then
-        let a := (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act
+        let a := (dynastyProto S epochOf E).act
             nd.st d
         actCuts S epochOf hn nd.st d ++
           releaseCuts S epochOf rho hn (rho.ownKey v) ⟨a.1, nd.seen⟩ (rho.signedCandidate v d a.2)
@@ -182,8 +178,8 @@ theorem dutyCuts_eq (v : V)
 
 omit [DecidableEq V] in
 theorem foldl_dutyCuts (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (d : (dynastyProto S epochOf E).Duty) :
     (dutyCuts S epochOf rho hn v nd d).foldl
       (Node.cutPost AsChainShape.encodeAC (nd.st.1 hn).envelope.self (nd.st.1 hn).envelope.now)
       (nd.st.1 hn).node = ((rho.dutyStep v nd d).1.st.1 hn).node := by
@@ -196,17 +192,17 @@ theorem foldl_dutyCuts (v : V)
     have ht := congrArg Prod.snd h
     dsimp only at hk ht
     simpa only [hk, ht] using foldl_releaseCuts S epochOf rho hn (rho.ownKey v)
-      ⟨((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+      ⟨((dynastyProto S epochOf E).act nd.st
           d).1,
           nd.seen⟩
       (rho.signedCandidate v d
-        ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+        ((dynastyProto S epochOf E).act nd.st
             d).2)
   · rfl
 
 noncomputable def dutiesCuts (v : V) :
-    Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E) →
-    List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty →
+    Model.Node (dynastyProto S epochOf E) →
+    List (dynastyProto S epochOf E).Duty →
     List (Cut (goldilocksNode (S.params (pubOf E) hn)))
   | _, [] => []
   | nd, d :: ds => dutyCuts S epochOf rho hn v nd d ++
@@ -214,21 +210,20 @@ noncomputable def dutiesCuts (v : V) :
 
 omit [DecidableEq V] in
 theorem dutiesCuts_nil (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E)) :
+    (nd : Model.Node (dynastyProto S epochOf E)) :
     dutiesCuts S epochOf rho hn v nd [] = [] := by rfl
 
 omit [DecidableEq V] in
 theorem dutiesCuts_cons (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) (ds) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (d : (dynastyProto S epochOf E).Duty) (ds) :
     dutiesCuts S epochOf rho hn v nd (d :: ds) = dutyCuts S epochOf rho hn v nd d ++
       dutiesCuts S epochOf rho hn v (rho.dutyStep v nd d).1 ds := by rfl
 
 omit [DecidableEq V] in
 theorem foldl_dutiesCuts (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty) :
     (dutiesCuts S epochOf rho hn v nd ds).foldl
       (Node.cutPost AsChainShape.encodeAC (nd.st.1 hn).envelope.self (nd.st.1 hn).envelope.now)
       (nd.st.1 hn).node = ((rho.runDuties v nd ds).1.st.1 hn).node := by
@@ -244,39 +239,37 @@ theorem foldl_dutiesCuts (v : V)
 
 /-- Cuts of the duties followed by the engine's final gossip release. -/
 noncomputable def dutiesGossipCuts (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty) :
     List (Cut (goldilocksNode (S.params (pubOf E) hn))) :=
   let post := (rho.runDuties v nd ds).1
   dutiesCuts S epochOf rho hn v nd ds ++ releaseCuts S epochOf rho hn (rho.ownKey v) post
-    (Model.gossipCandidates (protoOf (compiled
-        (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    (Model.gossipCandidates (dynastyProto S epochOf E)
         post.st t)
 
 omit [DecidableEq V] in
 theorem dutiesGossipCuts_eq (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty) :
     dutiesGossipCuts S epochOf rho hn v t nd ds =
       let post := (rho.runDuties v nd ds).1
       dutiesCuts S epochOf rho hn v nd ds ++ releaseCuts S epochOf rho hn (rho.ownKey v) post
         (Model.gossipCandidates
-            (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E) post.st
+            (dynastyProto S epochOf E) post.st
                 t) :=
   by rfl
 
 omit [DecidableEq V] in
 theorem foldl_dutiesGossipCuts (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty) :
     (dutiesGossipCuts S epochOf rho hn v t nd ds).foldl
       (Node.cutPost AsChainShape.encodeAC (nd.st.1 hn).envelope.self (nd.st.1 hn).envelope.now)
       (nd.st.1 hn).node =
-      ((Model.releaseAll (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-          E)
+      ((Model.releaseAll (dynastyProto S epochOf E)
         rho.hash (rho.ownKey v) (rho.runDuties v nd ds).1
         (Model.gossipCandidates
-            (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+            (dynastyProto S epochOf E)
           (rho.runDuties v nd ds).1.st t)).1.st.1 hn).node := by
   rw [dutiesGossipCuts, List.foldl_append, foldl_dutiesCuts]
   have h := runDuties_envelope_identity S epochOf rho hn v nd ds
@@ -287,31 +280,28 @@ theorem foldl_dutiesGossipCuts (v : V) (t : Time)
     (rho.runDuties v nd ds).1 _
 
 noncomputable def engineTickCuts (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E)) :
+    (nd : Model.Node (dynastyProto S epochOf E)) :
     List (Cut (goldilocksNode (S.params (pubOf E) hn))) :=
-  let pr := protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E
+  let pr := dynastyProto S epochOf E
   let clocked : Model.Node pr :=
     ⟨pr.clock nd.st t (Model.mempool rho.inbox v t), nd.seen⟩
   if E.awake v t then dutiesGossipCuts S epochOf rho hn v t clocked (pr.duties t) else []
 
 omit [DecidableEq V] in
 theorem engineTickCuts_eq (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E)) :
+    (nd : Model.Node (dynastyProto S epochOf E)) :
     engineTickCuts S epochOf rho hn v t nd =
       if E.awake v t then
         dutiesGossipCuts S epochOf rho hn v t
-          ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock nd.st
+          ⟨(dynastyProto S epochOf E).clock nd.st
               t
             (Model.mempool rho.inbox v t), nd.seen⟩
-          ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).duties t)
+          ((dynastyProto S epochOf E).duties t)
       else [] := by rfl
 
 omit [DecidableEq V] in
 theorem foldl_engineTickCuts (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E)) :
+    (nd : Model.Node (dynastyProto S epochOf E)) :
     (engineTickCuts S epochOf rho hn v t nd).foldl
       (Node.cutPost AsChainShape.encodeAC (nd.st.1 hn).envelope.self t)
       (nd.st.1 hn).node = ((rho.tick nd v t).1.st.1 hn).node := by
@@ -319,15 +309,15 @@ theorem foldl_engineTickCuts (v : V) (t : Time)
   unfold engineTickCuts Model.Run.tick
   by_cases ha : E.awake v t = true <;> simp only [ha, ↓reduceIte]
   · exact foldl_dutiesGossipCuts S epochOf rho hn v t
-      ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock nd.st t
+      ⟨(dynastyProto S epochOf E).clock nd.st t
         (Model.mempool rho.inbox v t), nd.seen⟩ _
   · rfl
 
 noncomputable def engineDeliveryCuts (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (o : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (o : (dynastyProto S epochOf E).Object) :
     List (Cut (goldilocksNode (S.params (pubOf E) hn))) :=
-  let pr := protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E
+  let pr := dynastyProto S epochOf E
   let hs := Model.digests rho.hash o
   visitCuts (nd.st.1 hn).envelope.voteIO hs (nd.st.1 hn) o ++
     dutiesGossipCuts S epochOf rho hn v t ⟨pr.process nd.st o hs, nd.seen ++ [o]⟩
@@ -335,22 +325,21 @@ noncomputable def engineDeliveryCuts (v : V) (t : Time)
 
 omit [DecidableEq V] in
 theorem engineDeliveryCuts_eq (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (o : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (o : (dynastyProto S epochOf E).Object) :
     engineDeliveryCuts S epochOf rho hn v t nd o =
       visitCuts (nd.st.1 hn).envelope.voteIO (Model.digests rho.hash o) (nd.st.1 hn) o ++
         dutiesGossipCuts S epochOf rho hn v t
-          ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).process
+          ⟨(dynastyProto S epochOf E).process
               nd.st o
             (Model.digests rho.hash o), nd.seen ++ [o]⟩
-          ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-              E).deliverDuties
+          ((dynastyProto S epochOf E).deliverDuties
               t) := by rfl
 
 omit [DecidableEq V] in
 theorem foldl_engineDeliveryCuts (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (o : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (o : (dynastyProto S epochOf E).Object) :
     (engineDeliveryCuts S epochOf rho hn v t nd o).foldl
       (Node.cutPost AsChainShape.encodeAC (nd.st.1 hn).envelope.self (nd.st.1 hn).envelope.now)
       (nd.st.1 hn).node = ((rho.deliver nd v o t).1.st.1 hn).node := by
@@ -361,78 +350,67 @@ theorem foldl_engineDeliveryCuts (v : V) (t : Time)
   have ht := congrArg Prod.snd h
   dsimp only at hk ht
   have hr :
-      (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).process nd.st
+      (((dynastyProto S epochOf E).process nd.st
           o
       (Model.digests rho.hash o)).1 hn) =
       AsChainShape.process (nd.st.1 hn) o (Model.digests rho.hash o) := by rfl
   simpa only [hr, hk, ht, Model.Run.deliver] using foldl_dutiesGossipCuts S epochOf rho hn v t
-    ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).process nd.st o
+    ⟨(dynastyProto S epochOf E).process nd.st o
       (Model.digests rho.hash o), nd.seen ++ [o]⟩ _
 
 /-- Native per-event micro-cuts of a fixed engine node. -/
 noncomputable def engineEventCuts (v : V)
-    (w : V → Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E)) :
-    Model.Event V (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E).Object →
+    (w : V → Model.Node (dynastyProto S epochOf E)) :
+    Model.Event V (dynastyProto S epochOf E).Object →
       List (Cut (goldilocksNode (S.params (pubOf E) hn)))
   | .tick u t => if u = v then engineTickCuts S epochOf rho hn v t (w v) else []
   | .deliver u o t => if u = v then engineDeliveryCuts S epochOf rho hn v t (w v) o else []
   | .restart u t => if u = v then restartCuts ((w v).st.1 hn) (rho.ownKey v) t else []
 
 theorem engineEventCuts_tick (v u : V) (t : Time)
-    (w : V → Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E)) :
+    (w : V → Model.Node (dynastyProto S epochOf E)) :
     engineEventCuts S epochOf rho hn v w (.tick u t) =
       if u = v then engineTickCuts S epochOf rho hn v t (w v) else [] := by rfl
 
 theorem engineEventCuts_deliver (v u : V) (t : Time)
-    (w : V → Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E))
-    (o : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object) :
+    (w : V → Model.Node (dynastyProto S epochOf E))
+    (o : (dynastyProto S epochOf E).Object) :
     engineEventCuts S epochOf rho hn v w (.deliver u o t) =
       if u = v then engineDeliveryCuts S epochOf rho hn v t (w v) o else [] := by rfl
 
 theorem engineEventCuts_restart (v u : V) (t : Time)
-    (w : V → Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E)) :
+    (w : V → Model.Node (dynastyProto S epochOf E)) :
     engineEventCuts S epochOf rho hn v w (.restart u t) =
       if u = v then restartCuts ((w v).st.1 hn) (rho.ownKey v) t else [] := by rfl
 
 /-- A tick or restart supplies a new cut clock; receipt processing uses the stored clock. -/
 def engineEventClock (v : V)
-    (w : V → Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E)) :
-    Model.Event V (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E).Object →
+    (w : V → Model.Node (dynastyProto S epochOf E)) :
+    Model.Event V (dynastyProto S epochOf E).Object →
         Time
   | .tick u t | .restart u t => if u = v then t else ((w v).st.1 hn).envelope.now
   | .deliver _ _ _ => ((w v).st.1 hn).envelope.now
 
 theorem engineEventClock_tick (v u : V) (t : Time)
-    (w : V → Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E)) :
+    (w : V → Model.Node (dynastyProto S epochOf E)) :
     engineEventClock S epochOf hn v w (.tick u t) =
       if u = v then t else ((w v).st.1 hn).envelope.now := by rfl
 
 theorem engineEventClock_deliver (v u : V) (t : Time)
-    (w : V → Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E))
-    (o : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object) :
+    (w : V → Model.Node (dynastyProto S epochOf E))
+    (o : (dynastyProto S epochOf E).Object) :
     engineEventClock S epochOf hn v w (.deliver u o t) =
       ((w v).st.1 hn).envelope.now := by rfl
 
 theorem engineEventClock_restart (v u : V) (t : Time)
-    (w : V → Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E)) :
+    (w : V → Model.Node (dynastyProto S epochOf E)) :
     engineEventClock S epochOf hn v w (.restart u t) =
       if u = v then t else ((w v).st.1 hn).envelope.now := by rfl
 
 theorem foldl_engineEventCuts (v : V)
-    (w : V → Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E))
+    (w : V → Model.Node (dynastyProto S epochOf E))
     (e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object)
+        (dynastyProto S epochOf E).Object)
     (hkey : ((w v).st.1 hn).envelope.self = rho.ownKey v) :
     (engineEventCuts S epochOf rho hn v w e).foldl
       (Node.cutPost AsChainShape.encodeAC (rho.ownKey v) (engineEventClock S epochOf hn v w e))
@@ -476,7 +454,7 @@ noncomputable def timedCutsAt (v : V) (i : Nat) :
 
 theorem timedCutsAt_eq (v : V) {i : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e) :
     timedCutsAt S epochOf rho hn v i =
       (engineEventCuts S epochOf rho hn v (rho.stateBefore i) e).map
@@ -490,17 +468,16 @@ theorem timedCutsAt_tick (v : V) (i : Nat) (t : Time)
   simp only [timedCutsAt, he, engineEventCuts, engineEventClock, ite_true]
 
 theorem timedCutsAt_deliver (v : V) (i : Nat) (t : Time)
-    (o : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object)
+    (o : (dynastyProto S epochOf E).Object)
     (he : rho.events[i]? = some (.deliver v o t)) :
     timedCutsAt S epochOf rho hn v i =
       (visitCuts (stateAt S epochOf rho hn v i).envelope.voteIO (Model.digests rho.hash o)
           (stateAt S epochOf rho hn v i) o ++
         dutiesGossipCuts S epochOf rho hn v t
-          ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).process
+          ⟨(dynastyProto S epochOf E).process
             (rho.stateBefore i v).st o (Model.digests rho.hash o),
             (rho.stateBefore i v).seen ++ [o]⟩
-          ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-              E).deliverDuties
+          ((dynastyProto S epochOf E).deliverDuties
               t)).map
         (fun c => ((stateAt S epochOf rho hn v i).envelope.now, c)) := by
   simp only [timedCutsAt, he, engineEventCuts, engineEventClock, ite_true,
@@ -514,7 +491,7 @@ theorem timedCutsAt_restart (v : V) (i : Nat) (t : Time)
 
 theorem timedCutsAt_other (v u : V) (i : Nat)
     (e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object)
+        (dynastyProto S epochOf E).Object)
     (he : rho.events[i]? = some e) (hnode : e.node = u) (hne : u ≠ v) :
     timedCutsAt S epochOf rho hn v i = [] := by
   cases e <;> simp only [Model.Event.node] at hnode <;> subst u <;>
@@ -554,7 +531,7 @@ theorem timedNativeState_eq (v : V) (i : Nat) :
 /-- Valid receipt processing uses the event's time, because its local tick came first. -/
 theorem engineEventClock_eq (hv : rho.ExecutionValid) {v : V} {i : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e) (hev : e.node = v) :
     engineEventClock S epochOf hn v (rho.stateBefore i) e = e.time := by
   cases e with
@@ -575,7 +552,7 @@ theorem engineEventClock_eq (hv : rho.ExecutionValid) {v : V} {i : Nat}
 
 theorem timedCutsAt_clock (hv : rho.ExecutionValid) {v : V} {i : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e) (hev : e.node = v)
     {tc : Time × Cut (goldilocksNode (S.params (pubOf E) hn))}
     (htc : tc ∈ timedCutsAt S epochOf rho hn v i) : tc.1 = e.time := by
@@ -732,7 +709,7 @@ theorem timed_native_read_at (v : V) (i : Nat) (g : Out) :
 
 theorem timedCutsAt_node {v : V} {i : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e)
     {tc : Time × Cut (goldilocksNode (S.params (pubOf E) hn))}
     (htc : tc ∈ timedCutsAt S epochOf rho hn v i) : e.node = v := by
@@ -792,8 +769,8 @@ theorem timedCutsAt_awake (hv : rho.ExecutionValid) {v : V} {i : Nat}
 
 omit [DecidableEq V] in
 theorem blockLaws_actCuts
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (st : (dynastyProto S epochOf E).State)
+    (d : (dynastyProto S epochOf E).Duty) :
     Node.BlockLaws AsChainShape.encodeAC (st.1 hn).envelope.self (st.1 hn).envelope.now
       (st.1 hn).node (actCuts S epochOf hn st d) := by
   cases d with
@@ -804,9 +781,8 @@ theorem blockLaws_actCuts
 
 omit [DecidableEq V] in
 theorem blockLaws_releaseCuts (k : Model.Key (pubOf E))
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (cs : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E).Object) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (cs : List (dynastyProto S epochOf E).Object) :
     Node.BlockLaws AsChainShape.encodeAC (nd.st.1 hn).envelope.self (nd.st.1 hn).envelope.now
       (nd.st.1 hn).node (releaseCuts S epochOf rho hn k nd cs) := by
   induction cs generalizing nd with
@@ -822,21 +798,20 @@ theorem blockLaws_releaseCuts (k : Model.Key (pubOf E))
         have ht := congrArg Prod.snd h
         dsimp only at hk ht
         have hr :
-            (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-                E).recordOwn
+            (((dynastyProto S epochOf E).recordOwn
             nd.st c
             (Model.digests rho.hash c)).1 hn) =
             AsChainShape.recordOwn (nd.st.1 hn) c (Model.digests rho.hash c) := by rfl
         simpa only [hr, hk, ht] using ih
-          ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).recordOwn
+          ⟨(dynastyProto S epochOf E).recordOwn
               nd.st c
             (Model.digests rho.hash c), nd.seen ++ [c]⟩
     · exact ih nd
 
 omit [DecidableEq V] in
 theorem blockLaws_dutyCuts (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (d : (dynastyProto S epochOf E).Duty) :
     Node.BlockLaws AsChainShape.encodeAC (nd.st.1 hn).envelope.self (nd.st.1 hn).envelope.now
       (nd.st.1 hn).node (dutyCuts S epochOf rho hn v nd d) := by
   classical
@@ -850,18 +825,18 @@ theorem blockLaws_dutyCuts (v : V)
       have ht := congrArg Prod.snd h
       dsimp only at hk ht
       simpa only [hk, ht] using blockLaws_releaseCuts S epochOf rho hn (rho.ownKey v)
-        ⟨((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+        ⟨((dynastyProto S epochOf E).act nd.st
             d).1,
             nd.seen⟩
         (rho.signedCandidate v d
-          ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+          ((dynastyProto S epochOf E).act nd.st
               d).2)
   · exact .nil _
 
 omit [DecidableEq V] in
 theorem blockLaws_dutiesCuts (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty) :
     Node.BlockLaws AsChainShape.encodeAC (nd.st.1 hn).envelope.self (nd.st.1 hn).envelope.now
       (nd.st.1 hn).node (dutiesCuts S epochOf rho hn v nd ds) := by
   induction ds generalizing nd with
@@ -879,8 +854,8 @@ theorem blockLaws_dutiesCuts (v : V)
 
 omit [DecidableEq V] in
 theorem blockLaws_dutiesGossipCuts (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty) :
     Node.BlockLaws AsChainShape.encodeAC (nd.st.1 hn).envelope.self (nd.st.1 hn).envelope.now
       (nd.st.1 hn).node (dutiesGossipCuts S epochOf rho hn v t nd ds) := by
   rw [dutiesGossipCuts]
@@ -896,8 +871,7 @@ theorem blockLaws_dutiesGossipCuts (v : V) (t : Time)
 
 omit [DecidableEq V] in
 theorem blockLaws_engineTickCuts (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E)) :
+    (nd : Model.Node (dynastyProto S epochOf E)) :
     Node.BlockLaws AsChainShape.encodeAC (nd.st.1 hn).envelope.self t
       (nd.st.1 hn).node (engineTickCuts S epochOf rho hn v t nd) := by
   classical
@@ -905,14 +879,14 @@ theorem blockLaws_engineTickCuts (v : V) (t : Time)
   dsimp only
   split
   · exact blockLaws_dutiesGossipCuts S epochOf rho hn v t
-      ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock nd.st t
+      ⟨(dynastyProto S epochOf E).clock nd.st t
         (Model.mempool rho.inbox v t), nd.seen⟩ _
   · exact .nil _
 
 omit [DecidableEq V] in
 theorem blockLaws_engineDeliveryCuts (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (o : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (o : (dynastyProto S epochOf E).Object) :
     Node.BlockLaws AsChainShape.encodeAC (nd.st.1 hn).envelope.self (nd.st.1 hn).envelope.now
       (nd.st.1 hn).node (engineDeliveryCuts S epochOf rho hn v t nd o) := by
   rw [engineDeliveryCuts]
@@ -924,19 +898,18 @@ theorem blockLaws_engineDeliveryCuts (v : V) (t : Time)
     have ht := congrArg Prod.snd h
     dsimp only at hk ht
     have hr :
-        (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).process
+        (((dynastyProto S epochOf E).process
             nd.st o
         (Model.digests rho.hash o)).1 hn) =
         AsChainShape.process (nd.st.1 hn) o (Model.digests rho.hash o) := by rfl
     simpa only [hr, hk, ht] using blockLaws_dutiesGossipCuts S epochOf rho hn v t
-      ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).process nd.st o
+      ⟨(dynastyProto S epochOf E).process nd.st o
         (Model.digests rho.hash o), nd.seen ++ [o]⟩ _
 
 theorem blockLaws_engineEventCuts (v : V)
-    (w : V → Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E))
+    (w : V → Model.Node (dynastyProto S epochOf E))
     (e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object)
+        (dynastyProto S epochOf E).Object)
     (hkey : ((w v).st.1 hn).envelope.self = rho.ownKey v) :
     Node.BlockLaws AsChainShape.encodeAC (rho.ownKey v)
       (engineEventClock S epochOf hn v w e) ((w v).st.1 hn).node
@@ -968,8 +941,8 @@ theorem blockLaws_engineEventCuts (v : V)
 
 omit [DecidableEq V] in
 theorem acLaws_actCuts
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (st : (dynastyProto S epochOf E).State)
+    (d : (dynastyProto S epochOf E).Duty) :
     Node.ACLaws AsChainShape.encodeAC (st.1 hn).envelope.self (st.1 hn).envelope.now
       (st.1 hn).node (actCuts S epochOf hn st d) := by
   cases d with
@@ -980,9 +953,8 @@ theorem acLaws_actCuts
 
 omit [DecidableEq V] in
 theorem acLaws_releaseCuts (k : Model.Key (pubOf E))
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (cs : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E).Object) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (cs : List (dynastyProto S epochOf E).Object) :
     Node.ACLaws AsChainShape.encodeAC (nd.st.1 hn).envelope.self (nd.st.1 hn).envelope.now
       (nd.st.1 hn).node (releaseCuts S epochOf rho hn k nd cs) := by
   induction cs generalizing nd with
@@ -998,21 +970,20 @@ theorem acLaws_releaseCuts (k : Model.Key (pubOf E))
         have ht := congrArg Prod.snd h
         dsimp only at hk ht
         have hr :
-            (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-                E).recordOwn
+            (((dynastyProto S epochOf E).recordOwn
             nd.st c
             (Model.digests rho.hash c)).1 hn) =
             AsChainShape.recordOwn (nd.st.1 hn) c (Model.digests rho.hash c) := by rfl
         simpa only [hr, hk, ht] using ih
-          ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).recordOwn
+          ⟨(dynastyProto S epochOf E).recordOwn
               nd.st c
             (Model.digests rho.hash c), nd.seen ++ [c]⟩
     · exact ih nd
 
 omit [DecidableEq V] in
 theorem acLaws_dutyCuts (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (d : (dynastyProto S epochOf E).Duty) :
     Node.ACLaws AsChainShape.encodeAC (nd.st.1 hn).envelope.self (nd.st.1 hn).envelope.now
       (nd.st.1 hn).node (dutyCuts S epochOf rho hn v nd d) := by
   classical
@@ -1026,18 +997,18 @@ theorem acLaws_dutyCuts (v : V)
       have ht := congrArg Prod.snd h
       dsimp only at hk ht
       simpa only [hk, ht] using acLaws_releaseCuts S epochOf rho hn (rho.ownKey v)
-        ⟨((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+        ⟨((dynastyProto S epochOf E).act nd.st
             d).1,
             nd.seen⟩
         (rho.signedCandidate v d
-          ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+          ((dynastyProto S epochOf E).act nd.st
               d).2)
   · exact Node.acLaws_nil _ _ _ _
 
 omit [DecidableEq V] in
 theorem acLaws_dutiesCuts (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty) :
     Node.ACLaws AsChainShape.encodeAC (nd.st.1 hn).envelope.self (nd.st.1 hn).envelope.now
       (nd.st.1 hn).node (dutiesCuts S epochOf rho hn v nd ds) := by
   induction ds generalizing nd with
@@ -1055,8 +1026,8 @@ theorem acLaws_dutiesCuts (v : V)
 
 omit [DecidableEq V] in
 theorem acLaws_dutiesGossipCuts (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty) :
     Node.ACLaws AsChainShape.encodeAC (nd.st.1 hn).envelope.self (nd.st.1 hn).envelope.now
       (nd.st.1 hn).node (dutiesGossipCuts S epochOf rho hn v t nd ds) := by
   rw [dutiesGossipCuts]
@@ -1072,8 +1043,7 @@ theorem acLaws_dutiesGossipCuts (v : V) (t : Time)
 
 omit [DecidableEq V] in
 theorem acLaws_engineTickCuts (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E)) :
+    (nd : Model.Node (dynastyProto S epochOf E)) :
     Node.ACLaws AsChainShape.encodeAC (nd.st.1 hn).envelope.self t
       (nd.st.1 hn).node (engineTickCuts S epochOf rho hn v t nd) := by
   classical
@@ -1081,14 +1051,14 @@ theorem acLaws_engineTickCuts (v : V) (t : Time)
   dsimp only
   split
   · exact acLaws_dutiesGossipCuts S epochOf rho hn v t
-      ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock nd.st t
+      ⟨(dynastyProto S epochOf E).clock nd.st t
         (Model.mempool rho.inbox v t), nd.seen⟩ _
   · exact Node.acLaws_nil _ _ _ _
 
 omit [DecidableEq V] in
 theorem acLaws_engineDeliveryCuts (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (o : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (o : (dynastyProto S epochOf E).Object) :
     Node.ACLaws AsChainShape.encodeAC (nd.st.1 hn).envelope.self (nd.st.1 hn).envelope.now
       (nd.st.1 hn).node (engineDeliveryCuts S epochOf rho hn v t nd o) := by
   rw [engineDeliveryCuts]
@@ -1100,19 +1070,18 @@ theorem acLaws_engineDeliveryCuts (v : V) (t : Time)
     have ht := congrArg Prod.snd h
     dsimp only at hk ht
     have hr :
-        (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).process
+        (((dynastyProto S epochOf E).process
             nd.st o
         (Model.digests rho.hash o)).1 hn) =
         AsChainShape.process (nd.st.1 hn) o (Model.digests rho.hash o) := by rfl
     simpa only [hr, hk, ht] using acLaws_dutiesGossipCuts S epochOf rho hn v t
-      ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).process nd.st o
+      ⟨(dynastyProto S epochOf E).process nd.st o
         (Model.digests rho.hash o), nd.seen ++ [o]⟩ _
 
 theorem acLaws_engineEventCuts (v : V)
-    (w : V → Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E))
+    (w : V → Model.Node (dynastyProto S epochOf E))
     (e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object)
+        (dynastyProto S epochOf E).Object)
     (hkey : ((w v).st.1 hn).envelope.self = rho.ownKey v) :
     Node.ACLaws AsChainShape.encodeAC (rho.ownKey v)
       (engineEventClock S epochOf hn v w e) ((w v).st.1 hn).node
@@ -1231,8 +1200,8 @@ theorem timedMicroState_ac_law (v : V) (i k : Nat) (t : Time)
 
 omit [DecidableEq V] in
 theorem fgLaws_actCuts
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (st : (dynastyProto S epochOf E).State)
+    (d : (dynastyProto S epochOf E).Duty) :
     Node.FGLaws AsChainShape.encodeAC (st.1 hn).envelope.self (st.1 hn).envelope.now
       (st.1 hn).node (actCuts S epochOf hn st d) := by
   cases d with
@@ -1243,9 +1212,8 @@ theorem fgLaws_actCuts
 
 omit [DecidableEq V] in
 theorem fgLaws_releaseCuts (k : Model.Key (pubOf E))
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (cs : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E).Object) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (cs : List (dynastyProto S epochOf E).Object) :
     Node.FGLaws AsChainShape.encodeAC (nd.st.1 hn).envelope.self (nd.st.1 hn).envelope.now
       (nd.st.1 hn).node (releaseCuts S epochOf rho hn k nd cs) := by
   induction cs generalizing nd with
@@ -1261,21 +1229,20 @@ theorem fgLaws_releaseCuts (k : Model.Key (pubOf E))
         have ht := congrArg Prod.snd h
         dsimp only at hk ht
         have hr :
-            (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-                E).recordOwn
+            (((dynastyProto S epochOf E).recordOwn
             nd.st c
             (Model.digests rho.hash c)).1 hn) =
             AsChainShape.recordOwn (nd.st.1 hn) c (Model.digests rho.hash c) := by rfl
         simpa only [hr, hk, ht] using ih
-          ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).recordOwn
+          ⟨(dynastyProto S epochOf E).recordOwn
               nd.st c
             (Model.digests rho.hash c), nd.seen ++ [c]⟩
     · exact ih nd
 
 omit [DecidableEq V] in
 theorem fgLaws_dutyCuts (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (d : (dynastyProto S epochOf E).Duty) :
     Node.FGLaws AsChainShape.encodeAC (nd.st.1 hn).envelope.self (nd.st.1 hn).envelope.now
       (nd.st.1 hn).node (dutyCuts S epochOf rho hn v nd d) := by
   classical
@@ -1289,18 +1256,18 @@ theorem fgLaws_dutyCuts (v : V)
       have ht := congrArg Prod.snd h
       dsimp only at hk ht
       simpa only [hk, ht] using fgLaws_releaseCuts S epochOf rho hn (rho.ownKey v)
-        ⟨((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+        ⟨((dynastyProto S epochOf E).act nd.st
             d).1,
             nd.seen⟩
         (rho.signedCandidate v d
-          ((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).act nd.st
+          ((dynastyProto S epochOf E).act nd.st
               d).2)
   · exact Node.fgLaws_nil _ _ _ _
 
 omit [DecidableEq V] in
 theorem fgLaws_dutiesCuts (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty) :
     Node.FGLaws AsChainShape.encodeAC (nd.st.1 hn).envelope.self (nd.st.1 hn).envelope.now
       (nd.st.1 hn).node (dutiesCuts S epochOf rho hn v nd ds) := by
   induction ds generalizing nd with
@@ -1318,8 +1285,8 @@ theorem fgLaws_dutiesCuts (v : V)
 
 omit [DecidableEq V] in
 theorem fgLaws_dutiesGossipCuts (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty) :
     Node.FGLaws AsChainShape.encodeAC (nd.st.1 hn).envelope.self (nd.st.1 hn).envelope.now
       (nd.st.1 hn).node (dutiesGossipCuts S epochOf rho hn v t nd ds) := by
   rw [dutiesGossipCuts_eq]
@@ -1336,21 +1303,20 @@ theorem fgLaws_dutiesGossipCuts (v : V) (t : Time)
 
 omit [DecidableEq V] in
 theorem fgLaws_engineTickCuts (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E)) :
+    (nd : Model.Node (dynastyProto S epochOf E)) :
     Node.FGLaws AsChainShape.encodeAC (nd.st.1 hn).envelope.self t
       (nd.st.1 hn).node (engineTickCuts S epochOf rho hn v t nd) := by
   rw [engineTickCuts_eq]
   split
   · exact fgLaws_dutiesGossipCuts S epochOf rho hn v t
-      ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).clock nd.st t
+      ⟨(dynastyProto S epochOf E).clock nd.st t
         (Model.mempool rho.inbox v t), nd.seen⟩ _
   · exact Node.fgLaws_nil _ _ _ _
 
 omit [DecidableEq V] in
 theorem fgLaws_engineDeliveryCuts (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (o : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object) :
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (o : (dynastyProto S epochOf E).Object) :
     Node.FGLaws AsChainShape.encodeAC (nd.st.1 hn).envelope.self (nd.st.1 hn).envelope.now
       (nd.st.1 hn).node (engineDeliveryCuts S epochOf rho hn v t nd o) := by
   rw [engineDeliveryCuts_eq]
@@ -1362,19 +1328,18 @@ theorem fgLaws_engineDeliveryCuts (v : V) (t : Time)
     have ht := congrArg Prod.snd h
     dsimp only at hk ht
     have hr :
-        (((protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).process
+        (((dynastyProto S epochOf E).process
             nd.st o
         (Model.digests rho.hash o)).1 hn) =
         AsChainShape.process (nd.st.1 hn) o (Model.digests rho.hash o) := by rfl
     simpa only [hr, hk, ht] using fgLaws_dutiesGossipCuts S epochOf rho hn v t
-      ⟨(protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).process nd.st o
+      ⟨(dynastyProto S epochOf E).process nd.st o
         (Model.digests rho.hash o), nd.seen ++ [o]⟩ _
 
 theorem fgLaws_engineEventCuts (v : V)
-    (w : V → Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-        E))
+    (w : V → Model.Node (dynastyProto S epochOf E))
     (e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object)
+        (dynastyProto S epochOf E).Object)
     (hkey : ((w v).st.1 hn).envelope.self = rho.ownKey v) :
     Node.FGLaws AsChainShape.encodeAC (rho.ownKey v)
       (engineEventClock S epochOf hn v w e) ((w v).st.1 hn).node

@@ -13,7 +13,7 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 /-- Valid delivery schedules retain the receipt time in the native pre-store.
@@ -58,7 +58,7 @@ theorem received_attestation_time (hv : rho.ExecutionValid) {v : V} {i : Nat}
 including the delivery/tick ordering at equal times. -/
 theorem event_before_of_time_lt (hv : rho.ExecutionValid) {i r : Nat}
     {e f : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e) (hf : rho.events[r]? = some f)
     (ht : e.time < f.time) : i < r := by
   by_contra h

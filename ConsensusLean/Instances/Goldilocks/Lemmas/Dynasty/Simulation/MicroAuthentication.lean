@@ -197,13 +197,13 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
 omit [DecidableEq V] in
 private theorem actCuts_not_block
-    (st : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).State)
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (st : (dynastyProto S epochOf E).State)
+    (d : (dynastyProto S epochOf E).Duty)
     (B : Blk (S.params (pubOf E) hn)) :
     .fg (.block B acc) ∉ actCuts S epochOf hn st d := by
   cases d with
@@ -214,14 +214,14 @@ private theorem actCuts_not_block
 
 omit [DecidableEq V] in
 private theorem releaseCuts_block_source (key : Model.Key (pubOf E))
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (cs : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (cs : List (dynastyProto S epochOf E).Object)
     (B : Blk (S.params (pubOf E) hn))
     (hown : ∀ c ∈ cs, CanonicalOwn (sp := S.params (pubOf E) hn) c)
     (hc : .fg (.block B acc) ∈ releaseCuts S epochOf rho hn key nd cs) :
     blockObj (S.params (pubOf E) hn) B ∈
         (Model.releaseAll
-            (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+            (dynastyProto S epochOf E)
           rho.hash key nd cs).2 ∧
       B.root = taggedRoot S.genesisRoot (rho.hash (headerOf (S.params (pubOf E) hn) B)) ∧
         B.parent ≠ none := by
@@ -247,8 +247,8 @@ private theorem releaseCuts_block_source (key : Model.Key (pubOf E))
 
 omit [DecidableEq V] in
 private theorem dutyCuts_block_source (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (d : (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (d : (dynastyProto S epochOf E).Duty)
     (B : Blk (S.params (pubOf E) hn))
     (hc : .fg (.block B acc) ∈ dutyCuts S epochOf rho hn v nd d) :
     blockObj (S.params (pubOf E) hn) B ∈ (rho.dutyStep v nd d).2 ∧
@@ -267,8 +267,8 @@ private theorem dutyCuts_block_source (v : V)
 
 omit [DecidableEq V] in
 private theorem dutiesCuts_block_source (v : V)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty)
     (B : Blk (S.params (pubOf E) hn))
     (hc : .fg (.block B acc) ∈ dutiesCuts S epochOf rho hn v nd ds) :
     blockObj (S.params (pubOf E) hn) B ∈ (rho.runDuties v nd ds).2 ∧
@@ -287,15 +287,14 @@ private theorem dutiesCuts_block_source (v : V)
 
 omit [DecidableEq V] in
 private theorem gossipCuts_not_block (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
+    (nd : Model.Node (dynastyProto S epochOf E))
     (B : Blk (S.params (pubOf E) hn)) :
     .fg (.block B acc) ∉ releaseCuts S epochOf rho hn (rho.ownKey v) nd
       (Model.gossipCandidates
-          (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf)))
-              E) nd.st t) := by
+          (dynastyProto S epochOf E) nd.st t) := by
   intro hc
   have hg (o) (ho : o ∈ Model.gossipCandidates
-      (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E) nd.st t) :
+      (dynastyProto S epochOf E) nd.st t) :
       CanonicalOwn (sp := S.params (pubOf E) hn) o := by
     obtain ⟨mc, _, rfl⟩ := Model.mem_gossipCandidates.mp ho
     rw (config := { transparency := .default }) [canonicalOwn_iff]
@@ -310,8 +309,8 @@ private theorem gossipCuts_not_block (v : V) (t : Time)
 
 omit [DecidableEq V] in
 theorem dutiesGossipCuts_block_source (v : V) (t : Time)
-    (nd : Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E))
-    (ds : List (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Duty)
+    (nd : Model.Node (dynastyProto S epochOf E))
+    (ds : List (dynastyProto S epochOf E).Duty)
     (B : Blk (S.params (pubOf E) hn))
     (hc : .fg (.block B acc) ∈ dutiesGossipCuts S epochOf rho hn v t nd ds) :
     blockObj (S.params (pubOf E) hn) B ∈ (rho.runDuties v nd ds).2 ∧
@@ -326,7 +325,7 @@ theorem dutiesGossipCuts_block_source (v : V) (t : Time)
 and authenticates the header hash before the state update is projected. -/
 theorem timedCutsAt_block_call_source {i j : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e) {t : Time} (B : Blk (S.params (pubOf E) hn))
     (hc : (timedCutsAt S epochOf rho hn e.node i)[j]? = some (t, .fg (.block B acc))) :
     B.root = taggedRoot S.genesisRoot (rho.hash (headerOf (S.params (pubOf E) hn) B)) ∧
@@ -373,7 +372,7 @@ theorem timedCutsAt_block_call_source {i j : Nat}
 
 theorem timedCutsAt_block_source {i j : Nat}
     {e : Model.Event V
-        (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E).Object}
+        (dynastyProto S epochOf E).Object}
     (he : rho.events[i]? = some e) {t : Time} (B : Blk (S.params (pubOf E) hn))
     (hc : (timedCutsAt S epochOf rho hn e.node i)[j]? = some (t, .fg (.block B true))) :
     B.root = taggedRoot S.genesisRoot (rho.hash (headerOf (S.params (pubOf E) hn) B)) ∧

@@ -12,13 +12,13 @@ open Consensus.Model (pubOf protoOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
-  (rho : Model.Run (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+  (rho : Model.Run (dynastyFamily S epochOf) E)
 
 /-- Native engine-cut history. Each successor executes the actual dynasty
 adapter, including its registry-dependent FG transition. There is deliberately
 no stock node-run claim here. Cuts are engine cuts, not AC handler micro-cuts. -/
 noncomputable def timedWorld : Nat → V →
-    Model.Node (protoOf (compiled (Shape.unweighted (AsChainShape.goldilocks S epochOf))) E)
+    Model.Node (dynastyProto S epochOf E)
   | 0 => rho.stateBefore 0
   | i + 1 => match rho.events[i]? with
     | none => timedWorld i
