@@ -4,9 +4,14 @@ public import ConsensusLean.Instances.Goldilocks.Dynasty.AsChainShape
 
 @[expose] public section
 
-/-! # Pending dynasty headlines
+/-! # Dynasty headlines
 
-These trusted statements are not yet proved and are outside the Challenge/Solution endpoint.
+These trusted statements are proved, outside the Challenge/Solution endpoint:
+`DynamicMeetsObligations`, `DynamicGoldilocksCorrect` and
+`DynamicGoldilocksCorrectWithExcuses` in `Lemmas.Dynasty.Endpoint.Headlines`, and
+`DynamicPremisesRealizable` in `Lemmas.Dynasty.Realizable.Targets`. Both modules are in
+`proved_milestone_modules` (`scripts/boundaries.toml`), so check.sh step 3b keeps their
+closure free of unfinished proofs.
 
 Scope: the dynamic claim covers request-driven membership only, deposits and exits under the
 canonical `Valset.members`. Stake changes that come from no request (rewards, inactivity
