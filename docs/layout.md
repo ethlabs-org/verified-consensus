@@ -73,6 +73,12 @@ failure kind) runs in check.sh step 2. Today's deviations from the matrix are re
 `[[exception]]` entries, each with its reason. An exception lets the modules under its `from` depend on the modules
 under its `to` (and so on what those reach), never the importers of the `from` modules; none starts in a
 trusted layer, and every `from` and `to` entry, and every (`from`, `to`) pair of an entry, must be used.
+The static reuse API (`[[reuse]]` entries) lists, by exact module name and grouped by area, the static proofs that the
+dynasty proofs may import, and for each area its consumers as module prefixes: a directory of `Lemmas.Dynasty` when at
+least a third of its modules use the area, otherwise the using modules by name. Only modules under an entry's
+consumers may import its modules (a consumer of one area gets nothing from another); the closure walk stops there as at
+an exception, every listed module and consumer prefix must be used, and a listed module is never trusted, protected or
+already allowed to its consumers.
 
 The trusted layers' closure holds only trusted modules and the pinned base set: it cannot reach proofs,
 instances, the solution, tests or fixtures (`CheckFixtures`, `CheckDeclsTest`, `Challenge`).

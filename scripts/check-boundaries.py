@@ -38,6 +38,16 @@ Imports (each module, each import): an edge outside `allow` fails unless an `[[e
   unknown top-level name, `import all`, and an import of a generated root or an import-only aggregate
   (except `init_module`) fail unless the importing layer has `may_import_all` / `may_import_roots` (the
   tests); an aggregate import is still held to `allow`.
+Reuse (the static reuse API): each `[[reuse]]` entry (`name`, `consumers`, `modules`, `reason`) lets every module
+  under one of its `consumers` (module prefixes: a directory of the dynasty proofs, or an exact module) import the
+  exact modules listed in `modules`, as an exception would: the closure walk of a consumer module stops at a listed
+  module (its closure is checked as its own), and the entry rule of milestone layers still applies. It extends
+  neither to other modules nor to the importers of a consumer module, and a consumer of one entry gets nothing
+  from another. Fails as config: a `modules` entry that is not a module of a layer (a prefix is not), a module
+  listed twice, a listed module in a trusted or protected layer or in the own or an allowed layer of a consumer
+  module (redundant), a consumer prefix that meets no module of a layer or meets a trusted or protected layer, a
+  consumer prefix under another of the same entry, and an unused listed module or consumer prefix (one whose
+  imports, direct or in a closure walk, no entry approves).
 Init chain: every module of a layer, except under an `init_exempt` prefix, reaches `init_module` through
   public imports.
 Visibility: the attribute `expose` (whole-file `@[expose] public section`, on a declaration, or
@@ -64,7 +74,7 @@ Surfaces (the inventory's 7th column; one snapshot file scripts/instance-spec-sn
 Independence: each `[[independence]]` entry selects root modules (`surfaces`: the protected-surface modules of
   those surfaces; `trusted = true`: the trusted layers' modules; `modules`: module prefixes) and fails
   (FAIL[independence], with a shortest import path) if their whole import closure, walked over every direct
-  import whatever the layer matrix and the exceptions allow, holds a module under an `exclude` prefix. A
+  import whatever the layer matrix, the exceptions and the reuse entries allow, holds a module under an `exclude` prefix. A
   surface outside protected_surfaces, a `modules` or `exclude` entry that meets no module, and an entry that
   selects no module fail as config.
 Failure tags: FAIL[config] FAIL[layer] FAIL[milestone] FAIL[import] FAIL[entry] FAIL[umbrella]
@@ -76,7 +86,7 @@ from pathlib import Path
 
 REQUIRED_KEYS = {"base", "fixture_libs", "tool_exes", "init_module", "init_exempt", "milestone_parents",
                  "forbidden_imports", "lib", "layer", "checks"}
-TOP_KEYS = REQUIRED_KEYS | {"exception", "tool_libs", "independence"}
+TOP_KEYS = REQUIRED_KEYS | {"exception", "tool_libs", "independence", "reuse"}
 # [checks]: read by scripts/check.sh (and trusted_paths by CI's review-boundary job); a new key is added here.
 CHECKS_KEYS = {"proofs_component_prefixes", "noconst_exempt", "theorems_mode", "review_axioms_module", "review_root",
                "challenge_module", "solution_module", "statements_module", "milestone_statements_modules",
@@ -88,6 +98,7 @@ LAYER_KEYS = {"name", "prefixes", "allow", "trusted", "protected", "surface", "s
               "may_import_all", "about"}
 EXCEPTION_KEYS = {"from", "to", "reason"}
 INDEPENDENCE_KEYS = {"name", "surfaces", "trusted", "modules", "exclude"}
+REUSE_KEYS = {"name", "consumers", "modules", "reason"}
 
 def under(m, prefix):  # module-name prefix, component-wise: A covers A and A.x, not AB
     return m == prefix or m.startswith(prefix + ".")
@@ -281,6 +292,22 @@ def validate(cfg):  # the shape of boundaries.toml (FAIL[config] findings)
             bad(f"{what}: selects no root (surfaces, modules or trusted = true)")
         if not strings(e.get("exclude"), nonempty=True):
             bad(f"{what}: exclude must be a nonempty list of module prefixes")
+    entries = cfg.get("reuse", [])
+    if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
+        bad("reuse must be an array of tables [[reuse]]")
+        entries = []
+    for n, e in enumerate(entries, 1):
+        what = f"[[reuse]] {e.get('name', n)}"
+        for k in sorted(set(e) - REUSE_KEYS):
+            bad(f"{what}: unknown key {k}")
+        if not isinstance(e.get("name"), str) or not e.get("name"):
+            bad(f"{what}: no name")
+        if not strings(e.get("consumers"), nonempty=True):
+            bad(f"{what}: consumers must be a nonempty list of module prefixes")
+        if not strings(e.get("modules"), nonempty=True):
+            bad(f"{what}: modules must be a nonempty list of module names")
+        if not isinstance(e.get("reason"), str) or not e.get("reason", "").strip():
+            bad(f"{what}: no reason")
     return fails
 
 def deps_json(files):  # lean --deps-json over files: one result per file, in order
@@ -502,6 +529,41 @@ def check(tree, cfg_path, lakefile, parse=deps_json, inventory_out=None, graph_o
     for n, e in sorted(entry.items()):
         if any(layer.get(m) == n for m in owner) and e not in owner:
             fails.append(f"FAIL[milestone] layer {n} has modules but no entry module {e}")
+    reuse = cfg.get("reuse", [])  # the static reuse API: module -> its entry (1-based); consumer prefixes per entry
+    reuse_of, consumers = {}, {}
+    for k, e in enumerate(reuse, 1):
+        consumers[k] = e["consumers"]
+        reach = set()  # the layers of the consumer modules: a listed module in one of them, or allowed to one, is redundant
+        for c in e["consumers"]:
+            Ls = {layer[m] for m in layer if under(m, c) and layer[m] is not None}
+            if not Ls:
+                fails.append(f"FAIL[config] [[reuse]] {e['name']}: consumer {c} meets no module of a layer")
+            for L in sorted(x for x in Ls if x in trusted or x in protected):
+                fails.append(f"FAIL[config] [[reuse]] {e['name']}: consumer {c} meets the trusted or protected layer {L}")
+            for d in e["consumers"]:
+                if d != c and under(c, d):
+                    fails.append(f"FAIL[config] [[reuse]] {e['name']}: consumer {c} lies under the consumer {d}")
+            reach |= {(c, L) for L in Ls}
+        for i in e["modules"]:
+            if i in reuse_of:
+                fails.append(f"FAIL[config] [[reuse]] {e['name']}: module {i} is listed twice (also in "
+                             f"[[reuse]] {reuse[reuse_of[i] - 1]['name']})"); continue
+            reuse_of[i] = k
+            Li = layer.get(i)
+            if Li is None:
+                fails.append(f"FAIL[config] [[reuse]] {e['name']}: {i} is not a module of a layer (exact module "
+                             "names, not prefixes)")
+            elif Li in trusted or Li in protected:
+                fails.append(f"FAIL[config] [[reuse]] {e['name']}: {i} is in the trusted or protected layer {Li}")
+            else:
+                for c in sorted({c for c, L in reach if Li == L or Li in allow[L]}):
+                    fails.append(f"FAIL[config] [[reuse]] {e['name']}: {i} (layer {Li}) is already allowed to the "
+                                 f"consumer {c}: remove it")
+    def reused(x, y):  # (reuse entry, consumer prefix, module) that let module x import or reach module y
+        k = reuse_of.get(y)
+        c = next((c for c in consumers[k] if under(x, c)), None) if k else None
+        return (k, c, y) if c else None
+    reuse_used = set()
     init = cfg["init_module"]
     if layer.get(init) is None:
         fails.append(f"FAIL[config] init_module {init} is not a module of a layer")
@@ -590,6 +652,9 @@ def check(tree, cfg_path, lakefile, parse=deps_json, inventory_out=None, graph_o
             return False
         if Li in allow[L]:
             return True
+        if (r := reused(m, i)):
+            reuse_used.add(r)
+            return True
         if (cov := covers(m, i)):
             used.update(cov)
             return True
@@ -646,7 +711,9 @@ def check(tree, cfg_path, lakefile, parse=deps_json, inventory_out=None, graph_o
                 if Li is not None and Li not in ok:
                     if m == s or not edge_ok(m, i):
                         continue  # a direct import: approved by an exception (edge_ok), or reported above
-                    if (cov := covers(s, i)):
+                    if (r := reused(s, i)):
+                        reuse_used.add(r)  # a listed module of the static reuse API: its own closure is its own check
+                    elif (cov := covers(s, i)):
                         used.update(cov)  # an approved dependency of s: its own closure is its own check
                     else:  # m -> i is an exception of m, not of s
                         fails.append(f"FAIL[import] {i} (layer {Li}) reached from {' -> '.join(path[m])} (layer {L})")
@@ -666,6 +733,14 @@ def check(tree, cfg_path, lakefile, parse=deps_json, inventory_out=None, graph_o
                     if (k, f, t) not in used:
                         fails.append(f"FAIL[config] exception {k}: pair {f} -> {t} covers no import: "
                                      "split the entry")
+    for k, e in enumerate(reuse, 1):  # every listed module and every consumer is used, as for exceptions
+        for i in e["modules"]:
+            if reuse_of.get(i) == k and not any(u[0] == k and u[2] == i for u in reuse_used):
+                fails.append(f"FAIL[config] [[reuse]] {e['name']}: no consumer imports {i}: remove it")
+        for c in e["consumers"]:
+            if not any(u[0] == k and u[1] == c for u in reuse_used):
+                fails.append(f"FAIL[config] [[reuse]] {e['name']}: the consumer {c} imports none of its modules: "
+                             "remove it")
     fails.extend(block_instance_paths(direct))  # no exceptions or forwarding back into Instances
     for e in cfg.get("independence", []):  # the whole import closure, whatever the matrix and exceptions allow
         name = e["name"]

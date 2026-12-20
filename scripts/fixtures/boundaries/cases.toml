@@ -2161,3 +2161,613 @@ name = "static"
 surface = ["g"]
 modules = ["FxSol"]
 exclude = ["Fx.Dyn"]'''], ['"Main", "Sol"]', '"Main", "Sol", "Inst", "Dyn"]']]
+
+# --- the static reuse API ([[reuse]]) -------------------------------------------------------------
+# A module under the consumer prefix (Fx.Dyn) imports a listed module of another layer (Growing) whose closure reaches
+# Proofs.P, which Dyn may not import: it passes, because the closure walk stops at the listed module (whose closure is
+# checked as its own).
+[ReuseStopsWalk]
+files."Fx/Growing/Lemmas/G.lean" = "module\n\npublic import Fx.Proofs.P.Main\n\ntheorem g : S := p\n"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Growing.Lemmas.G\n\ntheorem d : S := g\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Init"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Growing"
+prefixes = ["Fx.Growing.Lemmas"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Main"'''], ['''[checks]''', '''[[reuse]]
+name = "r"
+consumers = ["Fx.Dyn"]
+modules = ["Fx.Growing.Lemmas.G"]
+reason = "case"
+
+[checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
+
+# Control: the same import without the entry fails.
+[ReuseControlNoEntry]
+expect = "FAIL[import] Fx.Growing.Lemmas.G (layer Growing) imported by Fx.Dyn.D (layer Dyn)"
+files."Fx/Growing/Lemmas/G.lean" = "module\n\npublic import Fx.Proofs.P.Main\n\ntheorem g : S := p\n"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Growing.Lemmas.G\n\ntheorem d : S := g\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Init"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Growing"
+prefixes = ["Fx.Growing.Lemmas"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Main"'''], ['''[checks]''', '''[checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
+
+# A module outside every consumer prefix (Fx.Lemmas.N, another layer) importing the listed module still fails.
+[ReuseNonConsumer]
+expect = "FAIL[import] Fx.Growing.Lemmas.G (layer Growing) imported by Fx.Lemmas.N (layer Lemmas)"
+files."Fx/Growing/Lemmas/G.lean" = "module\n\npublic import Fx.Proofs.P.Main\n\ntheorem g : S := p\n"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Growing.Lemmas.G\n\ntheorem d : S := g\n"
+files."Fx/Lemmas/N.lean" = "module\n\npublic import Fx.Lemmas.L\npublic import Fx.Growing.Lemmas.G\n\ntheorem n : S := l\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Init"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Growing"
+prefixes = ["Fx.Growing.Lemmas"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Main"'''], ['''[checks]''', '''[[reuse]]
+name = "r"
+consumers = ["Fx.Dyn"]
+modules = ["Fx.Growing.Lemmas.G"]
+reason = "case"
+
+[checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
+
+# The entry does not extend to the importers of a consumer module: Dyn2 may import Dyn, not Growing.
+[ReuseImporterOfConsumer]
+expect = "FAIL[import] Fx.Growing.Lemmas.G (layer Growing) reached from Fx.Dyn2.E -> Fx.Dyn.D (layer Dyn2)"
+files."Fx/Growing/Lemmas/G.lean" = "module\n\npublic import Fx.Proofs.P.Main\n\ntheorem g : S := p\n"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Growing.Lemmas.G\n\ntheorem d : S := g\n"
+files."Fx/Dyn2/E.lean" = "module\n\npublic import Fx.Dyn.D\n\ntheorem e : S := d\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Dyn2.E\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Init"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Growing"
+prefixes = ["Fx.Growing.Lemmas"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Dyn2"
+prefixes = ["Fx.Dyn2"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Dyn"]
+
+[[layer]]
+name = "Main"'''], ['''[checks]''', '''[[reuse]]
+name = "r"
+consumers = ["Fx.Dyn"]
+modules = ["Fx.Growing.Lemmas.G"]
+reason = "case"
+
+[checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn", "Dyn2"]''']]
+
+# An unknown key (a prefix list would permit more than the exact modules).
+[ReuseUnknownKey]
+expect = "FAIL[config] [[reuse]] r: unknown key prefixes"
+files."Fx/Growing/Lemmas/G.lean" = "module\n\npublic import Fx.Proofs.P.Main\n\ntheorem g : S := p\n"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Growing.Lemmas.G\n\ntheorem d : S := g\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Init"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Growing"
+prefixes = ["Fx.Growing.Lemmas"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Main"'''], ['''[checks]''', '''[[reuse]]
+name = "r"
+consumers = ["Fx.Dyn"]
+modules = ["Fx.Growing.Lemmas.G"]
+reason = "case"
+prefixes = ["Fx.Growing"]
+
+[checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
+
+# Every entry states its reason.
+[ReuseNoReason]
+expect = "FAIL[config] [[reuse]] r: no reason"
+files."Fx/Growing/Lemmas/G.lean" = "module\n\npublic import Fx.Proofs.P.Main\n\ntheorem g : S := p\n"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Growing.Lemmas.G\n\ntheorem d : S := g\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Init"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Growing"
+prefixes = ["Fx.Growing.Lemmas"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Main"'''], ['''[checks]''', '''[[reuse]]
+name = "r"
+consumers = ["Fx.Dyn"]
+modules = ["Fx.Growing.Lemmas.G"]
+reason = " "
+
+[checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
+
+# A prefix is not a module: entries are exact module names.
+[ReusePrefix]
+expect = "FAIL[config] [[reuse]] r: Fx.Growing.Lemmas is not a module of a layer"
+files."Fx/Growing/Lemmas/G.lean" = "module\n\npublic import Fx.Proofs.P.Main\n\ntheorem g : S := p\n"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Growing.Lemmas.G\n\ntheorem d : S := g\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Init"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Growing"
+prefixes = ["Fx.Growing.Lemmas"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Main"'''], ['''[checks]''', '''[[reuse]]
+name = "r"
+consumers = ["Fx.Dyn"]
+modules = ["Fx.Growing.Lemmas.G", "Fx.Growing.Lemmas"]
+reason = "case"
+
+[checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
+
+# A module name that names no file.
+[ReuseMissingModule]
+expect = "FAIL[config] [[reuse]] r: Fx.Growing.Lemmas.Nope is not a module of a layer"
+files."Fx/Growing/Lemmas/G.lean" = "module\n\npublic import Fx.Proofs.P.Main\n\ntheorem g : S := p\n"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Growing.Lemmas.G\n\ntheorem d : S := g\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Init"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Growing"
+prefixes = ["Fx.Growing.Lemmas"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Main"'''], ['''[checks]''', '''[[reuse]]
+name = "r"
+consumers = ["Fx.Dyn"]
+modules = ["Fx.Growing.Lemmas.G", "Fx.Growing.Lemmas.Nope"]
+reason = "case"
+
+[checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
+
+# A listed module in a trusted layer.
+[ReuseTrustedModule]
+expect = "FAIL[config] [[reuse]] r: Fx.Spec.B is in the trusted or protected layer Spec"
+files."Fx/Growing/Lemmas/G.lean" = "module\n\npublic import Fx.Proofs.P.Main\n\ntheorem g : S := p\n"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Spec.B\n\ntheorem d : S := g\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Init"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Growing"
+prefixes = ["Fx.Growing.Lemmas"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Main"'''], ['''[checks]''', '''[[reuse]]
+name = "r"
+consumers = ["Fx.Dyn"]
+modules = ["Fx.Growing.Lemmas.G", "Fx.Spec.B"]
+reason = "case"
+
+[checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
+
+# A listed module in a protected layer.
+[ReuseProtectedModule]
+expect = "FAIL[config] [[reuse]] r: Fx.Inst.A is in the trusted or protected layer Inst"
+files."Fx/Growing/Lemmas/G.lean" = "module\n\npublic import Fx.Proofs.P.Main\n\ntheorem g : S := p\n"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Inst.A\n\ntheorem d : S := g\n"
+files."Fx/Inst/A.lean" = "module\npublic import Fx.Spec.A\npublic def g : Nat := 0\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Init\npublic import Fx.Inst.A"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Growing"
+prefixes = ["Fx.Growing.Lemmas"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Inst"
+prefixes = ["Fx.Inst"]
+allow = ["Init", "ToMathlib", "Spec"]
+protected = true
+surface = "g"
+expose = true
+
+[[layer]]
+name = "Main"'''], ['''[checks]''', '''[[reuse]]
+name = "r"
+consumers = ["Fx.Dyn"]
+modules = ["Fx.Growing.Lemmas.G", "Fx.Inst.A"]
+reason = "case"
+
+[checks]'''], ['''trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]''', '''protected_surfaces = ["g"]
+trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements", "Fx/Inst"]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn", "Inst"]''']]
+
+# A listed module the consumer may import anyway (an allowed layer).
+[ReuseRedundantAllowed]
+expect = "FAIL[config] [[reuse]] r: Fx.Lemmas.L (layer Lemmas) is already allowed to the consumer Fx.Dyn"
+files."Fx/Growing/Lemmas/G.lean" = "module\n\npublic import Fx.Proofs.P.Main\n\ntheorem g : S := p\n"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Lemmas.L\n\ntheorem d : S := g\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Init"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Growing"
+prefixes = ["Fx.Growing.Lemmas"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Main"'''], ['''[checks]''', '''[[reuse]]
+name = "r"
+consumers = ["Fx.Dyn"]
+modules = ["Fx.Growing.Lemmas.G", "Fx.Lemmas.L"]
+reason = "case"
+
+[checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
+
+# A listed module in the consumer's own layer.
+[ReuseRedundantOwn]
+expect = "FAIL[config] [[reuse]] r: Fx.Dyn.D (layer Dyn) is already allowed to the consumer Fx.Dyn"
+files."Fx/Growing/Lemmas/G.lean" = "module\n\npublic import Fx.Proofs.P.Main\n\ntheorem g : S := p\n"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Growing.Lemmas.G\n\ntheorem d : S := g\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Init"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Growing"
+prefixes = ["Fx.Growing.Lemmas"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Main"'''], ['''[checks]''', '''[[reuse]]
+name = "r"
+consumers = ["Fx.Dyn"]
+modules = ["Fx.Growing.Lemmas.G", "Fx.Dyn.D"]
+reason = "case"
+
+[checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
+
+# A consumer prefix that meets a trusted layer.
+[ReuseConsumerTrusted]
+expect = "FAIL[config] [[reuse]] r: consumer Fx.Spec meets the trusted or protected layer Spec"
+files."Fx/Growing/Lemmas/G.lean" = "module\n\npublic import Fx.Proofs.P.Main\n\ntheorem g : S := p\n"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Growing.Lemmas.G\n\ntheorem d : S := g\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Init"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Growing"
+prefixes = ["Fx.Growing.Lemmas"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Main"'''], ['''[checks]''', '''[[reuse]]
+name = "r"
+consumers = ["Fx.Dyn", "Fx.Spec"]
+modules = ["Fx.Growing.Lemmas.G"]
+reason = "case"
+
+[checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
+
+# A consumer prefix that meets no module.
+[ReuseConsumerUnknown]
+expect = "FAIL[config] [[reuse]] r: consumer Fx.Dynn meets no module of a layer"
+files."Fx/Growing/Lemmas/G.lean" = "module\n\npublic import Fx.Proofs.P.Main\n\ntheorem g : S := p\n"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Growing.Lemmas.G\n\ntheorem d : S := g\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Init"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Growing"
+prefixes = ["Fx.Growing.Lemmas"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Main"'''], ['''[checks]''', '''[[reuse]]
+name = "r"
+consumers = ["Fx.Dyn", "Fx.Dynn"]
+modules = ["Fx.Growing.Lemmas.G"]
+reason = "case"
+
+[checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
+
+# A consumer prefix under another of the same entry (it would never be the one used).
+[ReuseConsumerNested]
+expect = "FAIL[config] [[reuse]] r: consumer Fx.Dyn.D lies under the consumer Fx.Dyn"
+files."Fx/Growing/Lemmas/G.lean" = "module\n\npublic import Fx.Proofs.P.Main\n\ntheorem g : S := p\n"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Growing.Lemmas.G\n\ntheorem d : S := g\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Init"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Growing"
+prefixes = ["Fx.Growing.Lemmas"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Main"'''], ['''[checks]''', '''[[reuse]]
+name = "r"
+consumers = ["Fx.Dyn", "Fx.Dyn.D"]
+modules = ["Fx.Growing.Lemmas.G"]
+reason = "case"
+
+[checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
+
+# A listed module that no consumer imports.
+[ReuseUnusedModule]
+expect = "FAIL[config] [[reuse]] r: no consumer imports Fx.Growing.Lemmas.H: remove it"
+files."Fx/Growing/Lemmas/G.lean" = "module\n\npublic import Fx.Proofs.P.Main\n\ntheorem g : S := p\n"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Growing.Lemmas.G\n\ntheorem d : S := g\n"
+files."Fx/Growing/Lemmas/H.lean" = "module\n\npublic import Fx.Lemmas.L\n\ntheorem h : S := l\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Growing.Lemmas.H\npublic import Fx.Init"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Growing"
+prefixes = ["Fx.Growing.Lemmas"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Main"'''], ['''[checks]''', '''[[reuse]]
+name = "r"
+consumers = ["Fx.Dyn"]
+modules = ["Fx.Growing.Lemmas.G", "Fx.Growing.Lemmas.H"]
+reason = "case"
+
+[checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
+
+# A consumer prefix whose modules import none of the entry's modules.
+[ReuseUnusedConsumer]
+expect = "FAIL[config] [[reuse]] r: the consumer Fx.Dyn.B imports none of its modules: remove it"
+files."Fx/Growing/Lemmas/G.lean" = "module\n\npublic import Fx.Proofs.P.Main\n\ntheorem g : S := p\n"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Growing.Lemmas.G\n\ntheorem d : S := g\n"
+files."Fx/Dyn/B/Y.lean" = "module\n\npublic import Fx.Lemmas.L\n\ntheorem y : S := l\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Dyn.B.Y\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Init"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Growing"
+prefixes = ["Fx.Growing.Lemmas"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Main"'''], ['''[checks]''', '''[[reuse]]
+name = "r"
+consumers = ["Fx.Dyn.D", "Fx.Dyn.B"]
+modules = ["Fx.Growing.Lemmas.G"]
+reason = "case"
+
+[checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
+
+# A module listed in two entries.
+[ReuseDuplicate]
+expect = "FAIL[config] [[reuse]] r2: module Fx.Growing.Lemmas.G is listed twice (also in [[reuse]] r)"
+files."Fx/Growing/Lemmas/G.lean" = "module\n\npublic import Fx.Proofs.P.Main\n\ntheorem g : S := p\n"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Growing.Lemmas.G\n\ntheorem d : S := g\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Init"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Growing"
+prefixes = ["Fx.Growing.Lemmas"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Main"'''], ['''[checks]''', '''[[reuse]]
+name = "r"
+consumers = ["Fx.Dyn"]
+modules = ["Fx.Growing.Lemmas.G"]
+reason = "case"
+
+[[reuse]]
+name = "r2"
+consumers = ["Fx.Dyn"]
+modules = ["Fx.Growing.Lemmas.G"]
+reason = "case"
+
+[checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
+
+# [[independence]] ignores the reuse entries: the closure walks through the listed module.
+[ReuseIndependence]
+expect = "FAIL[independence] static: Fx.Dyn.D -> Fx.Growing.Lemmas.G -> Fx.Proofs.P.Main reaches the excluded Fx.Proofs.P"
+files."Fx/Growing/Lemmas/G.lean" = "module\n\npublic import Fx.Proofs.P.Main\n\ntheorem g : S := p\n"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Growing.Lemmas.G\n\ntheorem d : S := g\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Init"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Growing"
+prefixes = ["Fx.Growing.Lemmas"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Main"'''], ['''[checks]''', '''[[reuse]]
+name = "r"
+consumers = ["Fx.Dyn"]
+modules = ["Fx.Growing.Lemmas.G"]
+reason = "case"
+
+[[independence]]
+name = "static"
+modules = ["Fx.Dyn"]
+exclude = ["Fx.Proofs.P"]
+
+[checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
+
+# Consumers as module prefixes: a directory (Fx.Dyn.A) and an exact module (Fx.Dyn.D) both import the listed module.
+[ReuseSubtreeConsumer]
+files."Fx/Growing/Lemmas/G.lean" = "module\n\npublic import Fx.Proofs.P.Main\n\ntheorem g : S := p\n"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Growing.Lemmas.G\n\ntheorem d : S := g\n"
+files."Fx/Dyn/A/X.lean" = "module\n\npublic import Fx.Lemmas.L\npublic import Fx.Growing.Lemmas.G\n\ntheorem x : S := l\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Dyn.A.X\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Init"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Growing"
+prefixes = ["Fx.Growing.Lemmas"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Main"'''], ['''[checks]''', '''[[reuse]]
+name = "r"
+consumers = ["Fx.Dyn.A", "Fx.Dyn.D"]
+modules = ["Fx.Growing.Lemmas.G"]
+reason = "case"
+
+[checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
+
+# A module of the same layer outside the consumer prefixes (the sibling directory Fx.Dyn.B) still fails.
+[ReuseSiblingSubtree]
+expect = "FAIL[import] Fx.Growing.Lemmas.G (layer Growing) imported by Fx.Dyn.B.Y (layer Dyn)"
+files."Fx/Growing/Lemmas/G.lean" = "module\n\npublic import Fx.Proofs.P.Main\n\ntheorem g : S := p\n"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Growing.Lemmas.G\n\ntheorem d : S := g\n"
+files."Fx/Dyn/A/X.lean" = "module\n\npublic import Fx.Lemmas.L\npublic import Fx.Growing.Lemmas.G\n\ntheorem x : S := l\n"
+files."Fx/Dyn/B/Y.lean" = "module\n\npublic import Fx.Lemmas.L\npublic import Fx.Growing.Lemmas.G\n\ntheorem y : S := l\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Dyn.A.X\npublic import Fx.Dyn.B.Y\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Init"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Growing"
+prefixes = ["Fx.Growing.Lemmas"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Main"'''], ['''[checks]''', '''[[reuse]]
+name = "r"
+consumers = ["Fx.Dyn.A", "Fx.Dyn.D"]
+modules = ["Fx.Growing.Lemmas.G"]
+reason = "case"
+
+[checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
+
+# A consumer of one entry (area r: G for Fx.Dyn.A) gets nothing from another (area r2: H for Fx.Dyn.B).
+[ReuseCrossArea]
+expect = "FAIL[import] Fx.Growing.Lemmas.H (layer Growing) imported by Fx.Dyn.A.X (layer Dyn)"
+files."Fx/Growing/Lemmas/G.lean" = "module\n\npublic import Fx.Proofs.P.Main\n\ntheorem g : S := p\n"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Lemmas.L\n\ntheorem d : S := l\n"
+files."Fx/Growing/Lemmas/H.lean" = "module\n\npublic import Fx.Lemmas.L\n\ntheorem h : S := l\n"
+files."Fx/Dyn/A/X.lean" = "module\n\npublic import Fx.Lemmas.L\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Growing.Lemmas.H\n\ntheorem x : S := l\n"
+files."Fx/Dyn/B/Y.lean" = "module\n\npublic import Fx.Lemmas.L\npublic import Fx.Growing.Lemmas.H\n\ntheorem y : S := l\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Dyn.A.X\npublic import Fx.Dyn.B.Y\npublic import Fx.Growing.Lemmas.H\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Init"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Growing"
+prefixes = ["Fx.Growing.Lemmas"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Main"'''], ['''[checks]''', '''[[reuse]]
+name = "r"
+consumers = ["Fx.Dyn.A"]
+modules = ["Fx.Growing.Lemmas.G"]
+reason = "case"
+
+[[reuse]]
+name = "r2"
+consumers = ["Fx.Dyn.B"]
+modules = ["Fx.Growing.Lemmas.H"]
+reason = "case"
+
+[checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
