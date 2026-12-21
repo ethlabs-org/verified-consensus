@@ -143,6 +143,11 @@ window $[t_s,t_s+2\Delta]$ for the beacon or $[t_{s+1},t_{s+1}+2\Delta]$ for
 FULL: the reader is awake throughout and its last restart, if any, is no later
 than the start of the slot preceding the batch.
 Saved results, the record and locks refer to refined nodes, not just roots.
+Every read projects each live lock to its deepest ancestor in the current domain, as stock does
+with its viable tree; the domain also requires a FULL node's payload to be ready. A lock stores
+the node it was written for until the node next rewrites its locks, at its HEAD vote or at an
+optimistic or regular confirmation, which stores the projection current then. Between rewrites a
+FULL lock whose envelope arrives later reads as FULL again.
 The regular slow and fast tests exclude only genesis PENDING, so they can lock genesis EMPTY.
 
 \section{Builder and payment}

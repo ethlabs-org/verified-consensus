@@ -663,6 +663,20 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   anchor and are unchanged; `deepAnchor` is definitionally unchanged. The test
   `highest_lock_sibling_tip` states the new behaviour on such a set, and the singleton-lock rejections are
   unchanged. The pq-dc specification follows after this lands.
+- **ePBS locks are projected at every read, onto the refined domain.** A lock stores the node it was written for
+  until the node next rewrites its locks: at its HEAD vote (`tryHead` stores `walk`'s `unlock`) and at an
+  optimistic or regular confirmation with a result (`optimistic` and `regular` store the new locks followed by
+  `AC.live`). Every rule reads the locks through `AC.live`, which projects each live lock to its deepest ancestor
+  in `AC.domain`, and the anchor and veto read that projection. Stock Goldilocks uses the same rule: its rules
+  read through `liveLocks` and its writes store that projection (`specs/goldilocks/tex/goldilocks-spec.tex`
+  §"Locks"). ePBS differs in three ways (`specs/epbs-goldilocks/tex/spec.tex` §"Confirmation"): (a) the domain
+  of a FULL node requires its payload to be ready (`ReadyPayload` over the held envelopes and receipt stamps), so
+  a FULL lock whose envelope the node lacks reads as an ancestor and reads as FULL again once the envelope
+  arrives, if no rewrite came in between, while stock's viable tree holds no payloads; (b) `optimistic` and
+  `regular` store a new lock unprojected, while stock projects new locks too; (c) a lock names a refined node, a
+  root and a payload status, not a root. Reason: payloads arrive after their beacons, so a projection fixed at
+  the write would keep a lock below FULL after the payload is held. Test: `live_full_lock_returns_after_envelope`
+  (`ConsensusLeanTest/EpbsGoldilocks/LockReadTime`).
 
 ### Committee modelling
 
