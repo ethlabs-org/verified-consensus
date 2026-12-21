@@ -260,8 +260,8 @@ packet cannot resurrect a ballot. Rejoin after the stock restart delay.
 \section{Outputs}
 The available and stable reads use the common refined prefix of the current
 head and confirmed record. The output walks the full tree without unlocking.
-Beacon scores use the previous live HEAD batch before two delays and the
-current live batch thereafter; status choices keep their previous-slot views.
+Beacon and status scores both use the previous live HEAD batch before two
+delays and the current live batch thereafter.
 The final read ends at the finalized beacon,
 with a payload status only for its strict ancestors, one binding block later.
 Concatenate each beacon's input and each FULL envelope's transactions in chain
