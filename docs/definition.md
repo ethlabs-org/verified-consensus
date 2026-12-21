@@ -667,7 +667,9 @@ satisfy `Run.GuardIdle`, which `ShapeObligations` requires as `GuardIdleAlways`)
 ## Reading order: the trusted files
 
 To know what `ShapeObligations F K` (or `CorrectProtocol`) means, read every file below, in this order.
-The generated library root only collects imports.
+The generated library root only collects imports. Which declarations of these files, and of the protected files, each
+certified root reaches, with their line ranges, is listed in `scripts/review-manifest.tsv` (gated by
+`scripts/check.sh` step 4; how to read it: `TRUST.md` §2).
 
 <!-- spec-files -->
 

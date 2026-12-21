@@ -1364,44 +1364,77 @@ selftest_comparator_config() {
   return "$rc"
 }
 
-# --- step 9b: review manifest (REPORT ONLY) ------------------------------------------------------------
+# --- step 4: review manifest (scripts/review-manifest.tsv) ------------------------------------------------------
 # `spec-surface manifest` over the comparator roots (the statements of COMPARATOR_STATEMENTS, one root per module):
 # the declarations of ConsensusLean they reach (theorems only in the trusted and protected modules), per-root totals
-# and the module -> roots map. Printed as NOTEs with the time it took; nothing is gated yet.
+# and the module -> roots map: what a reviewer of each root reads. Gated like the snapshots: drift fails until the
+# file is regenerated with --update-snapshot and committed. The totals and the time are printed as NOTEs.
+# manifest_gate <committed> <generated>: the verdict. On drift, and when the committed file is missing, the generated
+# file is also printed gzip-compressed in base64 (`MANIFEST-B64 ` lines; decode them with
+# `sed -n 's/^.*MANIFEST-B64 //p' | base64 -d | gunzip`), so a change can be accepted from a CI log without a local build.
+manifest_gate() {
+  local rc=0
+  if ((update_snapshot)); then
+    cp "$2" "$1"
+    echo "  FAIL  manifest updated: review and commit $1"
+    return 1
+  fi
+  if [[ ! -f "$1" ]]; then
+    echo "  FAIL[snapshot] $1 is missing (generate it with --update-snapshot)"; rc=1
+  else
+    snapshot_verdict "$1" "$2" "the review manifest" || rc=1
+  fi
+  ((rc == 0)) || gzip -9n <"$2" | base64 -w 76 | sed 's/^/  MANIFEST-B64 /'
+  return "$rc"
+}
 step_manifest() {
   local t0=$EPOCHREALTIME
   printf '%s\n' "${SPEC_MODULES[@]}" "${PROTECTED_MODULES[@]}" >"$WORK/manifest-protected.txt"
   "${SURFACE[@]}" manifest --protected "$WORK/manifest-protected.txt" --modules "${COMPARATOR_STATEMENTS[@]}" \
-    >"$WORK/manifest.tsv" || { echo "  manifest failed"; return 1; }
-  echo "  NOTE  manifest (report): $(grep -c '^decl' "$WORK/manifest.tsv") declaration rows in $(grep -c '^module' "$WORK/manifest.tsv") modules, $(awk -v a="$t0" -v b="$EPOCHREALTIME" 'BEGIN { printf "%.1f", b - a }') s"
+    >"$WORK/review-manifest.tsv" || { echo "  manifest failed"; return 1; }
+  echo "  NOTE  manifest: $(grep -c '^decl' "$WORK/review-manifest.tsv") declaration rows in $(grep -c '^module' "$WORK/review-manifest.tsv") modules, $(awk -v a="$t0" -v b="$EPOCHREALTIME" 'BEGIN { printf "%.1f", b - a }') s"
   awk -F'\t' '$1 == "root" { printf "  NOTE  manifest root %s: %s declarations, %s files, %s lines, %s modules in the import closure, %s external constants\n", $2, $3, $4, $5, $6, $7 }' \
-    "$WORK/manifest.tsv"
+    "$WORK/review-manifest.tsv"
+  manifest_gate scripts/review-manifest.tsv "$WORK/review-manifest.tsv"
 }
 # The manifest of each fixture CheckFixtures.Manifest.<m>, its module and root label read as Base's: the baseline lists
 # exactly the expected rows; a new dependency through an abbreviation body, a field default or an instance body adds
-# the row of the newly reached definition; a proof-only edit leaves the manifest unchanged.
+# the row of the newly reached definition; a proof-only edit leaves the manifest unchanged; and the gate's verdicts.
 selftest_manifest() {
   set +e
-  local rc=0 m dep d
+  local rc=0 m dep d update_snapshot=0
   printf 'CheckFixtures.Manifest.%s\n' Base AbbrevDep DefaultDep InstanceDep ProofOnly >"$WORK/manifest-fx-protected.txt"
   for m in Base AbbrevDep DefaultDep InstanceDep ProofOnly; do
     "${SURFACE[@]}" manifest --within CheckFixtures.Manifest --protected "$WORK/manifest-fx-protected.txt" \
       --modules "CheckFixtures.Manifest.$m" >"$WORK/manifest.raw" || { echo "  manifest failed: $m"; rc=1; }
-    sed -E "s/\b$m\b/Base/g" "$WORK/manifest.raw" >"$WORK/manifest.$m"
+    # sorted again: renaming the module can move its `module` row past another module's
+    sed -E "s/\b$m\b/Base/g" "$WORK/manifest.raw" | LC_ALL=C sort >"$WORK/manifest.$m"
   done
   d="$(awk -F'\t' '$1 == "decl" { print $2, $6, $7 }' "$WORK/manifest.Base")"
   if [[ "$d" == "Manifest.Config structure Base
 Manifest.Config.width._default field-default Base
+Manifest.Pair structure Base
 Manifest.Pick structure Base
 Manifest.Stmt def Base
+Manifest.Wide structure Base
+Manifest.Wide.short def Base
 Manifest.bound abbrev Base
+Manifest.instDecidableEqPair instance Base
 Manifest.instPickNat instance Base
+Manifest.pairCode def Base
 Manifest.two_lt_three theorem Base
 Manifest.w def Base" ]]; then
-    echo "  ok: the baseline lists the statement, abbreviation, structures, field default, instance and theorem only"
+    echo "  ok: the baseline lists the statement, abbreviation, structures, field default, instances and theorem only"
+    echo "      (a derived instance's ranged helper instDecidableEqPair.decEq is folded into it; Wide.short, inside the"
+    echo "      lines of Wide but in another module, is not)"
   else echo "  Manifest.Base: unexpected rows:"; cat "$WORK/manifest.Base"; rc=1; fi
-  grep -qP '^root\tBase\t8\t1\t' "$WORK/manifest.Base" && echo "  ok: the baseline totals count 8 declarations in 1 file" ||
+  grep -qP '^root\tBase\t13\t2\t' "$WORK/manifest.Base" && echo "  ok: the baseline totals count 13 declarations in 2 files" ||
     { echo "  Manifest.Base: unexpected totals"; grep '^root' "$WORK/manifest.Base"; rc=1; }
+  # Not vacuous: the derived instance does have the ranged helper that the manifest folds.
+  "${SURFACE[@]}" dependencies --from Manifest.instDecidableEqPair --modules CheckFixtures.Manifest.Base \
+    >"$WORK/manifest.deps" || rc=1
+  if grep -q '"declaration":"Manifest.instDecidableEqPair.decEq"' "$WORK/manifest.deps"; then echo "  ok: instDecidableEqPair.decEq exists"
+  else echo "  Manifest.Base: expected a helper Manifest.instDecidableEqPair.decEq"; rc=1; fi
   for m in AbbrevDep:viaAbbrev DefaultDep:viaDefault InstanceDep:viaInstance; do
     dep="${m#*:}" m="${m%%:*}"
     d="$(diff "$WORK/manifest.Base" "$WORK/manifest.$m")"
@@ -1410,6 +1443,19 @@ Manifest.w def Base" ]]; then
   done
   if d="$(diff "$WORK/manifest.Base" "$WORK/manifest.ProofOnly")"; then echo "  ok: ProofOnly (a proof-only edit) leaves the manifest unchanged"
   else echo "  Manifest.ProofOnly: the manifest changed:"; echo "$d"; rc=1; fi
+  # The gate (manifest_gate): a committed Base manifest against AbbrevDep's drift fails with the diff and the
+  # generated file in base64; --update-snapshot rewrites the committed file (and fails); the regenerated file passes.
+  # A missing committed file fails and prints the generated file, which decodes to it exactly.
+  cp "$WORK/manifest.Base" "$WORK/manifest.committed"
+  expect_fail 'FAIL[snapshot] the review manifest changed' manifest_gate "$WORK/manifest.committed" "$WORK/manifest.AbbrevDep" || rc=1
+  grep -qP '^\+decl\tManifest\.viaAbbrev\t' "$WORK/manifest.AbbrevDep.diff" && echo "  ok: the drift diff shows the new row" ||
+    { echo "  manifest_gate: no new row in the diff"; cat "$WORK/manifest.AbbrevDep.diff"; rc=1; }
+  update_snapshot=1 expect_fail 'FAIL  manifest updated' manifest_gate "$WORK/manifest.committed" "$WORK/manifest.AbbrevDep" || rc=1
+  expect_silent manifest_gate "$WORK/manifest.committed" "$WORK/manifest.AbbrevDep" || rc=1
+  expect_fail 'is missing' manifest_gate "$WORK/manifest.none" "$WORK/manifest.Base" || rc=1
+  if { manifest_gate "$WORK/manifest.none" "$WORK/manifest.Base" || true; } | sed -n 's/^.*MANIFEST-B64 //p' | base64 -d | gunzip |
+      cmp -s - "$WORK/manifest.Base"; then echo "  ok: the printed MANIFEST-B64 lines decode to the generated file"
+  else echo "  manifest_gate: the MANIFEST-B64 lines do not decode to the generated file"; rc=1; fi
   set -e
   return "$rc"
 }
@@ -1650,7 +1696,7 @@ run_step() {
     echo "DEFER $label (the other --split part)"; deferred+=("$label"); return 0
   fi
   # After a failed build, the steps that read build outputs would report on stale artifacts: not run.
-  if ((build_failed)) && [[ " 1b 3 3b 3c 4 5 6 9 9b 10 11 14 " == *" ${label%% *} "* ]]; then
+  if ((build_failed)) && [[ " 1b 3 3b 3c 4 5 6 9 10 11 14 " == *" ${label%% *} "* ]]; then
     skip_step "$label" "not run: step 1 failed, so the build outputs it reads may be stale"; return 0
   fi
   if ((plan)); then
@@ -1781,7 +1827,10 @@ else
 fi
 run_if "$do_protected" "no module of the protected surface in the downstream cone of the change, and no .lean file under trusted_paths deleted or outside the checked libraries" \
   "4 protected-surface snapshots (scripts/instance-spec-snapshot/<surface>.txt)" step_protected
+run_if "$((do_surface || do_protected))" "no module of a trusted layer or of the protected surface changed" \
+  "4 review manifest (scripts/review-manifest.tsv)" step_manifest
 run_selftest "4 Spec surface self-test (CheckFixtures)" selftest_surface
+run_selftest "4 review manifest self-test (CheckFixtures.Manifest)" selftest_manifest
 if ((defer_replay)); then
   echo "DEFER 5 kernel replay (owned by replay shards)"
   deferred+=("5 kernel replay"); steps_skipped+=("5 kernel replay" "owned by replay shards")
@@ -1797,9 +1846,6 @@ run_step "8 vendored files (scripts/vendor.sha256)" step_vendor
 run_if "$do_comparator_config" "no change to the statements, the challenge, comparator.json or the solution's imports" \
   "9 comparator config" step_comparator_config
 run_selftest "9 comparator config self-test (fixtures/comparator: configs, challenges)" selftest_comparator_config
-run_if "$do_comparator_config" "no change to the statements, the challenge, comparator.json or the solution's imports" \
-  "9b review manifest (REPORT ONLY)" step_manifest
-run_selftest "9b review manifest self-test (CheckFixtures.Manifest)" selftest_manifest
 full_only "10 lake check (+ fixtures/lakecheck-{bad,good})" step_lake_check
 # leanchecker skips the noconst-exempt parents (step 5); step 10's replay covers them, when it runs.
 [[ "$mode" != full ]] || have_bwrap || ((${#NOCONST_EXEMPT[@]} == 0)) || ci_only+=("kernel replay of ${NOCONST_EXEMPT[*]} (lake check)")

@@ -51,7 +51,8 @@ def isPropField (env : Environment) : Name → Bool
   | _ => false
 
 /-- The manifest row a reached constant belongs to: a field default is its own row; a constructor, recursor,
-auxiliary recursor, `noConfusion` or projection belongs to its type; a ranged constant is its own row; another
+auxiliary recursor, `noConfusion` or projection belongs to its type; a ranged constant is its own row unless its
+range lies inside that of its `auxOwner` in the same module (then it belongs to the owner's row); another
 auxiliary constant (`match_N`, `eq_N`, `_proof_N`, `_auxLemma`, …) belongs to the row of its `auxOwner`.
 `none`: no ranged owner. -/
 partial def rowOwner (env : Environment) (n : Name) : MetaM (Option Name) := do
@@ -61,20 +62,29 @@ partial def rowOwner (env : Environment) (n : Name) : MetaM (Option Name) := do
   | some (.recInfo _) => return some n.getPrefix
   | _ => pure ()
   if isAuxRecursor env n || isNoConfusion env n || env.isProjectionFn n then return some n.getPrefix
-  if (← findDeclarationRangesCore? n).isSome then return some n
+  if let some r ← findDeclarationRangesCore? n then
+    -- a ranged constant generated inside its owner's source (`deriving`'s `instDecidableEqT.decEq`, a `where`
+    -- helper) is read with it; a namespaced declaration of another module (`S.f` beside a structure `S` declared
+    -- elsewhere) is not, whatever its lines
+    let some o ← auxOwner env n | return some n
+    if env.getModuleIdxFor? o != env.getModuleIdxFor? n then return some n
+    let some ro ← findDeclarationRanges? o | return some n
+    let le (a b : Position) := a.line < b.line || (a.line == b.line && a.column ≤ b.column)
+    if le ro.range.pos r.range.pos && le r.range.endPos ro.range.endPos then return ← rowOwner env o
+    return some n
   match ← auxOwner env n with
   | some o => rowOwner env o
   | none => return none
 
-/-- The review manifest (`manifest`, report only): for each root module, the declarations under `within` that its
-statements (the `Prop` definitions it owns) reach. The walk follows a non-`Prop` definition's (or instance's,
-opaque's) type and body, a theorem's or `Prop`-typed definition's type only, an inductive's constructors and
-mutual block, and a reached structure's non-`Prop` field defaults; it stops at constants of other modules (core,
-Mathlib), which are only counted. Rows (`decl`): name, module, `file:L1-L2`, span, kind, roots; auxiliary constants
-are folded into their owner (`rowOwner`); a theorem gets a row (its statement) only in a `protectedMods` module,
-and an auxiliary proof of a theorem's proof none. Totals (`root`): declarations, files, the sum of spans (field
-defaults excluded: their lines are inside their structure's), modules under `within` in the static import closure,
-external constants. Reverse map (`module`): module, roots, rows. -/
+/-- The review manifest (`manifest`; `scripts/review-manifest.tsv`, gated by check.sh step 4): for each root module,
+the declarations under `within` that its statements (the `Prop` definitions it owns) reach. The walk follows a
+non-`Prop` definition's (or instance's, opaque's) type and body, a theorem's or `Prop`-typed definition's type only,
+an inductive's constructors and mutual block, and a reached structure's non-`Prop` field defaults; it stops at
+constants of other modules (core, Mathlib), which are only counted. Rows (`decl`): name, module, `file:L1-L2`, span,
+kind, roots; auxiliary constants are folded into their owner (`rowOwner`); a theorem gets a row (its statement) only
+in a `protectedMods` module, and an auxiliary proof of a theorem's proof none. Totals (`root`): declarations, files,
+the sum of spans (field defaults excluded: their lines are inside their structure's), modules under `within` in the
+static import closure, external constants. Reverse map (`module`): module, roots, rows. -/
 def manifest (env : Environment) (roots : Array Name) (within : Name) (protectedMods : NameSet) :
     IO (Array String) := do
   let modName (n : Name) : Option Name := (env.getModuleIdxFor? n).map (env.header.moduleNames[·]!)
@@ -182,7 +192,7 @@ def manifest (env : Environment) (roots : Array Name) (within : Name) (protected
       lines := lines.push s!"root\t{l}\t{k}\t{fs.size}\t{s}\t{"\t".intercalate ((t.splitOn "\t").drop 1)}"
     for (mod, (rs, k)) in perModule.toList do
       lines := lines.push s!"module\t{mod}\t{",".intercalate (rs.qsort (· < ·)).toList}\t{k}"
-    return #["# review manifest (scripts/SpecSurface.lean manifest; report only), sorted rows:",
+    return #["# review manifest (scripts/SpecSurface.lean manifest; gated by scripts/check.sh step 4), sorted rows:",
       "# decl\tname\tmodule\tfile:L1-L2\tspan\tkind\troots",
       "# module\tmodule\troots\trows",
       "# root\tlabel\tdeclarations\tfiles\tspan\timport-closure modules\texternal constants"] ++

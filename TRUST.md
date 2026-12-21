@@ -74,17 +74,23 @@ form with excuses, `dynamic_meets_obligations`, `dynamic_premises_realizable`, s
 (`proved_milestone_modules`, `ConsensusLeanTest/MilestoneAxioms.lean`). A reviewer certifying static Goldilocks or
 ePBS reads none of its files.
 
-**Reading the protected files.** The trusted layers have their order in `docs/definition.md`. For the protected
-files, read each surface on its own, in this order:
+**Reading the protected files.** The trusted layers have their order in `docs/definition.md`. For a certified root,
+read your root's rows in `scripts/review-manifest.tsv`, in file order: the `decl` rows whose last column names the
+root (`Statements.Review`, `Instances.Goldilocks.Statements.Obligations` or
+`Instances.EpbsGoldilocks.Statements.Correct`), by file and first line:
 
-1. Goldilocks (certified): `Instances/Goldilocks/Spec/{Common,FG,Frame,AC,Node,Run}`, then `AsChainShape.lean` and
-   `NodeAsChainShape.lean`, then `Statements/Obligations.lean`.
-2. EpbsGoldilocks (certified; it reuses the Goldilocks node Spec of step 1, so a change there also reaches it):
-   `Instances/EpbsGoldilocks/Spec/{CallLog,Ballots,AC,ForkChoice,Confirmation,Settlement,Reads,Family}`, then
-   `Statements/{Protocol,NetService,Correct}`.
-3. Dynamic extension (proved, not certified): `Dynamic/Spec/{Weights,Model,Membership,Binding,Correctness,Shape}`
-   and `Dynamic/Statements.lean`, then `Instances/Goldilocks/Dynasty/Spec/**`, `AsChainShape.lean`,
-   `NodeAsChainShape.lean` and `Statements.lean`.
+```
+awk -F'\t' -v r=Statements.Review '$1 == "decl" && index("," $7 ",", "," r ",") { split($4, a, ":");
+  print a[1] "\t" a[2] + 0 "\t" $0 }' scripts/review-manifest.tsv | sort -k1,1 -k2,2n | cut -f3-
+```
+
+Each row is a declaration the root's statements reach, with its module, `file:L1-L2` and kind: a definition or
+instance by its type and body, a theorem (listed only in a trusted or protected file) by its statement, a structure
+with its non-`Prop` field defaults; auxiliary constants are folded into their owner. The `root` row gives the totals
+and the `module` rows the modules each root reaches. Step 4 fails when the file drifts, so its rows are those of the
+commit. The dynamic extension is in no root's rows (no Challenge root reaches it); its files are
+`Dynamic/Spec/**`, `Dynamic/Statements.lean` and `Instances/Goldilocks/Dynasty/{Spec/**,AsChainShape.lean,
+NodeAsChainShape.lean,Statements.lean}`.
 
 Each surface has its own snapshot file, `scripts/instance-spec-snapshot/<surface>.txt` (`goldilocks`, `epbs`,
 `dynamic`; a layer's `surface` in `scripts/boundaries.toml`), whose section headers name the module, so a reviewer of
@@ -109,6 +115,7 @@ change; the comparator cannot replace that reading.
 |---|---|---|
 | Spec drift | Spec snapshot diff (4) | Every Spec-owned constant (readable text and structural hashes) equals `scripts/spec-snapshot.txt`; a change fails until the snapshot is regenerated and its diff committed. |
 | Protected-surface drift | protected snapshot diff (4) | The same for every protected module, against its surface's file `scripts/instance-spec-snapshot/<surface>.txt` (`goldilocks`, `epbs`, `dynamic`; `check-boundaries.py --inventory-out` lists the modules and their surfaces). |
+| Reading-scope drift | review manifest (4) | `scripts/review-manifest.tsv` equals what each comparator root reaches: every declaration its statements reach through definition and instance bodies, abbreviations and field defaults, with its file and line range; a new dependency or a moved declaration fails until the file is regenerated and committed. A proof-only edit leaves it unchanged. |
 | Dependency drift | pins (0) | Exact toolchain, manifest and revisions, clean checkouts, Lake's resolution. The v4.35.0 upgrade was also audited constant by constant (`docs/checks.md`). |
 | Unfinished proofs, extra axioms | check-decls (3), axiom audit (3b), grep (7) | `sorry` only in the `sorry = true` layers (`Lemmas`, `Proofs.<M>`), never an axiom; every declaration in the closure of `Solution`, of each `proved_milestone_modules` entry and of every test uses only the three standard axioms; no proof `example`s. |
 | Invalid proofs | leanchecker (5), `lake check` (10), comparator (11) | Kernel replay of every leaf module; the default targets exported and replayed with what they use of the dependencies; `Solution` against `Challenge` replayed by Lean's kernel and, with `--paranoid`, by every external kernel bundled with Lean. |
