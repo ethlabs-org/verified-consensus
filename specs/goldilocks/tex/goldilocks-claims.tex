@@ -372,7 +372,9 @@ $\mathsf{Sync}[a,b]$ & every block and AC message that an honest node sends
   admission refused before the object's slot, does not count, and a refused
   receipt triggers nothing (an honest node forwards an object when it accepts
   it, composition \S``Model'');
-  attestations with $\Delta_F$, in the same form; and \emph{acceptance relay}: a block that an
+  attestations with $\Delta_F$, in the same form, except that an earlier
+  processing counts (an attestation is forwarded as the same object, its
+  processing is never refused, and the pool keeps it); and \emph{acceptance relay}: a block that an
   honest node accepts at $\tau\in[a,b]$ is accepted before
   $\max(\tau,w_y)+\Delta$ by every honest~$y$ whose $\Sigma.F$ at that
   deadline it extends (under
@@ -390,8 +392,9 @@ $\mathsf{Sync}[a,b]$ & every block and AC message that an honest node sends
   Lean half-open deadline (\S``Runs''); relay across sleep F-8\\
 $\mathsf{GST}(g)$ & $\mathsf{Sync}[g,\infty)$, and an object sent before~$g$
   is processed as if sent at~$g$ (for its deadline only, $\max(g,w_y)+\Delta$,
-  or $+\Delta_F$ for an attestation: it is still processed at or after its
-  real send time) & \texttt{PSync g} (check)\\
+  or $+\Delta_F$ for an attestation: blocks and AC messages must still be
+  processed at or after their real send time; for attestations an earlier
+  processing counts) & \texttt{PSync g} (check)\\
 $\mathsf{Sleepy}$ & $\mathsf{Sync}[0,\infty)$ and $f<h_t$ at every
   $t\in\{t_s,\ t_s+\Delta,\ t_s+2\Delta : s\geq0\}$ (the protocol's ``Fault bound''~(29eb7209), with $h$ read
   as awake and joined) &
