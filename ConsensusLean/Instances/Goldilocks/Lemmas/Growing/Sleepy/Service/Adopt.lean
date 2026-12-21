@@ -12,18 +12,17 @@ public section
 
 /-! # Goldilocks under `Sleepy` with growing faults: the proposal is adopted by its slot's update
 
-The growing-fault form of `Compose/Service/Adopt`, for the proposal `P` of slot `s` by a proposer
-honest at `t_s + Δ` and the update of slot `s` (at `d = t_s + 6Δ`) of a node honest then:
+For the proposal `P` of slot `s` by a proposer honest at `t_s + Δ` and the update of slot `s` (at
+`d = t_s + 6Δ`) of a node honest then, under the service from `a ≤ t_s`:
 
-* `proposal_held_at_update_at`: `P` is in the update's frame, above its `Σ.F` (the proposer's
+* `proposal_held_at_update_from`: `P` is in the update's frame, above its `Σ.F` (the proposer's
   acceptance is relayed to the updater, honest at its call, by `t_s + Δ`);
-* `proposal_majority_at_update_at`, **the double-count channel** (TL §1.5), charged at `d`: the
-  slot-`s` voters still honest at `d` (`VotersAt s d`) support `P` (their votes are `P`, in the
-  pool and resolved), the pool's voters are among them or members of the slot-`s` committee
-  `K s` compromised by `d`, and `|K s ∩ (H d)ᶜ| < |VotersAt s d|` (`faults_lt_voters`, the
-  committee slot count at `d`);
-* `result_not_vetoed_at`, `adopt_result_at`, `update_adopts_at`: the update returns `P`, not
-  vetoed, and the record moves to `P` or keeps a deeper block. -/
+* `proposal_majority_at_update_from`, **the double-count channel** (TL §1.5), charged at `d`: the
+  slot-`s` voters still honest at `d` (`VotersAt s d`) support `P`, and
+  `|K s ∩ (H d)ᶜ| < |VotersAt s d|` (`faults_lt_voters`);
+* `adopt_result_of`, `update_adopts_of`: the update returns `P`, and, when it is not vetoed, the
+  record moves to `P` or keeps a deeper block;
+* `result_not_vetoed_at`: no result of an update of a node honest then is vetoed. -/
 
 namespace Consensus.Goldilocks.Compose.Growing
 
@@ -78,27 +77,12 @@ theorem proposal_held_at_update_from {ini} (hrun : Growing.GoldilocksRun propose
   have hPt := mem_tree_of_acceptAt_at hrun hnc hy hAz hk' hu.1 hF
   exact ⟨hPt, ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hΦU hΦ.rooted.1 hF hPt⟩
 
-/-- **`P` is in the updater's frame, above its `Σ.F`**: `Σ.F ⪯ P`
-(`updater_F_anc_proposal_at`), so the acceptance relay brings `P`, accepted at `t_s` by its
-proposer honest then, to the updater (restarts at or before `t_s`) before `t_s + Δ`. -/
-private theorem proposal_held_at_update_at [sp.toParams.fg.StockRule] {ini}
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {b : Time} (hb0 : 0 ≤ b) (hsync : SleepyServiceBefore tr H ΔF b)
-    (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
-    {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
-    (hP : tr.ProposesAt p k P) (hPs : P.slot = s) {y : Fin sp.n} {k₀ : Nat}
-    (hy : y ∈ H (tr.time k₀)) {ℓ : ACLabel (goldilocksNode sp)}
-    (hu : AC.UpdateAt tr.projAC y k₀ s ℓ) (hb : tr.time k₀ ≤ b)
-    {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
-    (hBK : CommitteeBoundsFrom tr H K 0 b) :
-    P ∈ ℓ.frame.tree ∧ ℓ.frame.Anc ℓ.frame.F P := by
-  exact proposal_held_at_update_from hrun hnc (hsync.toFrom hrun) hp hP hPs (ts_natCast_nonneg _)
-    hy hu hb (updater_F_anc_proposal_at hrun hnc hb0 hsync hB hinv hp hP hPs hy hu hb hKB hBK)
-
 /-- **`P` has a strict majority at the update's test**, under the service from `a ≤ t_s` with its
 catch-up before `a + κ ≤ t_s + 2Δ` and the counts from `σ₀ ≤ s`, for `P` held at the update and
 every honest slot-`s` vote `P`: the double-count channel charged at the update's cut
-`d = t_s + 6Δ`, as in `proposal_majority_at_update_at`. -/
+`d = t_s + 6Δ`. The slot-`s` voters still honest at `d` have one slot-`s` vote each, which is `P`,
+in the pool and resolved before `t_s + 2Δ`; every other voter of the pool is a member of `K s`
+compromised by `d`; and `|K s ∩ (H d)ᶜ| < |VotersAt s d|`. -/
 theorem proposal_majority_at_update_from {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {a κ b : Time} (hsync : SleepyServiceFrom tr H ΔF a κ b) {σ₀ : Nat}
     {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
@@ -150,31 +134,6 @@ theorem proposal_majority_at_update_from {ini} (hrun : Growing.GoldilocksRun pro
   change _ < 2 * (AC.supporters ℓ.frame _ s P).ncard
   omega
 
-/-- **`P` has a strict majority at the update's test**, the double-count channel charged at the
-update's cut `d = t_s + 6Δ`: the slot-`s` voters still honest at `d` have one slot-`s` vote each,
-which is `P`, in the pool and resolved before `t_s + 2Δ`; every other voter of the pool is a
-member of the slot-`s` committee `K s` compromised by `d`; and
-`|K s ∩ (H d)ᶜ| < |VotersAt s d|`. -/
-private theorem proposal_majority_at_update_at [sp.toParams.fg.StockRule] {ini}
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {b : Time} (hb0 : 0 ≤ b) (hsync : SleepyServiceBefore tr H ΔF b)
-    (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
-    {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
-    (hP : tr.ProposesAt p k P) (hPs : P.slot = s) {y : Fin sp.n} {k₀ : Nat}
-    (hy : y ∈ H (tr.time k₀)) {ℓ : ACLabel (goldilocksNode sp)}
-    (hu : AC.UpdateAt tr.projAC y k₀ s ℓ) (hb : tr.time k₀ ≤ b)
-    {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
-    (hBK : CommitteeBoundsFrom tr H K 0 b) :
-    (AC.voters {v | v ∈ (tr.state y k₀).ac.pool s}).ncard <
-      2 * AC.confirmationScore sp (tr.state y k₀).ac ℓ.frame s P := by
-  have hΔ : 0 < sp.Δ := sp.toParams.hΔ
-  have ht : tr.time k₀ = sp.ts s + 6 * sp.Δ := hu.2.2.1
-  exact proposal_majority_at_update_from hrun hnc (hsync.toFrom hrun)
-    hKB hBK (Nat.zero_le _)
-    (ts_natCast_nonneg _) (by rw [zero_add]; exact add_nonneg (ts_natCast_nonneg _) (by linarith))
-    hy hu hb (proposal_held_at_update_at hrun hnc hb0 hsync hB hinv hp hP hPs hy hu hb hKB hBK).1
-    (honest_votes_eq_proposal_at_update_at hrun hnc hsync hB hinv hp hP hPs (ht ▸ hb) hKB hBK)
-
 /-- **No result of an update of a node honest then is vetoed**: a live lock block is an ancestor
 of a stored lock block, on the origin chain (S1); the result is an origin; blocks on the origin
 chain are compatible. -/
@@ -202,27 +161,6 @@ theorem adopt_result_of {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini
       2 * AC.confirmationScore sp (tr.state y k₀).ac ℓ.frame s P) :
     AC.getConfirmation sp (tr.state y k₀).ac ℓ.frame s = some P := by
   exact getConfirmation_eq_of_majority (frameIn_at hrun hnc hy hu.1).1 hPs hPt hFP hmaj
-
-/-- **The update of slot `s` returns exactly `P`, not vetoed**: `P` is held above `Σ.F` with a
-strict majority, every block with a strict majority is on one chain with it, and no block above
-it has a resolved slot-`s` supporter. -/
-theorem adopt_result_at [sp.toParams.fg.StockRule] {ini}
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {b : Time} (hb0 : 0 ≤ b) (hsync : SleepyServiceBefore tr H ΔF b)
-    (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
-    {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
-    (hP : tr.ProposesAt p k P) (hPs : P.slot = s) {y : Fin sp.n} {k₀ : Nat}
-    (hy : y ∈ H (tr.time k₀)) {ℓ : ACLabel (goldilocksNode sp)}
-    (hu : AC.UpdateAt tr.projAC y k₀ s ℓ) (hb : tr.time k₀ ≤ b)
-    {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
-    (hBK : CommitteeBoundsFrom tr H K 0 b) :
-    AC.getConfirmation sp (tr.state y k₀).ac ℓ.frame s = some P ∧
-      ¬ AC.conflictsWithLock sp (tr.state y k₀).ac.locks ℓ.frame (tr.time k₀) P := by
-  have hres := adopt_result_of hrun hnc hPs hy hu
-    (proposal_held_at_update_at hrun hnc hb0 hsync hB hinv hp hP hPs hy hu hb hKB hBK).1
-    (proposal_held_at_update_at hrun hnc hb0 hsync hB hinv hp hP hPs hy hu hb hKB hBK).2
-    (proposal_majority_at_update_at hrun hnc hb0 hsync hB hinv hp hP hPs hy hu hb hKB hBK)
-  exact ⟨hres, result_not_vetoed_at hrun hnc hb0 hinv hy hu hb hres⟩
 
 /-- **An update whose result is `P`, not vetoed, adopts `P`**: after it, the record of the
 updater names a block of the update's frame that extends `P` (the record moves to `P` or keeps a
@@ -259,24 +197,6 @@ theorem update_adopts_of {ini} (hrun : Growing.GoldilocksRun proposer dg H tr in
   · obtain ⟨R, hR, hRr, hPR⟩ := hA
     exact ⟨R, hR, hRr.trans hrec.symm, hPR.mono hHB⟩
   · exact ⟨P, hPt, hrec.symm, Relation.ReflTransGen.refl⟩
-
-/-- **The update of slot `s` adopts `P`**: after the update of slot `s` of a node honest then,
-through `b`, its record names a block held while honest that extends `P`. -/
-theorem update_adopts_at [sp.toParams.fg.StockRule] {ini}
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {b : Time} (hb0 : 0 ≤ b) (hsync : SleepyServiceBefore tr H ΔF b)
-    (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
-    {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
-    (hP : tr.ProposesAt p k P) (hPs : P.slot = s) {y : Fin sp.n} {k₀ : Nat}
-    (hy : y ∈ H (tr.time k₀)) {ℓ : ACLabel (goldilocksNode sp)}
-    (hu : AC.UpdateAt tr.projAC y k₀ s ℓ) (hb : tr.time k₀ ≤ b)
-    {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
-    (hBK : CommitteeBoundsFrom tr H K 0 b) :
-    ∃ E ∈ tr.HonestBlocksAt H, E.root = (tr.state y (k₀ + 1)).ac.latestConfirmed ∧
-      Anc (tr.HonestBlocksAt H) P E := by
-  obtain ⟨hC, hv⟩ := adopt_result_at hrun hnc hb0 hsync hB hinv hp hP hPs hy hu hb hKB hBK
-  obtain ⟨E, hE, hEr, hPE⟩ := update_adopts_of hrun hnc hy hu hC hv
-  exact ⟨E, (frameIn_at hrun hnc hy hu.1).2 hE, hEr, hPE⟩
 
 end Consensus.Goldilocks.Compose.Growing
 

@@ -165,10 +165,10 @@ theorem honest_votes_eq_proposal_of {ini} (hrun : Growing.GoldilocksRun proposer
 proposer still honest at `t_s + Δ`, through `b ≥ t_s`: by induction on the vote's cut (the first
 vote not `P`; `pivot_at` reads the earlier ones), each voter's walk reaches a block of the path
 from the pivot `D` to `P`, follows the proposal walk to `Q`, steps to `P` and stops there. -/
-theorem honest_votes_eq_proposal_at [sp.toParams.fg.StockRule] {ini}
+theorem honest_votes_eq_proposal_at {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hsync : SleepyServiceBefore tr H ΔF b)
-    (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
+    (hF : FaultyFail tr H b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
     (hP : tr.ProposesAt p k P) (hPs : P.slot = s) (hsb : sp.ts s ≤ b)
     {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
@@ -178,15 +178,15 @@ theorem honest_votes_eq_proposal_at [sp.toParams.fg.StockRule] {ini}
   have hpk : p ∈ H (tr.time k) := hrun.antitone (by rw [hk]; linarith [sp.toParams.hΔ]) hp
   obtain ⟨i, ℓp, d, pay, hc, hcall, hd, hti, hPQ, -⟩ := proposal_data_at hrun hpk hP hPs
   have hib : tr.time i ≤ b := hti ▸ hsb
-  obtain ⟨D, hsD, hDQ, hviab, hvot⟩ := pivot_at hrun hnc hsync hB hinv hp hP hPs hc hcall hd hti
+  obtain ⟨D, hsD, hDQ, hviab, hvot⟩ := pivot_at hrun hnc hsync hF hinv hp hP hPs hc hcall hd hti
     hPQ hib hKB hBK
   exact honest_votes_eq_proposal_of hrun hnc hp hP hPs hc hd hti hPQ hsD hDQ hvot
-    (fun y j ℓy e hy hcy hes hjb hdeadline => suffix_agree_at hrun hnc hsync hB hinv hp hP hPs hc
+    (fun y j ℓy e hy hcy hes hjb hdeadline => suffix_agree_at hrun hnc hsync hF hinv hp hP hPs hc
       hcall hd hti hPQ hsD hDQ hviab hy hcy hes hdeadline hib hjb hKB hBK)
-    (fun y j ℓy e hy hcy hes hjb => proposal_at_voter_at hrun hnc hsync hB hinv hp hP hPs hc hcall
+    (fun y j ℓy e hy hcy hes hjb => proposal_at_voter_at hrun hnc hsync hF hinv hp hP hPs hc hcall
       hd hti hPQ hy hcy hes hib hjb hKB hBK)
     (fun y j ℓy e hy hcy hes hjb hdeadline B hBv hBQ hBs =>
-      old_child_ineligible_at hrun hnc hsync hB hinv hp hP hPs hc hcall hd hti hPQ hDQ hviab hy
+      old_child_ineligible_at hrun hnc hsync hF hinv hp hP hPs hc hcall hd hti hPQ hDQ hviab hy
         hcy hes hdeadline hib hjb hBv hBQ hBs hKB hBK)
 
 end Consensus.Goldilocks.Compose.Growing

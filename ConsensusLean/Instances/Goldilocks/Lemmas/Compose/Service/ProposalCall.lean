@@ -19,7 +19,7 @@ Two facts of an `ac_proposal` call at `t_s`, read off one AC state and one AC tr
   the relay deadline of an acceptance by `t_{s−1} + 2Δ` is at most `t_{s−1} + 3Δ` at every cut up
   to the call, and the call is after it.
 
-The proposal walk of `Service/PivotSteps` (constant faults) and of its growing-fault form use
+The proposal walk (`Growing/Sleepy/Service/PivotWalk`) uses
 both; the restarts are their users' (`proposal_call_restarts`). -/
 
 namespace Consensus.Goldilocks.Compose

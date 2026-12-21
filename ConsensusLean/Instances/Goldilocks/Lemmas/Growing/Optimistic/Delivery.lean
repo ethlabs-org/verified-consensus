@@ -11,6 +11,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Count
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Engine.ArmingSteps
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockGeometry
 
 public section
 
@@ -174,61 +175,16 @@ theorem vote_point_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
   have hmt : ∀ k' < m, tr.time k' ≤ d := fun k' hk' => (hm hk'.le).trans hmd.le
   rwa [Trace.upTo_state tr.projAC y hmt, projAC_state_at hrun (hrun.antitone hmd.le hy)] at hv
 
-/-- **`Σ.F` of a call is at or below the proposal**: at a call of a node honest then, at a cut
-through the horizon `b ≥ t_s + 6Δ` of the proposal's origin, at a slot at most `s`, `Σ.F` is on
-the origin chain (S1), so compatible with the proposal `P` (an origin within `b`); it is genesis
-or strictly below a block of the frame, so of a slot below `s`, hence not strictly above `P`. -/
-private theorem frame_F_anc_proposal_at [sp.toParams.fg.StockRule] {ini}
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {b : Time} (hb0 : 0 ≤ b) (hsync : SleepyServiceBefore tr H ΔF b)
-    (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
-    {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
-    (hP : tr.ProposesAt p k P) (hPs : P.slot = s) (hsb : sp.ts s + 6 * sp.Δ ≤ b)
-    {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
-    (hBK : CommitteeBoundsFrom tr H K 0 b) {y : Fin sp.n} {i : Nat} (hy : y ∈ H (tr.time i))
-    {ℓ : ACLabel (goldilocksNode sp)} (hc : tr.projAC.CallAt y i ℓ) (hb : tr.time i ≤ b)
-    (hsl : sp.slot (tr.time i) ≤ s) : Anc (tr.HonestBlocksAt H) ℓ.frame.F P := by
-  have hU := honestBlocksAt_coherent hrun hnc
-  obtain ⟨hPo, hPU⟩ := proposal_originWithin_at hrun hnc hb0 hsync hB hinv hp hP hPs hsb hKB hBK
-  have hr := hrun.upTo (hrun.time_nonneg i)
-  have hst : (tr.upTo (tr.time i)).state y i = tr.state y i :=
-    Trace.upTo_state tr y fun k hk => hrun.time_mono hk.le
-  have hR := Compose.fg_reachable hr.toLocalRun hy i
-  rw [hst] at hR
-  obtain ⟨hFt, -, -, -⟩ := Store.cache_invariants _ _ _ _ hR
-  have hcoh := (Store.accepted_tree _ _ _ _ hR).2.1
-  have hfr : ℓ.frame = Node.frame (tr.state y i) := frame_of_projAC_at hrun hy hc
-  have hFU := mem_honestBlocksAt hrun hy hFt
-  have hFR : Compatible (tr.HonestBlocksAt H) (tr.state y i).fg.F P :=
-    OnOriginChainWithin.compatible hrun hnc hinv.origins_compatible hFU hPU
-      (hinv.caches_at_cut hrun hb0 hy (fun k hk => (hrun.time_mono hk.le).trans hb)).1
-      (onOriginChainWithin_iff.2 (Or.inr ⟨P, s, hPo, Relation.ReflTransGen.refl⟩))
-  rw [hfr]
-  change Anc _ (tr.state y i).fg.F P
-  by_cases hg : (tr.state y i).fg.F =
-      sp.toParams.genesisBlock (goldilocksNode sp).genesisPayload
-  · exact honestAt_genesis_root_anc hrun hU hFU (by rw [hg]; rfl) hPU
-  obtain ⟨B, hBt, -, hFB, hne⟩ := Store.F_lt_finalizer hR hg
-  have hBf : B ∈ ℓ.frame.tree := by rw [hfr]; exact ⟨hBt, hFB⟩
-  have hBs := frame_slot_le_at hrun hnc hy hc B hBf
-  have hFs : (tr.state y i).fg.F.slot < B.slot := (Anc.slot_le hcoh hFB).2 hne
-  rcases hFR with h | hPF
-  · exact h
-  by_cases hPFe : P = (tr.state y i).fg.F
-  · exact hPFe ▸ .refl
-  have := (Anc.slot_le hU hPF).2 hPFe
-  omega
-
 /-- **B2P: the proposal reaches the optimistic check before `t_s + 2Δ`.** For the proposal `P` of
 slot `s` by a proposer honest at `t_s + Δ` and `y` honest at `t_s + 2Δ`
 and awake on `[t_s, t_s + 2Δ]`: `y` receives `P` (an `on_block` optimistic check point) at a time
 in `[t_s, t_s + 2Δ)`, and `P` is in the frame of every later call of `y` before `t_s + 2Δ`. -/
-theorem proposal_point_at [sp.toParams.fg.StockRule] {ini}
+theorem proposal_point_at {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hb0 : 0 ≤ b) (hsync : SleepyServiceBefore tr H ΔF b)
-    (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
+    (hF : FaultyFail tr H b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
-    (hP : tr.ProposesAt p k P) (hPs : P.slot = s) (hsb : sp.ts s + 6 * sp.Δ ≤ b)
+    (hP : tr.ProposesAt p k P) (hPs : P.slot = s) (hsb : sp.ts s + 2 * sp.Δ ≤ b)
     {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
     (hBK : CommitteeBoundsFrom tr H K 0 b) {y : Fin sp.n} (hy : y ∈ H (sp.ts s + 2 * sp.Δ))
     (hw : ∀ d, sp.ts s ≤ d → d ≤ sp.ts s + 2 * sp.Δ → tr.awake y d ∧ tr.JoinedAt y d) :
@@ -242,6 +198,9 @@ theorem proposal_point_at [sp.toParams.fg.StockRule] {ini}
   have hd0 : 0 ≤ d := by linarith
   have hm := hrun.time_mono
   have haw : ∀ u, sp.ts s ≤ u → u ≤ d → tr.awake y u := fun u h1 h2 => (hw u h1 h2).1
+  have htk : tr.time k = sp.ts s := by rw [hP.2.2, sp.slotTime_eq, hPs]; rfl
+  have hpk : p ∈ H (tr.time k) := hrun.antitone (by rw [htk]; linarith) hp
+  have hPU := proposal_honest_at hrun hnc hpk hP
   -- every call of `y` through `d` has `Σ.F ⪯ P`
   have hF : ∀ i ℓ, tr.time i ≤ d → tr.projAC.CallAt y i ℓ →
       Anc (tr.HonestBlocksAt H) ℓ.frame.F P := by
@@ -253,8 +212,15 @@ theorem proposal_point_at [sp.toParams.fg.StockRule] {ini}
       have hs1 : sp.ts ((s + 1 : Nat) : Int) = sp.ts s + 4 * sp.Δ := by
         simp only [ACParams.ts]; push_cast; ring
       linarith
-    exact frame_F_anc_proposal_at hrun hnc hb0 hsync hB hinv hp hP hPs hsb hKB hBK
-      (hrun.antitone hi hy) hc (by linarith) hsl
+    have hyi := hrun.antitone hi hy
+    have hFU : (tr.state y i).fg.F ∈ tr.HonestBlocksAt H :=
+      mem_honestBlocksAt hrun hyi ((SleepyKernel.stock_geometry hrun hnc b).cache y i _
+        (hrun.time_nonneg i) (hi.trans hsb) (fun q hq => hm hq.le) hyi).1
+    rw [frame_of_projAC_at hrun hyi hc]
+    exact frame_F_anc_of_compatible hrun hnc hPU hPs hyi hc (by omega)
+      ((hinv.caches_at_cut hrun hb0 hyi fun q hq => (hm hq.le).trans (hi.trans hsb)
+        ).1.compatible_of_origins hrun hnc hPU (proposal_compatible_origins_at hrun hnc hsync hF
+          hinv hp hP hPs (by linarith) hKB hBK) hFU).symm
   -- `y`'s tick at `d`
   have hpub : sp.toParams.IsPublic d :=
     ⟨4 * (s : Int) + 2, by simp only [hd, ACParams.ts]; ring⟩
@@ -262,8 +228,6 @@ theorem proposal_point_at [sp.toParams.fg.StockRule] {ini}
   obtain ⟨ℓc, hcc, -, hjc⟩ := tickAt_acCall hT
   have hyc : y ∈ H (tr.time jc) := hjc ▸ hy
   -- `P` is accepted by its proposer at `t_s`, at the AC cut after the block
-  have htk : tr.time k = sp.ts s := by rw [hP.2.2, sp.slotTime_eq, hPs]; rfl
-  have hpk : p ∈ H (tr.time k) := hrun.antitone (by rw [htk]; linarith) hp
   have hr := hrun.upTo (hrun.time_nonneg k)
   have hP' : (tr.upTo (tr.time k)).ProposesAt p k P :=
     ⟨(RunTrace.upTo_ownBlockAt tr).2 ⟨le_rfl, hP.1⟩, hP.2.1, hP.2.2⟩
