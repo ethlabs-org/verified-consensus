@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.Goldilocks.DynastyRule.Statement
+public import ConsensusLean.Instances.Goldilocks.DynastyRule.Rule
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
 
 public section
@@ -7,7 +7,7 @@ public section
 /-! # Dynasty tables: the rule in the parameters, and three rotations -/
 
 namespace Consensus.Goldilocks.DynastyRule
-open FG
+open FG TableRule
 
 variable (gp : FGParams)
 
@@ -55,7 +55,7 @@ private theorem run_some_snoc {c : List (FGBlock gp.n)} {B : FGBlock gp.n}
   obtain ⟨σ, hσ, rfl⟩ := Option.map_eq_some_iff.mp h
   exact ⟨q, hq, hσ, rfl⟩
 
-private theorem transition_chain {gp : FGParams} {σ σ' : ChainState gp.n} {B : FGBlock gp.n}
+theorem transition_chain {gp : FGParams} {σ σ' : ChainState gp.n} {B : FGBlock gp.n}
     (h : gp.stateTransition σ B = some σ') : σ'.chain = σ.chain ++ [B] := by
   obtain ⟨-, rfl⟩ := gp.stateTransition_eq_some.mp h
   obtain ⟨F, hF, σ₁, rfl, -, hc⟩ := QuorumStep.heightEvents_cases (gp.quorum.On σ.chain) gp.δt
@@ -74,7 +74,7 @@ theorem run_chain {c : List (FGBlock gp.n)} {p : ChainState gp.n × Tables}
 
 private theorem rotate_cases (T : Tables) {n : Nat} (σ σ' : ChainState n) :
     T.rotate σ σ' = T ∨ T.rotate σ σ' =
-      ⟨T.current, T.next, ⟨T.next.index + 1, σ'.L, requests σ'.chain⟩, σ'.s⟩ := by
+      ⟨T.current, T.next, ⟨T.next.index + 1, σ'.L, txs σ'.chain⟩, σ'.s⟩ := by
   unfold Tables.rotate
   split
   · exact Or.inr rfl
@@ -83,31 +83,31 @@ private theorem rotate_cases (T : Tables) {n : Nat} (σ σ' : ChainState n) :
 /-- **A table applies a prefix of the chain's requests**, never a selection of them: a replayed
 deposit cannot be applied without the exit before it. -/
 theorem capture_prefix {c : List (FGBlock gp.n)} {p : ChainState gp.n × Tables}
-    (h : run gp c = some p) : p.2.previous.requests <+: requests c ∧
-      p.2.current.requests <+: requests c ∧ p.2.next.requests <+: requests c := by
+    (h : run gp c = some p) : p.2.previous.requests <+: txs c ∧
+      p.2.current.requests <+: txs c ∧ p.2.next.requests <+: txs c := by
   induction c using List.reverseRecOn generalizing p with
   | nil => cases h; exact ⟨List.nil_prefix, List.nil_prefix, List.nil_prefix⟩
   | append_singleton c B ih =>
     obtain ⟨q, hq, -, hT⟩ := run_some_snoc gp h
     obtain ⟨h1, h2, h3⟩ := ih hq
-    have hc : requests c <+: requests (c ++ [B]) := by
-      unfold requests; rw [List.flatMap_append]; exact List.prefix_append _ _
+    have hc : txs c <+: txs (c ++ [B]) := by
+      unfold txs; rw [List.flatMap_append]; exact List.prefix_append _ _
     rcases rotate_cases q.2 q.1 p.1 with he | he
     · rw [hT, he]; exact ⟨h1.trans hc, h2.trans hc, h3.trans hc⟩
     · rw [hT, he]
-      exact ⟨h2.trans hc, h3.trans hc, (congrArg requests (run_chain gp h)).symm ▸ List.prefix_rfl⟩
+      exact ⟨h2.trans hc, h3.trans hc, (congrArg txs (run_chain gp h)).symm ▸ List.prefix_rfl⟩
 
 /-- **Three rotations install a prefix.** If a chain rotates three times from its block `x` on, both its tables start with every request up to and including `x`, in order. No clock
 is involved: this is why three handoff intervals suffice for the deadline. -/
 theorem installed_of_three_rotations {a b : List (FGBlock gp.n)} {x : FGBlock gp.n}
     {p q : ChainState gp.n × Tables} (ha : run gp a = some p)
     (hb : run gp (a ++ x :: b) = some q) (h3 : p.2.next.index + 3 ≤ q.2.next.index) :
-    ∀ C ∈ q.2.installed, requests (a ++ [x]) <+: C.requests := by
+    ∀ C ∈ q.2.installed, txs (a ++ [x]) <+: C.requests := by
   suffices H : ∀ (b : List (FGBlock gp.n)) (q : ChainState gp.n × Tables),
       run gp (a ++ x :: b) = some q → p.2.next.index ≤ q.2.next.index ∧
-      (p.2.next.index + 1 ≤ q.2.next.index → requests (a ++ [x]) <+: q.2.next.requests) ∧
-      (p.2.next.index + 2 ≤ q.2.next.index → requests (a ++ [x]) <+: q.2.current.requests) ∧
-      (p.2.next.index + 3 ≤ q.2.next.index → requests (a ++ [x]) <+: q.2.previous.requests) by
+      (p.2.next.index + 1 ≤ q.2.next.index → txs (a ++ [x]) <+: q.2.next.requests) ∧
+      (p.2.next.index + 2 ≤ q.2.next.index → txs (a ++ [x]) <+: q.2.current.requests) ∧
+      (p.2.next.index + 3 ≤ q.2.next.index → txs (a ++ [x]) <+: q.2.previous.requests) by
     obtain ⟨-, -, h2, h1⟩ := H b q hb
     intro C hC
     simp only [Tables.installed, List.mem_cons, List.not_mem_nil, or_false] at hC
@@ -115,14 +115,14 @@ theorem installed_of_three_rotations {a b : List (FGBlock gp.n)} {x : FGBlock gp
     · exact h1 h3
     · exact h2 (by omega)
   have step : ∀ (c : List (FGBlock gp.n)) (r q : ChainState gp.n × Tables), run gp c = some q →
-      q.2 = r.2 ∨ q.2 = ⟨r.2.current, r.2.next, ⟨r.2.next.index + 1, q.1.L, requests q.1.chain⟩,
+      q.2 = r.2 ∨ q.2 = ⟨r.2.current, r.2.next, ⟨r.2.next.index + 1, q.1.L, txs q.1.chain⟩,
         q.1.s⟩ → q.2 = r.2 ∨ (q.2.next.index = r.2.next.index + 1 ∧
-          q.2.next.requests = requests c ∧ q.2.current = r.2.next ∧ q.2.previous = r.2.current) := by
+          q.2.next.requests = txs c ∧ q.2.current = r.2.next ∧ q.2.previous = r.2.current) := by
     rintro c r q hq (h | h)
     · exact Or.inl h
     · right
       rw [h]
-      exact ⟨rfl, congrArg requests (run_chain gp hq), rfl, rfl⟩
+      exact ⟨rfl, congrArg txs (run_chain gp hq), rfl, rfl⟩
   intro b
   induction b using List.reverseRecOn with
   | nil =>
@@ -142,8 +142,8 @@ theorem installed_of_three_rotations {a b : List (FGBlock gp.n)} {x : FGBlock gp
     · rw [h]; exact ⟨i0, i1, i2, i3⟩
     · refine ⟨by omega, fun _ => ?_, fun h => ?_, fun h => ?_⟩
       · rw [h2]
-        refine ⟨requests (b ++ [y]), ?_⟩
-        unfold requests
+        refine ⟨txs (b ++ [y]), ?_⟩
+        unfold txs
         rw [← List.flatMap_append]
         congr 1
         simp
