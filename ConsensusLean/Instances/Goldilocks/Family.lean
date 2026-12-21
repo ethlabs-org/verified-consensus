@@ -10,14 +10,20 @@ public import ConsensusLean.Spec.Model.Leaders
 sign in each role, what runs at a tick and at a delivery, and the node's handlers. The headline is
 stated over it, so a reader needs no shape skeleton, compilation or default step order.
 
-* **Roles.** `.proposer s` proposes in slot `s` (one key, chosen by the run); `.duty s k` signs the
-  votes of slot `s` under the setup's vote binding; everything else, and every vote at the
-  population binding, is signed in `.poll`, which every key has.
-* **A tick at `t ≥ 0`** runs, in this order: two polls (release what was queued since the last
-  tick), the node's tick, the proposal if a positive slot starts at `t`, two polls (the FG update
-  and the release of the tick's messages). A delivery is followed by one poll.
-* **State.** The node's state (`PubState`), and the transactions received so far, which the
-  proposal of a slot encodes.
+* **Roles.** `.proposer s` is the proposer of slot `s`: one key chosen by the run (none when there is
+  no validator). `.poll` is held by every key. `.duty s k` is held by the keys the setup's vote
+  binding selects for kind `k`. A decodable vote of slot `s` is signed in `.duty s k` when the binding
+  observes a kind `k`, and in `.poll` at the population binding; attestations and forwarding wrappers
+  are signed in `.poll`, and gossip is unsigned.
+* **A tick at `t ≥ 0`** runs, in this order: two polls, the node's tick step, the proposal if a
+  positive slot starts at `t`, two polls. A delivery at `t ≥ 0` is followed by one poll. The tick step
+  calls the node only at its public times, and sets the FG update due only when the signing calendar
+  allows. Once the tick step of this time has run, and if the release schedule allows, a poll first
+  admits the held attestations to the node's pool. It then runs the FG update if that is due, and
+  returns the oldest queued body, every queued forwarding wrapper and the admitted held attestations,
+  in that order.
+* **State.** The node's state (`PubState`), and the transactions received by the last tick, which the
+  proposal of a slot encodes. With no validator, no step emits anything.
 
 `Lemmas/Obligations/Family.lean` proves that this is the compiled chain shape
 `Shape.compiled (goldilocks S)`, over which the proofs run. -/

@@ -7,8 +7,8 @@ public section
 /-! # The direct Goldilocks family is the compiled chain shape
 
 `goldilocksFamily_eq`: the family the headline is stated over equals `compiled (goldilocks S)`,
-over which the obligations are proved. `GoldilocksCorrect.compiled` and `of_compiled` carry
-correctness across the equality in both directions. -/
+over which the obligations are proved. `correct_iff_compiled` carries correctness across the equality
+in both directions; `GoldilocksCorrect.compiled` reads the headline on the compiled shape. -/
 
 namespace Consensus.Goldilocks
 

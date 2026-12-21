@@ -55,15 +55,15 @@ def GoldilocksCorrect : Prop :=
       (goldilocksContract A (contract_coefficients S A)).params.OptimalFaultTolerance
 ```
 
-The correctness conjunct follows from `ShapeObligations.correct (Obligations.meets_obligations S A).2 V`: the
+The correctness conjunct follows from `ShapeObligations.correct (Growing.meets_obligations S A).2 V`: the
 generic statement `ObligationsSufficient` below, applied to the Goldilocks endpoint `MeetsObligations` without its
-profile label (`.2`; the profile is below), and carried to the direct family by `goldilocksFamily_eq`
-(`goldilocksFamily S = compiled (goldilocks S)`, `Lemmas/Obligations/Family.lean`, untrusted). So the headline is
+profile label (`.2`; the profile is below), and carried to the direct family by `correct_iff_compiled`,
+which rests on `goldilocksFamily S = compiled (goldilocks S)` (`Lemmas/Obligations/Family.lean`, untrusted). So the headline is
 read without the shape layer: `Instances/Goldilocks/Family.lean` states who signs in each role, what runs at a tick
 and at a delivery, and the node's handlers. Optimality follows from the contract's standard fractions. The
-endpoint's slashing-protection obligation `GuardIdleAlways` is `Simulation.guardIdle`: only a poll's own
-attestation can conflict, it is the first candidate of its batch, and the node's FG record admits it
-(`FG.client_safety`). The other four certified statements are the generic ones that follow.
+endpoint's slashing-protection obligation `GuardIdleAlways` is `Simulation.guardIdle`: only an
+attestation the node signed itself can conflict, a poll returns it when signed or later when held, and the node's
+FG record never signs two that conflict (`FG.client_safety`). The other four certified statements are the generic ones that follow.
 
 ## The statements
 
