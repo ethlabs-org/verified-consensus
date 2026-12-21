@@ -109,7 +109,8 @@ crossing set of `finalization_meets_crossing` has `2q − n ≥ n/3` members wit
 the chains of `X` and `W`. Consumed by the low-`Σ.F` case of the seeded cache facts (the
 replacement of `low_finalized_below_origin_at`) and by the `F`/origin comparison of the continued
 reads. -/
-theorem finalized_anc_of_lt_conv_upTo (hrun : GoldilocksRun proposer dg H tr ini)
+theorem finalized_anc_of_lt_conv_upTo [sp.toParams.fg.StockRule]
+    (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {b : Time}
     (hcv : Compose.Growing.ChainConvictedBelowUpTo tr H b)
     {y z : Fin sp.n} {k m : Nat} {t u : Time} (ht : 0 ≤ t) (hk : ∀ q < k, tr.time q ≤ t)

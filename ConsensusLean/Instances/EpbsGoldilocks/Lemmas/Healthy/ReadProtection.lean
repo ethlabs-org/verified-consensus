@@ -1643,7 +1643,8 @@ private theorem projected_cache_grows {P : Goldilocks.Params} {ACP : Type} {gene
 open Goldilocks in
 /-- Transfer replay coverage from the fourth anchor's holder to a reader's live FG cache.
 Only the branch with a lagging reader needs the fourth anchor's accepting call. -/
-theorem final_window_reader_cache {P : Goldilocks.Params} {ACP : Type} {genesis : ACP}
+theorem final_window_reader_cache {P : Goldilocks.Params} [P.fg.StockRule] {ACP : Type}
+    {genesis : ACP}
     {H : Time → Set (Fin P.n)} {U : Set (NodeBlock P ACP)} {tr : FGTrace P ACP}
     (run : Growing.FGLocalRun genesis H U tr) {x y : Fin P.n} {i j : Nat} {s t : Time}
     (hs : 0 ≤ s) (ht : 0 ≤ t) (hx : x ∈ H s) (hy : y ∈ H t)

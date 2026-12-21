@@ -178,7 +178,8 @@ theorem vote_point_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
 through the horizon `b ≥ t_s + 6Δ` of the proposal's origin, at a slot at most `s`, `Σ.F` is on
 the origin chain (S1), so compatible with the proposal `P` (an origin within `b`); it is genesis
 or strictly below a block of the frame, so of a slot below `s`, hence not strictly above `P`. -/
-private theorem frame_F_anc_proposal_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+private theorem frame_F_anc_proposal_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hb0 : 0 ≤ b) (hsync : SleepyServiceBefore tr H ΔF b)
     (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
@@ -222,7 +223,8 @@ private theorem frame_F_anc_proposal_at {ini} (hrun : Growing.GoldilocksRun prop
 slot `s` by a proposer honest at `t_s + Δ` and `y` honest at `t_s + 2Δ`
 and awake on `[t_s, t_s + 2Δ]`: `y` receives `P` (an `on_block` optimistic check point) at a time
 in `[t_s, t_s + 2Δ)`, and `P` is in the frame of every later call of `y` before `t_s + 2Δ`. -/
-theorem proposal_point_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem proposal_point_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hb0 : 0 ≤ b) (hsync : SleepyServiceBefore tr H ΔF b)
     (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))

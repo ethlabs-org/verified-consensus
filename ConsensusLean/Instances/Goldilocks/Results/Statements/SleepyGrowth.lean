@@ -22,7 +22,7 @@ The R.2 rows for a time-indexed honest set `H` (antitone), over `Growing.Goldilo
 committee start of a slot dictionary `K` (`AC.committeeStart`), with the committee facts of `K`
 (`CommitteeFacts`) and the committee support `CommitteeSleepy`. Readers, proposers and the sleepy
 look-ahead are those of `Statements/Regimes/Growing`; the margins (`τ + 6Δ`, `D = (4k + 6)Δ`) are
-those of the static rows.
+those of the static rows. The FG uses the stock quorum rule.
 
 Statements only: no proofs here. -/
 
@@ -35,7 +35,7 @@ dictionary `K`, with its committee facts and committee support, under `Sleepy` w
 `ahead`, every honest proposal released at `τ` by a proposer ready at `τ` and still honest at
 `τ + hold` is in the confirmed read of every node ready at `t`, for every `t ≥ τ + 6Δ`. -/
 def IncludeSleepy : Prop :=
-  ∀ (sp : ACParams)
+  ∀ (sp : ACParams) [sp.toParams.fg.StockRule]
     (dg : Digest (List (FG.Att sp.n)) (Payload sp.n)) (H : Time → Set (Fin sp.n))
     (tr : GoldilocksTrace sp) (proposer : Nat → Fin sp.n) (ΔF : Time)
     (K : AC.CommitteeDict sp.n),
@@ -55,7 +55,7 @@ proposer ready at `τ` and honest through its hold is a new common entry at `t +
 `t + D` of every node ready then, in none of the reads at `t` of the nodes ready then, and each of
 those reads is an ancestor of each ready read at `t + D`. -/
 def GrowSleepy : Prop :=
-  ∀ (sp : ACParams)
+  ∀ (sp : ACParams) [sp.toParams.fg.StockRule]
     (dg : Digest (List (FG.Att sp.n)) (Payload sp.n)) (H : Time → Set (Fin sp.n))
     (tr : GoldilocksTrace sp) (proposer : Nat → Fin sp.n) (ΔF : Time) (k : Nat)
     (K : AC.CommitteeDict sp.n),

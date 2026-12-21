@@ -120,7 +120,8 @@ its cast) extends is viable at the vote. The witness head is frozen; below the f
 (`h_max − 1`, viable above `P` since `Σ.J ⪯ P` under Lo), the `h_max` carrier's floor entry is above
 `P` and the head of a vote extending its source (`rows_supported_at`) is frozen and viable. The
 store of `y` is read on the prefix through `t_i`. -/
-theorem viable_at_vote_of_lo_at {i : Nat} (hinv : OutageLockInv D i) {y : Fin sp.n}
+theorem viable_at_vote_of_lo_at [sp.toParams.fg.StockRule] {i : Nat} (hinv : OutageLockInv D i)
+    {y : Fin sp.n}
     (hy : y ∈ H (tr.time i)) (hS : ReceiverServiceAfterAt H (tr.HonestBlocksAt H) D.b₁ y tr.projAC)
     {ℓ : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
     (hc : AC.CastAt tr.projAC y i ℓ e) {q : Nat} (hs : e.msg.slot = q + 1) (hrq : D.r ≤ q)
@@ -254,7 +255,7 @@ extends `P`. Root cover, or the batch walk in Hi and Lo alike, with the witnesse
 (`viable_at_vote_witnessed_at`). For `q > r` the slot-`q` votes all
 extend `P` by induction and are counted at the voter's cut; for `q = r` the holders `A₀` is counted
 against `(H z)ᶜ ∪ W` at `z ≥ t_k`. -/
-theorem outage_s5_inner_at
+theorem outage_s5_inner_at [sp.toParams.fg.StockRule]
     (hS : ∀ y, ReceiverServiceAfterAt H (tr.HonestBlocksAt H) D.b₁ y tr.projAC)
     (i : Nat) (hinv : OutageLockInv D i) :
     ∀ k ≤ i, ∀ y e, HVoteAt tr H y k e → D.r < e.msg.slot →
@@ -388,7 +389,7 @@ theorem outage_s5_inner_at
 
 /-- **Lock safety's `hS5`**: compatibility past the lock lifetime, from the inner induction at
 the cast cut. -/
-theorem outage_s5_step_at
+theorem outage_s5_step_at [sp.toParams.fg.StockRule]
     (hS : ∀ y, ReceiverServiceAfterAt H (tr.HonestBlocksAt H) D.b₁ y tr.projAC) :
     OutageS5StepAt D := by
   rw [outageS5StepAt_iff]
@@ -398,7 +399,7 @@ theorem outage_s5_step_at
 
 /-- **INV at all cuts**: every vote of a slot after `r`, by a node honest at its cut, extends
 `P`. -/
-theorem restored_votes_extend_at
+theorem restored_votes_extend_at [sp.toParams.fg.StockRule]
     (hS : ∀ y, ReceiverServiceAfterAt H (tr.HonestBlocksAt H) D.b₁ y tr.projAC)
     (hinv : ∀ i, OutageLockInv D i) :
     ∀ y k e, HVoteAt tr H y k e → D.r < e.msg.slot →

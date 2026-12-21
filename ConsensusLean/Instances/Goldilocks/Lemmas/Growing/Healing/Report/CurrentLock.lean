@@ -74,7 +74,7 @@ include hframe hrun hnc hsvc hawake hf hcatch hnr hm hsp hp0 hpb hz hdes hP hPs
   hy hc hes hmargin hl hlive hB hBr hK
 
 /-- Older lock passage assembled from regular propagation and the writer's viable witness. -/
-private theorem older_lock_prefix_transfer_primed (holder : l.slot < p) :
+private theorem older_lock_prefix_transfer_primed [sp.toParams.fg.StockRule] (holder : l.slot < p) :
     Anc (tr.HonestBlocksAt H) B P := by
   have hΔ := sp.toParams.hΔ
   have hlabel : s₀ + sp.k ≤ l.slot := by omega
@@ -205,7 +205,7 @@ private theorem older_lock_prefix_transfer_primed (holder : l.slot < p) :
   exact hBA.trans (hAP.trans hHP)
 
 /-- The stock passage conclusion over the shadow run and primed window. -/
-theorem current_lock_passage_of_regular_base_primed_at' :
+theorem current_lock_passage_of_regular_base_primed_at' [sp.toParams.fg.StockRule] :
     P ∈ ell.frame.viableHeads ∧
       P ∈ ell.frame.viableTree (AC.voterBlockTree sp e.readPoint ell.frame p) ∧
       (Anc (tr.HonestBlocksAt H) B P ∨

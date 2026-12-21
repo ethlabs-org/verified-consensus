@@ -124,7 +124,8 @@ theorem liveBlocks_chain_by (hrun : Consensus.Goldilocks.Growing.GoldilocksRun p
 /-- **The reader frame**: for a node read at `t` (honest then, every cut before `m` at a time
 `≤ t`, `2 f_t < n`) and every block `B ⪯ P`, `fc_root` is compatible with `B`, and `B`, when in
 the frame, is below the anchor or in the full viable tree. -/
-theorem reader_frame_by (hinv : ∀ i, OutageLockInv D i) {y : Fin sp.n} {m : Nat} {t : Time}
+theorem reader_frame_by [sp.toParams.fg.StockRule] (hinv : ∀ i, OutageLockInv D i) {y : Fin sp.n}
+    {m : Nat} {t : Time}
     (ht0 : 0 ≤ t) (hm : ∀ k < m, tr.time k ≤ t) (hy : y ∈ H t)
     (hf : 2 * (H t)ᶜ.ncard < sp.n) (τ : Time) {B : AC.Blk sp.n (List (FG.Att sp.n))}
     (hBP : Anc (tr.HonestBlocksAt H) B D.P) :

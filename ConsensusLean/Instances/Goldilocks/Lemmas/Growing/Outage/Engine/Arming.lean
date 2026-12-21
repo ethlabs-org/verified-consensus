@@ -468,7 +468,7 @@ validators honest at `z` and awake in the window being the opponents `W`, outnum
 band committees). The Sleepy invariant up to `min b₀ hor` gives the tip on the chain of the
 origins within `T`, S-vote, and O1 at `j₀ − 1` (`armed_lock_formed_at`) and at `j₀`
 (`armed_lock_cover_at`, with the opponents `(H z)ᶜ ∪ W`). -/
-theorem outage_arming_at {ini}
+theorem outage_arming_at [sp.toParams.fg.StockRule] {ini}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
     {T b₀ hor a z : Time} {A₀ W : Set (Fin sp.n)}

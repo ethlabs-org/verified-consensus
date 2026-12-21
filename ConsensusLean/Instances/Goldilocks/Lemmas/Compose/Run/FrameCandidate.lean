@@ -16,7 +16,7 @@ variable {P : Params} {A : NodeAC P} {tr : RunTrace A}
   {sg : A.Msg → Fin P.n} {proposer : Nat → Fin P.n}
 
 /-- A held block compatible with every source stays a viable-ancestor candidate. -/
-theorem held_candidate_of_rows {ini} (hr : Node.LocalRun proposer dg H sg tr ini)
+theorem held_candidate_of_rows [P.fg.StockRule] {ini} (hr : Node.LocalRun proposer dg H sg tr ini)
     (hfg : FGLocalRun A.genesisPayload H (tr.HonestBlocks H) tr.projFG)
     (hf : 2 * Hᶜ.ncard < P.n) {y : Fin P.n} (hy : y ∈ H) (i : Nat)
     {G : A.Blk → Prop} (hsrc : HonestRowsSourced tr H G y i) {B : A.Blk}

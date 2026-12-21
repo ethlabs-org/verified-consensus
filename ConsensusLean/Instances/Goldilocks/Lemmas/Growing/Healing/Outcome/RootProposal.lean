@@ -32,7 +32,8 @@ variable {sp : ACParams}
 variable {fgHold : Time}
 
 /-- Actual bounded proposal and cast evidence bound the voter root by the proposal. -/
-theorem reset_vote_root_below_proposal_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem reset_vote_root_below_proposal_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)}
+    {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK fgHold)
     {p : Fin sp.n} {k u : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} (hpH : p ∈ H (sp.ts u + hold sp))

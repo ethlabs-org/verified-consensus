@@ -31,7 +31,7 @@ variable {hold : Time}
 /-- The held-target proposal domain, with the high floor source of the proposal call as an
 explicit input, with the high-source cover: the floor source may be a covered entry, and the
 target is compared with the healed members too (`CompatibleWithOrigins`). -/
-theorem held_target_proposal_domain_before_of_sources_covered_at
+theorem held_target_proposal_domain_before_of_sources_covered_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x p : Fin sp.n} {r i u : Nat} (hx : x ∈ H (tr.time r)) (hpH : p ∈ H (tr.time i))
@@ -222,7 +222,7 @@ theorem held_target_proposal_domain_before_of_sources_covered_at
 
 /-- The held-target proposal domain, with the high-source cover (`CompatibleWithOrigins`
 for the target). -/
-theorem held_target_proposal_domain_before_covered_at
+theorem held_target_proposal_domain_before_covered_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x p : Fin sp.n} {r i u : Nat} (hx : x ∈ H (tr.time r)) (hpH : p ∈ H (tr.time i))

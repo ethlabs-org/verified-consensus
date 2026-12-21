@@ -196,7 +196,7 @@ theorem goldilocksRunMap_outputValidity :
 /-- Actual-read accountability for every Goldilocks run supplier whose runs are Goldilocks runs
 from some start: the shared FG argument at both readers' own read points
 (`finalAccountable_readPoint`). -/
-theorem goldilocks_actualReadAccountability {sp : AC.ACParams}
+theorem goldilocks_actualReadAccountability {sp : AC.ACParams} [sp.toParams.fg.StockRule]
     {O : OutputSchema} {Info : Type}
     [DecidableEq Info] [Countable Info] {F : ChainShapeFamily O Info} {E : Env V}
     {rho : Model.Run (compiled F) E} {payload : AC.Blk sp.n (List (FG.Att sp.n)) → Set Nat}

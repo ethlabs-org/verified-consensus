@@ -145,7 +145,8 @@ private theorem compatible_tree {sp : AC.ACParams} {U : Set (AC.Blk sp.n (List (
 node honest at its cast extends the origin (`restored_votes_extend_at`), so the committee slot
 count at `d ∈ [t_q + Δ, t_q + 6Δ]` within the horizon gives the extending majority charged at `d`
 (the gate `voteK_gate` permits every member to vote). -/
-theorem extending_majority_after_r_at (D : OutageLockPremises tr H proposer dg ini)
+theorem extending_majority_after_r_at [sp.toParams.fg.StockRule]
+    (D : OutageLockPremises tr H proposer dg ini)
     (hS : Consensus.Goldilocks.Generic.PostStopService tr H D.b₁)
     (hinv : ∀ i, OutageLockInv D i)
     {q : Nat} (hrq : D.r < q) {d : Time} (hd₁ : sp.ts q + sp.Δ ≤ d)
@@ -159,7 +160,8 @@ theorem extending_majority_after_r_at (D : OutageLockPremises tr H proposer dg i
 
 /-- **The reader bridge under growing faults.** A reader ready at `t` from the recovery point
 reads above the armed read tip of the ready source. -/
-theorem outage_reader_bridge_at (D : OutageLockPremises tr H proposer dg ini)
+theorem outage_reader_bridge_at [sp.toParams.fg.StockRule]
+    (D : OutageLockPremises tr H proposer dg ini)
     (hS : Consensus.Goldilocks.Generic.PostStopService tr H D.b₁)
     (hinv : ∀ i, OutageLockInv D i)
     {B : AC.Blk sp.n (List (FG.Att sp.n))} (hB : Anc (tr.HonestBlocksAt H) B D.P)

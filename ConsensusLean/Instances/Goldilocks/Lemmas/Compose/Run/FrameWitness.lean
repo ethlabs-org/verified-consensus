@@ -27,7 +27,7 @@ compatible with every source of the node's honest rows at heights `≥ h_j` (sou
 compatible), is in the viable tree of `T` or at or below `F`, when `T` is a part of the
 node's frame tree closed under ancestors and `B` and every source above `Σ.F` have witnesses in
 `T` above them. -/
-theorem viable_of_frozen_witnesses (hr : Node.LocalRun proposer dg H sg tr ini)
+theorem viable_of_frozen_witnesses [P.fg.StockRule] (hr : Node.LocalRun proposer dg H sg tr ini)
     (hfg : FGLocalRun A.genesisPayload H (tr.HonestBlocks H) tr.projFG)
     (hf : 2 * Hᶜ.ncard < P.n) {y : Fin P.n} (hy : y ∈ H) {i : Nat} {G : A.Blk → Prop}
     (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)

@@ -20,7 +20,7 @@ variable {sp : ACParams}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g ΔF a b : Time}
   {cm : Time → Finset (Fin sp.n)} {βK : ℚ} {hold : Time}
 
-private theorem result_proposal_parent_at
+private theorem result_proposal_parent_at [sp.toParams.fg.StockRule]
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     (hc : HighSourceCover tr H g a b)
     {x p : Fin sp.n} {r s i u : Nat}
@@ -195,7 +195,7 @@ Historical writer delivery is `AC.Growing.heldAtProposal_of_writer_at` in
 `Compose.Growing.proposal_walk_passes_from` in `Growing/Sleepy/Service/PivotWalk`.
 Use S1 for the member's compatibility with row members and stored lock writes, rather than
 assuming the member is a fast `HighOrigin`. -/
-theorem reset_proposal_passes_member_before_at
+theorem reset_proposal_passes_member_before_at [sp.toParams.fg.StockRule]
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     (hcover : HighSourceCover tr H g a b)
     {p : Fin sp.n} {i u : Nat} (hpH : p ∈ H (tr.time i))
@@ -271,7 +271,7 @@ theorem reset_proposal_passes_member_before_at
 
 /-- A finalized cache observed after the reset lies below a strictly later proposal head.
 Its earlier high origin or label-bounded healed member is passed by the proposal. -/
-theorem finalized_below_later_proposal_head_at
+theorem finalized_below_later_proposal_head_at [sp.toParams.fg.StockRule]
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {z p : Fin sp.n} {r i u : Nat} (hz : z ∈ H (tr.time r))
     (ha : a ≤ tr.time r) (hpH : p ∈ H (tr.time i))

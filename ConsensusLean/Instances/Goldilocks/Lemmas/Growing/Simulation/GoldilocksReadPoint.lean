@@ -114,7 +114,8 @@ private theorem exists_repair_opening
 /-- **A ready read at or after the opening's update reads its effective record**, with its read
 cut after the update: its read context (`repair_read_context_at`), and its updates due by the read,
 whose update cuts are before the read cut (`current_record_read_of_context_at`). -/
-private theorem ready_read_record {D : RepairSchedule tr H proposer dg g b cm βK}
+private theorem ready_read_record [sp.toParams.fg.StockRule]
+    {D : RepairSchedule tr H proposer dg g b cm βK}
     (O : RepairOpening D) {x : Fin sp.n} {m : Nat} {τ : Time}
     (hx : ReadyReadPoint tr H b (18 * sp.Δ) x m τ) (hτ : sp.ts O.slot + 6 * sp.Δ ≤ τ)
     (hτn : sp.ts O.slot + 6 * sp.Δ < tr.time m) :
@@ -141,7 +142,8 @@ every update of slot `u` by a node honest at it writes the proposal's fresh fast
 (`operational_update_fresh_lock_at`, `operational_proposal_read_after_at`). That read is the
 reader's effective record, which only extends to the later read cut (`J ≤ j`, the interval
 contract from `T`). -/
-private theorem proposal_below_ready_read {D : RepairSchedule tr H proposer dg g b cm βK}
+private theorem proposal_below_ready_read [sp.toParams.fg.StockRule]
+    {D : RepairSchedule tr H proposer dg g b cm βK}
     (O : RepairOpening D) {y : Fin sp.n} {j : Nat} {t : Time}
     (hy : ReadyReadPoint tr H b (18 * sp.Δ) y j t) (ht : sp.ts O.slot + 6 * sp.Δ ≤ t)
     (hjt : t < tr.time j) :
@@ -198,7 +200,7 @@ private theorem localData_eqs
 /-- **L6, healed agreement**: after a reset by the horizon and its drain, an honest opening
 proposal at `s₁` with its update by the horizon and `ḡ + 4Δ ≤ t_{s₁}` makes any two ready reads
 strictly after `t_{s₁} + 6Δ` compatible in the blocks held while honest. -/
-private theorem goldilocks_healed_compatible
+private theorem goldilocks_healed_compatible [sp.toParams.fg.StockRule]
     {fgHold : Time} (C : ACCorrectLocal (goldilocksNode sp) (fun v => v.val) fgHold)
     {sign : Fin sp.n → Time → Bool} {G : Nat}
     {Rg : Nat} (hdata : GoldilocksLocalData sp C sign G Rg) {s₁ : Nat}
@@ -240,7 +242,7 @@ private theorem goldilocks_healed_compatible
 /-- **L6, healed proposal ancestry**: after a reset by the horizon and its drain, an honest
 proposal at `s₁` by the horizon is an ancestor of every ready read at or after its update
 `t_{s₁} + 6Δ`, strictly before the read cut. -/
-private theorem goldilocks_healed_proposal
+private theorem goldilocks_healed_proposal [sp.toParams.fg.StockRule]
     {fgHold : Time} (C : ACCorrectLocal (goldilocksNode sp) (fun v => v.val) fgHold)
     {sign : Fin sp.n → Time → Bool} {G : Nat}
     {Rg : Nat} (hdata : GoldilocksLocalData sp C sign G Rg) {s₁ : Nat}
@@ -278,7 +280,7 @@ private theorem goldilocks_healed_proposal
 /-- **L7, ready proposal inclusion**: after a reset by the horizon, a ready proposal, still honest
 `Δ` after it, at a slot after the drain with `ḡ + 4Δ ≤ t_s`, is an ancestor of every ready read at
 or after `t_s + 6Δ`, strictly before the read cut. -/
-private theorem goldilocks_proposal_read
+private theorem goldilocks_proposal_read [sp.toParams.fg.StockRule]
     {fgHold : Time} (C : ACCorrectLocal (goldilocksNode sp) (fun v => v.val) fgHold)
     {sign : Fin sp.n → Time → Bool} {G : Nat}
     {Rg : Nat} (hdata : GoldilocksLocalData sp C sign G Rg)
@@ -316,7 +318,7 @@ private theorem goldilocks_proposal_read
   exact proposal_below_ready_read O hy (hOs ▸ ht) hjt
 
 /-- **The healthy read points of the Goldilocks supplier** (L6 and L7) at its data equations. -/
-theorem goldilocks_healthyReadPoint
+theorem goldilocks_healthyReadPoint [sp.toParams.fg.StockRule]
     {fgHold : Time} (C : ACCorrectLocal (goldilocksNode sp) (fun v => v.val) fgHold)
     {sign : Fin sp.n → Time → Bool} {G : Nat}
     {Rg : Nat} (hdata : GoldilocksLocalData sp C sign G Rg) : HealthyReadPoint C where

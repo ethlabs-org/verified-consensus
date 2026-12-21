@@ -30,7 +30,8 @@ variable {sp : ACParams}
 /-- **S3 at full reads, over sources `G`**: with `f < n/2`, the honest attestations at heights
 `≥ h_j` sourced by `G`, the sources pairwise compatible and compatible with `B`, a held block `B` is
 at or below `F` or in the full viable tree. -/
-private theorem held_viable_of {ini} (hrun : GoldilocksRun proposer dg H tr ini)
+private theorem held_viable_of [sp.toParams.fg.StockRule] {ini}
+    (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n) {y : Fin sp.n} (hy : y ∈ H) (i : Nat)
     {G : AC.Blk sp.n (List (FG.Att sp.n)) → Prop}
     (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
@@ -45,7 +46,8 @@ private theorem held_viable_of {ini} (hrun : GoldilocksRun proposer dg H tr ini)
 
 /-- Full-read viability of a held origin, with `f < n/2` and the origins whose event precedes the
 cut pairwise compatible. -/
-private theorem held_origin_viable_of {ini} (hrun : GoldilocksRun proposer dg H tr ini)
+private theorem held_origin_viable_of [sp.toParams.fg.StockRule] {ini}
+    (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n) {y : Fin sp.n} (hy : y ∈ H) (i : Nat)
     (hP : ∀ C s C' s', OriginBefore tr H C s i → OriginBefore tr H C' s' i →
       Compatible (tr.HonestBlocks H) C C')
@@ -68,7 +70,8 @@ private theorem held_origin_viable_of {ini} (hrun : GoldilocksRun proposer dg H 
   exact held_viable_of hrun hnc hf hy i (hsrc.above _) hGG hGB hBt
 
 /-- Full-read viability uses the finite frontier and fault bound, with no service premise. -/
-theorem held_origin_viable_before {b : Time} {ini} (hrun : GoldilocksRun proposer dg H tr ini)
+theorem held_origin_viable_before [sp.toParams.fg.StockRule] {b : Time} {ini}
+    (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n)
     (hP : ∀ s, OriginsBelowUpTo tr H s b) {y : Fin sp.n}
     (hy : y ∈ H) (i : Nat) (hi : ∀ k < i, tr.time k ≤ b) {B : AC.Blk sp.n (List (FG.Att sp.n))}

@@ -15,7 +15,7 @@ namespace Consensus.Goldilocks.Healing
 /-- An honest acceptance caches its carrier's replay-finalized block. Unlike the claims' HR.5,
 this needs neither a reset nor a lower bound on time or height: replay safety compares the old
 cache with the target, and the advancing case is `accepted_replay_finalized_cached`. -/
-theorem accepted_finality_cached {P : Params} {ACP : Type} {acp₀ : ACP}
+theorem accepted_finality_cached {P : Params} [P.fg.StockRule] {ACP : Type} {acp₀ : ACP}
     {H : Set (Fin P.n)} {U : Set (NodeBlock P ACP)} {tr : FGTrace P ACP}
     (hr : FGLocalRun acp₀ H U tr) (hf : Hᶜ.ncard < 2 * P.fg.q - P.n)
     {y : Fin P.n} (hy : y ∈ H) {k : Nat} {B X : NodeBlock P ACP}

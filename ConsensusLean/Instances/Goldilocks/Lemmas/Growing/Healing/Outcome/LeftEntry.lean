@@ -31,7 +31,7 @@ variable {sp : ACParams}
 /-- A high entry left by a held chain was named by an earlier signer honest at it and at `c_z`;
 the quorum budget is read at the later of the observation and `c_z`. The source origin's
 honesty is at its write and at `c_z`, not the reader's later observation. -/
-theorem left_entry_origin_at
+theorem left_entry_origin_at [sp.toParams.fg.StockRule]
     {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr)
@@ -153,7 +153,7 @@ theorem signed_source_lock_after_drain_at
 /-- A high signed entry is below a healed member and an honestly written lock of its label,
 strictly before the signing. A finalized fallback inherits the witness through a strictly
 earlier honest quorum row; that witness's writer need not be the original signer. -/
-theorem signed_row_lock_member_before_at
+theorem signed_row_lock_member_before_at [sp.toParams.fg.StockRule]
     {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr)
@@ -262,7 +262,7 @@ theorem signed_row_lock_member_before_at
 /-- **A high signed row is covered before its signing under the high-source cover**: the row's
 entry is below a member of the healed family written before the signing
 (`signed_row_lock_member_before_at`), of label at most the signing's slot. -/
-theorem signed_row_covered_before_at
+theorem signed_row_covered_before_at [sp.toParams.fg.StockRule]
     {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr)
@@ -295,7 +295,7 @@ theorem signed_row_covered_before_at
 /-- `left_entry_origin_at` under the high-source cover: the left entry is the target of a held
 attestation whose signer is honest at the observation and at `c_z`, and it is covered up to the
 slot of the observation time. -/
-theorem left_entry_covered_before_at
+theorem left_entry_covered_before_at [sp.toParams.fg.StockRule]
     {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr)

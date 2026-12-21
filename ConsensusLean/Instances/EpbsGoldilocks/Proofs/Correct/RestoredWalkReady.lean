@@ -61,7 +61,7 @@ above it.** With fewer than `q` faulty validators, if every honest attestation n
 comparable with `Pb`, then `Pb` is viable, or some viable block above `Pb` is the block named by
 an honest attestation: the entry of the height below the top (or `Σ.J` when the justification
 is at that height), itself a height entry at the height below the top. -/
-theorem viable_or_named_above (hr : st.Reachable acp₀) {Hs : Set (Fin Pr.n)}
+theorem viable_or_named_above [Pr.fg.StockRule] (hr : st.Reachable acp₀) {Hs : Set (Fin Pr.n)}
     (hq : Hsᶜ.ncard < Pr.fg.q) {Pb : NodeBlock Pr ACP} (hPb : Pb ∈ st.tree)
     (hT : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, a.val ∈ Hs → 0 < a.h →
       ∀ E ∈ st.tree, E.root = a.T → st.Anc E Pb ∨ st.Anc Pb E) :

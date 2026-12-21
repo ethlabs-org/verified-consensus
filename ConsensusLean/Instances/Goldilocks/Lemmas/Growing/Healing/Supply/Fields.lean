@@ -58,7 +58,7 @@ theorem reportAt_iff_toFGAt {ini}
 /-- **The warm proposal bounds at one store** (`warm_proposal_bounds_at'` without a window): a
 designated honest proposal, under the FG fault bound at its slot, reaches the predecessor of the
 pre-proposal maximum height and exceeds the pre-proposal justification height. -/
-private theorem warm_proposal_store_bounds_at {ini}
+private theorem warm_proposal_store_bounds_at [sp.toParams.fg.StockRule] {ini}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
     {z : Fin sp.n} {kP : Nat} (hz : z ∈ H (sp.ts u)) (_hdes : z = proposer u)
@@ -148,7 +148,8 @@ private theorem warm_proposal_store_bounds_at {ini}
 under the FG fault bound at its slot, reaches the predecessor of its proposer's pre-proposal
 maximum height and exceeds its pre-proposal justification height
 (`warm_proposal_store_bounds_at`). -/
-theorem goldilocks_proposal_height {cm : Time → Finset (Fin sp.n)} {lo hi : Time}
+theorem goldilocks_proposal_height [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)}
+    {lo hi : Time}
     {M u : Nat} {isTop : Prop} {J B : AC.Blk sp.n (List (FG.Att sp.n))} {z : Fin sp.n}
     {kB : Nat} (hrun : (goldilocksRunInterface sp sign G).Run cm proposer dg H tr)
     (hnc : Compose.NoCollRun dg tr) (_hframe : FrameWindow tr H lo hi M isTop J)
@@ -191,7 +192,7 @@ theorem committeeHalf_of_committeeFaults {cm : Time → Finset (Fin sp.n)} {βK 
 /-- **The `report_follow` field** at the Goldilocks run interface: after warmup the proposal is
 reported by nodes honest at the delayed report deadline, and the same report is an ancestor of
 later honest proposal heads (`Shadow.PU.Growing.proposal_report_follow_delayed_at`). -/
-theorem goldilocks_report_follow {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem goldilocks_report_follow [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     {hold : Time} {g ΔF b : Time}
     {s₀ N u M : Nat} {isTop : Prop} {J B : AC.Blk sp.n (List (FG.Att sp.n))} {z : Fin sp.n}
     {kB : Nat} (hβ : βK ≤ 1 / 2)
@@ -248,7 +249,8 @@ theorem goldilocks_report_follow {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
 
 /-- The Goldilocks healing witness, with the committee-start run interface and the exact
 warmup, follow, drain and joined stored-fast-lock origin equations. -/
-theorem goldilocks_ac_healing {Rg : Nat} (hδ : 3 + (G + 3) / 4 ≤ sp.toParams.δt) :
+theorem goldilocks_ac_healing [sp.toParams.fg.StockRule] {Rg : Nat}
+    (hδ : 3 + (G + 3) / 4 ≤ sp.toParams.δt) :
     goldilocksACHealing sp sign G Rg := by
   let O : ACHealing (goldilocksNode sp) (fun v => v.val)
       (goldilocksRunInterface sp sign G) ((Rg : Time) * sp.Δ) :=

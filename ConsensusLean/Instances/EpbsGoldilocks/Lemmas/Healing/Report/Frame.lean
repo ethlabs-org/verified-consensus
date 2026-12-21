@@ -1168,7 +1168,7 @@ set_option maxHeartbeats 600000 in
 -- Rewriting the counted state under `heightEvents` elaborates the dependent store parameters.
 open Goldilocks FG in
 /-- The row witnessing a crossing names an entry held in that same store. -/
-private theorem crossing_row {P : Goldilocks.Params} {ACP : Type} {genesis : ACP}
+private theorem crossing_row {P : Goldilocks.Params} [P.fg.StockRule] {ACP : Type} {genesis : ACP}
     {st : Store P ACP} (hr : st.Reachable genesis) {W : NodeBlock P ACP} (hW : W ∈ st.tree)
     {H : Set (Fin P.n)} (hq : Hᶜ.ncard < P.fg.q) {j : Nat} (hj : 1 ≤ j)
     (hcross : j < (st.σ W.root).h) :
@@ -1203,12 +1203,13 @@ private theorem crossing_row {P : Goldilocks.Params} {ACP : Type} {genesis : ACP
     rw [hf] at hsub hP
     dsimp only at hsub hP
     let σ : ChainState P.fg.n := st.σ X.root
-    let counted := { σ with s := Y.fgView.slot, L := Y.fgView.root, fin := f, prog := prog,
-                            target := target, chain := σ.chain ++ [Y.fgView] }
-    let events := QuorumStep.heightEvents (P.fg.quorum.On σ.chain) P.fg.δt
-    have hstep : events counted = st.σ Y.root :=
+    let B : FGBlock P.fg.n := Y.fgView
+    let counted := { σ with s := B.slot, L := B.root, fin := f, prog := prog,
+                            target := target, chain := σ.chain ++ [B] }
+    have hstep : QuorumStep.heightEvents (P.fg.quorum.On σ.chain) P.fg.δt counted = st.σ Y.root :=
       (congrArg (fun s : ChainState P.fg.n =>
-        events { s with L := Y.fgView.root, chain := σ.chain ++ [Y.fgView] }) hf).symm.trans heq
+        QuorumStep.heightEvents (P.fg.quorum.On σ.chain) P.fg.δt
+          { s with L := B.root, chain := σ.chain ++ [B] }) hf).symm.trans heq
     obtain ⟨_, _, _, rfl, -, hc⟩ :=
       QuorumStep.heightEvents_cases (P.fg.quorum.On σ.chain) P.fg.δt counted
     rw [← hstep]

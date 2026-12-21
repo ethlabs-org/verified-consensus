@@ -25,7 +25,8 @@ variable {sp : ACParams}
 `f < n/2` and the honest attestations of `y`'s tree sourced by `G`, a block `B` of the frame's tree
 compatible with every `G`-source is at or below `fc_root` or in the full viable tree. No pairwise
 premise on the sources. -/
-theorem held_candidate_of_rows {ini} (hrun : GoldilocksRun proposer dg H tr ini)
+theorem held_candidate_of_rows [sp.toParams.fg.StockRule] {ini}
+    (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n) {y : Fin sp.n} (hy : y ∈ H) (i : Nat)
     {G : AC.Blk sp.n (List (FG.Att sp.n)) → Prop} (hsrc : HonestRowsSourced tr H G y i)
     {B : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -91,7 +92,7 @@ theorem HonestRowsSourcedBy.upTo_held {y : Fin sp.n} {i : Nat} {t : Time}
 /-- **A held block compatible with every source stays a candidate**, at a cut `i` of a node
 honest at a time `t ≥ 0` after every cut before `i`, with `2 f_t < n`: a block `B` of the frame's
 tree compatible with every `G`-source is at or below `fc_root` or in the full viable tree. -/
-theorem held_candidate_of_rows_by
+theorem held_candidate_of_rows_by [sp.toParams.fg.StockRule]
     {ini} (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr)
     {y : Fin sp.n} {i : Nat} {t : Time} (ht0 : 0 ≤ t) (ht : ∀ k < i, tr.time k ≤ t)

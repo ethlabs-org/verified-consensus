@@ -137,7 +137,8 @@ private theorem HandoverSeed.drainTime_eq {T : Time} {r σ : Nat}
 at `t ≥ t_{r+k}` is the viable ancestor of a stored lock block, which is below its holder's own
 lock write of the lock's slot (`lock_write_at`); after the drain that slot is `≥ r`
 (`drain_live_locks`), so the write is a member. -/
-theorem seeded_locks_at (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
+theorem seeded_locks_at [sp.toParams.fg.StockRule]
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
     {T : Time} {r σ : Nat} {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hseed : HandoverSeed tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {b : Time}
     {y : Fin sp.n} {i : Nat} {t : Time} (hdt : sp.ts (r + sp.k : Nat) ≤ t)
@@ -170,7 +171,8 @@ theorem seeded_locks_at (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc
 
 /-- **FG sources from the drain on are on the healed chain**: a source is below a live lock's
 write of a label `≥ r`, or below the finalized cache, whose membership is supplied separately. -/
-theorem seeded_sources_at (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem seeded_sources_at [sp.toParams.fg.StockRule]
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr)
     {T : Time} {r σ : Nat} {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hseed : HandoverSeed tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {b : Time}
@@ -231,7 +233,8 @@ theorem seeded_record_at (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hn
   exact seeded_record_cover_at hrun hnc hseed hTb hsvc hB hcv hdt hcov
 
 /-- Any two members of the healed family within `b ≥ T` are compatible (`healed_frontier_at`). -/
-private theorem seeded_members_compatible (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+private theorem seeded_members_compatible [sp.toParams.fg.StockRule]
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hseed : HandoverSeed tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {b : Time}
@@ -249,7 +252,8 @@ private theorem seeded_members_compatible (hrun : Growing.GoldilocksRun proposer
 /-- **The seeded cache facts.** For a reader honest at `t ∈ [t₁, b]` that has called from
 `t_{r−k−3}` on before its read, the finalized root `F` is on the healed chain and compatible with
 every family member held in the frame (`seeded_caches_of`). -/
-theorem seeded_caches_at (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
+theorem seeded_caches_at [sp.toParams.fg.StockRule]
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
     {T : Time} {r σ : Nat} {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hseed : HandoverSeed tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {t₁ b : Time}
     (hTb : T ≤ b) (hsvc : Healing.Growing.ACResetService tr H g ΔF)
@@ -273,7 +277,8 @@ theorem seeded_caches_at (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hn
 reader honest at `t ∈ [t₁, b]` that has called from `t_{r−k−3}` on before its read is at or below
 `F` or in the full viable tree (`seeded_viable_of`: above `F`, the block is viable, or
 below the crossing of the floor, a high row, or below the low reader's held seed). -/
-theorem seeded_viable_at (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
+theorem seeded_viable_at [sp.toParams.fg.StockRule]
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
     {T : Time} {r σ : Nat} {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hseed : HandoverSeed tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {t₁ b : Time}
     (hTb : T ≤ b) (hsvc : Healing.Growing.ACResetService tr H g ΔF)
@@ -313,7 +318,8 @@ reset service and the slot counts from `r` through `b ≥ T`, conviction below a
 cover through `T` from `t_c` on, the seeded invariant at the floors `(r, r + k − 1)` holds from
 `t₁ = max t_c t_{r+k}`. The frontier is `healed_frontier_at`; locks and sources go through the
 holder's lock write (`seeded_locks_at`, `seeded_sources_at`). -/
-theorem seeded_invariant_of_cover_at (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem seeded_invariant_of_cover_at [sp.toParams.fg.StockRule]
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hseed : HandoverSeed tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {b : Time}

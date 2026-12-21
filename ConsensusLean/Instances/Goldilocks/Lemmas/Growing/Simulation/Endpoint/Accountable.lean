@@ -11,6 +11,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.ReadTransport
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable.Results
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.TraceDefs
 
 public section
 
@@ -46,7 +47,8 @@ variable {sp : ACParams}
 nodes, each honest at a time `t ≥ 0` no earlier than every cut before its read, conflict inside
 the blocks held while honest, at least `2q − n` validators each have a slashable pair among the
 attestations included on two chains the two readers hold. No fault bound. -/
-theorem finalAccountable_readPoint {ini : Fin sp.n → (goldilocksNode sp).State}
+theorem finalAccountable_readPoint [sp.toParams.fg.StockRule]
+    {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {y z : Fin sp.n} {i j : Nat} {t t' : Time}
     (ht : 0 ≤ t) (hi : ∀ k < i, tr.time k ≤ t) (hy : y ∈ H t)

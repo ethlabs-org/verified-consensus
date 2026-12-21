@@ -34,7 +34,7 @@ variable {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st : Goldilocks.St
 
 /-- A justification held in a store with safe held attestations is at most the store's
 cached justified height (stock `HealingLeaves.lean:hj_ge_of_lock_at`). -/
-theorem hj_le_cache_of_safe (hr : st.Reachable acp₀) {V : Set (Fin P.n)}
+theorem hj_le_cache_of_safe [P.fg.StockRule] (hr : st.Reachable acp₀) {V : Set (Fin P.n)}
     (hV : Vᶜ.ncard < 2 * P.fg.q - P.n)
     (hsafe : ∀ a b, (∃ Y ∈ st.tree, a ∈ Y.fgPayload) → (∃ Y ∈ st.tree, b ∈ Y.fgPayload) →
       a.val ∈ V → ¬ FG.slashable a b)

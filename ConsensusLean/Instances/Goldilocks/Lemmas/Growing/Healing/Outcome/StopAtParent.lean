@@ -27,7 +27,7 @@ variable {fgHold : Time}
 
 /-- Two distinct viable children place their parent above the reader's root and height floor.
 The children and their common parent lie in the historical honest-block universe. -/
-theorem reset_parent_viable_of_children_at
+theorem reset_parent_viable_of_children_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK fgHold)
     {y : Fin sp.n} {j u : Nat} (hy : y ∈ H (tr.time j)) (hR : drainTime sp a ≤ sp.ts u)
@@ -102,7 +102,7 @@ theorem reset_old_child_ineligible_at
 
 /-- At the proposal parent the actual proposal is the unique eligible child, and has no
 eligible child itself. Each reader is honest only at its own observation. -/
-theorem reset_stop_at_parent_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem reset_stop_at_parent_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK fgHold)
     {p y : Fin sp.n} {k i j s : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} (hpH : p ∈ H (sp.ts (s + 1 : Nat) + hold sp))

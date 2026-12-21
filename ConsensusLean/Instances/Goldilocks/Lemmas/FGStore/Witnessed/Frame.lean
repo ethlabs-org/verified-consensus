@@ -182,7 +182,8 @@ row `a` at height `h` signed by a node honest at the read cut, naming `E` or a t
 `N` that `a` names is in `y`'s `K` (the gate holds the witness), at height `h` and entering it,
 and in `y`'s tree when it extends `y`'s `Σ.F`; a source `D` of `a`'s height pair satisfies `G` and
 lies above `N`. `N` need not lie below `X`. -/
-theorem named_block_of_crossing {X : NodeBlock P ACP} (hX : X ∈ (st y i).tree) {h : Nat}
+theorem named_block_of_crossing [P.fg.StockRule] {X : NodeBlock P ACP} (hX : X ∈ (st y i).tree)
+    {h : Nat}
     (h1 : 1 ≤ h) (hh : h < ((st y i).σ X.root).h) :
     ∃ E ∈ (st y i).tree, (st y i).Anc E X ∧ ((st y i).σ E.root).h = h ∧
       ((st y i).σ E.root).Th = E.root ∧
@@ -260,7 +261,7 @@ theorem J_viable_of_top (htop : (st y i).hmax = (st y i).hj + 1) :
 /-- **A source above `Σ.J`.** With `h_j ≥ 1`, the justification quorum of `y`'s store is a quorum
 of target votes for `Σ.J` (`kept_justification_quorum`); one is signed by a node honest at the
 read cut, and its source satisfies `G` and lies above `Σ.J`. -/
-theorem J_below_source (hj : 1 ≤ (st y i).hj) :
+theorem J_below_source [P.fg.StockRule] (hj : 1 ≤ (st y i).hj) :
     ∃ D, G D ∧ Goldilocks.Anc (U) (st y i).J D := by
   have hR := hw.reachable y hy i hi
   have tc := treeCaches hR
@@ -279,7 +280,7 @@ theorem J_below_source (hj : 1 ≤ (st y i).hj) :
 `Σ.J`: the justification quorum is a quorum of target votes for `Σ.J`
 (`kept_justification_quorum`), one of them signed by a node honest at the read cut, whose source
 lies above `Σ.J`. -/
-theorem J_compatible_of_rows {B : NodeBlock P ACP}
+theorem J_compatible_of_rows [P.fg.StockRule] {B : NodeBlock P ACP}
     (hGB : ∀ D, G D → Compatible (U) D B) (hB : B ∈ U) :
     Compatible (U) (st y i).J B := by
   by_cases h0 : (st y i).hj = 0
@@ -292,7 +293,7 @@ theorem J_compatible_of_rows {B : NodeBlock P ACP}
 
 /-- **OB-F for both caches.** A block of `U` compatible with every source is compatible with `Σ.F`
 and `Σ.J` (`Σ.F ⪯ Σ.J` lifted to `U`). -/
-theorem caches_compatible_of_rows {B : NodeBlock P ACP}
+theorem caches_compatible_of_rows [P.fg.StockRule] {B : NodeBlock P ACP}
     (hGB : ∀ D, G D → Compatible U D B) (hB : B ∈ U) :
     Compatible U (st y i).F B ∧ Compatible U (st y i).J B := by
   have hR := hw.reachable y hy i hi
@@ -303,7 +304,7 @@ theorem caches_compatible_of_rows {B : NodeBlock P ACP}
 
 /-- **(VA) under the witnessed rules.** A held block of `y`'s frame compatible with every source
 is at or below `Σ.F` or in the viable tree. The sources need not be pairwise compatible. -/
-theorem held_candidate_of_rows {B : NodeBlock P ACP}
+theorem held_candidate_of_rows [P.fg.StockRule] {B : NodeBlock P ACP}
     (hGB : ∀ D, G D → Compatible (U) D B)
     (hBt : B ∈ (st y i).toFrame.tree) :
     (st y i).toFrame.Anc B (st y i).toFrame.F ∨
@@ -363,7 +364,7 @@ theorem held_candidate_of_rows {B : NodeBlock P ACP}
 
 /-- **(VA) below a protected block** (the reader's wrapper): a held block of `y`'s frame below a
 block `Pr` compatible with every source is at or below `Σ.F` or in the viable tree. -/
-theorem held_candidate_of_rows_below {Pr B : NodeBlock P ACP}
+theorem held_candidate_of_rows_below [P.fg.StockRule] {Pr B : NodeBlock P ACP}
     (hGP : ∀ D, G D → Compatible U D Pr) (hBP : Goldilocks.Anc U B Pr)
     (hBt : B ∈ (st y i).toFrame.tree) :
     (st y i).toFrame.Anc B (st y i).toFrame.F ∨

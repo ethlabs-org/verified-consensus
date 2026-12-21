@@ -124,6 +124,10 @@ structure FGSafetyAt : Prop where
   clientSafety : ClientSafety gp
   accountableSafety : ∀ [gp.StockRule], AccountableSafety gp
 
-/-- **Milestone M₁ (FG safety).** The statements hold at every FG parameter; accountable safety, which
-counts signers, under the stock quorum rule. -/
+/-- **Milestone M₁ (FG safety).** The statements hold at every FG parameter; accountable safety,
+which counts signers, under the stock quorum rule. -/
 def FGSafety : Prop := ∀ gp : FGParams, FGSafetyAt gp
+
+end Consensus.Goldilocks.FG
+
+end

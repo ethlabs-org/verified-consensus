@@ -185,7 +185,8 @@ theorem honest_source_entry {ini} (hrun : GoldilocksRun proposer dg H tr ini)
 /-- **An honest attestation names the entry of its source**, a block of the signer's tree below
 an origin whose event precedes the signing. A live lock supplies its origin directly; a finalized
 fallback uses cache quorum provenance through strictly earlier signed rows. -/
-theorem attestation_source {ini} (hrun : GoldilocksRun proposer dg H tr ini)
+theorem attestation_source [sp.toParams.fg.StockRule] {ini}
+    (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n)
     {x : Fin sp.n} (hx : x ∈ H) {k : Nat} {a : FG.Att sp.n} (h : tr.SignAt x k a) :
     ∃ D ∈ tr.HonestBlocks H, IsHonestSource tr H D a.T ∧

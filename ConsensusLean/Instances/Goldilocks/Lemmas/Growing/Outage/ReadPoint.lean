@@ -25,7 +25,7 @@ open Compose.Growing
 variable {sp : ACParams}
 
 /-- **L9 at the Goldilocks data equations.** -/
-theorem goldilocks_outageReadPoint
+theorem goldilocks_outageReadPoint [sp.toParams.fg.StockRule]
     {fgHold : Time} (C : ACCorrectLocal (goldilocksNode sp) (fun v => v.val) fgHold)
     {sign : Fin sp.n → Time → Bool} {G : Nat}
     {Rg : Nat} (hC : GoldilocksLocalData sp C sign G Rg) : OutageReadPoint C where

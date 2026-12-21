@@ -283,7 +283,7 @@ private theorem sleepy_service_and_bounds {proposer : Nat → Fin sp.n}
 
 /-- The existing sleepy induction, with committee positivity explicit rather than
 obtained from a particular supplier's run interface. -/
-theorem sleepy_invariant_of_windows {proposer : Nat → Fin sp.n}
+theorem sleepy_invariant_of_windows [sp.toParams.fg.StockRule] {proposer : Nat → Fin sp.n}
     {dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n)}
     {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)} {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : Compose.NoCollRun dg tr)
@@ -304,7 +304,7 @@ private theorem ready_of_window {tr : GoldilocksTrace sp} {H : Time → Set (Fin
   exact (max_le_max_left 0 (by linarith)).trans hu
 
 /-- Proposal ancestry from the shared windows, with positivity explicit. -/
-theorem sleepy_proposal_coverage_of_windows {proposer : Nat → Fin sp.n}
+theorem sleepy_proposal_coverage_of_windows [sp.toParams.fg.StockRule] {proposer : Nat → Fin sp.n}
     {dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n)}
     {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)} {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : Compose.NoCollRun dg tr)
@@ -330,7 +330,7 @@ theorem sleepy_proposal_coverage_of_windows {proposer : Nat → Fin sp.n}
     (by linarith) hy.1.2.2.2 (ready_of_window hc hy.1.1 hy.2) ⟨hy.1.2.1.1, hjt⟩ hKB hBK
 
 /-- Same-reader extension from the shared windows, with positivity explicit. -/
-theorem sleepy_extension_of_windows {proposer : Nat → Fin sp.n}
+theorem sleepy_extension_of_windows [sp.toParams.fg.StockRule] {proposer : Nat → Fin sp.n}
     {dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n)}
     {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)} {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : Compose.NoCollRun dg tr)
@@ -349,7 +349,7 @@ theorem sleepy_extension_of_windows {proposer : Nat → Fin sp.n}
     (ready_of_window hc hi.1.1 hi.2) (ready_of_window hc hj.1.1 hj.2)
 
 /-- The committee-indexed run supplies the positivity needed by the invariant core. -/
-theorem goldilocks_invariant_adapter :
+theorem goldilocks_invariant_adapter [sp.toParams.fg.StockRule] :
     GoldilocksInvariantAdapter (sp := sp) sign G := by
   rw [goldilocksInvariantAdapter_iff]
   intro cm proposer dg H tr p c look committeeLook ΔF b hrun hnc hKB hw
@@ -357,7 +357,7 @@ theorem goldilocks_invariant_adapter :
   exact sleepy_invariant_of_windows hrun hnc hpos hKB hw
 
 /-- Actual confirmation events are the origins compared by the sleepy invariant. -/
-theorem goldilocks_event_safety :
+theorem goldilocks_event_safety [sp.toParams.fg.StockRule] :
     GoldilocksEventSafety (sp := sp) sign G := by
   rw [goldilocksEventSafety_iff]
   intro cm proposer dg H tr p c look committeeLook ΔF b hrun hnc hKB hw _ B B' hB hB'
@@ -372,7 +372,7 @@ theorem goldilocks_event_safety :
     (originWithin_iff.mpr ⟨x', i', CV', hx', hi'b, he'⟩)
 
 /-- Proposal coverage uses the same committee and retained-count windows. -/
-theorem goldilocks_proposal_coverage :
+theorem goldilocks_proposal_coverage [sp.toParams.fg.StockRule] :
     GoldilocksProposalCoverage (sp := sp) sign G := by
   rw [goldilocksProposalCoverage_iff]
   intro cm proposer dg H tr p c look committeeLook ΔF b hold margin
@@ -381,7 +381,7 @@ theorem goldilocks_proposal_coverage :
   exact sleepy_proposal_coverage_of_windows hrun hnc hpos hKB hw hhold hmargin hP hkt hy hjt
 
 /-- Extension keeps both read boundaries and both orderings from the fixed head. -/
-theorem goldilocks_extension :
+theorem goldilocks_extension [sp.toParams.fg.StockRule] :
     GoldilocksExtension (sp := sp) sign G := by
   rw [goldilocksExtension_iff]
   intro cm proposer dg H tr p c look committeeLook ΔF b hrun hnc hKB hw _

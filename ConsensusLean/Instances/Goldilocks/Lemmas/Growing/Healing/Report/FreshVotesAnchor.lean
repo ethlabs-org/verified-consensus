@@ -21,7 +21,7 @@ variable {sp : ACParams}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {hold : Time}
 
 /-- Current-slot residue is bounded using only casts strictly before the receiving cast. -/
-theorem read_locks_below_of_earlier_heads_at
+theorem read_locks_below_of_earlier_heads_at [sp.toParams.fg.StockRule]
     {g ΔF b : Time} {s₀ p M : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts p + sp.Δ) M isTop J)
@@ -78,7 +78,7 @@ theorem read_locks_below_of_earlier_heads_at
     (hPhi.2 hB) hBr
 
 /-- The deepest live read-lock image, or the F-root, lies below the primed warm proposal. -/
-theorem vote_anchor_below_of_earlier_heads_at
+theorem vote_anchor_below_of_earlier_heads_at [sp.toParams.fg.StockRule]
     {g ΔF b : Time} {s₀ p M : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts p + sp.Δ) M isTop J)

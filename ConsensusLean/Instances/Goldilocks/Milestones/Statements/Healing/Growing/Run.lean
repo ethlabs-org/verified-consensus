@@ -85,9 +85,10 @@ end Goldilocks
 faults, from any starts, under `NoColl`: at every acceptance of a block `B` by a node honest at
 that cut, with fewer than a third of the validators compromised by the cut (`3 f ≤ n − 1`, charged
 where it is consumed), `F* = σ[B].F` satisfies `F* ⪯ Σ.F` after that `fg_on_block` call. (The
-claims' reset and height bound are not needed, as in the static HR.5.) -/
+claims' reset and height bound are not needed, as in the static HR.5.) The FG uses the stock
+quorum rule. -/
 def CacheAcceptance : Prop :=
-  ∀ (sp : ACParams)
+  ∀ (sp : ACParams) [sp.toParams.fg.StockRule]
     (proposer : Nat → Fin sp.n)
     (dg : Digest (List (FG.Att sp.n)) (Payload sp.n)) (H : Time → Set (Fin sp.n))
     (tr : GoldilocksTrace sp) (ini : Fin sp.n → (goldilocksNode sp).State),

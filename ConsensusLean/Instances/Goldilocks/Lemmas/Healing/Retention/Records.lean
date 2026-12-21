@@ -34,7 +34,7 @@ theorem self_entries_eq {P : Params} {ACP : Type} {acp₀ : ACP} {st : Store P A
 /-- **The justification and the pending pairs of a held block name entries of its chain**
 (G0.2 (h)): the justification at `h_j ≥ 1`, and each pending pair `(j, T)`, is the root of an
 ancestor whose state has height `j` and itself as entry. -/
-theorem chain_pairs_entry {P : Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
+theorem chain_pairs_entry {P : Params} [P.fg.StockRule] {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
     (hr : st.Reachable acp₀) {W : NodeBlock P ACP} (hW : W ∈ st.tree) :
     (1 ≤ (st.σ W.root).hj → ∃ Z ∈ st.tree, st.Anc Z W ∧ Z.root = (st.σ W.root).J ∧
       (st.σ Z.root).h = (st.σ W.root).hj ∧ (st.σ Z.root).Th = Z.root) ∧
@@ -77,7 +77,8 @@ theorem record_step_of_run {ini : Fin sp.n → (goldilocksNode sp).State}
 (h)): the finality pair `(h, r)` that `fg_attest` signs (the justification of the entry state at an
 entry whose previous height is justified, or one of its pending pairs) names the entry at height `h`
 of an ancestor-or-self `J` of the source's entry `E` (whose root is the signed `T`). -/
-theorem signed_fin_pair_entry_of_run {ini} (hrun : GoldilocksRun proposer dg H tr ini)
+theorem signed_fin_pair_entry_of_run [sp.toParams.fg.StockRule] {ini}
+    (hrun : GoldilocksRun proposer dg H tr ini)
     {y : Fin sp.n} (hy : y ∈ H)
     {k : Nat} {att : FG.Att sp.n} (hs : tr.SignAt y k att) {h r : Nat}
     (hfin : att.fin = some (h, r)) :
@@ -116,7 +117,7 @@ theorem signed_fin_pair_entry_of_run {ini} (hrun : GoldilocksRun proposer dg H t
 
 /-- Finalizing a strict descendant is witnessed by an actual earlier honest report.
 The height comparison is in the reporter's store at the report cut. -/
-theorem ResetPremisesUpTo.finalized_descendant_report {b : Time}
+theorem ResetPremisesUpTo.finalized_descendant_report [sp.toParams.fg.StockRule] {b : Time}
     (hp : ResetPremisesUpTo tr H K proposer dg g ΔF a b)
     {y : Fin sp.n} (hy : y ∈ H) {k : Nat}
     {W X P : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -188,7 +189,7 @@ theorem ResetPremisesUpTo.finalized_descendant_report {b : Time}
 
 /-- The remaining finality-loss obligation is compatibility: a comparable finality
 cache either stays below `P` or already witnesses a strictly higher actual report. -/
-theorem ResetPremisesUpTo.finality_below_or_higher_report {b : Time}
+theorem ResetPremisesUpTo.finality_below_or_higher_report [sp.toParams.fg.StockRule] {b : Time}
     (hp : ResetPremisesUpTo tr H K proposer dg g ΔF a b)
     {y : Fin sp.n} (hy : y ∈ H) {k : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hcompat : Compatible (tr.HonestBlocks H) (tr.state y k).fg.F P) :
@@ -206,7 +207,8 @@ theorem ResetPremisesUpTo.finality_below_or_higher_report {b : Time}
   exact Or.inr (hp.finalized_descendant_report hy hW hF hWF.symm h he)
 
 /-- Whole-run specialization of the finite finality/report alternative. -/
-theorem finality_below_or_higher_report (hp : ResetPremises tr H K proposer dg g ΔF a)
+theorem finality_below_or_higher_report [sp.toParams.fg.StockRule]
+    (hp : ResetPremises tr H K proposer dg g ΔF a)
     {y : Fin sp.n} (hy : y ∈ H) {k : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hcompat : Compatible (tr.HonestBlocks H) (tr.state y k).fg.F P) :
     Anc (tr.HonestBlocks H) (tr.state y k).fg.F P ∨

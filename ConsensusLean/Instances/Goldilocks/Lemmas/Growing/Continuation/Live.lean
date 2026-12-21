@@ -103,7 +103,8 @@ events at `t`. Every honest update of slot `p` returns `P`, not vetoed: in the h
 `update_adopts_extended_from` with S1 and S2 for the member `P`), the effective record only
 extends to the read (`seeded_effective_record_mono_at`), and the read is the effective record
 (`seeded_ready_read_record_at`). -/
-theorem continued_include_at (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem continued_include_at [sp.toParams.fg.StockRule]
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) (hcv : ChainConvictedBelow tr H) {T : Time} {r σ : Nat}
     (hseed : HandoverSeed tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {t₁ b : Time}
       (hTb : T ≤ b)

@@ -347,7 +347,7 @@ variable {sp : ACParams}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {hold : Time}
 
 /-- The viable proposal parent transfers its primed-window witness to its child. -/
-theorem proposal_window_witness
+theorem proposal_window_witness [sp.toParams.fg.StockRule]
     {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr)
@@ -441,7 +441,7 @@ theorem proposal_window_witness
   exact Anc.mono (RunTrace.honestBlocks_upTo_subset hrun.time_mono ht) (hJD'.trans hDB)
 
 /-- Relay or early membership preserves the primed proposal witness at an honest call. -/
-theorem proposal_viable_at_call_with_early_at
+theorem proposal_viable_at_call_with_early_at [sp.toParams.fg.StockRule]
     {ini : Fin sp.n → (goldilocksNode sp).State}
     {g ΔF b hi : Time} {u M : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -535,7 +535,7 @@ theorem proposal_viable_at_call_with_early_at
     exact ⟨hPyi, hstore, hv.2⟩
 
 /-- Late calls obtain proposal membership from relay. -/
-theorem proposal_viable_at_call_primed_at'
+theorem proposal_viable_at_call_primed_at' [sp.toParams.fg.StockRule]
     {ini : Fin sp.n → (goldilocksNode sp).State}
     {g ΔF b hi : Time} {u M : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -556,7 +556,7 @@ theorem proposal_viable_at_call_primed_at'
     (fun h => absurd h (not_lt.mpr hlo))
 
 /-- An honest cast retains the proposal in its voter-domain viable tree. -/
-theorem proposal_viable_at_cast_primed_at'
+theorem proposal_viable_at_cast_primed_at' [sp.toParams.fg.StockRule]
     {ini : Fin sp.n → (goldilocksNode sp).State}
     {g ΔF b : Time} {s₀ p M : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}

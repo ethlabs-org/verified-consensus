@@ -57,7 +57,7 @@ earlier store's blocks above the later store's justified height relayed into it,
 store's `h_max` and `h_j` are at least the earlier's, and at equal `h_j` both name the same
 justification (FG safety), so each viability clause at the later store gives one at the
 earlier. -/
-theorem isViable_of_relay {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable acp₀)
+theorem isViable_of_relay [P.fg.StockRule] {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable acp₀)
     (hR₂ : st₂.Reachable acp₀) {U : Set (NodeBlock P ACP)} (hU : Coherent U)
     (hsub₁ : st₁.tree ⊆ U) (hsub₂ : st₂.tree ⊆ U) {V : Set (Fin P.n)}
     (hV : Vᶜ.ncard < 2 * P.fg.q - P.n)
@@ -135,7 +135,7 @@ is held above the finalized tip at height at least `H + 1`, then `R` is a viable
 height's entry is honestly targeted, so on `Q`'s line; it is not `Q` (a block of the top height
 would descend from `Q`), so `h_max ≤ h(R) + 1`; a justification at `h(R)` is honestly targeted,
 and it is not `Q` (`Q` would be the entry of `R`'s height), so it is below `R`. -/
-theorem parent_mem_viableHeads_of_line {st : Store P ACP} (hr : st.Reachable acp₀)
+theorem parent_mem_viableHeads_of_line [P.fg.StockRule] {st : Store P ACP} (hr : st.Reachable acp₀)
     {Hs : Set (Fin P.n)} (hq : Hsᶜ.ncard < P.fg.q) (H : Nat) {Q R : NodeBlock P ACP}
     (hT : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, a.val ∈ Hs → H < a.h →
       ∀ E ∈ st.tree, E.root = a.T → st.Anc E Q ∨ st.Anc Q E)

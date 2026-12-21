@@ -57,7 +57,8 @@ private theorem faults_lt_excess (D : RepairSchedule tr H proposer dg g b cm βK
 
 /-- **Finalized safety at two read points**: the finalized blocks of two readers, each honest at
 its read time, compare, with the certificate intersection charged at the later read time. -/
-private theorem finalized_safe_read (D : RepairSchedule tr H proposer dg g b cm βK)
+private theorem finalized_safe_read [sp.toParams.fg.StockRule]
+    (D : RepairSchedule tr H proposer dg g b cm βK)
     {y z : Fin sp.n} {n n' : Nat} {t t' : Time} (ht : 0 ≤ t)
     (hrp : Regimes.ReadPoint tr n t) (htb : t ≤ b) (hy : y ∈ H t) (ht' : 0 ≤ t')
     (hrp' : Regimes.ReadPoint tr n' t') (ht'b : t' ≤ b)
@@ -114,7 +115,8 @@ private theorem finalized_safe_read (D : RepairSchedule tr H proposer dg g b cm 
 
 /-- A finalized block of a reader honest at its read point compares with a clean source of a
 writer honest at its write. -/
-private theorem finalized_compatible_source (D : RepairSchedule tr H proposer dg g b cm βK)
+private theorem finalized_compatible_source [sp.toParams.fg.StockRule]
+    (D : RepairSchedule tr H proposer dg g b cm βK)
     {y : Fin sp.n} {n : Nat} {t : Time} (ht : 0 ≤ t) (hrp : Regimes.ReadPoint tr n t)
     (htb : t ≤ b) (hy : y ∈ H t) {x : Fin sp.n} {r s : Nat} {C : AC.Blk sp.n (List (FG.Att sp.n))}
     {CV : Set (AC.Vote sp.n)} (hx : x ∈ H (tr.time r))
@@ -127,7 +129,8 @@ private theorem finalized_compatible_source (D : RepairSchedule tr H proposer dg
 /-- **Two record covers compare**: the records of two readers, each honest at its read point,
 covered by their finalized blocks or by clean sources of writers honest at their writes, are
 compatible in the blocks held while honest. -/
-theorem healthy_current_sources_compatible_at (D : RepairSchedule tr H proposer dg g b cm βK)
+theorem healthy_current_sources_compatible_at [sp.toParams.fg.StockRule]
+    (D : RepairSchedule tr H proposer dg g b cm βK)
     {y z : Fin sp.n} {n n' : Nat} {t t' : Time} (ht : 0 ≤ t)
     (hrp : Regimes.ReadPoint tr n t) (htb : t ≤ b) (hy : y ∈ H t) (ht' : 0 ≤ t')
     (hrp' : Regimes.ReadPoint tr n' t') (ht'b : t' ≤ b) (hz : z ∈ H t')
@@ -154,7 +157,8 @@ theorem healthy_current_sources_compatible_at (D : RepairSchedule tr H proposer 
 of two read points, its results and optimistic selections between the two cuts, and its floors
 after them, compare with its record at the first read point: the interval contract of that
 record holds. -/
-theorem healthy_current_record_interval_at (D : RepairSchedule tr H proposer dg g b cm βK)
+theorem healthy_current_record_interval_at [sp.toParams.fg.StockRule]
+    (D : RepairSchedule tr H proposer dg g b cm βK)
     (O : RepairOpening D) {y : Fin sp.n} {n n' : Nat} {t t' : Time}
     (hrp : Regimes.ReadPoint tr n t) (hrp' : Regimes.ReadPoint tr n' t')
     (htt : t ≤ t') (ht'b : t' ≤ b) (hy : y ∈ H t')

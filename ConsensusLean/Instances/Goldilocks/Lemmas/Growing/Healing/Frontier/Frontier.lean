@@ -65,7 +65,8 @@ induction (`frontier_at`) starts at `σ + 1`: the seed's frontier holds up to `b
 with the seed's catch-up (`sleepyServiceFrom_of_reset`, `ḡ + 2Δ ≤ t_r ≤ t_{σ+1}`); the live locks
 at the votes after `σ` have labels `≥ r` (`handover_live_lock_label_at`); the frozen witness is
 `seeded_vote_frame_at`. -/
-theorem healed_frontier_at (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem healed_frontier_at [sp.toParams.fg.StockRule]
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr)
     {T : Time} {r σ : Nat} (hseed : HandoverCore tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK))
       {b : Time}

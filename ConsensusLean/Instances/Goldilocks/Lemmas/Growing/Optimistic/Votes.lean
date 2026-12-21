@@ -23,7 +23,8 @@ variable {sp : ACParams}
 /-- **B1: the honest committee votes for the proposal.** A member of the slot-`s` committee
 honest, awake and joined at `t_s + Δ` casts, while honest and by `t_s + Δ`, a slot-`s` vote whose
 head is the proposal `P` of a proposer honest at `t_s + Δ`. -/
-theorem committee_votes_proposal_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem committee_votes_proposal_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hsync : SleepyServiceBefore tr H ΔF b)
     (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))

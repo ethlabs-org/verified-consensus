@@ -125,7 +125,8 @@ confirmation on: the record of a node honest at `t ≥ t_p + 2Δ` and awake and 
 through a proof horizon `b ≥ max t (t_p + 6Δ)`; `t_p + 6Δ` is only the horizon the proposal's
 origin facts are read through (`proposal_point_at`, `proposal_not_conflicts_point_at`), not a
 premise on honesty or delivery. -/
-theorem optimistic_record_extends_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem optimistic_record_extends_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hb0 : 0 ≤ b) (hsync : SleepyServiceBefore tr H ΔF b)
     (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b)
     {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)

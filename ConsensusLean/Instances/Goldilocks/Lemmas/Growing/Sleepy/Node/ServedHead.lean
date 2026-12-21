@@ -32,7 +32,7 @@ variable {sp : ACParams}
 latest view's slot `L` of a node honest at it extending `R`, the slot-`L` committee's fault bound
 charged at `t`, and the prefix's window service from `a ≤ t_L`, the supporters of `R` are a strict
 majority of the latest view's voters (`read_majority_of_extending_at`). -/
-private theorem read_majority_at_read_cut {ini}
+private theorem read_majority_at_read_cut [sp.toParams.fg.StockRule] {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
     {y : Fin sp.n} {m : Nat} {t : Time} (ht0 : 0 ≤ t) (hy : y ∈ H t)
     (hrd : ReadAtCut proposer dg (tr.upTo t) y m t) {a : Time}
@@ -91,7 +91,7 @@ vote of slot `L` of a node honest at it, at a time `≤ t`, extending `R`, and t
 committee's fault bound charged at `t`, the supporters of `R` are a strict majority of the latest
 view's voters. When the node's tick at `t` is at a cut `≥ i`, the read is the one before the
 tick's cut, with the same state. -/
-theorem read_majority_of_target_votes_at {ini}
+theorem read_majority_of_target_votes_at [sp.toParams.fg.StockRule] {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {y : Fin sp.n} {i : Nat} {t : Time} (ht0 : 0 ≤ t) (hy : y ∈ H t)
     (hle : ∀ q < i, tr.time q ≤ t) (hti : t ≤ tr.time i)
@@ -152,7 +152,7 @@ theorem read_majority_of_target_votes_at {ini}
 compatible with `R`, and `R` below the anchor or viable and extended by every vote of slot `L` of
 a node honest at it at a time `≤ t`, the certificate holds, the majority as in
 `read_majority_of_target_votes_at`. -/
-theorem read_head_support_of_target_votes_at {ini}
+theorem read_head_support_of_target_votes_at [sp.toParams.fg.StockRule] {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {y : Fin sp.n} {i : Nat} {t : Time} (ht0 : 0 ≤ t) (hy : y ∈ H t)
     (hle : ∀ q < i, tr.time q ≤ t) (hti : t ≤ tr.time i)
