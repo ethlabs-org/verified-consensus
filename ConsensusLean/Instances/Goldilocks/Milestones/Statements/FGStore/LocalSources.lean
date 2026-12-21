@@ -68,7 +68,8 @@ def ObservedHighRowSourceBefore (st : Fin P.n → Nat → Store P ACP) (time : N
           ((st att.val r).σ E0.root).h = att.h ∧
           ((st att.val r).σ E0.root).Th = E0.root
 
-/-- High-root contract to be proved using the existing `Healing.Store.J_compatible_of_rows`.
+/-- High-root contract, proved as `high_roots_before` (`Lemmas/Healing/LocalSources`) from the
+quorum core `ProtocolBlocks.J_compatible_of_rows`.
 Reachability, genesis ancestry, the current quorum bound and every strictly prior comparison
 are explicit inputs. The numerical threshold is not a reset theorem. -/
 def HighRootsBefore (acp₀ : ACP) (st : Fin P.n → Nat → Store P ACP) (time : Nat → Time)
