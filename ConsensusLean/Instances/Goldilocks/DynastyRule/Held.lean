@@ -80,6 +80,54 @@ theorem held_run (hQ : P.fg.quorum = quorum P.fg) (hr : st.Reachable acp₀) {B 
     rintro _ rfl; exact chainState_eq P.fg (st.σ B.root).chain
   exact Option.map_eq_some_iff.mp ((h2 _ hQ).symm.trans h)
 
+/-- **A store accepts only blocks on top of its finalized chain.** -/
+theorem store_extends_final (hr : st.Reachable acp₀) {B : NodeBlock P ACP} {st' : Store P ACP}
+    (h : st.onBlock B = some st') :
+    ∃ A ∈ st.tree, B.parent = some A.root ∧ (st.σ st.F.root).chain <+: (st.σ A.root).chain := by
+  have hF := (cache_invariants P ACP acp₀ _ hr).1
+  obtain ⟨-, hcoh, -, hanc⟩ := accepted_tree P ACP acp₀ _ hr
+  obtain ⟨pr, σ', hn, hs, hp, -, -, -, -⟩ := onBlock_fields h
+  obtain ⟨A, hA⟩ := Option.isSome_iff_exists.1 hs
+  have hAr := hr.blocks_root hA
+  have hAt : A ∈ st.tree := by change _ = _; rw [hAr, hA]
+  have hFB : Goldilocks.Anc (insert B st.tree) st.F B := by
+    by_contra hc
+    unfold Store.onBlock at h
+    rw [hp] at h
+    simp only [hc, not_false_eq_true, or_true, ↓reduceIte] at h
+    cases h
+  have hBn : B ∉ st.tree := fun hB => by
+    rw [show st.blocks B.root = some B from hB] at hn; cases hn
+  rcases hFB.cases_tail with e | ⟨C, hFC, hC, -, hpC⟩
+  · exact absurd (e ▸ hF) hBn
+  have hCr : C.root = pr := Option.some.inj (hpC.symm.trans hp)
+  have hCt : C ∈ st.tree := by
+    rcases Set.mem_insert_iff.mp hC with rfl | hC
+    · exfalso
+      rw [hCr] at hn
+      rw [hA] at hn; cases hn
+    · exact hC
+  obtain rfl : C = A := hcoh.1 hCt hAt (hCr.trans hAr.symm)
+  refine ⟨C, hAt, hpC, held_anc_prefix hr ?_⟩
+  -- the path from `F` to `C` does not use `B`
+  have path : ∀ {X}, Goldilocks.Anc (insert B st.tree) st.F X → X ∈ st.tree → st.Anc st.F X := by
+    intro X hX
+    induction hX with
+    | refl => exact fun _ => .refl
+    | @tail Y X hY hYX ih =>
+      intro hXt
+      obtain ⟨hYm, -, hpX⟩ := hYX
+      rcases (hanc X hXt).cases_tail with e | ⟨Z, -, hZ, -, hpZ⟩
+      · rw [e] at hpX; cases hpX
+      have hYt : Y ∈ st.tree := by
+        rcases Set.mem_insert_iff.mp hYm with rfl | hYm
+        · exfalso
+          have : Z.root = Y.root := Option.some.inj (hpZ.symm.trans hpX)
+          rw [← this, show st.blocks Z.root = some Z from hZ] at hn; cases hn
+        · exact hYm
+      exact (ih hYt).tail ⟨hYt, hXt, hpX⟩
+  exact path hFC hCt
+
 /-- The finalized chain of a store, and a held chain that finalizes its tip. -/
 private theorem finalized (hr : st.Reachable acp₀) : ∃ B ∈ st.tree,
     (st.σ B.root).F = st.F.root ∧ (st.σ st.F.root).chain <+: (st.σ B.root).chain ∧

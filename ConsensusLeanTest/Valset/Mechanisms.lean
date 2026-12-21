@@ -161,46 +161,57 @@ theorem six_after_exits :
   fin_cases i <;> simp [Valset.weightsOf, Valset.Request.decode, exitTx, Valset.applyRequest,
     Valset.genesis, Nat.unpair_pair, Function.update]
 
-/-- **The six-validator run is covered.** Only the keys `0` and `1` ever turn faulty, and from then
-on every block that an honest node is the first to accept is tested by tables that apply both exits.
-Then the healthy premise holds, although a third of all validators are faulty at the end. -/
+/-- **The six-validator run is covered.** Only the keys `0` and `1` ever turn faulty, `W` after an
+honest node finalized a block whose tables all apply both exits, and there are no other requests.
+Then the bound on the active set holds, so with recent checkpoints the healthy premise does, although
+a third of all validators are faulty at the end. -/
 theorem six_covered {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V]
     [DecidableEq V] {E : Env V} {K : Advert} {M : Mechanism} {N : Host F (pubOf E)}
-    {rho : Run F E} (h6 : Fintype.card V = 6) (hβ : K.params.β = 1 / 3)
+    {rho : Run F E} {W : Time} (hv : rho.ExecutionValid) (hW : 0 < W) (hM : M.Forward)
+    (R : FinalFacts K M N rho) (hC : RecentCheckpoint N rho W)
+    (h6 : Fintype.card V = 6) (hβ : K.params.β = 1 / 3)
     (key : ∀ t, ∀ v ∈ rho.faultyAt t, (rho.key.symm v).val < 2)
-    (before : ∀ v i c b, FirstAccepts N rho v i c b → rho.faultyAt (rho.cutTime (i + 1)) = ∅ →
-      ∀ H ∈ tablesOf M N c, 0 < weightIn rho H Finset.univ)
-    (after : ∀ v i c b, FirstAccepts N rho v i c b → rho.faultyAt (rho.cutTime (i + 1)) ≠ ∅ →
-      ∀ H ∈ tablesOf M N c, H = [exitTx 0, exitTx 1]) :
+    (only : ∀ c : List (FGBlock N.P.n), ∀ H ∈ tablesOf M N c, H <+: [exitTx 0, exitTx 1])
+    (late : ∀ i, rho.faultyAt (rho.cutTime i) ≠ ∅ → ∃ u k, HonestCut rho u k ∧
+      rho.cutTime k ≤ rho.cutTime i - W ∧
+        tablesOf M N (finalChain (nodeAt N rho u k)) ≠ [] ∧
+        ∀ H ∈ tablesOf M N (finalChain (nodeAt N rho u k)), H = [exitTx 0, exitTx 1]) :
     FaultsBelow K M N rho := by
-  intro v i c b hf H hH
-  by_cases h : rho.faultyAt (rho.cutTime (i + 1)) = ∅
-  · have h0 := before v i c b hf h H hH
-    refine ⟨h0, ?_⟩
-    rw [h, hβ]
-    have : weightIn rho H ∅ = 0 := rfl
-    rw [this]
-    have : (0 : ℚ) < weightIn rho H Finset.univ := by exact_mod_cast h0
-    simpa using this
-  · obtain rfl := after v i c b hf h H hH
-    have w : ∀ x : V, Valset.weightsOf (Fintype.card V) [exitTx 0, exitTx 1] (rho.key.symm x) =
-        if (rho.key.symm x).val < 2 then 0 else 1 := by
-      have : ∀ n (hn : n = 6) (i : Fin n), Valset.weightsOf n [exitTx 0, exitTx 1] i =
-          if i.val < 2 then 0 else 1 := by
-        rintro _ rfl i; rw [six_after_exits]
-      exact fun x => this _ h6 _
-    have hz : weightIn rho [exitTx 0, exitTx 1] (rho.faultyAt (rho.cutTime (i + 1))) = 0 :=
-      Finset.sum_eq_zero fun x hx => (w x).trans (ite_eq_left (key _ x hx))
-    have hpos : 0 < weightIn rho [exitTx 0, exitTx 1] Finset.univ := by
-      refine Finset.sum_pos' (fun _ _ => Nat.zero_le _)
-        ⟨rho.key ⟨2, by omega⟩, Finset.mem_univ _, ?_⟩
-      change 0 < Valset.weightsOf _ _ (rho.key.symm (rho.key _))
-      rw [w]
-      simp
-    refine ⟨hpos, ?_⟩
-    rw [hz, hβ]
-    have : (0 : ℚ) < weightIn rho [exitTx 0, exitTx 1] Finset.univ := by exact_mod_cast hpos
-    simpa using this
+  have w : ∀ x : V, Valset.weightsOf (Fintype.card V) [exitTx 0, exitTx 1] (rho.key.symm x) =
+      if (rho.key.symm x).val < 2 then 0 else 1 := by
+    have : ∀ n (hn : n = 6) (i : Fin n), Valset.weightsOf n [exitTx 0, exitTx 1] i =
+        if i.val < 2 then 0 else 1 := by
+      rintro _ rfl i; rw [six_after_exits]
+    exact fun x => this _ h6 _
+  have two : ∀ H, H <+: [exitTx 0, exitTx 1] →
+      0 < Valset.weightsOf (Fintype.card V) H ⟨2, by omega⟩ := by
+    have : ∀ n (hn : n = 6) H, H <+: [exitTx 0, exitTx 1] →
+        0 < Valset.weightsOf n H ⟨2, by omega⟩ := by
+      rintro _ rfl H hH
+      obtain ⟨k, rfl⟩ : ∃ k, H = [exitTx 0, exitTx 1].take k :=
+        ⟨_, List.prefix_iff_eq_take.mp hH⟩
+      rcases k with _ | _ | k <;> simp [Valset.weightsOf, Valset.Request.decode, exitTx,
+        Valset.applyRequest, Valset.genesis, Nat.unpair_pair, Function.update]
+    exact this _ h6
+  refine faultsBelow_of_active hv hW hM R (fun v i c _ _ H hH hs => ?_) hC
+  have hpos : 0 < weightIn rho H Finset.univ := by
+    refine Finset.sum_pos' (fun _ _ => Nat.zero_le _)
+      ⟨rho.key ⟨2, by omega⟩, Finset.mem_univ _, ?_⟩
+    change 0 < Valset.weightsOf _ H (rho.key.symm (rho.key _))
+    rw [Equiv.symm_apply_apply]
+    exact two H (only c H hH)
+  have hpos' : (0 : ℚ) < weightIn rho H Finset.univ := by exact_mod_cast hpos
+  have hz : weightIn rho H (rho.faultyAt (rho.cutTime i)) = 0 := by
+    by_cases h : rho.faultyAt (rho.cutTime i) = ∅
+    · rw [h]; rfl
+    obtain ⟨u, k, hu, hk, hne, hall⟩ := late i h
+    obtain rfl : H = [exitTx 0, exitTx 1] := by
+      by_contra hx
+      exact hs ⟨u, k, hu, hk, hne, fun H₀ h₀ => hall H₀ h₀ ▸ ⟨only c H hH, hx⟩⟩
+    exact Finset.sum_eq_zero fun x hx => (w x).trans (ite_eq_left (key _ x hx))
+  refine ⟨hpos, ?_⟩
+  rw [hz, hβ]
+  simpa using hpos'
 
 /-- The end-of-run count fails for these two. -/
 theorem six_not_counted : ¬ ((2 : ℚ) < 1 / 3 * (6 : Nat)) := by norm_num
