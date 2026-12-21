@@ -65,7 +65,8 @@ open Consensus.Model (pubOf)
 row `grow_sleepy_at` on the canonical growing trace at the run's committees `voteK`, with its
 inputs from the engine premises through `b`. -/
 theorem sleepy_grow_finite_at : SleepyGrowFinite := by
-  intro S V _ _ E rho hn hv hc t b k ht hk htb hbh hnet hhalf θ η c W hθ hcu hW hcs hrec
+  intro S hS V _ _ E rho hn hv hc t b k ht hk htb hbh hnet hhalf θ η c W hθ hcu hW hcs hrec
+  have : S.Stock := ⟨hS⟩
   have hΔ := (S.params (pubOf E) hn).toParams.hΔ
   have hrun := simTraceAt_goldilocksRun S rho hn hv
   have hnc := noCollRun_simTraceAt S rho hn hv hc
