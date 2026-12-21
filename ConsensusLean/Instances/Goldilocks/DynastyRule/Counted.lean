@@ -139,6 +139,28 @@ theorem dynasty_weights (gp : FGParams) (c : List (FGBlock gp.n)) :
     simp only [List.map_cons, List.map_nil, weightsOf_reqs, Tables.installed, Capture.weights]
   · rw [h1, h2]; rfl
 
+/-- What the mechanism's run and tables are on a chain that is not refused. -/
+theorem dynasty_run_of {gp : FGParams} {c : List (FGBlock gp.n)} {p : ChainState gp.n × Tables}
+    (h : run gp c = some p) : ∃ t, dynasty.run gp c = some (p.1, t) ∧
+      (∀ A : Finset (Fin gp.n), Passes (dynasty.tables gp c) A ↔ p.2.Passes A) ∧
+      ∀ T ∈ p.2.installed, (T.requests.filter fun x => (Valset.Request.decode gp.n x).isSome) ∈
+        dynasty.tables gp c := by
+  rcases run_rel gp c with ⟨σ, T, t, h1, h2, R⟩ | ⟨h1, -⟩
+  · obtain rfl := Option.some.inj (h.symm.trans h1)
+    have ht : dynasty.tables gp c = dynasty.tablesAt t c := by
+      unfold Mechanism.tables; rw [h2]
+    refine ⟨t, h2, fun A => ht ▸ R.passes A, fun C hC => ?_⟩
+    rw [ht, R.tables]
+    simp only [Tables.installed, List.mem_cons, List.not_mem_nil, or_false] at hC ⊢
+    rcases hC with rfl | rfl
+    exacts [Or.inl rfl, Or.inr rfl]
+  · rw [h] at h1; exact absurd h1 (by simp)
+
+/-- Transactions that are not requests do not change weights. -/
+theorem weightsOf_filter (n : Nat) (H : List Tx) :
+    Valset.weightsOf n (H.filter fun x => (Valset.Request.decode n x).isSome) =
+      Valset.weightsOf n H := weightsOf_reqs n H
+
 /-- **Dynasties take nothing back.** -/
 theorem dynasty_forward : dynasty.Forward := by
   intro gp c s hs
