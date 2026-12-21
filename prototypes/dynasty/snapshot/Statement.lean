@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Dynamic.Draft.Core
+public import ConsensusLean.Spec.Correct
 public import ConsensusLean.Instances.Goldilocks.DynastyRule.Spec
 public import ConsensusLean.Instances.Goldilocks.Spec.Node.State
 
@@ -17,7 +17,8 @@ What it does not cover:
 * Requests change finality votes only. The committees of the available chain and the proposers
   stay as they are.
 * Every key starts with weight one, so nobody joins from zero. The healthy regime still counts
-  heads over all validators: one that has exited must stay online and honest.
+  heads over all validators: one that has exited still counts towards the bound on the faulty, and
+  must be awake for as long as it is honest.
 * Requests are not authenticated and deposits not funded. One faulty proposer can include a forged
   large deposit or forged exits, and honest validators can exit in mass. Once such a table is
   installed the weight bound can fail, and the healthy rows and `effective` then claim nothing.
@@ -29,7 +30,7 @@ What it does not cover:
 
 namespace Consensus.Goldilocks.DynastyRule
 noncomputable section
-open Model FG OneLayer
+open Model FG
 
 /-! ## The chains and tables of a node -/
 
@@ -135,12 +136,14 @@ def takesEffect (i : K.Idx) (t : Time) : Time :=
 
 /-- What is true of a changing validator set on one run. -/
 structure SetCorrect : Prop where
-  /-- An honest proposer makes up no request: its block carries only what its own inbox gave it.
+  /-- An honest proposer makes up no request: its block carries only what its own inbox gave it from
+  time zero to the block's slot.
   The proposer is excused only if its key was already compromised when the block was held; from
   then on the key can sign blocks for past slots. -/
   included : (∀ v i, HonestCut rho v i → ∀ B, (nodeAt N rho v i).fg.blocks B.root = some B →
     B.parent.isSome → ∀ k, k.val = B.proposer.val → rho.point.HonestAt (rho.key k) (rho.cutTime i) →
-      ∀ x ∈ Blocks.decodeTxs B.input, ∃ s ≤ rho.cutTime i, x ∈ rho.inbox (rho.key k) s) ∨
+      ∀ x ∈ Blocks.decodeTxs B.input, ∃ s, 0 ≤ s ∧ s ≤ N.P.slotTime B.slot ∧
+        x ∈ rho.inbox (rho.key k) s) ∨
     rho.HashCollision
   /-- The final read contains every request of the finalized chain. -/
   read : ∀ g, O.output .final = some g → (∀ v i, HonestCut rho v i →
@@ -148,11 +151,11 @@ structure SetCorrect : Prop where
   /-- **Every request takes effect by its deadline.** Once an honest node has a chain finalized,
   both tables of every ready node's head apply all its requests, in the chain's order and before
   any other, from the deadline on. -/
-  effective : ∀ i gst, Healthy K rho gst → FaultsBelow K N rho →
-    OneLayer.Progress L K rho .final i (ready K rho gst) rho.horizon →
+  effective : ∀ i gst, Healthy L K rho gst → FaultsBelow K N rho →
+    LedOn L K rho .final i (readyFrom K rho gst) rho.horizon →
     (∀ u k v j, HonestCut rho u k → j ≤ rho.events.length →
       rho.point.Ready (delays rho K.params.catchUp) v (rho.cutTime j) →
-      takesEffect K rho i (max (rho.cutTime k) (heal K rho .final i gst)) ≤ rho.cutTime j →
+      takesEffect K rho i (max (rho.cutTime k) (healFrom K rho .final i gst)) ≤ rho.cutTime j →
       tables N.P (headAt N rho v j) ≠ [] ∧ ∀ C ∈ tables N.P (headAt N rho v j),
         requests (finalChain (nodeAt N rho u k)) <+: C.requests) ∨ rho.HashCollision
 
@@ -160,23 +163,23 @@ structure SetCorrect : Prop where
 bound, `x` has a fresh number and is finalized after the requests `pre`, and from its deadline both
 tables of a ready node apply exactly `pre`, then `x`. -/
 def TakesEffect (P : Valset.RequestKind → Prop) : Prop :=
-  ∃ i gst u k v j pre x post o, Healthy K rho gst ∧ FaultsBelow K N rho ∧
-    OneLayer.Progress L K rho .final i (ready K rho gst) rho.horizon ∧ HonestCut rho u k ∧
+  ∃ i gst u k v j pre x post o, Healthy L K rho gst ∧ FaultsBelow K N rho ∧
+    LedOn L K rho .final i (readyFrom K rho gst) rho.horizon ∧ HonestCut rho u k ∧
     requests (finalChain (nodeAt N rho u k)) = pre ++ x :: post ∧
     Valset.Request.decode (Fintype.card V) x = some o ∧ P o.kind ∧
     (∀ y ∈ pre, ∀ p, Valset.Request.decode (Fintype.card V) y = some p →
       (p.owner, p.nonce) ≠ (o.owner, o.nonce)) ∧
     0 < Valset.weightsOf (Fintype.card V) pre o.owner ∧
     j ≤ rho.events.length ∧ rho.point.Ready (delays rho K.params.catchUp) v (rho.cutTime j) ∧
-    takesEffect K rho i (max (rho.cutTime k) (heal K rho .final i gst)) ≤ rho.cutTime j ∧
+    takesEffect K rho i (max (rho.cutTime k) (healFrom K rho .final i gst)) ≤ rho.cutTime j ∧
     tables N.P (headAt N rho v j) ≠ [] ∧ ∀ C ∈ tables N.P (headAt N rho v j),
       pre ++ [x] <+: C.requests
 
-/-- An honest node counts with two tables whose weights are not those of genesis. -/
-def TablesChanged : Prop :=
-  ∃ v i, HonestCut rho v i ∧ tables N.P (headAt N rho v i) ≠ [] ∧
-    ∀ C ∈ tables N.P (headAt N rho v i),
-      C.weights (Fintype.card V) ≠ Valset.genesis (Fintype.card V)
+/-- Changed tables are used: an honest node holds a block that was tested with two tables whose
+weights are not those of genesis. -/
+def TablesUsed : Prop :=
+  ∃ v i c b, HonestCut rho v i ∧ Accepted (nodeAt N rho v i) (c ++ [b]) ∧ tables N.P c ≠ [] ∧
+    ∀ C ∈ tables N.P c, C.weights (Fintype.card V) ≠ Valset.genesis (Fintype.card V)
 
 /-- The final read is exactly the finalized chain's requests, each once. This is the Goldilocks
 form of `SetCorrect.read`; an ePBS read also holds the transactions of released payloads. -/
@@ -187,17 +190,18 @@ def ExactRead (g : O.Id) : Prop :=
 end Run
 
 /-- The regimes of a fixed validator set, with the weight bounds. -/
-def weighted {O : OutputSchema} {F : ProtocolFamily O} (K : Advert)
+def weighted {O : OutputSchema} {F : ProtocolFamily O} (L : Leaders F) (K : Advert)
     (N : ∀ pub : Public, 1 ≤ pub.n → Host F pub) : Regimes F where
-  healthy {V} _ _ {E} rho g := Healthy K rho g ∧
+  healthy {V} _ _ {E} rho g := Healthy L K rho g ∧
     ∀ hn : 1 ≤ Fintype.card V, FaultsBelow K (N (pubOf E) hn) rho
-  sleepy {V} _ _ {E} rho := Sleepy K rho ∧
+  sleepy {V} _ _ {E} rho := Sleepy L K rho ∧
     ∀ hn : 1 ≤ Fintype.card V, NoFaultyQuorum K (N (pubOf E) hn) rho
-  outage {V} _ _ {E} rho T b₀ b₁ := Outage K rho T b₀ b₁ ∧
+  outage {V} _ _ {E} rho T b₀ b₁ := Outage L K rho T b₀ b₁ ∧
     ∀ hn : 1 ≤ Fintype.card V, NoFaultyQuorum K (N (pubOf E) hn) rho
 
 /-- Changes really happen, on clean runs: a fresh positive deposit and a fresh exit take effect, and
-the sleepy and outage regimes occur with changed tables. -/
+the sleepy and outage regimes occur on runs that use changed tables, at some time of the run and
+not necessarily during the outage. -/
 structure ChangesOccur {O : OutputSchema} {F : ProtocolFamily O} (L : Leaders F) (K : Advert)
     (N : ∀ pub : Public, 1 ≤ pub.n → Host F pub) (V : Type) [Fintype V] [DecidableEq V]
     (hn : 1 ≤ Fintype.card V) : Prop where
@@ -206,9 +210,9 @@ structure ChangesOccur {O : OutputSchema} {F : ProtocolFamily O} (L : Leaders F)
   exit : ∃ (E : Env V) (rho : Run F E), rho.ExecutionValid ∧ ¬ rho.HashCollision ∧
     TakesEffect L K (N (pubOf E) hn) rho (· = .exit)
   sleepy : ∃ (E : Env V) (rho : Run F E), rho.ExecutionValid ∧ ¬ rho.HashCollision ∧
-    (weighted K N).sleepy rho ∧ TablesChanged (N (pubOf E) hn) rho
+    (weighted L K N).sleepy rho ∧ TablesUsed (N (pubOf E) hn) rho
   outage : ∃ (E : Env V) (rho : Run F E) (T b₀ b₁ : Time), rho.ExecutionValid ∧
-    ¬ rho.HashCollision ∧ (weighted K N).outage rho T b₀ b₁ ∧ TablesChanged (N (pubOf E) hn) rho
+    ¬ rho.HashCollision ∧ (weighted L K N).outage rho T b₀ b₁ ∧ TablesUsed (N (pubOf E) hn) rho
 
 /-- **Correct with dynasties**, for a protocol that hosts a Goldilocks node at `N`: it counts
 finality with `DynastyRule.quorum`; every valid run has the property table at the weighted regimes,
@@ -220,10 +224,10 @@ def Correct {O : OutputSchema} {F : ProtocolFamily O} (L : Leaders F) (K : Adver
   (∀ pub hn, (N pub hn).P.n = pub.n ∧ (N pub hn).P.fg.quorum = quorum (N pub hn).P.fg) ∧
   ∀ (V : Type) [Fintype V] [DecidableEq V] (hn : 1 ≤ Fintype.card V),
     (∀ (E : Env V) (rho : Run F E), rho.ExecutionValid →
-      RunTable L K rho ((weighted K N).healthy rho) ((weighted K N).sleepy rho)
-        ((weighted K N).outage rho) (WeightAccountable K (N (pubOf E) hn) rho) ∧
+      RunTable L K rho ((weighted L K N).healthy rho) ((weighted L K N).sleepy rho)
+        ((weighted L K N).outage rho) (WeightAccountable K (N (pubOf E) hn) rho) ∧
       SetCorrect L K (N (pubOf E) hn) rho) ∧
-    (K.params.Room (Fintype.card V) → Occurs L K (weighted K N) V ∧ ChangesOccur L K N V hn)
+    (K.params.Room (Fintype.card V) → Occurs L K (weighted L K N) V ∧ ChangesOccur L K N V hn)
 
 end
 end Consensus.Goldilocks.DynastyRule

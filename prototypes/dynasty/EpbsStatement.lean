@@ -18,15 +18,16 @@ withholding; `SetCorrect.read` is therefore an inclusion, not an equality. -/
 
 namespace Consensus.EpbsGoldilocks
 noncomputable section
-open Goldilocks Goldilocks.DynastyRule OneLayer Blocks Model
+open Goldilocks Goldilocks.DynastyRule Blocks Model
 
 /-- ePBS that counts finality votes with the dynasty tables. -/
 def EpbsParams.dynasty (ep : EpbsParams) : EpbsParams := { ep with quorum := DynastyRule.quorum }
 
-/-- Slots of four delays, each led by its proposer. -/
+/-- Slots of four delays, each led by its proposer; the regimes watch the slot's head committee. -/
 def leaders (ep : EpbsParams) : Leaders (epbsFamily ep) where
   grid p := ⟨4 * p.ΔAC, Int.mul_pos (by decide) p.ΔAC_pos⟩
   role _ s := .proposer s
+  committee p t := some (.c1 (t / (4 * p.ΔAC)).toNat)
 
 /-- The numbers of `epbsContract` and its two leader patterns. -/
 def advert (ep : EpbsParams) : Advert where
@@ -71,6 +72,10 @@ theorem host_quorum (ep : EpbsParams) (p : Public) (hn : 1 ≤ p.n) :
 /-- The leader patterns are those of the stock contract. -/
 theorem advert_progress (ep : EpbsParams) (cap : Capability) (X : ℕ+) :
     (epbsContract ep).progress cap X = .recur ((advert ep).progress cap X) := rfl
+
+/-- The watched committee is the family's participation role. -/
+theorem leaders_committee (ep : EpbsParams) (p : Public) (t : Time) :
+    (leaders ep).committee p t = (epbsFamily ep p).participationRole t := rfl
 
 /-- The dynasty rule changes no number that the protocol advertises. -/
 theorem advert_dynasty (ep : EpbsParams) : advert ep.dynasty = advert ep := rfl

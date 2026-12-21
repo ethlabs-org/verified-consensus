@@ -14,8 +14,8 @@ in each. A table is a *capture*: every validator-set request on the chain up to 
 
 To know the tables for a block, read the chain of its parent (roots, slots, attestations and
 inputs); the transaction ledger alone does not determine them. A block *rotates* the tables when
-it advances the height and the chain's finalized block has a slot no earlier than the last
-rotation block's. It then captures every request on the chain up to and including itself. After
+it advances the height and the chain has finalized a block whose slot is no earlier than the last
+rotation block's (genesis does not count as finalized). It then captures every request on the chain up to and including itself. After
 `k` rotations the current table is the capture of rotation `k - 1` and the previous one that of
 rotation `k - 2`; where there is no such rotation it is genesis, which applies no request. -/
 
@@ -35,7 +35,8 @@ open FG
 
 variable {n : Nat}
 
-/-- The requests on a chain. -/
+/-- The requests on a chain: the decoded inputs of its blocks. In ePBS, transactions carried only by
+a payload are not among them and do not change the validator set. -/
 def requests (c : List (FGBlock n)) : List Tx := c.flatMap fun B => Blocks.decodeTxs B.input
 
 /-- The slot of the block of `c` with the given root; genesis has slot `0`. -/
