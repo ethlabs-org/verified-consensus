@@ -17,7 +17,8 @@ type it is, so the kernel checks the statement against that theorem's type; the 
 obligations endpoint is proved by its milestone proof, and the headline `GoldilocksCorrect` by
 that proof and `ShapeObligations.correct`. Outage resilience and sleepy safety and liveness
 are fields of the endpoint's shape claims, not separate comparator roots. The ePBS headline
-`EpbsGoldilocksCorrectAll` is proved by `correct_all`, from `correct_of_valid` and `safety_unrestricted`, neither of
+`EpbsGoldilocksCorrectAll` is proved by `correct_all`, from `correct_of_valid` and
+`safety_unrestricted`, neither of
 which has premises.
 This module is the comparator's solution
 module (`comparator.json`). The other Goldilocks milestones are proved lemmas, pinned by

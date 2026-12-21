@@ -10,9 +10,9 @@ public section
 
 /-! # The continuation claims from correctness: past the horizon, and up to the hand-over
 
-Two parts of the continuation claims follow from Goldilocks correctness (`GoldilocksSystemCorrect`, a
-hypothesis of each theorem here, which `goldilocks_system_correct` discharges) alone, without the seeded
-label induction.
+Two parts of the continuation claims follow from Goldilocks correctness
+(`GoldilocksSystemCorrect`, a hypothesis of each theorem here, which `goldilocks_system_correct`
+discharges) alone, without the seeded label induction.
 
 * **Past the horizon.** A hand-over at or after the horizon is the healthy regime
   (`Handover.healthy`: faults only grow, full participation on `[max g 0, T]` covers
