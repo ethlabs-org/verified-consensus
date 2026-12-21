@@ -12,7 +12,8 @@ public section
 * `CertsAgree.F_anc_of_hj_lt`: the finalized tip of one honest observation is below every block of
   another whose height exceeds the first observation's justified height;
 * `certsAgree_of_margin`: the stock rule gives `CertsAgree` when the faulty validators are fewer
-  than two quorums share. -/
+  than two quorums share;
+* `quorumFacts_of_third`: below a third of faults it gives `FaultyFail` and `CertsAgree`. -/
 
 namespace Consensus.Goldilocks
 
@@ -94,6 +95,16 @@ theorem certsAgree_of_margin [P.fg.StockRule]
     by_contra hne
     exact key hX hW hc hd hS.choose_spec.choose_spec.2.2.1 hT.choose_spec.choose_spec.2.2.1
       (hS.slashable_of_justifiesBy hT hne)
+
+/-- **Stock**: below a third of faults, the faulty are not a quorum and the certificates agree. -/
+theorem quorumFacts_of_third [P.fg.StockRule]
+    (hrun : Growing.LocalRun proposer dg H sg tr ini)
+    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ P.n - 1) :
+    FaultyFail tr H b ∧ CertsAgree tr H b := by
+  have hq : P.fg.q = (2 * P.n + 2) / 3 := rfl
+  have hn := P.hn
+  exact ⟨faultyFail_of_card hrun.time_nonneg fun t h0 ht => by have := hf t h0 ht; omega,
+    certsAgree_of_margin hrun fun t h0 ht => by have := hf t h0 ht; omega⟩
 
 end Consensus.Goldilocks
 

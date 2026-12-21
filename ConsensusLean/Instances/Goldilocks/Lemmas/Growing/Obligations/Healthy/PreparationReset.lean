@@ -12,6 +12,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SignGap
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.BoundariesCover
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.CertsAgree
 
 public section
 
@@ -283,8 +284,9 @@ theorem healthy_preparation_reset_at [S.Stock]
     have h1 : (1 : Time) ≤ Q.params.Δ := Int.add_one_le_iff.2 hΔ
     ring_nf at hab' e1 e2 e3 e4 hz hGΔ ⊢
     linarith
+  obtain ⟨hfail, hagree⟩ := quorumFacts_of_third hrun.toLocalRun hf
   refine ⟨_, a, Healing.Growing.resetPremisesUpTo_of_reset_cover_at
-    hstart hnc hs haw hf ha ha0
+    hstart hnc hs haw hfail hagree hf ha ha0
     (hab.trans (hBGh.trans hb)) ⟨j, hj, hjt⟩ hcatch hnr
     htimeout hH
     (runCommittee_facts S Q.run.2 Q.hn Q.valid hnc)

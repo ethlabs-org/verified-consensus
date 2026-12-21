@@ -21,6 +21,18 @@ theorem exists_honest_of_not_on {n : Nat} {Q : FG.QuorumRule n} {c : List (FG.FG
   push Not at h
   exact hF (Q.mono h hS)
 
+/-- `FaultyFail` through `b` holds through every earlier time. -/
+theorem FaultyFail.mono {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b c : Time}
+    (h : FaultyFail tr H b) (hc : c ≤ b) : FaultyFail tr H c :=
+  fun y k X Y hX hk => h y k X Y hX (hk.trans hc)
+
+/-- `CertsAgree` through `b` holds through every earlier time. -/
+theorem CertsAgree.mono {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b c : Time}
+    (h : CertsAgree tr H b) (hc : c ≤ b) : CertsAgree tr H c :=
+  have hb : ∀ {y i X}, tr.HoldsBy H c y i X → tr.HoldsBy H b y i X :=
+    fun ⟨t, h0, ht, hX⟩ => ⟨t, h0, ht.trans hc, hX⟩
+  ⟨fun hX hW => h.final (hb hX) (hb hW), fun hX hW => h.justified (hb hX) (hb hW)⟩
+
 open Classical in
 /-- Stock: `FaultyFail` is today's premise `Fᶜ.ncard < q`, at each cut. -/
 theorem faultyFail_of_card [P.fg.StockRule] {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b : Time}

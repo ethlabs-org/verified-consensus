@@ -17,6 +17,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.Boundari
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingEdges
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.CertsAgree
 
 public section
 
@@ -239,9 +240,10 @@ theorem final_reset_premises_of_shared_within_at [S.Stock]
     generalize Q.params.ts (Q.params.slot a : Int) = w at hsa ⊢
     ring_nf at hab e1 e2 e3 e4 hz ⊢
     linarith
+  obtain ⟨hfail, hagree⟩ := quorumFacts_of_third hrun.toLocalRun hs.faults
   refine ⟨ΔF, a, Healing.Growing.resetPremisesUpTo_of_reset_cover_at
     hstart hs.noColl hs.sync
-    hs.awake hs.faults ha ha0 (hab.trans hBh) ⟨j, hj, hjt⟩ hcatch
+    hs.awake hfail hagree hs.faults ha ha0 (hab.trans hBh) ⟨j, hj, hjt⟩ hcatch
     (Healing.Growing.noRestartUpTo_iff.mpr hs.noRestart) (by rw [hδeq]; exact hs.timeoutDelay) hH
     hfacts hβ (S.committeeSize_pos (Model.pubOf Q.run.1) Q.hn) hcf hdrain (hcover a), ?_⟩
   -- the placement (H3)

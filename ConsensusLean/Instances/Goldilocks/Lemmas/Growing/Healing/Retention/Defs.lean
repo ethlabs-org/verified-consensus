@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Growing.Run
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.GoldilocksBridge
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Healed
@@ -126,6 +127,12 @@ structure ResetPremisesUpTo (proposer : Nat → Fin sp.n)
   noColl : Compose.NoCollRun dg tr
   sync : ResetService tr H g ΔF b hold
   awake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t
+  /-- The validators faulty when an honest node first accepts a block are not a quorum for it. -/
+  faulty : FaultyFail tr H b
+  /-- The certificates of one height name one block. -/
+  agree : CertsAgree tr H b
+  /-- Read only by healthy proofs that still count the faulty validators; `faulty` and `agree`
+  replace it. -/
   faults : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1
   reset : IsReset tr H g a
   reset_le : a ≤ b
