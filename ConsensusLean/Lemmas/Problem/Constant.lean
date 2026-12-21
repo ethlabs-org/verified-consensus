@@ -12,20 +12,6 @@ namespace Consensus.EnvPoint
 
 variable {V : Type} [Fintype V] [DecidableEq V]
 
-/-- A static environment point with the given honest validators. -/
-def ofHonest (E : Env V) (H : Finset V) (horizon : Time)
-    (submit : V → Time → List Tx) : EnvPoint V :=
-  ⟨E, fun _ => Finset.univ \ H, monotone_const, horizon, submit⟩
-
-@[simp] theorem ofHonest_constantFaults (E : Env V) (H : Finset V) (horizon : Time)
-    (submit : V → Time → List Tx) : (ofHonest E H horizon submit).ConstantFaults :=
-  fun _ => rfl
-
-@[simp] theorem ofHonest_honestAt (E : Env V) (H : Finset V) (horizon : Time)
-    (submit : V → Time → List Tx) (v : V) (t : Time) :
-    (ofHonest E H horizon submit).HonestAt v t ↔ v ∈ H := by
-  simp [ofHonest, HonestAt]
-
 omit [Fintype V] [DecidableEq V] in
 /-- Retaining a constant-fault point does not change it. -/
 theorem retain_eq {p : EnvPoint V} (h : p.ConstantFaults) (d : Time) : p.retain d = p := by

@@ -83,11 +83,6 @@ structure ACService (g : Time) : Prop where
       Anc (tr.HonestBlocks H) (tr.state y j).fg.F B →
       tr.BlockAcceptedBy y j (max (tr.time i) g) B
 
-/-- The reset service's AC part. -/
-theorem ResetService.toACService {g ΔF b : Time} (hs : ResetService tr H g ΔF b) :
-    ACService tr H g :=
-  ⟨hs.message, hs.block, hs.relay⟩
-
 /-- Full GST supplies the weaker signed-attestation service. -/
 theorem ResetService.of_gst {g ΔF b : Time} (h : tr.GSTRun H ΔF g) :
     ResetService tr H g ΔF b := by
@@ -135,60 +130,8 @@ theorem ResetPremises.toUpTo {proposer : Nat → Fin sp.n}
     hp.healthy.2.2, hp.reset, hab, ⟨Nat.find hex, hfirst, hkb⟩, hp.committee, hp.twoK⟩
   exact ResetService.of_gst tr H hp.healthy.1
 
-/-- (R3) at the honest votes cast at cut `k`, for every high origin `(B, j)` of the run: a vote
-of a slot `> j` extends `B`, and at that vote `B` is in the viable voter block tree or
-`B ⪯ Φ.F` (in the honest blocks). -/
-def VoteInv (g : Time) (k : Nat) : Prop :=
-  ∀ x i j B, HighOrigin tr H g x i j B → ∀ y ∈ H, ∀ ℓ e, AC.CastAt tr.projAC y k ℓ e →
-    j < e.msg.slot →
-      AC.VoteExtends (tr.HonestBlocks H) e.msg B ∧
-      (B ∈ ℓ.frame.viableTree (AC.voterBlockTree sp e.readPoint ℓ.frame e.msg.slot) ∨
-        Anc (tr.HonestBlocks H) B ℓ.frame.F)
-
 variable {tr H} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {g ΔF a : Time}
   {proposer : Nat → Fin sp.n}
-
-theorem voteInv_iff {g : Time} {k : Nat} : VoteInv tr H g k ↔
-    ∀ x i j B, HighOrigin tr H g x i j B → ∀ y ∈ H, ∀ ℓ e, AC.CastAt tr.projAC y k ℓ e →
-      j < e.msg.slot →
-        AC.VoteExtends (tr.HonestBlocks H) e.msg B ∧
-        (B ∈ ℓ.frame.viableTree (AC.voterBlockTree sp e.readPoint ℓ.frame e.msg.slot) ∨
-          Anc (tr.HonestBlocks H) B ℓ.frame.F) := Iff.rfl
-
-/-- **No honest restart after `t_{slot(ḡ)+1}`** (`Healthy(g)`): a restart follows a time `u` at
-which the node was asleep with no call in `[u, restart)`; `u ≥ ḡ` contradicts `Healthy(g)`, and
-`u < ḡ` contradicts the tick at the public time `t_{slot(ḡ)+1} ≥ ḡ`, at which the node is awake. -/
-theorem restart_le_before {b : Time} (hp : ResetPremisesUpTo tr H K proposer dg g ΔF a b)
-    {y : Fin sp.n} (hy : y ∈ H) {k : Nat}
-    (hk : tr.RestartAt y k) (hkb : tr.time k ≤ b) :
-    tr.time k ≤ sp.ts (sp.slot (gbar g) + 1 : Nat) := by
-  by_contra hlt
-  obtain ⟨u, -, huk, hu, hprev⟩ := hp.run.sleep_of_restart y hy k hk
-  have hp₀ : gbar g ≤ sp.ts (sp.slot (gbar g) + 1 : Nat) := by
-    have h := (AC.ts_le_iff_le_slot sp (AC.gbar_nonneg g)
-      ((sp.slot (gbar g) + 1 : Nat) : Int)).not.mpr
-      (by push_cast; omega)
-    exact (not_le.mp h).le
-  by_cases hgu : gbar g ≤ u
-  · exact hu (hp.awake y hy u hgu (huk.le.trans hkb))
-  · obtain ⟨j, _x, _fgDue, hne, hcs, -⟩ :=
-      hp.run.tick_of_awake y hy _ ((AC.gbar_nonneg g).trans hp₀)
-      ⟨4 * ((sp.slot (gbar g) + 1 : Nat) : Int), by simp only [ACParams.ts]; ring⟩
-      (hp.awake y hy _ hp₀ ((lt_of_not_ge hlt).le.trans hkb))
-    obtain ⟨hn, ht, -, -, hl⟩ := hcs 0 (List.length_pos_of_ne_nil hne)
-    simp only [Nat.add_zero] at hn ht hl
-    have hjk : j < k := by
-      by_contra h
-      have := hp.run.time_mono (not_lt.mp h)
-      exact hlt (ht ▸ this)
-    have := hprev j hjk ⟨_, hn, hl⟩
-    exact hgu (by linarith)
-
-/-- Whole-run specialization of the causal restart bound. -/
-theorem restart_le (hp : ResetPremises tr H K proposer dg g ΔF a)
-    {y : Fin sp.n} (hy : y ∈ H) {k : Nat}
-    (hk : tr.RestartAt y k) : tr.time k ≤ sp.ts (sp.slot (gbar g) + 1 : Nat) :=
-  restart_le_before (hp.toUpTo tr H (le_max_left a (tr.time k))) hy hk (le_max_right _ _)
 
 end Consensus.Goldilocks.Healing
 

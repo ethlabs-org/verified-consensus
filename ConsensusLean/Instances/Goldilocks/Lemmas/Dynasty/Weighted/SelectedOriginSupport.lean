@@ -88,21 +88,6 @@ theorem selected_optimistic_supporter_geometry
   have _ := hrun
   exact Compose.Growing.SleepyKernel.optimistic_supporter_at hac hK.hP hpos hx hrb hf hop
 
-theorem selected_optimistic_sources_compatible_geometry
-    (hrun : Growing.LocalRunWith law labels proposer dg H (fun v => v.val) tr ini ownOrigin)
-    {acIni : Fin sp.n → AC.ACState sp.n}
-    (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acIni)
-    {K : AC.CommitteeDict sp.n} (hK : Compose.Growing.CommitteeFacts tr H K)
-    {x y : Fin sp.n} {r q s : Nat} (hx : x ∈ H (tr.time r)) (hy : y ∈ H (tr.time q))
-    (hf : 2 * (K.committee s ∩ (H (max (tr.time r) (tr.time q)))ᶜ).ncard < sp.committeeSize)
-    {C D : AC.Blk sp.n (List (FG.Att sp.n))} {CV DV : Set (AC.Vote sp.n)}
-    (hC : AC.OptimisticLockAt tr.projAC x r s C CV)
-    (hD : AC.OptimisticLockAt tr.projAC y q s D DV) :
-    Compatible (tr.HonestBlocksAt H) C D := by
-  have _ := hrun
-  exact Compose.Growing.SleepyKernel.optimistic_sources_compatible_at hac hK.hP hK.hsize
-    hx hy hf hC hD
-
 private theorem selected_service_upTo
     {a b d : Time}
     (hac : Growing.ACLocalRun (AC.goldilocksAC sp (List (FG.Att sp.n))) H

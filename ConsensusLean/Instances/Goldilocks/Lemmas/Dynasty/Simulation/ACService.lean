@@ -335,35 +335,6 @@ theorem acceptance_service_before_reader (hv : rho.ExecutionValid)
         (ht.symm ▸ hx)) hdecode) hU (hsrc a e he hnode ht) hreader hFB
   simpa only [ht] using hresult
 
-/-- Honesty at the carrier's claimed stamp discharges receipt-clock validation.
-No per-receipt clock assumption is added to the service interface. -/
-theorem honest_carrier_service_reader_accepts_before (hv : rho.ExecutionValid)
-    (v : V) (a : Nat) {y : Fin (Fintype.card V)} {r j : Nat} {d t D : Time}
-    {e ea : Model.Event V
-        (dynastyProto S epochOf E).Object}
-    (he : rho.events[r]? = some e) (hea : rho.events[a]? = some ea)
-    (hsourceTime : ea.time < D)
-    {o : Wire (Fintype.card V) S.vote}
-    (ho : CarrierBlocks (stateAt S epochOf rho hn v a).fg.tree o)
-    {B : Blk (S.params (pubOf E) hn)} {p : Option (Wire (Fintype.card V) S.vote)}
-    (hd : Goldilocks.Simulation.decodeForward (S.params (pubOf E) hn)
-      (Model.digests rho.hash o) o = some (rho.ownKey v, t, p, B))
-    (hs : 0 < B.slot) (hhonest : v ∉ rho.faultyAt t)
-    (hh : rho.log.Held rho.point (rho.key y) o d)
-    (hdD : d < D) (hDe : D ≤ e.time)
-    (har : a ≤ r) (hrj : nativeCutMap S epochOf rho hn r ≤ j)
-    {U : Set (Blk (S.params (pubOf E) hn))} (hU : Goldilocks.Coherent U)
-    (hsrc : (stateAt S epochOf rho hn v a).fg.tree ⊆ U)
-    (hreader : ((nativeTrace S epochOf rho hn).state y j).fg.tree ⊆ U)
-    (hFB : Goldilocks.Anc U ((nativeTrace S epochOf rho hn).state y j).fg.F B) :
-    ∃ k < j, (nativeACTrace S epochOf rho hn).AcceptAt y k B ∧
-      (nativeACTrace S epochOf rho hn).time k < D := by
-  refine carrier_service_reader_accepts_before S epochOf rho hn hv v a he hea hsourceTime
-    ho hd hs hh hdD hDe ?_ har hrj hU hsrc hreader hFB
-  intro i u hi
-  exact received_forward_stamp_le_of_stamp_at S epochOf rho hn hv hi (.refl _)
-    (by simpa only [Model.Run.ownKey, rho.key.apply_symm_apply] using hhonest) hd
-
 private theorem native_emission_slots_ne (hv : rho.ExecutionValid)
     {y : Fin (Fintype.card V)} {i j : Nat} (hij : i < j)
     {e e' : AC.Em (S.params (pubOf E) hn) (List (FG.Att (Fintype.card V)))}
@@ -415,32 +386,6 @@ private theorem native_emission_first (hv : rho.ExecutionValid)
   have hcut := nativeCutMap_mono S epochOf rho hn (Nat.succ_le_of_lt hji)
   exact native_emission_slots_ne S epochOf rho hn hv (ha.trans_le (hcut.trans hlo))
     he' ⟨l, hc, hem⟩ (congrArg AC.Vote.slot hm)
-
-/-- Source honesty excludes prior received copies as well as prior own
-emissions, so an emitted vote is absent from the source's pre-pool. -/
-private theorem native_emission_fresh (hv : rho.ExecutionValid)
-    {y : Fin (Fintype.card V)} {i : Nat}
-    {e : AC.Em (S.params (pubOf E) hn) (List (FG.Att (Fintype.card V)))}
-    (he : AC.VoteAt (nativeACTrace S epochOf rho hn) y i e)
-    (hy : rho.key y ∉ rho.faultyAt ((nativeACTrace S epochOf rho hn).time i)) :
-    e.msg ∉ ((nativeACTrace S epochOf rho hn).state y i).pool e.msg.slot := by
-  intro hp
-  obtain ⟨l, hc, hem⟩ := he
-  have hval := (nativeACTrace_emission_token S epochOf rho hn hv hc hem).1
-  obtain ⟨k, hk, l', hc', hmessage | ⟨em, hem, hm⟩⟩ :=
-    Dynasty.nativeACTrace_pool_source S epochOf rho hn y i e.msg.slot e.msg hp
-  · have hh : rho.key e.msg.val ∉ rho.faultyAt ((nativeACTrace S epochOf rho hn).time k) := by
-      rw [hval]
-      exact fun hf => hy (rho.faultyAt_mono (by
-        simp only [nativeACTrace_time_eq]
-        exact nativeTrace_time_mono S epochOf rho hn hv hk.le) hf)
-    obtain ⟨j, hj, em, he', hm⟩ :=
-      Dynasty.nativeACTrace_message_vote S epochOf rho hn hv y k l' e.msg hc' hmessage hh
-    rw [hval] at he'
-    exact native_emission_slots_ne S epochOf rho hn hv (hj.trans hk) he' ⟨l, hc, hem⟩
-      (congrArg AC.Vote.slot hm)
-  · exact native_emission_slots_ne S epochOf rho hn hv hk ⟨l', hc', hem⟩ ⟨l, hc, ‹e ∈ l.emits›⟩
-      (congrArg AC.Vote.slot hm)
 
 /-- A first canonical own publication cannot have been received before its
 source event while its vote signer was honest at publication. -/

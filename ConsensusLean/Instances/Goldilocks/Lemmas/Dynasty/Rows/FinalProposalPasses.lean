@@ -148,40 +148,6 @@ theorem final_entry_compatible_before (Q : HealthyQueryAt S A V cfg cap) {a : Ti
       (hO2 hc C l' zw w O' OV (by omega) hzw hC hwit hCO' (by omega))
 
 set_option backward.isDefEq.respectTransparency false in
-/-- A high self-naming left entry of a bounded honest reader is compatible with
-every bounded high origin: `final_entry_compatible_before` with time-bounded writes. -/
-private theorem final_entry_compatible (Q : HealthyQueryAt S A V cfg cap) {a : Time}
-    (hcover : Healing.Growing.ResetPremisesUpTo.InQuarantine Q.params Q.gst Q.deadline ∨
-      Healing.Growing.HighSourceCover Q.trace
-        (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t}) Q.gst a Q.deadline)
-    {y : Fin (Fintype.card V)} {k : Nat} {t : Time} (ht : 0 ≤ t) (htb : t ≤ Q.deadline)
-    (hle : ∀ q < k, Q.trace.time q ≤ t) (hy : Q.run.2.key y ∉ Q.run.2.faultyAt t)
-    {E W : Blk Q.params} (hE : E ∈ (Q.trace.state y k).fg.tree)
-    (hW : W ∈ (Q.trace.state y k).fg.tree) (hEW : (Q.trace.state y k).fg.Anc E W)
-    (hET : ((Q.trace.state y k).fg.σ E.root).Th = E.root)
-    (hEh : Healing.Growing.HZ Q.trace
-      (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t}) Q.gst + 1 ≤
-        ((Q.trace.state y k).fg.σ E.root).h)
-    (hlt : ((Q.trace.state y k).fg.σ E.root).h < ((Q.trace.state y k).fg.σ W.root).h)
-    {O : Blk Q.params}
-    (hO1 : ∀ z r l O', Healing.Growing.HighOrigin Q.trace
-        (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t}) Q.gst z r l O' →
-      Q.trace.time r ≤ t → Compatible (Q.trace.HonestBlocksAt
-        (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t})) O' O)
-    (hO2 : Healing.Growing.HighSourceCover Q.trace
-        (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t}) Q.gst a Q.deadline → ∀ C s,
-      Compose.Growing.HealedOrigin Q.trace (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t}) Q.gst
-        (Healing.Growing.healedLockFloor Q.params a)
-        (Healing.Growing.healedOriginFloor Q.params a) C s Q.deadline →
-      s ≤ Q.params.slot t →
-      Compatible (Q.trace.HonestBlocksAt (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t})) C O) :
-    Compatible (Q.trace.HonestBlocksAt
-      (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t})) E O :=
-  final_entry_compatible_before Q hcover ht htb hle hy hE hW hEW hET hEh hlt
-    (fun z r l O' ho hr => hO1 z r l O' ho (hle r hr))
-    fun hc C l _ w _ _ hw _ hC _ _ hl => hO2 hc C l (hC.mono ((hle w hw).trans htb)) hl
-
-set_option backward.isDefEq.respectTransparency false in
 /-- **The finalized cache compares with a target compatible with the earlier writes**: with
 every high origin written before the reader's cut and, under the cover, every healed member
 below a result or optimistic write before the cut of label at most the cut's slot. A high cache
@@ -375,69 +341,6 @@ theorem final_held_viable_descendant_at_upTo (Q : HealthyQueryAt S A V cfg cap) 
   rcases hcmp hJm hBj hJT (by omega) hEJB hJlt with h | h
   · exact ⟨B, hBs, .refl, Or.inr ⟨hBm, Or.inr (hanc h hBs)⟩⟩
   · exact ⟨(Q.trace.state p c).fg.J, hJm, hanc h hJm, Or.inr ⟨by omega, Or.inr .refl⟩⟩
-
-set_option backward.isDefEq.respectTransparency false in
-/-- **Store-level viability of a held high target.** At a state of a reader honest at
-`t ≤` deadline, every earlier cut at a time `≤ t`, a held high target
-compatible with every bounded high origin and healed member has a
-viable descendant in the store. No call or frame is involved. -/
-theorem final_held_viable_descendant_at (Q : HealthyQueryAt S A V cfg cap) {a : Time}
-    (hcover : Healing.Growing.ResetPremisesUpTo.InQuarantine Q.params Q.gst Q.deadline ∨
-      Healing.Growing.HighSourceCover Q.trace
-        (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t}) Q.gst a Q.deadline)
-    {p : Fin (Fintype.card V)} {c : Nat} {t : Time} (ht : 0 ≤ t) (hcb : t ≤ Q.deadline)
-    (hle : ∀ q < c, Q.trace.time q ≤ t) (hpH : Q.run.2.key p ∉ Q.run.2.faultyAt t)
-    {B : Blk Q.params}
-    (hO1 : ∀ z r l O', Healing.Growing.HighOrigin Q.trace
-        (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t}) Q.gst z r l O' →
-      Q.trace.time r ≤ Q.deadline → Compatible (Q.trace.HonestBlocksAt
-        (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t})) O' B)
-    (hO2 : Healing.Growing.HighSourceCover Q.trace
-        (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t}) Q.gst a Q.deadline → ∀ C s,
-      Compose.Growing.HealedOrigin Q.trace (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t}) Q.gst
-        (Healing.Growing.healedLockFloor Q.params a)
-        (Healing.Growing.healedOriginFloor Q.params a) C s Q.deadline →
-      Compatible (Q.trace.HonestBlocksAt (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t})) C B)
-    (hhigh : B ∈ (Q.trace.state p c).fg.tree → Healing.Growing.HZ Q.trace
-        (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t}) Q.gst + 1 ≤
-      ((Q.trace.state p c).fg.σ B.root).h)
-    (hBs : B ∈ (Q.trace.state p c).fg.tree) :
-    ∃ W ∈ (Q.trace.state p c).fg.tree, (Q.trace.state p c).fg.Anc B W ∧
-      (Q.trace.state p c).fg.IsViable W :=
-  final_held_viable_descendant_at_upTo (T := Q.deadline) Q hcover ht hcb hle hpH hcb hO1 hO2 hhigh
-      hBs
-
-set_option backward.isDefEq.respectTransparency false in
-/-- `final_held_viable_descendant_at` at the time of the cut itself. -/
-theorem final_held_viable_descendant (Q : HealthyQueryAt S A V cfg cap) {a : Time}
-    (hcover : Healing.Growing.ResetPremisesUpTo.InQuarantine Q.params Q.gst Q.deadline ∨
-      Healing.Growing.HighSourceCover Q.trace
-        (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t}) Q.gst a Q.deadline)
-    {p : Fin (Fintype.card V)} {c : Nat}
-    (hpH : Q.run.2.key p ∉ Q.run.2.faultyAt (Q.trace.time c))
-    (hcb : Q.trace.time c ≤ Q.deadline)
-    {B : Blk Q.params}
-    (hO1 : ∀ z r l O', Healing.Growing.HighOrigin Q.trace
-        (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t}) Q.gst z r l O' →
-      Q.trace.time r ≤ Q.deadline → Compatible (Q.trace.HonestBlocksAt
-        (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t})) O' B)
-    (hO2 : Healing.Growing.HighSourceCover Q.trace
-        (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t}) Q.gst a Q.deadline → ∀ C s,
-      Compose.Growing.HealedOrigin Q.trace (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t}) Q.gst
-        (Healing.Growing.healedLockFloor Q.params a)
-        (Healing.Growing.healedOriginFloor Q.params a) C s Q.deadline →
-      Compatible (Q.trace.HonestBlocksAt (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t})) C B)
-    (hhigh : B ∈ (Q.trace.state p c).fg.tree → Healing.Growing.HZ Q.trace
-        (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t}) Q.gst + 1 ≤
-      ((Q.trace.state p c).fg.σ B.root).h)
-    (hBs : B ∈ (Q.trace.state p c).fg.tree) :
-    ∃ W ∈ (Q.trace.state p c).fg.tree, (Q.trace.state p c).fg.Anc B W ∧
-      (Q.trace.state p c).fg.IsViable W :=
-  final_held_viable_descendant_at Q hcover
-    ((Simulation.projectedTrace_goldilocksRun S cfg.epochOf Q.run.2
-      Q.hn Q.valid Q.noCollision).toLocalRun.time_nonneg c) hcb
-    (fun _ hq => (Simulation.projectedTrace_goldilocksRun S cfg.epochOf
-      Q.run.2 Q.hn Q.valid Q.noCollision).toLocalRun.time_mono hq.le) hpH hO1 hO2 hhigh hBs
 
 set_option backward.isDefEq.respectTransparency false in
 /-- Time-scoped form (writes by `T`) of `final_held_viable_descendant`.
@@ -869,7 +772,6 @@ theorem final_proposal_passes_core (Q : HealthyQueryAt S A V cfg cap)
       (AC.proposal_slot hti') hd ⟨hOt, Or.inl hV⟩ (fun v hv => (hP v hv).1)
       (final_optimistic_high_locks Q hpH hci hcall hti' hib hgs hx hri hop hOD)
 
-
 /-- Every earlier bounded high origin is below a bounded honest proposal head,
 natively and without a frame window. R1 and R2 come from the quarantine or the
 high-source cover; native proposal chronology replaces the stock drain-protected
@@ -979,7 +881,6 @@ theorem final_high_origin_below_proposal_head_of_cover
       rw [← hlu1, hsucc] at hrt
       linarith
     · exact ⟨x, r, D, CV, hx, hri, hop, hOD⟩
-
 
 set_option backward.isDefEq.respectTransparency false in
 /-- A healed member written before a bounded honest proposal, with a strictly earlier

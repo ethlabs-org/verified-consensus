@@ -91,20 +91,5 @@ theorem projectedTrace_group_proposerCredential (hv : rho.ExecutionValid)
   obtain ⟨k, hc, ht⟩ := block_group_call S epochOf rho hn _ dg hg
   exact (projectedTrace_block_call_credentials S epochOf rho hn hv hc (ht ▸ hh)).2.2
 
-/-- The root checked at a native block event is the digest of that tagged
-block, rather than a different recursively processed block. -/
-theorem projectedTrace_group_rootOk (hv : rho.ExecutionValid)
-    (proposer : Nat → Fin (Fintype.card V))
-    {y : Fin (Fintype.card V)} {j : Nat} {t : Time}
-    {B : Blk (S.params (pubOf E) hn)}
-    (hh : rho.key y ∉ rho.faultyAt t)
-    (hg : (projectedTrace S epochOf rho hn).GroupAtWith
-      (nativeEventLabels S epochOf rho hn (projectedTrace S epochOf rho hn) proposer
-        (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot))
-      y j t (.block B)) :
-    B.RootOk (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot) := by
-  obtain ⟨k, hc, ht⟩ := block_group_call S epochOf rho hn proposer _ hg
-  exact (projectedTrace_block_call_credentials S epochOf rho hn hv hc (ht ▸ hh)).1
-
 end Consensus.Goldilocks.Dynasty.Simulation
 end

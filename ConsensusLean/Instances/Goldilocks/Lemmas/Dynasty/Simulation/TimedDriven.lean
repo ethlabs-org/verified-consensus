@@ -100,30 +100,5 @@ theorem nativeACTrace_tick_first (hv : rho.ExecutionValid)
   change nativeCutMap S epochOf rho hn (b + 1) ≤ nativeCutMap S epochOf rho hn a at hmono
   omega
 
-theorem nativeACTrace_tick_driven (hv : rho.ExecutionValid)
-    (ac : AC.GTrace (S.params (pubOf E) hn) (List (FG.Att (Fintype.card V))))
-    (ht : ∀ k, ac.time k = (nativeACTrace S epochOf rho hn).time k)
-    (hc : ∀ y k l, ac.CallAt y k l ↔ (nativeACTrace S epochOf rho hn).CallAt y k l)
-    (ha : ∀ y t, ac.awake y t ↔ (nativeACTrace S epochOf rho hn).awake y t)
-    (H : Time → Set (Fin (Fintype.card V)))
-    (hh : ∀ y t, y ∈ H t → rho.key y ∉ rho.faultyAt t) :
-    ∀ y t, y ∈ H t → 0 ≤ t → (S.params (pubOf E) hn).toParams.IsPublic t →
-      ac.awake y t → ∃ k l, ac.CallAt y k l ∧ l.call = .tick ∧ ac.time k = t := by
-  intro y t hy _ hp hw
-  obtain ⟨k, l, hk, hl, htime⟩ :=
-    nativeACTrace_tick_of_awake S epochOf rho hn hv (hh y t hy) hp ((ha y t).mp hw)
-  exact ⟨k, l, (hc y k l).mpr hk, hl, (ht k).trans htime⟩
-
-theorem nativeACTrace_tick_first_driven (hv : rho.ExecutionValid)
-    (ac : AC.GTrace (S.params (pubOf E) hn) (List (FG.Att (Fintype.card V))))
-    (ht : ∀ k, ac.time k = (nativeACTrace S epochOf rho hn).time k)
-    (hc : ∀ y k l, ac.CallAt y k l ↔ (nativeACTrace S epochOf rho hn).CallAt y k l)
-    (H : Time → Set (Fin (Fintype.card V))) :
-    ∀ y i j l l', y ∈ H (ac.time i) → ac.CallAt y i l → ac.CallAt y j l' →
-      l'.call = .tick → ac.time i = ac.time j → (∃ m, l.call = .message m) → j < i := by
-  intro y i j l l' _ hi hj hl htime hm
-  exact nativeACTrace_tick_first S epochOf rho hn hv ((hc y i l).mp hi) ((hc y j l').mp hj) hl
-    ((ht i).symm.trans (htime.trans (ht j))) hm
-
 end Consensus.Goldilocks.Dynasty.Simulation
 end

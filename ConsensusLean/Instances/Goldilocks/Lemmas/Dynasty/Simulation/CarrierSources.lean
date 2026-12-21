@@ -144,22 +144,6 @@ theorem WrappersHeld.enqueue {U : Set (Blk sp)}
           subst o
           exact hnew
 
-/-- Source extraction uses an actual decoding witness for the held block.
-Equality of serialized children alone would lose the digest-backed root. -/
-theorem CarrierBlocks.decoded_mem {U : Set (Blk sp)} {o q : Wire sp.n binding}
-    (h : CarrierBlocks U o) (hq : Model.Obj.Contains o q)
-    (hs : List (Blocks.Header Info × Nat)) (B : Blk sp)
-    (hd : decodeBlock sp hs q = some B)
-    (hdecode : ∀ C ∈ U, C.parent ≠ none →
-      decodeBlock sp (binding := binding) hs (blockObj sp C) = some C) :
-    B ∈ U := by
-  have he := eq_blockObj_of_decodeBlock hd
-  have hm : q.msg = .item (headerOf sp B) := by rw [he]; rfl
-  obtain ⟨C, hc, hpC, hqC⟩ := h q hq _ hm
-  rw [hqC, hdecode C hc hpC] at hd
-  cases hd
-  exact hc
-
 variable {R : Registry sp.n}
 
 /-- Actual native block admission preserves the inventory and adds its newly
@@ -501,87 +485,5 @@ theorem stateAt_wrappersHeld (v : V) (i : Nat) :
     | cons e es ih =>
       exact fun w h => ih _ (fun v => step_wrappersHeld S epochOf rho hn w e v (h v))
   exact fold (rho.events.take i) rho.initWorld init v
-
-/-- Root-sensitive equality of canonical children in a native carrier. No
-collision premise is needed: both roots are the hash of the same header. -/
-private theorem held_wire_eq (v : V) (i : Nat)
-    {o : Wire (Fintype.card V) S.vote} {B C : Blk (S.params (pubOf E) hn)}
-    (hc : C ∈ (stateAt S epochOf rho hn v i).fg.tree) (hpC : C.parent ≠ none)
-    (hcontains : Model.Obj.Contains o (blockObj _ C))
-    (hd : decodeBlock (S.params (pubOf E) hn) (binding := S.vote) (Model.digests rho.hash o)
-      (blockObj _ B) = some B)
-    (he : blockObj (S.params (pubOf E) hn) (binding := S.vote) B = blockObj _ C) : B = C := by
-  have hgC : C.root ≠ (S.params (pubOf E) hn).genesisRoot := by
-    intro hg
-    have hgen := held_genesis_eq S epochOf rho hn v i hc hg
-    exact hpC (hgen ▸ rfl)
-  have hrC := (held_root_auth S epochOf rho hn v i hc hgC).1
-  have hh := congrArg Model.Obj.msg he
-  have ha := congrArg Model.Obj.auth he
-  simp only [blockObj_eq, Model.Obj.msg, Model.Msg.item.injEq] at hh
-  simp only [blockObj_eq, Model.Obj.auth, Model.Auth.signed.injEq] at ha
-  obtain ⟨hrB, hpB, _, _⟩ := decodeBlock_wire hd
-  have hhash : rootOf (Model.digests rho.hash o) (headerOf (S.params (pubOf E) hn) C) =
-      some (rho.hash (headerOf (S.params (pubOf E) hn) C)) :=
-    find?_map_pair rho.hash _ _ (List.mem_filterMap.mpr ⟨_, hcontains, rfl⟩)
-  rw [hh, hhash] at hrB
-  have hroot : B.root = C.root := (Option.some.inj hrB).symm.trans hrC.symm
-  have hs := congrArg Blocks.Header.pos hh
-  have hx := congrArg Blocks.Header.input hh
-  have hi := congrArg (fun h => decodeInfo (Fintype.card V) h.info) hh
-  simp only [headerOf_eq, decodeInfo_encodeInfo, Option.some.injEq, Prod.mk.injEq] at hi
-  obtain ⟨b, hb⟩ := Option.ne_none_iff_exists'.mp hpB
-  obtain ⟨c, hc'⟩ := Option.ne_none_iff_exists'.mp hpC
-  have hp := congrArg (fun h => parentRoot S.genesisRoot h.parent) hh
-  have hparent : B.parent = C.parent := by
-    simpa only [headerOf_eq, hb, hc', parentRoot_parentRef] using hp
-  change B.slot = C.slot at hs
-  change B.input = C.input at hx
-  have hv := ha.1
-  clear hc hcontains hd he hh ha hrB hrC hhash hp hb hc' hgC hpB hpC
-  cases B
-  cases C
-  simp_all only
-
-/-- A recursively decoded forwarding child of an inventoried native carrier
-is held in that same actual store, using the enclosing carrier's digests. -/
-theorem carrierBlocks_forward_mem (v : V) (i : Nat)
-    {o q : Wire (Fintype.card V) S.vote} {x : Fin (Fintype.card V)}
-    {t : Time} {p : Option (Wire (Fintype.card V) S.vote)}
-    {B : Blk (S.params (pubOf E) hn)}
-    (h : CarrierBlocks (stateAt S epochOf rho hn v i).fg.tree o)
-    (hq : Model.Obj.Contains o q)
-    (hd : decodeForward (S.params (pubOf E) hn) (Model.digests rho.hash o) q =
-      some (x, t, p, B)) : B ∈ (stateAt S epochOf rho hn v i).fg.tree := by
-  have hchild : Model.Obj.Contains q (blockObj (S.params (pubOf E) hn) B) := by
-    rw [forwardObj_of_decodeForward _ _ _ _ _ _ hd]
-    exact Model.Obj.Contains.step (List.mem_append_right _ (List.mem_singleton_self _))
-      (Model.Obj.Contains.refl _)
-  obtain ⟨C, hc, hpC, he⟩ := h _ (hq.trans hchild) _ rfl
-  have hBC := held_wire_eq S epochOf rho hn v i hc hpC
-    (he ▸ hq.trans hchild) (decodeForward_child hd).1 he
-  exact hBC ▸ hc
-
-theorem stored_forward_mem (v : V) (i : Nat) (root : Nat)
-    {o q : Wire (Fintype.card V) S.vote} {x : Fin (Fintype.card V)}
-    {t : Time} {p : Option (Wire (Fintype.card V) S.vote)}
-    {B : Blk (S.params (pubOf E) hn)}
-    (ho : (stateAt S epochOf rho hn v i).envelope.wrappers root = some o)
-    (hq : Model.Obj.Contains o q)
-    (hd : decodeForward (S.params (pubOf E) hn) (Model.digests rho.hash o) q =
-      some (x, t, p, B)) : B ∈ (stateAt S epochOf rho hn v i).fg.tree :=
-  carrierBlocks_forward_mem S epochOf rho hn v i
-    ((stateAt_wrappersHeld S epochOf rho hn v i).stored root o ho) hq hd
-
-theorem pending_forward_mem (v : V) (i : Nat)
-    {o q : Wire (Fintype.card V) S.vote} {x : Fin (Fintype.card V)}
-    {t : Time} {p : Option (Wire (Fintype.card V) S.vote)}
-    {B : Blk (S.params (pubOf E) hn)}
-    (ho : o ∈ pendingWrappers (stateAt S epochOf rho hn v i).envelope)
-    (hq : Model.Obj.Contains o q)
-    (hd : decodeForward (S.params (pubOf E) hn) (Model.digests rho.hash o) q =
-      some (x, t, p, B)) : B ∈ (stateAt S epochOf rho hn v i).fg.tree :=
-  carrierBlocks_forward_mem S epochOf rho hn v i
-    ((stateAt_wrappersHeld S epochOf rho hn v i).pending o ho) hq hd
 
 end Consensus.Goldilocks.Dynasty.Simulation

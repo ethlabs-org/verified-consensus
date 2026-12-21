@@ -45,22 +45,6 @@ theorem nodeTick_outbox_of_not_vote (st : AsChainShape.State sp R binding) sign 
       he, List.filterMap_nil, List.append_nil]
   · rfl
 
-/-- At a non-voting tick the two leading polls drain the queue, and the
-proposal-poll step does not put a vote back into it. -/
-theorem proposal_prefix_outbox_empty (st : AsChainShape.State sp R binding) sign release t t'
-    (hb : st.envelope.outbox.length ≤ 1)
-    (ht : st.envelope.now ≠ sp.ts (sp.slot st.envelope.now) + sp.Δ) :
-    (NodeAsChainShape.nodeTick (AsChainShape.adapter sign release)
-      (AsChainShape.pollBatch release (AsChainShape.pollBatch release st t).1 t').1
-      ).envelope.outbox = [] := by
-  rw [nodeTick_outbox_of_not_vote]
-  · exact two_polls_empty release st t t' hb
-  · have h₁ := congrArg Prod.snd (pollBatch_identity st release t)
-    have h₂ := congrArg Prod.snd
-      (pollBatch_identity (AsChainShape.pollBatch release st t).1 release t')
-    dsimp only at h₁ h₂
-    rwa [h₂, h₁]
-
 open Shape
 open Consensus.Model (pubOf protoOf)
 
@@ -68,26 +52,6 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
   (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
-
-omit [DecidableEq V] in
-/-- The seen-or-pending invariant discharges both native proposal guards as
-soon as its actual duty prefix has drained the pending queue. -/
-theorem proposal_duty_released_of_inventory (v : V)
-    (nd : Model.Node (dynastyProto S epochOf E))
-    (s : Blocks.Slot) (hs : 0 < s) (hsel : rho.ownKey v ∈ rho.sel (.proposer s))
-    (par : Blocks.ParentRef) (info : Info) (cs : List (Wire (Fintype.card V) S.vote))
-    (hp : (NodeAsChainShape.propose (wireCodec (S.params (pubOf E) hn) S.vote
-        (nd.st.1 hn).envelope.voteIO)
-      (AsChainShape.adapter (S.sign (pubOf E)) (S.release (pubOf E)))
-      (nd.st.1 hn) s).2 = some (par, info, cs))
-    (hi : AttInventory (AttAvailable nd.seen (nd.st.1 hn)) (nd.st.1 hn).fg)
-    (hq : (nd.st.1 hn).envelope.outbox = []) :
-    (rho.dutyStep v nd (.propose s hs)).2 =
-      [Model.Obj.mk (.signed (rho.ownKey v) (.proposer s))
-        (.item ⟨par, s, Blocks.encodeTxs nd.st.2, info⟩) cs] := by
-  have hg := proposal_guards_of_attInventory (nd.st.1 hn) (S.sign (pubOf E))
-    (S.release (pubOf E)) s nd.seen hi hq hp (rho.ownKey v) (Blocks.encodeTxs nd.st.2)
-  exact proposal_duty_released S epochOf rho hn v nd s hs hsel par info cs hp hg.1 hg.2
 
 end Consensus.Goldilocks.Dynasty.Simulation
 

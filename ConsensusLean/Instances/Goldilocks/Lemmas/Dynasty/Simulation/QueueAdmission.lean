@@ -142,26 +142,6 @@ theorem dutyStep_pending_admission_origin (v : V)
   · exact Or.inl ha
 
 omit [DecidableEq V] in
-/-- A duty fold's pending row was pending initially or has a real admission
-somewhere in the fold, regardless of its eventual emission position. -/
-theorem runDuties_pending_admission_origin (v : V) ds
-    (nd : Model.Node (dynastyProto S epochOf E))
-    (a : FG.Att (Fintype.card V))
-    (ha : .att (encodeAtt a) ∈ ((rho.runDuties v nd ds).1.st.1 hn).envelope.outbox) :
-    .att (encodeAtt a) ∈ (nd.st.1 hn).envelope.outbox ∨
-      .fg (.attestation a) ∈ dutiesCuts S epochOf rho hn v nd ds := by
-  induction ds generalizing nd with
-  | nil => exact Or.inl ha
-  | cons d ds ih =>
-    rw [rho.runDuties_cons] at ha
-    rw [dutiesCuts_cons]
-    rcases ih _ ha with hp | hc
-    · rcases dutyStep_pending_admission_origin S epochOf rho hn v nd d a hp with hp | hc
-      · exact Or.inl hp
-      · exact Or.inr (List.mem_append_left _ hc)
-    · exact Or.inr (List.mem_append_right _ hc)
-
-omit [DecidableEq V] in
 /-- A released row originates in a native poll; only that poll can emit
 attestation bodies among the engine's duty candidates. -/
 theorem dutyStep_attestation_poll_origin (v : V)

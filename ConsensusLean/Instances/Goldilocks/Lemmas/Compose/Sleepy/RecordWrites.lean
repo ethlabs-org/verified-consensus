@@ -345,11 +345,6 @@ theorem RecLock.keep {Φ : AC.Frm sp.n FGP} (hΦ : FrameOK Φ) {t : Time} {r₀ 
     exact Or.inr ⟨C, hC, hr.trans hCr, Or.inr ⟨hopt, e, he, hk _ hl ⟨Nat.le_succ _,
       (Nat.le_add_right _ 2).trans he, _, hva, rfl, hcan.symm⟩⟩⟩
 
-theorem ulc_rec (A : AC.ACState sp.n) (Φ : AC.Frm sp.n FGP) (C : AC.Blk sp.n FGP) :
-    (AC.updateLatestConfirmed sp A Φ C).latestConfirmed = A.latestConfirmed ∨
-      (AC.updateLatestConfirmed sp A Φ C).latestConfirmed = C.root := by
-  exact AC.updateLatestConfirmed_mem A Φ C
-
 theorem RecLock.write {Φ : AC.Frm sp.n FGP} (hΦ : FrameOK Φ) {t : Time} {r₀ : Nat}
     {Res Opt : AC.Blk sp.n FGP → Prop} {A A' : AC.ACState sp.n}
     (h : RecLock Φ t r₀ Res Opt A) (hk : KeepAll Φ t A A') {C : AC.Blk sp.n FGP}

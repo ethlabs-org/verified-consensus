@@ -289,17 +289,6 @@ theorem anchor_unlock_slot_lt {c : Nat} {nd : Goldilocks.NodeState (epbsAC sp)}
   obtain rfl := hRT (hsub hB) hX (hr.trans hXr.symm)
   exact hXc
 
-/-- **No lock targets a refined child of a held block of slot `c`.** -/
-theorem lockSlot_not_refined {c : Nat} {nd : Goldilocks.NodeState (epbsAC sp)} (hn : NodeChain nd)
-    (h : LockSlot c nd) {l : Lock} (hl : l ∈ nd.ac.locks) {B : Beacon sp.n} (hB : B ∈ nd.fg.tree)
-    (hBs : B.slot = c) {st : Status} (hst : st ≠ .pending) : l.target ≠ ⟨B.root, st⟩ := by
-  intro he
-  obtain ⟨hr, -, -, -⟩ := nodeChain_iff.mp hn
-  obtain ⟨X, hX, hXr, hXc⟩ := (h.2 l hl).2 (by rw [he]; exact hst)
-  rw [he] at hXr
-  obtain rfl := (Store.accepted_tree _ _ _ nd.fg hr).2.1.1 hX hB hXr
-  omega
-
 /-- **A node block call at a time of slot at most `c` keeps the node-level bound.** -/
 theorem lockSlot_onBlock {c : Nat} {nd : Goldilocks.NodeState (epbsAC sp)} (hn : NodeChain nd)
     (h : LockSlot c nd) (self : Fin sp.n) {t : Time} (hct : sp.slot t ≤ c) (B : Beacon sp.n)

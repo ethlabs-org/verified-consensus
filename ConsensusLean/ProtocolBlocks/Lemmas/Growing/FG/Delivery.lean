@@ -33,15 +33,6 @@ theorem onBlock_of_transition {dst : Store P ACP} {B : NodeBlock P ACP} {pr : Na
     Bool.false_eq_true, hanc, not_true_eq_false, or_self, ↓reduceIte, htransition]
   exact ⟨_, rfl⟩
 
-/-- **The finalized tip stays below an accepted block.** -/
-theorem F_anc_of_onBlock {acp₀ : ACP} {st st' : Store P ACP} (hr : st.Reachable acp₀)
-    {B : NodeBlock P ACP} (h : st.onBlock B = some st') : st'.Anc st'.F B := by
-  have hs := (accept_is_frame_step P ACP acp₀ st hr).1 B st' h
-  have hT' : st'.tree = insert B st.tree := (tree_grows P ACP acp₀ st hr).1 B st' h
-  have hsub : insert B st.toFrame.tree ⊆ st'.tree := by
-    rw [hT']; exact Set.insert_subset_insert (fun _ hx => hx.1)
-  exact Goldilocks.Anc.mono hsub hs.F'_anc_B
-
 /-- **The chain state of a shared block is the same in two reachable stores** whose blocks
 agree on shared roots. -/
 theorem σ_eq_of_shared {acp₀ : ACP} {st st' : Store P ACP} (hr : st.Reachable acp₀)

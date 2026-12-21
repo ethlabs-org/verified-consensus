@@ -48,28 +48,6 @@ theorem projectedTrace_deadline_awake (hv : rho.ExecutionValid)
   exact ((nativeTrace_awake_iff S epochOf rho hn y u).mp
     ((projectedTrace_awake S epochOf rho hn y u).mp (hw u hau huj))).1
 
-/-- Native normal network service gives holding before the reader's
-deadline. Holding alone does not assert local admission. -/
-theorem projectedTrace_publication_held_before_deadline (hv : rho.ExecutionValid)
-    (hcol : ¬ rho.HashCollision) {b : Time} (hbh : b ≤ rho.horizon)
-    (hnet : rho.log.SyncUntil rho.point b)
-    {x y : Fin (Fintype.card V)} {j : Nat} {τ : Time}
-    {o : Wire (Fintype.card V) S.vote}
-    (hrel : rho.releases (rho.key x) o τ) (hx : rho.key x ∉ rho.faultyAt τ)
-    (hrow : ¬ rho.log.fgAtt o)
-    (hy : rho.key y ∉ rho.faultyAt ((projectedTrace S epochOf rho hn).time j))
-    (hc : (projectedTrace S epochOf rho hn).IsCall y j) (hτ : 0 ≤ τ)
-    (hb : (projectedTrace S epochOf rho hn).deadline y j τ (S.params (pubOf E) hn).Δ ≤ b)
-    (hd : (projectedTrace S epochOf rho hn).deadline y j τ (S.params (pubOf E) hn).Δ ≤
-      (projectedTrace S epochOf rho hn).time j) :
-    ∃ d, rho.log.Held rho.point (rho.key y) o d ∧
-      d < (projectedTrace S epochOf rho hn).deadline y j τ (S.params (pubOf E) hn).Δ := by
-  apply CommLog.held_before_deadline_of_awake (p := rho.point)
-    (show E.ΔAC ≤ (S.params (pubOf E) hn).Δ from le_rfl) hbh
-    (fun a ha hb hh hy hw => hnet.msgs _ _ _ hrel hx hrow _ a ha hb hh hy hw)
-    (fun d hd _ hf => hy (rho.faultyAt_mono hd hf))
-    (projectedTrace_deadline_awake S epochOf rho hn hv hcol hy hc hτ) hb hd
-
 /-- After GST the same holding kernel uses the effective source time, with
 delivery needed only for deadlines up to `cut`. -/
 theorem projectedTrace_publication_held_before_upTo (hv : rho.ExecutionValid)
@@ -184,37 +162,6 @@ theorem projectedTrace_post_carrier_accepted_before_upTo (hv : rho.ExecutionVali
     (x := rho.ownKey v)
   · exact hx'
   · exact hdecode
-
-/-- `projectedTrace_post_carrier_accepted_before_upTo` at the horizon cut. -/
-theorem projectedTrace_post_carrier_accepted_before_psync (hv : rho.ExecutionValid)
-    (hcol : ¬ rho.HashCollision) {g : Time} (hnet : rho.log.PSync rho.point g)
-    (v : V) (a : Nat) {y : Fin (Fintype.card V)} {j : Nat} {τ : Time}
-    {ea : Model.Event V
-        (dynastyProto S epochOf E).Object}
-    (hea : rho.events[a]? = some ea)
-    (htime : ea.time = τ)
-    {o : Wire (Fintype.card V) S.vote}
-    (ho : CarrierBlocks (stateAt S epochOf rho hn v (a + 1)).fg.tree o)
-    {B : Blk (S.params (pubOf E) hn)} {p : Option (Wire (Fintype.card V) S.vote)}
-    (hdecode : decodeForward (S.params (pubOf E) hn) (Model.digests rho.hash o) o =
-      some (rho.ownKey v, τ, p, B))
-    (hs : 0 < B.slot) (hrel : rho.releases v o τ) (hx : v ∉ rho.faultyAt τ)
-    (hy : rho.key y ∉ rho.faultyAt ((projectedTrace S epochOf rho hn).time j))
-    (hj : (projectedTrace S epochOf rho hn).IsCall y j) (hτ : 0 ≤ τ)
-    (hb : (projectedTrace S epochOf rho hn).deadline y j (max τ g)
-      (S.params (pubOf E) hn).Δ ≤ rho.horizon)
-    (hd : (projectedTrace S epochOf rho hn).deadline y j (max τ g)
-      (S.params (pubOf E) hn).Δ ≤ (projectedTrace S epochOf rho hn).time j)
-    {U : Set (Blk (S.params (pubOf E) hn))} (hU : Goldilocks.Coherent U)
-    (hsrc : (stateAt S epochOf rho hn v (a + 1)).fg.tree ⊆ U)
-    (hreader : ((nativeTrace S epochOf rho hn).state y j).fg.tree ⊆ U)
-    (hFB : Goldilocks.Anc U ((nativeTrace S epochOf rho hn).state y j).fg.F B) :
-    ∃ k < j, (nativeACTrace S epochOf rho hn).AcceptAt y k B ∧
-      (nativeACTrace S epochOf rho hn).time k <
-        (projectedTrace S epochOf rho hn).deadline y j (max τ g)
-          (S.params (pubOf E) hn).Δ :=
-  projectedTrace_post_carrier_accepted_before_upTo S epochOf rho hn hv hcol le_rfl hnet v a hea
-    htime ho hdecode hs hrel hx hy hj hτ hb hd hU hsrc hreader hFB
 
 /-- A source honest at publication contributes its entire post-event tree
 to the projected honest universe, even if the next event is much later. -/
@@ -331,32 +278,6 @@ theorem projectedTrace_post_carrier_relay_upTo (hv : rho.ExecutionValid)
     rw [nativeACTrace_time_eq] at ht
     rw [projectedTrace_time]
     exact (nativeTrace_time_mono S epochOf rho hn hv (Nat.le_succ q)).trans_lt ht
-
-/-- `projectedTrace_post_carrier_relay_upTo` at the horizon cut. -/
-theorem projectedTrace_post_carrier_relay (hv : rho.ExecutionValid)
-    (hcol : ¬ rho.HashCollision) {g : Time} (hnet : rho.log.PSync rho.point g)
-    (v : V) (a : Nat) {y : Fin (Fintype.card V)} {j : Nat} {τ : Time}
-    {ea : Model.Event V
-        (dynastyProto S epochOf E).Object}
-    (hea : rho.events[a]? = some ea) (htime : ea.time = τ)
-    {o : Wire (Fintype.card V) S.vote}
-    (ho : CarrierBlocks (stateAt S epochOf rho hn v (a + 1)).fg.tree o)
-    {B : Blk (S.params (pubOf E) hn)} {p : Option (Wire (Fintype.card V) S.vote)}
-    (hdecode : decodeForward (S.params (pubOf E) hn) (Model.digests rho.hash o) o =
-      some (rho.ownKey v, τ, p, B))
-    (hs : 0 < B.slot) (hrel : rho.releases v o τ) (hx : v ∉ rho.faultyAt τ)
-    (hy : rho.key y ∉ rho.faultyAt ((projectedTrace S epochOf rho hn).time j))
-    (hj : (projectedTrace S epochOf rho hn).IsCall y j) (hτ : 0 ≤ τ)
-    (hd : (projectedTrace S epochOf rho hn).deadline y j (max τ g)
-      (S.params (pubOf E) hn).Δ ≤ (projectedTrace S epochOf rho hn).time j)
-    (hFB : Goldilocks.Anc ((projectedTrace S epochOf rho hn).HonestBlocksAt
-      (fun t => {y | rho.key y ∉ rho.faultyAt t}))
-      ((projectedTrace S epochOf rho hn).state y j).fg.F B) :
-    (projectedTrace S epochOf rho hn).BlockAcceptedBy y j (max τ g) B :=
-  projectedTrace_post_carrier_relay_upTo S epochOf rho hn hv hcol le_rfl hnet v a hea htime ho
-    hdecode hs hrel hx hy hj hτ (hd.trans ((nativeTrace_awake_iff S epochOf rho hn y _).mp
-      ((projectedTrace_awake S epochOf rho hn y _).mp
-        (projectedTrace_awake_of_call S epochOf rho hn hv hj))).2.2) hd hFB
 
 theorem released_proposal_carrier (hv : rho.ExecutionValid)
     (hcol : ¬ rho.HashCollision) {x : Fin (Fintype.card V)} {i : Nat} {t : Time}

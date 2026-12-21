@@ -57,23 +57,6 @@ private theorem state_pool_sub_readPointU {ini} {u : Nat → Set Lock}
     exact hx
   | _ => exact hx
 
-/-- The proposal's declared head votes are the proposer's slot-`s` pool. -/
-private theorem mem_pay_of_pool {ini} {u : Nat → Set Lock} (hr : ACLocalRunU wm u H U tr ini)
-    (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {p : Fin sp.n} (hp : p ∈ H) {i s : Nat}
-    {ℓp : ACLabel (goldilocksAC sp FGP)} {pay : Payload sp.n}
-    (hprop : ProposalAt tr p i ℓp pay) (hsi : sp.slot (tr.time i) = s + 1) {v : Vote sp.n}
-    (hv : v ∈ (tr.state p i).pool s) : v ∈ pay.1 := by
-  obtain ⟨-, -, d, hd⟩ := hprop
-  have hpay : pay = voteViewList (tr.state p i) ℓp.frame ((sp.slot (tr.time i) : Int) - 1) ⊤ := by
-    exact acProposal_payload hd
-  have hcast : ((s + 1 : Nat) : Int) - 1 = (s : Int) := by push_cast; ring
-  rw [hpay, hsi, hcast]
-  have hstamp : (tr.state p i).voteStamp v < ⊤ := by
-    have hvs := state_pool_slotU sp hr hini hp i s v hv
-    obtain ⟨k, -, -, h, -⟩ := pool_origin_sentU hr hini hp i v (hvs ▸ hv)
-    exact h ▸ WithBot.coe_lt_coe.2 (WithTop.coe_lt_top _)
-  simp [voteViewList, hv, hstamp]
-
 /-- The core: the deadline case from the delivery of the
 proposer's forwarded admissions, given by `hdeliver` for the admissions inside `[t_s, t_{s+1}]`. -/
 private theorem count_declared_coreU {ini} {u : Nat → Set Lock}

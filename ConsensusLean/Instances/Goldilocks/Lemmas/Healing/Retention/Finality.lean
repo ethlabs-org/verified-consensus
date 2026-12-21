@@ -68,36 +68,6 @@ variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {g ΔF a : Time}
   {proposer : Nat → Fin sp.n} {ini : Fin sp.n → (goldilocksNode sp).State}
 
-/-- **G1.2 over the run** (claims G1.2, G1.3, G0.5). A block `F` finalized by
-the state of a held `X` in an honest store is an ancestor of every honest block `W` whose state
-height exceeds the finalized height: otherwise the finality quorum of `(h_F, F)` on `X`'s chain and
-the crossing quorum of `h_F` on `W`'s chain (whose roots do not contain `F`) share `2q − n > f`
-validators with an E1 pair (`FG.finalization_meets_crossing`), an honest one of which signed both
-attestations (unforgeability) in one client run (`Store.signed_run`), against client safety (G0.5).
--/
-theorem finalized_anc_of_height_lt_of_run (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) (hf : 3 * Hᶜ.ncard ≤ sp.n - 1) {y z : Fin sp.n}
-    (hy : y ∈ H) (hz : z ∈ H) {k m : Nat} {X F W : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hX : X ∈ (tr.state y k).fg.tree) (hF : F ∈ (tr.state y k).fg.tree)
-    (hFr : F.root = ((tr.state y k).fg.σ X.root).F) (hW : W ∈ (tr.state z m).fg.tree)
-    (hlt : ((tr.state y k).fg.σ X.root).hF < ((tr.state z m).fg.σ W.root).h) :
-    Anc (tr.HonestBlocks H) F W := by
-  have hfg := Compose.fg_projection_from
-    (fun y _ => Compose.requirements_from sp (hrun.vstart y))
-    hrun.genesis_root_ok hrun.toLocalRun hnc
-  have hst : ∀ {w : Fin sp.n}, w ∈ H → ∀ i, tr.projFG.store w i = (tr.state w i).fg :=
-    fun hw i => by simp only [FGTrace.store, Compose.projFG_state hrun.toLocalRun hw i]
-  have hH : Hᶜ.ncard < 2 * sp.toParams.fg.q - sp.toParams.n := by
-    have h3 := hf
-    change 3 * Hᶜ.ncard ≤ sp.toParams.n - 1 at h3
-    have hn := sp.toParams.hn
-    change Hᶜ.ncard < 2 * ((2 * sp.toParams.n + 2) / 3) - sp.toParams.n
-    clear * - h3 hn; omega
-  have h := ProtocolBlocks.finalized_anc_of_lt_fg hfg hH hy hz (k := k) (m := m) (X := X) (F := F)
-    (W := W)
-  rw [hst hy, hst hz] at h
-  exact h hX hF hFr hW hlt
-
 /-- A held block at or above `hmax - 1` is a viable frame head if it extends `J` when its
 height is not above `hj`. In that case `F ⪯ J ⪯ X`; otherwise strict height gives `F ⪯ X`. -/
 theorem viable_head_of_height (hrun : GoldilocksRun proposer dg H tr ini)

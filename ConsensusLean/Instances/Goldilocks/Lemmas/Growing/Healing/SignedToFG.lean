@@ -17,17 +17,6 @@ namespace Consensus.Goldilocks.RunTrace
 
 variable {P : Params} {A : NodeAC P}
 
-/-- Every tick of a node honest at its time runs the FG update. -/
-def GrowingAllTicksSign (tr : RunTrace A) (proposer : Nat → Fin P.n)
-    (dg : Digest (List (FG.Att P.n)) A.Payload) (H : Time → Set (Fin P.n)) : Prop :=
-  ∀ y j t, y ∈ H t → tr.TickAt proposer dg y j t → tr.SignTickAt proposer dg y j t
-
-theorem growingAllTicksSign_iff {tr : RunTrace A} {proposer : Nat → Fin P.n}
-    {dg : Digest (List (FG.Att P.n)) A.Payload} {H : Time → Set (Fin P.n)} :
-    tr.GrowingAllTicksSign proposer dg H ↔
-      ∀ y j t, y ∈ H t → tr.TickAt proposer dg y j t → tr.SignTickAt proposer dg y j t := by
-  exact Iff.rfl
-
 end Consensus.Goldilocks.RunTrace
 
 namespace Consensus.Goldilocks.Healing.Growing

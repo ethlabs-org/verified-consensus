@@ -250,41 +250,6 @@ theorem outage_reader_terminal_support {T b₀ b₁ t : Time} {y : V} {a : Node}
     exact Or.inr ⟨C, ⟨⟨hC, hFC⟩, Goldilocks.Anc.restrict .refl hFC, E,
       ⟨hE, hFC.trans hCE⟩, ⟨hE, hFC.trans hCE, hv⟩, Goldilocks.Anc.restrict hFC hCE⟩, hb⟩
 
-/-- A strict protected continuation in the raw read frame supplies both the
-terminal support and the payload readiness of every FULL node below the source. -/
-theorem outage_reader_domain_of_viable_continuation {T t : Time} {x y : V} {p : Node} :
-    let k := ((epbsSystem ep V).trace r).endCut t
-    let L := Reads.atCut r y k
-    let Φ := Goldilocks.Node.frame L.node
-    let a := confirmedRead r x T
-    ∀ B ∈ Φ.tree, B.root = a.root →
-      (∃ P ∈ Φ.viableTree Φ.tree, P.root = p.root) →
-      Extends Φ a p → a.root ≠ p.root →
-      ∀ u, Extends Φ u a → AC.domain (Family.params L) L.node.ac Φ Φ.tree u := by
-  intro k L Φ a B hB hBr hp hap hne
-  obtain ⟨_, hR, _, _⟩ := rawFrame_wellFormed r y k
-  obtain ⟨P, hP, hPr⟩ := hp
-  have ha : a = ⟨B.root, a.status⟩ := congrArg (fun root => Node.mk root a.status) hBr.symm
-  have hline := AC.viable_on_line (Φ := Φ) hR (fun _ h => Goldilocks.Anc.restrict .refl h.2)
-    hP hPr.symm
-  have hpend : Extends Φ ⟨B.root, .pending⟩ p := by
-    by_cases hs : a.status = .pending
-    · exact (ha.trans (congrArg (Node.mk B.root) hs)) ▸ hap
-    · have hsplit : Extends Φ ⟨B.root, .pending⟩ a :=
-        Relation.ReflTransGen.single ⟨B, hB, rfl, Or.inl ⟨rfl, hBr.symm, hs⟩⟩
-      exact hsplit.trans hap
-  have hready (C : Beacon (Fintype.card V)) (hC : C ∈ Φ.tree)
-      (hCa : Extends Φ ⟨C.root, .full⟩ a) :
-      ReadyPayload C L.node.ac.holds L.node.ac.sampled id := by
-    by_cases h : a.root = C.root
-    · exact outage_reader_full_ready_of_child hC (hCa.trans hap) (fun he => hne (h.trans he.symm))
-    · exact outage_reader_full_ready_of_child hC hCa h
-  refine outage_reader_domain_of_read_line B (hline B hB hpend) hBr.symm ?_ hready
-  intro hs
-  obtain ⟨st, C, hC, hbind, hst, hCp⟩ := extends_child hR hB (ha ▸ hap)
-    (fun h => hne (hBr.symm.trans h.symm))
-  exact Or.inr ⟨C, hline C hC hCp, (hst.resolve_left hs).symm ▸ hbind⟩
-
 /-- At the source root, the live-fast line supplies viability. A refined terminal
 status still needs a stopping head or a matching child; a terminal FULL with no
 such child needs its own payload evidence. Interior FULL nodes use admission. -/

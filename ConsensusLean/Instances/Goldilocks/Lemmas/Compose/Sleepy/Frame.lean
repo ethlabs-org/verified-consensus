@@ -122,17 +122,6 @@ theorem justified_honest_source_before {ini} (hrun : GoldilocksRun proposer dg H
       ∃ D, G D ∧ IsHonestSource tr H D (tr.state y i).fg.J.root :=
   justified_honest_source_of hrun hnc hf hy (hsrc.above _) hj
 
-/-- `frame_crossing_source` with the numerical fault bound in place of `Sleepy`. -/
-theorem frame_crossing_source_before {ini} (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n) {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
-    {G : AC.Blk sp.n (List (FG.Att sp.n)) → Prop} (hsrc : HonestRowsSourced tr H G y i)
-    {W : AC.Blk sp.n (List (FG.Att sp.n))} (hW : W ∈ (tr.state y i).fg.tree) {j : Nat}
-    (hj1 : 1 ≤ j) (hj2 : j < ((tr.state y i).fg.σ W.root).h) :
-    ∃ E ∈ (tr.state y i).fg.tree, (tr.state y i).fg.Anc E W ∧
-      ((tr.state y i).fg.σ E.root).h = j ∧ ((tr.state y i).fg.σ E.root).Th = E.root ∧
-      ∃ D, G D ∧ IsHonestSource tr H D E.root :=
-  frame_crossing_source_of hrun hnc hf hy (hsrc.above 0) hW (Nat.zero_le j) hj1 hj2
-
 end Wrappers
 
 end Consensus.Goldilocks.Compose

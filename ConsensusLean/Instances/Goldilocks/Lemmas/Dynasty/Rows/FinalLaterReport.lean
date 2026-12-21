@@ -118,76 +118,6 @@ theorem final_report_of_later_renewals_source (Q : HealthyQueryAt S A V cfg cap)
     rw [projectedTrace_ac_state]
     simpa only [Simulation.nativeACTrace_time_eq, ← projectedTrace_time] using hR.2.2
 
-/-- A signing strictly after the warm update supplies the reset consumer's
-report. Healthy wakefulness discharges joining; renewal history and viability
-remain internal suppliers, and honesty is charged at the reset snapshot too. -/
-theorem final_report_of_later_renewals (Q : HealthyQueryAt S A V cfg cap)
-    {z y : Fin (Fintype.card V)} {k u : Nat} {B : Blk Q.params} {t' : Time}
-    (hz : Q.run.2.key z ∉ Q.run.2.faultyAt (Q.trace.time (k + 1)))
-    (hB : B ∈ (Q.trace.state z (k + 1)).fg.tree)
-    (hy : Q.run.2.key y ∉ Q.run.2.faultyAt
-      (max (Healing.cutZ Q.params.toParams Q.gst)
-        (Q.params.toParams.slotTime (u + 1) + 2 * Q.params.Δ +
-          (A.signGap : Time) * Q.params.Δ)))
-    (hpub : Q.params.toParams.IsPublic t')
-    (hsign : S.sign (Model.pubOf Q.run.1) y t' = true)
-    (hstrict : Q.params.ts (u + 1 : Nat) + 2 * Q.params.Δ < t')
-    (hdeadline : t' ≤ Q.params.toParams.slotTime (u + 1) + 2 * Q.params.Δ +
-      (A.signGap : Time) * Q.params.Δ)
-    (hbound : Q.params.toParams.slotTime (u + 1) + 2 * Q.params.Δ +
-      (A.signGap : Time) * Q.params.Δ ≤ Q.deadline)
-    (hmargin : AC.gbar Q.gst ≤ Q.params.ts u)
-    (hrenew : ∀ i ell, Q.trace.projAC.CallAt y i ell → ell.call = .toFG →
-      Q.trace.time i = t' → ∀ r, u ≤ r →
-      Q.params.ts r + 6 * Q.params.Δ < Q.trace.time i →
-      ∃ j D CV, AC.FastUpdateAt Q.trace.projAC y j r D CV ∧
-        Anc (Q.trace.HonestBlocksAt
-          (fun t => {x | Q.run.2.key x ∉ Q.run.2.faultyAt t})) B D ∧
-        ∃ C X l, C ∈ ell.frame.viableTree ell.frame.tree ∧
-          l ∈ (Q.trace.projAC.state y i).locks ∧
-          X ∈ ell.frame.tree ∧ X.root = l.block ∧
-          (ell.frame.viableAncestor X).root = C.root ∧ l.fast = true ∧ r ≤ l.slot ∧
-          Anc (Q.trace.HonestBlocksAt
-            (fun t => {x | Q.run.2.key x ∉ Q.run.2.faultyAt t})) B C) :
-    ∃ y i R, Q.run.2.key y ∉ Q.run.2.faultyAt
-        (max (Healing.cutZ Q.params.toParams Q.gst) (Q.trace.time i)) ∧
-      Generic.ReportAt Q.trace y i R ∧
-      Q.trace.time i ≤ Q.params.toParams.slotTime (u + 1) + 2 * Q.params.Δ +
-        (A.signGap : Time) * Q.params.Δ ∧
-      ((Q.trace.state z (k + 1)).fg.σ B.root).h ≤
-        ((Q.trace.state y i).fg.σ R.root).h := by
-  obtain ⟨i, R, hi, hR, ht, hBR⟩ := final_report_of_later_renewals_source Q
-    hy hpub hsign hstrict hdeadline hbound hmargin hrenew
-  have hm := Simulation.projectedTrace_time_mono S
-    cfg.epochOf Q.run.2 Q.hn Q.valid
-  have hac := projectedTrace_acRun S cfg.epochOf
-    Q.run.2 Q.hn Q.valid rfl Q.noCollision
-  obtain ⟨ell, hc, hcall, hreport⟩ := hR
-  have hyi : Q.run.2.key y ∉ Q.run.2.faultyAt (Q.trace.time i) :=
-    fun hf => hi (Q.run.2.faultyAt_mono (le_max_right _ _) hf)
-  have hf := Simulation.projectedTrace_call_frame S
-    cfg.epochOf Q.run.2 Q.hn hc
-  have hmem := AC.toFG_mem_frame hreport
-  have hRheld : R ∈ (Q.trace.state y i).fg.tree := by
-    rw [hf, Node.frame_eq, Goldilocks.Store.toFrame_tree] at hmem
-    exact hmem.1
-  have G := heldStoreGeometry S cfg.epochOf
-    Q.run.2 Q.hn (max (Q.trace.time (k + 1)) (Q.trace.time i)) Q.valid Q.noCollision
-  have hanc := G.lift_anc y i _ (hac.localRun.time_nonneg i) (le_max_right _ _)
-    (fun _ hq => hm hq.le) hyi B R hBR hRheld
-  have hBheld : B ∈ (Q.trace.state y i).fg.tree := by
-    by_cases he : B = R
-    · simpa only [he] using hRheld
-    · exact (hanc.mem he).1
-  have heq := G.shared_state z (k + 1) _ y i _ (hac.localRun.time_nonneg _)
-    (le_max_left _ _) (fun _ hq => hm hq.le) hz (hac.localRun.time_nonneg _)
-    (le_max_right _ _) (fun _ hq => hm hq.le) hyi B hB hBheld
-  refine ⟨y, i, R, hi, ⟨ell, hc, hcall, hreport⟩, ht ▸ hdeadline, ?_⟩
-  rw [heq]
-  rw [projectedTrace_state, Simulation.project_eq] at hanc ⊢
-  exact store_ancestry_height (Simulation.nativeTrace_store_reachable S
-    cfg.epochOf Q.run.2 Q.hn y i) hanc
-
 /-- Acquire a report for each fixed signer by the inclusive signing deadline.
 The boundary signing uses an actual selected update; later signing uses
 renewal history at its actual source call, not the boundary update's frame. -/
@@ -495,32 +425,6 @@ theorem final_acquired_report_row (Q : HealthyQueryAt S A V cfg cap)
       linarith [Q.params.toParams.hΔ])
     hna hi hR (hlo.trans hbi) (hit.trans hgap) hit (hit.trans_lt hbefore)
     hBC hfloor hroot hp hc hdelivery hkb hvk hBk hCk hCP hBP heq
-
-/-- A report above a held anchor is above the anchor's actual self-entry.
-Report acquisition remains separate from this entry transport. -/
-theorem final_report_entry_ancestry (Q : HealthyQueryAt S A V cfg cap)
-    {y : Fin (Fintype.card V)} {k : Nat} {t : Time} {B R : Blk Q.params}
-    (ht : 0 ≤ t) (hb : t ≤ Q.deadline)
-    (hle : ∀ q < k, Q.trace.time q ≤ t)
-    (hy : Q.run.2.key y ∉ Q.run.2.faultyAt t)
-    (hB : B ∈ (Q.trace.state y k).fg.tree)
-    (hBR : Anc (Q.trace.HonestBlocksAt
-      (fun u => {x | Q.run.2.key x ∉ Q.run.2.faultyAt u})) B R) :
-    ∃ T ∈ (Q.trace.state y k).fg.tree,
-      T.root = ((Q.trace.state y k).fg.σ B.root).Th ∧
-      (Q.trace.state y k).fg.Anc T B ∧
-      ((Q.trace.state y k).fg.σ T.root).h = ((Q.trace.state y k).fg.σ B.root).h ∧
-      ((Q.trace.state y k).fg.σ T.root).Th = T.root ∧
-      Anc (Q.trace.HonestBlocksAt
-        (fun u => {x | Q.run.2.key x ∉ Q.run.2.faultyAt u})) T R := by
-  have G := heldStoreGeometry S cfg.epochOf
-    Q.run.2 Q.hn Q.deadline Q.valid Q.noCollision
-  obtain ⟨⟨T, hT, hroot, hTB, hh, hTh⟩, _⟩ := G.entry y k t ht hb hle hy B hB
-  have sub : (Q.trace.state y k).fg.tree ⊆ Q.trace.HonestBlocksAt
-      (fun u => {x | Q.run.2.key x ∉ Q.run.2.faultyAt u}) := by
-    intro C hC
-    exact ⟨y, k, t, ht, hle, hy, hC⟩
-  exact ⟨T, hT, hroot, hTB, hh, hTh.trans hroot.symm, (hTB.mono sub).trans hBR⟩
 
 end Consensus.Goldilocks.Dynasty.FinalProgress
 end

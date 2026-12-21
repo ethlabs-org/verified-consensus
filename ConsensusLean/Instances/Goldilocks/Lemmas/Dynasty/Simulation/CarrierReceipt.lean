@@ -105,29 +105,6 @@ theorem forward_visit_held (io : VoteAuth sp.n binding) hs
         (fun q tq pq C hq hqd => hsource q tq pq C (hc.trans hq) hqd)
       exact child mid hmid hsub hFB (hnow.symm ▸ htime) P hheld hpar
 
-/-- A fresh child delivered in an authenticated parent-first carrier has an
-actual accepted native cut; held membership alone is not used as acceptance. -/
-theorem forward_visit_accepts (io : VoteAuth sp.n binding) hs
-    {acp₀ : AC.Payload sp.n} {U : Set (Blk sp)} (hU : Goldilocks.Coherent U)
-    (B : Blk sp) (o : Wire sp.n binding) (st : AsChainShape.State sp R binding)
-    (x : Fin sp.n) (t : Time) (p : Option (Wire sp.n binding))
-    (hd : decodeForward sp hs o = some (x, t, p, B))
-    (hr : Store.Reachable AsChainShape.encodeAC acp₀ st.fg)
-    (hsub : (NodeAsChainShape.visit (wireCodec sp binding io)
-      (AsChainShape.adapter (fun _ _ => true) (fun _ _ => true)) hs st o).fg.tree ⊆ U)
-    (hFB : Goldilocks.Anc U
-      (NodeAsChainShape.visit (wireCodec sp binding io)
-        (AsChainShape.adapter (fun _ _ => true) (fun _ _ => true)) hs st o).fg.F B)
-    (htime : t ≤ st.envelope.now) (hfresh : B ∉ st.fg.tree)
-    (hsource : ∀ q tq pq C, Model.Obj.Contains o q →
-      decodeForward sp hs q = some (x, tq, pq, C) →
-      ∃ src : Store sp.toParams (AC.Payload sp.n) R,
-        Store.Reachable AsChainShape.encodeAC acp₀ src ∧ src.tree ⊆ U ∧ C ∈ src.tree) :
-    ∃ k : Nat, (visitCuts io hs st o)[k]? = some (.fg (.block B true)) := by
-  have hb := forward_visit_held io hs hU B B o st x t p hd hr hsub hFB htime .refl hsource
-  have hc := (visit_mem_origin st io hs o B hb).resolve_left hfresh
-  exact List.mem_iff_getElem?.mp hc
-
 open Shape
 open Consensus.Model (pubOf protoOf)
 
@@ -211,22 +188,6 @@ theorem held_nativeACTrace_before (hv : rho.ExecutionValid) {v : V} {j : Nat}
       rwa [hnode]
     have h := accepted_nativeACTrace_before S epochOf rho hn hi hk' hij htd
     simpa only [hnode] using h
-
-/-- Finality transport follows the actual engine history, including outages,
-refused receipts and changes of the installed dynasty configuration. -/
-theorem stateAt_finalized_anc (v : V) {i j : Nat} (hij : i ≤ j) :
-    Goldilocks.Anc (stateAt S epochOf rho hn v j).fg.tree
-      (stateAt S epochOf rho hn v i).fg.F (stateAt S epochOf rho hn v j).fg.F := by
-  induction j, hij using Nat.le_induction with
-  | base => exact .refl
-  | succ j hij ih =>
-    have h := timedFold_finalized_anc (rho.ownKey v)
-      (stateAt S epochOf rho hn v j).node (timedCutsAt S epochOf rho hn v j)
-      (engine_reachable S epochOf rho hn v j)
-    have he := timedMicroState_end S epochOf rho hn v j
-    rw [timedMicroState_eq, List.take_length, timedNativeState_eq] at he
-    rw [he] at h
-    exact (ih.mono (stateAt_tree_mono S epochOf rho hn v (Nat.le_succ j))).trans h
 
 end Consensus.Goldilocks.Dynasty.Simulation
 

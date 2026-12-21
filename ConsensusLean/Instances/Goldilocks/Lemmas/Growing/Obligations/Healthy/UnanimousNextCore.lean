@@ -269,39 +269,6 @@ theorem unanimous_head_accepted_core_at
       KernelProof.service_catch_at hrun hc hw ha ht hy' hc' hi' hanc')
     hP hslot hu hun hg hy hcall hti hjb hnr hvote hanc
 
-/-- **The unanimous proposal is in the frozen viable tree of a slot-`(u+1)` cast** of a node
-honest at it, given a slot-`u` vote by `t_u + Δ` of some node honest at it, the caster's
-fork-choice root below `P`, and viability of `P` once `P` is held. The
-caster accepts `P` before the freeze `t_u + 3Δ` (`unanimous_head_accepted_core_at`). Only the
-caster's own restarts before the cast are bounded. -/
-theorem unanimous_next_vote_viable_core_at
-    {ini : Fin sp.n → (goldilocksNode sp).State}
-    (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
-    (hc : CatchRun tr H g (2 * sp.Δ)) {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hP : P ∈ tr.HonestBlocksAt H) (hslot : P.slot = u) (hu : 0 < u)
-    (hun : ∀ y j e, y ∈ H (tr.time j) → AC.VoteAt tr.projAC y j e → tr.time j ≤ b →
-      e.msg.slot = u → e.msg.head = P.root)
-    (hg : AC.gbar g ≤ sp.ts u)
-    {y : Fin sp.n} {j : Nat} (hy : y ∈ H (tr.time j)) {ell : ACLabel (goldilocksNode sp)}
-    {e : AC.Em sp (List (FG.Att sp.n))} (hcast : AC.CastAt tr.projAC y j ell e)
-    (hs : e.msg.slot = u + 1) (hjb : tr.time j ≤ b)
-    (hnr : ∀ r ≤ j, tr.RestartAt y r → tr.time r ≤ AC.gbar g)
-    (hvote : ∃ w q e', w ∈ H (tr.time q) ∧ AC.VoteAt tr.projAC w q e' ∧ e'.msg.slot = u ∧
-      tr.time q ≤ sp.ts u + sp.Δ)
-    (hroot : Anc (tr.HonestBlocksAt H) (tr.state y j).fg.F P)
-    (hviable : P ∈ (tr.state y j).fg.tree →
-      (tr.state y j).fg.IsViable P) :
-    Anc (tr.HonestBlocksAt H) ell.frame.F P ∧
-      P ∈ ell.frame.viableTree (AC.voterBlockTree sp e.readPoint ell.frame (u + 1)) :=
-  unanimous_next_vote_viable_core_atWith (Compose.Growing.goldilocks_ac_projection_from hrun hnc)
-    (KernelProof.service_syncACAt hrun hsvc le_rfl)
-    (fun _ _ _ hw ha ht _ _ _ hy' hc' hi' hanc' =>
-      KernelProof.service_catch_at hrun hc hw ha ht hy' hc' hi' hanc')
-    (fun _ _ _ hy' hc' => Outcome.frame_of_call hrun hy' hc')
-    hP hslot hu hun hg hy hcast hs hjb hnr hvote hroot hviable
-
-
 /-! ### Every slot-`(u+1)` vote extends `P` -/
 
 /-- Run-parametric form of `extend_next_votes_core_at`: the AC run, AC synchrony up to
@@ -381,7 +348,6 @@ theorem extend_next_votes_core_at
       KernelProof.service_catch_at hrun hc hw ha ht hy' hc' hi' hanc')
     hext hg hPK hTK hsize hvotes hfault hcs2
     fun y j ell e hy hc' hs hjb hearlier => Or.inr (hcast y j ell e hy hc' hs hjb hearlier)
-
 
 /-- Run-parametric form of `unanimous_next_votes_extend_core_at`: the AC run, AC
 synchrony up to `t_u + 2Δ`, catch-up and the frame law of honest calls replace the

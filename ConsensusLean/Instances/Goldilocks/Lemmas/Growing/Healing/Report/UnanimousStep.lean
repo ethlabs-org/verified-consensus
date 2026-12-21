@@ -352,37 +352,6 @@ theorem carry_votes_of_extending_atWith {acini : Fin sp.n → AC.ACState sp.n}
         lt_of_le_of_lt (hac.localRun.time_mono hkj)
           (show tr.time j < sp.ts m + 2 * sp.Δ by linarith)⟩
 
-/-- The stock service supplies native contracts for the historically honest vote batch. -/
-theorem carry_votes_of_extending
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : Compose.NoCollRun dg tr)
-    (hsvc : ResetService tr H g ΔF b hold) (hcatch : CatchRun tr H g (2 * sp.Δ))
-    (hext : ∀ x j e, x ∈ H (tr.time j) → AC.VoteAt tr.projAC x j e → tr.time j ≤ b →
-      e.msg.slot = m → AC.VoteExtends (tr.HonestBlocksAt H) e.msg P)
-    (hg : gbar g ≤ sp.ts m) {y : Fin sp.n} {i : Nat} (hy : y ∈ H (tr.time i))
-    {ell : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
-    (hc : AC.CastAt tr.projAC y i ell e) (hs : e.msg.slot = m + 1) (hib : tr.time i ≤ b)
-    (hFP : Anc (tr.HonestBlocksAt H) ell.frame.F P) :
-    AC.CarryAt tr.projAC (tr.HonestBlocksAt H) y i e m (Compose.Growing.honestVotes tr H m) :=
-  carry_votes_of_extending_atWith (Compose.Growing.goldilocks_ac_projection_from hrun hnc)
-    (KernelProof.service_syncACAt hrun hsvc le_rfl)
-    (fun _ _ _ hw ha ht _ _ _ hy hc hi hanc =>
-      KernelProof.service_catch_at hrun hcatch hw ha ht hy hc hi hanc) hext hg hy hc hs hib hFP
-
-/-- Exact-head unanimity is the reflexive case of carry. -/
-theorem carry_votes_of_unanimous
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : Compose.NoCollRun dg tr)
-    (hsvc : ResetService tr H g ΔF b hold) (hcatch : CatchRun tr H g (2 * sp.Δ))
-    (hP : P ∈ tr.HonestBlocksAt H)
-    (hun : ∀ x j e, x ∈ H (tr.time j) → AC.VoteAt tr.projAC x j e → tr.time j ≤ b →
-      e.msg.slot = m → e.msg.head = P.root)
-    (hg : gbar g ≤ sp.ts m) {y : Fin sp.n} {i : Nat} (hy : y ∈ H (tr.time i))
-    {ell : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
-    (hc : AC.CastAt tr.projAC y i ell e) (hs : e.msg.slot = m + 1) (hib : tr.time i ≤ b)
-    (hFP : Anc (tr.HonestBlocksAt H) ell.frame.F P) :
-    AC.CarryAt tr.projAC (tr.HonestBlocksAt H) y i e m (Compose.Growing.honestVotes tr H m) :=
-  carry_votes_of_extending hrun hnc hsvc hcatch
-    (fun x j e hx hv hj hs' => ⟨P, hP, (hun x j e hx hv hj hs').symm, .refl⟩) hg hy hc hs hib hFP
-
 /-- The batch transfer at a cast where the prefix is viable and above finality. Counting only
 nodes still honest at this cut is sufficient; carry itself includes historically honest votes. -/
 theorem next_vote_of_batch_atWith {acini : Fin sp.n → AC.ACState sp.n}
@@ -446,31 +415,6 @@ theorem next_vote_of_batch_atWith {acini : Fin sp.n → AC.ACState sp.n}
   change tr.time q ≤ sp.ts e'.msg.slot + sp.Δ at hq
   rw [hvs] at hq
   exact hext x q e' hx ⟨ell', hc'⟩ (by linarith) hvs
-
-/-- The stock service instantiates the native honest-batch transfer. -/
-theorem next_vote_of_batch
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : Compose.NoCollRun dg tr)
-    (hsvc : ResetService tr H g ΔF b hold) (hcatch : CatchRun tr H g (2 * sp.Δ))
-    (hext : ∀ x j e, x ∈ H (tr.time j) → AC.VoteAt tr.projAC x j e → tr.time j ≤ b →
-      e.msg.slot = m → AC.VoteExtends (tr.HonestBlocksAt H) e.msg P)
-    (hg : gbar g ≤ sp.ts m) {K : AC.CommitteeDict sp.n}
-    (hPK : AC.CommitteePAt K tr.projAC H) (hTK : AC.CommitteeTAt K tr.projAC H)
-    (hsize : ∀ s, (K.committee s).ncard = sp.committeeSize)
-    {y : Fin sp.n} {i : Nat} {ell : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
-    (hy : y ∈ H (tr.time i)) (hc : AC.CastAt tr.projAC y i ell e) (hs : e.msg.slot = m + 1)
-    (hib : tr.time i ≤ b)
-    (hvotes : ∀ x ∈ K.committee m ∩ H (tr.time i), ∃ q e',
-      AC.VoteAt tr.projAC x q e' ∧ e'.msg.slot = m ∧ tr.time q ≤ sp.ts m + sp.Δ)
-    (hf : AC.FaultBoundK K m tr.projAC (H (tr.time i)) (tr.time i))
-    (hf1 : 2 * (K.committee (m + 1) ∩ (H (tr.time i))ᶜ).ncard < sp.committeeSize)
-    (hFP : Anc (tr.HonestBlocksAt H) ell.frame.F P) (hV : AC.ViableAtVote ell e (m + 1) P)
-    (ih : AC.EarlierVotesExtendAt tr.projAC H (tr.HonestBlocksAt H) i (m + 1) P) :
-    AC.VoteExtends (tr.HonestBlocksAt H) e.msg P :=
-  next_vote_of_batch_atWith (Compose.Growing.goldilocks_ac_projection_from hrun hnc)
-    (KernelProof.service_syncACAt hrun hsvc le_rfl)
-    (fun _ _ _ hw ha ht _ _ _ hy hc hi hanc =>
-      KernelProof.service_catch_at hrun hcatch hw ha ht hy hc hi hanc)
-    hext hg hPK hTK hsize hy hc hs hib hvotes hf hf1 hFP hV ih
 
 /-- Propagate through the next-slot casts by cut induction. A prefix already below finality
 needs no transfer. Otherwise the caller supplies viable read-point geometry and selects the

@@ -68,10 +68,5 @@ theorem healed_safe : HealedSafe S A V cfg K := by
 theorem persists : Persists S A V cfg K :=
   native_persists S A V cfg K
 
-theorem final_progress : FinalProgress S A V cfg K :=
-  FinalProgress.final_progress_of_seed_and_cover K
-    (fun Q => FinalProgress.final_report_cover_post_drain_native Q)
-    (fun Q => FinalProgress.final_seeded_designated Q)
-
 end Consensus.Goldilocks.Dynasty
 end

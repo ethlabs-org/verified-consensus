@@ -172,21 +172,6 @@ private theorem native_engine_read_point_lastOwn (hv : rho.ExecutionValid) {v : 
     rw [hstate, read_eq_out S epochOf rho hn, project_eq]
     rfl
 
-/-- Native engine reads are observed after the reader's last own event, at
-its stored clock, not after unrelated events at a later clock. -/
-theorem native_engine_read_point (hv : rho.ExecutionValid) {v : V} {i : Nat}
-    (hi : i ≤ rho.events.length) :
-    ∃ q ≤ i, Regimes.ReadPoint (projectedTrace S epochOf rho hn)
-        (nativeCutMap S epochOf rho hn q) (stateAt S epochOf rho hn v i).envelope.now ∧
-      Regimes.Boundary (projectedTrace S epochOf rho hn) (rho.ownKey v)
-        (nativeCutMap S epochOf rho hn q) ∧
-      (projectedTrace S epochOf rho hn).state (rho.ownKey v) (nativeCutMap S epochOf rho hn q) =
-        project (stateAt S epochOf rho hn v i).node ∧
-      ∀ g : Out, (chainTrace rho).read g v i =
-        outOf ((projectedTrace S epochOf rho hn).state (rho.ownKey v)
-          (nativeCutMap S epochOf rho hn q)) (stateAt S epochOf rho hn v i).envelope.now g :=
-  ⟨_, (lastOwn_spec S epochOf rho v i).1, native_engine_read_point_lastOwn S epochOf rho hn hv hi⟩
-
 /-- At the end of an observation time, all native micro-cuts through that
 time have executed, and the next cut is a top-level boundary. -/
 theorem projectedTrace_endCut_read_point (hv : rho.ExecutionValid) {t : Time}

@@ -106,18 +106,6 @@ theorem receipt_origin_facts {sp : AC.ACParams} {R : Registry sp.n} {binding : V
     have zero : b.slot = 0 := by rw [← hx, eq]; rfl
     omega
 
-/-- Event pre-state is the committed log of the exact candidate predecessor,
-also for tests whose quorum verdict is false. -/
-theorem receipt_origin_preState {sp : AC.ACParams} {epochOf : Nat → Nat}
-    {binding : VoteBinding} {r : Receipt sp (canonicalRegistry _ epochOf)}
-    (ho : ReceiptOrigin (binding := binding) r) :
-    r.preState.cfg.app.log = committedLog sp.toParams.fg epochOf r.candidate.dropLast := by
-  have hr := (receipt_origin_facts ho).2.1
-  unfold committedLog
-  dsimp only [Params.fg, canonicalRegistry] at hr ⊢
-  rw [hr]
-  rfl
-
 end AsChainShape
 end Consensus.Goldilocks.Dynasty
 end

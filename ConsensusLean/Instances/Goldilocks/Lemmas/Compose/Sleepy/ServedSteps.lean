@@ -129,18 +129,6 @@ theorem record_step_of {ini} (hrun : GoldilocksRun proposer dg H tr ini) (hnc : 
       · exact hF.trans ((hΦ.rooted.2 C hC).mono hΦU)
     exact ⟨C, hΦU hC, rfl, hEE₁.trans hE₁C, Or.inl hC, hCc⟩
 
-/-- The cuts of a tick: the AC's tick, the proposal step, the FG update. -/
-theorem exec_tick_cuts (y : Fin sp.n) (st : NodeState (goldilocksNode sp)) (t : Time)
-    (x : Nat) (fgDue : Bool) :
-    (Node.exec proposer dg y st t (.tick x fgDue)).2 =
-      (Node.tickStep proposer dg y st t x .acTick).2 ++
-      (Node.tickStep proposer dg y
-        (Node.tickStep proposer dg y st t x .acTick).1 t x .proposal).2 ++
-      (if fgDue then (Node.tickStep proposer dg y
-        (Node.tickStep proposer dg y (Node.tickStep proposer dg y st t x .acTick).1 t x .proposal).1
-        t x .fgUpdate).2 else []) := by
-  exact onTick_cuts proposer dg y st t x fgDue
-
 /-- The first cut of a tick is the AC's tick call. -/
 theorem tickAt_acCall {y : Fin sp.n} {j : Nat} {T : Time} (hT : tr.TickAt proposer dg y j T) :
     ∃ ℓ, tr.projAC.CallAt y j ℓ ∧ ℓ.call = .tick ∧ tr.time j = T := by

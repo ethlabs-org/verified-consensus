@@ -35,11 +35,6 @@ def Bound (L : Local ep p) : Prop :=
     ∃ P, L.node.fg.blocks pr = some P ∧
       (C.acPayload.parentPayload = none ∨ C.acPayload.parentPayload = some P.acPayload.bid.digest)
 
-theorem bound_iff {L : Local ep p} : Bound L ↔
-    ∀ C : Beacon p.n, L.node.fg.blocks C.root = some C → ∀ pr, C.parent = some pr →
-      ∃ P, L.node.fg.blocks pr = some P ∧ (C.acPayload.parentPayload = none ∨
-        C.acPayload.parentPayload = some P.acPayload.bid.digest) := Iff.rfl
-
 private theorem Bound.keep {L U : Local ep p} (h : Bound L)
     (hf : U.node.fg.blocks = L.node.fg.blocks) : Bound U := by
   unfold Bound; rw [hf]; exact h

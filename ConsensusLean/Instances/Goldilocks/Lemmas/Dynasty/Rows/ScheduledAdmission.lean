@@ -50,7 +50,6 @@ theorem scheduled_proposal_admitted (hv : rho.ExecutionValid) (hcol : ¬ rho.Has
     (hslot ▸ proposalPrefix_held_slot_lt S epochOf rho hn hv hs he head.1) hatts
   exact proposalPrefix_pool_wellFormed S epochOf rho hn v i _
 
-
 /-- The scheduled prefix's node proposal returns the canonical parent, info and
 carried objects of a successful AC proposal. -/
 theorem proposalPrefix_propose_eq {v : V} {i s : Nat}
@@ -72,50 +71,6 @@ theorem proposalPrefix_propose_eq {v : V} {i s : Nat}
   rw [proposalPrefix_now S epochOf rho hn]
   rw (config := { transparency := .default }) [hp]
   rfl
-
-/-- The successful AC return constructs an actual released block, observed by
-an honest participant, with precisely the parent and payloads of that return. -/
-theorem scheduled_proposal_observed (hv : rho.ExecutionValid)
-    {v : V} {i s : Nat} (hs : 0 < s)
-    (he : rho.events[i]? = some (.tick v ((S.params (pubOf E) hn).ts s)))
-    (hsel : rho.ownKey v ∈ rho.sel (.proposer s))
-    {d : DutyHead (Fintype.card V) (List (FG.Att (Fintype.card V)))
-      (AC.Payload (Fintype.card V))} {p : AC.Payload (Fintype.card V)}
-    (hp : ((goldilocksNode (S.params (pubOf E) hn)).proposal
-      ((proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)).st.1 hn).node.ac
-      ((proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)).st.1 hn).fg.toStore.toFrame
-      ((S.params (pubOf E) hn).ts s)).2 = some (d, p)) :
-    ∃ B : Blk (S.params (pubOf E) hn),
-      blockObj (S.params (pubOf E) hn) B ∈ rho.Observed ∧
-      B.root = taggedRoot S.genesisRoot
-        (rho.hash (headerOf (S.params (pubOf E) hn) B)) ∧
-      B.slot = s ∧ B.proposer = rho.ownKey v ∧ B.parent = some d.head.root ∧
-      B.fgPayload = ((proposalPrefix S epochOf rho v i
-        ((S.params (pubOf E) hn).ts s)).st.1 hn).fg.toStore.proposalAttestations d.head ∧
-      B.acPayload = p := by
-  let sp := S.params (pubOf E) hn
-  let pre := ((proposalPrefix S epochOf rho v i (sp.ts s)).st.1 hn)
-  let atts := pre.fg.toStore.proposalAttestations d.head
-  have hpnode : (NodeAsChainShape.propose (wireCodec sp S.vote pre.envelope.voteIO)
-      (AsChainShape.adapter (S.sign (pubOf E)) (S.release (pubOf E))) pre s).2 =
-      some (parentRef sp.genesisRoot (some d.head.root), encodeInfo atts p,
-        payloadObjs atts p) := proposalPrefix_propose_eq S epochOf rho hn hp
-  obtain ⟨x, j, hj, hr⟩ := scheduled_proposal_released S epochOf rho hn hv hs he hsel
-    _ _ _ hpnode
-  let h : Blocks.Header Info :=
-    ⟨parentRef sp.genesisRoot (some d.head.root), s, x, encodeInfo atts p⟩
-  let B : Blk sp :=
-    ⟨taggedRoot sp.genesisRoot (rho.hash h), some d.head.root, s,
-      rho.ownKey v, x, atts, p⟩
-  have ho : blockObj sp B ∈ rho.ViewIdx v (j + 1) := by
-    apply rho.mem_viewIdx_iff.mpr
-    exact ⟨j, _, Nat.lt_succ_self _, Or.inl ⟨_, hj, hr⟩, Model.Obj.Contains.refl _⟩
-  have ht : rho.cutTime (j + 1) = sp.ts s := by
-    rcases hj with hj | ⟨o, hj⟩ <;> rw [Model.Run.cutTime, hj] <;> rfl
-  refine ⟨B, ⟨v, j + 1, ?_, ?_, ho⟩, rfl, rfl, rfl, rfl, rfl, rfl⟩
-  · rcases hj with hj | ⟨o, hj⟩ <;> have := (List.getElem?_eq_some_iff.mp hj).1 <;> omega
-  · rw [ht]
-    exact hv.honest_only _ (List.mem_of_getElem? he)
 
 end Consensus.Goldilocks.Dynasty
 

@@ -83,26 +83,6 @@ private theorem dutiesCuts_prefix_length_mono (v : V)
   rw [he, dutiesCuts_append, List.length_append]
   omega
 
-omit [DecidableEq V] in
-private theorem dutiesCuts_member_before_next (v : V)
-    (nd : Model.Node (dynastyProto S epochOf E))
-    (ds : List (dynastyProto S epochOf E).Duty)
-    {p : Nat} {d} (hp : ds[p]? = some d)
-    {c : Cut (goldilocksNode (S.params (pubOf E) hn))}
-    (hc : c ∈ dutyCuts S epochOf rho hn v (rho.runDuties v nd (ds.take p)).1 d) :
-    ∃ r < (dutiesCuts S epochOf rho hn v nd (ds.take (p + 1))).length,
-      (dutiesCuts S epochOf rho hn v nd ds)[r]? = some c := by
-  obtain ⟨q, hq⟩ := List.mem_iff_getElem?.mp hc
-  refine ⟨(dutiesCuts S epochOf rho hn v nd (ds.take p)).length + q, ?_,
-    dutiesCuts_getElem?_duty S epochOf rho hn v nd ds hp hq⟩
-  have hpt : (ds.take (p + 1))[p]? = some d := by
-    rw [List.getElem?_take_of_lt (by omega)]
-    exact hp
-  have hqt := dutiesCuts_getElem?_duty S epochOf rho hn v nd (ds.take (p + 1)) hpt
-    (q := q) (c := c)
-  simp only [List.take_take, Nat.min_eq_left (show p ≤ p + 1 by omega)] at hqt
-  exact (List.getElem?_eq_some_iff.mp (hqt hq)).1
-
 /-- Native cuts before a duty, including receipt traversal on deliveries. -/
 noncomputable def engineDutyPrefix (v : V) (i p : Nat) :
     List (Cut (goldilocksNode (S.params (pubOf E) hn))) :=

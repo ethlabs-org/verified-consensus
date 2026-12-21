@@ -27,13 +27,6 @@ theorem final_heal_horizon_fit_within {D Ld k δt X c latency : Time} {L : Nat}
       (16 * Ld + 8 * k + 28 * δt + 28 * X + 56 + 5 * (L : Time)) * D := by
   exact Consensus.ProtocolBlocks.final_heal_horizon_fit_within hD hk hX h3c hlat
 
-/-- The same-tick heal margin covers a window of span `3c`. -/
-theorem final_heal_horizon_fit {D Ld k δt X c : Time} (hD : 0 < D) (hk : 0 ≤ k) (hX : 0 ≤ X)
-    (h3c : 3 * c ≤ δt) :
-    (16 * Ld + 24 * δt + 24 * X + 40 + (12 * c - 2)) * D + 1 ≤
-      (16 * Ld + 8 * k + 28 * δt + 28 * X + 56) * D := by
-  exact Consensus.ProtocolBlocks.final_heal_horizon_fit hD hk hX h3c
-
 end Consensus.Goldilocks.Obligations
 
 end

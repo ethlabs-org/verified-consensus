@@ -11,19 +11,6 @@ open Goldilocks.AsChainShape
 variable {sp : AC.ACParams} {R : Registry sp.n} {binding : VoteBinding}
   (st : AsChainShape.State sp R binding)
 
-/-- Publication wrappers synchronize the stock projection with the dynasty store. -/
-theorem setNode_fg (node : NodeState (goldilocksNode sp) R) :
-    (st.setNode node).fg = node.fg := by rfl
-
-theorem apply_fg (origin : Option (Wire sp.n binding))
-    (r : NodeState (goldilocksNode sp) R × List (Cut (goldilocksNode sp))) :
-    (AsChainShape.apply st origin r).fg = r.1.fg := by rfl
-
-/-- Receipt bookkeeping does not itself execute a store transition. -/
-theorem receipts_fg (B : Blk sp) :
-    ((AsChainShape.adapter (R := R) (binding := binding)
-      (fun _ _ => true) (fun _ _ => true)).noteBlock st B).fg = st.fg := by rfl
-
 variable (acp₀ : AC.Payload sp.n)
 
 /-- Every canonical receipt handler preserves actual dynasty-store reachability. -/

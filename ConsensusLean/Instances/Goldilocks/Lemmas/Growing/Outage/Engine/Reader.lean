@@ -49,75 +49,11 @@ open Blocks Shape
 
 variable {S : Setup} {A : ContractAssumptions S} {V : Type} [Fintype V] [DecidableEq V]
 
-/-- The query's catch-up duration is not negative. -/
-private theorem duration_nonneg (Q : OutageQueryAt S A V) : 0 ≤ Q.duration :=
-  ((by unfold Regimes.catchUp; have := Q.params.toParams.hΔ; positivity :
-    (0 : Time) ≤ Regimes.catchUp Q.params)).trans (outage_duration_supply_at Q)
-
-/-- **A reader ready at `t` from the recovery point** is a ready read point of the canonical
-trace at the trace cut of the end of `t`, strictly before that cut, with the node catch-up. -/
-theorem outage_readyReadPoint_at (Q : OutageQueryAt S A V) {t : Time}
-    (ht0 : 0 ≤ t) (hth : t ≤ Q.run.2.horizon) {w : V} (hw : Q.run.2.point.Ready Q.duration w t) :
-    Consensus.Goldilocks.Generic.ReadyReadPoint Q.trace Q.keys Q.run.2.horizon Q.duration
-        (Q.run.2.ownKey w) (cutMap S Q.run.2 Q.hn ((chainTrace Q.run.2).endCut t)) t ∧
-      t < Q.trace.time (cutMap S Q.run.2 Q.hn ((chainTrace Q.run.2).endCut t)) := by
-  have hR := ready_transport_at S Q.run.2 Q.hn Q.valid ht0 hth hw
-  obtain ⟨hread, -, -⟩ := ready_read_cut_at S Q.run.2 Q.hn Q.valid
-    (duration_nonneg Q) ht0 hth hw
-  exact ⟨⟨⟨hR.1, ⟨hread.1, hread.2.le⟩, ht0, hth⟩, hR.2⟩, hread.2⟩
-
 /-- The engine cut at the end of `t ≥ 0` is at a time `≤ t`. -/
 private theorem cutTime_endCut_le (Q : OutageQueryAt S A V) {t : Time} (ht : 0 ≤ t) :
     Q.run.2.cutTime ((chainTrace Q.run.2).endCut t) ≤ t :=
   Nat.findGreatest_spec (P := fun i => Q.run.2.cutTime i ≤ t) (Nat.zero_le _)
     (by simpa [Model.Run.cutTime] using ht)
-
-/-- The confirmed read of an engine node ready at `t ∈ [0, horizon]` is the chain of its read tip
-at the trace cut of the end of `t`. -/
-private theorem read_eq_chain (Q : OutageQueryAt S A V)
-    {w : V} {t : Time} (ht0 : 0 ≤ t)
-    (hth : t ≤ Q.run.2.horizon) (hw : Q.run.2.point.Ready Q.duration w t) :
-    (chainTrace Q.run.2).readAt .confirmed w t =
-      chainTo (Q.trace.state (Q.run.2.ownKey w)
-        (cutMap S Q.run.2 Q.hn ((chainTrace Q.run.2).endCut t))).fg.blocks
-        ((Regimes.readAfter Q.trace (Q.run.2.ownKey w)
-          (cutMap S Q.run.2 Q.hn ((chainTrace Q.run.2).endCut t)) t).slot + 1)
-        (Regimes.readAfter Q.trace (Q.run.2.ownKey w)
-          (cutMap S Q.run.2 Q.hn ((chainTrace Q.run.2).endCut t)) t) := by
-  have hi : (chainTrace Q.run.2).endCut t ≤ Q.run.2.events.length := Nat.findGreatest_le _
-  obtain ⟨-, -, hnow⟩ := ready_read_cut_at S Q.run.2 Q.hn Q.valid (duration_nonneg Q) ht0 hth hw
-  have hh : w ∉ Q.run.2.faultyAt (Q.run.2.cutTime ((chainTrace Q.run.2).endCut t)) := fun h =>
-    hw.1 (Q.run.2.faultyAt_mono (cutTime_endCut_le Q ht0) h)
-  change (chainTrace Q.run.2).read .confirmed w ((chainTrace Q.run.2).endCut t) = _
-  rw [read_eq_out S Q.run.2 Q.hn, outOf, ← simTraceAt_state S Q.run.2 Q.hn Q.valid hh hi]
-  dsimp only
-  rw [hnow]
-  rfl
-
-/-- **The read prefix**: ancestry of the two read tips, inside the blocks held while honest, is
-the prefix of the engine reads. -/
-theorem outage_reader_prefix_at (Q : OutageQueryAt S A V)
-    {v : V} (hv : Q.run.2.point.Ready Q.duration v Q.T) {t : Time} (hTt : Q.T ≤ t)
-    (hth : t ≤ Q.run.2.horizon) {w : V} (hw : Q.run.2.point.Ready Q.duration w t)
-    (h : Anc (Q.trace.HonestBlocksAt Q.keys)
-      (Regimes.readAfter Q.trace (Q.run.2.ownKey v)
-        (cutMap S Q.run.2 Q.hn ((chainTrace Q.run.2).endCut Q.T)) Q.T)
-      (Regimes.readAfter Q.trace (Q.run.2.ownKey w)
-        (cutMap S Q.run.2 Q.hn ((chainTrace Q.run.2).endCut t)) t)) :
-    (chainTrace Q.run.2).readAt .confirmed v Q.T <+:
-      (chainTrace Q.run.2).readAt (resilienceTarget schema .confirmed) w t := by
-  have hT0 : 0 ≤ Q.T := Q.outage.times.1
-  have ht0 : 0 ≤ t := hT0.trans hTt
-  have hTh := hTt.trans hth
-  have hc := duration_nonneg Q
-  obtain ⟨hcT, -, -⟩ := ready_read_cut_at S Q.run.2 Q.hn Q.valid hc hT0 hTh hv
-  obtain ⟨hct, -, -⟩ := ready_read_cut_at S Q.run.2 Q.hn Q.valid hc ht0 hth hw
-  change (chainTrace Q.run.2).readAt .confirmed v Q.T <+:
-    (chainTrace Q.run.2).readAt .confirmed w t
-  rw [read_eq_chain Q hT0 hTh hv, read_eq_chain Q ht0 hth hw]
-  exact read_prefix S Q.run.2 Q.hn Q.valid
-    (noCollRun_simTraceAt S Q.run.2 Q.hn Q.valid Q.noCollision) hT0 hcT.1
-    (honest_ownKey_at S Q.run.2 hv.1 hTh) ht0 hct.1 (honest_ownKey_at S Q.run.2 hw.1 hth) h
 
 end Consensus.Goldilocks.Obligations.Growing
 

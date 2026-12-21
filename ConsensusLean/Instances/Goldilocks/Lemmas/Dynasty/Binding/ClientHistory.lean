@@ -1560,16 +1560,6 @@ theorem engine_signings_nonFraming {v : V} {i p j q : Nat}
   exact FG.client_safety _ _ inputs hi a (hs i p a (by omega) ha)
     b (hs j q b (by omega) hb)
 
-/-- Every actual durable client record has a valid unchanged-client input history,
-even across dynasty rotations, queued release and engine restart. -/
-theorem engine_record_history (v : V) (i : Nat) :
-    ∃ inputs : List (FG.ChainState (Fintype.card V)),
-      FG.EntryInputs (S.params (pubOf E) hn).toParams.fg inputs ∧
-      (Simulation.stateAt S epochOf rho hn v i).envelope.node.record =
-        (FG.Record.run (rho.ownKey v) FG.Record.empty inputs).1 := by
-  obtain ⟨_, _, ins, hi, hr, _⟩ := history_events S epochOf rho hn v i
-  exact ⟨ins, hi, hr⟩
-
 private theorem batch_att_candidate {v : V} {i p : Nat} {nd} {k : Nat}
     (hc : EngineDutyCut S epochOf rho v i p nd)
     (hd : (∃ t, rho.events[i]? = some (.tick v t) ∧ E.awake v t = true ∧

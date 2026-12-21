@@ -111,42 +111,6 @@ private theorem faultBoundK_of_awake_at {cm : Time → Finset (Fin sp.n)} {βK :
   unfold AC.FaultBoundK
   exact lt_of_lt_of_le (by omega) (Set.ncard_le_ncard hsub)
 
-/-- **Conviction below a third from faults below a third at every time**: a validator with a
-slashable pair among the attestations on the chains held by two readers, honest at `t` and `t'`,
-is compromised by `max t t'` (`held_atts_safe_at`), and fewer than a third are. -/
-theorem chainConvictedBelow_of_faults (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer
-      dg H tr ini)
-    (hf : ∀ t, 0 ≤ t → 3 * (H t)ᶜ.ncard ≤ sp.n - 1) :
-    Compose.Growing.ChainConvictedBelow tr H := by
-  classical
-  refine Compose.Growing.chainConvictedBelow_iff.2 fun y z i j t t' ht hi hy ht' hj hz X₁ _ X₂ _ W
-    hW => ?_
-  set d := max t t'
-  have hheld : ∀ c ∈ Regimes.ChainAtts tr y i X₁ ∪ Regimes.ChainAtts tr z j X₂,
-      (∃ Y ∈ (tr.state y i).fg.tree, c ∈ Y.fgPayload) ∨
-        ∃ Y ∈ (tr.state z j).fg.tree, c ∈ Y.fgPayload := by
-    rintro c (⟨Y, hY, -, hc⟩ | ⟨Y, hY, -, hc⟩)
-    · exact Or.inl ⟨Y, hY, hc⟩
-    · exact Or.inr ⟨Y, hY, hc⟩
-  have hsub : (W : Set (Fin sp.n)) ⊆ (H d)ᶜ := by
-    intro v hv hvd
-    obtain ⟨a, ha, b', hb, hav, hab⟩ := hW v hv
-    have hav' : a.val ∈ H d := hav ▸ hvd
-    have hyd := le_max_left t t'
-    have hzd := le_max_right t t'
-    rcases hheld a ha with ha' | ha' <;> rcases hheld b' hb with hb' | hb'
-    · exact held_atts_safe_at hrun ht hi hy ht hi hy hyd hyd a b' ha' hb' hav' hab
-    · exact held_atts_safe_at hrun ht hi hy ht' hj hz hyd hzd a b' ha' hb' hav' hab
-    · exact held_atts_safe_at hrun ht' hj hz ht hi hy hzd hyd a b' ha' hb' hav' hab
-    · exact held_atts_safe_at hrun ht' hj hz ht' hj hz hzd hzd a b' ha' hb' hav' hab
-  have hle : W.card ≤ (H d)ᶜ.ncard := by
-    rw [← Set.ncard_coe_finset]
-    exact Set.ncard_le_ncard hsub
-  have h3 := hf d (ht.trans (le_max_left _ _))
-  have hpos := sp.toParams.hn
-  have hn' : sp.toParams.n = sp.n := rfl
-  omega
-
 /-- **Conviction below a third through `b` from faults below a third through `b`**: a validator
 with a slashable pair among the attestations on the chains held by two readers, honest at
 `t, t' ≤ b`, is compromised by `max t t' ≤ b` (`held_atts_safe_at`), and fewer than a third are. -/

@@ -32,15 +32,6 @@ theorem receiptStart_le (cs : List (Cut (goldilocksNode sp))) (q : Nat) :
   | zero => rfl
   | succ q ih => rw [receiptStart_succ]; split <;> omega
 
-theorem receiptStart_mono (cs : List (Cut (goldilocksNode sp))) :
-    Monotone (receiptStart cs) := by
-  apply monotone_nat_of_le_succ
-  intro q
-  rw [receiptStart_succ]
-  split
-  · exact (receiptStart_le cs q).trans (Nat.le_succ q)
-  · exact le_rfl
-
 theorem receiptStart_of_tag {cs : List (Cut (goldilocksNode sp))} {q : Nat}
     {c : Cut (goldilocksNode sp)} {tag : Goldilocks.Node.Event (goldilocksNode sp)}
     (hc : cs[q]? = some c) (ht : admissionTag c = some tag) :
@@ -87,12 +78,6 @@ theorem receiptShape_append {cs ds : List (Cut (goldilocksNode sp))}
   | nil => exact hd
   | tagged c cs tag ht _ ih => exact .tagged c _ tag ht ih
   | accepted B l cs hl _ ih => exact .accepted B l _ hl ih
-
-theorem receiptShape_head {c : Cut (goldilocksNode sp)} {cs}
-    (h : ReceiptShape (c :: cs)) : ∃ tag, admissionTag c = some tag := by
-  cases h with
-  | tagged c cs tag ht _ => exact ⟨tag, ht⟩
-  | accepted B l cs hl _ => exact ⟨.block B, by rw [admissionTag_eq]⟩
 
 theorem receiptShape_untagged {cs : List (Cut (goldilocksNode sp))}
     (h : ReceiptShape cs) {q : Nat} {c : Cut (goldilocksNode sp)}
@@ -286,22 +271,6 @@ theorem receiptLength_block_prev {cs : List (Cut (goldilocksNode sp))}
   rw [List.getElem?_take_of_lt (by omega : 0 < receiptLength cs a),
     List.getElem?_drop, Nat.add_zero]
   exact hjc
-
-/-- Positive receipt position witnesses the AC call paired with an accepted FG block. -/
-theorem receiptStart_pos_source {cs : List (Cut (goldilocksNode sp))}
-    (h : ReceiptShape cs) {q : Nat} {c : Cut (goldilocksNode sp)}
-    (hc : cs[q]? = some c) (hp : 0 < q - receiptStart cs q) :
-    ∃ B l, c = .ac l ∧ l.call = .block B ∧
-      cs[receiptStart cs q]? = some (.fg (.block B true)) := by
-  have ht : admissionTag c = none := by
-    cases ht : admissionTag c with
-    | none => rfl
-    | some tag =>
-      have hs := receiptStart_of_tag hc ht
-      omega
-  obtain ⟨B, l, j, hj, hl, hb, hs⟩ := receiptShape_untagged h hc ht
-  have hstart := receiptStart_of_untagged h hc ht
-  exact ⟨B, l, hl, hb, by simpa only [show receiptStart cs q = j by omega] using hs⟩
 
 open Shape
 open Consensus.Model (pubOf protoOf)

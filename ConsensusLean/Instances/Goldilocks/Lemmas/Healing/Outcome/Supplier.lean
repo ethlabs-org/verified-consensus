@@ -101,53 +101,6 @@ theorem report_of_compatible_candidate_of_run
     rcases hmax P hPc he with h | ⟨h, _⟩ <;> omega
   · exact ProtocolBlocks.Frame.anc_tree_of_anc_U hr.coherent hPhi hPhiU (hsub hPc) hPC (hsub hCc)
 
-/-- Finite report coverage. The unproduced duties are explicit: a deadline cut with
-compatible finality for each reader, and a below-finality actual-report producer.
-Neither duty assumes wakefulness after `b`; historical reports have no lower time bound. -/
-theorem ResetPremisesUpTo.report_cover_of_compatible_floors {b : Time}
-    (hp : ResetPremisesUpTo tr H K proposer dg g ΔF a b)
-    {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hcuts : ∀ z ∈ H, ∃ j, tr.time j ≤ sp.ts u + 6 * sp.Δ ∧
-      Compatible (tr.HonestBlocks H) (tr.state z j).fg.F P ∧
-      (Anc (tr.HonestBlocks H) (tr.state z j).fg.F P →
-        ∃ r ell C, AC.ToFGAt tr.projAC z r ell C ∧ tr.time r ≤ sp.ts u + 6 * sp.Δ ∧
-          Anc (tr.HonestBlocks H) P C)) :
-    (∀ z ∈ H, ∃ r ell C, AC.ToFGAt tr.projAC z r ell C ∧ tr.time r ≤ sp.ts u + 6 * sp.Δ ∧
-      Anc (tr.HonestBlocks H) P C) ∨
-    ∃ z ∈ H, ∃ r ell C, AC.ToFGAt tr.projAC z r ell C ∧ tr.time r ≤ sp.ts u + 6 * sp.Δ ∧
-      Anc (tr.HonestBlocks H) P C ∧
-      ((tr.state z r).fg.σ P.root).h < ((tr.state z r).fg.σ C.root).h := by
-  by_cases hall : ∀ z ∈ H, ∃ r ell C, AC.ToFGAt tr.projAC z r ell C ∧
-      tr.time r ≤ sp.ts u + 6 * sp.Δ ∧ Anc (tr.HonestBlocks H) P C
-  · exact Or.inl hall
-  push Not at hall
-  obtain ⟨z, hz, hn⟩ := hall
-  obtain ⟨j, hj, hcompat, hbelow⟩ := hcuts z hz
-  rcases hp.finality_below_or_higher_report hz hcompat with
-    hF | ⟨v, hv, r, ell, C, hrj, hto, hPC, hlt⟩
-  · obtain ⟨r, ell, C, hto, ht, hPC⟩ := hbelow hF
-    exact False.elim (hn r ell C hto ht hPC)
-  · exact Or.inr ⟨v, hv, r, ell, C, hto, (hp.run.time_mono hrj.le).trans hj, hPC, hlt⟩
-
-/-- Conditional report coverage at actual cuts bounded by the update deadline.
-Compatibility discharges the strict-descendant branch using an earlier actual report;
-the below-floor branch still needs an actual-report producer (selection alone is not one).
-The cuts may be updates or first-loss post-states; no lower bound on report time is imposed. -/
-theorem report_cover_of_compatible_floors
-    (hp : ResetPremises tr H K proposer dg g ΔF a)
-    {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hcuts : ∀ z ∈ H, ∃ j, tr.time j ≤ sp.ts u + 6 * sp.Δ ∧
-      Compatible (tr.HonestBlocks H) (tr.state z j).fg.F P ∧
-      (Anc (tr.HonestBlocks H) (tr.state z j).fg.F P →
-        ∃ r ℓ C, AC.ToFGAt tr.projAC z r ℓ C ∧ tr.time r ≤ sp.ts u + 6 * sp.Δ ∧
-          Anc (tr.HonestBlocks H) P C)) :
-    (∀ z ∈ H, ∃ r ℓ C, AC.ToFGAt tr.projAC z r ℓ C ∧ tr.time r ≤ sp.ts u + 6 * sp.Δ ∧
-      Anc (tr.HonestBlocks H) P C) ∨
-    ∃ z ∈ H, ∃ r ℓ C, AC.ToFGAt tr.projAC z r ℓ C ∧ tr.time r ≤ sp.ts u + 6 * sp.Δ ∧
-      Anc (tr.HonestBlocks H) P C ∧
-      ((tr.state z r).fg.σ P.root).h < ((tr.state z r).fg.σ C.root).h :=
-  (hp.toUpTo tr H le_rfl).report_cover_of_compatible_floors hcuts
-
 end Consensus.Goldilocks.Healing
 
 end

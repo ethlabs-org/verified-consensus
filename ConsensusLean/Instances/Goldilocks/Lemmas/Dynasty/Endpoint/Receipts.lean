@@ -133,19 +133,6 @@ theorem blockTests_of_admitted {sp : AC.ACParams} {R : Registry sp.n}
     simp only [Store.blockTests, hp, Option.getD_some]
     exact ite_eq_right good
 
-/-- The receipt write happens before admission, so every retained test is present
-even when the subsequent handler changes the node state. -/
-theorem test_mem_noted {sp : AC.ACParams} {R : Registry sp.n} {binding : VoteBinding}
-    (st : State sp R binding) (B : Blk sp) (test : QuorumTest sp.n)
-    (ht : test ∈ Node.blockTests encodeAC st.node st.envelope.now B) :
-    ∃ r ∈ ((adapter (R := R) (binding := binding)
-      (fun _ _ => true) (fun _ _ => true)).noteBlock st B).consumed,
-      r.candidate = (st.fg.chains (B.parent.getD sp.genesisRoot)).map
-        (Store.blockView encodeAC) ++ [Store.blockView encodeAC B] ∧
-      r.preState = st.fg.chainState (B.parent.getD sp.genesisRoot) ∧ r.test = test := by
-  obtain ⟨r, hr, hc, hp, ht⟩ := test_mem_receipts st B test ht
-  exact ⟨r, List.mem_append_right _ hr, hc, hp, ht⟩
-
 /-- Receipt processing is append-only, including refused deliveries. -/
 theorem processOne_consumed_prefix {sp : AC.ACParams} {R : Registry sp.n}
     {binding : VoteBinding} (io : VoteAuth sp.n binding) (st : State sp R binding)
@@ -160,23 +147,6 @@ theorem processOne_consumed_prefix {sp : AC.ACParams} {R : Registry sp.n}
   · exact List.prefix_refl _
   · exact List.prefix_refl _
   · exact List.prefix_refl _
-
-/-- A canonical block delivery appends its tests to the actual handler state. -/
-theorem processOne_test_receipt {sp : AC.ACParams} {R : Registry sp.n}
-    {binding : VoteBinding} (io : VoteAuth sp.n binding) (st : State sp R binding)
-    (hs : List (Blocks.Header Info × Nat)) (o : Wire sp.n binding) (B : Blk sp)
-    (hc : Goldilocks.NodeAsChainShape.canonEvent (wireCodec sp binding io) hs o =
-      some (.block B)) (test : QuorumTest sp.n)
-    (ht : test ∈ Node.blockTests encodeAC st.node st.envelope.now B) :
-    ∃ r ∈ (NodeAsChainShape.processOne (wireCodec sp binding io)
-      (adapter (fun _ _ => true) (fun _ _ => true)) hs st o).consumed,
-      r.candidate = (st.fg.chains (B.parent.getD sp.genesisRoot)).map
-        (Store.blockView encodeAC) ++ [Store.blockView encodeAC B] ∧
-      r.preState = st.fg.chainState (B.parent.getD sp.genesisRoot) ∧ r.test = test := by
-  classical
-  unfold NodeAsChainShape.processOne
-  rw [hc]
-  exact test_mem_noted st B test ht
 
 mutual
 theorem visit_consumed_prefix {sp : AC.ACParams} {R : Registry sp.n}

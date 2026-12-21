@@ -1303,25 +1303,6 @@ theorem engineTickCuts_not_message (v : V) (t : Time)
   · exact dutiesGossipCuts_not_message S epochOf rho hn v t _ _ l m hl
   · cases hl
 
-omit [DecidableEq V] in
-/-- Delivery duties and their own publications add no received messages, so
-the checked recursive receipt is the only possible source. -/
-theorem engineDeliveryCuts_message_verified (v : V) (t : Time)
-    (nd : Model.Node (dynastyProto S epochOf E))
-    (o : (dynastyProto S epochOf E).Object)
-    (l : ACLabel (goldilocksNode (S.params (Model.pubOf E) hn)))
-    (m : AC.Vote (Fintype.card V))
-    (hl : Cut.ac l ∈ Simulation.engineDeliveryCuts S epochOf rho hn v t nd o)
-    (hm : l.call = .message m) :
-    ∃ w ∈ o.parts, ∃ data token,
-      decodeVote (Fintype.card V) data = some m ∧
-      (nd.st.1 hn).envelope.voteIO.check m.val (S.vote.voteRole m.slot) data token = true ∧
-      w = voteObj m token := by
-  rw [Simulation.engineDeliveryCuts_eq] at hl
-  rcases List.mem_append.mp hl with hl | hl
-  · exact visitCuts_message_verified _ _ _ o l m hl hm
-  · exact False.elim (dutiesGossipCuts_not_message S epochOf rho hn v t _ _ l m hl hm)
-
 /-- A message cut at an engine event is authenticated by an object carried by
 that event's actual receipt, not by an unrelated held object. -/
 theorem timedCutsAt_message_verified (i j : Nat)

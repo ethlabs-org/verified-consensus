@@ -124,48 +124,6 @@ theorem post_carrier_service_before_call (hv : rho.ExecutionValid)
     hh hdD ((nativeACTrace_callAt S epochOf rho hn _ _ _).mp hcall)
     ((nativeACTrace_time_eq S epochOf rho hn j) ▸ hread) ha hU hsrc hreader hFB
 
-/-- Normal service of a published post-event carrier yields native acceptance
-before the ready deadline. Receipt stamp bounds follow from native honesty,
-so callers do not supply a separate causal-delivery assumption. -/
-theorem post_published_carrier_ready_before_call (hv : rho.ExecutionValid)
-    {g : Time} (hnet : rho.log.PSync rho.point g)
-    (v : V) (a : Nat) {y : Fin (Fintype.card V)} {j : Nat} {t τ D c : Time}
-    {ea : Model.Event V
-        (dynastyProto S epochOf E).Object}
-    (hea : rho.events[a]? = some ea) (hsourceTime : ea.time < D)
-    {o : Wire (Fintype.card V) S.vote}
-    (ho : CarrierBlocks (stateAt S epochOf rho hn v (a + 1)).fg.tree o)
-    {B : Blk (S.params (pubOf E) hn)} {p : Option (Wire (Fintype.card V) S.vote)}
-    (hd : decodeForward (S.params (pubOf E) hn) (Model.digests rho.hash o) o =
-      some (rho.ownKey v, t, p, B))
-    (hs : 0 < B.slot) (hrel : rho.releases v o τ)
-    (hhonest : rho.point.HonestAt v τ) (hstamp : v ∉ rho.faultyAt t)
-    (hhor : D ≤ rho.horizon) (hdelay : E.ΔAC ≤ c + 1)
-    (hτ : τ ≤ D - E.ΔAC) (hstart : max 0 g + E.ΔAC ≤ D)
-    (hready : rho.point.Ready c (rho.key y) D)
-    {l : ACLabel (goldilocksNode (S.params (pubOf E) hn))}
-    (hcall : (nativeACTrace S epochOf rho hn).CallAt y j l)
-    (hread : D ≤ (nativeACTrace S epochOf rho hn).time j)
-    {U : Set (Blk (S.params (pubOf E) hn))} (hU : Goldilocks.Coherent U)
-    (hsrc : (stateAt S epochOf rho hn v (a + 1)).fg.tree ⊆ U)
-    (hreader : ((nativeTrace S epochOf rho hn).state y j).fg.tree ⊆ U)
-    (hFB : Goldilocks.Anc U ((nativeTrace S epochOf rho hn).state y j).fg.F B) :
-    ∃ k < j, (nativeACTrace S epochOf rho hn).AcceptAt y k B ∧
-      (nativeACTrace S epochOf rho hn).time k < D := by
-  have hrow : ¬ rho.log.fgAtt o := by
-    rw [forwardObj_of_decodeForward _ _ _ _ _ _ hd]
-    change ¬ isFGAtt (forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B)
-    simp only [forwardObj, isFGAtt, IsAttObj, not_false_eq_true]
-  have hh := publication_held_ready S epochOf rho hnet hrel hhonest hrow hhor
-    hdelay hτ hstart hready
-  apply post_carrier_service_before_call S epochOf rho hn hv v a hea hsourceTime ho hd hs hh
-    (sub_lt_self D zero_lt_one) hcall hread _ hU hsrc hreader hFB
-  intro i u he
-  apply received_forward_stamp_le_of_stamp_at S epochOf rho hn hv
-    (x := rho.ownKey v) he (.refl _)
-  · simpa only [Model.Run.ownKey, rho.key.apply_symm_apply] using hstamp
-  · exact hd
-
 end Consensus.Goldilocks.Dynasty.Simulation
 
 end

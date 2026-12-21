@@ -125,13 +125,6 @@ theorem frame_of_projAC {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
     ℓ.frame = Node.frame (tr.state y k) :=
   (hrun.cutLaw y hy k _ (projAC_callAt.mp hc)).1
 
-/-- `Sync` on a window gives it on every subwindow. -/
-theorem syncAC_mono {P : Params} {FGP : Type} {A : ACInterface P FGP} {H : Set (Fin P.n)}
-    {U : Set A.Blk} {a b a' b' : Time} {tr : ACTrace A} (h : SyncAC A H U a b tr) (ha : a ≤ a')
-    (hb : b' ≤ b) : SyncAC A H U a' b' tr :=
-  ⟨fun x hx i m hs h₁ h₂ => h.1 x hx i m hs (ha.trans h₁) (h₂.trans hb),
-    fun x hx i B hB h₁ h₂ => h.2 x hx i B hB (ha.trans h₁) (h₂.trans hb)⟩
-
 variable {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
 
 end Consensus.Goldilocks.Compose

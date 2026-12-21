@@ -32,8 +32,6 @@ variable {P : Params} {ACP : Type}
 /-- A store of today's rules as a store with a dependency store: `K` is its tree. -/
 abbrev ofStore (st : Store P ACP) : KStore P ACP := { toStore := st, kept := st.blocks }
 
-@[simp] theorem ofStore_toStore (st : Store P ACP) : (ofStore st).toStore = st := by rfl
-
 @[simp] theorem ofStore_kept (st : Store P ACP) : (ofStore st).kept = st.blocks := by rfl
 
 theorem ofStore_keptSet (st : Store P ACP) : (ofStore st).keptSet = st.tree := by

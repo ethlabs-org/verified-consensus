@@ -120,28 +120,6 @@ private theorem held_tree_mono (Q : HealthyQueryAt S A V cfg cap)
       exact hc ⟨c, hy, hc'⟩
     rw [Trace.state, ite_eq_right hs]
 
-/-- Held proposal entries survive later cuts unchanged, even if those cuts refuse blocks. -/
-theorem final_held_height_carry (Q : HealthyQueryAt S A V cfg cap)
-    {y : Fin (Fintype.card V)} {a b : Nat} {B : Blk Q.params}
-    (hab : a ≤ b) (hB : B ∈ (Q.trace.state y a).fg.tree)
-    (hy : Q.run.2.key y ∉ Q.run.2.faultyAt (Q.trace.time b)) :
-    B ∈ (Q.trace.state y b).fg.tree ∧
-      ((Q.trace.state y a).fg.σ B.root).h = ((Q.trace.state y b).fg.σ B.root).h := by
-  let policy := cfg.epochOf
-  have hBb := held_tree_mono Q y hab hB
-  have ha : Q.run.2.key y ∉ Q.run.2.faultyAt (Q.trace.time a) := by
-    intro hf
-    exact hy (Q.run.2.faultyAt_mono
-      (Simulation.projectedTrace_time_mono S policy Q.run.2 Q.hn Q.valid hab) hf)
-  have hs := native_stores_shared_sigma S policy Q.run.2 Q.hn Q.valid Q.noCollision y y a b
-    (by simpa only [← projectedTrace_time] using ha)
-    (by simpa only [← projectedTrace_time] using hy)
-    (by rw [projectedTrace_state, Simulation.project_eq] at hB; exact hB)
-    (by rw [projectedTrace_state, Simulation.project_eq] at hBb; exact hBb)
-  refine ⟨hBb, ?_⟩
-  rw [projectedTrace_state, projectedTrace_state, Simulation.project_eq, Simulation.project_eq]
-  exact congrArg FG.ChainState.h hs
-
 /-- Every honest proposal observation inherits the plateau floor from its
 actual accepted own source, including observations that refuse the block. -/
 theorem final_honest_proposal_window_height (Q : HealthyQueryAt S A V cfg cap)

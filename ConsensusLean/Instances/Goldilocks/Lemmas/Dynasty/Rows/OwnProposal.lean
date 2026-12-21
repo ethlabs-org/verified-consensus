@@ -164,36 +164,6 @@ private theorem pool_wellFormed_processOne {sp : AC.ACParams} {R : Registry sp.n
     exact pool_wellFormed_onAttestation st.fg wf a (decoded_att_wellFormed hd)
   · exact wf
 
-mutual
-private theorem pool_wellFormed_visit {sp : AC.ACParams} {R : Registry sp.n}
-    {binding : VoteBinding} (io : VoteAuth sp.n binding) hs
-    (st : AsChainShape.State sp R binding) (o : Wire sp.n binding)
-    (wf : ∀ a ∈ st.fg.atts, a.WellFormed) :
-    ∀ a ∈ (NodeAsChainShape.visit (wireCodec sp binding io)
-      (AsChainShape.adapter (fun _ _ => true) (fun _ _ => true)) hs st o).fg.atts,
-      a.WellFormed := by
-  classical
-  cases o with
-  | mk auth msg cs =>
-    rw [NodeAsChainShape.visit]
-    split
-    · exact pool_wellFormed_processOne io hs st _ wf
-    · exact pool_wellFormed_visitList io hs _ cs (pool_wellFormed_processOne io hs st _ wf)
-
-private theorem pool_wellFormed_visitList {sp : AC.ACParams} {R : Registry sp.n}
-    {binding : VoteBinding} (io : VoteAuth sp.n binding) hs
-    (st : AsChainShape.State sp R binding) (os : List (Wire sp.n binding))
-    (wf : ∀ a ∈ st.fg.atts, a.WellFormed) :
-    ∀ a ∈ (NodeAsChainShape.visitList (wireCodec sp binding io)
-      (AsChainShape.adapter (fun _ _ => true) (fun _ _ => true)) hs st os).fg.atts,
-      a.WellFormed := by
-  cases os with
-  | nil => exact wf
-  | cons o os =>
-    rw [NodeAsChainShape.visitList]
-    exact pool_wellFormed_visitList io hs _ os (pool_wellFormed_visit io hs st o wf)
-end
-
 private theorem pool_wellFormed_recordOwn {sp : AC.ACParams} {R : Registry sp.n}
     {binding : VoteBinding} (st : AsChainShape.State sp R binding) o hs
     (wf : ∀ a ∈ st.fg.atts, a.WellFormed) :
@@ -471,17 +441,6 @@ private theorem forms_engine (v : V) (i : Nat) :
     | nil => exact fun _ h => h
     | cons e es ih => exact fun w h => ih _ (step w h e)
   exact fold (rho.events.take i) rho.initWorld init v
-
-/-- Native receipt decoding and delayed-release queues keep the actual FG pool
-well-formed, without requiring the unfiltered abstract store transitions to do so. -/
-theorem engine_pool_wellFormed (v : V) (i : Nat) :
-    ∀ a ∈ (Simulation.stateAt S epochOf rho hn v i).fg.atts, a.WellFormed :=
-  (forms_engine S epochOf rho hn v i).pool
-
-/-- Durable native rows retain the same well-formedness as the active pool. -/
-theorem engine_held_wellFormed (v : V) (i : Nat) :
-    ∀ a ∈ (Simulation.stateAt S epochOf rho hn v i).envelope.held, a.WellFormed :=
-  (forms_engine S epochOf rho hn v i).held
 
 /-- The two polls and proposer preparation before the selected duty preserve the
 native pool invariant, including attestations flushed at the slot boundary. -/

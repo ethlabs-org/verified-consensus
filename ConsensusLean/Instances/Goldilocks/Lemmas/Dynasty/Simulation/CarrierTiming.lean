@@ -199,39 +199,6 @@ theorem scheduled_proposal_carrier_released (hv : rho.ExecutionValid)
   rw (config := { transparency := .default }) [rho.runDuties_cons, rho.runDuties_nil]
   simpa only [proposalPrefix_eq] using ho
 
-/-- Successful recording at the actual scheduled proposal produces a signed
-carrier for that exact block, published without waiting for another tick. -/
-theorem scheduled_recording_carrier_released (hv : rho.ExecutionValid)
-    {v : V} {i s : Nat} (hs : 0 < s)
-    (he : rho.events[i]? = some (.tick v ((S.params (pubOf E) hn).ts s)))
-    (hsel : rho.ownKey v ∈ rho.sel (.proposer s))
-    (o : Wire (Fintype.card V) S.vote) (B : Blk (S.params (pubOf E) hn))
-    (hcand : rho.signedCandidate v (.propose s hs)
-      ((dynastyProto S epochOf E).act
-        (proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)).st
-        (.propose s hs)).2 = [o])
-    (hr : Model.releasable
-      (proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)).seen o = true)
-    (hd : (dynastyProto S epochOf E).dependencies.ready
-      (Model.closure (proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)).seen)
-        o = true)
-    (hc : let acted := ((dynastyProto S epochOf E).act
-        (proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)).st
-        (.propose s hs)).1.1 hn
-      .fg (.block B true) ∈ recordOwnCuts acted o (Model.digests rho.hash o)) :
-    ∃ p : Option (Wire (Fintype.card V) S.vote),
-      rho.releases v (forwardObj (S.params (pubOf E) hn) (rho.ownKey v)
-        ((S.params (pubOf E) hn).ts s) p B) ((S.params (pubOf E) hn).ts s) := by
-  obtain ⟨p, hp⟩ := proposal_duty_acceptance_pending S epochOf rho hn v _ s hs hsel o B
-    hcand (proposalPrefix_wrappersCover S epochOf rho hn v i _) hr hd hc
-  have hk : ((proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)).st.1
-      hn).envelope.self =
-      rho.ownKey v := by
-    rw [proposalPrefix_eq, duties_self]
-    exact self_eq_ownKey S epochOf rho hn v i
-  rw [hk, proposalPrefix_now S epochOf rho hn] at hp
-  exact ⟨p, scheduled_proposal_carrier_released S epochOf rho hn hv hs he hp⟩
-
 end Consensus.Goldilocks.Dynasty.Simulation
 
 end

@@ -283,16 +283,6 @@ theorem signed_run_of_exec (hr : FGExec acp₀ H tr) {v : Fin P.n} (hv : v ∈ H
   signed_run_of_execWith hr (fun _ hv j _ _ _ =>
     entry_input (store_reachable_of_exec hr hv j) _) hv i
 
-/-- Selected-law execution with actual signing-input evidence reconstructs a single client. -/
-theorem signed_runWith {law : OnBlockLaw P ACP} (hr : FGLocalRunWith law acp₀ H U tr)
-    (hinput : ∀ v ∈ H, ∀ j src a, tr.CallAt v j (.attest src (some a)) →
-      let σ := (tr.store v j).σ ((tr.store v j).σ src.root).Th
-      1 ≤ σ.h ∧ σ.hj < σ.h ∧ ∀ p ∈ σ.pending, p.1 < σ.h)
-    {v : Fin P.n} (hv : v ∈ H) (i : Nat) :
-    ∃ inputs, FG.EntryInputs P.fg inputs ∧
-      ∀ j < i, ∀ a, tr.SignAt v j a → a ∈ (FG.Record.run v FG.Record.empty inputs).2 :=
-  signed_run_of_execWith hr.toExec hinput hv i
-
 /-- The attestations that an honest validator signs before cut `i` are among the output of one
 client run from the empty record over entry states of chains. -/
 theorem signed_run (hr : FGLocalRun acp₀ H U tr) {v : Fin P.n} (hv : v ∈ H) (i : Nat) :

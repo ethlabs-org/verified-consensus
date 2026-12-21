@@ -73,17 +73,6 @@ private theorem signed_row_source_at_signing {t : Time} (ht0 : 0 ≤ t) (hth : t
   rw [← hEr, hET] at hT
   exact ⟨j, by omega, ℓ, S, hto, hSt, hT.symm⟩
 
-/-- A signed row retains a held source at the reader's honesty horizon. -/
-theorem signed_row_source_with {t : Time} (ht0 : 0 ≤ t) (hth : t ≤ horizon)
-    {a : FG.Att sp.n} (hav : a.val ∈ H t) {k : Nat}
-    (hkt : tr.time k ≤ t) (hsg : tr.SignAt a.val k a) :
-    ∃ j < k, ∃ ℓ S, AC.ToFGAt tr.projAC a.val j ℓ S ∧
-      IsHonestSourceAt tr H S a.T t := by
-  obtain ⟨j, hjk, ℓ, S, hrep, hSt, hT⟩ :=
-    signed_row_source_at_signing D ht0 hth hav hkt hsg
-  exact ⟨j, hjk, ℓ, S, hrep, isHonestSourceAt_iff.mpr
-    ⟨a.val, k, hav, fun p hp => (D.hrun.time_mono hp.le).trans hkt, hSt, hT⟩⟩
-
 /-- Earlier reports have extending supporters once their live locks do. The
 finalized branch needs only `cache_honest`, not a quorum intersection. Each reporter
 is honest at its own later signing, not at one fixed reading horizon. -/

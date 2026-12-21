@@ -78,18 +78,4 @@ theorem received_attestation_processAt {v : V} {i : Nat} {t : Time}
   exact Goldilocks.Simulation.canonEvent_attObj
     (sp := S.params (pubOf E) hn) (binding := S.vote) _ _ a hwf
 
-/-- A row delivered before a deadline is processed before that deadline and
-before every later event boundary. The receiver may already hold the row. -/
-theorem received_attestation_before (hv : rho.ExecutionValid)
-    {v : V} {i r : Nat} {t d : Time} {a : FG.Att (Fintype.card V)}
-    (he : rho.events[i]? = some (.deliver v (attObj (binding := S.vote) a) t))
-    (hwf : a.WellFormed) (hir : i < r) (htd : t < d) :
-    ∃ k < nativeCutMap S epochOf rho hn r,
-      (projectedTrace S epochOf rho hn).ProcessAttAt (rho.ownKey v) k a ∧
-      (projectedTrace S epochOf rho hn).time k < d := by
-  obtain ⟨k, _, hk, hp, ht⟩ := received_attestation_processAt S epochOf rho hn he hwf
-  refine ⟨k, hk.trans_le (nativeCutMap_mono S epochOf rho hn (Nat.succ_le_of_lt hir)), hp, ?_⟩
-  rw [ht]
-  exact (now_le_event S epochOf rho hn hv v he).trans_lt htd
-
 end Consensus.Goldilocks.Dynasty.Simulation

@@ -29,36 +29,6 @@ variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
 
-/-- Signed-row delivery is independent of the selected FG law and preserves the
-original execution labels on the restricted trace. -/
-theorem selected_rows_delivered_upTo_at
-    {law : OnBlockLaw sp.toParams (Payload sp.n)}
-    {labels : RunTrace.EventLabels (goldilocksNode sp)}
-    {ini : Fin sp.n → (goldilocksNode sp).State}
-    {ownOrigin : Fin sp.n → Nat → (goldilocksNode sp).Blk → Prop}
-    (hrun : Consensus.Goldilocks.Growing.GoldilocksRunWith
-      law labels proposer dg H tr ini ownOrigin)
-    {g ΔF b hold : Time}
-    (hsvc : ResetService tr H g ΔF b hold) (hhold : 0 ≤ hold) {v : Time}
-    (hv : gbar g ≤ v) {p : Fin sp.n} {kX : Nat} (hp : p ∈ H (tr.time kX))
-    (hnr : ∀ r ≤ kX, tr.RestartAt p r → tr.time r ≤ gbar g)
-    (hX : tr.IsCall p kX)
-    (hvx : v + ΔF ≤ tr.time kX) (hkb : tr.time kX ≤ b)
-    {y : Fin sp.n} {k : Nat} (hy : y ∈ H (v + hold)) {att : FG.Att sp.n}
-    (hsig : tr.SignAt y k att) (hk : tr.time k ≤ v) :
-    ∃ k' < kX, tr.ProcessAttAt p k' att ∧ tr.time k' < tr.time kX := by
-  have hg : max (tr.time k) g ≤ v := max_le hk ((AC.le_gbar g).trans hv)
-  have hyk : y ∈ H (tr.time k) := hrun.antitone (by linarith) hy
-  have hdl : ∀ j ≤ kX, tr.deadline p j (max (tr.time k) g) ΔF ≤ v + ΔF := fun j hj => by
-    exact (Compose.deadline_le_of_restarts (tr := tr) (c := j)
-      (fun r hr => hnr r (hr.trans hj)) _ ΔF).trans (add_le_add (max_le hg hv) le_rfl)
-  obtain ⟨k', hk', hproc, hlt⟩ :=
-    hsvc.signedRow y k att hyk hsig
-      (fun _ _ _ _ _ => hrun.antitone (by linarith) hy) p kX hp hX hkb
-      (by linarith [hdl kX le_rfl])
-  have htime : tr.time k' < tr.time kX := hlt.trans_le ((hdl k' hk').trans hvx)
-  exact ⟨k', lt_of_not_ge (fun h => (not_lt_of_ge (hrun.time_mono h)) htime), hproc, htime⟩
-
 /-- A row signed by `v` by a signer honest at `v + hold` (so at its signing) is processed by an
 honest proposer before a proposal at `t ≥ v + ΔF` within the horizon (no restart of the proposer
 after `ḡ`), under the signed-row service with release hold `hold ≥ 0`. -/
@@ -207,51 +177,6 @@ theorem justify_of_signed_rows'_upTo_at
     refine ⟨att, signAt_val_at hrun hyk' hsg, by rw [hr]; exact hah, by rw [hr]; exact haT, hto,
       by rw [hr]; exact hfin, hplace att ⟨k', hk', hproc⟩
         (by rw [hr]; exact hah) (by rw [hr]; exact haT)⟩
-  rw [← hσX, ← hσPr, hr] at this
-  exact this
-
-/-- **An honest proposal crosses by timeout** from a quorum of target attestations for its
-parent's entry signed by `v`, each by a signer honest at `v + hold`, once the entry is `δt`
-slots old. -/
-theorem cross_of_signed_rows_upTo_at
-    {ini : Fin sp.n → (goldilocksNode sp).State}
-    (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini) {g ΔF v b hold : Time}
-    (hs : HSSharedUpTo tr H dg g ΔF b hold) (hhold : 0 ≤ hold) (hv : gbar g ≤ v)
-    {p : Fin sp.n} {kX : Nat} (hp : p ∈ H (tr.time kX))
-    {X Pr : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hX : tr.ProposesAt p kX X) (hvx : v + ΔF ≤ tr.time kX) (hkb : tr.time kX ≤ b)
-    (hpar : X.parent = some Pr.root)
-    (S : Finset (Fin sp.n)) (hS : sp.toParams.fg.q ≤ S.card)
-    (hsig : ∀ y ∈ S, ∃ k att, y ∈ H (v + hold) ∧ tr.SignAt y k att ∧ tr.time k ≤ v ∧
-      att.h = ((tr.state p kX).fg.σ Pr.root).h ∧ att.T = ((tr.state p kX).fg.σ Pr.root).Th)
-    (hage : ((tr.state p kX).fg.σ Pr.root).ThSlot + sp.toParams.fg.δt ≤ X.slot) :
-    ((tr.post kX).fg.σ X.root).h = ((tr.state p kX).fg.σ Pr.root).h + 1 ∧
-      ((tr.post kX).fg.σ X.root).Th = X.root ∧
-      (((tr.post kX).fg.σ X.root).previousHeightJustified ↔
-        ((tr.post kX).fg.σ X.root).hj = ((tr.state p kX).fg.σ Pr.root).h) ∧
-      (((tr.post kX).fg.σ X.root).hj = ((tr.state p kX).fg.σ Pr.root).h →
-        ((tr.state p kX).fg.σ Pr.root).previousHeightJustified →
-        ((tr.post kX).fg.σ X.root).hF = ((tr.state p kX).fg.σ Pr.root).hj) := by
-  classical
-  have hX' : (tr.upTo (tr.time kX)).ProposesAt p kX X :=
-    ⟨(RunTrace.upTo_ownBlockAt _).mpr ⟨le_rfl, hX.1⟩, hX.2.1, hX.2.2⟩
-  obtain ⟨Pr', hpar', hPr'⟩ := Healing.proposal_parent_held (hrun.upTo (hrun.time_nonneg kX))
-    (hs.noColl.upTo _) hp hX'
-  rw [RunTrace.upTo_state_of_le hrun.time_mono le_rfl] at hPr'
-  have hr : Pr'.root = Pr.root := Option.some.inj (hpar'.symm.trans hpar)
-  have hnr := no_restart_before (hs := hs) hrun hp hkb
-  obtain ⟨hfg, hXt, hPrt, hσX, hσPr, hplace⟩ :=
-    proposal_rows_placed_at hrun hs.noColl hp hX hpar' hPr'
-  have := Healing.cross_step hfg hp hXt hPrt hpar' S hS (fun y hy => by
-      obtain ⟨k, att, hyk, hsg, hk, hah, haT⟩ := hsig y hy
-      have hyk' : y ∈ H (tr.time k) := hrun.antitone (by linarith) hyk
-      obtain ⟨k', hk', hproc, _⟩ :=
-        rows_delivered_upTo_at hrun hs.sync hhold hv hp hnr hX hvx hkb hyk hsg hk
-      rw [← hσPr]
-      exact ⟨att, signAt_val_at hrun hyk' hsg, by rw [hr]; exact hah, by rw [hr]; exact haT,
-        hplace att ⟨k', hk', hproc⟩ (by rw [hr]; exact hah)
-          (by rw [hr]; exact haT)⟩)
-    (by rw [← hσPr, hr]; exact hage)
   rw [← hσX, ← hσPr, hr] at this
   exact this
 

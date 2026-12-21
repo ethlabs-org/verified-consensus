@@ -70,12 +70,6 @@ noncomputable abbrev readerCut := Simulation.nativeCutMap S
 
 noncomputable abbrev readerKey := Q.run.2.key.symm Q.reader
 
-theorem reader_state :
-    Q.trace.state Q.readerKey Q.readerCut =
-      Simulation.project ((Q.run.2.stateBefore Q.cut Q.reader).st.1 Q.hn).node := by
-  rw [projectedTrace_state_boundary]
-  simp only [Simulation.stateAt, Equiv.apply_symm_apply]
-
 /-- Honesty is the native run's time-indexed honesty, clamped at its horizon. -/
 def keys (t : Time) : Set (Fin (Fintype.card V)) :=
   {y | Q.run.2.key y ∉ Q.run.2.faultyAt (min t Q.run.2.horizon)}
@@ -87,15 +81,6 @@ noncomputable abbrev deadline : Time := Q.run.2.cutTime Q.cut
 
 theorem deadline_bounded : Q.deadline ≤ Q.run.2.horizon :=
   ((Model.sysOf_laws _ _ V).trace Q.run Q.valid).cutTime_le_horizon Q.cut Q.cut_bound
-
-/-- A held block's decoded public time is its actual slot time. -/
-theorem blockTime_eq {B : Blk Q.params}
-    (hb : ((Q.run.2.stateBefore Q.cut Q.reader).st.1 Q.hn).fg.blocks B.root = some B) :
-    AsChainShape.blockTime S cfg.epochOf Q.run B.root =
-      Q.params.toParams.slotTime B.slot := by
-  have slot := (Binding.decoder_fields S cfg.epochOf Q.run Q.hn Q.valid Q.noCollision
-    Q.reader Q.cut Q.cut_bound Q.ready.1 hb).2.1
-  simp only [AsChainShape.blockTime, dite_eq_left Q.hn, slot]
 
 end HealthyQueryAt
 end FinalProgress

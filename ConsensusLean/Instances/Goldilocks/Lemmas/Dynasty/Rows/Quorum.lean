@@ -121,46 +121,6 @@ theorem store_execution_step (hr : Store.Reachable encode acp₀ st)
   rw [hyreplay, Option.bind_some] at hreplay
   exact hreplay
 
-/-- A successful test at an actual held parent step is archived on its child,
-with the parent's installed snapshots even when the child rotates the configuration. -/
-theorem held_tested_receipt (hr : Store.Reachable encode acp₀ st)
-    {Y Z : NodeBlock P ACP} (hY : Y ∈ st.tree) (hZ : Z ∈ st.tree)
-    (hp : Z.parent = some Y.root) {Q : Finset (Fin P.n)}
-    (hq : FG.QuorumStep.Tested (dualQuorum (st.chainState Y.root).cfg)
-      (countingState (st.chainState Y.root) (Store.blockView encode Z)) Q) :
-    ∃ e ∈ st.tests Z.root,
-      e.previous = (st.chainState Y.root).cfg.previous ∧
-      e.current = (st.chainState Y.root).cfg.current ∧ e.signers = Q ∧ e.passed = true := by
-  have hz : Z ≠ P.genesisBlock acp₀ := by
-    intro he
-    rw [he] at hp
-    cases hp
-  obtain ⟨pr, hpr, _, htests⟩ := (Store.chain_local hr hZ).2.2.2.2.2 hz
-  have he : pr = Y.root := Option.some.inj (hpr.symm.trans hp)
-  subst pr
-  rw [htests]
-  exact tested_transitionTests { P.fg with registry := R }
-    (store_execution_step hr hY hZ hp) hq
-
-/-- A dynasty cache witness retains the actual accepted step's installed snapshot pair. -/
-theorem held_cache_quorum (hr : Store.Reachable encode acp₀ st)
-    {B : NodeBlock P ACP} (hB : B ∈ st.tree) {T : Nat}
-    (hT : (st.σ B.root).J = T ∨ (st.σ B.root).F = T) :
-    T = P.genesisRoot ∨
-      ∃ pre b suf s t Q,
-        (st.chains B.root).map (Store.blockView encode) = pre ++ b :: suf ∧
-        (FGExecution.dynasty { P.fg with registry := R }).replay pre = some s ∧
-        (FGExecution.dynasty { P.fg with registry := R }).step s b = some t ∧
-        ((QuorumFamily.installed ({ P.fg with registry := R } : Dynasty.FGParams).n).model
-          ((FGExecution.dynasty { P.fg with registry := R }).index s)).Q Q ∧
-        ∀ v ∈ Q, ∃ Z ∈ st.tree, ∃ a ∈ Z.fgPayload, a.val = v ∧ a.T = T := by
-  rcases cache_quorum_of_execution (store_execution hr) hB hT with hg | hq
-  · exact Or.inl hg
-  · obtain ⟨pre, b, suf, s, t, Q, he, hs, ht, hQ, hv⟩ := hq
-    refine Or.inr ⟨pre, b, suf, s, t, Q, ?_, hs, ht, ?_, hv⟩
-    · simpa only [store_execution_chains, store_execution_embed, Params.fg] using he
-    · exact hQ
-
 /-- A two-thirds weighted quorum cannot be entirely faulty under a strict two-thirds budget. -/
 theorem quorum_has_nonfaulty {n : Nat} {p : Snapshot (Fin n)}
     {Q F : Finset (Fin n)} (hQ : quorum p Q) (hF : Valset.Below p.weights F (2 / 3)) :
@@ -185,26 +145,6 @@ theorem dualQuorum_has_nonfaulty {n : Nat} {App : Type} {c : Cfg n App}
   rcases hF with hp | hc
   · exact quorum_has_nonfaulty hQ.1 hp
   · exact quorum_has_nonfaulty hQ.2 hc
-
-/-- A selected non-genesis cache has a held naming row outside the faulty set,
-charged to its actual counted configuration rather than the node's latest table. -/
-theorem cache_has_nonfaulty (hr : Store.Reachable encode acp₀ st)
-    {X : NodeBlock P ACP} (hX : X = st.F ∨ X = st.J)
-    (F : Finset (Fin P.n))
-    (hbudget : ∀ c Q, dualQuorum c Q →
-      CountedOnStoreChain R encode st.toStore c Q X →
-      Valset.Below c.previous.weights F (2 / 3) ∨
-        Valset.Below c.current.weights F (2 / 3)) :
-    X = P.genesisBlock acp₀ ∨
-      ∃ Z ∈ st.tree, ∃ a ∈ Z.fgPayload, a.val ∉ F ∧ a.T = X.root := by
-  by_cases hg : X = P.genesisBlock acp₀
-  · exact Or.inl hg
-  have hs := store_local _ _ _ _ _ _ hr
-  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hc⟩ := hs
-  obtain ⟨c, Q, hQ, hcount, hv⟩ := hc X hX hg
-  obtain ⟨v, hvQ, hvF⟩ := dualQuorum_has_nonfaulty hQ (hbudget c Q hQ hcount)
-  obtain ⟨Z, hZ, a, ha, hav, haT⟩ := hv v hvQ
-  exact Or.inr ⟨Z, hZ, a, ha, hav ▸ hvF, haT⟩
 
 end Consensus.Goldilocks.Dynasty
 
@@ -265,34 +205,6 @@ theorem step_prefix_consumed {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
       (engine_heldReceipts S epochOf rho hn v i) B.root test he
     obtain ⟨k, hk, hkr⟩ := consumed_at_transition S epochOf rho hn v i r hrmem
     exact ⟨k, hk, r, hkr, hre ▸ hp, hre ▸ hcur⟩
-
-/-- A successful generic test at a held parent step has an actual earlier consumed
-receipt, preserving the pre-rotation snapshots and exactly the tested signer set. -/
-theorem tested_consumed {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
-    (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (dynastyFamily S epochOf) E)
-    (hn : 1 ≤ Fintype.card V) (v : V) (i : Nat)
-    {Y Z : AsChainShape.Blk (S.params (pubOf E) hn)}
-    (hY : Y ∈ (stateAt S epochOf rho hn v i).fg.tree)
-    (hZ : Z ∈ (stateAt S epochOf rho hn v i).fg.tree)
-    (hp : Z.parent = some Y.root) {Q : Finset (Fin (Fintype.card V))}
-    (hq : FG.QuorumStep.Tested
-      (dualQuorum ((stateAt S epochOf rho hn v i).fg.chainState Y.root).cfg)
-      (countingState ((stateAt S epochOf rho hn v i).fg.chainState Y.root)
-        (Store.blockView AsChainShape.encodeAC Z)) Q) :
-    ∃ k, k < i ∧ ∃ r ∈ (stateAt S epochOf rho hn v (k + 1)).consumed.drop
-      (stateAt S epochOf rho hn v k).consumed.length,
-      r.candidate = ((stateAt S epochOf rho hn v i).fg.chains Z.root).map
-        (Store.blockView AsChainShape.encodeAC) ∧
-      r.test.previous = ((stateAt S epochOf rho hn v i).fg.chainState Y.root).cfg.previous ∧
-      r.test.current = ((stateAt S epochOf rho hn v i).fg.chainState Y.root).cfg.current ∧
-      r.test.signers = Q ∧ r.test.passed = true := by
-  obtain ⟨e, he, hep, hec, heq, hepass⟩ :=
-    held_tested_receipt (engine_reachable S epochOf rho hn v i) hY hZ hp hq
-  obtain ⟨r, hr, hc, ht⟩ := (AsChainShape.heldReceipts_iff _).mp
-    (engine_heldReceipts S epochOf rho hn v i) Z.root e he
-  obtain ⟨k, hk, hkr⟩ := consumed_at_transition S epochOf rho hn v i r hr
-  exact ⟨k, hk, r, hkr, hc, ht ▸ hep, ht ▸ hec, ht ▸ heq, ht ▸ hepass⟩
 
 /-- A selected generic certificate on a held linked chain is charged to its
 actual consumed transition, not to an arbitrary quorum on the same snapshots. -/
@@ -477,48 +389,6 @@ theorem countedQuorum_observation_budget {V : Type} [Fintype V] [DecidableEq V]
   simpa only [AsChainShape.reindexEvent, AsChainShape.testEvent,
     AsChainShape.reindexSource, AsChainShape.source, hp, hc] using hbound
 
-/-- Sleepy budgets retain the actual consumption index: their faulty set is
-looked ahead from that cut, not from the later reader's current cache. -/
-theorem countedQuorum_pair_budget {V : Type} [Fintype V] [DecidableEq V]
-    (S : Setup) (epochOf : Nat → Nat)
-    (run : (dynastySys S epochOf V).Run)
-    (hn : 1 ≤ Fintype.card V) (v : V) (i : Nat) (ahead : Time)
-    (hi : i ≤ run.2.events.length)
-    (hv : run.2.ExecutionValid)
-    (hh : run.2.point.HonestAt v (run.2.cutTime i))
-    (hb : Valset.PairBudget _ (AsChainShape.interface S epochOf) ahead run)
-    {chain : List (FGBlock (Fintype.card V))} {idx : Goldilocks.InstalledPair (Fintype.card V)}
-    {Q : Finset (Fin (Fintype.card V))}
-    (hq : (FGExecution.dynasty { (S.params (pubOf run.1) hn).toParams.fg with
-      registry := canonicalRegistry (Fintype.card V) epochOf }).CountedQuorum chain idx Q)
-    (hl : ParentLinked (S.params (pubOf run.1) hn).genesisRoot chain)
-    (hm : ∀ b ∈ chain, ∃ B ∈
-      (stateAt S epochOf run.2 hn v i).fg.tree,
-      Store.blockView AsChainShape.encodeAC B = b) :
-    ∃ k, k < i ∧
-      (Valset.Below (idx.1.reindex run.2.key.symm).weights
-        (run.2.faultyAt (run.2.point.lookAhead ahead (run.2.cutTime (k + 1)))) (2 / 3) ∨
-      Valset.Below (idx.2.reindex run.2.key.symm).weights
-        (run.2.faultyAt (run.2.point.lookAhead ahead (run.2.cutTime (k + 1)))) (2 / 3)) := by
-  obtain ⟨k, hk, r, hr, hp, hc, _, _⟩ :=
-    countedQuorum_consumed S epochOf run.2 hn v i hq hl hm
-  have he := receipt_engine_event S epochOf run hn v k r hr
-  have hpair :
-      ((AsChainShape.reindexEvent run.2.key (AsChainShape.testEvent _ epochOf r)).previous,
-        (AsChainShape.reindexEvent run.2.key
-          (AsChainShape.testEvent _ epochOf r)).current) ∈
-      (AsChainShape.interface S epochOf).tests run v (k + 1) := ⟨_, he, rfl⟩
-  have hbound := hb v (k + 1) (by change k + 1 ≤ run.2.events.length; omega)
-    (honest_before S epochOf run hv v i hi hh (k + 1) (by omega))
-    _ _ hpair
-  change Valset.Below _
-    (run.2.faultyAt (run.2.point.lookAhead ahead (run.2.cutTime (k + 1)))) (2 / 3) ∨
-    Valset.Below _
-    (run.2.faultyAt (run.2.point.lookAhead ahead (run.2.cutTime (k + 1)))) (2 / 3) at hbound
-  refine ⟨k, hk, ?_⟩
-  simpa only [AsChainShape.reindexEvent, AsChainShape.testEvent,
-    AsChainShape.reindexSource, AsChainShape.source, hp, hc] using hbound
-
 set_option backward.isDefEq.respectTransparency false in
 /-- Actual step inputs inherit both horizon budgets from consumed tests,
 including failed tests, without charging an unused terminal configuration. -/
@@ -625,108 +495,6 @@ theorem countedAt_observation_budget {V : Type} [Fintype V] [DecidableEq V]
     change Valset.Below (Valset.pull run.2.key p.weights) _ (1 / 3) at hp
     simpa only [Valset.Below, Valset.mass_pull, Valset.total_pull] using hp
   exact ⟨transport c.previous bounds.1, transport c.current bounds.2⟩
-
-/-- The native quorum-family budget for any selected certificate on an actual
-held ancestry follows from that run's observation budget. -/
-theorem held_countedQuorum_budget {V : Type} [Fintype V] [DecidableEq V]
-    (S : Setup) (epochOf : Nat → Nat)
-    (run : (dynastySys S epochOf V).Run)
-    (hn : 1 ≤ Fintype.card V) (v : V) (i : Nat)
-    (hi : i ≤ run.2.events.length) (hv : run.2.ExecutionValid)
-    (hh : run.2.point.HonestAt v (run.2.cutTime i))
-    (hb : Valset.HorizonBudget _ (AsChainShape.interface S epochOf) run)
-    {B : AsChainShape.Blk (S.params (pubOf run.1) hn)}
-    {idx : Goldilocks.InstalledPair (Fintype.card V)} {Q : Finset (Fin (Fintype.card V))}
-    (hq : (FGExecution.dynasty { (S.params (pubOf run.1) hn).toParams.fg with
-      registry := canonicalRegistry (Fintype.card V) epochOf }).CountedQuorum
-        (((stateAt S epochOf run.2 hn v i).fg.chains B.root).map
-          (Store.blockView AsChainShape.encodeAC)) idx Q) :
-    ((QuorumFamily.installed (Fintype.card V)).model idx).Ok
-      ((run.2.faultyAt run.2.horizon).map run.2.key.symm.toEmbedding) := by
-  have hr := engine_reachable S epochOf run.2 hn v i
-  have bounds := countedQuorum_observation_budget S epochOf run hn v i hi hv hh hb hq
-    (Store.parentLinked_of_linked _ (Store.chains_linked hr B.root)) (by
-      intro b hm
-      obtain ⟨X, hX, rfl⟩ := List.mem_map.mp hm
-      exact ⟨X, Store.chains_mem hr B.root X hX, rfl⟩)
-  rw [QuorumFamily.installed_budget]
-  have transport (p : Snapshot (Fin (Fintype.card V)))
-      (hp : Valset.Below (p.reindex run.2.key.symm).weights
-        (run.2.faultyAt run.2.horizon) (1 / 3)) :
-      Valset.Below p.weights
-        ((run.2.faultyAt run.2.horizon).map run.2.key.symm.toEmbedding) (1 / 3) := by
-    change Valset.Below (Valset.pull run.2.key p.weights) _ (1 / 3) at hp
-    simpa only [Valset.Below, Valset.mass_pull, Valset.total_pull] using hp
-  exact ⟨transport idx.1 bounds.1, transport idx.2 bounds.2⟩
-
-/-- A selected native cache certificate is charged at its own consumed transition.
-The nonfaulty naming signer is relative to that transition's look-ahead, not the
-later reader cut. -/
-theorem cache_nonfaulty_at_consumption {V : Type} [Fintype V] [DecidableEq V]
-    (S : Setup) (epochOf : Nat → Nat)
-    (run : (dynastySys S epochOf V).Run)
-    (hn : 1 ≤ Fintype.card V) (v : V) (i : Nat) (ahead : Time)
-    (hi : i ≤ run.2.events.length) (hv : run.2.ExecutionValid)
-    (hh : run.2.point.HonestAt v (run.2.cutTime i))
-    (hb : Valset.PairBudget _ (AsChainShape.interface S epochOf) ahead run)
-    {X : AsChainShape.Blk (S.params (pubOf run.1) hn)}
-    (hX : X = (stateAt S epochOf run.2 hn v i).fg.F ∨
-      X = (stateAt S epochOf run.2 hn v i).fg.J) :
-    X = (S.params (pubOf run.1) hn).toParams.genesisBlock
-        (goldilocksNode (S.params (pubOf run.1) hn)).genesisPayload ∨
-    ∃ k, k < i ∧ ∃ Z ∈
-      (stateAt S epochOf run.2 hn v i).fg.tree,
-      ∃ a ∈ Z.fgPayload,
-        run.2.key a.val ∉ run.2.faultyAt
-          (run.2.point.lookAhead ahead (run.2.cutTime (k + 1))) ∧ a.T = X.root := by
-  classical
-  have hr := engine_reachable S epochOf run.2 hn v i
-  by_cases hg : X = (S.params (pubOf run.1) hn).toParams.genesisBlock
-      (goldilocksNode (S.params (pubOf run.1) hn)).genesisPayload
-  · exact Or.inl hg
-  have hs := store_local _ _ _ _ _ _ hr
-  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hc⟩ := hs
-  obtain ⟨c, Q, hQ, hcount, hnames⟩ := hc X hX hg
-  obtain ⟨chain, hm, hl, _, pre, b, suf, s, t, j, _, _, _, _, hcount, _⟩ := hcount
-  obtain ⟨k, hk, r, hreceipt, _, _, hp, hcur, _, _⟩ :=
-    countedAt_consumed S epochOf run.2 hn v i hcount hl (by
-      intro B hB
-      obtain ⟨Y, hY, rfl⟩ := List.mem_map.mp hB
-      exact ⟨Y, hm Y hY, rfl⟩)
-  have he := receipt_engine_event S epochOf run hn v k r hreceipt
-  have hpair :
-      ((AsChainShape.reindexEvent run.2.key (AsChainShape.testEvent _ epochOf r)).previous,
-        (AsChainShape.reindexEvent run.2.key
-          (AsChainShape.testEvent _ epochOf r)).current) ∈
-      (AsChainShape.interface S epochOf).tests run v (k + 1) := ⟨_, he, rfl⟩
-  have hbound := hb v (k + 1) (by change k + 1 ≤ run.2.events.length; omega)
-    (honest_before S epochOf run hv v i hi hh (k + 1) (by omega)) _ _ hpair
-  change Valset.Below _
-    (run.2.faultyAt (run.2.point.lookAhead ahead (run.2.cutTime (k + 1)))) (2 / 3) ∨
-    Valset.Below _
-    (run.2.faultyAt (run.2.point.lookAhead ahead (run.2.cutTime (k + 1)))) (2 / 3) at hbound
-  have transport (p : Snapshot (Fin (Fintype.card V)))
-      (h : Valset.Below (p.reindex run.2.key.symm).weights
-        (run.2.faultyAt (run.2.point.lookAhead ahead (run.2.cutTime (k + 1)))) (2 / 3)) :
-      Valset.Below p.weights
-        ((run.2.faultyAt (run.2.point.lookAhead ahead (run.2.cutTime (k + 1)))).map
-          run.2.key.symm.toEmbedding) (2 / 3) := by
-    change Valset.Below (Valset.pull run.2.key p.weights) _ (2 / 3) at h
-    simpa only [Valset.Below, Valset.mass_pull, Valset.total_pull] using h
-  have bounds :
-      Valset.Below (c.previous.reindex run.2.key.symm).weights
-        (run.2.faultyAt (run.2.point.lookAhead ahead (run.2.cutTime (k + 1)))) (2 / 3) ∨
-      Valset.Below (c.current.reindex run.2.key.symm).weights
-        (run.2.faultyAt (run.2.point.lookAhead ahead (run.2.cutTime (k + 1)))) (2 / 3) := by
-    simpa only [AsChainShape.reindexEvent, AsChainShape.testEvent,
-      AsChainShape.reindexSource, AsChainShape.source, hp, hcur] using hbound
-  obtain ⟨u, hu, huf⟩ := dualQuorum_has_nonfaulty hQ
-    (bounds.imp (transport c.previous) (transport c.current))
-  obtain ⟨Z, hZ, a, ha, hau, haT⟩ := hnames u hu
-  refine Or.inr ⟨k, hk, Z, hZ, a, ha, ?_, haT⟩
-  intro hf
-  apply huf
-  exact Finset.mem_map.mpr ⟨run.2.key u, by simpa only [hau] using hf, by simp⟩
 
 end Consensus.Goldilocks.Dynasty.Simulation
 

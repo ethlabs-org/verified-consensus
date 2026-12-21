@@ -118,19 +118,6 @@ theorem resolutionTime_ne_top {A : ACState sp.n} {Φ : Frm sp.n FGP} (hΦ : Fram
 theorem etime_of_lt_top (t : Time) : ETime.of t < ⊤ :=
   WithBot.coe_lt_coe.2 (WithTop.coe_lt_top t)
 
-/-- `proposal_payload` with the unlock given. -/
-theorem proposal_payloadWith
-    {L : Set Lock} {A : ACState sp.n} {Φ : Frm sp.n FGP} {t : Time}
-    {d : DutyHead sp.n FGP (Payload sp.n)} {pay : Payload sp.n}
-    (h : (acProposalWith sp L A Φ t).2 = some (d, pay)) :
-    joined sp A t ∧ pay = voteViewList A Φ ((sp.slot t : Int) - 1) ⊤ ∧
-      (acProposalWith sp L A Φ t).1.restartTime = A.restartTime := by
-  unfold acProposalWith at h ⊢
-  dsimp only at h ⊢
-  split_ifs at h ⊢ with hj
-  · simp only [Option.some.injEq, Prod.mk.injEq] at h
-    exact ⟨hj, h.2.symm, rfl⟩
-
 /-- The payload of a proposal is the proposer's view of the previous slot's pool, and the
 proposer is joined. -/
 theorem proposal_payload {A : ACState sp.n} {Φ : Frm sp.n FGP} {t : Time}

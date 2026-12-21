@@ -10,18 +10,6 @@ open Goldilocks.AsChainShape Goldilocks.Simulation
 
 variable {sp : AC.ACParams} {R : Registry sp.n} {binding : VoteBinding}
 
-/-- Durable recursive wrappers keep their original signer on restart. The
-engine must restore the same key and advance, rather than rewind, the clock. -/
-theorem wrappersDecoded_restore (hash : Blocks.Header Info → Nat)
-    (sign release : Fin sp.n → Time → Bool) (st : AsChainShape.State sp R binding)
-    (k : Fin sp.n) (t : Time)
-    (h : WrappersDecoded (digestsOf hash) st.envelope)
-    (hk : k = st.envelope.self) (ht : st.envelope.now ≤ t) :
-    WrappersDecoded (digestsOf hash)
-      (NodeAsChainShape.restore (AsChainShape.adapter sign release) k st t).envelope := by
-  subst k
-  exact h.mono rfl rfl rfl ht
-
 open Shape
 open Consensus.Model (pubOf protoOf)
 
@@ -47,16 +35,5 @@ theorem now_nonneg (hv : rho.ExecutionValid) (v : V) (i : Nat) :
       · split <;> assumption
       · exact ih
       · split <;> assumption
-
-/-- Restart decoding transport at an actual engine cut obtains key identity
-and monotone time from the native engine, not from a stock replay. -/
-theorem stateAt_wrappersDecoded_restore (hv : rho.ExecutionValid) (v : V) (i : Nat)
-    (t : Time) (he : rho.events[i]? = some (.restart v t))
-    (h : WrappersDecoded (digestsOf rho.hash) (stateAt S epochOf rho hn v i).envelope) :
-    WrappersDecoded (digestsOf rho.hash)
-      (NodeAsChainShape.restore (AsChainShape.adapter (S.sign (pubOf E))
-        (S.release (pubOf E))) (rho.ownKey v) (stateAt S epochOf rho hn v i) t).envelope :=
-  wrappersDecoded_restore rho.hash _ _ _ _ _ h
-    (self_eq_ownKey S epochOf rho hn v i).symm (now_le_event S epochOf rho hn hv v he)
 
 end Consensus.Goldilocks.Dynasty.Simulation

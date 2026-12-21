@@ -266,46 +266,5 @@ theorem final_seeded_of_start (Q : FinalQueryAt S A V cfg) {a : Time}
   change Q.query < 4 * Q.params.Δ * (start : Time) at hq
   linarith only [hts, hδ, hq, hΔ]
 
-set_option backward.isDefEq.respectTransparency false in
-/-- **The final anchors with a post-drain seed**: the four accepted final anchors and, for the
-reset `a`, the honest designated post-drain seed proposal of `healthy_seed_proposal`, at least
-`δt` slots before the first anchor. -/
-theorem final_seeded_designated (Q : FinalQueryAt S A V cfg) {a : Time}
-    (ha : Healing.Growing.IsReset Q.trace
-      (fun t => {x | Q.run.2.key x ∉ Q.run.2.faultyAt t}) Q.gst a) :
-    ∃ (start : Nat) (B : Fin 4 → Blk Q.params) (q : Fin 4 → Nat),
-      StrictMono (fun i => q i + 1) ∧
-      (∀ i, Compose.OwnProposalAt (Goldilocks.Simulation.dgOf Q.run.2.hash S.genesisRoot)
-            Q.trace (B i).proposer (q i) (q i + 1) (B i) ∧
-          (B i).slot = start + i.val * A.finalSlots ∧ 0 < (B i).slot ∧
-          Q.query < Q.trace.time (q i + 1) ∧
-          Q.trace.time (q i + 1) + Q.params.Δ ≤ Q.deadline ∧
-          Q.trace.time (q i + 1) = Q.params.toParams.slotTime (B i).slot ∧
-          Regimes.Growing.ReadyAt Q.trace Q.keys Q.duration (B i).proposer
-            (Q.trace.time (q i + 1)) ∧
-          Q.trace.AcceptAt (B i).proposer (q i + 1) (B i) ∧
-          Generic.HonestProposal Q.trace
-            (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t})
-            (NodeAsChainShape.CanonicalTrace.runProposer Q.run.2 Q.hn)
-            (B i).slot (B i).proposer (q i + 1) (B i)) ∧
-      ∃ (u : Nat) (Bs : Blk Q.params) (zs : Fin (Fintype.card V)) (qs : Nat),
-        Bs.slot = u ∧
-        Compose.OwnProposalAt (Goldilocks.Simulation.dgOf Q.run.2.hash S.genesisRoot)
-          Q.trace zs qs (qs + 1) Bs ∧
-        Q.trace.time (qs + 1) = Q.params.ts u ∧
-        zs = NodeAsChainShape.CanonicalTrace.runProposer Q.run.2 Q.hn u ∧
-        Q.run.2.key zs ∉ Q.run.2.faultyAt (Q.params.ts u + Q.params.Δ) ∧
-        Healing.drainTime Q.params a ≤ Q.params.ts u ∧
-        Q.params.ts u ≤ Healing.drainTime Q.params a +
-          4 * (((Q.index.1 : Nat) : Time) - 1) * Q.params.Δ ∧
-        AC.gbar Q.gst + 4 * Q.params.Δ ≤ Q.params.ts u ∧
-        Healing.cutZ Q.params.toParams Q.gst ≤ Q.params.ts u + 6 * Q.params.Δ ∧
-        u + S.δt ≤ start := by
-  obtain ⟨start, B, q, hmono, h⟩ := final_four_designated Q
-  obtain ⟨-, hs0, -, hq0, -, ht0, -⟩ := h 0
-  simp only [Fin.val_zero, zero_mul, Nat.add_zero] at hs0
-  rw [ht0, hs0] at hq0
-  exact ⟨start, B, q, hmono, h, final_seeded_of_start Q ha start hq0⟩
-
 end Consensus.Goldilocks.Dynasty.FinalProgress
 end

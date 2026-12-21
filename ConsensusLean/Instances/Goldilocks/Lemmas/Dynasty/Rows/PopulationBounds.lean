@@ -32,22 +32,6 @@ theorem native_fault_bound_at_eta (hv : rho.ExecutionValid) (hcol : ¬ rho.HashC
   simpa only [RunTrace.FaultBoundAt, Finset.coe_univ, Set.preimage_univ,
     Set.univ_inter, Set.mem_ofPred_eq] using h
 
-/-- Full participation specializes the native selected count to the population
-count at its original clamped look-ahead deadline: `native_fault_bound_at_eta` at
-look-back zero. -/
-theorem native_fault_bound_at (hv : rho.ExecutionValid) (hcol : ¬ rho.HashCollision)
-    {a b : Time} (hb : b ≤ rho.horizon)
-    (hsl : rho.point.SleepyOn (1 / 2) (Regimes.catchUp (S.params (Model.pubOf E) hn))
-      (5 * (S.params (Model.pubOf E) hn).Δ) a b)
-    {t : Time} (ht : 0 ≤ t) (hat : a ≤ t) (htb : t ≤ b) :
-    (projectedTrace S epochOf rho hn).FaultBoundAt
-      (fun d => {y | rho.key y ∉ rho.faultyAt d}) t
-      (min (t + 5 * (S.params (Model.pubOf E) hn).Δ) b) := by
-  have hΔ := (S.params (Model.pubOf E) hn).toParams.hΔ
-  exact native_fault_bound_at_eta S epochOf rho hn hv hcol (η := 0) le_rfl (by norm_num)
-    (by dsimp [Regimes.catchUp]; linarith) le_rfl hb
-    (fun u hau hub => EnvPoint.etaReadyAbove_zero_iff.2 (hsl u hau hub)) ht hat htb
-
 /-- The native η-sleepy population supplies the half, slot and late counts through the
 same finite horizon, using the shared count-shape arithmetic unchanged. -/
 theorem native_population_bounds_eta (hv : rho.ExecutionValid) (hcol : ¬ rho.HashCollision)
@@ -65,22 +49,6 @@ theorem native_population_bounds_eta (hv : rho.ExecutionValid) (hcol : ¬ rho.Ha
     (fun _ _ hst _ hy hf => hy (rho.faultyAt_mono hst hf)) hσ hab
   exact fun _ ht hat htb =>
     native_fault_bound_at_eta S epochOf rho hn hv hcol hθ hθ1 hc hW hb hsl ht hat htb
-
-/-- The native population supplies the half, slot and late counts through the
-same finite horizon: `native_population_bounds_eta` at look-back zero. -/
-theorem native_population_bounds (hv : rho.ExecutionValid) (hcol : ¬ rho.HashCollision)
-    {a b : Time} (hb : b ≤ rho.horizon)
-    (hsl : rho.point.SleepyOn (1 / 2) (Regimes.catchUp (S.params (Model.pubOf E) hn))
-      (5 * (S.params (Model.pubOf E) hn).Δ) a b)
-    {σ₀ : Nat}
-    (hσ : a ≤ (S.params (Model.pubOf E) hn).ts σ₀ + (S.params (Model.pubOf E) hn).Δ)
-    (hab : a ≤ max b 0) :
-    Compose.Growing.SleepyBoundsFrom (projectedTrace S epochOf rho hn)
-      (fun d => {y | rho.key y ∉ rho.faultyAt d}) σ₀ b := by
-  have hΔ := (S.params (Model.pubOf E) hn).toParams.hΔ
-  exact native_population_bounds_eta S epochOf rho hn hv hcol (η := 0) le_rfl (by norm_num)
-    (by dsimp [Regimes.catchUp]; linarith) le_rfl hb
-    (fun u hau hub => EnvPoint.etaReadyAbove_zero_iff.2 (hsl u hau hub)) hσ hab
 
 end Consensus.Goldilocks.Dynasty
 end

@@ -16,10 +16,6 @@ Goldilocks has no such step: its acceptance has no payload dependency. -/
 
 namespace Consensus.EpbsGoldilocks
 
-/-- With `0 ≤ τ`, the availability point `max (max τ g) (max g 0)` is `max τ g`. -/
-theorem avail_point (τ g : Time) (hτ : 0 ≤ τ) : max (max τ g) (max g 0) = max τ g :=
-  max_eq_left (max_le (le_max_right _ _) (hτ.trans (le_max_left _ _)))
-
 end Consensus.EpbsGoldilocks
 
 end

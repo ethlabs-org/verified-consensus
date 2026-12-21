@@ -53,12 +53,6 @@ def KOccurrence (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n))
   ∀ B ∈ tr.HonestBlocksAt H ∪ KStore.HonestKept st (H t) n,
     ∀ C ∈ tr.HonestBlocksAt H ∪ KStore.HonestKept st (H t) n, B.root = C.root → B = C
 
-theorem kOccurrence_iff {st : Fin sp.n → Nat → KStore sp.toParams (goldilocksNode sp).Payload}
-    {t : Time} {n : Nat} : KOccurrence tr H st t n ↔
-      ∀ B ∈ tr.HonestBlocksAt H ∪ KStore.HonestKept st (H t) n,
-        ∀ C ∈ tr.HonestBlocksAt H ∪ KStore.HonestKept st (H t) n, B.root = C.root → B = C :=
-  Iff.rfl
-
 /-- **The universe bridge at a read time, for any witnessed stores of the run.** Stores `st x k`
 of the nodes honest at `t`, at cuts `≤ n` (every cut before `n` at a time `≤ t`), reachable under
 the witnessed rules, whose trees are the run's trees, with run-authenticated occurrence of their

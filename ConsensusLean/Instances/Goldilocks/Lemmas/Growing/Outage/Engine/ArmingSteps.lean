@@ -167,29 +167,6 @@ theorem update_result_extends_origin_with {ini}
   have h2 := Set.ncard_le_ncard hSpF (Set.toFinite _)
   omega
 
-/-- **Lemma P at an update cut** (`update_result_extends_origin_with` on a stock run): an update of
-slot `s > σ` by a node honest at its cut `c`, whose slot's votes are delivered by `t_s + 2Δ ≤ b`
-(the update itself may be after `b`), with the
-slot count charged at `t_c`, has a result `D` extending an origin `C` within `b` of label `σ`,
-held in its frame when `Σ.F ⪯ C`, and a supporter of `D` honest at its cast and at `t_c` in its
-pool. -/
-theorem update_result_extends_origin_at
-    {ini} (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
-    {ΔF b : Time} (hinv : SleepyInvariantUpTo tr H b) (hsync : SleepyServiceBefore tr H ΔF b)
-    {C : AC.Blk sp.n (List (FG.Att sp.n))} {σ : Nat} (hC : OriginWithin tr H C σ b)
-    {y : Fin sp.n} {c s : Nat} (hy : y ∈ H (tr.time c))
-    {ℓ : ACLabel (goldilocksNode sp)} (hσs : σ < s) (hu : AC.UpdateAt tr.projAC y c s ℓ)
-    (hsb : sp.ts s + 2 * sp.Δ ≤ b)
-    (hfb : AC.FaultBoundK K s tr.projAC (H (tr.time c)) (sp.ts s + sp.Δ))
-    (hFC : Anc (tr.HonestBlocksAt H) (tr.state y c).fg.F C) :
-    C ∈ ℓ.frame.tree ∧ ∃ D, AC.getConfirmation sp (tr.state y c).ac ℓ.frame s = some D ∧
-      ℓ.frame.Anc C D ∧ ∃ x j e, HVoteAt tr H x j e ∧ x ∈ H (tr.time c) ∧ e.msg.slot = s ∧
-        e.msg ∈ (tr.state y c).ac.pool s ∧
-        AC.VoteExtends (tr.HonestBlocksAt H) e.msg D :=
-  update_result_extends_origin_with hrun stock_tickCalendar (goldilocks_ac_projection_from hrun hnc)
-    (honestBlocksAt_coherent hrun hnc) hKB hinv hsync hC hy hσs hu hsb hfb hFC
-
 /-- An origin within `b` descends from genesis inside the blocks held while honest, from store
 geometry through `hor ≥ b`. -/
 private theorem origin_genesis_anc_with {ini}
@@ -250,25 +227,6 @@ theorem update_result_or_root_with {ini}
     hsync hC hy hσs hu (by linarith) hfb hFC
   exact Or.inr ⟨hFC, hCt, D, hD, hCD⟩
 
-/-- **P≤ at an update cut** (`update_result_or_root_with` on a stock run): an update within `b` of
-a node honest at it has root cover, or Lemma P's frame conclusion. -/
-theorem update_result_or_root_at
-    {ini} (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
-    {ΔF b : Time} (hinv : SleepyInvariantUpTo tr H b) (hsync : SleepyServiceBefore tr H ΔF b)
-    {C : AC.Blk sp.n (List (FG.Att sp.n))} {σ : Nat} (hC : OriginWithin tr H C σ b)
-    (hCU : C ∈ tr.HonestBlocksAt H) {y : Fin sp.n} {c s : Nat} (hy : y ∈ H (tr.time c))
-    {ℓ : ACLabel (goldilocksNode sp)} (hσs : σ < s) (hu : AC.UpdateAt tr.projAC y c s ℓ)
-    (hcb : tr.time c ≤ b)
-    (hfb : AC.FaultBoundK K s tr.projAC (H (tr.time c)) (sp.ts s + sp.Δ)) :
-    Anc (tr.HonestBlocksAt H) C (tr.state y c).fg.F ∨
-      (Anc (tr.HonestBlocksAt H) (tr.state y c).fg.F C ∧ C ∈ ℓ.frame.tree ∧
-        ∃ D, AC.getConfirmation sp (tr.state y c).ac ℓ.frame s = some D ∧ ℓ.frame.Anc C D) :=
-  update_result_or_root_with hrun stock_tickCalendar (goldilocks_ac_projection_from hrun hnc)
-    (honestBlocksAt_coherent hrun hnc) (SleepyKernel.stock_geometry hrun hnc b) hKB le_rfl hinv
-    hsync hC hCU hy
-    hσs hu hcb hfb
-
 /-- **The saved attestations** at an update of slot `s ≥ k` by a node honest at its cut `c`, on
 any execution law with store geometry through `t_c` (`saved_rows_above_of_acRun` on the AC run of
 the prefix through `t_c`, in the historical block universe). -/
@@ -306,26 +264,6 @@ theorem saved_rows_above_with {ini}
     exact ⟨k, hk, ℓ', (AC.upTo_updateAt hm).mpr ⟨hm hk.le, hu'⟩⟩
   · exact hrow q hq₁ hq₂ k hk ℓ' ((AC.upTo_updateAt hm).mp hu').2
 
-/-- **The saved attestations** at an update of slot `s ≥ k` by a node honest at its cut `c`
-(lifted to the prefix through `t_c`). -/
-theorem saved_rows_above_at
-    {ini} (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr)
-    {C : AC.Blk sp.n (List (FG.Att sp.n))} {y : Fin sp.n} {c s : Nat} (hy : y ∈ H (tr.time c))
-    {ℓ : ACLabel (goldilocksNode sp)} (hu : AC.UpdateAt tr.projAC y c s ℓ) (hks : sp.k ≤ s)
-    (hFC : Anc (tr.HonestBlocksAt H) (tr.state y c).fg.F C)
-    (hCt : C ∈ (tr.state y c).fg.tree)
-    (hnr : ∀ k ≤ c, tr.RestartAt y k → tr.time k ≤ sp.ts ((s : Int) - sp.k + 1))
-    (hex : ∀ q : Nat, (s : Int) - sp.k < q → q < s →
-      ∃ k < c, ∃ ℓ', AC.UpdateAt tr.projAC y k q ℓ')
-    (hrow : ∀ q : Nat, (s : Int) - sp.k < q → q < s → ∀ k < c, ∀ ℓ',
-      AC.UpdateAt tr.projAC y k q ℓ' → ∃ R, AC.getConfirmation sp (tr.state y k).ac
-        ℓ'.frame q = some R ∧ Anc (tr.HonestBlocksAt H) C R) :
-    ∀ j : Int, (s : Int) - sp.k < j → j < s → ∃ S ∈ ℓ.frame.tree,
-      (tr.state y c).ac.saved j = some S.root ∧ ℓ.frame.Anc C S :=
-  saved_rows_above_with hrun (goldilocks_ac_projection_from hrun hnc)
-    (SleepyKernel.stock_geometry hrun hnc (tr.time c)) hy hu le_rfl hks hFC hCt hnr hex hrow
-
 /-- **An own optimistic selection is compatible with a later result of the same label**, at
 cuts of a node honest at the result, on any execution law (the AC run of the prefix through the
 result's time, in the historical block universe). -/
@@ -345,19 +283,6 @@ theorem own_optimistic_compatible_result_with {ini}
     ((AC.upTo_optimisticLockAt hm).mpr ⟨hm hkc.le, hO⟩) ((AC.upTo_resultAt hm).mpr ⟨le_rfl, hR⟩)
     hkc (fun r h₁ h₂ hrr => hnr r h₁ h₂
       ((ACTrace.upTo_restartAt.mp hrr).2.elim fun ℓr ⟨hcr, hrr⟩ => ⟨ℓr, projAC_callAt.1 hcr, hrr⟩))
-
-/-- **An own optimistic selection is compatible with a later result of the same label**, at
-cuts of a node honest at the result (lifted to the prefix through the result's time). -/
-theorem own_optimistic_compatible_result_at
-    {ini} (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
-    {y : Fin sp.n} {k c s : Nat} (hy : y ∈ H (tr.time c))
-    {B' D : AC.Blk sp.n (List (FG.Att sp.n))} {CV CV' : Set (AC.Vote sp.n)}
-    (hO : AC.OptimisticLockAt tr.projAC y k s B' CV) (hR : AC.ResultAt tr.projAC y c s D CV')
-    (hkc : k < c) (hnr : ∀ r, k < r → r ≤ c → ¬ tr.RestartAt y r) :
-    Compatible (tr.HonestBlocksAt H) B' D :=
-  own_optimistic_compatible_result_with hrun (goldilocks_ac_projection_from hrun hnc) hKB hy hO hR
-    hkc hnr
 
 /-- **The veto analysis at the cover gate**, on any execution law, at the first update of slot `s`
 by a node honest at its cut `c`, with a result `D ⪰ C` supported by a pool vote of a node honest at
@@ -520,38 +445,6 @@ theorem cover_gate_veto_above_with {ini}
         ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hHB hCt hCV' hVt⟩
     · exact (hnoU (Or.inr (hVC.trans hCD'))).elim
 
-/-- **The veto analysis at the cover gate**, at the first update of slot `s` by a node honest at
-its cut `c`, with a result `D ⪰ C` supported by a pool vote of a node honest at its cast and at
-`t_c`: every live block that vetoes `D` is that of a stored lock of slot `s + 1` and extends `C`.
-The opponents `Opp` contain the validators compromised by `t_c`; the optimistic voters of a
-slot-`(s + 1)` selection are classified at `t_c` (a voter honest then has a genuine vote). -/
-theorem cover_gate_veto_above_at
-    {ini} (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
-    {b : Time} (hinv : SleepyInvariantUpTo tr H b)
-    {C D : AC.Blk sp.n (List (FG.Att sp.n))} {y : Fin sp.n} {c s : Nat} (hy : y ∈ H (tr.time c))
-    {ℓ : ACLabel (goldilocksNode sp)} (hu : AC.UpdateAt tr.projAC y c s ℓ)
-    (hfirst : ∀ k < c, ∀ ℓ', ¬ AC.UpdateAt tr.projAC y k s ℓ')
-    (hD : AC.getConfirmation sp (tr.state y c).ac ℓ.frame s = some D) (hCD : ℓ.frame.Anc C D)
-    (hsupp : ∃ x j e, HVoteAt tr H x j e ∧ x ∈ H (tr.time c) ∧ e.msg.slot = s ∧
-      e.msg ∈ (tr.state y c).ac.pool s ∧ AC.VoteExtends (tr.HonestBlocksAt H) e.msg D)
-    (hsb : sp.ts s + 2 * sp.Δ ≤ b)
-    (hnr : ∀ r ≤ c, tr.RestartAt y r → tr.time r < sp.ts s)
-    (Hold Opp : Set (Fin sp.n)) (hF : (H (tr.time c))ᶜ ⊆ Opp)
-    (hopp : 2 * (K.committee (s + 1) ∩ Opp).ncard < sp.committeeSize)
-    (hcast : ∀ x j e, HVoteAt tr H x j e → x ∈ H (tr.time c) → e.msg.slot = s + 1 → j < c →
-      x ∈ Hold ∨ x ∈ Opp)
-    (hN : ∀ x ∈ Hold, ∀ j e, HVoteAt tr H x j e → e.msg.slot = s + 1 → j < c →
-      AC.VoteExtends (tr.HonestBlocksAt H) e.msg C) :
-    ∀ V ∈ AC.liveLockBlocks sp (tr.state y c).ac.locks ℓ.frame (tr.time c),
-      ¬ Compatible ℓ.frame.tree D V →
-        (∃ l ∈ (tr.state y c).ac.locks, l.slot = s + 1 ∧
-          ∃ B₀ ∈ ℓ.frame.tree, B₀.root = l.block ∧ V = ℓ.frame.viableAncestor B₀) ∧
-        ℓ.frame.Anc C V :=
-  cover_gate_veto_above_with hrun (goldilocks_ac_projection_from hrun hnc)
-    (honestBlocksAt_coherent hrun hnc) hKB hinv hy hu hfirst hD hCD hsupp hsb hnr Hold Opp hF hopp
-    hcast hN
-
 /-! ### The armed updates of a holder -/
 
 /-- (R1) Awake on `[a, z]` and honest at `z`: every restart up to `z` is at or before every
@@ -645,16 +538,6 @@ theorem update_of_awakeOn_with {ini}
     linarith
   exact hupd w q (run.antitone hqz hw) (haw _ (by linarith) hqz) hj
 
-/-- A node awake on `[a, z]` and honest at `z`, with `a ≤ t_r`, runs the update of every slot
-`q ≥ r` whose update is by `z`. -/
-theorem update_of_awakeOn_at
-    {ini} (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini) {w : Fin sp.n}
-    {a z : Time} (hw : w ∈ H z) (haw : ∀ u, a ≤ u → u ≤ z → tr.awake w u) {r q : Nat}
-    (ha : a ≤ sp.ts r) (hrq : r ≤ q) (hqz : sp.ts q + 6 * sp.Δ ≤ z) :
-    ∃ k ℓ, AC.UpdateAt tr.projAC w k q ℓ :=
-  update_of_awakeOn_with hrun (fun _ _ hx hw hj => update_of_awake_joined_at hrun hx hw hj) hw haw
-    ha hrq hqz
-
 /-- **The first armed update** of slot `s` of a holder `w` (honest at `z`, awake on
 `[a, z]`): it exists, its restarts are at or before `t_{s−k+1}`, and when `Σ.F ⪯ C` the origin
 `C` (of a label `σ ≤ s − k`) is in its frame below its result, which a pool vote of a node honest
@@ -745,38 +628,6 @@ theorem armed_first_update_with {ini}
       hsync hC hwk (by omega) hu' (by linarith) (hfbu hu' (by linarith)) hFk
     exact ⟨R, hR, hCR.mono (SleepyKernel.frameIn_at run acRun hwk hu'.1).2⟩
 
-/-- **The first armed update** of slot `s` of a holder `w` (honest at `z`, awake on
-`[a, z]`): it exists, its restarts are at or before `t_{s−k+1}`, and when `Σ.F ⪯ C` the origin
-`C` (of a label `σ ≤ s − k`) is in its frame below its result, which a pool vote of a node honest
-at its cast and at the update supports, and every saved attestation of the slow test names a
-block of the frame above `C`. The slot counts are charged at the update times (`hBK` through
-`b' ≥ z`). -/
-theorem armed_first_update_at
-    {ini} (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
-    {ΔF b b' : Time} (hinv : SleepyInvariantUpTo tr H b) (hsync : SleepyServiceBefore tr H ΔF b)
-    (hBK : CommitteeBoundsFrom tr H K 0 b')
-    {C : AC.Blk sp.n (List (FG.Att sp.n))} {σ : Nat} (hC : OriginWithin tr H C σ b)
-    {w : Fin sp.n} {a z : Time} (hw : w ∈ H z) (hzb : z ≤ b')
-    (haw : ∀ u, a ≤ u → u ≤ z → tr.awake w u)
-    {s : Nat} (hks : sp.k ≤ s) (hσs : σ + sp.k ≤ s)
-    (ha : a ≤ sp.ts ((s : Int) - sp.k + 1)) (hsz : sp.ts s + 6 * sp.Δ ≤ z)
-    (hsb : sp.ts s + 2 * sp.Δ ≤ b) :
-    ∃ c ℓ, AC.UpdateAt tr.projAC w c s ℓ ∧ (∀ k < c, ∀ ℓ', ¬ AC.UpdateAt tr.projAC w k s ℓ') ∧
-      (∀ r ≤ c, tr.RestartAt w r → tr.time r ≤ sp.ts ((s : Int) - sp.k + 1)) ∧
-      (Anc (tr.HonestBlocksAt H) (tr.state w c).fg.F C →
-        C ∈ ℓ.frame.tree ∧ ∃ D, AC.getConfirmation sp (tr.state w c).ac ℓ.frame s = some D ∧
-          ℓ.frame.Anc C D ∧
-          (∃ x j e, HVoteAt tr H x j e ∧ x ∈ H (tr.time c) ∧ e.msg.slot = s ∧
-            e.msg ∈ (tr.state w c).ac.pool s ∧
-            AC.VoteExtends (tr.HonestBlocksAt H) e.msg D) ∧
-          ∀ j : Int, (s : Int) - sp.k < j → j < s → ∃ S ∈ ℓ.frame.tree,
-            (tr.state w c).ac.saved j = some S.root ∧ ℓ.frame.Anc C S) :=
-  armed_first_update_with hrun stock_tickCalendar (goldilocks_ac_projection_from hrun hnc)
-    (honestBlocksAt_coherent hrun hnc) (SleepyKernel.stock_geometry hrun hnc (sp.ts s + 6 * sp.Δ))
-    hKB hinv
-    hsync hBK hC hw hzb haw hks hσs ha hsz hsb le_rfl
-
 /-- The post-state locks of an update by a node honest at it are those of
 `update_confirmation`, on any execution law. -/
 private theorem locks_after_update_with {ini}
@@ -846,29 +697,6 @@ theorem armed_lock_formed_with {ini}
     hlive hcand
   exact Or.inr ⟨L, f, hL, hCL, (locks_after_update_with run acRun hwc hu).symm ▸ hl⟩
 
-/-- **O1 at an update within `b`**: the first update of slot `s` of a holder, at a time
-`≤ b`, has root cover, or stores a lock of slot `s` on a block of its frame above `C`. -/
-theorem armed_lock_formed_at
-    {ini} (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
-    {ΔF b b' : Time} (hinv : SleepyInvariantUpTo tr H b) (hsync : SleepyServiceBefore tr H ΔF b)
-    (hBK : CommitteeBoundsFrom tr H K 0 b')
-    {C : AC.Blk sp.n (List (FG.Att sp.n))} {σ : Nat} (hC : OriginWithin tr H C σ b)
-    (hCU : C ∈ tr.HonestBlocksAt H) (hCg : C.root ≠ sp.genesisRoot)
-    {w : Fin sp.n} {a z : Time} (hw : w ∈ H z) (hzb : z ≤ b')
-    (haw : ∀ u, a ≤ u → u ≤ z → tr.awake w u)
-    {s : Nat} (hks : sp.k ≤ s) (hσs : σ + sp.k ≤ s)
-    (ha : a ≤ sp.ts ((s : Int) - sp.k + 1)) (hsz : sp.ts s + 6 * sp.Δ ≤ z)
-    (hsb : sp.ts s + 6 * sp.Δ ≤ b) :
-    ∃ c ℓ, AC.UpdateAt tr.projAC w c s ℓ ∧
-      (Anc (tr.HonestBlocksAt H) C (tr.state w c).fg.F ∨
-        ∃ L f, L ∈ ℓ.frame.tree ∧ ℓ.frame.Anc C L ∧
-          (⟨L.root, s, f, s + sp.k⟩ : AC.Lock) ∈ (tr.state w (c + 1)).ac.locks) :=
-  armed_lock_formed_with hrun stock_tickCalendar (goldilocks_ac_projection_from hrun hnc)
-    (honestBlocksAt_coherent hrun hnc) hKB (SleepyKernel.stock_geometry hrun hnc b) hinv hsync hBK
-    hC
-    hCU hCg hw hzb haw hks hσs ha hsz hsb
-
 /-- **O1 at the cover gate**: the first update of slot `s` of a holder, whose slot's
 votes are delivered by `t_s + 2Δ ≤ b` but which may itself be after `b`. Given (F), (VA) when
 `Σ.F ⪯ C`, and (N) for the `Hold` votes of slot `s + 1` before it, it has root cover or stores a
@@ -931,40 +759,6 @@ theorem armed_lock_cover_with {ini}
   obtain ⟨L, -, hCL, hl⟩ := AC.updateConfirmation_slow_lock_effective_of hΦ hD hnvC hCt hCg
     hCD hrows hlive (hVA hFC)
   exact Or.inr ⟨L, false, hCL, (locks_after_update_with run acRun hwc hu).symm ▸ hl⟩
-
-/-- **O1 at the cover gate**: the first update of slot `s` of a holder, whose slot's
-votes are delivered by `t_s + 2Δ ≤ b` but which may itself be after `b`. Given (F), (VA) when
-`Σ.F ⪯ C`, and (N) for the `Hold` votes of slot `s + 1` before it, it has root cover or stores a
-lock of slot `s` and expiry `s + k` above `C`. The opponents `Opp` hold the validators
-compromised by the update's time `t_s + 6Δ`; a slot-`(s + 1)` caster honest then is in `Hold` or
-`Opp`. -/
-theorem armed_lock_cover_at
-    {ini} (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
-    {ΔF b b' : Time} (hinv : SleepyInvariantUpTo tr H b) (hsync : SleepyServiceBefore tr H ΔF b)
-    (hBK : CommitteeBoundsFrom tr H K 0 b')
-    {C : AC.Blk sp.n (List (FG.Att sp.n))} {σ : Nat} (hC : OriginWithin tr H C σ b)
-    (hCg : C.root ≠ sp.genesisRoot)
-    {w : Fin sp.n} {a z : Time} (hw : w ∈ H z) (hzb : z ≤ b')
-    (haw : ∀ u, a ≤ u → u ≤ z → tr.awake w u)
-    {s : Nat} (hks : sp.k ≤ s) (hσs : σ + sp.k ≤ s)
-    (ha : a ≤ sp.ts ((s : Int) - sp.k + 1)) (hsz : sp.ts s + 6 * sp.Δ ≤ z)
-    (hsb : sp.ts s + 2 * sp.Δ ≤ b)
-    (Hold Opp : Set (Fin sp.n)) (hF : (H (sp.ts s + 6 * sp.Δ))ᶜ ⊆ Opp)
-    (hopp : 2 * (K.committee (s + 1) ∩ Opp).ncard < sp.committeeSize)
-    (hcast : ∀ x j e, HVoteAt tr H x j e → x ∈ H (sp.ts s + 6 * sp.Δ) → e.msg.slot = s + 1 →
-      tr.time j ≤ sp.ts s + 6 * sp.Δ → x ∈ Hold ∨ x ∈ Opp) :
-    ∃ c ℓ, AC.UpdateAt tr.projAC w c s ℓ ∧ (∀ k < c, ∀ ℓ', ¬ AC.UpdateAt tr.projAC w k s ℓ') ∧
-      (Compatible (tr.HonestBlocksAt H) (tr.state w c).fg.F C →
-        (Anc (tr.HonestBlocksAt H) (tr.state w c).fg.F C → ℓ.frame.AncestorCandidate C) →
-        (∀ x ∈ Hold, ∀ j e, HVoteAt tr H x j e → e.msg.slot = s + 1 → j < c →
-          AC.VoteExtends (tr.HonestBlocksAt H) e.msg C) →
-        Anc (tr.HonestBlocksAt H) C (tr.state w c).fg.F ∨
-        ∃ L f, ℓ.frame.Anc C L ∧
-          (⟨L.root, s, f, s + sp.k⟩ : AC.Lock) ∈ (tr.state w (c + 1)).ac.locks) :=
-  armed_lock_cover_with hrun stock_tickCalendar (goldilocks_ac_projection_from hrun hnc)
-    (honestBlocksAt_coherent hrun hnc) (SleepyKernel.stock_geometry hrun hnc (sp.ts s + 6 * sp.Δ))
-    hKB hinv hsync hBK hC hCg hw hzb haw hks hσs ha hsz hsb le_rfl Hold Opp hF hopp hcast
 
 end Consensus.Goldilocks.Compose.Growing
 

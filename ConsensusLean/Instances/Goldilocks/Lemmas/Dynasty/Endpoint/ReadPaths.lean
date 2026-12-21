@@ -120,45 +120,6 @@ namespace Simulation
 open Shape Goldilocks.AsChainShape
 open Model (pubOf)
 
-/-- The opening test on a held read prefix was consumed at a real earlier
-reader event. Its exact candidate is the prefix through that opening block. -/
-theorem read_opening_receipt {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
-    (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (dynastyFamily S epochOf) E)
-    (hn : 1 ≤ Fintype.card V) (v : V) (i : Nat)
-    {c d read : List (FGBlock (Fintype.card V))}
-    {r : ChainState (Fintype.card V) (canonicalRegistry (Fintype.card V) epochOf).App}
-    {j root : Nat} {f : ChainState (Fintype.card V) (canonicalRegistry _ epochOf).App}
-    {p : Snapshot (Fin (Fintype.card V))}
-    (hr : replay { (S.params (pubOf E) hn).toParams.fg with
-      registry := canonicalRegistry _ epochOf } read = some r)
-    (hread : read.IsPrefix c) (hj : 2 ≤ j) (hh : j ≤ r.h)
-    (hf : entryState { (S.params (pubOf E) hn).toParams.fg with
-      registry := canonicalRegistry _ epochOf } c (j - 1) = some f) (hp : Uses f.cfg p)
-    (ho : Origin { (S.params (pubOf E) hn).toParams.fg with
-      registry := canonicalRegistry _ epochOf } c j root)
-    (hn' : ∀ B ∈ d, B.root ≠ root)
-    (hl : ParentLinked (S.params (pubOf E) hn).genesisRoot read)
-    (hm : ∀ b ∈ read, ∃ B ∈ (stateAt S epochOf rho hn v i).fg.toStore.tree,
-      Store.blockView AsChainShape.encodeAC B = b) :
-    ∃ pre B suf k receipt,
-      read = pre ++ B :: suf ∧ k < i ∧
-      receipt ∈ (stateAt S epochOf rho hn v (k + 1)).consumed.drop
-        (stateAt S epochOf rho hn v k).consumed.length ∧
-      receipt.candidate = pre ++ [B] ∧ receipt.test.passed = true ∧
-      (p = receipt.test.previous ∨ p = receipt.test.current) ∧
-      Captured { (S.params (pubOf E) hn).toParams.fg with
-        registry := canonicalRegistry _ epochOf } read p ∧
-      ¬ (pre ++ [B]).IsPrefix d := by
-  obtain ⟨pre, B, suf, s, votes, heq, _, hc, use, cap, missing⟩ :=
-    read_opening_counted _ hr hread hj hh hf hp ho hn'
-  obtain ⟨k, hk, receipt, hreceipt, hcan, _, hprev, hcur, _, hpass⟩ :=
-    countedAt_consumed S epochOf rho hn v i hc hl hm
-  refine ⟨pre, B, suf, k, receipt, heq, hk, hreceipt, hcan, hpass, ?_, cap, missing⟩
-  rcases use with use | use
-  · exact Or.inl (use.trans hprev.symm)
-  · exact Or.inr (use.trans hcur.symm)
-
 end Simulation
 end Consensus.Goldilocks.Dynasty
 end

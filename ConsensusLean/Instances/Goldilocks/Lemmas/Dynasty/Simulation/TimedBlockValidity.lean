@@ -83,21 +83,4 @@ theorem nativeACTrace_blocks (hv : rho.ExecutionValid)
       exact Or.inr ⟨b + 1, by omega, l',
         (nativeACTrace_callAt S epochOf rho hn y (b + 1) l').mpr hcall, hblock⟩
 
-/-- Dynamic honesty supplies precisely the block field consumed by driven
-prefixes. No additional universe, collision or ancestry premise is required. -/
-theorem projectedTrace_blocks (hv : rho.ExecutionValid)
-    {H : Time → Set (Fin (Fintype.card V))}
-    (hH : ∀ t y, y ∈ H t → rho.key y ∉ rho.faultyAt t)
-    (y : Fin (Fintype.card V)) (k : Nat) (B : Blk (S.params (pubOf E) hn))
-    (hh : y ∈ H ((projectedTrace S epochOf rho hn).projAC.time k))
-    (hc : (projectedTrace S epochOf rho hn).projAC.AcceptAt y k B)
-    (_hg : B.root ≠ (S.params (pubOf E) hn).genesisRoot) :
-    B.proposer = NodeAsChainShape.CanonicalTrace.runProposer rho hn B.slot ∧
-      B.slot ≤ (S.params (pubOf E) hn).slot ((projectedTrace S epochOf rho hn).projAC.time k) ∧
-      ∃ Pb, B.parent = some Pb.root ∧ Pb.slot < B.slot ∧
-        (Pb.root = (S.params (pubOf E) hn).genesisRoot ∨
-          ∃ j < k, (projectedTrace S epochOf rho hn).projAC.AcceptAt y j Pb) := by
-  rw [projectedTrace_projAC] at hh hc ⊢
-  exact nativeACTrace_blocks S epochOf rho hn hv (hH _ y hh) hc
-
 end Consensus.Goldilocks.Dynasty.Simulation

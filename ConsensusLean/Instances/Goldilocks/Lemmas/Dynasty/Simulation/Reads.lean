@@ -29,12 +29,6 @@ theorem read_eq_out (hn : 1 ≤ Fintype.card V) (g : Out) (v : V) (i : Nat) :
   rw [dite_eq_left hn]
   rfl
 
-/-- Empty populations have no chain read, including at the terminal engine cut. -/
-theorem read_eq_nil (hn : ¬ 1 ≤ Fintype.card V) (g : Out) (v : V) (i : Nat) :
-    (chainTrace rho).read g v i = [] := by
-  change (if h : 1 ≤ Fintype.card V then _ else _) = _
-  rw [dite_eq_right hn]
-
 end Consensus.Goldilocks.Dynasty.Simulation
 
 end

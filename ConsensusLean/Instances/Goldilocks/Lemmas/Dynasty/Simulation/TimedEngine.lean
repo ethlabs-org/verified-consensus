@@ -560,46 +560,6 @@ theorem timedCutsAt_clock (hv : rho.ExecutionValid) {v : V} {i : Nat}
   obtain ⟨c, _, rfl⟩ := List.mem_map.mp htc
   exact engineEventClock_eq S epochOf rho hn hv he hev
 
-/-- AC-only replay retains actual frames and skips registry-sensitive FG writes. -/
-noncomputable def timedACPost (self : Fin (S.params (pubOf E) hn).n)
-    (ac : AC.ACState (S.params (pubOf E) hn).n)
-    (tc : Time × Cut (goldilocksNode (S.params (pubOf E) hn))) :
-    AC.ACState (S.params (pubOf E) hn).n :=
-  match tc.2 with
-  | .ac l => ((goldilocksNode (S.params (pubOf E) hn)).step self ac l.frame tc.1 l.call).1
-  | .fg _ => ac
-
-omit [DecidableEq V] in
-theorem foldl_timedACPost
-    (self : Fin (S.params (pubOf E) hn).n)
-    (st : NodeState (goldilocksNode (S.params (pubOf E) hn))
-      (canonicalRegistry (Fintype.card V) epochOf))
-    (cs : List (Time × Cut (goldilocksNode (S.params (pubOf E) hn)))) :
-    (cs.foldl (fun st tc => Node.cutPost AsChainShape.encodeAC self tc.1 st tc.2) st).ac =
-      cs.foldl (timedACPost S hn self) st.ac := by
-  induction cs generalizing st with
-  | nil => rfl
-  | cons tc cs ih =>
-    rw [List.foldl_cons, List.foldl_cons, ih]
-    congr 1
-    rcases tc with ⟨t, c⟩
-    cases c with
-    | ac l => rw [Node.cutPost_ac]; rfl
-    | fg l => exact Node.cutPost_fg_ac _ _ _ _ _
-
-noncomputable def timedACState (v : V) : Nat → AC.ACState (S.params (pubOf E) hn).n
-  | 0 => (stateAt S epochOf rho hn v 0).node.ac
-  | i + 1 => (timedCutsAt S epochOf rho hn v i).foldl (timedACPost S hn (rho.ownKey v))
-      (timedACState v i)
-
-theorem timedACState_eq (v : V) (i : Nat) :
-    timedACState S epochOf rho hn v i = (stateAt S epochOf rho hn v i).node.ac := by
-  have h : timedACState S epochOf rho hn v i = (timedNativeState S epochOf rho hn v i).ac := by
-    induction i with
-    | zero => rfl
-    | succ i ih => rw [timedACState, timedNativeState, foldl_timedACPost, ih]
-  rw [h, timedNativeState_eq]
-
 /-- Full native state before micro-cut `k` of engine event `i`. -/
 noncomputable def timedMicroState (v : V) (i k : Nat) :=
   ((timedCutsAt S epochOf rho hn v i).take k).foldl
@@ -650,63 +610,6 @@ theorem timedMicroState_fg_ac (v : V) (i k : Nat) (t : Time)
       (timedMicroState S epochOf rho hn v i k).ac := by
   rw [timedMicroState_succ S epochOf rho hn v i k hc, Node.cutPost_fg_ac]
 
-/-- Timed native cuts of a finite engine prefix, in execution order. -/
-noncomputable def timedNativePrefix (v : V) : Nat →
-    List (Time × Cut (goldilocksNode (S.params (pubOf E) hn)))
-  | 0 => []
-  | i + 1 => timedNativePrefix v i ++ timedCutsAt S epochOf rho hn v i
-
-theorem foldl_timedNativePrefix (v : V) (i : Nat) :
-    (timedNativePrefix S epochOf rho hn v i).foldl
-      (fun st tc => Node.cutPost AsChainShape.encodeAC (rho.ownKey v) tc.1 st tc.2)
-      (stateAt S epochOf rho hn v 0).node = (stateAt S epochOf rho hn v i).node := by
-  have h : (timedNativePrefix S epochOf rho hn v i).foldl
-      (fun st tc => Node.cutPost AsChainShape.encodeAC (rho.ownKey v) tc.1 st tc.2)
-      (stateAt S epochOf rho hn v 0).node = timedNativeState S epochOf rho hn v i := by
-    induction i with
-    | zero => rfl
-    | succ i ih => rw [timedNativePrefix, List.foldl_append, ih, timedNativeState]
-  rw [h, timedNativeState_eq]
-
-/-- The native prefix's AC-only replay is the actual AC, including its vote pool
-and locks. This conclusion needs no stock FG execution law. -/
-theorem foldl_timedNativePrefix_ac (v : V) (i : Nat) :
-    (timedNativePrefix S epochOf rho hn v i).foldl (timedACPost S hn (rho.ownKey v))
-      (stateAt S epochOf rho hn v 0).node.ac = (stateAt S epochOf rho hn v i).node.ac := by
-  rw [← foldl_timedACPost S epochOf hn, foldl_timedNativePrefix]
-
-theorem timedNativePrefix_prefix (v : V) {i j : Nat} (hij : i ≤ j) :
-    (timedNativePrefix S epochOf rho hn v i).IsPrefix (timedNativePrefix S epochOf rho hn v j) := by
-  induction j with
-  | zero =>
-    have : i = 0 := by omega
-    subst i
-    exact ⟨[], by simp⟩
-  | succ j ih =>
-    by_cases h : i ≤ j
-    · exact (ih h).trans (List.prefix_append _ _)
-    · have : i = j + 1 := by omega
-      subst i
-      exact ⟨[], by simp⟩
-
-/-- Ready readers see the same full dynasty state in the native micro-history;
-the one-unit engine-to-stored-clock slack is kept explicit. -/
-theorem timed_native_reader_at (hv : rho.ExecutionValid) {v : V} {i : Nat}
-    (hi : i ≤ rho.events.length) {c : Time} (hc : 0 ≤ c)
-    (hr : rho.point.Ready (c + 1) v (rho.cutTime i)) :
-    timedNativeState S epochOf rho hn v i = (stateAt S epochOf rho hn v i).node ∧
-      rho.point.Ready c v (lastClock S epochOf rho v i) := by
-  refine ⟨timedNativeState_eq S epochOf rho hn v i, ?_⟩
-  rw [← now_eq_lastClock S epochOf rho hn v i]
-  exact ready_at_stored_now S epochOf rho hn hv hi hc hr
-
-theorem timed_native_read_at (v : V) (i : Nat) (g : Out) :
-    (chainTrace rho).read g v i = outOf (project (timedNativeState S epochOf rho hn v i))
-      (lastClock S epochOf rho v i) g := by
-  rw [timedNativeState_eq, project_eq, read_eq_out S epochOf rho hn,
-    ← now_eq_lastClock S epochOf rho hn v i]
-  rfl
-
 theorem timedCutsAt_node {v : V} {i : Nat}
     {e : Model.Event V
         (dynastyProto S epochOf E).Object}
@@ -727,22 +630,6 @@ theorem timedCutsAt_time_bounds (hv : rho.ExecutionValid) {v : V} {i : Nat}
   | some e =>
     rw [timedCutsAt_clock S epochOf rho hn hv he (timedCutsAt_node S epochOf rho hn he htc) htc]
     exact hv.in_horizon e (List.mem_of_getElem? he)
-
-theorem timedCutsAt_time_mono (hv : rho.ExecutionValid) {v : V} {i j : Nat}
-    (hij : i < j)
-    {a b : Time × Cut (goldilocksNode (S.params (pubOf E) hn))}
-    (ha : a ∈ timedCutsAt S epochOf rho hn v i) (hb : b ∈ timedCutsAt S epochOf rho hn v j) :
-    a.1 ≤ b.1 := by
-  cases hi : rho.events[i]? with
-  | none => simp only [timedCutsAt, hi, List.not_mem_nil] at ha
-  | some e =>
-    cases hj : rho.events[j]? with
-    | none => simp only [timedCutsAt, hj, List.not_mem_nil] at hb
-    | some f =>
-      rw [timedCutsAt_clock S epochOf rho hn hv hi (timedCutsAt_node S epochOf rho hn hi ha) ha,
-        timedCutsAt_clock S epochOf rho hn hv hj (timedCutsAt_node S epochOf rho hn hj hb) hb]
-      have h := Goldilocks.NodeAsChainShape.CanonicalTrace.keyLe_of_lt rho hv hi hj hij
-      exact h.elim le_of_lt (fun h => h.1.le)
 
 theorem timedCutsAt_awake (hv : rho.ExecutionValid) {v : V} {i : Nat}
     {tc : Time × Cut (goldilocksNode (S.params (pubOf E) hn))}

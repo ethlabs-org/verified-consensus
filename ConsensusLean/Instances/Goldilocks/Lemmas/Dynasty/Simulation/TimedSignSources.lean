@@ -216,21 +216,6 @@ theorem signLaws_updateCuts (st : AsChainShape.State sp R binding) :
       · refine .source st.node ⟨.toFG, st.node.fg.toStore.toFrame, []⟩ C _ [] rfl ?_ (.nil _)
         exact congrArg Prod.snd he
 
-theorem signLaws_updateAdmissions (release : Fin sp.n → Time → Bool)
-    (st : AsChainShape.State sp R binding) :
-    Node.SignLaws AsChainShape.encodeAC st.envelope.self st.envelope.now st.node
-      (updateAdmissions release st) := by
-  classical
-  rw [updateAdmissions_eq]
-  dsimp only
-  split
-  · exact .nil _
-  · split
-    · exact .nil _
-    · split
-      · exact .other _ _ _ (by intros; simp) (.nil _)
-      · exact .nil _
-
 theorem signLaws_pollCuts (release : Fin sp.n → Time → Bool)
     (st : AsChainShape.State sp R binding) :
     Node.SignLaws AsChainShape.encodeAC st.envelope.self st.envelope.now st.node

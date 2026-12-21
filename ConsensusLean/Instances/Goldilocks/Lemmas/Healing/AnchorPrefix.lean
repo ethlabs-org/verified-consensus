@@ -101,23 +101,6 @@ theorem toFG_candidates_compatible_at_call (hrun : GoldilocksRun proposer dg H t
   exact (hinv'.liveBlocks_chain hr.coherent hPhi.1 hPhi.2 C (hlock hC) P (hlock hP)).elim
     (fun h => Or.inl (Anc.mono hPhi.2 h)) (fun h => Or.inr (Anc.mono hPhi.2 h))
 
-/-- The raw fast selection's block is no newer than its lock label. An
-honest counted head supplies the bound even when the selection is optimistic. The counted voters
-are members of the slot-`j` committee (P), fewer than half of whose members are faulty. -/
-theorem fast_selection_slot_le (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) {K : AC.CommitteeDict sp.n}
-    (hPK : AC.CommitteeP K tr.projAC H)
-    {x : Fin sp.n} (hx : x ∈ H) {a j : Nat}
-    {D : AC.Blk sp.n (List (FG.Att sp.n))} {CV : Set (AC.Vote sp.n)}
-    (ho : AC.FastLockAt tr.projAC x a j D CV)
-    (hcs2 : 2 * (K.committee j ∩ Hᶜ).ncard < sp.committeeSize) : D.slot ≤ j := by
-  have hac := Compose.goldilocks_ac_projection_from hrun hnc
-  obtain ⟨y, hy, i, e, hv, hs, W, hW, hWr, hDW⟩ :=
-    AC.fastLock_honest_vote hac K hPK hx ho hcs2
-  obtain ⟨W', hW', hW'r, hWs⟩ := AC.honest_headU hac.toU hy hv
-  obtain rfl : W' = W := hac.localRun.coherent.1 hW' hW (hW'r.trans hWr.symm)
-  exact (Anc.slot_le hac.localRun.coherent hDW).1.trans (hWs.trans_eq hs)
-
 /-- The fresh lock remains a ToFG candidate at the adjacent read once its
 full-frame viability and unchanged viable ancestor have been transported. -/
 theorem fresh_lock_toFG_candidate {A : AC.ACState sp.n}

@@ -91,28 +91,6 @@ theorem held_viable_of_left_entries
   exact Or.inr ⟨hBt, hΦfB, W, hWΦ, ⟨hWs, hWΦ.2, hWv⟩,
     ProtocolBlocks.Frame.anc_tree_of_anc_U coherent hΦ hΦU hBt (hBW.mono sub) hWΦ⟩
 
-/-- Entry provenance reduces full-read viability to compatibility with actual
-origins before the read. The provenance input is supplied by signed rows. -/
-theorem held_viable_of_entry_origins
-    (coherent : Coherent (tr.HonestBlocksAt H)) (store : Generic.HeldStoreGeometry b tr H)
-    {y : Fin sp.n} {i : Nat} {t : Time} (ht : 0 ≤ t) (htb : t ≤ b)
-    (hi : ∀ k < i, tr.time k ≤ t) (hy : y ∈ H t)
-    (hentry : ∀ E ∈ (tr.state y i).fg.tree, ∀ W ∈ (tr.state y i).fg.tree,
-      (tr.state y i).fg.Anc E W → ((tr.state y i).fg.σ E.root).Th = E.root →
-      ((tr.state y i).fg.σ E.root).h < ((tr.state y i).fg.σ W.root).h →
-      ∃ C s, OriginBefore tr H C s i ∧ Anc (tr.HonestBlocksAt H) E C)
-    {B : (goldilocksNode sp).Blk}
-    (hBc : ∀ C s, OriginBefore tr H C s i → Compatible (tr.HonestBlocksAt H) B C)
-    (hBt : B ∈ (Node.frame (tr.state y i)).tree) :
-    (Node.frame (tr.state y i)).Anc B (Node.frame (tr.state y i)).F ∨
-      B ∈ (Node.frame (tr.state y i)).viableTree (Node.frame (tr.state y i)).tree := by
-  apply held_viable_of_left_entries coherent store ht htb hi hy ?_ hBt
-  intro E hE W hW hEW hET hlt
-  obtain ⟨C, s, hC, hEC⟩ := hentry E hE W hW hEW hET hlt
-  rcases hBc C s hC with hBC | hCB
-  · exact Anc.total coherent hEC hBC
-  · exact Or.inl (hEC.trans hCB)
-
 /-- Full-read viability from the selected execution's actual crossing rows.
 The row supplier records only held payload membership, signer honesty at the
 held observation and the entry target; provenance comes from the shared cut

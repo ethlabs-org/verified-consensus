@@ -98,32 +98,6 @@ private theorem recordOwnCuts_fg_origin (st : AsChainShape.State sp R binding) o
     · simp at hc
   · simp at hc
 
-private theorem onBlock_ac_eq (st : NodeState (goldilocksNode sp) R) self t b l
-    (hc : .ac l ∈ (Node.onBlock AsChainShape.encodeAC self st t b).2)
-    (B : (goldilocksNode sp).Blk) (hb : l.call = .block B) : B = b := by
-  rcases Node.onBlock_cuts_cases AsChainShape.encodeAC self t st b with h | h | ⟨fg, _, _, h⟩
-  · rw [h] at hc; cases hc
-  · rw [h] at hc; simp at hc
-  · rw [h] at hc
-    have hl := List.mem_cons.mp hc
-    rcases hl with hl | hl
-    · cases hl
-    · have he := Cut.ac.inj (List.mem_singleton.mp hl)
-      rw [he] at hb
-      cases hb
-      rfl
-
-private theorem recordBlockCuts_input (st : AsChainShape.State sp R binding)
-    (key : Fin sp.n) (h : Blocks.Header Info) hs l
-    (hc : .ac l ∈ recordBlockCuts st key h hs)
-    (B : (goldilocksNode sp).Blk) (hb : l.call = .block B) : B.input = h.input := by
-  rw [recordBlockCuts_eq] at hc
-  split at hc
-  · have he := onBlock_ac_eq st.node _ _ _ l hc B hb
-    rw [he]
-    rfl
-  · simp at hc
-
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (epochOf : Nat → Nat)
   (rho : Model.Run (dynastyFamily S epochOf) E)
@@ -210,35 +184,6 @@ private theorem dutyCuts_fg_input v nd d B acc
         cases heq
         exact hi
   · simp at hc
-
-omit [DecidableEq V] in
-theorem native_proposal_release_input (v : V)
-    (nd : Model.Node (dynastyProto S epochOf E))
-    (s : Nat) (hs : 0 < s) (hsel : rho.ownKey v ∈ rho.sel (.proposer s)) l
-    (hc : .ac l ∈ releaseCuts S epochOf rho hn (rho.ownKey v)
-      ⟨((dynastyProto S epochOf E).act nd.st
-          (.propose s hs)).1,
-        nd.seen⟩
-      (rho.signedCandidate v (.propose s hs)
-        ((dynastyProto S epochOf E).act nd.st
-            (.propose s hs)).2))
-    (B : (goldilocksNode (S.params (pubOf E) hn)).Blk) (hb : l.call = .block B) :
-    B.input = encodeTxs nd.st.2 := by
-  obtain ⟨o, ho, post, hp⟩ := releaseCuts_block_origin S epochOf rho hn _ _ _ l hc
-  rw [proposal_candidates S epochOf rho hn v nd s hs hsel] at ho
-  cases he : (NodeAsChainShape.propose
-      (wireCodec (S.params (pubOf E) hn) S.vote (nd.st.1 hn).envelope.voteIO)
-      (AsChainShape.adapter (S.sign (pubOf E)) (S.release (pubOf E))) (nd.st.1 hn) s).2 with
-  | none => rw [he] at ho; exact (List.not_mem_nil ho).elim
-  | some q =>
-    rcases q with ⟨par, info, cs⟩
-    rw [he] at ho
-    simp only [Option.map_some, Option.toList_some] at ho
-    have ho' := List.mem_singleton.mp ho
-    change o = _ at ho'
-    cases ho'
-    rw (config := { transparency := .default }) [recordOwnCuts_eq] at hp
-    exact recordBlockCuts_input post _ _ _ l hp B hb
 
 omit [DecidableEq V] in
 private theorem releaseAll_mempool (k : Fin (Fintype.card V))
@@ -339,22 +284,6 @@ theorem nativeTrace_actual_tick_groupAt (hv : rho.ExecutionValid)
   · intro B acc hc
     simp only [Model.Run.ownKey, rho.key.apply_symm_apply] at hc
     exact timedTick_input S epochOf rho hn he B acc hc
-
-theorem engineTickCuts_block_input (v : V) (i : Nat) (t : Time) l
-    (hc : .ac l ∈ engineTickCuts S epochOf rho hn v t (rho.stateBefore i v))
-    (B : (goldilocksNode (S.params (pubOf E) hn)).Blk) (hb : l.call = .block B) :
-    B.input = encodeTxs (Model.mempool rho.inbox v t) := by
-  rw [engineTickCuts_eq] at hc
-  split at hc
-  · rw [dutiesGossipCuts_eq] at hc
-    rcases List.mem_append.mp hc with hc | hc
-    · obtain ⟨pre, post, s, hs, hd, hsel, hr⟩ :=
-        dutiesCuts_block_proposal_origin S epochOf rho hn v _ _ l hc B hb
-      have hi := native_proposal_release_input S epochOf rho hn v _ s hs hsel l hr B hb
-      rw [runDuties_mempool] at hi
-      exact hi
-    · exact (releaseCuts_gossip_no_ac S epochOf rho hn _ _ _ _ l hc).elim
-  · simp at hc
 
 end Consensus.Goldilocks.Dynasty.Simulation
 end

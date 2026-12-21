@@ -36,25 +36,6 @@ theorem wrappersDecoded_recordOwn (hash : Blocks.Header Info → Nat)
     · exact h
   · exact h
 
-theorem wrappersDecoded_propose (hash : Blocks.Header Info → Nat)
-    (sign release : Fin sp.n → Time → Bool) (st : AsChainShape.State sp R binding) s
-    (h : WrappersDecoded (digestsOf hash) st.envelope) :
-    WrappersDecoded (digestsOf hash)
-      (NodeAsChainShape.propose (wireCodec sp binding st.envelope.voteIO)
-        (AsChainShape.adapter sign release) st s).1.envelope := by
-  unfold NodeAsChainShape.propose
-  dsimp only
-  split <;> exact h.mono rfl rfl rfl le_rfl
-
-theorem wrappersDecoded_nodeTick (hash : Blocks.Header Info → Nat)
-    (sign release : Fin sp.n → Time → Bool) (st : AsChainShape.State sp R binding)
-    (h : WrappersDecoded (digestsOf hash) st.envelope) :
-    WrappersDecoded (digestsOf hash)
-      (NodeAsChainShape.nodeTick (AsChainShape.adapter sign release) st).envelope := by
-  classical
-  unfold NodeAsChainShape.nodeTick
-  split <;> exact h.mono rfl rfl rfl le_rfl
-
 /-- Polling drains only pending traffic; the durable recursive witnesses and
 their timestamp bounds survive unchanged. -/
 theorem wrappersDecoded_pollBatch (hash : Blocks.Header Info → Nat)

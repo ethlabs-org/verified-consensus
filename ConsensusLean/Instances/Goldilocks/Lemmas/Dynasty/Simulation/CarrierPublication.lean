@@ -187,10 +187,6 @@ theorem wrappersCover_propose (sign release : Fin sp.n → Time → Bool)
   dsimp only
   split <;> exact h
 
-theorem wrappersCover_restore (sign release : Fin sp.n → Time → Bool)
-    (st : AsChainShape.State sp R binding) k t (h : WrappersCover st) :
-    WrappersCover (NodeAsChainShape.restore (AsChainShape.adapter sign release) k st t) := h
-
 theorem wrappersCover_fgUpdate (sign release : Fin sp.n → Time → Bool)
     (st : AsChainShape.State sp R binding) (h : WrappersCover st) :
     WrappersCover (NodeAsChainShape.fgUpdate (AsChainShape.adapter sign release) st) := by

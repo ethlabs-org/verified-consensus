@@ -13,33 +13,6 @@ namespace Consensus.Goldilocks.Dynasty
 open Shape Goldilocks.AsChainShape
 open Consensus.Goldilocks.Dynasty.Simulation (stateAt)
 
-/-- Every reader's held micro-state is contained in the actual event-end
-engine tree. The projection forgets bookkeeping; it does not identify the
-intermediate state with the event boundary. -/
-theorem projectedTrace_tree_subset_engine_end {V : Type} [Fintype V] [DecidableEq V]
-    {E : Env V} (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (dynastyFamily S epochOf) E)
-    (hn : 1 ≤ Fintype.card V) (y : Fin (Fintype.card V)) {i j : Nat}
-    {e : Model.Event V
-        (dynastyProto S epochOf E).Object}
-    (he : rho.events[i]? = some e)
-    (hj : j ≤ (Simulation.timedCutsAt S epochOf rho hn e.node i).length) :
-    ((projectedTrace S epochOf rho hn).state y
-        (Simulation.nativeCutMap S epochOf rho hn i + j)).fg.tree ⊆
-      (stateAt S epochOf rho hn (rho.key y) (i + 1)).fg.tree := by
-  classical
-  rw [projectedTrace_state, Simulation.project_eq,
-    Simulation.nativeTrace_micro S epochOf rho hn he j hj
-      (Simulation.nativeTrace_state_boundary S epochOf rho hn i)]
-  split
-  · rename_i h
-    have hm := Simulation.timedMicroState_tree_mono S epochOf rho hn (rho.key y) i
-      (show j ≤ (Simulation.timedCutsAt S epochOf rho hn (rho.key y) i).length by
-        simpa only [← h] using hj)
-    rw [Simulation.timedMicroState_end] at hm
-    exact hm
-  · exact Simulation.stateAt_tree_mono S epochOf rho hn (rho.key y) (Nat.le_succ i)
-
 /-- Flattened indices beyond the last event are covered as well: absent
 labels retain the preceding tree, and every real post-state is bounded. -/
 theorem projectedTrace_tree_subset_engine_horizon {V : Type} [Fintype V] [DecidableEq V]
@@ -171,36 +144,6 @@ theorem held_badAt_excluded {V : Type} [Fintype V] [DecidableEq V]
   have arithmetic : ∀ n m : Nat, 3 * m < n → 2 * ((2 * n + 2) / 3) - n ≤ m → False := by
     omega
   exact arithmetic (total pa.weights) (mass pa.weights E) budget margin
-
-/-- Payload evidence in either held tree convicts the actual validator key.
-Restricting those trees to `ChainAtts` only strengthens this hypothesis. -/
-theorem held_payload_evidence_convicts {V : Type} [Fintype V] [DecidableEq V]
-    (S : Setup) (epochOf : Nat → Nat)
-    (run : (dynastySys S epochOf V).Run)
-    (hn : 1 ≤ Fintype.card V) (u v : V) (i k : Nat)
-    {x : Fin (Fintype.card V)} {a b : FG.Att (Fintype.card V)}
-    (ha : (∃ B ∈ (stateAt S epochOf run.2 hn u i).fg.tree, a ∈ B.fgPayload) ∨
-      (∃ B ∈ (stateAt S epochOf run.2 hn v k).fg.tree, a ∈ B.fgPayload))
-    (hb : (∃ B ∈ (stateAt S epochOf run.2 hn u i).fg.tree, b ∈ B.fgPayload) ∨
-      (∃ B ∈ (stateAt S epochOf run.2 hn v k).fg.tree, b ∈ B.fgPayload))
-    (hx : a.val = x) (slash : FG.slashable a b) :
-    run.2.key x ∈ convicted run.2.Slashable (run.2.ViewIdx u i ∪ run.2.ViewIdx v k) := by
-  classical
-  have observed : ∀ att : FG.Att (Fintype.card V),
-      ((∃ B ∈ (stateAt S epochOf run.2 hn u i).fg.tree, att ∈ B.fgPayload) ∨
-        (∃ B ∈ (stateAt S epochOf run.2 hn v k).fg.tree, att ∈ B.fgPayload)) →
-      AsChainShape.attObj att ∈ run.2.ViewIdx u i ∪ run.2.ViewIdx v k := by
-    intro att h
-    rcases h with ⟨B, hB, hatt⟩ | ⟨B, hB, hatt⟩
-    · exact Or.inl (Simulation.held_att_in_view_at S epochOf run.2 hn u i hB hatt)
-    · exact Or.inr (Simulation.held_att_in_view_at S epochOf run.2 hn v k hB hatt)
-  have hbx : b.val = x := slash.1.symm.trans hx
-  simp only [convicted, Finset.mem_filter, Finset.mem_univ, true_and]
-  refine ⟨AsChainShape.attObj a, observed a ha, AsChainShape.attObj b, observed b hb, ?_, ?_, ?_⟩
-  · simp [Model.Run.signerOf, AsChainShape.attObj, Model.Obj.signer?, Model.Obj.auth, hx]
-  · simp [Model.Run.signerOf, AsChainShape.attObj, Model.Obj.signer?, Model.Obj.auth, hbx]
-  · exact (Goldilocks.Simulation.conflictsIff_iff.mp
-      Goldilocks.Simulation.conflicts_iff S.vote _ _ _).mpr ⟨a, b, rfl, rfl, slash⟩
 
 end Consensus.Goldilocks.Dynasty
 end

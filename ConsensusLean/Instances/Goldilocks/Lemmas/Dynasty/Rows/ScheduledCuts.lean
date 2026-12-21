@@ -256,32 +256,6 @@ private theorem scheduled_proposal_accept_index_source (hv : rho.ExecutionValid)
           exact ⟨4 * (s : Int), by simp only [AC.ACParams.ts]; ring⟩
         simpa only [Nat.add_assoc, nativeSegmentStart_eq, he, hpublic, ite_true] using ak.2.2.1
 
-/-- Consecutive duty cuts give consecutive native indices, with the exact proposal prestate. -/
-theorem scheduled_proposal_accept_index (hv : rho.ExecutionValid) {v : V} {i s : Nat}
-    (hs : 0 < s)
-    (he : rho.events[i]? = some (.tick v ((S.params (pubOf E) hn).ts s)))
-    (B : Blk (S.params (pubOf E) hn))
-    (hc0 : (dutyCuts S epochOf rho hn v
-      (proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)) (.propose s hs))[0]? =
-      some (.ac ⟨.proposal, ((proposalPrefix S epochOf rho v i
-        ((S.params (pubOf E) hn).ts s)).st.1 hn).fg.toStore.toFrame, []⟩))
-    (hc1 : (dutyCuts S epochOf rho hn v
-      (proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)) (.propose s hs))[1]? =
-      some (.fg (.block B true))) :
-    ∃ q l, (nativeTrace S epochOf rho hn).CallAt (rho.ownKey v) q (.ac l) ∧
-      l.call = .proposal ∧
-      (nativeTrace S epochOf rho hn).time q = (S.params (pubOf E) hn).ts s ∧
-      (nativeTrace S epochOf rho hn).state (rho.ownKey v) q =
-        ((proposalPrefix S epochOf rho v i ((S.params (pubOf E) hn).ts s)).st.1 hn).node ∧
-      l.frame = ((proposalPrefix S epochOf rho v i
-        ((S.params (pubOf E) hn).ts s)).st.1 hn).fg.toStore.toFrame ∧
-      (nativeTrace S epochOf rho hn).CallAt (rho.ownKey v) (q + 1) (.fg (.block B true)) ∧
-      (nativeTrace S epochOf rho hn).time (q + 1) = (S.params (pubOf E) hn).ts s ∧
-      (nativeTrace S epochOf rho hn).pos (q + 1) ≠ 0 := by
-  obtain ⟨q, l, hq, hl, ht, hst, hf, hb, hbt, hp, _⟩ :=
-    scheduled_proposal_accept_index_source S epochOf rho hn hv hs he B hc0 hc1
-  exact ⟨q, l, hq, hl, ht, hst, hf, hb, hbt, hp⟩
-
 /-- A release at this scheduled duty is observed at the next event boundary. -/
 theorem scheduled_candidate_observed (hv : rho.ExecutionValid) {v : V} {i s : Nat}
     (hs : 0 < s)

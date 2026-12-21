@@ -265,29 +265,6 @@ theorem record_sources_at_with
   rw [hes]
   omega
 
-/-- A record above the finalized floor is covered by a live lock or is an
-origin older than the latest view. Only actual AC calls and bounded held-store
-geometry are used, so the classification also applies to selected execution. -/
-theorem record_label_or_lock_at
-    (run : Goldilocks.Growing.GoldilocksRunWith law labels proposer dg H tr ini)
-    (acRun : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) ini)
-    (hU : Coherent (tr.HonestBlocksAt H)) (store : Generic.HeldStoreGeometry b tr H)
-    (hinv : SleepyInvariantUpTo tr H b)
-    {y : Fin sp.n} {i : Nat} {t : Time} (ht : 0 ≤ t) (htb : t ≤ b)
-    (hi : ∀ k < i, tr.time k ≤ t) (hy : y ∈ H t)
-    {R : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hR : RecordAt tr y i R)
-    (hRf : ¬ (Node.frame (tr.state y i)).Anc R (Node.frame (tr.state y i)).F) :
-    R ∈ AC.liveLockBlocks sp (tr.state y i).ac.locks (Node.frame (tr.state y i)) t ∨
-      ∃ s, OriginWithin tr H R s b ∧ (s : Int) <
-        (AC.latestView sp (tr.state y i).ac (Node.frame (tr.state y i)) t).2 :=
-  record_label_or_lock_with run acRun hU store ht htb hi hy (Nat.zero_le i)
-    (Compose.recordWriter_zero (acRun.upTo ht).localRun (acRun.upTo ht).vstart hy _ _)
-    (fun k _ hk C s CV h => originWithin_iff.2 ⟨y, k, CV, run.antitone (hi k hk) hy,
-      (hi k hk).trans htb, h⟩)
-    (fun k _ hk _ C s hO hC => hinv.viable y k t ht
-      (fun q hq => hi q (by omega)) htb hy C s hO hC) hR hRf
-
 /-- The sleepy invariant discharges both source arms of whole-record read
 equality: live candidates compare with the record, and a record not below the
 anchor is an older viable origin extended by every current-slot honest vote. -/

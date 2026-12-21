@@ -116,7 +116,6 @@ theorem held_marker_clocks (S : Setup) (epochOf : Nat → Nat)
     simp only [hdec, Option.map, Option.getD_some]
     exact le_of_eq (congrArg _ hlast.symm)
 
-
 /-- **A held handoff entry from two finalizing advances, within a longer chain.** As
 `held_handoff_entry_root` for a held chain that continues after `Y₂` by `tail`, and the entry
 time is at most the slot time of `Y₂`. -/
@@ -202,83 +201,6 @@ theorem held_handoff_entry_window (S : Setup) (epochOf : Nat → Nat)
       by rw [hLeq, List.length_append, hT, htime]; exact mono hMs,
       M.root, by rw [hLeq]; simp, hmk, ?_⟩
     rw [hLeq, List.length_append, hFE]
-
-
-/-- **A held handoff entry from two finalizing advances, with its marker block.** As
-`held_handoff_entry`, and the entry is the marker of a root of `L` whose decoder marker carries
-the entry's epochs, with the entry's finalized epoch read at that root. -/
-theorem held_handoff_entry_root (S : Setup) (epochOf : Nat → Nat)
-    {V : Type} [Fintype V] [DecidableEq V]
-    (r : (dynastySys S epochOf V).Run)
-    (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
-    (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
-    (hh : r.2.point.HonestAt v (r.2.cutTime i))
-    {pre mid : List (FGBlock (Fintype.card V))} {Y₁ Y₂ : FGBlock (Fintype.card V)}
-    {s₁ u w : ChainState (Fintype.card V) (CanonApp)}
-    (h₁ : replay { (S.params (Model.pubOf r.1) hn).toParams.fg with
-      registry := canonicalRegistry _ epochOf } (pre ++ [Y₁]) = some s₁)
-    (hu : replay { (S.params (Model.pubOf r.1) hn).toParams.fg with
-      registry := canonicalRegistry _ epochOf } (pre ++ [Y₁] ++ mid) = some u)
-    (h₂ : stateTransition { (S.params (Model.pubOf r.1) hn).toParams.fg with
-      registry := canonicalRegistry _ epochOf } u Y₂ = some w)
-    (hadv : u.h < w.h) (hfin : Y₁.slot ≤ w.slots w.F)
-    (hl : ParentLinked S.genesisRoot (pre ++ [Y₁] ++ mid ++ [Y₂]))
-    (hg : ∀ B ∈ pre ++ [Y₁] ++ mid ++ [Y₂], B.root ≠ S.genesisRoot)
-    (hm : ∀ x ∈ pre ++ [Y₁] ++ mid ++ [Y₂],
-      ∃ B ∈ ((r.2.stateBefore i v).st.1 hn).fg.toStore.tree,
-        Store.blockView AsChainShape.encodeAC B = x)
-    {L : List Nat} (hL : (pre ++ [Y₁] ++ mid ++ [Y₂]).map (·.root) = L)
-    {τ : Time} (hτ : τ ≤ (S.params (Model.pubOf r.1) hn).toParams.slotTime (s₁.slots s₁.F)) :
-    ∃ lpre h f lpost, L.flatMap (AsChainShape.decoder S epochOf r).entries =
-        lpre ++ Valset.Entry.handoff h f :: lpost ∧
-      τ ≤ (AsChainShape.interface S epochOf).entryTime r L lpre.length ∧
-      τ ≤ (AsChainShape.interface S epochOf).entryFinalizedTime r L lpre.length ∧
-      ∃ root ∈ L, (AsChainShape.decoder S epochOf r).marker root = some (h, f) ∧
-        (AsChainShape.interface S epochOf).entryFinalizedEpoch r L lpre.length =
-          (AsChainShape.decoder S epochOf r).epochOf ((AsChainShape.decoder S epochOf r).slot
-            ((AsChainShape.finalizedPrefix S epochOf r root).getLastD
-              S.genesisRoot)) := by
-  obtain ⟨lpre, h, f, lpost, he, ht, hft, -, hroot⟩ :=
-    held_handoff_entry_window S epochOf r hn hv hcol v i hi hh (tail := []) (L :=
-        L) h₁ hu h₂ hadv hfin
-      (by rwa [List.append_nil]) (by rwa [List.append_nil]) (by rwa [List.append_nil])
-      (by rwa [List.append_nil]) hτ
-  exact ⟨lpre, h, f, lpost, he, ht, hft, hroot⟩
-
-/-- **A held handoff entry from two finalizing advances.** On a held, parent-linked,
-non-genesis chain, a height advance at `Y₂` whose finalized slot reaches the slot of an
-earlier block `Y₁` commits a handoff entry in the chain's committed log. Every time at most
-the slot time of `Y₁`'s finalized slot is at most that entry's entry time and its
-finalized-entry time. -/
-theorem held_handoff_entry (S : Setup) (epochOf : Nat → Nat)
-    {V : Type} [Fintype V] [DecidableEq V]
-    (r : (dynastySys S epochOf V).Run)
-    (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
-    (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
-    (hh : r.2.point.HonestAt v (r.2.cutTime i))
-    {pre mid : List (FGBlock (Fintype.card V))} {Y₁ Y₂ : FGBlock (Fintype.card V)}
-    {s₁ u w : ChainState (Fintype.card V) (CanonApp)}
-    (h₁ : replay { (S.params (Model.pubOf r.1) hn).toParams.fg with
-      registry := canonicalRegistry _ epochOf } (pre ++ [Y₁]) = some s₁)
-    (hu : replay { (S.params (Model.pubOf r.1) hn).toParams.fg with
-      registry := canonicalRegistry _ epochOf } (pre ++ [Y₁] ++ mid) = some u)
-    (h₂ : stateTransition { (S.params (Model.pubOf r.1) hn).toParams.fg with
-      registry := canonicalRegistry _ epochOf } u Y₂ = some w)
-    (hadv : u.h < w.h) (hfin : Y₁.slot ≤ w.slots w.F)
-    (hl : ParentLinked S.genesisRoot (pre ++ [Y₁] ++ mid ++ [Y₂]))
-    (hg : ∀ B ∈ pre ++ [Y₁] ++ mid ++ [Y₂], B.root ≠ S.genesisRoot)
-    (hm : ∀ x ∈ pre ++ [Y₁] ++ mid ++ [Y₂],
-      ∃ B ∈ ((r.2.stateBefore i v).st.1 hn).fg.toStore.tree,
-        Store.blockView AsChainShape.encodeAC B = x)
-    {L : List Nat} (hL : (pre ++ [Y₁] ++ mid ++ [Y₂]).map (·.root) = L)
-    {τ : Time} (hτ : τ ≤ (S.params (Model.pubOf r.1) hn).toParams.slotTime (s₁.slots s₁.F)) :
-    ∃ lpre h f lpost, L.flatMap (AsChainShape.decoder S epochOf r).entries =
-        lpre ++ Valset.Entry.handoff h f :: lpost ∧
-      τ ≤ (AsChainShape.interface S epochOf).entryTime r L lpre.length ∧
-      τ ≤ (AsChainShape.interface S epochOf).entryFinalizedTime r L lpre.length := by
-  obtain ⟨lpre, h, f, lpost, he, ht, hft, -⟩ :=
-    held_handoff_entry_root S epochOf r hn hv hcol v i hi hh h₁ hu h₂ hadv hfin hl hg hm hL hτ
-  exact ⟨lpre, h, f, lpost, he, ht, hft⟩
 
 /-- The interface's read chain at a cut is the root list of a chain of the reader's own
 stored blocks, parent-linked from genesis, avoiding genesis, and replaying. -/
@@ -373,84 +295,6 @@ theorem read_handoff_entry_window (S : Setup) (epochOf : Nat → Nat)
   exact held_handoff_entry_window S epochOf r hn hv hcol v i hi hh h₁ hu h₂ hadv hfin hl hg hm
     hread hτ
 
-/-- **A handoff entry in the reader's final log, with its marker block.** As
-`read_handoff_entry`, and the entry is the marker of a read root whose decoder marker carries
-the entry's epochs, with the entry's finalized epoch read at that root. -/
-theorem read_handoff_entry_root (S : Setup) (epochOf : Nat → Nat)
-    {V : Type} [Fintype V] [DecidableEq V]
-    (r : (dynastySys S epochOf V).Run)
-    (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
-    (g : Out) (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
-    (hh : r.2.point.HonestAt v (r.2.cutTime i))
-    {pre mid : List (FGBlock (Fintype.card V))} {Y₁ Y₂ : FGBlock (Fintype.card V)}
-    {s₁ u w : ChainState (Fintype.card V) (CanonApp)}
-    (h₁ : replay { (S.params (Model.pubOf r.1) hn).toParams.fg with
-      registry := canonicalRegistry _ epochOf } (pre ++ [Y₁]) = some s₁)
-    (hu : replay { (S.params (Model.pubOf r.1) hn).toParams.fg with
-      registry := canonicalRegistry _ epochOf } (pre ++ [Y₁] ++ mid) = some u)
-    (h₂ : stateTransition { (S.params (Model.pubOf r.1) hn).toParams.fg with
-      registry := canonicalRegistry _ epochOf } u Y₂ = some w)
-    (hadv : u.h < w.h) (hfin : Y₁.slot ≤ w.slots w.F)
-    (hread : (pre ++ [Y₁] ++ mid ++ [Y₂]).map (·.root) =
-      (AsChainShape.interface S epochOf).readChain r g v i)
-    (hm : ∀ x ∈ pre ++ [Y₁] ++ mid ++ [Y₂],
-      ∃ B ∈ ((r.2.stateBefore i v).st.1 hn).fg.toStore.tree,
-        Store.blockView AsChainShape.encodeAC B = x)
-    {τ : Time} (hτ : τ ≤ (S.params (Model.pubOf r.1) hn).toParams.slotTime (s₁.slots s₁.F)) :
-    ∃ lpre h f lpost, (AsChainShape.interface S epochOf).finalLog r g v i =
-        lpre ++ Valset.Entry.handoff h f :: lpost ∧
-      τ ≤ (AsChainShape.interface S epochOf).entryTime r
-        ((AsChainShape.interface S epochOf).readChain r g v i) lpre.length ∧
-      τ ≤ (AsChainShape.interface S epochOf).entryFinalizedTime r
-        ((AsChainShape.interface S epochOf).readChain r g v i) lpre.length ∧
-      ∃ root ∈ (AsChainShape.interface S epochOf).readChain r g v i,
-        (AsChainShape.decoder S epochOf r).marker root = some (h, f) ∧
-        (AsChainShape.interface S epochOf).entryFinalizedEpoch r
-            ((AsChainShape.interface S epochOf).readChain r g v i) lpre.length =
-          (AsChainShape.decoder S epochOf r).epochOf ((AsChainShape.decoder S epochOf r).slot
-            ((AsChainShape.finalizedPrefix S epochOf r root).getLastD
-              S.genesisRoot)) := by
-  obtain ⟨lpre, h, f, lpost, he, ht, hft, -, hroot⟩ :=
-    read_handoff_entry_window S epochOf r hn hv hcol g v i hi hh (tail := []) h₁ hu h₂ hadv hfin
-      (by rw [List.append_nil]; exact hread) (by rw [List.append_nil]; exact hm) hτ
-  exact ⟨lpre, h, f, lpost, he, ht, hft, hroot⟩
-
-/-- **A handoff entry in the reader's final log.** Blocks of the reader's own store whose
-roots are the interface's read chain, with a height advance at `Y₂` whose finalized slot
-reaches the slot of an earlier block `Y₁`, place a handoff entry in the reader's final log.
-Every time at most the slot time of `Y₁`'s finalized slot is at most its entry time and its
-finalized-entry time on the read chain. -/
-theorem read_handoff_entry (S : Setup) (epochOf : Nat → Nat)
-    {V : Type} [Fintype V] [DecidableEq V]
-    (r : (dynastySys S epochOf V).Run)
-    (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
-    (g : Out) (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
-    (hh : r.2.point.HonestAt v (r.2.cutTime i))
-    {pre mid : List (FGBlock (Fintype.card V))} {Y₁ Y₂ : FGBlock (Fintype.card V)}
-    {s₁ u w : ChainState (Fintype.card V) (CanonApp)}
-    (h₁ : replay { (S.params (Model.pubOf r.1) hn).toParams.fg with
-      registry := canonicalRegistry _ epochOf } (pre ++ [Y₁]) = some s₁)
-    (hu : replay { (S.params (Model.pubOf r.1) hn).toParams.fg with
-      registry := canonicalRegistry _ epochOf } (pre ++ [Y₁] ++ mid) = some u)
-    (h₂ : stateTransition { (S.params (Model.pubOf r.1) hn).toParams.fg with
-      registry := canonicalRegistry _ epochOf } u Y₂ = some w)
-    (hadv : u.h < w.h) (hfin : Y₁.slot ≤ w.slots w.F)
-    (hread : (pre ++ [Y₁] ++ mid ++ [Y₂]).map (·.root) =
-      (AsChainShape.interface S epochOf).readChain r g v i)
-    (hm : ∀ x ∈ pre ++ [Y₁] ++ mid ++ [Y₂],
-      ∃ B ∈ ((r.2.stateBefore i v).st.1 hn).fg.toStore.tree,
-        Store.blockView AsChainShape.encodeAC B = x)
-    {τ : Time} (hτ : τ ≤ (S.params (Model.pubOf r.1) hn).toParams.slotTime (s₁.slots s₁.F)) :
-    ∃ lpre h f lpost, (AsChainShape.interface S epochOf).finalLog r g v i =
-        lpre ++ Valset.Entry.handoff h f :: lpost ∧
-      τ ≤ (AsChainShape.interface S epochOf).entryTime r
-        ((AsChainShape.interface S epochOf).readChain r g v i) lpre.length ∧
-      τ ≤ (AsChainShape.interface S epochOf).entryFinalizedTime r
-        ((AsChainShape.interface S epochOf).readChain r g v i) lpre.length := by
-  obtain ⟨lpre, h, f, lpost, he, ht, hft, -⟩ :=
-    read_handoff_entry_root S epochOf r hn hv hcol g v i hi hh h₁ hu h₂ hadv hfin hread hm hτ
-  exact ⟨lpre, h, f, lpost, he, ht, hft⟩
-
 /-- **A handoff-window entry from two finalizing advances on a read chain.** As
 `read_handoff_live_entry` for a read chain that continues after `Y₂` by `tail`, and the entry
 time is at most the slot time of `Y₂`. -/
@@ -493,47 +337,6 @@ theorem read_handoff_window_entry {V : Type} [Fintype V] [DecidableEq V]
   rw [hfe]
   exact (stamp_exact S cfg r hv hcol root
     (read_actual_blocks S cfg r hv hcol g v i hi root hroot) h f hmk).2
-
-/-- **A handoff-live entry from two finalizing advances on a read chain.** On the
-dynamic adapter's interface for a supported policy, blocks of the reader's own store whose
-roots are its read chain, with a height advance at `Y₂` whose finalized slot reaches the
-slot of an earlier block `Y₁`, place a handoff entry `handoff h f` in the reader's final
-log, in the form `HandoffLive` asks for: every time at most the slot time of `Y₁`'s
-finalized slot is at most the entry's entry time and finalized-entry time, and `f` is the
-entry's finalized epoch. -/
-theorem read_handoff_live_entry {V : Type} [Fintype V] [DecidableEq V]
-    (S : Setup) (cfg : AsChainShape.AdapterConfig V)
-    (r : (dynastySys S cfg.epochOf V).Run)
-    (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (hcol : ¬ r.2.HashCollision)
-    (g : Out) (v : V) (i : Nat) (hi : i ≤ r.2.events.length)
-    (hh : r.2.point.HonestAt v (r.2.cutTime i))
-    {pre mid : List (FGBlock (Fintype.card V))} {Y₁ Y₂ : FGBlock (Fintype.card V)}
-    {s₁ u w : ChainState (Fintype.card V) CanonApp}
-    (h₁ : replay { (S.params (Model.pubOf r.1) hn).toParams.fg with
-      registry := canonicalRegistry _ cfg.epochOf } (pre ++ [Y₁]) = some s₁)
-    (hu : replay { (S.params (Model.pubOf r.1) hn).toParams.fg with
-      registry := canonicalRegistry _ cfg.epochOf } (pre ++ [Y₁] ++ mid) = some u)
-    (h₂ : stateTransition { (S.params (Model.pubOf r.1) hn).toParams.fg with
-      registry := canonicalRegistry _ cfg.epochOf } u Y₂ = some w)
-    (hadv : u.h < w.h) (hfin : Y₁.slot ≤ w.slots w.F)
-    (hread : (pre ++ [Y₁] ++ mid ++ [Y₂]).map (·.root) =
-      (AsChainShape.interface S cfg.epochOf).readChain r g v i)
-    (hm : ∀ x ∈ pre ++ [Y₁] ++ mid ++ [Y₂],
-      ∃ B ∈ ((r.2.stateBefore i v).st.1 hn).fg.toStore.tree,
-        Store.blockView AsChainShape.encodeAC B = x)
-    {τ : Time} (hτ : τ ≤ (S.params (Model.pubOf r.1) hn).toParams.slotTime (s₁.slots s₁.F)) :
-    ∃ lpre h f lpost, (AsChainShape.interface S cfg.epochOf).finalLog r g v i =
-        lpre ++ Valset.Entry.handoff h f :: lpost ∧
-      τ ≤ (AsChainShape.interface S cfg.epochOf).entryTime r
-        ((AsChainShape.interface S cfg.epochOf).readChain r g v i) lpre.length ∧
-      f = (AsChainShape.interface S cfg.epochOf).entryFinalizedEpoch r
-        ((AsChainShape.interface S cfg.epochOf).readChain r g v i) lpre.length ∧
-      τ ≤ (AsChainShape.interface S cfg.epochOf).entryFinalizedTime r
-        ((AsChainShape.interface S cfg.epochOf).readChain r g v i) lpre.length := by
-  obtain ⟨lpre, h, f, lpost, he, ht, -, hf, hft⟩ :=
-    read_handoff_window_entry S cfg r hn hv hcol g v i hi hh (tail := []) h₁ hu h₂ hadv hfin
-      (by rw [List.append_nil]; exact hread) (by rw [List.append_nil]; exact hm) hτ
-  exact ⟨lpre, h, f, lpost, he, ht, hf, hft⟩
 
 end Consensus.Goldilocks.Dynasty.Binding
 end

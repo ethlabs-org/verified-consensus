@@ -176,33 +176,11 @@ noncomputable def nativeTrace :
 theorem nativeTrace_init_eq (y : Fin (Fintype.card V)) :
     (nativeTrace S epochOf rho hn).init y = (stateAt S epochOf rho hn (rho.key y) 0).node := by rfl
 
-theorem nativeTrace_node_eq (k : Nat) :
-    (nativeTrace S epochOf rho hn).node k =
-      (match (nativeAddresses S epochOf rho hn rho.events.length)[k]? with
-      | none => ⟨0, hn⟩
-      | some (i, _) => match rho.events[i]? with
-        | none => ⟨0, hn⟩
-        | some e => rho.ownKey e.node) := by rfl
-
-theorem nativeTrace_time_eq (k : Nat) :
-    (nativeTrace S epochOf rho hn).time k =
-      (match (nativeAddresses S epochOf rho hn rho.events.length)[k]? with
-      | none => rho.horizon + 1
-      | some (i, j) => match rho.events[i]? with
-        | none => rho.horizon + 1
-        | some e => ((timedCutsAt S epochOf rho hn e.node i)[j]?).map Prod.fst
-          |>.getD (rho.horizon + 1)) := by rfl
-
 theorem nativeTrace_event_eq (k : Nat) :
     (nativeTrace S epochOf rho hn).event k =
       (((nativeAddresses S epochOf rho hn rho.events.length)[k]?).map
         (fun (i, j) => Nat.pair i (nativeSegmentStart S epochOf rho hn i j))).getD
         (Nat.pair rho.events.length 0) := by rfl
-
-theorem nativeTrace_pos_eq (k : Nat) :
-    (nativeTrace S epochOf rho hn).pos k =
-      (((nativeAddresses S epochOf rho hn rho.events.length)[k]?).map
-        (fun (i, j) => j - nativeSegmentStart S epochOf rho hn i j)).getD 0 := by rfl
 
 theorem nativeTrace_post_eq (k : Nat) :
     (nativeTrace S epochOf rho hn).post k =
@@ -280,12 +258,6 @@ theorem nativeACTrace_awake_iff (y : Fin (Fintype.card V)) (t : Time) :
 theorem nativeACTrace_observationHorizon_eq :
     (nativeACTrace S epochOf rho hn).observationHorizon = some rho.horizon := by rfl
 
-theorem nativeACTrace_restartAt_iff (y : Fin (Fintype.card V)) (k : Nat) :
-    (nativeACTrace S epochOf rho hn).RestartAt y k ↔
-      ∃ l, (nativeTrace S epochOf rho hn).CallAt y k (.ac l) ∧ l.call = .restart := by
-  simp only [ACTrace.RestartAt, Trace.CallAt, nativeACTrace_node_eq,
-    nativeACTrace_label_some_iff S epochOf rho hn]
-
 noncomputable def nativeFGTrace :
     FGTrace (S.params (pubOf E) hn).toParams (AC.Payload (Fintype.card V)) where
   init y := ((nativeTrace S epochOf rho hn).init y |>.fg.toStore,
@@ -301,11 +273,6 @@ noncomputable def nativeFGTrace :
     (nativeTrace S epochOf rho hn).post k |>.record)
   awake := (nativeTrace S epochOf rho hn).awake
   observationHorizon := some rho.horizon
-
-theorem nativeFGTrace_post (k : Nat) :
-    (nativeFGTrace S epochOf rho hn).post k =
-      (((nativeTrace S epochOf rho hn).post k).fg.toStore,
-        ((nativeTrace S epochOf rho hn).post k).record) := by rfl
 
 theorem nativeFGTrace_eq : nativeFGTrace S epochOf rho hn = {
     init := fun y => (((nativeTrace S epochOf rho hn).init y).fg.toStore,

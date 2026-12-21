@@ -164,21 +164,6 @@ theorem accepted_proposal_origin (hv : rho.ExecutionValid)
   obtain ⟨d, p, hret⟩ := scheduled_candidate_returns S epochOf rho hn hs hsel hcan
   exact ⟨i, he, hsel, d, p, hret, hpos'⟩
 
-private theorem accepted_own_origin (hv : rho.ExecutionValid)
-    {y : Fin (Fintype.card V)} {k : Nat} {B : Blk (S.params (pubOf E) hn)}
-    (hc : (nativeTrace S epochOf rho hn).CallAt y k (.fg (.block B true)))
-    (hp : B.proposer = y)
-    (hh : rho.key y ∉ rho.faultyAt ((nativeTrace S epochOf rho hn).time k)) :
-    ∃ i, rho.events[i]? = some (.tick (rho.key y) ((S.params (pubOf E) hn).ts B.slot)) ∧
-      rho.ownKey (rho.key y) ∈ rho.sel (.proposer B.slot) ∧
-      ∃ d p, ((goldilocksNode (S.params (pubOf E) hn)).proposal
-        ((proposalPrefix S epochOf rho (rho.key y) i
-          ((S.params (pubOf E) hn).ts B.slot)).st.1 hn).node.ac
-        ((proposalPrefix S epochOf rho (rho.key y) i
-          ((S.params (pubOf E) hn).ts B.slot)).st.1 hn).fg.toStore.toFrame
-        ((S.params (pubOf E) hn).ts B.slot)).2 = some (d, p) ∧ 0 < B.slot := by
-  simpa only [hp] using accepted_proposal_origin S epochOf rho hn hv hc (hp ▸ hh)
-
 omit [DecidableEq V] in
 private theorem rooted_wire_eq {B C : Blk (S.params (pubOf E) hn)}
     (hb : B.parent ≠ none) (hc : C.parent ≠ none)
@@ -253,61 +238,6 @@ theorem accepted_proposal_ownProposalAt (hv : rho.ExecutionValid) (hcol : ¬ rho
   have hBC := rooted_wire_eq S epochOf rho hn hbp hcp hbr hcr hwire
   subst C
   exact ⟨q, hown, htime⟩
-
-/-- Every honest own acceptance at its slot time has an actual proposal witness.
-Release provenance identifies its scheduled source; freshness identifies its acceptance cut. -/
-theorem accepted_ownProposalAt_adjacent (hv : rho.ExecutionValid) (hcol : ¬ rho.HashCollision)
-    {y : Fin (Fintype.card V)} {k : Nat} {B : Blk (S.params (pubOf E) hn)}
-    (hc : (projectedTrace S epochOf rho hn).CallAt y k (.fg (.block B true)))
-    (hp : B.proposer = y)
-    (ht : (S.params (pubOf E) hn).ts B.slot = (projectedTrace S epochOf rho hn).time k)
-    (hh : rho.key y ∉ rho.faultyAt ((projectedTrace S epochOf rho hn).time k)) :
-    ∃ q, k = q + 1 ∧
-      Compose.OwnProposalAt (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot)
-        (projectedTrace S epochOf rho hn) y q k B := by
-  have hcn := (projectedTrace_callAt S epochOf rho hn _ _ _).mp hc
-  have hhn : rho.key y ∉ rho.faultyAt ((nativeTrace S epochOf rho hn).time k) := by
-    simpa only [projectedTrace_time] using hh
-  obtain ⟨i, he, hsel, d, p, hret, hs⟩ := accepted_own_origin S epochOf rho hn hv hcn hp hhn
-  have hhs : rho.key y ∉ rho.faultyAt ((S.params (pubOf E) hn).ts B.slot) := ht ▸ hh
-  obtain ⟨C, q, hown, hslot, hprop, htime, _⟩ :=
-    scheduled_ownProposalAt S epochOf rho hn hv hcol hs he hsel hhs hret
-  have hkey : rho.ownKey (rho.key y) = y := rho.key.symm_apply_apply y
-  rw [hkey] at hown hprop
-  obtain ⟨l, hq, hl, hf, hqk, hC, hqt, hfg, d', p', hr, hmk⟩ :=
-    (Compose.ownProposalAt_iff _ _ _ _ _ _).mp hown
-  have hCnative := (projectedTrace_callAt S epochOf rho hn _ _ _).mp hC
-  have hCh : rho.key y ∉ rho.faultyAt ((nativeTrace S epochOf rho hn).time (q + 1)) := by
-    have ht' := htime
-    rw [projectedTrace_time] at ht'
-    rwa [ht']
-  obtain ⟨ib, tb, hib, hob⟩ := accepted_proposer_released S epochOf rho hn hv hcn (hp ▸ hhn)
-  obtain ⟨ic, tc, hic, hoc⟩ := accepted_proposer_released S epochOf rho hn hv hCnative
-    (hprop ▸ hCh)
-  rw [hp] at hib
-  rw [hprop] at hic
-  have hwire := released_proposal_item_unique S epochOf rho hn hv hib hic hob hoc
-    (by rw [blockObj_eq]; rfl) (by rw [blockObj_eq]; rfl)
-    (by rw [blockObj_eq]; rfl) (by rw [blockObj_eq]; rfl) hslot.symm
-  obtain ⟨hbr, hbp, _⟩ := nativeTrace_block_observed S epochOf rho hn hv hcn hhn
-  obtain ⟨hcr, hcp, _⟩ := nativeTrace_block_observed S epochOf rho hn hv hCnative hCh
-  have hBC := rooted_wire_eq S epochOf rho hn hbp hcp hbr hcr hwire
-  subst C
-  have hk := native_accept_unique S epochOf rho hn hcn hCnative
-  rw [hk]
-  exact ⟨q, rfl, hown⟩
-
-/-- Own admission at arbitrary actual cuts, in the generic projection's vocabulary. -/
-theorem accepted_ownProposalAt (hv : rho.ExecutionValid) (hcol : ¬ rho.HashCollision)
-    {y : Fin (Fintype.card V)} {k : Nat} {B : Blk (S.params (pubOf E) hn)}
-    (hc : (projectedTrace S epochOf rho hn).CallAt y k (.fg (.block B true)))
-    (hp : B.proposer = y)
-    (ht : (S.params (pubOf E) hn).ts B.slot = (projectedTrace S epochOf rho hn).time k)
-    (hh : rho.key y ∉ rho.faultyAt ((projectedTrace S epochOf rho hn).time k)) :
-    ∃ q, Compose.OwnProposalAt (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot)
-      (projectedTrace S epochOf rho hn) y q k B := by
-  obtain ⟨q, _, hq⟩ := accepted_ownProposalAt_adjacent S epochOf rho hn hv hcol hc hp ht hh
-  exact ⟨q, hq⟩
 
 end Consensus.Goldilocks.Dynasty
 

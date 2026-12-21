@@ -27,15 +27,6 @@ theorem onAttestation_reachable (st : NodeState A R) (a : FG.Att P.n)
     Store.Reachable encode acp₀ (Node.onAttestation st a).1.fg :=
   h.tail (Or.inr ⟨a, rfl⟩)
 
-/-- Shared AC operations do not alter the dynasty store. -/
-theorem acCall_fg (self : Fin P.n) (st : NodeState A R) (t : Time) (c : A.Call) :
-    (Node.acCall self st t c).1.fg = st.fg := by
-  rfl
-
-theorem onMessage_fg (self : Fin P.n) (st : NodeState A R) (t : Time) (m : A.Msg) :
-    (Node.onMessage self st t m).1.fg = st.fg := by
-  rfl
-
 theorem restart_fg (self : Fin P.n) (st : NodeState A R) (t : Time) :
     (Node.restart self st t).1.fg = st.fg := by
   rfl

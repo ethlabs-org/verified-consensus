@@ -17,19 +17,6 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
-theorem nativeCutMap_unique_nonempty {i i' : Nat}
-    (hi : 0 < (nativeEventAddresses S epochOf rho hn i).length)
-    (hi' : 0 < (nativeEventAddresses S epochOf rho hn i').length)
-    (he : nativeCutMap S epochOf rho hn i = nativeCutMap S epochOf rho hn i') : i = i' := by
-  rcases lt_trichotomy i i' with h | h | h
-  · have hm := nativeCutMap_mono S epochOf rho hn (Nat.succ_le_of_lt h)
-    rw [nativeCutMap_succ] at hm
-    omega
-  · exact h
-  · have hm := nativeCutMap_mono S epochOf rho hn (Nat.succ_le_of_lt h)
-    rw [nativeCutMap_succ] at hm
-    omega
-
 theorem nativeTrace_group_origin
     (hv : rho.ExecutionValid)
     (tr : RunTrace (goldilocksNode (S.params (pubOf E) hn)))
@@ -241,16 +228,6 @@ theorem nativeTrace_tick_unique (hv : rho.ExecutionValid)
   obtain ⟨_, h2⟩ := List.getElem?_eq_some_iff.mp hi'.1
   have he : i = i' := hv.nodup.getElem_inj_iff.mp (h1.trans h2.symm)
   exact hi.2.1.trans (he ▸ hi'.2.1.symm)
-
-theorem nativeEventQuery_nonempty
-    {y : Fin (Fintype.card V)} {j : Nat} {t : Time}
-    {tag : Goldilocks.Node.Event (goldilocksNode (S.params (pubOf E) hn))} {i : Nat}
-    (hq : NativeEventQuery S epochOf rho hn y j t tag i) :
-    0 < (nativeEventAddresses S epochOf rho hn i).length := by
-  obtain ⟨e, he, hn'⟩ := nativeEventQuery_origin S epochOf rho hn hq
-  obtain ⟨a, _, ha, _⟩ := ((nativeEventQuery_iff S epochOf rho hn _ _ _ _ _).mp hq).1
-  rw [nativeEventAddresses_length S epochOf rho hn he, hn']
-  omega
 
 theorem nativeNonTickLabels_of_query
     {y : Fin (Fintype.card V)} {j : Nat} {t : Time}

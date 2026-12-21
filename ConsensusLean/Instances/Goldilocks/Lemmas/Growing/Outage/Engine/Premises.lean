@@ -181,7 +181,6 @@ noncomputable def outageLockPremises_of_arming {ini}
         have := (AC.ts_le_iff sp).2 (show (r : Int) ≤ m by exact_mod_cast hrm)
         linarith)) x i e (hVoteAt_iff.1 hve).1 (hVoteAt_iff.1 hve).2 hes }
 
-
 open Classical in
 /-- **The selected lock premise package from an armed source** on any execution law, with `P`
 its origin, `A₀` the holders, `W` their opponents, `j₀` the cover label of `b₀` and `r` the first
@@ -386,41 +385,11 @@ open AsChainShape Simulation
 open Blocks Shape
 variable {S : Setup} {A : ContractAssumptions S} {V : Type} [Fintype V] [DecidableEq V]
 
-/-- **The adapter**: the premise package of the lock module under growing faults from an armed
-ready source, with `P` its origin, `A₀` the holders, `W` its opponents awake in the look-back,
-`j₀` the cover label and `r` the restored label: the node package at the query's data. -/
-noncomputable def outageLockPremises_of_arming_at (Q : OutageQueryAt S A V)
-    (service : Compose.Growing.SleepyServiceBefore Q.trace Q.keys Q.params.Δ Q.start)
-    {v : V} (hsh : Q.start ≤ Q.run.2.horizon)
-    (ar : OutageArmingAt Q v) :
-    Compose.Growing.OutageLockPremises Q.trace Q.keys (runProposer S Q.run.2 Q.hn)
-      (digestOf S Q.run.2) (simIni S Q.run.2 Q.hn) :=
-  have hrun := simTraceAt_goldilocksRun S Q.run.2 Q.hn Q.valid
-  have hnc := noCollRun_simTraceAt S Q.run.2 Q.hn Q.valid Q.noCollision
-  have hnum := query_numbers_at Q
-  have hwin := outage_window_cover_at Q
-  Compose.Growing.outageLockPremises_of_arming hrun hnc
-    (voteK_facts S Q.run.2 Q.hn Q.valid hnc hrun) Q.outage.times.1 (outage_node_lag_at Q) hsh
-    (fun _ _ h => Q.call_le_horizon h) service (outage_postStopService_at Q)
-    (fun _ hb => Q.bounds hb) (fun _ hb => Q.boundsK hrun hb) hnum (restoredLabel_spec Q)
-    hwin.1 hwin.2.1 Q.holdersAt_subset Q.opponentsAt_subset Q.holdersAt_disjoint
-    (fun _ hx _ h₁ h₂ => Q.holder_awake hx h₁ h₂) (fun _ _ h₁ h₂ hx haw => Q.classify h₁ h₂ hx haw)
-    (fun _ h₁ h₂ hq => Q.opponents_lt_K h₁ h₂ hq hsh) ar.toOutageArming
-
 section Projections
 
 variable {Q : OutageQueryAt S A V}
   {service : Compose.Growing.SleepyServiceBefore Q.trace Q.keys Q.params.Δ Q.start} {v : V}
   {hsh : Q.start ≤ Q.run.2.horizon} {ar : OutageArmingAt Q v}
-
-theorem outageLockPremises_of_arming_at_P :
-    (outageLockPremises_of_arming_at Q service hsh ar).P = ar.origin := by rfl
-
-theorem outageLockPremises_of_arming_at_b₁ :
-    (outageLockPremises_of_arming_at Q service hsh ar).b₁ = Q.stop := by rfl
-
-theorem outageLockPremises_of_arming_at_K :
-    (outageLockPremises_of_arming_at Q service hsh ar).K = Q.K := by rfl
 
 end Projections
 

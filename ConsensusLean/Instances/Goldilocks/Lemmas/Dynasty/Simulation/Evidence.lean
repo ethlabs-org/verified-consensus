@@ -55,15 +55,6 @@ theorem convicted_count
   simpa only [Finset.card_image_of_injective W rho.key.injective] using
     Finset.card_le_card hsub
 
-/-- Any held block list exposes its carried attestation evidence in the actual reader view. -/
-theorem held_chain_att_evidence (v : V) (i : Nat)
-    (c : List (Blk (S.params (pubOf E) hn)))
-    (hc : ∀ B ∈ c, B ∈ (stateAt S epochOf rho hn v i).fg.tree)
-    {a : FG.Att (Fintype.card V)} (ha : a ∈ c.flatMap Block.fgPayload) :
-    attObj a ∈ rho.ViewIdx v i := by
-  obtain ⟨B, hB, ha⟩ := List.mem_flatMap.mp ha
-  exact held_att_in_view_at S epochOf rho hn v i (hc B hB) ha
-
 end Consensus.Goldilocks.Dynasty.Simulation
 
 end

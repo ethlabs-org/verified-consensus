@@ -64,10 +64,6 @@ def HeadsAbove (r : (epbsSystem ep V).Run) (m : Nat) (b : Node) : Prop :=
   ∀ (a : HeadVote (Fintype.card V)) (j : Nat), EmittedAt r a j → a.slot = m →
     RunExtends r b a.target
 
-theorem headsAbove_iff {r : (epbsSystem ep V).Run} {m : Nat} {b : Node} : HeadsAbove r m b ↔
-    ∀ (a : HeadVote (Fintype.card V)) (j : Nat), EmittedAt r a j → a.slot = m →
-      RunExtends r b a.target := Iff.rfl
-
 /-- A proposal is of a positive slot. -/
 theorem Proposed.slot_pos {r : (epbsSystem ep V).Run} {i : Nat} {B : Beacon (Fintype.card V)}
     (hB : Proposed ep r i B) : 0 < B.slot := by

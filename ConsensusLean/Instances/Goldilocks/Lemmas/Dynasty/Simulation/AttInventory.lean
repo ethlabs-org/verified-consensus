@@ -311,24 +311,6 @@ theorem attInventory_restore (seen : List (Wire sp.n binding))
     rwa [restart_fg] at ha
   exact attAvailable_mono (fun _ hw => hw) (List.subset_append_left _ _) (h a ha')
 
-/-- Empty pending queues turn the available-or-pending invariant into proposal guards. -/
-theorem proposal_guards_of_attInventory (st : AsChainShape.State sp R binding) sign release s
-    (seen : List (Wire sp.n binding))
-    (h : AttInventory (AttAvailable seen st) st.fg) (hq : st.envelope.outbox = [])
-    {par : Blocks.ParentRef} {info : Info} {cs : List (Wire sp.n binding)}
-    (hp : (NodeAsChainShape.propose (wireCodec sp binding st.envelope.voteIO)
-      (AsChainShape.adapter sign release) st s).2 = some (par, info, cs))
-    (k : Fin sp.n) (x : Nat) :
-    cs.all (fun o => decide (o ∈ seen.flatMap Model.Obj.parts)) = true ∧
-      (dependencies sp.n).ready (seen.flatMap Model.Obj.parts)
-        (Model.Obj.mk (.signed k (.proposer s)) (.item ⟨par, s, x, info⟩) cs) = true := by
-  apply proposal_guards st sign release s seen ?_ hp k x
-  intro a ha
-  rcases h a ha with h | ⟨b, _, hb⟩
-  · exact h
-  · rw [hq] at hb
-    cases hb
-
 end Consensus.Goldilocks.Dynasty.Simulation
 
 namespace Consensus.Goldilocks.Dynasty.Simulation

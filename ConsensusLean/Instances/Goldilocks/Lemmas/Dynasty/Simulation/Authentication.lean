@@ -32,19 +32,6 @@ theorem decoded_root_auth {o : Wire (Fintype.card V) S.vote}
   simp only [Option.map_some, Option.some.injEq] at hroot
   exact ⟨hroot.symm, hpar⟩
 
-/-- Own admission uses the released object's header, hashed by the same engine map. -/
-theorem own_root_auth {o : Wire (Fintype.card V) S.vote} {h : Blocks.Header Info}
-    (hh : h ∈ o.parts.filterMap Model.Obj.item?) {d : Nat}
-    (hd : rootOf (Model.digests rho.hash o) h = some d)
-    (k : Fin (Fintype.card V)) (atts : List (FG.Att (Fintype.card V)))
-    (p : AC.Payload (Fintype.card V)) :
-    (blockOf (S.params (pubOf E) hn) d h k atts p).root =
-      taggedRoot S.genesisRoot (rho.hash h) := by
-  have hx := Goldilocks.Simulation.find?_map_pair rho.hash h _ hh
-  have he : d = rho.hash h := Option.some.inj (hd.symm.trans hx)
-  rw [he]
-  rfl
-
 section Store
 
 variable {sp : AC.ACParams} {R : Registry sp.n}
@@ -378,18 +365,6 @@ theorem held_root_auth (v : V) (i : Nat) {B : Blk (S.params (pubOf E) hn)}
             exact ih
           · simpa only [Model.Run.step, Function.update_of_ne (Ne.symm huv)] using ih
   exact (authenticated_iff _ _).mp (inv i) B hB hg
-
-/-- The native authentication invariant also supplies the stock digest vocabulary. -/
-theorem held_rootOk (v : V) (i : Nat) {B : Blk (S.params (pubOf E) hn)}
-    (hB : B ∈ (stateAt S epochOf rho hn v i).fg.tree)
-    (hg : B.root ≠ (S.params (pubOf E) hn).genesisRoot) :
-    B.RootOk (Goldilocks.Simulation.dgOf rho.hash S.genesisRoot) := by
-  obtain ⟨hb, hp⟩ := held_root_auth S epochOf rho hn v i hB hg
-  obtain ⟨r, hr⟩ := Option.ne_none_iff_exists'.mp hp
-  change B.root = Goldilocks.Simulation.dgOf rho.hash S.genesisRoot
-    B.parent B.slot B.input B.fgPayload B.acPayload
-  rw (config := { transparency := .default }) [Goldilocks.Simulation.dgOf_eq, hr]
-  simpa only [headerOf_eq, hr] using hb
 
 /-- Collision freedom identifies headers across two honest readers' stores. It does not
 identify proposer fields: credentials, rather than a header hash, authenticate the signer. -/

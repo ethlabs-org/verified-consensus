@@ -88,30 +88,6 @@ theorem captured_source_prefix (base : FG.FGParams) (epochOf : Nat → Nat)
   exact captured_source_eq base epochOf
     (outerAuthenticated_prefix _ self List.prefix_rfl hpre) hc hp
 
-/-- Resolving the roots of an actual held chain recovers precisely its concrete
-blocks. Collision freedom is used here, not to manufacture read provenance. -/
-theorem resolve_held_chain (S : Goldilocks.AsChainShape.Setup)
-    (epochOf : Nat → Nat) {V : Type} [Fintype V] [DecidableEq V]
-    (run : (dynastySys S epochOf V).Run)
-    (hn : 1 ≤ Fintype.card V) (hv : run.2.ExecutionValid)
-    (hcol : ¬ run.2.HashCollision) (v : V) (i : Nat)
-    (hi : i ≤ run.2.events.length) (hh : run.2.point.HonestAt v (run.2.cutTime i))
-    (chain : List (FGBlock (Fintype.card V)))
-    (held : ∀ b ∈ chain, ∃ B ∈ (Simulation.stateAt S epochOf run.2 hn v i).fg.toStore.tree,
-      Store.blockView AsChainShape.encodeAC B = b) :
-    AsChainShape.resolveChain S epochOf run hn (chain.map (·.root)) = some chain := by
-  unfold AsChainShape.resolveChain
-  induction chain with
-  | nil => rfl
-  | cons b chain ih =>
-    obtain ⟨B, hB, he⟩ := held b List.mem_cons_self
-    have hb := Binding.heldBlock_eq S epochOf run hn hv hcol v i hi hh hB
-    have root : B.root = b.root := congrArg (·.root) he
-    rw [root] at hb
-    simp only [List.map_cons, List.mapM_cons, hb, Option.map_some, he]
-    rw [ih (fun x hx => held x (List.mem_cons_of_mem b hx))]
-    rfl
-
 /-- A counted test on the resolved read authenticates a path source on that
 read itself, rather than on a later finality certificate candidate. -/
 theorem counted_source_onReadPath (S : Goldilocks.AsChainShape.Setup)
@@ -138,33 +114,6 @@ theorem counted_source_onReadPath (S : Goldilocks.AsChainShape.Setup)
   rw [AsChainShape.onReadPath, dite_eq_left hn]
   subst chain
   exact ⟨p, rfl, Or.inr ⟨j, c, votes, candidate, hc, hp⟩⟩
-
-/-- A source used by an actual consumed receipt inherits the operational event
-binding. This does not assume the receipt passed or accepted the current read. -/
-theorem consumed_source_bound (S : Goldilocks.AsChainShape.Setup)
-    (V : Type) [Fintype V] [DecidableEq V]
-    (cfg : AsChainShape.AdapterConfig V)
-    (run : (dynastySys S cfg.epochOf V).Run)
-    (hn : 1 ≤ Fintype.card V) (v : V) (i : Nat)
-    (r : AsChainShape.Receipt (S.params (Model.pubOf run.1) hn)
-      (canonicalRegistry _ cfg.epochOf))
-    (hr : r ∈ (Simulation.stateAt S cfg.epochOf run.2 hn
-      v (i + 1)).consumed.drop (Simulation.stateAt S
-        cfg.epochOf run.2 hn v i).consumed.length)
-    (hv : (dynastySys S cfg.epochOf V).Valid run ∧
-      ¬ (dynastySys S cfg.epochOf V).Excuse run)
-    (p : Snapshot (Fin (Fintype.card V)))
-    (hp : p = r.test.previous ∨ p = r.test.current) :
-    Valset.Bound (AsChainShape.interface S cfg.epochOf) run
-      (AsChainShape.reindexSource run.2.key
-        (AsChainShape.source (S.params (Model.pubOf run.1) hn).toParams.fg
-          cfg.epochOf r.candidate p)) := by
-  have he := Simulation.receipt_engine_event S cfg.epochOf
-    run hn v i r hr
-  have bounds := Binding.event_bounds S V cfg run v (i + 1) _ hv he
-  rcases hp with rfl | rfl
-  · exact bounds.1
-  · exact bounds.2
 
 end Consensus.Goldilocks.Dynasty
 end

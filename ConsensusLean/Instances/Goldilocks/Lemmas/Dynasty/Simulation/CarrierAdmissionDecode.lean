@@ -120,16 +120,6 @@ theorem wrappersDecoded_processOne (hash : Blocks.Header Info → Nat)
     exact h.mono rfl rfl rfl le_rfl
   · exact h
 
-theorem processOne_tree_mono (io : VoteAuth sp.n binding) hs
-    (st : AsChainShape.State sp R binding) (o : Wire sp.n binding) :
-    st.fg.tree ⊆ (NodeAsChainShape.processOne (wireCodec sp binding io)
-      (AsChainShape.adapter (fun _ _ => true) (fun _ _ => true)) hs st o).fg.tree := by
-  have hm := timedFold_tree_mono st.envelope.self st.node
-    ((processOneCuts io hs st o).map (st.envelope.now, ·))
-  simp only [List.foldl_map] at hm
-  rw [foldl_processOneCuts] at hm
-  exact hm
-
 theorem visitList_tree_mono (io : VoteAuth sp.n binding) hs
     (st : AsChainShape.State sp R binding) (os : List (Wire sp.n binding)) :
     st.fg.tree ⊆ (NodeAsChainShape.visitList (wireCodec sp binding io)

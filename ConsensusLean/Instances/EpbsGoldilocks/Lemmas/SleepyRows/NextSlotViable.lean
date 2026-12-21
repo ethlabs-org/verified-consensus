@@ -80,18 +80,6 @@ theorem sleepy_faults_half (hrun : SleepyRun r) (h0 : 0 ≤ r.2.horizon) :
     exact_mod_cast this
   omega
 
-/-- **The finalized block is comparable with a node compatible with every earlier event.** -/
-theorem finalized_comparable (hrun : SleepyRun r) (hfr : AnchoredFrames r) {v : V} {j : Nat}
-    (hj : HonestCut r v j) {b : Node}
-    (hP : ∀ x, EventWithin r j x → CompatibleNodes r x b)
-    (hgb : RunExtends r ⟨ep.genesisRoot, .pending⟩ b) :
-    NodesComparable r ⟨(Reads.atCut r v j).node.fg.F.root, .pending⟩ b := by
-  rcases (hfr v j hj).1 with hg | ⟨x, hx, hFx⟩
-  · rw [hg]; exact nodesComparable_iff.mpr (Or.inl hgb)
-  · rcases hP x hx with hxb | hbx
-    · exact nodesComparable_iff.mpr (Or.inl (runExtends_trans hFx hxb))
-    · exact nodesComparable_of_common hrun.1.1 hrun.1.2 hFx hbx
-
 open Goldilocks in
 /-- **An FG row released by a horizon-honest signer at an event before `N` names a block
 comparable with `b`**, when every event before `N` is compatible with `b` and every lock of an

@@ -59,24 +59,6 @@ theorem authentic_request_held (S : Setup) (epochOf : Nat → Nat)
     exact hx
   · cases ha
 
-/-- **A committed request of an authentic source is in an honest proposer's mempool**, when every
-non-genesis block an honest node holds has a proposer honest at that read. -/
-theorem authentic_request_mempool (S : Setup) (epochOf : Nat → Nat)
-    (r : (dynastySys S epochOf V).Run)
-    (hv : r.2.ExecutionValid)
-    (hprop : ∀ (hn : 1 ≤ Fintype.card V) (v : V) (i : Nat), i ≤ r.2.events.length →
-      r.2.point.HonestAt v (r.2.cutTime i) →
-      ∀ X ∈ ((r.2.stateBefore i v).st.1 hn).fg.toStore.tree, X.root ≠ S.genesisRoot →
-        r.2.key X.proposer ∉ r.2.faultyAt (r.2.cutTime i))
-    (s : Valset.Source V) (ha : (AsChainShape.interface S epochOf).authentic r s)
-    {x t : Nat} (hm : Valset.Entry.request x t ∈ s.log) :
-    ∃ u τ, x ∈ Model.mempool r.2.inbox u τ := by
-  obtain ⟨hn, v, i, hi, hh, X, hX, hg, hx⟩ := authentic_request_held S epochOf r s ha hm
-  obtain ⟨τ, he⟩ := Simulation.held_input_at S epochOf r.2 hn hv v i hi hX hg
-    (hprop hn v i hi hh X hX hg)
-  rw [he, Blocks.decode_encodeTxs] at hx
-  exact ⟨_, τ, hx⟩
-
 /-- **On a causal run with the eager relay, every committed request of an authentic source was
 submitted.** No proposer honesty is assumed: a held block's proposer acted
 (`Simulation.held_input_causal`). -/

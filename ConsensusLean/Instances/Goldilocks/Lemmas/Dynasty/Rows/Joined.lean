@@ -107,20 +107,5 @@ theorem nativeACTrace_joined_state (hv : rho.ExecutionValid)
   exact ⟨fun h k hk hr => h k hr ((hset k hr).mpr hk),
     fun h k hr ht => h k ((hset k hr).mp ht) hr⟩
 
-/-- Fault-bound populations agree exactly: both use the same awake intervals
-and actual restart-based joining test. -/
-theorem projectedTrace_honestAwakeJoined (hv : rho.ExecutionValid)
-    (H : Set (Fin (Fintype.card V))) (t : Time) :
-    (projectedTrace S epochOf rho hn).honestAwakeJoined H t =
-      AC.honestAwakeJoined (Simulation.nativeACTrace S epochOf rho hn) H t := by
-  unfold RunTrace.honestAwakeJoined AC.honestAwakeJoined
-  congr 1
-  ext y
-  have ha : (projectedTrace S epochOf rho hn).awake y t ↔
-      (Simulation.nativeTrace S epochOf rho hn).awake y t :=
-    projectedTrace_awake S epochOf rho hn y t
-  exact Iff.rfl.and ((ha.trans (Simulation.nativeACTrace_awake_iff S epochOf rho hn y t).symm).and
-    (projectedTrace_joined_iff S epochOf rho hn hv y t))
-
 end Consensus.Goldilocks.Dynasty
 end

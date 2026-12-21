@@ -221,20 +221,6 @@ theorem commitLog_truncate (S : Setup) (epochOf : Nat → Nat)
     rfl
 
 set_option backward.isDefEq.respectTransparency false in
-theorem finalizedPrefix_truncate (S : Setup) (epochOf : Nat → Nat)
-    (r : (dynastySys S epochOf V).Run) (hn : 1 ≤ Fintype.card V)
-    (hv : r.2.ExecutionValid) (b : Time) (root : Nat)
-    (hex : (AsChainShape.firstHolder S epochOf ⟨r.1, r.2.truncate b⟩ hn root).isSome) :
-    AsChainShape.finalizedPrefix S epochOf ⟨r.1, r.2.truncate b⟩ root =
-      AsChainShape.finalizedPrefix S epochOf r root := by
-  have eq := firstHolder_truncate S epochOf r hn hv b root hex
-  obtain ⟨ik, he⟩ := Option.isSome_iff_exists.mp hex
-  have hi := (firstHolder_facts S epochOf ⟨r.1, r.2.truncate b⟩ hn root ik he).1
-  simp only [AsChainShape.finalizedPrefix, dite_eq_left hn, eq, he]
-  have key : (r.2.truncate b).key = r.2.key := by rw [Model.Run.truncate_eq]
-  rw [key, truncate_state S epochOf r hv b ik.1 hi]
-
-set_option backward.isDefEq.respectTransparency false in
 theorem entryTime_truncate (S : Setup) (epochOf : Nat → Nat)
     (r : (dynastySys S epochOf V).Run)
     (hn : 1 ≤ Fintype.card V) (hv : r.2.ExecutionValid) (b : Time) (L : List Nat)
@@ -304,21 +290,6 @@ theorem read_metadata_truncate (S : Setup) (epochOf : Nat → Nat)
     rw [chain]
     exact logs.1
   · exact entryTime_truncate S epochOf r hn hv b _ hex
-
-theorem resolveChain_truncate (S : Setup) (epochOf : Nat → Nat)
-    (r : (dynastySys S epochOf V).Run) (hn : 1 ≤ Fintype.card V)
-    (hv : r.2.ExecutionValid) (b : Time) (L : List Nat)
-    (hex : ∀ root ∈ L,
-      (AsChainShape.firstHolder S epochOf ⟨r.1, r.2.truncate b⟩ hn root).isSome) :
-    AsChainShape.resolveChain S epochOf ⟨r.1, r.2.truncate b⟩ hn L =
-      AsChainShape.resolveChain S epochOf r hn L := by
-  unfold AsChainShape.resolveChain
-  induction L with
-  | nil => rfl
-  | cons root rest ih =>
-    simp only [List.mapM_cons]
-    rw [heldBlock_truncate S epochOf r hn hv b root (hex root (by simp))]
-    rw [ih (fun x hx => hex x (by simp [hx]))]
 
 set_option backward.isDefEq.respectTransparency false in
 theorem read_path_truncate (S : Setup) (epochOf : Nat → Nat)

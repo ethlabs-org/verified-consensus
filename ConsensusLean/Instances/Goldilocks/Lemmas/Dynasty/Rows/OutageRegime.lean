@@ -116,22 +116,6 @@ theorem native_outage_bounds (hv : rho.ExecutionValid) (hcol : ¬ rho.HashCollis
   exact native_population_bounds_eta S epochOf rho hn hv hcol hθ hθ1 hc hW hb hsl
     (by simp only [AC.ACParams.ts, Nat.cast_zero, mul_zero]; linarith) (le_max_right _ _)
 
-/-- The outage's committee participation through `b` gives the committee count shapes
-through `b` from genesis, at the native committee dictionary. -/
-theorem native_outage_committee_bounds (hv : rho.ExecutionValid) (hcol : ¬ rho.HashCollision)
-    {θ : ℚ} {η c W b : Time} (hθ : 1 / 2 ≤ θ)
-    (hc : 8 * (S.params (Model.pubOf E) hn).Δ ≤ c + 1)
-    (hW : 5 * (S.params (Model.pubOf E) hn).Δ ≤ W) (hb : b ≤ rho.horizon) (hη : 0 ≤ η)
-    (hsl : ∀ δ : Time, 0 ≤ δ → δ ≤ η → rho.point.CommitteeSleepyOn
-      (fun t => (rho.sel (S.vote.voteRole ((S.params (Model.pubOf E) hn).slot
-        (max 0 (t - δ))))).map rho.key.toEmbedding) θ η c W 0 b) :
-    CommitteeBoundsFrom (projectedTrace S epochOf rho hn)
-      (fun d => {y | rho.key y ∉ rho.faultyAt d}) (voteK S epochOf rho) 0 b := by
-  have hΔ := (S.params (Model.pubOf E) hn).toParams.hΔ
-  exact native_committee_bounds S epochOf rho hn hv hcol hθ hc hW hb
-    (outage_committee_lag_zero hη hsl)
-    (by simp only [AC.ACParams.ts, Nat.cast_zero, mul_zero]; linarith) (le_max_right _ _)
-
 end Run
 
 section Invariant

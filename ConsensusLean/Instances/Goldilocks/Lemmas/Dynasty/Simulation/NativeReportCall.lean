@@ -49,23 +49,6 @@ theorem projectedTrace_toFG_of_signing_time (hv : rho.ExecutionValid)
   · rw [projectedTrace_time, ha.2.1]
     exact hclock
 
-/-- The signing gap supplies a real source-report call by the inclusive
-calendar bound. Candidate membership and joining are separate AC obligations. -/
-theorem projectedTrace_toFG_by_sign_gap (hv : rho.ExecutionValid) {G : Nat} {b : Time}
-    (hgap : SignGapAt (S.params (pubOf E) hn).toParams (S.sign (pubOf E)) G b)
-    {y : Fin (Fintype.card V)}
-    (hp : (S.params (pubOf E) hn).toParams.IsPublic b)
-    (hh : rho.key y ∉ rho.faultyAt (b + (G : Time) * E.ΔAC))
-    (hw : ∀ t, b ≤ t → t ≤ b + (G : Time) * E.ΔAC →
-      (projectedTrace S epochOf rho hn).awake y t) :
-    ∃ k l, (projectedTrace S epochOf rho hn).projAC.CallAt y k l ∧
-      l.call = .toFG ∧ b ≤ (projectedTrace S epochOf rho hn).time k ∧
-      (projectedTrace S epochOf rho hn).time k ≤ b + (G : Time) * E.ΔAC := by
-  obtain ⟨t, hbt, htb, hpub, hsign⟩ := hgap.of_public (y := y) le_rfl hp
-  obtain ⟨k, l, hc, hcall, ht⟩ := projectedTrace_toFG_of_signing_time S epochOf rho hn hv
-    (fun hf => hh (rho.faultyAt_mono htb hf)) hpub (hw t hbt htb) hsign
-  exact ⟨k, l, hc, hcall, ht ▸ hbt, ht ▸ htb⟩
-
 end Consensus.Goldilocks.Dynasty.Simulation
 
 end

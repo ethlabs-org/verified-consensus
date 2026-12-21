@@ -40,10 +40,6 @@ def LightAt {n : Nat} (z : Fin n) (L : Valset.CommittedLog) : Prop :=
   ∀ x t, Valset.Entry.request x t ∈ L → ∀ q, Valset.Request.decode n x = some q →
     q.owner ≠ z ∧ ∃ a, q.kind = .deposit a
 
-theorem lightAt_iff {n : Nat} (z : Fin n) (L : Valset.CommittedLog) :
-    LightAt z L ↔ ∀ x t, Valset.Entry.request x t ∈ L → ∀ q,
-      Valset.Request.decode n x = some q → q.owner ≠ z ∧ ∃ a, q.kind = .deposit a := Iff.rfl
-
 /-- A log whose requests are all one transaction, which is not a request or a deposit by an
 owner other than `z`, is light at `z`. -/
 theorem lightAt_of_tx {n : Nat} {z : Fin n} {L : Valset.CommittedLog} {x : Tx}

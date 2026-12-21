@@ -193,34 +193,6 @@ theorem honest_vote_early_pool_before_atWith
     hrst hx hv' hes j (Or.inl rfl)
   simpa only [hs] using hp
 
-/-- A vote by a validator still honest at the read has its strict early message
-stamp in the receiver's pool, at the slot committees `K` of a run from `K`'s committee start.
-Only the receiving prefix is used. -/
-theorem honest_vote_early_pool_before_at
-    {K : AC.CommitteeDict sp.n}
-    (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
-      (AC.committeeStart sp.genesisRoot K))
-    (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
-    (hsvc : ResetService tr H g ΔF b hold)
-    (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
-    (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
-    {u : Nat} (hmargin : gbar g + 2 * sp.Δ ≤ sp.ts u)
-    {y : Fin sp.n} {j : Nat} (hy : y ∈ H (tr.time j))
-    {ell : ACLabel (goldilocksNode sp)} (hc : tr.projAC.CallAt y j ell)
-    (ht : sp.ts u + 2 * sp.Δ ≤ tr.time j) (hjb : tr.time j ≤ b)
-    {x : Fin sp.n} (hx : x ∈ H (tr.time j)) {i : Nat}
-    {e : AC.Em sp (List (FG.Att sp.n))}
-    (hv : AC.VoteAt tr.projAC x i e) (hes : e.msg.slot = u)
-    (hit : tr.time i ≤ tr.time j) (hK : CommitteeHalfUpTo tr H K g b) :
-    e.msg ∈ (tr.projAC.state y j).pool u ∧
-      (tr.projAC.state y j).voteStamp e.msg < AC.ETime.of (sp.ts u + 2 * sp.Δ) := by
-  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hf hcatch (hrun.time_nonneg j) hjb
-  exact honest_vote_early_pool_before_atWith
-    (Compose.Growing.goldilocks_ac_projection_from hrun hnc) hS hmargin hy hc ht
-    (fun k hkj hk => hnr y k (hrun.antitone (hrun.time_mono hkj) hy)
-      (Compose.projAC_restartAt.mp hk)) hx hv hes hit
-
 /-- Guarded native block service gives an early block stamp from historical acceptance.
 Only the receiver's restart history through its call is used. -/
 theorem blockStamp_early_of_historical_acceptance_atWith
@@ -265,27 +237,6 @@ theorem blockStamp_early_of_historical_acceptance_atWith
       linarith [sp.toParams.hΔ]) (Or.inl ht)
   simpa only [Trace.upTo_state tr.projAC y (d := tr.projAC.time j) (i := j)
     (fun q hq => hac.localRun.time_mono hq.le)] using hp
-
-/-- A historically honest acceptance supplies the receiver's strict block stamp,
-without retaining sender honesty until the receiving call, from any vote-permitted start. -/
-theorem blockStamp_early_of_historical_acceptance_at
-    {ini : Fin sp.n → (goldilocksNode sp).State}
-    (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
-    (hsvc : ResetService tr H g ΔF b hold) (hnr : NoRestartAfter tr H (gbar g))
-    {u : Nat} (hgu : gbar g ≤ sp.ts u)
-    {x y : Fin sp.n} {i j : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hx : x ∈ H (tr.time i)) (ha : tr.projAC.AcceptAt x i P)
-    (hti : tr.time i = sp.ts u)
-    (hy : y ∈ H (tr.time j)) {ell : ACLabel (goldilocksNode sp)}
-    (hc : tr.projAC.CallAt y j ell) (ht : sp.ts u + 2 * sp.Δ ≤ tr.time j)
-    (hPt : P ∈ ell.frame.tree) :
-    (tr.projAC.state y j).blockStamp P.root < AC.ETime.of (sp.ts u + 2 * sp.Δ) := by
-  exact blockStamp_early_of_historical_acceptance_atWith
-    (Compose.Growing.goldilocks_ac_projection_from hrun hnc)
-    (hsvc.toAC.syncACAt hrun le_rfl) hgu hx ha hti hy hc ht
-    (fun k hkj hk => hnr y k (hrun.antitone (hrun.time_mono hkj) hy)
-      (Compose.projAC_restartAt.mp hk)) hPt
 
 /-- A retained healthy AC prefix assembles the unique unanimous early pool.
 Only the proposal's block stamp is supplied separately from vote service. -/
@@ -338,83 +289,6 @@ theorem unanimous_early_pool_of_blockStamp_atWith
   obtain ⟨_, rfl⟩ := AC.one_vote_per_slotU sp _ _ _ _ hr.toU x hx q i e' e he' hv'
     ((AC.state_pool_slotU sp hr.toU hS.run.vstart hy j u _ hm'').trans hes.symm)
   rfl
-
-/-- Early proposal resolution needs historical block relay only for the block
-stamp. Vote delivery and uniqueness are charged at the receiving cut. The pool holds the votes
-of the honest members of the slot committee `K u`, for a run from `K`'s committee start. -/
-theorem unanimous_early_pool_of_blockStamp_at
-    {K : AC.CommitteeDict sp.n}
-    (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
-      (AC.committeeStart sp.genesisRoot K))
-    (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
-    (hsvc : ResetService tr H g ΔF b hold)
-    (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
-    (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
-    {u : Nat} (hmargin : gbar g + 2 * sp.Δ ≤ sp.ts u)
-    {P : AC.Blk sp.n (List (FG.Att sp.n))} (hPs : P.slot = u)
-    (hun : ∀ x i e, x ∈ H (tr.time i) → AC.VoteAt tr.projAC x i e →
-      e.msg.slot = u → e.msg.head = P.root)
-    {y : Fin sp.n} {j : Nat} (hy : y ∈ H (tr.time j))
-    {ell : ACLabel (goldilocksNode sp)} (hc : tr.projAC.CallAt y j ell)
-    (ht : sp.ts u + 2 * sp.Δ ≤ tr.time j) (hjb : tr.time j ≤ b)
-    (hPt : P ∈ ell.frame.tree)
-    (hbs : (tr.projAC.state y j).blockStamp P.root <
-      AC.ETime.of (sp.ts u + 2 * sp.Δ))
-    (hvotes : ∀ x, x ∈ H (tr.time j) → x ∈ K.committee u → ∃ i e,
-      AC.VoteAt tr.projAC x i e ∧ e.msg.slot = u ∧ tr.time i ≤ tr.time j)
-    (hK : CommitteeHalfUpTo tr H K g b) :
-    ∀ x, x ∈ H (tr.time j) → x ∈ K.committee u → ∃ v ∈ (tr.projAC.state y j).pool u,
-      v.val = x ∧ v.head = P.root ∧
-      AC.resolutionTime (tr.projAC.state y j) ell.frame v <
-        AC.ETime.of (sp.ts u + 2 * sp.Δ) ∧
-      ∀ v' ∈ (tr.projAC.state y j).pool u, v'.val = x → v' = v := by
-  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hf hcatch (hrun.time_nonneg j) hjb
-  exact unanimous_early_pool_of_blockStamp_atWith
-    (Compose.Growing.goldilocks_ac_projection_from hrun hnc) hS hmargin hPs hun hy hc ht
-    (fun k hkj hk => hnr y k (hrun.antitone (hrun.time_mono hkj) hy)
-      (Compose.projAC_restartAt.mp hk)) hPt hbs hvotes
-
-/-- The warm route assembles the early unanimous pool using only joinedness at
-the vote deadline and historical honesty of the proposal's first acceptance, for the honest
-members of the slot committee `K u` of a run from `K`'s committee start. -/
-theorem unanimous_early_pool_of_acceptance_at
-    {K : AC.CommitteeDict sp.n}
-    (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
-      (AC.committeeStart sp.genesisRoot K))
-    (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
-    (hsvc : ResetService tr H g ΔF b hold)
-    (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
-    (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
-    {u : Nat} (hmargin : gbar g + 2 * sp.Δ ≤ sp.ts u)
-    (hjoin : ∀ x, x ∈ H (sp.ts u + sp.Δ) → AC.JoinedAt tr.projAC x (sp.ts u + sp.Δ))
-    {P : AC.Blk sp.n (List (FG.Att sp.n))} (hPs : P.slot = u)
-    (hun : ∀ x i e, x ∈ H (tr.time i) → AC.VoteAt tr.projAC x i e →
-      e.msg.slot = u → e.msg.head = P.root)
-    {z : Fin sp.n} {a : Nat} (hz : z ∈ H (tr.time a))
-    (ha : tr.projAC.AcceptAt z a P) (hta : tr.time a = sp.ts u)
-    {y : Fin sp.n} {j : Nat} (hy : y ∈ H (tr.time j))
-    {ell : ACLabel (goldilocksNode sp)} (hc : tr.projAC.CallAt y j ell)
-    (ht : sp.ts u + 2 * sp.Δ ≤ tr.time j) (hjb : tr.time j ≤ b)
-    (hPt : P ∈ ell.frame.tree) (hK : CommitteeHalfUpTo tr H K g b) :
-    ∀ x, x ∈ H (tr.time j) → x ∈ K.committee u → ∃ v ∈ (tr.projAC.state y j).pool u,
-      v.val = x ∧ v.head = P.root ∧
-      AC.resolutionTime (tr.projAC.state y j) ell.frame v <
-        AC.ETime.of (sp.ts u + 2 * sp.Δ) ∧
-      ∀ v' ∈ (tr.projAC.state y j).pool u, v'.val = x → v' = v := by
-  have hgu : gbar g ≤ sp.ts u := by linarith [sp.toParams.hΔ]
-  have hshort : sp.ts u + sp.Δ ≤ tr.time j := by linarith [sp.toParams.hΔ]
-  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hf hcatch
-    (show 0 ≤ sp.ts u + sp.Δ by
-      linarith [AC.gbar_nonneg g, sp.toParams.hΔ]) (hshort.trans hjb)
-  have hvotes := honest_votes_of_joined_before_at hS hgu hjoin
-  exact unanimous_early_pool_of_blockStamp_at hrun hnc hsvc hawake hf hcatch hnr
-    hmargin hPs hun hy hc ht hjb hPt
-    (blockStamp_early_of_historical_acceptance_at hrun hnc hsvc hnr hgu hz ha hta hy hc ht hPt)
-    (fun x hx hxK => by
-      obtain ⟨i, e, hv, hes, hit⟩ := hvotes x (hrun.antitone hshort hx) hxK
-      exact ⟨i, e, hv, hes, hit.trans hshort⟩) hK
 
 /-- Wakefulness and the receiver's restart cutoff produce the actual joined update, whether or
 not its tick signs, from any vote-permitted start. -/

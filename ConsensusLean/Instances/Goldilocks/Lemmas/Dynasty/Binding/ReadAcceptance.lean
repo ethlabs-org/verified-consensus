@@ -123,39 +123,6 @@ theorem accepted_of_first_match {sp : AC.ACParams} {binding : VoteBinding}
     rw [ite_eq_right (fun h => hfirst q hq h.1)]
 
 set_option backward.isDefEq.respectTransparency false in
-/-- The first selected-finality receipt is accepted exactly, with no assumption
-that later tests have different events. This is the block-local acceptance bridge. -/
-theorem selected_block_acceptance {sp : AC.ACParams} {binding : VoteBinding}
-    {V : Type} [DecidableEq V] (epochOf : Nat → Nat) (key : Fin sp.n ≃ V)
-    (st : AsChainShape.State sp (canonicalRegistry _ epochOf) binding) (B : Blk sp)
-    (hs : Store.Reachable AsChainShape.encodeAC (goldilocksNode sp).genesisPayload st.fg)
-    {next : Store sp.toParams (AC.Payload sp.n) (canonicalRegistry _ epochOf)}
-    (htime : ¬ sp.toParams.slotOf st.envelope.now < B.slot)
-    (hadmit : Store.onBlock AsChainShape.encodeAC st.fg B = some next)
-    {p : Nat × Nat}
-    (hselect : bestFinal (st.fg.chainState (B.parent.getD sp.genesisRoot)).cfg
-      (countingState (st.fg.chainState (B.parent.getD sp.genesisRoot))
-        (Store.blockView AsChainShape.encodeAC B)) = some p) :
-    ∃ r ∈ AsChainShape.receipts st B,
-      r.preState = st.fg.chainState (B.parent.getD sp.genesisRoot) ∧
-      r.test.height = p.1 ∧ r.test.previous = r.preState.cfg.previous ∧
-      r.test.current = r.preState.cfg.current ∧ r.test.passed = true ∧
-      r.checkpoint = some p.2 ∧
-      AsChainShape.accepted epochOf key st
-        { st with consumed := st.consumed ++ AsChainShape.receipts st B }
-        (AsChainShape.reindexEvent key (AsChainShape.testEvent sp epochOf r)) =
-          some ((AsChainShape.prefixThrough sp.genesisRoot p.2 r.candidate).map (·.root)) := by
-  obtain ⟨r, rs, he, hpre, _, hh, _, hp, hc, hpass, hroot⟩ :=
-    selected_receipt_first st B hs htime hadmit hselect
-  refine ⟨r, he ▸ List.mem_cons_self, hpre, hh, hp, hc, hpass, hroot, ?_⟩
-  refine accepted_of_first_match epochOf key _ _ r [] rs ?_ hpass hroot ?_
-  · change (st.consumed ++ AsChainShape.receipts st B).drop st.consumed.length = _
-    rw [List.drop_left, he]
-    rfl
-  · intro q hq
-    cases hq
-
-set_option backward.isDefEq.respectTransparency false in
 /-- A selected-finality batch accepts its checkpoint in the full transition
 segment. Earlier batches cannot shadow it when their candidate tips differ. -/
 theorem selected_batch_acceptance {sp : AC.ACParams} {binding : VoteBinding}
@@ -291,77 +258,6 @@ theorem cached_finality_event {sp : AC.ACParams} {R : Registry sp.n}
   obtain ⟨s, votes, candidate, hf⟩ := replay_finality_event _ hr hpos
   refine ⟨Y, hY, (st.chainState Y.root).hF, s, votes, candidate, ?_⟩
   simpa only [show (st.chainState Y.root).F = st.F.root from hF] using hf
-
-/-- A justification receipt accepts its exact target, not merely its quorum verdict. -/
-theorem justification_checkpoint {sp : AC.ACParams} {R : Registry sp.n}
-    {binding : VoteBinding} {r : AsChainShape.Receipt sp R}
-    (ho : AsChainShape.ReceiptOrigin (binding := binding) r)
-    (hh : r.test.height = r.preState.h)
-    (b : FGBlock sp.n) (hb : r.candidate.getLast? = some b)
-    (hg : JustificationGuard r.preState.cfg
-      (finalizedCountingState r.preState.cfg
-        (countingState r.preState b))) :
-    r.checkpoint = some r.preState.Th := by
-  obtain ⟨st, B, hs, hr⟩ := (AsChainShape.receiptOrigin_iff r).mp ho
-  obtain ⟨hc, hp, ht⟩ := AsChainShape.mem_receipts st B hr
-  have hrp := (AsChainShape.receipt_origin_facts ho).2.1
-  have ordered := replay_ordered _ hrp
-  have hlast : b = Store.blockView AsChainShape.encodeAC B := by
-    rw [hc, List.getLast?_concat] at hb
-    exact (Option.some.inj hb).symm
-  rw [hlast, hp] at hg
-  obtain ⟨next, hn⟩ := AsChainShape.test_admission st B ht
-  have timely : ¬ sp.toParams.slotOf st.envelope.now < B.slot := by
-    intro h
-    unfold Node.blockTests at ht
-    rw [ite_eq_left h] at ht
-    cases ht
-  have tests := AsChainShape.blockTests_of_admitted st.node st.envelope.now B timely hn
-  obtain ⟨⟨test, i⟩, hm, he⟩ := List.mem_map.mp hr
-  have hidx := List.mk_mem_zipIdx_iff_getElem?.mp hm
-  obtain ⟨pr, t, hpar, _, _, _, htrans, _⟩ := Store.onBlock_eq_some hn
-  have htrans' : stateTransition { sp.toParams.fg with registry := R }
-      (st.fg.chainState (B.parent.getD sp.genesisRoot))
-      (Store.blockView AsChainShape.encodeAC B) = some t := by
-    rw [hpar]; exact htrans
-  dsimp only [AsChainShape.State.node, Params.fg] at tests hidx hg
-  rw [tests] at hidx
-  unfold transitionTests at hidx
-  dsimp only [Params.fg] at hidx
-  split_ifs at hidx with hadm
-  case neg => cases hidx
-  simp only [List.append_nil] at hidx
-  have height : test.height = (st.fg.chainState (B.parent.getD sp.genesisRoot)).h := by
-    rw [← hp]
-    exact (congrArg (fun x : AsChainShape.Receipt sp R => x.test.height) he).trans hh
-  have hmid := countingState_fields
-    (st.fg.chainState (B.parent.getD sp.genesisRoot)) (Store.blockView AsChainShape.encodeAC B)
-  have index : i = (countingState
-      (st.fg.chainState (B.parent.getD sp.genesisRoot))
-      (Store.blockView AsChainShape.encodeAC B)).pending.length := by
-    by_contra hne
-    obtain ⟨hi, htest⟩ := List.getElem?_eq_some_iff.mp hidx
-    simp only [List.length_append, List.length_map, List.length_singleton] at hi
-    have hil : i < (countingState
-        (st.fg.chainState (B.parent.getD sp.genesisRoot))
-        (Store.blockView AsChainShape.encodeAC B)).pending.length := by omega
-    rw [List.getElem_append_left (by simpa using hil), List.getElem_map] at htest
-    have heh := congrArg QuorumTest.height htest
-    dsimp only at heh
-    have mem := List.getElem_mem hil
-    have eqp := hmid.2.2.2.2.trans (congrArg (·.pending) hp.symm)
-    have mem' := (congrArg (fun ps => _ ∈ ps) eqp).mp mem
-    have hpend := ordered.pending _ mem'
-    have hlt := ordered.hj_lt_h
-    rw [hp] at hlt hpend
-    omega
-  rw [← he]
-  dsimp only
-  rw [ite_eq_right (by omega), ite_eq_left ⟨index, hg⟩]
-  rw [← hp]
-  exact congrArg some ((finalizedCountingState_fields r.preState.cfg
-    (countingState r.preState (Store.blockView AsChainShape.encodeAC B))).2.1.trans
-      (countingState_fields r.preState (Store.blockView AsChainShape.encodeAC B)).2.1)
 
 set_option backward.isDefEq.respectTransparency false in
 /-- A finality event on the reader's history is accepted by the original handler

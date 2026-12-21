@@ -39,18 +39,6 @@ theorem nativeTrace_block_proposer_credential (hv : rho.ExecutionValid)
   intro b hb
   cases hb
 
-/-- Held non-genesis proposals at honest micro-prefixes retain their credentials. -/
-theorem projectedTrace_held_proposer_credential (hv : rho.ExecutionValid)
-    {B : Blk (S.params (pubOf E) hn)}
-    (hb : B ∈ (projectedTrace S epochOf rho hn).HonestBlocksAt
-      (fun t => {y | rho.key y ∉ rho.faultyAt t}))
-    (hg : B.root ≠ (S.params (pubOf E) hn).genesisRoot) :
-    B.proposer ∈ rho.sel (.proposer B.slot) := by
-  have ho := (projected_held_auth S epochOf rho hn hv hb hg).2.2
-  apply rho.selected_of_observed hv ho (Model.Obj.Contains.refl _) rfl
-  intro b hb
-  cases hb
-
 /-- An AC frame is the native store's frame at that very micro cut. -/
 theorem nativeACTrace_frame_eq {y : Fin (Fintype.card V)} {k : Nat}
     {l : ACLabel (goldilocksNode (S.params (pubOf E) hn))}

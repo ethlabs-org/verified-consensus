@@ -343,28 +343,6 @@ theorem receipt_pending_released (hv : rho.ExecutionValid) (v : V) (i : Nat)
     [rho.runDuties_cons, rho.runDuties_nil, List.append_nil]
   exact hrel
 
-/-- Successful recursive receipt admission is forwarded by the same delivery
-event, with the exact native acceptance clock. -/
-theorem receipt_acceptance_released (hv : rho.ExecutionValid) (v : V) (i : Nat)
-    (o : Wire (Fintype.card V) S.vote) (t : Time)
-    (he : rho.events[i]? = some (.deliver v o t))
-    (B : Blk (S.params (pubOf E) hn))
-    (hc : .fg (.block B true) ∈ visitCuts (stateAt S epochOf rho hn v i).envelope.voteIO
-      (Model.digests rho.hash o) (stateAt S epochOf rho hn v i) o) :
-    ∃ p : Option (Wire (Fintype.card V) S.vote),
-      forwardObj (S.params (pubOf E) hn) (rho.ownKey v)
-        (stateAt S epochOf rho hn v i).envelope.now p B ∈ rho.releasesAt i := by
-  obtain ⟨p, hp⟩ := visitCuts_acceptance_pending _ _ _ o B
-    (stateAt_wrappersCover S epochOf rho hn v i) hc
-  refine ⟨p, receipt_pending_released S epochOf rho hn hv v i o t he _ ?_⟩
-  rw [pendingWrappers_eq]
-  have hkey := (congrArg Prod.fst
-    (process_identity (stateAt S epochOf rho hn v i) o (Model.digests rho.hash o))).trans
-      (self_eq_ownKey S epochOf rho hn v i)
-  dsimp only [Prod.fst] at hkey
-  rw [hkey]
-  exact List.mem_map.mpr ⟨_, hp, rfl⟩
-
 end Consensus.Goldilocks.Dynasty.Simulation
 
 end

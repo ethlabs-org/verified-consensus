@@ -280,13 +280,5 @@ theorem dynamic_obligations_sufficient : DynamicObligationsSufficient F K := by
           realizable := fun hn => (hr hn).1
           nonVacuous := fun hn => (hr hn).2 }
 
-theorem dynamic_regimes_realizable (h : Valset.DynamicShapeObligations F K) :
-    DynamicRegimesRealizable F K.base := by
-  exact h.active
-
-theorem dynamic_extraction_faithful (h : Valset.DynamicShapeObligations F K) :
-    DynamicExtractionFaithful F := by
-  exact h.fidelity
-
 end Consensus.Review
 end

@@ -19,25 +19,6 @@ variable {V : Type} [Fintype V] [DecidableEq V]
 
 include hv hcol hahead hb
 
-/-- A native confirmed read stays below the historical origin chain, including
-when its effective record falls back to the finalized cache. -/
-theorem native_confirmed_read_on_chain_at
-    (hinv : SleepyInvariantUpTo (projectedTrace S epochOf run.2 hn)
-      (fun t => {y | run.2.key y ∉ run.2.faultyAt t}) run.2.horizon)
-    {y : Fin (Fintype.card V)} {i : Nat} {t : Time}
-    (ht : 0 ≤ t) (hi : ∀ k < i,
-      (projectedTrace S epochOf run.2 hn).time k ≤ t)
-    (htb : t ≤ run.2.horizon) (hy : run.2.key y ∉ run.2.faultyAt t) (u : Time) :
-    let tr := projectedTrace S epochOf run.2 hn
-    let H := fun t => {y | run.2.key y ∉ run.2.faultyAt t}
-    (goldilocksNode (S.params (Model.pubOf run.1) hn)).confirmed
-        (tr.state y i).ac (Node.frame (tr.state y i)) u ∈ tr.HonestBlocksAt H ∧
-      OnOriginChainWithin tr H
-        ((goldilocksNode (S.params (Model.pubOf run.1) hn)).confirmed
-          (tr.state y i).ac (Node.frame (tr.state y i)) u) run.2.horizon := by
-  let facts := native_sleepy_historicalFacts S epochOf run hn hv hcol ahead hahead hb
-  exact SleepyKernel.confirmed_read_on_chain_at facts.coherent facts.store hinv ht hi htb hy u
-
 /-- Native confirmed reads at separate honest observations are compatible in
 the historical universe, without requiring honesty at a common later cut. -/
 theorem native_confirmed_reads_compatible_at

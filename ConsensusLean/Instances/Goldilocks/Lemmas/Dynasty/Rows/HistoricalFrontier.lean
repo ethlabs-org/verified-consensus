@@ -286,37 +286,6 @@ theorem native_historical_vote_frame_at
       Anc (tr.HonestBlocksAt H) B ℓ.frame.F :=
   native_historical_vote_frame_upTo S epochOf run hn hv hcol ahead hahead hb le_rfl hKB hsync hBK
 
-/-- `native_historical_frontier_upTo` at the horizon. -/
-theorem native_historical_frontier_at
-    {K : AC.CommitteeDict (Fintype.card V)}
-    (hKB : CommitteeFacts (projectedTrace S epochOf run.2 hn)
-      (fun t => {y | run.2.key y ∉ run.2.faultyAt t}) K)
-    {ΔF : Time}
-    (hsync : SleepyServiceBefore (projectedTrace S epochOf run.2 hn)
-      (fun t => {y | run.2.key y ∉ run.2.faultyAt t}) ΔF run.2.horizon)
-    (hBK : CommitteeBoundsFrom (projectedTrace S epochOf run.2 hn)
-      (fun t => {y | run.2.key y ∉ run.2.faultyAt t}) K 0 run.2.horizon) :
-    let tr := projectedTrace S epochOf run.2 hn
-    let H := fun t => {y | run.2.key y ∉ run.2.faultyAt t}
-    ∀ g s, HealedOriginsBelow tr H g 0 0 s run.2.horizon ∧
-      HealedVotesBelow tr H g 0 0 s run.2.horizon :=
-  native_historical_frontier_upTo S epochOf run hn hv hcol ahead hahead hb le_rfl hKB hsync hBK
-
-/-- `native_historical_sleepy_invariant_upTo` at the horizon. -/
-theorem native_historical_sleepy_invariant_at
-    {K : AC.CommitteeDict (Fintype.card V)}
-    (hKB : CommitteeFacts (projectedTrace S epochOf run.2 hn)
-      (fun t => {y | run.2.key y ∉ run.2.faultyAt t}) K)
-    {ΔF : Time}
-    (hsync : SleepyServiceBefore (projectedTrace S epochOf run.2 hn)
-      (fun t => {y | run.2.key y ∉ run.2.faultyAt t}) ΔF run.2.horizon)
-    (hBK : CommitteeBoundsFrom (projectedTrace S epochOf run.2 hn)
-      (fun t => {y | run.2.key y ∉ run.2.faultyAt t}) K 0 run.2.horizon) :
-    SleepyInvariantUpTo (projectedTrace S epochOf run.2 hn)
-      (fun t => {y | run.2.key y ∉ run.2.faultyAt t}) run.2.horizon :=
-  native_historical_sleepy_invariant_upTo S epochOf run hn hv hcol ahead hahead hb hv.horizon_nonneg
-    le_rfl hKB hsync hBK
-
 /-- Native delivery and η-sleepy committee participation through `b` discharge all
 invariant suppliers up to `b`, with no horizon or observation budget beyond the pair
 budget. -/

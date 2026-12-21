@@ -121,28 +121,6 @@ theorem opening_counted (gp : FGParams) {c : List (FGBlock gp.n)}
   · rw [hcEq, ← hheight]
     exact entryState_append gp hf (B :: suf)
 
-/-- Before finalizing height j, a counting dynasty is at most one beyond the
-entry of j-1. Thus the extremal dynasty forces that entry and j's entry to agree. -/
-theorem counting_dynasty_path_bound (gp : FGParams)
-    {c d pre suf : List (FGBlock gp.n)} {s e f : ChainState gp.n gp.registry.App}
-    {j : Nat} (hp : replay gp pre = some s) (ha : OuterAuthenticated gp c d)
-    (he : c = pre ++ suf) (hf : s.hF < j)
-    (hj : entryState gp c j = some e) (hj' : entryState gp c (j - 1) = some f) :
-    s.cfg.dynasty ≤ e.cfg.dynasty + 1 ∧
-      (s.cfg.dynasty = e.cfg.dynasty + 1 → f.cfg.dynasty = e.cfg.dynasty) := by
-  have hfe := entryState_dynasty_mono gp hj' hj (Nat.sub_le _ _)
-  have hsf : s.cfg.dynasty ≤ f.cfg.dynasty + 1 := by
-    by_cases hz : s.cfg.dynasty = 0
-    · omega
-    · have hap := outerAuthenticated_prefix gp ha ⟨suf, he.symm⟩ (List.prefix_refl d)
-      obtain ⟨h, root, u, _, hh, _, hu, _, hd⟩ :=
-        rotation_trigger gp hp hap (by omega)
-      have huc : entryState gp c h = some u := by
-        rw [he]; exact entryState_append gp hu suf
-      have huf := entryState_dynasty_mono gp huc hj' (by omega)
-      omega
-  exact ⟨by omega, by omega⟩
-
 private theorem uses_of_captured_index (gp : FGParams)
     {c pre suf : List (FGBlock gp.n)} {s : ChainState gp.n gp.registry.App}
     {p : Snapshot (Fin gp.n)} (he : c = pre ++ suf)

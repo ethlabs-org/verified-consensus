@@ -134,17 +134,6 @@ theorem extends_process (st : KStore P ACP) (l : List (NodeBlock P ACP)) :
     | none => exact Extends.refl st
     | some st' => exact extends_onBlock δ gate h
 
-theorem reachable_process {acp₀ : ACP} {st : KStore P ACP} (h : Reachable δ gate acp₀ st)
-    (l : List (NodeBlock P ACP)) : Reachable δ gate acp₀ (process δ gate st l) := by
-  induction l generalizing st with
-  | nil => rwa [process_nil]
-  | cons B l ih =>
-    rw [process_cons]
-    apply ih
-    cases hB : onBlock δ gate st B with
-    | none => exact h
-    | some st' => exact Reachable.block B h hB
-
 /-- Every block added by handling a list is a block of the list, under its own root. -/
 theorem process_kept_cases (st : KStore P ACP) (l : List (NodeBlock P ACP)) {r : Nat}
     {X : NodeBlock P ACP} (h : (process δ gate st l).kept r = some X) :
@@ -188,16 +177,6 @@ theorem sameRootσ_of_sub_coherent {acp₀ : ACP} {a b : KStore P ACP}
   have hYr := kept_keyed hb hY
   exact hU X (haU (mem_keptSet.2 (hXr ▸ hX))) Y (hbU (mem_keptSet.2 (hYr ▸ hY)))
     (hXr.trans hYr.symm)
-
-/-- The `K` of a receiver after a visit lies in a set holding its `K` before and the visited
-blocks. -/
-theorem process_keptSet_sub {st : KStore P ACP} (l : List (NodeBlock P ACP))
-    {U : Set (NodeBlock P ACP)} (hst : st.keptSet ⊆ U)
-    (hl : ∀ X ∈ l, X ∈ U) : (process δ gate st l).keptSet ⊆ U := by
-  intro X hX
-  rcases process_kept_cases δ gate st l (mem_keptSet.1 hX) with h' | ⟨h', -⟩
-  · exact hst (mem_keptSet.2 h')
-  · exact hl X h'
 
 /-- A node of an envelope is *sound* for a receiver whose store is `D` before the visit and `R`
 after it: some store `src` with the same states as `R` on their shared roots kept the node's
@@ -297,83 +276,6 @@ theorem depEnv_kept {dst : KStore P ACP} {e : DepEnv (NodeBlock P ACP)}
   rcases process_kept_cases δ gate dst e.visit hX with h | ⟨hm, hr⟩
   · rw [hnew X h]
   · rw [hnc X hm hr]
-
-/-- Ancestry in a set coherent with a reachable `K` ends in `K` stays inside `K`. -/
-private theorem anc_kept_of_anc {acp₀ : ACP} {st : KStore P ACP} (h : Reachable δ gate acp₀ st)
-    {U : Set (NodeBlock P ACP)}
-    (hU : ∀ X ∈ U, ∀ Y ∈ st.keptSet, X.root = Y.root → X = Y) {A B : NodeBlock P ACP}
-    (hAB : Goldilocks.Anc U A B) (hB : B ∈ st.keptSet) : Goldilocks.Anc st.keptSet A B := by
-  induction hAB with
-  | refl => exact Relation.ReflTransGen.refl
-  | @tail Y Z _ e ih =>
-    rcases kept_parent_closed h hB with rfl | ⟨W, hW, hWp⟩
-    · cases e.2.2
-    · obtain rfl : Y = W := hU Y e.1 W hW (Option.some.inj (e.2.2.symm.trans hWp))
-      exact (ih hW).tail ⟨hW, hB, e.2.2⟩
-
-/-- **Relay of a dependency envelope into `Σ.T`.** For a reachable receiver, in addition to the
-premises of `depEnv_kept`: when the envelope's block extends the receiver's `Σ.F` (after the
-visit) inside a set of blocks that holds no other block under a root of the receiver's `K`,
-visiting the envelope puts the block in `Σ.T` (FG acceptance, not delivery). -/
-theorem depEnv_accepted_of_anc_F {acp₀ : ACP} {dst : KStore P ACP} {e : DepEnv (NodeBlock P ACP)}
-    (hdst : Reachable δ gate acp₀ dst)
-    (hs : ∀ d, e.Contains d → NodeSound δ gate dst (process δ gate dst e.visit) d)
-    (hnew : ∀ X, dst.kept e.block.root = some X → X = e.block)
-    (hnc : ∀ X ∈ e.visit, X.root = e.block.root → X = e.block)
-    {U : Set (NodeBlock P ACP)}
-    (hU : ∀ X ∈ U, ∀ Y ∈ (process δ gate dst e.visit).keptSet, X.root = Y.root → X = Y)
-    (hFB : Goldilocks.Anc U (process δ gate dst e.visit).F e.block) :
-    e.block ∈ (process δ gate dst e.visit).tree := by
-  have hreach := reachable_process δ gate hdst e.visit
-  exact kept_ext_F_sub_tree hreach
-    (anc_kept_of_anc δ gate hreach hU hFB (depEnv_kept δ gate hs hnew hnc))
-
-/-- A node released by an honest source: a reachable source store `src` whose `K` lies in the
-authenticated set `U` kept the node's block, and the node's dependencies carry its parent and
-every root that the gate names for it, except genesis (which every receiver keeps). This is
-the shape of a forwarding envelope built by an honest node at its `K` admissions (rule 6); the
-remaining bridge to the run is that each nested envelope of an honest release was released,
-hence `K`-admitted, by its signer (`released_forward_source_acceptance_at` for parents). -/
-def HonestNode (acp₀ : ACP) (U : Set (NodeBlock P ACP)) (e : DepEnv (NodeBlock P ACP)) : Prop :=
-  ∃ src src' : KStore P ACP, ∃ pr, Reachable δ gate acp₀ src ∧ src.keptSet ⊆ U ∧
-    e.block.parent = some pr ∧ keep δ gate src e.block = some src' ∧
-    (pr = P.genesisRoot ∨ ∃ d ∈ e.deps, d.block.root = pr) ∧
-    ∀ w ∈ gate (src.σ pr) e.block.fgView, w = P.genesisRoot ∨ ∃ d ∈ e.deps, d.block.root = w
-
-/-- **Honest nodes are sound.** A node released by an honest source is sound for any reachable
-receiver whose `K` after the visit lies in the same root-injective authenticated set. -/
-theorem nodeSound_of_honestNode {acp₀ : ACP} {U : Set (NodeBlock P ACP)}
-    (hU : ∀ X ∈ U, ∀ Y ∈ U, X.root = Y.root → X = Y) {D R : KStore P ACP}
-    (hD : Reachable δ gate acp₀ D) (hR : Reachable δ gate acp₀ R) (hRU : R.keptSet ⊆ U)
-    {e : DepEnv (NodeBlock P ACP)} (he : HonestNode δ gate acp₀ U e) : NodeSound δ gate D R e := by
-  obtain ⟨src, src', pr, hsrc, hsU, hpr, hkeep, hpc, hwit⟩ := he
-  have hg : (D.kept P.genesisRoot).isSome :=
-    Option.isSome_iff_exists.2 ⟨_, mem_keptSet.1 (genesis_mem_keptSet hD)⟩
-  refine ⟨src, src', pr, hpr, hkeep, sameRootσ_of_sub_coherent δ gate hsrc hR hU hsU hRU, ?_, ?_⟩
-  · rcases hpc with rfl | h
-    · exact Or.inl hg
-    · exact Or.inr h
-  · intro w hw
-    rcases hwit w hw with rfl | h
-    · exact Or.inl hg
-    · exact Or.inr h
-
-/-- **Relay of an honest envelope into `K`.** A reachable receiver keeps the block of an
-envelope whose every node was released by an honest source, when its `K` before the visit and
-the visited blocks lie in one root-injective authenticated set with the envelope's block. -/
-theorem depEnv_kept_of_honest {acp₀ : ACP} {U : Set (NodeBlock P ACP)}
-    (hU : ∀ X ∈ U, ∀ Y ∈ U, X.root = Y.root → X = Y) {dst : KStore P ACP}
-    (hdst : Reachable δ gate acp₀ dst) (hdU : dst.keptSet ⊆ U) {e : DepEnv (NodeBlock P ACP)}
-    (hvU : ∀ X ∈ e.visit, X ∈ U) (hs : ∀ d, e.Contains d → HonestNode δ gate acp₀ U d) :
-    e.block ∈ (process δ gate dst e.visit).keptSet := by
-  have hbU : e.block ∈ U := by
-    cases e with
-    | mk ds B => exact hvU _ (by rw [DepEnv.visit_mk]; simp [DepEnv.block_mk])
-  refine depEnv_kept δ gate (fun d hd => nodeSound_of_honestNode δ gate hU hdst
-    (reachable_process δ gate hdst e.visit) (process_keptSet_sub δ gate e.visit hdU hvU)
-    (hs d hd)) (fun X hX => ?_) (fun X hX hr => hU X (hvU X hX) _ hbU hr)
-  have hXr := kept_keyed hdst hX
-  exact hU X (hdU (mem_keptSet.2 (hXr ▸ hX))) _ hbU hXr
 
 end KStore
 

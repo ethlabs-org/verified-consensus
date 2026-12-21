@@ -188,25 +188,5 @@ namespace Consensus.Goldilocks.Dynasty.Node
 
 variable {sp : AC.ACParams} {R : Registry sp.n}
 
-/-- Native FG cuts never alter the installed vote gate; AC cuts preserve it by
-the AC handler law, independently of the block-acceptance law. -/
-theorem cutPost_mayVote (encode : AC.Payload sp.n → Nat) (self : Fin sp.n) (t : Time)
-    (st : NodeState (goldilocksNode sp) R) (c : Cut (goldilocksNode sp)) :
-    (cutPost encode self t st c).ac.mayVote = st.ac.mayVote := by
-  cases c with
-  | ac l =>
-    rw [cutPost_ac]
-    exact AC.step_mayVote self st.ac l.frame t l.call
-  | fg l => rw [cutPost_fg_ac]
-
-/-- The installed gate is unchanged at every finite prefix of native micro-cuts. -/
-theorem foldl_cutPost_mayVote (encode : AC.Payload sp.n → Nat) (self : Fin sp.n) (t : Time)
-    (st : NodeState (goldilocksNode sp) R) (cs : List (Cut (goldilocksNode sp))) :
-    (cs.foldl (cutPost encode self t) st).ac.mayVote = st.ac.mayVote := by
-  induction cs generalizing st with
-  | nil => rfl
-  | cons c cs ih =>
-    rw [List.foldl_cons, ih, cutPost_mayVote]
-
 end Consensus.Goldilocks.Dynasty.Node
 end

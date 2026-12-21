@@ -210,28 +210,6 @@ theorem final_four_designated_of_duties (Q : FinalQueryAt S A V cfg) {start : Na
     let ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, _⟩ := h a
     ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩⟩
 
-set_option backward.isDefEq.respectTransparency false in
-/-- Four accepted finality anchors at the final gap, each proposed by its slot's
-designated proposer, which stays honest one delay after the slot start. -/
-theorem final_four_designated (Q : FinalQueryAt S A V cfg) :
-    ∃ (start : Nat) (B : Fin 4 → Blk Q.params) (q : Fin 4 → Nat),
-      StrictMono (fun a => q a + 1) ∧ ∀ a,
-        Compose.OwnProposalAt (Goldilocks.Simulation.dgOf Q.run.2.hash S.genesisRoot)
-          Q.trace (B a).proposer (q a) (q a + 1) (B a) ∧
-        (B a).slot = start + a.val * A.finalSlots ∧ 0 < (B a).slot ∧
-        Q.query < Q.trace.time (q a + 1) ∧
-        Q.trace.time (q a + 1) + Q.params.Δ ≤ Q.deadline ∧
-        Q.trace.time (q a + 1) = Q.params.toParams.slotTime (B a).slot ∧
-        Regimes.Growing.ReadyAt Q.trace Q.keys Q.duration (B a).proposer
-          (Q.trace.time (q a + 1)) ∧
-        Q.trace.AcceptAt (B a).proposer (q a + 1) (B a) ∧
-        Generic.HonestProposal Q.trace
-          (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t})
-          (NodeAsChainShape.CanonicalTrace.runProposer Q.run.2 Q.hn)
-          (B a).slot (B a).proposer (q a + 1) (B a) := by
-  obtain ⟨start, hd⟩ := final_window_duties Q
-  exact ⟨start, final_four_designated_of_duties Q hd⟩
-
 /-- The final anchors span at most the timeout `δt` slots. -/
 theorem final_anchor_span {start : Nat} :
     start + 3 * A.finalSlots ≤ start + S.δt := by

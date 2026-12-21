@@ -59,10 +59,6 @@ def SupportedHeads (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n)) (q : 
   {W | W ∈ tr.HonestBlocksAt H ∧
     ∃ x k e', HVoteAt tr H x k e' ∧ e'.msg.slot ≤ q ∧ W.root = e'.msg.head}
 
-theorem mem_supportedHeads {q : Nat} {W : AC.Blk sp.n (List (FG.Att sp.n))} :
-    W ∈ SupportedHeads tr H q ↔ W ∈ tr.HonestBlocksAt H ∧
-      ∃ x k e', HVoteAt tr H x k e' ∧ e'.msg.slot ≤ q ∧ W.root = e'.msg.head := Iff.rfl
-
 /-- **The universe bridge.** The stores of the run up to cut `i`, read as witnessed stores, with
 honesty at `t_i` and `U = tr.HonestBlocksAt H`. -/
 theorem witnessedRead_at (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)

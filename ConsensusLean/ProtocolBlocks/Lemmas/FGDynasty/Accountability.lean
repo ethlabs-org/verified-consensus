@@ -236,38 +236,5 @@ theorem common_snapshot_of_countedAt (gp : FGParams) {j : Nat}
   exact common_snapshot_le gp j (fun i _ => safetyAt gp i) hc hd ha
     he hp he' hp' hs.1 htip ht.2 no hle
 
-theorem chainAccountability (gp : FGParams) : ChainAccountability gp := by
-  intro c d s t hc hd ha conflict
-  have hs := replay_ordered gp hc
-  have ht := replay_ordered gp hd
-  have ps : 1 ≤ s.hF := by
-    by_contra hn
-    have hg := hs.final_zero (by omega)
-    obtain ⟨B, hB, hr⟩ := conflict.1
-    exact ha.2.2.1 B (List.mem_append_left d hB) (hr.trans hg)
-  have pt : 1 ≤ t.hF := by
-    by_contra hn
-    have hg := ht.final_zero (by omega)
-    obtain ⟨B, hB, hr⟩ := conflict.2.1
-    exact ha.2.2.1 B (List.mem_append_right c hB) (hr.trans hg)
-  have finalC : Finality gp c s.hF s.F :=
-    (finality_iff gp _ _ _).mpr ⟨c, [], s, by simp, hc, ps, rfl, rfl⟩
-  have finalD : Finality gp d t.hF t.F :=
-    (finality_iff gp _ _ _).mpr ⟨d, [], t, by simp, hd, pt, rfl, rfl⟩
-  have boundS := hs.hF_le_hj
-  have boundT := ht.hF_le_hj
-  have heightS := hs.hj_lt_h
-  have heightT := ht.hj_lt_h
-  have evidence : ∃ j, 1 ≤ j ∧ j ≤ min s.hF t.hF ∧ BadAt gp c d j := by
-    by_cases hle : s.hF ≤ t.hF
-    · obtain ⟨j, hj, hjf, bad⟩ := safetyAt gp s.hF c d s t s.F hc hd ha
-        finalC conflict.1 conflict.2.2.1 (by omega)
-      exact ⟨j, hj, by omega, bad⟩
-    · obtain ⟨j, hj, hjf, bad⟩ := safetyAt gp t.hF d c t s t.F hd hc
-        (outerAuthenticated_symm gp ha) finalD conflict.2.1 conflict.2.2.2 (by omega)
-      exact ⟨j, hj, by omega, badAt_symm gp bad⟩
-  obtain ⟨j, hj, hjf, a, b, pa, pb, qa, qb, E, cc, cd, rest⟩ := evidence
-  exact ⟨j, a, b, pa, pb, qa, qb, E, cc, cd, hj, hjf, rest⟩
-
 end Consensus.Goldilocks.Dynasty
 end

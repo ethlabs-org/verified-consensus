@@ -94,47 +94,6 @@ theorem runExtends_of_proposerStatusCover (hv : (epbsSystem ep V).Valid r)
   rw [hx] at hS hAnchor hDom ⊢
   exact AC.walk_proposer_cover hTree hRoot hF hB hBs hst S hS hCount hAnchor hDom
 
-/-- **`OlderFastStatusCarry` from the proposer walk's covers.** For an honest proposal `b` made at
-event `i`, if the proposer's walk covers the target of every older FULL or EMPTY fast lock
-`OlderFastStatusCarry` ranges over (`ProposerStatusCover`), then `⟨b, PENDING⟩` refines each. -/
-theorem olderFastStatusCarry_of_proposer (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {i : Nat} {b : Beacon (Fintype.card V)}
-    (hb : Proposed ep r i b) (hpos : 0 < b.slot) (hbH : b ∈ HonestBlocks r)
-    (hcut : HonestCut r (r.2.key b.proposer) i)
-    (hcover : ∀ v n, n ≤ r.2.events.length → r.2.point.HonestAt v (r.2.cutTime n) →
-      r.2.cutTime n < slotStart r b.slot →
-      ∀ l ∈ (Reads.atCut r v n).node.ac.locks, l.fast = true →
-        b.slot - (Family.params (Reads.atCut r v n)).k ≤ l.slot → l.slot + 2 ≤ b.slot →
-        l.target.status ≠ .pending → ProposerStatusCover r i b l.target) :
-    OlderFastStatusCarry r b := by
-  rw [olderFastStatusCarry_iff]
-  intro v n hn hvn hts l hl hf hk h2 hst
-  exact runExtends_of_proposerStatusCover hv hnc hb hpos hbH hcut
-    (hcover v n hn hvn hts l hl hf hk h2 hst)
-
-/-- **The high-lock restriction of `olderFastStatusCarry_of_proposer`.** Covers are needed only
-for locks whose target is high (`HighAt H`): the others are carried by the reset seed
-(`fastLocksComparable_of_high`, `fastLock_comparable_of_seed`). The conclusion is
-`OlderFastStatusCarry` restricted to high targets. -/
-theorem olderFastStatusCarry_high_of_proposer (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {i H : Nat} {b : Beacon (Fintype.card V)}
-    (hb : Proposed ep r i b) (hpos : 0 < b.slot) (hbH : b ∈ HonestBlocks r)
-    (hcut : HonestCut r (r.2.key b.proposer) i)
-    (hcover : ∀ v n, n ≤ r.2.events.length → r.2.point.HonestAt v (r.2.cutTime n) →
-      r.2.cutTime n < slotStart r b.slot →
-      ∀ l ∈ (Reads.atCut r v n).node.ac.locks, l.fast = true →
-        b.slot - (Family.params (Reads.atCut r v n)).k ≤ l.slot → l.slot + 2 ≤ b.slot →
-        l.target.status ≠ .pending → HighAt r H l.target.root →
-        ProposerStatusCover r i b l.target) :
-    ∀ v n, n ≤ r.2.events.length → r.2.point.HonestAt v (r.2.cutTime n) →
-      r.2.cutTime n < slotStart r b.slot →
-      ∀ l ∈ (Reads.atCut r v n).node.ac.locks, l.fast = true →
-        b.slot - (Family.params (Reads.atCut r v n)).k ≤ l.slot → l.slot + 2 ≤ b.slot →
-        l.target.status ≠ .pending → HighAt r H l.target.root →
-        RunExtends r l.target ⟨b.root, .pending⟩ :=
-  fun v n hn hvn hts l hl hf hk h2 hst hH => runExtends_of_proposerStatusCover hv hnc hb hpos hbH
-    hcut (hcover v n hn hvn hts l hl hf hk h2 hst hH)
-
 /-! ### The cover from the proposer's honest seats -/
 
 /-- **The proposer walk's cover from a half-committee of honest seats** (frame level). A set `H`

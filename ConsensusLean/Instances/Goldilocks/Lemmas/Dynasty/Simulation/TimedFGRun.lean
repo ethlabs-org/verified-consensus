@@ -70,23 +70,6 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (rho : Model.Run (dynastyFamily S epochOf) E)
   (hn : 1 ≤ Fintype.card V)
 
-/-- Native FG execution uses the registry-sensitive block law, independently
-of the signing-calendar and own-proposal duties needed by a local run. -/
-theorem nativeFGTrace_toExec (H : Set (Fin (Fintype.card V))) :
-    Goldilocks.Store.FGExecWith
-      (OnBlockLaw.dynasty (canonicalRegistry (Fintype.card V) epochOf)
-        (AsChainShape.encodeAC (sp := S.params (pubOf E) hn)))
-      (goldilocksNode (S.params (pubOf E) hn)).genesisPayload H
-      (nativeFGTrace S epochOf rho hn) := by
-  refine ⟨?_, fun _ _ hc _ => nativeFGTrace_exec S epochOf rho hn hc⟩
-  intro y _
-  change (nativeFGTrace S epochOf rho hn).state y 0 = _
-  rw [nativeFGTrace_state]
-  change (((nativeTrace S epochOf rho hn).init y).fg.toStore,
-    ((nativeTrace S epochOf rho hn).init y).record) = _
-  rw [nativeTrace_init_fg, nativeTrace_init_eq]
-  rfl
-
 theorem timedMicroState_cutStepWith (v : V) (i k : Nat) (t : Time)
     (c : Cut (goldilocksNode (S.params (pubOf E) hn)))
     (hc : (timedCutsAt S epochOf rho hn v i)[k]? = some (t, c)) :

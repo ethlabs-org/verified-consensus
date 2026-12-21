@@ -229,35 +229,6 @@ private theorem delivery_emission_released (hv : rho.ExecutionValid) (v : V) (i 
     [rho.runDuties_cons, rho.runDuties_nil, List.append_nil]
   exact hrel
 
-/-- Recursive receipt service covers forwarded votes as well as direct votes.
-The actual receipt clock preserves the source lower bound and strict deadline. -/
-theorem received_message_cut_before_reader (hv : rho.ExecutionValid)
-    {v : V} {i j : Nat} {o : Wire (Fintype.card V) S.vote} {t τ : Time}
-    (he : rho.events[i]? = some (.deliver v o t)) {m : AC.Vote (Fintype.card V)}
-    (hm : ∃ l, .ac l ∈ visitCuts (stateAt S epochOf rho hn v i).envelope.voteIO
-      (Model.digests rho.hash o) (stateAt S epochOf rho hn v i) o ∧ l.call = .message m)
-    {l : ACLabel (goldilocksNode (S.params (pubOf E) hn))}
-    (hreader : (nativeACTrace S epochOf rho hn).CallAt (rho.ownKey v) j l)
-    (htime : t < (nativeACTrace S epochOf rho hn).time j)
-    (hsource : τ ≤ t) (hbudget : t < τ + (S.params (pubOf E) hn).Δ) :
-    ∃ k ≤ j, τ ≤ (nativeACTrace S epochOf rho hn).time k ∧
-      (nativeACTrace S epochOf rho hn).ProcessAt (rho.ownKey v) k m ∧
-      (nativeACTrace S epochOf rho hn).time k <
-        (nativeACTrace S epochOf rho hn).deadline (rho.ownKey v) k τ := by
-  have hr := (nativeACTrace_callAt S epochOf rho hn _ _ _).mp hreader
-  obtain ⟨r, q, e, her, hj, hjt, _, _⟩ := nativeTrace_time_event S epochOf rho hn hv hr.2
-  have hir : i < r := event_before_of_time_lt S epochOf rho hv he her (by
-    simpa only [nativeACTrace_time_eq, hjt, Model.Event.time] using htime)
-  obtain ⟨k, _, hk, hp, ht⟩ := received_message_cut_processAt S epochOf rho hn he hm
-  rw [receipt_clock_eq S epochOf rho hn hv he] at ht
-  refine ⟨k, (hk.trans_le (nativeCutMap_mono S epochOf rho hn hir)).le.trans
-    (hj ▸ Nat.le_add_right _ _), ht.symm ▸ hsource, hp, ?_⟩
-  apply (ht.symm ▸ hbudget).trans_le
-  unfold ACTrace.deadline
-  cases (nativeACTrace S epochOf rho hn).lastWake (rho.ownKey v) k with
-  | bot => exact le_rfl
-  | coe w => exact add_le_add (le_max_left τ w) le_rfl
-
 /-- A non-restart native admission has an actual message or emission source.
 An accepted block cannot create an unrelated AC vote. -/
 theorem nativeACTrace_sendOrAdmit_source {x : Fin (Fintype.card V)} {i : Nat}
@@ -440,49 +411,6 @@ theorem nativeACTrace_message_insertion_released (hv : rho.ExecutionValid)
   rw [receipt_clock_eq S epochOf rho hn hv he, hown] at hz
   exact ⟨i, t, z, Or.inr ⟨o, he⟩, by rwa [nativeACTrace_time_eq], hz, hcheck, hfirst z⟩
 
-/-- A source already processes its own send or fresh admission at the source
-cut. No network delivery or later release is needed for this recipient. -/
-theorem nativeACTrace_sendOrAdmit_self {x : Fin (Fintype.card V)} {i j : Nat}
-    {m : AC.Vote (Fintype.card V)}
-    (hs : (nativeACTrace S epochOf rho hn).SendOrAdmit x i m) (hij : i ≤ j) :
-    ∃ k ≤ j, (nativeACTrace S epochOf rho hn).time i ≤ (nativeACTrace S epochOf rho hn).time k ∧
-      (nativeACTrace S epochOf rho hn).ProcessAt x k m ∧
-      (nativeACTrace S epochOf rho hn).time k <
-        (nativeACTrace S epochOf rho hn).deadline x k
-            ((nativeACTrace S epochOf rho hn).time i) := by
-  refine ⟨i, hij, le_rfl, nativeACTrace_sendOrAdmit_source S epochOf rho hn hs, ?_⟩
-  have hb : (nativeACTrace S epochOf rho hn).time i <
-      (nativeACTrace S epochOf rho hn).time i + (S.params (pubOf E) hn).Δ :=
-    lt_add_of_pos_right _ (S.params (pubOf E) hn).toParams.hΔ
-  apply hb.trans_le
-  unfold ACTrace.deadline
-  cases (nativeACTrace S epochOf rho hn).lastWake x i with
-  | bot => exact le_rfl
-  | coe w => exact add_le_add (le_max_left _ _) le_rfl
-
-/-- The native reader processes a forwarded vote at the actual receipt time,
-under its own verifier; the forwarding node's signature does not replace it. -/
-theorem received_voteForward_before_reader (hv : rho.ExecutionValid)
-    {v : V} {i j : Nat} {x : Fin (Fintype.card V)} {u t τ : Time}
-    {m : AC.Vote (Fintype.card V)} {z : Nat}
-    (he : rho.events[i]? = some (.deliver v
-      (.mk (.signed x .poll) (.data (.voteForward u (encodeVote m))) [voteObj m z]) t))
-    (hc : (stateAt S epochOf rho hn v i).envelope.voteIO.check m.val
-      (S.vote.voteRole m.slot) (encodeVote m) z = true)
-    {l : ACLabel (goldilocksNode (S.params (pubOf E) hn))}
-    (hreader : (nativeACTrace S epochOf rho hn).CallAt (rho.ownKey v) j l)
-    (htime : t < (nativeACTrace S epochOf rho hn).time j)
-    (hsource : τ ≤ t) (hbudget : t < τ + (S.params (pubOf E) hn).Δ) :
-    ∃ k ≤ j, τ ≤ (nativeACTrace S epochOf rho hn).time k ∧
-      (nativeACTrace S epochOf rho hn).ProcessAt (rho.ownKey v) k m ∧
-      (nativeACTrace S epochOf rho hn).time k <
-        (nativeACTrace S epochOf rho hn).deadline (rho.ownKey v) k τ := by
-  exact received_message_cut_before_reader S epochOf rho hn hv he
-    (visitCuts_voteForward_message (sp := S.params (pubOf E) hn)
-      (R := canonicalRegistry (Fintype.card V) epochOf)
-      (stateAt S epochOf rho hn v i).envelope.voteIO _ (stateAt S epochOf rho hn v i)
-      x u m z hc) hreader htime hsource hbudget
-
 /-- A first-release vote carrier cannot be received before its source stamp
 while its wrapper signer is honest at that stamp. This uses actual publication
 causality, not a premise that all receipts have valid clocks. -/
@@ -549,44 +477,6 @@ theorem held_voteForward_source_or_process (hv : rho.ExecutionValid)
     rw [receipt_clock_eq S epochOf rho hn hv hi] at ht
     refine Or.inr ⟨k, ?_, ht.symm ▸ hlo, ht.symm ▸ hud⟩
     simpa only [Model.Run.ownKey, rho.key.symm_apply_apply] using hp
-
-/-- Native message authentication transfers to every recipient's installed
-verifier. The shared run verifier checks the canonical encoded vote, including
-when its signer is faulty; no signer-honesty premise is needed. -/
-private theorem nativeACTrace_message_verifies
-    {x : Fin (Fintype.card V)} {k : Nat}
-    {l : ACLabel (goldilocksNode (S.params (pubOf E) hn))}
-    {m : AC.Vote (Fintype.card V)}
-    (hc : (nativeACTrace S epochOf rho hn).CallAt x k l) (hm : l.call = .message m) :
-    ∃ z, ∀ v i, (stateAt S epochOf rho hn v i).envelope.voteIO.check m.val
-      (S.vote.voteRole m.slot) (encodeVote m) z = true := by
-  obtain ⟨_, _, v, _, _, _, _, _, _, _, data, z, hd, hcheck, _⟩ :=
-    Dynasty.nativeACTrace_message_verified S epochOf rho hn x k l m hc hm
-  rw [← Goldilocks.Simulation.encodeVote_of_decodeVote hd, stateAt_voteIO] at hcheck
-  refine ⟨z, fun w i => ?_⟩
-  rw [stateAt_voteIO]
-  exact hcheck
-
-/-- Native AC acceptance publishes the same block at the same engine event,
-directly or through its actual forwarding wrapper. -/
-theorem nativeACTrace_acceptance_released (hv : rho.ExecutionValid)
-    {y : Fin (Fintype.card V)} {k : Nat} {B : Blk (S.params (pubOf E) hn)}
-    (hc : (nativeACTrace S epochOf rho hn).AcceptAt y k B) :
-    ∃ i t, rho.SendsAt (rho.key y) i t ∧
-      (nativeACTrace S epochOf rho hn).time k = t ∧
-      (blockObj (S.params (pubOf E) hn) B ∈ rho.releasesAt i ∨
-        ∃ p : Option (Wire (Fintype.card V) S.vote),
-          forwardObj (S.params (pubOf E) hn) y t p B ∈ rho.releasesAt i) := by
-  obtain ⟨l, hc, hl⟩ := hc
-  have hcn := (nativeACTrace_callAt S epochOf rho hn y k l).mp hc
-  obtain ⟨a, hk, ha⟩ := nativeTrace_block_prev S epochOf rho hn hcn hl
-  obtain ⟨i, j, e, he, hg, hka, _⟩ := nativeTrace_origin S epochOf rho hn ha.2
-  obtain ⟨_, htime, _⟩ := accepted_nativeACTrace_at S epochOf rho hn he hg
-  have heq : (nativeTrace S epochOf rho hn).time a =
-      (nativeACTrace S epochOf rho hn).time k := by
-    rw [hk, hka, Nat.add_assoc]
-    exact (nativeTrace_at S epochOf rho hn he hg).2.1.trans htime.symm
-  simpa only [heq] using nativeTrace_acceptance_released S epochOf rho hn hv ha
 
 /-- Every actual native emission selects its own signer in the effective
 vote role, so the engine issuer supplies its canonical vote token. -/
@@ -790,69 +680,6 @@ theorem nativeACTrace_emission_released (hv : rho.ExecutionValid)
     rw [← hcall] at hemit
     simp [ACInterface.step, AC.acRestart_emissions_eq] at hemit
 
-/-- Every native source cut publishes either the emitted vote itself or the
-canonical forwarding envelope for its fresh receipt admission. -/
-private theorem nativeACTrace_sendOrAdmit_released (hv : rho.ExecutionValid)
-    {x : Fin (Fintype.card V)} {k : Nat} {m : AC.Vote (Fintype.card V)}
-    (hs : (nativeACTrace S epochOf rho hn).SendOrAdmit x k m) :
-    ∃ i t z, rho.SendsAt (rho.key x) i t ∧
-      (nativeACTrace S epochOf rho hn).time k = t ∧
-      (voteObj m z ∈ rho.releasesAt i ∨
-        Model.Obj.mk (.signed x .poll) (.data (.voteForward t (encodeVote m)))
-          [voteObj m z] ∈ rho.releasesAt i) := by
-  rcases nativeACTrace_sendOrAdmit_cases S epochOf rho hn hs with
-      ⟨l, hc, em, hem, rfl⟩ | ⟨l, hc, hm, hold, hnew⟩
-  · obtain ⟨i, t, z, hi, ht, _, hz, _⟩ :=
-      nativeACTrace_emission_released S epochOf rho hn hv hc hem
-    exact ⟨i, t, z, hi, ht, Or.inl hz⟩
-  · obtain ⟨i, t, z, hi, ht, hz, _⟩ :=
-      nativeACTrace_message_insertion_released S epochOf rho hn hv hc hm hold hnew
-    exact ⟨i, t, z, hi, ht, Or.inr hz⟩
-
-/-- A native tick emission has an actual same-event publication, not just
-an installed signing token. -/
-private theorem nativeACTrace_tick_emission_released (hv : rho.ExecutionValid)
-    {x : Fin (Fintype.card V)} {k : Nat}
-    {l : ACLabel (goldilocksNode (S.params (pubOf E) hn))}
-    {em : AC.Em (S.params (pubOf E) hn) (List (FG.Att (Fintype.card V)))}
-    (hc : (nativeACTrace S epochOf rho hn).CallAt x k l)
-    (htick : l.call = .tick) (hem : em ∈ l.emits) :
-    ∃ i t z, rho.events[i]? = some (.tick (rho.key x) t) ∧
-      (nativeACTrace S epochOf rho hn).time k = t ∧
-      ownToken (sp := S.params (pubOf E) hn) (binding := S.vote)
-        (rho.voteIO (rho.key x)) em.msg = some z ∧
-      voteObj em.msg z ∈ rho.releasesAt i := by
-  obtain ⟨hm, hmem, z, hz⟩ := nativeACTrace_emission_token S epochOf rho hn hv hc hem
-  have hcn := (nativeACTrace_callAt S epochOf rho hn x k l).mp hc
-  obtain ⟨i, j, e, he, hg, _, hnode⟩ := nativeTrace_origin S epochOf rho hn hcn.2
-  have hcal : false ∈ calendarCalls ((timedCutsAt S epochOf rho hn e.node i).map Prod.snd) :=
-    (calendarCalls_mem _ false).mpr
-      ⟨l, List.mem_map.mpr ⟨_, List.mem_of_getElem? hg, rfl⟩,
-        by simp only [htick, Bool.false_eq_true, ↓reduceIte]⟩
-  rw [calendarCalls_timedCutsAt S epochOf rho hn hv he] at hcal
-  have hkey : e.node = rho.key x := by
-    rw [← hcn.1, hnode]
-    exact (rho.key.apply_symm_apply e.node).symm
-  cases e with
-  | deliver v o t => simp at hcal
-  | restart v t => simp at hcal
-  | tick v t =>
-    have hvx : v = rho.key x := hkey
-    subst v
-    have htime := timedCutsAt_clock S epochOf rho hn hv he rfl (List.mem_of_getElem? hg)
-    refine ⟨i, t, z, he, ?_, hz, ?_⟩
-    · rw [nativeACTrace_time_eq]
-      exact htime
-    · have hlabel := List.mem_of_getElem? hg
-      dsimp only [Model.Event.node] at hlabel
-      rw [timedCutsAt_tick S epochOf rho hn _ _ _ he] at hlabel
-      obtain ⟨c, hcm, hce⟩ := List.mem_map.mp hlabel
-      have hce' := (Prod.mk.inj hce).2
-      rw [hce'] at hcm
-      exact engine_emission_released S epochOf rho hn hv he hcm hem
-        (by simpa only [Model.Run.ownKey, Equiv.symm_apply_apply] using hm)
-        (by simpa only [Model.Run.ownKey, Equiv.symm_apply_apply] using hmem) hz
-
 /-- Own native emissions carry evidence accepted by every recipient's actual
 verifier. The credential binding, not signer honesty, supplies this transfer. -/
 theorem nativeACTrace_emission_verifies (hv : rho.ExecutionValid)
@@ -876,19 +703,6 @@ theorem nativeACTrace_emission_verifies (hv : rho.ExecutionValid)
       (rho.key.symm_apply_apply x).symm
   simpa only [Model.Run.ownKey, Equiv.symm_apply_apply] using
     rho.voteIO_own_check hv.credentials.1 hz hclaim v
-
-/-- Every native send or fresh admission has canonical evidence accepted at
-every recipient. Received votes use their checked evidence; own emissions use
-the installed issuer and the execution's credential binding. -/
-private theorem nativeACTrace_sendOrAdmit_verifies (hv : rho.ExecutionValid)
-    {x : Fin (Fintype.card V)} {k : Nat} {m : AC.Vote (Fintype.card V)}
-    (hs : (nativeACTrace S epochOf rho hn).SendOrAdmit x k m) :
-    ∃ z, ∀ v i, (stateAt S epochOf rho hn v i).envelope.voteIO.check m.val
-      (S.vote.voteRole m.slot) (encodeVote m) z = true := by
-  obtain ⟨l, hc, hm | ⟨e, he, rfl⟩⟩ := nativeACTrace_sendOrAdmit_source S epochOf rho hn hs
-  · exact nativeACTrace_message_verifies S epochOf rho hn hc hm
-  · obtain ⟨z, _, hz⟩ := nativeACTrace_emission_verifies S epochOf rho hn hv hc he
-    exact ⟨z, hz⟩
 
 end Consensus.Goldilocks.Dynasty.Simulation
 end

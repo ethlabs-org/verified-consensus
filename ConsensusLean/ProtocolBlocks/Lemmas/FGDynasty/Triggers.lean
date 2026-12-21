@@ -122,44 +122,6 @@ theorem replay_entry_stamp (gp : FGParams) {c : List (FGBlock gp.n)}
   · omega
   · exact Or.inr ⟨B, by simp, hr.symm, hs.symm⟩
 
-theorem entryState_slot_latest (gp : FGParams) {c : List (FGBlock gp.n)}
-    {s : ChainState gp.n gp.registry.App} (hc : replay gp c = some s) :
-    ∀ j u, entryState gp c j = some u → u.ThSlot = u.s := by
-  apply replay_induction gp (P := fun c _ =>
-    ∀ j u, entryState gp c j = some u → u.ThSlot = u.s) ?_ ?_ hc
-  · intro j u hu
-    have ⟨hm, _⟩ := entryState_mem gp hu
-    rw [history_nil, List.mem_singleton] at hm
-    subst u; rfl
-  · intro c s B t hc ih ht j u hu
-    have mem := (entryState_mem gp hu).1
-    rw [history_append, replay_append, hc] at mem
-    simp only [Option.bind_some, ht, Option.toList_some, List.mem_append,
-      List.mem_singleton] at mem
-    rcases mem with mem | rfl
-    · obtain ⟨i, hi, hp⟩ := history_prefix gp mem
-      have huj := (entryState_mem gp hu).2
-      obtain ⟨w, hw, _, _, _, _⟩ := (replay_origins gp hp).1
-      have hwc := entryState_append gp hw (c.drop i)
-      rw [List.take_append_drop, huj] at hwc
-      have hwfull := entryState_append gp hwc [B]
-      have hwu : w = u := Option.some.inj (hwfull.symm.trans hu)
-      subst w
-      exact ih j u hwc
-    · rcases stateTransition_slot_entry gp ht with ⟨hh, _⟩ | ⟨_, hs⟩
-      · obtain ⟨w, hw, _⟩ := (replay_origins gp hc).1
-        have hju := (entryState_mem gp hu).2
-        have hwfull := entryState_append gp hw [B]
-        rw [← hh, hju, hu] at hwfull
-        have hwt : u = w := Option.some.inj hwfull
-        have hslot := ((stateTransition_eq_some gp).mp ht).1.1
-        have hsbound := (replay_entry_slot_bound gp hc).2 w (entryState_mem gp hw).1
-        have hl := (stateTransition_latest gp ht).2
-        have he := ih s.h w hw
-        rw [he, ← hwt] at hsbound
-        omega
-      · exact hs.trans (stateTransition_latest gp ht).2.symm
-
 theorem replay_slots_genesis (gp : FGParams) {c : List (FGBlock gp.n)}
     {s : ChainState gp.n gp.registry.App} (hc : replay gp c = some s)
     (hn : ∀ B ∈ c, B.root ≠ gp.genesis) : s.slots gp.genesis = 0 := by

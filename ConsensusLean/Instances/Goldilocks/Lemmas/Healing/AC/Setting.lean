@@ -246,76 +246,12 @@ include hS
 theorem awake {y : Fin sp.n} (hy : y ∈ H) {t : Time} (ht : gbar g ≤ t) : tr.awake y t :=
   hS.healthy.awake y hy t ht
 
-/-- `f < n/2`. -/
-theorem two_faulty_lt : 2 * Hᶜ.ncard < sp.n :=
-  hS.faults
-
-/-- **No restart after `ḡ`**: a restart is a wake, and an honest node is awake from `ḡ` on. -/
-theorem restart_le {y : Fin sp.n} (hy : y ∈ H) {k : Nat} (hk : tr.RestartAt y k) :
-    tr.time k ≤ gbar g := by
-  by_contra hlt
-  rw [not_le] at hlt
-  have hr := hS.run.localRun
-  obtain ⟨ℓ, hc, hcall⟩ := hk
-  obtain ⟨u, hu0, -, hna, hbefore⟩ := hr.sleep_of_restart y hy k ℓ hc hcall
-  have hug : u < gbar g := by
-    by_contra h
-    exact hna (hS.awake hy (not_lt.mp h))
-  obtain ⟨k', ⟨ℓ', hc', -⟩, huk', hk'g⟩ :=
-    hr.restart_at_wake y hy u (gbar g) hu0 hug hna (hS.awake hy le_rfl)
-  have hk'k : k' < k := by
-    by_contra h
-    have := hr.time_mono (not_lt.mp h)
-    linarith
-  have := hbefore k' hk'k ℓ' hc'
-  linarith
-
-/-- The state of an honest node before a cut at a time `t` with `ḡ ≤ t_{slot(t)−1}` is
-joined at `t`. -/
-theorem joined_state {y : Fin sp.n} (hy : y ∈ H) (i : Nat)
-    (ht : gbar g ≤ sp.ts ((sp.slot (tr.time i) : Int) - 1)) :
-    joined sp (tr.state y i) (tr.time i) :=
-  joined_state_of_restarts hS.run.localRun hS.run.vstart hy i fun _ _ hrk =>
-    (hS.restart_le hy hrk).trans ht
-
-/-- `Sync[a, b]` for every `a ≥ ḡ`. -/
-theorem syncAC {a : Time} (ha : gbar g ≤ a) (b : Time) :
-    SyncAC (goldilocksAC sp FGP) H U a b tr := by
-  have hg : ∀ τ, a ≤ τ → g ≤ τ := fun τ h => (AC.le_gbar g).trans (ha.trans h)
-  refine ⟨fun x hx i m hm hai _ y hy j ℓ hc hdl => ?_,
-    fun x hx i B hB hai _ y hy j ℓ hc hdl hF =>
-      hS.healthy.relay x hx i B hB (hg _ hai) y hy j ℓ hc hdl hF⟩
-  have hmax : max (tr.time i) g = tr.time i := max_eq_left (hg _ hai)
-  have := hS.healthy.message x hx i m hm y hy j ℓ hc (by rwa [hmax])
-  simpa only [hmax] using this
-
 end HealthyBaseU
 
 namespace HealthyBase
 
 variable (hS : HealthyBase tr H U proposer g)
 include hS
-
-/-- `f < n/2` (from `3f ≤ n − 1`). -/
-theorem two_faulty_lt : 2 * Hᶜ.ncard < sp.n :=
-  hS.toU.two_faulty_lt
-
-/-- **No restart after `ḡ`**: a restart is a wake, and an honest node is awake from `ḡ` on. -/
-theorem restart_le {y : Fin sp.n} (hy : y ∈ H) {k : Nat} (hk : tr.RestartAt y k) :
-    tr.time k ≤ gbar g :=
-  hS.toU.restart_le hy hk
-
-/-- The state of an honest node before a cut at a time `t` with `ḡ ≤ t_{slot(t)−1}` is
-joined at `t`. -/
-theorem joined_state {y : Fin sp.n} (hy : y ∈ H) (i : Nat)
-    (ht : gbar g ≤ sp.ts ((sp.slot (tr.time i) : Int) - 1)) :
-    joined sp (tr.state y i) (tr.time i) :=
-  hS.toU.joined_state hy i ht
-
-/-- `Sync[a, b]` for every `a ≥ ḡ`. -/
-theorem syncAC {a : Time} (ha : gbar g ≤ a) (b : Time) :
-    SyncAC (goldilocksAC sp FGP) H U a b tr :=
-  hS.toU.syncAC ha b
 
 end HealthyBase
 

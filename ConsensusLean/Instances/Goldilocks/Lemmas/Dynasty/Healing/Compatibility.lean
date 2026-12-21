@@ -251,43 +251,6 @@ theorem selectedCrossingFacts {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
       (Simulation.nativeTrace_store_reachable S epochOf rho hn y i)
       (Simulation.nativeTrace_store_reachable S epochOf rho hn z k) hB hB' he hne
 
-/-- Conflicting non-timeout target votes at one height are stock E2 evidence.
-No finality vote or stronger timeout slashing rule is used. -/
-theorem evidenceAt_of_target_target {n : Nat} {c d : List (FGBlock n)}
-    {j x y : Nat} {v : Fin n} {a b : FG.Att n}
-    (ha : a ∈ c.flatMap (·.atts)) (hb : b ∈ d.flatMap (·.atts))
-    (hav : a.val = v) (hbv : b.val = v)
-    (hah : a.h = j) (hbh : b.h = j)
-    (hat : a.timeout = false) (hbt : b.timeout = false)
-    (haT : a.T = x) (hbT : b.T = y) (hne : x ≠ y) : EvidenceAt c d j v := by
-  have he : FG.e2 a b := ⟨hah.trans hbh.symm, hat, hbt, by simpa only [haT, hbT] using hne⟩
-  exact ⟨a, ha, b, hb, hav, hbv,
-    ⟨hav.trans hbv.symm, Or.inr (Or.inr he)⟩, Or.inr (Or.inr ⟨he, hah⟩)⟩
-
-/-- At a shared captured snapshot, conflicting target certificates carry the
-same integer accountability margin as finality-versus-crossing certificates. -/
-theorem badAt_of_shared_snapshot_targets (gp : FGParams) {c d : List (FGBlock gp.n)}
-    {j x y : Nat} {a b : Cfg gp.n gp.registry.App} {qa qb : Finset (Fin gp.n)}
-    {cc cd : List (FGBlock gp.n)} {p : Snapshot (Fin gp.n)}
-    (hc : CountedAt gp c j a qa cc) (hd : CountedAt gp d j b qb cd)
-    (nc : ¬ cc.IsPrefix d) (nd : ¬ cd.IsPrefix c)
-    (ua : Uses a p) (ub : Uses b p) (pc : Captured gp c p) (pd : Captured gp d p)
-    (ne : x ≠ y)
-    (sa : ∀ v ∈ qa, ∃ att ∈ c.flatMap (·.atts),
-      att.val = v ∧ att.h = j ∧ att.timeout = false ∧ att.T = x)
-    (sb : ∀ v ∈ qb, ∃ att ∈ d.flatMap (·.atts),
-      att.val = v ∧ att.h = j ∧ att.timeout = false ∧ att.T = y) :
-    BadAt gp c d j := by
-  have hqa := dualQuorum_uses (countedAt_snapshots gp hc).2.2.2.2 ua
-  have hqb := dualQuorum_uses (countedAt_snapshots gp hd).2.2.2.2 ub
-  apply (badAt_iff gp c d j).mpr
-  refine ⟨a, b, p, p, qa, qb, qa ∩ qb, cc, cd, hc, hd, nc, nd, ua, ub, pc, pd,
-    rfl, hqa.1, Finset.Subset.refl _, ?_, quorum_intersection p qa qb hqa hqb⟩
-  intro v hv
-  obtain ⟨att, hat, hav, hah, hant, haT⟩ := sa v (Finset.mem_inter.mp hv).1
-  obtain ⟨bt, hbt, hbv, hbh, hbnt, hbT⟩ := sb v (Finset.mem_inter.mp hv).2
-  exact evidenceAt_of_target_target hat hbt hav hbv hah hbh hant hbnt haT hbT ne
-
 /-- An accepted certificate lies strictly below the replay's final height. -/
 theorem countedAt_lt_tip (gp : FGParams) {c : List (FGBlock gp.n)}
     {out : ChainState gp.n gp.registry.App} {j : Nat}
@@ -356,23 +319,6 @@ theorem store_entry_replay {P : Params} {ACP : Type} {R : Registry P.n}
     ∃ c s, exe.replay c = some s ∧ st.σ r = exe.view s := by
   exact ⟨_, _, (FGExecution.dynasty_replay _ _).trans
     (Store.chains_replay hs r), rfl⟩
-
-/-- The cached justification has an actual held replay witness above its
-justified height, and that witness descends from the cached block. -/
-theorem store_justification_witness {P : Params} {ACP : Type} {R : Registry P.n}
-    {encode : ACP → Nat} {acp₀ : ACP} {st : Store P ACP R}
-    (hs : Store.Reachable encode acp₀ st) :
-    st.J ∈ st.toStore.tree ∧ ∃ B ∈ st.toStore.tree,
-      (st.σ B.root).J = st.J.root ∧ (st.σ B.root).hj = st.hj ∧
-      st.hj < (st.σ B.root).h ∧ st.toStore.Anc st.J B := by
-  have cache := Store.cache_invariants hs
-  obtain ⟨B, hb, hj, hheight⟩ := cache.2.2.2.1
-  obtain ⟨X, hx, hr, ha⟩ := (Store.checkpoint_anc hs hb).2.1
-  have he : X = st.J := (Store.tree_coherent hs).2.1.1 hx cache.2.1
-    (hr.trans hj)
-  have ordered := replay_ordered _ (Store.chains_replay hs B.root)
-  refine ⟨cache.2.1, B, hb, hj, hheight, ?_, he ▸ ha⟩
-  exact hheight ▸ ordered.hj_lt_h
 
 /-- All live native store entries admit replay, so in particular the target
 entry read by any honest successful attest call does. -/
@@ -480,25 +426,6 @@ theorem native_stores_shared_sigma {V : Type} [Fintype V] [DecidableEq V] {E : E
     (Simulation.nativeTrace_store_reachable S epochOf rho hn w k)
     (inj.mono (Set.union_subset (held v i hv') (held w k hw))) hBv hBw
   exact congrArg ChainState.toChainState state
-
-set_option backward.isDefEq.respectTransparency false in
-/-- Held parent and child entries at every native micro-cut execute the
-registry-aware transition, retaining the complete pre- and post-state. -/
-theorem native_store_step {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
-    (S : Setup) (epochOf : Nat → Nat)
-    (rho : Model.Run (dynastyFamily S epochOf) E)
-    (hn : 1 ≤ Fintype.card V) (v : Fin (Fintype.card V)) (i : Nat)
-    {Y Z : AsChainShape.Blk (S.params (Model.pubOf E) hn)}
-    (hY : Y ∈ ((Simulation.nativeTrace S epochOf rho hn).state v i).fg.tree)
-    (hZ : Z ∈ ((Simulation.nativeTrace S epochOf rho hn).state v i).fg.tree)
-    (hp : Z.parent = some Y.root) :
-    (FGExecution.dynasty { (S.params (Model.pubOf E) hn).toParams.fg with
-      registry := canonicalRegistry (Fintype.card V) epochOf }).step
-      (((Simulation.nativeTrace S epochOf rho hn).state v i).fg.chainState Y.root)
-      (Store.blockView AsChainShape.encodeAC Z) =
-        some (((Simulation.nativeTrace S epochOf rho hn).state v i).fg.chainState Z.root) := by
-  simpa only [store_execution_stateAt, store_execution_embed] using
-    store_execution_step (Simulation.nativeTrace_store_reachable S epochOf rho hn v i) hY hZ hp
 
 /-- A bounded micro-prefix is held at an engine cut no later than its bound.
 Only containment is asserted; the intermediate and event-end states may differ. -/

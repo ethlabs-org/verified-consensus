@@ -177,39 +177,6 @@ theorem proposal_released_of_guards_txs (hv : rho.ExecutionValid) {v : V} {i : N
   rw (config := { transparency := .default }) [hduty]
   exact List.mem_singleton_self _
 
-/-- A proposal at its actual duty prefix is a publication of this run, not merely
-a canonical object in a local store. The two guard premises are inventory obligations. -/
-theorem proposal_released_of_guards (hv : rho.ExecutionValid) {v : V} {i : Nat} {t : Time}
-    (he : rho.events[i]? = some (.tick v t)) (s : Slot) (hs : 0 < s)
-    (pre post : List
-        (dynastyProto S epochOf E).Duty)
-    (hschedule :
-        (dynastyProto S epochOf E).duties t =
-      pre ++ .propose s hs :: post)
-    (hsel : rho.ownKey v ∈ rho.sel (.proposer s))
-    (par : ParentRef) (info : Info) (cs : List (Wire (Fintype.card V) S.vote))
-    (hp : let nd := (rho.runDuties v
-        ⟨(dynastyProto S epochOf E).clock
-          (rho.stateBefore i v).st t (Model.mempool rho.inbox v t),
-          (rho.stateBefore i v).seen⟩ pre).1
-      (NodeAsChainShape.propose (wireCodec (S.params (pubOf E) hn) S.vote
-        (nd.st.1 hn).envelope.voteIO)
-        (AsChainShape.adapter (S.sign (pubOf E)) (S.release (pubOf E)))
-        (nd.st.1 hn) s).2 = some (par, info, cs))
-    (hguards : let nd := (rho.runDuties v
-        ⟨(dynastyProto S epochOf E).clock
-          (rho.stateBefore i v).st t (Model.mempool rho.inbox v t),
-          (rho.stateBefore i v).seen⟩ pre).1
-      let o := Model.Obj.mk (.signed (rho.ownKey v) (.proposer s))
-        (.item ⟨par, s, encodeTxs nd.st.2, info⟩) cs
-      Model.releasable nd.seen o = true ∧
-        (dynastyProto S epochOf E).dependencies.ready
-          (Model.closure nd.seen) o = true) :
-    ∃ x, rho.releases v (Model.Obj.mk (.signed (rho.ownKey v) (.proposer s))
-      (.item ⟨par, s, x, info⟩) cs) t := by
-  exact ⟨_, proposal_released_of_guards_txs S epochOf rho hn hv he s hs pre post hschedule hsel
-    par info cs hp hguards⟩
-
 end Consensus.Goldilocks.Dynasty.Simulation
 
 end

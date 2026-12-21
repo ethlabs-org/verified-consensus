@@ -35,22 +35,6 @@ theorem final_cutZ_le_query (Q : HealthyQueryAt S A V cfg cap) :
   change Healing.cutZ Q.params.toParams Q.gst ≤ AC.gbar Q.gst + 12 * Q.run.1.ΔAC at hz
   linarith [Q.run.1.ΔAC_pos]
 
-theorem native_honest_blocks_subset (Q : HealthyQueryAt S A V cfg cap) :
-    Q.trace.HonestBlocksAt (fun t => {y | Q.run.2.key y ∉ Q.run.2.faultyAt t}) ⊆
-      Q.trace.HonestBlocksAt Q.keys := by
-  intro B hB
-  obtain ⟨y, i, t, ht, hi, hy, hb⟩ := hB
-  refine ⟨y, i, t, ht, hi, ?_, hb⟩
-  rw [Q.mem_keys]
-  exact fun hf => hy (Q.run.2.faultyAt_mono (min_le_left _ _) hf)
-
-theorem keys_eq_native (Q : HealthyQueryAt S A V cfg cap) {t : Time}
-    (ht : t ≤ Q.run.2.horizon) :
-    Q.keys t = {y | Q.run.2.key y ∉ Q.run.2.faultyAt t} := by
-  ext y
-  rw [Q.mem_keys, min_eq_left ht]
-  rfl
-
 theorem final_signed_boundary (Q : HealthyQueryAt S A V cfg cap) {h : Nat}
     (hh : 1 ≤ h) {y : Fin (Fintype.card V)} {k : Nat}
     {a : FG.Att (Fintype.card V)}

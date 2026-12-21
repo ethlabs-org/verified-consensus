@@ -84,23 +84,6 @@ theorem outerAuthenticated_prefix (gp : FGParams) {c d pre suf : List (FGBlock g
     fun X hx => ha.2.2.1 X (lift X hx),
     fun X hx Y hy hr => ha.2.2.2 X (lift X hx) Y (lift Y hy) hr⟩
 
-/-- Equal opening roots authenticate the entire entry state, including frozen snapshots. -/
-theorem entryState_eq_of_root (gp : FGParams) {c d : List (FGBlock gp.n)}
-    {i j : Nat} {u v : ChainState gp.n gp.registry.App}
-    {s t : ChainState gp.n gp.registry.App}
-    (hc : replay gp c = some s) (hd : replay gp d = some t)
-    (ha : OuterAuthenticated gp c d)
-    (hu : entryState gp c i = some u) (hv : entryState gp d j = some v)
-    (hr : u.Th = v.Th) : i = j ∧ u = v := by
-  obtain ⟨pre, cs, hec, hp, _⟩ := entryState_prefix gp hu
-  obtain ⟨suf, ds, hed, hq, _⟩ := entryState_prefix gp hv
-  have hau := outerAuthenticated_prefix gp ha ⟨cs, hec.symm⟩ ⟨ds, hed.symm⟩
-  have he := (entryState_latest gp hc i u hu).trans
-    (hr.trans (entryState_latest gp hd j v hv).symm)
-  have huv := (replay_same_tip gp hp hq hau he).2
-  exact ⟨(entryState_mem gp hu).2.symm.trans
-    ((congrArg (·.h) huv).trans (entryState_mem gp hv).2), huv⟩
-
 theorem replay_prefix_success (gp : FGParams) {c : List (FGBlock gp.n)}
     {s : ChainState gp.n gp.registry.App} (hc : replay gp c = some s)
     {pre : List (FGBlock gp.n)} (hp : pre.IsPrefix c) : ∃ u, replay gp pre = some u := by

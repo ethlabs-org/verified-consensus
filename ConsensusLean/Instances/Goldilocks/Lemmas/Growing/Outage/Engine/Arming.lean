@@ -45,7 +45,6 @@ open AsChainShape Simulation
 open Blocks Shape
 variable {S : Setup} {A : ContractAssumptions S} {V : Type} [Fintype V] [DecidableEq V]
 
-
 namespace OutageQueryAt
 
 private theorem point_binding (Q : OutageQueryAt S A V) :
@@ -141,14 +140,6 @@ private theorem end_le_horizon (Q : OutageQueryAt S A V) : Q.winEnd ≤ Q.run.2.
 open Classical in
 theorem holdersAt_subset (Q : OutageQueryAt S A V) : Q.holdersAt ⊆ Q.keys Q.winEnd :=
   Q.holders_eq ▸ Compose.Growing.outageHolders_subset Q.point_binding
-
-open Classical in
-theorem opponentsAt_subset (Q : OutageQueryAt S A V) : Q.opponentsAt ⊆ Q.keys Q.winEnd :=
-  Q.opponents_eq ▸ Compose.Growing.outageOpponents_subset Q.point_binding
-
-theorem holdersAt_disjoint (Q : OutageQueryAt S A V) : Disjoint Q.holdersAt Q.opponentsAt := by
-  rw [Q.holders_eq, Q.opponents_eq]
-  exact Compose.Growing.outageHolders_disjoint
 
 /-- **The opponents count inside a band committee**: at a label `m ∈ [j₀, j₀ + k]` whose start is
 within the horizon (and the outage start too), `|K m ∩ ((H z)ᶜ ∪ W)| < |K m ∩ A₀|`. The band

@@ -47,16 +47,5 @@ theorem deliveryTag_source (cs : List (Cut (goldilocksNode sp)))
   rw [deliveryTag_eq] at he
   exact List.mem_filterMap.mp (List.mem_of_head? he)
 
-theorem deliveryTag_flush (a : FG.Att sp.n) :
-    deliveryTag (sp := sp) [.fg (.attestation a)] = some (.attestation a) := by rfl
-
-theorem deliveryTag_nil : deliveryTag (sp := sp) [] = none := by rfl
-
-theorem deliveryTag_append_of_none (cs ds : List (Cut (goldilocksNode sp)))
-    (h : deliveryTag cs = none) : deliveryTag (cs ++ ds) = deliveryTag ds := by
-  rw [deliveryTag_eq] at h ⊢
-  have hn : cs.filterMap admissionTag = [] := List.head?_eq_none_iff.mp h
-  rw [List.filterMap_append, hn, List.nil_append, deliveryTag_eq]
-
 end Consensus.Goldilocks.Dynasty.Simulation
 end

@@ -17,40 +17,6 @@ public section
 
 namespace Consensus.Goldilocks.Dynasty
 
-/-- A non-genesis `Th` of a replay is the block of a height-advancing transition. -/
-theorem replay_entry_block (gp : FGParams) {c : List (FGBlock gp.n)}
-    {s : ChainState gp.n gp.registry.App} (hc : replay gp c = some s)
-    (hg : s.Th ≠ gp.genesis) :
-    ∃ pre B suf u w, c = pre ++ [B] ++ suf ∧ replay gp pre = some u ∧
-      stateTransition gp u B = some w ∧ u.h < w.h ∧ B.root = s.Th := by
-  induction c using List.reverseRecOn generalizing s with
-  | nil =>
-    simp only [replay_nil, Option.some.injEq] at hc
-    subst hc
-    exact absurd rfl hg
-  | append_singleton c B ih =>
-    rw [replay_append, Option.bind_eq_some_iff] at hc
-    obtain ⟨u, hu, ht⟩ := hc
-    rcases stateTransition_entry gp ht with ⟨_, hTh, _⟩ | ⟨hh, hTh⟩
-    · obtain ⟨pre, X, suf, a, b, rfl, ha, hb, hab, hX⟩ := ih hu (hTh ▸ hg)
-      exact ⟨pre, X, suf ++ [B], a, b, by simp, ha, hb, hab, hX.trans hTh.symm⟩
-    · exact ⟨c, B, [], u, s, by simp, hu, ht, by omega, hTh.symm⟩
-
-/-- **The finalized block is a height entry.** A non-genesis finalized block of a replay is
-the block of a height-advancing transition of the chain. -/
-theorem replay_finalized_entry (gp : FGParams) {c : List (FGBlock gp.n)}
-    {s : ChainState gp.n gp.registry.App} (hc : replay gp c = some s)
-    (hg : s.F ≠ gp.genesis) :
-    ∃ pre B suf u w, c = pre ++ [B] ++ suf ∧ replay gp pre = some u ∧
-      stateTransition gp u B = some w ∧ u.h < w.h ∧ B.root = s.F := by
-  have hpos : 0 < s.hF := by
-    by_contra h0
-    exact hg ((replay_ordered gp hc).final_zero (by omega))
-  obtain ⟨e, he, hTh⟩ := (origin_iff gp c s.hF s.F).mp (replay_finalized_origin gp hc hpos)
-  obtain ⟨pre', suf', rfl, hp, -⟩ := entryState_prefix gp he
-  obtain ⟨pre, B, suf, u, w, rfl, hu, hw, huw, hB⟩ := replay_entry_block gp hp (hTh ▸ hg)
-  exact ⟨pre, B, suf ++ suf', u, w, by simp, hu, hw, huw, hB.trans hTh⟩
-
 /-- The replay's finalized block after a block is never that block itself: it is the entry of
 a height below the chain's height, opened by an earlier block or genesis. -/
 theorem replay_finalized_ne_last (gp : FGParams) {pre : List (FGBlock gp.n)}

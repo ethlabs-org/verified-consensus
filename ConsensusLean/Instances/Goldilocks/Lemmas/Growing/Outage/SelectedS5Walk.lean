@@ -26,35 +26,6 @@ variable {sp : ACParams}
 
 include D
 
-/-- Under Hi, the actual AC vote walk extends the protected prefix. -/
-theorem vote_extends_of_hi_at_with {i : Nat} (hinv : OutageLockInvWith D i) {y : Fin sp.n}
-    (hy : y ∈ H (tr.time i)) {ℓ : ACLabel (goldilocksNode sp)}
-    {e : AC.Em sp (List (FG.Att sp.n))} (hc : AC.CastAt tr.projAC y i ℓ e)
-    (hHi : HiAt tr H D.P y i)
-    (hL : ∀ L ∈ AC.liveLockBlocks sp e.readPoint.locks ℓ.frame (tr.time i),
-      Compatible (tr.HonestBlocksAt H) L D.P) :
-    AC.VoteExtends (tr.HonestBlocksAt H) e.msg D.P := by
-  have hd := D.hrun.time_nonneg i
-  have hr := (D.acRun.upTo hd).localRun
-  have hcT := AC.upTo_castAt.mpr (And.intro le_rfl hc)
-  have hth := D.call_le_horizon y i ⟨_, projAC_callAt.mp hc.1⟩
-  have hfr := (D.hrun.cutLaw y i _ (projAC_callAt.mp hc.1) hy).1
-  obtain ⟨hΦ, hΦU⟩ := AC.frameIn_of_callAt hr hy hcT.1
-  have hhead := (AC.castAt_specU hr.toU hy hcT).2.2.2
-  have hdomA := AC.voteDomain_ancU hr.toU D.hrun.vstart hy hcT
-  have hne : (ℓ.frame.viableTree (AC.voteDomain sp e.readPoint ℓ.frame e.msg.slot)).Nonempty ∨
-      ℓ.frame.tree ⊆ AC.voteDomain sp e.readPoint ℓ.frame e.msg.slot := by
-    by_cases hv :
-        (ℓ.frame.viableTree (AC.voterBlockTree sp e.readPoint ℓ.frame e.msg.slot)).Nonempty
-    · exact Or.inl (hv.mono AC.viableTree_voterBlockTree_subset_voteDomain)
-    · exact Or.inr (AC.voteDomain_eq_tree_of_not_viable hv).ge
-  rw [hfr] at hdomA hne hL hhead hΦU
-  have hanc := anc_getHead_of_hi_with D hinv hy hth hHi e.readPoint (tr.time i)
-    (AC.mergedVoteView sp e.readPoint (Node.frame (tr.state y i)) e.msg.slot)
-    ((e.msg.slot : Int) - 1) (fun B hB => AC.voteDomain_subset_tree hB) hdomA hne hL
-  exact ⟨_, hΦU (AC.getHead_mem_of_finalized_mem (hfr ▸ hΦ).rooted.1
-    (Frame.viableTree_subset.trans AC.voteDomain_subset_tree) _ _ _ _), hhead.symm, hanc⟩
-
 /-- Read-point locks, including the cast's optimistic lock, stay compatible. -/
 theorem readPoint_liveLockBlocks_compatible_at_with {i : Nat} (hinv : OutageLockInvWith D i)
     {y : Fin sp.n} (hy : y ∈ H (tr.time i)) {ℓ : ACLabel (goldilocksNode sp)}

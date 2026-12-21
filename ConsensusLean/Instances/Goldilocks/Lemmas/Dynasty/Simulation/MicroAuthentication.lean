@@ -52,11 +52,6 @@ theorem processOneCuts_block_call_source (io : VoteAuth sp.n binding) hs
       rw [processOneCuts_attestation io hs st o a he] at hc
       simp [Node.onAttestation] at hc
 
-theorem processOneCuts_block_source (io : VoteAuth sp.n binding) hs
-    (st : AsChainShape.State sp R binding) (o : Wire sp.n binding) (B : Blk sp)
-    (hc : .fg (.block B true) ∈ processOneCuts io hs st o) :
-    decodeBlock sp hs o = some B := processOneCuts_block_call_source io hs st o B hc
-
 mutual
 theorem visitCuts_block_call_source (io : VoteAuth sp.n binding) hs
     (st : AsChainShape.State sp R binding) (o : Wire sp.n binding) (B : Blk sp)
@@ -88,18 +83,6 @@ theorem visitListCuts_block_call_source (io : VoteAuth sp.n binding) hs
     · obtain ⟨c, hc, d, hd, hb⟩ := visitListCuts_block_call_source io hs _ os B hc
       exact ⟨c, List.mem_cons_of_mem _ hc, d, hd, hb⟩
 end
-
-theorem visitCuts_block_source (io : VoteAuth sp.n binding) hs
-    (st : AsChainShape.State sp R binding) (o : Wire sp.n binding) (B : Blk sp)
-    (hc : .fg (.block B true) ∈ visitCuts io hs st o) :
-    ∃ c, Model.Obj.Contains o c ∧ decodeBlock sp hs c = some B :=
-  visitCuts_block_call_source io hs st o B hc
-
-theorem visitListCuts_block_source (io : VoteAuth sp.n binding) hs
-    (st : AsChainShape.State sp R binding) (os : List (Wire sp.n binding)) (B : Blk sp)
-    (hc : .fg (.block B true) ∈ visitListCuts io hs st os) :
-    ∃ c ∈ os, ∃ d, Model.Obj.Contains c d ∧ decodeBlock sp hs d = some B :=
-  visitListCuts_block_call_source io hs st os B hc
 
 theorem recordOwnCuts_block_call_source (hash : Blocks.Header Info → Nat)
     (st : AsChainShape.State sp R binding) (o : Wire sp.n binding) (B : Blk sp)
@@ -141,16 +124,6 @@ theorem recordOwnCuts_block_call_source (hash : Blocks.Header Info → Nat)
         cases hd.parent <;> simp
     · cases hc
   · cases hc
-
-theorem recordOwnCuts_block_source (hash : Blocks.Header Info → Nat)
-    (st : AsChainShape.State sp R binding) (o : Wire sp.n binding) (B : Blk sp)
-    (hs : List (Blocks.Header Info × Nat))
-    (hhash : ∀ hd ∈ o.parts.filterMap Model.Obj.item?, rootOf hs hd = some (hash hd))
-    (hown : CanonicalOwn o)
-    (hc : .fg (.block B true) ∈ recordOwnCuts st o hs) :
-    o = blockObj sp B ∧
-      B.root = taggedRoot sp.genesisRoot (hash (headerOf sp B)) ∧ B.parent ≠ none :=
-  recordOwnCuts_block_call_source hash st o B hs hhash hown hc
 
 private theorem tickCuts_not_block (st : AsChainShape.State sp R binding) (B : Blk sp) :
     .fg (.block B acc) ∉ tickCuts st := by

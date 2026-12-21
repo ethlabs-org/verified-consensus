@@ -12,19 +12,6 @@ open Goldilocks.AsChainShape
 
 variable {sp : AC.ACParams} {R : Registry sp.n} {binding : VoteBinding}
 
-/-- Own block admission appends only emissions; it cannot lose pending attestations. -/
-theorem recordOwn_outbox_mono (st : AsChainShape.State sp R binding) o hs :
-    st.envelope.outbox ⊆ (AsChainShape.recordOwn st o hs).envelope.outbox := by
-  classical
-  unfold AsChainShape.recordOwn
-  split
-  · exact fun _ h => h
-  · unfold NodeAsChainShape.recordBlock
-    split
-    · exact List.subset_append_left _ _
-    · exact fun _ h => h
-  · exact fun _ h => h
-
 /-- A fixed future publication log can cover an entire own-admission fold. -/
 theorem attInventory_recordOwn_seen (seen : List (Wire sp.n binding))
     (st : AsChainShape.State sp R binding) o hs

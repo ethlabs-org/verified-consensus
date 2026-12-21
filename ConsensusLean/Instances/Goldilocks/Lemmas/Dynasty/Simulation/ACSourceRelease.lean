@@ -10,7 +10,6 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.Envelope
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.EngineQueue
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.TimedDelivery
 
-set_option linter.style.longFile 1700
 public section
 
 /-! # Native available-chain forwarding queues
@@ -152,26 +151,6 @@ theorem apply_voteForward_fresh (st : AsChainShape.State sp R binding) origin
     t = st.envelope.now ∧ m ∉ st.node.ac.pool m.slot ∧ m ∈ r.1.ac.pool m.slot := by
   exact Goldilocks.Simulation.apply_voteForward_fresh st.envelope origin
     (⟨r.1.fg.toStore, r.1.ac, r.1.record⟩, r.2) t m o h hold
-
-/-- Every non-restart AC call's fresh pool insertion is queued by its native
-handler, provided the actual wire/own-token lookup succeeds. -/
-theorem acCall_pool_insertion_queued (st : AsChainShape.State sp R binding) origin
-    (c : (goldilocksNode sp).Call) (hc : c ≠ .restart) (m : AC.Vote sp.n)
-    (hold : m ∉ st.node.ac.pool m.slot)
-    (hnew : m ∈ (Node.acCall st.envelope.self st.node st.envelope.now c).1.ac.pool m.slot)
-    {o : Wire sp.n binding}
-    (hobj : (if m ∈ ((goldilocksNode sp).step st.envelope.self st.node.ac
-        st.node.fg.toStore.toFrame st.envelope.now c).2.map (·.msg) then
-        (ownToken st.envelope.voteIO m).map (voteObj m) else origin) = some o) :
-    (st.envelope.now, m, o) ∈ (AsChainShape.apply st origin
-      ((Node.acCall st.envelope.self st.node st.envelope.now c).1,
-        [(Node.acCall st.envelope.self st.node st.envelope.now c).2])).envelope.voteForwards := by
-  apply apply_voteForward_of_admission st origin _ m _ (List.mem_singleton_self _)
-  · exact Compose.step_pool_insertion_source (FGP := List (FG.Att sp.n))
-      st.envelope.self st.node.ac st.node.fg.toStore.toFrame st.envelope.now c hc m hold hnew
-  · exact hold
-  · exact hnew
-  · simpa only [List.flatMap_cons, List.flatMap_nil, List.append_nil, Node.acCall] using hobj
 
 /-- Fresh native admissions have a carried object when each actual emission
 has its own token. Received admissions retain their actual receipt object. -/
@@ -1410,56 +1389,6 @@ theorem delivery_voteForward_canonical_held (hv : rho.ExecutionValid) (v : V) (i
   · refine ⟨z, hz, Or.inl ?_⟩
     rw [← hz]
     exact hh
-
-/-- A scheduled native poll publishes its queued vote carrier in the actual
-tick, whether its dependency was already held or is the poll's own head vote. -/
-theorem tick_voteForward_released (hv : rho.ExecutionValid)
-    {v : V} {i : Nat} {t u : Time}
-    (he : rho.events[i]? = some (.tick v t)) (n : Nat)
-    (pre post : List (dynastyProto S epochOf E).Duty)
-    (hschedule : (dynastyProto S epochOf E).duties t =
-      pre ++ .poll n :: post)
-    (m : AC.Vote (Fintype.card V)) (z : Nat)
-    (hq : let nd := (rho.runDuties v
-        ⟨(dynastyProto S epochOf E).clock
-          (rho.stateBefore i v).st t (Model.mempool rho.inbox v t),
-          (rho.stateBefore i v).seen⟩ pre).1
-      (u, m, voteObj m z) ∈ (nd.st.1 hn).envelope.voteForwards)
-    (hdep : let nd := (rho.runDuties v
-        ⟨(dynastyProto S epochOf E).clock
-          (rho.stateBefore i v).st t (Model.mempool rho.inbox v t),
-          (rho.stateBefore i v).seen⟩ pre).1
-      voteObj m z ∈ Model.closure nd.seen ∨
-        (m.val = rho.ownKey v ∧ rho.ownKey v ∈ rho.sel (S.vote.voteRole m.slot) ∧
-          (pollPrepared (S.release (pubOf E)) (nd.st.1 hn)).envelope.outbox.head? =
-            some (.vote (encodeVote m) z))) :
-    Model.Obj.mk (.signed (rho.ownKey v) .poll) (.data (.voteForward u (encodeVote m)))
-      [voteObj m z] ∈ rho.releasesAt i := by
-  let clk : Model.Node (dynastyProto S epochOf E) :=
-    ⟨(dynastyProto S epochOf E).clock
-      (rho.stateBefore i v).st t (Model.mempool rho.inbox v t),
-      (rho.stateBefore i v).seen⟩
-  have hsel : rho.ownKey v ∈ rho.sel .poll := by
-    have h := hv.selValid .poll
-    change rho.sel .poll = Finset.univ at h
-    rw [h]
-    exact Finset.mem_univ _
-  have hrel : Model.Obj.mk (.signed (rho.ownKey v) .poll)
-      (.data (.voteForward u (encodeVote m))) [voteObj m z] ∈
-      (rho.dutyStep v (rho.runDuties v clk pre).1 (.poll n)).2 := by
-    rcases hdep with hh | ⟨hm, hmem, hout⟩
-    · exact poll_voteForward_released S epochOf rho hn v _ n hsel u m z hq hh
-    · exact poll_voteForward_released_own_vote S epochOf rho hn v _ n hsel u m z hm hmem
-        hout hq
-  simp only [Model.Run.releasesAt, he]
-  rw (config := { transparency := .default })
-    [rho.tick_of_awake _ v t (hv.tick_awake v t (List.mem_of_getElem? he))]
-  change _ ∈ (rho.runDuties v clk _).2 ++ _
-  apply List.mem_append_left
-  rw [hschedule, rho.runDuties_append]
-  apply List.mem_append_right
-  rw (config := { transparency := .default }) [rho.runDuties_cons]
-  exact List.mem_append_left _ hrel
 
 /-- Receipt's trailing poll releases a queued vote carrier in that receipt
 event. A vote signed by the same poll may supply the dependency. -/

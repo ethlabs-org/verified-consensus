@@ -307,25 +307,6 @@ theorem process_due (st : AsChainShape.State sp R binding) o hs :
     (AsChainShape.process st o hs).envelope.fgDue = st.envelope.fgDue :=
   visit_due _ hs st o
 
-/-- The native two-poll prefix leaves a clean one-vote starting state for
-the public AC tick; the initial queue need not contain votes. -/
-theorem proposal_prefix_oneVote (st : AsChainShape.State sp R binding) sign release t t'
-    (ht : 0 ≤ st.envelope.now) (hb : st.envelope.outbox.length ≤ 1) :
-    Goldilocks.Simulation.OneVote st.envelope.now
-      (NodeAsChainShape.nodeTick (AsChainShape.adapter sign release)
-        (AsChainShape.pollBatch release (AsChainShape.pollBatch release st t).1 t').1
-        ).envelope := by
-  let next := (AsChainShape.pollBatch release (AsChainShape.pollBatch release st t).1 t').1
-  have he : next.envelope.now = st.envelope.now := by
-    exact (congrArg Prod.snd (pollBatch_identity _ release t')).trans
-      (congrArg Prod.snd (pollBatch_identity st release t))
-  have hq : Goldilocks.Simulation.OneVote next.envelope.now next.envelope := by
-    rw [Goldilocks.Simulation.oneVote_iff]
-    have hn : next.envelope.outbox = [] := two_polls_empty release st t t' hb
-    exact ⟨by simp only [hn, List.not_mem_nil, false_implies, implies_true], Or.inl hn⟩
-  have hi := nodeTick_oneVote next sign release (by rwa [he]) hq
-  rwa [he] at hi
-
 open Shape
 open Consensus.Model (pubOf protoOf)
 

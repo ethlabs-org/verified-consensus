@@ -21,10 +21,6 @@ theorem apply_identity (st : AsChainShape.State sp R binding) origin r :
       (AsChainShape.apply st origin r).envelope.now) =
       (st.envelope.self, st.envelope.now) := by rfl
 
-theorem setNode_identity (st : AsChainShape.State sp R binding) node :
-    ((st.setNode node).envelope.self, (st.setNode node).envelope.now) =
-      (st.envelope.self, st.envelope.now) := by rfl
-
 theorem processOne_identity (io : VoteAuth sp.n binding) hs
     (st : AsChainShape.State sp R binding) o :
     let next := NodeAsChainShape.processOne (wireCodec sp binding io)

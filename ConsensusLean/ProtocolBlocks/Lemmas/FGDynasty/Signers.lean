@@ -167,40 +167,6 @@ theorem counting_named_finality (gp : FGParams) {c : List (FGBlock gp.n)}
   · exact ⟨a, by simpa only [List.flatMap_append, List.flatMap_cons, List.flatMap_nil,
       List.append_nil] using List.mem_append_right (c.flatMap (·.atts)) ha, he⟩
 
-theorem replay_finality_certificate (gp : FGParams) {c : List (FGBlock gp.n)}
-    {s : ChainState gp.n gp.registry.App} (hc : replay gp c = some s) :
-    1 ≤ s.hF → ∃ cfg votes candidate,
-      CountedAt gp c s.hF cfg votes candidate ∧ Origin gp c s.hF s.F ∧
-      ∀ v ∈ votes, ∃ a ∈ c.flatMap (·.atts), a.val = v ∧ a.fin = some (s.hF, s.F) := by
-  apply replay_induction gp (P := fun c s => 1 ≤ s.hF → ∃ cfg votes candidate,
-    CountedAt gp c s.hF cfg votes candidate ∧ Origin gp c s.hF s.F ∧
-    ∀ v ∈ votes, ∃ a ∈ c.flatMap (·.atts), a.val = v ∧ a.fin = some (s.hF, s.F)) ?_ ?_ hc
-  · intro hn; change 1 ≤ 0 at hn; omega
-  · intro c s B t hc ih ht hj
-    have origin := replay_finalized_origin gp
-      (show replay gp (c ++ [B]) = some t by rw [replay_append, hc]; exact ht)
-      (by omega : 0 < t.hF)
-    have lift : ∀ a ∈ c.flatMap (·.atts), a ∈ (c ++ [B]).flatMap (·.atts) := by
-      intro a ha
-      simpa only [List.flatMap_append, List.flatMap_cons, List.flatMap_nil,
-        List.append_nil] using List.mem_append_left B.atts ha
-    rcases stateTransition_finality gp ht with ⟨hh, he⟩ | hb
-    · obtain ⟨cfg, votes, candidate, hcount, ho, hs⟩ := ih (hh ▸ hj)
-      refine ⟨cfg, votes, candidate, hh ▸ countedAt_append gp hcount [B], ?_, ?_⟩
-      · exact origin
-      · intro v hv
-        obtain ⟨a, ha, hr⟩ := hs v hv
-        exact ⟨a, lift a ha, by simpa only [hh, he] using hr⟩
-    · have hp : (t.hF, t.F) ∈ s.pending := by
-        rw [← (countingState_fields s B).2.2.2.2]
-        exact (bestFinal_mem s.cfg (countingState s B) hb).1
-      refine ⟨s.cfg, (countingState s B).fin t.hF, c ++ [B], ?_, ?_, ?_⟩
-      · exact ⟨c, B, [], s, t, by simp, rfl, hc, ht, rfl,
-          (bestFinal_mem s.cfg (countingState s B) hb).2,
-          Or.inl ⟨(t.hF, t.F), hb, rfl, rfl⟩⟩
-      · exact origin
-      · exact counting_named_finality gp hc B hp
-
 theorem stateTransition_crossing_certificate (gp : FGParams)
     {c : List (FGBlock gp.n)} {s t : ChainState gp.n gp.registry.App} {B : FGBlock gp.n}
     (hc : replay gp c = some s) (ht : stateTransition gp s B = some t) (hh : s.h < t.h) :
@@ -230,31 +196,6 @@ theorem stateTransition_crossing_certificate (gp : FGParams)
       exact hheight.symm.trans ((finalizedCountingState_fields s.cfg mid).1.trans
         (countingState_fields s B).1)
     omega
-
-theorem replay_crossing_certificate (gp : FGParams) {c : List (FGBlock gp.n)}
-    {s : ChainState gp.n gp.registry.App} (hc : replay gp c = some s) :
-    ∀ j, 1 ≤ j → j < s.h → ∃ cfg votes candidate root,
-      CountedAt gp c j cfg votes candidate ∧ Origin gp c j root ∧
-      ∀ v ∈ votes, ∃ a ∈ c.flatMap (·.atts), a.val = v ∧ a.h = j ∧ a.T = root := by
-  apply replay_induction gp (P := fun c s => ∀ j, 1 ≤ j → j < s.h →
-    ∃ cfg votes candidate root, CountedAt gp c j cfg votes candidate ∧ Origin gp c j root ∧
-    ∀ v ∈ votes, ∃ a ∈ c.flatMap (·.atts), a.val = v ∧ a.h = j ∧ a.T = root) ?_ ?_ hc
-  · intro j hj hh; change j < 1 at hh; omega
-  · intro c s B t hc ih ht j hj hh
-    by_cases hold : j < s.h
-    · obtain ⟨cfg, votes, candidate, root, hcount, ho, hs⟩ := ih j hj hold
-      refine ⟨cfg, votes, candidate, root, countedAt_append gp hcount [B], ?_, ?_⟩
-      · exact origin_append gp ho [B]
-      · intro v hv
-        obtain ⟨a, ha, he⟩ := hs v hv
-        exact ⟨a, by simpa only [List.flatMap_append, List.flatMap_cons, List.flatMap_nil,
-          List.append_nil] using List.mem_append_left B.atts ha, he⟩
-    · have hstep := stateTransition_height gp ht
-      have he : j = s.h := by rcases hstep with hstep | hstep <;> omega
-      subst j
-      obtain ⟨votes, hcount, hs⟩ := stateTransition_crossing_certificate gp hc ht (by omega)
-      exact ⟨s.cfg, votes, c ++ [B], s.Th, hcount,
-        origin_append gp (replay_current_origin gp hc) [B], hs⟩
 
 end Consensus.Goldilocks.Dynasty
 end
