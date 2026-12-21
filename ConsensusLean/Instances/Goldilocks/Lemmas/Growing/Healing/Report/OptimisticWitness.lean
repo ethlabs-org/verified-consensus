@@ -165,8 +165,9 @@ private theorem proposal_root_viable_at [sp.toParams.fg.StockRule]
   have hr := Compose.Growing.reachable_at hrun ht hy hb
   obtain ⟨_, _, _, _, _, ⟨Q, hQ, hheight⟩, _⟩ := Store.cache_invariants _ _ _ _ hr
   have hFQ := Goldilocks.Store.F_anc_of_hmax_le_of_safe hr hr
-    (Goldilocks.Store.accepted_tree _ _ _ _ hr).2.1 subset_rfl subset_rfl hf
-    (Healing.Growing.held_atts_safe_at hrun ht hb hy ht hb hy le_rfl le_rfl)
+    (Goldilocks.Store.accepted_tree _ _ _ _ hr).2.1 subset_rfl subset_rfl
+    (ProtocolBlocks.certsAgreeWith_of_safe hr hr hf
+      (Healing.Growing.held_atts_safe_at hrun ht hb hy ht hb hy le_rfl le_rfl))
     hQ hheight.ge
   rw [Compose.Growing.frame_of_projAC_at hrun hy hc, Node.frame_eq]
   have hPhi := Store.frame_realization _ _ _ _ hr

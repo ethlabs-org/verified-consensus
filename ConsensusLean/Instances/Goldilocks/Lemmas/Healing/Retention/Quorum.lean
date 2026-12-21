@@ -7,13 +7,12 @@ public section
 
 /-! # Goldilocks Healing, HR.4: the prefix-local quorum-free core
 
-The core of `Store.quorum_free_entries` (G1.10) at one reachable FG store, with the time bounds
-replaced by a premise on the store itself: if no attestation of an
-honest signer on a block of the store names the entry `E`, then the progress set of every state
-with entry `E` holds faulty validators only (fewer than `q`), so no block above an ancestor with
-entry `E` leaves its height or entry (`entry_kept`). The justification of a state names its
-entry at the justified height (`J_entry_of_reachable`), so a store's `Σ.J` whose entry is kept
-would have a state of height `h_j`, against `h_j < h` (`J_compatible_of_rows`). -/
+G1.10 at one reachable FG store, with the time bounds replaced by a premise on the store itself:
+every certificate on a held chain has an attestation in `G` (`Store.CertRows G`). If none of those
+on a block of the store names the entry `E`, no block above an ancestor with entry `E` leaves its
+height or entry (`entry_kept`). The justification of a state names its entry at the justified
+height (`J_entry_of_reachable`), so a store's `Σ.J` whose entry is kept would have a state of
+height `h_j`, against `h_j < h` (`J_compatible_of_rows`). -/
 
 namespace Consensus.Goldilocks.Healing
 
@@ -39,29 +38,26 @@ theorem J_height_le (hr : st.Reachable acp₀) {W J : NodeBlock P ACP}
     (st.σ W.root).hj ≤ (st.σ J.root).h := by
   exact Consensus.ProtocolBlocks.J_height_le hr hW hJ hJr
 
-/-- **The prefix-local quorum-free core** (the counting of
-`Store.quorum_free_entries` at one store). If no honest signer has an attestation naming `E` on a
-block of the store and the faulty validators are fewer than `q`, then every block above an
+/-- **The prefix-local quorum-free core** (G1.10 at one store). When every certificate has an
+attestation in `G` and none of those on a block of the store names `E`, every held block above an
 ancestor with entry `E` keeps that ancestor's height and the entry `E`. -/
-theorem entry_kept [P.fg.StockRule] (hr : st.Reachable acp₀) {H : Set (Fin P.n)}
-    (hq : Hᶜ.ncard < P.fg.q)
-    {E : NodeBlock P ACP}
-    (hE : ∀ W ∈ st.tree, ∀ a ∈ W.fgPayload, a.T = E.root → a.val ∉ H)
+theorem entry_kept (hr : st.Reachable acp₀) {G : FG.Att P.n → Prop} (hG : st.CertRows G)
+    {E : NodeBlock P ACP} (hE : ∀ W ∈ st.tree, ∀ a ∈ W.fgPayload, a.T = E.root → ¬ G a)
     {A X : NodeBlock P ACP} (hAX : st.Anc A X) (hATh : (st.σ A.root).Th = E.root) :
     (st.σ X.root).h = (st.σ A.root).h ∧ (st.σ X.root).Th = E.root := by
-  exact Consensus.ProtocolBlocks.entry_kept hr hq hE hAX hATh
+  exact Consensus.ProtocolBlocks.entry_kept hr hG hE hAX hATh
 
 /-- **A high `Σ.J` is compatible with `B`** when, for every high entry of
-the store that conflicts with `B`, no honest signer has an attestation naming it on a block of
-the store: otherwise its entry is kept above it (`entry_kept`), against `h_j < h` at the block
+the store that conflicts with `B`, no attestation in `G` on a block of the store names it:
+otherwise its entry is kept above it (`entry_kept`), against `h_j < h` at the block
 whose state justifies it. A genesis `Σ.J` is below `B`. -/
-theorem J_compatible_of_rows [P.fg.StockRule] (hr : st.Reachable acp₀) {H : Set (Fin P.n)}
-    (hq : Hᶜ.ncard < P.fg.q) {U : Set (NodeBlock P ACP)} (hU : Coherent U) (hsub : st.tree ⊆ U)
+theorem J_compatible_of_rows (hr : st.Reachable acp₀) {G : FG.Att P.n → Prop}
+    (hG : st.CertRows G) {U : Set (NodeBlock P ACP)} (hU : Coherent U) (hsub : st.tree ⊆ U)
     {B : NodeBlock P ACP} (hgB : Goldilocks.Anc U (P.genesisBlock acp₀) B) {Hz : Nat}
     (hrow : ∀ E ∈ st.tree, Hz + 1 ≤ (st.σ E.root).h → (st.σ E.root).Th = E.root →
-      ¬ Compatible U E B → ∀ W ∈ st.tree, ∀ a ∈ W.fgPayload, a.T = E.root → a.val ∉ H)
+      ¬ Compatible U E B → ∀ W ∈ st.tree, ∀ a ∈ W.fgPayload, a.T = E.root → ¬ G a)
     (hj : Hz + 1 ≤ st.hj) : Compatible U st.J B := by
-  exact Consensus.ProtocolBlocks.J_compatible_of_rows hr hq hU hsub hgB hrow hj
+  exact Consensus.ProtocolBlocks.J_compatible_of_rows hr hG hU hsub hgB hrow hj
 
 end Store
 

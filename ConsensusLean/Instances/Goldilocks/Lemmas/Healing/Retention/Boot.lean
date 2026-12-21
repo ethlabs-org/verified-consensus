@@ -86,7 +86,8 @@ theorem ResetPremisesUpTo.hj_le_HZ_of_before [sp.toParams.fg.StockRule] {b : Tim
     change Hᶜ.ncard < (2 * sp.toParams.n + 2) / 3
     clear * - hn h3; omega
   obtain ⟨Y, hYX, att, hatt, hattH, hatth⟩ :=
-    Store.exists_honest_att_of_lt hr hq hX (HZ tr H g + 1) (by clear * -; omega) (by
+    Store.exists_honest_att_of_lt hr (ProtocolBlocks.certRows_of_card hr hq) hX
+      (HZ tr H g + 1) (by clear * -; omega) (by
         clear * - hjh hlt; omega)
   have hY : Y ∈ (tr.state y k).fg.tree := by
     by_cases he : Y = X
@@ -119,8 +120,13 @@ theorem ResetPremisesUpTo.boot_caches [sp.toParams.fg.StockRule] {b : Time}
   have := hp.hj_le_HZ_of_before hy hk hY
   have := ho.2.2.2
   obtain ⟨-, -, -, -, -, -, -, -, -, hBx⟩ := hp.highOrigin_mem ho
-  exact finalized_anc_of_height_lt_of_run hp.run hp.noColl hp.faults
-    hy ho.1 hY hFm hYF.symm hBx (by omega)
+  have hf : Hᶜ.ncard < 2 * sp.toParams.fg.q - sp.n := by
+    have h3 := hp.faults
+    have hn : 1 ≤ sp.n := sp.toParams.hn
+    change Hᶜ.ncard < 2 * ((2 * sp.n + 2) / 3) - sp.n
+    clear * - h3 hn; omega
+  exact finalized_anc_of_height_lt_of_run hp.run hp.noColl hy ho.1
+    (certsAgreeWith_of_run hp.run hp.noColl hf hy ho.1 _ _) hY hFm hYF.symm hBx (by omega)
 
 /-- Whole-run specialization of the pre-reset cache bounds. -/
 theorem boot_caches [sp.toParams.fg.StockRule] (hp : ResetPremises tr H K proposer dg g ΔF a)

@@ -113,8 +113,9 @@ theorem full_frame_viable_witness_at [sp.toParams.fg.StockRule] {proposer : Nat 
   apply full_frame_viable_witness_of_max hr
   intro Q hQ hheight
   exact Goldilocks.Store.F_anc_of_hmax_le_of_safe hr hr
-    (Goldilocks.Store.accepted_tree _ _ _ _ hr).2.1 subset_rfl subset_rfl hf
-    (Healing.Growing.held_atts_safe_at hrun ht hle hy ht hle hy le_rfl le_rfl) hQ hheight.ge
+    (Goldilocks.Store.accepted_tree _ _ _ _ hr).2.1 subset_rfl subset_rfl
+    (ProtocolBlocks.certsAgreeWith_of_safe hr hr hf
+      (Healing.Growing.held_atts_safe_at hrun ht hle hy ht hle hy le_rfl le_rfl)) hQ hheight.ge
 
 end Consensus.Goldilocks.Healing.Growing
 

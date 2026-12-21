@@ -69,7 +69,8 @@ private theorem J_cases [P.fg.StockRule] {st : Store P ACP} (hr : st.Reachable a
       have hJh : (st.σ st.J.root).h = 0 := by omega
       have := hj_lt_h hr hJ
       omega
-    · obtain ⟨Y, hY, a, ha, haH, -, haT⟩ := J_honest_att hr hq (H := st.hj - 1) (by omega)
+    · obtain ⟨Y, hY, a, ha, haH, -, haT⟩ :=
+        J_honest_att hr (certRows_of_card hr hq) (H := st.hj - 1) (by omega)
       exact Or.inr ⟨hj1, hh, hT, Y, hY, a, ha, haH, haT⟩
 
 /-- **Viability of a shared block passes from a later store to an earlier one** when the earlier
@@ -137,7 +138,7 @@ theorem isViable_of_relay_targets [P.fg.StockRule] {st₁ st₂ : Store P ACP}
     rw [← hZh] at hlt
     have hZ2 : 2 ≤ (st₁.σ Z.root).h := by omega
     obtain ⟨Zb, hZb, hZbZ, hZbh, Y, hY, a, ha, haH, -, haT⟩ :=
-      entry_att_of_lt hR₁ hq hZ ((st₁.σ Z.root).h - 1) (by omega) (by omega)
+      entry_att_of_lt hR₁ (certRows_of_card hR₁ hq) hZ ((st₁.σ Z.root).h - 1) (by omega) (by omega)
     obtain ⟨⟨E, hE, hEr, hEZb, hEh, hET⟩, -⟩ :=
       Goldilocks.Store.entry_state_of_source _ _ _ _ hR₁ Zb hZb
     have hETs : (st₁.σ E.root).Th = E.root := hET.trans hEr.symm
@@ -206,7 +207,8 @@ theorem isViable_of_relay_targets [P.fg.StockRule] {st₁ st₂ : Store P ACP}
     exact (Goldilocks.Store.accepted_tree _ _ _ _ hR₁).2.2.2 X hX₁
   -- `st₂`'s justification is `st₁`'s: two compatible self entries of height `h`
   have hJeq : st₁.J = st₂.J := by
-    obtain ⟨Y₂, hY₂, a₂, ha₂, haH₂, -, haT₂⟩ := J_honest_att hR₂ hq (H := h - 1) (by omega)
+    obtain ⟨Y₂, hY₂, a₂, ha₂, haH₂, -, haT₂⟩ :=
+      J_honest_att hR₂ (certRows_of_card hR₂ hq) (H := h - 1) (by omega)
     have hJ₂T : (st₂.σ st₂.J.root).h = h ∧ (st₂.σ st₂.J.root).Th = st₂.J.root := by
       rcases J_self_entry hR₂ with ⟨-, h0⟩ | ⟨hh0, hT0⟩
       · omega

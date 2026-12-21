@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldChains
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
 
 /-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
@@ -13,15 +13,6 @@ namespace Consensus.ProtocolBlocks
 open Consensus.Goldilocks
 
 section
-
-/-- A set of at least `k` validators meets every set whose complement has fewer than `k`
-members. -/
-private theorem exists_mem_of_ncard_compl_lt {n k : Nat} {S : Finset (Fin n)} {V : Set (Fin n)}
-    (hS : k ≤ S.card) (hV : Vᶜ.ncard < k) : ∃ v ∈ S, v ∈ V := by
-  by_contra! h
-  have := Set.ncard_le_ncard (s := (S : Set (Fin n))) (t := Vᶜ) h
-  rw [Set.ncard_coe_finset] at this
-  omega
 
 section
 
@@ -92,65 +83,6 @@ theorem FGStoreExecution.finalized_anc_or_budget_failure {ι : Type}
   obtain ⟨v, hv, hvF⟩ := K.shareAcross i j F Q₁ Q₂ hc hf₁ hf₂ hq₁ hq₂
   obtain ⟨a, ⟨Y, hY, _, ha⟩, b, ⟨Y', hY', _, hb⟩, hav, hab⟩ := hw v hv
   exact hsafe a b ⟨Y, hY, ha⟩ ⟨Y', hY', hb⟩ (hav ▸ hvF) hab
-
-/-- **Equal justified heights agree** (G1.1, G0.5 at the stores). Two justification quorums at
-one height with different `J` meet in `2q − n` validators with E2 pairs, one of them in `V`. -/
-theorem J_eq_of_hj_eq_of_safe [P.fg.StockRule] {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable acp₀)
-    (hR₂ : st₂.Reachable acp₀) {V : Set (Fin P.n)} (hV : Vᶜ.ncard < 2 * P.fg.q - P.n)
-    -- Safety: attestations on held blocks of `st₁` and `st₂` with a signer in `V` are not
-    -- slashable.
-    (hsafe : ∀ a b, (∃ Y ∈ st₁.tree, a ∈ Y.fgPayload) → (∃ Y ∈ st₂.tree, b ∈ Y.fgPayload) →
-      a.val ∈ V → ¬ FG.slashable a b)
-    {B B' : NodeBlock P ACP} (hB : B ∈ st₁.tree) (hB' : B' ∈ st₂.tree)
-    (he : (st₁.σ B.root).hj = (st₂.σ B'.root).hj) :
-    (st₁.σ B.root).J = (st₂.σ B'.root).J := by
-  by_contra hne
-  obtain ⟨W, hW, hw⟩ := justified_crossing hR₁ hR₂ hB hB' he hne
-  obtain ⟨v, hvW, hv⟩ := exists_mem_of_ncard_compl_lt hW hV
-  obtain ⟨a, ⟨Y, hY, -, ha⟩, b, ⟨Y', hY', -, hb⟩, rfl, hab⟩ := hw v hvW
-  exact hsafe a b ⟨Y, hY, ha⟩ ⟨Y', hY', hb⟩ hv hab
-
-/-- **G1.2 at the stores.** A block `F` finalized by the state of a held `X` of `st₁` is a store
-ancestor of every held `W` of `st₂` whose state height exceeds the finalized height: otherwise
-`F` is not on `W`'s chain (roots are injective on the coherent `U`), and the finality and
-crossing quorums meet in `2q − n` validators with slashable pairs, one of them in `V`. -/
-theorem finalized_anc_of_safe [P.fg.StockRule] {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable acp₀)
-    (hR₂ : st₂.Reachable acp₀) {U : Set (NodeBlock P ACP)} (hU : Coherent U)
-    (hsub₁ : st₁.tree ⊆ U) (hsub₂ : st₂.tree ⊆ U) {V : Set (Fin P.n)}
-    (hV : Vᶜ.ncard < 2 * P.fg.q - P.n)
-    -- Safety: attestations on held blocks of `st₁` and `st₂` with a signer in `V` are not
-    -- slashable.
-    (hsafe : ∀ a b, (∃ Y ∈ st₁.tree, a ∈ Y.fgPayload) → (∃ Y ∈ st₂.tree, b ∈ Y.fgPayload) →
-      a.val ∈ V → ¬ FG.slashable a b)
-    {X F W : NodeBlock P ACP} (hX : X ∈ st₁.tree) (hF : F ∈ st₁.tree)
-    (hFr : F.root = (st₁.σ X.root).F) (hW : W ∈ st₂.tree)
-    (hlt : (st₁.σ X.root).hF < (st₂.σ W.root).h) : st₂.Anc F W := by
-  by_contra hn
-  obtain ⟨S, hS, hw⟩ := finalized_crossing hR₁ hR₂ hX hFr hW hlt fun Y hY hYW hYr =>
-    hn (hU.1 (hsub₂ hY) (hsub₁ hF) hYr ▸ hYW)
-  obtain ⟨v, hvS, hv⟩ := exists_mem_of_ncard_compl_lt hS hV
-  obtain ⟨a, ⟨Y, hY, -, ha⟩, b, ⟨Y', hY', -, hb⟩, rfl, hab⟩ := hw v hvS
-  exact hsafe a b ⟨Y, hY, ha⟩ ⟨Y', hY', hb⟩ hv hab
-
-/-- **`Σ.F` below every block of state height `≥ h_max`** (G1.2 with `h_F ≤ h_j < h ≤ h_max`
-on the chain of the block whose state finalizes `Σ.F`). -/
-theorem F_anc_of_hmax_le_of_safe [P.fg.StockRule] {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable acp₀)
-    (hR₂ : st₂.Reachable acp₀) {U : Set (NodeBlock P ACP)} (hU : Coherent U)
-    (hsub₁ : st₁.tree ⊆ U) (hsub₂ : st₂.tree ⊆ U) {V : Set (Fin P.n)}
-    (hV : Vᶜ.ncard < 2 * P.fg.q - P.n)
-    -- Safety: attestations on held blocks of `st₁` and `st₂` with a signer in `V` are not
-    -- slashable.
-    (hsafe : ∀ a b, (∃ Y ∈ st₁.tree, a ∈ Y.fgPayload) → (∃ Y ∈ st₂.tree, b ∈ Y.fgPayload) →
-      a.val ∈ V → ¬ FG.slashable a b)
-    {B : NodeBlock P ACP} (hB : B ∈ st₂.tree) (hle : st₁.hmax ≤ (st₂.σ B.root).h) :
-    st₂.Anc st₁.F B := by
-  obtain ⟨hF, -, -, -, hge, -, X, hX, hXF⟩ := cache_invariants _ _ _ _ hR₁
-  obtain ⟨c, -, -, -, hc⟩ := chain_state_of_chain _ _ _ _ hR₁ X hX
-  have hinv := FG.chain_invariants _ _ _ hc
-  have hXh := hge X hX
-  have h1 := hinv.2.1
-  have h2 := hinv.2.2.1
-  exact finalized_anc_of_safe hR₁ hR₂ hU hsub₁ hsub₂ hV hsafe hX hF hXF.symm hB (by omega)
 
 end
 

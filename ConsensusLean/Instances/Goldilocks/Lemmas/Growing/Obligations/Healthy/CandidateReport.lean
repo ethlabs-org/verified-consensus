@@ -95,7 +95,8 @@ theorem cache_ahead_report_at [sp.toParams.fg.StockRule]
   have hXp : X ∈ (tr.upTo (tr.time i)).HonestBlocks (H (tr.time i)) :=
     ⟨y, hy, i, by rw [hst y i le_rfl]; exact hXt⟩
   obtain ⟨v, hv, j, hji, k, hki, att, ℓ, C, hs, hkj, hjk, hjt, hto, haT, hXv, hXC, hTh, hCh,
-      hPh⟩ := Healing.cache_ahead_report (hrun.upTo hd) (hnc.upTo _) hf hy (X := X) (P := P)
+      hPh⟩ := Healing.cache_ahead_report (hrun.upTo hd) (hnc.upTo _) hy
+    (by rw [hst y i le_rfl]; exact ProtocolBlocks.certRows_of_card hR hf) (X := X) (P := P)
     (by rw [hst y i le_rfl]; exact hX) (by rw [hst y i le_rfl]; exact hP)
     (RunTrace.anc_upTo_of_right hrun.toLocalRun hnc hd hXp hPX) hne
   rw [hst v j hji.le] at hXv hTh hCh
