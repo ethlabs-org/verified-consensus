@@ -17,7 +17,8 @@ What it does not cover:
 * Requests change finality votes only. The committees of the available chain and the proposers
   stay as they are.
 * Every key starts with weight one, so nobody joins from zero. The healthy regime still counts
-  heads over all validators: one that has exited must stay online and honest.
+  heads over all validators: one that has exited still counts towards the bound on the faulty, and
+  must be awake for as long as it is honest.
 * Requests are not authenticated and deposits not funded. One faulty proposer can include a forged
   large deposit or forged exits, and honest validators can exit in mass. Once such a table is
   installed the weight bound can fail, and the healthy rows and `effective` then claim nothing.
@@ -135,12 +136,14 @@ def takesEffect (i : K.Idx) (t : Time) : Time :=
 
 /-- What is true of a changing validator set on one run. -/
 structure SetCorrect : Prop where
-  /-- An honest proposer makes up no request: its block carries only what its own inbox gave it.
+  /-- An honest proposer makes up no request: its block carries only what its own inbox gave it from
+  time zero to the block's slot.
   The proposer is excused only if its key was already compromised when the block was held; from
   then on the key can sign blocks for past slots. -/
   included : (∀ v i, HonestCut rho v i → ∀ B, (nodeAt N rho v i).fg.blocks B.root = some B →
     B.parent.isSome → ∀ k, k.val = B.proposer.val → rho.point.HonestAt (rho.key k) (rho.cutTime i) →
-      ∀ x ∈ Blocks.decodeTxs B.input, ∃ s ≤ rho.cutTime i, x ∈ rho.inbox (rho.key k) s) ∨
+      ∀ x ∈ Blocks.decodeTxs B.input, ∃ s, 0 ≤ s ∧ s ≤ N.P.slotTime B.slot ∧
+        x ∈ rho.inbox (rho.key k) s) ∨
     rho.HashCollision
   /-- The final read contains every request of the finalized chain. -/
   read : ∀ g, O.output .final = some g → (∀ v i, HonestCut rho v i →
@@ -172,11 +175,11 @@ def TakesEffect (P : Valset.RequestKind → Prop) : Prop :=
     tables N.P (headAt N rho v j) ≠ [] ∧ ∀ C ∈ tables N.P (headAt N rho v j),
       pre ++ [x] <+: C.requests
 
-/-- An honest node counts with two tables whose weights are not those of genesis. -/
-def TablesChanged : Prop :=
-  ∃ v i, HonestCut rho v i ∧ tables N.P (headAt N rho v i) ≠ [] ∧
-    ∀ C ∈ tables N.P (headAt N rho v i),
-      C.weights (Fintype.card V) ≠ Valset.genesis (Fintype.card V)
+/-- Changed tables are used: an honest node holds a block that was tested with two tables whose
+weights are not those of genesis. -/
+def TablesUsed : Prop :=
+  ∃ v i c b, HonestCut rho v i ∧ Accepted (nodeAt N rho v i) (c ++ [b]) ∧ tables N.P c ≠ [] ∧
+    ∀ C ∈ tables N.P c, C.weights (Fintype.card V) ≠ Valset.genesis (Fintype.card V)
 
 /-- The final read is exactly the finalized chain's requests, each once. This is the Goldilocks
 form of `SetCorrect.read`; an ePBS read also holds the transactions of released payloads. -/
@@ -197,7 +200,8 @@ def weighted {O : OutputSchema} {F : ProtocolFamily O} (K : Advert)
     ∀ hn : 1 ≤ Fintype.card V, NoFaultyQuorum K (N (pubOf E) hn) rho
 
 /-- Changes really happen, on clean runs: a fresh positive deposit and a fresh exit take effect, and
-the sleepy and outage regimes occur with changed tables. -/
+the sleepy and outage regimes occur on runs that use changed tables, at some time of the run and
+not necessarily during the outage. -/
 structure ChangesOccur {O : OutputSchema} {F : ProtocolFamily O} (L : Leaders F) (K : Advert)
     (N : ∀ pub : Public, 1 ≤ pub.n → Host F pub) (V : Type) [Fintype V] [DecidableEq V]
     (hn : 1 ≤ Fintype.card V) : Prop where
@@ -206,9 +210,9 @@ structure ChangesOccur {O : OutputSchema} {F : ProtocolFamily O} (L : Leaders F)
   exit : ∃ (E : Env V) (rho : Run F E), rho.ExecutionValid ∧ ¬ rho.HashCollision ∧
     TakesEffect L K (N (pubOf E) hn) rho (· = .exit)
   sleepy : ∃ (E : Env V) (rho : Run F E), rho.ExecutionValid ∧ ¬ rho.HashCollision ∧
-    (weighted K N).sleepy rho ∧ TablesChanged (N (pubOf E) hn) rho
+    (weighted K N).sleepy rho ∧ TablesUsed (N (pubOf E) hn) rho
   outage : ∃ (E : Env V) (rho : Run F E) (T b₀ b₁ : Time), rho.ExecutionValid ∧
-    ¬ rho.HashCollision ∧ (weighted K N).outage rho T b₀ b₁ ∧ TablesChanged (N (pubOf E) hn) rho
+    ¬ rho.HashCollision ∧ (weighted K N).outage rho T b₀ b₁ ∧ TablesUsed (N (pubOf E) hn) rho
 
 /-- **Correct with dynasties**, for a protocol that hosts a Goldilocks node at `N`: it counts
 finality with `DynastyRule.quorum`; every valid run has the property table at the weighted regimes,
