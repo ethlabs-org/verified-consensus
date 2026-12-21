@@ -202,7 +202,7 @@ in the run's selected proposer role is supplied by the execution's credentials. 
 def stateTransition (σ : ChainState gp.n) (B : FGBlock gp.n) : Option (ChainState gp.n) :=
   if σ.s < B.slot ∧
       ∀ a ∈ B.atts, a.WellFormed ∧ σ.validAtt a then
-    some (QuorumStep.heightEvents (gp.quorum.On (σ.chain ++ [B])) gp.δt
+    some (QuorumStep.heightEvents (gp.quorum.On σ.chain) gp.δt
       { B.atts.foldl ChainState.processAtt { σ with s := B.slot } with
         L := B.root, chain := σ.chain ++ [B] })
   else none

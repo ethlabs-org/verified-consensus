@@ -140,7 +140,7 @@ variable (gp : FGParams)
 
 private theorem step_cases {σ σ' : ChainState gp.n} {B : FGBlock gp.n}
     (hG : QuorumStep.Invariant gp σ) (h : gp.stateTransition σ B = some σ') :
-    let Q := gp.quorum.On (σ.chain ++ [B])
+    let Q := gp.quorum.On σ.chain
     ∃ σ₁ : ChainState gp.n, QuorumStep.Invariant gp σ₁ ∧ σ.hF ≤ σ₁.hF ∧
       σ₁.h = σ.h ∧ σ₁.Th = σ.Th ∧ σ₁.J = σ.J ∧ σ₁.hj = σ.hj ∧ σ₁.L = B.root ∧
       σ₁.chain = σ.chain ++ [B] ∧ σ₁.pending = σ.pending.filter (fun p => σ₁.hF < p.1) ∧

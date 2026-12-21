@@ -70,14 +70,14 @@ theorem installedCfg_eq (c : List (FGBlock gp.n)) :
   exact congrArg (Option.map (·.cfg)) (replay_lift gp epochOf c)
 
 theorem dynastyQuorum_on {c : List (FGBlock gp.n)} {s : ChainState gp.n CanonApp}
-    (hs : replay (canon gp epochOf) c = some s) (B : FG.FGBlock gp.n) (A : Finset (Fin gp.n)) :
-    (dynastyQuorum gp epochOf).On (c.map (·.toFGBlock) ++ [B]) A ↔ dualQuorum s.cfg A := by
+    (hs : replay (canon gp epochOf) c = some s) (A : Finset (Fin gp.n)) :
+    (dynastyQuorum gp epochOf).On (c.map (·.toFGBlock)) A ↔ dualQuorum s.cfg A := by
   have h := installedCfg_eq gp epochOf c
   rw [hs] at h
   change installedCfg gp epochOf _ = some s.cfg at h
   unfold FG.QuorumRule.On dynastyQuorum
   dsimp only
-  rw [List.dropLast_concat, h]
+  rw [h]
   exact decide_eq_true_iff
 
 private theorem foldl_chain {n : Nat} (as : List (FG.Att n)) (σ : FG.ChainState n)
@@ -114,11 +114,11 @@ theorem chainState_dynastyQuorum (c : List (FGBlock gp.n)) :
       simp only [Option.map_some, List.map_cons, List.map_nil, List.foldl_cons, List.foldl_nil,
         Option.bind_some]
       set st : FG.ChainState gp.n := { s.toChainState with chain := c.map (·.toFGBlock) } with hst
-      have hQ : (dynastyQuorum gp epochOf).On (st.chain ++ [B.toFGBlock]) = dualQuorum s.cfg := by
+      have hQ : (dynastyQuorum gp epochOf).On st.chain = dualQuorum s.cfg := by
         funext A
-        exact propext (dynastyQuorum_on gp epochOf hs B.toFGBlock A)
+        exact propext (dynastyQuorum_on gp epochOf hs A)
       have key : FG.QuorumStep.heightEvents
-          ((dynastyQuorum gp epochOf).On (st.chain ++ [B.toFGBlock])) gp.δt
+          ((dynastyQuorum gp epochOf).On st.chain) gp.δt
           { B.atts.foldl FG.ChainState.processAtt { st with s := B.slot } with
             L := B.root, chain := st.chain ++ [B.toFGBlock] } =
           { heightEvents gp s.cfg (countingState s B) with
@@ -156,19 +156,19 @@ def ShareTable (c d : List (FG.FGBlock gp.n)) : Prop :=
     Uses T p ∧ Uses U p
 
 theorem on_iff_of_cfg {c : List (FG.FGBlock gp.n)} {T : Cfg gp.n CanonApp}
-    (hT : installedCfg gp epochOf c = some T) (B : FG.FGBlock gp.n) (A : Finset (Fin gp.n)) :
-    (dynastyQuorum gp epochOf).On (c ++ [B]) A ↔ dualQuorum T A := by
+    (hT : installedCfg gp epochOf c = some T) (A : Finset (Fin gp.n)) :
+    (dynastyQuorum gp epochOf).On c A ↔ dualQuorum T A := by
   unfold FG.QuorumRule.On dynastyQuorum
   dsimp only
-  rw [List.dropLast_concat, hT]
+  rw [hT]
   exact decide_eq_true_iff
 
 /-- **Honest signers are a quorum** under the budget of the parent chain. -/
 theorem dynastyQuorum_honest {c : List (FG.FGBlock gp.n)} {F : Finset (Fin gp.n)}
-    (h : TableBudget gp epochOf c F) (B : FG.FGBlock gp.n) :
-    (dynastyQuorum gp epochOf).On (c ++ [B]) (Finset.univ \ F) := by
+    (h : TableBudget gp epochOf c F) :
+    (dynastyQuorum gp epochOf).On c (Finset.univ \ F) := by
   obtain ⟨T, hT, hp, hc⟩ := h
-  exact (on_iff_of_cfg gp epochOf hT B _).mpr
+  exact (on_iff_of_cfg gp epochOf hT _).mpr
     ((QuorumFamily.dynasty_quorum gp.n CanonApp T _).mp
       (((QuorumFamily.dynasty gp.n CanonApp).model T).honest F
         ((QuorumFamily.dynasty_budget gp.n CanonApp T F).mpr ⟨hp, hc⟩)))
@@ -188,25 +188,25 @@ private theorem dualQuorum_share {n : Nat} {a b : Cfg n CanonApp} {p : Snapshot 
 /-- **Quorums share an honest signer** when the two parent chains install a common table. -/
 theorem dynastyQuorum_share {c d : List (FG.FGBlock gp.n)} {F S T : Finset (Fin gp.n)}
     (hs : ShareTable gp epochOf c d) (hc : TableBudget gp epochOf c F)
-    (hd : TableBudget gp epochOf d F) (B C : FG.FGBlock gp.n)
-    (hS : (dynastyQuorum gp epochOf).On (c ++ [B]) S)
-    (hT : (dynastyQuorum gp epochOf).On (d ++ [C]) T) : ∃ v ∈ S ∩ T, v ∉ F := by
+    (hd : TableBudget gp epochOf d F)
+    (hS : (dynastyQuorum gp epochOf).On c S)
+    (hT : (dynastyQuorum gp epochOf).On d T) : ∃ v ∈ S ∩ T, v ∉ F := by
   obtain ⟨X, Y, p, hX, hY, up, uq⟩ := hs
   obtain ⟨X', hX', bx⟩ := hc
   obtain ⟨Y', hY', by'⟩ := hd
   obtain rfl := Option.some.inj (hX.symm.trans hX')
   obtain rfl := Option.some.inj (hY.symm.trans hY')
   exact dualQuorum_share up uq bx by'
-    ((on_iff_of_cfg gp epochOf hX B S).mp hS) ((on_iff_of_cfg gp epochOf hY C T).mp hT)
+    ((on_iff_of_cfg gp epochOf hX S).mp hS) ((on_iff_of_cfg gp epochOf hY T).mp hT)
 
 /-- **The rule is constant while the height is constant**: a block that leaves the height of
 its parent leaves the test that its children use. -/
 theorem dynastyQuorum_const {c : List (FGBlock gp.n)} {B : FGBlock gp.n}
     {s t : ChainState gp.n CanonApp} (hs : replay (canon gp epochOf) c = some s)
     (ht : replay (canon gp epochOf) (c ++ [B]) = some t) (hh : t.h = s.h)
-    (X Y : FG.FGBlock gp.n) (A : Finset (Fin gp.n)) :
-    (dynastyQuorum gp epochOf).On ((c ++ [B]).map (·.toFGBlock) ++ [X]) A ↔
-      (dynastyQuorum gp epochOf).On (c.map (·.toFGBlock) ++ [Y]) A := by
+    (A : Finset (Fin gp.n)) :
+    (dynastyQuorum gp epochOf).On ((c ++ [B]).map (·.toFGBlock)) A ↔
+      (dynastyQuorum gp epochOf).On (c.map (·.toFGBlock)) A := by
   rw [dynastyQuorum_on gp epochOf ht, dynastyQuorum_on gp epochOf hs]
   rw [replay_append, hs] at ht
   rcases stateTransition_entry (canon gp epochOf) ht with ⟨-, -, -, hp, hc⟩ | ⟨h1, -⟩
@@ -249,6 +249,23 @@ theorem counted_share_honest {j : Nat} {c d cc cd : List (FGBlock gp.n)}
   obtain ⟨p, ua, ub, -, -⟩ := common_snapshot_of_countedAt _ hc hd ha hS hT htip hno hle
   exact dualQuorum_share ua ub fa fb
     (countedAt_snapshots _ hS).2.2.2.2 (countedAt_snapshots _ hT).2.2.2.2
+
+/-- **An installed table was finalized first.** On any chain, held or adversarial, the current
+table after a rotation was captured on a prefix that ends at a block finalized on that same
+chain. A fork cannot install the requests of its own blocks before a quorum of its earlier
+tables finalizes them there. -/
+theorem installed_finalized {c : List (FGBlock gp.n)} {s : ChainState gp.n CanonApp}
+    (hc : replay (canon gp epochOf) c = some s) (ha : OuterAuthenticated (canon gp epochOf) c c)
+    (hpos : 0 < s.cfg.dynasty) :
+    ∃ pre suf u j, c = pre ++ suf ∧ replay (canon gp epochOf) pre = some u ∧ 1 ≤ j ∧ j ≤ s.hF ∧
+      Finality (canon gp epochOf) c j u.Th ∧ u.h = j ∧ s.cfg.current = u.cfg.next := by
+  obtain ⟨j, root, u, hj, hjf, hf, hu, rfl, hd⟩ := rotation_trigger _ hc ha hpos
+  obtain ⟨pre, suf, he, hp, -⟩ := entryState_prefix _ hu
+  refine ⟨pre, suf, u, j, he, hp, hj, hjf, hf, (entryState_mem _ hu).2, ?_⟩
+  have h1 := captured_append _ (replay_captured _ hp).2.2 suf
+  rw [← he] at h1
+  exact captured_index_unique _ (replay_captured _ hc).2.1 h1
+    ((cfg_indices _ hc).2.1.trans (hd.symm.trans (cfg_indices _ hp).2.2.symm))
 
 end Dynasty
 end Consensus.Goldilocks
