@@ -184,6 +184,11 @@ theorem occurs_of_realizable (hL : L.Observes)
   sleepy cap i Δ ΔF h₁ h₂ := by
     obtain ⟨⟨E, rho⟩, hv, hc, ha, hf, ⟨hs, hp, -⟩, hg⟩ := h.sleepyGrowth cap i Δ ΔF h₁ h₂
     exact ⟨E, rho, ⟨ha, hf, hv, hc⟩, (sleepy_iff hL rho).1 hs, hp, hg⟩
+  fewAwake cap hc ho k hk hθ := by
+    obtain ⟨i, hi⟩ := h.sleepyStress cap (nonfinal hc) ho k hk hθ
+    refine ⟨i, fun Δ ΔF h₁ h₂ => ?_⟩
+    obtain ⟨⟨E, rho⟩, ⟨⟨hv, hx, -⟩, ha, hf⟩, ⟨hs, hp, ht⟩, hw⟩ := hi Δ ΔF h₁ h₂
+    exact ⟨E, rho, ⟨ha, hf, hv, hx⟩, (sleepy_iff hL rho).1 hs, hp, hw, ht⟩
   healthy cap i Δ ΔF g h₁ h₂ h₃ h₄ := by
     obtain ⟨⟨E, rho⟩, hv, hc, ha, hf, ⟨-, hs, hp, -⟩, hg⟩ :=
       h.healthyGrowth cap i Δ ΔF g h₁ h₂ h₃ h₄
@@ -199,28 +204,36 @@ theorem occurs_of_realizable (hL : L.Observes)
     exact ⟨E, rho, T, b₀, b₁, u, κ, ⟨rfl, hf, hv, hc⟩, (outage_iff hL rho _ _ _).1 ho, hk, hact,
       hu, hκ, huf, w, t, h3, h5, h4, h6⟩
 
-/-- **Few validators suffice** (outside the headline): each available or stable output has an index
-at which it is served in the sleepy regime with at most `k` honest validators awake at any time, for
-every `k ≥ 2` that the threshold `θ` allows against one faulty validator. The index is chosen before
-the delays. -/
-structure OccursFewAwake (L : Leaders F) (K : Advert) (R : Regimes F) (V : Type) [Fintype V]
-    [DecidableEq V] : Prop where
-  sleepy : ∀ cap, cap ≠ .final → (O.output cap).isSome →
-    ∀ k : Nat, 2 ≤ k → K.params.θ * ((k : ℚ) + 1) < (k : ℚ) →
-      ∃ i, ∀ Δ ΔF : Time, 1 < Δ → 1 < ΔF → ∃ (E : Env V) (rho : Run F E),
-        CleanAt Δ ΔF rho ∧ R.sleepy rho ∧ LedOn L K rho cap i 0 rho.horizon ∧
-          rho.point.TxLiveActive (delays rho K.params.catchUp) 0
-            (delays rho (K.params.latency cap i)) ∧ rho.point.AwakeAtMost k
+/-- A progress reader over the model's external data is the leaders' one if it reads each leader
+pattern, and each bound on the validators not ready, as they do. -/
+theorem Model.Leaders.progress_eq {h m s u}
+    (hh : ∀ π c a b p x, h π c a b p x = (L.progress V).holds π c a b p x) :
+    (⟨sysExternal O F V, h, m, s, u⟩ : Progress (sysOf O F V) ProgressReq) = L.progress V := by
+  obtain rfl : h = (L.progress V).holds := by funext π c a b p x; exact hh π c a b p x
+  rfl
 
-/-- The system-level stress witness gives the one-run one. -/
-theorem occursFewAwake_of_realizable (hL : L.Observes)
-    (h : Realizable (sysOf O F V) (L.progress V) K.contract) :
-    OccursFewAwake L K (regimes L K) V where
-  sleepy cap hc ho k hk hθ := by
-    obtain ⟨i, hi⟩ := h.sleepyStress cap (nonfinal hc) ho k hk hθ
-    refine ⟨i, fun Δ ΔF h₁ h₂ => ?_⟩
-    obtain ⟨⟨E, rho⟩, ⟨⟨hv, hx, -⟩, ha, hf⟩, ⟨hs, hp, ht⟩, hw⟩ := hi Δ ΔF h₁ h₂
-    exact ⟨E, rho, ⟨ha, hf, hv, hx⟩, (sleepy_iff hL rho).1 hs, hp, ht, hw⟩
+/-- The rows of the table that assume no regime, from the system-level rows. -/
+theorem runTable_unconditional
+    (hn : (sysOf O F V).HoldsAlways (sysOf O F V).NonFraming)
+    (hs : ∀ c₁ c₂ g₁ g₂, c₁.rank < c₂.rank → O.output c₁ = some g₁ → O.output c₂ = some g₂ →
+      (sysOf O F V).HoldsAlways (fun r => ((sysOf O F V).trace r).Nested g₁ g₂))
+    (hm : ∀ g, O.output .final = some g →
+      (sysOf O F V).HoldsAlways (fun r => ((sysOf O F V).trace r).Monotone g 0))
+    (ha : ∀ g, O.output .final = some g → (sysOf O F V).Holds (fun _ => True)
+      (fun r => (sysOf O F V).AccountablySafe r K.params.α g 0))
+    (rho : Run F E) (hv : rho.ExecutionValid) :
+    RunTable L K rho (fun _ => False) False (fun _ _ _ => False) (Accountable K rho) where
+  nonFraming v d hd hc := hn ⟨E, rho⟩ hv v d hd ((slash_iff rho (untag_evidence rho d) v).2 hc)
+  nested c₁ c₂ g₁ g₂ hc h₁ h₂ := hs c₁ c₂ g₁ g₂ hc h₁ h₂ ⟨E, rho⟩ hv
+  finalMonotone g hg := hm g hg ⟨E, rho⟩ hv
+  finalAccountable g hg := by
+    refine (ha g hg ⟨E, rho⟩ hv trivial).imp_left fun ha u v i j a b c d => ?_
+    exact (ha u v i j a b c d).imp_right fun hc => (convicted_eq rho u v i j) ▸ hc
+  healthyLive := fun _ _ _ _ _ h => h.elim
+  sleepySafe := fun _ _ _ _ h => h.elim
+  sleepyLive := fun _ _ _ _ _ h => h.elim
+  healedSafe := fun _ _ _ _ _ _ h => h.elim
+  persists := fun _ _ _ _ _ h => h.elim
 
 end Consensus
 

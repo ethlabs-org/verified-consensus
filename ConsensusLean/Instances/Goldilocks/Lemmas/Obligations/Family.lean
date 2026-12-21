@@ -141,15 +141,10 @@ private theorem leaders_heq (S : Setup) : HEq (goldilocksLeaders S) (shapeLeader
     rintro F G rfl g r r' c c' h h'; cases h; cases h'; rfl
   exact h _ _ (goldilocksFamily_eq S) _ _ _ _ _ HEq.rfl HEq.rfl
 
-private theorem progress_ext {V Prog : Type} {S : System V} {X : External S}
-    {h h' : Prog → Time → Time → Time → (p : EnvPoint V) → X.Ext p.env → Prop} (e : h = h')
-    {m s u m' s' u'} : (⟨X, h, m, s, u⟩ : Progress S Prog) = ⟨X, h', m', s', u'⟩ := by
-  subst e; rfl
-
 private theorem shapeLeaders_progress (S : Setup) (V : Type) [Fintype V] [DecidableEq V] :
     (shapeLeaders S).progress V = shapeProgress (goldilocks S) V := by
-  refine progress_ext ?_
-  funext π c s e p x; cases π <;> rfl
+  refine (Leaders.progress_eq fun π c s e p x => ?_).symm
+  cases π <;> rfl
 
 /-- The direct family is correct exactly when the compiled shape is. -/
 theorem correct_iff_compiled (S : Setup) (V : Type) [Fintype V] [DecidableEq V]
