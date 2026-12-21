@@ -15,6 +15,7 @@ import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CacheQuorum
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # Anchored frames in a sleepy run
 
@@ -49,19 +50,10 @@ private theorem sleepy_quorum_honest (sleepy : SleepyRun r) {y : V} (i : Nat) :
     {k : Fin (Fintype.card V) | r.2.point.HonestAt (r.2.key k) r.2.horizon}ᶜ.ncard <
       (Family.params (Reads.atCut r y i)).toParams.fg.q := by
   have hv := sleepy.1.1
-  have he : {k : Fin (Fintype.card V) | r.2.point.HonestAt (r.2.key k) r.2.horizon}ᶜ =
-      r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-    ext k
-    simp [EnvPoint.HonestAt]
-  rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective, Set.ncard_coe_finset]
-  · have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-    have h0 := laws.cutTime_zero ▸ (laws.cutTime_mono 0 0 le_rfl (Nat.zero_le _)).trans
-      (laws.cutTime_le_horizon 0 (Nat.zero_le _))
-    have := sleepy_faults_half sleepy h0
-    change r.2.point.faultCount r.2.horizon < (2 * Fintype.card V + 2) / 3
-    omega
-  · rw [r.2.key.surjective.range_eq]
-    exact Set.subset_univ _
+  have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
+  have h0 := laws.cutTime_zero ▸ (laws.cutTime_mono 0 0 le_rfl (Nat.zero_le _)).trans
+    (laws.cutTime_le_horizon 0 (Nat.zero_le _))
+  exact (sleepy_fgMeetBudget sleepy h0).honestKeys
 
 /-- **The cache blocks of an honest cut are anchored** in a sleepy run: the finalized or
 justified block `X` is genesis, or below a confirmation of an honest node before the cut. -/

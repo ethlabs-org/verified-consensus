@@ -17,6 +17,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # Restricted FG viability at a sleepy cast
 
@@ -56,19 +57,11 @@ theorem anchoredCallFrames_of_sleepy (sleepy : SleepyRun r) {y : V} {j : Nat}
   have hcoh := heldBlocks_coherent hv sleepy.1.2
   have hg := genesis_le_store hv hj (hhi hBt)
   let H : Set (Fin (Fintype.card V)) := {i | r.2.point.HonestAt (r.2.key i) r.2.horizon}
-  have hq : Hᶜ.ncard < (Family.params (Reads.atCut r y j)).toParams.fg.q := by
-    have he : Hᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-      ext i
-      simp [H, EnvPoint.HonestAt]
-    rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective, Set.ncard_coe_finset]
-    · have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-      have h0 := laws.cutTime_zero ▸ (laws.cutTime_mono 0 (j + 1) (Nat.zero_le _) hj.1).trans
-        (laws.cutTime_le_horizon (j + 1) hj.1)
-      have := sleepy_faults_half sleepy h0
-      change r.2.point.faultCount r.2.horizon < (2 * Fintype.card V + 2) / 3
-      omega
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
+  have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
+  have h0 := laws.cutTime_zero ▸ (laws.cutTime_mono 0 (j + 1) (Nat.zero_le _) hj.1).trans
+    (laws.cutTime_le_horizon (j + 1) hj.1)
+  have hq : Hᶜ.ncard < (Family.params (Reads.atCut r y j)).toParams.fg.q :=
+    (sleepy_fgMeetBudget sleepy h0).honestKeys
   obtain ⟨_, hFB', W, _, hW, hBW⟩ := ProtocolBlocks.mem_viableTree_of_line hr hq 0 (Pb := B)
     (fun Y hY row hrow hrowH _ E hE hEr => by
       obtain ⟨i, hi, t, o, hs, ho, hm⟩ := held_att_released_before hv
@@ -109,18 +102,8 @@ theorem restricted_viable_line {v : V} {j : Nat} {d : Time}
       ∀ B ∈ q.frame.tree, q.frame.Anc q.frame.F B →
         q.frame.Anc B (eraseBlock P) → B ∈ q.frame.viableTree S := by
   let Hs : Set (Fin (Fintype.card V)) := {x | r.2.point.HonestAt (r.2.key x) d}
-  have hq' : Hsᶜ.ncard < (Family.params (Reads.atCut r v (j + 1))).toParams.fg.q := by
-    have he : Hsᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt d) : Set V) := by
-      ext x
-      simp [Hs, EnvPoint.HonestAt]
-    have hc : Hsᶜ.ncard = r.2.point.faultCount d := by
-      rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective,
-        Set.ncard_coe_finset]
-      · rfl
-      · rw [r.2.key.surjective.range_eq]
-        exact Set.subset_univ _
-    rw [hc]
-    exact hFault
+  have hq' : Hsᶜ.ncard < (Family.params (Reads.atCut r v (j + 1))).toParams.fg.q :=
+    (honestKeys_compl_ncard r d).trans_lt hFault
   have hPh : 0 + 1 ≤ (st.σ P.root).h := by
     have := ProtocolBlocks.hj_lt_h hr hP
     omega

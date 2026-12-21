@@ -9,6 +9,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Timing
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # Outage viability at an actual AC call
 
@@ -48,16 +49,10 @@ theorem outage_fg_viable_at_call (clean : CleanRun r) {T b₀ b₁ : Time}
   have hHeld : st.tree ⊆ HeldBlocks r := fun _ h => honestBlocks_subset_held (hHon h)
   let t := r.2.cutTime (i + 1)
   let H : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) t}
-  have hq : Hᶜ.ncard < (params (Reads.atCut r y i)).toParams.fg.q := by
-    have hEq : Hᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt t) : Set V) := by
-      ext k
-      simp [H, EnvPoint.HonestAt]
-    rw [hEq, Set.ncard_preimage_of_injective_subset_range r.2.key.injective, Set.ncard_coe_finset]
-    · have htrace := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r clean.1
-      exact outage_fg_faults_lt hout (htrace.cutTime_mono 0 (i + 1) (Nat.zero_le _) hi.1)
-        (htrace.cutTime_le_horizon (i + 1) hi.1)
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
+  have htrace := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r clean.1
+  have hq : Hᶜ.ncard < (params (Reads.atCut r y i)).toParams.fg.q :=
+    (outage_fgMeetBudget hout (htrace.cutTime_mono 0 (i + 1) (Nat.zero_le _) hi.1)
+      (htrace.cutTime_le_horizon (i + 1) hi.1)).honestKeys
   have hTargets : ∀ Y ∈ st.tree, ∀ row ∈ Y.fgPayload, row.val ∈ H → 0 < row.h →
       ∀ E ∈ st.tree, E.root = row.T → st.Anc E P ∨ st.Anc P E := by
     intro Y hY row hrow hrowH _ E hE hEr

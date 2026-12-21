@@ -47,6 +47,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointCarry
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredWalkReady
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 /-! # Named entries at a restored cast: stamped or below a current-slot block
 
 The `timing` input of `restored_cast_walk_domain_ready_of`, in the voter-set form of the
@@ -765,16 +766,10 @@ theorem restored_cast_named_line_before_freeze {r : (epbsSystem ep V).Run} (clea
     fun Y hY row hrow hon => outage_replayed_row_pending_compatible clean hi.1 fast hY hrow hon
   let tc := r.2.cutTime (i + 1)
   let H : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) tc}
-  have hqF : Hᶜ.ncard < (Family.params (Reads.atCut r y i)).toParams.fg.q := by
-    have hEq : Hᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt tc) : Set V) := by
-      ext k
-      simp [H, EnvPoint.HonestAt]
-    rw [hEq, Set.ncard_preimage_of_injective_subset_range r.2.key.injective, Set.ncard_coe_finset]
-    · have htrace := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r clean.1
-      exact outage_fg_faults_lt hout (htrace.cutTime_mono 0 (i + 1) (Nat.zero_le _) hi.1)
-        (htrace.cutTime_le_horizon (i + 1) hi.1)
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
+  have htrace := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r clean.1
+  have hqF : Hᶜ.ncard < (Family.params (Reads.atCut r y i)).toParams.fg.q :=
+    (outage_fgMeetBudget hout (htrace.cutTime_mono 0 (i + 1) (Nat.zero_le _) hi.1)
+      (htrace.cutTime_le_horizon (i + 1) hi.1)).honestKeys
   have hTargets : ∀ Y ∈ st.tree, ∀ row ∈ Y.fgPayload, row.val ∈ H → 0 < row.h →
       ∀ E ∈ st.tree, E.root = row.T → st.Anc E Bx ∨ st.Anc Bx E := by
     intro Y hY row hrow hrowH _ E hE hEr

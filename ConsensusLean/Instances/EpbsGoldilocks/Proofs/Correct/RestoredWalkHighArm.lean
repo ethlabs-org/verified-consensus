@@ -14,6 +14,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # The early-cast `timing` witness when the protected block is far below the top
 
@@ -72,16 +73,10 @@ theorem timing_of_current_slot_head (clean : CleanRun r) {T b₀ b₁ : Time}
     fun _ h _ h' e => hinjst h.1 h'.1 e
   let tc := r.2.cutTime (i + 1)
   let H : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) tc}
-  have hq : Hᶜ.ncard < (Family.params (Reads.atCut r y i)).toParams.fg.q := by
-    have hEq : Hᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt tc) : Set V) := by
-      ext k
-      simp [H, EnvPoint.HonestAt]
-    rw [hEq, Set.ncard_preimage_of_injective_subset_range r.2.key.injective, Set.ncard_coe_finset]
-    · have htrace := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r clean.1
-      exact outage_fg_faults_lt hout (htrace.cutTime_mono 0 (i + 1) (Nat.zero_le _) hi.1)
-        (htrace.cutTime_le_horizon (i + 1) hi.1)
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
+  have htrace := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r clean.1
+  have hq : Hᶜ.ncard < (Family.params (Reads.atCut r y i)).toParams.fg.q :=
+    (outage_fgMeetBudget hout (htrace.cutTime_mono 0 (i + 1) (Nat.zero_le _) hi.1)
+      (htrace.cutTime_le_horizon (i + 1) hi.1)).honestKeys
   have hFW := hFBx.trans hBxW
   refine ⟨W, hW, hFW, hWv, hBxW, fun _ => ?_, fun B _ hBW => Or.inr ⟨W, hW, hFW, hWs, hBW⟩⟩
   have hBxF : Bx ∈ st.toFrame.tree := ⟨hBx, hFBx⟩
