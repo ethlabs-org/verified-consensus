@@ -19,6 +19,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.Frontier
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Frontier
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.VoteFrozen
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -132,7 +133,7 @@ theorem final_committee_bounds (Q : HealthyQueryAt S A V cfg cap) {b : Time}
   have hK := native_committeeFacts S policy Q.run.2 Q.hn Q.valid Q.noCollision
   obtain ⟨_, _, _, hawake, _, hhalf, _⟩ := final_native_regime Q hb
   have hΔ := Q.params.toParams.hΔ
-  have hgz := Healing.lt_cutZ Q.params Q.gst
+  have hgz := ProtocolBlocks.lt_cutZ Q.params Q.gst
   have hgs : ∀ s, σ₀ ≤ s → AC.gbar Q.gst ≤ Q.params.ts s := fun s hs =>
     by linarith [hz, Compose.ts_le_ts (sp := Q.params) hs]
   refine ⟨fun s d hs h1 hdb _ => ?_, fun s d hs h0 hdb _ => ?_⟩
@@ -257,7 +258,7 @@ private theorem final_vote_frame (Q : HealthyQueryAt S A V cfg cap) {a T : Time}
   obtain ⟨hq3, _, hga, hqd, hdT, hdrain⟩ :=
     Compose.Growing.SleepyKernel.handover_reset_timing hca hr core.timing.1 core.timing.2.1
   have hrσ : r + Q.params.k ≤ σ + 1 := core.timing.2.1
-  have hgz := Healing.lt_cutZ Q.params Q.gst
+  have hgz := ProtocolBlocks.lt_cutZ Q.params Q.gst
   have ha0 : 0 ≤ a := by linarith [AC.gbar_nonneg Q.gst]
   -- the slot of the reset
   have hsa1 : Q.params.ts (Q.params.slot a) ≤ a :=
@@ -272,7 +273,7 @@ private theorem final_vote_frame (Q : HealthyQueryAt S A V cfg cap) {a T : Time}
     linarith [not_le.mp h]
   have hza : Healing.cutZ Q.params.toParams Q.gst ≤ Q.params.ts (Q.params.slot a) := by
     have h := hca.le
-    rw [Healing.cutZ_eq] at h ⊢
+    rw [ProtocolBlocks.cutZ_eq] at h ⊢
     exact (AC.ts_le_iff Q.params).mpr (by exact_mod_cast
       (AC.ts_le_iff_le_slot Q.params ha0 _).mp h)
   have hq8 : Q.params.ts (r - Q.params.k - 3 : Nat) =
@@ -433,7 +434,7 @@ theorem final_high_source_cover (Q : HealthyQueryAt S A V cfg cap) {a : Time}
     facts.coherent (heldStoreGeometry S policy Q.run.2 Q.hn Q.deadline Q.valid Q.noCollision)
     hK (final_sleepy_service Q le_rfl)
     (final_committee_bounds Q le_rfl (σ₀ := r)
-      (by linarith [Healing.cutZ_le Q.params Q.gst]))
+      (by linarith [ProtocolBlocks.cutZ_le Q.params Q.gst]))
     (g := Q.gst) (rL := r) (rO := r + Q.params.k - 1) hσ1 (by omega) (by linarith)
     (fun s hs y i ell e hy hc hes _ l hl _ => final_live_lock_label Q core hy hc
       (by omega) l hl)

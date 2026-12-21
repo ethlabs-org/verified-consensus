@@ -21,6 +21,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ConsumeBase
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.ReportCover
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.HalfCommittee
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -81,7 +82,7 @@ theorem operational_update_selection_proof_at {b : Time}
   have hU := Compose.Growing.honest_blocks_coherent hp.run hp.noColl
   have hca := hp.cutZ_lt_reset_at
   have ha0 : 0 ≤ a := by
-    have := Healing.lt_cutZ sp g
+    have := ProtocolBlocks.lt_cutZ sp g
     have := AC.gbar_nonneg g
     linarith
   have haR : a ≤ drainTime sp a := by

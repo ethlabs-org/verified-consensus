@@ -4,6 +4,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.CommitteeFaults
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Family
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.TargetCompare
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 /-! # Ordinary sources compared with historical high origins
 
@@ -51,7 +52,7 @@ theorem selected_origin_supporter_of_healthy
     · exact (AC.ts_le_iff_le_slot sp (hrun.time_nonneg r) (s : Int)).mpr
         (by rw [show sp.slot (tr.time r) = s from hslot])
   have hf := hcf.committee_cs2_at hβ hpos (hK.hsize s)
-    (Healing.gbar_le_of_cutZ_le sp hcut) (hstart.trans hrb) (hrun.time_nonneg r) hrb
+    (ProtocolBlocks.gbar_le_of_cutZ_le sp hcut) (hstart.trans hrb) (hrun.time_nonneg r) hrb
   rcases hres with hres | hop
   · exact selected_result_supporter hrun calendar hac hawake hs hK hcut hx hrb hf hres .refl
   · exact selected_optimistic_supporter_geometry S hrun hac hK hpos hx hrb hf hop
@@ -111,7 +112,7 @@ theorem selected_source_compatible_high_before
           (by rw [show sp.slot (tr.time r) = m from hslot])
     have hcutm := hcut.trans ((AC.ts_le_iff sp).mpr (by omega : (s : Int) ≤ m))
     have hf := hcf.committee_cs2_at hβ hpos (hK.hsize m)
-      (Healing.gbar_le_of_cutZ_le sp hcutm) (hstart.trans hrb) (hrun.time_nonneg r) hrb
+      (ProtocolBlocks.gbar_le_of_cutZ_le sp hcutm) (hstart.trans hrb) (hrun.time_nonneg r) hrb
     exact AC.Growing.target_compatible_fast_lock hac hK.hP
       (hrun.antitone (le_max_right _ _) ho.1) hfl hOD hri hgt hf hprior
 

@@ -4,7 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.Co
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Arith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -51,7 +51,7 @@ theorem same_slot_source_below_unanimous_at
         (AC.frameIn_of_callAt hr hx hcu).2) hrb hts
     exact below z q hz hqr.le e hv hes he
   · obtain ⟨_, z, q, hz, hqr, e, hv, hes, he⟩ :=
-      hp.optimistic_supporter_at hx hrb (Healing.gbar_le_of_cutZ_le sp hts) hop
+      hp.optimistic_supporter_at hx hrb (ProtocolBlocks.gbar_le_of_cutZ_le sp hts) hop
     exact below z q hz hqr e hv hes he
   · have hr := hac.localRun.upTo (hp.run.time_nonneg r)
     have hcu := (Trace.upTo_callAt tr.projAC).mpr (And.intro le_rfl hupd.1)

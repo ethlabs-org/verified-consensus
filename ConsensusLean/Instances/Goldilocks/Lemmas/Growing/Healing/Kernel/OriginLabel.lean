@@ -7,6 +7,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -55,7 +56,7 @@ theorem ResetPremisesUpTo.not_genesis_above_at {cm : Time → Finset (Fin sp.n)}
   obtain ⟨kZ, hkZ, _⟩ := hp.snapshot
   have hxZ := hrun.antitone (le_max_left _ _) ho.1
   have hZ0 : 0 ≤ cutZ sp.toParams g := by
-    linarith [lt_cutZ sp g, AC.gbar_nonneg g, sp.toParams.hΔ]
+    linarith [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g, sp.toParams.hΔ]
   have hreachZ := Consensus.Goldilocks.Growing.LocalRun.reachable_at hrun.toLocalRun hZ0 hkZ.1 hxZ
   have hGZ := Store.genesis_mem hreachZ
   have hbnd := (Store.cache_invariants _ _ _ _ hreachZ).2.2.2.2.1 _ hGZ
@@ -108,7 +109,7 @@ theorem ResetPremisesUpTo.cutZ_le_ts_of_highOrigin_at
     · rw [max_eq_left h]; exact hxq
   have hck := cutZ_lt_of_anc_at hp ho hxmax hHvq hBHv
   have hqt' : tr.time q < sp.ts j + 2 * sp.Δ := hqt
-  rw [cutZ_eq] at hck ⊢
+  rw [ProtocolBlocks.cutZ_eq] at hck ⊢
   refine (AC.ts_le_iff sp).2 ?_
   by_contra hlt
   have h₂ := (AC.ts_le_iff sp).2

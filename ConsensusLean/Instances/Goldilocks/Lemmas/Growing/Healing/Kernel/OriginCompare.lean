@@ -9,12 +9,12 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Tran
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Compatible
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Compatible.Later
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Arith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Transfer
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -80,7 +80,7 @@ theorem origins_compatible_before_at
       (hPK _) hx (Nat.lt_succ_self i)
       ((AC.upTo_fastLockAt hrun.time_mono).mpr ⟨le_rfl, hfl⟩)
       (hp.committee_cs2_at
-        (Healing.gbar_le_of_cutZ_le sp (hp.cutZ_le_ts_of_highOrigin_at ho))
+        (ProtocolBlocks.gbar_le_of_cutZ_le sp (hp.cutZ_le_ts_of_highOrigin_at ho))
         ((ProposalImpl.ts_le_of_fastLock_at hrun hfl).trans hib) (hrun.time_nonneg i) hib)
       (B := ell'.frame.viableAncestor D') ?_
     · by_contra hn
@@ -102,14 +102,15 @@ theorem origins_compatible_before_at
         ((hrun.time_mono (by omega)).trans hib) hve (by omega)
   · have hgj : g ≤ sp.ts l := by
       have := hp.cutZ_le_ts_of_highOrigin_at ho
-      have := Healing.lt_cutZ sp g
+      have := ProtocolBlocks.lt_cutZ sp g
       have := AC.le_gbar g
       have := sp.toParams.hΔ
       linarith
     have hsync := reset_syncACAt hp (hi := sp.ts (l + 1 : Nat) + sp.Δ) hgj
     rcases AC.Growing.fastLock_same_slot hac _ hPK hp.committeeFacts.hsize hx hfl hz hfl' hsync
         (d := b) (fun _ => hib) hrb
-        (hp.committee_cs2_at (Healing.gbar_le_of_cutZ_le sp (hp.cutZ_le_ts_of_highOrigin_at ho))
+        (hp.committee_cs2_at
+          (ProtocolBlocks.gbar_le_of_cutZ_le sp (hp.cutZ_le_ts_of_highOrigin_at ho))
           ((ProposalImpl.ts_le_of_fastLock_at hrun hfl).trans hib) hb0 le_rfl) with h | h
     · exact AC.anc_total hU (hBD.trans h) hOD
     · exact AC.anc_total hU hBD (hOD.trans h)
@@ -117,7 +118,7 @@ theorem origins_compatible_before_at
       (hPK _) hz (Nat.lt_succ_self r)
       ((AC.upTo_fastLockAt hrun.time_mono).mpr ⟨le_rfl, hfl'⟩)
       (hp.committee_cs2_at
-        (Healing.gbar_le_of_cutZ_le sp (hp.cutZ_le_ts_of_highOrigin_at hO))
+        (ProtocolBlocks.gbar_le_of_cutZ_le sp (hp.cutZ_le_ts_of_highOrigin_at hO))
         ((ProposalImpl.ts_le_of_fastLock_at hrun hfl').trans hrb) (hrun.time_nonneg r) hrb)
       (B := ell.frame.viableAncestor D) ?_
     · by_contra hn

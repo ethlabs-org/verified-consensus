@@ -21,6 +21,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Emission
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -81,7 +82,7 @@ theorem late_result_prefix_votes_before_at
   have hPK := hp.committeeFacts.hP
   have hTK := hp.committeeFacts.committeeTAt hrun hnc
   have hgsl : ∀ {u : Nat}, s ≤ u → AC.gbar g ≤ sp.ts u := fun hu =>
-    Healing.gbar_le_of_cutZ_le sp (hts.trans ((AC.ts_le_iff sp).mpr (by exact_mod_cast hu)))
+    ProtocolBlocks.gbar_le_of_cutZ_le sp (hts.trans ((AC.ts_le_iff sp).mpr (by exact_mod_cast hu)))
   apply AC.Growing.latest_result_prefix_votes hrun'
   · intro y i ell e hy hc hib hs hprior
     exact hdomain y i ell e hy hc hib hs (fun z q e' hq hv hse => by

@@ -11,6 +11,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameFrozen
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -50,10 +51,10 @@ private theorem catch_window_at_reset_at
   have hpre := hrun.upTo ht0
   have hss := hs.upTo_ac_at hrun (d := t)
   have hΔ := sp.toParams.hΔ
-  have hga : gbar g < a := by linarith [lt_cutZ sp g]
+  have hga : gbar g < a := by linarith [ProtocolBlocks.lt_cutZ sp g]
   have hra : sp.ts (sp.slot (gbar g) + 1 : Nat) ≤ a := by
     apply le_trans _ hca.le
-    rw [cutZ_eq]
+    rw [ProtocolBlocks.cutZ_eq]
     exact (AC.ts_le_iff sp).mpr (by omega)
   rw [← RunTrace.upTo_projAC]
   constructor
@@ -103,7 +104,7 @@ theorem ResetPremisesUpTo.windows_at_reset_at {b : Time}
       CatchACWindowBefore (tr.projAC.upTo t) (H t) ((tr.upTo t).HonestBlocks (H t)) a
         (2 * sp.Δ) t := by
   have hca := hp.cutZ_lt_reset_at
-  have hga : g ≤ a := by linarith [AC.le_gbar g, lt_cutZ sp g, sp.toParams.hΔ]
+  have hga : g ≤ a := by linarith [AC.le_gbar g, ProtocolBlocks.lt_cutZ sp g, sp.toParams.hΔ]
   exact ⟨sync_window_at_reset_at hp.run hp.sync.toAC hga ht0,
     catch_window_at_reset_at hp.run hp.sync hp.catchUp ht0 hca
       fun y k hy hk hkt => restart_le_before_at hp hy hk (hkt.trans htb)⟩

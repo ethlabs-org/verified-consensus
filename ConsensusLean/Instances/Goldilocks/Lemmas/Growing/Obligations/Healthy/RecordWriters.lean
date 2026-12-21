@@ -41,6 +41,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.SeedCandidate
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Committee
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -379,7 +380,7 @@ theorem optimistic_result_or_finalized_at_update_at
       (show Healing.cleanLabel sp a + sp.k + 2 ≤ s by have := sp.two_le_k; omega)
       (s + 1) (by omega)
     have hgu : AC.gbar g + 4 * sp.Δ ≤ sp.ts (s + 1 : Nat) := by
-      have := Healing.lt_cutZ sp g
+      have := ProtocolBlocks.lt_cutZ sp g
       linarith [sp.toParams.hΔ]
     apply optimistic_next_result_of_floor_at hp hx hy hop hs hrb hu hjb hgu hR
     rw [Compose.Growing.frame_of_projAC_at hrun hy hu.1]

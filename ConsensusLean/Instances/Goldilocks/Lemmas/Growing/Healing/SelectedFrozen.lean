@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Relay
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run
 public import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 /-!
 # Selected high-origin heads in frozen voter trees
@@ -179,7 +180,7 @@ theorem selected_high_origin_frozen_head_geometry
     (hrun.time_nonneg q) (hqtj.trans (hjr.trans hrb)) (fun d hd => hm hd.le) hzq hWq hOW
   have hZq := selected_snapshot_lt_of_high_geometry G hm hz0 hzb hsnap hzZ hWq hh
   have hgq : g ≤ tr.time q := by
-    have := Healing.lt_cutZ sp g
+    have := ProtocolBlocks.lt_cutZ sp g
     have := AC.le_gbar g
     linarith [sp.toParams.hΔ]
   have hqbound : tr.time q < sp.ts l + 2 * sp.Δ := by

@@ -10,6 +10,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.SelectedRese
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Weighted.SelectedCounts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Weighted.SelectedParticipation
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -76,7 +77,7 @@ theorem native_high_origin_votes_before
       hcf hβ hpos hK.hsize ho hib hz0 hzb hsnap (hz0.trans hzb) le_rfl
   · intro x i j B ho hib
     exact projectedTrace_syncACAt_window S epochOf run.2 hn hv H
-      hsync ((AC.le_gbar g).trans (Healing.gbar_le_of_cutZ_le sp (label x i j B ho hib)))
+      hsync ((AC.le_gbar g).trans (ProtocolBlocks.gbar_le_of_cutZ_le sp (label x i j B ho hib)))
   · intro x i j B ho hib y k ell e hy hc hkb hj
     exact Generic.selected_transfer_service_of_awake hrun calendar hac hawake hcf hβ hpos
       hK ⟨fun x i m hx hm hai hib => hsync.1 x i m hx hm hai (hib.trans hbh),
@@ -256,7 +257,7 @@ theorem native_high_signing_sources_compatible
     (fun x q s B hB hqb => count x q s B hB hqb b (hz0.trans hzb) le_rfl)
     (fun x q s B hB hqb => projectedTrace_syncACAt_window S
       epochOf run.2 hn hv H hsync
-      ((AC.le_gbar g).trans (Healing.gbar_le_of_cutZ_le sp
+      ((AC.le_gbar g).trans (ProtocolBlocks.gbar_le_of_cutZ_le sp
         (Generic.selected_origin_cutZ_le_label_geometry G src hrun hac hpos hB hqb
           hz0 hzb hsnap))))
     (k := max i r + 1)

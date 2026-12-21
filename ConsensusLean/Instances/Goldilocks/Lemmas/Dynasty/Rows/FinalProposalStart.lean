@@ -10,6 +10,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Prefix
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.ProposalLocks
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.Committee
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -81,13 +82,13 @@ theorem final_proposal_start_supported (Q : HealthyQueryAt S A V cfg cap) {a : T
   have hfloor := final_reset_slot_floor Q reset hab hqa
   have hgu : AC.gbar Q.gst ≤ Q.params.ts u := by
     have hclean := Healing.drainTime_eq (sp := Q.params) a
-    have hcz := Healing.cutZ_eq (sp := Q.params) Q.gst
+    have hcz := ProtocolBlocks.cutZ_eq (sp := Q.params) Q.gst
     have hslots := (AC.ts_le_iff Q.params).mpr
       (show ((Q.params.slot (AC.gbar Q.gst) + 3 : Nat) : Int) ≤
         ((Q.params.slot a + 2 * Q.params.k + 5 : Nat) : Int) by omega)
     rw [← hclean, ← hcz] at hslots
     have hΔ := Q.params.toParams.hΔ
-    linarith [Healing.lt_cutZ Q.params Q.gst]
+    linarith [ProtocolBlocks.lt_cutZ Q.params Q.gst]
   obtain ⟨-, -, -, -, -, hfrac, -, -⟩ := final_native_regime Q (hi := Q.deadline) le_rfl
   have hhead := AC.getHead_mem hPsi
     (T := elly.frame.viableTree (AC.voteDomain Q.params e.readPoint elly.frame u))

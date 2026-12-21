@@ -17,6 +17,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Emission
 import ConsensusLean.ProtocolBlocks.Lemmas.Growing.Compose.Retention
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -53,7 +54,7 @@ theorem selected_drain_le_of_reset_bound
   have hdepth' : (C : Time) + 8 * (sp.k : Time) + 24 ≤ 4 * (D : Time) := by
     exact_mod_cast hdepth
   have hreserve := mul_le_mul_of_nonneg_right hdepth' sp.toParams.hΔ.le
-  have hz := Healing.lt_cutZ sp g
+  have hz := ProtocolBlocks.lt_cutZ sp g
   have hΔ : (0 : Time) < sp.Δ := sp.toParams.hΔ
   rw [hdrain]
   change (↑C + 8 * (sp.k : Time) + 24) * sp.Δ ≤ 4 * (D : Time) * sp.Δ at hreserve
@@ -414,7 +415,7 @@ theorem selected_high_toFG_fast_of_geometry
   have hstamp := selected_cut_lt_blockStamp_of_late hp hrun hac hz hc hcall hCt
     hdeep.2.2.1 (fun k _ hk => hlate k hk)
   have hup := hdeep.2.2.2
-  have hcz := Healing.cutZ_eq (sp := sp) g
+  have hcz := ProtocolBlocks.cutZ_eq (sp := sp) g
   have htr := hq D hD
   have hle : sp.ts ((sp.slot (tr.time r) : Int) - D) ≤ Healing.cutZ sp.toParams g := by
     rw [hcz]

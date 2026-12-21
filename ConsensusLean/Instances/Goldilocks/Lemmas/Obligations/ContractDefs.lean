@@ -3,9 +3,11 @@ public import ConsensusLean.Instances.Goldilocks.AsChainShape
 public import ConsensusLean.Spec.Shape.Obligations
 public import ConsensusLean.Instances.Goldilocks.Statements.Obligations
 public import ConsensusLean.Lemmas.Problem.Facts.Regimes
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Arith
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Setting
+public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Run
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ResetCoefficients
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -195,7 +197,7 @@ theorem cutZ_fit_of_catchUp {S : Setup} (A : ContractAssumptions S) (V : Type) [
   have hΔ :
       (S.params
         (Model.pubOf r.1) hn).Δ = r.1.ΔAC := rfl
-  exact Healing.cutZ_add_lt_ready_add _ g _ (by have := r.1.ΔAC_pos; rw [hΔ]; linarith)
+  exact ProtocolBlocks.cutZ_add_lt_ready_add _ g _ (by have := r.1.ΔAC_pos; rw [hΔ]; linarith)
 
 end Consensus.Goldilocks.Obligations
 end

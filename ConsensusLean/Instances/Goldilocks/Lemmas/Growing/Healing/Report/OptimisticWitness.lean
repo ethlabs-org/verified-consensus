@@ -1,6 +1,5 @@
 module
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Locks
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Arith
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.HeldSafety
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.HeldSafetyAt

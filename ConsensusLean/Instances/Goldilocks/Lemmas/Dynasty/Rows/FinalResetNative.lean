@@ -8,6 +8,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.FinalService
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.SelectedFinalTiming
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SignGap
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -213,7 +214,7 @@ theorem final_seed_window_in_quarantine (Q : HealthyQueryAt S A V cfg cap) {a t 
   have h0 : 0 ≤ a :=
     hk ▸ Simulation.projectedTrace_time_nonneg S _ Q.run.2 Q.hn Q.valid k
   have hslot := (AC.ts_le_iff_le_slot Q.params h0 (Q.params.slot a)).2 le_rfl
-  have hz := Healing.lt_cutZ Q.params Q.gst
+  have hz := ProtocolBlocks.lt_cutZ Q.params Q.gst
   rw [Healing.drainTime_eq] at ht
   change t ≤ 4 * Q.run.1.ΔAC * (((Q.params.slot a + 2 * S.k + 5 : Nat) : Int) : Time) +
     (4 * ((Q.index.1 : Nat) : Time) + 4 + (A.signGap : Time)) * Q.run.1.ΔAC at ht

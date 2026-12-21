@@ -5,8 +5,8 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.Pre
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.M1.FrameLag
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingEdges
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.CallLag
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Arith
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -76,7 +76,7 @@ theorem goldilocks_premises_at (hv : rho.ExecutionValid) (K : Contract ProgressR
     have haw' : ∀ y ∈ honestKeysAt S rho b, ∀ t, AC.gbar gst ≤ t →
         t ≤ b → ((simTraceAt S rho hn).upTo b).awake y t :=
       fun y hy t ht htb => ⟨haw y t (hrun.antitone htb hy) ht (htb.trans hb), htb⟩
-    have hcz := Healing.cutZ_le (sp := sp) gst
+    have hcz := ProtocolBlocks.cutZ_le (sp := sp) gst
     exact Healing.snapshot_of_awake (hrun.upTo hb0).toLocalRun haw' hne (by
       unfold AC.gbar at hcz
       change _ ≤ max gst 0 + 12 * E.ΔAC at hcz

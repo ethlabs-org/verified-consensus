@@ -17,6 +17,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.Rep
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.OperationalReports
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -67,7 +68,7 @@ private theorem report_below_later_duty_head
       rw [Compose.Growing.frame_of_projAC_at hrun hz hto.1, Node.frame_eq, Store.toFrame_F]
     rw [hFe] at hCF
     have ha0 : 0 ≤ a := by
-      linarith [Healing.lt_cutZ sp g, AC.gbar_nonneg g, hp.cutZ_lt_reset_at]
+      linarith [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g, hp.cutZ_lt_reset_at]
     have haR : a ≤ Healing.drainTime sp a := by
       have ha' : a < sp.ts ((sp.slot a : Int) + 1) := not_le.1 fun h => by
         have := (AC.ts_le_iff_le_slot sp ha0 _).1 h
@@ -201,7 +202,7 @@ theorem UpTo.operational_proposal_below_later_parent_of_source_cover_at
     ⟨p, k + 1, tr.time k, hrun.time_nonneg k, hle1, hpk, hPx⟩
   have hca := hp.cutZ_lt_reset_at
   have ha0 : 0 ≤ a := by
-    have := Healing.lt_cutZ sp g
+    have := ProtocolBlocks.lt_cutZ sp g
     have := AC.gbar_nonneg g
     linarith
   have hau : sp.slot a + 2 * sp.k + 5 ≤ u := by
@@ -217,7 +218,7 @@ theorem UpTo.operational_proposal_below_later_parent_of_source_cover_at
     have hgap : sp.ts ((sp.slot a : Int) + 2) =
         sp.ts ((sp.slot a : Int) + 1) + 4 * sp.Δ := by
       simp only [ACParams.ts]; ring
-    have := Healing.lt_cutZ sp g
+    have := ProtocolBlocks.lt_cutZ sp g
     rw [hgap] at hle
     linarith
   have hPg : P.root ≠ sp.genesisRoot := by

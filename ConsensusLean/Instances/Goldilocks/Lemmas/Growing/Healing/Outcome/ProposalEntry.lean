@@ -6,6 +6,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.Timing
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -71,7 +72,7 @@ private theorem lock_label_lt_at_proposal_at
       rw [he] at hop hts hcz
       have htime : tr.time r = tr.time i := hti.symm ▸ le_antisymm hrt hts
       have hd := hp.run.time_nonneg i
-      have hf := hp.committee_cs2_at (s := u) (by have := lt_cutZ sp g; linarith)
+      have hf := hp.committee_cs2_at (s := u) (by have := ProtocolBlocks.lt_cutZ sp g; linarith)
         (hti ▸ hib) hd hib
       have hc' : (tr.upTo (tr.time i)).projAC.CallAt p i ell := by
         rw [RunTrace.upTo_projAC]

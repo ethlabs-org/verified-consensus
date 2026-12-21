@@ -10,7 +10,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.HalfCommi
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.OriginLabel
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.HighOriginSources
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Arith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -50,7 +50,7 @@ theorem clean_source_compatible_high_origin_at
       · obtain ⟨z, hz, j, hjr, e, hv, _, hes, hCH⟩ :=
           ProposalImpl.result_supporter_at hp hx hC .refl hrb hts
         exact ⟨z, j, hz, hjr.le, e, hv, hes, hCH⟩
-      · exact (hp.optimistic_supporter_at hx hrb (Healing.gbar_le_of_cutZ_le sp hts) hC).2
+      · exact (hp.optimistic_supporter_at hx hrb (ProtocolBlocks.gbar_le_of_cutZ_le sp hts) hC).2
     obtain ⟨z, j, hz, hjr, e, hv, hes, hCH⟩ := supporter
     exact hp.target_compatible_older_origin_at ho hqb (hp.run.antitone (hm hjr) hz)
       hv ((hm hjr).trans hrb) hes h hCH
@@ -90,7 +90,7 @@ theorem clean_source_compatible_high_origin_at
       (AC.CommitteePAt.upTo hm hp.run.antitone hp.committeeFacts.hP _) hyo (Nat.lt_succ_self q)
       ((AC.upTo_fastLockAt hm).mpr ⟨le_rfl, hfl⟩)
       (hp.committee_cs2_at
-        (Healing.gbar_le_of_cutZ_le sp (hp.cutZ_le_ts_of_highOrigin_at ho))
+        (ProtocolBlocks.gbar_le_of_cutZ_le sp (hp.cutZ_le_ts_of_highOrigin_at ho))
         ((ProposalImpl.ts_le_of_fastLock_at hp.run hfl).trans hqb) (hp.run.time_nonneg q) hqb)
       (B := C) (by
         intro z hz j hj e hv hes

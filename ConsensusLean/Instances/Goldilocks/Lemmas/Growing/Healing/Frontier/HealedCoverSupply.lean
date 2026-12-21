@@ -9,9 +9,9 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Count
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Projection
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Arith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -46,9 +46,10 @@ private theorem awake_joined_of_awake (hrun : Consensus.Goldilocks.Growing.Goldi
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     {t : Time} (ht : cutZ sp.toParams g ≤ t) (htb : t ≤ b) {y : Fin sp.n} (hy : y ∈ H t) :
     tr.awake y t ∧ tr.JoinedAt y t := by
-  have hwindow := (lt_cutZ sp g).trans_le ht
+  have hwindow := (ProtocolBlocks.lt_cutZ sp g).trans_le ht
   apply Obligations.Growing.ready_implies_joined_at hrun.toLocalRun hy
-    ((AC.gbar_nonneg g).trans (gbar_le_of_cutZ_le sp ht)) (c := 8 * sp.Δ - 1) (by simp)
+    ((AC.gbar_nonneg g).trans (ProtocolBlocks.gbar_le_of_cutZ_le sp ht)) (c := 8 * sp.Δ - 1)
+    (by simp)
   intro u hu hut
   exact hawake y u (hrun.antitone hut hy) (by linarith [le_max_right 0 (t - (8 * sp.Δ - 1) - 1)])
     (hut.trans htb)
@@ -62,7 +63,7 @@ private theorem faultBoundAt_of_awake (hrun : Consensus.Goldilocks.Growing.Goldi
     {t d : Time} (ht : cutZ sp.toParams g ≤ t) (htd : t ≤ d) (hdb : d ≤ b) :
     tr.FaultBoundAt H t d := by
   have hΔ : (0 : Int) < sp.Δ := sp.toParams.hΔ
-  have ht0 : 0 ≤ t := (AC.gbar_nonneg g).trans (by have := lt_cutZ sp g; linarith)
+  have ht0 : 0 ≤ t := (AC.gbar_nonneg g).trans (by have := ProtocolBlocks.lt_cutZ sp g; linarith)
   have hsub : H d ⊆ {y | y ∈ H d ∧ tr.awake y t ∧ tr.JoinedAt y t} := fun y hy =>
     ⟨hy, awake_joined_of_awake hrun hawake ht (htd.trans hdb) (hrun.antitone htd hy)⟩
   have hle := Set.ncard_le_ncard hsub
@@ -86,7 +87,7 @@ private theorem faultBoundK_of_awake_at {cm : Time → Finset (Fin sp.n)} {βK :
     {t d : Time} (ht : cutZ sp.toParams g ≤ t) (htd : t ≤ d) (hdb : d ≤ b) :
     AC.FaultBoundK (Generic.dictOfTime sp cm) s tr.projAC (H d) t := by
   have hΔ : (0 : Int) < sp.Δ := sp.toParams.hΔ
-  have ht0 : 0 ≤ t := (AC.gbar_nonneg g).trans (by have := lt_cutZ sp g; linarith)
+  have ht0 : 0 ≤ t := (AC.gbar_nonneg g).trans (by have := ProtocolBlocks.lt_cutZ sp g; linarith)
   have hsub : (Generic.dictOfTime sp cm).committee s ∩ H d ⊆
       (Generic.dictOfTime sp cm).committee s ∩
         {y | y ∈ H d ∧ tr.projAC.awake y t ∧ AC.JoinedAt tr.projAC y t} := by
@@ -220,7 +221,7 @@ theorem healthy_healed_frontier_at {T : Time} {cm : Time → Finset (Fin sp.n)} 
     (by have := sp.two_le_k; omega)
   -- the lock floor's slots start after `c_z`
   have hca := hpT.cutZ_lt_reset_at
-  have ha0 : 0 ≤ a := by linarith [AC.gbar_nonneg g, lt_cutZ sp g]
+  have ha0 : 0 ≤ a := by linarith [AC.gbar_nonneg g, ProtocolBlocks.lt_cutZ sp g]
   have hsa : a < sp.ts ((sp.slot a : Int) + 1) := not_le.1 fun h => by
     have := (AC.ts_le_iff_le_slot sp ha0 _).1 h
     omega
@@ -232,7 +233,7 @@ theorem healthy_healed_frontier_at {T : Time} {cm : Time → Finset (Fin sp.n)} 
   have hrT : sp.ts r + sp.Δ ≤ T := by
     have := Compose.ts_le_ts (sp := sp) (show r ≤ r + sp.k - 1 by have := sp.two_le_k; omega)
     linarith
-  have hgz := lt_cutZ sp g
+  have hgz := ProtocolBlocks.lt_cutZ sp g
   -- the slot counts from `r` through `b`
   have hB : Compose.Growing.SleepyBoundsFrom tr H r b :=
     Obligations.Growing.sleepyBoundsFrom_of_faultBoundAt hrun.antitone le_rfl

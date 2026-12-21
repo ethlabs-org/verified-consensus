@@ -7,6 +7,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.TimedSourceC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Healing.Geometry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedSeed
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -137,7 +138,7 @@ theorem final_anchor_high_origin (Q : HealthyQueryAt S A V cfg cap) {a : Time}
   set tj := Q.params.ts u + 6 * Q.params.Δ with htj
   obtain ⟨_, _, _, hawake, hfrac, _⟩ := final_native_regime Q hTb
   -- an honest updater at `t_u + 6Δ`
-  have hgz := Healing.lt_cutZ Q.params Q.gst
+  have hgz := ProtocolBlocks.lt_cutZ Q.params Q.gst
   have hg0 := AC.gbar_nonneg Q.gst
   obtain ⟨y, hy⟩ : ∃ y, Q.run.2.key y ∉ Q.run.2.faultyAt tj := by
     by_contra hnone

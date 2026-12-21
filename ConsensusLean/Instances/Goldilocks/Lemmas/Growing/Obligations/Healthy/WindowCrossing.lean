@@ -19,6 +19,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Quorum
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ConsumeBase
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -208,7 +209,7 @@ theorem crossed_parents_above_upTo_at {g ΔF a b : Time}
     have hpi : proposer s ∈ H (tr.time i) := hrun.antitone (by
       rw [hti]; exact le_add_of_nonneg_right hΔ.le) hpH
     have ha0 : 0 ≤ a := by
-      linarith [Healing.lt_cutZ sp g, AC.gbar_nonneg g, hp.cutZ_lt_reset_at]
+      linarith [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g, hp.cutZ_lt_reset_at]
     have haR : a ≤ Healing.drainTime sp a := by
       have ha' : a < sp.ts ((sp.slot a : Int) + 1) := not_le.1 fun h => by
         have := (AC.ts_le_iff_le_slot sp ha0 _).1 h

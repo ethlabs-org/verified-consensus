@@ -11,10 +11,10 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Order
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Record
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.ResetSuppliers
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Arith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HealthyRepairTiming
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Count
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -162,7 +162,7 @@ theorem repair_read_context_at (D : RepairSchedule tr H proposer dg g b cm βK)
   have hca := D.reset.cutZ_lt_reset_at
   obtain ⟨hsync, hcatch⟩ := D.reset.windows_at_reset_at ht0 htb
   have hgL : AC.gbar g ≤ sp.ts L := by
-    have := Healing.lt_cutZ sp g
+    have := ProtocolBlocks.lt_cutZ sp g
     linarith only [this, hca, haL, hΔ]
   have hfault := Healing.Growing.KernelProof.faultBoundK_late_at D.reset hgL
     (by linarith only [hLt, htb, hΔ]) (by linarith only [hca, haL, hΔ]) hLt htb

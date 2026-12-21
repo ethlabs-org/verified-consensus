@@ -10,6 +10,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Transfer
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Next
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVoteTransfer
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -131,7 +132,7 @@ theorem selected_origin_cutZ_le_label_geometry
     (hrun.time_nonneg q) hqb (fun d hd => hrun.time_mono hd.le) hxq hWq hBW
   have hck := selected_snapshot_lt_of_high_geometry G hrun.time_mono hz0 hzb hsnap hxZ hWq hh
   have hqt' : tr.time q < sp.ts j + 2 * sp.Δ := hqt
-  rw [Healing.cutZ_eq] at hck ⊢
+  rw [ProtocolBlocks.cutZ_eq] at hck ⊢
   refine (AC.ts_le_iff sp).2 ?_
   by_contra hn
   have hn' := (AC.ts_le_iff sp).2
@@ -287,7 +288,7 @@ theorem selected_gst_le_acceptance_above_origin
     hqb (fun d hd => hrun.time_mono hd.le) hwq hWq hBW
   have hz : w ∈ H (Healing.cutZ sp.toParams g) := hrun.antitone (le_max_right _ _) hw
   have hcut := selected_snapshot_lt_of_high_geometry G hrun.time_mono hz0 hzb hsnap hz hWq hh
-  linarith [Healing.lt_cutZ sp g, AC.le_gbar g, sp.toParams.hΔ]
+  linarith [ProtocolBlocks.lt_cutZ sp g, AC.le_gbar g, sp.toParams.hΔ]
 
 theorem selected_first_carry_above_origin
     {horizon : Time} (G : HeldStoreGeometry horizon tr H)
@@ -312,7 +313,7 @@ theorem selected_first_carry_above_origin
   have hxZ := hrun.antitone (le_max_left _ _) ho.1
   have hcut := selected_origin_cutZ_le_label_geometry G S hrun hac hpos ho hib hz0 hzb hsnap
   have hgj : g ≤ sp.ts j := by
-    linarith [Healing.lt_cutZ sp g, AC.le_gbar g, sp.toParams.hΔ]
+    linarith [ProtocolBlocks.lt_cutZ sp g, AC.le_gbar g, sp.toParams.hΔ]
   obtain ⟨ellw, D, hcw, hflD, rfl⟩ := hfl
   have hfr := S.frame x i ellw hx hib (Compose.projAC_callAt.mp hcw)
   have hsub : ellw.frame.tree ⊆ tr.HonestBlocksAt H := by
@@ -377,7 +378,7 @@ theorem selected_later_carry_above_origin
   have hZj := selected_origin_cutZ_le_label_geometry G S hrun hac hpos ho hib hz0 hzb hsnap
   have hjm' := (AC.ts_le_iff sp).mpr (show (j : Int) ≤ m by omega)
   have hgm : g ≤ sp.ts m := by
-    linarith [Healing.lt_cutZ sp g, AC.le_gbar g]
+    linarith [ProtocolBlocks.lt_cutZ sp g, AC.le_gbar g]
   have hrk := hac.localRun.upTo (hrun.time_nonneg k)
   have hck := AC.upTo_castAt.mpr (And.intro le_rfl hc)
   have hyk := (AC.castAt_specU hrk.toU hy hck).2.1

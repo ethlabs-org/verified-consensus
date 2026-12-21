@@ -5,8 +5,8 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Compatible.Unlocked
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Reset
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Arith
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -95,7 +95,7 @@ theorem ResetPremisesUpTo.gbar_le_ts_of_clean_at
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold) {s : Nat}
     (hs : cleanLabel sp a ≤ s) : AC.gbar g ≤ sp.ts s := by
   have hca := hp.cutZ_lt_reset_at
-  have hlc := lt_cutZ sp g
+  have hlc := ProtocolBlocks.lt_cutZ sp g
   have hΔ := sp.toParams.hΔ
   have ha0 : 0 ≤ a := by linarith [AC.gbar_nonneg g]
   rw [cleanLabel_eq] at hs

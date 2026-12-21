@@ -16,6 +16,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Healing.ResetVoterFloor
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.SelectedEventLaws
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Valset.Basic
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -123,7 +124,7 @@ theorem final_slot_source_supporter (Q : HealthyQueryAt S A V cfg cap)
   have hsyncD := projectedTrace_syncACAt_window S policy Q.run.2 Q.hn Q.valid _ hsync
     (lo := Q.gst) (hi := Q.deadline) le_rfl
   have hK := native_committeeFacts S policy Q.run.2 Q.hn Q.valid Q.noCollision
-  have hf := hcs _ (hrun.time_nonneg r) le_rfl s (Healing.gbar_le_of_cutZ_le Q.params hcut)
+  have hf := hcs _ (hrun.time_nonneg r) le_rfl s (ProtocolBlocks.gbar_le_of_cutZ_le Q.params hcut)
     hstart
   rcases hsrc with ⟨C, CV, hres, hDC⟩ | ⟨CV, hop⟩
   · exact Generic.selected_result_supporter hrun

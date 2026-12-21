@@ -5,6 +5,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.Proposal
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.OptimisticParent
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.ProposalPasses
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -51,7 +52,7 @@ private theorem result_proposal_parent_at
     omega
   have hcut := hp.clean_window_timing_at hclean s (by have := sp.two_le_k; omega)
   have hsg : AC.gbar g + 4 * sp.Δ ≤ sp.ts s := by
-    have := Healing.lt_cutZ sp g
+    have := ProtocolBlocks.lt_cutZ sp g
     linarith
   have hcp := (Trace.upTo_callAt tr.projAC).mpr ⟨le_rfl, hci⟩
   obtain ⟨hPhi, hPhiV⟩ := AC.frameIn_of_callAt hr hpH hcp
@@ -115,7 +116,7 @@ private theorem result_proposal_parent_at
     obtain ⟨hqi, hrest⟩ := ACTrace.upTo_restartAt.mp hrest
     apply (hp.restart_le_before_at (hp.run.antitone hqi hz)
       (Compose.projAC_restartAt.mp hrest) (hqi.trans hib)).trans
-    rw [Healing.cutZ_eq] at hcut
+    rw [ProtocolBlocks.cutZ_eq] at hcut
     have := (AC.ts_le_iff sp).mp hcut
     exact (AC.ts_le_iff sp).mpr (by omega)
   have hrs : ∀ q ≤ i, ACTrace.RestartAt (tr.projAC.upTo (tr.time i)) p q →

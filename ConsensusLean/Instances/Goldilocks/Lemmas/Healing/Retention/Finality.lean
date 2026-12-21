@@ -1,7 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Quorum
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Crossing
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Records
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service
@@ -94,7 +93,8 @@ theorem finalized_anc_of_height_lt_of_run (hrun : GoldilocksRun proposer dg H tr
     have hn := sp.toParams.hn
     change Hᶜ.ncard < 2 * ((2 * sp.toParams.n + 2) / 3) - sp.toParams.n
     clear * - h3 hn; omega
-  have h := finalized_anc_of_lt_fg hfg hH hy hz (k := k) (m := m) (X := X) (F := F) (W := W)
+  have h := ProtocolBlocks.finalized_anc_of_lt_fg hfg hH hy hz (k := k) (m := m) (X := X) (F := F)
+    (W := W)
   rw [hst hy, hst hz] at h
   exact h hX hF hFr hW hlt
 

@@ -6,6 +6,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Prefix
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.ResultAnc
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Frame
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -50,7 +51,7 @@ theorem ResetPremisesUpTo.cutZ_le_ts_of_highOrigin {b : Time}
   · exact absurd hg (hp.cutZ_lt_of_anc ho hz hHv hBHv).2
   have hck := (hp.cutZ_lt_of_anc ho ho.1 (hp.acceptAt_mem ho.1 hk) hBHv).1
   have hkt' : tr.time k < sp.ts j + 2 * sp.Δ := hkt
-  rw [cutZ_eq sp g] at hck ⊢
+  rw [ProtocolBlocks.cutZ_eq sp g] at hck ⊢
   refine (AC.ts_le_iff sp).2 ?_
   by_contra hlt
   have h₂ := (AC.ts_le_iff sp).2 (show (j : Int) + 1 ≤ ((sp.slot (gbar g) + 3 : Nat) : Int) by
@@ -152,7 +153,7 @@ theorem ResetPremisesUpTo.first_carry_of_finalized_anc {b : Time}
   have hW := fastLock_writer hr hp.run.vstart ho.1 hflD
   have hgj : g ≤ sp.ts j := by
     have := hp.cutZ_le_ts_of_highOrigin ho
-    have := lt_cutZ sp g
+    have := ProtocolBlocks.lt_cutZ sp g
     have := AC.le_gbar g
     have := sp.toParams.hΔ
     linarith
@@ -166,7 +167,7 @@ theorem ResetPremisesUpTo.first_carry_of_finalized_anc {b : Time}
   · exact absurd hg (hp.cutZ_lt_of_anc ho hz hHvz hBHv).2
   refine ⟨kw, hkw, ?_, hkwt⟩
   have := (hp.cutZ_lt_of_anc ho ho.1 (hp.acceptAt_mem ho.1 hkw) hBHv).1
-  have := lt_cutZ sp g
+  have := ProtocolBlocks.lt_cutZ sp g
   have := AC.le_gbar g
   have hΔ : (0 : Int) < sp.Δ := sp.toParams.hΔ
   change g ≤ tr.time kw
@@ -220,7 +221,7 @@ theorem ResetPremisesUpTo.later_carry_of_finalized_anc {b : Time}
       linarith
     have hgm : g ≤ sp.ts m' := by
       have := hp.cutZ_le_ts_of_highOrigin ho
-      have := lt_cutZ sp g
+      have := ProtocolBlocks.lt_cutZ sp g
       have := AC.le_gbar g
       have := (AC.ts_le_iff sp).mpr (show (j : Int) ≤ m' by clear * - hjm; omega)
       linarith
@@ -235,7 +236,7 @@ theorem ResetPremisesUpTo.later_carry_of_finalized_anc {b : Time}
     · exact Or.inl hg
     refine Or.inr ⟨k'', hacc, ?_, lt_of_le_of_lt (hr.time_mono hk'') hkt'⟩
     have := (hp.cutZ_lt_of_anc ho hz (hp.acceptAt_mem hz hacc) hBHv).1
-    have := lt_cutZ sp g
+    have := ProtocolBlocks.lt_cutZ sp g
     have := AC.le_gbar g
     change g ≤ tr.time k''
     linarith
@@ -262,12 +263,12 @@ theorem ResetPremisesUpTo.half_committee {b : Time}
     sp.committeeSize ≤
       2 * {z | z ∈ H ∧ ∃ q e, AC.VoteAt tr.projAC z q e ∧ e.msg.slot = m}.ncard := by
   have hΔ := sp.toParams.hΔ
-  have hgt : AC.gbar g ≤ sp.ts m + sp.Δ := by have := lt_cutZ sp g; linarith
+  have hgt : AC.gbar g ≤ sp.ts m + sp.Δ := by have := ProtocolBlocks.lt_cutZ sp g; linarith
   have ht0 : 0 ≤ sp.ts m + sp.Δ := (AC.gbar_nonneg g).trans hgt
   have hsl : sp.slot (sp.ts m + sp.Δ) = m :=
     AC.slot_of_mem sp m (by linarith) (by simp only [ACParams.ts]; push_cast; linarith)
   have hm3 : sp.slot (AC.gbar g) + 3 ≤ m := by
-    have h := (AC.ts_le_iff sp).mp ((cutZ_eq sp g) ▸ hm)
+    have h := (AC.ts_le_iff sp).mp ((ProtocolBlocks.cutZ_eq sp g) ▸ hm)
     exact_mod_cast h
   have hsub : K.committee m ∩ H ⊆
       {z | z ∈ H ∧ ∃ q e, AC.VoteAt tr.projAC z q e ∧ e.msg.slot = m} := by

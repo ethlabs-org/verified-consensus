@@ -3,9 +3,9 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retentio
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.CommitteeFaults
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Restart
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Arith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -59,13 +59,13 @@ theorem ResetPremisesUpTo.half_committee_at {cm : Time → Finset (Fin sp.n)} {�
       e.msg.slot = m}.ncard := by
   have rc := hp.run
   have hΔ := sp.toParams.hΔ
-  have hgt : gbar g ≤ sp.ts m + sp.Δ := by have := lt_cutZ sp g; linarith
+  have hgt : gbar g ≤ sp.ts m + sp.Δ := by have := ProtocolBlocks.lt_cutZ sp g; linarith
   have hd0 : 0 ≤ sp.ts m + sp.Δ := (AC.gbar_nonneg g).trans hgt
   have hdb : sp.ts m + sp.Δ ≤ b := hmt.trans htb
   have hsl : sp.slot (sp.ts m + sp.Δ) = m :=
     AC.slot_of_mem sp m (by linarith) (by simp only [ACParams.ts]; push_cast; linarith)
   have hm3 : sp.slot (gbar g) + 3 ≤ m := by
-    have h := (AC.ts_le_iff sp).mp ((cutZ_eq sp g) ▸ hm)
+    have h := (AC.ts_le_iff sp).mp ((ProtocolBlocks.cutZ_eq sp g) ▸ hm)
     exact_mod_cast h
   have hsub : (Generic.dictOfTime sp cm).committee m ∩ H t ⊆ {z | z ∈ H t ∧ ∃ q e,
       z ∈ H (tr.time q) ∧ AC.VoteAt tr.projAC z q e ∧ e.msg.slot = m} := by
@@ -89,7 +89,7 @@ theorem ResetPremisesUpTo.half_committee_at {cm : Time → Finset (Fin sp.n)} {�
       ((Generic.dictOfTime sp cm).committee m ∩ (H t)ᶜ).ncard = sp.committeeSize := by
     rw [← hp.committeeFacts.hsize m]
     exact Set.ncard_inter_add_ncard_sdiff_eq_ncard _ _ (Set.toFinite _)
-  have hf := hp.committee_cs2_at (s := m) (by have := lt_cutZ sp g; linarith)
+  have hf := hp.committee_cs2_at (s := m) (by have := ProtocolBlocks.lt_cutZ sp g; linarith)
     (by linarith) (hd0.trans hmt) htb
   omega
 

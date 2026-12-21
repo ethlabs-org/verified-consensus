@@ -22,6 +22,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Attest
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.HealedMembers
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SignGap
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -151,7 +152,7 @@ private theorem origin_supporter
       Healing.Growing.ProposalImpl.result_supporter_at hp hx hO hCO hib hts
     exact ⟨z, j, e, hp.run.antitone (hm hji.le) hz, (hm hji.le).trans hib, hv, hes, hCH⟩
   · obtain ⟨-, z, j, hz, hji, e, hv, hes, Hd, hHd, he, hOH⟩ :=
-      hp.optimistic_supporter_at hx hib (Healing.gbar_le_of_cutZ_le sp hts) hO
+      hp.optimistic_supporter_at hx hib (ProtocolBlocks.gbar_le_of_cutZ_le sp hts) hO
     exact ⟨z, j, e, hp.run.antitone (hm hji) hz, (hm hji).trans hib, hv, hes,
       Hd, hHd, he, hCO.trans hOH⟩
 
@@ -257,7 +258,7 @@ theorem HandoverCore.of_reset {T : Time} {r σ : Nat}
   have hrun := hp.run
   have hΔ := sp.toParams.hΔ
   have hca := hp.cutZ_lt_reset_at
-  have hgz := Healing.lt_cutZ sp g
+  have hgz := ProtocolBlocks.lt_cutZ sp g
   have ha0 : 0 ≤ a := by linarith [AC.gbar_nonneg g]
   have hsa : a < sp.ts ((sp.slot a : Int) + 1) := not_le.1 fun h => by
     have := (AC.ts_le_iff_le_slot sp ha0 _).1 h

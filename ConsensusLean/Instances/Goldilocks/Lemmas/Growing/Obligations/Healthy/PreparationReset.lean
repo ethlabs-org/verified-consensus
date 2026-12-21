@@ -11,6 +11,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Supply.Fields
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SignGap
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.BoundariesCover
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -243,7 +244,7 @@ theorem healthy_preparation_reset_at
       rw [contract_coefficients_catchUp]
     rw [contract_catchUp_val] at hready'
     have hDe : Q.params.Δ = Q.run.1.ΔAC := rfl
-    have hz := Healing.lt_cutZ Q.params Q.gst
+    have hz := ProtocolBlocks.lt_cutZ Q.params Q.gst
     have hsa : Q.params.ts (Q.params.slot a : Int) ≤ a :=
       (AC.ts_le_iff_le_slot Q.params ha0 _).2 le_rfl
     have hdr : Healing.drainTime Q.params a =

@@ -30,6 +30,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FollowLo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FreshLocks
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.UpdateCalls
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Local
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -71,7 +72,7 @@ private theorem origin_supporter_before_at {cm : Time → Finset (Fin sp.n)} {β
       ProposalImpl.result_supporter_at hp hx hres hCO hrb hcut
     exact ⟨z, q, e, hqr.le, hp.run.antitone (hp.run.time_mono hqr.le) hz, hv, hs, hVC⟩
   · obtain ⟨_, z, q, hz, hqr, e, hv, hs, B, hB, hBr, hOB⟩ :=
-      hp.optimistic_supporter_at hx hrb (Healing.gbar_le_of_cutZ_le sp hcut) hop
+      hp.optimistic_supporter_at hx hrb (ProtocolBlocks.gbar_le_of_cutZ_le sp hcut) hop
     exact ⟨z, q, e, hqr, hp.run.antitone (hp.run.time_mono hqr) hz, hv, hs,
       B, hB, hBr, hCO.trans hOB⟩
 
@@ -163,7 +164,7 @@ theorem warm_slot_after_reset {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     a < sp.ts (sp.slot a + 1 : Nat) ∧ AC.gbar g + 4 * sp.Δ ≤ sp.ts (sp.slot a + 1 : Nat) ∧
       sp.slot a + 2 * sp.k + 4 ≤ u := by
   have hz := hp.cutZ_lt_reset_at
-  have := Healing.lt_cutZ sp g
+  have := ProtocolBlocks.lt_cutZ sp g
   have ha0 : 0 ≤ a := by linarith [AC.gbar_nonneg g, sp.toParams.hΔ]
   have hlt : a < sp.ts (sp.slot a + 1 : Nat) := not_le.1 fun h => by
     have := (AC.ts_le_iff_le_slot sp ha0 _).1 h

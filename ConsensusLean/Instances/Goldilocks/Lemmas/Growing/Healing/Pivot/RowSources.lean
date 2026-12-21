@@ -11,8 +11,8 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.HalfCommittee
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.OriginLabel
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.HighOriginSources
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Arith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -80,7 +80,7 @@ theorem protected_source_compatible_high_origin_of_sources_at
           result_supporter_at hp hx hC (.refl : Anc (tr.HonestBlocksAt H) C C) hrb hts
         exact ⟨z, j, e, hp.run.antitone (hp.run.time_mono hj.le) hz, hj.le, hv, hes, hCH⟩
       · obtain ⟨_, z, j, hz, hj, e, hv, hes, hCH⟩ :=
-          hp.optimistic_supporter_at hx hrb (Healing.gbar_le_of_cutZ_le sp hts) hC
+          hp.optimistic_supporter_at hx hrb (ProtocolBlocks.gbar_le_of_cutZ_le sp hts) hC
         exact ⟨z, j, e, hp.run.antitone (hp.run.time_mono hj) hz, hj, hv, hes, hCH⟩
     obtain ⟨z, j, e, hz, hj, hv, hes, W, hW, hWr, hCW⟩ := supporter
     exact hp.target_compatible_older_origin_at ho hqb hz hv
@@ -102,7 +102,7 @@ theorem protected_source_compatible_high_origin_of_sources_at
       (AC.CommitteePAt.upTo hp.run.time_mono hp.run.antitone hp.committeeFacts.hP _) hyo
       (Nat.lt_succ_self q) ((AC.upTo_fastLockAt hp.run.time_mono).mpr ⟨le_rfl, hfl⟩)
       (hp.committee_cs2_at
-        (Healing.gbar_le_of_cutZ_le sp (hp.cutZ_le_ts_of_highOrigin_at ho))
+        (ProtocolBlocks.gbar_le_of_cutZ_le sp (hp.cutZ_le_ts_of_highOrigin_at ho))
         ((ProposalImpl.ts_le_of_fastLock_at hp.run hfl).trans hqb) (hp.run.time_nonneg q) hqb)
       (by
         intro z hz j _ e hv hes

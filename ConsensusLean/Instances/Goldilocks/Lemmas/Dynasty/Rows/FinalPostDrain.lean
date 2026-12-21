@@ -19,6 +19,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.FinalProposalStart
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.FinalOldLocks
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Valset.Basic
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -184,12 +185,12 @@ theorem final_post_drain_unanimous_of (Q : HealthyQueryAt S A V cfg cap) {a b : 
     (hr₀.trans hab) hz0 hzb hsnap
   -- GST is before the drained slot
   have hgu : AC.gbar Q.gst ≤ Q.params.ts u := by
-    have h1 := Healing.lt_cutZ Q.params Q.gst
+    have h1 := ProtocolBlocks.lt_cutZ Q.params Q.gst
     have h2 : Q.params.ts m₀ ≤ Q.params.ts u := (AC.ts_le_iff Q.params).2 (by
       have := hm₀; omega)
     linarith
   have hstartW : AC.gbar Q.gst + 2 * Q.params.Δ ≤ Q.params.ts ((u : Int) - 1) := by
-    have h1 := Healing.lt_cutZ Q.params Q.gst
+    have h1 := ProtocolBlocks.lt_cutZ Q.params Q.gst
     have h2 : Q.params.ts m₀ + 4 * Q.params.Δ ≤ Q.params.ts ((u : Int) - 1) := by
       have h3 : Q.params.ts ((m₀ + 1 : Nat) : Int) ≤ Q.params.ts ((u : Int) - 1) :=
         (AC.ts_le_iff Q.params).2 (by have := hm₀; push_cast; omega)

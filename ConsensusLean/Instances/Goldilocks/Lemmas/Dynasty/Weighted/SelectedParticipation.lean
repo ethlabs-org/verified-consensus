@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Sele
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.CommitteeFaults
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Projection
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 /-! # Selected healthy committee participation
 
@@ -37,13 +38,13 @@ theorem selected_half_committee_votes_of_awake
     sp.committeeSize ≤ 2 * {z | z ∈ H t ∧ ∃ q e, z ∈ H (tr.time q) ∧
       AC.VoteAt tr.projAC z q e ∧ e.msg.slot = m}.ncard := by
   have hΔ := sp.toParams.hΔ
-  have hgt : AC.gbar g ≤ sp.ts m + sp.Δ := by have := Healing.lt_cutZ sp g; linarith
+  have hgt : AC.gbar g ≤ sp.ts m + sp.Δ := by have := ProtocolBlocks.lt_cutZ sp g; linarith
   have hd0 : 0 ≤ sp.ts m + sp.Δ := (AC.gbar_nonneg g).trans hgt
   have hdb : sp.ts m + sp.Δ ≤ b := hmt.trans htb
   have hsl : sp.slot (sp.ts m + sp.Δ) = m :=
     AC.slot_of_mem sp m (by linarith) (by simp only [AC.ACParams.ts]; push_cast; linarith)
   have hm3 : sp.slot (AC.gbar g) + 3 ≤ m := by
-    have h := (AC.ts_le_iff sp).mp ((Healing.cutZ_eq sp g) ▸ hm)
+    have h := (AC.ts_le_iff sp).mp ((ProtocolBlocks.cutZ_eq sp g) ▸ hm)
     exact_mod_cast h
   have hsub : K.committee m ∩ H t ⊆ {z | z ∈ H t ∧ ∃ q e,
       z ∈ H (tr.time q) ∧ AC.VoteAt tr.projAC z q e ∧ e.msg.slot = m} := by
@@ -106,7 +107,7 @@ theorem selected_transfer_participation_of_awake
       2 * ((dictOfTime sp cm).committee m ∩ (H (tr.time k))ᶜ).ncard < sp.committeeSize := by
     intro m hjm hme
     exact hcf.committee_cs2_at hβ hpos (hK.hsize m)
-      (by have := Healing.lt_cutZ sp g; have := hcutm m hjm; linarith [sp.toParams.hΔ])
+      (by have := ProtocolBlocks.lt_cutZ sp g; have := hcutm m hjm; linarith [sp.toParams.hΔ])
       ((((AC.ts_le_iff sp).mpr (by exact_mod_cast hme)).trans hts).trans hkb)
       (hrun.time_nonneg k) hkb
   refine ⟨?_, hf _ hj.le le_rfl, ?_⟩
@@ -175,7 +176,7 @@ theorem selected_transfer_service_of_awake
       exact_mod_cast hmn)
     rw [hn] at hle
     linarith [sp.toParams.hΔ]
-  · linarith [Healing.lt_cutZ sp g, AC.le_gbar g, sp.toParams.hΔ]
+  · linarith [ProtocolBlocks.lt_cutZ sp g, AC.le_gbar g, sp.toParams.hΔ]
 
 end Consensus.Goldilocks.Generic
 end

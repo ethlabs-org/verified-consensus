@@ -6,8 +6,8 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.Hea
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Deadline
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Settle
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Arith
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -141,7 +141,7 @@ theorem goldilocks_finalReadTransport (S : Setup) {E : Env V}
       have hlt : tr.time c < AC.gbar gst := (not_le.mp hg).trans_le (le_max_left gst 0)
       obtain ⟨ks, ⟨-, hzks⟩, hksD⟩ := hP.snapshot
       have hu : AC.gbar gst + 2 * sp.toParams.Δ ≤ D := by
-        have := Healing.lt_cutZ (sp := sp) gst
+        have := ProtocolBlocks.lt_cutZ (sp := sp) gst
         change AC.gbar gst + 8 * sp.Δ < Healing.cutZ sp.toParams gst at this
         change AC.gbar gst + 2 * sp.Δ ≤ D
         have : (0 : Time) < sp.Δ := hΔ

@@ -12,6 +12,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Frame
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.LabelTime
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -106,14 +107,14 @@ theorem row_lock_label_lt_at
           have he : e.msg.slot = 0 := by omega
           rw [he] at hcz
           simp only [ACParams.ts, Nat.cast_zero, mul_zero] at hcz
-          linarith [lt_cutZ sp g, AC.gbar_nonneg g, sp.toParams.hΔ]
+          linarith [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g, sp.toParams.hΔ]
         have hes : e.msg.slot = (e.msg.slot - 1) + 1 := by omega
         have hsl : sp.slot (tr.time r) = e.msg.slot := by
           obtain ⟨_, _, _, hsl, _⟩ := hopt
           exact hsl
         have hts : sp.ts e.msg.slot ≤ tr.time r :=
           (AC.ts_le_iff_le_slot sp (hp.run.time_nonneg r) _).2 (by exact_mod_cast hsl.ge)
-        have hfK := hp.committee_cs2_at (Healing.gbar_le_of_cutZ_le sp hcz)
+        have hfK := hp.committee_cs2_at (ProtocolBlocks.gbar_le_of_cutZ_le sp hcz)
           (hts.trans (htr.trans hkb)) (hp.run.time_nonneg r) (htr.trans hkb)
         exact Compose.Growing.no_optimistic_before_held_row_at hp.run hp.noColl hp.committeeFacts
           hy hc hes hA' hmk hvm hd₀ (by rw [hval]; exact ⟨src, hcall⟩)

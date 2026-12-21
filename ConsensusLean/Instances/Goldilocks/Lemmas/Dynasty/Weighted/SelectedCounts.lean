@@ -6,6 +6,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Handlers
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Projection
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 /-! # Selected committee counts after the reset
 
@@ -53,7 +54,7 @@ theorem selected_high_origin_committee_count_geometry
     · exact (AC.ts_le_iff_le_slot sp (hrun.time_nonneg i) (j : Int)).mpr
         (by rw [show sp.slot (tr.time i) = j from hslot])
   exact hcf.committee_cs2_at hβ hpos (hsize j)
-    (by have := Healing.lt_cutZ sp g; linarith [sp.toParams.hΔ])
+    (by have := ProtocolBlocks.lt_cutZ sp g; linarith [sp.toParams.hΔ])
     (hstart.trans hib) hd0 hdb
 
 /-- An honest restart follows no later than the slot after stabilization:
@@ -105,12 +106,12 @@ theorem selected_faultBoundK_of_awake
     (hf : 2 * (K.committee s ∩ (H d)ᶜ).ncard < sp.committeeSize) :
     AC.FaultBoundK K s tr.projAC (H d) t := by
   have hgt : AC.gbar g ≤ t := by
-    have := Healing.lt_cutZ sp g
+    have := ProtocolBlocks.lt_cutZ sp g
     linarith [sp.toParams.hΔ]
   have ht0 : 0 ≤ t := (AC.gbar_nonneg g).trans hgt
   have hst : sp.slot (AC.gbar g) + 3 ≤ sp.slot t := by
     have h := (AC.ts_le_iff_le_slot sp ht0 ((sp.slot (AC.gbar g) + 3 : Nat) : Int)).mp
-      ((Healing.cutZ_eq sp g) ▸ ht)
+      ((ProtocolBlocks.cutZ_eq sp g) ▸ ht)
     exact_mod_cast h
   have hsub : K.committee s ∩ H d ⊆ K.committee s ∩
       {y | y ∈ H d ∧ tr.projAC.awake y t ∧ AC.JoinedAt tr.projAC y t} := by

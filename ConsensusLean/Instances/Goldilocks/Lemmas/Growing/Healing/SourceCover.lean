@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SourceCoverDefs
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Pivot.OldSources
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -40,7 +41,7 @@ theorem ResetPremisesUpTo.high_source_cover_at
     linarith [hc.drain_le D hD, sp.toParams.hΔ]
   have hz := hp.run.antitone (le_max_right _ _) hzz
   have ha0 : 0 ≤ a := by
-    linarith [lt_cutZ sp g, AC.gbar_nonneg g, hp.cutZ_lt_reset_at, sp.toParams.hΔ]
+    linarith [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g, hp.cutZ_lt_reset_at, sp.toParams.hΔ]
   have haR : a ≤ drainTime sp a := by
     have ha' : a < sp.ts ((sp.slot a : Int) + 1) := not_le.1 fun h => by
       have := (AC.ts_le_iff_le_slot sp ha0 _).1 h

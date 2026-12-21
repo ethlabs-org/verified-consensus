@@ -7,6 +7,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.WindowPlacement
 import ConsensusLean.Lemmas.Blocks.Facts
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.FinCases
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -302,7 +303,7 @@ theorem final_reset_bounds_within (run : (Sys (goldilocks S) V).Run)
     change max gst 0 ≤ ready
     rw [hready]; linarith only [hcd]
   have hc := catchUp_le_cDur S A V run hn
-  have hcz := Healing.cutZ_add_lt_ready_add sp gst ((Sys (goldilocks S) V).cDur (K S A) run)
+  have hcz := ProtocolBlocks.cutZ_add_lt_ready_add sp gst ((Sys (goldilocks S) V).cDur (K S A) run)
     (by
       simp only [Regimes.catchUp] at hc
       change 9 * D ≤ (Sys (goldilocks S) V).cDur (K S A) run

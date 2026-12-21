@@ -5,10 +5,10 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Defs
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.HalfCommittee
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.OriginLabel
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.TargetCompare
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Arith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -48,7 +48,8 @@ theorem target_compatible_later_origin_before_at
       linarith [sp.toParams.hΔ]
     · exact (AC.ts_le_iff_le_slot sp ht (m : Int)).2
         (by rw [show sp.slot (tr.time r) = m from hslot])
-  have hf := hp.committee_cs2_at (s := m) (by have := lt_cutZ sp g; linarith [sp.toParams.hΔ])
+  have hf := hp.committee_cs2_at (s := m)
+    (by have := ProtocolBlocks.lt_cutZ sp g; linarith [sp.toParams.hΔ])
     (hmr.trans hrb) ht hrb
   have hx := hp.run.antitone (le_max_right _ _) hxz
   obtain ⟨ell', hcall', hD⟩ := Healing.fastLock_mem hfl

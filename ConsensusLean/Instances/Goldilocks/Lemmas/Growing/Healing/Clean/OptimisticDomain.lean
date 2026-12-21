@@ -14,6 +14,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -81,7 +82,7 @@ theorem optimistic_vote_domain_before_of_quarantine_at {cm : Time → Finset (Fi
   have hdb := hda.trans hp.reset_le
   have hms : m < s := by rw [cleanLabel_eq] at hs; omega
   have hts := hp.clean_window_timing_at hs s (by have := sp.two_le_k; clear * - this; omega)
-  have hgs : AC.gbar g + 8 * sp.Δ < sp.ts s := (Healing.lt_cutZ sp g).trans_le hts
+  have hgs : AC.gbar g + 8 * sp.Δ < sp.ts s := (ProtocolBlocks.lt_cutZ sp g).trans_le hts
   apply hp.held_target_vote_domain_before_of_quarantine_at hx hy hBx hrb hcast hib ?_ hseed hdb
     (by omega) (hp.target_compatible_older_origin_at hseed hdb hzq hv hqb hvs hms hVB) ?_ ?_ ?_
     hpre

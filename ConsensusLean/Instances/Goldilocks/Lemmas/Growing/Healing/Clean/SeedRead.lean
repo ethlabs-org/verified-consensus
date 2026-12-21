@@ -6,6 +6,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.ServedBase
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -45,7 +46,7 @@ theorem reset_seed_held_at_read_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
   obtain ⟨v, r, l, S, hS, hra, hrb, hheld⟩ := hp.reset_seed_held_at_call_at
   have hru : tr.time r < sp.ts u := by
     have hca := hp.cutZ_lt_reset_at
-    have ha0 : 0 ≤ a := by linarith [Healing.lt_cutZ sp g, AC.gbar_nonneg g]
+    have ha0 : 0 ≤ a := by linarith [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g]
     rw [Healing.drainTime_eq] at hdrain
     have ha' : a < sp.ts ((sp.slot a : Int) + 1) := not_le.1 fun h => by
       have := (AC.ts_le_iff_le_slot sp ha0 _).mp h
@@ -108,7 +109,7 @@ theorem reset_seed_held_at_read_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     exact (hgrow.2.mono hsub).trans hF
   have hacall : a + sp.Δ ≤ tr.time j := by
     have hca := hp.cutZ_lt_reset_at
-    have ha0 : 0 ≤ a := by linarith [Healing.lt_cutZ sp g, AC.gbar_nonneg g]
+    have ha0 : 0 ≤ a := by linarith [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g]
     have ha' : a < sp.ts ((sp.slot a : Int) + 1) := not_le.1 fun h => by
       have := (AC.ts_le_iff_le_slot sp ha0 _).mp h
       omega

@@ -4,12 +4,12 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.H
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Next
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.HalfCommittee
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Arith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Transfer
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Projection
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -59,7 +59,7 @@ theorem high_vote_extends_of_domain_at
     hcut.trans (((AC.ts_le_iff sp).mpr (show (j : Int) ≤ e.msg.slot by omega)).trans hts)
   -- the slot committees from the origin's label on are bounded at the cast
   have hgsl : ∀ {u : Nat}, j ≤ u → AC.gbar g ≤ sp.ts u := fun hu =>
-    Healing.gbar_le_of_cutZ_le sp (hcut.trans ((AC.ts_le_iff sp).mpr (by exact_mod_cast hu)))
+    ProtocolBlocks.gbar_le_of_cutZ_le sp (hcut.trans ((AC.ts_le_iff sp).mpr (by exact_mod_cast hu)))
   have hsb : ∀ {u : Nat}, u ≤ e.msg.slot → sp.ts u ≤ b := fun hu =>
     (((AC.ts_le_iff sp).mpr (by exact_mod_cast hu)).trans hts).trans hkb
   have hPK := hp.committeeFacts.hP
@@ -77,7 +77,7 @@ theorem high_vote_extends_of_domain_at
       rw [hBD]
       exact (AC.anc_viableAncestor ellx.frame D).mono hsub
     have hgj : g ≤ sp.ts j := by
-      linarith [lt_cutZ sp g, AC.le_gbar g, sp.toParams.hΔ]
+      linarith [ProtocolBlocks.lt_cutZ sp g, AC.le_gbar g, sp.toParams.hΔ]
     exact AC.Growing.first_transfer_stored hac _
       (fun t => AC.CommitteePAt.upTo hrun.time_mono hrun.antitone hPK t)
       (AC.CommitteeTAt.upTo hrun.antitone hTK) hp.committeeFacts.hsize hx hfl hBD' hy hc hs

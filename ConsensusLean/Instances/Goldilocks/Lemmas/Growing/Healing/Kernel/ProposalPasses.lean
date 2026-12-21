@@ -11,6 +11,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Confirmed
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.HalfCommittee
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -99,7 +100,7 @@ theorem ResetPremisesUpTo.reset_proposal_passes_at {b : Time}
   have hcut : cutZ sp.toParams g ≤ sp.ts s :=
     (hp.cutZ_le_ts_of_highOrigin_at ho).trans ((AC.ts_le_iff sp).mpr (by omega))
   have hsg : AC.gbar g + 4 * sp.Δ ≤ sp.ts s := by
-    have := lt_cutZ sp g
+    have := ProtocolBlocks.lt_cutZ sp g
     linarith
   have hsb : sp.ts s + sp.Δ ≤ tr.time i := by rw [hti, hsucc]; linarith
   have hrestart : ∀ z ∈ H (tr.time i), ∀ q, tr.time q ≤ tr.time i →
@@ -107,7 +108,7 @@ theorem ResetPremisesUpTo.reset_proposal_passes_at {b : Time}
     intro z hz q hqi hrest
     apply (restart_le_before_at hp (hp.run.antitone hqi hz)
       (Compose.projAC_restartAt.mp hrest) (hqi.trans hib)).trans
-    rw [cutZ_eq] at hcut
+    rw [ProtocolBlocks.cutZ_eq] at hcut
     have := (AC.ts_le_iff sp).mp hcut
     exact (AC.ts_le_iff sp).mpr (by omega)
   have hrs : ∀ q ≤ i, tr.projAC.RestartAt p q → tr.time q < sp.ts s := by

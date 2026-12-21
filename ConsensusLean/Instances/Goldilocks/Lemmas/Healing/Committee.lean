@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Defs
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Projection
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.GoldilocksAC
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -85,7 +86,7 @@ private theorem committeeSize_pos_of_twoK (hK : Compose.Growing.CommitteeFacts t
 /-- A slot that starts at or after `c_z` is after the slot of `ḡ`. -/
 theorem slot_gbar_lt_of_cutZ_le {g : Time} {j : Nat} (h : cutZ sp.toParams g ≤ sp.ts j) :
     sp.slot (gbar g) + 1 ≤ j := by
-  rw [cutZ_eq sp g] at h
+  rw [ProtocolBlocks.cutZ_eq sp g] at h
   have := (AC.ts_le_iff sp).1 h
   omega
 

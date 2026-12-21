@@ -14,6 +14,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.SeedCall
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Healing.ChainAccountability
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.TimedEventLabels
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -51,7 +52,7 @@ theorem final_seed_core (Q : HealthyQueryAt S A V cfg cap) {a T : Time} {r σ : 
       Healing.Growing.healedOriginFloor Q.params a = r + Q.params.k - 1 := by
     exact ⟨hr.symm, congrArg (fun u => u + Q.params.k - 1) hr.symm⟩
   have hΔ := Q.params.toParams.hΔ
-  have ha0 : 0 ≤ a := by linarith [Healing.lt_cutZ Q.params Q.gst, AC.gbar_nonneg Q.gst]
+  have ha0 : 0 ≤ a := by linarith [ProtocolBlocks.lt_cutZ Q.params Q.gst, AC.gbar_nonneg Q.gst]
   have hsa : a < Q.params.ts ((Q.params.slot a : Int) + 1) :=
     not_le.mp ((AC.ts_le_iff_le_slot Q.params ha0 _).not.mpr (by omega))
   have hrt : Q.params.ts r = Q.params.ts ((Q.params.slot a : Int) + 1) +
@@ -65,7 +66,7 @@ theorem final_seed_core (Q : HealthyQueryAt S A V cfg cap) {a T : Time} {r σ : 
     ⟨hσ, hrσ, ?_⟩, ?_, final_seed_rows Q ha hTd hT, ?_⟩
   · rw [hrt]
     have hk : (2 : Time) ≤ Q.params.k := by exact_mod_cast Q.params.two_le_k
-    nlinarith [Healing.lt_cutZ Q.params Q.gst]
+    nlinarith [ProtocolBlocks.lt_cutZ Q.params Q.gst]
   · simpa only [floors.1, floors.2] using final_seed_frontier Q ha haT hTd hT (σ + 1)
   · obtain ⟨x, i, j, B, ho, hi, _, held⟩ := final_seed_held Q ha haT hTd
     exact ⟨x, i, j, B, ho, hi.trans haT, fun y k ell hy hc hcall hkT hF =>

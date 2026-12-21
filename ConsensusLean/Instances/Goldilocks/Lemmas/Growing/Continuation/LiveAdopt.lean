@@ -7,6 +7,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Rows
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Frame
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameSources
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -164,7 +165,7 @@ theorem seeded_updater_F_anc
     simpa using (AC.slot_arithmetic sp (s + 1)).1 2 (by omega)
   have hzd : Healing.cutZ sp.toParams g ≤ tr.time k₀ := by
     have := ts_le_ts (sp := sp) (show r ≤ r + sp.k by omega)
-    linarith [Healing.cutZ_le sp g, hS.seed.timing.2.2]
+    linarith [ProtocolBlocks.cutZ_le sp g, hS.seed.timing.2.2]
   have hsrc := rowsAbove_of hrun hnc hS.seed.toHandoverCore hd hzd hi hy hf (Q := fun C _ => R C)
     fun m hm X hX a ha hav k hkm hsg c hck C l O OV hC z hz hO => by
       have hck₀ : tr.time c ≤ tr.time k₀ := hrun.time_mono (by omega)

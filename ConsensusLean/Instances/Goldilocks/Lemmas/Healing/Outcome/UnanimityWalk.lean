@@ -3,6 +3,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WalkEnd
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -35,7 +36,7 @@ theorem post_drain_slot {g a : Time} {u : Nat} (hca : cutZ sp.toParams g < a)
       AC.gbar g + 2 * sp.Δ ≤ sp.ts (s + 1 : Nat) ∧
       sp.ts (sp.slot (AC.gbar g) + 1 : Nat) + sp.Δ ≤ sp.ts (s + 1 : Nat) := by
   have hDelta := sp.toParams.hΔ
-  have hcut := lt_cutZ (sp := sp) g
+  have hcut := ProtocolBlocks.lt_cutZ (sp := sp) g
   have hga0 := AC.gbar_nonneg g
   have ha0 : 0 ≤ a := by linarith
   have hu : sp.slot a + 2 * sp.k + 5 ≤ u := by
@@ -57,7 +58,7 @@ theorem post_drain_slot {g a : Time} {u : Nat} (hca : cutZ sp.toParams g < a)
     rw [he] at ha'
     linarith
   refine ⟨s, rfl, hu, hg, by linarith, ?_⟩
-  rw [cutZ_eq] at hca
+  rw [ProtocolBlocks.cutZ_eq] at hca
   have hqa := (AC.ts_le_iff_le_slot sp ha0 _).1 hca.le
   have hqs : sp.ts (sp.slot (AC.gbar g) + 1 : Nat) ≤ sp.ts s :=
     (AC.ts_le_iff sp).2 (by push_cast at hqa ⊢; omega)

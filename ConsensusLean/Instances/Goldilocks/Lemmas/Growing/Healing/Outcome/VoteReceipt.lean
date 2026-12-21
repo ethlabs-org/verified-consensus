@@ -15,10 +15,10 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.HalfCommittee
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Arith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Rows
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 public section
 
 /-! # A counted high-origin supporter reaches a later voter without catch-up
@@ -60,7 +60,7 @@ theorem high_origin_held_at_vote_at
   obtain ⟨ellX, D, CV, hcx, hfl, hBD⟩ := highOrigin_raw_head_at rc hp.noColl ho
   have hr' := hac.upTo (rc.time_nonneg i)
   have hlab := hp.cutZ_le_ts_of_highOrigin_at ho
-  have hf := hp.committee_cs2_at (s := j) (Healing.gbar_le_of_cutZ_le sp hlab)
+  have hf := hp.committee_cs2_at (s := j) (ProtocolBlocks.gbar_le_of_cutZ_le sp hlab)
     ((ts_le_of_fastLock_at rc hfl).trans hib) (rc.time_nonneg i) hib
   obtain ⟨z, hz, q, ez, hv, hes, W, hW, hWr, hDW⟩ :=
     AC.fastLock_honest_vote hr' _
@@ -101,7 +101,7 @@ theorem high_origin_held_at_vote_at
       ((AC.accept_new sp hrC hzc₀ ⟨ellC, hcC', heC⟩).1 ellC hcC')
   have hgc : g ≤ tr.time c := by
     have := cutZ_lt_of_anc_at hp ho hzc hWc hBW
-    linarith [lt_cutZ sp g, AC.le_gbar g, sp.toParams.hΔ]
+    linarith [ProtocolBlocks.lt_cutZ sp g, AC.le_gbar g, sp.toParams.hΔ]
   have hΔ := sp.toParams.hΔ
   have hys := (AC.castAt_specU hr.toU hy hc').2.1
   change e.msg.slot = sp.slot (tr.time k) at hys

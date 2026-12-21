@@ -6,12 +6,12 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.Pre
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.HealedSafetyConditional
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.Opening
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.ResetSource
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Arith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.SignCalendar
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignGap
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SignGap
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Frontier.QueryCover
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -90,7 +90,7 @@ theorem goldilocks_resetHealBudgetSupply (S : Setup) (A : ContractAssumptions S)
   simp only [max_le_iff] at hlow
   obtain ⟨-, hdq, -, -, -⟩ := hlow
   have hcz := D.reset.cutZ_lt_reset_at
-  have hgz := Healing.lt_cutZ (sp := sp) gst
+  have hgz := ProtocolBlocks.lt_cutZ (sp := sp) gst
   have ha0 : 0 ≤ D.resetTime := by
     have := AC.gbar_nonneg gst
     linarith
@@ -125,15 +125,15 @@ theorem goldilocks_resetHealBudgetSupply (S : Setup) (A : ContractAssumptions S)
       push_cast
       ring
     have hcz' : sp.toParams.slotOf (Healing.cutZ sp.toParams gst) = sp.slot (AC.gbar gst) + 3 := by
-      rw [Healing.cutZ_eq]
+      rw [ProtocolBlocks.cutZ_eq]
       exact AC.slot_of_mem sp _ le_rfl
         (by simp only [AC.ACParams.ts]; push_cast; linarith [sp.toParams.hΔ])
     have hmΔ' : (11 + (healMargin S A idx.1 : Time)) ≤ 4 * (m : Time) := by exact_mod_cast hadm
     rw [hcz', hslot, hdrain]
     have hcut : Healing.drainTime sp D.resetTime + 4 * sp.Δ ≤
         sp.ts (sp.slot (AC.gbar gst) + 3 + m : Nat) := by
-      have hlt := Healing.lt_cutZ (sp := sp) gst
-      rw [Healing.cutZ_eq] at hlt
+      have hlt := ProtocolBlocks.lt_cutZ (sp := sp) gst
+      rw [ProtocolBlocks.cutZ_eq] at hlt
       have h4 : (0 : Time) ≤ 4 * (m : Time) * sp.Δ := by positivity
       have hge : max gst 0 ≤ AC.gbar gst := by unfold AC.gbar; linarith [le_max_left gst 0]
       simp only [AC.ACParams.ts] at hlt ⊢

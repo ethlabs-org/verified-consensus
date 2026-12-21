@@ -12,6 +12,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectionCover
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Committee
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -157,7 +158,7 @@ theorem UpTo.operational_proposal_below_next_parent_at
     ⟨_, k' + 1, tr.time k', hp.run.time_nonneg k', fun _ hq => hmono (by omega), hpk', hPx⟩
   have hca := hp.cutZ_lt_reset_at
   have ha0 : 0 ≤ a := by
-    have := Healing.lt_cutZ sp g
+    have := ProtocolBlocks.lt_cutZ sp g
     have := AC.gbar_nonneg g
     linarith
   have hau : sp.slot a + 2 * sp.k + 5 ≤ u := by
@@ -173,7 +174,7 @@ theorem UpTo.operational_proposal_below_next_parent_at
     have hgap : sp.ts ((sp.slot a : Int) + 2) =
         sp.ts ((sp.slot a : Int) + 1) + 4 * sp.Δ := by
       simp only [ACParams.ts]; ring
-    have := Healing.lt_cutZ sp g
+    have := ProtocolBlocks.lt_cutZ sp g
     rw [hgap] at hle
     linarith
   have hun : ∀ z q e, z ∈ H (tr.time q) → AC.VoteAt tr.projAC z q e → tr.time q ≤ b →

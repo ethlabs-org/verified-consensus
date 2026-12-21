@@ -9,6 +9,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -145,7 +146,7 @@ theorem high_toFG_fast_at {ini}
   rw [hst r hrd] at hstamp
   -- `t_{slot(t_r) − D} ≤ c_z`
   have hup := hdeep.2.2.2
-  have hcz := Healing.cutZ_eq (sp := sp) g
+  have hcz := ProtocolBlocks.cutZ_eq (sp := sp) g
   have htr := hq D hD
   have hle : sp.ts ((sp.slot (tr.time r) : Int) - D) ≤ cutZ sp.toParams g := by
     rw [hcz]

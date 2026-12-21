@@ -9,6 +9,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.OriginSup
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Family
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Kernel.Participants
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 /-! # Selected origin support
 
@@ -190,13 +191,13 @@ theorem selected_update_participants
   have ht : tr.time r = sp.ts s + 6 * sp.Δ := hu.2.2.1
   have hsr : sp.ts s + sp.Δ ≤ tr.time r := by linarith
   have hgt : AC.gbar g ≤ sp.ts s + sp.Δ :=
-    (Healing.gbar_le_of_cutZ_le sp hcut).trans (by linarith)
+    (ProtocolBlocks.gbar_le_of_cutZ_le sp hcut).trans (by linarith)
   have hd0 := (AC.gbar_nonneg g).trans hgt
   have hdb := hsr.trans hrb
   have hsl : sp.slot (sp.ts s + sp.Δ) = s :=
     AC.slot_of_mem sp s (by linarith) (by rw [AC.ts_succ]; linarith)
   have hs3 : sp.slot (AC.gbar g) + 3 ≤ s := by
-    have h := (AC.ts_le_iff sp).mp ((Healing.cutZ_eq sp g) ▸ hcut)
+    have h := (AC.ts_le_iff sp).mp ((ProtocolBlocks.cutZ_eq sp g) ▸ hcut)
     exact_mod_cast h
   let W := AC.voters {v | v ∈ (tr.projAC.state X r).pool s}
   have hWK : W ⊆ K.committee s := by
@@ -214,7 +215,7 @@ theorem selected_update_participants
         (hkt.trans hdb)).trans ((AC.ts_le_iff sp).mpr (by
           exact_mod_cast (show (sp.slot (AC.gbar g) : Int) + 1 ≤ (s : Int) - 1 by omega)))
     exact ⟨selected_update_participant hrun calendar hac hsync
-      ((AC.le_gbar g).trans (Healing.gbar_le_of_cutZ_le sp hcut)) hX hu hrb hy
+      ((AC.le_gbar g).trans (ProtocolBlocks.gbar_le_of_cutZ_le sp hcut)) hX hu hrb hy
       (fun i hi => (hK.hGate _ hd0 y hyd i hi s).mpr hyK)
       (hawake y _ hyd hgt hdb) hj, hy⟩
   have hfW : (H (tr.time r))ᶜ ∩ W ⊆ K.committee s ∩ (H (tr.time r))ᶜ :=

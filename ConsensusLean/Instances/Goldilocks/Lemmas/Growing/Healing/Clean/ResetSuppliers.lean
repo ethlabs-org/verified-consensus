@@ -25,9 +25,9 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Emission
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Schedule
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Projection
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Arith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -75,11 +75,11 @@ theorem faultBoundK_late_at
   have rc := hp.run
   have htb := htd.trans hdb
   have hΔ : (0 : Int) < sp.Δ := sp.toParams.hΔ
-  have hgt : gbar g ≤ t := by have := lt_cutZ sp g; linarith
+  have hgt : gbar g ≤ t := by have := ProtocolBlocks.lt_cutZ sp g; linarith
   have ht0 : 0 ≤ t := (AC.gbar_nonneg g).trans hgt
   have hst : sp.slot (gbar g) + 3 ≤ sp.slot t := by
     have h := (AC.ts_le_iff_le_slot sp ht0 ((sp.slot (gbar g) + 3 : Nat) : Int)).mp
-      ((cutZ_eq sp g) ▸ ht)
+      ((ProtocolBlocks.cutZ_eq sp g) ▸ ht)
     exact_mod_cast h
   have hsub : (Generic.dictOfTime sp cm).committee s ∩ H d ⊆
       (Generic.dictOfTime sp cm).committee s ∩
@@ -241,7 +241,7 @@ theorem carry_of_senders {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
   have hc' : AC.CastAt (tr.upTo (tr.time i)).projAC y i ℓ e :=
     ⟨projAC_callAt_upTo le_rfl hcast.1, hcast.2⟩
   have hsync := reset_syncACAt hp (lo := g) (hi := sp.ts s + 2 * sp.Δ) le_rfl
-  have hgs : gbar g + 8 * sp.Δ < sp.ts s := (lt_cutZ sp g).trans_le hts
+  have hgs : gbar g + 8 * sp.Δ < sp.ts s := (ProtocolBlocks.lt_cutZ sp g).trans_le hts
   have hgg := AC.le_gbar g
   have hti : sp.ts s + 4 * sp.Δ ≤ tr.time i := by
     have hsl := (castAt_facts_at hrun hp.noColl hy hcast).2.2
@@ -356,7 +356,7 @@ theorem writer_merged_reset_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
   have hΔ : (0 : Time) < sp.Δ := sp.toParams.hΔ
   obtain ⟨ellX, hupd, -⟩ := hres
   have hg : g ≤ sp.ts s := by
-    have := lt_cutZ sp g
+    have := ProtocolBlocks.lt_cutZ sp g
     have := AC.le_gbar g
     linarith
   exact AC.Growing.writer_merged

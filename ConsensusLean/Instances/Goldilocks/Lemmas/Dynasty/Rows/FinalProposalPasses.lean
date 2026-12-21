@@ -26,6 +26,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Healing.Proposal
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.ProposalCore
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.PivotBase
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -748,7 +749,7 @@ theorem final_proposal_passes_core (Q : HealthyQueryAt S A V cfg cap)
   have hcut : Healing.cutZ Q.params.toParams Q.gst ≤ Q.params.ts s :=
     hcutl.trans ((AC.ts_le_iff Q.params).mpr (by omega))
   have hsg : AC.gbar Q.gst + 4 * Q.params.Δ ≤ Q.params.ts s := by
-    have := Healing.lt_cutZ Q.params Q.gst
+    have := ProtocolBlocks.lt_cutZ Q.params Q.gst
     linarith
   have hgs : AC.gbar Q.gst ≤ Q.params.ts s := by linarith
   have hsi : Q.params.ts s ≤ Q.trace.time i := by rw [hti, hsucc]; linarith
@@ -922,7 +923,7 @@ theorem final_high_origin_below_proposal_head_of_cover
   have hrb : Q.trace.time r ≤ Q.deadline := (hm hri.le).trans hib
   have hcutl := Generic.selected_origin_cutZ_le_label_geometry Gall srcAll hrun hac hpos ho
     (hrb.trans hbh) hz0 (hzd.trans hbh) hsnap
-  have hgl : AC.gbar Q.gst ≤ Q.params.ts l := Healing.gbar_le_of_cutZ_le Q.params hcutl
+  have hgl : AC.gbar Q.gst ≤ Q.params.ts l := ProtocolBlocks.gbar_le_of_cutZ_le Q.params hcutl
   obtain ⟨ellx, D, CV, -, hfl, hOD⟩ := Generic.selected_highOrigin_raw_head_at Gall srcAll hrun
     ho (hrb.trans hbh)
   have hx : Q.run.2.key x ∉ Q.run.2.faultyAt (Q.trace.time r) :=

@@ -12,6 +12,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Restart
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.VoteDomain
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -68,7 +69,7 @@ theorem result_prefix_vote_domain_before_of_domain_at
   have hts : cutZ sp.toParams g ≤ sp.ts s :=
     (hp.cutZ_le_ts_of_highOrigin_at hseed).trans ((AC.ts_le_iff sp).mpr (by omega))
   have htiming : AC.gbar g + 4 * sp.Δ ≤ sp.ts s := by
-    have := lt_cutZ sp g
+    have := ProtocolBlocks.lt_cutZ sp g
     have := sp.toParams.hΔ
     linarith
   obtain ⟨z, hz, q, hqr, ev, hv, _, hvs, hVB⟩ :=
@@ -85,7 +86,7 @@ theorem result_prefix_vote_domain_before_of_domain_at
       tr.time c ≤ sp.ts s := by
     intro w c hw hcb hrest
     apply (hp.restart_le_before_at hw (Compose.projAC_restartAt.mp hrest) hcb).trans
-    have hh := (AC.ts_le_iff sp).mp ((Healing.cutZ_eq sp g) ▸ hts)
+    have hh := (AC.ts_le_iff sp).mp ((ProtocolBlocks.cutZ_eq sp g) ▸ hts)
     exact (AC.ts_le_iff sp).mpr (by omega)
   have hgs : g ≤ sp.ts s := by linarith [AC.le_gbar g, sp.toParams.hΔ]
   apply hdomain hx hy hBx hrb hcast hib

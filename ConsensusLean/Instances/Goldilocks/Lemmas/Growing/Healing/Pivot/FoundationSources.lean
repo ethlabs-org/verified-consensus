@@ -8,6 +8,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.ResultAnc
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -42,12 +43,12 @@ theorem result_supporter_at
   have ht : tr.time r = sp.ts s + 6 * sp.Δ := hu.2.2.1
   have hsb : sp.ts s + sp.Δ ≤ tr.time r := by linarith
   have hgs : AC.gbar g ≤ sp.ts s := by
-    have := lt_cutZ sp g
+    have := ProtocolBlocks.lt_cutZ sp g
     linarith
   have hsl : sp.slot (sp.ts s + sp.Δ) = s :=
     AC.slot_of_mem sp s (by linarith) (by simp only [ACParams.ts]; push_cast; linarith)
   have hs3 : sp.slot (AC.gbar g) + 3 ≤ s := by
-    have h := (AC.ts_le_iff sp).mp ((cutZ_eq sp g) ▸ hts)
+    have h := (AC.ts_le_iff sp).mp ((ProtocolBlocks.cutZ_eq sp g) ▸ hts)
     exact_mod_cast h
   have hready : ∀ y ∈ H (tr.time r),
       (tr.upTo (tr.time r)).awake y (sp.ts s + sp.Δ) ∧

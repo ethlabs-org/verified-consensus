@@ -2,7 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Run
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Arith
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Setting
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Provenance
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Frame
@@ -10,6 +10,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Chain
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Timing
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ETimeOrder
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -74,7 +75,7 @@ theorem exists_firstCutAfter (hrun : GoldilocksRun proposer dg H tr ini) (hh : t
     {y : Fin sp.n} (hy : y ∈ H) : ∃ j, FirstCutAfter tr j (cutZ sp.toParams g) := by
   classical
   have hle : gbar g ≤ cutZ sp.toParams g + 1 := by
-    have := lt_cutZ sp g
+    have := ProtocolBlocks.lt_cutZ sp g
     have := sp.toParams.hΔ
     linarith
   obtain ⟨i, -, hi⟩ := hrun.awake_in_horizon y hy _ (hh.2.1 y hy _ hle)
@@ -314,7 +315,7 @@ theorem toFG_fastLock (hrun : GoldilocksRun proposer dg H tr ini) (hh : tr.Healt
     have hg0 := AC.gbar_nonneg g
     have hcz : (sp.slot (gbar g) : Int) + 3 ≤ sp.slot (tr.time i) := by
       have h := (AC.ts_le_iff_le_slot sp (hacr.localRun.time_nonneg i) _).1
-        ((cutZ_eq sp g).symm.le.trans hi)
+        ((ProtocolBlocks.cutZ_eq sp g).symm.le.trans hi)
       push_cast at h
       exact h
     have h1 : sp.slot (gbar g) + 1 ≤ l₀.slot := by
@@ -465,7 +466,7 @@ theorem namers_lt_q (hrun : GoldilocksRun proposer dg H tr ini) (hh : tr.Healthy
 /-- **HR.1, cut and reset.** -/
 theorem cut_and_reset : CutAndReset := by
   intro sp proposer dg H tr g ΔF hrun hh hnc
-  refine ⟨cutZ_le sp g, fun y hy k att hs hk => signed_le_HZ hrun hh hy hs hk,
+  refine ⟨ProtocolBlocks.cutZ_le sp g, fun y hy k att hs hk => signed_le_HZ hrun hh hy hs hk,
     fun x hx i ℓ C hto hi => ?_,
     fun y hy i X hX hXh => honest_row_of_height hrun hh hy i hX hXh, fun a hR => ?_⟩
   · exact toFG_fastLock hrun hh hnc hx hto hi

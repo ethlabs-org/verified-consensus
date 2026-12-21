@@ -31,6 +31,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.BestChild
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -81,13 +82,13 @@ theorem clean_optimistic_proposal_parent_at {cm : Time → Finset (Fin sp.n)} {�
   have hts : sp.ts (s + 1 : Nat) = sp.ts s + 4 * sp.Δ := AC.ts_succ s
   have hcut := hp.clean_window_timing_at hs s (by have := sp.two_le_k; clear * - this; omega)
   have hsg : AC.gbar g + 4 * sp.Δ ≤ sp.ts s := by
-    have hz := Healing.lt_cutZ sp g
+    have hz := ProtocolBlocks.lt_cutZ sp g
     linarith only [hcut, hz, hΔ]
   have hrs : ∀ k ≤ i, tr.projAC.RestartAt p k → tr.time k < sp.ts s := by
     intro k hki hk
     apply (hp.restart_le_before_at (hp.run.antitone (hm hki) hpH)
       (Compose.projAC_restartAt.mp hk) ((hm hki).trans hib)).trans_lt
-    rw [Healing.cutZ_eq] at hcut
+    rw [ProtocolBlocks.cutZ_eq] at hcut
     have := (AC.ts_le_iff sp).mp hcut
     exact (AC.ts_lt_iff sp).mpr (by clear * - this; omega)
   obtain ⟨hPhi, hPhiV⟩ := AC.frameIn_of_callAt hr hpH hcp

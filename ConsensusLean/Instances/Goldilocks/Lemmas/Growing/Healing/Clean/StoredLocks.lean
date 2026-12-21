@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.StoredSource
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.SlowLocks
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -90,7 +91,7 @@ theorem clean_stored_locks_compatible_at {cm : Time → Finset (Fin sp.n)} {βK 
       · obtain ⟨z, hz, j, hjr, e, he, _, hes, hEH⟩ :=
           ProposalImpl.result_supporter_at hp hyr hE .refl hrb hts
         exact ⟨z, j, hz, hjr.le, e, he, hes, hEH⟩
-      · exact (hp.optimistic_supporter_at hyr hrb (Healing.gbar_le_of_cutZ_le sp hts) hE).2
+      · exact (hp.optimistic_supporter_at hyr hrb (ProtocolBlocks.gbar_le_of_cutZ_le sp hts) hE).2
     obtain ⟨z, j, hz, hjr, e, ⟨ell, he⟩, hes, Hd, hHd, heHd, hEHd⟩ := supporter
     have hzj := hp.run.antitone (htmono hjr) hz
     have hyq := hp.run.antitone (hle q hqi) hy

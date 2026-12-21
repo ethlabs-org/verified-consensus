@@ -5,6 +5,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Pivot.Foundatio
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.Compatibility
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.OperationalReports
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -36,7 +37,8 @@ theorem healed_member_supporter_at
     exact ⟨z, q, e, hp.run.antitone (hp.run.time_mono hqr.le) hz, hv,
       (hp.run.time_mono hqr.le).trans hrb, hs, B, hB, hBr, hOB⟩
   · obtain ⟨_, z, q, hz, hqr, e, hv, hs, ⟨B, hB, hBr, hOB⟩⟩ :=
-      hp.optimistic_supporter_at hx hrb (by linarith [lt_cutZ sp g, sp.toParams.hΔ]) hop
+      hp.optimistic_supporter_at hx hrb
+        (by linarith [ProtocolBlocks.lt_cutZ sp g, sp.toParams.hΔ]) hop
     exact ⟨z, q, e, hp.run.antitone (hp.run.time_mono hqr) hz, hv,
       (hp.run.time_mono hqr).trans hrb, hs, B, hB, hBr, hDO.trans hOB⟩
 
@@ -52,7 +54,7 @@ theorem healed_member_supporter_after_drain_at
   apply healed_member_supporter_at hp ?_ hD
   have hca := hp.cutZ_lt_reset_at
   have ha0 : 0 ≤ a := by
-    linarith [lt_cutZ sp g, AC.gbar_nonneg g, sp.toParams.hΔ]
+    linarith [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g, sp.toParams.hΔ]
   have ha : a < sp.ts ((sp.slot a : Int) + 1) := not_le.1 fun h => by
     have := (AC.ts_le_iff_le_slot sp ha0 _).1 h
     omega

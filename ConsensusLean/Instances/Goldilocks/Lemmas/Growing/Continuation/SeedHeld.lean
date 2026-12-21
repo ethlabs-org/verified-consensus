@@ -8,6 +8,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -57,7 +58,7 @@ theorem seed_held_through_at (hrun : Growing.GoldilocksRun proposer dg H tr ini)
   -- the tick time `u = t_{r−k−3} = t_{slot a + 2}` is after `ḡ` and at most `T`
   set u := sp.ts (r - sp.k - 3 : Nat) with hu_def
   have hca := hp.cutZ_lt_reset_at
-  have hgz := Healing.lt_cutZ sp g
+  have hgz := ProtocolBlocks.lt_cutZ sp g
   have ha0 : 0 ≤ a := by linarith [AC.gbar_nonneg g]
   have hsa : a < sp.ts ((sp.slot a : Int) + 1) := not_le.1 fun h => by
     have := (AC.ts_le_iff_le_slot sp ha0 _).1 h

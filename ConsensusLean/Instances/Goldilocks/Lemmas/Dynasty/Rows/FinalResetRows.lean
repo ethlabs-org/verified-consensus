@@ -1,11 +1,11 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.FinalWindow
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Arith
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Healing.FrontierRows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Healing.Geometry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.MicroAuthentication
 import ConsensusLean.Lemmas.Tactic.Linarith
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.FG.Execution
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -17,7 +17,7 @@ variable {S : Setup} {A : ContractAssumptions S} {V : Type} [Fintype V] [Decidab
   {cfg : AsChainShape.AdapterConfig V} {cap : Capability}
 theorem final_cutZ_le_deadline (Q : HealthyQueryAt S A V cfg cap) :
     Healing.cutZ Q.params.toParams Q.gst ≤ Q.deadline := by
-  have hz := Healing.cutZ_le Q.params Q.gst
+  have hz := ProtocolBlocks.cutZ_le Q.params Q.gst
   have hs := final_query_after_ready Q
   have hΔ := Q.run.1.ΔAC_pos
   have hb : Q.start ≤ Q.query := (le_max_left Q.start 0).trans hs
@@ -29,7 +29,7 @@ theorem final_cutZ_le_deadline (Q : HealthyQueryAt S A V cfg cap) :
 /-- The snapshot cut `c_z` precedes the query. -/
 theorem final_cutZ_le_query (Q : HealthyQueryAt S A V cfg cap) :
     Healing.cutZ Q.params.toParams Q.gst ≤ Q.query := by
-  have hz := Healing.cutZ_le Q.params Q.gst
+  have hz := ProtocolBlocks.cutZ_le Q.params Q.gst
   have hb : Q.start ≤ Q.query := (le_max_left Q.start 0).trans (final_query_after_ready Q)
   change AC.gbar Q.gst + 19 * Q.run.1.ΔAC + 1 ≤ Q.query at hb
   change Healing.cutZ Q.params.toParams Q.gst ≤ AC.gbar Q.gst + 12 * Q.run.1.ΔAC at hz

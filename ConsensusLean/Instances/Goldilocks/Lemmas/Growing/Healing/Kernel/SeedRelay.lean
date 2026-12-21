@@ -8,9 +8,9 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Timing
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transport
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Relay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Setting
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Arith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -133,7 +133,7 @@ theorem high_origin_held_at_call
   have hnext : AC.gbar g < sp.ts (sp.slot (AC.gbar g) + 1 : Nat) := by
     exact not_le.mp ((AC.ts_le_iff_le_slot sp (AC.gbar_nonneg g)
       ((sp.slot (AC.gbar g) + 1 : Nat) : Int)).not.mpr (by push_cast; omega))
-  rw [Healing.cutZ_eq] at hcut
+  rw [ProtocolBlocks.cutZ_eq] at hcut
   have hΔ := sp.toParams.hΔ
   apply reset_frame_relay_at hac ht hm hH sync restart catchUp hx hy hcx hc hO hjb ?_ ?_
     (by linarith) hF

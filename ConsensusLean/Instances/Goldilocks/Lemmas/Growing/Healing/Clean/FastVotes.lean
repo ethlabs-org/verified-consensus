@@ -9,10 +9,10 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.Hig
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Arith
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.HealedMembers
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 public section
 
 /-! # Clean fast sources and their votes, under growing faults
@@ -60,10 +60,10 @@ theorem fast_source_votes_of_domain_before_at {cm : Time → Finset (Fin sp.n)} 
   have hTK := hp.committeeFacts.committeeTAt hrun hnc
   -- the slot committees from the source's label on are bounded through the horizon
   have hgsl : ∀ {u : Nat}, s ≤ u → AC.gbar g ≤ sp.ts u := fun hu =>
-    Healing.gbar_le_of_cutZ_le sp (hts.trans ((AC.ts_le_iff sp).mpr (by exact_mod_cast hu)))
+    ProtocolBlocks.gbar_le_of_cutZ_le sp (hts.trans ((AC.ts_le_iff sp).mpr (by exact_mod_cast hu)))
   have hΔ : 0 < sp.Δ := sp.toParams.hΔ
   have hgs : g ≤ sp.ts s := by
-    have := Healing.lt_cutZ sp g
+    have := ProtocolBlocks.lt_cutZ sp g
     have := AC.le_gbar g
     linarith
   intro i

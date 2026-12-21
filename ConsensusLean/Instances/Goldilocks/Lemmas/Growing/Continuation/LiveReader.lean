@@ -8,6 +8,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Frame
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameSources
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -91,7 +92,7 @@ theorem seeded_reader_old
   -- the high rows, sourced below members of the old family
   have hzt : Healing.cutZ sp.toParams g ≤ t := by
     have := ts_le_ts (sp := sp) (show r ≤ r + sp.k by omega)
-    linarith [Healing.cutZ_le sp g, hS.seed.timing.2.2]
+    linarith [ProtocolBlocks.cutZ_le sp g, hS.seed.timing.2.2]
   have hsrc := rowsAbove_of hrun hnc hS.seed.toHandoverCore ht0 hzt hi hy hf
     (Q := fun C _ => ∃ O, SeededOld tr H g r b s O ∧ Anc (tr.HonestBlocksAt H) C O)
     fun m hm X hX a ha hav k hkm hsg c hck C l O OV hC z hz hO => by

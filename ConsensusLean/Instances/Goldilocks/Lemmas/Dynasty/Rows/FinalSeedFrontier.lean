@@ -14,6 +14,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Weighted.SelectedOrigin
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Healing.ChainAccountability
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Healing.LeftEntryOrigin
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -76,7 +77,7 @@ theorem final_seed_frontier (Q : HealthyQueryAt S A V cfg cap) {a T : Time}
     hpos ho (hra.trans (haT.trans hTd)) hz0 hzd hsnap
   have hfloor : Q.params.slot (AC.gbar Q.gst) + 3 ≤ Q.params.slot a := by
     change Healing.cutZ Q.params.toParams Q.gst ≤ Q.params.ts m at hcut
-    rw [Healing.cutZ_eq] at hcut
+    rw [ProtocolBlocks.cutZ_eq] at hcut
     have := (AC.ts_le_iff Q.params).mp hcut
     change m ≤ Q.params.slot a at hma
     omega
@@ -134,7 +135,7 @@ theorem final_seed_frontier (Q : HealthyQueryAt S A V cfg cap) {a T : Time}
         hcf le_rfl hpos hK.hsize hW hqT hz0 hzT hsnap (hz0.trans hzT) le_rfl
     · intro z q l W hW hqT
       apply final_syncACAt Q
-      exact (AC.le_gbar Q.gst).trans (Healing.gbar_le_of_cutZ_le Q.params
+      exact (AC.le_gbar Q.gst).trans (ProtocolBlocks.gbar_le_of_cutZ_le Q.params
         (Generic.selected_origin_cutZ_le_label_geometry G src hr.toLocalRun hac hpos
           hW hqT hz0 hzT hsnap))
     · intro z q l W hW hqT y i e hy hiT he hli

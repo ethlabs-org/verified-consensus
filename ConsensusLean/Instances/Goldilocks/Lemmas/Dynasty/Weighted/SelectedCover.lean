@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Weighted.SelectedOrdinaryVotes
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedSeed
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.MemberCompatible
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -138,7 +139,7 @@ theorem selected_healed_compatible_of_votes
   have hk := sp.two_le_k
   have hts (u : Nat) (hu : Healing.Growing.healedLockFloor sp a ≤ u) :
       Healing.cutZ sp.toParams g ≤ sp.ts u := by
-    rw [Healing.cutZ_eq]
+    rw [ProtocolBlocks.cutZ_eq]
     simp only [Healing.Growing.healedLockFloor, Healing.cleanLabel_eq] at hu
     exact (AC.ts_le_iff sp).mpr (by omega)
   apply Compose.Growing.SleepyKernel.member_compatible hac.localRun.coherent

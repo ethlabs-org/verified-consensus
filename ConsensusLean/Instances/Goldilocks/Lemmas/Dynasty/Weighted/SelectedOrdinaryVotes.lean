@@ -14,6 +14,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.ResultStoredLocks
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.ServiceCarry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.SlowLocks
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 /-! # Selected ordinary fast-source vote induction
 
@@ -197,7 +198,7 @@ private theorem ordinary_domain
     · exact Or.inl hw
     · exact Or.inr (Or.inr hw)
   · have hs' := (AC.ts_le_iff sp).mpr (show (s : Int) ≤ (e.msg.slot : Int) - 1 by omega)
-    have hbase := Healing.gbar_le_of_cutZ_le sp hcut
+    have hbase := ProtocolBlocks.gbar_le_of_cutZ_le sp hcut
     linarith only [hs', hbase, sp.toParams.hΔ]
 
 /-- Every later honest vote extends an ordinary-source ancestor supported by
@@ -281,7 +282,7 @@ theorem selected_ordinary_fast_votes_of_healthy
       selected_transfer_service_of_awake hrun calendar hac hawake hcf hβ hpos hK hs
         hcut hy hc hib hsi
     exact ordinary_fast_transfer hac hK.hP (selected_committeeTAt hrun hac hK) hK.hsize
-      hcatch hw hfast hBD (Healing.gbar_le_of_cutZ_le sp hcut) hy hib hc hsi domain
+      hcatch hw hfast hBD (ProtocolBlocks.gbar_le_of_cutZ_le sp hcut) hy hib hc hsi domain
       hsync hfirst hfault hcount hhalf prior
 
 /-- Healthy same-label comparison supplies the slow source's stored-lock
@@ -443,7 +444,7 @@ theorem selected_result_prefix_votes_of_healthy
       selected_transfer_service_of_awake hrun calendar hac hawake hcf hβ hpos hK hs
         hcut hy hc hib (by omega)
     exact result_first_transfer hac hK.hP (hsync s le_rfl (by omega)) hcatch
-      (Healing.gbar_le_of_cutZ_le sp hcut) hw hres hBC hy hc hes hfirst hFB
+      (ProtocolBlocks.gbar_le_of_cutZ_le sp hcut) hw hres hBC hy hc hes hfirst hFB
       (Or.inl (by simpa only [← hes] using hv)) (by simpa only [hes] using hcount)
       (hstored y i ell e hy hib hc hes prior)
       (fun z q hqi hz e' hv hslot => prior z q e' hqi hz hv (by omega))
@@ -459,7 +460,7 @@ theorem selected_result_prefix_votes_of_healthy
       (fun z q hqi hz e' hv hslot => prior z q e' hqi hz hv (by omega))
     exact Healing.Growing.UnanimousStep.carry_votes_of_extending_atWith hac
       (hsync n hsn.le (by omega)) hcatch (fun z q e' hz hv _ hs => hall z q e' hz hv hs)
-      ((Healing.gbar_le_of_cutZ_le sp hcut).trans ((AC.ts_le_iff sp).mpr (by omega)))
+      ((ProtocolBlocks.gbar_le_of_cutZ_le sp hcut).trans ((AC.ts_le_iff sp).mpr (by omega)))
       hy hc hen hib hFB
 
 /-- A slow source's result supplies the latest-result induction. Its stored
@@ -569,7 +570,7 @@ theorem selected_result_stored_locks_of_source_votes
       have ht : tr.time r = sp.ts s + 6 * sp.Δ := hu.2.2.1
       linarith [sp.toParams.hΔ]
     have hf := hcf.committee_cs2_at hβ hpos (hK.hsize s)
-      (Healing.gbar_le_of_cutZ_le sp hcut) (hstart.trans hrb) (hrun.time_nonneg r) hrb
+      (ProtocolBlocks.gbar_le_of_cutZ_le sp hcut) (hstart.trans hrb) (hrun.time_nonneg r) hrb
     obtain ⟨z, j, e, hz, hjb, hv, hes, hCe⟩ :=
       selected_result_supporter hrun calendar hac hawake hs hK hcut hx hrb hf hres .refl
     obtain ⟨V, hV, hVr, hCV⟩ := hCe
@@ -707,10 +708,10 @@ theorem selected_lock_source_votes_of_healthy
   have htiming : ∀ n, s + 1 ≤ n + sp.k → n ≤ s →
       Healing.cutZ sp.toParams g ≤ sp.ts n := by
     intro n hn _
-    rw [Healing.cutZ_eq]
+    rw [ProtocolBlocks.cutZ_eq]
     exact (AC.ts_le_iff sp).mpr (by omega)
   have hcut : Healing.cutZ sp.toParams g ≤ sp.ts s := by
-    rw [Healing.cutZ_eq]
+    rw [ProtocolBlocks.cutZ_eq]
     exact (AC.ts_le_iff sp).mpr (by omega)
   rcases hlock with ⟨CV, hfast⟩ | hslow
   · have origin : ∃ C, Compose.Growing.OriginWithin tr H C s horizon ∧
@@ -789,7 +790,7 @@ theorem selected_result_prefix_votes_of_seed_margin
       AC.VoteExtends (tr.HonestBlocksAt H) e.msg B := by
   have hk := sp.two_le_k
   have hcut : Healing.cutZ sp.toParams g ≤ sp.ts s := by
-    rw [Healing.cutZ_eq]
+    rw [ProtocolBlocks.cutZ_eq]
     exact (AC.ts_le_iff sp).mpr (by omega)
   have seed_time : tr.time r < sp.ts (s + 1 : Nat) :=
     hrt.trans_le ((AC.ts_le_iff sp).mpr (by omega))

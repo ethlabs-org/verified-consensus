@@ -7,6 +7,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.Seed
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.HighReports
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.PivotRowSources
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -61,7 +62,7 @@ theorem clean_source_proposal_domain_before_at {cm : Time → Finset (Fin sp.n)}
   obtain ⟨C, CV, hw, hBC, hBx⟩ := evidence
   have hcut := hp.clean_window_timing_at hs s (by have := sp.two_le_k; clear * - this; omega)
   have htiming : AC.gbar g + 4 * sp.Δ ≤ sp.ts s := by
-    have hz := Healing.lt_cutZ sp g
+    have hz := ProtocolBlocks.lt_cutZ sp g
     have := sp.toParams.hΔ
     linarith only [hcut, hz, this]
   obtain ⟨v, q, m, S, hS, hqa, -⟩ := hp.reset_seed_at

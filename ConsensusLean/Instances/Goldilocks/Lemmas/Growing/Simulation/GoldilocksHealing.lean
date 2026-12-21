@@ -13,6 +13,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.Ope
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.BoundariesCover
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Frontier.HealedCoverSupply
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -49,7 +50,7 @@ private theorem slotTime_cutZ_add_le (g : Time) (m : Nat) :
       cutZ sp.toParams g + 4 * m * sp.Δ := by
   have hΔ := sp.toParams.hΔ
   have hz0 : 0 ≤ cutZ sp.toParams g := by
-    have := Healing.lt_cutZ sp g; linarith [AC.gbar_nonneg g]
+    have := ProtocolBlocks.lt_cutZ sp g; linarith [AC.gbar_nonneg g]
   have hfl : sp.ts (sp.slot (cutZ sp.toParams g)) ≤ cutZ sp.toParams g :=
     (AC.ts_le_iff_le_slot sp hz0 _).2 le_rfl
   have : sp.toParams.slotTime (sp.toParams.slotOf (cutZ sp.toParams g) + m) =

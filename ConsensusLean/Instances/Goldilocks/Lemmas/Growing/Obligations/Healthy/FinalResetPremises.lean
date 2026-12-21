@@ -16,6 +16,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.CallLag
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.BoundariesCover
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingEdges
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -210,7 +211,7 @@ theorem final_reset_premises_of_shared_within_at
       rw [contract_coefficients_catchUp]
     rw [contract_catchUp_val] at hready
     have hDe : Q.params.Δ = Q.run.1.ΔAC := rfl
-    have hz := Healing.lt_cutZ Q.params Q.gst
+    have hz := ProtocolBlocks.lt_cutZ Q.params Q.gst
     have hgb : AC.gbar Q.gst = max Q.gst 0 := rfl
     have hsa : Q.params.ts (Q.params.slot a : Int) ≤ a :=
       (AC.ts_le_iff_le_slot Q.params ha0 _).2 le_rfl

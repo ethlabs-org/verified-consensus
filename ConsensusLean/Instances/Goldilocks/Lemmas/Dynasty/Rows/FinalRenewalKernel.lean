@@ -33,6 +33,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Weighted.SelectedLowFin
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedSources
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedHigherReport
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -268,7 +269,7 @@ theorem final_source_compatible_of_votes (Q : HealthyQueryAt S A V cfg cap)
         (by exact_mod_cast hsl.ge)
     obtain ⟨-, -, -, -, -, hcs', -, -⟩ := final_native_regime Q hrd
     have hf := hcs' _ (hrun.time_nonneg r) le_rfl l
-      (Healing.gbar_le_of_cutZ_le Q.params hcut) hstart
+      (ProtocolBlocks.gbar_le_of_cutZ_le Q.params hcut) hstart
     obtain ⟨z, q, e, hqr, hz, hvq, hes, hDe⟩ :=
       Compose.Growing.SleepyKernel.optimistic_supporter_le_at hac hK.hP hpos hx hf hop
     exact final_compatible_of_vote Q hDe (hv z q e hqr hz hvq hes)

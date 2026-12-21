@@ -5,6 +5,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Compare
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.OriginSupport
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.CommitteeFaults
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 /-! # Selected ordinary sources of one label
 
@@ -81,7 +82,7 @@ theorem selected_sources_same_label_of_healthy
     (hC : AC.ResultAt tr.projAC x r s C CV ∨ AC.OptimisticLockAt tr.projAC x r s C CV)
     (hD : AC.ResultAt tr.projAC y q s D DV ∨ AC.OptimisticLockAt tr.projAC y q s D DV) :
     Compatible (tr.HonestBlocksAt H) C D := by
-  have hgs : AC.gbar g ≤ sp.ts s := Healing.gbar_le_of_cutZ_le sp hcut
+  have hgs : AC.gbar g ≤ sp.ts s := ProtocolBlocks.gbar_le_of_cutZ_le sp hcut
   have hstart : sp.ts s ≤ tr.time r := by
     rcases hC with ⟨ell, hu, _⟩ | ⟨ell, A, _, hslot, _⟩
     · have ht : tr.time r = sp.ts s + 6 * sp.Δ := hu.2.2.1

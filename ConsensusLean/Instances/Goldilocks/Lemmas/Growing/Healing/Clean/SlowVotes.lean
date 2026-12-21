@@ -14,6 +14,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.SlowLocks
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.HealedMembers
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -54,7 +55,7 @@ theorem result_source_compatible_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ
   have hac := Compose.Growing.goldilocks_ac_projection_from hp.run hp.noColl
   have hsvc := hp.sync.ac_service_at hp.run (lo := g) (hi := b) le_rfl
   have hgs : g ≤ sp.ts s := by
-    have := Healing.lt_cutZ sp g
+    have := ProtocolBlocks.lt_cutZ sp g
     have := AC.le_gbar g
     have := sp.toParams.hΔ
     linarith
@@ -62,7 +63,7 @@ theorem result_source_compatible_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ
       tr.time c ≤ sp.ts s := by
     intro z c hz hcb hrest
     apply (hp.restart_le_before_at hz (Compose.projAC_restartAt.mp hrest) hcb).trans
-    have hh := (AC.ts_le_iff sp).mp ((Healing.cutZ_eq sp g) ▸ hts)
+    have hh := (AC.ts_le_iff sp).mp ((ProtocolBlocks.cutZ_eq sp g) ▸ hts)
     exact (AC.ts_le_iff sp).mpr (by clear * - hh; omega)
   rcases hD with hD | hD
   · exact AC.Growing.result_result_compatible_window_before_at hac hsvc hgs hx hy hR hD hrb hqb
@@ -88,8 +89,8 @@ theorem sources_same_label_compatible_at {cm : Time → Finset (Fin sp.n)} {βK 
   · exact hp.result_source_compatible_at hx hy hC hD hrb hqb hts
   rcases hD with hD | hD
   · exact (hp.result_source_compatible_at hy hx hD (Or.inr hC) hqb hrb hts).symm
-  · exact hp.optimistic_sources_compatible_at hx hy hrb hqb (Healing.gbar_le_of_cutZ_le sp hts)
-      hC hD
+  · exact hp.optimistic_sources_compatible_at hx hy hrb hqb
+      (ProtocolBlocks.gbar_le_of_cutZ_le sp hts) hC hD
 
 /-- **A bounded slow write compares with every older live stored lock** of a later voter honest
 at its cut, within the horizon. -/

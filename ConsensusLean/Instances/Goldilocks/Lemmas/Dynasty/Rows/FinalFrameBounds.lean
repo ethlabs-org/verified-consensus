@@ -3,9 +3,9 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.FinalWindow
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Healing.FrameBounds
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeCatchRun
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.FinalRegime
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Arith
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Lemmas.Model.SysLog
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -21,8 +21,8 @@ private theorem final_frame_timing (Q : HealthyQueryAt S A V cfg cap) :
     Healing.cutZ Q.params.toParams Q.gst + Q.params.Δ + 1 ≤
       Q.start + 4 * Q.params.Δ ∧
     AC.gbar Q.gst + 2 * Q.params.Δ ≤ Q.start + 4 * Q.params.Δ := by
-  have hlo := Healing.lt_cutZ Q.params Q.gst
-  have hhi := Healing.cutZ_le Q.params Q.gst
+  have hlo := ProtocolBlocks.lt_cutZ Q.params Q.gst
+  have hhi := ProtocolBlocks.cutZ_le Q.params Q.gst
   have hg := le_max_right Q.gst 0
   have hΔ := Q.run.1.ΔAC_pos
   change AC.gbar Q.gst + 8 * Q.run.1.ΔAC < _ at hlo

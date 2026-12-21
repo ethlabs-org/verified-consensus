@@ -2,8 +2,8 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.FinalWindow
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ResetCoefficients
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Defs
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Arith
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -68,7 +68,7 @@ theorem final_reset_in_quarantine (Q : HealthyQueryAt S A V cfg cap) {t : Time}
   intro D hD
   have hadmit := Q.index.2 D (show S.deepDepth = some D from hD)
   have hbudget := ht.trans (final_reset_budget Q)
-  have hz := Healing.lt_cutZ Q.params Q.gst
+  have hz := ProtocolBlocks.lt_cutZ Q.params Q.gst
   have hΔ : (1 : Time) ≤ Q.run.1.ΔAC := Q.run.1.ΔAC_pos
   have hk : (2 : Time) ≤ S.k := by exact_mod_cast S.two_le_k
   have hδ : (0 : Time) ≤ S.δt := Nat.cast_nonneg _

@@ -6,9 +6,9 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.TimedSourceC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.TimedRun
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Healing.Geometry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedSeed
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Arith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -70,7 +70,7 @@ theorem healthy_seed_proposal (Q : HealthyQueryAt S A V cfg cap) {a : Time}
     (Simulation.projectedTrace_sourceCalls S policy Q.run.2 Q.hn _ Q.deadline)
     hrun.toLocalRun hz0 hzd hsnap ha (by linarith)
   change Healing.cutZ Q.params.toParams Q.gst < a at hca
-  have hcz := Healing.lt_cutZ Q.params Q.gst
+  have hcz := ProtocolBlocks.lt_cutZ Q.params Q.gst
   have hg0 := AC.gbar_nonneg Q.gst
   have ha0 : 0 ≤ a := by linarith
   -- the drain slot `d`

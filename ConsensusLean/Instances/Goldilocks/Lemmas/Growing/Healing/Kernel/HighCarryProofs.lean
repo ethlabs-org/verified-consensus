@@ -15,6 +15,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Emission
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Setting
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -60,7 +61,7 @@ private theorem gst_le_acceptance {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (frame_tree_subset_at hrun hp.noColl hwc hcC).2
       ((AC.accept_new sp hrC hwc ⟨ellC, hcC', heC⟩).1 ellC hcC')
   have := ProposalImpl.cutZ_lt_of_anc_at hp ho hw hWc hBW
-  linarith [Healing.lt_cutZ sp g, AC.le_gbar g, sp.toParams.hΔ]
+  linarith [ProtocolBlocks.lt_cutZ sp g, AC.le_gbar g, sp.toParams.hΔ]
 
 /-- A high origin's counted votes reach a next-slot honest cast without Catch. -/
 theorem first_carry_of_finalized_anc_at
@@ -87,7 +88,7 @@ theorem first_carry_of_finalized_anc_at
       ((frame_tree_subset_at hrun hp.noColl hx hcw).2.trans hxU)
   have hgj : g ≤ sp.ts j := by
     have := hp.cutZ_le_ts_of_highOrigin_at ho
-    linarith [Healing.lt_cutZ sp g, AC.le_gbar g, sp.toParams.hΔ]
+    linarith [ProtocolBlocks.lt_cutZ sp g, AC.le_gbar g, sp.toParams.hΔ]
   refine carry_of_post_gst_senders_at hp hgj hy hc hs fun v hv => ?_
   obtain ⟨hvs, ⟨k', hxk, hsend, hk1, hk2⟩, Hv, hHvU, hHvr, hDHv, hacc⟩ :=
     fastLock_writer_at hac.localRun hac.vstart hx hflD v hv
@@ -124,7 +125,7 @@ theorem later_carry_of_finalized_anc_at
   have hZj := hp.cutZ_le_ts_of_highOrigin_at ho
   have hjm' := (AC.ts_le_iff sp).mpr (show (j : Int) ≤ m by clear * - hjm; omega)
   have hgm : g ≤ sp.ts m := by
-    linarith [Healing.lt_cutZ sp g, AC.le_gbar g]
+    linarith [ProtocolBlocks.lt_cutZ sp g, AC.le_gbar g]
   have hrk := hac.localRun.upTo (hrun.time_nonneg k)
   have hck : AC.CastAt (tr.projAC.upTo (tr.time k)) y k ell e :=
     AC.upTo_castAt.mpr ⟨le_rfl, hc⟩

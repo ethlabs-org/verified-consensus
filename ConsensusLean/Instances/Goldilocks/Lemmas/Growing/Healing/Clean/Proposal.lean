@@ -30,6 +30,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameLabels
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Committee
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -118,7 +119,7 @@ theorem clean_source_proposal_parent_before_at {cm : Time → Finset (Fin sp.n)}
     exact ⟨H', hHdU, hH'r, RunTrace.anc_upTo_of_right hp.run.toLocalRun hp.noColl hi0 hHdU hBH'⟩
   have hcut := hp.clean_window_timing_at hs s (by have := sp.two_le_k; clear * - this; omega)
   have hσg : AC.gbar g + 4 * sp.Δ ≤ sp.ts σ := by
-    have hz := Healing.lt_cutZ sp g
+    have hz := ProtocolBlocks.lt_cutZ sp g
     have hle := (AC.ts_le_iff sp).mpr (show (s : Int) ≤ σ by clear * - hsu; omega)
     linarith only [hcut, hz, hle, hΔ]
   have hrestart : ∀ z ∈ H (tr.time i), ∀ q, ACTrace.RestartAt (tr.projAC.upTo (tr.time i)) z q →
@@ -127,7 +128,7 @@ theorem clean_source_proposal_parent_before_at {cm : Time → Finset (Fin sp.n)}
     obtain ⟨hqD, hrest⟩ := (ACTrace.upTo_restartAt (A := AC.goldilocksAC sp _)).mp hrest
     apply (hp.restart_le_before_at (hp.run.antitone hqD hz) (Compose.projAC_restartAt.mp hrest)
       (hqD.trans hib)).trans
-    rw [Healing.cutZ_eq] at hcut
+    rw [ProtocolBlocks.cutZ_eq] at hcut
     have := (AC.ts_le_iff sp).mp hcut
     exact (AC.ts_le_iff sp).mpr (by clear * - hsu this; omega)
   have hrs : ∀ q ≤ i, ACTrace.RestartAt (tr.projAC.upTo (tr.time i)) p q → tr.time q < sp.ts σ := by

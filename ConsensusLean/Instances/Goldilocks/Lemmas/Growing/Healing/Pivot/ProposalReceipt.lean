@@ -19,7 +19,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.HalfCommittee
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.HighOriginSources
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Arith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 public section
 
 /-! # Receipt of historical high origins at proposals
@@ -70,7 +70,7 @@ theorem proposal_holds_old_at
     obtain ⟨ellX, D, CV, hcx, hfl, hOD⟩ := highOrigin_raw_head_at hp.run hp.noColl ho
     have hr' := hac.upTo (hp.run.time_nonneg r)
     have hlab := hp.cutZ_le_ts_of_highOrigin_at ho
-    have hf := hp.committee_cs2_at (s := l) (Healing.gbar_le_of_cutZ_le sp hlab)
+    have hf := hp.committee_cs2_at (s := l) (ProtocolBlocks.gbar_le_of_cutZ_le sp hlab)
       ((ProposalImpl.ts_le_of_fastLock_at hp.run hfl).trans hrb) (hp.run.time_nonneg r) hrb
     obtain ⟨z, hz, j, e, hv, hes, B, hB, hBr, hDB⟩ :=
       AC.fastLock_honest_vote hr' _
@@ -121,7 +121,7 @@ theorem proposal_holds_old_at
         ((AC.accept_new sp hrC hzc₀ ⟨ellC, hcC', heC⟩).1 ellC hcC')
     have hgc : g ≤ tr.time c := by
       have hcZ := cutZ_lt_of_anc_at hp ho hzc hBc hOB
-      have := lt_cutZ sp g
+      have := ProtocolBlocks.lt_cutZ sp g
       have := AC.le_gbar g
       have := sp.toParams.hΔ
       linarith

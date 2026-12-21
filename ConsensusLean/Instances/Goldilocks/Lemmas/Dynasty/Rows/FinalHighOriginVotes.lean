@@ -11,6 +11,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.FinalResetRows
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Weighted.SelectedCounts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedSeed
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -34,8 +35,8 @@ theorem final_cutZ_snapshot (Q : HealthyQueryAt S A V cfg cap) :
       ∃ c, Healing.FirstCutAfter Q.trace c (Healing.cutZ Q.params.toParams Q.gst) := by
   let policy := cfg.epochOf
   classical
-  have hlo := Healing.lt_cutZ Q.params Q.gst
-  have hz := Healing.cutZ_le Q.params Q.gst
+  have hlo := ProtocolBlocks.lt_cutZ Q.params Q.gst
+  have hz := ProtocolBlocks.cutZ_le Q.params Q.gst
   have hg := AC.gbar_nonneg Q.gst
   have hΔ := Q.params.toParams.hΔ
   have hdl : Healing.cutZ Q.params.toParams Q.gst + 6 * Q.params.Δ ≤ Q.deadline := by
@@ -49,7 +50,7 @@ theorem final_cutZ_snapshot (Q : HealthyQueryAt S A V cfg cap) :
   have hz0 : 0 ≤ Healing.cutZ Q.params.toParams Q.gst := by linarith
   have hzd : Healing.cutZ Q.params.toParams Q.gst ≤ Q.deadline := by linarith
   obtain ⟨-, -, -, hawake, hf, hcs, -, -⟩ := final_native_regime Q hdl
-  have hcz := Healing.cutZ_eq (sp := Q.params) Q.gst
+  have hcz := ProtocolBlocks.cutZ_eq (sp := Q.params) Q.gst
   have hpos : 0 < Q.params.committeeSize := by
     have := hcs _ hz0 (by linarith) (Q.params.slot (AC.gbar Q.gst) + 3)
       (by rw [← hcz]; linarith) (by rw [← hcz])
@@ -155,7 +156,7 @@ private theorem final_origins_compatible (Q : HealthyQueryAt S A V cfg cap) {a :
       (fun x q s B hB hqb => count x q s B hB hqb _ (hrun.time_nonneg q) hqb)
       (fun x q s B hB hqb => count x q s B hB hqb _ (hz0.trans hzd) le_rfl)
       (fun x q s B hB hqb => projectedTrace_syncACAt_window S policy Q.run.2 Q.hn Q.valid
-        _ hsync ((AC.le_gbar Q.gst).trans (Healing.gbar_le_of_cutZ_le Q.params
+        _ hsync ((AC.le_gbar Q.gst).trans (ProtocolBlocks.gbar_le_of_cutZ_le Q.params
           (Generic.selected_origin_cutZ_le_label_geometry G src hrun hac hpos hB hqb
             hz0 hzd hsnap))))
       (k := max i r + 1)
@@ -216,7 +217,7 @@ theorem final_reset_slot_floor (Q : HealthyQueryAt S A V cfg cap) {a : Time}
     hr.toLocalRun hac.localRun hac.vstart hz0 hzb hsnap reset hab hqa
   have hcut := Generic.selected_origin_cutZ_le_label_geometry G src hr.toLocalRun hac
     hpos ho (hrb.trans hab) hz0 hzb hsnap
-  rw [Healing.cutZ_eq] at hcut
+  rw [ProtocolBlocks.cutZ_eq] at hcut
   have hslot := (AC.ts_le_iff Q.params).mp hcut
   have hslot' : Q.params.slot (AC.gbar Q.gst) + 3 ≤ m := by exact_mod_cast hslot
   change m ≤ Q.params.slot a at hma

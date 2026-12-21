@@ -21,6 +21,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.TimedTickPre
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.Joined
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Deadline
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.VoteFrozen
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 /-! # Native selected-domain induction
 
@@ -322,7 +323,7 @@ theorem native_high_origin_votes_of_bounded_service
     hcf hβ hpos hawake c hz0 hzb hsnap hq ?_ hsync
   intro x i j B ho hib
   apply projectedTrace_syncACAt_window S epochOf run.2 hn hv _ hsync
-  exact (AC.le_gbar g).trans (Healing.gbar_le_of_cutZ_le _
+  exact (AC.le_gbar g).trans (ProtocolBlocks.gbar_le_of_cutZ_le _
     (Generic.selected_origin_cutZ_le_label_geometry G src hrun hac hpos ho hib
       hz0 hzb hsnap))
 
@@ -582,7 +583,7 @@ theorem native_healed_compatible_of_reset
         hK.hsize hO hqb hz0 hzb hsnap (hz0.trans hzb) le_rfl
     · intro z q m O hO hqb
       apply projectedTrace_syncACAt_window S epochOf run.2 hn hv _ hsync
-      exact (AC.le_gbar g).trans (Healing.gbar_le_of_cutZ_le _
+      exact (AC.le_gbar g).trans (ProtocolBlocks.gbar_le_of_cutZ_le _
         (Generic.selected_origin_cutZ_le_label_geometry G src hrun hac hpos hO hqb
           hz0 hzb hsnap))
     · intro z q m O hO hqb y k e hy hkb he hms

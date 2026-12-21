@@ -6,9 +6,9 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.PivotBase
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.HalfCommittee
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.OriginLabel
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Arith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.LabelTime
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -52,7 +52,7 @@ theorem origin_label_lt_at_proposal_at
     rintro - rfl htime
     rw [← hti] at htime
     have hd := hp.run.time_nonneg i
-    have hf := hp.committee_cs2_at (s := l) (by have := lt_cutZ sp g; linarith)
+    have hf := hp.committee_cs2_at (s := l) (by have := ProtocolBlocks.lt_cutZ sp g; linarith)
       (hti ▸ hib) hd hib
     have hc' : (tr.upTo (tr.time i)).projAC.CallAt p i ell := by
       rw [RunTrace.upTo_projAC]

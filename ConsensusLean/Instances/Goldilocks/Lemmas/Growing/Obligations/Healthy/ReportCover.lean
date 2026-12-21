@@ -32,13 +32,13 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Projection
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Setting
 
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Arith
 import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.SeedCandidacy
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.HalfCommittee
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FreshVotesRelay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.UnanimousNext
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.UpdateSlot
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
 
@@ -217,7 +217,7 @@ theorem unanimous_viable_or_higher_report_at
   have hjb : tr.time j ≤ b := ht ▸ hTb
   have hcz : cutZ sp.toParams g ≤ tr.time j := by
     have hca := hp.cutZ_lt_reset_at
-    have ha : 0 ≤ a := by linarith [Healing.lt_cutZ sp g, AC.gbar_nonneg g, sp.toParams.hΔ]
+    have ha : 0 ≤ a := by linarith [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g, sp.toParams.hΔ]
     have hj : sp.ts (u + 1 : Nat) ≤ tr.time j := by
       rw [ht]
       simp only [ACParams.ts]; push_cast; linarith [sp.toParams.hΔ]
@@ -337,7 +337,7 @@ theorem report_at_update_of_unanimous_at {cm : Time → Finset (Fin sp.n)} {βK 
     linarith only [hR, hd]
   have hca := hp.cutZ_lt_reset_at
   have ha0 : 0 ≤ a := by
-    linarith only [Healing.lt_cutZ sp g, AC.gbar_nonneg g, hca, hd]
+    linarith only [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g, hca, hd]
   have haT := (Healing.lt_drainTime (sp := sp) ha0).le.trans hRT
   rcases finality_alternative_before_update_at hp hP hslot hu hun hgu hR hTb hyj
       (hjtime ▸ haT) hjtime.le with hFP | ⟨x, r, e, C, hx, _, hto, ht, hPC, hh⟩

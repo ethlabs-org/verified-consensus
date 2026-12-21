@@ -15,6 +15,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Requirements
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Healing.Geometry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.MicroAuthentication
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 public section
 
 /-! # The strict signing-time branch of native report supply -/
@@ -348,7 +349,7 @@ theorem reset_report_timing (Q : HealthyQueryAt S A V cfg cap)
   have hnext := (AC.ts_le_iff Q.params).mpr
     (show (u : Int) ≤ (u + 1 : Nat) by omega)
   have hd := Q.params.toParams.hΔ
-  have hz := Healing.cutZ_le Q.params Q.gst
+  have hz := ProtocolBlocks.cutZ_le Q.params Q.gst
   have hg : AC.gbar Q.gst + 19 * Q.params.Δ + 1 = Q.start := rfl
   have hcut : Healing.cutZ Q.params.toParams Q.gst ≤ Q.params.ts (u + 1 : Nat) +
       2 * Q.params.Δ := by linarith
