@@ -3,8 +3,13 @@
 The dynasty extension is additive: the stock Goldilocks obligations and
 Challenge/Solution endpoint remain unchanged. The registry-indexed implementation
 is in `Instances/Goldilocks/Dynasty/AsChainShape.lean`; its dynamic statements are
-in `Instances/Goldilocks/Dynasty/Statements.lean`. These statements are unproved
-and are not part of the stock endpoint. The trusted-surface distinction follows
+in `Instances/Goldilocks/Dynasty/Statements.lean`. These statements are proved
+(`dynamic_meets_obligations`, `dynamic_goldilocks_correct` and
+`dynamic_goldilocks_correct_with_excuses` in
+`Instances/Goldilocks/Lemmas/Dynasty/Endpoint/Headlines.lean`;
+`dynamic_premises_realizable` in
+`Instances/Goldilocks/Lemmas/Dynasty/Realizable/Targets.lean`) but are not part of
+the stock Challenge/Solution endpoint. The trusted-surface distinction follows
 `docs/decisions.md`, §“Trusted surface and Challenge scope”.
 
 ## Registry and transition
@@ -156,7 +161,9 @@ handoff interval to cover `handoffBound`, the epoch conversion, the advertised
 change latency to equal `dynastyLatency` (one epoch for the stamp, then three
 handoff intervals for capture, installation and retirement) and request
 integrity. `handoffBound` is four final-latency intervals including their
-reserves; its sufficiency remains unproved. `HandoffLive`, marker recurrence
+reserves; its sufficiency is proved (`handoff_live_of_fresh_final` in
+`Instances/Goldilocks/Lemmas/Dynasty/Valset/HandoffLive.lean`, instantiated as
+`handoff_live` in `Valset/Targets.lean`). `HandoffLive`, marker recurrence
 within the interval, is a dynasty mechanism lemma, not part of the generic
 claim. Universal statements quantify over all implementations satisfying the
 explicit premises, not an existentially chosen implementation.

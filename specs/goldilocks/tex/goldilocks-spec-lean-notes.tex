@@ -70,14 +70,20 @@ old Lean model's names use FGSA for the protocol).
 
 \section{Relation to the Lean model}\label{sec:lean}
 
-The Lean model follows the earlier round-model protocol text (not in this
-repository).  It keeps two stores,
+The Lean model of this repository
+(\texttt{ConsensusLean/Instances/Goldilocks/Spec}) follows this
+specification: it has the fast path and the FG changes of
+Section~\ref{sec:fast-path}, loose BJ with $K_W=1$ (P8) and the weak E1
+(P9) among them, and the sleep and restart of item~(k).  This section and
+Section~\ref{sec:fast-path} compare the specification with the old Lean
+model, the earlier round-model protocol text and its Lean development (not
+in this repository); in them, ``the Lean model'' means that old model.  It
+keeps two stores,
 one for the FG and one for AC, and a per-block lock map.  This section
 lists the differences.  Items (a)--(g) change no output and no message
 of an honest node.  Items (h)--(k) change the behaviour.
 Section~\ref{sec:fast-path} lists the later changes of the specification
-that the Lean model does not have, loose BJ (P8) and the weak E1 (P9)
-among them.
+that the old Lean model does not have.
 
 \paragraph{Locks.}
 (a) The non-genesis blocks that pass the fast or slow test at a write form
@@ -197,23 +203,29 @@ action ($\AC.\restartTime\leq t_{\slot(t)-1}$, one uniform test): a
 restart erases votes that the network does not deliver again.  A node
 that runs while its delivery is under the control of the adversary is
 faulty.  The
-Lean claims assume no restart and use the Lean sleep model, so they do not
-cover this item.  The
+claims of the old Lean model assume no restart and use its sleep model, so they do not
+cover this item.  The Lean model of this repository has this item: an asleep
+node has no events, a node that wakes restarts at the wake time, and the
+restart (\texttt{acRestart}) is an order-free bulk stamp that keeps the
+locks, the record and the vote permission and resets the rest of~$\AC$
+(\texttt{docs/decisions.md}, \S``The node as a chain shape'').  The
 planned port has one premise~$E$ in
 the shape of RLMD-GHOST Definition~3, with the locks in place of the
 retained votes.
 
 The claims of Section~\ref{sec:continuation-claims} are proved for the
-Lean model.  They do not cover items (h)--(k).
+old Lean model.  They do not cover items (h)--(k).
 
-\section{The fast path: not yet in the Lean model}\label{sec:fast-path}
+\section{The fast path and the FG changes}\label{sec:fast-path}
 
 The specification has these
-changes that the Lean model of record does not have.  That model is the
+changes that the old Lean model does not have.  That model is the
 old Lean development (not in this repository): the round model of the earlier
 specification.  The items of Section~\ref{sec:lean} and the claims of
 Section~\ref{sec:continuation-claims} refer to it, and none of those
-claims covers these changes.
+claims covers these changes.  The Lean model of this repository has all of
+them (\texttt{ConsensusLean/Instances/Goldilocks/Spec}; for the locks of P5,
+\texttt{docs/decisions.md}, \S``Protocol rules'', graded fast locks).
 \begin{itemize}
 \item[(P1)] \emph{Fast confirmation.}  Unlocking counts equivocators as
   opponents and falls back to~$\Fr.F$; the locks of slot~$s$ and of later
@@ -289,23 +301,29 @@ claims covers these changes.
   with no test of finalized status, and at another height the newest
   pending pair that the record allows; there is no $h\leq h_f$ clear.
   $K_W=1$, and $\delta_{\mathrm t}\geq x+c_F+k_F$ in place of
-  $\delta_{\mathrm t}=2R$.  The Lean transition justifies at every target
+  $\delta_{\mathrm t}=2R$.  The old Lean transition justifies at every target
   quorum, its consumption invariant (I7) says so, and its window test
   \texttt{progReady} can cross a blocked target quorum before the timeout.
-  None of the claims of Section~\ref{sec:continuation-claims}, and no Lean
-  finality claim, covers this item.
+  None of the claims of Section~\ref{sec:continuation-claims}, and no finality
+  claim of the old Lean model, covers this item.  The Lean model of this
+  repository has it: its justification test (\texttt{justifies}) asks at such
+  a height for a finalized predecessor, its client reads
+  \texttt{finalityPair} from the entry state of its source, and its FG
+  window is \texttt{KW}~$=1$.
 \item[(P9)] \emph{Weak E1} (\texttt{shared/fg.tex}).  E1 needs the height
   pair at~$h$ to name a block other than the block of the finality pair
   at~$h$, for a timeout as for a target vote: a timeout $(h,T,\mathsf{true})$
   and a finality pair $(h,T)$ are not slashable.  The client record keeps
   at $\mathsf{timeout}[h]$ the set of the blocks that its timeouts at~$h$
   name, $\Call{permits}{}$ requires that set to be empty at~$j$,
-  and $\Call{height\_pair}{}$ tests the lock before the timeout.  The Lean
-  evidence predicate (\texttt{conflictsWithFinality}) makes every timeout at~$h$ conflict
-  with every finality pair at~$h$; it needs the root test on its timeout
-  arm.  The Lean client record keeps a Boolean timeout, and its client
-  safety reads the old order of $\Call{height\_pair}{}$
-  (\texttt{ClientSafety.lean}).  No Lean claim covers this item.
+  and $\Call{height\_pair}{}$ tests the lock before the timeout.  The old
+  Lean model makes every timeout at~$h$ conflict with every finality pair
+  at~$h$, keeps a Boolean timeout in its client record, and reads the old
+  order of $\Call{height\_pair}{}$; no claim of the old Lean model covers this
+  item.  The Lean model of this repository has it: its E1 (\texttt{e1})
+  needs the height pair to name another block, its client record keeps at
+  \texttt{timeout}~$h$ a finite set of roots, \texttt{permits} requires that
+  set to be empty, and \texttt{heightPair} tests the lock first.
 \end{itemize}
 The planned port has a separate exact evaluator, so that a vote can be sent at a
 receipt; a new protocol instance for the specification (the eager

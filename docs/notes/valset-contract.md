@@ -4,7 +4,10 @@ The validator-set contract adds optional weighted dynamics without changing
 the eight stock Challenge statement types. Its definitions are in
 `Dynamic/Spec` and `Dynamic/Statements.lean`.
 Concrete dynasty targets are in `Instances/Goldilocks/Dynasty/Statements.lean`.
-Dynamic sufficiency and full protocol correctness remain unproved and outside
+Dynamic sufficiency (`dynamic_obligations_sufficient` and
+`dynamic_obligations_sufficient_on` in
+`Instances/Goldilocks/Lemmas/Dynasty/Valset/Obligations.lean`) and dynamic
+Goldilocks correctness (`dynamic_goldilocks_correct`) are proved but remain outside
 the stock Challenge/Solution endpoint, consistent with `docs/decisions.md`,
 §“Trusted surface and Challenge scope”.
 
@@ -135,7 +138,7 @@ and binding failure are used, not freely supplied failure predicates. Laws,
 adequacy and clean witnesses remain global even when behaviour is run-restricted.
 `DynamicShapeObligations` includes weighted chain claims, fit, tolerance, guard,
 extraction fidelity, integrity, budgets, stamps, binding, change liveness, activity
-and non-vacuity. Dynamic sufficiency remains a theorem target, not a proof.
+and non-vacuity. Dynamic sufficiency is proved (`dynamic_obligations_sufficient`).
 
 All seven activity/growth rows retain their weighted budgets on the same run.
 `DynamicActive` adds same-run L2 progress activity and a budget-bearing bad-proposer
