@@ -33,19 +33,22 @@ What it covers and what it does not:
 * **When a table stops counting.** The faulty are charged to a table only at the moments when an
   honest node is the first to accept a block that the table tests. Once a node has finalized a block
   whose tables all apply an exit, it refuses every block that a table without that exit tests
-  (`tables_after_final`). So an exited validator that turns faulty after that costs nothing.
-* **The limit that remains.** A node that was offline, and has itself finalized nothing later, can be
-  shown an old fork that is signed by validators which have exited and turned faulty since. It accepts
-  that fork and may finalize it, against what everyone else finalized. The same holds for a node that
-  is only slower than the others, until it has finalized that block too. This is a property of the
-  protocol. On such a run the old tables are charged again, and the healthy rows claim nothing; the
-  conflict still convicts a third of the weight of a table. Starting from a recent finalized
-  checkpoint avoids it (`TableRule/Checkpoint`). A fixed set does not have this limit: all
-  its validators count until the end of the run.
-* **Exited validators and the available chain.** They must stay awake while honest, and they count in
-  any committee that selects them. A committee is charged with the faults at the end of the run. A
-  setup that uses all validators as its committee so needs fewer than half of everyone faulty by then,
-  exited ones included. The sleepy and outage cases count all validators, as for a fixed set.
+  (`tables_after_final`). So once every honest node has finalized such a block, an exited
+  validator that turns faulty costs nothing.
+* **The limit that remains.** A node that was offline, and has itself finalized nothing later, can
+  be shown an old fork that is signed by validators which have exited and turned faulty since. It
+  accepts that fork and may finalize it, against what everyone else finalized. The same holds for a
+  node that is only slower than the others, until it has finalized that block too. This is a
+  property of the protocol. On such a run the old tables are charged again, and the healthy rows
+  claim nothing; the conflict still convicts a third of the weight of a table. A harmless block
+  has the same effect: any new block on an old chain charges the old tables, if a node that is
+  behind is the first honest node to accept it. Starting from a recent finalized checkpoint avoids
+  both (`TableRule/Checkpoint`). A fixed set does not have this limit: all its validators count
+  until the end of the run.
+* **Exited validators and the available chain.** They must stay awake while honest, and they count
+  in any committee that selects them. A committee is charged with the faults at the end of the run.
+  A setup that uses all validators as its committee so needs fewer than half of everyone faulty by
+  then, exited ones included. The sleepy and outage cases count all validators, as for a fixed set.
 * Every key starts with weight one; a key has weight zero only after an exit.
 * Requests are not authenticated and deposits not funded. Anyone can submit a forged large deposit
   or forged exits, honest proposers include them, and honest validators can exit in mass. Forged
@@ -133,8 +136,8 @@ def HealthyService (g : Time) : Prop :=
     E.ΔFG ≤ delays rho K.params.fgDelay ∧
     rho.point.CommitteeHealthyOn (committee L rho) K.params.βK (max g 0) rho.horizon
 
-/-- At event `i` the honest node `v` accepts a block with the chain `c ++ [b]`, and no honest node had
-accepted it before. -/
+/-- At event `i` the honest node `v` accepts a block with the chain `c ++ [b]`, and no honest node
+had accepted it before. -/
 def FirstAccepts (v : V) (i : Nat) (c : List (FGBlock N.P.n)) (b : FGBlock N.P.n) : Prop :=
   HonestCut rho v (i + 1) ∧ Accepted (nodeAt N rho v (i + 1)) (c ++ [b]) ∧
     ∀ u k, k ≤ i → HonestCut rho u k → ¬ Accepted (nodeAt N rho u k) (c ++ [b])

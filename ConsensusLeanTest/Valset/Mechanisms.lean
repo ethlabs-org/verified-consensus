@@ -216,5 +216,11 @@ theorem six_covered {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintyp
 /-- The end-of-run count fails for these two. -/
 theorem six_not_counted : ¬ ((2 : ℚ) < 1 / 3 * (6 : Nat)) := by norm_num
 
+/-- **A harmless twin passes the same test.** A faulty proposer can publish an old block of its own
+again under a new root, with the same honest votes. So charging only the blocks with a passing test
+would not cover a node that is far behind when it is given a new block. -/
+theorem twin_passes {P : Params} (M : Mechanism) (c : List (FGBlock P.n)) (b : FGBlock P.n)
+    (r : Nat) : PassingTest M P c { b with root := r } ↔ PassingTest M P c b := Iff.rfl
+
 end Consensus.Goldilocks.TableRule
 end

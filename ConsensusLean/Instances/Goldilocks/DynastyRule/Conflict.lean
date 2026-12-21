@@ -7,7 +7,8 @@ public section
 /-! # Conflicting finalized chains share a table
 
 `conflict_shares`: two finalized chains that conflict each have, past their fork, a block that
-passed a test, one table is used in both tests, and a third of its weight signed a slashable pair. -/
+passed a test, one table is used in both tests, and a third of its weight signed a slashable pair.
+-/
 
 namespace Consensus.Goldilocks.DynastyRule
 open FG TableRule

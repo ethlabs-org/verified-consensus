@@ -5,28 +5,43 @@ public import ConsensusLean.Instances.Goldilocks.TableRule.Statement
 
 /-! # The active set, recent checkpoints, and when a table stops counting
 
-The healthy rows need `FaultsBelow`, a bound at every first acceptance of a block. This file derives
-it from two conditions that users can check, for one public period `W`:
+One public period `W` answers two questions of a user:
 
-* `ActiveBelow`: at every time the faulty weigh less than `β` in every active table, and in every
-  table that left the active set less than `W` ago. So a validator that exits must stay honest until
-  `W` after an honest node has finalized a block whose tables all apply its exit. With `W = 0` this
-  is the bound on the active set alone.
-* `RecentCheckpoint`: whenever an honest node is the first to accept a block, its own finalized block
-  is not strictly behind what an honest node had finalized `W` earlier. This is the weak subjectivity
-  assumption of proof of stake: whoever syncs, or returns after a long absence, first obtains a
-  finalized checkpoint less than `W` old, and only then takes part. It does not assume that honest
-  nodes agree on what is final: that is derived (`faultsBelow_of_active`).
+* **How old may my checkpoint be?** Less than `W`. Whoever syncs, or returns after a long absence,
+  first obtains a finalized checkpoint less than `W` old, and only then takes part.
+* **How long must a validator stay honest after its exit?** Until `W` after an honest node has
+  finalized a block whose tables all apply the exit.
 
-`RecentCheckpoint` is about what a node has finalized, not about whether it was asleep. It also
-covers a node that was awake but cut off by the network while others finalized for longer than `W`:
-such a node needs a new checkpoint too. If nobody finalized meanwhile, it asks for nothing. No change
-to the execution model is needed: replaying old blocks that others hold is never a first acceptance,
-so a node may catch up from genesis to the checkpoint before it is the first to accept anything.
+In formulas: `RecentCheckpoint W` says that whenever an honest node is the first to accept a block,
+its own finalized block is not strictly behind what an honest node had finalized `W` earlier.
+`ActiveBelow W` says that at every time the faulty weigh less than `β` in every active table, and in
+every table that left the active set less than `W` ago. Together they give `FaultsBelow`, the
+premise of the healthy rows (`faultsBelow_of_active`). That honest nodes agree on what is final is
+not assumed; it is derived.
+
+**What `W` has to exceed.** The time an honest node needs to learn of a block that another honest
+node has finalized, and to finalize it too. Below that, ordinary short absences, and even ordinary
+message delays, would violate the assumption. How long this takes, catching up after an absence
+included, is an open lemma; until it is proved, `W` has no number here.
+
+**When it costs nothing.** If no honest node finalized anything more than `W` before, it asks for
+nothing. We also expect it to hold by itself, for `W` above that time, once the network has
+recovered and every honest node that stayed online has caught up; this is part of the open lemma. It
+does not hold by itself at the moment of recovery: a node that was awake but cut off, while others
+finalized for longer than `W`, needs a new checkpoint like one that was asleep. The assumption is
+about what a node has finalized, not about whether it slept.
+
+**How a run shows a checkpoint.** In the model every node starts at genesis; it has no operation
+that loads a checkpoint. A node that starts from a checkpoint appears as one that receives the chain
+up to the checkpoint before any other block. Those blocks are held by others, so accepting them is
+no first acceptance. The assumption excludes the other runs: if a node more than `W` behind is given
+a new block before it has caught up, even a harmless one, the healthy rows claim nothing for that
+run, for any node. A real node with a recent checkpoint would refuse that block.
 
 `tables_after_final` makes "stops counting" exact: every table of a chain applies all requests that
 all tables of a prefix of it apply, and a node accepts only blocks that extend its finalized block.
-What matters is thus a finalized block whose tables all apply the exit, not a number of rotations. -/
+What matters is thus a finalized block whose tables all apply the exit, not a number of rotations.
+-/
 
 namespace Consensus.Goldilocks.TableRule
 open Model FG

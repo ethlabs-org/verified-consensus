@@ -140,7 +140,8 @@ theorem capture_of {c : List (FGBlock gp.n)} {p : ChainState gp.n × Tables}
         congrArg txs (run_chain gp h)⟩⟩
 
 /-- **Three rotations install a prefix.** If a chain rotates three times from its block `x` on, both
-its tables start with every request up to and including `x`, in order. No clock is involved: this is why three handoff intervals suffice for the deadline. -/
+its tables start with every request up to and including `x`, in order. No clock is involved: this is
+why three handoff intervals suffice for the deadline. -/
 theorem installed_of_three_rotations {a b : List (FGBlock gp.n)} {x : FGBlock gp.n}
     {p q : ChainState gp.n × Tables} (ha : run gp a = some p)
     (hb : run gp (a ++ x :: b) = some q) (h3 : p.2.next.index + 3 ≤ q.2.next.index) :
