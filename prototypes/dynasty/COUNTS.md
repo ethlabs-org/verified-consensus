@@ -8,7 +8,8 @@ every entry. Lines are the length of the declaration, not the size of the edit.
 **When the faults are counted.** Healthy proofs count faults at the end of the run, and the healthy
 budget covers every table of a held chain, so they keep their shape. Sleepy and outage proofs also
 use one set, the validators honest at the read or at the end of the run, inside old certificates.
-With a changing set this fails (`later_faults_pass` in `HonestRow.lean`). `left_row` there replaces
+With a changing set this fails (`later_faults_pass` in `LaterFaults.lean`). `left_row`, `justified_row` and
+`finalized_row` in `ProtocolBlocks/Lemmas/FGChain/HonestRow` replace
 it: the signer was honest when a block of the chain that holds its row was accepted, so it released
 the row while honest, and the release is what the proofs read that go through a released row.
 `held_att_released_before_of_cut` already asks for honesty only at a cut.
