@@ -9,7 +9,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewAgree
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WalkEnd
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.GoldilocksAC
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Quorum
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Finality
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Boot

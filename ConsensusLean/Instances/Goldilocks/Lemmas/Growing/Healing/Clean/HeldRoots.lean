@@ -157,7 +157,7 @@ theorem high_J_root_J_compatible_quarantine_at {cm : Time → Finset (Fin sp.n)}
     change 3 * (H t)ᶜ.ncard ≤ sp.toParams.n - 1 at hf
     change (H t)ᶜ.ncard < (2 * sp.toParams.n + 2) / 3
     clear * - hn hf; omega
-  exact Store.J_compatible_of_rows hreach hq hU hsub hgB hrow hhigh
+  exact ProtocolBlocks.J_compatible_of_rows hreach hq hU hsub hgB hrow hhigh
 
 /-- Under the source cover, expose the justified-block comparison rather than only the
 fork-choice-root comparison. -/
@@ -212,7 +212,7 @@ theorem high_J_root_J_compatible_cover_at {cm : Time → Finset (Fin sp.n)} {βK
     change 3 * (H t)ᶜ.ncard ≤ sp.toParams.n - 1 at hf
     change (H t)ᶜ.ncard < (2 * sp.toParams.n + 2) / 3
     clear * - hn hf; omega
-  exact Store.J_compatible_of_rows hreach hq hU hsub hgB hrow hhigh
+  exact ProtocolBlocks.J_compatible_of_rows hreach hq hU hsub hgB hrow hhigh
 
 /-- A high justified block compares with a held target compatible with the bounded origins,
 whether the reset is still quarantined or has source cover. -/
@@ -289,7 +289,7 @@ theorem high_J_root_of_held_cover_at {cm : Time → Finset (Fin sp.n)} {βK : �
     change 3 * (H t)ᶜ.ncard ≤ sp.toParams.n - 1 at hf
     change (H t)ᶜ.ncard < (2 * sp.toParams.n + 2) / 3
     clear * - hn hf; omega
-  have hJ := Store.J_compatible_of_rows hreach hq hU hsub hgB hrow hhigh
+  have hJ := ProtocolBlocks.J_compatible_of_rows hreach hq hU hsub hgB hrow hhigh
   have hF : Compatible (tr.HonestBlocksAt H) (tr.state y k).fg.F B := by
     obtain ⟨-, -, hFJ, -⟩ := Store.cache_invariants _ _ _ _ hreach
     rcases hJ with hJB | hBJ

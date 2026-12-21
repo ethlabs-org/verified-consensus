@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Relay
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Quorum
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.PrefixSteps
@@ -19,7 +19,7 @@ public section
   (written before `k`, or whose label's votes all precede `k`).
 * **The entries of a chain** (`entry_at_height`): every height `1 ≤ h ≤ σ[C].h` has its entry on
   `C`'s chain; a chain that left an entry carries an honest attestation naming it
-  (`honest_att_of_left`, the contrapositive of `Store.entry_kept`).
+  (`honest_att_of_left`, the contrapositive of `ProtocolBlocks.entry_kept`).
 * **The report-time bound** (`row_origin_label_lt`): the label of a high origin written by the
   signer of a left high entry is below the slot of an honest vote at cut `k`. For an optimistic
   origin of the vote's own slot `m` (`row_origin_not_current`, the run's event order): the
@@ -43,7 +43,7 @@ theorem entry_at_height {P : Params} {ACP : Type} {acp₀ : ACP} {st : Store P A
   exact Consensus.ProtocolBlocks.entry_at_height hr hC h1 hle
 
 /-- **A chain that left an entry carries an honest attestation naming it** (the contrapositive of
-`Store.entry_kept`, G0.2 (f)): fewer than `q` faulty validators cannot leave a height. -/
+`ProtocolBlocks.entry_kept`, G0.2 (f)): fewer than `q` faulty validators cannot leave a height. -/
 theorem honest_att_of_left {P : Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
     (hr : st.Reachable acp₀) {H : Set (Fin P.n)} (hq : Hᶜ.ncard < P.fg.q)
     {E C : NodeBlock P ACP} (hET : (st.σ E.root).Th = E.root) (hEC : st.Anc E C)

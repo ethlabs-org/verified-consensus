@@ -1,11 +1,11 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Quorum
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Records
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FGProjection
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.HeldSafety
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
 import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Finality
 
@@ -112,7 +112,7 @@ theorem viable_head_of_height (hrun : GoldilocksRun proposer dg H tr ini)
   have hr := Compose.fg_reachable hrun.toLocalRun hy i
   obtain ⟨-, -, -, ⟨Bj, hBj, -, hBjhj⟩, hge, -, -⟩ :=
     Goldilocks.Store.cache_invariants _ _ _ _ hr
-  have hj := hBjhj ▸ (Store.hj_lt_h hr hBj).trans_le (hge Bj hBj)
+  have hj := hBjhj ▸ (ProtocolBlocks.hj_lt_h hr hBj).trans_le (hge Bj hBj)
   have hFX : (tr.state y i).fg.Anc (tr.state y i).fg.F X := by
     by_cases h : ((tr.state y i).fg.σ X.root).h ≤ (tr.state y i).fg.hj
     · exact (Goldilocks.Store.cache_invariants _ _ _ _ hr).2.2.1.trans (hJ h)
@@ -121,7 +121,7 @@ theorem viable_head_of_height (hrun : GoldilocksRun proposer dg H tr ini)
       hrun.genesis_root_ok hrun.toLocalRun hnc
     have hs : tr.projFG.store y i = (tr.state y i).fg := by
       simp only [FGTrace.store, Compose.projFG_state hrun.toLocalRun hy i]
-    have hsafe := held_atts_safe hfg hy hy i i
+    have hsafe := ProtocolBlocks.held_atts_safe hfg hy hy i i
     rw [hs] at hsafe
     have hsub : (tr.state y i).fg.tree ⊆ tr.HonestBlocks H := fun B hB => ⟨y, hy, i, hB⟩
     have hcoh := (Compose.honest_blocks_coherent hrun.toLocalRun hnc).mono hsub
@@ -140,7 +140,7 @@ theorem viable_head_of_height (hrun : GoldilocksRun proposer dg H tr ini)
     · rw [hEg] at hFJ
       exact hgen (congrArg Block.root (Anc.antisymm hcoh hFJ hgF))
     have h₁ := Healing.h_le_of_store_anc hr hFJ
-    exact Goldilocks.Store.finalized_anc_of_safe hr hr
+    exact ProtocolBlocks.finalized_anc_of_safe hr hr
       (Compose.honest_blocks_coherent hrun.toLocalRun hnc) hsub hsub hf hsafe
       hBf hFm hBfF.symm hX (by omega)
   have hv : (tr.state y i).fg.IsViable X := by

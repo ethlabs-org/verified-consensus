@@ -39,8 +39,9 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.PreAdvance
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Relay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Store
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameKey
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.StoreCache
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.HeldSafety
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
+import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Inclusion
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.M1.FrameLag
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
@@ -263,8 +264,8 @@ private theorem finalized_below_viable {ACP : Type} {acp₀ : ACP} {st : Store P
     {Q : NodeBlock P ACP} (hQ : Q ∈ st.tree) (hv : st.IsViable Q) : st.Anc st.F Q := by
   have hj := Healing.Store.hj_lt_hmax_of_reachable hR
   rcases (Store.isViable_iff st Q).mp hv with hh | ⟨hh, hgap | hJ⟩
-  · exact Healing.Store.F_anc_of_hj_lt_of_safe hR hR hU hsub hsub hV hsafe hQ (by omega)
-  · exact Healing.Store.F_anc_of_hj_lt_of_safe hR hR hU hsub hsub hV hsafe hQ (by omega)
+  · exact ProtocolBlocks.F_anc_of_hj_lt_of_safe hR hR hU hsub hsub hV hsafe hQ (by omega)
+  · exact ProtocolBlocks.F_anc_of_hj_lt_of_safe hR hR hU hsub hsub hV hsafe hQ (by omega)
   · exact (Store.cache_invariants _ _ _ _ hR).2.2.1.trans hJ
 
 /-- Viability transport within fixed numerical frame data. The caller separately supplies
@@ -336,7 +337,8 @@ private theorem viableHead_persists_of_window
       (fun h => h.mono (Compose.tree_mono hrun.toLocalRun hy hai)) hv.2.2
   have hFQ := finalized_below_viable (Compose.fg_reachable hrun.toLocalRun hy i)
     (Compose.honest_blocks_coherent hrun.toLocalRun hnc) hsub hf
-    (fun a b ha hb hv => held_atts_safe (Compose.projFG_localRun hrun hnc) hy hy i i a b
+    (fun a b ha hb hv => ProtocolBlocks.held_atts_safe (Compose.projFG_localRun hrun hnc) hy hy i i
+      a b
       (by simpa only [Compose.store_eq hrun hy] using ha)
       (by simpa only [Compose.store_eq hrun hy] using hb) hv) hQi hvi
   have hQt : Q ∈ (tr.state y i).fg.toFrame.tree := by
@@ -376,7 +378,8 @@ private theorem root_witness_of_earlier_call
   have hFQ := finalized_below_viable hR
     (Compose.honest_blocks_coherent hrun.toLocalRun hnc)
     (fun B hB => ⟨y, hy, a, hB⟩) hf
-    (fun b c h₁ h₂ hv => held_atts_safe (Compose.projFG_localRun hrun hnc) hy hy a a b c
+    (fun b c h₁ h₂ hv => ProtocolBlocks.held_atts_safe (Compose.projFG_localRun hrun hnc) hy hy a a
+      b c
       (by simpa only [Compose.store_eq hrun hy] using h₁)
       (by simpa only [Compose.store_eq hrun hy] using h₂) hv) hQ hv
   have hQt : Q ∈ ell₀.frame.tree := by

@@ -15,7 +15,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.WindowParents
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ProposalJustifiesSigned
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Provenance
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Quorum
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ConsumeBase
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -100,7 +100,7 @@ theorem anchor_height_step_or_crossed_at
   · obtain ⟨S, hS, hsig⟩ := hrows heq
     have hj := (Healing.Growing.justify_of_signed_rows'_upTo_at hrun hs hhold hv hp hX hvx hkb
       hpar S hS hsig).1
-    have hlt := Healing.Store.hj_lt_h hr1 hXm
+    have hlt := ProtocolBlocks.hj_lt_h hr1 hXm
     rw [← he] at hlt
     omega
   · have hXH : X ∈ tr.HonestBlocksAt H := ⟨p, kX + 1, tr.time kX, h0, hle1, hp, hXm⟩

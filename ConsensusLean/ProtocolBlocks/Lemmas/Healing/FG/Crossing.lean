@@ -1,9 +1,8 @@
 module
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Healing/Retention/Crossing.lean`
--/
+/-! G1.2 over an FG trace (`finalized_anc_of_lt_fg`), from held-attestation safety. The
+Goldilocks proofs use this declaration directly. -/
 
 public section
 

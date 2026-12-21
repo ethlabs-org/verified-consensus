@@ -1,6 +1,6 @@
 module
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.HeldSafety
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
 public import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Trees
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.GoldilocksAC
@@ -112,7 +112,7 @@ theorem full_frame_viable_witness_at {proposer : Nat → Fin sp.n}
   simp only [Node.frame_eq]
   apply full_frame_viable_witness_of_max hr
   intro Q hQ hheight
-  exact Goldilocks.Store.F_anc_of_hmax_le_of_safe hr hr
+  exact ProtocolBlocks.F_anc_of_hmax_le_of_safe hr hr
     (Goldilocks.Store.accepted_tree _ _ _ _ hr).2.1 subset_rfl subset_rfl hf
     (Healing.Growing.held_atts_safe_at hrun ht hle hy ht hle hy le_rfl le_rfl) hQ hheight.ge
 

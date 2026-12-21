@@ -2,9 +2,9 @@ module
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Finality
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Healing/M1/StoreCache.lean`
--/
+/-! The cache of a reachable store under the held-attestation safety premise: equal cached
+`h_j` give equal `Σ.J`, and `Σ.F` is below every block of state height above `h_j`. The Goldilocks
+proofs use these declarations directly. -/
 
 public section
 

@@ -212,9 +212,13 @@ allow = ["Init",
          "ProtocolBlocks.Lemmas.Growing",
          "ProtocolBlocks.Lemmas.GrowingCompose",
          "ProtocolBlocks.Lemmas.FGAccountable",
+         "ProtocolBlocks.Lemmas.HealingFG",
          "ProtocolBlocks.Lemmas.Quorum", "ProtocolBlocks.Lemmas.RunArithmetic", "ProtocolBlocks.Lemmas.Schedule"]
 about = """AC-parametric proofs of the generic contracts (healing leaves, sleepy and claim reductions); the
-concrete Goldilocks adapters live in Lemmas.Growing.Simulation"""
+concrete Goldilocks adapters live in Lemmas.Growing.Simulation. ProtocolBlocks.Lemmas.HealingFG holds
+the protocol-generic FG store facts of healing (held-attestation safety, the cache, JMax, the
+quorum-free core, the frame window and key lag) that the generic leaves read; its own allow list is
+already inside this one"""
 
 [[exception]]
 from = ["ConsensusLean.Instances.Goldilocks.Results.Spec.CanonicalTrace",
@@ -270,22 +274,16 @@ to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FGProjection",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Reset",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Store",
-      "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.HeldSafety",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.Deadline",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Settle",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Ancestry",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameKey",
-      "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameWindowCore",
-      "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.StoreCache",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Deadline",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ProposalCrosses",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.RecordsCore",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Source",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.CallLag",
-      "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AcquireClient",
-      "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameLag",
-      "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts",
-      "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Quorum"]
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts"]
 reason = """the generic healing leaves over any NodeAC use these AC-generic run facts; their closure reaches
 Lemmas.AC (Compose.Reach) and some of these modules also hold AC lemmas, so the cut guard
 ConsensusLeanTest.Goldilocks.Generic.HealingLeavesCut checks the theorems' constants. Compose.Run.Deadline: the
@@ -296,30 +294,12 @@ ProposalJustifiesSigned, ProposalCrosses); it grows the closure of HealingLeaves
 modules (Compose.Run.Deadline is already in it, through the frame-window modules). Healing.Retention.RecordsCore
 holds the client-record provenance at any start, and Healing.Source the toFG-to-attest step at any start, for the
 reset leaves. Healing.M1.CallLag holds the relay calls from wakefulness at any start and any slot schedule, for the
-snapshot and call-lag leaves. Healing.AcquireClient (the client record facts and signed finality pairs) and
-Healing.M1.FrameLag (the store facts of the frame key) hold the client and store facts at any start, for leaf 4.
-Growing.Run.LocalFacts holds the node-local
-facts of `Growing.LocalRun` at an honest observation horizon, which the leaves read directly, and
-Healing.Retention.Quorum the store-level `h_j` bounds of held blocks. HealingRounds, the leaves
-over a healing supplier, imports HealingLeaves, and the same cut guard checks its constants. HealingEdges, the
+snapshot and call-lag leaves. Growing.Run.LocalFacts holds the node-local facts of `Growing.LocalRun` at
+an honest observation horizon, which the leaves read directly. HealingRounds, the leaves over a healing
+supplier, imports HealingLeaves, and the same cut guard checks its constants. HealingEdges, the
 generic assembly edges, imports HealingLeaves and HealingRounds, and the same cut guard checks its
 constants. ClaimReductionEdges, the generic claim reductions, imports HealingLeaves for
 parent closure of honest stores (healthy liveness), and the same cut guard checks its constants. Leaf paths only"""
-
-[[exception]]
-from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingRounds",
-        "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingEdges"]
-to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Prefix"]
-reason = """Healing.Retention.Prefix holds the store-level entry at a height and the honest attestation
-on a left entry, for leaf 13. HealingRounds imports it; HealingEdges reaches it through HealingRounds.
-HealingLeaves and ClaimReductionEdges reach it only through other approved modules. Exact sources and
-target only."""
-
-[[exception]]
-from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingEdges"]
-to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameLagCore"]
-reason = """HealingEdges, the generic assembly edges, imports the frame-lag core directly; the leaves
-reach it only through Healing.M1.FrameLag. Exact source and target only."""
 
 [[exception]]
 from = ["ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.GoldilocksBridge"]
@@ -656,16 +636,6 @@ reason = "report_follow's heads supplier composes the older FULL readiness (Tran
 from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SelectedQuorumStock"]
 to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts"]
 reason = "The stock selected-quorum instance uses honest-read reachability and antitone honesty."
-
-[[exception]]
-from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SelectedQuorumStock"]
-to = ["ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CacheQuorum"]
-reason = "The stock selected-quorum instance retains actual replay-backed counting heights."
-
-[[exception]]
-from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingEdges"]
-to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Geo"]
-reason = "frameKey_lag_obs_from adapter uses jMax lemmas directly"
 
 [[exception]]
 from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingLeaves",

@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.FGStore.LocalSources
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Quorum
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 
 public section
 
@@ -47,7 +47,7 @@ theorem high_roots_before (acp₀ : ACP)
     rcases hprior _ r l O hrk hrb ho with hBO | hOB
     · exact hnc (Anc.total hU hEO hBO)
     · exact hnc (Or.inl (hEO.trans hOB))
-  have hJ := Healing.Store.J_compatible_of_rows hreach hq hU (hsub _ _ hy hkb)
+  have hJ := ProtocolBlocks.J_compatible_of_rows hreach hq hU (hsub _ _ hy hkb)
     hgen hrow hhigh
   have hF : Compatible U (st y k).F B := by
     obtain ⟨_, _, hFJ, _⟩ := Store.cache_invariants _ _ _ _ hreach

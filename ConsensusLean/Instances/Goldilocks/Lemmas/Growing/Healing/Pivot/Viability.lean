@@ -91,14 +91,14 @@ theorem held_high_origin_viable_at
     have hBm : ((tr.state p c).fg.σ B.root).h + 1 = (tr.state p c).fg.hmax := by omega
     by_cases hgap : (tr.state p c).fg.hj + 1 < (tr.state p c).fg.hmax
     · exact ⟨B, hBs, .refl, Or.inr ⟨hBm, Or.inl hgap⟩⟩
-    obtain ⟨EJ, hEJ, hEJr, hEJB, hcase⟩ := Store.J_entry_of_reachable hreach hBj
+    obtain ⟨EJ, hEJ, hEJr, hEJB, hcase⟩ := ProtocolBlocks.J_entry_of_reachable hreach hBj
     obtain rfl : EJ = (tr.state p c).fg.J := hU.1 (hsub hEJ) (hsub hJm) (hEJr.trans hBjJ)
     rcases hcase with hg | ⟨hJh, hJT⟩
     · exact ⟨B, hBs, .refl, Or.inr ⟨hBm, Or.inr
         (hg ▸ (Store.accepted_tree _ _ _ _ hreach).2.2.2 B hBs)⟩⟩
     have hJlt : ((tr.state p c).fg.σ (tr.state p c).fg.J.root).h <
         ((tr.state p c).fg.σ Bj.root).h := by
-      have := Store.hj_lt_h hreach hBj
+      have := ProtocolBlocks.hj_lt_h hreach hBj
       omega
     rcases hcmp hJm hJT (by omega) hEJB hJlt with h | h
     · exact ⟨B, hBs, .refl, Or.inr ⟨hBm, Or.inr (hanc h hBs)⟩⟩

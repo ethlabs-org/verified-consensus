@@ -2,9 +2,9 @@ module
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldChains
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Healing/HeldSafety.lean`
--/
+/-! Crossing sets with a fault bound: G1.1 and G1.2 at two reachable stores from a premise
+that held attestations with a signer in `V` are not slashable, and that premise over an FG trace
+(`held_atts_safe`). The Goldilocks proofs use these declarations directly. -/
 
 public section
 

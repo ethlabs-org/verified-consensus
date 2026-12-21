@@ -63,7 +63,7 @@ theorem finalized_compatible_high_origin_at
     fun _ h => ⟨z, c, tr.time c, ht, hle, hz, h⟩
   by_cases hh : HZ tr H g + 1 ≤ (tr.state z c).fg.hj
   · obtain ⟨_, hJm, hFJ, ⟨C, hC, hCJ, _⟩, _⟩ := Store.cache_invariants _ _ _ _ hr
-    obtain ⟨E, hE, hEr, hEC, hcase⟩ := Store.J_entry_of_reachable hr hC
+    obtain ⟨E, hE, hEr, hEC, hcase⟩ := ProtocolBlocks.J_entry_of_reachable hr hC
     obtain rfl : E = (tr.state z c).fg.J := hU.1 (hsub hE) (hsub hJm) (hEr.trans hCJ)
     rcases hcase with hg | ⟨hJh, hJT⟩
     · exact Or.inl ((hFJ.mono hsub).trans (genesis_root_anc_at hp.run hp.noColl
@@ -72,7 +72,7 @@ theorem finalized_compatible_high_origin_at
           hp.run.antitone (le_max_right _ _) ho.1, highOrigin_mem_at hp.run hp.noColl ho⟩))
     · obtain ⟨_, _, _, _, v, d, _, hdc, _, _, hor⟩ :=
         hp.left_entry_origin_or_covered_at ht hle hz hcb hJm hJT (by omega) hEC
-          (by have := Store.hj_lt_h hr hC; omega)
+          (by have := ProtocolBlocks.hj_lt_h hr hC; omega)
       rcases hor with ⟨r, hrd, m, B, hB, hJB⟩ | ⟨-, hcov⟩
       · have hFB := (hFJ.mono hsub).trans hJB
         rcases hp.origins_compatible_at hB
@@ -98,7 +98,7 @@ theorem finalized_below_high_origin_or_covered_before_at
   have hsub : (tr.state y k).fg.tree ⊆ tr.HonestBlocksAt H :=
     fun _ h => ⟨y, k, tr.time k, ht, hle, hy, h⟩
   obtain ⟨hFm, hJm, hFJ, ⟨C, hC, hCJ, _⟩, _⟩ := Store.cache_invariants _ _ _ _ hr
-  obtain ⟨E, hE, hEr, hEC, hcase⟩ := Store.J_entry_of_reachable hr hC
+  obtain ⟨E, hE, hEr, hEC, hcase⟩ := ProtocolBlocks.J_entry_of_reachable hr hC
   obtain rfl : E = (tr.state y k).fg.J := hU.1 (hsub hE) (hsub hJm) (hEr.trans hCJ)
   rcases hcase with hg | ⟨hJh, hJT⟩
   · obtain ⟨v, r, l, B, ho, hra, _⟩ := hp.reset_seed_at
@@ -113,7 +113,7 @@ theorem finalized_below_high_origin_or_covered_before_at
   by_cases hh : HZ tr H g + 1 ≤ (tr.state y k).fg.hj
   · obtain ⟨_, _, _, _, v, d, _, hdk, _, _, hor⟩ :=
       hp.left_entry_origin_or_covered_before_at ht hle hy hkb hJm hJT (by omega) hEC
-        (by have := Store.hj_lt_h hr hC; omega)
+        (by have := ProtocolBlocks.hj_lt_h hr hC; omega)
     rcases hor with ⟨r, hrd, l, B, ho, hJB⟩ | ⟨_, hcov⟩
     · have hrk := hp.run.time_mono (show r ≤ k by omega)
       exact Or.inl ⟨v, r, l, B, ho, hrk, hrk.trans hkb, (hFJ.mono hsub).trans hJB⟩

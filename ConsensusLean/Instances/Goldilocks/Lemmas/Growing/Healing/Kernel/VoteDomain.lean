@@ -2,7 +2,8 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.VoteRoots
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.RowLabel
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.StoreCache
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
+import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
 import ConsensusLean.Instances.Goldilocks.Spec.FG.Store.View
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.LeftEntry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.LowFinalized
@@ -136,7 +137,7 @@ private theorem held_target_vote_domain_of_row_bound_before_at
     rcases hcase with ⟨-, h0⟩ | ⟨hJh, hJT⟩
     · omega
     have hJlt : ((tr.state y i).fg.σ (tr.state y i).fg.J.root).h <
-        ((tr.state y i).fg.σ Bj.root).h := by have := Healing.Store.hj_lt_h hr hBj; omega
+        ((tr.state y i).fg.σ Bj.root).h := by have := ProtocolBlocks.hj_lt_h hr hBj; omega
     obtain ⟨_, r', _, O, ho, hri, hrb', hl, hJO⟩ := leftOrigin hJm hJT (by omega) hEJB hJlt
     have hJB : Compatible (tr.HonestBlocksAt H) (tr.state y i).fg.J B := by
       rcases hcompare _ r' _ O hri ho with h | h

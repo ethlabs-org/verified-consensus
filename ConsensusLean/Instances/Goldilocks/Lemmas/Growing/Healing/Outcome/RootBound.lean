@@ -48,7 +48,7 @@ theorem reset_vote_finality_source_or_covered_at
     rwa [hes] at h
   obtain ⟨hFm, hJm, hFJ, ⟨C, hCm, hCJ, hChj⟩, hmax, _⟩ :=
     Store.cache_invariants _ _ _ _ hr
-  obtain ⟨E, hEm, hEr, hEC, hcase⟩ := Store.J_entry_of_reachable hr hCm
+  obtain ⟨E, hEm, hEr, hEC, hcase⟩ := ProtocolBlocks.J_entry_of_reachable hr hCm
   obtain rfl : E = (tr.state y j).fg.J := hU.1 (hsub hEm) (hsub hJm) (hEr.trans hCJ)
   rcases hcase with hg | ⟨hJh, hJT⟩
   · left
@@ -60,7 +60,7 @@ theorem reset_vote_finality_source_or_covered_at
   by_cases hh : HZ tr H g + 1 ≤ (tr.state y j).fg.hj
   · obtain ⟨W, hW, att, ha, v, d, hv, hdj, hs, hT, hor⟩ :=
       hp.left_entry_origin_or_covered_at ht hj hy hjb hJm hJT (by omega) hEC
-        (by have := Store.hj_lt_h hr hCm; omega)
+        (by have := ProtocolBlocks.hj_lt_h hr hCm; omega)
     have below {B} (hJB : Anc (tr.HonestBlocksAt H) (tr.state y j).fg.J B) :
         Anc (tr.HonestBlocksAt H) (tr.state y j).fg.F B := (hFJ.mono hsub).trans hJB
     rcases hor with ⟨r, hrd, l, O, ho, hJO⟩ | ⟨hvz, hcov⟩

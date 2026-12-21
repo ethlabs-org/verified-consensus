@@ -33,8 +33,8 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameWindowCo
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PrefixBase
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.Defs
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.StoreCache
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Quorum
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.HeldChains
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
@@ -120,7 +120,7 @@ private theorem hj_anc {A W : NodeBlock P ACP} (h : st.Anc A W) :
     obtain ⟨h1, h2, hpar⟩ := hp
     obtain ⟨-, -, -, hst⟩ := Healing.Store.step_σ hr h2 hpar
     have hle := Healing.h_le_of_store_anc hr hAW'
-    have hjh := Healing.Store.hj_lt_h hr h1
+    have hjh := ProtocolBlocks.hj_lt_h hr h1
     rcases (Store.step_fields hst).2 with ⟨e2, e1⟩ | ⟨-, e1⟩
     · rcases ih with ⟨f1, f2⟩ | f
       · exact Or.inl ⟨e1.trans f1, e2.trans f2⟩
@@ -131,7 +131,7 @@ private theorem hj_anc {A W : NodeBlock P ACP} (h : st.Anc A W) :
 private theorem hj_eq_of_anc {A W : NodeBlock P ACP} (hW : W ∈ st.tree) (h : st.Anc A W)
     (hh : (st.σ W.root).h = (st.σ A.root).h) :
     (st.σ W.root).hj = (st.σ A.root).hj ∧ (st.σ W.root).J = (st.σ A.root).J := by
-  have hjh := Healing.Store.hj_lt_h hr hW
+  have hjh := ProtocolBlocks.hj_lt_h hr hW
   rcases hj_anc hr h with h' | h'
   · exact h'
   · omega
@@ -149,7 +149,7 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
   have hcoh := (Goldilocks.Store.accepted_tree _ _ _ _ hr).2.1
   have hroot : ∀ {X Y : NodeBlock P ACP}, X ∈ st.tree → Y ∈ st.tree → X.root = Y.root →
       X = Y := fun hX hY he => hcoh.1 hX hY he
-  have hjh := Healing.Store.hj_lt_h hr hW
+  have hjh := ProtocolBlocks.hj_lt_h hr hW
   obtain ⟨-, hJm, -, ⟨X, hX, hXJ, hXj⟩, -⟩ := cache_invariants _ _ _ _ hr
   have hJ : (st.σ st.J.root).h = st.hj ∧ (st.σ st.J.root).Th = st.J.root := by
     rcases Goldilocks.Store.J_self_entry hr with ⟨-, h0⟩ | h
@@ -197,7 +197,7 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
         { st.σ W.root with s := B.slot }).fin (st.σ W.root).hj).card := by
     intro hb hpend
     obtain ⟨hb0, hb1⟩ := hb
-    have hXh := Healing.Store.hj_lt_h hr hX
+    have hXh := ProtocolBlocks.hj_lt_h hr hX
     obtain ⟨Y, hY, hYX, hYh, hYT⟩ :=
       Goldilocks.Store.entry_at_height _ _ hr hX (h := st.hj + 1) (by omega) (by omega)
     obtain ⟨pr, hpr⟩ : ∃ pr, Y.parent = some pr := by
