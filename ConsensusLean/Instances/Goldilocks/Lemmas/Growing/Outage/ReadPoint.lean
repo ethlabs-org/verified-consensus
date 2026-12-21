@@ -13,9 +13,8 @@ the data equations, on the run's own trace: the run, its committee facts, the ca
 pre-start service at `Δ` (`outage_inputs_of_local`); the counts through the horizon
 (`outage_bounds_of_local`); the window numbers and the restored label
 (`outage_window_numbers`, `outageRestoredLabel_spec`); the holders and opponents at the window
-end, read on the retained point (`Population`). The source is armed (`outage_arming_at`), the
-lock module's package is built from the arming (`outageLockPremises_of_arming`), and the reader's
-read extends the armed tip (`outage_lock_protected`). -/
+end, read on the retained point (`Population`). The stock population bound supplies `FaultyFail`
+for the rule-independent proof `outage_lock_protected`. -/
 
 namespace Consensus.Goldilocks.Generic
 
@@ -33,7 +32,6 @@ theorem goldilocks_outageReadPoint [sp.toParams.fg.StockRule]
       hp hK x i y j t hRx _ _ hRt hRy _ htj := by
     classical
     have hΔ := sp.toParams.hΔ
-    have hk2 : (2 : Time) ≤ sp.k := by exact_mod_cast sp.two_le_k
     obtain ⟨hcu, hη, hL, hbudg, hrecov⟩ := outage_durations_of_local hC
     rw [hL] at hlag
     rw [hbudg] at hbud
@@ -47,7 +45,7 @@ theorem goldilocks_outageReadPoint [sp.toParams.fg.StockRule]
     have hth : t ≤ p.horizon := hRy.1.2.2.2
     have hhor : 0 ≤ p.horizon := hRy.1.2.2.1.trans hth
     have hsh : b₀ ≤ p.horizon := by linarith
-    obtain ⟨hnum, ⟨ha0, haj, hzj⟩, hlook⟩ :=
+    obtain ⟨hnum, ⟨ha0, haj, -⟩, hlook⟩ :=
       outage_window_numbers (hor := p.horizon) hT hlag hb01 hbud hhor
     rw [← hη] at hlook
     set j₀ := Compose.coverLabel sp b₀
@@ -60,7 +58,6 @@ theorem goldilocks_outageReadPoint [sp.toParams.fg.StockRule]
       have : (0 : Time) ≤ (4 * sp.k + 6) * sp.Δ := by positivity
       rw [hzdef]
       exact le_min (by linarith) hhor
-    have hzb : z ≤ b₁ + (4 * sp.k + 6) * sp.Δ := hzdef ▸ min_le_left _ _
     have hBB := fun b (hb' : b ≤ p.horizon) => outage_bounds_of_local hC hrun hb hp hK hb'
     -- the holders and opponents at the window end
     have hclass : ∀ x u, a ≤ u → u ≤ z → x ∈ H z → tr.awake x u →
@@ -90,29 +87,12 @@ theorem goldilocks_outageReadPoint [sp.toParams.fg.StockRule]
       obtain ⟨hl, hu⟩ := outage_slot_in_lookBack hT hlag hb01 hbud hhor h₁ h₂ hq
       exact outage_opponents_lt_committee hb hη0 hcl hz0 hzh hKθ (hne m)
         (by rw [hη]; exact hl) hu
-    have hopp2 : ∀ m, j₀ ≤ m → m ≤ j₀ + sp.k →
-        sp.ts m ≤ p.horizon → b₀ ≤ p.horizon →
-        2 * ((dictOfTime sp cm).committee m ∩
-          ((H z)ᶜ ∪ outageOpponents p C.outageEta c z)).ncard < sp.committeeSize :=
-      fun m h₁ h₂ hq _ => by
-        rw [← hKB.hsize m]
-        exact outage_two_mul_opponents_lt hb (hopp m h₁ h₂ hq)
-    -- the armed source, the package and the reader's read
-    obtain ⟨ar⟩ := outage_arming_at hgr hnc hKB hlag hcall service (fun b hb' => (hBB b hb').1)
-      (fun b hb' => (hBB b hb').2) haj hzj hzh (outageHolders_subset hb) hawake hclass hopp2
-      hRx.1
     have hcatch : Regimes.catchUp sp ≤ C.catchUp := by rw [hcu]; exact le_refl _
-    have h := outage_lock_protected
-      (outageLockPremises_of_arming hgr hnc hKB hT hlag hsh hcall service hpost
-        (fun b hb' => (hBB b hb').1) (fun b hb' => (hBB b hb').2) hnum
-        (outageRestoredLabel_spec hT hlag hb01 hbud) ha0 haj (outageHolders_subset hb)
-        (outageOpponents_subset hb) outageHolders_disjoint hawake hclass hopp ar)
-      (by rw [outageLockPremises_of_arming_b₁]; exact hpost)
-      (by rw [outageLockPremises_of_arming_P]; exact ar.tip_anc) hcatch
-      (by rw [outageLockPremises_of_arming_b₁]; linarith) hRy htj ((hBB t hth).1)
-      (fun d hd => by rw [outageLockPremises_of_arming_K]; exact (hBB d (hd.trans hth)).2)
-    rw [ar.tip_eq] at h
-    exact h
+    exact outage_lock_protected hgr hnc hKB hT hlag hsh hcall service hpost
+      (SleepyKernel.faultyFail_of_two hgr (hBB _ le_rfl).1.two) (fun b hb' => (hBB b hb').2)
+      hnum (outageRestoredLabel_spec hT hlag hb01 hbud) ha0 haj (outageHolders_subset hb)
+      (outageOpponents_subset hb) outageHolders_disjoint hawake hclass hopp hzh hRx.1 hcatch
+      (by linarith) hRy htj hth
 
 end Consensus.Goldilocks.Generic
 

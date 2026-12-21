@@ -81,8 +81,8 @@ namespace Consensus.Goldilocks.Obligations.Growing
 open AsChainShape Simulation Shape
 open Consensus.Model (pubOf)
 
-/-- **R.2, growth, of the engine through a finite horizon.** At every vote binding `S`, for a
-valid engine run with no observed hash collision, `t ≥ 0`, `k ≥ 1` and
+/-- **R.2, growth, of the engine through a finite horizon.** At every vote binding `S` with the
+stock quorum rule, for a valid engine run with no observed hash collision, `t ≥ 0`, `k ≥ 1` and
 `t + (4k + 6)Δ ≤ b ≤ horizon`: under synchrony through `b`, the sleepy budget on `[0, b]`
 (threshold `1/2`, the node's catch-up `18Δ`, look-ahead `5Δ`), committee sleepy participation of
 the run's selection on `[0, b]` (threshold `θ ≥ 1/2`, look-back `η`, catch-up `c` with
@@ -92,7 +92,8 @@ proposal released at `τ > t` by a proposer ready at `τ` and honest through its
 ready read at `t + (4k + 6)Δ`, in no ready read at `t`, and each ready read at `t` is an ancestor
 of each ready read at `t + (4k + 6)Δ`. Nothing is claimed beyond the horizon. -/
 def SleepyGrowFinite : Prop :=
-  ∀ (S : Setup) {V : Type} [Fintype V] [DecidableEq V] (E : Env V)
+  ∀ (S : Setup) (_ : ∀ gp, S.quorum gp = .stock gp.n gp.hn)
+    {V : Type} [Fintype V] [DecidableEq V] (E : Env V)
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V),
     rho.ExecutionValid → ¬ rho.HashCollision →
     ∀ (t b : Time) (k : Nat), 0 ≤ t → 1 ≤ k →

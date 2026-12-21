@@ -23,13 +23,12 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
-/-! # Goldilocks under `Sleepy`: the old origins of a slot and the proposal's anchor facts
+/-! # Goldilocks under `Sleepy`: the anchor facts of a proposal
 
 The run facts the growing-fault pivot of an honest proposal builds on: walks and anchors of a frame,
-the old origins of slot `s` (`OldOrigin`), the honest genesis root, the restarts of a proposer
-(`proposal_call_restarts`), no honest optimistic check of slot `s` before the proposal
-(`proposal_no_optimistic_of`), the slots of the proposer's stored locks (`proposal_locks_slot_of`),
-and `fc_root` below an old origin from the row sources (`fcRoot_of_rows_of`, `vote_fcRoot_old_of`).
+the honest genesis root, the restarts of a proposer (`proposal_call_restarts`), no honest optimistic
+check of slot `s` before the proposal (`proposal_no_optimistic_of`), and the slots of the proposer's
+stored locks (`proposal_locks_slot_of`).
 -/
 
 namespace Consensus.Goldilocks.Compose
@@ -128,19 +127,6 @@ end Walk
 
 variable {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {ΔF : Time} {proposer : Nat → Fin sp.n}
-
-/-- **The old origins of slot `s`** (the set whose deepest member is `D_s`): the
-regular origins of labels at most `s − 2` and the optimistic origins of labels at most `s − 1`,
-the origins whose events precede `t_s`. -/
-def OldOrigin (tr : GoldilocksTrace sp) (H : Set (Fin sp.n)) (s : Nat)
-    (O : AC.Blk sp.n (List (FG.Att sp.n))) : Prop :=
-  ∃ x ∈ H, ∃ k m CV, (AC.ResultAt tr.projAC x k m O CV ∧ m + 2 ≤ s) ∨
-    (AC.OptimisticLockAt tr.projAC x k m O CV ∧ m + 1 ≤ s)
-
-theorem oldOrigin_iff {tr : GoldilocksTrace sp} {H : Set (Fin sp.n)} {s : Nat}
-    {O : AC.Blk sp.n (List (FG.Att sp.n))} : OldOrigin tr H s O ↔
-      ∃ x ∈ H, ∃ k m CV, (AC.ResultAt tr.projAC x k m O CV ∧ m + 2 ≤ s) ∨
-        (AC.OptimisticLockAt tr.projAC x k m O CV ∧ m + 1 ≤ s) := Iff.rfl
 
 /-- An honest block with the genesis root is below every honest block. -/
 theorem honest_genesis_root_anc {ini} (hrun : GoldilocksRun proposer dg H tr ini)
@@ -338,111 +324,6 @@ theorem proposal_locks_slot_of {ini} (hrun : GoldilocksRun proposer dg H tr ini)
     have hls : l.slot = s := by rw [hii, hsl_i] at hle; omega
     exact absurd (hls ▸ hOp)
       (proposal_no_optimistic_of hrun hnc hP hfK hp hc hcall hti x hx k' hki O CV)
-
-/-- The justification is genesis or belongs to a downward-closed family containing the
-row sources. -/
-theorem justified_of_rows_of [sp.toParams.fg.StockRule] {ini}
-    (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n)
-    {y : Fin sp.n} (hy : y ∈ H) {j : Nat}
-    {R : AC.Blk sp.n (List (FG.Att sp.n)) → Prop}
-    (hRc : ∀ A B, Anc (tr.HonestBlocks H) A B → R B → R A)
-    (hsrc : HonestRowsSourced tr H R y j) :
-    (tr.state y j).fg.J.root = sp.genesisRoot ∨ R (tr.state y j).fg.J := by
-  by_cases h0 : (tr.state y j).fg.hj = 0
-  · left
-    rw [justified_genesis hrun h0 hy]
-    rfl
-  have hJt := (Store.cache_invariants _ _ _ _ (fg_reachable hrun.toLocalRun hy j)).2.1
-  obtain ⟨_, _, D, hD, hDs⟩ := justified_honest_source_before hrun hnc hf hy hsrc (by omega)
-  obtain ⟨x, hx, k, _, _, hJD, _, _⟩ := honest_source_entry hrun hnc hDs ⟨y, hy, j, hJt⟩ rfl
-  exact Or.inr (hRc _ _ (hJD.mono (fun Z hZ => ⟨x, hx, k, hZ⟩)) hD)
-
-/-- **`fc_root` in a downward-closed set, from the sources**: at an honest node's cut whose honest
-attestations all have sources in a set `R` closed under ancestors, `Σ.J` is genesis (`h_j = 0`) or
-the entry of such a source (`justified_honest_source`, `honest_source_entry`), so in `R`, and `Σ.F`
-is below `Σ.J`. -/
-theorem fcRoot_of_rows_of [sp.toParams.fg.StockRule] {ini}
-    (hrun : GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
-    (hf : 2 * Hᶜ.ncard < sp.n) {y : Fin sp.n} (hy : y ∈ H) {j : Nat}
-    {R : AC.Blk sp.n (List (FG.Att sp.n)) → Prop}
-    (hRc : ∀ A B, Anc (tr.HonestBlocks H) A B → R B → R A)
-    (hsrc : HonestRowsSourced tr H R y j) :
-    (Node.frame (tr.state y j)).F.root = sp.genesisRoot ∨
-      R (Node.frame (tr.state y j)).F := by
-  have hU : Coherent (tr.HonestBlocks H) :=
-    (goldilocks_ac_projection_from hrun hnc).localRun.coherent
-  have hR := fg_reachable hrun.toLocalRun hy j
-  obtain ⟨hFt, hJt, hFJ, -⟩ := Store.cache_invariants _ _ _ _ hR
-  have hsU : (tr.state y j).fg.tree ⊆ tr.HonestBlocks H := fun Z hZ => ⟨y, hy, j, hZ⟩
-  have hJ := justified_of_rows_of hrun hnc hf hy hRc hsrc
-  change (tr.state y j).fg.F.root = _ ∨ R (tr.state y j).fg.F
-  rcases hJ with hg | hJR
-  · left
-    have h2 := (honest_genesis_anc hrun (hsU hFt)).2
-    rw [← honest_eq_genesis hrun hU (hsU hJt) hg] at h2
-    rw [Anc.antisymm hU (Anc.mono hsU hFJ) h2]
-    exact hg
-  · exact Or.inr (hRc _ _ (Anc.mono hsU hFJ) hJR)
-
-/-- **The honest attestations at a vote have old sources**: a regular origin of label `l` is
-written at `t_l + 6Δ ≤ t_s + Δ`, so `l ≤ s − 2`; an optimistic origin has label at most `s`,
-and not `s` (`no_optimistic_before_held_row_of`, under the slot committee half bound). -/
-theorem vote_rows_old [sp.toParams.fg.StockRule] {proposer : Nat → Fin sp.n}
-    {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Set (Fin sp.n)} {tr : GoldilocksTrace sp}
-    {ini} (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n)
-    {s : Nat} (hs0 : 0 < s) {y : Fin sp.n} (hy : y ∈ H) {j : Nat}
-    {ℓ : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
-    (hc : AC.CastAt tr.projAC y j ℓ e) (hes : e.msg.slot = s)
-    (K : AC.CommitteeDict sp.n) (hP : AC.CommitteeP K tr.projAC H)
-    (hsize : ∀ σ, (K.committee σ).ncard = sp.committeeSize)
-    (hfK : 2 * (K.committee s ∩ Hᶜ).ncard < sp.committeeSize) (hyK : y ∈ K.committee s) :
-    HonestRowsSourced tr H
-      (fun D => ∃ O, OldOrigin tr H s O ∧ Anc (tr.HonestBlocks H) D O) y j := by
-  obtain ⟨s', rfl⟩ : ∃ s', s = s' + 1 := ⟨s - 1, by omega⟩
-  have hr := (goldilocks_ac_projection_from hrun hnc).localRun
-  have hΔ := sp.toParams.hΔ
-  have htj : tr.time j ≤ sp.ts ((s' + 1 : Nat) : Int) + sp.Δ :=
-    hes ▸ (cast_head_fcRoot hr hrun.vstart hy hc).2
-  have hsj : sp.slot (tr.projAC.time j) = s' + 1 := (AC.castAt_specU hr.toU hy hc).2.1.symm.trans
-      hes
-  refine honestRowsSourced_iff.2 fun X hX a ha hav => ?_
-  obtain ⟨m, hmj, hm, k, hkm, hsg⟩ := honest_row_signed_before hrun hnc hy hX ha hav
-  obtain ⟨D, -, hDs, C, l, hC, hDC⟩ := attestation_source hrun hnc hf hav hsg
-  refine ⟨D, ⟨C, ?_, hDC⟩, hDs⟩
-  have hjj : tr.projAC.time j = tr.time j := rfl
-  obtain ⟨z, hz, c, hck, CV, hR | hOp⟩ := originBefore_iff.1 hC
-  · refine ⟨z, hz, c, l, CV, Or.inl ⟨hR, ts_add_two_le (sp := sp) ?_⟩⟩
-    obtain ⟨-, ⟨-, -, htc, -⟩, -⟩ := hR
-    have := hr.time_mono (show c ≤ j by omega)
-    linarith only [htc, this, hjj, htj]
-  · refine ⟨z, hz, c, l, CV, Or.inr ⟨hOp, ?_⟩⟩
-    obtain ⟨-, -, -, hsc, -⟩ := id hOp
-    have hle := AC.slot_mono sp (hr.time_nonneg c) (hr.time_mono (show c ≤ j by omega))
-    rcases Nat.lt_or_ge l (s' + 1) with h | h
-    · omega
-    obtain rfl : l = s' + 1 := by omega
-    exact (no_optimistic_before_held_row_of hrun hnc K hP
-      hsize hfK hy hyK hc hes
-      hm hmj hav hkm hsg hz hck hOp).elim
-
-/-- **A voter's frame root is below an old origin, or genesis.** -/
-theorem vote_fcRoot_old_of [sp.toParams.fg.StockRule] {ini}
-    (hrun : GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
-    (hf : 2 * Hᶜ.ncard < sp.n) {s : Nat} (hs : 0 < s) {y : Fin sp.n} (hy : y ∈ H) {j : Nat}
-    {ℓ : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
-    (hc : AC.CastAt tr.projAC y j ℓ e) (hes : e.msg.slot = s)
-    (K : AC.CommitteeDict sp.n) (hP : AC.CommitteeP K tr.projAC H)
-    (hsize : ∀ σ, (K.committee σ).ncard = sp.committeeSize)
-    (hfK : 2 * (K.committee s ∩ Hᶜ).ncard < sp.committeeSize) (hyK : y ∈ K.committee s) :
-    ℓ.frame.F.root = sp.genesisRoot ∨
-      ∃ O, OldOrigin tr H s O ∧ Anc (tr.HonestBlocks H) ℓ.frame.F O := by
-  rw [frame_of_projAC hrun hy hc.1]
-  exact fcRoot_of_rows_of hrun hnc hf hy
-    (R := fun B => ∃ O, OldOrigin tr H s O ∧ Anc (tr.HonestBlocks H) B O)
-    (fun _ _ hAB ⟨O, hO, hBO⟩ => ⟨O, hO, hAB.trans hBO⟩)
-    (vote_rows_old hrun hnc hf hs hy hc hes K hP hsize hfK hyK)
 
 end Consensus.Goldilocks.Compose
 
