@@ -185,6 +185,8 @@ def Consensus.Valset.FaithfulStamps : {V : Type} → [inst : Fintype.{0} V] → 
 def Consensus.Valset.FaithfulStamps._sparseCasesOn_3 #1004944192/21293396
 def Consensus.Valset.FaithfulStamps.match_1 #1998781915/1432229434
 def Consensus.Valset.FaithfulStamps.match_3 #891810315/2402031484
+def Consensus.Valset.FamilyRequestBinding : {V : Type} → [inst : Fintype.{0} V] → (S : Consensus.WSystem V) → Consensus.Valset.Interface S → {H : Type} → (H → Nat) → (H → Nat) → (S.Run → S.schema.Id → V → Nat → List.{0} H) → S.Run → Prop := fun {V} [Fintype.{0} V] S I {H} root input src r => ∀ (g : S.schema.Id) (v : V) (i : Nat), LE.le.{0} i (S.trace r).cuts → And (Eq.{1} (I.readChain r g v i) (List.map.{0, 0} root (src r g v i))) (And (Eq.{1} (I.finalLog r g v i) (I.commitLog r (I.readChain r g v i))) (Eq.{1} (List.filterMap.{0, 0} Consensus.Valset.requestTx (I.finalLog r g v i)) (List.flatMap.{0, 0} (fun h => Consensus.Blocks.decodeTxs (input h)) (src r g v i))))
+  #3958329807/1653986066
 def Consensus.Valset.HorizonBudget : {V : Type} → [inst : Fintype.{0} V] → (S : Consensus.WSystem V) → Consensus.Valset.Interface S → S.Run → Prop := fun {V} [Fintype.{0} V] S I r => ∀ (v : V) (i : Nat), LE.le.{0} i (S.trace r).cuts → (S.pt r).HonestAt v ((S.trace r).cutTime i) → ∀ (a b : Consensus.Valset.Source V), Membership.mem.{0, 0} (I.tests r v i) (Prod.mk.{0, 0} a b) → And (Consensus.Valset.Below a.snapshot.weights ((S.pt r).faultyAt (S.pt r).horizon) (1 / 3)) (Consensus.Valset.Below b.snapshot.weights ((S.pt r).faultyAt (S.pt r).horizon) (1 / 3))
   #3330957713/1068524117
 induct Consensus.Valset.Interface : {V : Type} → [Fintype.{0} V] → Consensus.WSystem V → Type
