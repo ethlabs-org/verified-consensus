@@ -7,7 +7,8 @@ public import ConsensusLean.Instances.Goldilocks.Spec.Node.State
 
 /-! # Correct while the validator set changes
 
-The property table of a run, with two changes for the validator set, and four facts about the set.
+The property table of a run, with weights in its regimes and in its accountability row, and four
+facts about the set.
 The text is one for every `Mechanism`: the outcome is that every request takes effect, in order, by
 a public deadline; how and how fast is the mechanism's. Everything is stated on the
 Goldilocks node that the protocol runs: its FG store, its chains, and the tables that its
@@ -29,11 +30,11 @@ What it covers and what it does not:
   `goldilocksHost` and `epbsHost`, with their named leaders, adverts and deadlines.
 * Requests change finality votes only. The committees of the available chain and the proposers
   stay as they are.
-* **Two bounds on the faulty.** In the healthy case the faulty validators must be fewer than a third
-  of all validators by count, and hold less than a third of the weight of every table in use. The
-  count is that of `Healthy`, the network and participation regime shared with a fixed set, and it
-  includes validators that have exited. Every honest validator, exited or not, must also stay awake:
-  the available chain can still select it for a committee.
+* **Exited validators.** The healthy case bounds the faulty by their weight in the tables, not by
+  their number, so exited validators do not count towards the finality bound. They must stay awake
+  while honest, and they count in any committee that selects them. A setup that uses all validators
+  as its committee so needs fewer than half of everyone faulty, exited ones included. The sleepy and
+  outage cases still count all validators, as for a fixed set.
 * Every key starts with weight one; a key has weight zero only after an exit.
 * Requests are not authenticated and deposits not funded. Anyone can submit a forged large deposit
   or forged exits, honest proposers include them, and honest validators can exit in mass. Forged
@@ -110,8 +111,18 @@ def weightIn (H : List Tx) (X : Finset V) : Nat :=
 
 /-! ## The regimes and accountability -/
 
-/-- Healthy: in every table of every chain that an honest node tested a block on, or has as its
-head, the faulty (counted at the horizon) weigh less than `β`, and somebody has weight. -/
+/-- Healthy from GST `g`, apart from finality: synchrony from `g`; every honest validator awake
+from `g` on, one that has exited included; the second message class at most `fgDelay` message delays
+slow; and fewer than `βK` of every nonempty committee compromised by the horizon. This is `Healthy`
+without its bound on the number of faulty validators; `FaultsBelow` bounds their weight instead. -/
+def HealthyService (g : Time) : Prop :=
+  rho.log.PSync rho.point g ∧
+    (∀ v t, max g 0 ≤ t → t ≤ rho.horizon → rho.point.HonestAt v t → E.awake v t = true) ∧
+    E.ΔFG ≤ delays rho K.params.fgDelay ∧
+    rho.point.CommitteeHealthyOn (committee L rho) K.params.βK (max g 0) rho.horizon
+
+/-- Healthy, for finality: in every table of every chain that an honest node tested a block on, or
+has as its head, the faulty (counted at the horizon) weigh less than `β`, and somebody has weight. -/
 def FaultsBelow : Prop :=
   ∀ v i, HonestCut rho v i → ∀ c,
     (c = headAt N rho v i ∨ ∃ b, Accepted (nodeAt N rho v i) (c ++ [b])) →
@@ -180,7 +191,7 @@ structure SetCorrect : Prop where
     ∀ x ∈ txs (finalChain (nodeAt N rho v i)), x ∈ rho.readIdx g v i) ∨ rho.HashCollision
   /-- Every request submitted to an honest awake node is on the finalized chain of every ready node
   by the final deadline. -/
-  requested : ∀ i gst, Healthy L K rho gst → FaultsBelow K M N rho →
+  requested : ∀ i gst, HealthyService L K rho gst → FaultsBelow K M N rho →
     LedOn L K rho .final i (readyFrom K rho gst) rho.horizon →
     (∀ x t t', rho.point.SubmittedToSome x t →
       (Valset.Request.decode (Fintype.card V) x).isSome →
@@ -190,7 +201,7 @@ structure SetCorrect : Prop where
   /-- **Every request takes effect by its deadline.** Once an honest node has a chain finalized,
   every table of every ready node's head applies all its requests, in the chain's order and before
   any other, from the deadline on. -/
-  effective : ∀ i gst, Healthy L K rho gst → FaultsBelow K M N rho →
+  effective : ∀ i gst, HealthyService L K rho gst → FaultsBelow K M N rho →
     LedOn L K rho .final i (readyFrom K rho gst) rho.horizon →
     (∀ u k v j, HonestCut rho u k → j ≤ rho.events.length →
       rho.point.Ready (delays rho K.params.catchUp) v (rho.cutTime j) →
@@ -203,7 +214,7 @@ bound, `x` has a fresh number and is finalized after the requests `pre`, and at 
 deadline all tables of a ready node apply `pre`, then `x`, and give its owner the weight that these
 requests give. -/
 def TakesEffect (P : Valset.RequestKind → Prop) : Prop :=
-  ∃ i gst u k v j pre x post o, Healthy L K rho gst ∧ FaultsBelow K M N rho ∧
+  ∃ i gst u k v j pre x post o, HealthyService L K rho gst ∧ FaultsBelow K M N rho ∧
     LedOn L K rho .final i (readyFrom K rho gst) rho.horizon ∧ HonestCut rho u k ∧
     requests (finalChain (nodeAt N rho u k)) = pre ++ x :: post ∧
     Valset.Request.decode (Fintype.card V) x = some o ∧ P o.kind ∧
@@ -234,7 +245,7 @@ end Run
 /-- The regimes of a fixed validator set, with the weight bounds. -/
 def weighted {O : OutputSchema} {F : ProtocolFamily O} (L : Leaders F) (K : Advert)
     (M : Mechanism) (N : ∀ pub : Public, 1 ≤ pub.n → Host F pub) : Regimes F where
-  healthy {V} _ _ {E} rho g := Healthy L K rho g ∧
+  healthy {V} _ _ {E} rho g := HealthyService L K rho g ∧
     ∀ hn : 1 ≤ Fintype.card V, FaultsBelow K M (N (pubOf E) hn) rho
   sleepy {V} _ _ {E} rho := Sleepy L K rho ∧
     ∀ hn : 1 ≤ Fintype.card V, NoFaultyQuorum K M (N (pubOf E) hn) rho
