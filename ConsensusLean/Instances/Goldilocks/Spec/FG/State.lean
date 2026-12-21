@@ -8,10 +8,10 @@ public import ConsensusLean.Instances.Goldilocks.Spec.Common.Attestation
 The finality gadget of the Goldilocks spec as pure functions of a chain
 (`specs/goldilocks/tex/shared/fg.tex` §"Attestations and chain state",
 Figure "FG: state transition"; loose BJ). Blocks are seen through
-`FGBlock`: their root, slot, proposer and attestations; the instance computes the
+`FGBlock`: their root, slot, proposer, attestations and input; the instance computes the
 root as the digest of the block, and a chain lists the blocks from genesis, so the
-parent links are implicit. Validators are `Fin n`, every weight is `1`, and the quorum
-is `q = ⌈2n/3⌉`.
+parent links are implicit. Validators are `Fin n`. Which signers are a quorum is a parameter, the
+quorum rule (`FGParams.quorum`); the stock rule asks for `q = ⌈2n/3⌉` signers.
 
 A chain is a list of blocks, oldest first, genesis implicit before the first.
 
@@ -22,7 +22,7 @@ This module holds only what the Challenge statements reach; the chain state of a
 namespace Consensus.Goldilocks.FG
 
 /-- The FG parameters: `n ≥ 1` validators, the timeout delay `δt` in slots, the
-genesis root. The proposer schedule is not runtime data.
+genesis root and the quorum rule. The proposer schedule is not runtime data.
 The FG window is `K_W = 1` (`KW`). -/
 structure FGParams where
   /-- The number of validators. -/
@@ -32,14 +32,14 @@ structure FGParams where
   δt : Nat
   /-- The root of genesis. -/
   genesis : Nat
-  /-- The quorum rule. -/
+  /-- The quorum rule, read by every quorum test of the transition. -/
   quorum : QuorumRule n := .stock n hn
 
 namespace FGParams
 
 variable (gp : FGParams)
 
-/-- The quorum `q = ⌈2n/3⌉`. -/
+/-- The count of the stock quorum rule, `q = ⌈2n/3⌉`. The transition reads the rule, not `q`. -/
 def q : Nat := (2 * gp.n + 2) / 3
 
 /-- The FG window `K_W = 1`: keep only the newest pending pair. -/

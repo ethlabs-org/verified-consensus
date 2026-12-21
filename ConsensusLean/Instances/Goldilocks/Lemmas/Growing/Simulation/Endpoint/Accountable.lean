@@ -136,7 +136,8 @@ theorem compatible_reads_at {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (
 
 /-- Two finalized reads of nodes each honest at its own engine cut are prefix-related, or their
 two views convict `2q − n` validators. -/
-theorem final_accountable_at {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
+theorem final_accountable_at {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
+    (S : Setup) [S.Stock]
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid)
     (hnc : Compose.NoCollRun (digestOf S rho)

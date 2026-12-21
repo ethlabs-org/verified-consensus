@@ -17,7 +17,7 @@ open AsChainShape Shape Blocks Generic Obligations
 variable {V : Type} [Fintype V] [DecidableEq V]
 
 /-- The same reader's two healed stored reads are ordered by ancestry at every vote binding. -/
-theorem goldilocks_healedReadAncestry (S : Setup) (A : ContractAssumptions S) {E : Env V}
+theorem goldilocks_healedReadAncestry (S : Setup) [S.Stock] (A : ContractAssumptions S) {E : Env V}
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid) :
     HealedReadAncestry (goldilocksRunMap S rho hn hv) (K S A)

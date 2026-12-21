@@ -242,7 +242,7 @@ theorem healthy_current_read_context_at (Q : HealthyPreparationQueryAt S A V)
 /-- **The current-record read**: a ready engine reader from the heal point, read at its read
 point within the query's bound, reads its effective record; its updates are due by its stored
 clock (`update_before_stored_clock_at`). -/
-theorem healthy_current_record_read_at
+theorem healthy_current_record_read_at [S.Stock]
     (Q : HealthyPreparationQueryAt S A V)
     (D : HealthyRepairScheduleAt S A V Q)
     (O : HealthyRepairOpeningAt S A V Q D) {v : V} {i : Nat}

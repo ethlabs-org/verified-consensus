@@ -32,7 +32,7 @@ variable {S : Setup} {A : ContractAssumptions S} {V : Type} [Fintype V] [Decidab
 /-- **The high-source cover supplier of a healthy query**: for every reset record up to
 `T ≤ Q.bound` inside the deep quarantine, with the drain of its reset `4Δ` before `T`, the
 high-source cover through `Q.bound` (`healthy_high_source_cover_at`). -/
-theorem healthy_query_cover_at (Q : HealthyPreparationQueryAt S A V)
+theorem healthy_query_cover_at [S.Stock] (Q : HealthyPreparationQueryAt S A V)
     {ΔF a T hold : Time}
     (hpT : Healing.Growing.ResetPremisesUpTo Q.trace Q.keys (runProposer S Q.run.2 Q.hn)
       (digestOf S Q.run.2) Q.gst ΔF a T (runCommittee S Q.run.2 Q.hn) (K S A).params.βK hold)
@@ -54,7 +54,7 @@ theorem healthy_query_cover_at (Q : HealthyPreparationQueryAt S A V)
 through the horizon: for every reset record up to `T` within the horizon inside the deep
 quarantine, with the drain of its reset `4Δ` before `T`, the high-source cover through the
 horizon (`healthy_high_source_cover_at`). -/
-theorem final_query_cover_at (Q : FinalQueryAt S A V) {ΔF hold : Time}
+theorem final_query_cover_at [S.Stock] (Q : FinalQueryAt S A V) {ΔF hold : Time}
     (hs : Healing.Growing.HSSharedUpTo Q.trace Q.keys (digestOf S Q.run.2) Q.gst ΔF
       Q.run.2.horizon hold)
     {a T : Time}

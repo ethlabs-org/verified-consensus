@@ -163,14 +163,14 @@ def Consensus.Goldilocks.AsChainShape.Setup.optimistic : Consensus.Goldilocks.As
   #2239016543/3901922843
 def Consensus.Goldilocks.AsChainShape.Setup.optimistic._default #183048209/3277926449
 def Consensus.Goldilocks.AsChainShape.Setup.params : Consensus.Goldilocks.AsChainShape.Setup → (pub : Consensus.Model.Public) → LE.le.{0} 1 pub.n → Consensus.Goldilocks.AC.ACParams := fun S pub hn => { toParams := { n := pub.n, hn := hn, Δ := pub.ΔAC, hΔ := ⋯, slotTime := fun s => HMul.hMul.{0, 0, 0} (HMul.hMul.{0, 0, 0} 4 pub.ΔAC) (Nat.cast.{0} s), slotTime_zero := ⋯, slotTime_strictMono := ⋯, slotTime_public := ⋯, genesisRoot := S.genesisRoot, δt := S.δt }, slotTime_eq := ⋯, k := S.k, two_le_k := ⋯, c := S.c, two_le_c := ⋯, committeeSize := S.vote.committeeSize pub, optimistic := S.optimistic, deepDepth := S.deepDepth }
-  #1863553120/3413902005
+  #1863553120/325137749
 theorem Consensus.Goldilocks.AsChainShape.Setup.params._proof_1 #94630057/-
 theorem Consensus.Goldilocks.AsChainShape.Setup.params._proof_2 #3545090637/-
 theorem Consensus.Goldilocks.AsChainShape.Setup.params._proof_3 #3553406538/-
 theorem Consensus.Goldilocks.AsChainShape.Setup.params._proof_4 #882458340/-
 theorem Consensus.Goldilocks.AsChainShape.Setup.params._proof_5 #2550361704/-
 theorem Consensus.Goldilocks.AsChainShape.Setup.params._proof_6 #3031027743/-
-theorem Consensus.Goldilocks.AsChainShape.Setup.params._proof_7 #1684396462/-
+theorem Consensus.Goldilocks.AsChainShape.Setup.params._proof_7 #331969783/-
 recursor Consensus.Goldilocks.AsChainShape.Setup.rec : {motive : Consensus.Goldilocks.AsChainShape.Setup → Sort u} → ((genesisRoot δt k : Nat) → (two_le_k : LE.le.{0} 2 k) → (c : Nat) → (two_le_c : LE.le.{0} 2 c) → (vote : Consensus.Goldilocks.AsChainShape.VoteBinding) → (sign release : (pub : Consensus.Model.Public) → Fin pub.n → Consensus.Time → Bool) → (optimistic : Bool) → (deepDepth : Option.{0} Nat) → motive { genesisRoot := genesisRoot, δt := δt, k := k, two_le_k := two_le_k, c := c, two_le_c := two_le_c, vote := vote, sign := sign, release := release, optimistic := optimistic, deepDepth := deepDepth }) → (t : Consensus.Goldilocks.AsChainShape.Setup) → motive t
   #1472820242/-
 def Consensus.Goldilocks.AsChainShape.Setup.recOn : {motive : Consensus.Goldilocks.AsChainShape.Setup → Sort u} → (t : Consensus.Goldilocks.AsChainShape.Setup) → ((genesisRoot δt k : Nat) → (two_le_k : LE.le.{0} 2 k) → (c : Nat) → (two_le_c : LE.le.{0} 2 c) → (vote : Consensus.Goldilocks.AsChainShape.VoteBinding) → (sign release : (pub : Consensus.Model.Public) → Fin pub.n → Consensus.Time → Bool) → (optimistic : Bool) → (deepDepth : Option.{0} Nat) → motive { genesisRoot := genesisRoot, δt := δt, k := k, two_le_k := two_le_k, c := c, two_le_c := two_le_c, vote := vote, sign := sign, release := release, optimistic := optimistic, deepDepth := deepDepth }) → motive t := fun {motive} t mk => Consensus.Goldilocks.AsChainShape.Setup.rec.{u} mk t
@@ -1550,6 +1550,125 @@ def Consensus.Goldilocks.AC.voterBlockTree : {FGP : Type} → (sp : Consensus.Go
   #1377725167/2999281018
 def Consensus.Goldilocks.AC.voters : {n : Nat} → Set.{0} (Consensus.Goldilocks.AC.Vote n) → Set.{0} (Fin n) := fun {n} votes => Set.ofPred.{0} fun i => Exists.{1} fun x => And (Membership.mem.{0, 0} votes x) (Eq.{1} x.val i)
   #1018305916/583780127
+## ConsensusLean.Instances.Goldilocks.Spec.Common.Attestation
+induct Consensus.Goldilocks.FG.Att : Nat → Type
+  #3972626760/-
+def Consensus.Goldilocks.FG.Att.T : {n : Nat} → Consensus.Goldilocks.FG.Att n → Nat := fun n self => self.3
+  #2649360222/1477815950
+def Consensus.Goldilocks.FG.Att.WellFormed : {n : Nat} → Consensus.Goldilocks.FG.Att n → Prop := fun {n} a => And (LE.le.{0} 1 a.h) (∀ (p : Prod.{0, 0} Nat Nat), Membership.mem.{0, 0} (Option.toList.{0} a.fin) p → LT.lt.{0} (Prod.fst.{0, 0} p) a.h)
+  #2886779302/1865573677
+def Consensus.Goldilocks.FG.Att._sizeOf_1 #2649360222/3828249129
+def Consensus.Goldilocks.FG.Att._sizeOf_inst #713195659/3933588867
+def Consensus.Goldilocks.FG.Att.casesOn : {n : Nat} → {motive : Consensus.Goldilocks.FG.Att n → Sort u} → (t : Consensus.Goldilocks.FG.Att n) → ((val : Fin n) → (h T : Nat) → (timeout : Bool) → (fin : Option.{0} (Prod.{0, 0} Nat Nat)) → motive { val := val, h := h, T := T, timeout := timeout, fin := fin }) → motive t := fun {n} {motive} t mk => Consensus.Goldilocks.FG.Att.rec.{u} (fun val h T timeout fin => mk val h T timeout fin) t
+  #2547007993/2290186856
+def Consensus.Goldilocks.FG.Att.ctorIdx #2649360222/1442129766
+def Consensus.Goldilocks.FG.Att.fin : {n : Nat} → Consensus.Goldilocks.FG.Att n → Option.{0} (Prod.{0, 0} Nat Nat) := fun n self => self.5
+  #1176244179/1673121548
+def Consensus.Goldilocks.FG.Att.h : {n : Nat} → Consensus.Goldilocks.FG.Att n → Nat := fun n self => self.2
+  #2649360222/1485716994
+ctor Consensus.Goldilocks.FG.Att.mk : {n : Nat} → Fin n → Nat → Nat → Bool → Option.{0} (Prod.{0, 0} Nat Nat) → Consensus.Goldilocks.FG.Att n
+  #2008056247/-
+def Consensus.Goldilocks.FG.Att.mk._flat_ctor #2008056247/3747815163
+theorem Consensus.Goldilocks.FG.Att.mk.inj #167877712/-
+theorem Consensus.Goldilocks.FG.Att.mk.injEq #438798169/-
+def Consensus.Goldilocks.FG.Att.mk.noConfusion : {n : Nat} → {P : Sort u} → {val : Fin n} → {h T : Nat} → {timeout : Bool} → {fin : Option.{0} (Prod.{0, 0} Nat Nat)} → {val' : Fin n} → {h' T' : Nat} → {timeout' : Bool} → {fin' : Option.{0} (Prod.{0, 0} Nat Nat)} → Eq.{1} { val := val, h := h, T := T, timeout := timeout, fin := fin } { val := val', h := h', T := T', timeout := timeout', fin := fin' } → (HEq.{1} val val' → Eq.{1} h h' → Eq.{1} T T' → Eq.{1} timeout timeout' → Eq.{1} fin fin' → P) → P := fun {n} {P} {val} {h T} {timeout} {fin} {val'} {h' T'} {timeout'} {fin'} eq k => id.{u} (Consensus.Goldilocks.FG.Att.noConfusion.{u} ⋯ ⋯ k)
+  #1624523238/2276125819
+theorem Consensus.Goldilocks.FG.Att.mk.sizeOf_spec #1797412715/-
+def Consensus.Goldilocks.FG.Att.noConfusion : {P : Sort u} → {n : Nat} → {t : Consensus.Goldilocks.FG.Att n} → {n' : Nat} → {t' : Consensus.Goldilocks.FG.Att n'} → Eq.{1} n n' → HEq.{1} t t' → Consensus.Goldilocks.FG.Att.noConfusionType.{u} P t t' := fun {P} {n} {t} {n'} {t'} eq_1 eq_2 => Eq.ndrec.{u, 1} (motive := fun {n'} => {t' : Consensus.Goldilocks.FG.Att n'} → HEq.{1} t t' → Consensus.Goldilocks.FG.Att.noConfusionType.{u} P t t') (fun {t'} eq_2 => Eq.ndrec.{u, 1} (Consensus.Goldilocks.FG.Att.casesOn.{u} t fun val h T timeout fin k => k ⋯ ⋯ ⋯ ⋯ ⋯) ⋯) eq_1 eq_2
+  #90278357/3515927656
+def Consensus.Goldilocks.FG.Att.noConfusionType #3485793264/3783114303
+recursor Consensus.Goldilocks.FG.Att.rec : {n : Nat} → {motive : Consensus.Goldilocks.FG.Att n → Sort u} → ((val : Fin n) → (h T : Nat) → (timeout : Bool) → (fin : Option.{0} (Prod.{0, 0} Nat Nat)) → motive { val := val, h := h, T := T, timeout := timeout, fin := fin }) → (t : Consensus.Goldilocks.FG.Att n) → motive t
+  #2337963562/-
+def Consensus.Goldilocks.FG.Att.recOn : {n : Nat} → {motive : Consensus.Goldilocks.FG.Att n → Sort u} → (t : Consensus.Goldilocks.FG.Att n) → ((val : Fin n) → (h T : Nat) → (timeout : Bool) → (fin : Option.{0} (Prod.{0, 0} Nat Nat)) → motive { val := val, h := h, T := T, timeout := timeout, fin := fin }) → motive t := fun {n} {motive} t mk => Consensus.Goldilocks.FG.Att.rec.{u} mk t
+  #2547007993/1786919668
+def Consensus.Goldilocks.FG.Att.timeout : {n : Nat} → Consensus.Goldilocks.FG.Att n → Bool := fun n self => self.4
+  #536514937/1311039377
+def Consensus.Goldilocks.FG.Att.val : {n : Nat} → Consensus.Goldilocks.FG.Att n → Fin n := fun n self => self.1
+  #2230805609/1147516276
+induct Consensus.Goldilocks.FG.FGBlock : Nat → Type
+  #3972626760/-
+def Consensus.Goldilocks.FG.FGBlock._sizeOf_1 #1211002972/1219681740
+def Consensus.Goldilocks.FG.FGBlock._sizeOf_inst #3260853135/725930221
+def Consensus.Goldilocks.FG.FGBlock.atts : {n : Nat} → Consensus.Goldilocks.FG.FGBlock n → List.{0} (Consensus.Goldilocks.FG.Att n) := fun n self => self.4
+  #551678107/576523396
+def Consensus.Goldilocks.FG.FGBlock.casesOn : {n : Nat} → {motive : Consensus.Goldilocks.FG.FGBlock n → Sort u} → (t : Consensus.Goldilocks.FG.FGBlock n) → ((root slot : Nat) → (proposer : Fin n) → (atts : List.{0} (Consensus.Goldilocks.FG.Att n)) → (input : Nat) → motive { root := root, slot := slot, proposer := proposer, atts := atts, input := input }) → motive t := fun {n} {motive} t mk => Consensus.Goldilocks.FG.FGBlock.rec.{u} (fun root slot proposer atts input => mk root slot proposer atts input) t
+  #4133856944/2237747159
+def Consensus.Goldilocks.FG.FGBlock.ctorIdx #1211002972/1146313675
+def Consensus.Goldilocks.FG.FGBlock.input : {n : Nat} → Consensus.Goldilocks.FG.FGBlock n → Nat := fun n self => self.5
+  #1211002972/2865715551
+ctor Consensus.Goldilocks.FG.FGBlock.mk : {n : Nat} → Nat → Nat → Fin n → List.{0} (Consensus.Goldilocks.FG.Att n) → Nat → Consensus.Goldilocks.FG.FGBlock n
+  #1889352952/-
+def Consensus.Goldilocks.FG.FGBlock.mk._flat_ctor #1889352952/3115977117
+theorem Consensus.Goldilocks.FG.FGBlock.mk.inj #792964685/-
+theorem Consensus.Goldilocks.FG.FGBlock.mk.injEq #399677128/-
+def Consensus.Goldilocks.FG.FGBlock.mk.noConfusion : {n : Nat} → {P : Sort u} → {root slot : Nat} → {proposer : Fin n} → {atts : List.{0} (Consensus.Goldilocks.FG.Att n)} → {input root' slot' : Nat} → {proposer' : Fin n} → {atts' : List.{0} (Consensus.Goldilocks.FG.Att n)} → {input' : Nat} → Eq.{1} { root := root, slot := slot, proposer := proposer, atts := atts, input := input } { root := root', slot := slot', proposer := proposer', atts := atts', input := input' } → (Eq.{1} root root' → Eq.{1} slot slot' → HEq.{1} proposer proposer' → HEq.{1} atts atts' → Eq.{1} input input' → P) → P := fun {n} {P} {root slot} {proposer} {atts} {input root' slot'} {proposer'} {atts'} {input'} eq k => id.{u} (Consensus.Goldilocks.FG.FGBlock.noConfusion.{u} ⋯ ⋯ k)
+  #2823789529/1336997150
+theorem Consensus.Goldilocks.FG.FGBlock.mk.sizeOf_spec #2998895857/-
+def Consensus.Goldilocks.FG.FGBlock.noConfusion : {P : Sort u} → {n : Nat} → {t : Consensus.Goldilocks.FG.FGBlock n} → {n' : Nat} → {t' : Consensus.Goldilocks.FG.FGBlock n'} → Eq.{1} n n' → HEq.{1} t t' → Consensus.Goldilocks.FG.FGBlock.noConfusionType.{u} P t t' := fun {P} {n} {t} {n'} {t'} eq_1 eq_2 => Eq.ndrec.{u, 1} (motive := fun {n'} => {t' : Consensus.Goldilocks.FG.FGBlock n'} → HEq.{1} t t' → Consensus.Goldilocks.FG.FGBlock.noConfusionType.{u} P t t') (fun {t'} eq_2 => Eq.ndrec.{u, 1} (Consensus.Goldilocks.FG.FGBlock.casesOn.{u} t fun root slot proposer atts input k => k ⋯ ⋯ ⋯ ⋯ ⋯) ⋯) eq_1 eq_2
+  #278849540/388072059
+def Consensus.Goldilocks.FG.FGBlock.noConfusionType #2488590843/2436931733
+def Consensus.Goldilocks.FG.FGBlock.proposer : {n : Nat} → Consensus.Goldilocks.FG.FGBlock n → Fin n := fun n self => self.3
+  #2729795029/2834627484
+recursor Consensus.Goldilocks.FG.FGBlock.rec : {n : Nat} → {motive : Consensus.Goldilocks.FG.FGBlock n → Sort u} → ((root slot : Nat) → (proposer : Fin n) → (atts : List.{0} (Consensus.Goldilocks.FG.Att n)) → (input : Nat) → motive { root := root, slot := slot, proposer := proposer, atts := atts, input := input }) → (t : Consensus.Goldilocks.FG.FGBlock n) → motive t
+  #2363271855/-
+def Consensus.Goldilocks.FG.FGBlock.recOn : {n : Nat} → {motive : Consensus.Goldilocks.FG.FGBlock n → Sort u} → (t : Consensus.Goldilocks.FG.FGBlock n) → ((root slot : Nat) → (proposer : Fin n) → (atts : List.{0} (Consensus.Goldilocks.FG.Att n)) → (input : Nat) → motive { root := root, slot := slot, proposer := proposer, atts := atts, input := input }) → motive t := fun {n} {motive} t mk => Consensus.Goldilocks.FG.FGBlock.rec.{u} mk t
+  #4133856944/2724345672
+def Consensus.Goldilocks.FG.FGBlock.root : {n : Nat} → Consensus.Goldilocks.FG.FGBlock n → Nat := fun n self => self.1
+  #1211002972/66891621
+def Consensus.Goldilocks.FG.FGBlock.slot : {n : Nat} → Consensus.Goldilocks.FG.FGBlock n → Nat := fun n self => self.2
+  #1211002972/1953135999
+induct Consensus.Goldilocks.FG.QuorumRule : Nat → Type
+  #3972626760/-
+def Consensus.Goldilocks.FG.QuorumRule.On : {n : Nat} → Consensus.Goldilocks.FG.QuorumRule n → List.{0} (Consensus.Goldilocks.FG.FGBlock n) → Finset.{0} (Fin n) → Prop := fun {n} Q c A => Eq.{1} (Q.pass c A) Bool.true
+  #2969928977/3721681969
+def Consensus.Goldilocks.FG.QuorumRule._sizeOf_1 #2907702039/3102163609
+def Consensus.Goldilocks.FG.QuorumRule._sizeOf_inst #3763650895/1421688031
+def Consensus.Goldilocks.FG.QuorumRule.casesOn : {n : Nat} → {motive : Consensus.Goldilocks.FG.QuorumRule n → Sort u} → (t : Consensus.Goldilocks.FG.QuorumRule n) → ((pass : List.{0} (Consensus.Goldilocks.FG.FGBlock n) → Finset.{0} (Fin n) → Bool) → (mono : ∀ {c : List.{0} (Consensus.Goldilocks.FG.FGBlock n)} {S T : Finset.{0} (Fin n)}, LE.le.{0} S T → Eq.{1} (pass c S) Bool.true → Eq.{1} (pass c T) Bool.true) → (meet : ∀ {c : List.{0} (Consensus.Goldilocks.FG.FGBlock n)} {S T : Finset.{0} (Fin n)}, Eq.{1} (pass c S) Bool.true → Eq.{1} (pass c T) Bool.true → Finset.Nonempty.{0} (Inter.inter.{0} S T)) → motive { pass := pass, mono := mono, meet := meet }) → motive t := fun {n} {motive} t mk => Consensus.Goldilocks.FG.QuorumRule.rec.{u} (fun pass mono meet => mk pass mono meet) t
+  #3564675622/3810587524
+def Consensus.Goldilocks.FG.QuorumRule.ctorIdx #2907702039/1367466124
+theorem Consensus.Goldilocks.FG.QuorumRule.meet : ∀ {n : Nat} (self : Consensus.Goldilocks.FG.QuorumRule n) {c : List.{0} (Consensus.Goldilocks.FG.FGBlock n)} {S T : Finset.{0} (Fin n)}, Eq.{1} (self.pass c S) Bool.true → Eq.{1} (self.pass c T) Bool.true → Finset.Nonempty.{0} (Inter.inter.{0} S T)
+  #3379291387/-
+ctor Consensus.Goldilocks.FG.QuorumRule.mk : {n : Nat} → (pass : List.{0} (Consensus.Goldilocks.FG.FGBlock n) → Finset.{0} (Fin n) → Bool) → (∀ {c : List.{0} (Consensus.Goldilocks.FG.FGBlock n)} {S T : Finset.{0} (Fin n)}, LE.le.{0} S T → Eq.{1} (pass c S) Bool.true → Eq.{1} (pass c T) Bool.true) → (∀ {c : List.{0} (Consensus.Goldilocks.FG.FGBlock n)} {S T : Finset.{0} (Fin n)}, Eq.{1} (pass c S) Bool.true → Eq.{1} (pass c T) Bool.true → Finset.Nonempty.{0} (Inter.inter.{0} S T)) → Consensus.Goldilocks.FG.QuorumRule n
+  #2798883878/-
+def Consensus.Goldilocks.FG.QuorumRule.mk._flat_ctor #2798883878/1682179497
+theorem Consensus.Goldilocks.FG.QuorumRule.mk.inj #1533071377/-
+theorem Consensus.Goldilocks.FG.QuorumRule.mk.injEq #438405395/-
+def Consensus.Goldilocks.FG.QuorumRule.mk.noConfusion : {n : Nat} → {P : Sort u} → {pass : List.{0} (Consensus.Goldilocks.FG.FGBlock n) → Finset.{0} (Fin n) → Bool} → {mono : ∀ {c : List.{0} (Consensus.Goldilocks.FG.FGBlock n)} {S T : Finset.{0} (Fin n)}, LE.le.{0} S T → Eq.{1} (pass c S) Bool.true → Eq.{1} (pass c T) Bool.true} → {meet : ∀ {c : List.{0} (Consensus.Goldilocks.FG.FGBlock n)} {S T : Finset.{0} (Fin n)}, Eq.{1} (pass c S) Bool.true → Eq.{1} (pass c T) Bool.true → Finset.Nonempty.{0} (Inter.inter.{0} S T)} → {pass' : List.{0} (Consensus.Goldilocks.FG.FGBlock n) → Finset.{0} (Fin n) → Bool} → {mono' : ∀ {c : List.{0} (Consensus.Goldilocks.FG.FGBlock n)} {S T : Finset.{0} (Fin n)}, LE.le.{0} S T → Eq.{1} (pass' c S) Bool.true → Eq.{1} (pass' c T) Bool.true} → {meet' : ∀ {c : List.{0} (Consensus.Goldilocks.FG.FGBlock n)} {S T : Finset.{0} (Fin n)}, Eq.{1} (pass' c S) Bool.true → Eq.{1} (pass' c T) Bool.true → Finset.Nonempty.{0} (Inter.inter.{0} S T)} → Eq.{1} { pass := pass, mono := mono, meet := meet } { pass := pass', mono := mono', meet := meet' } → (HEq.{1} pass pass' → P) → P := fun {n} {P} {pass} {mono} {meet} {pass'} {mono'} {meet'} eq k => id.{u} (Consensus.Goldilocks.FG.QuorumRule.noConfusion.{u} ⋯ ⋯ k)
+  #2699155004/684089842
+theorem Consensus.Goldilocks.FG.QuorumRule.mk.sizeOf_spec #17366574/-
+theorem Consensus.Goldilocks.FG.QuorumRule.mono : ∀ {n : Nat} (self : Consensus.Goldilocks.FG.QuorumRule n) {c : List.{0} (Consensus.Goldilocks.FG.FGBlock n)} {S T : Finset.{0} (Fin n)}, LE.le.{0} S T → Eq.{1} (self.pass c S) Bool.true → Eq.{1} (self.pass c T) Bool.true
+  #1194809066/-
+def Consensus.Goldilocks.FG.QuorumRule.noConfusion : {P : Sort u} → {n : Nat} → {t : Consensus.Goldilocks.FG.QuorumRule n} → {n' : Nat} → {t' : Consensus.Goldilocks.FG.QuorumRule n'} → Eq.{1} n n' → HEq.{1} t t' → Consensus.Goldilocks.FG.QuorumRule.noConfusionType.{u} P t t' := fun {P} {n} {t} {n'} {t'} eq_1 eq_2 => Eq.ndrec.{u, 1} (motive := fun {n'} => {t' : Consensus.Goldilocks.FG.QuorumRule n'} → HEq.{1} t t' → Consensus.Goldilocks.FG.QuorumRule.noConfusionType.{u} P t t') (fun {t'} eq_2 => Eq.ndrec.{u, 1} (Consensus.Goldilocks.FG.QuorumRule.casesOn.{u} t fun pass mono meet k => k ⋯) ⋯) eq_1 eq_2
+  #2428312199/3233994021
+def Consensus.Goldilocks.FG.QuorumRule.noConfusionType #2552193430/3013558915
+def Consensus.Goldilocks.FG.QuorumRule.pass : {n : Nat} → Consensus.Goldilocks.FG.QuorumRule n → List.{0} (Consensus.Goldilocks.FG.FGBlock n) → Finset.{0} (Fin n) → Bool := fun n self => self.1
+  #4042162762/2955597967
+recursor Consensus.Goldilocks.FG.QuorumRule.rec : {n : Nat} → {motive : Consensus.Goldilocks.FG.QuorumRule n → Sort u} → ((pass : List.{0} (Consensus.Goldilocks.FG.FGBlock n) → Finset.{0} (Fin n) → Bool) → (mono : ∀ {c : List.{0} (Consensus.Goldilocks.FG.FGBlock n)} {S T : Finset.{0} (Fin n)}, LE.le.{0} S T → Eq.{1} (pass c S) Bool.true → Eq.{1} (pass c T) Bool.true) → (meet : ∀ {c : List.{0} (Consensus.Goldilocks.FG.FGBlock n)} {S T : Finset.{0} (Fin n)}, Eq.{1} (pass c S) Bool.true → Eq.{1} (pass c T) Bool.true → Finset.Nonempty.{0} (Inter.inter.{0} S T)) → motive { pass := pass, mono := mono, meet := meet }) → (t : Consensus.Goldilocks.FG.QuorumRule n) → motive t
+  #134220315/-
+def Consensus.Goldilocks.FG.QuorumRule.recOn : {n : Nat} → {motive : Consensus.Goldilocks.FG.QuorumRule n → Sort u} → (t : Consensus.Goldilocks.FG.QuorumRule n) → ((pass : List.{0} (Consensus.Goldilocks.FG.FGBlock n) → Finset.{0} (Fin n) → Bool) → (mono : ∀ {c : List.{0} (Consensus.Goldilocks.FG.FGBlock n)} {S T : Finset.{0} (Fin n)}, LE.le.{0} S T → Eq.{1} (pass c S) Bool.true → Eq.{1} (pass c T) Bool.true) → (meet : ∀ {c : List.{0} (Consensus.Goldilocks.FG.FGBlock n)} {S T : Finset.{0} (Fin n)}, Eq.{1} (pass c S) Bool.true → Eq.{1} (pass c T) Bool.true → Finset.Nonempty.{0} (Inter.inter.{0} S T)) → motive { pass := pass, mono := mono, meet := meet }) → motive t := fun {n} {motive} t mk => Consensus.Goldilocks.FG.QuorumRule.rec.{u} mk t
+  #3564675622/280986281
+def Consensus.Goldilocks.FG.QuorumRule.stock : (n : Nat) → LE.le.{0} 1 n → Consensus.Goldilocks.FG.QuorumRule n := fun n hn => { pass := fun x A => ((HDiv.hDiv.{0, 0, 0} (HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 2 n) 2) 3).decLe (Finset.card.{0} A)).decide (LE.le.{0} (HDiv.hDiv.{0, 0, 0} (HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 2 n) 2) 3) (Finset.card.{0} A)), mono := ⋯, meet := ⋯ }
+  #2686552465/1758932512
+theorem Consensus.Goldilocks.FG.QuorumRule.stock._proof_1 #1286109531/-
+theorem Consensus.Goldilocks.FG.QuorumRule.stock._proof_3 #3397242605/-
+def Consensus.Goldilocks.FG.instDecidableEqAtt : {n : Nat} → DecidableEq.{1} (Consensus.Goldilocks.FG.Att n) := fun {n} => Consensus.Goldilocks.FG.instDecidableEqAtt.decEq
+  #2887698755/3462771893
+def Consensus.Goldilocks.FG.instDecidableEqAtt.decEq : {n : Nat} → (x x_1 : Consensus.Goldilocks.FG.Att n) → Decidable (Eq.{1} x x_1) := fun {n} x x_1 => Consensus.Goldilocks.FG.instDecidableEqAtt.decEq.match_1.{1} (fun x x_2 => Decidable (Eq.{1} x x_2)) x x_1 fun a a_1 a_2 a_3 a_4 b b_1 b_2 b_3 b_4 => if h : Eq.{1} a b then Eq.ndrec.{1, 1} (if h : Eq.{1} a_1 b_1 then Eq.ndrec.{1, 1} (if h : Eq.{1} a_2 b_2 then Eq.ndrec.{1, 1} (if h : Eq.{1} a_3 b_3 then Eq.ndrec.{1, 1} (if h : Eq.{1} a_4 b_4 then Eq.ndrec.{1, 1} (Decidable.isTrue ⋯) h else Decidable.isFalse ⋯) h else Decidable.isFalse ⋯) h else Decidable.isFalse ⋯) h else Decidable.isFalse ⋯) h else Decidable.isFalse ⋯
+  #1431361067/3675476725
+theorem Consensus.Goldilocks.FG.instDecidableEqAtt.decEq._proof_1 #1359485051/-
+theorem Consensus.Goldilocks.FG.instDecidableEqAtt.decEq._proof_3 #3387003230/-
+theorem Consensus.Goldilocks.FG.instDecidableEqAtt.decEq._proof_4 #4206711251/-
+theorem Consensus.Goldilocks.FG.instDecidableEqAtt.decEq._proof_5 #3687357223/-
+theorem Consensus.Goldilocks.FG.instDecidableEqAtt.decEq._proof_6 #4095374580/-
+theorem Consensus.Goldilocks.FG.instDecidableEqAtt.decEq._proof_7 #3352471516/-
+def Consensus.Goldilocks.FG.instDecidableEqAtt.decEq.match_1 #1386754222/39645202
+def Consensus.Goldilocks.FG.instDecidablePredFinsetFinOn : {n : Nat} → (Q : Consensus.Goldilocks.FG.QuorumRule n) → (c : List.{0} (Consensus.Goldilocks.FG.FGBlock n)) → DecidablePred.{1} (Q.On c) := fun {n} Q c A => Consensus.Goldilocks.FG.instDecidablePredFinsetFinOn._aux_1 Q c A
+  #3832560856/3021156921
+def Consensus.Goldilocks.FG.instDecidablePredFinsetFinOn._aux_1 #2761950392/2041737499
+def Consensus.Goldilocks.FG.instDecidableWellFormed : {n : Nat} → (a : Consensus.Goldilocks.FG.Att n) → Decidable a.WellFormed := fun {n} a => { decide := ((Nat.decLe 1 a.h).decide (LE.le.{0} 1 a.h)).and ((List.decidableBAll.{0} (fun p => LT.lt.{0} (Prod.fst.{0, 0} p) a.h) (Option.toList.{0} a.fin)).decide (∀ (p : Prod.{0, 0} Nat Nat), Membership.mem.{0, 0} (Option.toList.{0} a.fin) p → LT.lt.{0} (Prod.fst.{0, 0} p) a.h)), reflects_decide := ⋯ }
+  #3069772369/3915639108
+theorem Consensus.Goldilocks.FG.instDecidableWellFormed._proof_1 #2505455440/-
+theorem _private.ConsensusLean.Instances.Goldilocks.Spec.Common.Attestation.0.Consensus.Goldilocks.FG.QuorumRule.stock._proof_2 #775218126/-
 ## ConsensusLean.Instances.Goldilocks.Spec.Common.Block
 induct Consensus.Goldilocks.Block : Nat → Type → Type → Type
   #3152367867/-
@@ -1592,10 +1711,10 @@ induct Consensus.Goldilocks.Params : Type
   #3931117990/-
 def Consensus.Goldilocks.Params.IsPublic : Consensus.Goldilocks.Params → Consensus.Time → Prop := fun P t => Dvd.dvd.{0} P.Δ t
   #1122276536/898474652
-def Consensus.Goldilocks.Params._sizeOf_1 #537484970/637495475
+def Consensus.Goldilocks.Params._sizeOf_1 #537484970/2286343889
 def Consensus.Goldilocks.Params._sizeOf_inst #137000930/3706863277
-def Consensus.Goldilocks.Params.casesOn : {motive : Consensus.Goldilocks.Params → Sort u} → (t : Consensus.Goldilocks.Params) → ((n : Nat) → (hn : LE.le.{0} 1 n) → (Δ : Consensus.Time) → (hΔ : LT.lt.{0} 0 Δ) → (slotTime : Nat → Consensus.Time) → (slotTime_zero : Eq.{1} (slotTime 0) 0) → (slotTime_strictMono : StrictMono.{0, 0} slotTime) → (slotTime_public : ∀ (s : Nat), Dvd.dvd.{0} Δ (slotTime s)) → (genesisRoot δt : Nat) → motive { n := n, hn := hn, Δ := Δ, hΔ := hΔ, slotTime := slotTime, slotTime_zero := slotTime_zero, slotTime_strictMono := slotTime_strictMono, slotTime_public := slotTime_public, genesisRoot := genesisRoot, δt := δt }) → motive t := fun {motive} t mk => Consensus.Goldilocks.Params.rec.{u} (fun n hn Δ hΔ slotTime slotTime_zero slotTime_strictMono slotTime_public genesisRoot δt => mk n hn Δ hΔ slotTime slotTime_zero slotTime_strictMono slotTime_public genesisRoot δt) t
-  #2990771883/2498237467
+def Consensus.Goldilocks.Params.casesOn : {motive : Consensus.Goldilocks.Params → Sort u} → (t : Consensus.Goldilocks.Params) → ((n : Nat) → (hn : LE.le.{0} 1 n) → (Δ : Consensus.Time) → (hΔ : LT.lt.{0} 0 Δ) → (slotTime : Nat → Consensus.Time) → (slotTime_zero : Eq.{1} (slotTime 0) 0) → (slotTime_strictMono : StrictMono.{0, 0} slotTime) → (slotTime_public : ∀ (s : Nat), Dvd.dvd.{0} Δ (slotTime s)) → (genesisRoot δt : Nat) → (quorum : Consensus.Goldilocks.FG.QuorumRule n) → motive { n := n, hn := hn, Δ := Δ, hΔ := hΔ, slotTime := slotTime, slotTime_zero := slotTime_zero, slotTime_strictMono := slotTime_strictMono, slotTime_public := slotTime_public, genesisRoot := genesisRoot, δt := δt, quorum := quorum }) → motive t := fun {motive} t mk => Consensus.Goldilocks.Params.rec.{u} (fun n hn Δ hΔ slotTime slotTime_zero slotTime_strictMono slotTime_public genesisRoot δt quorum => mk n hn Δ hΔ slotTime slotTime_zero slotTime_strictMono slotTime_public genesisRoot δt quorum) t
+  #1512367340/1175794674
 def Consensus.Goldilocks.Params.ctorIdx #537484970/3115559978
 def Consensus.Goldilocks.Params.genesisRoot : Consensus.Goldilocks.Params → Nat := fun self => self.9
   #537484970/3081760320
@@ -1603,23 +1722,26 @@ theorem Consensus.Goldilocks.Params.hn : ∀ (self : Consensus.Goldilocks.Params
   #1406815285/-
 theorem Consensus.Goldilocks.Params.hΔ : ∀ (self : Consensus.Goldilocks.Params), LT.lt.{0} 0 self.Δ
   #2340161402/-
-ctor Consensus.Goldilocks.Params.mk : (n : Nat) → LE.le.{0} 1 n → (Δ : Consensus.Time) → LT.lt.{0} 0 Δ → (slotTime : Nat → Consensus.Time) → Eq.{1} (slotTime 0) 0 → StrictMono.{0, 0} slotTime → (∀ (s : Nat), Dvd.dvd.{0} Δ (slotTime s)) → Nat → Nat → Consensus.Goldilocks.Params
-  #1959381224/-
-def Consensus.Goldilocks.Params.mk._flat_ctor #1959381224/1064138700
-theorem Consensus.Goldilocks.Params.mk.inj #805994428/-
-theorem Consensus.Goldilocks.Params.mk.injEq #1544956914/-
-def Consensus.Goldilocks.Params.mk.noConfusion : {P : Sort u} → {n : Nat} → {hn : LE.le.{0} 1 n} → {Δ : Consensus.Time} → {hΔ : LT.lt.{0} 0 Δ} → {slotTime : Nat → Consensus.Time} → {slotTime_zero : Eq.{1} (slotTime 0) 0} → {slotTime_strictMono : StrictMono.{0, 0} slotTime} → {slotTime_public : ∀ (s : Nat), Dvd.dvd.{0} Δ (slotTime s)} → {genesisRoot δt n' : Nat} → {hn' : LE.le.{0} 1 n'} → {Δ' : Consensus.Time} → {hΔ' : LT.lt.{0} 0 Δ'} → {slotTime' : Nat → Consensus.Time} → {slotTime_zero' : Eq.{1} (slotTime' 0) 0} → {slotTime_strictMono' : StrictMono.{0, 0} slotTime'} → {slotTime_public' : ∀ (s : Nat), Dvd.dvd.{0} Δ' (slotTime' s)} → {genesisRoot' δt' : Nat} → Eq.{1} { n := n, hn := hn, Δ := Δ, hΔ := hΔ, slotTime := slotTime, slotTime_zero := slotTime_zero, slotTime_strictMono := slotTime_strictMono, slotTime_public := slotTime_public, genesisRoot := genesisRoot, δt := δt } { n := n', hn := hn', Δ := Δ', hΔ := hΔ', slotTime := slotTime', slotTime_zero := slotTime_zero', slotTime_strictMono := slotTime_strictMono', slotTime_public := slotTime_public', genesisRoot := genesisRoot', δt := δt' } → (Eq.{1} n n' → Eq.{1} Δ Δ' → Eq.{1} slotTime slotTime' → Eq.{1} genesisRoot genesisRoot' → Eq.{1} δt δt' → P) → P := fun {P} {n} {hn} {Δ} {hΔ} {slotTime} {slotTime_zero} {slotTime_strictMono} {slotTime_public} {genesisRoot δt n'} {hn'} {Δ'} {hΔ'} {slotTime'} {slotTime_zero'} {slotTime_strictMono'} {slotTime_public'} {genesisRoot' δt'} eq k => id.{u} (Consensus.Goldilocks.Params.noConfusion.{u} eq k)
-  #2689725639/2129210217
-theorem Consensus.Goldilocks.Params.mk.sizeOf_spec #2248267995/-
+ctor Consensus.Goldilocks.Params.mk : (n : Nat) → LE.le.{0} 1 n → (Δ : Consensus.Time) → LT.lt.{0} 0 Δ → (slotTime : Nat → Consensus.Time) → Eq.{1} (slotTime 0) 0 → StrictMono.{0, 0} slotTime → (∀ (s : Nat), Dvd.dvd.{0} Δ (slotTime s)) → Nat → Nat → Consensus.Goldilocks.FG.QuorumRule n → Consensus.Goldilocks.Params
+  #2900348964/-
+def Consensus.Goldilocks.Params.mk._flat_ctor #2900348964/216176370
+theorem Consensus.Goldilocks.Params.mk.inj #3340556286/-
+theorem Consensus.Goldilocks.Params.mk.injEq #3624217691/-
+def Consensus.Goldilocks.Params.mk.noConfusion : {P : Sort u} → {n : Nat} → {hn : LE.le.{0} 1 n} → {Δ : Consensus.Time} → {hΔ : LT.lt.{0} 0 Δ} → {slotTime : Nat → Consensus.Time} → {slotTime_zero : Eq.{1} (slotTime 0) 0} → {slotTime_strictMono : StrictMono.{0, 0} slotTime} → {slotTime_public : ∀ (s : Nat), Dvd.dvd.{0} Δ (slotTime s)} → {genesisRoot δt : Nat} → {quorum : Consensus.Goldilocks.FG.QuorumRule n} → {n' : Nat} → {hn' : LE.le.{0} 1 n'} → {Δ' : Consensus.Time} → {hΔ' : LT.lt.{0} 0 Δ'} → {slotTime' : Nat → Consensus.Time} → {slotTime_zero' : Eq.{1} (slotTime' 0) 0} → {slotTime_strictMono' : StrictMono.{0, 0} slotTime'} → {slotTime_public' : ∀ (s : Nat), Dvd.dvd.{0} Δ' (slotTime' s)} → {genesisRoot' δt' : Nat} → {quorum' : Consensus.Goldilocks.FG.QuorumRule n'} → Eq.{1} { n := n, hn := hn, Δ := Δ, hΔ := hΔ, slotTime := slotTime, slotTime_zero := slotTime_zero, slotTime_strictMono := slotTime_strictMono, slotTime_public := slotTime_public, genesisRoot := genesisRoot, δt := δt, quorum := quorum } { n := n', hn := hn', Δ := Δ', hΔ := hΔ', slotTime := slotTime', slotTime_zero := slotTime_zero', slotTime_strictMono := slotTime_strictMono', slotTime_public := slotTime_public', genesisRoot := genesisRoot', δt := δt', quorum := quorum' } → (Eq.{1} n n' → Eq.{1} Δ Δ' → Eq.{1} slotTime slotTime' → Eq.{1} genesisRoot genesisRoot' → Eq.{1} δt δt' → HEq.{1} quorum quorum' → P) → P := fun {P} {n} {hn} {Δ} {hΔ} {slotTime} {slotTime_zero} {slotTime_strictMono} {slotTime_public} {genesisRoot δt} {quorum} {n'} {hn'} {Δ'} {hΔ'} {slotTime'} {slotTime_zero'} {slotTime_strictMono'} {slotTime_public'} {genesisRoot' δt'} {quorum'} eq k => id.{u} (Consensus.Goldilocks.Params.noConfusion.{u} eq k)
+  #3160439720/3702429981
+theorem Consensus.Goldilocks.Params.mk.sizeOf_spec #3792355918/-
 def Consensus.Goldilocks.Params.n : Consensus.Goldilocks.Params → Nat := fun self => self.1
   #537484970/695514673
-def Consensus.Goldilocks.Params.noConfusion : {P : Sort u} → {t t' : Consensus.Goldilocks.Params} → Eq.{1} t t' → Consensus.Goldilocks.Params.noConfusionType.{u} P t t' := fun {P} {t t'} eq => Eq.ndrec.{u, 1} (Consensus.Goldilocks.Params.casesOn.{u} t fun n hn Δ hΔ slotTime slotTime_zero slotTime_strictMono slotTime_public genesisRoot δt k => k ⋯ ⋯ ⋯ ⋯ ⋯) eq
-  #2120553478/441995666
-def Consensus.Goldilocks.Params.noConfusionType #638551195/1549748591
-recursor Consensus.Goldilocks.Params.rec : {motive : Consensus.Goldilocks.Params → Sort u} → ((n : Nat) → (hn : LE.le.{0} 1 n) → (Δ : Consensus.Time) → (hΔ : LT.lt.{0} 0 Δ) → (slotTime : Nat → Consensus.Time) → (slotTime_zero : Eq.{1} (slotTime 0) 0) → (slotTime_strictMono : StrictMono.{0, 0} slotTime) → (slotTime_public : ∀ (s : Nat), Dvd.dvd.{0} Δ (slotTime s)) → (genesisRoot δt : Nat) → motive { n := n, hn := hn, Δ := Δ, hΔ := hΔ, slotTime := slotTime, slotTime_zero := slotTime_zero, slotTime_strictMono := slotTime_strictMono, slotTime_public := slotTime_public, genesisRoot := genesisRoot, δt := δt }) → (t : Consensus.Goldilocks.Params) → motive t
-  #2385248420/-
-def Consensus.Goldilocks.Params.recOn : {motive : Consensus.Goldilocks.Params → Sort u} → (t : Consensus.Goldilocks.Params) → ((n : Nat) → (hn : LE.le.{0} 1 n) → (Δ : Consensus.Time) → (hΔ : LT.lt.{0} 0 Δ) → (slotTime : Nat → Consensus.Time) → (slotTime_zero : Eq.{1} (slotTime 0) 0) → (slotTime_strictMono : StrictMono.{0, 0} slotTime) → (slotTime_public : ∀ (s : Nat), Dvd.dvd.{0} Δ (slotTime s)) → (genesisRoot δt : Nat) → motive { n := n, hn := hn, Δ := Δ, hΔ := hΔ, slotTime := slotTime, slotTime_zero := slotTime_zero, slotTime_strictMono := slotTime_strictMono, slotTime_public := slotTime_public, genesisRoot := genesisRoot, δt := δt }) → motive t := fun {motive} t mk => Consensus.Goldilocks.Params.rec.{u} mk t
-  #2990771883/1762002674
+def Consensus.Goldilocks.Params.noConfusion : {P : Sort u} → {t t' : Consensus.Goldilocks.Params} → Eq.{1} t t' → Consensus.Goldilocks.Params.noConfusionType.{u} P t t' := fun {P} {t t'} eq => Eq.ndrec.{u, 1} (Consensus.Goldilocks.Params.casesOn.{u} t fun n hn Δ hΔ slotTime slotTime_zero slotTime_strictMono slotTime_public genesisRoot δt quorum k => k ⋯ ⋯ ⋯ ⋯ ⋯ ⋯) eq
+  #2120553478/3497819633
+def Consensus.Goldilocks.Params.noConfusionType #638551195/1360305997
+def Consensus.Goldilocks.Params.quorum : (self : Consensus.Goldilocks.Params) → Consensus.Goldilocks.FG.QuorumRule self.n := fun self => self.11
+  #569810660/1887630945
+def Consensus.Goldilocks.Params.quorum._default #2686552465/2523493856
+recursor Consensus.Goldilocks.Params.rec : {motive : Consensus.Goldilocks.Params → Sort u} → ((n : Nat) → (hn : LE.le.{0} 1 n) → (Δ : Consensus.Time) → (hΔ : LT.lt.{0} 0 Δ) → (slotTime : Nat → Consensus.Time) → (slotTime_zero : Eq.{1} (slotTime 0) 0) → (slotTime_strictMono : StrictMono.{0, 0} slotTime) → (slotTime_public : ∀ (s : Nat), Dvd.dvd.{0} Δ (slotTime s)) → (genesisRoot δt : Nat) → (quorum : Consensus.Goldilocks.FG.QuorumRule n) → motive { n := n, hn := hn, Δ := Δ, hΔ := hΔ, slotTime := slotTime, slotTime_zero := slotTime_zero, slotTime_strictMono := slotTime_strictMono, slotTime_public := slotTime_public, genesisRoot := genesisRoot, δt := δt, quorum := quorum }) → (t : Consensus.Goldilocks.Params) → motive t
+  #3926108702/-
+def Consensus.Goldilocks.Params.recOn : {motive : Consensus.Goldilocks.Params → Sort u} → (t : Consensus.Goldilocks.Params) → ((n : Nat) → (hn : LE.le.{0} 1 n) → (Δ : Consensus.Time) → (hΔ : LT.lt.{0} 0 Δ) → (slotTime : Nat → Consensus.Time) → (slotTime_zero : Eq.{1} (slotTime 0) 0) → (slotTime_strictMono : StrictMono.{0, 0} slotTime) → (slotTime_public : ∀ (s : Nat), Dvd.dvd.{0} Δ (slotTime s)) → (genesisRoot δt : Nat) → (quorum : Consensus.Goldilocks.FG.QuorumRule n) → motive { n := n, hn := hn, Δ := Δ, hΔ := hΔ, slotTime := slotTime, slotTime_zero := slotTime_zero, slotTime_strictMono := slotTime_strictMono, slotTime_public := slotTime_public, genesisRoot := genesisRoot, δt := δt, quorum := quorum }) → motive t := fun {motive} t mk => Consensus.Goldilocks.Params.rec.{u} mk t
+  #1512367340/2895376783
 def Consensus.Goldilocks.Params.slotOf : Consensus.Goldilocks.Params → Consensus.Time → Nat := fun P t => Nat.findGreatest (fun s => LE.le.{0} (P.slotTime s) t) (Int.toNat t)
   #1388178976/1541342498
 def Consensus.Goldilocks.Params.slotTime : Consensus.Goldilocks.Params → Nat → Consensus.Time := fun self => self.5
@@ -1708,40 +1830,6 @@ theorem Consensus.Goldilocks.FG.instDecidableSlashable._proof_1 #170842743/-
 def Consensus.Goldilocks.FG.slashable : {n : Nat} → Consensus.Goldilocks.FG.Att n → Consensus.Goldilocks.FG.Att n → Prop := fun {n} a b => And (Eq.{1} a.val b.val) (Or (Consensus.Goldilocks.FG.e1 a b) (Or (Consensus.Goldilocks.FG.e1 b a) (Consensus.Goldilocks.FG.e2 a b)))
   #415719116/1817639436
 ## ConsensusLean.Instances.Goldilocks.Spec.FG.State
-induct Consensus.Goldilocks.FG.Att : Nat → Type
-  #3972626760/-
-def Consensus.Goldilocks.FG.Att.T : {n : Nat} → Consensus.Goldilocks.FG.Att n → Nat := fun n self => self.3
-  #2649360222/1477815950
-def Consensus.Goldilocks.FG.Att.WellFormed : {n : Nat} → Consensus.Goldilocks.FG.Att n → Prop := fun {n} a => And (LE.le.{0} 1 a.h) (∀ (p : Prod.{0, 0} Nat Nat), Membership.mem.{0, 0} (Option.toList.{0} a.fin) p → LT.lt.{0} (Prod.fst.{0, 0} p) a.h)
-  #2886779302/1865573677
-def Consensus.Goldilocks.FG.Att._sizeOf_1 #2649360222/3828249129
-def Consensus.Goldilocks.FG.Att._sizeOf_inst #713195659/3933588867
-def Consensus.Goldilocks.FG.Att.casesOn : {n : Nat} → {motive : Consensus.Goldilocks.FG.Att n → Sort u} → (t : Consensus.Goldilocks.FG.Att n) → ((val : Fin n) → (h T : Nat) → (timeout : Bool) → (fin : Option.{0} (Prod.{0, 0} Nat Nat)) → motive { val := val, h := h, T := T, timeout := timeout, fin := fin }) → motive t := fun {n} {motive} t mk => Consensus.Goldilocks.FG.Att.rec.{u} (fun val h T timeout fin => mk val h T timeout fin) t
-  #2547007993/2290186856
-def Consensus.Goldilocks.FG.Att.ctorIdx #2649360222/1442129766
-def Consensus.Goldilocks.FG.Att.fin : {n : Nat} → Consensus.Goldilocks.FG.Att n → Option.{0} (Prod.{0, 0} Nat Nat) := fun n self => self.5
-  #1176244179/1673121548
-def Consensus.Goldilocks.FG.Att.h : {n : Nat} → Consensus.Goldilocks.FG.Att n → Nat := fun n self => self.2
-  #2649360222/1485716994
-ctor Consensus.Goldilocks.FG.Att.mk : {n : Nat} → Fin n → Nat → Nat → Bool → Option.{0} (Prod.{0, 0} Nat Nat) → Consensus.Goldilocks.FG.Att n
-  #2008056247/-
-def Consensus.Goldilocks.FG.Att.mk._flat_ctor #2008056247/3747815163
-theorem Consensus.Goldilocks.FG.Att.mk.inj #167877712/-
-theorem Consensus.Goldilocks.FG.Att.mk.injEq #438798169/-
-def Consensus.Goldilocks.FG.Att.mk.noConfusion : {n : Nat} → {P : Sort u} → {val : Fin n} → {h T : Nat} → {timeout : Bool} → {fin : Option.{0} (Prod.{0, 0} Nat Nat)} → {val' : Fin n} → {h' T' : Nat} → {timeout' : Bool} → {fin' : Option.{0} (Prod.{0, 0} Nat Nat)} → Eq.{1} { val := val, h := h, T := T, timeout := timeout, fin := fin } { val := val', h := h', T := T', timeout := timeout', fin := fin' } → (HEq.{1} val val' → Eq.{1} h h' → Eq.{1} T T' → Eq.{1} timeout timeout' → Eq.{1} fin fin' → P) → P := fun {n} {P} {val} {h T} {timeout} {fin} {val'} {h' T'} {timeout'} {fin'} eq k => id.{u} (Consensus.Goldilocks.FG.Att.noConfusion.{u} ⋯ ⋯ k)
-  #1624523238/2276125819
-theorem Consensus.Goldilocks.FG.Att.mk.sizeOf_spec #1797412715/-
-def Consensus.Goldilocks.FG.Att.noConfusion : {P : Sort u} → {n : Nat} → {t : Consensus.Goldilocks.FG.Att n} → {n' : Nat} → {t' : Consensus.Goldilocks.FG.Att n'} → Eq.{1} n n' → HEq.{1} t t' → Consensus.Goldilocks.FG.Att.noConfusionType.{u} P t t' := fun {P} {n} {t} {n'} {t'} eq_1 eq_2 => Eq.ndrec.{u, 1} (motive := fun {n'} => {t' : Consensus.Goldilocks.FG.Att n'} → HEq.{1} t t' → Consensus.Goldilocks.FG.Att.noConfusionType.{u} P t t') (fun {t'} eq_2 => Eq.ndrec.{u, 1} (Consensus.Goldilocks.FG.Att.casesOn.{u} t fun val h T timeout fin k => k ⋯ ⋯ ⋯ ⋯ ⋯) ⋯) eq_1 eq_2
-  #90278357/3515927656
-def Consensus.Goldilocks.FG.Att.noConfusionType #3485793264/3783114303
-recursor Consensus.Goldilocks.FG.Att.rec : {n : Nat} → {motive : Consensus.Goldilocks.FG.Att n → Sort u} → ((val : Fin n) → (h T : Nat) → (timeout : Bool) → (fin : Option.{0} (Prod.{0, 0} Nat Nat)) → motive { val := val, h := h, T := T, timeout := timeout, fin := fin }) → (t : Consensus.Goldilocks.FG.Att n) → motive t
-  #2337963562/-
-def Consensus.Goldilocks.FG.Att.recOn : {n : Nat} → {motive : Consensus.Goldilocks.FG.Att n → Sort u} → (t : Consensus.Goldilocks.FG.Att n) → ((val : Fin n) → (h T : Nat) → (timeout : Bool) → (fin : Option.{0} (Prod.{0, 0} Nat Nat)) → motive { val := val, h := h, T := T, timeout := timeout, fin := fin }) → motive t := fun {n} {motive} t mk => Consensus.Goldilocks.FG.Att.rec.{u} mk t
-  #2547007993/1786919668
-def Consensus.Goldilocks.FG.Att.timeout : {n : Nat} → Consensus.Goldilocks.FG.Att n → Bool := fun n self => self.4
-  #536514937/1311039377
-def Consensus.Goldilocks.FG.Att.val : {n : Nat} → Consensus.Goldilocks.FG.Att n → Fin n := fun n self => self.1
-  #2230805609/1147516276
 induct Consensus.Goldilocks.FG.ChainState : Nat → Type
   #3972626760/-
 def Consensus.Goldilocks.FG.ChainState.F : {n : Nat} → Consensus.Goldilocks.FG.ChainState n → Nat := fun n self => self.12
@@ -1754,12 +1842,14 @@ def Consensus.Goldilocks.FG.ChainState.Th : {n : Nat} → Consensus.Goldilocks.F
   #812536027/1457349037
 def Consensus.Goldilocks.FG.ChainState.ThSlot : {n : Nat} → Consensus.Goldilocks.FG.ChainState n → Nat := fun n self => self.5
   #812536027/2926289956
-def Consensus.Goldilocks.FG.ChainState._sizeOf_1 #812536027/3195017875
+def Consensus.Goldilocks.FG.ChainState._sizeOf_1 #812536027/3337625099
 def Consensus.Goldilocks.FG.ChainState._sizeOf_inst #3601451734/3537905245
-def Consensus.Goldilocks.FG.ChainState.advance : {n : Nat} → Consensus.Goldilocks.FG.ChainState n → Consensus.Goldilocks.FG.ChainState n := fun {n} σ => { L := σ.L, s := σ.s, h := HAdd.hAdd.{0, 0, 0} σ.h 1, Th := σ.L, ThSlot := σ.s, target := EmptyCollection.emptyCollection.{0}, prog := EmptyCollection.emptyCollection.{0}, pending := σ.pending, fin := σ.fin, J := σ.J, hj := σ.hj, F := σ.F, hF := σ.hF }
-  #3337902259/572408061
-def Consensus.Goldilocks.FG.ChainState.casesOn : {n : Nat} → {motive : Consensus.Goldilocks.FG.ChainState n → Sort u} → (t : Consensus.Goldilocks.FG.ChainState n) → ((L s h Th ThSlot : Nat) → (target prog : Finset.{0} (Fin n)) → (pending : List.{0} (Prod.{0, 0} Nat Nat)) → (fin : Nat → Finset.{0} (Fin n)) → (J hj F hF : Nat) → motive { L := L, s := s, h := h, Th := Th, ThSlot := ThSlot, target := target, prog := prog, pending := pending, fin := fin, J := J, hj := hj, F := F, hF := hF }) → motive t := fun {n} {motive} t mk => Consensus.Goldilocks.FG.ChainState.rec.{u} (fun L s h Th ThSlot target prog pending fin J hj F hF => mk L s h Th ThSlot target prog pending fin J hj F hF) t
-  #2951073075/4010593286
+def Consensus.Goldilocks.FG.ChainState.advance : {n : Nat} → Consensus.Goldilocks.FG.ChainState n → Consensus.Goldilocks.FG.ChainState n := fun {n} σ => { L := σ.L, s := σ.s, h := HAdd.hAdd.{0, 0, 0} σ.h 1, Th := σ.L, ThSlot := σ.s, target := EmptyCollection.emptyCollection.{0}, prog := EmptyCollection.emptyCollection.{0}, pending := σ.pending, fin := σ.fin, J := σ.J, hj := σ.hj, F := σ.F, hF := σ.hF, chain := σ.chain }
+  #3337902259/1686062583
+def Consensus.Goldilocks.FG.ChainState.casesOn : {n : Nat} → {motive : Consensus.Goldilocks.FG.ChainState n → Sort u} → (t : Consensus.Goldilocks.FG.ChainState n) → ((L s h Th ThSlot : Nat) → (target prog : Finset.{0} (Fin n)) → (pending : List.{0} (Prod.{0, 0} Nat Nat)) → (fin : Nat → Finset.{0} (Fin n)) → (J hj F hF : Nat) → (chain : List.{0} (Consensus.Goldilocks.FG.FGBlock n)) → motive { L := L, s := s, h := h, Th := Th, ThSlot := ThSlot, target := target, prog := prog, pending := pending, fin := fin, J := J, hj := hj, F := F, hF := hF, chain := chain }) → motive t := fun {n} {motive} t mk => Consensus.Goldilocks.FG.ChainState.rec.{u} (fun L s h Th ThSlot target prog pending fin J hj F hF chain => mk L s h Th ThSlot target prog pending fin J hj F hF chain) t
+  #2796665507/3791655528
+def Consensus.Goldilocks.FG.ChainState.chain : {n : Nat} → Consensus.Goldilocks.FG.ChainState n → List.{0} (Consensus.Goldilocks.FG.FGBlock n) := fun n self => self.14
+  #4175321505/1907092304
 def Consensus.Goldilocks.FG.ChainState.ctorIdx #812536027/3816012089
 def Consensus.Goldilocks.FG.ChainState.fin : {n : Nat} → Consensus.Goldilocks.FG.ChainState n → Nat → Finset.{0} (Fin n) := fun n self => self.9
   #1362072102/2610094940
@@ -1769,8 +1859,8 @@ def Consensus.Goldilocks.FG.ChainState.hF : {n : Nat} → Consensus.Goldilocks.F
   #812536027/1723021906
 def Consensus.Goldilocks.FG.ChainState.hj : {n : Nat} → Consensus.Goldilocks.FG.ChainState n → Nat := fun n self => self.11
   #812536027/4010627211
-def Consensus.Goldilocks.FG.ChainState.init : (gp : Consensus.Goldilocks.FG.FGParams) → Consensus.Goldilocks.FG.ChainState gp.n := fun gp => { L := gp.genesis, s := 0, h := 1, Th := gp.genesis, ThSlot := 0, target := EmptyCollection.emptyCollection.{0}, prog := EmptyCollection.emptyCollection.{0}, pending := List.nil.{0}, fin := fun x => EmptyCollection.emptyCollection.{0}, J := gp.genesis, hj := 0, F := gp.genesis, hF := 0 }
-  #26186882/1486870741
+def Consensus.Goldilocks.FG.ChainState.init : (gp : Consensus.Goldilocks.FG.FGParams) → Consensus.Goldilocks.FG.ChainState gp.n := fun gp => { L := gp.genesis, s := 0, h := 1, Th := gp.genesis, ThSlot := 0, target := EmptyCollection.emptyCollection.{0}, prog := EmptyCollection.emptyCollection.{0}, pending := List.nil.{0}, fin := fun x => EmptyCollection.emptyCollection.{0}, J := gp.genesis, hj := 0, F := gp.genesis, hF := 0, chain := List.nil.{0} }
+  #26186882/1195431378
 def Consensus.Goldilocks.FG.ChainState.instDecidablePreviousHeightJustified : {n : Nat} → (σ : Consensus.Goldilocks.FG.ChainState n) → Decidable σ.previousHeightJustified := fun {n} σ => { decide := ((Nat.decLt 0 σ.hj).decide (LT.lt.{0} 0 σ.hj)).and ((instDecidableEqNat (HAdd.hAdd.{0, 0, 0} σ.hj 1) σ.h).decide (Eq.{1} (HAdd.hAdd.{0, 0, 0} σ.hj 1) σ.h)), reflects_decide := ⋯ }
   #3650310514/2413940077
 theorem Consensus.Goldilocks.FG.ChainState.instDecidablePreviousHeightJustified._proof_1 #1430136524/-
@@ -1778,133 +1868,92 @@ def Consensus.Goldilocks.FG.ChainState.instDecidableValidAtt : {n : Nat} → (σ
   #3994240871/1763283199
 theorem Consensus.Goldilocks.FG.ChainState.instDecidableValidAtt._proof_1 #504311985/-
 theorem Consensus.Goldilocks.FG.ChainState.instDecidableValidAtt._proof_2 #3845145719/-
-ctor Consensus.Goldilocks.FG.ChainState.mk : {n : Nat} → Nat → Nat → Nat → Nat → Nat → Finset.{0} (Fin n) → Finset.{0} (Fin n) → List.{0} (Prod.{0, 0} Nat Nat) → (Nat → Finset.{0} (Fin n)) → Nat → Nat → Nat → Nat → Consensus.Goldilocks.FG.ChainState n
-  #3400497626/-
-def Consensus.Goldilocks.FG.ChainState.mk._flat_ctor #3400497626/771878503
-theorem Consensus.Goldilocks.FG.ChainState.mk.inj #3040662260/-
-theorem Consensus.Goldilocks.FG.ChainState.mk.injEq #917118439/-
-def Consensus.Goldilocks.FG.ChainState.mk.noConfusion : {n : Nat} → {P : Sort u} → {L s h Th ThSlot : Nat} → {target prog : Finset.{0} (Fin n)} → {pending : List.{0} (Prod.{0, 0} Nat Nat)} → {fin : Nat → Finset.{0} (Fin n)} → {J hj F hF L' s' h' Th' ThSlot' : Nat} → {target' prog' : Finset.{0} (Fin n)} → {pending' : List.{0} (Prod.{0, 0} Nat Nat)} → {fin' : Nat → Finset.{0} (Fin n)} → {J' hj' F' hF' : Nat} → Eq.{1} { L := L, s := s, h := h, Th := Th, ThSlot := ThSlot, target := target, prog := prog, pending := pending, fin := fin, J := J, hj := hj, F := F, hF := hF } { L := L', s := s', h := h', Th := Th', ThSlot := ThSlot', target := target', prog := prog', pending := pending', fin := fin', J := J', hj := hj', F := F', hF := hF' } → (Eq.{1} L L' → Eq.{1} s s' → Eq.{1} h h' → Eq.{1} Th Th' → Eq.{1} ThSlot ThSlot' → HEq.{1} target target' → HEq.{1} prog prog' → Eq.{1} pending pending' → HEq.{1} fin fin' → Eq.{1} J J' → Eq.{1} hj hj' → Eq.{1} F F' → Eq.{1} hF hF' → P) → P := fun {n} {P} {L s h Th ThSlot} {target prog} {pending} {fin} {J hj F hF L' s' h' Th' ThSlot'} {target' prog'} {pending'} {fin'} {J' hj' F' hF'} eq k => id.{u} (Consensus.Goldilocks.FG.ChainState.noConfusion.{u} ⋯ ⋯ k)
-  #2524253742/4156914382
-theorem Consensus.Goldilocks.FG.ChainState.mk.sizeOf_spec #1787993362/-
-def Consensus.Goldilocks.FG.ChainState.noConfusion : {P : Sort u} → {n : Nat} → {t : Consensus.Goldilocks.FG.ChainState n} → {n' : Nat} → {t' : Consensus.Goldilocks.FG.ChainState n'} → Eq.{1} n n' → HEq.{1} t t' → Consensus.Goldilocks.FG.ChainState.noConfusionType.{u} P t t' := fun {P} {n} {t} {n'} {t'} eq_1 eq_2 => Eq.ndrec.{u, 1} (motive := fun {n'} => {t' : Consensus.Goldilocks.FG.ChainState n'} → HEq.{1} t t' → Consensus.Goldilocks.FG.ChainState.noConfusionType.{u} P t t') (fun {t'} eq_2 => Eq.ndrec.{u, 1} (Consensus.Goldilocks.FG.ChainState.casesOn.{u} t fun L s h Th ThSlot target prog pending fin J hj F hF k => k ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯) ⋯) eq_1 eq_2
-  #3479700366/825317810
-def Consensus.Goldilocks.FG.ChainState.noConfusionType #3307351935/2794342807
+ctor Consensus.Goldilocks.FG.ChainState.mk : {n : Nat} → Nat → Nat → Nat → Nat → Nat → Finset.{0} (Fin n) → Finset.{0} (Fin n) → List.{0} (Prod.{0, 0} Nat Nat) → (Nat → Finset.{0} (Fin n)) → Nat → Nat → Nat → Nat → List.{0} (Consensus.Goldilocks.FG.FGBlock n) → Consensus.Goldilocks.FG.ChainState n
+  #4160798201/-
+def Consensus.Goldilocks.FG.ChainState.mk._flat_ctor #4160798201/1944093802
+theorem Consensus.Goldilocks.FG.ChainState.mk.inj #948543264/-
+theorem Consensus.Goldilocks.FG.ChainState.mk.injEq #235798182/-
+def Consensus.Goldilocks.FG.ChainState.mk.noConfusion : {n : Nat} → {P : Sort u} → {L s h Th ThSlot : Nat} → {target prog : Finset.{0} (Fin n)} → {pending : List.{0} (Prod.{0, 0} Nat Nat)} → {fin : Nat → Finset.{0} (Fin n)} → {J hj F hF : Nat} → {chain : List.{0} (Consensus.Goldilocks.FG.FGBlock n)} → {L' s' h' Th' ThSlot' : Nat} → {target' prog' : Finset.{0} (Fin n)} → {pending' : List.{0} (Prod.{0, 0} Nat Nat)} → {fin' : Nat → Finset.{0} (Fin n)} → {J' hj' F' hF' : Nat} → {chain' : List.{0} (Consensus.Goldilocks.FG.FGBlock n)} → Eq.{1} { L := L, s := s, h := h, Th := Th, ThSlot := ThSlot, target := target, prog := prog, pending := pending, fin := fin, J := J, hj := hj, F := F, hF := hF, chain := chain } { L := L', s := s', h := h', Th := Th', ThSlot := ThSlot', target := target', prog := prog', pending := pending', fin := fin', J := J', hj := hj', F := F', hF := hF', chain := chain' } → (Eq.{1} L L' → Eq.{1} s s' → Eq.{1} h h' → Eq.{1} Th Th' → Eq.{1} ThSlot ThSlot' → HEq.{1} target target' → HEq.{1} prog prog' → Eq.{1} pending pending' → HEq.{1} fin fin' → Eq.{1} J J' → Eq.{1} hj hj' → Eq.{1} F F' → Eq.{1} hF hF' → HEq.{1} chain chain' → P) → P := fun {n} {P} {L s h Th ThSlot} {target prog} {pending} {fin} {J hj F hF} {chain} {L' s' h' Th' ThSlot'} {target' prog'} {pending'} {fin'} {J' hj' F' hF'} {chain'} eq k => id.{u} (Consensus.Goldilocks.FG.ChainState.noConfusion.{u} ⋯ ⋯ k)
+  #3393882535/1246154573
+theorem Consensus.Goldilocks.FG.ChainState.mk.sizeOf_spec #4202207571/-
+def Consensus.Goldilocks.FG.ChainState.noConfusion : {P : Sort u} → {n : Nat} → {t : Consensus.Goldilocks.FG.ChainState n} → {n' : Nat} → {t' : Consensus.Goldilocks.FG.ChainState n'} → Eq.{1} n n' → HEq.{1} t t' → Consensus.Goldilocks.FG.ChainState.noConfusionType.{u} P t t' := fun {P} {n} {t} {n'} {t'} eq_1 eq_2 => Eq.ndrec.{u, 1} (motive := fun {n'} => {t' : Consensus.Goldilocks.FG.ChainState n'} → HEq.{1} t t' → Consensus.Goldilocks.FG.ChainState.noConfusionType.{u} P t t') (fun {t'} eq_2 => Eq.ndrec.{u, 1} (Consensus.Goldilocks.FG.ChainState.casesOn.{u} t fun L s h Th ThSlot target prog pending fin J hj F hF chain k => k ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯) ⋯) eq_1 eq_2
+  #3479700366/3164366368
+def Consensus.Goldilocks.FG.ChainState.noConfusionType #3307351935/1880425622
 def Consensus.Goldilocks.FG.ChainState.pending : {n : Nat} → Consensus.Goldilocks.FG.ChainState n → List.{0} (Prod.{0, 0} Nat Nat) := fun n self => self.8
   #405037232/455244162
 def Consensus.Goldilocks.FG.ChainState.previousHeightJustified : {n : Nat} → Consensus.Goldilocks.FG.ChainState n → Prop := fun {n} σ => And (LT.lt.{0} 0 σ.hj) (Eq.{1} (HAdd.hAdd.{0, 0, 0} σ.hj 1) σ.h)
   #2886732932/3047065586
-def Consensus.Goldilocks.FG.ChainState.processAtt : {n : Nat} → Consensus.Goldilocks.FG.ChainState n → Consensus.Goldilocks.FG.Att n → Consensus.Goldilocks.FG.ChainState n := fun {n} σ a => have σ₁ := Consensus.Goldilocks.FG.ChainState.processAtt.match_1.{1} (fun x => Consensus.Goldilocks.FG.ChainState n) a.fin (fun p => ite.{1} (Membership.mem.{0, 0} σ.pending p) { L := σ.L, s := σ.s, h := σ.h, Th := σ.Th, ThSlot := σ.ThSlot, target := σ.target, prog := σ.prog, pending := σ.pending, fin := Function.update.{1, 1} σ.fin (Prod.fst.{0, 0} p) (Insert.insert.{0, 0} a.val (σ.fin (Prod.fst.{0, 0} p))), J := σ.J, hj := σ.hj, F := σ.F, hF := σ.hF } σ) fun _ => σ; ite.{1} (And (Eq.{1} a.h σ.h) (Eq.{1} a.T σ.Th)) { L := σ₁.L, s := σ₁.s, h := σ₁.h, Th := σ₁.Th, ThSlot := σ₁.ThSlot, target := ite.{1} (Eq.{1} a.timeout Bool.true) σ₁.target (Insert.insert.{0, 0} a.val σ₁.target), prog := Insert.insert.{0, 0} a.val σ₁.prog, pending := σ₁.pending, fin := σ₁.fin, J := σ₁.J, hj := σ₁.hj, F := σ₁.F, hF := σ₁.hF } σ₁
-  #401017580/1336572090
+def Consensus.Goldilocks.FG.ChainState.processAtt : {n : Nat} → Consensus.Goldilocks.FG.ChainState n → Consensus.Goldilocks.FG.Att n → Consensus.Goldilocks.FG.ChainState n := fun {n} σ a => have σ₁ := Consensus.Goldilocks.FG.ChainState.processAtt.match_1.{1} (fun x => Consensus.Goldilocks.FG.ChainState n) a.fin (fun p => ite.{1} (Membership.mem.{0, 0} σ.pending p) { L := σ.L, s := σ.s, h := σ.h, Th := σ.Th, ThSlot := σ.ThSlot, target := σ.target, prog := σ.prog, pending := σ.pending, fin := Function.update.{1, 1} σ.fin (Prod.fst.{0, 0} p) (Insert.insert.{0, 0} a.val (σ.fin (Prod.fst.{0, 0} p))), J := σ.J, hj := σ.hj, F := σ.F, hF := σ.hF, chain := σ.chain } σ) fun _ => σ; ite.{1} (And (Eq.{1} a.h σ.h) (Eq.{1} a.T σ.Th)) { L := σ₁.L, s := σ₁.s, h := σ₁.h, Th := σ₁.Th, ThSlot := σ₁.ThSlot, target := ite.{1} (Eq.{1} a.timeout Bool.true) σ₁.target (Insert.insert.{0, 0} a.val σ₁.target), prog := Insert.insert.{0, 0} a.val σ₁.prog, pending := σ₁.pending, fin := σ₁.fin, J := σ₁.J, hj := σ₁.hj, F := σ₁.F, hF := σ₁.hF, chain := σ₁.chain } σ₁
+  #401017580/4010870386
 def Consensus.Goldilocks.FG.ChainState.processAtt.match_1 #2334899416/2548399876
 def Consensus.Goldilocks.FG.ChainState.prog : {n : Nat} → Consensus.Goldilocks.FG.ChainState n → Finset.{0} (Fin n) := fun n self => self.7
   #2443011020/1630600930
-recursor Consensus.Goldilocks.FG.ChainState.rec : {n : Nat} → {motive : Consensus.Goldilocks.FG.ChainState n → Sort u} → ((L s h Th ThSlot : Nat) → (target prog : Finset.{0} (Fin n)) → (pending : List.{0} (Prod.{0, 0} Nat Nat)) → (fin : Nat → Finset.{0} (Fin n)) → (J hj F hF : Nat) → motive { L := L, s := s, h := h, Th := Th, ThSlot := ThSlot, target := target, prog := prog, pending := pending, fin := fin, J := J, hj := hj, F := F, hF := hF }) → (t : Consensus.Goldilocks.FG.ChainState n) → motive t
-  #3830065788/-
-def Consensus.Goldilocks.FG.ChainState.recOn : {n : Nat} → {motive : Consensus.Goldilocks.FG.ChainState n → Sort u} → (t : Consensus.Goldilocks.FG.ChainState n) → ((L s h Th ThSlot : Nat) → (target prog : Finset.{0} (Fin n)) → (pending : List.{0} (Prod.{0, 0} Nat Nat)) → (fin : Nat → Finset.{0} (Fin n)) → (J hj F hF : Nat) → motive { L := L, s := s, h := h, Th := Th, ThSlot := ThSlot, target := target, prog := prog, pending := pending, fin := fin, J := J, hj := hj, F := F, hF := hF }) → motive t := fun {n} {motive} t mk => Consensus.Goldilocks.FG.ChainState.rec.{u} mk t
-  #2951073075/427841709
+recursor Consensus.Goldilocks.FG.ChainState.rec : {n : Nat} → {motive : Consensus.Goldilocks.FG.ChainState n → Sort u} → ((L s h Th ThSlot : Nat) → (target prog : Finset.{0} (Fin n)) → (pending : List.{0} (Prod.{0, 0} Nat Nat)) → (fin : Nat → Finset.{0} (Fin n)) → (J hj F hF : Nat) → (chain : List.{0} (Consensus.Goldilocks.FG.FGBlock n)) → motive { L := L, s := s, h := h, Th := Th, ThSlot := ThSlot, target := target, prog := prog, pending := pending, fin := fin, J := J, hj := hj, F := F, hF := hF, chain := chain }) → (t : Consensus.Goldilocks.FG.ChainState n) → motive t
+  #2199418059/-
+def Consensus.Goldilocks.FG.ChainState.recOn : {n : Nat} → {motive : Consensus.Goldilocks.FG.ChainState n → Sort u} → (t : Consensus.Goldilocks.FG.ChainState n) → ((L s h Th ThSlot : Nat) → (target prog : Finset.{0} (Fin n)) → (pending : List.{0} (Prod.{0, 0} Nat Nat)) → (fin : Nat → Finset.{0} (Fin n)) → (J hj F hF : Nat) → (chain : List.{0} (Consensus.Goldilocks.FG.FGBlock n)) → motive { L := L, s := s, h := h, Th := Th, ThSlot := ThSlot, target := target, prog := prog, pending := pending, fin := fin, J := J, hj := hj, F := F, hF := hF, chain := chain }) → motive t := fun {n} {motive} t mk => Consensus.Goldilocks.FG.ChainState.rec.{u} mk t
+  #2796665507/841657544
 def Consensus.Goldilocks.FG.ChainState.s : {n : Nat} → Consensus.Goldilocks.FG.ChainState n → Nat := fun n self => self.2
   #812536027/3369452791
 def Consensus.Goldilocks.FG.ChainState.target : {n : Nat} → Consensus.Goldilocks.FG.ChainState n → Finset.{0} (Fin n) := fun n self => self.6
   #2443011020/1777865227
 def Consensus.Goldilocks.FG.ChainState.validAtt : {n : Nat} → Consensus.Goldilocks.FG.ChainState n → Consensus.Goldilocks.FG.Att n → Prop := fun {n} σ a => Or (And (Eq.{1} a.h σ.h) (Eq.{1} a.T σ.Th)) (Exists.{1} fun p => And (Membership.mem.{0, 0} (Option.toList.{0} a.fin) p) (And (Membership.mem.{0, 0} σ.pending p) (And (LT.lt.{0} (Prod.fst.{0, 0} p) a.h) (LT.lt.{0} a.h σ.h))))
   #2614459890/3258392319
-induct Consensus.Goldilocks.FG.FGBlock : Nat → Type
-  #3972626760/-
-def Consensus.Goldilocks.FG.FGBlock._sizeOf_1 #1211002972/288549997
-def Consensus.Goldilocks.FG.FGBlock._sizeOf_inst #3260853135/725930221
-def Consensus.Goldilocks.FG.FGBlock.atts : {n : Nat} → Consensus.Goldilocks.FG.FGBlock n → List.{0} (Consensus.Goldilocks.FG.Att n) := fun n self => self.4
-  #551678107/576523396
-def Consensus.Goldilocks.FG.FGBlock.casesOn : {n : Nat} → {motive : Consensus.Goldilocks.FG.FGBlock n → Sort u} → (t : Consensus.Goldilocks.FG.FGBlock n) → ((root slot : Nat) → (proposer : Fin n) → (atts : List.{0} (Consensus.Goldilocks.FG.Att n)) → motive { root := root, slot := slot, proposer := proposer, atts := atts }) → motive t := fun {n} {motive} t mk => Consensus.Goldilocks.FG.FGBlock.rec.{u} (fun root slot proposer atts => mk root slot proposer atts) t
-  #2983462703/2765865906
-def Consensus.Goldilocks.FG.FGBlock.ctorIdx #1211002972/1146313675
-ctor Consensus.Goldilocks.FG.FGBlock.mk : {n : Nat} → Nat → Nat → Fin n → List.{0} (Consensus.Goldilocks.FG.Att n) → Consensus.Goldilocks.FG.FGBlock n
-  #4102507043/-
-def Consensus.Goldilocks.FG.FGBlock.mk._flat_ctor #4102507043/1405871159
-theorem Consensus.Goldilocks.FG.FGBlock.mk.inj #2077933012/-
-theorem Consensus.Goldilocks.FG.FGBlock.mk.injEq #3169446297/-
-def Consensus.Goldilocks.FG.FGBlock.mk.noConfusion : {n : Nat} → {P : Sort u} → {root slot : Nat} → {proposer : Fin n} → {atts : List.{0} (Consensus.Goldilocks.FG.Att n)} → {root' slot' : Nat} → {proposer' : Fin n} → {atts' : List.{0} (Consensus.Goldilocks.FG.Att n)} → Eq.{1} { root := root, slot := slot, proposer := proposer, atts := atts } { root := root', slot := slot', proposer := proposer', atts := atts' } → (Eq.{1} root root' → Eq.{1} slot slot' → HEq.{1} proposer proposer' → HEq.{1} atts atts' → P) → P := fun {n} {P} {root slot} {proposer} {atts} {root' slot'} {proposer'} {atts'} eq k => id.{u} (Consensus.Goldilocks.FG.FGBlock.noConfusion.{u} ⋯ ⋯ k)
-  #839263922/676024632
-theorem Consensus.Goldilocks.FG.FGBlock.mk.sizeOf_spec #3521522415/-
-def Consensus.Goldilocks.FG.FGBlock.noConfusion : {P : Sort u} → {n : Nat} → {t : Consensus.Goldilocks.FG.FGBlock n} → {n' : Nat} → {t' : Consensus.Goldilocks.FG.FGBlock n'} → Eq.{1} n n' → HEq.{1} t t' → Consensus.Goldilocks.FG.FGBlock.noConfusionType.{u} P t t' := fun {P} {n} {t} {n'} {t'} eq_1 eq_2 => Eq.ndrec.{u, 1} (motive := fun {n'} => {t' : Consensus.Goldilocks.FG.FGBlock n'} → HEq.{1} t t' → Consensus.Goldilocks.FG.FGBlock.noConfusionType.{u} P t t') (fun {t'} eq_2 => Eq.ndrec.{u, 1} (Consensus.Goldilocks.FG.FGBlock.casesOn.{u} t fun root slot proposer atts k => k ⋯ ⋯ ⋯ ⋯) ⋯) eq_1 eq_2
-  #278849540/3354264173
-def Consensus.Goldilocks.FG.FGBlock.noConfusionType #2488590843/1277801734
-def Consensus.Goldilocks.FG.FGBlock.proposer : {n : Nat} → Consensus.Goldilocks.FG.FGBlock n → Fin n := fun n self => self.3
-  #2729795029/2834627484
-recursor Consensus.Goldilocks.FG.FGBlock.rec : {n : Nat} → {motive : Consensus.Goldilocks.FG.FGBlock n → Sort u} → ((root slot : Nat) → (proposer : Fin n) → (atts : List.{0} (Consensus.Goldilocks.FG.Att n)) → motive { root := root, slot := slot, proposer := proposer, atts := atts }) → (t : Consensus.Goldilocks.FG.FGBlock n) → motive t
-  #2714834230/-
-def Consensus.Goldilocks.FG.FGBlock.recOn : {n : Nat} → {motive : Consensus.Goldilocks.FG.FGBlock n → Sort u} → (t : Consensus.Goldilocks.FG.FGBlock n) → ((root slot : Nat) → (proposer : Fin n) → (atts : List.{0} (Consensus.Goldilocks.FG.Att n)) → motive { root := root, slot := slot, proposer := proposer, atts := atts }) → motive t := fun {n} {motive} t mk => Consensus.Goldilocks.FG.FGBlock.rec.{u} mk t
-  #2983462703/1879433994
-def Consensus.Goldilocks.FG.FGBlock.root : {n : Nat} → Consensus.Goldilocks.FG.FGBlock n → Nat := fun n self => self.1
-  #1211002972/66891621
-def Consensus.Goldilocks.FG.FGBlock.slot : {n : Nat} → Consensus.Goldilocks.FG.FGBlock n → Nat := fun n self => self.2
-  #1211002972/1953135999
 induct Consensus.Goldilocks.FG.FGParams : Type
   #3931117990/-
 def Consensus.Goldilocks.FG.FGParams.KW : Nat := 1
   #421340980/3973288277
-def Consensus.Goldilocks.FG.FGParams._sizeOf_1 #3294604137/3821118478
+def Consensus.Goldilocks.FG.FGParams._sizeOf_1 #3294604137/790403601
 def Consensus.Goldilocks.FG.FGParams._sizeOf_inst #2323644646/1268788843
-def Consensus.Goldilocks.FG.FGParams.bestFinal : (gp : Consensus.Goldilocks.FG.FGParams) → Consensus.Goldilocks.FG.ChainState gp.n → Option.{0} (Prod.{0, 0} Nat Nat) := fun gp σ => List.foldl.{0, 0} (fun acc p => ite.{1} (LE.le.{0} gp.q (Finset.card.{0} (σ.fin (Prod.fst.{0, 0} p)))) (Consensus.Goldilocks.FG.FGParams.bestFinal.match_1.{1} (fun acc => Option.{0} (Prod.{0, 0} Nat Nat)) acc (fun _ => Option.some.{0} p) fun r => ite.{1} (LT.lt.{0} (Prod.fst.{0, 0} r) (Prod.fst.{0, 0} p)) (Option.some.{0} p) (Option.some.{0} r)) acc) Option.none.{0} σ.pending
-  #4103444269/1010743910
-def Consensus.Goldilocks.FG.FGParams.bestFinal.match_1 #1989698932/1749983
-def Consensus.Goldilocks.FG.FGParams.casesOn : {motive : Consensus.Goldilocks.FG.FGParams → Sort u} → (t : Consensus.Goldilocks.FG.FGParams) → ((n : Nat) → (hn : LE.le.{0} 1 n) → (δt genesis : Nat) → motive { n := n, hn := hn, δt := δt, genesis := genesis }) → motive t := fun {motive} t mk => Consensus.Goldilocks.FG.FGParams.rec.{u} (fun n hn δt genesis => mk n hn δt genesis) t
-  #307403293/462938597
+def Consensus.Goldilocks.FG.FGParams.casesOn : {motive : Consensus.Goldilocks.FG.FGParams → Sort u} → (t : Consensus.Goldilocks.FG.FGParams) → ((n : Nat) → (hn : LE.le.{0} 1 n) → (δt genesis : Nat) → (quorum : Consensus.Goldilocks.FG.QuorumRule n) → motive { n := n, hn := hn, δt := δt, genesis := genesis, quorum := quorum }) → motive t := fun {motive} t mk => Consensus.Goldilocks.FG.FGParams.rec.{u} (fun n hn δt genesis quorum => mk n hn δt genesis quorum) t
+  #3420628441/2139844688
 def Consensus.Goldilocks.FG.FGParams.ctorIdx #3294604137/2931911287
-def Consensus.Goldilocks.FG.FGParams.finalizePrune : (gp : Consensus.Goldilocks.FG.FGParams) → Consensus.Goldilocks.FG.ChainState gp.n → Consensus.Goldilocks.FG.ChainState gp.n := fun gp σ => have σ₁ := Consensus.Goldilocks.FG.ChainState.processAtt.match_1.{1} (fun x => Consensus.Goldilocks.FG.ChainState gp.n) (gp.bestFinal σ) (fun p => { L := σ.L, s := σ.s, h := σ.h, Th := σ.Th, ThSlot := σ.ThSlot, target := σ.target, prog := σ.prog, pending := σ.pending, fin := σ.fin, J := σ.J, hj := σ.hj, F := Prod.snd.{0, 0} p, hF := Prod.fst.{0, 0} p }) fun _ => σ; { L := σ₁.L, s := σ₁.s, h := σ₁.h, Th := σ₁.Th, ThSlot := σ₁.ThSlot, target := σ₁.target, prog := σ₁.prog, pending := List.filter.{0} (fun p => (σ₁.hF.decLt (Prod.fst.{0, 0} p)).decide (LT.lt.{0} σ₁.hF (Prod.fst.{0, 0} p))) σ₁.pending, fin := σ₁.fin, J := σ₁.J, hj := σ₁.hj, F := σ₁.F, hF := σ₁.hF }
-  #1777963283/1959120461
 def Consensus.Goldilocks.FG.FGParams.genesis : Consensus.Goldilocks.FG.FGParams → Nat := fun self => self.4
   #3294604137/2720816815
-def Consensus.Goldilocks.FG.FGParams.heightEvents : (gp : Consensus.Goldilocks.FG.FGParams) → Consensus.Goldilocks.FG.ChainState gp.n → Consensus.Goldilocks.FG.ChainState gp.n := fun gp σ => have σ₁ := gp.finalizePrune σ; ite.{1} (gp.justifies σ₁) (have ps := HAppend.hAppend.{0, 0, 0} σ₁.pending (List.cons.{0} (Prod.mk.{0, 0} σ₁.h σ₁.Th) List.nil.{0}); { L := σ₁.L, s := σ₁.s, h := σ₁.h, Th := σ₁.Th, ThSlot := σ₁.ThSlot, target := σ₁.target, prog := σ₁.prog, pending := List.drop.{0} (HSub.hSub.{0, 0, 0} (List.length.{0} ps) Consensus.Goldilocks.FG.FGParams.KW) ps, fin := Function.update.{1, 1} σ₁.fin σ₁.h EmptyCollection.emptyCollection.{0}, J := σ₁.Th, hj := σ₁.h, F := σ₁.F, hF := σ₁.hF }.advance) (ite.{1} (gp.timesOut σ₁) σ₁.advance σ₁)
-  #1777963283/916505595
 theorem Consensus.Goldilocks.FG.FGParams.hn : ∀ (self : Consensus.Goldilocks.FG.FGParams), LE.le.{0} 1 self.n
   #3465841789/-
-def Consensus.Goldilocks.FG.FGParams.instDecidableJustifies : (gp : Consensus.Goldilocks.FG.FGParams) → (σ : Consensus.Goldilocks.FG.ChainState gp.n) → Decidable (gp.justifies σ) := fun gp σ => { decide := ((gp.q.decLe (Finset.card.{0} σ.target)).decide (LE.le.{0} gp.q (Finset.card.{0} σ.target))).and (instDecidableOr.decide (Or (Not σ.previousHeightJustified) (Eq.{1} σ.hF σ.hj))), reflects_decide := ⋯ }
-  #393125820/4044747256
-theorem Consensus.Goldilocks.FG.FGParams.instDecidableJustifies._proof_1 #3023249599/-
-def Consensus.Goldilocks.FG.FGParams.instDecidableTimesOut : (gp : Consensus.Goldilocks.FG.FGParams) → (σ : Consensus.Goldilocks.FG.ChainState gp.n) → Decidable (gp.timesOut σ) := fun gp σ => { decide := ((gp.q.decLe (Finset.card.{0} σ.prog)).decide (LE.le.{0} gp.q (Finset.card.{0} σ.prog))).and (((HAdd.hAdd.{0, 0, 0} σ.ThSlot gp.δt).decLe σ.s).decide (LE.le.{0} (HAdd.hAdd.{0, 0, 0} σ.ThSlot gp.δt) σ.s)), reflects_decide := ⋯ }
-  #456047340/3748265131
-theorem Consensus.Goldilocks.FG.FGParams.instDecidableTimesOut._proof_1 #2390436486/-
-def Consensus.Goldilocks.FG.FGParams.justifies : (gp : Consensus.Goldilocks.FG.FGParams) → Consensus.Goldilocks.FG.ChainState gp.n → Prop := fun gp σ => And (LE.le.{0} gp.q (Finset.card.{0} σ.target)) (Or (Not σ.previousHeightJustified) (Eq.{1} σ.hF σ.hj))
-  #3620763918/3945304917
-ctor Consensus.Goldilocks.FG.FGParams.mk : (n : Nat) → LE.le.{0} 1 n → Nat → Nat → Consensus.Goldilocks.FG.FGParams
-  #1000079252/-
-def Consensus.Goldilocks.FG.FGParams.mk._flat_ctor #1000079252/2206092015
-theorem Consensus.Goldilocks.FG.FGParams.mk.inj #4246293570/-
-theorem Consensus.Goldilocks.FG.FGParams.mk.injEq #354471460/-
-def Consensus.Goldilocks.FG.FGParams.mk.noConfusion : {P : Sort u} → {n : Nat} → {hn : LE.le.{0} 1 n} → {δt genesis n' : Nat} → {hn' : LE.le.{0} 1 n'} → {δt' genesis' : Nat} → Eq.{1} { n := n, hn := hn, δt := δt, genesis := genesis } { n := n', hn := hn', δt := δt', genesis := genesis' } → (Eq.{1} n n' → Eq.{1} δt δt' → Eq.{1} genesis genesis' → P) → P := fun {P} {n} {hn} {δt genesis n'} {hn'} {δt' genesis'} eq k => id.{u} (Consensus.Goldilocks.FG.FGParams.noConfusion.{u} eq k)
-  #4108687128/3381111980
-theorem Consensus.Goldilocks.FG.FGParams.mk.sizeOf_spec #3032592403/-
+ctor Consensus.Goldilocks.FG.FGParams.mk : (n : Nat) → LE.le.{0} 1 n → Nat → Nat → Consensus.Goldilocks.FG.QuorumRule n → Consensus.Goldilocks.FG.FGParams
+  #4182823838/-
+def Consensus.Goldilocks.FG.FGParams.mk._flat_ctor #4182823838/1623667432
+theorem Consensus.Goldilocks.FG.FGParams.mk.inj #3962290371/-
+theorem Consensus.Goldilocks.FG.FGParams.mk.injEq #3165936157/-
+def Consensus.Goldilocks.FG.FGParams.mk.noConfusion : {P : Sort u} → {n : Nat} → {hn : LE.le.{0} 1 n} → {δt genesis : Nat} → {quorum : Consensus.Goldilocks.FG.QuorumRule n} → {n' : Nat} → {hn' : LE.le.{0} 1 n'} → {δt' genesis' : Nat} → {quorum' : Consensus.Goldilocks.FG.QuorumRule n'} → Eq.{1} { n := n, hn := hn, δt := δt, genesis := genesis, quorum := quorum } { n := n', hn := hn', δt := δt', genesis := genesis', quorum := quorum' } → (Eq.{1} n n' → Eq.{1} δt δt' → Eq.{1} genesis genesis' → HEq.{1} quorum quorum' → P) → P := fun {P} {n} {hn} {δt genesis} {quorum} {n'} {hn'} {δt' genesis'} {quorum'} eq k => id.{u} (Consensus.Goldilocks.FG.FGParams.noConfusion.{u} eq k)
+  #2277082646/755702298
+theorem Consensus.Goldilocks.FG.FGParams.mk.sizeOf_spec #2861081807/-
 def Consensus.Goldilocks.FG.FGParams.n : Consensus.Goldilocks.FG.FGParams → Nat := fun self => self.1
   #3294604137/3016852114
-def Consensus.Goldilocks.FG.FGParams.noConfusion : {P : Sort u} → {t t' : Consensus.Goldilocks.FG.FGParams} → Eq.{1} t t' → Consensus.Goldilocks.FG.FGParams.noConfusionType.{u} P t t' := fun {P} {t t'} eq => Eq.ndrec.{u, 1} (Consensus.Goldilocks.FG.FGParams.casesOn.{u} t fun n hn δt genesis k => k ⋯ ⋯ ⋯) eq
-  #190659914/3286644832
-def Consensus.Goldilocks.FG.FGParams.noConfusionType #1014885793/1789645246
+def Consensus.Goldilocks.FG.FGParams.noConfusion : {P : Sort u} → {t t' : Consensus.Goldilocks.FG.FGParams} → Eq.{1} t t' → Consensus.Goldilocks.FG.FGParams.noConfusionType.{u} P t t' := fun {P} {t t'} eq => Eq.ndrec.{u, 1} (Consensus.Goldilocks.FG.FGParams.casesOn.{u} t fun n hn δt genesis quorum k => k ⋯ ⋯ ⋯ ⋯) eq
+  #190659914/722948438
+def Consensus.Goldilocks.FG.FGParams.noConfusionType #1014885793/793552092
 def Consensus.Goldilocks.FG.FGParams.q : Consensus.Goldilocks.FG.FGParams → Nat := fun gp => HDiv.hDiv.{0, 0, 0} (HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 2 gp.n) 2) 3
   #3294604137/1981619904
-recursor Consensus.Goldilocks.FG.FGParams.rec : {motive : Consensus.Goldilocks.FG.FGParams → Sort u} → ((n : Nat) → (hn : LE.le.{0} 1 n) → (δt genesis : Nat) → motive { n := n, hn := hn, δt := δt, genesis := genesis }) → (t : Consensus.Goldilocks.FG.FGParams) → motive t
-  #2576722620/-
-def Consensus.Goldilocks.FG.FGParams.recOn : {motive : Consensus.Goldilocks.FG.FGParams → Sort u} → (t : Consensus.Goldilocks.FG.FGParams) → ((n : Nat) → (hn : LE.le.{0} 1 n) → (δt genesis : Nat) → motive { n := n, hn := hn, δt := δt, genesis := genesis }) → motive t := fun {motive} t mk => Consensus.Goldilocks.FG.FGParams.rec.{u} mk t
-  #307403293/3462726557
-def Consensus.Goldilocks.FG.FGParams.stateTransition : (gp : Consensus.Goldilocks.FG.FGParams) → Consensus.Goldilocks.FG.ChainState gp.n → Consensus.Goldilocks.FG.FGBlock gp.n → Option.{0} (Consensus.Goldilocks.FG.ChainState gp.n) := fun gp σ B => ite.{1} (And (LT.lt.{0} σ.s B.slot) (∀ (a : Consensus.Goldilocks.FG.Att gp.n), Membership.mem.{0, 0} B.atts a → And a.WellFormed (σ.validAtt a))) (Option.some.{0} (gp.heightEvents (have __src := List.foldl.{0, 0} Consensus.Goldilocks.FG.ChainState.processAtt { L := σ.L, s := B.slot, h := σ.h, Th := σ.Th, ThSlot := σ.ThSlot, target := σ.target, prog := σ.prog, pending := σ.pending, fin := σ.fin, J := σ.J, hj := σ.hj, F := σ.F, hF := σ.hF } B.atts; { L := B.root, s := __src.s, h := __src.h, Th := __src.Th, ThSlot := __src.ThSlot, target := __src.target, prog := __src.prog, pending := __src.pending, fin := __src.fin, J := __src.J, hj := __src.hj, F := __src.F, hF := __src.hF }))) Option.none.{0}
-  #2313937079/193293040
-def Consensus.Goldilocks.FG.FGParams.timesOut : (gp : Consensus.Goldilocks.FG.FGParams) → Consensus.Goldilocks.FG.ChainState gp.n → Prop := fun gp σ => And (LE.le.{0} gp.q (Finset.card.{0} σ.prog)) (LE.le.{0} (HAdd.hAdd.{0, 0, 0} σ.ThSlot gp.δt) σ.s)
-  #3620763918/891370680
+def Consensus.Goldilocks.FG.FGParams.quorum : (self : Consensus.Goldilocks.FG.FGParams) → Consensus.Goldilocks.FG.QuorumRule self.n := fun self => self.5
+  #3210092775/490715615
+def Consensus.Goldilocks.FG.FGParams.quorum._default #2686552465/2523493856
+recursor Consensus.Goldilocks.FG.FGParams.rec : {motive : Consensus.Goldilocks.FG.FGParams → Sort u} → ((n : Nat) → (hn : LE.le.{0} 1 n) → (δt genesis : Nat) → (quorum : Consensus.Goldilocks.FG.QuorumRule n) → motive { n := n, hn := hn, δt := δt, genesis := genesis, quorum := quorum }) → (t : Consensus.Goldilocks.FG.FGParams) → motive t
+  #2757939291/-
+def Consensus.Goldilocks.FG.FGParams.recOn : {motive : Consensus.Goldilocks.FG.FGParams → Sort u} → (t : Consensus.Goldilocks.FG.FGParams) → ((n : Nat) → (hn : LE.le.{0} 1 n) → (δt genesis : Nat) → (quorum : Consensus.Goldilocks.FG.QuorumRule n) → motive { n := n, hn := hn, δt := δt, genesis := genesis, quorum := quorum }) → motive t := fun {motive} t mk => Consensus.Goldilocks.FG.FGParams.rec.{u} mk t
+  #3420628441/421064217
+def Consensus.Goldilocks.FG.FGParams.stateTransition : (gp : Consensus.Goldilocks.FG.FGParams) → Consensus.Goldilocks.FG.ChainState gp.n → Consensus.Goldilocks.FG.FGBlock gp.n → Option.{0} (Consensus.Goldilocks.FG.ChainState gp.n) := fun gp σ B => ite.{1} (And (LT.lt.{0} σ.s B.slot) (∀ (a : Consensus.Goldilocks.FG.Att gp.n), Membership.mem.{0, 0} B.atts a → And a.WellFormed (σ.validAtt a))) (Option.some.{0} (Consensus.Goldilocks.FG.QuorumStep.heightEvents (gp.quorum.On σ.chain) gp.δt (have __src := List.foldl.{0, 0} Consensus.Goldilocks.FG.ChainState.processAtt { L := σ.L, s := B.slot, h := σ.h, Th := σ.Th, ThSlot := σ.ThSlot, target := σ.target, prog := σ.prog, pending := σ.pending, fin := σ.fin, J := σ.J, hj := σ.hj, F := σ.F, hF := σ.hF, chain := σ.chain } B.atts; { L := B.root, s := __src.s, h := __src.h, Th := __src.Th, ThSlot := __src.ThSlot, target := __src.target, prog := __src.prog, pending := __src.pending, fin := __src.fin, J := __src.J, hj := __src.hj, F := __src.F, hF := __src.hF, chain := HAppend.hAppend.{0, 0, 0} σ.chain (List.cons.{0} B List.nil.{0}) }))) Option.none.{0}
+  #2313937079/3439939533
 def Consensus.Goldilocks.FG.FGParams.δt : Consensus.Goldilocks.FG.FGParams → Nat := fun self => self.3
   #3294604137/2452358611
-def Consensus.Goldilocks.FG.instDecidableEqAtt : {n : Nat} → DecidableEq.{1} (Consensus.Goldilocks.FG.Att n) := fun {n} => Consensus.Goldilocks.FG.instDecidableEqAtt.decEq
-  #2887698755/3462771893
-def Consensus.Goldilocks.FG.instDecidableEqAtt.decEq : {n : Nat} → (x x_1 : Consensus.Goldilocks.FG.Att n) → Decidable (Eq.{1} x x_1) := fun {n} x x_1 => Consensus.Goldilocks.FG.instDecidableEqAtt.decEq.match_1.{1} (fun x x_2 => Decidable (Eq.{1} x x_2)) x x_1 fun a a_1 a_2 a_3 a_4 b b_1 b_2 b_3 b_4 => if h : Eq.{1} a b then Eq.ndrec.{1, 1} (if h : Eq.{1} a_1 b_1 then Eq.ndrec.{1, 1} (if h : Eq.{1} a_2 b_2 then Eq.ndrec.{1, 1} (if h : Eq.{1} a_3 b_3 then Eq.ndrec.{1, 1} (if h : Eq.{1} a_4 b_4 then Eq.ndrec.{1, 1} (Decidable.isTrue ⋯) h else Decidable.isFalse ⋯) h else Decidable.isFalse ⋯) h else Decidable.isFalse ⋯) h else Decidable.isFalse ⋯) h else Decidable.isFalse ⋯
-  #1431361067/3675476725
-theorem Consensus.Goldilocks.FG.instDecidableEqAtt.decEq._proof_1 #1359485051/-
-theorem Consensus.Goldilocks.FG.instDecidableEqAtt.decEq._proof_3 #3387003230/-
-theorem Consensus.Goldilocks.FG.instDecidableEqAtt.decEq._proof_4 #4206711251/-
-theorem Consensus.Goldilocks.FG.instDecidableEqAtt.decEq._proof_5 #3687357223/-
-theorem Consensus.Goldilocks.FG.instDecidableEqAtt.decEq._proof_6 #4095374580/-
-theorem Consensus.Goldilocks.FG.instDecidableEqAtt.decEq._proof_7 #3352471516/-
-def Consensus.Goldilocks.FG.instDecidableEqAtt.decEq.match_1 #1386754222/39645202
-def Consensus.Goldilocks.FG.instDecidableWellFormed : {n : Nat} → (a : Consensus.Goldilocks.FG.Att n) → Decidable a.WellFormed := fun {n} a => { decide := ((Nat.decLe 1 a.h).decide (LE.le.{0} 1 a.h)).and ((List.decidableBAll.{0} (fun p => LT.lt.{0} (Prod.fst.{0, 0} p) a.h) (Option.toList.{0} a.fin)).decide (∀ (p : Prod.{0, 0} Nat Nat), Membership.mem.{0, 0} (Option.toList.{0} a.fin) p → LT.lt.{0} (Prod.fst.{0, 0} p) a.h)), reflects_decide := ⋯ }
-  #3069772369/3915639108
-theorem Consensus.Goldilocks.FG.instDecidableWellFormed._proof_1 #2505455440/-
+def Consensus.Goldilocks.FG.QuorumStep.bestFinal : {n : Nat} → (Q : Finset.{0} (Fin n) → Prop) → [DecidablePred.{1} Q] → Consensus.Goldilocks.FG.ChainState n → Option.{0} (Prod.{0, 0} Nat Nat) := fun {n} Q [DecidablePred.{1} Q] σ => List.foldl.{0, 0} (fun acc p => ite.{1} (Q (σ.fin (Prod.fst.{0, 0} p))) (Consensus.Goldilocks.FG.QuorumStep.bestFinal.match_1.{1} (fun acc => Option.{0} (Prod.{0, 0} Nat Nat)) acc (fun _ => Option.some.{0} p) fun r => ite.{1} (LT.lt.{0} (Prod.fst.{0, 0} r) (Prod.fst.{0, 0} p)) (Option.some.{0} p) (Option.some.{0} r)) acc) Option.none.{0} σ.pending
+  #333018189/366967370
+def Consensus.Goldilocks.FG.QuorumStep.bestFinal.match_1 #1989698932/1749983
+def Consensus.Goldilocks.FG.QuorumStep.finalizePrune : {n : Nat} → (Q : Finset.{0} (Fin n) → Prop) → [DecidablePred.{1} Q] → Consensus.Goldilocks.FG.ChainState n → Consensus.Goldilocks.FG.ChainState n := fun {n} Q [DecidablePred.{1} Q] σ => have σ₁ := Consensus.Goldilocks.FG.ChainState.processAtt.match_1.{1} (fun x => Consensus.Goldilocks.FG.ChainState n) (Consensus.Goldilocks.FG.QuorumStep.bestFinal Q σ) (fun p => { L := σ.L, s := σ.s, h := σ.h, Th := σ.Th, ThSlot := σ.ThSlot, target := σ.target, prog := σ.prog, pending := σ.pending, fin := σ.fin, J := σ.J, hj := σ.hj, F := Prod.snd.{0, 0} p, hF := Prod.fst.{0, 0} p, chain := σ.chain }) fun _ => σ; { L := σ₁.L, s := σ₁.s, h := σ₁.h, Th := σ₁.Th, ThSlot := σ₁.ThSlot, target := σ₁.target, prog := σ₁.prog, pending := List.filter.{0} (fun p => (σ₁.hF.decLt (Prod.fst.{0, 0} p)).decide (LT.lt.{0} σ₁.hF (Prod.fst.{0, 0} p))) σ₁.pending, fin := σ₁.fin, J := σ₁.J, hj := σ₁.hj, F := σ₁.F, hF := σ₁.hF, chain := σ₁.chain }
+  #3937112297/531398472
+def Consensus.Goldilocks.FG.QuorumStep.heightEvents : {n : Nat} → (Q : Finset.{0} (Fin n) → Prop) → [DecidablePred.{1} Q] → Nat → Consensus.Goldilocks.FG.ChainState n → Consensus.Goldilocks.FG.ChainState n := fun {n} Q [DecidablePred.{1} Q] δt σ => have σ₁ := Consensus.Goldilocks.FG.QuorumStep.finalizePrune Q σ; ite.{1} (Consensus.Goldilocks.FG.QuorumStep.justifies Q σ₁) (have ps := HAppend.hAppend.{0, 0, 0} σ₁.pending (List.cons.{0} (Prod.mk.{0, 0} σ₁.h σ₁.Th) List.nil.{0}); { L := σ₁.L, s := σ₁.s, h := σ₁.h, Th := σ₁.Th, ThSlot := σ₁.ThSlot, target := σ₁.target, prog := σ₁.prog, pending := List.drop.{0} (HSub.hSub.{0, 0, 0} (List.length.{0} ps) Consensus.Goldilocks.FG.FGParams.KW) ps, fin := Function.update.{1, 1} σ₁.fin σ₁.h EmptyCollection.emptyCollection.{0}, J := σ₁.Th, hj := σ₁.h, F := σ₁.F, hF := σ₁.hF, chain := σ₁.chain }.advance) (ite.{1} (Consensus.Goldilocks.FG.QuorumStep.timesOut Q δt σ₁) σ₁.advance σ₁)
+  #1362650015/3940459879
+def Consensus.Goldilocks.FG.QuorumStep.instDecidableJustifies : {n : Nat} → (Q : Finset.{0} (Fin n) → Prop) → [DecidablePred.{1} Q] → (σ : Consensus.Goldilocks.FG.ChainState n) → Decidable (Consensus.Goldilocks.FG.QuorumStep.justifies Q σ) := fun {n} Q [inst : DecidablePred.{1} Q] σ => { decide := ((inst σ.target).decide (Q σ.target)).and (instDecidableOr.decide (Or (Not σ.previousHeightJustified) (Eq.{1} σ.hF σ.hj))), reflects_decide := ⋯ }
+  #824332890/4037200520
+theorem Consensus.Goldilocks.FG.QuorumStep.instDecidableJustifies._proof_1 #351260107/-
+def Consensus.Goldilocks.FG.QuorumStep.instDecidableTimesOut : {n : Nat} → (Q : Finset.{0} (Fin n) → Prop) → [DecidablePred.{1} Q] → (δt : Nat) → (σ : Consensus.Goldilocks.FG.ChainState n) → Decidable (Consensus.Goldilocks.FG.QuorumStep.timesOut Q δt σ) := fun {n} Q [inst : DecidablePred.{1} Q] δt σ => { decide := ((inst σ.prog).decide (Q σ.prog)).and (((HAdd.hAdd.{0, 0, 0} σ.ThSlot δt).decLe σ.s).decide (LE.le.{0} (HAdd.hAdd.{0, 0, 0} σ.ThSlot δt) σ.s)), reflects_decide := ⋯ }
+  #1806374605/3047723167
+theorem Consensus.Goldilocks.FG.QuorumStep.instDecidableTimesOut._proof_1 #1065615501/-
+def Consensus.Goldilocks.FG.QuorumStep.justifies : {n : Nat} → (Finset.{0} (Fin n) → Prop) → Consensus.Goldilocks.FG.ChainState n → Prop := fun {n} Q σ => And (Q σ.target) (Or (Not σ.previousHeightJustified) (Eq.{1} σ.hF σ.hj))
+  #314830369/4088842747
+def Consensus.Goldilocks.FG.QuorumStep.timesOut : {n : Nat} → (Finset.{0} (Fin n) → Prop) → Nat → Consensus.Goldilocks.FG.ChainState n → Prop := fun {n} Q δt σ => And (Q σ.prog) (LE.le.{0} (HAdd.hAdd.{0, 0, 0} σ.ThSlot δt) σ.s)
+  #1792786698/1207758203
 ## ConsensusLean.Instances.Goldilocks.Spec.FG.Store.Duties
 def Consensus.Goldilocks.Store.OnChain : {P : Consensus.Goldilocks.Params} → {ACP : Type} → Consensus.Goldilocks.Store P ACP → Consensus.Goldilocks.NodeBlock P ACP → Consensus.Goldilocks.FG.Att P.n → Prop := fun {P} {ACP} st H a => Exists.{1} fun X => And (Membership.mem.{0, 0} st.tree X) (And (st.Anc X H) (Membership.mem.{0, 0} X.fgPayload a))
   #347546882/4068360576
@@ -1973,12 +2022,12 @@ recursor Consensus.Goldilocks.FGLabel.rec : {P : Consensus.Goldilocks.Params} �
 def Consensus.Goldilocks.FGLabel.recOn : {P : Consensus.Goldilocks.Params} → {ACP : Type} → {motive : Consensus.Goldilocks.FGLabel P ACP → Sort u} → (t : Consensus.Goldilocks.FGLabel P ACP) → ((B : Consensus.Goldilocks.NodeBlock P ACP) → (accepted : Bool) → motive (Consensus.Goldilocks.FGLabel.block B accepted)) → ((a : Consensus.Goldilocks.FG.Att P.n) → motive (Consensus.Goldilocks.FGLabel.attestation a)) → ((src : Consensus.Goldilocks.NodeBlock P ACP) → (signed : Option.{0} (Consensus.Goldilocks.FG.Att P.n)) → motive (Consensus.Goldilocks.FGLabel.attest src signed)) → motive t := fun {P} {ACP} {motive} t block attestation attest => Consensus.Goldilocks.FGLabel.rec.{u} block attestation attest t
   #134606601/3039114511
 ## ConsensusLean.Instances.Goldilocks.Spec.FG.Store.Sigma
-def Consensus.Goldilocks.Block.fgView : {n : Nat} → {ACP : Type} → Consensus.Goldilocks.Block n (List.{0} (Consensus.Goldilocks.FG.Att n)) ACP → Consensus.Goldilocks.FG.FGBlock n := fun {n} {ACP} B => { root := B.root, slot := B.slot, proposer := B.proposer, atts := B.fgPayload }
-  #2283120356/3118247463
+def Consensus.Goldilocks.Block.fgView : {n : Nat} → {ACP : Type} → Consensus.Goldilocks.Block n (List.{0} (Consensus.Goldilocks.FG.Att n)) ACP → Consensus.Goldilocks.FG.FGBlock n := fun {n} {ACP} B => { root := B.root, slot := B.slot, proposer := B.proposer, atts := B.fgPayload, input := B.input }
+  #2283120356/3178265471
 def Consensus.Goldilocks.NodeBlock : Consensus.Goldilocks.Params → Type → Type := fun P ACP => Consensus.Goldilocks.Block P.n (List.{0} (Consensus.Goldilocks.FG.Att P.n)) ACP
   #301686410/2896008138
-def Consensus.Goldilocks.Params.fg : Consensus.Goldilocks.Params → Consensus.Goldilocks.FG.FGParams := fun P => { n := P.n, hn := ⋯, δt := P.δt, genesis := P.genesisRoot }
-  #3736379393/1844636148
+def Consensus.Goldilocks.Params.fg : Consensus.Goldilocks.Params → Consensus.Goldilocks.FG.FGParams := fun P => { n := P.n, hn := ⋯, δt := P.δt, genesis := P.genesisRoot, quorum := P.quorum }
+  #3736379393/790183094
 def Consensus.Goldilocks.Params.genesisBlock : (P : Consensus.Goldilocks.Params) → {ACP : Type} → ACP → Consensus.Goldilocks.NodeBlock P ACP := fun P {ACP} acp₀ => { root := P.genesisRoot, parent := Option.none.{0}, slot := 0, proposer := ⟨0, ⋯⟩, input := 0, fgPayload := List.nil.{0}, acPayload := acp₀ }
   #2824032751/3448703170
 induct Consensus.Goldilocks.Store : Consensus.Goldilocks.Params → Type → Type

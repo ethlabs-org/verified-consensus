@@ -225,15 +225,15 @@ abbrev goldilocksContract {S : Setup} (A : ContractAssumptions S)
         gap := X.1
         hold := 1 }
 
-/-- **Goldilocks meets the obligations**, the concrete endpoint: for every setup and every
-assumption set (the FG delay, signing-gap and release-gap bounds and timeout), the
-Goldilocks family at the setup's vote binding meets the obligations as an Ebb-and-Flow protocol,
+/-- **Goldilocks meets the obligations**, the concrete endpoint: for every setup with
+the stock FG quorum rule and every assumption set (the FG delay, signing-gap and release-gap
+bounds and timeout), the Goldilocks family at the setup's vote binding meets the obligations as an Ebb-and-Flow protocol,
 for every finite validator type, including the empty type (its schema provides exactly
 the final, stable and available capabilities; available and stable are both the `confirmed`
 output) at the contract `goldilocksContract A (contract_coefficients S A)`, every number of which
 is fixed above. -/
 def MeetsObligations : Prop :=
-  ∀ (S : Setup) (A : ContractAssumptions S),
+  ∀ (S : Setup) (_ : ∀ gp, S.quorum gp = .stock gp.n gp.hn) (A : ContractAssumptions S),
     ShapeObligationsAs .ebbAndFlow (goldilocks S)
       (goldilocksContract A (contract_coefficients S A))
 
@@ -255,8 +255,8 @@ noncomputable def goldilocksAdvert {S : Setup} (A : ContractAssumptions S) : Adv
         hold := 1 } }
 
 /-- **Goldilocks is correct and optimally fault tolerant**, the headline statement: for every
-setup `S` and every assumption set `A` (the FG delay, signing-gap and release-gap bounds, the
-timeout and the deep-source depth), the Goldilocks protocol `goldilocksFamily S`
+setup `S` that counts FG quorums with the stock rule and every assumption set `A` (the FG delay,
+signing-gap and release-gap bounds, the timeout and the deep-source depth), the Goldilocks protocol `goldilocksFamily S`
 
 * is `Correct`: every valid run, with any finite set of validators in any environment, meets the
   property table at the numbers and leader patterns of `goldilocksAdvert A`;
@@ -267,7 +267,7 @@ timeout and the deep-source depth), the Goldilocks protocol `goldilocksFamily S`
 No conjunct adds a hypothesis. The engine has no slashing protection, so non-framing is the
 protocol's own. -/
 def GoldilocksCorrect : Prop :=
-  ∀ (S : Setup) (A : ContractAssumptions S),
+  ∀ (S : Setup) (_ : ∀ gp, S.quorum gp = .stock gp.n gp.hn) (A : ContractAssumptions S),
     Correct (goldilocksLeaders S) (goldilocksAdvert A) ∧
     (goldilocksAdvert A).params.OptimalFaultTolerance ∧
     ∀ (V : Type) [Fintype V] [DecidableEq V], (goldilocksAdvert A).params.Room (Fintype.card V) →
@@ -280,7 +280,8 @@ credential failed, or the selection is inadmissible (`BindingFailure`). A hash c
 only the rows of the table that name it. The selection covers every role, slots beyond the horizon
 included, and is fixed before execution, so its failure need not be an observed event. -/
 def GoldilocksCorrectWithExcuses : Prop :=
-  ∀ (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V] (E : Env V)
+  ∀ (S : Setup) (_ : ∀ gp, S.quorum gp = .stock gp.n gp.hn) (A : ContractAssumptions S)
+    (V : Type) [Fintype V] [DecidableEq V] (E : Env V)
     (rho : Model.Run (goldilocksFamily S) E), rho.StructuralValid →
       RunCorrect (goldilocksLeaders S) (goldilocksAdvert A) rho ∨ rho.BindingFailure
 

@@ -7,10 +7,12 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Certificates
 /-! # What the proofs use about the FG quorum rule on a run
 
 The rule of `Params.quorum` reads the parent's chain. A run proof that needs more than the laws of
-`QuorumRule` takes one of four facts, each about blocks that honest nodes accept or hold:
+`QuorumRule` takes one of four facts, each about blocks that honest nodes accept or hold. None asks
+for honesty after a block came into use:
 
-* `FaultyFail`: the validators faulty at the acceptance of a block are not a quorum for it;
-* `HonestPass`: the validators honest until the horizon are a quorum for it;
+* `FaultyFail`: the validators faulty when an honest node first accepts a block are not a quorum for
+  it;
+* `HonestPass`: the validators honest when an honest node proposes a block are a quorum for it;
 * `CertsAgree`: the certificates of one height name one block;
 * `SameEntry`: chains with one entry have one rule. -/
 
@@ -23,21 +25,28 @@ def RunTrace.HoldsBy (tr : RunTrace A) (H : Time → Set (Fin P.n)) (b : Time)
     (y : Fin P.n) (i : Nat) (X : A.Blk) : Prop :=
   ∃ t, 0 ≤ t ∧ t ≤ b ∧ (∀ k < i, tr.time k ≤ t) ∧ y ∈ H t ∧ X ∈ (tr.state y i).fg.tree
 
-open Classical in
-/-- **Sleepy, outage, boot.** When an honest node accepts `X` on the parent `Y`, the validators that
-are faulty at that cut are not a quorum for the test of `X`. -/
-def FaultyFail (tr : RunTrace A) (H : Time → Set (Fin P.n)) (b : Time) : Prop :=
-  ∀ y i X Y, y ∈ H (tr.time i) → tr.time i ≤ b → tr.AcceptAt y i X →
-    Y ∈ (tr.state y i).fg.tree → X.parent = some Y.root →
-    ¬ P.quorum.On ((tr.state y i).fg.σ Y.root).chain (Finset.univ.filter (· ∉ H (tr.time i)))
+/-- `y`, honest at cut `k`, accepts `X` there, and no honest node accepted `X` at an earlier cut. -/
+def RunTrace.FirstAcceptAt (tr : RunTrace A) (H : Time → Set (Fin P.n)) (y : Fin P.n) (k : Nat)
+    (X : A.Blk) : Prop :=
+  y ∈ H (tr.time k) ∧ tr.AcceptAt y k X ∧ ∀ m < k, ∀ z ∈ H (tr.time m), ¬ tr.AcceptAt z m X
 
 open Classical in
-/-- **Healthy.** When an honest node accepts `X` on the parent `Y` by `b`, the validators that are
-honest until `b` are a quorum for the test of `X`. -/
+/-- **Sleepy, outage, boot.** When an honest node is the first to accept `X`, on the parent `Y`, the
+validators that are faulty at that cut are not a quorum for the test of `X`. Later acceptances of
+`X` assume nothing: a node that syncs late accepts old blocks when their signers may have turned
+faulty. -/
+def FaultyFail (tr : RunTrace A) (H : Time → Set (Fin P.n)) (b : Time) : Prop :=
+  ∀ y k X Y, tr.FirstAcceptAt H y k X → tr.time k ≤ b →
+    Y ∈ (tr.state y k).fg.tree → X.parent = some Y.root →
+    ¬ P.quorum.On ((tr.state y k).fg.σ Y.root).chain (Finset.univ.filter (· ∉ H (tr.time k)))
+
+open Classical in
+/-- **Healthy.** When an honest node proposes `X` on the parent `Y` by `b`, the validators then
+honest are a quorum for the test of `X`. -/
 def HonestPass (tr : RunTrace A) (H : Time → Set (Fin P.n)) (b : Time) : Prop :=
-  ∀ y i X Y, y ∈ H (tr.time i) → tr.time i ≤ b → tr.AcceptAt y i X →
-    Y ∈ (tr.state y i).fg.tree → X.parent = some Y.root →
-    P.quorum.On ((tr.state y i).fg.σ Y.root).chain (Finset.univ.filter (· ∈ H b))
+  ∀ y k X Y, y ∈ H (tr.time k) → tr.time k ≤ b → tr.ProposesAt y k X →
+    Y ∈ (tr.state y k).fg.tree → X.parent = some Y.root →
+    P.quorum.On ((tr.state y k).fg.σ Y.root).chain (Finset.univ.filter (· ∈ H (tr.time k)))
 
 /-- **Healthy and continuation.** On chains that honest nodes hold by `b`, the certificates for one
 height name one block: a finality count agrees with a crossing, and two justifications agree. (Two

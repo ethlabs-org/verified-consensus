@@ -67,6 +67,8 @@ abbrev sp1 : ACParams where
   c := 2
   two_le_c := le_rfl
 
+instance : sp1.toParams.fg.StockRule := ⟨rfl⟩
+
 /-- The node: the Goldilocks AC with these parameters. -/
 noncomputable abbrev N1 : NodeAC sp1.toParams := goldilocksNode sp1
 

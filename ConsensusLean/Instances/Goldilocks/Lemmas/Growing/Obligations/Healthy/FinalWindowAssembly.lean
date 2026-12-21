@@ -57,7 +57,7 @@ theorem final_latency_gap_at (Q : FinalQueryAt S A V) :
 
 /-- Final-window extraction with calendar-delayed reports. The gap is paid once, at the report
 deadline; report-to-row supply has delay zero. -/
-theorem final_window_extract_of_gap_delayed_at
+theorem final_window_extract_of_gap_delayed_at [S.Stock]
     (Q : FinalQueryAt S A V)
     {c G : Nat} (hc2 : 2 ≤ c)
     (h3c : 3 * c ≤ S.δt) (hpat : (finalWindow A).offsets = [0, c, 2 * c, 3 * c])

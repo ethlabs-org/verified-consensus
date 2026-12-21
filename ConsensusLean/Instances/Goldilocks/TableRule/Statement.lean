@@ -39,7 +39,8 @@ What it covers and what it does not:
   that fork and may finalize it, against what everyone else finalized. The same holds for a node that
   is only slower than the others, until it has finalized that block too. This is a property of the
   protocol. On such a run the old tables are charged again, and the healthy rows claim nothing; the
-  conflict still convicts a third of the weight of a table. A fixed set does not have this limit: all
+  conflict still convicts a third of the weight of a table. Starting from a recent finalized
+  checkpoint avoids it (`TableRule/Checkpoint`). A fixed set does not have this limit: all
   its validators count until the end of the run.
 * **Exited validators and the available chain.** They must stay awake while honest, and they count in
   any committee that selects them. A committee is charged with the faults at the end of the run. A

@@ -301,7 +301,8 @@ theorem eroot_pred {m : Nat} (hm : 2 ≤ m) : eroot (m - 1) = (blk (jexp m)).roo
   split_ifs <;> omega
 
 /-- The chain state of the next block on the chain. -/
-theorem shape_trans {m : Nat} {σ : FG.ChainState sp1.n} (hS : Shape m σ) :
+theorem shape_trans {m : Nat} {σ : FG.ChainState sp1.n}
+    (hS : Shape m σ) :
     ∃ σ', sp1.toParams.fg.stateTransition σ (blk (m + 1)).fgView = some σ' ∧ Shape (m + 1) σ' := by
   rcases m with _ | _ | m
   · refine ⟨_, trans_zero sp1.toParams.fg rfl σ (blk 1).fgView hS.s hS.prog hS.target hS.pending
@@ -478,7 +479,8 @@ theorem shape_update {τ : Nat} (σf : Nat → FG.ChainState sp1.n) (σ0 : FG.Ch
   · rw [show m = τ + 1 by omega, Function.update_self]; exact h0
 
 /-- **The FG accepts the next block of the chain.** -/
-theorem fgGood_onBlock {fg : Store sp1.toParams N1.Payload} {τ : Nat} (h : FGGood fg τ)
+theorem fgGood_onBlock {fg : Store sp1.toParams N1.Payload} {τ : Nat}
+    (h : FGGood fg τ)
     (hatts : ∀ a ∈ (blk (τ + 1)).fgPayload, a ∈ fg.atts) :
     ∃ fg', fg.onBlock (blk (τ + 1)) = some fg' ∧ FGGood fg' (τ + 1) ∧ fg'.atts = fg.atts := by
   obtain ⟨σ', hσ', hS'⟩ := shape_trans (h.sigma τ le_rfl)

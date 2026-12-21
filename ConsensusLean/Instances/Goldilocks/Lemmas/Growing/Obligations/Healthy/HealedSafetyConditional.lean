@@ -217,7 +217,7 @@ theorem healthy_repair_schedule_of_preparation_at
 
 /-- The repair schedule of the preparation initializer: its finite preparation schedule keeps
 its reset time, service delay and query (`healthy_repair_schedule_of_preparation_at`). -/
-theorem healthy_repair_schedule_at
+theorem healthy_repair_schedule_at [S.Stock]
     (Q : HealthyPreparationQueryAt S A V)
     (h0 : 0 ≤ Q.heal) (hb : Q.heal ≤ Q.bound)
     (hp : (Sys (goldilocks S) V).prog (shapeProgress (goldilocks S) V)

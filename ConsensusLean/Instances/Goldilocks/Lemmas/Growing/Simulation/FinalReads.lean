@@ -31,7 +31,7 @@ open Consensus.Model (pubOf)
 variable {V : Type} [Fintype V] [DecidableEq V]
 
 /-- **The final read transport of the canonical run map**, at any local supplier. -/
-theorem goldilocks_finalReadTransport (S : Setup) {E : Env V}
+theorem goldilocks_finalReadTransport (S : Setup) [S.Stock] {E : Env V}
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid)
     {fgHold : Time} (C : ACCorrectLocal (goldilocksNode (S.params (pubOf E) hn))

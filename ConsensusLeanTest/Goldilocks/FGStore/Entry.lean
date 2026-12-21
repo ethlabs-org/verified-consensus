@@ -167,6 +167,7 @@ def σBf : FG.ChainState P₁.n where
   hj := 2
   F := 0
   hF := 1
+  chain := [Bs.fgView, Bf.fgView]
 
 /-- `state_transition` of `Bf` from `σBs` gives `σBf`. -/
 theorem stateTransition_Bf : P₁.fg.stateTransition (stBa.σ 1) Bf.fgView = some σBf := rfl

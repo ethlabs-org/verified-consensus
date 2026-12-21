@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.DynastyRule.Agree
 public import ConsensusLean.Instances.Goldilocks.DynastyRule.Held
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.InUse
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Components
 import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Run
 
@@ -13,7 +13,8 @@ public section
 than a third of the weight of both tables that test it. A table is charged at no other time: not when
 a node that was offline accepts the same block later, and not after its last block. This gives
 
-* `honestPass_inUse`: the validators honest at that moment are a quorum for the block;
+* `honestPass_inUse`: the validators honest at that moment are a quorum for the block, and so
+  `HonestPass` for proposals;
 * `certsAgree_inUse`: `CertsAgree`, as the healthy proofs use it. -/
 
 namespace Consensus.Goldilocks.DynastyRule
@@ -57,11 +58,18 @@ theorem honestPass_inUse (hQ : P.fg.quorum = quorum P.fg)
   have sub : (Finset.univ \ Finset.univ.filter (· ∉ H (tr.time k)) : Finset (Fin P.n)) ⊆
       Finset.univ.filter (· ∈ H (tr.time k)) := fun v hv => by simpa using hv
   obtain ⟨p, hrun, -⟩ := held_run hQ (reachable hr hst (hr.time_nonneg k) hle
-    (RunTrace.firstAcceptAt_iff.1 hX).1) hY
+    hX.1) hY
   have := honest_pass P.fg hrun (h y k X Y hX hk hY hp p hrun)
   change P.fg.quorum.On _ _
   rw [hQ]
   exact (quorum P.fg).on_mono sub this
+
+/-- **`HonestPass`**: an honest proposer is the first honest node to accept its block. -/
+theorem honestPass_of_tablesBelow (hQ : P.fg.quorum = quorum P.fg)
+    (hr : Growing.FGLocalRun A.genesisPayload H U tr.projFG) (hst : tr.StoresFG H)
+    (own : ∀ y k X, y ∈ H (tr.time k) → tr.ProposesAt y k X → tr.FirstAcceptAt H y k X)
+    (h : TablesBelow tr H b) : HonestPass tr H b := fun y k X _ hy hk hX hY hp =>
+  honestPass_inUse hQ hr hst h (own y k X hy hX) hk hY hp
 
 /-- Cut `m` is a first honest acceptance of a block with the chain `c`, and shows its rows. -/
 private def Acc (tr : RunTrace A) (H : Time → Set (Fin P.n)) (b : Time) (c : List (FGBlock P.n))

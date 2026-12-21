@@ -116,8 +116,8 @@ instance {n : Nat} {App : Type} (c : Cfg n App) (A : Finset (Fin n)) :
     Decidable (dualQuorum c A) :=
   inferInstanceAs (Decidable ((_ ∧ _) ∧ (_ ∧ _)))
 
-/-- Stock `FG.FGParams.bestFinal`: fold `pending`, test `fin p.1`, retain the
-highest height and keep the first tie. Only `q ≤ card` becomes `dualQuorum`. -/
+/-- `FG.QuorumStep.bestFinal` with the test `Q := dualQuorum c`: fold `pending`, test `fin p.1`,
+retain the highest height and keep the first tie. -/
 def bestFinal {n : Nat} {App : Type} (c : Cfg n App)
     (s : FG.ChainState n) : Option (Nat × Nat) :=
   s.pending.foldl (fun acc p =>
@@ -127,8 +127,8 @@ def bestFinal {n : Nat} {App : Type} (c : Cfg n App)
       | some r => if r.1 < p.1 then some p else some r
     else acc) none
 
-/-- Stock `FG.FGParams.finalizePrune`: `bestFinal` selects `F` and `hF`, then
-the filter drops pairs at or below `hF`. Only the selected quorum test differs. -/
+/-- `FG.QuorumStep.finalizePrune` with the test `Q := dualQuorum c`: `bestFinal` selects `F` and
+`hF`, then the filter drops pairs at or below `hF`. -/
 def finalizedCountingState {n : Nat} {App : Type} (c : Cfg n App)
     (s : FG.ChainState n) : FG.ChainState n :=
   let t := match bestFinal c s with
@@ -136,8 +136,8 @@ def finalizedCountingState {n : Nat} {App : Type} (c : Cfg n App)
     | none => s
   { t with pending := t.pending.filter (fun p => t.hF < p.1) }
 
-/-- Stock `FG.FGParams.heightEvents` justification arm: target `q ≤ card`
-becomes `dualQuorum`; the loose-BJ disjunction is unchanged. -/
+/-- `FG.QuorumStep.justifies` with the test `Q := dualQuorum c`: a target quorum and the loose-BJ
+disjunction. -/
 def JustificationGuard {n : Nat} {App : Type} (c : Cfg n App)
     (s : FG.ChainState n) : Prop :=
   dualQuorum c s.target ∧ (¬ s.previousHeightJustified ∨ s.hF = s.hj)
@@ -145,10 +145,9 @@ def JustificationGuard {n : Nat} {App : Type} (c : Cfg n App)
 instance {n : Nat} {App : Type} (c : Cfg n App) (s : FG.ChainState n) :
     Decidable (JustificationGuard c s) := inferInstanceAs (Decidable (_ ∧ (_ ∨ _)))
 
-/-- Stock `FG.FGParams.heightEvents`, line for line: finalize/prune, test the
-justification guard, append the pending pair and retain `KW`, reset `fin`, then
-advance; otherwise test progress and the same timeout, then advance or retain.
-Only target/finality/progress `q ≤ card` tests become `dualQuorum`. -/
+/-- `FG.QuorumStep.heightEvents` with the test `Q := dualQuorum c`, line for line: finalize/prune,
+test the justification guard, append the pending pair and retain `KW`, reset `fin`, then
+advance; otherwise test progress and the same timeout, then advance or retain. -/
 def heightEvents {n : Nat} {App : Type} (gp : FG.FGParams)
     (c : Cfg n App) (s : FG.ChainState n) : FG.ChainState n :=
   let t := finalizedCountingState c s

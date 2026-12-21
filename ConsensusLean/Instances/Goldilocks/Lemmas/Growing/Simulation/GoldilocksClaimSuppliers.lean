@@ -37,7 +37,7 @@ variable {V : Type} [Fintype V] [DecidableEq V]
 
 /-- **The local claim suppliers of the canonical Goldilocks run map**, for any local supplier at
 its data equations. -/
-theorem goldilocks_localClaimSuppliers (S : Setup) (A : ContractAssumptions S) {E : Env V}
+theorem goldilocks_localClaimSuppliers (S : Setup) [S.Stock] (A : ContractAssumptions S) {E : Env V}
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid)
     {fgHold : Time} (C : ACCorrectLocal (goldilocksNode (S.params (pubOf E) hn))
