@@ -327,13 +327,13 @@ theorem lock_to_tip {K N : Locks α} (hH : K.Nonempty → ∃ H, Highest T K H) 
 
 /-- Where unlocking may leave a lock of an earlier slot: with fewer than half of the committee as
 opponents, or at the finalized tip. Every other lock may only retreat. -/
-def Unlocked (T : Tree α) (opp : α → Finset V) (n : Nat) (F : α) (s : Nat) (K' : Locks α) : Prop :=
+def Unlocked (opp : α → Finset V) (n : Nat) (F : α) (s : Nat) (K' : Locks α) : Prop :=
   ∀ a ∈ K', a.slot < s → 2 * (opp a.node).card < n ∨ a.node = F
 
 /-- **Unlocking clears the way**: half of the committee cast for descendants of `B`, and whoever
 cast against a candidate is its opponent. Then every lock ends compatible with `B`. -/
 theorem unlock_compat {K' : Locks α} {opp : α → Finset V} {n s : Nat} {F B : α}
-    (hu : Unlocked T opp n F s K') (S : Finset V)
+    (hu : Unlocked opp n F s K') (S : Finset V)
     (hS : ∀ v ∈ S, ∀ x, T.Conflict B x → v ∈ opp x) (half : n ≤ 2 * S.card)
     (hF : T.Compat F B) (hnew : ∀ a ∈ K', s ≤ a.slot → T.Compat a.node B) :
     ∀ a ∈ K', T.Compat a.node B := by
@@ -352,16 +352,19 @@ theorem conflict_above {B h x : α} (hB : T.le B h) (hc : T.Conflict B x) : T.Co
   fun h' => hc (h'.back hB .refl)
 
 /-- **The next vote.** One statement for the first transfer (a fast lock), the next transfer
-(honest votes) and the optimistic confirmation, on any tree and under any policy. -/
-theorem next_vote_extends (P : Policy V T) {K' : Locks α} {opp : α → Finset V} {n s : Nat}
-    {F B A h : α} (hu : Unlocked T opp n F s K') (S : Finset V)
+(honest votes) and the optimistic confirmation, on any tree and under any policy. The walk starts at
+a lock left by unlocking, possibly projected again, or at the finalized tip. -/
+theorem next_vote_extends (P : Policy V T) {K' K'' : Locks α} {opp : α → Finset V} {n s : Nat}
+    {F B A h : α} (hu : Unlocked opp n F s K') (S : Finset V)
     (hS : ∀ v ∈ S, ∀ x, T.Conflict B x → v ∈ opp x) (half : n ≤ 2 * S.card)
     (hF : T.Compat F B) (hnew : ∀ a ∈ K', s ≤ a.slot → T.Compat a.node B)
-    (hA : Highest T K' A ∨ A = F) (hdom : ∀ c, T.le A c → T.le c B → c ≠ A → P.dom c)
+    (hr : Retreats T K' K'') (hA : (∃ a ∈ K'', a.node = A) ∨ A = F)
+    (hdom : ∀ c, T.le A c → T.le c B → c ≠ A → P.dom c)
     (hB : P.tally.Strong B) (w : P.Head A h) : T.le B h := by
   refine P.transfer w hdom hB ?_
-  rcases hA with ⟨⟨a, ha, rfl⟩, _⟩ | rfl
-  · exact unlock_compat hu S hS half hF hnew a ha
+  rcases hA with ⟨b, hb, rfl⟩ | rfl
+  · obtain ⟨a, ha, hba, _⟩ := hr b hb
+    exact (unlock_compat hu S hS half hF hnew a ha).back hba .refl
   · exact hF
 
 /-! ### Confirmation -/
@@ -372,17 +375,14 @@ structure IsResult (Y : Tally V T) (elig : α → Prop) (F C : α) : Prop where
   mem : elig C
   above : T.le F C
   maj : Y.Majority C
-  greatest : ∀ x, elig x → T.le F x → Y.Majority x → T.rank x ≤ T.rank C
+  last : ∀ x, elig x → T.le F x → Y.Majority x → T.le C x → x = C
 
 theorem IsResult.extends {Y : Tally V T} {elig : α → Prop} {F B C : α}
     (h : IsResult Y elig F C) (hB : Y.Majority B) (he : elig B) (hF : T.Compat F B) :
     T.le B C := by
   rcases hF with hF | hF
   · rcases h.maj.compat h.above hF hB with h1 | h1
-    · rcases ReflTransGen.cases_head h1 with h2 | ⟨x, h2, h3⟩
-      · exact h2 ▸ .refl
-      · have := h.greatest B he hF hB
-        have := T.rank_lt h2; have := Tree.rank_le h3; omega
+    · rw [h.last B he hF hB h1]
     · exact h1
   · exact hF.trans h.above
 
