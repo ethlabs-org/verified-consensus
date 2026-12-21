@@ -12,14 +12,14 @@ public section
 `goldilocks_continues`: the side property `GoldilocksContinues`, continuation after healing under
 corruption growth. Its three fields are `continued_safe_growing` (module `Safe`),
 `continued_live_growing` (module `Live`) and `continues_realizable` (module `Realizable`); the
-first two from Goldilocks correctness, discharged by `goldilocks_correct`. -/
+first two from Goldilocks correctness, discharged by `goldilocks_system_correct`. -/
 
 namespace Consensus.Goldilocks
 
 /-- **Goldilocks continues after healing under corruption growth.** -/
 theorem goldilocks_continues : GoldilocksContinues := fun S A V _ _ =>
-  ⟨continued_safe_growing Growing.goldilocks_correct S A V,
-    continued_live_growing Growing.goldilocks_correct S A V, continues_realizable S A V⟩
+  ⟨continued_safe_growing Growing.goldilocks_system_correct S A V,
+    continued_live_growing Growing.goldilocks_system_correct S A V, continues_realizable S A V⟩
 
 end Consensus.Goldilocks
 
