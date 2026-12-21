@@ -22,7 +22,7 @@ structure Good (Φ : Frm sp.n FGP) : Prop where
   F_mem : Φ.F ∈ Φ.tree
   F_le : ∀ B ∈ Φ.tree, Φ.Anc Φ.F B
 
-def tree (g : Good Φ) : Tree (Blk sp.n FGP) where
+def tree (g : Good Φ) : Kernel.Tree (Blk sp.n FGP) where
   edge := ParentIn Φ.tree
   uniq := fun ⟨ha, _, h1⟩ ⟨hb, _, h2⟩ => g.inj _ ha _ hb (Option.some.inj (h1.symm.trans h2))
   rank := fun B => B.slot
@@ -248,7 +248,7 @@ theorem binds_unique {B C : Beacon n} {a b : Status} (h : ChildBinds B C a)
   obtain ⟨_, _, h⟩ := h; obtain ⟨_, _, h'⟩ := h'
   cases a <;> cases b <;> simp_all
 
-noncomputable def tree (g : Inj Φ) : Tree Node where
+noncomputable def tree (g : Inj Φ) : Kernel.Tree Node where
   edge := RefinedEdge Φ
   uniq {a b c} h h' := by
     obtain ⟨B, hB, hr, h⟩ := h

@@ -201,6 +201,41 @@ theorem UpdateStep.adopts (h : R.UpdateStep) (hA : R.Agree) (hV : R.VoteLine) {P
   · exact Or.inr h'
 
 end Run
+
+variable {α : Type}
+/-! ### The form used for the two real instances
+
+Here a protocol gives the whole update as one fact (`confirms`), because delivery and counting are
+proved from its own message log. -/
+
+/-- One honest update, as both trees already prove it. -/
+structure AdoptStep (T : Tree α) (U : Type) (genesis : α) (Cast : Nat → α → Prop)
+    (Origin : Nat → α → Prop) (Update : U → Nat → Nat → Prop) (final : U → Nat → α)
+    (locks : U → Nat → Set α) (RecAbove : U → Nat → α → Prop) (ok : α → Prop) : Prop where
+  confirms : ∀ y k m b, Update y k m → ok b → T.le (final y k) b → (∀ x, Cast m x → T.le b x) →
+    ∃ c, Origin m c ∧ T.le b c ∧ ((∀ a ∈ locks y k, T.Compat a c) → RecAbove y k b)
+  final : ∀ y k m, Update y k m → T.le (final y k) genesis ∨ ∃ s c, Origin s c ∧ T.le (final y k) c
+  locks : ∀ y k m, Update y k m → ∀ a ∈ locks y k, T.le a genesis ∨ ∃ s c, Origin s c ∧ T.le a c
+  genesis : ∀ s c, Origin s c → T.le genesis c
+  agree : ∀ s c t d, Origin s c → Origin t d → T.Compat c d
+  voteLine : ∀ s c m x, Origin s c → Cast m x → s < m → T.le c x
+
+/-- **A later update adopts what an earlier confirmation extends**: `z` is an origin above `P`, and
+the update's slot is later, or its votes are known to extend `P`. -/
+theorem AdoptStep.adopts {T : Tree α} {U : Type} {g : α} {Cast Origin Update final locks RecAbove ok}
+    (h : AdoptStep T U g Cast Origin Update final locks RecAbove ok) {P z : α} {t : Nat}
+    (hP : ok P) (hz : Origin t z) (hPz : T.le P z) {y : U} {k m : Nat} (hu : Update y k m)
+    (hm : t < m ∨ ∀ x, Cast m x → T.le P x) : T.le P (final y k) ∨ RecAbove y k P := by
+  have comp : ∀ a, (T.le a g ∨ ∃ s c, Origin s c ∧ T.le a c) → ∀ s c, Origin s c → T.Compat a c := by
+    rintro a (ha | ⟨s, d, hd, ha⟩) t c hc
+    · exact Or.inl (ha.trans (h.genesis t c hc))
+    · exact (h.agree _ _ _ _ hd hc).back ha .refl
+  rcases (comp _ (h.final y k m hu) t z hz).back .refl hPz with hF | hF
+  · obtain ⟨c, hc, _, hr⟩ := h.confirms y k m P hu hP hF (hm.elim
+      (fun hlt x hx => hPz.trans (h.voteLine t z m x hz hx hlt)) id)
+    exact Or.inr (hr fun a ha => comp a (h.locks y k m hu a ha) m c hc)
+  · exact Or.inl hF
+
 end Proto.Kernel
 #print axioms Proto.Kernel.Run.UpdateStep.adopts
 #print axioms Proto.Kernel.Run.SlotStep.voteLine
