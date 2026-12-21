@@ -507,7 +507,7 @@ private theorem canonical_window_premises
   · simpa only [PopulationWindow, hθ] using hpop
 
 /-- The fixed concrete event proof supplies the generic map-bound event-safety row. -/
-theorem goldilocksRunMap_event_safety
+theorem goldilocksRunMap_event_safety [S.Stock]
     {fgHold : Time} (C : ACCorrectLocal (goldilocksNode (S.params (pubOf E) hn))
       (fun v => v.val) fgHold)
     {sign : Fin (S.params (pubOf E) hn).n → Time → Bool} {G : Nat}
@@ -539,7 +539,7 @@ theorem goldilocksRunMap_event_safety
     hframes B B' hB hB'
 
 /-- The concrete extension proof keeps the canonical map's two read boundaries. -/
-theorem goldilocksRunMap_extension
+theorem goldilocksRunMap_extension [S.Stock]
     {fgHold : Time} (C : ACCorrectLocal (goldilocksNode (S.params (pubOf E) hn))
       (fun v => v.val) fgHold)
     {sign : Fin (S.params (pubOf E) hn).n → Time → Bool} {G : Nat}
@@ -567,7 +567,7 @@ theorem goldilocksRunMap_extension
     hframes y i j t u hi hj hbi hbj hij htu
 
 /-- The proposal adapter retains the local hold and margin equations. -/
-theorem goldilocksRunMap_proposal_coverage
+theorem goldilocksRunMap_proposal_coverage [S.Stock]
     {fgHold : Time} (C : ACCorrectLocal (goldilocksNode (S.params (pubOf E) hn))
       (fun v => v.val) fgHold)
     {sign : Fin (S.params (pubOf E) hn).n → Time → Bool} {G : Nat}

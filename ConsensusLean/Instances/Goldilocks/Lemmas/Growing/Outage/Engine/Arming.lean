@@ -522,7 +522,7 @@ structure OutageArmingAt (Q : OutageQueryAt S A V) (v : V) extends
       (tip.slot + 1) tip
 
 /-- **Arming under growing faults**: every source ready at `T ≤ horizon` is armed. -/
-theorem outage_arming_at (Q : OutageQueryAt S A V)
+theorem outage_arming_at [S.Stock] (Q : OutageQueryAt S A V)
     (service : Compose.Growing.SleepyServiceBefore Q.trace Q.keys Q.params.Δ Q.start)
     (v : V) (hv : Q.run.2.point.Ready Q.duration v Q.T) (hTh : Q.T ≤ Q.run.2.horizon) :
     Nonempty (OutageArmingAt Q v) := by

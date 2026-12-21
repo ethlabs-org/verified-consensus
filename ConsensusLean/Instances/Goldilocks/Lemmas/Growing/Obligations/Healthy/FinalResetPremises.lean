@@ -66,7 +66,7 @@ theorem final_query_gap_at
 
 /-- **The reset premises and the placement of a final query, at a forwarding delay `ΔF` and a
 gap `c`**, under growing faults. -/
-theorem final_reset_premises_of_shared_within_at
+theorem final_reset_premises_of_shared_within_at [S.Stock]
     (Q : FinalQueryAt S A V)
     {c : Nat} (hc2 : 2 ≤ c)
     (h3c : 3 * c ≤ S.δt) (hpat : (finalWindow A).offsets = [0, c, 2 * c, 3 * c]) {ΔF : Time}

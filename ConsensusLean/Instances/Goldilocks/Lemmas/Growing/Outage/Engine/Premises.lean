@@ -391,7 +391,7 @@ variable {S : Setup} {A : ContractAssumptions S} {V : Type} [Fintype V] [Decidab
 /-- **The adapter**: the premise package of the lock module under growing faults from an armed
 ready source, with `P` its origin, `A₀` the holders, `W` its opponents awake in the look-back,
 `j₀` the cover label and `r` the restored label: the node package at the query's data. -/
-noncomputable def outageLockPremises_of_arming_at (Q : OutageQueryAt S A V)
+noncomputable def outageLockPremises_of_arming_at [S.Stock] (Q : OutageQueryAt S A V)
     (service : Compose.Growing.SleepyServiceBefore Q.trace Q.keys Q.params.Δ Q.start)
     {v : V} (hsh : Q.start ≤ Q.run.2.horizon)
     (ar : OutageArmingAt Q v) :
@@ -415,13 +415,13 @@ variable {Q : OutageQueryAt S A V}
   {service : Compose.Growing.SleepyServiceBefore Q.trace Q.keys Q.params.Δ Q.start} {v : V}
   {hsh : Q.start ≤ Q.run.2.horizon} {ar : OutageArmingAt Q v}
 
-theorem outageLockPremises_of_arming_at_P :
+theorem outageLockPremises_of_arming_at_P [S.Stock] :
     (outageLockPremises_of_arming_at Q service hsh ar).P = ar.origin := by rfl
 
-theorem outageLockPremises_of_arming_at_b₁ :
+theorem outageLockPremises_of_arming_at_b₁ [S.Stock] :
     (outageLockPremises_of_arming_at Q service hsh ar).b₁ = Q.stop := by rfl
 
-theorem outageLockPremises_of_arming_at_K :
+theorem outageLockPremises_of_arming_at_K [S.Stock] :
     (outageLockPremises_of_arming_at Q service hsh ar).K = Q.K := by rfl
 
 end Projections

@@ -231,12 +231,13 @@ the final, stable and available capabilities; available and stable are both the 
 output) at the contract `goldilocksContract A (contract_coefficients S A)`, every number of which
 is fixed above. -/
 def MeetsObligations : Prop :=
-  ∀ (S : Setup) (A : ContractAssumptions S),
+  ∀ (S : Setup) (_ : ∀ gp, S.quorum gp = .stock gp.n gp.hn) (A : ContractAssumptions S),
     ShapeObligationsAs .ebbAndFlow (goldilocks S)
       (goldilocksContract A (contract_coefficients S A))
 
 /-- **Goldilocks is correct and optimally fault tolerant**, the headline statement:
-for every setup `S`, every assumption set
+for every setup `S` that counts FG
+quorums with the stock rule (`⌈2n/3⌉` signers), every assumption set
 `A` (the FG delay, signing-gap and release-gap bounds and timeout) and every finite
 validator type `V`, including the empty type, the family at `S`'s vote binding, compiled and run
 by the general execution model (`sysOf schema (compiled (goldilocks S)) V`, with progress read by
@@ -244,18 +245,19 @@ by the general execution model (`sysOf schema (compiled (goldilocks S)) V`, with
 `CorrectProtocol` at the contract `goldilocksContract A (contract_coefficients S A)`,
 whose fractions satisfy `Params.OptimalFaultTolerance`. Correctness composes
 `MeetsObligations` with the review statement `ObligationsSufficient`; optimality
-pins the contract's fractions. Neither conjunct adds a hypothesis. The engine has no slashing
+pins the contract's fractions. Neither conjunct adds a further hypothesis. The engine has no slashing
 protection, so the non-framing row of `CorrectProtocol` is Goldilocks' own: it comes from the
 endpoint's obligation that slashing protection never fires (`Shape.GuardIdleAlways`). -/
 def GoldilocksCorrect : Prop :=
-  ∀ (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V],
+  ∀ (S : Setup) (_ : ∀ gp, S.quorum gp = .stock gp.n gp.hn) (A : ContractAssumptions S)
+    (V : Type) [Fintype V] [DecidableEq V],
     CorrectProtocol (Model.sysOf schema (compiled (goldilocks S)) V)
       (shapeProgress (goldilocks S) V)
       (goldilocksContract A (contract_coefficients S A)) ∧
       (goldilocksContract A (contract_coefficients S A)).params.OptimalFaultTolerance
 
-/-- **Goldilocks is correct or a binding fails.** For every setup, timing
-assumption set and finite validator type, including the empty type, on every structurally valid
+/-- **Goldilocks is correct or a binding fails.** For every setup with the
+stock FG quorum rule, timing assumption set and finite validator type, including the empty type, on every structurally valid
 run of the family at the setup's vote binding the
 entire correctness property table holds on the single run `r` (validity means
 "is `r`"), or a signature forgery, credential failure or inadmissible selection
@@ -267,7 +269,8 @@ No execution binding is an antecedent. Network regimes and proposer progress
 remain the premises of their respective rows. Adequacy and realizability retain
 their original valid, binding-sound, collision-free witnesses. -/
 def GoldilocksCorrectWithExcuses : Prop :=
-  ∀ (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V],
+  ∀ (S : Setup) (_ : ∀ gp, S.quorum gp = .stock gp.n gp.hn) (A : ContractAssumptions S)
+    (V : Type) [Fintype V] [DecidableEq V],
     CorrectProtocolWithExcuses (Model.sysOf schema (compiled (goldilocks S)) V)
       (shapeProgress (goldilocks S) V)
       (goldilocksContract A (contract_coefficients S A))

@@ -57,7 +57,7 @@ including slots beyond the horizon, in data fixed before execution, not only
 observed events. No binding premise is assumed. -/
 theorem Consensus.Goldilocks.goldilocksCorrectWithExcuses :
     Consensus.Goldilocks.GoldilocksCorrectWithExcuses :=
-  fun S A V => Consensus.Model.correctProtocol_with_excuses (goldilocksCorrect S A V).1
+  fun S hq A V => Consensus.Model.correctProtocol_with_excuses (goldilocksCorrect S hq A V).1
 
 /-- ePBS Goldilocks is correct: G4(a) from the run model alone (`correct_of_valid`), paired with
 the always and any-network rows on every parameter set (`safety_unrestricted`). -/

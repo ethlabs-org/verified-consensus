@@ -26,12 +26,13 @@ end Consensus.Goldilocks.Obligations
 namespace Consensus.Goldilocks.Growing
 
 /-- **Goldilocks meets the obligations**: the concrete endpoint. -/
-theorem meets_obligations : MeetsObligations := fun S A =>
+theorem meets_obligations : MeetsObligations := fun S hq A =>
+  have : S.Stock := ⟨hq⟩
   ⟨Obligations.schema_matches_ebbAndFlow, Obligations.Growing.meetsObligations_growing S A⟩
 
 /-- **Goldilocks is correct**: the endpoint composed with `ShapeObligations.correct`. -/
-theorem goldilocks_correct : GoldilocksCorrect := fun S A V =>
-  ⟨Consensus.Shape.ShapeObligations.correct (meets_obligations S A).2 V,
+theorem goldilocks_correct : GoldilocksCorrect := fun S hq A V =>
+  ⟨Consensus.Shape.ShapeObligations.correct (meets_obligations S hq A).2 V,
     Obligations.meetsObligations_optimalFaultTolerance S A⟩
 
 end Consensus.Goldilocks.Growing

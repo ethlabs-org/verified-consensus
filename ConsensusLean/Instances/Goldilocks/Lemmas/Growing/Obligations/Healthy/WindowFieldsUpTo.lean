@@ -119,7 +119,7 @@ variable {hold : Time}
 `start + [0, c, 2c, 3c]`, with `2 ≤ c` and `3c ≤ δt`. Derived: `slots`, `proposals`, `accepted`,
 `ordered`, `chain`; `fresh` from `hq`, `bounded` from `hD`. Explicit: `hready` (`ready`) and
 `hcarrier` (`carrierProcessed`). -/
-theorem finalWindow_data_of_honest_anchors_gap_at (Q : FinalQueryAt S A V)
+theorem finalWindow_data_of_honest_anchors_gap_at [S.Stock] (Q : FinalQueryAt S A V)
     {proposer : Nat → Fin Q.params.n}
     {dg : Digest (List (FG.Att Q.params.n)) (Payload Q.params.n)} {g ΔF a b : Time}
     {cm : Time → Finset (Fin Q.params.n)} {βK : ℚ}

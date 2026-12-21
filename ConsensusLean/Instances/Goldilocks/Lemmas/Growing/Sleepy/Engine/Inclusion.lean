@@ -25,7 +25,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
 two count shapes and the committee premises of a slot dictionary `K`, a proposal released at `τ`
 by a proposer ready at `τ` and honest through its hold is in the confirmed read of every node
 ready at `t ∈ [τ + 6Δ, b]`, after all events at `t`. -/
-theorem sleepy_include_finite_at (hv : rho.ExecutionValid)
+theorem sleepy_include_finite_at [S.Stock] (hv : rho.ExecutionValid)
     (hnc : Compose.NoCollRun (digestOf S rho) (simTraceAt S rho hn)) {b : Time} (hb0 : 0 ≤ b)
     (hsync : Compose.Growing.SleepyServiceBefore (simTraceAt S rho hn) (honestKeysAt S rho)
       (S.params (pubOf E) hn).Δ b)
