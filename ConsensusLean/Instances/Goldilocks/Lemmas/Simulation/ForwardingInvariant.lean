@@ -8,6 +8,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.PublicationDecode
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.PublicationProvenance
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
+import ConsensusLean.Lemmas.Model.NodeInduction
 
 public section
 
@@ -96,53 +97,33 @@ private theorem canonical_poll {sp : AC.ACParams}
 structural invariant needs no execution-validity or publication-success premise. -/
 private theorem stateAt_forwardQueueCanonical {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
-    (v : V) : ∀ i, ForwardQueueCanonical (stateAt S rho hn v i)
-  | 0 => by
-    rw [forwardQueueCanonical_iff, stateAt_zero]
+    (v : V) : ∀ i, ForwardQueueCanonical (stateAt S rho hn v i) := by
+  refine stateAt_induction S rho hn v (Q := fun _ => ForwardQueueCanonical) ?_ (fun _ _ _ h => h)
+    (fun i t _ ih => ?_) (fun i o t _ ih => ?_) fun _ _ _ ih => ih
+  · rw [forwardQueueCanonical_iff, stateAt_zero]
     exact fun q h => False.elim (List.not_mem_nil h)
-  | i + 1 => by
-    have ih := stateAt_forwardQueueCanonical S rho hn v i
-    cases he : rho.events[i]? with
-    | none => rw [stateAt_succ_none S rho hn v he]; exact ih
-    | some ev =>
-      by_cases hnode : ev.node = v
-      · cases ev with
-        | tick w t =>
-          simp only [Model.Event.node] at hnode
-          subst w
-          rw [stateAt_tick S rho hn v he]
-          apply tick_pres S rho hn ForwardQueueCanonical canonical_recordOwn
-            (fun st s h => by rw [propose_eq]; dsimp only; split <;> exact h)
-            (fun st h => by
-              rw [nodeTick_eq (sign := _)]
-              split
-              · exact forwardQueueCanonical_apply st none _ h
-              · exact h)
-            (fun st t _ => canonical_poll st t)
-          rw [stateAt_eq] at ih
-          exact ih
-        | deliver w o t =>
-          simp only [Model.Event.node] at hnode
-          subst w
-          rw [stateAt_deliver S rho hn v he]
-          apply deliver_pres S rho hn ForwardQueueCanonical (fun st t _ => canonical_poll st t)
-            (fun st m cs hs h => canonical_recordOwn st _ hs h)
-          have hf : ∀ (io : VoteAuth (S.params (pubOf E) hn).n S.vote)
+  · apply tick_pres S rho hn ForwardQueueCanonical canonical_recordOwn
+      (fun st s h => by rw [propose_eq]; dsimp only; split <;> exact h)
+      (fun st h => by
+        rw [nodeTick_eq (sign := _)]
+        split
+        · exact forwardQueueCanonical_apply st none _ h
+        · exact h)
+      (fun st t _ => canonical_poll st t)
+    rw [stateAt_eq] at ih
+    exact ih
+  · apply deliver_pres S rho hn ForwardQueueCanonical (fun st t _ => canonical_poll st t)
+      (fun st m cs hs h => canonical_recordOwn st _ hs h)
+    have hf : ∀ (io : VoteAuth (S.params (pubOf E) hn).n S.vote)
         (xs : List (Wire (Fintype.card V) S.vote)),
-              ∀ st : State (S.params (pubOf E) hn) S.vote, ForwardQueueCanonical st →
-                ForwardQueueCanonical (xs.foldl (processOne io (digests rho.hash o)) st) := by
-            intro io xs
-            induction xs with
-            | nil => exact fun _ h => h
-            | cons x xs hx => exact fun st h => hx _ (canonical_processOne io st x _ h)
-          rw [stateAt_eq] at ih
-          exact hf _ _ _ ih
-        | restart w t =>
-          simp only [Model.Event.node] at hnode
-          subst w
-          rw [stateAt_restart S rho hn v he]
-          exact ih
-      · rw [state_of_other S rho hn v i ev he hnode]; exact ih
+        ∀ st : State (S.params (pubOf E) hn) S.vote, ForwardQueueCanonical st →
+          ForwardQueueCanonical (xs.foldl (processOne io (digests rho.hash o)) st) := by
+      intro io xs
+      induction xs with
+      | nil => exact fun _ h => h
+      | cons x xs hx => exact fun st h => hx _ (canonical_processOne io st x _ h)
+    rw [stateAt_eq] at ih
+    exact hf _ _ _ ih
 
 /-- The selected poll discharges pending accounting into holdings and leaves an empty,
 therefore ready, block queue. The later vote suffix needs no success premise. -/
@@ -370,69 +351,35 @@ private theorem stateBefore_forwardInventory {V : Type} [Fintype V] [DecidableEq
     (v : V) : ∀ i,
     WrappersAccounted (sp := S.params (pubOf E) hn)
       (fun c => c ∈ (rho.stateBefore i v).seen.flatMap Obj.parts) (stateAt S rho hn v i) ∧
-      PendingReady (rho.stateBefore i v).seen (pendingWrappers (stateAt S rho hn v i))
-  | 0 => by
-    constructor
-    · rw [wrappersAccounted_iff]
-      intro root o ho
-      rw [stateAt_zero] at ho
-      cases ho
-    · change PendingReady ([] : List (Wire (Fintype.card V) S.vote))
-        (pendingWrappers (stateAt S rho hn v 0))
-      rw [pendingWrappers_eq, stateAt_zero]
-      change PendingReady ([] : List (Wire (Fintype.card V) S.vote)) []
-      rw [pendingReady_iff]
-      intro i o hi
-      cases hi
-  | i + 1 => by
-    have ih := stateBefore_forwardInventory S rho hn v i
-    cases he : rho.events[i]? with
-    | none =>
-      have heq : rho.stateBefore (i + 1) = rho.stateBefore i := by
-        have ht : rho.events.take (i + 1) = rho.events.take i := by
-          have hl := List.getElem?_eq_none_iff.mp he
-          rw [List.take_of_length_le hl, List.take_of_length_le (by omega)]
-        simp only [Model.Run.stateBefore, ht]
-      rw [stateAt_succ_none S rho hn v he, heq]
-      exact ih
-    | some ev =>
-      rw [show stateAt S rho hn v (i + 1) =
-        shapeOf S hn (rho.stateBefore (i + 1) v) from stateAt_eq S rho hn v (i + 1),
-        rho.stateBefore_succ he]
-      by_cases hn' : ev.node = v
-      · cases ev with
-        | tick w t =>
-          simp only [Model.Event.node] at hn'
-          subst w
-          simp only [Model.Run.step, Function.update_self]
-          have hs := self_eq_ownKey S rho hn v i
-          have hc := stateAt_forwardQueueCanonical S rho hn v i
-          rw [stateAt_eq] at ih hs hc
-          exact tick_forwardInventory S rho hn v _ t hs ih.1 ih.2 hc
-        | deliver w o t =>
-          simp only [Model.Event.node] at hn'
-          subst w
-          simp only [Model.Run.step, Function.update_self]
-          have hs := self_eq_ownKey S rho hn v i
-          have hc := stateAt_forwardQueueCanonical S rho hn v i
-          rw [stateAt_eq] at ih hs hc
-          exact deliver_forwardInventory S rho hn v _ o t hs ih.1 ih.2 hc
-        | restart w t =>
-          simp only [Model.Event.node] at hn'
-          subst w
-          have hs : shapeOf S hn
-              (rho.step (rho.stateBefore i) (.restart v t) v) =
-              restore (rho.ownKey v) (stateAt S rho hn v i) t := by
-            rw [← rho.stateBefore_succ he]
-            dsimp only [shapeOf]
-            rw [← stateAt_eq S rho hn v (i + 1)]
-            exact stateAt_restart S rho hn v he
-          rw [hs]
-          simpa only [Model.Run.step, Function.update_self, wrappersAccounted_iff,
-            pendingWrappers_eq, restore_eq, apply, Node.restart, Node.acCall,
-            List.foldl_cons, List.foldl_nil, self_eq_ownKey S rho hn v i] using ih
-      · cases ev <;> simp only [Model.Event.node] at hn' <;>
-          simpa only [Model.Run.step, Function.update_of_ne (Ne.symm hn'), stateAt_eq] using ih
+      PendingReady (rho.stateBefore i v).seen (pendingWrappers (stateAt S rho hn v i)) := by
+  simp only [stateAt_eq]
+  refine rho.node_induction v (Q := fun _ nd =>
+    WrappersAccounted (sp := S.params (pubOf E) hn) (fun c => c ∈ nd.seen.flatMap Obj.parts)
+      (shapeOf S hn nd) ∧ PendingReady nd.seen (pendingWrappers (shapeOf S hn nd)))
+    ⟨?_, ?_⟩ (fun _ _ _ h => h) (fun i t _ ih => ?_) (fun i o t _ ih => ?_) fun i t _ ih => ?_
+  · rw [wrappersAccounted_iff]
+    intro root o ho
+    cases ho
+  · rw [pendingWrappers_eq]
+    change PendingReady ([] : List (Wire (Fintype.card V) S.vote)) []
+    rw [pendingReady_iff]
+    intro i o hi
+    cases hi
+  · have hs := self_eq_ownKey S rho hn v i
+    have hc := stateAt_forwardQueueCanonical S rho hn v i
+    rw [stateAt_eq] at hs hc
+    exact tick_forwardInventory S rho hn v _ t hs ih.1 ih.2 hc
+  · have hs := self_eq_ownKey S rho hn v i
+    have hc := stateAt_forwardQueueCanonical S rho hn v i
+    rw [stateAt_eq] at hs hc
+    exact deliver_forwardInventory S rho hn v _ o t hs ih.1 ih.2 hc
+  · have hs := self_eq_ownKey S rho hn v i
+    rw [stateAt_eq] at hs
+    change WrappersAccounted _ (restore (rho.ownKey v) (shapeOf S hn (rho.stateBefore i v)) t) ∧
+      PendingReady _ (pendingWrappers
+        (restore (rho.ownKey v) (shapeOf S hn (rho.stateBefore i v)) t))
+    simpa only [wrappersAccounted_iff, pendingWrappers_eq, restore_eq, apply, Node.restart,
+      Node.acCall, List.foldl_cons, List.foldl_nil, hs] using ih
 
 /-- The delivery poll's immutable input is ready directly from the reachable inventory.
 The received object's recursive children are held before any of its calls run. -/

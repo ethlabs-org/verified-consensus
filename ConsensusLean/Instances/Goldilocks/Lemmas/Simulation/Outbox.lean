@@ -1044,104 +1044,89 @@ theorem not_lastRestart_deliver (hv : rho.ExecutionValid) {i : Nat} {v : V}
     (he : rho.events[i]? = some (.deliver v o t)) : ¬ LastRestart S rho v i :=
   NodeAsChainShape.CanonicalTrace.not_lastRestart_deliver rho hv he
 
+omit [DecidableEq V] in
+/-- An event that is not the node's keeps "the last event was a restart". -/
+theorem lastRestart_idle {v : V} {i : Nat}
+    (hi : ∀ e, rho.events[i]? = some e → e.node ≠ v) (h : LastRestart S rho v i) :
+    LastRestart S rho v (i + 1) := by
+  rw [lastRestart_eq] at *
+  exact NodeAsChainShape.CanonicalTrace.lastRestart_other rho hi h
+
+omit [DecidableEq V] in
+/-- After a restart, the last event was a restart. -/
+theorem lastRestart_restart {v : V} {i : Nat} {t : Time}
+    (he : rho.events[i]? = some (.restart v t)) : LastRestart S rho v (i + 1) := by
+  rw [lastRestart_eq, NodeAsChainShape.CanonicalTrace.lastRestart_iff]
+  exact ⟨i, by omega, t, he, fun l h1 h2 => absurd h2 (by omega)⟩
+
 /-- **At most one vote queued.** At every cut an honest node's outbox holds at most one body, a
 vote; unless its last event was a restart, a queued vote is one of the slot of its clock, cast by
 the node (`voted_slot`). -/
 theorem outbox_inv (hv : rho.ExecutionValid) (v : V) :
     ∀ i, AtMostOneVote (stateAt S rho hn v i) ∧
-      (LastRestart S rho v i ∨ OneVote (stateAt S rho hn v i).now (stateAt S rho hn v i))
-  | 0 => by
-    rw [stateAt_zero]
+      (LastRestart S rho v i ∨ OneVote (stateAt S rho hn v i).now (stateAt S rho hn v i)) := by
+  refine stateAt_induction S rho hn v
+    (Q := fun i st => AtMostOneVote st ∧ (LastRestart S rho v i ∨ OneVote st.now st)) ?_
+    (fun i st hi h => ⟨h.1, h.2.imp_left (lastRestart_idle S rho hi)⟩) (fun i t he ih => ?_)
+    (fun i o t he ih => ?_) fun i t he ih => ?_
+  · rw [stateAt_zero]
     exact ⟨⟨fun b hb => absurd hb List.not_mem_nil, Nat.zero_le _⟩,
       Or.inr ⟨fun b hb => absurd hb List.not_mem_nil, Or.inl rfl⟩⟩
-  | i + 1 => by
-    obtain ⟨ih₁, ih₂⟩ := outbox_inv hv v i
-    have hext : LastRestart S rho v i → (∀ e, rho.events[i]? = some e → e.node ≠ v) →
-        LastRestart S rho v (i + 1) := by
-      simp only [lastRestart_eq]
-      exact fun h hi => NodeAsChainShape.CanonicalTrace.lastRestart_other rho hi h
-    match he : rho.events[i]? with
-    | none =>
-      rw [stateAt_succ_none S rho hn v he]
-      exact ⟨ih₁, ih₂.imp_left fun h => hext h fun e he' => by rw [he] at he'; cases he'⟩
-    | some e =>
-      by_cases hne : e.node = v
-      · cases e with
-        | tick w t =>
-          simp only [Model.Event.node] at hne
-          subst hne
-          have hm := List.mem_of_getElem? he
-          rw [stateAt_tick S rho hn w he]
-          have h0 := outbox_after_tick S rho hn w (rho.stateBefore i w) t
-            (hv.in_horizon _ hm).1 (hv.tick_awake w t hm)
-            (by simpa only [stateAt_eq] using fgDue_eq_false S rho hn w i)
-            (by simpa only [stateAt_eq] using ih₁.2)
-            (poll_selected S rho hv w)
-          refine ⟨⟨fun b hb => ?_, by rw [h0]; exact Nat.zero_le _⟩,
-            Or.inr ⟨fun b hb => ?_, Or.inl h0⟩⟩ <;>
-            (rw [h0] at hb; exact absurd hb List.not_mem_nil)
-        | deliver w o t =>
-          simp only [Model.Event.node] at hne
-          subst hne
-          have hm := List.mem_of_getElem? he
-          have ht : 0 ≤ t := (hv.in_horizon _ hm).1
-          have hnow : (stateAt S rho hn w i).now = t :=
-            (now_eq_lastClock S rho hn hv w i).trans (lastClock_of_deliver S rho hv w he)
-          have h1 : OneVote t (stateAt S rho hn w i) := by
-            rcases ih₂ with h | h
-            · exact absurd h (not_lastRestart_deliver S rho hv he)
-            · rwa [hnow] at h
-          rw [stateAt_deliver S rho hn w he]
-          have h2 := process_oneVote (digestOf S rho) (Model.digests rho.hash o) ht
-            (delivered (stateAt S rho hn w i).voteIO (Model.digests rho.hash o)
-              (stateAt S rho hn w i) o) (stateAt S rho hn w i) hnow h1
-          have hnow' : (process (stateAt S rho hn w i) o (Model.digests rho.hash o)).now = t :=
-            (process_now _ _ _).trans hnow
-          have hd := deliver_pres S rho hn
-            (fun st => st.fgDue = false ∧ st.now = t ∧ OneVote t st)
-            (by
-              intro st τ h
-              rcases h with ⟨hf, hn', hq⟩
-              have hpre : pollPre st (S.release (pubOf E)) = st := by
-                rw [pollPre_eq, hf]; rfl
-              have hout : (pollBatch st τ (S.release (pubOf E))).1.outbox = st.outbox.tail := by
-                rw [pollBatch_outbox, hpre]
-              refine ⟨pollBatch_fgDue _ _, (pollBatch_now _ _).trans hn', ?_, Or.inl ?_⟩
-              · rw [hout]; exact fun b hb => hq.1 b (List.mem_of_mem_tail hb)
-              · rw [hout]; rcases hq.2 with h | ⟨b, h, -⟩ <;> rw [h] <;> rfl)
-            (by
-              intro st m cs hs h
-              cases m with
-              | item => exact h
-              | data b => cases b <;> exact h)
-            w (rho.stateBefore i w) o t
-            ⟨(process_fgDue _ _ _).trans
-                (by simpa only [stateAt_eq] using fgDue_eq_false S rho hn w i),
-              by simpa only [stateAt_eq] using hnow', by rw [stateAt_eq] at h2; exact h2⟩
-          refine ⟨hd.2.2.atMost, Or.inr ?_⟩
-          rw [hd.2.1]
-          exact hd.2.2
-        | restart w t =>
-          simp only [Model.Event.node] at hne
-          subst hne
-          have hm := List.mem_of_getElem? he
-          have ht : 0 ≤ t := (hv.in_horizon _ hm).1
-          rw [stateAt_restart S rho hn w he]
-          have hout : (restore (rho.ownKey w) (stateAt S rho hn w i) t).outbox =
-              (stateAt S rho hn w i).outbox := by
-            change (stateAt S rho hn w i).outbox ++ emitted _ [Cut.ac ⟨.restart, _,
-              ((goldilocksNode _).step _ _ _ t .restart).2⟩] = _
-            have h0 : ((goldilocksNode (S.params (pubOf E) hn)).step (rho.ownKey w)
-                (stateAt S rho hn w i).node.ac (frame (stateAt S rho hn w i).node) t .restart).2 =
-                [] := restart_emits_nil _ _ _ t ht
-            simp only [nodeAdapter, h0]
-            simp [emitted]
-          refine ⟨by unfold AtMostOneVote; rw [hout]; exact ih₁, Or.inl ?_⟩
-          rw [lastRestart_eq, NodeAsChainShape.CanonicalTrace.lastRestart_iff]
-          exact ⟨i, by omega, t, he, fun l h1 h2 => absurd h2 (by omega)⟩
-      · rw [state_of_other S rho hn v i e he hne]
-        exact ⟨ih₁, ih₂.imp_left fun h => hext h fun e' he' => by
-          rw [he] at he'; cases he'; exact hne⟩
+  · have hm := List.mem_of_getElem? he
+    have h0 := outbox_after_tick S rho hn v (rho.stateBefore i v) t
+      (hv.in_horizon _ hm).1 (hv.tick_awake v t hm)
+      (by simpa only [stateAt_eq] using fgDue_eq_false S rho hn v i)
+      (by simpa only [stateAt_eq] using ih.1.2)
+      (poll_selected S rho hv v)
+    refine ⟨⟨fun b hb => ?_, by rw [h0]; exact Nat.zero_le _⟩,
+      Or.inr ⟨fun b hb => ?_, Or.inl h0⟩⟩ <;>
+      (rw [h0] at hb; exact absurd hb List.not_mem_nil)
+  · have ht : 0 ≤ t := (hv.in_horizon _ (List.mem_of_getElem? he)).1
+    have hnow : (stateAt S rho hn v i).now = t :=
+      (now_eq_lastClock S rho hn hv v i).trans (lastClock_of_deliver S rho hv v he)
+    have h1 : OneVote t (stateAt S rho hn v i) :=
+      hnow ▸ ih.2.resolve_left (not_lastRestart_deliver S rho hv he)
+    have h2 := process_oneVote (digestOf S rho) (Model.digests rho.hash o) ht
+      (delivered (stateAt S rho hn v i).voteIO (Model.digests rho.hash o)
+        (stateAt S rho hn v i) o) (stateAt S rho hn v i) hnow h1
+    have hnow' : (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).now = t :=
+      (process_now _ _ _).trans hnow
+    have hd := deliver_pres S rho hn
+      (fun st => st.fgDue = false ∧ st.now = t ∧ OneVote t st)
+      (by
+        intro st τ h
+        rcases h with ⟨hf, hn', hq⟩
+        have hpre : pollPre st (S.release (pubOf E)) = st := by
+          rw [pollPre_eq, hf]; rfl
+        have hout : (pollBatch st τ (S.release (pubOf E))).1.outbox = st.outbox.tail := by
+          rw [pollBatch_outbox, hpre]
+        refine ⟨pollBatch_fgDue _ _, (pollBatch_now _ _).trans hn', ?_, Or.inl ?_⟩
+        · rw [hout]; exact fun b hb => hq.1 b (List.mem_of_mem_tail hb)
+        · rw [hout]; rcases hq.2 with h | ⟨b, h, -⟩ <;> rw [h] <;> rfl)
+      (by
+        intro st m cs hs h
+        cases m with
+        | item => exact h
+        | data b => cases b <;> exact h)
+      v (rho.stateBefore i v) o t
+      ⟨(process_fgDue _ _ _).trans
+          (by simpa only [stateAt_eq] using fgDue_eq_false S rho hn v i),
+        by simpa only [stateAt_eq] using hnow', by rw [stateAt_eq] at h2; exact h2⟩
+    refine ⟨hd.2.2.atMost, Or.inr ?_⟩
+    rw [hd.2.1]
+    exact hd.2.2
+  · have ht : 0 ≤ t := (hv.in_horizon _ (List.mem_of_getElem? he)).1
+    have hout : (restore (rho.ownKey v) (stateAt S rho hn v i) t).outbox =
+        (stateAt S rho hn v i).outbox := by
+      change (stateAt S rho hn v i).outbox ++ emitted _ [Cut.ac ⟨.restart, _,
+        ((goldilocksNode _).step _ _ _ t .restart).2⟩] = _
+      have h0 : ((goldilocksNode (S.params (pubOf E) hn)).step (rho.ownKey v)
+          (stateAt S rho hn v i).node.ac (frame (stateAt S rho hn v i).node) t .restart).2 =
+          [] := restart_emits_nil _ _ _ t ht
+      simp only [nodeAdapter, h0]
+      simp [emitted]
+    exact ⟨by unfold AtMostOneVote; rw [hout]; exact ih.1,
+      Or.inl (lastRestart_restart S rho he)⟩
 
 end Invariant
 
@@ -1191,40 +1176,23 @@ private theorem outbox_after_deliver (hv : rho.ExecutionValid) {i : Nat} {v : V}
 /-- Honest nodes have no pending bodies between engine events: ticks and deliveries drain
 their queues, and restarts emit nothing. -/
 theorem outbox_empty (hv : rho.ExecutionValid) (v : V) :
-    ∀ i, (stateAt S rho hn v i).outbox = []
-  | 0 => by rw [stateAt_zero]; rfl
-  | i + 1 => by
-    have ih := outbox_empty hv v i
-    cases he : rho.events[i]? with
-    | none => rw [stateAt_succ_none S rho hn v he]; exact ih
-    | some ev =>
-      by_cases hnode : ev.node = v
-      · cases ev with
-        | tick w t =>
-          simp only [Model.Event.node] at hnode
-          subst w
-          rw [stateAt_tick S rho hn v he]
-          exact outbox_after_tick S rho hn v _ t
-            (hv.in_horizon _ (List.mem_of_getElem? he)).1
-            (hv.tick_awake v t (List.mem_of_getElem? he))
-            (by simpa only [stateAt_eq] using fgDue_eq_false S rho hn v i)
-            (by dsimp only [shapeOf]; rw [← stateAt_eq S rho hn v i, ih]; simp)
-            (poll_selected S rho hv v)
-        | deliver w o t =>
-          simp only [Model.Event.node] at hnode
-          subst w
-          exact outbox_after_deliver S rho hn hv he
-        | restart w t =>
-          simp only [Model.Event.node] at hnode
-          subst w
-          rw [stateAt_restart S rho hn v he]
-          have hnil := restart_emits_nil (rho.ownKey v)
-            (stateAt S rho hn v i).node.ac (frame (stateAt S rho hn v i).node) t
-            (hv.in_horizon _ (List.mem_of_getElem? he)).1
-          change (stateAt S rho hn v i).outbox ++ emitted _ [Cut.ac ⟨.restart, _, _⟩] = []
-          simp only [nodeAdapter, hnil, ih]
-          simp [emitted]
-      · rw [state_of_other S rho hn v i ev he hnode]; exact ih
+    ∀ i, (stateAt S rho hn v i).outbox = [] := by
+  refine stateAt_induction S rho hn v (Q := fun _ st => st.outbox = [])
+    (by rw [stateAt_zero]; rfl) (fun _ _ _ h => h) (fun i t he h => ?_)
+    (fun i o t he _ => by simpa only [stateAt_deliver S rho hn v he] using
+      outbox_after_deliver S rho hn hv he) fun i t he h => ?_
+  · exact outbox_after_tick S rho hn v _ t
+      (hv.in_horizon _ (List.mem_of_getElem? he)).1
+      (hv.tick_awake v t (List.mem_of_getElem? he))
+      (by simpa only [stateAt_eq] using fgDue_eq_false S rho hn v i)
+      (by dsimp only [shapeOf]; rw [← stateAt_eq S rho hn v i, h]; simp)
+      (poll_selected S rho hv v)
+  · have hnil := restart_emits_nil (rho.ownKey v)
+      (stateAt S rho hn v i).node.ac (frame (stateAt S rho hn v i).node) t
+      (hv.in_horizon _ (List.mem_of_getElem? he)).1
+    change (stateAt S rho hn v i).outbox ++ emitted _ [Cut.ac ⟨.restart, _, _⟩] = []
+    simp only [nodeAdapter, hnil, h]
+    simp [emitted]
 
 /-- At a slot start the leading polls drain the queue and the AC tick emits no vote. -/
 theorem atProposal_outbox_nil (hv : rho.ExecutionValid) (i : Nat) {v : V} {t : Time}
@@ -1309,40 +1277,21 @@ private theorem gossip_forwards (k : Fin (Fintype.card V))
 /-- Every honest event drains the forwarding queue; restarts retain an already empty queue.
 This is a queue fact, not a claim that every candidate passed its release guard. -/
 theorem forwards_empty (hv : rho.ExecutionValid) (v : V) :
-    ∀ i, (stateAt S rho hn v i).forwards = []
-  | 0 => by rw [stateAt_zero]; rfl
-  | i + 1 => by
-    have ih := forwards_empty hv v i
-    cases he : rho.events[i]? with
-    | none => rw [stateAt_succ_none S rho hn v he]; exact ih
-    | some ev =>
-      by_cases hnode : ev.node = v
-      · have ht := (hv.in_horizon _ (List.mem_of_getElem? he)).1
-        cases ev with
-        | tick w t =>
-          simp only [Model.Event.node] at hnode
-          subst w
-          rw [stateAt_tick S rho hn v he]
-          rw [tick_of_awake S rho v _ t (hv.tick_awake v t (List.mem_of_getElem? he)),
-            gossip_forwards, duties_eq S t ht, runDuties_fst_append]
-          change (shapeOf S hn (rho.dutyStep v _ (.poll t.toNat)).1).forwards = []
-          rw [dutyStep_poll S rho hn _ _ _ (poll_selected S rho hv v)]
-          exact poll_forwards _ _
-        | deliver w o t =>
-          simp only [Model.Event.node] at hnode
-          subst w
-          rw [stateAt_deliver S rho hn v he]
-          unfold Model.Run.deliver
-          rw [gossip_forwards, deliverDuties_eq S t ht]
-          erw [runDuties_fst_cons, runDuties_fst_nil,
-            dutyStep_poll S rho hn _ _ _ (poll_selected S rho hv v)]
-          exact poll_forwards _ _
-        | restart w t =>
-          simp only [Model.Event.node] at hnode
-          subst w
-          rw [stateAt_restart S rho hn v he]
-          exact ih
-      · rw [state_of_other S rho hn v i ev he hnode]; exact ih
+    ∀ i, (stateAt S rho hn v i).forwards = [] := by
+  refine stateAt_induction S rho hn v (Q := fun _ st => st.forwards = [])
+    (by rw [stateAt_zero]; rfl) (fun _ _ _ h => h) (fun i t he _ => ?_) (fun i o t he _ => ?_)
+    fun _ _ _ h => h
+  · rw [tick_of_awake S rho v _ t (hv.tick_awake v t (List.mem_of_getElem? he)),
+      gossip_forwards, duties_eq S t (hv.in_horizon _ (List.mem_of_getElem? he)).1,
+      runDuties_fst_append]
+    change (shapeOf S hn (rho.dutyStep v _ (.poll t.toNat)).1).forwards = []
+    rw [dutyStep_poll S rho hn _ _ _ (poll_selected S rho hv v)]
+    exact poll_forwards _ _
+  · unfold Model.Run.deliver
+    rw [gossip_forwards, deliverDuties_eq S t (hv.in_horizon _ (List.mem_of_getElem? he)).1]
+    erw [runDuties_fst_cons, runDuties_fst_nil,
+      dutyStep_poll S rho hn _ _ _ (poll_selected S rho hv v)]
+    exact poll_forwards _ _
 
 omit [DecidableEq V] in
 /-- Unsigned gossip preserves the vote publication queue. -/
@@ -1380,45 +1329,28 @@ private theorem gossip_voteForwards (k : Fin (Fintype.card V))
 /-- Every event drains pending vote publications; a restart produces no vote at its clock.
 Queue emptiness does not assert successful release. -/
 theorem voteForwards_empty (hv : rho.ExecutionValid) (v : V) :
-    ∀ i, (stateAt S rho hn v i).voteForwards = []
-  | 0 => by rw [stateAt_zero]; rfl
-  | i + 1 => by
-    have ih := voteForwards_empty hv v i
-    cases he : rho.events[i]? with
-    | none => rw [stateAt_succ_none S rho hn v he]; exact ih
-    | some ev =>
-      by_cases hnode : ev.node = v
-      · have ht := (hv.in_horizon _ (List.mem_of_getElem? he)).1
-        cases ev with
-        | tick w t =>
-          simp only [Model.Event.node] at hnode
-          subst w
-          rw [stateAt_tick S rho hn v he]
-          rw [tick_of_awake S rho v _ t (hv.tick_awake v t (List.mem_of_getElem? he)),
-            gossip_voteForwards, duties_eq S t ht, runDuties_fst_append]
-          change (shapeOf S hn (rho.dutyStep v _ (.poll t.toNat)).1).voteForwards = []
-          rw [dutyStep_poll S rho hn _ _ _ (poll_selected S rho hv v)]
-          exact poll_voteForwards _ _
-        | deliver w o t =>
-          simp only [Model.Event.node] at hnode
-          subst w
-          rw [stateAt_deliver S rho hn v he]
-          unfold Model.Run.deliver
-          rw [gossip_voteForwards, deliverDuties_eq S t ht]
-          erw [runDuties_fst_cons, runDuties_fst_nil,
-            dutyStep_poll S rho hn _ _ _ (poll_selected S rho hv v)]
-          exact poll_voteForwards _ _
-        | restart w t =>
-          simp only [Model.Event.node] at hnode
-          subst w
-          rw [stateAt_restart S rho hn v he]
-          have hnil := restart_emits_nil (rho.ownKey v)
-            (stateAt S rho hn v i).node.ac (frame (stateAt S rho hn v i).node) t ht
-          rw [restore_eq]
-          simp only [apply, Node.restart, acCall, hnil, List.map_nil,
-            List.flatMap_cons, List.flatMap_nil, List.append_nil,
-            List.dedup_nil, List.filter_nil, ih, List.filterMap_nil]
-      · rw [state_of_other S rho hn v i ev he hnode]; exact ih
+    ∀ i, (stateAt S rho hn v i).voteForwards = [] := by
+  refine stateAt_induction S rho hn v (Q := fun _ st => st.voteForwards = [])
+    (by rw [stateAt_zero]; rfl) (fun _ _ _ h => h) (fun i t he _ => ?_) (fun i o t he _ => ?_)
+    fun i t he h => ?_
+  · rw [tick_of_awake S rho v _ t (hv.tick_awake v t (List.mem_of_getElem? he)),
+      gossip_voteForwards, duties_eq S t (hv.in_horizon _ (List.mem_of_getElem? he)).1,
+      runDuties_fst_append]
+    change (shapeOf S hn (rho.dutyStep v _ (.poll t.toNat)).1).voteForwards = []
+    rw [dutyStep_poll S rho hn _ _ _ (poll_selected S rho hv v)]
+    exact poll_voteForwards _ _
+  · unfold Model.Run.deliver
+    rw [gossip_voteForwards, deliverDuties_eq S t (hv.in_horizon _ (List.mem_of_getElem? he)).1]
+    erw [runDuties_fst_cons, runDuties_fst_nil,
+      dutyStep_poll S rho hn _ _ _ (poll_selected S rho hv v)]
+    exact poll_voteForwards _ _
+  · have hnil := restart_emits_nil (rho.ownKey v)
+      (stateAt S rho hn v i).node.ac (frame (stateAt S rho hn v i).node) t
+      (hv.in_horizon _ (List.mem_of_getElem? he)).1
+    rw [restore_eq]
+    simp only [apply, Node.restart, acCall, hnil, List.map_nil,
+      List.flatMap_cons, List.flatMap_nil, List.append_nil,
+      List.dedup_nil, List.filter_nil, h, List.filterMap_nil]
 
 end ForwardingQueue
 
