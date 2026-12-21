@@ -9,14 +9,11 @@ public section
 
 /-! # Optimistic inclusion: no live lock conflicts with the proposal
 
-The proposal `P` of slot `s` by a proposer honest at `t_s + Δ` is an origin of label `s` within
-any horizon `b ≥ t_s + 6Δ` (`proposal_originWithin_at`): the update of slot `s` at `t_s + 6Δ` of a
-node honest, awake and joined then returns it (the witness of `later_update_adopts_gt_at`). The
-horizon `t_s + 6Δ` only places that witness inside the invariant's window; it is not a premise of
-the optimistic inclusion statement, whose honesty premises end at `t_p + 2Δ`. At an optimistic
-check point no live lock conflicts with `P` (`proposal_not_conflicts_point_at`): stored locks do
-not veto an origin (`origin_not_conflicts_at`, shared with `result_not_vetoed_at`), and the read
-point's locks lie below stored ones or below the call's own fast lock.
+The proposal `P` of slot `s` by a proposer honest at `t_s + Δ` is compatible with every origin
+within any horizon `b ≥ t_s + Δ` (`proposal_compatible_origins_at`), so at an optimistic check point
+no live lock conflicts with `P` (`proposal_not_conflicts_point_at`): stored locks do not veto such a
+block (`stored_lock_compatible`), and the read point's locks lie below stored ones or below the
+call's own fast lock.
 
 Every step is proved. -/
 
@@ -28,46 +25,18 @@ variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {ΔF : Time} {proposer : Nat → Fin sp.n}
 
-/-- **The proposal is an origin within `b`**, held while honest, for a horizon `b ≥ t_s + 6Δ`: the
-update of slot `s` at `t_s + 6Δ` of a node honest, awake and joined then returns it. -/
-theorem proposal_originWithin_at [sp.toParams.fg.StockRule] {ini}
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {b : Time} (hb0 : 0 ≤ b) (hsync : SleepyServiceBefore tr H ΔF b)
-    (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
-    {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
-    (hP : tr.ProposesAt p k P) (hPs : P.slot = s) (hsb : sp.ts s + 6 * sp.Δ ≤ b)
-    {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
-    (hBK : CommitteeBoundsFrom tr H K 0 b) :
-    OriginWithin tr H P s b ∧ P ∈ tr.HonestBlocksAt H := by
-  have hΔ := sp.toParams.hΔ
-  have hT : sp.ts (s + 1 : Nat) + 2 * sp.Δ = sp.ts s + 6 * sp.Δ := by
-    simp only [ACParams.ts]; push_cast; ring
-  have hf := hB.late (s + 1) (sp.ts (s + 1 : Nat) + 2 * sp.Δ) (Nat.zero_le _) le_rfl
-    (by rw [hT]; exact hsb) (by linarith)
-  rw [hT] at hf
-  obtain ⟨x, hx, hw, hj⟩ := Set.nonempty_of_ncard_ne_zero (Nat.zero_lt_of_lt hf).ne'
-  obtain ⟨kx, ℓx, hux⟩ := update_of_awake_joined_at hrun hx hw hj
-  have hkx : tr.time kx = sp.ts s + 6 * sp.Δ := hux.2.2.1
-  have hxk : x ∈ H (tr.time kx) := hkx ▸ hx
-  obtain ⟨hC, -⟩ := adopt_result_at hrun hnc hb0 hsync hB hinv hp hP hPs hxk hux (by linarith)
-    hKB hBK
-  have hPt : P ∈ ℓx.frame.tree := (AC.deepest_mem hC).1.1
-  refine ⟨originWithin_iff.2 ⟨x, kx, _, hxk, by linarith, Or.inl ⟨ℓx, hux, ?_, rfl⟩⟩,
-    (frameIn_at hrun hnc hxk hux.1).2 hPt⟩
-  rw [projAC_state_at hrun hxk]; exact hC
-
 /-- **No live lock conflicts with the proposal at an optimistic check point** of a node honest then,
-at a cut through the horizon `b ≥ t_s + 6Δ` of the proposal's origin, at a positive slot, when
+at a cut through `b ≥ t_s + Δ`, at a positive slot, when
 the proposal is in the call's frame and the fast locks written by the call's own earlier checks
 are compatible with it (`hbelow`). A receipt's point keeps the stored locks; an own vote's read
 point holds locks below stored ones or below the call's own fast lock
 (`readPoint_locks_provenance_strict`). -/
-theorem proposal_not_conflicts_point_at [sp.toParams.fg.StockRule] {ini}
+theorem proposal_not_conflicts_point_at {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hb0 : 0 ≤ b) (hsync : SleepyServiceBefore tr H ΔF b)
-    (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
+    (hF : FaultyFail tr H b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
-    (hP : tr.ProposesAt p k P) (hPs : P.slot = s) (hsb : sp.ts s + 6 * sp.Δ ≤ b)
+    (hP : tr.ProposesAt p k P) (hPs : P.slot = s) (hsb : sp.ts s + sp.Δ ≤ b)
     {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
     (hBK : CommitteeBoundsFrom tr H K 0 b)
     {y : Fin sp.n} {j : Nat} (hy : y ∈ H (tr.time j)) {ℓ : ACLabel (goldilocksNode sp)}
@@ -79,7 +48,7 @@ theorem proposal_not_conflicts_point_at [sp.toParams.fg.StockRule] {ini}
   have hcoh := honestBlocksAt_coherent hrun hnc
   have hΦ := frameIn_at hrun hnc hy hpt.1
   have hst := stored_lock_compatible hrun hnc hb0 hinv hy hpt.1 hb
-    (proposal_originWithin_at hrun hnc hb0 hsync hB hinv hp hP hPs hsb hKB hBK).1 hPt
+    (proposal_compatible_origins_at hrun hnc hsync hF hinv hp hP hPs hsb hKB hBK) hPt
   rw [← projAC_state_at hrun hy] at hst
   apply not_conflicts_of_compatible hrun hnc hΦ.1 hΦ.2 hPt _ t
   have hc := hpt.1

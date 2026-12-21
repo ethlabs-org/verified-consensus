@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Certificates
+public import ConsensusLean.Instances.Goldilocks.Spec.FG.Client
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
 
@@ -35,13 +36,39 @@ private structure Bits (c : List (FGBlock gp.n)) (σ : ChainState gp.n) : Prop w
     a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th ∧ a.timeout = false
   fin : ∀ p ∈ σ.pending, ∀ v ∈ σ.fin p.1, ∃ a ∈ gp.chainAtts c, a.val = v ∧ a.fin = some p
 
+/-- The bits counted at the next block have their attestations on the chain with that block. -/
+private theorem counting_rows {c : List (FGBlock gp.n)} {σ : ChainState gp.n}
+    (hc : gp.chainState c = some σ) (hb : Bits gp c σ) (B : FGBlock gp.n) :
+    (∀ v ∈ (gp.counting σ B).prog, ∃ a ∈ gp.chainAtts (c ++ [B]),
+      a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th) ∧
+    (∀ v ∈ (gp.counting σ B).target, ∃ a ∈ gp.chainAtts (c ++ [B]),
+      a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th ∧ a.timeout = false) ∧
+    ∀ r ∈ σ.pending, ∀ v ∈ (gp.counting σ B).fin r.1, ∃ a ∈ gp.chainAtts (c ++ [B]),
+      a.val = v ∧ a.fin = some r := by
+  have hpw := (chain_invariants gp c σ hc).2.2.2.2.2.2.1
+  have atts_append : gp.chainAtts (c ++ [B]) = gp.chainAtts c ++ B.atts := by
+    simp [FGParams.chainAtts]
+  have liftA : ∀ {a}, a ∈ gp.chainAtts c → a ∈ gp.chainAtts (c ++ [B]) := fun h => by
+    rw [atts_append]; exact List.mem_append_left _ h
+  have liftB : ∀ {a}, a ∈ B.atts → a ∈ gp.chainAtts (c ++ [B]) := fun h => by
+    rw [atts_append]; exact List.mem_append_right _ h
+  refine ⟨fun v hv => ?_, fun v hv => ?_, fun r hr v hv => ?_⟩
+  · rcases ChainState.mem_foldl_processAtt_prog hv with hv | ⟨a, ha, h'⟩
+    · obtain ⟨a, ha, h'⟩ := hb.prog v hv; exact ⟨a, liftA ha, h'⟩
+    · exact ⟨a, liftB ha, h'⟩
+  · rcases ChainState.mem_foldl_processAtt_target hv with hv | ⟨a, ha, h'⟩
+    · obtain ⟨a, ha, h'⟩ := hb.target v hv; exact ⟨a, liftA ha, h'⟩
+    · exact ⟨a, liftB ha, h'⟩
+  · rcases ChainState.mem_foldl_processAtt_fin hv with hv | ⟨a, ha, hav, r', hr', hfa, hre⟩
+    · obtain ⟨a, ha, h'⟩ := hb.fin r hr v hv; exact ⟨a, liftA ha, h'⟩
+    · exact ⟨a, liftB ha, hav, eq_of_pairwise_fst_lt hpw hr' hr hre ▸ hfa⟩
+
 private theorem certified_step {c : List (FGBlock gp.n)} {σ σ' : ChainState gp.n}
     {B : FGBlock gp.n} (hc : gp.chainState c = some σ) (h : gp.Certified c σ) (hb : Bits gp c σ)
     (hB : gp.stateTransition σ B = some σ') :
     gp.Certified (c ++ [B]) σ' ∧ Bits gp (c ++ [B]) σ' := by
   have hI := chain_invariants gp c σ hc
   have hjh := hI.2.2.1
-  have hpw := hI.2.2.2.2.2.2.1
   have hmem := hI.2.2.2.2.2.2.2.1
   obtain ⟨hch, hTh, hl, hf, hj, hfj⟩ := h
   have lift : ∀ {d : List (FGBlock gp.n)}, d <+: c → d <+: c ++ [B] :=
@@ -49,41 +76,15 @@ private theorem certified_step {c : List (FGBlock gp.n)} {σ σ' : ChainState gp
   have liftR : ∀ {x}, x ∈ gp.roots c → x ∈ gp.roots (c ++ [B]) := fun h => by
     simp only [FGParams.roots, List.map_append, List.mem_cons, List.mem_append] at h ⊢
     tauto
-  have atts_append : gp.chainAtts (c ++ [B]) = gp.chainAtts c ++ B.atts := by
-    simp [FGParams.chainAtts]
-  have liftA : ∀ {a}, a ∈ gp.chainAtts c → a ∈ gp.chainAtts (c ++ [B]) := fun h => by
-    rw [atts_append]; exact List.mem_append_left _ h
-  have liftB : ∀ {a}, a ∈ B.atts → a ∈ gp.chainAtts (c ++ [B]) := fun h => by
-    rw [atts_append]; exact List.mem_append_right _ h
   have hBr : B.root ∈ gp.roots (c ++ [B]) := by simp [FGParams.roots]
   obtain ⟨-, he⟩ := gp.stateTransition_eq_some.1 hB
   have hcount : B.atts.foldl ChainState.processAtt { σ with s := B.slot } = gp.counting σ B := rfl
-  have hP := fun v => @ChainState.mem_foldl_processAtt_prog _ { σ with s := B.slot } B.atts v
-  have hT := fun v => @ChainState.mem_foldl_processAtt_target _ { σ with s := B.slot } B.atts v
-  have hFi := fun v j => @ChainState.mem_foldl_processAtt_fin _ { σ with s := B.slot } B.atts v j
+  obtain ⟨hprog, htarget, hfinB⟩ := counting_rows gp hc hb B
   rw [hcount, hch] at he
   obtain ⟨f, p, t, hcf⟩ := ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
-  rw [hcf] at hP hT hFi
   rw [hcount] at hcf
-  rw [hcf] at he
-  dsimp only at hP hT hFi
-  have hprog : ∀ v ∈ p, ∃ a ∈ gp.chainAtts (c ++ [B]), a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th := by
-    intro v hv
-    rcases hP v hv with hv | ⟨a, ha, h'⟩
-    · obtain ⟨a, ha, h'⟩ := hb.prog v hv; exact ⟨a, liftA ha, h'⟩
-    · exact ⟨a, liftB ha, h'⟩
-  have htarget : ∀ v ∈ t, ∃ a ∈ gp.chainAtts (c ++ [B]),
-      a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th ∧ a.timeout = false := by
-    intro v hv
-    rcases hT v hv with hv | ⟨a, ha, h'⟩
-    · obtain ⟨a, ha, h'⟩ := hb.target v hv; exact ⟨a, liftA ha, h'⟩
-    · exact ⟨a, liftB ha, h'⟩
-  have hfinB : ∀ r ∈ σ.pending, ∀ v ∈ f r.1, ∃ a ∈ gp.chainAtts (c ++ [B]),
-      a.val = v ∧ a.fin = some r := by
-    intro r hr v hv
-    rcases hFi v r.1 hv with hv | ⟨a, ha, hav, r', hr', hfa, hre⟩
-    · obtain ⟨a, ha, h'⟩ := hb.fin r hr v hv; exact ⟨a, liftA ha, h'⟩
-    · exact ⟨a, liftB ha, hav, eq_of_pairwise_fst_lt hpw hr' hr hre ▸ hfa⟩
+  rw [hcf] at he hprog htarget hfinB
+  dsimp only at hprog htarget hfinB
   obtain ⟨F, hF, σ₁, rfl, h₁, hcase⟩ := QuorumStep.heightEvents_cases (gp.quorum.On c) gp.δt
     { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t, chain := c ++ [B] }
   rw [he] at hcase
@@ -176,17 +177,65 @@ private theorem certified_step {c : List (FGBlock gp.n)} {σ σ' : ChainState gp
     exact ⟨fun r hr => pend₀ r (List.mem_of_mem_filter hr), hprog, htarget,
       fun r hr => hfinB r (List.mem_of_mem_filter hr)⟩
 
-/-- Every state of a chain is certified on that chain. -/
-theorem FGParams.certified {c : List (FGBlock gp.n)} {σ : ChainState gp.n}
-    (h : gp.chainState c = some σ) : gp.Certified c σ := by
-  refine (gp.chainState_induction (P := fun c σ => gp.Certified c σ ∧ Bits gp c σ) ?_
-    (fun _ _ _ _ hc ih hB => certified_step gp hc ih.1 ih.2 hB) h).1
+private theorem certified_bits {c : List (FGBlock gp.n)} {σ : ChainState gp.n}
+    (h : gp.chainState c = some σ) : gp.Certified c σ ∧ Bits gp c σ := by
+  refine gp.chainState_induction (P := fun c σ => gp.Certified c σ ∧ Bits gp c σ) ?_
+    (fun _ _ _ _ hc ih hB => certified_step gp hc ih.1 ih.2 hB) h
   exact ⟨⟨rfl, by simp [ChainState.init, FGParams.roots],
     fun j h1 h2 => by simp [ChainState.init] at h2; omega,
     fun h => by simp [ChainState.init] at h, fun h => by simp [ChainState.init] at h,
     fun h => by simp [ChainState.init] at h⟩,
     by simp [ChainState.init], by simp [ChainState.init], by simp [ChainState.init],
     by simp [ChainState.init]⟩
+
+/-- Every state of a chain is certified on that chain. -/
+theorem FGParams.certified {c : List (FGBlock gp.n)} {σ : ChainState gp.n}
+    (h : gp.chainState c = some σ) : gp.Certified c σ := (certified_bits gp h).1
+
+variable {gp} {c d : List (FGBlock gp.n)} {B D : FGBlock gp.n} {j x x' : Nat}
+  {S T : Finset (Fin gp.n)}
+
+/-- The signers of a justification have target attestations on the chain with its block. -/
+theorem FGParams.JustifiesBy.rows (h : gp.JustifiesBy c B j x S) :
+    ∀ v ∈ S, ∃ a ∈ gp.chainAtts (c ++ [B]),
+      a.val = v ∧ a.h = j ∧ a.T = x ∧ a.timeout = false := by
+  obtain ⟨σ, _, hc, -, -, rfl, rfl, -, rfl⟩ := h
+  exact (counting_rows gp hc (certified_bits gp hc).2 B).2.1
+
+/-- The signers that leave a height have attestations on its entry. -/
+theorem FGParams.LeavesBy.rows (h : gp.LeavesBy c B j x S) :
+    ∀ v ∈ S, ∃ a ∈ gp.chainAtts (c ++ [B]), a.val = v ∧ a.h = j ∧ a.T = x := by
+  rcases h with h | ⟨σ, _, hc, -, -, rfl, rfl, -, -, rfl⟩
+  · exact fun v hv => (h.rows v hv).imp fun _ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩
+  · exact (counting_rows gp hc (certified_bits gp hc).2 B).1
+
+/-- The signers of a finalization have attestations with its finality pair. -/
+theorem FGParams.FinalizesBy.rows (h : gp.FinalizesBy c B j x S) :
+    ∀ v ∈ S, ∃ a ∈ gp.chainAtts (c ++ [B]), a.val = v ∧ a.fin = some (j, x) := by
+  obtain ⟨σ, _, hc, -, -, hp, rfl, -, -⟩ := h
+  exact (counting_rows gp hc (certified_bits gp hc).2 B).2.2 _ hp
+
+/-- A finalization and a crossing of its height with another entry: each common signer has a
+slashable pair. -/
+theorem FGParams.FinalizesBy.slashable_of_leavesBy (h : gp.FinalizesBy c B j x S)
+    (h' : gp.LeavesBy d D j x' T) (hne : x ≠ x') :
+    ∀ v ∈ S ∩ T, ∃ a ∈ gp.chainAtts (c ++ [B]), ∃ b ∈ gp.chainAtts (d ++ [D]),
+      a.val = v ∧ slashable a b := by
+  intro v hv
+  obtain ⟨a, ha, rfl, hfa⟩ := h.rows v (Finset.mem_inter.1 hv).1
+  obtain ⟨b, hb, hbv, hbh, rfl⟩ := h'.rows _ (Finset.mem_inter.1 hv).2
+  exact ⟨a, ha, b, hb, rfl, hbv.symm, Or.inl ⟨(j, x), by simp [hfa], hbh, hne.symm⟩⟩
+
+/-- Two justifications of one height with different entries: each common signer has a slashable
+pair. -/
+theorem FGParams.JustifiesBy.slashable_of_justifiesBy (h : gp.JustifiesBy c B j x S)
+    (h' : gp.JustifiesBy d D j x' T) (hne : x ≠ x') :
+    ∀ v ∈ S ∩ T, ∃ a ∈ gp.chainAtts (c ++ [B]), ∃ b ∈ gp.chainAtts (d ++ [D]),
+      a.val = v ∧ slashable a b := by
+  intro v hv
+  obtain ⟨a, ha, rfl, hah, rfl, hat⟩ := h.rows v (Finset.mem_inter.1 hv).1
+  obtain ⟨b, hb, hbv, hbh, rfl, hbt⟩ := h'.rows _ (Finset.mem_inter.1 hv).2
+  exact ⟨a, ha, b, hb, rfl, hbv.symm, Or.inr (Or.inr ⟨hah.trans hbh.symm, hat, hbt, hne⟩)⟩
 
 end Consensus.Goldilocks.FG
 
