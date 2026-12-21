@@ -4,8 +4,18 @@ public import ConsensusLean.Instances.Goldilocks.DynastyRule.Link
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.LocalRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.FinalAnc
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LedgerPrefix
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Retained
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Output
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.RefinedAncestry
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
+import ConsensusLean.Lemmas.Blocks.Facts
 import ConsensusLean.Lemmas.Model.Laws
+import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Lemmas.Model.Protection
 
 public section
 
@@ -16,6 +26,7 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 open Model Goldilocks Goldilocks.TableRule Goldilocks.DynastyRule FGProjection.RunCuts
+  FGProjection.Calls
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
 
@@ -90,6 +101,102 @@ theorem epbs_shared_accountable (rho : Model.Run (epbsFamily (withDynasties ep))
     · simp only [protoOf, epbsFamily]
       erw [ma, mb]
       exact @decide_eq_true _ (FG.instDecidableSlashable x y) hxy
+
+/-! ## Requests -/
+
+/-- Every held ancestor of the finalized block is on the finalized path of the read. -/
+private theorem on_final_path (r : (epbsSystem ep V).Run) (v : V) (i : Nat)
+    {B : Beacon (Fintype.card V)} (hB : B ∈ (Reads.atCut r v i).node.fg.tree)
+    (h : (Reads.atCut r v i).node.fg.Anc B (Reads.atCut r v i).node.fg.F) :
+    ∃ status, (eraseBlock B, status) ∈ Family.chain (Reads.atCut r v i) .finalized := by
+  let L := Reads.atCut r v i
+  let Φ : Frame (Fintype.card V) := ⟨L.node.fg.tree, L.node.fg.F, ∅⟩
+  have hAnc : Φ.Anc B Φ.F := h
+  obtain ⟨-, hBound, -, -⟩ := AC.nodeChain_iff.mp (Family.nodeChain_atCut r v i)
+  have he := extends_pending_of_anc (Φ := eraseFrame Φ)
+    (fun hp => by
+      obtain ⟨s, hs⟩ := boundTree_iff.mp (boundTree_erase hBound) _ hp.2.1 _ hp.1 hp.2.2
+      refine ⟨hs.2.1, ?_⟩
+      cases s with
+      | pending => exact hs.2.2.elim
+      | full => exact Or.inr hs.2.2
+      | empty => exact Or.inl hs.2.2) (anc_erase hAnc)
+  obtain ⟨status, -, hm⟩ := mem_refinedPath_of_extends (Φ := eraseFrame Φ)
+    (fun _ ⟨C, hC, hEq⟩ => hEq ▸ eraseBlock_mem_retained r v i hC)
+    (Family.retained_headers r v i).2 ⟨B, hB, rfl⟩ he
+  exact ⟨status, hm⟩
+
+/-- **The final read contains every transaction of the finalized chain's inputs**
+(`SetCorrect.read`), on every run. -/
+theorem epbs_read (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n)
+    {g : epbsSchema.Id} (hg : epbsSchema.output .final = some g) (v : V) (i : Nat) :
+    ∀ x ∈ txs (finalChain (nodeAt (epbsHost ep (pubOf E) hn) rho v i)), x ∈ rho.readIdx g v i := by
+  intro x hx
+  change some Output.finalized = some g at hg
+  obtain rfl := Option.some.inj hg
+  obtain ⟨b, hb, hxb⟩ := List.mem_flatMap.1 hx
+  obtain ⟨hr, -, -, -⟩ := AC.nodeChain_iff.mp (Family.nodeChain_atCut (ep := ep) ⟨E, rho⟩ v i)
+  obtain ⟨c, d, hcd⟩ := List.append_of_mem hb
+  obtain ⟨A, hA, C, hC, hp, rfl, hanc, -⟩ := ProtocolBlocks.held_prefix hr
+    (Store.cache_invariants _ _ _ _ hr).1 (d := c) (D := b) ⟨d, by
+      change _ = finalChain (nodeAt (epbsHost ep (pubOf E) hn) rho v i)
+      rw [hcd]; exact List.append_assoc c [b] d⟩
+  obtain ⟨s, hs⟩ := on_final_path ⟨E, rho⟩ v i hC hanc
+  have h0 : (eraseBlock C).slot ≠ 0 := by
+    have := (Store.accepted_tree _ _ _ _ hr).2.1.2 A hA C hC hp
+    change C.slot ≠ 0
+    omega
+  change x ∈ Family.out (Reads.atCut ⟨E, rho⟩ v i) .finalized
+  unfold Family.out
+  refine List.mem_eraseDups.2 (List.mem_flatMap.2 ⟨_, hs, ?_⟩)
+  dsimp only
+  split
+  · exact absurd ‹_› h0
+  · exact List.mem_append_left _ hxb
+
+/-- **An honest proposer makes up no transaction** (`SetCorrect.included`): a block of an honest
+proposer carries only what the proposer's own inbox gave it by the start of the block's slot. -/
+theorem epbs_included (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n)
+    (hv : rho.ExecutionValid) :
+    let N := epbsHost ep (pubOf E) hn
+    ∀ v i, HonestCut rho v i → ∀ B, (nodeAt N rho v i).fg.blocks B.root = some B →
+      B.parent.isSome → ∀ k, k.val = B.proposer.val →
+        rho.point.HonestAt (rho.key k) (rho.cutTime i) → ∀ x ∈ Blocks.decodeTxs B.input,
+          ∃ s, 0 ≤ s ∧ s ≤ N.P.slotTime B.slot ∧ x ∈ rho.inbox (rho.key k) s := by
+  intro N v i hi B hB hp k hk hh x hx
+  obtain rfl : k = B.proposer := Fin.ext hk
+  rcases prov_iff.1 ((treeFrom_stateBefore rho (hn' := hn) i v).prov hB) with rfl |
+    ⟨o, ho, it, hm, ha, hBi, -⟩
+  · cases hp
+  have hs : rho.signerOf o = some (rho.key B.proposer) := by
+    obtain ⟨auth, msg, carried⟩ := o
+    change auth = _ at ha
+    subst auth
+    rfl
+  have hview : o ∈ rho.ViewIdx v i := by
+    have H := allParts_iff.mp ((held_iff.mp (held_stateBefore rho i v)).1 o ho) o
+      (by rw [Obj.parts_eq]; exact List.mem_cons_self)
+    apply (rho.mem_viewIdx_iff).mpr
+    rcases (src_iff rho).mp H with ⟨j, hj, O, t, he, hp⟩ | ⟨j, hj, t, he, hp⟩
+    · exact ⟨j, O, hj, Or.inr ⟨t, he⟩, hp⟩
+    · exact ⟨j, o, hj, Or.inl ⟨t, he, hp⟩, Obj.Contains.refl o⟩
+  obtain ⟨j, -, t, hsend, hrel⟩ := rho.signed_seen_released hv hi.1 hview hh hs
+  obtain ⟨hpos, rfl, he⟩ := released_proposer_item_tick_at (r := ⟨E, rho⟩) hsend hrel hm ha
+  have hin := released_item_input (r := ⟨E, rho⟩) hpos he hrel hm
+  have hBin : B.input = it.input := congrArg (·.input) hBi
+  rw [hBin, hin, Blocks.decode_encodeTxs] at hx
+  unfold mempool at hx
+  split at hx
+  · cases hx
+  · rename_i h0
+    obtain ⟨s, hs, hx⟩ := List.mem_flatMap.1 hx
+    obtain ⟨m, hm, rfl⟩ : ∃ m ∈ List.range ((4 * E.ΔAC * B.slot : Time).toNat + 1),
+      s = (m : Time) := by simpa using hs
+    refine ⟨m, Int.natCast_nonneg m, ?_, hx⟩
+    change (m : Int) ≤ 4 * E.ΔAC * (B.slot : Int)
+    have := List.mem_range.1 hm
+    dsimp only [Time] at *
+    omega
 
 end Consensus.EpbsGoldilocks
 end

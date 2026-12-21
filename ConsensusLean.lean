@@ -11,6 +11,8 @@ public import ConsensusLean.Examples.Shape.Bft
 public import ConsensusLean.Examples.Shape.Streamlet
 public import ConsensusLean.Examples.Shape.Tendermint
 public import ConsensusLean.Init
+public import ConsensusLean.Instances.EpbsGoldilocks.DynastyHost
+public import ConsensusLean.Instances.EpbsGoldilocks.DynastyLink
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.Agree
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.AnchorFloor
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ArmedLock
