@@ -180,17 +180,18 @@ theorem dynastyQuorum_honest {c : List (FG.FGBlock gp.n)} {F : Finset (Fin gp.n)
       (((QuorumFamily.dynasty gp.n CanonApp).model T).honest F
         ((QuorumFamily.dynasty_budget gp.n CanonApp T F).mpr ⟨hp, hc⟩)))
 
-private theorem dualQuorum_share {n : Nat} {a b : Cfg n CanonApp} {p : Snapshot (Fin n)}
+/-- Dual quorums of two configurations with a common table share a signer outside `F`. -/
+theorem dualQuorum_share {n : Nat} {App : Type} {a b : Cfg n App} {p : Snapshot (Fin n)}
     {F S T : Finset (Fin n)} (ua : Uses a p) (ub : Uses b p)
     (fa : Valset.Below a.previous.weights F (1 / 3) ∧ Valset.Below a.current.weights F (1 / 3))
     (fb : Valset.Below b.previous.weights F (1 / 3) ∧ Valset.Below b.current.weights F (1 / 3))
     (hS : dualQuorum a S) (hT : dualQuorum b T) : ∃ v ∈ S ∩ T, v ∉ F :=
-  (QuorumFamily.dynasty n CanonApp).shareAcross a b F S T
-    ((QuorumFamily.dynasty_compatible n CanonApp a b).mpr ⟨p, ua, ub⟩)
-    ((QuorumFamily.dynasty_budget n CanonApp a F).mpr fa)
-    ((QuorumFamily.dynasty_budget n CanonApp b F).mpr fb)
-    ((QuorumFamily.dynasty_quorum n CanonApp a S).mpr hS)
-    ((QuorumFamily.dynasty_quorum n CanonApp b T).mpr hT)
+  (QuorumFamily.dynasty n App).shareAcross a b F S T
+    ((QuorumFamily.dynasty_compatible n App a b).mpr ⟨p, ua, ub⟩)
+    ((QuorumFamily.dynasty_budget n App a F).mpr fa)
+    ((QuorumFamily.dynasty_budget n App b F).mpr fb)
+    ((QuorumFamily.dynasty_quorum n App a S).mpr hS)
+    ((QuorumFamily.dynasty_quorum n App b T).mpr hT)
 
 /-- **Quorums share an honest signer** when the two parent chains install a common table. -/
 theorem dynastyQuorum_share {c d : List (FG.FGBlock gp.n)} {F S T : Finset (Fin gp.n)}
