@@ -1,0 +1,219 @@
+module
+public import ConsensusLean.Spec.Model.Leaders
+public import ConsensusLean.Spec.Model.Conditions
+
+@[expose] public section
+
+/-! # The definition of a correct protocol
+
+`Correct L K`: every valid run of a protocol family, with any finite set of validators in any
+environment, meets the property table `RunTable` under the regimes `Healthy`, `Sleepy` and
+`Outage`, at the numbers `K` the protocol advertises. `Occurs L K` says that those regimes are not
+empty: runs exist in each, with the guarantee at stake and faults growing meanwhile.
+
+Everything is stated on one run of the execution model. The table takes its three regimes and its
+accountability row as arguments; `RunCorrect` is the table at the regimes of this file.
+
+A claim marked "or a collision" may fail on a run where honest nodes saw two items with one hash
+(`Run.HashCollision`). There is no other escape. -/
+
+namespace Consensus
+
+open Model Blocks
+
+/-- What a protocol advertises: its numbers, and the leader pattern that each capability needs at
+each index. A larger index usually asks less of the leaders and promises less. -/
+structure Advert where
+  Idx : Type
+  idx_nonempty : Nonempty Idx
+  params : Params Idx
+  progress : Capability → Idx → Recurrence
+
+variable {O : OutputSchema} {F : ProtocolFamily O}
+
+/-! ## What the claims read of a run -/
+
+section Run
+
+variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
+
+/-- What users read: every node's ledgers at every event cut. -/
+def reads (rho : Run F E) : Trace V Tx O.Id :=
+  ⟨rho.point, rho.events.length, rho.cutTime, rho.readIdx⟩
+
+/-- Everything nodes saw while honest, up to time `d`. -/
+def evidenceBy (rho : Run F E) (d : Time) : Set (protoOf F E).Object :=
+  {o | ∃ v i, i ≤ rho.events.length ∧ rho.cutTime i ≤ d ∧ rho.point.HonestAt v (rho.cutTime i) ∧
+    o ∈ rho.ViewIdx v i}
+
+/-- The committee whose participation the regimes bound at `t`: the validators selected for the
+leaders' observed role, or everybody if there is none. -/
+def committee (L : Leaders F) (rho : Run F E) (t : Time) : Finset V :=
+  match L.committee (pubOf E) t with
+  | none => Finset.univ
+  | some r => (rho.sel r).map rho.key.toEmbedding
+
+/-- `n` message delays. -/
+def delays (_ : Run F E) (n : Nat) : Time := (n : Time) * E.ΔAC
+
+variable (L : Leaders F) (K : Advert) (rho : Run F E)
+
+/-- The leader pattern of `cap` at `i` recurs on `[a, b]`, its leaders honest and ready. -/
+def LedOn (cap : Capability) (i : K.Idx) (a b : Time) : Prop :=
+  PatternRecurrence rho.point rho.key (fun s => rho.sel (L.role (pubOf E) s)) (L.grid (pubOf E))
+    (K.progress cap i) (delays rho K.params.catchUp) a b
+
+/-- When readers are ready after GST `g`: `max g 0` plus the catch-up and one time unit. -/
+def readyFrom (g : Time) : Time := max g 0 + delays rho K.params.catchUp + 1
+
+/-- When the guarantees of `cap` at `i` start after GST `g`. -/
+def healFrom (cap : Capability) (i : K.Idx) (g : Time) : Time :=
+  max g 0 + delays rho (K.params.heal cap i)
+
+/-! ## The regimes -/
+
+/-- **Healthy from GST `g`**: synchrony from `g`; fewer than `β·n` validators compromised by the
+horizon and every honest one awake from `g` on; the second message class at most `fgDelay` message
+delays slow; and fewer than `βK` of every committee compromised by the horizon. -/
+def Healthy (g : Time) : Prop :=
+  rho.log.PSync rho.point g ∧ rho.point.HealthyOn K.params.β g rho.horizon ∧
+    E.ΔFG ≤ delays rho K.params.fgDelay ∧
+    rho.point.CommitteeHealthyOn (committee L rho) K.params.βK (max g 0) rho.horizon
+
+/-- **Sleepy**: synchrony throughout; at every time the ready validators outnumber the compromised
+ones, at threshold `θ`, among all validators and inside every committee. Validators compromised
+within the look-ahead count as compromised already. -/
+def Sleepy : Prop :=
+  rho.log.PSync rho.point 0 ∧
+    rho.point.SleepyOn K.params.θ (delays rho K.params.catchUp) (delays rho K.params.ahead) 0
+      rho.horizon ∧
+    rho.point.CommitteeSleepyOn (committee L rho) K.params.θ 0 (delays rho K.params.catchUp)
+      (delays rho K.params.committeeAhead) 0 rho.horizon
+
+/-- **Outage on `[b₀, b₁)`, armed at `T`**: synchrony before `b₀` and from `b₁` on, nothing
+promised in between; sleepy participation throughout, counting against the threshold everyone awake
+in the last `η` delays who is not ready, and inside every committee selected in that look-back. -/
+def Outage (T b₀ b₁ : Time) : Prop :=
+  let η := delays rho K.params.η
+  let c := max (delays rho K.params.catchUp) (η - 1)
+  OutageTimes K.params E.ΔAC T b₀ b₁ ∧ rho.log.OutageNet rho.point b₀ b₁ ∧
+    rho.point.EtaSleepyOn K.params.θ η c (delays rho K.params.ahead) 0 rho.horizon ∧
+    ∀ δ, 0 ≤ δ → δ ≤ η →
+      rho.point.CommitteeSleepyOn (fun t => committee L rho (max 0 (t - δ))) K.params.θ η c
+        (delays rho K.params.committeeAhead) 0 rho.horizon
+
+/-- Conflicting final reads convict `α·n` validators, from the two readers' own views. -/
+def Accountable (g : O.Id) : Prop :=
+  (reads rho).AccountablySafe rho.ViewIdx rho.Slashable K.params.α g 0
+
+/-! ## The property table -/
+
+/-- **The property table of one run**, at given regimes and a given accountability row.
+
+| outputs | always | healthy from a GST | sleepy | outage |
+|---|---|---|---|---|
+| all | `nested`, `nonFraming` | `healthyLive` | | |
+| final | `finalMonotone`, `finalAccountable` | | | |
+| available, stable | | `healedSafe` | `sleepySafe`, `sleepyLive` | |
+| stable | | | | `persists` |
+
+`finalAccountable` and the regime rows hold, or honest nodes saw a hash collision. -/
+structure RunTable (healthy : Time → Prop) (sleepy : Prop) (outage : Time → Time → Time → Prop)
+    (accountable : O.Id → Prop) : Prop where
+  /-- A validator honest at `d` is not convicted by what nodes saw while honest by `d`. -/
+  nonFraming : ∀ v d, rho.point.HonestAt v d → ¬ rho.Slashable (evidenceBy rho d) v
+  /-- Final is a prefix of stable, and stable of available, in every honest read. -/
+  nested : ∀ c₁ c₂ g₁ g₂, c₁.rank < c₂.rank → O.output c₁ = some g₁ → O.output c₂ = some g₂ →
+    (reads rho).Nested g₁ g₂
+  /-- An honest node's final output never rolls back. -/
+  finalMonotone : ∀ g, O.output .final = some g → (reads rho).Monotone g 0
+  /-- Conflicting final reads are accountable, on any network. -/
+  finalAccountable : ∀ g, O.output .final = some g → accountable g ∨ rho.HashCollision
+  /-- Transactions reach every output from the heal point on. -/
+  healthyLive : ∀ cap g, O.output cap = some g → ∀ i gst, healthy gst →
+    LedOn L K rho cap i (readyFrom K rho gst) rho.horizon →
+      (reads rho).TxLive (delays rho K.params.catchUp) g (healFrom K rho cap i gst)
+        (delays rho (K.params.latency cap i)) ∨ rho.HashCollision
+  /-- Ready readers agree and never roll back. -/
+  sleepySafe : ∀ cap g, cap ≠ .final → O.output cap = some g → sleepy →
+    (reads rho).ReadySafe (delays rho K.params.catchUp) g 0 ∨ rho.HashCollision
+  /-- Transactions reach the available and stable outputs. -/
+  sleepyLive : ∀ cap g, cap ≠ .final → O.output cap = some g → ∀ i, sleepy →
+    LedOn L K rho cap i 0 rho.horizon →
+      (reads rho).TxLive (delays rho K.params.catchUp) g 0
+        (delays rho (K.params.latency cap i)) ∨ rho.HashCollision
+  /-- After asynchrony, ready readers are safe again from the heal point on. -/
+  healedSafe : ∀ cap g, cap ≠ .final → O.output cap = some g → ∀ i gst, healthy gst →
+    LedOn L K rho cap i (readyFrom K rho gst) (healFrom K rho cap i gst) →
+      (reads rho).ReadySafe (delays rho K.params.catchUp) g (healFrom K rho cap i gst) ∨
+        rho.HashCollision
+  /-- What a ready node read as stable at `T`, before the outage, is a prefix of every ready read
+  of the available output (of the stable one if there is none) from the recovery point on. Nothing
+  is claimed between the outage's start and that point. -/
+  persists : ∀ g, O.output .stable = some g → ∀ T b₀ b₁, outage T b₀ b₁ →
+    (reads rho).ProtectedReadyFrom (delays rho K.params.catchUp) g ((O.output .available).getD g)
+      T (b₁ + delays rho K.params.recovery) ∨ rho.HashCollision
+
+/-- **The run is correct**: the property table at the regimes of this file. -/
+def RunCorrect : Prop :=
+  RunTable L K rho (Healthy L K rho) (Sleepy L K rho) (Outage L K rho) (Accountable K rho)
+
+end Run
+
+/-! ## Correctness -/
+
+/-- **A correct protocol**: admissible numbers, a final or an available output, and every valid run
+correct, for every finite set of validators and every environment. -/
+structure Correct (L : Leaders F) (K : Advert) : Prop where
+  admissible : K.params.Admissible
+  serves : O.Serves
+  runs : ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (rho : Run F E),
+    rho.ExecutionValid → RunCorrect L K rho
+
+/-- Three regimes, for every run of a family. -/
+structure Regimes (F : ProtocolFamily O) where
+  healthy : ∀ {V : Type} [Fintype V] [DecidableEq V] {E : Env V}, Run F E → Time → Prop
+  sleepy : ∀ {V : Type} [Fintype V] [DecidableEq V] {E : Env V}, Run F E → Prop
+  outage : ∀ {V : Type} [Fintype V] [DecidableEq V] {E : Env V}, Run F E → Time → Time → Time → Prop
+
+/-- The regimes of this file. -/
+def regimes (L : Leaders F) (K : Advert) : Regimes F :=
+  ⟨Healthy L K, Sleepy L K, Outage L K⟩
+
+/-- A valid run at the given delays on which honest nodes saw no hash collision. -/
+def CleanAt {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (Δ ΔF : Time) (rho : Run F E) :
+    Prop :=
+  E.ΔAC = Δ ∧ E.ΔFG = ΔF ∧ rho.ExecutionValid ∧ ¬ rho.HashCollision
+
+/-- **The regimes occur** among the validators `V`: at all delays above 1, every regime holds on
+some clean run, with a transaction or a read at stake (`GrowthActive`, `SafeActive`,
+`OutageActive`). In `sleepy`, `healthy` and `outage`, a validator is compromised while its
+transaction or its stable read is still owed protection. -/
+structure Occurs (L : Leaders F) (K : Advert) (R : Regimes F) (V : Type) [Fintype V]
+    [DecidableEq V] : Prop where
+  sleepy : ∀ cap i (Δ ΔF : Time), 1 < Δ → 1 < ΔF → ∃ (E : Env V) (rho : Run F E),
+    CleanAt Δ ΔF rho ∧ R.sleepy rho ∧ LedOn L K rho cap i 0 rho.horizon ∧
+      GrowthActive (delays rho K.params.catchUp) 0 (delays rho (K.params.latency cap i)) rho.point
+  healthy : ∀ cap i (Δ ΔF g : Time), 1 < Δ → 1 < ΔF → ΔF ≤ (K.params.fgDelay : Time) * Δ → 0 ≤ g →
+    ∃ (E : Env V) (rho : Run F E), CleanAt Δ ΔF rho ∧ R.healthy rho g ∧
+      LedOn L K rho cap i (readyFrom K rho g) rho.horizon ∧
+      GrowthActive (delays rho K.params.catchUp) (healFrom K rho cap i g)
+        (delays rho (K.params.latency cap i)) rho.point
+  /-- After the heal point two readers are ready together, and one of them again later. -/
+  healed : ∀ cap i (Δ ΔF g : Time), 1 < Δ → 1 < ΔF → ΔF ≤ (K.params.fgDelay : Time) * Δ → 0 ≤ g →
+    ∃ (E : Env V) (rho : Run F E), CleanAt Δ ΔF rho ∧ R.healthy rho g ∧
+      LedOn L K rho cap i (readyFrom K rho g) rho.horizon ∧
+      SafeActive (delays rho K.params.catchUp) (healFrom K rho cap i g) rho.point
+  /-- An outage armed as late as wished. Its protected source `u` is compromised at `κ`, and a
+  reader is ready after both that and the recovery point. -/
+  outage : ∀ (Δ ΔF : Time) (k : Nat), 1 < Δ → 1 < ΔF →
+    ∃ (E : Env V) (rho : Run F E) (T b₀ b₁ : Time) (u : V) (κ : Time),
+      CleanAt Δ ΔF rho ∧ R.outage rho T b₀ b₁ ∧ (k : Time) * Δ ≤ T ∧
+      OutageActive (delays rho K.params.catchUp) (delays rho K.params.recovery) T b₀ b₁ rho.point ∧
+      rho.point.Ready (delays rho K.params.catchUp) u T ∧ T < κ ∧ u ∈ rho.point.faultyAt κ ∧
+      ∃ w t, b₁ + delays rho K.params.recovery ≤ t ∧ κ ≤ t ∧ t ≤ rho.horizon ∧
+        rho.point.Ready (delays rho K.params.catchUp) w t
+
+end Consensus
+
+end
