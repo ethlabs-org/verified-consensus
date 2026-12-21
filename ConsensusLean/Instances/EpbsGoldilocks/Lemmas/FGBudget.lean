@@ -2,7 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.ReadPoint
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget.Count
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudgetCount
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # The FG fault budget of an ePBS run
