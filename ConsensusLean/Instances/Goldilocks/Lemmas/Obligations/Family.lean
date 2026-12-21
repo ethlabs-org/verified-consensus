@@ -17,16 +17,24 @@ open Model Blocks Shape AsChainShape
 
 section Agree
 variable {S : Setup} {pub : Public}
-local notation "C" => compiled (goldilocks S) pub
-local notation "D" => goldilocksFamily S pub
-private theorem selSpec_eq : (D).selSpec = (C).selSpec := by funext r; cases r <;> rfl
-private theorem role_eq : (D).role = (C).role := by funext d; cases d <;> rfl
-private theorem cand_eq : (D).candidateRole = (C).candidateRole := by
+
+private theorem selSpec_eq :
+    (goldilocksFamily S pub).selSpec = (compiled (goldilocks S) pub).selSpec := by
+  funext r; cases r <;> rfl
+
+private theorem role_eq :
+    (goldilocksFamily S pub).role = (compiled (goldilocks S) pub).role := by
+  funext d; cases d <;> rfl
+
+private theorem cand_eq :
+    (goldilocksFamily S pub).candidateRole = (compiled (goldilocks S) pub).candidateRole := by
   funext d m; cases d <;> rfl
-private theorem gossip_eq : (D).gossip = (C).gossip := by
+
+private theorem gossip_eq :
+    (goldilocksFamily S pub).gossip = (compiled (goldilocks S) pub).gossip := by
   funext st t
   let L : PubState S pub := st.1
-  have hC : (C).gossip st t = dite (1 ≤ pub.n) (fun hn =>
+  have hC : (compiled (goldilocks S) pub).gossip st t = dite (1 ≤ pub.n) (fun hn =>
     (nodeOps (S.params pub hn) S.vote (S.sign pub) (S.release pub)).gossip (L hn) t)
     (fun _ => []) := rfl
   by_cases hn : 1 ≤ pub.n
@@ -38,7 +46,9 @@ private theorem gossip_eq : (D).gossip = (C).gossip := by
     cases (L hn).relayBuf <;> rfl
   · exact Eq.trans (b := []) (dite_eq_right (c := 1 ≤ pub.n) hn)
       (hC.trans (dite_eq_right hn)).symm
-private theorem act_eq : (D).act = (C).act := by
+
+private theorem act_eq :
+    (goldilocksFamily S pub).act = (compiled (goldilocks S) pub).act := by
   funext st d
   cases d with
   | propose s hs => rfl
@@ -51,14 +61,18 @@ private theorem act_eq : (D).act = (C).act := by
     · rw [dite_eq_left hn]; rfl
     · rw [dite_eq_right hn]
       exact Prod.ext (Prod.ext (funext fun h => absurd h hn) rfl) rfl
-private theorem deliver_eq : (D).deliverDuties = (C).deliverDuties := by
+
+private theorem deliver_eq :
+    (goldilocksFamily S pub).deliverDuties = (compiled (goldilocks S) pub).deliverDuties := by
   funext t
   change (if t < 0 then [] else [ShapeDuty.poll t.toNat]) =
     (if 0 ≤ t then [ShapeDuty.poll t.toNat] else []) ++ []
   by_cases h : 0 ≤ t
   · rw [ite_eq_right (not_lt.2 h), ite_eq_left h]; rfl
   · rw [ite_eq_left (not_le.1 h), ite_eq_right h]; rfl
-private theorem duties_eq : (D).duties = (C).duties := by
+
+private theorem duties_eq :
+    (goldilocksFamily S pub).duties = (compiled (goldilocks S) pub).duties := by
   funext t
   have hs : (0:Time) < 4 * pub.ΔAC := mul_pos (by decide) pub.ΔAC_pos
   change (if t < 0 then [] else _) = (skeleton pub S.vote).duties t
