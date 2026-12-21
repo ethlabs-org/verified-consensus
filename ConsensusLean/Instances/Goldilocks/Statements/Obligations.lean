@@ -238,9 +238,12 @@ def MeetsObligations : Prop :=
       (goldilocksContract A (contract_coefficients S A))
 
 /-- What Goldilocks advertises: the numbers of `goldilocksContract A (contract_coefficients S A)`
-and its leader patterns. In every window of `X` slots, one honest ready proposer serves the
-available and stable outputs, and the four anchors of `finalWindow A` serve the final one. Each
-proposer stays honest for one more delay. -/
+and its leader patterns, at every outer gap of `X` slots that the deep-source depth admits. The
+pattern is one proposer for the available and stable outputs, and the four anchors of
+`finalWindow A` for the final one. A pattern starts within every `X` slots: every window that
+opens inside the stretch a claim names and still fits in it, the pattern's span included, has a
+start slot from which the whole pattern is led by honest ready proposers (`PatternRecurrence`).
+Each proposer is also honest one delay later, or at the horizon if that is earlier. -/
 noncomputable def goldilocksAdvert {S : Setup} (A : ContractAssumptions S) : Advert :=
   let K := goldilocksContract A (contract_coefficients S A)
   { Idx := K.Idx

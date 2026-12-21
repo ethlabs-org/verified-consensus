@@ -22,9 +22,13 @@ def epbsLeaders (ep : EpbsParams) : Model.Leaders (epbsFamily ep) where
   role _ s := Role.proposer s
   committee pub t := some (.c1 (t / (4 * pub.ΔAC)).toNat)
 
-/-- What ePBS Goldilocks advertises: the numbers of `epbsContract ep` and its leader patterns. In
-every window of `X` slots, one honest ready proposer serves the available and stable outputs, and
-four proposers `fgSlots` apart serve the final one. Each stays honest for one more delay. -/
+/-- What ePBS Goldilocks advertises: the numbers of `epbsContract ep` and its leader patterns, at
+every outer gap of `X ≥ 1` slots. The pattern is one proposer for the available and stable
+outputs, and four proposers `fgSlots` apart for the final one. A pattern starts within every `X`
+slots: every window that opens inside the stretch a claim names and still fits in it, the
+pattern's span included, has a start slot from which the whole pattern is led by honest ready
+proposers (`PatternRecurrence`). Each proposer is also honest one delay later, or at the horizon
+if that is earlier. -/
 def epbsAdvert (ep : EpbsParams) : Advert where
   Idx := ℕ+
   idx_nonempty := inferInstance

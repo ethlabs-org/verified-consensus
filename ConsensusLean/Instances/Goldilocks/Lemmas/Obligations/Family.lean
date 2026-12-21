@@ -176,6 +176,21 @@ theorem goldilocksLeaders_observes (S : Setup) : (goldilocksLeaders S).Observes 
 theorem goldilocksAdvert_contract {S : Setup} (A : ContractAssumptions S) :
     (goldilocksAdvert A).contract = goldilocksContract A (contract_coefficients S A) := rfl
 
+/-- **The one-run form of the headline is the system-level one**: `goldilocksFamily S` is correct,
+with regimes that occur, exactly when the compiled shape is a `CorrectProtocol` at the contract of
+the endpoint, at every finite validator type. -/
+theorem goldilocks_correct_iff_system (S : Setup) (A : ContractAssumptions S) :
+    (Correct (goldilocksLeaders S) (goldilocksAdvert A) ∧
+      ∀ (V : Type) [Fintype V] [DecidableEq V], (goldilocksAdvert A).params.Room (Fintype.card V) →
+        Occurs (goldilocksLeaders S) (goldilocksAdvert A)
+          (regimes (goldilocksLeaders S) (goldilocksAdvert A)) V) ↔
+    ∀ (V : Type) [Fintype V] [DecidableEq V],
+      CorrectProtocol (sysOf schema (compiled (goldilocks S)) V) (shapeProgress (goldilocks S) V)
+        (goldilocksContract A (contract_coefficients S A)) :=
+  (correct_iff_system (goldilocksLeaders_observes S)).trans
+    ⟨fun h V _ _ => (correct_iff_compiled S V _).1 (h V),
+      fun h V _ _ => (correct_iff_compiled S V _).2 (h V)⟩
+
 end Consensus.Goldilocks
 
 end

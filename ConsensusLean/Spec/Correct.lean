@@ -9,7 +9,7 @@ public import ConsensusLean.Spec.Model.Conditions
 `Correct L K`: every valid run of a protocol family, with any finite set of validators in any
 environment, meets the property table `RunTable` under the regimes `Healthy`, `Sleepy` and
 `Outage`, at the numbers `K` the protocol advertises. `Occurs L K` says that those regimes are not
-empty: runs exist in each, with the guarantee at stake and faults growing meanwhile.
+empty: runs exist in each, with static and with growing faults, and with the guarantee at stake.
 
 Everything is stated on one run of the execution model. The table takes its three regimes and its
 accountability row as arguments; `RunCorrect` is the table at the regimes of this file.
@@ -80,9 +80,10 @@ def Healthy (g : Time) : Prop :=
     E.ΔFG ≤ delays rho K.params.fgDelay ∧
     rho.point.CommitteeHealthyOn (committee L rho) K.params.βK (max g 0) rho.horizon
 
-/-- **Sleepy**: synchrony throughout; at every time the ready validators outnumber the compromised
-ones, at threshold `θ`, among all validators and inside the committee unless it is empty.
-Validators compromised within the look-ahead count as compromised already. -/
+/-- **Sleepy**: synchrony throughout; at every time the ready validators make up more than
+fraction `θ` of the ready and the compromised ones (a majority at `θ = ½`), among all validators
+and inside the committee unless it is empty. Validators compromised within the look-ahead count as
+compromised already, not as ready. -/
 def Sleepy : Prop :=
   rho.log.PSync rho.point 0 ∧
     rho.point.SleepyOn K.params.θ (delays rho K.params.catchUp) (delays rho K.params.ahead) 0
@@ -91,11 +92,13 @@ def Sleepy : Prop :=
       (delays rho K.params.committeeAhead) 0 rho.horizon
 
 /-- **Outage on `[b₀, b₁)`, armed at `T`**: `T` is at least `lag` delays before `b₀` and the
-outage lasts at most `budget` delays (`OutageTimes`); synchrony before `b₀` and from `b₁` on,
-nothing promised in between; and sleepy participation throughout, among all validators and inside
-every nonempty committee selected in the last `η` delays. Here a validator is ready only after the
-longer catch-up `max (catch-up) (η − 1)`, which covers that look-back, and everyone awake in the
-look-back who is not ready counts against the threshold. -/
+outage lasts at most `budget` delays (`OutageTimes`). Every delivery deadline up to `b₀` is kept,
+and from `b₁` on the network is synchronous again; a message or transaction whose deadline falls
+after `b₀` is owed only by its deadline counted from `b₁` (`CommLog.OutageNet`). Participation is
+sleepy throughout, among all validators and inside every nonempty committee selected in the last
+`η` delays, with two changes: a validator is ready only after the longer catch-up `max (catch-up)
+(η − 1)`, which covers that look-back, and everyone awake in the look-back who is not ready counts
+against the threshold. -/
 def Outage (T b₀ b₁ : Time) : Prop :=
   let η := delays rho K.params.η
   let c := max (delays rho K.params.catchUp) (η - 1)
@@ -205,7 +208,9 @@ def SleepyLed (cap : Capability) (i : K.Idx) : Prop :=
   R.sleepy rho ∧ LedOn L K rho cap i 0 rho.horizon
 
 /-- A run healthy from GST `g` on which the leader pattern of `cap` at `i` recurs from the first
-ready time on. The network is silent before `g` and prompt after it (`CommLog.EagerFrom`). -/
+ready time on. No message arrives before `g`; every honest send reaches each awake honest node at
+the next time after both the send and `g`, and at every later one. Transactions are relayed at
+once throughout (`CommLog.EagerFrom`). -/
 def HealthyLed (cap : Capability) (i : K.Idx) (g : Time) : Prop :=
   rho.log.EagerFrom rho.point g ∧ R.healthy rho g ∧
     LedOn L K rho cap i (readyFrom K rho g) rho.horizon
