@@ -30,12 +30,21 @@ What it covers and what it does not:
   `goldilocksHost` and `epbsHost`, with their named leaders, adverts and deadlines.
 * Requests change finality votes only. The committees of the available chain and the proposers
   stay as they are.
-* **Exited validators still count.** The healthy case charges all faults up to the horizon to every
-  table that an honest node ever used. The genesis table is one of them, and every key weighs one
-  there. So fewer than a third of all validators may be faulty by the end of the run, exited ones
-  included, even if no table in use then gives them weight. Exited validators must also stay awake
-  while honest, and they count in any committee that selects them. The sleepy and outage cases count
-  all validators, as for a fixed set.
+* **When a table stops counting.** The faulty are charged to a table only at the moments when an
+  honest node is the first to accept a block that the table tests. Once a node has finalized a block
+  whose tables all apply an exit, it refuses every block that a table without that exit tests
+  (`tables_after_final`). So an exited validator that turns faulty after that costs nothing.
+* **The limit that remains.** A node that was offline, and has itself finalized nothing later, can be
+  shown an old fork that is signed by validators which have exited and turned faulty since. It accepts
+  that fork and may finalize it, against what everyone else finalized. The same holds for a node that
+  is only slower than the others, until it has finalized that block too. This is a property of the
+  protocol. On such a run the old tables are charged again, and the healthy rows claim nothing; the
+  conflict still convicts a third of the weight of a table. A fixed set does not have this limit: all
+  its validators count until the end of the run.
+* **Exited validators and the available chain.** They must stay awake while honest, and they count in
+  any committee that selects them. A committee is charged with the faults at the end of the run. A
+  setup that uses all validators as its committee so needs fewer than half of everyone faulty by then,
+  exited ones included. The sleepy and outage cases count all validators, as for a fixed set.
 * Every key starts with weight one; a key has weight zero only after an exit.
 * Requests are not authenticated and deposits not funded. Anyone can submit a forged large deposit
   or forged exits, honest proposers include them, and honest validators can exit in mass. Forged
@@ -115,31 +124,36 @@ def weightIn (H : List Tx) (X : Finset V) : Nat :=
 /-- Healthy from GST `g`, apart from finality: synchrony from `g`; every honest validator awake
 from `g` on, one that has exited included; the second message class at most `fgDelay` message delays
 slow; and fewer than `βK` of every nonempty committee compromised by the horizon. This is `Healthy`
-without its bound on the number of faulty validators, which `FaultsBelow` implies through the genesis
-table. -/
+without its bound on the number of faulty validators; `FaultsBelow` bounds the weight of those that
+are faulty while their tables are in use. -/
 def HealthyService (g : Time) : Prop :=
   rho.log.PSync rho.point g ∧
     (∀ v t, max g 0 ≤ t → t ≤ rho.horizon → rho.point.HonestAt v t → E.awake v t = true) ∧
     E.ΔFG ≤ delays rho K.params.fgDelay ∧
     rho.point.CommitteeHealthyOn (committee L rho) K.params.βK (max g 0) rho.horizon
 
-/-- Healthy, for finality: in every table of every chain that an honest node tested a block on, or
-has as its head, the faulty (counted at the horizon) weigh less than `β`, and somebody has weight. -/
-def FaultsBelow : Prop :=
-  ∀ v i, HonestCut rho v i → ∀ c,
-    (c = headAt N rho v i ∨ ∃ b, Accepted (nodeAt N rho v i) (c ++ [b])) →
-    ∀ H ∈ tablesOf M N c, 0 < weightIn rho H Finset.univ ∧
-      (weightIn rho H (rho.faultyAt rho.horizon) : ℚ) < K.params.β * weightIn rho H Finset.univ
+/-- At event `i` the honest node `v` accepts a block with the chain `c ++ [b]`, and no honest node had
+accepted it before. -/
+def FirstAccepts (v : V) (i : Nat) (c : List (FGBlock N.P.n)) (b : FGBlock N.P.n) : Prop :=
+  HonestCut rho v (i + 1) ∧ Accepted (nodeAt N rho v (i + 1)) (c ++ [b]) ∧
+    ∀ u k, k ≤ i → HonestCut rho u k → ¬ Accepted (nodeAt N rho u k) (c ++ [b])
 
-/-- Sleepy and outage: whenever an honest node accepts a block, the faulty (counted with the
-regime's look-ahead) are short of two thirds in one of the tables that test it. A table
-without weight passes nobody. -/
+/-- Healthy, for finality: whenever a block is first accepted by an honest node, the validators
+faulty at that moment weigh less than `β` in every table that tests it, and somebody has weight. A
+table is charged at no other moment: not when a node that was offline accepts the same block later,
+and not after the last block that it tests. -/
+def FaultsBelow : Prop :=
+  ∀ v i c b, FirstAccepts N rho v i c b → ∀ H ∈ tablesOf M N c, 0 < weightIn rho H Finset.univ ∧
+    (weightIn rho H (rho.faultyAt (rho.cutTime (i + 1))) : ℚ) <
+      K.params.β * weightIn rho H Finset.univ
+
+/-- Sleepy and outage: whenever a block is first accepted by an honest node, the validators faulty
+at that moment are short of two thirds in one of the tables that test it. A table without weight
+passes nobody. -/
 def NoFaultyQuorum : Prop :=
-  ∀ v i, HonestCut rho v (i + 1) → ∀ c b, Accepted (nodeAt N rho v (i + 1)) (c ++ [b]) →
-    ¬ Accepted (nodeAt N rho v i) (c ++ [b]) →
+  ∀ v i c b, FirstAccepts N rho v i c b →
     tablesOf M N c = [] ∨ ∃ H ∈ tablesOf M N c, weightIn rho H Finset.univ = 0 ∨
-      3 * weightIn rho H (rho.faultyAt (rho.point.lookAhead (delays rho K.params.ahead)
-        (rho.cutTime (i + 1)))) < 2 * weightIn rho H Finset.univ
+      3 * weightIn rho H (rho.faultyAt (rho.cutTime (i + 1))) < 2 * weightIn rho H Finset.univ
 
 /-- Two honest final reads agree, or each chain has, past their fork, a block with a passing test
 and a table of that test, the two related by `R`, and the evidence in the two readers' own views
@@ -250,13 +264,14 @@ def weighted {O : OutputSchema} {F : ProtocolFamily O} (L : Leaders F) (K : Adve
   healthy {V} _ _ {E} rho g := HealthyService L K rho g ∧
     ∀ hn : 1 ≤ Fintype.card V, FaultsBelow K M (N (pubOf E) hn) rho
   sleepy {V} _ _ {E} rho := Sleepy L K rho ∧
-    ∀ hn : 1 ≤ Fintype.card V, NoFaultyQuorum K M (N (pubOf E) hn) rho
+    ∀ hn : 1 ≤ Fintype.card V, NoFaultyQuorum M (N (pubOf E) hn) rho
   outage {V} _ _ {E} rho T b₀ b₁ := Outage L K rho T b₀ b₁ ∧
-    ∀ hn : 1 ≤ Fintype.card V, NoFaultyQuorum K M (N (pubOf E) hn) rho
+    ∀ hn : 1 ≤ Fintype.card V, NoFaultyQuorum M (N (pubOf E) hn) rho
 
 /-- Changes really happen, on clean runs: a fresh positive deposit and a fresh exit take effect, and
 the sleepy and outage regimes occur on runs that use changed tables, in the outage before its
-stable output is read. -/
+stable output is read. In `beyond`, a healthy run goes on while the faulty are `β` or more of all
+validators by number: after some have exited, the bound is on those that remain. -/
 structure ChangesOccur {O : OutputSchema} {F : ProtocolFamily O} (L : Leaders F) (K : Advert)
     (M : Mechanism) (D : K.Idx → Nat → Nat) (N : ∀ pub : Public, 1 ≤ pub.n → Host F pub)
     (V : Type) [Fintype V] [DecidableEq V] (hn : 1 ≤ Fintype.card V) : Prop where
@@ -269,6 +284,12 @@ structure ChangesOccur {O : OutputSchema} {F : ProtocolFamily O} (L : Leaders F)
   outage : ∃ (E : Env V) (rho : Run F E) (T b₀ b₁ : Time), rho.ExecutionValid ∧
     ¬ rho.HashCollision ∧ (weighted L K M N).outage rho T b₀ b₁ ∧
       TablesUsed M (N (pubOf E) hn) rho T
+  beyond : ∃ (E : Env V) (rho : Run F E) (i : K.Idx) (g : Time) (v : V) (j : Nat),
+    rho.ExecutionValid ∧ ¬ rho.HashCollision ∧ (weighted L K M N).healthy rho g ∧
+      LedOn L K rho .final i (readyFrom K rho g) rho.horizon ∧
+      (∃ c b, FirstAccepts (N (pubOf E) hn) rho v j c b) ∧
+      healFrom K rho .final i g ≤ rho.cutTime (j + 1) ∧
+      K.params.β * Fintype.card V ≤ ((rho.faultyAt (rho.cutTime (j + 1))).card : ℚ)
 
 /-- **Correct while the validator set changes by `M`**, for a protocol that hosts a Goldilocks node
 at `N`: it tolerates a third of faults; it counts finality with the rule of `M`, which never takes a

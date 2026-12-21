@@ -2,6 +2,9 @@ module
 public import ConsensusLean.Instances.Goldilocks.DynastyRule.Counted
 public import ConsensusLean.Instances.Goldilocks.TableRule.Host
 public import ConsensusLean.Instances.Goldilocks.TableRule.Count
+public import ConsensusLean.Instances.Goldilocks.TableRule.Active
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.FinCases
 public import ConsensusLean.Instances.EpbsGoldilocks.DynastyHost
 public import ConsensusLean.Instances.Goldilocks.TableRule.Lemmas
 
@@ -144,20 +147,63 @@ theorem epbs_counts (ep : EpbsGoldilocks.EpbsParams) (pub : Public) (hn : 1 ≤ 
     N.P.n = pub.n ∧ N.P.fg.quorum = dynasty.quorum N.P.fg :=
   ⟨rfl, (dynasty.quorum_rule _ _).symm⟩
 
-/-- At the Goldilocks node, the weight bound of dynasties implies the count of all faulty. -/
-theorem goldilocks_count {S : Setup} {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
-    {hn : 1 ≤ (pubOf E).n} {rho : Run (goldilocksFamily S) E} {K : Advert} {v : V}
-    (hv : rho.point.HonestAt v 0) (h : FaultsBelow K dynasty (goldilocksHost S (pubOf E) hn) rho) :
-    (rho.point.faultCount rho.horizon : ℚ) < K.params.β * Fintype.card V :=
-  count_of_faultsBelow (by simp [dynasty]) rfl hv h
+/-! ## Six validators: two exit, and only then turn faulty
 
-/-- The same at the ePBS node. -/
-theorem epbs_count {ep : EpbsGoldilocks.EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
-    {E : Env V} {hn : 1 ≤ (pubOf E).n} {rho : Run (EpbsGoldilocks.epbsFamily ep) E} {K : Advert}
-    {v : V} (hv : rho.point.HonestAt v 0)
-    (h : FaultsBelow K dynasty (EpbsGoldilocks.epbsHost ep (pubOf E) hn) rho) :
-    (rho.point.faultCount rho.horizon : ℚ) < K.params.β * Fintype.card V :=
-  count_of_faultsBelow (by simp [dynasty]) rfl hv h
+A bound that charges old tables with the faults at the end of the run says nothing about this run
+(two of six are not less than a third). The statement must cover it. -/
+
+/-- The exit of key `k`, as its first request. -/
+def exitTx (k : Nat) : Tx := Nat.pair (k + 1) (Nat.pair 0 1)
+
+theorem six_after_exits :
+    Valset.weightsOf 6 [exitTx 0, exitTx 1] = fun i => if i.val < 2 then 0 else 1 := by
+  funext i
+  fin_cases i <;> simp [Valset.weightsOf, Valset.Request.decode, exitTx, Valset.applyRequest,
+    Valset.genesis, Nat.unpair_pair, Function.update]
+
+/-- **The six-validator run is covered.** Only the keys `0` and `1` ever turn faulty, and from then
+on every block that an honest node is the first to accept is tested by tables that apply both exits.
+Then the healthy premise holds, although a third of all validators are faulty at the end. -/
+theorem six_covered {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V]
+    [DecidableEq V] {E : Env V} {K : Advert} {M : Mechanism} {N : Host F (pubOf E)}
+    {rho : Run F E} (h6 : Fintype.card V = 6) (hβ : K.params.β = 1 / 3)
+    (key : ∀ t, ∀ v ∈ rho.faultyAt t, (rho.key.symm v).val < 2)
+    (before : ∀ v i c b, FirstAccepts N rho v i c b → rho.faultyAt (rho.cutTime (i + 1)) = ∅ →
+      ∀ H ∈ tablesOf M N c, 0 < weightIn rho H Finset.univ)
+    (after : ∀ v i c b, FirstAccepts N rho v i c b → rho.faultyAt (rho.cutTime (i + 1)) ≠ ∅ →
+      ∀ H ∈ tablesOf M N c, H = [exitTx 0, exitTx 1]) :
+    FaultsBelow K M N rho := by
+  intro v i c b hf H hH
+  by_cases h : rho.faultyAt (rho.cutTime (i + 1)) = ∅
+  · have h0 := before v i c b hf h H hH
+    refine ⟨h0, ?_⟩
+    rw [h, hβ]
+    have : weightIn rho H ∅ = 0 := rfl
+    rw [this]
+    have : (0 : ℚ) < weightIn rho H Finset.univ := by exact_mod_cast h0
+    simpa using this
+  · obtain rfl := after v i c b hf h H hH
+    have w : ∀ x : V, Valset.weightsOf (Fintype.card V) [exitTx 0, exitTx 1] (rho.key.symm x) =
+        if (rho.key.symm x).val < 2 then 0 else 1 := by
+      have : ∀ n (hn : n = 6) (i : Fin n), Valset.weightsOf n [exitTx 0, exitTx 1] i =
+          if i.val < 2 then 0 else 1 := by
+        rintro _ rfl i; rw [six_after_exits]
+      exact fun x => this _ h6 _
+    have hz : weightIn rho [exitTx 0, exitTx 1] (rho.faultyAt (rho.cutTime (i + 1))) = 0 :=
+      Finset.sum_eq_zero fun x hx => (w x).trans (ite_eq_left (key _ x hx))
+    have hpos : 0 < weightIn rho [exitTx 0, exitTx 1] Finset.univ := by
+      refine Finset.sum_pos' (fun _ _ => Nat.zero_le _)
+        ⟨rho.key ⟨2, by omega⟩, Finset.mem_univ _, ?_⟩
+      change 0 < Valset.weightsOf _ _ (rho.key.symm (rho.key _))
+      rw [w]
+      simp
+    refine ⟨hpos, ?_⟩
+    rw [hz, hβ]
+    have : (0 : ℚ) < weightIn rho [exitTx 0, exitTx 1] Finset.univ := by exact_mod_cast hpos
+    simpa using this
+
+/-- The end-of-run count fails for these two. -/
+theorem six_not_counted : ¬ ((2 : ℚ) < 1 / 3 * (6 : Nat)) := by norm_num
 
 end Consensus.Goldilocks.TableRule
 end
