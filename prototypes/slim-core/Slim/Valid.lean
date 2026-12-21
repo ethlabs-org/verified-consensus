@@ -40,10 +40,11 @@ def Unforgeable : Prop :=
       ∃ j e, j < i ∧ rho.events[j]? = some e ∧ e.node = u ∧ o' ∈ rho.sentAt j
 
 /-- Every signed object that is delivered is signed by a key selected for its role, faulty signers
-included. -/
+included, unless the protocol checks that message itself. -/
 def Credentials : Prop :=
   ∀ w o t, .deliver w o t ∈ rho.events → ∀ o', o.Contains o' →
-    ∀ k r, o'.auth = .signed k r → k ∈ rho.sel r
+    (∀ b, o'.msg = .data b → (F W.pub).checks b = false) →
+      ∀ k r, o'.auth = .signed k r → k ∈ rho.sel r
 
 /-- The run selects an allowed set of keys for every role. -/
 def Selected : Prop := ∀ r, ((F W.pub).selSpec r).Admits (rho.sel r)
