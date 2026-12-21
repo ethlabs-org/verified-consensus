@@ -1,6 +1,5 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.HealedRecord
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Read
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Record
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.FinalHealedVotes
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.FinalHighOriginVotes

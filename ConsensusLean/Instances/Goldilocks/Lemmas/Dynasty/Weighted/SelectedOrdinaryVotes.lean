@@ -7,12 +7,9 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.RawWriter
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Weighted.SelectedParticipation
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.RegularTransfer
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.UnanimousStep
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Next
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.ResultPrefix
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Transfer
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Writer
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.SlowStoredLocks
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.ResultStoredLocks
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.ServiceCarry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.SlowLocks

@@ -9,7 +9,6 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.TimedVoteCal
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.TimedTickPrefix
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.Coherence
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.SelectedReadCommittee
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingLeaves
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Committee
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Origin
