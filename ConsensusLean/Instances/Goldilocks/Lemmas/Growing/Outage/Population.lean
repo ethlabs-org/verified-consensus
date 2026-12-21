@@ -156,19 +156,6 @@ theorem outage_holder_awake (hb : RunPointBinding tr H p) {c z a : Time}
     {t : Time} (hat : a ≤ t) (htz : t ≤ z) : tr.awake x t :=
   ProtocolBlocks.outage_holder_awake hb ha hx hat htz
 
-/-- A shifted count at the window end reads the selection at its specified earlier time. -/
-theorem outage_opponents_lt_at (hb : RunPointBinding tr H p)
-    {cm : Time → Finset (Fin sp.n)} {η c L z : Time} (hη : 0 < η) (hL : 0 ≤ L)
-    (hz : 0 ≤ z) (hzh : z ≤ p.horizon)
-    (hc : ∀ δ, 0 ≤ δ → δ ≤ η →
-      p.CommitteeSleepyOn (fun t => cm (max 0 (t - δ))) (1 / 2) η c L 0 p.horizon)
-    {t : Time} (hne : (cm t).Nonempty)
-    (ha : max 0 (z - η) ≤ t) (htz : t ≤ z) :
-    ((cm t : Set (Fin sp.n)) ∩
-      ((H z)ᶜ ∪ outageOpponents p η c z)).ncard <
-      ((cm t : Set (Fin sp.n)) ∩ outageHolders p c z).ncard :=
-  ProtocolBlocks.outage_opponents_lt_at hb hη hL hz hzh hc hne ha htz
-
 /-- At a slot start the shifted selection is exactly the run dictionary's committee. -/
 theorem outage_opponents_lt_committee (hb : RunPointBinding tr H p)
     {cm : Time → Finset (Fin sp.n)} {η c L z : Time} (hη : 0 < η) (hL : 0 ≤ L)
@@ -197,16 +184,6 @@ theorem two_mul_opponents_lt_of_disjoint
       (K.committee s).ncard :=
     Set.ncard_le_ncard (Set.union_subset Set.inter_subset_left Set.inter_subset_left)
   omega
-
-/-- Disjoint holders turn the opponent comparison into a strict half-committee bound
-(`two_mul_opponents_lt_of_disjoint` for the outage holders and opponents). -/
-theorem outage_two_mul_opponents_lt (hb : RunPointBinding tr H p)
-    {K : AC.CommitteeDict sp.n} {η c z : Time} {s : Nat}
-    (h : (K.committee s ∩ ((H z)ᶜ ∪ outageOpponents p η c z)).ncard <
-      (K.committee s ∩ outageHolders p c z).ncard) :
-    2 * (K.committee s ∩ ((H z)ᶜ ∪ outageOpponents p η c z)).ncard <
-      (K.committee s).ncard :=
-  ProtocolBlocks.outage_two_mul_opponents_lt hb h
 
 end
 

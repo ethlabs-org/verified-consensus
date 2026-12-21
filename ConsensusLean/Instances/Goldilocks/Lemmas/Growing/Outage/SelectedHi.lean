@@ -14,8 +14,7 @@ public section
 
 /-! # Selected outage: G4 under Hi in the frozen vote domain
 
-At a selected Hi vote (`P ≺ Σ.J`), `P` is viable at the vote without the Hi head walk (G3′,
-`above_of_hi_height_with`): a frozen supported head above `P` is viable.
+At a Hi vote (`P ≺ Σ.J`), a frozen supported head above `P` witnesses viability.
 
 * top frame (`h_max = h_j + 1`): the retained crossing certificate of the justifying block at
   height `h_j` names `Σ.J` itself (its entry there), so its supported source lies above `Σ.J`,
