@@ -51,7 +51,11 @@ CI is GitHub Actions. A green CI result means the GitHub check of the commit: `c
 `main`, and `full` (`.github/workflows/full.yml`: the full tier, in two parallel parts) nightly at 03:17 UTC, on
 `milestone*`/`release*` tags and on demand. `check` runs fast mode (no replay, `lake check` or comparator;
 check-decls, axiom audit, snapshot diff and review pins included) on every pull request (its merge commit) and every
-push to `main`, with docs-only changes in `--changed` mode, plus review-boundary and its self-test. A head's scripts
+push to `main`, with docs-only changes in `--changed` mode, plus review-boundary and its self-test. Review-boundary
+accepts a read-back line only as `Fidelity read-back: PASS` alone or followed by a space or `(` and an explanation,
+and requires the same lines of a merge commit whose own edit (content in none of its parents) touches a trusted
+path; without a usable base it prints `SKIP review-boundary: no base` and passes (a dispatched run), while
+`push-main.sh` runs it with `--require-base`, where a missing base fails. A head's scripts
 are code a collaborator wrote: it runs on a fresh GitHub-hosted runner, on the `pull_request` event (never
 `pull_request_target`), with a read-only token and no secrets, so it can change nothing but its own check result.
 `check` also checks every new commit's author, committer and `Co-authored-by:` addresses against the public

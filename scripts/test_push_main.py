@@ -30,6 +30,9 @@ GH = """#!/bin/sh
 printf '%s\\n' "$*" >>"$GH_LOG"
 """
 
+# push-main runs the review boundary strictly: a missing base fails there instead of skipping.
+REVIEW_BOUNDARY = '#!/bin/sh\n[ "$1" = --require-base ] && [ -n "$2" ]\n'
+
 
 def landing_repo(root, repos=REPOS, trusted=False):
     """A repository with a passing check stub and one change to land; a stub gh logs its calls."""
@@ -42,7 +45,7 @@ def landing_repo(root, repos=REPOS, trusted=False):
     scripts = repo / "scripts"
     scripts.mkdir()
     (scripts / "check.sh").write_text("#!/bin/sh\n[ \"$LAKE_RESTORE_ARTIFACTS\" = true ] || exit 1\necho 'check.sh: PASSED (fixture)'\n")
-    (scripts / "review-boundary.sh").write_text("#!/bin/sh\nexit 0\n")
+    (scripts / "review-boundary.sh").write_text(REVIEW_BOUNDARY)
     (scripts / "repos.toml").write_text(repos)
     (scripts / "check-commit-emails.py").write_text(EMAILS)
     (scripts / "boundaries.toml").write_text('[checks]\ntrusted_paths = ["Trusted.lean"]\n')
@@ -318,7 +321,7 @@ else
 fi
 echo 'check.sh: PASSED (fixture)'
 ''')
-        (scripts / "review-boundary.sh").write_text("#!/bin/sh\nexit 0\n")
+        (scripts / "review-boundary.sh").write_text(REVIEW_BOUNDARY)
         (scripts / "repos.toml").write_text(REPOS)
         (scripts / "check-commit-emails.py").write_text(EMAILS)
         for script in scripts.iterdir():

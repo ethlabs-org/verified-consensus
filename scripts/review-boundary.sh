@@ -1,20 +1,28 @@
 #!/usr/bin/env bash
 # Review boundary (a step of ci.yml's `check` job and of push-main.sh): a record of trusted-surface changes, not an
 # approval gate. Run in the repository, on the commit to check (HEAD):
-#   scripts/review-boundary.sh [<base>]   check HEAD; <base> is the commit the change starts from (a PR's base,
-#                                         the commit a push to main replaced), if any
+#   scripts/review-boundary.sh [--require-base] [<base>]   check HEAD; <base> is the commit the change starts from
+#                                         (a PR's base, the commit a push to main replaced), if any
 #   scripts/review-boundary.sh --self-test   the verdicts on throwaway repositories (fixtures below)
 # The trusted paths are `[checks] trusted_paths` of scripts/boundaries.toml at HEAD and at <base> (united, so a change
 # cannot drop a path from the record by editing the list); literal paths only.
-#   - <base> not usable (absent, all-zero, or not an ancestor of HEAD): pass; nothing to compare.
+#   - <base> not usable (absent, all-zero, not a commit, or not an ancestor of HEAD): nothing to compare. It prints
+#     `SKIP review-boundary: no base (<why>)` and passes (a workflow_dispatch run has no base), unless
+#     --require-base is given (push-main.sh, which checks origin/main..HEAD): then it fails.
 #   - The change <base>..HEAD touches no trusted path: pass.
-#   - Otherwise it prints the trusted files changed, and every non-merge commit of <base>..HEAD that touches a trusted
-#     path must carry a trailer line `Trusted-surface: <what changes and why>` (fail if one does not), so that
-#     `git log --grep='^Trusted-surface:'` lists every such change.
+#   - Otherwise it prints the trusted files changed, and every commit of <base>..HEAD that touches a trusted path
+#     must carry a trailer line `Trusted-surface: <what changes and why>` (fail if one does not), so that
+#     `git log --grep='^Trusted-surface:'` lists every such change. A non-merge commit touches a path if its diff
+#     against its parent does. A merge commit touches it only by a merge-only edit: content that is in none of its
+#     parents (a conflict resolved to new text, or an edit made in the merge; `git diff-tree --cc`). What a merge takes
+#     from a parent was checked on the commits that made it, so a clean merge needs no line; a merge-only edit needs
+#     the lines on the merge commit itself, whatever its parents carry.
 #   - The statement and spec files are those under `[checks] readback_paths` (a subset of trusted_paths: the files
-#     that define what is proved), again at HEAD and at <base>, united. Every non-merge commit of <base>..HEAD that
-#     changes one must also carry a line `Fidelity read-back: PASS` (fail if one does not). A trusted change outside
-#     them (toolchain, manifest, comparator.json, the review pins, Init, Core, ToMathlib) needs only the label.
+#     that define what is proved), again at HEAD and at <base>, united. Every commit of <base>..HEAD that changes one
+#     (by the same rule) must also carry a line that is exactly `Fidelity read-back: PASS`, or that continues it with
+#     a space or `(` and an explanation (`Fidelity read-back: PASS (each claim checked ...)`); `PASSED`, `PASSING`,
+#     `PASS:` do not count (fail if there is none). A trusted change outside them (toolchain, manifest,
+#     comparator.json, the review pins, Init, Core, ToMathlib) needs only the label.
 # With GITHUB_STEP_SUMMARY set (GitHub Actions), it also appends the per-commit record to the run's summary: for each
 # commit of <base>..HEAD that touches a trusted path, the paths it touches, the protected-surface snapshots it changes
 # (scripts/instance-spec-snapshot/<surface>.txt), its Trusted-surface line and whether it needs and carries the
@@ -30,8 +38,17 @@ paths_at() {  # paths_at <rev> [<key>]: the [checks] list <key> (default trusted
 print("\n".join(tomllib.loads(sys.stdin.read()).get("checks", {}).get(sys.argv[1], [])))' "${2:-trusted_paths}" \
     2>/dev/null || true
 }
-readback_of() {  # readback_of <commit>: whether its message has the line `Fidelity read-back: PASS`
-  git log -1 --format=%B "$1" | grep -qE '^Fidelity read-back: PASS'
+readback_of() {  # readback_of <commit>: whether its message has the line `Fidelity read-back: PASS`, alone or
+  # followed by a space or `(` and an explanation
+  git log -1 --format=%B "$1" | grep -qE '^Fidelity read-back: PASS([ (].*)?$'
+}
+own_files() {  # own_files <commit> <path...>: the files under the paths that the commit changes itself: a non-merge
+  # commit against its parent, a merge only where its content is in none of its parents (the dense combined diff)
+  if [[ -n "$(git rev-list --no-walk --merges "$1")" ]]; then
+    git diff-tree --cc -r --no-commit-id "$1" -- "${@:2}" | sed -n 's/^diff --cc //p'
+  else
+    git show --format= --name-only "$1" -- "${@:2}"
+  fi
 }
 err() { echo "::error::$*"; }
 summary() { [[ -z "${GITHUB_STEP_SUMMARY:-}" ]] || printf '%s\n' "$@" >>"$GITHUB_STEP_SUMMARY"; }
@@ -53,24 +70,26 @@ record() {  # record <commit...>: the summary table, one row per commit touching
   summary "| Commit | Subject | Trusted paths touched | Protected surfaces (snapshots changed) | Trusted-surface line | Read-back line |" \
     "| --- | --- | --- | --- | --- | --- |"
   for c in "$@"; do
-    if ((${#statement[@]} == 0)) || [[ -z "$(git show --format= --name-only "$c" -- "${statement[@]}")" ]]; then
+    if ((${#statement[@]} == 0)) || [[ -z "$(own_files "$c" "${statement[@]}")" ]]; then
       rb="not needed"
     elif readback_of "$c"; then rb="PASS"
     else rb="**missing**"; fi
-    paths="$(git show --format= --name-only "$c" -- "${protected[@]}" | sed 's/.*/`&`/' | paste -sd ' ' -)"
-    surfaces="$(git show --format= --name-only "$c" -- scripts/instance-spec-snapshot |
+    paths="$(own_files "$c" "${protected[@]}" | sed 's/.*/`&`/' | paste -sd ' ' -)"
+    surfaces="$(own_files "$c" scripts/instance-spec-snapshot |
       sed -n 's|^scripts/instance-spec-snapshot/\(.*\)\.txt$|\1|p' | paste -sd ' ' -)"
     label="$(label_text_of "$c")"
     summary "| \`$(git rev-parse --short "$c")\` | $(cell "$(git log -1 --format=%s "$c")") | $paths | ${surfaces:-none} | $(cell "${label:-(none)}") | $rb |"
   done
 }
 
-check() {
-  local base="${1:-}" use_base=0 p c protected=() statement=() unlabeled=() touching=() unread=() files
-  if [[ -n "$base" && ! "$base" =~ ^0+$ ]] && git cat-file -e "$base^{commit}" 2>/dev/null &&
-     git merge-base --is-ancestor "$base" HEAD 2>/dev/null; then
-    use_base=1
+check() {  # check <require_base: 0|1> [<base>]
+  local require="$1" base="${2:-}" nobase="" p c protected=() statement=() unlabeled=() touching=() unread=() files
+  if [[ -z "$base" ]]; then nobase="absent"
+  elif [[ "$base" =~ ^0+$ ]]; then nobase="all-zero"
+  elif ! git cat-file -e "$base^{commit}" 2>/dev/null; then nobase="$base is not a commit"
+  elif ! git merge-base --is-ancestor "$base" HEAD 2>/dev/null; then nobase="$base is not an ancestor of HEAD"
   fi
+  local use_base=$((${#nobase} == 0))
   if [[ -z "$(paths_at HEAD)" ]]; then
     err "scripts/boundaries.toml at HEAD has no [checks] trusted_paths"; return 1
   fi
@@ -89,12 +108,19 @@ check() {
   echo "statement and spec paths (read-back required): ${statement[*]:-(none)}"
   summary "### Trusted surface (review boundary)" ""
   if ((!use_base)); then
-    echo "no usable base: nothing to compare (pass)"
-    summary "No usable base: nothing compared (pass)."; return 0
+    if ((require)); then
+      err "review-boundary: no base ($nobase), and --require-base is given: nothing to compare (fail)"
+      summary "**FAIL:** no base ($nobase) with --require-base."; return 1
+    fi
+    echo "SKIP review-boundary: no base ($nobase): nothing compared (pass)"
+    summary "SKIP review-boundary: no base ($nobase): nothing compared (pass)."; return 0
   fi
   local range
   range="$(git rev-parse --short "$base")..$(git rev-parse --short HEAD)"
-  mapfile -t touching < <(git rev-list --reverse --no-merges --full-history "$base..HEAD" -- "${protected[@]}")
+  # Every commit of the range that changes a trusted path itself (a merge: only by a merge-only edit; own_files).
+  for c in $(git rev-list --reverse "$base..HEAD"); do
+    [[ -z "$(own_files "$c" "${protected[@]}")" ]] || touching+=("$c")
+  done
   if ((${#touching[@]} == 0)) && git diff --quiet "$base" HEAD -- "${protected[@]}"; then
     echo "the change $range touches no trusted path: pass"
     summary "The change \`$range\` touches no trusted path (pass)."; return 0
@@ -104,19 +130,22 @@ check() {
   for c in "${touching[@]}"; do
     [[ -n "$(label_of "$c")" ]] || unlabeled+=("$c")
     if ((${#statement[@]})) && ! readback_of "$c" &&
-       [[ -n "$(git show --format= --name-only "$c" -- "${statement[@]}")" ]]; then
+       [[ -n "$(own_files "$c" "${statement[@]}")" ]]; then
       unread+=("$c")
     fi
   done
   summary "The change \`$range\` touches trusted paths in ${#touching[@]} commit(s):" ""
   record "${touching[@]}"
   summary ""
+  merge_note() {  # merge_note <commit>: for a merge, why it counts (its own edit, not a parent's)
+    [[ -z "$(git rev-list --no-walk --merges "$1")" ]] || echo " (a merge-only edit: content in none of its parents)"
+  }
   for c in "${unlabeled[@]}"; do
-    err "commit $(git log -1 --format='%h %s' "$c") touches the trusted surface without a 'Trusted-surface: <what and why>' line in its message"
+    err "commit $(git log -1 --format='%h %s' "$c") touches the trusted surface without a 'Trusted-surface: <what and why>' line in its message$(merge_note "$c")"
   done
   for c in "${unread[@]}"; do
-    files="$(git show --format= --name-only "$c" -- "${statement[@]}" | paste -sd ' ' -)"
-    err "commit $(git log -1 --format='%h %s' "$c") changes statement or spec files ($files) without a 'Fidelity read-back: PASS' line in its message (AGENTS.md, \"Trusted surface\")"
+    files="$(own_files "$c" "${statement[@]}" | paste -sd ' ' -)"
+    err "commit $(git log -1 --format='%h %s' "$c") changes statement or spec files ($files) without a 'Fidelity read-back: PASS' line in its message (AGENTS.md, \"Trusted surface\")$(merge_note "$c")"
   done
   ((${#unlabeled[@]} == 0)) || summary "**FAIL:** ${#unlabeled[@]} commit(s) without a Trusted-surface line."
   ((${#unread[@]} == 0)) || summary "**FAIL:** ${#unread[@]} commit(s) change statement or spec files without a Fidelity read-back: PASS line."
@@ -135,7 +164,7 @@ self_test() {
   git init -q -b main . && git config user.email t@t && git config user.name t && git config commit.gpgsign false
   toml() { mkdir -p scripts; printf '[checks]\ntrusted_paths = [%s]\n' "$1" >scripts/boundaries.toml; }
   commit() { git add -A && git commit -q -m "$1" && git rev-parse HEAD; }
-  expect() {  # expect <pass|fail> <label> <head> [<base>]
+  expect() {  # expect <pass|fail> <label> <head> [<arguments>]: <arguments> is <base> or "--require-base [<base>]"
     local want="$1" label="$2" head="$3" base="${4:-}" rc=0 out
     git checkout -q --detach "$head"
     out="$(GITHUB_STEP_SUMMARY='' bash "$script" $base 2>&1)" || rc=$?
@@ -314,11 +343,67 @@ self_test() {
   expect fail "a readback_paths entry that is not a trusted_paths entry" HEAD "$r0"
   git checkout -q --detach "$other"; git merge -q --no-ff --no-edit "$st_r"
   expect pass "a merge (no read-back line on the merge commit) of a read-back statement commit" HEAD "$other"
+  # The read-back line is `Fidelity read-back: PASS`, alone or followed by a space or `(` and an explanation.
+  local v
+  for v in 'PASSED' 'PASSING' 'PASS:' 'PASS: each claim checked' 'PASSx' 'PASS-ish' 'PASS, each claim checked' 'pass' \
+    ' PASS'; do
+    git checkout -q --detach "$r0"; echo "s-$v" >Spec/A.lean; commit "Spec, read-back '$v'$L"$'\n'"Fidelity read-back: $v" >/dev/null
+    expect fail "a read-back line 'Fidelity read-back: $v'" HEAD "$r0"
+  done
+  for v in 'PASS (each claim checked against the reference)' 'PASS(each claim checked)'; do
+    git checkout -q --detach "$r0"; echo "s-$v" >Spec/A.lean; commit "Spec, read-back '$v'$L"$'\n'"Fidelity read-back: $v" >/dev/null
+    expect pass "a read-back line 'Fidelity read-back: $v'" HEAD "$r0"
+  done
+  # No usable base: SKIP and pass (a workflow_dispatch run), unless --require-base (push-main.sh's origin/main..HEAD).
+  out="$(git checkout -q --detach "$st"; GITHUB_STEP_SUMMARY='' bash "$script" "" 2>&1 || echo "exit $?")"
+  if grep -qxF "SKIP review-boundary: no base (absent): nothing compared (pass)" <<<"$out" && ! grep -q '^exit' <<<"$out"
+  then echo "  ok (message): no base prints the SKIP line and passes"
+  else echo "  WRONG (message): no base prints the SKIP line and passes"; sed 's/^/    /' <<<"$out"; fails=1; fi
+  expect fail "--require-base without a base (push-main path)" "$st_r" "--require-base"
+  expect fail "--require-base with an all-zero base" "$st_r" "--require-base 0000000000000000000000000000000000000000"
+  expect fail "--require-base with a base that is not a commit" "$st_r" "--require-base deadbeef"
+  expect fail "--require-base with a base that is not an ancestor of HEAD" "$st_r" "--require-base $other"
+  expect pass "--require-base with a usable base: a read-back statement change" "$st_r" "--require-base $r0"
+  expect fail "--require-base with a usable base: a statement change without a read-back line" "$st" "--require-base $r0"
+  # Merges: what a merge takes from a parent was checked on that parent's commits; a merge-only edit (content in
+  # none of its parents) needs the lines on the merge commit itself, whatever its parents carry.
+  local px mo b0 b1 b2
+  git checkout -q --detach "$r0"; echo p6 >Proofs/P.lean; px="$(commit 'proofs only, other side')"
+  git checkout -q --detach "$r0"; git merge -q --no-ff --no-commit "$px" >/dev/null 2>&1; echo s8 >Spec/A.lean
+  mo="$(commit 'merge with an edit of Spec, unlabeled')"
+  expect fail "a merge-only edit of a statement file, unlabeled merge (unlabeled parents)" "$mo" "$r0"
+  expect_summary "a merge-only edit: the merge commit's row lists the file" "$mo" "$r0" \
+    "| \`$(short "$mo")\` | merge with an edit of Spec, unlabeled | \`Spec/A.lean\` | none | (none) | **missing** |"
+  git checkout -q --detach "$r0"; git merge -q --no-ff --no-commit "$px" >/dev/null 2>&1; echo s9 >Spec/A.lean
+  commit "merge with an edit of Spec, labeled, no read-back$L" >/dev/null
+  expect fail "a merge-only edit of a statement file, merge labeled without a read-back line" HEAD "$r0"
+  git checkout -q --detach "$r0"; git merge -q --no-ff --no-commit "$px" >/dev/null 2>&1; echo s10 >Spec/A.lean
+  commit "merge with an edit of Spec, labeled, read back$L$R" >/dev/null
+  expect pass "a merge-only edit of a statement file, merge carrying both lines" HEAD "$r0"
+  git checkout -q --detach "$r0"; git merge -q --no-ff --no-commit "$st_r" >/dev/null 2>&1; echo s11 >Spec/A.lean
+  commit 'merge of a read-back statement commit, edits Spec again, unlabeled' >/dev/null
+  expect fail "a merge-only edit, unlabeled merge whose parent carries both lines" HEAD "$r0"
+  git checkout -q --detach "$r0"; git merge -q --no-ff --no-commit "$px" >/dev/null 2>&1; echo t3 >lean-toolchain
+  commit 'merge with a toolchain edit, unlabeled' >/dev/null
+  expect fail "a merge-only edit of a trusted non-statement file, unlabeled merge" HEAD "$r0"
+  git checkout -q --detach "$r0"; git merge -q --no-ff --no-commit "$px" >/dev/null 2>&1; echo t4 >lean-toolchain
+  commit "merge with a toolchain edit, labeled$L" >/dev/null
+  expect pass "a merge-only edit of a trusted non-statement file, labeled merge without a read-back line" HEAD "$r0"
+  git checkout -q --detach "$r0"; printf '1\n2\n3\n4\n5\n6\n7\n8\n9\n' >Spec/B.lean; b0="$(commit "Spec/B$L$R")"
+  sed -i 's/^1$/1b/' Spec/B.lean; b1="$(commit "Spec/B line 1$L$R")"
+  git checkout -q --detach "$b0"; sed -i 's/^9$/9b/' Spec/B.lean; b2="$(commit "Spec/B line 9$L$R")"
+  git merge -q --no-ff --no-edit "$b1" >/dev/null
+  expect pass "a clean merge of two read-back edits of one statement file (no merge-only edit), unlabeled merge" HEAD "$r0"
+  git checkout -q --detach "$b2"; sed -i 's/^1$/1c/' Spec/B.lean; commit "Spec/B line 1 again$L$R" >/dev/null
+  git merge -q --no-ff --no-edit -X theirs "$b1" >/dev/null 2>&1
+  expect pass "a conflict resolved to one parent's content, unlabeled merge of read-back commits" HEAD "$r0"
   return "$fails"
 }
 
 if [[ "${1:-}" == --self-test ]]; then
   self_test && echo "review-boundary self-test: all verdicts as expected" || { echo "review-boundary self-test: FAILED"; exit 1; }
+elif [[ "${1:-}" == --require-base ]]; then
+  check 1 "${2:-}"
 else
-  check "${1:-}"
+  check 0 "${1:-}"
 fi

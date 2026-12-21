@@ -4,8 +4,8 @@
 #   - HEAD contains origin/main (rebase first),
 #   - `scripts/check.sh --changed origin/main` passes (the downstream cone of the change; a change to scripts/ or the
 #     build configuration runs the whole fast mode, with self-tests for scripts/),
-#   - `scripts/review-boundary.sh origin/main` passes (every commit that touches the trusted surface carries a
-#     `Trusted-surface: <what and why>` line),
+#   - `scripts/review-boundary.sh --require-base origin/main` passes (every commit that touches the trusted surface
+#     carries a `Trusted-surface: <what and why>` line; without a usable base it fails instead of skipping),
 #   - `scripts/check-commit-emails.py origin/main HEAD` passes (every author, committer and co-author address of the
 #     commits to push is on the public allowlist scripts/commit-emails.toml);
 # then it records HEAD as verified (for the pre-push hook scripts/hooks/pre-push), pushes HEAD to main as a
@@ -118,7 +118,7 @@ while :; do
   result="$(grep '^check.sh: ' "$log" | tail -1)"
   ((rc == 0)) && [[ "$result" == "check.sh: PASSED"* ]] || die "${result:-check.sh did not finish} (log: $log)"
   phase=$SECONDS
-  scripts/review-boundary.sh "$base" || die "review boundary: label each commit that touches the trusted surface with a Trusted-surface: line, and each that changes a statement or spec file with a Fidelity read-back: PASS line"
+  scripts/review-boundary.sh --require-base "$base" || die "review boundary: label each commit that touches the trusted surface with a Trusted-surface: line, and each that changes a statement or spec file with a Fidelity read-back: PASS line"
   timing review-boundary "$phase"
   # Before the upload: the email allowlist of every commit to push (scripts/commit-emails.toml; CI runs it again).
   python3 -I scripts/check-commit-emails.py "$base" "$head" ||
