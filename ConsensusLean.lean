@@ -2224,6 +2224,7 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Signers
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Snapshots
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Targets
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Triggers
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Client
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame

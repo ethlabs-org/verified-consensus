@@ -1358,7 +1358,8 @@ prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StoreExecution",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StrictReplay",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldChains"]
+         "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldChains",
+         "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Client"]
 sorry = false
 allow = ["Core",
          "Init",
