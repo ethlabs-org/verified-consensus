@@ -400,11 +400,11 @@ theorem meetsObligations_realizable_small :
 
 /-- (a) **The headline is not vacuous**: `goldilocksCorrect` at `setupSmall`, `assumptionsSmall` on
 five validators gives the realizability branch of `CorrectProtocol`, a clean witness for every
-regime of the compiled Goldilocks system. -/
+regime of the Goldilocks system. -/
 theorem goldilocksCorrect_realizable_small :
     Realizable (Model.sysOf schema
-      (compiled (goldilocks { setupSmall with vote := AsChainShape.stock })) (Fin 5))
-      (shapeProgress (goldilocks { setupSmall with vote := AsChainShape.stock }) (Fin 5))
+      (goldilocksFamily { setupSmall with vote := AsChainShape.stock }) (Fin 5))
+      ((goldilocksLeaders { setupSmall with vote := AsChainShape.stock }).progress (Fin 5))
       (goldilocksContract assumptionsSmall (contract_coefficients setupSmall assumptionsSmall)) :=
   (Consensus.Goldilocks.goldilocksCorrect setupSmall assumptionsSmall (Fin 5)).1.realizable
     (((meetsObligations_optimalFaultTolerance setupSmall assumptionsSmall).room_iff _).mpr
@@ -415,26 +415,26 @@ active sleepy realizability witness at delays two, and check the full property
 table and all three `HoldsAlways` rows without a collision escape on that run. -/
 theorem goldilocksCorrectWithExcuses_nonvacuous :
     ∃ r : (Model.sysOf schema
-        (compiled (goldilocks { setupSmall with vote := AsChainShape.stock })) (Fin 5)).Run,
+        (goldilocksFamily { setupSmall with vote := AsChainShape.stock }) (Fin 5)).Run,
       r.2.StructuralValid ∧ ¬ r.2.BindingFailure ∧ ¬ r.2.HashCollision ∧
       Behaviour ((Model.sysOf schema
-        (compiled (goldilocks { setupSmall with vote := AsChainShape.stock })) (Fin 5)).atRun r)
-        ((shapeProgress (goldilocks { setupSmall with vote := AsChainShape.stock })
+        (goldilocksFamily { setupSmall with vote := AsChainShape.stock }) (Fin 5)).atRun r)
+        (((goldilocksLeaders { setupSmall with vote := AsChainShape.stock }).progress
           (Fin 5)).atRun r)
         (goldilocksContract assumptionsSmall
           (contract_coefficients setupSmall assumptionsSmall)) ∧
       (Model.sysOf schema
-        (compiled (goldilocks { setupSmall with vote := AsChainShape.stock }))
+        (goldilocksFamily { setupSmall with vote := AsChainShape.stock })
         (Fin 5)).NonFraming r ∧
       (∀ c₁ c₂ g₁ g₂, c₁.rank < c₂.rank → schema.output c₁ = some g₁ →
         schema.output c₂ = some g₂ →
         ((Model.sysOf schema
-          (compiled (goldilocks { setupSmall with vote := AsChainShape.stock }))
+          (goldilocksFamily { setupSmall with vote := AsChainShape.stock })
           (Fin 5)).trace r).Nested
           g₁ g₂) ∧
       (∀ g, schema.output .final = some g →
         ((Model.sysOf schema
-          (compiled (goldilocks { setupSmall with vote := AsChainShape.stock }))
+          (goldilocksFamily { setupSmall with vote := AsChainShape.stock })
           (Fin 5)).trace r).Monotone
           g 0) := by
   obtain ⟨r, hw, _⟩ := goldilocksCorrect_realizable_small.sleepy

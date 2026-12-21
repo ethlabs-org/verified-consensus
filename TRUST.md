@@ -38,7 +38,7 @@ unchanged.
 | Part | Paths | Rule |
 |---|---|---|
 | Trusted layers | `ConsensusLean/{Init,Core,Spec,Statements,ToMathlib}`, each as `X.lean` and `X/**` | They import only trusted layers, so their closure holds only trusted modules and the pinned base set; it cannot reach proofs, instances, the solution, tests or fixtures. The files, in reading order: [`docs/definition.md`](docs/definition.md#reading-order-the-trusted-files). |
-| Protected layers | `ConsensusLean/Instances/<P>/{Spec,Statements}` (as `X.lean` and `X/**`; today Goldilocks and EpbsGoldilocks), `ConsensusLean/Instances/<P>/AsChainShape.lean`, and `ConsensusLean/Instances/Goldilocks/NodeAsChainShape.lean`; the dynamic extension's `ConsensusLean/Dynamic/{Spec,Statements}` and `ConsensusLean/Instances/Goldilocks/Dynasty/{Spec,AsChainShape,NodeAsChainShape,Statements}` | Not trusted layers, but on the surface: they import only trusted and protected layers, so the closure of the instance endpoint stays inside the surface. No static layer imports a Dynamic or Dynasty layer. |
+| Protected layers | `ConsensusLean/Instances/<P>/{Spec,Statements}` (as `X.lean` and `X/**`; today Goldilocks and EpbsGoldilocks), `ConsensusLean/Instances/<P>/AsChainShape.lean`, and `ConsensusLean/Instances/Goldilocks/{NodeAsChainShape,Family}.lean`; the dynamic extension's `ConsensusLean/Dynamic/{Spec,Statements}` and `ConsensusLean/Instances/Goldilocks/Dynasty/{Spec,AsChainShape,NodeAsChainShape,Statements}` | Not trusted layers, but on the surface: they import only trusted and protected layers, so the closure of the instance endpoint stays inside the surface. No static layer imports a Dynamic or Dynasty layer. |
 | Files | `Challenge.lean`, `comparator.json`, `lean-toolchain`, `lake-manifest.json`, `ConsensusLeanTest/ReviewAxioms.lean`, `ConsensusLeanTest/ReviewGuard.lean` | The certified statements, how they are compared, the toolchain and dependency pins, and the statement and axiom pins. |
 
 The list lives in `scripts/boundaries.toml` (`[checks] trusted_paths`); `check-boundaries.py` requires it to cover
@@ -77,8 +77,9 @@ ePBS reads none of its files.
 **Reading the protected files.** The trusted layers have their order in `docs/definition.md`. For the protected
 files, read each surface on its own, in this order:
 
-1. Goldilocks (certified): `Instances/Goldilocks/Spec/{Common,FG,Frame,AC,Node,Run}`, then `AsChainShape.lean` and
-   `NodeAsChainShape.lean`, then `Statements/Obligations.lean`.
+1. Goldilocks (certified): `Instances/Goldilocks/Spec/{Common,FG,Frame,AC,Node,Run}`, then `NodeAsChainShape.lean` and
+   `AsChainShape.lean` for the node's wire format and handlers, then `Family.lean`, the protocol the headline is about,
+   then `Statements/Obligations.lean`. Only the endpoint `MeetsObligations` reads the compiled shape.
 2. EpbsGoldilocks (certified; it reuses the Goldilocks node Spec of step 1, so a change there also reaches it):
    `Instances/EpbsGoldilocks/Spec/{CallLog,Ballots,AC,ForkChoice,Confirmation,Settlement,Reads,Family}`, then
    `Statements/{Protocol,NetService,Correct}`.

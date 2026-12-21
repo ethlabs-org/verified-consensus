@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Statements.Obligations
 public import ConsensusLean.Main
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Concrete.Endpoint
 
 public section
@@ -29,9 +30,11 @@ namespace Consensus.Goldilocks.Growing
 theorem meets_obligations : MeetsObligations := fun S A =>
   ⟨Obligations.schema_matches_ebbAndFlow, Obligations.Growing.meetsObligations_growing S A⟩
 
-/-- **Goldilocks is correct**: the endpoint composed with `ShapeObligations.correct`. -/
+/-- **Goldilocks is correct**: the endpoint composed with `ShapeObligations.correct`, read on the
+direct family (`correct_iff_compiled`). -/
 theorem goldilocks_correct : GoldilocksCorrect := fun S A V =>
-  ⟨Consensus.Shape.ShapeObligations.correct (meets_obligations S A).2 V,
+  ⟨(correct_iff_compiled S V _).2
+    (Consensus.Shape.ShapeObligations.correct (meets_obligations S A).2 V),
     Obligations.meetsObligations_optimalFaultTolerance S A⟩
 
 end Consensus.Goldilocks.Growing

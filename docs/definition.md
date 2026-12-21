@@ -40,19 +40,20 @@ def MeetsObligations : Prop :=
 /-- **Goldilocks is correct and optimally fault tolerant**, the headline statement:
 for every setup `S`, every assumption set
 `A` (the FG delay, signing-gap and release-gap bounds and timeout) and every finite
-validator type `V`, including the empty type, the family at `S`'s vote binding, compiled and run
-by the general execution model (`sysOf schema (compiled (goldilocks S)) V`, with progress read by
-`shapeProgress`), is an L0
+validator type `V`, including the empty type, the family at `S`'s vote binding, written directly as
+a protocol (`goldilocksFamily S`) and run by the general execution model, with progress read off its
+slot leaders (`goldilocksLeaders S`), is an L0
 `CorrectProtocol` at the contract `goldilocksContract A (contract_coefficients S A)`,
-whose fractions satisfy `Params.OptimalFaultTolerance`. Correctness composes
-`MeetsObligations` with the review statement `ObligationsSufficient`; optimality
+whose fractions satisfy `Params.OptimalFaultTolerance`. The proof composes
+`MeetsObligations` with the review statement `ObligationsSufficient` and the equality of
+`goldilocksFamily S` with the compiled shape; optimality
 pins the contract's fractions. Neither conjunct adds a hypothesis. The engine has no slashing
 protection, so the non-framing row of `CorrectProtocol` is Goldilocks' own: it comes from the
 endpoint's obligation that slashing protection never fires (`Shape.GuardIdleAlways`). -/
 def GoldilocksCorrect : Prop :=
   ∀ (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V],
-    CorrectProtocol (Model.sysOf schema (compiled (goldilocks S)) V)
-      (shapeProgress (goldilocks S) V)
+    CorrectProtocol (Model.sysOf schema (goldilocksFamily S) V)
+      ((goldilocksLeaders S).progress V)
       (goldilocksContract A (contract_coefficients S A)) ∧
       (goldilocksContract A (contract_coefficients S A)).params.OptimalFaultTolerance
 ```
@@ -63,12 +64,15 @@ off, its timing conditions are `fgSlots ≥ 2` and `3·fgSlots ≤ δ_t`. In gen
 `finalSlots = ⌈(4·fgSlots + R + G)/4⌉` (`ContractAssumptions.finalSlots`), and with deep sources on the depth meets
 `deep_final`.
 
-The correctness conjunct follows from `ShapeObligations.correct (Obligations.meets_obligations S A).2 V`: the
+The correctness conjunct follows from `ShapeObligations.correct (Growing.meets_obligations S A).2 V`: the
 generic statement `ObligationsSufficient` below, applied to the Goldilocks endpoint `MeetsObligations` without its
-profile label (`.2`; the profile is below). Optimality follows from the contract's standard fractions. The
-endpoint's slashing-protection obligation `GuardIdleAlways` is `Simulation.guardIdle`: only a poll's own
-attestation can conflict, it is the first candidate of its batch, and the node's FG record admits it
-(`FG.client_safety`). The other four certified statements are the generic ones that follow.
+profile label (`.2`; the profile is below), and carried to the direct family by `correct_iff_compiled`,
+which rests on `goldilocksFamily S = compiled (goldilocks S)` (`Lemmas/Obligations/Family.lean`, untrusted). So the headline is
+read without the shape layer: `Instances/Goldilocks/Family.lean` states who signs in each role, what runs at a tick
+and at a delivery, and the node's handlers. Optimality follows from the contract's standard fractions. The
+endpoint's slashing-protection obligation `GuardIdleAlways` is `Simulation.guardIdle`: only an
+attestation the node signed itself can conflict, a poll returns it when signed or later when held, and the node's
+FG record never signs two that conflict (`FG.client_safety`). The other four certified statements are the generic ones that follow.
 
 ## The statements
 
@@ -697,17 +701,18 @@ The generated library root only collects imports.
 14. `ConsensusLean/Spec/Model/Served.lean`: Engine holding at a deadline (`Run.Served`), used by the `HeldIffServed` review statement.
 15. `ConsensusLean/Spec/Blocks/TimeGrid.lean`: Slots, their lengths and times, with phases measured in multiples of ΔAC.
 16. `ConsensusLean/Spec/Blocks/Progress.lean`: Patterns, recurrence windows, `ProgressReq`, `PatternRecurrence` and `NotReadyOn`.
-17. `ConsensusLean/Spec/Blocks/Chains.lean`: Headers and chains, explicit roots and digests, structural prefixes, linkage and provenance.
-18. `ConsensusLean/Spec/Blocks/Payload.lean`: Transaction encoding/decoding and `ledgerOf`: decoded inputs with first occurrences retained (`List.eraseDups`).
-19. `ConsensusLean/Spec/Shape/Shape.lean`: Skeletons (with the participation kind), closed signing roles and proposal provenance, duties, `ChainShape` (with the candidate-role override) and `ChainShapeFamily`.
-20. `ConsensusLean/Spec/Shape/Compile.lean`: The compilation of skeleton duties and shape state machines to model protocols (`compiled`), including the candidate and participation roles.
-21. `ConsensusLean/Spec/Shape/Run.lean`: Compiled systems (`Sys`), chain traces, output validity, proposal liveness and `shapeProgress`.
-22. `ConsensusLean/Spec/Shape/Claims.lean`: The chain-level safety, liveness, accountability and resilience claims (`ShapeClaims`).
-23. `ConsensusLean/Spec/Shape/ProgressFit.lean`: `ProgressFits` and `ProgressTolerant`: one proposer per recurrence slot and bad-slot/participation tolerance.
-24. `ConsensusLean/Spec/Shape/Active.lean`: Progress activity, `BadProposerEvery`, and `RealizableActive`, including its bad-proposer witness.
-25. `ConsensusLean/Spec/Shape/Obligations.lean`: The obligations premise `ShapeObligations`: protocol claims, admissible numbers, service, progress fit and tolerance; its profile-labelled form `ShapeObligationsAs`.
-26. `ConsensusLean/Spec/Shape/OnRuns.lean`: The obligations on a class of runs (`ShapeClaimsOnAt`, `ShapeObligationsOn`, `ShapeObligationsOnAs`): each claim restricted to the runs whose point satisfies a predicate, at constant faults the static adversary.
-27. `ConsensusLean/Statements/Review.lean`: The five review statements as `Prop` definitions: `ObligationsSufficient`, `ObligationsSufficientOn`, `RegimesRealizable`, `LogFaithful`, `HeldIffServed`.
+17. `ConsensusLean/Spec/Model/Leaders.lean`: The slot leaders of a protocol family (`Leaders`: a slot grid and each slot's proposing role) and the progress reader they give.
+18. `ConsensusLean/Spec/Blocks/Chains.lean`: Headers and chains, explicit roots and digests, structural prefixes, linkage and provenance.
+19. `ConsensusLean/Spec/Blocks/Payload.lean`: Transaction encoding/decoding and `ledgerOf`: decoded inputs with first occurrences retained (`List.eraseDups`).
+20. `ConsensusLean/Spec/Shape/Shape.lean`: Skeletons (with the participation kind), closed signing roles and proposal provenance, duties, `ChainShape` (with the candidate-role override) and `ChainShapeFamily`.
+21. `ConsensusLean/Spec/Shape/Compile.lean`: The compilation of skeleton duties and shape state machines to model protocols (`compiled`), including the candidate and participation roles.
+22. `ConsensusLean/Spec/Shape/Run.lean`: Compiled systems (`Sys`), chain traces, output validity, proposal liveness and `shapeProgress`.
+23. `ConsensusLean/Spec/Shape/Claims.lean`: The chain-level safety, liveness, accountability and resilience claims (`ShapeClaims`).
+24. `ConsensusLean/Spec/Shape/ProgressFit.lean`: `ProgressFits` and `ProgressTolerant`: one proposer per recurrence slot and bad-slot/participation tolerance.
+25. `ConsensusLean/Spec/Shape/Active.lean`: Progress activity, `BadProposerEvery`, and `RealizableActive`, including its bad-proposer witness.
+26. `ConsensusLean/Spec/Shape/Obligations.lean`: The obligations premise `ShapeObligations`: protocol claims, admissible numbers, service, progress fit and tolerance; its profile-labelled form `ShapeObligationsAs`.
+27. `ConsensusLean/Spec/Shape/OnRuns.lean`: The obligations on a class of runs (`ShapeClaimsOnAt`, `ShapeObligationsOn`, `ShapeObligationsOnAs`): each claim restricted to the runs whose point satisfies a predicate, at constant faults the static adversary.
+28. `ConsensusLean/Statements/Review.lean`: The five review statements as `Prop` definitions: `ObligationsSufficient`, `ObligationsSufficientOn`, `RegimesRealizable`, `LogFaithful`, `HeldIffServed`.
 
 <!-- /spec-files -->
 
