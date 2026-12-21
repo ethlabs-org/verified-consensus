@@ -48,7 +48,7 @@ def CountedOnStoreChain {P : Params} {ACP : Type}
   ∃ chain : List (NodeBlock P ACP),
     (∀ B ∈ chain, B ∈ st.tree) ∧
     (let blocks := chain.map (fun B =>
-       (⟨B.fgView, B.parent.getD P.genesisRoot, B.input, encode B.acPayload⟩ : FGBlock P.n))
+       (⟨B.fgView, B.parent.getD P.genesisRoot, encode B.acPayload⟩ : FGBlock P.n))
      ParentLinked P.genesisRoot blocks ∧
        (∃ out, replay gp blocks = some out) ∧
        ∃ pre B suf s t j, blocks = pre ++ B :: suf ∧ replay gp pre = some s ∧

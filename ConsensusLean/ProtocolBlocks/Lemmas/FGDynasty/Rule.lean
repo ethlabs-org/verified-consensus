@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Dynasty.Spec.FG.Rule
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
 public import ConsensusLean.Dynamic.Spec.Binding
+public import ConsensusLean.Instances.Goldilocks.Dynasty.Spec.FG.Store.Handlers
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Accountability
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.FG.QuorumStep
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.FG.QuorumFamily
@@ -266,6 +267,32 @@ theorem installed_finalized {c : List (FGBlock gp.n)} {s : ChainState gp.n Canon
   rw [← he] at h1
   exact captured_index_unique _ (replay_captured _ hc).2.1 h1
     ((cfg_indices _ hc).2.1.trans (hd.symm.trans (cfg_indices _ hp).2.2.symm))
+
+private theorem transition_of_test {gp : FGParams} {s : ChainState gp.n gp.registry.App}
+    {B : FGBlock gp.n} (h : transitionTests gp s B ≠ []) :
+    ∃ t, stateTransition gp s B = some t := by
+  by_cases h2 : s.s < B.slot ∧ ∀ a ∈ B.atts, a.WellFormed ∧ s.toChainState.validAtt a
+  · exact ⟨_, ite_eq_left h2⟩
+  · exact absurd (ite_eq_right h2) h
+
+/-- **Every quorum test, passed or failed, belongs to a block that the store accepts**, so its
+tables are those of the parent's held chain. -/
+theorem test_accepted {P : Params} {ACP : Type} {R : Registry P.n} (encode : ACP → Nat)
+    (st : Store P ACP R) (B : NodeBlock P ACP) (h : st.blockTests encode B ≠ []) :
+    (st.onBlock encode B).isSome := by
+  unfold Store.blockTests at h
+  unfold Store.onBlock
+  cases hp : B.parent with
+  | none => simp [hp] at h
+  | some pr =>
+    simp only [hp] at h ⊢
+    by_cases h1 : (st.blocks B.root).isSome ∨ (st.blocks pr).isNone ∨
+        ¬ Goldilocks.Anc (insert B st.toStore.tree) st.F B
+    · exact absurd (ite_eq_left h1) h
+    · obtain ⟨t, ht⟩ := transition_of_test (fun e => h ((ite_eq_right h1).trans e))
+      refine (congrArg Option.isSome (ite_eq_right h1)).trans ?_
+      rw [ht]
+      rfl
 
 end Dynasty
 end Consensus.Goldilocks

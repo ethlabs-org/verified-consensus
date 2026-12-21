@@ -1,127 +1,156 @@
 module
+public import ConsensusLean.Dynamic.Draft.Core
 public import ConsensusLean.Dynamic.Spec.Membership
 
 @[expose] public section
 
-/-! # DRAFT: correctness with validator-set changes
+/-! # DRAFT: correctness when the validator set changes
 
-A protocol supplies the chains its nodes hold and one function from a chain to the request
-histories that its finality tables apply. The FG quorum rule is defined from that function, so a
-protocol cannot report one table and count with another. The problem fixes what a history weighs
-(`members`), which chains the fault budget covers (all that honest nodes hold) and when a request
-is owed. -/
+The property table is that of a fixed validator set, at regimes that also bound the faulty weight.
+`Changes` adds what only makes sense when tables change.
 
-namespace Consensus.Valset.Draft
+The current tables are a function of a *chain* (its blocks, votes and requests), not of the
+transaction ledger. A user who wants the table for the next block evaluates `tables` on the chain
+that the block extends. -/
+
+namespace Consensus.OneLayer
 noncomputable section
-open Classical
-variable {V : Type} [Fintype V] [DecidableEq V]
+open Model Valset
 
-/-- The validator-set part of a protocol, as functions of its states and blocks. -/
-structure Mechanism (S : System V) where
+/-- The validator-set part of a protocol. Every field reads a node's state or a chain alone, so it
+is fixed before any run. The finality rule must count with `tables` and the threshold `q`. -/
+structure Mechanism {O : OutputSchema} (F : ProtocolFamily O) (pub : Public) where
   Blk : Type
-  /-- The transactions that a block carries for the validator set. -/
+  /-- The requests that a block carries. -/
   carries : Blk → List Tx
-  proposer : S.Run → Blk → V
-  key : S.Run → Slot V ≃ V
+  proposer : Blk → Key pub
   /-- Every chain in the node's store. -/
-  held : S.Run → V → Nat → Set (List Blk)
-  adopted : S.Run → V → Nat → List Blk
-  final : S.Run → S.schema.Id → V → Nat → List Blk
-  /-- The histories applied by the tables that the child of a chain is tested with. -/
+  held : (F pub).State → Set (List Blk)
+  adopted : (F pub).State → List Blk
+  final : (F pub).State → List Blk
+  /-- The requests applied by each table that tests the next block of a chain. -/
   tables : List Blk → List (List Tx)
+  /-- The part of each table that a quorum needs. -/
+  q : ℚ
 
-variable {S : System V} (M : Mechanism S)
+variable {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V] [DecidableEq V]
+  {E : Env V} (L : Leaders F) (K : Advert) (M : ∀ pub, Mechanism F pub) (rho : Run F E)
 
-namespace Mechanism
+/-- The weights after applying the requests `H` in order to genesis. -/
+def weigh (H : List Tx) : Weight V := pull rho.key (members (H.map (Entry.request · 0)))
 
-/-- The weights of a request history. -/
-def weigh (r : S.Run) (H : List Tx) : Weight V :=
-  pull (M.key r) (members (H.map (Entry.request · 0)))
+/-- An honest node holds the chain `c` at cut `i`. -/
+def Holds (v : V) (i : Nat) (c : List (M (pubOf E)).Blk) : Prop :=
+  i ≤ rho.events.length ∧ rho.point.HonestAt v (rho.cutTime i) ∧
+    c ∈ (M (pubOf E)).held (rho.stateBefore i v).st
 
-/-- An honest node holds `c` at cut `i`. -/
-def Holds (r : S.Run) (v : V) (i : Nat) (c : List M.Blk) : Prop :=
-  i ≤ (S.trace r).cuts ∧ (S.pt r).HonestAt v ((S.trace r).cutTime i) ∧ c ∈ M.held r v i
+/-- Healthy: in every table of every chain an honest node holds, the faulty (counted at the
+horizon) weigh less than `β`, and somebody has weight. -/
+def Budget : Prop :=
+  ∀ v i c, Holds M rho v i c → ∀ H ∈ (M (pubOf E)).tables c, 0 < total (weigh rho H) ∧
+    (mass (weigh rho H) (rho.faultyAt rho.horizon) : ℚ) < K.params.β * total (weigh rho H)
 
-/-- The node tests a child of `c` at cut `i`: that child is new in its store. -/
-def Tests (r : S.Run) (v : V) (i : Nat) (c : List M.Blk) : Prop :=
-  ∃ b, M.Holds r v i (c ++ [b]) ∧ c ++ [b] ∉ M.held r v (i - 1)
+/-- Sleepy and outage: when a node accepts a child of `c`, some table of `c` has the faulty short
+of a quorum, counted with the regime's look-ahead. An empty table has no quorum. -/
+def NoFaultyQuorum : Prop :=
+  ∀ v i c b, Holds M rho v (i + 1) (c ++ [b]) →
+    c ++ [b] ∉ (M (pubOf E)).held (rho.stateBefore i v).st →
+    ∃ H ∈ (M (pubOf E)).tables c, total (weigh rho H) = 0 ∨
+      (mass (weigh rho H) (rho.faultyAt (rho.point.lookAhead (delays rho K.params.ahead)
+        (rho.cutTime (i + 1)))) : ℚ) < (M (pubOf E)).q * total (weigh rho H)
 
-/-- Healthy budget: on every chain an honest node holds, each table has positive weight, less
-than `β` of it faulty by the horizon. -/
-def Budget (β : ℚ) (r : S.Run) : Prop :=
-  ∀ v i c, M.Holds r v i c → ∀ H ∈ M.tables c, 0 < total (M.weigh r H) ∧
-    (mass (M.weigh r H) ((S.pt r).faultyAt (S.pt r).horizon) : ℚ) < β * total (M.weigh r H)
+/-- The regimes of a changing validator set: those of a fixed one, and the weight bound. -/
+def changingSet : Regimes F where
+  healthy rho g := Healthy K rho g ∧ Budget K M rho
+  sleepy rho := Sleepy K rho ∧ NoFaultyQuorum K M rho
+  outage rho T b₀ b₁ := Outage K rho T b₀ b₁ ∧ NoFaultyQuorum K M rho
 
-/-- Sleepy and outage budget, charged at the test with look-ahead `W`: in one of the tables the
-faulty have less than two thirds. A table without weight passes no quorum and satisfies this. -/
-def NoFaultyQuorum (W : Time) (r : S.Run) : Prop :=
-  ∀ v i c, M.Tests r v i c → ∃ H ∈ M.tables c, total (M.weigh r H) = 0 ∨
-    3 * mass (M.weigh r H) ((S.pt r).faultyAt ((S.pt r).lookAhead W ((S.trace r).cutTime i))) <
-      2 * total (M.weigh r H)
+/-- Two honest final reads agree, or both are certified past their fork with one common table of
+positive weight, and the two readers' own views convict `α` of that weight. -/
+def weightAccountable (g : O.Id) : Prop :=
+  ∀ u i v j, i ≤ rho.events.length → j ≤ rho.events.length →
+    rho.point.HonestAt u (rho.cutTime i) → rho.point.HonestAt v (rho.cutTime j) →
+    Compatible (rho.readIdx g u i) (rho.readIdx g v j) ∨
+    let c := (M (pubOf E)).final (rho.stateBefore i u).st
+    let d := (M (pubOf E)).final (rho.stateBefore j v).st
+    ∃ H k l, H ∈ (M (pubOf E)).tables (c.take k) ∧ H ∈ (M (pubOf E)).tables (d.take l) ∧
+      k < c.length ∧ ¬ c.take (k + 1) <+: d ∧ l < d.length ∧ ¬ d.take (l + 1) <+: c ∧
+      0 < total (weigh rho H) ∧ K.params.α * (total (weigh rho H) : ℚ) ≤
+        mass (weigh rho H) (convicted rho.Slashable (rho.ViewIdx u i ∪ rho.ViewIdx v j))
 
-/-- A request from outside the protocol: submitted to a node, or put on a held chain by a
-faulty proposer. -/
-def Known (r : S.Run) (x : Tx) : Prop :=
-  (∃ v t, x ∈ (S.pt r).submit v t) ∨ ∃ v i c b, M.Holds r v i c ∧ b ∈ c ∧ x ∈ M.carries b ∧
-    M.proposer r b ∈ (S.pt r).faultyAt (S.pt r).horizon
+/-- `x` was submitted to some node by `t`, or a faulty proposer put it on a chain held by `t`. -/
+def FromOutside (x : Tx) (t : Time) : Prop :=
+  (∃ v s, s ≤ t ∧ x ∈ rho.submit v s) ∨ ∃ v i c b, Holds M rho v i c ∧ rho.cutTime i ≤ t ∧
+    b ∈ c ∧ x ∈ (M (pubOf E)).carries b ∧
+    rho.key ((M (pubOf E)).proposer b) ∈ rho.faultyAt rho.horizon
 
-/-- The budget of the environment alone: `Budget` for every history of known requests that omits
-none submitted `D` before (after `start`), in any order. It reads no table. -/
-def OutsideBudget (β : ℚ) (r : S.Run) (start D : Time) : Prop :=
-  ∀ t H, 0 ≤ t → t ≤ (S.pt r).horizon → H.Nodup → (∀ x ∈ H, M.Known r x) →
-    (∀ x s, (S.pt r).SubmittedToSome x s → max s start + D ≤ t → x ∈ H) →
-    0 < total (M.weigh r H) ∧
-      (mass (M.weigh r H) ((S.pt r).faultyAt (S.pt r).horizon) : ℚ) < β * total (M.weigh r H)
+/-- The weight bound on the outside world alone: it holds at every time `t` for every list of
+requests from outside that misses none submitted `D` before `t` (after `start`). No table is read. -/
+def OutsideBudget (start D : Time) : Prop :=
+  ∀ t H, 0 ≤ t → t ≤ rho.horizon → H.Nodup → (∀ x ∈ H, FromOutside M rho x t) →
+    (∀ x s, rho.point.SubmittedToSome x s → max s start + D ≤ t → x ∈ H) →
+    0 < total (weigh rho H) ∧
+      (mass (weigh rho H) (rho.faultyAt rho.horizon) : ℚ) < K.params.β * total (weigh rho H)
 
-/-- Two honest final reads agree, or both chains are certified past their fork with one common
-table of positive weight, and the two readers' own views convict `α` of it. -/
-def Accountable (r : S.Run) (α : ℚ) (g : S.schema.Id) : Prop :=
-  ∀ u i v j, i ≤ (S.trace r).cuts → j ≤ (S.trace r).cuts →
-    (S.pt r).HonestAt u ((S.trace r).cutTime i) → (S.pt r).HonestAt v ((S.trace r).cutTime j) →
-    Compatible ((S.trace r).read g u i) ((S.trace r).read g v j) ∨
-    ∃ H k l, H ∈ M.tables ((M.final r g u i).take k) ∧ H ∈ M.tables ((M.final r g v j).take l) ∧
-      ¬ (M.final r g u i).take (k + 1) <+: M.final r g v j ∧
-      ¬ (M.final r g v j).take (l + 1) <+: M.final r g u i ∧
-      0 < total (M.weigh r H) ∧ α * (total (M.weigh r H) : ℚ) ≤
-        mass (M.weigh r H) (convicted (S.convicts r) (S.view r u i ∪ S.view r v j))
+/-- What a changing validator set adds to the table, for one run. `effect` is the public number of
+delays in which a finalized request takes effect; `settle` is the one of `robust`. -/
+structure Changes (effect settle : K.Idx → Nat) : Prop where
+  /-- Nobody honest makes up a request. -/
+  requested : (∀ v i c b, Holds M rho v i c → b ∈ c → ∀ x ∈ (M (pubOf E)).carries b,
+    FromOutside M rho x (rho.cutTime i)) ∨ rho.HashCollision
+  /-- The final read contains every request of its chain. -/
+  read : ∀ g, O.output .final = some g → (∀ v i, i ≤ rho.events.length →
+    ∀ b ∈ (M (pubOf E)).final (rho.stateBefore i v).st, ∀ x ∈ (M (pubOf E)).carries b,
+      x ∈ rho.readIdx g v i) ∨ rho.HashCollision
+  /-- **Every request takes effect by its deadline**: once an honest node has it final, every
+  table of every ready node applies it from the deadline on. -/
+  effective : ∀ i gst, (changingSet K M).healthy rho gst →
+    Progress L K rho .final i (ready K rho gst) rho.horizon →
+    (∀ u k x, k ≤ rho.events.length → rho.point.HonestAt u (rho.cutTime k) →
+      (∃ b ∈ (M (pubOf E)).final (rho.stateBefore k u).st, x ∈ (M (pubOf E)).carries b) →
+      ∀ v j, j ≤ rho.events.length →
+        max (rho.cutTime k) (heal K rho .final i gst) + delays rho (effect i) +
+          delays rho K.params.catchUp ≤ rho.cutTime j →
+        rho.point.Ready (delays rho K.params.catchUp) v (rho.cutTime j) →
+        (M (pubOf E)).tables ((M (pubOf E)).adopted (rho.stateBefore j v).st) ≠ [] ∧
+        ∀ H ∈ (M (pubOf E)).tables ((M (pubOf E)).adopted (rho.stateBefore j v).st), x ∈ H) ∨
+      rho.HashCollision
+  /-- **The protocol cannot break its own weight bound**: if the outside world respects it, so
+  does every table that an honest node holds. -/
+  robust : ∀ i gst, Healthy K rho gst → Progress L K rho .final i (ready K rho gst) rho.horizon →
+    OutsideBudget K M rho (heal K rho .final i gst)
+      (delays rho (settle i) + delays rho K.params.catchUp) →
+    Budget K M rho ∨ rho.HashCollision
 
-/-- `x` is applied by every table of every reader ready from `T` on. -/
-def AppliedFrom (c : Time) (r : S.Run) (x : Tx) (T : Time) : Prop :=
-  ∀ v i, i ≤ (S.trace r).cuts → T ≤ (S.trace r).cutTime i →
-    (S.pt r).Ready c v ((S.trace r).cutTime i) →
-    M.tables (M.adopted r v i) ≠ [] ∧ ∀ H ∈ M.tables (M.adopted r v i), x ∈ H
+/-- One healthy run on which a finalized deposit has changed every table of a ready node after its
+deadline. -/
+def ChangeOccurs (effect : K.Idx → Nat) (V : Type) [Fintype V] [DecidableEq V] : Prop :=
+  ∃ (E : Env V) (rho : Run F E) (i : K.Idx) (gst : Time) (u v : V) (k j : Nat) (x : Tx)
+    (o : Request (Fintype.card V)) (a : Nat),
+    rho.ExecutionValid ∧ ¬ rho.HashCollision ∧ (changingSet K M).healthy rho gst ∧
+    Progress L K rho .final i (ready K rho gst) rho.horizon ∧
+    Request.decode (Fintype.card V) x = some o ∧ o.kind = .deposit a ∧
+    rho.point.HonestAt u (rho.cutTime k) ∧ k ≤ rho.events.length ∧ j ≤ rho.events.length ∧
+    (∃ b ∈ (M (pubOf E)).final (rho.stateBefore k u).st, x ∈ (M (pubOf E)).carries b) ∧
+    max (rho.cutTime k) (heal K rho .final i gst) + delays rho (effect i) +
+      delays rho K.params.catchUp ≤ rho.cutTime j ∧
+    rho.point.Ready (delays rho K.params.catchUp) v (rho.cutTime j) ∧
+    (M (pubOf E)).tables ((M (pubOf E)).adopted (rho.stateBefore j v).st) ≠ [] ∧
+    ∀ H ∈ (M (pubOf E)).tables ((M (pubOf E)).adopted (rho.stateBefore j v).st),
+      1 < weigh rho H (rho.key o.owner)
 
-end Mechanism
-
-/-- What validator-set changes add to the static property table. The table itself is the static
-one, with `Budget` added to its healthy rows, `NoFaultyQuorum` to its sleepy and outage rows, and
-`Accountable` in place of the count. `effect` and `settle` are public, in units of `ΔAC`. -/
-structure Changes {Prog : Type} (X : Progress S Prog) (K : Contract Prog)
-    (effect settle : K.Idx → Nat) : Prop where
-  /-- No table applies a request that the protocol made up. -/
-  provenance : S.Holds (fun _ => True) fun r => ∀ v i c, M.Holds r v i c →
-    ∀ H ∈ M.tables c, ∀ x ∈ H, M.Known r x
-  /-- The final read contains every request on its chain. -/
-  reads : S.Holds (fun _ => True) fun r => ∀ g v i, i ≤ (S.trace r).cuts →
-    ∀ b ∈ M.final r g v i, ∀ x ∈ M.carries b, x ∈ (S.trace r).read g v i
-  /-- **Every request on an honest final read takes effect by its deadline.** -/
-  effective : ∀ g, S.schema.output .final = some g → ∀ i gst, S.Holds
-    (fun r => S.Healthy X.toExternal K gst r ∧ M.Budget K.params.β r ∧
-      S.prog X K .final i (S.ready K gst r) (S.pt r).horizon r)
-    fun r => ∀ u k x, k ≤ (S.trace r).cuts → (S.pt r).HonestAt u ((S.trace r).cutTime k) →
-      (∃ b ∈ M.final r g u k, x ∈ M.carries b) →
-      (Request.decode (Fintype.card V) x).isSome →
-      M.AppliedFrom (S.cDur K r) r x (max ((S.trace r).cutTime k) (S.heal K .final i gst r) +
-        (effect i : Time) * (S.pt r).env.ΔAC + S.cDur K r)
-  /-- **The protocol cannot break its own budget**: if the outside world respects it, every
-  table on every held chain does. -/
-  robust : ∀ i gst, S.Holds
-    (fun r => S.Healthy X.toExternal K gst r ∧
-      S.prog X K .final i (S.ready K gst r) (S.pt r).horizon r ∧
-      M.OutsideBudget K.params.β r (S.heal K .final i gst r)
-        ((settle i : Time) * (S.pt r).env.ΔAC + S.cDur K r))
-    fun r => M.Budget K.params.β r
+/-- **Correctness with a changing validator set.** -/
+def CorrectChanging (effect settle : K.Idx → Nat) : Prop :=
+  K.params.Admissible ∧ (O.output .final).isSome ∧
+  (∀ pub c, ∀ H ∈ (M pub).tables c, H.Sublist (c.flatMap (M pub).carries)) ∧
+  ∀ (V : Type) [Fintype V] [DecidableEq V],
+    (∀ (E : Env V) (rho : Run F E), rho.ExecutionValid →
+      RunTable L K rho ((changingSet K M).healthy rho) ((changingSet K M).sleepy rho)
+        ((changingSet K M).outage rho) (weightAccountable K M rho) ∧
+        Changes L K M rho effect settle) ∧
+    (K.params.Room (Fintype.card V) →
+      Occurs L K (changingSet K M) V ∧ ChangeOccurs L K M effect V)
 
 end
-end Consensus.Valset.Draft
+end Consensus.OneLayer
 end
