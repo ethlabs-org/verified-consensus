@@ -96,6 +96,39 @@ private theorem foldl_chain {n : Nat} (as : List (FG.Att n)) (σ : FG.ChainState
       | some p => dsimp only; split_ifs <;> rfl
     rw [List.foldl_cons, List.foldl_cons, h, ih]
 
+/-- One step: the stock transition at any rule that agrees with the dual quorum of the parent's
+configuration is the dynasty transition. -/
+theorem transition_eq (s : ChainState gp.n CanonApp) (B : FGBlock gp.n)
+    (c : List (FG.FGBlock gp.n)) (Q : FG.QuorumRule gp.n) (hQ : Q.On c = dualQuorum s.cfg) :
+    ({ gp with quorum := Q } : FG.FGParams).stateTransition { s.toChainState with chain := c }
+        B.toFGBlock =
+      (stateTransition (canon gp epochOf) s B).map
+        fun t => { t.toChainState with chain := c ++ [B.toFGBlock] } := by
+  set st : FG.ChainState gp.n := { s.toChainState with chain := c } with hst
+  have key : FG.QuorumStep.heightEvents (Q.On st.chain) gp.δt
+      { B.atts.foldl FG.ChainState.processAtt { st with s := B.slot } with
+        L := B.root, chain := st.chain ++ [B.toFGBlock] } =
+      { heightEvents gp s.cfg (countingState s B) with chain := c ++ [B.toFGBlock] } := by
+    have hcount := foldl_chain B.atts { s.toChainState with s := B.slot } st.chain
+    have hc : ({ B.atts.foldl FG.ChainState.processAtt { st with s := B.slot } with
+        L := B.root, chain := st.chain ++ [B.toFGBlock] } : FG.ChainState gp.n) =
+        { countingState s B with chain := st.chain ++ [B.toFGBlock] } :=
+      congrArg (fun u : FG.ChainState gp.n =>
+        { u with L := B.root, chain := st.chain ++ [B.toFGBlock] }) hcount
+    rw [hc, FG.QuorumStep.heightEvents_chain, FG.Dynasty_heightEvents_quorumStep,
+      FG.QuorumStep.heightEvents_test_congr hQ]
+  by_cases ha : s.s < B.slot ∧ ∀ a ∈ B.atts, a.WellFormed ∧ s.toChainState.validAtt a
+  · have hl : ({ gp with quorum := Q } : FG.FGParams).stateTransition st B.toFGBlock = some _ :=
+      ite_eq_left ha
+    have hr : stateTransition (canon gp epochOf) s B = some _ := ite_eq_left ha
+    rw [hl, hr]
+    exact congrArg some key
+  · have hl : ({ gp with quorum := Q } : FG.FGParams).stateTransition st B.toFGBlock = none :=
+      ite_eq_right ha
+    have hr : stateTransition (canon gp epochOf) s B = none := ite_eq_right ha
+    rw [hl, hr]
+    rfl
+
 /-- **The parametric instance is today's dynasty.** On every chain, accepted or refused, the
 stock transition at the dynasty rule computes the FG state of the dynasty replay, plus the
 recorded chain. -/
@@ -114,35 +147,8 @@ theorem chainState_dynastyQuorum (c : List (FGBlock gp.n)) :
     | some s =>
       simp only [Option.map_some, List.map_cons, List.map_nil, List.foldl_cons, List.foldl_nil,
         Option.bind_some]
-      set st : FG.ChainState gp.n := { s.toChainState with chain := c.map (·.toFGBlock) } with hst
-      have hQ : (dynastyQuorum gp epochOf).On st.chain = dualQuorum s.cfg := by
-        funext A
-        exact propext (dynastyQuorum_on gp epochOf hs A)
-      have key : FG.QuorumStep.heightEvents
-          ((dynastyQuorum gp epochOf).On st.chain) gp.δt
-          { B.atts.foldl FG.ChainState.processAtt { st with s := B.slot } with
-            L := B.root, chain := st.chain ++ [B.toFGBlock] } =
-          { heightEvents gp s.cfg (countingState s B) with
-            chain := c.map (·.toFGBlock) ++ [B.toFGBlock] } := by
-        have hcount := foldl_chain B.atts { s.toChainState with s := B.slot } st.chain
-        have hc : ({ B.atts.foldl FG.ChainState.processAtt { st with s := B.slot } with
-            L := B.root, chain := st.chain ++ [B.toFGBlock] } : FG.ChainState gp.n) =
-            { countingState s B with chain := st.chain ++ [B.toFGBlock] } :=
-          congrArg (fun u : FG.ChainState gp.n =>
-            { u with L := B.root, chain := st.chain ++ [B.toFGBlock] }) hcount
-        rw [hc, FG.QuorumStep.heightEvents_chain, FG.Dynasty_heightEvents_quorumStep,
-          FG.QuorumStep.heightEvents_test_congr hQ]
-      have hgood : (∀ a ∈ B.atts, a.WellFormed ∧ st.validAtt a) ↔
-          ∀ a ∈ B.atts, a.WellFormed ∧ s.toChainState.validAtt a := Iff.rfl
-      by_cases ha : s.s < B.slot ∧ ∀ a ∈ B.atts, a.WellFormed ∧ s.toChainState.validAtt a
-      · have hl : (ruled gp epochOf).stateTransition st B.toFGBlock = some _ := ite_eq_left ha
-        have hr : stateTransition (canon gp epochOf) s B = some _ := ite_eq_left ha
-        rw [hl, hr]
-        exact congrArg some key
-      · have hl : (ruled gp epochOf).stateTransition st B.toFGBlock = none := ite_eq_right ha
-        have hr : stateTransition (canon gp epochOf) s B = none := ite_eq_right ha
-        rw [hl, hr]
-        rfl
+      exact transition_eq gp epochOf s B _ _
+        (funext fun A => propext (dynastyQuorum_on gp epochOf hs A))
 
 /-! ### What shared proofs may use about the rule -/
 
