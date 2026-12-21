@@ -25,11 +25,11 @@ theorem unforked_iff (g : Nat) (c d : List (FGBlock n)) : Unforked g c d ↔
       B.root = B'.root → p = p' ∧ B = B' := Iff.rfl
 
 /-- A chain with its parent links. -/
-private def link (r : Nat) : List (FGBlock n) → List (Dynasty.FGBlock n)
+def link (r : Nat) : List (FGBlock n) → List (Dynasty.FGBlock n)
   | [] => []
   | B :: c => { toFGBlock := B, parent := r } :: link B.root c
 
-private theorem link_map (r : Nat) (c : List (FGBlock n)) : (link r c).map (·.toFGBlock) = c := by
+theorem link_map (r : Nat) (c : List (FGBlock n)) : (link r c).map (·.toFGBlock) = c := by
   induction c generalizing r with
   | nil => rfl
   | cons B c ih => simp [link, ih]
@@ -40,7 +40,7 @@ private theorem link_linked (r : Nat) (c : List (FGBlock n)) :
   | nil => trivial
   | cons B c ih => exact ⟨rfl, ih B.root⟩
 
-private def tip (r : Nat) (c : List (FGBlock n)) : Nat := (c.getLast?.map (·.root)).getD r
+def tip (r : Nat) (c : List (FGBlock n)) : Nat := (c.getLast?.map (·.root)).getD r
 
 private theorem link_mem (r : Nat) (c : List (FGBlock n)) {X : Dynasty.FGBlock n}
     (h : X ∈ link r c) : ∃ p, p ++ [X.toFGBlock] <+: c ∧
@@ -60,7 +60,7 @@ private theorem link_mem (r : Nat) (c : List (FGBlock n)) {X : Dynasty.FGBlock n
           (show (D :: p).getLast? ≠ none by simp)
         simp [tip, List.getLast?_cons_cons, hy]
 
-private theorem authenticated {gp : FGParams} {c d : List (FGBlock gp.n)}
+theorem authenticated {gp : FGParams} {c d : List (FGBlock gp.n)}
     (h : Unforked gp.genesis c d) : Dynasty.OuterAuthenticated (Dynasty.canon gp id)
       (link gp.genesis c) (link gp.genesis d) := by
   have key : ∀ X ∈ link gp.genesis c ++ link gp.genesis d, ∃ p,
@@ -82,7 +82,7 @@ private theorem authenticated {gp : FGParams} {c d : List (FGBlock gp.n)}
     rw [eX, eY, hB]
 
 /-- The old replay of a linked chain, with the same state and tables. -/
-private theorem linked_same {gp : FGParams} {c : List (FGBlock gp.n)}
+theorem linked_same {gp : FGParams} {c : List (FGBlock gp.n)}
     {p : ChainState gp.n × Tables} (h : run gp c = some p) :
     ∃ s : Dynasty.ChainState gp.n Dynasty.CanonApp,
       Dynasty.replay (Dynasty.canon gp id) (link gp.genesis c) = some s ∧ Same gp c s p := by
@@ -146,7 +146,7 @@ theorem chainState_eq (gp : FGParams) (c : List (FGBlock gp.n)) :
         exact propext ((quorum_on gp h A).trans decide_eq_true_iff.symm)
       · cases ({ gp with quorum := p.2.rule } : FGParams).stateTransition p.1 B <;> rfl
 
-private theorem link_snoc (r : Nat) (c : List (FGBlock n)) (B : FGBlock n) :
+theorem link_snoc (r : Nat) (c : List (FGBlock n)) (B : FGBlock n) :
     link r (c ++ [B]) = link r c ++ [{ toFGBlock := B, parent := tip r c }] := by
   induction c generalizing r with
   | nil => rfl
@@ -162,6 +162,9 @@ private theorem link_snoc (r : Nat) (c : List (FGBlock n)) (B : FGBlock n) :
 /-- The state in which `B` is counted: its votes are added, its height events have not run. -/
 def tally (σ : ChainState n) (B : FGBlock n) : ChainState n :=
   B.atts.foldl ChainState.processAtt { σ with s := B.slot }
+
+theorem tally_eq (σ : ChainState n) (B : FGBlock n) :
+    tally σ B = B.atts.foldl ChainState.processAtt { σ with s := B.slot } := by rfl
 
 /-- The block `B` on `c` finalizes the pair `(j, x)` with the signers `A`. -/
 def Finalizes (gp : FGParams) (c : List (FGBlock gp.n)) (B : FGBlock gp.n) (j x : Nat)
@@ -347,7 +350,8 @@ private theorem leaves_counted {gp : FG.FGParams} {c : List (FG.FGBlock gp.n)}
       rw [hl, replay_append, hs]; exact ht
     have he := ((stateTransition_eq_some _).mp ht).2
     have hj' : (heightEvents (canon gp id).toFGParams s.cfg (countingState s B')).hj ≠ s.h := by
-      intro h; exact hj ((congrArg (fun u : Dynasty.ChainState gp.n CanonApp => u.hj) he).symm.trans h)
+      intro h
+      exact hj ((congrArg (fun u : Dynasty.ChainState gp.n CanonApp => u.hj) he).symm.trans h)
     have hh' : (heightEvents (canon gp id).toFGParams s.cfg (countingState s B')).h = s.h + 1 :=
       (congrArg (fun u : Dynasty.ChainState gp.n CanonApp => u.h) he).trans hh
     obtain ⟨F, hF, hpost, -⟩ := finalizedCountingState_eq s.cfg (countingState s B')

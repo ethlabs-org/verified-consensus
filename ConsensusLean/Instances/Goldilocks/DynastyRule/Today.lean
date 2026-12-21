@@ -51,6 +51,9 @@ def Capture.snapshot (n : Nat) (C : Capture) : Snapshot (Fin n) := ⟨C.index, C
 theorem Capture.snapshot_weights (n : Nat) (C : Capture) :
     (C.snapshot n).weights = C.weights n := by rfl
 
+theorem Capture.snapshot_root (n : Nat) (C : Capture) :
+    (C.snapshot n).captureRoot = C.block := by rfl
+
 /-- What the two replays of one chain have in common. -/
 structure Same (c : List (FG.FGBlock gp.n)) (s : Dynasty.ChainState gp.n CanonApp)
     (p : FG.ChainState gp.n × Tables) : Prop where

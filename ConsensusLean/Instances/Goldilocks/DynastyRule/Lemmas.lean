@@ -9,7 +9,7 @@ public section
 namespace Consensus.Goldilocks.DynastyRule
 open FG TableRule
 
-variable (gp : FGParams)
+variable {n : Nat} (gp : FGParams)
 
 /-- Block by block. -/
 theorem run_append (c : List (FGBlock gp.n)) (B : FGBlock gp.n) :
@@ -97,8 +97,50 @@ theorem capture_prefix {c : List (FGBlock gp.n)} {p : ChainState gp.n × Tables}
     · rw [hT, he]
       exact ⟨h2.trans hc, h3.trans hc, (congrArg txs (run_chain gp h)).symm ▸ List.prefix_rfl⟩
 
-/-- **Three rotations install a prefix.** If a chain rotates three times from its block `x` on, both its tables start with every request up to and including `x`, in order. No clock
-is involved: this is why three handoff intervals suffice for the deadline. -/
+private theorem latest {c : List (FGBlock gp.n)} {B : FGBlock gp.n}
+    {p : ChainState gp.n × Tables} (h : run gp (c ++ [B]) = some p) : p.1.L = B.root := by
+  obtain ⟨q, -, hσ, -⟩ := run_some_snoc gp h
+  obtain ⟨-, hp⟩ := FGParams.stateTransition_eq_some _ |>.mp hσ
+  obtain ⟨F, hF, σ₁, rfl, -, hc⟩ := QuorumStep.heightEvents_cases (q.2.rule.On q.1.chain) gp.δt
+    { B.atts.foldl ChainState.processAtt { q.1 with s := B.slot } with
+      L := B.root, chain := q.1.chain ++ [B] }
+  rcases hc with ⟨-, he⟩ | ⟨-, -, he⟩ | ⟨-, -, he⟩ <;>
+    exact (congrArg (·.L) (hp.symm.trans he)).trans rfl
+
+/-- The latest block of a chain. -/
+theorem run_latest {c : List (FGBlock gp.n)} {p : ChainState gp.n × Tables}
+    (h : run gp c = some p) (hc : c ≠ []) : ∃ B ∈ c, B.root = p.1.L := by
+  obtain ⟨c, B, rfl⟩ := List.eq_nil_or_concat c |>.resolve_left hc
+  rw [List.concat_eq_append] at h ⊢
+  exact ⟨B, by simp, (latest gp h).symm⟩
+
+/-- A table is that of genesis, or its capture block and requests are those of one prefix. -/
+def Capture.Of (g : Nat) (c : List (FGBlock n)) (C : Capture) : Prop :=
+  (C.block = g ∧ C.requests = []) ∨
+    ∃ pre B, pre ++ [B] <+: c ∧ C.block = B.root ∧ C.requests = txs (pre ++ [B])
+
+theorem Capture.of_iff {g : Nat} {c : List (FGBlock n)} {C : Capture} : C.Of g c ↔
+    (C.block = g ∧ C.requests = []) ∨
+      ∃ pre B, pre ++ [B] <+: c ∧ C.block = B.root ∧ C.requests = txs (pre ++ [B]) := Iff.rfl
+
+theorem capture_of {c : List (FGBlock gp.n)} {p : ChainState gp.n × Tables}
+    (h : run gp c = some p) : p.2.previous.Of gp.genesis c ∧ p.2.current.Of gp.genesis c ∧
+      p.2.next.Of gp.genesis c := by
+  induction c using List.reverseRecOn generalizing p with
+  | nil => cases h; exact ⟨Or.inl ⟨rfl, rfl⟩, Or.inl ⟨rfl, rfl⟩, Or.inl ⟨rfl, rfl⟩⟩
+  | append_singleton c B ih =>
+    obtain ⟨q, hq, -, hT⟩ := run_some_snoc gp h
+    have up : ∀ {C : Capture}, C.Of gp.genesis c → C.Of gp.genesis (c ++ [B]) := fun hC =>
+      hC.imp_right fun ⟨pre, D, hp, hr⟩ => ⟨pre, D, hp.trans (List.prefix_append _ _), hr⟩
+    obtain ⟨h1, h2, h3⟩ := ih hq
+    rcases rotate_cases q.2 q.1 p.1 with he | he
+    · rw [hT, he]; exact ⟨up h1, up h2, up h3⟩
+    · rw [hT, he]
+      exact ⟨up h2, up h3, Or.inr ⟨c, B, List.prefix_rfl, latest gp h,
+        congrArg txs (run_chain gp h)⟩⟩
+
+/-- **Three rotations install a prefix.** If a chain rotates three times from its block `x` on, both
+its tables start with every request up to and including `x`, in order. No clock is involved: this is why three handoff intervals suffice for the deadline. -/
 theorem installed_of_three_rotations {a b : List (FGBlock gp.n)} {x : FGBlock gp.n}
     {p q : ChainState gp.n × Tables} (ha : run gp a = some p)
     (hb : run gp (a ++ x :: b) = some q) (h3 : p.2.next.index + 3 ≤ q.2.next.index) :
