@@ -1624,7 +1624,8 @@ sorry = true
 allow = ["Init", "ToMathlib", "Core", "Spec", "Statements", "Lemmas", "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG", "Instances.Goldilocks.Milestones.Spec.Common",
          "Instances.Goldilocks.Milestones.Spec.FG", "Instances.Goldilocks.Lemmas.Common",
-         "ProtocolBlocks.Lemmas.Common"]
+         "ProtocolBlocks.Lemmas.Common", "ProtocolBlocks.Milestones.Statements.FG",
+         "ProtocolBlocks.Lemmas.FGChain"]
 about = "chain-level FG helpers"
 
 [[layer]]
