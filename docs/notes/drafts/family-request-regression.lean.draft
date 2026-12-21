@@ -1,0 +1,99 @@
+/- DRAFT, NOT BUILT. Re-points the empty-adapter regression of
+`Instances/EpbsGoldilocks/Lemmas/Composition/RequestSource` at the orchestrator's
+`Valset.FamilyRequestBinding`, form (a). Replace the assumed names with the verbatim clause once
+its branch head arrives.
+
+Assumed clause (form (a): requests read from the headers' own input, no decoder, no root lookup):
+
+  FamilyRequestBinding ... src :=
+    ∀ r g v i, i ≤ (S.trace r).cuts →
+      (I.finalLog r g v i).filterMap requestTx = (src r g v i).flatMap (Blocks.decodeTxs ∘ input)
+
+Open names: `requestTx` (request projection, `Dynamic/Spec/Membership`), the binding's argument
+order, and `wepbsSystem ep V` (the weighted ePBS system, whose `Run` is definitionally
+`(epbsSystem ep V).Run`). For ePBS, `src := beaconRequestSource`, `input := Beacon.input`, and the
+right-hand side is `beaconRequests (beaconRequestSource r g v i)` by `beaconRequests_eq`.
+
+Occurrence alignment (open point on the binding branch): the right-hand side keeps every
+occurrence, replays included. A transaction carried by two read blocks occurs twice
+(`count_beaconRequests`), although the deduplicated read holds it once; and it is exactly the
+beacon part of the read before deduplication (`beaconRequests_beaconHeaders`), with each
+non-genesis block as often as on the read chain (`count_beaconHeaders`). So a binding that equates
+the final log's requests with this list pins request occurrences, not the read's first
+occurrences. -/
+
+module
+public import ConsensusLean.Dynamic.Spec.Binding          -- FamilyRequestBinding (orchestrator)
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Composition.RequestSource
+
+namespace Consensus.EpbsGoldilocks
+
+open Valset
+
+variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {n : Nat}
+
+/-- Replays count: the source requests hold a transaction once per carrying occurrence.
+(Candidate for RequestSource itself; needs no Dynamic import.) -/
+theorem count_beaconRequests (hs : List (Beacon n)) (t : Tx) :
+    (beaconRequests hs).count t = (hs.map fun B => (Blocks.decodeTxs B.input).count t).sum := by
+  rw [beaconRequests_eq, List.count_flatMap]
+  rfl
+
+/-- Under the binding, the final log's requests are the beacon part of the read before
+deduplication, occurrence by occurrence: the alignment the binding branch needs. -/
+theorem familyBinding_requests_eq_readBeacons
+    {I : Interface (wepbsSystem ep V)} {E : ExecutionData (wepbsSystem ep V)}
+    (hb : FamilyRequestBinding I E beaconRequestSource)
+    (r : (epbsSystem ep V).Run) (g : Output) (v : V) {i : Nat}
+    (hi : i ≤ ((epbsSystem ep V).trace r).cuts) :
+    (I.finalLog r g v i).filterMap requestTx =
+      (Family.chain (Reads.atCut r v i) g).flatMap fun x =>
+        if x.1.slot = 0 then [] else Blocks.decodeTxs x.1.input := by
+  rw [hb r g v i hi, ← beaconRequests_beaconHeaders]
+  rfl
+
+/-- The hiding decoder: every root decodes to no transaction; metadata from `D`. -/
+def hideRequests (D : Decoder) : Decoder :=
+  { D with input := emptyAdapter }
+
+private theorem entries_hideRequests (D : Decoder) (root : Nat) :
+    (hideRequests D).entries root =
+      (D.marker root).toList.map fun hf => Entry.handoff hf.1 hf.2 := by
+  simp [Decoder.entries, hideRequests, D.approved, emptyAdapter,
+    Blocks.decodeTxs, Blocks.encodeTxs, Encodable.encodek]
+
+/-- **Regression against the binding.** If an interface satisfies the family request binding
+with the ePBS source, then at any read whose source holds a beacon request `t`: `t` is a request
+of the final log, `t` is in the L0 read, and the final log is not the log the hiding decoder
+extracts along the read's roots (that log has no request). Re-points `emptyAdapter_drops`. -/
+theorem familyBinding_rejects_emptyAdapter
+    {I : Interface (wepbsSystem ep V)} {E : ExecutionData (wepbsSystem ep V)}
+    (hb : FamilyRequestBinding I E beaconRequestSource)
+    (r : (epbsSystem ep V).Run) (g : Output) (v : V) {i : Nat}
+    (hi : i ≤ ((epbsSystem ep V).trace r).cuts)
+    {B : Beacon (Fintype.card V)} (hB : B ∈ beaconRequestSource r g v i)
+    {t : Tx} (ht : t ∈ Blocks.decodeTxs B.input) :
+    t ∈ (I.finalLog r g v i).filterMap requestTx ∧
+      t ∈ ((epbsSystem ep V).trace r).read g v i ∧
+      ∀ D : Decoder, I.finalLog r g v i ≠
+        ((beaconRequestSource r g v i).map (·.root)).flatMap (hideRequests D).entries := by
+  have ht' : t ∈ (I.finalLog r g v i).filterMap requestTx := by
+    rw [hb r g v i hi]
+    exact List.mem_flatMap.mpr ⟨B, hB, ht⟩
+  refine ⟨ht', (emptyAdapter_drops r g v i hB ht).1, fun D h => ?_⟩
+  rw [h, List.filterMap_flatMap] at ht'
+  simp [entries_hideRequests, requestTx] at ht'
+
+end Consensus.EpbsGoldilocks
+
+/- Wiring notes:
+* `familyBinding_rejects_emptyAdapter` will exist on both sides; whichever lands second keeps one
+  and re-points the other (`emptyAdapter_drops` stays as the binding-free form).
+* Why form (a), kept for the read-back: an equality `finalLog = commitLog (src roots)` alone is
+  satisfied by the hiding decoder, since both sides go through the adapter's decoder
+  (`ExecutionBinding.extraction`). Form (a) has no decoder on its right-hand side.
+* No root injectivity is needed: the right-hand side reads each header's own `input`.
+* If the binding also fixes request epochs, the right-hand side becomes
+  `(src r g v i).flatMap fun h => (decodeTxs h.input).map (Entry.request · (epochOf h.slot))`,
+  and the alignment lemma maps through `requestTx` the same way.
+-/
