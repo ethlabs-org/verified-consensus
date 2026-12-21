@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Correct
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.FinalAnc
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LedgerPrefix
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
 import ConsensusLean.Lemmas.Model.Laws
@@ -14,51 +15,6 @@ open Goldilocks Model FGProjection FGProjection.RunCuts
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
   {E : Env V} (rho : Model.Run (epbsFamily ep) E) (hn : 0 < (pubOf E).n)
-
-private theorem fg_final_succ (y : Fin (Fintype.card V)) (i : Nat) :
-    let tr := (runTrace rho hn).projFG
-    (tr.store y (i+1)).Anc (tr.store y i).F (tr.store y (i+1)).F := by
-  change ((runTrace rho hn).projFG.state y (i+1)).1.Anc
-    ((runTrace rho hn).projFG.state y i).1.F ((runTrace rho hn).projFG.state y (i+1)).1.F
-  erw [Trace.state.eq_2]
-  split
-  · rename_i hcall
-    obtain ⟨l, hl⟩ := Option.ne_none_iff_exists'.mp hcall.2
-    have hs := fg_exec rho hn i l hl
-    rw [hcall.1] at hs
-    cases l with
-    | block B acc =>
-      rcases hs with ⟨_, hb, _⟩ | ⟨_, _, he⟩
-      · exact (Store.finalized_monotone _ _ _).1 B _ hb
-      · rw [he]; exact .refl
-    | attestation a =>
-      rw [hs, (Store.finalized_monotone _ _ _).2 a]
-      exact .refl
-    | attest src signed =>
-      rw [hs.1]
-      exact .refl
-  · exact .refl
-
-include hn in
-/-- Across event cuts, including restarts, the finalized beacon only advances down
-the node's retained FG tree. This requires neither global coherence nor validity. -/
-private theorem final_anc (v : V) {i j : Nat} (hij : i ≤ j) (hj : j ≤ rho.events.length) :
-    let A := (rho.stateBefore i v).st.node.fg
-    let B := (rho.stateBefore j v).st.node.fg
-    B.Anc A.F B.F := by
-  let y := rho.ownKey v
-  let tr := (runTrace rho hn).projFG
-  have h (a b : Nat) (hab : a ≤ b) : (tr.store y b).Anc (tr.store y a).F (tr.store y b).F := by
-    induction hab with
-    | refl => exact .refl
-    | step _ ih => exact (Anc.mono (fg_tree_succ rho hn y _) ih).trans (fg_final_succ rho hn y _)
-  have ha := h _ _ (offs_mono rho hn hij)
-  change (tr.state y (offs rho hn j)).1.Anc (tr.state y (offs rho hn i)).1.F
-    (tr.state y (offs rho hn j)).1.F at ha
-  rw [state_offs rho hn (hij.trans hj), state_offs rho hn hj] at ha
-  have hy : rho.key y = v := rho.key.apply_symm_apply v
-  rw [hy] at ha
-  exact ha
 
 private theorem time_before_offs (hv : rho.ExecutionValid) {i : Nat} (hi : i ≤ rho.events.length)
     {k : Nat} (hk : k < offs rho hn i) : (runTrace rho hn).projFG.time k ≤ rho.cutTime i := by
@@ -159,14 +115,6 @@ private theorem projected_convictions (r : (epbsSystem ep V).Run) (hpos : 0 < (p
     exact_mod_cast hh
   rw [← div_eq_mul_one_div]
   exact (div_le_iff₀ (by decide : (0 : ℚ) < 3)).mpr (by simpa only [mul_comm] using hq)
-
-private theorem store_offs (v : V) {i : Nat} (hi : i ≤ rho.events.length) :
-    ((runTrace rho hn).projFG.store (rho.ownKey v) (offs rho hn i)) =
-      (rho.stateBefore i v).st.node.fg := by
-  have h := congrArg Prod.fst (state_offs rho hn hi (rho.ownKey v))
-  have hv : rho.key (rho.ownKey v) = v := rho.key.apply_symm_apply v
-  rw [hv] at h
-  exact h
 
 omit [DecidableEq V] in
 private theorem restrict_anc {S : Set (Beacon (Fintype.card V))} (hS : Coherent S)

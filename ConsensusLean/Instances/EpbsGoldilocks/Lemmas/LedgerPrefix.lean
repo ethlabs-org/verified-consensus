@@ -350,8 +350,8 @@ private theorem flatMap_path_step {xs : List (Beacon n)} {Φ : Frame n}
     (unique : ∀ B ∈ xs, ∀ C ∈ xs, B.root = C.root → B = C)
     (parents : ∀ B ∈ xs, ∀ p, B.parent = some p →
       ∃ C ∈ xs, C.root = p ∧ C.slot < B.slot)
-    (held : ∀ B ∈ Φ.tree, B ∈ xs)
-    (txs : Beacon n × Status → List Tx)
+    (held : ∀ B ∈ Φ.tree, B ∈ xs) {α : Type}
+    (txs : Beacon n × Status → List α)
     (pending : ∀ B s, txs (B, .pending) <+: txs (B, s))
     {a b : Node} (edge : RefinedEdge Φ a b) :
     (refinedPath xs a).flatMap txs <+: (refinedPath xs b).flatMap txs := by
@@ -515,7 +515,9 @@ private theorem out_finalized_eq (r : (epbsSystem ep V).Run) (v : V) (i : Nat) :
   have hs : Status.pending = Status.full := congrArg Node.status ht
   cases hs
 
-theorem compare_retained_ledgers (r : (epbsSystem ep V).Run) (v w : V) (j k : Nat)
+/-- Retained paths compare entrywise: any per-entry list that only grows when a PENDING status
+is resolved gives a prefix along an extension, before deduplication. -/
+theorem compare_retained_paths (r : (epbsSystem ep V).Run) (v w : V) (j k : Nat)
     {a b : Node} {A : Beacon (Fintype.card V)}
     (hx : A ∈ (Reads.atCut r v j).node.ac.blocks.map Prod.fst)
     (hy : A ∈ (Reads.atCut r w k).node.ac.blocks.map Prod.fst) (ha : A.root = a.root)
@@ -524,11 +526,11 @@ theorem compare_retained_ledgers (r : (epbsSystem ep V).Run) (v w : V) (j k : Na
       ∃ C ∈ (Reads.atCut r v j).node.ac.blocks.map Prod.fst,
         C ∈ (Reads.atCut r w k).node.ac.blocks.map Prod.fst ∧ C.root = p ∧ C.slot < B.slot)
     (he : Extends ⟨eraseBlock '' (Reads.atCut r w k).node.fg.tree,
-      eraseBlock (Reads.atCut r w k).node.fg.F, ∅⟩ a b) :
-    ((refinedPath ((Reads.atCut r v j).node.ac.blocks.map Prod.fst) a).flatMap
-      canonicalTxs).eraseDups <+:
-    ((refinedPath ((Reads.atCut r w k).node.ac.blocks.map Prod.fst) b).flatMap
-      canonicalTxs).eraseDups := by
+      eraseBlock (Reads.atCut r w k).node.fg.F, ∅⟩ a b)
+    {α : Type} (txs : Beacon (Fintype.card V) × Status → List α)
+    (pending : ∀ B s, txs (B, .pending) <+: txs (B, s)) :
+    (refinedPath ((Reads.atCut r v j).node.ac.blocks.map Prod.fst) a).flatMap txs <+:
+    (refinedPath ((Reads.atCut r w k).node.ac.blocks.map Prod.fst) b).flatMap txs := by
   let xs := (Reads.atCut r v j).node.ac.blocks.map Prod.fst
   let ys := (Reads.atCut r w k).node.ac.blocks.map Prod.fst
   let Φ : Frame (Fintype.card V) := ⟨eraseBlock '' (Reads.atCut r w k).node.fg.tree,
@@ -548,36 +550,61 @@ theorem compare_retained_ledgers (r : (epbsSystem ep V).Run) (v w : V) (j k : Na
   have held : ∀ B ∈ Φ.tree, B ∈ ys := by
     rintro _ ⟨Q, hQ, rfl⟩
     exact eraseBlock_mem_retained r w k hQ
-  have pending (B : Beacon (Fintype.card V)) (s : Status) :
-      canonicalTxs (B, .pending) <+: canonicalTxs (B, s) := by
-    by_cases hz : B.slot = 0
-    · simp [canonicalTxs, hz]
-    · simp only [canonicalTxs, hz, ite_false, reduceCtorEq, List.append_nil]
-      exact List.prefix_append _ _
   have step {x y : Node} (h : RefinedEdge Φ x y) :=
-    flatMap_path_step uy parents held canonicalTxs pending h
+    flatMap_path_step uy parents held txs pending h
   have extend {y : Node} (h : Extends Φ a y) :
-      (refinedPath ys a).flatMap canonicalTxs <+: (refinedPath ys y).flatMap canonicalTxs := by
+      (refinedPath ys a).flatMap txs <+: (refinedPath ys y).flatMap txs := by
     induction h with
     | refl => exact List.prefix_rfl
     | tail _ h ih => exact ih.trans (step h)
-  change ((refinedPath xs a).flatMap canonicalTxs).eraseDups <+:
-    ((refinedPath ys b).flatMap canonicalTxs).eraseDups
+  change (refinedPath xs a).flatMap txs <+: (refinedPath ys b).flatMap txs
   rw [eq]
-  obtain ⟨suffix, hs⟩ := extend (show Extends Φ a b from he)
-  rw [← hs, List.eraseDups_append]
+  exact extend (show Extends Φ a b from he)
+
+private theorem canonicalTxs_pending (B : Beacon n) (s : Status) :
+    canonicalTxs (B, .pending) <+: canonicalTxs (B, s) := by
+  by_cases hz : B.slot = 0
+  · simp [canonicalTxs, hz]
+  · simp only [canonicalTxs, hz, ite_false, reduceCtorEq, List.append_nil]
+    exact List.prefix_append _ _
+
+private theorem eraseDups_prefix {l₁ l₂ : List Tx} (h : l₁ <+: l₂) :
+    l₁.eraseDups <+: l₂.eraseDups := by
+  obtain ⟨suffix, rfl⟩ := h
+  rw [List.eraseDups_append]
   exact List.prefix_append _ _
 
-/-- Finalized reads use PENDING tips. A coherent super-tree identifies shared parents
-without requiring a collision-free run or a confirmed read point. -/
-theorem finalized_ledger_prefix (r : (epbsSystem ep V).Run) (v w : V) (i j : Nat)
+theorem compare_retained_ledgers (r : (epbsSystem ep V).Run) (v w : V) (j k : Nat)
+    {a b : Node} {A : Beacon (Fintype.card V)}
+    (hx : A ∈ (Reads.atCut r v j).node.ac.blocks.map Prod.fst)
+    (hy : A ∈ (Reads.atCut r w k).node.ac.blocks.map Prod.fst) (ha : A.root = a.root)
+    (common : ∀ B ∈ (Reads.atCut r v j).node.ac.blocks.map Prod.fst,
+      B ∈ (Reads.atCut r w k).node.ac.blocks.map Prod.fst → ∀ p, B.parent = some p →
+      ∃ C ∈ (Reads.atCut r v j).node.ac.blocks.map Prod.fst,
+        C ∈ (Reads.atCut r w k).node.ac.blocks.map Prod.fst ∧ C.root = p ∧ C.slot < B.slot)
+    (he : Extends ⟨eraseBlock '' (Reads.atCut r w k).node.fg.tree,
+      eraseBlock (Reads.atCut r w k).node.fg.F, ∅⟩ a b) :
+    ((refinedPath ((Reads.atCut r v j).node.ac.blocks.map Prod.fst) a).flatMap
+      canonicalTxs).eraseDups <+:
+    ((refinedPath ((Reads.atCut r w k).node.ac.blocks.map Prod.fst) b).flatMap
+      canonicalTxs).eraseDups :=
+  eraseDups_prefix
+    (compare_retained_paths r v w j k hx hy ha common he canonicalTxs canonicalTxs_pending)
+
+/-- Finalized read paths use PENDING tips, compared entrywise before deduplication. A coherent
+super-tree identifies shared parents without requiring a collision-free run or a confirmed read
+point. -/
+theorem finalized_path_prefix (r : (epbsSystem ep V).Run) (v w : V) (i j : Nat)
     {T : Set (Beacon (Fintype.card V))} (coherent : Goldilocks.Coherent T)
     (left : (Reads.atCut r v i).node.fg.tree ⊆ T)
     (right : (Reads.atCut r w j).node.fg.tree ⊆ T)
     (held : (Reads.atCut r v i).node.fg.F ∈ (Reads.atCut r w j).node.fg.tree)
     (anc : Goldilocks.Anc (Reads.atCut r w j).node.fg.tree (Reads.atCut r v i).node.fg.F
-      (Reads.atCut r w j).node.fg.F) :
-    Family.out (Reads.atCut r v i) .finalized <+: Family.out (Reads.atCut r w j) .finalized := by
+      (Reads.atCut r w j).node.fg.F)
+    {α : Type} (txs : Beacon (Fintype.card V) × Status → List α)
+    (pending : ∀ B s, txs (B, .pending) <+: txs (B, s)) :
+    (Family.chain (Reads.atCut r v i) .finalized).flatMap txs <+:
+      (Family.chain (Reads.atCut r w j) .finalized).flatMap txs := by
   let F := (Reads.atCut r v i).node.fg.F
   let S := (Reads.atCut r w j).node.fg
   let Φ : Frame (Fintype.card V) := ⟨eraseBlock '' S.tree, eraseBlock S.F, ∅⟩
@@ -599,15 +626,28 @@ theorem finalized_ledger_prefix (r : (epbsSystem ep V).Run) (v w : V) (i j : Nat
         ⟨eraseBlock _, ⟨_, hP, rfl⟩, rfl,
           Or.inr ⟨rfl, eraseBlock _, ⟨_, hC, rfl⟩, rfl, hs⟩⟩
       exact (ih.tail e₁).tail e₂
-  rw [out_finalized_eq, out_finalized_eq]
-  apply compare_retained_ledgers r v w i j (eraseBlock_mem_retained r v i hF)
-    (eraseBlock_mem_retained r w j held) rfl _ (extend anc)
+  refine compare_retained_paths r v w i j (eraseBlock_mem_retained r v i hF)
+    (eraseBlock_mem_retained r w j held) rfl ?_ (extend anc) txs pending
   intro B hB hBw p hp
   obtain ⟨P, hP, hPr, hPlt⟩ := retained_parent r v i hB hp
   obtain ⟨Q, hQ, hQr, _⟩ := retained_parent r w j hBw hp
   obtain rfl := coherent.1 (left hP) (right hQ) (hPr.trans hQr.symm)
   exact ⟨eraseBlock P, eraseBlock_mem_retained r v i hP,
     eraseBlock_mem_retained r w j hQ, hPr, hPlt⟩
+
+/-- Finalized reads use PENDING tips. A coherent super-tree identifies shared parents
+without requiring a collision-free run or a confirmed read point. -/
+theorem finalized_ledger_prefix (r : (epbsSystem ep V).Run) (v w : V) (i j : Nat)
+    {T : Set (Beacon (Fintype.card V))} (coherent : Goldilocks.Coherent T)
+    (left : (Reads.atCut r v i).node.fg.tree ⊆ T)
+    (right : (Reads.atCut r w j).node.fg.tree ⊆ T)
+    (held : (Reads.atCut r v i).node.fg.F ∈ (Reads.atCut r w j).node.fg.tree)
+    (anc : Goldilocks.Anc (Reads.atCut r w j).node.fg.tree (Reads.atCut r v i).node.fg.F
+      (Reads.atCut r w j).node.fg.F) :
+    Family.out (Reads.atCut r v i) .finalized <+: Family.out (Reads.atCut r w j) .finalized := by
+  rw [out_finalized_eq, out_finalized_eq]
+  exact eraseDups_prefix (finalized_path_prefix r v w i j coherent left right held anc
+    canonicalTxs canonicalTxs_pending)
 
 end LedgerPrefix
 
