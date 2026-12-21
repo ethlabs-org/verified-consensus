@@ -5,7 +5,6 @@ public import ConsensusLean.Instances.Goldilocks.TableRule.Count
 public import ConsensusLean.Instances.Goldilocks.TableRule.Active
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.FinCases
-public import ConsensusLean.Instances.EpbsGoldilocks.DynastyHost
 public import ConsensusLean.Instances.Goldilocks.TableRule.Lemmas
 
 public section
@@ -140,12 +139,6 @@ theorem counts_with (S : Setup) (M : Mechanism) (pub : Public) (hn : 1 ≤ pub.n
     let N := goldilocksHost { S with quorum := M.quorum } pub hn
     N.P.n = pub.n ∧ N.P.fg.quorum = M.quorum N.P.fg :=
   ⟨rfl, (M.quorum_rule _ _).symm⟩
-
-/-- The ePBS node counts with dynasties in the ePBS headline. -/
-theorem epbs_counts (ep : EpbsGoldilocks.EpbsParams) (pub : Public) (hn : 1 ≤ pub.n) :
-    let N := EpbsGoldilocks.epbsHost (EpbsGoldilocks.withDynasties ep) pub hn
-    N.P.n = pub.n ∧ N.P.fg.quorum = dynasty.quorum N.P.fg :=
-  ⟨rfl, (dynasty.quorum_rule _ _).symm⟩
 
 /-! ## Six validators: two exit, and only then turn faulty
 

@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.DynastyRule.Headline
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Defs
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Endpoint.Outputs
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Endpoint.Accountable
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.NoColl
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.RunMapFields
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Run
@@ -11,9 +12,13 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.State
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.FGProjection
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.GoldilocksAC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Chains
+import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.EngineSteps
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Trace
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Transport
+import ConsensusLean.Lemmas.Model.Protection
+import ConsensusLean.Lemmas.Shape.Payload
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
+import Mathlib.Tactic.Ring
 
 public section
 
@@ -21,7 +26,7 @@ public section
 
 `compiled_link` connects a run of the compiled chain shape, over which the proofs run, to the calls
 of its node. `of_compiled` carries what is proved there to `goldilocksFamily`, over which the
-headline is stated. -/
+headline is stated. `goldilocks_included` is the first field of `SetCorrect`. -/
 
 namespace Consensus.Goldilocks.DynastyRule
 open Model TableRule AsChainShape Shape Simulation
@@ -186,10 +191,144 @@ theorem goldilocks_shared_accountable (S : Setup) (E : Env V) (hn : 1 ≤ (pubOf
 /-- An exact read contains every transaction of the finalized chain (`SetCorrect.read`). -/
 theorem _root_.Consensus.Goldilocks.TableRule.ExactRead.mem {O : OutputSchema}
     {F : ProtocolFamily O} {N : Host F (pubOf E)} {rho : Model.Run F E} {g : O.Id}
-    (h : ExactRead N rho g) {v : V} {i : Nat} (hi : HonestCut rho v i) {x : Tx} (hx : x ∈ txs (finalChain (nodeAt N rho v i))) :
+    (h : ExactRead N rho g) {v : V} {i : Nat} (hi : HonestCut rho v i) {x : Tx}
+    (hx : x ∈ txs (finalChain (nodeAt N rho v i))) :
     x ∈ rho.readIdx g v i := by
   rw [h v i hi]
   exact List.mem_eraseDups.2 hx
+
+private theorem propose_time {n : Nat} (sk : Skeleton n) {t : Time} {st : Step sk.Kind} {s : Nat}
+    {hs : 0 < s} (h : ShapeDuty.propose s hs ∈ sk.stepAt t st) : t = sk.grid.slotTime s := by
+  cases st with
+  | propose =>
+    change _ ∈ sk.proposeAt t at h
+    rcases Skeleton.proposeAt_cases sk t with ⟨e, -⟩ | ⟨s', h', e, ht⟩ <;> rw [e] at h
+    · cases h
+    · cases List.mem_singleton.1 h
+      exact ht
+  | kind k =>
+    obtain ⟨a, -, ha⟩ := Option.map_eq_some_iff.1 (Option.mem_toList.1 h)
+    cases ha
+  | pollPropose =>
+    change _ ∈ (if 0 ≤ t then [ShapeDuty.pollPropose t.toNat] else []) at h
+    split at h
+    · cases List.mem_singleton.1 h
+    · cases h
+  | poll =>
+    change _ ∈ (if 0 ≤ t then [ShapeDuty.poll t.toNat] else []) at h
+    split at h
+    · cases List.mem_singleton.1 h
+    · cases h
+
+private theorem act_block {pub : Public} {st : (compiled (goldilocks S) pub).State}
+    {d : (compiled (goldilocks S) pub).Duty} {h : Blocks.Header Info} {cs}
+    (hm : (.item h, cs) ∈ ((compiled (goldilocks S) pub).act st d).2) :
+    ∃ hs, d = ShapeDuty.propose h.pos hs := by
+  cases d with
+  | propose s hs =>
+    change _ ∈ (withMempool st.2 _ ((goldilocks S pub).propose st.1 s)).2 at hm
+    unfold withMempool at hm
+    obtain ⟨x, -, hx⟩ := Option.map_eq_some_iff.1 (Option.mem_toList.1 hm)
+    cases hx
+    exact ⟨hs, rfl⟩
+  | act s k =>
+    have hm : (Msg.item h, cs) ∈
+        (Option.map (fun (b, cs) => (.data b, cs)) ((goldilocks S pub).act st.1 s k).2).toList := hm
+    obtain ⟨x, -, hx⟩ := Option.map_eq_some_iff.1 (Option.mem_toList.1 hm)
+    cases hx
+  | pollPropose t =>
+    have hm : _ ∈ (Option.map _ ((goldilocks S pub).pollPropose st.1 (t : Time)).2).toList := hm
+    obtain ⟨x, h1, -⟩ := Option.map_eq_some_iff.1 (Option.mem_toList.1 hm)
+    have h2 : ((goldilocks S pub).pollPropose st.1 (t : Time)).2 = none := by
+      refine (congrArg Prod.snd (goldilocks_pollPropose_eq S pub st.1 (t : Time))).trans ?_
+      split <;> rfl
+    exact absurd (h2.symm.trans h1) nofun
+  | poll t =>
+    obtain ⟨x, -, hx⟩ := List.mem_map.1 hm
+    cases hx
+
+/-- A block is released only at the start of its slot, with its proposer's transactions. -/
+private theorem released_block (rho : Model.Run (compiled (goldilocks S)) E)
+    (hv : rho.ExecutionValid) {u : V} {t : Time} {k : Fin (Fintype.card V)} {r}
+    {h : Blocks.Header Info} {cs} (hr : rho.releases u (Obj.mk (.signed k r) (.item h) cs) t) :
+    t = (goldilocks S (pubOf E)).skel.grid.slotTime h.pos ∧
+      h.input = Blocks.encodeTxs (mempool rho.inbox u t) := by
+  refine ⟨?_, released_item_payload hv hr⟩
+  rcases rho.releases_provenance hr with ⟨i, -, hd | hc⟩ | ⟨i, q, hi, hd | hc⟩
+  · obtain ⟨d, hdt, st, -, hc⟩ := (rho.dutyCandidate_iff).mp hd
+    obtain ⟨m, cs', hact, -, -, he⟩ := (rho.mem_signedCandidate).mp hc
+    injection he with _ hm
+    subst hm
+    obtain ⟨hs, rfl⟩ := act_block hact
+    obtain ⟨a, -, ha⟩ := List.mem_flatMap.1 hdt
+    exact propose_time _ ha
+  · obtain ⟨mc, -, he⟩ := Model.mem_gossipCandidates.mp hc
+    injection he with ha
+    cases ha
+  · obtain ⟨d, hdt, st, -, hc⟩ := (rho.deliverCandidate_iff).mp hd
+    obtain ⟨m, cs', hact, -, -, he⟩ := (rho.mem_signedCandidate).mp hc
+    injection he with _ hm
+    subst hm
+    obtain ⟨hs, rfl⟩ := act_block hact
+    obtain ⟨a, -, ha⟩ := List.mem_flatMap.1 hdt
+    exact propose_time _ ha
+  · obtain ⟨mc, -, he⟩ := Model.mem_gossipCandidates.mp hc
+    injection he with ha
+    cases ha
+
+private theorem compiled_included (rho : Model.Run (compiled (goldilocks S)) E)
+    (hn : 1 ≤ (pubOf E).n) (hv : rho.ExecutionValid) (v : V) (i : Nat) (hi : HonestCut rho v i)
+    (B) (hB : (nodeAt (compiledHost S (pubOf E) hn) rho v i).fg.blocks B.root = some B)
+    (hp : B.parent.isSome) (k : Fin (Fintype.card V)) (hk : k.val = B.proposer.val)
+    (hh : rho.point.HonestAt (rho.key k) (rho.cutTime i)) :
+    ∀ x ∈ Blocks.decodeTxs B.input, ∃ s, 0 ≤ s ∧
+      s ≤ (compiledHost S (pubOf E) hn).P.slotTime B.slot ∧ x ∈ rho.inbox (rho.key k) s := by
+  intro x hx
+  obtain rfl : k = B.proposer := Fin.ext hk
+  have hs := simTraceAt_state_all S rho hn hv v i hi.1
+  rw [stateAt_eq] at hs
+  have hB' : B ∈ ((simTraceAt S rho hn).state (rho.ownKey v) (cutMap S rho hn i)).fg.tree := by
+    rw [← hs]; exact hB
+  have hr := (held_tree_at S rho hn hv hi.1 hi.2).1
+  have hg : B.root ≠ (S.params (pubOf E) hn).genesisRoot := fun h => by
+    obtain ⟨-, coh, g, -⟩ := Store.accepted_tree _ _ _ _ hr
+    obtain rfl := coh.1 hB' g h
+    cases hp
+  obtain ⟨j, -, t, hsend, ho⟩ := rho.signed_seen_released hv hi.1
+    (held_in_view_at S rho hn hv hi.1 hi.2 hB' hg) hh rfl
+  obtain ⟨ht, hin⟩ := released_block rho hv ⟨j, hsend, ho⟩
+  change B.input = _ at hin
+  rw [hin, Blocks.decode_encodeTxs] at hx
+  unfold mempool at hx
+  split at hx
+  · cases hx
+  · obtain ⟨s, hs, hx⟩ := List.mem_flatMap.1 hx
+    obtain ⟨m, hm, rfl⟩ : ∃ m ∈ List.range (t.toNat + 1), s = (m : Time) := by simpa using hs
+    refine ⟨m, Int.natCast_nonneg m, ?_, hx⟩
+    have e : (compiledHost S (pubOf E) hn).P.slotTime B.slot = t := by
+      rw [ht]
+      change 4 * E.ΔAC * (B.slot : Int) = (B.slot : Int) * (4 * E.ΔAC)
+      ring
+    rw [e]
+    have := List.mem_range.1 hm
+    dsimp only [Time] at *
+    omega
+
+/-- **An honest proposer makes up no transaction** (`SetCorrect.included`): a block of an honest
+proposer carries only what the proposer's own inbox gave it by the start of the block's slot. -/
+theorem goldilocks_included (S : Setup) (E : Env V) (hn : 1 ≤ (pubOf E).n)
+    (rho : Model.Run (goldilocksFamily S) E) (hv : rho.ExecutionValid) :
+    let N := goldilocksHost S (pubOf E) hn
+    ∀ v i, HonestCut rho v i → ∀ B, (nodeAt N rho v i).fg.blocks B.root = some B →
+      B.parent.isSome → ∀ k, k.val = B.proposer.val →
+        rho.point.HonestAt (rho.key k) (rho.cutTime i) → ∀ x ∈ Blocks.decodeTxs B.input,
+          ∃ s, 0 ≤ s ∧ s ≤ N.P.slotTime B.slot ∧ x ∈ rho.inbox (rho.key k) s :=
+  of_compiled S (p := fun F N => ∀ rho : Model.Run F E, rho.ExecutionValid →
+      ∀ v i, HonestCut rho v i → ∀ B, (nodeAt (N (pubOf E) hn) rho v i).fg.blocks B.root = some B →
+        B.parent.isSome → ∀ k, k.val = B.proposer.val →
+          rho.point.HonestAt (rho.key k) (rho.cutTime i) → ∀ x ∈ Blocks.decodeTxs B.input,
+            ∃ s, 0 ≤ s ∧ s ≤ (N (pubOf E) hn).P.slotTime B.slot ∧ x ∈ rho.inbox (rho.key k) s)
+    (fun rho hv => compiled_included rho hn hv) rho hv
 
 end Consensus.Goldilocks.DynastyRule
 end
