@@ -1,11 +1,53 @@
 # ePBS conversion lanes
 
-Files that must change so that ePBS proofs hold for any quorum rule. Read from `origin/land/epbs-fgbudget`
-(27002d23ad) and the declaration graph of `ac245c2c94`. Declarations on the confirmed dead-code list are
-left out: 22 of the 151 in `COUNTS.md`, 927 lines. The files of different lanes are disjoint.
+Two changes to the ePBS proofs, planned together so that each proof is rewritten once:
 
-Start when the dead-code deletion has landed, the static pilot has fixed the names of the run facts, and
-the ePBS message rules are decided. Regenerate the lists then: that rewrite touches many of these files.
+- **Messages.** Votes and envelopes carry nothing. A block carries exactly its contents and the envelope
+  that binds its parent. Deferral and the `seen` gate stay.
+- **Quorums.** Every finality proof holds for any quorum rule, so that dynasties need no second copy.
+
+They barely meet: 48 files mention the carried history, 98 files count finality votes or pass such a
+bound, and 4 files are in both lists: `Proofs/Correct/Persists`, `Proofs/Correct/RestoredWalkTiming`,
+`Lemmas/Healing/Reset/CallStore`, `Lemmas/Healing/Report/Frame`. In those the message lane goes first.
+
+The lists come from a text search of `origin/land/epbs-fgbudget` (27002d23ad) and the declaration graph of
+`ac245c2c94`. Declarations on the confirmed dead-code list are left out. Regenerate them after the
+dead-code deletion lands.
+
+## Order
+
+1. The dead-code deletion lands, and the static pilot is done.
+2. `Spec/Family` and `Spec/CallLog` change, with the read-back. The rule field of `EpbsParams` goes in
+   with them, stock by default, so the specification is rebuilt once.
+3. M1 and quorum lane 0 run, one thread each.
+4. M2, M3 and quorum lanes 1 to 4 run beside each other, then lane 5, then lane 6.
+
+**Check before step 2: carrying the parent's envelope does not fit the proposed block-first order.** That
+proposal leaves the contents of a deferred block unprocessed until the block is admitted. A block that
+defers because it misses the envelope it carries itself would then wait for another copy of it. Either keep
+today's order, contents before the block, or process the carried envelope before the block.
+
+## Message lanes
+
+| lane | files | declarations | their lines | work |
+|---|---|---|---|---|
+| M1. Where objects come from | 9 | 66 | 1,290 | carried objects are one level deep, so the closure invariants become direct |
+| M2. Publication and delivery | 16 | 136 | 3,178 | most of `OwnCarried`, `OwnCarriedRun` and `Carried` should go: a vote or an envelope has nothing to check |
+| M3. Users of `backed` and of the signed history | 21 | 59 | 2,540 | one new case in the block check, repeated wherever a proof opens `ingest` |
+
+`Statements/Protocol` and `Milestones/Statements/Economics` mention the history: read them back with the specification.
+
+Two proof obligations are new. An honest proposal is released only if the node has seen each object it
+carries in its bare form, the parent's envelope included. A receiver that admits a block has processed
+that envelope.
+
+In M2 use one induction over an event. `EventInd.lean` in this folder states it: an invariant is proved
+for one recorded object, one duty and the gossip, and holds at the end of a tick or delivery. It takes 76
+lines once. The engine part of `ItemLog` goes from 155 lines to 39 and that of `MsgRelease` from 223 to
+99, before their callers are adapted. ePBS has 259 theorems of this kind (4,431 lines, 58 files). Use it
+in files that are rewritten anyway; the rest is not worth a separate change.
+
+## Quorum lanes
 
 | lane | order | files | declarations that count | their lines | callers that pass a bound | their lines |
 |---|---|---|---|---|---|---|
@@ -18,25 +60,27 @@ the ePBS message rules are decided. Regenerate the lists then: that rewrite touc
 | 6. Endpoints | last | 4 | 3 | 159 | 8 | 107 |
 | total | | 98 | 129 | 7,273 | 90 | 6,604 |
 
+
 Lines are the length of the declarations, not the size of the edit.
 
-## Make the callers mechanical
+**The run facts already fit ePBS.** `FaultyFail`, `HonestPass`, `CertsAgree` and `SameEntry` are about a
+`RunTrace` of any node, and `FGProjection/Trace.runTrace` is one for an ePBS run. What does not fit is
+`FaultyFail.signedRow`, with `left_row` and `cache_row`: it assumes `Growing.LocalRun`, which ePBS does not
+satisfy. The fields it uses are all in `Growing.FGLocalRun`, which ePBS proves for its trace: permanent
+compromise, the execution of FG calls, the order of time and unforgeability. **Lane 0 restates the three
+theorems over `FGLocalRun`** and derives the stock forms, then proves the four facts for `runTrace` from
+each stock ePBS regime.
 
-Lane 0 adds two bundles of facts about a run and proves each from its stock regime:
-
-- `HealthyFG r`: `HonestPass`, `CertsAgree` and `SameEntry`, with honest meaning honest to the end;
-- `SleepyFG r`: `FaultyFail`, for sleepy and outage runs, with faults counted at each acceptance.
-
-A lemma then takes one bundle in place of a count. A dynasty regime proves the same bundles, so no lemma
-in lanes 1 to 5 mentions a rule. In `EpbsGoldilocks/Lemmas` and `Proofs` this gives:
+A lemma then takes a run fact in place of a count. Dynasty regimes prove the same facts, so no lemma in
+lanes 1 to 5 mentions a rule. In `EpbsGoldilocks/Lemmas` and `Proofs`:
 
 | edit | places | kind |
 |---|---|---|
-| a regime turned into a count (`healthy_fgShareBudget`, `sleepy_fgMeetBudget`, ...) becomes the bundle | 61 lines | fixed pattern |
-| the hypothesis "faults at the horizon are below a third" becomes `HealthyFG r`; callers pass that | 40 lines | fixed pattern |
-| the hypothesis `Hsᶜ.ncard < q` becomes "a released row" | part of 105 lines | fixed pattern after lane 0 |
-| an honest signer of a held row, then `held_att_released`: the row is now released already, so the step goes | up to 66 lines | fixed pattern |
-| two quorums that intersect, or a quorum of honest rows that crosses | the declarations named below | by hand |
+| a regime turned into a count (`healthy_fgShareBudget`, `sleepy_fgMeetBudget`, ...) becomes the run fact | 61 lines | fixed pattern |
+| the hypothesis "faults at the horizon are below a third" becomes the healthy facts; callers pass those | 40 lines | fixed pattern |
+| the hypothesis `Hsᶜ.ncard < q` becomes "a row signed while honest" | part of 105 lines | fixed pattern after lane 0 |
+| an honest signer of a held row, then `held_att_released`: the row is already released, so the step goes | up to 66 lines | fixed pattern |
+| two quorums that intersect, or a quorum of honest rows that crosses | named below | by hand |
 
 By hand: `rise_signs`, `round_of_warm`, `proposal_crosses`, `resetHeight_le_hmax_after_service`,
 `frameWindow_of_constant_key`, `isViable_of_relay`, `final_window_covered`, `final_window_reader_cache`,
@@ -46,9 +90,21 @@ and 4 each lemma that starts from a cache or an entry (`sleepy_cache_anchored`, 
 
 ## Files
 
+### M1
+
+`Lemmas/FGAttObj`, `Lemmas/FGProjection/Blocked`, `Lemmas/FGProjection/Calls`, `Lemmas/FGProjection/Engine`, `Lemmas/Forwarding`, `Lemmas/Healing/AttReleasedBefore`, `Lemmas/Healing/Report/Frame`, `Lemmas/Provenance/Held`, `Lemmas/Provenance/Provenance`
+
+### M2
+
+`Lemmas/AC/OwnCarried`, `Lemmas/AC/OwnCarriedRun`, `Lemmas/AC/WrapRun`, `Lemmas/AC/WrapStep`, `Lemmas/Service/AttsSeen`, `Lemmas/Service/BlockRowRun`, `Lemmas/Service/BlockService`, `Lemmas/Service/Carried`, `Lemmas/Service/ItemLog`, `Lemmas/Service/MsgPublish`, `Lemmas/Service/MsgRelease`, `Lemmas/Service/Net`, `Lemmas/Service/NetDeliver`, `Lemmas/Service/NoEarlyCopyRun`, `Lemmas/Service/OwnHeld`, `Lemmas/Service/RelayDeliver`
+
+### M3
+
+`Lemmas/AC/Agree`, `Lemmas/AC/CastInput`, `Lemmas/AC/RunInvariants`, `Lemmas/BuilderRelease`, `Lemmas/Healing/Compat/OnCarrier`, `Lemmas/Healing/Compat/OwnEmission`, `Lemmas/Healing/Reset/CallStore`, `Lemmas/Healing/Reset/Progress`, `Lemmas/Healing/Reset/ReportPair`, `Lemmas/SleepyRows/Proposal`, `Proofs/Correct/OutagePostWindow`, `Proofs/Correct/OutagePreTallyLocks`, `Proofs/Correct/OutageReaderAnchor`, `Proofs/Correct/OutageReaderLaterCasts`, `Proofs/Correct/OutageReaderRegular`, `Proofs/Correct/Persists`, `Proofs/Correct/RestoredLockFast`, `Proofs/Correct/RestoredLockSlow`, `Proofs/Correct/RestoredSlotScored`, `Proofs/Correct/RestoredWalkTiming`, `Proofs/WaitingNoReleaseNoCharge/Main`
+
 ### 0. Store lemmas
 
-Take the honest signer as a property of the row ("released by its signer while honest") and not as a set of validators. Adds the two run-fact bundles that every other lane uses.
+Take the honest signer as a property of the row ("released by its signer while honest") and not as a set of validators. Proves the run facts that every other lane uses.
 
 `Lemmas/Batch/LineDomain`, `Lemmas/Healing/Compat/CastDomain`, `Lemmas/Healing/Reset/CallStore`, `Lemmas/Healthy/FullDomain`, `Proofs/Correct/RestoredWalkReady`, `Lemmas/Healing/Compat/ConfWalkDomain`, `Lemmas/Healing/Compat/StatusDomain`, `Lemmas/Healing/Reset/Seed`
 
