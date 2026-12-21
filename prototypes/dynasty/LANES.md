@@ -55,11 +55,11 @@ Two proof obligations are new. An honest proposal is released only if the node h
 carries in its bare form, the parent's envelope included. A receiver that admits a block has processed
 that envelope.
 
-In M2 use one induction over an event. `EventInd.lean` in this folder states it: an invariant is proved
-for one recorded object, one duty and the gossip, and holds at the end of a tick or delivery. It takes 76
-lines once. The engine part of `ItemLog` goes from 155 lines to 39 and that of `MsgRelease` from 223 to
-99, before their callers are adapted. ePBS has 259 theorems of this kind (4,431 lines, 58 files). Use it
-in files that are rewritten anyway; the rest is not worth a separate change.
+In M2 use the shared induction over an engine event. It is becoming one lemma for stock and ePBS, generic
+over the protocol, from the ePBS version on `work/epbs-event-induction` (761fc42af2). There `ItemLog` and
+`WrapLog` are rebuilt on it, 1,288 lines to 785 for 310 shared ones, and neither layer opens `ingest`.
+`EventInd.lean` in this folder keeps the third case, `MsgRelease`, for M2. The names to write against are
+`EventInd`, `Steps`, `Supplies` and `next_cut`, unless the generic version changes them.
 
 ## Quorum lanes
 
@@ -78,12 +78,17 @@ in files that are rewritten anyway; the rest is not worth a separate change.
 Lines are the length of the declarations, not the size of the edit.
 
 **The run facts already fit ePBS.** `FaultyFail`, `HonestPass`, `CertsAgree` and `SameEntry` are about a
-`RunTrace` of any node, and `FGProjection/Trace.runTrace` is one for an ePBS run. What does not fit is
-`FaultyFail.signedRow`, with `left_row` and `cache_row`: it assumes `Growing.LocalRun`, which ePBS does not
-satisfy. The fields it uses are all in `Growing.FGLocalRun`, which ePBS proves for its trace: permanent
-compromise, the execution of FG calls, the order of time and unforgeability. The static pilot states the
-three theorems over `FGLocalRun` on the integration branch. Lane 0 restates nothing: it uses them, and
-proves the four facts for `runTrace` from each stock ePBS regime.
+`RunTrace` of any node, and `FGProjection/Trace.runTrace` is one for an ePBS run. On the integration branch
+(f129d8edf0) `FaultyFail.signedRow`, `left_row` and `cache_row` assume `Growing.FGLocalRun` for the FG
+projection of the trace, which ePBS proves in `Proofs/FGProjection/Main`. They also assume
+`tr.StoresFG H`: the projection holds the FG state of each node while it is honest. For ePBS that should
+follow from `projFG_state`; it is not compiled yet. Lane 0 restates nothing. It proves `StoresFG` and the
+four facts for `runTrace`, from each stock ePBS regime.
+
+**The stock rule becomes a premise.** `EpbsParams.quorum` is a field, so the `StockRule` instance for
+`clock` in `FGProjection/Chain` no longer holds for every `ep`. The headline names the stock rule. Lane 0
+adds a class with that equation, outside the trusted files, and derives the instance from it. A proof needs
+it until its lane is done; afterwards only the lemmas that derive the run facts from a regime do.
 
 A lemma then takes a run fact in place of a count. Dynasty regimes prove the same facts, so no lemma in
 lanes 1 to 5 mentions a rule. In `EpbsGoldilocks/Lemmas` and `Proofs`:
