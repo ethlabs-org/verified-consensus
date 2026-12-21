@@ -778,7 +778,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Kernel.S
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Kernel.SuffixViability
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Later
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.PivotBase
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.PivotSteps
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.ProposalCall
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.ProposalTick
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Record
@@ -1260,7 +1259,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Client
 public import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.CutSteps
 public import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.HeldChains
 public import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.SeedCandidacy
-public import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Strict
 public import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.TargetProvenance
 public import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Witnessed.Embed
 public import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Witnessed.Frame
@@ -1738,7 +1736,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.VoteF
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.VoteForwardRelease
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Votes
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Wire
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Engine.Inclusion
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Engine.ReadPoint
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Engine.Reads
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Engine.Transport

@@ -35,10 +35,10 @@ A reader ready at `u ≥ t + 6Δ` ticks at the regular update `d = t_m + 6Δ ≤
 `m = slot(u − 6Δ) ≥ slot(B)`. Right after that tick its record extends the PENDING node of a
 proposal `B` whose proposer was ready at `t` and honest through `t + Δ`.
 
-Mirrors stock `later_update_adopts_at` (`Goldilocks/Lemmas/Growing/Sleepy/Service/Later.lean:289`).
+Mirrors stock `later_update_adopts_at` (`Goldilocks/Lemmas/Growing/Sleepy/Service/Later.lean`).
 The reader's finalized root `F` is genesis or below an event, and every event is comparable
 with the proposal: before the proposal slot's update directly (`pivot_event`, in place of stock
-`updater_F_anc_proposal_at`, `Service/Held.lean:303`), later through an event above the
+`proposal_compatible_origins_at`, `Service/Held.lean`), later through an event above the
 proposal. So `F` is comparable with the proposal; when the proposal is at or below `F`, `F`
 covers it (stock `update_adopts_origin_at`, `Service/Later.lean:209`). Otherwise:
 * the update reads a strict honest majority above the proposal (`reader_batch`, stock
@@ -47,9 +47,9 @@ covers it (stock `update_adopts_origin_at`, `Service/Later.lean:209`). Otherwise
 * the result is an event and is not vetoed (`regular_not_vetoed`, stock
   `result_not_vetoed_at`, `Service/Adopt.lean:180`), so it is recorded (`tick_regular`);
 * in the proposal's own slot every honest HEAD extends it (`pivot_heads`, stock
-  `honest_votes_eq_proposal_at_update_at`, `Service/Held.lean:283`); in a later slot a witness's
+  `honest_slot_votes_eq_proposal_at`, `Service/Held.lean`); in a later slot a witness's
   update of the proposal's slot is an event above it, and `headExtends` carries it to the
-  later HEADs (stock `later_update_adopts_gt_at`, `Service/Later.lean:253`); that event is
+  later HEADs (stock `votes_extend_proposal_at` goes slot by slot instead); that event is
   the witness's confirmation or an earlier event above the proposal of label at most
   `slot(B) + 1`, and for slot `slot(B) + 1` the next-slot carry supplies the HEADs. -/
 

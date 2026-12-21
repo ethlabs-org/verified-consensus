@@ -89,23 +89,6 @@ private theorem record_after_check_at {ini} (hrun : Growing.GoldilocksRun propos
   obtain ⟨-, hΦU⟩ := frameIn_at hrun hnc hy hc
   exact ⟨E, hΦU hE, hEr.trans (by rw [hpost]), hPE.mono hΦU⟩
 
-/-- **An honest proposal is of a slot `> 0`**: the own proposal of a tick at the start of its
-slot, which is not slot `0` (a block call at position `0` of its group is a delivery). -/
-theorem proposesAt_slot_pos {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    {p₀ : Fin sp.n} {k : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))} (hp : p₀ ∈ H (tr.time k))
-    (hP : tr.ProposesAt p₀ k P) : 0 < P.slot := by
-  have hd := hrun.time_nonneg k
-  obtain ⟨⟨acc, hc⟩, hpos⟩ := hP.1
-  have hc' : (tr.upTo (tr.time k)).CallAt p₀ k (.fg (.block P acc)) :=
-    (Trace.upTo_callAt_of_le _ le_rfl).mpr hc
-  rcases blockCall_cases (hrun.upTo hd).toLocalRun hp hc' with hg |
-    ⟨j₀, x, f, rfl, -, hPr, d, q, -, hB, -⟩
-  · exact (hpos (hg.2.1 0 (List.length_pos_of_ne_nil hg.1)).2.2.2.1).elim
-  · have hs : P.slot = sp.toParams.slotOf ((tr.upTo (tr.time (j₀ + 2))).time (j₀ + 2)) := by
-      rw [hB]; rfl
-    rw [hs]
-    exact hPr.1
-
 /-- The slot of a proposal released at `t_p` is `p`. -/
 theorem proposesAt_slot_eq {p₀ : Fin sp.n} {k : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hP : tr.ProposesAt p₀ k P) {p : Nat} (hk : tr.time k = sp.ts p) : P.slot = p := by
@@ -121,20 +104,18 @@ every slot-`p` vote of a node honest at `t_p + Δ`, with at least three quarters
 size among the members of slot `p`'s committee awake and joined at `t_p + Δ` and honest through
 `t_p + 2Δ` (which gives their votes' timely delivery and uniqueness), and with the optimistic
 confirmation on: the record of a node honest at `t ≥ t_p + 2Δ` and awake and joined throughout
-`[t_p, t_p + 2Δ]`, after all events at `t`, names a descendant of `P`. The finite inputs hold
-through a proof horizon `b ≥ max t (t_p + 6Δ)`; `t_p + 6Δ` is only the horizon the proposal's
-origin facts are read through (`proposal_point_at`, `proposal_not_conflicts_point_at`), not a
-premise on honesty or delivery. -/
-theorem optimistic_record_extends_at [sp.toParams.fg.StockRule] {ini}
+`[t_p, t_p + 2Δ]`, after all events at `t`, names a descendant of `P`, for any quorum rule under
+`FaultyFail`. The finite inputs hold through a horizon `b ≥ t`. -/
+theorem optimistic_record_extends_at {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hb0 : 0 ≤ b) (hsync : SleepyServiceBefore tr H ΔF b)
-    (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b)
+    (hF : FaultyFail tr H b) (hinv : SleepyInvariantUpTo tr H b)
     {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
     (hBK : CommitteeBoundsFrom tr H K 0 b) (hopt : sp.optimistic = true)
     (hcs : 0 < sp.committeeSize) {p₀ : Fin sp.n} {kP : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {p : Nat} (hp₀ : p₀ ∈ H (sp.ts p + sp.Δ))
     (hP : tr.ProposesAt p₀ kP P) (hPs : P.slot = p) (hpos : 0 < p)
-    (hsb : sp.ts p + 6 * sp.Δ ≤ b) (hU : Healing.Unanimous tr (H (sp.ts p + sp.Δ)) p P)
+    (hsb : sp.ts p + 2 * sp.Δ ≤ b) (hU : Healing.Unanimous tr (H (sp.ts p + sp.Δ)) p P)
     (hQ : 3 * sp.committeeSize ≤
       4 * {x | x ∈ K.committee p ∧ x ∈ H (sp.ts p + 2 * sp.Δ) ∧
         tr.awake x (sp.ts p + sp.Δ) ∧ tr.JoinedAt x (sp.ts p + sp.Δ)}.ncard)
@@ -150,7 +131,6 @@ theorem optimistic_record_extends_at [sp.toParams.fg.StockRule] {ini}
   set Q := {x | x ∈ K.committee (q + 1) ∧ x ∈ H (sp.ts (q + 1 : Nat) + 2 * sp.Δ) ∧
     tr.awake x (sp.ts (q + 1 : Nat) + sp.Δ) ∧ tr.JoinedAt x (sp.ts (q + 1 : Nat) + sp.Δ)}
     with hQdef
-  have hpb : sp.ts (q + 1 : Nat) + 2 * sp.Δ ≤ b := by linarith
   have hyd : y ∈ H (sp.ts (q + 1 : Nat) + 2 * sp.Δ) := hrun.antitone ht hyt
   -- each member of `Q` has a vote for `P` that reaches `y` in time
   have hitem : ∀ x ∈ Q, ∃ k, ∃ v : Vote sp.n, v.val = x ∧ v.head = P.root ∧
@@ -160,13 +140,13 @@ theorem optimistic_record_extends_at [sp.toParams.fg.StockRule] {ini}
         v ∈ (tr.state y m).ac.pool (q + 1) := by
     rintro x ⟨hxK, hxd, hxw, hxj⟩
     have hx1 : x ∈ H (sp.ts (q + 1 : Nat) + sp.Δ) := hrun.antitone (by linarith) hxd
-    obtain ⟨jx, e, he, hes, heh, -⟩ := committee_votes_proposal_at hrun hnc hsync hB hinv hp₀ hP
-      hPs hsb hKB hBK hx1 hxK hxw hxj
-    obtain ⟨k, ℓ, A, hpt, h1, h2, hv, hper⟩ := vote_point_at hrun hnc hsync hpb hyd hw hxd he hes
+    obtain ⟨jx, e, he, hes, heh, -⟩ := committee_votes_proposal_at hrun hnc hsync hF hinv hp₀ hP
+      hPs (by linarith) hKB hBK hx1 hxK hxw hxj
+    obtain ⟨k, ℓ, A, hpt, h1, h2, hv, hper⟩ := vote_point_at hrun hnc hsync hsb hyd hw hxd he hes
     obtain ⟨hxj', ℓv, hcv⟩ := hVoteAt_iff.1 he
     exact ⟨k, e.msg, (castAt_spec_at hrun hnc hxj' hcv).1, heh,
       ⟨ℓ, A, hpt, h1, h2, hv⟩, hper⟩
-  obtain ⟨kq, ℓq, Aq, hptq, hq1, hq2, hPq, hPper⟩ := proposal_point_at hrun hnc hb0 hsync hB hinv
+  obtain ⟨kq, ℓq, Aq, hptq, hq1, hq2, hPq, hPper⟩ := proposal_point_at hrun hnc hb0 hsync hF hinv
     hp₀ hP hPs hsb hKB hBK hyd hw
   -- the check cut: the latest of these cuts
   let g : Fin sp.n → Nat := fun x => if h : x ∈ Q then Classical.choose (hitem x h) else 0
@@ -245,8 +225,8 @@ theorem optimistic_record_extends_at [sp.toParams.fg.StockRule] {ini}
     rw [hsl] at h3
     exact optimistic_pass_anc hrun hnc hKB hcs hU hQK hQH hQ hyj hjs2.le hA' hPt h3
   obtain ⟨-, hΦU⟩ := frameIn_at hrun hnc hyj hc
-  have hlock := proposal_not_conflicts_point_at hrun hnc hb0 hsync hB hinv hp₀ hP hPs hsb hKB hBK
-    hyj hA (by linarith) hPt (by rw [hsl]; omega)
+  have hlock := proposal_not_conflicts_point_at hrun hnc hb0 hsync hF hinv hp₀ hP hPs
+    (by linarith) hKB hBK hyj hA (by linarith) hPt (by rw [hsl]; omega)
     (fun D CV ⟨ℓ', A', hA', _, hsel', _⟩ => by
       obtain rfl := huniq ℓ' hA'.1
       exact Or.inl ((hbelow A' D hA' hsel').mono hΦU)) (tr.time js)
