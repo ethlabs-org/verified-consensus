@@ -16,7 +16,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # The regular FULL read: run-side pieces
 
-Pieces of G4(b) conjunct 4 (`RegularFull`), whose read is the reader's regular tick at
+Pieces of the regular FULL row of G4(b) (`RegularFull`), whose read is the reader's regular tick at
 `ts(b.slot + 2) + 2Δ` over the slot-`(b.slot + 1)` batch for `⟨b, FULL⟩`:
 * `drainedAt_mono`: a run drained at a slot is drained at every later slot (same read bound);
 * `finalized_anc_candidate_two`: the finalized-tip step of `finalized_anc_candidate` for stores of
@@ -86,7 +86,7 @@ each seat of `H` holding exactly one ballot, early-supported, whose target exten
 theorem regularView_batch_node (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedAt ep r g aR u z) {x : Node} {σ : Nat}
-    {full : Option (Beacon (Fintype.card V))} (hB : HealthyBatch ep r σ 3 x full)
+    {requireArrival : Bool} (hB : HealthyBatch ep r σ 3 x requireArrival)
     (hH : 4 * r.1.ΔAC * σ + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hg : g ≤ 4 * r.1.ΔAC * σ) (hdz : 4 * r.1.ΔAC * σ + 3 * r.1.ΔAC ≤ z)
     {v : V} {i₂ : Nat} {q₂ : Tally (Fintype.card V)} (hq₂ : q₂ ∈ Reads.talliesAt r v i₂)
@@ -120,7 +120,7 @@ theorem regularView_batch_node (hv : (epbsSystem ep V).Valid r)
     rw [h, min_comm]
   refine ⟨Finset.filter_subset _ _, hcard, ?_, ?_, ?_⟩
   · -- the faulty seats are fewer than a third
-    have hF := hB.2.1
+    have hF := hB.1
     change 3 * ((seats.map r.2.key.toEmbedding) ∩ r.2.point.faultyAt r.2.horizon).card <
       (seats.map r.2.key.toEmbedding).card at hF
     have hsd : seats \ H = seats.filter fun k => r.2.key k ∈ r.2.point.faultyAt r.2.horizon := by
@@ -156,13 +156,13 @@ theorem regularView_batch_node (hv : (epbsSystem ep V).Valid r)
     have honT : r.2.point.HonestAt (r.2.key k) (4 * r.1.ΔAC * σ + 2 * r.1.ΔAC) :=
       fun hf => hkh (r.2.point.faultyAt_mono hH hf)
     obtain ⟨i, u, o, a, -, hu, -, -, -, -, hka, has, q, hq, -, hem, hqu, -, -⟩ :=
-      hB.2.2 k hks honT
+      hB.2 k hks honT
     have haH : r.2.point.HonestAt (r.2.key a.signer) r.2.horizon := hka ▸ hkh
     have huH : u ≤ r.2.horizon := by linarith
     have hax : r.2.point.HonestAt (r.2.key a.signer) q.time := by
       rw [hka, hqu]; exact fun hf => hkh (r.2.point.faultyAt_mono huH hf)
     have haE : EmittedAt r a i := emittedAt_iff.mpr ⟨q, hka ▸ hq, hem, hax⟩
-    have hext := promptBallot_runExtends hv hB.2.2 hH haE has haH
+    have hext := promptBallot_runExtends hv hB.2 hH haE has haH
     -- the shape of the target's block
     obtain ⟨T, hT, hTr, hTs⟩ := emitted_target_slot_le hv haE
     have hTH : T ∈ HonestBlocks r := by

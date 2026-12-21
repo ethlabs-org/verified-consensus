@@ -86,7 +86,7 @@ theorem ballotAbove_of_runExtends_honest (hv : (epbsSystem ep V).Valid r)
 for `x` at slot `s`, a ballot of slot `s` emitted by a seat honest at the horizon is the seat's
 prompt vote (`honestEmitsOnce_of_run`), whose cast frame extends `x` to its target. -/
 theorem promptBallot_runExtends (hv : (epbsSystem ep V).Valid r) {s : Nat} {x : Node}
-    {full : Option (Beacon (Fintype.card V))} (hPH : PromptHeads ep r s x full)
+    {requireArrival : Bool} (hPH : PromptHeads ep r s x requireArrival)
     (hH : 4 * r.1.ΔAC * s + 2 * r.1.ΔAC ≤ r.2.horizon)
     {c : HeadVote (Fintype.card V)} {j : Nat} (hc : EmittedAt r c j) (hcs : c.slot = s)
     (hch : r.2.point.HonestAt (r.2.key c.signer) r.2.horizon) : RunExtends r x c.target := by
@@ -120,7 +120,7 @@ open Classical in
 honest at the horizon (one exists under the batch's fault bound) by the slot's first delay. -/
 theorem exists_promptBallot (hv : (epbsSystem ep V).Valid r) {s den : Nat} (hden : 1 ≤ den)
     (hfb : HeadFaultBound ep r s den r.2.horizon) {x : Node}
-    {full : Option (Beacon (Fintype.card V))} (hPH : PromptHeads ep r s x full)
+    {requireArrival : Bool} (hPH : PromptHeads ep r s x requireArrival)
     (hH : 4 * r.1.ΔAC * s + 2 * r.1.ΔAC ≤ r.2.horizon) :
     ∃ c j, EmittedAt r c j ∧ c.slot = s ∧
       r.2.point.HonestAt (r.2.key c.signer) r.2.horizon ∧ RunExtends r x c.target := by
@@ -262,7 +262,7 @@ theorem rootsComparable_of_ballots (hv : (epbsSystem ep V).Valid r) [Nonempty V]
 `ts(s) + 2Δ`) is in the full view of a reader ready at `ts(s) + 2Δ` at some time of
 `[ts(s), ts(s) + 2Δ)`, and its target extends `x` (`runExtends_of_tally`). -/
 theorem window_arrivals_extend (hv : (epbsSystem ep V).Valid r) {s : Nat} {x : Node}
-    {full : Option (Beacon (Fintype.card V))} (hPH : PromptHeads ep r s x full) {v : V}
+    (hPH : PromptHeads ep r s x) {v : V}
     (hRR : ReadyRead ep r v (4 * r.1.ΔAC * s + 2 * r.1.ΔAC))
     (Hn : Finset (Fin (Fintype.card V))) (hHs : Hn ⊆ r.2.sel (.c1 s))
     (hHn : ∀ k ∈ Hn, r.2.point.HonestAt (r.2.key k) (4 * r.1.ΔAC * s + 2 * r.1.ΔAC)) :
@@ -272,9 +272,9 @@ theorem window_arrivals_extend (hv : (epbsSystem ep V).Valid r) {s : Nat} {x : N
           (Goldilocks.Node.frame (localAt ep r v z).node) s ⊤).support := by
   intro k hk
   have hΔ := r.1.ΔAC_pos
-  obtain ⟨i, u', o, a, -, hu', hsend, -, -, -, hka, -, q, hq, -, -, -, hext, -, harr⟩ :=
+  obtain ⟨i, u', o, a, -, hu', hsend, -, -, -, hka, -, q, hq, -, -, -, hext, harr⟩ :=
     hPH k (hHs hk) (hHn k hk)
-  obtain ⟨z, hz₀, hz₁, hsup⟩ := harr v hRR
+  obtain ⟨z, hz₀, hz₁, hsup⟩ := harr rfl v hRR
   refine ⟨a, hka, ?_, z, hz₀, hz₁, hsup⟩
   have hev : ∃ ev : Model.Event V (Model.protoOf (epbsFamily ep) r.1).Object,
       r.2.events[i]? = some ev ∧ ev.time = u' := by

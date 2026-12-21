@@ -72,17 +72,15 @@ namespace Consensus.EpbsGoldilocks
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
 /-- **G4(b)** (`HonestProposalIncludedConfirmed`) on every valid excuse-free run: the four reads of
-an honest proposal from the rows. Conjunct 1 is `Correct.healthyBeacon` on the Healthy branch and
-`Batch.sleepyBeacon` on the Sleepy branch; conjunct 2 is `Correct.optimisticBeacon`; conjunct 3 is
-`Batch.optimisticFull`; conjunct 4 is `Batch.regularFull`. -/
+an honest proposal. The regular beacon read follows from `Correct.healthyBeacon` or
+`Batch.sleepyBeacon`. The other rows are `Correct.optimisticBeacon`, `Batch.optimisticFull`
+and `Batch.regularFull`. -/
 theorem honestProposalIncludedConfirmed : HonestProposalIncludedConfirmed (V := V) ep := by
   intro r hv hnc i b hP
   dsimp only
   intro hready
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · rintro (⟨hB, hD, hprop⟩ | ⟨hS, hprop⟩) v hv'
-    · exact Correct.healthyBeacon r hv hnc i b hP hready hB hD hprop v hv'
-    · exact Batch.sleepyBeacon r hv hnc i b hP hready hS hprop v hv'
+  refine ⟨Correct.healthyBeacon r hv hnc i b hP hready,
+    Batch.sleepyBeacon r hv hnc i b hP hready, ?_, ?_, ?_⟩
   · intro hB hD hprop v hv' hAJ
     exact Correct.optimisticBeacon r hv hnc i b hP hready hB hD hprop v hv' hAJ
   · intro hPR

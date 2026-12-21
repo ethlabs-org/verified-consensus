@@ -252,8 +252,8 @@ theorem nextSlotBallot_above (hv : (epbsSystem ep V).Valid r)
     (hD : DrainedAt ep r g aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
-    {b : Beacon (Fintype.card V)} {den : Nat} {full : Option (Beacon (Fintype.card V))}
-    (hB : HealthyBatch ep r b.slot den ⟨b.root, .pending⟩ full)
+    {b : Beacon (Fintype.card V)} {den : Nat} {requireArrival : Bool}
+    (hB : HealthyBatch ep r b.slot den ⟨b.root, .pending⟩ requireArrival)
     (hH : 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hFrame : ∀ (w : V) i, ∀ q ∈ Reads.talliesAt r w i, q.kind = .voter →
       (∃ a : HeadVote (Fintype.card V), q.emittedHead = some a ∧ a.slot = b.slot ∧

@@ -1,4 +1,5 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticFull
 public import ConsensusLeanWitness.EpbsGoldilocks.Healthy.HLFrames
 public import ConsensusLeanWitness.EpbsGoldilocks.Healthy.Drain
 
@@ -69,7 +70,7 @@ theorem promptHeads13 {r : Nat}
       (fun _ => true))
     (h1 : VoteOk (simW (worldH 51) ((evs 51).take 2)) (evAt 51 2) v1 1 13 52 52
       (fun y => decide (y = ⟨r, .pending⟩)) (fun _ => true)) :
-    PromptHeads epH (RHof 62) 13 ⟨r, .pending⟩ none := by
+    PromptHeads epH (RHof 62) 13 ⟨r, .pending⟩ := by
   have hext : ∀ (W : Wd) (e : Ev) (v : VH) (j : Nat) (q : Tally spH.n),
       (talW W e v)[j]? = some q → ∀ y, decide (y = (⟨r, .pending⟩ : Node)) = true →
         Extends q.frame ⟨r, .pending⟩ y := fun _ _ _ _ _ _ y hy => by
@@ -79,7 +80,7 @@ theorem promptHeads13 {r : Nat}
         ∀ b : Blk, (none : Option Blk) = some b → ∃ p, q.ptc = some p ∧ directMajority b p :=
     fun _ _ _ _ _ _ _ _ hb => by cases hb
   have hk : 2 < (evs 51).length := by have := b13Facts.1; omega
-  apply promptHeads_of
+  apply promptHeads_of (full := none)
   intro k
   rcases fin2_cases k with rfl | rfl
   · exact seat_of hlOk hlEnd (k := k0) (v := v0) rfl esL_B13 (simW_cutH (by decide)) h0
@@ -89,19 +90,19 @@ theorem promptHeads13 {r : Nat}
       h1 (by decide) (by decide) (by decide) (hext _ _ _ _) (hpt _ _ _ _)
 
 /-- `PromptHeads` at slot 14 for B13 FULL, with the slot-13 PTC majority for B13. -/
-theorem promptHeads14 {b : Blk}
+theorem promptHeads14 {b : Blk} {arrival : Bool}
     (h1 : VoteOk W56 (.tick v1 56) v1 2 14 56 56
       (fun y => decide (Ext (W56' v1).S.c ⟨b.root, .full⟩ y)) (ptB b.root b.acPayload.bid.digest))
     (h0 : VoteOk (simW (worldH 55) ((evs 55).take 2)) (evAt 55 2) v0 1 14 56 56
       (fun y => decide (Ext
         ((stepE (simW (worldH 55) ((evs 55).take 2)) (evAt 55 2)).1 v0).S.c ⟨b.root, .full⟩ y))
       (ptB b.root b.acPayload.bid.digest)) :
-    PromptHeads epH (RHof 62) 14 ⟨b.root, .full⟩ (some b) := by
+    PromptHeads epH (RHof 62) 14 ⟨b.root, .full⟩ arrival := by
   have hpt : ∀ (W : Wd) (e : Ev) (v : VH) (j : Nat) (q : Tally spH.n),
       (talW W e v)[j]? = some q → ptB b.root b.acPayload.bid.digest q.ptc = true →
         ∀ b' : Blk, some b = some b' → ∃ p, q.ptc = some p ∧ directMajority b' p :=
     fun _ _ _ _ _ _ hp b' hb => by cases hb; exact majority_of (b := b) hp
-  apply promptHeads_of
+  apply promptHeads_of (V := VH) (full := some b)
   intro k
   rcases fin2_cases k with rfl | rfl
   · have hk : 2 < (evs 55).length := b13Facts.2.1
@@ -162,11 +163,12 @@ theorem drained5 {u : Nat} {z : Time}
 
 theorem recovered0 {u : Nat} {z : Time}
     (hu : 13 ≤ u) (hz : 17 ≤ z) (hz62 : z ≤ 62) : RecoveredDrained epH (RHof 62) u z :=
-  ⟨0, 17, drained0 hu hz hz62, by rw [max_self]; exact le_max_left _ _⟩
+  ⟨0, 17, drainWindow_of_drainedAt (drained0 hu hz hz62), by rw [max_self]; exact le_max_left _ _⟩
 
 theorem recovered5 {u : Nat} {z : Time}
     (hu : 14 ≤ u) (hz : 21 ≤ z) (hz62 : z ≤ 62) : RecoveredDrained epH (RHof 62) u z := by
-  refine ⟨5, 21, drained5 hu hz hz62, le_trans (le_of_eq (max_eq_left (by decide)))
+  refine ⟨5, 21, drainWindow_of_drainedAt (drained5 hu hz hz62),
+    le_trans (le_of_eq (max_eq_left (by decide)))
     (le_trans ?_ (le_max_right _ _))⟩
   change (5 : Int) ≤ 4 * 1 * (u : Int) - (19 : Nat) * 1 - 1
   omega
@@ -175,7 +177,7 @@ theorem recovered5 {u : Nat} {z : Time}
 
 /-- **G4(b) beacon rows on HL.** B13 is `Proposed` by a ready proposer, honest at `53`, in a valid,
 excuse-free run. Every premise of HealthyBeacon
-(`HealthyBatch` at den `3`, `FGDrained` at `58`) and OptimisticBeacon (`HealthyBatch` at den `4`,
+(`FGDrained` at `58`) and OptimisticBeacon (`HealthyBatch` at den `4`,
 `RecoveredDrained` at `54`, readers ready at `52` and `54`, awake and joined throughout) holds,
 and so do their conclusions. -/
 theorem g4b_hl_beacon :
@@ -198,17 +200,16 @@ theorem g4b_hl_beacon :
         HonestRead (RHof 62) v u ∧ ∃ status, OnChain epH (RHof 62) .confirmed v u b status := by
   obtain ⟨o, ho, x, hxo, hs, hs1, hk, -, h52, -, h58, -, hv0, hv1, -, -, -, -⟩ := b13_facts
   obtain ⟨hprop, -, hslot, hsl⟩ := proposed_B13 ho hxo hs hs1 hk
-  obtain ⟨-, -, hrst, ha50, -, -⟩ := b13Facts
+  obtain ⟨-, -, hrst, -⟩ := b13Facts
   refine ⟨hl_valid.1, hl_valid.2, cutH 51, beaconOf x, hprop, ?_, honest_H _ _,
     ?_, ?_, ?_, ?_, ?_, fun v => ⟨?_, ?_, ?_, 52, ?_, ?_, ?_, .pending, ?_⟩⟩
   · rw [hslot]; exact readyRead_H (by decide) (by decide)
   · rw [hsl]
-    exact ⟨alignedStart_of hlOk hlEnd (s := 13) (z := 50) rfl rfl rfl (by decide) (by decide)
-      (by decide) ha50, headFault_H 13 3, promptHeads13 hv0 hv1⟩
-  · rw [hslot, hsl]; exact ⟨0, 17, drained0 le_rfl (by decide) (by decide)⟩
+    exact ⟨headFault_H 13 3, promptHeads13 hv0 hv1⟩
+  · rw [hslot, hsl]
+    exact ⟨0, 17, drainWindow_of_drainedAt (drained0 le_rfl (by decide) (by decide))⟩
   · rw [hsl]
-    exact ⟨alignedStart_of hlOk hlEnd (s := 13) (z := 50) rfl rfl rfl (by decide) (by decide)
-      (by decide) ha50, headFault_H 13 4, promptHeads13 hv0 hv1⟩
+    exact ⟨headFault_H 13 4, promptHeads13 hv0 hv1⟩
   · rw [hslot, hsl]; exact recovered0 le_rfl (by decide) (by decide)
   · intro v _
     rw [hslot]
@@ -234,11 +235,11 @@ theorem g4b_hl_full :
     ReadyRead epH (RHof 62) ((RHof 62).2.key b.proposer) (4 * (RHof 62).1.ΔAC * b.slot) ∧
     (RHof 62).2.point.HonestAt ((RHof 62).2.key b.proposer)
       (4 * (RHof 62).1.ΔAC * b.slot + (RHof 62).1.ΔAC) ∧
-    PromptRelease epH (RHof 62) b ∧
-    HealthyBatch epH (RHof 62) (b.slot + 1) 4 ⟨b.root, .full⟩ (some b) ∧
+    PromptEnvelope epH (RHof 62) b ∧
+    HealthyBatch epH (RHof 62) (b.slot + 1) 4 ⟨b.root, .full⟩ ∧
     RecoveredDrained epH (RHof 62) (b.slot + 1)
       (4 * (RHof 62).1.ΔAC * b.slot + 6 * (RHof 62).1.ΔAC) ∧
-    HealthyBatch epH (RHof 62) (b.slot + 1) 3 ⟨b.root, .full⟩ (some b) ∧
+    HealthyBatch epH (RHof 62) (b.slot + 1) 3 ⟨b.root, .full⟩ false ∧
     FGDrained epH (RHof 62) (b.slot + 1) (4 * (RHof 62).1.ΔAC * b.slot + 10 * (RHof 62).1.ΔAC) ∧
     ∀ v, ReadyRead epH (RHof 62) v (4 * (RHof 62).1.ΔAC * b.slot + 4 * (RHof 62).1.ΔAC) ∧
       ReadyRead epH (RHof 62) v (4 * (RHof 62).1.ΔAC * b.slot + 6 * (RHof 62).1.ΔAC) ∧
@@ -253,19 +254,21 @@ theorem g4b_hl_full :
   obtain ⟨o, ho, x, hxo, hs, hs1, hk, hbld, -, h56, -, h62, -, -, hv1, hv0, hsend, oe, hoe, he⟩ :=
     b13_facts
   obtain ⟨hprop, -, hslot, hsl⟩ := proposed_B13 ho hxo hs hs1 hk
-  obtain ⟨hk3, -, hrst, -, ha54, -, -⟩ := b13Facts
+  obtain ⟨hk3, -, hrst, -⟩ := b13Facts
   obtain ⟨P, hP, hPb⟩ := opt_any he
   simp only [decide_eq_true_eq] at hPb
-  have hb14 : HealthyBatch epH (RHof 62) 14 4 ⟨(beaconOf x).root, .full⟩ (some (beaconOf x)) ∧
-      HealthyBatch epH (RHof 62) 14 3 ⟨(beaconOf x).root, .full⟩ (some (beaconOf x)) := by
-    have al := alignedStart_of hlOk hlEnd (s := 14) (z := 54) rfl rfl rfl (by decide) (by decide)
-      (by decide) ha54
-    exact ⟨⟨al, headFault_H 14 4, promptHeads14 hv1 hv0⟩, ⟨al, headFault_H 14 3,
-      promptHeads14 hv1 hv0⟩⟩
+  have hb14 : HealthyBatch epH (RHof 62) 14 4 ⟨(beaconOf x).root, .full⟩ ∧
+      HealthyBatch epH (RHof 62) 14 3 ⟨(beaconOf x).root, .full⟩ false := by
+    exact ⟨⟨headFault_H 14 4, promptHeads14 (b := beaconOf x) hv1 hv0⟩,
+      ⟨headFault_H 14 3,
+      promptHeads14 (b := beaconOf x) hv1 hv0⟩⟩
   refine ⟨hl_valid.1, hl_valid.2, cutH 51, beaconOf x, hprop, ?_, honest_H _ _,
     ?_, ?_, ?_, ?_, ?_, fun v => ⟨?_, ?_, ?_, ⟨56, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩⟩
   · rw [hslot]; exact readyRead_H (by decide) (by decide)
-  · have hb1 : (RHof 62).2.key (beaconOf x).acPayload.bid.builder = v1 := Fin.ext hbld
+  · refine promptEnvelope_of_release ?_ (by
+      change Wire.taggedRoot epH.genesisRoot (hashH x.1) ≠ epH.genesisRoot
+      unfold Wire.taggedRoot; split <;> omega)
+    have hb1 : (RHof 62).2.key (beaconOf x).acPayload.bid.builder = v1 := Fin.ext hbld
     refine ⟨P, oe, 52, by rw [hslot], by rw [hslot]; decide, honest_H _ _, ?_, envOf_some hP,
       ?_, hPb.2⟩
     · rw [hb1]
@@ -275,7 +278,8 @@ theorem g4b_hl_full :
   · rw [hsl]; exact hb14.1
   · rw [hslot, hsl]; exact recovered5 (by decide) (by decide) (by decide)
   · rw [hsl]; exact hb14.2
-  · rw [hslot, hsl]; exact ⟨5, 21, drained5 (by decide) (by decide) (by decide)⟩
+  · rw [hslot, hsl]
+    exact ⟨5, 21, drainWindow_of_drainedAt (drained5 (by decide) (by decide) (by decide))⟩
   · rw [hslot]; exact readyRead_H (by decide) (by decide)
   · rw [hslot]; exact readyRead_H (by decide) (by decide)
   · rw [hslot]

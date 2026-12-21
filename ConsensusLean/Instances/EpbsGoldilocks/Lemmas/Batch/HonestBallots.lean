@@ -66,8 +66,8 @@ theorem ballotOK_iff {r : (epbsSystem ep V).Run} {s : Nat} {b : Beacon (Fintype.
 
 /-- **Every disclosed ballot of a Healthy batch's slot is OK.** -/
 theorem disclosed_ballot_ok {r : (epbsSystem ep V).Run} {b : Beacon (Fintype.card V)}
-    {full : Option (Beacon (Fintype.card V))} {den : Nat} (hValid : (epbsSystem ep V).Valid r)
-    (h : HealthyBatch ep r b.slot den ⟨b.root, .pending⟩ full)
+    {requireArrival : Bool} {den : Nat} (hValid : (epbsSystem ep V).Valid r)
+    (h : HealthyBatch ep r b.slot den ⟨b.root, .pending⟩ requireArrival)
     (hH : 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC ≤ r.2.horizon)
     -- the frame of an honest prompt cast of the batch (a voter tally emitting a slot-`b.slot`
     -- HEAD above `b`) holds no beacon of a later slot, has injective roots, and holds `b`
@@ -80,7 +80,7 @@ theorem disclosed_ballot_ok {r : (epbsSystem ep V).Run} {b : Beacon (Fintype.car
     (v : HeadVote (Fintype.card V)) (hv : Disclosed ep r (.head v)) (hs : v.slot = b.slot) :
     BallotOK r b.slot b v := by
   refine ⟨hs ▸ disclosed_head_assigned hValid hv, fun hon => ?_⟩
-  obtain ⟨-, -, hP⟩ := h
+  obtain ⟨-, hP⟩ := h
   obtain ⟨j, t, o, hsend, ho, hm⟩ : ∃ j t o, r.2.SendsAt (r.2.key v.signer) j t ∧
       o ∈ r.2.releasesAt j ∧ o.msg = .data (.ac (.head v)) := by
     obtain ⟨w, τ, outer, hcomm, hb⟩ := hv

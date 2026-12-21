@@ -1,4 +1,5 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Regime
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticBase
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
@@ -311,8 +312,8 @@ theorem window_read_of_batch (hv : (epbsSystem ep V).Valid r)
     (hseats : ∀ L : Family.Local ep (Model.pubOf r.1),
       (r.2.sel (.c1 s)).card = (Family.params L).committeeSize)
     (hHn : ∀ k ∈ Hn, r.2.point.HonestAt (r.2.key k) (4 * r.1.ΔAC * s + 2 * r.1.ΔAC))
-    (hHne : Hn.Nonempty) {full : Option (Beacon (Fintype.card V))}
-    (hPH : PromptHeads ep r s x full)
+    (hHne : Hn.Nonempty) {requireArrival : Bool}
+    (hPH : PromptHeads ep r s x requireArrival)
     (hAJ : Batch.AwakeJoined ep r v (4 * r.1.ΔAC * s) (4 * r.1.ΔAC * s + 2 * r.1.ΔAC))
     {P : HeadVote (Fintype.card V) → Prop} {t₀ t₁ : Time} (ht₀ : 4 * r.1.ΔAC * s ≤ t₀)
     (ht₁ : t₀ < t₁)
@@ -451,8 +452,8 @@ theorem optimisticBeacon_read (hv : (epbsSystem ep V).Valid r)
     (hseats : ∀ L : Family.Local ep (Model.pubOf r.1),
       (r.2.sel (.c1 b.slot)).card = (Family.params L).committeeSize)
     (hHn : ∀ k ∈ Hn, r.2.point.HonestAt (r.2.key k) (4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC))
-    (hHne : Hn.Nonempty) {full : Option (Beacon (Fintype.card V))}
-    (hPH : PromptHeads ep r b.slot ⟨b.root, .pending⟩ full)
+    (hHne : Hn.Nonempty) {requireArrival : Bool}
+    (hPH : PromptHeads ep r b.slot ⟨b.root, .pending⟩ requireArrival)
     (hAJ : Batch.AwakeJoined ep r v (4 * r.1.ΔAC * b.slot) (4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC))
     (harr : ∀ k ∈ Hn, ∃ a : HeadVote (Fintype.card V), a.signer = k ∧ a.target.root = b.root ∧
       ∃ z, 4 * r.1.ΔAC * b.slot ≤ z ∧ z < 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC ∧
@@ -567,8 +568,9 @@ theorem optimisticBeacon_of_parts (hv : (epbsSystem ep V).Valid r)
     ∃ u, 4 * r.1.ΔAC * b.slot ≤ u ∧ u < 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC ∧
       HonestRead r v u ∧ ∃ status, OnChain ep r .confirmed v u b status := by
   have hΔ := r.1.ΔAC_pos
-  obtain ⟨-, hfb, hPH⟩ := hHB
-  obtain ⟨g, a, hD, -⟩ := hRD
+  obtain ⟨hfb, hPH⟩ := hHB
+  obtain ⟨g, a, hWindow, -⟩ := hRD
+  have hD := drainedAt_of_window hv hnc hWindow
   have hinj := honestBlocks_rootInj hv hnc
   have hb := proposal_mem_honestBlocks hv hP (proposal_held_after hv hnc hP hs0)
   have hFLC := fastLocksComparable_of_runs hv hnc hb hFk hseed hnext hruns

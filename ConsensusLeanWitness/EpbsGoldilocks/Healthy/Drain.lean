@@ -270,20 +270,25 @@ slots `13` and `14`. -/
 section
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
-theorem drainedAt_slot {g a : Time} {u : Nat} {z : Time} (h : DrainedAt ep r g a u z) :
+theorem drainWindow_of_drainedAt {g a : Time} {u : Nat} {z : Time} (h : DrainedAt ep r g a u z) :
+    DrainWindow ep r g a u z := by
+  obtain ⟨ht, hg, hh, ⟨-, hr, ha, he, -⟩, hd, hz⟩ := h
+  exact ⟨ht, hg, hh, hr, ha, he, hd, hz⟩
+
+theorem drainWindow_slot {g a : Time} {u : Nat} {z : Time} (h : DrainWindow ep r g a u z) :
     2 * ep.k + 5 ≤ u := by
-  have hd := h.2.2.2.2.1
+  obtain ⟨-, -, -, -, -, -, hd, -⟩ := h
   unfold drainTime at hd
   omega
 
 /-- **Control.** No slot before `2k + 5` is `FGDrained`, on any run. -/
 theorem not_fgDrained {u : Nat} (hu : u < 2 * ep.k + 5) (z : Time) : ¬ FGDrained ep r u z :=
-  fun ⟨_, _, h⟩ => absurd (drainedAt_slot h) (by omega)
+  fun ⟨_, _, h⟩ => absurd (drainWindow_slot h) (by omega)
 
 /-- **Control.** No slot before `2k + 5` is `RecoveredDrained`, on any run. -/
 theorem not_recoveredDrained {u : Nat} (hu : u < 2 * ep.k + 5) (z : Time) :
     ¬ RecoveredDrained ep r u z :=
-  fun ⟨_, _, h, _⟩ => absurd (drainedAt_slot h) (by omega)
+  fun ⟨_, _, h, _⟩ => absurd (drainWindow_slot h) (by omega)
 
 end
 

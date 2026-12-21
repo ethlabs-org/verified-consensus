@@ -38,8 +38,8 @@ the seats of slot `s` and their horizon-honest part `H` satisfy the batch-vote c
 theorem regularView_batch (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
     {g aR : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g aR u z)
     {b : Beacon (Fintype.card V)} (hbH : b ∈ HonestBlocks r)
-    {full : Option (Beacon (Fintype.card V))}
-    (hB : HealthyBatch ep r b.slot 3 ⟨b.root, .pending⟩ full)
+    {requireArrival : Bool}
+    (hB : HealthyBatch ep r b.slot 3 ⟨b.root, .pending⟩ requireArrival)
     (hH : 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hFrame : ∀ (w : V) i, ∀ q ∈ Reads.talliesAt r w i, q.kind = .voter →
       (∃ a : HeadVote (Fintype.card V), q.emittedHead = some a ∧ a.slot = b.slot ∧
@@ -76,7 +76,7 @@ theorem regularView_batch (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem
     rw [h, min_comm]
   refine ⟨Finset.filter_subset _ _, hcard, ?_, ?_, ?_⟩
   · -- the faulty seats are fewer than a third
-    have hF := hB.2.1
+    have hF := hB.1
     change 3 * ((seats.map r.2.key.toEmbedding) ∩ r.2.point.faultyAt r.2.horizon).card <
       (seats.map r.2.key.toEmbedding).card at hF
     have hsd : seats \ H = seats.filter fun k => r.2.key k ∈ r.2.point.faultyAt r.2.horizon := by
@@ -112,7 +112,7 @@ theorem regularView_batch (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem
     have honT : r.2.point.HonestAt (r.2.key k) (4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC) :=
       fun hf => hkh (r.2.point.faultyAt_mono hH hf)
     obtain ⟨i, u, o, a, -, hu, -, -, -, -, hka, has, q, hq, -, hem, hqu, -, -⟩ :=
-      hB.2.2 k hks honT
+      hB.2 k hks honT
     have haH : r.2.point.HonestAt (r.2.key a.signer) r.2.horizon := hka ▸ hkh
     have huH : u ≤ r.2.horizon := by linarith
     have haE : EmittedAt r a i := by

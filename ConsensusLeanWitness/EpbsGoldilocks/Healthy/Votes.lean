@@ -50,8 +50,8 @@ theorem opt_any {α : Type} {o : Option α} {f : α → Bool} (h : o.any f = tru
   | none => cases h
   | some a => exact ⟨a, rfl, h⟩
 
-/-- `PromptHeads`' clause for one seat `k`, elaborated generically as `PromptHeads` is, so that
-`promptHeads_iff` holds by `Iff.rfl`. -/
+/-- The witness checks both arrival and, for FULL, a direct majority, even where the row
+does not need them. -/
 def PHk {V : Type} [Fintype V] [DecidableEq V] (ep : EpbsParams) (r : (epbsSystem ep V).Run)
     (s : Nat) (x : Node) (full : Option (Beacon (Fintype.card V))) (k : Fin (Fintype.card V)) :
     Prop :=
@@ -69,7 +69,11 @@ def PHk {V : Type} [Fintype V] [DecidableEq V] (ep : EpbsParams) (r : (epbsSyste
 
 theorem promptHeads_of {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
     {r : (epbsSystem ep V).Run} {s : Nat} {x : Node} {full : Option (Beacon (Fintype.card V))}
-    (h : ∀ k, PHk ep r s x full k) : PromptHeads ep r s x full := fun k _ _ => h k
+    {requireArrival : Bool} (h : ∀ k, PHk ep r s x full k) :
+    PromptHeads ep r s x requireArrival := by
+  intro k _ _
+  obtain ⟨i, u, o, a, ht, hu, hs, ho, hm, ha, hk, hslot, q, hq, hv, he, htime, hx, -, harr⟩ := h k
+  exact ⟨i, u, o, a, ht, hu, hs, ho, hm, ha, hk, hslot, q, hq, hv, he, htime, hx, fun _ => harr⟩
 
 /-- `PromptHeads`' clause for the seat of `v`, from `VoteOk` at the event `i`. -/
 theorem seat_of (h : HKOkOf hz) (he : EndOkOf hz) {s : Nat} {x : Node} {full : Option Blk}

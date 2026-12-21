@@ -230,8 +230,7 @@ reader ready at `t + 2Δ` at some time of `[t, t + 2Δ)`, and targets `b`'s root
 theorem window_arrivals (hv : (epbsSystem ep V).Valid r)
     (hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r))
     {b : Beacon (Fintype.card V)} (hb : b ∈ HonestBlocks r)
-    {full : Option (Beacon (Fintype.card V))}
-    (hPH : PromptHeads ep r b.slot ⟨b.root, .pending⟩ full)
+    (hPH : PromptHeads ep r b.slot ⟨b.root, .pending⟩)
     {v : V} (hRR : ReadyRead ep r v (4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC))
     (Hn : Finset (Fin (Fintype.card V))) (hHs : Hn ⊆ r.2.sel (.c1 b.slot))
     (hHn : ∀ k ∈ Hn, r.2.point.HonestAt (r.2.key k) (4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC)) :
@@ -242,9 +241,9 @@ theorem window_arrivals (hv : (epbsSystem ep V).Valid r)
   classical
   intro k hk
   have hΔ := r.1.ΔAC_pos
-  obtain ⟨i, u', o, a, -, hu', hsend, -, -, -, hka, has, q, hq, -, -, -, hext, -, harr⟩ :=
+  obtain ⟨i, u', o, a, -, hu', hsend, -, -, -, hka, has, q, hq, -, -, -, hext, harr⟩ :=
     hPH k (hHs hk) (hHn k hk)
-  obtain ⟨z, hz₀, hz₁, hsup⟩ := harr v hRR
+  obtain ⟨z, hz₀, hz₁, hsup⟩ := harr rfl v hRR
   refine ⟨a, hka, ?_, z, hz₀, hz₁, hsup⟩
   -- the view's root of the vote
   obtain ⟨B, hB, hBr, hBs⟩ : ∃ B ∈ (localAt ep r v z).node.fg.tree,
