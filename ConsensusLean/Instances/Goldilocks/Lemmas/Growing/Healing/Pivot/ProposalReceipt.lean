@@ -88,11 +88,9 @@ theorem proposal_holds_old_at [sp.toParams.fg.StockRule]
       ((AC.frameIn_of_callAt hrj hzj hcz').2 hB't) hB (hB'r.trans hBr.symm)
     subst B'
     have hOB := hOD.trans hDB
-    have hzZ : z ∈ H (max (tr.time j) (cutZ sp.toParams g)) :=
-      hp.run.antitone (max_le hjr (hlab.trans (ts_le_of_fastLock_at hp.run hfl))) hz
     have hBz : B ∈ (tr.state z j).fg.tree :=
       (frame_tree_subset_at hp.run hp.noColl hzj hcz).2 hB't
-    have hZj := cutZ_lt_of_anc_at hp ho hzZ hBz hOB
+    have hZj := cutZ_lt_of_anc_at hp ho hzj hBz hOB
     have hlu := label_lt_of_old_at hp.run ho hrt
     have hts : sp.ts l ≤ sp.ts ((u : Int) - 1) := (AC.ts_le_iff sp).mpr (by omega)
     have hjt' : tr.time j ≤ sp.ts ((u : Int) - 1) + sp.Δ := by
@@ -105,9 +103,6 @@ theorem proposal_holds_old_at [sp.toParams.fg.StockRule]
         ⟨z, j, tr.time j, hp.run.time_nonneg j, fun _ hq => hm hq.le, hzj, hBz⟩ hOB hg).elim
     have hctj : tr.time c ≤ tr.time j := hm hcj
     have hacc₀ := (ACTrace.upTo_acceptAt).mp hacc |>.2
-    have hzc : z ∈ H (max (tr.time c) (cutZ sp.toParams g)) :=
-      hp.run.antitone (max_le hctj (le_of_lt hZj))
-        (hp.run.antitone hjr hz)
     have hzc₀ := hp.run.antitone hctj hzj
     have hBc : B ∈ (tr.state z c).fg.tree := by
       have hrunC := hp.run.upTo (hp.run.time_nonneg c)
@@ -120,7 +115,7 @@ theorem proposal_holds_old_at [sp.toParams.fg.StockRule]
       exact (frame_tree_subset_at hp.run hp.noColl hzc₀ hcC).2
         ((AC.accept_new sp hrC hzc₀ ⟨ellC, hcC', heC⟩).1 ellC hcC')
     have hgc : g ≤ tr.time c := by
-      have hcZ := cutZ_lt_of_anc_at hp ho hzc hBc hOB
+      have hcZ := cutZ_lt_of_anc_at hp ho hzc₀ hBc hOB
       have := ProtocolBlocks.lt_cutZ sp g
       have := AC.le_gbar g
       have := sp.toParams.hΔ

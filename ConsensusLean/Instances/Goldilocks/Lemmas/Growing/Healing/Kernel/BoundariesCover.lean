@@ -75,7 +75,7 @@ theorem resetPremisesUpTo_of_reset_cover_at
   have hZT : cutZ sp.toParams g + sp.Δ ≤ T := by
     obtain ⟨k, hk, -⟩ := hsnapshot
     have := lt_drainTime (sp := sp) ha0
-    have := cutZ_lt_reset_of_snapshot_at hrun hnc ⟨k, hk⟩ hreset
+    have := cutZ_lt_reset_of_snapshot_at hrun ⟨k, hk⟩ hreset
     linarith
   -- the snapshot at `T`: the first cut after `c_z`, within `Δ` of it (the honest nodes at `T` are
   -- awake on `[ḡ, T]`), not `b`'s snapshot bound

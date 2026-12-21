@@ -4,6 +4,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Boot
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SnapshotHeight
 
 public section
 
@@ -73,43 +74,21 @@ theorem highOrigin_raw_head_at
 
 variable {ΔF a b : Time}
 
-/-- A high descendant cannot be held before the snapshot by a holder still honest there.
-Honesty only at the earlier read would not suffice: that holder can disappear from HZ. -/
+/-- A descendant of a high origin is above `H_z`, so an honest node holds it only after `c_z`. -/
 theorem cutZ_lt_of_anc_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x : Fin sp.n} {i j : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}
-    (ho : HighOrigin tr H g x i j B) {z : Fin sp.n} {k : Nat}
-    (hz : z ∈ H (max (tr.time k) (cutZ sp.toParams g)))
+    (ho : HighOrigin tr H g x i j B) {z : Fin sp.n} {k : Nat} (hz : z ∈ H (tr.time k))
     {W : AC.Blk sp.n (List (FG.Att sp.n))} (hW : W ∈ (tr.state z k).fg.tree)
     (hBW : Anc (tr.HonestBlocksAt H) B W) :
     cutZ sp.toParams g < tr.time k := by
-  classical
   have hrun := hp.run
-  by_contra h
-  have hkZ : tr.time k ≤ cutZ sp.toParams g := not_lt.mp h
-  have hzZ : z ∈ H (cutZ sp.toParams g) := by rwa [max_eq_right hkZ] at hz
-  have hZ0 : 0 ≤ cutZ sp.toParams g := (hrun.time_nonneg k).trans hkZ
-  have hle : ∀ q < k, tr.time q ≤ cutZ sp.toParams g :=
-    fun _ hq => (hrun.time_mono hq.le).trans hkZ
-  have hhigh := hp.high_of_anc_at ho hZ0 hle hzZ hW hBW
-  obtain ⟨c, hc, _⟩ := hp.snapshot
-  have hkc : k ≤ c := by
-    by_contra hn
-    exact (not_lt_of_ge hkZ) (hc.2.trans_le (hrun.time_mono (by omega)))
-  have hWc := Consensus.Goldilocks.Growing.LocalRun.tree_mono_at hrun.toLocalRun hZ0 hc.1 hzZ hkc hW
-  have hs := σ_eq_honest_at hrun hp.noColl hZ0 hle hzZ hZ0 hc.1 hzZ hW hWc
-  have hbnd := (Store.cache_invariants _ _ _ _
-    (Consensus.Goldilocks.Growing.LocalRun.reachable_at
-      hrun.toLocalRun hZ0 hc.1 hzZ)).2.2.2.2.1 W hWc
-  have hmax : (tr.state z c).fg.hmax ≤ HZ tr H g := by
-    refine le_csSup (((Set.finite_range fun v => (tr.state v c).fg.hmax).subset ?_).bddAbove)
-      ⟨z, hzZ, c, hc, rfl⟩
-    rintro _ ⟨v, _, c', hc', rfl⟩
-    obtain rfl := hc'.unique hc
-    exact ⟨v, rfl⟩
-  rw [← hs] at hbnd
-  omega
+  have hk0 := hrun.time_nonneg k
+  have hle : ∀ q < k, tr.time q ≤ tr.time k := fun _ hq => hrun.time_mono hq.le
+  obtain ⟨c, hc, -⟩ := hp.snapshot
+  exact cutZ_lt_of_hmax hc hk0 hle hz ((hp.high_of_anc_at ho hk0 hle hz hW hBW).trans
+    ((Store.cache_invariants _ _ _ _ (fg_reachable_at hrun hk0 hle hz)).2.2.2.2.1 W hW))
 
 end Consensus.Goldilocks.Healing.Growing.ProposalImpl
 

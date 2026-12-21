@@ -14,9 +14,11 @@ stated under growing faults. The definitions read the honest set as follows:
 
 * **who is honest where**: a node at a cut is honest at the time of the cut; a signer at its
   signing cut; "the state at `t`" and "after all events at `t`" are read over the validators
-  honest at `t`, and "every honest node by `t`" is every node honest at `t`; so `H_z` is read
-  over the validators honest at `c_z`, the reset `a_z` over signers honest at their signing, and a
-  signer compromised by `c_z` is charged as faulty, not bounded by `H_z`;
+  honest at `t`, and "every honest node by `t`" is every node honest at `t`;
+* **the snapshot height `H_z`** is read over every node while it was honest, up to `c_z`, also over
+  nodes compromised by `c_z`. A signer has an entry of its row's height in its own tree when it
+  signs. So a row signed by `c_z` by a validator honest at its signing has height at most `H_z`, and
+  a higher row was signed after `c_z`, by a validator that was honest at `c_z`;
 * **counts are charged where they are consumed**: `Healthy(g)` is `HealthyRunAt` (`3 f_t ≤ n − 1`
   at every `t`), and the (K1) clause of HR.1 (c) holds for the namers at every consumption
   horizon `d ≥ a_z − Δ` (`Store.Growing.namers`);
@@ -37,15 +39,17 @@ section Vocabulary
 
 variable {P : Params} {A : NodeAC P} (tr : RunTrace A) (H : Time → Set (Fin P.n))
 
-/-- `H_z` under growing faults: the greatest `Σ.h_max` of the validators honest at `c_z`, after
-all events at `c_z`. -/
+/-- `H_z` under growing faults: the greatest `Σ.h_max` that a node had by `c_z` while it was honest
+(`t` is a time at which it was honest). A node compromised by `c_z` counts with what it held before:
+otherwise a row that it signed before `c_z` could be above `H_z`, with no signer honest at `c_z`.
+For a fixed honest set this is the greatest `Σ.h_max` after all events at `c_z`. -/
 noncomputable def HZ (g : Time) : Nat :=
-  sSup {h | ∃ y, y ∈ H (cutZ P g) ∧ ∃ j, FirstCutAfter tr j (cutZ P g) ∧
+  sSup {h | ∃ y j t, 0 ≤ t ∧ t ≤ cutZ P g ∧ (∀ k < j, tr.time k ≤ t) ∧ y ∈ H t ∧
     (tr.state y j).fg.hmax = h}
 
 /-- **The reset `a_z`** under growing faults: the first time at which a validator honest at its
-signing and at `c_z` signs an attestation whose height pair has height `H_z + 1`. A signer
-compromised by `c_z` is charged as faulty: `H_z` does not bound it. -/
+signing and at `c_z` signs an attestation whose height pair has height `H_z + 1`. Honesty at `c_z`
+follows from honesty at the signing: such a row is above `H_z`, so it is signed after `c_z`. -/
 def IsReset (g a : Time) : Prop :=
   (∃ y k att, y ∈ H (max (cutZ P g) (tr.time k)) ∧ tr.SignAt y k att ∧
       att.h = HZ tr H g + 1 ∧ tr.time k = a) ∧
@@ -72,7 +76,7 @@ variable {sp : ACParams}
   (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n))
 
 /-- **A high origin** `(B, j)` under growing faults: written by `x` honest at its write and at
-`c_z`. -/
+`c_z`. Its block is above `H_z`, so a write by an honest `x` is after `c_z`. -/
 def HighOrigin (g : Time) (x : Fin sp.n) (i j : Nat) (B : AC.Blk sp.n (List (FG.Att sp.n))) :
     Prop :=
   x ∈ H (max (cutZ sp.toParams g) (tr.time i)) ∧ tr.JoinedAt x (tr.time i) ∧

@@ -156,7 +156,7 @@ theorem held_target_viableHeads_or_higher_report_covered_at [sp.toParams.fg.Stoc
       (fun x r l B hri ho => hp.origins_compatible_at hseed hqb ho
         ((hrun.time_mono hri.le).trans hib)) hcompare (by omega))
   · have hPR := honest_anc_of_store_anc_at hd hle hy hPJ
-    have hcz := ProposalImpl.cutZ_lt_of_anc_at hp hseed (by rwa [max_comm]) hPy hSP
+    have hcz := ProposalImpl.cutZ_lt_of_anc_at hp hseed hy hPy hSP
     have hf : (H (tr.time i))ᶜ.ncard < sp.toParams.fg.q := by
       have hf := hp.faults _ hd hib
       have hn : 0 < sp.n := sp.toParams.hn

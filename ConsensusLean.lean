@@ -1528,6 +1528,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Selectio
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SignedRows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SignedTick
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SignedToFG
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SnapshotHeight
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SourceCover
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SourceCoverDefs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Supply.Fields

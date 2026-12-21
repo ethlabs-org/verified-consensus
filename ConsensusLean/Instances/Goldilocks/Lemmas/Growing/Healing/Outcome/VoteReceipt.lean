@@ -79,19 +79,15 @@ theorem high_origin_held_at_vote_at
   subst W'
   change tr.time q ≤ sp.ts ez.msg.slot + sp.Δ at hqt
   have hBW := hBD.trans hDW
-  have hzZ : z ∈ H (max (tr.time q) (cutZ sp.toParams g)) :=
-    rc.antitone (max_le hqi (hlab.trans (ts_le_of_fastLock_at rc hfl))) hz
   have hWz : W ∈ (tr.state z q).fg.tree :=
     (Healing.Growing.frame_tree_subset_at rc hp.noColl hzq hcz).2 hW't
-  have hZq := cutZ_lt_of_anc_at hp ho hzZ hWz hBW
+  have hZq := cutZ_lt_of_anc_at hp ho hzq hWz hBW
   rcases Compose.frame_anc_acceptedU hrq.toU hzq q ellZ hcz' W hW't W .refl with hg |
       ⟨c, hcq, hacc⟩
   · exact (hp.not_genesis_above_at ho
       ⟨z, q, tr.time q, rc.time_nonneg q, fun _ hq => hm hq.le, hzq, hWz⟩ hBW hg).elim
   have hctq : tr.time c ≤ tr.time q := hm hcq
   have hacc₀ := (ACTrace.upTo_acceptAt).mp hacc |>.2
-  have hzc : z ∈ H (max (tr.time c) (cutZ sp.toParams g)) :=
-    rc.antitone (max_le hctq (le_of_lt hZq)) hzq
   have hzc₀ := rc.antitone hctq hzq
   have hWc : W ∈ (tr.state z c).fg.tree := by
     obtain ⟨ellC, hcC, heC⟩ := hacc₀
@@ -100,7 +96,7 @@ theorem high_origin_held_at_vote_at
     exact (Healing.Growing.frame_tree_subset_at rc hp.noColl hzc₀ hcC).2
       ((AC.accept_new sp hrC hzc₀ ⟨ellC, hcC', heC⟩).1 ellC hcC')
   have hgc : g ≤ tr.time c := by
-    have := cutZ_lt_of_anc_at hp ho hzc hWc hBW
+    have := cutZ_lt_of_anc_at hp ho hzc₀ hWc hBW
     linarith [ProtocolBlocks.lt_cutZ sp g, AC.le_gbar g, sp.toParams.hΔ]
   have hΔ := sp.toParams.hΔ
   have hys := (AC.castAt_specU hr.toU hy hc').2.1
