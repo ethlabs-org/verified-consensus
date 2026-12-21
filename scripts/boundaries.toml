@@ -897,6 +897,7 @@ about = "untrusted milestone layer: blocks (parametric in the FG and AC payloads
 [[layer]]
 name = "Instances.Goldilocks.Milestones.Spec.FG"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State",
+            "ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Certificates",
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Client",
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Slashing"]
 expose = true
@@ -984,6 +985,7 @@ prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.GenericPremi
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Goldilocks",
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Goldilocks",
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Model",
+            "ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts",
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Premises",
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Model",
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Projection"]
@@ -1189,11 +1191,13 @@ about = "AC-parametric run cuts, honest trees and static FG projection"
 
 [[layer]]
 name = "ProtocolBlocks.Lemmas.FGChain"
-prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client",
+prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Certificates",
+         "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientStep",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Entry",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Finality",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.FinalityPair",
+         "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.HonestRow",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Quorum",
@@ -1364,6 +1368,7 @@ prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StoreExecution",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StrictReplay",
+         "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldChains",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Client"]
 sorry = false

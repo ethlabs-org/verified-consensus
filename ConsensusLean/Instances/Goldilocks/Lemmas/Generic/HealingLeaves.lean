@@ -1324,7 +1324,9 @@ theorem proposal_mem_at_from
   have hm := (Healing.accept_of_proposesAt_from hr hroot (hnc.upTo _) hp (hq p) hB').2.1
   rwa [Trace.upTo_state tr p (fun q hq => hrun.time_mono (by omega))] at hm
 
-/-- Delivered historical rows cross one height. -/
+open Classical in
+/-- Delivered historical rows cross one height, when the validators honest at the proposal are a
+quorum for its test (`HonestPass`). -/
 theorem round_cross_at_from
     {sg : A.Msg → Fin P.n} (hrun : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
     (hq : ∀ y, ({ A with initial := ini y } : NodeAC P).Requirements)
@@ -1341,7 +1343,9 @@ theorem round_cross_at_from
     {B D X : A.Blk} (hBH : B ∈ tr.HonestBlocksAt H)
     (hBD : Anc (tr.HonestBlocksAt H) B D) (hpar : X.parent = some D.root)
     {p : Fin P.n} {kX : Nat} (hp : p ∈ H (tr.time kX))
-    (hX : tr.ProposesAt p kX X) (hf : 3 * (H (tr.time kX))ᶜ.ncard ≤ P.n - 1)
+    (hX : tr.ProposesAt p kX X)
+    (hpass : P.quorum.On ((tr.state p kX).fg.σ D.root).chain
+      (Finset.univ.filter (· ∈ H (tr.time kX))))
     (hv : gbar g ≤ v) (hvx : v + ΔF ≤ tr.time kX) (hkb : tr.time kX ≤ b)
     (hage : B.slot + P.δt ≤ X.slot)
     (hrow : ∀ y ∈ H (tr.time kX),
@@ -1393,20 +1397,9 @@ theorem round_cross_at_from
   have hDTh := Healing.Th_eq_of_anc hR hBDs hDh
   have hThS := Store.entry_slot_le_of_same_height hR hBst hPr hBDs hDh
   let S := Finset.univ.filter (· ∈ H (tr.time kX))
-  have hScard : P.fg.q ≤ S.card := by
-    have hcard : S.card = (H (tr.time kX)).ncard := by
-      rw [← Set.ncard_coe_finset]
-      congr 1
-      ext z
-      simp [S]
-    rw [hcard]
-    have hn : (H (tr.time kX)).ncard + (H (tr.time kX))ᶜ.ncard = P.n := by
-      rw [Set.ncard_add_ncard_compl, Nat.card_eq_fintype_card, Fintype.card_fin]
-    change (2 * P.n + 2) / 3 ≤ _
-    omega
   obtain ⟨hXt, hDt, -, hσD', hplace⟩ :=
     hrun.proposal_rows_placed hnc hroot hq hp hX hpar hPr
-  have hcross := Store.cross_of_rows hR1 hXt hDt hpar S (P.fg.on_iff.2 hScard) ?_ ?_
+  have hcross := Store.cross_of_rows hR1 hXt hDt hpar S (hσD' ▸ hpass) ?_ ?_
   · have h1 := hcross
     rw [← hσD'] at h1
     omega

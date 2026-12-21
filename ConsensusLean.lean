@@ -1282,6 +1282,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingRounds
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HeldStoreGeometry
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.Kernel.ReplayRows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.OutageSupply
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SelectedEventLaws
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SelectedQuorum
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SelectedQuorumStock
@@ -2027,6 +2028,7 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Block
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Params
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Tree
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Continuation
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Certificates
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Client
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Growing
@@ -2040,6 +2042,7 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Goldilocks
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Goldilocks
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Model
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Premises
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.UpTo
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Model
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Projection
@@ -2201,11 +2204,13 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Trees
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable.Internal
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable.Results
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Certificates
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientStep
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Entry
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Finality
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.FinalityPair
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.HonestRow
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Quorum
@@ -2230,6 +2235,7 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldChains
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run

@@ -22,23 +22,8 @@ open Consensus.Goldilocks.Store
 entry. -/
 theorem mem_foldl_target {n : Nat} {σ : FG.ChainState n} {atts : List (FG.Att n)}
     {v : Fin n} (h : v ∈ (atts.foldl FG.ChainState.processAtt σ).target) :
-    v ∈ σ.target ∨ ∃ a ∈ atts, a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th ∧ a.timeout = false := by
-  induction atts generalizing σ with
-  | nil => exact Or.inl h
-  | cons a as ih =>
-    obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_processAtt_eq σ [a]
-    have hh : (σ.processAtt a).h = σ.h := by simpa using congrArg FG.ChainState.h he
-    have hT : (σ.processAtt a).Th = σ.Th := by simpa using congrArg FG.ChainState.Th he
-    rcases ih h with h | ⟨b, hb, hb'⟩
-    · have : v ∈ σ.target ∨ (a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th ∧ a.timeout = false) := by
-        clear ih he hh hT
-        unfold FG.ChainState.processAtt at h
-        dsimp only at h
-        repeat' split at h
-        all_goals aesop
-      exact this.imp_right fun h => ⟨a, List.mem_cons_self, h⟩
-    · rw [hh, hT] at hb'
-      exact Or.inr ⟨b, List.mem_cons_of_mem _ hb, hb'⟩
+    v ∈ σ.target ∨ ∃ a ∈ atts, a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th ∧ a.timeout = false :=
+  FG.ChainState.mem_foldl_processAtt_target h
 
 /-- A justification quorum, retaining the actual accepted step that tested it. -/
 def JustificationQuorum {ι : Type} {gp : FG.FGParams} {K : QuorumFamily ι gp.n}
@@ -194,23 +179,23 @@ theorem FGStoreExecution.held_chain {ι : Type} {K : QuorumFamily ι P.n}
 /-- **The chain of a held block.** A block `B` of a reachable store has a chain from genesis
 whose state is `B`'s, every block of which (and genesis) is at or below `B` in the store, and
 whose attestations are on blocks at or below `B`. -/
-theorem held_chain [P.fg.StockRule] {st : Store P ACP} (hR : st.Reachable acp₀)
-    {B : NodeBlock P ACP}
+theorem held_chain {st : Store P ACP} (hR : st.Reachable acp₀) {B : NodeBlock P ACP}
     (hB : B ∈ st.tree) :
     ∃ c : List (NodeBlock P ACP), P.fg.chainState (c.map Block.fgView) = some (st.σ B.root) ∧
       (∀ X ∈ P.genesisBlock acp₀ :: c, X ∈ st.tree ∧ st.Anc X B) ∧
       ∀ a ∈ P.fg.chainAtts (c.map Block.fgView), ∃ Y ∈ st.tree, st.Anc Y B ∧ a ∈ Y.fgPayload := by
   obtain ⟨-, -, hg, -⟩ := accepted_tree P ACP acp₀ _ hR
-  let C := FGStoreExecution.stock hR
-  have he : C.embed = Block.fgView := funext C.block_view
-  have hs : C.stateAt B.root = st.σ B.root := C.view_stateAt B.root
-  have hc := C.replay B hB
-  rw [FGExecution.stock_replay, he, hs] at hc
-  refine ⟨C.chains B.root, hc, ?_⟩
-  have hl := C.held_chain hg hB
-  have hb : (FGExecution.stock P.fg).block = id := rfl
-  rw [hb, List.map_id, he] at hl
-  exact hl
+  obtain ⟨c, hc, hl, ht, hs⟩ := chain_state_of_chain P ACP acp₀ _ hR B hB
+  have hanc := anc_of_linked c _ hg hc hl B (by
+    rcases ht with ⟨he, rfl⟩ | he
+    · simp [he]
+    · simp [List.getLast?_cons, he])
+  refine ⟨c, hs, fun X hX => ⟨?_, hanc X hX⟩, fun a ha => ?_⟩
+  · rcases List.mem_cons.1 hX with rfl | h
+    exacts [hg, hc _ h]
+  · obtain ⟨_, hX, haX⟩ := List.mem_flatMap.1 ha
+    obtain ⟨X, hXc, rfl⟩ := List.mem_map.1 hX
+    exact ⟨X, hc X hXc, hanc X (List.mem_cons_of_mem _ hXc), haX⟩
 
 /-- Conflicting held justifications expose their accepted quorum indices and payloads.
 Intersection and cross-configuration compatibility are left to the consumer. -/

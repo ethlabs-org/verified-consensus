@@ -41,7 +41,7 @@ variable {P : Params} {ACP : Type} {acp₀ : ACP}
 /-- **The chain of a held block.** A block `B` of a reachable store has a chain from genesis
 whose state is `B`'s, every block of which (and genesis) is at or below `B` in the store, and
 whose attestations are on blocks at or below `B`. -/
-theorem held_chain [P.fg.StockRule] {st : Store P ACP} (hR : st.Reachable acp₀)
+theorem held_chain {st : Store P ACP} (hR : st.Reachable acp₀)
     {B : NodeBlock P ACP}
     (hB : B ∈ st.tree) :
     ∃ c : List (NodeBlock P ACP), P.fg.chainState (c.map Block.fgView) = some (st.σ B.root) ∧
