@@ -1473,6 +1473,9 @@ across phase changes, C1.2, C1.3 and O.1.
 
 \emph{Shared premises.}  Every HS node quantifies over the reachable
 composed-node run (Spec/Run), not over arbitrary AC states or frames.  Assume
+the stock calendar and release schedule (every honest tick may sign, and
+every attestation is published at its signing; the Lean structure
+\texttt{Healing.HSShared} does not carry this premise),
 $\mathsf{NoColl}$, $\mathsf{GenRoot}$, unforgeable signatures, persistent honest client records,
 finite event prefixes, $\mathsf{Healthy}(g)$ with
 $g=\max(\mathrm{GST},0)$, no honest restart after~$g$, and strict acceptance
@@ -1982,7 +1985,8 @@ of~$m$.}
 \dagnode{HR.3}{Reset existence}{A run node.  Assume $\mathsf{Healthy}(g)$,
 $\mathsf{Catch}(2\Delta)$, $\mathsf{Prop}^{+}(G_{\mathrm p})$ and the HS
 shared premises (\S\ref{sec:healing-service}) with $\kappa=2\Delta$ and
-$G=G_{\mathrm p}$.
+$G=G_{\mathrm p}$; these include the stock calendar and release schedule,
+without which a calendar that never signs would leave no reset.
 (a) For every $u\geq c_z$, HS.0 applies at~$u$, because
 $c_z>\bar g+8\Delta\geq\bar g+\kappa$: $\mathsf{Settle}(\Delta)$.
 (b) From every settled time~$w$, by $w+A_{\mathrm{HS}}$ either the effective
@@ -2190,8 +2194,9 @@ separate recovery obligation; the settled-phase restriction is unchanged.
 The obligations target is the endpoint of \S\ref{sec:obligations}, proved in
 Lean.  The rows it certifies are stated in \S\ref{sec:certified-rows}.
 The table below lists one node per row of the archived
-\texttt{GoldilocksTarget}.  R.1, R.2, R.7 and R.8 are live node statements,
-proved in Lean (\S\ref{sec:lean-status}).  The node statements of
+\texttt{GoldilocksTarget}.  R.2, R.7 and R.8 are live node statements,
+proved in Lean; R.1 is retired as a node statement, and its finite form is a
+proved lemma (\S\ref{sec:lean-status}).  The node statements of
 R.3--R.6 (marked~$\dagger$) were archived unproved (consensus-lean
 \texttt{archive/consensus-lean-regimes}), with their own premises and
 constants.  Of their target rows, \texttt{healedSafe} and \texttt{healthyLive} (R.3, both outputs, with
@@ -2921,14 +2926,15 @@ A1.9 & --- & retired as a milestone statement (no field of
   $D\neq\bot$ a deep-candidate source is not one of these cases\\
 A1.8 & \texttt{AC.Growing.ResultTransfer} & proved (\texttt{AC.Growing.acSteps}), per vote under
   its premises\\
-A1.6 & \texttt{Compose.HeadExtendsRecord} & proved
-  (\texttt{head\_extends\_record}), with $\mathsf{NoColl}$; the condition
-  \texttt{ServedAt} has no awake conjunct, which follows from the call\\
-A1.7 & \texttt{Compose.Inclusion} & proved (\texttt{inclusion\_sleepy}),
-  with the completed update at $t_s+6\Delta$ and $\mathsf{NoColl}$; stronger
-  than A1.7 in form: it drops $t\geq t_s+6\Delta$, awake at~$t$, awake and
-  joined at $t_s+6\Delta$ and $\mathsf{GenRoot}$, which follow from the
-  call, the update clause and the run\\
+A1.6 & --- & retired as a milestone statement; not stated in Lean.  Related
+  lemma, for a node ready at the node catch-up $18\Delta$ and a run with the
+  finite sleepy service: \texttt{Compose.Growing.ready\_read\_record\_at}, the
+  confirmed read is the block that $\AC.\latestConfirmed$ names when the frame
+  holds it, and $\Sigma.F$ otherwise\\
+A1.7 & --- & retired as a milestone statement; not stated in Lean.  For
+  proposers and readers ready at the node catch-up, inclusion is
+  \texttt{Regimes.Growing.IncludeSleepy} (R.2); A1.7's form for nodes that are
+  only awake and joined stays a paper claim\\
 G1.1 & \texttt{FG.QuorumIntersection} & proved (\texttt{fg\_safety})\\
 G1.2 & \texttt{FG.FGParams.finalization\_meets\_crossing} & proved core
   lemma, note~1\\
@@ -2976,7 +2982,7 @@ HR.1 & \texttt{Healing.CutAndReset} & proved (\texttt{cut\_and\_reset}) at
   under \textsc{get\_anchor} (the highest live lock, or $\Phi.F$ if none)
   when there is no fast-lock candidate, stamped after
   $c_z$ when its state height is $\geq H_z+1$\\
-HR.2 & \texttt{Healing.PhaseCount} & proved (\texttt{phase\_count})\\
+HR.2 & --- & retired, with its proof; not stated in Lean\\
 HR.3 & --- & retired (owner decision)\\
 HR.4 & --- & retired (owner decision)\\
 HR.5 & --- & retired (owner decision); its guarantee is G1.9 (b),
@@ -2992,9 +2998,11 @@ H.4 & \texttt{Healing.T\_heal} & the statement (available healing) is
 O.1 (node) & --- & retired (owner decision): a paper claim\\
 O.1 (target) & none & open research; not a premise of \texttt{MeetsObligations};
   the certified finality-liveness row does not need it\\
-R.1 & \texttt{Regimes.SleepySafe} & proved (\texttt{sleepy\_safe}), at
-  the node catch-up $18\Delta$; stronger than R.1: agreement holds for any
-  two honest reads, ready or not, and monotonicity needs no time-$0$ window; the prefix row is the generic
+R.1 & --- & retired as a milestone statement.  Its finite form is the lemma
+  \texttt{Regimes.Growing.sleepy\_safe\_at}, under growing faults up to a
+  time~$b$: agreement and monotonicity of the reads of nodes ready at the node
+  catch-up $18\Delta$; the certified row is row~7 of
+  \S\ref{sec:certified-rows}; the prefix row is the generic
   \texttt{Consensus.CorrectProtocol.\allowbreak sleepySafe\_prefix} (for every \texttt{CorrectProtocol}
   system: available and stable outputs, under \texttt{SyncUntil}~$b$ and
   \texttt{SleepyOn}~$[0,b]$; conclusion
