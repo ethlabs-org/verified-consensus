@@ -24,9 +24,9 @@ What it covers and what it does not:
   table in which the faulty key alone has deposited. An additional table adds a requirement even if
   it changes no quorum. Forged or adversarially ordered requests can break the bound too; the
   healthy rows and `effective` then claim nothing.
-* **The host.** `Correct` takes the place of the node in the protocol's state as an argument, and for
-  an invented node it says nothing about the protocol. Only headlines at `goldilocksHost` and
-  `epbsHost` do, with their named leaders, adverts and deadlines.
+* **The host.** `Correct` takes the place of the node in the protocol's state as an argument, and at
+  an invented node it does not show that the protocol changes its validator set. Headlines are at
+  `goldilocksHost` and `epbsHost`, with their named leaders, adverts and deadlines.
 * Requests change finality votes only. The committees of the available chain and the proposers
   stay as they are.
 * Every key starts with weight one; a key has weight zero only after an exit. The healthy regime
@@ -36,8 +36,9 @@ What it covers and what it does not:
   or forged exits, honest proposers include them, and honest validators can exit in mass. Forged
   requests also lengthen the queue, and so the deadline of a mechanism that has a queue.
 * Which requests honest proposers include, and when, is the protocol's choice.
-* If every key exits, no quorum passes any more: finality stops for good, since a new deposit also
-  needs finality. The rows without a regime still hold, and so do the sleepy and outage rows. -/
+* If every key exits, a table without weight blocks every test that uses it. For dynasties, once it
+  is installed it prevents every further rotation on that chain, so finality stops for good there.
+  The rows without a regime still hold, and so do the sleepy and outage rows. -/
 
 namespace Consensus.Goldilocks.TableRule
 noncomputable section
