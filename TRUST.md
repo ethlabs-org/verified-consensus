@@ -38,7 +38,7 @@ unchanged.
 | Part | Paths | Rule |
 |---|---|---|
 | Trusted layers | `ConsensusLean/{Init,Core,Spec,Statements,ToMathlib}`, each as `X.lean` and `X/**` | They import only trusted layers, so their closure holds only trusted modules and the pinned base set; it cannot reach proofs, instances, the solution, tests or fixtures. The files, in reading order: [`docs/definition.md`](docs/definition.md#reading-order-the-trusted-files). |
-| Protected layers | `ConsensusLean/Instances/<P>/{Spec,Statements}` (as `X.lean` and `X/**`; today Goldilocks and EpbsGoldilocks), `ConsensusLean/Instances/<P>/AsChainShape.lean`, and `ConsensusLean/Instances/Goldilocks/NodeAsChainShape.lean`; the dynamic extension's `ConsensusLean/Dynamic/{Spec,Statements}` and `ConsensusLean/Instances/Goldilocks/Dynasty/{Spec,AsChainShape,NodeAsChainShape,Statements}` | Not trusted layers, but on the surface: they import only trusted and protected layers, so the closure of the instance endpoint stays inside the surface. No static layer imports a Dynamic or Dynasty layer. |
+| Protected layers | `ConsensusLean/Instances/<P>/{Spec,Statements}` (as `X.lean` and `X/**`; today Goldilocks and EpbsGoldilocks), `ConsensusLean/Instances/<P>/AsChainShape.lean`, and `ConsensusLean/Instances/Goldilocks/{NodeAsChainShape,Family}.lean`; the dynamic extension's `ConsensusLean/Dynamic/{Spec,Statements}` and `ConsensusLean/Instances/Goldilocks/Dynasty/{Spec,AsChainShape,NodeAsChainShape,Statements}` | Not trusted layers, but on the surface: they import only trusted and protected layers, so the closure of the instance endpoint stays inside the surface. No static layer imports a Dynamic or Dynasty layer. |
 | Files | `Challenge.lean`, `comparator.json`, `lean-toolchain`, `lake-manifest.json`, `ConsensusLeanTest/ReviewAxioms.lean`, `ConsensusLeanTest/ReviewGuard.lean` | The certified statements, how they are compared, the toolchain and dependency pins, and the statement and axiom pins. |
 
 The list lives in `scripts/boundaries.toml` (`[checks] trusted_paths`); `check-boundaries.py` requires it to cover
@@ -53,17 +53,17 @@ non-proof constant (generated matchers exempt) to have a review pair, and `Conse
 compiles alpha-equality, binder-kind and axiom pins. Primary statement: `Consensus.Review.ObligationsSufficient`, and
 its form on a class of runs `ObligationsSufficientOn` (at constant faults, the static adversary at full strength);
 secondaries: `RegimesRealizable`, `LogFaithful`, `HeldIffServed`. Challenge adds the Goldilocks endpoint and headline,
-`MeetsObligations` and `Consensus.Goldilocks.GoldilocksCorrect` (Goldilocks is a `CorrectProtocol` under the growing
+`MeetsObligations` and `Consensus.Goldilocks.GoldilocksCorrect` (Goldilocks is `Correct` under the growing
 adversary and its contract satisfies `Params.OptimalFaultTolerance`), the headline's explicit-excuse form
 `GoldilocksCorrectWithExcuses`, from `Instances/Goldilocks/Statements/Obligations.lean`.
 All three Goldilocks statements cover every vote binding. The endpoint includes outage
 resilience and sleepy safety and liveness as shape-claim fields, not separate comparator roots.
 Challenge also certifies the ePBS Goldilocks headline `Consensus.EpbsGoldilocks.EpbsGoldilocksCorrectAll`
 (`Instances/EpbsGoldilocks/Statements/Correct.lean`): for every parameter set `ep` and every finite validator
-type, if `3 * ep.fgSlots ≤ ep.timeout`, the direct ePBS family is a `CorrectProtocol` at `epbsContract ep` with
-no restriction of its valid runs (G4(a)); and, with no bound on the timeout, the laws, non-framing, nesting and
+type, if `3 * ep.fgSlots ≤ ep.timeout`, the direct ePBS family is `Correct` at `epbsAdvert ep` with
+no restriction of its valid runs (G4(a)); and, with no bound on the timeout, non-framing, nesting and
 final monotonicity hold on every valid run, and accountable safety up to hash collisions
-(`EpbsSafetyUnrestricted`). `2 ≤ ep.fgSlots` is the standing bound of every `EpbsParams`. Beyond the other
+(the rows of `RunTable` that assume no regime). `2 ≤ ep.fgSlots` is the standing bound of every `EpbsParams`. Beyond the other
 roots, its import closure is `Statements/Protocol`, `Statements/NetService`, `Spec/CallLog` and the rest of the
 ePBS Spec, all protected.
 
@@ -77,8 +77,9 @@ ePBS reads none of its files.
 **Reading the protected files.** The trusted layers have their order in `docs/definition.md`. For the protected
 files, read each surface on its own, in this order:
 
-1. Goldilocks (certified): `Instances/Goldilocks/Spec/{Common,FG,Frame,AC,Node,Run}`, then `AsChainShape.lean` and
-   `NodeAsChainShape.lean`, then `Statements/Obligations.lean`.
+1. Goldilocks (certified): `Instances/Goldilocks/Spec/{Common,FG,Frame,AC,Node,Run}`, then `NodeAsChainShape.lean` and
+   `AsChainShape.lean` for the node's wire format and handlers, then `Family.lean`, the protocol the headline is about,
+   then `Statements/Obligations.lean`. Only the endpoint `MeetsObligations` reads the compiled shape.
 2. EpbsGoldilocks (certified; it reuses the Goldilocks node Spec of step 1, so a change there also reaches it):
    `Instances/EpbsGoldilocks/Spec/{CallLog,Ballots,AC,ForkChoice,Confirmation,Settlement,Reads,Family}`, then
    `Statements/{Protocol,NetService,Correct}`.
