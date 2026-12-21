@@ -22,12 +22,19 @@ theorem dynasty_run (gp : FGParams) (c : List (FGBlock gp.n)) :
     dynasty.run gp c = DynastyRule.run gp c := by
   have hr : ∀ T : Tables, (dynasty.rule T : QuorumRule gp.n) = T.rule := fun T =>
     rule_ext (funext fun _ => funext fun A => decide_eq_decide.mpr (dynasty_passes T A))
-  unfold Mechanism.run DynastyRule.run
-  congr 1
-  funext o B
-  congr 1
-  funext s
-  rw [hr]
+  have hf : (fun (o : Option (ChainState gp.n × Tables)) (B : FGBlock gp.n) => o.bind fun s =>
+      (({ gp with quorum := dynasty.rule s.2 } : FGParams).stateTransition s.1 B).map
+        fun σ' => (σ', s.2.rotate s.1 σ')) =
+      fun o B => o.bind fun s => (({ gp with quorum := s.2.rule } : FGParams).stateTransition
+        s.1 B).map fun σ' => (σ', s.2.rotate s.1 σ') := by
+    funext o B
+    cases o with
+    | none => rfl
+    | some s =>
+      exact congrArg (fun Q : QuorumRule gp.n =>
+        (({ gp with quorum := Q } : FGParams).stateTransition s.1 B).map
+          fun σ' => (σ', s.2.rotate s.1 σ')) (hr s.2)
+  exact congrArg (fun f => c.foldl f (some (ChainState.init gp, Tables.genesis gp.genesis))) hf
 
 /-- **The general rule at `dynasty` is the dynasty rule.** -/
 theorem dynasty_quorum (gp : FGParams) : dynasty.quorum gp = DynastyRule.quorum gp := by
