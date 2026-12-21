@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldChains
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldChains
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable.Internal
 
 public section

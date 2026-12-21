@@ -2228,6 +2228,7 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldChains
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
@@ -2273,7 +2274,6 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Finality
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.FrameLag
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.FrameWindow
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Geo
-public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldChains
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViableHead

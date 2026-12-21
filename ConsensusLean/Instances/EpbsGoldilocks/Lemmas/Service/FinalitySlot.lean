@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
-public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldChains
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldChains
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 
 public section

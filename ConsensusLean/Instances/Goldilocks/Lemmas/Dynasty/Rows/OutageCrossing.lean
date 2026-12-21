@@ -6,7 +6,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Healing.Geometry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Store.Replay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Store.Tree
 import ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.WindowAnchors
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldChains
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldChains
 
 public section
 

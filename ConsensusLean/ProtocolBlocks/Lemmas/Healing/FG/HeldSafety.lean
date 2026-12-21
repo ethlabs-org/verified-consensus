@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldChains
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldChains
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
 
 /-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
