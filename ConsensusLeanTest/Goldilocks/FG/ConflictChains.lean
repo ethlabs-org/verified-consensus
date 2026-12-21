@@ -53,6 +53,8 @@ abbrev sp6 : AC.ACParams where
   c := 2
   two_le_c := le_rfl
 
+instance : sp6.toParams.fg.StockRule := ⟨rfl⟩
+
 /-- The node's AC. -/
 noncomputable abbrev Nd : NodeAC P6 := goldilocksNode sp6
 

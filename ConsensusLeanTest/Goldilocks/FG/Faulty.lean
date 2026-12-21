@@ -31,6 +31,8 @@ open FG
 /-- Four validators, `δt = 2`, genesis root `0`. -/
 abbrev gp4 : FGParams := ⟨4, by decide, 2, 0, .stock 4 (by decide)⟩
 
+instance : gp4.StockRule := ⟨rfl⟩
+
 /-- `q = 3` and `2q − n = 2` at `n = 4`. -/
 theorem gp4_quorum : gp4.q = 3 ∧ 2 * gp4.q - gp4.n = 2 := by decide
 
@@ -107,6 +109,8 @@ def P₄ : Params where
   slotTime_public := fun _ => one_dvd _
   genesisRoot := 0
   δt := 2
+
+instance : P₄.fg.StockRule := ⟨rfl⟩
 
 /-- Honest validator `0`. -/
 def v₀ : Fin P₄.n := ⟨0, by decide⟩

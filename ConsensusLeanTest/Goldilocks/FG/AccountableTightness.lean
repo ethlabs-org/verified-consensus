@@ -89,6 +89,8 @@ variable [NeZero n]
 /-- `n` validators, `δt = 2`, genesis root `0`. -/
 abbrev gp : FGParams := ⟨n, Nat.pos_of_neZero n, 2, 0, .stock n (Nat.pos_of_neZero n)⟩
 
+instance : (gp n).StockRule := ⟨rfl⟩
+
 theorem q_le : (gp n).q ≤ n := by simp only [FGParams.q]; omega
 
 /-- The signers of branch A: the `q` validators `[0, q)`. -/
@@ -137,12 +139,13 @@ def convicted : Finset (Fin n) :=
 finalizes its first block. -/
 theorem branch_F (vs : List (Fin n)) (hvs : (gp n).q ≤ vs.toFinset.card) (r₁ r₂ r₃ : Nat) :
     ((gp n).chainState
-      [⟨r₁, 1, 0, tvs n vs 1 0 none⟩, ⟨r₂, 2, 0, tvs n vs 2 r₁ (some (1, 0))⟩,
-       ⟨r₃, 3, 0, tvs n vs 3 r₂ (some (2, r₁))⟩]).map (fun σ => σ.F) = some r₁ := by
+      [⟨r₁, 1, 0, tvs n vs 1 0 none, 0⟩, ⟨r₂, 2, 0, tvs n vs 2 r₁ (some (1, 0)), 0⟩,
+       ⟨r₃, 3, 0, tvs n vs 3 r₂ (some (2, r₁)), 0⟩]).map (fun σ => σ.F) = some r₁ := by
   simp [FGParams.chainState, FGParams.stateTransition, ChainState.init, foldl_tvs_none,
-    foldl_tvs_some, mem_tvs, QuorumStep.heightEvents, QuorumStep.finalizePrune, QuorumStep.bestFinal,
-    QuorumStep.justifies, QuorumStep.timesOut, ChainState.advance,
-    ChainState.previousHeightJustified, ChainState.validAtt, Att.WellFormed, hvs, FGParams.KW]
+    foldl_tvs_some, mem_tvs, QuorumStep.heightEvents, QuorumStep.finalizePrune,
+    QuorumStep.bestFinal, QuorumStep.justifies, QuorumStep.timesOut, ChainState.advance,
+    ChainState.previousHeightJustified, ChainState.validAtt, Att.WellFormed,
+    (gp n).on_iff, hvs, FGParams.KW]
 
 theorem mem_bothAtts (a : Att n) : a ∈ bothAtts n ↔
     (∃ v : Fin n, v.val < (gp n).q ∧ (⟨v, 1, 0, false, none⟩ : Att n) = a) ∨

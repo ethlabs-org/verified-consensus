@@ -34,8 +34,9 @@ def Att.WellFormed {n : Nat} (a : Att n) : Prop := 1 ≤ a.h ∧ ∀ p ∈ a.fin
 instance {n : Nat} (a : Att n) : Decidable a.WellFormed :=
   inferInstanceAs (Decidable (1 ≤ a.h ∧ ∀ p ∈ a.fin.toList, p.1 < a.h))
 
-/-- What the FG sees of a block: root, slot, proposer and the attestation list
-(order and repeats are content). The proposer is carried but read by no FG function: the paper's
+/-- What the FG sees of a block: root, slot, proposer, the attestation list (order and repeats are
+content) and the input. The FG's own functions read neither the proposer nor the input: they carry
+both in the chain for the quorum rule, and the stock rule ignores them. The paper's
 `state_transition` proposer assertion is the run's credential (`stateTransition`,
 `docs/decisions.md` §"Goldilocks model choices"). -/
 structure FGBlock (n : Nat) where
@@ -47,8 +48,7 @@ structure FGBlock (n : Nat) where
   proposer : Fin n
   /-- The attestations that the block carries. -/
   atts : List (Att n)
-  /-- The block's input (the encoded transactions). The transition carries it into the chain for
-  the quorum rule; the stock rule does not read it. -/
+  /-- The block's input (the encoded transactions). -/
   input : Nat
 
 /-- A quorum rule: `Q.On c A` says whether the signers `A` are a quorum for the tests of a block

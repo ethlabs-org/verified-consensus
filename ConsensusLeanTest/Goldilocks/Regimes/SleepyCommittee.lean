@@ -22,7 +22,7 @@ open AC (ACParams Payload)
 
 /-- R.2 inclusion under growing faults at population-sized committees, over the default start. -/
 def PopulationIncludeSleepy : Prop :=
-  ∀ (sp : ACParams)
+  ∀ (sp : ACParams) [sp.toParams.fg.StockRule]
     (dg : Digest (List (FG.Att sp.n)) (Payload sp.n)) (H : Time → Set (Fin sp.n))
     (tr : GoldilocksTrace sp) (proposer : Nat → Fin sp.n) (ΔF : Time),
     sp.committeeSize = sp.n →
@@ -34,7 +34,7 @@ def PopulationIncludeSleepy : Prop :=
 
 /-- R.2 growth under growing faults at population-sized committees, over the default start. -/
 def PopulationGrowSleepy : Prop :=
-  ∀ (sp : ACParams)
+  ∀ (sp : ACParams) [sp.toParams.fg.StockRule]
     (dg : Digest (List (FG.Att sp.n)) (Payload sp.n)) (H : Time → Set (Fin sp.n))
     (tr : GoldilocksTrace sp) (proposer : Nat → Fin sp.n) (ΔF : Time) (k : Nat),
     sp.committeeSize = sp.n →
@@ -73,13 +73,13 @@ theorem committeeSleepy_full (hrun : Consensus.Goldilocks.Growing.GoldilocksRun 
 
 /-- **New ⇒ old at `K = full`: inclusion.** -/
 theorem includeSleepy_full (h : IncludeSleepy) : PopulationIncludeSleepy :=
-  fun sp dg H tr proposer ΔF hstock hrun hnc hsl =>
+  fun sp _ dg H tr proposer ΔF hstock hrun hnc hsl =>
     h sp dg H tr proposer ΔF _ (run_full hrun) hnc
       (Compose.Growing.CommitteeFacts.of_full hrun hnc hstock) hsl (committeeSleepy_full hrun hsl)
 
 /-- **New ⇒ old at `K = full`: growth.** -/
 theorem growSleepy_full (h : GrowSleepy) : PopulationGrowSleepy :=
-  fun sp dg H tr proposer ΔF k hstock hrun hnc hsl =>
+  fun sp _ dg H tr proposer ΔF k hstock hrun hnc hsl =>
     h sp dg H tr proposer ΔF k _ (run_full hrun) hnc
       (Compose.Growing.CommitteeFacts.of_full hrun hnc hstock) hsl (committeeSleepy_full hrun hsl)
 

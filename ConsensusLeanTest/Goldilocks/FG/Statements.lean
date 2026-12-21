@@ -58,7 +58,8 @@ theorem conflicting_finalizations :
 def tmo (h T : Nat) : Att 1 := ⟨0, h, T, true, none⟩
 
 theorem gate_keeps_target_quorum :
-    (gp1.chainState ([⟨1, 1, 0, [tv 1 0 none], 0⟩, ⟨2, 2, 0, [tv 2 1 none], 0⟩] : List (FGBlock 1))).map
+    (gp1.chainState
+      ([⟨1, 1, 0, [tv 1 0 none], 0⟩, ⟨2, 2, 0, [tv 2 1 none], 0⟩] : List (FGBlock 1))).map
       (fun σ => (σ.h, σ.target.card, decide σ.previousHeightJustified, σ.hF, σ.hj)) =
         some (2, 1, true, 0, 1) := by
   decide +kernel

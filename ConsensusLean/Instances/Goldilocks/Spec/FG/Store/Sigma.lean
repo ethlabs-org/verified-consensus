@@ -12,26 +12,28 @@ The FG state of a node (`specs/goldilocks/tex/shared/composition.tex` §"State";
 `Σ = (T, σ[·], F, J, h_j, h_max, attestations)`. The tree `Σ.T` is kept by root, the way the
 store tests it (a block enters only when no held block has its root), so a held root names one
 block; `Σ.σ` is kept by root too. `Σ.F` and `Σ.J` are blocks of the tree. The FG reads a block
-through `Block.fgView` (root, slot, proposer, attestations; the proposer is carried, not read)
-before `state_transition`, and its
+through `Block.fgView` (root, slot, proposer, attestations, input) before `state_transition`; its
+own functions carry the proposer and the input for the quorum rule and do not read them. Its
 parameters `Params.fg` are derived from the shared parameters. -/
 
 namespace Consensus.Goldilocks
 
-/-- The FG parameters derived from the shared parameters: `n`, `δ_t`, and genesis root. -/
+/-- The FG parameters derived from the shared parameters: `n`, `δ_t`, the genesis
+root and the quorum rule. -/
 def Params.fg (P : Params) : FG.FGParams := ⟨P.n, P.hn, P.δt, P.genesisRoot, P.quorum⟩
 
 /-- A node block: its FG payload is the attestation list. -/
 abbrev NodeBlock (P : Params) (ACP : Type) := Block P.n (List (FG.Att P.n)) ACP
 
-/-- What the FG sees of a block: root, slot, proposer and the attestation list (order and
-repeats kept). No FG function reads the proposer (`FGBlock`). -/
+/-- What the FG sees of a block: root, slot, proposer, the attestation list (order and repeats
+kept) and the input. The FG's own functions read neither the proposer nor the input; the stock
+quorum rule ignores them (`FGBlock`). -/
 def Block.fgView {n : Nat} {ACP : Type} (B : Block n (List (FG.Att n)) ACP) : FG.FGBlock n :=
   ⟨B.root, B.slot, B.proposer, B.fgPayload, B.input⟩
 
 /-- Genesis: the genesis root, no parent, slot `0`, input `0`, no attestations, the AC payload
 `acp₀`. Its proposer is the fixed index zero, independent of leader selection.
-(Its proposer, input and AC payload are never read by the transition.) -/
+(The transition never reads its proposer, input or AC payload: a chain excludes genesis.) -/
 def Params.genesisBlock (P : Params) {ACP : Type} (acp₀ : ACP) : NodeBlock P ACP where
   root := P.genesisRoot
   parent := none

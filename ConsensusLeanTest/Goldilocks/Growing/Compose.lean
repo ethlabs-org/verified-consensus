@@ -81,7 +81,8 @@ theorem outputsValid_const (hrun : Consensus.Goldilocks.GoldilocksRun proposer d
   always_statements.outputsValid sp dg _ tr proposer (goldilocksRun_const hrun) y i hy
 
 /-- R.7 `finalAccountable` over a fixed honest set, from the growing row. -/
-theorem finalAccountable_const (hrun : Consensus.Goldilocks.GoldilocksRun proposer dg H tr)
+theorem finalAccountable_const [sp.toParams.fg.StockRule]
+    (hrun : Consensus.Goldilocks.GoldilocksRun proposer dg H tr)
     (hnc : Compose.NoCollRun dg tr) {y z : Fin sp.n} (hy : y ∈ H) (hz : z ∈ H) (i j : Nat)
     (hne : ¬ Compatible (tr.HonestBlocks H) (tr.finalizedAt y i) (tr.finalizedAt z j)) :
     ∃ X₁ ∈ (tr.state y i).fg.tree, ∃ X₂ ∈ (tr.state z j).fg.tree,
@@ -99,7 +100,8 @@ theorem nonFraming_const (hrun : Consensus.Goldilocks.GoldilocksRun proposer dg 
     ha hb hv
 
 /-- R.7 `finalized_safe_below_third` over a fixed honest set, from the growing row. -/
-theorem finalizedSafe_const (hrun : Consensus.Goldilocks.GoldilocksRun proposer dg H tr)
+theorem finalizedSafe_const [sp.toParams.fg.StockRule]
+    (hrun : Consensus.Goldilocks.GoldilocksRun proposer dg H tr)
     (hnc : Compose.NoCollRun dg tr) (hf : Hᶜ.ncard < 2 * sp.toParams.q - sp.n)
     {y z : Fin sp.n} (hy : y ∈ H) (hz : z ∈ H) (i j : Nat) :
     Compatible (tr.HonestBlocks H) (tr.finalizedAt y i) (tr.finalizedAt z j) :=

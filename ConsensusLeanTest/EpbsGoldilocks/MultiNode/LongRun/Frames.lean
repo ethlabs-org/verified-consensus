@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.LongRun.Run
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
 
 @[expose] public section
 
@@ -103,10 +104,10 @@ theorem onBlock_init (as : List (FG.Att sp1.toParams.n)) :
       · contradiction, ?_⟩
     simp only [Block.fgView, hf, FG.QuorumStep.heightEvents, FG.QuorumStep.finalizePrune,
       FG.QuorumStep.bestFinal, FG.QuorumStep.justifies, FG.QuorumStep.timesOut, FG.ChainState.init,
-      FG.FGParams.q, Goldilocks.Params.fg, st0, Store.init, List.foldl_nil]
+      Goldilocks.Params.fg, st0, Store.init, List.foldl_nil]
     split_ifs with h1 h2
-    · exact absurd ((FG.FGParams.on_iff _).1 h1.1) hq
-    · exact absurd ((FG.FGParams.on_iff _).1 h2.1) hq
+    · exact absurd ((FG.QuorumRule.stock_on (hn := sp1.toParams.hn)).1 h1.1) hq
+    · exact absurd ((FG.QuorumRule.stock_on (hn := sp1.toParams.hn)).1 h2.1) hq
     · exact ⟨rfl, rfl, rfl⟩
   rw [ht]
   dsimp only
