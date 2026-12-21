@@ -24,6 +24,10 @@ structure EpbsParams where
   eager : Nat → Bool := fun _ => false
   /-- Public ingress budget, clipped to the environment's delivery bound. -/
   builderDelay : Nat := 0
+  /-- The FG quorum rule at the FG parameters of the run (`n`, the timeout and the genesis root).
+  By default it counts `⌈2n/3⌉` signers. -/
+  quorum : (gp : Goldilocks.FG.FGParams) → Goldilocks.FG.QuorumRule gp.n :=
+    fun gp => .stock gp.n gp.hn
 
 /-- A durable lock identifies a status child, never just its beacon root. -/
 structure Lock where
