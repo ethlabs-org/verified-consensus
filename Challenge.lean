@@ -33,10 +33,10 @@ is fixed before execution; its failure need not be observed. That the regimes oc
 theorem Consensus.Goldilocks.goldilocksCorrectWithExcuses : Consensus.Goldilocks.GoldilocksCorrectWithExcuses := sorry
 
 /-- For every parameter set `ep`: optimal fault-tolerance fractions; on every valid run, at any
-timeout, the rows of the property table that assume no regime; and, if `3 * ep.fgSlots ≤ ep.timeout`,
-the direct ePBS family is `Correct` with no restriction of its valid runs, its regimes occur, and
-every run that respects the schedule and sleep rules meets the table or names a failed binding.
-`2 ≤ ep.fgSlots` is the standing bound of every `EpbsParams`. -/
+timeout, the rows of the property table that assume no regime; and, if `3 * ep.fgSlots ≤
+ep.timeout`, the direct ePBS family is `Correct` with no restriction of its valid runs, its
+regimes occur, and every run that respects the schedule and sleep rules meets the table or names a
+failed binding. `2 ≤ ep.fgSlots` is the standing bound of every `EpbsParams`. -/
 theorem Consensus.EpbsGoldilocks.epbsGoldilocksCorrectAll : Consensus.EpbsGoldilocks.EpbsGoldilocksCorrectAll := sorry
 
 end
