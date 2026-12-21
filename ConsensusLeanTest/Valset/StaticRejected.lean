@@ -9,7 +9,7 @@ The readers of the statement are the fields of the protocol's own node, so a pro
 changes its set has nothing to invent. Goldilocks with the stock rule fails at its own node. -/
 
 namespace Consensus.Goldilocks.DynastyRule
-open Model FG OneLayer Shape Goldilocks.AsChainShape
+open Model FG Shape Goldilocks.AsChainShape
 
 /-- The dynasty rule is never the stock rule: it passes nobody after a refused block. -/
 theorem quorum_ne_stock (gp : FGParams) : quorum gp ≠ .stock gp.n gp.hn := by
