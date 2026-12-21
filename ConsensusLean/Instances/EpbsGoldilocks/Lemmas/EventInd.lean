@@ -124,6 +124,34 @@ theorem deliverLog_calls (nd : EngineNode ep E) (o) (t : Time) :
   erw [releaseAllLog_calls ρ y L₀, runDutiesLog_calls ρ y L₀, runDutiesLog_state]
   rfl
 
+/-- The engine induction for ePBS, with the obligations stated on the logged operations. -/
+theorem eventInd_of_log {ρ : Model.Run (epbsFamily ep) E} {y : V}
+    {L₀ : Local ep (Model.pubOf E)}
+    {Due : (Model.protoOf (epbsFamily ep) E).Duty → Prop}
+    {J : EngineNode ep E → List (Model.protoOf (epbsFamily ep) E).Object →
+      List (LogEntry (params L₀)) → List (Model.protoOf (epbsFamily ep) E).Object → Prop}
+    (record : ∀ nd R ℓ c cs d, Model.Accepts (Model.protoOf (epbsFamily ep) E) nd.seen c →
+      J nd R ℓ (c :: cs) → J ⟨(recordOwnLog nd.st c
+      (Model.digests (P := Model.protoOf (epbsFamily ep) E) ρ.hash c) d).1, nd.seen ++ [c]⟩
+      (R ++ [c]) (ℓ ++ (recordOwnLog nd.st c
+        (Model.digests (P := Model.protoOf (epbsFamily ep) E) ρ.hash c) d).2) cs)
+    (skip : ∀ nd R ℓ c cs, ¬ Model.Accepts (Model.protoOf (epbsFamily ep) E) nd.seen c →
+      J nd R ℓ (c :: cs) → J nd R ℓ cs)
+    (act : ∀ nd R ℓ d, Due d → ρ.ownKey y ∈ ρ.sel ((Model.protoOf (epbsFamily ep) E).role d) →
+      J nd R ℓ [] → J ⟨(actLog nd.st d).1.1, nd.seen⟩ R (ℓ ++ (actLog nd.st d).2)
+        (ρ.signedCandidate y d (actLog nd.st d).1.2))
+    (gossip : ∀ nd R ℓ t, J nd R ℓ [] →
+      J nd R ℓ (Model.gossipCandidates (Model.protoOf (epbsFamily ep) E) nd.st t)) :
+    ρ.EventInd (stepCalls L₀) y Due J where
+  record nd R ℓ c cs d ha hJ :=
+    cast (congrArg (fun L => J ⟨L, nd.seen ++ [c]⟩ (R ++ [c]) _ cs) (recordOwnLog_state _ _ _ _)) <|
+      record nd R ℓ c cs d ha hJ
+  skip := skip
+  act nd R ℓ d hD hd hJ :=
+    cast (congrArg (fun x : _ × _ => J ⟨x.1, nd.seen⟩ R _ (ρ.signedCandidate y d x.2))
+      (actLog_state _ _)) <| act nd R ℓ d hD hd hJ
+  gossip := gossip
+
 end Engine
 
 /-! ## Handler steps -/
@@ -255,16 +283,13 @@ theorem digestsOk_iff : DigestsOk ρ Ok ↔ ∀ o x : (Model.protoOf (epbsFamily
 
 theorem Steps.eventInd (h : Steps nd₀.st Ok I) (s : Supplies Ok I) (hd : DigestsOk ρ Ok)
     (Due : Duty → Prop) :
-    Model.Run.EventInd ρ (stepCalls nd₀.st) y Due fun nd _ ℓ _ => I nd.st ℓ where
-  record nd _ ℓ c _ d _ hI :=
-    cast (congrArg (fun L => I L _) (recordOwnLog_state _ _ _ _)) <|
-      h.recordOwn (L := nd.st) (ℓ := ℓ) s d
-        (hd c c (by obtain ⟨a, m, cs⟩ := c; exact List.mem_cons_self)) hI
-  skip _ _ _ _ _ _ hI := hI
-  act nd _ ℓ d _ _ hI :=
-    cast (congrArg (fun x : _ × _ => I x.1 _) (actLog_state _ _)) <|
-      h.act (L := nd.st) (ℓ := ℓ) s d hI
-  gossip _ _ _ _ hI := hI
+    Model.Run.EventInd ρ (stepCalls nd₀.st) y Due fun nd _ ℓ _ => I nd.st ℓ :=
+  eventInd_of_log (J := fun nd _ ℓ _ => I nd.st ℓ)
+    (fun nd _ ℓ c _ d _ hI => h.recordOwn (L := nd.st) (ℓ := ℓ) s d
+      (hd c c (by obtain ⟨a, m, cs⟩ := c; exact List.mem_cons_self)) hI)
+    (fun _ _ _ _ _ _ hI => hI)
+    (fun nd _ ℓ d _ _ hI => h.act (L := nd.st) (ℓ := ℓ) s d hI)
+    (fun _ _ _ _ hI => hI)
 
 end Lift
 
