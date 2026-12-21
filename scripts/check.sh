@@ -1364,6 +1364,56 @@ selftest_comparator_config() {
   return "$rc"
 }
 
+# --- step 9b: review manifest (REPORT ONLY) ------------------------------------------------------------
+# `spec-surface manifest` over the comparator roots (the statements of COMPARATOR_STATEMENTS, one root per module):
+# the declarations of ConsensusLean they reach (theorems only in the trusted and protected modules), per-root totals
+# and the module -> roots map. Printed as NOTEs with the time it took; nothing is gated yet.
+step_manifest() {
+  local t0=$EPOCHREALTIME
+  printf '%s\n' "${SPEC_MODULES[@]}" "${PROTECTED_MODULES[@]}" >"$WORK/manifest-protected.txt"
+  "${SURFACE[@]}" manifest --protected "$WORK/manifest-protected.txt" --modules "${COMPARATOR_STATEMENTS[@]}" \
+    >"$WORK/manifest.tsv" || { echo "  manifest failed"; return 1; }
+  echo "  NOTE  manifest (report): $(grep -c '^decl' "$WORK/manifest.tsv") declaration rows in $(grep -c '^module' "$WORK/manifest.tsv") modules, $(awk -v a="$t0" -v b="$EPOCHREALTIME" 'BEGIN { printf "%.1f", b - a }') s"
+  awk -F'\t' '$1 == "root" { printf "  NOTE  manifest root %s: %s declarations, %s files, %s lines, %s modules in the import closure, %s external constants\n", $2, $3, $4, $5, $6, $7 }' \
+    "$WORK/manifest.tsv"
+}
+# The manifest of each fixture CheckFixtures.Manifest.<m>, its module and root label read as Base's: the baseline lists
+# exactly the expected rows; a new dependency through an abbreviation body, a field default or an instance body adds
+# the row of the newly reached definition; a proof-only edit leaves the manifest unchanged.
+selftest_manifest() {
+  set +e
+  local rc=0 m dep d
+  printf 'CheckFixtures.Manifest.%s\n' Base AbbrevDep DefaultDep InstanceDep ProofOnly >"$WORK/manifest-fx-protected.txt"
+  for m in Base AbbrevDep DefaultDep InstanceDep ProofOnly; do
+    "${SURFACE[@]}" manifest --within CheckFixtures.Manifest --protected "$WORK/manifest-fx-protected.txt" \
+      --modules "CheckFixtures.Manifest.$m" >"$WORK/manifest.raw" || { echo "  manifest failed: $m"; rc=1; }
+    sed -E "s/\b$m\b/Base/g" "$WORK/manifest.raw" >"$WORK/manifest.$m"
+  done
+  d="$(awk -F'\t' '$1 == "decl" { print $2, $6, $7 }' "$WORK/manifest.Base")"
+  if [[ "$d" == "Manifest.Config structure Base
+Manifest.Config.width._default field-default Base
+Manifest.Pick structure Base
+Manifest.Stmt def Base
+Manifest.bound abbrev Base
+Manifest.instPickNat instance Base
+Manifest.two_lt_three theorem Base
+Manifest.w def Base" ]]; then
+    echo "  ok: the baseline lists the statement, abbreviation, structures, field default, instance and theorem only"
+  else echo "  Manifest.Base: unexpected rows:"; cat "$WORK/manifest.Base"; rc=1; fi
+  grep -qP '^root\tBase\t8\t1\t' "$WORK/manifest.Base" && echo "  ok: the baseline totals count 8 declarations in 1 file" ||
+    { echo "  Manifest.Base: unexpected totals"; grep '^root' "$WORK/manifest.Base"; rc=1; }
+  for m in AbbrevDep:viaAbbrev DefaultDep:viaDefault InstanceDep:viaInstance; do
+    dep="${m#*:}" m="${m%%:*}"
+    d="$(diff "$WORK/manifest.Base" "$WORK/manifest.$m")"
+    if grep -qP "^> decl\tManifest\.$dep\t" <<<"$d"; then echo "  ok: $m adds the row of Manifest.$dep"
+    else echo "  Manifest.$m: expected an added row for Manifest.$dep; diff:"; echo "$d"; rc=1; fi
+  done
+  if d="$(diff "$WORK/manifest.Base" "$WORK/manifest.ProofOnly")"; then echo "  ok: ProofOnly (a proof-only edit) leaves the manifest unchanged"
+  else echo "  Manifest.ProofOnly: the manifest changed:"; echo "$d"; rc=1; fi
+  set -e
+  return "$rc"
+}
+
 # --- steps 10, 11: lake check / lake comparator (bwrap sandbox; SKIP and listed CI-only without it) -----
 have_bwrap() { command -v bwrap >/dev/null; }
 step_lake_check() {
@@ -1600,7 +1650,7 @@ run_step() {
     echo "DEFER $label (the other --split part)"; deferred+=("$label"); return 0
   fi
   # After a failed build, the steps that read build outputs would report on stale artifacts: not run.
-  if ((build_failed)) && [[ " 1b 3 3b 3c 4 5 6 9 10 11 14 " == *" ${label%% *} "* ]]; then
+  if ((build_failed)) && [[ " 1b 3 3b 3c 4 5 6 9 9b 10 11 14 " == *" ${label%% *} "* ]]; then
     skip_step "$label" "not run: step 1 failed, so the build outputs it reads may be stale"; return 0
   fi
   if ((plan)); then
@@ -1747,6 +1797,9 @@ run_step "8 vendored files (scripts/vendor.sha256)" step_vendor
 run_if "$do_comparator_config" "no change to the statements, the challenge, comparator.json or the solution's imports" \
   "9 comparator config" step_comparator_config
 run_selftest "9 comparator config self-test (fixtures/comparator: configs, challenges)" selftest_comparator_config
+run_if "$do_comparator_config" "no change to the statements, the challenge, comparator.json or the solution's imports" \
+  "9b review manifest (REPORT ONLY)" step_manifest
+run_selftest "9b review manifest self-test (CheckFixtures.Manifest)" selftest_manifest
 full_only "10 lake check (+ fixtures/lakecheck-{bad,good})" step_lake_check
 # leanchecker skips the noconst-exempt parents (step 5); step 10's replay covers them, when it runs.
 [[ "$mode" != full ]] || have_bwrap || ((${#NOCONST_EXEMPT[@]} == 0)) || ci_only+=("kernel replay of ${NOCONST_EXEMPT[*]} (lake check)")
