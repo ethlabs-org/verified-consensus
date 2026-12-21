@@ -39,19 +39,20 @@ replay geometry; no stock FG execution is used. -/
 theorem selected_HZ_le_hmax
     (G : HeldStoreGeometry horizon tr H) {g : Time}
     (hH : (H (Healing.cutZ P g)).Nonempty)
-    (hz0 : 0 ≤ Healing.cutZ P g) (hzb : Healing.cutZ P g ≤ horizon)
+    (hzb : Healing.cutZ P g ≤ horizon)
     {j : Nat} (hj : FirstCutAfter tr j (Healing.cutZ P g))
     {z : Fin P.n} {m : Nat}
     (hm0 : 0 ≤ tr.time m) (hmb : tr.time m ≤ horizon)
     (hm : ∀ k < m, tr.time k ≤ tr.time m) (hz : z ∈ H (tr.time m))
-    (relay : ∀ x ∈ H (Healing.cutZ P g), ∀ B ∈ (tr.state x j).fg.tree,
-      (tr.state z m).fg.hmax ≤ ((tr.state x j).fg.σ B.root).h →
-        B ∈ (tr.state z m).fg.tree) :
+    (relay : ∀ x i t, 0 ≤ t → t ≤ Healing.cutZ P g → (∀ k < i, tr.time k ≤ t) → x ∈ H t →
+      ∀ B ∈ (tr.state x i).fg.tree,
+        (tr.state z m).fg.hmax ≤ ((tr.state x i).fg.σ B.root).h →
+          B ∈ (tr.state z m).fg.tree) :
     HZ tr H g ≤ (tr.state z m).fg.hmax := by
   exact HZ_le_hmax_of_relay hH hj
-    (fun x hx => (G.cache x j _ hz0 hzb hj.1 hx).2.2.2.2.2.1) relay
-    (fun x hx B hB hBz =>
-      G.shared_state x j _ z m _ hz0 hzb hj.1 hx hm0 hmb hm hz B hB hBz)
+    (fun x i t ht htZ hi hx => (G.cache x i t ht (htZ.trans hzb) hi hx).2.2.2.2.2.1) relay
+    (fun x i t ht htZ hi hx B hB hBz =>
+      G.shared_state x i t z m _ ht (htZ.trans hzb) hi hx hm0 hmb hm hz B hB hBz)
     (G.cache z m _ hm0 hmb hm hz).2.2.2.2.1
 
 /-- The selected frame comparison is the same store-level argument as the

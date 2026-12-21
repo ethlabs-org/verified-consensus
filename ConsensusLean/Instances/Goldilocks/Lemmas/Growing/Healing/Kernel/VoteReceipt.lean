@@ -65,11 +65,9 @@ theorem high_origin_frozen_head_at
     ((AC.frameIn_of_callAt hrj hzj hcz').2 hW't) hW (hW'r.trans hWr.symm)
   subst W'
   have hOW := hOD.trans hDW
-  have hzZ : z ∈ H (max (tr.time j) (cutZ sp.toParams g)) :=
-    hp.run.antitone (max_le hjr (hlab.trans (ts_le_of_fastLock_at hp.run hfl))) hz
   have hWz : W ∈ (tr.state z j).fg.tree :=
     (frame_tree_subset_at hp.run hp.noColl hzj hcz).2 hW't
-  have hZj := cutZ_lt_of_anc_at hp ho hzZ hWz hOW
+  have hZj := cutZ_lt_of_anc_at hp ho hzj hWz hOW
   have hjt' : tr.time j ≤ sp.ts l + sp.Δ := by
     rw [hes] at hjt
     exact hjt
@@ -79,8 +77,6 @@ theorem high_origin_frozen_head_at
       ⟨z, j, tr.time j, hp.run.time_nonneg j, fun _ hq => hm hq.le, hzj, hWz⟩ hOW hg).elim
   have hctj : tr.time c ≤ tr.time j := hm hcj
   have hacc₀ := ACTrace.upTo_acceptAt.mp hacc |>.2
-  have hzc : z ∈ H (max (tr.time c) (cutZ sp.toParams g)) :=
-    hp.run.antitone (max_le hctj hZj.le) hzj
   have hzc₀ := hp.run.antitone hctj hzj
   have hWc : W ∈ (tr.state z c).fg.tree := by
     obtain ⟨ellC, hcC, heC⟩ := hacc₀
@@ -89,7 +85,7 @@ theorem high_origin_frozen_head_at
     exact (frame_tree_subset_at hp.run hp.noColl hzc₀ hcC).2
       ((AC.accept_new sp hrC hzc₀ ⟨ellC, hcC', heC⟩).1 ellC hcC')
   have hgc : g ≤ tr.time c := by
-    have hcZ := cutZ_lt_of_anc_at hp ho hzc hWc hOW
+    have hcZ := cutZ_lt_of_anc_at hp ho hzc₀ hWc hOW
     have := ProtocolBlocks.lt_cutZ sp g
     have := AC.le_gbar g
     have := sp.toParams.hΔ

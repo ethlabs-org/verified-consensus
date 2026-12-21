@@ -7,6 +7,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SnapshotHeight
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
 
 public section
@@ -15,8 +16,8 @@ public section
 
 The writer of a high origin is honest at its write and at `c_z` (`HighOrigin`). It accepted each
 counted head, above the origin, before `t_j + 2Δ` (`fastLock_writer_at`). The head is not
-genesis, which is low at the snapshot (`not_genesis_above_at`), and an acceptance of it by a
-node honest at the later of the acceptance and `c_z` is after `c_z` (`cutZ_lt_of_anc_at`). So
+genesis, which is low at the snapshot (`not_genesis_above_at`), and an acceptance of it by an
+honest node is after `c_z` (`cutZ_lt_of_anc_at`). So
 `c_z < t_j + 2Δ`, hence `c_z ≤ t_j`, as both are slot starts. No fault count.
 -/
 
@@ -62,12 +63,8 @@ theorem ResetPremisesUpTo.not_genesis_above_at {cm : Time → Finset (Fin sp.n)}
   have hbnd := (Store.cache_invariants _ _ _ _ hreachZ).2.2.2.2.1 _ hGZ
   rw [show (sp.toParams.genesisBlock (goldilocksNode sp).genesisPayload).root =
       sp.toParams.genesisRoot from rfl, Store.σ_genesis hreachZ] at hbnd
-  have hmax : (tr.state x kZ).fg.hmax ≤ HZ tr H g := by
-    refine le_csSup (((Set.finite_range fun v => (tr.state v kZ).fg.hmax).subset ?_).bddAbove)
-      ⟨x, hxZ, kZ, hkZ, rfl⟩
-    rintro _ ⟨v, _, c', hc', rfl⟩
-    obtain rfl := hc'.unique hkZ
-    exact ⟨v, rfl⟩
+  have hmax : (tr.state x kZ).fg.hmax ≤ HZ tr H g :=
+    hmax_le_HZ_at_snapshot hkZ hxZ
   change 1 ≤ (tr.state x kZ).fg.hmax at hbnd
   omega
 
@@ -103,11 +100,7 @@ theorem ResetPremisesUpTo.cutZ_le_ts_of_highOrigin_at
   have hHvq : Hv ∈ (tr.state x q).fg.tree :=
     (frame_tree_subset_at hrun hp.noColl hxq hcq).2
       ((AC.accept_new sp hrq hxq ⟨ellq, hcq', heq⟩).1 ellq hcq')
-  have hxmax : x ∈ H (max (tr.time q) (cutZ sp.toParams g)) := by
-    rcases le_total (tr.time q) (cutZ sp.toParams g) with h | h
-    · rw [max_eq_right h]; exact hxZ
-    · rw [max_eq_left h]; exact hxq
-  have hck := cutZ_lt_of_anc_at hp ho hxmax hHvq hBHv
+  have hck := cutZ_lt_of_anc_at hp ho hxq hHvq hBHv
   have hqt' : tr.time q < sp.ts j + 2 * sp.Δ := hqt
   rw [ProtocolBlocks.cutZ_eq] at hck ⊢
   refine (AC.ts_le_iff sp).2 ?_

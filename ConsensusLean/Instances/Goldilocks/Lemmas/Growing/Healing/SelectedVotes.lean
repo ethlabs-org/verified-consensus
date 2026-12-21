@@ -8,6 +8,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.LockWrit
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Transport
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Transfer
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Next
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SnapshotHeight
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVoteTransfer
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
@@ -79,12 +80,8 @@ theorem selected_not_genesis_above_origin
   have hb := (G.cache x c (Healing.cutZ sp.toParams g) hz0 hzb hsnap.1 hxz).2.2.2.2.1
     _ hsgen.1
   rw [hgroot, hsgen.2.1] at hb
-  have hmax : (tr.state x c).fg.hmax ≤ Healing.Growing.HZ tr H g := by
-    refine le_csSup (((Set.finite_range fun v => (tr.state v c).fg.hmax).subset ?_).bddAbove)
-      ⟨x, hxz, c, hsnap, rfl⟩
-    rintro _ ⟨v, _, c', hc', rfl⟩
-    obtain rfl := hc'.unique hsnap
-    exact ⟨v, rfl⟩
+  have hmax : (tr.state x c).fg.hmax ≤ Healing.Growing.HZ tr H g :=
+    Healing.Growing.hmax_le_HZ_at_snapshot hsnap hxz
   omega
 
 theorem selected_origin_cutZ_le_label_geometry
