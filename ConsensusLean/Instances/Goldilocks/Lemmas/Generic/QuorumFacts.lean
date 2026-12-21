@@ -14,16 +14,6 @@ namespace Consensus.Goldilocks
 
 variable {P : Params} {A : NodeAC P}
 
-open Classical in
-/-- The healthy supply implies the sleepy fact, by the law `meet`. -/
-theorem HonestPass.faultyFail
-    {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b : Time}
-    (anti : Antitone H) (h : HonestPass tr H b) : FaultyFail tr H b := by
-  intro y i X Y hy hi hX hY hp hF
-  obtain ⟨v, hv⟩ := P.quorum.meet hF (h y i X Y hy hi hX hY hp)
-  simp only [Finset.mem_inter, Finset.mem_filter, Finset.mem_univ, true_and] at hv
-  exact hv.1 (anti hi hv.2)
-
 /-- How `FaultyFail` is used: a passed quorum has a signer outside the faulty set. -/
 theorem exists_honest_of_not_on {n : Nat} {Q : FG.QuorumRule n} {c : List (FG.FGBlock n)}
     {S F : Finset (Fin n)} (hF : ¬ Q.On c F) (hS : Q.On c S) : ∃ v ∈ S, v ∉ F := by
@@ -36,7 +26,7 @@ open Classical in
 theorem faultyFail_of_card [P.fg.StockRule] {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b : Time}
     (h0 : ∀ i, 0 ≤ tr.time i) (hf : ∀ t, 0 ≤ t → t ≤ b → (H t)ᶜ.ncard < P.fg.q) :
     FaultyFail tr H b := by
-  intro y i X Y _ hi _ _ _ hF
+  intro y i X Y _ hi _ _ hF
   have h := (FG.FGParams.on_iff (gp := P.fg)).1 hF
   have h2 := hf _ (h0 i) hi
   have e : (Finset.univ.filter (· ∉ H (tr.time i)) : Finset (Fin P.n)).card =
@@ -75,17 +65,6 @@ theorem honest_on_of_faults [P.fg.StockRule] {H : Set (Fin P.n)} (hf : 3 * Hᶜ.
     rw [Set.ncard_add_ncard_compl, Nat.card_eq_fintype_card, Fintype.card_fin]
   have hp : 1 ≤ P.n := P.hn
   omega
-
-open Classical in
-/-- The use of `HonestPass`: the validators honest at the acceptance of `X` are a quorum for it. -/
-theorem HonestPass.on_parent {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b : Time}
-    (h : HonestPass tr H b) (anti : Antitone H) {y : Fin P.n} {i : Nat} {X Y : A.Blk}
-    (hy : y ∈ H (tr.time i)) (hi : tr.time i ≤ b) (hX : tr.AcceptAt y i X)
-    (hY : Y ∈ (tr.state y i).fg.tree) (hp : X.parent = some Y.root) :
-    P.quorum.On ((tr.state y i).fg.σ Y.root).chain
-      (Finset.univ.filter (· ∈ H (tr.time i))) :=
-  P.quorum.on_mono (fun v hv => by simpa using anti hi (by simpa using hv))
-    (h y i X Y hy hi hX hY hp)
 
 /-! ### What `CertsAgree` gives about held blocks -/
 
