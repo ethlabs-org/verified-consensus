@@ -117,6 +117,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Composition.RequestSource
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Economics.FirstCheck
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGAttObj
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget.Count
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Apply
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Blocked
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Calls
