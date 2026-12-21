@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts
 public import ConsensusLean.ProtocolBlocks.Lemmas.Growing.Compose.Retention
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Run
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
@@ -158,6 +159,31 @@ theorem accept_of_proposesAt (hnc : Compose.NoCollRun dg tr)
     hroot (hnc.upTo _) hp (hq p) hX'
   rw [Trace.upTo_state tr p hle1] at hm hpost
   exact ⟨((RunTrace.upTo_acceptAt _).mp hacc).2, hm, hpost⟩
+
+/-- **The proposer is the first honest node to accept its proposal.** Another honest node takes the
+block from the proposer, which would have accepted it before. -/
+theorem firstAccept_of_proposesAt (hnc : Compose.NoCollRun dg tr)
+    (hroot : (P.genesisBlock A.genesisPayload).RootOk dg)
+    (hq : ∀ y, ({ A with initial := ini y } : NodeAC P).Requirements)
+    {p k} {X : A.Blk} (hp : p ∈ H (tr.time k)) (hX : tr.ProposesAt p k X) :
+    tr.FirstAcceptAt H p k X := by
+  have hacc := (hrun.accept_of_proposesAt hnc hroot hq hp hX).1
+  refine ⟨hp, hacc, fun m hm z hz hzX => ?_⟩
+  have hpX : X.proposer ∈ H (tr.time m) :=
+    hX.2.1 ▸ hrun.antitone (hrun.time_mono hm.le) hp
+  obtain ⟨j, hj, hown⟩ := hrun.block_unforgeable z m X hz ⟨true, hzX⟩ hpX
+  rw [hX.2.1] at hown
+  have hjk : j < k := hj.trans_lt hm
+  have hk0 := hrun.time_nonneg k
+  have hle : ∀ q < k, tr.time q ≤ tr.time k := fun q hq => hrun.time_mono hq.le
+  have hj1 := (Healing.accept_of_ownBlockAt_from (hrun.upTo hk0) hroot (hnc.upTo _) hp (hq p)
+    ((RunTrace.upTo_ownBlockAt _).mpr ⟨hrun.time_mono hjk.le, hown⟩)).2.1
+  rw [Trace.upTo_state tr p fun q hq => hle q (by omega)] at hj1
+  have hXk := hrun.tree_mono_at hk0 hle hp hjk hj1
+  have hnone := (Compose.accept_facts (hrun.upTo hk0) hp
+    ((RunTrace.upTo_acceptAt _).mpr ⟨le_rfl, hacc⟩)).2.2.1
+  rw [Trace.upTo_state tr p hle] at hnone
+  exact Option.some_ne_none _ ((show _ = some X from hXk).symm.trans hnone)
 
 theorem proposal_parent_held (hnc : Compose.NoCollRun dg tr)
     (hroot : (P.genesisBlock A.genesisPayload).RootOk dg)
