@@ -416,6 +416,39 @@ def Consensus.Model.guardRefusals._f #3550214315/4262168813
 def Consensus.Model.guardRefusals._sunfold #1577235591/802519648
 def Consensus.Model.guardRefusals._unsafe_rec #1577235591/1882628709
 def Consensus.Model.guardRefusals.match_1 #20616052/4028911469
+## ConsensusLean.Spec.Model.Leaders
+induct Consensus.Model.Leaders : {O : Consensus.OutputSchema} → Consensus.Model.ProtocolFamily O → Type
+  #1905006226/-
+def Consensus.Model.Leaders._sizeOf_1 #1304250816/503002616
+def Consensus.Model.Leaders._sizeOf_inst #101494134/229257499
+def Consensus.Model.Leaders.casesOn : {O : Consensus.OutputSchema} → {F : Consensus.Model.ProtocolFamily O} → {motive : Consensus.Model.Leaders F → Sort u} → (t : Consensus.Model.Leaders F) → ((grid : Consensus.Model.Public → Consensus.Blocks.TimeGrid) → (role : (pub : Consensus.Model.Public) → Consensus.Blocks.Slot → (F pub).Role) → motive { grid := grid, role := role }) → motive t := fun {O} {F} {motive} t mk => Consensus.Model.Leaders.rec.{u} (fun grid role => mk grid role) t
+  #2221171437/1641321016
+def Consensus.Model.Leaders.ctorIdx #1304250816/1986334930
+def Consensus.Model.Leaders.grid : {O : Consensus.OutputSchema} → {F : Consensus.Model.ProtocolFamily O} → Consensus.Model.Leaders F → Consensus.Model.Public → Consensus.Blocks.TimeGrid := fun O F self => self.1
+  #534498342/1244954926
+ctor Consensus.Model.Leaders.mk : {O : Consensus.OutputSchema} → {F : Consensus.Model.ProtocolFamily O} → (Consensus.Model.Public → Consensus.Blocks.TimeGrid) → ((pub : Consensus.Model.Public) → Consensus.Blocks.Slot → (F pub).Role) → Consensus.Model.Leaders F
+  #349651809/-
+def Consensus.Model.Leaders.mk._flat_ctor #349651809/2606849814
+theorem Consensus.Model.Leaders.mk.inj #2272806604/-
+theorem Consensus.Model.Leaders.mk.injEq #2271843121/-
+def Consensus.Model.Leaders.mk.noConfusion : {O : Consensus.OutputSchema} → {F : Consensus.Model.ProtocolFamily O} → {P : Sort u} → {grid : Consensus.Model.Public → Consensus.Blocks.TimeGrid} → {role : (pub : Consensus.Model.Public) → Consensus.Blocks.Slot → (F pub).Role} → {grid' : Consensus.Model.Public → Consensus.Blocks.TimeGrid} → {role' : (pub : Consensus.Model.Public) → Consensus.Blocks.Slot → (F pub).Role} → Eq.{1} { grid := grid, role := role } { grid := grid', role := role' } → (Eq.{1} grid grid' → HEq.{1} role role' → P) → P := fun {O} {F} {P} {grid} {role} {grid'} {role'} eq k => id.{u} (Consensus.Model.Leaders.noConfusion.{u} ⋯ ⋯ ⋯ k)
+  #2643994540/1276940723
+theorem Consensus.Model.Leaders.mk.sizeOf_spec #3345526116/-
+def Consensus.Model.Leaders.noConfusion : {P : Sort u} → {O : Consensus.OutputSchema} → {F : Consensus.Model.ProtocolFamily O} → {t : Consensus.Model.Leaders F} → {O' : Consensus.OutputSchema} → {F' : Consensus.Model.ProtocolFamily O'} → {t' : Consensus.Model.Leaders F'} → Eq.{2} O O' → HEq.{2} F F' → HEq.{1} t t' → Consensus.Model.Leaders.noConfusionType.{u} P t t' := fun {P} {O} {F} {t} {O'} {F'} {t'} eq_1 eq_2 eq_3 => Eq.ndrec.{imax 2 u, 2} (motive := fun {O'} => {F' : Consensus.Model.ProtocolFamily O'} → {t' : Consensus.Model.Leaders F'} → HEq.{2} F F' → HEq.{1} t t' → Consensus.Model.Leaders.noConfusionType.{u} P t t') (fun {F'} {t'} eq_2 eq_3 => Eq.ndrec.{u, 2} (motive := fun {F'} => {t' : Consensus.Model.Leaders F'} → HEq.{1} t t' → Consensus.Model.Leaders.noConfusionType.{u} P t t') (fun {t'} eq_3 => Eq.ndrec.{u, 1} (Consensus.Model.Leaders.casesOn.{u} t fun grid role k => k ⋯ ⋯) ⋯) ⋯ eq_3) eq_1 eq_2 eq_3
+  #2293487838/3553281965
+def Consensus.Model.Leaders.noConfusionType #3537311659/1312829105
+def Consensus.Model.Leaders.progress : {O : Consensus.OutputSchema} → {F : Consensus.Model.ProtocolFamily O} → Consensus.Model.Leaders F → (V : Type) → [inst : Fintype.{0} V] → [inst_1 : DecidableEq.{1} V] → Consensus.Progress (Consensus.Model.sysOf O F V) Consensus.Blocks.ProgressReq := fun {O} {F} L V [Fintype.{0} V] [DecidableEq.{1} V] => let __External := Consensus.Model.sysExternal O F V; { toExternal := __External, holds := fun π c s e p x => Consensus.Model.Leaders.progress.match_1.{1} (fun π => Prop) π (fun ρ => Consensus.Blocks.PatternRecurrence p (Prod.fst.{0, 0} x) (fun s => Prod.snd.{0, 0} x (L.role (Consensus.Model.pubOf p.env) s)) (L.grid (Consensus.Model.pubOf p.env)) ρ c s e) fun m => Consensus.Blocks.NotReadyOn p m.val c s e, mono := ⋯, shrink := ⋯, submit_irrel := ⋯ }
+  #172582212/1518291898
+theorem Consensus.Model.Leaders.progress._proof_3 #472820447/-
+theorem Consensus.Model.Leaders.progress._proof_4 #1770033299/-
+theorem Consensus.Model.Leaders.progress._proof_5 #2291227441/-
+def Consensus.Model.Leaders.progress.match_1 #1271716835/4162592156
+recursor Consensus.Model.Leaders.rec : {O : Consensus.OutputSchema} → {F : Consensus.Model.ProtocolFamily O} → {motive : Consensus.Model.Leaders F → Sort u} → ((grid : Consensus.Model.Public → Consensus.Blocks.TimeGrid) → (role : (pub : Consensus.Model.Public) → Consensus.Blocks.Slot → (F pub).Role) → motive { grid := grid, role := role }) → (t : Consensus.Model.Leaders F) → motive t
+  #3043904559/-
+def Consensus.Model.Leaders.recOn : {O : Consensus.OutputSchema} → {F : Consensus.Model.ProtocolFamily O} → {motive : Consensus.Model.Leaders F → Sort u} → (t : Consensus.Model.Leaders F) → ((grid : Consensus.Model.Public → Consensus.Blocks.TimeGrid) → (role : (pub : Consensus.Model.Public) → Consensus.Blocks.Slot → (F pub).Role) → motive { grid := grid, role := role }) → motive t := fun {O} {F} {motive} t mk => Consensus.Model.Leaders.rec.{u} mk t
+  #2221171437/2424996855
+def Consensus.Model.Leaders.role : {O : Consensus.OutputSchema} → {F : Consensus.Model.ProtocolFamily O} → Consensus.Model.Leaders F → (pub : Consensus.Model.Public) → Consensus.Blocks.Slot → (F pub).Role := fun O F self => self.2
+  #2757179107/2336764387
 ## ConsensusLean.Spec.Model.Objects
 induct Consensus.Model.Auth : Nat → Type → Type
   #1217220144/-
