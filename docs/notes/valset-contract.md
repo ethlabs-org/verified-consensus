@@ -75,7 +75,9 @@ failed authenticated quorums. `uses` is exactly the per-cut snapshot-pair projec
 
 `EngineReadouts.consumed` derives tests at cut i+1 from event i, its participant
 and transition pre/post states. Cut zero, missing events and unrelated-node cuts
-have no tests. The adopted tip is a state reader. `EngineReadouts.Pinned` fixes
+have no tests. The adopted tip is a state reader. The readers are typed over a
+weighted protocol family (`Model.WProtocolFamily`), so a direct family can supply them;
+for a compiled shape their field types are definitionally the shape's. `EngineReadouts.Pinned` fixes
 events and accepted finality targets to engine readers in
 `DynamicExtractionFaithful`; it is not enough to call arbitrary readers canonical.
 Every honest nonempty final read has a no-later passed event whose authenticated

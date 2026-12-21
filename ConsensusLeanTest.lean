@@ -191,6 +191,7 @@ public import ConsensusLeanTest.Shape.Realizable
 public import ConsensusLeanTest.Shape.Vacuity
 public import ConsensusLeanTest.Tactic.LinarithFrontEnd
 public import ConsensusLeanTest.Valset.Controls
+public import ConsensusLeanTest.Valset.EngineReadouts
 public import ConsensusLeanTest.Valset.Members
 
 set_option linter.style.longFile 0  -- generated import-only root: length grows with the library

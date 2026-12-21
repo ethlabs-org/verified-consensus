@@ -153,15 +153,13 @@ theorem epoch_clock (t due E : Nat) (Δ stable : Time) (ht : t ≤ due)
     omega
   rw [hn, Nat.cast_add, add_mul]
   exact add_le_add hs (le_refl _)
-theorem EngineReadouts.consumed_zero {O : OutputSchema} {Info : Type}
-    [DecidableEq Info] [Countable Info] {F : Shape.WChainShapeFamily O Info}
-    (R : EngineReadouts F V) (r : (Shape.WSys F V).Run) (v : V) :
+theorem EngineReadouts.consumed_zero {O : OutputSchema} {F : Model.WProtocolFamily O}
+    (R : EngineReadouts F V) (r : (Model.wsysOf O F V).Run) (v : V) :
     R.consumed r v 0 = ∅ := rfl
 
-theorem EngineReadouts.consumed_unrelated {O : OutputSchema} {Info : Type}
-    [DecidableEq Info] [Countable Info] {F : Shape.WChainShapeFamily O Info}
-    (R : EngineReadouts F V) (r : (Shape.WSys F V).Run) (v : V) (i : Nat)
-    (e : Model.Event V (Model.protoOf (Shape.compiled (Shape.unweighted F)) r.1).Object)
+theorem EngineReadouts.consumed_unrelated {O : OutputSchema} {F : Model.WProtocolFamily O}
+    (R : EngineReadouts F V) (r : (Model.wsysOf O F V).Run) (v : V) (i : Nat)
+    (e : Model.Event V (F (Model.pubOf r.1)).Object)
     (event : r.2.events[i]? = some e) (other : e.node ≠ v) :
     R.consumed r v (i + 1) = ∅ := by
   simp only [EngineReadouts.consumed, event]

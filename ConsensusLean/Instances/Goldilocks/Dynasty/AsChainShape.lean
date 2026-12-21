@@ -283,7 +283,7 @@ noncomputable def governingAt (S : Setup) (epochOf : Nat → Nat) {V : Type} [Fi
 consecutive states. Zero populations have neither tests nor an adopted chain. -/
 noncomputable def engineReadouts (S : Setup) (epochOf : Nat → Nat)
     (V : Type) [Fintype V] [DecidableEq V] :
-    Valset.EngineReadouts (goldilocks S epochOf) V where
+    Valset.EngineReadouts (Shape.compiledW (goldilocks S epochOf)) V where
   events _E key _ pre st :=
     if hn : 1 ≤ Fintype.card V then
       events epochOf key (pre.1 hn) (st.1 hn)

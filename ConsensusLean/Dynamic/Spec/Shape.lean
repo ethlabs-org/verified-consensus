@@ -45,27 +45,25 @@ variable {V : Type} [Fintype V] [DecidableEq V]
 variable {S : WSystem V}
 
 /-- Model-owned state readers, supplied independently of the correctness
-adapter. No validity predicate or event result is chosen by a proof witness. -/
-structure EngineReadouts {O : OutputSchema} {Info : Type}
-    [DecidableEq Info] [Countable Info] (F : Shape.WChainShapeFamily O Info)
+adapter. No validity predicate or event result is chosen by a proof witness.
+They read a weighted protocol family, so a compiled shape and a direct family
+supply them alike; for a compiled shape the field types are the shape's own. -/
+structure EngineReadouts {O : OutputSchema} (F : Model.WProtocolFamily O)
     (V : Type) [Fintype V] [DecidableEq V] where
   events : (E : Env V) → (key : Fin (Fintype.card V) ≃ V) →
-    Model.Event V (Model.protoOf (Shape.compiled (Shape.unweighted F)) E).Object →
-    (Model.protoOf (Shape.compiled (Shape.unweighted F)) E).State →
-    (Model.protoOf (Shape.compiled (Shape.unweighted F)) E).State → Set (TestEvent V)
+    Model.Event V (F (Model.pubOf E)).Object →
+    (F (Model.pubOf E)).State → (F (Model.pubOf E)).State → Set (TestEvent V)
   accepted : (E : Env V) → (key : Fin (Fintype.card V) ≃ V) →
-    Model.Event V (Model.protoOf (Shape.compiled (Shape.unweighted F)) E).Object →
-    (Model.protoOf (Shape.compiled (Shape.unweighted F)) E).State →
-    (Model.protoOf (Shape.compiled (Shape.unweighted F)) E).State → TestEvent V → Option Ledger
-  adopted : (E : Env V) → V →
-    (Model.protoOf (Shape.compiled (Shape.unweighted F)) E).State → Ledger
+    Model.Event V (F (Model.pubOf E)).Object →
+    (F (Model.pubOf E)).State → (F (Model.pubOf E)).State → TestEvent V → Option Ledger
+  adopted : (E : Env V) → V → (F (Model.pubOf E)).State → Ledger
   /-- Current governing tables, with their applied sets, from fork-local engine state. -/
   governing : (E : Env V) → (key : Fin (Fintype.card V) ≃ V) → V →
-    (Model.protoOf (Shape.compiled (Shape.unweighted F)) E).State → Set (Source V)
+    (F (Model.pubOf E)).State → Set (Source V)
 
-def EngineReadouts.consumed {O : OutputSchema} {Info : Type}
-    [DecidableEq Info] [Countable Info] {F : Shape.WChainShapeFamily O Info}
-    (R : EngineReadouts F V) (r : (Shape.WSys F V).Run) (v : V) : Nat → Set (TestEvent V)
+def EngineReadouts.consumed {O : OutputSchema} {F : Model.WProtocolFamily O}
+    (R : EngineReadouts F V) (r : (Model.wsysOf O F V).Run) (v : V) :
+    Nat → Set (TestEvent V)
   | 0 => ∅
   | i + 1 => match r.2.events[i]? with
     | none => ∅
@@ -73,9 +71,8 @@ def EngineReadouts.consumed {O : OutputSchema} {Info : Type}
         R.events r.1 r.2.key e (r.2.stateBefore i v).st (r.2.stateBefore (i + 1) v).st
       else ∅
 
-def EngineReadouts.acceptance {O : OutputSchema} {Info : Type}
-    [DecidableEq Info] [Countable Info] {F : Shape.WChainShapeFamily O Info}
-    (R : EngineReadouts F V) (r : (Shape.WSys F V).Run) (v : V) :
+def EngineReadouts.acceptance {O : OutputSchema} {F : Model.WProtocolFamily O}
+    (R : EngineReadouts F V) (r : (Model.wsysOf O F V).Run) (v : V) :
     Nat → TestEvent V → Option Ledger
   | 0, _ => none
   | i + 1, test => match r.2.events[i]? with
@@ -84,10 +81,9 @@ def EngineReadouts.acceptance {O : OutputSchema} {Info : Type}
         R.accepted r.1 r.2.key e (r.2.stateBefore i v).st (r.2.stateBefore (i + 1) v).st test
       else none
 
-def EngineReadouts.Pinned {O : OutputSchema} {Info : Type}
-    [DecidableEq Info] [Countable Info] {F : Shape.WChainShapeFamily O Info}
-    (R : EngineReadouts F V) (I : Interface (Shape.WSys F V))
-    (D : ExecutionData (Shape.WSys F V)) : Prop :=
+def EngineReadouts.Pinned {O : OutputSchema} {F : Model.WProtocolFamily O}
+    (R : EngineReadouts F V) (I : Interface (Model.wsysOf O F V))
+    (D : ExecutionData (Model.wsysOf O F V)) : Prop :=
   (∀ r, I.runKey r = r.2.key) ∧
   (∀ r v i, I.events r v i = R.consumed r v i ∧
     I.adoptedChain r v i = R.adopted r.1 v (r.2.stateBefore i v).st ∧
@@ -101,7 +97,7 @@ canonical. The engine reader implementation itself still needs concrete model re
 structure DynamicShapeAdapter (O : OutputSchema) (Info : Type)
     [DecidableEq Info] [Countable Info] (V : Type) [Fintype V] [DecidableEq V] where
   shape : Shape.WChainShapeFamily O Info
-  engine : EngineReadouts shape V
+  engine : EngineReadouts (Shape.compiledW shape) V
   interface : Interface (Shape.WSys shape V)
   execution : ExecutionData (Shape.WSys shape V)
 
