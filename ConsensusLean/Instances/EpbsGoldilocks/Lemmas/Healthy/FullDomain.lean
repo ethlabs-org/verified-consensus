@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.FGLine
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
@@ -11,6 +12,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RunFrame
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 
 /-! # A status child of `b` in the domain at a read without a slot bound
 
@@ -64,7 +66,7 @@ or has a held child `C` binding `st₀` below a viable block `E` named by an hon
 a signer in `Hs`, above `H`). `E` is the entry below the top height or the justification `Σ.J`:
 the witnesses are `b` and honestly attested blocks, and `E` has a strict descendant (the top
 block, or the justification's justifier). -/
-theorem viable_or_child {sp : Goldilocks.AC.ACParams}
+theorem viable_or_child {sp : Goldilocks.AC.ACParams} [sp.toParams.fg.StockRule]
     {st : Goldilocks.Store sp.toParams (Header sp.n)} {acp₀ : Header sp.n}
     (hr : st.Reachable acp₀) {Hs : Set (Fin sp.n)} (hq : Hsᶜ.ncard < sp.toParams.fg.q) (H : Nat)
     {b : Beacon sp.n} {st₀ : Status}

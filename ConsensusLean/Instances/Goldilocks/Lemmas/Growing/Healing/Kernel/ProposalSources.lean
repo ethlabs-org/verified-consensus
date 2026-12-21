@@ -22,7 +22,7 @@ variable {sp : ACParams}
 variable {hold : Time}
 
 /-- Post-drain live high locks are compatible with each bounded high origin. -/
-theorem ResetPremisesUpTo.proposal_stored_locks_compatible_old_at
+theorem ResetPremisesUpTo.proposal_stored_locks_compatible_old_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {p : Fin sp.n} {i u : Nat} (hpH : p ∈ H (tr.time i))

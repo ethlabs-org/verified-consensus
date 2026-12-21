@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.G
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Optimistic.Check
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.Inclusion
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockFacts
 
 public section
 
@@ -23,7 +24,7 @@ open AC (ACParams Payload)
 
 /-- **Optimistic inclusion, under growing faults, at a committee.** -/
 theorem optimistic_inclusion : OptimisticInclusion := by
-  intro sp dg H tr proposer ΔF K hopt hrun hnc hKB hsl hCS p P hP hU hQ y t j ht hy hw hj
+  intro sp _ dg H tr proposer ΔF K hopt hrun hnc hKB hsl hCS p P hP hU hQ y t j ht hy hw hj
   have hΔ := sp.toParams.hΔ
   obtain ⟨p₀, kP, hpr, hph, hPa, hkP⟩ := hP
   have hPs := Compose.Growing.proposesAt_slot_eq hPa hkP
@@ -35,7 +36,8 @@ theorem optimistic_inclusion : OptimisticInclusion := by
   have hsync := sleepyServiceBefore_of_syncOnAt hrun hsl.1 b
   have hB := sleepyBoundsFrom_of_sleepyRunAt hrun.antitone hsl b
   have hBK := hCS.boundsFrom b
-  have hinv := Compose.Growing.sleepy_invariant_at hrun hnc hKB hb0 hsync hB hBK
+  have hinv := Compose.Growing.sleepy_invariant_at hrun hnc hKB hb0 hsync
+    (Compose.Growing.SleepyKernel.faultyFail_of_two hrun hB.two) hBK
   have hcs : 0 < sp.committeeSize := by
     have := hCS.2 p (sp.ts p) le_rfl (by linarith)
     rw [hKB.hsize] at this

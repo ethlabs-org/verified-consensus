@@ -18,10 +18,6 @@ namespace Consensus.EpbsGoldilocks.FGProjection
 
 open Goldilocks
 
-/-- The ePBS parameters name the stock quorum rule. -/
-instance {ep : EpbsParams} {p : Model.Public} {hn : 0 < p.n} :
-    (clock ep p hn).toParams.fg.StockRule := ⟨rfl⟩
-
 variable {P : Goldilocks.Params} {ACP : Type}
 
 /-- The FG calls `ℓs` of validator `v`, in order, from `s` to `s'`, each by `FGLabel.Step`. -/

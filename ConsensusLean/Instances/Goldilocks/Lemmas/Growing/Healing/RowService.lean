@@ -63,7 +63,7 @@ private theorem record_step_at {ini : Fin sp.n → (goldilocksNode sp).State}
 
 /-- The finality pair of a signature of a node honest at its signing names a held entry below the
 signed entry. -/
-private theorem signed_fin_pair_entry_at
+private theorem signed_fin_pair_entry_at [sp.toParams.fg.StockRule]
     {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     {y : Fin sp.n} {k : Nat} (hy : y ∈ H (tr.time k)) {att : FG.Att sp.n}
@@ -122,7 +122,7 @@ private theorem sourceChain_down {B C : AC.Blk sp.n (List (FG.Att sp.n))}
   · obtain ⟨O, s, ho, hCO⟩ := Compose.Growing.onHealedChain_iff.mp hC
     exact Or.inr ⟨hc, Compose.Growing.onHealedChain_iff.mpr ⟨O, s, ho, hBC.trans hCO⟩⟩
 
-private theorem sourceChain_pair {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+private theorem sourceChain_pair [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     (B C : AC.Blk sp.n (List (FG.Att sp.n)))
     (hB : HighOrCovered tr H g a b B) (hC : HighOrCovered tr H g a b C) :
@@ -142,7 +142,8 @@ private theorem sourceChain_pair {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
         hc.s1 hB hjb ho').symm).symm
   · exact Compose.Growing.healed_sources_compatible_at hp.run hp.noColl hc.s1 hB hC
 
-private theorem signed_sourceChain_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+private theorem signed_sourceChain_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)}
+    {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y : Fin sp.n} {k : Nat} {att : FG.Att sp.n}
     (hyz : y ∈ H (max (cutZ sp.toParams g) (tr.time k))) (hs : tr.SignAt y k att)
@@ -168,7 +169,8 @@ private theorem signed_sourceChain_at {cm : Time → Finset (Fin sp.n)} {βK : �
   exact ⟨E, hE, sourceChain_down (honest_anc_of_store_anc_at hi0 hle hy hEC) hCy, hEr,
     hEh.trans (by rw [hfg]; exact hCh), hET⟩
 
-private theorem source_entry_eq_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+private theorem source_entry_eq_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)}
+    {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {B B' E E' : AC.Blk sp.n (List (FG.Att sp.n))}
     (hchain : HighOrCovered tr H g a b B) (hchain' : HighOrCovered tr H g a b B')
@@ -190,7 +192,7 @@ set_option linter.unusedVariables false in
 /-- **A high record entry is the high-chain entry of its height**: a record of a node honest at
 `t ≤ b` after its cuts and at `c_z`, with a target, timeout or lock entry at `h ≥ H_z + 1`, names
 the root of every entry at `h` below a bounded high origin. -/
-theorem record_entry_eq_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem record_entry_eq_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y : Fin sp.n} {i : Nat} {t : Time} (ht0 : 0 ≤ t) (hle : ∀ q < i, tr.time q ≤ t)
     (hyz : y ∈ H (max (cutZ sp.toParams g) t)) (htb : t ≤ b) {h r : Nat} (hh : HZ tr H g + 1 ≤ h)
@@ -239,7 +241,8 @@ theorem record_entry_eq_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
 
 /-- The target and timeout fields of a high entry's attestation, signed by a node honest at its
 signing and at `c_z`, do not require its predecessor to be high. -/
-private theorem sign_target_before_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+private theorem sign_target_before_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)}
+    {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y : Fin sp.n} {k : Nat} (hyz : y ∈ H (max (cutZ sp.toParams g) (tr.time k)))
     {att : FG.Att sp.n}
@@ -264,7 +267,8 @@ private theorem sign_target_before_at {cm : Time → Finset (Fin sp.n)} {βK : �
 
 /-- A node honest at `t ≤ b`, after its cuts, and at `c_z` has no recorded timeout at a high
 height. -/
-private theorem timeout_empty_before_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+private theorem timeout_empty_before_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)}
+    {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y : Fin sp.n} {t : Time} (ht0 : 0 ≤ t) (hyz : y ∈ H (max (cutZ sp.toParams g) t))
     (htb : t ≤ b) :
@@ -293,7 +297,7 @@ private theorem timeout_empty_before_at {cm : Time → Finset (Fin sp.n)} {βK :
 set_option linter.unusedVariables false in
 /-- Finite normalization of a high signature's target and timeout fields, for a signer honest
 at its signing and at `c_z`. -/
-theorem row_target_of_sign_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem row_target_of_sign_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {z : Fin sp.n} {j : Nat} (hzz : z ∈ H (max (cutZ sp.toParams g) (tr.time j)))
     {att : FG.Att sp.n}
@@ -325,7 +329,7 @@ theorem row_target_of_sign_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
 
 /-- Historical signatures of a node honest at its signing and at `c_z` carry the exact
 predecessor (of a height whose previous height is justified) when that predecessor is high. -/
-theorem row_of_sign_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem row_of_sign_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {z : Fin sp.n} {j : Nat} (hzz : z ∈ H (max (cutZ sp.toParams g) (tr.time j)))
     {att : FG.Att sp.n}
@@ -378,7 +382,7 @@ theorem row_of_sign_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
 /-- A bounded same-height report of a node honest at the report and at `c_z` supplies a signature
 of it by the report's time, including the case where previously signed content suppresses the
 call. -/
-theorem sign_of_report_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem sign_of_report_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {z : Fin sp.n} {r : Nat} (hzz : z ∈ H (max (cutZ sp.toParams g) (tr.time r)))
     {ell : ACLabel (goldilocksNode sp)} {C : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -445,7 +449,7 @@ theorem sign_of_report_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
 
 /-- A bounded same-height report of a node honest at the report and at `c_z` supplies the exact
 entry attestation, with historical finality permission checked at the actual signing cut. -/
-theorem row_of_report_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem row_of_report_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {z : Fin sp.n} {r : Nat} (hzz : z ∈ H (max (cutZ sp.toParams g) (tr.time r)))
     {ell : ACLabel (goldilocksNode sp)} {C : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -473,7 +477,8 @@ theorem row_of_report_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
 /-- Same-height reports, by `d`, from every node honest at `d` and at `c_z` yield a quorum of
 nodes honest at a later `e ∈ [d, b]` and at `c_z` with exact entry signatures by `d`. The fault
 bound at `e` gives the quorum. Historical reports count without any freshness assumption. -/
-theorem row_signers_of_reports_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem row_signers_of_reports_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)}
+    {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {T : AC.Blk sp.n (List (FG.Att sp.n))} {y : Fin sp.n} {m : Nat} {t : Time} (ht : 0 ≤ t)
     (hle : ∀ q < m, tr.time q ≤ t) (hy : y ∈ H t) (hT : T ∈ (tr.state y m).fg.tree)

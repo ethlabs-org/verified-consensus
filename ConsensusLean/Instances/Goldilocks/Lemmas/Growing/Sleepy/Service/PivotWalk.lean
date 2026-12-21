@@ -75,7 +75,8 @@ private theorem proposal_upTo {ini} (hrun : Growing.GoldilocksRun proposer dg H 
 
 /-- **The proposal walk from `D` to `Q` is through viable heads**, for `D` of the proposal's frame
 above every old origin (lifted at `t_s`). -/
-private theorem proposal_suffix_viable_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+private theorem proposal_suffix_viable_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {p : Fin sp.n} {s i : Nat} (hp : p ∈ H (tr.time i))
     (hf : 2 * (H (tr.time i))ᶜ.ncard < sp.n)
     {ℓp : ACLabel (goldilocksNode sp)} {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)}
@@ -100,7 +101,8 @@ private theorem proposal_suffix_viable_at {ini} (hrun : Growing.GoldilocksRun pr
 /-- A live lock block of the proposal's anchor sits below the proposer's own lock write of the
 slot of a stored lock live at the proposal, written up to it (`lock_write_at`; unlocking and
 `live_locks` only move locks back, keeping slot and expiry). -/
-theorem proposal_live_lock_below_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem proposal_live_lock_below_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {p : Fin sp.n} {i : Nat} (hp : p ∈ H (tr.time i))
     {Φ : AC.Frm sp.n (List (FG.Att sp.n))} (hΦ : FrameOK Φ) (hΦU : Φ.tree ⊆ tr.HonestBlocksAt H)
     {t : Time} {σ : Int} {V : AC.View sp.n} {A₁ : AC.ACState sp.n}
@@ -117,7 +119,8 @@ held, supported at slot `s − 1` (`proposal_best_toward_from`) and compatible w
 of the slot of a stored lock live at the proposal, is below the proposal's head: the live locks of
 the walk sit below such writes (`proposal_live_lock_below_at`), and the children towards `O` win
 (`AC.anc_getHead`). -/
-theorem proposal_walk_passes_from {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem proposal_walk_passes_from [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {a κ b : Time} (hsync : SleepyServiceFrom tr H ΔF a κ b) {σ₀ : Nat}
     {p : Fin sp.n} {s i : Nat} (hp : p ∈ H (tr.time i))
     {ℓp : ACLabel (goldilocksNode sp)} {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)}
@@ -143,10 +146,11 @@ theorem proposal_walk_passes_from {ini} (hrun : Growing.GoldilocksRun proposer d
 
 set_option linter.unusedVariables false in
 /-- **The proposal walk passes every old origin**: the origin is held by the proposer (or below
-its `Σ.F`, below the walk's start), so viable or at or below `F` (`held_origin_viable_at`,
+its `Σ.F`, below the walk's start), so viable or at or below `F` (`held_origin_viable_read`,
 `2 f_d < n` at `d = t_s`); the proposer's live locks sit below origins, compatible with it (S1);
 and the children towards it win (`proposal_best_toward_from`, `AC.anc_getHead`). -/
-theorem proposal_walk_passes_old_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem proposal_walk_passes_old_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hsync : SleepyServiceBefore tr H ΔF b)
     (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {s i : Nat}
     (hp : p ∈ H (tr.time i))
@@ -237,7 +241,8 @@ private theorem proposal_no_optimistic_at {ini} (hrun : Growing.GoldilocksRun pr
 hold), so at its proposal and at every slot-`s` vote. For a voter honest at its vote, the earlier
 slot-`s` votes by nodes honest at them are assumed to be `P` (the caller's strong induction on the
 cut). -/
-theorem pivot_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
+theorem pivot_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
     {b : Time} (hsync : SleepyServiceBefore tr H ΔF b) (hB : SleepyBoundsFrom tr H 0 b)
     (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))

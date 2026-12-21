@@ -24,7 +24,7 @@ theorem transition_empty (gp : FG.FGParams) {σ : FG.ChainState gp.n} {B : FG.FG
   unfold FG.FGParams.stateTransition
   rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨hs, fun a h => by rw [ha] at h; cases h⟩)]
   refine ⟨_, rfl, ?_⟩
-  simp only [ha, FG.FGParams.heightEvents, FG.FGParams.finalizePrune]
+  simp only [ha, FG.QuorumStep.heightEvents, FG.QuorumStep.finalizePrune]
   split <;> split_ifs <;> rfl
 
 /-- `update_finality` keeps the blocks and the chain states. -/

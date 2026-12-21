@@ -48,7 +48,8 @@ open Goldilocks
 variable {sp : Goldilocks.AC.ACParams}
 
 /-- **A non-viable tip has a viable child of the honest rows' status.** -/
-theorem tipChild_viable {st : Store sp.toParams (Header sp.n)} {acp₀ : Header sp.n}
+theorem tipChild_viable [sp.toParams.fg.StockRule] {st : Store sp.toParams (Header sp.n)}
+    {acp₀ : Header sp.n}
     (hr : st.Reachable acp₀) {Hs : Set (Fin sp.n)} (hq : Hsᶜ.ncard < sp.toParams.fg.q)
     {X : Beacon sp.n} (hX : X ∈ st.tree) (hFX : st.Anc st.F X) {s : Status}
     (hRow : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, a.val ∈ Hs → 0 < a.h →

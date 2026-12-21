@@ -20,7 +20,7 @@ variable {hold : Time}
 
 /-- The post-drain cast finality is genesis, below a pre-slot origin, or below a healed member
 whose label is strictly below the cast slot. -/
-theorem reset_vote_finality_source_or_covered_at
+theorem reset_vote_finality_source_or_covered_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {u : Nat} (hR : drainTime sp a ≤ sp.ts u)
@@ -80,7 +80,7 @@ theorem reset_vote_finality_source_or_covered_at
     hp.low_finalized_below_origin_at ht hj hy hjb (by omega) ho hrb⟩
 
 /-- Every bounded pre-slot high origin below a target bounds the cast finality. -/
-theorem reset_vote_finality_below_bound_at
+theorem reset_vote_finality_below_bound_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {u j : Nat} (hR : drainTime sp a ≤ sp.ts u)

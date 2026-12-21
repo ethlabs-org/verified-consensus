@@ -191,7 +191,8 @@ service, the healed family of `a` at the floors
 the split slot `σ = cleanLabel a + 2k + 1` (`t_σ + 8Δ = drainTime a + 4Δ`); the slot counts and
 the committee counts from the lock floor and conviction below a third through `b` come from the
 participation; `healed_frontier_at` concludes. -/
-theorem healthy_healed_frontier_at {T : Time} {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem healthy_healed_frontier_at [sp.toParams.fg.StockRule] {T : Time}
+    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     {hold : Time}
     (hpT : ResetPremisesUpTo tr H proposer dg g ΔF a T cm βK hold)
     (hdrain : Healing.drainTime sp a + 4 * sp.Δ ≤ T) (hTb : T ≤ b)
@@ -261,7 +262,8 @@ reset premises up to `T` inside the deep quarantine, with the drain of `a` at le
 `a` satisfies S1 and S2 through `b`
 (`healthy_healed_frontier_at`); the quarantine ends `4Δ` after the drain at the latest. At
 `T = c_z + 4DΔ` nothing is circular: the premises up to `T` take the quarantine arm. -/
-theorem healthy_high_source_cover_at {T : Time} {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem healthy_high_source_cover_at [sp.toParams.fg.StockRule] {T : Time}
+    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     {hold : Time}
     (hpT : ResetPremisesUpTo tr H proposer dg g ΔF a T cm βK hold)
     (hT : ResetPremisesUpTo.InQuarantine sp g T)

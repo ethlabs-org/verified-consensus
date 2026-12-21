@@ -83,6 +83,8 @@ theorem meetsObligations_growing : ShapeObligations (goldilocks S) (K S A) := by
   have hδ : ∀ pub : {pub : Model.Public // 1 ≤ pub.n},
       3 + (A.signGap + 3) / 4 ≤ (S.params pub.1 pub.2).toParams.δt := fun _ =>
     signGap_δt A
+  have stock (pub : {pub : Model.Public // 1 ≤ pub.n}) :
+      (S.params pub.1 pub.2).toParams.fg.StockRule := ⟨rfl⟩
   choose C hC using fun pub : {pub : Model.Public // 1 ≤ pub.n} =>
     goldilocksACCorrectLocal_of_healing
       (goldilocks_ac_healing (sign := S.sign pub.1) (G := A.signGap)

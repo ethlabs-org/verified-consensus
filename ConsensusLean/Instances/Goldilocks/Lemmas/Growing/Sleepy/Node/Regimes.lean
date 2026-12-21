@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Induction
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.TransferLater
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Defs
@@ -25,7 +26,7 @@ between its events, ready at `t` (honest at `t`, every cut before `i` at a time 
 
 * `ReadySafeOn tr H c t₀ t₁`: agreement of the reads of two ready nodes and monotonicity of a
   ready node's reads, at read times in `[t₀, t₁]`, inside the blocks held while honest;
-* `sleepy_safe_at`: `ReadySafeOn tr H catchUp 0 b` from the finite service, the count shapes
+* `sleepy_safe_at`: `ReadySafeOn tr H catchUp 0 b` from the finite service, `FaultyFail`
   through `b`, and the committee premises of a slot dictionary `K` (`CommitteeFacts`,
   `CommitteeBoundsFrom K 0 b`). Agreement is `read_compatible_at`; a ready read is the effective
   record (`ready_read_record_at`), which only extends (`effective_record_mono_at`). -/
@@ -87,16 +88,17 @@ private theorem read_effective_at
       obtain ⟨hR', hr'⟩ := AC.lookup_eq_some hl
       exact absurd ⟨R', hR', hr'⟩ hn
 
-/-- **Finite ready-reader safety under growing faults** through `b`, from the finite service and
-the count shapes through `b`. -/
+/-- **Finite ready-reader safety under growing faults** through `b`, from the finite service,
+the committee bounds and `FaultyFail` through `b`. It counts no faulty validators outside the
+committees and holds for any quorum rule. -/
 theorem sleepy_safe_at {ini}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {ΔF b : Time} (hb : 0 ≤ b)
     (hsync : Compose.Growing.SleepyServiceBefore tr H ΔF b)
-    (hB : Compose.Growing.SleepyBoundsFrom tr H 0 b) {K : AC.CommitteeDict sp.n}
+    (hF : FaultyFail tr H b) {K : AC.CommitteeDict sp.n}
     (hKB : CommitteeFacts tr H K) (hBK : CommitteeBoundsFrom tr H K 0 b) :
     ReadySafeOn tr H (catchUp sp) 0 b := by
-  have hinv := sleepy_invariant_at hrun hnc hKB hb hsync hB hBK
+  have hinv := sleepy_invariant_at hrun hnc hKB hb hsync hF hBK
   refine ⟨fun y z i j t t' hi hj _ _ ht0 htb ht0' htb' hy hz => ?_,
     fun y i j t t' hi hj _ _ hij htt ht0 htb hy hy' => ?_⟩
   · exact hinv.read_compatible_at hrun hnc ht0 hi.1 htb hy.1 ht0' hj.1 htb' hz.1 t t'

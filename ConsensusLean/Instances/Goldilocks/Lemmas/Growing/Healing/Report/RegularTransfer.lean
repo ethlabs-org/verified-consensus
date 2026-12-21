@@ -402,7 +402,7 @@ theorem regular_next_votes_of_windowWitness_atWith
   · exact htransfer
 
 /-- V-B8 over the fixed-maximum shadow window; the stock-window version remains open. -/
-theorem regular_later_heads_at
+theorem regular_later_heads_at [sp.toParams.fg.StockRule]
     {g ΔF b : Time} {s₀ s N M : Nat} {isTop : Prop}
     {J D : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts N + sp.Δ) M isTop J)

@@ -18,7 +18,7 @@ namespace Consensus.Goldilocks.Healing.Growing
 /-- **G1.9 (b) under growing faults:** every acceptance by a node honest at its cut caches its
 replay-finalized target, when fewer than a third of the validators are compromised by the cut. -/
 theorem cache_acceptance : CacheAcceptance := by
-  intro sp proposer dg H tr ini hrun hnc y k B hy hf3 hB Fs hFs hroot
+  intro sp _ proposer dg H tr ini hrun hnc y k B hy hf3 hB Fs hFs hroot
   set d := tr.time k
   have hd : 0 ≤ d := hrun.time_nonneg k
   have hrd := hrun.upTo hd

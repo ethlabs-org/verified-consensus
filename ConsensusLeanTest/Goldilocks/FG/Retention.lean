@@ -33,7 +33,7 @@ def σ₁ : ChainState 1 := (gp1.chainState (chainA.take 1)).get (by decide +ker
 theorem chainState_σ₁ : gp1.chainState (chainA.take 1) = some σ₁ := (Option.some_get _).symm
 
 /-- An empty block `2` of slot `2` on `σ₁`. -/
-def B₀ : FGBlock 1 := ⟨2, 2, 0, []⟩
+def B₀ : FGBlock 1 := ⟨2, 2, 0, [], 0⟩
 
 /-- The state after `B₀`. -/
 def σ₂ : ChainState 1 := (gp1.stateTransition σ₁ B₀).get (by decide +kernel)
@@ -41,7 +41,7 @@ def σ₂ : ChainState 1 := (gp1.stateTransition σ₁ B₀).get (by decide +ker
 theorem stateTransition_B₀ : gp1.stateTransition σ₁ B₀ = some σ₂ := (Option.some_get _).symm
 
 /-- `chainA`'s second block: the target for height `2`, finalizing `(1, 0)`. -/
-def B₂ : FGBlock 1 := ⟨2, 2, 0, [tv 2 1 (some (1, 0))]⟩
+def B₂ : FGBlock 1 := ⟨2, 2, 0, [tv 2 1 (some (1, 0))], 0⟩
 
 /-- The state after `B₂`. -/
 def σ₃ : ChainState 1 := (gp1.stateTransition σ₁ B₂).get (by decide +kernel)

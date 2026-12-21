@@ -128,7 +128,7 @@ theorem rows_sourced_by {ini}
 `i` of a node honest at a time `t ≥ 0` after every cut before `i`, with `2 f_t < n`. The
 justification's honest source is found in the prefix through `t`; `B` is only held while
 honest. -/
-private theorem J_compatible_by {ini}
+private theorem J_compatible_by [sp.toParams.fg.StockRule] {ini}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {y : Fin sp.n} {i : Nat} {t : Time} (ht0 : 0 ≤ t)
     (ht : ∀ k < i, tr.time k ≤ t) (hy : y ∈ H t) (hf : 2 * (H t)ᶜ.ncard < sp.n)
@@ -162,7 +162,7 @@ private theorem J_compatible_by {ini}
 /-- **OB-F at a read time**: at a cut `n` of a node honest at a time `t ≥ 0` after every cut
 before `n`, with `2 f_t < n` and the rows sourced by blocks compatible with a block `B` held while
 honest, `Σ.F` and `Σ.J` are compatible with `B`. -/
-theorem caches_compatible_by {ini}
+theorem caches_compatible_by [sp.toParams.fg.StockRule] {ini}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {y : Fin sp.n} {n : Nat} {t : Time} (ht0 : 0 ≤ t)
     (ht : ∀ k < n, tr.time k ≤ t) (hy : y ∈ H t) (hf : 2 * (H t)ᶜ.ncard < sp.n)

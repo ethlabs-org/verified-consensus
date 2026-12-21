@@ -32,7 +32,8 @@ variable {hold : Time}
 
 /-- A clean protected source, written by a node honest at its write, is below the frame root of
 every later proposal call of a node honest at it, or viable in its frame. -/
-theorem clean_source_proposal_domain_before_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem clean_source_proposal_domain_before_at [sp.toParams.fg.StockRule]
+    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x p : Fin sp.n} {r s i u : Nat}
     (hx : x ∈ H (tr.time r)) (hpH : p ∈ H (tr.time i))

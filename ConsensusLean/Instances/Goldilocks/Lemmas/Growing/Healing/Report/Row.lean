@@ -24,7 +24,7 @@ variable {sp : ACParams}
 /-- An actual report by a reporter honest at it and at `c_z` either supplies a row signed while
 honest or is strictly higher (`Generic.row_or_high_of_report_at_from` at the Goldilocks run, with
 the report held by `Healing.toFG_mem_tree`). -/
-theorem row_or_high_of_report_at
+theorem row_or_high_of_report_at [sp.toParams.fg.StockRule]
     {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {g T : Time}

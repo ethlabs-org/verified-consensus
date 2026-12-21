@@ -80,7 +80,8 @@ honest attestation the proposer holds was signed before cut `i`, with a source b
 before the signing (`attestation_source`); a regular one of label `l` is written at
 `t_l + 6Δ ≤ t_s`, so `l ≤ s − 2`; an optimistic one has label at most `s`, and not `s`
 (`proposal_no_optimistic_of`). -/
-theorem proposal_rows_old_of {ini} (hrun : GoldilocksRun proposer dg H tr ini)
+theorem proposal_rows_old_of [sp.toParams.fg.StockRule] {ini}
+    (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n)
     {p : Fin sp.n} (hp : p ∈ H) {s i : Nat}
     {ℓp : ACLabel (goldilocksNode sp)} {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)}
@@ -116,7 +117,8 @@ theorem proposal_rows_old_of {ini} (hrun : GoldilocksRun proposer dg H tr ini)
       (proposal_no_optimistic_of hrun hnc hP hfK hp hc hcall hti z hz c (by omega) C CV)
 /-- **The proposer's finalized root `F` is genesis or below an old origin**, from the sources of
 its honest attestations (`proposal_rows_old_of`). -/
-theorem proposal_fcRoot_old_of {ini} (hrun : GoldilocksRun proposer dg H tr ini)
+theorem proposal_fcRoot_old_of [sp.toParams.fg.StockRule] {ini}
+    (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n)
     {p : Fin sp.n} (hp : p ∈ H) {s i : Nat}
     {ℓp : ACLabel (goldilocksNode sp)} {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)}
@@ -158,7 +160,8 @@ theorem proposal_lock_below {ini} (hrun : GoldilocksRun proposer dg H tr ini)
 unlocked anchors are `≤ D_s`"): a live lock block sits below an origin before `t_s` of a slot
 below `s` (`proposal_locks_slot_of`), which is old (a regular origin of label `s − 1` is written at
 `t_s + 2Δ`); `F` by `proposal_fcRoot_old_of`. -/
-theorem proposal_anchor_old_of {ini} (hrun : GoldilocksRun proposer dg H tr ini)
+theorem proposal_anchor_old_of [sp.toParams.fg.StockRule] {ini}
+    (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) (hfault : 2 * Hᶜ.ncard < sp.n)
     {p : Fin sp.n} (hp : p ∈ H) {s i : Nat}
     {ℓp : ACLabel (goldilocksNode sp)} {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)}
@@ -190,7 +193,8 @@ theorem proposal_anchor_old_of {ini} (hrun : GoldilocksRun proposer dg H tr ini)
 /-- **A voter's anchor is below `D`, or on `P`'s chain above `D`**: for a block `D` above every
 old origin and below `Q = P.parent`, at an honest slot-`s` vote whose earlier honest slot-`s`
 votes are `P`. -/
-theorem vote_anchor_cases_of_old {ini} (hrun : GoldilocksRun proposer dg H tr ini)
+theorem vote_anchor_cases_of_old [sp.toParams.fg.StockRule] {ini}
+    (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr)
     (hf : 2 * Hᶜ.ncard < sp.n) {p : Fin sp.n} (hp : p ∈ H) {k : Nat}
     {P Q D : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hP : tr.ProposesAt p k P)
@@ -283,7 +287,8 @@ origin. The proposer's honest row sources are below old origins (`proposal_rows_
 below `D ⪯ X`. Their justified entry is below `X`, and `X` reaches height `h_max − 1`: a crossing
 entry above `X` at that height is also below its source, hence below `X`. These two facts give
 P-U viability. -/
-theorem proposal_suffix_viable_of {ini} (hrun : GoldilocksRun proposer dg H tr ini)
+theorem proposal_suffix_viable_of [sp.toParams.fg.StockRule] {ini}
+    (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr)
     (hf : 2 * Hᶜ.ncard < sp.n) {p : Fin sp.n} (hp : p ∈ H) {s i : Nat}
     {ℓp : ACLabel (goldilocksNode sp)} {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)}

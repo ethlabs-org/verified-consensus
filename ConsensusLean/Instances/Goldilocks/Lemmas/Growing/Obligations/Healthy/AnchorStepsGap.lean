@@ -65,7 +65,8 @@ slot `s` and `X` at slot `s + c`, `2 ≤ c`, after the drain and by the horizon,
 by signers honest a hold later (`RowSupplyWithin`), rows signed by `t_s + 6Δ + D` delivered to
 `X`'s proposer (`hdel`), and a higher report by then seen by it
 (`hcr`): `AnchorStepAt tr H A X`. -/
-private theorem anchorStep_of_reports_within_at {g ΔR a b gS ΔF D hold : Time}
+private theorem anchorStep_of_reports_within_at [sp.toParams.fg.StockRule]
+    {g ΔR a b gS ΔF D hold : Time}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔR a b cm βK hold)
     (hs : Healing.Growing.HSSharedUpTo tr H dg gS ΔF b hold)
@@ -218,7 +219,7 @@ private theorem anchorStep_of_reports_within_at {g ΔR a b gS ΔF D hold : Time}
     rw [hfin hbE, hEJ, hEhj, hPrJ, hPrhj]
 
 /-- One anchor step using reports delayed by the signing calendar, with no additional row delay. -/
-theorem anchorStep_gap_delayed_at {g ΔR a b gS ΔF hold : Time}
+theorem anchorStep_gap_delayed_at [sp.toParams.fg.StockRule] {g ΔR a b gS ΔF hold : Time}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔR a b cm βK hold)
     {sign : Fin sp.n → Time → Bool} (hcal : RunTrace.SignCalendarAt tr proposer dg H sign)
@@ -245,7 +246,7 @@ theorem anchorStep_gap_delayed_at {g ΔR a b gS ΔF hold : Time}
 
 /-- A height bound at a holder honest at its cut carries to a later honest proposal above it,
 read at its proposer just after the proposal cut. -/
-private theorem height_next_at {g ΔR a b : Time}
+private theorem height_next_at [sp.toParams.fg.StockRule] {g ΔR a b : Time}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔR a b cm βK hold)
     {s s' : Nat}
@@ -274,7 +275,7 @@ private theorem height_next_at {g ΔR a b : Time}
 
 /-- The three anchor steps with a signing-gap bound at each public anchor. Reports carry
 the calendar delay; the same-report rows have delay zero. -/
-theorem anchorSteps_gap_delayed_at {g ΔR a b gS ΔF hold : Time}
+theorem anchorSteps_gap_delayed_at [sp.toParams.fg.StockRule] {g ΔR a b gS ΔF hold : Time}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔR a b cm βK hold)
     {sign : Fin sp.n → Time → Bool} (hcal : RunTrace.SignCalendarAt tr proposer dg H sign)

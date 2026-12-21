@@ -228,6 +228,8 @@ example := ``Consensus.Shape.tendermintContract_progressTolerant
 
 example := ``Consensus.Goldilocks.FG.FGParams
 example := ``Consensus.Goldilocks.FG.FGParams.q
+example := ``Consensus.Goldilocks.FG.QuorumRule
+example := ``Consensus.Goldilocks.FG.QuorumRule.stock
 example := ``Consensus.Goldilocks.FG.Att
 example := ``Consensus.Goldilocks.FG.FGBlock
 example := ``Consensus.Goldilocks.FG.ChainState
@@ -235,7 +237,7 @@ example := ``Consensus.Goldilocks.FG.ChainState.previousHeightJustified
 example := ``Consensus.Goldilocks.FG.Att.WellFormed
 example := ``Consensus.Goldilocks.FG.ChainState.validAtt
 example := ``Consensus.Goldilocks.FG.ChainState.processAtt
-example := ``Consensus.Goldilocks.FG.FGParams.heightEvents
+example := ``Consensus.Goldilocks.FG.QuorumStep.heightEvents
 example := ``Consensus.Goldilocks.FG.FGParams.stateTransition
 example := ``Consensus.Goldilocks.FG.FGParams.chainState
 example := ``Consensus.Goldilocks.FG.Record

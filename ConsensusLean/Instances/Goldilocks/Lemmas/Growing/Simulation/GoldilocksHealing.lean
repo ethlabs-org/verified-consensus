@@ -76,7 +76,8 @@ horizon, its deep cover built inside (`resetPremisesUpTo_of_reset_cover_at`): th
 when the horizon is inside `c_z + 4DΔ`; otherwise the record restricted to `T = c_z + 4DΔ`, with
 the drain of `a` at least `4Δ` before `T` (the budget: `slot a + drain + 1 ≤ slot c_z + D`), gives
 the high-source cover through the horizon (`healthy_high_source_cover_at`). -/
-theorem resetPremisesUpTo_of_premises_budget {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem resetPremisesUpTo_of_premises_budget [sp.toParams.fg.StockRule]
+    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     {g ΔF a b hold : Time} (hβ : βK ≤ 1 / 2)
     (hrun : (goldilocksRunInterface sp sign G).Run cm proposer dg H tr)
     (hp : Premises tr H cm βK proposer dg (fun v => v.val) g ΔF b hold)
@@ -129,7 +130,8 @@ theorem goldilocks_report_in_frame {cm : Time → Finset (Fin sp.n)}
 /-- `heal_after_reset` at the drain `2k + 5`: honest proposals from `2k + 5` slots after the
 reset's slot are chained through the horizon, one slot on with the service reserve and two or
 more slots on. -/
-theorem goldilocks_heal_after_reset {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem goldilocks_heal_after_reset [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)}
+    {βK : ℚ}
     {g ΔF a b hold : Time} (hβ : βK ≤ 1 / 2)
     (hrun : (goldilocksRunInterface sp sign G).Run cm proposer dg H tr)
     (hp : Premises tr H cm βK proposer dg (fun v => v.val) g ΔF b hold)

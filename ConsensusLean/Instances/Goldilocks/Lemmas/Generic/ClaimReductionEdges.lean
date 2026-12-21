@@ -694,7 +694,7 @@ private theorem sleepy_windows {M : RunMap rho payload} {K : Contract ProgressRe
     SleepyLayer1.committee_transport M C p rho.horizon _ _ hb.ge hc rfl h0 h1 hK,
     SleepyLayer1.population_transport M C p rho.horizon _ _ hb.ge hc rfl h0 h1 hpop⟩
 
-private theorem sleepy_frames {M : RunMap rho payload} {K : Contract ProgressReq}
+private theorem sleepy_frames [P.fg.StockRule] {M : RunMap rho payload} {K : Contract ProgressReq}
     {fgHold : Time} {C : ACCorrectLocal A M.signer fgHold} {D : SleepyLayer1.Data A}
     (hsource : SleepyLayer1.SourceProvenance C D)
     (hq : PopulationQuorumSupply M K) (hv : rho.ExecutionValid)
@@ -708,7 +708,7 @@ private theorem sleepy_frames {M : RunMap rho payload} {K : Contract ProgressReq
     (fun _ _ t hr => hq hv hs t hr.2.2.1 hr.2.2.2)
 
 /-- Bounded explicit-read sleepy safety, preserving the original collision excuse. -/
-theorem sleepy_safety_reduction {fgHold : Time} (C : ACCorrectLocal A sg fgHold)
+theorem sleepy_safety_reduction [P.fg.StockRule] {fgHold : Time} (C : ACCorrectLocal A sg fgHold)
     (B : EngineBinding (F := F) (V := V) pub payload sg C.run) (K : Contract ProgressReq)
     (D : SleepyLayer1.Data A)
     (R : ∀ E hE rho (hv : rho.ExecutionValid), StoredReadContext (B.map E hE rho hv)) :
@@ -798,7 +798,7 @@ private theorem ancestor_held {st : Store P A.Payload} {U : Set A.Blk}
   · exact (Anc.mem (Store.anc_of_anc_universe hr hU hsub ha hy) he).1
 
 /-- Reader-conditional proposal liveness from the jointly admissible witness. -/
-theorem sleepy_liveness_reduction {fgHold : Time} (C : ACCorrectLocal A sg fgHold)
+theorem sleepy_liveness_reduction [P.fg.StockRule] {fgHold : Time} (C : ACCorrectLocal A sg fgHold)
     (B : EngineBinding (F := F) (V := V) pub payload sg C.run) (K : Contract ProgressReq)
     (D : SleepyLayer1.Data A)
     (R : ∀ E hE rho (hv : rho.ExecutionValid), StoredReadContext (B.map E hE rho hv)) :
@@ -878,7 +878,7 @@ theorem meetsObligations_of_local_proof {O : OutputSchema} {Info : Type} [Decida
     (F : ChainShapeFamily O Info) (K : Contract ProgressReq) :
     meetsObligations_of_local F K := by
   rw [meetsObligations_of_local_iff]
-  intro P A sg _ C events B D R hL hadm hserv hfit htol hguard hβ hcf
+  intro P _ A sg _ C events B D R hL hadm hserv hfit htol hguard hβ hcf
   refine ⟨fun V _ _ => ?_, hadm, hserv, hfit, htol, hguard⟩
   have hE := shapeClaimsAt_of_isEmpty F K V
   refine

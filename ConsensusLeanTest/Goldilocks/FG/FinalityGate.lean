@@ -24,12 +24,18 @@ Labelled by kind (CONTRIBUTING "Statements"):
 
 namespace Consensus.Goldilocks.FinalityGateWitness
 
-open FG FaultyWitness
+open FG QuorumStep FaultyWitness
 
 /-! ## The parent state and the accepted block -/
 
 /-- The chain state of chain A's prefix of two blocks. -/
 def σP : ChainState 4 := (gp4.chainState (chainA.take 2)).get (by decide +kernel)
+
+/-- The quorum test of a block on `σP`. -/
+abbrev Q : Finset (Fin 4) → Prop := gp4.quorum.On σP.chain
+
+/-- The height events of a block on `σP`. -/
+abbrev post (σ : ChainState 4) : ChainState 4 := heightEvents Q gp4.δt σ
 
 /-- Chain A's prefix of two blocks is accepted, with chain state `σP`. -/
 theorem chainState_parent : gp4.chainState (chainA.take 2) = some σP :=
@@ -47,7 +53,7 @@ theorem σP_eq :
 
 /-- Chain A's third block: block `3` at slot `3`, the target votes of `0, 1, 2` for the entry
 `(3, 2)` of `σP`, each with the finality pair `(2, 1)`. -/
-def B : FGBlock 4 := ⟨3, 3, 0, tvs [0, 1, 2] 3 2 (some (2, 1))⟩
+def B : FGBlock 4 := ⟨3, 3, 0, tvs [0, 1, 2] 3 2 (some (2, 1)), 0⟩
 
 /-- `B` is chain A's third block. -/
 theorem chainA_eq : chainA = chainA.take 2 ++ [B] := rfl
@@ -55,15 +61,16 @@ theorem chainA_eq : chainA = chainA.take 2 ++ [B] := rfl
 /-- The state that `stateTransition σP B` hands to `heightEvents`: `B`'s attestations counted,
 the latest block set, before the finality step. -/
 def σPre : ChainState 4 :=
-  { B.atts.foldl ChainState.processAtt { σP with s := B.slot } with L := B.root }
+  { B.atts.foldl ChainState.processAtt { σP with s := B.slot } with
+    L := B.root, chain := σP.chain ++ [B] }
 
 /-- `B` is accepted on `σP`, and the accepted state is `heightEvents σPre`. -/
-theorem stateTransition_B : gp4.stateTransition σP B = some (gp4.heightEvents σPre) := by
+theorem stateTransition_B : gp4.stateTransition σP B = some (post σPre) := by
   rw [FGParams.stateTransition, ite_eq_left (by decide +kernel)]
   rfl
 
 /-- Chain A is accepted, and its chain state is the accepted state of `B` on `σP`. -/
-theorem chainState_chainA : gp4.chainState chainA = some (gp4.heightEvents σPre) := by
+theorem chainState_chainA : gp4.chainState chainA = some (post σPre) := by
   rw [chainA_eq, FGParams.chainState, List.foldl_append, ← FGParams.chainState,
     chainState_parent]
   exact stateTransition_B
@@ -85,26 +92,26 @@ for `h_j`; and `J` is not genesis, and there is a target quorum. -/
 theorem finality_gate_premises :
     σPre.previousHeightJustified ∧ (σPre.hj, σPre.J) ∈ σPre.pending ∧
       σPre.pending.Pairwise (fun p r => p.1 < r.1) ∧ (∀ p ∈ σPre.pending, p.1 ≤ σPre.hj) ∧
-      gp4.q ≤ (σPre.fin σPre.hj).card ∧ σPre.J ≠ gp4.genesis ∧ gp4.q ≤ σPre.target.card := by
+      Q (σPre.fin σPre.hj) ∧ σPre.J ≠ gp4.genesis ∧ Q σPre.target := by
   decide +kernel
 
 /-- `finality_before_gate` at `σPre`: the finality step finalizes `J = 1` at `h_j = 2`, and the
 same block justifies. -/
 theorem finality_gate_witness :
-    (gp4.finalizePrune σPre).hF = 2 ∧ (gp4.finalizePrune σPre).F = 1 ∧
-      gp4.justifies (gp4.finalizePrune σPre) := by
+    (finalizePrune Q σPre).hF = 2 ∧ (finalizePrune Q σPre).F = 1 ∧
+      justifies Q (finalizePrune Q σPre) := by
   obtain ⟨hb, hm, hpw, hle, hq, -, ht⟩ := finality_gate_premises
-  obtain ⟨hF, hJ, hjust⟩ := finality_before_gate gp4 σPre hb hm hpw hle hq
+  obtain ⟨hF, hJ, hjust⟩ := finality_before_gate gp4 Q σPre hb hm hpw hle hq
   obtain ⟨-, -, hhj, hJ', -⟩ := σPre_eq
   exact ⟨hF.trans hhj, hJ.trans hJ', hjust ht⟩
 
 /-- The finality step at `σPre`, computed: `(2, 1)` finalized and pruned, the block justifies;
 the accepted state enters height `4` by block `3`, justifying block `2` at height `3`. -/
 theorem finalizePrune_σPre :
-    (gp4.finalizePrune σPre).hF = 2 ∧ (gp4.finalizePrune σPre).F = 1 ∧
-      (gp4.finalizePrune σPre).pending = [] ∧ gp4.justifies (gp4.finalizePrune σPre) ∧
-      ((gp4.heightEvents σPre).h, (gp4.heightEvents σPre).Th, (gp4.heightEvents σPre).hj,
-        (gp4.heightEvents σPre).J, (gp4.heightEvents σPre).hF, (gp4.heightEvents σPre).F) =
+    (finalizePrune Q σPre).hF = 2 ∧ (finalizePrune Q σPre).F = 1 ∧
+      (finalizePrune Q σPre).pending = [] ∧ justifies Q (finalizePrune Q σPre) ∧
+      ((post σPre).h, (post σPre).Th, (post σPre).hj,
+        (post σPre).J, (post σPre).hF, (post σPre).F) =
         (4, 3, 3, 2, 2, 1) := by
   decide +kernel
 
@@ -112,7 +119,7 @@ theorem finalizePrune_σPre :
 
 /-- Block `B` with validator `2`'s finality pair left empty: the target votes of `0, 1, 2` for
 `(3, 2)`, only `0` and `1` with the finality pair `(2, 1)`. -/
-def B' : FGBlock 4 := ⟨3, 3, 0, tvs [0, 1] 3 2 (some (2, 1)) ++ [tv 2 3 2 none]⟩
+def B' : FGBlock 4 := ⟨3, 3, 0, tvs [0, 1] 3 2 (some (2, 1)) ++ [tv 2 3 2 none], 0⟩
 
 /-- `B'` has `B`'s root, slot and proposer, and the same attestations except for validator `2`'s
 finality pair. -/
@@ -126,10 +133,11 @@ theorem B'_eq :
 
 /-- The state that `stateTransition σP B'` hands to `heightEvents`. -/
 def σPre' : ChainState 4 :=
-  { B'.atts.foldl ChainState.processAtt { σP with s := B'.slot } with L := B'.root }
+  { B'.atts.foldl ChainState.processAtt { σP with s := B'.slot } with
+    L := B'.root, chain := σP.chain ++ [B'] }
 
 /-- `B'` is accepted on `σP`, and the accepted state is `heightEvents σPre'`. -/
-theorem stateTransition_B' : gp4.stateTransition σP B' = some (gp4.heightEvents σPre') := by
+theorem stateTransition_B' : gp4.stateTransition σP B' = some (post σPre') := by
   rw [FGParams.stateTransition, ite_eq_left (by decide +kernel)]
   rfl
 
@@ -147,20 +155,20 @@ theorem σPre'_eq :
 theorem control_premises :
     σPre'.previousHeightJustified ∧ (σPre'.hj, σPre'.J) ∈ σPre'.pending ∧
       σPre'.pending.Pairwise (fun p r => p.1 < r.1) ∧ (∀ p ∈ σPre'.pending, p.1 ≤ σPre'.hj) ∧
-      σPre'.J ≠ gp4.genesis ∧ gp4.q ≤ σPre'.target.card ∧
-      (σPre'.fin σPre'.hj).card = gp4.q - 1 ∧ (σPre'.fin σPre'.hj).card < gp4.q := by
+      σPre'.J ≠ gp4.genesis ∧ Q σPre'.target ∧
+      (σPre'.fin σPre'.hj).card = gp4.q - 1 ∧ ¬ Q (σPre'.fin σPre'.hj) := by
   decide +kernel
 
 /-- (c) Without the finality quorum the conclusion of `FinalityBeforeGate` fails at `σPre'`:
 the finality step keeps `F = 0` at `h_F = 1 < h_j`, `(2, 1)` stays pending, and the block does not
 justify; the accepted state stays at height `3`. -/
 theorem control_not_finalized :
-    (gp4.finalizePrune σPre').hF = 1 ∧ (gp4.finalizePrune σPre').F = 0 ∧
-      (gp4.finalizePrune σPre').hF < σPre'.hj ∧ (gp4.finalizePrune σPre').F ≠ σPre'.J ∧
-      (σPre'.hj, σPre'.J) ∈ (gp4.finalizePrune σPre').pending ∧
-      ¬ gp4.justifies (gp4.finalizePrune σPre') ∧
-      ((gp4.heightEvents σPre').h, (gp4.heightEvents σPre').hj,
-        (gp4.heightEvents σPre').hF) = (3, 2, 1) := by
+    (finalizePrune Q σPre').hF = 1 ∧ (finalizePrune Q σPre').F = 0 ∧
+      (finalizePrune Q σPre').hF < σPre'.hj ∧ (finalizePrune Q σPre').F ≠ σPre'.J ∧
+      (σPre'.hj, σPre'.J) ∈ (finalizePrune Q σPre').pending ∧
+      ¬ justifies Q (finalizePrune Q σPre') ∧
+      ((post σPre').h, (post σPre').hj,
+        (post σPre').hF) = (3, 2, 1) := by
   decide +kernel
 
 end Consensus.Goldilocks.FinalityGateWitness

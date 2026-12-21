@@ -495,11 +495,6 @@ theorem entry_at_height {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp
           (clear * - hlt hh; omega))
       exact ⟨Z, hZ, hZY.tail hYW, hZh, hZT⟩
 
-/-- Parameters that name the stock rule have it. -/
-instance {n : Nat} {hn : 1 ≤ n} {Δ : Time} {hΔ : 0 < Δ} {ts : Nat → Time} {h0 : ts 0 = 0}
-    {hm : StrictMono ts} {hp : ∀ s, Δ ∣ ts s} {g δt : Nat} :
-    (Params.mk n hn Δ hΔ ts h0 hm hp g δt (.stock n hn)).fg.StockRule := ⟨rfl⟩
-
 /-- If every attestation naming an entry is faulty, no descendant leaves its height or entry. -/
 theorem entry_kept [P.fg.StockRule] {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp₀)
     {H : Set (Fin P.n)} (hq : Hᶜ.ncard < P.fg.q) {E : NodeBlock P ACP}

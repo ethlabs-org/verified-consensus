@@ -7,6 +7,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Engine.ArmingSte
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignGap
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockFacts
 
 public section
 
@@ -107,7 +108,7 @@ open Classical in
 origin, `A₀` the holders, `W` their opponents, `j₀` the cover label of `b₀` and `r` the first
 restored label of `b₁`. Every count reached by an honest call is within the call bound `hor`;
 pool delivery is post-stop service (`outage_pool_delivery_at`). -/
-noncomputable def outageLockPremises_of_arming {ini}
+noncomputable def outageLockPremises_of_arming [sp.toParams.fg.StockRule] {ini}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
     {T b₀ b₁ hor a z : Time} {A₀ W : Set (Fin sp.n)} {r : Nat}
@@ -158,7 +159,8 @@ noncomputable def outageLockPremises_of_arming {ini}
     hgap := hnum.2.2.1
     hb₀ := hnum.2.2.2.1
     hP := arming_origin_held ar hTs
-    hpre := sleepy_invariant_at hrun hnc hKB (hT0.trans hTs) service (hB _ hsh) (hBK _ hsh)
+    hpre := sleepy_invariant_at hrun hnc hKB (hT0.trans hTs) service
+      (SleepyKernel.faultyFail_of_two hrun (hB _ hsh).two) (hBK _ hsh)
     hpreSvc := service
     hB := fun b ⟨_, _, _, hc, hle⟩ => hB b (hle.trans (hcall _ _ hc))
     hBK := fun b ⟨_, _, _, hc, hle⟩ => hBK b (hle.trans (hcall _ _ hc))
@@ -365,15 +367,15 @@ variable {ini : Fin sp.n → (goldilocksNode sp).State}
   {y : Fin sp.n} {i : Nat}
   {ar : OutageArming tr H (coverLabel sp b₀) hor A₀ y i T}
 
-theorem outageLockPremises_of_arming_b₁ :
+theorem outageLockPremises_of_arming_b₁ [sp.toParams.fg.StockRule] :
     (outageLockPremises_of_arming hrun hnc hKB hT0 hlag hsh hcall service hpost hB hBK hnum hr
       ha0 haj hA₀ hW hdisj hawake hclass hopp ar).b₁ = b₁ := by rfl
 
-theorem outageLockPremises_of_arming_P :
+theorem outageLockPremises_of_arming_P [sp.toParams.fg.StockRule] :
     (outageLockPremises_of_arming hrun hnc hKB hT0 hlag hsh hcall service hpost hB hBK hnum hr
       ha0 haj hA₀ hW hdisj hawake hclass hopp ar).P = ar.origin := by rfl
 
-theorem outageLockPremises_of_arming_K :
+theorem outageLockPremises_of_arming_K [sp.toParams.fg.StockRule] :
     (outageLockPremises_of_arming hrun hnc hKB hT0 hlag hsh hcall service hpost hB hBK hnum hr
       ha0 haj hA₀ hW hdisj hawake hclass hopp ar).K = K := by rfl
 

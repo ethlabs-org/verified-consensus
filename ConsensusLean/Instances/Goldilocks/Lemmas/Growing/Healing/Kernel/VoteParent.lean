@@ -21,7 +21,7 @@ variable {sp : ACParams}
 variable {hold : Time}
 
 /-- A finite noncurrent voter lock lies below the actual proposal parent. -/
-theorem vote_old_live_lock_below_parent_at
+theorem vote_old_live_lock_below_parent_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {p : Fin sp.n} {u i : Nat} (hpH : p ∈ H (tr.time i))

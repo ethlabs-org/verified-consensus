@@ -168,7 +168,7 @@ theorem signed_row_progress_upTo_at
 /-- **An honest proposal justifies the height of its parent's state** from a quorum of target
 attestations signed by `v`, each by a signer honest at `v + hold` (so at its signing), delivered
 by the HS premises with release hold `hold ≥ 0` through the horizon. -/
-theorem justify_of_signed_rows'_upTo_at
+theorem justify_of_signed_rows'_upTo_at [sp.toParams.fg.StockRule]
     {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini) {g ΔF v b hold : Time}
     (hs : HSSharedUpTo tr H dg g ΔF b hold) (hhold : 0 ≤ hold) (hv : gbar g ≤ v)
@@ -213,7 +213,7 @@ theorem justify_of_signed_rows'_upTo_at
 /-- **An honest proposal crosses by timeout** from a quorum of target attestations for its
 parent's entry signed by `v`, each by a signer honest at `v + hold`, once the entry is `δt`
 slots old. -/
-theorem cross_of_signed_rows_upTo_at
+theorem cross_of_signed_rows_upTo_at [sp.toParams.fg.StockRule]
     {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini) {g ΔF v b hold : Time}
     (hs : HSSharedUpTo tr H dg g ΔF b hold) (hhold : 0 ≤ hold) (hv : gbar g ≤ v)

@@ -89,7 +89,8 @@ variable (D : OutageLockPremises tr H proposer dg ini)
 of the node's frame over the viable tree of an ancestor-closed domain extends `P`, when the live
 lock blocks of the walked state are compatible with `P` and the domain's viable tree is nonempty or
 the domain is the whole tree. -/
-private theorem anc_getHead_of_hi {i : Nat} (hinv : OutageLockInv D i) {w : Fin sp.n}
+private theorem anc_getHead_of_hi [sp.toParams.fg.StockRule] {i : Nat} (hinv : OutageLockInv D i)
+    {w : Fin sp.n}
     (hw : w ∈ H (tr.time i)) (hf : 2 * (H (tr.time i))ᶜ.ncard < sp.n)
     (hHi : HiAt tr H D.P w i) (A : AC.ACState sp.n) (t : Time) (V : AC.View sp.n)
     (σ : Int) {dom : Set (AC.Blk sp.n (List (FG.Att sp.n)))}
@@ -178,7 +179,8 @@ private theorem anc_getHead_of_hi {i : Nat} (hinv : OutageLockInv D i) {w : Fin 
 
 /-- **H1, vote form**: under Hi, a vote of a node honest at its cut extends `P`, given that the
 live lock blocks of its read point are compatible with `P`; counted at the cut's time. -/
-theorem vote_extends_of_hi_at {i : Nat} (hinv : OutageLockInv D i) {y : Fin sp.n}
+theorem vote_extends_of_hi_at [sp.toParams.fg.StockRule] {i : Nat} (hinv : OutageLockInv D i)
+    {y : Fin sp.n}
     (hy : y ∈ H (tr.time i)) {ℓ : ACLabel (goldilocksNode sp)}
     {e : AC.Em sp (List (FG.Att sp.n))} (hc : AC.CastAt tr.projAC y i ℓ e)
     (hHi : HiAt tr H D.P y i)
@@ -360,7 +362,8 @@ original payload and signing. The induction keeps honesty at the original reader
 supporting lock's slot is at most `q`: a later update is written after the vote, and an optimistic
 lock of slot `q + 1` before the original held attestation is excluded
 (`no_optimistic_before_held_row_at`, counted at the lock's cut). -/
-theorem rows_supported_signed_at {i : Nat} (hinv : OutageLockInv D i) {y : Fin sp.n}
+theorem rows_supported_signed_at [sp.toParams.fg.StockRule] {i : Nat} (hinv : OutageLockInv D i)
+    {y : Fin sp.n}
     (hy : y ∈ H (tr.time i)) {ℓ : ACLabel (goldilocksNode sp)}
     {e : AC.Em sp (List (FG.Att sp.n))} (hc : AC.CastAt tr.projAC y i ℓ e) {q : Nat}
     (hs : e.msg.slot = q + 1) :
@@ -540,7 +543,8 @@ theorem rows_supported_signed_at {i : Nat} (hinv : OutageLockInv D i) {y : Fin s
 /-- **Source support** (`rows_supported_signed_at` without the signing record): every attestation
 of `y`'s tree by a validator honest at `t_i` has a source compatible with `P`, held while honest,
 and extended by a vote of slot `≤ q` of a node honest at its cast. -/
-theorem rows_supported_at {i : Nat} (hinv : OutageLockInv D i) {y : Fin sp.n}
+theorem rows_supported_at [sp.toParams.fg.StockRule] {i : Nat} (hinv : OutageLockInv D i)
+    {y : Fin sp.n}
     (hy : y ∈ H (tr.time i)) {ℓ : ACLabel (goldilocksNode sp)}
     {e : AC.Em sp (List (FG.Att sp.n))} (hc : AC.CastAt tr.projAC y i ℓ e) {q : Nat}
     (hs : e.msg.slot = q + 1) :

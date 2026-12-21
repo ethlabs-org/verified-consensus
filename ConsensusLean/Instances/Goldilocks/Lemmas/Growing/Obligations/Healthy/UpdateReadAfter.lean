@@ -53,7 +53,7 @@ variable {hold : Time}
 
 /-- OPEN. **The read after an actual update** of the operational proposal `P` of slot `u`, by a
 node honest at the end of the update time, at the first cut after it. -/
-theorem operational_update_read_after_at
+theorem operational_update_read_after_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {p : Fin sp.n} {k u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}

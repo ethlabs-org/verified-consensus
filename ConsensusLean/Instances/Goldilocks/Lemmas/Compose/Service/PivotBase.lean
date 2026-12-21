@@ -341,7 +341,8 @@ theorem proposal_locks_slot_of {ini} (hrun : GoldilocksRun proposer dg H tr ini)
 
 /-- The justification is genesis or belongs to a downward-closed family containing the
 row sources. -/
-theorem justified_of_rows_of {ini} (hrun : GoldilocksRun proposer dg H tr ini)
+theorem justified_of_rows_of [sp.toParams.fg.StockRule] {ini}
+    (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n)
     {y : Fin sp.n} (hy : y ∈ H) {j : Nat}
     {R : AC.Blk sp.n (List (FG.Att sp.n)) → Prop}
@@ -361,7 +362,8 @@ theorem justified_of_rows_of {ini} (hrun : GoldilocksRun proposer dg H tr ini)
 attestations all have sources in a set `R` closed under ancestors, `Σ.J` is genesis (`h_j = 0`) or
 the entry of such a source (`justified_honest_source`, `honest_source_entry`), so in `R`, and `Σ.F`
 is below `Σ.J`. -/
-theorem fcRoot_of_rows_of {ini} (hrun : GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
+theorem fcRoot_of_rows_of [sp.toParams.fg.StockRule] {ini}
+    (hrun : GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
     (hf : 2 * Hᶜ.ncard < sp.n) {y : Fin sp.n} (hy : y ∈ H) {j : Nat}
     {R : AC.Blk sp.n (List (FG.Att sp.n)) → Prop}
     (hRc : ∀ A B, Anc (tr.HonestBlocks H) A B → R B → R A)
@@ -386,7 +388,7 @@ theorem fcRoot_of_rows_of {ini} (hrun : GoldilocksRun proposer dg H tr ini) (hnc
 /-- **The honest attestations at a vote have old sources**: a regular origin of label `l` is
 written at `t_l + 6Δ ≤ t_s + Δ`, so `l ≤ s − 2`; an optimistic origin has label at most `s`,
 and not `s` (`no_optimistic_before_held_row_of`, under the slot committee half bound). -/
-theorem vote_rows_old {proposer : Nat → Fin sp.n}
+theorem vote_rows_old [sp.toParams.fg.StockRule] {proposer : Nat → Fin sp.n}
     {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Set (Fin sp.n)} {tr : GoldilocksTrace sp}
     {ini} (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n)
@@ -426,7 +428,8 @@ theorem vote_rows_old {proposer : Nat → Fin sp.n}
       hm hmj hav hkm hsg hz hck hOp).elim
 
 /-- **A voter's frame root is below an old origin, or genesis.** -/
-theorem vote_fcRoot_old_of {ini} (hrun : GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
+theorem vote_fcRoot_old_of [sp.toParams.fg.StockRule] {ini}
+    (hrun : GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
     (hf : 2 * Hᶜ.ncard < sp.n) {s : Nat} (hs : 0 < s) {y : Fin sp.n} (hy : y ∈ H) {j : Nat}
     {ℓ : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
     (hc : AC.CastAt tr.projAC y j ℓ e) (hes : e.msg.slot = s)

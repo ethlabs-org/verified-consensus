@@ -71,7 +71,7 @@ theorem cutZ_le_ts_of_highOrigin (hp : ResetPremises tr H K proposer dg g ΔF a)
 whose earlier cuts are before `a`, every held block is justified at `≤ H_z`: otherwise it has state
 height `≥ H_z + 2` (`h_j < h`), so its chain carries an honest attestation of height `H_z + 1` (HR.1
 (b)), signed before the state's cut, hence before `a`, against HR.1 (c). -/
-theorem ResetPremisesUpTo.hj_le_HZ_of_before {b : Time}
+theorem ResetPremisesUpTo.hj_le_HZ_of_before [sp.toParams.fg.StockRule] {b : Time}
     (hp : ResetPremisesUpTo tr H K proposer dg g ΔF a b) {y : Fin sp.n} (hy : y ∈ H)
     {k : Nat} (hk : ∀ k' < k, tr.time k' < a) {X : AC.Blk sp.n (List (FG.Att sp.n))}
     (hX : X ∈ (tr.state y k).fg.tree) : ((tr.state y k).fg.σ X.root).hj ≤ HZ tr H g := by
@@ -104,7 +104,7 @@ honest `Σ.J` is high (a justification at `h ≥ H_z + 1` needs an honest attest
 before `a`, HR.1 (c)), and `Σ.F`, of height `≤ H_z` (no chain has crossed `H_z + 1`, G0.2 (a)), is
 below every high origin: its finality quorum meets the crossing quorum on a counted head's chain at
 its height in an honest validator (G1.2, G0.5, `f < 2q − n`). -/
-theorem ResetPremisesUpTo.boot_caches {b : Time}
+theorem ResetPremisesUpTo.boot_caches [sp.toParams.fg.StockRule] {b : Time}
     (hp : ResetPremisesUpTo tr H K proposer dg g ΔF a b)
     {y : Fin sp.n} (hy : y ∈ H) {k : Nat}
     (hk : ∀ k' < k, tr.time k' < a) :
@@ -123,7 +123,7 @@ theorem ResetPremisesUpTo.boot_caches {b : Time}
     hy ho.1 hY hFm hYF.symm hBx (by omega)
 
 /-- Whole-run specialization of the pre-reset cache bounds. -/
-theorem boot_caches (hp : ResetPremises tr H K proposer dg g ΔF a)
+theorem boot_caches [sp.toParams.fg.StockRule] (hp : ResetPremises tr H K proposer dg g ΔF a)
     {y : Fin sp.n} (hy : y ∈ H) {k : Nat}
     (hk : ∀ k' < k, tr.time k' < a) :
     (tr.state y k).fg.hj ≤ HZ tr H g ∧

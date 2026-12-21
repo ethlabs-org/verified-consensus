@@ -12,9 +12,9 @@ namespace Consensus.Goldilocks.Test.Dynasty
 
 open Goldilocks.Dynasty
 
-theorem stock_heightEvents_pin (p : FG.FGParams) :
-    p.heightEvents = @FG.QuorumStep.heightEvents p.n (QuorumModel.stock p).Q
-      (Classical.decPred _) p.δt := stock_heightEvents p
+theorem stock_heightEvents_pin (p : FG.FGParams) [p.StockRule] (c : List (FG.FGBlock p.n)) :
+    FG.QuorumStep.heightEvents (p.quorum.On c) p.δt = @FG.QuorumStep.heightEvents p.n (QuorumModel.stock p).Q
+      (Classical.decPred _) p.δt := stock_heightEvents p c
 
 theorem dynasty_heightEvents_pin {n : Nat} {App : Type} (p : FG.FGParams)
     (c : Cfg n App) :
@@ -22,10 +22,10 @@ theorem dynasty_heightEvents_pin {n : Nat} {App : Type} (p : FG.FGParams)
       (Classical.decPred _) p.δt := dynasty_heightEvents p c
 
 def gp : Goldilocks.Dynasty.FGParams :=
-  ⟨⟨1, by decide, 2, 0⟩, Registry.unit 1⟩
+  ⟨⟨1, by decide, 2, 0, .stock 1 (by decide)⟩, Registry.unit 1⟩
 
 def block : Goldilocks.Dynasty.FGBlock 1 :=
-  ⟨⟨1, 1, ⟨0, by decide⟩, []⟩, 0, 0, 0⟩
+  ⟨⟨1, 1, ⟨0, by decide⟩, [], 0⟩, 0, 0⟩
 
 theorem failed_tests_retained :
     (transitionTests gp (initial gp) block).map (·.passed) = [false, false] := by decide
@@ -67,7 +67,7 @@ namespace Consensus.Goldilocks.Dynasty.Store
 
 /-- Unit installed snapshots make actual store admission and every stock cache write
 identical, including refusal. Registry-only archives disappear under projection. -/
-theorem onBlock_unit {P : Params} {ACP : Type} {R : Registry P.n}
+theorem onBlock_unit {P : Params} [P.fg.StockRule] {ACP : Type} {R : Registry P.n}
     (encode : ACP → Nat) (st : Store P ACP R) (B : NodeBlock P ACP)
     (hc : ∀ root, UnitCfg (st.cfg root)) :
     (onBlock encode st B).map (·.toStore) = st.toStore.onBlock B := by

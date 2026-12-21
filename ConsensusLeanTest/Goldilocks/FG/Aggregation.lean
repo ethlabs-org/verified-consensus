@@ -37,7 +37,7 @@ theorem chainState_stateOf (c : List (FGBlock 4)) (h : (gp4.chainState c).isSome
 
 /-- A fork of chain A after block `1`: block `22` carries the height-`2` target quorum of
 validators `0, 1, 2` for block `1` (as block `2` does) and enters height `3`. -/
-def fork : List (FGBlock 4) := chainA.take 1 ++ [⟨22, 2, 0, tvs [0, 1, 2] 2 1 (some (1, 0))⟩]
+def fork : List (FGBlock 4) := chainA.take 1 ++ [⟨22, 2, 0, tvs [0, 1, 2] 2 1 (some (1, 0)), 0⟩]
 
 /-- The entry state of chain A: height `4`, entered by block `3`. -/
 def σe : ChainState 4 := stateOf chainA (by decide +kernel)

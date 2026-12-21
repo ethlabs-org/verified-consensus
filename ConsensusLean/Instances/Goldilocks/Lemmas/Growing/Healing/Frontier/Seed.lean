@@ -161,7 +161,7 @@ a time `≤ b` of a later slot extends each member. Origins from `cleanLabel + 2
 (`clean_result_prefix_votes_before_at`, `fast_source_votes_before_at`), lock writes from
 `cleanLabel + k + 2` (`fast_source_votes_before_at`, `slow_source_votes_before_at`), high origins
 at every label (`high_origin_votes_before_at`). -/
-private theorem member_votes {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+private theorem member_votes [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {r : Nat}
     (hr : r = Healing.cleanLabel sp a + sp.k + 2) {C : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -187,7 +187,7 @@ is at least the lock floor, after the high-origin cutoff: for distinct labels th
 supporter of the later member's origin extends both (the earlier member by its `V` row); for one
 label the two underlying origins compare (`sources_same_label_compatible_at`) and each member is
 below its origin. -/
-private theorem member_compatible
+private theorem member_compatible [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {r : Nat}
@@ -217,7 +217,8 @@ private theorem member_compatible
 
 /-- **A high row signed after the drain is below a healed member** (fast or slow lock write, label
 past the drain), through its own source: the signed target is the source's entry. -/
-private theorem signed_row_on_healed_chain_at {ini : Fin sp.n → (goldilocksNode sp).State}
+private theorem signed_row_on_healed_chain_at [sp.toParams.fg.StockRule]
+    {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr) {rO : Nat}
     {b : Time} {y : Fin sp.n} {k : Nat} {att : FG.Att sp.n} (hy : y ∈ H (tr.time k))
     (hs : tr.SignAt y k att) (hdk : Healing.drainTime sp a ≤ tr.time k) (hkb : tr.time k ≤ b)
@@ -249,7 +250,7 @@ the split-slot timing and the record cover give the seed: the frontier is the re
 `P`/`V` rows for the healed family; the rows are `high_row_source_at`; the held seed is
 `reset_seed_held_at_call_at` (`t_{slot a + 2} ≥ a + Δ`); the count start follows from
 `c_z < a`. -/
-theorem HandoverCore.of_reset {T : Time} {r σ : Nat}
+theorem HandoverCore.of_reset [sp.toParams.fg.StockRule] {T : Time} {r σ : Nat}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a T cm βK hold)
     (hr : r = Healing.cleanLabel sp a + sp.k + 2)
@@ -325,7 +326,7 @@ theorem HandoverCore.of_reset {T : Time} {r σ : Nat}
 
 /-- **The hand-over seed from bounded reset premises and the record cover**
 (`HandoverCore.of_reset`). -/
-theorem HandoverSeed.of_reset {T : Time} {r σ : Nat}
+theorem HandoverSeed.of_reset [sp.toParams.fg.StockRule] {T : Time} {r σ : Nat}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a T cm βK hold)
     (hr : r = Healing.cleanLabel sp a + sp.k + 2)

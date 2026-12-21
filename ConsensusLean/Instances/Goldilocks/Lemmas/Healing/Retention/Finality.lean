@@ -39,7 +39,7 @@ end Store
 
 /-- A retained justification at least as high as a replay-finalized target covers that
 target. At equal height the retained carrier supplies the common descendant and self-entries. -/
-theorem replay_finalized_below_justification {P : Params} {ACP : Type} {acp₀ : ACP}
+theorem replay_finalized_below_justification {P : Params} [P.fg.StockRule] {ACP : Type} {acp₀ : ACP}
     {H : Set (Fin P.n)} {U : Set (NodeBlock P ACP)} {tr : FGTrace P ACP}
     (hr : FGLocalRun acp₀ H U tr) (hH : Hᶜ.ncard < 2 * P.fg.q - P.n)
     {x y : Fin P.n} (hx : x ∈ H) (hy : y ∈ H) {i j : Nat} {B X Y J : NodeBlock P ACP}
@@ -54,7 +54,7 @@ theorem replay_finalized_below_justification {P : Params} {ACP : Type} {acp₀ :
 
 /-- Successful acceptance transfers replay finality into the actual cache when the old
 cache is below the target. The inserted store is used only through its actual post-state. -/
-theorem accepted_replay_finalized_cached {P : Params} {ACP : Type} {acp₀ : ACP}
+theorem accepted_replay_finalized_cached {P : Params} [P.fg.StockRule] {ACP : Type} {acp₀ : ACP}
     {H : Set (Fin P.n)} {U : Set (NodeBlock P ACP)} {tr : FGTrace P ACP}
     (hr : FGLocalRun acp₀ H U tr) (hH : Hᶜ.ncard < 2 * P.fg.q - P.n)
     {y : Fin P.n} (hy : y ∈ H) {k : Nat} {B X : NodeBlock P ACP}
@@ -75,7 +75,8 @@ the crossing quorum of `h_F` on `W`'s chain (whose roots do not contain `F`) sha
 validators with an E1 pair (`FG.finalization_meets_crossing`), an honest one of which signed both
 attestations (unforgeability) in one client run (`Store.signed_run`), against client safety (G0.5).
 -/
-theorem finalized_anc_of_height_lt_of_run (hrun : GoldilocksRun proposer dg H tr ini)
+theorem finalized_anc_of_height_lt_of_run [sp.toParams.fg.StockRule]
+    (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) (hf : 3 * Hᶜ.ncard ≤ sp.n - 1) {y z : Fin sp.n}
     (hy : y ∈ H) (hz : z ∈ H) {k m : Nat} {X F W : AC.Blk sp.n (List (FG.Att sp.n))}
     (hX : X ∈ (tr.state y k).fg.tree) (hF : F ∈ (tr.state y k).fg.tree)
@@ -100,7 +101,7 @@ theorem finalized_anc_of_height_lt_of_run (hrun : GoldilocksRun proposer dg H tr
 
 /-- A held block at or above `hmax - 1` is a viable frame head if it extends `J` when its
 height is not above `hj`. In that case `F ⪯ J ⪯ X`; otherwise strict height gives `F ⪯ X`. -/
-theorem viable_head_of_height (hrun : GoldilocksRun proposer dg H tr ini)
+theorem viable_head_of_height [sp.toParams.fg.StockRule] (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) (hf : Hᶜ.ncard < 2 * sp.toParams.fg.q - sp.n)
     {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
     {X : AC.Blk sp.n (List (FG.Att sp.n))} (hX : X ∈ (tr.state y i).fg.tree)

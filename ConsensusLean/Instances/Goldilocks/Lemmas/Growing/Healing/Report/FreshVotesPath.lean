@@ -27,7 +27,7 @@ variable {hold : Time}
 
 /-- Above both anchors, the proposer's actual winner remains the voter's winner.
 (`FrameWindow.proposal_suffix_before_at` over the shadow run and `Generic.FrameWindow`). -/
-theorem proposal_suffix_before_at {g ΔF b : Time} {s₀ s M : Nat}
+theorem proposal_suffix_before_at [sp.toParams.fg.StockRule] {g ΔF b : Time} {s₀ s M : Nat}
     {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts (s + 1 : Nat) + sp.Δ) M isTop J)
     {K : AC.CommitteeDict sp.n}
@@ -105,7 +105,7 @@ theorem proposal_suffix_before_at {g ΔF b : Time} {s₀ s M : Nat}
 
 /-- The voter takes the proposal at its parent and has no eligible child beyond it.
 (`FrameWindow.proposal_stop_before_at` over the shadow run and `Generic.FrameWindow`). -/
-theorem proposal_stop_before_at {g ΔF b : Time} {s₀ s M : Nat}
+theorem proposal_stop_before_at [sp.toParams.fg.StockRule] {g ΔF b : Time} {s₀ s M : Nat}
     {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts (s + 1 : Nat) + sp.Δ) M isTop J)
     {K : AC.CommitteeDict sp.n}
@@ -200,7 +200,7 @@ theorem proposal_stop_before_at {g ΔF b : Time} {s₀ s M : Nat}
 
 /-- Reaching the actual proposal-parent path determines the cast's head.
 (`FrameWindow.vote_head_eq_of_path_at` over the shadow run and `Generic.FrameWindow`). -/
-theorem vote_head_eq_of_path_at {g ΔF b : Time} {s₀ s M : Nat}
+theorem vote_head_eq_of_path_at [sp.toParams.fg.StockRule] {g ΔF b : Time} {s₀ s M : Nat}
     {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts (s + 1 : Nat) + sp.Δ) M isTop J)
     {K : AC.CommitteeDict sp.n}
@@ -266,7 +266,7 @@ theorem vote_head_eq_of_path_at {g ΔF b : Time} {s₀ s M : Nat}
 
 /-- A deeper anchor already lies on the proposal path; a shallower one uses a prefix supplier.
 (`FrameWindow.vote_head_eq_of_start_prefix_at` over the shadow run and `Generic.FrameWindow`). -/
-theorem vote_head_eq_of_start_prefix_at {g ΔF b : Time} {s₀ s M : Nat}
+theorem vote_head_eq_of_start_prefix_at [sp.toParams.fg.StockRule] {g ΔF b : Time} {s₀ s M : Nat}
     {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts (s + 1 : Nat) + sp.Δ) M isTop J)
     {K : AC.CommitteeDict sp.n}

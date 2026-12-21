@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.ProposalReady
@@ -12,6 +13,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.ChainRows
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 
 public section
 
@@ -445,7 +447,7 @@ theorem highTargetsOnLine_iff (r : (epbsSystem ep V).Run) (H : Nat)
 open Goldilocks in
 /-- The finality pair of a client signature names a self-entry ancestor of the signed
 entry, at the pair's height (G0.2 (h)). -/
-theorem fin_pair_entry_of_attest {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
+theorem fin_pair_entry_of_attest {P : Goldilocks.Params} [P.fg.StockRule] {ACP : Type} {acp₀ : ACP}
     {st : Store P ACP} (hr : st.Reachable acp₀) {Λ Λ' : FG.Record} {k : Fin P.n}
     {src : NodeBlock P ACP} {a : FG.Att P.n} (hatt : st.attest Λ k src = some (a, Λ'))
     {h T : Nat} (hfin : a.fin = some (h, T)) :

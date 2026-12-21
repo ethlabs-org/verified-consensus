@@ -87,7 +87,8 @@ open Goldilocks in
 /-- The first-to-fourth FG height advance is independent of deadline service. If replay
 already puts the reader above the covering entry, no acceptance by that reader is needed.
 Otherwise use strict relay and replay the actual accepting call. -/
-private theorem final_window_covered {P : Goldilocks.Params} {ACP : Type} {genesis : ACP}
+private theorem final_window_covered {P : Goldilocks.Params} [P.fg.StockRule] {ACP : Type}
+    {genesis : ACP}
     {H : Time → Set (Fin P.n)} {U : Set (NodeBlock P ACP)} {tr : FGTrace P ACP}
     (run : Growing.FGLocalRun genesis H U tr) {x y : Fin P.n} {i j : Nat} {s t : Time}
     (hs : 0 ≤ s) (ht : 0 ≤ t) (hx : x ∈ H s) (hy : y ∈ H t)

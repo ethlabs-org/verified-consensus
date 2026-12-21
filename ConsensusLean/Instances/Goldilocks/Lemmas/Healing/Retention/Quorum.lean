@@ -43,7 +43,8 @@ theorem J_height_le (hr : st.Reachable acp₀) {W J : NodeBlock P ACP}
 `Store.quorum_free_entries` at one store). If no honest signer has an attestation naming `E` on a
 block of the store and the faulty validators are fewer than `q`, then every block above an
 ancestor with entry `E` keeps that ancestor's height and the entry `E`. -/
-theorem entry_kept (hr : st.Reachable acp₀) {H : Set (Fin P.n)} (hq : Hᶜ.ncard < P.fg.q)
+theorem entry_kept [P.fg.StockRule] (hr : st.Reachable acp₀) {H : Set (Fin P.n)}
+    (hq : Hᶜ.ncard < P.fg.q)
     {E : NodeBlock P ACP}
     (hE : ∀ W ∈ st.tree, ∀ a ∈ W.fgPayload, a.T = E.root → a.val ∉ H)
     {A X : NodeBlock P ACP} (hAX : st.Anc A X) (hATh : (st.σ A.root).Th = E.root) :
@@ -54,7 +55,7 @@ theorem entry_kept (hr : st.Reachable acp₀) {H : Set (Fin P.n)} (hq : Hᶜ.nca
 the store that conflicts with `B`, no honest signer has an attestation naming it on a block of
 the store: otherwise its entry is kept above it (`entry_kept`), against `h_j < h` at the block
 whose state justifies it. A genesis `Σ.J` is below `B`. -/
-theorem J_compatible_of_rows (hr : st.Reachable acp₀) {H : Set (Fin P.n)}
+theorem J_compatible_of_rows [P.fg.StockRule] (hr : st.Reachable acp₀) {H : Set (Fin P.n)}
     (hq : Hᶜ.ncard < P.fg.q) {U : Set (NodeBlock P ACP)} (hU : Coherent U) (hsub : st.tree ⊆ U)
     {B : NodeBlock P ACP} (hgB : Goldilocks.Anc U (P.genesisBlock acp₀) B) {Hz : Nat}
     (hrow : ∀ E ∈ st.tree, Hz + 1 ≤ (st.σ E.root).h → (st.σ E.root).Th = E.root →

@@ -54,7 +54,7 @@ at an honest slot-`(s+1)` vote, every honest attestation on a block the voter ho
 a source below an origin of label at most `s`. A regular origin of label `l` is written at
 `t_l + 6Δ`, after the vote unless `l < s`; an optimistic one of label `l ≥ s + 2` after
 `t_{s+2}`; label `s + 1` is `no_optimistic_before_held_row`. -/
-theorem vote_row_source {ini} (hrun : GoldilocksRun proposer dg H tr ini)
+theorem vote_row_source [sp.toParams.fg.StockRule] {ini} (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n)
     (K : AC.CommitteeDict sp.n) (hP : AC.CommitteeP K tr.projAC H)
     (hsize : ∀ σ, (K.committee σ).ncard = sp.committeeSize) {s : Nat}

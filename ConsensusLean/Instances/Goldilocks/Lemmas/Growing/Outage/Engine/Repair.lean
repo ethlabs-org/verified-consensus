@@ -30,7 +30,8 @@ variable {sp : ACParams}
 /-- **Protection on a node trace**: from the premise package `D` and post-stop service, every
 block below `P` is below the read of a reader ready at a strict read point from `b₁ + 9Δ`, with
 the population count at the read time and the committee counts up to it. -/
-theorem outage_lock_protected (D : OutageLockPremises tr H proposer dg ini)
+theorem outage_lock_protected [sp.toParams.fg.StockRule]
+    (D : OutageLockPremises tr H proposer dg ini)
     (hpost : Consensus.Goldilocks.Generic.PostStopService tr H D.b₁)
     {B : AC.Blk sp.n (List (FG.Att sp.n))} (hB : Anc (tr.HonestBlocksAt H) B D.P)
     {b c t : Time} (hc : Regimes.catchUp sp ≤ c) (hrec : D.b₁ + 9 * sp.Δ ≤ t)

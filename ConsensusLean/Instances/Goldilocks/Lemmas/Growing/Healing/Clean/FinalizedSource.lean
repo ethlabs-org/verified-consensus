@@ -22,7 +22,7 @@ variable {sp : ACParams}
 variable {hold : Time}
 
 /-- Finalization of a reader honest at `t ≤ b` compares with a clean raw source. -/
-theorem finalized_compatible_clean_source_at
+theorem finalized_compatible_clean_source_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x y : Fin sp.n} {r s n : Nat} {t : Time} {C : AC.Blk sp.n (List (FG.Att sp.n))}

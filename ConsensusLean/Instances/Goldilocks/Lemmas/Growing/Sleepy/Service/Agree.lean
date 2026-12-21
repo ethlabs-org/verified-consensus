@@ -165,7 +165,8 @@ theorem honest_votes_eq_proposal_of {ini} (hrun : Growing.GoldilocksRun proposer
 proposer still honest at `t_s + Δ`, through `b ≥ t_s`: by induction on the vote's cut (the first
 vote not `P`; `pivot_at` reads the earlier ones), each voter's walk reaches a block of the path
 from the pivot `D` to `P`, follows the proposal walk to `Q`, steps to `P` and stops there. -/
-theorem honest_votes_eq_proposal_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem honest_votes_eq_proposal_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hsync : SleepyServiceBefore tr H ΔF b)
     (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))

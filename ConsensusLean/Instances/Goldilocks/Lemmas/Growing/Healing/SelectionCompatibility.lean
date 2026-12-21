@@ -18,7 +18,7 @@ variable {sp : ACParams}
 variable {hold : Time}
 
 /-- Older origins lie below the proposal; only next-slot optimistic writes can be later. -/
-theorem high_origin_compatible_before_update_at
+theorem high_origin_compatible_before_update_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {u : Nat}
@@ -83,7 +83,7 @@ theorem high_origin_compatible_before_update_at
   · exact AC.anc_total (Compose.Growing.honest_blocks_coherent hp.run hp.noColl) hBD h
 
 /-- A finalized cache after the reset is below a bounded origin compatible with the proposal. -/
-theorem finalized_compatible_before_update_at
+theorem finalized_compatible_before_update_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}

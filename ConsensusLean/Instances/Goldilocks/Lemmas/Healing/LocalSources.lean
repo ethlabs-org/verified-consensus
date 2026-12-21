@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.FGStore.LocalSources
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Quorum
@@ -29,7 +30,7 @@ private theorem observed_high_row_source_before
 
 /-- An incompatible high entry has no surviving honest row, so the existing quorum core
 compares `J`; reachable-store ancestry compares `F` as well. -/
-theorem high_roots_before (acp₀ : ACP)
+theorem high_roots_before [P.fg.StockRule] (acp₀ : ACP)
     (st : Fin P.n → Nat → Store P ACP) (time : Nat → Time)
     (H : Time → Set (Fin P.n)) (Sign : Fin P.n → Nat → FG.Att P.n → Prop)
     (Origin : Fin P.n → Nat → Nat → NodeBlock P ACP → Prop)

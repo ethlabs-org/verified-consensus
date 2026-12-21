@@ -104,7 +104,8 @@ private theorem suffix_lift_from {ini} (hrun : Growing.GoldilocksRun proposer dg
 from the old origins (the genesis case): every old origin of the prefix through the vote is
 below `Q` (`proposal_walk_passes_old_at`), giving the root bound (`vote_fcRoot_old_of`) and
 descendant viability (`vote_viable_of`). -/
-private theorem genesis_voter_facts {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+private theorem genesis_voter_facts [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hsync : SleepyServiceBefore tr H ΔF b)
     (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
@@ -245,7 +246,8 @@ theorem suffix_agree_from {ini} (hrun : Growing.GoldilocksRun proposer dg H tr i
 every block `X` from the pivot `D` to `Q` at or above the voter's anchor, the proposer's best child
 is the voter's best child. The proposer is honest at `t_s + Δ` (the hold), the voter at its
 vote. -/
-theorem suffix_agree_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem suffix_agree_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr)
     {b : Time} (hsync : SleepyServiceBefore tr H ΔF b) (hB : SleepyBoundsFrom tr H 0 b)
     (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
@@ -319,7 +321,8 @@ theorem old_child_ineligible_from {ini} (hrun : Growing.GoldilocksRun proposer d
 
 /-- **No old child of `Q` is eligible at the voter** under growing faults (the form from
 `a = κ = 0`, with the old origins; the proposer honest at `t_s + Δ`, the voter at its vote). -/
-theorem old_child_ineligible_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem old_child_ineligible_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hsync : SleepyServiceBefore tr H ΔF b)
     (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
@@ -375,7 +378,8 @@ theorem proposal_at_voter_from {ini} (hrun : Growing.GoldilocksRun proposer dg H
 
 /-- **`P` is in the voter's viable voter block tree** under growing faults (the form from
 `a = κ = 0`, with the old origins; the proposer honest at `t_s + Δ`, the voter at its vote). -/
-theorem proposal_at_voter_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem proposal_at_voter_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hsync : SleepyServiceBefore tr H ΔF b)
     (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))

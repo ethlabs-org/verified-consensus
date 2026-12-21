@@ -36,7 +36,7 @@ theorem slot_le_of_anc (hr : st.Reachable acp₀) {A Z : NodeBlock P ACP} (h : s
 `A ⪯ B₃` with `σ[A].h + 3 ≤ σ[B₃].h` and `B₃.slot ≤ A.slot + δt`, the block `F` of root
 `σ[B₃].F` is held and `A ⪯ F` (`finalized_covers_of_window''` with `X` the first crossing after
 `A` and `W := B₃`). -/
-theorem coverage_of_anchor_window (hr : st.Reachable acp₀) {A B₃ : NodeBlock P ACP}
+theorem coverage_of_anchor_window [P.fg.StockRule] (hr : st.Reachable acp₀) {A B₃ : NodeBlock P ACP}
     (hB₃ : B₃ ∈ st.tree) (hAB : st.Anc A B₃) (hadv : (st.σ A.root).h + 3 ≤ (st.σ B₃.root).h)
     (hsl : B₃.slot ≤ A.slot + P.fg.δt) :
     ∃ F, st.blocks (st.σ B₃.root).F = some F ∧ st.Anc A F := by

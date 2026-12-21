@@ -24,7 +24,8 @@ variable {sp : ACParams}
 
 /-- Unit weights instantiate shared-snapshot accountability from the stock crossing
 evidence and the existing conviction contract. The original ancestry proof stays independent. -/
-theorem chainAccountabilityFacts_stock (hrun : GoldilocksRun proposer dg H tr ini)
+theorem chainAccountabilityFacts_stock [sp.toParams.fg.StockRule]
+    (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {b : Time}
     (hcv : Compose.Growing.ChainConvictedBelowUpTo tr H b) :
     Healing.Growing.ChainAccountabilityFacts tr H b (fun _ : Unit => unit)

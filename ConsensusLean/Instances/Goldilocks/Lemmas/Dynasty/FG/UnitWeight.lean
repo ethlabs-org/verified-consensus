@@ -1,5 +1,7 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
 public import ConsensusLean.Instances.Goldilocks.Dynasty.Spec.FG.State
+import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.FG.QuorumStep
 
 public section
 
@@ -23,24 +25,16 @@ theorem rotate_unit {n : Nat} (s : ChainState n Unit) (hs : UnitCfg s.cfg)
   · exact ⟨hs.2.1, hs.2.2, rfl⟩
   · exact hs
 
-theorem bestFinal_unit {App : Type} (gp : FG.FGParams) [gp.StockRule]
-    (c : Cfg gp.n App) (hc : UnitCfg c) (b : List (FG.FGBlock gp.n))
-    (s : FG.ChainState gp.n) : bestFinal c s = FG.QuorumStep.bestFinal (gp.quorum.On b) s := by
-  unfold bestFinal FG.QuorumStep.bestFinal
-  simp_rw [dualQuorum_unit c hc (by have := gp.hn; omega), gp.on_iff]
-  rfl
-
 theorem heightEvents_unit {App : Type} (gp : FG.FGParams) [gp.StockRule]
     (c : Cfg gp.n App) (hc : UnitCfg c) (b : List (FG.FGBlock gp.n)) (s : FG.ChainState gp.n) :
     heightEvents gp c s = FG.QuorumStep.heightEvents (gp.quorum.On b) gp.δt s := by
-  unfold heightEvents finalizedCountingState JustificationGuard
-    FG.QuorumStep.heightEvents FG.QuorumStep.finalizePrune FG.QuorumStep.justifies
-    FG.QuorumStep.timesOut
-  rw [bestFinal_unit gp c hc b]
-  simp_rw [dualQuorum_unit c hc (by have := gp.hn; omega), gp.on_iff]
-  rfl
+  have hQ : dualQuorum c = gp.quorum.On b :=
+    funext fun A => propext ((dualQuorum_unit c hc gp.hn A).trans gp.on_iff.symm)
+  rw [FG.Dynasty_heightEvents_quorumStep]
+  simp only [← hQ]
 
-theorem stateTransition_unit (gp : FGParams) [gp.toFGParams.StockRule] (s : ChainState gp.n gp.registry.App)
+theorem stateTransition_unit (gp : FGParams) [gp.toFGParams.StockRule]
+    (s : ChainState gp.n gp.registry.App)
     (hc : UnitCfg s.cfg) (B : FGBlock gp.n) :
     (stateTransition gp s B).map ChainState.toChainState =
       gp.toFGParams.stateTransition s.toChainState B.toFGBlock := by

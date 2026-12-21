@@ -40,7 +40,7 @@ structure TargetNamed (gp : FG.FGParams) (c : List (FG.FGBlock gp.n))
   F : σ.F = gp.genesis ∨ TargetQuorum gp c σ.hF σ.F
 
 /-- Appending an accepted block preserves target provenance. -/
-theorem targetNamed_step (gp : FG.FGParams) {c : List (FG.FGBlock gp.n)}
+theorem targetNamed_step (gp : FG.FGParams) [gp.StockRule] {c : List (FG.FGBlock gp.n)}
     {σ σ' : FG.ChainState gp.n} {B : FG.FGBlock gp.n}
     (hN : TargetNamed gp c σ) (h : gp.stateTransition σ B = some σ') :
     TargetNamed gp (c ++ [B]) σ' := by
@@ -89,7 +89,8 @@ theorem targetNamed_step (gp : FG.FGParams) {c : List (FG.FGBlock gp.n)}
   · exact ⟨ht₀, hpend, hN.J.imp_right liftQ, hF₁⟩
 
 /-- **Every accepted chain has target provenance.** -/
-theorem targetNamed (gp : FG.FGParams) {c : List (FG.FGBlock gp.n)} {σ : FG.ChainState gp.n}
+theorem targetNamed (gp : FG.FGParams) [gp.StockRule] {c : List (FG.FGBlock gp.n)}
+    {σ : FG.ChainState gp.n}
     (h : gp.chainState c = some σ) : TargetNamed gp c σ :=
   gp.chainState_induction (P := fun c σ => TargetNamed gp c σ)
     ⟨by simp [FG.ChainState.init], by simp [FG.ChainState.init], Or.inl rfl, Or.inl rfl⟩
@@ -97,7 +98,8 @@ theorem targetNamed (gp : FG.FGParams) {c : List (FG.FGBlock gp.n)} {σ : FG.Cha
 
 /-- **The caches are genesis or named by target votes.** In a reachable store, `Σ.J` and `Σ.F`
 are genesis or named by a quorum of target votes (not timeouts) that blocks of the tree carry. -/
-theorem cache_target_quorum {P : Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
+theorem cache_target_quorum {P : Params} [P.fg.StockRule] {ACP : Type} {acp₀ : ACP}
+    {st : Store P ACP}
     (hr : st.Reachable acp₀) :
     ∀ X ∈ ({st.J, st.F} : Set (NodeBlock P ACP)), X.root = P.genesisRoot ∨
       ∃ Q : Finset (Fin P.n), P.fg.q ≤ Q.card ∧ ∀ v ∈ Q,

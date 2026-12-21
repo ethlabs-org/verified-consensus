@@ -207,7 +207,7 @@ variable {sp : ACParams}
 /-- **`Σ.F` below a crossing**: a finalized block `F` of `y`'s chain to `X` (observed while honest
 at `u`) is below a block `W` held by `x` (observed while honest at `t`) whose state height exceeds
 the finalized height of `X`. Certificate intersection is charged at `max u t`. -/
-private theorem finalized_anc_obs
+private theorem finalized_anc_obs [sp.toParams.fg.StockRule]
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {y x : Fin sp.n} {m i : Nat} {u t : Time}
     (hu : 0 ≤ u) (hytime : ∀ k < m, tr.time k ≤ u) (hy : y ∈ H u)
@@ -291,7 +291,7 @@ theorem finalized_below_of_hj_lt_atWith
 /-- **The finalized tip of an honest observation is below every held block strictly above its
 justified height** (the quorum branch of `finalized_below_floor_held_at`, read off the justified
 height instead of the stock head-height floor). -/
-theorem finalized_below_of_hj_lt_at
+theorem finalized_below_of_hj_lt_at [sp.toParams.fg.StockRule]
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {y z : Fin sp.n} {i m : Nat}
     (hy : y ∈ H (tr.time i)) (hz : z ∈ H (tr.time m))
@@ -347,7 +347,7 @@ variable {sp : ACParams}
 descendant** (`FrameWindow.finalized_below_descendant_at` over the shadow run, with the witness
 clause on `X` in place of `floor ≤ σ(X).h` and `kindJ → J ⪯ X`). -/
 theorem _root_.Consensus.Goldilocks.Generic.FrameWindow.finalized_below_descendant_at
-    {lo hi : Time} {M : Nat}
+    [sp.toParams.fg.StockRule] {lo hi : Time} {M : Nat}
     {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H lo hi M isTop J)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
@@ -868,7 +868,7 @@ theorem WindowWitness.mono {lo hi lo' hi' : Time} {Q : AC.Blk sp.n (List (FG.Att
   ⟨fun y j hy h₁ h₂ => h.held y j hy (hl.trans h₁) (h₂.trans hh)⟩
 
 /-- The P-U witness clause of a held block is a witness of a `Generic.FrameWindow`. -/
-theorem windowWitness_of_frameWindow
+theorem windowWitness_of_frameWindow [sp.toParams.fg.StockRule]
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {lo hi : Time} {M : Nat} {isTop : Prop}
     {J : AC.Blk sp.n (List (FG.Att sp.n))} (hframe : Generic.FrameWindow tr H lo hi M isTop J)
@@ -1080,7 +1080,7 @@ theorem
 
 /-- The same prefix reaches an actual next-slot proposal head through a window witness. -/
 theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.unanimous_next_proposal_of_windowWitness_at
-    {K : AC.CommitteeDict sp.n}
+    [sp.toParams.fg.StockRule] {K : AC.CommitteeDict sp.n}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
@@ -1268,7 +1268,7 @@ theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.later_heads_of_windowWitne
 /-- An early window witness propagates its prefix to later honest calls, from a window witness
 and the finalized tips below the witness. -/
 theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.later_heads_of_windowWitness_at
-    {K : AC.CommitteeDict sp.n}
+    [sp.toParams.fg.StockRule] {K : AC.CommitteeDict sp.n}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
@@ -1374,7 +1374,7 @@ theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.later_heads_of_windowWitne
 head `Q` of an early call's frame (`hvQ`, read inside the window): the frame-window entry point
 to `later_heads_of_windowWitness_at`. -/
 theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.later_heads_of_frameWindow_at
-    {K : AC.CommitteeDict sp.n}
+    [sp.toParams.fg.StockRule] {K : AC.CommitteeDict sp.n}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}

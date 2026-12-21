@@ -16,6 +16,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameLabe
 public import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Strict
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Family
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockFacts
 
 public section
 
@@ -90,7 +91,8 @@ private theorem origin_anc_proposal_at {ini} (hrun : Growing.GoldilocksRun propo
 
 /-- Every honest slot-`(s+1)` vote at a time `≤ b` extends `P` (the later transfer for the
 protected block `P`). -/
-private theorem votes_succ_extend_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+private theorem votes_succ_extend_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hb0 : 0 ≤ b) (hsync : SleepyServiceBefore tr H ΔF b)
     (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b)
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hPU : P ∈ tr.HonestBlocksAt H)
@@ -100,8 +102,6 @@ private theorem votes_succ_extend_at {ini} (hrun : Growing.GoldilocksRun propose
     (hBK : CommitteeBoundsFrom tr H K 0 b) :
     ∀ x j e, HVoteAt tr H x j e → e.msg.slot = s + 1 → tr.time j ≤ b →
       AC.VoteExtends (tr.HonestBlocksAt H) e.msg P := by
-  have hPb : OriginsBelowUpTo tr H (s + 1) b := originsBelowUpTo_iff.2
-    fun C j C' j' _ _ hC hC' => hinv.origins_compatible C j C' j' hC hC'
   intro x j
   induction j using Nat.strong_induction_on generalizing x with
   | _ j ih =>
@@ -114,8 +114,8 @@ private theorem votes_succ_extend_at {ini} (hrun : Growing.GoldilocksRun propose
         hBK (g := 0) (rL := 0) (rO := 0)
       (Nat.zero_le _) (by rw [add_zero]; exact ts_natCast_nonneg _) hx ⟨hc, he⟩ hes hjb
       (fun _ _ _ => Nat.zero_le _) (HealedOrigin.compatible_of_origins hrun hnc hBc)
-      (vote_frame_at hrun hnc hKB hb0 hsync hB hBK hPb hx
-        ⟨hc, he⟩ hes hjb hPU hBc)
+      (vote_frame_at hrun hnc hKB hsync (SleepyKernel.faultyFail_of_two hrun hB.two) hBK hx
+        ⟨hc, he⟩ hes hjb hBc)
       (fun x k e' hv hs => ⟨P, hPU, (hall x k e' hv hs).symm, .refl⟩)
       (fun z j' hj' hz e' hv' hs' => ih j' hj' z e' (hVoteAt_iff.2 ⟨hz, hv'⟩) hs'
         ((hrun.time_mono hj'.le).trans hjb))
@@ -124,7 +124,8 @@ private theorem votes_succ_extend_at {ini} (hrun : Growing.GoldilocksRun propose
 update's cut `d = t_s + 6Δ`: on the prefix through `d`, each such attestation was signed before the
 update by a validator honest then, with a source below an origin before the signing, of a label at
 most `s + 1`. -/
-private theorem rows_compatible_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+private theorem rows_compatible_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hb0 : 0 ≤ b) (hsync : SleepyServiceBefore tr H ΔF b)
     (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b)
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hPU : P ∈ tr.HonestBlocksAt H)
@@ -188,7 +189,8 @@ private theorem rows_compatible_at {ini} (hrun : Growing.GoldilocksRun proposer 
 /-- **The updater's `Σ.F` is at or below `P`** when it is compatible with `P`: `Σ.F` is genesis, or
 strictly below a block of the updater's frame, of a slot at most `s + 1`, so of a slot at most `s`,
 and a compatible block of a slot at most that of `P` is below it. -/
-theorem updater_F_anc_of_compatible {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem updater_F_anc_of_compatible [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat}
     (hPU : P ∈ tr.HonestBlocksAt H) (hPs : P.slot = s) {y : Fin sp.n} {k₀ : Nat}
     (hy : y ∈ H (tr.time k₀)) {ℓ : ACLabel (goldilocksNode sp)}
@@ -230,7 +232,8 @@ theorem updater_F_anc_of_compatible {ini} (hrun : Growing.GoldilocksRun proposer
 
 /-- **The updater's `Σ.F` is at or below `P`**, from rows sourced compatibly with `P`: the static
 justification geometry on the prefix through the update, with `2 f_d < n` at the update. -/
-private theorem updater_F_anc_of_rows_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+private theorem updater_F_anc_of_rows_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat}
     (hPU : P ∈ tr.HonestBlocksAt H) (hPs : P.slot = s) {y : Fin sp.n} {k₀ : Nat}
     (hy : y ∈ H (tr.time k₀)) (hf : 2 * (H (tr.time k₀))ᶜ.ncard < sp.n)
@@ -280,7 +283,7 @@ private theorem updater_F_anc_of_rows_at {ini} (hrun : Growing.GoldilocksRun pro
 
 /-- **By the update every honest slot-`s` vote is `P`**, for a proposer honest at `t_s + Δ`,
 through `b ≥ t_s + 6Δ` (a slot-`s` vote is cast by `t_s + Δ`). -/
-theorem honest_votes_eq_proposal_at_update_at {ini}
+theorem honest_votes_eq_proposal_at_update_at [sp.toParams.fg.StockRule] {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hsync : SleepyServiceBefore tr H ΔF b)
     (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
@@ -300,7 +303,8 @@ theorem honest_votes_eq_proposal_at_update_at {ini}
 
 /-- **The updater's `Σ.F` is at or below `P`** at the update of slot `s` of a node honest then,
 for the proposal `P` of slot `s` by a proposer honest at `t_s + Δ`, through `b`. -/
-theorem updater_F_anc_proposal_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem updater_F_anc_proposal_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hb0 : 0 ≤ b) (hsync : SleepyServiceBefore tr H ΔF b)
     (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))

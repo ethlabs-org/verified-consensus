@@ -17,7 +17,7 @@ variable {sp : ACParams}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {hold : Time}
 
 /-- The actual warm proposal walk determines every honest cast's head in a primed window. -/
-theorem honest_vote_heads_eq_at
+theorem honest_vote_heads_eq_at [sp.toParams.fg.StockRule]
     {g ΔF b : Time} {s₀ u M : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts u + sp.Δ) M isTop J)
