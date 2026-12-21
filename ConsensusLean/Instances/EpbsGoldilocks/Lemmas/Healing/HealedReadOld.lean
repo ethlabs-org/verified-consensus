@@ -24,6 +24,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastPayload
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # Older inputs of the healed read coverage
 
@@ -383,30 +384,11 @@ theorem healedLine_floor (hclean : CleanRun r) [Nonempty V] {g aR z b : Time} {u
   obtain ⟨hFm, hJm, hFJ, -⟩ := Store.cache_invariants _ _ _ _ hr
   -- fewer than `2q − n`, so fewer than `q`, validators are faulty at the horizon
   let Hs : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
-  have hf' : 3 * r.2.point.faultCount r.2.horizon < Fintype.card V := by
-    have hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V :=
-      hD.2.2.1.2.1.1
-    exact_mod_cast (show (3 : ℚ) * r.2.point.faultCount r.2.horizon < Fintype.card V by
-      linarith only [hf])
-  have hc : Hsᶜ.ncard = r.2.point.faultCount r.2.horizon := by
-    have he : Hsᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-      ext k
-      simp [Hs, EnvPoint.HonestAt]
-    rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective,
-      Set.ncard_coe_finset]
-    · rfl
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
   have hV : Hsᶜ.ncard < 2 * (Family.params (Reads.atCut r y k)).toParams.fg.q -
-      (Family.params (Reads.atCut r y k)).toParams.n := by
-    rw [hc]
-    change r.2.point.faultCount r.2.horizon <
-      2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V
-    omega
-  have hq : Hsᶜ.ncard < (Family.params (Reads.atCut r y k)).toParams.fg.q := by
-    rw [hc]
-    change r.2.point.faultCount r.2.horizon < (2 * Fintype.card V + 2) / 3
-    omega
+      (Family.params (Reads.atCut r y k)).toParams.n :=
+    (healthy_fgShareBudget hD.2.2.1).honestKeys
+  have hq : Hsᶜ.ncard < (Family.params (Reads.atCut r y k)).toParams.fg.q :=
+    (healthy_fgShareBudget hD.2.2.1).meet.honestKeys
   by_cases hhigh : resetHeight r g + 1 ≤ st.hj
   swap
   · exact ProtocolBlocks.F_anc_of_hj_lt_of_safe hr hr hcoh hheld hheld hV

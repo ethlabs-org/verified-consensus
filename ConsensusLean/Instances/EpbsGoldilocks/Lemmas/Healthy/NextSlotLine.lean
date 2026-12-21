@@ -17,6 +17,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Entry
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # The next slot's walk domain and finalized tip at the candidate
 
@@ -56,25 +57,9 @@ theorem castStore_lineReset (hv : (epbsSystem ep V).Valid r) {g aR : Time} {u : 
     Goldilocks.Store.Growing.LineAboveReset st (resetHeight r g) b ∧
       Goldilocks.Store.Growing.HighEntriesBelow st (resetHeight r g) b := by
   -- fewer than `q` validators are faulty at the horizon
-  let Hs : Set (Fin (Fintype.card V)) := {x | r.2.point.HonestAt (r.2.key x) r.2.horizon}
-  have hq : Hsᶜ.ncard < (Family.params (Reads.atCut r v k)).toParams.fg.q := by
-    have he : Hsᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-      ext x
-      simp [Hs, EnvPoint.HonestAt]
-    have hc : Hsᶜ.ncard = r.2.point.faultCount r.2.horizon := by
-      rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective,
-        Set.ncard_coe_finset]
-      · rfl
-      · rw [r.2.key.surjective.range_eq]
-        exact Set.subset_univ _
-    have hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V :=
-      hD.2.2.1.2.1.1
-    have hf' : 3 * r.2.point.faultCount r.2.horizon < Fintype.card V := by
-      exact_mod_cast (show (3 : ℚ) * r.2.point.faultCount r.2.horizon < Fintype.card V by
-        linarith only [hf])
-    rw [hc]
-    change r.2.point.faultCount r.2.horizon < (2 * Fintype.card V + 2) / 3
-    omega
+  have hq : ({x | r.2.point.HonestAt (r.2.key x) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
+      (Family.params (Reads.atCut r v k)).toParams.fg.q :=
+    (healthy_fgShareBudget hD.2.2.1).meet.honestKeys
   refine AC.lineReset_of_store hr hB (c := b.slot + 1) (fun B hB' => hcut B (hsub hB')) le_rfl
     hq (fun Y hY a ha haH hah E hE hEr => ?_) (hσ ▸ hHigh)
   obtain ⟨j, hj, t, x, hs, hx, hxm⟩ :=
@@ -107,25 +92,9 @@ theorem castStore_lineReset_before (hv : (epbsSystem ep V).Valid r) {g aR : Time
     Goldilocks.Store.Growing.LineAboveReset st (resetHeight r g) b ∧
       Goldilocks.Store.Growing.HighEntriesBelow st (resetHeight r g) b := by
   -- fewer than `q` validators are faulty at the horizon
-  let Hs : Set (Fin (Fintype.card V)) := {x | r.2.point.HonestAt (r.2.key x) r.2.horizon}
-  have hq : Hsᶜ.ncard < (Family.params (Reads.atCut r v (j + 1))).toParams.fg.q := by
-    have he : Hsᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-      ext x
-      simp [Hs, EnvPoint.HonestAt]
-    have hc : Hsᶜ.ncard = r.2.point.faultCount r.2.horizon := by
-      rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective,
-        Set.ncard_coe_finset]
-      · rfl
-      · rw [r.2.key.surjective.range_eq]
-        exact Set.subset_univ _
-    have hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V :=
-      hD.2.2.1.2.1.1
-    have hf' : 3 * r.2.point.faultCount r.2.horizon < Fintype.card V := by
-      exact_mod_cast (show (3 : ℚ) * r.2.point.faultCount r.2.horizon < Fintype.card V by
-        linarith only [hf])
-    rw [hc]
-    change r.2.point.faultCount r.2.horizon < (2 * Fintype.card V + 2) / 3
-    omega
+  have hq : ({x | r.2.point.HonestAt (r.2.key x) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
+      (Family.params (Reads.atCut r v (j + 1))).toParams.fg.q :=
+    (healthy_fgShareBudget hD.2.2.1).meet.honestKeys
   refine AC.lineReset_of_store hr hB (c := b.slot + 1) (fun B hB' => hcut B (hsub hB')) le_rfl
     hq (fun Y hY a ha haH hah E hE hEr => ?_) (hσ ▸ hHigh)
   obtain ⟨j', hj', t, x, hs, hx, hxm⟩ :=

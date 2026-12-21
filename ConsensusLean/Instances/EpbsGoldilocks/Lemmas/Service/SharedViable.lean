@@ -32,6 +32,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.ProposalHeig
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.Agree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadCuts
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # Viability of a shared block passes from a later store to an earlier one
 
@@ -602,20 +603,11 @@ theorem parentViable_of_cast_frameWindow_slot {g : Time} (hH : HealthyRun r g) {
   have hle : evtTime r i ≤ r.2.horizon := by
     have := hv.in_horizon _ (List.mem_of_getElem? hB.1.1)
     simpa only [evtTime, Model.Run.cutTime, hB.1.1] using this.2
-  have hf := Finset.card_le_card (r.2.faultyAt_mono hle)
-  have hhf := horizon_faults_below_intersection hH.2.2.2.1.1
-  have heq : ({k | r.2.point.HonestAt (r.2.key k) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ =
-      r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-    ext k
-    simp [EnvPoint.HonestAt]
-  have hrange : (↑(r.2.point.faultyAt r.2.horizon) : Set V) ⊆ Set.range r.2.key := by
-    rw [r.2.key.surjective.range_eq]
-    exact Set.subset_univ _
-  rw [heq, Set.ncard_preimage_of_injective_subset_range r.2.key.injective hrange,
-    Set.ncard_coe_finset] at hhf
+  have hf := (fgShareBudget_unit _).mp
+    ((fgShareBudget_of_faultCount hH.2.2.2.1.1).mono (r.2.point.faultyAt_mono hle))
   have hvy : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i) :=
     honestAt_of_le (by rw [hti]; linarith) hB.2
-  exact parentViable_of_cast_frameWindow hH.1 hW hB.1 hs (hf.trans_lt hhf) hvy (hti ▸ hlo)
+  exact parentViable_of_cast_frameWindow hH.1 hW hB.1 hs hf hvy (hti ▸ hlo)
     (by rw [hti]; linarith) hq hh hy (by rw [ht]; linarith) (ht ▸ hhi)
 
 end Consensus.EpbsGoldilocks
