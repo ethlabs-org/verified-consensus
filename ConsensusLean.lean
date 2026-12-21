@@ -1,5 +1,6 @@
 module  -- shake: keep-all --deprecated_module: ignore
 
+public import ConsensusLean.Dynamic.Lemmas.FamilyRequest
 public import ConsensusLean.Dynamic.Spec.Binding
 public import ConsensusLean.Dynamic.Spec.Correctness
 public import ConsensusLean.Dynamic.Spec.Membership

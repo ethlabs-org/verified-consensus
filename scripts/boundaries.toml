@@ -86,6 +86,13 @@ surface = "dynamic"
 allow = ["Init", "ToMathlib", "Core", "Spec", "Dynamic.Spec"]
 
 [[layer]]
+name = "Dynamic.Lemmas"
+prefixes = ["ConsensusLean.Dynamic.Lemmas"]
+sorry = true
+allow = ["Init", "ToMathlib", "Core", "Spec", "Dynamic.Spec"]
+about = "instance-free proof support over the dynamic spec"
+
+[[layer]]
 name = "Instances.Goldilocks.Dynasty.Spec"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Dynasty.Spec"]
 expose = true
@@ -3951,6 +3958,7 @@ prefixes = ["ConsensusLeanTest"]
 expose = true
 allow = ["Dynamic.Spec",
           "Dynamic.Statements",
+          "Dynamic.Lemmas",
           "Instances.Goldilocks.Dynasty.Spec",
           "Instances.Goldilocks.Dynasty.AsChainShape",
           "Instances.Goldilocks.Dynasty.Statements",
@@ -4072,6 +4080,7 @@ expose = true
 sorry = false
 allow = ["Dynamic.Spec",
           "Dynamic.Statements",
+          "Dynamic.Lemmas",
           "Instances.Goldilocks.Dynasty.Spec",
           "Instances.Goldilocks.Dynasty.AsChainShape",
           "Instances.Goldilocks.Dynasty.Statements",
