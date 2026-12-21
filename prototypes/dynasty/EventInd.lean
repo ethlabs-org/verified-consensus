@@ -6,8 +6,8 @@ import all ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.MsgRelease
 
 /-! # `MsgRelease` on the shared event induction
 
-Prototype for lane M2, checked at 7f08bd9fd5 (`work/fradamt/event-induction`). `eventInd_of_log`
-takes the obligations on the logged ePBS operations; `pubInd` is the engine part of `MsgRelease`. -/
+Prototype for lane M2, checked at 40424f5fd5
+(`work/fradamt/event-induction`). `pubInd` is the engine part of `MsgRelease`. -/
 
 namespace Consensus.EpbsGoldilocks.CallLog
 open Family Wire
@@ -48,32 +48,6 @@ theorem drained_says (d : Duty) (nd : EngineNode ep E) (h : EI ρ y nd) {U : Loc
       (List.mem_map_of_mem (f := forwardCandidate) hf)) hd hl,
       ⟨rfl, fun a ha => (by cases ha), z, Or.inl hz, hzm, hza⟩, hcl⟩
 
-/-- The engine induction for ePBS, with the obligations stated on the logged operations. -/
-theorem eventInd_of_log {L₀ : Local ep (Model.pubOf E)}
-    {Due : (Model.protoOf (epbsFamily ep) E).Duty → Prop}
-    {J : EngineNode ep E → List (Model.protoOf (epbsFamily ep) E).Object →
-      List (LogEntry (params L₀)) → List (Model.protoOf (epbsFamily ep) E).Object → Prop}
-    (record : ∀ nd R ℓ c cs d, J nd R ℓ (c :: cs) → J ⟨(recordOwnLog nd.st c
-      (Model.digests (P := Model.protoOf (epbsFamily ep) E) ρ.hash c) d).1, nd.seen ++ [c]⟩
-      (R ++ [c]) (ℓ ++ (recordOwnLog nd.st c
-        (Model.digests (P := Model.protoOf (epbsFamily ep) E) ρ.hash c) d).2) cs)
-    (skip : ∀ nd R ℓ c cs, ¬ Model.Accepts (Model.protoOf (epbsFamily ep) E) nd.seen c →
-      J nd R ℓ (c :: cs) → J nd R ℓ cs)
-    (act : ∀ nd R ℓ d, Due d → ρ.ownKey y ∈ ρ.sel ((Model.protoOf (epbsFamily ep) E).role d) →
-      J nd R ℓ [] → J ⟨(actLog nd.st d).1.1, nd.seen⟩ R (ℓ ++ (actLog nd.st d).2)
-        (ρ.signedCandidate y d (actLog nd.st d).1.2))
-    (gossip : ∀ nd R ℓ t, J nd R ℓ [] →
-      J nd R ℓ (Model.gossipCandidates (Model.protoOf (epbsFamily ep) E) nd.st t)) :
-    ρ.EventInd (stepCalls L₀) y Due J where
-  record nd R ℓ c cs d _ hJ :=
-    cast (congrArg (fun L => J ⟨L, nd.seen ++ [c]⟩ (R ++ [c]) _ cs) (recordOwnLog_state _ _ _ _)) <|
-      record nd R ℓ c cs d hJ
-  skip := skip
-  act nd R ℓ d hD hd hJ :=
-    cast (congrArg (fun x : _ × _ => J ⟨x.1, nd.seen⟩ R _ (ρ.signedCandidate y d x.2))
-      (actLog_state _ _)) <| act nd R ℓ d hD hd hJ
-  gossip := gossip
-
 /-- Every networked message a call of the event emits or newly holds is published, queued in the
 outbox, or said by a candidate that the engine will release. -/
 theorem pubInd (L₀ : Local ep (Model.pubOf E)) {m : Message (Model.pubOf E).n} (hn : Networked m)
@@ -82,7 +56,7 @@ theorem pubInd (L₀ : Local ep (Model.pubOf E)) {m : Message (Model.pubOf E).n}
       (∀ c ∈ cs, ∀ m', c.msg = .data (.ac m') → c.signer? = some (ρ.ownKey y)) ∧
       ∀ e ∈ ℓ, EmitAdmit e m → Pub ρ y R m ∨ OutOK nd.seen m nd.st ∨
         ∃ c ∈ cs, Says ρ y c m ∧ ∀ z ∈ c.carried, InCl nd.seen z := by
-  refine eventInd_of_log (fun nd R ℓ c cs d => fun ⟨h, hcs, hℓ⟩ => by
+  refine eventInd_of_log (fun nd R ℓ c cs d _ => fun ⟨h, hcs, hℓ⟩ => by
     have hS := ((eI_iff ρ y nd).mp h).1.mono (List.subset_append_left nd.seen [c])
     obtain ⟨a₁, a₂, a₃⟩ := recordOwnLog_pub nd.st c
       (Model.digests (P := Model.protoOf (epbsFamily ep) E) ρ.hash c) d hS

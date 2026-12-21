@@ -56,7 +56,7 @@ carries in its bare form, the parent's envelope included. A receiver that admits
 that envelope.
 
 In M2 use the shared induction over an engine event, one for stock and ePBS. It is on
-`work/fradamt/event-induction` (7f08bd9fd5) and not on `main` yet. The engine structure is
+`work/fradamt/event-induction` (40424f5fd5) and not on `main` yet. The engine structure is
 `Model.Run.EventInd`; ePBS keeps `Steps`, `Supplies` and `Steps.next_cut` for its handlers. `ItemLog` and
 `WrapLog` are rebuilt on it, 1,288 lines to 785, and no part of it opens `ingest`. `EventInd.lean` in this
 folder proves the third case, the engine part of `MsgRelease`, on that branch.
