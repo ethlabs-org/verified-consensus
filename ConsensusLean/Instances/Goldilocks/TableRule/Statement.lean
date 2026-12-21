@@ -29,9 +29,12 @@ What it covers and what it does not:
   `goldilocksHost` and `epbsHost`, with their named leaders, adverts and deadlines.
 * Requests change finality votes only. The committees of the available chain and the proposers
   stay as they are.
-* Every key starts with weight one; a key has weight zero only after an exit. The healthy regime
-  still counts heads over all validators: one that has exited still counts towards the bound on the
-  faulty, and must be awake for as long as it is honest.
+* **Two bounds on the faulty.** In the healthy case the faulty validators must be fewer than a third
+  of all validators by count, and hold less than a third of the weight of every table in use. The
+  count is that of `Healthy`, the network and participation regime shared with a fixed set, and it
+  includes validators that have exited. Every honest validator, exited or not, must also stay awake:
+  the available chain can still select it for a committee.
+* Every key starts with weight one; a key has weight zero only after an exit.
 * Requests are not authenticated and deposits not funded. Anyone can submit a forged large deposit
   or forged exits, honest proposers include them, and honest validators can exit in mass. Forged
   requests also lengthen the queue, and so the deadline of a mechanism that has a queue.
