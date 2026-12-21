@@ -60,7 +60,7 @@ theorem FGStoreExecution.first_crossing_of_anc {ι : Type} {K : QuorumFamily ι 
       · exact ⟨W', hW', hAW.trans hst, Relation.ReflTransGen.refl, by omega, eT⟩
 
 /-- Stock execution specializes the concrete first-crossing geometry. -/
-theorem first_crossing_of_anc (hr : st.Reachable acp₀) {A B : NodeBlock P ACP}
+theorem first_crossing_of_anc [P.fg.StockRule] (hr : st.Reachable acp₀) {A B : NodeBlock P ACP}
     (hAB : st.Anc A B) (hh : (st.σ A.root).h < (st.σ B.root).h) :
     ∃ X ∈ st.tree, st.Anc A X ∧ st.Anc X B ∧ (st.σ X.root).h = (st.σ A.root).h + 1 ∧
       (st.σ X.root).Th = X.root := by
@@ -87,7 +87,8 @@ theorem FGStoreExecution.entry_anc_of_self {ι : Type} {K : QuorumFamily ι P.n}
   exact hB
 
 /-- Stock root uniqueness specializes the concrete self-entry geometry. -/
-theorem entry_anc_of_self (hr : st.Reachable acp₀) {B₀ X : NodeBlock P ACP} (hX : X ∈ st.tree)
+theorem entry_anc_of_self [P.fg.StockRule] (hr : st.Reachable acp₀) {B₀ X : NodeBlock P ACP}
+    (hX : X ∈ st.tree)
     (hXT : (st.σ X.root).Th = X.root) (hB : st.Anc B₀ X) :
     ∀ T ∈ st.tree, T.root = (st.σ X.root).Th → st.Anc B₀ T := by
   exact (FGStoreExecution.stock hr).entry_anc_of_self

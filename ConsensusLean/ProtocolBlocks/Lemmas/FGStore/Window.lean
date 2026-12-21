@@ -110,7 +110,8 @@ private theorem step_shape {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n} {B :
   obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
   rw [hf] at he ⊢
   subst he
-  obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := gp.heightEvents_cases _
+  obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := FG.QuorumStep.heightEvents_cases
+    (gp.quorum.On σ.chain) _ _
   rcases hcase with ⟨-, he⟩ | ⟨-, -, he⟩ | ⟨-, -, he⟩ <;> rw [he]
   · exact Or.inr ⟨rfl, rfl, rfl⟩
   · exact Or.inr ⟨rfl, rfl, rfl⟩
@@ -122,7 +123,8 @@ before the entry is `δ_t` old the state keeps all of this or justifies the entr
 Jr)` at a height whose previous height is justified); with a target quorum and (at a height whose
 previous height is justified, `(j, Jr)` pending) a finality quorum for `j`, it justifies. -/
 private theorem events_current {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n}
-    (he : gp.heightEvents σ = σ') {h₀ Tr u j Jr L : Nat}
+    (Q : Finset (Fin gp.n) → Prop) [DecidablePred Q]
+    (he : FG.QuorumStep.heightEvents Q gp.δt σ = σ') {h₀ Tr u j Jr L : Nat}
     (hh : σ.h = h₀) (hT : σ.Th = Tr) (hu : σ.ThSlot = u) (hj : σ.hj = j) (hJ : σ.J = Jr)
     (hL : σ.L = L) (hFj : σ.hF ≤ σ.hj) (hpw : σ.pending.Pairwise (fun p r => p.1 < r.1))
     (hmem : ∀ p ∈ σ.pending, σ.hF < p.1 ∧ p.1 ≤ σ.hj)
@@ -132,12 +134,12 @@ private theorem events_current {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n}
         (0 < j ∧ j + 1 = h₀ → (j, Jr) ∈ σ'.pending ∨ σ'.hF = j ∧ σ'.F = Jr)) ∨
       (σ'.h = h₀ + 1 ∧ σ'.Th = L ∧ σ'.hj = h₀ ∧ σ'.J = Tr ∧ (h₀, Tr) ∈ σ'.pending ∧
         (0 < j ∧ j + 1 = h₀ → σ'.F = Jr ∧ σ'.hF = j))) ∧
-    (gp.q ≤ σ.target.card → (0 < j ∧ j + 1 = h₀ → (j, Jr) ∈ σ.pending → gp.q ≤ (σ.fin j).card) →
+    (Q σ.target → (0 < j ∧ j + 1 = h₀ → (j, Jr) ∈ σ.pending → Q (σ.fin j)) →
       σ'.h = h₀ + 1 ∧ σ'.Th = L ∧ σ'.hj = h₀ ∧ σ'.J = Tr ∧ (h₀, Tr) ∈ σ'.pending ∧
         (0 < j ∧ j + 1 = h₀ → σ'.F = Jr ∧ σ'.hF = j)) := by
-  subst he hh hT hu hj hJ hL
-  have hfg := FG.finality_before_gate gp σ
-  obtain ⟨F, hF, hfp, hc⟩ := gp.finalizePrune_eq σ
+  subst hh hT hu hj hJ hL
+  have hfg := FG.finality_before_gate gp Q σ
+  obtain ⟨F, hF, hfp, hc⟩ := FG.QuorumStep.finalizePrune_eq Q σ
   -- After the finality step: `h_F ≤ j`, and `(j, Jr)` still pending or finalized.
   have hle : hF ≤ σ.hj := by
     rcases hc with ⟨-, rfl⟩ | ⟨hm, -⟩
@@ -158,14 +160,15 @@ private theorem events_current {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n}
     · have := hmem _ hm'
       omega
   -- Justifying: the next height, entered by `L`, with the entry pending.
-  have hjust : gp.justifies (gp.finalizePrune σ) →
-      (gp.heightEvents σ).h = σ.h + 1 ∧ (gp.heightEvents σ).Th = σ.L ∧
-        (gp.heightEvents σ).hj = σ.h ∧ (gp.heightEvents σ).J = σ.Th ∧
-        (σ.h, σ.Th) ∈ (gp.heightEvents σ).pending ∧
-        (0 < σ.hj ∧ σ.hj + 1 = σ.h → (gp.heightEvents σ).F = σ.J ∧
-          (gp.heightEvents σ).hF = σ.hj) := by
+  have hjust : FG.QuorumStep.justifies Q (FG.QuorumStep.finalizePrune Q σ) →
+      σ'.h = σ.h + 1 ∧ σ'.Th = σ.L ∧
+        σ'.hj = σ.h ∧ σ'.J = σ.Th ∧
+        (σ.h, σ.Th) ∈ σ'.pending ∧
+        (0 < σ.hj ∧ σ.hj + 1 = σ.h → σ'.F = σ.J ∧
+          σ'.hF = σ.hj) := by
     intro hJ'
-    unfold FG.FGParams.heightEvents
+    subst he
+    unfold FG.QuorumStep.heightEvents
     simp only [hJ', ↓reduceIte]
     rw [hfp] at hJ' ⊢
     dsimp only [FG.ChainState.advance]
@@ -182,18 +185,19 @@ private theorem events_current {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n}
         simp only [decide_eq_true_eq] at this
         omega
       · exact ⟨hF', he⟩
-  have htg : (gp.finalizePrune σ).target = σ.target := by rw [hfp]
-  have hj₁ : (gp.finalizePrune σ).hj = σ.hj := by rw [hfp]
+  have htg : (FG.QuorumStep.finalizePrune Q σ).target = σ.target := by rw [hfp]
+  have hj₁ : (FG.QuorumStep.finalizePrune Q σ).hj = σ.hj := by rw [hfp]
   refine ⟨fun hs => ?_, fun htq hfq => hjust ⟨htg ▸ htq, ?_⟩⟩
-  · by_cases hJ' : gp.justifies (gp.finalizePrune σ)
+  · by_cases hJ' : FG.QuorumStep.justifies Q (FG.QuorumStep.finalizePrune Q σ)
     · exact Or.inr (hjust hJ')
-    have hTO : ¬ gp.timesOut (gp.finalizePrune σ) := by
+    have hTO : ¬ FG.QuorumStep.timesOut Q gp.δt (FG.QuorumStep.finalizePrune Q σ) := by
       rw [hfp]
       rintro ⟨-, h⟩
       dsimp only at h
       omega
-    have e : gp.heightEvents σ = gp.finalizePrune σ := by
-      unfold FG.FGParams.heightEvents
+    have e : σ' = FG.QuorumStep.finalizePrune Q σ := by
+      rw [← he]
+      unfold FG.QuorumStep.heightEvents
       simp only [hJ', hTO, ↓reduceIte]
     rw [e, hfp]
     exact Or.inl ⟨rfl, rfl, rfl, rfl, rfl, hP₁⟩
@@ -220,16 +224,18 @@ theorem step_current {gp : FG.FGParams} {c : List (FG.FGBlock gp.n)}
         (0 < j ∧ j + 1 = h₀ → (j, Jr) ∈ σ'.pending ∨ σ'.hF = j ∧ σ'.F = Jr)) ∨
       (σ'.h = h₀ + 1 ∧ σ'.Th = B.root ∧ σ'.hj = h₀ ∧ σ'.J = Tr ∧ (h₀, Tr) ∈ σ'.pending ∧
         (0 < j ∧ j + 1 = h₀ → σ'.F = Jr ∧ σ'.hF = j))) ∧
-    (gp.q ≤ (B.atts.foldl FG.ChainState.processAtt { σ with s := B.slot }).target.card →
+    (gp.quorum.On σ.chain
+        (B.atts.foldl FG.ChainState.processAtt { σ with s := B.slot }).target →
       (0 < j ∧ j + 1 = h₀ → (j, Jr) ∈ σ.pending →
-        gp.q ≤ ((B.atts.foldl FG.ChainState.processAtt { σ with s := B.slot }).fin j).card) →
+        gp.quorum.On σ.chain
+          ((B.atts.foldl FG.ChainState.processAtt { σ with s := B.slot }).fin j)) →
       σ'.h = h₀ + 1 ∧ σ'.Th = B.root ∧ σ'.hj = h₀ ∧ σ'.J = Tr ∧ (h₀, Tr) ∈ σ'.pending ∧
         (0 < j ∧ j + 1 = h₀ → σ'.F = Jr ∧ σ'.hF = j)) := by
   obtain ⟨-, hFj, -, -, -, -, hpw, hmem, -, -⟩ := FG.chain_invariants gp c σ hc
   obtain ⟨-, he⟩ := gp.stateTransition_eq_some.1 hB
   obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
   rw [hf] at he ⊢
-  exact events_current he hh hT hu hj hJ rfl hFj hpw hmem hP
+  exact events_current _ he hh hT hu hj hJ rfl hFj hpw hmem hP
 
 
 /-! ## Along the tree of an honest node -/
@@ -360,7 +366,8 @@ theorem σ_eq_of_held (hr : FGLocalRun acp₀ H U tr) {y z : Fin P.n} (hy : y �
 /-- **Theorem A's core.** A good window's serving block justifies the entry on its chain, at a
 block `X ⪯ B*` before which the height is not left; `X` enters the next height as its own entry
 with `(h, T_h)` pending; at an entry whose previous height is justified, `X` has finalized `P_E`. -/
-theorem window_justifies (hr : FGLocalRun acp₀ H U tr) {cF : Nat} {T : NodeBlock P ACP}
+theorem window_justifies [P.fg.StockRule] (hr : FGLocalRun acp₀ H U tr) {cF : Nat}
+    {T : NodeBlock P ACP}
     {a kF : Nat} {p : Fin P.n} {i : Nat} {Bs Pr : NodeBlock P ACP} {R : Finset (FG.Att P.n)}
     (hw : GoodWindow P ACP H tr cF T a kF p i Bs Pr R) :
     ∃ X, JustifiesEntry P ACP (tr.store p (i + 1)) T ((tr.store p i).σ T.root).h X ∧
@@ -462,14 +469,15 @@ theorem window_justifies (hr : FGLocalRun acp₀ H U tr) {cF : Nat} {T : NodeBlo
         hincl r ((hpool r hrR).resolve_left hon) rh' rT' hon
       obtain ⟨a1, a2⟩ := brow r hin rh' rT'
       exact ⟨a1 rto, fun hb hm => a2 _ (rfin hb) hm⟩
-  have hcard : ∀ s : Finset (Fin P.n), (∀ r ∈ R, r.val ∈ s) → P.fg.q ≤ s.card := by
-    intro s hs
+  have hcard : ∀ c, ∀ s : Finset (Fin P.n), (∀ r ∈ R, r.val ∈ s) → P.fg.quorum.On c s := by
+    intro c s hs
+    apply P.fg.on_iff.2
     refine hq.trans (Finset.card_le_card fun v hv => ?_)
     obtain ⟨r, hrR, rfl⟩ := Finset.mem_image.1 hv
     exact hs r hrR
   obtain ⟨hh', hTh', hj', hJ', hpend, hfin⟩ :=
     (step_current hc (step_σ hr hp hBs hpar) hh hTh hu hj hJ hP).2
-      (hcard _ fun r hr => (hR r hr).1) (fun hb hm => hcard _ fun r hr => (hR r hr).2 hb hm)
+      (hcard _ _ fun r hr => (hR r hr).1) (fun hb hm => hcard _ _ fun r hr => (hR r hr).2 hb hm)
   refine ⟨Bs, ⟨hBs, hTPr'.tail hPrBs, hj', hJ', fun Y hY hTY hYB hne => ?_⟩, .refl, hh', hTh',
     hpend, hfin⟩
   rcases anc_parent (hsub hPr) hpar hYB with rfl | hYPr

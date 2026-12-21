@@ -8,14 +8,13 @@ public section
 namespace Consensus.Goldilocks
 
 /-- The stock transition and canonical quorum transition are the same function. -/
-theorem stock_heightEvents (gp : FG.FGParams) :
-    gp.heightEvents = @FG.QuorumStep.heightEvents gp.n (QuorumModel.stock gp).Q
-      (Classical.decPred _) gp.δt := by
+theorem stock_heightEvents (gp : FG.FGParams) [gp.StockRule] (c : List (FG.FGBlock gp.n)) :
+    FG.QuorumStep.heightEvents (gp.quorum.On c) gp.δt =
+      @FG.QuorumStep.heightEvents gp.n (QuorumModel.stock gp).Q (Classical.decPred _) gp.δt := by
+  have hQ : gp.quorum.On c = (QuorumModel.stock gp).Q :=
+    funext fun S => propext (gp.on_iff.trans (QuorumModel.stock_quorum gp S).symm)
   funext s
-  have hQ : (QuorumModel.stock gp).Q = fun S => gp.q ≤ S.card := by
-    funext S
-    exact propext (QuorumModel.stock_quorum gp S)
-  simpa only [hQ] using gp.heightEvents_quorumStep s
+  simp only [← hQ]
 
 /-- A concrete FG execution, retaining its full state and block while exposing the
 quorum-parametric counted step. The family index is the pre-step configuration. -/
@@ -33,8 +32,8 @@ structure FGExecution {ι : Type} (gp : FG.FGParams) (K : QuorumFamily ι gp.n) 
     (∀ a ∈ (block B).atts, a.WellFormed ∧ (view s).validAtt a) ∧
     view t = @FG.QuorumStep.heightEvents gp.n (K.model (index s)).Q
       (Classical.decPred _) gp.δt
-      { (block B).atts.foldl FG.ChainState.processAtt { view s with s := (block B).slot }
-        with L := (block B).root }
+      { (block B).atts.foldl FG.ChainState.processAtt { view s with s := (block B).slot } with
+        L := (block B).root, chain := (view s).chain ++ [block B] }
   step_complete : ∀ s B, (view s).s < (block B).slot →
     (∀ a ∈ (block B).atts, a.WellFormed ∧ (view s).validAtt a) →
     ∃ t, step s B = some t
@@ -155,7 +154,7 @@ theorem justify_of_target {c : List E.Block} {s t : E.State} {B : E.Block}
 end FGExecution
 
 /-- Stock execution has one constant configuration. -/
-noncomputable abbrev FGExecution.stock (gp : FG.FGParams) :
+noncomputable abbrev FGExecution.stock (gp : FG.FGParams) [gp.StockRule] :
     FGExecution gp (QuorumFamily.stock Unit gp) where
   State := FG.ChainState gp.n
   Block := FG.FGBlock gp.n
@@ -169,12 +168,12 @@ noncomputable abbrev FGExecution.stock (gp : FG.FGParams) :
     obtain ⟨ha, he⟩ := gp.stateTransition_eq_some.mp h
     refine ⟨ha.1, ha.2, ?_⟩
     rw [QuorumFamily.stock_model]
-    exact he.symm.trans (congrFun (stock_heightEvents gp) _)
+    exact he.symm.trans (congrFun (stock_heightEvents gp _) _)
   step_complete s B hs ha := by
     exact ⟨_, gp.stateTransition_eq_some.mpr ⟨⟨hs, ha⟩, rfl⟩⟩
   index_stable _ _ _ _ _ := rfl
 
-theorem FGExecution.stock_replay (gp : FG.FGParams) (c : List (FG.FGBlock gp.n)) :
+theorem FGExecution.stock_replay (gp : FG.FGParams) [gp.StockRule] (c : List (FG.FGBlock gp.n)) :
     (FGExecution.stock gp).replay c = gp.chainState c := by rfl
 
 end Consensus.Goldilocks

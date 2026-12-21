@@ -78,10 +78,9 @@ theorem step_cases (Q : Finset (Fin gp.n) → Prop) [DecidablePred Q]
   obtain ⟨f, p, t, he⟩ := ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
   rw [he] at hsub ⊢
   obtain ⟨F, hF, σ₁, rfl, hc, hcase⟩ := heightEvents_cases Q gp.δt
-    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t,
-             chain := σ.chain ++ [B] }
-  have hG₀ : Invariant gp { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t,
-             chain := σ.chain ++ [B] } :=
+    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t, chain := σ.chain ++ [B] }
+  have hG₀ : Invariant gp { σ with
+      s := B.slot, L := B.root, fin := f, prog := p, target := t, chain := σ.chain ++ [B] } :=
     ⟨hG.one_le_h, hG.hF_le_hj, hG.hj_lt_h, hG.J_eq, hG.F_eq, hG.length_le, hG.pairwise,
       hG.mem_pending, hG.getLast, hsub⟩
   obtain ⟨hle, h₁⟩ := good_finalize gp hG₀ (hc.imp_right And.left)
@@ -140,7 +139,7 @@ variable (gp : FGParams)
 
 private theorem step_cases {σ σ' : ChainState gp.n} {B : FGBlock gp.n}
     (hG : QuorumStep.Invariant gp σ) (h : gp.stateTransition σ B = some σ') :
-    let Q := gp.quorum.On (σ.chain ++ [B])
+    let Q := gp.quorum.On σ.chain
     ∃ σ₁ : ChainState gp.n, QuorumStep.Invariant gp σ₁ ∧ σ.hF ≤ σ₁.hF ∧
       σ₁.h = σ.h ∧ σ₁.Th = σ.Th ∧ σ₁.J = σ.J ∧ σ₁.hj = σ.hj ∧ σ₁.L = B.root ∧
       σ₁.chain = σ.chain ++ [B] ∧ σ₁.pending = σ.pending.filter (fun p => σ₁.hF < p.1) ∧
@@ -149,7 +148,8 @@ private theorem step_cases {σ σ' : ChainState gp.n} {B : FGBlock gp.n}
                     pending := (σ₁.pending ++ [(σ₁.h, σ₁.Th)]).drop
                       ((σ₁.pending ++ [(σ₁.h, σ₁.Th)]).length - KW),
                     fin := Function.update σ₁.fin σ₁.h ∅ }) ∨
-        (¬ QuorumStep.justifies Q σ₁ ∧ QuorumStep.timesOut Q gp.δt σ₁ ∧ σ' = ChainState.advance σ₁) ∨
+        (¬ QuorumStep.justifies Q σ₁ ∧ QuorumStep.timesOut Q gp.δt σ₁ ∧
+          σ' = ChainState.advance σ₁) ∨
         (¬ QuorumStep.justifies Q σ₁ ∧ ¬ QuorumStep.timesOut Q gp.δt σ₁ ∧ σ' = σ₁)) := by
   obtain ⟨-, he⟩ := gp.stateTransition_eq_some.mp h
   exact QuorumStep.step_cases gp _ hG he
@@ -193,17 +193,12 @@ theorem height_step : HeightStep gp := by
 
 /-- **G0.7 (c).** -/
 theorem gated_consumption : GatedConsumption gp := by
-  intro c σ hc
-  refine gp.chainState_induction (P := fun _ σ => gp.quorum.On σ.chain σ.target →
-    σ.previousHeightJustified ∧ (σ.hj, σ.J) ∈ σ.pending ∧ σ.hF < σ.hj ∧ σ.s < σ.ThSlot + gp.δt)
-    (fun h => (gp.quorum.not_on_empty h).elim) (fun c σ B σ' hc _ hB => ?_) hc
-  obtain ⟨σ₁, h₁, -, -, -, -, -, -, hch, -, hcase⟩ := gp.step_cases (gp.good hc) hB
-  intro ht
+  intro c σ σ' B hc hB ht
+  obtain ⟨σ₁, h₁, -, -, -, -, -, -, -, -, hcase⟩ := gp.step_cases (gp.good hc) hB
   rcases hcase with ⟨-, rfl⟩ | ⟨-, -, rfl⟩ | ⟨hJ, hT, rfl⟩
   · exact (gp.quorum.not_on_empty ht).elim
   · exact (gp.quorum.not_on_empty ht).elim
-  · rw [hch] at ht
-    simp only [QuorumStep.justifies, QuorumStep.timesOut, not_and, not_or, not_not,
+  · simp only [QuorumStep.justifies, QuorumStep.timesOut, not_and, not_or, not_not,
       not_le] at hJ hT
     obtain ⟨hb, hne⟩ := hJ ht
     have hlt : σ'.hF < σ'.hj := lt_of_le_of_ne h₁.hF_le_hj hne

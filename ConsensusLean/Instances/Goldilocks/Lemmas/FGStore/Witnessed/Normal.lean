@@ -202,8 +202,10 @@ theorem step_progW {σ σ' : ChainState gp.n} {B : FGBlock gp.n}
     (B.atts.map σ.normAtt)
   rw [he] at hsub hP ⊢
   dsimp only at hsub hP ⊢
-  obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := gp.heightEvents_cases
-    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t }
+  obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := FG.QuorumStep.heightEvents_cases
+    (gp.quorum.On σ.chain) gp.δt
+    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t,
+             chain := σ.chain ++ [B] }
   refine ⟨p, hP, ?_⟩
   rcases hcase with ⟨hj, he'⟩ | ⟨-, hto, he'⟩ | ⟨-, -, he'⟩ <;> rw [he']
   · exact Or.inr ⟨hj.1.trans (Finset.card_le_card hsub), rfl⟩

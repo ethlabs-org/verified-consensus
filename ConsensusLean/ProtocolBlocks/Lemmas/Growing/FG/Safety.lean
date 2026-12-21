@@ -45,7 +45,7 @@ theorem FGLocalRun.finalized_chain (hr : FGLocalRun acp₀ H U tr)
 
 /-- Two finalized tips agree when fewer than `2q − n` validators are faulty at the later
 observation. The readers are required honest only at their respective observations. -/
-theorem FGLocalRun.finalized_safety (hr : FGLocalRun acp₀ H U tr)
+theorem FGLocalRun.finalized_safety [P.fg.StockRule] (hr : FGLocalRun acp₀ H U tr)
     {y z : Fin P.n} {i j : Nat} (hy : y ∈ H (tr.time i)) (hz : z ∈ H (tr.time j))
     (hf : (H (max (tr.time i) (tr.time j)))ᶜ.ncard < 2 * P.fg.q - P.n) :
     Compatible U (tr.store y i).F (tr.store z j).F := by
@@ -79,7 +79,7 @@ theorem FGLocalRun.finalized_safety (hr : FGLocalRun acp₀ H U tr)
 /-- The finalized target obtained by replaying a carrier held by a node honest at an observation
 time `s` agrees with the cache of a reader honest at a read time `t`, charging certificate
 intersection at `max s t`. -/
-theorem FGLocalRun.replay_finalized_safety_upTo_at (hr : FGLocalRun acp₀ H U tr)
+theorem FGLocalRun.replay_finalized_safety_upTo_at [P.fg.StockRule] (hr : FGLocalRun acp₀ H U tr)
     {x y : Fin P.n} {i j : Nat} {s t : Time} (hs : 0 ≤ s) (hlx : ∀ k < i, tr.time k ≤ s)
     (hx : x ∈ H s) (ht : 0 ≤ t) (hle : ∀ k < j, tr.time k ≤ t) (hy : y ∈ H t)
     (hf : (H (max s t))ᶜ.ncard < 2 * P.fg.q - P.n)
@@ -149,7 +149,7 @@ theorem FGLocalRun.replay_finalized_safety_upTo_at (hr : FGLocalRun acp₀ H U t
   exact hr.non_framing hka hlb (hr.antitone (max_le hk hl) hv) hab
 
 /-- Cut-time specialization of replay safety; no later reader honesty is needed. -/
-theorem FGLocalRun.replay_finalized_safety (hr : FGLocalRun acp₀ H U tr)
+theorem FGLocalRun.replay_finalized_safety [P.fg.StockRule] (hr : FGLocalRun acp₀ H U tr)
     {x y : Fin P.n} {i j : Nat} (hx : x ∈ H (tr.time i)) (hy : y ∈ H (tr.time j))
     (hf : (H (max (tr.time i) (tr.time j)))ᶜ.ncard < 2 * P.fg.q - P.n)
     {B X : NodeBlock P ACP} (hB : B ∈ (tr.store x i).tree) (hX : X ∈ (tr.store x i).tree)

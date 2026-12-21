@@ -8,7 +8,7 @@ public section
 namespace Consensus.Goldilocks.Store.Growing
 
 /-- G1.8(a): the observing node and each proposal need honesty only at their own cuts. -/
-theorem crossing (P : Params) (ACP : Type) : Crossing P ACP := by
+theorem crossing (P : Params) [P.fg.StockRule] (ACP : Type) : Crossing P ACP := by
   intro acp₀ H U tr hr y k C T g r hy hC hT hTC _ _ hCs hw
   let rt := tr.upTo (tr.time k)
   have rr := hr.upTo (hr.time_nonneg k)
@@ -123,7 +123,7 @@ theorem crossing (P : Params) (ACP : Type) : Crossing P ACP := by
         exact ⟨by omega, hxT.trans hPrTh.symm⟩
       exact ⟨x, hP5 x hx hv.1 hv.2 hon, rfl, by omega, hxT.trans hPrTh.symm⟩
   rcases Store.step_entry (step hYt hYpar) with ⟨-, -, -, hp, hto⟩ | ⟨hh, -, -⟩
-  · refine absurd ⟨le_trans hq' (Finset.card_le_card fun v hv => ?_), ?_⟩ hto
+  · refine absurd ⟨P.fg.on_iff.2 (hq'.trans (Finset.card_le_card fun v hv => ?_)), ?_⟩ hto
     · simp only [List.mem_toFinset, List.mem_map, List.mem_filter, decide_eq_true_eq] at hv
       obtain ⟨x, ⟨hx, hxh, hxT⟩, rfl⟩ := hv
       exact hp _ (hrows x hx hxh hxT)

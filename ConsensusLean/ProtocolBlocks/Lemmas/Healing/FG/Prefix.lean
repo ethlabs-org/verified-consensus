@@ -21,7 +21,8 @@ theorem entry_at_height {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st 
 
 /-- **A chain that left an entry carries an honest attestation naming it** (the contrapositive of
 `Store.entry_kept`, G0.2 (f)): fewer than `q` faulty validators cannot leave a height. -/
-theorem honest_att_of_left {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
+theorem honest_att_of_left {P : Goldilocks.Params} [P.fg.StockRule] {ACP : Type} {acp₀ : ACP}
+    {st : Store P ACP}
     (hr : st.Reachable acp₀) {H : Set (Fin P.n)} (hq : Hᶜ.ncard < P.fg.q)
     {E C : NodeBlock P ACP} (hET : (st.σ E.root).Th = E.root) (hEC : st.Anc E C)
     (hlt : (st.σ E.root).h < (st.σ C.root).h) :

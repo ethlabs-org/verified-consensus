@@ -17,7 +17,8 @@ section
 open Consensus.Goldilocks.Store
 
 /-- **The finalizer of `Σ.F` strictly extends it**. -/
-theorem F_lt_finalizer {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
+theorem F_lt_finalizer {P : Goldilocks.Params} [P.fg.StockRule] {ACP : Type} {acp₀ : ACP}
+    {st : Store P ACP}
     (hr : st.Reachable acp₀) (hF : st.F ≠ P.genesisBlock acp₀) :
     ∃ B ∈ st.tree, (st.σ B.root).F = st.F.root ∧ st.Anc st.F B ∧ st.F ≠ B := by
   obtain ⟨hFt, _, _, _, _, _, carrier⟩ := cache_invariants P ACP acp₀ st hr

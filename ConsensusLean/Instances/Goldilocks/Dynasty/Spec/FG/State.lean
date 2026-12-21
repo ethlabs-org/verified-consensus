@@ -12,7 +12,6 @@ namespace Consensus.Goldilocks.Dynasty
 as natural numbers; the node uses its canonical AC encoding. -/
 structure FGBlock (n : Nat) extends FG.FGBlock n where
   parent : Nat
-  input : Nat := 0
   acPayload : Nat := 0
 
 /-- Deterministic application operations. Capture reads the popped, post-update state;
@@ -187,7 +186,7 @@ def rotate {n : Nat} (R : Registry n) (old : ChainState n R.App)
 def countingState {n : Nat} {App : Type} (s : ChainState n App) (B : FGBlock n) :
     FG.ChainState n :=
   { B.atts.foldl FG.ChainState.processAtt { s.toChainState with s := B.slot }
-    with L := B.root }
+    with L := B.root, chain := s.chain ++ [B.toFGBlock] }
 
 /-- An authenticated dual-quorum test. Failed tests are retained, and the installed
 pair is the pre-transition pair even when the tested block triggers rotation. -/

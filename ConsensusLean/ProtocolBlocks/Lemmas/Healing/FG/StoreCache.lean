@@ -17,7 +17,8 @@ section
 variable {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
 
 /-- **Equal cached `h_j` give equal `Σ.J`.** -/
-theorem J_eq_of_cache_hj_eq_of_safe {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable acp₀)
+theorem J_eq_of_cache_hj_eq_of_safe [P.fg.StockRule] {st₁ st₂ : Store P ACP}
+    (hR₁ : st₁.Reachable acp₀)
     (hR₂ : st₂.Reachable acp₀) {U : Set (NodeBlock P ACP)} (hU : Coherent U)
     (hsub₁ : st₁.tree ⊆ U) (hsub₂ : st₂.tree ⊆ U) {V : Set (Fin P.n)}
     (hV : Vᶜ.ncard < 2 * P.fg.q - P.n)
@@ -32,7 +33,7 @@ theorem J_eq_of_cache_hj_eq_of_safe {st₁ st₂ : Store P ACP} (hR₁ : st₁.R
   exact hU.1 (hsub₁ hJ₁) (hsub₂ hJ₂) (hB₁J.symm.trans (h.trans hB₂J))
 
 /-- **`Σ.F` below every block of state height `> h_j`** (store-level G1.2). -/
-theorem F_anc_of_hj_lt_of_safe {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable acp₀)
+theorem F_anc_of_hj_lt_of_safe [P.fg.StockRule] {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable acp₀)
     (hR₂ : st₂.Reachable acp₀) {U : Set (NodeBlock P ACP)} (hU : Coherent U)
     (hsub₁ : st₁.tree ⊆ U) (hsub₂ : st₂.tree ⊆ U) {V : Set (Fin P.n)}
     (hV : Vᶜ.ncard < 2 * P.fg.q - P.n)

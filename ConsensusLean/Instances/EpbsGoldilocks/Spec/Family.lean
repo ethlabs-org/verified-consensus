@@ -34,6 +34,7 @@ def selection (ep : EpbsParams) (n : Nat) : Role → Model.SelSpec n
 def clock (ep : EpbsParams) (p : Model.Public) (hn : 0 < p.n) : Goldilocks.AC.ACParams where
   toParams := {
     n := p.n, hn := hn, Δ := p.ΔAC, hΔ := p.ΔAC_pos, δt := ep.timeout, genesisRoot := ep.genesisRoot
+    quorum := .stock p.n hn
     slotTime := fun s => 4 * p.ΔAC * s
     slotTime_zero := by simp
     slotTime_strictMono := fun _ _ h => Int.mul_lt_mul_of_pos_left (Int.ofNat_lt.mpr h)

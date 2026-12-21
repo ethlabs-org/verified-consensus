@@ -182,11 +182,11 @@ structure FGStoreServiceAt : Prop where
   crossing : Crossing P ACP
   coverage : Coverage P ACP
 
-/-- **FGStore, part 2, under growing faults.** -/
-def FGStoreTrace : Prop := ∀ (P : Params) (ACP : Type), FGStoreTraceAt P ACP
+/-- **FGStore, part 2, under growing faults**, for the stock quorum rule. -/
+def FGStoreTrace : Prop := ∀ (P : Params) [P.fg.StockRule] (ACP : Type), FGStoreTraceAt P ACP
 
-/-- **FGStore, part 3, under growing faults.** -/
-def FGStoreService : Prop := ∀ (P : Params) (ACP : Type), FGStoreServiceAt P ACP
+/-- **FGStore, part 3, under growing faults**, for the stock quorum rule. -/
+def FGStoreService : Prop := ∀ (P : Params) [P.fg.StockRule] (ACP : Type), FGStoreServiceAt P ACP
 
 end Consensus.Goldilocks.Store.Growing
 

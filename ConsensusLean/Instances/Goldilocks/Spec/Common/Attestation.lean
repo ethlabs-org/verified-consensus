@@ -51,16 +51,16 @@ structure FGBlock (n : Nat) where
   the quorum rule; the stock rule does not read it. -/
   input : Nat
 
-/-- A quorum rule: `Q c A` says whether the signers `A` are a quorum for a test made by the last
-block of the chain `c` (oldest block first, genesis excluded). Nobody is never a quorum, and more
-signers never spoil one. -/
+/-- A quorum rule: `Q.On c A` says whether the signers `A` are a quorum for the tests of a block
+that extends the chain `c` (oldest block first, genesis excluded; the new block is not in `c`).
+The empty set is never a quorum, and adding signers keeps a quorum. -/
 structure QuorumRule (n : Nat) where
-  /-- Whether the signers are a quorum on this chain. -/
+  /-- Whether the signers are a quorum for a block that extends this chain. -/
   pass : List (FGBlock n) → Finset (Fin n) → Bool
   mono : ∀ {c S T}, S ⊆ T → pass c S = true → pass c T = true
   not_empty : ∀ c, pass c ∅ = false
 
-/-- The signers `A` are a quorum on the chain `c`. -/
+/-- The signers `A` are a quorum for a block that extends the chain `c`. -/
 def QuorumRule.On {n : Nat} (Q : QuorumRule n) (c : List (FGBlock n)) (A : Finset (Fin n)) : Prop :=
   Q.pass c A = true
 

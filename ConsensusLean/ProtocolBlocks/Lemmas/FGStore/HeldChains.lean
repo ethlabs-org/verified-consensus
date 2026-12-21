@@ -109,7 +109,8 @@ theorem replay_justification_quorum {ι : Type} {gp : FG.FGParams}
     fun h1 => liftQ (hq h1)
   obtain ⟨F, hF', σ₁, rfl, -, hcase⟩ := FG.QuorumStep.heightEvents_cases
     (K.model (E.index s)).Q gp.δt
-    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t }
+    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t,
+             chain := σ.chain ++ [B] }
   rcases hcase with ⟨hj, he'⟩ | ⟨-, -, he'⟩ | ⟨-, -, he'⟩ <;> rw [he']
   · refine ⟨by simp [FG.ChainState.advance], fun _ => ?_⟩
     refine ⟨c, b, [], s, s', t, by simp, hc, hB, rfl, rfl, ?_,
@@ -119,7 +120,7 @@ theorem replay_justification_quorum {ι : Type} {gp : FG.FGParams}
   · exact ⟨ht₀, hq₀⟩
 
 /-- The stock justification witness specializes the concrete quorum-family replay. -/
-theorem justification_quorum (gp : FG.FGParams) {c : List (FG.FGBlock gp.n)}
+theorem justification_quorum (gp : FG.FGParams) [gp.StockRule] {c : List (FG.FGBlock gp.n)}
     {σ : FG.ChainState gp.n} (h : gp.chainState c = some σ) :
     (∀ v ∈ σ.target, ∃ a ∈ gp.chainAtts c,
       a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th ∧ a.timeout = false) ∧
@@ -193,7 +194,8 @@ theorem FGStoreExecution.held_chain {ι : Type} {K : QuorumFamily ι P.n}
 /-- **The chain of a held block.** A block `B` of a reachable store has a chain from genesis
 whose state is `B`'s, every block of which (and genesis) is at or below `B` in the store, and
 whose attestations are on blocks at or below `B`. -/
-theorem held_chain {st : Store P ACP} (hR : st.Reachable acp₀) {B : NodeBlock P ACP}
+theorem held_chain [P.fg.StockRule] {st : Store P ACP} (hR : st.Reachable acp₀)
+    {B : NodeBlock P ACP}
     (hB : B ∈ st.tree) :
     ∃ c : List (NodeBlock P ACP), P.fg.chainState (c.map Block.fgView) = some (st.σ B.root) ∧
       (∀ X ∈ P.genesisBlock acp₀ :: c, X ∈ st.tree ∧ st.Anc X B) ∧
@@ -315,7 +317,7 @@ theorem FGStoreExecution.finalized_crossing {ι : Type} {K : QuorumFamily ι P.n
 /-- **Two justifications at one height cross.** Held blocks of two reachable stores with the
 same `h_j` and different `J` give at least `2q − n` validators, each with an E2 pair among the
 attestations on blocks at or below the two held blocks. -/
-theorem justified_crossing {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable acp₀)
+theorem justified_crossing [P.fg.StockRule] {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable acp₀)
     (hR₂ : st₂.Reachable acp₀) {B B' : NodeBlock P ACP} (hB : B ∈ st₁.tree) (hB' : B' ∈ st₂.tree)
     (he : (st₁.σ B.root).hj = (st₂.σ B'.root).hj) (hne : (st₁.σ B.root).J ≠ (st₂.σ B'.root).J) :
     ∃ W : Finset (Fin P.n), 2 * P.fg.q - P.n ≤ W.card ∧ ∀ v ∈ W,
@@ -338,7 +340,7 @@ finalized by the state of a held `X` of one reachable store, whose root is not t
 block at or below a held `W` of another reachable store with a state height above the finalized
 height, gives at least `2q − n` validators, each with a slashable pair among the attestations on
 blocks at or below `X` and at or below `W`. -/
-theorem finalized_crossing {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable acp₀)
+theorem finalized_crossing [P.fg.StockRule] {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable acp₀)
     (hR₂ : st₂.Reachable acp₀) {X F W : NodeBlock P ACP} (hX : X ∈ st₁.tree)
     (hFr : F.root = (st₁.σ X.root).F) (hW : W ∈ st₂.tree)
     (hlt : (st₁.σ X.root).hF < (st₂.σ W.root).h)

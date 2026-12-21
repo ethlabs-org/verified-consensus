@@ -38,8 +38,10 @@ private theorem inv_step {c : List (FGBlock gp.n)} {σ σ' : ChainState gp.n} {B
   obtain ⟨⟨hs, -⟩, he⟩ := gp.stateTransition_eq_some.1 h
   obtain ⟨f, p, t, hfold⟩ := ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
   rw [hfold] at he
-  obtain ⟨F, hF, σ₁, rfl, hc, hcase⟩ := gp.heightEvents_cases
-    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t }
+  obtain ⟨F, hF, σ₁, rfl, hc, hcase⟩ := FG.QuorumStep.heightEvents_cases
+    (gp.quorum.On σ.chain) gp.δt
+    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t,
+             chain := σ.chain ++ [B] }
   obtain ⟨hTs, hTh, hP, hFs, -⟩ := hI
   have mem {X : FGBlock gp.n} (hX : X ∈ c) : X ∈ c ++ [B] := List.mem_append_left _ hX
   have hB : B ∈ c ++ [B] := List.mem_append_right _ (List.mem_singleton_self B)

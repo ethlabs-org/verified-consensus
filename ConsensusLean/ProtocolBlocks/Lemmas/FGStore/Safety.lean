@@ -100,7 +100,7 @@ theorem finalized_chain {P : Params} {ACP : Type} {acp₀ : ACP} {H : Set (Fin P
 
 /-- The replay-finalized target of an honest held carrier is compatible with any honest
 cache. The two signature prefixes end at the given cuts; no future event is required. -/
-theorem replay_finalized_safety {P : Params} {ACP : Type} {acp₀ : ACP}
+theorem replay_finalized_safety {P : Params} [P.fg.StockRule] {ACP : Type} {acp₀ : ACP}
     {H : Set (Fin P.n)} {U : Set (NodeBlock P ACP)} {tr : FGTrace P ACP}
     (hr : FGLocalRun acp₀ H U tr) (hH : Hᶜ.ncard < 2 * P.fg.q - P.n)
     {x y : Fin P.n} (hx : x ∈ H) (hy : y ∈ H) {i j : Nat} {B X : NodeBlock P ACP}
@@ -165,7 +165,7 @@ theorem replay_finalized_safety {P : Params} {ACP : Type} {acp₀ : ACP}
 variable (P : Params) (ACP : Type)
 
 /-- **G1.4.** -/
-theorem finalized_safety : FinalizedSafety P ACP := by
+theorem finalized_safety [P.fg.StockRule] : FinalizedSafety P ACP := by
   intro acp₀ H U tr hr hH y hy z hz i j
   by_contra hne
   obtain ⟨c₁, σ₁, h₁, hF₁, hU₁, hc₁, ha₁, -⟩ := finalized_chain hr hy i

@@ -54,8 +54,10 @@ theorem named_step (gp : FG.FGParams) {c : List (FG.FGBlock gp.n)}
     · obtain ⟨a, ha, h'⟩ := hN.prog v hv
       exact ⟨a, liftA ha, h'⟩
     · exact ⟨a, by rw [hatts]; exact List.mem_append_right _ ha, h1, h2⟩
-  obtain ⟨F, hF, σ₁, rfl, hFc, hcase⟩ := gp.heightEvents_cases
-    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t }
+  obtain ⟨F, hF, σ₁, rfl, hFc, hcase⟩ := FG.QuorumStep.heightEvents_cases
+    (gp.quorum.On σ.chain) gp.δt
+    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t,
+             chain := σ.chain ++ [B] }
   have hpend : ∀ r ∈ σ.pending.filter (fun p => hF < p.1), Quorum gp (c ++ [B]) r.2 :=
     fun r hr => liftQ (hN.pending r (List.mem_of_mem_filter hr))
   have hF₁ : F = gp.genesis ∨ Quorum gp (c ++ [B]) F := by

@@ -77,7 +77,8 @@ private theorem named_step (E : FGExecution gp K) {c : List E.Block}
     · exact ⟨a, by rw [hatts]; exact List.mem_append_right _ ha, h1, h2⟩
   obtain ⟨F, hF, σ₁, rfl, hFc, hcase⟩ := FG.QuorumStep.heightEvents_cases
     (K.model (E.index s)).Q gp.δt
-    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t }
+    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t,
+             chain := σ.chain ++ [B] }
   have hpend : ∀ r ∈ σ.pending.filter (fun p => hF < p.1), NamedQuorum E (c ++ [b]) r.2 :=
     fun r hr => liftQ (hN.pending r (List.mem_of_mem_filter hr))
   have hF₁ : F = gp.genesis ∨ NamedQuorum E (c ++ [b]) F := by
@@ -147,7 +148,8 @@ theorem cache_quorum_of_execution {P : Goldilocks.Params} {ACP : Type} {ι : Typ
 
 /-- In an honest store, `Σ.J` and `Σ.F` are genesis or named by a quorum of attestations that
 blocks of the tree carry. -/
-theorem cache_quorum {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
+theorem cache_quorum {P : Goldilocks.Params} [P.fg.StockRule] {ACP : Type} {acp₀ : ACP}
+    {st : Store P ACP}
     (hr : st.Reachable acp₀) :
     ∀ X ∈ ({st.J, st.F} : Set (NodeBlock P ACP)), X.root = P.genesisRoot ∨
       ∃ Q : Finset (Fin P.n), P.fg.q ≤ Q.card ∧ ∀ v ∈ Q,

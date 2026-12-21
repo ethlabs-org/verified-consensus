@@ -496,16 +496,12 @@ theorem entry_at_height {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp
       exact ⟨Z, hZ, hZY.tail hYW, hZh, hZT⟩
 
 /-- If every attestation naming an entry is faulty, no descendant leaves its height or entry. -/
-theorem entry_kept {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp₀)
+theorem entry_kept [P.fg.StockRule] {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp₀)
     {H : Set (Fin P.n)} (hq : Hᶜ.ncard < P.fg.q) {E : NodeBlock P ACP}
     (hE : ∀ W ∈ st.tree, ∀ a ∈ W.fgPayload, a.T = E.root → a.val ∉ H)
     {A X : NodeBlock P ACP} (hAX : st.Anc A X) (hATh : (st.σ A.root).Th = E.root) :
     (st.σ X.root).h = (st.σ A.root).h ∧ (st.σ X.root).Th = E.root := by
   have hg := good hr
-  have hcard : ∀ p : Finset (Fin P.n), (∀ v ∈ p, v ∉ H) → p.card < P.fg.q := fun p hp => by
-    have := Set.ncard_le_ncard (s := (p : Set (Fin P.n))) (t := Hᶜ) hp (Set.toFinite _)
-    rw [Set.ncard_coe_finset] at this
-    omega
   have hU : ∀ W, st.Anc (P.genesisBlock acp₀) W →
       (st.σ W.root).target ⊆ (st.σ W.root).prog ∧ ∀ v ∈ (st.σ W.root).prog,
         ∃ W' ∈ st.tree, st.Anc W' W ∧ ∃ a ∈ W'.fgPayload, a.val = v ∧
@@ -545,7 +541,8 @@ theorem entry_kept {acp₀ : ACP} {st : Store P ACP} (hr : st.Reachable acp₀)
       · exact hav ▸ hE _ h2 a ha (haT.trans ihT)
     rcases hcase with ⟨hh, hTh, -⟩ | ⟨hq', -⟩
     · exact ⟨hh.trans ihh, hTh.trans ihT⟩
-    · exact absurd hq' (not_le.2 (hcard p hpn))
+    · obtain ⟨v, hv, hvH⟩ := P.fg.exists_mem_of_on hq hq'
+      exact absurd hvH (hpn v hv)
 
 variable {P ACP}
 

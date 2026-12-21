@@ -16,7 +16,7 @@ namespace Consensus.ProtocolBlocks.FG
 open Goldilocks Goldilocks.FG
 
 /-- **Milestone M₁ (FG safety).** -/
-theorem fg_safety : FGSafety := fun gp =>
+theorem fg_safety : FGSafety := fun gp _ =>
   { quorumIntersection := quorum_intersection gp
     chainInvariants := chain_invariants gp
     heightStep := height_step gp

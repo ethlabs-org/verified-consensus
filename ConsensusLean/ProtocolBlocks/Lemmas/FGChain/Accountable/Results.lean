@@ -48,7 +48,7 @@ namespace FGParams
 variable (gp : FGParams)
 
 /-- A positive finalized height has a quorum of signed finality pairs on its chain. -/
-theorem finalized_quorum {c : List (FGBlock gp.n)} {σ : ChainState gp.n}
+theorem finalized_quorum [gp.StockRule] {c : List (FGBlock gp.n)} {σ : ChainState gp.n}
     (h : gp.chainState c = some σ) (hF : 1 ≤ σ.hF) :
     ∃ Q : Finset (Fin gp.n), gp.q ≤ Q.card ∧ ∀ v ∈ Q,
       ∃ a ∈ gp.chainAtts c, a.val = v ∧ a.fin = some (σ.hF, σ.F) := by
@@ -61,7 +61,7 @@ theorem finalized_quorum {c : List (FGBlock gp.n)} {σ : ChainState gp.n}
 
 /-- **G1.2.** A finalization at `j ≥ 1` on one chain meets the crossing of `j` on a chain
 without the finalized block in `2q − n` validators with an E1 pair. -/
-theorem finalization_meets_crossing {c₁ c₂ : List (FGBlock gp.n)}
+theorem finalization_meets_crossing [gp.StockRule] {c₁ c₂ : List (FGBlock gp.n)}
     {σ₁ σ₂ : ChainState gp.n} (h₁ : gp.chainState c₁ = some σ₁)
     (h₂ : gp.chainState c₂ = some σ₂) (hF : 1 ≤ σ₁.hF) (hlt : σ₁.hF < σ₂.h)
     (hnot : σ₁.F ∉ gp.roots c₂) :
@@ -80,7 +80,7 @@ theorem finalization_meets_crossing {c₁ c₂ : List (FGBlock gp.n)}
 end FGParams
 
 /-- **G1.3** (with G1.2 as its core). -/
-theorem accountable_safety (gp : FGParams) : AccountableSafety gp := by
+theorem accountable_safety (gp : FGParams) [gp.StockRule] : AccountableSafety gp := by
   intro c₁ c₂ σ₁ σ₂ h₁ h₂ hn₁ hn₂
   obtain ⟨-, -, -, -, hg₁, -⟩ := chain_invariants gp c₁ σ₁ h₁
   obtain ⟨-, hFj₂, hjh₂, -, hg₂, -⟩ := chain_invariants gp c₂ σ₂ h₂

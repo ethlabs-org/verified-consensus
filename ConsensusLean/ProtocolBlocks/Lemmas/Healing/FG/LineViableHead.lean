@@ -29,7 +29,7 @@ variable {P : Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
 honest attestation of a held block above height `H` names a block compatible with `B`, `B` is
 held above the finalized tip at state height at least `H + 1`, and no held block is more than one
 slot above `B`, then `B` is a viable head of the store's frame. -/
-theorem mem_viableHeads_of_line_top (hr : st.Reachable acp₀) {Hs : Set (Fin P.n)}
+theorem mem_viableHeads_of_line_top [P.fg.StockRule] (hr : st.Reachable acp₀) {Hs : Set (Fin P.n)}
     (hq : Hsᶜ.ncard < P.fg.q) (H : Nat) {B : NodeBlock P ACP}
     (hT : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, a.val ∈ Hs → H < a.h →
       ∀ E ∈ st.tree, E.root = a.T → st.Anc E B ∨ st.Anc B E)

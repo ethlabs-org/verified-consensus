@@ -11,7 +11,7 @@ variable {P : Params} {ACP : Type} {R : Registry P.n}
 
 /-- Full FG input of a wire block, using the same AC encoding as the outer digest. -/
 def blockView (encode : ACP → Nat) (B : NodeBlock P ACP) : FGBlock P.n :=
-  ⟨B.fgView, B.parent.getD P.genesisRoot, B.input, encode B.acPayload⟩
+  ⟨B.fgView, B.parent.getD P.genesisRoot, encode B.acPayload⟩
 
 open Classical in
 /-- The dynasty block handler keeps the stock admission, cache and pool rules, but

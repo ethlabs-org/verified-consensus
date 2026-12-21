@@ -55,13 +55,15 @@ def HeightStep : Prop :=
     (σ'.h = σ.h + 1 → σ'.Th = B.root ∧ (σ'.previousHeightJustified ↔ σ'.hj = σ.h) ∧
       (σ'.previousHeightJustified → σ'.hF < σ'.hj ∧ σ'.pending.getLast? = some (σ'.hj, σ'.J)))
 
-/-- **G0.7 (c), gated consumption (I7 restated).** A chain state that keeps a target quorum is at a
-height whose previous height is justified and whose predecessor is pending and unfinalized, and its
-timeout is not yet due. (The old "a target quorum is consumed" does not hold.) -/
+/-- **G0.7 (c), gated consumption (I7 restated).** If the state after an accepted block still holds
+a target quorum, by the rule at the parent's chain that tested the block, it is at a height whose
+previous height is justified and whose predecessor is pending and unfinalized, and its timeout is
+not yet due. (The old "a target quorum is consumed" does not hold.) -/
 def GatedConsumption : Prop :=
-  ∀ (c : List (FGBlock gp.n)) (σ : ChainState gp.n), gp.chainState c = some σ →
-    gp.quorum.On σ.chain σ.target →
-    σ.previousHeightJustified ∧ (σ.hj, σ.J) ∈ σ.pending ∧ σ.hF < σ.hj ∧ σ.s < σ.ThSlot + gp.δt
+  ∀ (c : List (FGBlock gp.n)) (σ σ' : ChainState gp.n) (B : FGBlock gp.n),
+    gp.chainState c = some σ → gp.stateTransition σ B = some σ' → gp.quorum.On σ.chain σ'.target →
+    σ'.previousHeightJustified ∧ (σ'.hj, σ'.J) ∈ σ'.pending ∧ σ'.hF < σ'.hj ∧
+      σ'.s < σ'.ThSlot + gp.δt
 
 /-- **G0.8, finality before the gate (I7-LB).** At a height whose previous height is justified and
 whose predecessor `(h_j, J)` is pending (pairs strictly increasing, none above `h_j`), a finality
@@ -133,8 +135,9 @@ structure FGSafetyAt : Prop where
   clientSafety : ClientSafety gp
   accountableSafety : AccountableSafety gp
 
-/-- **Milestone M₁ (FG safety).** The statements hold at every FG parameter. -/
-def FGSafety : Prop := ∀ gp : FGParams, FGSafetyAt gp
+/-- **Milestone M₁ (FG safety).** The statements hold at every FG parameter with the
+stock quorum rule. -/
+def FGSafety : Prop := ∀ (gp : FGParams) [gp.StockRule], FGSafetyAt gp
 
 end Consensus.Goldilocks.FG
 

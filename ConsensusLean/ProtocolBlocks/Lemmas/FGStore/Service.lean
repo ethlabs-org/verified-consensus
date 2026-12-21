@@ -52,7 +52,7 @@ theorem step_entry {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n} {B : FG.FGBl
     (h : gp.stateTransition σ B = some σ') :
     (σ'.h = σ.h ∧ σ'.Th = σ.Th ∧ σ'.ThSlot = σ.ThSlot ∧
       (∀ v, (v ∈ σ.prog ∨ ∃ a ∈ B.atts, a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th) → v ∈ σ'.prog) ∧
-      ¬ (gp.q ≤ σ'.prog.card ∧ σ.ThSlot + gp.δt ≤ B.slot)) ∨
+      ¬ (gp.quorum.On σ.chain σ'.prog ∧ σ.ThSlot + gp.δt ≤ B.slot)) ∨
     (σ'.h = σ.h + 1 ∧ σ'.Th = B.root ∧ σ'.ThSlot = B.slot) := by
   obtain ⟨-, rfl⟩ := gp.stateTransition_eq_some.1 h
   have hP := fun v (hv : v ∈ σ.prog ∨ ∃ a ∈ B.atts, a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th) =>
@@ -60,8 +60,10 @@ theorem step_entry {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n} {B : FG.FGBl
   obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
   rw [he] at hP ⊢
   dsimp only at hP ⊢
-  obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := gp.heightEvents_cases
-    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t }
+  obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := FG.QuorumStep.heightEvents_cases
+    (gp.quorum.On σ.chain) gp.δt
+    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t,
+             chain := σ.chain ++ [B] }
   rcases hcase with ⟨-, he'⟩ | ⟨-, -, he'⟩ | ⟨-, hto, he'⟩ <;> rw [he']
   · exact Or.inr ⟨rfl, rfl, rfl⟩
   · exact Or.inr ⟨rfl, rfl, rfl⟩
@@ -208,13 +210,14 @@ private theorem updateFinality_F (st : Store P ACP) (σ : FG.ChainState P.n)
 variable (P ACP)
 
 /-- **G1.6.** -/
-theorem previousHeightJustified_entry : PreviousHeightJustifiedEntry P ACP := by
+theorem previousHeightJustified_entry [P.fg.StockRule] : PreviousHeightJustifiedEntry P ACP := by
   intro acp₀ H U tr hr cF T a kF p i Bs Pr R hw hb
   obtain ⟨X, hJ, hXB, -, -, -, hfin⟩ := window_justifies hr hw
   exact ⟨X, hJ, hXB, (hfin hb).1, (hfin hb).2⟩
 
 /-- **G1.7.** -/
-theorem previousHeightNotJustified_entry : PreviousHeightNotJustifiedEntry P ACP := by
+theorem previousHeightNotJustified_entry
+    [P.fg.StockRule] : PreviousHeightNotJustifiedEntry P ACP := by
   intro acp₀ H U tr hr cF T a₀ kF p i Bs Pr R hw _
   obtain ⟨X, hJ, hXB, hh, hTh, hpend, -⟩ := window_justifies hr hw
   have hp := hw.proposal.1
@@ -229,7 +232,7 @@ theorem previousHeightNotJustified_entry : PreviousHeightNotJustifiedEntry P ACP
   exact ⟨Z, hJZ.1, hZB, hF.trans hJ.2.2.2.1, hhF.trans hJ.2.2.1⟩
 
 /-- **G1.8 (a).** -/
-theorem crossing : Crossing P ACP := by
+theorem crossing [P.fg.StockRule] : Crossing P ACP := by
   intro acp₀ H U tr hr y hy k C T g r hC hT hTC _ _ hCs hw
   have coh : Coherent (tr.store y k).tree := hr.coherent.mono (hr.tree_subset y hy k)
   have hM := le_max_left P.δt r
@@ -304,7 +307,7 @@ theorem crossing : Crossing P ACP := by
         exact ⟨by omega, hxT.trans hPrTh.symm⟩
       exact ⟨x, hP5 x hx hv.1 hv.2 hon, rfl, by omega, hxT.trans hPrTh.symm⟩
   rcases step_entry (step_σ hr hy hYt hYpar) with ⟨-, -, -, hp, hto⟩ | ⟨hh, -, -⟩
-  · refine absurd ⟨le_trans hq' (Finset.card_le_card fun v hv => ?_), ?_⟩ hto
+  · refine absurd ⟨P.fg.on_iff.2 (hq'.trans (Finset.card_le_card fun v hv => ?_)), ?_⟩ hto
     · simp only [List.mem_toFinset, List.mem_map, List.mem_filter, decide_eq_true_eq] at hv
       obtain ⟨x, ⟨hx, hxh, hxT⟩, rfl⟩ := hv
       exact hp _ (hrows x hx hxh hxT)
@@ -313,7 +316,7 @@ theorem crossing : Crossing P ACP := by
   · omega
 
 /-- **G1.8 (b).** -/
-theorem coverage : Coverage P ACP := by
+theorem coverage [P.fg.StockRule] : Coverage P ACP := by
   intro acp₀ H U tr hr cF T₁ T a₀ kF p i Bs Pr R hw hnb hT₁T X hJX hXB a₁ p₁ i₁ Bs₁ Pr₁ R₁
     hw₁
   obtain ⟨X', hJ', hX'B, -, hh', -, -, hZ⟩ :=

@@ -153,7 +153,7 @@ private theorem concrete_step {ι : Type} {K : QuorumFamily ι P.n}
   have he := (E.step_sound _ _ _ ht).2.2
   rw [C.view_stateAt] at hi
   rw [C.view_stateAt, C.view_stateAt, C.block_view] at he
-  obtain ⟨s, _, hF, hh, _, _, hj, _, _, hc⟩ :=
+  obtain ⟨s, _, hF, hh, _, _, hj, _, _, _, hc⟩ :=
     FG.QuorumStep.step_cases P.fg _ hi he.symm
   rcases hc with ⟨_, he'⟩ | ⟨_, _, he'⟩ | ⟨_, _, he'⟩ <;> rw [he'] <;>
     simp only [FG.ChainState.advance] at *
@@ -218,12 +218,13 @@ private theorem concrete_final_entry {ι : Type} {K : QuorumFamily ι P.n}
     obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_processAtt_eq
       { st.σ Y.root with s := Z.slot } Z.fgPayload
     change st.σ Z.root = @FG.QuorumStep.heightEvents P.n _ (Classical.decPred _) P.fg.δt
-      { Z.fgPayload.foldl FG.ChainState.processAtt { st.σ Y.root with s := Z.slot }
-        with L := Z.root } at he
+      { Z.fgPayload.foldl FG.ChainState.processAtt { st.σ Y.root with s := Z.slot } with
+        L := Z.root, chain := (st.σ Y.root).chain ++ [Z.fgView] } at he
     rw [hf] at he
     have hfin := (@FG.QuorumStep.step_fin P.n (K.model (E.index (C.stateAt Y.root))).Q
       (Classical.decPred _) P.fg.δt
-      { st.σ Y.root with s := Z.slot, L := Z.root, fin := f, prog := p, target := t }).1
+      { st.σ Y.root with s := Z.slot, L := Z.root, fin := f, prog := p, target := t,
+                         chain := (st.σ Y.root).chain ++ [Z.fgView] }).1
     rw [← he] at hfin
     rcases hfin with ⟨hF, hhF⟩ | hm
     · rcases ih hp.1 with ⟨F, hF', hr, ha, hh, ht⟩ | hh
@@ -254,8 +255,8 @@ private theorem concrete_justify {ι : Type} {K : QuorumFamily ι P.n}
     obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_processAtt_eq
       { st.σ Y.root with s := Z.slot } Z.fgPayload
     change st.σ Z.root = @FG.QuorumStep.heightEvents P.n _ (Classical.decPred _) P.fg.δt
-      { Z.fgPayload.foldl FG.ChainState.processAtt { st.σ Y.root with s := Z.slot }
-        with L := Z.root } at he
+      { Z.fgPayload.foldl FG.ChainState.processAtt { st.σ Y.root with s := Z.slot } with
+        L := Z.root, chain := (st.σ Y.root).chain ++ [Z.fgView] } at he
     rw [hf] at he
     rw [he]
     exact @FG.QuorumStep.previousHeightJustified_justify_finalizes P.n
@@ -381,7 +382,8 @@ private theorem hF_mono (hr : st.Reachable acp₀) {X Z : NodeBlock P ACP} (hXZ 
 /-- **A self-entry at most the finalized height is below the finalized block.** In a reachable
 store, let `T ⪯ Z` be held with `σ[T].Th = T.root` and `σ[T].h ≤ σ[Z].hF`. Then the block of
 root `σ[Z].F` is held and `T ⪯` it. -/
-private theorem self_entry_anc_finalized (hr : st.Reachable acp₀) {T Z : NodeBlock P ACP}
+private theorem self_entry_anc_finalized [P.fg.StockRule] (hr : st.Reachable acp₀)
+    {T Z : NodeBlock P ACP}
     (hT : T ∈ st.tree) (hZ : Z ∈ st.tree) (hTZ : st.Anc T Z)
     (hTs : (st.σ T.root).Th = T.root) (hh : (st.σ T.root).h ≤ (st.σ Z.root).hF) :
     ∃ F, st.blocks (st.σ Z.root).F = some F ∧ st.Anc T F := by
@@ -446,7 +448,8 @@ private theorem theorem_F_of_anc'' (hr : st.Reachable acp₀) {X W : NodeBlock P
 premise of `theorem_F_of_anc''`: only the held `D ⪯ W` that enter the next height from a held
 parent `Z ⪰ X` at height `σ[X].h` or `σ[X].h + 1` are constrained, and each is early
 (`D.slot < σ[Z].ThSlot + δt`) or justifies (`σ[D].hj = σ[Z].h`). -/
-theorem finalized_covers_of_window'' (hr : st.Reachable acp₀) {B₀ B₃ X W : NodeBlock P ACP}
+theorem finalized_covers_of_window'' [P.fg.StockRule] (hr : st.Reachable acp₀)
+    {B₀ B₃ X W : NodeBlock P ACP}
     (hX : X ∈ st.tree) (hB₃ : B₃ ∈ st.tree) (hXW : st.Anc X W) (hWB : st.Anc W B₃)
     (hh : (st.σ X.root).h + 1 < (st.σ W.root).h)
     (hs : ∀ D ∈ st.tree, ∀ Z ∈ st.tree, D.parent = some Z.root → st.Anc X Z → st.Anc D W →

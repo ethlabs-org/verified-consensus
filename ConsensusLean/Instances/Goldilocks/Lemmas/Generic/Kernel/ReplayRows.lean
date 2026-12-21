@@ -68,7 +68,8 @@ theorem selected_cross_rows {gp : FG.FGParams} {ι : Type} {K : QuorumFamily ι 
     (hh : (E.view s).h < (E.view t).h) :
     ∃ Q, @FG.QuorumStep.Tested gp.n (K.model (E.index s)).Q (Classical.decPred _)
         { (E.block B).atts.foldl FG.ChainState.processAtt
-          { E.view s with s := (E.block B).slot } with L := (E.block B).root } Q ∧
+          { E.view s with s := (E.block B).slot } with
+        L := (E.block B).root, chain := (E.view s).chain ++ [E.block B] } Q ∧
       ∀ v ∈ Q, ∃ W ∈ c ++ [B], ∃ a ∈ (E.block W).atts,
         a.val = v ∧ a.h = (E.view s).h ∧ a.T = (E.view s).Th := by
   classical
@@ -86,7 +87,8 @@ theorem selected_cross_rows {gp : FG.FGParams} {ι : Type} {K : QuorumFamily ι 
   have hc := @FG.QuorumStep.crossing_test gp.n (K.model (E.index s)).Q
     (Classical.decPred _) gp.δt
     { (E.block B).atts.foldl FG.ChainState.processAtt
-      { E.view s with s := (E.block B).slot } with L := (E.block B).root }
+      { E.view s with s := (E.block B).slot } with
+        L := (E.block B).root, chain := (E.view s).chain ++ [E.block B] }
     hsub (by rw [← hstep, hfold]; exact hcross)
   obtain ⟨Q, hQ, hQsub⟩ := hc
   refine ⟨Q, hQ, ?_⟩

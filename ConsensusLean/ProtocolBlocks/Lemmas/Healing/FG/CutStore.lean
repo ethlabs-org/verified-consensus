@@ -195,7 +195,7 @@ theorem σ_eq_of_mem {st₁ st₂ : Store P ACP} (hr₁ : st₁.Reachable acp₀
 /-- **G0.2 (f) at a store.** With fewer than `q` faulty validators, every height `h ≥ 1` below
 the state height of a held block `X` has an honest attestation of height `h` on `X`'s chain
 (a chain leaves a height only with a progress quorum of attestations of that height). -/
-theorem exists_honest_att_of_lt (hr : st.Reachable acp₀) {H : Set (Fin P.n)}
+theorem exists_honest_att_of_lt [P.fg.StockRule] (hr : st.Reachable acp₀) {H : Set (Fin P.n)}
     (hq : Hᶜ.ncard < P.fg.q) {X : NodeBlock P ACP} (hX : X ∈ st.tree) :
     ∀ h, 1 ≤ h → h < (st.σ X.root).h →
       ∃ Y, st.Anc Y X ∧ ∃ a ∈ Y.fgPayload, a.val ∈ H ∧ a.h = h := by
@@ -230,20 +230,12 @@ theorem exists_honest_att_of_lt (hr : st.Reachable acp₀) {H : Set (Fin P.n)}
     · refine ⟨fun v hv => he ▸ old v (hbits v hv), fun h h1 h2 => ?_⟩
       obtain ⟨Y, hY, hYa⟩ := ih.2 h h1 (he ▸ h2)
       exact ⟨Y, hY.trans hanc, hYa⟩
-    · obtain ⟨S, hS, hSv⟩ : ∃ S : Finset (Fin P.n), P.fg.q ≤ S.card ∧ ∀ v ∈ S,
-          v ∈ (st.σ W'.root).prog ∪ (st.σ W'.root).target ∨
-            ∃ a ∈ W.fgView.atts, a.val = v ∧ a.h = (st.σ W'.root).h := ⟨S, hS, hSv⟩
-      refine ⟨fun v hv => ?_, fun h h1 h2 => ?_⟩
+    · refine ⟨fun v hv => ?_, fun h h1 h2 => ?_⟩
       · exact absurd hv (Finset.eq_empty_iff_forall_notMem.1 hnil v)
       rcases Nat.lt_succ_iff_lt_or_eq.1 (he ▸ h2) with h2 | rfl
       · obtain ⟨Y, hY, hYa⟩ := ih.2 h h1 h2
         exact ⟨Y, hY.trans hanc, hYa⟩
-      · obtain ⟨v, hvS, hvH⟩ : ∃ v ∈ S, v ∈ H := by
-          by_contra hc
-          have : (↑S : Set (Fin P.n)) ⊆ Hᶜ := fun v hv h => hc ⟨v, hv, h⟩
-          have := Set.ncard_le_ncard this (Set.toFinite _)
-          rw [Set.ncard_coe_finset] at this
-          omega
+      · obtain ⟨v, hvS, hvH⟩ := P.fg.exists_mem_of_on hq hS
         obtain ⟨Y, hY, a, ha, rfl, hah⟩ := old v (hSv v hvS)
         exact ⟨Y, hY, a, ha, hvH, hah⟩
 

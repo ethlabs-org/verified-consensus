@@ -59,15 +59,17 @@ private theorem step_bits_entry {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n}
     {B : FG.FGBlock gp.n} (h : gp.stateTransition σ B = some σ') :
     (σ'.h = σ.h ∧ σ'.Th = σ.Th ∧ ∀ v ∈ σ'.prog ∪ σ'.target,
         v ∈ σ.prog ∪ σ.target ∨ ∃ a ∈ B.atts, a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th) ∨
-      (σ'.h = σ.h + 1 ∧ σ'.prog ∪ σ'.target = ∅ ∧ ∃ S : Finset (Fin gp.n), gp.q ≤ S.card ∧
+      (σ'.h = σ.h + 1 ∧ σ'.prog ∪ σ'.target = ∅ ∧ ∃ S : Finset (Fin gp.n), gp.quorum.On σ.chain S ∧
         ∀ v ∈ S, v ∈ σ.prog ∪ σ.target ∨ ∃ a ∈ B.atts, a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th) := by
   obtain ⟨-, rfl⟩ := (gp.stateTransition_eq_some).1 h
   have h2 := foldl_bits_entry { σ with s := B.slot } B.atts
   obtain ⟨f, p, t, he⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
   rw [he] at h2 ⊢
   dsimp only at h2 ⊢
-  obtain ⟨F, hF, σ₁, rfl, -, hc⟩ := gp.heightEvents_cases
-    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t }
+  obtain ⟨F, hF, σ₁, rfl, -, hc⟩ := FG.QuorumStep.heightEvents_cases
+    (gp.quorum.On σ.chain) gp.δt
+    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t,
+             chain := σ.chain ++ [B] }
   rcases hc with ⟨hj, he'⟩ | ⟨-, ht, he'⟩ | ⟨-, -, he'⟩ <;> rw [he']
   · exact Or.inr ⟨by simp [FG.ChainState.advance], by simp [FG.ChainState.advance], _,
       hj.1, fun v hv => h2 v (Finset.mem_union_right _ hv)⟩
@@ -84,7 +86,8 @@ variable {P : Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
 /-- **Every height a held chain leaves has an honest attestation on its entry.** With fewer than
 `q` faulty validators, for every `1 ≤ h < σ[X].h`, an ancestor `Z` of `X` has height `h`, and a
 held block carries an honest attestation of height `h` naming `Z`'s entry. -/
-theorem entry_att_of_lt (hr : st.Reachable acp₀) {H : Set (Fin P.n)} (hq : Hᶜ.ncard < P.fg.q)
+theorem entry_att_of_lt [P.fg.StockRule] (hr : st.Reachable acp₀)
+    {H : Set (Fin P.n)} (hq : Hᶜ.ncard < P.fg.q)
     {X : NodeBlock P ACP} (hX : X ∈ st.tree) :
     ∀ h, 1 ≤ h → h < (st.σ X.root).h →
       ∃ Z ∈ st.tree, st.Anc Z X ∧ (st.σ Z.root).h = h ∧
@@ -126,19 +129,11 @@ theorem entry_att_of_lt (hr : st.Reachable acp₀) {H : Set (Fin P.n)} (hq : H�
       exact ⟨Z, hZ, hZW.trans hanc, hZh, hY⟩
     rcases step_bits_entry ht with ⟨he, hTh, hbits⟩ | ⟨he, hnil, S, hS, hSv⟩
     · refine ⟨fun v hv => he ▸ hTh ▸ old v (hbits v hv), fun h h1 h2 => lift h h1 (he ▸ h2)⟩
-    · obtain ⟨S, hS, hSv⟩ : ∃ S : Finset (Fin P.n), P.fg.q ≤ S.card ∧ ∀ v ∈ S,
-          v ∈ (st.σ W'.root).prog ∪ (st.σ W'.root).target ∨ ∃ a ∈ W.fgView.atts,
-            a.val = v ∧ a.h = (st.σ W'.root).h ∧ a.T = (st.σ W'.root).Th := ⟨S, hS, hSv⟩
-      refine ⟨fun v hv => absurd hv (Finset.eq_empty_iff_forall_notMem.1 hnil v),
+    · refine ⟨fun v hv => absurd hv (Finset.eq_empty_iff_forall_notMem.1 hnil v),
         fun h h1 h2 => ?_⟩
       rcases Nat.lt_succ_iff_lt_or_eq.1 (he ▸ h2) with h2 | rfl
       · exact lift h h1 h2
-      · obtain ⟨v, hvS, hvH⟩ : ∃ v ∈ S, v ∈ H := by
-          by_contra hc
-          have : (↑S : Set (Fin P.n)) ⊆ Hᶜ := fun v hv h => hc ⟨v, hv, h⟩
-          have := Set.ncard_le_ncard this (Set.toFinite _)
-          rw [Set.ncard_coe_finset] at this
-          omega
+      · obtain ⟨v, hvS, hvH⟩ := P.fg.exists_mem_of_on hq hS
         obtain ⟨Y, hY, a, ha, rfl, hah, haT⟩ := old v (hSv v hvS)
         exact ⟨W', hW'₁, hanc, rfl, Y, hY, a, ha, hvH, hah, haT⟩
 
@@ -163,7 +158,7 @@ private theorem Th_eq_entry (hr : st.Reachable acp₀) {X Z E : NodeBlock P ACP}
 validators, if every honest attestation of a held block above height `H` names a block compatible
 with `P`, then every `W ⪯ P` above the finalized tip with state height at least `H + 1` is in the
 viable tree. -/
-theorem mem_viableTree_of_line (hr : st.Reachable acp₀) {Hs : Set (Fin P.n)}
+theorem mem_viableTree_of_line [P.fg.StockRule] (hr : st.Reachable acp₀) {Hs : Set (Fin P.n)}
     (hq : Hsᶜ.ncard < P.fg.q) (H : Nat) {Pb : NodeBlock P ACP}
     (hT : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, a.val ∈ Hs → H < a.h →
       ∀ E ∈ st.tree, E.root = a.T → st.Anc E Pb ∨ st.Anc Pb E)
@@ -219,7 +214,7 @@ theorem mem_viableTree_of_line (hr : st.Reachable acp₀) {Hs : Set (Fin P.n)}
 the store's justified height exceeds `H`, a block of the store carries an attestation of a signer
 in `Hs`, above height `H`, naming `Σ.J` (the entry attestation of `Σ.J`'s justifying height; the
 step of stock's high case, Goldilocks/Lemmas/Growing/Healing/Kernel/VoteDomain.lean:138-160). -/
-theorem J_honest_att (hr : st.Reachable acp₀) {Hs : Set (Fin P.n)}
+theorem J_honest_att [P.fg.StockRule] (hr : st.Reachable acp₀) {Hs : Set (Fin P.n)}
     (hq : Hsᶜ.ncard < P.fg.q) {H : Nat} (hh : H + 1 ≤ st.hj) :
     ∃ Y ∈ st.tree, ∃ a ∈ Y.fgPayload, a.val ∈ Hs ∧ H < a.h ∧ a.T = st.J.root := by
   have hcoh := (Goldilocks.Store.accepted_tree P ACP acp₀ _ hr).2.1
