@@ -26,6 +26,15 @@ def TestedBelow (gp : FGParams) (c : List (FGBlock gp.n)) (F : Finset (Fin gp.n)
 def NoEvidence {n : Nat} (c d : List (FGBlock n)) (F : Finset (Fin n)) : Prop :=
   ∀ a ∈ c.flatMap (·.atts), ∀ b ∈ d.flatMap (·.atts), FG.slashable a b → a.val ∈ F
 
+theorem testedBelow_iff {gp : FGParams} {c : List (FGBlock gp.n)} {F : Finset (Fin gp.n)} :
+    TestedBelow gp c F ↔ ∀ pre B suf s, c = pre ++ B :: suf → replay gp pre = some s →
+      Valset.Below s.cfg.previous.weights F (1 / 3) ∧
+      Valset.Below s.cfg.current.weights F (1 / 3) := Iff.rfl
+
+theorem noEvidence_iff {n : Nat} {c d : List (FGBlock n)} {F : Finset (Fin n)} :
+    NoEvidence c d F ↔ ∀ a ∈ c.flatMap (·.atts), ∀ b ∈ d.flatMap (·.atts),
+      FG.slashable a b → a.val ∈ F := Iff.rfl
+
 private theorem no_badAt {gp : FGParams} {c d : List (FGBlock gp.n)} {F : Finset (Fin gp.n)}
     (hb : TestedBelow gp c F) (he : NoEvidence c d F) (j : Nat) : ¬ BadAt gp c d j := by
   intro bad
@@ -141,6 +150,13 @@ def snapshots (c : List (FGBlock gp.n)) : List (Snapshot (Fin gp.n)) :=
   match run gp c with
   | some s => s.2.installed.map (Capture.snapshot gp.n)
   | none => []
+
+theorem snapshots_eq {c : List (FGBlock gp.n)} {p : ChainState gp.n × Tables}
+    (h : run gp c = some p) : snapshots gp c =
+      [p.2.previous.snapshot gp.n, p.2.current.snapshot gp.n] := by
+  unfold snapshots
+  rw [h]
+  rfl
 
 /-- **The rule is two thirds of each of its tables.** -/
 theorem quorum_weighedBy (c : List (FGBlock gp.n)) (A : Finset (Fin gp.n)) :
