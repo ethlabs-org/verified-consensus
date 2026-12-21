@@ -33,12 +33,14 @@ structure HeldRun (N : Host F (pubOf E)) (rho : Run F E) (g : O.Id) (acp₀ : N.
       rho.key (Fin.cast hn x.val) ∈ convicted rho.Slashable (rho.ViewIdx u i ∪ rho.ViewIdx v j)
 
 omit [DecidableEq V] in
-private theorem weightIn_total (rho : Run F E) {n : Nat} (hn : n = Fintype.card V) (H : List Tx) :
+/-- The weight of all keys is the weight of all validators. -/
+theorem weightIn_total (rho : Run F E) {n : Nat} (hn : n = Fintype.card V) (H : List Tx) :
     total (Valset.weightsOf n H) = weightIn rho H Finset.univ := by
   subst hn
   exact (Equiv.sum_comp rho.key.symm (Valset.weightsOf (Fintype.card V) H)).symm
 
-private theorem weightIn_mass (rho : Run F E) {n : Nat} (hn : n = Fintype.card V) (H : List Tx)
+/-- The weight of some keys is at most that of a set with their validators. -/
+theorem weightIn_mass (rho : Run F E) {n : Nat} (hn : n = Fintype.card V) (H : List Tx)
     {S : Finset (Fin n)} {X : Finset V} (h : ∀ v ∈ S, rho.key (Fin.cast hn v) ∈ X) :
     mass (Valset.weightsOf n H) S ≤ weightIn rho H X := by
   subst hn

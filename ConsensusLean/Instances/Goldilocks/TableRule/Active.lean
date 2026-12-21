@@ -82,6 +82,11 @@ def FaultsBefore (K : Advert) (M : Mechanism) (N : Host F (pubOf E)) (rho : Run 
     0 < weightIn rho H Finset.univ ∧ (weightIn rho H (rho.faultyAt (rho.cutTime (j + 1))) : ℚ) <
       K.params.β * weightIn rho H Finset.univ
 
+theorem faultsBefore_iff {i : Nat} : FaultsBefore K M N rho i ↔
+    ∀ v j c b, j < i → FirstAccepts N rho v j c b → ∀ H ∈ tablesOf M N c,
+      0 < weightIn rho H Finset.univ ∧ (weightIn rho H (rho.faultyAt (rho.cutTime (j + 1))) : ℚ) <
+        K.params.β * weightIn rho H Finset.univ := Iff.rfl
+
 /-- What the node of a protocol gives, whatever the validator set does. -/
 structure FinalFacts (K : Advert) (M : Mechanism) (N : Host F (pubOf E)) (rho : Run F E) :
     Prop where

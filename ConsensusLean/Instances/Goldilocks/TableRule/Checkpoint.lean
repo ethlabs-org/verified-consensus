@@ -7,7 +7,7 @@ public import ConsensusLean.Instances.Goldilocks.TableRule.Statement
 
 One public period `W` answers two questions of a user:
 
-* **How old may my checkpoint be?** Less than `W`. Whoever syncs, or returns after a long absence,
+* **How old may my checkpoint be?** Less than `W` when you first accept a new block. Whoever syncs, or returns after a long absence,
   first obtains a finalized checkpoint less than `W` old, and only then takes part.
 * **How long must a validator stay honest after its exit?** Until `W` after an honest node has
   finalized a block whose tables all apply the exit.
@@ -31,12 +31,14 @@ does not hold by itself at the moment of recovery: a node that was awake but cut
 finalized for longer than `W`, needs a new checkpoint like one that was asleep. The assumption is
 about what a node has finalized, not about whether it slept.
 
-**How a run shows a checkpoint.** In the model every node starts at genesis; it has no operation
-that loads a checkpoint. A node that starts from a checkpoint appears as one that receives the chain
-up to the checkpoint before any other block. Those blocks are held by others, so accepting them is
-no first acceptance. The assumption excludes the other runs: if a node more than `W` behind is given
-a new block before it has caught up, even a harmless one, the healthy rows claim nothing for that
-run, for any node. A real node with a recent checkpoint would refuse that block.
+**The limit.** In the model every node starts at genesis; it has no operation that loads a
+checkpoint. A node that starts from a checkpoint appears as one that, before it accepts any new
+block, receives the chain up to a block whose state finalizes the checkpoint, and so finalizes the
+checkpoint itself. An honest node already holds those blocks, so accepting them is no first
+acceptance. Such a node is covered. Runs in which it gets another new block before that are
+excluded, not proved safe: if a node more than `W` behind is the first to accept a new block, even a
+harmless one, these two conditions give nothing for that run, for any node. A real node with a
+recent checkpoint would refuse that block.
 
 `tables_after_final` makes "stops counting" exact: every table of a chain applies all requests that
 all tables of a prefix of it apply, and a node accepts only blocks that extend its finalized block.

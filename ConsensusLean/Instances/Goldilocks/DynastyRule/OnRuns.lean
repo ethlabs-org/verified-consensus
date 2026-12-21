@@ -17,6 +17,7 @@ gives
 
 * `honestPass_inUse`: the validators honest at that moment are a quorum for the block, and so
   `HonestPass` for proposals;
+* `faultyFail_of_tablesShort`: `FaultyFail`, from the sleepy bound at the same moments;
 * `certsAgree_inUse`: `CertsAgree`, as the healthy proofs use it;
 * `final_agree_inUse`: honest nodes agree on what is final, cut by cut. -/
 
@@ -40,6 +41,15 @@ def TablesBelowAt (tr : RunTrace A) (H : Time → Set (Fin P.n)) (G : Nat → Pr
     X.parent = some Y.root → ∀ p, run P.fg ((tr.state y k).fg.σ Y.root).chain = some p →
       ∀ T ∈ p.2.installed,
         Valset.Below (T.weights P.n) (Finset.univ.filter (· ∉ H (tr.time k))) (1 / 3)
+
+theorem tablesBelow_iff : TablesBelow tr H b ↔ TablesBelowAt tr H (tr.time · ≤ b) := Iff.rfl
+
+open Classical in
+theorem tablesBelowAt_iff {G : Nat → Prop} : TablesBelowAt tr H G ↔
+    ∀ y k X Y, tr.FirstAcceptAt H y k X → G k → Y ∈ (tr.state y k).fg.tree →
+      X.parent = some Y.root → ∀ p, run P.fg ((tr.state y k).fg.σ Y.root).chain = some p →
+        ∀ T ∈ p.2.installed,
+          Valset.Below (T.weights P.n) (Finset.univ.filter (· ∉ H (tr.time k))) (1 / 3) := Iff.rfl
 
 variable {U : Set A.Blk} {G : Nat → Prop}
 
@@ -81,6 +91,37 @@ theorem honestPass_of_tablesBelow (hQ : P.fg.quorum = quorum P.fg)
     (own : ∀ y k X, y ∈ H (tr.time k) → tr.ProposesAt y k X → tr.FirstAcceptAt H y k X)
     (h : TablesBelow tr H b) : HonestPass tr H b := fun y k X _ hy hk hX hY hp =>
   honestPass_inUse hQ hr hst h (own y k X hy hX) hk hY hp
+
+open Classical in
+/-- **Sleepy and outage**: when a block is first accepted by an honest node, the validators faulty
+then are short of two thirds in one of the two tables that test it, or that table has no weight. -/
+def TablesShort (tr : RunTrace A) (H : Time → Set (Fin P.n)) (b : Time) : Prop :=
+  ∀ y k X Y, tr.FirstAcceptAt H y k X → tr.time k ≤ b → Y ∈ (tr.state y k).fg.tree →
+    X.parent = some Y.root → ∀ p, run P.fg ((tr.state y k).fg.σ Y.root).chain = some p →
+      ∃ T ∈ p.2.installed, total (T.weights P.n) = 0 ∨
+        3 * mass (T.weights P.n) (Finset.univ.filter (· ∉ H (tr.time k))) <
+          2 * total (T.weights P.n)
+
+open Classical in
+theorem tablesShort_iff : TablesShort tr H b ↔
+    ∀ y k X Y, tr.FirstAcceptAt H y k X → tr.time k ≤ b → Y ∈ (tr.state y k).fg.tree →
+      X.parent = some Y.root → ∀ p, run P.fg ((tr.state y k).fg.σ Y.root).chain = some p →
+        ∃ T ∈ p.2.installed, total (T.weights P.n) = 0 ∨
+          3 * mass (T.weights P.n) (Finset.univ.filter (· ∉ H (tr.time k))) <
+            2 * total (T.weights P.n) := Iff.rfl
+
+/-- **`FaultyFail`**: the validators faulty at a first acceptance are no quorum for the block. -/
+theorem faultyFail_of_tablesShort (hQ : P.fg.quorum = quorum P.fg) (h : TablesShort tr H b) :
+    FaultyFail tr H b := by
+  intro y k X Y hX hk hY hp hF
+  change P.fg.quorum.On _ _ at hF
+  rw [hQ] at hF
+  cases hr : run P.fg ((tr.state y k).fg.σ Y.root).chain with
+  | none =>
+    unfold QuorumRule.On quorum at hF
+    simp only [hr] at hF
+    cases hF
+  | some p => exact faulty_fail P.fg hr (h y k X Y hX hk hY hp p hr) hF
 
 /-- Cut `m` is a first honest acceptance of a block with the chain `c`, and shows its rows. -/
 private def Acc (tr : RunTrace A) (H : Time → Set (Fin P.n)) (G : Nat → Prop)
