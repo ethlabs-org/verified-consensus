@@ -125,10 +125,10 @@ theorem signAt_report_entry {ini} (hrun : GoldilocksRun proposer dg H tr ini) {v
 
 /-- A cache strictly ahead of a held target is backed by an actual earlier
 honest report at a strictly higher height. No report at the reader is invented. -/
-theorem cache_ahead_report [sp.toParams.fg.StockRule] {ini : Fin sp.n → (goldilocksNode sp).State}
+theorem cache_ahead_report {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) (hf : Hᶜ.ncard < sp.toParams.fg.q)
-    {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
+    (hnc : Compose.NoCollRun dg tr) {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
+    (hG : (tr.state y i).fg.CertRows (·.val ∈ H))
     {P X : AC.Blk sp.n (List (FG.Att sp.n))}
     (hX : X = (tr.state y i).fg.F ∨ X = (tr.state y i).fg.J)
     (hP : P ∈ (tr.state y i).fg.tree)
@@ -147,21 +147,13 @@ theorem cache_ahead_report [sp.toParams.fg.StockRule] {ini : Fin sp.n → (goldi
     rcases hX with rfl | rfl
     · exact (Goldilocks.Store.cache_invariants _ _ _ _ hr).1
     · exact (Goldilocks.Store.cache_invariants _ _ _ _ hr).2.1
-  rcases Compose.cache_quorum hr X (hX.elim Or.inr Or.inl) with hg | ⟨q, hq, hrows⟩
+  rcases hG.cache_row hr X (hX.elim Or.inr Or.inl) with
+    hg | ⟨-, -, B, hB, -, a, ha, ⟨haX, -⟩, haH⟩
   · have he := Compose.honest_eq_genesis hrun hU (hsub hXt) hg
     rw [he] at hPX
     rcases Relation.ReflTransGen.cases_tail hPX with heq | ⟨Y, _, hY⟩
     · exact False.elim (hne (heq.symm.trans he.symm))
     · exact absurd hY.2.2 (by simp [Params.genesisBlock])
-  have hex : ∃ v ∈ q, v ∈ H := by
-    by_contra h
-    have hsubq : (↑q : Set (Fin sp.n)) ⊆ Hᶜ := fun v hv hvH => h ⟨v, hv, hvH⟩
-    have hn := Set.ncard_le_ncard hsubq (Set.toFinite _)
-    rw [Set.ncard_coe_finset] at hn
-    exact (not_lt_of_ge (hq.trans hn)) hf
-  obtain ⟨v, hvq, hv⟩ := hex
-  obtain ⟨B, hB, a, ha, hav, haX⟩ := hrows v hvq
-  have haH : a.val ∈ H := hav ▸ hv
   obtain ⟨m, hmi, _, k, hkm, hs⟩ := Compose.honest_row_signed_before hrun hnc hy hB ha haH
   obtain ⟨j, hkj, ht, ℓ, C, E, hto, hC, hE, hEr, hEC, hTh, hET, hEh, _⟩ :=
     signAt_report_entry hrun haH hs
@@ -351,7 +343,9 @@ theorem honest_row_of_height [sp.toParams.fg.StockRule] (hrun : GoldilocksRun pr
     {y : Fin sp.n} (hy : y ∈ H) (i : Nat) {X : AC.Blk sp.n (List (FG.Att sp.n))}
     (hX : X ∈ (tr.state y i).fg.tree) (hXh : HZ tr H g + 2 ≤ ((tr.state y i).fg.σ X.root).h) :
     ∃ Y, (tr.state y i).fg.Anc Y X ∧ ∃ att ∈ Y.fgPayload, att.val ∈ H ∧ att.h = HZ tr H g + 1 :=
-  Store.exists_honest_att_of_lt (Compose.fg_reachable hrun.toLocalRun hy i) (faulty_lt_q hh) hX _
+  Store.exists_honest_att_of_lt (Compose.fg_reachable hrun.toLocalRun hy i)
+    (ProtocolBlocks.certRows_of_card (Compose.fg_reachable hrun.toLocalRun hy i)
+      (faulty_lt_q hh)) hX _
     (by omega) (by omega)
 
 /-! ## HR.1 (c) -/

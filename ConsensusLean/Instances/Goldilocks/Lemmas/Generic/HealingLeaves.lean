@@ -700,7 +700,8 @@ theorem hmax_le_of_noAdvance_at_from {P : Params} [P.fg.StockRule] {A : NodeAC P
   obtain ⟨_, _, _, _, _, ⟨X, hX, hXh⟩, _⟩ := Store.cache_invariants _ _ _ _ hR
   by_contra hlt
   rw [← hs] at hlt
-  obtain ⟨Y, hYX, a, ha, haH, hah⟩ := Healing.Store.exists_honest_att_of_lt hR hq hX
+  obtain ⟨Y, hYX, a, ha, haH, hah⟩ :=
+    Healing.Store.exists_honest_att_of_lt hR (ProtocolBlocks.certRows_of_card hR hq) hX
     (Healing.Growing.HZ tr H g + 1) (by omega) (by omega)
   have hY : Y ∈ ((tr.upTo (tr.time i)).state y i).fg.tree := by
     by_cases he : Y = X
@@ -736,7 +737,8 @@ theorem reset_of_height_advance_at_from {P : Params} [P.fg.StockRule] {A : NodeA
     rcases hh.lt_or_eq with hlt | heq
     · obtain ⟨E, hE, _, hEh⟩ := hrun.signAt_entry hy hs
       obtain ⟨Y, hYE, a, ha, haH, hah⟩ :=
-        Healing.Store.exists_honest_att_of_lt hr hq hE (Healing.Growing.HZ tr H g + 1)
+        Healing.Store.exists_honest_att_of_lt hr (ProtocolBlocks.certRows_of_card hr hq) hE
+          (Healing.Growing.HZ tr H g + 1)
           (by omega) (by omega)
       have hY : Y ∈ (tr.state y k).fg.tree := by
         by_cases he : Y = E
@@ -1118,8 +1120,10 @@ theorem F_anc_of_hmax_le_at_from [P.fg.StockRule]
     (h.reachable_at hu hytime hy) (h.reachable_at ht hxtime hx)
     (Compose.Growing.honest_blocks_coherent_local h hnc)
     (fun _ hX => ⟨y, m, u, hu, hytime, hy, hX⟩)
-    (fun _ hX => ⟨x, i, t, ht, hxtime, hx, hX⟩) hf
-    (held_atts_safe_at_from h hu hytime hy ht hxtime hx (le_max_left _ _) (le_max_right _ _))
+    (fun _ hX => ⟨x, i, t, ht, hxtime, hx, hX⟩)
+    (ProtocolBlocks.certsAgreeWith_of_safe (h.reachable_at hu hytime hy)
+      (h.reachable_at ht hxtime hx) hf
+      (held_atts_safe_at_from h hu hytime hy ht hxtime hx (le_max_left _ _) (le_max_right _ _)))
     hB hle
 
 /-- Relay and catch-up carry a held block to a receiver whose height has not passed it. -/
@@ -1503,8 +1507,10 @@ private theorem F_anc_of_hj_lt_at [P.fg.StockRule]
     (tr.state y i).fg.Anc (tr.state y i).fg.F B :=
   have hR := hrun.reachable_at ht hle hy
   Healing.Store.F_anc_of_hj_lt_of_safe hR hR
-    (Goldilocks.Store.accepted_tree _ _ _ _ hR).2.1 subset_rfl subset_rfl hf
-    (hrun.held_atts_safe_at ht hle hy ht hle hy le_rfl le_rfl) hB hlt
+    (Goldilocks.Store.accepted_tree _ _ _ _ hR).2.1 subset_rfl subset_rfl
+    (ProtocolBlocks.certsAgreeWith_of_safe hR hR hf
+      (hrun.held_atts_safe_at ht hle hy ht hle hy le_rfl le_rfl))
+    hB hlt
 
 /-- A finality lock is below the justified cache when that cache is maximal. -/
 private theorem hj_ge_of_lock_at [P.fg.StockRule]
@@ -1561,8 +1567,10 @@ private theorem lock_root_eq_J_at [P.fg.StockRule]
   have hR := hrun.reachable_at ht hle hy
   obtain ⟨-, -, -, ⟨Bj, hBjt, hBjJ, hBjhj⟩, -⟩ :=
     Goldilocks.Store.cache_invariants _ _ _ _ hR
-  have he := Goldilocks.Store.J_eq_of_hj_eq_of_safe hR hR hf
-    (hrun.held_atts_safe_at ht hle hy ht hle hy le_rfl le_rfl) hB' hBjt (by omega)
+  have he := Goldilocks.Store.J_eq_of_hj_eq_of_safe hR hR
+    (ProtocolBlocks.certsAgreeWith_of_safe hR hR hf
+      (hrun.held_atts_safe_at ht hle hy ht hle hy le_rfl le_rfl))
+    hB' hBjt (by omega)
   exact hBJ.symm.trans (he.trans hBjJ)
 
 /-- No honest advance implies no finality lock at the frontier before the deadline. -/

@@ -106,6 +106,12 @@ theorem held_justified (hr : st.Reachable acp₀) {W : NodeBlock P ACP} (hW : W 
 
 /-! ## A certificate with a good row -/
 
+theorem _root_.Consensus.Goldilocks.Store.CertRows.mono {G G' : FG.Att P.n → Prop}
+    (hG : st.CertRows G) (h : ∀ Z ∈ st.tree, ∀ a ∈ Z.fgPayload, G a → G' a) : st.CertRows G' :=
+  fun _ hW _ _ _ _ hd hS hv =>
+    let ⟨Z, hZ, hZW, a, ha, hR, hGa⟩ := hG hW hd hS hv
+    ⟨Z, hZ, hZW, a, ha, hR, h Z hZ a ha hGa⟩
+
 /-- **A held chain leaves a height with a good row on its entry.** -/
 theorem _root_.Consensus.Goldilocks.Store.CertRows.left {G : FG.Att P.n → Prop}
     (hG : st.CertRows G) (hr : st.Reachable acp₀) {X : NodeBlock P ACP} (hX : X ∈ st.tree)

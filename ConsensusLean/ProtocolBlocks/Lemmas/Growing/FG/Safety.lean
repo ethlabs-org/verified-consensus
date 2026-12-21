@@ -89,7 +89,8 @@ theorem FGLocalRun.replay_finalized_safety_upTo_at (hr : FGLocalRun acp₀ H U t
     {B X : NodeBlock P ACP} (hB : B ∈ (tr.store x i).tree) (hX : X ∈ (tr.store x i).tree)
     (hXr : X.root = ((tr.store x i).σ B.root).F) : Compatible U X (tr.store y j).F :=
   ProtocolBlocks.finalized_compatible (hr.store_reachable_at hs hlx hx)
-    (hr.store_reachable_at ht hle hy) hr.coherent (hr.tree_subset x i s hs hlx hx) (hr.tree_subset y j t ht hle hy) hA hA' hB hX hXr
+    (hr.store_reachable_at ht hle hy) hr.coherent (hr.tree_subset x i s hs hlx hx)
+    (hr.tree_subset y j t ht hle hy) hA hA' hB hX hXr
 
 /-- Two finalized tips agree when fewer than `2q − n` validators are faulty at the later
 observation. The readers are required honest only at their respective observations. -/
@@ -104,7 +105,8 @@ theorem FGLocalRun.finalized_safety [P.fg.StockRule] (hr : FGLocalRun acp₀ H U
   obtain ⟨hF, -, -, -, -, -, B, hB, hBF⟩ :=
     Store.cache_invariants _ _ _ _ (hr.store_reachable_at hi li hy)
   exact hr.replay_finalized_safety_upTo_at hi li hy hj lj hz
-    (hr.certsAgreeWith hi li hy hj lj hz hf) (hr.certsAgreeWith hj lj hz hi li hy (by rwa [max_comm])) hB hF hBF.symm
+    (hr.certsAgreeWith hi li hy hj lj hz hf)
+    (hr.certsAgreeWith hj lj hz hi li hy (by rwa [max_comm])) hB hF hBF.symm
 
 end Consensus.Goldilocks.Growing
 

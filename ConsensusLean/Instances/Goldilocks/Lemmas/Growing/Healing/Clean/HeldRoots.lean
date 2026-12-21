@@ -68,7 +68,8 @@ theorem cutZ_le_of_high_hj_at [sp.toParams.fg.StockRule] {cm : Time → Finset (
   obtain ⟨c, -, -, -, hc⟩ := Store.chain_state_of_chain _ _ _ _ hreach X hX
   obtain ⟨-, -, hjh, -⟩ := FG.chain_invariants _ _ _ hc
   obtain ⟨Y, hYX, att, hatt, hattH, hatth⟩ :=
-    Store.exists_honest_att_of_lt hreach hq hX (HZ tr H g + 1) (by clear * -; omega) (by
+    Store.exists_honest_att_of_lt hreach (ProtocolBlocks.certRows_of_card hreach hq) hX
+      (HZ tr H g + 1) (by clear * -; omega) (by
       clear * - hjh hXj hhigh; omega)
   have hY : Y ∈ (tr.state y k).fg.tree := by
     by_cases he : Y = X
@@ -158,7 +159,8 @@ theorem high_J_root_J_compatible_quarantine_at [sp.toParams.fg.StockRule]
     change 3 * (H t)ᶜ.ncard ≤ sp.toParams.n - 1 at hf
     change (H t)ᶜ.ncard < (2 * sp.toParams.n + 2) / 3
     clear * - hn hf; omega
-  exact Store.J_compatible_of_rows hreach hq hU hsub hgB hrow hhigh
+  exact Store.J_compatible_of_rows hreach (ProtocolBlocks.certRows_of_card hreach hq)
+    hU hsub hgB hrow hhigh
 
 /-- Under the source cover, expose the justified-block comparison rather than only the
 fork-choice-root comparison. -/
@@ -214,7 +216,8 @@ theorem high_J_root_J_compatible_cover_at [sp.toParams.fg.StockRule] {cm : Time 
     change 3 * (H t)ᶜ.ncard ≤ sp.toParams.n - 1 at hf
     change (H t)ᶜ.ncard < (2 * sp.toParams.n + 2) / 3
     clear * - hn hf; omega
-  exact Store.J_compatible_of_rows hreach hq hU hsub hgB hrow hhigh
+  exact Store.J_compatible_of_rows hreach (ProtocolBlocks.certRows_of_card hreach hq)
+    hU hsub hgB hrow hhigh
 
 /-- A high justified block compares with a held target compatible with the bounded origins,
 whether the reset is still quarantined or has source cover. -/
@@ -293,7 +296,8 @@ theorem high_J_root_of_held_cover_at [sp.toParams.fg.StockRule] {cm : Time → F
     change 3 * (H t)ᶜ.ncard ≤ sp.toParams.n - 1 at hf
     change (H t)ᶜ.ncard < (2 * sp.toParams.n + 2) / 3
     clear * - hn hf; omega
-  have hJ := Store.J_compatible_of_rows hreach hq hU hsub hgB hrow hhigh
+  have hJ := Store.J_compatible_of_rows hreach (ProtocolBlocks.certRows_of_card hreach hq)
+    hU hsub hgB hrow hhigh
   have hF : Compatible (tr.HonestBlocksAt H) (tr.state y k).fg.F B := by
     obtain ⟨-, -, hFJ, -⟩ := Store.cache_invariants _ _ _ _ hreach
     rcases hJ with hJB | hBJ
@@ -334,6 +338,13 @@ theorem high_J_root_of_held_before_quarantine_at [sp.toParams.fg.StockRule]
     change 3 * (H (tr.time k))ᶜ.ncard ≤ sp.toParams.n - 1 at hf
     change (H (tr.time k))ᶜ.ncard < (2 * sp.toParams.n + 2) / 3
     clear * - hn hf; omega
+  -- the honest rows that the reader holds were signed before, while their signers were honest
+  have hrows : (tr.state y k).fg.CertRows fun att => ∃ d < k, tr.SignAt att.val d att ∧
+      att.val ∈ H (max (cutZ sp.toParams g) (tr.time d)) :=
+    (ProtocolBlocks.certRows_of_card hreach hq).mono fun W hW att ha hv => by
+      obtain ⟨_, hi, -, d, hd, hs⟩ := Consensus.Goldilocks.Growing.LocalRun.held_att_signed
+        hrun.toLocalRun hk0 hlek hy hW ha (hrun.antitone (le_max_right _ _) hv)
+      exact ⟨d, hd.trans hi, hs, hrun.antitone (max_le_max le_rfl (hlek d (hd.trans hi))) hv⟩
   exact (LocalSources.high_roots_before (goldilocksNode sp).genesisPayload
     (fun v i => (tr.state v i).fg) tr.time (fun t => H (max (cutZ sp.toParams g) t)) tr.SignAt
     (HighOrigin tr H g) tr.JoinedAt (tr.HonestBlocksAt H) (HZ tr H g) (tr.time k) hU
@@ -342,7 +353,7 @@ theorem high_J_root_of_held_before_quarantine_at [sp.toParams.fg.StockRule]
       fun q hq => hrun.time_mono hq.le, hrun.antitone (le_max_right _ _) hv, hX⟩)
     (Outcome.local_observations hrun hnc _ _ (tr.time k))
     (Outcome.local_sources hrun hnc g (tr.time k) (hp.snapshot.imp fun _ h => h.1) hpre)
-    y k B hyz le_rfl hreach hgB hq hhigh
+    y k B hyz le_rfl hreach hgB hrows hhigh
     (fun v r l O hrk _ ho => hcompare v r l O hrk ho)).2
 
 /-- A cut of a node honest at it, with a high justified height, has its store's finalized-chain
