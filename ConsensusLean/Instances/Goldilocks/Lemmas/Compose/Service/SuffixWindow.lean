@@ -51,8 +51,7 @@ held descendant of `Q` viable) as premises:
 * `suffix_agree_of`: on the suffix from the pivot, the proposer's best child is the voter's;
 * `old_child_ineligible_of`: no old child of `Q` is eligible at the voter;
 * `proposal_at_voter_of`: `P` is in the voter's viable voter block tree;
-* `head_slot_lt`, `vote_viable_of`: the duty head is below slot `s`, and every held block above
-  the old origins is viable at an honest vote.
+* `head_slot_lt`: the duty head is below slot `s`.
 
 The growing-fault forms apply them on a prefix. -/
 
@@ -109,50 +108,6 @@ structure SuffixService (H : Set (Fin sp.n)) (tr : GoldilocksTrace sp)
 theorem SuffixService.le_time {a κ b : Time} {s j : Nat}
     (h : SuffixService H tr a κ b s) (hj : sp.ts s ≤ tr.time j) : a + κ ≤ tr.time j :=
   h.start.trans (((AC.ts_le_iff sp).2 (by omega)).trans hj)
-
-/-- A held block above every old origin is viable: it extends the justification and reaches
-the predecessor height of the maximal carrier. -/
-theorem vote_viable_of [sp.toParams.fg.StockRule] {ini} (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr)
-    (hf : 2 * Hᶜ.ncard < sp.n) {s : Nat} (hs0 : 0 < s) {y : Fin sp.n} (hy : y ∈ H) {j : Nat}
-    {ℓ : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
-    (hc : AC.CastAt tr.projAC y j ℓ e) (hes : e.msg.slot = s) {B : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hB : B ∈ (tr.state y j).fg.tree)
-    (hold : ∀ O, OldOrigin tr H s O → Anc (tr.HonestBlocks H) O B)
-    (K : AC.CommitteeDict sp.n) (hP : AC.CommitteeP K tr.projAC H)
-    (hsize : ∀ σ, (K.committee σ).ncard = sp.committeeSize)
-    (hfK : 2 * (K.committee s ∩ Hᶜ).ncard < sp.committeeSize) (hyK : y ∈ K.committee s) :
-    (tr.state y j).fg.IsViable B := by
-  have hsrc := vote_rows_old hrun hnc hf hs0 hy hc hes K hP hsize hfK hyK
-  have hU := (projFG_localRun hrun hnc).coherent
-  have hGB : ∀ D, (∃ O, OldOrigin tr H s O ∧ Anc (tr.HonestBlocks H) D O) →
-      Anc (tr.HonestBlocks H) D B := fun D ⟨O, hO, hDO⟩ => hDO.trans (hold O hO)
-  have hJB : (tr.state y j).fg.Anc (tr.state y j).fg.J B := by
-    rcases justified_of_rows_of hrun hnc hf hy
-      (R := fun X => Anc (tr.HonestBlocks H) X B)
-      (fun _ _ hXY hYB => hXY.trans hYB)
-      (honestRowsSourced_iff.2 fun X hX a ha hav => by
-        obtain ⟨D, hD, hDs⟩ := honestRowsSourced_iff.1 hsrc X hX a ha hav
-        exact ⟨D, hGB D hD, hDs⟩) with hg | hJB
-    · have hJt := (Store.cache_invariants _ _ _ _ (fg_reachable hrun.toLocalRun hy j)).2.1
-      rw [honest_eq_genesis hrun hU ⟨y, hy, j, hJt⟩ hg]
-      exact (Store.accepted_tree _ _ _ _ (fg_reachable hrun.toLocalRun hy j)).2.2.2 B hB
-    · exact honest_held_anc hrun hnc hy hJB hB
-  have hpred : (tr.state y j).fg.hmax - 1 ≤ ((tr.state y j).fg.σ B.root).h := by
-    rcases floor_or_crossing_scoped hrun hnc hf hy
-      (fun X hX a ha hav _ => honestRowsSourced_iff.1 hsrc X hX a ha hav)
-      (fun D D' hD hD' => Anc.total hU (hGB D hD) (hGB D' hD'))
-      (fun D hD => Or.inl (hGB D hD)) hB with hle | ⟨D, E, -, hD, hDs, hE, -, hEh, -⟩
-    · exact hle
-    obtain ⟨x, hx, k, -, -, hED, -, -⟩ := honest_source_entry hrun hnc hDs ⟨y, hy, j, hE⟩ rfl
-    have hEB :=
-      honest_held_anc hrun hnc hy ((hED.mono (fg_tree_subset_honest hx k)).trans (hGB D hD)) hB
-    have := (honest_held_height hrun hnc hy hEB).1
-    omega
-  change _ ∨ (_ ∧ _)
-  by_cases hh : (tr.state y j).fg.hmax ≤ ((tr.state y j).fg.σ B.root).h
-  · exact Or.inl hh
-  · exact Or.inr ⟨by omega, Or.inr hJB⟩
 
 /-- **The voter holds the proposal**: an early vote names a slot-`s` block of its frame
 (`AC.cast_proposalU`), which is `P` (`eq_of_slot`); a vote at `t_s + Δ` follows the relay of

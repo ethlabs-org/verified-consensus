@@ -96,7 +96,7 @@ theorem sync_from_forward_at {ini} (hrun : Growing.GoldilocksRun proposer dg H t
 last restart at or before `t_{s−1}`): when the proposer's `Σ.F` is below it, it is in the
 proposal's frame, accepted before `t_{s−1} + 3Δ`. An
 acceptance from `a` on is relayed; an older one is caught up before `a + κ`. -/
-theorem proposer_relay_from [sp.toParams.fg.StockRule] {ini}
+theorem proposer_relay_from {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {a κ b : Time} (hsync : SleepyServiceFrom tr H ΔF a κ b)
     {p : Fin sp.n} {s i : Nat} (hp : p ∈ H (tr.time i))
@@ -117,7 +117,7 @@ theorem proposer_relay_from [sp.toParams.fg.StockRule] {ini}
 of slot `s`: its voter accepted it (or it is genesis) by `t_{s−1} + Δ`, and
 `proposer_relay_from`, under the service from `a` with its catch-up before
 `a + κ ≤ max (t_{s−1} + 3Δ) 0`. -/
-theorem proposer_accepts_head_from [sp.toParams.fg.StockRule] {ini}
+theorem proposer_accepts_head_from {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {a κ b : Time} (hsync : SleepyServiceFrom tr H ΔF a κ b)
     {p : Fin sp.n} {s i : Nat} (hp : p ∈ H (tr.time i))
@@ -141,7 +141,7 @@ from `σ₀ ≤ ρ`, given that the proposal's `Σ.F` is compatible with every o
 `[ρ, s)` (`hFc`): an old origin has a supporting vote of a slot before `s` by a node honest at it
 (`honest_supporter_at`), whose head reaches the proposer when `Σ.F` is below the origin
 (`proposer_accepts_head_from`); otherwise it is below `Σ.F`. -/
-theorem proposal_holds_old_from [sp.toParams.fg.StockRule] {ini}
+theorem proposal_holds_old_from {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {a κ b : Time} (hsync : SleepyServiceFrom tr H ΔF a κ b) {σ₀ : Nat}
     {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
@@ -163,7 +163,7 @@ theorem proposal_holds_old_from [sp.toParams.fg.StockRule] {ini}
 
 /-- **The proposer holds every old origin, or it is below its `Σ.F`** (the form from `ρ = 0` and
 `a = κ = 0`): `Σ.F`, on the origin chain, is compatible with every origin (S1). -/
-theorem proposal_holds_old_at [sp.toParams.fg.StockRule] {ini}
+theorem proposal_holds_old_at {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hsync : SleepyServiceBefore tr H ΔF b)
     (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {s i : Nat}
@@ -203,7 +203,7 @@ outnumber `K (s − 1) ∩ (H d)ᶜ` (`faults_lt_voters`). For an optimistic ori
 its at least `3/4 · committeeSize` counted votes, all by members of `K (s − 1)`, are relayed
 likewise, so each of its seats supports it or equivocates, against
 `2 |K (s − 1) ∩ (H d)ᶜ| < committeeSize` (the slot count of `hBK`, `AC.isBest_of_cover`). -/
-theorem proposal_best_toward_from [sp.toParams.fg.StockRule] {ini}
+theorem proposal_best_toward_from {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {a κ b : Time} (hsync : SleepyServiceFrom tr H ΔF a κ b) {σ₀ : Nat}
     {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)

@@ -468,8 +468,9 @@ variable {V : Type} [Fintype V] [DecidableEq V] (S : Setup) {E : Env V}
   (hv : rho.ExecutionValid)
 
 /-- The canonical map supplies the slot-constant committee and the horizon binding;
-the local data equations supply the numerical fits, not an existential supplier. -/
-private theorem canonical_window_premises
+the local data equations supply the numerical fits, not an existential supplier. The population
+window supplies `FaultyFail` at the stock rule. -/
+private theorem canonical_window_premises [S.Stock]
     {fgHold : Time} (C : ACCorrectLocal (goldilocksNode (S.params (pubOf E) hn))
       (fun v => v.val) fgHold)
     {sign : Fin (S.params (pubOf E) hn).n → Time → Bool} {G : Nat}
@@ -488,23 +489,28 @@ private theorem canonical_window_premises
     GoldilocksWindowPremises (goldilocksRunMap S rho hn hv).trace
       (goldilocksRunMap S rho hn hv).honest p
       (goldilocksRunMap S rho hn hv).committee
-      C.catchUp C.look C.committeeLook ΔF b := by
+      C.catchUp C.committeeLook ΔF b := by
   obtain ⟨_, hθ, hc, hl, hcl, _⟩ := hdata
   rw [goldilocksWindowPremises_iff]
   rw [goldilocksRunMap_trace, goldilocksRunMap_honest] at hpre
   obtain ⟨hb0, hsvc⟩ := sleepyServiceBefore_of_prefix
     (Simulation.simTraceAt_goldilocksRun S rho hn hv) hserved hpre
-  refine ⟨hbind, ?_, ?_, hl.ge, hcl.ge, ?_, hb0, ?_, ?_, ?_⟩
-  · exact (hbind.2.2.2 b).mp ((goldilocksRunMap S rho hn hv).horizon_eq b |>.mpr hb)
-  · rw [hc]
-    rfl
+  have hrun := Simulation.simTraceAt_goldilocksRun S rho hn hv
+  have hcu : Regimes.catchUp (S.params (pubOf E) hn) ≤ C.catchUp := by rw [hc]; rfl
+  have hbp : b ≤ p.horizon :=
+    (hbind.2.2.2 b).mp ((goldilocksRunMap S rho hn hv).horizon_eq b |>.mpr hb)
+  refine ⟨hbind, hbp, hcu, hcl.ge, ?_, hb0, ?_, ?_, ?_⟩
   · intro s
     rw [goldilocksRunMap_committee]
     exact goldilocks_slot_constancy S E rho hn s
   · rw [goldilocksRunMap_trace, goldilocksRunMap_honest]
     exact hsvc
   · simpa only [CommitteeWindow, hθ] using hK
-  · simpa only [PopulationWindow, hθ] using hpop
+  · rw [goldilocksRunMap_trace, goldilocksRunMap_honest] at hbind ⊢
+    refine faultyFail_of_population hrun hbind hcu fun t h0 htb => ?_
+    have hΔ := (S.params (pubOf E) hn).toParams.hΔ
+    simpa only [hθ] using hpop t t h0 le_rfl
+      (le_min htb (le_min (by linarith) (htb.trans hbp)))
 
 /-- The fixed concrete event proof supplies the generic map-bound event-safety row. -/
 theorem goldilocksRunMap_event_safety [S.Stock]
@@ -515,7 +521,7 @@ theorem goldilocksRunMap_event_safety [S.Stock]
     EventSafety (goldilocksRunMap S rho hn hv)
       ((goldilocksRunMap_signer S rho hn hv).symm ▸ C)
       (goldilocksEvents (S.params (pubOf E) hn)) := by
-  intro ΔF b p hb hrun hnc hbind hpre hK hpop hframes B B' hB hB'
+  intro ΔF b p hb hrun hnc hbind hpre hK hpop _ B B' hB hB'
   obtain ⟨hsv, hl, hc, hr, hcl, hθ⟩ :=
     Generic.ACCorrectLocal.cast_signer (goldilocksRunMap_signer S rho hn hv).symm C
       (fun _ C' => C'.served = C.served ∧ C'.look = C.look ∧ C'.catchUp = C.catchUp ∧
@@ -524,19 +530,11 @@ theorem goldilocksRunMap_event_safety [S.Stock]
   rw [hr] at hrun
   rw [hl] at hpre
   simp only [CommitteeWindow, PopulationWindow, hl, hc, hcl, hθ] at hK hpop
-  have hrun' : (goldilocksRunInterface (S.params (pubOf E) hn) sign G).Run
-      (goldilocksRunMap S rho hn hv).committee (goldilocksRunMap S rho hn hv).proposer
-      (goldilocksRunMap S rho hn hv).digest (goldilocksRunMap S rho hn hv).honest
-      (goldilocksRunMap S rho hn hv).trace := by
-    rw [hdata.healing.1.1] at hrun
-    exact (goldilocksRunInterface_run_iff _).mpr hrun
-  exact (goldilocksEventSafety_iff.mp
-    (goldilocks_event_safety (sp := S.params (pubOf E) hn)))
-    _ _ _ _ _ p C.catchUp C.look C.committeeLook ΔF b hrun' hnc
-    (((goldilocksRunInterface_run_iff _).mp hrun').2.2.2.1 hnc)
+  rw [hdata.healing.1.1] at hrun
+  exact sleepy_event_safety_of_windows hrun.1 hnc hrun.2.1 (hrun.2.2.2.1 hnc)
     (canonical_window_premises S rho hn hv C hdata hb hbind
       (hsv.trans hdata.served) hpre hK hpop)
-    hframes B B' hB hB'
+    hB hB'
 
 /-- The concrete extension proof keeps the canonical map's two read boundaries. -/
 theorem goldilocksRunMap_extension [S.Stock]
@@ -547,7 +545,7 @@ theorem goldilocksRunMap_extension [S.Stock]
     Extension (goldilocksRunMap S rho hn hv)
       ((goldilocksRunMap_signer S rho hn hv).symm ▸ C)
       (goldilocksEvents (S.params (pubOf E) hn)) := by
-  intro ΔF b p hb hrun hnc hbind hpre hK hpop hframes y i j t u hi hj hbi hbj hij htu
+  intro ΔF b p hb hrun hnc hbind hpre hK hpop _ y i j t u hi hj hbi hbj hij htu
   obtain ⟨hsv, hl, hc, hr, hcl, hθ⟩ :=
     Generic.ACCorrectLocal.cast_signer (goldilocksRunMap_signer S rho hn hv).symm C
       (fun _ C' => C'.served = C.served ∧ C'.look = C.look ∧ C'.catchUp = C.catchUp ∧
@@ -557,14 +555,10 @@ theorem goldilocksRunMap_extension [S.Stock]
   rw [hl] at hpre
   rw [hc] at hi hj
   simp only [CommitteeWindow, PopulationWindow, hl, hc, hcl, hθ] at hK hpop
-  have hr' := (goldilocksRunInterface_run_iff _).mpr hrun
-  exact (goldilocksExtension_iff.mp
-    (goldilocks_extension (sp := S.params (pubOf E) hn)))
-    _ _ _ _ _ p C.catchUp C.look C.committeeLook ΔF b hr' hnc
-    (hrun.2.2.2.1 hnc)
+  exact sleepy_extension_of_windows hrun.1 hnc hrun.2.1 (hrun.2.2.2.1 hnc)
     (canonical_window_premises S rho hn hv C hdata hb hbind
       (hsv.trans hdata.served) hpre hK hpop)
-    hframes y i j t u hi hj hbi hbj hij htu
+    hi hj hbi hbj hij htu
 
 /-- The proposal adapter retains the local hold and margin equations. -/
 theorem goldilocksRunMap_proposal_coverage [S.Stock]
@@ -575,7 +569,7 @@ theorem goldilocksRunMap_proposal_coverage [S.Stock]
     ProposalCoverage (goldilocksRunMap S rho hn hv)
       ((goldilocksRunMap_signer S rho hn hv).symm ▸ C)
       (goldilocksEvents (S.params (pubOf E) hn)) := by
-  intro ΔF b p hb hrun hnc hbind hpre hK hpop hframes B k y j t hP hk hhold hkb hkt hy hread hjt
+  intro ΔF b p hb hrun hnc hbind hpre hK hpop _ B k y j t hP _ _ _ hkt hy _ hjt
   obtain ⟨hsv, hl, hc, hm, hh, hr, hcl, hθ⟩ :=
     Generic.ACCorrectLocal.cast_signer (goldilocksRunMap_signer S rho hn hv).symm C
       (fun _ C' => C'.served = C.served ∧ C'.look = C.look ∧ C'.catchUp = C.catchUp ∧
@@ -586,19 +580,14 @@ theorem goldilocksRunMap_proposal_coverage [S.Stock]
   rw [hl] at hpre
   rw [hc, hh] at hP
   rw [hc] at hy
-  rw [hh] at hhold
   rw [hm] at hkt
   simp only [CommitteeWindow, PopulationWindow, hl, hc, hcl, hθ] at hK hpop
-  have hr' := (goldilocksRunInterface_run_iff _).mpr hrun
-  exact (goldilocksProposalCoverage_iff.mp
-    (goldilocks_proposal_coverage (sp := S.params (pubOf E) hn)))
-    _ _ _ _ _ p C.catchUp C.look C.committeeLook ΔF b C.hold C.margin hr' hnc
-    (hrun.2.2.2.1 hnc)
+  exact sleepy_proposal_coverage_of_windows hrun.1 hnc hrun.2.1 (hrun.2.2.2.1 hnc)
     (canonical_window_premises S rho hn hv C hdata hb hbind
       (hsv.trans hdata.served) hpre hK hpop)
     (by rw [hdata.hold])
     (by rw [hdata.margin])
-    hframes B k y j t hP hk hhold hkb hkt hy hread hjt
+    hP hkt hy hjt
 
 end Consensus.Goldilocks.Generic.SleepyLayer1
 

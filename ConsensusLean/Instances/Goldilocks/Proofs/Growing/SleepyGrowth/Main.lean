@@ -5,6 +5,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Engine.Tr
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Engine.Members
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.NoColl
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.TraceDefs
 
 public section
@@ -18,8 +19,8 @@ public section
 * `Obligations.Growing.sleepy_grow_finite_at : SleepyGrowFinite`: the finite growth row on the
   canonical growing trace at every vote binding, at the run's committees `voteK`, through a bound
   `b` with `t + (4k + 6)Δ ≤ b ≤ horizon`. Its inputs are derived from engine premises through `b`:
-  the finite service from synchrony (`sleepyServiceBefore_of_syncUntil_at`), the population count
-  shapes from the sleepy budget (`sleepy_bounds_at`), the committee facts (`voteK_facts`) and the
+  the finite service from synchrony (`sleepyServiceBefore_of_syncUntil_at`), `FaultyFail` from the
+  sleepy budget (`sleepy_bounds_at`) at the stock rule, the committee facts (`voteK_facts`) and the
   committee count shapes from committee sleepy participation of the run's selection
   (`committee_bounds_at`). Nothing is asserted beyond the horizon: no whole-run `SleepyRunAt` or
   `CommitteeSleepy` is inferred from the finite engine run. -/
@@ -27,6 +28,7 @@ public section
 namespace Consensus.Goldilocks.Regimes.Growing
 
 open AC (ACParams Payload)
+open Compose.Growing
 
 /-- **R.2, `includeSleepy`, at a committee**, from `include_sleepy_at` through `b = t`. -/
 theorem include_sleepy : IncludeSleepy := by
@@ -36,7 +38,8 @@ theorem include_sleepy : IncludeSleepy := by
     have := hrun.time_nonneg kP
     linarith [sp.toParams.hΔ]
   exact include_sleepy_at hrun hnc hb0 (sleepyServiceBefore_of_syncOnAt hrun hsl.1 t)
-    (sleepyBoundsFrom_of_sleepyRunAt hrun.antitone hsl t) hP ht le_rfl hy hj hKB
+    (SleepyKernel.faultyFail_of_two hrun (sleepyBoundsFrom_of_sleepyRunAt hrun.antitone hsl t).two)
+    hP ht le_rfl hy hj hKB
     (hCS.boundsFrom t)
 
 /-- **R.2, `growSleepy`, at a committee**, from `grow_sleepy_at` through `b = t + D`. -/
@@ -46,7 +49,8 @@ theorem grow_sleepy : GrowSleepy := by
     have := sp.toParams.hΔ
     positivity
   exact grow_sleepy_at hrun hnc hb0 (sleepyServiceBefore_of_syncOnAt hrun hsl.1 (t + D))
-    (sleepyBoundsFrom_of_sleepyRunAt hrun.antitone hsl (t + D)) hk ht le_rfl hrec hKB
+    (SleepyKernel.faultyFail_of_two hrun
+      (sleepyBoundsFrom_of_sleepyRunAt hrun.antitone hsl (t + D)).two) hk ht le_rfl hrec hKB
     (hCS.boundsFrom (t + D))
 
 end Consensus.Goldilocks.Regimes.Growing
@@ -61,7 +65,8 @@ open Consensus.Model (pubOf)
 row `grow_sleepy_at` on the canonical growing trace at the run's committees `voteK`, with its
 inputs from the engine premises through `b`. -/
 theorem sleepy_grow_finite_at : SleepyGrowFinite := by
-  intro S V _ _ E rho hn hv hc t b k ht hk htb hbh hnet hhalf θ η c W hθ hcu hW hcs hrec
+  intro S hS V _ _ E rho hn hv hc t b k ht hk htb hbh hnet hhalf θ η c W hθ hcu hW hcs hrec
+  have : S.Stock := ⟨hS⟩
   have hΔ := (S.params (pubOf E) hn).toParams.hΔ
   have hrun := simTraceAt_goldilocksRun S rho hn hv
   have hnc := noCollRun_simTraceAt S rho hn hv hc
@@ -70,7 +75,8 @@ theorem sleepy_grow_finite_at : SleepyGrowFinite := by
     add_nonneg (Compose.Growing.ts_natCast_nonneg 0) hΔ.le
   exact Regimes.Growing.grow_sleepy_at hrun hnc hb0
     (sleepyServiceBefore_of_syncUntil_at S rho hn hv hnc hbh hnet)
-    (sleepy_bounds_at S rho hn hv hbh hhalf hσ (le_max_right _ _)) hk ht htb hrec
+    (Compose.Growing.SleepyKernel.faultyFail_of_two hrun
+      (sleepy_bounds_at S rho hn hv hbh hhalf hσ (le_max_right _ _)).two) hk ht htb hrec
     (voteK_facts S rho hn hv hnc hrun)
     (committee_bounds_at S rho hn hv hrun (fun _ ht' _ => mem_voteK_iff_selected S rho hn hv ht')
       (voteK_nonempty S rho hn hv) hθ hcu hW hbh hcs hσ (le_max_right _ _))
