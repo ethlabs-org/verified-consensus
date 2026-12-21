@@ -47,6 +47,9 @@ variable (gp : FG.FGParams) (epochOf : Nat → Nat)
 /-- A table as today's snapshot. -/
 def Capture.snapshot (n : Nat) (C : Capture) : Snapshot (Fin n) := ⟨C.index, C.block, C.weights n⟩
 
+theorem Capture.snapshot_weights (n : Nat) (C : Capture) :
+    (C.snapshot n).weights = C.weights n := by rfl
+
 /-- What the two replays of one chain have in common. -/
 structure Same (c : List (FG.FGBlock gp.n)) (s : Dynasty.ChainState gp.n CanonApp)
     (p : FG.ChainState gp.n × Tables) : Prop where
