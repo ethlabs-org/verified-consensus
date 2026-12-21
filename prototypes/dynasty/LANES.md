@@ -7,8 +7,11 @@ Two changes to the ePBS proofs, planned together so that each proof is rewritten
 - **Quorums.** Every finality proof holds for any quorum rule, so that dynasties need no second copy.
 
 They barely meet: 48 files mention the carried history, 98 files count finality votes or pass such a
-bound, and 4 files are in both lists: `Proofs/Correct/Persists`, `Proofs/Correct/RestoredWalkTiming`,
-`Lemmas/Healing/Reset/CallStore`, `Lemmas/Healing/Report/Frame`. In those the message lane goes first.
+bound, and 4 files are in both lists. In those the message edit goes first:
+
+- `Lemmas/Healing/Reset/CallStore`: lane 0 makes both edits, so M3 leaves this file out;
+- `Lemmas/Healing/Report/Frame`: M1, then lane 1;
+- `Proofs/Correct/Persists` and `Proofs/Correct/RestoredWalkTiming`: M3, then lane 3, as its last files.
 
 The lists come from a text search of `origin/land/epbs-fgbudget` (27002d23ad) and the declaration graph of
 `ac245c2c94`. Declarations on the confirmed dead-code list are left out. Regenerate them after the
@@ -16,16 +19,27 @@ dead-code deletion lands.
 
 ## Order
 
-1. The dead-code deletion lands, and the static pilot is done.
-2. `Spec/Family` and `Spec/CallLog` change, with the read-back. The rule field of `EpbsParams` goes in
-   with them, stock by default, so the specification is rebuilt once.
-3. M1 and quorum lane 0 run, one thread each.
-4. M2, M3 and quorum lanes 1 to 4 run beside each other, then lane 5, then lane 6.
+Before anything starts, `main` needs the dead-code deletion, the static pilot, the one-run headline and the
+stronger G4(b) statement, so that the specification is rebuilt once, over the final statements.
 
-**Check before step 2: carrying the parent's envelope does not fit the proposed block-first order.** That
-proposal leaves the contents of a deferred block unprocessed until the block is admitted. A block that
-defers because it misses the envelope it carries itself would then wait for another copy of it. Either keep
-today's order, contents before the block, or process the carried envelope before the block.
+1. **The `Relayed` premise goes.** Every valid run is relayed (`relayed_of_valid`, at `availFromSamples`).
+   184 live uses in 75 files. A lemma for every `avail` is specialised to that one, not deleted. This
+   changes no specification and touches files of nearly every lane, so one thread does it first. The files
+   under `Milestones/Statements` in the list are statements: read them back.
+2. **The specification changes once**, in one commit:
+   - the message rules in `Spec/Family` and `Spec/CallLog`; contents are processed before their block, as
+     today;
+   - the quorum rule field of `EpbsParams`, and in the certified ePBS headline a premise that names the
+     stock rule, so that no claim rests on a default value;
+   - `DeclarationOK`, if it is adopted;
+   - three rejection tests: a node that wakes late, a missing parent in a chain B, C, D, and block-first
+     processing with a carried envelope.
+
+   It carries the `Trusted-surface:` line, the regenerated ePBS snapshot and a read-back by two model
+   families, once, together with the message rules. The change is approved as old and new text first.
+3. M1 and quorum lane 0 run, one thread each.
+4. M2, M3 and quorum lanes 1 to 4 run beside each other, with the waits named above and in the table.
+5. Lane 5, then lane 6.
 
 ## Message lanes
 
@@ -33,7 +47,7 @@ today's order, contents before the block, or process the carried envelope before
 |---|---|---|---|---|
 | M1. Where objects come from | 9 | 66 | 1,290 | carried objects are one level deep, so the closure invariants become direct |
 | M2. Publication and delivery | 16 | 136 | 3,178 | most of `OwnCarried`, `OwnCarriedRun` and `Carried` should go: a vote or an envelope has nothing to check |
-| M3. Users of `backed` and of the signed history | 21 | 59 | 2,540 | one new case in the block check, repeated wherever a proof opens `ingest` |
+| M3. Users of `backed` and of the signed history | 20 | 51 | 2,255 | one new case in the block check, repeated wherever a proof opens `ingest` |
 
 `Statements/Protocol` and `Milestones/Statements/Economics` mention the history: read them back with the specification.
 
@@ -54,7 +68,7 @@ in files that are rewritten anyway; the rest is not worth a separate change.
 | 0. Store lemmas | first, alone | 8 | 13 | 570 | 7 | 811 |
 | 1. Reset | after 0 | 13 | 45 | 2,513 | 15 | 582 |
 | 2. Healthy | after 0, beside 1 | 30 | 30 | 1,885 | 18 | 1,478 |
-| 3. Outage | after 0, beside 1 and 2; `PrefixSupply` last | 14 | 12 | 885 | 6 | 321 |
+| 3. Outage | after 0, beside 1 and 2; `PrefixSupply`, `Persists` and `RestoredWalkTiming` last | 14 | 12 | 885 | 6 | 321 |
 | 4. Sleepy | after 0, beside 1; two files wait | 10 | 16 | 836 | 9 | 706 |
 | 5. Windows | after 1 | 19 | 10 | 425 | 27 | 2,599 |
 | 6. Endpoints | last | 4 | 3 | 159 | 8 | 107 |
@@ -67,9 +81,9 @@ Lines are the length of the declarations, not the size of the edit.
 `RunTrace` of any node, and `FGProjection/Trace.runTrace` is one for an ePBS run. What does not fit is
 `FaultyFail.signedRow`, with `left_row` and `cache_row`: it assumes `Growing.LocalRun`, which ePBS does not
 satisfy. The fields it uses are all in `Growing.FGLocalRun`, which ePBS proves for its trace: permanent
-compromise, the execution of FG calls, the order of time and unforgeability. **Lane 0 restates the three
-theorems over `FGLocalRun`** and derives the stock forms, then proves the four facts for `runTrace` from
-each stock ePBS regime.
+compromise, the execution of FG calls, the order of time and unforgeability. The static pilot states the
+three theorems over `FGLocalRun` on the integration branch. Lane 0 restates nothing: it uses them, and
+proves the four facts for `runTrace` from each stock ePBS regime.
 
 A lemma then takes a run fact in place of a count. Dynasty regimes prove the same facts, so no lemma in
 lanes 1 to 5 mentions a rule. In `EpbsGoldilocks/Lemmas` and `Proofs`:
@@ -100,7 +114,7 @@ and 4 each lemma that starts from a cache or an entry (`sleepy_cache_anchored`, 
 
 ### M3
 
-`Lemmas/AC/Agree`, `Lemmas/AC/CastInput`, `Lemmas/AC/RunInvariants`, `Lemmas/BuilderRelease`, `Lemmas/Healing/Compat/OnCarrier`, `Lemmas/Healing/Compat/OwnEmission`, `Lemmas/Healing/Reset/CallStore`, `Lemmas/Healing/Reset/Progress`, `Lemmas/Healing/Reset/ReportPair`, `Lemmas/SleepyRows/Proposal`, `Proofs/Correct/OutagePostWindow`, `Proofs/Correct/OutagePreTallyLocks`, `Proofs/Correct/OutageReaderAnchor`, `Proofs/Correct/OutageReaderLaterCasts`, `Proofs/Correct/OutageReaderRegular`, `Proofs/Correct/Persists`, `Proofs/Correct/RestoredLockFast`, `Proofs/Correct/RestoredLockSlow`, `Proofs/Correct/RestoredSlotScored`, `Proofs/Correct/RestoredWalkTiming`, `Proofs/WaitingNoReleaseNoCharge/Main`
+`Lemmas/AC/Agree`, `Lemmas/AC/CastInput`, `Lemmas/AC/RunInvariants`, `Lemmas/BuilderRelease`, `Lemmas/Healing/Compat/OnCarrier`, `Lemmas/Healing/Compat/OwnEmission`, `Lemmas/Healing/Reset/Progress`, `Lemmas/Healing/Reset/ReportPair`, `Lemmas/SleepyRows/Proposal`, `Proofs/Correct/OutagePostWindow`, `Proofs/Correct/OutagePreTallyLocks`, `Proofs/Correct/OutageReaderAnchor`, `Proofs/Correct/OutageReaderLaterCasts`, `Proofs/Correct/OutageReaderRegular`, `Proofs/Correct/Persists`, `Proofs/Correct/RestoredLockFast`, `Proofs/Correct/RestoredLockSlow`, `Proofs/Correct/RestoredSlotScored`, `Proofs/Correct/RestoredWalkTiming`, `Proofs/WaitingNoReleaseNoCharge/Main`
 
 ### 0. Store lemmas
 
@@ -122,7 +136,7 @@ Mostly hypotheses passed along.
 
 ### 3. Outage
 
-Every use counts faults at the read. Needs `left_row`, `justified_row` and `finalized_row`. `PrefixSupply` waits for `CastCarry` in lane 4.
+Every use counts faults at the read. Needs `left_row`, `justified_row` and `finalized_row`. `PrefixSupply` waits for `CastCarry` in lane 4, `Persists` and `RestoredWalkTiming` for M3.
 
 `Lemmas/Outage/Timing`, `Lemmas/Healing/Outcome/OutageCallDomain`, `Lemmas/Outage/Arming`, `Lemmas/Outage/Prefix`, `Lemmas/Outage/RestoredCarrier`, `Proofs/Correct/OutageReaderHeadDomain`, `Proofs/Correct/Persists`, `Proofs/Correct/RestoredCastAnchor`, `Proofs/Correct/RestoredEarlyTimingLow`, `Proofs/Correct/RestoredFirstLate`, `Proofs/Correct/RestoredNamedEntryHeld`, `Proofs/Correct/RestoredWalkHighArm`, `Proofs/Correct/RestoredWalkTiming`, `Lemmas/Outage/PrefixSupply`
 
