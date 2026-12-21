@@ -7,6 +7,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -105,15 +106,16 @@ private theorem floorWith_tryVote {A : ACState sp.n}
     (hu : (sp.slot t : Int) - 1 ≤ j ∨
       unlockTarget sp Φ (mergedVoteView sp A Φ (sp.slot t)) ((sp.slot t : Int) - 1) B₀ = B₀)
     (h : FloorWith P Φ B₀ j m A.locks) : FloorWith P Φ B₀ j m (tryVote sp self A Φ t).1.locks := by
-  unfold tryVote
-  dsimp only
-  split_ifs <;> first
-    | exact h
-    | exact floorWith_unlock hΦ hB0 hva0 hk hu h
-    | (apply floorWith_optimisticConfirmation hΦ hB0 hva0 hk
-       rw [admitVote_locks_eq]
-       exact floorWith_unlock hΦ hB0 hva0 hk hu h)
-    | exact floorWith_optimisticConfirmation hΦ hB0 hva0 hk (by rwa [admitVote_locks_eq])
+  have hp {L} (hL : L = unlock sp A.locks Φ t ((sp.slot t : Int) - 1)
+      (mergedVoteView sp A Φ (sp.slot t))) :
+      FloorWith P Φ B₀ j m (votePoint sp L A (sp.slot t)).locks := by
+    rw [votePoint_locks]
+    split
+    · exact hL ▸ floorWith_unlock hΦ hB0 hva0 hk hu h
+    · exact h
+  exact tryVote_ind (P := fun r => FloorWith P Φ B₀ j m r.1.locks) h (fun _ hL _ _ => hp hL)
+    fun _ hL _ _ => floorWith_optimisticConfirmation hΦ hB0 hva0 hk
+      (by rw [admitVote_locks_eq]; exact hp hL)
 
 private theorem floorWith_receipt {A R : ACState sp.n} (he : R.locks = A.locks)
     (hu : (sp.slot t : Int) - 1 ≤ j ∨ unlockTarget sp Φ

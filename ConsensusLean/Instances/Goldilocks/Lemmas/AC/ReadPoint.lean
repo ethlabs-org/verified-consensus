@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Nodes
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Origin
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -27,17 +28,11 @@ theorem tryVote_readPoint_locks_eqWith
     {L : Set Lock} {x : Fin sp.n} {A : ACState sp.n}
     {Φ : Frm sp.n FGP} {t : Time} {e : Em sp FGP} (he : e ∈ (tryVoteWithM sp wm x L A Φ t).2) :
     e.readPoint.locks = if 0 < sp.slot t then L else A.locks := by
-  unfold tryVoteWithM tryVoteWith at he
-  dsimp only at he
-  split_ifs at he with h1 h2 h3
-  · simp at he
-  · simp at he
-  all_goals try simp only [List.not_mem_nil] at he
-  all_goals
-    rw [List.mem_singleton] at he
-    subst he
-    split_ifs
-    rfl
+  revert he
+  refine tryVoteWith_ind (P := fun r => e ∈ r.2 →
+    e.readPoint.locks = if 0 < sp.slot t then L else A.locks) (by simp) (by simp) fun _ _ he => ?_
+  obtain rfl := List.mem_singleton.1 he
+  rw [ownVote_readPoint, votePoint_locks]
 
 /-- The read point of `try_vote`'s emission holds the input's locks, unlocked against the merged
 view for a slot `s > 0`. -/

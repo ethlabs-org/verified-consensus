@@ -6,6 +6,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Schedule
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVoteTransfer
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -41,11 +42,8 @@ private theorem optimistic_restartTime (A : ACState sp.n) (Φ : Frm sp.n FGP) (t
 theorem tryVote_restartTimeWith
     {L : Set Lock} (x : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FGP)
     (t : Time) : (tryVoteWithM sp wm x L A Φ t).1.restartTime = A.restartTime := by
-  unfold tryVoteWithM tryVoteWith
-  dsimp only
-  split_ifs <;>
-    simp only [optimistic_restartTime,
-      admitVote_restartTime]
+  exact tryVoteWith_ind (P := fun r => r.1.restartTime = A.restartTime) rfl (fun _ _ => by simp)
+    fun _ _ => by simp only [optimistic_restartTime, admitVote_restartTime, votePoint_restartTime]
 
 theorem updateConfirmation_restartTime (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time)
     (s : Nat) : (updateConfirmation sp A Φ t s).restartTime = A.restartTime := by
@@ -78,13 +76,9 @@ private theorem cast_time_leU
     (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
     (hc : CastAt tr y i ℓ e) : tr.time i ≤ sp.ts (sp.slot (tr.time i)) + sp.Δ := by
   have hv : ∀ (A : ACState sp.n) (t : Time), (tryVoteWithM sp wm y (u i) A ℓ.frame t).2 ≠ [] →
-      t ≤ sp.ts (sp.slot t) + sp.Δ := by
-    intro A t h
-    by_contra ht
-    have hguard : ¬ joined sp A t ∨ A.votedSlot = sp.slot t ∨
-        sp.ts (sp.slot t) + sp.Δ < t := Or.inr (Or.inr (lt_of_not_ge ht))
-    simp only [tryVoteWithM, tryVoteWith, hguard, ite_true] at h
-    exact h rfl
+      t ≤ sp.ts (sp.slot t) + sp.Δ :=
+    fun A t => tryVoteWith_ind (P := fun r => r.2 ≠ [] → t ≤ sp.ts (sp.slot t) + sp.Δ)
+      (absurd rfl) (fun _ _ => absurd rfl) fun h _ _ => h.time_le
   have hΦ : FrameOK ℓ.frame := by
     rcases hr.frameLaw y hy i ℓ hc.1 with ⟨-, Φ₀, -, -, h⟩ | ⟨j, ℓ', -, -, -, h⟩ <;>
       exact h.1.1

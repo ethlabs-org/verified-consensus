@@ -10,6 +10,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Locks
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -109,42 +110,19 @@ theorem FromP.of_tryVote
       (fun s f B => ∃ D ∈ Φ.tree, B = Φ.viableAncestor D ∧
         ∃ e ∈ (tryVoteWithM sp wm x L A Φ t).2, f = true ∧ s = sp.slot t ∧
           optimisticSelect sp (admitVote sp e.readPoint t e.msg) Φ t = some D) := by
-  unfold tryVoteWithM tryVoteWith
-  by_cases hp : A.mayVote (sp.slot t) = true
-  swap
-  · lift_lets
-    extract_lets s V A₁ dom H A₂ vote A₃
-    split_ifs
-    · exact FromP.of_eq rfl
-    · exact FromP.of_eq rfl
-    simp only [A₃, A₂, A₁, s, hp, Bool.false_eq_true, ↓reduceIte]
+  have hp : FromP U A.locks (votePoint sp L A (sp.slot t)).locks (fun _ _ _ => False) := by
+    rw [votePoint_locks]
     split
     · exact FromP.of_movesBack hΦU (hL.movesBack hΦ)
     · exact FromP.of_eq rfl
-  dsimp only
-  simp only [hp, ↓reduceIte]
-  by_cases h1 : ¬ joined sp A t ∨ A.votedSlot = sp.slot t ∨ sp.ts (sp.slot t) + sp.Δ < t
-  · rw [ite_eq_left h1]
-    exact FromP.of_eq rfl
-  rw [ite_eq_right h1]
-  by_cases h2 : t < sp.ts (sp.slot t) + sp.Δ ∧ (sp.slot t = 0 ∨
-    (getHead sp (if 0 < sp.slot t then { A with locks := L } else A) Φ t
-      (Φ.viableTree (voteDomain sp (if 0 < sp.slot t then { A with locks := L } else A)
-        Φ (sp.slot t)))
-      (mergedVoteView sp A Φ (sp.slot t)) ((sp.slot t : Int) - 1)).slot ≠ sp.slot t)
-  · rw [ite_eq_left h2]
-    exact FromP.of_eq rfl
-  rw [ite_eq_right h2]
-  by_cases h3 : 0 < sp.slot t
-  · rw [ite_eq_left h3]
-    refine FromP.trans hU (FromP.of_movesBack hΦU (hL.movesBack hΦ))
-      (FromP.mono (FromP.of_optimistic_admit hU hΦ hΦU _ ?_ t _) ?_)
-    · rfl
-    · exact fun s f B ⟨D, hD, heq, h⟩ => ⟨D, hD, heq, _, List.mem_singleton_self _, h⟩
-  · rw [ite_eq_right h3]
-    refine FromP.mono (FromP.of_optimistic_admit hU hΦ hΦU _ ?_ t _) ?_
-    · rfl
-    · exact fun s f B ⟨D, hD, heq, h⟩ => ⟨D, hD, heq, _, List.mem_singleton_self _, h⟩
+  refine tryVoteWith_ind (P := fun r => FromP U A.locks r.1.locks
+    (fun s f B => ∃ D ∈ Φ.tree, B = Φ.viableAncestor D ∧ ∃ e ∈ r.2, f = true ∧ s = sp.slot t ∧
+      optimisticSelect sp (admitVote sp e.readPoint t e.msg) Φ t = some D))
+    (FromP.of_eq rfl) (fun _ _ => hp.mono fun _ _ _ h => h.elim) fun _ _ => ?_
+  exact FromP.trans hU (hp.mono fun _ _ _ h => h.elim)
+    (FromP.mono (FromP.of_optimistic_admit hU hΦ hΦU _ rfl t _)
+      fun s f B ⟨D, hD, heq, h⟩ => ⟨D, hD, heq, _, List.mem_singleton_self _, by
+        rwa [ownVote_readPoint]⟩)
 
 /-- Confirmation updates attribute new locks to witnesses from the frame. -/
 theorem FromP.of_updateConfirmation (hU : Coherent U) (hΦ : FrameOK Φ)

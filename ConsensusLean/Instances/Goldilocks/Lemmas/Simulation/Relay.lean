@@ -14,6 +14,7 @@ public import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeDeliveryOrigin
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Lemmas.Model.NodeInduction
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -1053,9 +1054,10 @@ variable {sp : ACParams}
 
 private theorem tryVote_val {FGP : Type} (self : Fin sp.n) (A : AC.ACState sp.n) (Φ)
     (t : Time) : ∀ e ∈ (AC.tryVote (FGP := FGP) sp self A Φ t).2, e.msg.val = self := by
-  unfold AC.tryVote
-  dsimp only
-  split_ifs <;> simp
+  refine AC.tryVote_ind (P := fun r => ∀ e ∈ r.2, e.msg.val = self) (by simp) (by simp)
+    fun _ _ _ _ e he => ?_
+  obtain rfl := List.mem_singleton.1 he
+  simp
 
 /-- Every emission of the node's AC is a vote of its own validator. -/
 theorem emits_val (self : Fin sp.n) (s : (goldilocksNode sp).State)

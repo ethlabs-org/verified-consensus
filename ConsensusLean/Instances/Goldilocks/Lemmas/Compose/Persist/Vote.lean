@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.P
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Nodes
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -32,16 +33,10 @@ private def EmitsHeads (t : Time) (r : AC.ACState sp.n × List (AC.Em sp FGP)) :
 
 private theorem tryVote_emitsHeads (x : Fin sp.n) (A : AC.ACState sp.n) (Φ : AC.Frm sp.n FGP)
     (t : Time) : EmitsHeads t (AC.tryVote sp x A Φ t) := by
-  unfold EmitsHeads
-  unfold AC.tryVote
-  dsimp only
-  split_ifs with h1
-  · simp
-  · simp
-  all_goals try simp only [List.not_mem_nil, false_imp_iff, implies_true]
-  all_goals
-    simp only [List.mem_singleton, forall_eq]
-    exact ⟨⟨_, rfl, rfl⟩, not_lt.1 (not_or.1 (not_or.1 h1).2).2⟩
+  refine AC.tryVote_ind (P := EmitsHeads t) (by simp [EmitsHeads]) (by simp [EmitsHeads])
+    fun _ _ h _ e he => ?_
+  obtain rfl := List.mem_singleton.1 he
+  exact ⟨⟨_, AC.ownVote_head _ _ _ _, by simp⟩, h.time_le⟩
 
 private theorem step_emitsHeads (self : Fin sp.n) (A : AC.ACState sp.n)
     {Φ : AC.Frm sp.n FGP} {t : Time} (hΦ : FrameOK Φ) (ht : 0 ≤ t)

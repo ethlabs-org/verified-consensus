@@ -6,6 +6,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockKeepStep
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Restart
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Chain
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -155,13 +156,9 @@ theorem LocksWF.tryVoteWith
     · exact h.unlockRel hL
     · exact h
   refine ⟨?_, fun e he => by rw [tryVote_readPoint_locks_eqWith he]; exact hu⟩
-  unfold AC.tryVoteWithM AC.tryVoteWith
-  dsimp only
-  split_ifs <;> first
-    | exact h
-    | exact h.unlockRel hL
-    | (apply LocksWF.optimisticConfirmation; rw [admitVote_locks_eq]; exact h.unlockRel hL)
-    | (apply LocksWF.optimisticConfirmation; rw [admitVote_locks_eq]; exact h)
+  rw [← votePoint_locks] at hu
+  exact tryVoteWith_ind (P := fun r => LocksWF sp r.1.locks) h (fun _ _ => hu) fun _ _ =>
+    LocksWF.optimisticConfirmation (by rw [admitVote_locks_eq]; exact hu) _ _
 
 /-- **One AC call with the unlock given keeps `LocksWF`**, in its post-state and in every
 emission's read point (a well-formed frame and `t ≥ 0` for the restart). -/

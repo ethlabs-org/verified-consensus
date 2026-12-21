@@ -10,6 +10,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Compatible.Same
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Compatible.Later
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Compatible.Unlocked
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -200,12 +201,11 @@ private theorem vs_tryVoteWith
         (tryVoteWithM sp wm x L A Φ t).2 = []) ∨
       ((tryVoteWithM sp wm x L A Φ t).1.votedSlot = sp.slot t ∧
         ∃ e ∈ (tryVoteWithM sp wm x L A Φ t).2, e.msg.slot = sp.slot t) := by
-  unfold tryVoteWithM tryVoteWith
-  simp only [hp, ↓reduceIte]
-  split_ifs <;> first
-    | exact Or.inl ⟨rfl, rfl⟩
-    | exact Or.inr ⟨by rw [vs_optimistic, vs_admitVote], _,
-        List.mem_singleton_self _, rfl⟩
+  refine tryVoteWith_ind (P := fun r => (r.1.votedSlot = A.votedSlot ∧ r.2 = []) ∨
+    (r.1.votedSlot = sp.slot t ∧ ∃ e ∈ r.2, e.msg.slot = sp.slot t)) (Or.inl ⟨rfl, rfl⟩)
+    (fun _ h => by simp [hp] at h) fun _ _ => Or.inr
+      ⟨by rw [vs_optimistic, vs_admitVote, votePoint_votedSlot], _, List.mem_singleton_self _,
+        by simp⟩
 
 private theorem vs_tryVote (x : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time)
     (hp : A.mayVote (sp.slot t) = true) :
@@ -222,9 +222,9 @@ theorem tryVote_votesWith
     (hj : joined sp A t) (hv : A.votedSlot ≠ sp.slot t) (ht : t = sp.ts (sp.slot t) + sp.Δ)
     (hp : A.mayVote (sp.slot t) = true) :
     ∃ e ∈ (tryVoteWithM sp wm x L A Φ t).2, e.msg.slot = sp.slot t := by
-  obtain ⟨e, he, -, -, hsl⟩ := (tryVoteWithM_branch (wm := wm) (L := L) x Φ hj hv ht.le
-    fun h => absurd ht (ne_of_lt h.1)).1 hp
-  exact ⟨e, by rw [he]; exact List.mem_singleton_self _, hsl⟩
+  change ∃ e ∈ (tryVoteWith sp x L A Φ t).2, _
+  rw [tryVoteWith_cast (voteReady_at_deadline hj hv ht) hp]
+  exact ⟨_, List.mem_singleton_self _, by rw [ownVote_msg]⟩
 
 /-- `try_vote` at `t_s + Δ` of a joined node that has not voted in slot `s = slot(t)` casts a
 vote of slot `s`. -/

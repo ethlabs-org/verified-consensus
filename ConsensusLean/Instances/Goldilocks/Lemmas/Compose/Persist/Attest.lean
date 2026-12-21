@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -34,18 +35,8 @@ theorem acOnTick_votes {FGP : Type} (self : Fin sp.n)
     ((goldilocksAC sp FGP).step self A Φ t .tick).2 ≠ [] := by
   change (AC.acOnTick sp self A Φ t).2 ≠ []
   rw [AC.acOnTick_emissions_eq, ite_eq_left ⟨hj, ht⟩]
-  unfold AC.tryVote
-  dsimp only
-  have hlate : ¬ t < sp.ts (sp.slot t) + sp.Δ := not_lt.mpr ht.ge
-  simp only [hlate, false_and, ite_false]
-  simp only [hm, ↓reduceIte]
-  have hΔ : (0 : Int) < sp.Δ := sp.toParams.hΔ
-  split_ifs with h₁
-  · rcases h₁ with h | h | h
-    · exact absurd hj h
-    · exact absurd h hv
-    · linarith
-  all_goals simp
+  obtain ⟨e, he, -⟩ := AC.tryVote_casts self Φ hj hv ht hm
+  exact List.ne_nil_of_mem he
 
 end Consensus.Goldilocks.Compose
 

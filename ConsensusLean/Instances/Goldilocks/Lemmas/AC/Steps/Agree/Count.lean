@@ -42,8 +42,7 @@ private theorem state_pool_sub_readPointU {ini} {u : Nat → Set Lock}
   obtain ⟨-, hR, -⟩ := voteBranchAt_inputU hr hy (voteBranchAt_of_castAtU hr hy hc)
   have hin : (callInputM sp wm (tr.state y j) ℓ.frame (tr.time j) ℓ.call).pool σ ⊆
       e.readPoint.pool σ := by
-    rw [hR]
-    split_ifs <;> exact fun _ h => h
+    rw [hR, votePoint_pool]
   refine fun x hx => hin ?_
   have hopt := optimistic_pool_eq (sp := sp) (FGP := FGP)
   cases ℓ.call with

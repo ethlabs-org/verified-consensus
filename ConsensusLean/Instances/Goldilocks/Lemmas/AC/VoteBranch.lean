@@ -2,6 +2,7 @@ module
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolAt
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Invariant
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.RelTrace
+public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.HandlerFields
 import ConsensusLean.Lemmas.Tactic.Linarith
 
@@ -13,7 +14,8 @@ Past its guard (joined, `voted_slot ≠ slot(t)`, by the slot's vote deadline `t
 deadline or with an unlocked walk head of slot `s > 0`), `try_vote` takes its vote branch
 whether or not the node may vote in `s`: it unlocks (for `s > 0`; at `s = 0` it keeps the locks)
 and sets `voted_slot ← s`, which is its read point. Only the emission and the own vote's
-admission and optimistic check are gated by the vote permission (`tryVoteWithM_branch`).
+admission and optimistic check are gated by the vote permission (`tryVoteWith_cast`,
+`tryVoteWith_silent`).
 A call reaches `try_vote` from its unlock input (`callInputM`): a tick at `t_s + Δ`,
 a message or a block.
 
@@ -46,12 +48,7 @@ def VoteBranchAt (tr : GTrace sp FGP) (y : Fin sp.n) (j : Nat)
       (∃ m, ℓ.call = .message m) ∨ ∃ B, ℓ.call = .block B) ∧
     joined sp (tr.state y j) (tr.time j) ∧ (tr.state y j).votedSlot ≠ sp.slot (tr.time j) ∧
     tr.time j ≤ sp.ts (sp.slot (tr.time j)) + sp.Δ ∧
-    ¬ (tr.time j < sp.ts (sp.slot (tr.time j)) + sp.Δ ∧
-      (sp.slot (tr.time j) = 0 ∨
-        (getHead sp R ℓ.frame (tr.time j)
-          (ℓ.frame.viableTree (voteDomain sp R ℓ.frame (sp.slot (tr.time j))))
-          (mergedVoteView sp R ℓ.frame (sp.slot (tr.time j)))
-          ((sp.slot (tr.time j) : Int) - 1)).slot ≠ sp.slot (tr.time j))) ∧
+    HeadReady sp R ℓ.frame (tr.time j) ∧
     ((∃ e ∈ ℓ.emits, e.readPoint = R) ∨
       (ℓ.emits = [] ∧ tr.post j = R ∧ R.votedSlot = sp.slot (tr.time j)))
 
@@ -62,12 +59,7 @@ theorem voteBranchAt_iff {y : Fin sp.n} {j : Nat} {ℓ : ACLabel (goldilocksAC s
         (∃ m, ℓ.call = .message m) ∨ ∃ B, ℓ.call = .block B) ∧
       joined sp (tr.state y j) (tr.time j) ∧ (tr.state y j).votedSlot ≠ sp.slot (tr.time j) ∧
       tr.time j ≤ sp.ts (sp.slot (tr.time j)) + sp.Δ ∧
-      ¬ (tr.time j < sp.ts (sp.slot (tr.time j)) + sp.Δ ∧
-        (sp.slot (tr.time j) = 0 ∨
-          (getHead sp R ℓ.frame (tr.time j)
-            (ℓ.frame.viableTree (voteDomain sp R ℓ.frame (sp.slot (tr.time j))))
-            (mergedVoteView sp R ℓ.frame (sp.slot (tr.time j)))
-            ((sp.slot (tr.time j) : Int) - 1)).slot ≠ sp.slot (tr.time j))) ∧
+      HeadReady sp R ℓ.frame (tr.time j) ∧
       ((∃ e ∈ ℓ.emits, e.readPoint = R) ∨
         (ℓ.emits = [] ∧ tr.post j = R ∧ R.votedSlot = sp.slot (tr.time j))) := by
   exact Iff.rfl
@@ -76,66 +68,6 @@ theorem voteBranchAt_iff {y : Fin sp.n} {j : Nat} {ℓ : ACLabel (goldilocksAC s
 theorem VoteBranchAt.callAt {y : Fin sp.n} {j : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)}
     {R : ACState sp.n} (hb : VoteBranchAt tr y j ℓ R) : tr.CallAt y j ℓ :=
   (voteBranchAt_iff.1 hb).1
-
-/-! ## `try_vote` -/
-
-/-- **`try_vote` past its guard takes its vote branch**, to the read point: the input with the
-locks `L` after the unlock when `s > 0` (the input itself when `s = 0`) and `voted_slot ← s`. When
-the node may vote in `s`, it emits its own vote of slot `s` read there and leaves that vote's
-receipt; otherwise it emits nothing and leaves the read point. -/
-theorem tryVoteWithM_branch {L : Set Lock} (self : Fin sp.n) {A : ACState sp.n}
-    (Φ : Frm sp.n FGP) {t : Time} (hj : joined sp A t) (hv : A.votedSlot ≠ sp.slot t)
-    (hlate : t ≤ sp.ts (sp.slot t) + sp.Δ)
-    (hready : ¬ (t < sp.ts (sp.slot t) + sp.Δ ∧ (sp.slot t = 0 ∨
-      (getHead sp (if 0 < sp.slot t then { A with locks := L } else A) Φ t
-        (Φ.viableTree (voteDomain sp (if 0 < sp.slot t then { A with locks := L } else A)
-          Φ (sp.slot t)))
-        (mergedVoteView sp A Φ (sp.slot t)) ((sp.slot t : Int) - 1)).slot ≠ sp.slot t))) :
-    (A.mayVote (sp.slot t) = true → ∃ e : Em sp FGP,
-      tryVoteWithM sp wm self L A Φ t =
-        (optimisticConfirmation sp (admitVote sp e.readPoint t e.msg) Φ t, [e]) ∧
-      e.readPoint = { (if 0 < sp.slot t then { A with locks := L } else A) with
-        votedSlot := (sp.slot t : Int) } ∧ e.msg.val = self ∧ e.msg.slot = sp.slot t) ∧
-    (A.mayVote (sp.slot t) = false → tryVoteWithM sp wm self L A Φ t =
-      ({ (if 0 < sp.slot t then { A with locks := L } else A) with
-        votedSlot := (sp.slot t : Int) }, [])) := by
-  have hg : ¬ (¬ joined sp A t ∨ A.votedSlot = sp.slot t ∨ sp.ts (sp.slot t) + sp.Δ < t) := by
-    simp only [not_or, not_not, not_lt]
-    exact ⟨hj, hv, hlate⟩
-  unfold tryVoteWithM tryVoteWith
-  dsimp only
-  rw [ite_eq_right hg, ite_eq_right hready]
-  refine ⟨fun hm => ?_, fun hm => ?_⟩
-  · simp only [hm, ↓reduceIte]
-    refine ⟨_, Prod.ext ?_ rfl, ?_, ?_, ?_⟩ <;> rfl
-  · simp only [hm, Bool.false_eq_true, ↓reduceIte]
-
-/-- `try_vote` stops at its guard, leaving its input and emitting nothing, or passes it. -/
-private theorem tryVoteWithM_cases {L : Set Lock} (self : Fin sp.n) (A : ACState sp.n)
-    (Φ : Frm sp.n FGP) (t : Time) :
-    tryVoteWithM sp wm self L A Φ t = (A, []) ∨
-      (joined sp A t ∧ A.votedSlot ≠ sp.slot t ∧ t ≤ sp.ts (sp.slot t) + sp.Δ ∧
-        ¬ (t < sp.ts (sp.slot t) + sp.Δ ∧ (sp.slot t = 0 ∨
-          (getHead sp (if 0 < sp.slot t then { A with locks := L } else A) Φ t
-            (Φ.viableTree (voteDomain sp (if 0 < sp.slot t then { A with locks := L } else A)
-              Φ (sp.slot t)))
-            (mergedVoteView sp A Φ (sp.slot t)) ((sp.slot t : Int) - 1)).slot ≠ sp.slot t))) := by
-  by_cases h₁ : ¬ joined sp A t ∨ A.votedSlot = sp.slot t ∨ sp.ts (sp.slot t) + sp.Δ < t
-  · left
-    unfold tryVoteWithM tryVoteWith
-    dsimp only
-    rw [ite_eq_left h₁]
-  by_cases h₂ : t < sp.ts (sp.slot t) + sp.Δ ∧ (sp.slot t = 0 ∨
-    (getHead sp (if 0 < sp.slot t then { A with locks := L } else A) Φ t
-      (Φ.viableTree (voteDomain sp (if 0 < sp.slot t then { A with locks := L } else A)
-        Φ (sp.slot t)))
-      (mergedVoteView sp A Φ (sp.slot t)) ((sp.slot t : Int) - 1)).slot ≠ sp.slot t)
-  · left
-    unfold tryVoteWithM tryVoteWith
-    dsimp only
-    rw [ite_eq_right h₁, ite_eq_left h₂]
-  simp only [not_or, not_not, not_lt] at h₁
-  exact Or.inr ⟨h₁.1, h₁.2.1, h₁.2.2, h₂⟩
 
 /-- The unlock input of a call keeps `voted_slot`, `restart_time` and the vote permission. -/
 private theorem callInputM_keeps (A : ACState sp.n) (Φ : Frm sp.n FGP)
@@ -169,17 +101,7 @@ theorem stepWithM_voteBranch {L : Set Lock} (self : Fin sp.n)
     (hs : stepWithM sp wm self L A Φ t c = (A', es)) :
     (es = [] ∧ (A'.votedSlot = A.votedSlot ∨ A'.votedSlot = -1)) ∨
       (((c = .tick ∧ t = sp.ts (sp.slot t) + sp.Δ) ∨ (∃ m, c = .message m) ∨
-          ∃ B, c = .block B) ∧
-        joined sp A t ∧ A.votedSlot ≠ sp.slot t ∧ t ≤ sp.ts (sp.slot t) + sp.Δ ∧
-        ¬ (t < sp.ts (sp.slot t) + sp.Δ ∧
-          (sp.slot t = 0 ∨
-            (getHead sp (if 0 < sp.slot t then
-                { callInputM sp wm A Φ t c with locks := L } else callInputM sp wm A Φ t c)
-              Φ t (Φ.viableTree (voteDomain sp (if 0 < sp.slot t then
-                { callInputM sp wm A Φ t c with locks := L } else callInputM sp wm A Φ t c)
-                Φ (sp.slot t)))
-              (mergedVoteView sp (callInputM sp wm A Φ t c) Φ (sp.slot t))
-              ((sp.slot t : Int) - 1)).slot ≠ sp.slot t)) ∧
+          ∃ B, c = .block B) ∧ VoteReady sp L (callInputM sp wm A Φ t c) Φ t ∧
         callViewM sp wm A Φ t c = mergedVoteView sp (callInputM sp wm A Φ t c) Φ (sp.slot t) ∧
         tryVoteWithM sp wm self L (callInputM sp wm A Φ t c) Φ t = (A', es)) := by
   have hkeep := callInputM_keeps (wm := wm) A Φ t c
@@ -189,28 +111,14 @@ theorem stepWithM_voteBranch {L : Set Lock} (self : Fin sp.n)
       callViewM sp wm A Φ t c = mergedVoteView sp (callInputM sp wm A Φ t c) Φ (sp.slot t) →
       (es = [] ∧ (A'.votedSlot = A.votedSlot ∨ A'.votedSlot = -1)) ∨
         (((c = .tick ∧ t = sp.ts (sp.slot t) + sp.Δ) ∨ (∃ m, c = .message m) ∨
-            ∃ B, c = .block B) ∧
-          joined sp A t ∧ A.votedSlot ≠ sp.slot t ∧ t ≤ sp.ts (sp.slot t) + sp.Δ ∧
-          ¬ (t < sp.ts (sp.slot t) + sp.Δ ∧
-            (sp.slot t = 0 ∨
-              (getHead sp (if 0 < sp.slot t then
-                  { callInputM sp wm A Φ t c with locks := L } else callInputM sp wm A Φ t c)
-                Φ t (Φ.viableTree (voteDomain sp (if 0 < sp.slot t then
-                  { callInputM sp wm A Φ t c with locks := L } else callInputM sp wm A Φ t c)
-                  Φ (sp.slot t)))
-                (mergedVoteView sp (callInputM sp wm A Φ t c) Φ (sp.slot t))
-                ((sp.slot t : Int) - 1)).slot ≠ sp.slot t)) ∧
+            ∃ B, c = .block B) ∧ VoteReady sp L (callInputM sp wm A Φ t c) Φ t ∧
           callViewM sp wm A Φ t c = mergedVoteView sp (callInputM sp wm A Φ t c) Φ (sp.slot t) ∧
           tryVoteWithM sp wm self L (callInputM sp wm A Φ t c) Φ t = (A', es)) := by
     intro hk htv hV
-    rcases tryVoteWithM_cases (wm := wm) (L := L) self (callInputM sp wm A Φ t c) Φ t with
-      h | ⟨hj, hv, hlate, hready⟩
-    · rw [htv] at h
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj h
+    by_cases h : VoteReady sp L (callInputM sp wm A Φ t c) Φ t
+    · exact Or.inr ⟨hk, h, hV, htv⟩
+    · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (htv.symm.trans (tryVoteWith_wait h))
       exact Or.inl ⟨rfl, Or.inl hkeep.1⟩
-    · refine Or.inr ⟨hk, ?_, hkeep.1 ▸ hv, hlate, hready, hV, htv⟩
-      unfold joined at hj ⊢
-      rwa [← hkeep.2.1]
   cases c with
   | tick =>
     change acOnTickWithM sp wm self L A Φ t = (A', es) at hs
@@ -268,40 +176,25 @@ private theorem exec_tryVote {u : Nat → Set Lock} (h : ACLocalRunU wm u H U tr
   · rw [hcall] at hexec ⊢
     exact ⟨hexec, rfl⟩
 
-/-- The guard of a vote branch passes at the call's unlock input (the branch reads it at the
-read point, which has the input's pools). -/
+/-- The guard of `try_vote` passes at a vote branch's unlock input. -/
 private theorem voteBranchAt_ready_input {u : Nat → Set Lock} (h : ACLocalRunU wm u H U tr ini)
     {y : Fin sp.n} (hy : y ∈ H) {j : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)}
     {R : ACState sp.n} (hb : VoteBranchAt tr y j ℓ R) :
-    ¬ (tr.time j < sp.ts (sp.slot (tr.time j)) + sp.Δ ∧ (sp.slot (tr.time j) = 0 ∨
-      (getHead sp (if 0 < sp.slot (tr.time j) then
-          { callInputM sp wm (tr.state y j) ℓ.frame (tr.time j) ℓ.call with locks := u j }
-          else callInputM sp wm (tr.state y j) ℓ.frame (tr.time j) ℓ.call)
-        ℓ.frame (tr.time j)
-        (ℓ.frame.viableTree (voteDomain sp (if 0 < sp.slot (tr.time j) then
-          { callInputM sp wm (tr.state y j) ℓ.frame (tr.time j) ℓ.call with locks := u j }
-          else callInputM sp wm (tr.state y j) ℓ.frame (tr.time j) ℓ.call)
-          ℓ.frame (sp.slot (tr.time j))))
-        (mergedVoteView sp (callInputM sp wm (tr.state y j) ℓ.frame (tr.time j) ℓ.call)
-          ℓ.frame (sp.slot (tr.time j)))
-        ((sp.slot (tr.time j) : Int) - 1)).slot ≠ sp.slot (tr.time j))) := by
+    VoteReady sp (u j) (callInputM sp wm (tr.state y j) ℓ.frame (tr.time j) ℓ.call) ℓ.frame
+      (tr.time j) := by
   obtain ⟨hc, hk, hj, hv, -, -, hR⟩ := voteBranchAt_iff.1 hb
   obtain ⟨htv, -⟩ := exec_tryVote h hy hc hk hj
-  rcases tryVoteWithM_cases (wm := wm) (L := u j) y
-      (callInputM sp wm (tr.state y j) ℓ.frame (tr.time j) ℓ.call) ℓ.frame (tr.time j) with
-    h' | ⟨-, -, -, h'⟩
-  · obtain ⟨hpost, hem⟩ := Prod.mk.inj (htv.symm.trans h')
-    rcases hR with ⟨e, he, -⟩ | ⟨-, hpR, hRv⟩
-    · rw [hem] at he
-      exact absurd he List.not_mem_nil
-    · have hkeep := callInputM_keeps (wm := wm) (tr.state y j) ℓ.frame (tr.time j) ℓ.call
-      rw [← hpR, hpost, hkeep.1] at hRv
-      exact (hv hRv).elim
-  · exact h'
+  by_contra hn
+  obtain ⟨hpost, hem⟩ := Prod.mk.inj (htv.symm.trans (tryVoteWith_wait hn))
+  rcases hR with ⟨e, he, -⟩ | ⟨-, hpR, hRv⟩
+  · rw [hem] at he
+    exact absurd he List.not_mem_nil
+  · rw [← hpR, hpost, (callInputM_keeps _ _ _ _).1] at hRv
+    exact hv hRv
 
 /-- A call that reaches `try_vote` and passes its guard, running `try_vote` from `P` (which keeps
-the state's restart time and `voted_slot`), takes the vote branch, to the read point of
-`tryVoteWithM_branch`, and leaves `voted_slot` at the slot of its time. -/
+the state's restart time and `voted_slot`), takes the vote branch, to the read point of `P`, and
+leaves `voted_slot` at the slot of its time. -/
 private theorem voteBranchAt_of_tryVote {y : Fin sp.n} {j : Nat}
     {ℓ : ACLabel (goldilocksAC sp FGP)} {L : Set Lock} {P : ACState sp.n}
     (hc : tr.CallAt y j ℓ)
@@ -309,94 +202,56 @@ private theorem voteBranchAt_of_tryVote {y : Fin sp.n} {j : Nat}
       (∃ m, ℓ.call = .message m) ∨ ∃ B, ℓ.call = .block B)
     (hPv : P.votedSlot = (tr.state y j).votedSlot)
     (hPr : P.restartTime = (tr.state y j).restartTime)
-    (hj : joined sp (tr.state y j) (tr.time j))
-    (hv : (tr.state y j).votedSlot ≠ sp.slot (tr.time j))
-    (hlate : tr.time j ≤ sp.ts (sp.slot (tr.time j)) + sp.Δ)
-    (hready : ¬ (tr.time j < sp.ts (sp.slot (tr.time j)) + sp.Δ ∧
-      (sp.slot (tr.time j) = 0 ∨
-        (getHead sp (if 0 < sp.slot (tr.time j) then { P with locks := L } else P)
-          ℓ.frame (tr.time j)
-          (ℓ.frame.viableTree (voteDomain sp
-            (if 0 < sp.slot (tr.time j) then { P with locks := L } else P)
-            ℓ.frame (sp.slot (tr.time j))))
-          (mergedVoteView sp P ℓ.frame (sp.slot (tr.time j)))
-          ((sp.slot (tr.time j) : Int) - 1)).slot ≠ sp.slot (tr.time j))))
+    (hready : VoteReady sp L P ℓ.frame (tr.time j))
     (htv : tryVoteWithM sp wm y L P ℓ.frame (tr.time j) = (tr.post j, ℓ.emits)) :
-    VoteBranchAt tr y j ℓ { (if 0 < sp.slot (tr.time j) then { P with locks := L } else P) with
-        votedSlot := (sp.slot (tr.time j) : Int) } ∧
+    VoteBranchAt tr y j ℓ (votePoint sp L P (sp.slot (tr.time j))) ∧
       (tr.post j).votedSlot = sp.slot (tr.time j) := by
-  have hjP : joined sp P (tr.time j) := by
-    unfold joined at hj ⊢
-    rwa [hPr]
-  have hb := tryVoteWithM_branch (wm := wm) (L := L) y ℓ.frame hjP (by rw [hPv]; exact hv)
-    hlate hready
-  have hready' : ¬ (tr.time j < sp.ts (sp.slot (tr.time j)) + sp.Δ ∧
-      (sp.slot (tr.time j) = 0 ∨
-        (getHead sp
-          { (if 0 < sp.slot (tr.time j) then { P with locks := L } else P) with
-            votedSlot := (sp.slot (tr.time j) : Int) } ℓ.frame (tr.time j)
-          (ℓ.frame.viableTree (voteDomain sp
-            { (if 0 < sp.slot (tr.time j) then { P with locks := L } else P) with
-              votedSlot := (sp.slot (tr.time j) : Int) } ℓ.frame (sp.slot (tr.time j))))
-          (mergedVoteView sp
-            { (if 0 < sp.slot (tr.time j) then { P with locks := L } else P) with
-              votedSlot := (sp.slot (tr.time j) : Int) } ℓ.frame (sp.slot (tr.time j)))
-          ((sp.slot (tr.time j) : Int) - 1)).slot ≠ sp.slot (tr.time j))) := by
-    unfold getHead getAnchor voteDomain voterBlockTree mergedVoteView voteView voteViewList
-      ShouldCountDeclaredVote resolutionTime at hready ⊢
-    split_ifs at hready ⊢ <;> exact hready
+  have hj : joined sp (tr.state y j) (tr.time j) := by
+    have := hready.joined
+    unfold joined at this ⊢
+    rwa [← hPr]
+  have hb hR := voteBranchAt_iff.2 ⟨hc, hk, hj, hPv ▸ hready.not_voted, hready.time_le,
+    hready.head, hR⟩
   cases hm : P.mayVote (sp.slot (tr.time j)) with
   | true =>
-    obtain ⟨e, he, hR, -, -⟩ := hb.1 hm
-    obtain ⟨hpost, hem⟩ := Prod.mk.inj (htv.symm.trans he)
-    refine ⟨voteBranchAt_iff.2 ⟨hc, hk, hj, hv, hlate, hready', Or.inl ⟨e,
-      by rw [hem]; exact List.mem_singleton_self _, hR⟩⟩, ?_⟩
-    rw [hpost, (optimistic_keeps _ _ _).1, (admitVote_keeps _ _ _).1, hR]
+    obtain ⟨hpost, hem⟩ := Prod.mk.inj (htv.symm.trans (tryVoteWith_cast hready hm))
+    refine ⟨hb (Or.inl ⟨_, by rw [hem]; exact List.mem_singleton_self _,
+      ownVote_readPoint _ _ _ _⟩), ?_⟩
+    rw [hpost, (optimistic_keeps _ _ _).1, (admitVote_keeps _ _ _).1, votePoint_votedSlot]
   | false =>
-    obtain ⟨hpost, hem⟩ := Prod.mk.inj (htv.symm.trans (hb.2 hm))
-    exact ⟨voteBranchAt_iff.2 ⟨hc, hk, hj, hv, hlate, hready', Or.inr ⟨hem, hpost, rfl⟩⟩,
-      by rw [hpost]⟩
+    obtain ⟨hpost, hem⟩ := Prod.mk.inj (htv.symm.trans (tryVoteWith_silent hready hm))
+    exact ⟨hb (Or.inr ⟨hem, hpost, votePoint_votedSlot _ _ _⟩), by rw [hpost, votePoint_votedSlot]⟩
 
 /-! ## An honest vote branch -/
 
 /-- **The vote branch of an honest call, characterised**: its unlock reads the merged view of
-its unlock input `P`; its read point `R` is `P` with the locks `u j` when `s > 0` (and `P` itself
-when `s = 0`) and `voted_slot ← s`; and the call is `try_vote` from `P`. -/
+its unlock input `P`; its read point is `P`'s (`votePoint`), with the locks `u j` after the unlock;
+and the call is `try_vote` from `P`. -/
 theorem voteBranchAt_inputU {u : Nat → Set Lock} (h : ACLocalRunU wm u H U tr ini) {y : Fin sp.n}
     (hy : y ∈ H) {j : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} {R : ACState sp.n}
     (hb : VoteBranchAt tr y j ℓ R) :
     callViewM sp wm (tr.state y j) ℓ.frame (tr.time j) ℓ.call =
         mergedVoteView sp (callInputM sp wm (tr.state y j) ℓ.frame (tr.time j) ℓ.call) ℓ.frame
           (sp.slot (tr.time j)) ∧
-      R = { (if 0 < sp.slot (tr.time j) then
-          { callInputM sp wm (tr.state y j) ℓ.frame (tr.time j) ℓ.call with locks := u j }
-          else callInputM sp wm (tr.state y j) ℓ.frame (tr.time j) ℓ.call) with
-        votedSlot := (sp.slot (tr.time j) : Int) } ∧
+      R = votePoint sp (u j) (callInputM sp wm (tr.state y j) ℓ.frame (tr.time j) ℓ.call)
+        (sp.slot (tr.time j)) ∧
       tryVoteWithM sp wm y (u j) (callInputM sp wm (tr.state y j) ℓ.frame (tr.time j) ℓ.call)
         ℓ.frame (tr.time j) = (tr.post j, ℓ.emits) := by
   have hready := voteBranchAt_ready_input h hy hb
-  obtain ⟨hc, hk, hj, hv, hlate, -, hb⟩ := voteBranchAt_iff.1 hb
+  obtain ⟨hc, hk, hj, -, -, -, hb⟩ := voteBranchAt_iff.1 hb
   obtain ⟨htv, hV⟩ := exec_tryVote h hy hc hk hj
   refine ⟨hV, ?_, htv⟩
-  have hkeep := callInputM_keeps (wm := wm) (tr.state y j) ℓ.frame (tr.time j) ℓ.call
-  have hjP : joined sp (callInputM sp wm (tr.state y j) ℓ.frame (tr.time j) ℓ.call)
-      (tr.time j) := by
-    unfold joined at hj ⊢
-    rwa [hkeep.2.1]
-  have hbr := tryVoteWithM_branch (wm := wm) (L := u j) y ℓ.frame hjP
-    (by rw [hkeep.1]; exact hv) hlate hready
   cases hm : (callInputM sp wm (tr.state y j) ℓ.frame (tr.time j) ℓ.call).mayVote
       (sp.slot (tr.time j)) with
   | true =>
-    obtain ⟨e₀, he₀, hR₀, -, -⟩ := hbr.1 hm
-    obtain ⟨-, hem⟩ := Prod.mk.inj (htv.symm.trans he₀)
+    obtain ⟨-, hem⟩ := Prod.mk.inj (htv.symm.trans (tryVoteWith_cast hready hm))
     rcases hb with ⟨e, he, rfl⟩ | ⟨hn, -⟩
     · rw [hem, List.mem_singleton] at he
-      rw [he, hR₀]
+      rw [he, ownVote_readPoint]
     · rw [hn] at hem
       exact absurd hem (by simp)
   | false =>
-    obtain ⟨hpost, hem⟩ := Prod.mk.inj (htv.symm.trans (hbr.2 hm))
+    obtain ⟨hpost, hem⟩ := Prod.mk.inj (htv.symm.trans (tryVoteWith_silent hready hm))
     rcases hb with ⟨e, he, -⟩ | ⟨-, hpost', -⟩
     · rw [hem] at he
       exact absurd he List.not_mem_nil
@@ -408,14 +263,11 @@ view when `s > 0` (`P`'s locks when `s = 0`). -/
 theorem voteBranchAt_input (h : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {y : Fin sp.n}
     (hy : y ∈ H) {j : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} {R : ACState sp.n}
     (hb : VoteBranchAt tr y j ℓ R) :
-    R = { (if 0 < sp.slot (tr.time j) then
-        { callInput sp (tr.state y j) ℓ.frame (tr.time j) ℓ.call with
-          locks := unlock sp (callInput sp (tr.state y j) ℓ.frame (tr.time j) ℓ.call).locks
-            ℓ.frame (tr.time j) ((sp.slot (tr.time j) : Int) - 1)
-            (mergedVoteView sp (callInput sp (tr.state y j) ℓ.frame (tr.time j) ℓ.call) ℓ.frame
-              (sp.slot (tr.time j))) }
-        else callInput sp (tr.state y j) ℓ.frame (tr.time j) ℓ.call) with
-      votedSlot := (sp.slot (tr.time j) : Int) } ∧
+    R = votePoint sp (unlock sp (callInput sp (tr.state y j) ℓ.frame (tr.time j) ℓ.call).locks
+        ℓ.frame (tr.time j) ((sp.slot (tr.time j) : Int) - 1)
+        (mergedVoteView sp (callInput sp (tr.state y j) ℓ.frame (tr.time j) ℓ.call) ℓ.frame
+          (sp.slot (tr.time j))))
+      (callInput sp (tr.state y j) ℓ.frame (tr.time j) ℓ.call) (sp.slot (tr.time j)) ∧
     tryVote sp y (callInput sp (tr.state y j) ℓ.frame (tr.time j) ℓ.call) ℓ.frame (tr.time j) =
       (tr.post j, ℓ.emits) := by
   obtain ⟨hV, hR, htv⟩ := voteBranchAt_inputU h.toU hy hb
@@ -439,11 +291,9 @@ theorem voteBranchAt_specU {u : Nat → Set Lock} (h : ACLocalRunU wm u H U tr i
       tr.time j ≤ sp.ts (sp.slot (tr.time j)) + sp.Δ := by
   obtain ⟨-, -, hj, -, hlate, -⟩ := voteBranchAt_iff.1 hb
   obtain ⟨-, rfl, -⟩ := voteBranchAt_inputU h hy hb
-  have hkeep := callInputM_keeps (wm := wm) (tr.state y j) ℓ.frame (tr.time j) ℓ.call
-  refine ⟨rfl, ?_, hlate⟩
+  refine ⟨votePoint_votedSlot _ _ _, ?_, hlate⟩
   unfold joined at hj ⊢
-  rw [← hkeep.2.1] at hj
-  split_ifs <;> exact hj
+  rwa [votePoint_restartTime, (callInputM_keeps _ _ _ _).2.1]
 
 /-- **The state a vote branch leaves**: a node that may not vote in the slot emits nothing and
 leaves the read point `R` (no emission, no admission of an own vote); one that may emits its own
@@ -458,24 +308,15 @@ theorem post_of_voteBranchAtU {u : Nat → Set Lock} (h : ACLocalRunU wm u H U t
         tr.post j = optimisticConfirmation sp (admitVote sp R (tr.time j) e.msg) ℓ.frame
           (tr.time j)) := by
   have hready := voteBranchAt_ready_input h hy hb
-  obtain ⟨-, -, hj, hv, hlate, -, -⟩ := voteBranchAt_iff.1 hb
   obtain ⟨-, rfl, htv⟩ := voteBranchAt_inputU h hy hb
-  have hkeep := callInputM_keeps (wm := wm) (tr.state y j) ℓ.frame (tr.time j) ℓ.call
-  have hjP : joined sp (callInputM sp wm (tr.state y j) ℓ.frame (tr.time j) ℓ.call)
-      (tr.time j) := by
-    unfold joined at hj ⊢
-    rwa [hkeep.2.1]
-  have hbr := tryVoteWithM_branch (wm := wm) (L := u j) y ℓ.frame hjP
-    (by rw [hkeep.1]; exact hv) hlate hready
-  rw [← hkeep.2.2]
+  rw [← (callInputM_keeps (wm := wm) (tr.state y j) ℓ.frame (tr.time j) ℓ.call).2.2]
   cases hm : (callInputM sp wm (tr.state y j) ℓ.frame (tr.time j) ℓ.call).mayVote
       (sp.slot (tr.time j)) with
   | true =>
-    obtain ⟨e, he, hR, hval, hsl⟩ := hbr.1 hm
-    obtain ⟨hpost, hem⟩ := Prod.mk.inj (htv.symm.trans he)
-    exact Or.inr ⟨rfl, e, hem, hR, hval, hsl, by rw [hpost, hR]⟩
+    obtain ⟨hpost, hem⟩ := Prod.mk.inj (htv.symm.trans (tryVoteWith_cast hready hm))
+    exact Or.inr ⟨rfl, _, hem, ownVote_readPoint _ _ _ _, by simp, by simp, hpost⟩
   | false =>
-    obtain ⟨hpost, hem⟩ := Prod.mk.inj (htv.symm.trans (hbr.2 hm))
+    obtain ⟨hpost, hem⟩ := Prod.mk.inj (htv.symm.trans (tryVoteWith_silent hready hm))
     exact Or.inl ⟨rfl, hem, hpost⟩
 
 /-- **A cast is a vote branch**, read at the emission's read point, with the unlock given. -/
@@ -488,10 +329,10 @@ theorem voteBranchAt_of_castAtU {u : Nat → Set Lock} (h : ACLocalRunU wm u H U
     rcases h.frameLaw y hy j ℓ hc.1 with ⟨-, _, -, -, hok⟩ | ⟨_, _, -, -, -, hok⟩ <;>
       exact hok.1.1
   rcases stepWithM_voteBranch y hΦ (h.time_nonneg j) ℓ.call hexec with
-    ⟨hn, -⟩ | ⟨hk, hj, hv, hlate, hready, -, htv⟩
+    ⟨hn, -⟩ | ⟨hk, hready, -, htv⟩
   · exact absurd (hn ▸ hc.2) List.not_mem_nil
   have hkeep := callInputM_keeps (wm := wm) (tr.state y j) ℓ.frame (tr.time j) ℓ.call
-  have hb := (voteBranchAt_of_tryVote hc.1 hk hkeep.1 hkeep.2.1 hj hv hlate hready htv).1
+  have hb := (voteBranchAt_of_tryVote hc.1 hk hkeep.1 hkeep.2.1 hready htv).1
   rcases post_of_voteBranchAtU h hy hb with ⟨-, hn, -⟩ | ⟨-, e', he', hR, -⟩
   · exact absurd (hn ▸ hc.2) List.not_mem_nil
   · have he := hc.2
@@ -528,8 +369,8 @@ theorem voteBranchAt_of_tickU {u : Nat → Set Lock} (h : ACLocalRunU wm u H U t
       (∃ m, ℓ.call = .message m) ∨ ∃ B, ℓ.call = .block B := Or.inl ⟨hcall, ht⟩
   obtain ⟨htv, -⟩ := exec_tryVote h hy hc hk hj
   have hkeep := callInputM_keeps (wm := wm) (tr.state y j) ℓ.frame (tr.time j) ℓ.call
-  exact ⟨_, (voteBranchAt_of_tryVote hc hk hkeep.1 hkeep.2.1 hj hv ht.le
-    (fun h' => absurd ht (ne_of_lt h'.1)) htv).1⟩
+  exact ⟨_, (voteBranchAt_of_tryVote hc hk hkeep.1 hkeep.2.1 (voteReady_at_deadline
+    (by unfold joined at hj ⊢; rwa [hkeep.2.1]) (by rwa [hkeep.1]) ht) htv).1⟩
 
 /-- **`voted_slot` names a vote branch.** When an honest node's state before cut `i` has
 `voted_slot = σ ≥ 0`, the node took the vote branch of slot `σ` at an earlier cut. From starts up
@@ -556,13 +397,12 @@ theorem voteBranchAt_of_votedSlotU {u : Nat → Set Lock} (h : ACLocalRunU wm u 
         rcases h.frameLaw y hy i ℓ hc with ⟨-, _, -, -, hok⟩ | ⟨_, _, -, -, -, hok⟩ <;>
           exact hok.1.1
       rcases stepWithM_voteBranch y hΦ (h.time_nonneg i) ℓ.call hexec with
-        ⟨-, hvs | hvs⟩ | ⟨hk, hj, hv', hlate, hready, -, htv⟩
+        ⟨-, hvs | hvs⟩ | ⟨hk, hready, -, htv⟩
       · obtain ⟨j, hj, h'⟩ := ih (hvs.symm.trans hv)
         exact ⟨j, by omega, h'⟩
       · omega
       · have hkeep := callInputM_keeps (wm := wm) (tr.state y i) ℓ.frame (tr.time i) ℓ.call
-        obtain ⟨hb, hpost⟩ := voteBranchAt_of_tryVote hc hk hkeep.1 hkeep.2.1 hj hv' hlate
-          hready htv
+        obtain ⟨hb, hpost⟩ := voteBranchAt_of_tryVote hc hk hkeep.1 hkeep.2.1 hready htv
         exact ⟨i, by omega, ℓ, _, hb, by omega⟩
     · have hst : tr.state y (i + 1) = tr.state y i := by
         rw [Trace.state]

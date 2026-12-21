@@ -5,6 +5,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WriteMode
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.RelTrace
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.HandlerFields
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -35,9 +36,9 @@ private theorem updateM_mayVote (m : WriteMode) (A : ACState sp.n) (Φ : Frm sp.
 private theorem tryVoteWithM_mayVote (m : WriteMode) (self : Fin sp.n) (L : Set Lock)
     (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
     (tryVoteWithM sp m self L A Φ t).1.mayVote = A.mayVote := by
-  unfold tryVoteWithM tryVoteWith
-  dsimp only
-  split_ifs <;> simp only [optimisticConfirmation_mayVote, admitVote_mayVote]
+  refine tryVoteWith_ind (P := fun r => r.1.mayVote = A.mayVote) rfl (fun _ _ => by simp)
+    fun _ _ => ?_
+  simp only [optimisticConfirmation_mayVote, admitVote_mayVote, votePoint_mayVote]
 
 /-- Every call with the locks after a given unlock, at any write mode, keeps the permission
 `mayVote`. -/

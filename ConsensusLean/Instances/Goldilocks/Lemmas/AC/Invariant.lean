@@ -6,6 +6,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.RelTrace
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Restart
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -88,16 +89,10 @@ private theorem tryVote_fields (self : Fin sp.n) (L : Set Lock) (A : ACState sp.
     (Φ : Frm sp.n FGP) (t : Time) :
     (PoolOK A.pool → PoolOK (tryVoteWithM sp wm self L A Φ t).1.pool) ∧
       (tryVoteWithM sp wm self L A Φ t).1.blockStamp = A.blockStamp := by
-  unfold tryVoteWithM tryVoteWith
-  dsimp only
-  split_ifs
-  · exact ⟨id, rfl⟩
-  · exact ⟨id, rfl⟩
-  all_goals try exact ⟨id, rfl⟩
-  all_goals
-    rw [(optimistic_fields _ _ _).1, (optimistic_fields _ _ _).2]
-    rw [admitVote_blockStamp]
-    exact ⟨fun h => admitVote_poolOK (by exact h) _ _, rfl⟩
+  refine tryVoteWith_ind (P := fun r => (PoolOK A.pool → PoolOK r.1.pool) ∧
+    r.1.blockStamp = A.blockStamp) ⟨id, rfl⟩ (fun _ _ => by simp) fun _ _ => ?_
+  rw [(optimistic_fields _ _ _).1, (optimistic_fields _ _ _).2, admitVote_blockStamp]
+  exact ⟨fun h => admitVote_poolOK (by simpa using h) _ _, votePoint_blockStamp _ _ _⟩
 
 private theorem blockReceipt_fields (A : ACState sp.n) (t : Time) (B : Blk sp.n FGP) :
     (PoolOK A.pool → PoolOK (blockReceipt sp A t B).pool) ∧
