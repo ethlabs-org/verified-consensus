@@ -26,20 +26,23 @@ with the endpoint it composes:
 
 ```lean
 /-- **Goldilocks meets the obligations**, the concrete endpoint: for every setup and every
-assumption set (the FG delay in slots `fgSlots ≥ 2` and the timeout `3·fgSlots ≤ δ_t`), the
-Goldilocks family meets the obligations as an Ebb-and-Flow protocol (its schema provides exactly
+assumption set (the FG delay, signing-gap and release-gap bounds and timeout), the
+Goldilocks family at the setup's vote binding meets the obligations as an Ebb-and-Flow protocol,
+for every finite validator type, including the empty type (its schema provides exactly
 the final, stable and available capabilities; available and stable are both the `confirmed`
 output) at the contract `goldilocksContract A (contract_coefficients S A)`, every number of which
 is fixed above. -/
 def MeetsObligations : Prop :=
   ∀ (S : Setup) (A : ContractAssumptions S),
-    ShapeObligationsAs .ebbAndFlow (goldilocks S) (goldilocksContract A (contract_coefficients S A))
+    ShapeObligationsAs .ebbAndFlow (goldilocks S)
+      (goldilocksContract A (contract_coefficients S A))
 
 /-- **Goldilocks is correct and optimally fault tolerant**, the headline statement:
 for every setup `S`, every assumption set
-`A` (the FG delay in slots `fgSlots ≥ 2` and the timeout `3·fgSlots ≤ δ_t`) and every finite
-validator type `V`, the Goldilocks family, compiled and run by the general execution model
-(`sysOf schema (compiled (goldilocks S)) V`, with progress read by `shapeProgress`), is an L0
+`A` (the FG delay, signing-gap and release-gap bounds and timeout) and every finite
+validator type `V`, including the empty type, the family at `S`'s vote binding, compiled and run
+by the general execution model (`sysOf schema (compiled (goldilocks S)) V`, with progress read by
+`shapeProgress`), is an L0
 `CorrectProtocol` at the contract `goldilocksContract A (contract_coefficients S A)`,
 whose fractions satisfy `Params.OptimalFaultTolerance`. Correctness composes
 `MeetsObligations` with the review statement `ObligationsSufficient`; optimality
@@ -49,9 +52,16 @@ endpoint's obligation that slashing protection never fires (`Shape.GuardIdleAlwa
 def GoldilocksCorrect : Prop :=
   ∀ (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V],
     CorrectProtocol (Model.sysOf schema (compiled (goldilocks S)) V)
-      (shapeProgress (goldilocks S) V) (goldilocksContract A (contract_coefficients S A)) ∧
+      (shapeProgress (goldilocks S) V)
+      (goldilocksContract A (contract_coefficients S A)) ∧
       (goldilocksContract A (contract_coefficients S A)).params.OptimalFaultTolerance
 ```
+
+The assumption set `A` is a `ContractAssumptions S`. With signing and release gaps 0 and deep sources
+off, its timing conditions are `fgSlots ≥ 2` and `3·fgSlots ≤ δ_t`. In general the signing and release waits are bounded by gaps `G` and `R`
+(`sign_liveness`, `release_liveness`), the timeout satisfies `3·finalSlots ≤ δ_t` with
+`finalSlots = ⌈(4·fgSlots + R + G)/4⌉` (`ContractAssumptions.finalSlots`), and with deep sources on the depth meets
+`deep_final`.
 
 The correctness conjunct follows from `ShapeObligations.correct (Obligations.meets_obligations S A).2 V`: the
 generic statement `ObligationsSufficient` below, applied to the Goldilocks endpoint `MeetsObligations` without its
@@ -768,10 +778,18 @@ faults.
 - **PKI:** one key per validator, known to all.
 - **Credentials:** the deployed membership mechanism is sound for the
   selection.
-- **Signatures:** unforgeable, binding key and role.
+- **Signatures:** unforgeable, binding key, role, content and the ordered list of carried objects. Every delivered
+  object whose signer is still honest equals one that signer released earlier, attachments included
+  (`Run.Unforgeable` compares whole objects).
 - **Delivery:** the network rule above, for honest releases, including
   honest re-releases of adversarial objects, and for transactions (inboxes
   survive restarts).
+- **Attachments:** when the network rule owes a delivery, its one deadline covers the whole object, whatever it
+  carries; neither size nor count is bounded (`Obj.carried`, `CommLog.Delivers`). An ePBS node's votes, envelopes and
+  proposals carry every signed object in its seen record when it creates them (`transition`, `release` and `act` in
+  `Instances/EpbsGoldilocks/Spec/Family.lean`); its FG attestations carry nothing. The block-forwarding wrappers of both
+  protocols nest the sender's own wrapper of the parent, back to the child of genesis (`queueAccepted` in that file and
+  in `Instances/Goldilocks/AsChainShape.lean`).
 - **Raw arrivals:** each delivery enters the protocol's total `process` handler
   and the communication log, regardless of dependency readiness or consensus
   admission. Buffering and retries belong to the protocol; `seen` is durable
