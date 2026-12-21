@@ -67,14 +67,31 @@ theorem badAt_of_shared_snapshot (gp : FGParams) {c d : List (FGBlock gp.n)}
   obtain ⟨bt, hbt, hbv, hbh, hbT⟩ := sp v (Finset.mem_inter.mp hv).2
   exact evidenceAt_of_finality_crossing hat hbt hav hbv haf hbh hbT ne
 
+/-- Every block that `c` finalizes below height `j` is on `d`. -/
+def FinalBelow (gp : FGParams) (c d : List (FGBlock gp.n)) (j : Nat) : Prop :=
+  ∀ h root, h < j → Finality gp c h root → (∃ B ∈ c, B.root = root) → ∃ B ∈ d, B.root = root
+
+theorem finalBelow_iff {gp : FGParams} {c d : List (FGBlock gp.n)} {j : Nat} :
+    FinalBelow gp c d j ↔ ∀ h root, h < j → Finality gp c h root →
+      (∃ B ∈ c, B.root = root) → ∃ B ∈ d, B.root = root := Iff.rfl
+
+private theorem finalBelow_of_safety (gp : FGParams) {j : Nat}
+    (lower : ∀ i, i < j → SafetyAt gp i) {c d : List (FGBlock gp.n)}
+    {sc td : ChainState gp.n gp.registry.App} (hc : replay gp c = some sc)
+    (hd : replay gp d = some td) (ha : OuterAuthenticated gp c d) (htip : j < td.h)
+    (no : ¬ ∃ i, 1 ≤ i ∧ i < j ∧ BadAt gp c d i) : FinalBelow gp c d j := by
+  intro h root hh hf hx
+  by_contra hn
+  obtain ⟨i, hi, hih, bad⟩ := lower h hh c d sc td root hc hd ha hf hx
+    (fun B hB hr => hn ⟨B, hB, hr⟩) (by omega)
+  exact no ⟨i, hi, by omega, bad⟩
+
 private theorem shared_trigger (gp : FGParams) (j : Nat)
-    (lower : ∀ i, i < j → SafetyAt gp i)
     {c d pre suf : List (FGBlock gp.n)}
     {sc td s : ChainState gp.n gp.registry.App}
     (hc : replay gp c = some sc) (hd : replay gp d = some td)
     (ha : OuterAuthenticated gp c d) (he : c = pre ++ suf) (hp : replay gp pre = some s)
-    (hj : s.hF < j) (htip : j < td.h)
-    (no : ¬ ∃ i, 1 ≤ i ∧ i < j ∧ BadAt gp c d i) (pos : 0 < s.cfg.dynasty) :
+    (hj : s.hF < j) (agree : FinalBelow gp c d j) (pos : 0 < s.cfg.dynasty) :
     ∃ h u, 1 ≤ h ∧ h < j ∧ entryState gp c h = some u ∧
       entryState gp d h = some u ∧ u.cfg.dynasty + 1 = s.cfg.dynasty := by
   have hap := outerAuthenticated_prefix gp ha ⟨suf, he.symm⟩ (List.prefix_refl d)
@@ -86,26 +103,18 @@ private theorem shared_trigger (gp : FGParams) (j : Nat)
     · have heq : u = initial gp := Option.some.inj (huc.symm.trans (h1 ▸ entryState_one gp c))
       subst h; subst u; exact entryState_one gp d
     · have hroot := origin_mem gp ((origin_iff gp c h root).mpr ⟨u, huc, hr⟩) (by omega : 2 ≤ h)
-      have hmem : ∃ B ∈ d, B.root = root := by
-        by_contra hn
-        have hmissing : ∀ B ∈ d, B.root ≠ root := by
-          intro B hB hrB; exact hn ⟨B, hB, hrB⟩
-        obtain ⟨i, hi, hih, bad⟩ := lower h (by omega) c d sc td root
-          hc hd ha hfinC hroot hmissing (by omega)
-        exact no ⟨i, hi, by omega, bad⟩
+      have hmem := agree h root (by omega) hfinC hroot
       exact shared_entryState gp hc hd ha huc (by simpa only [hr] using hmem)
   exact ⟨h, u, hh, by omega, huc, shared, hshift⟩
 
 private theorem common_snapshot_le (gp : FGParams) (j : Nat)
-    (lower : ∀ i, i < j → SafetyAt gp i)
     {c d pre suf other tail : List (FGBlock gp.n)}
     {sc td s t : ChainState gp.n gp.registry.App}
     (hc : replay gp c = some sc) (hd : replay gp d = some td)
     (ha : OuterAuthenticated gp c d)
     (he : c = pre ++ suf) (hp : replay gp pre = some s)
     (he' : d = other ++ tail) (hp' : replay gp other = some t)
-    (hj : s.hF < j) (htip : j < td.h) (hjt : j ≤ t.h)
-    (no : ¬ ∃ i, 1 ≤ i ∧ i < j ∧ BadAt gp c d i)
+    (hj : s.hF < j) (hjt : j ≤ t.h) (agree : FinalBelow gp c d j)
     (hle : t.cfg.dynasty ≤ s.cfg.dynasty) :
     ∃ p, Uses s.cfg p ∧ Uses t.cfg p ∧ Captured gp c p ∧ Captured gp d p := by
   have cs := replay_captured gp hp
@@ -124,7 +133,7 @@ private theorem common_snapshot_le (gp : FGParams) (j : Nat)
       (by rw [it.2.1, hz']; rfl)
     exact ⟨_, Or.inr eqs.symm, Or.inr eqt.symm, Or.inl (Or.inl rfl), Or.inl (Or.inl rfl)⟩
   · obtain ⟨h, u, hh, hlt, hu, hv, shift⟩ :=
-      shared_trigger gp j lower hc hd ha he hp hj htip no (by omega)
+      shared_trigger gp j hc hd ha he hp hj agree (by omega)
     obtain ⟨v, hv', _, vd, _, _⟩ := (replay_origins gp hp').1
     have hvfull : entryState gp d t.h = some v := by
       rw [he']; exact entryState_append gp hv' tail
@@ -184,8 +193,8 @@ theorem safetyAt (gp : FGParams) : ∀ j, SafetyAt gp j := by
       exact ne (vy.symm.trans (eq ▸ ux))
     have common : ∃ p, Uses s.cfg p ∧ Uses t.cfg p ∧ Captured gp c p ∧ Captured gp d p := by
       by_cases hle : t.cfg.dynasty ≤ s.cfg.dynasty
-      · exact common_snapshot_le gp j lower hc hd ha he hp he' hp' hF htip
-          (by omega) earlier hle
+      · exact common_snapshot_le gp j hc hd ha he hp he' hp' hF
+          (by omega) (finalBelow_of_safety gp lower hc hd ha htip earlier) hle
       · have swapped : ¬ ∃ i, 1 ≤ i ∧ i < j ∧ BadAt gp d c i := by
           rintro ⟨i, hi, hij, bad⟩; exact earlier ⟨i, hi, hij, badAt_symm gp bad⟩
         have hsc := (history_le_tip gp hc s (by
@@ -193,24 +202,24 @@ theorem safetyAt (gp : FGParams) : ∀ j, SafetyAt gp j := by
         have ho := replay_ordered gp hp'
         have htf := ho.hF_le_hj
         have hth := ho.hj_lt_h
-        obtain ⟨p, ut, us, pd, pc⟩ := common_snapshot_le gp j lower hd hc
-          (outerAuthenticated_symm gp ha) he' hp' he hp
-          (by omega) (by omega) hs.le swapped (by omega)
+        obtain ⟨p, ut, us, pd, pc⟩ := common_snapshot_le gp j hd hc
+          (outerAuthenticated_symm gp ha) he' hp' he hp (by omega) hs.le
+          (finalBelow_of_safety gp lower hd hc (outerAuthenticated_symm gp ha) (by omega) swapped)
+          (by omega)
         exact ⟨p, us, ut, pc, pd⟩
     obtain ⟨p, us, ut, pc, pd⟩ := common
     exact ⟨j, hj, le_rfl,
       badAt_of_shared_snapshot gp countC countD nc nd us ut pc pd ne sf sp⟩
 
-/-- Any two counted arms share a captured counting snapshot when the second
-configuration is no later and no lower accountability evidence exists. -/
-theorem common_snapshot_of_countedAt (gp : FGParams) {j : Nat}
+/-- Any two counted arms share a captured counting snapshot when the second configuration is no
+later and what the first chain finalizes below is on the second. -/
+theorem common_snapshot_of_agree (gp : FGParams) {j : Nat}
     {c d : List (FGBlock gp.n)} {sc td : ChainState gp.n gp.registry.App}
     {a b : Cfg gp.n gp.registry.App} {qa qb : Finset (Fin gp.n)} {cc cd}
     (hc : replay gp c = some sc) (hd : replay gp d = some td)
     (ha : OuterAuthenticated gp c d)
     (countC : CountedAt gp c j a qa cc) (countD : CountedAt gp d j b qb cd)
-    (htip : j < td.h)
-    (no : ¬ ∃ i, 1 ≤ i ∧ i < j ∧ BadAt gp c d i)
+    (agree : FinalBelow gp c d j)
     (hle : b.dynasty ≤ a.dynasty) :
     ∃ p, Uses a p ∧ Uses b p ∧ Captured gp c p ∧ Captured gp d p := by
   obtain ⟨pre, B, suf, s, u, he, _, hp, _, rfl, _, arm⟩ := countC
@@ -233,8 +242,22 @@ theorem common_snapshot_of_countedAt (gp : FGParams) {j : Nat}
       exact ⟨hj ▸ hb.1, hj ▸ hb.2.trans ho.hj_lt_h.le⟩
     · have ho := replay_ordered gp hp'
       exact ⟨ho.hF_le_hj.trans_lt ho.hj_lt_h, le_rfl⟩
-  exact common_snapshot_le gp j (fun i _ => safetyAt gp i) hc hd ha
-    he hp he' hp' hs.1 htip ht.2 no hle
+  exact common_snapshot_le gp j hc hd ha he hp he' hp' hs.1 ht.2 agree hle
+
+/-- Any two counted arms share a captured counting snapshot when the second
+configuration is no later and no lower accountability evidence exists. -/
+theorem common_snapshot_of_countedAt (gp : FGParams) {j : Nat}
+    {c d : List (FGBlock gp.n)} {sc td : ChainState gp.n gp.registry.App}
+    {a b : Cfg gp.n gp.registry.App} {qa qb : Finset (Fin gp.n)} {cc cd}
+    (hc : replay gp c = some sc) (hd : replay gp d = some td)
+    (ha : OuterAuthenticated gp c d)
+    (countC : CountedAt gp c j a qa cc) (countD : CountedAt gp d j b qb cd)
+    (htip : j < td.h)
+    (no : ¬ ∃ i, 1 ≤ i ∧ i < j ∧ BadAt gp c d i)
+    (hle : b.dynasty ≤ a.dynasty) :
+    ∃ p, Uses a p ∧ Uses b p ∧ Captured gp c p ∧ Captured gp d p :=
+  common_snapshot_of_agree gp hc hd ha countC countD
+    (finalBelow_of_safety gp (fun i _ => safetyAt gp i) hc hd ha htip no) hle
 
 theorem chainAccountability (gp : FGParams) : ChainAccountability gp := by
   intro c d s t hc hd ha conflict

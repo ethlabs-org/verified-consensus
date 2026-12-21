@@ -32,6 +32,7 @@ structure HeldRun (N : Host F (pubOf E)) (rho : Run F E) (g : O.Id) (acp₀ : N.
     (∃ Y ∈ (nodeAt N rho v j).fg.tree, y ∈ Y.fgPayload) → slashable x y →
       rho.key (Fin.cast hn x.val) ∈ convicted rho.Slashable (rho.ViewIdx u i ∪ rho.ViewIdx v j)
 
+omit [DecidableEq V] in
 private theorem weightIn_total (rho : Run F E) {n : Nat} (hn : n = Fintype.card V) (H : List Tx) :
     total (Valset.weightsOf n H) = weightIn rho H Finset.univ := by
   subst hn

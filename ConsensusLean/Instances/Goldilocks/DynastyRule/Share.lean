@@ -53,7 +53,7 @@ private theorem no_badAt {gp : FGParams} {c d : List (FGBlock gp.n)} {F : Finset
   have := mass_le pa.weights hE
   omega
 
-private theorem counted_lt_tip {gp : FGParams} {c : List (FGBlock gp.n)}
+theorem counted_lt_tip {gp : FGParams} {c : List (FGBlock gp.n)}
     {s : ChainState gp.n gp.registry.App} (hc : replay gp c = some s) {j : Nat}
     {a : Cfg gp.n gp.registry.App} {S : Finset (Fin gp.n)} {cc : List (FGBlock gp.n)}
     (h : CountedAt gp c j a S cc) : j < s.h := by

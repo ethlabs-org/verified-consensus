@@ -23,26 +23,6 @@ theorem tested_iff (p : ChainState n × Tables) (b : FGBlock n) : Tested p b ↔
     (∃ q ∈ (tally p.1 b).pending, p.2.Passes ((tally p.1 b).fin q.1)) ∨
       p.2.Passes (tally p.1 b).target ∨ p.2.Passes (tally p.1 b).prog := Iff.rfl
 
-private theorem link_prefix {r : Nat} {c C : List (FGBlock n)} (h : c <+: C) :
-    link r c <+: link r C := by
-  obtain ⟨t, rfl⟩ := h
-  induction t using List.reverseRecOn with
-  | nil => simp
-  | append_singleton t B ih =>
-    rw [← List.append_assoc, link_snoc]
-    exact ih.trans (List.prefix_append _ _)
-
-private theorem link_of_prefix {r : Nat} {c : List (FGBlock n)} {pre : List (Dynasty.FGBlock n)}
-    (h : pre <+: link r c) : pre.map (·.toFGBlock) <+: c ∧
-      link r (pre.map (·.toFGBlock)) = pre := by
-  have hm : pre.map (·.toFGBlock) <+: c := by
-    have := h.map (·.toFGBlock); rwa [link_map] at this
-  refine ⟨hm, ?_⟩
-  have hl : (link r (pre.map (·.toFGBlock))).length = pre.length := by
-    have := congrArg List.length (link_map r (pre.map (·.toFGBlock)))
-    simpa using this
-  exact List.IsPrefix.eq_of_length (List.prefix_of_prefix_length_le (link_prefix hm) h hl.le) hl
-
 /-- The opening of a finalized chain, in the terms of `run`. -/
 private theorem opening {gp : FGParams} {c d : List (FGBlock gp.n)}
     {pre suf : List (Dynasty.FGBlock gp.n)} {B : Dynasty.FGBlock gp.n} {j : Nat}

@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.DynastyRule.Share
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Certificates
 
 public section
 
@@ -159,31 +160,32 @@ theorem link_snoc (r : Nat) (c : List (FGBlock n)) (B : FGBlock n) :
       obtain ⟨y, hy⟩ := Option.ne_none_iff_exists'.mp (show (G :: c).getLast? ≠ none by simp)
       simp [tip, List.getLast?_cons_cons, hy]
 
+theorem link_prefix {r : Nat} {c C : List (FGBlock n)} (h : c <+: C) :
+    link r c <+: link r C := by
+  obtain ⟨t, rfl⟩ := h
+  induction t using List.reverseRecOn with
+  | nil => simp
+  | append_singleton t B ih =>
+    rw [← List.append_assoc, link_snoc]
+    exact ih.trans (List.prefix_append _ _)
+
+theorem link_of_prefix {r : Nat} {c : List (FGBlock n)} {pre : List (Dynasty.FGBlock n)}
+    (h : pre <+: link r c) : pre.map (·.toFGBlock) <+: c ∧
+      link r (pre.map (·.toFGBlock)) = pre := by
+  have hm : pre.map (·.toFGBlock) <+: c := by
+    have := h.map (·.toFGBlock); rwa [link_map] at this
+  refine ⟨hm, ?_⟩
+  have hl : (link r (pre.map (·.toFGBlock))).length = pre.length := by
+    have := congrArg List.length (link_map r (pre.map (·.toFGBlock)))
+    simpa using this
+  exact List.IsPrefix.eq_of_length (List.prefix_of_prefix_length_le (link_prefix hm) h hl.le) hl
+
 /-- The state in which `B` is counted: its votes are added, its height events have not run. -/
 def tally (σ : ChainState n) (B : FGBlock n) : ChainState n :=
   B.atts.foldl ChainState.processAtt { σ with s := B.slot }
 
 theorem tally_eq (σ : ChainState n) (B : FGBlock n) :
     tally σ B = B.atts.foldl ChainState.processAtt { σ with s := B.slot } := by rfl
-
-/-- The block `B` on `c` finalizes the pair `(j, x)` with the signers `A`. -/
-def Finalizes (gp : FGParams) (c : List (FGBlock gp.n)) (B : FGBlock gp.n) (j x : Nat)
-    (A : Finset (Fin gp.n)) : Prop :=
-  ∃ σ σ', gp.chainState c = some σ ∧ gp.stateTransition σ B = some σ' ∧ gp.quorum.On c A ∧
-    (j, x) ∈ σ.pending ∧ A = (tally σ B).fin j ∧ σ'.hF = j ∧ σ'.F = x
-
-/-- The block `B` on `c` justifies height `j`, whose entry is `x`, with the target votes `A`. -/
-def Justifies (gp : FGParams) (c : List (FGBlock gp.n)) (B : FGBlock gp.n) (j x : Nat)
-    (A : Finset (Fin gp.n)) : Prop :=
-  ∃ σ σ', gp.chainState c = some σ ∧ gp.stateTransition σ B = some σ' ∧ gp.quorum.On c A ∧
-    σ.h = j ∧ σ.Th = x ∧ σ'.hj = j ∧ A = (tally σ B).target
-
-/-- The block `B` on `c` leaves height `j`, whose entry is `x`, by its target or progress votes. -/
-def Leaves (gp : FGParams) (c : List (FGBlock gp.n)) (B : FGBlock gp.n) (j x : Nat)
-    (A : Finset (Fin gp.n)) : Prop :=
-  Justifies gp c B j x A ∨
-  ∃ σ σ', gp.chainState c = some σ ∧ gp.stateTransition σ B = some σ' ∧ gp.quorum.On c A ∧
-    σ.h = j ∧ σ.Th = x ∧ σ'.h = j + 1 ∧ σ'.hj ≠ j ∧ A = (tally σ B).prog
 
 /-- Both tables of every chain that `c` tested a block on charge `F` less than a third. -/
 def Charged (gp : FGParams) (c : List (FGBlock gp.n)) (F : Finset (Fin gp.n)) : Prop :=
@@ -273,8 +275,8 @@ private theorem target_signers {gp : Dynasty.FGParams} {c : List (Dynasty.FGBloc
     · exact ⟨a, Or.inr ha, h⟩
 
 open Dynasty in
-private theorem final_counted {gp : FG.FGParams} {c : List (FG.FGBlock gp.n)} {B : FG.FGBlock gp.n}
-    {j x : Nat} {A : Finset (Fin gp.n)} (h : Finalizes (counting gp) c B j x A) :
+theorem final_counted {gp : FG.FGParams} {c : List (FG.FGBlock gp.n)} {B : FG.FGBlock gp.n}
+    {j x : Nat} {A : Finset (Fin gp.n)} (h : (counting gp).FinalizesBy c B j x A) :
     ∃ t cfg, replay (canon gp id) (link gp.genesis (c ++ [B])) = some t ∧
       CountedAt (canon gp id) (link gp.genesis (c ++ [B])) j cfg A (link gp.genesis (c ++ [B])) ∧
       ∀ v ∈ A, ∃ a ∈ (c ++ [B]).flatMap (·.atts), a.val = v ∧ a.fin = some (j, x) := by
@@ -289,7 +291,7 @@ private theorem final_counted {gp : FG.FGParams} {c : List (FG.FGBlock gp.n)} {B
       exact ⟨_, B', [], s, t, by simp, rfl, hs, ht, rfl, (hq A).mp hQ,
         Or.inl ⟨_, hb, rfl, hA.trans (congrFun hf _)⟩⟩
     · intro v hv
-      rw [hA, hf] at hv
+      rw [hA.trans (congrFun hf _)] at hv
       obtain ⟨a, ha, h⟩ := counting_named_finality _ hs B' hp v hv
       refine ⟨a, ?_, h⟩
       rw [← hl] at ha
@@ -298,13 +300,13 @@ private theorem final_counted {gp : FG.FGParams} {c : List (FG.FGBlock gp.n)} {B
       exact ha
 
 open Dynasty in
-private theorem leaves_counted {gp : FG.FGParams} {c : List (FG.FGBlock gp.n)}
+theorem leaves_counted {gp : FG.FGParams} {c : List (FG.FGBlock gp.n)}
     {B : FG.FGBlock gp.n} {j x : Nat} {A : Finset (Fin gp.n)}
-    (h : Leaves (counting gp) c B j x A) :
+    (h : (counting gp).LeavesBy c B j x A) :
     ∃ t cfg, replay (canon gp id) (link gp.genesis (c ++ [B])) = some t ∧
       CountedAt (canon gp id) (link gp.genesis (c ++ [B])) j cfg A (link gp.genesis (c ++ [B])) ∧
       ∀ v ∈ A, ∃ a ∈ (c ++ [B]).flatMap (·.atts), a.val = v ∧ a.h = j ∧ a.T = x ∧
-        (Justifies (counting gp) c B j x A → a.timeout = false) := by
+        ((counting gp).JustifiesBy c B j x A → a.timeout = false) := by
   have atts : ∀ B', link gp.genesis (c ++ [B]) = link gp.genesis c ++ [B'] →
       (link gp.genesis c ++ [B']).flatMap (·.atts) = (c ++ [B]).flatMap (·.atts) := by
     intro B' hl
@@ -337,7 +339,7 @@ private theorem leaves_counted {gp : FG.FGParams} {c : List (FG.FGBlock gp.n)}
         simp only [FG.ChainState.advance, hfields.2.2, hcf.2.2.1] at hj'
         omega
     · intro v hv
-      rw [hA, hf] at hv
+      rw [hA.trans hf] at hv
       rw [← atts B' hl]
       rcases counting_target s B' v hv with h | ⟨a, ha, h⟩
       · obtain ⟨a, ha, h⟩ := target_signers hs v h
@@ -370,7 +372,7 @@ private theorem leaves_counted {gp : FG.FGParams} {c : List (FG.FGBlock gp.n)}
       · rw [he, hfields.1, hcf.1] at hh'
         omega
     · intro v hv
-      rw [hA, hf] at hv
+      rw [hA.trans hf] at hv
       rw [← atts B' hl]
       obtain ⟨a, ha, h⟩ := counting_named_progress _ hs B' v hv
       refine ⟨a, ha, h.1, h.2.1, h.2.2, fun hJ => ?_⟩
@@ -418,8 +420,8 @@ finalizes `(j, x)` and one that leaves height `j` with entry `x'` name one entry
 theorem final_agrees (gp : FGParams) {c d : List (FGBlock gp.n)} {B D : FGBlock gp.n}
     {j x x' : Nat} {S T F : Finset (Fin gp.n)} (hu : Unforked gp.genesis (c ++ [B]) (d ++ [D]))
     (hc : Charged gp (c ++ [B]) F) (hd : Charged gp (d ++ [D]) F)
-    (hn : NoPair (c ++ [B]) (d ++ [D]) F) (hS : Finalizes (counting gp) c B j x S)
-    (hT : Leaves (counting gp) d D j x' T) : x = x' := by
+    (hn : NoPair (c ++ [B]) (d ++ [D]) F) (hS : (counting gp).FinalizesBy c B j x S)
+    (hT : (counting gp).LeavesBy d D j x' T) : x = x' := by
   obtain ⟨s, a, h1, k1, n1⟩ := final_counted hS
   obtain ⟨t, b, h2, k2, n2⟩ := leaves_counted hT
   obtain ⟨v, hv, hF⟩ := share hu hc hd hn h1 h2 k1 k2
@@ -433,8 +435,8 @@ theorem final_agrees (gp : FGParams) {c d : List (FGBlock gp.n)} {B D : FGBlock 
 theorem justified_agrees (gp : FGParams) {c d : List (FGBlock gp.n)} {B D : FGBlock gp.n}
     {j x x' : Nat} {S T F : Finset (Fin gp.n)} (hu : Unforked gp.genesis (c ++ [B]) (d ++ [D]))
     (hc : Charged gp (c ++ [B]) F) (hd : Charged gp (d ++ [D]) F)
-    (hn : NoPair (c ++ [B]) (d ++ [D]) F) (hS : Justifies (counting gp) c B j x S)
-    (hT : Justifies (counting gp) d D j x' T) : x = x' := by
+    (hn : NoPair (c ++ [B]) (d ++ [D]) F) (hS : (counting gp).JustifiesBy c B j x S)
+    (hT : (counting gp).JustifiesBy d D j x' T) : x = x' := by
   obtain ⟨s, a, h1, k1, n1⟩ := leaves_counted (Or.inl hS)
   obtain ⟨t, b, h2, k2, n2⟩ := leaves_counted (Or.inl hT)
   obtain ⟨v, hv, hF⟩ := share hu hc hd hn h1 h2 k1 k2
