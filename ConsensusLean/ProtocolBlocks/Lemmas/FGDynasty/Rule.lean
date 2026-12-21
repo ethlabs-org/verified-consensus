@@ -81,7 +81,7 @@ theorem dynastyQuorum_on {c : List (FGBlock gp.n)} {s : ChainState gp.n CanonApp
   rw [h]
   exact decide_eq_true_iff
 
-private theorem foldl_chain {n : Nat} (as : List (FG.Att n)) (σ : FG.ChainState n)
+theorem foldl_chain {n : Nat} (as : List (FG.Att n)) (σ : FG.ChainState n)
     (c : List (FG.FGBlock n)) :
     as.foldl FG.ChainState.processAtt { σ with chain := c } =
       { as.foldl FG.ChainState.processAtt σ with chain := c } := by
