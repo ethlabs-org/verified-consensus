@@ -178,6 +178,10 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
     (`AsChainShape.queueAccepted`): it carries the node's own wrapper of the parent, recursively, so one delivery
     brings the accepted chain from genesis. The model has no size limit or bandwidth charge: the same delivery deadline
     (`CommLog.Delivers`) applies however long the chain is.
+    Goldilocks receivers process the blocks oldest first (`specs/goldilocks/tex/shared/composition.tex` §"Model").
+    The proved acceptance relay uses this (`received_forward_accepted_before_of_released_at`,
+    `Lemmas/Growing/Simulation/Forward/Accepted`): without it, a child delivered before its parent is refused and
+    need not be delivered again.
 - **Release at the delivery's own time.** What a delivery makes a node emit, relay or acknowledge leaves at the
   delivery's time. A protocol has `deliverDuties : Time → List Duty` (default `[]`; a skeleton lists them as
   `deliverOrder`), and `Run.step` at `.deliver v o t` runs them on the processed node and then the gossip

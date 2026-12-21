@@ -373,10 +373,18 @@ $\mathsf{Sync}[a,b]$ & every block and AC message that an honest node sends
   receipt triggers nothing (an honest node forwards an object when it accepts
   it, composition \S``Model'');
   attestations with $\Delta_F$, in the same form; and \emph{acceptance relay}: a block that an
-  honest node accepts at $\tau\in[a,b]$ is accepted by every honest~$y$ whose
-  $\Sigma.F$ it extends before $\max(\tau,w_y)+\Delta$ (the protocol refuses a
-  block whose parent is missing and nothing delivers it again, so receipt
-  alone does not give acceptance; the old continuation claims assume the same
+  honest node accepts at $\tau\in[a,b]$ is accepted before
+  $\max(\tau,w_y)+\Delta$ by every honest~$y$ whose $\Sigma.F$ at that
+  deadline it extends (under
+  $\mathsf{NoColl}$ this follows from the delivery clause, applied to the
+  forwarded object, and the forwarding rule of composition \S``Model'': the accepting node forwards the
+  block with its accepted ancestors, oldest first, so $y$ processes the whole
+  chain in order before that deadline; $\Sigma.F$ only advances, so at each
+  step it is on the block's chain, and the blocks that $y$ lacks extend it;
+  receipt of the block alone would not
+  give acceptance, because the protocol refuses a block whose parent is
+  missing and nothing need deliver it again; the clause is stated because the
+  nodes below use it, and the old continuation claims assume the same
   ``acceptance relay'') &
   \texttt{CommLog.SyncUntil}, \texttt{PSync}; the strict deadline is the
   Lean half-open deadline (\S``Runs''); relay across sleep F-8\\
@@ -409,7 +417,8 @@ $\mathsf{Catch}(\kappa)$ & accepted-old-block catch-up
   $\bar g$ is accepted before $\bar g+\kappa$ by every honest node whose
   $\Sigma.F$ at $\bar g+\kappa$ it extends, with its needed ancestry & none
   for an abstract node run:
-  \texttt{PSync} gives delivery, not acceptance (bridge B1); on the engine's
+  \texttt{PSync} alone gives delivery, not acceptance (bridge B1; with the
+  forwarding rule see \S\ref{sec:healing-top}); on the engine's
   canonical simulation \texttt{catchRun\_of\_psync\_at} gives
   $\mathsf{Catch}(2\Delta)$ from a valid execution, $\mathsf{NoColl}$,
   \texttt{PSync} and every honest node awake from $\max(g,0)$\\
@@ -1532,11 +1541,11 @@ cut is assumed.  From the cut $c=t_{\slot(g)+3}$ this needs $c\geq g+\kappa$
 $t_{\slot(g+\kappa)+3}$; there $H$ is redefined, and no unbounded readiness
 wait is charged to $\mathsf{Settle}(\Delta)$.}
 {G1.1, G1.2, G0.3, F.2, F.3, C0.5}{paper proof (not in this repository).}{S.  The
-accepted-old-block bound~$\kappa$ is a regime premise: neither the
-acceptance-relay clause of $\mathsf{Sync}$ (acceptances at $\tau\geq g$) nor
-the $\mathsf{GST}$ convention (delivery, not acceptance, of old objects)
-gives it in an abstract node run (the engine supplies $\kappa=2\Delta$,
-\S``Premises'').  Its Lean proof, at $\kappa=2\Delta$ with the original cut
+accepted-old-block bound~$\kappa$ is a regime premise: the
+acceptance-relay clause of $\mathsf{Sync}$ covers only acceptances at
+$\tau\geq g$.  For the older ones the $\mathsf{GST}$ convention and the
+forwarding rule give $\kappa=\Delta$ (\S\ref{sec:healing-top}, $\mathsf{Catch}$;
+the engine supplies $\kappa=2\Delta$, \S``Premises'').  Its Lean proof, at $\kappa=2\Delta$ with the original cut
 only, is retired with HR.3 (\S\ref{sec:lean-status}, note~4).}
 
 \dagnode{HS.1}{Effective-phase viable-witness retention}{Under the shared
@@ -1745,9 +1754,13 @@ $\tau<\bar g$, with its needed ancestry, is accepted before $\bar g+\kappa$
 by every honest node~$y$ whose $\Sigma.F$ at $\bar g+\kappa$ it extends (in an
 AC trace: $\Fr.F$).  This is the HS shared premise
 \emph{accepted-old-block catch-up}~$\kappa$.  ($\mathsf{Sync}$'s acceptance
-relay covers only $\tau\geq g$.  $\mathsf{GST}(g)$ re-delivers objects sent
-before~$g$, but a block refused for a missing parent is not delivered again.
-This is about an abstract node run; on the engine's canonical simulation
+relay covers only $\tau\geq g$.  For $\tau<g$ the $\mathsf{GST}(g)$
+convention and the forwarding rule of composition \S``Model'' give
+$\mathsf{Catch}(\Delta)$, and so $\mathsf{Catch}(2\Delta)$, under
+$\mathsf{Healthy}(g)$ and $\mathsf{NoColl}$: the forwarded block comes with
+its accepted ancestors, so its processing before $\bar g+\Delta$ gives its
+acceptance.  The nodes below keep $\mathsf{Catch}$ as a premise.
+On the engine's canonical simulation
 $\mathsf{Catch}(2\Delta)$ is supplied when every honest node is awake
 from~$\bar g$, \S``Premises''.)
 With $\kappa>2\Delta$, the nodes below hold with
