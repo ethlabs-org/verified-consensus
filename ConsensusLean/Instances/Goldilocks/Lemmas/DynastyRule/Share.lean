@@ -1,6 +1,6 @@
 module
-public import ConsensusLean.Instances.Goldilocks.DynastyRule.Today
-public import ConsensusLean.Instances.Goldilocks.DynastyRule.Lemmas
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Today
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Captures
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -117,15 +117,16 @@ variable (gp : FGParams)
 /-- The rule on a chain that is not refused. -/
 theorem quorum_on {c : List (FGBlock gp.n)} {p : ChainState gp.n × Tables} (h : run gp c = some p)
     (A : Finset (Fin gp.n)) : (quorum gp).On c A ↔ p.2.Passes A := by
-  unfold QuorumRule.On quorum
-  simp only [h, decide_eq_true_eq]
+  unfold QuorumRule.On
+  rw [quorum_pass, h]
+  exact decide_eq_true_iff
 
 /-- **Healthy**: with less than a third of both tables in `F`, everybody else is a quorum. -/
 theorem honest_pass {c : List (FGBlock gp.n)} {p : ChainState gp.n × Tables}
     (h : run gp c = some p) {F : Finset (Fin gp.n)}
     (hF : ∀ C ∈ p.2.installed, Valset.Below (C.weights gp.n) F (1 / 3)) :
     (quorum gp).On c (Finset.univ \ F) := by
-  refine (quorum_on gp h _).mpr fun C hC => ?_
+  refine (quorum_on gp h _).mpr (Tables.passes_iff.mpr fun C hC => ?_)
   obtain ⟨h0, hb⟩ := hF C hC
   have he : mass (C.weights gp.n) (Finset.univ \ F) + mass (C.weights gp.n) F =
       total (C.weights gp.n) := Finset.sum_sdiff (Finset.subset_univ F)
@@ -142,7 +143,7 @@ theorem faulty_fail {c : List (FGBlock gp.n)} {p : ChainState gp.n × Tables}
       3 * mass (C.weights gp.n) F < 2 * total (C.weights gp.n)) : ¬ (quorum gp).On c F := by
   intro hq
   obtain ⟨C, hC, hF⟩ := hF
-  have := (quorum_on gp h F).mp hq C hC
+  have := Tables.passes_iff.mp ((quorum_on gp h F).mp hq) C hC
   omega
 
 /-- The tables that test the child of a chain, as snapshots; none for a refused chain. -/
@@ -165,10 +166,9 @@ theorem quorum_weighedBy (c : List (FGBlock gp.n)) (A : Finset (Fin gp.n)) :
   unfold snapshots
   cases h : run gp c with
   | none =>
-    unfold QuorumRule.On quorum
-    simp [h]
+    simp [quorum_none h A]
   | some s =>
-    rw [quorum_on gp h]
+    rw [quorum_on gp h, Tables.passes_iff]
     simp only [List.mem_map, forall_exists_index, and_imp, forall_apply_eq_imp_iff₂,
       Capture.snapshot_weights]
     exact ⟨fun H => ⟨by simp [Tables.installed], H⟩, fun H => H.2⟩

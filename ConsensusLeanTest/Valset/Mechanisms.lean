@@ -1,11 +1,11 @@
 module
-public import ConsensusLean.Instances.Goldilocks.DynastyRule.Counted
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Counted
 public import ConsensusLean.Instances.Goldilocks.TableRule.Host
-public import ConsensusLean.Instances.Goldilocks.TableRule.Count
-public import ConsensusLean.Instances.Goldilocks.TableRule.Active
+public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Count
+public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Active
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.FinCases
-public import ConsensusLean.Instances.Goldilocks.TableRule.Lemmas
+public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Runs
 
 public section
 

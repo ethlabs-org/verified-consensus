@@ -1,6 +1,6 @@
 module
-public import ConsensusLean.Instances.Goldilocks.DynastyRule.Agree
-public import ConsensusLean.Instances.Goldilocks.DynastyRule.Held
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Agree
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Held
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.FinalAgree
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Components
@@ -117,10 +117,7 @@ theorem faultyFail_of_tablesShort (hQ : P.fg.quorum = quorum P.fg) (h : TablesSh
   change P.fg.quorum.On _ _ at hF
   rw [hQ] at hF
   cases hr : run P.fg ((tr.state y k).fg.σ Y.root).chain with
-  | none =>
-    unfold QuorumRule.On quorum at hF
-    simp only [hr] at hF
-    cases hF
+  | none => exact quorum_none hr _ hF
   | some p => exact faulty_fail P.fg hr (h y k X Y hX hk hY hp p hr) hF
 
 /-- Cut `m` is a first honest acceptance of a block with the chain `c`, and shows its rows. -/

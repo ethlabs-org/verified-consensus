@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.Goldilocks.DynastyRule.Link
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Link
 public import ConsensusLean.Instances.Goldilocks.DynastyRule.Headline
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Defs
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
@@ -32,7 +32,7 @@ namespace Consensus.Goldilocks.DynastyRule
 open Model TableRule AsChainShape Shape Simulation
 
 /-- The node of the compiled chain shape: the same fields as in `goldilocksHost`. -/
-@[expose] noncomputable def compiledHost (S : Setup) (pub : Public) (hn : 1 ≤ pub.n) :
+noncomputable abbrev compiledHost (S : Setup) (pub : Public) (hn : 1 ≤ pub.n) :
     Host (compiled (goldilocks S)) pub where
   P := (S.params pub hn).toParams
   A := goldilocksNode (S.params pub hn)

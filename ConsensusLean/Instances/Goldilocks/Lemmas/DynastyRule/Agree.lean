@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.Goldilocks.DynastyRule.Certs
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Certs
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Certificates
 import ConsensusLean.Lemmas.Tactic.Linarith
 

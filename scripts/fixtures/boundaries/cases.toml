@@ -2102,6 +2102,78 @@ name = "static"
 surfaces = ["g"]
 exclude = ["Fx.Dynn"]'''], ['"Main", "Sol"]', '"Main", "Sol", "Inst", "Dyn"]']]
 
+# A shared proof layer (Fx.Lemmas) as the root: it reads no changing-set module (Fx.Dyn). Control.
+[IndependenceProofs]
+files."Fx/Dyn/D.lean" = "module\npublic import Fx.Spec.A\npublic def d : Nat := 0\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Init\npublic import Fx.Dyn.D"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec"]
+protected = true
+surface = "d"
+expose = true
+[[layer]]
+name = "Main"'''], ['trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]', '''protected_surfaces = ["d"]
+trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements", "Fx/Dyn"]
+
+[[independence]]
+name = "static proofs"
+modules = ["Fx.Lemmas"]
+exclude = ["Fx.Dyn"]'''], ['"Main", "Sol"]', '"Main", "Sol", "Dyn"]']]
+
+# A shared proof that imports the changing-set statement: the layer matrix refuses it,
+[IndependenceProofsImport]
+expect = "FAIL[import] Fx.Dyn.D (layer Dyn) imported by Fx.Lemmas.N (layer Lemmas)"
+files."Fx/Dyn/D.lean" = "module\npublic import Fx.Spec.A\npublic def d : Nat := 0\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Init\npublic import Fx.Dyn.D"]]
+edit."Fx/Lemmas/N.lean" = [['public import Fx.Lemmas.L', "public import Fx.Lemmas.L\npublic import Fx.Dyn.D"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec"]
+protected = true
+surface = "d"
+expose = true
+[[layer]]
+name = "Main"'''], ['trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]', '''protected_surfaces = ["d"]
+trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements", "Fx/Dyn"]
+
+[[independence]]
+name = "static proofs"
+modules = ["Fx.Lemmas"]
+exclude = ["Fx.Dyn"]'''], ['"Main", "Sol"]', '"Main", "Sol", "Dyn"]']]
+
+# and an approved exception does not help: the independence entry still refuses it.
+[IndependenceProofsReach]
+expect = "FAIL[independence] static proofs: Fx.Lemmas.N -> Fx.Dyn.D reaches the excluded Fx.Dyn"
+files."Fx/Dyn/D.lean" = "module\npublic import Fx.Spec.A\npublic def d : Nat := 0\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Init\npublic import Fx.Dyn.D"]]
+edit."Fx/Lemmas/N.lean" = [['public import Fx.Lemmas.L', "public import Fx.Lemmas.L\npublic import Fx.Dyn.D"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec"]
+protected = true
+surface = "d"
+expose = true
+[[layer]]
+name = "Main"'''], ['trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]', '''protected_surfaces = ["d"]
+trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements", "Fx/Dyn"]
+
+[[independence]]
+name = "static proofs"
+modules = ["Fx.Lemmas"]
+exclude = ["Fx.Dyn"]
+
+[[exception]]
+from = ["Fx.Lemmas.N"]
+to = ["Fx.Dyn.D"]
+reason = "fixture: an exception the independence check ignores"'''], ['"Main", "Sol"]', '"Main", "Sol", "Dyn"]']]
+
 # An entry without roots checks nothing.
 [IndependenceNoRoot]
 expect = "FAIL[config] [[independence]] static: selects no root"

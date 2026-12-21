@@ -1,30 +1,24 @@
 module
-public import ConsensusLean.Instances.Goldilocks.DynastyRule.Rule
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Rule
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
 
 public section
 
-/-! # Dynasty tables: the rule in the parameters, and three rotations -/
+/-! # What the dynasty tables apply
+
+Each table applies a prefix of the chain's requests, captured at one block (`capture_prefix`,
+`capture_of`), and three rotations install every earlier request (`installed_of_three_rotations`). -/
 
 namespace Consensus.Goldilocks.DynastyRule
 open FG TableRule
 
 variable {n : Nat} (gp : FGParams)
 
-/-- Block by block. -/
-theorem run_append (c : List (FGBlock gp.n)) (B : FGBlock gp.n) :
-    run gp (c ++ [B]) = (run gp c).bind fun s =>
-      (({ gp with quorum := s.2.rule } : FGParams).stateTransition s.1 B).map
-        fun σ' => (σ', s.2.rotate s.1 σ') := by
-  unfold run
-  rw [List.foldl_append]
-  rfl
-
 /-- The tables do not depend on the rule already in the parameters. -/
 theorem run_rule (Q : QuorumRule gp.n) (c : List (FGBlock gp.n)) :
     run { gp with quorum := Q } c = run gp c := by
   induction c using List.reverseRecOn with
-  | nil => rfl
+  | nil => exact (run_nil _).trans (run_nil gp).symm
   | append_singleton c B ih =>
     have h := run_append { gp with quorum := Q } c B
     rw [ih] at h
@@ -34,11 +28,11 @@ theorem run_rule (Q : QuorumRule gp.n) (c : List (FGBlock gp.n)) :
 theorem quorum_rule (Q : QuorumRule gp.n) : quorum { gp with quorum := Q } = quorum gp := by
   have h : (quorum { gp with quorum := Q }).pass = (quorum gp).pass := by
     funext c A
-    unfold quorum
-    dsimp only
     have hr := run_rule gp Q c
-    rw [hr]
-    cases run gp c <;> rfl
+    have h1 := quorum_pass { gp with quorum := Q } c A
+    rw [hr] at h1
+    have h2 := quorum_pass gp c A
+    cases h : run gp c <;> rw [h] at h1 h2 <;> exact h1.trans h2.symm
   cases h1 : quorum { gp with quorum := Q }
   cases h2 : quorum gp
   simp only [h1, h2] at h
@@ -67,7 +61,7 @@ theorem transition_chain {gp : FGParams} {σ σ' : ChainState gp.n} {B : FGBlock
 theorem run_chain {c : List (FGBlock gp.n)} {p : ChainState gp.n × Tables}
     (h : run gp c = some p) : p.1.chain = c := by
   induction c using List.reverseRecOn generalizing p with
-  | nil => cases h; rfl
+  | nil => rw [run_nil] at h; cases h; rfl
   | append_singleton c B ih =>
     obtain ⟨q, hq, ht, -⟩ := run_some_snoc gp h
     rw [transition_chain ht, ih hq]
@@ -75,7 +69,7 @@ theorem run_chain {c : List (FGBlock gp.n)} {p : ChainState gp.n × Tables}
 private theorem rotate_cases (T : Tables) {n : Nat} (σ σ' : ChainState n) :
     T.rotate σ σ' = T ∨ T.rotate σ σ' =
       ⟨T.current, T.next, ⟨T.next.index + 1, σ'.L, txs σ'.chain⟩, σ'.s⟩ := by
-  unfold Tables.rotate
+  rw [Tables.rotate_eq]
   split
   · exact Or.inr rfl
   · exact Or.inl rfl
@@ -86,7 +80,7 @@ theorem capture_prefix {c : List (FGBlock gp.n)} {p : ChainState gp.n × Tables}
     (h : run gp c = some p) : p.2.previous.requests <+: txs c ∧
       p.2.current.requests <+: txs c ∧ p.2.next.requests <+: txs c := by
   induction c using List.reverseRecOn generalizing p with
-  | nil => cases h; exact ⟨List.nil_prefix, List.nil_prefix, List.nil_prefix⟩
+  | nil => rw [run_nil] at h; cases h; exact ⟨List.nil_prefix, List.nil_prefix, List.nil_prefix⟩
   | append_singleton c B ih =>
     obtain ⟨q, hq, -, hT⟩ := run_some_snoc gp h
     obtain ⟨h1, h2, h3⟩ := ih hq
@@ -127,7 +121,7 @@ theorem capture_of {c : List (FGBlock gp.n)} {p : ChainState gp.n × Tables}
     (h : run gp c = some p) : p.2.previous.Of gp.genesis c ∧ p.2.current.Of gp.genesis c ∧
       p.2.next.Of gp.genesis c := by
   induction c using List.reverseRecOn generalizing p with
-  | nil => cases h; exact ⟨Or.inl ⟨rfl, rfl⟩, Or.inl ⟨rfl, rfl⟩, Or.inl ⟨rfl, rfl⟩⟩
+  | nil => rw [run_nil] at h; cases h; exact ⟨Or.inl ⟨rfl, rfl⟩, Or.inl ⟨rfl, rfl⟩, Or.inl ⟨rfl, rfl⟩⟩
   | append_singleton c B ih =>
     obtain ⟨q, hq, -, hT⟩ := run_some_snoc gp h
     have up : ∀ {C : Capture}, C.Of gp.genesis c → C.Of gp.genesis (c ++ [B]) := fun hC =>

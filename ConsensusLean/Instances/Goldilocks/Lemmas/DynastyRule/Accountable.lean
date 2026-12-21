@@ -1,6 +1,6 @@
 module
-public import ConsensusLean.Instances.Goldilocks.DynastyRule.Held
-public import ConsensusLean.Instances.Goldilocks.DynastyRule.Counted
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Held
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Counted
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section

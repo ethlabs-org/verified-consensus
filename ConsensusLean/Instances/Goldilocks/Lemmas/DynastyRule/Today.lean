@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.Goldilocks.DynastyRule.Rule
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Rule
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Rule
 
 public section
@@ -69,7 +69,8 @@ structure Same (c : List (FG.FGBlock gp.n)) (s : Dynasty.ChainState gp.n CanonAp
 private theorem passes_iff {c : List (FG.FGBlock gp.n)} {s : Dynasty.ChainState gp.n CanonApp}
     {p : FG.ChainState gp.n × Tables} (h : Same gp c s p) (A : Finset (Fin gp.n)) :
     p.2.Passes A ↔ dualQuorum s.cfg A := by
-  simp only [Tables.Passes, Tables.installed, List.mem_cons, List.not_mem_nil, or_false,
+  rw [Tables.passes_iff]
+  simp only [Tables.installed, List.mem_cons, List.not_mem_nil, or_false,
     forall_eq_or_imp, forall_eq]
   unfold dualQuorum
   rw [← h.previous, ← h.current]
@@ -91,14 +92,6 @@ private theorem log_step (a : CanonApp) (B : Dynasty.FGBlock gp.n) (s : FG.Chain
   congr 1
   exact List.filterMap_some
 
-private theorem run_snoc (c : List (FG.FGBlock gp.n)) (B : FG.FGBlock gp.n) :
-    run gp (c ++ [B]) = (run gp c).bind fun s =>
-      (({ gp with quorum := s.2.rule } : FG.FGParams).stateTransition s.1 B).map
-        fun σ' => (σ', s.2.rotate s.1 σ') := by
-  unfold run
-  rw [List.foldl_append]
-  rfl
-
 /-- **The two replays agree on every chain**: both refuse it, or both accept it with the same
 state and the same tables, by number, capture block and weights. -/
 theorem same (c : List (Dynasty.FGBlock gp.n)) :
@@ -107,16 +100,16 @@ theorem same (c : List (Dynasty.FGBlock gp.n)) :
       Same gp (c.map (·.toFGBlock)) s p) ∨
     (replay (canon gp epochOf) c = none ∧ run gp (c.map (·.toFGBlock)) = none) := by
   induction c using List.reverseRecOn with
-  | nil => exact Or.inl ⟨_, _, rfl, rfl, ⟨rfl, rfl, rfl, rfl, rfl, rfl, fun _ => rfl, rfl⟩⟩
+  | nil => exact Or.inl ⟨_, _, rfl, run_nil gp, ⟨rfl, rfl, rfl, rfl, rfl, rfl, fun _ => rfl, rfl⟩⟩
   | append_singleton c B ih =>
-    rw [replay_append, List.map_append, List.map_singleton, run_snoc]
+    rw [replay_append, List.map_append, List.map_singleton, run_append]
     rcases ih with ⟨s, ⟨σ, T⟩, hs, hp, h⟩ | ⟨hs, hp⟩
     swap
     · rw [hs, hp]; exact Or.inr ⟨rfl, rfl⟩
     obtain rfl : σ = { s.toChainState with chain := c.map (·.toFGBlock) } := h.state
     rw [hs, hp]
     have hQ : T.rule.On (c.map (·.toFGBlock)) = dualQuorum s.cfg :=
-      funext fun A => propext (decide_eq_true_iff.trans (passes_iff gp h A))
+      funext fun A => propext ((T.rule_on _ A).trans (passes_iff gp h A))
     have key := transition_eq gp epochOf s B (c.map (·.toFGBlock)) T.rule hQ
     simp only [Option.bind_some]
     rw [key]
@@ -151,7 +144,7 @@ theorem same (c : List (Dynasty.FGBlock gp.n)) :
           rw [hstart, hslot]; exact hr
         refine ⟨t, (_, ⟨T.current, T.next, ⟨T.next.index + 1, t.L,
           txs (c.map (·.toFGBlock) ++ [B.toFGBlock])⟩, t.s⟩), ht,
-          congrArg some (Prod.ext rfl (ite_eq_left hr')), ?_⟩
+          congrArg some (Prod.ext rfl ((T.rotate_eq _ _).trans (ite_eq_left hr'))), ?_⟩
         refine ⟨rfl, ?_, ?_, ?_, ?_, ?_, hslot, ?_⟩
         · rw [hC]; exact h.current
         · rw [hC]; exact h.next
@@ -178,7 +171,8 @@ theorem same (c : List (Dynasty.FGBlock gp.n)) :
         have hr' : ¬ (s.h < t.h ∧ 0 < t.hF ∧
             T.start ≤ slotOf (c.map (·.toFGBlock) ++ [B.toFGBlock]) t.F) := by
           rw [hstart, hslot]; exact hr
-        refine ⟨t, (_, T), ht, congrArg some (Prod.ext rfl (ite_eq_right hr')), ?_⟩
+        refine ⟨t, (_, T), ht,
+          congrArg some (Prod.ext rfl ((T.rotate_eq _ _).trans (ite_eq_right hr'))), ?_⟩
         exact ⟨rfl, by rw [hC]; exact h.previous, by rw [hC]; exact h.current,
           by rw [hC]; exact h.next, by rw [hC]; exact h.index, by rw [hC]; exact h.start, hslot,
           by rw [hC]; exact hl⟩
@@ -189,7 +183,8 @@ theorem quorum_eq : quorum gp = dynastyQuorum gp epochOf := by
     funext c A
     have hc : (c.map liftBlock).map (·.toFGBlock) = c := by
       rw [List.map_map]; exact List.map_id c
-    unfold quorum dynastyQuorum installedCfg
+    rw [quorum_pass]
+    unfold dynastyQuorum installedCfg
     dsimp only
     rcases same gp epochOf (c.map liftBlock) with ⟨s, p, hs, hp, h⟩ | ⟨hs, hp⟩
     · rw [hc] at hp h

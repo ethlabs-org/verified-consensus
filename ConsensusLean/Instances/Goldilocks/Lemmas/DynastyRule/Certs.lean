@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.Goldilocks.DynastyRule.Share
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Share
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Certificates
 
 public section
@@ -132,7 +132,7 @@ private theorem transition_congr (gp : FGParams) (Q R : QuorumRule gp.n) (σ : C
 theorem chainState_eq (gp : FGParams) (c : List (FGBlock gp.n)) :
     (counting gp).chainState c = (run gp c).map (·.1) := by
   induction c using List.reverseRecOn with
-  | nil => rfl
+  | nil => rw [run_nil]; rfl
   | append_singleton c B ih =>
     unfold FGParams.chainState at ih ⊢
     rw [List.foldl_append, ih, run_append]
@@ -144,7 +144,7 @@ theorem chainState_eq (gp : FGParams) (c : List (FGBlock gp.n)) :
       refine (transition_congr gp (quorum gp) p.2.rule p.1 B ?_).trans ?_
       · funext A
         rw [run_chain gp h]
-        exact propext ((quorum_on gp h A).trans decide_eq_true_iff.symm)
+        exact propext ((quorum_on gp h A).trans (p.2.rule_on c A).symm)
       · cases ({ gp with quorum := p.2.rule } : FGParams).stateTransition p.1 B <;> rfl
 
 theorem link_snoc (r : Nat) (c : List (FGBlock n)) (B : FGBlock n) :

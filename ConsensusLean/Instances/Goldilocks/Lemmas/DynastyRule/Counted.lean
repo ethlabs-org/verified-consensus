@@ -1,7 +1,7 @@
 module
-public import ConsensusLean.Instances.Goldilocks.DynastyRule.Lemmas
-public import ConsensusLean.Instances.Goldilocks.DynastyRule.Today
-public import ConsensusLean.Instances.Goldilocks.TableRule.Lemmas
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Captures
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Today
+public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Runs
 
 public section
 
@@ -54,7 +54,8 @@ private theorem Rel.tables {c : List (FGBlock n)} {T : Tables} {t : Counts} (h :
 private theorem Rel.passes {c : List (FGBlock n)} {T : Tables} {t : Counts} (h : Rel c T t)
     (A : Finset (Fin n)) : Passes (dynasty.tablesAt t c) A ↔ T.Passes A := by
   rw [h.tables]
-  unfold Passes Tables.Passes Tables.installed Capture.weights
+  rw [Tables.passes_iff]
+  unfold Passes Tables.installed Capture.weights
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, weightsOf_reqs,
     ne_eq, List.cons_ne_nil, not_false_eq_true, true_and]
 
@@ -63,7 +64,8 @@ private theorem rotate_cases (T : Tables) (t : Counts) (h : T.start = t.start)
     (T.rotate σ σ' = ⟨T.current, T.next, ⟨T.next.index + 1, σ'.L, txs σ'.chain⟩, σ'.s⟩ ∧
       t.rotate σ σ' = ⟨t.current, t.next, (requests σ'.chain).length, σ'.s⟩) ∨
     (T.rotate σ σ' = T ∧ t.rotate σ σ' = t) := by
-  unfold Tables.rotate Counts.rotate
+  rw [Tables.rotate_eq]
+  unfold Counts.rotate
   rw [h]
   by_cases hc : σ.h < σ'.h ∧ 0 < σ'.hF ∧ t.start ≤ slotOf σ'.chain σ'.F
   · rw [ite_eq_left hc, ite_eq_left hc]; exact Or.inl ⟨rfl, rfl⟩
@@ -75,7 +77,7 @@ private theorem run_rel (gp : FGParams) (c : List (FGBlock gp.n)) :
   induction c using List.reverseRecOn with
   | nil =>
     have z : Stands ([] : List (FGBlock gp.n)) ⟨0, gp.genesis, []⟩ 0 := ⟨List.nil_prefix, rfl⟩
-    exact Or.inl ⟨_, _, _, rfl, rfl, z, z, z, rfl, le_rfl, le_rfl⟩
+    exact Or.inl ⟨_, _, _, run_nil gp, rfl, z, z, z, rfl, le_rfl, le_rfl⟩
   | append_singleton c B ih =>
     have hd := dynasty.run_append gp c B
     rcases ih with ⟨σ, T, t, h1, h2, R⟩ | ⟨h1, h2⟩
@@ -87,7 +89,7 @@ private theorem run_rel (gp : FGParams) (c : List (FGBlock gp.n)) :
         split
         · refine congrArg some (QuorumStep.heightEvents_test_congr (funext fun A => propext ?_) _ _)
           rw [hch]
-          exact decide_eq_true_iff.trans ((R.passes A).trans decide_eq_true_iff.symm)
+          exact decide_eq_true_iff.trans ((R.passes A).trans (T.rule_on c A).symm)
         · rfl
       have h1' := run_append gp c B
       rw [h1, Option.bind_some] at h1'
@@ -119,7 +121,8 @@ private theorem rule_ext {Q R : QuorumRule n} (h : Q.pass = R.pass) : Q = R := b
 /-- **The mechanism `dynasty` counts with the dynasty rule.** -/
 theorem dynasty_quorum (gp : FGParams) : dynasty.quorum gp = quorum gp := by
   refine rule_ext (funext fun c => funext fun A => ?_)
-  unfold Mechanism.quorum Mechanism.tables quorum
+  rw [quorum_pass]
+  unfold Mechanism.quorum Mechanism.tables
   dsimp only
   rcases run_rel gp c with ⟨σ, T, t, h1, h2, R⟩ | ⟨h1, h2⟩
   · rw [h1, h2]; exact decide_eq_decide.mpr (R.passes A)
