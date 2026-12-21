@@ -128,7 +128,7 @@ private theorem acProposal_start_anchor {A : AC.ACState sp.n}
 /-- **No reorg one slot on, finite horizon**, under growing faults. A post-drain operational
 proposal `P` of slot `u`, by its proposer honest through `t_u + hold`, is an honest ancestor of the
 duty head of every proposal call at `t_{u+1}` of a node honest at that call. -/
-theorem UpTo.operational_proposal_below_next_parent_at [sp.toParams.fg.StockRule]
+theorem UpTo.operational_proposal_below_next_parent_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK fgHold)
     {p : Fin sp.n} {k u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
