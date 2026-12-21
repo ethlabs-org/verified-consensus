@@ -87,6 +87,31 @@ def ReadBinding (S : WSystem V) (I : Interface S) (r : S.Run) : Prop :=
     I.finalLog r g v i = I.commitLog r (I.readChain r g v i) ∧
     (S.trace r).read g v i = (I.transactions r (I.readChain r g v i)).eraseDups
 
+/-- Requests read from a header source, for a protocol family whose read holds more than its
+decoded header inputs (payload transactions), so that the read clause of `ReadBinding` does
+not apply. `ReadBinding` and every claim using it are unchanged; nothing requires this one.
+`src r g v i` lists the headers along the read chain of reader `v` at cut `i` for output `g`,
+in chain order, genesis excluded. The read chain is their roots and the finalized log is the
+committed log of the read chain, as in `ReadBinding`. The requests of the finalized log are the
+decoded inputs of the source's headers: request occurrences along the read chain, header by
+header in chain order, replays included (a request carried by two headers occurs twice), not
+the deduplicated read. The read itself is not identified with the decoded inputs.
+The requests clause reads each header's own input and does not go through the decoder: a
+clause on the decoder's entries alone holds for a decoder that decodes nothing, and keying the
+decoder by root would also need roots injective along the read. Its strength is the source.
+Reviewer-checked obligation, not stated in Lean: `src` is defined from the protocol family's
+own state and output alone, with no decoder, interface or proof witness. A source chosen by
+the adapter could be empty and hide requests; a model-owned source puts every header's request
+on the finalized log. Requests carried only in builder payloads are out of scope. Only the
+finalized read is prefix-monotone across cuts; confirmed reads are not. -/
+def FamilyRequestBinding (S : WSystem V) (I : Interface S) {H : Type} (root input : H → Nat)
+    (src : S.Run → S.schema.Id → V → Nat → List H) (r : S.Run) : Prop :=
+  ∀ g v i, i ≤ (S.trace r).cuts →
+    I.readChain r g v i = (src r g v i).map root ∧
+    I.finalLog r g v i = I.commitLog r (I.readChain r g v i) ∧
+    (I.finalLog r g v i).filterMap requestTx =
+      (src r g v i).flatMap fun h => Blocks.decodeTxs (input h)
+
 /-- Accountability provenance reuses L0 read histories; governing tables are a
 different projection and are deliberately not identified with these archives. -/
 def PathBinding (S : WSystem V) (I : Interface S) (r : S.Run) : Prop :=
@@ -154,28 +179,6 @@ def ExecutionData.atRun (E : ExecutionData S) (r : S.Run) : ExecutionData (S.atR
   eligibleTest := E.eligibleTest
   acceptedCheckpoint := E.acceptedCheckpoint
   signed := E.signed
-
-/-- Requests read from a header source, for a protocol family whose read holds more than its
-decoded header inputs (payload transactions), so that the read clause of `ReadBinding` does
-not apply. `ReadBinding` and every claim using it are unchanged; nothing requires this one.
-`src r g v i` lists the headers along the read chain of reader `v` at cut `i` for output `g`,
-in chain order, genesis excluded. The read chain is their roots, the decoder reads each root's
-input as that header's own input, and the finalized log is the committed log of the read
-chain. The read itself is not identified with the decoded inputs.
-Reviewer-checked obligation, not stated in Lean: `src` is defined from the protocol family's
-own state and output alone, with no decoder, interface or proof witness. A source chosen by
-the adapter could be empty and hide requests; with a model-owned source, the input clause
-fixes the decoded input of every header on the read, so no header's request is dropped.
-Requests carried only in builder payloads are out of scope. Two distinct headers with one root
-are a hash collision, covered by the protocol's collision excuse: the input clause reads the
-decoder by root, so it needs roots injective along the read. Only the finalized read is
-prefix-monotone across cuts; confirmed reads are not. -/
-def FamilyRequestBinding (S : WSystem V) (I : Interface S) (E : ExecutionData S) {H : Type}
-    (root input : H → Nat) (src : S.Run → S.schema.Id → V → Nat → List H) (r : S.Run) : Prop :=
-  ∀ g v i, i ≤ (S.trace r).cuts →
-    I.readChain r g v i = (src r g v i).map root ∧
-    (src r g v i).map ((E.decoder r).input ∘ root) = (src r g v i).map input ∧
-    I.finalLog r g v i = I.commitLog r (I.readChain r g v i)
 
 /-- Explicit environment convention in the opaque-transaction model, consumed
 only by the integrity row, not by safety. Request authentication is not modelled. -/
