@@ -2206,6 +2206,7 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientStep
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Entry
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Finality
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.FinalityPair
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.HonestRow
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Quorum
