@@ -4,13 +4,14 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
-/-! # The fault count is an extra premise
+/-! # The fault count is not stated separately
 
-The healthy case of `TableRule.Correct` does not bound the number of faulty validators. Adding that
-bound gives `Healthy`, so the claims with it follow. -/
+The healthy case of `TableRule.Correct` does not state a bound on the number of faulty validators.
+`FaultsBelow` implies one on every run with a node honest at time zero, because it charges the
+genesis table (`count_of_faultsBelow`). So this healthy case and the one with `Healthy` agree there. -/
 
 namespace Consensus.Goldilocks.TableRule
-open Model
+open Model FG
 
 section Run
 variable {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V] [DecidableEq V]
@@ -47,6 +48,23 @@ theorem healthy_mono {h h' : Time → Prop} {s o a} (H : RunTable L K rho h s o 
   sleepyLive := H.sleepyLive
   healedSafe cap g hc hg i gst h := H.healedSafe cap g hc hg i gst (hh gst h)
   persists := H.persists
+
+/-- **The weight bound implies the count**: at time zero every head is genesis, whose table gives
+every key weight one and is charged with all faults up to the horizon. -/
+theorem count_of_faultsBelow {M : Mechanism} {N : Host F (pubOf E)} (hF : M.applied M.start ≠ [])
+    {v : V} (h0 : headAt N rho v 0 = []) (hv : rho.point.HonestAt v 0)
+    (h : FaultsBelow K M N rho) :
+    (rho.point.faultCount rho.horizon : ℚ) < K.params.β * Fintype.card V := by
+  obtain ⟨k, hk⟩ := List.exists_mem_of_ne_nil _ hF
+  have mem : [] ∈ tablesOf M N ([] : List (FGBlock N.P.n)) := by
+    change [] ∈ (M.applied M.start).map fun k => (requests ([] : List (FGBlock N.P.n))).take k
+    exact List.mem_map.mpr ⟨k, hk, by simp [requests, txs]⟩
+  have unit : ∀ X : Finset V, weightIn rho [] X = X.card := fun X => by
+    change ∑ v ∈ X, 1 = X.card
+    simp
+  have := (h v 0 ⟨Nat.zero_le _, hv⟩ [] (Or.inl h0.symm) [] mem).2
+  rw [unit, unit, Finset.card_univ] at this
+  exact this
 
 end Run
 

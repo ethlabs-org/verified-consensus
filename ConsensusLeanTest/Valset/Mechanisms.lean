@@ -1,6 +1,8 @@
 module
 public import ConsensusLean.Instances.Goldilocks.DynastyRule.Counted
 public import ConsensusLean.Instances.Goldilocks.TableRule.Host
+public import ConsensusLean.Instances.Goldilocks.TableRule.Count
+public import ConsensusLean.Instances.EpbsGoldilocks.DynastyHost
 public import ConsensusLean.Instances.Goldilocks.TableRule.Lemmas
 
 public section
@@ -135,6 +137,27 @@ theorem counts_with (S : Setup) (M : Mechanism) (pub : Public) (hn : 1 ≤ pub.n
     let N := goldilocksHost { S with quorum := M.quorum } pub hn
     N.P.n = pub.n ∧ N.P.fg.quorum = M.quorum N.P.fg :=
   ⟨rfl, (M.quorum_rule _ _).symm⟩
+
+/-- The ePBS node counts with dynasties in the ePBS headline. -/
+theorem epbs_counts (ep : EpbsGoldilocks.EpbsParams) (pub : Public) (hn : 1 ≤ pub.n) :
+    let N := EpbsGoldilocks.epbsHost (EpbsGoldilocks.withDynasties ep) pub hn
+    N.P.n = pub.n ∧ N.P.fg.quorum = dynasty.quorum N.P.fg :=
+  ⟨rfl, (dynasty.quorum_rule _ _).symm⟩
+
+/-- At the Goldilocks node, the weight bound of dynasties implies the count of all faulty. -/
+theorem goldilocks_count {S : Setup} {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
+    {hn : 1 ≤ (pubOf E).n} {rho : Run (goldilocksFamily S) E} {K : Advert} {v : V}
+    (hv : rho.point.HonestAt v 0) (h : FaultsBelow K dynasty (goldilocksHost S (pubOf E) hn) rho) :
+    (rho.point.faultCount rho.horizon : ℚ) < K.params.β * Fintype.card V :=
+  count_of_faultsBelow (by simp [dynasty]) rfl hv h
+
+/-- The same at the ePBS node. -/
+theorem epbs_count {ep : EpbsGoldilocks.EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
+    {E : Env V} {hn : 1 ≤ (pubOf E).n} {rho : Run (EpbsGoldilocks.epbsFamily ep) E} {K : Advert}
+    {v : V} (hv : rho.point.HonestAt v 0)
+    (h : FaultsBelow K dynasty (EpbsGoldilocks.epbsHost ep (pubOf E) hn) rho) :
+    (rho.point.faultCount rho.horizon : ℚ) < K.params.β * Fintype.card V :=
+  count_of_faultsBelow (by simp [dynasty]) rfl hv h
 
 end Consensus.Goldilocks.TableRule
 end

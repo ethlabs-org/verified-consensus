@@ -30,11 +30,12 @@ What it covers and what it does not:
   `goldilocksHost` and `epbsHost`, with their named leaders, adverts and deadlines.
 * Requests change finality votes only. The committees of the available chain and the proposers
   stay as they are.
-* **Exited validators.** The healthy case bounds the faulty by their weight in the tables, not by
-  their number, so exited validators do not count towards the finality bound. They must stay awake
-  while honest, and they count in any committee that selects them. A setup that uses all validators
-  as its committee so needs fewer than half of everyone faulty, exited ones included. The sleepy and
-  outage cases still count all validators, as for a fixed set.
+* **Exited validators still count.** The healthy case charges all faults up to the horizon to every
+  table that an honest node ever used. The genesis table is one of them, and every key weighs one
+  there. So fewer than a third of all validators may be faulty by the end of the run, exited ones
+  included, even if no table in use then gives them weight. Exited validators must also stay awake
+  while honest, and they count in any committee that selects them. The sleepy and outage cases count
+  all validators, as for a fixed set.
 * Every key starts with weight one; a key has weight zero only after an exit.
 * Requests are not authenticated and deposits not funded. Anyone can submit a forged large deposit
   or forged exits, honest proposers include them, and honest validators can exit in mass. Forged
@@ -114,7 +115,8 @@ def weightIn (H : List Tx) (X : Finset V) : Nat :=
 /-- Healthy from GST `g`, apart from finality: synchrony from `g`; every honest validator awake
 from `g` on, one that has exited included; the second message class at most `fgDelay` message delays
 slow; and fewer than `βK` of every nonempty committee compromised by the horizon. This is `Healthy`
-without its bound on the number of faulty validators; `FaultsBelow` bounds their weight instead. -/
+without its bound on the number of faulty validators, which `FaultsBelow` implies through the genesis
+table. -/
 def HealthyService (g : Time) : Prop :=
   rho.log.PSync rho.point g ∧
     (∀ v t, max g 0 ≤ t → t ≤ rho.horizon → rho.point.HonestAt v t → E.awake v t = true) ∧

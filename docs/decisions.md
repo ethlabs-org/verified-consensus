@@ -426,11 +426,11 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   restriction. The standard and Goldilocks values β = ⅓ and βK = ½ satisfy it. The healthy generic
   reductions separately require `HealthyBetaFit` (β ≤ ⅓) and `CommitteeHalfFit` (βK ≤ ½), discharged
   by the instance. Population thresholds serve population claims; committee bounds serve committee-counted claims.
-- **Healthy bounds with dynasties.** Today's dynasty headline bounds the faulty twice in the healthy case: fewer
-  than a third of all validators by count, exited ones included, and less than a third of the weight of every table
-  in use. Its replacement (`TableRule/Statement`) keeps only the weight bound; the old case is the new one plus the
-  count (`TableRule.healthy_iff`). In both, exited validators must stay awake while honest, and they count in any
-  committee that selects them, because the available chain keeps its own committee.
+- **Healthy bounds with dynasties.** The healthy case charges all faults up to the horizon to every table that an
+  honest node ever used, genesis included. So fewer than a third of all validators may be faulty by the end of the
+  run, exited ones included, whether or not the statement also names that count. This holds for today's dynasty
+  headline and for the draft of its replacement (`TableRule/Statement`). Exited validators must also stay awake while
+  honest, and they count in any committee that selects them, because the available chain keeps its own committee.
 - **Node-level regime rows.** The node-level rows R.1, R.2, R.7 and R.8 (`Milestones/Statements/Regimes/{Sleepy,
   Always}`) are proved milestones, and the obligations proof uses their definitions. The node-level rows R.3–R.6
   (healed, final, outage, weak continuation) are not stated: R.3–R.5 correspond to the generic rows `healedSafe`,
