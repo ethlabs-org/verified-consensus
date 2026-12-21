@@ -59,7 +59,7 @@ theorem mem_viableHeads_of_line_top [P.fg.StockRule] (hr : st.Reachable acp₀) 
     by_contra hn
     push Not at hn
     obtain ⟨Z, -, hZX, hZh, Y, hY, a, ha, haH, hah, haT⟩ :=
-      entry_att_of_lt hr hq hX (st.hmax - 1) (by omega) (by omega)
+      entry_att_of_lt hr (certRows_of_card hr hq) hX (st.hmax - 1) (by omega) (by omega)
     obtain ⟨E, hE, hEX, hEh, hET⟩ :=
       Goldilocks.Store.entry_at_height P ACP hr hX (h := st.hmax - 1) (by omega) (by omega)
     have hZT : (st.σ Z.root).Th = E.root := by
@@ -95,7 +95,8 @@ theorem mem_viableHeads_of_line_top [P.fg.StockRule] (hr : st.Reachable acp₀) 
   · exact Or.inr ⟨by omega, Or.inl hj⟩
   refine Or.inr ⟨by omega, Or.inr ?_⟩
   -- the justification is at `B`'s height, honestly targeted, so `B`'s own entry
-  obtain ⟨Y, hY, a, ha, haH, haHa, haT⟩ := J_honest_att hr hq (H := H) (by omega)
+  obtain ⟨Y, hY, a, ha, haH, haHa, haT⟩ :=
+    J_honest_att hr (certRows_of_card hr hq) (H := H) (by omega)
   rcases hT Y hY a ha haH haHa st.J hJt haT.symm with hJB | hBJ
   · exact hJB
   obtain ⟨E, hE, hEB, hEh, hET⟩ :=

@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 
 /-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
 * `Healing/Retention/Prefix.lean`
@@ -19,19 +19,16 @@ theorem entry_at_height {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st 
     ∃ Z ∈ st.tree, st.Anc Z C ∧ (st.σ Z.root).h = h ∧ (st.σ Z.root).Th = Z.root :=
   Goldilocks.Store.entry_at_height P ACP hr hC h1 hle
 
-/-- **A chain that left an entry carries an honest attestation naming it** (the contrapositive of
-`Store.entry_kept`, G0.2 (f)): fewer than `q` faulty validators cannot leave a height. -/
-theorem honest_att_of_left {P : Goldilocks.Params} [P.fg.StockRule] {ACP : Type} {acp₀ : ACP}
-    {st : Store P ACP}
-    (hr : st.Reachable acp₀) {H : Set (Fin P.n)} (hq : Hᶜ.ncard < P.fg.q)
-    {E C : NodeBlock P ACP} (hET : (st.σ E.root).Th = E.root) (hEC : st.Anc E C)
+/-- **A chain that left an entry carries an attestation in `G` naming it** (G0.2 (f)), when every
+certificate has one. -/
+theorem honest_att_of_left {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
+    (hr : st.Reachable acp₀) {G : FG.Att P.n → Prop} (hG : st.CertRows G)
+    {E C : NodeBlock P ACP} (hE : E ∈ st.tree) (hC : C ∈ st.tree)
+    (hET : (st.σ E.root).Th = E.root) (hEC : st.Anc E C)
     (hlt : (st.σ E.root).h < (st.σ C.root).h) :
-    ∃ W ∈ st.tree, ∃ att ∈ W.fgPayload, att.T = E.root ∧ att.val ∈ H := by
-  by_contra hn
-  push Not at hn
-  have := (Goldilocks.Store.entry_kept P ACP hr hq hn hEC hET).1
-  omega
-
+    ∃ W ∈ st.tree, ∃ att ∈ W.fgPayload, att.T = E.root ∧ G att :=
+  let ⟨W, hW, _, a, ha, ⟨_, haT⟩, hGa⟩ := hG.left_row hr hE hC hEC hlt
+  ⟨W, hW, a, ha, haT.trans hET, hGa⟩
 
 end Consensus.ProtocolBlocks
 

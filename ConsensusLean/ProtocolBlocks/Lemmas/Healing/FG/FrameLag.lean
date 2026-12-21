@@ -67,7 +67,7 @@ theorem key_le_of_relay [P.fg.StockRule] {acp₀ : A.Payload} {stx stz : Store P
     have hJh : stz.hj < (stx.σ stx.J.root).h := by
       rcases hentry with ⟨-, hzero⟩ | ⟨hh, -⟩ <;> omega
     have hFJ := hancz _ _ ((F_anc_of_hj_lt_of_safe hRz hRx hU hsubz hsubx
-      hV hsafe hJx hJh).mono hsubx) hJz
+      (certsAgreeWith_of_safe hRz hRx hV hsafe) hJx hJh).mono hsubx) hJz
     have hσj := hσ hBjz hBj
     have := (jMax_iff _).mp (jMax_of_reachable hRz) Bj hBjz _ hJz (by rw [hσj, hBjJ]) hFJ
     rw [hσj] at this
