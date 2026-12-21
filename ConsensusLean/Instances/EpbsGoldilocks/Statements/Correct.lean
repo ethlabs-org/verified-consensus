@@ -40,13 +40,15 @@ def epbsAdvert (ep : EpbsParams) : Advert where
   are accountable or a hash collision was seen. These are the rows of `RunTable` that assume no
   regime, so the table is taken at regimes that never hold;
 * if the timeout is at least three times the number of FG slots, the protocol is `Correct`: every
-  valid run, with any finite set of validators in any environment, meets the whole table; the
-  regimes occur among any finite set of validators large enough for the fractions (`Params.Room`);
-  and on every run that respects the schedule and sleep rules, the table holds or a signature was
-  forged, a membership credential failed, or the selection is inadmissible (`BindingFailure`).
+  valid run, with any finite set of validators in any environment, meets the whole table, each
+  regime row up to a hash collision seen by honest nodes; the regimes occur among any finite set
+  of validators large enough for the fractions (`Params.Room`); and on every run that respects the
+  schedule and sleep rules, the table holds or a signature was forged, a membership credential
+  failed, or the selection is inadmissible (`BindingFailure`).
 
 At least two FG slots is the standing bound of every `EpbsParams` (`two_le_fgSlots`). There is no
-further hypothesis.
+further hypothesis. The laws of the trace and adequacy hold for every protocol of the model
+(`sysOf_laws`, `sysOf_adequate`) and are not restated.
 
 Liveness is about transactions submitted to awake, honest nodes, and it is met through beacon
 blocks alone: an honest proposer writes its mempool into the beacon block's input, which every

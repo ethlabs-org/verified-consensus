@@ -11,8 +11,8 @@ public section
 `Correct` (`Spec/Correct`) states correctness on single runs of the execution model;
 `CorrectProtocol` (`Spec/Problem/CorrectProtocol`) states it on an abstract system with a progress
 reader. For leaders that observe the family's own participation role (`Leaders.Observes`) the two
-property tables are equivalent (`runCorrect_iff_behaviour`), and the system-level witnesses give the
-one-run ones (`occurs_of_realizable`). The proofs work on the system-level definition. -/
+property tables are equivalent (`runCorrect_iff_behaviour`), and so are the whole definitions,
+witnesses included (`correct_iff_system`). The proofs work on the system-level definition. -/
 
 namespace Consensus
 
@@ -178,31 +178,103 @@ theorem Correct.with_excuses (h : Correct L K) {rho : Run F E} (hs : rho.Structu
     exact .inl (h.runs V E rho
       (rho.executionValid_iff_structuralValid.2 ⟨hs, hb.1, hb.2.1, hb.2.2⟩))
 
+/-- The system's log is eager exactly when the run's is. -/
+private theorem eager_iff (rho : Run F E) (g : Time) :
+    ((sysOf O F V).log ⟨E, rho⟩).EagerFrom ((sysOf O F V).pt ⟨E, rho⟩) g ↔
+      rho.log.EagerFrom rho.point g := by
+  refine ⟨fun h => ⟨?_, ?_, h.txs⟩, sysOf_eagerFrom rho⟩
+  · intro v o t hs hv w a ha hah hw haw
+    exact (sysOf_recv_iff ⟨E, rho⟩ w o a).1
+      (h.recv v ⟨E, o⟩ t ((sysOf_sent_iff ⟨E, rho⟩ v o t).2 hs) hv w a ha hah hw haw)
+  · intro w o t hr
+    exact h.quiet w ⟨E, o⟩ t ((sysOf_recv_iff ⟨E, rho⟩ w o t).2 hr)
+
+omit [Fintype V] [DecidableEq V] in
+/-- Growth activity contains an active liveness claim. -/
+private theorem GrowthActive.txLiveActive {p : EnvPoint V} {c start D : Time}
+    (h : GrowthActive c start D p) : p.TxLiveActive c start D := by
+  obtain ⟨u, w, x, τ, t₁, κ, t', hne, h0, hτ, -, -, -, hH, hd, hu, ha, hx, ho, -, -, -, hw⟩ := h
+  exact ⟨x, τ, t', u, w, h0, fun hf => hu.1 (p.faultyAt_mono hτ hf), ha, hx, hne.symm,
+    fun s hs => hne.symm (ho w s hs), hd, hH, hw⟩
+
 /-- The system-level witnesses give the one-run ones. -/
 theorem occurs_of_realizable (hL : L.Observes)
     (h : Realizable (sysOf O F V) (L.progress V) K.contract) : Occurs L K (regimes L K) V where
   sleepy cap i Δ ΔF h₁ h₂ := by
+    obtain ⟨⟨E, rho⟩, ⟨⟨hv, hc, hst⟩, ha, hf⟩, ⟨hs, hp, ht⟩⟩ := h.sleepy cap i Δ ΔF h₁ h₂
+    exact ⟨E, rho, ⟨ha, hf, hv, hc⟩, hst, ⟨(sleepy_iff hL rho).1 hs, hp⟩, ht⟩
+  sleepyGrowth cap i Δ ΔF h₁ h₂ := by
     obtain ⟨⟨E, rho⟩, hv, hc, ha, hf, ⟨hs, hp, -⟩, hg⟩ := h.sleepyGrowth cap i Δ ΔF h₁ h₂
-    exact ⟨E, rho, ⟨ha, hf, hv, hc⟩, (sleepy_iff hL rho).1 hs, hp, hg⟩
+    exact ⟨E, rho, ⟨ha, hf, hv, hc⟩, ⟨(sleepy_iff hL rho).1 hs, hp⟩, hg⟩
   fewAwake cap hc ho k hk hθ := by
     obtain ⟨i, hi⟩ := h.sleepyStress cap (nonfinal hc) ho k hk hθ
     refine ⟨i, fun Δ ΔF h₁ h₂ => ?_⟩
-    obtain ⟨⟨E, rho⟩, ⟨⟨hv, hx, -⟩, ha, hf⟩, ⟨hs, hp, ht⟩, hw⟩ := hi Δ ΔF h₁ h₂
-    exact ⟨E, rho, ⟨ha, hf, hv, hx⟩, (sleepy_iff hL rho).1 hs, hp, hw, ht⟩
+    obtain ⟨⟨E, rho⟩, ⟨⟨hv, hx, hst⟩, ha, hf⟩, ⟨hs, hp, ht⟩, hw⟩ := hi Δ ΔF h₁ h₂
+    exact ⟨E, rho, ⟨ha, hf, hv, hx⟩, hst, ⟨(sleepy_iff hL rho).1 hs, hp⟩, ht, hw⟩
   healthy cap i Δ ΔF g h₁ h₂ h₃ h₄ := by
-    obtain ⟨⟨E, rho⟩, hv, hc, ha, hf, ⟨-, hs, hp, -⟩, hg⟩ :=
-      h.healthyGrowth cap i Δ ΔF g h₁ h₂ h₃ h₄
-    exact ⟨E, rho, ⟨ha, hf, hv, hc⟩, (healthy_iff hL rho g).1 hs, hp, hg⟩
-  healed cap i Δ ΔF g h₁ h₂ h₃ h₄ := by
-    obtain ⟨⟨E, rho⟩, ⟨⟨hv, hc, -⟩, ha, hf⟩, ⟨-, hs, hp, -⟩, hg⟩ :=
+    obtain ⟨⟨E, rho⟩, ⟨⟨hv, hc, hst⟩, ha, hf⟩, ⟨he, hs, hp, ht⟩, hg⟩ :=
       h.healthy cap i Δ ΔF g h₁ h₂ h₃ h₄
-    exact ⟨E, rho, ⟨ha, hf, hv, hc⟩, (healthy_iff hL rho g).1 hs, hp, hg⟩
+    exact ⟨E, rho, ⟨ha, hf, hv, hc⟩, hst,
+      ⟨(eager_iff rho g).1 he, (healthy_iff hL rho g).1 hs, hp⟩, ht, hg⟩
+  healthyGrowth cap i Δ ΔF g h₁ h₂ h₃ h₄ := by
+    obtain ⟨⟨E, rho⟩, hv, hc, ha, hf, ⟨he, hs, hp, -⟩, hg⟩ :=
+      h.healthyGrowth cap i Δ ΔF g h₁ h₂ h₃ h₄
+    exact ⟨E, rho, ⟨ha, hf, hv, hc⟩, ⟨(eager_iff rho g).1 he, (healthy_iff hL rho g).1 hs, hp⟩, hg⟩
   outage Δ ΔF k h₁ h₂ := by
+    obtain ⟨⟨E, rho⟩, T, b₀, b₁, ⟨⟨hv, hc, hst⟩, ha, hf⟩, ho, hact, hk⟩ := h.outage Δ ΔF k h₁ h₂
+    subst ha
+    exact ⟨E, rho, T, b₀, b₁, ⟨rfl, hf, hv, hc⟩, hst, (outage_iff hL rho _ _ _).1 ho, hk, hact⟩
+  outageGrowth Δ ΔF k h₁ h₂ := by
     obtain ⟨⟨E, rho⟩, T, b₀, b₁, u, κ, hv, hc, ha, hf, ho, hact, hk, hu, hκ, huf, w, t, h3, h4, h5,
       h6⟩ := h.outageGrowth Δ ΔF k h₁ h₂
     subst ha
     exact ⟨E, rho, T, b₀, b₁, u, κ, ⟨rfl, hf, hv, hc⟩, (outage_iff hL rho _ _ _).1 ho, hk, hact,
       hu, hκ, huf, w, t, h3, h5, h4, h6⟩
+
+/-- The one-run witnesses give the system-level ones: `Occurs` drops nothing. -/
+theorem realizable_of_occurs (hL : L.Observes) (h : Occurs L K (regimes L K) V) :
+    Realizable (sysOf O F V) (L.progress V) K.contract where
+  sleepy cap i Δ ΔF h₁ h₂ := by
+    obtain ⟨E, rho, ⟨ha, hf, hv, hc⟩, hst, ⟨hs, hp⟩, ht⟩ := h.sleepy cap i Δ ΔF h₁ h₂
+    exact ⟨⟨E, rho⟩, ⟨⟨hv, hc, hst⟩, ha, hf⟩, (sleepy_iff hL rho).2 hs, hp, ht⟩
+  sleepyGrowth cap i Δ ΔF h₁ h₂ := by
+    obtain ⟨E, rho, ⟨ha, hf, hv, hc⟩, ⟨hs, hp⟩, hg⟩ := h.sleepyGrowth cap i Δ ΔF h₁ h₂
+    exact ⟨⟨E, rho⟩, hv, hc, ha, hf, ⟨(sleepy_iff hL rho).2 hs, hp, hg.txLiveActive⟩, hg⟩
+  sleepyStress cap hc ho k hk hθ := by
+    obtain ⟨i, hi⟩ := h.fewAwake cap (by rcases hc with rfl | rfl <;> decide) ho k hk hθ
+    refine ⟨i, fun Δ ΔF h₁ h₂ => ?_⟩
+    obtain ⟨E, rho, ⟨ha, hf, hv, hx⟩, hst, ⟨hs, hp⟩, ht, hw⟩ := hi Δ ΔF h₁ h₂
+    exact ⟨⟨E, rho⟩, ⟨⟨hv, hx, hst⟩, ha, hf⟩, ⟨(sleepy_iff hL rho).2 hs, hp, ht⟩, hw⟩
+  healthy cap i Δ ΔF g h₁ h₂ h₃ h₄ := by
+    obtain ⟨E, rho, ⟨ha, hf, hv, hc⟩, hst, ⟨he, hs, hp⟩, ht, hg⟩ :=
+      h.healthy cap i Δ ΔF g h₁ h₂ h₃ h₄
+    exact ⟨⟨E, rho⟩, ⟨⟨hv, hc, hst⟩, ha, hf⟩,
+      ⟨(eager_iff rho g).2 he, (healthy_iff hL rho g).2 hs, hp, ht⟩, hg⟩
+  healthyGrowth cap i Δ ΔF g h₁ h₂ h₃ h₄ := by
+    obtain ⟨E, rho, ⟨ha, hf, hv, hc⟩, ⟨he, hs, hp⟩, hg⟩ :=
+      h.healthyGrowth cap i Δ ΔF g h₁ h₂ h₃ h₄
+    exact ⟨⟨E, rho⟩, hv, hc, ha, hf,
+      ⟨(eager_iff rho g).2 he, (healthy_iff hL rho g).2 hs, hp, hg.txLiveActive⟩, hg⟩
+  outage Δ ΔF k h₁ h₂ := by
+    obtain ⟨E, rho, T, b₀, b₁, ⟨ha, hf, hv, hc⟩, hst, ho, hk, hact⟩ := h.outage Δ ΔF k h₁ h₂
+    subst ha
+    exact ⟨⟨E, rho⟩, T, b₀, b₁, ⟨⟨hv, hc, hst⟩, rfl, hf⟩, (outage_iff hL rho _ _ _).2 ho, hact, hk⟩
+  outageGrowth Δ ΔF k h₁ h₂ := by
+    obtain ⟨E, rho, T, b₀, b₁, u, κ, ⟨ha, hf, hv, hc⟩, ho, hk, hact, hu, hκ, huf, w, t, h3, h5, h4,
+      h6⟩ := h.outageGrowth Δ ΔF k h₁ h₂
+    subst ha
+    exact ⟨⟨E, rho⟩, T, b₀, b₁, u, κ, hv, hc, rfl, hf, (outage_iff hL rho _ _ _).2 ho, hact, hk,
+      hu, hκ, huf, w, t, h3, h4, h5, h6⟩
+
+/-- **The one-run definition is the system-level one**: correct, with regimes that occur wherever
+there is room, exactly when `CorrectProtocol` holds at every finite validator type. -/
+theorem correct_iff_system (hL : L.Observes) :
+    (Correct L K ∧ ∀ (V : Type) [Fintype V] [DecidableEq V], K.params.Room (Fintype.card V) →
+      Occurs L K (regimes L K) V) ↔
+    ∀ (V : Type) [Fintype V] [DecidableEq V],
+      CorrectProtocol (sysOf O F V) (L.progress V) K.contract :=
+  ⟨fun h V _ _ => h.1.system hL V fun hr => realizable_of_occurs hL (h.2 V hr),
+    fun h => ⟨.of_system hL h, fun V _ _ hr => occurs_of_realizable hL ((h V).realizable hr)⟩⟩
 
 /-- A progress reader over the model's external data is the leaders' one if it reads each leader
 pattern, and each bound on the validators not ready, as they do. -/
