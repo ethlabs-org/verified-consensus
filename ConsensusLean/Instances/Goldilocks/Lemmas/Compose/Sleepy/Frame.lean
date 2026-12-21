@@ -84,29 +84,6 @@ theorem floor_or_crossing_of [sp.toParams.fg.StockRule]
 
 end Geometry
 
-/-- The scoped floor argument needs a fault bound, not the Sleepy regime. Only honest attestations
-whose entry height is at least the reader's `h_j` need source witnesses. -/
-theorem floor_or_crossing_scoped [sp.toParams.fg.StockRule] {ini}
-    (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr)
-    (hf : 2 * Hᶜ.ncard < sp.n) {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
-    {G : AC.Blk sp.n (List (FG.Att sp.n)) → Prop}
-    (hsrc : ∀ X ∈ (tr.state y i).fg.tree, ∀ a ∈ X.fgPayload, a.val ∈ H →
-      (tr.state y i).fg.hj ≤ ((tr.state y i).fg.σ a.T).h →
-      ∃ D, G D ∧ IsHonestSource tr H D a.T)
-    (hGG : ∀ D D', G D → G D' → Compatible (tr.HonestBlocks H) D D')
-    {B : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hGB : ∀ D, G D → Compatible (tr.HonestBlocks H) D B)
-    (hB : B ∈ (tr.state y i).fg.tree) :
-    (tr.state y i).fg.hmax - 1 ≤ ((tr.state y i).fg.σ B.root).h ∨
-      ∃ D E X, G D ∧ IsHonestSource tr H D E.root ∧ E ∈ (tr.state y i).fg.tree ∧
-        (tr.state y i).fg.Anc B E ∧
-        ((tr.state y i).fg.σ E.root).h = (tr.state y i).fg.hmax - 1 ∧
-        X ∈ (tr.state y i).fg.tree ∧ (tr.state y i).fg.Anc E X ∧
-        (tr.state y i).fg.IsViable X :=
-  floor_or_crossing_of hrun hnc hf hy
-    (rowsAbove_iff.2 fun X hX a ha hav _ h => hsrc X hX a ha hav h) hGG hGB hB
-
 section Wrappers
 
 variable (hrun : GoldilocksRun proposer dg H tr) (hnc : NoCollRun dg tr) (hsl : tr.SleepyRun H ΔF)
