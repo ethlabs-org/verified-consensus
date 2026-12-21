@@ -386,6 +386,15 @@ theorem _root_.Consensus.Goldilocks.DynastyRule.final_anc_of_prefix {P : Params}
     obtain rfl : C = st₁.F := hU (s₂ hC) (s₁ F₁) (congrArg FGBlock.root hCF)
     exact ⟨hC, hanc⟩
 
+/-- What an honest node holds between two events. -/
+theorem holds (L : TraceLink N rho hn tr H U cut) (hv : rho.ExecutionValid) {v : V} {i : Nat}
+    (h : HonestCut rho v i) : (nodeAt N rho v i).fg.Reachable N.A.genesisPayload ∧
+      (nodeAt N rho v i).fg.tree ⊆ U := by
+  obtain ⟨h0, hy⟩ := L.honestCut hv h
+  obtain ⟨r, s, -⟩ := L.held h0 (L.before i h.1) hy
+  rw [L.state i h.1 v] at r s
+  exact ⟨r, s⟩
+
 /-- What accountability uses about the stores of honest nodes. A protocol shows that its final read
 follows the finalized block, and that its views hold the evidence. -/
 theorem heldRun (L : TraceLink N rho hn tr H U cut) (hv : rho.ExecutionValid) {g : O.Id}
@@ -400,19 +409,13 @@ theorem heldRun (L : TraceLink N rho hn tr H U cut) (hv : rho.ExecutionValid) {g
         rho.key (Fin.cast hn x.val) ∈
           convicted rho.Slashable (rho.ViewIdx u i ∪ rho.ViewIdx v j)) :
     HeldRun N rho g N.A.genesisPayload hn := by
-  have h : ∀ v i, HonestCut rho v i → (nodeAt N rho v i).fg.Reachable N.A.genesisPayload ∧
-      (nodeAt N rho v i).fg.tree ⊆ U := fun v i h => by
-    obtain ⟨h0, hy⟩ := L.honestCut hv h
-    obtain ⟨r, s, -⟩ := L.held h0 (L.before i h.1) hy
-    rw [L.state i h.1 v] at r s
-    exact ⟨r, s⟩
-  refine ⟨fun v i hc => (h v i hc).1, ⟨U, L.local_.coherent.1, fun v i hc => (h v i hc).2⟩,
-    fun u i v j hu hw hc => ?_, convicts⟩
+  refine ⟨fun v i hc => (L.holds hv hc).1,
+    ⟨U, L.local_.coherent.1, fun v i hc => (L.holds hv hc).2⟩, fun u i v j hu hw hc => ?_, convicts⟩
   have one : ∀ {u i v j}, HonestCut rho u i → HonestCut rho v j →
       finalChain (nodeAt N rho u i) <+: finalChain (nodeAt N rho v j) →
         rho.readIdx g u i <+: rho.readIdx g v j := fun {u i v j} hu hw hp => by
-    obtain ⟨r1, s1⟩ := h u i hu
-    obtain ⟨r2, s2⟩ := h v j hw
+    obtain ⟨r1, s1⟩ := L.holds hv hu
+    obtain ⟨r2, s2⟩ := L.holds hv hw
     obtain ⟨m, a⟩ := final_anc_of_prefix r1 r2 L.local_.coherent.1 s1 s2 hp
     exact reads u i v j hu hw s1 s2 m a
   exact hc.imp (one hu hw) (one hw hu)
