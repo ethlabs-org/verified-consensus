@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Spec.Shape.Obligations
 public import ConsensusLean.Instances.Goldilocks.AsChainShape
+public import ConsensusLean.Instances.Goldilocks.Family
 
 @[expose] public section
 
@@ -238,19 +239,20 @@ def MeetsObligations : Prop :=
 /-- **Goldilocks is correct and optimally fault tolerant**, the headline statement:
 for every setup `S`, every assumption set
 `A` (the FG delay, signing-gap and release-gap bounds and timeout) and every finite
-validator type `V`, including the empty type, the family at `S`'s vote binding, compiled and run
-by the general execution model (`sysOf schema (compiled (goldilocks S)) V`, with progress read by
-`shapeProgress`), is an L0
+validator type `V`, including the empty type, the family at `S`'s vote binding, written directly as
+a protocol (`goldilocksFamily S`) and run by the general execution model, with progress read off its
+slot leaders (`goldilocksLeaders S`), is an L0
 `CorrectProtocol` at the contract `goldilocksContract A (contract_coefficients S A)`,
-whose fractions satisfy `Params.OptimalFaultTolerance`. Correctness composes
-`MeetsObligations` with the review statement `ObligationsSufficient`; optimality
+whose fractions satisfy `Params.OptimalFaultTolerance`. The proof composes
+`MeetsObligations` with the review statement `ObligationsSufficient` and the equality of
+`goldilocksFamily S` with the compiled shape; optimality
 pins the contract's fractions. Neither conjunct adds a hypothesis. The engine has no slashing
 protection, so the non-framing row of `CorrectProtocol` is Goldilocks' own: it comes from the
 endpoint's obligation that slashing protection never fires (`Shape.GuardIdleAlways`). -/
 def GoldilocksCorrect : Prop :=
   ∀ (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V],
-    CorrectProtocol (Model.sysOf schema (compiled (goldilocks S)) V)
-      (shapeProgress (goldilocks S) V)
+    CorrectProtocol (Model.sysOf schema (goldilocksFamily S) V)
+      ((goldilocksLeaders S).progress V)
       (goldilocksContract A (contract_coefficients S A)) ∧
       (goldilocksContract A (contract_coefficients S A)).params.OptimalFaultTolerance
 
@@ -268,8 +270,8 @@ remain the premises of their respective rows. Adequacy and realizability retain
 their original valid, binding-sound, collision-free witnesses. -/
 def GoldilocksCorrectWithExcuses : Prop :=
   ∀ (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V],
-    CorrectProtocolWithExcuses (Model.sysOf schema (compiled (goldilocks S)) V)
-      (shapeProgress (goldilocks S) V)
+    CorrectProtocolWithExcuses (Model.sysOf schema (goldilocksFamily S) V)
+      ((goldilocksLeaders S).progress V)
       (goldilocksContract A (contract_coefficients S A))
       (fun r => r.2.StructuralValid) (fun r => r.2.BindingFailure)
 

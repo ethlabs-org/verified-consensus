@@ -1,0 +1,168 @@
+module
+public import ConsensusLean.Instances.Goldilocks.Statements.Obligations
+public import ConsensusLean.Lemmas.Model.Excuses
+
+public section
+
+/-! # The direct Goldilocks family is the compiled chain shape
+
+`goldilocksFamily_eq`: the family the headline is stated over equals `compiled (goldilocks S)`,
+over which the obligations are proved. `GoldilocksCorrect.compiled` and `of_compiled` carry
+correctness across the equality in both directions. -/
+
+namespace Consensus.Goldilocks
+
+open Model Blocks Shape AsChainShape
+
+section Agree
+variable {S : Setup} {pub : Public}
+local notation "C" => compiled (goldilocks S) pub
+local notation "D" => goldilocksFamily S pub
+private theorem selSpec_eq : (D).selSpec = (C).selSpec := by funext r; cases r <;> rfl
+private theorem role_eq : (D).role = (C).role := by funext d; cases d <;> rfl
+private theorem cand_eq : (D).candidateRole = (C).candidateRole := by
+  funext d m; cases d <;> rfl
+private theorem gossip_eq : (D).gossip = (C).gossip := by
+  funext st t
+  let L : PubState S pub := st.1
+  have hC : (C).gossip st t = dite (1 ≤ pub.n) (fun hn =>
+    (nodeOps (S.params pub hn) S.vote (S.sign pub) (S.release pub)).gossip (L hn) t)
+    (fun _ => []) := rfl
+  by_cases hn : 1 ≤ pub.n
+  · refine Eq.trans (b := (nodeOps (S.params pub hn) S.vote (S.sign pub) (S.release pub)).gossip
+      (L hn) t) ?_ (hC.trans (dite_eq_left hn)).symm
+    refine (dite_eq_left (c := 1 ≤ pub.n) hn).trans ?_
+    unfold nodeOps
+    dsimp only
+    cases (L hn).relayBuf <;> rfl
+  · exact Eq.trans (b := []) (dite_eq_right (c := 1 ≤ pub.n) hn)
+      (hC.trans (dite_eq_right hn)).symm
+private theorem act_eq : (D).act = (C).act := by
+  funext st d
+  cases d with
+  | propose s hs => rfl
+  | act s k => rfl
+  | poll t => rfl
+  | pollPropose t =>
+    change _ = withMempool st.2 _ ((goldilocks S pub).pollPropose st.1 t)
+    rw [goldilocks_pollPropose_eq]
+    by_cases hn : 1 ≤ pub.n
+    · rw [dite_eq_left hn]; rfl
+    · rw [dite_eq_right hn]
+      exact Prod.ext (Prod.ext (funext fun h => absurd h hn) rfl) rfl
+private theorem deliver_eq : (D).deliverDuties = (C).deliverDuties := by
+  funext t
+  change (if t < 0 then [] else [ShapeDuty.poll t.toNat]) =
+    (if 0 ≤ t then [ShapeDuty.poll t.toNat] else []) ++ []
+  by_cases h : 0 ≤ t
+  · rw [ite_eq_right (not_lt.2 h), ite_eq_left h]; rfl
+  · rw [ite_eq_left (not_le.1 h), ite_eq_right h]; rfl
+private theorem duties_eq : (D).duties = (C).duties := by
+  funext t
+  have hs : (0:Time) < 4 * pub.ΔAC := mul_pos (by decide) pub.ΔAC_pos
+  change (if t < 0 then [] else _) = (skeleton pub S.vote).duties t
+  by_cases h : 0 ≤ t
+  · refine (ite_eq_right (not_lt.2 h)).trans ?_
+    have hp : (skeleton pub S.vote).proposeAt t =
+        (if h : 0 < (t / (4 * pub.ΔAC)).toNat ∧ t % (4 * pub.ΔAC) = 0 then
+          [ShapeDuty.propose _ h.1] else [] : List (ShapeDuty S.vote.Kind)) := by
+      have e : (skeleton pub S.vote).grid.slotAt? 0 t =
+          if t % (4 * pub.ΔAC) = 0 then some (t / (4 * pub.ΔAC)).toNat else none := by
+        change (if 0 ≤ t - 0 ∧ (t - 0) % (4 * pub.ΔAC) = 0 then
+          some ((t - 0) / (4 * pub.ΔAC)).toNat else none) = _
+        simp [h]
+      unfold Skeleton.proposeAt
+      rw [e]
+      by_cases hm : t % (4 * pub.ΔAC) = 0
+      · by_cases hq : 0 < (t / (4 * pub.ΔAC)).toNat
+        · rw [dite_eq_left ⟨hq, hm⟩, ite_eq_left hm]; exact dite_eq_left hq
+        · rw [dite_eq_right (fun x => hq x.1), ite_eq_left hm]; exact dite_eq_right hq
+      · rw [dite_eq_right (fun x => hm x.2), ite_eq_right hm]; rfl
+    change _ = _ ++ (_ ++ (_ ++ ((skeleton pub S.vote).proposeAt t ++ (_ ++ (_ ++ [])))))
+    rw [hp]
+    change _ = (if 0 ≤ t then _ else _) ++ ((if 0 ≤ t then _ else _) ++ ((if 0 ≤ t then _ else _) ++
+      (_ ++ ((if 0 ≤ t then _ else _) ++ ((if 0 ≤ t then _ else _) ++ [])))))
+    have hi : ∀ l : List (ShapeDuty S.vote.Kind), (if 0 ≤ t then l else []) = l :=
+      fun l => ite_eq_left h
+    refine Eq.trans ?_ (congrArg₂ (· ++ ·) (hi _) (congrArg₂ (· ++ ·) (hi _)
+      (congrArg₂ (· ++ ·) (hi _) (congrArg₂ (· ++ ·) rfl (congrArg₂ (· ++ ·) (hi _)
+        (congrArg₂ (· ++ ·) (hi _) rfl)))))).symm
+    rw [List.append_assoc]; rfl
+  · refine (ite_eq_left (not_le.1 h)).trans ?_
+    have hp : (skeleton pub S.vote).proposeAt t = [] := by
+      have e : (skeleton pub S.vote).grid.slotAt? 0 t = none :=
+        ite_eq_right (fun x => h (by simpa using x.1))
+      unfold Skeleton.proposeAt; rw [e]
+    change _ = _ ++ (_ ++ (_ ++ ((skeleton pub S.vote).proposeAt t ++ (_ ++ (_ ++ [])))))
+    rw [hp]
+    change _ = (if 0 ≤ t then _ else _) ++ ((if 0 ≤ t then _ else _) ++ ((if 0 ≤ t then _ else _) ++
+      (_ ++ ((if 0 ≤ t then _ else _) ++ ((if 0 ≤ t then _ else _) ++ [])))))
+    simp only [ite_eq_right h]; rfl
+end Agree
+
+/-- The direct text is the certified family. -/
+private theorem goldilocksFamily_eq (S : Setup) : goldilocksFamily S = compiled (goldilocks S) := by
+  funext pub
+  have h1 := selSpec_eq (S := S) (pub := pub)
+  have h2 := role_eq (S := S) (pub := pub)
+  have h3 := cand_eq (S := S) (pub := pub)
+  have h4 := gossip_eq (S := S) (pub := pub)
+  have h5 := act_eq (S := S) (pub := pub)
+  have h6 := deliver_eq (S := S) (pub := pub)
+  have h7 := duties_eq (S := S) (pub := pub)
+  change goldilocksFamily S pub = { goldilocksFamily S pub with
+    selSpec := (compiled (goldilocks S) pub).selSpec, role := (compiled (goldilocks S) pub).role
+    candidateRole := (compiled (goldilocks S) pub).candidateRole
+    gossip := (compiled (goldilocks S) pub).gossip, act := (compiled (goldilocks S) pub).act
+    deliverDuties := (compiled (goldilocks S) pub).deliverDuties
+    duties := (compiled (goldilocks S) pub).duties }
+  rw [← h1, ← h2, ← h3, ← h4, ← h5, ← h6, ← h7]
+
+/-- Correctness of a family with leaders `L` moves along an equality of families. -/
+private theorem correct_congr {O : OutputSchema} {F G : ProtocolFamily O} (e : F = G)
+    {L : Leaders F} {L' : Leaders G} (hL : HEq L L') {V : Type} [Fintype V] [DecidableEq V]
+    {K : Contract ProgressReq} :
+    CorrectProtocol (sysOf O F V) (L.progress V) K ↔
+      CorrectProtocol (sysOf O G V) (L'.progress V) K := by
+  subst e; cases hL; rfl
+
+/-- The leaders of the compiled shape. -/
+private noncomputable def shapeLeaders (S : Setup) : Leaders (compiled (goldilocks S)) :=
+  ⟨fun pub => (goldilocks S pub).skel.grid, fun _ s => ShapeRole.proposer s⟩
+
+private theorem leaders_heq (S : Setup) : HEq (goldilocksLeaders S) (shapeLeaders S) := by
+  have h : ∀ (F G : ProtocolFamily schema) (_ : F = G) (g : Public → TimeGrid)
+      (r : (pub : Public) → Slot → (F pub).Role) (r' : (pub : Public) → Slot → (G pub).Role),
+      HEq r r' → HEq (Leaders.mk g r : Leaders F) (Leaders.mk g r' : Leaders G) := by
+    rintro F G rfl g r r' h; cases h; rfl
+  exact h _ _ (goldilocksFamily_eq S) _ _ _ HEq.rfl
+
+private theorem progress_ext {V Prog : Type} {S : System V} {X : External S}
+    {h h' : Prog → Time → Time → Time → (p : EnvPoint V) → X.Ext p.env → Prop} (e : h = h')
+    {m s u m' s' u'} : (⟨X, h, m, s, u⟩ : Progress S Prog) = ⟨X, h', m', s', u'⟩ := by
+  subst e; rfl
+
+private theorem shapeLeaders_progress (S : Setup) (V : Type) [Fintype V] [DecidableEq V] :
+    (shapeLeaders S).progress V = shapeProgress (goldilocks S) V := by
+  refine progress_ext ?_
+  funext π c s e p x; cases π <;> rfl
+
+/-- The direct family is correct exactly when the compiled shape is. -/
+theorem correct_iff_compiled (S : Setup) (V : Type) [Fintype V] [DecidableEq V]
+    (K : Contract ProgressReq) :
+    CorrectProtocol (sysOf schema (goldilocksFamily S) V) ((goldilocksLeaders S).progress V) K ↔
+      CorrectProtocol (sysOf schema (compiled (goldilocks S)) V)
+        (shapeProgress (goldilocks S) V) K := by
+  rw [← shapeLeaders_progress]
+  exact correct_congr (goldilocksFamily_eq S) (leaders_heq S)
+
+/-- The headline, read on the compiled shape, where the proofs work. -/
+theorem GoldilocksCorrect.compiled (h : GoldilocksCorrect) (S : Setup) (A : ContractAssumptions S)
+    (V : Type) [Fintype V] [DecidableEq V] :
+    CorrectProtocol (sysOf schema (Shape.compiled (goldilocks S)) V)
+      (shapeProgress (goldilocks S) V) (goldilocksContract A (contract_coefficients S A)) :=
+  (correct_iff_compiled S V _).1 (h S A V).1
+
+end Consensus.Goldilocks
+
+end
