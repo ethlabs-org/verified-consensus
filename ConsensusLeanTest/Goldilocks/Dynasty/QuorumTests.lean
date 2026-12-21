@@ -13,8 +13,9 @@ namespace Consensus.Goldilocks.Test.Dynasty
 open Goldilocks.Dynasty
 
 theorem stock_heightEvents_pin (p : FG.FGParams) [p.StockRule] (c : List (FG.FGBlock p.n)) :
-    FG.QuorumStep.heightEvents (p.quorum.On c) p.δt = @FG.QuorumStep.heightEvents p.n (QuorumModel.stock p).Q
-      (Classical.decPred _) p.δt := stock_heightEvents p c
+    FG.QuorumStep.heightEvents (p.quorum.On c) p.δt =
+      @FG.QuorumStep.heightEvents p.n (QuorumModel.stock p).Q (Classical.decPred _) p.δt :=
+  stock_heightEvents p c
 
 theorem dynasty_heightEvents_pin {n : Nat} {App : Type} (p : FG.FGParams)
     (c : Cfg n App) :

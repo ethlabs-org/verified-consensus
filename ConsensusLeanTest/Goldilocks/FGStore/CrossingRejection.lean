@@ -41,6 +41,8 @@ def P₀ : Params where
   genesisRoot := 0
   δt := 0
 
+instance : P₀.fg.StockRule := ⟨rfl⟩
+
 /-- The only validator of `P₀`. -/
 def w₀ : Fin P₀.n := ⟨0, Nat.one_pos⟩
 
@@ -89,6 +91,7 @@ def σBs : FG.ChainState P₀.n where
   hj := 1
   F := 0
   hF := 0
+  chain := [Bs.fgView]
 
 /-- `state_transition` of `Bs` from the genesis state gives `σBs` at `δ_t = 0` too. -/
 theorem stateTransition_Bs : P₀.fg.stateTransition (stA.σ 0) Bs.fgView = some σBs := rfl

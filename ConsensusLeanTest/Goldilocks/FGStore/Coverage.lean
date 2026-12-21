@@ -68,6 +68,7 @@ def σBy : FG.ChainState P₁.n where
   hj := 5
   F := 4
   hF := 4
+  chain := [Bs.fgView, Bf.fgView, Bc.fgView, Bx.fgView, By.fgView]
 
 /-- `state_transition` of `By` from `σBx` gives `σBy`. -/
 theorem stateTransition_By : P₁.fg.stateTransition (stXa.σ 5) By.fgView = some σBy := rfl

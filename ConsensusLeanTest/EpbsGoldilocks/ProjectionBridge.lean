@@ -86,7 +86,7 @@ def HeadWalkBridge : Prop :=
 private abbrev params : ACParams where
   toParams := ⟨1, by decide, 1, by decide, fun s => 4 * (s : Int), rfl,
     fun _ _ h => Int.mul_lt_mul_of_pos_left (Int.ofNat_lt.mpr h) (by decide),
-    fun _ => one_dvd _, 0, 6⟩
+    fun _ => one_dvd _, 0, 6, .stock 1 (by decide)⟩
   slotTime_eq _ := rfl
   k := 2
   two_le_k := le_rfl

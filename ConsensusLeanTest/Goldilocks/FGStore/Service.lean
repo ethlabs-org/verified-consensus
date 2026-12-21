@@ -75,6 +75,7 @@ def σBs : FG.ChainState P₁.n where
   hj := 1
   F := 0
   hF := 0
+  chain := [Bs.fgView]
 
 /-- `state_transition` of `Bs` from the genesis state gives `σBs`. -/
 theorem stateTransition_Bs : P₁.fg.stateTransition (stA.σ 0) Bs.fgView = some σBs := rfl
@@ -320,7 +321,8 @@ def Be : NodeBlock P₁ Unit := ⟨1, some 0, 1, w₀, 0, [], ()⟩
 
 /-- The chain state of `Be`: the initial one at slot `1` with latest block `Be` (no row, so no
 height event). -/
-def σBe : FG.ChainState P₁.n := { FG.ChainState.init P₁.fg with s := 1, L := 1 }
+def σBe : FG.ChainState P₁.n := { FG.ChainState.init P₁.fg with
+  s := 1, L := 1, chain := [Be.fgView] }
 
 /-- `state_transition` of `Be` from the genesis state gives `σBe`. -/
 theorem stateTransition_Be : P₁.fg.stateTransition (stA.σ 0) Be.fgView = some σBe := rfl
