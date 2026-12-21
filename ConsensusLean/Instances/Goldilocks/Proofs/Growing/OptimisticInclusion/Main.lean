@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.G
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Optimistic.Check
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.Inclusion
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockFacts
 
 public section
 
@@ -35,7 +36,8 @@ theorem optimistic_inclusion : OptimisticInclusion := by
   have hsync := sleepyServiceBefore_of_syncOnAt hrun hsl.1 b
   have hB := sleepyBoundsFrom_of_sleepyRunAt hrun.antitone hsl b
   have hBK := hCS.boundsFrom b
-  have hinv := Compose.Growing.sleepy_invariant_at hrun hnc hKB hb0 hsync hB hBK
+  have hinv := Compose.Growing.sleepy_invariant_at hrun hnc hKB hb0 hsync
+    (Compose.Growing.SleepyKernel.faultyFail_of_two hrun hB.two) hBK
   have hcs : 0 < sp.committeeSize := by
     have := hCS.2 p (sp.ts p) le_rfl (by linarith)
     rw [hKB.hsize] at this

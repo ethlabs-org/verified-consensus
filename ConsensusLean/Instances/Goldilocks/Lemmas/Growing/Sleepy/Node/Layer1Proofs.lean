@@ -11,6 +11,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.Inclusio
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Regimes
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Outage.RetainedCount
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockFacts
 
 public section
 
@@ -293,7 +294,8 @@ theorem sleepy_invariant_of_windows [sp.toParams.fg.StockRule] {proposer : Nat �
     (hw : GoldilocksWindowPremises tr H p cm c look committeeLook ΔF b) :
     SleepyInvariantUpTo tr H b := by
   obtain ⟨hb, hservice, hB, hBK⟩ := sleepy_service_and_bounds hrun hpos hKB.hsize hw
-  exact sleepy_invariant_at hrun hnc hKB hb hservice hB hBK
+  exact sleepy_invariant_at hrun hnc hKB hb hservice
+    (SleepyKernel.faultyFail_of_two hrun hB.two) hBK
 
 private theorem ready_of_window {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)}
     {c t : Time} {y : Fin sp.n} (hc : Regimes.catchUp sp ≤ c)
@@ -344,7 +346,8 @@ theorem sleepy_extension_of_windows [sp.toParams.fg.StockRule] {proposer : Nat �
     Anc (tr.HonestBlocksAt H) (confirmedRead tr y i t) (confirmedRead tr y j u) := by
   obtain ⟨hb, hservice, hB, hBK⟩ := sleepy_service_and_bounds hrun hpos hKB.hsize hw
   have hc := (goldilocksWindowPremises_iff.mp hw).2.2.1
-  exact (Regimes.Growing.sleepy_safe_at hrun hnc hb hservice hB hKB hBK).mono
+  exact (Regimes.Growing.sleepy_safe_at hrun hnc hb hservice
+      (SleepyKernel.faultyFail_of_two hrun hB.two) hKB hBK).mono
     y i j t u hi.1.2.1 hj.1.2.1 hbi hbj hij htu hi.1.2.2.1 hj.1.2.2.2
     (ready_of_window hc hi.1.1 hi.2) (ready_of_window hc hj.1.1 hj.2)
 

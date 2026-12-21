@@ -1,4 +1,5 @@
 module
+import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.GoldilocksBridge
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedHigherReport
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.GoldilocksHealing
@@ -142,7 +143,7 @@ private theorem warm_proposal_store_bounds_at [sp.toParams.fg.StockRule] {ini}
     rw [← Trace.upTo_state tr z hle2, hst2]
   rw [hkP]
   exact ⟨hmax_pred_le_of_isViable hDv hσ',
-    hj_lt_of_isViable hreach hDm hDv hatts hσ'⟩
+    hj_lt_of_isViable hreach hDm hDv (sameEntryAs_stock _ _) hatts hσ'⟩
 
 /-- **The `proposal_height` field** at the Goldilocks run interface: an honest designated proposal,
 under the FG fault bound at its slot, reaches the predecessor of its proposer's pre-proposal

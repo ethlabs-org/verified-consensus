@@ -34,10 +34,11 @@ theorem exists_honest_of_not_on {n : Nat} {Q : FG.QuorumRule n} {c : List (FG.FG
 open Classical in
 /-- Stock: `FaultyFail` is today's premise `Fᶜ.ncard < q`, at each cut. -/
 theorem faultyFail_of_card [P.fg.StockRule] {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b : Time}
-    (hf : ∀ t, t ≤ b → (H t)ᶜ.ncard < P.fg.q) : FaultyFail tr H b := by
+    (h0 : ∀ i, 0 ≤ tr.time i) (hf : ∀ t, 0 ≤ t → t ≤ b → (H t)ᶜ.ncard < P.fg.q) :
+    FaultyFail tr H b := by
   intro y i X Y _ hi _ _ _ hF
   have h := (FG.FGParams.on_iff (gp := P.fg)).1 hF
-  have h2 := hf _ hi
+  have h2 := hf _ (h0 i) hi
   have e : (Finset.univ.filter (· ∉ H (tr.time i)) : Finset (Fin P.n)).card =
       (H (tr.time i))ᶜ.ncard := by
     rw [← Set.ncard_coe_finset]; congr 1; ext; simp
@@ -55,6 +56,25 @@ theorem SameEntry.sameEntryAs {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b 
     (hh : ∀ X ∈ (tr.state y i).fg.tree, tr.HoldsBy H b y i X) {W : A.Blk}
     (hW : W ∈ (tr.state y i).fg.tree) : (tr.state y i).fg.SameEntryAs W :=
   Store.sameEntryAs_iff.2 fun X hX he hT S hS => h (hh X hX) (hh W hW) he hT S hS
+
+/-- At one store of the stock rule, every block tests like `W`. -/
+theorem sameEntryAs_stock [P.fg.StockRule] (st : Store P A.Payload) (W : A.Blk) :
+    st.SameEntryAs W :=
+  Store.sameEntryAs_iff.2 fun _ _ _ _ _ h => P.fg.on_iff.2 (P.fg.on_iff.1 h)
+
+open Classical in
+/-- Stock: at a third of faults at most, the honest validators are a quorum for every block. -/
+theorem honest_on_of_faults [P.fg.StockRule] {H : Set (Fin P.n)} (hf : 3 * Hᶜ.ncard ≤ P.n - 1)
+    (c : List (FG.FGBlock P.n)) : P.quorum.On c (Finset.univ.filter (· ∈ H)) := by
+  refine P.fg.on_iff.2 ?_
+  have hcard : (Finset.univ.filter (· ∈ H) : Finset (Fin P.n)).card = H.ncard := by
+    rw [← Set.ncard_coe_finset]; congr 1; ext; simp
+  change (2 * P.n + 2) / 3 ≤ (Finset.univ.filter (· ∈ H) : Finset (Fin P.n)).card
+  rw [hcard]
+  have hn : H.ncard + Hᶜ.ncard = P.n := by
+    rw [Set.ncard_add_ncard_compl, Nat.card_eq_fintype_card, Fintype.card_fin]
+  have hp : 1 ≤ P.n := P.hn
+  omega
 
 open Classical in
 /-- The use of `HonestPass`: the validators honest at the acceptance of `X` are a quorum for it. -/

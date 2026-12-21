@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.VotesBelow
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Provenance
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
@@ -7,6 +8,9 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Compare
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Frontier
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockGeometry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.HistoricalProvenance
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Viability
 
 public section
 
@@ -38,7 +42,7 @@ from the floors `rL`, `rO ≤ s₀`: the seed `P_{s₀}`, `V_{s₀}`; the commit
 `s + 1 > s₀`, the live locks of slot at most `s` from the lock floor on (`hlive`), and, given
 `P_{s+1}`, the frozen witness for a member of label at most `s` with an honest slot-`s` supporter
 (`hframe`). -/
-theorem frontier_at [sp.toParams.fg.StockRule] {ini}
+theorem frontier_at {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
     {a κ b : Time} (hsync : SleepyServiceFrom tr H ΔF a κ b) {σ₀ : Nat}
@@ -61,40 +65,40 @@ theorem frontier_at [sp.toParams.fg.StockRule] {ini}
     (SleepyKernel.stock_geometry hrun hnc b) hKB hsync hBK hσ₀ hrO hsa hlive hframe hseed
 
 /-- **S3 at a held origin, read at `t`**: a reader honest at `t ∈ [0, b]` (every earlier cut at or
-before `t`), holding a block compatible with every origin before the cut, when the origins within
-`t` are pairwise compatible (`held_origin_viable_before` on the prefix through `t`). -/
-private theorem held_origin_viable_read [sp.toParams.fg.StockRule] {ini}
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {y : Fin sp.n} {i : Nat} {t : Time} (ht0 : 0 ≤ t)
-    (hi : ∀ k < i, tr.time k ≤ t) (hy : y ∈ H t) (hf : 2 * (H t)ᶜ.ncard < sp.n)
-    (hP : ∀ C s C' s', OriginWithin tr H C s t → OriginWithin tr H C' s' t →
-      Compatible (tr.HonestBlocksAt H) C C')
+before `t`), holding a block compatible with every origin before the cut: it is at or below
+`fc_root` or in the full viable tree. -/
+theorem held_origin_viable_read {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+    (hnc : NoCollRun dg tr) {b : Time} (hF : FaultyFail tr H b) {y : Fin sp.n} {i : Nat} {t : Time}
+    (ht0 : 0 ≤ t) (htb : t ≤ b) (hi : ∀ k < i, tr.time k ≤ t) (hy : y ∈ H t)
     {B : AC.Blk sp.n (List (FG.Att sp.n))}
     (hBc : ∀ C s, OriginBefore tr H C s i → Compatible (tr.HonestBlocksAt H) B C)
     (hBt : B ∈ (Node.frame (tr.state y i)).tree) :
     (Node.frame (tr.state y i)).Anc B (Node.frame (tr.state y i)).F ∨
       B ∈ (Node.frame (tr.state y i)).viableTree (Node.frame (tr.state y i)).tree := by
-  have hst := Trace.upTo_state tr y (d := t) hi
-  have hBU : B ∈ (tr.upTo t).HonestBlocks (H t) := ⟨y, hy, i, by rw [hst]; exact hBt.1⟩
-  have h := held_origin_viable_before (hrun.upTo ht0) (hnc.upTo _) (b := t) hf
-    (fun _ => Compose.originsBelowUpTo_iff.2 fun C j C' j' _ _ hC hC' =>
-      compatible_upTo hrun hnc ht0 (originWithin_upTo_mem hrun hC)
-        (originWithin_upTo_mem hrun hC')
-        (hP C j C' j' (originWithin_of_upTo hrun hC) (originWithin_of_upTo hrun hC')))
-    hy i hi
-    (fun C s hC => by
-      have hCw := hC.within (b := t) hi
-      exact compatible_upTo hrun hnc ht0 hBU (originWithin_upTo_mem hrun hCw)
-        (hBc C s (originBefore_of_upTo hrun hC)))
-    (by rw [hst]; exact hBt)
-  rwa [hst] at h
+  have facts := SleepyKernel.historical_facts hrun hnc hF
+  have sub : (tr.state y i).fg.tree ⊆ tr.HonestBlocksAt H := fun _ h => ⟨y, i, t, ht0, hi, hy, h⟩
+  have gen := facts.store.genesis y i t ht0 htb hi hy
+  refine SleepyKernel.held_viable_of_left_entries facts.coherent facts.store ht0 htb hi hy ?_ hBt
+  intro E hE W hW hEW hET hlt
+  obtain ⟨Z, -, a, -, ⟨k, hki, hs, hav⟩, haT⟩ :=
+    SleepyKernel.left_rows hrun hnc hF ht0 htb hi hy E hE W hW hEW hlt
+  obtain ⟨E', hE', hr, hbefore⟩ := SleepyKernel.Historical.signed_row_before facts
+    ((hi k hki).trans htb) hav hs
+  obtain rfl : E' = E := facts.coherent.1 hE' (sub hE) (hr.trans (haT.trans hET))
+  rcases hbefore with hg | ⟨C, s, hC, hEC⟩
+  · rw [facts.coherent.1 (sub hE) (sub gen.1) hg]
+    exact Or.inl ((gen.2.2.2.2 B hBt.1).mono sub)
+  · obtain ⟨x, j, CV, hj, hx, ho⟩ := originBefore_iff.1 hC
+    rcases hBc C s (originBefore_iff.2 ⟨x, j, CV, hj.trans hki, hx, ho⟩) with hBC | hCB
+    · exact Anc.total facts.coherent hEC hBC
+    · exact Or.inl (hEC.trans hCB)
 
 /-- **The healed frontier from genesis**: the floors `0` and the seed label `0` (vacuous seed),
 with the frozen witness `vote_frame_at`; every origin is a member. -/
-private theorem frontier_zero_at [sp.toParams.fg.StockRule] {ini}
+private theorem frontier_zero_at {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K) {b : Time}
-    (hb : 0 ≤ b) (hsync : SleepyServiceBefore tr H ΔF b) (hB : SleepyBoundsFrom tr H 0 b)
+    (hsync : SleepyServiceBefore tr H ΔF b) (hF : FaultyFail tr H b)
     (hBK : CommitteeBoundsFrom tr H K 0 b) (g : Time) :
     ∀ s, HealedOriginsBelow tr H g 0 0 s b ∧ HealedVotesBelow tr H g 0 0 s b := by
   refine frontier_at hrun hnc hKB (hsync.toFrom hrun) hBK le_rfl le_rfl
@@ -103,34 +107,30 @@ private theorem frontier_zero_at [sp.toParams.fg.StockRule] {ini}
     ⟨healedOriginsBelow_iff.2 fun _ _ _ _ h => absurd h (Nat.not_lt_zero _),
       healedVotesBelow_iff.2 fun _ _ _ _ _ _ _ _ h₁ h₂ => by omega⟩
   have hP' := healedOriginsBelow_iff.1 hP
-  refine vote_frame_at hrun hnc hKB hb hsync hB hBK
-    (originsBelowUpTo_iff.2 fun C j C' j' hj hj' hC hC' =>
-      hP' C j C' j' hj hj' (.of_origin (Nat.zero_le _) hC) (.of_origin (Nat.zero_le _) hC'))
-    hy hc hs hib (hBm.mem hrun hnc)
+  refine vote_frame_at hrun hnc hKB hsync hF hBK hy hc hs hib
     (fun C j' hC hj' => hP' B j C j' (by omega) (by omega) hBm (.of_origin (Nat.zero_le _) hC)) hw
 
 /-- **The Sleepy record invariant up to `b` under growing faults** (S1–S3), from the finite
 service, the count shapes and the committee count shapes through `b`: the healed frontier from
 genesis (`frontier_zero_at`) restricted to the origins. -/
-theorem sleepy_invariant_at [sp.toParams.fg.StockRule] {ini}
+theorem sleepy_invariant_at {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K) {b : Time}
-    (hb : 0 ≤ b) (hsync : SleepyServiceBefore tr H ΔF b) (hB : SleepyBoundsFrom tr H 0 b)
+    (hb : 0 ≤ b) (hsync : SleepyServiceBefore tr H ΔF b) (hF : FaultyFail tr H b)
     (hBK : CommitteeBoundsFrom tr H K 0 b) : SleepyInvariantUpTo tr H b := by
-  have hF := frontier_zero_at hrun hnc hKB hb hsync hB hBK 0
+  have hfr := frontier_zero_at hrun hnc hKB hsync hF hBK 0
   have hcomp : ∀ C s C' s', OriginWithin tr H C s b → OriginWithin tr H C' s' b →
       Compatible (tr.HonestBlocksAt H) C C' := fun C s C' s' h h' =>
-    healedOriginsBelow_iff.1 (hF (max s s' + 1)).1 C s C' s' (by omega) (by omega)
+    healedOriginsBelow_iff.1 (hfr (max s s' + 1)).1 C s C' s' (by omega) (by omega)
       (.of_origin (Nat.zero_le _) h) (.of_origin (Nat.zero_le _) h')
   refine ⟨hcomp, fun C s hC y i e he hib hs => ?_,
     fun y i t ht0 hi htb hy => record_origin_at hrun hnc ht0 hi htb hy,
-    fun y i t ht0 hi htb hy => caches_on_chain_at hrun hnc ht0 hi htb hy (hB.two t ht0 htb),
+    fun y i t ht0 hi htb hy => caches_on_chain_at hrun hnc hF ht0 hi htb hy,
     fun y i t ht0 hi htb hy l hl => ?_,
-    fun y i hy hi ℓ C h => source_on_chain_at hrun hnc (hB.two b hb le_rfl) hb hy hi h,
-    fun y i t ht0 hi htb hy C s hC hCt => held_origin_viable_read hrun hnc ht0 hi hy
-      (hB.two t ht0 htb) (fun C₁ s₁ C₂ s₂ h₁ h₂ => hcomp C₁ s₁ C₂ s₂ (h₁.mono htb) (h₂.mono htb))
+    fun y i hy hi ℓ C h => source_on_chain_at hrun hnc hF hb hy hi h,
+    fun y i t ht0 hi htb hy C s hC hCt => held_origin_viable_read hrun hnc hF ht0 htb hi hy
       (fun C' s' hC' => hcomp C s C' s' hC (hC'.within fun k hk => (hi k hk).trans htb)) hCt⟩
-  · exact healedVotesBelow_iff.1 (hF e.msg.slot).2 C s (.of_origin (Nat.zero_le _) hC) y i e he
+  · exact healedVotesBelow_iff.1 (hfr e.msg.slot).2 C s (.of_origin (Nat.zero_le _) hC) y i e he
       hib hs le_rfl
   · obtain ⟨L, hL, hLr, D, hD, hLD⟩ := lock_write_at hrun hnc ht0 hi hy l hl
     obtain ⟨C, hC, hDC⟩ := hD.below_origin hrun hnc

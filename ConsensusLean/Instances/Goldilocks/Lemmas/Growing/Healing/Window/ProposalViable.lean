@@ -33,7 +33,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameWindowCo
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PrefixBase
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.Defs
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.StoreCache
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Quorum
 import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.HeldChains

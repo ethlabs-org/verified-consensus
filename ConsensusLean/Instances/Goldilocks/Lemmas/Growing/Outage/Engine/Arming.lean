@@ -15,6 +15,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Engine.ArmingSte
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Count
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Read
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockFacts
 
 public section
 
@@ -495,9 +496,11 @@ theorem outage_arming_at [sp.toParams.fg.StockRule] {ini}
     (honestBlocksAt_coherent hrun hnc) hKB hlag hcall
     (fun b _ => SleepyKernel.stock_geometry hrun hnc b) service
     (sleepy_invariant_at hrun hnc hKB (le_min (hT0.trans hTs) (hT0.trans hTh))
-      (service.mono (min_le_left b₀ hor)) (hB _ (min_le_right _ _))
+      (service.mono (min_le_left b₀ hor))
+      (SleepyKernel.faultyFail_of_two hrun (hB _ (min_le_right _ _)).two)
       (hBKh.mono (min_le_right _ _)))
-    (sleepy_invariant_at hrun hnc hKB hT0 (service.mono hTs) (hB T hTh) (hBKh.mono hTh))
+    (sleepy_invariant_at hrun hnc hKB hT0 (service.mono hTs)
+      (SleepyKernel.faultyFail_of_two hrun (hB T hTh).two) (hBKh.mono hTh))
     hBK haj hzj hz hA₀ hawake hclass hopp hR
 
 end Consensus.Goldilocks.Compose.Growing

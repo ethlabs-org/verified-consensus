@@ -146,7 +146,7 @@ theorem proposal_walk_passes_from [sp.toParams.fg.StockRule] {ini}
 
 set_option linter.unusedVariables false in
 /-- **The proposal walk passes every old origin**: the origin is held by the proposer (or below
-its `Σ.F`, below the walk's start), so viable or at or below `F` (`held_origin_viable_at`,
+its `Σ.F`, below the walk's start), so viable or at or below `F` (`held_origin_viable_read`,
 `2 f_d < n` at `d = t_s`); the proposer's live locks sit below origins, compatible with it (S1);
 and the children towards it win (`proposal_best_toward_from`, `AC.anc_getHead`). -/
 theorem proposal_walk_passes_old_at [sp.toParams.fg.StockRule] {ini}

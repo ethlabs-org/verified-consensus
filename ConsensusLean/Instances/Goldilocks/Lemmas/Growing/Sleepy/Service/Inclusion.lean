@@ -7,6 +7,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Read
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Count
 import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.SeedCandidacy
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockFacts
 
 public section
 
@@ -178,7 +179,8 @@ theorem include_sleepy_at [sp.toParams.fg.StockRule] {ini}
     {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
     (hBK : CommitteeBoundsFrom tr H K 0 b) :
     Anc (tr.HonestBlocksAt H) P (Regimes.readAfter tr y j t) := by
-  have hinv := sleepy_invariant_at hrun hnc hKB hb0 hsync hB hBK
+  have hinv := sleepy_invariant_at hrun hnc hKB hb0 hsync
+    (SleepyKernel.faultyFail_of_two hrun hB.two) hBK
   have hτ0 : 0 ≤ τ := by
     obtain ⟨p, kP, -, -, -, hkP⟩ := hP
     exact hkP ▸ hrun.time_nonneg kP
@@ -275,7 +277,8 @@ theorem grow_sleepy_at [sp.toParams.fg.StockRule] {ini}
       linarith
     omega
   refine ⟨sp.ts s, P, hts, hRP, hinc, hnot, fun x jx y j hx hjx hy hj => ?_⟩
-  have hinv := sleepy_invariant_at hrun hnc hKB hb0 hsync hB hBK
+  have hinv := sleepy_invariant_at hrun hnc hKB hb0 hsync
+    (SleepyKernel.faultyFail_of_two hrun hB.two) hBK
   rcases hinv.read_compatible_at hrun hnc ht hjx.1 (by linarith) hx.1 hD0 hj.1 htb hy.1
       t (t + D) with h | h
   · exact h

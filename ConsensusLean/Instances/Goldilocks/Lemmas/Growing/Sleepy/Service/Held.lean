@@ -16,6 +16,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameLabe
 public import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Strict
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Family
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockFacts
 
 public section
 
@@ -101,8 +102,6 @@ private theorem votes_succ_extend_at [sp.toParams.fg.StockRule] {ini}
     (hBK : CommitteeBoundsFrom tr H K 0 b) :
     ∀ x j e, HVoteAt tr H x j e → e.msg.slot = s + 1 → tr.time j ≤ b →
       AC.VoteExtends (tr.HonestBlocksAt H) e.msg P := by
-  have hPb : OriginsBelowUpTo tr H (s + 1) b := originsBelowUpTo_iff.2
-    fun C j C' j' _ _ hC hC' => hinv.origins_compatible C j C' j' hC hC'
   intro x j
   induction j using Nat.strong_induction_on generalizing x with
   | _ j ih =>
@@ -115,8 +114,8 @@ private theorem votes_succ_extend_at [sp.toParams.fg.StockRule] {ini}
         hBK (g := 0) (rL := 0) (rO := 0)
       (Nat.zero_le _) (by rw [add_zero]; exact ts_natCast_nonneg _) hx ⟨hc, he⟩ hes hjb
       (fun _ _ _ => Nat.zero_le _) (HealedOrigin.compatible_of_origins hrun hnc hBc)
-      (vote_frame_at hrun hnc hKB hb0 hsync hB hBK hPb hx
-        ⟨hc, he⟩ hes hjb hPU hBc)
+      (vote_frame_at hrun hnc hKB hsync (SleepyKernel.faultyFail_of_two hrun hB.two) hBK hx
+        ⟨hc, he⟩ hes hjb hBc)
       (fun x k e' hv hs => ⟨P, hPU, (hall x k e' hv hs).symm, .refl⟩)
       (fun z j' hj' hz e' hv' hs' => ih j' hj' z e' (hVoteAt_iff.2 ⟨hz, hv'⟩) hs'
         ((hrun.time_mono hj'.le).trans hjb))

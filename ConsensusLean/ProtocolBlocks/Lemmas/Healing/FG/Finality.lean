@@ -5,6 +5,7 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 
 /-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
 * `Healing/Retention/Finality.lean`
@@ -86,28 +87,20 @@ theorem FGStoreExecution.fin_pair_self_entry {ι : Type} {K : QuorumFamily ι P.
       (Or.inr ⟨A, hA, hAr, hAh, hAT⟩)
 
 /-- The stock finalized pair is the initial pair or has a held self-entry witness. -/
-theorem fin_pair_self_entry [P.fg.StockRule] (hr : st.Reachable acp₀) {X : NodeBlock P ACP}
+theorem fin_pair_self_entry (hr : st.Reachable acp₀) {X : NodeBlock P ACP}
     (hX : X ∈ st.tree) :
     ((st.σ X.root).F = P.genesisRoot ∧ (st.σ X.root).hF = 0) ∨ ∃ W ∈ st.tree,
       W.root = (st.σ X.root).F ∧ (st.σ W.root).h = (st.σ X.root).hF ∧
       (st.σ W.root).Th = W.root := by
-  let C := FGStoreExecution.stock hr
-  have hs : ∀ r, C.stateAt r = st.σ r := C.view_stateAt
-  have hb : ∀ B, C.embed B = B.fgView := C.block_view
-  refine C.fin_pair_self_entry (σ_genesis hr) ?_ ?_
-    ((Goldilocks.Store.accepted_tree P ACP acp₀ _ hr).2.2.2 X hX)
-  · intro Y Z hY hZ hp
-    rw [hs, hs, hb]
-    obtain ⟨Y', hY', hYr, ht⟩ := hr.step_σ hZ hp
-    have he : Y' = Y := Option.some.inj
-      ((hY' : st.blocks Y'.root = some Y').symm.trans
-        (hYr ▸ (hY : st.blocks Y.root = some Y)))
-    subst Y'
-    exact ht
-  · intro Y hY
-    obtain ⟨⟨A, hA, hAr, hAY, hAh, hAT⟩, _⟩ :=
-      Goldilocks.Store.entry_state_of_source P ACP acp₀ _ hr _ hY
-    exact ⟨A, hA, hAr, hAY, hAh, hAT.trans hAr.symm⟩
+  obtain ⟨hc, hC⟩ := held_certified hr hX
+  rcases Nat.eq_zero_or_pos (st.σ X.root).hF with h0 | h0
+  · exact .inl ⟨(FG.chain_invariants P.fg _ _ hc).2.2.2.2.1 h0, h0⟩
+  · obtain ⟨d, D, S, hd, ⟨τ, _, hτ, _, _, eh, eT, _⟩, _⟩ := hC.final_justified h0
+    obtain ⟨A, hA, _, _, _, _, _, rfl⟩ := held_prefix hr hX hd
+    obtain rfl := Option.some.inj ((held_certified hr hA).1.symm.trans hτ)
+    obtain ⟨⟨E, hE, hEr, _, hEh, hET⟩, _⟩ :=
+      Goldilocks.Store.entry_state_of_source P ACP acp₀ _ hr _ hA
+    exact .inr ⟨E, hE, hEr.trans eT, hEh.trans eh, hET.trans hEr.symm⟩
 
 end
 

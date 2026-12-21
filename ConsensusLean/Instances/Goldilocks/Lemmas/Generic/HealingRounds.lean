@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.Healing
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingLeaves
+import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HeldStoreGeometry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.Kernel.ReplayRows
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
@@ -594,7 +595,7 @@ theorem round_of_warm_at_of_healing [P.fg.StockRule] {hold : Time} (O : ACHealin
       proposal_mem_at_from hrl (runs.run_requirements hrun) (runs.run_root hrun) hnc hzk hB⟩
   refine round_cross_at_from hrl (runs.run_requirements hrun) (runs.run_root hrun) hnc
     hsvc.signedRow hsvc.hold_le hnr hBH (hBRp.trans (hhx Rp hRpd)) hpar hp hX
-    (hf _ (hrl.time_nonneg kX) hxb)
+    (honest_on_of_faults (hf _ (hrl.time_nonneg kX) hxb) _)
     (v := shiftDelay P O.reportDelay (P.slotTime (u + 1) + 2 * P.Δ))
     (by rw [shiftDelay_eq_add]; linarith [hmono (show s₀ ≤ u + 1 by omega)])
     (by rw [htX]; exact hvx) hxb

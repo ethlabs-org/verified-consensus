@@ -7,6 +7,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Engine.ArmingSte
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignGap
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockFacts
 
 public section
 
@@ -158,7 +159,8 @@ noncomputable def outageLockPremises_of_arming [sp.toParams.fg.StockRule] {ini}
     hgap := hnum.2.2.1
     hb₀ := hnum.2.2.2.1
     hP := arming_origin_held ar hTs
-    hpre := sleepy_invariant_at hrun hnc hKB (hT0.trans hTs) service (hB _ hsh) (hBK _ hsh)
+    hpre := sleepy_invariant_at hrun hnc hKB (hT0.trans hTs) service
+      (SleepyKernel.faultyFail_of_two hrun (hB _ hsh).two) (hBK _ hsh)
     hpreSvc := service
     hB := fun b ⟨_, _, _, hc, hle⟩ => hB b (hle.trans (hcall _ _ hc))
     hBK := fun b ⟨_, _, _, hc, hle⟩ => hBK b (hle.trans (hcall _ _ hc))

@@ -28,7 +28,7 @@ namespace Store
 variable {P : Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
 
 /-- The finalized pair is the initial pair or has a held self-entry witness. -/
-theorem fin_pair_self_entry [P.fg.StockRule] (hr : st.Reachable acp₀) {X : NodeBlock P ACP}
+theorem fin_pair_self_entry (hr : st.Reachable acp₀) {X : NodeBlock P ACP}
     (hX : X ∈ st.tree) :
     ((st.σ X.root).F = P.genesisRoot ∧ (st.σ X.root).hF = 0) ∨ ∃ W ∈ st.tree,
       W.root = (st.σ X.root).F ∧ (st.σ W.root).h = (st.σ X.root).hF ∧
