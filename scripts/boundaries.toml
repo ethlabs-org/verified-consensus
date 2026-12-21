@@ -4255,7 +4255,11 @@ allow = ["Init",
          "Instances.Goldilocks.Spec.Frame",
          "Instances.Goldilocks.Spec.FGStore",
          "Instances.Goldilocks.Spec.AC",
-         "Instances.Goldilocks.Spec.Node"]
+         "Instances.Goldilocks.Spec.Node",
+         "Instances.Goldilocks.Milestones.Spec.Common",
+         "Instances.Goldilocks.Milestones.Spec.FG",
+         "ProtocolBlocks.Milestones.Statements.FG",
+         "ProtocolBlocks.Lemmas.FGChain"]
 
 [[layer]]
 name = "Instances.Goldilocks.Lemmas.Dynasty"

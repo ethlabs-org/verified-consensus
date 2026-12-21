@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.ProtocolBlocks.Milestones.Statements.FGDynasty
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Quorum
 
 public section
 namespace Consensus.Goldilocks.Dynasty
@@ -93,16 +94,9 @@ theorem stateTransition_dynasty (gp : FGParams)
 theorem quorum_intersection {n : Nat} (p : Snapshot (Fin n))
     (A B : Finset (Fin n)) (ha : quorum p A) (hb : quorum p B) :
     2 * ((2 * total p.weights + 2) / 3) - total p.weights ≤ mass p.weights (A ∩ B) := by
-  have hu : mass p.weights (A ∪ B) ≤ total p.weights :=
-    Finset.sum_le_sum_of_subset (Finset.subset_univ _)
-  have hi : mass p.weights (A ∪ B) + mass p.weights (A ∩ B) =
-      mass p.weights A + mass p.weights B := Finset.sum_union_inter
-  have hqa := ha.2
-  have hqb := hb.2
-  have hA : (2 * total p.weights + 2) / 3 ≤ mass p.weights A := by omega
-  have hB : (2 * total p.weights + 2) / 3 ≤ mass p.weights B := by omega
-  clear hqa hqb ha hb
-  omega
+  have hA : (2 * total p.weights + 2) / 3 ≤ mass p.weights A := by have := ha.2; omega
+  have hB : (2 * total p.weights + 2) / 3 ≤ mass p.weights B := by have := hb.2; omega
+  exact Consensus.Goldilocks.FG.weighted_quorum_intersection p.weights A B hA hB
 
 theorem dualQuorum_uses {n : Nat} {App : Type} {c : Cfg n App}
     {p : Snapshot (Fin n)} {A : Finset (Fin n)} (h : dualQuorum c A) (hp : Uses c p) :
