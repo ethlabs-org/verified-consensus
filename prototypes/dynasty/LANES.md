@@ -41,6 +41,15 @@ stronger G4(b) statement, so that the specification is rebuilt once, over the fi
 4. M2, M3 and quorum lanes 1 to 4 run beside each other, with the waits named above and in the table.
 5. Lane 5, then lane 6.
 
+## Rule for every lane: node_induction
+
+`Model.Run.node_induction` (`work/fradamt/node-induction`, c59a3ce29a, not on `main` yet) proves a property
+of one node at every cut. The caller supplies the start and the node's ticks, deliveries and restarts; the
+events of other nodes are handled. **Use it only in files that the lane rewrites anyway, and only once it is
+on `main`.** Do not open another file for it. 76 ePBS files still split the events by hand with
+`stateBefore_succ`, and 18 of them are in a lane. The list is in
+`/srv/runs/fradamt/decoupled-consensus/reorg/proof-review/epbs-event-splits.txt`.
+
 ## Message lanes
 
 | lane | files | declarations | their lines | work |
@@ -61,9 +70,6 @@ not on `main` yet. It stays an ePBS module: a version shared with stock was larg
 `EventInd.lean` in this folder proves the third case, the engine part of `MsgRelease`. Its `skip` step says
 that a carried object was not seen. That is enough while an ePBS dependency check always passes; if the
 message rules let it fail, `skip` must say that the engine refused the candidate.
-
-For an invariant of the node alone, without calls, use `Model.Run.node_induction`
-(`work/fradamt/node-induction`, c59a3ce29a), which stock uses too. No ePBS proof has been tried on it.
 
 ## Quorum lanes
 
