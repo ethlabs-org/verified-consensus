@@ -30,18 +30,6 @@ theorem outage_lock_inv_with
   · intro i hinv y k hk hy m C CV hR hm
     exact hinv.result_compatible_at_with D hk.le hy hR hm
 
-/-- The selected reader bridge with the cut invariant and restored votes
-discharged by the outage induction. -/
-theorem outage_reader_bridge_with
-    (hS : ∀ y, ReceiverServiceAfterAt H (tr.HonestBlocksAt H) D.b₁ y tr.projAC)
-    {B : AC.Blk sp.n (List (FG.Att sp.n))} (hB : Anc (tr.HonestBlocksAt H) B D.P)
-    {y : Fin sp.n} {j : Nat} {t : Time} (hy : y ∈ H t) (ht0 : 0 ≤ t) (hth : t ≤ horizon)
-    (G : OutageReaderGate tr H D.b₁ y j t)
-    (hBK : ∀ d ≤ t, CommitteeBoundsFrom tr H D.K 0 d) :
-    Anc (tr.HonestBlocksAt H) B (Regimes.readAfter tr y j t) :=
-  outage_reader_bridge_at_with D hS (outage_lock_inv_with D hS)
-    (restored_votes_extend_at_with D hS (outage_lock_inv_with D hS)) hB hy ht0 hth G hBK
-
 /-- Bounded strict reads preserve the protected prefix from service alone;
 the invariant and restored-vote conclusions are no longer caller obligations. -/
 theorem outage_lock_protected_from_service_with
