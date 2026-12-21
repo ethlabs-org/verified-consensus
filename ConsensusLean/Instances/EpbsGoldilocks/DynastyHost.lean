@@ -1,9 +1,9 @@
 module
-public import ConsensusLean.Instances.Goldilocks.DynastyRule.Statement
+public import ConsensusLean.Instances.Goldilocks.TableRule.Statement
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
 @[expose] public section
 namespace Consensus.EpbsGoldilocks
-open Model Goldilocks.DynastyRule
+open Model Goldilocks.TableRule
 /-- The ePBS family's state holds the same node in its field `node`, with the clock `time`. -/
 noncomputable def epbsHost (ep : EpbsParams) (pub : Public) (hn : 1 ≤ pub.n) :
     Host (epbsFamily ep) pub where

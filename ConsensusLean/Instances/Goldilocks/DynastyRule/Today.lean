@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.Goldilocks.DynastyRule.Spec
+public import ConsensusLean.Instances.Goldilocks.DynastyRule.Rule
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Rule
 
 public section
@@ -40,6 +40,7 @@ theorem members_eq (n : Nat) (L : CommittedLog) :
 end Consensus.Valset
 
 namespace Consensus.Goldilocks.DynastyRule
+open TableRule
 open FG Dynasty
 
 variable (gp : FG.FGParams) (epochOf : Nat → Nat)
@@ -60,7 +61,7 @@ structure Same (c : List (FG.FGBlock gp.n)) (s : Dynasty.ChainState gp.n CanonAp
   index : s.cfg.next.index = s.cfg.dynasty + 1
   start : p.2.start = s.cfg.startSlot
   slots : ∀ r, slotOf c r = s.slots r
-  log : s.cfg.app.log.filterMap Valset.requestTx = requests c
+  log : s.cfg.app.log.filterMap Valset.requestTx = txs c
 
 private theorem passes_iff {c : List (FG.FGBlock gp.n)} {s : Dynasty.ChainState gp.n CanonApp}
     {p : FG.ChainState gp.n × Tables} (h : Same gp c s p) (A : Finset (Fin gp.n)) :
@@ -78,11 +79,11 @@ private theorem slotOf_snoc {n : Nat} (c : List (FG.FGBlock n)) (B : FG.FGBlock 
   by_cases h : B.root = r <;> simp [h]
 
 private theorem log_step (a : CanonApp) (B : Dynasty.FGBlock gp.n) (s : FG.ChainState gp.n)
-    {c : List (FG.FGBlock gp.n)} (h : a.log.filterMap Valset.requestTx = requests c) :
+    {c : List (FG.FGBlock gp.n)} (h : a.log.filterMap Valset.requestTx = txs c) :
     ((canonicalRegistry gp.n epochOf).update a B s).log.filterMap Valset.requestTx =
-      requests (c ++ [B.toFGBlock]) := by
+      txs (c ++ [B.toFGBlock]) := by
   change (a.log ++ _).filterMap _ = _
-  rw [List.filterMap_append, h, requests, requests, List.flatMap_append, List.flatMap_singleton,
+  rw [List.filterMap_append, h, txs, txs, List.flatMap_append, List.flatMap_singleton,
     List.filterMap_map]
   congr 1
   exact List.filterMap_some
@@ -136,7 +137,7 @@ theorem same (c : List (Dynasty.FGBlock gp.n)) :
       dsimp only at hstart
       have hpop : ((canonicalRegistry gp.n epochOf).pop
           ((canonicalRegistry gp.n epochOf).update s.cfg.app B t.toChainState)).log.filterMap
-            Valset.requestTx = requests (c.map (·.toFGBlock) ++ [B.toFGBlock]) := by
+            Valset.requestTx = txs (c.map (·.toFGBlock) ++ [B.toFGBlock]) := by
         change (_ ++ [Valset.Entry.handoff _ _]).filterMap _ = _
         rw [List.filterMap_append, hl]
         simp [Valset.requestTx]
@@ -146,7 +147,7 @@ theorem same (c : List (Dynasty.FGBlock gp.n)) :
             T.start ≤ slotOf (c.map (·.toFGBlock) ++ [B.toFGBlock]) t.F := by
           rw [hstart, hslot]; exact hr
         refine ⟨t, (_, ⟨T.current, T.next, ⟨T.next.index + 1, t.L,
-          requests (c.map (·.toFGBlock) ++ [B.toFGBlock])⟩, t.s⟩), ht,
+          txs (c.map (·.toFGBlock) ++ [B.toFGBlock])⟩, t.s⟩), ht,
           congrArg some (Prod.ext rfl (ite_eq_left hr')), ?_⟩
         refine ⟨rfl, ?_, ?_, ?_, ?_, ?_, hslot, ?_⟩
         · rw [hC]; exact h.current
@@ -159,7 +160,7 @@ theorem same (c : List (Dynasty.FGBlock gp.n)) :
           rw [hpop] at hw
           have hcap : (canonicalRegistry gp.n epochOf).capture ((canonicalRegistry gp.n epochOf).pop
               ((canonicalRegistry gp.n epochOf).update s.cfg.app B t.toChainState)) =
-              Valset.weightsOf gp.n (requests (c.map (·.toFGBlock) ++ [B.toFGBlock])) := by
+              Valset.weightsOf gp.n (txs (c.map (·.toFGBlock) ++ [B.toFGBlock])) := by
             rw [← hw]
             change Valset.membersOn _ (Finset.range _) = Valset.membersOn _ (Finset.range _)
             congr 2
