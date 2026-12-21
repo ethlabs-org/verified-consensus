@@ -65,7 +65,8 @@ theorem passes_meet {Ts : List (List Tx)} {A B : Finset (Fin n)} (hA : Passes Ts
   omega
 
 /-- How changes take effect: a state kept along a chain, updated from the chain states before and
-after each block, and for each table that tests the next block the number of requests it applies. -/
+after each block, and for each table that tests the next block the number of requests it applies. A
+number above the count of the chain's requests means all of them, later ones too as they arrive. -/
 structure Mechanism where
   State : Type
   start : State
