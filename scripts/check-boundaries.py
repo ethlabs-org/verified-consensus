@@ -47,7 +47,11 @@ Reuse (the static reuse API): each `[[reuse]]` entry (`name`, `consumers`, `modu
   listed twice, a listed module in a trusted or protected layer or in the own or an allowed layer of a consumer
   module (redundant), a consumer prefix that meets no module of a layer or meets a trusted or protected layer, a
   consumer prefix under another of the same entry, and an unused listed module or consumer prefix (one whose
-  imports, direct or in a closure walk, no entry approves).
+  imports, direct or in a closure walk, no entry approves). The two sides are fixed by the `exclude` prefixes of all
+  `[[independence]]` entries (no second list): every consumer prefix lies under one of them (a dynasty or extension
+  family), and no listed module lies under any of them (the side the independence roots may reach); either failing
+  is config. So no entry lets a static module consume reuse or lists a dynasty module. (The one-third rule for
+  choosing a consumer directory is a convention, not checked.)
 Init chain: every module of a layer, except under an `init_exempt` prefix, reaches `init_module` through
   public imports.
 Visibility: the attribute `expose` (whole-file `@[expose] public section`, on a declaration, or
@@ -76,7 +80,9 @@ Independence: each `[[independence]]` entry selects root modules (`surfaces`: th
   (FAIL[independence], with a shortest import path) if their whole import closure, walked over every direct
   import whatever the layer matrix, the exceptions and the reuse entries allow, holds a module under an `exclude` prefix. A
   surface outside protected_surfaces, a `modules` or `exclude` entry that meets no module, and an entry that
-  selects no module fail as config.
+  selects no module fail as config. Each certified root has its own entry (boundaries.toml: the static Goldilocks
+  surface, the ePBS surface, the trusted layers, Solution), and each excludes every dynasty family: the dynamic
+  extension and every layer only the dynasty proofs use.
 Failure tags: FAIL[config] FAIL[layer] FAIL[milestone] FAIL[import] FAIL[entry] FAIL[umbrella]
   FAIL[import-all] FAIL[root] FAIL[root-import] FAIL[aggregate] FAIL[init] FAIL[base] FAIL[fixture]
   FAIL[expose] FAIL[separate] FAIL[independence].
@@ -531,10 +537,16 @@ def check(tree, cfg_path, lakefile, parse=deps_json, inventory_out=None, graph_o
             fails.append(f"FAIL[milestone] layer {n} has modules but no entry module {e}")
     reuse = cfg.get("reuse", [])  # the static reuse API: module -> its entry (1-based); consumer prefixes per entry
     reuse_of, consumers = {}, {}
+    # The two sides, from the [[independence]] excludes (no second list): consumers lie under an excluded prefix (a
+    # dynasty or extension family), listed modules under none (the side the independence roots may reach).
+    excluded = [x for e in cfg.get("independence", []) for x in e["exclude"]]
     for k, e in enumerate(reuse, 1):
         consumers[k] = e["consumers"]
         reach = set()  # the layers of the consumer modules: a listed module in one of them, or allowed to one, is redundant
         for c in e["consumers"]:
+            if not any(under(c, x) for x in excluded):
+                fails.append(f"FAIL[config] [[reuse]] {e['name']}: consumer {c} lies under no [[independence]] "
+                             "exclude prefix (only a dynasty or extension module may consume static reuse)")
             Ls = {layer[m] for m in layer if under(m, c) and layer[m] is not None}
             if not Ls:
                 fails.append(f"FAIL[config] [[reuse]] {e['name']}: consumer {c} meets no module of a layer")
@@ -549,6 +561,9 @@ def check(tree, cfg_path, lakefile, parse=deps_json, inventory_out=None, graph_o
                 fails.append(f"FAIL[config] [[reuse]] {e['name']}: module {i} is listed twice (also in "
                              f"[[reuse]] {reuse[reuse_of[i] - 1]['name']})"); continue
             reuse_of[i] = k
+            if (x := next((x for x in excluded if under(i, x)), None)):
+                fails.append(f"FAIL[config] [[reuse]] {e['name']}: {i} lies under the [[independence]] exclude "
+                             f"prefix {x} (a listed module is static)")
             Li = layer.get(i)
             if Li is None:
                 fails.append(f"FAIL[config] [[reuse]] {e['name']}: {i} is not a module of a layer (exact module "

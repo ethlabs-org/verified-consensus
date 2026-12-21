@@ -2162,7 +2162,99 @@ surface = ["g"]
 modules = ["FxSol"]
 exclude = ["Fx.Dyn"]'''], ['"Main", "Sol"]', '"Main", "Sol", "Inst", "Dyn"]']]
 
+# The ePBS surface (e) is a root of its own entry: it may read the static layers but no dynasty proof module
+# (Fx.Dyn.Lemmas), which the static entry excludes as well. Control: nothing on the surface reaches Fx.Dyn.Lemmas.
+[IndependenceEpbs]
+surfaces = {"Fx.Inst.A" = "g", "Fx.Epbs.E" = "e"}
+files."Fx/Inst/A.lean" = "module\npublic import Fx.Spec.A\npublic def g : Nat := 0\n"
+files."Fx/Epbs/E.lean" = "module\npublic import Fx.Spec.A\npublic def e : Nat := 0\n"
+files."Fx/Dyn/Lemmas/D.lean" = "module\n\npublic import Fx.Lemmas.L\n\ntheorem d : S := l\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Init\npublic import Fx.Dyn.Lemmas.D\npublic import Fx.Epbs.E\npublic import Fx.Inst.A"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Inst"
+prefixes = ["Fx.Inst"]
+allow = ["Init", "ToMathlib", "Spec"]
+protected = true
+surface = "g"
+expose = true
+[[layer]]
+name = "Epbs"
+prefixes = ["Fx.Epbs"]
+allow = ["Init", "ToMathlib", "Spec"]
+protected = true
+surface = "e"
+expose = true
+[[layer]]
+name = "DynLemmas"
+prefixes = ["Fx.Dyn.Lemmas"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+[[layer]]
+name = "Main"'''], ['trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]', '''protected_surfaces = ["g", "e"]
+trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements", "Fx/Inst", "Fx/Epbs"]
+
+[[independence]]
+name = "static"
+surfaces = ["g"]
+trusted = true
+modules = ["FxSol"]
+exclude = ["Fx.Dyn.Lemmas", "Fx.Epbs"]
+
+[[independence]]
+name = "epbs"
+surfaces = ["e"]
+exclude = ["Fx.Dyn.Lemmas"]'''], ['"Main", "Sol"]', '"Main", "Sol", "Inst", "Epbs", "DynLemmas"]']]
+
+# An ePBS surface module that imports a dynasty proof module (approved by an exception, so no FAIL[import]).
+[IndependenceEpbsReachesDynasty]
+expect = "FAIL[independence] epbs: Fx.Epbs.E -> Fx.Dyn.Lemmas.D reaches the excluded Fx.Dyn.Lemmas"
+surfaces = {"Fx.Inst.A" = "g", "Fx.Epbs.E" = "e"}
+files."Fx/Inst/A.lean" = "module\npublic import Fx.Spec.A\npublic def g : Nat := 0\n"
+files."Fx/Epbs/E.lean" = "module\npublic import Fx.Spec.A\npublic import Fx.Dyn.Lemmas.D\npublic def e : Nat := 0\n"
+files."Fx/Dyn/Lemmas/D.lean" = "module\n\npublic import Fx.Lemmas.L\n\ntheorem d : S := l\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Init\npublic import Fx.Dyn.Lemmas.D\npublic import Fx.Epbs.E\npublic import Fx.Inst.A"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Inst"
+prefixes = ["Fx.Inst"]
+allow = ["Init", "ToMathlib", "Spec"]
+protected = true
+surface = "g"
+expose = true
+[[layer]]
+name = "Epbs"
+prefixes = ["Fx.Epbs"]
+allow = ["Init", "ToMathlib", "Spec"]
+protected = true
+surface = "e"
+expose = true
+[[layer]]
+name = "DynLemmas"
+prefixes = ["Fx.Dyn.Lemmas"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+[[layer]]
+name = "Main"'''], ['trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]', '''protected_surfaces = ["g", "e"]
+trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements", "Fx/Inst", "Fx/Epbs"]
+
+[[independence]]
+name = "static"
+surfaces = ["g"]
+trusted = true
+modules = ["FxSol"]
+exclude = ["Fx.Dyn.Lemmas", "Fx.Epbs"]
+
+[[independence]]
+name = "epbs"
+surfaces = ["e"]
+exclude = ["Fx.Dyn.Lemmas"]'''], ['"Main", "Sol"]', '"Main", "Sol", "Inst", "Epbs", "DynLemmas"]'], ['[[exception]]', '''[[exception]]
+from = ["Fx.Epbs.E"]
+to = ["Fx.Dyn.Lemmas.D"]
+reason = "fixture: an exception the independence check ignores"
+[[exception]]''']]
+
 # --- the static reuse API ([[reuse]]) -------------------------------------------------------------
+# Each case with an entry also has an [[independence]] entry excluding Fx.Dyn: a consumer lies under an excluded
+# prefix (the dynasty side), a listed module under none (the static side).
 # A module under the consumer prefix (Fx.Dyn) imports a listed module of another layer (Growing) whose closure reaches
 # Proofs.P, which Dyn may not import: it passes, because the closure walk stops at the listed module (whose closure is
 # checked as its own).
@@ -2187,6 +2279,11 @@ name = "r"
 consumers = ["Fx.Dyn"]
 modules = ["Fx.Growing.Lemmas.G"]
 reason = "case"
+
+[[independence]]
+name = "static"
+modules = ["FxSol"]
+exclude = ["Fx.Dyn"]
 
 [checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
 
@@ -2235,6 +2332,11 @@ consumers = ["Fx.Dyn"]
 modules = ["Fx.Growing.Lemmas.G"]
 reason = "case"
 
+[[independence]]
+name = "static"
+modules = ["FxSol"]
+exclude = ["Fx.Dyn"]
+
 [checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
 
 # The entry does not extend to the importers of a consumer module: Dyn2 may import Dyn, not Growing.
@@ -2266,6 +2368,11 @@ name = "r"
 consumers = ["Fx.Dyn"]
 modules = ["Fx.Growing.Lemmas.G"]
 reason = "case"
+
+[[independence]]
+name = "static"
+modules = ["FxSol"]
+exclude = ["Fx.Dyn"]
 
 [checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn", "Dyn2"]''']]
 
@@ -2346,6 +2453,11 @@ consumers = ["Fx.Dyn"]
 modules = ["Fx.Growing.Lemmas.G", "Fx.Growing.Lemmas"]
 reason = "case"
 
+[[independence]]
+name = "static"
+modules = ["FxSol"]
+exclude = ["Fx.Dyn"]
+
 [checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
 
 # A module name that names no file.
@@ -2372,6 +2484,11 @@ consumers = ["Fx.Dyn"]
 modules = ["Fx.Growing.Lemmas.G", "Fx.Growing.Lemmas.Nope"]
 reason = "case"
 
+[[independence]]
+name = "static"
+modules = ["FxSol"]
+exclude = ["Fx.Dyn"]
+
 [checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
 
 # A listed module in a trusted layer.
@@ -2397,6 +2514,11 @@ name = "r"
 consumers = ["Fx.Dyn"]
 modules = ["Fx.Growing.Lemmas.G", "Fx.Spec.B"]
 reason = "case"
+
+[[independence]]
+name = "static"
+modules = ["FxSol"]
+exclude = ["Fx.Dyn"]
 
 [checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
 
@@ -2433,6 +2555,11 @@ consumers = ["Fx.Dyn"]
 modules = ["Fx.Growing.Lemmas.G", "Fx.Inst.A"]
 reason = "case"
 
+[[independence]]
+name = "static"
+modules = ["FxSol"]
+exclude = ["Fx.Dyn"]
+
 [checks]'''], ['''trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]''', '''protected_surfaces = ["g"]
 trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements", "Fx/Inst"]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn", "Inst"]''']]
 
@@ -2460,6 +2587,11 @@ consumers = ["Fx.Dyn"]
 modules = ["Fx.Growing.Lemmas.G", "Fx.Lemmas.L"]
 reason = "case"
 
+[[independence]]
+name = "static"
+modules = ["FxSol"]
+exclude = ["Fx.Dyn"]
+
 [checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
 
 # A listed module in the consumer's own layer.
@@ -2485,6 +2617,11 @@ name = "r"
 consumers = ["Fx.Dyn"]
 modules = ["Fx.Growing.Lemmas.G", "Fx.Dyn.D"]
 reason = "case"
+
+[[independence]]
+name = "static"
+modules = ["FxSol"]
+exclude = ["Fx.Dyn"]
 
 [checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
 
@@ -2512,6 +2649,11 @@ consumers = ["Fx.Dyn", "Fx.Spec"]
 modules = ["Fx.Growing.Lemmas.G"]
 reason = "case"
 
+[[independence]]
+name = "static"
+modules = ["FxSol"]
+exclude = ["Fx.Dyn"]
+
 [checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
 
 # A consumer prefix that meets no module.
@@ -2538,6 +2680,11 @@ consumers = ["Fx.Dyn", "Fx.Dynn"]
 modules = ["Fx.Growing.Lemmas.G"]
 reason = "case"
 
+[[independence]]
+name = "static"
+modules = ["FxSol"]
+exclude = ["Fx.Dyn"]
+
 [checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
 
 # A consumer prefix under another of the same entry (it would never be the one used).
@@ -2563,6 +2710,11 @@ name = "r"
 consumers = ["Fx.Dyn", "Fx.Dyn.D"]
 modules = ["Fx.Growing.Lemmas.G"]
 reason = "case"
+
+[[independence]]
+name = "static"
+modules = ["FxSol"]
+exclude = ["Fx.Dyn"]
 
 [checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
 
@@ -2591,6 +2743,11 @@ consumers = ["Fx.Dyn"]
 modules = ["Fx.Growing.Lemmas.G", "Fx.Growing.Lemmas.H"]
 reason = "case"
 
+[[independence]]
+name = "static"
+modules = ["FxSol"]
+exclude = ["Fx.Dyn"]
+
 [checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
 
 # A consumer prefix whose modules import none of the entry's modules.
@@ -2617,6 +2774,11 @@ name = "r"
 consumers = ["Fx.Dyn.D", "Fx.Dyn.B"]
 modules = ["Fx.Growing.Lemmas.G"]
 reason = "case"
+
+[[independence]]
+name = "static"
+modules = ["FxSol"]
+exclude = ["Fx.Dyn"]
 
 [checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
 
@@ -2650,6 +2812,11 @@ consumers = ["Fx.Dyn"]
 modules = ["Fx.Growing.Lemmas.G"]
 reason = "case"
 
+[[independence]]
+name = "static"
+modules = ["FxSol"]
+exclude = ["Fx.Dyn"]
+
 [checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
 
 # [[independence]] ignores the reuse entries: the closure walks through the listed module.
@@ -2681,6 +2848,11 @@ name = "static"
 modules = ["Fx.Dyn"]
 exclude = ["Fx.Proofs.P"]
 
+[[independence]]
+name = "solution"
+modules = ["FxSol"]
+exclude = ["Fx.Dyn"]
+
 [checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
 
 # Consumers as module prefixes: a directory (Fx.Dyn.A) and an exact module (Fx.Dyn.D) both import the listed module.
@@ -2706,6 +2878,11 @@ name = "r"
 consumers = ["Fx.Dyn.A", "Fx.Dyn.D"]
 modules = ["Fx.Growing.Lemmas.G"]
 reason = "case"
+
+[[independence]]
+name = "static"
+modules = ["FxSol"]
+exclude = ["Fx.Dyn"]
 
 [checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
 
@@ -2734,6 +2911,11 @@ name = "r"
 consumers = ["Fx.Dyn.A", "Fx.Dyn.D"]
 modules = ["Fx.Growing.Lemmas.G"]
 reason = "case"
+
+[[independence]]
+name = "static"
+modules = ["FxSol"]
+exclude = ["Fx.Dyn"]
 
 [checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
 
@@ -2769,5 +2951,111 @@ name = "r2"
 consumers = ["Fx.Dyn.B"]
 modules = ["Fx.Growing.Lemmas.H"]
 reason = "case"
+
+[[independence]]
+name = "static"
+modules = ["FxSol"]
+exclude = ["Fx.Dyn"]
+
+[checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
+
+# The reuse sides, from the [[independence]] excludes (Fx.Dyn here). Control for each: ReuseStopsWalk (the consumer
+# Fx.Dyn under the exclude, the listed module outside it).
+
+# A consumer outside every excluded prefix (the static module Fx.Lemmas.N) would let a static module take reuse.
+[ReuseStaticConsumer]
+expect = "FAIL[config] [[reuse]] r: consumer Fx.Lemmas.N lies under no [[independence]] exclude prefix"
+files."Fx/Growing/Lemmas/G.lean" = "module\n\npublic import Fx.Proofs.P.Main\n\ntheorem g : S := p\n"
+files."Fx/Lemmas/N.lean" = "module\n\npublic import Fx.Lemmas.L\npublic import Fx.Growing.Lemmas.G\n\ntheorem n : S := l\n"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Growing.Lemmas.G\n\ntheorem d : S := g\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Init"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Growing"
+prefixes = ["Fx.Growing.Lemmas"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Main"'''], ['''[checks]''', '''[[reuse]]
+name = "r"
+consumers = ["Fx.Dyn", "Fx.Lemmas.N"]
+modules = ["Fx.Growing.Lemmas.G"]
+reason = "case"
+
+[[independence]]
+name = "static"
+modules = ["FxSol"]
+exclude = ["Fx.Dyn"]
+
+[checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
+
+# A listed module under an excluded prefix (Fx.Growing excluded too) is not static.
+[ReuseExcludedTarget]
+expect = "FAIL[config] [[reuse]] r: Fx.Growing.Lemmas.G lies under the [[independence]] exclude prefix Fx.Growing"
+files."Fx/Growing/Lemmas/G.lean" = "module\n\npublic import Fx.Proofs.P.Main\n\ntheorem g : S := p\n"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Growing.Lemmas.G\n\ntheorem d : S := g\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Init"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Growing"
+prefixes = ["Fx.Growing.Lemmas"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Main"'''], ['''[checks]''', '''[[reuse]]
+name = "r"
+consumers = ["Fx.Dyn"]
+modules = ["Fx.Growing.Lemmas.G"]
+reason = "case"
+
+[[independence]]
+name = "static"
+modules = ["FxSol"]
+exclude = ["Fx.Dyn", "Fx.Growing"]
+
+[checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
+
+# Passes: the consumer side is the union of all entries' excludes; one entry excluding the consumer suffices.
+[ReuseConsumerExcludedByOneEntry]
+files."Fx/Growing/Lemmas/G.lean" = "module\n\npublic import Fx.Proofs.P.Main\n\ntheorem g : S := p\n"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Growing.Lemmas.G\n\ntheorem d : S := g\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Growing.Lemmas.G\npublic import Fx.Init"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Growing"
+prefixes = ["Fx.Growing.Lemmas"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Proofs.P"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Main"'''], ['''[checks]''', '''[[reuse]]
+name = "r"
+consumers = ["Fx.Dyn"]
+modules = ["Fx.Growing.Lemmas.G"]
+reason = "case"
+
+[[independence]]
+name = "static"
+modules = ["FxSol"]
+exclude = ["Fx.Lemmas.M"]
+
+[[independence]]
+name = "extension"
+modules = ["Fx.Main"]
+exclude = ["Fx.Dyn"]
 
 [checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]

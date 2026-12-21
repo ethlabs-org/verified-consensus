@@ -4350,8 +4350,10 @@ about = "Quorum-family accountability evidence above the quorum-independent chai
 # using modules by name (all users in Simulation, Endpoint, Valset and Realizable, where few modules do). A user
 # imports a listed module or reaches one through another dynasty module (the closure walk stops at a listed module,
 # whose own closure is checked as its own). A new file under a consumer directory needs no change here; a new user
-# elsewhere adds its name to each entry it uses; a new static module is added by name. [[independence]] ignores
-# these entries.
+# elsewhere adds its name to each entry it uses; a new static module is added by name (the one-third rule is a
+# convention for choosing prefixes, not checked). [[independence]] ignores these entries. The sides are checked
+# against the [[independence]] excludes below: every consumer prefix lies under an exclude prefix of some entry (a
+# dynasty or extension family), and no listed module lies under any of them (the static side).
 [[reuse]]
 name = "static Sleepy rows"
 consumers = ["ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows",
@@ -4646,25 +4648,49 @@ modules = ["ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs",
 reason = """The dynasty headlines (Endpoint.Headlines) state the static obligation contract and, with the realizability lift (Realizable.Lift), reuse the generic regimes-realizable milestone."""
 
 # Static independence (check-boundaries.py FAIL[independence]): the whole import closure of each entry's roots,
-# whatever the layer matrix and the exceptions allow, holds no module under an `exclude` prefix. The static
-# certified roots never read the dynamic extension, and the static Goldilocks surface never reads ePBS (which has
-# its own Challenge root).
+# whatever the layer matrix, the exceptions and the reuse entries allow, holds no module under an `exclude` prefix.
+# The excluded dynasty families: the dynamic extension (Dynamic, Instances.Goldilocks.Dynasty) and every layer only
+# the dynasty proofs use (Lemmas.Dynasty, Milestones.Statements.Dynasty, ProtocolBlocks Lemmas.FGDynasty and
+# Milestones.Statements.FGDynasty). The static certified roots never read them, the ePBS surface (its own Challenge
+# root) never reads them, and the static Goldilocks surface and the trusted layers never read ePBS either. These
+# excludes also fix the [[reuse]] sides (above).
 [[independence]]
 name = "static Goldilocks surface"
 surfaces = ["goldilocks"]
 exclude = ["ConsensusLean.Dynamic", "ConsensusLean.Instances.Goldilocks.Dynasty",
+           "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty",
+           "ConsensusLean.Instances.Goldilocks.Milestones.Statements.Dynasty",
+           "ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty",
+           "ConsensusLean.ProtocolBlocks.Milestones.Statements.FGDynasty",
            "ConsensusLean.Instances.EpbsGoldilocks"]
+
+[[independence]]
+name = "ePBS surface"
+surfaces = ["epbs"]
+exclude = ["ConsensusLean.Dynamic", "ConsensusLean.Instances.Goldilocks.Dynasty",
+           "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty",
+           "ConsensusLean.Instances.Goldilocks.Milestones.Statements.Dynasty",
+           "ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty",
+           "ConsensusLean.ProtocolBlocks.Milestones.Statements.FGDynasty"]
 
 [[independence]]
 name = "trusted layers"
 trusted = true
 exclude = ["ConsensusLean.Dynamic", "ConsensusLean.Instances.Goldilocks.Dynasty",
+           "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty",
+           "ConsensusLean.Instances.Goldilocks.Milestones.Statements.Dynasty",
+           "ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty",
+           "ConsensusLean.ProtocolBlocks.Milestones.Statements.FGDynasty",
            "ConsensusLean.Instances.EpbsGoldilocks"]
 
 [[independence]]
 name = "Solution"
 modules = ["Solution"]
-exclude = ["ConsensusLean.Dynamic", "ConsensusLean.Instances.Goldilocks.Dynasty"]
+exclude = ["ConsensusLean.Dynamic", "ConsensusLean.Instances.Goldilocks.Dynasty",
+           "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty",
+           "ConsensusLean.Instances.Goldilocks.Milestones.Statements.Dynasty",
+           "ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty",
+           "ConsensusLean.ProtocolBlocks.Milestones.Statements.FGDynasty"]
 
 [checks]
 proofs_component_prefixes = ["ConsensusLean.Proofs",
