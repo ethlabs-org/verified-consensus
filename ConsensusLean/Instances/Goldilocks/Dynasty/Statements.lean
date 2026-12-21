@@ -43,8 +43,8 @@ abbrev DynamicContract.toCapabilityContract {S : Setup} {A : ContractAssumptions
   service := K.service
 
 /-- Four final-latency intervals with their reserves, in ΔAC units.
-Indexed by the same outer proposer gap as final progress. The conservative bound
-requires a handoff sufficiency proof. -/
+Indexed by the same outer proposer gap as final progress. The bound suffices for handoff
+liveness (`handoff_live_of_fresh_final`, `Lemmas/Dynasty/Valset/HandoffLive`). -/
 def handoffBound (S : Setup) (A : ContractAssumptions S)
     (idx : {X : ℕ+ // DeepAdmits S A X}) : Nat :=
   4 * (contract_latency S A .final idx.val + 1)
