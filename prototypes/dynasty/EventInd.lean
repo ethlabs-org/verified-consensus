@@ -1,18 +1,17 @@
 module
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.NoEarlyCopyRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.EventInd
-import all ConsensusLean.Instances.EpbsGoldilocks.Lemmas.EventInd
 import all ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.MsgRelease
 
-/-! # `MsgRelease` on the shared event induction
+/-! # `MsgRelease` on the event induction
 
-Prototype for lane M2, checked at 40424f5fd5
-(`work/fradamt/event-induction`). `pubInd` is the engine part of `MsgRelease`. -/
+Prototype for lane M2, checked at 761fc42af2 (`work/epbs-event-induction`). `pubInd` is the engine
+part of `MsgRelease`. -/
 
 namespace Consensus.EpbsGoldilocks.CallLog
 open Family Wire
 variable {ep : EpbsParams} {V : Type} [Fintype V] {E : Env V}
   {ρ : Model.Run (epbsFamily ep) E} {y : V}
+
 variable (ρ y) in
 /-- `O` is signed by the node, is no attestation, and says `m` or carries an object that does. -/
 def Says (O : (Model.protoOf (epbsFamily ep) E).Object) (m : Message (Model.pubOf E).n) : Prop :=
@@ -50,13 +49,12 @@ theorem drained_says (d : Duty) (nd : EngineNode ep E) (h : EI ρ y nd) {U : Loc
 
 /-- Every networked message a call of the event emits or newly holds is published, queued in the
 outbox, or said by a candidate that the engine will release. -/
-theorem pubInd (L₀ : Local ep (Model.pubOf E)) {m : Message (Model.pubOf E).n} (hn : Networked m)
-    (Due : (Model.protoOf (epbsFamily ep) E).Duty → Prop) :
-    ρ.EventInd (stepCalls L₀) y Due fun nd R ℓ cs => EI ρ y nd ∧
+theorem pubInd (nd₀ : EngineNode ep E) {m : Message (Model.pubOf E).n} (hn : Networked m) :
+    EventInd ρ y nd₀ fun nd R ℓ cs => EI ρ y nd ∧
       (∀ c ∈ cs, ∀ m', c.msg = .data (.ac m') → c.signer? = some (ρ.ownKey y)) ∧
       ∀ e ∈ ℓ, EmitAdmit e m → Pub ρ y R m ∨ OutOK nd.seen m nd.st ∨
-        ∃ c ∈ cs, Says ρ y c m ∧ ∀ z ∈ c.carried, InCl nd.seen z := by
-  refine eventInd_of_log (fun nd R ℓ c cs d _ => fun ⟨h, hcs, hℓ⟩ => by
+        ∃ c ∈ cs, Says ρ y c m ∧ ∀ z ∈ c.carried, InCl nd.seen z where
+  record nd R ℓ c cs d := fun ⟨h, hcs, hℓ⟩ => by
     have hS := ((eI_iff ρ y nd).mp h).1.mono (List.subset_append_left nd.seen [c])
     obtain ⟨a₁, a₂, a₃⟩ := recordOwnLog_pub nd.st c
       (Model.digests (P := Model.protoOf (epbsFamily ep) E) ρ.hash c) d hS
@@ -75,17 +73,15 @@ theorem pubInd (L₀ : Local ep (Model.pubOf E)) {m : Message (Model.pubOf E).n}
       · exact .inr (.inl hO)
       · exact .inl (pub ⟨hcs c List.mem_cons_self m hm, fun a ha => (by cases ha.symm.trans hm),
           c, .inr rfl, hm, hau⟩)
-    ) (fun nd R ℓ c cs hr => fun ⟨h, hcs, hℓ⟩ =>
-    have hr : ¬ Model.releasable nd.seen c = true := fun h =>
-      hr ((Model.accepts_iff _ _ _).mpr ⟨h, rfl⟩)
+  skip nd R ℓ c cs hr := fun ⟨h, hcs, hℓ⟩ =>
     ⟨h, fun c' hc' => hcs c' (List.mem_cons_of_mem _ hc'), fun e he hea => by
       refine (hℓ e he hea).imp_right (Or.imp_right fun ⟨c', hc', hs, hcl⟩ => ?_)
       rcases List.mem_cons.mp hc' with rfl | hc'
-      · refine absurd (List.all_eq_true.mpr fun z hz => ?_) hr
+      · refine absurd (List.all_eq_true.mpr fun z hz => ?_) (Bool.eq_false_iff.mp hr)
         obtain ⟨w, hw, hwz⟩ := inCl_iff.mp (hcl z hz)
         exact decide_eq_true (List.mem_flatMap.mpr ⟨w, hw, hwz⟩)
       · exact ⟨c', hc', hs, hcl⟩⟩
-    ) (fun nd R ℓ d _ hd => fun ⟨h, _, hℓ⟩ => by
+  act nd R ℓ d hd := fun ⟨h, _, hℓ⟩ => by
     have hsig := signedCandidate_signer ρ y d (actLog (nd.st : Local ep _) d).1.2
     obtain ⟨hMI, ⟨hg, hq⟩ | ⟨U, hU, hg, hdr, hob⟩⟩ := actLog_pub (S := nd.seen)
       (nd.st : Local ep _) d ((eI_iff ρ y nd).mp h).1
@@ -110,8 +106,8 @@ theorem pubInd (L₀ : Local ep (Model.pubOf E)) {m : Message (Model.pubOf E).n}
           · exact .inr (.inr (cand (.inl (hO.grows hg))))
           · cases hc
         · exact .inr (.inr (cand ((owes_iff _ _ _).mp (hob e he) m hn hea)))
-    ) (fun nd R ℓ t => fun ⟨h, _, hℓ⟩ =>
+  gossip nd R ℓ t := fun ⟨h, _, hℓ⟩ =>
     ⟨h, fun c hc m' hm => absurd hm (gossip_not_ac _ t c hc m'), fun e he hea =>
-      (hℓ e he hea).imp_right (Or.imp_right fun ⟨_, hc, _⟩ => by cases hc)⟩)
+      (hℓ e he hea).imp_right (Or.imp_right fun ⟨_, hc, _⟩ => by cases hc)⟩
 
 end Consensus.EpbsGoldilocks.CallLog

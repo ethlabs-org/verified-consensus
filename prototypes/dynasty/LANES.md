@@ -55,11 +55,15 @@ Two proof obligations are new. An honest proposal is released only if the node h
 carries in its bare form, the parent's envelope included. A receiver that admits a block has processed
 that envelope.
 
-In M2 use the shared induction over an engine event, one for stock and ePBS. It is on
-`work/fradamt/event-induction` (40424f5fd5) and not on `main` yet. The engine structure is
-`Model.Run.EventInd`; ePBS keeps `Steps`, `Supplies` and `Steps.next_cut` for its handlers. `ItemLog` and
-`WrapLog` are rebuilt on it, 1,288 lines to 785, and no part of it opens `ingest`. `EventInd.lean` in this
-folder proves the third case, the engine part of `MsgRelease`, on that branch.
+In M2 use `Lemmas/EventInd`, the induction over an ePBS event on `work/epbs-event-induction` (761fc42af2),
+not on `main` yet. It stays an ePBS module: a version shared with stock was larger in total. `ItemLog` and
+`WrapLog` are rebuilt on it, 1,288 lines to 785 for 310 new ones, and no part of it opens `ingest`.
+`EventInd.lean` in this folder proves the third case, the engine part of `MsgRelease`. Its `skip` step says
+that a carried object was not seen. That is enough while an ePBS dependency check always passes; if the
+message rules let it fail, `skip` must say that the engine refused the candidate.
+
+For an invariant of the node alone, without calls, use `Model.Run.node_induction`
+(`work/fradamt/node-induction`, c59a3ce29a), which stock uses too. No ePBS proof has been tried on it.
 
 ## Quorum lanes
 
