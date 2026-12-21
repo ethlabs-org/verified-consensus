@@ -155,6 +155,7 @@ public import ConsensusLeanTest.Goldilocks.Run.LateRelease
 public import ConsensusLeanTest.Goldilocks.Run.Statements
 public import ConsensusLeanTest.Goldilocks.Run.TickOnce
 public import ConsensusLeanTest.Goldilocks.Runs.OneValidator.Chain
+public import ConsensusLeanTest.Goldilocks.Runs.OneValidator.Finalizes
 public import ConsensusLeanTest.Goldilocks.Runs.OneValidator.Premises
 public import ConsensusLeanTest.Goldilocks.Runs.OneValidator.Run
 public import ConsensusLeanTest.Goldilocks.Runs.OneValidator.TickRun

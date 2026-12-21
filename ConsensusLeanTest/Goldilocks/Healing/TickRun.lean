@@ -10,13 +10,13 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AgreeSetting
 /-! # The one-validator tick run through the run-level healing statements
 
 On the one-validator tick run of `Goldilocks/Runs/OneValidator/Premises` (`n = 1`, `f = 0`, `Δ = 1`,
-`k = δ_t = 2`, `t_s = 4s`, a tick at every time `t ≥ 0`, cut `i` at time `⌊i/8⌋`, no restart), with
-`g = 0`, `Δ_F = 1`, `κ = 2Δ` and `G_p = 4`, the proved run-level healing statement HR.1
+`k = 2`, `δ_t = 6`, `t_s = 4s`, a tick at every time `t ≥ 0`, cut `i` at time `⌊i/8⌋`, no restart),
+with `g = 0`, `Δ_F = 1`, `κ = 2Δ` and `G_p = 4`, the proved run-level healing statement HR.1
 (`CutAndReset`) is applied to the run, its premises met outright (HR.3 is retired).
 
 * **The parameters** (computed from the definitions): `ḡ = 0` (`gbar_zero`), `c_z = 12`
   (`cutZ_zero`), `H_z = 3` (`hz_zero`), `a_z = 16` (`aZ_zero`), `Θ = 12` (`theta_sp1`),
-  `C_HS = 86` (`C_HS_sp1`), `A_HS = 173` (`A_HS_sp1`).
+  `C_HS = 102` (`C_HS_sp1`), `A_HS = 205` (`A_HS_sp1`).
 * (a) `healing_premises`: `GoldilocksRun`, `HSShared` (with `Healthy(0)` and `NoColl`),
   `Catch(2Δ)` and `Prop⁺(4)`.
 * (b) `tickRun_cutAndReset` (HR.1): the conclusion read at these parameters.
@@ -65,11 +65,11 @@ theorem aZ_zero : aZ 0 = 16 := by
 /-- `Θ = 4(k + 1)Δ = 12` (the optimistic confirmation is on by default). -/
 theorem theta_sp1 : AC.Θ sp1 = 12 := by decide
 
-/-- `C_HS = (8k + 49 + 4δ_t)Δ + Δ_F + 3G_p = 86` at `Δ_F = 1`, `G_p = 4`. -/
-theorem C_HS_sp1 : Healing.C_HS sp1 1 4 = 86 := by decide
+/-- `C_HS = (8k + 49 + 4δ_t)Δ + Δ_F + 3G_p = 102` at `Δ_F = 1`, `G_p = 4`. -/
+theorem C_HS_sp1 : Healing.C_HS sp1 1 4 = 102 := by decide
 
-/-- `A_HS = 2C_HS + Δ = 173` at `Δ_F = 1`, `G_p = 4`. -/
-theorem A_HS_sp1 : Healing.A_HS sp1 1 4 = 173 := by decide
+/-- `A_HS = 2C_HS + Δ = 205` at `Δ_F = 1`, `G_p = 4`. -/
+theorem A_HS_sp1 : Healing.A_HS sp1 1 4 = 205 := by decide
 
 /-! ## The premise bundles -/
 
