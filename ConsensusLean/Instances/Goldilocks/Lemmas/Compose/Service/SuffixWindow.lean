@@ -112,7 +112,8 @@ theorem SuffixService.le_time {a κ b : Time} {s j : Nat}
 
 /-- A held block above every old origin is viable: it extends the justification and reaches
 the predecessor height of the maximal carrier. -/
-theorem vote_viable_of {ini} (hrun : GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
+theorem vote_viable_of [sp.toParams.fg.StockRule] {ini} (hrun : GoldilocksRun proposer dg H tr ini)
+    (hnc : NoCollRun dg tr)
     (hf : 2 * Hᶜ.ncard < sp.n) {s : Nat} (hs0 : 0 < s) {y : Fin sp.n} (hy : y ∈ H) {j : Nat}
     {ℓ : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
     (hc : AC.CastAt tr.projAC y j ℓ e) (hes : e.msg.slot = s) {B : AC.Blk sp.n (List (FG.Att sp.n))}

@@ -43,7 +43,8 @@ variable (D : OutageLockPremises tr H proposer dg ini)
 
 /-- **G3′** at a read time: under Hi at cut `k ≤ i`, every block of the node's tree at state
 height at least `h_j + 1` is strictly above `P`. -/
-theorem above_of_hi_height_at {i : Nat} (hinv : OutageLockInv D i) {y : Fin sp.n} {k : Nat}
+theorem above_of_hi_height_at [sp.toParams.fg.StockRule] {i : Nat} (hinv : OutageLockInv D i)
+    {y : Fin sp.n} {k : Nat}
     {t : Time} (hk : k ≤ i) (ht0 : 0 ≤ t) (ht : ∀ k' < k, tr.time k' ≤ t) (hy : y ∈ H t)
     (hf : 2 * (H t)ᶜ.ncard < sp.n) (hHi : HiAt tr H D.P y k)
     {X : AC.Blk sp.n (List (FG.Att sp.n))} (hX : X ∈ (tr.state y k).fg.tree)

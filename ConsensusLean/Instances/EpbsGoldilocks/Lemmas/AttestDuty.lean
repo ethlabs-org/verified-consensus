@@ -1,9 +1,10 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
 
 public section
 
-/-! # The FG update duty
+/-! # The FG update duty and the stock quorum rule
 
 `Family.act L .attest` runs the FG update only at a public time (composition.tex, the FG
 update and the signing calendar): `act_attest_of_not_public` (the whole update, including the AC
@@ -12,6 +13,9 @@ source read, is skipped) and `act_attest_of_public` (the update as before). -/
 namespace Consensus.EpbsGoldilocks.Family
 
 variable {ep : EpbsParams} {p : Model.Public}
+
+/-- The ePBS parameters name the stock quorum rule. -/
+instance {hn : 0 < p.n} : (clock ep p hn).toParams.fg.StockRule := ⟨rfl⟩
 
 /-- Off the public grid the FG update duty does nothing. -/
 theorem act_attest_of_not_public (L : Local ep p) (h : ¬ (params L).toParams.IsPublic L.time) :

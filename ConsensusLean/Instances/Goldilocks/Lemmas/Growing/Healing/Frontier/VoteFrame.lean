@@ -38,7 +38,8 @@ slot `s + 1` with `s ≥ σ + 1`, cast at a time `≤ b`, a member `B` of the he
 of label at most `s`, extended by an honest slot-`s` vote, is in the vote's viable voter block
 tree or at or below its `fc_root`, given `P_{s+1}` up to `b`, the reset service through `b`, the
 seed's catch-up, the slot counts from `r` and conviction below a third (`seeded_vote_frame_of`). -/
-theorem seeded_vote_frame_at (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem seeded_vote_frame_at [sp.toParams.fg.StockRule]
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
     (hseed : HandoverCore tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {b : Time}
       (hTb : T ≤ b)

@@ -41,7 +41,7 @@ variable {sp : ACParams}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g ΔF a b : Time}
 variable {fgHold : Time}
 
-private theorem report_below_later_duty_head
+private theorem report_below_later_duty_head [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK fgHold)
     {z : Fin sp.n} {r : Nat} (hz : z ∈ H (tr.time r))
@@ -165,7 +165,7 @@ private theorem report_below_later_duty_head
 a healed-chain source, and the later proposal passes each such healed source. The latter
 premise separates proposal retention and viability from source provenance; membership alone
 does not bound the label of the member covering a source. -/
-theorem UpTo.operational_proposal_below_later_parent_of_source_cover_at
+theorem UpTo.operational_proposal_below_later_parent_of_source_cover_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK fgHold)
     {p : Fin sp.n} {k u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -345,7 +345,7 @@ theorem UpTo.operational_proposal_below_later_parent_of_source_cover_at
 
 /-- **A post-drain operational proposal is below every bounded honest proposal parent at least
 two slots later**, under growing faults. -/
-theorem UpTo.operational_proposal_below_later_parent_at
+theorem UpTo.operational_proposal_below_later_parent_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK fgHold)
     {p : Fin sp.n} {k u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -388,7 +388,7 @@ theorem UpTo.operational_proposal_below_later_parent_at
     linarith
 
 /-- **No reorg two slots on, through the horizon**, under growing faults. -/
-theorem honest_proposal_below_later_upTo_at
+theorem honest_proposal_below_later_upTo_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK fgHold)
     {s s' : Nat}
@@ -412,7 +412,7 @@ theorem honest_proposal_below_later_upTo_at
 
 /-- **No reorg one slot on, through the horizon**, under growing faults, with the service reserve
 `t_s + 6Δ ≤ b`. -/
-theorem honest_proposal_below_next_upTo_at
+theorem honest_proposal_below_next_upTo_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK fgHold)
     {s : Nat}

@@ -124,7 +124,7 @@ theorem row_lock_label_lt_at
 
 /-- A high entry named by a held signed row is below a healed member strictly before the cast
 slot. Its honest writer precedes the signing; the held row excludes a same-slot optimistic write. -/
-theorem row_entry_member_before_cast_at
+theorem row_entry_member_before_cast_at [sp.toParams.fg.StockRule]
     {g ΔF a b hold : Time} {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y : Fin sp.n} {k : Nat} (hy : y ∈ H (tr.time k)) (hkb : tr.time k ≤ b)
@@ -187,7 +187,7 @@ variable {hold : Time}
 
 /-- A left entry of the voter's store below a higher block lies below every block above the
 pre-slot origins and the label-bounded covers. -/
-private theorem reset_left_entry_below_at
+private theorem reset_left_entry_below_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y : Fin sp.n} {j u : Nat} (hy : y ∈ H (tr.time j))
@@ -229,7 +229,7 @@ private theorem reset_left_entry_below_at
 
 /-- A pre-slot origin bound and a label-bounded cover bound make a held block viable at the voter
 (P-U viability): it is above every high left entry of the store. -/
-theorem reset_vote_viable_above_old_or_covered_at
+theorem reset_vote_viable_above_old_or_covered_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y : Fin sp.n} {j u : Nat} (hy : y ∈ H (tr.time j)) (hR : drainTime sp a ≤ sp.ts u)

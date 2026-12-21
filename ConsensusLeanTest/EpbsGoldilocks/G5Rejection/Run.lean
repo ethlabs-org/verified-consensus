@@ -94,7 +94,7 @@ def bC : Blk := ⟨3, some 2, 2, k1, 0, attsC, hdr 2 7 8⟩
 def bD : Blk := ⟨4, some 3, 3, k1, 0, attsD, hdr 3 0 9⟩
 def bE : Blk := ⟨5, some 4, 4, k1, 0, attsE, hdr 4 0 10⟩
 
-def gp : FG.FGParams := ⟨3, by decide, 6, 0⟩
+def gp : FG.FGParams := ⟨3, by decide, 6, 0, .stock 3 (by decide)⟩
 
 theorem gp_eq : sp3.toParams.fg = gp := rfl
 abbrev σ0 : FG.ChainState N := FG.ChainState.init gp

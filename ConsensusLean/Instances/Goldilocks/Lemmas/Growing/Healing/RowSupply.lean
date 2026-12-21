@@ -52,7 +52,8 @@ variable {hold : Time}
 /-- Actual same-height reports supply exact rows within any nonnegative delay. The quorum is
 chosen among nodes still honest at the deadline plus the hold, whose earlier reports remain
 usable. -/
-theorem rowSupplyWithin {cm : Time → Finset (Fin sp.n)} {βK : ℚ} {D E : Time}
+theorem rowSupplyWithin [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+    {D E : Time}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold) (hD : 0 ≤ D) (hE : 0 ≤ E) :
     RowSupplyWithin tr H g b D E := by
   refine ⟨?_⟩
@@ -66,7 +67,8 @@ theorem rowSupplyWithin {cm : Time → Finset (Fin sp.n)} {βK : ℚ} {D E : Tim
   exact ⟨r, ell, C, hr, hrd.trans (le_add_of_nonneg_right hD), hTC, hh⟩
 
 /-- The same-tick FG update supplies rows with no delay. -/
-theorem rowSupplyWithin_zero {cm : Time → Finset (Fin sp.n)} {βK : ℚ} {E : Time}
+theorem rowSupplyWithin_zero [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+    {E : Time}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold) (hE : 0 ≤ E) :
     RowSupplyWithin tr H g b 0 E :=
   hp.rowSupplyWithin le_rfl hE

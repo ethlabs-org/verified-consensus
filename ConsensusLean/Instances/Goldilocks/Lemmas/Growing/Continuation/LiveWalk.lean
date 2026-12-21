@@ -190,7 +190,7 @@ theorem SeededRun.proposer_F
 member; a member of label `≤ s − 2` is extended by every honest slot-`(s−1)` vote (S2), whose head
 reaches the proposer (`proposer_accepts_head_from`); an optimistic origin of label `s − 1` by
 `proposal_holds_old_from` at the floor `r + k − 1`. -/
-theorem seeded_proposer_holds
+theorem seeded_proposer_holds [sp.toParams.fg.StockRule]
     (hS : SeededRun tr H proposer dg g ΔF T r σ t₁ b K (cm := cm) (βK := βK) (ini := ini))
     (hs : σ + 1 ≤ s) (hp : p ∈ H (tr.time i)) (hc : tr.projAC.CallAt p i ℓp)
     (hcall : ℓp.call = .proposal)
@@ -243,7 +243,7 @@ at `t_s ∈ [t₁, b]` (`proposal_walk_passes_from`): the member is held or belo
 proposer having called from `t_{r−k−3}`), supported at slot `s − 1` (S2, or the optimistic
 origin), and compatible with every lock write of the slot of a live stored lock (a member after
 the drain, `SeededRun.live_label`). -/
-theorem seeded_walk_passes
+theorem seeded_walk_passes [sp.toParams.fg.StockRule]
     (hS : SeededRun tr H proposer dg g ΔF T r σ t₁ b K (cm := cm) (βK := βK) (ini := ini))
     (hs : σ + 1 ≤ s) (hp : p ∈ H (tr.time i)) (hc : tr.projAC.CallAt p i ℓp)
     (hcall : ℓp.call = .proposal)

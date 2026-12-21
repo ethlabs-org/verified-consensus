@@ -91,7 +91,7 @@ private theorem lock_label_lt_at_proposal_at
 strictly below the proposal slot, written before the proposal cut.** The member is a lock write by
 an honest writer before the signing (`signed_row_lock_member_before_at`); its label is below `u`
 by its write time, or, for a same-slot optimistic write, by the proposal itself. -/
-theorem proposal_entry_below_old_or_healed_at
+theorem proposal_entry_below_old_or_healed_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {p : Fin sp.n} {i u : Nat} (hpH : p ∈ H (tr.time i)) {ell : ACLabel (goldilocksNode sp)}

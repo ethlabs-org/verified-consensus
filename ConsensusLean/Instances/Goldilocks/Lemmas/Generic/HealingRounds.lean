@@ -70,7 +70,8 @@ private theorem selected_step_bits {gp : FG.FGParams} {ι : Type} {K : QuorumFam
   dsimp only at hbits hsub ⊢
   obtain ⟨F, hF, σ, rfl, -, hc⟩ := @FG.QuorumStep.heightEvents_cases gp.n
     (K.model (E.index s)).Q (Classical.decPred _) gp.δt
-    { E.view s with s := (E.block B).slot, L := (E.block B).root, fin := f, prog := p, target := q }
+    { E.view s with s := (E.block B).slot, L := (E.block B).root, fin := f, prog := p, target := q,
+                    chain := (E.view s).chain ++ [E.block B] }
   dsimp only at hc
   rcases hc with ⟨hj, he'⟩ | ⟨-, hp, he'⟩ | ⟨-, -, he'⟩ <;> rw [he']
   · exact Or.inr ⟨rfl, by simp [FG.ChainState.advance], _,
@@ -388,7 +389,8 @@ the next slot's report deadline. `ACHealing.report_follow` gives a report above 
 an observer honest at the horizon, which is honest at `c_z` and `D` after the report, and the
 report is at least as high as the proposal in the reader's store; leaf 6 under latency
 (`reset_of_high_report_within_from`) gives the reset. -/
-theorem reset_of_high_proposal_within_of_healing {hold : Time} (O : ACHealing A sg runs hold)
+theorem reset_of_high_proposal_within_of_healing [P.fg.StockRule] {hold : Time}
+    (O : ACHealing A sg runs hold)
     {cm proposer dg H tr} {βK : ℚ} {g ΔF b D : Time} {s₀ u N M : Nat} {isTop : Prop}
     {J B : A.Blk} {z : Fin P.n} {kB : Nat}
     (hβ : βK ≤ 1 / 2) (hframe : SlotWindowWithin tr H O.reportDelay s₀ N M isTop J)
@@ -424,7 +426,8 @@ theorem reset_of_high_proposal_within_of_healing {hold : Time} (O : ACHealing A 
 
 /-- Leaf 10 is the latency-`0` case of `reset_of_high_proposal_within_of_healing`: every node
 run meets latency `0` (`voteLatency_zero_from`). -/
-theorem reset_of_high_proposal_at_of_healing {hold : Time} (O : ACHealing A sg runs hold) :
+theorem reset_of_high_proposal_at_of_healing [P.fg.StockRule] {hold : Time}
+    (O : ACHealing A sg runs hold) :
     reset_of_high_proposal_at A sg O := by
   intro cm proposer dg H tr βK g ΔF b s₀ u N floor kindJ J B z kB hβ hcom hframe hrun hnc hsvc
     hawake hf hcatch hnr hsl htd hsnap hm hs₀ hwarm hN hmb hH hz hdes hB hBs hh
@@ -508,7 +511,7 @@ the later proposal a report above the earlier proposal and below the later propo
 the earlier proposal or strictly higher, and leaf 5 crosses one height. The report-delivery
 spacing `t_{s+1} + 2Δ + ΔF ≤ t_{s+δt}` gives the row deadline and `δt ≥ 2`, so the later proposal
 is at or after `c_z`. -/
-theorem round_of_warm_at_of_healing {hold : Time} (O : ACHealing A sg runs hold) :
+theorem round_of_warm_at_of_healing [P.fg.StockRule] {hold : Time} (O : ACHealing A sg runs hold) :
     ∀ {cm proposer dg H} {tr : RunTrace A} {βK : ℚ} {g ΔF b T : Time} {s₀ u x N M : Nat}
       {isTop : Prop} {J B X : A.Blk} {z : Fin P.n} {kB : Nat} {p : Fin P.n} {kX : Nat},
     βK ≤ 1 / 2 → CommitteeFaultsUpTo βK cm H g b →

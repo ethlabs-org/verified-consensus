@@ -95,13 +95,14 @@ proof route, not premises. Requirements and genesis roots come from the binding'
 run_transport and the AC run laws. No ShapeClaims or compiled-run premise is admitted.
 The five non-claim obligations (with the idle slashing guard, `GuardIdleAlways`), HealthyBetaFit
 and CommitteeHalfFit remain independent inputs.
+The parameters use the stock quorum rule.
 Local AC parameters require a positive population. Empty validator types need no binding:
 their reader/proposer claims are vacuous; the conclusion still covers every finite type. -/
 def meetsObligations_of_local {O : OutputSchema} {Info : Type}
     [DecidableEq Info] [Countable Info] (F : ChainShapeFamily O Info)
     (K : Contract ProgressReq) : Prop :=
-  ∀ (P : {pub : Model.Public // 1 ≤ pub.n} → Params) (A : ∀ pub, NodeAC (P pub))
-    (sg : ∀ pub, (A pub).Msg → Fin (P pub).n)
+  ∀ (P : {pub : Model.Public // 1 ≤ pub.n} → Params) [∀ pub, (P pub).fg.StockRule]
+    (A : ∀ pub, NodeAC (P pub)) (sg : ∀ pub, (A pub).Msg → Fin (P pub).n)
     {fgHold : {pub : Model.Public // 1 ≤ pub.n} → Time}
     (C : ∀ pub, ACCorrectLocal (A pub) (sg pub) (fgHold pub))
     (events : ∀ pub, SleepyLayer1.Data (A pub))
@@ -124,8 +125,8 @@ theorem meetsObligations_of_local_iff {O : OutputSchema} {Info : Type}
     [DecidableEq Info] [Countable Info] (F : ChainShapeFamily O Info)
     (K : Contract ProgressReq) :
     meetsObligations_of_local F K ↔
-    ∀ (P : {pub : Model.Public // 1 ≤ pub.n} → Params) (A : ∀ pub, NodeAC (P pub))
-      (sg : ∀ pub, (A pub).Msg → Fin (P pub).n)
+    ∀ (P : {pub : Model.Public // 1 ≤ pub.n} → Params) [∀ pub, (P pub).fg.StockRule]
+      (A : ∀ pub, NodeAC (P pub)) (sg : ∀ pub, (A pub).Msg → Fin (P pub).n)
       {fgHold : {pub : Model.Public // 1 ≤ pub.n} → Time}
     (C : ∀ pub, ACCorrectLocal (A pub) (sg pub) (fgHold pub))
       (events : ∀ pub, SleepyLayer1.Data (A pub))

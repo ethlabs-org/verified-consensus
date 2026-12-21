@@ -123,7 +123,7 @@ private theorem isViable_or_lt_hmax_pred_or_strict_below_J
 /-- **A held target above a high seed is fully viable, or an earlier strictly higher report
 extends it**, for a target compatible with the earlier high origins and, under the high-source
 cover, the healed members up to the slot of the cut written before it. -/
-theorem held_target_viableHeads_or_higher_report_covered_at
+theorem held_target_viableHeads_or_higher_report_covered_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y v : Fin sp.n} {i q m : Nat} (hyz : y ∈ H (max (cutZ sp.toParams g) (tr.time i)))
@@ -174,7 +174,7 @@ theorem held_target_viableHeads_or_higher_report_covered_at
 /-- The any-cut viability alternative read through the frame of an AC call, for a target
 compatible with the earlier high origins and, under the high-source cover, the healed members up
 to the slot of the cut. -/
-theorem held_target_viable_or_higher_report_covered_at
+theorem held_target_viable_or_higher_report_covered_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y v : Fin sp.n} {i q m : Nat} (hyz : y ∈ H (max (cutZ sp.toParams g) (tr.time i)))
@@ -197,7 +197,7 @@ theorem held_target_viable_or_higher_report_covered_at
 /-- **At the update deadline, finality below the unanimous head gives full viability or an
 earlier higher report**: the update of a node honest at `t_u + 6Δ` holds `P`, above a reset seed
 and compatible with every earlier high origin. -/
-theorem unanimous_viable_or_higher_report_at
+theorem unanimous_viable_or_higher_report_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))} (hP : P ∈ tr.HonestBlocksAt H)
@@ -244,7 +244,7 @@ theorem unanimous_viable_or_higher_report_at
 
 /-- **Finite deadline alternative**: finality at a cut after the reset, by the update deadline, is
 below `P`, or an earlier report extends `P` with a strictly greater height. -/
-theorem finality_alternative_before_update_at
+theorem finality_alternative_before_update_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))} (hP : P ∈ tr.HonestBlocksAt H)
@@ -307,7 +307,8 @@ theorem report_of_viable_unanimous_pool_at {cm : Time → Finset (Fin sp.n)} {β
 /-- **The report at the update deadline**, for a node honest there with adjacent joined update
 and `ac_to_fg` calls: it reports a descendant of `P` by `t_u + 6Δ`, or a node honest at its
 report and at `c_z` reports a strictly higher descendant of `P` by then. -/
-theorem report_at_update_of_unanimous_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem report_at_update_of_unanimous_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)}
+    {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hP : P ∈ tr.HonestBlocksAt H) (hslot : P.slot = u) (hu : 0 < u)
@@ -384,7 +385,8 @@ tick there signs reports a descendant of a unanimous post-drain proposal `P` by 
 honest at its report and at `c_z` reports a strict height increase above `P` by then. The tick's
 adjacent update and `ac_to_fg` cuts are the shared ones (`update_toFG_of_signTick_at`); only this
 tick need sign. -/
-theorem report_of_signTick_unanimous_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem report_of_signTick_unanimous_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)}
+    {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hP : P ∈ tr.HonestBlocksAt H) (hslot : P.slot = u) (hu : 0 < u)

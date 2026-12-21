@@ -76,7 +76,8 @@ variable (D : OutageLockPremises tr H proposer dg ini)
 /-- **The source bridge.** At a restored vote of slot `q + 1` by `y` honest at its cut `i`, the
 rows of `y`'s tree by validators honest at `t_i` have signing records whose sources are supported
 (`rows_supported_signed_at`). -/
-theorem rows_sourced_witnessed_at {i : Nat} (hinv : OutageLockInv D i) {y : Fin sp.n}
+theorem rows_sourced_witnessed_at [sp.toParams.fg.StockRule] {i : Nat} (hinv : OutageLockInv D i)
+    {y : Fin sp.n}
     (hy : y ∈ H (tr.time i)) {ℓ : ACLabel (goldilocksNode sp)}
     {e : AC.Em sp (List (FG.Att sp.n))} (hc : AC.CastAt tr.projAC y i ℓ e) {q : Nat}
     (hs : e.msg.slot = q + 1) :
@@ -124,7 +125,8 @@ theorem frozenDomain_at {i : Nat} {y : Fin sp.n} (hy : y ∈ H (tr.time i))
 of slot `q + 1 ≥ r + 1` above `Σ.F` by `y` honest at its cut `i`, with receiver service from `b₁`,
 `P` is in the viable tree of the voter block tree under Hi, and under Lo when a vote of slot
 `≤ q` of a node honest at its cast extends `P`. -/
-theorem viable_at_vote_witnessed_at {i : Nat} (hinv : OutageLockInv D i) {y : Fin sp.n}
+theorem viable_at_vote_witnessed_at [sp.toParams.fg.StockRule] {i : Nat} (hinv : OutageLockInv D i)
+    {y : Fin sp.n}
     (hy : y ∈ H (tr.time i))
     (hS : ReceiverServiceAfterAt H (tr.HonestBlocksAt H) D.b₁ y tr.projAC)
     {ℓ : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}

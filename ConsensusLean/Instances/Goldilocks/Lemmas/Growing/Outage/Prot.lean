@@ -155,7 +155,7 @@ variable {sp : ACParams}
 
 /-- A vote compatibility of a vote cast in the prefix by a node honest at `d`, with a block of the
 prefix's honest blocks, comes down into the prefix. -/
-private theorem voteCompat_upTo
+private theorem voteCompat_upTo [sp.toParams.fg.StockRule]
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) (hd : 0 ≤ d) {x : Fin sp.n} (hx : x ∈ H d) {k : Nat}
     {e : AC.Em sp (List (FG.Att sp.n))} (hv : AC.VoteAt (tr.upTo d).projAC x k e)
@@ -175,7 +175,7 @@ node honest then, with `B` in the frame's tree, `G ⊆ H (t_j)`, the committee f
 `2·|K σ ∩ Gᶜ| < committeeSize` at `σ = slot(t_j) − 1`, if every vote of slot `σ` cast before
 `j` by a member of `G` has a head compatible with `B`, the unlock target of `B` at the call's view
 is `B`. -/
-theorem unlockKeeps_of_voteCompat_at
+theorem unlockKeeps_of_voteCompat_at [sp.toParams.fg.StockRule]
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
     {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
     {G : Set (Fin sp.n)} {y : Fin sp.n} {j : Nat} (hy : y ∈ H (tr.time j))
@@ -226,7 +226,7 @@ private theorem time_le_z (D : OutageLockPremises tr H proposer dg ini) {x : Fin
 
 /-- `unlock` at an AC cut `k` of a node honest and calling then, at a slot in `[j₀ + 1, j₀ + k]`,
 keeps `P` (in the frame): OL-W at the cuts before `k`, the opponents in `K σ ∩ ((H z)ᶜ ∪ W)`. -/
-theorem unlockKeeps_at {k : Nat} (hvi : OutageVoteInv D k) {y : Fin sp.n}
+theorem unlockKeeps_at [sp.toParams.fg.StockRule] {k : Nat} (hvi : OutageVoteInv D k) {y : Fin sp.n}
     (hy : y ∈ H (tr.time k)) (hc : tr.IsCall y k) (hP : D.P ∈ (tr.state y k).fg.toFrame.tree)
     (hs : (D.j₀ : Int) + 1 ≤ sp.slot (tr.time k)) (hsK : sp.slot (tr.time k) ≤ D.j₀ + sp.k) :
     UnlockKeeps tr y k D.P := by
@@ -244,7 +244,7 @@ theorem unlockKeeps_at {k : Nat} (hvi : OutageVoteInv D k) {y : Fin sp.n}
 /-- **One step of the protection**: at a cut `k` of a node honest then, `Prot x k j m` with
 `j₀ − 1 ≤ j`, within the lock's life (`slot(t_k) ≤ m ≤ j₀ + k`), (VA) at `k` and the caches at
 `k + 1` give `Prot x (k + 1) j m`. -/
-theorem prot_step_at {k : Nat} (hvi : OutageVoteInv D k) {x : Fin sp.n}
+theorem prot_step_at [sp.toParams.fg.StockRule] {k : Nat} (hvi : OutageVoteInv D k) {x : Fin sp.n}
     (hx : x ∈ H (tr.time k)) {j m : Nat} (hj : D.j₀ ≤ j + 1) (hk : sp.slot (tr.time k) ≤ m)
     (hmK : m ≤ D.j₀ + sp.k)
     (hva : D.P ∈ (Node.frame (tr.state x k)).tree →
@@ -297,7 +297,8 @@ theorem prot_step_at {k : Nat} (hvi : OutageVoteInv D k) {x : Fin sp.n}
 /-- **A cast under the protection extends `P`**: at a cast at cut `k` of a node honest then,
 within the life of `Prot x k j m` (`j₀ − 1 ≤ j`, `slot(t_k) ≤ m ≤ j₀ + k`), with (VA) at `k`, the
 vote extends `P`. -/
-theorem vote_extends_of_prot_at {k : Nat} (hvi : OutageVoteInv D k) {x : Fin sp.n}
+theorem vote_extends_of_prot_at [sp.toParams.fg.StockRule] {k : Nat} (hvi : OutageVoteInv D k)
+    {x : Fin sp.n}
     {j m : Nat} (hj : D.j₀ ≤ j + 1) (hk : sp.slot (tr.time k) ≤ m) (hmK : m ≤ D.j₀ + sp.k)
     (hva : D.P ∈ (Node.frame (tr.state x k)).tree →
       (Node.frame (tr.state x k)).AncestorCandidate D.P)

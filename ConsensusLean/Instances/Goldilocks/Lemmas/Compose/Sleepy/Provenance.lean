@@ -179,7 +179,7 @@ theorem toFG_candidate (hD : sp.deepDepth = none) {A : AC.ACState sp.n}
 
 /-- In an honest store, `Σ.J` and `Σ.F` are genesis or named by a quorum of attestations that
 blocks of the tree carry. -/
-theorem cache_quorum {P : Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
+theorem cache_quorum {P : Params} [P.fg.StockRule] {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
     (hr : st.Reachable acp₀) :
     ∀ X ∈ ({st.J, st.F} : Set (NodeBlock P ACP)), X.root = P.genesisRoot ∨
       ∃ Q : Finset (Fin P.n), P.fg.q ≤ Q.card ∧ ∀ v ∈ Q,
@@ -217,7 +217,8 @@ private def Before (i : Nat) (B : AC.Blk sp.n (List (FG.Att sp.n))) : Prop :=
 
 /-- Cache quorums refer to earlier signed rows; sources use the cache at their cut, and rows
 use the source at the preceding cut. This order also covers finalized fallback sources. -/
-private theorem provenance_at {ini} (hrun : GoldilocksRun proposer dg H tr ini)
+private theorem provenance_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n) (i : Nat) :
     (∀ y ∈ H, Before (tr := tr) (H := H) i (tr.state y i).fg.F ∧
       Before (tr := tr) (H := H) i (tr.state y i).fg.J) ∧
@@ -265,7 +266,8 @@ private theorem before_within {i : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}
 
 /-- An FG source lies below an AC origin at an earlier cut. Genesis can be returned only
 through a live lock, which supplies its origin directly. -/
-theorem source_origin_before {ini} (hrun : GoldilocksRun proposer dg H tr ini)
+theorem source_origin_before [sp.toParams.fg.StockRule] {ini}
+    (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n)
     {y : Fin sp.n} (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksNode sp)}
     {C : AC.Blk sp.n (List (FG.Att sp.n))} (h : AC.ToFGAt tr.projAC y i ℓ C) :
@@ -290,7 +292,8 @@ theorem source_origin_before {ini} (hrun : GoldilocksRun proposer dg H tr ini)
 
 /-- **Every FG source is on the chain of the origins within `b`**, with an honest member
 in every FG quorum. A finalized fallback is traced through an earlier signed row. -/
-theorem source_on_chain_upTo {ini} (hrun : GoldilocksRun proposer dg H tr ini)
+theorem source_on_chain_upTo [sp.toParams.fg.StockRule] {ini}
+    (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n)
     {y : Fin sp.n} (hy : y ∈ H) {i : Nat} {b : Time} (hi : ∀ k < i, tr.time k ≤ b)
     {ℓ : ACLabel (goldilocksNode sp)} {C : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -300,7 +303,8 @@ theorem source_on_chain_upTo {ini} (hrun : GoldilocksRun proposer dg H tr ini)
 /-- **Every honest attestation signed at a cut within `b` names a block on the chain of the origins
 within `b`**: an honest attestation's height pair names the entry of its source's state, an
 ancestor of the source. -/
-theorem row_on_chain_upTo {ini} (hrun : GoldilocksRun proposer dg H tr ini)
+theorem row_on_chain_upTo [sp.toParams.fg.StockRule] {ini}
+    (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n)
     {x : Fin sp.n} (hx : x ∈ H) {k : Nat} {a : FG.Att sp.n} (h : tr.SignAt x k a) {b : Time}
     (hk : ∀ k' < k, tr.time k' ≤ b) :
@@ -309,7 +313,8 @@ theorem row_on_chain_upTo {ini} (hrun : GoldilocksRun proposer dg H tr ini)
   exact ⟨E, hE, hEr, before_within hEc hk⟩
 
 /-- **Both FG caches are on the chain of the origins within `b`**, by quorum provenance. -/
-theorem caches_on_chain_of_two {ini} (hrun : GoldilocksRun proposer dg H tr ini)
+theorem caches_on_chain_of_two [sp.toParams.fg.StockRule] {ini}
+    (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n)
     {y : Fin sp.n} (hy : y ∈ H) {i : Nat} {b : Time} (hi : ∀ k < i, tr.time k ≤ b) :
     OnOriginChainWithin tr H (tr.state y i).fg.F b ∧

@@ -31,7 +31,8 @@ label `j ≤ s` does not exist. For `j < s` the later step applies to the member
 every slot-`s` vote (cast before the vote's cut); for `j = s` the first step applies to the origin
 above the member (a member, as `rO ≤ s`); both with the earlier slot-`(s+1)` votes from the
 induction on the cut. -/
-theorem votes_below_succ_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem votes_below_succ_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
     {a κ b : Time} (hsync : SleepyServiceFrom tr H ΔF a κ b) {σ₀ : Nat}
     (hBK : CommitteeBoundsFrom tr H K σ₀ b) {g : Time} {rL rO s : Nat} (hs₀ : σ₀ ≤ s)

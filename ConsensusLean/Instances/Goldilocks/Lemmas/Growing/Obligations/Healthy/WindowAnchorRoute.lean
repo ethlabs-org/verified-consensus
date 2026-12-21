@@ -66,7 +66,7 @@ private theorem anchor_window_advance_at
 `P 3` in the honest blocks, three anchor steps, and `(P 3).slot ≤ (P 0).slot + δt`. For a holder
 `y` of `P 3` at cut `k`, honest at an observation time `t` after its earlier cuts, the block `F` of
 root `σ[P₃].F` is held by `y` and `P₀ ⪯ F` in the honest blocks. -/
-theorem cacheCoverage_of_anchor_window_upTo_at
+theorem cacheCoverage_of_anchor_window_upTo_at [sp.toParams.fg.StockRule]
     {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {P : Fin 4 → AC.Blk sp.n (List (FG.Att sp.n))}
@@ -92,7 +92,8 @@ theorem cacheCoverage_of_anchor_window_upTo_at
 charged at `t`, puts `X` below the reader's cache or the cache below `X ⪯ B`. In the second case
 the reader accepts `B` before `j` (`hacc`), caches `X` there, and its cache grows on the run up to
 `j`. -/
-theorem reader_cache_covers_at {ini : Fin sp.n → (goldilocksNode sp).State}
+theorem reader_cache_covers_at [sp.toParams.fg.StockRule]
+    {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {x : Fin sp.n} {c : Nat}
     {A B X : AC.Blk sp.n (List (FG.Att sp.n))} (hx : x ∈ H (tr.time c))

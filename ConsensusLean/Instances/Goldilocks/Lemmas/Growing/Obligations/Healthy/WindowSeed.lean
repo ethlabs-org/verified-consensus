@@ -43,7 +43,7 @@ premises through `b` (`ḡ_S ≤ t_u + 6Δ`), an honest seed proposal `Q` at slo
 `drainTime a ≤ t_u` and `ḡ + 4Δ ≤ t_u`, and an honest proposal `P₀` at slot `s₀ ≥ u + δt` with
 `t_{s₀} ≤ b` (`2 ≤ δt`): every holder of `P₀` honest at an observation time `t` after its earlier
 cuts has `H_z + 2 ≤ σ[P₀].h`. -/
-private theorem seed_height_of_reports_at {g ΔR a b gS ΔF hold : Time}
+private theorem seed_height_of_reports_at [sp.toParams.fg.StockRule] {g ΔR a b gS ΔF hold : Time}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔR a b cm βK hold)
     (hs : Healing.Growing.HSSharedUpTo tr H dg gS ΔF b hold)
@@ -247,7 +247,7 @@ private theorem seed_height_of_reports_at {g ΔR a b gS ΔF hold : Time}
     omega
 
 /-- Seed height from a calendar whose reports arrive within the timeout budget. -/
-theorem seed_height_delayed_at {g ΔR a b gS ΔF hold : Time}
+theorem seed_height_delayed_at [sp.toParams.fg.StockRule] {g ΔR a b gS ΔF hold : Time}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔR a b cm βK hold)
     {sign : Fin sp.n → Time → Bool} (hcal : RunTrace.SignCalendarAt tr proposer dg H sign)
@@ -271,7 +271,7 @@ theorem seed_height_delayed_at {g ΔR a b gS ΔF hold : Time}
         hQH hQs hu hQg hun hgu hR hb) htd hcr hQ hu hR hgu hP₀ hus hb hgS
 
 /-- The delayed seed-height bound at an honest holder just after its proposal cut. -/
-theorem seed_height_held_delayed_at {g ΔR a b gS ΔF hold : Time}
+theorem seed_height_held_delayed_at [sp.toParams.fg.StockRule] {g ΔR a b gS ΔF hold : Time}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔR a b cm βK hold)
     {sign : Fin sp.n → Time → Bool} (hcal : RunTrace.SignCalendarAt tr proposer dg H sign)

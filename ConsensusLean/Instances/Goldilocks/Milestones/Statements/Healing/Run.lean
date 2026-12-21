@@ -208,7 +208,7 @@ frontier is `≤ H_z + 1`, so every honest attestation signed at `a` has height 
 for every entry of height `≥ H_z + 1` the first clause of (K1) of G1.10 holds with
 `T₀ = a − Δ`. -/
 def CutAndReset : Prop :=
-  ∀ (sp : ACParams)
+  ∀ (sp : ACParams) [sp.toParams.fg.StockRule]
     (proposer : Nat → Fin sp.n)
     (dg : Digest (List (FG.Att sp.n)) (Payload sp.n)) (H : Set (Fin sp.n))
     (tr : GoldilocksTrace sp) (g ΔF : Time),

@@ -120,7 +120,7 @@ private theorem rows_sourced_witnessed_by
 at a time `t ≥ 0` after every cut before `n`, with `2 f_t < n`, and every FG source before `n` (of
 a node honest at its cut) compatible with a block `B` held while honest, `Σ.F` and `Σ.J` are
 compatible with `B`. -/
-theorem caches_compatible_witnessed_by
+theorem caches_compatible_witnessed_by [sp.toParams.fg.StockRule]
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {y : Fin sp.n} {n : Nat} {t : Time} (ht0 : 0 ≤ t)
     (ht : ∀ k < n, tr.time k ≤ t) (hy : y ∈ H t) (hf : 2 * (H t)ᶜ.ncard < sp.n)
@@ -136,7 +136,7 @@ theorem caches_compatible_witnessed_by
 at a time `t ≥ 0` after every cut before `n`, with `2 f_t < n`, and every FG source before `n`
 compatible with `P`, a block of the frame below `P` is below `fc_root` or in the full viable
 tree. -/
-theorem held_candidate_witnessed_by
+theorem held_candidate_witnessed_by [sp.toParams.fg.StockRule]
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {y : Fin sp.n} {n : Nat} {t : Time} (ht0 : 0 ≤ t)
     (ht : ∀ k < n, tr.time k ≤ t) (hy : y ∈ H t) (hf : 2 * (H t)ᶜ.ncard < sp.n)

@@ -96,7 +96,7 @@ theorem full_frame_viable_witness_atWith
     exact Anc.restrict .refl hFQ
 
 /-- The full P-U frame has a viable maximum-height witness above its finalized root. -/
-theorem full_frame_viable_witness_at {proposer : Nat → Fin sp.n}
+theorem full_frame_viable_witness_at [sp.toParams.fg.StockRule] {proposer : Nat → Fin sp.n}
     {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
     {tr : GoldilocksTrace sp} {ini}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)

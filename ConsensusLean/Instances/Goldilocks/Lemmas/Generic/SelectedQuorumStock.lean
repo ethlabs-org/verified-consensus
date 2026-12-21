@@ -27,7 +27,7 @@ def StockCounted (y : Fin P.n) (i : Nat) (_cfg : Unit) (Q : Finset (Fin P.n))
 
 /-- Stock arithmetic and actual cache replay instantiate the selected facts.
 The two budgets are deliberately different in the sleepy regime. -/
-noncomputable def stock {proposer : Nat → Fin P.n}
+noncomputable def stock [P.fg.StockRule] {proposer : Nat → Fin P.n}
     {dg : Digest (List (FG.Att P.n)) A.Payload} {sg : A.Msg → Fin P.n}
     {ini : Fin P.n → A.State} (hr : Growing.LocalRun proposer dg H sg tr ini) :
     SelectedQuorumFacts (QuorumFamily.stock Unit P.fg) tr H := by
@@ -149,13 +149,13 @@ noncomputable def stock {proposer : Nat → Fin P.n}
     by_contra hn
     exact hh ((memF v).mpr hn)
 
-theorem stock_cacheBudget {proposer : Nat → Fin P.n}
+theorem stock_cacheBudget [P.fg.StockRule] {proposer : Nat → Fin P.n}
     {dg : Digest (List (FG.Att P.n)) A.Payload} {sg : A.Msg → Fin P.n}
     {ini : Fin P.n → A.State} (hr : Growing.LocalRun proposer dg H sg tr ini)
     (cfg : Unit) (t : Time) :
     (stock hr).CacheBudget cfg t ↔ 2 * (H t)ᶜ.ncard < P.n := by rfl
 
-theorem stock_liveBudget {proposer : Nat → Fin P.n}
+theorem stock_liveBudget [P.fg.StockRule] {proposer : Nat → Fin P.n}
     {dg : Digest (List (FG.Att P.n)) A.Payload} {sg : A.Msg → Fin P.n}
     {ini : Fin P.n → A.State} (hr : Growing.LocalRun proposer dg H sg tr ini)
     (cfg : Unit) (t : Time) :

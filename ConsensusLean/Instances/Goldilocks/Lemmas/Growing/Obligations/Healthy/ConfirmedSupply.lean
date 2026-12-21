@@ -46,7 +46,7 @@ private theorem frameOK_state_at
 /-- **The fresh fast lock at an actual update.** Every update of slot `u` after the drain, by a
 node honest at it, writes `(P, u, true, e)` for the actual designated proposal `P` of slot `u`,
 whose proposer is honest through `t_u + Δ`, with an expiry `e ≥ u + 2`. -/
-theorem operational_update_fresh_lock_at
+theorem operational_update_fresh_lock_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {p : Fin sp.n} {k u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -107,7 +107,7 @@ theorem operational_update_fresh_lock_at
 /-- **Every reader honest at `t_u + 6Δ` holds the operational proposal** under its confirmed read
 at the first cut after `t_u + 6Δ`, when every update of slot `u` by a node honest at it writes the
 fresh fast lock. -/
-theorem operational_proposal_read_after_at
+theorem operational_proposal_read_after_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {p : Fin sp.n} {k u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}

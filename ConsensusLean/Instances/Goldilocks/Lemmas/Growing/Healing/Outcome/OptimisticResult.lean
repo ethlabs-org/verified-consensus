@@ -42,7 +42,7 @@ variable {hold : Time}
 
 /-- A clean optimistic source above the next update's finalized block is extended by that
 update's result. -/
-theorem optimistic_next_result_of_floor_at
+theorem optimistic_next_result_of_floor_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x y : Fin sp.n} {r s j : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}

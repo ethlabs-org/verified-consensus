@@ -67,7 +67,8 @@ theorem report_of_compatible_candidate_of_run_at
 /-- **A cache strictly ahead of a held target is backed by an earlier report**, at a strictly
 higher height, of a validator honest at the reading cut (`cache_ahead_report` on the prefix
 through the cut). -/
-theorem cache_ahead_report_at {ini : Fin sp.n → (goldilocksNode sp).State}
+theorem cache_ahead_report_at [sp.toParams.fg.StockRule]
+    {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {y : Fin sp.n} {i : Nat} (hy : y ∈ H (tr.time i))
     (hf : (H (tr.time i))ᶜ.ncard < sp.toParams.fg.q)

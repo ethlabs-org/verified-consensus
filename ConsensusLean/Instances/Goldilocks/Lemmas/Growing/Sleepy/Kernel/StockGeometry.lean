@@ -18,7 +18,7 @@ namespace Consensus.Goldilocks.Compose.Growing.SleepyKernel
 open AC (ACParams Payload)
 
 /-- The stock store supplies the same bounded geometry as a selected store. -/
-theorem stock_geometry {sp : ACParams} {proposer : Nat → Fin sp.n}
+theorem stock_geometry {sp : ACParams} [sp.toParams.fg.StockRule] {proposer : Nat → Fin sp.n}
     {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
     {tr : GoldilocksTrace sp} {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)

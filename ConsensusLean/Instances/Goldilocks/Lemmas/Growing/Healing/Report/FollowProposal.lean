@@ -99,7 +99,7 @@ theorem proposal_parent_viable_full_frame_atWith
 
 /-- Full-frame parent viability is local to the proposer's honest observation. -/
 theorem proposal_parent_viable_full_frame_at
-    {sp : ACParams}
+    {sp : ACParams} [sp.toParams.fg.StockRule]
     {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
     {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
     {ini : Fin sp.n → (goldilocksNode sp).State}

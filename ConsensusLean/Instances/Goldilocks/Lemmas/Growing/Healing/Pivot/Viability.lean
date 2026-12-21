@@ -28,7 +28,7 @@ variable {hold : Time}
 `h_max − 1` of a maximal block (compared through its left entry); a block at `h_max − 1` is viable
 in a gap frame, and in a top frame it extends `Σ.J` or lies below `Σ.J`, which is viable (compared
 through `Σ.J`'s left entry). -/
-theorem held_high_origin_viable_at
+theorem held_high_origin_viable_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {p : Fin sp.n} {c : Nat} (hpH : p ∈ H (tr.time c))

@@ -32,9 +32,9 @@ honest at `t_p + Δ` has head `P`, and such that at least three quarters of the 
 members of slot `p`'s committee awake and joined at `t_p + Δ` and still honest at `t_p + 2Δ`, so
 honest through the optimistic window (an adversary of at most a quarter of the committee). Then
 `P` is in the confirmed read of every node ready at `t` and awake and joined throughout
-`[t_p, t_p + 2Δ]`, for every `t ≥ t_p + 2Δ`. -/
+`[t_p, t_p + 2Δ]`, for every `t ≥ t_p + 2Δ`. The FG uses the stock quorum rule. -/
 def OptimisticInclusion : Prop :=
-  ∀ (sp : ACParams)
+  ∀ (sp : ACParams) [sp.toParams.fg.StockRule]
     (dg : Digest (List (FG.Att sp.n)) (Payload sp.n)) (H : Time → Set (Fin sp.n))
     (tr : GoldilocksTrace sp) (proposer : Nat → Fin sp.n) (ΔF : Time)
     (K : AC.CommitteeDict sp.n),

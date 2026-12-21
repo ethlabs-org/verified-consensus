@@ -104,7 +104,7 @@ theorem report_of_compatible_candidate_of_run
 /-- Finite report coverage. The unproduced duties are explicit: a deadline cut with
 compatible finality for each reader, and a below-finality actual-report producer.
 Neither duty assumes wakefulness after `b`; historical reports have no lower time bound. -/
-theorem ResetPremisesUpTo.report_cover_of_compatible_floors {b : Time}
+theorem ResetPremisesUpTo.report_cover_of_compatible_floors [sp.toParams.fg.StockRule] {b : Time}
     (hp : ResetPremisesUpTo tr H K proposer dg g ΔF a b)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hcuts : ∀ z ∈ H, ∃ j, tr.time j ≤ sp.ts u + 6 * sp.Δ ∧
@@ -133,7 +133,7 @@ theorem ResetPremisesUpTo.report_cover_of_compatible_floors {b : Time}
 Compatibility discharges the strict-descendant branch using an earlier actual report;
 the below-floor branch still needs an actual-report producer (selection alone is not one).
 The cuts may be updates or first-loss post-states; no lower bound on report time is imposed. -/
-theorem report_cover_of_compatible_floors
+theorem report_cover_of_compatible_floors [sp.toParams.fg.StockRule]
     (hp : ResetPremises tr H K proposer dg g ΔF a)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hcuts : ∀ z ∈ H, ∃ j, tr.time j ≤ sp.ts u + 6 * sp.Δ ∧

@@ -50,7 +50,7 @@ theorem ready_proposer_proposes_at
 /-- **A ready reader's record extends a ready proposal** under growing faults: for a proposal `P`
 released at `τ` by a proposer ready at `τ` and honest through its hold, and `y` ready at
 `t ∈ [τ + 6Δ, b]`, the record of `y` after all events at `t`, or its `Σ.F`, extends `P`. -/
-private theorem ready_record_extends_at {ini}
+private theorem ready_record_extends_at [sp.toParams.fg.StockRule] {ini}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {b : Time} (hb0 : 0 ≤ b)
     (hsync : SleepyServiceBefore tr H ΔF b) (hB : SleepyBoundsFrom tr H 0 b)
@@ -119,7 +119,7 @@ private theorem ready_record_extends_at {ini}
 
 /-- **The read after all events at `t` extends `P` when the record or `Σ.F` does**, for a reader
 ready at `t ≤ b`. -/
-theorem read_extends_of_record_at
+theorem read_extends_of_record_at [sp.toParams.fg.StockRule]
     {ini} (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {b : Time} (hinv : SleepyInvariantUpTo tr H b)
     (hsync : SleepyServiceBefore tr H ΔF b) {K : AC.CommitteeDict sp.n}
@@ -166,7 +166,7 @@ theorem read_extends_of_record_at
 /-- **Finite inclusion under growing faults.** Through `b ≥ 0`, a proposal released at `τ` by a
 proposer ready at `τ` and honest through its hold is in the confirmed read of every node ready at
 `t ∈ [τ + 6Δ, b]`, after all events at `t`. -/
-theorem include_sleepy_at {ini}
+theorem include_sleepy_at [sp.toParams.fg.StockRule] {ini}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {b : Time} (hb0 : 0 ≤ b)
     (hsync : Compose.Growing.SleepyServiceBefore tr H ΔF b)
@@ -191,7 +191,7 @@ proposer ready at its slot start and honest through its hold in every window of 
 `t + (4k + 6)Δ`: some proposal released after `t` by a proposer ready then and honest through its
 hold is in every ready read at `t + (4k + 6)Δ`, in no ready read at `t`, and each ready read at `t`
 is an ancestor of each ready read at `t + (4k + 6)Δ`. -/
-theorem grow_sleepy_at {ini}
+theorem grow_sleepy_at [sp.toParams.fg.StockRule] {ini}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {b : Time} (hb0 : 0 ≤ b)
     (hsync : Compose.Growing.SleepyServiceBefore tr H ΔF b)

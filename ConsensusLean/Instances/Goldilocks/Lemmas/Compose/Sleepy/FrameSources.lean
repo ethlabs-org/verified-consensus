@@ -26,7 +26,8 @@ variable {ini} (hrun : GoldilocksRun proposer dg H tr ini)
   {y : Fin sp.n} (hy : y ∈ H) {i : Nat} {G : AC.Blk sp.n (List (FG.Att sp.n)) → Prop}
 
 /-- A crossing quorum has an honest attestation, whose source satisfies `G`. -/
-theorem frame_crossing_source_of (hrun : GoldilocksRun proposer dg H tr ini)
+theorem frame_crossing_source_of [sp.toParams.fg.StockRule]
+    (hrun : GoldilocksRun proposer dg H tr ini)
     (_hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n) (hy : y ∈ H)
     {h₀ : Nat} (hsrc : RowsAbove tr H G y i h₀)
     {W : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -43,7 +44,8 @@ theorem frame_crossing_source_of (hrun : GoldilocksRun proposer dg H tr ini)
 include hrun hnc hf hy in
 /-- **The justification has an honest source**: at `h_j ≥ 1`, `Σ.J` is an entry block of height
 `h_j`, and an honest attestation of its target quorum has a source satisfying `G`. -/
-theorem justified_honest_source_of (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
+theorem justified_honest_source_of [sp.toParams.fg.StockRule]
+    (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
     (hj : 1 ≤ (tr.state y i).fg.hj) :
     ((tr.state y i).fg.σ (tr.state y i).fg.J.root).h = (tr.state y i).fg.hj ∧
       ((tr.state y i).fg.σ (tr.state y i).fg.J.root).Th = (tr.state y i).fg.J.root ∧

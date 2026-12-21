@@ -22,7 +22,7 @@ variable {hold : Time}
 
 /-- A current-slot lock has an earlier supporter honest at that vote's own cut;
 other live locks and the finalized root are bounded by the supplied historical pivot. -/
-theorem reset_vote_anchor_at
+theorem reset_vote_anchor_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {u j : Nat} {P Q D : AC.Blk sp.n (List (FG.Att sp.n))}

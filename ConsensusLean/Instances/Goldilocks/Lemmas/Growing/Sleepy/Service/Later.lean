@@ -59,7 +59,8 @@ after the update, `Σ.F` extends `P`, or the record names a block of the update'
 have votes extending `P`, held and resolved at the update, so `P` is in the frame with a strict
 majority, the deepest majority block above `Σ.F` extends it, and the record moves to it or keeps a
 deeper one. -/
-theorem update_adopts_extended_from {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem update_adopts_extended_from [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {a κ b : Time} (hsync : SleepyServiceFrom tr H ΔF a κ b) {σ₀ : Nat}
     {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
     (hBK : CommitteeBoundsFrom tr H K σ₀ b) {P : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -129,7 +130,8 @@ theorem update_adopts_extended_from {ini} (hrun : Growing.GoldilocksRun proposer
 /-- **A strictly later update adopts the proposal** (`s < s'`): `P` is the result of the update
 of slot `s` of a node honest, awake and joined at `t_s + 6Δ = t_{s+1} + 2Δ` (the `2Δ` slot-point
 count `SleepyBoundsFrom.late`), hence an origin of label `s`. -/
-theorem later_update_adopts_gt_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem later_update_adopts_gt_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hb0 : 0 ≤ b) (hsync : SleepyServiceBefore tr H ΔF b)
     (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
@@ -169,7 +171,8 @@ theorem later_update_adopts_gt_at {ini} (hrun : Growing.GoldilocksRun proposer d
     (by rw [zero_add]; exact add_nonneg (ts_natCast_nonneg _) (by linarith))
 
 /-- **An update of any slot `s' ≥ s` adopts the proposal** of slot `s`, through `b`. -/
-theorem later_update_adopts_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem later_update_adopts_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hb0 : 0 ≤ b) (hsync : SleepyServiceBefore tr H ΔF b)
     (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))

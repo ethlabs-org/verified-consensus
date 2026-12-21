@@ -107,7 +107,8 @@ theorem higher_report_of_signed_entry_at {cm : Time → Finset (Fin sp.n)} {βK 
 chain, strictly above a target `P`, of a node honest at its cut `k ≤ b`, is the finalization
 entry signed by a validator honest at `k` and at `c_z` (the quorum is read at the later of the
 two), whose report extends `P` at a strictly higher height. -/
-private theorem finalized_descendant_report_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+private theorem finalized_descendant_report_at [sp.toParams.fg.StockRule]
+    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y : Fin sp.n} {k : Nat} (hy : y ∈ H (tr.time k)) (hkb : tr.time k ≤ b)
     {W X P : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -185,7 +186,8 @@ private theorem finalized_descendant_report_at {cm : Time → Finset (Fin sp.n)}
 /-- **Finality compatible with a target is below it, or an earlier strictly higher report
 extends the target**, at a cut `k ≤ b` of a node honest at it; the reporter is honest at its
 report and at `c_z`. -/
-theorem finality_below_or_higher_report_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem finality_below_or_higher_report_at [sp.toParams.fg.StockRule]
+    {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y : Fin sp.n} {k : Nat} (hy : y ∈ H (tr.time k)) (hkb : tr.time k ≤ b)
     {P : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -208,7 +210,7 @@ cut `i ≤ b` of a node honest at it, when the target is above a high seed and c
 earlier high origin, and the seed is compatible with the earlier high origins; under the
 high-source cover, the target is also compatible with healed members of labels at most
 the cut's slot (`CompatibleWithOrigins`). -/
-theorem held_target_high_pred_report_before_covered_at
+theorem held_target_high_pred_report_before_covered_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y v : Fin sp.n} {i q m : Nat} (hy : y ∈ H (tr.time i)) (hib : tr.time i ≤ b)

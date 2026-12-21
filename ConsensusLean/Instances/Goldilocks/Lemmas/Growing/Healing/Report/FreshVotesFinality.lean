@@ -215,7 +215,7 @@ theorem fcRoot_anc_head_at_cast_atWith
 end Selected
 
 /-- A primed viable witness puts a separate finalized observation below every viable head. -/
-theorem finalized_anc_head_at_cast_at {lo hi : Time} {M : Nat}
+theorem finalized_anc_head_at_cast_at [sp.toParams.fg.StockRule] {lo hi : Time} {M : Nat}
     {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H lo hi M isTop J)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
@@ -270,7 +270,7 @@ theorem finalized_anc_head_at_cast_at {lo hi : Time} {M : Nat}
     (ProtocolBlocks.Frame.anc_tree_of_anc_U hac.localRun.coherent hPhi.1 hPhi.2 hat haF hFt))
 
 /-- The primed frame root is F, so a separate root observation uses finalized ancestry. -/
-theorem fcRoot_anc_head_at_cast_at {lo hi : Time} {M : Nat}
+theorem fcRoot_anc_head_at_cast_at [sp.toParams.fg.StockRule] {lo hi : Time} {M : Nat}
     {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H lo hi M isTop J)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)

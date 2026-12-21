@@ -165,7 +165,7 @@ private theorem kept_prog_rows {W : NodeBlock P ACP} (hW : W ∈ st.keptSet) :
 /-- **Crossing quorum under the witnessed rules.** A block of `K` whose state is above height
 `j ≥ 1` has below it the entry `E` of height `j`, and a quorum of rows at height `j` on blocks
 below it, each naming `E` or a timeout whose witness is a block of `K`. -/
-theorem kept_crossing_quorum {W : NodeBlock P ACP} (hW : W ∈ st.keptSet) {j : Nat}
+theorem kept_crossing_quorum [P.fg.StockRule] {W : NodeBlock P ACP} (hW : W ∈ st.keptSet) {j : Nat}
     (hj1 : 1 ≤ j) (hj2 : j < (st.σ W.root).h) :
     ∃ E ∈ st.keptSet, Goldilocks.Anc st.keptSet E W ∧ (st.σ E.root).h = j ∧
       (st.σ E.root).Th = E.root ∧
@@ -209,7 +209,7 @@ theorem kept_crossing_quorum {W : NodeBlock P ACP} (hW : W ∈ st.keptSet) {j : 
 /-- **Justification quorum under the witnessed rules** (`Store.justification_quorum` on the
 normalized chain). A kept state with `h_j ≥ 1` has a quorum of target votes `(h_j, J)` on blocks
 of `K` below it. -/
-theorem kept_justification_quorum {Z : NodeBlock P ACP} (hZ : Z ∈ st.keptSet)
+theorem kept_justification_quorum [P.fg.StockRule] {Z : NodeBlock P ACP} (hZ : Z ∈ st.keptSet)
     (hj : 1 ≤ (st.σ Z.root).hj) :
     ∃ Q : Finset (Fin P.n), P.fg.q ≤ Q.card ∧ ∀ v ∈ Q, ∃ Y ∈ st.keptSet,
       Goldilocks.Anc st.keptSet Y Z ∧ ∃ a ∈ Y.fgPayload, a.val = v ∧

@@ -306,7 +306,7 @@ variable {P : Params} {A : NodeAC P} {sg : A.Msg → Fin P.n} {runs : ACRun A sg
 no signer honest at its signing and at `c_z` signs above `HZ` before `T`. A high signing gives
 the reset by leaf 1, with fewer than `q` faulty nodes at `max c_z t_k ≤ b` (`Premises.faults`,
 `Premises.snapshot`). -/
-theorem reset_or_noAdvance {hold : Time} :
+theorem reset_or_noAdvance [P.fg.StockRule] {hold : Time} :
     ∀ {cm βK tr H proposer dg g ΔF b T},
       runs.Run cm proposer dg H tr → Premises tr H cm βK proposer dg sg g ΔF b hold → T ≤ b →
       (∃ a, IsReset tr H g a ∧ a ≤ T) ∨ NoAdvance tr H g T := by
@@ -331,7 +331,7 @@ rounds `r`. A warm proposal at or above `HZ + 1` gives the reset by leaf 10 unde
 proposer's store, which has the warm proposal's replay state (`proposal_mem_at_from`,
 `σ_eq_honest_at_from`), and the induction hypothesis applies at `x`. The spacing gives `δt ≥ 2`
 with `ΔF > 0`, and every slot time is read from `ProposesAt`. -/
-theorem rise_reset_rounds_within_of {hold : Time} (O : ACHealing A sg runs hold)
+theorem rise_reset_rounds_within_of [P.fg.StockRule] {hold : Time} (O : ACHealing A sg runs hold)
     {cm proposer dg H} {tr : RunTrace A} {βK : ℚ} {g ΔF b T D : Time}
     {s₀ N Gp M : Nat} {isTop : Prop} {J : A.Blk}
     (hβ : βK ≤ 1 / 2) (hframe : SlotWindowWithin tr H O.reportDelay s₀ N M isTop J)
@@ -410,7 +410,7 @@ theorem rise_reset_rounds_within_of {hold : Time} (O : ACHealing A sg runs hold)
 
 /-- The rise contract over the supplier `O`: the latency-`0` case of
 `rise_reset_rounds_within_of` (`voteLatency_zero_from`). -/
-theorem rise_reset_rounds_at_of {hold : Time} (O : ACHealing A sg runs hold) :
+theorem rise_reset_rounds_at_of [P.fg.StockRule] {hold : Time} (O : ACHealing A sg runs hold) :
     rise_reset_rounds_at A sg O := by
   intro cm proposer dg H tr βK g ΔF b T s₀ N G M isTop J hβ hcom hframe hrun hnc hsvc
     hawake hf hcatch hnr hsl hsp hsnap hm hfol hG htd hgp hmb hHb hTb hna r u z kB B hs₀u hwarm
@@ -422,7 +422,7 @@ theorem rise_reset_rounds_at_of {hold : Time} (O : ACHealing A sg runs hold) :
 
 /-- **The milestone key lag** between independently honest observations, after a call of `z` at or
 after the relay deadline of `i` (`Healing.key_le_of_relay` at the two observations). -/
-theorem frameKey_lag_obs_from {proposer : Nat → Fin P.n}
+theorem frameKey_lag_obs_from [P.fg.StockRule] {proposer : Nat → Fin P.n}
     {dg : Digest (List (FG.Att P.n)) A.Payload} {H : Time → Set (Fin P.n)}
     {tr : RunTrace A} {ini : Fin P.n → A.State} {hold : Time}
     (h : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
@@ -475,7 +475,7 @@ theorem frameKey_lag_obs_from {proposer : Nat → Fin P.n}
 
 /-- A milestone key that is constant over the cuts of `[lo, hi]` of nodes honest at them gives a
 `FrameWindow`, when `hi ≤ b`: `J` from agreement at equal `h_j`. -/
-theorem frameWindow_of_frameKey_eq_obs_from {proposer : Nat → Fin P.n}
+theorem frameWindow_of_frameKey_eq_obs_from [P.fg.StockRule] {proposer : Nat → Fin P.n}
     {dg : Digest (List (FG.Att P.n)) A.Payload} {H : Time → Set (Fin P.n)}
     {tr : RunTrace A} {ini : Fin P.n → A.State}
     (h : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
@@ -577,7 +577,7 @@ private theorem voteLatency_truncH {hold : Time} (O : ACHealing A sg runs hold)
 
 /-- **The real-time reset** over the supplier `O`, on the honest sets truncated after the horizon
 `b` (`premises_truncH` supplies the premises from restarts bounded up to `b`). -/
-theorem exists_reset_within {hold : Time} (O : ACHealing A sg runs hold)
+theorem exists_reset_within [P.fg.StockRule] {hold : Time} (O : ACHealing A sg runs hold)
     {cm proposer dg H tr} {βK : ℚ} {g ΔF b r D : Time} {Gp L : Nat}
     (hβ : βK ≤ 1 / 2) (hgrid : ∀ s : Nat, P.slotTime s = (s : Time) * (4 * P.Δ))
     (hrun : runs.Run cm proposer dg H tr)

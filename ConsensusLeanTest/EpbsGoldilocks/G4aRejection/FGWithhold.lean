@@ -30,7 +30,7 @@ namespace Consensus.EpbsGoldilocks.Test.G4aRejection.FGWithhold
 
 open Goldilocks Goldilocks.FG
 
-abbrev gp : FGParams := ⟨4, by decide, 6, 0⟩
+abbrev gp : FGParams := ⟨4, by decide, 6, 0, .stock 4 (by decide)⟩
 
 theorem q_eq : gp.q = 3 := rfl
 

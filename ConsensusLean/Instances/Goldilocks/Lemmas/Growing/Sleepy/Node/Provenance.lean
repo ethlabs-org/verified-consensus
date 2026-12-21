@@ -57,7 +57,8 @@ theorem record_origin_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr in
 
 /-- **Every FG source is on the chain of the origins within `b`**, for a node honest at its cut,
 whose earlier cuts are at times `≤ b`. -/
-theorem source_on_chain_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem source_on_chain_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr)
     {y : Fin sp.n} {i : Nat} {b : Time} (hf : 2 * (H b)ᶜ.ncard < sp.n) (hb : 0 ≤ b)
     (hy : y ∈ H (tr.time i)) (hi : ∀ k < i, tr.time k ≤ b)
@@ -96,7 +97,8 @@ theorem source_on_chain_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr 
 /-- **`Σ.F` and `Σ.J` are on the chain of the origins within `b`**: the state of `y` before cut
 `i`, read at `t ∈ [0, b]` at or after every earlier cut, with `y` honest at `t` and `2 f_t < n`
 (a target quorum has a member honest at `t`, Lemma Q at the reading time). -/
-theorem caches_on_chain_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+theorem caches_on_chain_at [sp.toParams.fg.StockRule] {ini}
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr)
     {y : Fin sp.n} {i : Nat} {t b : Time} (ht0 : 0 ≤ t) (hi : ∀ k < i, tr.time k ≤ t)
     (htb : t ≤ b) (hy : y ∈ H t) (hf : 2 * (H t)ᶜ.ncard < sp.n) :

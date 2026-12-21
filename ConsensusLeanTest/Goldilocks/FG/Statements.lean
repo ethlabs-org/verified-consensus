@@ -23,7 +23,7 @@ On the pure FG of `Instances/Goldilocks/Spec/FG`, labelled by kind (CONTRIBUTING
 namespace Consensus.Goldilocks.FG.Test
 
 /-- One validator, `δt = 2`, genesis root `0`. -/
-def gp1 : FGParams := ⟨1, le_rfl, 2, 0⟩
+def gp1 : FGParams := ⟨1, le_rfl, 2, 0, .stock 1 le_rfl⟩
 
 /-- A target vote of validator `0` at height `h` for root `T`, with finality pair `f`. -/
 def tv (h T : Nat) (f : Option (Nat × Nat)) : Att 1 := ⟨0, h, T, false, f⟩
@@ -31,13 +31,13 @@ def tv (h T : Nat) (f : Option (Nat × Nat)) : Att 1 := ⟨0, h, T, false, f⟩
 /-- Blocks `1, 2, 3` on one branch: each carries the target for the current entry,
 with the predecessor as finality pair from height `2` on. -/
 def chainA : List (FGBlock 1) :=
-  [⟨1, 1, 0, [tv 1 0 none]⟩, ⟨2, 2, 0, [tv 2 1 (some (1, 0))]⟩,
-   ⟨3, 3, 0, [tv 3 2 (some (2, 1))]⟩]
+  [⟨1, 1, 0, [tv 1 0 none], 0⟩, ⟨2, 2, 0, [tv 2 1 (some (1, 0))], 0⟩,
+   ⟨3, 3, 0, [tv 3 2 (some (2, 1))], 0⟩]
 
 /-- A conflicting branch: blocks `11, 12, 13` from genesis, finalizing block `11`. -/
 def chainB : List (FGBlock 1) :=
-  [⟨11, 1, 0, [tv 1 0 none]⟩, ⟨12, 2, 0, [tv 2 11 (some (1, 0))]⟩,
-   ⟨13, 3, 0, [tv 3 12 (some (2, 11))]⟩]
+  [⟨11, 1, 0, [tv 1 0 none], 0⟩, ⟨12, 2, 0, [tv 2 11 (some (1, 0))], 0⟩,
+   ⟨13, 3, 0, [tv 3 12 (some (2, 11))], 0⟩]
 
 theorem oneValidator_finalizes :
     (gp1.chainState chainA).map (fun σ => (σ.F, σ.hF, σ.J, σ.hj, σ.h)) =
@@ -58,15 +58,15 @@ theorem conflicting_finalizations :
 def tmo (h T : Nat) : Att 1 := ⟨0, h, T, true, none⟩
 
 theorem gate_keeps_target_quorum :
-    (gp1.chainState ([⟨1, 1, 0, [tv 1 0 none]⟩, ⟨2, 2, 0, [tv 2 1 none]⟩] : List (FGBlock 1))).map
+    (gp1.chainState ([⟨1, 1, 0, [tv 1 0 none], 0⟩, ⟨2, 2, 0, [tv 2 1 none], 0⟩] : List (FGBlock 1))).map
       (fun σ => (σ.h, σ.target.card, decide σ.previousHeightJustified, σ.hF, σ.hj)) =
         some (2, 1, true, 0, 1) := by
   decide +kernel
 
 /-- Roots equal slots: justify `1`, time out at `2`, justify `3`, time out at `4`, justify `5`. -/
 def chainW : List (FGBlock 1) :=
-  [⟨1, 1, 0, [tv 1 0 none]⟩, ⟨3, 3, 0, [tmo 2 1]⟩, ⟨4, 4, 0, [tv 3 3 none]⟩,
-   ⟨6, 6, 0, [tmo 4 4]⟩, ⟨7, 7, 0, [tv 5 6 none]⟩]
+  [⟨1, 1, 0, [tv 1 0 none], 0⟩, ⟨3, 3, 0, [tmo 2 1], 0⟩, ⟨4, 4, 0, [tv 3 3 none], 0⟩,
+   ⟨6, 6, 0, [tmo 4 4], 0⟩, ⟨7, 7, 0, [tv 5 6 none], 0⟩]
 
 theorem window_drops_unfinalized :
     (gp1.chainState chainW).map (fun σ => (σ.pending, σ.hF)) = some ([(5, 6)], 0) := by

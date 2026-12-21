@@ -258,7 +258,8 @@ theorem highEntries_comparable_of_line [sp.toParams.fg.StockRule]
 bound reachable store whose blocks have slots at most `c ≤ b.slot + 1`, with fewer than `q`
 faulty validators, honest attestations above `hz` naming blocks comparable with `b`, and `b`'s
 state above `hz`, both reset obligations of `tryHead_target_extends_of_reset` hold. -/
-theorem lineReset_of_store {st : Goldilocks.Store sp.toParams (Header sp.n)} {acp₀ : Header sp.n}
+theorem lineReset_of_store [sp.toParams.fg.StockRule]
+    {st : Goldilocks.Store sp.toParams (Header sp.n)} {acp₀ : Header sp.n}
     (hr : st.Reachable acp₀) (hB : BoundTree st.tree) {c : Nat} (hc : ∀ B ∈ st.tree, B.slot ≤ c)
     {b : Beacon sp.n} (hbc : c ≤ b.slot + 1) {Hs : Set (Fin sp.toParams.n)}
     (hq : Hsᶜ.ncard < sp.toParams.fg.q) {hz : Nat}

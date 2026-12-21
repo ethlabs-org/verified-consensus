@@ -97,9 +97,9 @@ def OutputsValid : Prop :=
 /-- **R.7, `finalAccountable`, under growing faults.** If the finalized tips of two nodes, each
 honest at its own cut, conflict inside the blocks held while honest, at least `2q − n`
 validators each have a slashable pair among the attestations included on two chains the two
-readers hold. No fault bound. -/
+readers hold. No fault bound; stock quorum rule. -/
 def FinalAccountable : Prop :=
-  ∀ (sp : ACParams)
+  ∀ (sp : ACParams) [sp.toParams.fg.StockRule]
     (dg : Digest (List (FG.Att sp.n)) (Payload sp.n)) (H : Time → Set (Fin sp.n))
     (tr : GoldilocksTrace sp) (proposer : Nat → Fin sp.n),
     Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr → Compose.NoCollRun dg tr →
@@ -122,9 +122,9 @@ def NonFraming : Prop :=
 
 /-- **R.7, `finalized_safe_below_third`, under growing faults.** With fewer than `2q − n`
 validators compromised by the later of the two reads, the finalized tips of two nodes, each honest
-at its own cut, never conflict. -/
+at its own cut, never conflict (stock quorum rule). -/
 def FinalizedSafe : Prop :=
-  ∀ (sp : ACParams)
+  ∀ (sp : ACParams) [sp.toParams.fg.StockRule]
     (dg : Digest (List (FG.Att sp.n)) (Payload sp.n)) (H : Time → Set (Fin sp.n))
     (tr : GoldilocksTrace sp) (proposer : Nat → Fin sp.n),
     Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr → Compose.NoCollRun dg tr →

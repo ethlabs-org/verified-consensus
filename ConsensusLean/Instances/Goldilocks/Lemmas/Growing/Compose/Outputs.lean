@@ -88,8 +88,8 @@ private theorem store_eq {sp : AC.ACParams}
   exact congrArg Prod.fst h
 
 /-- Conflicting finalizations expose a slashable quorum intersection in the held chains. -/
-theorem final_accountable [sp.toParams.fg.StockRule] : FinalAccountable := by
-  intro sp dg H tr proposer hrun hnc y z i j hy hz hne
+theorem final_accountable : FinalAccountable := by
+  intro sp _ dg H tr proposer hrun hnc y z i j hy hz hne
   have hr := fg_run hrun hnc
   obtain ⟨c₁, σ₁, h₁, hF₁, hU₁, hc₁, _, X₁, hX₁, hb₁⟩ := hr.finalized_chain hy
   obtain ⟨c₂, σ₂, h₂, hF₂, hU₂, hc₂, _, X₂, hX₂, hb₂⟩ := hr.finalized_chain hz
@@ -110,8 +110,8 @@ theorem final_accountable [sp.toParams.fg.StockRule] : FinalAccountable := by
   exact ⟨a, hmem a ha, b, hmem b hb, hav, hab⟩
 
 /-- Finalized tips agree with the quorum bound charged at the later reader horizon. -/
-theorem finalized_safe [sp.toParams.fg.StockRule] : FinalizedSafe := by
-  intro sp dg H tr proposer hrun hnc y z i j hy hz hf
+theorem finalized_safe : FinalizedSafe := by
+  intro sp _ dg H tr proposer hrun hnc y z i j hy hz hf
   have h := (fg_run hrun hnc).finalized_safety hy hz hf
   rwa [store_eq hrun hy, store_eq hrun hz] at h
 

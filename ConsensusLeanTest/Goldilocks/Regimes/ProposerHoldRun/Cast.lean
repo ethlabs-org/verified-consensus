@@ -208,11 +208,12 @@ theorem group_accept {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) {j : Nat}
       (by
         rw [hFg]
         exact Relation.ReflTransGen.single ⟨Set.mem_insert_of_mem _ hgm, Set.mem_insert _ _, rfl⟩)
-      (σ' := (({ S with vote := AsChainShape.stock } : Setup).params
-        (pubOf env) one_le_card).toParams.fg.heightEvents
+      (σ' := FG.QuorumStep.heightEvents ((({ S with vote := AsChainShape.stock } : Setup).params
+          (pubOf env) one_le_card).toParams.fg.quorum.On [])
+        (({ S with vote := AsChainShape.stock } : Setup).params (pubOf env) one_le_card).toParams.δt
         { (FG.ChainState.init (({ S with vote := AsChainShape.stock } : Setup).params
             (pubOf env) one_le_card).toParams.fg) with
-            s := 1, L := (twinBlk S).root })
+            s := 1, L := (twinBlk S).root, chain := [(twinBlk S).fgView] })
       (by
         rw [(Store.good hreach).σ_genesis]
         unfold FG.FGParams.stateTransition
@@ -382,17 +383,18 @@ theorem accept_vote {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) {k : Nat}
     obtain ⟨-, -, -, hσ⟩ := hreach1.step_σ hB (hparent B hB hs)
     rw [hreach1.σ_genesis] at hσ
     have htrans : sp.toParams.fg.stateTransition (FG.ChainState.init sp.toParams.fg)
-        B.fgView = some { FG.ChainState.init sp.toParams.fg with s := 1, L := B.root } := by
-      have hempty (gp : FG.FGParams) (hq : 0 < gp.q) (r : Nat) (p : Fin gp.n) :
-          gp.stateTransition (FG.ChainState.init gp) ⟨r, 1, p, []⟩ =
-            some { FG.ChainState.init gp with s := 1, L := r } := by
-        simp [FG.FGParams.stateTransition, FG.ChainState.init, FG.FGParams.heightEvents,
-          FG.FGParams.finalizePrune, FG.FGParams.bestFinal, FG.FGParams.justifies,
-          FG.FGParams.timesOut, Nat.not_le.mpr hq]
-      have hb : B.fgView = ⟨B.root, 1, B.proposer, []⟩ := by
+        B.fgView = some { FG.ChainState.init sp.toParams.fg with
+          s := 1, L := B.root, chain := [B.fgView] } := by
+      have hempty (gp : FG.FGParams) [gp.StockRule] (hq : 0 < gp.q) (r x : Nat) (p : Fin gp.n) :
+          gp.stateTransition (FG.ChainState.init gp) ⟨r, 1, p, [], x⟩ =
+            some { FG.ChainState.init gp with s := 1, L := r, chain := [⟨r, 1, p, [], x⟩] } := by
+        simp [FG.FGParams.stateTransition, FG.ChainState.init, FG.QuorumStep.heightEvents,
+          FG.QuorumStep.finalizePrune, FG.QuorumStep.bestFinal, FG.QuorumStep.justifies,
+          FG.QuorumStep.timesOut, gp.on_iff, Nat.not_le.mpr hq]
+      have hb : B.fgView = ⟨B.root, 1, B.proposer, [], B.input⟩ := by
         dsimp only [Block.fgView]; rw [hs, hatts]
       rw [hb]
-      exact hempty _ (by change 0 < (2 * 5 + 2) / 3; decide) _ _
+      exact hempty _ (by change 0 < (2 * 5 + 2) / 3; decide) _ _ _
     have he := Option.some.inj (hσ.symm.trans htrans)
     exact ⟨congrArg FG.ChainState.h he, congrArg FG.ChainState.F he⟩
   have hmax : st.hmax = 1 := by

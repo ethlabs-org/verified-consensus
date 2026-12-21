@@ -105,7 +105,8 @@ theorem castWalkDomain_supported {st : Store sp.toParams (Header sp.n)} {acp₀ 
 /-- **The frozen line supplies the recorded walk domain, for a candidate of any height** (as
 `walkDomain_of_frozen_rows`, with a high frozen descendant `T` of the candidate in place of the
 candidate's height bound). -/
-theorem walkDomain_of_frozen_rows_supported {st : Store sp.toParams (Header sp.n)}
+theorem walkDomain_of_frozen_rows_supported [sp.toParams.fg.StockRule]
+    {st : Store sp.toParams (Header sp.n)}
     {acp₀ : Header sp.n} (hr : st.Reachable acp₀) {Hs : Set (Fin sp.n)}
     (hq : Hsᶜ.ncard < sp.toParams.fg.q)
     {P T : Beacon sp.n} (hP : P ∈ st.tree) (hFP : st.Anc st.F P) (hT : T ∈ st.tree)

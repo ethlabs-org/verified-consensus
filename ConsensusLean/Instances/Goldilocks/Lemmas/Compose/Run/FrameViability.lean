@@ -40,7 +40,7 @@ private theorem below_entry {B D E : A.Blk}
 include hf
 
 /-- Compatibility with all relevant row sources implies compatibility with the justification. -/
-theorem J_compatible (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
+theorem J_compatible [P.fg.StockRule] (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
     {B : A.Blk} (hGB : ∀ D, G D → Compatible (tr.HonestBlocks H) D B)
     (hB : B ∈ tr.HonestBlocks H) :
     Compatible (tr.HonestBlocks H) (tr.state y i).fg.J B := by
@@ -58,7 +58,8 @@ theorem J_compatible (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
 
 /-- A held block reaches `h_max − 1` or lies below a source entry at `h_max − 1` with a carrier of
 height `h_max`, which is viable. -/
-private theorem floor_or_crossing_core (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
+private theorem floor_or_crossing_core [P.fg.StockRule]
+    (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
     {B : A.Blk} (hGB : ∀ D, G D → Compatible (tr.HonestBlocks H) D B)
     (hB : B ∈ (tr.state y i).fg.tree) :
     (tr.state y i).fg.hmax - 1 ≤ ((tr.state y i).fg.σ B.root).h ∨
@@ -82,7 +83,7 @@ private theorem floor_or_crossing_core (hsrc : RowsAbove tr H G y i (tr.state y 
 
 /-- A held block reaches `h_max − 1` or lies below a source entry at `h_max − 1` with a carrier of
 height `h_max`, which is viable. The sources need not be pairwise compatible. -/
-theorem floor_or_crossing_of (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
+theorem floor_or_crossing_of [P.fg.StockRule] (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
     (_hGG : ∀ D D', G D → G D' → Compatible (tr.HonestBlocks H) D D')
     {B : A.Blk} (hGB : ∀ D, G D → Compatible (tr.HonestBlocks H) D B)
     (hB : B ∈ (tr.state y i).fg.tree) :
@@ -95,7 +96,7 @@ theorem floor_or_crossing_of (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
 
 /-- In a top frame (`h_max = h_j + 1`), `Σ.J` is viable: its height is `h_j` (or it is genesis,
 of height `1 = h_max`). -/
-theorem J_viable_of_top (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
+theorem J_viable_of_top [P.fg.StockRule] (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
     (htop : (tr.state y i).fg.hmax = (tr.state y i).fg.hj + 1) :
     (tr.state y i).fg.IsViable (tr.state y i).fg.J := by
   have hJm := (Store.cache_invariants _ _ _ _ (fg_reachable hr hy i)).2.1
@@ -109,7 +110,7 @@ theorem J_viable_of_top (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
 block below `h_max − 1` is below a viable carrier; a block at `h_max − 1` is viable, or in a top
 frame compatible with `Σ.J` and strictly below it, where `Σ.J` is viable. The sources need not be
 pairwise compatible. -/
-theorem held_viable_of_rows (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
+theorem held_viable_of_rows [P.fg.StockRule] (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
     {B : A.Blk} (hGB : ∀ D, G D → Compatible (tr.HonestBlocks H) D B)
     (hBt : B ∈ (Node.frame (tr.state y i)).tree) :
     (Node.frame (tr.state y i)).Anc B (Node.frame (tr.state y i)).F ∨
@@ -152,7 +153,7 @@ theorem held_viable_of_rows (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
     ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hΦU hBt (hBW.mono hsU) hWΦ⟩
 
 /-- `held_viable_of_rows`, with the stock premise that the sources are pairwise compatible. -/
-theorem held_viable_of (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
+theorem held_viable_of [P.fg.StockRule] (hsrc : RowsAbove tr H G y i (tr.state y i).fg.hj)
     (_hGG : ∀ D D', G D → G D' → Compatible (tr.HonestBlocks H) D D')
     {B : A.Blk} (hGB : ∀ D, G D → Compatible (tr.HonestBlocks H) D B)
     (hBt : B ∈ (Node.frame (tr.state y i)).tree) :

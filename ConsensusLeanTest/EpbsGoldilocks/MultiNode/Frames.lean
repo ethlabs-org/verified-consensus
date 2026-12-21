@@ -95,12 +95,12 @@ theorem onBlock_init (as : List (FG.Att sp2.toParams.n)) :
       unfold FG.FGParams.stateTransition; split
       · rfl
       · contradiction, ?_⟩
-    simp only [Block.fgView, hf, FG.FGParams.heightEvents, FG.FGParams.finalizePrune,
-      FG.FGParams.bestFinal, FG.FGParams.justifies, FG.FGParams.timesOut, FG.ChainState.init,
+    simp only [Block.fgView, hf, FG.QuorumStep.heightEvents, FG.QuorumStep.finalizePrune,
+      FG.QuorumStep.bestFinal, FG.QuorumStep.justifies, FG.QuorumStep.timesOut, FG.ChainState.init,
       FG.FGParams.q, Goldilocks.Params.fg, st0, Store.init, List.foldl_nil]
     split_ifs with h1 h2
-    · exact absurd h1.1 hq
-    · exact absurd h2.1 hq
+    · exact absurd ((FG.FGParams.on_iff _).1 h1.1) hq
+    · exact absurd ((FG.FGParams.on_iff _).1 h2.1) hq
     · exact ⟨rfl, rfl, rfl⟩
   rw [ht]
   dsimp only

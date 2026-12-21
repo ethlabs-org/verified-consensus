@@ -41,7 +41,7 @@ variable {sp : ACParams}
 variable {fgHold : Time}
 
 /-- A held block above every pre-slot high origin is viable at the proposal reader. -/
-theorem proposal_viable_above_old_at
+theorem proposal_viable_above_old_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK fgHold)
     {p : Fin sp.n} {i u : Nat} (hpH : p ∈ H (tr.time i)) (hR : drainTime sp a ≤ sp.ts u)
@@ -66,7 +66,7 @@ theorem proposal_viable_above_old_at
   · exact hEM.trans (hBcov hc M s hM hsu)
 
 /-- The proposal suffix above all pre-slot high origins consists of viable heads. -/
-theorem reset_suffix_viable_at
+theorem reset_suffix_viable_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK fgHold)
     {p : Fin sp.n} {i u : Nat} (hpH : p ∈ H (tr.time i)) (hR : drainTime sp a ≤ sp.ts u)
@@ -89,7 +89,7 @@ theorem reset_suffix_viable_at
       fun hc C s hM hs => (hDcov hc C s hM hs).trans hDX
 
 /-- Pivot construction with the independently supplied proposal-start support. -/
-theorem reset_pivot_of_start_supported_at
+theorem reset_pivot_of_start_supported_at [sp.toParams.fg.StockRule]
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK fgHold)
     {p : Fin sp.n} {k u : Nat}
@@ -192,7 +192,7 @@ theorem reset_pivot_of_start_supported_at
 open Regimes.Growing (hold)
 
 /-- The deepest old-source pivot is viable and supported at every honest cast. -/
-theorem reset_pivot_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem reset_pivot_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK fgHold)
     {p : Fin sp.n} {k u : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} (hpH : p ∈ H (sp.ts u + hold sp))
