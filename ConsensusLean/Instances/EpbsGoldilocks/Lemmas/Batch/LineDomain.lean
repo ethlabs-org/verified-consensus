@@ -232,7 +232,8 @@ theorem highEntriesBelow_of_slots {st : Goldilocks.Store sp.toParams (Header sp.
 block comparable with `Pb`, then every held entry of height at least `H + 1` that a held
 descendant has left is comparable with `Pb`: leaving it took a quorum naming it, with an honest
 member (`ProtocolBlocks.entry_att_of_lt`). -/
-theorem highEntries_comparable_of_line {st : Goldilocks.Store sp.toParams (Header sp.n)}
+theorem highEntries_comparable_of_line [sp.toParams.fg.StockRule]
+    {st : Goldilocks.Store sp.toParams (Header sp.n)}
     {acp₀ : Header sp.n} (hr : st.Reachable acp₀) {Hs : Set (Fin sp.toParams.n)}
     (hq : Hsᶜ.ncard < sp.toParams.fg.q) (H : Nat) {Pb : Beacon sp.n}
     (hT : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, a.val ∈ Hs → H < a.h →

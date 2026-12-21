@@ -1406,7 +1406,7 @@ theorem round_cross_at_from
     omega
   obtain ⟨hXt, hDt, -, hσD', hplace⟩ :=
     hrun.proposal_rows_placed hnc hroot hq hp hX hpar hPr
-  have hcross := Store.cross_of_rows hR1 hXt hDt hpar S hScard ?_ ?_
+  have hcross := Store.cross_of_rows hR1 hXt hDt hpar S (P.fg.on_iff.2 hScard) ?_ ?_
   · have h1 := hcross
     rw [← hσD'] at h1
     omega

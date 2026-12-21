@@ -77,7 +77,7 @@ theorem targetNamed_step (gp : FG.FGParams) {c : List (FG.FGBlock gp.n)}
     · exact Or.inr (liftQ (hN.pending _ hm))
   rcases hcase with ⟨hj, he'⟩ | ⟨-, -, he'⟩ | ⟨-, -, he'⟩ <;> rw [he']
   · have hQ : TargetQuorum gp (c ++ [B]) σ.h σ.Th :=
-      (targetQuorum_iff gp (c ++ [B]) σ.h σ.Th).2 ⟨t, hj.1, ht₀⟩
+      (targetQuorum_iff gp (c ++ [B]) σ.h σ.Th).2 ⟨t, gp.on_iff.1 hj.1, ht₀⟩
     refine ⟨by simp [FG.ChainState.advance], fun r hr => ?_, Or.inr hQ, hF₁⟩
     simp only [FG.ChainState.advance] at hr
     rcases List.mem_append.1 (List.mem_of_mem_drop hr) with hr | hr

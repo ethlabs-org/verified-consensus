@@ -1958,7 +1958,8 @@ private theorem accepted_anchor_step (hv : (epbsSystem ep V).Valid r)
   rw [ProtocolBlocks.σ_eq_of_mem (reachable_atCut x (i + 1)) hr coh.1 sx sy hB hBy]
   rcases rises with high | ⟨age, S, quorum, rows⟩
   · exact high.trans_le (Healing.h_le_of_store_anc hr (.single ⟨hP, hC, parent⟩))
-  · have cross := ProtocolBlocks.cross_of_rows hr hC hP parent S quorum rows age
+  · have cross := ProtocolBlocks.cross_of_rows hr hC hP parent S
+      ((FG.FGParams.on_iff _).2 quorum) rows age
     have prior := Healing.h_le_of_store_anc hr bp
     omega
 

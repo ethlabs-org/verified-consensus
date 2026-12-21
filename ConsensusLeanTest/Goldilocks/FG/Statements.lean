@@ -16,8 +16,7 @@ On the pure FG of `Instances/Goldilocks/Spec/FG`, labelled by kind (CONTRIBUTING
 * (b) `previousHeightJustified_entry_after_justification`: after the second block the height has its
   previous height justified (`HeightStep`'s case of a justified previous height is reachable).
 * (b) `gate_keeps_target_quorum`: a height whose previous height is justified and whose predecessor
-  is not finalized keeps a target quorum without justifying (the hypothesis of `GatedConsumption` is
-  reachable).
+  is not finalized keeps a target quorum without justifying.
 * (limit) `window_drops_unfinalized`: successive appends give `[P] → [Q] → [R]` while
   nothing finalizes; the first append already evicts `P`. -/
 

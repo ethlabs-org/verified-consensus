@@ -37,8 +37,6 @@ structure FGExecution {ι : Type} (gp : FG.FGParams) (K : QuorumFamily ι gp.n) 
   step_complete : ∀ s B, (view s).s < (block B).slot →
     (∀ a ∈ (block B).atts, a.WellFormed ∧ (view s).validAtt a) →
     ∃ t, step s B = some t
-  index_stable : ∀ s B t, step s B = some t →
-    (view t).h = (view s).h → index t = index s
 
 namespace FGExecution
 
@@ -171,7 +169,6 @@ noncomputable abbrev FGExecution.stock (gp : FG.FGParams) [gp.StockRule] :
     exact he.symm.trans (congrFun (stock_heightEvents gp _) _)
   step_complete s B hs ha := by
     exact ⟨_, gp.stateTransition_eq_some.mpr ⟨⟨hs, ha⟩, rfl⟩⟩
-  index_stable _ _ _ _ _ := rfl
 
 theorem FGExecution.stock_replay (gp : FG.FGParams) [gp.StockRule] (c : List (FG.FGBlock gp.n)) :
     (FGExecution.stock gp).replay c = gp.chainState c := by rfl

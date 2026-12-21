@@ -53,12 +53,12 @@ structure FGBlock (n : Nat) where
 
 /-- A quorum rule: `Q.On c A` says whether the signers `A` are a quorum for the tests of a block
 that extends the chain `c` (oldest block first, genesis excluded; the new block is not in `c`).
-The empty set is never a quorum, and adding signers keeps a quorum. -/
+Adding signers keeps a quorum, and two quorums for the same chain share a signer. -/
 structure QuorumRule (n : Nat) where
   /-- Whether the signers are a quorum for a block that extends this chain. -/
   pass : List (FGBlock n) → Finset (Fin n) → Bool
   mono : ∀ {c S T}, S ⊆ T → pass c S = true → pass c T = true
-  not_empty : ∀ c, pass c ∅ = false
+  meet : ∀ {c S T}, pass c S = true → pass c T = true → (S ∩ T).Nonempty
 
 /-- The signers `A` are a quorum for a block that extends the chain `c`. -/
 def QuorumRule.On {n : Nat} (Q : QuorumRule n) (c : List (FGBlock n)) (A : Finset (Fin n)) : Prop :=
@@ -73,9 +73,11 @@ def QuorumRule.stock (n : Nat) (hn : 1 ≤ n) : QuorumRule n where
   mono h hS := by
     simp only [decide_eq_true_eq] at hS ⊢
     exact hS.trans (Finset.card_le_card h)
-  not_empty _ := by
-    rw [decide_eq_false_iff_not, Finset.card_empty]
-    omega
+  meet {_ S T} hS hT := by
+    simp only [decide_eq_true_eq] at hS hT
+    have h₁ := Finset.card_union_add_card_inter S T
+    have h₂ : (S ∪ T).card ≤ n := (Finset.card_le_univ _).trans_eq (Fintype.card_fin n)
+    exact Finset.card_pos.1 (by omega)
 
 end Consensus.Goldilocks.FG
 

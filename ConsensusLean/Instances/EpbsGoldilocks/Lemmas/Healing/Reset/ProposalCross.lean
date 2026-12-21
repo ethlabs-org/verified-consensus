@@ -238,7 +238,8 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
     rcases hc with hc | ⟨hah, haT⟩
     · omega
     · exact (hcount a (hpool Z hZ a haZ) (by omega) (haT.trans hYpT)).2 _ hfa hpend
-  obtain ⟨h1, -, -⟩ := FGParams.justify_of_target_chain P.fg hcW hσ htq hfq
+  obtain ⟨h1, -, -⟩ := FGParams.justify_of_target_chain P.fg hcW hσ (P.fg.on_iff.2 htq)
+    fun hb hp => P.fg.on_iff.2 (hfq hb hp)
   have hc' : P.fg.chainState (cW.map Block.fgView ++ [B]) = some σ' := by
     have e := FGParams.chainState_append P.fg (cW.map Block.fgView) B
     rw [hcW] at e

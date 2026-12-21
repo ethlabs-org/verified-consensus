@@ -134,7 +134,7 @@ private theorem crossing_quorum (hR : st.Reachable acp₀)
       have hq : P.fg.q ≤ p.card := by
         rcases hcase with ⟨he, -⟩ | ⟨hq, -⟩
         · omega
-        · exact hq
+        · exact P.fg.on_iff.1 hq
       obtain ⟨⟨E, hE, hEr, hEW', hEh, hET⟩, -⟩ :=
         Store.entry_state_of_source P ACP acp₀ _ hR W' h1
       refine ⟨E, hE, lift E hEW', hEh.trans hjeq.symm, hET.trans hEr.symm, p, hq, fun v hv => ?_⟩

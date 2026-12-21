@@ -69,8 +69,8 @@ theorem justify_step' (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈ 
   obtain ⟨c, -, -, -, hc⟩ :=
     chain_state_of_chain P ACP acp₀ _ (store_reachable hr hy i) Pr hPr
   exact P.fg.justify_of_target_chain hc hstep
-    (hS.trans (Finset.card_le_card fun v hv => (credit v hv).1))
-    fun hb hp => hS.trans (Finset.card_le_card fun v hv => (credit v hv).2 hb hp)
+    (P.fg.on_iff.2 (hS.trans (Finset.card_le_card fun v hv => (credit v hv).1)))
+    fun hb hp => P.fg.on_iff.2 (hS.trans (Finset.card_le_card fun v hv => (credit v hv).2 hb hp))
 
 end Chain
 

@@ -66,7 +66,7 @@ theorem named_step (gp : FG.FGParams) {c : List (FG.FGBlock gp.n)}
     · exact Or.inr (liftQ (hN.pending _ hm))
   rcases hcase with ⟨hj, he'⟩ | ⟨-, -, he'⟩ | ⟨-, -, he'⟩ <;> rw [he']
   · have hQ : Quorum gp (c ++ [B]) σ.Th :=
-      (quorum_iff gp (c ++ [B]) σ.Th).2 ⟨t, hj.1, fun v hv => hprog v (hsub hv)⟩
+      (quorum_iff gp (c ++ [B]) σ.Th).2 ⟨t, gp.on_iff.1 hj.1, fun v hv => hprog v (hsub hv)⟩
     refine ⟨by simp [FG.ChainState.advance], fun r hr => ?_, Or.inr hQ, hF₁⟩
     simp only [FG.ChainState.advance] at hr
     rcases List.mem_append.1 (List.mem_of_mem_drop hr) with hr | hr

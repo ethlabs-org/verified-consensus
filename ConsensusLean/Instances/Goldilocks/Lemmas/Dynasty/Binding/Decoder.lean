@@ -308,7 +308,7 @@ theorem held_replay_log (S : Setup) (epochOf : Nat → Nat)
     (hm : ∀ x ∈ chain, ∃ B ∈ ((r.2.stateBefore i v).st.1 hn).fg.toStore.tree,
       Store.blockView AsChainShape.encodeAC B = x) :
     s.cfg.app.log = (chain.map (·.root)).flatMap (AsChainShape.decoder S epochOf r).entries := by
-  let gp : FG.FGParams := ⟨Fintype.card V, hn, S.δt, S.genesisRoot⟩
+  let gp : FG.FGParams := ⟨Fintype.card V, hn, S.δt, S.genesisRoot, .stock _ hn⟩
   apply replay_log gp epochOf _ hr
   · intro b hb
     obtain ⟨B, hB, he⟩ := hm b hb

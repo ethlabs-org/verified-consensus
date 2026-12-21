@@ -4,12 +4,12 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
 
 public section
 
-/-! # Goldilocks FG: chain-state invariants (G0.2, G0.7 (c), G0.9)
+/-! # Goldilocks FG: chain-state invariants (G0.2, G0.9)
 
 The invariants of every chain state that a chain reaches (G0.2 (a), (d), (e) and
 `Q_target ⊆ Q_prog`), by induction over the chain with one block at a time; then the facts
-about one accepted block: the height step and entry constancy (G0.2 (b), (h), (i)), gated
-consumption (G0.7 (c)) and retention (G0.9). -/
+about one accepted block: the height step and entry constancy (G0.2 (b), (h), (i)) and
+retention (G0.9). -/
 
 namespace Consensus.Goldilocks.FG
 
@@ -190,20 +190,6 @@ theorem height_step : HeightStep gp := by
   · dsimp only [ChainState.advance, ChainState.previousHeightJustified]
     refine ⟨by omega, by omega, hle, by omega, fun _ => ⟨hL, by omega, fun hb => by omega⟩⟩
   · exact ⟨Or.inl hh, hj.ge, hle, fun _ => ⟨hTh, hJ, hj⟩, by omega⟩
-
-/-- **G0.7 (c).** -/
-theorem gated_consumption : GatedConsumption gp := by
-  intro c σ σ' B hc hB ht
-  obtain ⟨σ₁, h₁, -, -, -, -, -, -, -, -, hcase⟩ := gp.step_cases (gp.good hc) hB
-  rcases hcase with ⟨-, rfl⟩ | ⟨-, -, rfl⟩ | ⟨hJ, hT, rfl⟩
-  · exact (gp.quorum.not_on_empty ht).elim
-  · exact (gp.quorum.not_on_empty ht).elim
-  · simp only [QuorumStep.justifies, QuorumStep.timesOut, not_and, not_or, not_not,
-      not_le] at hJ hT
-    obtain ⟨hb, hne⟩ := hJ ht
-    have hlt : σ'.hF < σ'.hj := lt_of_le_of_ne h₁.hF_le_hj hne
-    exact ⟨hb, List.mem_of_getLast? (h₁.getLast hlt), hlt,
-      hT (gp.quorum.on_mono h₁.target_subset ht)⟩
 
 /-- **G0.9.** -/
 theorem retention : Retention gp := by

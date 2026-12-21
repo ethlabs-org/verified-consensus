@@ -194,7 +194,7 @@ theorem kept_crossing_quorum {W : NodeBlock P ACP} (hW : W ∈ st.keptSet) {j : 
     have hq : P.fg.q ≤ p.card := by
       rcases hcase with ⟨he, -⟩ | ⟨hq, -⟩
       · omega
-      · exact hq
+      · exact P.fg.on_iff.1 hq
     obtain ⟨E, hE, hEr, hEY, hEh, hET⟩ := kept_entry h e.1
     refine ⟨E, hE, hEY.tail e, hEh, hET, p, hq, fun v hv => ?_⟩
     rcases hpv v hv with hv | ⟨a, ha, hav, hah, hat⟩

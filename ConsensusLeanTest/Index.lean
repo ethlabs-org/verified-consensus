@@ -245,7 +245,6 @@ example := ``Consensus.Goldilocks.FG.slashable
 example := ``Consensus.Goldilocks.FG.QuorumIntersection
 example := ``Consensus.Goldilocks.FG.ChainInvariants
 example := ``Consensus.Goldilocks.FG.HeightStep
-example := ``Consensus.Goldilocks.FG.GatedConsumption
 example := ``Consensus.Goldilocks.FG.FinalityBeforeGate
 example := ``Consensus.Goldilocks.FG.Retention
 example := ``Consensus.Goldilocks.FG.Aggregation

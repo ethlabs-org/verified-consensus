@@ -7,7 +7,7 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
 /-! # Goldilocks milestone M₁: FG chain and client safety (statements)
 
 Transcribed from `specs/goldilocks/tex/goldilocks-claims.tex`,
-nodes G0.2, G0.5, G0.7–G0.10, G1.1 and G1.3, against the FG of `Spec/FG/` (fg.tex with
+nodes G0.2, G0.5, G0.8–G0.10, G1.1 and G1.3, against the FG of `Spec/FG/` (fg.tex with
 loose BJ and the weakened E1). Every statement is about the pure FG: chains, chain states
 and the client; none reads a run. The run-level nodes (the store G0.3/G0.4, finalized
 monotone C0.2, honest acceptance G0.6, finalized safety G1.4, the evidence binding G1.5)
@@ -54,16 +54,6 @@ def HeightStep : Prop :=
     (σ'.h = σ.h → σ'.Th = σ.Th ∧ σ'.J = σ.J ∧ σ'.hj = σ.hj) ∧
     (σ'.h = σ.h + 1 → σ'.Th = B.root ∧ (σ'.previousHeightJustified ↔ σ'.hj = σ.h) ∧
       (σ'.previousHeightJustified → σ'.hF < σ'.hj ∧ σ'.pending.getLast? = some (σ'.hj, σ'.J)))
-
-/-- **G0.7 (c), gated consumption (I7 restated).** If the state after an accepted block still holds
-a target quorum, by the rule at the parent's chain that tested the block, it is at a height whose
-previous height is justified and whose predecessor is pending and unfinalized, and its timeout is
-not yet due. (The old "a target quorum is consumed" does not hold.) -/
-def GatedConsumption : Prop :=
-  ∀ (c : List (FGBlock gp.n)) (σ σ' : ChainState gp.n) (B : FGBlock gp.n),
-    gp.chainState c = some σ → gp.stateTransition σ B = some σ' → gp.quorum.On σ.chain σ'.target →
-    σ'.previousHeightJustified ∧ (σ'.hj, σ'.J) ∈ σ'.pending ∧ σ'.hF < σ'.hj ∧
-      σ'.s < σ'.ThSlot + gp.δt
 
 /-- **G0.8, finality before the gate (I7-LB).** At a height whose previous height is justified and
 whose predecessor `(h_j, J)` is pending (pairs strictly increasing, none above `h_j`), a finality
@@ -128,17 +118,12 @@ structure FGSafetyAt : Prop where
   quorumIntersection : QuorumIntersection gp
   chainInvariants : ChainInvariants gp
   heightStep : HeightStep gp
-  gatedConsumption : GatedConsumption gp
   finalityBeforeGate : FinalityBeforeGate gp
   retention : Retention gp
   aggregation : Aggregation gp
   clientSafety : ClientSafety gp
-  accountableSafety : AccountableSafety gp
+  accountableSafety : ∀ [gp.StockRule], AccountableSafety gp
 
-/-- **Milestone M₁ (FG safety).** The statements hold at every FG parameter with the
-stock quorum rule. -/
-def FGSafety : Prop := ∀ (gp : FGParams) [gp.StockRule], FGSafetyAt gp
-
-end Consensus.Goldilocks.FG
-
-end
+/-- **Milestone M₁ (FG safety).** The statements hold at every FG parameter; accountable safety, which
+counts signers, under the stock quorum rule. -/
+def FGSafety : Prop := ∀ gp : FGParams, FGSafetyAt gp

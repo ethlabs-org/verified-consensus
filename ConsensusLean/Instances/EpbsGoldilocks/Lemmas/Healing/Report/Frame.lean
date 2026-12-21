@@ -1203,27 +1203,24 @@ private theorem crossing_row {P : Goldilocks.Params} {ACP : Type} {genesis : ACP
     rw [hf] at hsub hP
     dsimp only at hsub hP
     let σ : ChainState P.fg.n := st.σ X.root
-    let counted := { σ with s := Y.fgView.slot, L := Y.fgView.root,
-                            fin := f, prog := prog, target := target }
-    have hstep : P.fg.heightEvents counted = st.σ Y.root :=
-      (congrArg (fun s : ChainState P.fg.n => P.fg.heightEvents { s with L := Y.fgView.root })
-        hf).symm.trans heq
-    obtain ⟨_, _, _, rfl, -, hc⟩ := P.fg.heightEvents_cases counted
+    let counted := { σ with s := Y.fgView.slot, L := Y.fgView.root, fin := f, prog := prog,
+                            target := target, chain := σ.chain ++ [Y.fgView] }
+    let events := QuorumStep.heightEvents (P.fg.quorum.On σ.chain) P.fg.δt
+    have hstep : events counted = st.σ Y.root :=
+      (congrArg (fun s : ChainState P.fg.n =>
+        events { s with L := Y.fgView.root, chain := σ.chain ++ [Y.fgView] }) hf).symm.trans heq
+    obtain ⟨_, _, _, rfl, -, hc⟩ :=
+      QuorumStep.heightEvents_cases (P.fg.quorum.On σ.chain) P.fg.δt counted
     rw [← hstep]
     have origin (v : Fin P.n) (hv : v ∈ prog) : ∃ C ∈ st.tree, ∃ row ∈ C.fgPayload,
         row.val = v ∧ row.h = (st.σ X.root).h ∧ row.T = (st.σ X.root).Th :=
       (hP v hv).elim (ih.1 v) (fun ⟨a, ha, h⟩ => ⟨Y, hY, a, ha, h⟩)
-    have crossed (Q : Finset (Fin P.n)) (hQ : P.fg.q ≤ Q.card) (hmem : Q ⊆ prog)
+    have crossed (Q : Finset (Fin P.n)) (hQ : P.fg.quorum.On σ.chain Q) (hmem : Q ⊆ prog)
         (hj' : j < (st.σ X.root).h + 1) : ∃ C ∈ st.tree, ∃ row ∈ C.fgPayload,
           row.val ∈ H ∧ row.h = j ∧ ∃ T ∈ st.tree, T.root = row.T := by
       rcases Nat.lt_succ_iff_lt_or_eq.1 hj' with hj' | hj'
       · exact ih.2 hj'
-      have hv : ∃ v ∈ Q, v ∈ H := by
-        by_contra! h
-        have hle := Set.ncard_le_ncard (show (↑Q : Set (Fin P.n)) ⊆ Hᶜ from h) (Set.toFinite _)
-        rw [Set.ncard_coe_finset] at hle
-        omega
-      obtain ⟨v, hv, hvH⟩ := hv
+      obtain ⟨v, hv, hvH⟩ := P.fg.exists_mem_of_on hq hQ
       obtain ⟨C, hC, row, hrow, rfl, hh, hT⟩ := origin v (hmem hv)
       obtain ⟨⟨T, hTs, hTr, _, _, _⟩, _⟩ := Store.entry_state_of_source _ _ _ _ hr X hX
       exact ⟨C, hC, row, hrow, hvH, hh.trans hj'.symm, T, hTs, hTr.trans hT.symm⟩

@@ -33,8 +33,6 @@ variable {n : Nat} (Q : QuorumRule n) {c : List (FGBlock n)}
 
 theorem on_mono {S T : Finset (Fin n)} (h : S ⊆ T) (hS : Q.On c S) : Q.On c T := Q.mono h hS
 
-theorem not_on_empty : ¬ Q.On c ∅ := fun h => by simp [On, Q.not_empty] at h
-
 /-- The stock rule counts signers. -/
 theorem stock_on {hn : 1 ≤ n} {S : Finset (Fin n)} :
     (stock n hn).On c S ↔ (2 * n + 2) / 3 ≤ S.card := by simp [On, stock]

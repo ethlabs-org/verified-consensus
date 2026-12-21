@@ -198,11 +198,14 @@ section FinalizedTip
 open Goldilocks
 
 /-- The height events finalize the old finalization or a pending root. -/
-private theorem heightEvents_F' (gp : FG.FGParams) (σ : FG.ChainState gp.n) :
-    (gp.heightEvents σ).F = σ.F ∨ ∃ p ∈ σ.pending, (gp.heightEvents σ).F = p.2 := by
-  obtain ⟨F, hF, σ₁, rfl, hc, hcase⟩ := gp.heightEvents_cases σ
-  have hFe : (gp.heightEvents σ).F = F := by
-    rcases hcase with ⟨-, h⟩ | ⟨-, -, h⟩ | ⟨-, -, h⟩ <;> rw [h] <;> rfl
+private theorem heightEvents_F' (gp : FG.FGParams) (Q : Finset (Fin gp.n) → Prop) [DecidablePred Q]
+    (σ : FG.ChainState gp.n) :
+    let τ := FG.QuorumStep.heightEvents Q gp.δt σ
+    τ.F = σ.F ∨ ∃ p ∈ σ.pending, τ.F = p.2 := by
+  intro τ
+  obtain ⟨F, hF, σ₁, rfl, hc, hcase⟩ := FG.QuorumStep.heightEvents_cases Q gp.δt σ
+  have hFe : τ.F = F := by
+    rcases hcase with ⟨-, h⟩ | ⟨-, -, h⟩ | ⟨-, -, h⟩ <;> unfold τ <;> rw [h] <;> rfl
   rcases hc with ⟨h1, -⟩ | ⟨hm, -⟩
   · exact Or.inl (hFe.trans h1)
   · exact Or.inr ⟨(hF, F), hm, hFe⟩
@@ -215,7 +218,7 @@ private theorem transition_F' {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n}
   obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
   rw [hf] at he
   subst he
-  exact heightEvents_F' gp _
+  exact heightEvents_F' gp _ _
 
 /-- The finalized tip of a reachable store is genesis, or below a held block's slot (a copy of
 `ParentSplit`'s private `store_F_genesis_or_lt`). -/

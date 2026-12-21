@@ -42,7 +42,7 @@ theorem cross_step (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈ H) 
         ((tr.store y i).σ X.root).hF = ((tr.store y i).σ Pr.root).hj) := by
   have hstep := step_σ hr hy hX hpar
   have hr' := store_reachable hr hy i
-  have hh := cross_of_rows hr' hX hPr hpar S hS hrow hage
+  have hh := cross_of_rows hr' hX hPr hpar S (P.fg.on_iff.2 hS) hrow hage
   obtain ⟨c, -, -, -, hc⟩ := chain_state_of_chain P ACP acp₀ _ hr' Pr hPr
   obtain ⟨-, -, -, -, h5⟩ := FG.height_step P.fg _ _ _ _ hc hstep
   obtain ⟨hT, hiff, -⟩ := h5 hh
