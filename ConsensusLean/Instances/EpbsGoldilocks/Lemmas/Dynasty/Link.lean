@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.DynastyHost
-public import ConsensusLean.Instances.Goldilocks.DynastyRule.Link
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Link
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.LocalRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.FinalAnc
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LedgerPrefix

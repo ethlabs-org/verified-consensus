@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.DynastyHost
-import ConsensusLean.Instances.Goldilocks.TableRule.Lemmas
+import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Runs
 
 public section
 

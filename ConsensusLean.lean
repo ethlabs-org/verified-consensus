@@ -11,6 +11,7 @@ public import ConsensusLean.Examples.Shape.Bft
 public import ConsensusLean.Examples.Shape.Streamlet
 public import ConsensusLean.Examples.Shape.Tendermint
 public import ConsensusLean.Init
+public import ConsensusLean.Instances.EpbsGoldilocks.DynastyHost
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.Agree
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.AnchorFloor
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ArmedLock
@@ -115,6 +116,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.WalkFull
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.WalkViews
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Composition.RequestSource
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Link
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Economics.FirstCheck
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGAttObj
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Apply
