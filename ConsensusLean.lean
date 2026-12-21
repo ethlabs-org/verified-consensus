@@ -1676,6 +1676,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.Premises
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SelectedEvents
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignGap
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Attestations
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Blocks

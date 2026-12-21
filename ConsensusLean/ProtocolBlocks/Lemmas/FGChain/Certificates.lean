@@ -22,9 +22,14 @@ structure FGParams.Certified (c : List (FGBlock gp.n)) (σ : ChainState gp.n) : 
     ∀ v ∈ S, ∃ a ∈ gp.chainAtts (d ++ [D]), a.val = v ∧ a.fin = some (σ.hF, σ.F)
   justified : 1 ≤ σ.hj → ∃ d D S, d ++ [D] <+: c ∧ gp.JustifiesBy d D σ.hj σ.J S ∧
     ∀ v ∈ S, ∃ a ∈ gp.chainAtts (d ++ [D]), a.val = v ∧ a.h = σ.hj ∧ a.T = σ.J ∧ a.timeout = false
+  final_justified : 1 ≤ σ.hF → ∃ d D S, d ++ [D] <+: c ∧ gp.JustifiesBy d D σ.hF σ.F S ∧
+    ∀ v ∈ S, ∃ a ∈ gp.chainAtts (d ++ [D]), a.val = v ∧ a.h = σ.hF ∧ a.T = σ.F ∧ a.timeout = false
 
-/-- The attestations behind the bits that are still counted. -/
+/-- The attestations behind the bits that are still counted, and the justifications of the pending
+pairs. -/
 private structure Bits (c : List (FGBlock gp.n)) (σ : ChainState gp.n) : Prop where
+  pending : ∀ p ∈ σ.pending, ∃ d D S, d ++ [D] <+: c ∧ gp.JustifiesBy d D p.1 p.2 S ∧
+    ∀ v ∈ S, ∃ a ∈ gp.chainAtts (d ++ [D]), a.val = v ∧ a.h = p.1 ∧ a.T = p.2 ∧ a.timeout = false
   prog : ∀ v ∈ σ.prog, ∃ a ∈ gp.chainAtts c, a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th
   target : ∀ v ∈ σ.target, ∃ a ∈ gp.chainAtts c,
     a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th ∧ a.timeout = false
@@ -38,7 +43,7 @@ private theorem certified_step {c : List (FGBlock gp.n)} {σ σ' : ChainState gp
   have hjh := hI.2.2.1
   have hpw := hI.2.2.2.2.2.2.1
   have hmem := hI.2.2.2.2.2.2.2.1
-  obtain ⟨hch, hTh, hl, hf, hj⟩ := h
+  obtain ⟨hch, hTh, hl, hf, hj, hfj⟩ := h
   have lift : ∀ {d : List (FGBlock gp.n)}, d <+: c → d <+: c ++ [B] :=
     fun h => h.trans (List.prefix_append _ _)
   have liftR : ∀ {x}, x ∈ gp.roots c → x ∈ gp.roots (c ++ [B]) := fun h => by
@@ -93,6 +98,20 @@ private theorem certified_step {c : List (FGBlock gp.n)} {σ σ' : ChainState gp
       exact ⟨d, D, S, lift hd, hS, hv⟩
     · exact ⟨c, B, f hF, List.prefix_rfl,
         ⟨σ, σ', hc, hB, hq, hm, by rw [hcf], hfin.1, hfin.2⟩, hfinB (hF, F) hm⟩
+  have pend₀ : ∀ p ∈ σ.pending, ∃ d D S, d ++ [D] <+: c ++ [B] ∧ gp.JustifiesBy d D p.1 p.2 S ∧
+      ∀ v ∈ S, ∃ a ∈ gp.chainAtts (d ++ [D]),
+        a.val = v ∧ a.h = p.1 ∧ a.T = p.2 ∧ a.timeout = false := fun p hp =>
+    let ⟨d, D, S, hd, hS⟩ := hb.pending p hp
+    ⟨d, D, S, lift hd, hS⟩
+  have fjust' : 1 ≤ σ'.hF → ∃ d D S, d ++ [D] <+: c ++ [B] ∧ gp.JustifiesBy d D σ'.hF σ'.F S ∧
+      ∀ v ∈ S, ∃ a ∈ gp.chainAtts (d ++ [D]),
+        a.val = v ∧ a.h = σ'.hF ∧ a.T = σ'.F ∧ a.timeout = false := by
+    rw [hfin.1, hfin.2]
+    intro h1
+    rcases h₁ with ⟨rfl, rfl⟩ | ⟨hm, -⟩
+    · obtain ⟨d, D, S, hd, hS⟩ := hfj h1
+      exact ⟨d, D, S, lift hd, hS⟩
+    · exact pend₀ (hF, F) hm
   have leaves₀ : ∀ j, 1 ≤ j → j < σ.h → ∃ d D x S, d ++ [D] <+: c ++ [B] ∧
       gp.LeavesBy d D j x S ∧ x ∈ gp.roots (c ++ [B]) ∧
       ∀ v ∈ S, ∃ a ∈ gp.chainAtts (d ++ [D]), a.val = v ∧ a.h = j ∧ a.T = x := by
@@ -118,14 +137,20 @@ private theorem certified_step {c : List (FGBlock gp.n)} {σ σ' : ChainState gp
       ⟨σ, σ', hc, hB, ((QuorumStep.justifies_iff _ _).1 hq).1, rfl, rfl, by rw [e]; rfl,
         by rw [hcf]⟩
     have h1 : σ'.h = σ.h + 1 ∧ σ'.hj = σ.h ∧ σ'.J = σ.Th := by rw [e]; exact ⟨rfl, rfl, rfl⟩
-    refine ⟨⟨by rw [e]; rfl, by rw [e]; exact hBr, ?_, final', fun _ => ?_⟩, ?_⟩
+    refine ⟨⟨by rw [e]; rfl, by rw [e]; exact hBr, ?_, final', fun _ => ?_, fjust'⟩, ?_⟩
     · rw [h1.1]
       exact leaves' t (Or.inl hJ) fun v hv =>
         (htarget v hv).imp fun a h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩
     · rw [h1.2.1, h1.2.2]
       exact ⟨c, B, t, List.prefix_rfl, hJ, htarget⟩
     · rw [e]
-      refine ⟨by simp [ChainState.advance], by simp [ChainState.advance], fun r hr v hv => ?_⟩
+      refine ⟨fun r hr => ?_, by simp [ChainState.advance], by simp [ChainState.advance],
+        fun r hr v hv => ?_⟩
+      · rcases List.mem_append.1 (List.mem_of_mem_drop hr) with hr | hr
+        · exact pend₀ r (List.mem_of_mem_filter hr)
+        · simp only [List.mem_singleton] at hr
+          subst hr
+          exact ⟨c, B, t, List.prefix_rfl, hJ, htarget⟩
       rcases List.mem_append.1 (List.mem_of_mem_drop hr) with hr | hr
       · have hr' := List.mem_of_mem_filter hr
         have hne : r.1 ≠ σ.h := by have := hmem r hr'; omega
@@ -135,20 +160,21 @@ private theorem certified_step {c : List (FGBlock gp.n)} {σ σ' : ChainState gp
         subst hr
         simp [ChainState.advance] at hv
   · have hh : σ'.h = σ.h + 1 ∧ σ'.hj = σ.hj ∧ σ'.J = σ.J := by rw [e]; exact ⟨rfl, rfl, rfl⟩
-    refine ⟨⟨by rw [e]; rfl, by rw [e]; exact hBr, ?_, final', ?_⟩, ?_⟩
+    refine ⟨⟨by rw [e]; rfl, by rw [e]; exact hBr, ?_, final', ?_, fjust'⟩, ?_⟩
     · rw [hh.1]
       exact leaves' p (Or.inr ⟨σ, σ', hc, hB, ((QuorumStep.timesOut_iff _ _ _).1 ht).1, rfl, rfl,
         hh.1, by omega, by rw [hcf]⟩) hprog
     · rw [hh.2.1, hh.2.2]; exact just₀
     · rw [e]
-      exact ⟨by simp [ChainState.advance], by simp [ChainState.advance],
-        fun r hr => hfinB r (List.mem_of_mem_filter hr)⟩
+      exact ⟨fun r hr => pend₀ r (List.mem_of_mem_filter hr), by simp [ChainState.advance],
+        by simp [ChainState.advance], fun r hr => hfinB r (List.mem_of_mem_filter hr)⟩
   · have hh : σ'.h = σ.h ∧ σ'.hj = σ.hj ∧ σ'.J = σ.J ∧ σ'.Th = σ.Th := by
       rw [e]; exact ⟨rfl, rfl, rfl, rfl⟩
-    refine ⟨⟨by rw [e], by rw [hh.2.2.2]; exact liftR hTh, by rw [hh.1]; exact leaves₀, final',
-      by rw [hh.2.1, hh.2.2.1]; exact just₀⟩, ?_⟩
+    refine ⟨⟨by rw [e], by rw [hh.2.2.2]; exact liftR hTh, by rw [hh.1]; exact leaves₀,
+      final', by rw [hh.2.1, hh.2.2.1]; exact just₀, fjust'⟩, ?_⟩
     rw [e]
-    exact ⟨hprog, htarget, fun r hr => hfinB r (List.mem_of_mem_filter hr)⟩
+    exact ⟨fun r hr => pend₀ r (List.mem_of_mem_filter hr), hprog, htarget,
+      fun r hr => hfinB r (List.mem_of_mem_filter hr)⟩
 
 /-- Every state of a chain is certified on that chain. -/
 theorem FGParams.certified {c : List (FGBlock gp.n)} {σ : ChainState gp.n}
@@ -157,8 +183,10 @@ theorem FGParams.certified {c : List (FGBlock gp.n)} {σ : ChainState gp.n}
     (fun _ _ _ _ hc ih hB => certified_step gp hc ih.1 ih.2 hB) h).1
   exact ⟨⟨rfl, by simp [ChainState.init, FGParams.roots],
     fun j h1 h2 => by simp [ChainState.init] at h2; omega,
-    fun h => by simp [ChainState.init] at h, fun h => by simp [ChainState.init] at h⟩,
-    by simp [ChainState.init], by simp [ChainState.init], by simp [ChainState.init]⟩
+    fun h => by simp [ChainState.init] at h, fun h => by simp [ChainState.init] at h,
+    fun h => by simp [ChainState.init] at h⟩,
+    by simp [ChainState.init], by simp [ChainState.init], by simp [ChainState.init],
+    by simp [ChainState.init]⟩
 
 end Consensus.Goldilocks.FG
 
