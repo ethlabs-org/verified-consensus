@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.DynastyRule.Counted
 public import ConsensusLean.Instances.Goldilocks.TableRule.Host
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
+public import ConsensusLean.Instances.Goldilocks.TableRule.Lemmas
 
 public section
 
@@ -20,23 +20,6 @@ def churn (m : Nat) : Mechanism :=
   ⟨Counts, ⟨0, 0, 0, 0⟩,
     fun T σ σ' => { T.rotate σ σ' with next := min (T.rotate σ σ').next (T.next + m) },
     fun T => [T.previous, T.current]⟩
-
-private theorem run_append (M : Mechanism) (gp : FGParams) (c : List (FGBlock gp.n))
-    (B : FGBlock gp.n) : M.run gp (c ++ [B]) = (M.run gp c).bind fun s =>
-      (({ gp with quorum := M.rule s.2 } : FGParams).stateTransition s.1 B).map
-        fun σ' => (σ', M.step s.2 s.1 σ') := by
-  unfold Mechanism.run; rw [List.foldl_append]; rfl
-
-private theorem run_chain (M : Mechanism) (gp : FGParams) (c : List (FGBlock gp.n)) :
-    ∀ s, M.run gp c = some s → s.1.chain = c := by
-  induction c using List.reverseRecOn with
-  | nil => intro s h; cases h; rfl
-  | append_singleton c B ih =>
-    intro s h
-    rw [run_append] at h
-    obtain ⟨p, hp, h⟩ := Option.bind_eq_some_iff.mp h
-    obtain ⟨σ', hσ, rfl⟩ := Option.map_eq_some_iff.mp h
-    rw [transition_chain hσ, ih p hp]
 
 private theorem churn_step {n m : Nat} (T : Counts) (σ σ' : ChainState n)
     (h : T.previous ≤ T.current ∧ T.current ≤ T.next ∧ T.next ≤ (requests σ'.chain).length) :
@@ -57,8 +40,8 @@ private theorem churn_inv (m : Nat) (gp : FGParams) (c : List (FGBlock gp.n)) :
   | nil => intro s h; cases h; exact ⟨le_rfl, le_rfl, Nat.zero_le _⟩
   | append_singleton c B ih =>
     intro s h
-    have hs := run_chain _ gp _ s h
-    rw [run_append] at h
+    have hs := Mechanism.run_chain _ gp _ s h
+    rw [Mechanism.run_append] at h
     obtain ⟨p, hp, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨σ', hσ, rfl⟩ := Option.map_eq_some_iff.mp h
     obtain ⟨h1, h2, h3⟩ := ih p hp
@@ -75,8 +58,8 @@ theorem churn_forward (m : Nat) : (churn m).Forward := by
   intro gp c s hs
   refine ⟨by simp [churn], fun B s' hs' k' hk' => ⟨Counts.previous s.2, by simp [churn], ?_⟩⟩
   obtain ⟨h1, h2, h3⟩ := churn_inv m gp c s hs
-  have hs1 := run_chain _ gp _ s' hs'
-  rw [run_append, hs] at hs'
+  have hs1 := Mechanism.run_chain _ gp _ s' hs'
+  rw [Mechanism.run_append, hs] at hs'
   obtain ⟨σ', hσ, rfl⟩ := Option.map_eq_some_iff.mp hs'
   dsimp only at hs1
   have hl : (requests c).length ≤ (requests σ'.chain).length := by
@@ -135,13 +118,23 @@ theorem quorum_ne_stock (M : Mechanism) (gp : FGParams) : M.quorum gp ≠ .stock
   rw [h, h2] at h1
   exact absurd h1 (by decide)
 
-/-- **Stock Goldilocks is rejected** at its own node, for every mechanism, deadline, leader
-schedule and advert. -/
-theorem stock_rejected (S : Setup) (L : Leaders (compiled (goldilocks S))) (K : Advert)
-    (M : Mechanism) (D : K.Idx → Nat → Nat) : ¬ Correct L K M D (goldilocksHost S) := by
+/-- **Goldilocks with a fixed validator set is rejected** at its own node, for every mechanism,
+deadline, leader schedule and advert. -/
+theorem stock_rejected (S : Setup) (hS : S.quorum = fun gp => .stock gp.n gp.hn)
+    (L : Leaders (goldilocksFamily S)) (K : Advert) (M : Mechanism) (D : K.Idx → Nat → Nat) :
+    ¬ Correct L K M D (goldilocksHost S) := by
   intro h
-  exact quorum_ne_stock M _
-    ((h.2.2.2.2.1 ⟨1, 1, by decide, 1, by decide⟩ le_rfl).2.symm.trans rfl)
+  have h1 := (h.2.2.2.2.1 ⟨1, 1, by decide, 1, by decide⟩ le_rfl).2
+  refine quorum_ne_stock M _ (h1.symm.trans ?_)
+  change S.quorum _ = _
+  rw [hS]
+  rfl
+
+/-- With the field set to a mechanism's rule, the node counts with that mechanism. -/
+theorem counts_with (S : Setup) (M : Mechanism) (pub : Public) (hn : 1 ≤ pub.n) :
+    let N := goldilocksHost { S with quorum := M.quorum } pub hn
+    N.P.n = pub.n ∧ N.P.fg.quorum = M.quorum N.P.fg :=
+  ⟨rfl, (M.quorum_rule _ _).symm⟩
 
 end Consensus.Goldilocks.TableRule
 end

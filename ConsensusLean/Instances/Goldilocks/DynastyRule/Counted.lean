@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.DynastyRule.Lemmas
 public import ConsensusLean.Instances.Goldilocks.DynastyRule.Today
+public import ConsensusLean.Instances.Goldilocks.TableRule.Lemmas
 
 public section
 
@@ -76,10 +77,7 @@ private theorem run_rel (gp : FGParams) (c : List (FGBlock gp.n)) :
     have z : Stands ([] : List (FGBlock gp.n)) ⟨0, gp.genesis, []⟩ 0 := ⟨List.nil_prefix, rfl⟩
     exact Or.inl ⟨_, _, _, rfl, rfl, z, z, z, rfl, le_rfl, le_rfl⟩
   | append_singleton c B ih =>
-    have hd : dynasty.run gp (c ++ [B]) = (dynasty.run gp c).bind fun s =>
-        (({ gp with quorum := dynasty.rule s.2 } : FGParams).stateTransition s.1 B).map
-          fun σ' => (σ', dynasty.step s.2 s.1 σ') := by
-      unfold Mechanism.run; rw [List.foldl_append]; rfl
+    have hd := dynasty.run_append gp c B
     rcases ih with ⟨σ, T, t, h1, h2, R⟩ | ⟨h1, h2⟩
     · have hch := run_chain gp h1
       dsimp only at hch
