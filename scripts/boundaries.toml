@@ -352,6 +352,12 @@ to = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun",
 reason = "Ledger comparison uses FG parent closure and its retained AC header correspondence."
 
 [[exception]]
+from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Composition.RequestSource"]
+to = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun",
+      "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Retained"]
+reason = "The finalized request source compares retained read paths through the ledger comparison."
+
+[[exception]]
 from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusReadinessRun",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusDomain",
         "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusDrained",
@@ -2662,6 +2668,7 @@ prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AvailablePrefix",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnEmit",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.WrapStep",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LedgerPrefix",
+            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Composition.RequestSource",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RunAncestry",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockRow",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SeenLog",
