@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Spec.Problem.Basic
+public import ConsensusLean.Instances.Goldilocks.Spec.Common.Attestation
 
 @[expose] public section
 
@@ -36,6 +37,8 @@ structure Params where
   genesisRoot : Nat
   /-- The FG timeout delay `δ_t`, in slots. -/
   δt : Nat
+  /-- The FG quorum rule; the stock rule counts `⌈2n/3⌉` signers. -/
+  quorum : FG.QuorumRule n := FG.stockQuorum n
 
 namespace Params
 

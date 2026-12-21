@@ -19,7 +19,7 @@ parameters `Params.fg` are derived from the shared parameters. -/
 namespace Consensus.Goldilocks
 
 /-- The FG parameters derived from the shared parameters: `n`, `δ_t`, and genesis root. -/
-def Params.fg (P : Params) : FG.FGParams := ⟨P.n, P.hn, P.δt, P.genesisRoot⟩
+def Params.fg (P : Params) : FG.FGParams := ⟨P.n, P.hn, P.δt, P.genesisRoot, P.quorum⟩
 
 /-- A node block: its FG payload is the attestation list. -/
 abbrev NodeBlock (P : Params) (ACP : Type) := Block P.n (List (FG.Att P.n)) ACP
@@ -27,7 +27,7 @@ abbrev NodeBlock (P : Params) (ACP : Type) := Block P.n (List (FG.Att P.n)) ACP
 /-- What the FG sees of a block: root, slot, proposer and the attestation list (order and
 repeats kept). No FG function reads the proposer (`FGBlock`). -/
 def Block.fgView {n : Nat} {ACP : Type} (B : Block n (List (FG.Att n)) ACP) : FG.FGBlock n :=
-  ⟨B.root, B.slot, B.proposer, B.fgPayload⟩
+  ⟨B.root, B.slot, B.proposer, B.fgPayload, B.input⟩
 
 /-- Genesis: the genesis root, no parent, slot `0`, input `0`, no attestations, the AC payload
 `acp₀`. Its proposer is the fixed index zero, independent of leader selection.

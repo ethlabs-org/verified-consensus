@@ -60,9 +60,10 @@ justifies, times out or stays. -/
 theorem step_cases (Q : Finset (Fin gp.n) → Prop) [DecidablePred Q]
     {σ σ' : ChainState gp.n} {B : FGBlock gp.n} (hG : Invariant gp σ)
     (h : heightEvents Q gp.δt
-      { B.atts.foldl ChainState.processAtt { σ with s := B.slot } with L := B.root } = σ') :
+      { B.atts.foldl ChainState.processAtt { σ with s := B.slot } with L := B.root,
+        chain := σ.chain ++ [B] } = σ') :
     ∃ σ₁ : ChainState gp.n, Invariant gp σ₁ ∧ σ.hF ≤ σ₁.hF ∧ σ₁.h = σ.h ∧ σ₁.Th = σ.Th ∧
-      σ₁.J = σ.J ∧ σ₁.hj = σ.hj ∧ σ₁.L = B.root ∧
+      σ₁.J = σ.J ∧ σ₁.hj = σ.hj ∧ σ₁.L = B.root ∧ σ₁.chain = σ.chain ++ [B] ∧
       σ₁.pending = σ.pending.filter (fun p => σ₁.hF < p.1) ∧
       ((justifies Q σ₁ ∧ σ' = ChainState.advance
           { σ₁ with J := σ₁.Th, hj := σ₁.h,
@@ -77,12 +78,14 @@ theorem step_cases (Q : Finset (Fin gp.n) → Prop) [DecidablePred Q]
   obtain ⟨f, p, t, he⟩ := ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
   rw [he] at hsub ⊢
   obtain ⟨F, hF, σ₁, rfl, hc, hcase⟩ := heightEvents_cases Q gp.δt
-    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t }
-  have hG₀ : Invariant gp { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t } :=
+    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t,
+             chain := σ.chain ++ [B] }
+  have hG₀ : Invariant gp { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t,
+             chain := σ.chain ++ [B] } :=
     ⟨hG.one_le_h, hG.hF_le_hj, hG.hj_lt_h, hG.J_eq, hG.F_eq, hG.length_le, hG.pairwise,
       hG.mem_pending, hG.getLast, hsub⟩
   obtain ⟨hle, h₁⟩ := good_finalize gp hG₀ (hc.imp_right And.left)
-  refine ⟨_, h₁, hle, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
+  refine ⟨_, h₁, hle, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
   rcases hcase with ⟨h1, he⟩ | ⟨h1, h2, he⟩ | ⟨h1, h2, he⟩
   · exact Or.inl ⟨h1, he⟩
   · exact Or.inr (Or.inl ⟨h1, h2, he⟩)
@@ -91,9 +94,10 @@ theorem step_cases (Q : Finset (Fin gp.n) → Prop) [DecidablePred Q]
 theorem invariant_step (Q : Finset (Fin gp.n) → Prop) [DecidablePred Q]
     {σ σ' : ChainState gp.n} {B : FGBlock gp.n} (hG : Invariant gp σ)
     (h : heightEvents Q gp.δt
-      { B.atts.foldl ChainState.processAtt { σ with s := B.slot } with L := B.root } = σ') :
+      { B.atts.foldl ChainState.processAtt { σ with s := B.slot } with L := B.root,
+        chain := σ.chain ++ [B] } = σ') :
     Invariant gp σ' := by
-  obtain ⟨σ₁, h₁, -, -, -, -, -, -, -, hcase⟩ := step_cases gp Q hG h
+  obtain ⟨σ₁, h₁, -, -, -, -, -, -, -, -, hcase⟩ := step_cases gp Q hG h
   have := h₁.one_le_h; have := h₁.hj_lt_h; have := h₁.hF_le_hj
   rcases hcase with ⟨-, rfl⟩ | ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩
   · refine ⟨by simp [ChainState.advance], ?_, ?_, ?_, h₁.F_eq, ?_, ?_, ?_, ?_,
@@ -150,14 +154,14 @@ private theorem step_cases {σ σ' : ChainState gp.n} {B : FGBlock gp.n}
   rw [gp.heightEvents_quorumStep] at he
   simpa only [QuorumStep.justifies_iff, QuorumStep.timesOut_iff,
     FGParams.justifies, FGParams.timesOut] using
-    QuorumStep.step_cases gp (fun S => gp.q ≤ S.card) hG he
+    QuorumStep.step_cases gp (fun S => gp.quorum (σ.chain ++ [B]) S) hG he
 
 private theorem good_step {σ σ' : ChainState gp.n} {B : FGBlock gp.n}
     (hG : QuorumStep.Invariant gp σ) (h : gp.stateTransition σ B = some σ') :
     QuorumStep.Invariant gp σ' := by
   obtain ⟨-, he⟩ := gp.stateTransition_eq_some.mp h
   rw [gp.heightEvents_quorumStep] at he
-  exact QuorumStep.invariant_step gp (fun S => gp.q ≤ S.card) hG he
+  exact QuorumStep.invariant_step gp (fun S => gp.quorum (σ.chain ++ [B]) S) hG he
 
 private theorem good {c : List (FGBlock gp.n)} {σ : ChainState gp.n}
     (h : gp.chainState c = some σ) : QuorumStep.Invariant gp σ :=

@@ -2111,6 +2111,7 @@ public import ConsensusLean.Instances.Goldilocks.Spec.AC.Schedule
 public import ConsensusLean.Instances.Goldilocks.Spec.AC.State
 public import ConsensusLean.Instances.Goldilocks.Spec.AC.Trace
 public import ConsensusLean.Instances.Goldilocks.Spec.AC.Views
+public import ConsensusLean.Instances.Goldilocks.Spec.Common.Attestation
 public import ConsensusLean.Instances.Goldilocks.Spec.Common.Block
 public import ConsensusLean.Instances.Goldilocks.Spec.Common.Params
 public import ConsensusLean.Instances.Goldilocks.Spec.Common.Tree

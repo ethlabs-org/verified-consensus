@@ -1,0 +1,63 @@
+module
+public import Mathlib.Data.Fintype.Card
+public import ConsensusLean.Init
+
+@[expose] public section
+
+/-! # Goldilocks FG: attestations and what the FG sees of a block
+
+The two data types that the quorum rule of `Params` reads: attestations, and the FG's view of a
+block. The chain state and its transition are in `Spec/FG/State`. -/
+
+namespace Consensus.Goldilocks.FG
+
+/-- An attestation `(val_index, h, T, τ, h_f, T_f)`: its height pair names the block
+`T` (by root) at height `h`, a timeout when `timeout`; its finality pair is
+`fin = some (h_f, T_f)` or empty. -/
+structure Att (n : Nat) where
+  /-- The signer. -/
+  val : Fin n
+  /-- The height of the height pair. -/
+  h : Nat
+  /-- The root that the height pair names. -/
+  T : Nat
+  /-- Whether the height pair is a timeout. -/
+  timeout : Bool
+  /-- The finality pair `(h_f, T_f)`, or none. -/
+  fin : Option (Nat × Nat)
+  deriving DecidableEq
+
+/-- The forms of an attestation (fg.tex): `h ≥ 1`, and a finality pair is below the
+height pair. A block's attestations pass the wire checks (composition.tex §Blocks). -/
+def Att.WellFormed {n : Nat} (a : Att n) : Prop := 1 ≤ a.h ∧ ∀ p ∈ a.fin.toList, p.1 < a.h
+
+instance {n : Nat} (a : Att n) : Decidable a.WellFormed :=
+  inferInstanceAs (Decidable (1 ≤ a.h ∧ ∀ p ∈ a.fin.toList, p.1 < a.h))
+
+/-- What the FG sees of a block: root, slot, proposer and the attestation list
+(order and repeats are content). The proposer is carried but read by no FG function: the paper's
+`state_transition` proposer assertion is the run's credential (`stateTransition`,
+`docs/decisions.md` §"Goldilocks model choices"). -/
+structure FGBlock (n : Nat) where
+  /-- The root of the block. -/
+  root : Nat
+  /-- The slot of the block. -/
+  slot : Nat
+  /-- The proposer index. -/
+  proposer : Fin n
+  /-- The attestations that the block carries. -/
+  atts : List (Att n)
+  /-- The block's input (the encoded transactions). The transition carries it into the chain for
+  the quorum rule; the stock rule does not read it. -/
+  input : Nat
+
+/-- A quorum rule: whether the signers `A` are a quorum for a test made by the last block of the
+chain `c` (oldest block first, genesis implicit). -/
+abbrev QuorumRule (n : Nat) : Type := List (FGBlock n) → Finset (Fin n) → Bool
+
+/-- The stock rule: at least `q = ⌈2n/3⌉` signers, whatever the chain. -/
+def stockQuorum (n : Nat) : QuorumRule n := fun _ A => decide ((2 * n + 2) / 3 ≤ A.card)
+
+end Consensus.Goldilocks.FG
+
+end
