@@ -51,12 +51,31 @@ structure FGBlock (n : Nat) where
   the quorum rule; the stock rule does not read it. -/
   input : Nat
 
-/-- A quorum rule: whether the signers `A` are a quorum for a test made by the last block of the
-chain `c` (oldest block first, genesis implicit). -/
-abbrev QuorumRule (n : Nat) : Type := List (FGBlock n) → Finset (Fin n) → Bool
+/-- A quorum rule: `Q c A` says whether the signers `A` are a quorum for a test made by the last
+block of the chain `c` (oldest block first, genesis excluded). Nobody is never a quorum, and more
+signers never spoil one. -/
+structure QuorumRule (n : Nat) where
+  /-- Whether the signers are a quorum on this chain. -/
+  pass : List (FGBlock n) → Finset (Fin n) → Bool
+  mono : ∀ {c S T}, S ⊆ T → pass c S = true → pass c T = true
+  not_empty : ∀ c, pass c ∅ = false
+
+/-- The signers `A` are a quorum on the chain `c`. -/
+def QuorumRule.On {n : Nat} (Q : QuorumRule n) (c : List (FGBlock n)) (A : Finset (Fin n)) : Prop :=
+  Q.pass c A = true
+
+instance {n : Nat} (Q : QuorumRule n) (c : List (FGBlock n)) : DecidablePred (Q.On c) :=
+  fun A => inferInstanceAs (Decidable (Q.pass c A = true))
 
 /-- The stock rule: at least `q = ⌈2n/3⌉` signers, whatever the chain. -/
-def stockQuorum (n : Nat) : QuorumRule n := fun _ A => decide ((2 * n + 2) / 3 ≤ A.card)
+def QuorumRule.stock (n : Nat) (hn : 1 ≤ n) : QuorumRule n where
+  pass _ A := decide ((2 * n + 2) / 3 ≤ A.card)
+  mono h hS := by
+    simp only [decide_eq_true_eq] at hS ⊢
+    exact hS.trans (Finset.card_le_card h)
+  not_empty _ := by
+    rw [decide_eq_false_iff_not, Finset.card_empty]
+    omega
 
 end Consensus.Goldilocks.FG
 

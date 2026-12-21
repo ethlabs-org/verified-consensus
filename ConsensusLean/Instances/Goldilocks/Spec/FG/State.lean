@@ -33,7 +33,7 @@ structure FGParams where
   /-- The root of genesis. -/
   genesis : Nat
   /-- The quorum rule. -/
-  quorum : QuorumRule n := stockQuorum n
+  quorum : QuorumRule n := .stock n hn
 
 namespace FGParams
 
@@ -138,65 +138,73 @@ def advance (σ : ChainState n) : ChainState n :=
 
 end ChainState
 
-namespace FGParams
+/-! The height events of a block, for the quorum test `Q` that the block uses. -/
+namespace QuorumStep
 
-variable (gp : FGParams)
+variable {n : Nat} (Q : Finset (Fin n) → Prop) [DecidablePred Q]
 
 /-- The pending pair with the greatest height among those with a finality quorum
 (the first of equal heights). -/
-def bestFinal (σ : ChainState gp.n) : Option (Nat × Nat) :=
+def bestFinal (σ : ChainState n) : Option (Nat × Nat) :=
   σ.pending.foldl (fun acc p =>
-    if gp.quorum σ.chain (σ.fin p.1) then
+    if Q (σ.fin p.1) then
       match acc with
       | none => some p
       | some r => if r.1 < p.1 then some p else some r
     else acc) none
 
 /-- The finality step and the prune of `process_height_events`. -/
-def finalizePrune (σ : ChainState gp.n) : ChainState gp.n :=
-  let σ₁ : ChainState gp.n :=
-    match gp.bestFinal σ with
+def finalizePrune (σ : ChainState n) : ChainState n :=
+  let σ₁ := match bestFinal Q σ with
     | some p => { σ with F := p.2, hF := p.1 }
     | none => σ
   { σ₁ with pending := σ₁.pending.filter (fun p => σ₁.hF < p.1) }
 
 /-- The loose-BJ justification test, read after the finality step: a target quorum,
 and at a height whose previous height is justified a finalized predecessor. -/
-def justifies (σ : ChainState gp.n) : Prop :=
-  gp.quorum σ.chain σ.target ∧ (¬ σ.previousHeightJustified ∨ σ.hF = σ.hj)
+def justifies (σ : ChainState n) : Prop :=
+  Q σ.target ∧ (¬ σ.previousHeightJustified ∨ σ.hF = σ.hj)
 
-instance (σ : ChainState gp.n) : Decidable (gp.justifies σ) :=
-  inferInstanceAs (Decidable (gp.quorum σ.chain σ.target ∧ (¬ σ.previousHeightJustified ∨ σ.hF = σ.hj)))
+instance (σ : ChainState n) : Decidable (justifies Q σ) :=
+  inferInstanceAs (Decidable (Q σ.target ∧ (¬ σ.previousHeightJustified ∨ σ.hF = σ.hj)))
 
 /-- The timeout test: a progress quorum and an entry at least `δt` slots old. -/
-def timesOut (σ : ChainState gp.n) : Prop :=
-  gp.quorum σ.chain σ.prog ∧ σ.ThSlot + gp.δt ≤ σ.s
+def timesOut (δt : Nat) (σ : ChainState n) : Prop :=
+  Q σ.prog ∧ σ.ThSlot + δt ≤ σ.s
 
-instance (σ : ChainState gp.n) : Decidable (gp.timesOut σ) :=
-  inferInstanceAs (Decidable (gp.quorum σ.chain σ.prog ∧ σ.ThSlot + gp.δt ≤ σ.s))
+instance (δt : Nat) (σ : ChainState n) : Decidable (timesOut Q δt σ) :=
+  inferInstanceAs (Decidable (Q σ.prog ∧ σ.ThSlot + δt ≤ σ.s))
 
 /-- `process_height_events`: finalize, prune, then justify (and append the entry,
 keeping the newest `K_W` pairs) or time out. -/
-def heightEvents (σ : ChainState gp.n) : ChainState gp.n :=
-  let σ₁ := gp.finalizePrune σ
-  if gp.justifies σ₁ then
+def heightEvents (δt : Nat) (σ : ChainState n) : ChainState n :=
+  let σ₁ := finalizePrune Q σ
+  if justifies Q σ₁ then
     let ps := σ₁.pending ++ [(σ₁.h, σ₁.Th)]
     ChainState.advance
-      { σ₁ with J := σ₁.Th, hj := σ₁.h, pending := ps.drop (ps.length - KW),
+      { σ₁ with J := σ₁.Th, hj := σ₁.h, pending := ps.drop (ps.length - FGParams.KW),
                 fin := Function.update σ₁.fin σ₁.h ∅ }
-  else if gp.timesOut σ₁ then ChainState.advance σ₁
+  else if timesOut Q δt σ₁ then ChainState.advance σ₁
   else σ₁
+
+end QuorumStep
+
+namespace FGParams
+
+variable (gp : FGParams)
 
 /-- `state_transition`: the assertions (increasing slot, every
 attestation well formed and valid against the parent's state), then count the
-attestations in order, set the latest block, and run the height events. `none`:
+attestations in order, set the latest block, and run the height events with the quorum rule at
+the chain ending in this block. `none`:
 refused. Proposer-role syntax is checked when decoding the wire block; membership
 in the run's selected proposer role is supplied by the execution's credentials. -/
 def stateTransition (σ : ChainState gp.n) (B : FGBlock gp.n) : Option (ChainState gp.n) :=
   if σ.s < B.slot ∧
       ∀ a ∈ B.atts, a.WellFormed ∧ σ.validAtt a then
-    some (gp.heightEvents
-      { B.atts.foldl ChainState.processAtt { σ with s := B.slot } with L := B.root, chain := σ.chain ++ [B] })
+    some (QuorumStep.heightEvents (gp.quorum.On (σ.chain ++ [B])) gp.δt
+      { B.atts.foldl ChainState.processAtt { σ with s := B.slot } with
+        L := B.root, chain := σ.chain ++ [B] })
   else none
 
 end FGParams

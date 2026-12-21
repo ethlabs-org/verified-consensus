@@ -60,7 +60,7 @@ height whose previous height is justified and whose predecessor is pending and u
 timeout is not yet due. (The old "a target quorum is consumed" does not hold.) -/
 def GatedConsumption : Prop :=
   ∀ (c : List (FGBlock gp.n)) (σ : ChainState gp.n), gp.chainState c = some σ →
-    gp.q ≤ σ.target.card →
+    gp.quorum.On σ.chain σ.target →
     σ.previousHeightJustified ∧ (σ.hj, σ.J) ∈ σ.pending ∧ σ.hF < σ.hj ∧ σ.s < σ.ThSlot + gp.δt
 
 /-- **G0.8, finality before the gate (I7-LB).** At a height whose previous height is justified and
@@ -68,11 +68,12 @@ whose predecessor `(h_j, J)` is pending (pairs strictly increasing, none above `
 quorum for `h_j` finalizes it in the finality step of the same block, and with a target quorum the
 same block justifies. -/
 def FinalityBeforeGate : Prop :=
-  ∀ σ : ChainState gp.n, σ.previousHeightJustified → (σ.hj, σ.J) ∈ σ.pending →
+  ∀ (Q : Finset (Fin gp.n) → Prop) [DecidablePred Q] (σ : ChainState gp.n),
+    σ.previousHeightJustified → (σ.hj, σ.J) ∈ σ.pending →
     σ.pending.Pairwise (fun p r => p.1 < r.1) → (∀ p ∈ σ.pending, p.1 ≤ σ.hj) →
-    gp.q ≤ (σ.fin σ.hj).card →
-    (gp.finalizePrune σ).hF = σ.hj ∧ (gp.finalizePrune σ).F = σ.J ∧
-    (gp.q ≤ σ.target.card → gp.justifies (gp.finalizePrune σ))
+    Q (σ.fin σ.hj) →
+    (QuorumStep.finalizePrune Q σ).hF = σ.hj ∧ (QuorumStep.finalizePrune Q σ).F = σ.J ∧
+    (Q σ.target → QuorumStep.justifies Q (QuorumStep.finalizePrune Q σ))
 
 /-- **G0.9, retention.** While a height whose previous height is justified stays current and its
 predecessor is not finalized, the predecessor stays pending. -/

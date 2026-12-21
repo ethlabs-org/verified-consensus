@@ -38,7 +38,7 @@ structure Params where
   /-- The FG timeout delay `δ_t`, in slots. -/
   δt : Nat
   /-- The FG quorum rule; the stock rule counts `⌈2n/3⌉` signers. -/
-  quorum : FG.QuorumRule n := FG.stockQuorum n
+  quorum : FG.QuorumRule n := .stock n hn
 
 namespace Params
 
