@@ -97,7 +97,7 @@ theorem capture_prefix {c : List (FGBlock gp.n)} {p : ChainState gp.n × Tables}
     · rw [hT, he]
       exact ⟨h2.trans hc, h3.trans hc, (congrArg txs (run_chain gp h)).symm ▸ List.prefix_rfl⟩
 
-private theorem latest {c : List (FGBlock gp.n)} {B : FGBlock gp.n}
+theorem latest {c : List (FGBlock gp.n)} {B : FGBlock gp.n}
     {p : ChainState gp.n × Tables} (h : run gp (c ++ [B]) = some p) : p.1.L = B.root := by
   obtain ⟨q, -, hσ, -⟩ := run_some_snoc gp h
   obtain ⟨-, hp⟩ := FGParams.stateTransition_eq_some _ |>.mp hσ
