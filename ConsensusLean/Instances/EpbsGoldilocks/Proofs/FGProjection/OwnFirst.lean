@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.AttestOrder
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Provenance
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.FinalAnc
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
@@ -89,18 +90,6 @@ theorem own_item_src (hv : rho.ExecutionValid) {u : V} {t : Time} {e₀ : Nat}
     ((List.getElem?_eq_some_iff.mp hi').2.trans (List.getElem?_eq_some_iff.mp he₀).2.symm)
   rw [← this]
   exact hr'
-
-include hn in
-/-- Every node's FG store holds its finalized tip. -/
-theorem F_mem_stateBefore {e : Nat} (he : e ≤ rho.events.length) (v : V) :
-    (rho.stateBefore e v).st.node.fg.F ∈ (rho.stateBefore e v).st.node.fg.tree := by
-  have hr := fg_reachable rho hn (rho.ownKey v) (offs rho hn e)
-  have hs := congrArg Prod.fst (state_offs rho hn he (rho.ownKey v))
-  change ((runTrace rho hn).projFG.state (rho.ownKey v) (offs rho hn e)).1.Reachable _ at hr
-  rw [hs] at hr
-  have hk : rho.key (rho.ownKey v) = v := rho.key.apply_symm_apply v
-  rw [hk] at hr
-  exact (Store.cache_invariants _ _ _ _ hr).1
 
 /-- The tick of an honest node at the time of one of its events. -/
 theorem tick_index (hv : rho.ExecutionValid) {e : Nat} {ev : Event V (Pr ep E).Object}

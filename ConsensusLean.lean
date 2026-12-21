@@ -122,6 +122,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Calls
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Chain
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Coherent
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Engine
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.FinalAnc
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.HeldSteps
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.LocalRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.ProposalReady
