@@ -257,9 +257,11 @@ theorem runDuties_voteMember {p : Nat → Bool} (v : V)
 is the init's and every handler keeps it; every queued vote is an own gated emission. -/
 theorem stateAt_voteMember (hv : rho.ExecutionValid) (v : V) :
     ∀ i, VoteMember (fun s => decide (rho.ownKey v ∈ rho.sel (S.vote.voteRole s)))
-      (stateAt S rho hn v i)
-  | 0 => by
-    rw [stateAt_zero]
+      (stateAt S rho hn v i) := by
+  refine stateAt_induction S rho hn v (Q := fun _ => VoteMember _) ?_ (fun _ _ _ h => h)
+    (fun i t _ h => ?_) (fun i o t _ h => ?_)
+    fun i t _ h => restore_voteMember _ _ t (self_eq_ownKey S rho hn v i) h
+  · rw [stateAt_zero]
     refine ⟨funext fun s => ?_, fun _ _ h => absurd h List.not_mem_nil⟩
     change (S.vote.installVote _ _).mayVote s = _
     cases hp : S.vote.participationKind with
@@ -269,36 +271,13 @@ theorem stateAt_voteMember (hv : rho.ExecutionValid) (v : V) :
       simp only [VoteBinding.installVote, hp]
       exact (decide_eq_true (poll_selected S rho hv v)).symm
     | some k => exact S.vote.installVote_mayVote (by simp [hp]) _ _ s
-  | i + 1 => by
-    match he : rho.events[i]? with
-    | none => rw [stateAt_succ_none S rho hn v he]; exact stateAt_voteMember hv v i
-    | some e =>
-      by_cases hne : e.node = v
-      · cases e with
-        | tick v' t =>
-          simp only [Model.Event.node] at hne; subst hne
-          rw [stateAt_tick S rho hn _ he]
-          exact tick_pres S rho hn (VoteMember _) (fun st o hs => record_voteMember st o hs)
-            (fun st s => propose_voteMember st s) (fun st => tick_voteMember st)
-            (fun st t => poll_voteMember st t) v' _ t
-            (by
-              have h := stateAt_voteMember hv v' i
-              rw [stateAt_eq] at h
-              exact ⟨h.1, h.2⟩)
-        | deliver v' o t =>
-          simp only [Model.Event.node] at hne; subst hne
-          rw [stateAt_deliver S rho hn _ he]
-          exact deliver_pres S rho hn (VoteMember _) (fun st t => poll_voteMember st t)
-            (fun st _ _ hs => record_voteMember st _ hs) v' _ o t
-            (process_voteMember _ _ _ (by
-              have h := stateAt_voteMember hv v' i
-              rwa [stateAt_eq] at h))
-        | restart v' t =>
-          simp only [Model.Event.node] at hne; subst hne
-          rw [stateAt_restart S rho hn _ he]
-          exact restore_voteMember _ _ t (self_eq_ownKey S rho hn v' i)
-            (stateAt_voteMember hv v' i)
-      · rw [state_of_other S rho hn v i e he hne]; exact stateAt_voteMember hv v i
+  · rw [stateAt_eq] at h
+    exact tick_pres S rho hn (VoteMember _) (fun st o hs => record_voteMember st o hs)
+      (fun st s => propose_voteMember st s) (fun st => tick_voteMember st)
+      (fun st t => poll_voteMember st t) v _ t ⟨h.1, h.2⟩
+  · rw [stateAt_eq] at h
+    exact deliver_pres S rho hn (VoteMember _) (fun st t => poll_voteMember st t)
+      (fun st _ _ hs => record_voteMember st _ hs) v _ o t (process_voteMember _ _ _ h)
 
 /-- The node's vote permission at every cut of the engine is its installed membership. -/
 theorem stateAt_mayVote (hv : rho.ExecutionValid) (v : V) (i : Nat) :

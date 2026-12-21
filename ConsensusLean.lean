@@ -2142,6 +2142,7 @@ public import ConsensusLean.Lemmas.Model.DutyFold
 public import ConsensusLean.Lemmas.Model.Excuses
 public import ConsensusLean.Lemmas.Model.Laws
 public import ConsensusLean.Lemmas.Model.Mempool
+public import ConsensusLean.Lemmas.Model.NodeInduction
 public import ConsensusLean.Lemmas.Model.Objects
 public import ConsensusLean.Lemmas.Model.Protection
 public import ConsensusLean.Lemmas.Model.Protocol
