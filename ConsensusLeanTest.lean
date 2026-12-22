@@ -4,6 +4,7 @@ public import ConsensusLeanTest.Blocks.Basic
 public import ConsensusLeanTest.DynastyAxioms
 public import ConsensusLeanTest.EpbsGoldilocks.AgreeRejection
 public import ConsensusLeanTest.EpbsGoldilocks.CarrierSettlement
+public import ConsensusLeanTest.EpbsGoldilocks.Composition.RequestRun
 public import ConsensusLeanTest.EpbsGoldilocks.FGCadence
 public import ConsensusLeanTest.EpbsGoldilocks.FiniteModel
 public import ConsensusLeanTest.EpbsGoldilocks.G4aRejection.CampsRegression
