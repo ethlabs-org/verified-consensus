@@ -238,31 +238,26 @@ theorem TraceLink.finalAnchors {N : Host F (pubOf E)} {rho : Run F E} {hn : N.P.
     (ht.trans (hqA.le.trans (mono.monotone hAs))) hlt (by linarith)).trans
     ((hread v (rd (by linarith) (by linarith))).trans (L.grows hv hcut ⟨hj, hr.1⟩))
 
-/-- **`SetCorrect.effective` from windows and chaining**, at the public deadline of dynasties, on a
-healthy run within the weight bound. -/
-theorem TraceLink.effective {K : Advert} {L' : Leaders F} {N : Host F (pubOf E)} {rho : Run F E}
-    {hn : N.P.n = Fintype.card V} {tr : RunTrace N.A} {H : Time → Set (Fin N.P.n)}
-    {U : Set N.A.Blk} {cut : Nat → Nat} (L : TraceLink N rho hn tr H U cut)
-    (hv : rho.ExecutionValid) (hQ : N.P.fg.quorum = dynasty.quorum N.P.fg)
-    (hc : 1 ≤ K.params.catchUp) {i : K.Idx} {gst : Time} (hl : 1 ≤ K.params.latency .final i)
+/-- **`FreshFinal` from windows and chaining**, on a healthy run: the block that answers a query
+comes one delay before the final latency, and is finalized one delay after a second one. -/
+theorem TraceLink.freshFinal_of_windows {K : Advert} {L' : Leaders F} {N : Host F (pubOf E)}
+    {rho : Run F E} {hn : N.P.n = Fintype.card V} {tr : RunTrace N.A}
+    {H : Time → Set (Fin N.P.n)} {U : Set N.A.Blk} {cut : Nat → Nat}
+    (L : TraceLink N rho hn tr H U cut) (hv : rho.ExecutionValid)
+    (hQ : N.P.fg.quorum = dynasty.quorum N.P.fg) {i : K.Idx} {gst : Time}
+    (hl : 1 ≤ K.params.latency .final i)
     (hheal : readyFrom K rho gst ≤ healFrom K rho .final i gst)
-    (service : HealthyService L' K rho gst) (hF : FaultsBelow K dynasty N rho)
-    (final : FinalFacts K dynasty N rho) (head : HeadFacts N rho) {good : N.A.Blk → Prop}
+    (service : HealthyService L' K rho gst) {good : N.A.Blk → Prop}
     (chained : healFrom K rho .final i gst + delays rho (K.params.latency .final i) ≤ rho.horizon →
       Chained N rho (healFrom K rho .final i gst) good)
     (window : FinalWindows (delays rho K.params.catchUp) N rho (healFrom K rho .final i gst)
-      (K.params.latency .final i) good) {u : V} {k : Nat} {v : V} {j : Nat}
-    (hu : HonestCut rho u k) (hj : j ≤ rho.events.length)
-    (hr : rho.point.Ready (delays rho K.params.catchUp) v (rho.cutTime j))
-    (ht : takesEffect K dynasty (deadline K) N rho i gst u k ≤ rho.cutTime j) :
-    tablesOf dynasty N (headAt N rho v j) ≠ [] ∧ ∀ H ∈ tablesOf dynasty N (headAt N rho v j),
-      requests (finalChain (nodeAt N rho u k)) <+: H :=
-  effective_of_freshFinal hc (by omega) (by omega)
-    (L.freshFinal hv hQ (L.finalAnchors hl hv
-      ((le_max_right gst 0).trans (le_add_of_nonneg_right
-        (mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le)))
-      (fun _ _ h1 h2 h3 => service.ready (hheal.trans h1) h2 h3) chained window))
-    final hF head hu hj hr ht
+      (K.params.latency .final i) good) :
+    FreshFinal (delays rho K.params.catchUp) N rho (healFrom K rho .final i gst)
+      (K.params.latency .final i - 1) (K.params.latency .final i + 1) :=
+  L.freshFinal hv hQ (L.finalAnchors hl hv
+    ((le_max_right gst 0).trans (le_add_of_nonneg_right
+      (mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le)))
+    (fun _ _ h1 h2 h3 => service.ready (hheal.trans h1) h2 h3) chained window)
 
 end Run
 

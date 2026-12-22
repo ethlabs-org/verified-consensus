@@ -2,11 +2,14 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Fresh
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.GoldilocksLink
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.HealthyFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Healthy
+import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.HealthyFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Held
 import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.OnRuns
 import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.SeedCandidacy
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Concrete.Endpoint
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.Confirmed
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.CoefficientAdapters
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Run
 import ConsensusLean.Lemmas.Blocks.Facts
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -19,7 +22,7 @@ public section
 
 The healthy proofs of Goldilocks hold for any quorum rule (`HealthyFacts`). Their final window
 (`finalWindow_read`) and their chain of honest proposals (`healedFrom_heal`) are `FinalWindows` and
-`Chained` at the node, which is all that `TraceLink.effective` needs. -/
+`Chained` at the node. With dynasties, `goldilocks_freshFinal` and `goldilocks_effective` follow. -/
 
 namespace Consensus.Goldilocks.DynastyRule
 open Model TableRule AsChainShape Shape Simulation Blocks Generic Obligations
@@ -211,5 +214,60 @@ theorem compiled_chained
     linarith
 
 end Run
+
+section Dynasties
+variable {S : Setup} (A : ContractAssumptions (withDynasties S))
+  (rho : Model.Run (goldilocksFamily (withDynasties S)) E) (hn : 1 ≤ (pubOf E).n)
+  (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) {i : (goldilocksAdvert A).Idx} {gst : Time}
+  (service : HealthyService (goldilocksLeaders (withDynasties S)) (goldilocksAdvert A) rho gst)
+  (bound : FaultsBelow (goldilocksAdvert A) dynasty
+    (goldilocksHost (withDynasties S) (pubOf E) hn) rho)
+  (led : LedOn (goldilocksLeaders (withDynasties S)) (goldilocksAdvert A) rho .final i
+    (readyFrom (goldilocksAdvert A) rho gst) rho.horizon)
+include hv hc service bound led
+
+/-- **Fresh finality of Goldilocks with dynasties**, on a healthy run within the weight bound. -/
+theorem goldilocks_freshFinal :
+    FreshFinal (delays rho (goldilocksAdvert A).params.catchUp)
+      (goldilocksHost (withDynasties S) (pubOf E) hn) rho
+      (healFrom (goldilocksAdvert A) rho .final i gst)
+      ((goldilocksAdvert A).params.latency .final i - 1)
+      ((goldilocksAdvert A).params.latency .final i + 1) := by
+  refine of_compiled_led (withDynasties S) (p := fun F L N => ∀ rho : Model.Run F E,
+    rho.ExecutionValid → ¬ rho.HashCollision → HealthyService L (goldilocksAdvert A) rho gst →
+    FaultsBelow (goldilocksAdvert A) dynasty (N (pubOf E) hn) rho →
+    LedOn L (goldilocksAdvert A) rho .final i (readyFrom (goldilocksAdvert A) rho gst)
+      rho.horizon →
+    FreshFinal (delays rho (goldilocksAdvert A).params.catchUp) (N (pubOf E) hn) rho
+      (healFrom (goldilocksAdvert A) rho .final i gst)
+      ((goldilocksAdvert A).params.latency .final i - 1)
+      ((goldilocksAdvert A).params.latency .final i + 1))
+    (fun rho hv hc service bound led => ?_) rho hv hc service bound led
+  have hH := compiled_healthyFacts A rho hn hv hc service bound
+  refine (compiled_link rho hn hv hc).freshFinal_of_windows hv (dynasty.quorum_rule _ _).symm
+    ?_ ?_ service (compiled_chained A rho hn hv hc hH (prog_of_led led))
+    (compiled_finalWindows A rho hn hv hc hH (prog_of_led led))
+  · exact Nat.le_add_left 1 _
+  · refine ready_le_heal E.ΔAC_pos ?_
+    change ((contract_catchUp _ A : Nat) : Time) + 1 ≤ (contract_heal _ A .final i.1 : Nat)
+    exact_mod_cast (show contract_catchUp _ A + 1 ≤ contract_heal _ A .final i.1 by
+      rw [contract_heal_val, healMargin_val]; omega)
+
+/-- **Requests take effect by the public deadline of dynasties** (`SetCorrect.effective`). -/
+theorem goldilocks_effective {u : V} {k : Nat} {v : V} {j : Nat} (hu : HonestCut rho u k)
+    (hj : j ≤ rho.events.length)
+    (hr : rho.point.Ready (delays rho (goldilocksAdvert A).params.catchUp) v (rho.cutTime j))
+    (ht : takesEffect (goldilocksAdvert A) dynasty (deadline (goldilocksAdvert A))
+      (goldilocksHost (withDynasties S) (pubOf E) hn) rho i gst u k ≤ rho.cutTime j) :
+    let N := goldilocksHost (withDynasties S) (pubOf E) hn
+    tablesOf dynasty N (headAt N rho v j) ≠ [] ∧ ∀ H ∈ tablesOf dynasty N (headAt N rho v j),
+      requests (finalChain (nodeAt N rho u k)) <+: H :=
+  effective_of_freshFinal (meetsObligations_admissible (withDynasties S) A).catchUp_pos
+    (by omega) (by omega) (goldilocks_freshFinal A rho hn hv hc service bound led)
+    (goldilocks_finalFacts S E hn
+      (meetsObligations_optimalFaultTolerance (withDynasties S) A).β_eq.le rho hv hc)
+    bound (goldilocks_headFacts S E hn rho hv hc) hu hj hr ht
+
+end Dynasties
 end Consensus.Goldilocks.DynastyRule
 end
