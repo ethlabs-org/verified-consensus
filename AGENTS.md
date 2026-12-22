@@ -52,7 +52,7 @@ status) and `docs/decisions.md` (the design rationale). Checks and CI tiers: `do
   statement or spec file; below), and author, committer and `Co-authored-by:`
   addresses on the public allowlist `scripts/commit-emails.toml` (`scripts/check-commit-emails.py`, in `check` and push-main).
 - **Trusted surface** (`ConsensusLean/{Init,Core,Spec,Statements,ToMathlib}` as `X.lean` and `X/**`,
-  `Challenge.lean`, `comparator.json`, `lean-toolchain`, `lake-manifest.json`,
+  `ConsensusLean/ProtocolBlocks/Spec/**`, `Challenge.lean`, `comparator.json`, `lean-toolchain`, `lake-manifest.json`,
   `ConsensusLeanTest/Review{Axioms,Guard}.lean`, and for every protocol instance `<P>` the files
   `Instances/<P>/{Spec,Statements}` and `Instances/<P>/AsChainShape.lean`): the list is `trusted_paths` in
   `scripts/boundaries.toml` (united with the list at the base). A change to it is **recorded, not gated**: every

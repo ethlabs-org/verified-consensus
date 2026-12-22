@@ -2,7 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.AC
 public import ConsensusLean.Instances.Goldilocks.Spec.Node.Handlers
 public import ConsensusLean.Spec.Model.System
-public import ConsensusLean.Spec.Blocks.Payload
+public import ConsensusLean.ProtocolBlocks.Spec.Blocks
 public import Mathlib.Tactic.DeriveCountable
 public import Mathlib.Logic.Equiv.List
 

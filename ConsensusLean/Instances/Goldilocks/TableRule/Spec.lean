@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Spec.FG.State
-public import ConsensusLean.Spec.Blocks.Payload
+public import ConsensusLean.ProtocolBlocks.Spec.Blocks
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Data.Nat.Pairing
 import Mathlib.Algebra.Order.BigOperators.Group.Finset

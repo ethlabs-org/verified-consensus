@@ -20,7 +20,9 @@ Reference snapshots that no target builds or checks (an earlier Goldilocks Lean 
 |---|---|
 | `Init.lean` | Curated public imports: `Mathlib.Init` and `Mathlib.Tactic.Common`. |
 | `Core/`, `ToMathlib/` | Trusted support; both empty for now. |
-| `Spec/{Problem,Model,Blocks,Shape}/` | Trusted definitions. |
+| `Spec/{Problem,Model,Blocks}/`, `Spec/Correct.lean` | Trusted definitions that name no block format. |
+| `ProtocolBlocks/Spec/` | Trusted: the block format, signing roles and duties that slot-based protocols share. |
+| `Spec/Shape/` | Trusted: chain shapes, over the shared block format. |
 | `Statements/Review.lean` | The five review statements. |
 | `Lemmas/{Problem,Model,Blocks,Shape}/` | Derived definitions, lemmas, canonical runs and witnesses. |
 | `Proofs/<M>/Main.lean` | Milestones: `Behaviour`, `RegimesRealizable`, `Faithful`. |
@@ -42,16 +44,18 @@ overlap); `allow` lists the layers it may import, written out in full:
 |---|---|
 | `Init`, `ToMathlib` (trusted) | Mathlib only |
 | `Core` (trusted) | Init, ToMathlib |
-| `Spec` (trusted) | the above, Core |
-| `Statements` (trusted) | the above, Spec |
+| `Spec` (trusted; `Spec/{Problem,Model,Blocks}`, `Spec/Correct`) | the above, Core |
+| `ProtocolBlocks.Spec` (trusted) | the above, Spec |
+| `Spec.Shape` (trusted) | the above, ProtocolBlocks.Spec |
+| `Statements` (trusted) | the above, Spec.Shape |
 | `Lemmas` | the above, Statements |
 | `Proofs.<M>` (one layer per milestone directory) | the above, Lemmas |
 | `Main` | the above, every `Proofs.<M>` |
-| `Examples` (Shape examples, untrusted) | Init, ToMathlib, Core, Spec |
+| `Examples` (Shape examples, untrusted) | Init, ToMathlib, Core, Spec, ProtocolBlocks.Spec, Spec.Shape |
 | `Instances.Goldilocks.*` (one layer per component and level: `Spec.{Common,FG,Frame,Trace,FGStore,AC,GoldilocksAC,Node,Run}`; `Spec.AC` (the generic AC interface) and `Spec.GoldilocksAC` (the Goldilocks AC) are separate layers that share the directory `Spec/AC`, with explicit module prefixes, `AsChainShape`, `Statements.*`, `Lemmas.*`, `Proofs.<M>`, `Main`) | its row in `scripts/boundaries.toml`: no FG layer imports an AC layer and no AC layer an FG layer; `Statements.FG` reaches only the chain-level FG |
 | `Instances.Goldilocks.Lemmas.{Simulation,Obligations}` | its row above, including `Lemmas.Healing` for finite regime consumers and healing/final adapters; Healing cannot import either, and Simulation cannot import Obligations |
 | `ProtocolBlocks.*` | component-specific rows in `scripts/boundaries.toml`; build on generic and Goldilocks component vocabulary, not instance lemmas or proofs |
-| `Instances.EpbsGoldilocks.*` (`Spec`, `Statements` (both protected), `Milestones.Statements`, `Lemmas`, `Proofs.<M>`) | its row in `scripts/boundaries.toml`: each the one below plus the Goldilocks `Spec.{Common,FG,Frame,FGStore,AC,GoldilocksAC,Node}` layers; proof-side reuse goes through `ProtocolBlocks`, not Goldilocks Lemmas, Proofs, Milestones, `Spec.Run` or `AsChainShape`; protected rows cannot import `ProtocolBlocks` and no Goldilocks layer imports an EpbsGoldilocks one |
+| `Instances.EpbsGoldilocks.*` (`Spec`, `Statements` (both protected), `Milestones.Statements`, `Lemmas`, `Proofs.<M>`) | its row in `scripts/boundaries.toml`: each the one below plus the Goldilocks `Spec.{Common,FG,Frame,FGStore,AC,GoldilocksAC,Node}` layers; proof-side reuse goes through `ProtocolBlocks`, not Goldilocks Lemmas, Proofs, Milestones, `Spec.Run` or `AsChainShape`; protected rows import nothing of `ProtocolBlocks` but its trusted `Spec`, the `Spec` rows of both protocols cannot import `Spec.Shape`, and no Goldilocks layer imports an EpbsGoldilocks one |
 | `Solution` | every generic layer and the closure of its finished instance milestones: the Goldilocks obligations and their supporting shared and instance-specific proofs |
 | `Test` (`ConsensusLeanTest`) | everything above; library roots, import-only aggregates, `import all` |
 | `Witness` (`ConsensusLeanWitness`, a separate library: built only by `scripts/check-witness.sh`) | everything above, `Test` included; no other library imports it |
