@@ -7,8 +7,9 @@ public import ConsensusLean.Instances.Goldilocks.TableRule.Statement
 
 One public period `W` answers two questions of a user:
 
-* **How old may my checkpoint be?** Less than `W` when you first accept a new block. Whoever syncs, or returns after a long absence,
-  first obtains a finalized checkpoint less than `W` old, and only then takes part.
+* **How old may my checkpoint be?** Less than `W` when you first accept a new block. Whoever syncs,
+  or returns after a long absence, first obtains a finalized checkpoint less than `W` old, and only
+  then takes part.
 * **How long must a validator stay honest after its exit?** Until `W` after an honest node has
   finalized a block whose tables all apply the exit.
 
