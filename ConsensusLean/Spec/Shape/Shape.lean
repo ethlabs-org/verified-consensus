@@ -118,9 +118,6 @@ structure ChainShape (pub : Public) (Out : Type) (Info : Type) [DecidableEq Info
   /-- What a restart keeps. -/
   Durable : Type
   decBody : DecidableEq Body
-  /-- The bodies whose signer's membership is left to the protocol (`Model.Protocol.checks`).
-  Default: none. -/
-  checks : Body → Bool := fun _ => false
   /-- Override the duty's signing role for a queued historical message. -/
   candidateRole : ShapeDuty skel.Kind → Msg (Header Info) Body →
     Option (ShapeRole skel.Kind) := fun _ _ => none

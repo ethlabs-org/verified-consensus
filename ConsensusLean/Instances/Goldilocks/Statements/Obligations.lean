@@ -261,20 +261,12 @@ setup `S` that counts FG quorums with the stock rule and every assumption set `A
 signing-gap and release-gap bounds, the timeout and the deep-source depth), the Goldilocks protocol
 `goldilocksFamily S`
 
-* is `Correct`: on every run that respects the schedule and sleep rules, with any finite set of
-  validators in any environment, either the whole property table holds, at the numbers and leader
-  patterns of `goldilocksAdvert A`, or an honest node received a forged signature, an honest node
-  received a message other than a head vote whose signer was not selected for its role, or the
-  selection is inadmissible (`BindingFailure`);
+* is `Correct`: on every run that follows the rules of a run, with any finite set of validators in
+  any environment, the whole property table holds, at the numbers and leader patterns of
+  `goldilocksAdvert A`, each row under the assumptions it names (`RunTable`);
 * has the optimal fault-tolerance fractions (`Params.OptimalFaultTolerance`);
 * is judged under regimes that occur (`Occurs`), among any finite set of validators large enough
   for its fractions (`Params.Room`; here at least five).
-
-The first two failures mean that a check in the deployment let through what it must reject. One
-failure anywhere in the run, even at its end, lifts every guarantee for that run. A hash collision
-does not: it excuses only the claims of the table that name it. A head vote from someone who was not
-selected is not a failure: the node checks its membership proof and rejects it, and that check is
-assumed to be reliable (`Run.membership`).
 
 No conjunct adds a hypothesis. The engine has no slashing protection, so non-framing is the
 protocol's own. -/

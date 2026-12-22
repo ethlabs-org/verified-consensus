@@ -6,18 +6,18 @@ public import ConsensusLean.Spec.Model.Conditions
 
 /-! # The definition of a correct protocol
 
-`Correct L K`: on every run of a protocol family that respects the schedule and sleep rules, with
-any finite set of validators in any environment, either the property table `RunTable` holds, under
-the regimes `Healthy`, `Sleepy` and `Outage` and at the numbers `K` the protocol advertises, or an
-honest node received something that the deployment must reject, or the selection is inadmissible
-(`Run.BindingFailure`). `Occurs L K` says that the regimes are not empty: runs without such a
-failure exist in each, with static and with growing faults, and with the guarantee at stake.
+`Correct L K`: on every run of a protocol family that follows the rules of a run, with any finite
+set of validators in any environment, the property table `RunTable` holds, under the regimes
+`Healthy`, `Sleepy` and `Outage` and at the numbers `K` the protocol advertises. `Occurs L K` says that the
+regimes are not empty: runs with no forged signature and no hash collision exist in each, with
+static and with growing faults, and with the guarantee at stake.
 
 Everything is stated on one run of the execution model. The table takes its three regimes and its
 accountability row as arguments; `RunCorrect` is the table at the regimes of this file.
 
-A claim marked "or a collision" may fail on a run where honest nodes saw two items with one hash
-(`Run.HashCollision`). There is no other escape inside the table. -/
+Each row of the table states its own assumptions, and there are no others. What can fail outside the
+protocol is a forged signature (`Run.Forgery`) or two items with one hash (`Run.HashCollision`); a
+row that depends on either says so. -/
 
 namespace Consensus
 
@@ -116,20 +116,28 @@ def Accountable (g : O.Id) : Prop :=
 
 /-! ## The property table -/
 
-/-- **The property table of one run**, at given regimes and a given accountability row.
+/-- Cryptography failed in the run: a signature was forged or honest nodes saw a hash collision. -/
+def CryptoFailure : Prop := rho.Forgery ∨ rho.HashCollision
 
-| outputs | always | healthy from a GST | sleepy | outage |
-|---|---|---|---|---|
-| all | `nested`, `nonFraming` | `healthyLive` | | |
-| final | `finalMonotone`, `finalAccountable` | | | |
-| available, stable | | `healedSafe` | `sleepySafe`, `sleepyLive` | |
-| stable | | | | `persists` |
+/-- **The property table of one run**, at given regimes and a given accountability row. Every row
+also assumes the rules of a run (`Run.StructuralValid`).
 
-`finalAccountable` and the regime rows hold, or honest nodes saw a hash collision. -/
+| row | outputs | network and participation | fails only with |
+|---|---|---|---|
+| `nested` | all | any | nothing |
+| `finalMonotone` | final | any | nothing |
+| `finalAccountable` | final | any | a hash collision |
+| `nonFraming` | | any | a forged signature |
+| `healthyLive` | all | healthy from a GST, leaders | a forgery or a collision |
+| `healedSafe` | available, stable | healthy from a GST, leaders | a forgery or a collision |
+| `sleepySafe` | available, stable | sleepy | a forgery or a collision |
+| `sleepyLive` | available, stable | sleepy, leaders | a forgery or a collision |
+| `persists` | stable | outage | a forgery or a collision |
+
+A failure does not reach back in time: the run cut off before it is a run of its own, with no
+failure in it, so there every row holds. -/
 structure RunTable (healthy : Time → Prop) (sleepy : Prop) (outage : Time → Time → Time → Prop)
     (accountable : O.Id → Prop) : Prop where
-  /-- A validator honest at `d` is not convicted by what nodes saw while honest by `d`. -/
-  nonFraming : ∀ v d, rho.point.HonestAt v d → ¬ rho.Slashable (evidenceBy rho d) v
   /-- Final is a prefix of stable, and stable of available, in every honest read. -/
   nested : ∀ c₁ c₂ g₁ g₂, c₁.rank < c₂.rank → O.output c₁ = some g₁ → O.output c₂ = some g₂ →
     (reads rho).Nested g₁ g₂
@@ -137,30 +145,33 @@ structure RunTable (healthy : Time → Prop) (sleepy : Prop) (outage : Time → 
   finalMonotone : ∀ g, O.output .final = some g → (reads rho).Monotone g 0
   /-- Conflicting final reads are accountable, on any network. -/
   finalAccountable : ∀ g, O.output .final = some g → accountable g ∨ rho.HashCollision
+  /-- A validator honest at `d` is not convicted by what nodes saw while honest by `d`. -/
+  nonFraming : ∀ v d, rho.point.HonestAt v d →
+    ¬ rho.Slashable (evidenceBy rho d) v ∨ rho.Forgery
   /-- Transactions reach every output from the heal point on. -/
   healthyLive : ∀ cap g, O.output cap = some g → ∀ i gst, healthy gst →
     LedOn L K rho cap i (readyFrom K rho gst) rho.horizon →
       (reads rho).TxLive (delays rho K.params.catchUp) g (healFrom K rho cap i gst)
-        (delays rho (K.params.latency cap i)) ∨ rho.HashCollision
+        (delays rho (K.params.latency cap i)) ∨ CryptoFailure rho
   /-- Ready readers agree and never roll back. -/
   sleepySafe : ∀ cap g, cap ≠ .final → O.output cap = some g → sleepy →
-    (reads rho).ReadySafe (delays rho K.params.catchUp) g 0 ∨ rho.HashCollision
+    (reads rho).ReadySafe (delays rho K.params.catchUp) g 0 ∨ CryptoFailure rho
   /-- Transactions reach the available and stable outputs. -/
   sleepyLive : ∀ cap g, cap ≠ .final → O.output cap = some g → ∀ i, sleepy →
     LedOn L K rho cap i 0 rho.horizon →
       (reads rho).TxLive (delays rho K.params.catchUp) g 0
-        (delays rho (K.params.latency cap i)) ∨ rho.HashCollision
+        (delays rho (K.params.latency cap i)) ∨ CryptoFailure rho
   /-- After asynchrony, ready readers are safe again from the heal point on. -/
   healedSafe : ∀ cap g, cap ≠ .final → O.output cap = some g → ∀ i gst, healthy gst →
     LedOn L K rho cap i (readyFrom K rho gst) (healFrom K rho cap i gst) →
       (reads rho).ReadySafe (delays rho K.params.catchUp) g (healFrom K rho cap i gst) ∨
-        rho.HashCollision
+        CryptoFailure rho
   /-- What a ready node read as stable at `T`, before the outage, is a prefix of every ready read
   of the available output (of the stable one if there is none) from the recovery point on. Nothing
   is claimed between the outage's start and that point. -/
   persists : ∀ g, O.output .stable = some g → ∀ T b₀ b₁, outage T b₀ b₁ →
     (reads rho).ProtectedReadyFrom (delays rho K.params.catchUp) g ((O.output .available).getD g)
-      T (b₁ + delays rho K.params.recovery) ∨ rho.HashCollision
+      T (b₁ + delays rho K.params.recovery) ∨ CryptoFailure rho
 
 /-- **The run is correct**: the property table at the regimes of this file. -/
 def RunCorrect : Prop :=
@@ -171,19 +182,13 @@ end Run
 /-! ## Correctness -/
 
 /-- **A correct protocol**: admissible numbers, a final or an available output, and, for every
-finite set of validators, every environment and every run that respects the schedule and sleep
-rules, one of two things. Either the run is correct (`RunCorrect`), or one of three failures
-happened in it (`Run.BindingFailure`): an honest node received a forged signature, an honest node
-received a message whose signer was not selected for its role, or the selection is inadmissible. The
-first two mean that a check in the deployment let through what it must reject.
-
-One such failure anywhere in the run, even at its end, lifts every guarantee for the whole run. A
-hash collision is not such a failure: it excuses only the claims of the table that name it. -/
+finite set of validators, every environment and every run that follows the rules of a run, the
+property table, in which each row names what it depends on. -/
 structure Correct (L : Leaders F) (K : Advert) : Prop where
   admissible : K.params.Admissible
   serves : O.Serves
   runs : ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (rho : Run F E),
-    rho.StructuralValid → RunCorrect L K rho ∨ rho.BindingFailure
+    rho.StructuralValid → RunCorrect L K rho
 
 /-- Three regimes, for every run of a family. -/
 structure Regimes (F : ProtocolFamily O) where

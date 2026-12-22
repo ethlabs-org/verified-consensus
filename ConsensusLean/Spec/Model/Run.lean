@@ -36,12 +36,13 @@ candidates are refused leaves only its own state; an unselected duty leaves
 nothing. Duties run only at awake
 ticks and at deliveries (which the conditions make only to awake nodes).
 
-At a raw arrival to awake node `v` at `t`, the engine runs `process`, adds the
+At the arrival of an accepted object at awake node `v` at `t`, the engine runs `process`, adds the
 object to `seen`, then runs the protocol's `deliverDuties t` as in 2–3 and
 gossip as in 4, from the processed state: what the delivery makes the node
 emit, relay or acknowledge leaves at the delivery's own time, not at the
-next tick (which may never come if the node sleeps). The engine passes every
-arrival on and buffers none; admission and retries are
+next tick (which may never come if the node sleeps). The engine discards an
+arriving object that has a signature by a key not selected for its role (`Run.events`), passes every
+other one on and buffers none; admission and retries are
 the protocol's responsibility. The durable `seen` log is evidence, not a retry queue.
 At a restart it runs
 `restart` (with the own key), keeping `seen`. The engine has no slashing protection: whether a
@@ -99,12 +100,14 @@ structure Run {O : OutputSchema} (F : ProtocolFamily O) (E : Env V) where
   faultyAt : Time → Finset V
   faultyAt_mono : Monotone faultyAt
   horizon : Time
-  events : List (Event V (protoOf F E).Object)
+  /-- Everything the scheduler does, in order: ticks, restarts, and every object that reaches a
+  node, whoever signed it. Nodes act on `Run.events`. -/
+  schedule : List (Event V (protoOf F E).Object)
   /-- The PKI: key `k` belongs to validator `key k`. A bijection, so distinct
   keys are distinct validators. -/
   key : Fin (Fintype.card V) ≃ V
   /-- The selection: the keys acting in each role. Admissibility for the
-  protocol's `selSpec` is an execution condition (`ExecutionValid.selValid`). -/
+  protocol's `selSpec` is a rule of runs (`StructuralValid.selValid`). -/
   sel : (protoOf F E).Role → Finset (Fin (Fintype.card V))
   /-- The transactions submitted to every node at every time. -/
   submit : V → Time → List Tx
@@ -118,6 +121,21 @@ structure Run {O : OutputSchema} (F : ProtocolFamily O) (E : Env V) where
   proof : (protoOf F E).Role → Fin (Fintype.card V) → (protoOf F E).Body → Nat
 
 variable {O : OutputSchema} {F : ProtocolFamily O} {E : Env V}
+
+/-- An arriving object is accepted if every signature in it, at any depth, is by a key selected for
+the role it signs in. Ticks and restarts always count. This models the check that a deployed node
+makes on arrival, with a public committee list or a proof of selection, and takes it to be exact. -/
+def Run.accepts (rho : Run F E) : Event V (protoOf F E).Object → Bool
+  | .deliver _ o _ => o.parts.all fun d => match d.auth with
+    | .signed k r => decide (k ∈ rho.sel r)
+    | .none => true
+  | _ => true
+
+/-- The events that nodes act on: the schedule without the objects that are not accepted. A node
+discards such an object whole, with everything it carries, before the protocol sees it: its state
+and its `seen` log do not change, and nothing is sent. -/
+def Run.events (rho : Run F E) : List (Event V (protoOf F E).Object) :=
+  rho.schedule.filter rho.accepts
 
 /-- The environment point of a run. -/
 def Run.point (rho : Run F E) : EnvPoint V :=
@@ -196,8 +214,7 @@ def ownKey (v : V) : Fin (Fintype.card V) := rho.key.symm v
 def signerOf (o : (protoOf F E).Object) : Option V := o.signer?.map rho.key
 
 /-- What node `v` can prove and check about membership: only a selected key's own proof passes. This
-assumes that the deployed check is sound and complete; a failure of it is not among
-`BindingFailure`. -/
+assumes that the deployed check is sound and complete. -/
 def membership (v : V) : Membership (Fintype.card V) (protoOf F E).Role (protoOf F E).Body where
   own r := if rho.ownKey v ∈ rho.sel r then some (rho.proof r (rho.ownKey v)) else none
   check k r b z := decide (k ∈ rho.sel r ∧ z = rho.proof r k b)

@@ -83,11 +83,6 @@ structure Protocol (pub : Public) (Out : Type) : Type 1 where
   decBody : DecidableEq Body
   /-- Items are countable, so an injective hash exists. -/
   cntItem : Countable Item
-  /-- The bodies for which the model leaves the signer's membership to the protocol: a valid run may
-  deliver them signed by an unselected key, and nothing here makes the protocol check
-  (`Membership.check`). For every other signed object, a valid run delivers only selected signers
-  (`Run.Credentials`). -/
-  checks : Body → Bool := fun _ => false
   /-- Who may act in each role: public, closed syntax; the run picks an
   admissible set of keys. -/
   selSpec : Role → SelSpec pub.n

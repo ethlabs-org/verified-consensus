@@ -39,23 +39,15 @@ def epbsAdvert (ep : EpbsParams) : Advert where
 /-- **ePBS Goldilocks is correct.** For every parameter set `ep`:
 
 * its numbers have the optimal fault-tolerance fractions;
-* whatever the timeout and the network, on every run that respects the schedule and sleep rules: no
-  honest validator is framed, final is a prefix of stable and stable of available, final never rolls
-  back, and conflicting final reads are accountable or a hash collision was seen; or one of the
-  failures below happened. These are the rows of `RunTable` that assume no regime, so the table is
-  taken at regimes that never hold;
+* whatever the timeout and the network, on every run that follows the rules of a run: final is a
+  prefix of stable and stable of available, final never rolls back, conflicting final reads are
+  accountable or a hash collision was seen, and no honest validator is framed or a signature was
+  forged. These are the rows of `RunTable` that assume no regime, so the table is taken at regimes
+  that never hold;
 * if the timeout is at least three times the number of FG slots, the protocol is `Correct`: on every
-  such run, with any finite set of validators in any environment, the whole table holds or one of
-  the failures below happened; and the regimes occur among any finite set of validators large enough
-  for the fractions (`Params.Room`).
-
-The failures (`BindingFailure`) are: an honest node received a forged signature, an honest node
-received a message whose signer was not selected for its role, or the selection is inadmissible. The
-first two mean that a check in the deployment let through what it must reject. One failure anywhere
-in the run, even at its end, lifts every guarantee for that run. A hash collision does not: it
-excuses only the claims of the table that name it. Unlike in stock Goldilocks, HEAD votes are no
-exception: this protocol checks no membership proof itself, so a HEAD vote whose signer was not
-selected must be rejected before it reaches the protocol.
+  such run, with any finite set of validators in any environment, the whole table holds, each row
+  under the assumptions it names; and the regimes occur among any finite set of validators large
+  enough for the fractions (`Params.Room`).
 
 At least two FG slots is the standing bound of every `EpbsParams` (`two_le_fgSlots`). The one
 further hypothesis is that the FG quorum rule is the stock rule, `⌈2n/3⌉` signers; it weights FG
@@ -75,8 +67,7 @@ def EpbsGoldilocksCorrectAll : Prop :=
     K.params.OptimalFaultTolerance ∧
     (∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (rho : Model.Run (epbsFamily ep) E),
       rho.StructuralValid →
-        RunTable L K rho (fun _ => False) False (fun _ _ _ => False) (Accountable K rho) ∨
-          rho.BindingFailure) ∧
+        RunTable L K rho (fun _ => False) False (fun _ _ _ => False) (Accountable K rho)) ∧
     (3 * ep.fgSlots ≤ ep.timeout →
       Correct L K ∧
       ∀ (V : Type) [Fintype V] [DecidableEq V], K.params.Room (Fintype.card V) →

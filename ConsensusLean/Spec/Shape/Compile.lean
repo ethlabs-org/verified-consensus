@@ -103,7 +103,6 @@ def compile (S : ChainShape pub Out Info) : Model.Protocol pub Out where
   decItem := inferInstance
   decBody := inferInstance
   cntItem := inferInstance
-  checks := S.checks
   selSpec := S.skel.selSpec
   role := S.skel.role
   participationRole t := S.skel.participationKind.map fun k =>

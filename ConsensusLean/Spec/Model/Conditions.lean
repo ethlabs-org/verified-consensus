@@ -37,20 +37,9 @@ def Unforgeable : Prop :=
 /-- The run's selection is admissible for every role. -/
 def SelValid : Prop := (protoOf F E).SelAdmits rho.sel
 
-/-- Credentials: every signed object inside a delivered object is signed by a key selected for its
-role, faulty and compromised signers included (a compromise creates no credential the selection did
-not give), unless its body is one for which the model leaves membership to the protocol
-(`Protocol.checks`). Each nested object is classified on its own. This is the soundness of the
-deployed membership mechanisms (a public committee list, VRF proofs, …) for every body that is not
-delegated to the protocol. -/
-def Credentials : Prop :=
-  ∀ (i : Nat) (w : V) (o : (protoOf F E).Object) (t : Time),
-    rho.events[i]? = some (Event.deliver w o t) →
-    ∀ o', Obj.Contains o o' → ∀ k r, o'.auth = .signed k r →
-      (∀ b, o'.msg = .data b → (protoOf F E).checks b = false) → k ∈ rho.sel r
-
-/-- A run that respects the schedule and the sleep rules. Signatures, the selection and credentials
-are not constrained.
+/-- **The rules of a run**: its schedule, sleep and an admissible selection. They say what a run is.
+They assume nothing about signatures, the hash function, the network or how many validators are
+faulty.
 
 Schedule: events are in time order, finite, and each at a node honest at the
 event's time; every node honest and awake at an integer time of `[0, horizon]`
@@ -60,7 +49,8 @@ its engine state stays where it was and is no longer a read of the property
 table. Compromise is neither a wake nor a restart and removes nothing from
 another node's `seen`. Sleep: an asleep node has no events; a node that wakes
 after time 0 and by the horizon, and is honest then, restarts at that time, and
-no node restarts at any other time. -/
+no node restarts at any other time. Selection: every role is held by an admissible set of keys,
+fixed before the run. -/
 structure StructuralValid : Prop where
   -- Schedule.
   horizon_nonneg : 0 ≤ rho.horizon
@@ -76,32 +66,19 @@ structure StructuralValid : Prop where
   restart_at_wake : ∀ v t, Event.restart v t ∈ rho.events → 0 < t ∧ Wakes E v t
   wake_restart : ∀ v t, 0 < t → t ≤ rho.horizon → v ∉ rho.faultyAt t →
     Wakes E v t → Event.restart v t ∈ rho.events
+  -- Selection.
+  selValid : SelValid rho
 
-/-- **A valid execution**: the schedule and sleep rules, unforgeable signatures, an admissible
-selection, and credentials. -/
+/-- **A valid execution**: the rules of a run and unforgeable signatures. -/
 structure ExecutionValid : Prop extends StructuralValid rho where
   unforgeable : Unforgeable rho
-  selValid : SelValid rho
-  credentials : Credentials rho
 
-/-- **What can fail outside the protocol**, one of:
+/-- **A signature was forged**: an honest node accepted an object that contains, at any depth, the
+signature of a validator that was honest then and had not released it. A faulty validator cannot
+cause this by signing. -/
+def Forgery : Prop := ¬ rho.Unforgeable
 
-* an honest node received a forged signature: an object, alone or inside another, with the signature
-  of a validator that was honest then and had not released it (`Unforgeable`);
-* an honest node received a message, alone or inside another, whose signer was not selected for its
-  role (`Credentials`). This leaves out the messages whose membership the protocol checks itself
-  (`Protocol.checks`): they may arrive from anyone, and the protocol's check is assumed to be
-  reliable (`Run.membership`);
-* the selection is inadmissible (`SelValid`). It covers every role, slots beyond the horizon
-  included, and is fixed before the run, so nobody need see that it is wrong.
-
-The first two mean that a check in the deployment let through what it must reject. A faulty
-validator cannot cause them by signing alone. Only honest nodes receive anything, on a run that
-respects the schedule (`StructuralValid.honest_only`). -/
-def BindingFailure : Prop :=
-  ¬ rho.Unforgeable ∨ ¬ rho.Credentials ∨ ¬ rho.SelValid
-
-/-- The run's communication log (L0 `CommLog`): engine releases, raw arrivals
+/-- The run's communication log (L0 `CommLog`): engine releases, accepted arrivals
 and inboxes, independently of handler admission. Network conditions are the L0 ones
 (`CommLog.PSync`, `CommLog.SyncUntil`, …) on `rho.point` and `rho.log`. -/
 def log : CommLog V (protoOf F E).Object :=
