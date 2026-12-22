@@ -51,16 +51,6 @@ theorem onBlock_chain (self : Fin P.n) (st : NodeState A) (t : Time) (B : A.Blk)
     CutChain self t st (onBlock self st t B).2 (onBlock self st t B).1 :=
   Compose.exec_is_cut_chain (fun _ => self) (fun _ _ _ _ _ => 0) self st t (.block B)
 
-/-- The cuts of a message delivery obey the component cut law. -/
-theorem onMessage_chain (self : Fin P.n) (st : NodeState A) (t : Time) (m : A.Msg) :
-    CutChain self t st (onMessage self st t m).2 (onMessage self st t m).1 :=
-  Compose.exec_is_cut_chain (fun _ => self) (fun _ _ _ _ _ => 0) self st t (.message m)
-
-/-- The cuts of a restart obey the component cut law. -/
-theorem restart_chain (self : Fin P.n) (st : NodeState A) (t : Time) :
-    CutChain self t st (restart self st t).2 (restart self st t).1 :=
-  Compose.exec_is_cut_chain (fun _ => self) (fun _ _ _ _ _ => 0) self st t .restart
-
 /-- A single AC call obeys the component cut law. -/
 theorem acCall_chain (self : Fin P.n) (st : NodeState A) (t : Time) (c : A.Call) :
     CutChain self t st [(acCall self st t c).2] (acCall self st t c).1 :=

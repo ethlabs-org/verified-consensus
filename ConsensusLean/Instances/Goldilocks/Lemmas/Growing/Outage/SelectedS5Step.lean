@@ -52,7 +52,7 @@ theorem outage_s5_inner_at_with
   have hr := D.acRun.upTo hd
   have hc' := AC.upTo_castAt.mpr (And.intro le_rfl hcast)
   have hcallk : tr.IsCall y k := ⟨_, projAC_callAt.mp hcast.1⟩
-  have hsl := (AC.castAt_specU hr.localRun.toU hy hc').2.1
+  have hsl := (AC.castAt_spec hr.localRun hy hc').2.1
   change e.msg.slot = sp.slot (tr.time k) at hsl
   obtain ⟨hΦ, hΦU⟩ := AC.frameIn_of_callAt hr.localRun hy hc'.1
   have hfr := (hrun.cutLaw y k _ (projAC_callAt.mp hcast.1) hy).1
@@ -132,7 +132,7 @@ theorem outage_s5_inner_at_with
       obtain ⟨hxj, ℓ', hcj⟩ := hVoteAt_iff.mp hve
       have hrj := D.acRun.upTo (hrun.time_nonneg j)
       have hcj' := AC.upTo_castAt.mpr (And.intro le_rfl hcj)
-      have hsp := AC.castAt_specU hrj.localRun.toU hxj hcj'
+      have hsp := AC.castAt_spec hrj.localRun hxj hcj'
       have hmay := AC.mayVote_of_castAt hrj.localRun hxj hcj'
       have hstate := projAC_stateWith (hrun.upTo (hrun.time_nonneg j)).toLocalRun hxj j
       have ht : ∀ a < j, tr.time a ≤ tr.time j := fun _ ha => hrun.time_mono ha.le

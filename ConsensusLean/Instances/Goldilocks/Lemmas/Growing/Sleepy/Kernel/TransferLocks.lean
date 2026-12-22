@@ -101,7 +101,7 @@ theorem vote_locks_compatible_at {ini}
       AC.lock_origin_readPoint hrun' hy hcT l₀ hl₀ (by rw [hs]; push_cast; omega)
     obtain rfl : L₀ = B₀ := hU.1 hL₀ (hΦU hB₀) (hL₀r.trans hB₀r.symm)
     have hl₀s : l₀.slot = s + 1 := by
-      have h := AC.readPoint_lock_slot_leU hr.toU hrun'.vstart hy hcT l₀ hl₀
+      have h := AC.readPoint_lock_slot_le hr hrun'.vstart hy hcT l₀ hl₀
       change l₀.slot ≤ sp.slot (tr.time i) at h
       omega
     have hPi := AC.CommitteePAt.upTo hm hrun.antitone hKB.hP (tr.time i)

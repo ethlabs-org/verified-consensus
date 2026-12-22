@@ -29,8 +29,6 @@ theorem declOf_eq {n : Nat} (B : Beacon n) : declOf B =
       B.acPayload.heads.support ∩ B.acPayload.heads.held.filter fun v => v.slot + 1 = B.slot⟩ := by
   rfl
 
-theorem declOf_erase {n : Nat} (B : Beacon n) : declOf (eraseBlock B) = declOf B := by rfl
-
 section AC
 
 variable {sp : ACParams}
@@ -128,9 +126,6 @@ variable {ep : EpbsParams} {p : Model.Public}
 /-- Every stored block's root carries the block's declaration. -/
 def DeclCorrespondence (L : Local ep p) : Prop :=
   ∀ X ∈ L.node.fg.tree, L.node.ac.declarations X.root = declOf X
-
-theorem declCorrespondence_iff {L : Local ep p} : DeclCorrespondence L ↔
-    ∀ X ∈ L.node.fg.tree, L.node.ac.declarations X.root = declOf X := Iff.rfl
 
 theorem DeclCorrespondence.keep {L U : Local ep p} (h : DeclCorrespondence L)
     (hf : U.node.fg.blocks = L.node.fg.blocks)

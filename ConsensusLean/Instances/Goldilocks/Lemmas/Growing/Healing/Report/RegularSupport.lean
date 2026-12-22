@@ -41,6 +41,8 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.PreAdvance
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Relay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Store
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameKey
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Inclusion
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.M1.FrameLag
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
@@ -95,8 +97,8 @@ theorem result_honest_supporter_before_atWith
     have hqc : tr.time q ≤ tr.time c := by linarith
     have hyq := hac.localRun.antitone hqc hy.2
     obtain ⟨ellq, hcq, heq⟩ := hv
-    have hcast := (AC.castAt_specU
-      (hac.upTo (hac.localRun.time_nonneg q)).localRun.toU hyq
+    have hcast := (AC.castAt_spec
+      (hac.upTo (hac.localRun.time_nonneg q)).localRun hyq
       (AC.upTo_castAt.mpr ⟨le_rfl, hcq, heq⟩))
     have hslotq : e.msg.slot = sp.slot (tr.time q) := hcast.2.1
     have hlo : sp.ts s ≤ tr.time q :=
@@ -432,9 +434,9 @@ theorem old_lock_witness_withPersistence
         ∃ ell', AC.UpdateAt tr.projAC y a l.slot ell') ∧
       Q ∈ ell₀.frame.viableHeads ∧ Anc U L Q ∧ Q ∈ ell.frame.viableHeads ∧
       Q ∈ AC.voterBlockTree sp e.readPoint ell.frame e.msg.slot := by
-  have htvote := AC.vote_time_leU hr.toU hy ⟨ell, hc⟩
+  have htvote := AC.vote_time_le hr hy ⟨ell, hc⟩
   change tr.time i ≤ sp.ts (sp.slot (tr.time i)) + sp.Δ at htvote
-  have hslot : e.msg.slot = sp.slot (tr.time i) := (AC.castAt_specU hr.toU hy hc).2.1
+  have hslot : e.msg.slot = sp.slot (tr.time i) := (AC.castAt_spec hr hy hc).2.1
   rw [← hslot] at htvote
   obtain ⟨a, hai, ell₀, D, A, ha, hD, hAeq, ho, ⟨B, hB, hBr, hBA⟩, hcase⟩ :=
     AC.lock_write_witness hr hini hy hl
@@ -536,7 +538,7 @@ theorem live_old_lock_witness_withPersistence
     (hLr : L.root = l.block) (hstrict : ¬ Anc U L ell.frame.F) :
     ∃ Q ∈ AC.voterBlockTree sp e.readPoint ell.frame e.msg.slot,
       Q ∈ ell.frame.viableHeads ∧ ell.frame.Anc L Q := by
-  have hs := (AC.castAt_specU hr.toU hy hc).2.1
+  have hs := (AC.castAt_spec hr hy hc).2.1
   change e.msg.slot = sp.slot (tr.time i) at hs
   obtain ⟨l₀, hl₀, B, hB, hBr, hlive, heq⟩ := hl
   have hrecent : sp.slot (tr.time i) ≤ l₀.slot + sp.k :=
@@ -586,7 +588,7 @@ private theorem live_old_lock_witness {s₀ M : Nat} {hi : Time}
     ∃ Q ∈ AC.voterBlockTree sp e.readPoint ell.frame e.msg.slot,
       Q ∈ ell.frame.viableHeads ∧ ell.frame.Anc L Q := by
   have hr := (Compose.goldilocks_ac_projection_from hrun hnc).localRun
-  have hs := (AC.castAt_specU hr.toU hy hc).2.1
+  have hs := (AC.castAt_spec hr hy hc).2.1
   change e.msg.slot = sp.slot (tr.time i) at hs
   obtain ⟨l₀, hl₀, B, hB, hBr, hlive, heq⟩ := hl
   have hrecent : sp.slot (tr.time i) ≤ l₀.slot + sp.k :=
@@ -650,10 +652,10 @@ theorem vote_head_classification_withWitness
     (AC.castAt_liveLockBlocks_chain hr hini hy hc _)
   have hroot := hanc _ (Or.inr rfl)
   have hwalk := AC.getHead_viable_dichotomy hPhi.1 (fun _ h => AC.voteDomain_subset_tree h)
-    (AC.voteDomain_ancU hr.toU hini hy hc) e.readPoint (tr.time i)
+    (AC.voteDomain_anc hr hini hy hc) e.readPoint (tr.time i)
     (AC.mergedVoteView sp e.readPoint ell.frame e.msg.slot) ((e.msg.slot : Int) - 1) hAt hroot
   refine ⟨Hd, AC.getHead_mem hPhi.1 (fun _ h => AC.voteDomain_subset_tree h.1) _ _ _ _,
-    (AC.castAt_specU hr.toU hy hc).2.2.2.symm, ?_⟩
+    (AC.castAt_spec hr hy hc).2.2.2.symm, ?_⟩
   by_cases hd : ∃ Q ∈ S, Q ∈ ell.frame.viableHeads ∧ ell.frame.Anc A Q
   · exact Or.inl (hwalk.1 hd)
   have hHd : Hd = A := hwalk.2 hd
@@ -733,7 +735,7 @@ theorem prior_vote_call_before_freeze_withDriven
     ⟨4 * ((e.msg.slot - 1 : Nat) : Int) + 1, by simp only [AC.ACParams.ts]; ring⟩
     hawake
   change tr.time a = _ at ht
-  have hislot := (AC.castAt_specU hr.toU hy hc).2.1
+  have hislot := (AC.castAt_spec hr hy hc).2.1
   have hti := (AC.ts_le_iff_le_slot sp (hr.time_nonneg i) (e.msg.slot : Int)).mpr
     (by rw [hislot])
   change sp.ts (e.msg.slot : Int) ≤ tr.time i at hti
@@ -869,7 +871,7 @@ theorem vote_head_classification_of_service_at {s₀ M : Nat} {hi : Time}
     exact hf.F_storeAnc_of_hj_lt hrun.toLocalRun
       (Compose.Growing.honest_blocks_coherent hrun hnc) hd hib hle hy hd hib hle hy
   have hAC := hS'.run
-  have hslot := (AC.castAt_specU hAC.localRun.toU hy hc').2.1
+  have hslot := (AC.castAt_spec hAC.localRun hy hc').2.1
   change e.msg.slot = sp.slot (tr.time i) at hslot
   have hprev : sp.ts ((e.msg.slot - 1 : Nat) : Int) + sp.Δ ≤ tr.time i := by
     have hti := (AC.ts_le_iff_le_slot sp hd (e.msg.slot : Int)).mpr (by rw [hslot])

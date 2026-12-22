@@ -4,7 +4,6 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Goldilocks
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WriteMode
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Locks
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolFacts
@@ -13,6 +12,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Trees
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Components
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -99,25 +99,21 @@ theorem good_tryVote (hΦ : FrameOK Φ) (hD : Down Φ G) (x : Fin sp.n)
       AC.optimisticSelect sp (AC.admitVote sp e.readPoint t e.msg) Φ t = some B →
         R B.root ∧ ∀ e, G ⟨B.root, sp.slot t, true, e⟩) :
     Good R G (AC.tryVote sp x A Φ t).1 := by
-  revert hnew
-  unfold AC.tryVote
-  lift_lets
-  extract_lets s V A₁ dom H A₂ vote A₃
-  have hA₁ : Good R G A₁ := by
-    simp only [A₁]
+  have hp {L} (hL : L = AC.unlock sp A.locks Φ t ((sp.slot t : Int) - 1)
+      (AC.mergedVoteView sp A Φ (sp.slot t))) : Good R G (AC.votePoint sp L A (sp.slot t)) := by
+    refine good_iff.2 ⟨by rw [AC.votePoint_latestConfirmed]; exact (good_iff.1 h).1, ?_⟩
+    rw [AC.votePoint_locks]
     split
-    · exact good_iff.2 ⟨(good_iff.1 h).1,
-        good_movesBack hD ((AC.locks_move_back sp FGP Φ A.locks t hΦ).2.2 _ _)
-          (good_iff.1 h).2⟩
-    · exact h
-  have hA₂ : Good R G A₂ := hA₁
-  split_ifs with h₁ h₂ h₃ <;> intro hnew
-  · exact h
-  · exact h
-  · simp only [List.mem_singleton, forall_eq] at hnew
-    simp only [A₃, h₃, ↓reduceIte]
-    exact good_optimistic hΦ hD (good_admitVote hA₂ _ _) hnew
-  · simpa only [A₃, h₃, Bool.false_eq_true, ↓reduceIte] using hA₂
+    · exact hL ▸ good_movesBack hD ((AC.locks_move_back sp FGP Φ A.locks t hΦ).2.2 _ _)
+        (good_iff.1 h).2
+    · exact (good_iff.1 h).2
+  revert hnew
+  refine AC.tryVote_ind (P := fun r => (∀ e ∈ r.2, ∀ B,
+    AC.optimisticSelect sp (AC.admitVote sp e.readPoint t e.msg) Φ t = some B →
+      R B.root ∧ ∀ e, G ⟨B.root, sp.slot t, true, e⟩) → Good R G r.1) (fun _ => h)
+    (fun _ hL _ _ _ => hp hL) fun _ hL _ _ hnew => ?_
+  simp only [List.mem_singleton, forall_eq, AC.ownVote_readPoint] at hnew
+  exact good_optimistic hΦ hD (good_admitVote (hp hL) _ _) hnew
 
 private theorem good_updateConfirmation (hΦ : FrameOK Φ) (hD : Down Φ G)
     {A : AC.ACState sp.n} (h : Good R G A) {t : Time} {s : Nat}
@@ -139,7 +135,7 @@ private theorem good_updateConfirmation (hΦ : FrameOK Φ) (hD : Down Φ G)
   · rw [AC.updateConfirmation_locks_of_some hC]
     refine good_addLocks hΦ hD h.2 ?_
     intro p hp
-    rcases AC.mem_newLocksM.1 hp with ⟨-, D, hd, rfl⟩ | ⟨D, hd, rfl⟩ <;>
+    rcases AC.mem_newLocks.1 hp with ⟨D, hd, rfl⟩ | ⟨D, hd, rfl⟩ <;>
       exact hG D (AC.deepest_mem hd).1.1.1.1 (AC.deepest_mem hd).1.1.1.2.2 _ _
 
 theorem good_onTick (hΦ : FrameOK Φ) (hD : Down Φ G) (x : Fin sp.n)

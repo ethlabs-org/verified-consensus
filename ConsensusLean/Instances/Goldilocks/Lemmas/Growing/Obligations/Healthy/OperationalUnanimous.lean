@@ -97,15 +97,15 @@ theorem operational_unanimous_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     · exact Outcome.early_cast_head_eq_proposal hp.run hp.noColl hpH hdesignated hactual hPs
         (by omega) hy hcy hes hearly
     have hdeadline : tr.time j = sp.ts (s + 1 : Nat) + sp.Δ := by
-      have ht := AC.vote_time_leU hry.toU hy ⟨elly, hcy'⟩
+      have ht := AC.vote_time_le hry hy ⟨elly, hcy'⟩
       change tr.time j ≤ sp.ts (sp.slot (tr.time j)) + sp.Δ at ht
-      have hs := (AC.castAt_specU hry.toU hy hcy').2.1.symm.trans hes
+      have hs := (AC.castAt_spec hry hy hcy').2.1.symm.trans hes
       change sp.slot (tr.time j) = s + 1 at hs
       rw [hs] at ht
       exact le_antisymm ht (not_lt.mp hearly)
     have hjt : sp.ts (s + 1 : Nat) ≤ tr.time j := by
       apply (AC.ts_le_iff_le_slot sp hj0 _).2
-      have := (AC.castAt_specU hry.toU hy hcy').2.1
+      have := (AC.castAt_spec hry hy hcy').2.1
       rw [hes] at this
       exact_mod_cast this.le
     have hgj := hgu.trans hjt
@@ -119,7 +119,7 @@ theorem operational_unanimous_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
       hci hcall hd hti hpay hPQ hy hcy hes hdeadline hib hjb hPv hg (hti ▸ hgu) hgj
       (hti ▸ hjoin) (hjoin.trans hjt) hQt (hviab _ hDQ .refl)
     obtain ⟨X, hXc, haX, hXend⟩ := hvot y j elly e hy hcy hes hjb hE
-    have hspec := AC.castAt_head_of_viableU hry.toU hy hcy' (hes ▸ ⟨P, hPv⟩)
+    have hspec := AC.castAt_head_of_viable hry hy hcy' (hes ▸ ⟨P, hPv⟩)
     rw [hes] at hspec
     exact hspec.trans (congrArg (·.root) (voter_head_eq_proposal hPhi hPsi hd hslot hsD hXc haX
       hXend hPv hstep hP₀ fun B C hXB hDB hBQ hne hCQ hC => hp.reset_suffix_best_at hpH

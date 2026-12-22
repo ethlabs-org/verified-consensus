@@ -5,6 +5,7 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.CommitteeRun
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameFrozen
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -50,17 +51,8 @@ private theorem tick_votes (self : Fin sp.n) (A : AC.ACState sp.n)
     ((AC.goldilocksAC sp (List (FG.Att sp.n))).step self A Φ t .tick).2 ≠ [] := by
   change (AC.acOnTick sp self A Φ t).2 ≠ []
   rw [AC.acOnTick_emissions_eq, ite_eq_left ⟨hj, ht⟩]
-  unfold AC.tryVote
-  dsimp only
-  have hlate : ¬ t < sp.ts (sp.slot t) + sp.Δ := not_lt.mpr ht.ge
-  simp only [hlate, false_and, ite_false]
-  simp only [hm, ↓reduceIte]
-  split_ifs with h₁
-  · rcases h₁ with h | h | h
-    · exact absurd hj h
-    · exact absurd h hv
-    · exact absurd ht (ne_of_gt h)
-  all_goals simp
+  obtain ⟨e, he, -⟩ := AC.tryVote_casts self Φ hj hv ht hm
+  exact List.ne_nil_of_mem he
 
 /-- The AC calls of a tick, for any node AC: `ac_on_tick`, `ac_proposal`, `ac_to_fg`, and the own
 block's `ac_on_block` when the node proposes. -/
@@ -165,7 +157,7 @@ theorem held_row_late_absurd {ini} (hrun : GoldilocksRun proposer dg H tr ini)
   obtain ⟨hrs, hti⟩ := honest_vote_restarts hrun hnc hy hc hs
   have hti' : tr.time i ≤ sp.ts s + 5 * sp.Δ :=
     le_ts_add_five (by rw [← hs]; exact (cast_head_fcRoot hr hrun.vstart hy hc).2)
-  have hsi : sp.slot (tr.time i) = s + 1 := ((AC.castAt_specU hr.toU hy hc).2.1.symm.trans hs)
+  have hsi : sp.slot (tr.time i) = s + 1 := ((AC.castAt_spec hr hy hc).2.1.symm.trans hs)
   have hvi : AC.VoteAt tr.projAC y i e := ⟨ℓ, hc.1, hc.2⟩
   have hkm' := hrun.time_mono hkm.le
   have hmi' := hrun.time_mono hmi.le
@@ -211,9 +203,9 @@ theorem held_row_late_absurd {ini} (hrun : GoldilocksRun proposer dg H tr ini)
     rw [(AC.trace_mayVote hr hy jt).trans (AC.trace_mayVote hr hy i).symm, ← hs]
     exact AC.mayVote_of_castAt hr hy hc
   by_cases hvs : (tr.projAC.state y jt).votedSlot = ((s + 1 : Nat) : Int)
-  · rcases AC.cast_of_votedSlotU hr.toU hrun.vstart hy jt (s + 1) hvs with
+  · rcases AC.cast_of_votedSlot hr hrun.vstart hy jt (s + 1) hvs with
       ⟨j, hj, e', hv', hes'⟩ | hmf
-    · have := (AC.one_vote_per_slotU sp _ H _ tr.projAC hr.toU y hy j i e' e hv' hvi
+    · have := (AC.one_vote_per_slot sp _ H _ tr.projAC hr y hy j i e' e hv' hvi
         (hes'.trans hs.symm)).1
       omega
     · exact absurd hmay (by rw [hmf]; decide)
@@ -250,9 +242,9 @@ theorem held_row_late_absurd {ini} (hrun : GoldilocksRun proposer dg H tr ini)
   rw [show tr.projAC.time jt = tr.time m from ht₀] at hexec
   rw [hexec] at hne
   obtain ⟨e₀, he₀⟩ := List.exists_mem_of_ne_nil _ hne
-  have hsl₀ : e₀.msg.slot = sp.slot (tr.time m) := (AC.castAt_specU hr.toU hy ⟨hpt0, he₀⟩).2.1.trans
+  have hsl₀ : e₀.msg.slot = sp.slot (tr.time m) := (AC.castAt_spec hr hy ⟨hpt0, he₀⟩).2.1.trans
     (by rw [show tr.projAC.time jt = tr.time m from ht₀])
-  have := (AC.one_vote_per_slotU sp _ H _ tr.projAC hr.toU y hy jt i e₀ e ⟨ℓt, hpt0, he₀⟩ hvi
+  have := (AC.one_vote_per_slot sp _ H _ tr.projAC hr y hy jt i e₀ e ⟨ℓt, hpt0, he₀⟩ hvi
     (hsl₀.trans (hslm.trans hs.symm))).1
   omega
 
@@ -295,11 +287,11 @@ theorem held_row_early_count
     rintro u ⟨v, hv, hvu, -⟩ huH
     subst hvu
     obtain ⟨hvs, j', hj', e', ⟨ℓ', hc', he'⟩, rfl⟩ :=
-      AC.optimisticPoint_pool_voteU hr'.toU hz hpt hv huH
+      AC.optimisticPoint_pool_vote hr' hz hpt hv huH
     refine ⟨?_, j', hj', e', ⟨ℓ', hc', he'⟩, hvs⟩
     -- the vote is cast at `t_{s+1}`
     have hsl' : sp.slot (tr.time j') = s + 1 :=
-      (AC.castAt_specU hr.toU huH ⟨hc', he'⟩).2.1.symm.trans hvs
+      (AC.castAt_spec hr huH ⟨hc', he'⟩).2.1.symm.trans hvs
     have htj : tr.time j' = tr.time k := by
       refine le_antisymm ((hrun.time_mono hj').trans (htc ▸ le_rfl)) ?_
       rw [hT0]; exact slot_start_le (hr.time_nonneg j') hsl'

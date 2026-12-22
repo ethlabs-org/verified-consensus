@@ -29,9 +29,6 @@ variable {ep : EpbsParams} {p : Model.Public}
 def Tracked (x : Object p.n) (L : Local ep p) : Prop :=
   x ∈ L.seen ∨ ∃ ds, (x, ds) ∈ L.pending
 
-theorem tracked_iff (x : Object p.n) (L : Local ep p) :
-    Tracked x L ↔ x ∈ L.seen ∨ ∃ ds, (x, ds) ∈ L.pending := Iff.rfl
-
 theorem Tracked.mono {x : Object p.n} {L U : Local ep p} (h : Tracked x L)
     (hs : L.seen ⊆ U.seen) (hq : L.pending ⊆ U.pending) : Tracked x U := by
   rcases h with h | ⟨ds, h⟩
@@ -238,9 +235,6 @@ variable {V : Type} [Fintype V] {E : Env V} (ρ : Model.Run (epbsFamily ep) E)
 /-- The clock, the queue bound and tracking of `x`. -/
 def TrackQ (x : Object (Model.pubOf E).n) (t : Time) (L : Local ep (Model.pubOf E)) : Prop :=
   L.time = t ∧ SlotBound L ∧ Tracked x L
-
-theorem trackQ_iff (x : Object (Model.pubOf E).n) (t : Time) (L : Local ep (Model.pubOf E)) :
-    TrackQ x t L ↔ L.time = t ∧ SlotBound L ∧ Tracked x L := Iff.rfl
 
 theorem TrackQ.recordOwn {x : Object (Model.pubOf E).n} {i : Item (Model.pubOf E).n}
     (hx : x.msg = .item i) {t : Time} {L : Local ep (Model.pubOf E)} (h : TrackQ x t L) (o ds) :

@@ -68,7 +68,7 @@ theorem vote_pooled_before_early {ini} (hrun : AC.ACRun proposer T H U ini)
     deadline_le_two (fun k' hk' hr' => hres k' (hk'.trans hk) hr') hg hτ
   obtain ⟨hxv, hxs⟩ := AC.vote_signer_slot hr hx hv
   have htj : T.time j ≤ sp.ts q + sp.Δ := by
-    have h := AC.vote_time_leU hr.toU hx hv
+    have h := AC.vote_time_le hr hx hv
     rwa [← hxs, hes] at h
   have hsj : sp.ts q ≤ T.time j :=
     (AC.ts_le_iff_le_slot sp (hr.time_nonneg j) q).2 (by omega)
@@ -88,12 +88,12 @@ theorem vote_pooled_before_early {ini} (hrun : AC.ACRun proposer T H U ini)
     have h₂ := hres r (by omega) ⟨ℓr, hcr, hrr⟩
     exact (hsj.trans hjk').not_gt (h₁.trans (hu.trans_le h₂))
   have hpk' : e.msg ∈ (T.state y (k' + 1)).pool q := by
-    rcases AC.held_of_processAtU hr.toU hy hp (by rw [hes, hsk']; omega) (by rw [hes, hsk']) with
+    rcases AC.held_of_processAt hr hy hp (by rw [hes, hsk']; omega) (by rw [hes, hsk']) with
       h | ⟨a, ha, b, hb, hab, hav, hbv⟩
     · rwa [hes] at h
     · rw [hes] at ha hb
       exact absurd ⟨a, ha, b, hb, hab, hav.trans hxv, hbv.trans hxv⟩
-        (AC.honest_pool_not_equivocator hr.toU hrun.vstart hrun.honest hy _ q hx)
+        (AC.honest_pool_not_equivocator hr hrun.vstart hrun.honest hy _ q hx)
   have hpool : e.msg ∈ (T.state y c).pool q :=
     AC.pool_mono hr hy (show k' + 1 ≤ c by omega) (fun r h₁ h₂ => hnr r h₁ (by omega)) q hpk'
   refine ⟨hpool, ?_⟩
@@ -108,7 +108,7 @@ theorem vote_pooled_before_early {ini} (hrun : AC.ACRun proposer T H U ini)
         have hyx : y = x := by
           rw [← (AC.vote_signer_slot hr hy hv₁).1, he₁m, hxv]
         rw [hyx] at hv₁
-        obtain ⟨rfl, -⟩ := AC.one_vote_per_slotU sp FGP H U T hr.toU x hx k₁ j e₁ e hv₁ hv
+        obtain ⟨rfl, -⟩ := AC.one_vote_per_slot sp FGP H U T hr x hx k₁ j e₁ e hv₁ hv
           (by rw [he₁m])
         linarith only [htj, hΔ]
       · exact absurd (AC.pool_mono hr hy (show k' + 1 ≤ k₁ by omega)

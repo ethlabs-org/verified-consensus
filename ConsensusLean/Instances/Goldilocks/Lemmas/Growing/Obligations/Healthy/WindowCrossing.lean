@@ -15,7 +15,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.WindowParents
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ProposalJustifiesSigned
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Provenance
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Quorum
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ConsumeBase
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -100,7 +100,7 @@ theorem anchor_height_step_or_crossed_at
   · obtain ⟨S, hS, hsig⟩ := hrows heq
     have hj := (Healing.Growing.justify_of_signed_rows'_upTo_at hrun hs hhold hv hp hX hvx hkb
       hpar S hS hsig).1
-    have hlt := Healing.Store.hj_lt_h hr1 hXm
+    have hlt := ProtocolBlocks.hj_lt_h hr1 hXm
     rw [← he] at hlt
     omega
   · have hXH : X ∈ tr.HonestBlocksAt H := ⟨p, kX + 1, tr.time kX, h0, hle1, hp, hXm⟩
@@ -158,7 +158,7 @@ theorem report_slot_le_time_at
   have hr := (Compose.goldilocks_ac_projection_from (hrun.upTo hd) (hnc.upTo _)).localRun
   have hto' := (Healing.Growing.toFGAt_upTo_iff hrun.time_mono le_rfl).mpr hto
   have hCs : C.slot ≤ sp.slot (tr.time r) :=
-    AC.frame_slot_leU sp hr.toU hz hto'.1 C
+    AC.frame_slot_le sp hr hz hto'.1 C
       (toFG_live_fast_lock (AC.frameIn_of_callAt hr hz hto'.1).1 hto).1
   have hPs := Healing.slot_le_of_anc (Compose.Growing.honest_blocks_coherent hrun hnc) hPC
   exact (AC.ts_le_iff_le_slot sp hd _).2 (by omega)
@@ -237,7 +237,7 @@ theorem crossed_parents_above_upTo_at {g ΔF a b : Time}
     rw [RunTrace.upTo_projAC]
     exact (Trace.upTo_callAt_of_le _ le_rfl).mpr hto.1
   have hl₀' : l₀ ∈ ((tr.upTo (tr.time r)).projAC.state z r).locks := by rw [hst]; exact hl₀
-  have hwf := AC.locksWF_stateU (hr := hr.toU) hrun.vstart hz r
+  have hwf := AC.locksWF_state (hr := hr) hrun.vstart hz r
   rw [hst] at hwf
   have hlive : sp.slot (tr.time r) ≤ l₀.slot + sp.k := le_trans hlive' (hwf.cap hl₀)
   obtain ⟨hPhi, hPhiU⟩ := AC.frameIn_of_callAt hr hz hck

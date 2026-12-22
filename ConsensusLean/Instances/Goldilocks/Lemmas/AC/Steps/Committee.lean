@@ -36,7 +36,7 @@ theorem cs2_of_cs [Finite V] (C : Set V) {H J : Set V} (hJ : J ⊆ H)
     (hCS : (C ∩ Hᶜ).ncard < (C ∩ J).ncard) : 2 * (C ∩ Hᶜ).ncard < C.ncard :=
   ProtocolBlocks.AC.cs2_of_cs C hJ hCS
 
-/-! ## `fastLock_same_slotU` -/
+/-! ## `fastLock_same_slot` -/
 
 /-- **Two updates.** The voters `W` of the slot-`s` pool are committee members. -/
 theorem not_update_update [Finite V] (C : Set V) {N : Nat} {S S' W : Set V}
@@ -60,14 +60,14 @@ theorem quorums_meet [Finite V] (C : Set V) {N : Nat} {F O₁ O₂ : Set V} (hN 
 
 /-! ## `Nodes`, `CarryPrefix` -/
 
-/-- **The optimistic cover count** (`optimistic_transfer_storedU`):
+/-- **The optimistic cover count** (`optimistic_transfer_stored`):
 the equivocators and the voters outside a three-quarter quorum `SX` are fewer than `SX`. -/
 theorem cover_count [Finite V] (C : Set V) {N : Nat} {F E W SX : Set V} (hN : C.ncard = N)
     (hSX : SX ⊆ C) (hW : W ⊆ C) (hE : E ⊆ C ∩ F) (h34 : 3 * N ≤ 4 * SX.ncard)
     (h2 : 2 * (C ∩ F).ncard < C.ncard) : E.ncard + (W \ SX).ncard < SX.ncard :=
   ProtocolBlocks.AC.cover_count C hN hSX hW hE h34 h2
 
-/-- **`next_transfer_of_carryU`.** CS gives CS2, and with half of the committee size voting
+/-- **`next_transfer_of_carry`.** CS gives CS2, and with half of the committee size voting
 honestly the honest voters `SX` and the faulty members are fewer than twice `SX`. -/
 theorem next_transfer_counts [Finite V] (C : Set V) {N : Nat} {H J SX : Set V}
     (hN : C.ncard = N) (hJ : J ⊆ H) (hCS : (C ∩ Hᶜ).ncard < (C ∩ J).ncard)
@@ -75,7 +75,7 @@ theorem next_transfer_counts [Finite V] (C : Set V) {N : Nat} {H J SX : Set V}
     2 * (C ∩ Hᶜ).ncard < C.ncard ∧ (SX ∪ (C ∩ Hᶜ)).ncard < 2 * SX.ncard :=
   ProtocolBlocks.AC.next_transfer_counts C hN hJ hCS hhalf
 
-/-- **`first_transfer_stored_of_poolU` (`hint`).** Half and three quarters of the committee size,
+/-- **`first_transfer_stored_of_pool` (`hint`).** Half and three quarters of the committee size,
 both of committee members, overlap; CS2 excludes the empty committee. -/
 theorem inter_nonempty_of_half_quorum [Finite V] (C : Set V) {N : Nat} {F S O : Set V}
     (hN : C.ncard = N) (hS : S ⊆ C) (hO : O ⊆ C) (h2 : 2 * (C ∩ F).ncard < C.ncard)

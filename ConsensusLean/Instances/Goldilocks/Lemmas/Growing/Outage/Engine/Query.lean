@@ -172,14 +172,6 @@ theorem query_numbers_at (Q : OutageQueryAt S A V) :
   simpa [Compose.Growing.outageWinEnd_eq, OutageQueryAt.winEnd,
     OutageQueryAt.params, Params.standard, Nat.cast_add, Nat.cast_mul] using h
 
-/-- The restored label is the least `r` with `b₁ ≤ t_r + Δ`. -/
-theorem restoredLabel_spec (Q : OutageQueryAt S A V) :
-    Q.stop ≤ Q.params.ts (Compose.Growing.outageRestoredLabel Q.params Q.stop) + Q.params.Δ ∧
-      ∀ s : Nat, Q.stop ≤ Q.params.ts s + Q.params.Δ →
-        Compose.Growing.outageRestoredLabel Q.params Q.stop ≤ s := by
-  exact Compose.Growing.outageRestoredLabel_spec Q.outage.times.1
-    (outage_node_lag_at Q) Q.outage.times.2.2.1 (outage_budget_at Q)
-
 /-- The holders: the validators ready at the window end with the outage catch-up, as keys (read on
 the view retained through the window end). -/
 noncomputable def OutageQueryAt.holdersAt (Q : OutageQueryAt S A V) :

@@ -8,7 +8,6 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Views
 import all ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import all ConsensusLean.Lemmas.Model.Retain
 import all ConsensusLean.Lemmas.Model.Canonical.Inject
-import all ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Setting
 @[expose] public section
 
 /-! # The proposer-hold counterexample: the honest slot-`1` votes
@@ -254,21 +253,15 @@ theorem tryVote_ready (x : Fin sp.n) {A : ACState sp.n} (Φ : Frm sp.n FGP) {t :
       (Φ.viableTree (voteDomain sp A Φ (sp.slot t)))
       (mergedVoteView sp A Φ (sp.slot t)) ((sp.slot t : Int) - 1)).slot = sp.slot t) :
     ∃ e ∈ (tryVote sp x A Φ t).2, e.msg.slot = sp.slot t := by
-  rcases vs_tryVote x A Φ t hp with h | h
-  · exfalso
-    unfold tryVote at h; dsimp only at h
-    rw [ite_eq_left hs] at h
-    simp only [hp, ite_true] at h
-    split_ifs at h with h1 h2
-    · rcases h1 with h1 | h1 | h1
-      · exact h1 hj
-      · exact hv h1
-      · linarith
-    · rcases h2.2 with h2 | h2
-      · omega
-      · exact h2 (by simpa only [voteDomain, voterBlockTree] using hr)
-    all_goals simp at h
-  · exact h.2
+  have hh : HeadReady sp (votePoint sp (voteUnlock sp A Φ t) A (sp.slot t)) Φ t := by
+    rw [headReady_iff, voterHead_eq, votePoint_view]
+    rintro ⟨-, h | h⟩
+    · omega
+    · refine h (Eq.trans ?_ hr)
+      rw [votePoint_eq, ite_eq_left hs]
+      rfl
+  rw [tryVote_cast (voteReady_iff.2 ⟨hj, hv, ht, hh⟩) hp]
+  exact ⟨_, List.mem_singleton_self _, by rw [ownVote_msg]⟩
 
 end Receipt
 
@@ -328,7 +321,7 @@ theorem accept_vote [S.Stock] {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) 
   have hAC := Compose.projAC_state rhoc_run.toLocalRun hy (k + 1)
   by_cases hv : ((tr S).state y (k + 1)).ac.votedSlot = 1
   · obtain ⟨j, hj, e, he, hes⟩ :=
-      (AC.cast_of_votedSlotU hac.toU (fun _ => AC.voteStart_initial _) hy (k + 1) 1
+      (AC.cast_of_votedSlot hac (fun _ => AC.voteStart_initial _) hy (k + 1) 1
         (by rw [hAC]; exact hv)).resolve_right
         (by rw [AC.trace_mayVote_stock hac hy (k + 1)]; decide)
     exact ⟨j, e, he, hes, ((rhoc_run (S := S)).time_mono hj.le).trans (ht ▸ hk)⟩
@@ -450,7 +443,7 @@ theorem accept_vote [S.Stock] {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) 
     · exact hs
   have hrt : ((tr S).state y (k + 1)).ac.restartTime = ⊥ := by
     rw [← hAC]
-    rcases AC.restartTime_stateU hac.toU (fun _ => AC.voteStart_initial _) hy (k + 1) with
+    rcases AC.restartTime_state hac (fun _ => AC.voteStart_initial _) hy (k + 1) with
       h | ⟨c, -, hrc, -⟩
     · exact h
     · exact absurd (Compose.projAC_restartAt.mp hrc) no_restart
@@ -463,7 +456,7 @@ theorem accept_vote [S.Stock] {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) 
     (by rw [AC.optimisticConfirmation_mayVote, AC.blockReceipt_mayVote, ← hAC]
         exact AC.trace_mayVote_stock hac hy _ _)
     (by unfold AC.joined; rw [rt_optimistic, rt_blockReceipt, hrt]; exact bot_le)
-    (by rw [AC.vs_optimistic, AC.vs_blockReceipt, hs1]; exact_mod_cast hv)
+    (by rw [(AC.optimistic_keeps _ _ _).1, (AC.blockReceipt_keeps _ _ _).1, hs1]; exact_mod_cast hv)
     (by rw [hs1, ht]; change _ ≤ (4 * 3 * 1 + 3 : Int); dsimp only [Time] at hk ⊢; omega)
     (by rw [hs1]; exact Nat.one_pos) (by rw [hs1, hfr]; exact hready _)
   refine ⟨k + 1, e, ⟨ℓ, hcAC, ?_⟩, hes.trans hs1, ht ▸ hk⟩
@@ -527,7 +520,7 @@ theorem vote_time [S.Stock] {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) {j
   obtain ⟨ℓ, hc, he⟩ := hv
   have hsl : e.msg.slot = (({ S with vote := AsChainShape.stock } : Setup).params
       (pubOf env) one_le_card).slot ((tr S).time j) :=
-    (AC.castAt_specU hac.toU hy ⟨hc, he⟩).2.1
+    (AC.castAt_spec hac hy ⟨hc, he⟩).2.1
   rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hs with h0 | h1
   · have h0' := slot_int (S := S) ((rhoc_run (S := S)).time_nonneg j)
     rw [← hsl, h0] at h0'

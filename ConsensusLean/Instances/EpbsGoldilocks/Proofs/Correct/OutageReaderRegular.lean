@@ -68,40 +68,6 @@ private theorem restored_gate_holder_stamped {r : (epbsSystem ep V).Run}
     huse honest hheads (consumes b hbs) (hdeadline.trans (by rw [hjd]; dsimp only [d]; linarith))
   exact ⟨b, u, hheads ▸ hu, hbs, hbk⟩
 
-open Classical in
-/-- Every retained holder of a restored slot participates in the actual regular gate.
-Turnout needs a held ballot, not a resolved target. -/
-theorem restored_gate_holder_participants {r : (epbsSystem ep V).Run}
-    (hv : (epbsSystem ep V).Valid r) {b₁ : Time} (post : PostStopService r b₁)
-    {y : V} {s j : Nat} (hs : 1 ≤ s)
-    {use : LogEntry (Family.params (Reads.atCut r y j))}
-    {ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j)))}
-    (he : r.2.events[j]? = some (.tick y (4 * r.1.ΔAC * s + 6 * r.1.ΔAC)))
-    (haw : r.2.point.AwakeOnClosed y (4 * r.1.ΔAC * s) (4 * r.1.ΔAC * s + 6 * r.1.ΔAC))
-    (hrestore : b₁ ≤ 4 * r.1.ΔAC * s + r.1.ΔAC)
-    (huse : (eventLog r y j)[0]? = some use)
-    (honest : r.2.point.HonestAt y (evtTime r j))
-    (consumes : ∀ b : HeadVote (Fintype.card V), b.slot = s →
-      Consumes use (evtTime r j) (.head b)) :
-    let Δ := r.1.ΔAC
-    let d := 4 * Δ * s + 6 * Δ
-    let η := (12 * (ep.k : Time) + 7) * Δ
-    let c := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
-    let H := (r.2.sel (.c1 s)).filter (fun k => r.2.key k ∈ (r.2.point.retain d).readyAt c d)
-    H ⊆ ((eraseState use.acPre).headView (eraseFrame ℓ.frame) s ⊤).participants := by
-  intro Δ d η c H k hk
-  obtain ⟨b, u, hu, hbs, hbk⟩ := restored_gate_holder_stamped hv post hs he haw hrestore
-    huse honest consumes k hk
-  have haw' : r.1.awake y d = true := haw d (by dsimp only [d]; linarith [r.1.ΔAC_pos]) le_rfl
-  have hheads := (tick_first_payload_state hv he haw' huse).2.2.2
-  refine Finset.mem_image.mpr ⟨b, ?_, hbk⟩
-  change b ∈ ((eraseState use.acPre).headView (eraseFrame ℓ.frame) s ⊤).held
-  unfold State.headView Pool.read
-  refine (@List.mem_dedup _ (@instDecidableEqBallot _ Node
-    (fun a b => Classical.propDecidable (a = b))) _ _).mpr ?_
-  exact List.mem_map.mpr ⟨(b, u), List.mem_filter.mpr ⟨hheads.symm ▸ hu,
-    decide_eq_true ⟨hbs, WithBot.coe_lt_coe.mpr (WithTop.coe_lt_top u)⟩⟩, rfl⟩
-
 /-- A raw regular result, including one vetoed by the writer, is comparable with the
 protected read when opponents account for at most half of the actual participants and every
 resolved ballot outside the opponents extends the read. The result's own strict majority
@@ -248,54 +214,6 @@ theorem outage_regular_fast_lock_compatible {r : (epbsSystem ep V).Run} {T b₀ 
   obtain ⟨b, _, j, hj, hs, hready, he, hl⟩ :=
     outage_regular_fast_writer_cast clean.1 hout hz written fast hk hf hstart hvote htime
   exact run_extends_total clean (cast b j hj he hs hready) hl
-
-open Classical ProtocolBlocks in
-/-- Compare the stored historical lock, using the serviced prefix for a slow lock
-and the retained cast of its actual writer for a fast lock. -/
-theorem outage_historical_target_compatible {r : (epbsSystem ep V).Run}
-    {avail : PayloadId → Time → Prop} (clean : CleanRun r) (adm : Relayed r avail)
-    {T b₀ b₁ : Time} (hout : OutagePolicy r T b₀ b₁) (hn : 0 < (Model.pubOf r.1).n)
-    (pre : ACServiceBefore r b₀) {σ : Nat} {a P : Node} {y : V}
-    (kernel : PrefixKernel r b₀) (origin : OriginBy r b₀ σ P) (below : RunExtends r a P) :
-    let sp := clock ep (Model.pubOf r.1) hn
-    let w := outageWinStart sp b₀ r.2.horizon
-    let z := outageWinEnd sp b₁ r.2.horizon
-    let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
-    let c := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
-    sp.ts σ ≤ T → y ∈ (r.2.point.retain z).readyAt c z →
-    ∀ n (l : Lock), n ≤ r.2.events.length → r.2.cutTime n ≤ z →
-      l ∈ (Reads.atCut r y n).node.ac.locks →
-      T < sp.ts l.slot → w ≤ sp.ts l.slot → sp.ts l.slot + sp.Δ < b₁ →
-      CompatibleNodes r a ⟨(Reads.atCut r y n).node.fg.F.root, .pending⟩ →
-      max 0 (z - η) ≤ sp.ts l.slot → sp.ts l.slot + sp.Δ ≤ z →
-      OutageHolderLine (r := r) hn T b₀ b₁ a n →
-      CompatibleNodes r a l.target := by
-  intro sp w z η c hσ hy n l hlen hcut hl hT hw hb hfloor hlook hvote line
-  cases hf : l.fast
-  · exact outage_historical_slow_target_compatible clean adm hout hn pre kernel origin below
-      hσ hy n l hlen hcut hl hf hT hw hb hfloor
-  have hv := clean.1
-  have hhon := (outage_holder_window hout hn hv.horizon_nonneg hy).2 _ hcut
-  obtain ⟨v, i, q, x, written, _, fast⟩ := lock_writer_atCut_fast hv hlen hhon hl
-  obtain ⟨hin, hi, _, _, hslot, _, hconf, _⟩ := writtenBy_iff.mp written
-  have hz : z ≤ r.2.horizon := outageWinEnd_le_horizon sp b₁ r.2.horizon
-  have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-  have ht : evtTime r i ≤ z :=
-    (laws.cutTime_mono (i + 1) n (Nat.succ_le_of_lt hin) hlen).trans hcut
-  have hstart : max 0 (z - η) ≤ 4 * r.1.ΔAC * q.slot := hslot.symm ▸ hlook
-  have hv : 4 * r.1.ΔAC * q.slot + r.1.ΔAC ≤ z := hslot.symm ▸ hvote
-  have cast {j : Nat} {b : HeadVote (Fintype.card V)} (hj : j ≤ i) (he : EmittedAt r b j)
-      (hs : b.slot = q.slot) (hr : r.2.key b.signer ∈ (r.2.point.retain z).readyAt c z) :
-      RunExtends r a b.target :=
-    line.cast_extends (hj.trans_lt hin) he hr ((hs.trans hslot).symm ▸ hT)
-      ((hs.trans hslot).symm ▸ hw) ((laws.cutTime_mono (j + 1) (i + 1)
-        (Nat.succ_le_succ hj) (Nat.succ_le_of_lt hi)).trans ht)
-  rcases Compat.confirms_iff.mp hconf with ⟨hk, _⟩ | ⟨hk, _⟩
-  · exact outage_regular_fast_lock_compatible clean hout hz written fast hk hf hstart hv ht
-      (fun _ _ hj he hs hr => cast hj.le he hs hr)
-  · obtain ⟨b, _, j, hj, hs, hr, he, hbelow⟩ :=
-      outage_optimistic_writer_cast clean.1 hout hz written hk hstart hv ht
-    exact run_extends_total clean (cast hj he hs hr) hbelow
 
 end Consensus.EpbsGoldilocks.Correct
 

@@ -11,6 +11,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.DutyRelease
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Reach
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
+import ConsensusLean.Lemmas.Model.NodeInduction
 
 public section
 
@@ -615,101 +616,58 @@ private theorem signs_event {v : V} {i q : Nat} {a : FG.Att (Fintype.card V)}
 private theorem history_events (v : V) (i : Nat) :
     HasHistory (rho.ownKey v) ((rho.stateBefore i v).st.1 hn)
       (fun a => ∃ j q, j < i ∧ EngineSignsAt S rho hn v j q a) := by
-  induction i with
-  | zero =>
-    apply history_mono (history_initial S rho hn v)
+  -- the signings before `i + 1` are those before `i` and those of event `i`
+  have split {i : Nat} {a} : (∃ j q, j < i + 1 ∧ EngineSignsAt S rho hn v j q a) →
+      (∃ j q, j < i ∧ EngineSignsAt S rho hn v j q a) ∨ ∃ q, EngineSignsAt S rho hn v i q a := by
+    rintro ⟨j, q, hj, hs⟩
+    rcases Nat.lt_succ_iff_lt_or_eq.mp hj with h | rfl
+    · exact Or.inl ⟨j, q, h, hs⟩
+    · exact Or.inr ⟨q, hs⟩
+  refine rho.node_induction v (Q := fun i nd => HasHistory (rho.ownKey v) (nd.st.1 hn)
+    (fun a => ∃ j q, j < i ∧ EngineSignsAt S rho hn v j q a)) ?_ (fun i nd hi ih => ?_)
+    (fun i t he ih => ?_) (fun i o t he ih => ?_) (fun i t he ih => ?_) i
+  · apply history_mono (history_initial S rho hn v)
     rintro a ⟨j, q, hj, _⟩
     omega
-  | succ i ih =>
-    cases he : rho.events[i]? with
-    | none =>
-      have hst : rho.stateBefore (i + 1) = rho.stateBefore i := by
-        simp only [Model.Run.stateBefore, List.take_add_one, he, Option.toList_none,
-          List.append_nil]
-      rw [hst]
-      apply history_mono ih
-      rintro a ⟨j, q, hj, hs⟩
-      refine ⟨j, q, ?_, hs⟩
-      by_contra hnlt
-      have : j = i := by omega
-      subst j
-      obtain ⟨e, he', _⟩ := signs_event S rho hn hs
-      simp [he] at he'
-    | some e =>
-      rw [rho.stateBefore_succ he]
-      by_cases hv : e.node = v
-      · cases e with
-        | tick u t =>
-          change u = v at hv
-          subst u
-          simp only [Model.Run.step, Function.update_self, Model.Run.tick]
-          split
-          · apply history_release
-            apply history_mono (history_duties_sign S rho hn
-              ⟨(Model.protoOf (compiled (goldilocks S)) E).clock (rho.stateBefore i v).st t
-                (Model.mempool rho.inbox v t), (rho.stateBefore i v).seen⟩ _ ih)
-            rintro a ⟨j, q, hj, hs⟩
-            by_cases hji : j < i
-            · exact Or.inl ⟨j, q, hji, hs⟩
-            · have : j = i := by omega
-              subst j
-              obtain ⟨d, hd, hsign⟩ := signs_tick S rho hn he hs
-              exact Or.inr ⟨q, d, hd, hsign⟩
-          · rename_i hw
-            apply history_mono ih
-            rintro a ⟨j, q, hj, hs⟩
-            refine ⟨j, q, ?_, hs⟩
-            by_contra hnlt
-            have : j = i := by omega
-            subst j
-            obtain ⟨nd, hc, _⟩ := hs
-            cases hc with
-            | tick he' hw' hp =>
-              cases Option.some.inj (he'.symm.trans he)
-              exact hw hw'
-            | deliver he' hp => cases Option.some.inj (he'.symm.trans he)
-        | deliver u o t =>
-          change u = v at hv
-          subst u
-          simp only [Model.Run.step, Function.update_self, Model.Run.deliver]
-          apply history_release
-          have hprocess : HasHistory (rho.ownKey v)
-              (process ((rho.stateBefore i v).st.1 hn) o (Model.digests rho.hash o))
-              (fun a => ∃ j q, j < i ∧ EngineSignsAt S rho hn v j q a) := by
-            obtain ⟨hk, hr, ins, hi, he', hout⟩ := ih
-            exact ⟨(process_self _ _ _).trans hk, process_reachable _ _ _ hr,
-              ins, hi, (process_record _ _ _).trans he', hout⟩
-          apply history_mono (history_duties_sign S rho hn _ _ hprocess)
-          rintro a ⟨j, q, hj, hs⟩
-          by_cases hji : j < i
-          · exact Or.inl ⟨j, q, hji, hs⟩
-          · have : j = i := by omega
-            subst j
-            obtain ⟨d, hd, hsign⟩ := signs_deliver S rho hn he hs
-            exact Or.inr ⟨q, d, hd, hsign⟩
-        | restart u t =>
-          change u = v at hv
-          subst u
-          simp only [Model.Run.step, Function.update_self]
-          apply history_mono (history_restore S rho hn _ t ih)
-          rintro a ⟨j, q, hj, hs⟩
-          refine ⟨j, q, ?_, hs⟩
-          by_contra hnlt
-          have : j = i := by omega
-          subst j
-          obtain ⟨nd, hc, _⟩ := hs
-          cases hc with
-          | tick he' hw hp => cases Option.some.inj (he'.symm.trans he)
-          | deliver he' hp => cases Option.some.inj (he'.symm.trans he)
-      · apply history_mono (history_step S rho hn _ e v ih)
-        rintro a ⟨j, q, hj, hs⟩
-        refine ⟨j, q, ?_, hs⟩
-        by_contra hnlt
-        have : j = i := by omega
-        subst j
-        obtain ⟨e', he', hv'⟩ := signs_event S rho hn hs
+  · refine history_mono ih fun a h => (split h).resolve_right ?_
+    rintro ⟨q, hs⟩
+    obtain ⟨e, he, hv⟩ := signs_event S rho hn hs
+    exact hi e he hv
+  · simp only [Model.Run.tick]
+    split
+    · apply history_release
+      apply history_mono (history_duties_sign S rho hn
+        ⟨(Model.protoOf (compiled (goldilocks S)) E).clock (rho.stateBefore i v).st t
+          (Model.mempool rho.inbox v t), (rho.stateBefore i v).seen⟩ _ ih)
+      exact fun a h => (split h).imp_right fun ⟨q, hs⟩ =>
+        have ⟨d, hd, hsign⟩ := signs_tick S rho hn he hs
+        ⟨q, d, hd, hsign⟩
+    · rename_i hw
+      refine history_mono ih fun a h => (split h).resolve_right ?_
+      rintro ⟨q, nd, hc, _⟩
+      cases hc with
+      | tick he' hw' hp =>
         cases Option.some.inj (he'.symm.trans he)
-        exact hv hv'
+        exact hw hw'
+      | deliver he' hp => cases Option.some.inj (he'.symm.trans he)
+  · simp only [Model.Run.deliver]
+    apply history_release
+    have hprocess : HasHistory (rho.ownKey v)
+        (process ((rho.stateBefore i v).st.1 hn) o (Model.digests rho.hash o))
+        (fun a => ∃ j q, j < i ∧ EngineSignsAt S rho hn v j q a) := by
+      obtain ⟨hk, hr, ins, hi, he', hout⟩ := ih
+      exact ⟨(process_self _ _ _).trans hk, process_reachable _ _ _ hr,
+        ins, hi, (process_record _ _ _).trans he', hout⟩
+    apply history_mono (history_duties_sign S rho hn _ _ hprocess)
+    exact fun a h => (split h).imp_right fun ⟨q, hs⟩ =>
+      have ⟨d, hd, hsign⟩ := signs_deliver S rho hn he hs
+      ⟨q, d, hd, hsign⟩
+  · refine history_mono (history_restore S rho hn _ t ih) fun a h =>
+      (split h).resolve_right ?_
+    rintro ⟨q, nd, hc, _⟩
+    cases hc with
+    | tick he' hw hp => cases Option.some.inj (he'.symm.trans he)
+    | deliver he' hp => cases Option.some.inj (he'.symm.trans he)
 
 /-- The FG store at every engine event boundary is reachable, independently of wire validity. -/
 theorem stateAt_fg_reachable (v : V) (i : Nat) :
@@ -1070,65 +1028,42 @@ private theorem signs_of_deliver {v : V} {i q : Nat} {t : Time} {o d a}
 private theorem queued_before (v : V) (i : Nat) :
     Queued ((rho.stateBefore i v).st.1 hn)
       (fun a => ∃ j q, j < i ∧ EngineSignsAt S rho hn v j q a) := by
-  induction i with
-  | zero => constructor <;> intro _ h <;> cases h
-  | succ i ih =>
-    have hold : ∀ a, (∃ j q, j < i ∧ EngineSignsAt S rho hn v j q a) →
-        ∃ j q, j < i + 1 ∧ EngineSignsAt S rho hn v j q a := by
-      rintro a ⟨j, q, hj, hs⟩
-      exact ⟨j, q, by omega, hs⟩
-    cases he : rho.events[i]? with
-    | none =>
-      have hst : rho.stateBefore (i + 1) = rho.stateBefore i := by
-        simp only [Model.Run.stateBefore, List.take_add_one, he, Option.toList_none,
-          List.append_nil]
-      rw [hst]
-      exact queued_mono ih hold
-    | some e =>
-      rw [rho.stateBefore_succ he]
-      cases e with
-      | tick u t =>
-        by_cases hu : v = u
-        · subst u
-          simp only [Model.Run.step, Function.update_self, Model.Run.tick]
-          split
-          · rename_i hw
-            apply queued_release
-            apply queued_mono (queued_duties S rho hn
-              ⟨(Model.protoOf (compiled (goldilocks S)) E).clock (rho.stateBefore i v).st t
-                (Model.mempool rho.inbox v t), (rho.stateBefore i v).seen⟩ _ ih)
-            rintro a (ha | ⟨q, d, hd, hs⟩)
-            · exact hold a ha
-            · exact ⟨i, q, by omega, signs_of_tick S rho hn he hw hd hs⟩
-          · exact queued_mono ih hold
-        · simpa only [Model.Run.step, Function.update_of_ne hu] using queued_mono ih hold
-      | deliver u o t =>
-        by_cases hu : v = u
-        · subst u
-          simp only [Model.Run.step, Function.update_self, Model.Run.deliver]
-          apply queued_release
-          have hprocess : Queued
-              (process ((rho.stateBefore i v).st.1 hn) o (Model.digests rho.hash o))
-              (fun a => ∃ j q, j < i ∧ EngineSignsAt S rho hn v j q a) :=
-            queued_transfer (process_self _ _ _) (fun w => (process_att _ _ _ w).mp)
-              (process_held _ _ _) ih
-          apply queued_mono (queued_duties S rho hn
-            ⟨(Model.protoOf (compiled (goldilocks S)) E).process (rho.stateBefore i v).st o
-              (Model.digests rho.hash o), (rho.stateBefore i v).seen ++ [o]⟩ _ hprocess)
-          rintro a (ha | ⟨q, d, hd, hs⟩)
-          · exact hold a ha
-          · exact ⟨i, q, by omega, signs_of_deliver S rho hn he hd hs⟩
-        · simpa only [Model.Run.step, Function.update_of_ne hu] using queued_mono ih hold
-      | restart u t =>
-        by_cases hu : v = u
-        · subst u
-          simp only [Model.Run.step, Function.update_self]
-          refine ⟨fun w hw => ?_, fun a ha => ?_⟩
-          · obtain ⟨a, he', hv, ha⟩ := ih.1 w ((restore_att _ _ _ _).mp hw)
-            exact ⟨a, he', hv.trans (history_events S rho hn v i).1, hold a ha⟩
-          · obtain ⟨hv, ha⟩ := ih.2 a ((restore_held _ _ _) ▸ ha)
-            exact ⟨hv.trans (history_events S rho hn v i).1, hold a ha⟩
-        · simpa only [Model.Run.step, Function.update_of_ne hu] using queued_mono ih hold
+  have hold (i : Nat) : ∀ a, (∃ j q, j < i ∧ EngineSignsAt S rho hn v j q a) →
+      ∃ j q, j < i + 1 ∧ EngineSignsAt S rho hn v j q a :=
+    fun a ⟨j, q, hj, hs⟩ => ⟨j, q, by omega, hs⟩
+  refine rho.node_induction v (Q := fun i nd => Queued (nd.st.1 hn)
+    (fun a => ∃ j q, j < i ∧ EngineSignsAt S rho hn v j q a))
+    (by constructor <;> intro _ h <;> cases h) (fun i nd _ ih => queued_mono ih (hold i))
+    (fun i t he ih => ?_) (fun i o t he ih => ?_) (fun i t he ih => ?_) i
+  · simp only [Model.Run.tick]
+    split
+    · rename_i hw
+      apply queued_release
+      apply queued_mono (queued_duties S rho hn
+        ⟨(Model.protoOf (compiled (goldilocks S)) E).clock (rho.stateBefore i v).st t
+          (Model.mempool rho.inbox v t), (rho.stateBefore i v).seen⟩ _ ih)
+      rintro a (ha | ⟨q, d, hd, hs⟩)
+      · exact hold i a ha
+      · exact ⟨i, q, by omega, signs_of_tick S rho hn he hw hd hs⟩
+    · exact queued_mono ih (hold i)
+  · simp only [Model.Run.deliver]
+    apply queued_release
+    have hprocess : Queued
+        (process ((rho.stateBefore i v).st.1 hn) o (Model.digests rho.hash o))
+        (fun a => ∃ j q, j < i ∧ EngineSignsAt S rho hn v j q a) :=
+      queued_transfer (process_self _ _ _) (fun w => (process_att _ _ _ w).mp)
+        (process_held _ _ _) ih
+    apply queued_mono (queued_duties S rho hn
+      ⟨(Model.protoOf (compiled (goldilocks S)) E).process (rho.stateBefore i v).st o
+        (Model.digests rho.hash o), (rho.stateBefore i v).seen ++ [o]⟩ _ hprocess)
+    rintro a (ha | ⟨q, d, hd, hs⟩)
+    · exact hold i a ha
+    · exact ⟨i, q, by omega, signs_of_deliver S rho hn he hd hs⟩
+  · refine ⟨fun w hw => ?_, fun a ha => ?_⟩
+    · obtain ⟨a, he', hv, ha⟩ := ih.1 w ((restore_att _ _ _ _).mp hw)
+      exact ⟨a, he', hv.trans (history_events S rho hn v i).1, hold i a ha⟩
+    · obtain ⟨hv, ha⟩ := ih.2 a ((restore_held _ _ _) ▸ ha)
+      exact ⟨hv.trans (history_events S rho hn v i).1, hold i a ha⟩
 
 /-- The node key at an actual duty boundary is its own engine key. -/
 theorem cut_self {v : V} {i p : Nat} {nd}

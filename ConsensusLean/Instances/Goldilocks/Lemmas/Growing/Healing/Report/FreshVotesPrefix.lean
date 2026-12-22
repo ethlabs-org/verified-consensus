@@ -99,9 +99,9 @@ theorem honest_prefix_of_finality_before_at
   have hsub := RunTrace.honestBlocks_upTo_subset (H := H) hrun.time_mono hd
   have hri := (Compose.Growing.acRun_upTo hrun hnc hd).localRun
   have hcast : AC.CastAt (tr.projAC.upTo (tr.time i)) y i ell e := ⟨hci, hc.2⟩
-  have hslot := (AC.castAt_specU hri.toU hy hcast).2.1.symm.trans hes
+  have hslot := (AC.castAt_spec hri hy hcast).2.1.symm.trans hes
   change sp.slot (tr.time i) = s + 1 at hslot
-  have ht := AC.vote_time_leU hri.toU hy ⟨ell, hcast⟩
+  have ht := AC.vote_time_le hri hy ⟨ell, hcast⟩
   change tr.time i ≤ sp.ts (sp.slot (tr.time i)) + sp.Δ at ht
   rw [hslot] at ht
   have hstart : sp.ts (s + 1 : Nat) ≤ tr.time i :=
@@ -115,7 +115,7 @@ theorem honest_prefix_of_finality_before_at
     intro x hx j ev hv hs
     obtain ⟨ellx, hcx, hex⟩ := hv
     obtain ⟨hjd, hcx'⟩ := (Trace.upTo_callAt _).mp hcx
-    obtain ⟨R, hR, hRr, _⟩ := AC.honest_headU hS.run.toU hx ⟨ellx, hcx, hex⟩
+    obtain ⟨R, hR, hRr, _⟩ := AC.honest_head hS.run hx ⟨ellx, hcx, hex⟩
     obtain ⟨R', hR', hR'r, hBR⟩ := hheads x j ev (hrun.antitone hjd hx) ⟨ellx, hcx', hex⟩ hs
     have he : R' = R := hcoh.1 hR' (hsub hR) (hR'r.trans hRr.symm)
     exact ⟨R, hR, hRr, RunTrace.anc_upTo_of_right hrun.toLocalRun hnc hd hR (he ▸ hBR)⟩

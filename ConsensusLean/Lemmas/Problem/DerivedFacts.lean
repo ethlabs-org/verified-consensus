@@ -24,9 +24,6 @@ theorem map_eq {β : Type} (f : List α → List β) :
     tr.map f = ⟨tr.point, tr.cuts, tr.cutTime, fun g v i => f (tr.read g v i)⟩ := by rfl
 
 @[simp] theorem map_point {β : Type} (f : List α → List β) : (tr.map f).point = tr.point := by rfl
-@[simp] theorem map_cuts {β : Type} (f : List α → List β) : (tr.map f).cuts = tr.cuts := by rfl
-@[simp] theorem map_cutTime {β : Type} (f : List α → List β) :
-    (tr.map f).cutTime = tr.cutTime := by rfl
 @[simp] theorem map_read {β : Type} (f : List α → List β) (g : Id) (v : V) (i : Nat) :
     (tr.map f).read g v i = f (tr.read g v i) := by rfl
 

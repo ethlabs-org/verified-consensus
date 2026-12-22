@@ -6,7 +6,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WriteMode
 
 public section
 
@@ -52,7 +51,7 @@ theorem fastLock_mem_updateConfirmation_floor {A : ACState sp.n} {Φ : Frm sp.n 
         rcases hmax' P ⟨⟨hPp, hnv⟩, hPf⟩ (Ne.symm hne') with h₃ | ⟨h₃, h₄⟩ <;> omega
   rw [updateConfirmation_locks_of_some hconf]
   exact ⟨_, le_fastExpiry sp _ Φ t u hcap hu, ⟨P.root, u, true, _⟩,
-    Or.inr ⟨_, mem_newLocksM.2 (Or.inl ⟨rfl, P, hD, rfl⟩), rfl⟩, P, hPt, rfl,
+    Or.inr ⟨_, mem_newLocks.2 (Or.inl ⟨P, hD, rfl⟩), rfl⟩, P, hPt, rfl,
     hlive.trans (le_fastExpiry sp _ Φ t u hcap hu), by rw [hva]⟩
 
 end Consensus.Goldilocks.AC

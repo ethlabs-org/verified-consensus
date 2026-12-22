@@ -476,36 +476,6 @@ theorem statusCoverLater_of_service (hv : (epbsSystem ep V).Valid r)
     (fun b j' _ hb hlt => hBA L n hL (hQz L n hL) b j' hb
       ((cutTime_le hv (by omega) (emittedAt_lt_length hv hc)).trans hjz) hlt) hprior
 
-/-- `castViewMajority_above_of_service` in a drained run. -/
-theorem castViewMajority_above_of_casts (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z)
-    (hcast : ∀ s, 1 ≤ s → g ≤ 4 * r.1.ΔAC * (s - 1 : Nat) →
-      4 * r.1.ΔAC * s + 3 * r.1.ΔAC ≤ z → ∀ k ∈ r.2.sel (.c1 s),
-        r.2.point.HonestAt (r.2.key k) r.2.horizon →
-        ∃ a j, EmittedAt r a j ∧ a.signer = k ∧ a.slot = s)
-    (v : V) (i : Nat) (q : Tally (Fintype.card V)) (s : Nat) (hi : i < r.2.events.length)
-    (hvh : r.2.point.HonestAt v (r.2.cutTime (i + 1))) (hq : q ∈ Reads.talliesAt r v i)
-    (hk : q.kind = .voter) (hs : q.slot = s) (hs1 : 1 ≤ s) (hg : g ≤ 4 * r.1.ΔAC * (s - 1 : Nat))
-    (hdz : 4 * r.1.ΔAC * s + 3 * r.1.ΔAC ≤ z)
-    {c₂ : HeadVote (Fintype.card V)} (hqe : q.emittedHead = some c₂)
-    (hAbove : ∀ a j, EmittedAt r a j → a.slot = s →
-      r.2.point.HonestAt (r.2.key a.signer) r.2.horizon →
-      ∃ R ∈ q.frame.tree, ∀ R₀ ∈ HonestBlocks r, R₀.root = R.root →
-        ∀ B ∈ HonestBlocks r, B.root = a.target.root → Goldilocks.Anc (HonestBlocks r) R₀ B)
-    (hShape : ∀ a j, EmittedAt r a j → a.slot = s →
-      r.2.point.HonestAt (r.2.key a.signer) r.2.horizon →
-      ∀ B ∈ HonestBlocks r, B.root = a.target.root →
-        B.slot ≤ a.slot ∧ (B.slot = a.slot → a.target.status = .pending)) :
-    ∃ H ⊆ q.heads.participants, q.heads.participants.card < 2 * H.card ∧
-      (r.2.sel (.c1 s)).card < 2 * H.card ∧
-      ∀ k ∈ H, k ∈ r.2.sel (.c1 s) ∧ r.2.point.HonestAt (r.2.key k) r.2.horizon ∧
-        ∃ a ∈ q.heads.held, a.signer = k ∧ a.slot = s ∧ a ∈ q.heads.support ∧
-          (∀ a' ∈ q.heads.held, a'.signer = k → a' = a) ∧
-          (∃ X ∈ q.frame.tree, X.root = a.target.root) ∧ ∃ j < i, EmittedAt r a j :=
-  castViewMajority_above_of_service hv hnc hD.2.2.1 hD.2.2.2.1.1 hcast v i q s hi hvh
-    hq hk hs hs1 hg hdz hqe hAbove hShape
-
 /-- `statusCoverLater_of_service` in a drained run. -/
 theorem statusCoverLater_of_drained (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}

@@ -156,19 +156,6 @@ theorem upTo_tickAtWith {labels : EventLabels A} {y : Fin P.n} {j : Nat} {t : Ti
     (tr.upTo d).TickAtWith labels y j t ↔ t ≤ d ∧ tr.TickAtWith labels y j t := by
   simp only [TickAtWith, upTo_groupAtWith, exists_and_left]
 
-/-- Signing ticks retain the supplied engine-event calendar under restriction. -/
-theorem upTo_signTickAtWith {labels : EventLabels A} {y : Fin P.n} {j : Nat} {t : Time} :
-    (tr.upTo d).SignTickAtWith labels y j t ↔ t ≤ d ∧ tr.SignTickAtWith labels y j t := by
-  simp only [SignTickAtWith, upTo_groupAtWith, exists_and_left]
-
-/-- A prefix keeps the same due flag on each retained engine-event tick group. -/
-theorem upTo_signCalendarAtWith {labels : EventLabels A}
-    {H : Time → Set (Fin P.n)} {sign : Fin P.n → Time → Bool}
-    (h : tr.SignCalendarAtWith labels H sign) :
-    (tr.upTo d).SignCalendarAtWith labels H sign := by
-  intro y j t x due hy hg
-  exact h y j t x due hy (upTo_groupAtWith.mp hg).2
-
 /-- An own publication before the horizon keeps the original event supplier. -/
 theorem upTo_ownPublicationAtWith (hmono : Monotone tr.time) {labels : EventLabels A}
     {y : Fin P.n} {j : Nat} {t : Time} (htd : t ≤ d)

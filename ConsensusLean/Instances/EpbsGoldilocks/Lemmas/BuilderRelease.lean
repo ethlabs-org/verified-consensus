@@ -1233,18 +1233,6 @@ private theorem stamp_ne_top_source {α : Type} (entries : List (α × Time)) (o
   intro u rfl e he
   exact ite_eq_right (fun ho => (hn ⟨e, he, ho⟩).elim)
 
-private theorem mem_headView_support {n : Nat} (A : State n) (Φ : Frame n) (s : Nat)
-    (a : HeadVote n) : a ∈ (A.headView Φ s ⊤).support ↔
-      (∃ t, (a, t) ∈ A.heads ∧ a.slot = s ∧ Goldilocks.AC.ETime.of t < ⊤) ∧
-      A.headStamp Φ a < ⊤ := by
-  unfold State.headView Pool.read
-  simp only [Finset.mem_filter, List.mem_toFinset, List.mem_map, List.mem_filter]
-  constructor
-  · rintro ⟨⟨⟨v,t⟩, ⟨hm, ht⟩, rfl⟩, hs⟩
-    exact ⟨⟨t, hm, of_decide_eq_true ht⟩, hs⟩
-  · rintro ⟨⟨t, hm, ht⟩, hs⟩
-    exact ⟨⟨(a,t), ⟨hm, decide_eq_true ht⟩, rfl⟩, hs⟩
-
 private theorem headView_source {n : Nat} (A : State n) (Φ : Frame n) (s : Nat)
     (a : HeadVote n) (ha : a ∈ (A.headView Φ s ⊤).support) :
     (∃ t, (a, t) ∈ A.heads) ∧ A.headStamp Φ a < ⊤ := by

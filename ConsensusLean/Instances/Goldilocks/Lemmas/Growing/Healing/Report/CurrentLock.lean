@@ -83,7 +83,7 @@ private theorem older_lock_prefix_transfer_primed (holder : l.slot < p) :
   have hc' := AC.upTo_castAt.mpr ⟨le_rfl, hc⟩
   have hPhi := Compose.Growing.frameIn_at hrun hnc hy hc.1
   have hsub := RunTrace.honestBlocks_upTo_subset (H := H) hrun.time_mono hd
-  have hslot : sp.slot (tr.time i) = p := ((AC.castAt_specU hr.toU hy hc').2.1).symm.trans hes
+  have hslot : sp.slot (tr.time i) = p := ((AC.castAt_spec hr hy hc').2.1).symm.trans hes
   obtain ⟨l₀, hl₀, hs, B₀, hB₀, hBr₀, C, hC, hCr, hCB⟩ :=
     AC.readPoint_locks_below_stored hr hy hc'
       (by change 0 < sp.slot (tr.time i); rw [hslot]; exact hp0) l hl
@@ -128,7 +128,7 @@ private theorem older_lock_prefix_transfer_primed (holder : l.slot < p) :
   have hAD : Anc (tr.HonestBlocksAt H) A D :=
     (AC.viableAncestor_anc hW.1 hD).2.mono hW.2
   have hhigh : tr.time i ≤ sp.ts p + sp.Δ := by
-    have ht := AC.vote_time_leU hr.toU hy ⟨ell, hc'⟩
+    have ht := AC.vote_time_le hr hy ⟨ell, hc'⟩
     change tr.time i ≤ sp.ts (sp.slot (tr.time i)) + sp.Δ at ht
     rwa [hslot] at ht
   have htime : tr.time kP = sp.ts p := by

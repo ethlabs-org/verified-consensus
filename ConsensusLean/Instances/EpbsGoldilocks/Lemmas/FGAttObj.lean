@@ -45,11 +45,6 @@ theorem not_isFGAtt_of_signer {o : Object n} {k : Fin n} (hs : o.signer? = some 
   · rw [Model.Obj.signer?, h] at hs; cases hs
   · exact ha a h
 
-/-- An AC message is delivered with the AC delay. -/
-theorem not_isFGAtt_of_ac {o : Object n} {m : Message n} (h : o.msg = .data (.ac m)) :
-    ¬ isFGAtt o :=
-  not_isFGAtt_of_ne (by rw [h]; nofun) (fun _ => by rw [h]; nofun)
-
 end Consensus.EpbsGoldilocks.Wire
 
 end

@@ -140,7 +140,7 @@ theorem honest_votes_eq_proposal_kernel
   have hne : (ℓy.frame.viableTree (AC.voterBlockTree sp e.readPoint ℓy.frame s)).Nonempty :=
     ⟨P, hstep₀.1.1⟩
   rw [AC.viableTree_voteDomain_eq_of_viable hne] at hXend
-  have hspec := AC.castAt_head_of_viableU (acRun.upTo (run.time_nonneg j)).localRun.toU hy
+  have hspec := AC.castAt_head_of_viable (acRun.upTo (run.time_nonneg j)).localRun hy
     (AC.upTo_castAt.2 ⟨le_rfl, hcast⟩) (hes ▸ hne)
   rw [hes] at hspec
   rw [hspec]

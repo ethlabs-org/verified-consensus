@@ -34,8 +34,8 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Heal
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.Defs
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.StoreCache
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Quorum
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.HeldChains
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
@@ -121,7 +121,7 @@ private theorem hj_anc {A W : NodeBlock P ACP} (h : st.Anc A W) :
     obtain ⟨h1, h2, hpar⟩ := hp
     obtain ⟨-, -, -, hst⟩ := Healing.Store.step_σ hr h2 hpar
     have hle := Healing.h_le_of_store_anc hr hAW'
-    have hjh := Healing.Store.hj_lt_h hr h1
+    have hjh := ProtocolBlocks.hj_lt_h hr h1
     rcases (Store.step_fields hst).2 with ⟨e2, e1⟩ | ⟨-, e1⟩
     · rcases ih with ⟨f1, f2⟩ | f
       · exact Or.inl ⟨e1.trans f1, e2.trans f2⟩
@@ -132,7 +132,7 @@ private theorem hj_anc {A W : NodeBlock P ACP} (h : st.Anc A W) :
 private theorem hj_eq_of_anc {A W : NodeBlock P ACP} (hW : W ∈ st.tree) (h : st.Anc A W)
     (hh : (st.σ W.root).h = (st.σ A.root).h) :
     (st.σ W.root).hj = (st.σ A.root).hj ∧ (st.σ W.root).J = (st.σ A.root).J := by
-  have hjh := Healing.Store.hj_lt_h hr hW
+  have hjh := ProtocolBlocks.hj_lt_h hr hW
   rcases hj_anc hr h with h' | h'
   · exact h'
   · omega
@@ -152,7 +152,7 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
   have hcoh := (Goldilocks.Store.accepted_tree _ _ _ _ hr).2.1
   have hroot : ∀ {X Y : NodeBlock P ACP}, X ∈ st.tree → Y ∈ st.tree → X.root = Y.root →
       X = Y := fun hX hY he => hcoh.1 hX hY he
-  have hjh := Healing.Store.hj_lt_h hr hW
+  have hjh := ProtocolBlocks.hj_lt_h hr hW
   obtain ⟨-, hJm, -, ⟨X, hX, hXJ, hXj⟩, -⟩ := cache_invariants _ _ _ _ hr
   have hJ : (st.σ st.J.root).h = st.hj ∧ (st.σ st.J.root).Th = st.J.root := by
     rcases Goldilocks.Store.J_self_entry hr with ⟨-, h0⟩ | h
@@ -204,7 +204,7 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
         { st.σ W.root with s := B.slot }).fin (st.σ W.root).hj) := by
     intro hb hpend
     obtain ⟨hb0, hb1⟩ := hb
-    have hXh := Healing.Store.hj_lt_h hr hX
+    have hXh := ProtocolBlocks.hj_lt_h hr hX
     obtain ⟨Y, hY, hYX, hYh, hYT⟩ :=
       Goldilocks.Store.entry_at_height _ _ hr hX (h := st.hj + 1) (by omega) (by omega)
     obtain ⟨pr, hpr⟩ : ∃ pr, Y.parent = some pr := by
@@ -269,7 +269,7 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
     obtain rfl := Option.some.inj ((ProtocolBlocks.held_certified hr hA).1.symm.trans hσA)
     have hAlt := (chain_invariants P.fg _ _ hσA).2.2.2.2.2.2.2.1 _ hAp
     have hAle := Healing.h_le_of_store_anc hr hAYp
-    have hAj := Healing.Store.hj_lt_h hr hA
+    have hAj := ProtocolBlocks.hj_lt_h hr hA
     have hAT := Healing.Th_eq_of_anc hr hAYp (by dsimp only at hAlt; omega)
     refine P.fg.quorum.on_mono (fun v hv => ?_)
       (sameEntryAs_iff.1 hsame A hA (by dsimp only at hAlt; omega) (by rw [← hAT, hYpT, hWT]) _ hQf)
@@ -510,7 +510,7 @@ theorem proposal_viable_at_call_with_early_at
     have haq' : ACTrace.AcceptAt (tr.projAC.upTo (tr.time i)) y q P := by
       obtain ⟨ellq, hcq, heq⟩ := haq
       exact ⟨ellq, (Trace.upTo_callAt _).mpr ⟨hrun.time_mono hqi, hcq⟩, heq⟩
-    exact AC.mem_tree_of_acceptAtU sp hri.localRun.toU hy haq' hqi hci hFP'
+    exact AC.mem_tree_of_acceptAt sp hri.localRun hy haq' hqi hci hFP'
   have hPyi : P ∈ (tr.state y i).fg.tree := by
     rw [hfi, Node.frame_eq, Store.toFrame_tree] at hPy
     exact hPy.1
@@ -569,12 +569,12 @@ theorem proposal_viable_at_cast_primed_at'
   have hri := (Compose.Growing.goldilocks_ac_projection_from hrun hnc).upTo
     (hrun.time_nonneg i)
   have hci := AC.upTo_castAt.mpr ⟨le_rfl, hc⟩
-  have hslot : e.msg.slot = sp.slot (tr.time i) := (AC.castAt_specU hri.localRun.toU hy hci).2.1
+  have hslot : e.msg.slot = sp.slot (tr.time i) := (AC.castAt_spec hri.localRun hy hci).2.1
   have hslot' := hslot.symm.trans hes
   have hpT : sp.ts p ≤ tr.time i :=
     (AC.ts_le_iff_le_slot sp (hrun.time_nonneg i) _).2 (by rw [hslot'])
   have hhigh : tr.time i ≤ sp.ts p + sp.Δ := by
-    have ht := AC.vote_time_leU hri.localRun.toU hy ⟨ell, hci⟩
+    have ht := AC.vote_time_le hri.localRun hy ⟨ell, hci⟩
     change tr.time i ≤ sp.ts (sp.slot (tr.time i)) + sp.Δ at ht
     rwa [hslot'] at ht
   have hts : sp.ts s₀ ≤ sp.ts p := (AC.ts_le_iff sp).2 (by exact_mod_cast hsp)
@@ -582,7 +582,7 @@ theorem proposal_viable_at_cast_primed_at'
     (hframe.mono hts le_rfl) hrun hnc hsvc hf hnr (hm.trans hts) le_rfl hpb
     hz hdes hP hPs hy hc.1 hpT hhigh (fun hearly => by
       obtain ⟨Q, hQ, hQs, _⟩ :=
-        AC.cast_proposalU hri.localRun.toU hy hci (by rw [hes]; exact hearly)
+        AC.cast_proposal hri.localRun hy hci (by rw [hes]; exact hearly)
       rw [hes] at hQs
       exact proposal_frame_unique_at hrun hnc hz hdes hP hPs hp0 hy hc.1
         hhigh hQ hQs ▸ hQ)

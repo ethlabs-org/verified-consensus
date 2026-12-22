@@ -29,79 +29,51 @@ release at the node's time.** At every cut an honest node satisfies `HeldRefused
 event was a restart: a tick ends with a batch poll, which establishes it, and the gossip keeps
 it; a delivery keeps the key, the clock and the held queue, then polls. -/
 theorem heldRefused_inv (hv : rho.ExecutionValid) (v : V) :
-    ∀ i, LastRestart S rho v i ∨ HeldRefused (S.release (pubOf E)) (stateAt S rho hn v i)
-  | 0 => by
-    rw [stateAt_zero]
+    ∀ i, LastRestart S rho v i ∨
+      HeldRefused (S.release (pubOf E)) (stateAt S rho hn v i) := by
+  have hkeep : ∀ (st : State (S.params (pubOf E) hn) S.vote) o hs,
+      HeldRefused (S.release (pubOf E)) st →
+      HeldRefused (S.release (pubOf E)) (recordOwn st o hs) := fun st o hs h =>
+    heldRefused_of_held (recordOwn_self _ _ _) (recordOwn_now _ _ _) (recordOwn_held _ _ _) h
+  refine stateAt_induction S rho hn v
+    (Q := fun i st => LastRestart S rho v i ∨ HeldRefused (S.release (pubOf E)) st) ?_
+    (fun i st hi h => ?_) (fun i t he _ => ?_)
+    (fun i o t he ih => ?_) fun i t he _ => Or.inl (lastRestart_restart S rho he)
+  · rw [stateAt_zero]
     exact Or.inr ((heldRefused_iff _).2 fun h => absurd rfl h)
-  | i + 1 => by
-    have ih := heldRefused_inv hv v i
-    have hext : LastRestart S rho v i → (∀ e, rho.events[i]? = some e → e.node ≠ v) →
-        LastRestart S rho v (i + 1) := by
-      simp only [lastRestart_eq]
-      exact fun h hi => NodeAsChainShape.CanonicalTrace.lastRestart_other rho hi h
-    have hkeep : ∀ (st : State (S.params (pubOf E) hn) S.vote) o hs,
-        HeldRefused (S.release (pubOf E)) st →
-        HeldRefused (S.release (pubOf E)) (recordOwn st o hs) := fun st o hs h =>
-      heldRefused_of_held (recordOwn_self _ _ _) (recordOwn_now _ _ _) (recordOwn_held _ _ _) h
-    match he : rho.events[i]? with
-    | none =>
-      rw [stateAt_succ_none S rho hn v he]
-      exact ih.imp_left fun h => hext h fun e he' => by rw [he] at he'; cases he'
-    | some e =>
-      by_cases hne : e.node = v
-      · cases e with
-        | tick w t =>
-          simp only [Model.Event.node] at hne
-          subst hne
-          have hm := List.mem_of_getElem? he
-          rw [stateAt_tick S rho hn w he]
-          refine Or.inr ?_
-          rw [tick_of_awake S rho w _ t (hv.tick_awake w t hm)]
-          apply releaseAll_pres S rho hn _ hkeep
-          have hsel := poll_selected S rho hv w
-          rw [duties_eq S t (hv.in_horizon _ hm).1, runDuties_fst_append]
-          have hpoll : ∀ N : Model.Node (Model.protoOf (compiled (goldilocks S)) E),
-              shapeOf S hn (rho.runDuties w N [.poll t.toNat]).1 =
-                (pollBatch (shapeOf S hn N) t.toNat (S.release (pubOf E))).1 :=
-            fun N => dutyStep_poll S rho hn w N t.toNat hsel
-          rw [hpoll]
-          refine heldRefused_pollBatch _ _ ?_
-          -- after the proposal poll the tick flag is set, and the rest of the duties keep it
-          refine (congrArg (fun n => (shapeOf S hn n).ticked) (runDuties_fst_append S rho w
-            ⟨(Model.protoOf (compiled (goldilocks S)) E).clock (rho.stateBefore i w).st t
-              (Model.mempool rho.inbox w t), (rho.stateBefore i w).seen⟩
-            [.poll t.toNat, .poll t.toNat, .pollPropose t.toNat]
-            ((skeleton (pubOf E) S.vote).proposeAt t ++ [.poll t.toNat]))).trans ?_
-          rw [← atProposal_eq]
-          refine runDuties_pres S rho hn (fun st => st.ticked = true)
-            (fun st o hs h => (recordOwn_ticked st o hs).trans h)
-            (fun st s h => (propose_ticked st s).trans h) (fun _ _ => rfl)
-            (fun st τ h => (pollBatch_ticked st τ).trans h) w _ _ ?_
-          rw [atProposal_shape S rho hn w _ t hsel]
-        | deliver w o t =>
-          simp only [Model.Event.node] at hne
-          subst hne
-          refine Or.inr ?_
-          have h0 : HeldRefused (S.release (pubOf E)) (stateAt S rho hn w i) := by
-            rcases ih with h | h
-            · exact absurd h (not_lastRestart_deliver S rho hv he)
-            · exact h
-          rw [stateAt_deliver S rho hn w he]
-          refine deliver_pres S rho hn (HeldRefused (S.release (pubOf E)))
-            (fun st τ h => heldRefused_pollBatch_of_refused h τ)
-            (fun st _ _ hs h => hkeep st _ hs h) w (rho.stateBefore i w) o t ?_
-          rw [← stateAt_eq S rho hn w i]
-          exact heldRefused_of_held (process_self _ _ _) (process_now _ _ _) (process_held _ _ _)
-            h0
-        | restart w t =>
-          simp only [Model.Event.node] at hne
-          subst hne
-          refine Or.inl ?_
-          rw [lastRestart_eq, NodeAsChainShape.CanonicalTrace.lastRestart_iff]
-          exact ⟨i, by omega, t, he, fun l h1 h2 => absurd h2 (by omega)⟩
-      · rw [state_of_other S rho hn v i e he hne]
-        exact ih.imp_left fun h => hext h fun e' he' => by
-          rw [he] at he'; cases he'; exact hne
+  · exact h.imp_left (lastRestart_idle S rho hi)
+  · have hm := List.mem_of_getElem? he
+    refine Or.inr ?_
+    rw [tick_of_awake S rho v _ t (hv.tick_awake v t hm)]
+    apply releaseAll_pres S rho hn _ hkeep
+    have hsel := poll_selected S rho hv v
+    rw [duties_eq S t (hv.in_horizon _ hm).1, runDuties_fst_append]
+    have hpoll : ∀ N : Model.Node (Model.protoOf (compiled (goldilocks S)) E),
+        shapeOf S hn (rho.runDuties v N [.poll t.toNat]).1 =
+          (pollBatch (shapeOf S hn N) t.toNat (S.release (pubOf E))).1 :=
+      fun N => dutyStep_poll S rho hn v N t.toNat hsel
+    rw [hpoll]
+    refine heldRefused_pollBatch _ _ ?_
+    -- after the proposal poll the tick flag is set, and the rest of the duties keep it
+    refine (congrArg (fun n => (shapeOf S hn n).ticked) (runDuties_fst_append S rho v
+      ⟨(Model.protoOf (compiled (goldilocks S)) E).clock (rho.stateBefore i v).st t
+        (Model.mempool rho.inbox v t), (rho.stateBefore i v).seen⟩
+      [.poll t.toNat, .poll t.toNat, .pollPropose t.toNat]
+      ((skeleton (pubOf E) S.vote).proposeAt t ++ [.poll t.toNat]))).trans ?_
+    rw [← atProposal_eq]
+    refine runDuties_pres S rho hn (fun st => st.ticked = true)
+      (fun st o hs h => (recordOwn_ticked st o hs).trans h)
+      (fun st s h => (propose_ticked st s).trans h) (fun _ _ => rfl)
+      (fun st τ h => (pollBatch_ticked st τ).trans h) v _ _ ?_
+    rw [atProposal_shape S rho hn v _ t hsel]
+  · refine Or.inr ?_
+    have h0 := ih.resolve_left (not_lastRestart_deliver S rho hv he)
+    refine deliver_pres S rho hn (HeldRefused (S.release (pubOf E)))
+      (fun st τ h => heldRefused_pollBatch_of_refused h τ)
+      (fun st _ _ hs h => hkeep st _ hs h) v (rho.stateBefore i v) o t ?_
+    rw [← stateAt_eq S rho hn v i]
+    exact heldRefused_of_held (process_self _ _ _) (process_now _ _ _) (process_held _ _ _)
+      h0
 
 end Invariant
 

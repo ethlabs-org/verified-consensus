@@ -141,7 +141,7 @@ theorem fastLock_honest_vote_at_with {y : Fin sp.n} {c s : Nat}
   rcases hfl with ⟨ℓ, C, _, _, _, rfl⟩ | ⟨ℓ, A, hpt, _, _, rfl⟩
   · obtain ⟨j, hj, e, he, hev⟩ := D.acRun.honest.pool_vote y c s hy v hv.1 hvH
     exact ⟨j, hj.le, e, hVoteAt_iff.mpr ⟨D.hrun.antitone (D.hrun.time_mono hj.le) hvH, he⟩, hev⟩
-  · obtain ⟨_, j, hj, e, he, hev⟩ := AC.optimisticPoint_pool_voteU hr.toU hy
+  · obtain ⟨_, j, hj, e, he, hev⟩ := AC.optimisticPoint_pool_vote hr hy
       ((AC.upTo_optimisticPoint D.hrun.time_mono).mpr ⟨le_rfl, hpt⟩) hv.1 hvH
     obtain ⟨hjt, he⟩ := AC.upTo_voteAt.mp he
     exact ⟨j, hj, e, hVoteAt_iff.mpr ⟨D.hrun.antitone hjt hvH, he⟩, hev⟩
@@ -295,7 +295,7 @@ theorem slow_lock_compatible_at_with
     rcases hms.lt_or_eq with hms | hms
     · obtain ⟨S, hS, hsaved, hLbS⟩ := hsave m hm hms
       have hmn : (m.toNat : Int) = m := Int.toNat_of_nonneg hm0
-      obtain ⟨k, hkc, C', CV', hC', hroot⟩ := AC.saved_resultU hr.toU
+      obtain ⟨k, hkc, C', CV', hC', hroot⟩ := AC.saved_result hr
         (D.acRun.upTo ht0).vstart hx c m.toNat (by simpa only [hmn] using hsaved)
       obtain ⟨ℓ', hu', hconf, _⟩ := id hC'
       have hC'mem := (AC.frameIn_of_callAt hr hx hu'.1).2 (AC.deepest_mem hconf).1.1

@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.P
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Nodes
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -32,16 +33,10 @@ private def EmitsHeads (t : Time) (r : AC.ACState sp.n × List (AC.Em sp FGP)) :
 
 private theorem tryVote_emitsHeads (x : Fin sp.n) (A : AC.ACState sp.n) (Φ : AC.Frm sp.n FGP)
     (t : Time) : EmitsHeads t (AC.tryVote sp x A Φ t) := by
-  unfold EmitsHeads
-  unfold AC.tryVote
-  dsimp only
-  split_ifs with h1
-  · simp
-  · simp
-  all_goals try simp only [List.not_mem_nil, false_imp_iff, implies_true]
-  all_goals
-    simp only [List.mem_singleton, forall_eq]
-    exact ⟨⟨_, rfl, rfl⟩, not_lt.1 (not_or.1 (not_or.1 h1).2).2⟩
+  refine AC.tryVote_ind (P := EmitsHeads t) (by simp [EmitsHeads]) (by simp [EmitsHeads])
+    fun _ _ h _ e he => ?_
+  obtain rfl := List.mem_singleton.1 he
+  exact ⟨⟨_, AC.ownVote_head _ _ _ _, by simp⟩, h.time_le⟩
 
 private theorem step_emitsHeads (self : Fin sp.n) (A : AC.ACState sp.n)
     {Φ : AC.Frm sp.n FGP} {t : Time} (hΦ : FrameOK Φ) (ht : 0 ≤ t)
@@ -105,7 +100,7 @@ theorem cast_head_fcRoot {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini
     (tr.time i) ℓ.call.toStart ℓ.frame htp
     (ACInterface.callOK_ofStart.2 (by rw [ACInterface.Call.ofStart_toStart]; exact hok)) e
     (by rw [ACInterface.step_ofStart, ACInterface.Call.ofStart_toStart]; exact he') d hd).1
-  have hs := (AC.castAt_specU hr.toU hy ⟨hcall, he⟩).2.1
+  have hs := (AC.castAt_spec hr hy ⟨hcall, he⟩).2.1
   refine ⟨⟨d.head, ?_, hdr, hok'⟩, hs ▸ hle⟩
   by_cases hne : ℓ.frame.F = d.head
   · exact hne ▸ hok.1.1.rooted.1
@@ -124,13 +119,6 @@ theorem frame_of_projAC {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
     {ℓ : ACLabel (goldilocksNode sp)} (hc : tr.projAC.CallAt y k ℓ) :
     ℓ.frame = Node.frame (tr.state y k) :=
   (hrun.cutLaw y hy k _ (projAC_callAt.mp hc)).1
-
-/-- `Sync` on a window gives it on every subwindow. -/
-theorem syncAC_mono {P : Params} {FGP : Type} {A : ACInterface P FGP} {H : Set (Fin P.n)}
-    {U : Set A.Blk} {a b a' b' : Time} {tr : ACTrace A} (h : SyncAC A H U a b tr) (ha : a ≤ a')
-    (hb : b' ≤ b) : SyncAC A H U a' b' tr :=
-  ⟨fun x hx i m hs h₁ h₂ => h.1 x hx i m hs (ha.trans h₁) (h₂.trans hb),
-    fun x hx i B hB h₁ h₂ => h.2 x hx i B hB (ha.trans h₁) (h₂.trans hb)⟩
 
 variable {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
 

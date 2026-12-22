@@ -7,7 +7,10 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Timing
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVoteTransfer
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ETimeOrder
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Batch
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Chain
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Provenance
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transfer
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Restarts
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Carry
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Writer
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Relay
@@ -53,7 +56,7 @@ counted vote is of slot `s`, has a release time `τ ∈ [t_s, t_s + 2Δ)` at whi
 `y` (once `y`'s deadline for `τ` is at or before the vote), and has a head that is genesis or is
 relayed to `y` from a time before `t_s + 2Δ` (likewise) or that `y` accepted before the freeze
 `t_s + 3Δ`, then `Carry_y(s, ·, ·)` holds for the counted votes: `carryAt_of_served`, with the
-frames closed under acceptance by `frame_anc_acceptedU`. This is the voter's side of
+frames closed under acceptance by `frame_anc_accepted`. This is the voter's side of
 `carryAt_of_writer_heads`, without the sender. -/
 theorem carryAt_of_delivered {ini} (hr : ACLocalRun (AC.goldilocksAC sp FGP) H U T ini)
     (hini : ∀ y, AC.VoteStart sp.genesisRoot (ini y)) {s : Nat}
@@ -68,7 +71,7 @@ theorem carryAt_of_delivered {ini} (hr : ACLocalRun (AC.goldilocksAC sp FGP) H U
             ∃ k ≤ i, T.AcceptAt y k Hv ∧ T.time k < T.deadline y k τ)) ∨
           AC.AcceptedBefore T y Hv (sp.ts s + 3 * sp.Δ))) :
     AC.CarryAt T U y i e s CV :=
-  carryAt_of_served hr hini (frame_anc_acceptedU hr.toU hy) hy hc hs hW
+  carryAt_of_served hr hini (frame_anc_accepted hr hy) hy hc hs hW
 
 end Node
 
@@ -235,9 +238,9 @@ theorem result_writer_pool_at {ini}
   intro v hv hvs
   refine AC.merged_declared_at_writer (P := {w | w ∈ (tr.projAC.state X i₀).pool s})
     (fun w hw => ?_) hvs hv
-  have hp := (AC.readPoint_poolU hr.toU hy hc' hw).1
-  have hws := AC.state_pool_slotU sp hr.toU hrun.vstart hy (i + 1) s w hp
-  obtain ⟨k, hk, hsend, -, hsl⟩ := AC.pool_origin_sentU hr.toU hrun.vstart hy (i + 1) w (hws ▸ hp)
+  have hp := (AC.readPoint_pool hr hy hc' hw).1
+  have hws := AC.state_pool_slot sp hr hrun.vstart hy (i + 1) s w hp
+  obtain ⟨k, hk, hsend, -, hsl⟩ := AC.pool_origin_sent hr hrun.vstart hy (i + 1) w (hws ▸ hp)
   have hsk : sp.ts s ≤ tr.time k :=
     (AC.ts_le_iff_le_slot sp (hrun.time_nonneg k) s).2 (by rw [← hws]; exact_mod_cast hsl)
   have hki : tr.time k ≤ tr.time i := hm (Nat.le_of_lt_succ hk)

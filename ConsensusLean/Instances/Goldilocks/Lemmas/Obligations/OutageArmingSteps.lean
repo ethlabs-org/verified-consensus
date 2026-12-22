@@ -1,6 +1,5 @@
 module
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WriteMode
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Later
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Chain
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.LockFloorGlobal
@@ -60,7 +59,7 @@ private theorem updateConfirmation_slow_lock_of {FGP : Type} {sp : ACParams} {A 
   refine ⟨X, hSt hXS, anc_deepest hΦ hSt hch hX C hCS, hXS.1.1.2.2, ?_⟩
   rw [updateConfirmation_locks_of_some hD]
   exact ⟨⟨X.root, s, false, s + sp.k⟩,
-    Or.inr ⟨_, mem_newLocksM.2 (Or.inr ⟨X, hX, rfl⟩), rfl⟩, X, hSt hXS, rfl, hlive, rfl⟩
+    Or.inr ⟨_, mem_newLocks.2 (Or.inr ⟨X, hX, rfl⟩), rfl⟩, X, hSt hXS, rfl, hlive, rfl⟩
 
 /-- **Effective slow formation**: with `C` a candidate of `viable_ancestor` and unvetoed, the stored
 slow block extends `C` (`anc_viableAncestor_of_candidate`). -/
@@ -211,7 +210,7 @@ theorem saved_rows_above_of_acRun {trA : AC.GTrace sp (List (FG.Att sp.n))}
         rw [h, hstate i (by omega), hR]
         rfl
   obtain ⟨r, hrs⟩ := Option.isSome_iff_exists.1 (hsome c hk₀ le_rfl)
-  obtain ⟨k', hk', C', CV, ⟨ℓ', hu', hC', -⟩, hC'r⟩ := AC.saved_resultU hr.toU hrun'.vstart hy c q
+  obtain ⟨k', hk', C', CV, ⟨ℓ', hu', hC', -⟩, hC'r⟩ := AC.saved_result hr hrun'.vstart hy c q
       hrs
   obtain ⟨R, hR, hCR⟩ := hrow q hj₁ hq₂ k' hk' ℓ' hu'
   rw [hstate k' hk'.le, hR] at hC'
@@ -226,29 +225,6 @@ theorem saved_rows_above_of_acRun {trA : AC.GTrace sp (List (FG.Att sp.n))}
     rw [hfr]; exact ⟨hRc, hlift _ _ (hFC.trans hCR) hRc⟩
   refine ⟨R, hRΦ, ?_, ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hHB hCΦ hCR hRΦ⟩
   rw [← hstate c le_rfl, hrs, hC'r]
-
-
-/-- **The saved attestations** at an update of slot `s ≥ k` (`saved_rows_above_of_acRun` on the
-AC projection of a Goldilocks run). -/
-theorem saved_rows_above {ini} (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr)
-    {C : AC.Blk sp.n (List (FG.Att sp.n))} {y : Fin sp.n} (hy : y ∈ H) {c s : Nat}
-    {ℓ : ACLabel (goldilocksNode sp)} (hu : AC.UpdateAt tr.projAC y c s ℓ) (hks : sp.k ≤ s)
-    (hFC : Anc (tr.HonestBlocks H) (tr.state y c).fg.F C)
-    (hCt : C ∈ (tr.state y c).fg.tree)
-    (hnr : ∀ k ≤ c, tr.RestartAt y k → tr.time k ≤ sp.ts ((s : Int) - sp.k + 1))
-    (hex : ∀ q : Nat, (s : Int) - sp.k < q → q < s →
-      ∃ k < c, ∃ ℓ', AC.UpdateAt tr.projAC y k q ℓ')
-    (hrow : ∀ q : Nat, (s : Int) - sp.k < q → q < s → ∀ k < c, ∀ ℓ',
-      AC.UpdateAt tr.projAC y k q ℓ' → ∃ R, AC.getConfirmation sp (tr.state y k).ac
-        ℓ'.frame q = some R ∧ Anc (tr.HonestBlocks H) C R) :
-    ∀ j : Int, (s : Int) - sp.k < j → j < s → ∃ S ∈ ℓ.frame.tree,
-      (tr.state y c).ac.saved j = some S.root ∧ ℓ.frame.Anc C S :=
-  saved_rows_above_of_acRun (goldilocks_ac_projection_from hrun hnc) hy
-    (fun i _ => projAC_state hrun.toLocalRun hy i) (fun _ _ _ _ hu' => update_frame hrun hy hu')
-    (fun _ hk => tree_mono hrun.toLocalRun hy hk) (fun _ hX => ⟨y, hy, c, hX⟩)
-    (frameOK_state hrun.toLocalRun hy c) (fun _ _ hBW hW => honest_held_anc hrun hnc hy hBW hW)
-    hu hks hFC hCt (fun k hk ⟨ℓr, hcr, hrr⟩ => hnr k hk ⟨ℓr, projAC_callAt.1 hcr, hrr⟩) hex hrow
 
 /-! ### The veto analysis at the cover gate -/
 
@@ -278,7 +254,7 @@ theorem own_optimistic_compatible_result_of_acRun {trA : AC.GTrace sp (List (FG.
   have hsub : ∀ v ∈ A.pool s, v ∈ (trA.state y c).pool s := fun v hv =>
     AC.pool_mono hr hy (show k + 1 ≤ c by omega)
       (fun r hr₁ hr₂ hrr => hnr r (by omega) hr₂.le hrr) s
-      (AC.optimisticPoint_pool_postU hr.toU hy hp s hv)
+      (AC.optimisticPoint_pool_post hr hy hp s hv)
   set V : AC.View sp.n := ⟨{v | v ∈ (trA.state y c).pool s},
     {v | v ∈ (trA.state y c).pool s ∧ AC.resolutionTime (trA.state y c) ℓ.frame v <
       AC.ETime.of (sp.ts s + 2 * sp.Δ)}⟩
@@ -309,20 +285,6 @@ theorem own_optimistic_compatible_result_of_acRun {trA : AC.GTrace sp (List (FG.
       exact hP.1 y hy c s v hv
   rw [Set.ncard_union_eq hdisj (Set.toFinite _) (Set.toFinite _)] at h2
   omega
-
-
-/-- **An own optimistic selection is compatible with a later result of the same label**
-(`own_optimistic_compatible_result_of_acRun` on the AC projection of a Goldilocks run). -/
-theorem own_optimistic_compatible_result {ini} (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {K : AC.CommitteeDict sp.n} (hP : AC.CommitteeP K tr.projAC H)
-    (hsize : ∀ σ, (K.committee σ).ncard = sp.committeeSize) {y : Fin sp.n} (hy : y ∈ H)
-    {k c s : Nat}
-    {B' D : AC.Blk sp.n (List (FG.Att sp.n))} {CV CV' : Set (AC.Vote sp.n)}
-    (hO : AC.OptimisticLockAt tr.projAC y k s B' CV) (hR : AC.ResultAt tr.projAC y c s D CV')
-    (hkc : k < c) (hnr : ∀ r, k < r → r ≤ c → ¬ tr.RestartAt y r) :
-    Compatible (tr.HonestBlocks H) B' D :=
-  own_optimistic_compatible_result_of_acRun (goldilocks_ac_projection_from hrun hnc) hP hsize hy
-    hO hR hkc (fun r h₁ h₂ ⟨ℓr, hcr, hrr⟩ => hnr r h₁ h₂ ⟨ℓr, projAC_callAt.1 hcr, hrr⟩)
 
 end Consensus.Goldilocks.Compose
 

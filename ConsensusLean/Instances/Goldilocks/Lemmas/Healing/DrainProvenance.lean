@@ -2,7 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.AC
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Node.Handlers
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.WidthVocab
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -21,13 +21,9 @@ not fast only as its slow lock. This is the slow case of the induction of `fast_
 (`Lemmas/AC/LockProvenance`), with the stored block of HR.4's
 `stored_fast_lock_provenance` (`Retention/Provenance`)
 (every lock image retains its original label).
-`slow_lock_provenance` (`AC/SlowLock`) is its corollary for the raw selection `D`. Over a run at a
-write mode `wm` the slow lock has width `wm.width` (`slow_lock_provenance_storedM`, `SlowLockAtW`).
--/
+`slow_lock_provenance` (`AC/SlowLock`) is its corollary for the raw selection `D`. -/
 
 namespace Consensus.Goldilocks.AC
-
-variable {wm : AC.WriteMode}
 
 variable {FGP : Type} {sp : ACParams}
 
@@ -36,29 +32,27 @@ variable {U : Set (Blk sp.n FGP)}
 variable {H : Set (Fin sp.n)} {tr : GTrace sp FGP}
 
 /-- A call of an honest node keeps its locks below earlier ones, or writes fast locks, or writes
-a slow lock of width `wm.width` of the slot of its update. -/
-private theorem call_fromPU
-    {u : Nat → Set Lock} {ini} (hr : ACLocalRunU wm u H U tr ini) {x : Fin sp.n}
+a slow lock of the slot of its update. -/
+private theorem call_fromP
+    {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {x : Fin sp.n}
     (hx : x ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} (hc : tr.CallAt x i ℓ) :
     FromP U (tr.state x i).locks (tr.post i).locks
       (fun s f O => f = false →
-        ∃ D, SlowLockAtW wm.width tr x i s D ∧ O = ℓ.frame.viableAncestor D) := by
-  obtain ⟨hΦ, hΦU⟩ := frameIn_of_callAtU hr hx hc
+        ∃ D, SlowLockAt tr x i s D ∧ O = ℓ.frame.viableAncestor D) := by
+  obtain ⟨hΦ, hΦU⟩ := frameIn_of_callAt hr hx hc
   have hU := hr.coherent
   have fast : ∀ s (f : Bool) (O : Blk sp.n FGP), f = true → f = false →
-      ∃ D, SlowLockAtW wm.width tr x i s D ∧ O = ℓ.frame.viableAncestor D :=
+      ∃ D, SlowLockAt tr x i s D ∧ O = ℓ.frame.viableAncestor D :=
     fun _ _ _ h1 h2 => absurd (h1.symm.trans h2) (by simp)
   have he := hr.exec i ℓ hc.2 (hc.1 ▸ hx)
   rw [hc.1] at he
   have hpost := congrArg Prod.fst he
   simp only at hpost
   rw [← hpost]
-  have hlaw := hr.lawfulAt hx hc hΦ
-  generalize hA : tr.state x i = A at hpost hlaw
+  generalize hA : tr.state x i = A at hpost
   cases hcall : ℓ.call with
   | tick =>
-    rw [hcall] at hlaw
-    refine (FromP.of_onTick (wm := wm) (L := u i) hU hΦ hΦU x A _ hlaw).mono
+    refine (FromP.of_onTick hU hΦ hΦU x A _).mono
       fun s f B h hf => ?_
     obtain ⟨D, -, rfl, ⟨-, -, h, -⟩ | ⟨ht, hs0, hj, hs, -, -, hW⟩⟩ := h
     · exact fast s f _ h hf
@@ -70,37 +64,35 @@ private theorem call_fromPU
         push_cast [Nat.cast_sub hs0]
         ring
       obtain ⟨C, h1, h2⟩ := hW hf
-      exact ⟨D, slowLockAtW_iff.2 ⟨ℓ, C, hu, hA ▸ h1, hA ▸ h2⟩, rfl⟩
-  | proposal => exact FromP.of_eq rfl
+      exact ⟨D, ⟨ℓ, C, hu, hA ▸ h1, hA ▸ h2⟩, rfl⟩
+  | proposal => exact FromP.of_eq (congrArg ACState.locks (acProposal_state sp A _ _))
   | toFG => exact FromP.of_eq (toFG_locks A _)
   | message m =>
-    rw [hcall] at hlaw
     have h₁ := FromP.of_optimistic_admit hU hΦ hΦU A rfl (tr.time i) m
     exact (FromP.trans hU (h₁.mono fun _ _ _ ⟨_, _, _, h, _⟩ => h)
-      ((FromP.of_tryVote (wm := wm) (L := u i) hU hΦ hΦU x _ _ hlaw).mono
+      ((FromP.of_tryVote hU hΦ hΦU x _ _).mono
         fun _ _ _ ⟨_, _, _, _, _, h, _⟩ => h)).mono fun s f B h hf => fast s f B h hf
   | block B =>
-    rw [hcall] at hlaw
     have h₁ := FromP.of_optimistic hU hΦ hΦU (blockReceipt sp A (tr.time i) B)
         (tr.time i)
     rw [blockReceipt_locks] at h₁
     exact (FromP.trans hU (h₁.mono fun _ _ _ ⟨_, _, _, h, _⟩ => h)
-      ((FromP.of_tryVote (wm := wm) (L := u i) hU hΦ hΦU x _ _ hlaw).mono
+      ((FromP.of_tryVote hU hΦ hΦU x _ _).mono
         fun _ _ _ ⟨_, _, _, _, _, h, _⟩ => h)).mono fun s f B h hf => fast s f B h hf
   | restart =>
     exact FromP.of_eq ((restart_state sp) FGP x A ℓ.frame (tr.time i) hΦ
       (hr.time_nonneg i)).2.1
 
-/-- **Stored slow-lock provenance at width `wm.width`**: every lock that is not fast and that an
+/-- **Stored slow-lock provenance**: every lock that is not fast and that an
 honest node holds before cut `i` sits below (inside `U`) the stored block
-`ℓ.frame.viableAncestor D` of a slow lock of width `wm.width` of its slot (selection `D`) that the
+`ℓ.frame.viableAncestor D` of a slow lock of its slot (selection `D`) that the
 node wrote at an earlier cut `j` (call label `ℓ`). -/
-theorem slow_lock_provenance_storedM
-    {u : Nat → Set Lock} {ini} (hr : ACLocalRunU wm u H U tr ini)
+theorem slow_lock_provenance_stored
+    {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
     (hini : ∀ y, AC.VoteStart sp.genesisRoot (ini y))
     {x : Fin sp.n} (hx : x ∈ H) (i : Nat) :
     ∀ l ∈ (tr.state x i).locks, l.fast = false →
-      ∃ j < i, ∃ ℓ D, tr.CallAt x j ℓ ∧ SlowLockAtW wm.width tr x j l.slot D ∧
+      ∃ j < i, ∃ ℓ D, tr.CallAt x j ℓ ∧ SlowLockAt tr x j l.slot D ∧
         ∃ L ∈ U, L.root = l.block ∧ Anc U L (ℓ.frame.viableAncestor D) := by
   induction i with
   | zero =>
@@ -114,7 +106,7 @@ theorem slow_lock_provenance_storedM
     rw [Trace.state] at hl
     split_ifs at hl with hnode
     · obtain ⟨ℓ, hℓ⟩ := Option.ne_none_iff_exists'.1 hnode.2
-      rcases fromP_iff.1 (call_fromPU hr hx ⟨hnode.1, hℓ⟩) l hl with
+      rcases fromP_iff.1 (call_fromP hr hx ⟨hnode.1, hℓ⟩) l hl with
         ⟨l₀, hl₀, hf₀, hs, hb⟩ | ⟨O, h, hB⟩
       · obtain ⟨j, hj, ℓ', D, hc, h, hB⟩ := ih l₀ hl₀ (hf₀.trans hf)
         exact ⟨j, hj.trans (Nat.lt_succ_self i), ℓ', D, hc, hs ▸ h,

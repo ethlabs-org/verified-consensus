@@ -98,20 +98,6 @@ theorem closed_of_sources
           · exact hmono (by omega) (ih j hj hGj p hrj d hd)
       | restart v t => simp [releasesAt, he] at ho
 
-/-- The seen form of `closed_of_sources`: at a cut before which every event of `v` is good,
-everything `v` has seen is closed. -/
-private theorem seen_closed_of_sources
-    (hmono : ∀ {i i' : Nat} {d : (protoOf F E).Object}, i ≤ i' → P i d → P i' d)
-    (hnode : ∀ {i j : Nat} {ei ej : Event V (protoOf F E).Object}, G i → j < i →
-      rho.events[i]? = some ei → rho.events[j]? = some ej → ej.node = ei.node → G j)
-    (hroot : ∀ i, G i → ∀ o ∈ rho.releasesAt i, P (i + 1) o)
-    (hdel : ∀ i w o t, G i → rho.events[i]? = some (.deliver w o t) →
-      (∀ d, Obj.Contains o d → P i d) ∨ ∃ j < i, G j ∧ o ∈ rho.releasesAt j)
-    {c : Nat} {v : V} (hgood : ∀ k < c, ∀ e, rho.events[k]? = some e → e.node = v → G k) :
-    ∀ o ∈ (rho.stateBefore c v).seen, ∀ d, Obj.Contains o d → P c d :=
-  rho.seen_closed_aux P G hmono hdel
-    (fun k _ hk => rho.closed_of_sources P G hmono hnode hroot hdel k hk) hgood
-
 end Closure
 
 /-! ### The schedule -/
