@@ -1268,6 +1268,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Fresh
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.GoldilocksLink
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Held
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Link
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Occurs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.OnRuns
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Rows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Rule

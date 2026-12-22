@@ -4,7 +4,8 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Effective
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Requests
 public import ConsensusLean.Instances.Goldilocks.DynastyRule.Headline
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Defs
-import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
+public import ConsensusLean.Lemmas.Model.Causal
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Endpoint.Outputs
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Endpoint.Accountable
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.NoColl
@@ -53,22 +54,32 @@ private theorem host_heq {F G : ProtocolFamily schema} (e : F = G)
       (fun pub hn => (⟨P pub hn, A pub hn, n₂ pub hn, t₂ pub hn⟩ : Host G pub)) := by
   subst e; cases hn; cases ht; rfl
 
+/-- What holds of the compiled shape, its leaders and its node holds of `goldilocksFamily`. -/
+theorem of_compiled_led (S : Setup)
+    {p : ∀ F : ProtocolFamily schema, Leaders F → (∀ pub : Public, 1 ≤ pub.n → Host F pub) → Prop}
+    (h : p (compiled (goldilocks S)) (shapeLeaders S) (compiledHost S)) :
+    p (goldilocksFamily S) (goldilocksLeaders S) (goldilocksHost S) := by
+  have e := goldilocksFamily_eq S
+  have hl := leaders_heq S
+  have hh : HEq (goldilocksHost S) (compiledHost S) :=
+    host_heq e (P := fun pub hn => (S.params pub hn).toParams)
+      (A := fun pub hn => goldilocksNode (S.params pub hn)) HEq.rfl HEq.rfl
+  revert hl hh
+  generalize goldilocksHost S = N
+  generalize goldilocksLeaders S = L
+  revert L N
+  rw [e]
+  intro L N hl hh
+  cases hl
+  cases hh
+  exact h
+
 /-- What holds of the compiled shape and its node holds of `goldilocksFamily` and its node. -/
 theorem of_compiled (S : Setup)
     {p : ∀ F : ProtocolFamily schema, (∀ pub : Public, 1 ≤ pub.n → Host F pub) → Prop}
     (h : p (compiled (goldilocks S)) (compiledHost S)) :
-    p (goldilocksFamily S) (goldilocksHost S) := by
-  have e := goldilocksFamily_eq S
-  have hh : HEq (goldilocksHost S) (compiledHost S) :=
-    host_heq e (P := fun pub hn => (S.params pub hn).toParams)
-      (A := fun pub hn => goldilocksNode (S.params pub hn)) HEq.rfl HEq.rfl
-  revert hh
-  generalize goldilocksHost S = N
-  revert N
-  rw [e]
-  intro N hh
-  cases hh
-  exact h
+    p (goldilocksFamily S) (goldilocksHost S) :=
+  of_compiled_led S (p := fun F _ N => p F N) h
 
 variable {S : Setup} {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
 
@@ -317,6 +328,50 @@ private theorem compiled_included (rho : Model.Run (compiled (goldilocks S)) E)
     have := List.mem_range.1 hm
     dsimp only [Time] at *
     omega
+
+/-- The transactions of a held chain are in the inputs of held blocks. -/
+private theorem chain_held {sp : AC.ACParams} {acp₀ : AC.Payload sp.n}
+    {st : Store sp.toParams (AC.Payload sp.n)} (hr : st.Reachable acp₀) (fuel : Nat) :
+    ∀ B ∈ st.tree, B.slot < fuel → ∀ x ∈ txs (st.σ B.root).chain,
+      ∃ B' ∈ st.tree, B'.root ≠ sp.genesisRoot ∧ x ∈ Blocks.decodeTxs B'.input := by
+  obtain ⟨-, coh, g, -⟩ := Store.accepted_tree _ _ _ _ hr
+  induction fuel with
+  | zero => intro B _ h; exact absurd h (Nat.not_lt_zero _)
+  | succ fuel ih =>
+    intro B hB hs x hx
+    by_cases hg : B.root = sp.genesisRoot
+    · rw [hg, hr.σ_genesis] at hx
+      cases hx
+    · obtain ⟨A, hA, hp, e⟩ := held_snoc hr hB fun h => hg (congrArg Block.root h)
+      have hlt := coh.2 A hA B hB hp
+      rw [e] at hx
+      unfold txs at hx
+      rw [List.flatMap_append] at hx
+      rcases List.mem_append.1 hx with hx | hx
+      · exact ih A hA (by omega) x hx
+      · exact ⟨B, hB, hg, by simpa [Block.fgView] using hx⟩
+
+/-- On a causal run with the eager relay, every transaction of an accepted chain was submitted. -/
+theorem compiled_submitted (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ (pubOf E).n)
+    (hv : rho.ExecutionValid) (hc : rho.Causal)
+    (hrel : rho.relay = eagerRelay E rho.faultyAt rho.submit) {v : V} {i : Nat}
+    (hi : HonestCut rho v i) {c} (ha : Accepted (nodeAt (compiledHost S (pubOf E) hn) rho v i) c) :
+    ∀ x ∈ txs c, ∃ w t, x ∈ rho.submit w t := by
+  obtain ⟨B, hB, -, rfl⟩ := ha
+  intro x hx
+  have hs := simTraceAt_state_all S rho hn hv v i hi.1
+  rw [stateAt_eq] at hs
+  have hr := (held_tree_at S rho hn hv hi.1 hi.2).1
+  rw [← hs] at hr
+  obtain ⟨B', hB', hg, hx⟩ := chain_held hr _ B hB (Nat.lt_succ_self _) x hx
+  have hB' : B' ∈ ((simTraceAt S rho hn).state (rho.ownKey v) (cutMap S rho hn i)).fg.tree := by
+    rw [← hs]; exact hB'
+  obtain ⟨j, t, hsend, ho⟩ := rho.released_of_causal hc ⟨v, i, hi.1, hi.2,
+    held_in_view_at S rho hn hv hi.1 hi.2 hB' hg⟩ rfl
+  obtain ⟨-, hin⟩ := released_block rho hv ⟨j, hsend, ho⟩
+  change B'.input = _ at hin
+  rw [hin, Blocks.decode_encodeTxs] at hx
+  exact mempool_submitted_of_eager rho hrel hx
 
 /-- **An honest proposer makes up no transaction** (`SetCorrect.included`): a block of an honest
 proposer carries only what the proposer's own inbox gave it by the start of the block's slot. -/
