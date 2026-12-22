@@ -403,7 +403,8 @@ theorem proposal_read_fields {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V)
       (if t > 0 ∧ t % (4 * r.1.ΔAC) = 0 then [.propose (t / (4 * r.1.ΔAC)).toNat] else []) ++
       (if t % (4 * r.1.ΔAC) = 2 * r.1.ΔAC then [.offer ((t / (4 * r.1.ΔAC)).toNat + 1)] else []) ++
       [.receive t, .release, .attest, .retry] = _ at hd
-    have hm : Duty.propose s ∈ ds₁ ++ .propose s :: ds₂ := List.mem_append_right _ List.mem_cons_self
+    have hm : Duty.propose s ∈ ds₁ ++ .propose s :: ds₂ :=
+      List.mem_append_right _ List.mem_cons_self
     rw [← hd] at hm
     by_cases hb : t > 0 ∧ t % (4 * r.1.ΔAC) = 0 <;> simp only [hb, ↓reduceIte] at hd hm
     swap
@@ -426,7 +427,8 @@ theorem proposal_read_fields {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V)
           rw (config := {transparency := .default}) [← htail'] at hmem
           split at hmem <;> simp at hmem
     · change t = 4 * r.1.ΔAC * (s : Int)
-      rw [show (s : Int) = t / (4 * r.1.ΔAC) by omega, Int.mul_ediv_cancel' (Int.dvd_of_emod_eq_zero h.2)]
+      rw [show (s : Int) = t / (4 * r.1.ΔAC) by omega,
+        Int.mul_ediv_cancel' (Int.dvd_of_emod_eq_zero h.2)]
   obtain ⟨rfl, hs, ht⟩ := hpre
   let Q := fun U : Local ep (pubOf r.1) => U.seen = nd.st.seen ∧
     U.node.ac.envelopes = nd.st.node.ac.envelopes ∧ U.key = nd.st.key ∧
@@ -449,7 +451,9 @@ theorem proposal_read_fields {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V)
     rcases List.mem_append.mp hc with hc | hc
     · change (m, parts) ∈ P.outbox ++ _ at hc
       rcases List.mem_append.mp hc with hc | hc
-      · exact absurd hc (by rw [show P.outbox = [] from outbox_nil_atCut r hv y k]; intro h; cases h)
+      · exact absurd hc (by
+          rw [show P.outbox = [] from outbox_nil_atCut r hv y k]
+          intro h; cases h)
       · simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at hc
         change (m, parts) ∈ List.map _ (AC.tick (params P) (eraseState P.node.ac)
           (eraseFrame (Goldilocks.Node.frame P.node)) t P.key).2 at hc
