@@ -16,6 +16,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadCuts
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 
 /-! # The proposer's node floor in a frame window
 
@@ -38,7 +39,7 @@ open Goldilocks in
 run healthy from `g`, in a frame window `[lo, hi]` holding the proposal (`ts(Q.slot) ≤ hi`) and the
 previous slot's casts (`lo ≤ ts(Q.slot - 1)`), the proposer's finalized node `⟨F, PENDING⟩` is
 comparable with every horizon-honest HEAD target of slot `Q.slot - 1`. -/
-theorem proposerNodeFloorPrev_of_window [ep.Stock] {g lo hi : Time} {M : Nat} {top : Prop}
+theorem proposerNodeFloorPrev_of_window {g lo hi : Time} {M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g) (hW : FrameWindow r lo hi M top J)
     {i : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hpos : 0 < Q.slot)
     (hlo : lo ≤ slotStart r (Q.slot - 1)) (hhi : slotStart r Q.slot ≤ hi) :
@@ -52,7 +53,7 @@ theorem proposerNodeFloorPrev_of_window [ep.Stock] {g lo hi : Time} {M : Nat} {t
   have hcoh := honestBlocks_coherent hh.clean
   have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
     (heldBlocks_coherent hv hnc).1.mono honestBlocks_subset_held
-  have hmargin := horizon_faults_below_intersection hh.few
+  have hagree := hh.healthy.certsAgree
   have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   set w := r.2.key Q.proposer with hwdef
   -- the proposer's read: its first call store, in the window
@@ -99,7 +100,7 @@ theorem proposerNodeFloorPrev_of_window [ep.Stock] {g lo hi : Time} {M : Nat} {t
   have left (h : Goldilocks.Anc (HonestBlocks r) F T) :
       RunExtends r ⟨F.root, .pending⟩ a.target := by
     rw [htgt]; exact runExtends_pending_of_anc hcb hFH h _
-  rcases callFloor_head_comparable_of_window hW hh.clean hmargin h0 hwi hilo hihi ha hy hjlo hjhi
+  rcases callFloor_head_comparable_of_window hW hh.clean hagree h0 hwi hilo hihi ha hy hjlo hjhi
     hTH hTr with hFT | hTF
   · exact Or.inl (left hFT)
   by_cases hTFe : T = F
@@ -112,7 +113,7 @@ theorem proposerNodeFloorPrev_of_window [ep.Stock] {g lo hi : Time} {M : Nat} {t
   obtain ⟨p, hp, W, hWt, hWV, hWl⟩ := emitted_resolved_cast_witness hh.clean ha hst hq hqa
   have hWH : W ∈ HonestBlocks r := fgBeforeCall_honestBlocks hv hjl hy hWt
   have hFW : Goldilocks.Anc (HonestBlocks r) F W :=
-    floor_anc_of_frameWindow hW hh.clean hp h0 hy hwi hjlo hjhi hilo hihi hWt hWV hmargin
+    floor_anc_of_frameWindow hW hh.clean hp h0 hy hwi hjlo hjhi hilo hihi hWt hWV hagree
   rcases hWl with hWr | hext
   · obtain rfl : W = T := hinj hWH hTH (hWr.trans hTr.symm)
     exact Or.inl (left hFW)

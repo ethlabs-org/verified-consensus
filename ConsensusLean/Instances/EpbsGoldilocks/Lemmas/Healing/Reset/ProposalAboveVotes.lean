@@ -31,6 +31,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnHeld
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 
 /-! # Honest proposals above the previous slot's votes -/
 
@@ -138,7 +139,7 @@ theorem proposal_frame_or_floor_of_viable_witness
 
 /-- A line-height witness held by an earlier caster is served to the proposal read.
 The source is the caster's honest acceptance of the block, not the caster's ballot. -/
-theorem proposal_holds_cast_witness [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem proposal_holds_cast_witness {g : Time} {s₀ N M : Nat} {top : Prop}
     {J W : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
@@ -180,7 +181,7 @@ theorem proposal_holds_cast_witness [ep.Stock] {g : Time} {s₀ N M : Nat} {top 
       rw [hgen]
       exact ProtocolBlocks.genesis_mem (reachable_fgBeforeCall (r := r) (r.2.key C.proposer) i 0)
     exact ⟨hMem, (fgAtCall_of_frameWindow hW hh.clean hLine
-      (horizon_faults_below_intersection hh.few) h0 hy hil hih hMem).2.2.1,
+      hh.healthy.certsAgree h0 hy hil hih hMem).2.2.1,
       isViable_transfer_of_frameWindow hW hh.clean hp h0 hx hy hcl hjh hil hih hHeld hMem hV⟩
   have hdl : max (evtTime r k) (max g 0) + r.1.ΔAC ≤ evtTime r i := by
     rcases max_cases (evtTime r k) (max g 0) with ⟨he, _⟩ | ⟨he, _⟩

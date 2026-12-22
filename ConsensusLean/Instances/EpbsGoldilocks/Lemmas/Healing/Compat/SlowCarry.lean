@@ -5,6 +5,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlotRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SuccessorCover
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CastWindow
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockExpiry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
@@ -1196,12 +1197,10 @@ private theorem slowCarry_stamp_lt {α : Type} {entries : List (α × Time)} {ok
 open Family Goldilocks Goldilocks.AC in
 /-- A pre-freeze line at its frame-window height belongs to the actual voter walk domain. -/
 theorem slowCarry_domain_of_frameWindow {V : Type} [Fintype V] [DecidableEq V]
-    {ep : EpbsParams} [ep.Stock] {r : (epbsSystem ep V).Run} (hc : CleanRun r)
+    {ep : EpbsParams} {r : (epbsSystem ep V).Run} (hc : CleanRun r)
     {lo hi : Time} {M : Nat} {top : Prop} {J P : Beacon (Fintype.card V)}
     (hW : FrameWindow r lo hi M top J) (hL : LineHeight r lo hi M top J P)
-    (hMargin :
-      ({k | r.2.point.HonestAt (r.2.key k) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
-        2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V)
+    (hagree : HeldCertsAgree r)
     {v : V} {j k : Nat} {Q : Tally (Fintype.card V)} {b : HeadVote (Fintype.card V)}
     (hQ : Q ∈ Reads.talliesAt r v j) (hQb : Q.emittedHead = some b)
     (hHon : r.2.point.HonestAt v (evtTime r j)) (hlo : lo ≤ evtTime r j) (hhi : evtTime r j ≤ hi)
@@ -1219,7 +1218,7 @@ theorem slowCarry_domain_of_frameWindow {V : Type} [Fintype V] [DecidableEq V]
   intro sp hk
   let f := freeze sp (sp.slot Q.time)
   obtain ⟨p, -, hframe, hV⟩ :=
-    fgAtCast_of_frameWindow hc.1 hW hc hL hMargin hQ hQb hHon hlo hhi
+    fgAtCast_of_frameWindow hc.1 hW hc hL hagree hQ hQb hHon hlo hhi
   let st := fgBeforeCall r v j p
   obtain ⟨hPre, hPost⟩ := fgBeforeCall_tree_bounds (r := r) v j p
   have hP : P ∈ st.tree := hPre (fg_blocks_mono hc.1 v hkj hPk)

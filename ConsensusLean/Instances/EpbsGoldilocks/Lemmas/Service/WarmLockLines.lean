@@ -28,6 +28,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 
 /-! # The warm proposer-frame lock lines
 
@@ -56,7 +57,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 proposal** (`proposal_holds_cast_witness` with the block's storing cut in place of the cast's
 slot bound): a block held by an honest caster at a cut at least `Δ` before the proposal is
 accepted by then, so served to the proposer, and viable in its store. -/
-theorem proposal_holds_stored_witness [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem proposal_holds_stored_witness {g : Time} {s₀ N M : Nat} {top : Prop}
     {J W : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
@@ -104,7 +105,7 @@ theorem proposal_holds_stored_witness [ep.Stock] {g : Time} {s₀ N M : Nat} {to
       rw [hgen]
       exact ProtocolBlocks.genesis_mem (reachable_fgBeforeCall (r := r) (r.2.key C.proposer) i 0)
     exact ⟨hMem, (fgAtCall_of_frameWindow hW hh.clean hLine
-      (horizon_faults_below_intersection hh.few) h0 hy hil hih hMem).2.2.1,
+      hh.healthy.certsAgree h0 hy hil hih hMem).2.2.1,
       isViable_transfer_of_frameWindow hW hh.clean hp h0 hx hy hcl hjz hil hih hHeldj hMem hV⟩
   have hk'l : k' < r.2.events.length := (Nat.lt_of_lt_of_le hk' hkj).trans hjl
   have hk't : evtTime r k' ≤ r.2.cutTime k :=
@@ -206,7 +207,7 @@ its cast store (`emitted_target_viable_descendant`), which is a viable head at t
 (`proposal_holds_cast_witness`, `a.slot < Q.slot`). The status: the window witness above the
 effective target stored by `c` before `ts(c.slot − 1) + 3Δ` (`warmHeldWitnessEff_of_window`) is a
 viable head at the proposal (`proposal_holds_stored_witness`). -/
-theorem lockLine_of_window_warm [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem lockLine_of_window_warm {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
@@ -273,7 +274,7 @@ theorem lockLine_of_window_warm [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Pr
     have hAz : evtTime r ja ≤ z := hjan.trans (hnt.le.trans hCz)
     obtain ⟨p', hp', W, hW', hWV, hTW⟩ := emitted_target_viable_descendant hW hh.clean ha hay hAl
       hAz
-      (horizon_faults_below_intersection hh.few) hT hTr
+      hh.healthy.certsAgree hT hTr
     have hLine := lineHeight_of_viable hW hh.clean hp' hay hAl hAz hW' hWV
     exact ⟨W, proposal_holds_cast_witness hh hnet hW hg hQ hQN ha (by omega) (by omega) hLine hp'
       hW', hRT.trans hTW⟩
@@ -328,7 +329,7 @@ private theorem warm_honest_cast {g : Time} {s₀ N : Nat} (hh : RunHealthy r g)
 
 /-- **`WindowLockLineEff` at a warm honest proposal of a frame window** (`lockLine_of_window_warm`
 with an honest cast of `Q`'s slot). -/
-theorem windowLockLineEff_of_window_warm [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem windowLockLineEff_of_window_warm {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
@@ -353,7 +354,7 @@ theorem windowLockLineEff_of_window_warm [ep.Stock] {g : Time} {s₀ N M : Nat} 
 
 /-- **`OlderWindowLockLine` at a warm honest proposal of a frame window**
 (`lockLine_of_window_warm` with an honest cast of the slot before `Q`'s). -/
-theorem olderWindowLockLine_of_window_warm [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem olderWindowLockLine_of_window_warm {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)

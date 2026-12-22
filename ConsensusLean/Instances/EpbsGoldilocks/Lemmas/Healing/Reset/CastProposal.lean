@@ -22,6 +22,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 
 /-! # The honest proposal at the deadline casts of its slot, in a frame window
 
@@ -111,7 +112,7 @@ theorem proposal_floor_of_window [ep.Stock] {g lo hi : Time} {M : Nat} {top : Pr
   have hV := isViable_of_frameWindow hW hh.clean hn hyi (ht ▸ hlo) (ht ▸ hhi) hQpost hlow
     (fun ht' hEq => by have := htop ht'; omega)
   exact floor_anc_of_frameWindow hW hh.clean hn hp hyi hy (ht ▸ hlo) (ht ▸ hhi) hyl hyh hQpost hV
-    (horizon_faults_below_intersection hh.few)
+    hh.healthy.certsAgree
 
 /-- **`hfloor` of the deadline cast** (D1's `heads_target_proposal_of_window` input): at an
 honest deadline cast of `Q`'s slot inside the window, every call store of the cast event has its

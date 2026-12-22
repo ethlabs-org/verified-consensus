@@ -6,6 +6,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedCarry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowFastVotes
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 
 public section
 
@@ -18,7 +19,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 /-- Later honest ballots extend the raw target of a retained non-PENDING written lock, given
 status carry over the retained family. The PENDING walk anchor uses the holding evidence of the
 individual source, not a carry hypothesis over the larger family of all written locks. -/
-theorem runExtends_writtenRetainedHeld_warm [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem runExtends_writtenRetainedHeld_warm {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
@@ -52,7 +53,7 @@ theorem runExtends_writtenRetainedHeld_warm [ep.Stock] {g : Time} {s₀ N M : Na
       hP hPr he hi hlt hprior hq hqa hd hF
   exact (runExtends_of_writtenAnyIH hh.clean.1 hh.clean.2 hnet hb hh.healthy hCH hσ1 hgσ hQ
     (fgAtCast_of_writtenAny hh.clean.1 hh.clean.2 hW hh.clean
-      (horizon_faults_below_intersection hh.few) hnet hb hh.healthy hCH hσ1 hgσ hlo le_rfl hQ)
+      hh.healthy.certsAgree hnet hb hh.healthy hCH hσ1 hgσ hlo le_rfl hQ)
     (confWalkDomainPending_of_writtenAny_warm hh hnet hb hW hCH hσ1 hgσ hlo le_rfl hQ)
     hAnc hSt l n ⟨writtenRetained_iff.mpr ⟨hl.1, hchosen⟩, hl.2⟩ a j ha hjz hs).2
 

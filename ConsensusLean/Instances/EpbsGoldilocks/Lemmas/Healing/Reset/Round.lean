@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Seed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Rise
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.SeedAssembly
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair
@@ -94,7 +95,7 @@ close (D2's `report_follow`, given here for `B`) extends `B` and lies below `X`'
 below the reader's justified cache (leaf 9) the report is at `B`'s height and yields a row for
 `B`'s entry, served to `X`'s proposer before its proposal; a quorum of these rows crosses. -/
 theorem round_of_warm [ep.Stock] {g z : Time}
-    (hfew : FewFaulty r) (hclean : CleanRun r) (hnet : NetService r g z)
+    (hfew : FewFaulty r) (hagree : HeldCertsAgree r) (hclean : CleanRun r) (hnet : NetService r g z)
     (hrest : ∀ y k, r.2.point.HonestAt y (evtTime r k) → RestartAt r y k → evtTime r k ≤ z →
       evtTime r k ≤ max g 0)
     (hfgT : ep.fgSlots ≤ ep.timeout) (hz : z ≤ r.2.horizon)
@@ -128,8 +129,6 @@ theorem round_of_warm [ep.Stock] {g z : Time}
     B ∈ st.tree ∧ (st.σ B.root).h + 1 ≤ (st.σ X.root).h := by
   intro st
   have hv := hclean.1
-  have hfault : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V :=
-    hfew
   have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hfg2 := ep.two_le_fgSlots
@@ -277,7 +276,7 @@ theorem round_of_warm [ep.Stock] {g z : Time}
     (by rw [htiB]; linarith only [hstep1, hhi, hΔ]) hpre1 hpre2 hpl hxj (hlo.trans hjlo)
     (hjhi.trans hhi) hBstv hBpost
   rw [← hRh] at hlt
-  obtain ⟨k', hk', a, hs, hah, haT⟩ := report_row_of_above_hj hclean hfault
+  obtain ⟨k', hk', a, hs, hah, haT⟩ := report_row_of_above_hj hclean hagree
     (⟨e', he', ℓ', hc', hcall', hΦ, hEr⟩ : ReportEntry r (r.2.key v) j p Φ E)
     hRst hRE hxj hlt
   -- the row, served to `X`'s proposer before its proposal
@@ -553,10 +552,9 @@ theorem rise_signs [ep.Stock] {g z : Time} (hrun : RunHealthy r g) (hnet : NetSe
         (isCall_of_log_index (List.getElem?_eq_some_iff.mp hBe).1).1
       have hacc : AcceptAt r (r.2.key Y.proposer) k Y :=
         ⟨hkl, eY, List.mem_of_getElem? hYe, hYc⟩
-      obtain ⟨hBk, hσY⟩ := round_of_warm hrun.few hclean hnet hrest hfgT hz hW hB hBe hBc hpre1
-        hpre2
-        hBa hcl (hrf s₀ Y.slot M top J (hW.mono hs₀ hYN) (hga.trans hs₀) (hYN.trans hhiz) i B hB
-          hwarm (by omega)) hY hacc hYs1 (by omega) le_rfl
+      obtain ⟨hBk, hσY⟩ := round_of_warm hrun.few hh.certsAgree hclean hnet hrest hfgT hz hW hB
+        hBe hBc hpre1 hpre2 hBa hcl (hrf s₀ Y.slot M top J (hW.mono hs₀ hYN) (hga.trans hs₀)
+          (hYN.trans hhiz) i B hB hwarm (by omega)) hY hacc hYs1 (by omega) le_rfl
         (by rw [hevtB hY]; linarith only [hYN, hhiz, hΔ])
         (by linarith only [hga, hBa, hΔ])
       have hyk := hhonB hY
@@ -689,8 +687,6 @@ theorem reset_within_of_rise [ep.Stock]
   have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hΔ1 : (1 : Time) ≤ r.1.ΔAC := hΔ
-  have hfault : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V :=
-    hrun.few
   have hfg2 := ep.two_le_fgSlots
   have hready : S.ready K g r = max g 0 + 19 * r.1.ΔAC + 1 := rfl
   have hheal : heal = max g 0 + ((epbsContract ep).params.heal cap X : Time) * r.1.ΔAC := rfl
@@ -753,8 +749,8 @@ theorem reset_within_of_rise [ep.Stock]
     nlinarith only [hΔ1, mul_le_mul_of_nonneg_right hρ hΔ.le]
   have hrz : max g 0 + 2 * r.1.ΔAC ≤ S.ready K g r := by linarith only [hready, hΔ]
   have hrc : resetCut r g + r.1.ΔAC ≤ S.ready K g r := by linarith only [hready, hcut2, hΔ]
-  obtain ⟨key, hk1, hk2, a, ha, hak, J, hW⟩ := hbd.exists_frameWindow hclean hfault
-    hnet hcatch hcut hn hrz hrc hrest' len hlen hsum
+  obtain ⟨key, hk1, hk2, a, ha, hak, J, hW⟩ := hbd.exists_frameWindow hclean
+    hrun.healthy.certsAgree hnet hcatch hcut hn hrz hrc hrest' len hlen hsum
   have hpart : ∑ j ∈ Finset.range (key - 2 * base + 1), (len (2 * base + j) + r.1.ΔAC) ≤
       ∑ j ∈ Finset.range 4, (len (2 * base + j) + r.1.ΔAC) :=
     Finset.sum_le_sum_of_subset_of_nonneg (Finset.range_mono (by omega))
