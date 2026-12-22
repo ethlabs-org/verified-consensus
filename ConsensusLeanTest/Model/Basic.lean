@@ -22,8 +22,8 @@ public import ConsensusLeanTest.Fixtures.Common
 
 A tiny protocol with two roles: `false` (every key, one duty per integer time)
 and `true` (one key). Tests: relayed ingress and the cumulative mempool,
-validity rules out a negative horizon, credentials bind the role (a key
-selected for one role cannot sign in another), ticks happen at every
+validity rules out a negative horizon, nodes discard what a key signs in a role it is
+not selected for, ticks happen at every
 integer time, and slashing protection: the engine releases a candidate that
 `protects` refuses, so a protocol whose `conflicts` is always true has no idle
 guard; with an idle guard it would release no signed object; protection
@@ -162,23 +162,22 @@ theorem negativeHorizon_not_valid {O : OutputSchema} (F : ProtocolFamily O) {V :
   intro hv
   exact absurd hv.horizon_nonneg (not_le.mpr h)
 
-/-- A forged role: key `1` is selected for role `false` but not for role
-`true`; a run that delivers an object signed by key `1` in role `true` has an
-admissible selection but violates `Credentials`. -/
+/-- An object signed by key `1` in role `true` reaches node `0`. Key `1` is selected for role
+`false` but not for role `true`. -/
 def forgedRun : Run family env :=
   Run.mk (fun _ => ∅) monotone_const 5
       [.deliver 0 (.mk (.signed 1 true) (.data ()) []) 0] (pkiFin 2) sel
       (fun _ _ => []) (fun _ _ => []) (fun _ => 0) (fun _ _ _ => 0)
 
-theorem forged_role_invalid : forgedRun.SelValid ∧ ¬ forgedRun.Credentials := by
-  refine ⟨sel_valid _ rfl, ?_⟩
-  intro h
-  have := h 0 0 _ 0 rfl _ (.refl _) 1 true rfl (fun _ _ => rfl)
-  simp [forgedRun, sel] at this
-
-/-- Hence a forged role makes the run invalid. -/
-theorem forged_role_not_valid : ¬ forgedRun.ExecutionValid :=
-  fun hv => forged_role_invalid.2 hv.credentials
+/-- Node `0` discards the object: it is scheduled, but no event delivers it, so nothing is received
+and nothing enters `seen`. -/
+theorem unselected_role_discarded : forgedRun.SelValid ∧ forgedRun.schedule.length = 1 ∧
+    forgedRun.events = [] ∧ (∀ v o t, ¬ forgedRun.receives v o t) ∧
+    (forgedRun.stateBefore 1 0).seen = [] := by
+  have h : forgedRun.events = [] := by decide
+  refine ⟨sel_valid _ rfl, rfl, h, ?_, by decide⟩
+  rintro v o t ⟨i, hi⟩
+  simp [h] at hi
 
 /-- Unit ticks: with `Δ = 3`, every valid run of horizon at least `1` ticks
 an awake honest node at time `1`, which is not a multiple of `Δ` (so a

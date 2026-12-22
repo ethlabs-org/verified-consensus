@@ -10,8 +10,8 @@ public import ConsensusLeanTest.Fixtures.Support
 * A trivial slot shape (grid 1, one proposer per slot, polling disabled, one
   committee kind, nothing proposed): compiled roles and selections, duties at
   slot times, reads are empty chains mapped to empty ledgers, and polling is
-  really disabled (`poll_disabled_forged`: a run delivering any
-  `.poll`-signed object violates `Credentials`).
+  really disabled (`poll_disabled_discarded`: no run delivers a
+  `.poll`-signed object).
 * A poll shape (decision T): the state is the own key and a local height; the
   round-robin leader of tick `t` proposes at height `ht + 1`, a position chosen
   locally, with the payload written by the engine
@@ -109,16 +109,15 @@ theorem trivial_reads_empty {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   rfl
 
 /-- Polling disabled: with `pollSel := .fixed ∅`, a run with an admissible
-selection that delivers any object carrying a `.poll`-signed object violates
-`Credentials`. -/
-theorem poll_disabled_forged {V : Type} [Fintype V] {E : Env V}
+selection delivers no object that contains a `.poll`-signed object. -/
+theorem poll_disabled_discarded {V : Type} [Fintype V] {E : Env V}
     (rho : Model.Run (compiled trivialFamily) E) (hsel : rho.SelValid) {i : Nat} {w : V}
     {o : (protoOf (compiled trivialFamily) E).Object} {t : Time}
     (he : rho.events[i]? = some (.deliver w o t)) {o' : (protoOf (compiled trivialFamily) E).Object}
-    (hc : Obj.Contains o o') {k : Fin (Fintype.card V)} (ha : o'.auth = .signed k ShapeRole.poll) :
-    ¬ rho.Credentials := by
-  intro hcr
-  have hk := hcr i w o t he o' hc k ShapeRole.poll ha (fun _ _ => rfl)
+    (hc : Obj.Contains o o') (k : Fin (Fintype.card V)) :
+    o'.auth ≠ .signed k ShapeRole.poll := by
+  intro ha
+  have hk := rho.credentials i w o t he o' hc k ShapeRole.poll ha
   have hs : rho.sel ShapeRole.poll = ∅ := hsel ShapeRole.poll
   rw [hs] at hk
   exact Finset.notMem_empty _ hk
