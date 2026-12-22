@@ -194,7 +194,8 @@ theorem faultsBelow_of_massExit (hc : 1 ≤ K.params.catchUp)
   have facts' := facts rho' hv' hnc'
   have service' : HealthyService L K rho' 0 := by
     have eager' := Model.Run.truncate_eagerFrom hv hb eager
-    refine ⟨eager'.psync le_rfl hΔ, fun v t _ _ _ => awake v t, eager'.slowWithin le_rfl hΔ, fun t _ _ hC => ?_⟩
+    refine ⟨eager'.psync le_rfl hΔ, fun v t _ _ _ => awake v t, eager'.slowWithin le_rfl hΔ,
+      fun t _ _ hC => ?_⟩
     have e : rho'.point.faultyAt rho'.horizon = ∅ := by
       change rho'.faultyAt _ = _
       rw [efaulty, ehor, none' _ le_rfl]

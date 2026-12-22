@@ -748,7 +748,8 @@ theorem sleepy_witness (ha : K.params.Admissible) (hroom : K.params.Room (Fintyp
         ((Sys F V).lat K cap i ⟨_, rho⟩) := by
   obtain ⟨key', _, -, hk1, hgood⟩ := exists_witness_key key hn
     (extremalCommittee F (realPoint key hn Δ hΔ allAwake H).env)
-  obtain ⟨rho, hp, -, -, hrel, hc, h⟩ := sleepy_witness_at (tx := 0) key hn hΔ H ha hroom hΔ1 cap i hH key' _ (extremalSel_admits F _) _
+  obtain ⟨rho, hp, -, -, hrel, hc, h⟩ := sleepy_witness_at (tx := 0) key hn hΔ H ha hroom hΔ1
+    cap i hH key' _ (extremalSel_admits F _) _
     (selected_of_duty F _ key' _ fun _ _ => rfl)
     (hgood.imp_right (theta_margin_of_large ha.θ_range.1 hroom.1 _))
     (allAwake_holds key hn hΔ H key' hk1 hf cap i)
@@ -1193,7 +1194,8 @@ theorem outage_witness (ha : K.params.Admissible) (hroom : K.params.Room (Fintyp
         rho.point := by
   obtain ⟨key', sel, C, hsel, hselected, hgood⟩ := exists_outage_selection F
     (txPoint key hn Δ hΔ (asleepAlways (kv key hn 2 (by decide))) H 0).env key hn
-  obtain ⟨rho, hp, -, -, hrel, hc, h⟩ := outage_witness_at (tx := 0) key hn hΔ H ha hroom hΔ1 hT hTb hb hH key' sel hsel C hselected
+  obtain ⟨rho, hp, -, -, hrel, hc, h⟩ := outage_witness_at (tx := 0) key hn hΔ H ha hroom hΔ1
+    hT hTb hb hH key' sel hsel C hselected
     (asleepAlways_committee_margin key hn hΔ H ha.θ_range hroom.1 C hgood)
   exact ⟨rho, hp, quiet_of_realPoint hp hrel hc, h⟩
 

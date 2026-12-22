@@ -408,7 +408,8 @@ theorem growing_outage_witness_at {tx : Tx} (F : ChainShapeFamily O Info) (K : C
     (hsel : (protoOf (compiled F) (⟨Δ, zero_lt_one.trans hΔ1,
       asleepAlways (kv key hn 2 (by decide))⟩ : Env V)).SelAdmits sel)
     (C : Finset V)
-    (hselected : ∀ t, (shapeProgress F V).selected (⟨Δ, zero_lt_one.trans hΔ1, asleepAlways (kv key hn 2 (by decide))⟩ : Env V) (key', sel) t = C)
+    (hselected : ∀ t, (shapeProgress F V).selected (⟨Δ, zero_lt_one.trans hΔ1,
+      asleepAlways (kv key hn 2 (by decide))⟩ : Env V) (key', sel) t = C)
     (hmarg : ∀ H d, C.Nonempty →
       let p := (txPoint key hn Δ (zero_lt_one.trans hΔ1)
         (asleepAlways (kv key hn 2 (by decide))) H tx)
