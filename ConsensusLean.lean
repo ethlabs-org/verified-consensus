@@ -548,6 +548,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.NonFram
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Proposes
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Realizable
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.RegimeProofs
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.StockRegimes
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Agree
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Batch
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Correct

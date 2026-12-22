@@ -53,13 +53,13 @@ theorem anchorWindow_iff {r : (epbsSystem ep V).Run} {g : Time} {X : ℕ+} : Anc
   Iff.rfl
 
 /-- **The premise of the healthy proofs**, healthy from `g`: synchrony from `g`, every honest
-validator awake from `max g 0` on, the bounds on the FG delay and on the faulty members of a
-committee, and the facts about the quorum rule. -/
+validator awake from `max g 0` on, the slow messages within the slow delay, the bound on the faulty
+members of a committee, and the facts about the quorum rule. -/
 structure HealthyFacts {E : Env V} (hn : 1 ≤ (pubOf E).n) (rho : Model.Run (epbsFamily ep) E)
     (g : Time) : Prop where
   sync : rho.log.PSync rho.point g
   awake : ∀ v t, max g 0 ≤ t → t ≤ rho.horizon → rho.point.HonestAt v t → E.awake v t = true
-  fgDelay : E.ΔFG ≤ delays rho (epbsAdvert ep).params.fgDelay
+  slow : rho.log.SlowWithin rho.point (delays rho (epbsAdvert ep).params.slowDelay) g
   committee : rho.point.CommitteeHealthyOn (committee (epbsLeaders ep) rho)
     (epbsAdvert ep).params.βK (max g 0) rho.horizon
   quorum : QuorumFacts (runTrace rho hn) (honestAt rho) rho.horizon
@@ -67,7 +67,7 @@ structure HealthyFacts {E : Env V} (hn : 1 ≤ (pubOf E).n) (rho : Model.Run (ep
 theorem healthyFacts_iff {E : Env V} {hn : 1 ≤ (pubOf E).n} {rho : Model.Run (epbsFamily ep) E}
     {g : Time} : HealthyFacts hn rho g ↔ rho.log.PSync rho.point g ∧
       (∀ v t, max g 0 ≤ t → t ≤ rho.horizon → rho.point.HonestAt v t → E.awake v t = true) ∧
-      E.ΔFG ≤ delays rho (epbsAdvert ep).params.fgDelay ∧
+      rho.log.SlowWithin rho.point (delays rho (epbsAdvert ep).params.slowDelay) g ∧
       rho.point.CommitteeHealthyOn (committee (epbsLeaders ep) rho) (epbsAdvert ep).params.βK
         (max g 0) rho.horizon ∧
       QuorumFacts (runTrace rho hn) (honestAt rho) rho.horizon :=
