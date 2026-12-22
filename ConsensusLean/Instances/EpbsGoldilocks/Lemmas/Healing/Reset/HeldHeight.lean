@@ -115,7 +115,7 @@ theorem resetBound_heldHeight (hv : (epbsSystem ep V).Valid r)
       (htime hel ▸ evTime_nonneg r.2 hv e) hle' (Nat.le_findGreatest hel le_rfl) hSH)
 
 /-- The heal point is after the reset cut. -/
-theorem resetCut_le_heal (hT : 3*ep.fgSlots ≤ ep.timeout) (X : ℕ+) (cap : Capability) :
+theorem resetCut_le_heal (hT : 3 * ep.fgSlots ≤ ep.timeout) (X : ℕ+) (cap : Capability) :
     resetCut r g ≤ (epbsSystem ep V).heal (epbsContract ep) cap X g r := by
   have h := resetCoeff_fits ep X cap hT
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos

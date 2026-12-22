@@ -110,11 +110,10 @@ theorem held_of_healthy {r : (epbsSystem ep V).Run} {g : Time}
   obtain ⟨hp, -, haw, -, -⟩ := hh
   have hd := (Model.sysOf_delivers_iff (O := epbsSchema) (F := epbsFamily ep) r.2 _ _).mp hp
   have := hd.msgs x O τ hs hx hnf y (max τ g) (le_max_left _ _)
-    (by beta_reduce; rw [max_eq_left (le_max_right τ g)]; exact hdh)
-    (by beta_reduce; rw [max_eq_left (le_max_right τ g)]; exact hdh)
-    (by beta_reduce; rw [max_eq_left (le_max_right τ g)]; exact hy)
+    (by rw [max_eq_left (le_max_right τ g)]; exact hdh)
+    (by rw [max_eq_left (le_max_right τ g)]; exact hdh)
+    (by rw [max_eq_left (le_max_right τ g)]; exact hy)
     (by
-      beta_reduce
       rw [max_eq_left (le_max_right τ g)]
       intro u hu hu'
       refine haw y u ?_ (hu'.trans hdh) (honestAt_of_le hu' hy)

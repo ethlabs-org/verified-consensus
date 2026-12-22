@@ -53,7 +53,6 @@ private theorem link_mem (r : Nat) (c : List (FGBlock n)) {X : Dynasty.FGBlock n
     · exact ⟨[], ⟨c, rfl⟩, rfl⟩
     · obtain ⟨p, ⟨q, hq⟩, hX⟩ := ih B.root h
       refine ⟨B :: p, ⟨q, by simp [← hq]⟩, hX.trans ?_⟩
-      congr 1
       cases p with
       | nil => rfl
       | cons D p =>
