@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OptimisticWriteInputs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.WriteBlockInputs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.WriteEarlyBallot
@@ -37,6 +38,8 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 open FGProjection.RunCuts (HeldBlocks) in
@@ -47,14 +50,14 @@ it too, so a viable head of the erased frame (`viableHead_of_line`), and the run
 lies in the frame, `frame_extends_of_runExtends`). -/
 theorem writeLineViable_of_lineTargets [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z)
+    (hD : DrainedFrom r g rh aR u z)
     {v : V} {a p : Nat} {x : Node} {C : Beacon (Fintype.card V)}
     (ha : a < r.2.events.length) (hon : r.2.point.HonestAt v (evtTime r a))
     (hxC : RunExtends r x ⟨C.root, .pending⟩) (hCH : C ∈ HonestBlocks r)
     (hCs : C.slot = (Family.params (Reads.atCut r v a)).slot (evtTime r a))
-    (hTL : HonestTargetsOnLineBefore r (resetHeight r g) C (a + 1))
+    (hTL : HonestTargetsOnLineBefore r rh C (a + 1))
     (hCp : C ∈ (fgBeforeCall r v a p).tree)
-    (hHC : resetHeight r g + 1 ≤ ((Reads.atCut r v (a + 1)).node.fg.σ C.root).h) :
+    (hHC : rh + 1 ≤ ((Reads.atCut r v (a + 1)).node.fg.σ C.root).h) :
     WriteLineViable r v a p x := by
   rw [writeLineViable_iff]
   intro p' e' ℓ' hpp he hc hX _ _ _ _
@@ -108,9 +111,9 @@ of its slot before its HEAD deadline (`writeBlock_lineTargets`, `earlyAttestLock
 `slotStartAttestLocks_of_valid`). -/
 private theorem block_lineTargets (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z)
+    (hD : DrainedFrom r g rh aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
+    (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {v : V} {a : Nat} {C : Beacon (Fintype.card V)}
     (ha : a < r.2.events.length) (haz : evtTime r a ≤ z)
     (hCs : C.slot = (Family.params (Reads.atCut r v a)).slot (evtTime r a))
@@ -120,7 +123,7 @@ private theorem block_lineTargets (hv : (epbsSystem ep V).Valid r)
     (hdl : evtTime r a < (Family.params (Reads.atCut r v a)).ts
       ((Family.params (Reads.atCut r v a)).slot (evtTime r a)) +
       (Family.params (Reads.atCut r v a)).Δ) :
-    HonestTargetsOnLineBefore r (resetHeight r g) C (a + 1) := by
+    HonestTargetsOnLineBefore r rh C (a + 1) := by
   have hkt : r.2.cutTime (a + 1) < 4 * r.1.ΔAC * (C.slot : Int) + r.1.ΔAC := by
     have hts : (Family.params (Reads.atCut r v a)).ts
         ((Family.params (Reads.atCut r v a)).slot (evtTime r a)) =
@@ -140,12 +143,12 @@ honest ballot of `C`'s slot targeting it, stays in the domain of every later cal
 whose frame still holds `x`'s block. (At or after the HEAD deadline `WriteDomain` is vacuous.) -/
 theorem writeDomain_of_block [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z)
+    (hD : DrainedFrom r g rh aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
+    (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {v : V} {a p : Nat} {x : Node} {C : Beacon (Fintype.card V)}
     (ha : a < r.2.events.length) (hon : r.2.point.HonestAt v (evtTime r a))
-    (haz : evtTime r a ≤ z) (hH : HighAt r (resetHeight r g) x.root)
+    (haz : evtTime r a ≤ z) (hH : HighAt r rh x.root)
     (hxC : RunExtends r x ⟨C.root, .pending⟩) (hCH : C ∈ HonestBlocks r)
     (hCs : C.slot = (Family.params (Reads.atCut r v a)).slot (evtTime r a))
     (hCp : C ∈ (fgBeforeCall r v a p).tree) (hVoted : LineVotedBy r C z)

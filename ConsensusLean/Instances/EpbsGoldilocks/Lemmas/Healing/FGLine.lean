@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.NetService
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
@@ -23,6 +24,8 @@ run supplies reachability, the fault bound of the healthy regime and, for each h
 in a held block, its release by its signer before `k`. -/
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open Goldilocks Model Consensus.EpbsGoldilocks.Family FGProjection FGProjection.RunCuts
   FGProjection.Calls
@@ -80,12 +83,12 @@ honest then keeps every `W ⪯ P` above its finalized tip, at height at least th
 one, in its viable tree. -/
 theorem fg_line_viable_step [ep.Stock] (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : Nat}
     {z : Time}
-    (hD : DrainedAt ep r g a u z) {P : Beacon (Fintype.card V)} (_hP : P ∈ HonestBlocks r)
+    (hD : DrainedFrom r g rh a u z) {P : Beacon (Fintype.card V)} (_hP : P ∈ HonestBlocks r)
     (k : Nat) (hk : k ≤ r.2.events.length)
-    (hT : HonestTargetsOnLineBefore r (resetHeight r g) P k) :
+    (hT : HonestTargetsOnLineBefore r rh P k) :
     ∀ v, r.2.point.HonestAt v (r.2.cutTime k) →
       let st := (Reads.atCut r v k).node.fg
-      ∀ W ∈ st.tree, st.Anc st.F W → st.Anc W P → resetHeight r g + 1 ≤ (st.σ W.root).h →
+      ∀ W ∈ st.tree, st.Anc st.F W → st.Anc W P → rh + 1 ≤ (st.σ W.root).h →
         W ∈ st.toFrame.viableTree st.tree := by
   intro v _ st W hW hF hWP hh
   have hn : 0 < (pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨v⟩
@@ -99,13 +102,13 @@ theorem fg_line_viable_step [ep.Stock] (hv : (epbsSystem ep V).Valid r) {g a : T
   -- fewer than `q` validators are faulty at the horizon
   let Hs : Set (Fin (Fintype.card V)) := {x | r.2.point.HonestAt (r.2.key x) r.2.horizon}
   have hq : Hsᶜ.ncard < (Family.params (Reads.atCut r v k)).toParams.fg.q :=
-    (healthy_fgShareBudget hD.2.2.1).meet.honestKeys
+    (fgShareBudget_of_faultCount hD.few).meet.honestKeys
   have hPt : P ∈ (Reads.atCut r v k).node.fg.tree := by
     rcases Relation.ReflTransGen.cases_tail hWP with he | ⟨_, _, hp⟩
     · exact he ▸ hW
     · exact hp.2.1
   refine ProtocolBlocks.mem_viableTree_of_line hr
-      (ProtocolBlocks.certRows_of_card hr hq) (resetHeight r g) (Pb := P)
+      (ProtocolBlocks.certRows_of_card hr hq) rh (Pb := P)
     (fun Y hY a ha haH hH E hE hEr => ?_) hW hF hWP hh
   obtain ⟨j, hj, t, x, hs, hx, hxm⟩ := held_att_released hv hn hY ha haH
   exact hT j hj _ t x hs hx haH a hxm hH v k hk E hE hEr P hPt rfl

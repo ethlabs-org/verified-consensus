@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.RegularSupport
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.EmitOnce
@@ -24,6 +25,8 @@ ResetSuppliers.lean, `honest_votes_carry_reset_at`). -/
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 open Family
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
@@ -33,7 +36,7 @@ seat of slot `s`'s HEAD committee honest at the horizon emits a slot-`s` HEAD, w
 `g ≤ ts(s-1)` and the freeze `ts(s) + 3Δ` is within `z`. -/
 theorem honestReadMajority_of_casts (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z)
+    (hD : DrainedFrom r g rh aR u z)
     (hcast : ∀ s, 1 ≤ s → g ≤ 4 * r.1.ΔAC * (s - 1 : Nat) →
       4 * r.1.ΔAC * s + 3 * r.1.ΔAC ≤ z → ∀ k ∈ r.2.sel (.c1 s),
         r.2.point.HonestAt (r.2.key k) r.2.horizon →
@@ -42,8 +45,8 @@ theorem honestReadMajority_of_casts (hv : (epbsSystem ep V).Valid r)
   classical
   refine honestReadMajority_iff.mpr fun v i q s hi hvh hq hk hs hs1 hg hdz hFB hShape => ?_
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-  have hnet : NetService r g z := hD.2.2.2.1.1
-  have hzH : z ≤ r.2.horizon := hD.2.2.2.2.2
+  have hnet : NetService r g z := hD.reset.net
+  have hzH : z ≤ r.2.horizon := hD.le_horizon
   have hss : (4 * r.1.ΔAC * (s - 1 : Nat) : Time) ≤ 4 * r.1.ΔAC * s :=
     mul_le_mul_of_nonneg_left (by exact_mod_cast Nat.sub_le s 1) (by linarith)
   have hgs : g ≤ 4 * r.1.ΔAC * s := hg.trans hss
@@ -109,7 +112,7 @@ theorem honestReadMajority_of_casts (hv : (epbsSystem ep V).Valid r)
     rw [h, min_comm]
   have hne : (r.2.sel (.c1 s)).Nonempty := Finset.card_pos.mp (by
     rw [hcard]; exact lt_min (Fintype.card_pos_iff.mpr ⟨v⟩) ep.headSeats_pos)
-  have hSM := seatHonestMajority_iff.mp (seatHonestMajority_of_healthy hD.2.2.1 (s := s)
+  have hSM := seatHonestMajority_iff.mp (seatHonestMajority_of_healthy hD.healthy (s := s)
     (max_le (by linarith) (by positivity)) (by linarith)) hne
   have hsplit := Finset.card_filter_add_card_filter_not
     (s := r.2.sel (.c1 s)) (fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon)
@@ -125,7 +128,7 @@ walk's pool (`AC.views_held_counts`), so it is pooled or one of a pooled pair of
 for an honest signer is its one emission. -/
 theorem honestViewMajorityH_of_casts (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z)
+    (hD : DrainedFrom r g rh aR u z)
     (hcast : ∀ s, 1 ≤ s → g ≤ 4 * r.1.ΔAC * (s - 1 : Nat) →
       4 * r.1.ΔAC * s + 3 * r.1.ΔAC ≤ z → ∀ k ∈ r.2.sel (.c1 s),
         r.2.point.HonestAt (r.2.key k) r.2.horizon →
@@ -134,7 +137,7 @@ theorem honestViewMajorityH_of_casts (hv : (epbsSystem ep V).Valid r)
   classical
   refine honestViewMajorityH_iff.mpr fun v i q s hi hvh hq hk hs hs1 hg hdz hFB hShape => ?_
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-  have hnet : NetService r g z := hD.2.2.2.1.1
+  have hnet : NetService r g z := hD.reset.net
   have hss : (4 * r.1.ΔAC * (s - 1 : Nat) : Time) ≤ 4 * r.1.ΔAC * s :=
     mul_le_mul_of_nonneg_left (by exact_mod_cast Nat.sub_le s 1) (by linarith)
   have hgs : g ≤ 4 * r.1.ΔAC * s := hg.trans hss
@@ -226,8 +229,8 @@ theorem honestViewMajorityH_of_casts (hv : (epbsSystem ep V).Valid r)
     rw [h, min_comm]
   have hne : (r.2.sel (.c1 s)).Nonempty := Finset.card_pos.mp (by
     rw [hcard]; exact lt_min (Fintype.card_pos_iff.mpr ⟨v⟩) ep.headSeats_pos)
-  have hzH : z ≤ r.2.horizon := hD.2.2.2.2.2
-  have hSM := seatHonestMajority_iff.mp (seatHonestMajority_of_healthy hD.2.2.1 (s := s)
+  have hzH : z ≤ r.2.horizon := hD.le_horizon
+  have hSM := seatHonestMajority_iff.mp (seatHonestMajority_of_healthy hD.healthy (s := s)
     (max_le (by linarith) (by positivity)) (by linarith)) hne
   have hsplit := Finset.card_filter_add_card_filter_not
     (s := r.2.sel (.c1 s)) (fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon)
@@ -246,15 +249,15 @@ theorem honestViewMajorityH_of_casts (hv : (epbsSystem ep V).Valid r)
 seats' casts from `honest_seat_casts` (Healthy's awake clause and `z ≤ horizon`). -/
 theorem honestReadMajority_of_drained (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) : HonestReadMajority r g z :=
-  honestReadMajority_of_casts hv hnc hD (honest_seat_casts hv hD.2.2.2.2.2 hD.2.2.1.2.1.2)
+    (hD : DrainedFrom r g rh aR u z) : HonestReadMajority r g z :=
+  honestReadMajority_of_casts hv hnc hD (honest_seat_casts hv hD.le_horizon hD.healthy.awake)
 
 /-- **`HonestViewMajorityH` in a drained run**: the target premises at horizon-honest signers
 only. -/
 theorem honestViewMajorityH_of_drained (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) : HonestViewMajorityH r g z :=
-  honestViewMajorityH_of_casts hv hnc hD (honest_seat_casts hv hD.2.2.2.2.2 hD.2.2.1.2.1.2)
+    (hD : DrainedFrom r g rh aR u z) : HonestViewMajorityH r g z :=
+  honestViewMajorityH_of_casts hv hnc hD (honest_seat_casts hv hD.le_horizon hD.healthy.awake)
 
 end Consensus.EpbsGoldilocks
 

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OptimisticWriteInputs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
@@ -22,6 +23,8 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 /-- **`hHC`: the current-slot block above a high node is high at the cut after the event.** With
@@ -29,11 +32,11 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 is above the reset height in `v`'s store at cut `a + 1` (heights grow along ancestry and agree
 across stores, `highAt_of_runExtends`). -/
 theorem writeBlock_height (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {g : Time} {v : V} {a p : Nat} {x : Node} {C : Beacon (Fintype.card V)}
+     {v : V} {a p : Nat} {x : Node} {C : Beacon (Fintype.card V)}
     (ha : a < r.2.events.length) (hon : r.2.point.HonestAt v (evtTime r a))
-    (hH : HighAt r (resetHeight r g) x.root) (hxC : RunExtends r x ⟨C.root, .pending⟩)
+    (hH : HighAt r rh x.root) (hxC : RunExtends r x ⟨C.root, .pending⟩)
     (hCp : C ∈ (fgBeforeCall r v a p).tree) :
-    resetHeight r g + 1 ≤ ((Reads.atCut r v (a + 1)).node.fg.σ C.root).h := by
+    rh + 1 ≤ ((Reads.atCut r v (a + 1)).node.fg.σ C.root).h := by
   have hcoh := heldBlocks_coherent hv hnc
   have hreach (w : V) (m : Nat) := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r w m)).1
   have hheld (w : V) (m : Nat) :
@@ -71,13 +74,13 @@ lock (`highLock_of_release`), older than `C` or comparable with it (`EarlyAttest
 lock is carried by `C`'s honest ballot (`highCarry_of_drained`), hence comparable with `C`. -/
 theorem writeBlock_lineTargets (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z)
+    (hD : DrainedFrom r g rh aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
+    (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {C : Beacon (Fintype.card V)} (hVoted : LineVotedBy r C z) {k : Nat}
     (hk : k ≤ r.2.events.length) (hkz : r.2.cutTime k ≤ z)
     (hOld : EarlyAttestLocksOld r C k) :
-    HonestTargetsOnLineBefore r (resetHeight r g) C k := by
+    HonestTargetsOnLineBefore r rh C k := by
   have hcoh := heldBlocks_coherent hv hnc
   have hRC := resetCut_le_horizon hD
   have hfloor := highSourceFloor_of hv hnc hD hF

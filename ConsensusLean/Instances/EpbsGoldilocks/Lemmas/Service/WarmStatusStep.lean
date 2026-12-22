@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowStatusFamily
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.TargetSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastStore
@@ -43,7 +44,7 @@ theorem writtenRetained_iff {σ : Nat} {z : Time} {L : Lock} {n : Nat} :
 (`statusCarryStepIH_writtenRetained_warm` for any family `Q` inside `WrittenRetained`, such as
 the retained locks with held provenance for slow members). -/
 theorem statusCarryStepIH_of_writtenRetained_warm [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
-    {J : Beacon (Fintype.card V)} (hh : HealthyRun r g)
+    {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
@@ -52,8 +53,8 @@ theorem statusCarryStepIH_of_writtenRetained_warm [ep.Stock] {g : Time} {s₀ N 
     (hQ : ∀ l n, Q l n → WrittenRetained r (s₀ + ep.k) (slotStart r N + 2 * r.1.ΔAC) l n)
     (hA : StatusAnchorInputIH r Q (slotStart r N + 2 * r.1.ΔAC)) :
     StatusCarryStepIH r Q (slotStart r N + 2 * r.1.ΔAC) := by
-  have hv := hh.1.1
-  have hnc := hh.1.2
+  have hv := hh.clean.1
+  have hnc := hh.clean.2
   have hΔ := r.1.ΔAC_pos
   have hk2 := ep.two_le_k
   set z := slotStart r N + 2 * r.1.ΔAC with hzdef
@@ -70,14 +71,14 @@ theorem statusCarryStepIH_of_writtenRetained_warm [ep.Stock] {g : Time} {s₀ N 
   intro L n hLQ hst c j hc hjz hlt hab P hP hPr hroots hprev hnode hprior
   have hL := hQ L n hLQ
   have : Nonempty V := ⟨r.2.key c.signer⟩
-  have hCH : CommitteeHonestHalf r σ := committeeHonestHalf_of_healthy_gst hv hh.2.2
+  have hCH : CommitteeHonestHalf r σ := committeeHonestHalf_of_healthy_gst hv hh.healthy
     (hgσ.trans (mul_le_mul_of_nonneg_left (by exact_mod_cast (show σ - 1 ≤ σ by omega))
       (by linarith only [hΔ])))
   have hC : RefinedCountedBefore r Q :=
     refinedCountedBefore_iff.mpr fun l n hl => by
       replace hl := hQ l n hl
       obtain ⟨hR, a, j, hj, ha, has, hla, -⟩ :=
-        writtenAny_counted hv hnc hnet hb hh.2.2 hCH hσ1 hgσ hl.1
+        writtenAny_counted hv hnc hnet hb hh.healthy hCH hσ1 hgσ hl.1
       exact ⟨hR, a, j, hj, ha, has, hla⟩
   have hReady : StatusReadyInput r Q z := by
     have h := statusReadyInput_writtenAny hh hnet hb hCH hσ1 hgσ
@@ -111,12 +112,12 @@ theorem statusCarryStepIH_of_writtenRetained_warm [ep.Stock] {g : Time} {s₀ N 
           2 * S.card) ∨ RunExtends r L.target ⟨q.frame.F.root, .pending⟩ := by
     by_cases h1 : c.slot = L.slot + 1
     · exact statusFirstCover_iff.mp
-        (statusFirstCover_writtenAny hv hnc hnet hb hh.2.2 hCH hσ1 hgσ) L n hL.1 hst c j hc hjz
+        (statusFirstCover_writtenAny hv hnc hnet hb hh.healthy hCH hσ1 hgσ) L n hL.1 hst c j hc hjz
         h1 hab
     · have hgL : g ≤ 4 * r.1.ΔAC * L.slot :=
         hgσ.trans (mul_le_mul_of_nonneg_left (by exact_mod_cast (show σ - 1 ≤ L.slot by
           have := hL.1.2.1; omega)) (by linarith only [hΔ]))
-      exact statusCoverLater_of_prior hv hnc hh.2.2 hnet hb hLQ hgL hst hc hjz (by omega) hprev
+      exact statusCoverLater_of_prior hv hnc hh.healthy hnet hb hLQ hgL hst hc hjz (by omega) hprev
         hprior
   exact statusCarry_at_cast_of_parts hv hnc (castFrameStore_of_run hv) hC
     (honestTargetSlot_of_run hv hnc) hFin hD hReady hLQ hst hc hjz hlt hab hprior

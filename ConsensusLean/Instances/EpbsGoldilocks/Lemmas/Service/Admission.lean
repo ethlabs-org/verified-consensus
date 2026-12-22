@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Service
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.ProposerHeads
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.HeadTransport
@@ -23,7 +24,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
 /-- **The admission field of `RegimeService`** holds of every Healthy run: the ready next
 proposer's call is served by the HEAD row from GST, and it did not restart after GST. -/
-theorem admissionService : AdmissionService (V := V) ep := by
+theorem admissionService : AnyRule.AdmissionService (V := V) ep := by
   intro r g s _ _ hv _ hh hg i B hB hs _ hready q hq hqk _
   have hit : evtTime r i = 4 * r.1.ΔAC * ((s + 1 : Nat) : Time) := by
     have he := hB.1

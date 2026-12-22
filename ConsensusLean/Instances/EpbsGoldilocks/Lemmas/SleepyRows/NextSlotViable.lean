@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
@@ -59,7 +60,7 @@ open Goldilocks in
 `B₀` be stored by the caster at a cut `k ≤ j`, above the cast frame's root, every event before
 the cast's event `j` be compatible with `⟨B₀, PENDING⟩`. Then the cast frame holds `B₀`'s copy
 and a viable head of the whole frame above it. -/
-theorem cast_proposal_viable [ep.Stock] (hrun : SleepyRun r) {v : V} {j : Nat}
+theorem cast_proposal_viable [ep.Stock] (hrun : RunSleepy r) {v : V} {j : Nat}
     (hjl : j < r.2.events.length) (hvh : r.2.point.HonestAt v (r.2.cutTime (j + 1)))
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
     {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a)
@@ -70,8 +71,8 @@ theorem cast_proposal_viable [ep.Stock] (hrun : SleepyRun r) {v : V} {j : Nat}
     (hFB₀ : RunExtends r ⟨q.frame.F.root, .pending⟩ ⟨B₀.root, .pending⟩) :
     eraseBlock B₀ ∈ q.frame.tree ∧ ∃ W ∈ q.frame.tree, W ∈ q.frame.viableHeads ∧
       q.frame.Anc (eraseBlock B₀) W := by
-  have hv := hrun.1.1
-  have hnc := hrun.1.2
+  have hv := hrun.clean.1
+  have hnc := hrun.clean.2
   obtain ⟨st, hr, -, hf, hlo, hhi, -, hanc, -⟩ := Family.castStore_in_cut hq ha
   have hcut1 : HonestCut r v (j + 1) := ⟨hjl, hvh⟩
   have hR1 := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v (j + 1))).1
@@ -91,7 +92,7 @@ theorem cast_proposal_viable [ep.Stock] (hrun : SleepyRun r) {v : V} {j : Nat}
     rw [hf] at hFB₀
     exact conv hFm hB₀st hFB₀
   have hV := ProtocolBlocks.mem_viableTree_of_line hr
-      (certRows_inEvent hrun.1 (sleepy_faultyShort hrun) hcut1 hr hhi) 0 (Pb := B₀)
+      (certRows_inEvent hrun.1 hrun.fail hcut1 hr hhi) 0 (Pb := B₀)
     (fun Y hY a ha haH _ E hE hEr => by
       obtain ⟨j', hj', hsign, hon⟩ := honestRow_iff.1 haH
       obtain ⟨t, o, hs, ho, hom⟩ := signAt_released hsign

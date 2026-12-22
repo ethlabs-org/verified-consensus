@@ -1,6 +1,5 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Persists
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.RestoredCastService
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredWalkHighArm
@@ -282,8 +281,7 @@ theorem early_cast_viable_current_slot [ep.Stock] {r : (epbsSystem ep V).Run} (c
 open Classical in
 /-- **Low regime** (`h(Bx) + 3 ≤ hmax`): the early caster's current-slot head line. -/
 theorem restored_early_timing_low [ep.Stock]
-    {r : (epbsSystem ep V).Run} (clean : CleanRun r)
-    {avail : PayloadId → Time → Prop} (_adm : Relayed r avail) {T b₀ b₁ : Time}
+    {r : (epbsSystem ep V).Run} (clean : CleanRun r) {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) (_pre : ACServiceBefore r b₀) (_post : PostStopService r b₁)
     {v : HeadVote (Fintype.card V)} {i p s : Nat}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key v.signer) i)

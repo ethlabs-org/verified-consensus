@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Service
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.FinalHeight
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.AnchorFloor
@@ -42,6 +43,8 @@ as the held witness. No increase of the justified height is needed. -/
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open Goldilocks (Store)
 
@@ -143,7 +146,7 @@ theorem emitted_opening_target {V : Type} [Fintype V] [DecidableEq V]
 Unlike a uniform committee bound, this needs no deadline beyond the opening. -/
 theorem opening_directional_majority {V : Type} [Fintype V] [DecidableEq V]
     {ep : EpbsParams} {r : (epbsSystem ep V).Run} (hclean : CleanRun r)
-    {g a z : Time} {u : Nat} (hd : DrainedAt ep r g a u z)
+    {g a z : Time} {u : Nat} (hd : DrainedFrom r g rh a u z)
     {Q : Beacon (Fintype.card V)} (hQ : Q ∈ HonestBlocks r)
     (hs : 1 ≤ Q.slot) (hg : g ≤ slotStart r (Q.slot - 1))
     (hz : slotStart r Q.slot + r.1.ΔAC ≤ z)
@@ -161,9 +164,9 @@ theorem opening_directional_majority {V : Type} [Fintype V] [DecidableEq V]
   change seats.card = min ep.headSeats (Fintype.card V) at hsize
   have hne : seats.Nonempty := Finset.card_pos.mp
     (hsize.symm ▸ lt_min ep.headSeats_pos Fintype.card_pos)
-  have hH := hd.2.2.1
+  have hH := hd.healthy
   have hΔ := r.1.ΔAC_pos
-  have hZ := hd.2.2.2.2.2
+  have hZ := hd.le_horizon
   have hT : slotStart r Q.slot + r.1.ΔAC ≤ r.2.horizon := hz.trans hZ
   have hG : max g 0 ≤ slotStart r Q.slot + r.1.ΔAC := by
     have hle : (Q.slot - 1 : Nat) ≤ Q.slot := Nat.sub_le _ _
@@ -178,7 +181,7 @@ theorem opening_directional_majority {V : Type} [Fintype V] [DecidableEq V]
     omega
   · intro k hk
     obtain ⟨hks, hHon⟩ := Finset.mem_filter.mp hk
-    obtain ⟨b, i, hem, hkey, hb, _⟩ := honest_seat_casts_by hclean.1 hH.2.1.2 hs hg hT hks hHon
+    obtain ⟨b, i, hem, hkey, hb, _⟩ := honest_seat_casts_by hclean.1 hH.awake hs hg hT hks hHon
     refine ⟨hHon, b, i, hkey, hb, hem, ?_⟩
     rw [headsTargetProposal b i hem hb (hkey ▸ hHon)]
     exact ⟨Q, hQ, .refl⟩
@@ -276,14 +279,14 @@ theorem finalCrossedParent_of_transfer {g a z : Time}
       (epbsAC (Family.params (Reads.atCut r x j))).genesisPayload)
     (reportTreeBound : ∀ x j q,
       (fgBeforeCall r x j q).tree ⊆ (Reads.atCut r x (j + 1)).node.fg.tree)
-    (reportParent : ∀ u x j q Φ E C h i B, HealthyRun r g → DrainedAt ep r g a u z →
+    (reportParent : ∀ u x j q Φ E C h i B, RunHealthy r g → DrainedFrom r g rh a u z →
       r.2.point.HonestAt x (evtTime r j) → ReportEntry r x j q Φ E →
       C ∈ Φ.tree → eraseBlock C = E → C ∈ (fgBeforeCall r x j q).tree →
       slotStart r u ≤ evtTime r j → h < ((fgBeforeCall r x j q).σ C.root).h →
       HonestProposal r i B → evtTime r j + r.1.ΔAC ≤ slotStart r B.slot →
       slotStart r B.slot ≤ z →
       ∃ P ∈ HonestBlocks r, B.parent = some P.root ∧ Goldilocks.Anc (HonestBlocks r) C P) :
-    FinalCrossedParent r g a z := by
+    FinalCrossedParent r g rh a z := by
   apply (finalCrossedParent_iff r g a z).mpr
   intro u x j q Φ E C h i B hrun hdr hx hreport hCΦ hE hC hu hh hB hdelay hz
   obtain ⟨P, hP, hparent, hCP⟩ :=
@@ -300,14 +303,14 @@ theorem finalCrossedParent_of_transfer {g a z : Time}
 /-- Strict report-to-proposal ancestry identifies the actual signed parent as the last
 edge, so the carry proof need not replay the proposer call a second time. -/
 theorem finalCrossedParent_of_strict_report_ancestry {g a z : Time}
-    (carry : ∀ u x j q Φ E C h i B, HealthyRun r g → DrainedAt ep r g a u z →
+    (carry : ∀ u x j q Φ E C h i B, RunHealthy r g → DrainedFrom r g rh a u z →
       r.2.point.HonestAt x (evtTime r j) → ReportEntry r x j q Φ E →
       C ∈ Φ.tree → eraseBlock C = E → C ∈ (fgBeforeCall r x j q).tree →
       slotStart r u ≤ evtTime r j → h < ((fgBeforeCall r x j q).σ C.root).h →
       HonestProposal r i B → evtTime r j + r.1.ΔAC ≤ slotStart r B.slot →
       slotStart r B.slot ≤ z →
       C.slot < B.slot ∧ Goldilocks.Anc (HonestBlocks r) C B) :
-    FinalCrossedParent r g a z := by
+    FinalCrossedParent r g rh a z := by
   refine finalCrossedParent_of_transfer (reachable_fgBeforeCall (r := r))
     (fun x j q => (fgBeforeCall_tree_bounds (r := r) x j q).2) ?_
   intro u x j q Φ E C h i B hrun hdr hx hreport hCΦ hE hC hu hh hB hdelay hz

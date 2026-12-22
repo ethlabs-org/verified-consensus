@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.FGLine
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Height
@@ -70,6 +71,8 @@ an earlier ballot, or one of an earlier slot, is emitted no later (`cutTime_le`,
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open FGProjection.RunCuts (HeldBlocks)
 
@@ -580,13 +583,13 @@ in the FG-free form `LockCarryCore`, under the fault bounds stock's transfers ta
 HEAD committee from `σ` on faulty by the horizon (stock's `CS`, `hhalf`), and a drain to `z` from
 `g ≤ ts σ` on (the healthy regime, so honest seats cast, and the network service, so ballots and
 lines are relayed), for locks held and ballots emitted by `z`. -/
-def JointCarryStep (r : (epbsSystem ep V).Run) (H σ : Nat) (g : Time) : Prop :=
-  ∀ aR u z, DrainedAt ep r g aR u z → CommitteeHonestHalf r σ →
+def JointCarryStep (r : (epbsSystem ep V).Run) (H σ : Nat) (g : Time) (rh : Nat) : Prop :=
+  ∀ aR u z, DrainedFrom r g rh aR u z → CommitteeHonestHalf r σ →
     g ≤ 4 * r.1.ΔAC * σ → LockCarryCore r z
       (fun l n => HighLock r σ H l n ∧ n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z)
 
 theorem jointCarryStep_iff {r : (epbsSystem ep V).Run} {H σ : Nat} {g : Time} :
-    JointCarryStep r H σ g ↔ ∀ aR u z, DrainedAt ep r g aR u z → CommitteeHonestHalf r σ →
+    JointCarryStep r H σ g rh ↔ ∀ aR u z, DrainedFrom r g rh aR u z → CommitteeHonestHalf r σ →
       g ≤ 4 * r.1.ΔAC * σ → LockCarryCore r z
         (fun l n => HighLock r σ H l n ∧ n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z) := Iff.rfl
 
@@ -764,11 +767,11 @@ open Classical in
 observed at `ts s + Δ` (`participationRole`), and Healthy's committee clause (`βK = 1/2`) counts
 its seats faulty by the horizon. -/
 theorem seatHonestMajority_of_healthy {g : Time}
-    (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hH : HealthyFor r g)
     {s : Nat} (hg : max g 0 ≤ 4 * r.1.ΔAC * s + r.1.ΔAC)
     (hz : 4 * r.1.ΔAC * s + r.1.ΔAC ≤ r.2.horizon) : SeatHonestMajority r s := by
   intro hne
-  have hK := hH.2.2.2 (4 * r.1.ΔAC * s + r.1.ΔAC) hg hz
+  have hK := hH.committee (4 * r.1.ΔAC * s + r.1.ΔAC) hg hz
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hd : ((4 * r.1.ΔAC * s + r.1.ΔAC) / (4 * r.1.ΔAC)).toNat = s := by
     rw [add_comm, Int.add_mul_ediv_left _ _ (by linarith),
@@ -827,7 +830,7 @@ theorem resetCut_eq (g : Time) :
 
 /-- In a drained run the reset cut is before the horizon: some event after it is no later than
 `z ≤ horizon`. -/
-theorem resetCut_le_horizon {g aR : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g aR u z) :
+theorem resetCut_le_horizon {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z) :
     resetCut r g ≤ r.2.horizon := by
   obtain ⟨-, -, -, ⟨-, -, -, ⟨k, -, hk, hkz⟩, -⟩, -, hz⟩ := hD
   exact (hk.trans_le hkz).le.trans hz
@@ -854,7 +857,7 @@ theorem g_le_floor (g d : Time) (hd : 0 < d) : g ≤ d * ((g / d).toNat + 3 : Na
 so Healthy's committee clause bounds them (`seatHonestMajority_of_healthy`); each is of size
 `min n headSeats` (`SelValid`). -/
 theorem committeeHonestHalf_low (hv : (epbsSystem ep V).Valid r) [Nonempty V] {g aR : Time}
-    {u : Nat} {z : Time} (hD : DrainedAt ep r g aR u z)
+    {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3)) :
     CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 1) := by
   rw [committeeHonestHalf_iff] at hF ⊢
@@ -874,7 +877,7 @@ theorem committeeHonestHalf_low (hv : (epbsSystem ep V).Valid r) [Nonempty V] {g
   have hs1 : (((g / (4 * r.1.ΔAC)).toNat + 1 : Nat) : Int) ≤ (s : Int) := by exact_mod_cast hs
   have hs2 : (s : Int) + 1 ≤ (((g / (4 * r.1.ΔAC)).toNat + 3 : Nat) : Int) := by
     exact_mod_cast (by omega)
-  have hM := seatHonestMajority_of_healthy hD.2.2.1 (s := s)
+  have hM := seatHonestMajority_of_healthy hD.healthy (s := s)
     (max_le (by nlinarith) (by positivity)) (by nlinarith) hne
   rw [hcard] at hM
   exact hM
@@ -955,14 +958,14 @@ theorem HeldBelow.highSourceFloor {g : Time} {h : Nat} (hB : HeldBelow r g h)
     (hheld _ _) (hheld v (j + 1)) hRs hXj] at hle
   omega
 
-/-- `HeldBelow.highSourceFloor` at the trusted height, in a drained run. -/
+/-- `HeldBelow.highSourceFloor` in a drained run. -/
 theorem highSourceFloor_of (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {g aR : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g aR u z)
+    {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3)) :
-    HighSourceFloor r g (resetHeight r g) := by
+    HighSourceFloor r g rh := by
   intro v
   have : Nonempty V := ⟨v⟩
-  exact heldBelow_resetHeight.highSourceFloor hv hnc (resetCut_le_horizon hD)
+  exact hD.bound.held.highSourceFloor hv hnc (resetCut_le_horizon hD)
     (committeeHonestHalf_low hv hD hF) v
 
 /-! ### Honest attestation targets from lock comparability -/
@@ -994,8 +997,8 @@ theorem headRelay_of_netService (hv : (epbsSystem ep V).Valid r) {g z : Time}
   exact heads_relayed_at_cast hv hnet hq hqa hqh h1 hg hz _ c jc qc hqc hqcc hqch hcs
 
 theorem headRelay_of_drained (hv : (epbsSystem ep V).Valid r) {g aR : Time} {u : Nat}
-    {z : Time} (hD : DrainedAt ep r g aR u z) : HeadRelay r g z :=
-  headRelay_of_netService hv hD.2.2.2.1.1
+    {z : Time} (hD : DrainedFrom r g rh aR u z) : HeadRelay r g z :=
+  headRelay_of_netService hv hD.reset.net
 
 /-- **Line sampling from network service** (`line_stored_before_cast_freeze`). -/
 theorem lockLineSampled_of_netService (hv : (epbsSystem ep V).Valid r) {g z : Time}
@@ -1034,9 +1037,9 @@ theorem lockLineSampled_of_netService (hv : (epbsSystem ep V).Valid r) {g z : Ti
   · exact cast_full_line_ready_of_relay hv hnet hvh hz hq' hq'a hg hl hx hanc hE hO
 
 theorem lockLineSampled_of_drained (hv : (epbsSystem ep V).Valid r) {g aR : Time} {u : Nat}
-    {z : Time} (hD : DrainedAt ep r g aR u z) (Q : Lock → Nat → Prop) :
+    {z : Time} (hD : DrainedFrom r g rh aR u z) (Q : Lock → Nat → Prop) :
     LockLineSampled r g z Q :=
-  lockLineSampled_of_netService hv hD.2.2.2.1.1 Q
+  lockLineSampled_of_netService hv hD.reset.net Q
 
 /-- **Resolution relay from network service** (`resolved_relayed`): the
 relayed ballot's target block is the one its caster held at its cast (`emitted_target_held`). -/
@@ -1054,8 +1057,8 @@ theorem resolvedRelay_of_netService (hv : (epbsSystem ep V).Valid r)
 
 theorem resolvedRelay_of_drained (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) : ResolvedRelay r g z :=
-  resolvedRelay_of_netService hv hnc hD.2.2.2.1.1
+    (hD : DrainedFrom r g rh aR u z) : ResolvedRelay r g z :=
+  resolvedRelay_of_netService hv hnc hD.reset.net
 
 /-! ### The joint induction -/
 

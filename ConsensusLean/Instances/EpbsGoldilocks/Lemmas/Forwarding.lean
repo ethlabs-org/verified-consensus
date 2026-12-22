@@ -8,7 +8,7 @@ public section
 
 `Family.publish` is `Family.transition` with the forwarding state updated: every other field
 agrees (`publish_node`, …). A queued forwarding wrapper becomes a `forward` or `messageForward`
-candidate (`Family.forwardCandidate`): never an item, an AC message or an FG attestation.
+candidate (`Family.forwardCandidate`): never an item or an AC message.
 `Wire.attObj_mem_parts`: a block's object has the bare object of each of its attestations as a
 part. -/
 
@@ -147,11 +147,6 @@ theorem forwardCandidate_ne_item (f : Forward n) (i : Wire.Item n) :
 /-- No forwarding candidate is an AC message. -/
 theorem forwardCandidate_ne_ac (f : Forward n) (m : Message n) :
     (forwardCandidate f).1 ≠ .data (.ac m) := by
-  obtain ⟨t, h | ⟨x, h⟩⟩ := forwardCandidate_msg f <;> rw [h] <;> exact nofun
-
-/-- No forwarding candidate is an FG attestation. -/
-theorem forwardCandidate_ne_fg (f : Forward n) (a : Goldilocks.FG.Att n) :
-    (forwardCandidate f).1 ≠ .data (.fg a) := by
   obtain ⟨t, h | ⟨x, h⟩⟩ := forwardCandidate_msg f <;> rw [h] <;> exact nofun
 
 /-- A candidate of a drained forwarding queue is no item. -/

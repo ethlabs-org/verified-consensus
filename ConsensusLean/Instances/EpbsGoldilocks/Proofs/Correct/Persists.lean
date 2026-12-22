@@ -1,4 +1,7 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockFacts
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.ReadPoint
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
@@ -1077,8 +1080,8 @@ open Classical in
 /-- Seed FULL readiness starts at the regular call that writes the locks. A
 supporting honest HEAD supplies the envelope and availability even if its own
 target is strictly above the regular result. -/
-private theorem outage_arming_ready {r : (epbsSystem ep V).Run} {avail : PayloadId → Time → Prop}
-    (clean : CleanRun r) (adm : Relayed r avail) {b₀ : Time} (pre : ACServiceBefore r b₀)
+private theorem outage_arming_ready {r : (epbsSystem ep V).Run}
+    (clean : CleanRun r) {b₀ : Time} (pre : ACServiceBefore r b₀)
     {y : V} {j s : Nat} {t w T : Time} {e : LogEntry (Family.params (Reads.atCut r y j))}
     {ℓ : ACLabel (epbsAC (Family.params (Reads.atCut r y j)))}
     (he : r.2.events[j]? = some (.tick y t)) (haw : r.1.awake y t = true)
@@ -1132,9 +1135,10 @@ private theorem outage_arming_ready {r : (epbsSystem ep V).Run} {avail : Payload
     have path : RunExtends r ⟨B.root, .full⟩ v.target :=
       ⟨_, hF, extends_of_erase hsub (hBc.trans hcv)⟩
     obtain ⟨P, k, hb, hav, hsource⟩ :=
-      full_source_of_head_tally_run clean.1 clean.2 adm hq hqv hqh hiT hT (hsub hB) path
+      full_source_of_head_tally_run clean.1 clean.2 hq hqv hqh hiT hT (hsub hB) path
     obtain ⟨P', hP', ⟨hbs, hbd, hbr, hbp⟩, u, htime, hu⟩ :=
-      full_ready_pre_tick_of_service clean.1 adm.1 pre hb hav hsource he haw hlog
+      full_ready_pre_tick_of_service clean.1 (relayed_of_valid clean.1).1 pre hb hav hsource he haw
+        hlog
         (consumes B hB P hb) honest hw restart stop call awake
     exact ⟨P', hP', ⟨hbs, hbd, hbr, hbp⟩, u, htime, hu⟩
   refine ⟨fun l hl => ?_, hReady⟩
@@ -1147,8 +1151,7 @@ private theorem outage_arming_ready {r : (epbsSystem ep V).Run} {avail : Payload
 open Classical in
 /-- At the regular writer itself, either FG already covers the prefix or the
 resolved holder casts certify the actual result and every written lock's readiness. -/
-private theorem outage_writer_cover_or_ready {r : (epbsSystem ep V).Run}
-    {avail : PayloadId → Time → Prop} (clean : CleanRun r) (adm : Relayed r avail)
+private theorem outage_writer_cover_or_ready {r : (epbsSystem ep V).Run} (clean : CleanRun r)
     {b₀ : Time} (pre : ACServiceBefore r b₀)
     {y : V} {j s : Nat} {t w T : Time} {a : Node} {H O : Finset (Fin (Fintype.card V))}
     {e : LogEntry (Family.params (Reads.atCut r y j))}
@@ -1192,13 +1195,13 @@ private theorem outage_writer_cover_or_ready {r : (epbsSystem ep V).Run}
   intro sp c A Φ early call hwrite
   have hr := reachable_fgBeforeCall (r := r) y j 0
   have hf := acCall_frame_eq_replay hlog hcut
-  rcases regular_gate_cover_or_result_of_holder_casts clean.1 clean.2 adm pre he haw hlog hcut
+  rcases regular_gate_cover_or_result_of_holder_casts clean.1 clean.2 pre he haw hlog hcut
       hy honest restart hw hT stop early call compare (hf.symm ▸ AC.erase_finite hr)
       (hf.symm ▸ AC.erase_injOn hr) hFrame hcount holders participants headCall consume
       casts with
     h | ⟨x, hcan, hx, hax, v, i, hv, hiT, hxv⟩
   · exact Or.inl h
-  · obtain ⟨locks, ready⟩ := outage_arming_ready clean adm pre he haw hlog hcut honest hw
+  · obtain ⟨locks, ready⟩ := outage_arming_ready clean pre he haw hlog hcut honest hw
       restart stop (early.trans call) awake consume hv hiT hwrite hx hxv
     exact Or.inr ⟨x, hcan, hx, hax, locks, fun D hD hDa => ready D hD (hDa.trans hax)⟩
 
@@ -1206,8 +1209,7 @@ open Classical ProtocolBlocks in
 /-- Use the pre-stop ballot deadline and a count retained through the call, for a caller
 awake and not restarted since `w ≤ ts s` and honest through the call. The counted
 seats' look-back at `d` is independent of the caller's wake interval. -/
-theorem outage_prefix_gate_result_of_awake {r : (epbsSystem ep V).Run}
-    {avail : PayloadId → Time → Prop} (clean : CleanRun r) (adm : Relayed r avail)
+theorem outage_prefix_gate_result_of_awake {r : (epbsSystem ep V).Run} (clean : CleanRun r)
     {T b₀ b₁ : Time} (hout : OutagePolicy r T b₀ b₁) (hn : 0 < (Model.pubOf r.1).n)
     (pre : ACServiceBefore r b₀) {σ s j : Nat} {a P : Node} {y : V} {d w : Time}
     (kernel : PrefixKernel r b₀) (origin : OriginBy r b₀ σ P)
@@ -1299,7 +1301,7 @@ theorem outage_prefix_gate_result_of_awake {r : (epbsSystem ep V).Run}
     change sp.ts s + sp.Δ ≤ b₀
     have hΔ' := sp.toParams.hΔ
     linarith
-  exact outage_writer_cover_or_ready clean adm pre he haw hlog hcut
+  exact outage_writer_cover_or_ready clean pre he haw hlog hcut
     ⟨hj.le, honest _ hc⟩ (honest _ le_rfl) hrestart hw₀ (hud.trans hdh)
     (hearly.trans hd) awake compare hframe hcount
     (fun k hk => hh k hk _ (hc.trans hjd)) hparts headCall consume
@@ -1331,8 +1333,7 @@ open Classical ProtocolBlocks in
 /-- Below the writer's finalized tip there is nothing to arm. Otherwise each
 required row is the result of an earlier pre-stop call, retained through the
 writer and still on the line in its current frame. -/
-private theorem outage_writer_saved_rows {r : (epbsSystem ep V).Run}
-    {avail : PayloadId → Time → Prop} (clean : CleanRun r) (adm : Relayed r avail)
+private theorem outage_writer_saved_rows {r : (epbsSystem ep V).Run} (clean : CleanRun r)
     {T b₀ b₁ : Time} (hout : OutagePolicy r T b₀ b₁) (hn : 0 < (Model.pubOf r.1).n)
     (pre : ACServiceBefore r b₀) {σ s j : Nat} {a P : Node} {y : V}
     (kernel : PrefixKernel r b₀) (origin : OriginBy r b₀ σ P) (below : RunExtends r a P)
@@ -1401,7 +1402,7 @@ private theorem outage_writer_saved_rows {r : (epbsSystem ep V).Run}
   have hw₀ : 0 ≤ w := (outage_source_deadline hout hn horizon).1
   have hai' : r.2.point.AwakeOnClosed y w (evtTime r i) := fun u hwu hui =>
     awake u hwu (hui.trans hijt)
-  rcases outage_prefix_gate_result_of_awake clean adm hout hn pre kernel origin below hσq
+  rcases outage_prefix_gate_result_of_awake clean hout hn pre kernel origin below hσq
       hli hci hframe hi
       (Or.inr (hFi.trans hFa)) (hti.symm ▸ hhead) (hti.symm ▸ henv) hw₀ hw hd hti.le hgz hprev
       (outage_last_restart_le_of_awake clean.1 (List.getElem?_eq_some_iff.mp hi).1 hai') hai'
@@ -1573,8 +1574,7 @@ private theorem outage_slow_writer_of_result {r : (epbsSystem ep V).Run}
 open Classical ProtocolBlocks in
 /-- The selected regular gate either already covers the source by finality or
 installs a slow lock. Result, saved rows and veto all refer to this call. -/
-private theorem outage_arm_selected_writer {r : (epbsSystem ep V).Run}
-    {avail : PayloadId → Time → Prop} (clean : CleanRun r) (adm : Relayed r avail)
+private theorem outage_arm_selected_writer {r : (epbsSystem ep V).Run} (clean : CleanRun r)
     {T b₀ b₁ : Time} (hout : OutagePolicy r T b₀ b₁) (hn : 0 < (Model.pubOf r.1).n)
     (pre : ACServiceBefore r b₀) {σ s j : Nat} {a P : Node} {y : V}
     (kernel : PrefixKernel r b₀) (origin : OriginBy r b₀ σ P)
@@ -1617,13 +1617,13 @@ private theorem outage_arm_selected_writer {r : (epbsSystem ep V).Run}
   by_cases cover : RunExtends r a ⟨(Reads.atCut r y j).node.fg.F.root, .pending⟩
   · exact Or.inl cover
   have hj : HonestCut r y (j + 1) := ⟨(List.getElem?_eq_some_iff.mp he).1, honest _ le_rfl⟩
-  rcases outage_prefix_gate_result_of_awake clean adm hout hn pre kernel origin below hσs
+  rcases outage_prefix_gate_result_of_awake clean hout hn pre kernel origin below hσs
     hlog hcut hframe he compare headCall consume (outage_source_deadline hout hn horizon).1
     hw hdeadline hjz le_rfl hlook (outage_last_restart_le_of_awake clean.1 hj.1 awake)
     awake honest hwrite with
       cover | ⟨x, candidate, result, hax, ready, line⟩
   · exact Or.inl cover
-  rcases outage_writer_saved_rows clean adm hout hn pre kernel origin below hlog hcut he compare
+  rcases outage_writer_saved_rows clean hout hn pre kernel origin below hlog hcut he compare
     horizon hsT hs₀ hs₁ hjz awake honest with cover | saved
   · exact Or.inl cover
   have hFa : RunExtends r ⟨ℓ.frame.F.root, .pending⟩ a := by
@@ -2592,8 +2592,7 @@ theorem outage_holder_cast_of_writer [ep.Stock] {r : (epbsSystem ep V).Run} {T b
 open Classical ProtocolBlocks in
 /-- A caster awake from the arming window uses its actual earlier regular writer.
 Only the counted seats, not the caster, must satisfy readiness at the counting endpoint. -/
-theorem outage_holder_writer_of_window [ep.Stock] {r : (epbsSystem ep V).Run}
-    {avail : PayloadId → Time → Prop} (clean : CleanRun r) (adm : Relayed r avail)
+theorem outage_holder_writer_of_window [ep.Stock] {r : (epbsSystem ep V).Run} (clean : CleanRun r)
     {T b₀ b₁ : Time} (hout : OutagePolicy r T b₀ b₁) (hn : 0 < (Model.pubOf r.1).n)
     (pre : ACServiceBefore r b₀) {a P : Node} {σ j : Nat}
     (kernel : PrefixKernel r b₀) (source : OriginBy r b₀ σ P)
@@ -2657,7 +2656,7 @@ theorem outage_holder_writer_of_window [ep.Stock] {r : (epbsSystem ep V).Run}
     rw [← show (4 * r.1.ΔAC * ↑(s + 1) + 2 * r.1.ΔAC : Time) =
       4 * r.1.ΔAC * s + 6 * r.1.ΔAC by push_cast; ring]
     exact hi
-  rcases outage_arm_selected_writer clean adm hout hn pre kernel source below sourceStart nonGenesis
+  rcases outage_arm_selected_writer clean hout hn pre kernel source below sourceStart nonGenesis
     hlog hcut hframe tick hpre hwrite heads payloads compare'
     (stored y i (Nat.lt_succ_self i) hiHon 0 f hlog) hb hs.1 hs.2 later (hit.trans hz)
     (fun u hu hui => awake u hu (hui.trans hit)) (fun u hu => honest u (hu.trans hit)) with
@@ -2778,14 +2777,13 @@ private theorem honest_endCut {r : (epbsSystem ep V).Run} {v : V} {t : Time}
     (by simpa only [Model.Run.cutTime] using h.1)
 
 /-- The outage read point protects the actual L0 stable ledger. -/
-theorem persists_of_outageReadPoint (service : RegimeService ep V)
-    (outage : OutageReadPoint ep V) : Persists ep V := by
+theorem persists_of_outageReadPoint [ep.Stock] (service : AnyRule.RegimeService ep V)
+    (outage : AnyRule.OutageReadPoint ep V) : Persists ep V := by
   intro g hg T b₀ b₁ r hv hout
   change epbsSchema.output .stable = some g at hg
   have hg' : Output.confirmed = g := Option.some.inj hg
   subst g
   change OutagePolicy r T b₀ b₁ at hout
-  have havail := relayed_of_valid hv
   by_cases hx : (epbsSystem ep V).Excuse r
   · exact Or.inr hx
   refine Or.inl ?_
@@ -2802,9 +2800,10 @@ theorem persists_of_outageReadPoint (service : RegimeService ep V)
     _ ≤ t := ht
   have hsource : ReadyRead ep r x T := ⟨hout.1.1, hTt.trans hth, hxT⟩
   have hreader : ReadyRead ep r y t := ⟨hout.1.1.trans hTt, hth, hyt⟩
-  obtain ⟨hpre, hpost⟩ := service.outage r T b₀ b₁ hv hx ⟨_, havail⟩ hout
+  obtain ⟨hpre, hpost⟩ := service.outage r T b₀ b₁ hv hx hout
   exact confirmed_ledger_prefix hv hx (honest_endCut hsource) (honest_endCut hreader)
-    (outage.protection r _ T b₀ b₁ hv hx havail hout hpre hpost x hsource t ht y hreader)
+    (outage.protection r T b₀ b₁ ⟨hv, hx⟩ (faultyShort_iff.2 (outage_faultyFail ⟨hv, hx⟩ hout)) hout
+      hpre hpost x hsource t ht y hreader)
 
 end Consensus.EpbsGoldilocks.Correct
 

@@ -373,6 +373,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.FinalPare
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Liveness
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Safety
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ReleaseCounts
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RunAncestry
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Admission
@@ -524,6 +526,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.WalkSpanD
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.WriteDomainSleepy
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StatusSelection
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockFacts
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockStatements
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.DeadlineFrame
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.DeadlineHeads
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.DeadlinePrefix

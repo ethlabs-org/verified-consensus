@@ -1,0 +1,130 @@
+module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.ReadPoint
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Service
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
+
+public section
+
+/-! # The internal statements of ePBS, for any quorum rule
+
+Each statement here has the name of a milestone statement. It takes the premises of
+`Lemmas/RegimePremises` in place of the trusted regimes. At the stock rule it implies the milestone
+statement (`Lemmas/StockStatements`). -/
+
+namespace Consensus.EpbsGoldilocks.AnyRule
+open Goldilocks FGProjection.RunCuts
+
+variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
+
+/-- Nonfinal preparation at every height with the facts of `ResetBound`: choose one reset and one
+honest opening before heal. -/
+abbrev ResetHealBudgetSupply (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] : Prop :=
+  ∀ (r : (epbsSystem ep V).Run) g cap (X : ℕ+), (cap = .available ∨ cap = .stable) →
+  3*ep.fgSlots ≤ ep.timeout → RunHealthy r g →
+  ∀ h, ResetBound r g h r.2.horizon →
+  let S := epbsSystem ep V
+  let K := epbsContract ep
+  let heal := S.heal K cap X g r
+  S.prog (epbsProgress ep V) K cap X (S.ready K g r) heal r → heal ≤ r.2.horizon →
+  ∃ a, IsResetAt r g h a ∧ a ≤ S.ready K g r + (resetCoeff ep X : Time)*r.1.ΔAC ∧
+    (∃ k < r.2.events.length, resetCut r g < evtTime r k ∧ evtTime r k ≤ heal) ∧
+    (∀ u z, drainTime ep r a ≤ u → slotStart r u ≤ z → z ≤ r.2.horizon →
+      DrainedFrom r g h a u z) ∧
+    slotStart r (drainTime ep r a) + 6*r.1.ΔAC + 1 ≤ heal ∧
+    ∃ i B, HonestProposal r i B ∧ drainTime ep r a ≤ B.slot ∧
+      max g 0 + 4*r.1.ΔAC ≤ slotStart r B.slot ∧ slotStart r B.slot + 6*r.1.ΔAC ≤ r.2.horizon ∧
+      slotStart r B.slot + 6*r.1.ΔAC + 2 ≤ heal
+
+structure HealthyReadPoint (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] : Prop where
+  healed : ∀ (r : (epbsSystem ep V).Run) g h a i B z, CleanRun r →
+    HonestProposal r i B → DrainedFrom r g h a B.slot z → HealedFrom r B.slot z →
+    max g 0 + 4*r.1.ΔAC ≤ evtTime r i → evtTime r i + 6*r.1.ΔAC ≤ z →
+    (∀ y w j k, evtTime r i + 6*r.1.ΔAC < r.2.cutTime j → evtTime r i + 6*r.1.ΔAC < r.2.cutTime k →
+      r.2.cutTime j ≤ z → r.2.cutTime k ≤ z → ReadyCut r y j → ReadyCut r w k →
+      CompatibleNodes r (confirmedReadAtCut r y j) (confirmedReadAtCut r w k)) ∧
+    (∀ y j k, j ≤ k → evtTime r i + 6*r.1.ΔAC < r.2.cutTime j → r.2.cutTime k ≤ z →
+      ReadyCut r y j → ReadyCut r y k →
+      RunExtends r (confirmedReadAtCut r y j) (confirmedReadAtCut r y k)) ∧
+    ∀ y t, evtTime r i + 6*r.1.ΔAC ≤ t → t ≤ z → ReadyRead ep r y t →
+      RunExtends r ⟨B.root,.pending⟩ (confirmedRead r y t)
+  proposal : ∀ (r : (epbsSystem ep V).Run) g h a i B z, CleanRun r →
+    HonestProposal r i B → ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
+    DrainedFrom r g h a B.slot z → max g 0 + 6*r.1.ΔAC ≤ evtTime r i →
+    ∀ y t, evtTime r i + 6*r.1.ΔAC ≤ t → t ≤ z → ReadyRead ep r y t →
+      RunExtends r ⟨B.root,.pending⟩ (confirmedRead r y t)
+  /-- In a post-heal four-anchor window, the proposal of the first slot reaches every
+  ready finalized read one delay after the fourth slot or later. To exercise this
+  field, use four selected ready proposers and a ready reader at that deadline. -/
+  finalized : ∀ (r : (epbsSystem ep V).Run) g (X : ℕ+), 3*ep.fgSlots ≤ ep.timeout →
+    RunHealthy r g →
+    let S := epbsSystem ep V
+    let K := epbsContract ep
+    S.prog (epbsProgress ep V) K .final X (S.ready K g r) r.2.horizon r →
+    ∀ s, 0 < s → S.heal K .final X g r < slotStart r s →
+    (∀ j ∈ [0, ep.fgSlots, 2*ep.fgSlots, 3*ep.fgSlots],
+      Blocks.HonestReadyIn r.2.point r.2.key (fun u => r.2.sel (.proposer u))
+        (s+j) (S.cDur K r) (slotStart r (s+j)) r.1.ΔAC) →
+    ∀ T, slotStart r (s+3*ep.fgSlots) + r.1.ΔAC ≤ T → T ≤ r.2.horizon →
+    ∃ i B, Proposed ep r i B ∧ B.slot = s ∧ B.root ≠ ep.genesisRoot ∧
+      ReadyRead ep r (r.2.key B.proposer) (slotStart r s) ∧
+      ∀ y, ReadyRead ep r y T → ∃ status, OnChain ep r .finalized y T (eraseBlock B) status
+
+structure OutageReadPoint (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] : Prop where
+  protection : ∀ (r : (epbsSystem ep V).Run) T b₀ b₁,
+    CleanRun r → FaultyShort r →
+    OutagePolicy r T b₀ b₁ → ACServiceBefore r b₀ → PostStopService r b₁ →
+    ∀ x, ReadyRead ep r x T → ∀ t, b₁ + 9*r.1.ΔAC ≤ t →
+    ∀ y, ReadyRead ep r y t → RunExtends r (confirmedRead r x T) (confirmedRead r y t)
+
+variable (ep) in
+abbrev AdmissionService : Prop := ∀ (r : (epbsSystem ep V).Run) gst s,
+  let S := epbsSystem ep V
+  let t : Time := 4 * r.1.ΔAC * (s + 1 : Nat)
+  S.Valid r → ¬ S.Excuse r → HealthyFor r gst →
+  gst ≤ 4 * r.1.ΔAC * s → ∀ i B, Proposed ep r i B → B.slot = s + 1 →
+  let p := r.2.key B.proposer
+  ReadyRead ep r p t → ∀ q ∈ Reads.talliesAt r p i, q.kind = .proposer → q.time = t →
+    AdmissionSync ep r s State.heads q.heads
+
+structure RegimeService (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] : Prop where
+  healthy : ∀ (r : (epbsSystem ep V).Run) g, (epbsSystem ep V).Valid r →
+    ¬ (epbsSystem ep V).Excuse r → HealthyFor r g → NetService r g r.2.horizon
+  sleepy : ∀ (r : (epbsSystem ep V).Run), (epbsSystem ep V).Valid r →
+    ¬ (epbsSystem ep V).Excuse r →
+    (epbsSystem ep V).Sleepy (epbsProgress ep V).toExternal (epbsContract ep) r →
+    ACServiceBefore r r.2.horizon
+  outage : ∀ (r : (epbsSystem ep V).Run) T b₀ b₁, (epbsSystem ep V).Valid r →
+    ¬ (epbsSystem ep V).Excuse r →
+    (epbsSystem ep V).Outage (epbsProgress ep V).toExternal (epbsContract ep) T b₀ b₁ r →
+    ACServiceBefore r b₀ ∧ PostStopService r b₁
+  admission : AdmissionService (V := V) ep
+
+structure SleepyLayer1 (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] : Prop where
+  frames : ∀ (r : (epbsSystem ep V).Run), RunSleepy r → AnchoredFrames r
+  EventSafety : ∀ (r : (epbsSystem ep V).Run), RunSleepy r → ACServiceBefore r r.2.horizon →
+    AnchoredFrames r → ∀ i x y, i ≤ r.2.events.length →
+    EventWithin r i x → EventWithin r i y → CompatibleNodes r x y
+  OutputProvenance : ∀ (r : (epbsSystem ep V).Run), CleanRun r → ∀ y i, HonestCut r y i →
+    let c := confirmedReadAtCut r y i
+    let L := Reads.atCut r y i
+    (∃ B ∈ L.node.fg.tree, B.root = c.root) ∧
+      (Anchored r i c ∨ RunExtends r c ⟨L.node.fg.F.root,.pending⟩)
+  Extension : ∀ (r : (epbsSystem ep V).Run), RunSleepy r → ACServiceBefore r r.2.horizon →
+    AnchoredFrames r → ∀ y i j, i ≤ j → ReadyCut r y i → ReadyCut r y j →
+    RunExtends r (confirmedReadAtCut r y i) (confirmedReadAtCut r y j)
+  SourceProvenance : ∀ (r : (epbsSystem ep V).Run), CleanRun r → ∀ y i p Φ B,
+    r.2.point.HonestAt y (evtTime r i) → ReportEntry r y i p Φ B →
+    ∃ R ∈ Φ.tree, eraseBlock R = B ∧ (R.root = ep.genesisRoot ∨ Φ.Anc R Φ.F ∨
+      ∃ j q x, Earlier j q i p ∧ r.2.point.HonestAt y (evtTime r j) ∧ ConfirmedEvent r y j q x ∧
+        RunExtends r ⟨R.root,.pending⟩ x)
+  ProposalCoverage : ∀ (r : (epbsSystem ep V).Run), RunSleepy r → ACServiceBefore r r.2.horizon →
+    AnchoredFrames r → ∀ i B, Proposed ep r i B →
+    let t := evtTime r i
+    ReadyRead ep r (r.2.key B.proposer) t → r.2.point.HonestAt (r.2.key B.proposer) (t + r.1.ΔAC) →
+    ∀ y u, t + 6*r.1.ΔAC ≤ u →
+    ReadyRead ep r y u → RunExtends r ⟨B.root,.pending⟩ (confirmedRead r y u)
+
+end Consensus.EpbsGoldilocks.AnyRule
+
+end

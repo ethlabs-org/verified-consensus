@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.NoEarlyCopyRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGAttObj
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ReceiptFG
@@ -55,14 +55,14 @@ theorem signAt_fgObject {r : (epbsSystem ep V).Run} {x : V} {i : Nat}
 /-- Under Healthy, an honest FG attestation released at `τ ≥ 0` is held by every node honest at
 `max τ g + fgDelay·Δ − 1`, if that time is within the horizon. -/
 theorem held_fg_of_healthy {r : (epbsSystem ep V).Run} {g : Time}
-    (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hh : HealthyFor r g)
     {x : V} {O : (Model.protoOf (epbsFamily ep) r.1).Object} {τ : Time}
     (hs : r.2.releases x O τ) (hx : r.2.point.HonestAt x τ)
     (hfg : (Model.protoOf (epbsFamily ep) r.1).slow O) (hτ : 0 ≤ τ) {y : V}
     (hdh : max τ g + (ep.fgDelay : Time) * r.1.ΔAC - 1 ≤ r.2.horizon)
     (hy : r.2.point.HonestAt y (max τ g + (ep.fgDelay : Time) * r.1.ΔAC - 1)) :
     CommLog.Held r.2.point r.2.log y O (max τ g + (ep.fgDelay : Time) * r.1.ΔAC - 1) := by
-  obtain ⟨-, ⟨-, haw⟩, hslow, -⟩ := hh
+  obtain ⟨-, -, haw, hslow, -⟩ := hh
   have hd := (Model.sysOf_slowWithin_iff (O := epbsSchema) (F := epbsFamily ep) r.2 _ _).mp hslow
   have := hd x O τ hs hx hfg y (max τ g) (le_max_left _ _)
     (by beta_reduce; rw [max_eq_left (le_max_right τ g)]; exact hdh)
@@ -80,7 +80,7 @@ theorem held_fg_of_healthy {r : (epbsSystem ep V).Run} {g : Time}
 /-- **Signed row of NetService from Healthy.** -/
 theorem netService_signedRow_of_valid {r : (epbsSystem ep V).Run}
     (hv : (epbsSystem ep V).Valid r) {g : Time}
-    (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hh : HealthyFor r g)
     {z : Time} (hz : z ≤ r.2.horizon) :
     ∀ x i a, r.2.point.HonestAt x (evtTime r i) → SignAt r x i a →
     ∀ y j, r.2.point.HonestAt y (evtTime r j) → IsCall r y j → evtTime r j ≤ z →
@@ -131,19 +131,17 @@ theorem netService_signedRow_of_valid {r : (epbsSystem ep V).Run}
 
 /-- **NetService from Healthy**, through the horizon. -/
 theorem netService_of_valid {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {avail : PayloadId → Time → Prop}
-    (hadm : Relayed r avail) {g : Time}
-    (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r) :
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {g : Time}
+    (hh : HealthyFor r g) :
     NetService r g r.2.horizon :=
   ⟨netService_message_of_valid hv hh le_rfl,
-    netService_block_of_valid hv hnc hadm hh le_rfl, netService_signedRow_of_valid hv hh le_rfl⟩
+    netService_block_of_valid hv hnc hh le_rfl, netService_signedRow_of_valid hv hh le_rfl⟩
 
 /-- **The `healthy` field of `RegimeService`.** -/
 theorem regimeService_healthy : ∀ (r : (epbsSystem ep V).Run) g, (epbsSystem ep V).Valid r →
-    ¬ (epbsSystem ep V).Excuse r → (∃ avail, Relayed r avail) →
-    (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r →
+    ¬ (epbsSystem ep V).Excuse r → HealthyFor r g →
     NetService r g r.2.horizon :=
-  fun _ _ hv hnc ⟨_, hadm⟩ hh => netService_of_valid hv hnc hadm hh
+  fun _ _ hv hnc hh => netService_of_valid hv hnc hh
 
 end Consensus.EpbsGoldilocks
 

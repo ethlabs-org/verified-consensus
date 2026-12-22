@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inputs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.TickRun
@@ -116,16 +117,16 @@ variable (r : (epbsSystem ep V).Run)
 /-- **An honest regular result is not vetoed**: every stored lock target is below genesis or an
 earlier event (stock `SleepyInvariantUpTo.locks`, `Node/Defs.lean:157`), and events agree. -/
 theorem regular_not_vetoed
-    (hsafe : ∀ (r : (epbsSystem ep V).Run), SleepyRun r → ACServiceBefore r r.2.horizon →
+    (hsafe : ∀ (r : (epbsSystem ep V).Run), RunSleepy r → ACServiceBefore r r.2.horizon →
       AnchoredFrames r → ∀ i x y, i ≤ r.2.events.length →
       EventWithin r i x → EventWithin r i y → CompatibleNodes r x y)
-    (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
+    (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     {y : V} {k p m : Nat} {c : Node} (hy : r.2.point.HonestAt y (evtTime r k))
     (hc : SlottedConfirmation r y k p m c) (hcΦ : ∃ X ∈
       (eraseFrame (Goldilocks.Node.frame (Reads.atCut r y k).node)).tree, X.root = c.root) :
     ¬ AC.veto (Family.params (Reads.atCut r y k)) (eraseState (Reads.atCut r y k).node.ac)
       (eraseFrame (Goldilocks.Node.frame (Reads.atCut r y k).node)) (evtTime r k) c := by
-  have hv := hrun.1.1
+  have hv := hrun.clean.1
   have hkl := hc.event_lt_length
   have hcut : HonestCut r y k := by
     refine ⟨hkl.le, fun hf => hy (r.2.faultyAt_mono ?_ hf)⟩
@@ -165,10 +166,10 @@ theorem regular_not_vetoed
           exact ⟨y', j, p', by omega, hy', hc'⟩
         rcases hsafe r hrun hsvc hfr (k + 1) x c hkl hx' hcE with hxc | hcx
         · exact Or.inr (RunExtends.trans hlx hxc)
-        · exact run_extends_total hrun.1 hcx hlx
+        · exact run_extends_total hrun.clean hcx hlx
     rcases hrun_cmp with h1 | h1
-    · exact Or.inl (extends_frame_of_run hrun.1 hcut hcΦ hlΦ h1)
-    · exact Or.inr (extends_frame_of_run hrun.1 hcut hlΦ hcΦ h1)
+    · exact Or.inl (extends_frame_of_run hrun.clean hcut hcΦ hlΦ h1)
+    · exact Or.inr (extends_frame_of_run hrun.clean hcut hlΦ hcΦ h1)
   have hcmp := AC.anchor_comparable (sp := Family.params (Reads.atCut r y k))
     (A := eraseState (Reads.atCut r y k).node.ac) (t := evtTime r k) hFc
     (fun l hl => AC.live_comparable hR hlocks hl)
@@ -176,7 +177,7 @@ theorem regular_not_vetoed
 
 /-- **A deadline HEAD of the proposal's slot targets a block of that slot**: the deadline replay
 (`deadline_cast_target_of_subset`) on the inputs `SleepyReadInputs.deadlineCast`. -/
-theorem pivot_deadline_cast (hr : SleepyReadInputs ep V) (hrun : SleepyRun r)
+theorem pivot_deadline_cast (hr : SleepyReadInputs ep V) (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     {i : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B)
     (hready : ReadyRead ep r (r.2.key B.proposer) (evtTime r i))
@@ -185,7 +186,7 @@ theorem pivot_deadline_cast (hr : SleepyReadInputs ep V) (hrun : SleepyRun r)
     (hdl : evtTime r j = 4 * r.1.ΔAC * B.slot + r.1.ΔAC) :
     ∃ T ∈ (Reads.atCut r (r.2.key a.signer) (j + 1)).node.fg.tree,
       T.root = a.target.root ∧ T.slot = B.slot := by
-  have hv := hrun.1.1
+  have hv := hrun.clean.1
   obtain ⟨q, hq, hqa, hhon⟩ := emittedAt_iff.mp hE
   obtain ⟨-, hjt, -, -⟩ := head_cast_sends hv hq hqa
   have ht : q.time = slotStart r B.slot + r.1.ΔAC := hjt ▸ hdl
@@ -200,7 +201,7 @@ theorem pivot_deadline_cast (hr : SleepyReadInputs ep V) (hrun : SleepyRun r)
 
 /-- **An honest HEAD of the proposal's slot targets a block of that slot.** Early casts take the
 walk tip, of the current slot (`tryHead_early_slot`); deadline casts are `pivot_deadline_cast`. -/
-theorem pivot_cast_slot (hr : SleepyReadInputs ep V) (hrun : SleepyRun r)
+theorem pivot_cast_slot (hr : SleepyReadInputs ep V) (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     {i : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B)
     (hready : ReadyRead ep r (r.2.key B.proposer) (evtTime r i))
@@ -208,7 +209,7 @@ theorem pivot_cast_slot (hr : SleepyReadInputs ep V) (hrun : SleepyRun r)
     {a : HeadVote (Fintype.card V)} {j : Nat} (hE : EmittedAt r a j) (ham : a.slot = B.slot) :
     ∃ T ∈ (Reads.atCut r (r.2.key a.signer) (j + 1)).node.fg.tree,
       T.root = a.target.root ∧ T.slot = B.slot := by
-  have hv := hrun.1.1
+  have hv := hrun.clean.1
   obtain ⟨q, hq, hqa, -⟩ := emittedAt_iff.mp hE
   obtain ⟨e0, he0, -⟩ := cast_event r hv hq hqa
   have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp he0).1
@@ -228,7 +229,7 @@ theorem pivot_cast_slot (hr : SleepyReadInputs ep V) (hrun : SleepyRun r)
 /-- **An honest HEAD of the proposal's slot targets the proposal's PENDING node**, the
 proposer ready at its slot start and honest one delay later; the proposal is then above
 genesis in the run. -/
-theorem pivot_head_eq (hr : SleepyReadInputs ep V) (hrun : SleepyRun r)
+theorem pivot_head_eq (hr : SleepyReadInputs ep V) (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     {i : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B)
     (hready : ReadyRead ep r (r.2.key B.proposer) (evtTime r i))
@@ -236,7 +237,7 @@ theorem pivot_head_eq (hr : SleepyReadInputs ep V) (hrun : SleepyRun r)
     {a : HeadVote (Fintype.card V)} {j : Nat} (hE : EmittedAt r a j) (ham : a.slot = B.slot) :
     a.target = ⟨B.root, .pending⟩ ∧ RunExtends r ⟨B.root, .pending⟩ ⟨B.root, .pending⟩ ∧
       RunExtends r ⟨ep.genesisRoot, .pending⟩ ⟨B.root, .pending⟩ := by
-  have hclean := hrun.1
+  have hclean := hrun.clean
   have hv := hclean.1
   have hΔ := r.1.ΔAC_pos
   obtain ⟨T, hT, hTr, hTs⟩ := pivot_cast_slot r hr hrun hsvc hfr hB hready hhold hE ham
@@ -282,7 +283,7 @@ theorem pivot_head_eq (hr : SleepyReadInputs ep V) (hrun : SleepyRun r)
 
 /-- **In the proposal's slot every honest HEAD extends it**, the proposer ready at its slot
 start and honest one delay later. -/
-theorem pivot_heads (hr : SleepyReadInputs ep V) (hrun : SleepyRun r)
+theorem pivot_heads (hr : SleepyReadInputs ep V) (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     {i : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B)
     (hready : ReadyRead ep r (r.2.key B.proposer) (evtTime r i))
@@ -295,7 +296,7 @@ theorem pivot_heads (hr : SleepyReadInputs ep V) (hrun : SleepyRun r)
 
 /-- **Some honest HEAD of a slot is recorded** when its update is before the horizon: a
 committee member ready at the HEAD duty (`committee_bound`) casts one (`ready_seat_casts`). -/
-theorem honest_head_exists (hrun : SleepyRun r) (y : V) {s : Nat}
+theorem honest_head_exists (hrun : RunSleepy r) (y : V) {s : Nat}
     (hd : updateTime r s ≤ r.2.horizon) :
     ∃ (a : HeadVote (Fintype.card V)) (j : Nat), EmittedAt r a j ∧ a.slot = s := by
   classical
@@ -304,7 +305,7 @@ theorem honest_head_exists (hrun : SleepyRun r) (y : V) {s : Nat}
   obtain ⟨v, hv'⟩ := Finset.card_pos.mp (lt_of_le_of_lt (Nat.zero_le _) hc)
   obtain ⟨hvK, hrd, -⟩ := Finset.mem_filter.mp hv'
   obtain ⟨k', hk', rfl⟩ := Finset.mem_map.mp hvK
-  obtain ⟨a, j, hE, -, ham⟩ := ready_seat_casts r hrun.1.1 hk' hrd
+  obtain ⟨a, j, hE, -, ham⟩ := ready_seat_casts r hrun.clean.1 hk' hrd
     (le_trans (by unfold updateTime; linarith) hd)
   exact ⟨a, j, hE, ham⟩
 
@@ -362,7 +363,7 @@ is comparable with the proposal**: its label is the slot or the next (`event_lab
 honest HEAD of its label supports it (`SlottedConfirmation.sleepy_supporter`), and those HEADs
 extend the proposal (`pivot_heads`, and the next-slot carry for slot `s + 1`). -/
 theorem pivot_event_late (hr : SleepyReadInputs ep V)
-    (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
+    (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     {i : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B)
     (hready : ReadyRead ep r (r.2.key B.proposer) (evtTime r i))
     (hhold : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC))
@@ -371,7 +372,7 @@ theorem pivot_event_late (hr : SleepyReadInputs ep V)
     (hx : SlottedConfirmation r y j p ℓ x) (hℓ : B.slot ≤ ℓ)
     (hj : evtTime r j ≤ updateTime r B.slot) :
     CompatibleNodes r x ⟨B.root, .pending⟩ := by
-  have hv := hrun.1.1
+  have hv := hrun.clean.1
   have hΔ := r.1.ΔAC_pos
   obtain ⟨-, k, -, a, -, hE, -, haℓ, hxa⟩ :=
     SlottedConfirmation.sleepy_supporter hrun hsvc hy (hj.trans hd) hx
@@ -389,13 +390,13 @@ theorem pivot_event_late (hr : SleepyReadInputs ep V)
     · exact hr.nextSlotCarry r hrun hsvc hfr hB hready hhold hpivot
         (honest_head_exists r hrun (r.2.key B.proposer) hd) a k hE (by omega)
     · exact hpivot a k hE (haℓ.trans heq.symm)
-  exact run_extends_total hrun.1 hxa hBa
+  exact run_extends_total hrun.clean hxa hBa
 
 /-- **Every honest confirmation event before the update of the proposal's slot is comparable
 with the proposal.** Events of an earlier batch slot are below every honest HEAD of the
 proposal's slot (`headExtends`), which targets the proposal (`pivot_head_eq`). -/
 theorem pivot_event (hr : SleepyReadInputs ep V)
-    (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
+    (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     {i : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B)
     (hready : ReadyRead ep r (r.2.key B.proposer) (evtTime r i))
     (hhold : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC))
@@ -407,7 +408,7 @@ theorem pivot_event (hr : SleepyReadInputs ep V)
   · obtain ⟨a, j', hE, ham⟩ := honest_head_exists r hrun (r.2.key B.proposer) hd
     obtain ⟨htgt, -, -⟩ := pivot_head_eq r hr hrun hsvc hfr hB hready hhold hE ham
     obtain ⟨w', j'', q, e, ℓ', hw', he, hc, hem⟩ :=
-      honestLogHead_iff.mp (honestLogHead_of_emitted hrun.1.1 hE)
+      honestLogHead_iff.mp (honestLogHead_of_emitted hrun.clean.1 hE)
     have := hr.headExtends r hrun hsvc hfr y j p ℓ x hy hx w' j'' q e ℓ' a hw' he hc hem
       (ham ▸ hlt)
     rw [htgt] at this
@@ -467,10 +468,10 @@ theorem update_tick (hv : (epbsSystem ep V).Valid r) {y : V} {u : Time} {m : Nat
     nlinarith
 
 /-- **Sleepy participation has a ready validator at every represented time.** -/
-theorem exists_ready (hrun : SleepyRun r) {t : Time} (ht0 : 0 ≤ t) (hth : t ≤ r.2.horizon) :
+theorem exists_ready (hrun : RunSleepy r) {t : Time} (ht0 : 0 ≤ t) (hth : t ≤ r.2.horizon) :
     ∃ w, ReadyRead ep r w t := by
   classical
-  have hs := hrun.2.2.2.1 t ht0 hth
+  have hs := hrun.sleepy.2.1 t ht0 hth
   let q := r.2.point.retain (r.2.point.lookAhead ((epbsSystem ep V).aheadDur (epbsContract ep) r) t)
   change (1 / 2 : ℚ) * ((q.readyAt _ t).card + q.faultCount t : ℚ) < (q.readyAt _ t).card at hs
   obtain ⟨w, hw⟩ : (q.readyAt ((epbsSystem ep V).cDur (epbsContract ep) r) t).Nonempty := by
@@ -516,10 +517,10 @@ theorem adoptCover_iff {r : (epbsSystem ep V).Run} {y : V} {u : Time} {b : Node}
 
 /-- **The reader's update adopts every node all of whose slot's honest HEADs extend it.** -/
 theorem update_adopts_of_heads
-    (hsafe : ∀ (r : (epbsSystem ep V).Run), SleepyRun r → ACServiceBefore r r.2.horizon →
+    (hsafe : ∀ (r : (epbsSystem ep V).Run), RunSleepy r → ACServiceBefore r r.2.horizon →
       AnchoredFrames r → ∀ i x y, i ≤ r.2.events.length →
       EventWithin r i x → EventWithin r i y → CompatibleNodes r x y)
-    (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
+    (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     {y : V} {u : Time} {m : Nat} (hy : ReadyRead ep r y u) (hdu : updateTime r m ≤ u)
     (hud : u < updateTime r m + 4 * r.1.ΔAC) {k : Nat}
     (hk : r.2.events[k]? = some (.tick y (updateTime r m)))
@@ -529,7 +530,7 @@ theorem update_adopts_of_heads
     (hheads : HeadsAbove r m b) :
     (∃ p c, SlottedConfirmation r y k p m c ∧ RunExtends r b c) ∧
       RunExtends r b (Reads.atCut r y (k + 1)).node.ac.latestConfirmed := by
-  have hv := hrun.1.1
+  have hv := hrun.clean.1
   obtain ⟨x, H, hx, hbx, hVotes, hMaj⟩ :=
     reader_batch hrun hsvc hk hy hdu hud hjoin hb hFb
       fun a ha ham => by
@@ -560,17 +561,17 @@ theorem update_adopts_of_heads
 /-- **The update tick of a slot at or after the proposal's slot adopts it.** The reader is
 ready at `u`, at most four delays after its update tick at `t_m + 6Δ`. -/
 theorem update_adopts
-    (hsafe : ∀ (r : (epbsSystem ep V).Run), SleepyRun r → ACServiceBefore r r.2.horizon →
+    (hsafe : ∀ (r : (epbsSystem ep V).Run), RunSleepy r → ACServiceBefore r r.2.horizon →
       AnchoredFrames r → ∀ i x y, i ≤ r.2.events.length →
       EventWithin r i x → EventWithin r i y → CompatibleNodes r x y) (hr : SleepyReadInputs ep V)
-    (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
+    (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     {i : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B)
     (hready : ReadyRead ep r (r.2.key B.proposer) (evtTime r i))
     (hhold : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC))
     {y : V} {u : Time} (hy : ReadyRead ep r y u) {m : Nat} (hsm : B.slot ≤ m)
     (hmu : updateTime r m ≤ u) (hum : u < updateTime r m + 4 * r.1.ΔAC) :
     AdoptCover r y u ⟨B.root, .pending⟩ := by
-  have hv := hrun.1.1
+  have hv := hrun.clean.1
   have hΔ := r.1.ΔAC_pos
   have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   have hpivot := pivot_heads r hr hrun hsvc hfr hB hready hhold
@@ -637,8 +638,9 @@ theorem update_adopts
         have hPcut : HonestCut r (r.2.key B.proposer) (i + 1) :=
           ⟨hil, fun hf => hhold (r.2.faultyAt_mono (show evtTime r i ≤ evtTime r i + r.1.ΔAC by
             linarith) hf)⟩
-        have hBh := honestBlocks_of_cut hv hPcut (proposal_held_after hv hrun.1.2 hHP hB.slot_pos)
-        rw [honestBlocks_root_inj hrun.1 (honestBlocks_of_cut hv hjK hX.1) hBh hXr]
+        have hBh := honestBlocks_of_cut hv hPcut
+          (proposal_held_after hv hrun.clean.2 hHP hB.slot_pos)
+        rw [honestBlocks_root_inj hrun.clean (honestBlocks_of_cut hv hjK hX.1) hBh hXr]
         exact hsm
       exact walkSteps_iff.mpr (walkSteps_at_read hrun hsvc hk hy hmu hum.le hjoin (by omega) hKl
         (cutTime_endCut_le hv hu0) hF hbΦ hh1 (readClock hv hk hmu hum) hbm
@@ -647,7 +649,7 @@ theorem update_adopts
     · exact adopt (hg ▸ hgB)
     · rcases hcmp x' hx' with hxB | hBx
       · exact adopt (RunExtends.trans hFx' hxB)
-      · rcases run_extends_total hrun.1 hFx' hBx with hFB | hBF
+      · rcases run_extends_total hrun.clean hFx' hBx with hFB | hBF
         · exact adopt hFB
         · exact ⟨k, by omega, Or.inr hBF⟩
   rcases hsm.lt_or_eq with hlt | rfl
@@ -723,7 +725,7 @@ theorem update_adopts
     have hzE : EventWithin r k z :=
       ⟨y', j, p, by omega, hy', confirmedEvent_iff_exists_slot.mpr ⟨ℓ, hz⟩⟩
     rcases hsafe r hrun hsvc hfr k x z hkl.le hx hzE with hxz | hzx
-    · exact run_extends_total hrun.1 hxz hBz
+    · exact run_extends_total hrun.clean hxz hBz
     · exact Or.inr (RunExtends.trans hBz hzx)
   · exact cover (hcmpAt hk) hpivot fun a j hE hs =>
       hr.nextSlotCarry r hrun hsvc hfr hB hready hhold hpivot
@@ -731,11 +733,11 @@ theorem update_adopts
 
 /-- **The slot-`m` regular update adopts the proposal.** -/
 theorem slot_update_adopts
-    (hsafe : ∀ (r : (epbsSystem ep V).Run), SleepyRun r → ACServiceBefore r r.2.horizon →
+    (hsafe : ∀ (r : (epbsSystem ep V).Run), RunSleepy r → ACServiceBefore r r.2.horizon →
       AnchoredFrames r → ∀ i x y, i ≤ r.2.events.length →
       EventWithin r i x → EventWithin r i y → CompatibleNodes r x y) (hr : SleepyReadInputs ep V)
     (r : (epbsSystem ep V).Run)
-    (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
+    (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     {i : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B)
     (hready : ReadyRead ep r (r.2.key B.proposer) (evtTime r i))
     (hhold : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC))

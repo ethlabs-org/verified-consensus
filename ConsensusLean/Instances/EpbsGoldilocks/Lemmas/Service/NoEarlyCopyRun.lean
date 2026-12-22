@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.MsgRelease
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGAttObj
@@ -160,7 +160,7 @@ theorem noEarlyCopy_of_valid {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V)
 discharged from `Valid`. -/
 theorem netService_message_of_valid {r : (epbsSystem ep V).Run}
     (hv : (epbsSystem ep V).Valid r) {g : Time}
-    (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hh : HealthyFor r g)
     {z : Time} (hz : z ≤ r.2.horizon) :
     ∀ x i m, r.2.point.HonestAt x (evtTime r i) → SendOrAdmitAt r x i m →
     ∀ y j, r.2.point.HonestAt y (evtTime r j) → IsCall r y j → evtTime r j ≤ z →
@@ -173,16 +173,15 @@ theorem netService_message_of_valid {r : (epbsSystem ep V).Run}
 
 /-- **Block row of NetService from Healthy**, with `NoEarlyCopy` discharged from `Valid`. -/
 theorem netService_block_of_valid {r : (epbsSystem ep V).Run}
-    (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {avail : PayloadId → Time → Prop} (hadm : Relayed r avail) {g : Time}
-    (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r) {g : Time}
+    (hh : HealthyFor r g)
     {z : Time} (hz : z ≤ r.2.horizon) :
     ∀ x i B, r.2.point.HonestAt x (evtTime r i) → (AcceptAt r x i B ∨ OwnBlockAt r x i B) →
     ∀ y j, r.2.point.HonestAt y (evtTime r j) → IsCall r y j → evtTime r j ≤ z →
       deadline r y j (max (evtTime r i) g) r.1.ΔAC ≤ evtTime r j →
       Goldilocks.Anc (HonestBlocks r) (Reads.atCut r y j).node.fg.F B →
       ∃ k ≤ j, AcceptAt r y k B ∧ evtTime r k < deadline r y k (max (evtTime r i) g) r.1.ΔAC :=
-  netService_block hv hnc hadm hh (noEarlyCopy_of_valid hv) hz
+  netService_block hv hnc hh (noEarlyCopy_of_valid hv) hz
 
 end Consensus.EpbsGoldilocks
 

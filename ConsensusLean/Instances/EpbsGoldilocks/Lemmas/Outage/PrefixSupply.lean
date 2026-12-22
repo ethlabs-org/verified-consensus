@@ -1,4 +1,5 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Prefix
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.AnchoredFrames
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
@@ -580,7 +581,8 @@ open Classical in
 /-- The original outage run supplies the exact refined prefix, through the stop. -/
 theorem outagePrefixSupply [ep.Stock] : OutagePrefixSupply ep V := by
   apply outagePrefixSupply_iff.mpr
-  intro r avail T b₀ b₁ clean adm hout _ svc
+  intro r T b₀ b₁ clean hout _ svc
+  have adm := relayed_of_valid clean.1
   have hv := clean.1
   have votes : ∀ j, OutageVotesBefore r b₀ j := by
     apply outage_cast_step_of_above_root clean hout svc

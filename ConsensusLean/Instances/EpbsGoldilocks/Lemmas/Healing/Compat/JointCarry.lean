@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LocalPath
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockWrite
@@ -41,6 +42,8 @@ that call:
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open Family FGProjection.RunCuts
 
@@ -295,8 +298,8 @@ of slot `a.slot − 1`, and at a cast state `A` a frame block `b` with `P`'s roo
 frame's root: a set `S` of at least half of the committee, each a participant of the voter's
 merged view that equivocates there or holds a resolved ballot at or above `b`, outnumbering the
 participants outside `S` or equivocating. -/
-def CastVoterCover (r : (epbsSystem ep V).Run) (σ : Nat) (g z : Time) : Prop :=
-  ∀ aR u, DrainedAt ep r g aR u z → CommitteeHonestHalf r σ → g ≤ 4 * r.1.ΔAC * σ →
+def CastVoterCover (r : (epbsSystem ep V).Run) (σ : Nat) (g : Time) (rh : Nat) (z : Time) : Prop :=
+  ∀ aR u, DrainedFrom r g rh aR u z → CommitteeHonestHalf r σ → g ≤ 4 * r.1.ΔAC * σ →
   ∀ l n, JointLock r σ l n → n ≤ r.2.events.length → r.2.cutTime n ≤ z →
     ∀ P ∈ HonestBlocks r, P.root = l.target.root →
     ∀ a j, EmittedAt r a j → r.2.cutTime (j + 1) ≤ z → l.slot < a.slot →
@@ -322,8 +325,8 @@ def CastVoterCover (r : (epbsSystem ep V).Run) (σ : Nat) (g z : Time) : Prop :=
               1 < ((AC.views sp A Φ t false).held.filter
                 fun (v : HeadVote sp.n) => v.signer = k).card).card < S.card
 
-theorem castVoterCover_iff {σ : Nat} {g z : Time} : CastVoterCover r σ g z ↔
-    ∀ aR u, DrainedAt ep r g aR u z → CommitteeHonestHalf r σ → g ≤ 4 * r.1.ΔAC * σ →
+theorem castVoterCover_iff {σ : Nat} {g z : Time} : CastVoterCover r σ g rh z ↔
+    ∀ aR u, DrainedFrom r g rh aR u z → CommitteeHonestHalf r σ → g ≤ 4 * r.1.ΔAC * σ →
     ∀ l n, JointLock r σ l n → n ≤ r.2.events.length → r.2.cutTime n ≤ z →
       ∀ P ∈ HonestBlocks r, P.root = l.target.root →
       ∀ a j, EmittedAt r a j → r.2.cutTime (j + 1) ≤ z → l.slot < a.slot →
@@ -362,8 +365,8 @@ row bound, `row_origin_label_lt_at`) or of the cast's slot with the attestation'
 attestations are made at every tick, so a same-slot source is possible in ePBS), and honest
 targets on `P`'s line before `j`: the recorded walk domain contains the refined line from the
 frame's root to the erased `P`. -/
-def CastWalkDomain (r : (epbsSystem ep V).Run) (g z : Time) : Prop :=
-  ∀ aR u, DrainedAt ep r g aR u z →
+def CastWalkDomain (r : (epbsSystem ep V).Run) (g : Time) (rh : Nat) (z : Time) : Prop :=
+  ∀ aR u, DrainedFrom r g rh aR u z →
   ∀ (a : HeadVote (Fintype.card V)) j, EmittedAt r a j → r.2.cutTime (j + 1) ≤ z →
     g ≤ 4 * r.1.ΔAC * (a.slot - 1 : Nat) →
   ∀ q ∈ Reads.talliesAt r (r.2.key a.signer) j, q.emittedHead = some a →
@@ -380,25 +383,25 @@ def CastWalkDomain (r : (epbsSystem ep V).Run) (g z : Time) : Prop :=
     ¬ Goldilocks.Anc (HonestBlocks r) P st.F →
     (∃ l < a.slot, ∃ x i, i ≤ r.2.events.length ∧ r.2.point.HonestAt x (r.2.cutTime i) ∧
       P ∈ (Reads.atCut r x i).node.fg.tree ∧ r.2.cutTime i ≤ 4 * r.1.ΔAC * l + r.1.ΔAC) →
-    HighAt r (resetHeight r g) P.root →
+    HighAt r rh P.root →
     (∃ Q₀ : Lock → Nat → Prop, CountedBefore r Q₀ ∧
       (∀ Y ∈ st.tree, ∀ att ∈ Y.fgPayload,
-        r.2.point.HonestAt (r.2.key att.val) r.2.horizon → resetHeight r g < att.h →
+        r.2.point.HonestAt (r.2.key att.val) r.2.horizon → rh < att.h →
         ∃ l' n', n' ≤ j ∧ Q₀ l' n' ∧ l'.slot ≤ a.slot ∧
           (l'.slot < a.slot ∨ ∃ T ∈ st.tree, T.root = att.T ∧ (st.Anc T P ∨
             ∃ W ∈ st.tree, W.slot = a.slot ∧ st.Anc T W ∧ st.Anc P W)) ∧
           ∃ T ∈ HeldBlocks r, T.root = att.T ∧
             ∃ L ∈ HeldBlocks r, L.root = l'.target.root ∧ Goldilocks.Anc (HeldBlocks r) T L) ∧
       ∀ l' n', n' ≤ j → Q₀ l' n' → RootsComparable r l'.target.root P.root) →
-    HonestTargetsOnLineBefore r (resetHeight r g) P j →
+    HonestTargetsOnLineBefore r rh P j →
     let sp := Family.params (Reads.atCut r (r.2.key a.signer) j)
     ∀ a' d, (AC.walk sp A q.frame q.time false).1.tallies.head?.bind Tally.walkDomain =
         some (a', d) →
       ∀ x, Extends q.frame ⟨q.frame.F.root, .pending⟩ x →
         Extends q.frame x ⟨(eraseBlock P).root, .pending⟩ → d x
 
-theorem castWalkDomain_iff {g z : Time} : CastWalkDomain r g z ↔
-    ∀ aR u, DrainedAt ep r g aR u z →
+theorem castWalkDomain_iff {g z : Time} : CastWalkDomain r g rh z ↔
+    ∀ aR u, DrainedFrom r g rh aR u z →
     ∀ (a : HeadVote (Fintype.card V)) j, EmittedAt r a j → r.2.cutTime (j + 1) ≤ z →
       g ≤ 4 * r.1.ΔAC * (a.slot - 1 : Nat) →
     ∀ q ∈ Reads.talliesAt r (r.2.key a.signer) j, q.emittedHead = some a →
@@ -415,17 +418,17 @@ theorem castWalkDomain_iff {g z : Time} : CastWalkDomain r g z ↔
       ¬ Goldilocks.Anc (HonestBlocks r) P st.F →
       (∃ l < a.slot, ∃ x i, i ≤ r.2.events.length ∧ r.2.point.HonestAt x (r.2.cutTime i) ∧
         P ∈ (Reads.atCut r x i).node.fg.tree ∧ r.2.cutTime i ≤ 4 * r.1.ΔAC * l + r.1.ΔAC) →
-      HighAt r (resetHeight r g) P.root →
+      HighAt r rh P.root →
       (∃ Q₀ : Lock → Nat → Prop, CountedBefore r Q₀ ∧
         (∀ Y ∈ st.tree, ∀ att ∈ Y.fgPayload,
-          r.2.point.HonestAt (r.2.key att.val) r.2.horizon → resetHeight r g < att.h →
+          r.2.point.HonestAt (r.2.key att.val) r.2.horizon → rh < att.h →
           ∃ l' n', n' ≤ j ∧ Q₀ l' n' ∧ l'.slot ≤ a.slot ∧
             (l'.slot < a.slot ∨ ∃ T ∈ st.tree, T.root = att.T ∧ (st.Anc T P ∨
               ∃ W ∈ st.tree, W.slot = a.slot ∧ st.Anc T W ∧ st.Anc P W)) ∧
             ∃ T ∈ HeldBlocks r, T.root = att.T ∧
               ∃ L ∈ HeldBlocks r, L.root = l'.target.root ∧ Goldilocks.Anc (HeldBlocks r) T L) ∧
         ∀ l' n', n' ≤ j → Q₀ l' n' → RootsComparable r l'.target.root P.root) →
-      HonestTargetsOnLineBefore r (resetHeight r g) P j →
+      HonestTargetsOnLineBefore r rh P j →
       let sp := Family.params (Reads.atCut r (r.2.key a.signer) j)
       ∀ a' d, (AC.walk sp A q.frame q.time false).1.tallies.head?.bind Tally.walkDomain =
           some (a', d) →

@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotViable
@@ -74,7 +75,7 @@ theorem cache_anchored (clean : CleanRun r) (hfail : FaultyShort r) {v : V} {i :
 /-- **The finalized line at an honest cut of a sleepy run**: a store block compatible with every
 confirmation before the cut is finalized or in the viable tree (`anchoredCallFrames_of_sleepy` at
 the cut's store). -/
-theorem sleepy_cut_viable [ep.Stock] (sleepy : SleepyRun r) {y : V} {i : Nat}
+theorem sleepy_cut_viable [ep.Stock] (sleepy : RunSleepy r) {y : V} {i : Nat}
     (hi : HonestCut r y i) :
     let st := (Reads.atCut r y i).node.fg
     let Φ := st.toFrame
@@ -82,21 +83,21 @@ theorem sleepy_cut_viable [ep.Stock] (sleepy : SleepyRun r) {y : V} {i : Nat}
       B ∈ Φ.viableTree Φ.tree := by
   intro st Φ B hB hP
   obtain ⟨hBt, hFB⟩ : B ∈ st.tree ∧ st.Anc st.F B := hB
-  have hv := sleepy.1.1
+  have hv := sleepy.clean.1
   have hr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y i)).1
   have hHon : st.tree ⊆ HonestBlocks r := store_subset_honestBlocks hv hi.1 hi.2
   have hHeld : st.tree ⊆ FGProjection.RunCuts.HeldBlocks r :=
     fun _ h => honestBlocks_subset_held (hHon h)
-  have hcoh := heldBlocks_coherent hv sleepy.1.2
+  have hcoh := heldBlocks_coherent hv sleepy.clean.2
   have hg := genesis_le_store hv hi hBt
   obtain ⟨_, hFB', W, _, hW, hBW⟩ := ProtocolBlocks.mem_viableTree_of_line hr
-    (certRows_atCut sleepy.1 (sleepy_faultyShort sleepy) hi) 0 (Pb := B)
+    (certRows_atCut sleepy.1 sleepy.fail hi) 0 (Pb := B)
     (fun Y hY row hrow hrowH _ E hE hEr => by
       obtain ⟨j, hj, hsign, hon⟩ := honestRow_iff.1 hrowH
       obtain ⟨t, o, hs, ho, hm⟩ := signAt_released hsign
-      have hcmp := rootsComparable_of_nodesComparable hv sleepy.1.2 ⟨B, hHon hBt, rfl⟩
+      have hcmp := rootsComparable_of_nodesComparable hv sleepy.clean.2 ⟨B, hHon hBt, rfl⟩
         ⟨E, hHon hE, hEr⟩ (nodesComparable_iff.mpr
-          (compatible_of_attestation_before_cast sleepy.1 hP hg hs ho hm hj hon))
+          (compatible_of_attestation_before_cast sleepy.clean hP hg hs ho hm hj hon))
       rcases rootsComparable_iff.mp hcmp B (hHeld hBt) rfl E (hHeld hE) hEr with h | h
       · exact Or.inr (storeAnc_of_held_anc hcoh hr hHeld h hE)
       · exact Or.inl (storeAnc_of_held_anc hcoh hr hHeld h hBt))
@@ -104,9 +105,9 @@ theorem sleepy_cut_viable [ep.Stock] (sleepy : SleepyRun r) {y : V} {i : Nat}
   exact ⟨⟨hBt, hFB⟩, hFB', W, ⟨hW.1, hW.2.1⟩, hW, hBW⟩
 
 /-- **Anchored frames in a sleepy run** (the `frames` field of `SleepyLayer1`). -/
-theorem anchoredFrames_of_sleepy [ep.Stock] (sleepy : SleepyRun r) : AnchoredFrames r := by
+theorem anchoredFrames_of_sleepy [ep.Stock] (sleepy : RunSleepy r) : AnchoredFrames r := by
   intro y i hi
-  have hfail := sleepy_faultyShort sleepy
+  have hfail := sleepy.fail
   exact ⟨cache_anchored sleepy.1 hfail hi (Or.inr rfl),
     cache_anchored sleepy.1 hfail hi (Or.inl rfl),
     fun _ B hB hP => Or.inr (sleepy_cut_viable sleepy hi B hB hP)⟩

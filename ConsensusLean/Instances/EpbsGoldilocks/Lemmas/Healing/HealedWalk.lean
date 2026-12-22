@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.ReadCoverage
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.OpeningBatch
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.PreDrainLow
@@ -32,6 +32,8 @@ For the opening, the reader's unexpired locks after its deadline are comparable 
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
@@ -86,8 +88,7 @@ theorem locks_comparable_opening [ep.Stock] (hclean : CleanRun r) {g aR z : Time
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
-    (hD : DrainedAt ep r g aR B.slot z) {avail : PayloadId → Time → Prop}
-    (hAdm : Relayed r avail) (unanimous : OpeningHeadUnanimous r B z)
+    (hD : DrainedFrom r g rh aR B.slot z) (unanimous : OpeningHeadUnanimous r B z)
     {y : V} {j : Nat} (hjc : HonestCut r y j) (hjz : r.2.cutTime j ≤ z)
     {l : Lock} (hl : l ∈ (Reads.atCut r y j).node.ac.locks) (hexp : B.slot + 1 ≤ l.expiry) :
     CompatibleNodes r ⟨B.root, .pending⟩ l.target := by
@@ -99,9 +100,9 @@ theorem locks_comparable_opening [ep.Stock] (hclean : CleanRun r) {g aR z : Time
   have margin' : max g 0 + 4 * r.1.ΔAC ≤ slotStart r B.slot := htime ▸ margin
   have deadline' : slotStart r B.slot + 6 * r.1.ΔAC ≤ z := htime ▸ deadline
   have hgk := gstSlot_add_le_of_drained hD
-  have hDdt := drainedAt_drainTime hD
-  have hdt : drainTime ep r aR ≤ B.slot := hD.2.2.2.2.1
-  have carried := carriedOn_confLock_drained hv hnc hDdt hAdm (gst_margin_of_drained hDdt).le
+  have hDdt := drainedFrom_drainTime hD
+  have hdt : drainTime ep r aR ≤ B.slot := hD.drain
+  have carried := carriedOn_confLock_drained hv hnc hDdt (gst_margin_of_drained hDdt).le
     (le_add_of_nonneg_right zero_le_one)
   obtain ⟨a₀, j₀, ha₀, ha₀s, ha₀t, ha₀z⟩ :=
     opening_cast_of_drained hclean hB margin' deadline' hD unanimous
@@ -142,7 +143,7 @@ theorem locks_comparable_opening [ep.Stock] (hclean : CleanRun r) {g aR z : Time
             exact_mod_cast (show (max g 0 / (4 * r.1.ΔAC)).toNat + 3 < l.slot by omega)
           nlinarith
         linarith
-      exact Or.inr (preDrain_lock_below_opening hclean hB margin deadline hD hAdm unanimous
+      exact Or.inr (preDrain_lock_below_opening hclean hB margin deadline hD unanimous
         (l := L) hon hrc hpre (hLs ▸ hlo) (hLs ▸ hlt) (hLs ▸ hsc) rfl hL
         (by obtain ⟨F, hF, -⟩ := hLw; exact ⟨F, hF, .refl⟩) hLw)
     · have hC := (carriedOn_iff.mp carried) y i' p w l.slot hconf hpost hiz hon trivial
@@ -166,7 +167,7 @@ theorem locks_comparable_opening [ep.Stock] (hclean : CleanRun r) {g aR z : Time
       rw [emitted_opening_target hv unanimous hc hcsB hct] at hwc
       exact Or.inr (hLw.trans hwc)
     · exact nodesComparable_iff.mp (nodesComparable_of_common hv hnc
-        (opening_carried hclean hB margin deadline hD hAdm unanimous c jc hc (by omega) hcz)
+        (opening_carried hclean hB margin deadline hD unanimous c jc hc (by omega) hcz)
         (hLw.trans hwc))
 
 /-- **The anchor of a reader past the opening's slot is comparable with the opening**
@@ -175,8 +176,7 @@ theorem opening_anchor_comparable [ep.Stock] (hclean : CleanRun r) {g aR z : Tim
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
-    (hD : DrainedAt ep r g aR B.slot z) {avail : PayloadId → Time → Prop}
-    (hAdm : Relayed r avail) (unanimous : OpeningHeadUnanimous r B z)
+    (hD : DrainedFrom r g rh aR B.slot z) (unanimous : OpeningHeadUnanimous r B z)
     {y : V} {j : Nat} (hjc : HonestCut r y j) (hjz : r.2.cutTime j ≤ z)
     (hσ : B.slot + 1 ≤ (Family.params (Reads.atCut r y j)).slot (Reads.atCut r y j).time)
     (hBΦ : ∃ X ∈ (Goldilocks.Node.frame (Reads.atCut r y j).node).tree, X.root = B.root) :
@@ -188,7 +188,7 @@ theorem opening_anchor_comparable [ep.Stock] (hclean : CleanRun r) {g aR z : Tim
           (Goldilocks.Node.frame (Reads.atCut r y j).node) (Reads.atCut r y j).time)
         ⟨B.root, .pending⟩ := by
   exact anchor_comparable_of_locks hclean hjc hBΦ _ fun l hl hexp _ =>
-    locks_comparable_opening hclean hB margin deadline hD hAdm unanimous hjc hjz hl
+    locks_comparable_opening hclean hB margin deadline hD unanimous hjc hjz hl
       (hσ.trans hexp)
 
 /-- **The raw walk's domain and splits on the line to a viable beacon.** At a cut whose frame holds

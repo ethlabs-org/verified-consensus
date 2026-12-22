@@ -1,5 +1,6 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
@@ -22,15 +23,15 @@ variable (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V]
 `EventSafety`, `Extension` and `OutputProvenance` fields of `SleepyLayer1` and
 `RegimeService.sleepy`. -/
 structure SleepyRowInputs : Prop where
-  frames : ∀ (r : (epbsSystem ep V).Run), SleepyRun r → AnchoredFrames r
+  frames : ∀ (r : (epbsSystem ep V).Run), RunSleepy r → AnchoredFrames r
   service : ∀ (r : (epbsSystem ep V).Run), (epbsSystem ep V).Valid r →
-    ¬ (epbsSystem ep V).Excuse r → (∃ avail, Relayed r avail) →
-    (epbsSystem ep V).Sleepy (epbsProgress ep V).toExternal (epbsContract ep) r →
+    ¬ (epbsSystem ep V).Excuse r → (epbsSystem ep V).Sleepy (epbsProgress ep V).toExternal
+    (epbsContract ep) r →
     ACServiceBefore r r.2.horizon
-  EventSafety : ∀ (r : (epbsSystem ep V).Run), SleepyRun r → ACServiceBefore r r.2.horizon →
+  EventSafety : ∀ (r : (epbsSystem ep V).Run), RunSleepy r → ACServiceBefore r r.2.horizon →
     AnchoredFrames r → ∀ i x y, i ≤ r.2.events.length →
     EventWithin r i x → EventWithin r i y → CompatibleNodes r x y
-  Extension : ∀ (r : (epbsSystem ep V).Run), SleepyRun r → ACServiceBefore r r.2.horizon →
+  Extension : ∀ (r : (epbsSystem ep V).Run), RunSleepy r → ACServiceBefore r r.2.horizon →
     AnchoredFrames r → ∀ y i j, i ≤ j → ReadyCut r y i → ReadyCut r y j →
     RunExtends r (confirmedReadAtCut r y i) (confirmedReadAtCut r y j)
   OutputProvenance : ∀ (r : (epbsSystem ep V).Run), CleanRun r → ∀ y i, HonestCut r y i →
@@ -41,7 +42,7 @@ structure SleepyRowInputs : Prop where
 
 variable {ep V}
 
-theorem SleepyRowInputs.of_layer1 (h : SleepyLayer1 ep V) (s : RegimeService ep V) :
+theorem SleepyRowInputs.of_layer1 (h : AnyRule.SleepyLayer1 ep V) (s : AnyRule.RegimeService ep V) :
     SleepyRowInputs ep V :=
   ⟨h.frames, s.sleepy, h.EventSafety, h.Extension, h.OutputProvenance⟩
 
@@ -112,7 +113,7 @@ variable (ep V) in
 structure SleepyReadInputs : Prop where
   /-- Every honest HEAD of a slot after a confirmation's batch slot extends the confirmed
   node (stock S2, `SleepyInvariantUpTo.vote_extends`). -/
-  headExtends : ∀ (r : (epbsSystem ep V).Run), SleepyRun r →
+  headExtends : ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
     ACServiceBefore r r.2.horizon → AnchoredFrames r → ∀ (y : V) (i p s : Nat) (x : Node),
     r.2.point.HonestAt y (evtTime r i) →
     SlottedConfirmation r y i p s x →
@@ -124,7 +125,7 @@ structure SleepyReadInputs : Prop where
   /-- **Next-slot carry of a held proposal**: when every honest HEAD of a ready, held
   proposal's slot extends it, and there is one, every honest HEAD of the next slot extends it
   (the Sleepy invariant lane's proposal-shaped carry, as agreed with that lane). -/
-  nextSlotCarry : ∀ (r : (epbsSystem ep V).Run), SleepyRun r →
+  nextSlotCarry : ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
     ACServiceBefore r r.2.horizon → AnchoredFrames r →
     ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
     ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
@@ -136,7 +137,7 @@ structure SleepyReadInputs : Prop where
   `deadline_walk_of_proposer_replay_of_subset`): the proposer's old tree included in the
   caster's, with the walk-set condition on the caster's extra old blocks. Tree equality is not
   available: a faulty validator can show the caster alone a late block of an old slot. -/
-  deadlineCast : ∀ (r : (epbsSystem ep V).Run), SleepyRun r →
+  deadlineCast : ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
     ACServiceBefore r r.2.horizon → AnchoredFrames r →
     ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
     ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
@@ -145,7 +146,7 @@ structure SleepyReadInputs : Prop where
 
 /-- Supply the Sleepy invariant lane's `headExtends` without importing the cast carry here. -/
 theorem SleepyReadInputs.of_record
-    (head : ∀ (r : (epbsSystem ep V).Run), SleepyRun r →
+    (head : ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
       ACServiceBefore r r.2.horizon → AnchoredFrames r →
       ∀ y i p s x, r.2.point.HonestAt y (evtTime r i) → SlottedConfirmation r y i p s x →
       ∀ w (j q : Nat) (e : LogEntry (Family.params (Reads.atCut r w j)))
@@ -153,7 +154,7 @@ theorem SleepyReadInputs.of_record
         (a : HeadVote (Fintype.card V)), r.2.point.HonestAt w (evtTime r j) →
         (eventLog r w j)[q]? = some e → e.cut = .ac ℓ → (∃ em ∈ ℓ.emits, em.msg = .head a) →
         s < a.slot → RunExtends r x a.target)
-    (carry : ∀ (r : (epbsSystem ep V).Run), SleepyRun r →
+    (carry : ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
       ACServiceBefore r r.2.horizon → AnchoredFrames r →
       ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
       ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
@@ -162,7 +163,7 @@ theorem SleepyReadInputs.of_record
       (∃ a j, EmittedAt r a j ∧ a.slot = B.slot) →
       ∀ b k, EmittedAt r b k → b.slot = B.slot + 1 →
         RunExtends r ⟨B.root, .pending⟩ b.target)
-    (deadline : ∀ (r : (epbsSystem ep V).Run), SleepyRun r →
+    (deadline : ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
       ACServiceBefore r r.2.horizon → AnchoredFrames r →
       ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
       ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →

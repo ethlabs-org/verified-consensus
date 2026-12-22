@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OptimisticCastCover
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ProposalReadLocks
@@ -16,7 +17,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 
 /-- A previous-slot writer before the regular deadline supplies a strict cover of any ancestor
 rooted in the next cast frame, even when the lock's target is absent from that frame. -/
-theorem deadline_prefix_early_writer_cover {g z : Time} (hHealthy : HealthyRun r g)
+theorem deadline_prefix_early_writer_cover {g z : Time} (hHealthy : RunHealthy r g)
     (hnet : NetService r g z) (hzH : z ≤ r.2.horizon) {σ : Nat}
     (hCH : CommitteeHonestHalf r σ) {l : Lock} (hσ : σ ≤ l.slot) (hg : g ≤ slotStart r l.slot)
     {n e : Nat} {w : V} {p : Tally (Fintype.card V)} {a : Node}
@@ -34,7 +35,7 @@ theorem deadline_prefix_early_writer_cover {g z : Time} (hHealthy : HealthyRun r
           ∃ c ∈ q.heads.held, c.signer = a ∧ c ∈ q.heads.support ∧ Extends q.frame x c.target)) ∧
       (∀ a ∈ S, 1 < (q.heads.held.filter fun c => c.signer = a).card → a ∈ E) ∧
       q.heads.participants.card + E.card < 2 * S.card := by
-  obtain ⟨hv, hnc⟩ := hHealthy.1
+  obtain ⟨hv, hnc⟩ := hHealthy.clean
   have hOpt := writtenBy_optimistic_of_early hv hW hEarly
   have hKey := emitted_signer_key hv hq hh
   subst y
@@ -91,7 +92,7 @@ theorem deadline_prefix_early_writer_cover {g z : Time} (hHealthy : HealthyRun r
   exact ⟨S, E, hS, fun a ha hEq => Finset.mem_filter.mpr ⟨ha, hEq⟩, by omega⟩
 
 /-- A previous-slot lock in the proposal read has a writer before the regular deadline. -/
-theorem deadline_prefix_same_slot_cover {g z : Time} (hHealthy : HealthyRun r g)
+theorem deadline_prefix_same_slot_cover {g z : Time} (hHealthy : RunHealthy r g)
     (hnet : NetService r g z) (hzH : z ≤ r.2.horizon) {i k σ : Nat}
     (hCH : CommitteeHonestHalf r σ) (hσ : σ ≤ k) (hg : g ≤ slotStart r k)
     {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hQs : Q.slot = k + 1)
@@ -110,7 +111,7 @@ theorem deadline_prefix_same_slot_cover {g z : Time} (hHealthy : HealthyRun r g)
           ∃ c ∈ q.heads.held, c.signer = a ∧ c ∈ q.heads.support ∧ Extends q.frame x c.target)) ∧
       (∀ a ∈ S, 1 < (q.heads.held.filter fun c => c.signer = a).card → a ∈ E) ∧
       q.heads.participants.card + E.card < 2 * S.card := by
-  have hv := hHealthy.1.1
+  have hv := hHealthy.clean.1
   have hΔ := r.1.ΔAC_pos
   have he : r.2.events[i]? = some (Model.Event.tick (r.2.key Q.proposer) (slotStart r Q.slot)) :=
     hQ.1.1

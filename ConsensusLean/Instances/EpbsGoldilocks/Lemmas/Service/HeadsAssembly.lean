@@ -1,4 +1,6 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.HeadsDrained
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastSubset
@@ -45,6 +47,8 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 open Model
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
@@ -63,8 +67,7 @@ same-slot casts by strong induction over cast events. Item 10's prefix status, c
 majority at the cast). No named inputs remain. -/
 theorem heads_target_proposal_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop}
-    (hAdm : Relayed r avail) {i : Nat} {Q : Beacon (Fintype.card V)}
+    (hD : DrainedFrom r g rh aR u z) {i : Nat} {Q : Beacon (Fintype.card V)}
     (hQ : HonestProposal r i Q) (hu : u ≤ Q.slot) (hz2 : slotStart r Q.slot + 2 * r.1.ΔAC ≤ z) :
     HeadsTargetProposal r Q := by
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
@@ -73,8 +76,8 @@ theorem heads_target_proposal_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSyst
   have hk2 := ep.two_le_k
   have hgk := gstSlot_add_le_of_drained hD
   have hpos : 0 < Q.slot := by omega
-  have hh : HealthyRun r g := ⟨⟨hv, hnc⟩, ⟨avail, hAdm⟩, hD.2.2.1⟩
-  have hnet : NetService r g z := hD.2.2.2.1.1
+  have hh : RunHealthy r g := (hD.run ⟨hv, hnc⟩)
+  have hnet : NetService r g z := hD.reset.net
   have hgQ : max g 0 + 4 * r.1.ΔAC ≤ slotStart r Q.slot := by
     have h1 := gst_le_of_drained hD
     have h2 : ((u - ep.k : Nat) : Time) + 1 ≤ (Q.slot : Time) := by
@@ -95,12 +98,12 @@ theorem heads_target_proposal_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSyst
   have hg0 : max g 0 ≤ slotStart r Q.slot := by linarith only [hgQ, hΔ]
   obtain ⟨s, i₀, hs1, hi₀, hDQ, hQH, hcut, hpy, hzi⟩ :=
     proposal_setup_of_drained hv hnc hD hQ hu (by linarith)
-  have hSlow := slowLock_runExtends_proposal_of_drained hv hnc hD hAdm hQ hu hzQ
-  have hFast := fastLocksComparable_of_drained_run hv hnc hDQ hAdm hQ.1 hs1 hi₀ hQH hcut hpy hzi
+  have hSlow := slowLock_runExtends_proposal_of_drained hv hnc hD hQ hu hzQ
+  have hFast := fastLocksComparable_of_drained_run hv hnc hDQ hQ.1 hs1 hi₀ hQH hcut hpy hzi
   classical
   have hHalf : 2 * ((r.2.sel (.c1 Q.slot)).filter fun k =>
       ¬ r.2.point.HonestAt (r.2.key k) r.2.horizon).card < min (Fintype.card V) ep.headSeats := by
-    have hFk := committeeHonestHalf_of_healthy_gst hv hh.2.2 (σ := Q.slot)
+    have hFk := committeeHonestHalf_of_healthy_gst hv hh.healthy (σ := Q.slot)
       (by change g ≤ slotStart r Q.slot; linarith only [hg0, le_max_left g 0])
     refine committeeHonestHalf_iff.mp hFk Q.slot le_rfl ?_
     exact (hv.in_horizon _ (List.mem_of_getElem? hQ.1.1)).2
@@ -113,7 +116,7 @@ theorem heads_target_proposal_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSyst
     have hHor : slotStart r Q.slot ≤ r.2.horizon :=
       (hv.in_horizon _ (List.mem_of_getElem? hQ.1.1)).2
     have hQt : slotStart r Q.slot = slotStart r (s + 1) := by rw [hs1]
-    refine readyRead_of_healthy hh.2.2 ⟨?_, ?_, ?_, ?_⟩ ?_
+    refine readyRead_of_healthy hh.healthy.awake ⟨?_, ?_, ?_, ?_⟩ ?_
     · rw [hti]; change (0 : Time) ≤ 4 * r.1.ΔAC * (Q.slot : Time); positivity
     · rw [hti]; exact hHor
     · exact fun hf => hQ.2 (r.2.point.faultyAt_mono (by rw [hti]; linarith) hf)
@@ -161,7 +164,7 @@ theorem heads_target_proposal_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSyst
     have hj : j < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
     have hcutj : r.2.cutTime (j + 1) = q.time := by
       simp only [Model.Run.cutTime, hev]; exact het
-    have floor := (deadlineCast_floor hv hnc hD hAdm hQ hu hzQ hj (hcutj ▸ hy)
+    have floor := (deadlineCast_floor hv hnc hD hQ hu hzQ hj (hcutj ▸ hy)
       (hcutj.trans ht).le hEarlier).2
     refine deadlineCastInputsAt_of_parts hv hQ hpos hq hh' hs ?_
     have hz : q.time ≤ z := ht ▸ hzQ
@@ -171,9 +174,9 @@ theorem heads_target_proposal_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSyst
         (fun p _ => floor p))
     refine ⟨hMem, hW, fun k p hk hp hpk => ?_⟩
     obtain ⟨A0, -, hCS0, -, -, -, -, -, -, hKeep0, -⟩ := hW
-    have h5b := parentViable_of_cast_drained hh hD hu hAdm (hi₀ ▸ hQ) hs1 hQH (hi₀ ▸ hcut)
+    have h5b := parentViable_of_cast_drained hh hD hu (hi₀ ▸ hQ) hs1 hQH (hi₀ ▸ hcut)
       (hi₀ ▸ hpy) hzQ hcasts hq hh' hs ht hy hMem
-    have hBV := proposal_mem_viableHeads_of_drained hv hnc hD hAdm hQ hu hq hh' ht hy hz hEarlier
+    have hBV := proposal_mem_viableHeads_of_drained hv hnc hD hQ hu hq hh' ht hy hz hEarlier
     have hgk : g ≤ slotStart r k := (gst_le_of_drained hD).trans (mul_le_mul_of_nonneg_left
       (by exact_mod_cast (show u - ep.k ≤ k by omega)) hL.le)
     obtain ⟨hCard, hScore⟩ := deadline_heads_agree_of_net hh hnet hQ hk hgk hgQ hready hp hpk hq
@@ -181,7 +184,7 @@ theorem heads_target_proposal_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSyst
     have hSub := deadline_sub_cast_of_served hh hnet hQ hk hg0 hp hpk hq hh' hs ht hy hz hMem
     have hExtra := extraOld_late hh hQ hk hgQ hp hpk hq hh' ht hy
     have hRoot := fun (_ : q.frame.F ∈ p.frame.tree) =>
-      deadline_frames_root_inj hh.1 hQ hk hp hpk hq hh' hy
+      deadline_frames_root_inj hh.clean hQ hk hp hpk hq hh' hy
     have hViable := sharedViable_of_cast hh hQ hk hgQ hp hpk hq hh' ht hy
     exact ⟨hSub, hExtra, hRoot, hViable, h5b, hCard, hScore,
       deadline_proposer_resolved_or_empty hh hQ hk hp hpk (y := y) (j := j), hBV,
@@ -192,7 +195,7 @@ theorem heads_target_proposal_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSyst
             Extends q.frame ⟨D.root, .pending⟩ ⟨Q.root, .pending⟩ →
             dq ⟨C.root, .full⟩ → C.slot < k → OlderFullWins q.frame q.heads C →
             ReadyPayload C _ _ id := fun C D hC hDt hCD _ hDQ _ hCk hW =>
-          olderReady_of_warm hh hnet hD.2.2.2.2.2 (s₀ := k) (N := Q.slot)
+          olderReady_of_warm hh hnet hD.le_horizon (s₀ := k) (N := Q.slot)
             (hgS k (by omega)) hz2 hQ hk le_rfl le_rfl hq hh' hs hy hCS C D hC hDt hCD hDQ hCk hW
         have hKeepS := castState_keeps hCS
         have hReadyA : ∀ C ∈ q.frame.tree, Extends q.frame ⟨C.root, .full⟩ ⟨Q.root, .pending⟩ →
@@ -201,13 +204,14 @@ theorem heads_target_proposal_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSyst
             cast_fullLine_ready_of_floor_at hh hnet hQ hpos hg0 hzQ hq hh' hs ht hy
               (fun p _ => floor p) A hKeepS.2.2.1 hKeepS.2.2.2 C hC hpath
           exact ⟨P, hP1, hP2, τ, hP3⟩
-        obtain ⟨i2, i3, i4⟩ := deadline_prefix_of_drained hv hnc hD hAdm hQ hk hu hq hh' hs ht hy hz
+        obtain ⟨i2, i3, i4⟩ := deadline_prefix_of_drained hv hnc hD hQ hk hu hq hh' hs ht hy hz
           hp hpk hA hCS hPd hQd hBV hReadyA
         have hrs : ∀ l ≤ i, RestartAt r (r.2.key Q.proposer) l →
             evtTime r l ≤ 4 * r.1.ΔAC * k + 3 * r.1.ΔAC := fun l hl hR => by
-          have := restarts_le_of_healthy hv hh.2.2 (s := k) hgk (r.2.key Q.proposer) i l hl hR
+          have := restarts_le_of_healthy hv hh.healthy (s := k) hgk (r.2.key Q.proposer) i l hl hR
           linarith
-        obtain ⟨iFresh, iEmpty⟩ := deadline_split_callbacks hv hAdm.1 hAdm.2 hnet hQ hk
+        obtain ⟨iFresh, iEmpty⟩ := deadline_split_callbacks hv (relayed_of_valid hv).1
+          (relayed_of_valid hv).2 hnet hQ hk
           (by change g ≤ slotStart r k + 3 * r.1.ΔAC at *; linarith) hrs
           (deadline_proposer_awake hh hQ hk hgk) hp hpk hq hh' hs ht hy hz hMem hBV hCS hPd hQd
           hSub hRoot hViable hScore

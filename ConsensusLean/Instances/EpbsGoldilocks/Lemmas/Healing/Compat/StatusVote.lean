@@ -80,7 +80,7 @@ theorem walk_status_extends (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) �
   simp only [Bool.false_eq_true, ↓reduceIte, false_or] at hWalk hpass ⊢
   obtain ⟨hAnc, hDom⟩ := hWalk _ _ rfl
   generalize unlock sp A Φ t _ _ = U at hAnc hDom hpass ⊢
-  obtain ⟨hX, hXr⟩ := AC.beacon_spec sp Φ (anchor_root (A := U) (t := t) hF)
+  obtain ⟨hX, hXr⟩ := AC.beacon_spec (sp := sp) (Φ := Φ) (anchor_root (A := U) (t := t) hF)
   have ha : (⟨(beacon sp Φ (anchor sp U Φ t)).root, (anchor sp U Φ t).status⟩ : Node) =
       anchor sp U Φ t := by rw [hXr]
   have key : ∀ dom : Node → Prop, dom ⟨B.root, if full then .full else .empty⟩ →

@@ -5,6 +5,7 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Cuts
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Held
 import ConsensusLean.Lemmas.Model.Objects
 
 public section
@@ -586,6 +587,15 @@ theorem actCalls_attest_some (hn : 0 < p.n) (L : Local ep p) {src} {a : FG.Att p
   obtain ⟨⟨a', Λ⟩, ha, rfl⟩ := Option.map_eq_some_iff.1 h.symm
   exact ⟨hp, B, Λ, hB, ha⟩
 
+/-- `.attest` makes a signing call at a public time when `Store.attest` signs. -/
+theorem mem_actCalls_attest (hn : 0 < p.n) {L : Local ep p}
+    (hp : (params L).toParams.IsPublic L.time) {B Λ} {a : FG.Att p.n}
+    (hB : (Node.acToFG L.node L.time).2.2 = some B)
+    (ha : (Node.acToFG L.node L.time).1.fg.attest (Node.acToFG L.node L.time).1.record L.key B =
+      some (a, Λ)) : FGLabel.attest B (some a) ∈ actCalls hn L .attest := by
+  simp only [actCalls, eq_false (not_not.2 hp), ↓reduceIte, hB, ha]
+  exact List.mem_singleton.mpr rfl
+
 theorem recordOwnCalls_atTick (hn : 0 < p.n) {L : Local ep p} (h : L.atTick = true)
     (o : Object p.n) (ds : List (Item p.n × Nat)) :
     recordOwnCalls hn L o ds = ingestCalls (noteProposals L [o] ds) o ds := by
@@ -622,30 +632,6 @@ variable {ep : EpbsParams} {p : Model.Public}
 def FgOk (A : FG.Att p.n → Prop) (hon : Fin p.n → Prop) (x : Object p.n) : Prop :=
   ∀ a, x.msg = .data (.fg a) → x.auth = .signed a.val .fg → hon a.val → A a
 
-/-- Every part of `x` is `FgOk`. -/
-def PartsOk (A : FG.Att p.n → Prop) (hon : Fin p.n → Prop) (x : Object p.n) : Prop :=
-  ∀ w ∈ x.parts, FgOk A hon w
-
-/-- An output candidate: an FG attestation only of `A`, and carried objects with `FgOk` parts. -/
-def OutOk (A : FG.Att p.n → Prop) (hon : Fin p.n → Prop) (c : Candidate p.n) : Prop :=
-  (∀ a, c.1 = .data (.fg a) → A a) ∧ ∀ z ∈ c.2, PartsOk A hon z
-
-/-- The node's own block wrappers and the objects its forwarding queue carries have `FgOk`
-parts. -/
-def FwdOk (A : FG.Att p.n → Prop) (hon : Fin p.n → Prop) (L : Local ep p) : Prop :=
-  (∀ w ∈ L.wrappers, PartsOk A hon w.2) ∧ ∀ f ∈ L.forwards, ∀ z ∈ f.2.2, PartsOk A hon z
-
-/-- The node's objects have `FgOk` parts and its output queue holds no FG attestation. -/
-def ObjInv (A : FG.Att p.n → Prop) (hon : Fin p.n → Prop) (L : Local ep p) : Prop :=
-  (∀ z ∈ L.seen, PartsOk A hon z) ∧ (∀ z ∈ L.relay, PartsOk A hon z) ∧
-    (∀ e ∈ L.pending ++ L.inbox, PartsOk A hon e.1) ∧
-    (∀ c ∈ L.outbox, (∀ a, c.1 ≠ .data (.fg a)) ∧ ∀ z ∈ c.2, PartsOk A hon z) ∧ FwdOk A hon L
-
-/-- `ObjInv`, and every pooled attestation with an honest signer is in `A`: a proposal carries the
-objects of pooled attestations. -/
-def AttInv (A : FG.Att p.n → Prop) (hon : Fin p.n → Prop) (L : Local ep p) : Prop :=
-  ObjInv A hon L ∧ ∀ a ∈ L.node.fg.atts, hon a.val → A a
-
 /-- Every attestation that the calls process with an honest signer is in `A`. -/
 def CallsOk {P : Goldilocks.Params} {ACP : Type} (A : FG.Att P.n → Prop) (hon : Fin P.n → Prop)
     (ℓs : List (FGLabel P ACP)) : Prop :=
@@ -658,43 +644,6 @@ def signedIn {P : Goldilocks.Params} {ACP : Type} (ℓs : List (FGLabel P ACP)) 
 
 section Basic
 
-variable {A A' : FG.Att p.n → Prop} {hon : Fin p.n → Prop}
-
-theorem PartsOk.part {x w : Object p.n} (h : PartsOk A hon x) (hw : w ∈ x.parts) :
-    PartsOk A hon w := fun u hu => h u (Obj.Contains.trans hw hu)
-
-theorem PartsOk.self {x : Object p.n} (h : PartsOk A hon x) : FgOk A hon x :=
-  h x (Obj.Contains.refl x)
-
-theorem PartsOk.mono {x : Object p.n} (h : PartsOk A hon x) (hA : ∀ a, A a → A' a) :
-    PartsOk A' hon x := fun w hw a hm hs hh => hA a (h w hw a hm hs hh)
-
-theorem PartsOk.mk {a : Auth p.n Role} {m : Msg (Item p.n) (Body p.n)} {cs : List (Object p.n)}
-    (hm : ∀ b, m = .data (.fg b) → A b) (hcs : ∀ z ∈ cs, PartsOk A hon z) :
-    PartsOk A hon (.mk a m cs) := by
-  intro w hw
-  rw [Obj.parts_eq, List.mem_cons] at hw
-  rcases hw with rfl | hw
-  · intro b hb _ _; exact hm b hb
-  · obtain ⟨z, hz, hwz⟩ := List.mem_flatMap.mp hw
-    exact hcs z hz w hwz
-
-theorem ObjInv.mono {L : Local ep p} (h : ObjInv A hon L) (hA : ∀ a, A a → A' a) :
-    ObjInv A' hon L :=
-  ⟨fun z hz => (h.1 z hz).mono hA, fun z hz => (h.2.1 z hz).mono hA,
-    fun e he => (h.2.2.1 e he).mono hA,
-    fun c hc => ⟨(h.2.2.2.1 c hc).1, fun z hz => ((h.2.2.2.1 c hc).2 z hz).mono hA⟩,
-    fun w hw => (h.2.2.2.2.1 w hw).mono hA, fun f hf z hz => (h.2.2.2.2.2 f hf z hz).mono hA⟩
-
-theorem ObjInv.of {L U : Local ep p} (h : ObjInv A hon L) (hs : ∀ z ∈ U.seen, z ∈ L.seen)
-    (hr : ∀ z ∈ U.relay, z ∈ L.relay)
-    (hq : ∀ e ∈ U.pending ++ U.inbox, e ∈ L.pending ++ L.inbox)
-    (ho : ∀ c ∈ U.outbox, c ∈ L.outbox) (hw : U.wrappers = L.wrappers)
-    (hf : U.forwards = L.forwards) : ObjInv A hon U :=
-  ⟨fun z hz => h.1 z (hs z hz), fun z hz => h.2.1 z (hr z hz), fun e he => h.2.2.1 e (hq e he),
-    fun c hc => h.2.2.2.1 c (ho c hc), fun w hw' => h.2.2.2.2.1 w (hw ▸ hw'),
-    fun f hf' => h.2.2.2.2.2 f (hf ▸ hf')⟩
-
 theorem CallsOk.nil {P : Goldilocks.Params} {ACP : Type} {A : FG.Att P.n → Prop}
     {hon : Fin P.n → Prop} : CallsOk (ACP := ACP) A hon [] := fun _ h => by cases h
 
@@ -702,13 +651,6 @@ theorem CallsOk.append {P : Goldilocks.Params} {ACP : Type} {A : FG.Att P.n → 
     {hon : Fin P.n → Prop} {ℓs ℓs' : List (FGLabel P ACP)} (h : CallsOk A hon ℓs)
     (h' : CallsOk A hon ℓs') : CallsOk A hon (ℓs ++ ℓs') := fun ℓ hℓ =>
   (List.mem_append.mp hℓ).elim (h ℓ) (h' ℓ)
-
-theorem CallsOk.ite {P : Goldilocks.Params} {ACP : Type} {A : FG.Att P.n → Prop}
-    {hon : Fin P.n → Prop} {c : Prop} [Decidable c] {ℓs ℓs' : List (FGLabel P ACP)}
-    (h : CallsOk A hon ℓs) (h' : CallsOk A hon ℓs') : CallsOk A hon (if c then ℓs else ℓs') := by
-  split
-  · exact h
-  · exact h'
 
 theorem CallsOk.dite {P : Goldilocks.Params} {ACP : Type} {A : FG.Att P.n → Prop}
     {hon : Fin P.n → Prop} {c : Prop} [Decidable c] {ℓs ℓs' : List (FGLabel P ACP)}
@@ -718,14 +660,7 @@ theorem CallsOk.dite {P : Goldilocks.Params} {ACP : Type} {A : FG.Att P.n → Pr
   · rw [ite_eq_left_of_eq_true _ _ (eq_true hc)]; exact h hc
   · rw [ite_eq_right_of_eq_false _ _ (eq_false hc)]; exact h' hc
 
-theorem CallsOk.mono {P : Goldilocks.Params} {ACP : Type} {A A' : FG.Att P.n → Prop}
-    {hon : Fin P.n → Prop} {ℓs : List (FGLabel P ACP)} (h : CallsOk A hon ℓs)
-    (hA : ∀ a, A a → A' a) : CallsOk A' hon ℓs := fun ℓ hℓ a ha hh => hA a (h ℓ hℓ a ha hh)
-
 end Basic
-
-/-! ## Handlers -/
-
 
 /-! ## Family steps -/
 
@@ -734,7 +669,7 @@ section Steps
 variable {A : FG.Att p.n → Prop} {hon : Fin p.n → Prop}
 
 theorem callsOk_ingest (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat))
-    (ho : PartsOk A hon o) : CallsOk A hon (ingestCalls L o ds) := by
+    (ho : AllParts (FgOk A hon) o) : CallsOk A hon (ingestCalls L o ds) := by
   classical
   by_cases hw : Forwarding o
   · simp only [ingestCalls, hw, ↓reduceIte]; exact CallsOk.nil
@@ -754,7 +689,7 @@ theorem callsOk_ingest (L : Local ep p) (o : Object p.n) (ds : List (Item p.n ×
     intro ℓ hℓ b hb hh
     have hbB := processed_onBlock (Ac := epbsAC (params L)) _ _ _ _ ℓ hℓ b hb
     obtain ⟨-, _, -, -, -, hc, -⟩ := h1.2.2.2.1
-    exact ho _ (attObj_mem_parts hc hbB) b rfl rfl hh
+    exact allParts_iff.mp ho _ (attObj_mem_parts hc hbB) b rfl rfl hh
   · refine CallsOk.dite (fun _ => ?_) (fun _ => CallsOk.nil)
     erw [processed_onMessage]; exact CallsOk.nil
   · refine CallsOk.dite (fun hau => ?_) (fun _ => CallsOk.nil)
@@ -765,288 +700,74 @@ theorem callsOk_ingest (L : Local ep p) (o : Object p.n) (ds : List (Item p.n ×
     exact ho.self b hm hau.1 hh
   all_goals exact CallsOk.nil
 
-theorem objInv_transition {L : Local ep p} (h : ObjInv A hon L)
-    (r : Goldilocks.NodeState (epbsAC (params L)) × List (Goldilocks.Cut (epbsAC (params L)))) :
-    ObjInv A hon (transition L r) := by
-  refine ⟨h.1, h.2.1, h.2.2.1, fun c hc => ?_, h.2.2.2.2⟩
-  change c ∈ L.outbox ++ _ at hc
-  rcases List.mem_append.mp hc with hc | hc
-  · exact h.2.2.2.1 c hc
-  · obtain ⟨cut, -, hc⟩ := List.mem_flatMap.mp hc
-    cases cut with
-    | fg _ => cases hc
-    | ac l =>
-      obtain ⟨e, -, rfl⟩ := List.mem_map.mp hc
-      exact ⟨fun a ha => (by cases ha), fun _ hz => absurd hz List.not_mem_nil⟩
-
-theorem objInv_publish {L : Local ep p} (h : ObjInv A hon L) (origin : Option (Object p.n))
-    (ho : ∀ x, origin = some x → PartsOk A hon x)
-    (r : Goldilocks.NodeState (epbsAC (params L)) × List (Goldilocks.Cut (epbsAC (params L)))) :
-    ObjInv A hon (publish L origin r) :=
-  have hT := objInv_transition h r
-  ⟨hT.1, hT.2.1, hT.2.2.1, hT.2.2.2.1, publish_closed L origin r (PartsOk A hon)
-    (fun _ _ hp => PartsOk.mk (fun b hb => by cases hb) hp) h.2.2.2.2.1 h.2.2.2.2.2 ho
-    (fun _ _ _ _ => PartsOk.mk (fun b hb => by cases hb)
-      fun _ hz => absurd hz List.not_mem_nil)⟩
-
-theorem objInv_cert_ite {U : Local ep p} (h : ObjInv A hon U) {c : Prop} [Decidable c]
-    {o : Object p.n} (ho : PartsOk A hon o)
-    (x : List (Nat × PaymentEvidence p.n)) (y : List (Bid p.n × Nat)) :
-    ObjInv A hon (if c then {U with relay := o :: U.relay, certificates := x, reservations := y}
-      else U) := by
-  split
-  · exact ⟨h.1, fun z hz => (List.mem_cons.mp hz).elim (fun e => e ▸ ho) (h.2.1 z),
-      h.2.2.1, h.2.2.2⟩
-  · exact h
-
-theorem objInv_ingest {L : Local ep p} (h : ObjInv A hon L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) (ho : PartsOk A hon o) : ObjInv A hon (ingest L o ds) := by
-  classical
-  let U : Local ep p := {L with seen := o :: L.seen}
-  have hU : ObjInv A hon U := by
-    refine ⟨fun z hz => ?_, h.2.1, h.2.2.1, h.2.2.2⟩
-    rcases List.mem_cons.mp hz with rfl | hz
-    · exact ho
-    · exact h.1 z hz
-  have hrel : ∀ (c : Prop) [Decidable c], ObjInv A hon
-      {U with relay := if c then o :: L.relay else L.relay} := by
-    intro c _
-    refine ⟨hU.1, fun z hz => ?_, hU.2.2.1, hU.2.2.2⟩
-    dsimp only at hz
-    split at hz
-    · exact (List.mem_cons.mp hz).elim (fun e => e ▸ ho) (h.2.1 z)
-    · exact h.2.1 z hz
-  unfold Family.ingest
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · refine ⟨h.1, h.2.1, fun e he => ?_, h.2.2.2⟩
-    have he' : e ∈ L.pending ++ L.inbox ∨ e = (o, ds) := by
-      change e ∈ (if (o, ds) ∈ L.pending then L.pending else L.pending ++ [(o, ds)]) ++ L.inbox
-        at he
-      split at he <;> simp only [List.mem_append, List.mem_singleton] at he ⊢ <;> tauto
-    rcases he' with he' | rfl
-    · exact h.2.2.1 e he'
-    · exact ho
-  dsimp only
-  split
-  · split
-    · exact objInv_publish (hrel _) _ (fun x hx => Option.some.inj hx ▸ ho) _
-    · exact hU
-  · split
-    · exact objInv_transition (hrel True) _
-    · exact hU
-  · exact hU
-  · split
-    · split
-      · refine objInv_cert_ite (objInv_publish ?_ _ (fun x hx => Option.some.inj hx ▸ ho) _) ho _ _
-        exact hU
-      · exact hU
-    · exact hU
-
-theorem objInv_release {L : Local ep p} (h : ObjInv A hon L) : ObjInv A hon (release L) := by
-  unfold Family.release
-  dsimp only
-  split
-  · exact h
-  · refine ⟨h.1, h.2.1, h.2.2.1, fun c hc => ?_, h.2.2.2.2⟩
-    rcases List.mem_append.mp hc with hc | hc
-    · exact h.2.2.2.1 c hc
-    · obtain rfl := List.mem_singleton.mp hc
-      exact ⟨fun a ha => (by cases ha), fun _ hz => absurd hz List.not_mem_nil⟩
-
-theorem objInv_retry (hn : 0 < p.n) (k : Nat) {L : Local ep p} (h : ObjInv A hon L) :
-    CallsOk A hon (retryCalls hn k L) ∧ ObjInv A hon (retry k L) := by
+theorem callsOk_retry (hn : 0 < p.n) (k : Nat) {L : Local ep p} (h : Held (FgOk A hon) L) :
+    CallsOk A hon (retryCalls hn k L) := by
   classical
   induction k generalizing L with
-  | zero => exact ⟨CallsOk.nil, h⟩
+  | zero => exact CallsOk.nil
   | succ k ih =>
-    unfold retry retryCalls
+    rw [retryCalls_succ]
     split
-    next hf =>
-      simp only [hf]
-      exact ⟨CallsOk.nil, h⟩
-    next e he =>
-      simp only [he]
-      let U : Local ep p := {L with pending := L.pending.erase e}
-      have hU : ObjInv A hon U := h.of (fun _ h => h) (fun _ h => h) (fun f hf => by
-        rcases List.mem_append.mp hf with hf | hf
-        · exact List.mem_append_left _ (List.mem_of_mem_erase hf)
-        · exact List.mem_append_right _ hf) (fun _ h => h) rfl rfl
-      have hp : PartsOk A hon e.1 :=
-        h.2.2.1 e (List.mem_append_left _ (List.mem_of_find?_eq_some he))
-      obtain ⟨hc, hs⟩ := ih (objInv_release (objInv_ingest hU e.1 e.2 hp))
-      exact ⟨(callsOk_ingest U e.1 e.2 hp).append hc, hs⟩
+    · exact CallsOk.nil
+    · rename_i e he
+      have hU : Held (FgOk A hon) {L with pending := L.pending.erase e} :=
+        h.of (fun _ h => h) (fun _ h => h) (fun f hf =>
+          (List.mem_append.mp hf).elim (fun hf => List.mem_append_left _ (List.mem_of_mem_erase hf))
+            (List.mem_append_right _)) (fun _ h => h)
+      have hp : AllParts (FgOk A hon) e.1 :=
+        (held_iff.mp h).2.2.1 e (List.mem_append_left _ (List.mem_of_find?_eq_some he))
+      exact (callsOk_ingest _ e.1 e.2 hp).append (ih (held_release (held_ingest hU e.1 e.2 hp)))
 
-theorem objInv_process (hn : 0 < p.n) {L : Local ep p} (h : ObjInv A hon L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) (ho : PartsOk A hon o) :
-    CallsOk A hon (processCalls hn L o ds) ∧ ObjInv A hon (process L o ds) := by
-  suffices H : ∀ (xs : List (Object p.n)) (U : Local ep p), (∀ x ∈ xs, PartsOk A hon x) →
-      ObjInv A hon U → CallsOk A hon (foldCalls hn ds xs U) ∧
-        ObjInv A hon (xs.foldl (fun u x => let v := release (ingest u x ds)
-          retry v.pending.length v) U) from
-    H _ _ (fun x hx => ho.part (List.mem_reverse.mp hx)) h
+theorem callsOk_process (hn : 0 < p.n) {L : Local ep p} (h : Held (FgOk A hon) L) (o : Object p.n)
+    (ds : List (Item p.n × Nat)) (ho : AllParts (FgOk A hon) o) :
+    CallsOk A hon (processCalls hn L o ds) := by
+  suffices H : ∀ (xs : List (Object p.n)) (U : Local ep p),
+      (∀ x ∈ xs, AllParts (FgOk A hon) x) → Held (FgOk A hon) U →
+        CallsOk A hon (foldCalls hn ds xs U) from
+    H _ _ (fun x hx => ho.part (List.mem_reverse.mp hx)) (held_noteProposals h _ ds)
   intro xs
   induction xs with
-  | nil => intro U _ hU; exact ⟨CallsOk.nil, hU⟩
+  | nil => exact fun _ _ _ => CallsOk.nil
   | cons x xs ih =>
     intro U hxs hU
     have hx := hxs x List.mem_cons_self
-    have hI := objInv_release (objInv_ingest hU x ds hx)
-    obtain ⟨hc, hs⟩ := objInv_retry hn (release (ingest U x ds)).pending.length hI
-    obtain ⟨hc', hs'⟩ := ih _ (fun y hy => hxs y (List.mem_cons_of_mem _ hy)) hs
-    exact ⟨((callsOk_ingest U x ds hx).append hc).append hc', hs'⟩
+    have hI := held_release (held_ingest hU x ds hx)
+    exact ((callsOk_ingest U x ds hx).append (callsOk_retry hn _ hI)).append
+      (ih _ (fun y hy => hxs y (List.mem_cons_of_mem _ hy)) (held_retry _ hI))
 
-theorem objInv_recordOwn (hn : 0 < p.n) {L : Local ep p} (h : ObjInv A hon L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) (ho : PartsOk A hon o) :
-    CallsOk A hon (recordOwnCalls hn L o ds) ∧ ObjInv A hon (recordOwn L o ds) := by
-  classical
-  have hR : ObjInv A hon (noteProposals L [o] ds) := h
-  let v := release (ingest (noteProposals L [o] ds) o ds)
-  have hv : ObjInv A hon v := objInv_release (objInv_ingest hR o ds ho)
-  obtain ⟨hc, hU⟩ := objInv_retry hn (if L.atTick then 0 else v.pending.length) hv
-  exact ⟨(callsOk_ingest (noteProposals L [o] ds) o ds ho).append hc, hU⟩
+theorem callsOk_recordOwn (hn : 0 < p.n) {L : Local ep p} (h : Held (FgOk A hon) L)
+    (o : Object p.n) (ds : List (Item p.n × Nat)) (ho : AllParts (FgOk A hon) o) :
+    CallsOk A hon (recordOwnCalls hn L o ds) :=
+  (callsOk_ingest _ o ds ho).append
+    (callsOk_retry hn _ (held_release (held_ingest (held_noteProposals h [o] ds) o ds ho)))
 
-theorem objInv_inbox (hn : 0 < p.n) (es : List (Object p.n × List (Item p.n × Nat)))
-    {L : Local ep p} (hes : ∀ e ∈ es, PartsOk A hon e.1) (h : ObjInv A hon L) :
-    CallsOk A hon (inboxCalls hn es L) ∧
-      ObjInv A hon (es.foldl (fun u e => process u e.1 e.2) L) := by
-  induction es generalizing L with
-  | nil => exact ⟨CallsOk.nil, h⟩
-  | cons e es ih =>
-    obtain ⟨hc, hs⟩ := objInv_process hn h e.1 e.2 (hes e List.mem_cons_self)
-    obtain ⟨hc', hs'⟩ := ih (fun x hx => hes x (List.mem_cons_of_mem _ hx)) hs
-    exact ⟨hc.append hc', hs'⟩
-
-theorem ObjInv.flush {U : Local ep p} (h : ObjInv A hon U) :
-    ObjInv A hon {U with outbox := [], forwards := []} ∧
-      ∀ c ∈ U.outbox ++ U.forwards.map forwardCandidate, OutOk A hon c := by
-  refine ⟨⟨h.1, h.2.1, h.2.2.1, fun _ hc => (by cases hc), h.2.2.2.2.1, fun _ hf => (by cases hf)⟩,
-    fun c hc => ?_⟩
-  rcases List.mem_append.mp hc with hc | hc
-  · exact ⟨fun a ha => absurd ha ((h.2.2.2.1 c hc).1 a), (h.2.2.2.1 c hc).2⟩
-  · obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hc
-    exact ⟨fun a ha => absurd ha (forwardCandidate_ne_fg f a),
-      fun z hz => h.2.2.2.2.2 f hf z (by rwa [forwardCandidate_carried] at hz)⟩
-
-/-- The objects of a duty, given that the pool is of `A` (honest signers): see `attInv_act`. -/
-private theorem objInv_act (hn : 0 < p.n) {L : Local ep p} (h : ObjInv A hon L)
-    (hpool : ∀ a ∈ L.node.fg.atts, hon a.val → A a) (d : Duty) :
-    CallsOk A hon (actCalls hn L d) ∧ ObjInv A hon (act L d).1 ∧
-      ∀ c ∈ (act L d).2, OutOk (fun a => A a ∨ signedIn (actCalls hn L d) a) hon c := by
-  classical
-  have lift : ∀ {c : Candidate p.n}, OutOk A hon c →
-      OutOk (fun a => A a ∨ signedIn (actCalls hn L d) a) hon c := fun hc =>
-    ⟨fun a ha => Or.inl (hc.1 a ha), fun z hz => (hc.2 z hz).mono fun _ h => Or.inl h⟩
-  have noOut : ∀ {X : Local ep p}, ObjInv A hon X → (∀ c ∈ ([] : List (Candidate p.n)),
-      OutOk (fun a => A a ∨ signedIn (actCalls hn L d) a) hon c) := fun _ _ hc => by cases hc
+/-- A duty processes only attestations of `A` (honest signers). -/
+theorem callsOk_act (hn : 0 < p.n) {L : Local ep p} (h : Held (FgOk A hon) L) (d : Duty) :
+    CallsOk A hon (actCalls hn L d) := by
   cases d with
-  | retry =>
-    obtain ⟨hc, hs⟩ := objInv_retry hn L.pending.length h
-    exact ⟨hc, hs.flush.1, fun c hc => lift (hs.flush.2 c hc)⟩
+  | retry => exact callsOk_retry hn _ h
   | receive t =>
-    have hS : ObjInv A hon {L with time := t, inbox := []} :=
-      h.of (fun _ h => h) (fun _ h => h) (fun e he => by
+    obtain ⟨h1, h2, h3, h4⟩ := held_iff.mp h
+    have hS : Held (FgOk A hon) {L with time := t, inbox := []} :=
+      held_iff.mpr ⟨h1, h2, fun e he => h3 e (by
         simp only [List.append_nil] at he
-        exact List.mem_append_left _ he) (fun _ h => h) rfl rfl
-    obtain ⟨hc, hU⟩ := objInv_inbox hn L.inbox
-      (fun e he => h.2.2.1 e (List.mem_append_right _ he)) hS
-    exact ⟨hc, hU.flush.1, fun c hc => lift (hU.flush.2 c hc)⟩
-  | tick t =>
-    have hU := objInv_publish h none (fun _ h => by cases h)
-      ((Goldilocks.Node.acCall L.key L.node t .tick).1,
-        [(Goldilocks.Node.acCall L.key L.node t .tick).2])
-    exact ⟨CallsOk.nil, hU.flush.1, fun c hc => lift (hU.flush.2 c hc)⟩
-  | propose s =>
-    refine ⟨CallsOk.nil, ?_⟩
-    generalize hX : act L (.propose s) = X
-    unfold act at hX
-    dsimp only at hX
-    split at hX <;> subst hX
-    · exact ⟨h, fun c hc => by cases hc⟩
-    · refine ⟨h, fun c hc => ?_⟩
-      obtain rfl := List.mem_singleton.mp hc
-      refine ⟨fun a ha => (by cases ha), fun z hz => ?_⟩
-      have bare : ∀ {A' : FG.Att p.n → Prop} k v, PartsOk A' hon (acObj k v) :=
-        fun _ _ => .mk (fun _ hb => by cases hb) fun _ hw => absurd hw List.not_mem_nil
-      simp only [Wire.carried, List.mem_append] at hz
-      rcases hz with ((hz | hz) | hz) | hz
-      · obtain ⟨e, -, rfl⟩ := List.mem_map.mp hz
-        exact bare _ _
-      · obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hz
-        intro w hw b hm hs hh
-        rw [Model.Obj.parts_eq] at hw
-        obtain rfl := List.mem_singleton.mp hw
-        cases hm
-        exact Or.inl (hpool _ (List.mem_filter.mp ha).1 hh)
-      · split at hz
-        · cases hz
-        · obtain rfl := List.mem_singleton.mp hz
-          exact bare _ _
-      · obtain ⟨e, -, hz⟩ := List.mem_flatMap.mp hz
-        obtain ⟨w, -, rfl⟩ := List.mem_map.mp hz
-        exact bare _ _
-  | offer s =>
-    refine ⟨CallsOk.nil, ?_⟩
-    generalize hX : act L (.offer s) = X
-    unfold act at hX
-    dsimp only at hX
-    split at hX <;> subst hX
-    · refine ⟨h, fun c hc => ?_⟩
-      obtain rfl := List.mem_singleton.mp hc
-      exact ⟨fun a ha => (by cases ha), fun z hz => (by cases hz)⟩
-    · exact ⟨h, fun c hc => by cases hc⟩
-  | release =>
-    have hU := objInv_release h
-    exact ⟨CallsOk.nil, hU.flush.1, fun c hc => lift (hU.flush.2 c hc)⟩
+        exact List.mem_append_left _ he), h4⟩
+    have hes : ∀ e ∈ L.inbox, AllParts (FgOk A hon) e.1 :=
+      fun e he => h3 e (List.mem_append_right _ he)
+    rw [actCalls_receive]
+    generalize L.inbox = es at hes
+    generalize ({L with time := t, inbox := []} : Local ep p) = U at hS
+    induction es generalizing U with
+    | nil => exact CallsOk.nil
+    | cons e es ih =>
+      have he := hes e List.mem_cons_self
+      exact (callsOk_process hn hS e.1 e.2 he).append
+        (ih (fun x hx => hes x (List.mem_cons_of_mem _ hx)) _ (held_process hS e.1 e.2 he))
   | attest =>
-    clear lift noOut
-    by_cases hp : (params L).toParams.IsPublic L.time
-    · rw [act_attest_of_public L hp]
-      simp only [actCalls, eq_false (not_not.2 hp), ↓reduceIte]
-      rcases hB : (Goldilocks.Node.acToFG L.node L.time).2.2 with _ | B <;> simp only []
-      · exact ⟨CallsOk.nil, h, fun c hc => by cases hc⟩
-      · have hcalls : ∀ x, CallsOk A hon [(FGLabel.attest B x :
-            FGLabel (params L).toParams (Header p.n))] := by
-          intro x ℓ hℓ b hb
-          obtain rfl := List.mem_singleton.mp hℓ
-          cases hb
-        rcases ha : (Goldilocks.Node.acToFG L.node L.time).1.fg.attest
-            (Goldilocks.Node.acToFG L.node L.time).1.record L.key B with _ | ⟨a, rec⟩ <;>
-          simp only []
-        · exact ⟨hcalls _, h, fun c hc => by cases hc⟩
-        · refine ⟨hcalls _, h, fun c hc => ?_⟩
-          obtain rfl := List.mem_singleton.mp hc
-          refine ⟨fun b hb => ?_, fun z hz => by cases hz⟩
-          cases hb
-          exact Or.inr ⟨B, by simp⟩
-    · rw [act_attest_of_not_public L hp]
-      simp only [actCalls, eq_true hp, ↓reduceIte]
-      exact ⟨CallsOk.nil, h, fun c hc => by cases hc⟩
-
-/-- The pool after calls that process only attestations of `A` (honest signers). -/
-private theorem pool_of_chain {hn : 0 < p.n} {L U : Local ep p} {ℓs : List (Label ep p hn)}
-    (h : FGChain (key' hn L) (fgState hn L) ℓs (fgState hn U)) (hc : CallsOk A hon ℓs)
-    (hL : ∀ a ∈ L.node.fg.atts, hon a.val → A a) : ∀ a ∈ U.node.fg.atts, hon a.val → A a :=
-  fun a ha hh => (h.atts a ha).elim (hL a · hh) fun ⟨ℓ, hℓ, hp⟩ => hc ℓ hℓ a hp hh
-
-/-- A duty processes only attestations of `A` (honest signers), keeps the invariant, and outputs
-FG attestations only that it signs itself or, inside a proposal, that its pool holds. -/
-theorem attInv_act (hn : 0 < p.n) {L : Local ep p} (h : AttInv A hon L) (d : Duty) :
-    CallsOk A hon (actCalls hn L d) ∧ AttInv A hon (act L d).1 ∧
-      ∀ c ∈ (act L d).2, OutOk (fun a => A a ∨ signedIn (actCalls hn L d) a) hon c :=
-  have ⟨hc, hU, ho⟩ := objInv_act hn h.1 h.2 d
-  ⟨hc, ⟨hU, pool_of_chain (act_fgChain hn L d) hc h.2⟩, ho⟩
-
-theorem attInv_recordOwn (hn : 0 < p.n) {L : Local ep p} (h : AttInv A hon L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) (ho : PartsOk A hon o) :
-    CallsOk A hon (recordOwnCalls hn L o ds) ∧ AttInv A hon (recordOwn L o ds) :=
-  have ⟨hc, hU⟩ := objInv_recordOwn hn h.1 o ds ho
-  ⟨hc, hU, pool_of_chain (recordOwn_fgChain hn L o ds) hc h.2⟩
+    intro ℓ hℓ a ha
+    obtain ⟨src, signed, rfl⟩ := actCalls_attest_mem hn L hℓ
+    cases ha
+  | _ => exact CallsOk.nil
 
 end Steps
 
@@ -1057,44 +778,13 @@ theorem callsOk_iff {P : Goldilocks.Params} {ACP : Type} {A : FG.Att P.n → Pro
     {hon : Fin P.n → Prop} {ℓs : List (FGLabel P ACP)} :
     CallsOk A hon ℓs ↔ ∀ ℓ ∈ ℓs, ∀ a ∈ ℓ.processed, hon a.val → A a := Iff.rfl
 
-section Honest
+theorem FgOk.mono {A A' : FG.Att p.n → Prop} {hon hon' : Fin p.n → Prop} {x : Object p.n}
+    (h : FgOk A hon x) (hA : ∀ a, A a → A' a) (hh : ∀ k, hon' k → hon k) : FgOk A' hon' x :=
+  fun a hm hs hk => hA a (h a hm hs (hh _ hk))
 
-variable {A : FG.Att p.n → Prop} {hon hon' : Fin p.n → Prop}
-
-theorem fgOk_iff {x : Object p.n} :
+theorem fgOk_iff {A : FG.Att p.n → Prop} {hon : Fin p.n → Prop} {x : Object p.n} :
     FgOk A hon x ↔ ∀ a, x.msg = .data (.fg a) → x.auth = .signed a.val .fg → hon a.val → A a :=
   Iff.rfl
-
-theorem partsOk_iff {x : Object p.n} : PartsOk A hon x ↔ ∀ w ∈ x.parts, FgOk A hon w := Iff.rfl
-
-theorem attInv_iff {L : Local ep p} :
-    AttInv A hon L ↔ (∀ z ∈ L.seen, PartsOk A hon z) ∧ (∀ z ∈ L.relay, PartsOk A hon z) ∧
-      (∀ e ∈ L.pending ++ L.inbox, PartsOk A hon e.1) ∧
-      (∀ c ∈ L.outbox, (∀ a, c.1 ≠ .data (.fg a)) ∧ ∀ z ∈ c.2, PartsOk A hon z) ∧
-      (∀ w ∈ L.wrappers, PartsOk A hon w.2) ∧
-      (∀ f ∈ L.forwards, ∀ z ∈ f.2.2, PartsOk A hon z) ∧
-      ∀ a ∈ L.node.fg.atts, hon a.val → A a := by
-  simp only [AttInv, ObjInv, FwdOk, and_assoc]
-
-theorem outOk_iff {c : Candidate p.n} :
-    OutOk A hon c ↔ (∀ a, c.1 = .data (.fg a) → A a) ∧ ∀ z ∈ c.2, PartsOk A hon z := Iff.rfl
-
-theorem PartsOk.mono_hon {x : Object p.n} (h : PartsOk A hon x) (hh : ∀ k, hon' k → hon k) :
-    PartsOk A hon' x := fun w hw a hm hs hk => h w hw a hm hs (hh _ hk)
-
-theorem AttInv.mono {A' : FG.Att p.n → Prop} {L : Local ep p} (h : AttInv A hon L)
-    (hA : ∀ a, A a → A' a) : AttInv A' hon L :=
-  ⟨h.1.mono hA, fun a ha hh => hA a (h.2 a ha hh)⟩
-
-theorem AttInv.mono_hon {L : Local ep p} (h : AttInv A hon L) (hh : ∀ k, hon' k → hon k) :
-    AttInv A hon' L :=
-  ⟨⟨fun z hz => (h.1.1 z hz).mono_hon hh, fun z hz => (h.1.2.1 z hz).mono_hon hh,
-    fun e he => (h.1.2.2.1 e he).mono_hon hh,
-    fun c hc => ⟨(h.1.2.2.2.1 c hc).1, fun z hz => ((h.1.2.2.2.1 c hc).2 z hz).mono_hon hh⟩,
-    fun w hw => (h.1.2.2.2.2.1 w hw).mono_hon hh,
-    fun f hf z hz => (h.1.2.2.2.2.2 f hf z hz).mono_hon hh⟩, fun a ha hk => h.2 a ha (hh _ hk)⟩
-
-end Honest
 
 end Calls
 

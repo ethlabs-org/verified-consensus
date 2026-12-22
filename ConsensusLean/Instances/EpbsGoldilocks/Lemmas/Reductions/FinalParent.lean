@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.FinalHeight
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.AfterReset
@@ -9,14 +10,16 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
   (r : (epbsSystem ep V).Run)
 
 open Goldilocks in
 /-- At gaps of at least three, finality already covers the source, or the exact
 proposal walk extends a carrier above it. -/
-structure FinalParentLine (g a z : Time) : Prop where
-  supply : ∀ u i j (C D : Beacon (Fintype.card V)), HealthyRun r g → DrainedAt ep r g a u z →
+structure FinalParentLine (g : Time) (rh : Nat) (a z : Time) : Prop where
+  supply : ∀ u i j (C D : Beacon (Fintype.card V)), RunHealthy r g → DrainedFrom r g rh a u z →
     HonestProposal r i C → HonestProposal r j D → u ≤ C.slot → C.slot + 3 ≤ D.slot →
     slotStart r C.slot + 6 * r.1.ΔAC ≤ z → slotStart r D.slot ≤ z →
     ∀ p e, (eventLog r (r.2.key D.proposer) j)[p]? = some e → e.cut = .fg (.block D true) →
@@ -32,8 +35,8 @@ structure FinalParentLine (g a z : Time) : Prop where
 open Goldilocks in
 /-- At gap two, the carrier and its predecessor-seat casts must already be
 usable at the proposal read; the later close is outside the required window. -/
-structure FinalGapTwoInputs (g a z : Time) : Prop where
-  supply : ∀ u i j (C D : Beacon (Fintype.card V)), HealthyRun r g → DrainedAt ep r g a u z →
+structure FinalGapTwoInputs (g : Time) (rh : Nat) (a z : Time) : Prop where
+  supply : ∀ u i j (C D : Beacon (Fintype.card V)), RunHealthy r g → DrainedFrom r g rh a u z →
     HonestProposal r i C → HonestProposal r j D → u ≤ C.slot → D.slot = C.slot + 2 →
     slotStart r C.slot + 6 * r.1.ΔAC ≤ z → slotStart r D.slot ≤ z →
     ∀ p e, (eventLog r (r.2.key D.proposer) j)[p]? = some e → e.cut = .fg (.block D true) →
@@ -58,8 +61,8 @@ structure FinalGapTwoInputs (g a z : Time) : Prop where
             RunExtends r ⟨B.root, .pending⟩ b.target))
 
 /-- The gap-two branch supplies the held parent at the actual accepting call. -/
-structure FinalGapTwoParent (g a z : Time) : Prop where
-  supply : ∀ u i j (C D : Beacon (Fintype.card V)), HealthyRun r g → DrainedAt ep r g a u z →
+structure FinalGapTwoParent (g : Time) (rh : Nat) (a z : Time) : Prop where
+  supply : ∀ u i j (C D : Beacon (Fintype.card V)), RunHealthy r g → DrainedFrom r g rh a u z →
     HonestProposal r i C → HonestProposal r j D → u ≤ C.slot → D.slot = C.slot + 2 →
     slotStart r C.slot + 6 * r.1.ΔAC ≤ z → slotStart r D.slot ≤ z →
     ∀ p e, (eventLog r (r.2.key D.proposer) j)[p]? = some e → e.cut = .fg (.block D true) →
@@ -67,8 +70,8 @@ structure FinalGapTwoParent (g a z : Time) : Prop where
       P ∈ (fgBeforeCall r (r.2.key D.proposer) j p).tree
 
 /-- Use the exact parent at gap two and the proposal line at longer gaps. -/
-theorem finalParentTransfer_of_gapTwoParent {g a z : Time} (two : FinalGapTwoParent r g a z)
-    (line : FinalParentLine r g a z) : ShortHorizonParentTransfer r g a z := by
+theorem finalParentTransfer_of_gapTwoParent {g a z : Time} (two : FinalGapTwoParent r g rh a z)
+    (line : FinalParentLine r g rh a z) : ShortHorizonParentTransfer r g rh a z := by
   rw [shortHorizonParentTransfer_iff]
   intro u i j C D run dr hC hD hu hgap hclose hz p e he hcut
   by_cases htwo : D.slot = C.slot + 2
@@ -82,8 +85,8 @@ theorem finalParentTransfer_of_gapTwoParent {g a z : Time} (two : FinalGapTwoPar
   · exact held_parent_of_proposer_line run.1 hD step hr (sub p) hw
 
 /-- Use the predecessor-seat transfer at gap two and the proposal line at longer gaps. -/
-theorem finalParentTransfer_of_line {g a z : Time} (two : FinalGapTwoInputs r g a z)
-    (line : FinalParentLine r g a z) : ShortHorizonParentTransfer r g a z := by
+theorem finalParentTransfer_of_line {g a z : Time} (two : FinalGapTwoInputs r g rh a z)
+    (line : FinalParentLine r g rh a z) : ShortHorizonParentTransfer r g rh a z := by
   apply finalParentTransfer_of_gapTwoParent r _ line
   constructor
   intro u i j C D run dr hC hD hu htwo hclose hz p e he hcut
@@ -91,9 +94,9 @@ theorem finalParentTransfer_of_line {g a z : Time} (two : FinalGapTwoInputs r g 
     have hle : slotStart r (C.slot + 1) ≤ slotStart r D.slot :=
       mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr (by omega))
         (Int.mul_nonneg (by decide) r.1.ΔAC_pos.le)
-    exact hle.trans (hz.trans dr.2.2.2.2.2)
+    exact hle.trans (hz.trans dr.le_horizon)
   have hg : g ≤ slotStart r (C.slot + 1) :=
-    dr.2.1.trans ((sub_le_self _ r.1.ΔAC_pos.le).trans
+    dr.margin.trans ((sub_le_self _ r.1.ΔAC_pos.le).trans
       (mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr (by omega))
         (Int.mul_nonneg (by decide) r.1.ΔAC_pos.le)))
   refine held_parent_of_drained_accept_of_slotStart run.1 dr hD (s := C.slot + 1) htwo hg hz he

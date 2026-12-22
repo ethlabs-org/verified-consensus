@@ -558,20 +558,9 @@ theorem signed_le_before_reset (hbd : ResetBound r g h b) {a : Time} (hr : IsRes
     (hs : SignAt r y i att) (ht : evtTime r i < a) : att.h ≤ h := by
   by_contra! hh
   obtain ⟨v, j, row, hvj, hj, he, hjt⟩ := hbd.one_sign_of_high hv hib hy hs hh
-  exact (not_le_of_gt (hjt.trans_lt ht)) ((isResetAt_iff.1 hr).2 v j row hvj hj he)
+  exact (not_le_of_gt (hjt.trans_lt ht)) (hr.first v j row hvj hj he)
 
 end ResetBound
-
-/-- `ResetBound.signed_le_before_reset` at the trusted height, under the stock count. -/
-theorem signed_height_le_before_reset [ep.Stock] {a : Time} (hr : IsReset r g a)
-    (hv : (epbsSystem ep V).Valid r)
-    (hfault : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V)
-    (hcut : resetCut r g ≤ r.2.horizon)
-    {y i att} (hy : r.2.point.HonestAt y (max (resetCut r g) (evtTime r i)))
-    (hs : SignAt r y i att) (ht : evtTime r i < a) : att.h ≤ resetHeight r g := by
-  have hi : i < r.2.events.length := by obtain ⟨_, hi, _⟩ := hs; exact hi
-  exact (resetBound_resetHeight hv hfault hcut).signed_le_before_reset (isReset_iff.1 hr) hv
-    (evtTime_le_horizon hv hi) hy hs ht
 
 /-- Take the first event with a height-`H+1` signature, including when several signatures
 share its timestamp. The valid event trace turns minimal event index into minimal time. -/
@@ -593,7 +582,7 @@ theorem exists_resetAt_le_of_sign (hv : (epbsSystem ep V).Valid r) {T : Time}
       (j + 1) (k + 1) (Nat.succ_le_succ hjk) hcut
   obtain ⟨w, row, hw, hsign, hheight⟩ := Nat.find_spec hex'
   refine ⟨evtTime r (Nat.find hex'),
-    isResetAt_iff.2 ⟨⟨w, Nat.find hex', row, hw, hsign, hheight, rfl⟩, ?_⟩,
+    ⟨⟨w, Nat.find hex', row, hw, hsign, hheight, rfl⟩, ?_⟩,
     (time_le (Nat.find_min' hex' hP) hs).trans ht⟩
   intro v j row hv hj hh
   exact time_le (Nat.find_min' hex' (show P j from ⟨v, row, hv, hj, hh⟩)) hj
@@ -689,26 +678,6 @@ theorem ResetBound.exists_frameWindow [ep.Stock] (hbd : ResetBound r g h r.2.hor
     rw [max_eq_left ((le_max_left g 0).trans ht)]
     exact (deadline_le hy hj hjz.le ht).trans hij
 
-open Goldilocks FGProjection.RunCuts in
-/-- `ResetBound.exists_frameWindow` at the trusted height, under the stock count. -/
-theorem exists_frameWindow_of_no_reset [ep.Stock] (hclean : CleanRun r)
-    (hfault : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V)
-    {lo z : Time} (hnet : NetService r g z) (hcatch : CatchRun r g (2 * r.1.ΔAC))
-    (hcut : max g 0 ≤ resetCut r g) (hcz : resetCut r g ≤ r.2.horizon)
-    (hn : ¬ ∃ a, IsReset r g a ∧ a ≤ z)
-    (hc : max g 0 + 2 * r.1.ΔAC ≤ lo) (hlo : resetCut r g + r.1.ΔAC ≤ lo)
-    (hrest : ∀ y i, r.2.point.HonestAt y (evtTime r i) → IsCall r y i → evtTime r i ≤ z →
-      ∀ w, lastRestart r y i = some w → w ≤ max g 0)
-    (len : Nat → Time) (hlen : ∀ k, 0 ≤ len k)
-    (hz : lo + ∑ j ∈ Finset.range 4, (len (2 * resetHeight r g + j) + r.1.ΔAC) < z) :
-    let base := resetHeight r g
-    ∃ k, 2 * base ≤ k ∧ k ≤ 2 * base + 3 ∧ ∃ a,
-      lo + r.1.ΔAC ≤ a ∧
-      a + len k ≤ lo + ∑ j ∈ Finset.range (k - 2 * base + 1), (len (2 * base + j) + r.1.ΔAC) ∧
-      ∃ J, FrameWindow r a (a + len k) (k / 2) (k % 2 = 1) J :=
-  (resetBound_resetHeight hclean.1 hfault hcz).exists_frameWindow hclean hfault hnet hcatch hcut
-    (fun ⟨a, ha, haz⟩ => hn ⟨a, isReset_iff.2 ha, haz⟩) hc hlo hrest len hlen hz
-
 /-- Separate the reset search from its protocol-specific height facts: a bounded high
 signature, crossing provenance, and the snapshot ceiling produce a bounded reset strictly
 after the snapshot, even if its earliest event shares a timestamp with other signatures. -/
@@ -722,35 +691,31 @@ theorem ResetBound.exists_reset_of_high {b : Time} (hbd : ResetBound r g h b)
   obtain ⟨a, ha, hab⟩ := exists_resetAt_le_of_sign hv ⟨v, j, row, hvj, hj, he, hjt.trans ht⟩
   refine ⟨a, ha, ?_, hab⟩
   by_contra! hle
-  obtain ⟨w, k, row', hw, hk, hh', hka⟩ := (isResetAt_iff.1 ha).1
+  obtain ⟨w, k, row', hw, hk, hh', hka⟩ := ha.signed
   have ht' := hka.le.trans hle
   have := hbd.signed_le ((max_eq_left ht') ▸ hw) hk ht'
   omega
 
-/-- `ResetBound.exists_reset_of_high` at the trusted height, under the stock count. -/
-theorem exists_after_snapshot_reset_of_high [ep.Stock] (hv : (epbsSystem ep V).Valid r) {T : Time}
-    (hfault : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V)
-    (hcut : resetCut r g ≤ r.2.horizon)
-    (hex : ∃ y i att, r.2.point.HonestAt y (max (resetCut r g) (evtTime r i)) ∧
-      SignAt r y i att ∧ resetHeight r g < att.h ∧ evtTime r i ≤ T) :
-    ∃ a, IsReset r g a ∧ resetCut r g < a ∧ a ≤ T := by
-  obtain ⟨y, i, att, hy, hs, hh, ht⟩ := hex
-  have hi : i < r.2.events.length := by obtain ⟨_, hi, _⟩ := hs; exact hi
-  obtain ⟨a, ha, hca, hai⟩ := (resetBound_resetHeight hv hfault hcut).exists_reset_of_high hv
-    (evtTime_le_horizon hv hi) ⟨y, i, att, hy, hs, hh, le_rfl⟩
-  exact ⟨a, isReset_iff.2 ha, hca, hai.trans ht⟩
-
 open Goldilocks in
 /-- The first reset signature supplies a high entry already held by its signer.
 This seed does not assert justification or identify the opening's ancestry. -/
-theorem reset_seed_at_signature {a : Time} (hr : IsReset r g a) :
+theorem reset_seed_at_signature {a : Time} (hr : IsResetAt r g h a) :
     ∃ y i att B, r.2.point.HonestAt y (max (resetCut r g) (evtTime r i)) ∧
-      SignAt r y i att ∧ evtTime r i = a ∧ att.h = resetHeight r g + 1 ∧
+      SignAt r y i att ∧ evtTime r i = a ∧ att.h = h + 1 ∧
       B ∈ (Reads.atCut r y (i+1)).node.fg.tree ∧ B.root = att.T ∧
       ((Reads.atCut r y (i+1)).node.fg.σ B.root).h = att.h := by
   obtain ⟨y, i, att, hy, hs, hh, ht⟩ := hr.1
   obtain ⟨B, hB, hroot, hheight⟩ := signAt_entry_post hs
   exact ⟨y, i, att, B, hy, hs, ht, hh, hB, hroot, hheight⟩
+
+/-- **The first signature at `h + 1` is after the reset cut**: its signer is honest at the cut, and
+a share that it signed by then is at most `h`. -/
+theorem ResetBound.cut_lt_reset {b : Time} (hbd : ResetBound r g h b) {a : Time}
+    (hr : IsResetAt r g h a) : resetCut r g < a := by
+  obtain ⟨y, k, att, hy, hs, hh, hka⟩ := hr.signed
+  by_contra! hle
+  have := hbd.signed_le (fun hf => hy (r.2.faultyAt_mono (le_max_left _ _) hf)) hs (hka ▸ hle)
+  omega
 
 open Goldilocks in
 /-- **A chain before a call that left a height above `h` has a row signed at or after the reset.**
@@ -780,12 +745,11 @@ theorem ResetBound.crossing_signed_after_reset {b : Time} (hbd : ResetBound r g 
 open Goldilocks FGProjection.RunCuts in
 /-- A carried high row backed by a horizon-honest signer has an actual signing
 event at or after the reset, even when its carrier arrives much later. -/
-theorem high_carried_row_signed_after_reset [ep.Stock] {a : Time} (hr : IsReset r g a)
-    (hv : (epbsSystem ep V).Valid r)
-    (hfault : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V)
+theorem high_carried_row_signed_after_reset (hbd : ResetBound r g h r.2.horizon) {a : Time}
+    (hr : IsResetAt r g h a) (hv : (epbsSystem ep V).Valid r)
     (hcut : resetCut r g ≤ r.2.horizon) {y i B row} (hi : i < r.2.events.length)
     (hB : B ∈ (Reads.atCut r y (i + 1)).node.fg.tree) (hrow : row ∈ B.fgPayload)
-    (hh : r.2.point.HonestAt (r.2.key row.val) r.2.horizon) (hhigh : resetHeight r g < row.h) :
+    (hh : r.2.point.HonestAt (r.2.key row.val) r.2.horizon) (hhigh : h < row.h) :
     ∃ k ≤ i, SignAt r (r.2.key row.val) k row ∧ a ≤ evtTime r k := by
   obtain ⟨k, hk, t, o, hsend, hrel, hmsg⟩ := signed_release_of_held_row hv hB hrow hh
   have hs := signAt_of_release hsend hrel hmsg
@@ -797,7 +761,8 @@ theorem high_carried_row_signed_after_reset [ep.Stock] {a : Time} (hr : IsReset 
     fun hf => hh (r.2.faultyAt_mono (max_le hcut (htime.symm ▸ evTime_le_horizon r.2 hv k)) hf)
   refine ⟨k, hk, hs, ?_⟩
   by_contra! hka
-  exact (not_le_of_gt hhigh) (signed_height_le_before_reset hr hv hfault hcut hhonest hs hka)
+  exact (not_le_of_gt hhigh) (hbd.signed_le_before_reset hr hv
+    (htime.symm ▸ evTime_le_horizon r.2 hv k) hhonest hs hka)
 
 end Consensus.EpbsGoldilocks
 

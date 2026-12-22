@@ -1,4 +1,6 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inputs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.SlottedConfirmation
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
@@ -64,7 +66,7 @@ set_option backward.isDefEq.respectTransparency false in
 /-- **A FULL payload below an honest earlier HEAD is ready at a ready proposal**, in a Sleepy
 run: an honest HEAD `c` of slot at most `s` extending `⟨B, FULL⟩` makes `B`'s payload ready in the
 read state of a ready proposal of slot `s + 1`. -/
-theorem proposalRead_full_ready_sleepy (hrun : SleepyRun r)
+theorem proposalRead_full_ready_sleepy (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) {i s : Nat} {C : Beacon (Fintype.card V)}
     (hC : Proposed ep r i C) (hs : C.slot = s + 1)
     (hready : ReadyRead ep r (r.2.key C.proposer) (evtTime r i))
@@ -74,10 +76,10 @@ theorem proposalRead_full_ready_sleepy (hrun : SleepyRun r)
     let L := proposalRead ep r i (r.2.key C.proposer) (4 * r.1.ΔAC * C.slot)
     ReadyPayload B L.node.ac.holds L.node.ac.sampled id := by
   intro L
-  have hv := hrun.1.1
-  have hnc := hrun.1.2
+  have hv := hrun.clean.1
+  have hnc := hrun.clean.2
   have hΔ := r.1.ΔAC_pos
-  obtain ⟨avail, hS, hSS⟩ := hrun.2.1
+  obtain ⟨hS, hSS⟩ := relayed_of_valid hrun.clean.1
   have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   set y := r.2.key C.proposer with hydef
   have he : r.2.events[i]? = some (.tick y (4 * r.1.ΔAC * C.slot)) := hC.1
@@ -233,7 +235,7 @@ private theorem eraseBlock_root'' {n : Nat} (B : Beacon n) : (eraseBlock B).root
 set_option backward.isDefEq.respectTransparency false in
 /-- **The proposer's walk domain contains the line below an earlier confirmation**, in a Sleepy
 run: `olderEvent_domain_of_sleepy` with `x`'s block in the proposer's read frame (`hxΦ`). -/
-theorem olderEvent_domain_sleepy [ep.Stock] (hrun : SleepyRun r)
+theorem olderEvent_domain_sleepy [ep.Stock] (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     {i s : Nat} {C : Beacon (Fintype.card V)} (hC : Proposed ep r i C) (hs : C.slot = s + 1)
     (hready : ReadyRead ep r (r.2.key C.proposer) (evtTime r i))
@@ -250,8 +252,8 @@ theorem olderEvent_domain_sleepy [ep.Stock] (hrun : SleepyRun r)
           (4 * r.1.ΔAC * C.slot)).node))
         (eraseFrame (Goldilocks.Node.frame (proposalRead ep r i (r.2.key C.proposer)
           (4 * r.1.ΔAC * C.slot)).node)).tree w := by
-  have hv := hrun.1.1
-  have hnc := hrun.1.2
+  have hv := hrun.clean.1
+  have hnc := hrun.clean.2
   have hΔ := r.1.ΔAC_pos
   have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   set yp := r.2.key C.proposer with hypdef
@@ -293,7 +295,7 @@ theorem olderEvent_domain_sleepy [ep.Stock] (hrun : SleepyRun r)
   have hgx : RunExtends r ⟨ep.genesisRoot, .pending⟩ x :=
     (genesis_le_store hv hcut hFS).trans hFx
   -- honest rows name blocks comparable with `x`
-  have hG := certRows_atCut hrun.1 (sleepy_faultyShort hrun) hcut
+  have hG := certRows_atCut hrun.1 hrun.fail hcut
   have hrow : ∀ Y ∈ S.tree, ∀ a ∈ Y.fgPayload,
       HonestRow r i a →
       ∀ E ∈ S.tree, E.root = a.T → NodesComparable r ⟨E.root, .pending⟩ x := by

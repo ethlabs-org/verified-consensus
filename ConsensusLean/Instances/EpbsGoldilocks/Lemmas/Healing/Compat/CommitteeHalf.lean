@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
@@ -18,6 +19,8 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 open Classical in
@@ -25,12 +28,12 @@ open Classical in
 `ts s` (where the participation committee is slot `s`'s HEAD committee) counts fewer than half
 of its seats faulty by the horizon. -/
 theorem seatHonestMajority_at_slotStart {g : Time}
-    (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hH : HealthyFor r g)
     {s : Nat} (hg : max g 0 ≤ 4 * r.1.ΔAC * s)
     (hz : 4 * r.1.ΔAC * s ≤ r.2.horizon) : SeatHonestMajority r s := by
   rw [seatHonestMajority_iff]
   intro hne
-  have hK := hH.2.2.2 (4 * r.1.ΔAC * s) hg hz
+  have hK := hH.committee (4 * r.1.ΔAC * s) hg hz
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hd : ((4 * r.1.ΔAC * s) / (4 * r.1.ΔAC)).toNat = s := by
     rw [Int.mul_ediv_cancel_left _ (by linarith)]
@@ -66,7 +69,7 @@ for `σ` with `g ≤ ts σ`, every slot `s ≥ σ` starting within the horizon h
 its HEAD committee faulty by the horizon (`seatHonestMajority_at_slotStart`). -/
 theorem committeeHonestHalf_of_healthy_gst (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     {g : Time}
-    (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hH : HealthyFor r g)
     {σ : Nat} (hg : g ≤ 4 * r.1.ΔAC * σ) : CommitteeHonestHalf r σ := by
   rw [committeeHonestHalf_iff]
   intro s hs hsh
@@ -85,27 +88,15 @@ theorem committeeHonestHalf_of_healthy_gst (hv : (epbsSystem ep V).Valid r) [Non
   rw [hcard] at hM
   exact hM
 
-/-- **The reset's first height-`H + 1` signature is after the reset cut**: its signer is honest at
-the cut, and a share signed by then is at most the reset height
-(`signed_height_le_at_resetCut`). -/
-theorem resetCut_lt_of_isReset {g a : Time} (h : IsReset r g a) : resetCut r g < a := by
-  obtain ⟨⟨y, k, att, hy, hs, hh, hka⟩, -⟩ := h
-  by_contra hle
-  push Not at hle
-  have hyc : r.2.point.HonestAt y (resetCut r g) :=
-    fun hf => hy (r.2.point.faultyAt_mono (le_max_left _ _) hf)
-  have := signed_height_le_at_resetCut hyc hs (hka ▸ hle)
-  omega
-
 /-- **A drained slot is `2k + 8` slots past the GST's slot** (stock: `clean_window_timing_at`,
 Goldilocks/Lemmas/Growing/Healing/Clean/Timing.lean:25-28, from `cutZ_lt_reset_at`): the reset's
-signature is after the reset cut `ts(slot(max g 0) + 3)` (`resetCut_lt_of_isReset`), and the
+signature is after the reset cut `ts(slot(max g 0) + 3)` (`ResetBound.cut_lt_reset`), and the
 drain time is the signature's slot plus `2k + 5`. -/
 theorem gstSlot_add_le_of_drained {g a : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g a u z) :
+    (hD : DrainedFrom r g rh a u z) :
     ((max g 0) / (4 * r.1.ΔAC)).toNat + 2 * ep.k + 8 ≤ u := by
-  obtain ⟨-, -, -, ⟨-, hR, -⟩, hdr, -⟩ := hD
-  have hlt := resetCut_lt_of_isReset hR
+  have hdr := hD.drain
+  have hlt := hD.bound.cut_lt_reset hD.reset.isReset
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hL : (0 : Time) < 4 * r.1.ΔAC := by linarith
   set q := ((max g 0) / (4 * r.1.ΔAC)).toNat
@@ -120,7 +111,7 @@ theorem gstSlot_add_le_of_drained {g a : Time} {u : Nat} {z : Time}
   omega
 
 /-- **`g` is before every slot from `u − k` on, for a drained slot `u`.** -/
-theorem gst_le_of_drained {g a : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g a u z) :
+theorem gst_le_of_drained {g a : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh a u z) :
     g ≤ 4 * r.1.ΔAC * ((u - ep.k : Nat) : Time) := by
   have h := gstSlot_add_le_of_drained hD
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
@@ -140,9 +131,9 @@ theorem gst_le_of_drained {g a : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r
 `u`** (`gst_le_of_drained`, `committeeHonestHalf_of_healthy_gst`): the committee premise of
 `fastLocksComparable_of_high(_carry)` at an honest proposal of slot `u`. -/
 theorem committeeHonestHalf_of_drained (hv : (epbsSystem ep V).Valid r) [Nonempty V]
-    {g a : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g a u z) :
+    {g a : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh a u z) :
     CommitteeHonestHalf r (u - ep.k) :=
-  committeeHonestHalf_of_healthy_gst hv hD.2.2.1 (gst_le_of_drained hD)
+  committeeHonestHalf_of_healthy_gst hv hD.healthy (gst_le_of_drained hD)
 
 /-- `CommitteeHonestHalf` is inherited by later slots. -/
 theorem CommitteeHonestHalf.mono {σ σ' : Nat} (h : CommitteeHonestHalf r σ) (hσ : σ ≤ σ') :

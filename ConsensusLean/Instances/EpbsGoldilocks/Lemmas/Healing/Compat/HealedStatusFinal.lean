@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointStatus
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedCarry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
@@ -19,6 +19,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open FGProjection.RunCuts
 
@@ -73,12 +75,12 @@ private theorem cast_floor_strictly_past_omitted_source (hv : (epbsSystem ep V).
 counted ballot precedes the cast. -/
 theorem cast_floor_source [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z) {j : Nat} {c : HeadVote (Fintype.card V)}
+    (hD : DrainedFrom r g rh aR u z) {j : Nat} {c : HeadVote (Fintype.card V)}
     (hc : EmittedAt r c j) (hjz : r.2.cutTime (j + 1) ≤ z)
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key c.signer) j)
     (hqe : q.emittedHead = some c) {F : Beacon (Fintype.card V)} (hF : F ∈ HonestBlocks r)
     (hFr : F.root = q.frame.F.root) {m : Nat} (hu : u ≤ m + 1) :
-    ∃ l k P, ResetSources r g z l k ∧ P ∈ HonestBlocks r ∧ P.root = l.target.root ∧
+    ∃ l k P, ResetSources r g rh z l k ∧ P ∈ HonestBlocks r ∧ P.root = l.target.root ∧
       Goldilocks.Anc (HonestBlocks r) F P ∧
       (m < l.slot → ∃ a e, e < j ∧ EmittedAt r a e ∧ a.slot = l.slot ∧
         RunExtends r l.target a.target) := by
@@ -96,15 +98,15 @@ theorem cast_floor_source [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty 
   let Hs : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
   have hqcard : Hsᶜ.ncard <
       (Family.params (Reads.atCut r (r.2.key c.signer) (j + 1))).toParams.fg.q :=
-    (healthy_fgShareBudget hD.2.2.1).meet.honestKeys
-  have hHalf := committeeHonestHalf_of_healthy_gst hv hD.2.2.1
+    (fgShareBudget_of_faultCount hD.few).meet.honestKeys
+  have hHalf := committeeHonestHalf_of_healthy_gst hv hD.healthy
     (g_le_floor g (4 * r.1.ΔAC) (Int.mul_pos (by decide) r.1.ΔAC_pos))
-  by_cases hhigh : resetHeight r g + 1 ≤ st.hj
+  by_cases hhigh : rh + 1 ≤ st.hj
   swap
   · have hV : Hsᶜ.ncard <
         2 * (Family.params (Reads.atCut r (r.2.key c.signer) (j + 1))).toParams.fg.q -
           Fintype.card V :=
-      (healthy_fgShareBudget hD.2.2.1).honestKeys
+      (fgShareBudget_of_faultCount hD.few).honestKeys
     obtain ⟨l, k, hl, hk, hkz, -, hlu⟩ := highSeed_of_drained_held hv hnc hD hHalf
     obtain ⟨x, i, hi, hx, X, hX, hXr, hXh⟩ := highAt_iff.mp (highLock_iff.mp hl).2
     have hR₂ := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r x i)).1
@@ -165,12 +167,12 @@ private theorem runExtends_floor_of_comparable (hv : (epbsSystem ep V).Valid r)
 private theorem runExtends_floor_of_resetSource [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
+    (hD : DrainedFrom r g rh aR u z)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) {L l : Lock} {n k j : Nat}
     (hL : ConfLock r b z (fun _ _ => True) L n) (hst : L.target.status ≠ .pending)
     (hprior : StatusPrior r (ConfLock r b z fun _ _ => True) z j)
     (hjz : r.2.cutTime (j + 1) ≤ z) (hj : j < r.2.events.length)
-    (hl : ResetSources r g z l k) {R F P : Beacon (Fintype.card V)}
+    (hl : ResetSources r g rh z l k) {R F P : Beacon (Fintype.card V)}
     (hR : R ∈ HonestBlocks r) (hRr : R.root = L.target.root) (hRF : R.slot < F.slot)
     (hRFa : Goldilocks.Anc (HonestBlocks r) R F)
     (hP : P ∈ HonestBlocks r) (hPr : P.root = l.target.root)
@@ -179,7 +181,7 @@ private theorem runExtends_floor_of_resetSource [ep.Stock] (hv : (epbsSystem ep 
       RunExtends r l.target d.target) : RunExtends r L.target ⟨F.root, .pending⟩ := by
   by_cases hle : l.slot ≤ L.slot
   · obtain ⟨v, e, p, -, hx, hbe, hez, hon, -⟩ := confLock_iff.mp hL
-    have hcmp := confirmation_resetSource_comparable hv hnc hD hAdm hb hx hbe hez hon hl hle
+    have hcmp := confirmation_resetSource_comparable hv hnc hD hb hx hbe hez hon hl hle
     exact runExtends_floor_of_comparable hv hnc hR hRr hRF hP hPr hFP
       (nodesComparable_iff.mpr (nodesComparable_iff.mp hcmp).symm)
   · obtain ⟨d, e, hej, hd, hds, hld⟩ := hCount (by omega)
@@ -217,7 +219,7 @@ extends it at the finalized floor. Low justifications use the reset seed; high o
 the lock behind the cast store's justification. -/
 theorem statusFinalCase_confLock [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
+    (hD : DrainedFrom r g rh aR u z)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) (hbu : 4 * r.1.ΔAC * u ≤ b + 1) :
     StatusFinalCase r (ConfLock r b z fun _ _ => True) z := by
   refine statusFinalCase_iff.mpr fun L n hL hst c j hc hjz _ hab hprior q hq hqe => ?_
@@ -229,13 +231,13 @@ theorem statusFinalCase_confLock [ep.Stock] (hv : (epbsSystem ep V).Valid r) [No
     cast_floor_strictly_past_omitted_source hv hnc hc hab hq hqe hin
   obtain ⟨l, k, P, hl, hP, hPr, hFP, hCount⟩ := cast_floor_source hv hnc hD hc hjz hq hqe hF hFr hu
   rw [← hFr]
-  exact runExtends_floor_of_resetSource hv hnc hD hAdm hb hL hst hprior hjz
+  exact runExtends_floor_of_resetSource hv hnc hD hb hL hst hprior hjz
     (emittedAt_lt_length hv hc) hl hR hRr hRF hRFa hP hPr hFP hCount
 
 /-- The cast floor is comparable with the confirmation beacon regardless of its height. -/
 theorem fgAtCast_confLock [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
+    (hD : DrainedFrom r g rh aR u z)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) (hbu : 4 * r.1.ΔAC * u ≤ b + 1) :
     FGAtCast r z (ConfLock r b z fun _ _ => True) := by
   refine fgAtCast_iff.mpr fun L n hL P hP hPr a j ha hjz _ _ hprior q hq hqa hqh => ?_
@@ -257,7 +259,7 @@ theorem fgAtCast_confLock [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty 
     by_cases hle : l.slot ≤ L.slot
     · obtain ⟨v, e, p, -, hx, hbe, hez, hon, -⟩ := confLock_iff.mp hL
       exact rootsComparable_of_nodesComparable hv hnc ⟨X, hX, hXr⟩ ⟨P, hP, hPr⟩
-        (confirmation_resetSource_comparable hv hnc hD hAdm hb hx hbe hez hon hl hle)
+        (confirmation_resetSource_comparable hv hnc hD hb hx hbe hez hon hl hle)
     · obtain ⟨d, e, hej, hd, hds, hld⟩ := hCount (by omega)
       have hPa := hprior d e hej hd (hds ▸ (by omega))
       obtain ⟨B, -, hext⟩ := runExtends_iff.mp hld
