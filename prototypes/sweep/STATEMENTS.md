@@ -52,6 +52,11 @@ def FaultyShort (r : (epbsSystem ep V).Run) : Prop :=
 `HealthyFor` is the trusted `System.Healthy` in the same order. Only `faultCount < β·n` is replaced, by `QuorumFacts`.
 `hn` says that there is a validator; without one there is no trace.
 
+**`HealthyFor` is the only definition of this premise.** `HealthyFacts` in `RegimeProofs` becomes
+`HealthyFor ⟨E, rho⟩ g`, and `healthyFacts_iff`, which gives its five parts, keeps its statement (`OneDefinition.lean`
+proves it). The other way round, `∀ hn, HealthyFacts hn r.2 g`, would ask every proof for a validator before it can read
+the synchrony, and about 290 declarations open this premise by position.
+
 ## `Milestones/Statements/Healing`
 
 ### `DrainedFrom` (new), against the trusted `DrainedAt`
