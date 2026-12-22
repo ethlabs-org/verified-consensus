@@ -1,5 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotViable
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
@@ -9,18 +11,16 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.AttReleasedBefore
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # The call-time finalized block of a Sleepy cast is comparable with the proposal
 
 At an honest HEAD cast in a Sleepy run, the finalized block of the cast's frame (the cast store's
 `F`, not a cut's) is comparable with a held proposal `B₀` compatible with every event up to the
 cast. The store's `F` is below its justified block `J` (`cache_invariants`); `J` is genesis or a
-high entry, and an entry incompatible with `B₀` carries no horizon-honest attestation (every such
-row, released before the cast, names a block comparable with `B₀`, `released_row_comparable`), so
-`entry_kept` would keep its height above `J`'s witness, against `h_j < h` (`J_compatible_of_rows`'
-argument, with no height floor). Fewer than an FG quorum are faulty at the horizon
-(`sleepy_faults_half`). -/
+high entry, and an entry incompatible with `B₀` carries no row signed while its signer was honest
+(every such row, released before the cast, names a block comparable with `B₀`,
+`released_row_comparable`), so `entry_kept` would keep its height above `J`'s witness, against `h_j < h` (`J_compatible_of_rows`'
+argument, with no height floor). -/
 
 public section
 
@@ -62,15 +62,7 @@ theorem castRoot_comparable [ep.Stock] (hrun : SleepyRun r) {v : V} {j : Nat}
   have back : ∀ {X Y : Beacon (Fintype.card V)}, X ∈ HonestBlocks r →
       Anc (HonestBlocks r) X Y → RunExtends r ⟨X.root, .pending⟩ ⟨Y.root, .pending⟩ :=
     fun hX h => runExtends_pending_of_anc hCB hX h .pending
-  -- fewer than an FG quorum are faulty at the horizon
-  let Hs : Set (Fin (Fintype.card V)) := {x | r.2.point.HonestAt (r.2.key x) r.2.horizon}
-  have hq' : Hsᶜ.ncard < (Family.params (Reads.atCut r v (j + 1))).toParams.fg.q := by
-    have h0 : 0 ≤ r.2.horizon := by
-      have hlaws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-      have h1 : r.2.cutTime 0 ≤ r.2.cutTime (j + 1) := hlaws.cutTime_mono 0 (j + 1) (by omega) hjl
-      have h2 : r.2.cutTime (j + 1) ≤ r.2.horizon := hlaws.cutTime_le_horizon (j + 1) hjl
-      exact (show (0 : Time) ≤ r.2.cutTime 0 from le_refl 0).trans (h1.trans h2)
-    exact (sleepy_fgMeetBudget hrun h0).honestKeys
+  have hG := certRows_inEvent hrun.1 (sleepy_faultyShort hrun) ⟨hjl, hvh⟩ hr hhi
   -- the justified block is comparable with `B₀`
   obtain ⟨hFm, hJm, hFJ, ⟨Bj, hBj, hBjJ, hBjhj⟩, -⟩ :=
     Goldilocks.Store.cache_invariants _ _ _ st hr
@@ -88,19 +80,16 @@ theorem castRoot_comparable [ep.Stock] (hrun : SleepyRun r) {v : V} {j : Nat}
       obtain rfl : C = B₀ := hinj hC hB₀ hCr
       exact hJC
     · by_contra hc
-      have hrow : ∀ W ∈ st.tree, ∀ a ∈ W.fgPayload, a.T = st.J.root → a.val ∉ Hs := by
+      have hrow : ∀ W ∈ st.tree, ∀ a ∈ W.fgPayload, a.T = st.J.root → ¬ HonestRow r j a := by
         intro W hW a haW haT haH
-        have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨v⟩
-        obtain ⟨j', hj', t, o, hs, ho, hom⟩ := held_att_released_before hv hn (hhi hW) haW haH
-        have hcmp := released_row_comparable hrun.1 hP hgb hs ho hom hj'
-          (fun hf => haH (r.2.faultyAt_mono (((Model.sysOf_laws epbsSchema (epbsFamily ep)
-            V).trace r
-          hv).cutTime_le_horizon (j' + 1) (hj'.trans hjl)) hf)) haT.symm
+        obtain ⟨j', hj', hsign, hon⟩ := honestRow_iff.1 haH
+        obtain ⟨t, o, hs, ho, hom⟩ := signAt_released hsign
+        have hcmp := released_row_comparable hrun.1 hP hgb hs ho hom hj' hon haT.symm
         rcases nodesComparable_iff.mp hcmp with h | h
         · exact hc (Or.inl (conv (hsub hJm) h hB₀))
         · exact hc (Or.inr (conv hB₀ h (hsub hJm)))
       have h₁ := (ProtocolBlocks.entry_kept hr
-          (ProtocolBlocks.certRows_of_card hr hq') hrow hEBj hETh).1
+          hG hrow hEBj hETh).1
       have h₂ := ProtocolBlocks.hj_lt_h hr hBj
       omega
   -- so is the finalized block below it

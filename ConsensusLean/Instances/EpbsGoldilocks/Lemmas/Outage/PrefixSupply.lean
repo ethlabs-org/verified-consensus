@@ -1,5 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Prefix
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.EarlyCut
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastStore
@@ -427,10 +429,11 @@ private theorem outage_compatible_of_event (clean : CleanRun r)
     have htk := (Family.evtTime_le_evtTime clean.1 hkj.le (emittedAt_lt_length clean.1 ha)).trans ht
     exact run_extends_total clean hxc (votes t z oz w k q c hkj htk hc (hcs ▸ hts))
 
-/-- Observe the FG quorum in the actual replayed cast store at the cast's time. -/
+/-- The finalized root of a cast's frame is compatible with the origin: its certificate has a row
+that its signer signed while honest, before the cast. -/
 private theorem outage_cast_root_compatible [ep.Stock] (clean : CleanRun r)
     (hout : OutagePolicy r T b₀ b₁)
-    {v : V} {j : Nat} (hj : j < r.2.events.length)
+    {v : V} {j : Nat} (hj : j < r.2.events.length) (hy : r.2.point.HonestAt v (evtTime r j))
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
     {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a) {x : Node}
     (hg : RunExtends r ⟨ep.genesisRoot, .pending⟩ x)
@@ -439,20 +442,11 @@ private theorem outage_cast_root_compatible [ep.Stock] (clean : CleanRun r)
   obtain ⟨st, hr, _, hfr, _, hsub, _, _, _⟩ := Family.castStore_in_cut hq ha
   have hroot : q.frame.F.root = st.F.root := by rw [hfr]; rfl
   rw [hroot]
-  rcases ProtocolBlocks.cache_quorum hr st.F (Or.inr rfl) with hg' | ⟨_, Q, hQ, rows⟩
+  rcases (certRows_inEvent clean (outage_faultyShort clean hout) ⟨hj, hy⟩ hr hsub).cache_row hr st.F
+    (Or.inr rfl) with hg' | ⟨_, _, _, _, _, row, _, ⟨hT, _⟩, hrow⟩
   · exact Or.inr (hg' ▸ hg)
-  let laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r clean.1
-  have h0 := laws.cutTime_zero ▸ laws.cutTime_mono 0 (j + 1) (Nat.zero_le _) hj
-  have hh := laws.cutTime_le_horizon (j + 1) hj
-  obtain ⟨k, hk, hon⟩ := outage_fg_quorum_honest hout h0 hh Q
-    ((Goldilocks.FG.FGParams.on_iff _).1 hQ)
-  obtain ⟨B, hB, row, hrow, hkey, hT⟩ := rows k hk
-  have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨v⟩
-  obtain ⟨i, hi, t, o, hs, ho, hm⟩ :=
-    held_att_released_before_of_cut clean.1 hn hj (hsub hB) hrow (hkey.symm ▸ hon)
-  have hiHon : r.2.point.HonestAt (r.2.key row.val) (evtTime r i) :=
-    fun hf => (hkey.symm ▸ hon) (r.2.point.faultyAt_mono
-      (laws.cutTime_mono (i + 1) (j + 1) (by omega) hj) hf)
+  obtain ⟨i, hi, hsign, hiHon⟩ := honestRow_iff.1 hrow
+  obtain ⟨t, o, hs, ho, hm⟩ := signAt_released hsign
   rw [← hT]
   rcases attestation_source_at_honest_release clean hs ho hm hiHon with h | ⟨c, hc, h⟩
   · exact Or.inr (h.trans hg)
@@ -541,7 +535,7 @@ private theorem outage_cast_step_of_above_root [ep.Stock] (clean : CleanRun r)
     have hEv c := outage_compatible_of_event clean hout svc hx ih ha hs ht (z := c)
     obtain ⟨_, _, _, c, hc, _, _, hxc⟩ := outage_origin_supporter hv hout svc hx
     have hg := genesis_le_of_emitted_target hv (emittedAt_of_honestHeadAt hv hc) hxc
-    rcases outage_cast_root_compatible clean hout hj hq hqa hg hEv with h | h
+    rcases outage_cast_root_compatible clean hout hj hy hq hqa hg hEv with h | h
     · exact cast_extends_below_root hv hj hy hq hqa h
     · have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
       have hcut : HonestCut r y j := ⟨hj.le, fun hf =>
@@ -641,14 +635,13 @@ theorem outagePrefixSupply [ep.Stock] : OutagePrefixSupply ep V := by
     have hRoot := hfr ▸ AC.erase_injOn hr
     have hj := (head_cast_sends hv hq ha).1.2.1
     have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-    have hFault := outage_fg_faults_lt hout (laws.cutTime_mono 0 (j + 1) (Nat.zero_le _) hj)
-      (laws.cutTime_le_horizon (j + 1) hj)
     have hCover := outage_origin_view_cover clean hout svc ih hx hs hq ha hy ht hF
     refine cast_above_origin_of_domain clean hq ha hy hCover hA hem hLocks
-      (origin_domain_of_full_checks clean svc he (hcs ▸ hs) hxc hq ha hy ht hF hFault hKeep
+      (origin_domain_of_full_checks clean svc he (hcs ▸ hs) hxc hq ha hy ht hF
+        (outage_faultyShort clean hout) hKeep
         (fun Y hY att hatt hh hn =>
           origin_row_cast_carrier clean svc (outage_optimistic_committee_budget hv hout) (by omega)
-            hq ha hy ht le_rfl (genesis_le_of_emitted_target hv he hxc) hEv (by
+            hq ha hy ht (genesis_le_of_emitted_target hv he hxc) hEv (by
               intro w n p l z hnj hw hz
               have hb := (Family.evtTime_le_evtTime hv hnj.le hj).trans ht
               obtain ⟨_, k, _, b, hb, hkn, hbs, hzb⟩ :=

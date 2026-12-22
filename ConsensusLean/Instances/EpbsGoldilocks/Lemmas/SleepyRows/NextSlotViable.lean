@@ -1,6 +1,8 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.FGLine
@@ -19,13 +21,11 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudgetCount
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
-/-! # The FG fault bound of a Sleepy run
+/-! # Rows and viability at a next-slot cast of a Sleepy run
 
-In a Sleepy run fewer than half the validators are faulty at the horizon, hence fewer than an FG
-quorum `⌈2n/3⌉`. Every FG row that its signer released while honest, before an honest cut whose
+Every certificate that an honest node holds has a row that its signer signed while honest
+(`certRows_inEvent`). Every FG row that its signer released while honest, before an honest cut whose
 events are all compatible with a node `b` above genesis, names a block comparable with `b`
 (`released_row_comparable`): the row's entry is genesis or below an earlier event
 (`attestation_source_at_honest_release`). Then a block stored early by a next-slot
@@ -90,24 +90,13 @@ theorem cast_proposal_viable [ep.Stock] (hrun : SleepyRun r) {v : V} {j : Nat}
   have hFst : st.Anc st.F B₀ := by
     rw [hf] at hFB₀
     exact conv hFm hB₀st hFB₀
-  -- fewer than an FG quorum are faulty at the horizon
-  let Hs : Set (Fin (Fintype.card V)) := {x | r.2.point.HonestAt (r.2.key x) r.2.horizon}
-  have hq' : Hsᶜ.ncard < (Family.params (Reads.atCut r v (j + 1))).toParams.fg.q := by
-    have h0 : 0 ≤ r.2.horizon := by
-      have hlaws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-      have h1 : r.2.cutTime 0 ≤ r.2.cutTime (j + 1) := hlaws.cutTime_mono 0 (j + 1) (by omega) hjl
-      have h2 : r.2.cutTime (j + 1) ≤ r.2.horizon := hlaws.cutTime_le_horizon (j + 1) hjl
-      exact (show (0 : Time) ≤ r.2.cutTime 0 from le_refl 0).trans (h1.trans h2)
-    exact (sleepy_fgMeetBudget hrun h0).honestKeys
   have hV := ProtocolBlocks.mem_viableTree_of_line hr
-      (ProtocolBlocks.certRows_of_card hr hq') 0 (Pb := B₀)
+      (certRows_inEvent hrun.1 (sleepy_faultyShort hrun) hcut1 hr hhi) 0 (Pb := B₀)
     (fun Y hY a ha haH _ E hE hEr => by
-      obtain ⟨j', hj', t, o, hs, ho, hom⟩ := held_att_released_before hv
-        (Fintype.card_pos_iff.mpr ⟨v⟩) (hhi hY) ha haH
+      obtain ⟨j', hj', hsign, hon⟩ := honestRow_iff.1 haH
+      obtain ⟨t, o, hs, ho, hom⟩ := signAt_released hsign
       rcases nodesComparable_iff.mp (released_row_comparable hrun.1 hP hgb
-        hs ho hom hj'
-        (fun hf => haH (r.2.faultyAt_mono (((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r
-          hv).cutTime_le_horizon (j' + 1) (hj'.trans hjl)) hf)) hEr) with h | h
+        hs ho hom hj' hon hEr) with h | h
       · exact Or.inl (conv hE hB₀st h)
       · exact Or.inr (conv hB₀st hE h))
     hB₀st hFst .refl (by have := ProtocolBlocks.hj_lt_h hr hB₀st; omega)

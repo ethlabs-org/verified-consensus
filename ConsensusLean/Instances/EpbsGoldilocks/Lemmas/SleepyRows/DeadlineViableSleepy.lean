@@ -1,5 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastSleepy
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotViable
@@ -373,22 +375,15 @@ theorem proposal_finalized_viableTree_sleepy [ep.Stock] (hrun : SleepyRun r)
       rw [show (⟨st.F.root, .pending⟩ : Node) = ⟨ep.genesisRoot, .pending⟩ from hg] at h ⊢
       exact h
     · exact ⟨x, Or.inr hx, hFx⟩
-  -- fewer than an FG quorum are faulty at the horizon
-  let Hs : Set (Fin (Fintype.card V)) := {x | r.2.point.HonestAt (r.2.key x) r.2.horizon}
-  have hq' : Hsᶜ.ncard < (Family.params (Reads.atCut r v i)).toParams.fg.q := by
-    have h0 : 0 ≤ r.2.horizon :=
-      (evtTime_nonneg hv i).trans (hlaws.cutTime_le_horizon (i + 1) hil)
-    exact (sleepy_fgMeetBudget hrun h0).honestKeys
-  have hT : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, a.val ∈ Hs → 0 < a.h →
+  have hG := certRows_atCut hrun.1 (sleepy_faultyShort hrun) hcut
+  have hT : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, HonestRow r i a → 0 < a.h →
       ∀ E ∈ st.tree, E.root = a.T → st.Anc E st.F ∨ st.Anc st.F E := by
     intro Y hY a ha haH _ E hE hEr
-    obtain ⟨j', hj', t, o, hsd, ho, hom⟩ := held_att_released_before hv
-      (Fintype.card_pos_iff.mpr ⟨v⟩) (store_tree_mono_le (Nat.le_succ i) hil hY) ha haH
+    obtain ⟨j', hj', hsign, hon⟩ := honestRow_iff.1 haH
+    obtain ⟨t, o, hsd, ho, hom⟩ := signAt_released hsign
     obtain ⟨x, hx, hax⟩ : ∃ x, (x = ⟨ep.genesisRoot, .pending⟩ ∨ EventWithin r (j' + 1) x) ∧
         RunExtends r ⟨a.T, .pending⟩ x :=
-      (attestation_source_at_honest_release hrun.1 hsd ho hom
-        (fun hf => haH (r.2.faultyAt_mono (((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r
-          hv).cutTime_le_horizon (j' + 1) (hj'.trans hil)) hf))).elim
+      (attestation_source_at_honest_release hrun.1 hsd ho hom hon).elim
         (fun h => ⟨_, .inl rfl, h⟩) fun ⟨x, hx, h⟩ => ⟨x, .inr hx, h⟩
     rw [← hEr] at hax
     obtain ⟨x', hx', hFx'⟩ := hFa
@@ -409,7 +404,7 @@ theorem proposal_finalized_viableTree_sleepy [ep.Stock] (hrun : SleepyRun r)
     · exact Or.inr (ProtocolBlocks.anc_of_anc_universe hr hcoh hsub
         (honest_anc_of_run hv hnc (hsub hF) (hsub hE) h) hE)
   obtain ⟨-, -, W, hW, hWv, hFW⟩ := ProtocolBlocks.mem_viableTree_of_line hr
-      (ProtocolBlocks.certRows_of_card hr hq') 0 (Pb := st.F)
+      hG 0 (Pb := st.F)
     hT hF .refl .refl (by have := ProtocolBlocks.hj_lt_h hr hF; omega)
   change (eraseFrame L.node.fg.toFrame).F ∈
     (eraseFrame L.node.fg.toFrame).viableTree (eraseFrame L.node.fg.toFrame).tree

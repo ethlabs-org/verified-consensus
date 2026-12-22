@@ -1,6 +1,8 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inputs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.SlottedConfirmation
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
@@ -34,7 +36,6 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RecordTransport
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # The proposer's walk domain on the line below an earlier confirmation, in a Sleepy run
 
@@ -45,7 +46,7 @@ the frame above the finalized block, is in the proposer's walk domain.
 * The line from the finalized block to `x`'s block, and for a refined `x` a child of its status,
   are in the viable tree: every honest FG row of the proposer's store names a block comparable
   with `x` (`released_row_comparable`, every event comparable with `x` by `sleepy_eventSafety`),
-  and fewer than an FG quorum are faulty (`mem_viableTree_of_line`, `tipChild_viable`).
+  and every certificate has one (`certRows_atCut`, `mem_viableTree_of_line`, `tipChild_viable`).
 * A FULL edge strictly below `x` has a FULL child in the store (`proposalRead_childReady`); a
   FULL `x` itself has its payload ready at the proposal: an honest supporter of `x` sampled it by
   its cast, its envelope reaches the proposer before `ts(s) + 2Δ` under AC service, and the
@@ -226,19 +227,6 @@ private theorem cutChild_of_run' (hv : (epbsSystem ep V).Valid r)
   obtain rfl : D = E := hinj hD hE hDr
   exact ⟨C, hC, hbind, hCD⟩
 
-/-- Fewer than an FG quorum of validators are faulty at the horizon of a Sleepy run. -/
-private theorem sleepy_quorum' (hrun : SleepyRun r) {y : V} {k : Nat}
-    (hk : k ≤ r.2.events.length) :
-    {x : Fin (Fintype.card V) | r.2.point.HonestAt (r.2.key x) r.2.horizon}ᶜ.ncard <
-      (Family.params (Reads.atCut r y k)).toParams.fg.q := by
-  have hv := hrun.1.1
-  have h0 : 0 ≤ r.2.horizon := by
-    have hlaws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-    have h1 : r.2.cutTime 0 ≤ r.2.cutTime k := hlaws.cutTime_mono 0 k (by omega) hk
-    have h2 : r.2.cutTime k ≤ r.2.horizon := hlaws.cutTime_le_horizon k hk
-    exact (show (0 : Time) ≤ r.2.cutTime 0 from le_refl 0).trans (h1.trans h2)
-  exact (sleepy_fgMeetBudget hrun h0).honestKeys
-
 private theorem eraseBlock_root'' {n : Nat} (B : Beacon n) : (eraseBlock B).root = B.root := by
   cases B; rfl
 
@@ -305,20 +293,17 @@ theorem olderEvent_domain_sleepy [ep.Stock] (hrun : SleepyRun r)
   have hgx : RunExtends r ⟨ep.genesisRoot, .pending⟩ x :=
     (genesis_le_store hv hcut hFS).trans hFx
   -- honest rows name blocks comparable with `x`
-  have hq := sleepy_quorum' hrun (y := yp) hcut.1
+  have hG := certRows_atCut hrun.1 (sleepy_faultyShort hrun) hcut
   have hrow : ∀ Y ∈ S.tree, ∀ a ∈ Y.fgPayload,
-      a.val ∈ {x : Fin (Fintype.card V) | r.2.point.HonestAt (r.2.key x) r.2.horizon} →
+      HonestRow r i a →
       ∀ E ∈ S.tree, E.root = a.T → NodesComparable r ⟨E.root, .pending⟩ x := by
     intro Y hY a ha haH E _ hEr
-    obtain ⟨j', hj', t', o, hso, ho, hom⟩ :=
-      held_att_released_before hv (Fintype.card_pos_iff.mpr ⟨y⟩)
-        (store_tree_mono_le (Nat.le_succ i) (Nat.succ_le_of_lt hil) hY) ha haH
-    exact released_row_comparable hrun.1 hP hgx hso ho hom (by omega)
-      (fun hf => haH (r.2.faultyAt_mono (((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r
-          hv).cutTime_le_horizon (j' + 1) (hj'.trans hil)) hf)) hEr
+    obtain ⟨j', hj', hsign, hon⟩ := honestRow_iff.1 haH
+    obtain ⟨t', o, hso, ho, hom⟩ := signAt_released hsign
+    exact released_row_comparable hrun.1 hP hgx hso ho hom (by omega) hon hEr
   have hXv : X ∈ S.toFrame.viableTree S.toFrame.tree := by
     obtain ⟨-, -, W, hW, hWv, hPW⟩ := ProtocolBlocks.mem_viableTree_of_line hRS
-        (ProtocolBlocks.certRows_of_card hRS hq) 0 (Pb := X)
+        hG 0 (Pb := X)
       (fun Y hY a ha haH _ E hE hEr => by
         rcases nodesComparable_iff.mp (hrow Y hY a ha haH E hE hEr) with h | h
         · exact Or.inl (cutAnc_of_run' hv hnc hcut hE hXS (by rw [← hxX]; exact h))
@@ -368,7 +353,7 @@ theorem olderEvent_domain_sleepy [ep.Stock] (hrun : SleepyRun r)
       ∃ D ∈ (eraseFrame (Goldilocks.Node.frame L.node)).viableTree
         (eraseFrame (Goldilocks.Node.frame L.node)).tree, ChildBinds (eraseBlock X) D x.status := by
     intro hpend
-    have tip := tipChild_viable hRS hq hXS hFX (s := x.status)
+    have tip := tipChild_viable hRS hG hXS hFX (s := x.status)
       (fun Y hY a ha haH _ E hE hEr => by
         rcases nodesComparable_iff.mp (hrow Y hY a ha haH E hE hEr) with h | h
         · exact Or.inl (cutAnc_of_run' hv hnc hcut hE hXS (by rw [← hxX]; exact h))
