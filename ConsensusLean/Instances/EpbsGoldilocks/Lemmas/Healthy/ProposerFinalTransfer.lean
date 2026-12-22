@@ -1,5 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadProtection
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.Finalized
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockFacts
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
@@ -151,22 +153,14 @@ theorem proposer_finalized_below_reader [ep.Stock] {g z : Time} (hh : HealthyRun
     projected_time_before' hk hil.le (fun l hl => (evtTime_mono hv hl.le hil))
   have readObs k (hk : k < offs r.2 hn j) : (runTrace r.2 hn).projFG.time k ≤ evtTime r j :=
     projected_time_before' hk hjl.le (fun l hl => (evtTime_mono hv hl.le hjl))
-  have faults : ((honestAt r.2 (max (evtTime r i) (evtTime r j)))ᶜ :
-      Set (Fin (Fintype.card V))).ncard < 2 * (sp ep r.1 hn).toParams.fg.q - Fintype.card V := by
-    rw [max_eq_right hij]
-    have heq : honestAt r.2 (evtTime r j) =
-        {k | r.2.point.HonestAt (r.2.key k) (evtTime r j)} := by
-      ext k
-      simp [mem_honestAt, EnvPoint.HonestAt]
-      rfl
-    rw [heq]
-    exact ((fgShareBudget_of_faultCount hh.2.2.2.1.1).mono
-      (r.2.point.faultyAt_mono hjH)).honestKeys
+  have agree : CertsAgree (runTrace r.2 hn) (honestAt r.2) r.2.horizon :=
+    (healthy_quorumFacts hh.1 hh.2.2 hn).agree
   have replay : stx.blocks (stx.σ B.root).F = some stx.F := by
     rw [hBF]; exact hFQ
   rw [hsty, ← hread]
-  apply final_window_reader_cache run hs ht (ownHonest x hx) (ownHonest y hy)
-    srcObs readObs faults (by rw [hsrc]; exact hB) (by rw [hsrc]; exact replay)
+  apply final_window_reader_cache run (storesFG_runTrace r hn) agree hs (hij.trans hjH) ht hjH
+    (ownHonest x hx) (ownHonest y hy) srcObs readObs (by rw [hsrc]; exact hB)
+    (by rw [hsrc]; exact replay)
     (by rw [hsrc]; exact .refl)
   intro floor
   have hrw (m : Nat) (hm : offs r.2 hn m ≤ offs r.2 hn j) :
