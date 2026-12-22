@@ -62,7 +62,7 @@ theorem proposal_service_window (hv : (epbsSystem ep V).Valid r) {g : Time}
 `proposal_service_window`; the service premise is for the same `g` as the drain. -/
 theorem recoveredDrained_service_gst {s : Nat} {z : Time} (hs : 0 < s)
     (h : RecoveredDrained ep r s z) :
-    ∃ g a, DrainedAt ep r g a s z ∧ g ≤ slotStart r (s - 1) := by
+    ∃ g a, DrainWindow ep r g a s z ∧ g ≤ slotStart r (s - 1) := by
   obtain ⟨g, a, hD, hrec⟩ := h
   have hΔ : (0 : Time) < r.1.ΔAC := r.1.ΔAC_pos
   have hw : 0 ≤ slotStart r (s - 1) :=

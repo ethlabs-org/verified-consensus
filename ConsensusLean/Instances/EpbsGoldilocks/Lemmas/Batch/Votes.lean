@@ -156,8 +156,10 @@ theorem held_of_release {r : (epbsSystem ep V).Run} {g : Time}
 the last legal cast, at start plus one delay. Healthy participation supplies the
 receiver's awake interval, without a batch-start readiness premise. -/
 theorem honest_vote_held_before_cutoff {r : (epbsSystem ep V).Run} {s : Nat} {w : V}
-    {x : Node} {full : Option (Beacon (Fintype.card V))} {den : Nat}
-    (h : HealthyBatch ep r s den x full) (k : Fin (Fintype.card V))
+    {x : Node} {requireArrival : Bool} {den : Nat}
+    {g : Time} (hg : g ≤ 4 * r.1.ΔAC * s - r.1.ΔAC)
+    (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (h : HealthyBatch ep r s den x requireArrival) (k : Fin (Fintype.card V))
     (hk : k ∈ r.2.sel (.c1 s)) (hkHonest : r.2.point.HonestAt (r.2.key k) r.2.horizon)
     (hw : r.2.point.HonestAt w (4 * r.1.ΔAC * s + 2 * r.1.ΔAC))
     (hEnd : 4 * r.1.ΔAC * s + 2 * r.1.ΔAC ≤ r.2.horizon) :
@@ -169,7 +171,8 @@ theorem honest_vote_held_before_cutoff {r : (epbsSystem ep V).Run} {s : Nat} {w 
             CommLog.Held r.2.point r.2.log w o d := by
   obtain ⟨E, ρ⟩ := r
   intro t
-  obtain ⟨⟨⟨g, hg, hSync, hHealthy, _⟩, _⟩, _, hPrompt⟩ := h
+  obtain ⟨hSync, hHealthy, _⟩ := hh
+  obtain ⟨_, hPrompt⟩ := h
   obtain ⟨i, u, o, a, htu, hu, hsend, ho, hm, ha, hkey, hslot, q, _, _, _, _, hext, _⟩ :=
     hPrompt k hk (fun hf => hkHonest (ρ.point.faultyAt_mono hEnd hf))
   have hΔ : 0 < E.ΔAC := E.ΔAC_pos
@@ -202,9 +205,9 @@ theorem honest_vote_held_before_cutoff {r : (epbsSystem ep V).Run} {s : Nat} {w 
 
 /-- **A healthy batch has an honest HEAD vote on its candidate.** -/
 theorem healthyBatch_honest_vote (r : (epbsSystem ep V).Run) (s den : Nat) (x : Node)
-    (full : Option (Beacon (Fintype.card V))) (hden : 1 ≤ den)
+    (requireArrival : Bool) (hden : 1 ≤ den)
     (hH : 4 * r.1.ΔAC * s + 2 * r.1.ΔAC ≤ r.2.horizon)
-    (h : HealthyBatch ep r s den x full) :
+    (h : HealthyBatch ep r s den x requireArrival) :
     ∃ k ∈ r.2.sel (.c1 s),
       r.2.point.HonestAt (r.2.key k) (4 * r.1.ΔAC * s + 2 * r.1.ΔAC) ∧
       ∃ i u o, ∃ a : HeadVote (Fintype.card V), 4 * r.1.ΔAC * s ≤ u ∧
@@ -213,7 +216,7 @@ theorem healthyBatch_honest_vote (r : (epbsSystem ep V).Run) (s den : Nat) (x : 
         Wire.authentic o (.head a) ∧ a.signer = k ∧ a.slot = s ∧
         ∃ q ∈ Reads.talliesAt r (r.2.key k) i, q.kind = .voter ∧ q.emittedHead = some a ∧
           q.time = u ∧ Extends q.frame x a.target := by
-  obtain ⟨-, hf, hp⟩ := h
+  obtain ⟨hf, hp⟩ := h
   have hex : ∃ k ∈ r.2.sel (.c1 s), r.2.key k ∉ r.2.point.faultyAt r.2.horizon := by
     by_contra hno
     push Not at hno

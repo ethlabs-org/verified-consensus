@@ -58,8 +58,8 @@ theorem onChain_regular_beacon (hv : (epbsSystem ep V).Valid r)
     (hD : DrainedAt ep r g aR u (4 * r.1.ΔAC * b.slot + 6 * r.1.ΔAC)) (hu : u ≤ b.slot)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
-    {full : Option (Beacon (Fintype.card V))}
-    (hB : HealthyBatch ep r b.slot 3 ⟨b.root, .pending⟩ full)
+    {requireArrival : Bool}
+    (hB : HealthyBatch ep r b.slot 3 ⟨b.root, .pending⟩ requireArrival)
     (hFrame : ∀ (w : V) i, ∀ q ∈ Reads.talliesAt r w i, q.kind = .voter →
       (∃ a : HeadVote (Fintype.card V), q.emittedHead = some a ∧ a.slot = b.slot ∧
         Extends q.frame ⟨b.root, .pending⟩ a.target) →
