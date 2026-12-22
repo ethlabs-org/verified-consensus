@@ -25,9 +25,10 @@ theorem Consensus.Review.obligationsSufficientOn : Consensus.Review.ObligationsS
 theorem Consensus.Goldilocks.meetsObligations : Consensus.Goldilocks.MeetsObligations := sorry
 theorem Consensus.Goldilocks.goldilocksCorrect : Consensus.Goldilocks.GoldilocksCorrect := sorry
 
-/-- On every run that respects the schedule and sleep rules: the whole property table of that run,
-or a signature forgery, a credential failure or an inadmissible selection. A hash collision excuses
-only the rows that name it. The selection covers every role, slots beyond the horizon included, and
+/-- For every setup that counts FG quorums with the stock rule and every assumption set, on every run
+that respects the schedule and sleep rules: the whole property table of that run, or a signature
+forgery, a credential failure or an inadmissible selection. A hash collision excuses only the rows
+that name it. The selection covers every role, slots beyond the horizon included, and
 is fixed before execution; its failure need not be observed. That the regimes occur is part of
 `goldilocksCorrect`, not of this statement. -/
 theorem Consensus.Goldilocks.goldilocksCorrectWithExcuses : Consensus.Goldilocks.GoldilocksCorrectWithExcuses := sorry

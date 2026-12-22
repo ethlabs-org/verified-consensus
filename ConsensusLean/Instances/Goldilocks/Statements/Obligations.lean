@@ -9,10 +9,10 @@ public import ConsensusLean.Instances.Goldilocks.Family
 /-! # Goldilocks meets the shape obligations (statement)
 
 The concrete obligations endpoint of the Goldilocks family at the setup's vote binding
-(`goldilocks S`, the node of `AsChainShape` as a chain shape): for every setup `S` and every
-assumption set `A`, the family meets the shape obligations (shape claims, admissible numbers, a
-served ledger, progress that fits the skeleton and tolerates validators not ready and bad proposer
-slots) on every run, faults growing over it, as an Ebb-and-Flow protocol
+(`goldilocks S`, the node of `AsChainShape` as a chain shape): for every setup `S` with the stock
+FG quorum rule and every assumption set `A`, the family meets the shape obligations (shape claims,
+admissible numbers, a served ledger, progress that fits the skeleton and tolerates validators not
+ready and bad proposer slots) on every run, faults growing over it, as an Ebb-and-Flow protocol
 (`ShapeObligationsAs .ebbAndFlow`: the schema provides all three capabilities, available and
 stable aliased to `confirmed`, final served by `finalized`), at the contract
 `goldilocksContract A (contract_coefficients S A)`, whose every number is a closed formula in the
@@ -28,12 +28,13 @@ release gap `R`, and the outer gap `X`.
   `fgSlots` slots, the paper's `c_F = ⌈(6Δ + Δ_F)/(4Δ)⌉ ≤ fgSlots`. `Setup` fixes the genesis root,
   `δ_t`, the lock window `k ≥ 2`, the fast increment `c ≥ 2` (read by no coefficient), the
   optimistic switch (on by default; read by no coefficient), the deep-source depth `D` (off by
-  default), vote binding, signing calendar and release schedule.
+  default), the FG quorum rule (stock in all three statements), vote binding, signing calendar and
+  release schedule.
   With deep sources on (`deepDepth = some D`), `D` admits the gap `3·finalSlots + 2`,
   the largest a progress pattern needs to tolerate a bad slot
   (`11 + healMargin (3·finalSlots + 2) ≤ 4D`, `deep_final`), and so every smaller gap.
-  The endpoint and headlines hold at every vote binding for calendars and schedules satisfying
-  the gap bounds.
+  The endpoint and headlines hold at every vote binding, with the stock quorum rule, for calendars
+  and schedules satisfying the gap bounds.
 * **Contract** (`goldilocksContract`): the standard thresholds, the FG delay bound, the outage
   numbers, and the progress patterns (`finalWindow A` for the final output, one honest ready
   proposer for the others, in every window of the outer gap). One shared outer gap `X` indexes
@@ -275,8 +276,9 @@ def GoldilocksCorrect : Prop :=
       Occurs (goldilocksLeaders S) (goldilocksAdvert A)
         (regimes (goldilocksLeaders S) (goldilocksAdvert A)) V
 
-/-- **Goldilocks is correct or a binding fails**: on every run that respects the schedule and sleep
-rules (`StructuralValid`), the whole property table holds, or a signature was forged, a membership
+/-- **Goldilocks is correct or a binding fails**: for every setup that counts FG quorums with the
+stock rule and every assumption set, on every run that respects the schedule and sleep rules
+(`StructuralValid`), the whole property table holds, or a signature was forged, a membership
 credential failed, or the selection is inadmissible (`BindingFailure`). A hash collision excuses
 only the rows of the table that name it. The selection covers every role, slots beyond the horizon
 included, and is fixed before execution, so its failure need not be an observed event. -/
