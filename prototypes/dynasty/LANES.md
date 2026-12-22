@@ -16,6 +16,7 @@ The two sets of lanes barely meet. 5 files are in both, and there the message ed
 **The base is `work/epbs-next`**, which has the new message rules and the quorum rule field. The file lists and sizes
 below come from a text search of 236a02dbc0. Up to 9b35ac35e0 the branch gained the dynasty files, comments and the
 move of four modules, and nothing that changes a lane. Declarations on the confirmed dead-code list are left out.
+The deletion removes three files of lane 5, which are off its list; the declaration counts are regenerated on the new head.
 
 **What fails on the base was measured.** All 613 ePBS proof modules were built in a scratch tree; each declaration
 that failed got a `sorry` in place of its proof, and the build was repeated until the rest built.
@@ -133,9 +134,9 @@ message rules let it fail, `skip` must say that the engine refused the candidate
 | 2. Healthy | after 0, beside 1 | 33 | 30 | 1,778 | 12 | 1,136 | 26 |
 | 3. Outage | after 0, beside 1 and 2; `PrefixSupply`, and the three files that wait for M3, last | 16 | 12 | 857 | 5 | 260 | 13 |
 | 4. Sleepy | after 0, beside 1; two files wait | 10 | 16 | 792 | 8 | 636 | 13 |
-| 5. Windows | after 1 | 19 | 10 | 391 | 21 | 2,261 | 1 |
+| 5. Windows | after 1 | 16 | 10 | 391 | 21 | 2,261 | 1 |
 | 6. Endpoints | last | 4 | 2 | 64 | 2 | 86 | 2 |
-| total | | 104 | 128 | 6,826 | 67 | 5,553 | 77 |
+| total | | 101 | 128 | 6,826 | 67 | 5,553 | 77 |
 
 Lines are the length of the declarations, not the size of the edit.
 
@@ -381,7 +382,7 @@ The same repair as lane 3, with faults counted at the end of the run. `DeadlineV
 
 Callers of lane 1. Most of these files only pass the bound along.
 
-`Lemmas/Transfer/DeadlineHeads`, `Lemmas/Healing/Compat/SlowCarry`, `Lemmas/Healing/Reset/ProposalAboveVotes`, `Lemmas/Healing/Report/WindowStatusCarry`, `Lemmas/Healing/Reset/CallFloorWindow`, `Lemmas/Healing/Reset/WindowConfDomain`, `Lemmas/Healing/Reset/WindowFastVotes`, `Lemmas/Healing/Reset/WindowSlowCarryEff`, `Lemmas/Service/WarmLockLines`, `Lemmas/Healing/Reset/DeadlinePrefixWindow`, `Lemmas/Healing/Reset/OlderFastStatusWindow`, `Lemmas/Healing/Reset/SlowCarryWindow`, `Lemmas/Healing/Reset/WindowHeldCarry`, `Lemmas/Healing/Reset/WindowProposerSupply`, `Lemmas/Healing/Reset/WindowRetainedCarry`, `Lemmas/Healing/Reset/WindowWarmCarry`, `Lemmas/Healthy/ProposerNodeFloorGuard`, `Lemmas/Service/WarmWindow`, `Lemmas/Healing/Reset/WindowStatusFamily`
+`Lemmas/Transfer/DeadlineHeads`, `Lemmas/Healing/Compat/SlowCarry`, `Lemmas/Healing/Reset/ProposalAboveVotes`, `Lemmas/Healing/Report/WindowStatusCarry`, `Lemmas/Healing/Reset/CallFloorWindow`, `Lemmas/Healing/Reset/WindowConfDomain`, `Lemmas/Healing/Reset/WindowFastVotes`, `Lemmas/Healing/Reset/WindowSlowCarryEff`, `Lemmas/Service/WarmLockLines`, `Lemmas/Healing/Reset/WindowHeldCarry`, `Lemmas/Healing/Reset/WindowProposerSupply`, `Lemmas/Healing/Reset/WindowRetainedCarry`, `Lemmas/Healing/Reset/WindowWarmCarry`, `Lemmas/Healthy/ProposerNodeFloorGuard`, `Lemmas/Service/WarmWindow`, `Lemmas/Healing/Reset/WindowStatusFamily`
 
 ### 6. Endpoints
 
