@@ -4,6 +4,8 @@ public import ConsensusLean.ProtocolBlocks.Proofs.FGStore.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.ACBase.Main
 public import ConsensusLean.ProtocolBlocks.Proofs.ComposeAnyAC.Main
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Induction
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.BlockAgreement
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Occurs
 public import ConsensusLean.Instances.Goldilocks.Proofs.DynastyRule.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.SleepyGrowth.Main
@@ -26,8 +28,7 @@ The finished Goldilocks milestones other than the obligations endpoint, each a t
 statement is the milestone definition itself (`Instances/Goldilocks/Milestones/Statements`),
 proved by its milestone proof. None is a Challenge statement (`docs/decisions.md` §"Trusted surface
 and Challenge scope"). These named theorems keep each one proved: check.sh step 3b gates their
-closure (no unfinished proof, no other axiom), and the pins below fail on a new axiom. The older
-dynasty theorems are pinned by `ConsensusLeanTest/DynastyAxioms.lean`. -/
+closure (no unfinished proof, no other axiom), and the pins below fail on a new axiom. -/
 
 -- `#guard_msgs in #print axioms` puts the command off column 0; the pinned messages are longer
 -- than 100 columns.
@@ -268,6 +269,12 @@ info: 'Consensus.EpbsGoldilocks.laterProposalRejectsUnavailableFull' depends on 
 
 /-- info: 'Consensus.Goldilocks.DynastyRule.goldilocksDynastyCorrect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Goldilocks.DynastyRule.goldilocksDynastyCorrect
+
+/-- info: 'Consensus.Goldilocks.DynastyRule.weighted_badProposer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Consensus.Goldilocks.DynastyRule.weighted_badProposer
+
+/-- info: 'Consensus.Goldilocks.DynastyRule.compiled_blockAgreement' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Consensus.Goldilocks.DynastyRule.compiled_blockAgreement
 
 /-- info: 'Consensus.EpbsGoldilocks.waiting_no_release_no_charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.EpbsGoldilocks.waiting_no_release_no_charge

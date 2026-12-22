@@ -121,6 +121,48 @@ theorem quiet_outage (Δ ΔF : Time) (k : Nat) (hΔ1 : 1 < Δ) (hΔF1 : 1 < ΔF)
     ⟨hw, by change rho.point.env.ΔAC = Δ; rw [Model.Run.point, realPoint_env_eq],
       by change rho.point.env.ΔFG = ΔF; rw [Model.Run.point, realPoint_env_eq]⟩, ho, hoa, le_rfl⟩
 
+/-- The healthy witness with a faulty proposer in every progress window is quiet. -/
+theorem quiet_badProposer (hf : ProgressFits K F) (ht : ProgressTolerant O K) (cap : Capability)
+    (ho : (O.output cap).isSome) (Δ ΔF g : Time) (hΔ1 : 1 < Δ) (hΔF1 : 1 < ΔF)
+    (hr : ΔF ≤ (K.params.fgDelay : Time) * Δ) :
+    ∃ i r, Quiet r.2 ∧ (Sys F V).WitnessAt Δ ΔF r ∧
+      (Sys F V).HealthyLive (shapeProgress F V) K cap i g r ∧
+      ProgressActive F K cap i ((Sys F V).ready K g r) r.2 ∧ BadProposerEvery F K cap i r.2 := by
+  let key : Fin (Fintype.card V) ≃ V := (Fintype.equivFin V).symm
+  have hn3 := three_le K V ha hn
+  have hΔ : 0 < Δ := zero_lt_one.trans hΔ1
+  have hΔF : 0 < ΔF := zero_lt_one.trans hΔF1
+  obtain ⟨i, hi⟩ := ht cap ho (Fintype.card V)
+  have hL := progLen_nonneg F K cap i (⟨Δ, hΔ, ΔF, hΔF, allAwake⟩ : Env V)
+  have hlat : 0 ≤ (K.params.latency cap i : Time) * Δ := mul_nonneg (by positivity) hΔ.le
+  have hheal : 0 ≤ (max g 0 + (K.params.heal cap i : Time) * Δ) :=
+    add_nonneg (le_max_right _ _) (mul_nonneg (by positivity) hΔ.le)
+  have hrdy : 0 ≤ (max g 0 + (K.params.catchUp : Time) * Δ + 1) := by
+    have hg := le_max_right g 0
+    have : (0 : Time) ≤ (K.params.catchUp : Time) * Δ := mul_nonneg (by positivity) hΔ.le
+    linarith only [hg, this]
+  obtain ⟨key', z, hz, hk1, hgood⟩ :=
+    exists_witness_key key hn3 (extremalCommittee F (⟨Δ, hΔ, ΔF, hΔF, allAwake⟩ : Env V))
+  obtain ⟨sel, hsel, hduty, hprog, hbad⟩ := bad_selection (tx := 0) key hn3 hΔ hΔF
+    ((max g 0 + (K.params.heal cap i : Time) * Δ) +
+      (max g 0 + (K.params.catchUp : Time) * Δ + 1) + (K.params.latency cap i : Time) * Δ +
+      progLen F K cap i (⟨Δ, hΔ, ΔF, hΔF, allAwake⟩ : Env V) + Δ + 2) allAwake
+      (fun _ => allAwake_apply _ _) key' z hz hk1
+      hf cap i hi
+  obtain ⟨rho, hpt, hk, hs, hrel, hc, hw, he, hs', hp, hpa, ht', -⟩ :=
+    healthy_witness_sel_at (tx := 0) key hn3 hΔ hΔF _ ha hn hΔ1 hΔF1 cap i g key' sel hsel
+      _ (selected_of_duty F _ key' sel hduty)
+      ((by rw [realPoint_env]; exact hgood :
+        _ ∨ _).imp_right (beta_margin_of_large ha.β_range.2 hn.2.2 _)) hprog hr
+      (by linarith only [hheal, hrdy, hlat, hL, hΔ])
+      (by linarith only [hheal, hrdy, hlat, hL, hΔ])
+      (by linarith only [hheal, hrdy, hlat, hL, hΔ])
+  exact ⟨i, ⟨_, rho⟩, quiet_of_realPoint hpt hrel hc,
+    ⟨hw, by change rho.point.env.ΔAC = Δ; rw [Model.Run.point, realPoint_env],
+      by change rho.point.env.ΔFG = ΔF; rw [Model.Run.point, realPoint_env]⟩,
+    ⟨he, hs', hp, ht'⟩, hpa,
+    hbad rho hs hk (congrArg EnvPoint.faultyAt hpt)⟩
+
 omit ha hn
 
 /-- Generic realizability, with active progress windows and fault growth. -/
@@ -132,45 +174,15 @@ theorem regimes_realizable (F : ChainShapeFamily O Info) (K : Contract ProgressR
   let key : Fin (Fintype.card V) ≃ V := (Fintype.equivFin V).symm
   refine ⟨fun cap i Δ ΔF hΔ1 hΔF1 => ?_, fun cap i Δ ΔF g hΔ1 hΔF1 hr _ => ?_,
     fun cap _ ho k hk hθk => ?_, fun Δ ΔF k hΔ1 hΔF1 => ?_,
-    fun cap ho Δ ΔF g hΔ1 hΔF1 hr hg => ?_, ?_, ?_, ?_⟩
+    fun cap ho Δ ΔF g hΔ1 hΔF1 hr _ => ?_, ?_, ?_, ?_⟩
   · exact (quiet_sleepy F K V ha hn hf cap i Δ ΔF hΔ1 hΔF1).imp fun _ h => h.2
   · exact (quiet_healthy F K V ha hn hf cap i Δ ΔF g hΔ1 hΔF1 hr).imp fun _ h => h.2
   · exact (quiet_stress F K V ha hn hf ht cap ho k hk hθk).imp fun _ h Δ ΔF h₁ h₂ =>
       (h Δ ΔF h₁ h₂).imp fun _ h => h.2
   · obtain ⟨r, T, b₀, b₁, -, h⟩ := quiet_outage F K V ha hn Δ ΔF k hΔ1 hΔF1
     exact ⟨r, T, b₀, b₁, h⟩
-  · have hΔ : 0 < Δ := zero_lt_one.trans hΔ1
-    have hΔF : 0 < ΔF := zero_lt_one.trans hΔF1
-    obtain ⟨i, hi⟩ := ht cap ho (Fintype.card V)
-    have hL := progLen_nonneg F K cap i (⟨Δ, hΔ, ΔF, hΔF, allAwake⟩ : Env V)
-    have hlat : 0 ≤ (K.params.latency cap i : Time) * Δ := mul_nonneg (by positivity) hΔ.le
-    have hheal : 0 ≤ (max g 0 + (K.params.heal cap i : Time) * Δ) :=
-      add_nonneg (le_max_right _ _) (mul_nonneg (by positivity) hΔ.le)
-    have hrdy : 0 ≤ (max g 0 + (K.params.catchUp : Time) * Δ + 1) := by
-      have hg := le_max_right g 0
-      have : (0 : Time) ≤ (K.params.catchUp : Time) * Δ := mul_nonneg (by positivity) hΔ.le
-      linarith only [hg, this]
-    obtain ⟨key', z, hz, hk1, hgood⟩ :=
-      exists_witness_key key hn3 (extremalCommittee F (⟨Δ, hΔ, ΔF, hΔF, allAwake⟩ : Env V))
-    obtain ⟨sel, hsel, hduty, hprog, hbad⟩ := bad_selection (tx := 0) key hn3 hΔ hΔF
-      ((max g 0 + (K.params.heal cap i : Time) * Δ) +
-        (max g 0 + (K.params.catchUp : Time) * Δ + 1) + (K.params.latency cap i : Time) * Δ +
-        progLen F K cap i (⟨Δ, hΔ, ΔF, hΔF, allAwake⟩ : Env V) + Δ + 2) allAwake
-        (fun _ => allAwake_apply _ _) key' z hz hk1
-        hf cap i hi
-    obtain ⟨rho, hpt, hk, hs, -, -, hw, he, hs', hp, hpa, ht', -⟩ :=
-      healthy_witness_sel_at (tx := 0) key hn3 hΔ hΔF _ ha hn hΔ1 hΔF1 cap i g key' sel hsel
-        _ (selected_of_duty F _ key' sel hduty)
-        ((by rw [realPoint_env]; exact hgood :
-          _ ∨ _).imp_right (beta_margin_of_large ha.β_range.2 hn.2.2 _)) hprog hr
-        (by linarith only [hheal, hrdy, hlat, hL, hΔ])
-        (by linarith only [hheal, hrdy, hlat, hL, hΔ])
-        (by linarith only [hheal, hrdy, hlat, hL, hΔ])
-    exact ⟨i, ⟨_, rho⟩,
-      ⟨hw, by change rho.point.env.ΔAC = Δ; rw [Model.Run.point, realPoint_env],
-        by change rho.point.env.ΔFG = ΔF; rw [Model.Run.point, realPoint_env]⟩,
-      ⟨he, hs', hp, ht'⟩, hpa,
-      hbad rho hs hk (congrArg EnvPoint.faultyAt hpt)⟩
+  · obtain ⟨i, r, -, h⟩ := quiet_badProposer F K V ha hn hf ht cap ho Δ ΔF g hΔ1 hΔF1 hr
+    exact ⟨i, r, h⟩
   · intro cap i Δ ΔF hΔ hΔF
     obtain ⟨r, -, hv, hnexc, hAC, hFG, he, hs, hcs, -, -, hp, hl, hgrowth, hpa⟩ :=
       growing_live_witness F K key hn3 ha hn hf cap i Δ ΔF 0 0 0 hΔ hΔF

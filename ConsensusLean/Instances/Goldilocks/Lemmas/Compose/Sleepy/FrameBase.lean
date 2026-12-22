@@ -15,31 +15,12 @@ public section
 
 /-! # Goldilocks under `Sleepy`: the honest-store vocabulary of the frame geometry
 
-The facts of one honest store that the frame geometry (`Compose/Sleepy/Frame`) and its
-source lemmas (`Compose/Sleepy/FrameSources`) read: ancestry and heights along a held chain, the
-uniqueness of the entry block of one height below a held block, the FG projection of a run
-(`projFG_localRun`, `store_eq`), and the honest sources an attestation names (`IsHonestSource`,
-`HonestRowsSourced`, `RowsAbove`): the entry a source names is its ancestor
-(`honest_source_entry`), and an honest attestation has a source below an origin whose event
-precedes the signing (`attestation_source`). `Frame` imports this module publicly. -/
+The FG projection supplies the ancestry and heights of held blocks. `RowsAbove` restricts the
+source requirement to the entries at or above the crossing height. -/
 
 namespace Consensus.Goldilocks.Compose
 
 open AC (ACParams Vote Payload)
-
-/-! ### Chain geometry in one honest store -/
-
-section Store
-
-variable {P : Params} {ACP : Type} {acp₀ : ACP} {H₀ : Set (Fin P.n)} {U : Set (NodeBlock P ACP)}
-  {ftr : FGTrace P ACP}
-
-/-- An ancestor of a member is a member. -/
-theorem anc_mem {S : Set (NodeBlock P ACP)} {A W : NodeBlock P ACP} (h : Anc S A W)
-    (hW : W ∈ S) : A ∈ S :=
-  FrameGeometry.anc_mem h hW
-
-end Store
 
 variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Set (Fin sp.n)}
@@ -83,26 +64,6 @@ theorem honest_held_height {ini} (hrun : GoldilocksRun proposer dg H tr ini)
         ((tr.state y i).fg.σ W.root).Th = ((tr.state y i).fg.σ A.root).Th) :=
   FrameGeometry.honest_held_height hrun.toLocalRun hy h
 
-/-- Two entries of one state height below one held block are equal. -/
-theorem held_entry_unique {ini} (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr)
-    {y : Fin sp.n} (hy : y ∈ H) {i : Nat} {E E' W : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hW : W ∈ (tr.state y i).fg.tree)
-    (hE : (tr.state y i).fg.Anc E W) (hE' : (tr.state y i).fg.Anc E' W)
-    (hh : ((tr.state y i).fg.σ E.root).h = ((tr.state y i).fg.σ E'.root).h)
-    (hT : ((tr.state y i).fg.σ E.root).Th = E.root)
-    (hT' : ((tr.state y i).fg.σ E'.root).Th = E'.root) : E = E' :=
-  FrameGeometry.held_entry_unique hrun.toLocalRun (projFG_localRun hrun hnc) hy hW hE hE' hh hT hT'
-
-/-- The chain invariants of a held block's state. -/
-theorem honest_held_chain {ini} (hrun : GoldilocksRun proposer dg H tr ini)
-    {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
-    {B : AC.Blk sp.n (List (FG.Att sp.n))} (hB : B ∈ (tr.state y i).fg.tree) :
-    1 ≤ ((tr.state y i).fg.σ B.root).h ∧
-      ((tr.state y i).fg.σ B.root).hj < ((tr.state y i).fg.σ B.root).h ∧
-      (((tr.state y i).fg.σ B.root).hj = 0 → ((tr.state y i).fg.σ B.root).J = sp.genesisRoot) :=
-  FrameGeometry.honest_held_chain hrun.toLocalRun hy hB
-
 /-- An honest attestation on the chain of a held block was signed by its signer before the node
 accepted the block, before the cut. -/
 theorem honest_row_signed_before {ini} (hrun : GoldilocksRun proposer dg H tr ini)
@@ -134,12 +95,6 @@ def HonestRowsSourced (tr : GoldilocksTrace sp) (H : Set (Fin sp.n))
     (G : AC.Blk sp.n (List (FG.Att sp.n)) → Prop) (y : Fin sp.n) (i : Nat) : Prop :=
   ∀ X ∈ (tr.state y i).fg.tree, ∀ a ∈ X.fgPayload, a.val ∈ H → ∃ D, G D ∧ IsHonestSource tr H D a.T
 
-theorem honestRowsSourced_iff {G : AC.Blk sp.n (List (FG.Att sp.n)) → Prop} {y : Fin sp.n}
-    {i : Nat} : HonestRowsSourced tr H G y i ↔
-      ∀ X ∈ (tr.state y i).fg.tree, ∀ a ∈ X.fgPayload, a.val ∈ H →
-        ∃ D, G D ∧ IsHonestSource tr H D a.T :=
-  Iff.rfl
-
 /-- Every honest attestation on a block of `y`'s tree before cut `i` that names a block of the tree
 (its entry) of height at least `h₀` (in `y`'s states) has a source satisfying `G`: the
 attestations the geometry reads at the crossing heights `≥ h₀`. An attestation may name a root
@@ -169,48 +124,6 @@ theorem HonestRowsSourced.above {G : AC.Blk sp.n (List (FG.Att sp.n)) → Prop}
     {y : Fin sp.n} {i : Nat} (h : HonestRowsSourced tr H G y i) (h₀ : Nat) :
     RowsAbove tr H G y i h₀ :=
   fun X hX a ha hav _ _ => h X hX a ha hav
-
-/-- The entry an honest source names is its ancestor, an entry block of the source's height. -/
-theorem honest_source_entry {ini} (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr)
-    {D : AC.Blk sp.n (List (FG.Att sp.n))} {T : Nat} (hD : IsHonestSource tr H D T)
-    {E : AC.Blk sp.n (List (FG.Att sp.n))} (hE : E ∈ tr.HonestBlocks H) (hET : E.root = T) :
-    ∃ x ∈ H, ∃ k, D ∈ (tr.state x k).fg.tree ∧ E ∈ (tr.state x k).fg.tree ∧
-      (tr.state x k).fg.Anc E D ∧
-      ((tr.state x k).fg.σ E.root).h = ((tr.state x k).fg.σ D.root).h ∧
-      ((tr.state x k).fg.σ E.root).Th = E.root := by
-  apply FrameGeometry.honest_source_entry hrun.toLocalRun (projFG_localRun hrun hnc) _ hE hET
-  exact FrameGeometry.isHonestSource_iff.2 (isHonestSource_iff.1 hD)
-
-/-- **An honest attestation names the entry of its source**, a block of the signer's tree below
-an origin whose event precedes the signing. A live lock supplies its origin directly; a finalized
-fallback uses cache quorum provenance through strictly earlier signed rows. -/
-theorem attestation_source [sp.toParams.fg.StockRule] {ini}
-    (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n)
-    {x : Fin sp.n} (hx : x ∈ H) {k : Nat} {a : FG.Att sp.n} (h : tr.SignAt x k a) :
-    ∃ D ∈ tr.HonestBlocks H, IsHonestSource tr H D a.T ∧
-      ∃ C l, OriginBefore tr H C l k ∧ Anc (tr.HonestBlocks H) D C := by
-  obtain ⟨src, hcall⟩ := h
-  obtain ⟨j, rfl, ℓ, hcj, hcl, -, hC, hfg⟩ := attest_source hrun.toLocalRun hx hcall
-  have hto : AC.ToFGAt tr.projAC x j ℓ src :=
-    ⟨projAC_callAt.2 hcj, hcl, by rw [projAC_state hrun.toLocalRun hx j]; exact hC⟩
-  obtain ⟨C, s, hCo, hsrcC⟩ := source_origin_before hrun hnc hf hx hto
-  have hsv := (AC.toFG_source
-    (AC.frameIn_of_callAt (goldilocks_ac_projection_from hrun hnc).localRun hx hto.1).1 hC).1
-  rw [(hrun.cutLaw x hx j _ hcj).1] at hsv
-  -- the attestation names the entry of the source's state
-  have hatt := (hrun.cutLaw x hx (j + 1) _ hcall).1
-  have hT := createAtt_T hatt
-  have hst : src ∈ (tr.state x (j + 1)).fg.tree := by
-    rw [hfg]; exact hsv.1.1
-  obtain ⟨⟨E, -, hEr, -, -, hET⟩, -⟩ :=
-    Store.entry_state_of_source _ _ _ _ (fg_reachable hrun.toLocalRun hx (j + 1)) _ hst
-  rw [← hEr, hET] at hT
-  obtain ⟨z, hz, c, hc, CV, ho⟩ := originBefore_iff.1 hCo
-  exact ⟨_, ⟨x, hx, j, hsv.1.1⟩, ⟨x, hx, j + 1, hst, hT.symm⟩, C, s,
-    originBefore_iff.2 ⟨z, hz, c, by omega, CV, ho⟩,
-    hsrcC⟩
 
 end Consensus.Goldilocks.Compose
 

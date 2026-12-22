@@ -147,12 +147,14 @@ noncomputable def shapeLeaders (S : Setup) : Leaders (compiled (goldilocks S)) :
     fun pub => (compiled (goldilocks S) pub).participationRole⟩
 
 /-- They name the committee the protocol declares. -/
+theorem shapeLeaders_role (S : Setup) :
+    (shapeLeaders S).role = fun _ s => ShapeRole.proposer s := by rfl
+
+theorem shapeLeaders_grid (S : Setup) :
+    (shapeLeaders S).grid = fun pub => (goldilocks S pub).skel.grid := by rfl
+
 theorem shapeLeaders_observes (S : Setup) : (shapeLeaders S).Observes := by
   intro _ _; rfl
-
-/-- The proposer of a slot leads it. -/
-theorem shapeLeaders_role (S : Setup) (pub : Public) (s : Blocks.Slot) :
-    (shapeLeaders S).role pub s = ShapeRole.proposer s := by rfl
 
 /-- They are the leaders of `goldilocksFamily`, along `goldilocksFamily_eq`. -/
 theorem leaders_heq (S : Setup) : HEq (goldilocksLeaders S) (shapeLeaders S) := by

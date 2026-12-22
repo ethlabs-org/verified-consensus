@@ -60,15 +60,6 @@ of a non-vetoed update (locks of its slot on ancestors of the result). -/
 
 /-! ### The record and the locks at the cuts of an honest node -/
 
-/-- The AC projection of a Goldilocks run is an AC trace with the contract. -/
-private theorem ac_run {ini} (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) :
-    ACLocalRun (goldilocksNode sp) H (tr.HonestBlocks H) tr.projAC ini :=
-  ac_projection sp.toParams (goldilocksNode sp) dg H
-    (fun v : AC.Vote sp.n => v.val) tr proposer (ini := ini)
-    (fun y _ => payloadFrom_initial (s₀ := ini y) (requirements_from sp (hrun.vstart y)) y)
-    hrun.toLocalRun hnc
-
 /-- An FG cut of an honest node leaves its AC state. -/
 private theorem ac_of_fg {ini} (hrun : GoldilocksRun proposer dg H tr ini)
     {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
@@ -245,32 +236,6 @@ private theorem before_within {i : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}
   · exact onOriginChainWithin_iff.2 (Or.inl hg)
   · exact onOriginChainWithin_iff.2 (Or.inr ⟨C, s, hC.within hi, hBC⟩)
 
-/-- An FG source lies below an AC origin at an earlier cut. Genesis can be returned only
-through a live lock, which supplies its origin directly. -/
-theorem source_origin_before [sp.toParams.fg.StockRule] {ini}
-    (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n)
-    {y : Fin sp.n} (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksNode sp)}
-    {C : AC.Blk sp.n (List (FG.Att sp.n))} (h : AC.ToFGAt tr.projAC y i ℓ C) :
-    ∃ B s, OriginBefore tr H B s i ∧ Anc (tr.HonestBlocks H) C B := by
-  rcases (provenance_at hrun hnc hf i).2.1 y hy ℓ C h with hg | ho
-  · obtain ⟨hΦ, hΦU⟩ := AC.frameIn_of_callAt (ac_run hrun hnc) hy h.1
-    have hret := h.2.2
-    rw [projAC_state hrun.toLocalRun hy i] at hret
-    rcases (AC.toFG_source hΦ hret).2 with ⟨-, l, hl, hlr, -⟩ | ⟨D, -, -, hd⟩
-    · obtain ⟨l₀, hl₀, B, hB, hBr, -, rfl⟩ := hl
-      obtain ⟨L, hL, hLr, E, hE, hLE⟩ := lock_origin hrun hnc hy i l₀ hl₀
-      have hCB : ℓ.frame.Anc C B := by
-        have he : C = ℓ.frame.viableAncestor B := hΦ.coherent.1
-          (AC.toFG_source hΦ hret).1.1 (AC.viableAncestor_anc hΦ hB).1 hlr.symm
-        rw [he]
-        exact (AC.viableAncestor_anc hΦ hB).2
-      obtain rfl : B = L := (honest_coherent hrun hnc).1 (hΦU hB) ⟨y, hy, i, hL⟩
-        (hBr.trans hLr.symm)
-      exact ⟨E, _, hE, (hCB.mono hΦU).trans hLE⟩
-    · exact (hd.2.2.1 hg).elim
-  · exact ho
-
 /-- **Every FG source is on the chain of the origins within `b`**, with an honest member
 in every FG quorum. A finalized fallback is traced through an earlier signed row. -/
 theorem source_on_chain_upTo [sp.toParams.fg.StockRule] {ini}
@@ -292,16 +257,6 @@ theorem row_on_chain_upTo [sp.toParams.fg.StockRule] {ini}
     ∃ E ∈ tr.HonestBlocks H, E.root = a.T ∧ OnOriginChainWithin tr H E b := by
   obtain ⟨E, hE, hEr, hEc⟩ := (provenance_at hrun hnc hf k).2.2 x hx a h
   exact ⟨E, hE, hEr, before_within hEc hk⟩
-
-/-- **Both FG caches are on the chain of the origins within `b`**, by quorum provenance. -/
-theorem caches_on_chain_of_two [sp.toParams.fg.StockRule] {ini}
-    (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) (hf : 2 * Hᶜ.ncard < sp.n)
-    {y : Fin sp.n} (hy : y ∈ H) {i : Nat} {b : Time} (hi : ∀ k < i, tr.time k ≤ b) :
-    OnOriginChainWithin tr H (tr.state y i).fg.F b ∧
-      OnOriginChainWithin tr H (tr.state y i).fg.J b := by
-  have h := (provenance_at hrun hnc hf i).1 y hy
-  exact ⟨before_within h.1 hi, before_within h.2 hi⟩
 
 end Consensus.Goldilocks.Compose
 

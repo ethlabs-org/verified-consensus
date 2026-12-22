@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Certs
-import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.ReadPaths
+import ConsensusLean.Instances.Goldilocks.DynastyReplay.Paths
 
 public section
 

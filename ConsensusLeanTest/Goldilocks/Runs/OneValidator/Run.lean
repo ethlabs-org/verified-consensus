@@ -3,17 +3,15 @@ public import ConsensusLeanTest.Goldilocks.Runs.OneValidator.Ticks
 import ConsensusLean.Lemmas.Tactic.Linarith
 @[expose] public section
 
-/-! # The one-validator tick run: the reset and `Inv`
+/-! # The one-validator tick run: `Inv`
 
 The remaining facts of the healing premises on the tick run of
 `Goldilocks/Runs/OneValidator/Premises`, proved outright:
 
 * **The run** (`good_tick`, `label_cases`): before every tick the state is `Good`; the labelled cuts
-  of every tick are listed. So the validator signs exactly `att s` at `t_s` (`signAt_iff`), accepts
+  of every tick are listed. The validator accepts
   exactly `blk s` at `t_s` (`blockCall_eq`), and votes only at `t = 1` and in `ac_on_block` of its
   own block (`emit_cases`); every pool vote of slot `σ` is `cv σ` (`pool_cv`).
-* **The reset** (`tickRun_isReset`): `H_z = slot(ḡ) + 3` (`hz_eq`) and `a_z = t_{slot(ḡ)+4}`
-  (`aZ`), the time of `att (slot(ḡ) + 4)`.
 * **`Inv`** (`tickRun_inv`): every protected block of slot `j` is a chain block of slot `≤ j`
   (`protected_le`), so `Inv(t₀)` holds for every `t₀`. (`Geo` itself fails here for `p ≥ 4`: by
   `fgGood_frame`, the block of slot `p − 2` is a viable head of the proposer's frame and not of the
@@ -164,25 +162,6 @@ theorem label_cases {i : Nat} {c : Cut N1} (h : (tickRun N1 dg1).label i = some 
     have hc := get_readCuts h
     rw [hf] at hc
     exact Or.inr (Or.inr ⟨h1, hA, hc⟩)
-
-/-- The signings of the run: the attestation of slot `s ≥ 1`, at cut `8·t_s + 5`. -/
-theorem signAt_iff {i : Nat} {a : FG.Att sp1.n} :
-    (tickRun N1 dg1).SignAt v0 i a ↔ ∃ s, 1 ≤ s ∧ i = 8 * (4 * s) + 5 ∧ a = att s := by
-  constructor
-  · rintro ⟨C, -, hc⟩
-    rcases label_cases hc with ⟨k, fg', e, hk, -, -, -, -, hcs⟩ | ⟨-, e, -, -, hcs⟩ | ⟨-, -, hcs⟩
-    · rcases hcs with ⟨-, h⟩ | ⟨-, h⟩ | ⟨-, h⟩ | ⟨-, h⟩ | ⟨-, h⟩ | ⟨h5, h⟩ | ⟨-, h⟩ <;>
-        try cases h
-      exact ⟨k + 1, by omega, by omega, rfl⟩
-    · rcases hcs with ⟨-, h⟩ | ⟨-, h⟩ <;> cases h
-    · rcases hcs with ⟨-, h⟩ | ⟨-, h⟩ | ⟨-, C, h⟩ <;> cases h
-  · rintro ⟨s, hs, rfl, rfl⟩
-    obtain ⟨k, rfl⟩ : ∃ k, s = k + 1 := ⟨s - 1, by omega⟩
-    obtain ⟨fg', e, -, -, he, -, -⟩ := tickCuts_A k
-    refine ⟨blk (k + 1), rfl, ?_⟩
-    rw [tickRun_label, show (8 * (4 * (k + 1)) + 5) / 8 = 4 * (k + 1) by omega,
-      show (8 * (4 * (k + 1)) + 5) % 8 = 5 by omega, he]
-    rfl
 
 /-- The block calls of the run: the block of slot `s ≥ 1`, accepted at cut `8·t_s + 2`. -/
 theorem blockCall_eq {i : Nat} {B : N1.Blk} {acc : Bool}
@@ -544,76 +523,7 @@ theorem tickRun_inv (t₀ : Time) :
         exact hf'.mem_viableTree' (mem_voterBlockTree hf' _ (le_trans hf'.fj (jexp_le _)) le_rfl)
           hmf (by omega) (mem_voterBlockTree hf' _ hmf (by omega))
 
-theorem hmax_state (i : Nat) : ((tickRun N1 dg1).state v0 i).fg.hmax = hexp (stTip i) :=
-  (state_fgGood i).hmax
-
-/-! ## The reset -/
-
-/-- The slot `slot(ḡ) + 3` of the cut `c_z`. -/
-noncomputable def zN (g : Time) : Nat := sp1.toParams.slotOf (gbar g) + 3
-
-/-- The reset `a_z = t_{slot(ḡ)+4}`: the attestation of slot `slot(ḡ) + 4` has height
-`H_z + 1 = slot(ḡ) + 4`. -/
-noncomputable def aZ (g : Time) : Time := 4 * ((zN g + 1 : Nat) : Int)
-
-theorem cutZ_eq (g : Time) : Healing.cutZ sp1.toParams g = 4 * ((zN g : Nat) : Int) := rfl
-
 theorem time_run (i : Nat) : ((tickRun N1 dg1).time i : Int) = ((i / 8 : Nat) : Int) := rfl
-
-theorem firstCutAfter_iff (g : Time) (j : Nat) :
-    Healing.FirstCutAfter (tickRun N1 dg1) j (Healing.cutZ sp1.toParams g) ↔
-      j = 8 * (4 * zN g + 1) := by
-  rw [cutZ_eq]
-  constructor
-  · rintro ⟨hlt, hgt⟩
-    have h1 : 4 * zN g < j / 8 := by
-      have h' : (4 * ((zN g : Nat) : Int) : Int) < ((j / 8 : Nat) : Int) := hgt
-      omega
-    have h2 : j ≤ 8 * (4 * zN g + 1) := by
-      by_contra hc
-      have h' : (((8 * (4 * zN g + 1)) / 8 : Nat) : Int) ≤ 4 * ((zN g : Nat) : Int) :=
-        hlt _ (by omega)
-      omega
-    omega
-  · rintro rfl
-    refine ⟨fun k hk => ?_, ?_⟩
-    · change ((k / 8 : Nat) : Int) ≤ 4 * ((zN g : Nat) : Int); omega
-    · change 4 * ((zN g : Nat) : Int) < (((8 * (4 * zN g + 1)) / 8 : Nat) : Int); omega
-
-/-- `H_z = slot(ḡ) + 3`: the tip after all events at `c_z = t_{slot(ḡ)+3}`. -/
-theorem hz_eq (g : Time) : Healing.HZ (tickRun N1 dg1) Set.univ g = zN g := by
-  have hset : {h | ∃ y ∈ (Set.univ : Set (Fin sp1.n)), ∃ j,
-      Healing.FirstCutAfter (tickRun N1 dg1) j (Healing.cutZ sp1.toParams g) ∧
-        ((tickRun N1 dg1).state y j).fg.hmax = h} = {zN g} := by
-    have hmax : ((tickRun N1 dg1).state v0 (8 * (4 * zN g + 1))).fg.hmax = zN g := by
-      rw [state_tick, (good_tick _).fg.hmax]
-      unfold hexp tip zN; split_ifs <;> omega
-    ext h
-    simp only [Set.mem_univ, true_and, Set.mem_singleton_iff]
-    constructor
-    · rintro ⟨y, j, hj, rfl⟩
-      rw [firstCutAfter_iff] at hj
-      rw [eq_v0 rfl y, hj, hmax]
-    · rintro rfl
-      exact ⟨v0, _, (firstCutAfter_iff g _).2 rfl, hmax⟩
-  unfold Healing.HZ
-  rw [hset, csSup_singleton]
-
-/-- **The reset `a_z` of the tick run** is `t_{slot(ḡ)+4}`. -/
-theorem tickRun_isReset (g : Time) : Healing.IsReset (tickRun N1 dg1) Set.univ g (aZ g) := by
-  rw [Healing.IsReset, hz_eq]
-  refine ⟨⟨v0, Set.mem_univ _, 8 * (4 * (zN g + 1)) + 5, att (zN g + 1),
-    signAt_iff.2 ⟨_, by omega, rfl, rfl⟩, att_h _ (by omega), ?_⟩, fun y _ k a hs ha => ?_⟩
-  · change (((8 * (4 * (zN g + 1)) + 5) / 8 : Nat) : Int) = 4 * ((zN g + 1 : Nat) : Int)
-    rw [show (8 * (4 * (zN g + 1)) + 5) / 8 = 4 * (zN g + 1) by omega]; push_cast; ring
-  · rw [eq_v0 rfl y] at hs
-    obtain ⟨s, hs1, rfl, rfl⟩ := signAt_iff.1 hs
-    rw [att_h s hs1] at ha
-    subst ha
-    change 4 * ((zN g + 1 : Nat) : Int) ≤ (((8 * (4 * (zN g + 1)) + 5) / 8 : Nat) : Int)
-    rw [show (8 * (4 * (zN g + 1)) + 5) / 8 = 4 * (zN g + 1) by omega]; push_cast; ring_nf; rfl
-
-theorem aZ_nonneg (g : Time) : 0 ≤ aZ g := by unfold aZ; positivity
 
 end Consensus.Goldilocks.Witness.One
 

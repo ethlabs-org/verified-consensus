@@ -165,19 +165,18 @@ structure Quiet {F : Model.ProtocolFamily O} {E : Env V} (rho : Model.Run F E) :
 /-- A causal run with the eager relay at the witness point for transaction `0` is quiet. -/
 theorem quiet_of_realPoint {F : Model.ProtocolFamily O} {key : Fin (Fintype.card V) ≃ V}
     {hn : 3 ≤ Fintype.card V} {Δ ΔF H : Time} {hΔ : 0 < Δ} {hΔF : 0 < ΔF} {awake : V → Time → Bool}
-    {rho : Model.Run F (realPoint key hn Δ hΔ ΔF hΔF awake H).env}
-    (hp : rho.point = realPoint key hn Δ hΔ ΔF hΔF awake H)
+    {E : Env V} {rho : Model.Run F E} (hp : rho.point = txPoint key hn Δ hΔ ΔF hΔF awake H 0)
     (hrel : rho.relay = Model.eagerRelay rho.point.env rho.point.faultyAt rho.point.submit)
     (hc : rho.Causal) : Quiet rho := by
   refine ⟨fun v t x hx => ?_, ⟨key ⟨0, by omega⟩, fun t => ?_⟩, hc, hrel⟩
   · change x ∈ rho.point.submit v t at hx
-    rw [hp, realPoint_eq] at hx
+    rw [hp, txPoint_eq] at hx
     dsimp only at hx
     split_ifs at hx
     · exact List.mem_singleton.mp hx
     · cases hx
   · change rho.point.faultyAt t ⊆ _
-    rw [hp, realPoint_eq]
+    rw [hp, txPoint_eq]
 
 section Point
 

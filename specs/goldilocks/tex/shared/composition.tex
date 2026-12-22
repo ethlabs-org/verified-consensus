@@ -29,6 +29,29 @@ AC message when the AC admits it, and an attestation when it passes the
 checks.  This includes the attestations that a block carries: an
 attestation of an accepted block that enters the pool is forwarded as a
 wire object of its own, whether or not another node accepts the block.
+A block is forwarded together with all its accepted ancestors other than
+genesis, oldest first, as one object with the delivery parameter~$\Delta$,
+which the forwarding node signs together with the time of its acceptance.
+The receiver processes these blocks in that order, each as a received block
+(Section~\ref{sec:node}): one that it already holds is refused with no
+effect, and it goes on to the next.  A node may also relay the block alone;
+no guarantee rests on that copy.  The ancestors are needed because the FG
+refuses a block whose parent is missing and keeps no copy of it, and the
+network does not owe a node a second delivery of an object that it has
+received since its latest wake.  If blocks were forwarded only alone, a
+child delivered before its parent would be refused and might never be
+delivered again, and the node would then refuse every descendant of that
+child.  An honest forwarding node's signature and time make the forwarded
+object a new one: the receiver cannot have received it before that node
+accepted the block, for example before the block's slot, when it would refuse
+the block.
+An AC message is forwarded in a new object for the same reason: the AC can
+refuse a message that arrives too early, and the network need not deliver
+that message again.  The forwarding node signs one object, with the delivery
+parameter~$\Delta$, that carries the message as it was signed, with its
+evidence, and the time of its admission.  The receiver processes the carried
+message as a received one.  An attestation needs no such object: its checks
+read neither the clock nor the state, so its first receipt is enough.
 The AC payload of a block carries no signed AC messages, only
 declarations of them (Section~\ref{sec:ac-views}); the AC admits nothing
 from it, and nothing of it is forwarded except the block.  A receipt that is refused is not

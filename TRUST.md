@@ -38,7 +38,7 @@ unchanged.
 | Part | Paths | Rule |
 |---|---|---|
 | Trusted layers | `ConsensusLean/{Init,Core,Spec,Statements,ToMathlib}`, each as `X.lean` and `X/**` | They import only trusted layers, so their closure holds only trusted modules and the pinned base set; it cannot reach proofs, instances, the solution, tests or fixtures. The files, in reading order: [`docs/definition.md`](docs/definition.md#reading-order-the-trusted-files). |
-| Protected layers | `ConsensusLean/Instances/<P>/{Spec,Statements}` (as `X.lean` and `X/**`; today Goldilocks and EpbsGoldilocks), `ConsensusLean/Instances/<P>/AsChainShape.lean`, and `ConsensusLean/Instances/Goldilocks/{NodeAsChainShape,Family}.lean`; the dynamic extension's `ConsensusLean/Dynamic/{Spec,Statements}` and `ConsensusLean/Instances/Goldilocks/Dynasty/{Spec,AsChainShape,NodeAsChainShape,Statements}`; for changing validator sets, `ConsensusLean/Instances/Goldilocks/TableRule/**`, `ConsensusLean/Instances/Goldilocks/DynastyRule/**` and `ConsensusLean/Instances/EpbsGoldilocks/DynastyHost.lean` | Not trusted layers, but on the surface: they import only trusted and protected layers, so the closure of the instance endpoint stays inside the surface. No static layer imports a Dynamic, Dynasty, TableRule or DynastyRule layer. |
+| Protected layers | `ConsensusLean/Instances/<P>/{Spec,Statements}` (as `X.lean` and `X/**`; today Goldilocks and EpbsGoldilocks), `ConsensusLean/Instances/<P>/AsChainShape.lean`, and `ConsensusLean/Instances/Goldilocks/{NodeAsChainShape,Family}.lean`; for changing validator sets, `ConsensusLean/Instances/Goldilocks/TableRule/**` and `ConsensusLean/Instances/Goldilocks/DynastyRule/**` and `ConsensusLean/Instances/EpbsGoldilocks/DynastyHost.lean` | Not trusted layers, but on the surface: they import only trusted and protected layers, so the closure of the instance endpoint stays inside the surface. No static layer imports a TableRule or DynastyRule layer. |
 | Files | `Challenge.lean`, `comparator.json`, `lean-toolchain`, `lake-manifest.json`, `ConsensusLeanTest/ReviewAxioms.lean`, `ConsensusLeanTest/ReviewGuard.lean` | The certified statements, how they are compared, the toolchain and dependency pins, and the statement and axiom pins. |
 
 The list lives in `scripts/boundaries.toml` (`[checks] trusted_paths`); `check-boundaries.py` requires it to cover
@@ -67,12 +67,10 @@ final monotonicity hold on every valid run, and accountable safety up to hash co
 roots, its import closure is `Statements/Protocol`, `Statements/NetService`, `Spec/CallLog` and the rest of the
 ePBS Spec, all protected.
 
-The dynamic extension (weighted, changing FG validator tables from finalized deposit and exit requests) is
-protected but **not certified**: no Challenge root reaches it. Its headlines (`dynamic_goldilocks_correct`, the
-form with excuses, `dynamic_meets_obligations`, `dynamic_premises_realizable`, statements in
-`Instances/Goldilocks/Dynasty/Statements.lean`) are proved lemmas gated like the other proved milestones
-(`proved_milestone_modules`, `ConsensusLeanTest/DynastyAxioms.lean`). A reviewer certifying static Goldilocks or
-ePBS reads none of its files.
+Goldilocks with a changing validator set is protected but **not certified**: no Challenge root reaches it. Its
+headline `GoldilocksDynastyCorrect` (`Instances/Goldilocks/DynastyRule/Headline.lean`) is proved and gated like the
+other proved milestones (`proved_milestone_modules`, `ConsensusLeanTest/MilestoneAxioms.lean`). A reviewer
+certifying static Goldilocks or ePBS reads none of its files.
 
 **Reading the protected files.** The trusted layers have their order in `docs/definition.md`. For the protected
 files, read each surface on its own, in this order:
@@ -83,16 +81,12 @@ files, read each surface on its own, in this order:
 2. EpbsGoldilocks (certified; it reuses the Goldilocks node Spec of step 1, so a change there also reaches it):
    `Instances/EpbsGoldilocks/Spec/{CallLog,Ballots,AC,ForkChoice,Confirmation,Settlement,Reads,Family}`, then
    `Statements/{Protocol,NetService,Correct}`.
-3. Dynamic extension (proved, not certified): `Dynamic/Spec/{Weights,Model,Membership,Binding,Correctness,Shape}`
-   and `Dynamic/Statements.lean`, then `Instances/Goldilocks/Dynasty/Spec/**`, `AsChainShape.lean`,
-   `NodeAsChainShape.lean` and `Statements.lean`.
-4. Changing validator sets (statements; the headline is not proved yet): `Instances/Goldilocks/TableRule/{Spec,
-   Statement,Checkpoint,Host}`, then `Instances/Goldilocks/DynastyRule/{Spec,Headline}`, and for
-   ePBS `Instances/EpbsGoldilocks/DynastyHost.lean`. They read the static files of
-   step 1, and nothing of step 3 except `Dynamic/Spec/{Weights,Membership}`.
+3. Changing validator sets (proved, not certified): `Instances/Goldilocks/TableRule/{Spec,
+   Statement,Checkpoint,Host}`, then `Instances/Goldilocks/DynastyRule/{Spec,Headline}`, and for ePBS
+   `Instances/EpbsGoldilocks/DynastyHost.lean`. They read only the static files of steps 1 and 2.
 
 Each surface has its own snapshot file, `scripts/instance-spec-snapshot/<surface>.txt` (`goldilocks`, `epbs`,
-`dynamic`, `dynasties`, `epbs-dynasties`; a layer's `surface` in `scripts/boundaries.toml`), whose section headers name the module, so a reviewer of
+`dynasties`, `epbs-dynasties`; a layer's `surface` in `scripts/boundaries.toml`), whose section headers name the module, so a reviewer of
 one surface reads only its own diff; `scripts/check.sh --update-snapshot` regenerates them.
 
 **Changes are recorded, not gated.** Every non-merge commit that touches a trusted path carries a line
@@ -113,13 +107,13 @@ change; the comparator cannot replace that reading.
 | Risk | Check (step of `scripts/check.sh`) | What it guarantees |
 |---|---|---|
 | Spec drift | Spec snapshot diff (4) | Every Spec-owned constant (readable text and structural hashes) equals `scripts/spec-snapshot.txt`; a change fails until the snapshot is regenerated and its diff committed. |
-| Protected-surface drift | protected snapshot diff (4) | The same for every protected module, against its surface's file `scripts/instance-spec-snapshot/<surface>.txt` (`goldilocks`, `epbs`, `dynamic`, `dynasties`, `epbs-dynasties`; `check-boundaries.py --inventory-out` lists the modules and their surfaces). |
+| Protected-surface drift | protected snapshot diff (4) | The same for every protected module, against its surface's file `scripts/instance-spec-snapshot/<surface>.txt` (`goldilocks`, `epbs`, `dynasties`, `epbs-dynasties`; `check-boundaries.py --inventory-out` lists the modules and their surfaces). |
 | Dependency drift | pins (0) | Exact toolchain, manifest and revisions, clean checkouts, Lake's resolution. The v4.35.0 upgrade was also audited constant by constant (`docs/checks.md`). |
 | Unfinished proofs, extra axioms | check-decls (3), axiom audit (3b), grep (7) | `sorry` only in the `sorry = true` layers (`Lemmas`, `Proofs.<M>`), never an axiom; every declaration in the closure of `Solution`, of each `proved_milestone_modules` entry and of every test uses only the three standard axioms; no proof `example`s. |
 | Invalid proofs | leanchecker (5), `lake check` (10), comparator (11) | Kernel replay of every leaf module; the default targets exported and replayed with what they use of the dependencies; `Solution` against `Challenge` replayed by Lean's kernel and, with `--paranoid`, by every external kernel bundled with Lean. |
 | Wrong statements proved | review pins (6), comparator config (9), comparator (11) | The review statements are alpha-equal to their source theorems with exact axiom lists; `Solution` proves exactly the statements of `Challenge`, built from Spec alone, with identical reachable constants in both exports. |
 | Layering | `check-boundaries.py` (2) | The import matrix of `scripts/boundaries.toml`, its exceptions and the static reuse API (`[[reuse]]`: exact untrusted, unprotected static modules, per area, and the dynasty module prefixes that may import them; every consumer prefix lies under an `[[independence]]` exclude prefix and no listed module under one); the trusted closure contains only trusted modules. |
-| Static independence | `check-boundaries.py` (2) | Whatever the matrix, its exceptions and the static reuse API allow, the whole import closure of the static Goldilocks surface and of the trusted layers holds no dynasty module and no `Instances/EpbsGoldilocks` module, and that of the ePBS surface and of `Solution` no dynasty module (`[[independence]]` in `scripts/boundaries.toml`). The dynasty modules: `Dynamic`, `Instances/Goldilocks/Dynasty` and the layers only the dynasty proofs use (`Instances/Goldilocks/Lemmas/Dynasty`, `Instances/Goldilocks/Milestones/Statements/Dynasty`, `ProtocolBlocks/Lemmas/FGDynasty`, `ProtocolBlocks/Milestones/Statements/FGDynasty`), and the changing-set files `Instances/Goldilocks/{TableRule,DynastyRule}` and `Instances/Goldilocks/Lemmas/{TableRule,DynastyRule}`, and for ePBS `Instances/EpbsGoldilocks/DynastyHost.lean` and `Instances/EpbsGoldilocks/Lemmas/Dynasty`. No shared static proof layer reaches the changing-set files either (entry "static proofs"). |
+| Static independence | `check-boundaries.py` (2) | Whatever the matrix, its exceptions and the static reuse API allow, the whole import closure of every `ConsensusLean` module outside the dynasty families, of the trusted layers and of `Solution` holds no dynasty module; that of the static Goldilocks surface and of the trusted layers holds no `Instances/EpbsGoldilocks` module either. The families are the `exclude` list of the entry "static" in `scripts/boundaries.toml`; a new directory needs no entry to be checked. A new module that is about dynasties but imports no listed family is not recognised as one. |
 | Cited names | docs (12) | Every `Consensus.…` name in `docs/roadmap.md` and `docs/goldilocks-mapping.md` exists; the trusted-file list of `docs/definition.md` is complete. |
 | Unrecorded trusted change | `review-boundary.sh` | Every non-merge commit touching a trusted path carries its `Trusted-surface:` line. |
 
@@ -161,6 +155,18 @@ Model adequacy assumes one-key-per-validator PKI, sound membership credentials, 
 key/role-binding signatures, the stated delivery service
 (including forwarded adversarial objects and persistent transaction inboxes), known Δ and unit ticks,
 restart/tick/delivery event order and restarts at wakes, and hash collision resistance.
+
+A signature covers the whole object, including everything attached to it: every delivered object whose signer is still
+honest equals one that signer released earlier, with the same attachments in the same order (`Run.Unforgeable`). When
+the network owes a delivery, one deadline covers the whole object, with no limit on its size or on what it carries
+(`Obj.carried`): under partial synchrony, an honest sender's message is held strictly within `ΔAC` (`ΔFG` for FG
+attestation objects) after the later of the GST and the start of the service, by every honest node awake throughout
+(`CommLog.Delivers`, `CommLog.PSync`). Both certified protocols use this. An ePBS node's votes, envelopes and proposals
+carry every signed object in its seen record when it creates them (`transition`, `release` and `act` in
+`EpbsGoldilocks/Spec/Family.lean`). In both protocols, the wrapper that forwards a block contains the sender's own wrapper
+of the parent, and so on back to the child of genesis (`queueAccepted`). So the theorems do not cover fetching missing
+ancestors or evidence, or an honest vote that arrives before what it carries.
+
 All-knowing adversary whose set of compromised validators grows (`EnvPoint.faultyAt`, monotone): a compromise is
 immediate and permanent, with the ordinary signing key (no forward-secure keys, no corruption delay); it takes
 effect before every event of its time; an honest release keeps its provenance after its signer is compromised.
