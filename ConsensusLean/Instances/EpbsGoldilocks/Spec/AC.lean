@@ -7,7 +7,7 @@ public import ConsensusLean.Instances.Goldilocks.Spec.Node.State
 
 namespace Consensus.EpbsGoldilocks
 
-/-- Parameters independent of the run's public delays, population and external selections. -/
+/-- Parameters independent of the run's public delay, population and external selections. -/
 structure EpbsParams where
   k : Nat
   two_le_k : 2 ≤ k

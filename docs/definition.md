@@ -355,7 +355,7 @@ other premises hold.
 
 The delivery rule is normal delivery (`CommLog.Delivers.msgs`):
 
-> every message an honest node sends at `t` is received, strictly before the
+> every ordinary (not slow) message an honest node sends at `t` is received, strictly before the
 > delivery bound, by every honest node that is awake over the delivery
 > interval, and is re-served, strictly before the bound, to nodes that wake
 > later.
@@ -524,7 +524,7 @@ realizable (`outage_witness`); the reviewer reads these as numbers.
 
 A protocol may count participation inside a committee instead of the whole
 population. It declares this with two public fields of `Protocol`, which read
-no state, fault or awake profile and depend only on public delays and
+no state, fault or awake profile and depend only on the public delay and
 population size:
 
 - `participationRole t : Option Role`: the role whose actual selection is the

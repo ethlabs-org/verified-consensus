@@ -35,7 +35,7 @@ release gap `R`, and the outer gap `X`.
   (`11 + healMargin (3·finalSlots + 2) ≤ 4D`, `deep_final`), and so every smaller gap.
   The endpoint and headlines hold at every vote binding, with the stock quorum rule, for calendars
   and schedules satisfying the gap bounds.
-* **Contract** (`goldilocksContract`): the standard thresholds, the FG delay bound, the outage
+* **Contract** (`goldilocksContract`): the standard thresholds, the slow delay, the outage
   numbers, and the progress patterns (`finalWindow A` for the final output, one honest ready
   proposer for the others, in every window of the outer gap). One shared outer gap `X` indexes
   every row; with deep sources on, only the gaps with `11 + healMargin X ≤ 4D` (`DeepAdmits`).
