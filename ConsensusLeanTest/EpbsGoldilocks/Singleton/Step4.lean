@@ -236,7 +236,6 @@ theorem receive_step {R : Req} {nd : Model.Node P1} (h : Inv it1 true 4 (Rs R nd
   obtain ⟨hA, -⟩ := h.act_receive
   have hout : (Family.act nd.st (.receive 4)).2 =
       nd.st.outbox ++ nd.st.forwards.map Family.forwardCandidate := by
-    change (Family.act nd.st (.receive 4)).2 = _
     simp only [Family.act]
     rw [h.inbox, List.foldl_nil]
   have hsplit : run1.signedMsgs 0 (.receive 4) (Family.act nd.st (.receive 4)).2 =
@@ -280,7 +279,6 @@ theorem receive_step {R : Req} {nd : Model.Node P1} (h : Inv it1 true 4 (Rs R nd
     rw [fin1_eq (run1.ownKey 0)]
     rfl
   have hseen : (Family.act nd.st (.receive 4)).1.seen = nd.st.seen := by
-    change (Family.act nd.st (.receive 4)).1.seen = _
     simp only [Family.act]
     rw [h.inbox, List.foldl_nil]
   rw (config := {transparency := .default}) [Run.dutyStep_msgs]

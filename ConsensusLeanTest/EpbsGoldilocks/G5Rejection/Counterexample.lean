@@ -960,19 +960,15 @@ theorem TInv.act {L : Loc} (h : TInv xs L) {d : P3.Duty}
     exact ⟨⟨h1, hs, hr⟩, h2⟩
   · obtain ⟨h1, h2⟩ := hi.act_receive
     refine ⟨⟨h1, ?_, ?_⟩, h2⟩
-    · change (Family.act L (.receive 16)).1.seen = []
-      unfold Family.act; dsimp only; rw [hi.inbox]; exact hs
-    · change (Family.act L (.receive 16)).1.relay = []
-      unfold Family.act; dsimp only; rw [hi.inbox]; exact hr
+    · unfold Family.act; dsimp only; rw [hi.inbox]; exact hs
+    · unfold Family.act; dsimp only; rw [hi.inbox]; exact hr
   · obtain ⟨h1, h2⟩ := hi.act_release
     exact ⟨⟨h1, (release_seen L).trans hs, (release_relay L).trans hr⟩, h2⟩
   · obtain ⟨h1, h2⟩ := hi.act_attest
     refine ⟨⟨h1, ?_, ?_⟩, h2⟩
-    · change (Family.act L .attest).1.seen = []
-      rw [Family.act_attest_of_public L (attest_public_one L)]
+    · rw [Family.act_attest_of_public L (attest_public_one L)]
       dsimp only; split <;> (try split) <;> exact hs
-    · change (Family.act L .attest).1.relay = []
-      rw [Family.act_attest_of_public L (attest_public_one L)]
+    · rw [Family.act_attest_of_public L (attest_public_one L)]
       dsimp only; split <;> (try split) <;> exact hr
   · have he : Family.retry L.pending.length L = L := by rw [hi.pending]; rfl
     change TInv xs {Family.retry L.pending.length L with outbox := [], forwards := []} ∧

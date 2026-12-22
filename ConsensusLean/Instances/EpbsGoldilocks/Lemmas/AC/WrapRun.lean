@@ -190,7 +190,6 @@ theorem dutyStep_wq (r : (epbsSystem ep V).Run) {k : Fin (pubOf r.1).n}
     set Fs := (actSplit nd.st d).2
     have hc : r.2.signedMsgs v d (Family.act nd.st d).2 =
         r.2.signedMsgs v d A ++ Fs.map (sgnFwd r v) := by
-      change r.2.signedMsgs v d (Family.act nd.st d).2 = _
       refine (congrArg (r.2.signedMsgs v d) (act_split nd.st d)).trans ?_
       rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq,
         Model.Run.signedMsgs_eq]
