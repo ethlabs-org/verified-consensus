@@ -284,6 +284,12 @@ theorem Model.Leaders.progress_eq {h m s u}
   obtain rfl : h = (L.progress V).holds := by funext π c a b p x; exact hh π c a b p x
   rfl
 
+/-- Non-framing on one run, from the system-level row. -/
+theorem nonFraming_of_system (hn : (sysOf O F V).HoldsAlways (sysOf O F V).NonFraming)
+    (rho : Run F E) (hv : rho.ExecutionValid) (v : V) (d : Time) (hd : rho.point.HonestAt v d) :
+    ¬ rho.Slashable (evidenceBy rho d) v :=
+  fun hc => hn ⟨E, rho⟩ hv v d hd ((slash_iff rho (untag_evidence rho d) v).2 hc)
+
 /-- The rows of the table that assume no regime, from the system-level rows. -/
 theorem runTable_unconditional
     (hn : (sysOf O F V).HoldsAlways (sysOf O F V).NonFraming)
@@ -295,7 +301,7 @@ theorem runTable_unconditional
       (fun r => (sysOf O F V).AccountablySafe r K.params.α g 0))
     (rho : Run F E) (hv : rho.ExecutionValid) :
     RunTable L K rho (fun _ => False) False (fun _ _ _ => False) (Accountable K rho) where
-  nonFraming v d hd hc := hn ⟨E, rho⟩ hv v d hd ((slash_iff rho (untag_evidence rho d) v).2 hc)
+  nonFraming := nonFraming_of_system hn rho hv
   nested c₁ c₂ g₁ g₂ hc h₁ h₂ := hs c₁ c₂ g₁ g₂ hc h₁ h₂ ⟨E, rho⟩ hv
   finalMonotone g hg := hm g hg ⟨E, rho⟩ hv
   finalAccountable g hg := by

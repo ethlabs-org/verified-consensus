@@ -7,6 +7,7 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Continuation
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Engine.Binding
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Engine.Members
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Frontier.QueryCover
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.HealthyRunStock
 
 public section
 
@@ -37,7 +38,7 @@ variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [Decidab
 /-- **The healed-safety query of a hand-over run**, bounded at the hand-over time `T`: the healthy
 fields are the hand-over's partial synchrony, its health up to `T`, its FG delay bound and the
 health of its selected committees. -/
-abbrev handoverQuery (hn : 1 ≤ Fintype.card V)
+abbrev handoverQuery [S.Stock] (hn : 1 ≤ Fintype.card V)
     {r : (Sys (goldilocks S) V).Run}
     (hv : (Sys (goldilocks S) V).Valid r)
     (hx : ¬ (Sys (goldilocks S) V).Excuse r)
@@ -47,13 +48,15 @@ abbrev handoverQuery (hn : 1 ≤ Fintype.card V)
     (hTh : T ≤ ((Sys (goldilocks S) V).pt r).horizon) :
     HealthyPreparationQueryAt
         S A V := by
-  exact ⟨r, hn, cap, hcap, i, g, T, hv, hx, hTh, ⟨hh.1, hh.2.1, hh.2.2.1⟩, hh.2.2.2.2.2.1⟩
+  exact ⟨r, hn, cap, hcap, i, g, T, hv, hx, hTh, .of_healthyOn
+    (by rw [goldilocksContract_params_eq]; norm_num [Params.standard]) hn hv hTh hh.1 hh.2.1
+      hh.2.2.1 hh.2.2.2.2.2.1⟩
 
 variable {S A V}
 
 /-- **The hand-over query meets the seed's premises**: its heal point is `≥ 0` (it is
 `max g 0 + m·ΔAC`), at most its bound `T`, and progress holds on its `[ready, heal]`. -/
-theorem handover_query_at (hn : 1 ≤ Fintype.card V)
+theorem handover_query_at [S.Stock] (hn : 1 ≤ Fintype.card V)
     {r : (Sys (goldilocks S) V).Run}
     (hv : (Sys (goldilocks S) V).Valid r)
     (hx : ¬ (Sys (goldilocks S) V).Excuse r)
@@ -79,12 +82,12 @@ theorem handover_query_at (hn : 1 ≤ Fintype.card V)
 /-- **The seeded invariant of a healed-safety query** healthy up to its bound `T`, with
 `0 ≤ heal ≤ T` and progress on `[ready, heal]`: a hand-over seed at `T` and a read start
 `t₁ ∈ [t_{r+k}, T]` with `t₁ + 8Δ + 1 ≤ heal`, from which the seeded invariant holds through
-every `b ≥ T` with the reset service, the slot counts from `r` through `b`, the committee counts
+every `b ≥ T` with the reset service, the certificate facts through `b` and the committee counts
 of the run's committees `voteK` from `r` through `b` (their committee facts are the run's,
-`voteK_facts`) and conviction below a third. `t₁` is the later of the record cover's start and
+`voteK_facts`). `t₁` is the later of the record cover's start and
 the drain `t_{r+k}`; both are at least `8Δ + 1` before the heal point (`handover_seed_cover_at`),
 and `t₁` does not depend on `b`. -/
-theorem handover_invariant_at [S.Stock]
+theorem handover_invariant_at
     (Q : HealthyPreparationQueryAt S A V) (h0 : 0 ≤ Q.heal)
     (hb : Q.heal ≤ Q.bound)
     (hp : (Sys (goldilocks S) V).prog
@@ -100,9 +103,8 @@ theorem handover_invariant_at [S.Stock]
         t₁ + 8 * Q.params.Δ + 1 ≤ Q.heal ∧
         ∀ b, Q.bound ≤ b →
           Healing.Growing.ACResetService Q.trace Q.keys Q.gst ΔF →
-          Compose.Growing.SleepyBoundsFrom Q.trace Q.keys r b →
+          FaultyFail Q.trace Q.keys b → CertsAgree Q.trace Q.keys b →
           Compose.Growing.CommitteeBoundsFrom Q.trace Q.keys (voteK S Q.run.2) r b →
-          Compose.Growing.ChainConvictedBelow Q.trace Q.keys →
           Compose.Growing.SeededInvariant Q.trace Q.keys Q.gst r (r + Q.params.k - 1) t₁ b := by
   obtain ⟨r, σ, ΔF, hΔF, hseed, t₀, ht₀T, hdt₀, hlate, hcov⟩ :=
     handover_seed_cover_at S A V Q h0 hb hp fun _ _ hpT hT hd hTb =>
@@ -111,10 +113,10 @@ theorem handover_invariant_at [S.Stock]
   have hΔ := Q.params.toParams.hΔ
   refine ⟨r, σ, ΔF, hΔF, hseed, max t₀ (Q.params.ts (r + Q.params.k : Nat)),
     max_le ht₀T (hdt₀.trans ht₀T),
-    le_max_right _ _, ?_, fun b hTb hsvc hB hKB hcv =>
+    le_max_right _ _, ?_, fun b hTb hsvc hfail hagree hKB =>
       Compose.Growing.seeded_invariant_of_cover_at
         (simTraceAt_goldilocksRun S Q.run.2 Q.hn Q.valid) hpr.noColl hseed
-        hTb hsvc hB hcv hcov
+        hTb hsvc hfail hagree hcov
         (voteK_facts S Q.run.2 Q.hn Q.valid hpr.noColl
           (simTraceAt_goldilocksRun S Q.run.2 Q.hn Q.valid)) hKB⟩
   rw [max_eq_left hdt₀]

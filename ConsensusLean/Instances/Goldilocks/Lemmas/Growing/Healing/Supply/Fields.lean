@@ -197,7 +197,7 @@ theorem committeeHalf_of_committeeFaults {cm : Time → Finset (Fin sp.n)} {βK 
 /-- **The `report_follow` field** at the Goldilocks run interface: after warmup the proposal is
 reported by nodes honest at the delayed report deadline, and the same report is an ancestor of
 later honest proposal heads (`Shadow.PU.Growing.proposal_report_follow_delayed_at`). -/
-theorem goldilocks_report_follow [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
+theorem goldilocks_report_follow {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     {hold : Time} {g ΔF b : Time}
     {s₀ N u M : Nat} {isTop : Prop} {J B : AC.Blk sp.n (List (FG.Att sp.n))} {z : Fin sp.n}
     {kB : Nat} (hβ : βK ≤ 1 / 2)
@@ -255,7 +255,7 @@ theorem goldilocks_report_follow [sp.toParams.fg.StockRule] {cm : Time → Finse
 
 /-- The Goldilocks healing witness, with the committee-start run interface and the exact
 warmup, follow, drain and joined stored-fast-lock origin equations. -/
-theorem goldilocks_ac_healing [sp.toParams.fg.StockRule] {Rg : Nat}
+theorem goldilocks_ac_healing {Rg : Nat}
     (hδ : 3 + (G + 3) / 4 ≤ sp.toParams.δt) :
     goldilocksACHealing sp sign G Rg := by
   let O : ACHealing (goldilocksNode sp) (fun v => v.val)

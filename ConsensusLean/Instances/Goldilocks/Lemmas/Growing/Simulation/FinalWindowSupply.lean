@@ -5,6 +5,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Concrete.Fi
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Run
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.HealedReadAncestry
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.HealthyRunStock
 
 public section
 
@@ -25,7 +26,9 @@ theorem goldilocks_finalWindowSupply (S : Setup) [S.Stock] (A : ContractAssumpti
   intro hv' hc idx gst t hhealthy hp hm hb hr
   let Q : Growing.FinalQueryAt S A V :=
     { run := ⟨E, rho⟩, hn := hn, index := idx, gst := gst, query := t,
-      valid := hv', noCollision := hc, healthy := hhealthy, progress := hp,
+      valid := hv', noCollision := hc, progress := hp,
+      healthy := .of_healthy (S := S) (run := ⟨E, rho⟩)
+        (by rw [goldilocksContract_params_eq]; norm_num [Params.standard]) hn hv' hhealthy,
       mature := hm, bounded := hb, reader := hr }
   obtain ⟨W, hslack, hrunW, hsteps⟩ := Growing.final_window_extract_at S A V Q
   have hrun := simTraceAt_goldilocksRun S rho hn hv'

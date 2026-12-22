@@ -12,6 +12,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SignGap
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Frontier.QueryCover
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.HealthyRunStock
 
 public section
 
@@ -65,8 +66,9 @@ theorem goldilocks_resetHealBudgetSupply (S : Setup) [S.Stock] (A : ContractAssu
       valid := hv'
       noCollision := hnc
       bound_le := le_rfl
-      healthy := ⟨hps, hon, hΔF⟩
-      committeeHealthy := hcom }
+      healthy := .of_healthyOn (S := S) (run := ⟨E, rho⟩)
+        (by rw [goldilocksContract_params_eq]; norm_num [Params.standard])
+        hn hv' le_rfl hps hon hΔF hcom }
   have hΔ : 0 < sp.Δ := sp.toParams.hΔ
   have hheal0 : 0 ≤ Q.heal := by
     change 0 ≤ max gst 0 + ((K S A).params.heal cap idx : Time) * E.ΔAC

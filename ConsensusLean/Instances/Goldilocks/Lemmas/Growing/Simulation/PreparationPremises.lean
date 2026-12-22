@@ -59,7 +59,7 @@ theorem goldilocks_premises_at [S.Stock] (hv : rho.ExecutionValid)
   have hR0 : (0 : Time) ≤ (R : Time) * E.ΔAC := mul_nonneg (Nat.cast_nonneg _) hΔ0.le
   have hrun := simTraceAt_goldilocksRun S rho hn hv
   have hncr := noCollRun_simTraceAt S rho hn hv hnc
-  have haw := Obligations.Growing.healthy_preparation_awake_at (S := S) ⟨E, rho⟩ hn le_rfl hon
+  have haw := Obligations.Growing.healthy_preparation_awake_at (S := S) ⟨E, rho⟩ hn le_rfl hon.2
   have hf := Obligations.Growing.healthy_preparation_faults_at (S := S) ⟨E, rho⟩ hn hβ le_rfl hon
   have hne : (honestKeysAt S rho b).Nonempty := by
     by_contra h
@@ -98,7 +98,6 @@ theorem goldilocks_premises_at [S.Stock] (hv : rho.ExecutionValid)
         rw [Obligations.protoFGDelay_eq] at hs
         exact Healing.Growing.ResetService.toService hs
       awake := fun y t hy hg htb => haw y t hy hg (htb.trans hb)
-      faults := fun t ht htb => hf t ht (htb.trans hb)
       quorum := quorumFacts_of_third (P := sp.toParams) hrun.toLocalRun
         fun t ht htb => hf t ht (htb.trans hb)
       catchUp := Obligations.Growing.catchRun_of_psync_at S rho hn hv hncr
@@ -106,7 +105,7 @@ theorem goldilocks_premises_at [S.Stock] (hv : rho.ExecutionValid)
           hon.2 v u hu hub hvf
       noRestart := fun y k hy hk => by
         have hnr := Obligations.Growing.healthy_preparation_noRestart_at (S := S) ⟨E, rho⟩ hn hv
-          le_rfl hon
+          le_rfl hon.2
         obtain ⟨ℓ, hc, _⟩ := hk
         exact Healing.Growing.noRestartUpTo_iff.mp hnr y k hy ⟨ℓ, hc, ‹_›⟩
           (Obligations.Growing.isCall_time_le_horizon S rho hn hv ⟨_, hc⟩)

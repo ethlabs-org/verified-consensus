@@ -148,7 +148,7 @@ theorem goldilocks_proposalWitnessRefinement (S : Setup) (A : ContractAssumption
     let Q : Growing.ConfirmedQueryAt S A V :=
       { run := ⟨E, rho⟩, hn := hn, cap := cap, nonfinal := hcap, index := idx,
         gst := 0, query := t, valid := hv', noCollision := hnc,
-        regime := .inl ⟨hs, hp, ht⟩, bounded := hb, reader := hr }
+        bounded := hb, reader := hr }
     simpa only [goldilocksRunMap_trace, goldilocksRunMap_honest,
       AdmissibleProposal, goldilocksRunMap_validator, hc, hh, hm] using
       query_proposal_witness S A Q hp (by simpa using ht)
@@ -156,7 +156,7 @@ theorem goldilocks_proposalWitnessRefinement (S : Setup) (A : ContractAssumption
     let Q : Growing.ConfirmedQueryAt S A V :=
       { run := ⟨E, rho⟩, hn := hn, cap := cap, nonfinal := hcap, index := idx,
         gst := gst, query := t, valid := hv', noCollision := hnc,
-        regime := .inr (.inl ⟨hs, hp, ht⟩), bounded := hb, reader := hr }
+        bounded := hb, reader := hr }
     have hready : (Sys (goldilocks S) V).ready (K S A) gst ⟨E, rho⟩ ≤
         (Sys (goldilocks S) V).heal (K S A) cap idx gst ⟨E, rho⟩ := by
       apply ready_le_heal E.ΔAC_pos

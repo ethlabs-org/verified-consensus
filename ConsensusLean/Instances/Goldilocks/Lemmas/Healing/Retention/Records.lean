@@ -60,7 +60,7 @@ theorem record_step_of_run {ini : Fin sp.n → (goldilocksNode sp).State}
 (h)): the finality pair `(h, r)` that `fg_attest` signs (the justification of the entry state at an
 entry whose previous height is justified, or one of its pending pairs) names the entry at height `h`
 of an ancestor-or-self `J` of the source's entry `E` (whose root is the signed `T`). -/
-theorem signed_fin_pair_entry_of_run [sp.toParams.fg.StockRule] {ini}
+theorem signed_fin_pair_entry_of_run {ini}
     (hrun : GoldilocksRun proposer dg H tr ini)
     {y : Fin sp.n} (hy : y ∈ H)
     {k : Nat} {att : FG.Att sp.n} (hs : tr.SignAt y k att) {h r : Nat}

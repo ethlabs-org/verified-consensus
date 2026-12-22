@@ -2,7 +2,6 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.RunCommittee
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PreparationService
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PreparationGap
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.CertsAgree
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.HSSharedOfQuery
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ResetCoefficients
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.RunTransport
@@ -14,7 +13,6 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SignGap
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.BoundariesCover
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.HealthyRun
 
 public section
 
@@ -64,7 +62,7 @@ theorem healthy_preparation_reset_fit_at
     mul_nonneg hr0 (sub_nonneg.mpr hd), hd]
 
 /-- Actual proposals from progress and finite healthy service supply a bounded reset. -/
-theorem healthy_preparation_reset_at [S.Stock]
+theorem healthy_preparation_reset_at
     (Q : HealthyPreparationQueryAt S A V)
     (hb : Q.heal ≤ Q.bound)
     (hp : (Sys (goldilocks S) V).prog
@@ -94,7 +92,7 @@ theorem healthy_preparation_reset_at [S.Stock]
   have htimeoutG : 6 * Q.params.Δ + (Gs : Time) * Q.params.Δ +
       (protoFGDelay (Model.pubOf Q.run.1) + (A.releaseGap : Time) * Q.params.Δ) ≤
       4 * Q.params.Δ * (Q.params.toParams.fg.δt : Time) := by
-    have hd := protoFGDelay_delivery_of_fgDelay S A V Q.run Q.hn Q.healthy.2.2
+    have hd := protoFGDelay_delivery_of_fgDelay S A V Q.run Q.hn Q.healthy.fgDelay
     have hc : (4 : Time) * A.fgSlots + A.releaseGap + Gs ≤ 4 * S.δt := by exact_mod_cast hGsT
     have hG : (0 : Time) ≤ (Gs : Time) * Q.params.Δ := mul_nonneg (Nat.cast_nonneg _) hΔ.le
     change 6 * Q.params.Δ + _ ≤ 4 * Q.params.Δ * (A.fgSlots : Time) at hd
@@ -107,17 +105,14 @@ theorem healthy_preparation_reset_at [S.Stock]
   have hrun := simTraceAt_goldilocksRun S Q.run.2 Q.hn Q.valid
   have hnc := noCollRun_simTraceAt S Q.run.2 Q.hn Q.valid Q.noCollision
   have hstart := simIni_eq_runStart S Q.run.2 Q.hn Q.valid ▸ hrun
-  have hcf := committeeFaultsUpTo_of_healthyOn S Q.run.2 Q.hn Q.valid Q.committeeHealthy
+  have hcf := committeeFaultsUpTo_of_healthyOn S Q.run.2 Q.hn Q.valid Q.healthy.committee
   have hβ : (K S A).params.βK ≤ 1 / 2 := by rw [goldilocksContract_params_eq]; exact le_rfl
   have hs := healthy_preparation_service_at Q.run Q.hn Q.valid Q.noCollision Q.bound_le
-    Q.healthy.1 (signed_row_service_psync_at S Q.run.2 Q.hn Q.valid
-      (Obligations.releaseGapAt_of_assumptions A _ Q.hn)) (fun _ => Q.healthy.2.1.2)
+    Q.healthy.sync (signed_row_service_psync_at S Q.run.2 Q.hn Q.valid
+      (Obligations.releaseGapAt_of_assumptions A _ Q.hn)) (fun _ => Q.healthy.awake)
     (add_pos_of_pos_of_nonneg (protoFGDelay_pos _) hRΔ)
     (le_add_of_nonneg_left (protoFGDelay_pos _).le)
-  have haw := healthy_preparation_awake_at Q.run Q.hn Q.bound_le Q.healthy.2.1
-  have hf : ∀ t, 0 ≤ t → t ≤ Q.bound → 3 * (Q.keys t)ᶜ.ncard ≤ Q.params.n - 1 :=
-    healthy_preparation_faults_at Q.run Q.hn
-      (by rw [goldilocksContract_params_eq]; norm_num [Params.standard]) Q.bound_le Q.healthy.2.1
+  have haw := healthy_preparation_awake_at Q.run Q.hn Q.bound_le Q.healthy.awake
   have hfit := healthy_preparation_reset_fit_at S A V Q
   have hready : Q.ready =
       max Q.gst 0 + (Sys (goldilocks S) V).cDur (K S A) Q.run + 1 := rfl
@@ -162,7 +157,7 @@ theorem healthy_preparation_reset_at [S.Stock]
       exact S.committeeSize_pos _ Q.hn)
   have hcatch := healthy_repair_catch_at S A V Q
       (by linarith only [hgr, h4B, hb, hΔ])
-  have hnr := healthy_preparation_noRestart_at Q.run Q.hn Q.valid Q.bound_le Q.healthy.2.1
+  have hnr := healthy_preparation_noRestart_at Q.run Q.hn Q.valid Q.bound_le Q.healthy.awake
   have haw' : ∀ y ∈ Q.keys Q.bound, ∀ t, AC.gbar Q.gst ≤ t →
       t ≤ Q.bound → (Q.trace.upTo Q.bound).awake y t := by
     intro y hy t ht htb
@@ -182,8 +177,8 @@ theorem healthy_preparation_reset_at [S.Stock]
   have hPr := Generic.premises_truncH (b := Q.bound)
     (sg := fun v : (goldilocksNode Q.params).Msg => v.val)
     (proposer := runProposer S Q.run.2 Q.hn) hcf hnc
-    ⟨hs.deltaF, hs.message, hs.block, hs.relay, hs.signedRow, hs.hold_le⟩ haw hf
-    (quorumFacts_of_third hrun.toLocalRun hf)
+    ⟨hs.deltaF, hs.message, hs.block, hs.relay, hs.signedRow, hs.hold_le⟩ haw
+    ⟨Q.healthy.faulty, Q.healthy.pass, Q.healthy.agree, Q.healthy.entry⟩
     hrun.time_mono hcatch
     (fun y k hy hr hk => Healing.Growing.noRestartUpTo_iff.mp hnr y k hy hr hk)
     ((Generic.timeout_grid_equation _ hgrid).mpr htimeout) (Generic.slotLen_of_grid hgrid)
@@ -283,11 +278,8 @@ theorem healthy_preparation_reset_at [S.Stock]
     have h1 : (1 : Time) ≤ Q.params.Δ := Int.add_one_le_iff.2 hΔ
     ring_nf at hab' e1 e2 e3 e4 hz hGΔ ⊢
     linarith
-  have health := HealthyRun.of_healthyOn (K := K S A)
-    (by rw [goldilocksContract_params_eq]; norm_num [Params.standard]) Q.hn Q.valid Q.bound_le
-    Q.healthy.1 Q.healthy.2.1 Q.healthy.2.2 Q.committeeHealthy
   refine ⟨_, a, Healing.Growing.resetPremisesUpTo_of_reset_cover_at
-    hstart hnc hs haw health.faulty health.agree hf ha ha0
+    hstart hnc hs haw Q.healthy.faulty Q.healthy.agree ha ha0
     (hab.trans (hBGh.trans hb)) ⟨j, hj, hjt⟩ hcatch hnr
     htimeout hH
     (runCommittee_facts S Q.run.2 Q.hn Q.valid hnc)

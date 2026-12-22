@@ -94,7 +94,7 @@ private theorem healthy_read_label_at (D : RepairSchedule tr H proposer dg g b c
 the reader's updates of labels past the join due by its read time made before its read cut, the
 read is its effective record, from the live candidates, the live chain and the mature-or-anchor
 source through `read_eq_record_of_current_votes_at`. -/
-theorem current_record_read_of_context_at [sp.toParams.fg.StockRule]
+theorem current_record_read_of_context_at
     (D : RepairSchedule tr H proposer dg g b cm βK)
     {O : RepairOpening D} {y : Fin sp.n} {n : Nat} {t : Time} (C : RepairReadContext D O y n t)
     (hupd : ∀ u : Nat, sp.ts (sp.slot (AC.gbar g) + 1 : Nat) ≤ sp.ts u →
@@ -242,7 +242,7 @@ theorem healthy_current_read_context_at (Q : HealthyPreparationQueryAt S A V)
 /-- **The current-record read**: a ready engine reader from the heal point, read at its read
 point within the query's bound, reads its effective record; its updates are due by its stored
 clock (`update_before_stored_clock_at`). -/
-theorem healthy_current_record_read_at [S.Stock]
+theorem healthy_current_record_read_at
     (Q : HealthyPreparationQueryAt S A V)
     (D : HealthyRepairScheduleAt S A V Q)
     (O : HealthyRepairOpeningAt S A V Q D) {v : V} {i : Nat}

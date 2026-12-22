@@ -111,6 +111,27 @@ private theorem vote_origin_label_le_at {ini}
       push_cast at hti
       linarith
 
+/-- **A held row signed while honest was signed before the reader accepted its block**, while its
+signer was honest. -/
+theorem signed_before_accept_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+    {y : Fin sp.n} {i : Nat} {t : Time} (ht : 0 ≤ t) (hi : ∀ q < i, tr.time q ≤ t) (hy : y ∈ H t)
+    {Z : AC.Blk sp.n (List (FG.Att sp.n))} (hZ : Z ∈ (tr.state y i).fg.tree) {a : FG.Att sp.n}
+    (ha : a ∈ Z.fgPayload) (hs : ∃ j < i, tr.SignAt a.val j a ∧ a.val ∈ H (tr.time j)) :
+    ∃ m < i, tr.AcceptAt y m Z ∧ ∃ k < m, tr.SignAt a.val k a ∧ a.val ∈ H (tr.time k) := by
+  obtain ⟨j, -, hsig, hjH⟩ := hs
+  have hZ' : Z ∈ ((tr.upTo t).state y i).fg.tree := by
+    rw [Trace.upTo_state _ y hi]; exact hZ
+  rcases Compose.tree_cases (hrun.upTo ht).toLocalRun hy hZ' with rfl | ⟨m, hmi, hm⟩
+  · cases ha
+  replace hm := ((RunTrace.upTo_acceptAt tr).mp hm).2
+  refine ⟨m, hmi, hm, ?_⟩
+  by_cases hjm : j < m
+  · exact ⟨j, hjm, hsig, hjH⟩
+  · have havm := hrun.antitone (hrun.time_mono (Nat.le_of_not_gt hjm)) hjH
+    obtain ⟨k, hkm, hk⟩ := hrun.att_unforgeable y m a (hrun.antitone (hi m hmi) hy)
+      (Or.inr ⟨Z, ⟨true, hm⟩, ha⟩) havm
+    exact ⟨k, hkm, hk, hrun.antitone (hrun.time_mono hkm.le) havm⟩
+
 /-- **Sources at a vote have labels at most `s`.** At an honest slot-`(s+1)` vote, the named block
 of a held row signed while honest has a source at genesis or below an origin of label at most
 `s`. -/
@@ -127,23 +148,11 @@ theorem vote_row_sources_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr
         ∃ D ∈ tr.HonestBlocksAt H, Anc (tr.HonestBlocksAt H) B D ∧
           (D.root = sp.genesisRoot ∨
             ∃ C j, OriginBefore tr H C j i ∧ j ≤ s ∧ Anc (tr.HonestBlocksAt H) D C) := by
-  intro Z hZ a ha ⟨j, hji, hsig, hjH⟩ B hB hBr
+  intro Z hZ a ha hrow B hB hBr
   have facts := SleepyKernel.historical_facts hrun hnc hF
   have hti0 := hrun.time_nonneg i
   have hit : ∀ q < i, tr.time q ≤ tr.time i := fun q hq => hrun.time_mono hq.le
-  have hZ' : Z ∈ ((tr.upTo (tr.time i)).state y i).fg.tree := by
-    rw [Trace.upTo_state _ y hit]; exact hZ
-  rcases Compose.tree_cases (hrun.upTo hti0).toLocalRun hy hZ' with rfl | ⟨m, hmi, hm⟩
-  · cases ha
-  replace hm := ((RunTrace.upTo_acceptAt tr).mp hm).2
-  -- the row was signed before the voter accepted its block
-  obtain ⟨k, hkm, hk, hkH⟩ : ∃ k < m, tr.SignAt a.val k a ∧ a.val ∈ H (tr.time k) := by
-    by_cases hjm : j < m
-    · exact ⟨j, hjm, hsig, hjH⟩
-    · have havm := hrun.antitone (hrun.time_mono (Nat.le_of_not_gt hjm)) hjH
-      obtain ⟨k, hkm, hk⟩ := hrun.att_unforgeable y m a (hrun.antitone (hit m hmi) hy)
-        (Or.inr ⟨Z, ⟨true, hm⟩, ha⟩) havm
-      exact ⟨k, hkm, hk, hrun.antitone (hrun.time_mono hkm.le) havm⟩
+  obtain ⟨m, hmi, hm, k, hkm, hk, hkH⟩ := signed_before_accept_at hrun hti0 hit hy hZ ha hrow
   have hki : k < i := hkm.trans hmi
   obtain ⟨D, B', hD, hB', hr, hBD, -, -, -, ho⟩ :=
     SleepyKernel.Historical.signed_source_entry facts ((hit k hki).trans hib) hkH hk
