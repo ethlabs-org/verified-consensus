@@ -57,7 +57,7 @@ theorem final_latency_gap_at (Q : FinalQueryAt S A V) :
 
 /-- Final-window extraction with calendar-delayed reports. The gap is paid once, at the report
 deadline; report-to-row supply has delay zero. -/
-theorem final_window_extract_of_gap_delayed_at [S.Stock]
+theorem final_window_extract_of_gap_delayed_at
     (Q : FinalQueryAt S A V)
     {c G : Nat} (hc2 : 2 ≤ c)
     (h3c : 3 * c ≤ S.δt) (hpat : (finalWindow A).offsets = [0, c, 2 * c, 3 * c])
@@ -116,11 +116,11 @@ theorem final_window_extract_of_gap_delayed_at [S.Stock]
     exact_mod_cast this
   have hbudget : 4 * Q.params.Δ * c ≤ 4 * Q.params.Δ * Q.params.toParams.fg.δt :=
     mul_le_mul_of_nonneg_left hcδ (by linarith)
-  have hh₀ := seed_height_held_delayed_at hreset hcal hs hhold hδ2 (hgap u hRu huh)
+  have hh₀ := seed_height_held_delayed_at hreset Q.healthy.pass hcal hs hhold hδ2 (hgap u hRu huh)
     (hdel.trans hbudget) (hrelay.trans hbudget) hPs hu0 hRu hgu (hP 0) hus' hb₀ hgSu
   have hmono : ∀ m n : Nat, m ≤ n → Q.params.ts m ≤ Q.params.ts n := fun m n h =>
     (AC.ts_le_iff Q.params).2 (by exact_mod_cast h)
-  have hsteps := anchorSteps_gap_delayed_at hreset hcal hs hhold hc2 hdel hrelay
+  have hsteps := anchorSteps_gap_delayed_at hreset Q.healthy.pass hcal hs hhold hc2 hdel hrelay
     (s₀ := s₀) (fun s hlo hhi => hgap s (hR.trans (hmono _ _ hlo))
       ((hmono _ _ (by omega)).trans hb3)) (P := P) hP hR hb3 hgS₀ hh₀
   have hready : ∀ i, Regimes.Growing.ReadyAt Q.trace H

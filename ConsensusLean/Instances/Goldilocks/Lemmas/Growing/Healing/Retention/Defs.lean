@@ -133,9 +133,6 @@ structure ResetPremisesUpTo (proposer : Nat → Fin sp.n)
   /-- A finality count names the block of every certificate that leaves its height, and two
   justifications of one height name one block. -/
   agree : CertsAgree tr H b
-  /-- Read only by healthy proofs that still count the faulty validators; `faulty` and `agree`
-  replace it. -/
-  faults : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1
   reset : IsReset tr H g a
   reset_le : a ≤ b
   snapshot : ∃ k, FirstCutAfter tr k (cutZ sp.toParams g) ∧ tr.time k ≤ b

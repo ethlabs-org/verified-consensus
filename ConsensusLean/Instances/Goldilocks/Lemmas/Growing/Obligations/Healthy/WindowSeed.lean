@@ -8,7 +8,6 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.Ope
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.Seed
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SeedHeight
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Supply.Fields
-import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockGeometry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SourceCover
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.OperationalPersistence
@@ -43,9 +42,10 @@ premises through `b` (`ḡ_S ≤ t_u + 6Δ`), an honest seed proposal `Q` at slo
 `drainTime a ≤ t_u` and `ḡ + 4Δ ≤ t_u`, and an honest proposal `P₀` at slot `s₀ ≥ u + δt` with
 `t_{s₀} ≤ b` (`2 ≤ δt`): every holder of `P₀` honest at an observation time `t` after its earlier
 cuts has `H_z + 2 ≤ σ[P₀].h`. -/
-private theorem seed_height_of_reports_at [sp.toParams.fg.StockRule] {g ΔR a b gS ΔF hold : Time}
+private theorem seed_height_of_reports_at {g ΔR a b gS ΔF hold : Time}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔR a b cm βK hold)
+    (hpass : HonestPass tr H b)
     (hs : Healing.Growing.HSSharedUpTo tr H dg gS ΔF b hold)
     (hhold : 0 ≤ hold)
     (hδ : 2 ≤ sp.toParams.fg.δt) {u s₀ : Nat} {Q P₀ : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -177,7 +177,6 @@ private theorem seed_height_of_reports_at [sp.toParams.fg.StockRule] {g ΔR a b 
     have heq := hcoh.1 hQH ⟨_, kQ + 1, tr.time kQ, hrun.time_nonneg kQ, hleQ, hpQ, hG⟩ hg
     have hz : Q.slot = 0 := by rw [heq]; rfl
     omega
-  have hubGh : sp.ts u + 6 * sp.Δ + G * sp.Δ + hold ≤ b := by linarith [hs.sync.hold_le]
   have hr1 := Healing.Growing.fg_reachable_at hrun h0 hle1 hpH
   have hstep : sp.toParams.fg.stateTransition
       ((tr.state (proposer s₀) kX).fg.σ Pr.root) P₀.fgView =
@@ -190,9 +189,7 @@ private theorem seed_height_of_reports_at [sp.toParams.fg.StockRule] {g ΔR a b 
     exact hs
   classical
   -- the nodes honest at the proposal pass at `Pr`
-  have hpass : sp.toParams.quorum.On ((tr.state (proposer s₀) kX).fg.σ Pr.root).chain
-      (Finset.univ.filter (· ∈ H (tr.time kX))) :=
-    honest_on_of_faults (hp.faults _ h0 (by rw [htk]; exact hb)) _
+  have hOn := hpass _ _ _ _ hpH (by rw [htk]; exact hb) hkX hPr hpar
   have hdX : sp.ts u + 6 * sp.Δ + G * sp.Δ + hold ≤ tr.time kX := by
     rw [htk]; linarith [hs.sync.hold_le]
   apply Generic.seed_height_of_reports
@@ -200,7 +197,7 @@ private theorem seed_height_of_reports_at [sp.toParams.fg.StockRule] {g ΔR a b 
     (d := sp.ts u + 6 * sp.Δ + G * sp.Δ + hold) hubG h0 (by rw [htk]; exact hb) hle0 hpH hQst
     hQPrs hQh hstep
     (sp.toParams.quorum.mono
-      (Finset.monotone_filter_right _ fun _ _ h => hrun.antitone hdX h) hpass)
+      (Finset.monotone_filter_right _ fun _ _ h => hrun.antitone hdX h) hOn)
     ?_ hrun.time_nonneg (fun _ _ h => hrun.time_mono h.le) hcross ?_ ?_
   · rcases hcover hQH hQs hu hPg
         (fun y j e hy hv hjb hs' => hun y j e hy hv hs' hjb) hgu hR1 hubG with
@@ -254,9 +251,10 @@ private theorem seed_height_of_reports_at [sp.toParams.fg.StockRule] {g ΔR a b 
     omega
 
 /-- Seed height from a calendar whose reports arrive within the timeout budget. -/
-theorem seed_height_delayed_at [sp.toParams.fg.StockRule] {g ΔR a b gS ΔF hold : Time}
+theorem seed_height_delayed_at {g ΔR a b gS ΔF hold : Time}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔR a b cm βK hold)
+    (hpass : HonestPass tr H b)
     {sign : Fin sp.n → Time → Bool} (hcal : RunTrace.SignCalendarAt tr proposer dg H sign)
     (hs : Healing.Growing.HSSharedUpTo tr H dg gS ΔF b hold)
     (hhold : 0 ≤ hold)
@@ -272,15 +270,16 @@ theorem seed_height_delayed_at [sp.toParams.fg.StockRule] {g ΔR a b gS ΔF hold
     (hgS : gbar gS ≤ sp.ts u + 6 * sp.Δ) :
     ∀ y k t, 0 ≤ t → (∀ q < k, tr.time q ≤ t) → y ∈ H t → P₀ ∈ (tr.state y k).fg.tree →
       Healing.Growing.HZ tr H g + 2 ≤ ((tr.state y k).fg.σ P₀.root).h :=
-  seed_height_of_reports_at hp hs hhold hδ
+  seed_height_of_reports_at hp hpass hs hhold hδ
     (fun hQH hQs hu hQg hun hgu hR hb =>
       Healing.Growing.report_cover_delayed_of_unanimous_at hp hcal hgap
         hQH hQs hu hQg hun hgu hR hb) htd hcr hQ hu hR hgu hP₀ hus hb hgS
 
 /-- The delayed seed-height bound at an honest holder just after its proposal cut. -/
-theorem seed_height_held_delayed_at [sp.toParams.fg.StockRule] {g ΔR a b gS ΔF hold : Time}
+theorem seed_height_held_delayed_at {g ΔR a b gS ΔF hold : Time}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔR a b cm βK hold)
+    (hpass : HonestPass tr H b)
     {sign : Fin sp.n → Time → Bool} (hcal : RunTrace.SignCalendarAt tr proposer dg H sign)
     (hs : Healing.Growing.HSSharedUpTo tr H dg gS ΔF b hold)
     (hhold : 0 ≤ hold)
@@ -298,7 +297,7 @@ theorem seed_height_held_delayed_at [sp.toParams.fg.StockRule] {g ΔR a b gS ΔF
       Healing.Growing.HZ tr H g + 2 ≤ ((tr.state y k).fg.σ P₀.root).h := by
   obtain ⟨kX, -, hm, ht, hXm⟩ := proposal_held_at hp.run hp.noColl hP₀
   refine ⟨_, kX + 1, ht ▸ hm, hXm,
-    seed_height_delayed_at hp hcal hs hhold hδ hgap htd hcr hQ hu hR hgu hP₀ hus hb hgS _
+    seed_height_delayed_at hp hpass hcal hs hhold hδ hgap htd hcr hQ hu hR hgu hP₀ hus hb hgS _
       (kX + 1) (tr.time kX) (hp.run.time_nonneg kX)
       (fun _ hq => hp.run.time_mono (by omega)) hm hXm⟩
 
