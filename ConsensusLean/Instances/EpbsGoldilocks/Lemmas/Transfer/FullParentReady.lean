@@ -134,18 +134,21 @@ private theorem node_onBlock_blocks (self : Fin p.n)
   · rename_i fg hf
     exact Or.inr (store_onBlock_blocks hf)
 
-/-- The blocks after an admission: unchanged, or exactly one new block on an admitted item. -/
-private def IngestBlocks (L : Family.Local ep p) (o : Wire.Object p.n)
-    (U : Family.Local ep p) : Prop :=
+/-- The blocks after an admission: unchanged, or exactly one new block, whose parent is held and,
+if the block binds the parent's payload, has it ready. -/
+private def IngestBlocks (L U : Family.Local ep p) : Prop :=
   U.node.fg.blocks = L.node.fg.blocks ∨
-    ∃ (i : Wire.Item p.n) (B : Beacon p.n), ¬ Family.missingDependency L o ∧
-      o.msg = .item i ∧ B.parent = some (Wire.parentRoot ep.genesisRoot i.parent) ∧
+    ∃ (i : Wire.Item p.n) (B : Beacon p.n), (∃ Q,
+        L.node.fg.blocks (Wire.parentRoot ep.genesisRoot i.parent) = some Q ∧
+        (i.header.parentPayload = some Q.acPayload.bid.digest →
+          ReadyPayload Q L.node.ac.holds L.node.ac.sampled id)) ∧
+      B.parent = some (Wire.parentRoot ep.genesisRoot i.parent) ∧
       B.acPayload.parentPayload = i.header.parentPayload ∧
       L.node.fg.blocks B.root = none ∧
       U.node.fg.blocks = Function.update L.node.fg.blocks B.root (some B)
 
 private theorem ingest_blocks (L : Family.Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) : IngestBlocks L o (Family.ingest L o ds) := by
+    (ds : List (Wire.Item p.n × Nat)) : IngestBlocks L (Family.ingest L o ds) := by
   classical
   unfold Family.ingest
   dsimp only
@@ -171,9 +174,15 @@ private theorem ingest_blocks (L : Family.Local ep p) (o : Wire.Object p.n)
   · exact Or.inl rfl
   · rename_i i hi
     split
-    · rename_i k s dg _ _
+    · rename_i k s dg ha _
       split
-      · let B := i.beacon ep.genesisRoot dg k
+      · rename_i accepted
+        obtain ⟨Q, env, hQ, -, hE, hc, hb⟩ := accepted.2.2.2.1
+        have hready : i.header.parentPayload = some Q.acPayload.bid.digest →
+            ReadyPayload Q L.node.ac.holds L.node.ac.sampled id := fun he => by
+          by_contra hn
+          exact hmiss ⟨i, k, s, env, hi, ha, hE, hc, by rw [hQ]; exact ⟨hb, he, hn⟩⟩
+        let B := i.beacon ep.genesisRoot dg k
         let held := i.header.heads.held.filter fun v => v.slot + 1 = s
         let decl := Function.update L.node.ac.declarations B.root
           ⟨held, i.header.heads.support ∩ held⟩
@@ -184,19 +193,23 @@ private theorem ingest_blocks (L : Family.Local ep p) (o : Wire.Object p.n)
         have hw : W.node.fg.blocks = L.node.fg.blocks ∨ (L.node.fg.blocks B.root = none ∧
             W.node.fg.blocks = Function.update L.node.fg.blocks B.root (some B)) :=
           node_onBlock_blocks U.key U.node U.time B
-        have hW : IngestBlocks L o W := by
+        have hW : IngestBlocks L W := by
           rcases hw with hw | ⟨hn, hw⟩
           · exact Or.inl hw
-          · exact Or.inr ⟨i, B, hmiss, hi, rfl, rfl, hn, hw⟩
-        change IngestBlocks L o (if W.node.fg.blocks B.root = some B then _ else W)
+          · exact Or.inr ⟨i, B, ⟨Q, hQ, hready⟩, rfl, rfl, hn, hw⟩
+        change IngestBlocks L (if W.node.fg.blocks B.root = some B then _ else W)
         split <;> exact hW
       · exact Or.inl rfl
     · exact Or.inl rfl
 
 theorem ingest {L : Family.Local ep p} (h : FullParentsReady L) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) : FullParentsReady (Family.ingest L o ds) := by
-  -- STUB M3
-  sorry
+  have ho := observations_ingest L o ds
+  have he := (receipts_ingest L o ds).2.1
+  rcases ingest_blocks L o ds with hb | ⟨i, B, ⟨Q, hP, hready⟩, hp, hpp, hn, hb⟩
+  · exact h.keep hb he ho
+  · have hr : Q.root = Wire.parentRoot ep.genesisRoot i.parent := h.1 _ _ hP
+    exact h.add B hn hb he ho Q (hr ▸ hP) (hr ▸ hp) fun hb' => hready (hpp ▸ hb')
 
 private theorem node_release (L : Family.Local ep p) : (Family.release L).node = L.node := by
   simp only [Family.release]

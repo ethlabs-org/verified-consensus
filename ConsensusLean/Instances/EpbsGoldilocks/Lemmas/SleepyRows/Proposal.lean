@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Carried
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SeenKnown
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SeatCast
 import ConsensusLean.Lemmas.Model.Candidates
@@ -201,8 +202,130 @@ theorem ready_proposer_proposes (hv : (epbsSystem ep V).Valid r) {s : Nat} (hs :
     (hready : ReadyRead ep r (r.2.key k) (4 * r.1.ΔAC * s)) :
     ∃ i B, Proposed ep r i B ∧ B.proposer = k ∧ B.slot = s ∧
       B.input = Blocks.encodeTxs (Model.mempool r.2.inbox (r.2.key k) (4 * r.1.ΔAC * s)) := by
-  -- STUB M3
-  sorry
+  classical
+  let P := protoOf (epbsFamily ep) r.1
+  let v := r.2.key k
+  let t : Time := 4 * r.1.ΔAC * s
+  have hkv : r.2.ownKey v = k := r.2.key.symm_apply_apply k
+  have hΔ := r.1.ΔAC_pos
+  obtain ⟨ht0, hth, hhon, hawk⟩ := hready
+  have hc : (epbsSystem ep V).cDur (epbsContract ep) r = 19 * r.1.ΔAC := rfl
+  have hawake : r.1.awake v t = true := hawk t (max_le ht0 (by rw [hc]; linarith)) le_rfl
+  obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp (hv.tick_total v t ht0 hth hhon hawake)
+  let nd := r.2.stateBefore i v
+  let X := Blocks.encodeTxs (mempool r.2.inbox v t)
+  let pre : Model.Node P := ⟨P.clock nd.st t (mempool r.2.inbox v t), nd.seen⟩
+  let mid := (r.2.dutyStep v pre (.tick t)).1
+  have hmid : mid = (r.2.runDuties v pre [.tick t]).1 := rfl
+  -- the proposal duty sees the clock's input, time and restart stamp
+  let Q : P.State → Prop := fun L => L.node.ac.input = X ∧ L.time = t ∧
+    L.node.ac.restartTime = nd.st.node.ac.restartTime
+  have hQ : Q mid.st := by
+    rw [hmid]
+    refine r.2.runDuties_invariant Q v [.tick t] pre ?_ ?_ ⟨rfl, rfl, rfl⟩
+    · intro L d hd hL
+      obtain rfl := List.mem_singleton.mp hd
+      exact ⟨(input_act_tick L t).trans hL.1,
+        (congrArg Prod.snd (Family.act_key_time L (.tick t))).trans hL.2.1,
+        (act_restartTime L _).trans hL.2.2⟩
+    · intro L o ds _ hL
+      exact ⟨(input_recordOwn L o ds).trans hL.1,
+        (congrArg Prod.snd (Family.recordOwn_key_time L o ds)).trans hL.2.1,
+        (recordOwn_restartTime L o ds).trans hL.2.2⟩
+  obtain ⟨hinput, htime, hrestart⟩ := hQ
+  have hjoin : AC.joined (Family.params mid.st) (eraseState mid.st.node.ac) mid.st.time := by
+    change mid.st.node.ac.restartTime ≤ (((Family.params mid.st).ts
+      (((Family.params mid.st).slot mid.st.time : Nat) - 1 : Int) : Time) : WithBot Time)
+    rw [htime, hrestart, slot_at_start]
+    change (Reads.atCut r v i).node.ac.restartTime ≤
+      ((4 * r.1.ΔAC * (((s : Nat) : Int) - 1) : Time) : WithBot Time)
+    rcases restartTime_atCut (r := r) v i with h | ⟨j, hj, u, he, h⟩
+    · rw [h]; exact bot_le
+    rw [h, WithBot.coe_le_coe]
+    have hmem : Event.restart v u ∈ r.2.events := List.mem_of_getElem? he
+    obtain ⟨hu0, hwk, hsl⟩ := hv.restart_at_wake v u hmem
+    obtain ⟨hil, e2⟩ := List.getElem?_eq_some_iff.mp hi
+    obtain ⟨hjl, e1⟩ := List.getElem?_eq_some_iff.mp he
+    have hut : u ≤ t := by
+      have hkey := List.pairwise_iff_getElem.mp hv.sorted j i hjl hil hj
+      rw [e1, e2] at hkey
+      rcases hkey with h | h
+      · exact h.le
+      · exact h.1.le
+    have hlt : u - 1 < max 0 (t - 19 * r.1.ΔAC - 1) := by
+      by_contra hge
+      have h2 : r.1.awake v (u - 1) = true :=
+        hawk (u - 1) (by rw [hc]; exact not_lt.mp hge) (by linarith)
+      rw [h2] at hsl
+      exact Bool.noConfusion hsl
+    have hlt' := Int.add_one_le_of_lt hlt
+    have : u - 1 < t - 19 * r.1.ΔAC - 1 := by
+      rcases max_cases 0 (t - 19 * r.1.ΔAC - 1) with ⟨hm, _⟩ | ⟨hm, _⟩ <;> rw [hm] at hlt' <;>
+        linarith
+    change u ≤ 4 * r.1.ΔAC * (((s : Nat) : Int) - 1)
+    have : (t : Int) = 4 * r.1.ΔAC * (s : Int) := rfl
+    nlinarith
+  -- the proposal duty emits one item, of slot `s`, carrying the clock's input
+  obtain ⟨dh, hdh⟩ : ∃ dh, (Goldilocks.Node.acProposal mid.st.node mid.st.time).2.2 = some dh := by
+    cases hp : (Goldilocks.Node.acProposal mid.st.node mid.st.time).2.2 with
+    | some dh => exact ⟨dh, rfl⟩
+    | none =>
+      exfalso
+      change (AC.proposal (Family.params mid.st) (eraseState mid.st.node.ac)
+        (eraseFrame (Goldilocks.Node.frame mid.st.node)) mid.st.time).2 = none at hp
+      unfold AC.proposal at hp
+      rw [ite_eq_right (not_not.mpr hjoin)] at hp
+      cases hp
+  obtain ⟨d, h⟩ := dh
+  let ev := AC.proposalEvidence (Family.params mid.st) (eraseState mid.st.node.ac)
+    (eraseFrame (Goldilocks.Node.frame mid.st.node)) mid.st.time
+  let it : Wire.Item (Fintype.card V) := ⟨Wire.parentRef ep.genesisRoot d.head.root, s,
+    mid.st.node.ac.input, mid.st.node.fg.proposalAttestations d.head,
+    {h with paymentEvidence := ev}⟩
+  obtain ⟨cs, hact⟩ : ∃ cs, (Family.act mid.st (.propose s)).2 = [(.item it, cs)] := by
+    simp only [Family.act, hdh]
+    exact ⟨_, rfl⟩
+  let obj : Wire.Object (Fintype.card V) := .mk (.signed k (.proposer s)) (.item it) cs
+  have hsel : r.2.ownKey v ∈ r.2.sel (P.role (.propose s)) := by rw [hkv]; exact hk
+  have hcand : r.2.signedCandidate v (.propose s) (P.act mid.st (.propose s)).2 = [obj] := by
+    have hsel' : r.2.ownKey v ∈ r.2.sel (P.candidateRole (.propose s) (.item it)) := by
+      rw [hkv]; exact hk
+    unfold Run.signedCandidate
+    rw [ite_eq_left hsel]
+    change List.filterMap _ (Family.act mid.st (.propose s)).2 = _
+    rw [hact]
+    have hc : P.candidateRole (.propose s) (.item it) = .proposer s := rfl
+    simp only [hkv]
+    dsimp only [List.filterMap]
+    split
+    · rename_i hh
+      split at hh
+      · cases hh
+      · rename_i hn; exact absurd hk hn
+    · rename_i b hh
+      split at hh
+      · cases hh; rfl
+      · cases hh
+  have hknown : SeenKnown r mid := seenKnown_runDuties r v pre [.tick t]
+    (SeenKnown.clock r (seenKnown_atCut r v i) t _)
+  have hrel : releasable mid.seen obj = true := by
+    refine List.all_eq_true.mpr fun z hz => decide_eq_true ?_
+    have hz' : z ∈ mid.st.seen :=
+      propose_carried_seen hv hi (ds₁ := [.tick t]) (duties_at_slot r.1 s hs) _
+        (hact ▸ List.mem_singleton_self _) z hz
+    exact SeenKnown.seen_closure r hknown hz'
+  have hstep : obj ∈ (r.2.dutyStep v mid (.propose s)).2 := by
+    rw (config := {transparency := .default}) [r.2.dutyStep_eq, ite_eq_left hsel, hcand]
+    simp only [releaseAll, hrel]
+    exact List.mem_cons_self
+  have hrelease : obj ∈ r.2.releasesAt i := by
+    simp only [Run.releasesAt, hi]
+    rw (config := {transparency := .default}) [r.2.tick_of_awake _ v t hawake,
+      duties_at_slot r.1 s hs, r.2.runDuties_cons, r.2.runDuties_cons]
+    exact List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _ hstep))
+  refine ⟨i, it.beacon ep.genesisRoot (r.2.hash it) k, ⟨?_, obj, hrelease, it, rfl, rfl, rfl⟩,
+    rfl, rfl, hinput⟩
+  exact hi
 
 end Consensus.EpbsGoldilocks
 
