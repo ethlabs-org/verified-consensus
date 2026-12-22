@@ -37,10 +37,10 @@ public section
 namespace Consensus.EpbsGoldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
-
-private theorem fgDelay_pos (r : (epbsSystem ep V).Run) : 0 < (ep.fgDelay : Time) * r.1.ΔAC :=
-  mul_pos (by exact_mod_cast ep.fgDelay.pos) r.1.ΔAC_pos
   (r : (epbsSystem ep V).Run)
+
+private theorem fgDelay_pos : 0 < (ep.fgDelay : Time) * r.1.ΔAC :=
+  mul_pos (by exact_mod_cast ep.fgDelay.pos) r.1.ΔAC_pos
 
 /-- At an actual zero-gap close, the anchor's pending node remains eligible on a
 live fast path and the actual report extends the anchor, or a preceding actual

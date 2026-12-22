@@ -203,7 +203,7 @@ theorem prefix_sync_then_async :
     rcases hs with ⟨h1, -⟩ | h1
     · exact absurd h1 (by decide)
     · exact h1
-  refine ⟨⟨?_, fun _ _ _ _ _ h => h.elim, ?_⟩, ?_, hnp, fun P h => hnp h.1⟩
+  refine ⟨⟨?_, ?_⟩, ?_, hnp, fun P h => hnp h.1⟩
   · rintro v m t ⟨-, rfl⟩ - - w a ha hc - - -
     have h2 : ∀ a : Int, 2 ≤ a → ¬ a + 2 - 1 ≤ 1 := by intro a h; omega
     exact absurd hc (h2 a ha)

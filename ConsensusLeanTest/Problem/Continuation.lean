@@ -217,11 +217,11 @@ theorem handover_witness :
       handoverK.params.β * 5 ≤ ((handoverSys.pt ()).faultCount κ : ℚ) ∧
       SafeActive (handoverSys.cDur handoverK ()) κ (handoverSys.pt ()) := by
   refine ⟨0, 4, 5, by decide, by decide, by decide, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_⟩
-  · exact Regimes.silentLog_delivers _ (fun _ _ => rfl) _ _ _
+  · exact Regimes.silentLog_delivers _ (fun _ _ => rfl) _ _
   · refine ⟨?_, fun _ _ _ _ _ => rfl⟩
     change ((handoverPoint.faultyAt 4).card : ℚ) < 1 / 3 * Fintype.card (Fin 5)
     norm_num [handoverPoint, Tests.Growth.point]
-  · decide
+  · exact fun _ _ _ h => h.elim
   · exact fun t _ _ => handoverPoint_readyAbove _ _ _
   · intro u v i j _ _ _ _
     have he : convicted (handoverSys.convicts ()) (handoverSys.view () u i ∪

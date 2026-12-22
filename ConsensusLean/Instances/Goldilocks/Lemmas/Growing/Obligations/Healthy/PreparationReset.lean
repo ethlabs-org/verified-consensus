@@ -5,7 +5,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Heal
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.HSSharedOfQuery
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ResetCoefficients
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.RunTransport
-import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HSSharedRun
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HSSharedRun
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HealthyPreparationTiming
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingEdges
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Supply.Fields

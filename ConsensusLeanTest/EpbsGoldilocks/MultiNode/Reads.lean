@@ -180,9 +180,7 @@ theorem longRun_sleepy :
     exact ⟨t, htd, Or.inl ⟨o, rfl, hr⟩, fun u _ _ => hnowake u⟩
   have hpos : ∀ a : Time, a ≤ max a 0 + 1 - 1 := fun a => by
     rw [Int.add_sub_cancel]; exact le_max_left _ _
-  refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_⟩
-  · intro v m t hs _ _ w a hta _ _ _ haw
-    exact held w m v t _ hs (le_trans hta (hpos a)) (haw _ (hpos a) le_rfl)
+  refine ⟨⟨?_, ?_⟩, ?_, ?_⟩
   · intro v m t hs _ _ w a hta _ _ _ haw
     exact held w m v t _ hs (le_trans hta (hpos a)) (haw _ (hpos a) le_rfl)
   · intro u x τ _ _ _ hx; exact absurd hx List.not_mem_nil

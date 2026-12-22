@@ -531,7 +531,8 @@ theorem acResetService_of_psync_at {V : Type} [Fintype V] [DecidableEq V] {E : E
   have hs := postStopService_of_psync_at S rho hn hv hnc hnet
   exact ⟨hΔF, hs.message, fun x i B hx hi y j hy hj hd =>
     block_service_psync_at S rho hn hv hnc hnet hx hi hy hj
-      (isCall_time_le_horizon S rho hn hv hj) hd, hs.relay⟩
+      (isCall_time_le_horizon S rho hn hv hj) hd,
+    fun x i B hx hi _ => hs.relay x i B hx hi⟩
 
 /-- Old acceptances by nodes honest at their cut catch up before the first `2Δ` snapshot after GST
 at every node honest at that snapshot, when every node honest at a time of

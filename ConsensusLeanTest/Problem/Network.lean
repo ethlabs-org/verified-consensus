@@ -121,7 +121,7 @@ theorem held_all (w : Fin 2) (d : Time) (hd : 2 ≤ d) : (logW recvAt2).Held ptW
 no delivery interval `[a, max a 0 + Δ − 1]` with `a < 2`, and every later one ends at `3` or
 later. -/
 theorem waker_receipt_at_wake : (logW recvAt2).PSync ptW 0 := by
-  refine ⟨?_, fun _ _ _ _ _ h => h.elim, ?_⟩
+  refine ⟨?_, ?_⟩
   · rintro v m t ⟨-, rfl⟩ - - w a ha - - - haw
     have h0 := le_max_right a 0
     fin_cases w
@@ -146,7 +146,7 @@ def recvAt3 : Fin 2 → Unit → Time → Prop := fun w _ t => w = 1 ∧ t = 3
 its wake `2`, satisfies `PSync 0`. Validator 1 is awake over no delivery
 interval `[a, max a 0 + 2 − 1]` with `a < 2`. -/
 theorem waker_not_instant : (logW recvAt3).PSync ptW 0 ∧ ¬ (logW recvAt3).Held ptW 1 () 2 := by
-  refine ⟨⟨?_, fun _ _ _ _ _ h => h.elim, ?_⟩, ?_⟩
+  refine ⟨⟨?_, ?_⟩, ?_⟩
   · rintro v m t ⟨-, rfl⟩ - - w a ha - hh - haw
     fin_cases w
     · refine ⟨0, ?_, Or.inl ⟨rfl, rfl⟩, fun u _ _ hwk => ?_⟩
@@ -258,7 +258,7 @@ theorem receipt_at_deadline : ¬ (logD 2).PSync ptN 0 := by
 /-- **Acceptance strictly before the bound**: receipt at `t + Δ − 1 = 1` meets `PSync 0`
 ("received by that time" at the last time before the bound). -/
 theorem receipt_before_deadline : (logD 1).PSync ptN 0 := by
-  refine ⟨?_, fun _ _ _ _ _ h => h.elim, ?_⟩
+  refine ⟨?_, ?_⟩
   · rintro v m t ⟨-, rfl⟩ - - w a ha - - - -
     have h1 : (1 : Time) ≤ max a 0 + ptN.env.ΔAC - 1 := by
       change (1 : Time) ≤ max a 0 + 2 - 1
@@ -464,7 +464,7 @@ theorem arrivesT {slow C : Prop} {R D : Time} (hD : 0 < D) (hF : D ≤ 11) :
       hd hd (by simp [EnvPoint.HonestAt, ptT]) (fun _ _ _ => rfl)
     rcases hs with ⟨h1, -⟩ | ⟨-, rfl⟩
     · exact absurd h1 (by decide)
-    · rw [max_self] at ht'; dsimp only [Time] at *; omega
+    · beta_reduce at ht'; rw [max_self] at ht'; dsimp only [Time] at *; omega
   · rintro h v m t ⟨-, rfl⟩ - hC w a ha - - - -
     have hR := h hC
     have ha' := le_max_right a 0
