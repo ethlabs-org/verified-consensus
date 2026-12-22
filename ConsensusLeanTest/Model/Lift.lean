@@ -320,7 +320,7 @@ theorem log_eq (hv : rho.ExecutionValid) : r.log = rho.log := by
 /-- Rehashing a valid source preserves execution validity as well as its reads. -/
 theorem executionValid (hv : rho.ExecutionValid) : r.ExecutionValid := by
   obtain ⟨-, hr⟩ := h.trace hv
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_⟩
   · simpa only [h.horizon] using hv.horizon_nonneg
   · simpa only [h.events] using hv.sorted
   · simpa only [h.events] using hv.nodup
