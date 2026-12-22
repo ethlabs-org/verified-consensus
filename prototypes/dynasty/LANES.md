@@ -33,7 +33,8 @@ stronger G4(b) statement, so that the specification is rebuilt once, over the fi
      stock rule, so that no claim rests on a default value;
    - `DeclarationOK`, if it is adopted;
    - the reset height, `resetHeight` in `Statements/NetService`: what every node held by the reset cut while
-     it was honest, not only what the nodes honest at the cut hold (section "Reset height");
+     it was honest, not only what the nodes honest at the cut hold (section "Reset height"). With it go the
+     proofs in `Lemmas/Healing/Reset/Shares` and `Compat/Joint` from `work/epbs-reset-height`;
    - three rejection tests: a node that wakes late, a missing parent in a chain B, C, D, and block-first
      processing with a carried envelope.
 
@@ -125,17 +126,64 @@ and 4 each lemma that starts from a cache or an entry (`sleepy_cache_anchored`, 
 After the quorum lanes, the honest signer of a certificate is known to be honest only when it signed. If it was
 compromised shortly before the reset cut, today's `resetHeight` does not count what it held, so a row above the
 reset height may be older than the cut. The new height counts every node by the cut while it was honest, as in
-Goldilocks. `prototypes/dynasty/ResetHeight.lean` has the definition, the bound that the lanes use
-(`hmax_le`) and `old_le`: on a valid run the new height is at least the old one. The two are equal when no node
-is compromised by the cut.
+Goldilocks:
 
-- The certified headline does not read `resetHeight` (checked on the constants of `EpbsGoldilocksCorrectAll`).
-  The stronger inclusion statement `HonestProposalIncludedConfirmed` does, through `FGDrained` and
-  `RecoveredDrained`, and so do `DrainedAt` and `ResetHealBudgetSupply`. These need the read-back.
-- By hand: `hmax_at_resetCut_le_resetHeight`, `resetHeight_le_hmax_after_service` (`Reset/Shares`) and
-  `height_le_resetHeight` (`Compat/Joint`), which lose the premise "honest at the reset cut", and the proof of
-  `ResetHealBudgetSupply`. Most other files that name the height only pass it on. Lane 0 does this, before
-  lane 1. Goldilocks has the same proof in `Growing/Healing/SnapshotHeight.lean`.
+```
+noncomputable def resetHeight (g : Time) := sSup {h | ∃ y t, 0 ≤ t ∧ t ≤ resetCut r g ∧
+  r.2.point.HonestAt y t ∧
+  (Reads.atCut r y (((epbsSystem ep V).trace r).endCut t)).node.fg.hmax = h}
+```
+
+It is today's text with the read time `t` in place of the reset cut. `prototypes/dynasty/ResetHeight.lean` proves
+that it is at least the old height, and equal to it when no node is compromised by the cut.
+
+**The time budget holds unchanged.** The branch `work/epbs-reset-height` makes the change on `main`.
+`resetHeight_le_hmax_after_service` keeps its statement: a node that has received what it is owed has at least
+the reset height. The relay of a block is owed from its acceptance, when the holder was honest, so nothing
+changes when the holder is compromised right after. `NetService`, `resetCoeff` and the premises of
+`ResetHealBudgetSupply` stay as they are.
+
+The certified headline does not read `resetHeight` (checked on the constants of `EpbsGoldilocksCorrectAll`).
+The inclusion statement `HonestProposalIncludedConfirmed` does, through `FGDrained` and `RecoveredDrained`, and so
+do `DrainedAt` and `ResetHealBudgetSupply`. These need the read-back.
+
+80 ePBS files name the height. They need this:
+
+| files | work |
+|---|---|
+| `Statements/NetService` | the definition, in the Spec change |
+| `Lemmas/Healing/Reset/Shares` | with the Spec change: the three proofs that unfold the height. In lane 0, before lane 1: `height_one_sign_of_held` returns a signer honest at the signing instead of at the horizon; `resetCut_lt_of_signed_high` then gives honesty at the reset cut |
+| `Lemmas/Healing/Compat/Joint` | with the Spec change: one proof, now one line. In its lane: the holder is honest at the read or the signing, not at the reset cut (`held_height_le_resetHeight`) |
+| `Lemmas/Healing/Compat/StatusCutBounded`, `SlowCarryLater` | a lemma call loses two arguments. In their lanes: the same honesty premise as `Joint` |
+| `Lemmas/Healing/Compat/StatusDrained` | one lemma has a new name |
+| the other 74 | nothing |
+
+## The healthy premise
+
+`HealthyRun r g` contains `Healthy`, whose first part is `faultCount < n/3`. A dynasty run cannot supply this
+count, and a check for `Set.ncard` does not see it. So lane 0 also adds a healthy premise without the count: the
+same service premises, with `FaultyFail`, `HonestPass`, `CertsAgree` and `SameEntry` in its place, as `HealthyRun` in
+Goldilocks' `Growing/Obligations/Queries/HealthyRun` (`work/fradamt/healthy-queries`). The stock premise implies it.
+
+Dynasties need one result under that premise, for any quorum rule: the conclusion of `HealthyReadPoint.finalized`,
+unchanged. `requested` follows from it (`epbs_honestFinal`, `Lemmas/Dynasty/HonestFinal` on
+`work/fradamt/changing-set`). Its route is `final_read_of_window` (`Proofs/Correct/HealthyLive`),
+`finalized_window_onChain` and `final_window_covered` (`Lemmas/Healthy/Finalized`), which take `CertsAgree` in
+place of a count, and `final_window_of_anchor_parents`, which asks for `q ≤ S.card`.
+
+## Open rows for ePBS with dynasties
+
+| row | inputs | state |
+|---|---|---|
+| `healedSafe`: the recovery guarantee, one of the nine rows of the correctness theorem | `resetHeight`, `ResetHealBudgetSupply` | open. `healedSafe_of_readPoint` (`Proofs/Correct/HealedSafe`) must hold for any quorum rule, from `CertsAgree` and the other facts of the healthy premise. |
+
+The hand-over milestone (Goldilocks' `GoldilocksContinues`) is outside the dynasty theorem. An ePBS version of it is
+optional later work and belongs to no lane.
+
+## Files adapted already
+
+`work/fradamt/reorg-green` adapts 42 ePBS proof files to the certificate facts of the shared FG lemmas, without
+statement changes. That is part of lanes 0 to 5. Compare the lists below with that branch before a lane starts.
 
 ## Files
 
