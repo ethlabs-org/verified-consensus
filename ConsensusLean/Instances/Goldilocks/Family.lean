@@ -38,6 +38,14 @@ noncomputable def atNode (S : Setup) (pub : Public) {α : Type} (st : PubState S
     PubState S pub × α :=
   if hn : 1 ≤ pub.n then (fun _ => (f hn (st hn)).1, (f hn (st hn)).2) else (st, none')
 
+/-- The role that a queued body is signed in: a decodable head vote in the vote role of its own slot,
+whenever it is released; everything else in `.poll`. -/
+def pollRole (B : VoteBinding) (n : Nat) : Body → ShapeRole B.Kind
+  | .vote w _ => match decodeVote n w with
+    | some v => B.voteRole v.slot
+    | none => .poll
+  | _ => .poll
+
 /-- **Goldilocks**, as a protocol of the execution model. -/
 noncomputable def goldilocksFamily (S : Setup) : ProtocolFamily schema := fun pub =>
   let slotLen := 4 * pub.ΔAC
@@ -59,11 +67,6 @@ noncomputable def goldilocksFamily (S : Setup) : ProtocolFamily schema := fun pu
       | .propose s _ => .proposer s
       | .act s k => .duty s k
       | .pollPropose _ | .poll _ => .poll
-    -- A queued vote is signed in the role of its own slot, whenever it is released.
-    candidateRole := fun d m => (S.vote.candidateRole pub.n d m).getD <| match d with
-      | .propose s _ => .proposer s
-      | .act s k => .duty s k
-      | .pollPropose _ | .poll _ => .poll
     participationRole := fun t => S.vote.participationKind.map (.duty (t / slotLen).toNat)
     duties := fun t => if t < 0 then [] else
       [.poll t.toNat, .poll t.toNat, .pollPropose t.toNat] ++
@@ -77,12 +80,12 @@ noncomputable def goldilocksFamily (S : Setup) : ProtocolFamily schema := fun pu
       | .propose s _ =>
         let r := atNode S pub st.1 none fun _ L => propose L s
         ((r.1, st.2), (r.2.map fun (parent, info, cs) =>
-          (.item ⟨parent, s, encodeTxs st.2, info⟩, cs)).toList)
+          (.proposer s, .item ⟨parent, s, encodeTxs st.2, info⟩, cs)).toList)
       | .pollPropose _ =>
         ((fun hn => { nodeTick (st.1 hn) (S.sign pub) with ticked := true }, st.2), [])
       | .poll t =>
         let r := atNode S pub st.1 [] fun _ L => pollBatch L t (S.release pub)
-        ((r.1, st.2), r.2.map fun (b, cs) => (.data b, cs))
+        ((r.1, st.2), r.2.map fun (b, cs) => (pollRole S.vote pub.n b, .data b, cs))
       | .act _ _ => (st, [])
     gossip := fun st _ => if hn : 1 ≤ pub.n then
         match (st.1 hn).relayBuf with
