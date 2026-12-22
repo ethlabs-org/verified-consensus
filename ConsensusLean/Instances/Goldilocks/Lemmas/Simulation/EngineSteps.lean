@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Lemmas.Shape.Roles
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Shape
@@ -100,7 +101,7 @@ theorem foldl_processOne_node (proposer : Nat → Fin sp.n)
 /-- **`SimulatesAt.deliver`'s node step.** An engine delivery to an honest node runs the handlers of
 the delivered canonical objects in order on the node state before it, with the digests the engine
 passes. -/
-theorem node_of_deliver (hv : rho.ExecutionValid) (v : V) (_hv' : v ∉ rho.faultyAt 0) (i : Nat)
+theorem node_of_deliver (hv : rho.StructuralValid) (v : V) (_hv' : v ∉ rho.faultyAt 0) (i : Nat)
     (o : (Model.protoOf (compiled (goldilocks S)) E).Object) (t : Time)
     (he : rho.events[i]? = some (.deliver v o t))
     (hr : HeldRefused (S.release (pubOf E)) (stateAt S rho hn v i)) :

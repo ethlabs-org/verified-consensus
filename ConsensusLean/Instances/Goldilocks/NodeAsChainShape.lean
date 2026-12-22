@@ -17,7 +17,7 @@ variable {K I B O : Type} [DecidableEq I]
 
 /-- Assemble a polling and slot-proposing chain shape. -/
 def shape {pub : Public} [Countable I] [DecidableEq B] (k : Skeleton pub.n)
-    {S : Type} (g : Ops pub.n k.Kind I B O S) (checks : B → Bool)
+    {S : Type} (g : Ops pub.n k.Kind I B O S)
     (role : ShapeDuty k.Kind → Msg (Header I) B → Option (ShapeRole k.Kind))
     (conflict : ShapeObj pub.n k.Kind I B → ShapeObj pub.n k.Kind I B → Bool)
     (fg : ShapeObj pub.n k.Kind I B → Prop) : ChainShape pub O I where
@@ -26,7 +26,6 @@ def shape {pub : Public} [Countable I] [DecidableEq B] (k : Skeleton pub.n)
   Body := B
   Durable := S
   decBody := inferInstance
-  checks := checks
   candidateRole := role
   init := g.init
   clock := g.clock

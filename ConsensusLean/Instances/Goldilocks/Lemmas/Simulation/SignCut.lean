@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.SignBridge
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Provenance
 
@@ -32,7 +33,7 @@ private theorem dutyStep_poll_fgDue (v : V) (hsel : rho.ownKey v ∈ rho.sel .po
 `a` at a duty of event `j` is that of the first trailing poll of a tick of `v` at a public time
 `t`, run on the node state the tick's proposal step leaves; so `fg_attest(C) = a` is a cut of the
 node's `on_tick` at `t` from the node state before the event. -/
-theorem engineSignsAt_tick_cut (hv : rho.ExecutionValid) {v : V} {j q : Nat}
+theorem engineSignsAt_tick_cut (hv : rho.StructuralValid) {v : V} {j q : Nat}
     {a : FG.Att (Fintype.card V)} (hs : EngineSignsAt S rho hn v j q a) :
     ∃ t, rho.events[j]? = some (.tick v t) ∧ (S.params (pubOf E) hn).toParams.IsPublic t ∧
       ∃ C, Cut.fg (.attest C (some a)) ∈ (exec (runProposer S rho hn) (digestOf S rho)

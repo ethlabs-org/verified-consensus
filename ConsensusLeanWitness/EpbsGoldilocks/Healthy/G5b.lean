@@ -103,9 +103,9 @@ theorem next_reads (h : HKOk) : ∃ (i : Nat) (B C : Blk) (q : Tally N), Propose
     have := (good_sim h.1 (cutH 7 + 1) v1).ok; rwa [W8_eq] at this
   refine ⟨cutH 7 + 1, B1f, beaconOf x, q, ⟨?_, o, ?_, signedProposal_of hxo hs⟩, hsl.symm, ?_, ?_,
     hqk, hpar, ?_, ⟨hpar, hlt, hpp⟩, ?_⟩
-  · rw [hkey, hslot, events_RH]; exact esH_C2
+  · rw [hkey, hslot, events_RH h]; exact esH_C2
   · change o ∈ (runH esH).releasesAt _
-    rw [releasesAt_sim h.1 esH_C2, W8_eq]; exact ho
+    rw [releasesAt_sim h.1 (accepted_of h.1 h.2.1) esH_C2, W8_eq]; exact ho
   · exact Finset.notMem_empty _
   · rw [hkey, talliesAt_eq h esH_C2, W8_eq]; exact List.mem_of_mem_head? hq
   · change B1f = AC.beacon spH q.frame ⟨B1f.root, .pending⟩
@@ -187,9 +187,9 @@ theorem later_reads (h : HKOk) : ∃ (i : Nat) (B C : Blk) (q : Tally N), Propos
   have hmem : B1g ∈ (worldH 11 v0).S.c := by unfold B1g; exact hmem'
   refine ⟨cutH 11, B1g, beaconOf x, q, ⟨?_, o, ?_, signedProposal_of hxo hs⟩, hsl, ?_, hqk,
     Finset.notMem_empty _, ?_, ?_, ?_⟩
-  · rw [hkey, hslot, events_RH]; exact esH_C3
+  · rw [hkey, hslot, events_RH h]; exact esH_C3
   · change o ∈ (runH esH).releasesAt _
-    rw [releasesAt_sim h.1 esH_C3, hw]; exact ho
+    rw [releasesAt_sim h.1 (accepted_of h.1 h.2.1) esH_C3, hw]; exact ho
   · rw [hkey, talliesAt_eq h esH_C3, hw]; exact List.mem_of_mem_head? hq
   · rw [hqf]; exact hmem
   · rw [hqf]; exact (hC.extends_iff (F := (worldH 11 v0).S.F) (hv := (worldH 11 v0).S.hr)).2 hext

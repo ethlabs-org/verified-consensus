@@ -1,10 +1,11 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Results.Spec.NodeCanonicalTrace
 public import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Model.DutyFold
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Trace
-import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeInventorySchedule
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeInventorySchedule
 
 public section
 
@@ -113,7 +114,7 @@ structure Encoding.Lawful (e : Encoding F E p hN hn A) (due : e.State hn → Boo
       (([.poll t.toNat, .poll t.toNat, .pollPropose t.toNat] : List (ShapeDuty e.skel.Kind)) ++
         e.skel.proposeAt t ++ ([.poll t.toNat, .poll t.toNat] : List (ShapeDuty e.skel.Kind))).map
           (engineDuty e)
-  tick_prefix : ∀ (rho : Model.Run (compiled F) E), rho.ExecutionValid →
+  tick_prefix : ∀ (rho : Model.Run (compiled F) E), rho.StructuralValid →
     ∀ {i v t}, rho.events[i]? = some (.tick v t) →
       let pre := (rho.runDuties v (afterClock rho (rho.stateBefore i v) v t)
         ([.poll t.toNat, .poll t.toNat, .pollPropose t.toNat].map (engineDuty e))).1
@@ -123,7 +124,7 @@ structure Encoding.Lawful (e : Encoding F E p hN hn A) (due : e.State hn → Boo
           due (envelope e pre) = e.adapter.sign (rho.ownKey v) t
       else e.adapter.node (envelope e pre) = e.adapter.node (stateAt e rho v i) ∧
         due (envelope e pre) = false)
-  tick_proposal : ∀ (rho : Model.Run (compiled F) E), rho.ExecutionValid →
+  tick_proposal : ∀ (rho : Model.Run (compiled F) E), rho.StructuralValid →
     ∀ {i v t}, rho.events[i]? = some (.tick v t) →
       let pre := (rho.runDuties v (afterClock rho (rho.stateBefore i v) v t)
         ([.poll t.toNat, .poll t.toNat, .pollPropose t.toNat].map (engineDuty e))).1
@@ -137,7 +138,7 @@ structure Encoding.Lawful (e : Encoding F E p hN hn A) (due : e.State hn → Boo
   /-- The node after an engine tick is the node's tick (`postTick`) followed by the own
   `on_attestation` of every attestation the engine admitted to the pool during the event, in
   order (`admitsAt`). -/
-  tick_admits : ∀ (rho : Model.Run (compiled F) E), rho.ExecutionValid →
+  tick_admits : ∀ (rho : Model.Run (compiled F) E), rho.StructuralValid →
     ∀ {i v t}, rho.events[i]? = some (.tick v t) →
       e.adapter.node (stateAt e rho v (i + 1)) =
         (admitsAt e rho v i).foldl
@@ -145,18 +146,18 @@ structure Encoding.Lawful (e : Encoding F E p hN hn A) (due : e.State hn → Boo
             (.attestation a)).1)
           (postTick e rho e.adapter.sign v i t)
   /-- Every attestation the engine admits to a node's pool during its tick is the node's own. -/
-  admits_own : ∀ (rho : Model.Run (compiled F) E), rho.ExecutionValid →
+  admits_own : ∀ (rho : Model.Run (compiled F) E), rho.StructuralValid →
     ∀ {i v t}, rho.events[i]? = some (.tick v t) →
       ∀ a ∈ admitsAt e rho v i, a.val = rho.ownKey v
   gossip_node : ∀ (rho : Model.Run (compiled F) E) v nd t,
     e.adapter.node (envelope e (Model.releaseAll (Model.protoOf (compiled F) E) rho.hash
       (rho.ownKey v) nd (Model.gossipCandidates (Model.protoOf (compiled F) E) nd.st t)).1) =
       e.adapter.node (envelope e nd)
-  delivery_process : ∀ (rho : Model.Run (compiled F) E), rho.ExecutionValid →
+  delivery_process : ∀ (rho : Model.Run (compiled F) E), rho.StructuralValid →
     ∀ {i v o t}, rho.events[i]? = some (.deliver v o t) →
       e.adapter.node ((e.ops hn).process (stateAt e rho v i) (wireOf e o)
         (Model.digests rho.hash o)) = deliveryPost e rho v t i o
-  delivery_publish : ∀ (rho : Model.Run (compiled F) E), rho.ExecutionValid →
+  delivery_publish : ∀ (rho : Model.Run (compiled F) E), rho.StructuralValid →
     ∀ {i v o t}, rho.events[i]? = some (.deliver v o t) →
       due ((e.ops hn).process (stateAt e rho v i) (wireOf e o) (Model.digests rho.hash o)) = false →
       e.adapter.node (stateAt e rho v (i + 1)) =
@@ -330,7 +331,7 @@ open Classical in
 /-- Every bounded engine prefix agrees with its replay, including at cuts after compromise:
 validity constrains the actual events, not the observing validator at the end of the prefix. -/
 theorem stateAgreement_all {due : e.State hn → Bool} (laws : e.Lawful due)
-    (hv : rho.ExecutionValid) (v : V) (i : Nat) (hi : i ≤ rho.events.length) :
+    (hv : rho.StructuralValid) (v : V) (i : Nat) (hi : i ≤ rho.events.length) :
     e.adapter.node (stateAt e rho v i) =
       (simTrace e rho).state (rho.ownKey v) (cutMap e rho i) := by
   rw [replay_prefix v i hi]

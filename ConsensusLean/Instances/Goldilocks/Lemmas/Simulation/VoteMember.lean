@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Outbox
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.HandlerFields
 import ConsensusLean.Lemmas.Model.Credentials
@@ -256,7 +257,7 @@ theorem runDuties_voteMember {p : Nat → Bool} (v : V)
 
 /-- **Every engine state is `VoteMember` at the node's installed permission.** The permission
 is the init's and every handler keeps it; every queued vote is an own gated emission. -/
-theorem stateAt_voteMember (hv : rho.ExecutionValid) (v : V) :
+theorem stateAt_voteMember (hv : rho.StructuralValid) (v : V) :
     ∀ i, VoteMember (fun s => decide (rho.ownKey v ∈ rho.sel (S.vote.voteRole s)))
       (stateAt S rho hn v i) := by
   refine stateAt_induction S rho hn v (Q := fun _ => VoteMember _) ?_ (fun _ _ _ h => h)
@@ -282,14 +283,14 @@ theorem stateAt_voteMember (hv : rho.ExecutionValid) (v : V) :
       (fun st _ _ hs => record_voteMember st _ hs) v _ o t (process_voteMember _ _ _ h)
 
 /-- The node's vote permission at every cut of the engine is its installed membership. -/
-theorem stateAt_mayVote (hv : rho.ExecutionValid) (v : V) (i : Nat) :
+theorem stateAt_mayVote (hv : rho.StructuralValid) (v : V) (i : Nat) :
     (stateAt S rho hn v i).node.ac.mayVote =
       fun s => decide (rho.ownKey v ∈ rho.sel (S.vote.voteRole s)) :=
   (stateAt_voteMember S rho hn hv v i).1
 
 /-- Any ordinary vote left by delivery processing is an own vote of a slot whose vote role
 selects the receiving node. -/
-theorem delivery_outbox_vote_member (hv : rho.ExecutionValid) {v : V}
+theorem delivery_outbox_vote_member (hv : rho.StructuralValid) {v : V}
     (_hv' : v ∉ rho.faultyAt 0) (i : Nat)
     (o : (Model.protoOf (compiled (goldilocks S)) E).Object) (m : Vote (Fintype.card V)) {z : Nat}
     (hm : Body.vote (encodeVote m) z ∈

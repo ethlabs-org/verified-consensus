@@ -82,10 +82,14 @@ private theorem input_tick (sp : Goldilocks.AC.ACParams) (A : State sp.n)
   split <;> try rfl
   split <;> dsimp only [AC.receive] <;> split <;> first | rfl | exact hr _
 
-private def localInput (L : Family.Local ep p) : Nat := L.node.ac.input
+/-- The encoded transactions that a node would put into a proposal or an offer. -/
+def localInput (L : Family.Local ep p) : Nat := L.node.ac.input
+
+theorem localInput_iff (L : Family.Local ep p) : localInput L = L.node.ac.input := by rfl
 
 set_option backward.isDefEq.respectTransparency false in
-private theorem input_ingest (L : Family.Local ep p) (o : Wire.Object p.n)
+/-- Ingesting keeps the input. -/
+theorem input_ingest (L : Family.Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) :
     localInput (Family.ingest L o ds) = localInput L := by
   classical
@@ -124,12 +128,14 @@ private theorem input_ingest (L : Family.Local ep p) (o : Wire.Object p.n)
       · rfl
     next => rfl
 
-private theorem input_release (L : Family.Local ep p) :
+/-- Releasing keeps the input. -/
+theorem input_release (L : Family.Local ep p) :
     localInput (Family.release L) = localInput L := by
   simp only [Family.release]
   split <;> rfl
 
-private theorem input_retry (L : Family.Local ep p) (k : Nat) :
+/-- Retrying keeps the input. -/
+theorem input_retry (L : Family.Local ep p) (k : Nat) :
     localInput (Family.retry k L) = localInput L := by
   induction k generalizing L with
   | zero => rfl
@@ -141,7 +147,8 @@ private theorem input_retry (L : Family.Local ep p) (k : Nat) :
       rfl
 
 set_option backward.isDefEq.respectTransparency false in
-private theorem input_recordOwn (L : Family.Local ep p) (o : Wire.Object p.n)
+/-- Recording an own release keeps the input. -/
+theorem input_recordOwn (L : Family.Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) :
     (Family.recordOwn L o ds).node.ac.input = L.node.ac.input := by
   change localInput _ = localInput L
@@ -154,7 +161,8 @@ private theorem input_recordOwn (L : Family.Local ep p) (o : Wire.Object p.n)
   simp only [Family.recordOwn]
   exact hR
 
-private theorem input_act_tick (L : Family.Local ep p) (t : Time) :
+/-- The AC tick keeps the input. -/
+theorem input_act_tick (L : Family.Local ep p) (t : Time) :
     (Family.act L (.tick t)).1.node.ac.input = L.node.ac.input :=
   input_tick (Family.params L) (eraseState L.node.ac)
     (eraseFrame (Goldilocks.Node.frame L.node)) t L.key

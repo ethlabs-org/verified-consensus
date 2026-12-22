@@ -53,6 +53,14 @@ def HashCollision : Prop :=
 
 end Run
 
+/-- The runs that the proofs work on: the rules of a run, and no forged signature. The guarantees
+of `Spec/Correct` and `Spec/Occurs` do not use it. The system view `sysOf` does, and with it the
+statements about chain shapes; so do the statements with a changing validator set, which are proved
+but not certified. -/
+structure Run.ExecutionValid {O : OutputSchema} {F : ProtocolFamily O} {E : Env V} (rho : Run F E) :
+    Prop extends rho.StructuralValid where
+  unforged : ¬ rho.Forgery
+
 /-- A log over the objects of environment `E`, each tagged with `E`; a tagged
 object is slow exactly when its object is (`L.slow`). -/
 def tagLog {M : Env V → Type} (E : Env V) (L : CommLog V (M E)) : CommLog V (Σ E, M E) :=

@@ -97,11 +97,11 @@ noncomputable abbrev tr : GoldilocksTrace
 theorem rhoc_run : GoldilocksRun (runProposer { S with vote := stock } (rhoc S) one_le_card)
     (digestOf { S with vote := stock } (rhoc S)) (H S)
     (tr S) :=
-  Simulation.Test.goldilocksRun_of_at S (rhoc S) one_le_card rhoc_const rhoc_valid
+  Simulation.Test.goldilocksRun_of_at S (rhoc S) one_le_card rhoc_const (rhoc_valid (S := S))
 
 theorem rhoc_noColl : Compose.NoCollRun (digestOf { S with vote := stock } (rhoc S)) (tr S) := by
   rw [tr, ← simTraceAt_eq]
-  exact noCollRun_simTraceAt _ (rhoc S) one_le_card rhoc_valid rhoc_not_hashCollision
+  exact noCollRun_simTraceAt _ (rhoc S) one_le_card (rhoc_valid (S := S)) rhoc_not_hashCollision
 
 variable (S) in
 /-- The time-indexed honest keys of the retained run: the keys `2, 3, 4` at every time. -/
@@ -121,7 +121,8 @@ theorem rhoc_runAt :
     Consensus.Goldilocks.Growing.GoldilocksRun
       (runProposer { S with vote := stock } (rhoc S) one_le_card)
       (digestOf { S with vote := stock } (rhoc S)) (Hg S) (tr S) := by
-  have h := simTraceAt_goldilocksRun { S with vote := stock } (rhoc S) one_le_card rhoc_valid
+  have h := simTraceAt_goldilocksRun { S with vote := stock } (rhoc S) one_le_card
+    (rhoc_valid (S := S))
   rw [simTraceAt_eq] at h
   exact h
 
@@ -129,14 +130,15 @@ theorem rhoc_serviceAt :
     Compose.Growing.SleepyServiceBefore (tr S) (Hg S)
       (({ S with vote := AsChainShape.stock } : Setup).params (pubOf env) one_le_card).Δ 41 := by
   have h := sleepyServiceBefore_of_syncUntil_at { S with vote := stock } (rhoc S)
-    one_le_card rhoc_valid (by rw [simTraceAt_eq]; exact rhoc_noColl) (by rw [rhoc_horizon])
+    one_le_card (rhoc_valid (S := S)) (by rw [simTraceAt_eq]; exact rhoc_noColl)
+    (by rw [rhoc_horizon])
     rhoc_sync
   rw [simTraceAt_eq] at h
   exact h
 
 theorem rhoc_boundsAt : Compose.Growing.SleepyBoundsFrom (tr S) (Hg S) 0 41 := by
   have h := Obligations.Growing.sleepy_bounds_at { S with vote := stock } (rhoc S) one_le_card
-    rhoc_valid (a := 0) (σ₀ := 0) (by rw [rhoc_horizon]) (rhoc_sleepyOn _ _)
+    (rhoc_valid (S := S)) (a := 0) (σ₀ := 0) (by rw [rhoc_horizon]) (rhoc_sleepyOn _ _)
     (by change (0 : Time) ≤ 4 * 3 * ((0 : Nat) : Int) + 3; norm_num) (by norm_num)
   rw [simTraceAt_eq] at h
   exact h

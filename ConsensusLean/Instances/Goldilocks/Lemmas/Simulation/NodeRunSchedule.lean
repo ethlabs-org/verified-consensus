@@ -1,8 +1,9 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Results.Spec.NodeCanonicalTrace
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeDeliveryOrigin
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeTickTail
-import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeInventorySchedule
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeInventorySchedule
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeStateAgreement
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Relay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodePool
@@ -126,7 +127,7 @@ private theorem call_origin {y : Fin (Fintype.card V)} {k : Nat} {c : Cut A}
       rwa [Model.Run.ownKey, Equiv.apply_symm_apply] at h
     exact ⟨i, ev, he, h1, h2, ht, hkey _ hy, r, hm, hl⟩
 
-private theorem time_bounds (hv : rho.ExecutionValid) (k : Nat) :
+private theorem time_bounds (hv : rho.StructuralValid) (k : Nat) :
     0 ≤ (simTrace e rho).time k ∧ (simTrace e rho).time k ≤ rho.horizon + 1 := by
   cases hr : (allCuts e rho)[k]? with
   | none =>
@@ -139,11 +140,11 @@ private theorem time_bounds (hv : rho.ExecutionValid) (k : Nat) :
     exact ⟨h.1, by linarith only [h.2]⟩
 
 /-- Labelled and stuttering cuts both have nonnegative time. -/
-theorem time_nonneg (hv : rho.ExecutionValid) (k : Nat) : 0 ≤ (simTrace e rho).time k :=
+theorem time_nonneg (hv : rho.StructuralValid) (k : Nat) : 0 ≤ (simTrace e rho).time k :=
   (time_bounds e rho hv k).1
 
 /-- A trace observation is in the engine's observation horizon. -/
-theorem inHorizon_iff (hv : rho.ExecutionValid) (t : Time) :
+theorem inHorizon_iff (hv : rho.StructuralValid) (t : Time) :
     (simTrace e rho).InHorizon t ↔ t ≤ rho.horizon := by
   refine ⟨?_, inHorizon_of_le e rho⟩
   rintro ⟨k, hk | ⟨T, hT, h⟩, htk⟩
@@ -156,7 +157,7 @@ theorem inHorizon_iff (hv : rho.ExecutionValid) (t : Time) :
     exact hT ▸ h
 
 /-- The adjacent trace times at a mapped post-event cut bound the event time. -/
-theorem readPoint_after_event (hv : rho.ExecutionValid) {i : Nat} {ev}
+theorem readPoint_after_event (hv : rho.StructuralValid) {i : Nat} {ev}
     (he : rho.events[i]? = some ev) :
     (∀ k < cutMap e rho (i + 1), (simTrace e rho).time k ≤ ev.time) ∧
       ev.time ≤ (simTrace e rho).time (cutMap e rho (i + 1)) := by
@@ -189,7 +190,7 @@ theorem readPoint_after_event (hv : rho.ExecutionValid) {i : Nat} {ev}
       rcases keyLe_of_lt rho hv he hf hij with h | ⟨h, _⟩ <;> exact h.le
 
 /-- At a bounded engine cut, the adjacent trace times bound its time. -/
-theorem cutMap_time_bounds (hv : rho.ExecutionValid) {i : Nat} (hi : i ≤ rho.events.length) :
+theorem cutMap_time_bounds (hv : rho.StructuralValid) {i : Nat} (hi : i ≤ rho.events.length) :
     (∀ k < cutMap e rho i, (simTrace e rho).time k ≤ rho.cutTime i) ∧
       rho.cutTime i ≤ (simTrace e rho).time (cutMap e rho i) := by
   cases i with
@@ -203,7 +204,7 @@ theorem cutMap_time_bounds (hv : rho.ExecutionValid) {i : Nat} (hi : i ≤ rho.e
     simpa only [Model.Run.cutTime, he, Option.elim_some] using readPoint_after_event e rho hv he
 
 /-- The replay preserves the time order of engine events. -/
-theorem time_mono (hv : rho.ExecutionValid) : Monotone (simTrace e rho).time := by
+theorem time_mono (hv : rho.StructuralValid) : Monotone (simTrace e rho).time := by
   intro k l hkl
   cases hl : (allCuts e rho)[l]? with
   | none =>
@@ -227,7 +228,7 @@ theorem time_mono (hv : rho.ExecutionValid) : Monotone (simTrace e rho).time := 
       exact le_rfl
 
 /-- A call takes place only while its validator is awake. -/
-theorem awake_of_call (hv : rho.ExecutionValid) {y : Fin (Fintype.card V)} {k : Nat}
+theorem awake_of_call (hv : rho.StructuralValid) {y : Fin (Fintype.card V)} {k : Nat}
     (hc : (simTrace e rho).IsCall y k) : (simTrace e rho).awake y ((simTrace e rho).time k) := by
   obtain ⟨c, hc⟩ := hc
   obtain ⟨_, ev, he, _, _, ht, hkey, _⟩ := call_origin e rho hc
@@ -282,7 +283,7 @@ private theorem exists_wake (f : Time → Bool) {u t : Time} (hu : f u = false) 
       simpa using hft
 
 /-- An honest node observed awake after a sleep has a restart between the two observations. -/
-theorem restart_at_wake (hv : rho.ExecutionValid) {y : Fin (Fintype.card V)} {u v : Time}
+theorem restart_at_wake (hv : rho.StructuralValid) {y : Fin (Fintype.card V)} {u v : Time}
     (hy : y ∈ honestKeysAt rho v) (hu : 0 ≤ u) (huv : u < v)
     (hs : ¬ (simTrace e rho).awake y u) (hw : (simTrace e rho).awake y v) :
     ∃ k, (simTrace e rho).RestartAt y k ∧ u < (simTrace e rho).time k ∧
@@ -300,7 +301,8 @@ theorem restart_at_wake (hv : rho.ExecutionValid) {y : Fin (Fintype.card V)} {u 
   rw [Model.Run.ownKey, Equiv.symm_apply_apply] at hr
   exact ⟨_, hr, ht ▸ huw, ht ▸ hwv'⟩
 
-private theorem index_eq (hv : rho.ExecutionValid)
+omit [DecidableEq V] in
+private theorem index_eq (hv : rho.StructuralValid)
     {i j : Nat} {ev : Model.Event V (Model.protoOf (compiled F) E).Object}
     (hi : rho.events[i]? = some ev) (hj : rho.events[j]? = some ev) : i = j := by
   obtain ⟨_, hi'⟩ := List.getElem?_eq_some_iff.mp hi
@@ -599,18 +601,16 @@ private theorem cast_item_ne_data {s q : ChainShape (Model.pubOf E) O.Id I}
   cases hm
 
 /-- Every replayed block group carries the credential of the selected proposer. -/
-theorem proposerCredential (hv : rho.ExecutionValid)
+theorem proposerCredential (_hv : rho.StructuralValid)
     (hsel : ∀ s : Nat, rho.sel (.proposer s) = {runProposer rho hn s})
     {y : Fin (Fintype.card V)} {j : Nat} {t : Time} {b : A.Blk}
     (hg : (simTrace e rho).GroupAt (runProposer rho hn) (digestOf e rho) y j t (.block b)) :
     b.proposer = runProposer rho hn b.slot := by
   obtain ⟨i, v, o, u, w, he, hw, hd⟩ := block_source e rho hg
   obtain ⟨header, cs, rfl, _, _, _, _⟩ := decoded_block e rho hw hd
-  have ha := hv.credentials i v o u he _ hw b.proposer (.proposer b.slot) (by
+  have ha := rho.credentials i v o u he _ hw b.proposer (.proposer b.slot) (by
     rw [engineObj_eq]
-    exact cast_signed_proposer e.shape_eq _ _ _ _) (fun x hb => by
-    rw [engineObj_eq] at hb
-    exact absurd hb (cast_item_ne_data e.shape_eq _ _ _ _ x))
+    exact cast_signed_proposer e.shape_eq _ _ _ _)
   rw [hsel] at ha
   exact Finset.mem_singleton.mp ha
 
@@ -640,7 +640,7 @@ theorem tick_public {y : Fin (Fintype.card V)} {j : Nat} {t : Time}
   (tick_origin e rho hg).choose_spec.2.2
 
 /-- A valid run has at most one tick group per node and time. -/
-theorem tick_unique (hv : rho.ExecutionValid) {y : Fin (Fintype.card V)} {j j' : Nat} {t : Time}
+theorem tick_unique (hv : rho.StructuralValid) {y : Fin (Fintype.card V)} {j j' : Nat} {t : Time}
     (hg : (simTrace e rho).TickAt (runProposer rho hn) (digestOf e rho) y j t)
     (hg' : (simTrace e rho).TickAt (runProposer rho hn) (digestOf e rho) y j' t) : j = j' := by
   obtain ⟨i, he, rfl, _⟩ := tick_origin e rho hg
@@ -659,7 +659,7 @@ private theorem restart_origin {y : Fin (Fintype.card V)} {k : Nat}
   have hs := (restart_at e rho he).2.2
   exact ⟨i, t, he, by omega, ht⟩
 
-private theorem earlier_call_before_restart (hv : rho.ExecutionValid)
+private theorem earlier_call_before_restart (hv : rho.StructuralValid)
     {y : Fin (Fintype.card V)} {j i : Nat} {t : Time} {c : Cut A}
     (hc : (simTrace e rho).CallAt y j c) (hj : j < cutMap e rho i)
     (he : rho.events[i]? = some (.restart (rho.key y) t)) :
@@ -682,7 +682,7 @@ private theorem earlier_call_before_restart (hv : rho.ExecutionValid)
       exact (hki.ne (index_eq rho hv hk he)).elim
 
 /-- The first call after a sleep is the restart at the intervening wake. -/
-theorem restart_of_sleep (hv : rho.ExecutionValid) {y : Fin (Fintype.card V)} {i : Nat} {u : Time}
+theorem restart_of_sleep (hv : rho.StructuralValid) {y : Fin (Fintype.card V)} {i : Nat} {u : Time}
     (hy : y ∈ honestKeysAt rho ((simTrace e rho).time i))
     (hc : (simTrace e rho).IsCall y i) (hu : 0 ≤ u) (hui : u < (simTrace e rho).time i)
     (hs : ¬ (simTrace e rho).awake y u)
@@ -703,7 +703,7 @@ theorem restart_of_sleep (hv : rho.ExecutionValid) {y : Fin (Fintype.card V)} {i
   rwa [hEq]
 
 /-- An observed restart has a preceding sleep later than every previous call of its node. -/
-theorem sleep_of_restart (hv : rho.ExecutionValid) {y : Fin (Fintype.card V)} {i : Nat}
+theorem sleep_of_restart (hv : rho.StructuralValid) {y : Fin (Fintype.card V)} {i : Nat}
     (hr : (simTrace e rho).RestartAt y i) :
     ∃ u : Time, 0 ≤ u ∧ u < (simTrace e rho).time i ∧ ¬ (simTrace e rho).awake y u ∧
       ∀ j < i, (simTrace e rho).IsCall y j → (simTrace e rho).time j < u := by
@@ -970,7 +970,7 @@ private theorem admitRecs_indexed_cut {y : Fin (Fintype.card V)} {t : Time} {i :
     hid⟩
 
 private theorem records_of_call {due : e.State hn → Bool} (laws : e.Lawful due)
-    (hv : rho.ExecutionValid) {y : Fin (Fintype.card V)} {k : Nat} {c : Cut A}
+    (hv : rho.StructuralValid) {y : Fin (Fintype.card V)} {k : Nat} {c : Cut A}
     (hc : (simTrace e rho).CallAt y k c) :
     ∃ j st t id ev, (∀ m < (groupRecs (runProposer rho hn) (digestOf e rho)
           y st t id ev).length,
@@ -1088,7 +1088,7 @@ private theorem records_of_call {due : e.State hn → Bool} (laws : e.Lawful due
       omega
 
 /-- The recorded cuts follow the node's handler law at every actual call. -/
-theorem cutLaw {due : e.State hn → Bool} (laws : e.Lawful due) (hv : rho.ExecutionValid)
+theorem cutLaw {due : e.State hn → Bool} (laws : e.Lawful due) (hv : rho.StructuralValid)
     (y : Fin (Fintype.card V)) (k : Nat) (c : Cut A) (hc : (simTrace e rho).CallAt y k c) :
     CutStep y ((simTrace e rho).time k) ((simTrace e rho).state y k) c
       ((simTrace e rho).post k) := by
@@ -1109,7 +1109,7 @@ theorem cutLaw {due : e.State hn → Bool} (laws : e.Lawful due) (hv : rho.Execu
   exact Simulation.cutStep_of_cutChain (Compose.exec_is_cut_chain _ _ _ _ _ _) m hm'
 
 /-- Every call is covered by the node handler group that produced it. -/
-theorem grouped {due : e.State hn → Bool} (laws : e.Lawful due) (hv : rho.ExecutionValid)
+theorem grouped {due : e.State hn → Bool} (laws : e.Lawful due) (hv : rho.StructuralValid)
     (y : Fin (Fintype.card V)) (k : Nat) (c : Cut A) (hc : (simTrace e rho).CallAt y k c) :
     ∃ j ev, (simTrace e rho).InGroup (runProposer rho hn) (digestOf e rho) y j k
       ((simTrace e rho).time k) ev := by
@@ -1130,7 +1130,7 @@ theorem grouped {due : e.State hn → Bool} (laws : e.Lawful due) (hv : rho.Exec
 range by the own-admission tail when the tick is the last one of its time.
 Kept for a downstream consumer. -/
 theorem tick_public_group {due : e.State hn → Bool} (laws : e.Lawful due)
-    (hv : rho.ExecutionValid) {i : Nat} {v : V} {t : Time}
+    (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Time}
     (he : rho.events[i]? = some (.tick v t))
     (hp : (paramsAtCount p (Fintype.card V) hN hn).IsPublic t) :
     (simTrace e rho).GroupAt (runProposer rho hn) (digestOf e rho)
@@ -1168,7 +1168,7 @@ theorem tick_public_group {due : e.State hn → Bool} (laws : e.Lawful due)
 
 /-- An own admission of a public tick is an own publication of its node. -/
 private theorem ownPublication_of_admit {due : e.State hn → Bool} (laws : e.Lawful due)
-    (hv : rho.ExecutionValid) {i : Nat} {w : V} {t : Time}
+    (hv : rho.StructuralValid) {i : Nat} {w : V} {t : Time}
     (he : rho.events[i]? = some (.tick w t))
     (hpub : (paramsAtCount p (Fintype.card V) hN hn).IsPublic t) {j : Nat}
     {a : FG.Att (Fintype.card V)}
@@ -1279,7 +1279,7 @@ private theorem ownPublication_of_admit {due : e.State hn → Bool} (laws : e.La
     rw [simTrace_label, hr', Option.map_some, hl']
 
 /-- At a fixed time, replay groups preserve the engine's phase order. -/
-theorem phase_order {due : e.State hn → Bool} (laws : e.Lawful due) (hv : rho.ExecutionValid)
+theorem phase_order {due : e.State hn → Bool} (laws : e.Lawful due) (hv : rho.StructuralValid)
     {y y' : Fin (Fintype.card V)} {j j' : Nat} {t : Time} {ev ev' : Node.Event A}
     (hg : (simTrace e rho).GroupAt (runProposer rho hn) (digestOf e rho) y j t ev)
     (hg' : (simTrace e rho).GroupAt (runProposer rho hn) (digestOf e rho) y' j' t ev')
@@ -1342,7 +1342,7 @@ theorem phase_order {due : e.State hn → Bool} (laws : e.Lawful due) (hv : rho.
 
 /-- A node honest and awake at a public time has a tick group there. -/
 theorem tick_of_awake {due : e.State hn → Bool} (laws : e.Lawful due)
-    (hv : rho.ExecutionValid) {y : Fin (Fintype.card V)} {t : Time}
+    (hv : rho.StructuralValid) {y : Fin (Fintype.card V)} {t : Time}
     (hy : y ∈ honestKeysAt rho t) (ht : 0 ≤ t)
     (hp : (paramsAtCount p (Fintype.card V) hN hn).IsPublic t)
     (hw : (simTrace e rho).awake y t) :

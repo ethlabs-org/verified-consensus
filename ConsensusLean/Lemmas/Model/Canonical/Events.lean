@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Lemmas.Model.Canonical.Delivery
-public import ConsensusLean.Lemmas.Model.Objects
+public import ConsensusLean.Lemmas.Model.Accepted
 
 public section
 
@@ -20,17 +20,29 @@ theorem mem_closure_iff {pub : Public} {Out : Type} {P : Protocol pub Out} (l : 
 namespace Run
 variable (rho : Run F E)
 
-/-- Changing the event list leaves the engine transition unchanged. -/
+/-- Changing the schedule leaves the engine transition unchanged. -/
 def withEvents (es : List (Event V (protoOf F E).Object)) : Run F E :=
-  { rho with events := es }
+  { rho with schedule := es }
 
 omit [DecidableEq V] in
 theorem withEvents_eq (es : List (Event V (protoOf F E).Object)) :
-    rho.withEvents es = { rho with events := es } := by rfl
+    rho.withEvents es = { rho with schedule := es } := by rfl
 
 omit [DecidableEq V] in
-@[simp] theorem withEvents_events (es : List (Event V (protoOf F E).Object)) :
-    (rho.withEvents es).events = es := by rfl
+theorem withEvents_accepts (es : List (Event V (protoOf F E).Object)) :
+    (rho.withEvents es).accepts = rho.accepts := by rfl
+
+omit [DecidableEq V] in
+/-- Nodes act on every event of a schedule of accepted events. -/
+theorem withEvents_events {es : List (Event V (protoOf F E).Object)}
+    (h : ∀ e ∈ es, rho.accepts e = true) : (rho.withEvents es).events = es :=
+  (rho.withEvents es).events_of_accepted h
+
+omit [DecidableEq V] in
+theorem withEvents_events_append (xs ys : List (Event V (protoOf F E).Object)) :
+    (rho.withEvents (xs ++ ys)).events =
+      (rho.withEvents xs).events ++ (rho.withEvents ys).events :=
+  List.filter_append ..
 
 omit [DecidableEq V] in
 @[simp] theorem withEvents_faultyAt (es : List (Event V (protoOf F E).Object)) :
@@ -53,18 +65,18 @@ omit [DecidableEq V] in
     (rho.withEvents es).sel = rho.sel := by rfl
 
 theorem stateBefore_append (xs ys : List (Event V (protoOf F E).Object))
-    {i : Nat} (hi : i ≤ xs.length) :
+    {i : Nat} (hi : i ≤ (rho.withEvents xs).events.length) :
     (rho.withEvents (xs ++ ys)).stateBefore i = (rho.withEvents xs).stateBefore i := by
-  change (List.take i (xs ++ ys)).foldl rho.step rho.initWorld =
-    (List.take i xs).foldl rho.step rho.initWorld
-  rw [List.take_append_of_le_length hi]
+  change (List.take i (rho.withEvents (xs ++ ys)).events).foldl rho.step rho.initWorld =
+    (List.take i (rho.withEvents xs).events).foldl rho.step rho.initWorld
+  rw [withEvents_events_append, List.take_append_of_le_length hi]
 
 theorem releasesAt_append (xs ys : List (Event V (protoOf F E).Object))
-    {i : Nat} (hi : i < xs.length) :
+    {i : Nat} (hi : i < (rho.withEvents xs).events.length) :
     (rho.withEvents (xs ++ ys)).releasesAt i = (rho.withEvents xs).releasesAt i := by
   unfold releasesAt
-  rw [show (rho.withEvents (xs ++ ys)).events[i]? = (rho.withEvents xs).events[i]? from
-    List.getElem?_append_left hi, rho.stateBefore_append xs ys hi.le]
+  rw [show (rho.withEvents (xs ++ ys)).events[i]? = (rho.withEvents xs).events[i]? by
+    rw [withEvents_events_append, List.getElem?_append_left hi], rho.stateBefore_append xs ys hi.le]
   rfl
 
 omit [DecidableEq V] in
@@ -81,30 +93,36 @@ omit [DecidableEq V] in
 theorem sendsAt_append (xs ys : List (Event V (protoOf F E).Object)) {v : V} {i : Nat}
     {t : Time} (hs : (rho.withEvents xs).SendsAt v i t) :
     (rho.withEvents (xs ++ ys)).SendsAt v i t := by
+  unfold SendsAt
+  rw [withEvents_events_append]
   rcases hs with he | ⟨o, he⟩
-  · have hil : i < xs.length := (List.getElem?_eq_some_iff.mp he).1
-    exact Or.inl ((List.getElem?_append_left hil).trans he)
-  · have hil : i < xs.length := (List.getElem?_eq_some_iff.mp he).1
-    exact Or.inr ⟨o, (List.getElem?_append_left hil).trans he⟩
+  · exact Or.inl ((List.getElem?_append_left (List.getElem?_eq_some_iff.mp he).1).trans he)
+  · exact Or.inr
+      ⟨o, (List.getElem?_append_left (List.getElem?_eq_some_iff.mp he).1).trans he⟩
 
 /-- Restrict a release to a prefix containing every event of the node at the
 release time (so its sending event). Uniqueness of events ensures that both
 runs refer to the same index. -/
 theorem releases_restrict (xs ys : List (Event V (protoOf F E).Object))
-    (hn : (xs ++ ys).Nodup) {v : V} {o : (protoOf F E).Object} {t : Time}
+    (ha : ∀ e ∈ xs ++ ys, rho.accepts e = true) (hn : (xs ++ ys).Nodup) {v : V}
+    {o : (protoOf F E).Object} {t : Time}
     (hin : ∀ e ∈ xs ++ ys, e.node = v → e.time = t → e ∈ xs)
     (hr : (rho.withEvents (xs ++ ys)).releases v o t) :
     (rho.withEvents xs).releases v o t := by
+  have hx := rho.withEvents_events fun e he => ha e (List.mem_append_left ys he)
   obtain ⟨i, hi, ho⟩ := hr
   obtain ⟨e, he, hev, het⟩ := hi.exists_event
-  rw [withEvents_events] at he
+  rw [rho.withEvents_events ha] at he
   have hex : e ∈ xs := hin e (List.mem_of_getElem? he) hev het
   obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hex
   have hjl : j < xs.length := (List.getElem?_eq_some_iff.mp hj).1
   have hji : j = i := (hn.getElem?_inj (by simp; omega)).mp
     ((List.getElem?_append_left hjl).trans (hj.trans he.symm))
   subst i
-  refine ⟨j, ?_, by rwa [rho.releasesAt_append xs ys hjl] at ho⟩
+  refine ⟨j, ?_, by rwa [rho.releasesAt_append xs ys (hx.symm ▸ hjl)] at ho⟩
+  unfold SendsAt at hi ⊢
+  rw [rho.withEvents_events ha] at hi
+  rw [hx]
   rcases hi with hi | ⟨p, hi⟩
   · exact Or.inl ((List.getElem?_append_left hjl).symm.trans hi)
   · exact Or.inr ⟨p, (List.getElem?_append_left hjl).symm.trans hi⟩
@@ -126,19 +144,17 @@ theorem mem_pool (es : List (Event V (protoOf F E).Object)) (o : (protoOf F E).O
     o ∈ rho.pool es ↔ ∃ v t, (rho.withEvents es).releases v o t := by
   simp only [pool_eq, List.mem_reverse, List.mem_dedup, List.mem_flatMap, List.mem_range]
   constructor
-  · rintro ⟨i, hi, ho⟩
-    have hie : es[i]? = some es[i] := List.getElem?_eq_getElem hi
-    generalize he : es[i]? = e at *
-    cases e with
-    | none => simp [releasesAt, withEvents_eq, he] at ho
+  · rintro ⟨i, -, ho⟩
+    cases he : (rho.withEvents es).events[i]? with
+    | none => simp [releasesAt, he] at ho
     | some e =>
       cases e with
       | tick v t => exact ⟨v, t, i, Or.inl he, ho⟩
       | deliver v p t => exact ⟨v, t, i, Or.inr ⟨p, he⟩, ho⟩
-      | restart v t => simp [releasesAt, withEvents_eq, he] at ho
+      | restart v t => simp [releasesAt, he] at ho
   · rintro ⟨v, t, i, hi, ho⟩
     obtain ⟨e, he, -, -⟩ := hi.exists_event
-    exact ⟨i, (List.getElem?_eq_some_iff.mp he).1, ho⟩
+    exact ⟨i, (List.getElem?_eq_some_iff.mp he).1.trans_le (List.length_filter_le _ _), ho⟩
 
 end Run
 end Consensus.Model

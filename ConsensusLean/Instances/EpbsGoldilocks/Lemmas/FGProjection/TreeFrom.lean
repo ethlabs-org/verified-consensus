@@ -25,7 +25,9 @@ def Prov (ep : EpbsParams) (S : List (Object p.n)) (B : Beacon p.n) : Prop :=
   B = (clock ep p hn).toParams.genesisBlock (epbsAC (clock ep p hn)).genesisPayload ∨
     ∃ o ∈ S, ∃ i, o.msg = .item i ∧ o.auth = .signed B.proposer (.proposer B.slot) ∧
       B = i.beacon ep.genesisRoot (hash i) B.proposer ∧
-      ∀ a ∈ B.fgPayload, ∃ x ∈ o.parts, x.auth = .signed a.val .fg ∧ x.msg = .data (.fg a)
+      (∀ a ∈ B.fgPayload, ∃ x ∈ o.parts, x.auth = .signed a.val .fg ∧ x.msg = .data (.fg a)) ∧
+      (B.acPayload.bid.builder ≠ B.proposer →
+        acObj B.acPayload.bid.builder (.bid B.acPayload.bid) ∈ o.parts)
 
 variable {hn hash}
 
@@ -33,7 +35,9 @@ theorem prov_iff {S : List (Object p.n)} {B : Beacon p.n} : Prov hn hash ep S B 
     (B = (clock ep p hn).toParams.genesisBlock (epbsAC (clock ep p hn)).genesisPayload ∨
       ∃ o ∈ S, ∃ i, o.msg = .item i ∧ o.auth = .signed B.proposer (.proposer B.slot) ∧
         B = i.beacon ep.genesisRoot (hash i) B.proposer ∧
-        ∀ a ∈ B.fgPayload, ∃ x ∈ o.parts, x.auth = .signed a.val .fg ∧ x.msg = .data (.fg a)) :=
+        (∀ a ∈ B.fgPayload, ∃ x ∈ o.parts, x.auth = .signed a.val .fg ∧ x.msg = .data (.fg a)) ∧
+        (B.acPayload.bid.builder ≠ B.proposer →
+          acObj B.acPayload.bid.builder (.bid B.acPayload.bid) ∈ o.parts)) :=
   Iff.rfl
 
 theorem Prov.mono {S S' : List (Object p.n)} {B : Beacon p.n} (h : Prov hn hash ep S B)
@@ -65,7 +69,7 @@ theorem Prov.attestation {S : List (Object p.n)} {B : Beacon p.n} (h : Prov hn h
     ∃ o ∈ S, ∃ x ∈ o.parts, x.auth = .signed a.val .fg ∧ x.msg = .data (.fg a) := by
   rcases h with rfl | ⟨o, ho, _, _, _, _, h⟩
   · cases ha
-  · exact ⟨o, ho, h a ha⟩
+  · exact ⟨o, ho, h.1 a ha⟩
 
 theorem TreeFrom.prov {L : Local ep p} (h : TreeFrom hn hash L) {B : Beacon p.n}
     (hB : B ∈ L.node.fg.tree) : Prov hn hash ep L.seen B := h.1 B hB
@@ -159,7 +163,8 @@ theorem TreeFrom.ingest {L : Local ep p} (h : TreeFrom hn hash L) (o : Object p.
           · simpa only [Wire.Item.beacon, accepted.2.1] using ha
           · rw [hdg]; rfl
           · obtain ⟨-, _, -, -, -, hc, -⟩ := accepted.2.2.2.1
-            exact fun a h => ⟨_, attObj_mem_parts hc h, rfl, rfl⟩
+            refine ⟨fun a h => ⟨_, attObj_mem_parts hc h, rfl, rfl⟩, fun hb => ?_⟩
+            exact bidObj_mem_parts hc hb
         have hW : ∀ U : Local ep p, U.node.fg.tree ⊆
             insert (i.beacon ep.genesisRoot dg k) L.node.fg.tree → U.seen = o :: L.seen →
             U.pending = L.pending → U.inbox = L.inbox → TreeFrom hn hash U := by

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.EngineSteps
 
@@ -19,8 +20,9 @@ open Consensus.Model (pubOf)
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
+omit [DecidableEq V] in
 /-- Every actual event's node was honest at time zero, even if compromised later. -/
-theorem event_honest_zero (hv : rho.ExecutionValid) {i : Nat}
+theorem event_honest_zero (hv : rho.StructuralValid) {i : Nat}
     {e : Model.Event V (Model.protoOf (compiled (goldilocks S)) E).Object}
     (he : rho.events[i]? = some e) : e.node ∉ rho.faultyAt 0 := by
   have hm := List.mem_of_getElem? he

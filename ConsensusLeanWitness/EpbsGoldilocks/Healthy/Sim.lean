@@ -121,10 +121,10 @@ theorem simOk_take : ∀ (l : List Ev) (w : Wd) (i : Nat), SimOk w l → SimOk w
 theorem initWorld_nd : (runH es hz).initWorld = ndW w0 := funext fun v => initWorld_eq v
 
 /-- The engine's world before event `i` is the simulated one. -/
-theorem stateBefore_sim (h : SimOk w0 es) (i : Nat) :
+theorem stateBefore_sim (h : SimOk w0 es) (ha : Accepted es) (i : Nat) :
     (runH es hz).stateBefore i = ndW (simW w0 (es.take i)) := by
   unfold Run.stateBefore
-  rw [show (runH es hz).events = es from rfl, initWorld_nd]
+  rw [ha.events, initWorld_nd]
   exact (fold_sim _ w0 good_w0 (simOk_take es w0 i h)).1
 
 theorem good_sim (h : SimOk w0 es) (i : Nat) (v : VH) : Good (simW w0 (es.take i) v) :=
@@ -139,10 +139,10 @@ theorem simOk_at : ∀ (l : List Ev) (w : Wd) (i : Nat) (e : Ev), SimOk w l → 
   | e' :: l, w, i + 1, e, h, he => simOk_at l _ i e h.2 he
 
 /-- The objects released by event `i` are the simulated ones. -/
-theorem releasesAt_sim (h : SimOk w0 es) {i : Nat} {e : Ev} (he : es[i]? = some e) :
-    (runH es hz).releasesAt i = (stepE (simW w0 (es.take i)) e).2 := by
+theorem releasesAt_sim (h : SimOk w0 es) (ha : Accepted es) {i : Nat} {e : Ev}
+    (he : es[i]? = some e) : (runH es hz).releasesAt i = (stepE (simW w0 (es.take i)) e).2 := by
   unfold Run.releasesAt
-  rw [show (runH es hz).events = es from rfl, he, stateBefore_sim h]
+  rw [ha.events, he, stateBefore_sim h ha]
   have := releases_sim (es := es) (hz := hz) (good_sim h i) (simOk_at es w0 i e h he)
   cases e with
   | tick v t => exact this

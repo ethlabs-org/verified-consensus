@@ -7,12 +7,13 @@ file per instance). Every Lean name here is fully qualified (namespace `Consensu
 ## Review path
 
 To check a claim: find its node in CLAIMS (its §"Lean status" names the Lean statement and its status), read the
-statement, then its row and modelling notes in the section below. Challenge certifies three Goldilocks statements,
-the endpoint `MeetsObligations`, headline `GoldilocksCorrect`, its additive explicit-excuse form
-`GoldilocksCorrectWithExcuses`, all at every vote binding, including the endpoint's outage and sleepy claims
-(`ConsensusLean/Instances/Goldilocks/Statements/Obligations`, trusted surface, protected snapshot).
-The comparator checks that `Solution.lean` proves them, by `Proofs/Growing/Obligations/Main.lean`,
-`ShapeObligations.correct` and the validity-split corollary in `Lemmas/Model/Excuses.lean`.
+statement, then its row and modelling notes in the section below. Challenge certifies three Goldilocks statements: the
+headline `GoldilocksCorrect`, its regimes `GoldilocksRegimesOccur` and the endpoint `MeetsObligations`, all at every vote
+binding (`ConsensusLean/Instances/Goldilocks/Statements/Obligations`; trusted surface, protected snapshots). The
+comparator checks that `Solution.lean` proves them, by `Proofs/Growing/Obligations/Main.lean`,
+`ShapeObligations.correct` and `Proofs/Always/Main.lean`. The headline with dynasties `GoldilocksDynastyCorrect`
+(`ConsensusLean/Instances/Goldilocks/DynastyRule/Headline`) is protected too, and proved by
+`Proofs/DynastyRule/Main.lean`, but not certified.
 The other finished milestones are proved lemmas (`docs/decisions.md` §"Trusted surface and Challenge scope"):
 their statements are under `ConsensusLean/Instances/Goldilocks/Milestones/Statements/` or, for the shared
 FG and Compose/AnyAC blocks, `ConsensusLean/ProtocolBlocks/Milestones/Statements/` (not on the trusted surface), and
@@ -37,22 +38,17 @@ are unchanged. The latter also owns the frame-sequence vocabulary, not needed by
 | `Consensus.Goldilocks.Regimes.Growing.GrowSleepy` | `Results/Statements/SleepyGrowth` | R.2, strict growth under growing faults at a committee (R.2's inclusion `Regimes.Growing.IncludeSleepy` is a lemma it reads; R.1 is retired) | Regimes | proved (lemma) |
 | `Consensus.Goldilocks.Regimes.Growing.OptimisticInclusion` | `Results/Statements/OptimisticInclusion` | OI, optimistic inclusion at a committee with an adversary of at most a quarter (internal; not a target row, not in Challenge, Solution or the obligations; proof `Regimes.Growing.optimistic_inclusion` in `Proofs/Growing/OptimisticInclusion/Main`) | Regimes | proved (lemma) |
 | `Consensus.Goldilocks.MeetsObligations` (Ebb-and-Flow obligations) | `Statements/Obligations` | CLAIMS §"The obligations endpoint" | Obligations | proved in Solution |
-| `Consensus.Goldilocks.GoldilocksCorrect` (`CorrectProtocol`) | `Statements/Obligations` | CLAIMS §"The obligations endpoint" with `ObligationsSufficient` | Obligations | proved in Solution |
-| `Consensus.Goldilocks.GoldilocksCorrectWithExcuses` (the same per-run table, or an explicit binding failure) | `Statements/Obligations` | CLAIMS §"The obligations endpoint", restated on structural runs | Obligations | proved in Solution |
+| `Consensus.Goldilocks.GoldilocksCorrect` (always, when sleepy, when healthy) | `Statements/Obligations` | CLAIMS §"The obligations endpoint" with `ObligationsSufficient`; the guarantees on every run from the rules of a run | Obligations | proved in Solution |
+| `Consensus.Goldilocks.GoldilocksRegimesOccur` | `Statements/Obligations` | CLAIMS §"The obligations endpoint" with `RegimesRealizable` | Obligations | proved in Solution |
+| `Consensus.Goldilocks.DynastyRule.GoldilocksDynastyCorrect` | `DynastyRule/Headline` | none (a changing validator set) | — | proved (not certified) |
 
-The additive headline `Consensus.Goldilocks.GoldilocksCorrectWithExcuses` keeps schedule and sleep as
-run premises. On each such run, the complete behaviour table holds on that single run, or there is
-a signature forgery, a delivered object that contains a signed object, other than a head vote, whose
-signer was not selected for its role, or an inadmissible selection. The check of a head vote's
-membership proof is assumed reliable. An observed hash collision
-excuses only `Holds` rows, never `HoldsAlways` rows (non-framing, nesting and final monotonicity).
-The laws `convicts_mono` and `view_mono` remain global over all runs. Selection admissibility is a
-deployment binding, not itself a cryptographic claim: `SelValid` checks every selection role,
-including slots beyond the horizon. Selection is external data fixed before execution; its failure
-is a concrete fact about run data, not necessarily an observed event.
-The network regimes, timing bounds and progress requirements of each row are
-unchanged; so are the original adequacy and realizability requirements. This is a deterministic,
-run-wide disjunction, not a probability bound or a proof of concrete cryptographic security.
+The headline does not assume that cryptography holds. On every run that follows the schedule, the sleep rules and an
+admissible selection, each guarantee holds or names the failure that lifts it: a signature forged
+(`Consensus.Model.Run.Forgery`), or two observed items with one hash. The guarantees on every run lose less than the ones
+under the regimes: nesting, final monotonicity and no repeated transaction have no such failure, and a forgery lifts
+non-framing only for the validator whose signature was forged. Selection is external data fixed before execution, and
+nodes discard what unselected keys sign; that check is assumed exact. This is a deterministic statement about each run,
+not a probability bound or a proof of concrete cryptographic security.
 
 Changes to a transcribed claim are recorded in the rows they change and in `docs/decisions.md`
 §"Goldilocks model choices".

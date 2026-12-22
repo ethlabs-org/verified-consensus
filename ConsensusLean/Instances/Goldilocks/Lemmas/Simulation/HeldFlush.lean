@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.HeldRefusal
 import ConsensusLean.Lemmas.Model.Candidates
@@ -149,7 +150,8 @@ private theorem runDuties_held (v : V) (hsel : rho.ownKey v ∈ rho.sel .poll) :
     · exact Or.inr (List.mem_append_left _ h)
 
 /-- An engine event keeps a held attestation of its node, or releases it. -/
-private theorem event_held (hv : rho.ExecutionValid) (v : V) {i : Nat} {a : FG.Att (Fintype.card V)}
+private theorem event_held (hv : rho.StructuralValid) (v : V) {i : Nat}
+    {a : FG.Att (Fintype.card V)}
     (ha : a ∈ (stateAt S rho hn v i).held) :
     a ∈ (stateAt S rho hn v (i + 1)).held ∨
       ∃ t, rho.SendsAt v i t ∧ heldObj S rho v a ∈ rho.releasesAt i := by
@@ -208,7 +210,8 @@ private theorem event_held (hv : rho.ExecutionValid) (v : V) {i : Nat} {a : FG.A
       exact Or.inl ha
 
 /-- A held attestation stays held until a sending event of its node releases it. -/
-private theorem held_until (hv : rho.ExecutionValid) (v : V) {i : Nat} {a : FG.Att (Fintype.card V)}
+private theorem held_until (hv : rho.StructuralValid) (v : V) {i : Nat}
+    {a : FG.Att (Fintype.card V)}
     (ha : a ∈ (stateAt S rho hn v i).held) :
     ∀ j, i ≤ j → a ∈ (stateAt S rho hn v j).held ∨
       ∃ k t, i ≤ k ∧ k < j ∧ rho.SendsAt v k t ∧ heldObj S rho v a ∈ rho.releasesAt k := by
@@ -224,7 +227,7 @@ private theorem held_until (hv : rho.ExecutionValid) (v : V) {i : Nat} {a : FG.A
 
 /-- **The flush.** The first poll of a tick of `v` at a time `t` the release schedule allows
 releases every attestation `v` holds before the tick. -/
-private theorem tick_flush (hv : rho.ExecutionValid) {j : Nat} {v : V} {t : Time}
+private theorem tick_flush (hv : rho.StructuralValid) {j : Nat} {v : V} {t : Time}
     (he : rho.events[j]? = some (.tick v t)) {a : FG.Att (Fintype.card V)}
     (ha : a ∈ (stateAt S rho hn v j).held)
     (hr : S.release (pubOf E) (rho.ownKey v) t = true) :
@@ -301,7 +304,7 @@ private theorem tick_flush (hv : rho.ExecutionValid) {j : Nat} {v : V} {t : Time
 /-- **`hflush`.** An attestation `v` holds after its tick at `s` is released at every time
 `t ≥ s` at which `v` is awake, honest and allowed to release, unless it was released at a time in
 `[s, t)`. -/
-theorem held_flush (hv : rho.ExecutionValid) {i : Nat} {v : V} {s : Time}
+theorem held_flush (hv : rho.StructuralValid) {i : Nat} {v : V} {s : Time}
     (he : rho.events[i]? = some (.tick v s)) {a : FG.Att (Fintype.card V)}
     (ha : a ∈ (stateAt S rho hn v (i + 1)).held) {t : Time} (hst : s ≤ t)
     (hth : t ≤ rho.horizon) (hhon : v ∉ rho.faultyAt t) (hw : E.awake v t = true)

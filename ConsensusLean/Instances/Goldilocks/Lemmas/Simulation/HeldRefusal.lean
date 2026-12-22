@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Outbox
 
 public section
@@ -28,7 +29,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
 release at the node's time.** At every cut an honest node satisfies `HeldRefused` unless its last
 event was a restart: a tick ends with a batch poll, which establishes it, and the gossip keeps
 it; a delivery keeps the key, the clock and the held queue, then polls. -/
-theorem heldRefused_inv (hv : rho.ExecutionValid) (v : V) :
+theorem heldRefused_inv (hv : rho.StructuralValid) (v : V) :
     ∀ i, LastRestart S rho v i ∨
       HeldRefused (S.release (pubOf E)) (stateAt S rho hn v i) := by
   have hkeep : ∀ (st : State (S.params (pubOf E) hn) S.vote) o hs,
@@ -84,7 +85,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
 
 include hn in
 /-- A delivery releases only a queued vote or unsigned gossip, never an attestation. -/
-theorem deliver_not_att (hv : rho.ExecutionValid) {i : Nat} {v : V} {t : Time}
+theorem deliver_not_att (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Time}
     {o : (Model.protoOf (compiled (goldilocks S)) E).Object}
     (he : rho.events[i]? = some (.deliver v o t)) (a : FG.Att (Fintype.card V)) :
     attObj a ∉ rho.releasesAt i := by

@@ -652,10 +652,10 @@ theorem q_clock : Q (PW.clock L1 2 (mempool runW.inbox 1 2)) := by
   exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, (fun _ hx => by cases hx),
     (fun _ hx => by cases hx), (fun _ hx => by cases hx)⟩
 
-theorem ev0 : runW.events[0]? = some (.restart 1 2) := rfl
-theorem ev1 : runW.events[1]? = some (.tick 1 2) := rfl
-theorem ev2 : runW.events[2]? = some (.deliver 1 oItemP 2) := rfl
-theorem evs_length : runW.events.length = 3 := rfl
+theorem ev0 : runW.events[0]? = some (.restart 1 2) := by rw [runW_events]; rfl
+theorem ev1 : runW.events[1]? = some (.tick 1 2) := by rw [runW_events]; rfl
+theorem ev2 : runW.events[2]? = some (.deliver 1 oItemP 2) := by rw [runW_events]; rfl
+theorem evs_length : runW.events.length = 3 := by rw [runW_events]; rfl
 
 theorem sb1 : runW.stateBefore 1 = Function.update runW.initWorld 1 ⟨L1, []⟩ := by
   rw [Run.stateBefore_succ runW ev0]; rfl

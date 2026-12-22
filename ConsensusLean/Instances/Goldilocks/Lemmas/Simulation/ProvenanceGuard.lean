@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Provenance
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Interface
 public import ConsensusLean.ProtocolBlocks.Milestones.Statements.FGSafety
@@ -58,7 +59,7 @@ theorem engineProposalAt_iff (v : V) (i p : Nat) (t : Time) (s : Slot)
 /-- **Paper G0.5 (`FG.client_safety`) after the implementation history lemma.** Put both
 signings in the history before an event after both signings, then apply client safety to its
 `EntryInputs`. No node-simulation or network-timing premise is needed. -/
-theorem engine_signings_nonFraming (hv : rho.ExecutionValid) {v : V}
+theorem engine_signings_nonFraming (hv : rho.StructuralValid) {v : V}
     (hv' : v ∉ rho.faultyAt 0) {i p j q : Nat} {a b : FG.Att (Fintype.card V)}
     (ha : EngineSignsAt S rho hn v i p a) (hb : EngineSignsAt S rho hn v j q b) :
     ¬ FG.slashable a b := by

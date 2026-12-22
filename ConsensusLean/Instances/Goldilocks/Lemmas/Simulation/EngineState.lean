@@ -1,10 +1,11 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Shape
 public import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.DutyFold
 import ConsensusLean.Lemmas.Model.NodeInduction
-import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeInventorySchedule
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeInventorySchedule
 
 public section
 
@@ -35,8 +36,9 @@ section Engine
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
+omit [DecidableEq V] in
 /-- Valid selection includes every validator in the poll role. -/
-theorem poll_selected (hv : rho.ExecutionValid) (v : V) :
+theorem poll_selected (hv : rho.StructuralValid) (v : V) :
     rho.ownKey v ∈ rho.sel .poll := by
   have h := hv.selValid .poll
   change rho.sel .poll = Finset.univ at h
@@ -472,7 +474,7 @@ theorem lastClock_succ_other (v : V) {i : Nat}
 
 /-- **`SimulatesAt.now`.** The shape's clock before an engine cut is the time of the node's last
 tick or restart before it. -/
-theorem now_eq_lastClock (_hv : rho.ExecutionValid) (v : V) :
+theorem now_eq_lastClock (_hv : rho.StructuralValid) (v : V) :
     ∀ i, (stateAt S rho hn v i).now = lastClock S rho v i := by
   refine stateAt_induction S rho hn v (Q := fun i st => st.now = lastClock S rho v i)
     (by rw [stateAt_zero, lastClock_zero]; rfl) (fun i st hi h => h.trans ?_)
@@ -606,9 +608,10 @@ theorem fgDue_eq_false (v : V) : ∀ i, (stateAt S rho hn v i).fgDue = false := 
 
 /-! ## The clock at a delivery -/
 
+omit [DecidableEq V] in
 /-- In a valid run the events are sorted by their key, so an earlier event's key is at most a later
 one's. -/
-theorem keyLe_of_lt (hv : rho.ExecutionValid) {j k : Nat}
+theorem keyLe_of_lt (hv : rho.StructuralValid) {j k : Nat}
     {e f : Model.Event V (Model.protoOf (compiled (goldilocks S)) E).Object}
     (hj : rho.events[j]? = some e) (hk : rho.events[k]? = some f) (hjk : j < k) :
     e.keyLe f := NodeAsChainShape.CanonicalTrace.keyLe_of_lt rho hv hj hk hjk
@@ -641,7 +644,7 @@ theorem lastClock_of_between (v : V) (t : Time) (j : Nat)
 
 /-- **The clock at a delivery.** A delivery to `v` at `t` in a valid run comes after a tick of `v`
 at `t` (the node is awake and the key order puts ticks first), so the shape's clock at it is `t`. -/
-theorem lastClock_of_deliver (hv : rho.ExecutionValid) (v : V) {i : Nat}
+theorem lastClock_of_deliver (hv : rho.StructuralValid) (v : V) {i : Nat}
     {o : (Model.protoOf (compiled (goldilocks S)) E).Object} {t : Time}
     (he : rho.events[i]? = some (.deliver v o t)) : lastClock S rho v i = t := by
   have hmem := List.mem_of_getElem? he

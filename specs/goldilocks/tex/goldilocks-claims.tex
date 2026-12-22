@@ -2445,9 +2445,11 @@ there is an index, chosen before $\Delta$ and $\Delta_F$, such that every
 $\Delta,\Delta_F>1$ has a sleepy run (valid, with no collision, constant faults, and a faulty and an honest validator) on which sleepy liveness is
 exercised at that index and at most $b$ honest validators are awake at any
 time.  R.6 (the weak
-rows) has no counterpart.  The certified form \texttt{GoldilocksCorrectWithExcuses}
-states the same rows on every run that is valid apart from signatures,
-credentials and selection, or else one of those fails.
+rows) has no counterpart.  The certified headline \texttt{GoldilocksCorrect}
+states these guarantees on single runs, also on runs in which a signature is
+forged or two items with one hash are seen, and says of each guarantee whether
+it then still holds.  \texttt{GoldilocksRegimesOccur} certifies that its
+regimes occur.
 
 \emph{Evidence.}  For rows 5, 6 and 9 the evidence is the Lean
 proof (\texttt{Obligations.Growing.meetsObligations\_growing} with
@@ -3053,7 +3055,7 @@ Baseline & archived \texttt{Consensus.Shape.GoldilocksTarget},
   \texttt{Consensus.Shape.GoldilocksExtraAt} & retired, never the endpoint\\
 Obligations & \texttt{MeetsObligations} & proved
   (\texttt{meets\_obligations}); \S\ref{sec:obligations}\\
-Headline & \texttt{GoldilocksCorrect}, \texttt{GoldilocksCorrectWithExcuses}
+Headline & \texttt{GoldilocksCorrect}, \texttt{GoldilocksRegimesOccur}
   & proved (comparator roots); \S\ref{sec:certified-rows}\\
 \hline
 \end{longtable}}

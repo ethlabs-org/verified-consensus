@@ -11,8 +11,9 @@ public section
 /-! # Goldilocks with dynasties: the healed and the healthy row
 
 `goldilocks_healedSafe` and `goldilocks_healthyLive` are the rows `healedSafe` and `healthyLive` of
-`RunTable` for the weighted healthy regime, at the numbers of static Goldilocks. Both apply the row
-that holds for any quorum rule to `compiled_healthyFacts`, and carry it from chains to ledgers. -/
+`HealthyRun` for the weighted healthy regime, at the numbers of static Goldilocks. Both apply the
+row that holds for any quorum rule to `compiled_healthyFacts`, and carry it from chains to ledgers.
+-/
 
 namespace Consensus.Goldilocks.DynastyRule
 open Model TableRule AsChainShape Shape Simulation
@@ -28,7 +29,7 @@ theorem prog_of_led {S : Setup} {A : ContractAssumptions S} {V : Type} [Fintype 
     ⟨E, rho⟩ := led
   rwa [shapeLeaders_progress] at hp
 
-/-- **Healed safety** (`RunTable.healedSafe`), at the heal point of static Goldilocks. -/
+/-- **Healed safety** (`HealthyRun.healedSafe`), at the heal point of static Goldilocks. -/
 theorem goldilocks_healedSafe (S : Setup) (A : ContractAssumptions (withDynasties S)) {V : Type}
     [Fintype V] [DecidableEq V] {E : Env V}
     (rho : Model.Run (goldilocksFamily (withDynasties S)) E) (hv : rho.ExecutionValid)
@@ -61,7 +62,7 @@ theorem goldilocks_healedSafe (S : Setup) (A : ContractAssumptions (withDynastie
   rw [e]
   exact h.map Blocks.ledgerOf_prefix
 
-/-- **Healthy liveness** (`RunTable.healthyLive`), at the heal point and latency of static
+/-- **Healthy liveness** (`HealthyRun.healthyLive`), at the heal point and latency of static
 Goldilocks, for every output. -/
 theorem goldilocks_healthyLive (S : Setup) (A : ContractAssumptions (withDynasties S)) {V : Type}
     [Fintype V] [DecidableEq V] {E : Env V}

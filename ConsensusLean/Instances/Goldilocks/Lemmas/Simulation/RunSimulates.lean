@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.RunBlocks
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Regimes.Accountable
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.EmitRelease
@@ -40,7 +41,7 @@ theorem simTrace_covered :
 
 /-- The node state inside the shape's state is the trace's state at the mapped cut
 (`simTrace_state_of`). -/
-theorem simTrace_state (_hf : rho.point.ConstantFaults) (hv : rho.ExecutionValid) :
+theorem simTrace_state (_hf : rho.point.ConstantFaults) (hv : rho.StructuralValid) :
     ∀ v, v ∉ rho.faultyAt 0 → ∀ i ≤ rho.events.length,
       (stateAt S rho hn v i).node =
         (simTrace S rho hn).state (rho.ownKey v) (cutMap S rho hn i) := by
@@ -48,7 +49,7 @@ theorem simTrace_state (_hf : rho.point.ConstantFaults) (hv : rho.ExecutionValid
   exact simTrace_state_of S rho hn hv (fun _ _ => hv')
 
 /-- The engine's Goldilocks state at a delivery: at the delivery's time, with the own key. -/
-private theorem deliver_state (hv : rho.ExecutionValid) {i : Nat} {v : V}
+private theorem deliver_state (hv : rho.StructuralValid) {i : Nat} {v : V}
     {o : (Model.protoOf (compiled (goldilocks S)) E).Object} {t : Time}
     (he : rho.events[i]? = some (.deliver v o t)) :
     (stateAt S rho hn v i).now = t ∧ (stateAt S rho hn v i).self = rho.ownKey v :=
@@ -58,7 +59,7 @@ private theorem deliver_state (hv : rho.ExecutionValid) {i : Nat} {v : V}
 /-- A cut of a delivery to an honest node, not an own admission: its delivered object is queued
 by the delivery's `process` (`process_relay`) and relayed by the delivery's gossip at its own time
 (`deliver_relays`), as a carried object of a released relay wrapper. -/
-theorem relays_of_cut (hv : rho.ExecutionValid) {y : Fin (Fintype.card V)} {k : Nat}
+theorem relays_of_cut (hv : rho.StructuralValid) {y : Fin (Fintype.card V)} {k : Nat}
     (hnode : (simTrace S rho hn).node k = y) (hl : (simTrace S rho hn).label k ≠ none)
     (hdel : ∀ r : CutRec (S.params (pubOf E) hn) , (allCuts S rho hn)[k]? = some r →
       (r.pos = 0 ∧ ∃ ℓ, r.label = .fg ℓ) ∨ ∃ ℓ m, r.label = .ac ℓ ∧ ℓ.call = .message m)

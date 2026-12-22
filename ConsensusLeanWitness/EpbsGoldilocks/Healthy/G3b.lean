@@ -50,15 +50,17 @@ theorem wire_released (h : HKOk) {v : VH} {outer : PH.Object} {t : Time}
     rcases hor with ⟨i, -, ho⟩ | ⟨i, hi⟩
     · obtain ⟨e, he⟩ : ∃ e, esH[i]? = some e := by
         cases he : esH[i]? with
-        | none => simp [Run.releasesAt, he] at ho
+        | none =>
+          have he' : RH.2.events[i]? = none := by rw [events_RH h]; exact he
+          simp [Run.releasesAt, he'] at ho
         | some e => exact ⟨e, rfl⟩
-      have hm := mem_relOf_of h.1 he ho
+      have hm := mem_relOf_of h.1 h.2.1 he ho
       obtain ⟨n, hn⟩ := List.mem_iff_getElem?.1 (h.2.2.2.2 _ hm)
-      exact ⟨n, _, _, hn⟩
+      exact ⟨n, _, _, event_RH h hn⟩
     · exact ⟨i, v, t, hi⟩
   obtain ⟨i, w, τ, hi⟩ := hdel
-  obtain ⟨j, -, -, -, hj⟩ := hk_unforgeable h.1 h.2.1 i w outer τ hi p hp (RH.2.key k)
-    (by simp [Run.signerOf, Obj.signer?, hauth]) (Finset.notMem_empty _)
+  obtain ⟨j, -, -, -, hj⟩ := (Run.unforgeable_iff _).1 (hk_unforgeable h.1 h.2.1) i w outer τ
+    hi p hp (RH.2.key k) (by simp [Run.signerOf, Obj.signer?, hauth]) (Finset.notMem_empty _)
   exact ⟨j, hj⟩
 
 /-- B1 is the only wire proposal of its slot. -/
@@ -70,12 +72,14 @@ theorem wire_unique (h : HKOk) {o : PH.Object} (ho : o ∈ (stepE (worldH 3) (.t
   obtain ⟨j, hj⟩ := wire_released h hor hp hpa
   obtain ⟨e, he⟩ : ∃ e, esH[j]? = some e := by
     cases he : esH[j]? with
-    | none => simp [Run.releasesAt, he] at hj
+    | none =>
+      have he' : RH.2.events[j]? = none := by rw [events_RH h]; exact he
+      simp [Run.releasesAt, he'] at hj
     | some e => exact ⟨e, rfl⟩
-  have hmp := mem_relOf_of h.1 he hj
+  have hmp := mem_relOf_of h.1 h.2.1 he hj
   have hoR : o ∈ (runH esH).releasesAt (cutH 3) := by
-    rw [releasesAt_sim h.1 esH_B1, simW_cutH (by decide)]; exact ho
-  have hmo := mem_relOf_of h.1 esH_B1 hoR
+    rw [releasesAt_sim h.1 (accepted_of h.1 h.2.1) esH_B1, simW_cutH (by decide)]; exact ho
+  have hmo := mem_relOf_of h.1 h.2.1 esH_B1 hoR
   obtain ⟨hom, hoa⟩ := itemData_some hxo
   have hits : it.slot = x.1.slot := by
     have : C.slot = it.slot := by rw [hCit]; rfl
@@ -203,9 +207,9 @@ theorem g3_bundle : (epbsSystem epH VH).Valid RH ∧ ¬ (epbsSystem epH VH).Excu
     exact heldHeads_mem hkOk endOk (z := 5) (by decide) v0 _ h50 h51 a.signer
   -- C2
   · refine ⟨?_, o', ?_, signedProposal_of hyo hys⟩
-    · rw [hkeyC, hslotC, events_RH]; exact esH_C2
+    · rw [hkeyC, hslotC, events_RH hkOk]; exact esH_C2
     · change o' ∈ (runH esH).releasesAt _
-      rw [releasesAt_sim hkOk.1 esH_C2, W8_eq]; exact ho'
+      rw [releasesAt_sim hkOk.1 (accepted_of hkOk.1 hkOk.2.1) esH_C2, W8_eq]; exact ho'
   · rw [hsl, hslC]; decide
   · rw [hsl, hslC]; decide
   · rw [hkeyC, hslotC]; exact readyRead_H (by decide) (by decide)
@@ -220,8 +224,8 @@ theorem g3_bundle : (epbsSystem epH VH).Valid RH ∧ ¬ (epbsSystem epH VH).Excu
     obtain ⟨i, hS, hoi⟩ := hrel
     obtain ⟨e, he, het⟩ : ∃ e, esH[i]? = some e ∧ e.time = τ := by
       rcases hS with hS | ⟨_, hS⟩
-      · exact ⟨_, hS, rfl⟩
-      · exact ⟨_, hS, rfl⟩
+      · exact ⟨_, of_event_RH hkOk hS, rfl⟩
+      · exact ⟨_, of_event_RH hkOk hS, rfl⟩
     have hi : i < cutH 5 := by
       by_contra hge
       have hmem : e ∈ esH.drop (cutH 5) := List.mem_iff_getElem?.2
@@ -232,7 +236,8 @@ theorem g3_bundle : (epbsSystem epH VH).Valid RH ∧ ¬ (epbsSystem epH VH).Excu
     have hte : (esH.take (cutH 5))[i]? = some e := by rw [List.getElem?_take_of_lt hi, he]
     change o ∈ (runH esH).releasesAt i at hoi
     have hoe : o ∈ (stepE (simW w0 ((esH.take (cutH 5)).take i)) e).2 := by
-      rw [List.take_take, Nat.min_eq_left hi.le, ← releasesAt_sim hkOk.1 he]; exact hoi
+      rw [List.take_take, Nat.min_eq_left hi.le,
+        ← releasesAt_sim hkOk.1 (accepted_of hkOk.1 hkOk.2.1) he]; exact hoi
     obtain ⟨q, hq, hqm, -⟩ := hback
     have hQ := @allParts_at (headQ (beaconOf x) (W8 v1).S.seen) (esH.take (cutH 5)) w0 i e
       hparts hte o hoe q hq

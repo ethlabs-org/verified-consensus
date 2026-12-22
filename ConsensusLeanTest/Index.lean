@@ -44,9 +44,13 @@ example := ``Consensus.Review.ObligationsSufficientOn
 example := ``Consensus.Review.RegimesRealizable
 example := ``Consensus.Review.LogFaithful
 example := ``Consensus.Review.HeldIffServed
-example := ``Consensus.Goldilocks.GoldilocksCorrectWithExcuses
-example := ``Consensus.Goldilocks.goldilocksCorrectWithExcuses
-example := ``Consensus.Goldilocks.Obligations.Test.Contract.goldilocksCorrectWithExcuses_nonvacuous
+example := ``Consensus.CutShort
+example := ``Consensus.Model.Run.Forgery
+example := ``Consensus.cutShort
+example := ``Consensus.Goldilocks.GoldilocksRegimesOccur
+example := ``Consensus.Goldilocks.regimesOccur
+example := ``Consensus.Goldilocks.DynastyRule.GoldilocksDynastyCorrect
+example := ``Consensus.Goldilocks.Obligations.Test.Contract.sleepyCorrect_without_failure
 example := ``Consensus.Goldilocks.Obligations.Test.Contract.goldilocks_committeeOne
 example := ``Consensus.Goldilocks.Obligations.Test.Contract.committeeOne_realizable
 example := ``Consensus.Goldilocks.Obligations.Test.Contract.committeeOne_selected_ne_univ
@@ -127,7 +131,7 @@ example := ``Consensus.Model.Run.SameTrace.log_eq
 example := ``Consensus.Model.Run.tick_signer
 example := ``Consensus.Model.Run.tick_flat
 example := ``Consensus.Model.Run.releases_provenance
-example := ``Consensus.Model.Run.credentials_of_causal
+example := ``Consensus.Model.Run.credentials
 example := ``Consensus.Model.Run.held_iff_served
 example := ``Consensus.Model.Run.honestNeverSlashed
 example := ``Consensus.Model.Run.log_sendsFromZero
@@ -799,8 +803,11 @@ example := ``Consensus.Goldilocks.AC.CommitteeDict.BindsSel
 
 /-! ## ePBS Goldilocks statements (docs/epbs-goldilocks-mapping.md) -/
 example := ``Consensus.EpbsGoldilocks.EpbsGoldilocksCorrect
-example := ``Consensus.EpbsGoldilocks.EpbsGoldilocksCorrectAll
-example := ``Consensus.EpbsGoldilocks.epbsGoldilocksCorrectAll
+example := ``Consensus.EpbsGoldilocks.EpbsCorrect
+example := ``Consensus.EpbsGoldilocks.epbsCorrect
+example := ``Consensus.EpbsGoldilocks.EpbsRegimesOccur
+example := ``Consensus.EpbsGoldilocks.regimesOccur
+example := ``Consensus.EpbsGoldilocks.EpbsDynastyCorrect
 example := ``Consensus.EpbsGoldilocks.HonestProposalIncludedConfirmed
 example := ``Consensus.EpbsGoldilocks.OracleBoundedPtcImmunity
 example := ``Consensus.EpbsGoldilocks.PaymentNonInterference
@@ -918,7 +925,7 @@ example := ``Consensus.Shape.Tests.Leaks.testSel_admits
 
 example := ``Consensus.Shape.Tests.Model.conflictsTrue_releases_unsigned_only
 example := ``Consensus.Shape.Tests.Model.conflictsTrue_guard_fires
-example := ``Consensus.Shape.Tests.Model.forged_role_invalid
+example := ``Consensus.Shape.Tests.Model.unselected_role_discarded
 example := ``Consensus.Shape.Tests.Model.held_at_deadline
 example := ``Consensus.Shape.Tests.Model.not_held_before_relay
 example := ``Consensus.Shape.Tests.Model.unit_ticks
@@ -996,7 +1003,7 @@ example := ``Consensus.Shape.Tests.Regimes.sleepy_with_sleeper
 
 /-! ## Tests: Shapes -/
 
-example := ``Consensus.Shape.Tests.Shapes.poll_disabled_forged
+example := ``Consensus.Shape.Tests.Shapes.poll_disabled_discarded
 example := ``Consensus.Shape.Tests.Shapes.poll_duty_every_tick
 example := ``Consensus.Shape.Tests.Shapes.poll_proposal_local_height
 
@@ -1004,8 +1011,8 @@ example := ``Consensus.Shape.Tests.Shapes.poll_proposal_local_height
 
 example := ``Consensus.Shape.Tests.Vacuity.admissibility_rejections
 example := ``Consensus.Shape.Tests.Vacuity.allProposers_unfit
-example := ``Consensus.Shape.Tests.Vacuity.credential_forgery_excluded
-example := ``Consensus.Shape.Tests.Vacuity.forgedProposal_invalid
+example := ``Consensus.Shape.Tests.Vacuity.unselected_proposal_discarded
+example := ``Consensus.Shape.Tests.Vacuity.forgedProposal_discarded
 example := ``Consensus.Shape.Tests.Vacuity.noProgressFit_contract
 example := ``Consensus.Shape.Tests.Vacuity.noService_not_obligations
 example := ``Consensus.Shape.Tests.Vacuity.notReadyAtMost_fits

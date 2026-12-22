@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeDeliveryOrigin
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.GenericRun
 import ConsensusLean.Lemmas.Model.View
@@ -137,7 +138,7 @@ private theorem item_cast {s q : ChainShape (Model.pubOf E) O.Id I} (h : s = q)
   rfl
 
 /-- An object in the reader's view at an actual event was observed while the reader was honest. -/
-private theorem observed_of_event_view (hv : rho.ExecutionValid)
+private theorem observed_of_event_view (hv : rho.StructuralValid)
     {i : Nat} {ev : Model.Event V (Model.protoOf (compiled F) E).Object}
     {o : (Model.protoOf (compiled F) E).Object} (he : rho.events[i]? = some ev)
     (hview : o ∈ rho.ViewIdx ev.node (i + 1)) : o ∈ rho.Observed := by
@@ -148,7 +149,7 @@ private theorem observed_of_event_view (hv : rho.ExecutionValid)
     hv.honest_only ev (List.mem_of_getElem? he)
 
 /-- A block call's object is observed before any later compromise of its reader. -/
-theorem occurs_blockObj_observed_at (hv : rho.ExecutionValid)
+theorem occurs_blockObj_observed_at (hv : rho.StructuralValid)
     (hcodec : ∀ {info atts payload}, e.codec.decode info = some (atts, payload) →
       e.codec.encode atts payload = info)
     (hrel : ∀ {j : Nat} {v : V} {t : Time}, rho.events[j]? = some (.tick v t) →
@@ -162,7 +163,7 @@ theorem occurs_blockObj_observed_at (hv : rho.ExecutionValid)
   exact ⟨hp, observed_of_event_view rho hv he hview⟩
 
 /-- An occurring block has an engine header observed while its reader is honest. -/
-theorem occurring_observed_at (hv : rho.ExecutionValid)
+theorem occurring_observed_at (hv : rho.StructuralValid)
     (hcodec : ∀ {info atts payload}, e.codec.decode info = some (atts, payload) →
       e.codec.encode atts payload = info)
     (hrel : ∀ {j : Nat} {v : V} {t : Time}, rho.events[j]? = some (.tick v t) →

@@ -35,10 +35,10 @@ theorem receives_H (h : HKOkOf hz) {v : VH} {o : PH.Object} {t : Time}
   obtain ⟨i, hs, ho⟩ := hr
   have hmem : (v, t, o) ∈ relOf w0 (esOf hz) := by
     rcases hs with he | ⟨p, he⟩
-    · exact mem_relOf_of h.1 he ho
-    · exact mem_relOf_of h.1 he ho
+    · exact mem_relOf_of h.1 h.2.1 (of_event_RH h he) ho
+    · exact mem_relOf_of h.1 h.2.1 (of_event_RH h he) ho
   obtain ⟨j, hj⟩ := List.mem_iff_getElem?.1 (h.2.2.2.2 _ hmem)
-  exact ⟨j, hj⟩
+  exact ⟨j, event_RH h hj⟩
 
 /-- A message an honest node sends at `t` is held at every later `d` by every node. -/
 theorem held_H (h : HKOkOf hz) (w : VH) (m : (epbsSystem epH VH).Obs) (v : VH) (t d : Time)

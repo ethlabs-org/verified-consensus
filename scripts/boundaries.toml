@@ -603,7 +603,7 @@ about = "generic definitions below Spec; none split out yet"
 [[layer]]
 name = "Spec"
 prefixes = ["ConsensusLean.Spec.Problem", "ConsensusLean.Spec.Model", "ConsensusLean.Spec.Blocks",
-            "ConsensusLean.Spec.Correct"]
+            "ConsensusLean.Spec.Correct", "ConsensusLean.Spec.Occurs"]
 expose = true
 allow = ["Init", "ToMathlib", "Core"]
 trusted = true
@@ -2026,9 +2026,71 @@ allow = ["Init",
 about = "Goldilocks milestone"
 
 [[layer]]
+name = "Instances.Goldilocks.Proofs.Always"
+prefixes = ["ConsensusLean.Instances.Goldilocks.Proofs.Always"]
+allow = ["Init",
+         "ToMathlib",
+         "Core",
+         "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
+         "Statements",
+         "Lemmas",
+         "Proofs.RegimesRealizable",
+         "Instances.Goldilocks.Spec.Common",
+         "Instances.Goldilocks.Spec.FG",
+         "Instances.Goldilocks.Spec.Frame",
+         "Instances.Goldilocks.Spec.FGStore",
+         "Instances.Goldilocks.Spec.AC",
+         "Instances.Goldilocks.Spec.GoldilocksAC",
+         "Instances.Goldilocks.Spec.Node",
+         "Instances.Goldilocks.Spec.Run",
+         "Instances.Goldilocks.Spec.Engine",
+         "Instances.Goldilocks.AsChainShape",
+         "Instances.Goldilocks.Statements.Obligations",
+         "Instances.Goldilocks.Milestones.Spec.Common",
+         "Instances.Goldilocks.Milestones.Spec.FG",
+         "Instances.Goldilocks.Milestones.Spec.Frame",
+         "Instances.Goldilocks.Milestones.Spec.Trace",
+         "Instances.Goldilocks.Milestones.Spec.FGStore",
+         "Instances.Goldilocks.Milestones.Spec.AC",
+         "Instances.Goldilocks.Milestones.Spec.GoldilocksAC",
+         "Instances.Goldilocks.Milestones.Spec.Node",
+         "Instances.Goldilocks.Milestones.Spec.Run",
+         "Instances.Goldilocks.Milestones.Spec.TraceUpTo",
+         "Instances.Goldilocks.Milestones.Statements.AC",
+         "Instances.Goldilocks.Milestones.Statements.Compose",
+         "Instances.Goldilocks.Lemmas.Common",
+         "Instances.Goldilocks.Lemmas.FGChain",
+         "Instances.Goldilocks.Lemmas.FGStore",
+         "Instances.Goldilocks.Lemmas.AC",
+         "Instances.Goldilocks.Lemmas.Compose",
+         "Instances.Goldilocks.Milestones.Statements.FGStore",
+         "Instances.Goldilocks.Lemmas.Healing",
+         "Instances.Goldilocks.Lemmas.Simulation",
+         "Instances.Goldilocks.Lemmas.Obligations",
+         "Instances.Goldilocks.Lemmas.Growing",
+         "Instances.Goldilocks.Milestones.Statements.Generic",
+         "Instances.Goldilocks.Lemmas.Generic",
+         "ProtocolBlocks.Lemmas.AC",
+         "ProtocolBlocks.Lemmas.Common",
+         "ProtocolBlocks.Lemmas.Compose",
+         "ProtocolBlocks.Lemmas.FGChain",
+         "ProtocolBlocks.Lemmas.FGStore",
+         "ProtocolBlocks.Lemmas.Frame",
+         "ProtocolBlocks.Lemmas.Growing",
+         "ProtocolBlocks.Milestones.Statements.ComposeAnyAC",
+         "ProtocolBlocks.Milestones.Statements.FG",
+         "ProtocolBlocks.Milestones.Statements.FGStore",
+         "Instances.Goldilocks.Milestones.Statements.ComposeGenericRun",
+         "ProtocolBlocks.Lemmas.ComposeRun",
+         "ProtocolBlocks.Lemmas.GrowingCompose",
+         "ProtocolBlocks.Lemmas.FGAccountable",
+         "ProtocolBlocks.Lemmas.Quorum", "ProtocolBlocks.Lemmas.Arithmetic", "ProtocolBlocks.Lemmas.RunArithmetic", "ProtocolBlocks.Lemmas.Schedule", "ProtocolBlocks.Lemmas.HealingFG", "ProtocolBlocks.Lemmas.FinalWindow.Store"]
+
+[[layer]]
 name = "Instances.Goldilocks.Proofs.Growing.Obligations"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Proofs.Growing.Obligations"]
-allow = ["Init",
+allow = ["Instances.Goldilocks.Proofs.Always",
+         "Init",
          "ToMathlib",
          "Core",
          "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
@@ -2343,7 +2405,8 @@ about = "Goldilocks growing optimistic inclusion (an internal result, not a corr
 [[layer]]
 name = "Instances.Goldilocks.Proofs.Growing.Continuation"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation"]
-allow = ["Init",
+allow = ["Instances.Goldilocks.Proofs.Always",
+         "Init",
          "ToMathlib",
          "Core",
          "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
@@ -3236,10 +3299,76 @@ allow = ["Proofs.RegimesRealizable",
 about = "ePBS rows that hold on every valid run, for every quorum rule"
 
 [[layer]]
+name = "Instances.EpbsGoldilocks.Proofs.Always"
+prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always"]
+allow = ["Proofs.RegimesRealizable",
+         "Init",
+         "ToMathlib",
+         "Core",
+         "Spec",
+         "Instances.Goldilocks.Spec.Common",
+         "Instances.Goldilocks.Spec.FG",
+         "Instances.Goldilocks.Spec.Frame",
+         "Instances.Goldilocks.Spec.FGStore",
+         "Instances.Goldilocks.Spec.AC",
+         "Instances.Goldilocks.Spec.GoldilocksAC",
+         "Instances.Goldilocks.Spec.Node",
+         "Instances.Goldilocks.Milestones.Spec.AC",
+         "Instances.Goldilocks.Milestones.Spec.Common",
+         "Instances.Goldilocks.Milestones.Spec.Frame",
+         "Instances.Goldilocks.Milestones.Spec.Trace",
+         "Statements",
+         "Lemmas",
+         "Instances.EpbsGoldilocks.Spec",
+         "Instances.EpbsGoldilocks.Statements",
+         "Instances.EpbsGoldilocks.Milestones.Statements",
+         "ProtocolBlocks.Lemmas.AC",
+         "Instances.EpbsGoldilocks.Lemmas",
+         "Instances.EpbsGoldilocks.Lemmas.Adequate",
+         "Instances.EpbsGoldilocks.Lemmas.FG",
+         "Instances.EpbsGoldilocks.Proofs.FGProjection",
+         "Instances.EpbsGoldilocks.Proofs.HeadViability",
+         "ProtocolBlocks.Lemmas.Compose",
+         "ProtocolBlocks.Lemmas.ComposeRun",
+         "ProtocolBlocks.Lemmas.Frame",
+         "ProtocolBlocks.Lemmas.Growing",
+         "ProtocolBlocks.Lemmas.GrowingCompose",
+         "ProtocolBlocks.Proofs.ComposeAnyAC",
+         "Instances.Goldilocks.Milestones.Spec.FG",
+         "Instances.Goldilocks.Milestones.Spec.FGStore",
+         "Instances.Goldilocks.Milestones.Spec.GoldilocksAC",
+         "Instances.Goldilocks.Milestones.Spec.Node",
+         "Instances.Goldilocks.Milestones.Spec.Run",
+         "Instances.Goldilocks.Milestones.Spec.TraceUpTo",
+         "Instances.Goldilocks.Milestones.Statements.AC",
+         "Instances.Goldilocks.Milestones.Statements.Compose",
+         "Instances.Goldilocks.Milestones.Statements.ComposeGenericRun",
+         "Instances.Goldilocks.Milestones.Statements.Generic",
+         "Instances.Goldilocks.Spec.Run",
+         "ProtocolBlocks.Lemmas.Arithmetic",
+         "ProtocolBlocks.Lemmas.Common",
+         "ProtocolBlocks.Lemmas.FGChain",
+         "ProtocolBlocks.Lemmas.FGStore",
+         "ProtocolBlocks.Lemmas.FinalWindow.Store",
+         "ProtocolBlocks.Lemmas.HealingFG",
+         "ProtocolBlocks.Lemmas.RunArithmetic",
+         "ProtocolBlocks.Lemmas.Schedule",
+         "ProtocolBlocks.Milestones.Statements.ComposeAnyAC",
+         "ProtocolBlocks.Milestones.Statements.FG",
+         "ProtocolBlocks.Milestones.Statements.FGStore",
+         "Instances.EpbsGoldilocks.Lemmas.Projection",
+         "Instances.EpbsGoldilocks.Lemmas.Unrestricted",
+         "ProtocolBlocks.Lemmas.FGAccountable",
+         "ProtocolBlocks.Lemmas.Quorum",
+         "ProtocolBlocks.Spec",
+         "Spec.Shape"]
+
+[[layer]]
 name = "Instances.EpbsGoldilocks.Proofs.Correct"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct"]
 sorry = true
-allow = ["Proofs.RegimesRealizable",
+allow = ["Instances.EpbsGoldilocks.Proofs.Always",
+         "Proofs.RegimesRealizable",
          "Init",
          "ToMathlib",
          "Core",
@@ -3332,7 +3461,8 @@ about = "ePBS confirmed read geometry and retained-store membership"
 name = "Instances.EpbsGoldilocks.Proofs.Batch"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch"]
 sorry = true
-allow = ["Proofs.RegimesRealizable",
+allow = ["Instances.EpbsGoldilocks.Proofs.Always",
+         "Proofs.RegimesRealizable",
          "Init", "ToMathlib", "Core", "Spec", "ProtocolBlocks.Spec", "Spec.Shape", "Instances.Goldilocks.Spec.Common",
          "Instances.Goldilocks.Spec.FG", "Instances.Goldilocks.Spec.Frame", "Instances.Goldilocks.Spec.FGStore",
          "Instances.Goldilocks.Spec.AC", "Instances.Goldilocks.Spec.GoldilocksAC", "Instances.Goldilocks.Spec.Node",
@@ -3830,7 +3960,9 @@ trusted surface, since no Challenge statement reaches them"""
 name = "Solution"
 prefixes = ["Solution"]
 expose = true
-allow = ["Init",
+allow = ["Instances.EpbsGoldilocks.Proofs.Always",
+         "Instances.Goldilocks.Proofs.Always",
+         "Init",
          "ToMathlib",
          "Core",
          "Spec", "ProtocolBlocks.Spec", "Spec.Shape",
@@ -3917,7 +4049,9 @@ about = "comparator solution: the review statements, the Goldilocks obligations 
 name = "Test"
 prefixes = ["ConsensusLeanTest"]
 expose = true
-allow = ["Instances.EpbsGoldilocks.Proofs.Dynasty",
+allow = ["Instances.EpbsGoldilocks.Proofs.Always",
+         "Instances.Goldilocks.Proofs.Always",
+         "Instances.EpbsGoldilocks.Proofs.Dynasty",
          "Instances.EpbsGoldilocks.DynastyHost",
          "Instances.EpbsGoldilocks.Lemmas.Dynasty",
          "Instances.Goldilocks.TableRule",
@@ -4036,7 +4170,9 @@ name = "Witness"
 prefixes = ["ConsensusLeanWitness"]
 expose = true
 sorry = false
-allow = ["Instances.EpbsGoldilocks.Proofs.Dynasty",
+allow = ["Instances.EpbsGoldilocks.Proofs.Always",
+         "Instances.Goldilocks.Proofs.Always",
+         "Instances.EpbsGoldilocks.Proofs.Dynasty",
          "Instances.EpbsGoldilocks.DynastyHost",
          "Instances.EpbsGoldilocks.Lemmas.Dynasty",
          "Instances.Goldilocks.TableRule",
@@ -4331,7 +4467,8 @@ about = "proofs about dynasties, and about the Goldilocks node that counts with 
 [[layer]]
 name = "Instances.Goldilocks.Proofs.DynastyRule"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Proofs.DynastyRule"]
-allow = ["Instances.Goldilocks.Lemmas.DynastyRule",
+allow = ["Instances.Goldilocks.Proofs.Always",
+         "Instances.Goldilocks.Lemmas.DynastyRule",
          "Proofs.RegimesRealizable",
          "Instances.Goldilocks.Milestones.Statements.Generic",
          "Instances.Goldilocks.Lemmas.Generic",
@@ -4433,7 +4570,8 @@ about = "the ePBS host and the headline of ePBS with dynasties"
 name = "Instances.EpbsGoldilocks.Lemmas.Dynasty"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty"]
 sorry = true
-allow = ["Proofs.RegimesRealizable",
+allow = ["Instances.EpbsGoldilocks.Proofs.Always",
+         "Proofs.RegimesRealizable",
          "Instances.Goldilocks.Milestones.Statements.Generic",
          "Instances.Goldilocks.Lemmas.Generic",
          "Init",
@@ -4518,7 +4656,8 @@ about = "proofs about the ePBS node that counts with dynasties"
 [[layer]]
 name = "Instances.EpbsGoldilocks.Proofs.Dynasty"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.Dynasty"]
-allow = ["Instances.EpbsGoldilocks.Proofs.LocalReadPoint",
+allow = ["Instances.EpbsGoldilocks.Proofs.Always",
+         "Instances.EpbsGoldilocks.Proofs.LocalReadPoint",
          "Proofs.RegimesRealizable",
          "Instances.Goldilocks.Milestones.Statements.Generic",
          "Instances.Goldilocks.Lemmas.Generic",
@@ -4654,7 +4793,8 @@ review_root = "ConsensusLeanTest"
 challenge_module = "Challenge"
 solution_module = "Solution"
 statements_module = "ConsensusLean.Statements.Review"
-milestone_statements_modules = ["ConsensusLean.Instances.Goldilocks.Statements.Obligations",
+milestone_statements_modules = ["ConsensusLean.Spec.Correct",
+                                "ConsensusLean.Instances.Goldilocks.Statements.Obligations",
                                 "ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct"]
 proved_milestone_modules = ["ConsensusLean.Instances.Goldilocks.Proofs.DynastyRule.Main",
                              "ConsensusLean.Instances.EpbsGoldilocks.Proofs.Dynasty.Main",

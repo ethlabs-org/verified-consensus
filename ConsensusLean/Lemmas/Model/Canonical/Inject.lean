@@ -17,8 +17,10 @@ no injection this is the eager canonical network from time `0`.
 * `closed_of_sources`: a predicate on objects that every injection and every released root of the
   events of a "good" class satisfy, and that only good events feed, holds of everything those events
   release. This is the object-indexed provenance the proofs about such runs read.
-* `injectEvents_valid`: the schedule is a valid execution when every injected object is signed only
-  by keys compromised at its delivery time and only by selected keys.
+* `injectRun_events`: nodes act on the whole schedule when every injected object is signed only by
+  selected keys.
+* `injectEvents_valid`: the schedule is then a valid execution when every injected object is signed
+  only by keys compromised at its delivery time.
 * `injectEvents_psync`: with every delay below both network bounds the log is synchronous
   (`PSync 0`). -/
 
@@ -374,12 +376,39 @@ theorem injectEvents_layer (t : Time) (h0 : 0 ≤ t) (hh : t ≤ rho.horizon)
 /-- The scheduled run. -/
 noncomputable abbrev injectRun : Run F E := rho.withEvents (rho.injectEvents delay inj)
 
+/-- Nodes accept the whole schedule when selected keys signed every injected object. -/
+private theorem injectStages_accepted
+    (hcred : ∀ t v o, o ∈ inj t v → ∀ d, Obj.Contains o d → ∀ k r, d.auth = .signed k r →
+      k ∈ rho.sel r) (n : Nat) :
+    ∀ e ∈ rho.injectStages delay inj n, rho.accepts e = true := by
+  intro e he
+  obtain ⟨k, -, hk⟩ := (rho.mem_injectStages delay inj n e).mp he
+  rcases (rho.mem_injectLayer delay inj _ _ _).mp hk with
+    ⟨v, _, _, _, rfl⟩ | ⟨v, _, _, rfl⟩ | ⟨v, _, _, o, ho, rfl⟩
+  · exact rho.accepts_restart v _
+  · exact rho.accepts_tick v _
+  · rcases ho with ho | ho
+    · exact rho.accepts_deliver_iff.mpr (rho.authorized_iff.mpr (hcred _ v o ho))
+    · obtain ⟨j, -, -, -, hr⟩ := (rho.mem_duePool delay _ _ o).mp ho
+      rw [← rho.withEvents_accepts, accepts_deliver_iff]
+      exact (rho.withEvents _).releasesAt_authorized j o hr
+
+theorem injectRun_events
+    (hcred : ∀ t v o, o ∈ inj t v → ∀ d, Obj.Contains o d → ∀ k r, d.auth = .signed k r →
+      k ∈ rho.sel r) :
+    (rho.injectRun delay inj).events = rho.injectEvents delay inj :=
+  rho.withEvents_events (rho.injectStages_accepted delay inj hcred _)
+
 /-- **Every delivery is an injection or a due release of an earlier event.** -/
-theorem injectEvents_source {i : Nat} {w : V} {o : (protoOf F E).Object} {t : Time}
+theorem injectEvents_source
+    (hcred : ∀ t v o, o ∈ inj t v → ∀ d, Obj.Contains o d → ∀ k r, d.auth = .signed k r →
+      k ∈ rho.sel r)
+    {i : Nat} {w : V} {o : (protoOf F E).Object} {t : Time}
     (hi : (rho.injectRun delay inj).events[i]? = some (.deliver w o t)) :
     o ∈ inj t w ∨ ∃ j < i, ∃ e, (rho.injectRun delay inj).events[j]? = some e ∧
       e.time + delay e ≤ t ∧ o ∈ (rho.injectRun delay inj).releasesAt j := by
-  rw [withEvents_events] at hi
+  have hev := rho.injectRun_events delay inj hcred
+  rw [hev] at hi
   have hm := List.mem_of_getElem? hi
   rw [injectEvents_eq] at hm
   obtain ⟨k, hk, he⟩ := (rho.mem_injectStages delay inj _ _).mp hm
@@ -416,24 +445,31 @@ theorem injectEvents_source {i : Nat} {w : V} {o : (protoOf F E).Object} {t : Ti
       (rho.injectEvents delay inj)[i]? by rw [(rho.injectEvents_eq delay inj).trans htail,
         List.getElem?_append_left hil]]
     exact hi
+  have hfr := rho.withEvents_events
+    (rho.front_accepted (rho.injectStages_accepted delay inj hcred k) (k : Time))
   refine ⟨j, lt_of_lt_of_le hjl hile, e, ?_, hjt, ?_⟩
-  · rw [withEvents_events, (rho.injectEvents_eq delay inj).trans htail,
+  · rw [hev, (rho.injectEvents_eq delay inj).trans htail,
       List.getElem?_append_left hjl]
     exact hje
   · change o ∈ (rho.withEvents (rho.injectEvents delay inj)).releasesAt j
-    rw [(rho.injectEvents_eq delay inj).trans htail, rho.releasesAt_append _ _ hjl]
+    rw [(rho.injectEvents_eq delay inj).trans htail,
+      rho.releasesAt_append _ _ (hfr.symm ▸ hjl)]
     exact ho
 
 /-- A release whose batch is due at `t` and whose event lies in the front of `t` (strictly
 before `t`, or a tick of `t`) is received by every awake honest node at `t`. -/
-private theorem injectEvents_receives (h0 : 0 ≤ rho.horizon) {j : Nat}
+private theorem injectEvents_receives
+    (hcred : ∀ t v o, o ∈ inj t v → ∀ d, Obj.Contains o d → ∀ k r, d.auth = .signed k r →
+      k ∈ rho.sel r)
+    (h0 : 0 ≤ rho.horizon) {j : Nat}
     {e : Event V (protoOf F E).Object}
     (hj : (rho.injectRun delay inj).events[j]? = some e) {o : (protoOf F E).Object}
     (ho : o ∈ (rho.injectRun delay inj).releasesAt j) {t : Time} (hdue : e.time + delay e ≤ t)
     (hfront : e.time < t ∨ ∃ v, e = .tick v t) (hth : t ≤ rho.horizon) {w : V}
     (hw : w ∉ rho.faultyAt t) (haw : E.awake w t = true) :
     (rho.injectRun delay inj).receives w o t := by
-  rw [withEvents_events] at hj
+  have hev := rho.injectRun_events delay inj hcred
+  rw [hev] at hj
   have hem := List.mem_of_getElem? hj
   have ht0 : 0 ≤ t := by
     have := (rho.injectEvents_in_horizon delay inj h0 hem).1
@@ -475,7 +511,9 @@ private theorem injectEvents_receives (h0 : 0 ≤ rho.horizon) {j : Nat}
   have hpool : o ∈ rho.duePool delay fr (t.toNat : Time) := by
     rw [mem_duePool]
     refine ⟨j, e, hj', by rwa [Int.toNat_of_nonneg ht0], ?_⟩
-    have := rho.releasesAt_append fr tail hj'l
+    have hfa := rho.withEvents_events (rho.front_accepted
+      (rho.injectStages_accepted delay inj hcred t.toNat) (t.toNat : Time))
+    have := rho.releasesAt_append fr tail (i := j) (by rw [hfa]; exact hj'l)
     rw [← hfull] at this
     rw [← this]
     exact ho
@@ -484,7 +522,7 @@ private theorem injectEvents_receives (h0 : 0 ≤ rho.horizon) {j : Nat}
     rw [mem_injectLayer]
     refine Or.inr (Or.inr ⟨w, hw, haw, o, Or.inr ?_, rfl⟩)
     simpa only [fr, Int.toNat_of_nonneg ht0] using hpool
-  rw [← withEvents_events rho (rho.injectEvents delay inj)] at hdel
+  rw [← hev] at hdel
   exact List.mem_iff_getElem?.mp hdel
 
 /-! ### Validity -/
@@ -514,14 +552,13 @@ theorem injectEvents_valid (h0 : 0 ≤ rho.horizon) (hsel : rho.SelValid)
       k ∈ rho.sel r) :
     (rho.injectRun delay inj).ExecutionValid := by
   let r := rho.injectRun delay inj
-  have hev : r.events = rho.injectEvents delay inj := withEvents_events _ _
+  have hev : r.events = rho.injectEvents delay inj := rho.injectRun_events delay inj hcred
   have hF : r.faultyAt = rho.faultyAt := withEvents_faultyAt _ _
   have hSel : r.sel = rho.sel := withEvents_sel _ _
   have hH : r.horizon = rho.horizon := withEvents_horizon _ _
   have hsig : r.signerOf = rho.signerOf := by
     funext d; simp only [signerOf, r, injectRun, withEvents_key]
   rw [← hF, ← hsig] at hfaulty
-  rw [← hSel] at hcred
   have hs : r.events.Pairwise Event.keyLe := hev ▸ rho.injectStages_sorted delay inj _
   have event_layer {e : Event V (protoOf F E).Object} (he : e ∈ r.events) :
       ∃ k, e ∈ rho.injectLayer delay inj (rho.injectStages delay inj k) (k : Time) := by
@@ -529,6 +566,7 @@ theorem injectEvents_valid (h0 : 0 ≤ rho.horizon) (hsel : rho.SelValid)
     obtain ⟨k, _, hk⟩ := (rho.mem_injectStages delay inj _ e).mp he
     exact ⟨k, hk⟩
   have hunf : r.Unforgeable := by
+    rw [unforgeable_iff]
     intro i w o t hi o' hc u hh hu
     let G : Nat → Prop := fun k => ∃ e, r.events[k]? = some e ∧ e.time ≤ t
     let P : Nat → (protoOf F E).Object → Prop := fun k d => ∀ u, r.signerOf d = some u →
@@ -562,48 +600,23 @@ theorem injectEvents_valid (h0 : 0 ≤ rho.horizon) (hsel : rho.SelValid)
       (by
         rintro k w' p τ ⟨e, he, het⟩ hk
         rw [hk] at he; cases he
-        rcases rho.injectEvents_source delay inj hk with hp | ⟨j, hj, ej, hje, hjt, hjr⟩
+        rcases rho.injectEvents_source delay inj hcred hk with hp | ⟨j, hj, ej, hje, hjt, hjr⟩
         · left
           intro d hd u hsg hu'
           exact absurd (r.faultyAt_mono het (hfaulty τ w' p hp d hd u hsg)) hu'
         · exact Or.inr ⟨j, hj, ⟨ej, hje, ((le_add_of_nonneg_right (hdelay ej)).trans hjt).trans
             het⟩, hjr⟩)
-    rcases rho.injectEvents_source delay inj hi with hp | ⟨j, hj, ej, hje, hjt, hjr⟩
+    rcases rho.injectEvents_source delay inj hcred hi with hp | ⟨j, hj, ej, hje, hjt, hjr⟩
     · exact absurd (hfaulty t w o hp o' hc u hh) hu
     · obtain ⟨k, t', hk, hks, hko⟩ :=
         hcl j ⟨ej, hje, (le_add_of_nonneg_right (hdelay ej)).trans hjt⟩
         o hjr o' hc u hh hu
       exact ⟨k, t', by omega, hks, hko⟩
-  have hcr : r.Credentials := by
-    intro i w o t hi o' hc k ρ ha _
-    have hcl := r.closed_of_sources (fun _ d => ∀ k ρ, d.auth = .signed k ρ → k ∈ r.sel ρ)
-      (fun _ => True) (fun _ h => h) (fun _ _ _ _ _ => trivial)
-      (by
-        rintro k - o ho k' ρ' ha'
-        cases he : r.events[k]? with
-        | none => simp [releasesAt, he] at ho
-        | some e =>
-          cases e with
-          | tick v τ =>
-            simp only [releasesAt, he] at ho
-            exact r.tick_selected _ v τ ho ha'
-          | deliver v p τ =>
-            simp only [releasesAt, he] at ho
-            exact r.deliver_selected _ v p τ ho ha'
-          | restart v τ => simp [releasesAt, he] at ho)
-      (by
-        rintro k w' p τ - hk
-        rcases rho.injectEvents_source delay inj hk with hp | ⟨j, hj, -, -, -, hjr⟩
-        · exact Or.inl fun d hd k' ρ' ha' => hcred τ w' p hp d hd k' ρ' ha'
-        · exact Or.inr ⟨j, hj, trivial, hjr⟩)
-    rcases rho.injectEvents_source delay inj hi with hp | ⟨j, -, -, -, -, hjr⟩
-    · exact hcred t w o hp o' hc k ρ ha
-    · exact hcl j trivial o hjr o' hc k ρ ha
   have hsel' : r.SelValid := by
     change (protoOf F E).SelAdmits r.sel
     rw [hSel]; exact hsel
-  refine ⟨⟨hH ▸ h0, hs, hev ▸ rho.injectStages_nodup delay inj _, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩,
-    hunf, hsel', hcr⟩
+  refine StructuralValid.valid_of_unforgeable ⟨hH ▸ h0, hs,
+    hev ▸ rho.injectStages_nodup delay inj _, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hsel'⟩ hunf
   · exact fun e he => hH ▸ rho.injectEvents_in_horizon delay inj h0 (hev ▸ he)
   · intro e he
     obtain ⟨k, hk⟩ := event_layer he
@@ -649,7 +662,10 @@ theorem injectEvents_valid (h0 : 0 ≤ rho.horizon) (hsel : rho.SelValid)
 
 /-- **Every message of the schedule arrives within `D` of its send** when every delay is below
 `D > 1`. -/
-theorem injectEvents_arrives (h0 : 0 ≤ rho.horizon) {D : Time} (h1 : 1 < D)
+theorem injectEvents_arrives
+    (hcred : ∀ t v o, o ∈ inj t v → ∀ d, Obj.Contains o d → ∀ k r, d.auth = .signed k r →
+      k ∈ rho.sel r)
+    (h0 : 0 ≤ rho.horizon) {D : Time} (h1 : 1 < D)
     (hdelay : ∀ e, 0 ≤ delay e ∧ delay e < D) (C : (protoOf F E).Object → Prop) :
     (rho.injectRun delay inj).log.Arrives (rho.injectRun delay inj).point C
       (fun a => max a 0 + D - 1) rho.horizon := by
@@ -661,24 +677,26 @@ theorem injectEvents_arrives (h0 : 0 ≤ rho.horizon) {D : Time} (h1 : 1 < D)
   obtain ⟨j, hs, hm⟩ := (hr : r.releases v m τ)
   obtain ⟨e, he, -, het⟩ := hs.exists_event
   have hτ0 : 0 ≤ τ := het ▸ (rho.injectEvents_in_horizon delay inj h0
-    (by rw [← withEvents_events rho (rho.injectEvents delay inj)]
-        exact List.mem_of_getElem? he)).1
+    (by rw [← rho.injectRun_events delay inj hcred]; exact List.mem_of_getElem? he)).1
   have hmax : max a 0 = a := max_eq_left (hτ0.trans hτa)
   rw [hmax] at hdh hw haw ⊢
   apply CommLog.held_of_recv
-  refine rho.injectEvents_receives delay inj h0 he hm ?_ ?_ hdh hw haw
+  refine rho.injectEvents_receives delay inj hcred h0 he hm ?_ ?_ hdh hw haw
   · have := (hdelay e).2; rw [het]; dsimp only [Time] at *; omega
   · left; rw [het]; dsimp only [Time] at *; omega
 
 /-- **The schedule is synchronous** (`PSync 0`) when every delay is below the network bound, which
 exceeds one, and transactions are relayed eagerly. -/
-theorem injectEvents_psync (h0 : 0 ≤ rho.horizon) (hΔ : 1 < E.ΔAC)
+theorem injectEvents_psync
+    (hcred : ∀ t v o, o ∈ inj t v → ∀ d, Obj.Contains o d → ∀ k r, d.auth = .signed k r →
+      k ∈ rho.sel r)
+    (h0 : 0 ≤ rho.horizon) (hΔ : 1 < E.ΔAC)
     (hdelay : ∀ e, 0 ≤ delay e ∧ delay e < E.ΔAC)
     (htx : (rho.injectRun delay inj).EagerTxDelivery) :
     (rho.injectRun delay inj).log.PSync (rho.injectRun delay inj).point 0 := by
   let r := rho.injectRun delay inj
   have hF : r.faultyAt = rho.faultyAt := withEvents_faultyAt _ _
-  have hms := rho.injectEvents_arrives delay inj h0 hΔ hdelay
+  have hms := rho.injectEvents_arrives delay inj hcred h0 hΔ hdelay
     (fun m => ¬ (rho.injectRun delay inj).log.slow m)
   rw [show (rho.injectRun delay inj).point = rho.point from withEvents_point _ _] at hms ⊢
   have htx' := eagerTxDelivery_iff.mp htx

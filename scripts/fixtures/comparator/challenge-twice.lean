@@ -1,0 +1,23 @@
+module
+public import ConsensusLean.Instances.Goldilocks.Statements.Obligations
+public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
+
+@[expose] public section
+
+/-! Negative fixture for check.sh step 9 (challenge_ok; never built): two theorems
+state one statement, and another statement has none. -/
+
+theorem Consensus.Goldilocks.goldilocksCorrect :
+    Consensus.Goldilocks.GoldilocksCorrect := sorry
+theorem Consensus.EpbsGoldilocks.epbsCorrect :
+    Consensus.EpbsGoldilocks.EpbsCorrect := sorry
+theorem Consensus.Goldilocks.regimesOccur :
+    Consensus.Goldilocks.GoldilocksRegimesOccur := sorry
+theorem Consensus.EpbsGoldilocks.regimesOccur :
+    Consensus.EpbsGoldilocks.EpbsRegimesOccur := sorry
+theorem Consensus.cutShort :
+    Consensus.CutShort := sorry
+theorem Consensus.Goldilocks.meetsObligations :
+    Consensus.Goldilocks.GoldilocksCorrect := sorry
+
+end

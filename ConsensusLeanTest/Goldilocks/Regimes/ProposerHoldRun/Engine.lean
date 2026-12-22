@@ -200,7 +200,8 @@ theorem early_closed : ∀ i, Early S i → ∀ o ∈ (rho S).releasesAt i, ∀ 
     simp [delay, Model.Event.node, Model.Event.time] at hed
   · rintro i w o t ⟨e, he, het, hed⟩ hi
     rw [hi] at he; cases he
-    rcases (base S).injectEvents_source (delay S) (inj S) hi with hp | ⟨j, hj, ej, hje, hjt, hjr⟩
+    rcases (base S).injectEvents_source (delay S) (inj S) (inj_selected S) hi with
+      hp | ⟨j, hj, ej, hje, hjt, hjr⟩
     · left
       intro d hd
       obtain ⟨-, rfl⟩ := (mem_inj S).mp hp
@@ -219,7 +220,8 @@ theorem early_closed : ∀ i, Early S i → ∀ o ∈ (rho S).releasesAt i, ∀ 
 theorem delivered_proposal {i : Nat} {w : Fin 5} {o : Obj S} {t : Time}
     (hi : (rho S).events[i]? = some (.deliver w o t)) (ht : t ≤ 13) :
     ∀ d, Model.Obj.Contains o d → NoProposal S d := by
-  rcases (base S).injectEvents_source (delay S) (inj S) hi with hp | ⟨j, -, ej, hje, hjt, hjr⟩
+  rcases (base S).injectEvents_source (delay S) (inj S) (inj_selected S) hi with
+      hp | ⟨j, -, ej, hje, hjt, hjr⟩
   · intro d hd
     obtain ⟨-, rfl⟩ := (mem_inj S).mp hp
     rw [twin_contains S hd]
@@ -284,12 +286,14 @@ theorem key1_vote_slot {i : Nat} {e : Ev S} (he : (rho S).events[i]? = some e) (
   obtain ⟨k, -, ℓ, hc, em, hem, rfl⟩ :=
     Simulation.released_vote_cut_of { S with vote := stock } (rho12 S) one_le_card
       rho12_valid hs (fun _ => hv')
-      (Simulation.preNode_releasable _ (rho12 S) one_le_card hconst rho12_valid hv') hv
+      (Simulation.preNode_releasable _ (rho12 S) one_le_card hconst
+        (rho12_valid (S := S)).toStructuralValid hv') hv
   have hrun := Simulation.Test.goldilocksRun_of_at S (rho12 S) one_le_card hconst rho12_valid
   have hnc : Compose.NoCollRun (Simulation.digestOf { S with vote := stock } (rho12 S))
       (Simulation.simTrace { S with vote := stock } (rho12 S) one_le_card) := by
     rw [← Simulation.simTraceAt_eq]
-    exact Simulation.noCollRun_simTraceAt _ (rho12 S) one_le_card rho12_valid
+    exact Simulation.noCollRun_simTraceAt _ (rho12 S) one_le_card
+      (rho12_valid (S := S)).toStructuralValid
       rho12_not_hashCollision
   have hac := (Compose.goldilocks_ac_projection _ _ _ _ _ hrun hnc).localRun
   have hy : (rho12 S).ownKey 1 ∈ Simulation.honestKeys { S with vote := stock } (rho12 S) := by
@@ -302,7 +306,7 @@ theorem key1_vote_slot {i : Nat} {e : Ev S} (he : (rho S).events[i]? = some e) (
       one_le_card).label k ≠ none := by
     rw [hc.2]; simp
   have hth := Simulation.simTrace_labelled_time_le { S with vote := stock } (rho12 S) one_le_card
-    rho12_valid hl
+    (rho12_valid (S := S)).toStructuralValid hl
   change _ ≤ (12 : Time) at hth
   have h0 := hrun.time_nonneg k
   have hsl := AC.slot_eq
@@ -353,7 +357,8 @@ theorem released_vote : ∀ i, ∀ o ∈ (rho S).releasesAt i, ∀ d, Model.Obj.
           (node_ne_zero (List.mem_of_getElem? he))
       · exact key1_vote_slot he (Fin.ext (by rw [hn, hval', hval]; rfl)) ho
   · rintro i w o t - hi
-    rcases (base S).injectEvents_source (delay S) (inj S) hi with hp | ⟨j, hj, -, -, -, hjr⟩
+    rcases (base S).injectEvents_source (delay S) (inj S) (inj_selected S) hi with
+      hp | ⟨j, hj, -, -, -, hjr⟩
     · left
       intro d hd
       obtain ⟨-, rfl⟩ := (mem_inj S).mp hp
@@ -366,7 +371,8 @@ theorem released_vote : ∀ i, ∀ o ∈ (rho S).releasesAt i, ∀ d, Model.Obj.
 theorem delivered_vote {i : Nat} {w : Fin 5} {o : Obj S} {t : Time}
     (hi : (rho S).events[i]? = some (.deliver w o t)) :
     ∀ d, Model.Obj.Contains o d → NoLateVote S d := by
-  rcases (base S).injectEvents_source (delay S) (inj S) hi with hp | ⟨j, -, -, -, -, hjr⟩
+  rcases (base S).injectEvents_source (delay S) (inj S) (inj_selected S) hi with
+      hp | ⟨j, -, -, -, -, hjr⟩
   · intro d hd
     obtain ⟨-, rfl⟩ := (mem_inj S).mp hp
     rw [twin_contains S hd]

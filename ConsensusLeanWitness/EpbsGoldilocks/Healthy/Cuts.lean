@@ -81,16 +81,25 @@ theorem stateBefore_cutH (h : HKOkOf hz) {z : Nat} (hzz : z < hz + 1) :
 
 /-- The trace's end cut of each time to the horizon `hz` is `cutH`. -/
 def EndOkOf (hz : Nat) : Prop := ∀ z ∈ List.range (hz + 1),
-  Nat.findGreatest (fun i => (runH (esOf hz) hz).cutTime i ≤ (z : Time)) (esOf hz).length = cutH z
+  Nat.findGreatest (fun i => cutTimeC (esOf hz) i ≤ (z : Time)) (esOf hz).length = cutH z
 
 noncomputable instance (hz : Nat) : Decidable (EndOkOf hz) := by unfold EndOkOf; infer_instance
 
 /-- The end cuts of HK. -/
 abbrev EndOk : Prop := EndOkOf 18
 
-theorem endCut_eq (he : EndOkOf hz) {z : Nat} (hzz : z < hz + 1) :
-    ((epbsSystem epH VH).trace (RHof hz)).endCut (z : Time) = cutH z :=
-  he z (List.mem_range.2 hzz)
+private theorem findGreatest_eq {P Q : Nat → Prop} [DecidablePred P] [DecidablePred Q]
+    (h : ∀ i, P i ↔ Q i) : ∀ n, Nat.findGreatest P n = Nat.findGreatest Q n
+  | 0 => rfl
+  | n + 1 => by simp only [Nat.findGreatest_succ, h, findGreatest_eq h n]
+
+theorem endCut_eq (h : HKOkOf hz) (he : EndOkOf hz) {z : Nat} (hzz : z < hz + 1) :
+    ((epbsSystem epH VH).trace (RHof hz)).endCut (z : Time) = cutH z := by
+  rw [← he z (List.mem_range.2 hzz)]
+  change Nat.findGreatest (fun i => (runH (esOf hz) hz).cutTime i ≤ (z : Time))
+    (runH (esOf hz) hz).events.length = _
+  rw [show (runH (esOf hz) hz).events = esOf hz from events_RH h]
+  exact findGreatest_eq (fun i => by rw [cutTime_RH h]) _
 
 end Consensus.EpbsGoldilocks.Healthy
 

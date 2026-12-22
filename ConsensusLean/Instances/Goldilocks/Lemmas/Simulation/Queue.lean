@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Lemmas.Shape.Roles
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Restart
@@ -606,7 +607,7 @@ section EngineInventory
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
-private theorem cut_member (hv : rho.ExecutionValid) {v : V} {i p : Nat} {nd}
+private theorem cut_member (hv : rho.StructuralValid) {v : V} {i p : Nat} {nd}
     (hc : EngineDutyCut S rho v i p nd) :
     VoteMember (fun s => decide (rho.ownKey v ∈ rho.sel (S.vote.voteRole s)))
       (shapeOf S hn nd) := by
@@ -620,7 +621,7 @@ private theorem cut_member (hv : rho.ExecutionValid) {v : V} {i p : Nat} {nd}
 
 /-- Pending canonical votes at actual duty boundaries are own votes of a slot whose vote role
 selects the local signer. -/
-theorem duty_cut_vote_member (hv : rho.ExecutionValid) {v : V} (_hv' : v ∉ rho.faultyAt 0)
+theorem duty_cut_vote_member (hv : rho.StructuralValid) {v : V} (_hv' : v ∉ rho.faultyAt 0)
     {i p : Nat} {nd} (hc : EngineDutyCut S rho v i p nd) (m : Vote (Fintype.card V)) {z : Nat}
     (hm : Body.vote (encodeVote m) z ∈ (shapeOf S hn nd).outbox) :
     m.val = rho.ownKey v ∧ rho.ownKey v ∈ rho.sel (S.vote.voteRole m.slot) :=
@@ -645,7 +646,7 @@ private theorem mem_releaseAll_free {pub : Model.Public} {Out : Type} {P : Model
       · exact absurd (by simp [Model.releasable, hcar]) hf
       · exact mem_releaseAll_free hash k nd cs hc hcar
 
-private theorem poll_duty_inventory (hv : rho.ExecutionValid)
+private theorem poll_duty_inventory (hv : rho.StructuralValid)
     {v : V} {i p : Nat} {nd} {k : Nat}
     (hc : EngineDutyCut S rho v i p nd)
     (hd : (∃ t, rho.events[i]? = some (.tick v t) ∧ E.awake v t = true ∧
@@ -823,7 +824,7 @@ private theorem tick_duty_inventory (v : V)
       hsel, ↓reduceIte]
     exact h
 
-private theorem prefix_inventory (hv : rho.ExecutionValid)
+private theorem prefix_inventory (hv : rho.StructuralValid)
     {v : V} (i : Nat)
     (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E))
     (ds : List (Model.protoOf (compiled (goldilocks S)) E).Duty)
@@ -851,7 +852,7 @@ private theorem prefix_inventory (hv : rho.ExecutionValid)
   | pollPropose k => exact tick_duty_inventory S rho hn v _ k hi
   | poll k => exact poll_duty_inventory S rho hn hv hcut (hsched j k hd) hi
 
-private theorem event_inventory (hv : rho.ExecutionValid)
+private theorem event_inventory (hv : rho.StructuralValid)
     (v : V) :
     ∀ i, Inventory (stateAt S rho hn v i).voteIO (Available (rho.stateBefore i v).seen
       (stateAt S rho hn v i))
@@ -905,7 +906,7 @@ private theorem event_inventory (hv : rho.ExecutionValid)
           (Or.inr ⟨_, _, he, hd⟩) hi
 
 /-- A vote allowed by the engine state's gate has a membership proof. -/
-theorem stateAt_ownToken_exists (hv : rho.ExecutionValid) (v : V) (i : Nat)
+theorem stateAt_ownToken_exists (hv : rho.StructuralValid) (v : V) (i : Nat)
     (m : Vote (Fintype.card V))
     (hm : (stateAt S rho hn v i).node.ac.mayVote m.slot = true) :
     ∃ z, ownToken (stateAt S rho hn v i).voteIO m = some z :=
@@ -913,7 +914,7 @@ theorem stateAt_ownToken_exists (hv : rho.ExecutionValid) (v : V) (i : Nat)
 
 /-- Proposal payloads of actual scheduled honest duties were already released or received.
 The proof uses engine-event inventory and the empty queue at the slot-start proposal. -/
-theorem scheduled_proposal_releasable (hv : rho.ExecutionValid)
+theorem scheduled_proposal_releasable (hv : rho.StructuralValid)
     {v : V} {i p : Nat} {t : Time} {s : Slot}
     {nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)}
     (hscheduled : EngineProposalAt S rho v i p t s nd)

@@ -201,7 +201,7 @@ noncomputable def goldilocksShape (binding : VoteBinding := stock) :
     ChainShape sp.pub Out Info :=
   NodeAsChainShape.shape { skeleton sp.pub (binding := binding) with
     grid := ⟨4 * sp.Δ, mul_pos (by decide) sp.toParams.hΔ⟩ }
-    (nodeOps sp binding) voteBody (binding.candidateRole sp.n)
+    (nodeOps sp binding) (binding.candidateRole sp.n)
     (conflicts (binding := binding))
     (isFGAtt (binding := binding))
 
@@ -216,7 +216,7 @@ noncomputable def goldilocks (S : Setup) :
   NodeAsChainShape.shape (skeleton pub (binding := binding))
     (NodeAsChainShape.familyOps fun hn =>
       nodeOps (S.params pub hn) binding (S.sign pub) (S.release pub))
-    voteBody (binding.candidateRole pub.n)
+    (binding.candidateRole pub.n)
     (conflicts (binding := binding)) (isFGAtt (binding := binding))
 
 /-! ## Equations for the Goldilocks wire and state -/

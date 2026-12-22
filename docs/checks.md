@@ -19,7 +19,7 @@ Everything outside the trusted files is checked by Lean; `scripts/check.sh` chec
 6. **Review pins:** require the tests root to import the compiled alpha-equality guards and exact axiom pins.
 7. **Backstop:** grep for `sorry`/`admit` outside the sorry layers (comments included; their count inside them, comments and strings removed and only as a term or tactic, is reported), proof `example`s (only a bare `example := @Name` or ``` example := ``Name ``` reference is allowed), native proofs, kernel bypasses and `debug.` options, Spec metacommands and unsafe lakefile options.
 8. **Vendored:** verify all vendored EthLib copies against `scripts/vendor.sha256`.
-9. **Comparator config:** pin challenge/solution modules, every statement name (the five review statements and the closed statements of the `milestone_statements_modules`, each of which must have one: the obligations endpoint, the headline `GoldilocksCorrect` and its explicit-excuse form `GoldilocksCorrectWithExcuses`) and exactly the three standard axioms; validate the Spec-only challenge.
+9. **Comparator config:** pin the challenge and solution modules and exactly the three standard axioms. `Challenge.lean` holds one theorem per closed statement of the `milestone_statements_modules` and nothing else, imports only those modules, and names no theorem after another protocol; `comparator.json` lists exactly its names.
 9b. **Review manifest (report only):** `spec-surface manifest` lists, for each statements module of the comparator roots, the `ConsensusLean` declarations its statements reach (a definition's or instance's type and body, a theorem's or `Prop`-typed definition's type only, a reached structure's non-`Prop` field defaults; auxiliary constants folded into their owner; theorems listed only in the trusted and protected modules), with per-root totals (declarations, files, lines, import-closure modules, external constants) and the modules each root reaches, and prints the totals and its time as NOTEs. Nothing is gated; its self-test (`CheckFixtures.Manifest`) shows that a new dependency through an abbreviation body, a field default or an instance body changes the manifest and a proof-only edit does not.
 10. **Lake check (needs bubblewrap; skipped and listed as CI-only where `bwrap` is missing):** sandboxed build, export and kernel replay of the default targets, rejecting extra axioms. It rejects `sorryAx` too, so it checks the default targets only while the files of the sorry layers hold no `sorry`/`admit` term or tactic outside comments and strings (an `admit`-named field, binder or projection is not one; otherwise a NOTE and, in CI, a warning); then the checks of the part proved in Solution, the `Solution` closure, are 3b, 5 and 11. Its fixtures always run.
 11. **Lake comparator (needs bubblewrap, likewise):** statement/axiom matching, sandboxed replay and agreement of reachable constants between challenge and solution exports.
@@ -143,15 +143,13 @@ once the library holds a witness.
 
 ## The statement pins and the comparator
 
-`Solution.lean` proves each review statement by its source theorem, and the closed `Prop` definitions of
-`milestone_statements_modules` in `scripts/boundaries.toml`, the Goldilocks obligations endpoint `MeetsObligations`
-at every vote binding, by its milestone proof. Its shape claims include outage resilience and sleepy safety and liveness. The
-headline `GoldilocksCorrect` is proved by composing the review statement and the endpoint: `ShapeObligations.correct`
-applied to `meets_obligations`, and its explicit-excuse form `GoldilocksCorrectWithExcuses` by
-`correctProtocol_with_excuses` applied to the headline. Challenge certifies these eight statements and the ePBS headline `EpbsGoldilocksCorrectAll`, nine in all, and nothing
-else: the trusted surface is the generic definition of a correct protocol plus the Goldilocks obligations module and the
-ePBS headline module. The other Goldilocks milestones are ordinary proved lemmas:
-their statements are in the untrusted `Instances/Goldilocks/Milestones/` layers,
+`Solution.lean` proves the six statements of `Challenge.lean`: the closed `Prop` definitions of the
+`milestone_statements_modules` in `scripts/boundaries.toml`. They are the headlines of Goldilocks and of ePBS with a fixed
+validator set, their regimes, `CutShort`, and the Goldilocks obligations endpoint
+`MeetsObligations` at every vote binding, whose shape claims include outage resilience and sleepy safety and liveness.
+`Solution.lean` also proves each review statement by its source theorem; those are pinned by the tests and are not
+comparator roots. The headlines with dynasties and the other Goldilocks milestones are ordinary proved lemmas:
+the statements of the milestones are in the untrusted `Instances/Goldilocks/Milestones/` layers,
 `ConsensusLeanTest/MilestoneAxioms.lean` states and pins each one, and check.sh step 3b gates their closure
 (`proved_milestone_modules`). Which claims node each statement states, and where its mapping rows are:
 `docs/goldilocks-mapping.md` §"Review path".
@@ -226,9 +224,8 @@ Spec drift is checked by the snapshot diff, committed with each change.
   other finished instance milestones' `Main`s, so all of them must be finished; a new milestone may stay unfinished
   while neither imports it (step 3b's report lists what is unfinished). The instances reach the generic library only
   through `Main`, inside the closure, so everything they use is finished today. Step 9 and the comparator check the
-  closed statements of the `milestone_statements_modules` (instance statements modules under `trusted_paths`: the
-  obligations endpoint, the headline and its explicit-excuse form) next to the review
-  statements. The review pins and the comparator check the axioms
+  closed statements of the `milestone_statements_modules` (statements modules under `trusted_paths`).
+  The review pins and the comparator check the axioms
   of the review and endpoint theorems too; `MilestoneAxioms` those of the other milestones (untrusted). axiom-audit's
   shared memo can under-count inside an inductive/constructor cycle when the declaration that uses the axiom directly
   is not audited (the tests gate, whose roots exclude the library): check-decls still fails a direct `sorry` outside

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Forwarding
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Outbox
@@ -412,7 +413,7 @@ private theorem delivery_pendingReady {V : Type} [Fintype V] [DecidableEq V] {E 
 This is release completeness for the queue, not yet completeness for acceptance cuts. -/
 private theorem delivery_pending_released {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
-    (hv : rho.ExecutionValid) {v : V} {i : Nat}
+    (hv : rho.StructuralValid) {v : V} {i : Nat}
     {o : (protoOf (compiled (goldilocks S)) E).Object} {t : Time}
     (he : rho.events[i]? = some (.deliver v o t))
     (c : Wire (Fintype.card V) S.vote)
@@ -564,7 +565,7 @@ private theorem publication_of_release {V : Type} [Fintype V] [DecidableEq V] {E
 /-- Receipt-queued wrappers have concrete same-event publication witnesses. -/
 theorem delivery_pending_publication {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
-    (hv : rho.ExecutionValid) {v : V} {i : Nat}
+    (hv : rho.StructuralValid) {v : V} {i : Nat}
     {o : (protoOf (compiled (goldilocks S)) E).Object} {t : Time}
     (he : rho.events[i]? = some (.deliver v o t))
     (c : (protoOf (compiled (goldilocks S)) E).Object)
@@ -739,7 +740,7 @@ private theorem tick_duty_prefix_inventory {V : Type} [Fintype V] [DecidableEq V
 Neither the ordinary emission nor the later vote suffix adds a caller guard premise. -/
 private theorem tick_duty_prefix_poll_released {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
-    (hv : rho.ExecutionValid) (v : V) (i : Nat) (t : Time)
+    (hv : rho.StructuralValid) (v : V) (i : Nat) (t : Time)
     (ds : List (protoOf (compiled (goldilocks S)) E).Duty) :
     let nd := (rho.runDuties v
       ⟨(protoOf (compiled (goldilocks S)) E).clock (rho.stateBefore i v).st t
@@ -798,7 +799,7 @@ theorem duty_release_in_runDuties {V : Type} [Fintype V] {E : Env V}
 This discharges publication existence once acceptance has been located before that poll. -/
 theorem tick_pending_publication {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
-    (hv : rho.ExecutionValid) {v : V} {i : Nat} {t : Time}
+    (hv : rho.StructuralValid) {v : V} {i : Nat} {t : Time}
     (he : rho.events[i]? = some (.tick v t))
     (pre post : List (protoOf (compiled (goldilocks S)) E).Duty)
     (hd : (protoOf (compiled (goldilocks S)) E).duties t = pre ++ .poll t.toNat :: post)

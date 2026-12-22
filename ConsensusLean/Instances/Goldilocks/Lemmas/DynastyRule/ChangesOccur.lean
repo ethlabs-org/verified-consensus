@@ -37,7 +37,7 @@ theorem goldilocks_changesOccur (S : Setup) (A : ContractAssumptions (withDynast
       rho.ExecutionValid → ¬ rho.HashCollision → ∀ i,
         HealthyRows (goldilocksLeaders (withDynasties S)) (goldilocksAdvert A)
           (goldilocksHost (withDynasties S) (pubOf E) hn) rho i 0) :
-    ChangesOccur (goldilocksLeaders (withDynasties S)) (goldilocksAdvert A) dynasty
+    Split.ChangesOccur (goldilocksLeaders (withDynasties S)) (goldilocksAdvert A) dynasty
       (deadline (goldilocksAdvert A)) (goldilocksHost (withDynasties S)) V hn := by
   have ha : (goldilocksAdvert A).params.Admissible :=
     Obligations.meetsObligations_admissible (withDynasties S) A
@@ -53,7 +53,7 @@ theorem goldilocks_changesOccur (S : Setup) (A : ContractAssumptions (withDynast
   refine of_compiled_led (withDynasties S) (p := fun F L N => (∀ (E : Env V) (rho : Model.Run F E),
     rho.ExecutionValid → ¬ rho.HashCollision → ∀ i,
       HealthyRows L (goldilocksAdvert A) (N (pubOf E) hn) rho i 0) →
-    ChangesOccur L (goldilocksAdvert A) dynasty (deadline (goldilocksAdvert A)) N V hn)
+    Split.ChangesOccur L (goldilocksAdvert A) dynasty (deadline (goldilocksAdvert A)) N V hn)
     fun rows => ?_
   exact changesOccur_of hn ha.catchUp_pos ha.budget_pos ho h5 fun E haw hΔ =>
     ⟨fun rho hv hc => compiled_nodeFacts ho.β_eq.le rho hn hv hc, rows E,

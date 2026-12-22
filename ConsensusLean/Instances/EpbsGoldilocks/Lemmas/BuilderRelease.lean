@@ -11,6 +11,7 @@ public import ConsensusLean.Lemmas.Model.Credentials
 public import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Model.DutyFold
+import ConsensusLean.Lemmas.Model.Accepted
 
 -- The release and held-view proofs share the private local-state invariants in this file.
 set_option linter.style.longFile 3000
@@ -1048,9 +1049,14 @@ variable {V : Type} [Fintype V] [DecidableEq V] (r : (epbsSystem ep V).Run)
 
 private noncomputable abbrev RunProto := protoOf (epbsFamily ep) r.1
 
-/-- Every part of an object communicated in a valid run (released or received by some node) is
+/-- A valid run follows the rules of a run, wherever a lemma needs only those. -/
+instance _root_.Consensus.EpbsGoldilocks.coeRules {r : (epbsSystem ep V).Run} :
+    CoeOut ((epbsSystem ep V).Valid r) r.2.StructuralValid :=
+  ⟨Model.Run.ExecutionValid.toStructuralValid⟩
+
+/-- Every part of an object communicated in a run (released or received by some node) is
 observed: it is in the view, after that event, of a node honest then. -/
-theorem observed_of_communicated (hv : (epbsSystem ep V).Valid r)
+theorem observed_of_communicated (hv : r.2.StructuralValid)
     {o : Object (Fintype.card V)} (ho : ∃ v t outer,
       (r.2.releases v outer t ∨ r.2.receives v outer t) ∧ o ∈ outer.parts) :
     o ∈ r.2.Observed := by
@@ -1074,7 +1080,7 @@ theorem observed_of_communicated (hv : (epbsSystem ep V).Valid r)
       (r.2.mem_viewIdx_iff.mpr ⟨i, outer, Nat.lt_succ_self _, Or.inr ⟨t, hi⟩, hpart⟩)
 
 /-- Root identity determines the full admitted header among observed wire proposals. -/
-theorem wire_proposal_unique (hv : (epbsSystem ep V).Valid r)
+theorem wire_proposal_unique (hv : r.2.StructuralValid)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {B C : Beacon (Fintype.card V)}
     (hB : WireProposal ep r B) (hC : WireProposal ep r C) (hroot : B.root = C.root) : B = C := by
   obtain ⟨v, t, o, hcomm, x, hx, i, hxi, hxa, hBi⟩ := hB
@@ -1099,10 +1105,8 @@ theorem wire_proposal_unique (hv : (epbsSystem ep V).Valid r)
     exact hnc ⟨i, j, hne, ⟨x, ho, hi⟩, ⟨y, hp, hj⟩, hh⟩
   subst j
   have hs : C.slot = B.slot := by rw [hBi, hCj]; rfl
-  have hks := r.2.selected_of_observed hv ho (Obj.Contains.refl x)
-    hxa (fun _ hd => nomatch hxi.symm.trans hd)
-  have hks' := r.2.selected_of_observed hv hp (Obj.Contains.refl y)
-    hya (fun _ hd => nomatch hyj.symm.trans hd)
+  have hks := r.2.selected_of_observed ho (Obj.Contains.refl x) hxa
+  have hks' := r.2.selected_of_observed hp (Obj.Contains.refl y) hya
   rw [hs] at hks'
   have hcard : (r.2.sel (.proposer B.slot)).card ≤ 1 := by
     have h := hv.selValid (.proposer B.slot)

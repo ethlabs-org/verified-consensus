@@ -480,7 +480,7 @@ theorem eventLog_kit (h : HKOkOf hz) {i : Nat} {e : Ev} (he : (esOf hz)[i]? = so
   have hok := simOk_at _ w0 i e h.1 he
   have hg := good_sim h.1 i
   unfold eventLog
-  rw [show (RHof hz).2.events = esOf hz from rfl, he]
+  rw [events_RH h, he]
   dsimp only
   erw [stateBefore_hk h]
   cases e with

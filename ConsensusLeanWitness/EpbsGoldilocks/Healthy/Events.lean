@@ -57,11 +57,11 @@ def sendsB (v : VH) (u : Time) : Ev → Bool
   | .deliver w _ t => w == v && t == u
   | .restart _ _ => false
 
-theorem sendsAt_of {i : Nat} {e : Ev} (he : (esOf hz)[i]? = some e) {v : VH} {u : Time}
+theorem sendsAt_of (h : HKOkOf hz) {i : Nat} {e : Ev} (he : (esOf hz)[i]? = some e)
+    {v : VH} {u : Time}
     (hs : sendsB v u e = true) : (RHof hz).2.SendsAt v i u := by
   change (runH (esOf hz) hz).events[i]? = _ ∨ ∃ o, (runH (esOf hz) hz).events[i]? = _
-  change (esOf hz)[i]? = _ ∨ ∃ o, (esOf hz)[i]? = _
-  rw [he]
+  rw [show (runH (esOf hz) hz).events = esOf hz from events_RH h, he]
   cases e with
   | tick w t =>
     simp only [sendsB, Bool.and_eq_true, beq_iff_eq] at hs
@@ -80,7 +80,7 @@ theorem releasesAt_at (h : HKOkOf hz) {z k : Nat} (hzz : z < hz) (hk : k < (evs 
     (RHof hz).2.releasesAt (cutH z + k) =
       (stepE (simW (worldH z) ((evs z).take k)) (evAt z k)).2 := by
   change (runH (esOf hz) hz).releasesAt _ = _
-  rw [releasesAt_sim h.1 (esH_at hzz hk), simW_at hzz hk.le]
+  rw [releasesAt_sim h.1 (accepted_of h.1 h.2.1) (esH_at hzz hk), simW_at hzz hk.le]
 
 end Consensus.EpbsGoldilocks.Healthy
 

@@ -483,7 +483,8 @@ theorem deliverSeq_single {sp : AC.ACParams}
 theorem twin_vote [S.Stock] {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) :
     ∃ j e, AC.VoteAt (tr S).projAC y j e ∧ e.msg.slot = 1 ∧ (tr S).time j ≤ 13 := by
   obtain ⟨i, hi⟩ := twin_event hy
-  have hd := (simTraceAt_simulates { S with vote := stock } (rhoc S) one_le_card rhoc_valid).deliver
+  have hd := (simTraceAt_simulates { S with vote := stock } (rhoc S) one_le_card
+    (rhoc_valid (S := S))).deliver
     _ i _ _ hi
   rw [simTraceAt_eq] at hd
   let io : VoteAuth (Fintype.card (Fin 5)) stock :=

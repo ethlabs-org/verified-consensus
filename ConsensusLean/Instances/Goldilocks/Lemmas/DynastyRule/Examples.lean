@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Split
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.MassExit
 public import ConsensusLean.Proofs.RegimesRealizable.Main
 import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Counted
@@ -467,7 +468,7 @@ theorem changesOccur_of {O : OutputSchema} {F : ProtocolFamily O} {L : Leaders F
     (hn : 1 ≤ Fintype.card V) (hc : 1 ≤ K.params.catchUp) (hb : 1 ≤ K.params.budget)
     (hK : K.params.OptimalFaultTolerance) (h5 : 5 ≤ Fintype.card V)
     (A : ∀ E : Env V, (∀ v t, E.awake v t = true) → 1 < E.ΔAC →
-      ExampleFacts L K (N (pubOf E) hn)) : ChangesOccur L K dynasty (deadline K) N V hn := by
+      ExampleFacts L K (N (pubOf E) hn)) : Split.ChangesOccur L K dynasty (deadline K) N V hn := by
   obtain ⟨i⟩ := K.idx_nonempty
   let E : Env V := ⟨2, by norm_num, fun _ _ => true⟩
   have h12 : (1 : Time) < 2 := by decide
@@ -475,9 +476,11 @@ theorem changesOccur_of {O : OutputSchema} {F : ProtocolFamily O} {L : Leaders F
   have A' := A E (fun _ _ => rfl) h12
   obtain ⟨rho, hv, hx, hd, hs, hq, hu, T, b₀, b₁, ho, hT⟩ := deposit_run A' B i
   obtain ⟨rho', v, j, hv', hx', he, hh, hf, hl, hfa, hheal, hbig⟩ := exit_run A' B i
-  exact ⟨⟨E, rho, hv, hx, hd⟩, ⟨E, rho', hv', hx', he⟩, ⟨E, rho, hv, hx, ⟨hs, fun _ => hq⟩, hu⟩,
-    ⟨E, rho, T, b₀, b₁, hv, hx, ⟨ho, fun _ => hq⟩, hT⟩,
-    ⟨E, rho', i, 0, v, j, hv', hx', ⟨hh, fun _ => hf⟩, hl, hfa, hheal, hbig⟩⟩
+  have c : Split.Clean rho := ⟨hv.toStructuralValid, hv.unforged, hx⟩
+  have c' : Split.Clean rho' := ⟨hv'.toStructuralValid, hv'.unforged, hx'⟩
+  exact ⟨⟨E, rho, c, hd⟩, ⟨E, rho', c', he⟩, ⟨E, rho, c, ⟨hs, fun _ => hq⟩, hu⟩,
+    ⟨E, rho, T, b₀, b₁, c, ⟨ho, fun _ => hq⟩, hT⟩,
+    ⟨E, rho', i, 0, v, j, c', ⟨hh, fun _ => hf⟩, hl, hfa, hheal, hbig⟩⟩
 
 end Consensus.Goldilocks.DynastyRule
 end

@@ -87,17 +87,19 @@ theorem tree_mono (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin P.n} (hy 
     {k i : Nat} (hki : k ≤ i) : (tr.state y k).fg.tree ⊆ (tr.state y i).fg.tree :=
   tree_monoWith h hy hki
 
-/-- **A block of an honest tree is genesis or was accepted by that node before.** -/
-theorem tree_casesWith {law : OnBlockLaw P A.Payload} {labels : RunTrace.EventLabels A}
-    {ownOrigin : Fin P.n → Nat → A.Blk → Prop}
-    (h : Node.LocalRunWith law labels proposer dg H sg tr ini ownOrigin) {y : Fin P.n} (hy : y ∈ H)
+/-- **A block of a node's tree is genesis or was accepted by that node before**, for a node that
+starts from its initial state and obeys the cut law. -/
+theorem tree_cases_of {law : OnBlockLaw P A.Payload} {y : Fin P.n} {ac : A.State}
+    (hinit : tr.init y = Node.initWith A ac)
+    (hcut : ∀ i c, tr.CallAt y i c →
+      Node.CutStepWith law y (tr.time i) (tr.state y i) c (tr.post i))
     {i : Nat} {X : A.Blk} (hX : X ∈ (tr.state y i).fg.tree) :
     X = P.genesisBlock A.genesisPayload ∨ ∃ k < i, tr.AcceptAt y k X := by
   induction i with
   | zero =>
     left
     change (tr.state y 0).fg.blocks X.root = some X at hX
-    rw [Trace.state, h.init y hy] at hX
+    rw [Trace.state, hinit] at hX
     change (if X.root = P.genesisRoot then some (P.genesisBlock A.genesisPayload) else none) =
       some X at hX
     split_ifs at hX
@@ -108,7 +110,7 @@ theorem tree_casesWith {law : OnBlockLaw P A.Payload} {labels : RunTrace.EventLa
       (ih hX).imp_right fun ⟨k, hk, hacc⟩ => ⟨k, by omega, hacc⟩
     by_cases hc : ∃ c, tr.CallAt y i c
     · obtain ⟨c, hc⟩ := hc
-      have hlaw := h.cutLaw y hy i c hc
+      have hlaw := hcut i c hc
       rw [tr.state_succ_of_call hc] at hX
       cases c with
       | ac ℓ => exact old (hlaw.2.2.1 ▸ hX)
@@ -132,6 +134,14 @@ theorem tree_casesWith {law : OnBlockLaw P A.Payload} {labels : RunTrace.EventLa
           | some a => exact old (hlaw.2.1 ▸ hX)
     · rw [tr.state_succ_of_not fun c hc' => hc ⟨c, hc'⟩] at hX
       exact old hX
+
+/-- **A block of an honest tree is genesis or was accepted by that node before.** -/
+theorem tree_casesWith {law : OnBlockLaw P A.Payload} {labels : RunTrace.EventLabels A}
+    {ownOrigin : Fin P.n → Nat → A.Blk → Prop}
+    (h : Node.LocalRunWith law labels proposer dg H sg tr ini ownOrigin) {y : Fin P.n} (hy : y ∈ H)
+    {i : Nat} {X : A.Blk} (hX : X ∈ (tr.state y i).fg.tree) :
+    X = P.genesisBlock A.genesisPayload ∨ ∃ k < i, tr.AcceptAt y k X :=
+  tree_cases_of (h.init y hy) (h.cutLaw y hy) hX
 
 /-- Stock tree membership specializes the selected-law admission history. -/
 theorem tree_cases (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin P.n} (hy : y ∈ H)

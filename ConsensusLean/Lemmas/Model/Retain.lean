@@ -41,7 +41,7 @@ def retain (d : Time) : Run F E :=
   { rho with
     faultyAt := fun _ => rho.faultyAt d
     faultyAt_mono := monotone_const
-    events := rho.events.filter (rho.keptAt d) }
+    schedule := rho.schedule.filter (rho.keptAt d) }
 
 /-- The retained index of the full-run cut `i`: the kept events among the first `i`. -/
 def retainIdx (d : Time) (i : Nat) : Nat := ((rho.events.take i).filter (rho.keptAt d)).length
@@ -52,7 +52,16 @@ theorem keptAt_iff {e : Event V (protoOf F E).Object} :
     rho.keptAt d e = true ↔ e.node ∉ rho.faultyAt d := by
   simp [keptAt]
 
-theorem retain_events : (rho.retain d).events = rho.events.filter (rho.keptAt d) := by rfl
+theorem retain_eq : rho.retain d =
+    { rho with
+      faultyAt := fun _ => rho.faultyAt d
+      faultyAt_mono := monotone_const
+      schedule := rho.schedule.filter (rho.keptAt d) } := by rfl
+
+theorem retain_events : (rho.retain d).events = rho.events.filter (rho.keptAt d) := by
+  change (rho.schedule.filter _).filter rho.accepts = (rho.schedule.filter rho.accepts).filter _
+  rw [List.filter_filter, List.filter_filter]
+  exact List.filter_congr fun e _ => Bool.and_comm _ _
 
 theorem retain_hash : (rho.retain d).hash = rho.hash := by rfl
 
@@ -281,8 +290,10 @@ theorem retain_valid (hv : rho.ExecutionValid) (hd : rho.horizon ≤ d) :
     (mem_retain_events.mp he).1
   have hF : ∀ v t, t ≤ rho.horizon → v ∉ rho.faultyAt d → v ∉ rho.faultyAt t :=
     fun v t ht hv' hf => hv' (rho.faultyAt_mono (ht.trans hd) hf)
-  refine ⟨⟨hv.horizon_nonneg, hv.sorted.sublist List.filter_sublist, hv.nodup.filter _, ?_, ?_, ?_,
-    ?_, ?_, ?_, ?_⟩, ?_, hv.selValid, ?_⟩
+  have hev : (rho.retain d).events = _ := retain_events
+  refine StructuralValid.valid_of_unforgeable ⟨hv.horizon_nonneg,
+    hev ▸ hv.sorted.sublist List.filter_sublist, hev ▸ hv.nodup.filter _, ?_, ?_, ?_, ?_, ?_, ?_,
+    ?_, hv.selValid⟩ ?_
   · exact fun e he => hv.in_horizon e (hsub e he)
   · exact fun e he => (mem_retain_events.mp he).2
   · intro v t ht0 hth hvh haw
@@ -292,7 +303,8 @@ theorem retain_valid (hv : rho.ExecutionValid) (hd : rho.horizon ≤ d) :
   · exact fun v t he => hv.restart_at_wake v t (hsub _ he)
   · intro v t ht0 hth hvh hw
     exact mem_retain_events.mpr ⟨hv.wake_restart v t ht0 hth (hF v t hth hvh) hw, hvh⟩
-  · intro j w o t hj o' hc u hu hsg
+  · rw [unforgeable_iff]
+    intro j w o t hj o' hc u hu hsg
     obtain ⟨i, hi, rfl, -⟩ := retain_getElem?_preimage hj
     have ht : t ≤ rho.horizon := (hv.in_horizon _ (List.mem_of_getElem? hi)).2
     obtain ⟨k, t', hk, hks, hko⟩ := hv.unforgeable i w o t hi o' hc u hu (hF u t ht hsg)
@@ -300,9 +312,6 @@ theorem retain_valid (hv : rho.ExecutionValid) (hd : rho.horizon ≤ d) :
     refine ⟨rho.retainIdx d k, t', retainIdx_lt_of_kept hk he (hn ▸ hsg),
       retain_sendsAt (rho := rho) hsg hks, ?_⟩
     rwa [retain_releasesAt he (hn ▸ hsg)]
-  · intro j w o t hj o' hc k r ha hb
-    obtain ⟨i, hi, -, -⟩ := retain_getElem?_preimage hj
-    exact hv.credentials i w o t hi o' hc k r ha hb
 
 /-! ### The end of a time -/
 
@@ -315,7 +324,7 @@ theorem findGreatest_cutTime (hs : rho.events.Pairwise Event.keyLe) (t : Time) :
   have hlen : rho.events.length = (rho.truncate t).events.length + ys.length := by
     rw [hsplit, List.length_append]
   rw [show (rho.events.filter (fun e => decide (e.time ≤ t))).length =
-    (rho.truncate t).events.length by rw [truncate_eq], Nat.findGreatest_eq_iff]
+    (rho.truncate t).events.length by rw [truncate_events], Nat.findGreatest_eq_iff]
   refine ⟨by omega, ?_, ?_⟩
   · intro hn
     obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero hn
@@ -336,11 +345,12 @@ theorem findGreatest_cutTime (hs : rho.events.Pairwise Event.keyLe) (t : Time) :
 theorem retain_findGreatest (hs : rho.events.Pairwise Event.keyLe) (t : Time) :
     Nat.findGreatest (fun i => (rho.retain d).cutTime i ≤ t) (rho.retain d).events.length =
       rho.retainIdx d (Nat.findGreatest (fun i => rho.cutTime i ≤ t) rho.events.length) := by
-  rw [findGreatest_cutTime (hs.sublist List.filter_sublist), findGreatest_cutTime hs, retainIdx]
+  rw [findGreatest_cutTime (retain_events (rho := rho) (d := d) ▸ hs.sublist List.filter_sublist),
+    findGreatest_cutTime hs, retainIdx]
   obtain ⟨ys, hsplit, -⟩ := rho.truncate_split hs t
   have htake : rho.events.take (rho.events.filter (fun e => decide (e.time ≤ t))).length =
       rho.events.filter (fun e => decide (e.time ≤ t)) := by
-    rw [truncate_eq] at hsplit
+    rw [truncate_events] at hsplit
     have h := List.take_left' (l₁ := rho.events.filter (fun e => decide (e.time ≤ t))) (l₂ := ys)
       rfl
     rwa [← hsplit] at h

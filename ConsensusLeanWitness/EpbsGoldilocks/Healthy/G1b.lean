@@ -57,9 +57,9 @@ theorem W6_eq : simW w0 (esH.take (cutH 5 + 1)) = W6 := simW_tick0 (hz := 18) (z
 theorem releases_of (h : HKOk) {i : Nat} {e : Ev} (he : esH[i]? = some e) {W : Wd}
     (hW : simW w0 (esH.take i) = W) {v : VH} {u : Time} (hs : sendsB v u e = true)
     {o : PH.Object} (ho : o ∈ (stepE W e).2) : RH.2.releases v o u := by
-  refine ⟨i, sendsAt_of he hs, ?_⟩
+  refine ⟨i, sendsAt_of h he hs, ?_⟩
   change o ∈ (runH esH).releasesAt i
-  rw [releasesAt_sim h.1 he, hW]; exact ho
+  rw [releasesAt_sim h.1 (accepted_of h.1 h.2.1) he, hW]; exact ho
 
 theorem ptc_release (h : HKOk) {i : Nat} {e : Ev} (he : esH[i]? = some e) {W : Wd}
     (hW : simW w0 (esH.take i) = W) {v : VH} (hs : sendsB v 6 e = true) (hp : PtcOk W e v)
@@ -160,7 +160,7 @@ theorem g1_bundle : (epbsSystem epH VH).Valid RH ∧ ¬ (epbsSystem epH VH).Excu
         rcW (simW w0 (esH.take i)) e v1 := fun i e hie => by
     rw [hb1]; exact releaseChecksAt_eq hkOk hie v1
   have hlen : cutH 3 + 3 < RH.2.events.length := by
-    rw [events_RH]; exact (List.getElem?_eq_some_iff.1 hev25).1
+    rw [events_RH hkOk]; exact (List.getElem?_eq_some_iff.1 hev25).1
   refine ⟨hk_valid', hk_noExcuse', beaconOf x,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   -- WireProposal
@@ -186,7 +186,7 @@ theorem g1_bundle : (epbsSystem epH VH).Valid RH ∧ ¬ (epbsSystem epH VH).Excu
     · rw [hchk _ _ hev25, hW25]; exact hqj'
     · intro i' j' c hij hc hqc
       have hlt : i' ≤ cutH 3 + 3 := by omega
-      have hi' : i' < esH.length := by rw [show esH = RH.2.events from rfl]; omega
+      have hi' : i' < esH.length := hlt.trans_lt ((lt_RH hkOk).1 hlen)
       have hev' : esH[i']? = some (esH[i']'hi') := List.getElem?_eq_getElem hi'
       have hcq := (qual_iff hsl c).1 hqc
       rcases hij with hlt' | ⟨hii, hj'⟩

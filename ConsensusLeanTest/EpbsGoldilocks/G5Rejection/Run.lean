@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
+import ConsensusLean.Lemmas.Model.Accepted
 
 @[expose] public section
 
@@ -451,7 +452,7 @@ noncomputable def run3 (xs : List Tx := []) : Run F3 env3 where
   faultyAt _ := {1, 2}
   faultyAt_mono _ _ _ := le_rfl
   horizon := 16
-  events := (evs xs)
+  schedule := (evs xs)
   key := Equiv.refl _
   sel := sel3
   submit _ _ := []
@@ -460,10 +461,6 @@ noncomputable def run3 (xs : List Tx := []) : Run F3 env3 where
   proof _ _ _ := 0
 
 noncomputable abbrev R3 (xs : List Tx := []) : (epbsSystem ep3 V3).Run := ⟨env3, (run3 xs)⟩
-
-theorem mem_evs {e : Event V3 P3.Object} :
-    e ∈ (run3 xs).events ↔ e = .restart 0 16 ∨ e = .tick 0 16 ∨ e = .deliver 0 (wP xs) 16 := by
-  simp [run3, evs]
 
 theorem faulty3 (t : Time) : (run3 xs).faultyAt t = {1, 2} := rfl
 
@@ -481,10 +478,24 @@ theorem wObj_signed {o : Obj} (ho : o ∈ (wObj xs).parts) {k : Fin N} {r : Role
       reduceCtorEq] at hk <;>
     obtain ⟨rfl, rfl⟩ := hk <;> simp [sel3]
 
-theorem run3_valid : (run3 xs).ExecutionValid where
+/-- The nodes act on the whole schedule: the delivered signatures are by selected keys. -/
+theorem run3_events : (run3 xs).events = evs xs := (run3 xs).events_of_accepted fun e he => by
+  change e ∈ evs xs at he
+  simp only [evs, List.mem_cons, List.not_mem_nil, or_false] at he
+  rcases he with rfl | rfl | rfl
+  · exact (run3 xs).accepts_restart _ _
+  · exact (run3 xs).accepts_tick _ _
+  · exact (run3 xs).accepts_deliver_iff.mpr ((run3 xs).authorized_iff.mpr fun _ hd _ _ ha =>
+      (wObj_signed hd ha).2)
+
+theorem mem_evs {e : Event V3 P3.Object} :
+    e ∈ (run3 xs).events ↔ e = .restart 0 16 ∨ e = .tick 0 16 ∨ e = .deliver 0 (wP xs) 16 := by
+  simp [run3_events, evs]
+
+theorem run3_structural : (run3 xs).StructuralValid where
   horizon_nonneg := by simp [run3]
-  sorted := by simp [run3, evs, Event.keyLe, Event.time, Event.phase]
-  nodup := by simp [run3, evs]
+  sorted := by simp [run3_events, evs, Event.keyLe, Event.time, Event.phase]
+  nodup := by simp [run3_events, evs]
   in_horizon e he := by
     rcases mem_evs.1 he with rfl | rfl | rfl <;> simp [Event.time, run3]
   honest_only e he := by
@@ -516,24 +527,23 @@ theorem run3_valid : (run3 xs).ExecutionValid where
       have c : (t : Int) ≤ (16 : Int) := h16
       exact le_antisymm c a
     subst this; exact mem_evs.2 (Or.inl rfl)
-  unforgeable i w o t h o' ho' u hu hhon := by
-    have he := List.mem_of_getElem? h
-    rcases mem_evs.1 he with h | h | h <;> cases h
-    unfold Run.signerOf at hu
-    cases ha : o'.auth with
-    | none => simp [Obj.signer?, ha] at hu
-    | signed k r =>
-      simp only [Obj.signer?, ha, Option.map_some, Option.some.injEq] at hu
-      subst hu
-      rcases (wObj_signed ho' ha).1 with rfl | rfl <;> simp [run3] at hhon <;>
-        exact absurd hhon (by decide)
   selValid r := by
     change (selection ep3 3 r).Admits (sel3 r)
     cases r <;> rfl
-  credentials i w o t h o' ho' k r hk _ := by
-    have he := List.mem_of_getElem? h
-    rcases mem_evs.1 he with h | h | h <;> cases h
-    exact (wObj_signed ho' hk).2
+
+theorem run3_valid : (run3 xs).ExecutionValid := by
+  refine run3_structural.valid_of_unforgeable ((run3 xs).unforgeable_iff.mpr ?_)
+  intro i w o t h o' ho' u hu hhon
+  have he := List.mem_of_getElem? h
+  rcases mem_evs.1 he with h | h | h <;> cases h
+  unfold Run.signerOf at hu
+  cases ha : o'.auth with
+  | none => simp [Obj.signer?, ha] at hu
+  | signed k r =>
+    simp only [Obj.signer?, ha, Option.map_some, Option.some.injEq] at hu
+    subst hu
+    rcases (wObj_signed ho' ha).1 with rfl | rfl <;> simp [run3] at hhon <;>
+      exact absurd hhon (by decide)
 
 theorem run3_noExcuse : ¬ (epbsSystem ep3 V3).Excuse (R3 xs) := by
   rintro ⟨x, y, hxy, -, -, h⟩

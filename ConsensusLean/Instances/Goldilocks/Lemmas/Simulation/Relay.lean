@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Lemmas.Shape.Roles
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Restart
@@ -791,8 +792,9 @@ section
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks S)) E)
 
+omit [DecidableEq V] in
 /-- An event occurs at one index of a valid run. -/
-theorem index_eq_of_events (hv : rho.ExecutionValid) {i i' : Nat}
+theorem index_eq_of_events (hv : rho.StructuralValid) {i i' : Nat}
     {ev : Model.Event V (Model.protoOf (compiled (goldilocks S)) E).Object}
     (he : rho.events[i]? = some ev) (he' : rho.events[i']? = some ev) : i = i' := by
   obtain ⟨hi, h1⟩ := List.getElem?_eq_some_iff.mp he
@@ -801,7 +803,7 @@ theorem index_eq_of_events (hv : rho.ExecutionValid) {i i' : Nat}
 
 /-- At a delivery the node's last tick or restart is at the delivery's time: an awake honest
 node ticks at every time of the horizon, before the deliveries of that time. -/
-theorem lastClock_deliver (hv : rho.ExecutionValid) {i : Nat} {v : V}
+theorem lastClock_deliver (hv : rho.StructuralValid) {i : Nat} {v : V}
     {o : (Model.protoOf (compiled (goldilocks S)) E).Object} {t : Time}
     (he : rho.events[i]? = some (.deliver v o t)) : lastClock S rho v i = t := by
   have hm := List.mem_of_getElem? he

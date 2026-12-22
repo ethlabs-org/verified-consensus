@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Engine
 public import ConsensusLean.Lemmas.Model.View
 public import ConsensusLean.Lemmas.Model.Canonical.Inject
+public import ConsensusLean.Lemmas.Model.Credentials
 
 @[expose] public section
 
@@ -17,7 +18,7 @@ The run is built in stages, each delivered object computed from the run before i
   `B2` builds on `bid1`; then key `k1` ticks (`10`);
 * `oItem` is delivered to key `k1` at time `4` (event `11`), where `k1` releases its envelope.
 
-`runE es` is the base run with events `es`. The events of the run are `evC0` followed by the
+`runE es` is the base run with schedule `es`. The events of the run are `evC0` followed by the
 delivery of `k1`'s envelope and of an unsigned sample of `B2`'s payload to key `k0`, then the
 ticks of time `5` (`MultiNode/Trace`). Lemmas about the first twelve cuts hold for every
 continuation `ys` of `evC0`. -/
@@ -26,10 +27,42 @@ namespace Consensus.EpbsGoldilocks.MultiNode
 
 open Goldilocks Kit Model
 
+/-- Nodes accept every event of `es`. -/
+def Accepted (es : List (Event V2 P2.Object)) : Prop := ∀ e ∈ es, base2.accepts e = true
+
+/-- Then they act on all of it. -/
+theorem Accepted.events {es : List (Event V2 P2.Object)} (h : Accepted es) :
+    ({base2 with schedule := es} : Run F2 env2).events = es := by
+  have h' := base2.withEvents_events h
+  rwa [Run.withEvents_eq] at h'
+
+theorem Accepted.append {xs ys : List (Event V2 P2.Object)} (h : Accepted xs) (h' : Accepted ys) :
+    Accepted (xs ++ ys) := fun e he => (List.mem_append.1 he).elim (h e) (h' e)
+
+theorem accepted_ticks (t : Nat) : Accepted (ticks t) := fun e he => by
+  simp only [ticks, tk, List.mem_cons, List.not_mem_nil, or_false] at he
+  rcases he with rfl | rfl <;> exact base2.accepts_tick _ _
+
+theorem accepted_deliver {w : V2} {o : P2.Object} {t : Time} (h : base2.Authorized o) :
+    Accepted [.deliver w o t] := fun e he => by
+  obtain rfl := List.mem_singleton.1 he
+  exact base2.accepts_deliver_iff.2 h
+
+/-- An object that carries nothing is authorized if its own signer is selected. -/
+theorem authorized_leaf {o : P2.Object} (hc : o.carried = [])
+    (h : ∀ k r, o.auth = .signed k r → k ∈ base2.sel r) : base2.Authorized o :=
+  base2.authorized_iff.2 fun d hd => by
+    rcases hd.cases with rfl | ⟨x, hx, -⟩
+    · exact h
+    · rw [hc] at hx; cases hx
+
 /-- The ticks of times `0`, `1`, `2`. -/
 noncomputable def evA : List (Event V2 P2.Object) := ticks 0 ++ ticks 1 ++ ticks 2
 
-noncomputable abbrev runA : Run F2 env2 := {base2 with events := evA}
+theorem accepted_A : Accepted evA := ((accepted_ticks 0).append (accepted_ticks 1)).append
+  (accepted_ticks 2)
+
+noncomputable abbrev runA : Run F2 env2 := {base2 with schedule := evA}
 
 /-- Key `k1` after its clock at time `2`, and after its tick duty. -/
 noncomputable def nd1c : Model.Node P2 :=
@@ -50,7 +83,13 @@ noncomputable abbrev oBidE : P2.Object := oBid
 noncomputable def evB : List (Event V2 P2.Object) :=
   evA ++ [.deliver 0 oBid ((2 : Nat) : Int)] ++ ticks 3
 
-noncomputable abbrev runB : Run F2 env2 := {base2 with events := evB}
+theorem accepted_B : Accepted evB := (accepted_A.append (accepted_deliver
+  (authorized_leaf rfl fun k r h => by cases h; exact Finset.mem_univ _))).append (accepted_ticks 3)
+
+/-- The events before the delivery of `oItem`. -/
+theorem accepted_B4 : Accepted (evB ++ ticks 4) := accepted_B.append (accepted_ticks 4)
+
+noncomputable abbrev runB : Run F2 env2 := {base2 with schedule := evB}
 
 /-- Key `k0` after its clock at time `4`, and after its tick duty. -/
 noncomputable def nd0c : Model.Node P2 :=
@@ -83,7 +122,7 @@ noncomputable def evC0 : List (Event V2 P2.Object) :=
 
 /-- The base run with events `es`. -/
 noncomputable abbrev runE (es : List (Event V2 P2.Object)) : Run F2 env2 :=
-  {base2 with events := es}
+  {base2 with schedule := es}
 
 theorem evC0_eq : evC0 = [tk 0 0, tk 1 0, tk 0 1, tk 1 1, tk 0 2, tk 1 2,
     .deliver 0 oBid ((2 : Nat) : Int), tk 0 3, tk 1 3, tk 0 4, tk 1 4,
@@ -91,20 +130,35 @@ theorem evC0_eq : evC0 = [tk 0 0, tk 1 0, tk 0 1, tk 1 1, tk 0 2, tk 1 2,
 
 theorem evC0_length : evC0.length = 12 := by rw [evC0_eq]; rfl
 
-theorem evC0_get {ys : List (Event V2 P2.Object)} {i : Nat} (hi : i < 12) :
-    (runE (evC0 ++ ys)).events[i]? = evC0[i]? :=
-  List.getElem?_append_left (by rw [evC0_length]; exact hi)
+/-- The run acts on the events before the delivery of `oItem`, whatever follows. -/
+theorem evC0_get {ys : List (Event V2 P2.Object)} {i : Nat} (hi : i < 11) :
+    (runE (evC0 ++ ys)).events[i]? = evC0[i]? := by
+  have hl : (evB ++ ticks 4).length = 11 := rfl
+  have e : (runE (evC0 ++ ys)).events = (evB ++ ticks 4) ++
+      (runE (.deliver 1 oItem ((4 : Nat) : Int) :: ys)).events := by
+    have h := base2.withEvents_events_append (evB ++ ticks 4)
+      (.deliver 1 oItem ((4 : Nat) : Int) :: ys)
+    rw [base2.withEvents_events accepted_B4] at h
+    rw [show evC0 ++ ys = (evB ++ ticks 4) ++ (.deliver 1 oItem ((4 : Nat) : Int) :: ys) by
+      simp only [evC0, List.append_assoc, List.singleton_append]]
+    simp only [Run.withEvents_eq] at h
+    exact h
+  rw [e, List.getElem?_append_left (by rw [hl]; exact hi)]
+  change _ = ((evB ++ ticks 4) ++ [.deliver 1 oItem ((4 : Nat) : Int)])[i]?
+  rw [List.getElem?_append_left (i := i) (l₁ := evB ++ ticks 4) (by rw [hl]; exact hi)]
 
-theorem stateBefore_E (xs ys : List (Event V2 P2.Object)) {i : Nat} (hi : i ≤ xs.length) :
-    (runE (xs ++ ys)).stateBefore i = (runE xs).stateBefore i := by
-  have h := Run.stateBefore_append base2 xs ys hi
-  rw [Run.withEvents_eq, Run.withEvents_eq] at h
+theorem stateBefore_E (xs ys : List (Event V2 P2.Object)) (ha : Accepted xs) {i : Nat}
+    (hi : i ≤ xs.length) : (runE (xs ++ ys)).stateBefore i = (runE xs).stateBefore i := by
+  have h := Run.stateBefore_append base2 xs ys (i := i)
+    (by rw [base2.withEvents_events ha]; exact hi)
+  simp only [Run.withEvents_eq] at h
   exact h
 
-theorem releasesAt_E (xs ys : List (Event V2 P2.Object)) {i : Nat} (hi : i < xs.length) :
-    (runE (xs ++ ys)).releasesAt i = (runE xs).releasesAt i := by
-  have h := Run.releasesAt_append base2 xs ys hi
-  rw [Run.withEvents_eq, Run.withEvents_eq] at h
+theorem releasesAt_E (xs ys : List (Event V2 P2.Object)) (ha : Accepted xs) {i : Nat}
+    (hi : i < xs.length) : (runE (xs ++ ys)).releasesAt i = (runE xs).releasesAt i := by
+  have h := Run.releasesAt_append base2 xs ys (i := i)
+    (by rw [base2.withEvents_events ha]; exact hi)
+  simp only [Run.withEvents_eq] at h
   exact h
 
 theorem evC0_A : evC0 = evA ++ (.deliver 0 oBid ((2 : Nat) : Int) :: ticks 3 ++ ticks 4 ++
@@ -115,11 +169,11 @@ theorem evC0_B : evC0 = evB ++ (ticks 4 ++ [.deliver 1 oItem ((4 : Nat) : Int)])
 
 theorem stateBefore_A (ys : List (Event V2 P2.Object)) {i : Nat} (hi : i ≤ 6) :
     (runE (evC0 ++ ys)).stateBefore i = runA.stateBefore i := by
-  rw [evC0_A, List.append_assoc]; exact stateBefore_E evA _ hi
+  rw [evC0_A, List.append_assoc]; exact stateBefore_E evA _ accepted_A hi
 
 theorem stateBefore_B (ys : List (Event V2 P2.Object)) {i : Nat} (hi : i ≤ 9) :
     (runE (evC0 ++ ys)).stateBefore i = runB.stateBefore i := by
-  rw [evC0_B, List.append_assoc]; exact stateBefore_E evB _ hi
+  rw [evC0_B, List.append_assoc]; exact stateBefore_E evB _ accepted_B hi
 
 /-! ## Stepping the world -/
 
@@ -245,6 +299,7 @@ def DelivOk (es : List (Event V2 P2.Object)) : Prop :=
     (∀ d, Obj.Contains o d → d.auth = .none) ∨ ∃ j < i, o ∈ (runE es).releasesAt j
 
 theorem unforgeable_of (hD : DelivOk es) : (runE es).Unforgeable := by
+  refine (runE es).unforgeable_iff.mpr ?_
   intro i w o t hi o' hc u hu _
   let P : Nat → P2.Object → Prop := fun k d => ∀ u, (runE es).signerOf d = some u →
     ∃ j t', j < k ∧ (runE es).SendsAt u j t' ∧ d ∈ (runE es).releasesAt j
@@ -282,32 +337,5 @@ theorem unforgeable_of (hD : DelivOk es) : (runE es).Unforgeable := by
   · simp [Run.signerOf, Obj.signer?, h o' hc] at hu
   · obtain ⟨k, t', hk, hks, hko⟩ := hcl j trivial o hr o' hc u hu
     exact ⟨k, t', by omega, hks, hko⟩
-
-theorem credentials_of (hD : DelivOk es) : (runE es).Credentials := by
-  intro i w o t hi o' hc k ρ ha _
-  have hcl := (runE es).closed_of_sources
-    (fun _ d => ∀ k ρ, d.auth = .signed k ρ → k ∈ (runE es).sel ρ)
-    (fun _ => True) (fun _ h => h) (fun _ _ _ _ _ => trivial)
-    (by
-      rintro k - o ho k' ρ' ha'
-      cases he : (runE es).events[k]? with
-      | none => simp [Run.releasesAt, he] at ho
-      | some e =>
-        cases e with
-        | tick v τ =>
-          simp only [Run.releasesAt, he] at ho
-          exact (runE es).tick_selected _ v τ ho ha'
-        | deliver v p τ =>
-          simp only [Run.releasesAt, he] at ho
-          exact (runE es).deliver_selected _ v p τ ho ha'
-        | restart v τ => simp [Run.releasesAt, he] at ho)
-    (by
-      rintro k w' p τ - hk
-      rcases hD _ _ _ _ hk with h | ⟨j, hj, hr⟩
-      · exact Or.inl fun d hd k' ρ' ha' => by rw [h d hd] at ha'; cases ha'
-      · exact Or.inr ⟨j, hj, trivial, hr⟩)
-  rcases hD _ _ _ _ hi with h | ⟨j, -, hr⟩
-  · rw [h o' hc] at ha; cases ha
-  · exact hcl j trivial o hr o' hc k ρ ha
 
 end Consensus.EpbsGoldilocks.MultiNode

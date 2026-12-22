@@ -7,6 +7,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 import ConsensusLean.Lemmas.Model.Credentials
 import ConsensusLean.Lemmas.Model.View
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Lemmas.Model.Accepted
 
 /-! # Disclosed ballots of a Healthy batch
 
@@ -45,14 +46,10 @@ honest node that released or received it, and observed signed votes are selected
 theorem disclosed_head_assigned {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     {a : HeadVote (Fintype.card V)} (hd : Disclosed ep r (.head a)) :
     a.signer ∈ r.2.sel (.c1 a.slot) := by
-  obtain ⟨v, t, outer, hcomm, x, hx, hm, ha⟩ := hd
+  obtain ⟨v, t, outer, hcomm, x, hx, -, ha⟩ := hd
   have hauth : x.auth = .signed a.signer (.c1 a.slot) := ha
   have hObs : x ∈ r.2.Observed := Family.observed_of_communicated r hv ⟨v, t, outer, hcomm, hx⟩
-  apply r.2.selected_of_observed hv hObs (Model.Obj.Contains.refl _) hauth
-  intro b hb
-  have hbm := hb.symm.trans hm
-  cases hbm
-  rfl
+  exact r.2.selected_of_observed hObs (Model.Obj.Contains.refl _) hauth
 
 /-- A ballot of slot `s` is assigned, and names `b`'s root when its signer is honest. -/
 def BallotOK (r : (epbsSystem ep V).Run) (s : Nat) (b : Beacon (Fintype.card V))

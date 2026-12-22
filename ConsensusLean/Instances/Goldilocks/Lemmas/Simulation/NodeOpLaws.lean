@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeStateAgreement
 public import ConsensusLean.Instances.Goldilocks.Results.Spec.CanonicalTrace
@@ -281,8 +282,9 @@ theorem deliver_schedule (L : e.OpLaws due) (t : Time) :
   by_cases ht : 0 ≤ t <;> simp [Skeleton.deliverDuties, Skeleton.stepAt, L.deliver_order, ht]
 
 /-- Every node is selected for polling in a valid run. Kept for a downstream consumer. -/
-theorem poll_selected [DecidableEq V] (L : e.OpLaws due) (rho : Model.Run (compiled F) E)
-    (hv : rho.ExecutionValid) (v : V) : rho.ownKey v ∈ rho.sel (engineRole e .poll) := by
+theorem poll_selected (L : e.OpLaws due) (rho : Model.Run (compiled F) E)
+    (hv : rho.StructuralValid) (v : V) : rho.ownKey v ∈ rho.sel (engineRole e .poll) := by
+  classical
   have h := hv.selValid (engineRole e .poll)
   rw [selSpec_engineRole] at h
   simp only [Skeleton.selSpec, L.poll_selection, Model.SelSpec.Admits] at h
@@ -822,7 +824,7 @@ private theorem deliver_quiet (L : e.OpLaws due) (rho : Model.Run (compiled F) E
 
 /-- At every cut of a valid run a node's state is quiet unless its last event was a restart. -/
 private theorem cut_quiet [DecidableEq V] (L : e.OpLaws due) (rho : Model.Run (compiled F) E)
-    (hv : rho.ExecutionValid) (v : V) :
+    (hv : rho.StructuralValid) (v : V) :
     ∀ i, LastRestart rho v i ∨ L.quietOf (stateAt e rho v i) := by
   refine cut_induction rho v (fun i st => LastRestart rho v i ∨ L.quietOf st)
     (Or.inr ((quietOf_spec L).1 _ _)) (fun _ _ h ih => ih.imp_left (lastRestart_other rho h))
@@ -945,7 +947,7 @@ theorem process_stateAt [DecidableEq V] (L : e.OpLaws due) (rho : Model.Run (com
 
 open Classical in
 theorem tick_prefix [DecidableEq V] (L : e.OpLaws due)
-    (rho : Model.Run (compiled F) E) (hv : rho.ExecutionValid) {i v t}
+    (rho : Model.Run (compiled F) E) (hv : rho.StructuralValid) {i v t}
     (_he : rho.events[i]? = some (.tick v t)) :
     let pre := (rho.runDuties v (afterClock rho (rho.stateBefore i v) v t)
       ([.poll t.toNat, .poll t.toNat, .pollPropose t.toNat].map (engineDuty e))).1
@@ -1066,7 +1068,7 @@ private theorem cut_now_between [DecidableEq V] (L : e.OpLaws due) (rho : Model.
       exact (tick_pres L rho v (rho.stateBefore j v) t).2.1
 
 private theorem delivery_now [DecidableEq V] (L : e.OpLaws due) (rho : Model.Run (compiled F) E)
-    (hv : rho.ExecutionValid) {i v o t} (he : rho.events[i]? = some (.deliver v o t)) :
+    (hv : rho.StructuralValid) {i v o t} (he : rho.events[i]? = some (.deliver v o t)) :
     e.adapter.now (stateAt e rho v i) = t := by
   have hm := List.mem_of_getElem? he
   have hh := hv.in_horizon _ hm
@@ -1092,7 +1094,7 @@ private theorem delivery_now [DecidableEq V] (L : e.OpLaws due) (rho : Model.Run
   exact le_antisymm (h₂.elim le_of_lt fun h => h.1.le) (h₁.elim le_of_lt fun h => h.1.le)
 
 theorem delivery_process [DecidableEq V] (L : e.OpLaws due)
-    (rho : Model.Run (compiled F) E) (hv : rho.ExecutionValid) {i v o t}
+    (rho : Model.Run (compiled F) E) (hv : rho.StructuralValid) {i v o t}
     (he : rho.events[i]? = some (.deliver v o t)) :
     e.adapter.node ((e.ops hn).process (stateAt e rho v i) (wireOf e o)
       (Model.digests rho.hash o)) = deliveryPost e rho v t i o := by
@@ -1108,7 +1110,7 @@ theorem delivery_process [DecidableEq V] (L : e.OpLaws due)
   exact h
 
 theorem delivery_publish [DecidableEq V] (L : e.OpLaws due)
-    (rho : Model.Run (compiled F) E) (hv : rho.ExecutionValid) {i v o t}
+    (rho : Model.Run (compiled F) E) (hv : rho.StructuralValid) {i v o t}
     (he : rho.events[i]? = some (.deliver v o t))
     (hd : due ((e.ops hn).process (stateAt e rho v i) (wireOf e o) (Model.digests rho.hash o)) =
       false) :
@@ -1199,7 +1201,7 @@ end Encoding.OpLaws
 
 /-- The release guard for the actual selected proposal, proved by the instance. -/
 def Encoding.ProposalReady [DecidableEq V] (e : Encoding F E p hN hn A) : Prop :=
-  ∀ (rho : Model.Run (compiled F) E), rho.ExecutionValid →
+  ∀ (rho : Model.Run (compiled F) E), rho.StructuralValid →
     ∀ {i v t}, rho.events[i]? = some (.tick v t) →
     ∀ s (hs : 0 < s), e.skel.proposeAt t = [.propose s hs] →
     rho.ownKey v ∈ rho.sel (engineRole e (.proposer s)) →
@@ -1212,7 +1214,7 @@ def Encoding.ProposalReady [DecidableEq V] (e : Encoding F E p hN hn A) : Prop :
 
 /-- Unpack readiness at the actual proposal duty and its signed candidate. -/
 theorem Encoding.proposalReady_iff [DecidableEq V] : e.ProposalReady ↔
-  ∀ (rho : Model.Run (compiled F) E), rho.ExecutionValid →
+  ∀ (rho : Model.Run (compiled F) E), rho.StructuralValid →
     ∀ {i v t}, rho.events[i]? = some (.tick v t) →
     ∀ s (hs : 0 < s), e.skel.proposeAt t = [.propose s hs] →
     rho.ownKey v ∈ rho.sel (engineRole e (.proposer s)) →

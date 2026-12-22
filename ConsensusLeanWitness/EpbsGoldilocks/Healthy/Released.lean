@@ -56,7 +56,7 @@ abbrev ServOk : Prop := ServOkOf 18
 
 /-- The end cut of each time to the horizon `hz` is at that time. -/
 def CutTimeOkOf (hz : Nat) : Prop :=
-  ∀ z ∈ List.range (hz + 1), (runH (esOf hz) hz).cutTime (cutH z) = (z : Time)
+  ∀ z ∈ List.range (hz + 1), cutTimeC (esOf hz) (cutH z) = (z : Time)
 
 noncomputable instance (hz : Nat) : Decidable (CutTimeOkOf hz) := by
   unfold CutTimeOkOf; infer_instance

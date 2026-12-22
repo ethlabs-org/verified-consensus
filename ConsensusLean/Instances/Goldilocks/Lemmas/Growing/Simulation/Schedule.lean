@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Trace
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.RunSchedule
 
@@ -19,19 +20,19 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
 /-- Every observation cut, including the unlabelled tail, has nonnegative time. -/
-theorem simTraceAt_time_nonneg (hv : rho.ExecutionValid) :
+theorem simTraceAt_time_nonneg (hv : rho.StructuralValid) :
     ∀ i, 0 ≤ (simTraceAt S rho hn).time i := by
   rw [simTraceAt_eq]
   exact simTrace_time_nonneg S rho hn hv
 
 /-- Trace cut times preserve engine event order. -/
-theorem simTraceAt_time_mono (hv : rho.ExecutionValid) :
+theorem simTraceAt_time_mono (hv : rho.StructuralValid) :
     Monotone (simTraceAt S rho hn).time := by
   rw [simTraceAt_eq]
   exact simTrace_time_mono S rho hn hv
 
 /-- A trace observation in the horizon stays within the engine horizon. -/
-private theorem simTraceAt_inHorizon_le (hv : rho.ExecutionValid) {t : Time}
+private theorem simTraceAt_inHorizon_le (hv : rho.StructuralValid) {t : Time}
     (ht : (simTraceAt S rho hn).InHorizon t) : t ≤ rho.horizon := by
   rw [simTraceAt_eq] at ht
   exact simTrace_inHorizon_le S rho hn hv ht
@@ -45,7 +46,7 @@ theorem simTraceAt_awake_bounds (y : Fin (Fintype.card V)) (t : Time) :
 
 /-- Awake transport does not need an honesty premise: honesty is classified separately
 at each consumer's time. -/
-theorem simTraceAt_awake_to (hv : rho.ExecutionValid) {y : Fin (Fintype.card V)}
+theorem simTraceAt_awake_to (hv : rho.StructuralValid) {y : Fin (Fintype.card V)}
     {t : Time} (hw : E.awake (rho.key y) t = true) (ht : 0 ≤ t)
     (hh : (simTraceAt S rho hn).InHorizon t) : (simTraceAt S rho hn).awake y t := by
   exact (simTraceAt_awake_bounds S rho hn y t).mpr
@@ -53,7 +54,7 @@ theorem simTraceAt_awake_to (hv : rho.ExecutionValid) {y : Fin (Fintype.card V)}
 
 /-- Every call takes place while its node is awake, without requiring it to remain
 honest after that call. -/
-theorem simTraceAt_awake_of_call (hv : rho.ExecutionValid)
+theorem simTraceAt_awake_of_call (hv : rho.StructuralValid)
     {y : Fin (Fintype.card V)} {i : Nat} (hc : (simTraceAt S rho hn).IsCall y i) :
     (simTraceAt S rho hn).awake y ((simTraceAt S rho hn).time i) := by
   obtain ⟨c, hc⟩ := hc

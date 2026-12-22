@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Spec.Correct
+public import ConsensusLean.Instances.Goldilocks.TableRule.RunTable
 public import ConsensusLean.Instances.Goldilocks.TableRule.Spec
 public import ConsensusLean.Instances.Goldilocks.Spec.Node.State
 

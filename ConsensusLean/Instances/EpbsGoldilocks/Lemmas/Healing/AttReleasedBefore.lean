@@ -8,6 +8,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.TreeFrom
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Provenance
 import ConsensusLean.Lemmas.Model.DutyFold
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Lemmas.Model.Accepted
 
 public section
 
@@ -194,7 +195,7 @@ private theorem held_att_released_before_core (hv : (epbsSystem ep V).Valid r)
     obtain ⟨j', hj', t', hs', hx'⟩ :=
       signed_part_released r.2 hv' hc hx hxa (hτ ▸ hon j0 (by omega))
     exact ⟨j', by omega, t', x, hs', hx', hxm⟩
-  obtain rfl | ⟨o, ho, i, hm, -, -, hatt⟩ :=
+  obtain rfl | ⟨o, ho, i, hm, -, -, hatt, -⟩ :=
     prov_iff.mp ((treeFrom_stateBefore r.2 (hn' := hn) (j + 1) v).prov hY)
   · cases ha
   obtain ⟨x, hx, hxa, hxm⟩ := hatt a ha

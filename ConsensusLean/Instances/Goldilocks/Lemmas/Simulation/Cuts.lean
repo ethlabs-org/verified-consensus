@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Trace
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeDeliveryOrigin
 
@@ -250,7 +251,7 @@ theorem simTrace_cut_origin {k : Nat} (hk : (simTrace S rho hn).label k ≠ none
   · rw [simTrace_label, hr]; rfl
 
 /-- Protocol actions, unlike observation filler, stay within the engine horizon. -/
-theorem simTrace_labelled_time_le (hv : rho.ExecutionValid) {k : Nat}
+theorem simTrace_labelled_time_le (hv : rho.StructuralValid) {k : Nat}
     (hl : (simTrace S rho hn).label k ≠ none) :
     (simTrace S rho hn).time k ≤ rho.horizon := by
   obtain ⟨_, _, ev, _, he, _, _, _, _, ht, _⟩ := simTrace_cut_origin S rho hn hl

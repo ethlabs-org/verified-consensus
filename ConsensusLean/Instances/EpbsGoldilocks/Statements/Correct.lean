@@ -1,16 +1,17 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
-public import ConsensusLean.Spec.Correct
+public import ConsensusLean.Spec.Occurs
 
 @[expose] public section
 
-/-! # ePBS Goldilocks is correct: the certified headline
+/-! # ePBS Goldilocks is correct: the certified statements
 
-`EpbsGoldilocksCorrectAll` is the one ePBS statement the comparator certifies (`Challenge.lean`);
-the other ePBS claims stay proved lemmas (`docs/decisions.md` §"Trusted surface and Challenge
-scope"). It is stated on single runs (`Spec/Correct`), over the leaders `epbsLeaders` and the
-numbers `epbsAdvert`. This module holds one closed statement, because every closed `Prop` of a
-milestone statements module is a comparator root. -/
+`EpbsCorrect` and `EpbsRegimesOccur` are the two ePBS statements that the comparator certifies
+(`Challenge.lean`); the other ePBS claims stay proved lemmas (`docs/decisions.md` §"Trusted surface
+and Challenge scope"). `EpbsCorrect` gives guarantees on each run that follows the rules
+(`Spec/Correct`); `EpbsRegimesOccur` requires witness runs for each regime (`Spec/Occurs`). Both use
+`epbsLeaders` and `epbsAdvert`. This module holds no other closed statement, because every closed
+`Prop` of a milestone statements module is a comparator root. -/
 
 namespace Consensus.EpbsGoldilocks
 open Blocks
@@ -36,45 +37,35 @@ def epbsAdvert (ep : EpbsParams) : Advert where
   progress := fun cap X => { gap := X, hold := 1, pattern := if cap = .final then
     ⟨[0, ep.fgSlots, 2 * ep.fgSlots, 3 * ep.fgSlots], by simp⟩ else Pattern.single }
 
-/-- **ePBS Goldilocks is correct.** For every parameter set `ep`:
+/-- **ePBS Goldilocks is correct.** It provides all three ledgers (available and stable are one
+output), and for every parameter set that counts FG quorums with the stock rule:
 
-* its numbers have the optimal fault-tolerance fractions;
-* on every valid run, whatever the timeout and the network: no honest validator is framed, final is
-  a prefix of stable and stable of available, final never rolls back, and conflicting final reads
-  are accountable or a hash collision was seen. These are the rows of `RunTable` that assume no
-  regime, so the table is taken at regimes that never hold;
-* if the timeout is at least three times the number of FG slots, the protocol is `Correct`: every
-  valid run, with any finite set of validators in any environment, meets the whole table, each
-  regime row up to a hash collision seen by honest nodes; the regimes occur among any finite set
-  of validators large enough for the fractions (`Params.Room`); and on every run that respects the
-  schedule and sleep rules, the table holds or a signature was forged, a membership credential
-  failed, or the selection is inadmissible (`BindingFailure`).
+* it is always correct (`AlwaysRun`): among other things, conflicting final reads convict a third of
+  the validators, or honest nodes saw a hash collision;
+* it is correct when sleepy, at the numbers and leader patterns of `epbsAdvert`: a sleepy majority;
+* it is correct when healthy, with fewer than a third of all validators and fewer than half of
+  every nonempty HEAD committee faulty, if the timeout is at least three times the number of FG
+  slots.
 
-At least two FG slots is the standing bound of every `EpbsParams` (`two_le_fgSlots`). The one
-further hypothesis is that the FG quorum rule is the stock rule, `⌈2n/3⌉` signers; it weights FG
-votes only, and the HEAD and PTC committees and the release and payment counts keep their own.
-The laws of the trace and adequacy hold for every protocol of the model (`sysOf_laws`,
-`sysOf_adequate`) and are not restated.
+The numbers are admissible (`Params.Admissible`), which the statement does not repeat: the fractions
+are the optimal ones, the catch-up is 19 delays, and the outage budget `4k − 5` is positive at every
+`k ≥ 2`.
 
-Liveness is about transactions submitted to awake, honest nodes, and it is met through beacon
-blocks alone: an honest proposer writes its mempool into the beacon block's input, which every
-ledger reads, while an envelope's transactions enter a ledger only for a FULL block whose binding
-envelope the reader holds. So the liveness this states promises nothing about payloads: it holds
-even if every payload is withheld. -/
-def EpbsGoldilocksCorrectAll : Prop :=
+Liveness is about transactions submitted to honest, awake nodes, and beacon blocks alone provide it.
+It promises nothing about payloads: it holds even if every payload is withheld. -/
+def EpbsCorrect : Prop :=
+  (∀ c, (epbsSchema.output c).isSome) ∧
   ∀ ep : EpbsParams, (∀ gp, ep.quorum gp = .stock gp.n gp.hn) →
-    let L := epbsLeaders ep
-    let K := epbsAdvert ep
-    K.params.OptimalFaultTolerance ∧
-    (∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (rho : Model.Run (epbsFamily ep) E),
-      rho.ExecutionValid →
-        RunTable L K rho (fun _ => False) False (fun _ _ _ => False) (Accountable K rho)) ∧
-    (3 * ep.fgSlots ≤ ep.timeout →
-      Correct L K ∧
-      (∀ (V : Type) [Fintype V] [DecidableEq V], K.params.Room (Fintype.card V) →
-        Occurs L K (regimes L K) V) ∧
-      ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (rho : Model.Run (epbsFamily ep) E),
-        rho.StructuralValid → RunCorrect L K rho ∨ rho.BindingFailure)
+    AlwaysCorrect (epbsFamily ep) (1 / 3) ∧
+    (epbsAdvert ep).params.OptimalFaultTolerance ∧
+    SleepyCorrect (epbsLeaders ep) (epbsAdvert ep) ∧
+    (3 * ep.fgSlots ≤ ep.timeout → HealthyCorrect (epbsLeaders ep) (epbsAdvert ep))
+
+/-- **The regimes of `EpbsCorrect` occur**, whatever the timeout. -/
+def EpbsRegimesOccur : Prop :=
+  ∀ (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V],
+    (∀ gp, ep.quorum gp = .stock gp.n gp.hn) → (epbsAdvert ep).params.Room (Fintype.card V) →
+      Occurs (epbsLeaders ep) (epbsAdvert ep) (regimes (epbsLeaders ep) (epbsAdvert ep)) V
 
 end Consensus.EpbsGoldilocks
 

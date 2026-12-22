@@ -40,11 +40,24 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   (`CorrectProtocol`) as a fixed table of properties, each with a fixed regime; an instance supplies only numbers.
   The precise protocol properties live in the instance's statements. Reason: a reviewer reads one definition for
   every protocol, and an instance cannot tailor what "correct" means to what it can prove.
-- **The headlines are stated on single runs.** `Correct` and `Occurs` (`Spec/Correct.lean`) state the property table
-  and the regimes on one run of the execution model. The system-level `CorrectProtocol` is the form the generic
-  statements and the proofs use. `correct_iff_system` proves the two equivalent for leaders that name the protocol's
-  own committee, which holds by definition for both instances. Reason: a reader of a headline need not read an
-  abstract system, its progress reader or its adequacy, which every protocol of the model has.
+- **The headlines are stated on single runs**, in three groups by what each guarantee assumes: always, sleepy and
+  healthy (`Spec/Correct.lean`); `Spec/Occurs.lean` says that the assumptions can be met. The system-level
+  `CorrectProtocol` is the form the generic statements and the regime proofs use; for leaders that name the protocol's
+  own committee, which both instances do by definition, its table gives the sleepy and healthy guarantees
+  (`Lemmas/Model/OneRun.lean`). Reason: a reader of a headline need not read an abstract system, its progress reader or
+  its adequacy, which every protocol of the model has.
+- **Each guarantee names the failure of cryptography that lifts it.** A run is what follows the schedule, the sleep rules
+  and an admissible selection; it may contain a forged signature or a hash collision. The guarantees on every run hold
+  through both where they can: a forgery lifts non-framing only for the validator whose signature was forged, and only
+  from then on. `CutShort` lets the other guarantees be applied to the part of a run before a failure.
+  Reason: a premise that no signature is ever forged would hide what one forgery costs.
+- **Nodes discard what unselected keys sign**, before the protocol sees it (`Run.accepts`), for every role, faulty
+  signers included. A deployed node checks a public committee list or a proof of selection; the model takes the check to
+  be exact. Reason: it is a rule for nodes, not a promise about the network, so no run is excluded by it.
+  The cost: the object is discarded whole, so genuine objects in the same relay wrapper or block are lost with it. For
+  Goldilocks this is about relay wrappers, since a Goldilocks block carries only its attestations and any other attached
+  object refuses it (`decodeBlock`). An ePBS block also carries the HEAD votes that its payment evidence names, so one
+  such vote by an unselected key loses the block.
 - **Three layers.** L0 is the problem (what a correct protocol is), L1 the model (a generic execution engine), L2
   the shape (a protocol skeleton compiled to the model). The network is part of L0, as a communication log, and L1
   proves once that its log is faithful (`LogFaithful`), so no instance reproves delivery.
@@ -160,8 +173,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
     `MeetsObligations` and of Solution.
   - Rejected: restricting the clause to signings (it drops the forwarding of admitted attestations) and a local
     `max Δ Δ_F` deadline for admissions (two attestation fields).
-- **A delivery is a raw arrival.** There is no delivery-readiness condition in `ExecutionValid`: a delivery is a
-  raw arrival into the total `process` handler and the log, independently of what the recipient holds and of consensus
+- **A delivery is an accepted arrival.** There is no delivery-readiness condition in `StructuralValid`: a delivery is an
+  arrival that the node accepts (`Run.accepts`), into the total `process` handler and the log, independently of what the recipient holds and of consensus
   admission. Buffering and retries belong to the family; there is no engine buffer, no extra event kind and no
   replay of `seen`. So valid runs only increase, and Behaviour and the shape claims only strengthen. Do not infer
   monotonicity of `CorrectProtocol` for an
@@ -190,7 +203,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   delivery's time. A protocol has `deliverDuties : Time → List Duty` (default `[]`; a skeleton lists them as
   `deliverOrder`), and `Run.step` at `.deliver v o t` runs them on the processed node and then the gossip
   `releaseAll`, as an awake tick does; `releases v o t` holds at the delivery's time through `Run.SendsAt`, and
-  `Unforgeable`'s earlier send may be a delivery.
+  the earlier release that `Run.Forged` asks for may be made at a delivery.
   - Reason: the protocol texts read an admission or a vote cast at a receipt as an instantaneous send ("the network
     relays each accepted object"; relay uses the acceptance time, also for an asleep receiver), the claims' proofs
     A1.2/C1.1 (`writer_pool`), A1.3 (`fastLock_same_slot`), A1.7 and the Sleepy invariant rely on it, and model
@@ -241,8 +254,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   event: a validator in `faultyAt t` is faulty for every event stamped `t`. A constant set is the static adversary.
 - **Ordinary keys, immediate compromise.** From its compromise on, the adversary holds the validator's signing key.
   It can sign objects that claim an earlier slot or role, since the claimed slot is not the signing time.
-  `Unforgeable` binds a signer honest at the delivery time. `Credentials` binds every signer of a
-  non-delegated object inside a delivery; for delegated bodies, the protocol decides whether to check.
+  `Run.Forged` concerns a signer honest at the delivery time. `Run.accepts` concerns every signer inside a
+  delivery, faulty ones included.
   No forward security and no corruption delay are modelled. A delay would need corruption requests as well as
   effective compromise, and it does not stop old-key forgery once the key is extracted.
 - **Charging at consumption.** An honest signature made at `t` and consumed at `d` could be counted twice if its
@@ -512,7 +525,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   input into the AC payload (`specs/goldilocks/tex/shared/composition.tex`: the AC fixes the encoding of its
   payload); the mapping records the field as that encoding.
 - **The proposer schedule is not runtime data.** The runtime `Params` and `FGParams` have no proposer schedule:
-  once receiver credential checking belongs to execution validity, `Store`, `NodeState` and `ACInterface` need not
+  since a node accepts only what selected keys signed (`Run.accepts`), `Store`, `NodeState` and `ACInterface` need not
   know the selected identity. The schedule is passed separately to node tick/proposal semantics and to the
   statements that refer to the slot proposer; the simulation supplies it from the run's selection. Genesis uses a
   fixed validator index, not the slot-zero proposer. Reason: no repeated state transports and no arbitrary schedule
@@ -611,8 +624,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   tests of a block, as a function of the chain that the block extends (`ChainState.chain`). Its laws: adding signers
   keeps a quorum, and two quorums for the same chain share a signer. The rule reads the parent's chain, so the test
   belongs to the state that is extended and a block cannot change its own quorum. The certified protocols use
-  `QuorumRule.stock`, `⌈2n/3⌉` signers on every chain: `Setup.quorum` is a field, and the three certified Goldilocks
-  statements assume that it is the stock rule; the ePBS `clock` fixes it. FG lemmas that do not count signers hold for every rule; the others assume
+  `QuorumRule.stock`, `⌈2n/3⌉` signers on every chain: `Setup.quorum` and `EpbsParams.quorum` are fields. The certified statements
+  assume that they are the stock rule; the statements with dynasties set the dynasty rule. FG lemmas that do not count signers hold for every rule; the others assume
   `FGParams.StockRule`. The rule is a parameter so that validator sets that change need no second copy of the FG.
 - **Graded fast locks.** Each lock carries its own expiry, fixed at the write; a lock is live at `t` while
   `slot(t) ≤ l.expiry` (`Lock.LiveAt`); unlock and the move back keep it, and a restart keeps the locks. A slow lock
@@ -802,7 +815,7 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   the beacon block's input (`Family.act`, `.propose`), the ledger reads every non-genesis beacon input and adds
   an envelope's transactions only for a FULL block whose binding envelope the reader holds (`Family.out`), and
   the liveness proof uses only the beacon input (`proposed_input`, `Lemmas/Reductions/Liveness`). So the
-  certified liveness of `EpbsGoldilocksCorrectAll` promises nothing about payloads: it holds even if every
+  certified liveness of `EpbsCorrect` promises nothing about payloads: it holds even if every
   payload is withheld. An honest proposer takes the first external bid before building its own payload
   (`AC.proposal`), so a transaction no honest node received as a submission, such as one a builder adds only to
   its own payload, is outside the liveness claim, as in stock.
@@ -884,7 +897,7 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
 - **The FG quorum rule is a parameter, and the headline names the stock rule.** `EpbsParams.quorum` is
   the FG quorum rule at the run's FG parameters; `clock` applies it, and it weights FG votes only (the HEAD
   and PTC committees and the release and payment counts keep their own counts). It defaults to the stock
-  rule, but `EpbsGoldilocksCorrectAll` states its premise `∀ gp, ep.quorum gp = .stock gp.n gp.hn`, so no
+  rule, but `EpbsCorrect` states its premise `∀ gp, ep.quorum gp = .stock gp.n gp.hn`, so no
   certified claim rests on the default. The premise ranges over every `gp`, including FG parameters
   `clock` never supplies; that is stronger than the runs need, and it matches the stock headline's form.
 
@@ -917,26 +930,24 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
 
 ## Trusted surface and Challenge scope
 
-- **Challenge declares nine statements**: the five generic review statements
-  (`Review.ObligationsSufficient`, `ObligationsSufficientOn`, `RegimesRealizable`, `LogFaithful`,
-  `HeldIffServed`), the Goldilocks endpoint and headline, `MeetsObligations` and `GoldilocksCorrect`
-  (§"Adversary growth"), the headline's explicit-excuse form `GoldilocksCorrectWithExcuses`, and the ePBS
-  Goldilocks headline `EpbsGoldilocksCorrectAll` (G4(a) with no restriction of its valid runs, for every parameter
-  set with `3 · fgSlots ≤ timeout`, `2 ≤ fgSlots` being the standing bound of `EpbsParams`, and every finite
-  validator type; and, for every parameter set, non-framing, nesting and final monotonicity on every
-  valid run, and accountable safety up to hash collisions; in its own module
-  `Instances/EpbsGoldilocks/Statements/Correct`, because every closed `Prop` of a milestone statements module is
-  a root). The other ePBS claims (G4(b), G4(c), G5, economics) stay proved lemmas.
+- **Challenge declares six statements**: the headlines `GoldilocksCorrect` and `EpbsCorrect` with a fixed validator set,
+  `GoldilocksRegimesOccur` and `EpbsRegimesOccur`, `CutShort`, and the obligations endpoint
+  `MeetsObligations` as a supplement. Every closed
+  `Prop` of a module in `milestone_statements_modules` is a root, and there is no other.
+  The review statements of `Statements/Review` (`ObligationsSufficient`, `ObligationsSufficientOn`, `RegimesRealizable`,
+  `LogFaithful`, `HeldIffServed`) are proved in `Solution` and pinned by `ConsensusLeanTest/ReviewAxioms`, but are not
+  roots: a reader of a headline does not need them. The other ePBS claims (G4(b), G4(c), G5, economics) stay proved
+  lemmas.
   Reason: keep the trusted surface to the generic definition
-  of a correct protocol plus the Goldilocks endpoint and its headline forms, and the ePBS headline. The other Goldilocks milestones (M₁, FGStore, ACBase, ACSteps, Compose, Persist, Regimes,
+  of a correct protocol, the headlines and the Goldilocks endpoint. The other Goldilocks milestones (M₁, FGStore, ACBase, ACSteps, Compose, Persist, Regimes,
   Service, Healing) and the other ePBS milestones are means to the headlines, not claims a reviewer must read.
   - They stay proved and built as ordinary lemmas, but are not comparator roots and not trusted: their statement
     modules, and every declaration of the instance Spec that only they reach (a compiled walk of the statement
-    closure of the nine roots, types and definition bodies, not proofs), live with unchanged names and bodies in
+    closure of the six roots, types and definition bodies, not proofs), live with unchanged names and bodies in
     the untrusted `Instances/Goldilocks/Milestones/` and `Instances/EpbsGoldilocks/Milestones/` layer families.
     They mirror the Spec/Statements sub-layers, so the allow matrix carries over; they allow `@[expose]` (the
     statements are unfolded by their proofs and tests) and no `sorry`, which is why they are not `Lemmas`.
-  - What the nine roots reach stays in `Spec/`, `Statements/Obligations`, `AsChainShape.lean` and the ePBS
+  - What the six roots reach stays in `Spec/`, `Statements/Obligations`, `AsChainShape.lean` and the ePBS
     `Spec/` and `Statements/`, protected; a
     `protected` layer may import only trusted and protected layers (check-boundaries.py), so that closure cannot
     reach Milestones.
@@ -947,22 +958,24 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   `Statements/Obligations` are the Challenge, Solution and comparator roots `meetsObligations` and
   `goldilocksCorrect`; no constant-fault form of them is stated, and the endpoint's realizability witness reads the
   certified endpoint directly.
-  `Review.ObligationsSufficientOn` stays a root; it states correctness on a class of runs, which the
-  constant-fault rejection tests use.
+  `Review.ObligationsSufficientOn` states correctness on a class of runs, which the constant-fault rejection tests
+  use.
 - **`AsChainShape` keeps its `stock` defaults.** The trusted API of `Spec/Engine` and `AsChainShape` defaults its vote binding to
   `stock` at its optional vote-binding parameters (the section variables of `Spec/Engine/{Wire,Node}` and of `AsChainShape`, and the
   named defaults). The Challenge and Solution roots state their binding
   explicitly (`goldilocks S`, for every `S : Setup` with the stock quorum rule), so the reviewed roots carry the
   arbitrary-binding result; the explicit binding protects those roots, not an arbitrary caller that omits the binding. No change to the defaults
   is planned: removing them is a separate trusted API migration that needs maintainer approval.
-- **The headline statement `GoldilocksCorrect`** is certified next to `MeetsObligations`: for every setup with
-  the stock quorum rule and every assumption set, the Goldilocks family is `Correct` (every valid run, with any finite set of validators, meets the
-  property table at `goldilocksAdvert A`), its contract has `Params.OptimalFaultTolerance`, and its regimes occur
-  (`Occurs`) for every finite validator type with `Params.Room`. The proof takes the system-level `CorrectProtocol`
-  from `MeetsObligations` with `Review.ObligationsSufficient` (proved in `Solution` by `ShapeObligations.correct` of
-  `meets_obligations`), with their parameters and no further hypothesis, and carries it to single runs by
-  `correct_iff_system`. The optimality conjunct adds `Params.OptimalFaultTolerance` to the trusted reach without adding
-  a Challenge root. It states correctness and optimality in one place, so a reader need not compose the two statements.
+- **The headline statement `GoldilocksCorrect`** is certified next to `MeetsObligations`: for every setup
+  with the stock quorum rule, the Goldilocks family is always correct, and for every assumption set it has the optimal
+  fault-tolerance fractions and is correct when sleepy and when healthy, at the numbers of `goldilocksAdvert A`. The
+  regime guarantees come from `MeetsObligations` and `Review.ObligationsSufficient`; the guarantees on every run are
+  proved from the rules of a run (`Proofs/Always`). The headline states correctness and optimality in one place, so a
+  reader need not compose statements.
+- **The dynasty headlines are proved, not certified.** Static correctness stands on its own: no static module, and not
+  `Solution`, may import a dynasty module (`[[independence]]` in `scripts/boundaries.toml`). The dynasty statements read
+  the property table `RunTable` (`Instances/Goldilocks/TableRule/RunTable`), which the static statements do not use;
+  `RunTable.of_groups` derives it from `AlwaysRun`, `SleepyRun` and `HealthyRun` on every run without a forged signature.
 - **Non-framing is the protocol's obligation; the engine has no slashing protection.** `releaseAll` checks only
   carried objects. `ShapeObligations` (and `ShapeObligationsOn`) require `GuardIdleAlways F`:
   on every valid run of the compiled family no candidate fails `protects` (`Run.GuardIdle`, `Spec/Model/Guard`),
@@ -994,7 +1007,7 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
 - **Protocol instance files are trusted.** Every protocol instance's `Spec`, `Statements` and `AsChainShape.lean`
   are in `trusted_paths`, and their layers are `protected`, so check-boundaries.py requires them to be covered.
   The instances are Goldilocks and EpbsGoldilocks. The statement about changing validator
-  sets, `Instances/Goldilocks/{TableRule,DynastyRule}`, is protected the same way; it is proved, not certified, and no
+  sets, `Instances/Goldilocks/{TableRule,DynastyRule}`, is protected the same way but not certified, and no
   static layer imports it.
 - **Slow messages are protocol-neutral.** The generic model has one delay bound and one class of messages that may
   arrive late (`Protocol.slow`), which a protocol fills with any message kind. With the default, a protocol has none.

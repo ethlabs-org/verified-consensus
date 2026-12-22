@@ -115,8 +115,7 @@ In `scripts/`:
   (`docs/notes/metrics-baseline.md`); step 13 prints its totals.
 
 The fixture libraries are `Challenge` (`Challenge.lean`, comparator statements
-with placeholder proofs, importing exactly `ConsensusLean.Statements.Review` and the
-`milestone_statements_modules`), rootless
+with placeholder proofs, importing only the `milestone_statements_modules`), rootless
 `CheckFixtures` (under `scripts/fixtures/`, each fixture a separate target), and `CheckDeclsTest`
 (EthLib fixtures under `scripts/`).
 They may contain deliberately unfinished proofs or extra axioms; no checked library reaches them.

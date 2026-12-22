@@ -118,9 +118,6 @@ structure ChainShape (pub : Public) (Out : Type) (Info : Type) [DecidableEq Info
   /-- What a restart keeps. -/
   Durable : Type
   decBody : DecidableEq Body
-  /-- The bodies whose signer's membership is left to the protocol (`Model.Protocol.checks`).
-  Default: none. -/
-  checks : Body → Bool := fun _ => false
   /-- Override the duty's signing role for a queued historical message. -/
   candidateRole : ShapeDuty skel.Kind → Msg (Header Info) Body →
     Option (ShapeRole skel.Kind) := fun _ _ => none
@@ -154,7 +151,7 @@ structure ChainShape (pub : Public) (Out : Type) (Info : Type) [DecidableEq Info
   /-- Unsigned objects (items allowed); relay is done here, by carrying. -/
   gossip : State → Time →
     List (Msg (Header Info) Body × List (ShapeObj pub.n skel.Kind Info Body))
-  /-- Processing a raw arrival, with the digests of the items it contains.
+  /-- Processing an accepted arrival, with the digests of the items it contains.
   Buffering, retries and consensus admission belong to the shape. -/
   process : State → ShapeObj pub.n skel.Kind Info Body → List (Header Info × Nat) → State
   /-- Recording an own released object, with the digests of the items it

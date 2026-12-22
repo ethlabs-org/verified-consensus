@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.VoteForwardQueue
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.RunSimulates
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Forwarding
@@ -147,9 +148,10 @@ theorem simTrace_noRestart_between {y : Fin (Fintype.card V)} {a b k : Nat}
     omega
   exact hnr i hai hib _ he
 
+omit [DecidableEq V] in
 /-- Restarts precede all sending events at a fixed time, so none can intervene
 between two such events, even for a different node. -/
-theorem noRestart_between_same_time_sends (hv : rho.ExecutionValid)
+theorem noRestart_between_same_time_sends (hv : rho.StructuralValid)
     {v : V} {a b : Nat} {t : Time} (ha : rho.SendsAt v a t) (hb : rho.SendsAt v b t)
     {j : Nat} (haj : a ≤ j) (hjb : j < b) (w : V) (u : Time) :
     rho.events[j]? ≠ some (.restart w u) :=

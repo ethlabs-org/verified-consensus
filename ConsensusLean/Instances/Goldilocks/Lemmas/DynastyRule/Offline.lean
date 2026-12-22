@@ -16,7 +16,7 @@ public section
 /-! # The sleepy and outage rows of Goldilocks with dynasties
 
 `goldilocks_sleepySafe`, `goldilocks_sleepyLive` and `goldilocks_persists` are the rows
-`RunTable.sleepySafe`, `RunTable.sleepyLive` and `RunTable.persists` at the sleepy and outage
+`SleepyRun.sleepySafe`, `SleepyRun.sleepyLive` and `SleepyRun.persists` at the sleepy and outage
 regimes of dynasties: participation as in static Goldilocks, and `NoFaultyQuorum`, which bounds the
 faulty weight in the tables that test a block when it is first accepted. `NoFaultyQuorum` gives
 `FaultyFail` on the run (`compiled_faultyFail`), and the rows use nothing else about the quorum
@@ -126,7 +126,7 @@ private theorem goldilocks_rows (S : Setup) (A : ContractAssumptions (withDynast
           (delays rho ((goldilocksAdvert A).params.latency cap i)) ∨ rho.HashCollision)
     (fun rho hv hs => compiled_rows S A rho hn hv hc hg hs.1 (hs.2 hn)) rho hv hs
 
-/-- **Ready readers agree and never roll back** (`RunTable.sleepySafe`), with dynasties. -/
+/-- **Ready readers agree and never roll back** (`SleepyRun.sleepySafe`), with dynasties. -/
 theorem goldilocks_sleepySafe (S : Setup) (A : ContractAssumptions (withDynasties S))
     (rho : Model.Run (goldilocksFamily (withDynasties S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid) (cap : Capability) (g : schema.Id) (hc : cap ≠ .final)
@@ -137,7 +137,7 @@ theorem goldilocks_sleepySafe (S : Setup) (A : ContractAssumptions (withDynastie
       rho.HashCollision :=
   (goldilocks_rows S A rho hn hv hc hg hs).1
 
-/-- **Transactions reach the available and stable outputs** (`RunTable.sleepyLive`), with
+/-- **Transactions reach the available and stable outputs** (`SleepyRun.sleepyLive`), with
 dynasties. -/
 theorem goldilocks_sleepyLive (S : Setup) (A : ContractAssumptions (withDynasties S))
     (rho : Model.Run (goldilocksFamily (withDynasties S)) E) (hn : 1 ≤ Fintype.card V)
@@ -151,7 +151,7 @@ theorem goldilocks_sleepyLive (S : Setup) (A : ContractAssumptions (withDynastie
       (delays rho ((goldilocksAdvert A).params.latency cap i)) ∨ rho.HashCollision :=
   (goldilocks_rows S A rho hn hv hc hg hs).2 i hl
 
-/-- **The stable output survives an outage** (`RunTable.persists`), with dynasties: what a ready
+/-- **The stable output survives an outage** (`SleepyRun.persists`), with dynasties: what a ready
 node read as stable at `T` is a prefix of every ready read of the available output from the recovery
 point on. -/
 theorem goldilocks_persists (S : Setup) (A : ContractAssumptions (withDynasties S))

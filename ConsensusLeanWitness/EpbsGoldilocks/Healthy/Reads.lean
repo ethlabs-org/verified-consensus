@@ -37,7 +37,7 @@ theorem good_worldH (h : HKOkOf hz) {z : Nat} (hzz : z < hz + 1) (v : VH) : Good
 theorem localAt_eq (h : HKOkOf hz) (he : EndOkOf hz) {z : Nat} (hzz : z < hz + 1) (v : VH) :
     localAt epH (RHof hz) v (z : Time) = (worldH z v).S.loc (worldH z v).rc := by
   unfold localAt
-  rw [endCut_eq he hzz]
+  rw [endCut_eq h he hzz]
   exact atCut_cutH h hzz v
 
 theorem onChain_iff (h : HKOkOf hz) (he : EndOkOf hz) {z : Nat} (hzz : z < hz + 1) (v : VH)

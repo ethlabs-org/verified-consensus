@@ -234,7 +234,7 @@ theorem g4b_healthyBatch_full : (epbsSystem epH VH).Valid RH ∧ ¬ (epbsSystem 
     refine ⟨P, oe, 4, by rw [hslot], by rw [hslot]; decide, honest_H _ _, ?_, envOf_some hP,
       ?_, hPb.2⟩
     · rw [hb1]
-      exact ⟨cutH 3 + 3, sendsAt_of (esH_at (hz := 18) (by decide) hk3) hsend,
+      exact ⟨cutH 3 + 3, sendsAt_of hkOk (esH_at (hz := 18) (by decide) hk3) hsend,
         by rw [releasesAt_at hkOk (by decide) hk3]; exact hoe⟩
     · change oe.auth = _; rw [hPb.1]; rfl
   · rw [hsl]; exact healthyBatch2 hkOk endOk 4 (b := beaconOf x) hv1 hv0

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Split
 public import ConsensusLean.Instances.EpbsGoldilocks.DynastyHost
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.MassExit
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Link
@@ -44,7 +45,7 @@ theorem epbs_changesOccur (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq 
       rho.ExecutionValid → ¬ rho.HashCollision → ∀ i,
         HealthyRows (epbsLeaders (withDynasties ep)) (epbsAdvert (withDynasties ep))
           (epbsHost (withDynasties ep) (pubOf E) hn) rho i 0) :
-    ChangesOccur (epbsLeaders (withDynasties ep)) (epbsAdvert (withDynasties ep)) dynasty
+    Split.ChangesOccur (epbsLeaders (withDynasties ep)) (epbsAdvert (withDynasties ep)) dynasty
       (Goldilocks.DynastyRule.deadline (epbsAdvert (withDynasties ep)))
       (epbsHost (withDynasties ep)) V hn := by
   have ho : (epbsAdvert (withDynasties ep)).params.OptimalFaultTolerance := ⟨rfl, rfl, rfl⟩

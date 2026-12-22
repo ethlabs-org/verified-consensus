@@ -37,8 +37,8 @@ instance {n : Nat} (a : Att n) : Decidable a.WellFormed :=
 /-- What the FG sees of a block: root, slot, proposer, the attestation list (order and repeats are
 content) and the input. The FG's own functions read neither the proposer nor the input: they carry
 both in the chain for the quorum rule, and the stock rule ignores them. The paper's
-`state_transition` proposer assertion is the run's credential (`stateTransition`,
-`docs/decisions.md` §"Goldilocks model choices"). -/
+`state_transition` proposer assertion is the model's check on arrival (`Run.accepts`; see
+`stateTransition` and `docs/decisions.md` §"Goldilocks model choices"). -/
 structure FGBlock (n : Nat) where
   /-- The root of the block. -/
   root : Nat

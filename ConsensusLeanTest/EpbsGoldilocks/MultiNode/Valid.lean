@@ -6,18 +6,15 @@ public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Trace
 /-! # The two-node run: validity
 
 Every delivery of the run is the release of an earlier event, or the unsigned sample `oObs`
-(`deliveries`); so signatures are unforgeable and credentials sound (`unforgeable_of`,
-`credentials_of`). The schedule is the ticks of both nodes at `0, …, 5` with four deliveries
-(`run2_valid`). The hash is injective (`run2_noExcuse`). -/
+(`deliveries`); so signatures are unforgeable (`unforgeable_of`). The schedule is the ticks of both
+nodes at `0, …, 5` with four deliveries (`run2_valid`). The hash is injective (`run2_noExcuse`). -/
 
 namespace Consensus.EpbsGoldilocks.MultiNode
 
 open Goldilocks Kit Model
 
-theorem run2_events : run2.events = evC0 ++ restC := rfl
-
 theorem events_lt {i : Nat} {e : Event V2 P2.Object} (h : run2.events[i]? = some e) : i < 16 :=
-  evC_length ▸ (List.getElem?_eq_some_iff.1 h).1
+  evC_length ▸ run2_events ▸ (List.getElem?_eq_some_iff.1 h).1
 
 theorem oBid_released : oBidE ∈ run2.releasesAt 5 := (chain1 restC).2.2.2.1
 
@@ -57,7 +54,7 @@ theorem oObs_ne_env : oObsE ≠ oEnvE := fun h => by
   have := congrArg Obj.auth h
   cases this
 
-theorem run2_valid : run2.ExecutionValid where
+theorem run2_structural : run2.StructuralValid where
   horizon_nonneg := by decide
   sorted := by
     rw [run2_events, evC_eq]
@@ -87,9 +84,10 @@ theorem run2_valid : run2.ExecutionValid where
     rw [run2_events, evC_eq] at h
     simp [tk] at h
   wake_restart _ _ _ _ _ h := by cases h.2
-  unforgeable := unforgeable_of deliveries
   selValid := sel_valid
-  credentials := credentials_of deliveries
+
+theorem run2_valid : run2.ExecutionValid :=
+  run2_structural.valid_of_unforgeable (unforgeable_of deliveries)
 
 theorem run2_noExcuse : ¬ (epbsSystem ep2 V2).Excuse R2 := by
   rintro ⟨x, y, hxy, -, -, h⟩

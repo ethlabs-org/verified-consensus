@@ -62,7 +62,7 @@ def tickRefusals (nd : Node (protoOf F E)) (v : V) (t : Time) : List (protoOf F 
         (gossipCandidates (protoOf F E) r.1.st t)
   else []
 
-/-- The refused candidates of a raw arrival (`Run.deliver`): of the delivery duties from the
+/-- The refused candidates of an accepted arrival (`Run.deliver`): of the delivery duties from the
 processed node, then of the gossip from the node they leave. -/
 def deliverRefusals (nd : Node (protoOf F E)) (v : V) (o : (protoOf F E).Object) (t : Time) :
     List (protoOf F E).Object :=

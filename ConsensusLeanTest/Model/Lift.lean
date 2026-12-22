@@ -234,7 +234,9 @@ theorem rehash_trace (rho : Run F E) (hv : rho.ExecutionValid) (hash' : (protoOf
     | zero => rfl
     | succ i ih =>
       cases he : rho.events[i]? with
-      | none => simpa [stateBefore, List.take_add_one, r, he] using ih
+      | none =>
+        have he' : r.events[i]? = none := he
+        simpa [stateBefore, List.take_add_one, he, he'] using ih
       | some e =>
         rw [r.stateBefore_succ he, rho.stateBefore_succ he, ih]
         cases e with
@@ -258,12 +260,12 @@ theorem rehash_trace (rho : Run F E) (hv : rho.ExecutionValid) (hash' : (protoOf
     | restart => simp only [releasesAt, hr, he]
 
 /-- Runs in one environment differ only in their hash, which agrees on all
-items observed by the first run (same honest set, horizon, events, PKI,
+items observed by the first run (same honest set, horizon, schedule, PKI,
 selection, submissions and relay). -/
 structure SameTrace (rho r : Run F E) : Prop where
   faultyAt : r.faultyAt = rho.faultyAt
   horizon : r.horizon = rho.horizon
-  events : r.events = rho.events
+  schedule : r.schedule = rho.schedule
   key : r.key = rho.key
   sel : r.sel = rho.sel
   submit : r.submit = rho.submit
@@ -275,13 +277,19 @@ namespace SameTrace
 variable {rho r : Run F E} (h : SameTrace rho r)
 include h
 
+theorem events : r.events = rho.events := by
+  have ha : r.accepts = rho.accepts := by
+    funext e
+    cases e <;> simp only [accepts, h.sel]
+  rw [events_eq, events_eq, h.schedule, ha]
+
 theorem trace (hv : rho.ExecutionValid) :
     (∀ i, r.stateBefore i = rho.stateBefore i) ∧
     (∀ i, r.releasesAt i = rho.releasesAt i) := by
   have hr : r = {rho with hash := r.hash} := by
     cases rho; cases r
     simp only [Run.mk.injEq]
-    exact ⟨h.faultyAt, h.horizon, h.events, h.key, h.sel, h.submit, h.relay, trivial, h.proof⟩
+    exact ⟨h.faultyAt, h.horizon, h.schedule, h.key, h.sel, h.submit, h.relay, trivial, h.proof⟩
   rw [hr]
   exact rho.rehash_trace hv r.hash h.hash
 
@@ -320,7 +328,7 @@ theorem log_eq (hv : rho.ExecutionValid) : r.log = rho.log := by
 /-- Rehashing a valid source preserves execution validity as well as its reads. -/
 theorem executionValid (hv : rho.ExecutionValid) : r.ExecutionValid := by
   obtain ⟨-, hr⟩ := h.trace hv
-  refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_⟩
+  refine StructuralValid.valid_of_unforgeable ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ ?_
   · simpa only [h.horizon] using hv.horizon_nonneg
   · simpa only [h.events] using hv.sorted
   · simpa only [h.events] using hv.nodup
@@ -331,10 +339,9 @@ theorem executionValid (hv : rho.ExecutionValid) : r.ExecutionValid := by
   · simpa only [h.events] using hv.deliver_awake
   · simpa only [h.events] using hv.restart_at_wake
   · simpa only [h.events, h.faultyAt, h.horizon] using hv.wake_restart
-  · simpa only [Unforgeable, SendsAt, signerOf, h.events, h.faultyAt, h.key, hr] using
-      hv.unforgeable
   · simpa only [SelValid, h.sel] using hv.selValid
-  · simpa only [Credentials, h.events, h.sel] using hv.credentials
+  · rw [unforgeable_iff]
+    simpa only [SendsAt, signerOf, h.events, h.faultyAt, h.key, hr] using hv.unforgeable
 
 end SameTrace
 

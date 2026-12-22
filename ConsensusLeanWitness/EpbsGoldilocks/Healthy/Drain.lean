@@ -40,28 +40,29 @@ structure ResetFacts (hz : Nat) (h : Nat) (a : Time) : Prop where
 
 /-! ## Event times -/
 
-theorem evtTime_eq (k : Nat) :
+theorem evtTime_eq (h : HKOkOf hz) (k : Nat) :
     evtTime (RHof hz) k = (((esOf hz)[k]?).map Event.time).getD 0 := by
   unfold evtTime Run.cutTime
-  rw [show (RHof hz).2.events = esOf hz from rfl]
+  rw [events_RH h]
   dsimp only
   cases (esOf hz)[k]? <;> rfl
 
-theorem evtTime_lt {k : Nat} (hk : k < (esOf hz).length) :
+theorem evtTime_lt (h : HKOkOf hz) {k : Nat} (hk : k < (esOf hz).length) :
     evtTime (RHof hz) k = ((esOf hz)[k]'hk).time := by
-  rw [evtTime_eq, List.getElem?_eq_getElem hk]; rfl
+  rw [evtTime_eq h, List.getElem?_eq_getElem hk]; rfl
 
-theorem evtTime_ge {k : Nat} (hk : (esOf hz).length ≤ k) : evtTime (RHof hz) k = 0 := by
-  rw [evtTime_eq, List.getElem?_eq_none hk]; rfl
+theorem evtTime_ge (h : HKOkOf hz) {k : Nat} (hk : (esOf hz).length ≤ k) :
+    evtTime (RHof hz) k = 0 := by
+  rw [evtTime_eq h, List.getElem?_eq_none hk]; rfl
 
 theorem evtTime_nonneg (h : HKOkOf hz) (k : Nat) : 0 ≤ evtTime (RHof hz) k := by
   by_cases hk : k < (esOf hz).length
-  · rw [evtTime_lt hk]; exact (h.2.2.2.1.2.2.1 _ (List.getElem_mem hk)).1
-  · rw [evtTime_ge (by omega)]
+  · rw [evtTime_lt h hk]; exact (h.2.2.2.1.2.2.1 _ (List.getElem_mem hk)).1
+  · rw [evtTime_ge h (by omega)]
 
 theorem evtTime_mono (h : HKOkOf hz) {k j : Nat} (hkj : k ≤ j) (hj : j < (esOf hz).length) :
     evtTime (RHof hz) k ≤ evtTime (RHof hz) j := by
-  rw [evtTime_lt (lt_of_le_of_lt hkj hj), evtTime_lt hj]
+  rw [evtTime_lt h (lt_of_le_of_lt hkj hj), evtTime_lt h hj]
   rcases Nat.lt_or_eq_of_le hkj with hlt | rfl
   · rcases List.pairwise_iff_getElem.1 h.2.2.2.1.1 k j (by omega) hj hlt with h' | ⟨h', -⟩
     · exact h'.le
@@ -123,7 +124,7 @@ theorem resetHeight_eq (h : HKOkOf hz) (he : EndOkOf hz) (h12 : 12 < hz + 1) {H 
     (hH : ∀ v : VH, (worldH 12 v).S.fg.hmax = H) : resetHeight (RHof hz) 0 = H := by
   unfold resetHeight
   rw [resetCut_zero]
-  have hc : ((epbsSystem epH VH).trace (RHof hz)).endCut 12 = cutH 12 := endCut_eq he h12
+  have hc : ((epbsSystem epH VH).trace (RHof hz)).endCut 12 = cutH 12 := endCut_eq h he h12
   have hset : {x | ∃ y, (RHof hz).2.point.HonestAt y 12 ∧ (Reads.atCut (RHof hz) y
       (((epbsSystem epH VH).trace (RHof hz)).endCut 12)).node.fg.hmax = x} = {H} := by
     ext x
@@ -165,7 +166,9 @@ theorem drainedAt_of (h : HKOkOf hz) (he : EndOkOf hz) (hl : LogFacts hz) (h12 :
     DrainedAt epH (RHof hz) 0 a u z := by
   refine ⟨by decide, hu1, healthy_H h, ⟨netService_of h hl z, isReset_of h he h12 hH hr, haz,
     ?_, catchRun_zero h _, fun y k _ hk => absurd hk (hl.noRestart y k)⟩, hdrain, hzh⟩
-  rw [resetCut_zero]; exact hsnap
+  rw [resetCut_zero]
+  obtain ⟨k, hk, hk'⟩ := hsnap
+  exact ⟨k, (lt_RH h).2 hk, hk'⟩
 
 /-! ## A positive GST
 
@@ -227,7 +230,7 @@ theorem resetHeight_eq_of (h : HKOkOf hz) (he : EndOkOf hz) {g : Time} {c : Nat}
     (hH : ∀ v : VH, (worldH c v).S.fg.hmax = H) : resetHeight (RHof hz) g = H := by
   unfold resetHeight
   rw [hcut]
-  have hc' : ((epbsSystem epH VH).trace (RHof hz)).endCut (c : Time) = cutH c := endCut_eq he hc
+  have hc' : ((epbsSystem epH VH).trace (RHof hz)).endCut (c : Time) = cutH c := endCut_eq h he hc
   have hset : {x | ∃ y, (RHof hz).2.point.HonestAt y (c : Time) ∧ (Reads.atCut (RHof hz) y
       (((epbsSystem epH VH).trace (RHof hz)).endCut (c : Time))).node.fg.hmax = x} = {H} := by
     ext x
@@ -260,7 +263,9 @@ theorem drainedAt_of_g (h : HKOkOf hz) (he : EndOkOf hz) (hl : LogFacts hz) {g :
     ?_, catchRun_of h hl g _ (by change (0 : Time) ≤ 2 * 1; decide),
     fun y k _ hk => absurd hk (hl.noRestart y k)⟩,
     hdrain, hzh⟩
-  rw [hcut]; exact hsnap
+  rw [hcut]
+  obtain ⟨k, hk, hk'⟩ := hsnap
+  exact ⟨k, (lt_RH h).2 hk, hk'⟩
 
 /-! ## Control: no drain before slot `2k + 5`
 

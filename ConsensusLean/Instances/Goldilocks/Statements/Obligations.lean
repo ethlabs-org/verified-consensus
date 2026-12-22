@@ -1,12 +1,15 @@
 module
-public import ConsensusLean.Spec.Correct
+public import ConsensusLean.Spec.Occurs
 public import ConsensusLean.Spec.Shape.Obligations
 public import ConsensusLean.Instances.Goldilocks.AsChainShape
 public import ConsensusLean.Instances.Goldilocks.Family
 
 @[expose] public section
 
-/-! # Goldilocks meets the shape obligations (statement)
+/-! # Goldilocks: the certified statements
+
+Three statements: `MeetsObligations`, `GoldilocksCorrect` and `GoldilocksRegimesOccur`. This
+introduction describes the first and the numbers that all three share.
 
 The concrete obligations endpoint of the Goldilocks family at the setup's vote binding
 (`goldilocks S`, the node of `AsChainShape` as a chain shape): for every setup `S` with the stock
@@ -48,9 +51,7 @@ The time numbers (catch-up, heal, latency, arming lag, outage budget, outage loo
 delay) are coefficients of `ΔAC`, the node and the engine delay alike (`Δp = Δe`: L0 delivers
 strictly before the bound).
 
-**The certified statements**: the endpoint `MeetsObligations`, the headline `GoldilocksCorrect`
-(with `ObligationsSufficient`) and the per-run headline `GoldilocksCorrectWithExcuses`.
-The endpoint's shape claims include outage resilience and sleepy safety and liveness.
+The shape claims of `MeetsObligations` include outage resilience and sleepy safety and liveness.
 
 Statements only: no proofs here. -/
 
@@ -256,40 +257,37 @@ noncomputable def goldilocksAdvert {S : Setup} (A : ContractAssumptions S) : Adv
         gap := X.1
         hold := 1 } }
 
-/-- **Goldilocks is correct and optimally fault tolerant**, the headline statement: for every
-setup `S` that counts FG quorums with the stock rule and every assumption set `A` (the FG delay,
-signing-gap and release-gap bounds, the timeout and the deep-source depth), the Goldilocks protocol
-`goldilocksFamily S`
+/-- **Goldilocks is correct.** It provides all three ledgers (available and stable are one output),
+and for every setup `S` that counts FG quorums with the stock rule:
 
-* is `Correct`: every valid run, with any finite set of validators in any environment, meets the
-  property table at the numbers and leader patterns of `goldilocksAdvert A`;
-* has the optimal fault-tolerance fractions (`Params.OptimalFaultTolerance`);
-* is judged under regimes that occur (`Occurs`), among any finite set of validators large enough
-  for its fractions (`Params.Room`; here at least five).
+* it is always correct (`AlwaysRun`): among other things, conflicting final reads convict a third of
+  the validators, or honest nodes saw a hash collision;
+* for every assumption set `A` (the FG delay, signing-gap and release-gap bounds, the timeout and
+  the deep-source depth), it is correct when sleepy and when healthy, at the numbers and leader
+  patterns of `goldilocksAdvert A`: a sleepy majority, and fewer than a third of all validators and
+  fewer than half of every nonempty voting committee faulty when healthy.
 
-No conjunct adds a hypothesis. The engine has no slashing protection, so non-framing is the
-protocol's own. -/
+The numbers are admissible (`Params.Admissible`), which the statement does not repeat: the fractions
+are the optimal ones, the catch-up is 19 delays, and the outage budget `4k − 5` is positive at every
+`k ≥ 2`.
+
+The finite set of validators and the environment are any. -/
 def GoldilocksCorrect : Prop :=
-  ∀ (S : Setup) (_ : ∀ gp, S.quorum gp = .stock gp.n gp.hn) (A : ContractAssumptions S),
-    Correct (goldilocksLeaders S) (goldilocksAdvert A) ∧
-    (goldilocksAdvert A).params.OptimalFaultTolerance ∧
-    ∀ (V : Type) [Fintype V] [DecidableEq V], (goldilocksAdvert A).params.Room (Fintype.card V) →
+  (∀ c, (schema.output c).isSome) ∧
+  ∀ S : Setup, (∀ gp, S.quorum gp = .stock gp.n gp.hn) →
+    AlwaysCorrect (goldilocksFamily S) (1 / 3) ∧
+    ∀ A : ContractAssumptions S,
+      (goldilocksAdvert A).params.OptimalFaultTolerance ∧
+      SleepyCorrect (goldilocksLeaders S) (goldilocksAdvert A) ∧
+      HealthyCorrect (goldilocksLeaders S) (goldilocksAdvert A)
+
+/-- **The regimes of `GoldilocksCorrect` occur**, among any finite set of validators large enough
+for the fractions (`Params.Room`; here at least five). -/
+def GoldilocksRegimesOccur : Prop :=
+  ∀ (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V],
+    (∀ gp, S.quorum gp = .stock gp.n gp.hn) → (goldilocksAdvert A).params.Room (Fintype.card V) →
       Occurs (goldilocksLeaders S) (goldilocksAdvert A)
         (regimes (goldilocksLeaders S) (goldilocksAdvert A)) V
-
-/-- **Goldilocks is correct or a binding fails**: for every setup that counts FG quorums with the
-stock rule and every assumption set, on every run that respects the schedule and sleep rules
-(`StructuralValid`), the whole property table holds, or a signature was forged, a delivered object
-contains a signed object, other than a head vote, whose signer was not selected for its role, or the
-selection is inadmissible (`BindingFailure`). A malfunction of the check of a head vote's membership
-proof is not in this list: the model assumes the check reliable (`Run.membership`). A hash collision
-excuses only the rows of the table that name it. The selection covers every role, slots beyond the
-horizon included, and is fixed before execution, so its failure need not be an observed event. -/
-def GoldilocksCorrectWithExcuses : Prop :=
-  ∀ (S : Setup) (_ : ∀ gp, S.quorum gp = .stock gp.n gp.hn) (A : ContractAssumptions S)
-    (V : Type) [Fintype V] [DecidableEq V] (E : Env V)
-    (rho : Model.Run (goldilocksFamily S) E), rho.StructuralValid →
-      RunCorrect (goldilocksLeaders S) (goldilocksAdvert A) rho ∨ rho.BindingFailure
 
 end Consensus.Goldilocks
 

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Lemmas.Shape.Roles
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Restart
@@ -1015,9 +1016,10 @@ omit [DecidableEq V] in
 theorem lastRestart_eq (v : V) (i : Nat) :
     LastRestart S rho v i = NodeAsChainShape.CanonicalTrace.LastRestart rho v i := by rfl
 
+omit [DecidableEq V] in
 /-- A delivery never directly follows a restart of its node: the node's tick at the restart's time
 comes in between. -/
-theorem not_lastRestart_deliver (hv : rho.ExecutionValid) {i : Nat} {v : V}
+theorem not_lastRestart_deliver (hv : rho.StructuralValid) {i : Nat} {v : V}
     {o : (Model.protoOf (compiled (goldilocks S)) E).Object} {t : Time}
     (he : rho.events[i]? = some (.deliver v o t)) : ¬ LastRestart S rho v i :=
   NodeAsChainShape.CanonicalTrace.not_lastRestart_deliver rho hv he
@@ -1040,7 +1042,7 @@ theorem lastRestart_restart {v : V} {i : Nat} {t : Time}
 /-- **At most one vote queued.** At every cut an honest node's outbox holds at most one body, a
 vote; unless its last event was a restart, a queued vote is one of the slot of its clock, cast by
 the node (`voted_slot`). -/
-theorem outbox_inv (hv : rho.ExecutionValid) (v : V) :
+theorem outbox_inv (hv : rho.StructuralValid) (v : V) :
     ∀ i, AtMostOneVote (stateAt S rho hn v i) ∧
       (LastRestart S rho v i ∨ OneVote (stateAt S rho hn v i).now (stateAt S rho hn v i)) := by
   refine stateAt_induction S rho hn v
@@ -1122,7 +1124,7 @@ theorem selValid_poll (hsel : rho.SelValid) : rho.sel .poll = Finset.univ :=
   NodeAsChainShape.CanonicalTrace.selValid_poll rho hsel rfl
 
 /-- A delivery's poll drains its at-most-one queued vote. -/
-private theorem outbox_after_deliver (hv : rho.ExecutionValid) {i : Nat} {v : V} {t : Time}
+private theorem outbox_after_deliver (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Time}
     {o : (Model.protoOf (compiled (goldilocks S)) E).Object}
     (he : rho.events[i]? = some (.deliver v o t)) :
     (stateAt S rho hn v (i + 1)).outbox = [] := by
@@ -1153,7 +1155,7 @@ private theorem outbox_after_deliver (hv : rho.ExecutionValid) {i : Nat} {v : V}
 
 /-- Honest nodes have no pending bodies between engine events: ticks and deliveries drain
 their queues, and restarts emit nothing. -/
-theorem outbox_empty (hv : rho.ExecutionValid) (v : V) :
+theorem outbox_empty (hv : rho.StructuralValid) (v : V) :
     ∀ i, (stateAt S rho hn v i).outbox = [] := by
   refine stateAt_induction S rho hn v (Q := fun _ st => st.outbox = [])
     (by rw [stateAt_zero]; rfl) (fun _ _ _ h => h) (fun i t he h => ?_)
@@ -1173,7 +1175,7 @@ theorem outbox_empty (hv : rho.ExecutionValid) (v : V) :
     simp [emitted]
 
 /-- At a slot start the leading polls drain the queue and the AC tick emits no vote. -/
-theorem atProposal_outbox_nil (hv : rho.ExecutionValid) (i : Nat) {v : V} {t : Time}
+theorem atProposal_outbox_nil (hv : rho.StructuralValid) (i : Nat) {v : V} {t : Time}
     (s : Nat)
     (hts : t = (S.params (pubOf E) hn).toParams.slotTime s) :
     (shapeOf S hn (atProposal S rho v (rho.stateBefore i v) t)).outbox = [] := by
@@ -1203,7 +1205,7 @@ theorem atProposal_outbox_nil (hv : rho.ExecutionValid) (i : Nat) {v : V} {t : T
 
 /-- **A body pending after an event was released at that event's time.** In this engine
 there is no pending body after an honest event. -/
-theorem releasedFrom_of_pending (hv : rho.ExecutionValid) {i : Nat}
+theorem releasedFrom_of_pending (hv : rho.StructuralValid) {i : Nat}
     {ev : Model.Event V (Model.protoOf (compiled (goldilocks S)) E).Object}
     (_he : rho.events[i]? = some ev) {b : Body}
     (hb : b ∈ (stateAt S rho hn ev.node (i + 1)).outbox) :
@@ -1254,7 +1256,7 @@ private theorem gossip_forwards (k : Fin (Fintype.card V))
 
 /-- Every honest event drains the forwarding queue; restarts retain an already empty queue.
 This is a queue fact, not a claim that every candidate passed its release guard. -/
-theorem forwards_empty (hv : rho.ExecutionValid) (v : V) :
+theorem forwards_empty (hv : rho.StructuralValid) (v : V) :
     ∀ i, (stateAt S rho hn v i).forwards = [] := by
   refine stateAt_induction S rho hn v (Q := fun _ st => st.forwards = [])
     (by rw [stateAt_zero]; rfl) (fun _ _ _ h => h) (fun i t he _ => ?_) (fun i o t he _ => ?_)
@@ -1306,7 +1308,7 @@ private theorem gossip_voteForwards (k : Fin (Fintype.card V))
 
 /-- Every event drains pending vote publications; a restart produces no vote at its clock.
 Queue emptiness does not assert successful release. -/
-theorem voteForwards_empty (hv : rho.ExecutionValid) (v : V) :
+theorem voteForwards_empty (hv : rho.StructuralValid) (v : V) :
     ∀ i, (stateAt S rho hn v i).voteForwards = [] := by
   refine stateAt_induction S rho hn v (Q := fun _ st => st.voteForwards = [])
     (by rw [stateAt_zero]; rfl) (fun _ _ _ h => h) (fun i t he _ => ?_) (fun i o t he _ => ?_)

@@ -7,9 +7,8 @@ public section
 
 /-! # Two other forms of correctness while the validator set changes
 
-* `Correct.with_excuses`, `GoldilocksDynastyCorrect.with_excuses`: the claims on every run that only
-  respects the schedule and the sleep rules, unless a signature, credential or selection binding
-  failed.
+* `Correct.with_excuses`, `GoldilocksDynastyCorrect.with_excuses`: the claims on every run,
+  unless a signature was forged.
 * `Correct.with_horizon_charge`: the property table under simpler and stronger fault bounds. Every
   block that an honest node holds is charged, not only its first acceptance, and with the faults at
   the end of the run (healthy) or a look-ahead later (sleepy and outage). -/
@@ -66,17 +65,15 @@ section Correct
 variable {O : OutputSchema} {F : ProtocolFamily O} {L : Leaders F} {K : Advert} {M : Mechanism}
   {D : K.Idx → Nat → Nat} {N : ∀ pub : Public, 1 ≤ pub.n → Host F pub}
 
-/-- **The claims on every structurally valid run**: they hold, or a binding failed. -/
+/-- **The claims on every structurally valid run**: they hold, or a signature was forged. -/
 theorem Correct.with_excuses (H : Correct L K M D N) {V : Type} [Fintype V] [DecidableEq V]
     (hn : 1 ≤ Fintype.card V) {E : Env V} {rho : Run F E} (hs : rho.StructuralValid) :
     (RunTable L K rho ((weighted L K M N).healthy rho) ((weighted L K M N).sleepy rho)
         ((weighted L K M N).outage rho) (WeightAccountable K M (N (pubOf E) hn) rho) ∧
-      SetCorrect L K M D (N (pubOf E) hn) rho) ∨ rho.BindingFailure := by
-  by_cases hb : rho.BindingFailure
-  · exact Or.inr hb
-  · simp only [Run.BindingFailure, not_or, not_not] at hb
-    exact Or.inl ((H.2.2.2.2.2 V hn).1 E rho
-      (rho.executionValid_iff_structuralValid.2 ⟨hs, hb.1, hb.2.1, hb.2.2⟩))
+      SetCorrect L K M D (N (pubOf E) hn) rho) ∨ rho.Forgery := by
+  by_cases hf : rho.Forgery
+  · exact Or.inr hf
+  · exact Or.inl ((H.2.2.2.2.2 V hn).1 E rho ⟨hs, hf⟩)
 
 /-- **The property table under the simpler bounds**: fewer than `β` of all validators faulty and
 `ChargedAtHorizon` in the healthy case, and `ChargedAhead` in the sleepy and outage cases. -/
@@ -114,7 +111,7 @@ namespace Consensus.Goldilocks.DynastyRule
 open Model TableRule AsChainShape
 
 /-- **Goldilocks with dynasties on every structurally valid run**: every claim of
-`GoldilocksDynastyCorrect` about a run holds, or a binding failed. -/
+`GoldilocksDynastyCorrect` about a run holds, or a signature was forged. -/
 theorem GoldilocksDynastyCorrect.with_excuses (H : GoldilocksDynastyCorrect) (S : Setup)
     (A : ContractAssumptions (withDynasties S)) {V : Type} [Fintype V] [DecidableEq V]
     (hn : 1 ≤ Fintype.card V) {E : Env V} {rho : Run (goldilocksFamily (withDynasties S)) E}
@@ -126,12 +123,11 @@ theorem GoldilocksDynastyCorrect.with_excuses (H : GoldilocksDynastyCorrect) (S 
         ((weighted L K dynasty N).outage rho) (WeightAccountable K dynasty (N (pubOf E) hn) rho) ∧
       SetCorrect L K dynasty (deadline K) (N (pubOf E) hn) rho ∧
       ((SharedAccountable K dynasty (N (pubOf E) hn) rho g ∧ ExactRead (N (pubOf E) hn) rho g) ∨
-        rho.HashCollision)) ∨ rho.BindingFailure := by
+        rho.HashCollision)) ∨ rho.Forgery := by
   intro L K N
-  by_cases hb : rho.BindingFailure
-  · exact Or.inr hb
-  · simp only [Run.BindingFailure, not_or, not_not] at hb
-    have hv := rho.executionValid_iff_structuralValid.2 ⟨hs, hb.1, hb.2.1, hb.2.2⟩
+  by_cases hf : rho.Forgery
+  · exact Or.inr hf
+  · have hv : rho.ExecutionValid := ⟨hs, hf⟩
     obtain ⟨T, C⟩ := (H S A).1.2.2.2.2.2 V hn |>.1 E rho hv
     exact Or.inl ⟨T, C, (H S A).2 V hn E rho hv g hg⟩
 

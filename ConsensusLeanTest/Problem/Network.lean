@@ -307,9 +307,11 @@ def deliveredRun (o : (protoOf Model.family Model.env).Object) : Run Model.famil
       (fun _ => 0) (fun _ _ _ => 0)
 
 open Consensus.Model in
-/-- The delivery is a receipt in the system's log, tagged with the run's
+/-- If selected keys signed `o`, the delivery is a receipt in the system's log,
+tagged with the run's
 environment, and no message tagged with another environment is in the log. -/
-theorem faithful_receipt (o : (protoOf Model.family Model.env).Object) :
+theorem faithful_receipt (o : (protoOf Model.family Model.env).Object)
+    (ho : (deliveredRun o).Authorized o) :
     ((sysOf schema Model.family (Fin 2)).log ⟨Model.env, deliveredRun o⟩).recv
       1 ⟨Model.env, o⟩ 1 ∧
     ∀ (E' : Env (Fin 2)) (o' : (protoOf Model.family E').Object) v t, E' ≠ Model.env →
@@ -317,7 +319,11 @@ theorem faithful_receipt (o : (protoOf Model.family Model.env).Object) :
         v ⟨E', o'⟩ t := by
   have hf := sysOf_log_faithful (O := schema) (F := Model.family) (V := Fin 2)
     ⟨Model.env, deliveredRun o⟩
-  refine ⟨(hf.2.1 1 o 1).mpr ⟨0, rfl⟩, ?_⟩
+  have hev : (deliveredRun o).events = [.deliver 1 o 1] :=
+    (deliveredRun o).events_of_accepted fun e he => by
+      rw [List.mem_singleton.mp he]
+      exact (deliveredRun o).accepts_deliver_iff.mpr ho
+  refine ⟨(hf.2.1 1 o 1).mpr ⟨0, by rw [hev]; rfl⟩, ?_⟩
   intro E' o' v t hE hr
   obtain ⟨o'', he⟩ := hf.2.2.1 v _ t (Or.inr hr)
   exact hE (congrArg Sigma.fst he)
@@ -392,34 +398,38 @@ def tickedRun : Run Model.family Model.env :=
       (fun _ _ _ => 0)
 
 open Consensus.Model in
+theorem tickedRun_events : tickedRun.events =
+    [.tick 0 0, .tick 1 0, .tick 0 1, .tick 1 1, .tick 0 2, .tick 1 2] := by rfl
+
+open Consensus.Model in
 theorem tickedRun_valid : tickedRun.ExecutionValid := by
   have hnd : ∀ (i : Nat) (w : Fin 2) (o : (protoOf Model.family Model.env).Object) (t : Time),
       tickedRun.events[i]? ≠ some (Event.deliver w o t) := by
     intro i w o t h
     have := List.mem_of_getElem? h
-    simp [tickedRun] at this
-  refine ⟨⟨by decide, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, Model.sel_valid _ rfl, ?_⟩
-  · simp [tickedRun, Event.keyLe, Event.time, Event.phase]
-  · simp [tickedRun]
+    simp [tickedRun_events] at this
+  refine Run.StructuralValid.valid_of_unforgeable
+    ⟨by decide, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, Model.sel_valid _ rfl⟩ ?_
+  · simp [tickedRun_events, Event.keyLe, Event.time, Event.phase]
+  · simp [tickedRun_events]
   · intro e he
-    simp only [tickedRun, List.mem_cons, List.not_mem_nil, or_false] at he
+    simp only [tickedRun_events, List.mem_cons, List.not_mem_nil, or_false] at he
     rcases he with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
   · intro e _
     simp [tickedRun]
   · intro v t ht0 ht2 _ _
     change t ≤ 2 at ht2
-    fin_cases v <;> interval_cases t <;> simp [tickedRun]
+    fin_cases v <;> interval_cases t <;> simp [tickedRun_events]
   · intro v t _
     rfl
   · intro v o t _
     rfl
   · intro v t he
-    simp [tickedRun] at he
+    simp [tickedRun_events] at he
   · intro v t _ _ _ hw
     exact absurd hw.2 (by simp [Model.env])
-  · intro i w o t h
-    exact absurd h (hnd i w o t)
-  · intro i w o t h
+  · rw [Run.unforgeable_iff]
+    intro i w o t h
     exact absurd h (hnd i w o t)
 
 open Consensus.Model in
@@ -435,7 +445,7 @@ theorem truncate_relayedRun :
       ⟨Model.env, tickedRun.truncate 1⟩).inbox 0 1 := by
   refine ⟨?_, Run.truncate_valid tickedRun_valid (by decide) (by decide),
     (Run.truncate_prefix tickedRun_valid 1).1, ?_⟩
-  · simp [Run.truncate_eq, tickedRun, Event.time]
+  · simp [Run.truncate_events, tickedRun_events, Event.time]
   · simp [sysOf, tagLog, Run.log, Run.truncate_eq, tickedRun, Run.inbox]
 
 /-! ## Ordinary and slow messages

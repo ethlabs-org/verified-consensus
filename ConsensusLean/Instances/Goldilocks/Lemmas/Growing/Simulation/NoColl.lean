@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.PublishedBlocks
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Chains
 import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.Sleepy
@@ -25,7 +26,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
 
 open NodeAsChainShape.CanonicalTrace in
 /-- Goldilocks releases the canonical object at every own block cut of a public tick. -/
-private theorem tick_block_release_encoding (hv : rho.ExecutionValid)
+private theorem tick_block_release_encoding (hv : rho.StructuralValid)
     {i : Nat} {v : V} {t : Time} (he : rho.events[i]? = some (.tick v t))
     (hp : (S.params (pubOf E) hn).toParams.IsPublic t)
     {r} (hr : r ∈ NodeAsChainShape.CanonicalTrace.eventCuts (traceEncoding S hn) rho i)
@@ -41,7 +42,7 @@ private theorem tick_block_release_encoding (hv : rho.ExecutionValid)
 
 /-- An occurring block's object is observed while its engine reader is still honest, even if
 the reader is compromised later. Refused deliveries count as observations too. -/
-theorem occurs_blockObj_observed_at (hv : rho.ExecutionValid)
+theorem occurs_blockObj_observed_at (hv : rho.StructuralValid)
     {B : Blk (S.params (pubOf E) hn)} (hB : (simTraceAt S rho hn).Occurs B) :
     B.parent ≠ none ∧ blockObj (binding := S.vote) _ B ∈ rho.Observed := by
   obtain ⟨hobj, hcodec⟩ := blockView_encoding (E := E) S hn
@@ -53,7 +54,7 @@ theorem occurs_blockObj_observed_at (hv : rho.ExecutionValid)
   exact ⟨hp, hobj B ▸ hobs⟩
 
 /-- An occurring block is observed while its engine reader is still honest. -/
-theorem occurring_observed_at (hv : rho.ExecutionValid)
+theorem occurring_observed_at (hv : rho.StructuralValid)
     {B : Blk (S.params (pubOf E) hn)} (hB : (simTraceAt S rho hn).Occurs B) :
     B.parent ≠ none ∧ rho.ObservedItem (headerOf (S.params (pubOf E) hn) B) :=
   have h := occurs_blockObj_observed_at S rho hn hv hB
@@ -61,10 +62,15 @@ theorem occurring_observed_at (hv : rho.ExecutionValid)
 
 /-- Absence of observed engine hash collisions gives collision freedom for every canonical
 block call, without a constant-fault premise. -/
-theorem noCollRun_simTraceAt (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) :
+theorem noCollRun_simTraceAt (hv : rho.StructuralValid) (hc : ¬ rho.HashCollision) :
     Compose.NoCollRun (digestOf S rho) (simTraceAt S rho hn) := by
   rw [simTraceAt_eq]
   exact noCollRun_of_observed S rho hn hc fun B hB =>
     occurring_observed_at S rho hn hv (by rwa [simTraceAt_eq])
+
+/-- A valid run follows the rules of a run, wherever a lemma needs only those. -/
+instance {S : Setup} {r : (Sys (goldilocks S) V).Run} :
+    CoeOut ((Sys (goldilocks S) V).Valid r) r.2.StructuralValid :=
+  ⟨Model.Run.ExecutionValid.toStructuralValid⟩
 
 end Consensus.Goldilocks.Simulation

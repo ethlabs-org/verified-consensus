@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeRunSchedule
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Steps
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Shape
@@ -59,24 +60,24 @@ theorem awake_iff' (y : Fin (Fintype.card V)) (t : Time) :
   rw [simTrace_awake_iff, awakeAt_iff]
 
 /-- Canonical labelled coverage cannot extend its explicit observation horizon. -/
-theorem simTrace_inHorizon_le (hv : rho.ExecutionValid) {t : Time}
+theorem simTrace_inHorizon_le (hv : rho.StructuralValid) {t : Time}
     (ht : (simTrace S rho hn).InHorizon t) : t ≤ rho.horizon := by
   rw [(simTrace_encoding S rho hn).1] at ht
   exact (NodeAsChainShape.CanonicalTrace.inHorizon_iff (traceEncoding S hn) rho hv t).mp ht
 
 /-- Cuts are at times from `0` on. -/
-theorem simTrace_time_nonneg (hv : rho.ExecutionValid) :
+theorem simTrace_time_nonneg (hv : rho.StructuralValid) :
     ∀ i, 0 ≤ (simTrace S rho hn).time i := by
   rw [(simTrace_encoding S rho hn).1]
   exact NodeAsChainShape.CanonicalTrace.time_nonneg (traceEncoding S hn) rho hv
 
 /-- The cut order is by time. -/
-theorem simTrace_time_mono (hv : rho.ExecutionValid) : Monotone (simTrace S rho hn).time := by
+theorem simTrace_time_mono (hv : rho.StructuralValid) : Monotone (simTrace S rho hn).time := by
   rw [(simTrace_encoding S rho hn).1]
   exact NodeAsChainShape.CanonicalTrace.time_mono (traceEncoding S hn) rho hv
 
 /-- Finitely many labelled cuts in every bounded interval. -/
-theorem simTrace_finite (_hv : rho.ExecutionValid) :
+theorem simTrace_finite (_hv : rho.StructuralValid) :
     ∀ T : Time,
       {i | (simTrace S rho hn).label i ≠ none ∧ (simTrace S rho hn).time i ≤ T}.Finite := by
   rw [(simTrace_encoding S rho hn).1]
@@ -84,7 +85,7 @@ theorem simTrace_finite (_hv : rho.ExecutionValid) :
 
 /-- At one time, across the honest nodes, the groups are in phase order, except that a node's
 own publications may come before another node's tick. -/
-theorem simTrace_phase_order (hv : rho.ExecutionValid) :
+theorem simTrace_phase_order (hv : rho.StructuralValid) :
     ∀ y ∈ honestKeys S rho, ∀ y' ∈ honestKeys S rho, ∀ j j' t e e',
       (simTrace S rho hn).GroupAt (runProposer S rho hn) (digestOf S rho) y j t e →
       (simTrace S rho hn).GroupAt (runProposer S rho hn) (digestOf S rho) y' j' t e' → j < j' →
@@ -98,7 +99,7 @@ theorem simTrace_phase_order (hv : rho.ExecutionValid) :
     (traceEncoding_lawful S hn) hv hg hg' hjj' hown
 
 /-- A tick is at a public time. -/
-theorem simTrace_tick_public (_hv : rho.ExecutionValid) :
+theorem simTrace_tick_public (_hv : rho.StructuralValid) :
     ∀ y ∈ honestKeys S rho, ∀ j t,
       (simTrace S rho hn).TickAt (runProposer S rho hn) (digestOf S rho) y j t →
       (S.params (pubOf E) hn).toParams.IsPublic t := by
@@ -108,7 +109,7 @@ theorem simTrace_tick_public (_hv : rho.ExecutionValid) :
   exact NodeAsChainShape.CanonicalTrace.tick_public (traceEncoding S hn) rho hg
 
 /-- One tick per node and time. -/
-theorem simTrace_tick_unique (hv : rho.ExecutionValid) :
+theorem simTrace_tick_unique (hv : rho.StructuralValid) :
     ∀ y ∈ honestKeys S rho, ∀ j j' t,
       (simTrace S rho hn).TickAt (runProposer S rho hn) (digestOf S rho) y j t →
       (simTrace S rho hn).TickAt (runProposer S rho hn) (digestOf S rho) y j' t → j = j' := by
@@ -118,7 +119,7 @@ theorem simTrace_tick_unique (hv : rho.ExecutionValid) :
   exact NodeAsChainShape.CanonicalTrace.tick_unique (traceEncoding S hn) rho hv hg hg'
 
 /-- An honest node is called only while awake. -/
-theorem simTrace_awake_of_call (hv : rho.ExecutionValid) :
+theorem simTrace_awake_of_call (hv : rho.StructuralValid) :
     ∀ y ∈ honestKeys S rho, ∀ i, (simTrace S rho hn).IsCall y i →
       (simTrace S rho hn).awake y ((simTrace S rho hn).time i) := by
   intro y _ i hc
@@ -126,7 +127,7 @@ theorem simTrace_awake_of_call (hv : rho.ExecutionValid) :
   exact NodeAsChainShape.CanonicalTrace.awake_of_call (traceEncoding S hn) rho hv hc
 
 /-- A restart is a wake. -/
-theorem simTrace_sleep_of_restart (hv : rho.ExecutionValid) :
+theorem simTrace_sleep_of_restart (hv : rho.StructuralValid) :
     ∀ y ∈ honestKeys S rho, ∀ i, (simTrace S rho hn).RestartAt y i →
       ∃ u : Time, 0 ≤ u ∧ u < (simTrace S rho hn).time i ∧ ¬ (simTrace S rho hn).awake y u ∧
         ∀ j < i, (simTrace S rho hn).IsCall y j → (simTrace S rho hn).time j < u := by
@@ -135,7 +136,7 @@ theorem simTrace_sleep_of_restart (hv : rho.ExecutionValid) :
   exact NodeAsChainShape.CanonicalTrace.sleep_of_restart (traceEncoding S hn) rho hv hr
 
 /-- An honest node is asleep one tick before each of its restarts. -/
-theorem simTrace_asleep_before_restart (hv : rho.ExecutionValid) :
+theorem simTrace_asleep_before_restart (hv : rho.StructuralValid) :
     ∀ y ∈ honestKeys S rho, ∀ i, (simTrace S rho hn).RestartAt y i →
       ¬ (simTrace S rho hn).awake y ((simTrace S rho hn).time i - 1) := by
   rintro y hy i ⟨ℓ, ⟨hnode, hlab⟩, hcall⟩ h
@@ -167,7 +168,7 @@ theorem blockObj_fields {B C : Blk (S.params (pubOf E) hn)}
 /-- Engine `Credentials` assigns every delivered proposal, including a faulty signer's,
 to the selected proposer. Decode the group's source object and use `selValid_proposer` to
 identify its signer with the run schedule. This is separate from honest-source unforgeability. -/
-theorem simTrace_proposerCredential (hv : rho.ExecutionValid) :
+theorem simTrace_proposerCredential (hv : rho.StructuralValid) :
     ∀ y ∈ honestKeys S rho, ∀ j t B,
       (simTrace S rho hn).GroupAt (runProposer S rho hn) (digestOf S rho) y j t (.block B) →
         B.proposer = runProposer S rho hn B.slot := by

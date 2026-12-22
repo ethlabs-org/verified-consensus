@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Lemmas.Model.View
+public import ConsensusLean.Lemmas.Model.Accepted
 
 public section
 
@@ -26,11 +27,19 @@ variable (rho : Run F E)
 
 /-- The prefix of a run up to `b`: events with time `≤ b`, horizon `b`. -/
 def truncate (b : Time) : Run F E :=
-  { rho with horizon := b, events := rho.events.filter (fun e => decide (e.time ≤ b)) }
+  { rho with horizon := b, schedule := rho.schedule.filter (fun e => decide (e.time ≤ b)) }
 
 omit [DecidableEq V] in
 theorem truncate_eq (b : Time) : rho.truncate b =
-    { rho with horizon := b, events := rho.events.filter (fun e => decide (e.time ≤ b)) } := by rfl
+    { rho with
+      horizon := b, schedule := rho.schedule.filter (fun e => decide (e.time ≤ b)) } := by rfl
+
+omit [DecidableEq V] in
+theorem truncate_events (b : Time) :
+    (rho.truncate b).events = rho.events.filter (fun e => decide (e.time ≤ b)) := by
+  change (rho.schedule.filter _).filter rho.accepts = (rho.schedule.filter rho.accepts).filter _
+  rw [List.filter_filter, List.filter_filter]
+  exact List.filter_congr fun e _ => Bool.and_comm _ _
 
 omit [DecidableEq V] in
 theorem truncate_faultyAt (b : Time) : (rho.truncate b).faultyAt = rho.faultyAt := by rfl
@@ -171,13 +180,14 @@ end Prefix
 
 omit [DecidableEq V] in
 theorem truncate_split (hs : rho.events.Pairwise Event.keyLe) (b : Time) :
-    ∃ ys, rho.events = (rho.truncate b).events ++ ys ∧ ∀ e ∈ ys, b < e.time :=
-  filter_time_split b rho.events hs
+    ∃ ys, rho.events = (rho.truncate b).events ++ ys ∧ ∀ e ∈ ys, b < e.time := by
+  rw [truncate_events]
+  exact filter_time_split b rho.events hs
 
 omit [DecidableEq V] in
 theorem mem_truncate_events {b : Time} {e : Event V (protoOf F E).Object} :
     e ∈ (rho.truncate b).events ↔ e ∈ rho.events ∧ e.time ≤ b := by
-  simp [truncate_eq, List.mem_filter]
+  simp [truncate_events, List.mem_filter]
 
 /-- The truncation of a valid run at `b ∈ [0, horizon]` is a valid run. -/
 theorem truncate_valid (hv : rho.ExecutionValid) {b : Time} (hb : 0 ≤ b)
@@ -185,8 +195,9 @@ theorem truncate_valid (hv : rho.ExecutionValid) {b : Time} (hb : 0 ≤ b)
   obtain ⟨ys, hsplit, hys⟩ := rho.truncate_split hv.sorted b
   have hsub : ∀ e, e ∈ (rho.truncate b).events → e ∈ rho.events := fun e he =>
     (mem_truncate_events.mp he).1
-  refine ⟨⟨hb, hv.sorted.sublist List.filter_sublist, hv.nodup.filter _, ?_, ?_, ?_, ?_, ?_, ?_,
-    ?_⟩, ?_, hv.selValid, ?_⟩
+  have hev := truncate_events rho b
+  refine StructuralValid.valid_of_unforgeable ⟨hb, hev ▸ hv.sorted.sublist List.filter_sublist,
+    hev ▸ hv.nodup.filter _, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hv.selValid⟩ ?_
   · intro e he
     exact ⟨(hv.in_horizon e (hsub e he)).1, (mem_truncate_events.mp he).2⟩
   · intro e he
@@ -201,7 +212,8 @@ theorem truncate_valid (hv : rho.ExecutionValid) {b : Time} (hb : 0 ≤ b)
     exact hv.restart_at_wake v t (hsub _ he)
   · intro v t ht0 htb hvh hw
     exact mem_truncate_events.mpr ⟨hv.wake_restart v t ht0 (le_trans htb hbh) hvh hw, htb⟩
-  · intro i w o t hi o' hc u hu hsg
+  · rw [unforgeable_iff]
+    intro i w o t hi o' hc u hu hsg
     have hil : i < (rho.truncate b).events.length := (List.getElem?_eq_some_iff.mp hi).1
     rw [truncate_getElem? hsplit hil] at hi
     obtain ⟨j, t', hj, hjt, hjo⟩ := hv.unforgeable i w o t hi o' hc u hu hsg
@@ -209,10 +221,6 @@ theorem truncate_valid (hv : rho.ExecutionValid) {b : Time} (hb : 0 ≤ b)
     refine ⟨j, t', hj, ?_, ?_⟩
     · exact (truncate_sendsAt_iff hsplit hjl).mpr hjt
     · rw [truncate_releasesAt hsplit hjl]; exact hjo
-  · intro i w o t hi o' hc k r ha hb
-    have hil : i < (rho.truncate b).events.length := (List.getElem?_eq_some_iff.mp hi).1
-    rw [truncate_getElem? hsplit hil] at hi
-    exact hv.credentials i w o t hi o' hc k r ha hb
 
 /-- The truncation at `b` of a valid run is its L0 prefix up to `b` in the
 system `sysOf`: the trace is `Trace.PrefixOf` the full trace at `b`, views

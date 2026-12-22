@@ -301,7 +301,8 @@ noncomputable def bE (hz j : Nat) (hj : j < (timesTo hz).length) : List Ev :=
 
 theorem esOf_gen (hz : Nat) : esOf hz = (gen w0 (timesTo hz)).2 := rfl
 
-theorem blk_idx {j : Nat} (hj : j < (timesTo hz).length) {k : Nat} (hk : k < (bE hz j hj).length) :
+theorem blk_idx (h : HKOkOf hz) {j : Nat} (hj : j < (timesTo hz).length) {k : Nat}
+    (hk : k < (bE hz j hj).length) :
     (esOf hz)[bC hz j + k]? = some (bE hz j hj)[k] ∧
       simW w0 ((esOf hz).take (bC hz j + k)) = simW (bW hz j) ((bE hz j hj).take k) ∧
       evtTime (RHof hz) (bC hz j + k) = (timesTo hz)[j] ∧ bC hz j + k < (esOf hz).length := by
@@ -321,7 +322,7 @@ theorem blk_idx {j : Nat} (hj : j < (timesTo hz).length) {k : Nat} (hk : k < (bE
       List.take_append_of_le_length hk.le, simW_append, gen_sim]
     rfl
   · obtain ⟨_, hget⟩ := List.getElem?_eq_some_iff.1 h1
-    rw [evtTime_lt hlt, hget]
+    rw [evtTime_lt h hlt, hget]
     exact genT_time _ _ _ (List.getElem_mem hk)
 
 theorem blk_locate {i : Nat} (hi : i < (esOf hz).length) :
@@ -333,7 +334,7 @@ theorem pl_blk (h : HKOkOf hz) {j : Nat} (hj : j < (timesTo hz).length) {k : Nat
     (hk : k < (bE hz j hj).length) (y : VH) :
     (eventLog (RHof hz) y (bC hz j + k)).map proj =
       evNL (simW (bW hz j) ((bE hz j hj).take k)) (bE hz j hj)[k] y := by
-  obtain ⟨h1, h2, -, -⟩ := blk_idx hj hk
+  obtain ⟨h1, h2, -, -⟩ := blk_idx h hj hk
   rw [eventLog_kit h h1, h2]
 
 /-- An entry of a node's log at an event is an entry of its block's logs. -/
@@ -342,7 +343,7 @@ theorem entries_of_pl (h : HKOkOf hz) {y : VH} {i : Nat} (hi : i < (esOf hz).len
     ∃ j, ∃ hj : j < (timesTo hz).length, evtTime (RHof hz) i = (timesTo hz)[j] ∧
       pe ∈ entriesOf (evLogs (bW hz j) (bE hz j hj)) y := by
   obtain ⟨j, hj, k, hk, rfl⟩ := blk_locate hi
-  refine ⟨j, hj, (blk_idx hj hk).2.2.1, ?_⟩
+  refine ⟨j, hj, (blk_idx h hj hk).2.2.1, ?_⟩
   rw [pl_blk h hj hk] at hpe
   have hy := evNL_actor hpe
   rw [mem_entriesOf]
@@ -358,7 +359,7 @@ theorem pl_of_entries (h : HKOkOf hz) {j : Nat} (hj : j < (timesTo hz).length) {
   subst hpy
   obtain ⟨k, hk, hpk⟩ := mem_evLogs hp
   subst hpk
-  obtain ⟨-, -, ht, hlt⟩ := blk_idx hj hk
+  obtain ⟨-, -, ht, hlt⟩ := blk_idx h hj hk
   refine ⟨_, hlt, ht, ?_⟩
   have hpe2 : pe ∈ evNL (simW (bW hz j) ((bE hz j hj).take k)) (bE hz j hj)[k]
       (actor (bE hz j hj)[k]) := hpe'
@@ -376,7 +377,7 @@ theorem holds_last (h : HKOkOf hz) {j : Nat} (hj : j < (timesTo hz).length) {y :
         (Reads.atCut (RHof hz) y k).node.ac m := by
   have hn := genT_ne (bW hz j) (timesTo hz)[j]
   have hk : (bE hz j hj).length - 1 < (bE hz j hj).length := by unfold bE; omega
-  obtain ⟨-, h2, ht, hlt⟩ := blk_idx hj hk
+  obtain ⟨-, h2, ht, hlt⟩ := blk_idx h hj hk
   refine ⟨_, hlt, ht, ?_⟩
   rw [atCut_eq h, h2, ← List.dropLast_eq_take]
   exact (holdsMsg_iff _ m).2 ((holdsL_iff _ m).1 hb)
@@ -460,7 +461,7 @@ theorem logFacts_of (h : HKOkOf hz) {R : List (Nat × Time)}
   refine ⟨?_, ?_, ?_, ?_⟩
   · -- message
     rintro x i m ⟨hnet, hi, e, he, ℓ, hℓ, hm⟩ y
-    obtain ⟨j, hj, ht, hpe⟩ := entries_of_pl h hi (List.mem_map_of_mem (f := proj) he)
+    obtain ⟨j, hj, ht, hpe⟩ := entries_of_pl h ((lt_RH h).1 hi) (List.mem_map_of_mem (f := proj) he)
     obtain ⟨p, hp, rfl, hpe'⟩ := mem_entriesOf.1 hpe
     have hsend : m ∈ sendMsgs (proj e) := by
       rw [proj_cut_ac hℓ]
@@ -482,7 +483,7 @@ theorem logFacts_of (h : HKOkOf hz) {R : List (Nat × Time)}
       obtain ⟨c, es, hcut, hm''⟩ := mem_peCalls hm'
       rw [← hpr] at hcut
       obtain ⟨ℓ', hc', hcall', hes⟩ := cut_ac_of_proj hcut
-      refine ⟨ℓ', ⟨hk, e', he', hc'⟩, ?_⟩
+      refine ⟨ℓ', ⟨(lt_RH h).2 hk, e', he', hc'⟩, ?_⟩
       rcases hm'' with rfl | hm''
       · exact Or.inl hcall'
       · rw [← hes] at hm''
@@ -499,20 +500,20 @@ theorem logFacts_of (h : HKOkOf hz) {R : List (Nat × Time)}
       · refine ⟨e, he, ?_⟩
         rw [proj_cut_fg hc, ho]; unfold blkOf; cases acc <;> exact List.mem_singleton_self _
     have hi : i < (esOf hz).length := by
-      rcases hB with ⟨hi, -⟩ | ⟨hi, -⟩ <;> exact hi
+      rcases hB with ⟨hi, -⟩ | ⟨hi, -⟩ <;> exact (lt_RH h).1 hi
     obtain ⟨e, he, hBe⟩ := hcases
     obtain ⟨j, hj, ht, hpe⟩ := entries_of_pl h hi (List.mem_map_of_mem (f := proj) he)
     obtain ⟨p, hp, rfl, hpe'⟩ := mem_entriesOf.1 hpe
     obtain ⟨pe', hpe'', hB'⟩ :=
       List.mem_flatMap.1 (((hb j hj).1 p hp (proj e) hpe').2.2.1 B hBe y)
     obtain ⟨k, hk, hkt, e', he', hpr⟩ := pl_of_entries h hj hpe''
-    refine ⟨k, hk, by rw [hkt, ht], hk, e', he', ?_⟩
+    refine ⟨k, hk, by rw [hkt, ht], (lt_RH h).2 hk, e', he', ?_⟩
     have hcut := mem_accOf hB'
     rw [← hpr] at hcut
     exact cut_fg_of_proj hcut
   · -- signed
     rintro x i att ⟨B, hi, e, he, hc⟩ y
-    obtain ⟨j, hj, ht, hpe⟩ := entries_of_pl h hi (List.mem_map_of_mem (f := proj) he)
+    obtain ⟨j, hj, ht, hpe⟩ := entries_of_pl h ((lt_RH h).1 hi) (List.mem_map_of_mem (f := proj) he)
     obtain ⟨p, hp, rfl, hpe'⟩ := mem_entriesOf.1 hpe
     have hs : att ∈ signOf (proj e) := by
       rw [proj_cut_fg hc]; exact List.mem_singleton_self _
@@ -522,12 +523,12 @@ theorem logFacts_of (h : HKOkOf hz) {R : List (Nat × Time)}
     refine ⟨k, hk, by rw [hkt, ht], ?_⟩
     rcases mem_procOf ha' with hcut | ⟨B', hcut, hB'⟩
     · rw [← hpr] at hcut
-      exact Or.inl ⟨hk, e', he', cut_fg_of_proj hcut⟩
+      exact Or.inl ⟨(lt_RH h).2 hk, e', he', cut_fg_of_proj hcut⟩
     · rw [← hpr] at hcut
-      exact Or.inr ⟨B', ⟨hk, e', he', cut_fg_of_proj hcut⟩, hB'⟩
+      exact Or.inr ⟨B', ⟨(lt_RH h).2 hk, e', he', cut_fg_of_proj hcut⟩, hB'⟩
   · -- no restart
     rintro y k ⟨ℓ, ⟨hk, e, he, hc⟩, hr⟩
-    obtain ⟨j, hj, -, hpe⟩ := entries_of_pl h hk (List.mem_map_of_mem (f := proj) he)
+    obtain ⟨j, hj, -, hpe⟩ := entries_of_pl h ((lt_RH h).1 hk) (List.mem_map_of_mem (f := proj) he)
     obtain ⟨p, hp, rfl, hpe'⟩ := mem_entriesOf.1 hpe
     have := ((hb j hj).1 p hp (proj e) hpe').1
     rw [proj_cut_ac hc, hr] at this
@@ -544,9 +545,9 @@ theorem resetFacts_of (h : HKOkOf hz) {R : List (Nat × Time)}
     obtain ⟨k, hk, hkt, e, he, hpr⟩ := pl_of_entries h hja hpe'
     obtain ⟨B, hcut⟩ := mem_signOf hx
     rw [← hpr] at hcut
-    exact ⟨p.1, k, x, ⟨B, hk, e, he, cut_fg_of_proj hcut⟩, hxh, by rw [hkt, ha]⟩
+    exact ⟨p.1, k, x, ⟨B, (lt_RH h).2 hk, e, he, cut_fg_of_proj hcut⟩, hxh, by rw [hkt, ha]⟩
   · rintro y k att ⟨B, hk, e, he, hcut⟩ hatt
-    obtain ⟨j, hj, ht, hpe⟩ := entries_of_pl h hk (List.mem_map_of_mem (f := proj) he)
+    obtain ⟨j, hj, ht, hpe⟩ := entries_of_pl h ((lt_RH h).1 hk) (List.mem_map_of_mem (f := proj) he)
     obtain ⟨p, hp, rfl, hpe'⟩ := mem_entriesOf.1 hpe
     rw [ht]
     by_contra hlt
