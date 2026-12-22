@@ -967,7 +967,18 @@ theorem dutyStepCalls_tick (v : V) (t : Time) (nd : Model.Node (Pr ep E))
     cases h
   · rfl
 
-/-- The proposal step: at most one call, and every released item is seen afterwards. -/
+/-- `w` is the signed item of the beacon `B`. -/
+def ItemOf {n : Nat} (hash : Wire.Item n → Nat) (w : Wire.Object n) (B : Beacon n) : Prop :=
+  ∃ i, w.msg = .item i ∧ w.auth = .signed B.proposer (.proposer B.slot) ∧
+    B = i.beacon ep.genesisRoot (hash i) B.proposer
+
+theorem itemOf_iff {n : Nat} {hash : Wire.Item n → Nat} {w : Wire.Object n} {B : Beacon n} :
+    ItemOf (ep := ep) hash w B ↔ ∃ i, w.msg = .item i ∧
+      w.auth = .signed B.proposer (.proposer B.slot) ∧
+      B = i.beacon ep.genesisRoot (hash i) B.proposer := Iff.rfl
+
+/-- The proposal step: at most one call, on the item that it releases, and every released item is
+seen afterwards. -/
 theorem dutyStep_propose (v : V) (s₁ : Nat) (d : (Pr ep E).Duty) (hd : d = .propose s₁)
     (nd : Model.Node (Pr ep E))
     (hat : nd.st.atTick = true) (hF : nd.st.node.fg.F ∈ nd.st.node.fg.tree)
@@ -975,7 +986,8 @@ theorem dutyStep_propose (v : V) (s₁ : Nat) (d : (Pr ep E).Duty) (hd : d = .pr
     (dutyStepCalls rho hn v nd d).length ≤ 1 ∧
       (∀ c ∈ (rho.dutyStep v nd d).2, c ∈ (rho.dutyStep v nd d).1.st.seen) ∧
       ∀ B acc, FGLabel.block B acc ∈ dutyStepCalls rho hn v nd d →
-        ∀ a ∈ B.fgPayload, a ∈ nd.st.node.fg.atts := by
+        (∀ a ∈ B.fgPayload, a ∈ nd.st.node.fg.atts) ∧
+          ∃ w ∈ (rho.dutyStep v nd d).2, ItemOf (ep := ep) rho.hash w B := by
   rw [Run.dutyStep_eq]
   unfold dutyStepCalls
   subst hd
@@ -1030,9 +1042,15 @@ theorem dutyStep_propose (v : V) (s₁ : Nat) (d : (Pr ep E).Duty) (hd : d = .pr
           exact hc₀ c₀ List.mem_cons_self _
         · erw [recordOwnCalls_atTick hn hat'] at hB
           rw [show releaseAllCalls rho hn _ [] = [] from rfl, List.append_nil] at hB
-          obtain ⟨-, i, hi, -, -, hpl⟩ := ingestCalls_block' _ c₀ _ hB
-          rw [hpl]
-          exact hp₀ c₀ List.mem_cons_self i hi
+          obtain ⟨-, i, hi, ha, hsl, hpl, d, hd, hBi⟩ := ingestCalls_block' _ c₀ _ hB
+          refine ⟨hpl ▸ hp₀ c₀ List.mem_cons_self i hi, c₀, List.mem_cons_self, i, hi,
+            hsl ▸ ha, ?_⟩
+          classical
+          obtain ⟨l₁, l₂, hl, -⟩ := List.lookup_eq_some_iff.mp hd
+          obtain ⟨x, -, hx⟩ := List.mem_map.mp (show (i, d) ∈ digests rho.hash c₀ from
+            hl ▸ List.mem_append_right _ List.mem_cons_self)
+          obtain ⟨rfl, rfl⟩ := Prod.mk.inj hx
+          exact hBi
       · exact ⟨by simp [releaseAllCalls], fun c hc => (by cases hc), fun B acc h => (by
           simp [releaseAllCalls] at h)⟩
   · exact ⟨by simp, fun c hc => (by cases hc), fun B acc h => (by simp at h)⟩
@@ -1090,7 +1108,8 @@ theorem tickCalls_own (nd : Model.Node (Pr ep E)) (u : V) (t : Time) (hO : OutAc
       w ∈ (rho.tick nd u t).2) :
     (∃ X W, tickCalls rho hn nd u t = X ++ W ∧ X.length ≤ 1 ∧
       NoOwn (y : Fin (clock ep (pubOf E) hn).toParams.n) s W ∧
-      ∀ B acc, FGLabel.block B acc ∈ X → ∀ a ∈ B.fgPayload, a ∈ nd.st.node.fg.atts) ∧
+      ∀ B acc, FGLabel.block B acc ∈ X → (∀ a ∈ B.fgPayload, a ∈ nd.st.node.fg.atts) ∧
+        ∃ w ∈ (rho.tick nd u t).2, ItemOf (ep := ep) rho.hash w B) ∧
       Blocked ok y s (rho.tick nd u t).1.st := by
   unfold tickCalls
   split
@@ -1215,8 +1234,11 @@ theorem tickCalls_own (nd : Model.Node (Pr ep E)) (u : V) (t : Time) (hO : OutAc
         change nd₂.st.node.fg = nd.st.node.fg at h1
         rw [h1]
       refine ⟨⟨dutyStepCalls rho hn u nd₂ (.propose s₁), _, ?_, hX, n,
-        fun B acc hB a ha => hatts ▸ hpX B acc hB a ha⟩, b⟩
-      simp only [runDutiesCalls, List.append_nil, List.append_assoc]
+        fun B acc hB => ⟨fun a ha => hatts ▸ (hpX B acc hB).1 a ha, ?_⟩⟩, b⟩
+      · simp only [runDutiesCalls, List.append_nil, List.append_assoc]
+      · obtain ⟨w, hw, hi⟩ := (hpX B acc hB).2
+        exact ⟨w, List.mem_append_left _ (List.mem_append_right _
+          (List.mem_append_left _ (hP₂ ▸ hw))), hi⟩
   · rename_i hw
     have hw' : E.awake u t = false := by simpa using hw
     rw [Run.tick_of_asleep rho nd u t hw'] at hown ⊢

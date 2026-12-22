@@ -124,6 +124,18 @@ noncomputable def postAt (e j : Nat) : NodeState (epbsAC (sp ep E hn)) :=
   let s := fgFold (key' hn L) (fgState hn L) ((calls rho hn e).take (j + 1))
   { (L.node : NodeState (epbsAC (sp ep E hn))) with fg := s.1, record := s.2 }
 
+/-- The position of the `j`-th call of event `e` in its group (`RunTrace.OwnBlockAt`): the calls of
+a tick count from `1`, and a delivery is at position `0`. -/
+def callPos (e j : Nat) : Nat :=
+  match rho.events[e]? with
+  | some (.tick _ _) => j + 1
+  | _ => 0
+
+omit [DecidableEq V] in
+theorem callPos_tick {e j : Nat} {v : V} {t : Time} (h : rho.events[e]? = some (.tick v t)) :
+    callPos rho e j = j + 1 := by
+  simp [callPos, h]
+
 /-- The run trace of the run: its FG calls, cut by cut. -/
 noncomputable def runTrace : RunTrace (epbsAC (sp ep E hn)) where
   init y := ((rho.initWorld (rho.key y)).st.node : NodeState (epbsAC (sp ep E hn)))
@@ -137,7 +149,7 @@ noncomputable def runTrace : RunTrace (epbsAC (sp ep E hn)) where
     | some c => c.1
     | none => rho.events.length
   pos i := match (cuts rho hn)[i]? with
-    | some c => c.2.1
+    | some c => callPos rho c.1 c.2.1
     | none => 0
   label i := (cuts rho hn)[i]?.map fun c => .fg c.2.2
   post i := match (cuts rho hn)[i]? with
@@ -171,6 +183,10 @@ theorem time_of {i : Nat} {c : Nat × Nat × Label ep (pubOf E) hn}
 
 theorem time_none {i : Nat} (hc : (cuts rho hn)[i]? = none) :
     (runTrace rho hn).time i = rho.horizon := by
+  simp only [runTrace, hc]
+
+theorem pos_of {i : Nat} {c : Nat × Nat × Label ep (pubOf E) hn}
+    (hc : (cuts rho hn)[i]? = some c) : (runTrace rho hn).pos i = callPos rho c.1 c.2.1 := by
   simp only [runTrace, hc]
 
 theorem post_of {i : Nat} {c : Nat × Nat × Label ep (pubOf E) hn}
