@@ -147,6 +147,13 @@ The certified headline does not read `resetHeight` (checked on the constants of 
 The inclusion statement `HonestProposalIncludedConfirmed` does, through `FGDrained` and `RecoveredDrained`, and so
 do `DrainedAt` and `ResetHealBudgetSupply`. These need the read-back.
 
+**The new height waits for approval**, because the drain can come later with it and the inclusion statement can
+become slightly weaker. If it is refused, the statement keeps today's height. The shared lemmas then take the height
+as a parameter, with the fact that every certificate above it has a row signed after the reset cut. The stock rule
+gives that fact for today's height from its count, as the proofs on `main` do, and dynasties give it for the new
+height. This should work, but it is not tried. It costs that parameter in the files below that use the height in a
+proof, and a second proof of the facts in `Reset/Shares` and `Compat/Joint`.
+
 80 ePBS files name the height. They need this:
 
 | files | work |
@@ -173,9 +180,22 @@ place of a count, and `final_window_of_anchor_parents`, which asks for `q ≤ S.
 
 ## Open rows for ePBS with dynasties
 
-| row | inputs | state |
+Accountability, `included` and `read` are proved. The rest is open. The owners are not named yet.
+
+| row | lane | needs |
 |---|---|---|
-| `healedSafe`: the recovery guarantee, one of the nine rows of the correctness theorem | `resetHeight`, `ResetHealBudgetSupply` | open. `healedSafe_of_readPoint` (`Proofs/Correct/HealedSafe`) must hold for any quorum rule, from `CertsAgree` and the other facts of the healthy premise. |
+| `nonFraming` | 6 | |
+| `nested` | 6 | |
+| `finalMonotone` | 6 | the general theorem exists and is not instantiated |
+| `healthyLive` | 2 | the healthy premise without the count |
+| `sleepySafe`, `sleepyLive` | 4 | |
+| `healedSafe` | 1, then 5 | `resetHeight` and `ResetHealBudgetSupply`; `healedSafe_of_readPoint` (`Proofs/Correct/HealedSafe`) for any quorum rule |
+| `persists` | 3 | M3 before it |
+| `requested` | 6 | `AnchorFinalized`, from the conclusion of `HealthyReadPoint.finalized` |
+| `effective` | 6 | |
+| `Occurs`, `ChangesOccur` | 6 | a run that realizes them |
+
+The lane of a row is where its main proof is. Lane 6 assembles them all.
 
 The hand-over milestone (Goldilocks' `GoldilocksContinues`) is outside the dynasty theorem. An ePBS version of it is
 optional later work and belongs to no lane.
