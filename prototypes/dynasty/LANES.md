@@ -204,17 +204,18 @@ and `epbsProgress ep V`.
 The premise about the rule is one of these two, and nothing else:
 
 - `FaultyFail (runTrace r.2 hn) (honestAt r.2) r.2.horizon` for the sleepy and outage rows;
-- `HealthyFacts r g` for the healthy rows, a structure that lane 0 adds: synchrony from `g`, every honest
+- `HealthyFacts` for the healthy rows, a structure on `work/fradamt/epbs-dynasty`: synchrony from `g`, every honest
   validator awake from `max g 0` to the horizon, the bound on the FG delay, the committee bound, and all four facts
   of `QuorumFacts (runTrace r.2 hn) (honestAt r.2) r.2.horizon`. It takes `hn : 0 < (pubOf r.1).n` as an argument,
   and contains neither `Relayed` nor a count. The model is `Milestones/Statements/Generic/EngineTransport` in
   Goldilocks.
 
-**`HonestPass` needs a change of `runTrace` first.** It speaks about `ProposesAt`, and so about a call at a position
-other than 0. Today the proposer's own block is the first FG call of its tick, at position 0, and `HonestPass` says
-nothing. `runTrace` will number the FG calls of a tick from 1 and keep those of a delivery at 0. The dynasty owner
-makes this change on `work/fradamt/epbs-dynasty`, before lane 0 starts, and proves that every `HonestProposal` is a
-`ProposesAt` of the trace, first accepted by its proposer.
+**All seven are one Lean structure now**: `RegimeProofs` in `Lemmas/Unrestricted/RegimeProofs`, with `HealthyFacts`
+and `AnchorWindow`, on `work/fradamt/epbs-dynasty` (14a33871f5). Where it differs from the table below, the Lean
+counts. The file imports no dynasty module, and `epbsDynastyCorrect_of` proves the dynasty theorem from it.
+
+`HonestPass` covers a proposer's own block since the change of `runTrace` on the same branch:
+`HonestProposal.proposesAt` and `firstAccept_of_proposesAt` in `Lemmas/Unrestricted/Proposes`.
 
 | # | theorem | lane | further premises | conclusion |
 |---|---|---|---|---|
@@ -257,9 +258,9 @@ is until lane 6.
 | `nonFraming`, `nested`, `finalMonotone`, `Occurs` | design thread, on `work/fradamt/epbs-dynasty-rows` | |
 | `healthyLive`, `healedSafe`, `sleepySafe`, `sleepyLive`, `persists` | dynasty owner | theorems 1 to 5 |
 | `requested`, `effective` | dynasty owner | theorems 6 and 7 |
-| `HealthyFacts` and `FaultyFail` from the bound on the tables | dynasty owner | `HealthyFacts` of lane 0 |
-| `ChangesOccur` | thread T-01a29a92-22d0, in `Lemmas/Dynasty/ChangesOccur` | theorems 6 and 7, as a hypothesis until they exist |
-| assembly | dynasty owner | all rows |
+| `HealthyFacts` and `FaultyFail` from the bound on the tables | proved, on `work/fradamt/epbs-dynasty` | |
+| `ChangesOccur` | proved, on `work/fradamt/epbs-dynasty` | theorems 6 and 7 |
+| assembly | proved from `RegimeProofs`, on `work/fradamt/epbs-dynasty` | theorems 1 to 7 |
 
 The hand-over milestone (Goldilocks' `GoldilocksContinues`) is outside the dynasty theorem. An ePBS version of it is
 optional later work and belongs to no lane.
