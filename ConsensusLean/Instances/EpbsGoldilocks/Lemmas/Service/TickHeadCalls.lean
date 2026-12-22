@@ -312,8 +312,7 @@ theorem dutyStepLog_headOwn (y : V) (nd : EngineNode ep E) (d : Duty)
 
 theorem dutyStep_inbox (y : V) (nd : EngineNode ep E) (d : Duty) (hin : nd.st.inbox = []) :
     (ρ.dutyStep y nd d).1.st.inbox = [] := by
-  unfold Model.Run.dutyStep
-  dsimp only
+  rw (config := {transparency := .default}) [Model.Run.dutyStep_msgs]
   split
   · refine (releaseAll_inbox ρ (ρ.ownKey y) ⟨(Family.act nd.st d).1, nd.seen⟩ _).trans ?_
     rcases act_inbox nd.st d with hi | hi

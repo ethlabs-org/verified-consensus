@@ -166,8 +166,7 @@ theorem mem_signedMsgs (d : Duty) (cands) {c} (hc : c ∈ cands)
   unfold Model.Run.signedMsgs
   rw [ite_eq_left_of_eq_true _ _ (eq_true hd)]
   refine List.mem_filterMap.mpr ⟨c, hc, ?_⟩
-  dsimp only
-  rw [ite_eq_left_of_eq_true _ _ (eq_true hr)]
+  exact ite_eq_left_of_eq_true _ _ (eq_true hr)
 
 /-- **A drained obligation is published** by the duty's release of its signed candidates. -/
 theorem drained_pub (d : Duty) (nd : EngineNode ep E) (h : EI ρ y nd) {U : Local ep _}

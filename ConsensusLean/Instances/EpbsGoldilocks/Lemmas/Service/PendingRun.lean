@@ -794,8 +794,7 @@ theorem dutyStep_pres (Q : Local ep (Model.pubOf E) → Prop) (y : V) (nd : Call
     (hs : ∀ c ∈ ρ.signedMsgs y d (Family.act nd.st d).2, ∀ L, Q L →
       Q (Family.recordOwn L c (Model.digests ρ.hash c))) :
     Q (ρ.dutyStep y nd d).1.st := by
-  unfold Model.Run.dutyStep
-  dsimp only
+  rw (config := {transparency := .default}) [Model.Run.dutyStep_msgs]
   split
   · exact releaseAll_pres ρ Q _ ⟨(Family.act nd.st d).1, nd.seen⟩ _ hact hs
   · exact h
@@ -807,8 +806,7 @@ theorem dutyStep_of_selected (Q : Local ep (Model.pubOf E) → Prop) (y : V)
     (hs : ∀ c ∈ ρ.signedMsgs y d (Family.act nd.st d).2, ∀ L, Q L →
       Q (Family.recordOwn L c (Model.digests ρ.hash c))) :
     Q (ρ.dutyStep y nd d).1.st := by
-  unfold Model.Run.dutyStep
-  dsimp only
+  rw (config := {transparency := .default}) [Model.Run.dutyStep_msgs]
   simp only [hsel, ↓reduceIte]
   exact releaseAll_pres ρ Q _ ⟨(Family.act nd.st d).1, nd.seen⟩ _ hact hs
 
