@@ -23,6 +23,15 @@ namespace Consensus.Goldilocks
 open AsChainShape
 open Blocks Shape
 
+/-- Goldilocks is correct in the system-level sense (`CorrectProtocol`, with adequacy and all seven
+realizability witnesses) on the compiled shape, where the proofs work, for every setup with the
+stock quorum rule. `GoldilocksCorrect` is the one-run form of this statement. -/
+def GoldilocksSystemCorrect : Prop :=
+  ∀ (S : Setup) (_ : ∀ gp, S.quorum gp = .stock gp.n gp.hn) (A : ContractAssumptions S)
+    (V : Type) [Fintype V] [DecidableEq V],
+    CorrectProtocol (Model.sysOf schema (compiled (goldilocks S)) V)
+      (shapeProgress (goldilocks S) V) (goldilocksContract A (contract_coefficients S A))
+
 /-- **Goldilocks continues after healing**: the side property `Continues` of the compiled family
 at the headline contract, for every setup with the stock quorum rule, assumption set and finite
 validator type. -/

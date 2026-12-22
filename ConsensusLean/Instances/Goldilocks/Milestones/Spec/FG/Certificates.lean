@@ -15,8 +15,8 @@ run. -/
 def FGParams.counting (gp : FGParams) (σ : ChainState gp.n) (B : FGBlock gp.n) : ChainState gp.n :=
   B.atts.foldl ChainState.processAtt { σ with s := B.slot }
 
-/-- The block `B` on the chain `c` finalizes the pair `(j, x)` with the signers `A`. The chain may
-have left height `j` before, so the rule may be a later one than the one that left `j`. -/
+/-- The block `B` on the chain `c` finalizes the pair `(j, x)` with the signers `A`. The chain has
+already left height `j`, so the rule may be a later one than the one that left `j`. -/
 def FGParams.FinalizesBy (gp : FGParams) (c : List (FGBlock gp.n)) (B : FGBlock gp.n) (j x : Nat)
     (A : Finset (Fin gp.n)) : Prop :=
   ∃ σ σ', gp.chainState c = some σ ∧ gp.stateTransition σ B = some σ' ∧ gp.quorum.On c A ∧

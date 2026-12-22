@@ -51,7 +51,7 @@ open Blocks Shape
 /-- **`continuedSafe`**: on a valid run that hands over at `T` with `heal ≤ T` and progress on
 `[ready, heal]`, the available and the stable output are ready-safe from the heal point, or the
 run has a hash collision. -/
-theorem continued_safe_growing (hc : GoldilocksCorrect) (S : Setup) [S.Stock]
+theorem continued_safe_growing (hc : GoldilocksSystemCorrect) (S : Setup) [S.Stock]
     (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V] :
     let Sy := Model.sysOf schema (compiled (goldilocks S)) V
     let K := goldilocksContract A (contract_coefficients S A)

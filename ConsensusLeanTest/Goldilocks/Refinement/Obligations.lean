@@ -37,7 +37,7 @@ Labelled by kind (CONTRIBUTING "Statements"):
 `contract_heal` (`catchUp + healMargin`, `contract_heal_val`) is pinned by `heal_val`, which also
 checks `healMargin` as the rise-round route's heal bound at `λ = 2Δ`.
 
-* (a) The headline `GoldilocksCorrect` is not vacuous: `goldilocksCorrect_realizable_small`.
+* (a) The headline `GoldilocksCorrect` is not vacuous: `goldilocksCorrect_occurs_small`.
 * (a) The endpoint is not vacuous: `meetsObligations_realizable_small` instantiates
   `MeetsObligations` (`meets_obligations`) at `setupSmall`, `assumptionsSmall` and gives its
   contract's active witnesses on five validators (`Shape.regimes_realizable` from
@@ -398,62 +398,34 @@ theorem meetsObligations_realizable_small :
     (((meetsObligations_optimalFaultTolerance setupSmall assumptionsSmall).room_iff _).mpr
       (by decide))
 
-/-- (a) **The headline is not vacuous**: `goldilocksCorrect` at `setupSmall`, `assumptionsSmall` on
-five validators gives the realizability branch of `CorrectProtocol`, a clean witness for every
-regime of the compiled Goldilocks system. -/
-theorem goldilocksCorrect_realizable_small :
-    Realizable (Model.sysOf schema
-      (compiled (goldilocks { setupSmall with vote := AsChainShape.stock })) (Fin 5))
-      (shapeProgress (goldilocks { setupSmall with vote := AsChainShape.stock }) (Fin 5))
-      (goldilocksContract assumptionsSmall (contract_coefficients setupSmall assumptionsSmall)) :=
-  (Consensus.Goldilocks.goldilocksCorrect setupSmall (fun _ => rfl) assumptionsSmall
-    (Fin 5)).1.realizable
-    (((meetsObligations_optimalFaultTolerance setupSmall assumptionsSmall).room_iff _).mpr
-      (by decide))
+/-- (a) **The headline is not vacuous**: at `setupSmall`, `assumptionsSmall` and five validators,
+`goldilocksCorrect` gives runs in every regime. -/
+theorem goldilocksCorrect_occurs_small :
+    Occurs (goldilocksLeaders { setupSmall with vote := AsChainShape.stock })
+      (goldilocksAdvert assumptionsSmall)
+      (regimes (goldilocksLeaders { setupSmall with vote := AsChainShape.stock })
+        (goldilocksAdvert assumptionsSmall)) (Fin 5) :=
+  have h := Consensus.Goldilocks.goldilocksCorrect setupSmall (fun _ => rfl) assumptionsSmall
+  h.2.2 (Fin 5) ((h.2.1.room_iff _).mpr (by decide))
 
-/-- (a) The explicit excuses do not absorb all structural runs: reuse a clean,
-active sleepy realizability witness at delays two, and check the full property
-table and all three `HoldsAlways` rows without a collision escape on that run. -/
+/-- (a) The explicit excuses do not absorb all structural runs: on a clean sleepy run at delays
+two, no binding failed and no collision was seen, so the whole property table holds. -/
 theorem goldilocksCorrectWithExcuses_nonvacuous :
-    ∃ r : (Model.sysOf schema
-        (compiled (goldilocks { setupSmall with vote := AsChainShape.stock })) (Fin 5)).Run,
-      r.2.StructuralValid ∧ ¬ r.2.BindingFailure ∧ ¬ r.2.HashCollision ∧
-      Behaviour ((Model.sysOf schema
-        (compiled (goldilocks { setupSmall with vote := AsChainShape.stock })) (Fin 5)).atRun r)
-        ((shapeProgress (goldilocks { setupSmall with vote := AsChainShape.stock })
-          (Fin 5)).atRun r)
-        (goldilocksContract assumptionsSmall
-          (contract_coefficients setupSmall assumptionsSmall)) ∧
-      (Model.sysOf schema
-        (compiled (goldilocks { setupSmall with vote := AsChainShape.stock }))
-        (Fin 5)).NonFraming r ∧
-      (∀ c₁ c₂ g₁ g₂, c₁.rank < c₂.rank → schema.output c₁ = some g₁ →
-        schema.output c₂ = some g₂ →
-        ((Model.sysOf schema
-          (compiled (goldilocks { setupSmall with vote := AsChainShape.stock }))
-          (Fin 5)).trace r).Nested
-          g₁ g₂) ∧
-      (∀ g, schema.output .final = some g →
-        ((Model.sysOf schema
-          (compiled (goldilocks { setupSmall with vote := AsChainShape.stock }))
-          (Fin 5)).trace r).Monotone
-          g 0) := by
-  obtain ⟨r, hw, _⟩ := goldilocksCorrect_realizable_small.sleepy
-    .available ⟨1, assumptionsSmall.deepAdmits_one⟩ 2 2
-    (by decide) (by decide)
-  have hv := r.2.executionValid_iff_structuralValid.mp hw.1.1
-  have hf : ¬ r.2.BindingFailure := by
+    ∃ (E : Env (Fin 5))
+      (rho : Model.Run (goldilocksFamily { setupSmall with vote := AsChainShape.stock }) E),
+      rho.StructuralValid ∧ ¬ rho.BindingFailure ∧ ¬ rho.HashCollision ∧
+      RunCorrect (goldilocksLeaders { setupSmall with vote := AsChainShape.stock })
+        (goldilocksAdvert assumptionsSmall) rho := by
+  obtain ⟨E, rho, ⟨-, -, hv, hx⟩, -⟩ := goldilocksCorrect_occurs_small.sleepy
+    .available ⟨1, assumptionsSmall.deepAdmits_one⟩ 2 2 (by decide) (by decide)
+  have h := rho.executionValid_iff_structuralValid.mp hv
+  have hf : ¬ rho.BindingFailure := by
     rintro (hf | hf | hf)
-    · exact hf hv.2.1
-    · exact hf hv.2.2.1
-    · exact hf hv.2.2.2
-  refine ⟨r, hv.1, hf, hw.1.2.1, ?_⟩
-  rcases (Consensus.Goldilocks.goldilocksCorrectWithExcuses setupSmall (fun _ => rfl)
-    assumptionsSmall (Fin 5)).behaviour r hv.1 with hb | he
-  · exact ⟨hb, hb.nonFraming r rfl,
-      fun c₁ c₂ g₁ g₂ hlt hg₁ hg₂ => hb.nested c₁ c₂ g₁ g₂ hlt hg₁ hg₂ r rfl,
-      fun g hg => hb.finalMonotone g hg r rfl⟩
-  · exact (hf he).elim
+    · exact hf h.2.1
+    · exact hf h.2.2.1
+    · exact hf h.2.2.2
+  exact ⟨E, rho, h.1, hf, hx, (Consensus.Goldilocks.goldilocksCorrectWithExcuses setupSmall
+    (fun _ => rfl) assumptionsSmall (Fin 5) E rho h.1).resolve_right hf⟩
 
 /-! ## The outage and sleepy rows at every vote binding
 
