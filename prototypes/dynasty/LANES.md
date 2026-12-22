@@ -315,11 +315,14 @@ manager. These files use it at 22146f63ba:
 | 3. Outage | `Proofs/Correct/Persists` |
 | 5. Windows | `Reset/ProposalAboveVotes`, `Reset/WindowHeldCarry`, `Reset/WindowRetainedCarry`, `Reset/WindowSlowCarryEff`, `Reset/WindowStatusFamily`, `Reset/WindowWarmCarry`, `Healthy/ProposerNodeFloorGuard`, `Service/WarmLockLines`, `Service/WarmWindow`, `Transfer/DeadlineHeads` |
 
-On `work/epbs-lane1` (not yet through its full build) Frame, SeedAssembly, ReportFollow, FollowSource and SharedViable of
-lane 1 are done, and so is lane 5 except for four files. `Transfer/DeadlineHeads` waits for a version of
-`held_att_released_before_tick` (`Compat/ProposerStatusLine`, lane 2) that asks for a signer honest when it signed.
-`Report/RegularRead` still needs the count through another lemma (`finalAnchorReportCover_of_drained`).
-`Reset/WindowHeldCarry` and `Service/WarmWindow` seem to pass it along only; the owner is checking.
+**Lanes 1 and 5 on `work/epbs-lane1`** (943bb14aab, which includes 7f0e7fdba2; the full build with the test library has not
+run):
+
+- Lane 1 is converted. Only the stock milestone versions in `Report/ProposalHeight` and `Reset/Shares` still use the count.
+- Lane 5 has two files left. Lane 2 is converting `Transfer/DeadlineHeads`. `Service/WarmWindow` waits for lane 2's
+  `proposer_finalized_below_call`.
+- Five files that no lane lists still have `[ep.Stock]`: `Reset/FinalOpening`, `Reset/WindowEffectiveCarry`,
+  `Service/WarmStatusStep`, `Report/HeadsWindow` and `Report/RegularRead`.
 
 `AnyRule.X` in `Lemmas/RegimeStatements` is the milestone statement `X` on the new premises, and
 `AnyRule.X.stock` in `Lemmas/StockStatements` derives the old one. `ACHealing` has no new form; lane 6 decides about it.
