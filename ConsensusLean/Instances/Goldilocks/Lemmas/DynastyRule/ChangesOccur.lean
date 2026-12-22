@@ -2,7 +2,6 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Examples
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.GoldilocksLink
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -24,41 +23,9 @@ variable {S : Setup} {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
 private theorem compiled_nodeFacts {K : Advert} (hβ : K.params.β ≤ 1 / 3)
     (rho : Model.Run (compiled (goldilocks (withDynasties S))) E) (hn : 1 ≤ (pubOf E).n)
     (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) :
-    NodeFacts K (compiledHost (withDynasties S) (pubOf E) hn) rho := by
-  have L := compiled_link rho hn hv hc
-  refine ⟨L.finalFacts hv hβ (dynasty.quorum_rule _ _).symm, compiled_headFacts rho hn hv hc,
-    fun v i j hij h => L.grows hv hij h, fun v j h => ?_, fun v j c b h hp => ?_,
-    fun v j c b h ha => ?_⟩
-  · obtain ⟨B, hB, e, -⟩ := compiled_head rho hn hv hc h
-    have hr := (L.holds hv h).1
-    by_cases hg : B = (compiledHost (withDynasties S) (pubOf E) hn).P.genesisBlock
-        (compiledHost (withDynasties S) (pubOf E) hn).A.genesisPayload
-    · left
-      unfold headAt headChain chainOf
-      rw [← e, hg]
-      exact congrArg FG.ChainState.chain hr.σ_genesis
-    · right
-      obtain ⟨Y, -, hp, -⟩ := held_snoc hr hB hg
-      refine ⟨B, hB, by rw [hp]; rfl, ?_⟩
-      unfold headAt headChain
-      rw [← e]
-  · have hr := (L.holds hv h).1
-    obtain ⟨Y, hY, C, hC, hpar, rfl, -, e⟩ := ProtocolBlocks.held_prefix hr
-      (Store.cache_invariants _ _ _ _ hr).1 hp
-    exact ⟨C, hC, by rw [hpar]; rfl, by
-      unfold chainOf
-      rw [ProtocolBlocks.held_chain_step hr hY hC hpar, e]⟩
-  · obtain ⟨B, hB, hp, e⟩ := ha
-    have hr := (L.holds hv h).1
-    have hg : B ≠ (compiledHost (withDynasties S) (pubOf E) hn).P.genesisBlock
-        (compiledHost (withDynasties S) (pubOf E) hn).A.genesisPayload := by
-      rintro rfl; cases hp
-    obtain ⟨Y, -, -, e'⟩ := held_snoc hr hB hg
-    unfold chainOf at e
-    rw [e'] at e
-    have := (List.append_inj' e rfl).2
-    cases this
-    exact compiled_starts rho hn hv h B hB
+    NodeFacts K (compiledHost (withDynasties S) (pubOf E) hn) rho :=
+  (compiled_link rho hn hv hc).nodeFacts hv hβ (dynasty.quorum_rule _ _).symm
+    (fun _ _ h => compiled_head rho hn hv hc h) fun _ _ h => compiled_starts rho hn hv h
 
 /-- **Changes happen on Goldilocks with dynasties**: a deposit and an exit take effect, the sleepy
 and outage regimes occur with changed tables, and a healthy run goes on although a third of all
@@ -91,9 +58,9 @@ theorem goldilocks_changesOccur (S : Setup) (A : ContractAssumptions (withDynast
   exact changesOccur_of hn ha.catchUp_pos ha.budget_pos ho h5 fun E haw hΔ =>
     ⟨fun rho hv hc => compiled_nodeFacts ho.β_eq.le rho hn hv hc, rows E,
       fun m hm => exists_awakeRun (goldilocks (withDynasties S))
-        (shapeLeaders_observes (withDynasties S)) ho
-        (Obligations.meetsObligations_progressFits (withDynasties S) A)
-        (shapeLeaders_progress (withDynasties S) V) (goldilocksAdvert A).idx_nonempty haw hΔ hm,
+        (shapeLeaders_observes (withDynasties S))
+        (fun pub s => congrFun (congrFun (shapeLeaders_role (withDynasties S)) pub) s) ho
+        (Obligations.meetsObligations_progressFits (withDynasties S) A) haw hΔ hm,
       fun rho hv hcau hrel v i c h hA => compiled_submitted rho hn hv hcau hrel h hA⟩
 
 end Consensus.Goldilocks.DynastyRule

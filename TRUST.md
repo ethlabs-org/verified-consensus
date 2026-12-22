@@ -67,9 +67,10 @@ final monotonicity hold on every valid run, and accountable safety up to hash co
 roots, its import closure is `Statements/Protocol`, `Statements/NetService`, `Spec/CallLog` and the rest of the
 ePBS Spec, all protected.
 
-Goldilocks with a changing validator set is protected but **not certified**: no Challenge root reaches it. Its
-headline `GoldilocksDynastyCorrect` (`Instances/Goldilocks/DynastyRule/Headline.lean`) is proved and gated like the
-other proved milestones (`proved_milestone_modules`, `ConsensusLeanTest/MilestoneAxioms.lean`). A reviewer
+Goldilocks and ePBS with a changing validator set are protected but **not certified**: no Challenge root reaches them.
+Their headlines `GoldilocksDynastyCorrect` (`Instances/Goldilocks/DynastyRule/Headline.lean`) and `EpbsDynastyCorrect`
+(`Instances/EpbsGoldilocks/DynastyHost.lean`) are proved and gated like the other proved milestones
+(`proved_milestone_modules`, `ConsensusLeanTest/MilestoneAxioms.lean`). A reviewer
 certifying static Goldilocks or ePBS reads none of its files.
 
 **Reading the protected files.** The trusted layers have their order in `docs/definition.md`. For the protected
@@ -85,9 +86,8 @@ files, read each surface on its own, in this order:
    `Instances/EpbsGoldilocks/Spec/{CallLog,Ballots,AC,ForkChoice,Confirmation,Settlement,Reads,Family}`, then
    `Statements/{Protocol,NetService,Correct}`.
 3. Changing validator sets (not certified): `Instances/Goldilocks/TableRule/{Spec,
-   Statement,Checkpoint,Host}`, then `Instances/Goldilocks/DynastyRule/{Spec,Headline}`, whose theorem is proved, and
-   for ePBS `Instances/EpbsGoldilocks/DynastyHost.lean`, a statement whose proof is not finished: it depends on seven
-   regime proofs that are still open. The Goldilocks files read only the static files of step 1;
+   Statement,Checkpoint,Host}`, then `Instances/Goldilocks/DynastyRule/{Spec,Headline}`, and
+   for ePBS `Instances/EpbsGoldilocks/DynastyHost.lean`. The Goldilocks files read only the static files of step 1;
    `DynastyHost.lean` reads the static files of steps 1 and 2 and the Goldilocks dynasty files above.
 
 Each surface has its own snapshot file, `scripts/instance-spec-snapshot/<surface>.txt` (`goldilocks`, `epbs`,

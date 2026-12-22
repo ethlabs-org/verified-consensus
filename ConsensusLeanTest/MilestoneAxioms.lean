@@ -15,6 +15,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockStatements
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Compose.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Dynasty.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.HeadViability.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.LaterProposalRejectsUnavailableFull.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.NextProposalFullAvailable.Main
@@ -275,6 +276,8 @@ info: 'Consensus.EpbsGoldilocks.laterProposalRejectsUnavailableFull' depends on 
 
 /-- info: 'Consensus.Goldilocks.DynastyRule.goldilocksDynastyCorrect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Goldilocks.DynastyRule.goldilocksDynastyCorrect
+/-- info: 'Consensus.EpbsGoldilocks.epbsDynastyCorrect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Consensus.EpbsGoldilocks.epbsDynastyCorrect
 
 /-- info: 'Consensus.Goldilocks.DynastyRule.weighted_badProposer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Goldilocks.DynastyRule.weighted_badProposer

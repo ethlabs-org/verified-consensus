@@ -5,6 +5,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Effective
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.LocalRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.FinalAnc
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.ProposalReady
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Proposes
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockSlots
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
@@ -49,21 +50,7 @@ theorem epbs_link (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n)
     refine (iff_of_eq (congrArg (· ∈ honestAt rho t) h)).trans ((mem_honestAt rho).trans ?_)
     rw [show rho.key (rho.ownKey v) = v from rho.key.apply_symm_apply v]
   mono _ _ := offs_mono rho hn
-  before i hi k hk := by
-    have hlen : k < (cuts rho hn).length := by
-      rw [cuts_length]; exact hk.trans_le (offs_mono rho hn hi)
-    obtain ⟨c, hc⟩ : ∃ c, (cuts rho hn)[k]? = some c := ⟨_, List.getElem?_eq_getElem hlen⟩
-    obtain ⟨he, l, hk', -⟩ := cuts_inv rho hn hc
-    have hci : c.1 < i := by
-      by_contra! hle
-      have := offs_mono rho hn hle
-      omega
-    obtain ⟨ev, hev⟩ : ∃ ev, rho.events[c.1]? = some ev := ⟨_, List.getElem?_eq_getElem he⟩
-    rw [time_of hc, evTime_of hev]
-    have h := ((sysOf_laws epbsSchema (epbsFamily ep) V).trace ⟨E, rho⟩ hv).cutTime_mono
-      (c.1 + 1) i hci hi
-    change rho.cutTime (c.1 + 1) ≤ rho.cutTime i at h
-    simpa only [Model.Run.cutTime, hev] using h
+  before i hi := time_le_of_lt_offs rho hn hv hi
   event k hk := by
     cases hc : (cuts rho hn)[k]? with
     | none => exact absurd (label_none hc) hk
@@ -109,43 +96,59 @@ theorem epbs_shared_accountable (rho : Model.Run (epbsFamily (withDynasties ep))
       erw [ma, mb]
       exact @decide_eq_true _ (FG.instDecidableSlashable x y) hxy
 
+/-- The head of a node is a block that it holds, above its finalized block. -/
+theorem epbs_head (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n)
+    (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) {v : V} {j : Nat} (h : HonestCut rho v j) :
+    let N := epbsHost ep (pubOf E) hn
+    ∃ B ∈ (nodeAt N rho v j).fg.tree,
+      B.root = (N.A.head (nodeAt N rho v j).ac (nodeAt N rho v j).fg.toFrame
+        (N.now (rho.stateBefore j v).st)).root ∧
+      (nodeAt N rho v j).fg.Anc (nodeAt N rho v j).fg.F B := by
+  have hr := ((epbs_link rho hn hv hc).holds hv h).1
+  have hΦ := Store.frame_realization _ _ _ _ hr
+  let Φ := (nodeAt (epbsHost ep (pubOf E) hn) rho v j).fg.toFrame
+  let sp := clock ep (pubOf E) hn
+  have key : ∀ x, ∃ B ∈ Φ.tree, B.root = (AC.beacon sp (eraseFrame Φ) x).root := by
+    intro x
+    rcases AC.beacon_mem sp (eraseFrame Φ) x with ⟨B, hB, he⟩ | he
+    · exact ⟨B, hB, by rw [← he]; rfl⟩
+    · exact ⟨_, hΦ.rooted.1, by rw [he]; rfl⟩
+  obtain ⟨B, hB, he⟩ := key _
+  exact ⟨B, hB.1, he, hB.2⟩
+
+/-- A node holds no block before the block's slot starts. -/
+theorem epbs_starts (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n)
+    (hv : rho.ExecutionValid) {v : V} {j : Nat} (h : HonestCut rho v j) :
+    let N := epbsHost ep (pubOf E) hn
+    ∀ B ∈ (nodeAt N rho v j).fg.tree, N.P.slotTime B.slot ≤ rho.cutTime j := by
+  intro N B hB
+  let r : (epbsSystem ep V).Run := ⟨E, rho⟩
+  have laws := (sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
+  have h0 : (0 : Time) ≤ rho.cutTime j := laws.cutTime_mono 0 j (Nat.zero_le _) h.1
+  obtain ⟨u, hu⟩ := (blockCorrespondence_iff.mp (blockCorrespondence_atCut r v j)).1 B hB
+  have hs := blockSlots_iff.mp (blockSlots_atCut r v j) _ hu
+  change B.slot ≤ Params.slotOf _ u at hs
+  refine ((Params.slotTime_strictMono _).monotone hs).trans ?_
+  rcases Nat.eq_zero_or_pos (Params.slotOf (Family.params (Reads.atCut r v j)).toParams u) with
+    hz | hz
+  · exact (congrArg _ hz).le.trans ((Params.slotTime_zero _).le.trans h0)
+  · cases j with
+    | zero =>
+      change (eraseBlock B, u) ∈ [((Family.params (Reads.atCut r v 0)).toParams.genesisBlock
+        (epbsAC (Family.params (Reads.atCut r v 0))).genesisPayload, (0 : Time))] at hu
+      obtain rfl := (Prod.mk.inj (List.mem_singleton.mp hu)).2
+      exact (Nat.findGreatest_of_ne_zero rfl hz.ne').trans h0
+    | succ k =>
+      exact (Nat.findGreatest_of_ne_zero rfl hz.ne').trans
+        (Family.blocks_stamp_le (r := r) hv v (k + 1) _ hu k le_rfl h.1)
+
 /-- **ePBS with dynasties: heads extend the finalized block, and no block is held before its slot**,
 on every valid run without a hash collision. -/
 theorem epbs_headFacts (rho : Model.Run (epbsFamily (withDynasties ep)) E) (hn : 1 ≤ (pubOf E).n)
     (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) :
-    HeadFacts (epbsHost (withDynasties ep) (pubOf E) hn) rho := by
-  have L := epbs_link rho hn hv hc
-  refine L.headFacts hv (dynasty.quorum_rule _ _).symm (fun v j h => ?_) fun v j h B hB => ?_
-  · have hr := (L.holds hv h).1
-    have hΦ := Store.frame_realization _ _ _ _ hr
-    let Φ := (nodeAt (epbsHost (withDynasties ep) (pubOf E) hn) rho v j).fg.toFrame
-    let sp := clock (withDynasties ep) (pubOf E) hn
-    have key : ∀ x, ∃ B ∈ Φ.tree, B.root = (AC.beacon sp (eraseFrame Φ) x).root := by
-      intro x
-      rcases AC.beacon_mem sp (eraseFrame Φ) x with ⟨B, hB, he⟩ | he
-      · exact ⟨B, hB, by rw [← he]; rfl⟩
-      · exact ⟨_, hΦ.rooted.1, by rw [he]; rfl⟩
-    obtain ⟨B, hB, he⟩ := key _
-    exact ⟨B, hB.1, he, hB.2⟩
-  · let r : (epbsSystem (withDynasties ep) V).Run := ⟨E, rho⟩
-    have laws := (sysOf_laws epbsSchema (epbsFamily (withDynasties ep)) V).trace r hv
-    have h0 : (0 : Time) ≤ rho.cutTime j := laws.cutTime_mono 0 j (Nat.zero_le _) h.1
-    obtain ⟨u, hu⟩ := (blockCorrespondence_iff.mp (blockCorrespondence_atCut r v j)).1 B hB
-    have hs := blockSlots_iff.mp (blockSlots_atCut r v j) _ hu
-    change B.slot ≤ Params.slotOf _ u at hs
-    refine ((Params.slotTime_strictMono _).monotone hs).trans ?_
-    rcases Nat.eq_zero_or_pos (Params.slotOf (Family.params (Reads.atCut r v j)).toParams u) with
-      hz | hz
-    · exact (congrArg _ hz).le.trans ((Params.slotTime_zero _).le.trans h0)
-    · cases j with
-      | zero =>
-        change (eraseBlock B, u) ∈ [((Family.params (Reads.atCut r v 0)).toParams.genesisBlock
-          (epbsAC (Family.params (Reads.atCut r v 0))).genesisPayload, (0 : Time))] at hu
-        obtain rfl := (Prod.mk.inj (List.mem_singleton.mp hu)).2
-        exact (Nat.findGreatest_of_ne_zero rfl hz.ne').trans h0
-      | succ k =>
-        exact (Nat.findGreatest_of_ne_zero rfl hz.ne').trans
-          (Family.blocks_stamp_le (r := r) hv v (k + 1) _ hu k le_rfl h.1)
+    HeadFacts (epbsHost (withDynasties ep) (pubOf E) hn) rho :=
+  (epbs_link rho hn hv hc).headFacts hv (dynasty.quorum_rule _ _).symm
+    (fun _ _ h => epbs_head rho hn hv hc h) fun _ _ h => epbs_starts rho hn hv h
 
 /-! ## Requests -/
 
@@ -199,29 +202,6 @@ theorem epbs_read (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n)
   · exact absurd ‹_› h0
   · exact List.mem_append_left _ hxb
 
-/-- A held block other than genesis is the beacon of an item that the node has seen, signed by the
-block's proposer for its slot. -/
-theorem epbs_held_seen (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n) {v : V} {i : Nat}
-    {B} (hB : (nodeAt (epbsHost ep (pubOf E) hn) rho v i).fg.blocks B.root = some B)
-    (hp : B.parent.isSome) :
-    ∃ o ∈ rho.ViewIdx v i, ∃ it, o.msg = .item it ∧ o.auth = .signed B.proposer (.proposer B.slot) ∧
-      B.input = it.input ∧ rho.signerOf o = some (rho.key B.proposer) := by
-  rcases prov_iff.1 ((treeFrom_stateBefore rho (hn' := hn) i v).prov hB) with rfl |
-    ⟨o, ho, it, hm, ha, hBi, -⟩
-  · cases hp
-  have hs : rho.signerOf o = some (rho.key B.proposer) := by
-    obtain ⟨auth, msg, carried⟩ := o
-    change auth = _ at ha
-    subst auth
-    rfl
-  refine ⟨o, ?_, it, hm, ha, congrArg (·.input) hBi, hs⟩
-  have H := allParts_iff.mp ((held_iff.mp (held_stateBefore rho i v)).1 o ho) o
-    (by rw [Obj.parts_eq]; exact List.mem_cons_self)
-  apply (rho.mem_viewIdx_iff).mpr
-  rcases (src_iff rho).mp H with ⟨j, hj, O, t, he, hp⟩ | ⟨j, hj, t, he, hp⟩
-  · exact ⟨j, O, hj, Or.inr ⟨t, he⟩, hp⟩
-  · exact ⟨j, o, hj, Or.inl ⟨t, he, hp⟩, Obj.Contains.refl o⟩
-
 /-- **An honest proposer makes up no transaction** (`SetCorrect.included`): a block of an honest
 proposer carries only what the proposer's own inbox gave it by the start of the block's slot. -/
 theorem epbs_included (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n)
@@ -233,7 +213,7 @@ theorem epbs_included (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).
           ∃ s, 0 ≤ s ∧ s ≤ N.P.slotTime B.slot ∧ x ∈ rho.inbox (rho.key k) s := by
   intro N v i hi B hB hp k hk hh x hx
   obtain rfl : k = B.proposer := Fin.ext hk
-  obtain ⟨o, hview, it, hm, ha, hBin, hs⟩ := epbs_held_seen rho hn hB hp
+  obtain ⟨o, hview, it, hm, ha, hBin, hs⟩ := block_in_view rho hn hB hp
   obtain ⟨j, -, t, hsend, hrel⟩ := rho.signed_seen_released hv hi.1 hview hh hs
   obtain ⟨hpos, rfl, he⟩ := released_proposer_item_tick_at (r := ⟨E, rho⟩) hsend hrel hm ha
   have hin := released_item_input (r := ⟨E, rho⟩) hpos he hrel hm
@@ -265,7 +245,7 @@ theorem epbs_submitted (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E)
     ⟨d', by
       change _ = chainOf (nodeAt (epbsHost ep (pubOf E) hn) rho v i) B.root
       rw [hd]; exact List.append_assoc d [b] d'⟩
-  obtain ⟨o, ho, it, hm, hauth, hin, hs⟩ := epbs_held_seen rho hn (v := v) (i := i) hC
+  obtain ⟨o, ho, it, hm, hauth, hin, hs⟩ := block_in_view rho hn (v := v) (i := i) hC
     (Option.isSome_iff_exists.2 ⟨_, hp⟩)
   obtain ⟨j, t, hsend, hrel'⟩ := rho.released_of_causal hc ⟨v, i, hi.1, hi.2, ho⟩ hs
   obtain ⟨hpos, rfl, he⟩ := released_proposer_item_tick_at (r := ⟨E, rho⟩) hsend hrel' hm hauth
