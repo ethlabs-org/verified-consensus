@@ -494,7 +494,7 @@ theorem ingestLog_pub (L : Local ep p) (o : Object p.n) (ds) (origin : Origin p.
         have hmm : m' = m := by
           rw [h1] at hcall; injection hcall
         subst hmm
-        refine Or.inr ⟨hm, hauth.1, hauth.2, _,
+        refine Or.inr ⟨hm, hauth.1, trivial, _,
           publish_fwd _ o _ hc hcall hn hpre hpost ?_, rfl, rfl⟩
         intro c hc' l hcl em hem
         have : c = .ac ℓ := by
