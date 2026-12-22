@@ -51,9 +51,6 @@ noncomputable def fgFold (v : Fin P.n) (s : FGState P ACP) (ℓs : List (FGLabel
 
 theorem fgFold_nil (v : Fin P.n) (s : FGState P ACP) : fgFold v s [] = s := by rfl
 
-theorem fgFold_eq (v : Fin P.n) (s : FGState P ACP) (ℓs : List (FGLabel P ACP)) :
-    fgFold v s ℓs = ℓs.foldl (fgApply v) s := by rfl
-
 namespace FGChain
 
 variable {v : Fin P.n}
@@ -88,7 +85,6 @@ theorem step_at {s s' : FGState P ACP} {ℓs : List (FGLabel P ACP)}
       simp only [fgFold, List.take_succ_cons, List.foldl_cons] at this ⊢
       rw [← Step.eq_apply hs]
       exact this
-
 
 end FGChain
 

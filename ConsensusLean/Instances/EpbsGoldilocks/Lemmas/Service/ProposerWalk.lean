@@ -46,44 +46,6 @@ theorem proposer_walk_head_eq {p : Tally sp.n} {A : State sp.n} (hA : WalkInput 
     rw [← hV]
     rfl
 
-/-- **The raw proposer walk head is above a node `x` above the recorded anchor**, when the walk
-chooses every edge between `ap` and `x` against the recorded views, PTC counts and domain, and,
-for a refined `x`, `x`'s status at its beacon `b`. -/
-theorem proposer_walk_through {p : Tally sp.n} {A : State sp.n} (hA : WalkInput sp p true A)
-    {ap : Node} {dp : Node → Prop} (hp : p.walkDomain = some (ap, dp))
-    (hTree : p.frame.tree.Finite)
-    (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) p.frame.tree)
-    {x : Node} {b : Beacon sp.n} (hb : b ∈ p.frame.tree) (hxb : x.root = b.root)
-    (hax : Extends p.frame ap x)
-    (hStatus : ∀ B C st, B ∈ p.frame.tree → C ∈ p.frame.tree → ChildBinds B C st →
-      Extends p.frame ap ⟨B.root, st⟩ → Extends p.frame ⟨C.root, .pending⟩ x →
-        chooseStatus p.frame ap (sp.slot p.time) B p.heads
-          (AC.splitCount sp A p.frame (sp.slot p.time) true B) dp A.holds id = st)
-    (hChild : ∀ B C st, B ∈ p.frame.tree → C ∈ p.frame.tree → ChildBinds B C st →
-      Extends p.frame ap ⟨B.root, st⟩ → Extends p.frame ⟨C.root, .pending⟩ x →
-      (dp ⟨C.root, .pending⟩ ∧ (B ∉ p.frame.viableHeads ∨ C.slot = sp.slot p.time ∨
-        p.heads.participants.card <
-          2 * p.heads.score (Extends p.frame ⟨C.root, .pending⟩) true)) ∧
-      ∀ D ∈ p.frame.tree, ChildBinds B D st → D ≠ C →
-        p.heads.score (Extends p.frame ⟨D.root, .pending⟩) true <
-          p.heads.score (Extends p.frame ⟨C.root, .pending⟩) true)
-    (hHere : x.status ≠ .pending → chooseStatus p.frame ap (sp.slot p.time) b p.heads
-      (AC.splitCount sp A p.frame (sp.slot p.time) true b) dp A.holds id = x.status) :
-    Extends p.frame x (AC.walk sp A p.frame p.time true).2.1 := by
-  rw [(proposer_walk_head_eq hA hp).2.2.2]
-  have har := root_of_extends_left ⟨b, hb, hxb.symm⟩ hax
-  obtain ⟨hB, hBr⟩ := AC.beacon_spec (sp := sp) (Φ := p.frame) har
-  have hap : (⟨(AC.beacon sp p.frame ap).root, ap.status⟩ : Node) = ap := by
-    rw [hBr]
-  refine headWalk_through_edges hTree hRoot hb hxb hStatus hChild hHere _ _ _ hB
-    (by rw [hap]) (by rw [hap]; exact hax) ?_
-  have hsub : {B ∈ p.frame.tree | Extends p.frame ⟨B.root, .pending⟩ ⟨b.root, .pending⟩} ⊆
-      p.frame.tree := fun _ h => h.1
-  have := Set.ncard_le_ncard hsub hTree
-  unfold Confirmation.rank
-  simp only [↓reduceIte]
-  omega
-
 end Consensus.EpbsGoldilocks
 
 end

@@ -25,8 +25,6 @@ variable {sp : ACParams} {A : State sp.n} {Φ : Frame sp.n} {t : Time}
 /-- Every stored lock expires at most `k` slots after its slot. -/
 def ExpiryOk (k : Nat) (A : State sp.n) : Prop := ∀ l ∈ A.locks, l.expiry ≤ l.slot + k
 
-theorem expiryOk_iff {k : Nat} : ExpiryOk k A ↔ ∀ l ∈ A.locks, l.expiry ≤ l.slot + k := Iff.rfl
-
 theorem fastExpiry_le (s : Nat) : fastExpiry sp A Φ t s ≤ s + sp.k := by
   unfold fastExpiry
   exact min_le_left _ _

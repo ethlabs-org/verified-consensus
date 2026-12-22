@@ -22,7 +22,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.SleepyRead
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.FinalParent
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.EarlySeed
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeadsTarget
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Layer1
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.HeadsWindow
@@ -120,102 +119,22 @@ private theorem sleepyDeadlineCast :
     (deadlineScoreAgree_sleepy mem (deadlineOldTree_sleepy mem))
     (deadlineReplayCompare_sleepy hP)
 
-section ReadPoints
-
-variable (nonFraming : NonFraming ep V) (finalMonotone : FinalMonotone ep V)
-    (finalAccountable : FinalAccountable ep V) (service : RegimeService ep V)
-    (localRead : LocalReadPoint ep V) (sleepy : SleepyLayer1Rest ep V)
-    (healthy : HealthyReadPoint ep V) (outage : OutageReadPoint ep V)
-    (seed : ∀ (r : (epbsSystem ep V).Run) g b, HealthyRun r g → NetService r g b →
-      CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon → ∀ s₀ N M top J,
-      FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J →
-      max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀ → slotStart r N + 2 * r.1.ΔAC ≤ b →
-      EarlySeed r s₀)
-    (kept : ∀ (r : (epbsSystem ep V).Run) g b, HealthyRun r g → NetService r g b →
-      CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon → ∀ s₀ N M top J,
-      FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J →
-      max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀ → slotStart r N + 2 * r.1.ΔAC ≤ b →
-      ∀ i Q, HonestProposal r i Q → s₀ + 2 * ep.k ≤ Q.slot → Q.slot + 1 ≤ N →
-      KeptDemotedLockBelow r Q)
-    (healAfterReset : ∀ (r : (epbsSystem ep V).Run) g a u z,
-      CleanRun r → (∃ avail, Relayed r avail) → DrainedAt ep r g a u z → HealedFrom r u z)
-    (unan : ∀ (r : (epbsSystem ep V).Run) g a z, FinalOpeningHeads r g a z)
-
-include nonFraming finalMonotone finalAccountable service localRead sleepy
-  healthy outage
-  seed kept healAfterReset unan
-
-private theorem correct_of_readPoints_transfer
-    (transfer : ∀ (r : (epbsSystem ep V).Run) g a z, ShortHorizonParentTransfer r g a z) :
-    EpbsGoldilocksCorrect (V := V) ep := by
-  intro htimeout
-  have reset := resetHealBudgetSupply_of_rise acHealing_proposal_height
-    (acHealing_report_follow_of_earlySeed seed kept)
-    (healthyService_of_regime service)
-  have line (r : (epbsSystem ep V).Run) g a z := finalOpeningLine_of_heads (unan r g a z)
-  have anchorSeed (r : (epbsSystem ep V).Run) g a z : FinalAnchorSeed r g a z := by
-    rw [finalAnchorSeed_iff]
-    intro j Q i B run
-    have hs := finalAnchorSeed_of_suppliers
-      (finalAnchorReportCover_of_drained g a z) finalCrossedParent_of_run
-      (unan r g a z).supply (finalOpeningOrigin r g a z).supply
-      (fun u dr => healAfterReset r g a u z run.1 run.2.1 dr) (line r g a z).supply
-    exact (finalAnchorSeed_iff r g a z).mp hs j Q i B run
-  exact correct_of_rows nonFraming finalMonotone finalAccountable
-    (healthyLive_of_anchor_steps htimeout reset healthy localRead anchorSeed transfer
-      finalProposalRows (fun r g a z =>
-        finalCloseRows_of_report_cover r (finalAnchorReportCover_of_drained g a z)
-          finalCrossedParent_of_run
-          (unan r g a z) (line r g a z)))
-    (sleepySafe_of (SleepyRowInputs.of_layer1 (sleepyLayer1_of_rest sleepy) service))
-    (sleepyLive_of (SleepyRowInputs.of_layer1 (sleepyLayer1_of_rest sleepy) service)
-      (sleepyReadInputs_of_sleepy nextSlotCarry_of_sleepy
-        sleepyDeadlineCast))
-    (healedSafe_of_readPoint htimeout reset healAfterReset healthy localRead)
-    (persists_of_outageReadPoint service outage)
-    htimeout
-
-/-- Assemble the five AC rows using source HEAD unanimity for both parent-transfer gaps. -/
-theorem correct_of_readPoints
-    (heads : ∀ (r : (epbsSystem ep V).Run) g a z u i (C : Beacon (Fintype.card V)),
-      HealthyRun r g → DrainedAt ep r g a u z → HonestProposal r i C → u ≤ C.slot →
-      slotStart r C.slot + 6 * r.1.ΔAC ≤ z → HeadsTargetProposal r C) :
-    EpbsGoldilocksCorrect (V := V) ep :=
-  correct_of_readPoints_transfer nonFraming finalMonotone finalAccountable service localRead sleepy
-    healthy outage
-    seed kept healAfterReset unan
-    (fun r g a z => finalParentTransfer_of_line r
-      (finalGapTwoInputs_of_heads (heads r g a z)) (finalParentLine_of_heads (heads r g a z)))
-
-/-- Assemble the five AC rows using the held parent at the exact gap-two accepting call. -/
-theorem correct_of_readPoints_gapTwoParent
-    (gapTwo : ∀ (r : (epbsSystem ep V).Run) g a z, FinalGapTwoParent r g a z)
-    (parentLine : ∀ (r : (epbsSystem ep V).Run) g a z, FinalParentLine r g a z) :
-    EpbsGoldilocksCorrect (V := V) ep :=
-  correct_of_readPoints_transfer nonFraming finalMonotone finalAccountable service localRead sleepy
-    healthy outage
-    seed kept healAfterReset unan
-    (fun r g a z => finalParentTransfer_of_gapTwoParent r (gapTwo r g a z) (parentLine r g a z))
-
-end ReadPoints
-
 section ReadPointsWarm
 
 variable (service : RegimeService ep V)
 
 include service
 
-/-- **The five AC rows without the early seed** (the planned replacement of
-`correct_of_readPoints`): report_follow from the node-floor window inputs `WarmFloorInputs`, whose
-proposer floor is `proposerNodeFloorPrev_of_window` (`warmFloorInputs_of_demoted`, with
-the demoted-lock inputs `WarmDemotedInputs` vacuous by `warmDemotedInputs_of_valid`)
-(`acHealing_report_follow_of_window_warm_nodeFloor` with the projected FG run `fgLocalRun`, its
-window fast-lock carry lane R's `windowFastCarry_of_window_warm`), the heal after a reset from
-Joint's `heal_after_reset_of_drained` (no named input), the healed read point's `healed` field
-from `healthyReadPoint_healed` (D3's `healedReadCovers_of_drained`), its `proposal` field from
-`healthyReadPoint_proposal_of_drained` (no named input), its `finalized` field from the anchor steps
-(`healthyReadPoint_finalized_of_anchor_steps`), and source HEAD unanimity for both parent-transfer
-gaps from `heads_target_proposal_of_drained` and the opening's HEAD unanimity from
+/-- **The five AC rows without the early seed**: report_follow from the node-floor window inputs
+`WarmFloorInputs`, whose proposer floor is `proposerNodeFloorPrev_of_window`
+(`warmFloorInputs_of_demoted`, with the demoted-lock inputs `WarmDemotedInputs` vacuous by
+`warmDemotedInputs_of_valid`) (`acHealing_report_follow_of_window_warm_nodeFloor` with the projected
+FG run `fgLocalRun`, its window fast-lock carry lane R's `windowFastCarry_of_window_warm`), the heal
+after a reset from Joint's `heal_after_reset_of_drained` (no named input), the healed read point's
+`healed` field from `healthyReadPoint_healed` (D3's `healedReadCovers_of_drained`), its `proposal`
+field from `healthyReadPoint_proposal_of_drained` (no named input), its `finalized` field from the
+anchor steps (`healthyReadPoint_finalized_of_anchor_steps`), and source HEAD unanimity for both
+parent-transfer gaps from `heads_target_proposal_of_drained` and the opening's HEAD unanimity from
 `finalOpeningHeads_of_drained` (no named inputs). The non-framing, finality and local read point
 rows are the proved `nonFraming`, `finalMonotone`, `finalAccountable` and `localReadPoint`; the
 Sleepy deadline casts are `sleepyDeadlineCast`; the Sleepy layer is `anchoredFrames_of_sleepy`,

@@ -37,36 +37,6 @@ namespace Consensus.EpbsGoldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
-/-- **(H1) and (H2) for the candidate at a store bounded by a cut store** (per-cast V2, `W = b`).
-The store `st` (the voter's store at an in-event cast) is a reachable, bound subtree of the
-voter's store at cut `k`, ancestry-closed in it and agreeing on `b`'s state. With the honest
-targets above the reset height on `b`'s line before `k` (`honestTargetsOnLine_of_drained`), `b`'s
-state above the reset height (H1, a named input) and the cut store's slots at most
-`b.slot + 1`, both reset obligations of `AC.tryHead_target_extends_of_reset` hold at `st`. -/
-theorem castStore_lineReset (hv : (epbsSystem ep V).Valid r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {b : Beacon (Fintype.card V)} {v : V} {k : Nat}
-    (hk : k ≤ r.2.events.length) (hT : HonestTargetsOnLineBefore r (resetHeight r g) b k)
-    (hHigh : resetHeight r g + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h)
-    (hcut : ∀ B ∈ (Reads.atCut r v k).node.fg.tree, B.slot ≤ b.slot + 1)
-    {st : Goldilocks.Store (Family.params (Reads.atCut r v k)).toParams
-      (Header (Fintype.card V))} {acp₀ : Header (Fintype.card V)}
-    (hr : st.Reachable acp₀) (hB : BoundTree st.tree)
-    (hsub : st.tree ⊆ (Reads.atCut r v k).node.fg.tree)
-    (hanc : ∀ X ∈ st.tree, ∀ Y ∈ st.tree, (Reads.atCut r v k).node.fg.Anc X Y → st.Anc X Y)
-    (hσ : st.σ b.root = (Reads.atCut r v k).node.fg.σ b.root) (hb : b ∈ st.tree) :
-    Goldilocks.Store.Growing.LineAboveReset st (resetHeight r g) b ∧
-      Goldilocks.Store.Growing.HighEntriesBelow st (resetHeight r g) b := by
-  -- fewer than `q` validators are faulty at the horizon
-  have hq : ({x | r.2.point.HonestAt (r.2.key x) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
-      (Family.params (Reads.atCut r v k)).toParams.fg.q :=
-    (healthy_fgShareBudget hD.2.2.1).meet.honestKeys
-  refine AC.lineReset_of_store hr hB (c := b.slot + 1) (fun B hB' => hcut B (hsub hB')) le_rfl
-    hq (fun Y hY a ha haH hah E hE hEr => ?_) (hσ ▸ hHigh)
-  obtain ⟨j, hj, t, x, hs, hx, hxm⟩ :=
-    held_att_released hv (Fintype.card_pos_iff.mpr ⟨v⟩) (hsub hY) ha haH
-  exact (honestTargetsOnLineBefore_iff.mp hT j hj _ t x hs hx haH a hxm hah v k hk E (hsub hE)
-    hEr b (hsub hb) rfl).imp (hanc E hE b hb) (hanc b hb E hE)
-
 /-- **`castStore_lineReset` with the honest targets one cut earlier** (the store bounded by the cut
 `j + 1`, the targets before `j`: held attestations were released before event `j`).
 
@@ -137,30 +107,6 @@ theorem hHigh_of_seed (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep 
   rw [ProtocolBlocks.σ_eq_of_mem (hreach x i) (hreach v k) hcoh.1 (hheld x i) (hheld v k) hX
     hRk] at hXh
   exact hXh.trans_le (Goldilocks.Healing.h_le_of_store_anc (hreach v k) hRb)
-
-/-- **V1: the candidate's line is viable at an honest cut store, below the reset height too.**
-With the joint inputs, `B`'s line voted and kept by `z`, and `B`'s state above the reset height
-at an honest cut `k` no later than `z` (`hHigh_of_seed`), `B` is in the viable tree
-(`lineViable_of_drained`), and so is every block between the finalized tip and `B`: they share
-`B`'s viable witness. -/
-theorem readLine_viable (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {g aR : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g aR u z)
-    {B : Beacon (Fintype.card V)} (hB : B ∈ HonestBlocks r)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
-    (hVoted : LineVotedBy r B z) (hLine : LineKeptBy r B z) {k : Nat}
-    (hk : k ≤ r.2.events.length) (hkz : r.2.cutTime k ≤ z) {v : V}
-    (hvk : r.2.point.HonestAt v (r.2.cutTime k))
-    (hBk : B ∈ (Reads.atCut r v k).node.fg.tree)
-    (hFB : (Reads.atCut r v k).node.fg.Anc (Reads.atCut r v k).node.fg.F B)
-    (hHigh : resetHeight r g + 1 ≤ ((Reads.atCut r v k).node.fg.σ B.root).h) :
-    let st := (Reads.atCut r v k).node.fg
-    ∀ C ∈ st.tree, st.toFrame.Anc st.toFrame.F C → st.toFrame.Anc C B →
-      C ∈ st.toFrame.viableTree st.tree := by
-  intro st C hC hFC hCB
-  obtain ⟨-, -, W, hW, hWv, hBW⟩ :=
-    lineViable_of_drained hv hnc hD hB hF hK hVoted hLine k hk hkz v hvk B hBk hFB .refl hHigh
-  exact ⟨hC, hFC, W, hW, hWv, hCB.trans hBW⟩
 
 section FinalizedTip
 

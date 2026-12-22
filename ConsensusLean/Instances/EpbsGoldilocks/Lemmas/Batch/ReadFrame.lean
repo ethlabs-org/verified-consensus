@@ -287,48 +287,6 @@ theorem readFrame_line (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep
       ∀ C ∈ Ψ.tree, Ψ.Anc Ψ.F C → Ψ.Anc C b → C ∈ Ψ.viableTree Ψ.tree :=
   (readFrame_all hv hnc hD hu hF hK hb hs1 hNext hVoted ha₀ ha₀z ha₀s ha₀b hv6).2.2
 
-/-- **The reader's finalized tip is below `b` at its cuts up to the regular read.** -/
-theorem readerFinalized_below (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {b : Beacon (Fintype.card V)} {g aR : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u (4 * r.1.ΔAC * b.slot + 6 * r.1.ΔAC)) (hu : u ≤ b.slot)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
-    (hb : b ∈ HonestBlocks r) (hs1 : 1 ≤ b.slot)
-    (hNext : ∀ a j, EmittedAt r a j → r.2.point.HonestAt (r.2.key a.signer) r.2.horizon →
-      a.signer ∈ r.2.sel (.c1 a.slot) → b.slot ≤ a.slot → a.slot ≤ b.slot + 1 →
-      RunExtends r ⟨b.root, .pending⟩ a.target)
-    (hVoted : LineVotedBy r b (4 * r.1.ΔAC * b.slot + 6 * r.1.ΔAC))
-    {a₀ : HeadVote (Fintype.card V)} {j₀ : Nat} (ha₀ : EmittedAt r a₀ j₀)
-    (ha₀z : r.2.cutTime (j₀ + 1) ≤ 4 * r.1.ΔAC * b.slot + r.1.ΔAC) (ha₀s : a₀.slot = b.slot)
-    (ha₀b : a₀.target.root = b.root)
-    {v : V} (hv6 : ReadyRead ep r v (4 * r.1.ΔAC * b.slot + 6 * r.1.ΔAC))
-    {k : Nat} (hk : k ≤ r.2.events.length)
-    (hvk : r.2.point.HonestAt v (r.2.cutTime k))
-    (hkT : r.2.cutTime k ≤ 4 * r.1.ΔAC * b.slot + 6 * r.1.ΔAC) :
-    Goldilocks.Anc (HonestBlocks r) (Reads.atCut r v k).node.fg.F b :=
-  (readFrame_all hv hnc hD hu hF hK hb hs1 hNext hVoted ha₀ ha₀z ha₀s ha₀b hv6).1 k hk hvk hkT
-
-/-- **The reader holds `b` above its finalized tip before its regular tick**: the block row
-relays `b` at an event strictly before the tick. -/
-theorem readerTick_holds (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {b : Beacon (Fintype.card V)} {g aR : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u (4 * r.1.ΔAC * b.slot + 6 * r.1.ΔAC)) (hu : u ≤ b.slot)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
-    (hb : b ∈ HonestBlocks r) (hs1 : 1 ≤ b.slot)
-    (hNext : ∀ a j, EmittedAt r a j → r.2.point.HonestAt (r.2.key a.signer) r.2.horizon →
-      a.signer ∈ r.2.sel (.c1 a.slot) → b.slot ≤ a.slot → a.slot ≤ b.slot + 1 →
-      RunExtends r ⟨b.root, .pending⟩ a.target)
-    (hVoted : LineVotedBy r b (4 * r.1.ΔAC * b.slot + 6 * r.1.ΔAC))
-    {a₀ : HeadVote (Fintype.card V)} {j₀ : Nat} (ha₀ : EmittedAt r a₀ j₀)
-    (ha₀z : r.2.cutTime (j₀ + 1) ≤ 4 * r.1.ΔAC * b.slot + r.1.ΔAC) (ha₀s : a₀.slot = b.slot)
-    (ha₀b : a₀.target.root = b.root)
-    {v : V} (hv6 : ReadyRead ep r v (4 * r.1.ΔAC * b.slot + 6 * r.1.ΔAC)) {jT : Nat}
-    (hjT : r.2.events[jT]? = some (.tick v (4 * r.1.ΔAC * b.slot + 6 * r.1.ΔAC))) :
-    b ∈ (Reads.atCut r v jT).node.fg.tree ∧
-      (Reads.atCut r v jT).node.fg.Anc (Reads.atCut r v jT).node.fg.F b :=
-  (readFrame_all hv hnc hD hu hF hK hb hs1 hNext hVoted ha₀ ha₀z ha₀s ha₀b hv6).2.1 jT hjT
-
 end Consensus.EpbsGoldilocks
 
 end
