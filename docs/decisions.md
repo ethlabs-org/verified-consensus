@@ -178,7 +178,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   wrapper carries the complete same-origin parent wrapper, so the parent goes first; nesting the parent in the child
   does not satisfy the check. Accepted-parent and timely-processing conclusions are protocol proof obligations.
   - No FIFO channel or retry queue is assumed. The forwarding wrapper is itself a full-ancestry envelope
-    (`AsChainShape.queueAccepted`): it carries the node's own wrapper of the parent, recursively, so one delivery
+    (`queueAccepted`): it carries the node's own wrapper of the parent, recursively, so one delivery
     brings the accepted chain from genesis. The model has no size limit or bandwidth charge: the same delivery deadline
     (`CommLog.Delivers`) applies however long the chain is.
     Goldilocks receivers process the blocks oldest first (`specs/goldilocks/tex/shared/composition.tex` §"Model").
@@ -853,8 +853,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   certified endpoint directly.
   `Review.ObligationsSufficientOn` stays a root; it states correctness on a class of runs, which the
   constant-fault rejection tests use.
-- **`AsChainShape` keeps its `stock` defaults.** The trusted `AsChainShape` API defaults its vote binding to
-  `stock` at its optional vote-binding parameters (the section variable at `AsChainShape.lean:290` and the
+- **`AsChainShape` keeps its `stock` defaults.** The trusted API of `Spec/Engine` and `AsChainShape` defaults its vote binding to
+  `stock` at its optional vote-binding parameters (the section variables of `Spec/Engine/{Wire,Node}` and of `AsChainShape`, and the
   named defaults). The Challenge and Solution roots state their binding
   explicitly (`goldilocks S`, for every `S : Setup` with the stock quorum rule), so the reviewed roots carry the arbitrary-binding result; the
   explicit binding protects those roots, not an arbitrary caller that omits the binding. No change to the defaults

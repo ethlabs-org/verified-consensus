@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.Goldilocks.AsChainShape
+public import ConsensusLean.Instances.Goldilocks.Spec.Engine.Node
 public import ConsensusLean.Spec.Model.Leaders
 
 @[expose] public section
