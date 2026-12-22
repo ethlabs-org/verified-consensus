@@ -254,17 +254,17 @@ theorem healthyPreparationQuery_not_final {V : Type} [Fintype V] [DecidableEq V]
 /-! ## The outage witness of `regimes_realizable` at `K (Ss S) (As S A)` -/
 
 /-- (a) An `OutageQueryAt` at `K (Ss S) (As S A)`: the outage witness of
-`Shape.regimes_realizable` for the obligations contract on five validators, at `Δ = ΔF = 2`,
+`Shape.regimes_realizable` for the obligations contract on five validators, at `Δ = 2`,
 armed at `T ≥ 0`. -/
 theorem outageQuery_witness : ∃ Q : OutageQueryAt (Ss S) (As S A) (Fin 5), 0 ≤ Q.T := by
-  obtain ⟨r, T, b₀, b₁, ⟨⟨hv, hc, -, -, -⟩, -, -⟩, ho, -, -⟩ :=
+  obtain ⟨r, T, b₀, b₁, ⟨⟨hv, hc, -, -, -⟩, -⟩, ho, -, -⟩ :=
     (Shape.regimes_realizable (goldilocks (Ss S)) (K (Ss S) (As S A))
       (meetsObligations_admissible (Ss S) (As S A))
       (meetsObligations_progressFits (Ss S) (As S A))
       (meetsObligations_progressTolerant (Ss S) (As S A)) (Fin 5)
       (((meetsObligations_optimalFaultTolerance (Ss S) (As S A)).room_iff _).mpr
         (by decide))).outage
-      2 2 0 (by decide) (by decide)
+      2 0 (by decide)
   obtain ⟨Q, -, hT, -, -⟩ := outageQuery_applies S A r (by decide) T b₀ b₁ hv hc ho
   exact ⟨Q, hT ▸ Q.outage.1.1⟩
 

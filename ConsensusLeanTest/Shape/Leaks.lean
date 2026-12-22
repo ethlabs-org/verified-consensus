@@ -181,10 +181,7 @@ theorem refuted_of_empty (F : ChainShapeFamily schema Unit)
       dsimp only [Time] at *; omega
     · exact absurd hwk.2 (by simp [Model.Run.point, env])
   have sync : CommLog.PSync r.point r.log 0 := by
-    refine ⟨?_, ?_, ?_⟩
-    · intro v m t hs _ _ w a hta _ _ _ _
-      rw [Subsingleton.elim w 0, Subsingleton.elim v 0] at *
-      exact held m t a hs hta
+    refine ⟨?_, ?_⟩
     · intro v m t hs _ _ w a hta _ _ _ _
       rw [Subsingleton.elim w 0, Subsingleton.elim v 0] at *
       exact held m t a hs hta

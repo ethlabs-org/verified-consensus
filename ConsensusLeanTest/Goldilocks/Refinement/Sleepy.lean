@@ -30,7 +30,7 @@ open AsChainShape Simulation
 open Shape Blocks
 open Consensus.Model (pubOf)
 
-/-- Two validators, always awake and honest, engine `Δ = ΔF = 2` (so protocol `Δ_p = 2`),
+/-- Two validators, always awake and honest, engine `Δ = 2` (so protocol `Δ_p = 2`),
 horizon `H`, no submissions. -/
 def point (H : Time) : EnvPoint (Fin 2) :=
   ⟨⟨2, by decide, fun _ _ => true⟩, fun _ => ∅, monotone_const,

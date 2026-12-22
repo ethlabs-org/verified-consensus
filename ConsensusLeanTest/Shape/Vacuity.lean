@@ -191,9 +191,9 @@ theorem allProposers_unfit {O : OutputSchema} {Info : Type} [DecidableEq Info]
     (K : Contract ProgressReq) (cap : Capability) (i : K.Idx) (ρ : Recurrence)
     (hK : K.progress cap i = .recur ρ) : ¬ ProgressFits K F := by
   intro h
-  have := h cap i ⟨2, 1, by decide, 1, by decide⟩
+  have := h cap i ⟨2, 1, by decide⟩
   rw [hK] at this
-  change ∀ s, (F ⟨2, 1, by decide, 1, by decide⟩).skel.proposerSel s = .sized 1 at this
+  change ∀ s, (F ⟨2, 1, by decide⟩).skel.proposerSel s = .sized 1 at this
   have := this 0
   rw [hF] at this
   cases this
@@ -204,7 +204,7 @@ theorem noProgressFit_contract (K : Contract ProgressReq) (cap : Capability) (i 
     (ρ : Recurrence) (hK : K.progress cap i = .recur ρ) :
     ¬ ProgressFits K (show ChainShapeFamily schema Unit from fun pub => pollShape pub) := by
   intro h
-  have := h cap i ⟨1, 1, by decide, 1, by decide⟩
+  have := h cap i ⟨1, 1, by decide⟩
   rw [hK] at this
   cases this 0
 

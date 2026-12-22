@@ -68,7 +68,7 @@ def family : ProtocolFamily schema := proto
 /-- An object goes out only after everything it carries: a later candidate cannot enable an earlier
 one. -/
 theorem release_carried_order :
-    let P := proto ⟨1, 1, by decide, 1, by decide⟩
+    let P := proto ⟨1, 1, by decide⟩
     let parent : P.Object := .mk .none (.item ()) []
     let child : P.Object := .mk .none (.data ()) [parent]
     (releaseAll P (fun _ => 0) 0 ⟨(), []⟩ [child, parent]).2 = [parent] ∧
@@ -88,7 +88,7 @@ def batchProto (pub : Public) : Protocol pub Unit :=
 /-- Batch order is observable through the duty interface: carried-first releases both;
 carrier-first refuses the carrier without retry. An unselected duty releases neither. -/
 theorem signed_batch_carried_order :
-    let rho : Run (O := schema) batchProto (Env.mk 1 (by decide) 1 (by decide) (fun _ _ => true)) :=
+    let rho : Run (O := schema) batchProto (Env.mk 1 (by decide) (fun _ _ => true)) :=
       Run.mk (fun _ => ∅) monotone_const 1 [] (pkiFin 1) (fun _ => Finset.univ)
         (fun _ _ => []) (fun _ _ => []) (fun _ => 0) (fun _ _ _ => 0)
     let parent := Obj.mk (.signed (0 : Fin 1) false) (.item ()) []
@@ -228,7 +228,7 @@ theorem conflictsTrue_releases_unsigned_only {V : Type} [Fintype V] [DecidableEq
 conflicts with itself, and that candidate is the duty's refusal, so a run executing this duty
 has no idle guard. -/
 theorem conflictsTrue_guard_fires :
-    let rho : Run (O := schema) familyC (Env.mk 1 (by decide) 1 (by decide) (fun _ _ => true)) :=
+    let rho : Run (O := schema) familyC (Env.mk 1 (by decide) (fun _ _ => true)) :=
       Run.mk (fun _ => ∅) monotone_const 1 [] (pkiFin 1) (fun _ => Finset.univ)
         (fun _ _ => []) (fun _ _ => []) (fun _ => 0) (fun _ _ _ => 0)
     let c := Obj.mk (.signed (0 : Fin 1) false) (.data ()) []

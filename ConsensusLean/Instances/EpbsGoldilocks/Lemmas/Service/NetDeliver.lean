@@ -193,12 +193,12 @@ theorem msgCall_of_held (hv : (epbsSystem ep V).Valid r) {x : V} {i : Nat}
       · exact hearly y k t' hek hlt hfut
       · exact hnfut y k t' hek (not_lt.mp hlt) hfut
 
-/-- **The message row for any delivery deadline.** Under `Delivers dl dlF cut`, an honest send
+/-- **The message row for any delivery deadline.** Under `Delivers dl cut`, an honest send
 or admission of `m` at event `i` reaches every `y` honest at `dl a` and awake on `[a, dl a]`, for
 a start `a ≥ evtTime r i` with `dl a` within `cut` and the horizon and `evtTime r i ≤ dl a`:
 `y` makes a message call of `m` at an event no later than `dl a`. -/
-theorem msgCall_of_delivers (hv : (epbsSystem ep V).Valid r) {dl dlF : Time → Time} {cut : Time}
-    (hd : r.2.log.Delivers r.2.point dl dlF cut) {x : V} {i : Nat}
+theorem msgCall_of_delivers (hv : (epbsSystem ep V).Valid r) {dl : Time → Time} {cut : Time}
+    (hd : r.2.log.Delivers r.2.point dl cut) {x : V} {i : Nat}
     {m : Message (Fintype.card V)} (hx : r.2.point.HonestAt x (evtTime r i))
     (hsa : SendOrAdmitAt r x i m) {y : V} {a : Time} (ha : evtTime r i ≤ a)
     (hiD : evtTime r i ≤ dl a) (hcut : dl a ≤ cut) (hhor : dl a ≤ r.2.horizon)
@@ -217,14 +217,14 @@ theorem deadline_eq_restartFloor {y : V} {j : Nat} {e δ : Time}
   | some w => rfl
 
 /-- **The message row before the recipient deadline, for a GST-parametric delivery.** Let
-`Delivers dl dlF cut` with `dl a = max a g + Δ − 1` for `a ≥ 0` (`PSync g`; `SyncUntil` is
+`Delivers dl cut` with `dl a = max a g + Δ − 1` for `a ≥ 0` (`PSync g`; `SyncUntil` is
 `g = 0`). An honest send or admission of `m` at event `i` reaches a node `y` honest at its call
 `j` (a tick or delivery at `t`), when the deadline from `max (evtTime r i) g` and `y`'s last
 restart is at most `t` and its predecessor within `cut`: `y` makes a message call of `m` at an
 earlier event strictly before that deadline. No participation premise: `y` has been awake since
 its last restart. -/
-theorem msgCall_before_deadline (hv : (epbsSystem ep V).Valid r) {dl dlF : Time → Time}
-    {cut g : Time} (hd : r.2.log.Delivers r.2.point dl dlF cut)
+theorem msgCall_before_deadline (hv : (epbsSystem ep V).Valid r) {dl : Time → Time}
+    {cut g : Time} (hd : r.2.log.Delivers r.2.point dl cut)
     (hdl : ∀ a, 0 ≤ a → dl a = max a g + r.1.ΔAC - 1) {x : V} {i : Nat}
     {m : Message (Fintype.card V)} (hx : r.2.point.HonestAt x (evtTime r i))
     (hsa : SendOrAdmitAt r x i m) {y : V} {j : Nat} {t : Time} (hj : r.2.SendsAt y j t)

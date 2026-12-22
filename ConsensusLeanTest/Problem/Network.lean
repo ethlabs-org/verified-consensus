@@ -438,16 +438,11 @@ theorem truncate_relayedRun :
   · simp [Run.truncate_eq, tickedRun, Event.time]
   · simp [sysOf, tagLog, Run.log, Run.truncate_eq, tickedRun, Run.inbox]
 
-/-! ## Two bounds: rows strictly before `ΔF`, every other message strictly before `Δ`
+/-! ## Ordinary and slow messages
 
-Two honest validators, always awake, `Δ = 2`, horizon `10`; validator 0 sends one message at
-`0`, validator 1 receives it at `R`; the message is a row exactly when `row`. Delivery is
-strictly before the bound, so a row is due by `ΔF − 1` and any other message by `Δ − 1 = 1`.
-Regression witnesses at `ΔF < Δ`, `ΔF = Δ` and `ΔF > Δ` (`two_bound_witnesses`), and two
-controls (`row_held_to_row_bound`: a row is due by `ΔF − 1`, not by `Δ − 1`, when `ΔF < Δ`;
-`nonrow_held_to_message_bound`: a non-row is due by `Δ − 1`, not by `ΔF − 1`, when `ΔF > Δ`;
-the row witness at `ΔF = 5 > Δ` shows that `msgs` does not hold rows to `Δ`), so no order
-between the two bounds is assumed in either direction. -/
+Two honest validators, always awake, `Δ = 2`, horizon `10`; validator 0 sends one message at `0`,
+validator 1 receives it at `R`. `PSync` owes the message strictly before `Δ` unless it is slow;
+`SlowWithin D` owes it strictly before `D` if it is slow (`slow_and_ordinary_bounds`). -/
 
 /-- `Δ = 2`, everyone awake. -/
 def envT : Env (Fin 2) := ⟨2, by decide, fun _ _ => true⟩

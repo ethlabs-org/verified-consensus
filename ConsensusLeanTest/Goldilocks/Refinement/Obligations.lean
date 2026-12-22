@@ -137,7 +137,7 @@ theorem assumptions_iff (S : Setup) : S.sign = (fun _ _ _ => true) →
 theorem assumptions_empty_of_never_sign :
     ¬ Nonempty (ContractAssumptions { setupSmall with sign := fun _ _ _ => false }) := by
   rintro ⟨A⟩
-  let pub : Model.Public := ⟨1, 1, by decide, 1, by decide⟩
+  let pub : Model.Public := ⟨1, 1, by decide⟩
   obtain ⟨t', -, -, -, hs⟩ := A.sign_liveness pub ⟨0, by decide⟩ 0 le_rfl
   cases hs
 
@@ -472,12 +472,12 @@ theorem committeeOne_selected_ne_univ (S : Setup) (V : Type) [Fintype V] [Decida
   rw [Finset.card_map, hc, Finset.card_univ] at hcard
   omega
 
-/-- (a) **The committee outage regime is not vacuous**: on five validators, at `Δ = ΔF = 2`, a
+/-- (a) **The committee outage regime is not vacuous**: on five validators, at `Δ = 2`, a
 clean witness of the committee binding lies in the outage regime of the obligations contract,
 and its committee is a proper subset at every time. -/
 theorem committeeOne_outage_witness (S : Setup) (A : ContractAssumptions S) :
     ∃ r T b₀ b₁,
-      (Sys (goldilocks { S with vote := Regression.committeeOne }) (Fin 5)).WitnessAt 2 2 r ∧
+      (Sys (goldilocks { S with vote := Regression.committeeOne }) (Fin 5)).WitnessAt 2 r ∧
       (Sys (goldilocks { S with vote := Regression.committeeOne }) (Fin 5)).Outage
         (shapeProgress (goldilocks { S with vote := Regression.committeeOne }) (Fin 5)).toExternal
         (K S A) T b₀ b₁ r ∧
@@ -488,11 +488,11 @@ theorem committeeOne_outage_witness (S : Setup) (A : ContractAssumptions S) :
           (goldilocks { S with vote := Regression.committeeOne }) (Fin 5)).toExternal.ext r)
         t ≠ Finset.univ := by
   obtain ⟨r, T, b₀, b₁, hw, ho, -, -⟩ :=
-    (committeeOne_realizable S A (Fin 5) (by decide)).outage 2 2 0 (by decide) (by decide)
+    (committeeOne_realizable S A (Fin 5) (by decide)).outage 2 0 (by decide)
   exact ⟨r, T, b₀, b₁, hw, ho,
     committeeOne_selected_ne_univ S (Fin 5) (by decide) r hw.1.1⟩
 
-/-- (a) **The committee sleepy regime is not vacuous**: on five validators, at `Δ = ΔF = 2`, for
+/-- (a) **The committee sleepy regime is not vacuous**: on five validators, at `Δ = 2`, for
 every output capability `cap` and index `i`, a clean witness of the committee binding satisfies
 the endpoint's liveness premise at `cap, i` (`System.Sleepy` at the obligations contract and the
 contract's proposer progress over the whole run, the first two conjuncts of `SleepyLive`), hence
@@ -500,7 +500,7 @@ also its safety premise (`System.Sleepy`), and its committee is a proper subset 
 theorem committeeOne_sleepy_witness (S : Setup) (A : ContractAssumptions S) (cap : Capability)
     (i : (K S A).Idx) :
     ∃ r,
-      (Sys (goldilocks { S with vote := Regression.committeeOne }) (Fin 5)).WitnessAt 2 2 r ∧
+      (Sys (goldilocks { S with vote := Regression.committeeOne }) (Fin 5)).WitnessAt 2 r ∧
       ((Sys (goldilocks { S with vote := Regression.committeeOne }) (Fin 5)).Sleepy
           (shapeProgress (goldilocks { S with vote := Regression.committeeOne }) (Fin 5)).toExternal
           (K S A) r ∧
@@ -515,7 +515,7 @@ theorem committeeOne_sleepy_witness (S : Setup) (A : ContractAssumptions S) (cap
           (goldilocks { S with vote := Regression.committeeOne }) (Fin 5)).toExternal.ext r)
         t ≠ Finset.univ := by
   obtain ⟨r, hw, ⟨hs, hp, -⟩, -⟩ :=
-    (committeeOne_realizable S A (Fin 5) (by decide)).sleepy cap i 2 2 (by decide) (by decide)
+    (committeeOne_realizable S A (Fin 5) (by decide)).sleepy cap i 2 (by decide)
   exact ⟨r, hw, ⟨hs, hp⟩, committeeOne_selected_ne_univ S (Fin 5) (by decide) r hw.1.1⟩
 
 /-! ## The profile label

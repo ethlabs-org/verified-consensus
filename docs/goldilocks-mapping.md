@@ -128,7 +128,7 @@ live in `Lemmas/Common/Claims` and `Lemmas/AC/FrameClaims`, not the protected st
 |---|---|---|---|---|
 | — | SPEC `shared/composition.tex` §Blocks | block (parametric in the FG and AC payloads), digest, root check | — | `Consensus.Goldilocks.Block`, `Consensus.Goldilocks.Digest`, `Consensus.Goldilocks.Block.RootOk` |
 | — | SPEC `shared/composition.tex` §Blocks (tree, `⪯`, compatible) | ancestry inside a set of blocks; coherent set (F.2, F.3 on a set) | — | `Consensus.Goldilocks.ParentIn`, `Consensus.Goldilocks.Anc`, `Consensus.Goldilocks.Compatible`, `Consensus.Goldilocks.Coherent` |
-| — | SPEC `shared/composition.tex` §Model; `shared/fg.tex` `δ_t` | shared parameters (the two delay bounds `Δ` and `Δ_F > 0` are not ordered: two-bound network, `docs/decisions.md` §"Network and delivery"), quorum, public time, `slot(t)` | — | `Consensus.Goldilocks.Params`, `Consensus.Goldilocks.Params.q`, `Consensus.Goldilocks.Params.IsPublic`, `Consensus.Goldilocks.Params.slotOf` |
+| — | SPEC `shared/composition.tex` §Model; `shared/fg.tex` `δ_t` | shared parameters (the network has one bound `Δ`; attestations are slow messages, owed within `Δ_F` in the healthy regime: `docs/decisions.md` §"Network and delivery"), quorum, public time, `slot(t)` | — | `Consensus.Goldilocks.Params`, `Consensus.Goldilocks.Params.q`, `Consensus.Goldilocks.Params.IsPublic`, `Consensus.Goldilocks.Params.slotOf` |
 | — | SPEC `shared/composition.tex` §"The FG frame"; `goldilocks-spec.tex` `viable_ancestor` | frame, viable tree, viable ancestor, rooted tree | — | `Consensus.Goldilocks.Frame`, `Consensus.Goldilocks.Frame.viableTree`, `Consensus.Goldilocks.Frame.IsViableAncestor`, `Consensus.Goldilocks.Frame.viableAncestor`, `Consensus.Goldilocks.Frame.Rooted` |
 | G0.4 (frame) | CLAIMS G0.4 (frame) | a well-formed frame | — | `Consensus.Goldilocks.FrameOK` |
 | G0.3 (frame) | CLAIMS G0.3 (frame) | a frame step `⊑_B` (Spec), a frame sequence (`Lemmas/AC/FrameClaims`) | — | `Consensus.Goldilocks.FrameStep`, `Consensus.Goldilocks.FrameSeq`, `Consensus.Goldilocks.FrameSeqIn` |
@@ -452,7 +452,7 @@ Modelling choices:
   paper's `state_transition` proposer assertion is not in the model's `state_transition`, `docs/decisions.md`
   §"Goldilocks model choices"). `AC.HonestObjects.proposer` (frame blocks) follows from it through the projection.
 - **`Δ_F` is a parameter** of `SyncOn`/`SyncRun`/…, not a field of `Params`; its positivity `0 < Δ_F` (`deltaF`) and the
-  order `Δ ≤ Δ_F` (`delta_le`; the generic two-bound network stays unordered) are fields of `SyncOn`, so
+  order `Δ ≤ Δ_F` (`delta_le`; the generic network does not require it) are fields of `SyncOn`, so
   every premise built on it has them. `Sync` carries the acceptance-relay clause
   (`relay`), the own proposal as a send (`block`: accepted or own), and admissions (`SendOrAdmitAt`, mirroring
   `ACTrace.SendOrAdmit`; a block's declared head votes are never admitted). `GST(g)` is `SyncOn` on every time with `eff τ = max τ g`: only the deadline

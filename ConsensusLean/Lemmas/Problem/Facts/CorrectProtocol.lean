@@ -231,6 +231,7 @@ theorem sleepyLive_prefix (h : CorrectProtocol S X K) {cap : Capability} {g : S.
     exact Or.inl (hP.txLive hl)
   · exact Or.inr (hE he)
 
+omit [Fintype V] [DecidableEq V] in
 private theorem slow_prefix {r r' : S.Run} {b gst : Time} (hL : (S.log r').AgreesUpTo (S.log r) b)
     (hbh : b ≤ (S.pt r).horizon) (h : (S.log r).Arrives (S.pt r) (S.log r).slow
       (fun a => max a gst + (K.params.slowDelay : Time) * (S.pt r).env.ΔAC - 1) b) :

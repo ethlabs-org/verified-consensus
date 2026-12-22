@@ -3008,7 +3008,7 @@ theorem envelope_at_cut_of_earlier_receipt (hv : (epbsSystem ep V).Valid r)
 /-- Delivery used for resolution needs the exact envelope, but not a fresh receipt or a
 sample. The strict time bound places any earlier receipt before the target event. -/
 theorem transported_envelope_at_cut (hv : (epbsSystem ep V).Valid r)
-    {dl dlF : Time → Time} {cut : Time} (hnet : r.2.log.Delivers r.2.point dl dlF cut)
+    {dl : Time → Time} {cut : Time} (hnet : r.2.log.Delivers r.2.point dl cut)
     {v w : V} {t a : Time} {o : Wire.Object (Fintype.card V)}
     (hs : r.2.releases v o t) (hn : ¬ (RunProto r).slow o)
     (hta : t ≤ a) (hc : dl a ≤ cut) (hh : dl a ≤ r.2.horizon)

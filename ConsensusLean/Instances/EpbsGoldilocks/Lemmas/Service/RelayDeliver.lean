@@ -369,7 +369,7 @@ theorem envelopeCalls_iff (r : (epbsSystem ep V).Run) (g cut : Time) : EnvelopeC
 /-- `EnvelopeCalls` from a `Delivers` deadline that is `a + Δ − 1` for starts `a ≥ g`
 (`msgCall_of_delivers`). -/
 theorem envelopeCalls_of_delivers (hv : (epbsSystem ep V).Valid r) {g cut : Time}
-    {dl dlF : Time → Time} (hdel : r.2.log.Delivers r.2.point dl dlF cut)
+    {dl : Time → Time} (hdel : r.2.log.Delivers r.2.point dl cut)
     (hdl : ∀ a, g ≤ a → dl a = a + r.1.ΔAC - 1) : EnvelopeCalls r g cut := by
   intro x i P y a hx hs hia hga hcut hhor hy hawake
   have hΔ : (1 : Time) ≤ r.1.ΔAC := r.1.ΔAC_pos
@@ -386,7 +386,7 @@ been awake since `max eff w` (`awake_since_of_sends`), so the delivery facts of
 `served_ancestor_from` hold at the start `D − Δ`. -/
 theorem tree_by_deadline (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
     {avail : PayloadId → Time → Prop} (hadm : Relayed r avail) {g cut : Time}
-    {dl dlF : Time → Time} (hdel : r.2.log.Delivers r.2.point dl dlF cut)
+    {dl : Time → Time} (hdel : r.2.log.Delivers r.2.point dl cut)
     (hdl : ∀ a, g ≤ a → dl a = a + r.1.ΔAC - 1) (henv : EnvelopeCalls r g cut)
     {x : V} {i : Nat} {B : Beacon (Fintype.card V)} (hx : r.2.point.HonestAt x (evtTime r i))
     (hA : AcceptAt r x i B) {eff : Time} (hie : evtTime r i ≤ eff) (hge : g ≤ eff)
@@ -457,7 +457,7 @@ it at or after its own deadline, `tree_by_deadline` at `k₀` would put `B` in t
 theorem acceptedBy_of_delivers (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     {avail : PayloadId → Time → Prop} (hadm : Relayed r avail) {g cut : Time}
-    {dl dlF : Time → Time} (hdel : r.2.log.Delivers r.2.point dl dlF cut)
+    {dl : Time → Time} (hdel : r.2.log.Delivers r.2.point dl cut)
     (hdl : ∀ a, g ≤ a → dl a = a + r.1.ΔAC - 1) (henv : EnvelopeCalls r g cut)
     {x : V} {i : Nat} {B : Beacon (Fintype.card V)} (hx : r.2.point.HonestAt x (evtTime r i))
     (hA : AcceptAt r x i B) {eff : Time} (hie : evtTime r i ≤ eff) (hge : g ≤ eff)

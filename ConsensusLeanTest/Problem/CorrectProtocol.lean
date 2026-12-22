@@ -120,8 +120,7 @@ theorem false_progress_not_correct (hX : ∀ π c s e p x, ¬ X.holds π c s e p
     ¬ CorrectProtocolOn S X K (fun p => p.ConstantFaults) := by
   intro h
   obtain ⟨i⟩ := K.idx_nonempty
-  obtain ⟨r, -, -, hp, -⟩ := (h.realizable hn).sleepy .available i 2 2 (by norm_num)
-    (by norm_num)
+  obtain ⟨r, -, -, hp, -⟩ := (h.realizable hn).sleepy .available i 2 (by norm_num)
   exact hX _ _ _ _ _ _ hp
 
 /-- A well-formed point: `Δ = 1`, GST `0`, everybody honest and awake,

@@ -18,7 +18,7 @@ at standard thresholds with catch-up, arming lag and outage budget `1`, outage l
 `η = 2`, heal and latency `1`
 (`ctrlParams`; arbitrary numbers that test the regimes only, not Goldilocks
 performance bounds), index `k = 1`,
-five validators (`key 0` faulty), `Δ = ΔF = 2` (realizability starts at `2`: delivery is
+five validators (`key 0` faulty), `Δ = 2` (realizability starts at `2`: delivery is
 strictly before the bound), horizon `40`:
 
 * `positive_controls`, for every capability:
@@ -178,12 +178,12 @@ theorem ctrl_room : ctrlK.params.Room (Fintype.card (Fin 5)) := by
 /-- The concrete index `k = 1`. -/
 def k1 : ctrlK.Idx := (1 : ℕ+)
 
-/-- The everyone-awake point: `Δ = ΔF = 2`, horizon `40`. -/
-abbrev ptA : EnvPoint (Fin 5) := realPoint key5 card5 2 two_pos 2 two_pos allAwake 40
+/-- The everyone-awake point: `Δ = 2`, horizon `40`. -/
+abbrev ptA : EnvPoint (Fin 5) := realPoint key5 card5 2 two_pos allAwake 40
 
-/-- The sleeper point: `key 2` always asleep, `Δ = ΔF = 2`, horizon `40`. -/
+/-- The sleeper point: `key 2` always asleep, `Δ = 2`, horizon `40`. -/
 abbrev ptS : EnvPoint (Fin 5) :=
-  realPoint key5 card5 2 two_pos 2 two_pos (asleepAlways (kv key5 card5 2 (by decide))) 40
+  realPoint key5 card5 2 two_pos (asleepAlways (kv key5 card5 2 (by decide))) 40
 
 /-- One window of every control progress requirement is at most `16` long. -/
 theorem progLen_le (cap : Capability) :
@@ -290,7 +290,7 @@ theorem outage_control :
     norm_num
   · change rho.point.HonestAt _ 0
     rw [hpt]
-    exact realPoint_honest_eq key5 card5 two_pos two_pos _ 40 (j := 2) (by decide) (by decide)
+    exact realPoint_honest_eq key5 card5 two_pos _ 40 (j := 2) (by decide) (by decide)
   · intro t
     change rho.point.env.awake _ t = false
     rw [hpt, realPoint_env_eq]

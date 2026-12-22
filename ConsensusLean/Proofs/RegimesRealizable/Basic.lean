@@ -155,7 +155,6 @@ theorem asleepAlways_apply (s : V) (v : V) (t : Time) :
 section Point
 
 variable (key : Fin (Fintype.card V) ≃ V) (hn : 3 ≤ Fintype.card V) {Δ : Time} (hΔ : 0 < Δ)
-
   (awake : V → Time → Bool) (H : Time) {tx : Tx}
 
 /-- The validator of key `j`. -/
@@ -482,7 +481,6 @@ theorem awakeUpTo_committee_margin {tx : Tx} (key : Fin (Fintype.card V) ≃ V)
 section Witnesses
 
 variable (key : Fin (Fintype.card V) ≃ V) (hn : 3 ≤ Fintype.card V) {Δ : Time} (hΔ : 0 < Δ)
-
   (H : Time) {tx : Tx}
 
 /-- Everyone awake, a fitting progress requirement holds on every window under

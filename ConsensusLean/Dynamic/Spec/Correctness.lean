@@ -94,34 +94,32 @@ structure WitnessRows (S : WSystem V) {Prog : Type} (X : Progress S.toSystem Pro
     (K : Contract Prog)
     (HB PB : S.Run → Prop)
     (activity : Capability → K.Idx → Time → S.Run → Prop := fun _ _ _ _ => True) : Prop where
-  sleepy : ∀ cap i (a b : Time), 1 < a → 1 < b →
-    ∃ r, S.WitnessAt a b r ∧ S.SleepyLive X K cap i r ∧ PB r ∧ activity cap i 0 r
-  healthy : ∀ cap i (a b gst : Time), 1 < a → 1 < b →
-    b ≤ (K.params.fgDelay : Time) * a → 0 ≤ gst →
-    ∃ r, S.WitnessAt a b r ∧ S.HealthyLive X K cap i gst r ∧ HB r ∧
+  sleepy : ∀ cap i (a : Time), 1 < a →
+    ∃ r, S.WitnessAt a r ∧ S.SleepyLive X K cap i r ∧ PB r ∧ activity cap i 0 r
+  healthy : ∀ cap i (a gst : Time), 1 < a → 0 ≤ gst →
+    ∃ r, S.WitnessAt a r ∧ S.HealthyLive X K cap i gst r ∧ HB r ∧
       activity cap i (S.ready K gst r) r ∧
       SafeActive (S.cDur K r) (S.heal K cap i gst r) (S.pt r)
   sleepyStress : ∀ cap, (cap = .available ∨ cap = .stable) → (S.schema.output cap).isSome →
     ∀ k : Nat, 2 ≤ k → K.params.θ * ((k : ℚ) + 1) < (k : ℚ) →
-    ∃ i, ∀ a b : Time, 1 < a → 1 < b →
-      ∃ r, S.WitnessAt a b r ∧ S.SleepyLive X K cap i r ∧ PB r ∧
+    ∃ i, ∀ a : Time, 1 < a →
+      ∃ r, S.WitnessAt a r ∧ S.SleepyLive X K cap i r ∧ PB r ∧
         activity cap i 0 r ∧ (S.pt r).AwakeAtMost k
-  outage : ∀ (a b : Time) (k : Nat), 1 < a → 1 < b →
-    ∃ r T b₀ b₁, S.WitnessAt a b r ∧ S.Outage X.toExternal K T b₀ b₁ r ∧ PB r ∧
+  outage : ∀ (a : Time) (k : Nat), 1 < a →
+    ∃ r T b₀ b₁, S.WitnessAt a r ∧ S.Outage X.toExternal K T b₀ b₁ r ∧ PB r ∧
       OutageActive (S.cDur K r) ((K.params.recovery : Time) * a) T b₀ b₁ (S.pt r) ∧
       (k : Time) * a ≤ T
-  sleepyGrowth : ∀ cap i (a b : Time), 1 < a → 1 < b →
-    ∃ r, S.Valid r ∧ ¬ S.Excuse r ∧ (S.pt r).env.ΔAC = a ∧ (S.pt r).env.ΔFG = b ∧
+  sleepyGrowth : ∀ cap i (a : Time), 1 < a →
+    ∃ r, S.Valid r ∧ ¬ S.Excuse r ∧ (S.pt r).env.ΔAC = a ∧
       S.SleepyLive X K cap i r ∧ PB r ∧ activity cap i 0 r ∧
       GrowthActive (S.cDur K r) 0 (S.lat K cap i r) (S.pt r)
-  healthyGrowth : ∀ cap i (a b gst : Time), 1 < a → 1 < b →
-    b ≤ (K.params.fgDelay : Time) * a → 0 ≤ gst →
-    ∃ r, S.Valid r ∧ ¬ S.Excuse r ∧ (S.pt r).env.ΔAC = a ∧ (S.pt r).env.ΔFG = b ∧
+  healthyGrowth : ∀ cap i (a gst : Time), 1 < a → 0 ≤ gst →
+    ∃ r, S.Valid r ∧ ¬ S.Excuse r ∧ (S.pt r).env.ΔAC = a ∧
       S.HealthyLive X K cap i gst r ∧ HB r ∧ activity cap i (S.ready K gst r) r ∧
       GrowthActive (S.cDur K r) (S.heal K cap i gst r) (S.lat K cap i r) (S.pt r)
-  outageGrowth : ∀ (a b : Time) (k : Nat), 1 < a → 1 < b →
+  outageGrowth : ∀ (a : Time) (k : Nat), 1 < a →
     ∃ r T b₀ b₁ u κ, S.Valid r ∧ ¬ S.Excuse r ∧ (S.pt r).env.ΔAC = a ∧
-      (S.pt r).env.ΔFG = b ∧ S.Outage X.toExternal K T b₀ b₁ r ∧ PB r ∧
+      S.Outage X.toExternal K T b₀ b₁ r ∧ PB r ∧
       OutageActive (S.cDur K r) ((K.params.recovery : Time) * a) T b₀ b₁ (S.pt r) ∧
       (k : Time) * a ≤ T ∧ (S.pt r).Ready (S.cDur K r) u T ∧ T < κ ∧
       u ∈ (S.pt r).faultyAt κ ∧ ∃ w t, S.recoveryAt K b₁ r ≤ t ∧ t ≤ (S.pt r).horizon ∧
