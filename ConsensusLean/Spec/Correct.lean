@@ -231,7 +231,7 @@ structure Occurs (L : Leaders F) (K : Advert) (R : Regimes F) (V : Type) [Fintyp
     CleanAt Δ rho ∧ SleepyLed L K R rho cap i ∧
       GrowthActive (delays rho K.params.catchUp) 0 (delays rho (K.params.latency cap i)) rho.point
   /-- The sleepy guarantees cover very low participation: each available or stable output is served,
-  at an index chosen before the delays, with at most `k` honest validators awake at any time, for
+  at an index chosen before the delay, with at most `k` honest validators awake at any time, for
   every `k ≥ 2` at which `k` ready validators beat one faulty one at threshold `θ`. -/
   fewAwake : ∀ cap, cap ≠ .final → (O.output cap).isSome →
     ∀ k : Nat, 2 ≤ k → K.params.θ * ((k : ℚ) + 1) < (k : ℚ) →
