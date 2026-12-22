@@ -106,7 +106,7 @@ theorem healthy_current_sources_compatible_at
 of two read points, its results and optimistic selections between the two cuts, and its floors
 after them, compare with its record at the first read point: the interval contract of that
 record holds. -/
-theorem healthy_current_record_interval_at [sp.toParams.fg.StockRule]
+theorem healthy_current_record_interval_at
     (D : RepairSchedule tr H proposer dg g b cm βK)
     (O : RepairOpening D) {y : Fin sp.n} {n n' : Nat} {t t' : Time}
     (hrp : Regimes.ReadPoint tr n t) (hrp' : Regimes.ReadPoint tr n' t')
