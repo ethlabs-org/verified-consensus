@@ -48,10 +48,10 @@ public section
 
 /-! # The source lock of a report
 
-A report returns the deepest domain node below some live fast lock of its reporter
-(`toFG`, `Spec/AC.lean`). Its raw source therefore lies below a held block named by a live
-fast lock whose slot is at most two before the report's slot: the lock whose carry makes later
-proposals extend the report (stock `FollowReportOrigin.lean:toFG_fast_candidate_origin_at`). -/
+A report returns the deepest domain node below some live fast lock of its reporter (`toFG`,
+`Spec/AC.lean`). Its raw source therefore lies below a held block named by a live fast lock whose
+slot is at most two before the report's slot: the lock whose carry makes later proposals extend the
+report. -/
 
 namespace Consensus.EpbsGoldilocks
 

@@ -7,12 +7,11 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadFrameProof
 /-! # Directional read extension on the Sleepy path
 
 The `extension` field of `SleepyInvariant` from the Sleepy run, AC service through the horizon,
-anchored frames, event safety and `headExtends` (premises, avoiding an import cycle with the
-cast carry), with the walk domain (`readDomainAt_of_sleepy`) and the reads before the slot-1
-update (`earlyReadCover_of_sameSlot`) discharged, and the lock half of the same-slot cover
-(`sameSlotCoverAt_of_seed`) and the read frame (`readFrameAt_of_sleepy`). The named inputs left
-are `RecordLockSeed` (the shape of `optimistic_select_held_expiry`) and `SameSlotFullCover` (the
-FULL tip case). -/
+anchored frames, event safety and `headExtends` (premises, avoiding an import cycle with the cast
+carry), with the walk domain (`readDomainAt_of_sleepy`) and the reads before the slot-1 update
+(`earlyReadCover_of_sameSlot`) discharged, and the lock half of the same-slot cover
+(`sameSlotCoverAt_of_seed`) and the read frame (`readFrameAt_of_sleepy`). The named inputs left are
+`RecordLockSeed` and `SameSlotFullCover` (the FULL tip case). -/
 
 public section
 

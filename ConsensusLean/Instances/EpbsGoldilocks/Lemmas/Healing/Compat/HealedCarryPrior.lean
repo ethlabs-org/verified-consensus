@@ -94,8 +94,8 @@ private theorem confLock_jointInputs_p (hv : (epbsSystem ep V).Valid r) [Nonempt
       hon₂ hP₂)
 
 set_option backward.isDefEq.respectTransparency false in
-/-- **The carry step of the confirmation pseudo-locks in a drained run**, with no named input:
-`lockCarryCore_of_majorityCover_before`'s argument, with the walk domain on the pending line
+/-- **The carry step of the confirmation pseudo-locks in a drained run**, with no named input: the
+majority-cover argument, with the walk domain on the pending line
 (`confLineDomain_confLock_of_prior`), the anchor against the pending root
 (`confAnchorPending_confLock`), the cast finality (`fgAtCast_confLock`) and the majority cover
 (`majorityCastCover_confLock`). -/
@@ -194,10 +194,10 @@ theorem lockCarryCore_confLock_drained (hv : (epbsSystem ep V).Valid r) [Nonempt
     (by rw [show (eraseBlock P).root = l.target.root from hPr]; exact hAnchor.symm.imp id id)
     hWalk hAnch (hready q hq hqa A hE hO) self e he a hm
 
-/-- **`CarriedOn` from the base `b` in a drained run, with no named input** (as
-`carriedOn_confLock_of_drained`): the carry step `lockCarryCore_confLock_drained`; the status
-step from the global beacon carry (`ballotAbove_of_joint_sources`) through
-`statusDomainInput_confLock` and `statusAnchorGood_confLock`, with `statusFinalCase_confLock`. -/
+/-- **`CarriedOn` from the base `b` in a drained run, with no named input**: the carry step
+`lockCarryCore_confLock_drained`; the status step from the global beacon carry
+(`ballotAbove_of_joint_sources`) through `statusDomainInput_confLock` and
+`statusAnchorGood_confLock`, with `statusFinalCase_confLock`. -/
 theorem carriedOn_confLock_drained (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
@@ -236,9 +236,9 @@ theorem carriedOn_confLock_drained (hv : (epbsSystem ep V).Valid r) [Nonempty V]
           (statusFullRetained_of_drained hv hnc hD hAdm hC hQg)))
   exact carriedOn_of_laterCarry hv hnc hD hAdm hb (laterCarry_of_steps hv hnc hD hb hK hSt)
 
-/-- **The healed readers agree in a drained run** (as `healedReads_compatible`), with the walk
-domain and the anchor discharged: for a base `b ≤ d ≤ z` after the drain slot
-(`4Δu ≤ b`) with `max g 0 + 10Δ ≤ b`, the only named input is the pre-base tip coverage. -/
+/-- **The healed readers agree in a drained run**, with the walk domain and the anchor discharged:
+for a base `b ≤ d ≤ z` after the drain slot (`4Δu ≤ b`) with `max g 0 + 10Δ ≤ b`, the only named
+input is the pre-base tip coverage. -/
 theorem healedReads_compatible_drained (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b d : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)

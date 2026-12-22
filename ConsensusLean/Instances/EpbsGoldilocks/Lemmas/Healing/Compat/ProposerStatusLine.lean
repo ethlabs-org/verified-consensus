@@ -43,21 +43,20 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # The proposer walk's domain on a source's line, from the honest attestations
 
-The frame-case domain input of `fastLocksComparable_of_drained_reset`. Every honest FG
-attestation above the reset height is sourced by a high joint lock `l'` (`AttSourcedByLock`), so
-it names a block `T` below `l'`'s target block. For a source `l` with target `⟨P, st⟩`, the source
-and `l'` have a common honest block `Y` above both `P` and `l'`'s block, and when `st` is FULL or
-EMPTY a node of `Y`'s root refining `⟨P, st⟩`: across slots by the earlier source's carry to the
-later source's counted ballot (the status carry `StatusCarried` when `l` is earlier, the beacon
-carry `highCarry_at` when `l'` is earlier), within a slot by the refined same-slot comparability.
-So `T` is at or below `P`, or at or above `P` (when `st` is PENDING), or at or above a child of
-`P` binding `st` (`HeldStatusLine`): the stock comparison of authenticated record sources
+The frame-case domain input of the recent fast-lock comparison (`OlderFastRun`). Every honest FG
+attestation above the reset height is sourced by a high joint lock `l'` (`AttSourcedByLock`), so it
+names a block `T` below `l'`'s target block. For a source `l` with target `⟨P, st⟩`, the source and
+`l'` have a common honest block `Y` above both `P` and `l'`'s block, and when `st` is FULL or EMPTY
+a node of `Y`'s root refining `⟨P, st⟩`: across slots by the earlier source's carry to the later
+source's counted ballot (the status carry `StatusCarried` when `l` is earlier, the beacon carry
+`highCarry_at` when `l'` is earlier), within a slot by the refined same-slot comparability. So `T`
+is at or below `P`, or at or above `P` (when `st` is PENDING), or at or above a child of `P` binding
+`st` (`HeldStatusLine`): the stock comparison of authenticated record sources
 (Goldilocks/Lemmas/Growing/Obligations/Healthy/CurrentSources.lean:126-150), where ePBS asks the
 status of the child because the PTC and envelope observations can split FULL and EMPTY below the
 next block. At the proposer's read this puts `P` on a viable line with a child binding `st`
 (`viable_line_local`, `Healthy/FullDomain.lean`'s `viable_or_child` with the attestation premise
-asked of the read store only), and the line is in the walk domain
-(`proposerDomain_of_viable`). -/
+asked of the read store only), and the line is in the walk domain (`proposerDomain_of_viable`). -/
 
 public section
 
@@ -95,11 +94,10 @@ theorem heldStatusLine_iff {H : Nat} {b : Beacon (Fintype.card V)} {st : Status}
 /-! ### The store-level viable line -/
 
 /-- **`b` on a viable line at an honest read, in an erased frame of the read store**, with the
-attestation premise asked of the read store only (`Healthy/FullDomain.lean`'s
-`viable_line_at_read_erase` asks it of every store holding `b`):
-`b` is in the viable tree, and it is a viable head or has a child binding `st₀` in the viable tree
-when `st₀` is FULL or EMPTY. From `HeldStatusLine` at the cut, by `Healthy/FullDomain`'s
-`viable_or_child` (FULL or EMPTY) and `mem_viableTree_of_line` (PENDING). -/
+attestation premise asked of the read store only: `b` is in the viable tree, and it is a viable head
+or has a child binding `st₀` in the viable tree when `st₀` is FULL or EMPTY. From `HeldStatusLine`
+at the cut, by `Healthy/FullDomain`'s `viable_or_child` (FULL or EMPTY) and `mem_viableTree_of_line`
+(PENDING). -/
 theorem viable_line_local (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
     {g a : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g a u z)
     {b : Beacon (Fintype.card V)} {v : V} {k : Nat} {st₀ : Status}
@@ -180,12 +178,11 @@ theorem viable_line_local (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem
         fun _ => Or.inr ⟨eraseBlock C, erase_vt (inVT hCk (hFb.trans hbC) hW hCW hWv), hCB⟩⟩
 
 set_option backward.isDefEq.respectTransparency false in
-/-- **The proposer walk's domain below `x`, from the held status line** (`proposerDomain_of_read`
-with `HeldStatusLine` at the proposal event for `hCst`). At the proposal `C`, for `x` on a block
-`b` of the proposer's store above its finalized block and above the reset height, with the
-honest attestations on `b`'s status line for `x`'s status and an honest slot-`C.slot − 1` ballot
-extending `x`: every node at or below `x` is in the walk domain. Applies to any source, fast or
-slow. -/
+/-- **The proposer walk's domain below `x`, from the held status line** (`HeldStatusLine` at the
+proposal event). At the proposal `C`, for `x` on a block `b` of the proposer's store above its
+finalized block and above the reset height, with the honest attestations on `b`'s status line for
+`x`'s status and an honest slot-`C.slot − 1` ballot extending `x`: every node at or below `x` is in
+the walk domain. Applies to any source, fast or slow. -/
 theorem proposerDomain_of_statusLine (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     {avail : PayloadId → Time → Prop} (hS : SampleService r avail) (hSS : SampleSound r avail)
@@ -396,17 +393,16 @@ theorem heldStatusLine_of_highLock (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (fun _ => ⟨n, (hl.mono (by omega)).highSource, hn, hnz⟩) hk hkz
 
 set_option backward.isDefEq.respectTransparency false in
-/-- **The frame-case domain of a high fast lock** (the per-lock `hdom` of
-`fastLocksComparable_of_drained_reset`). At the proposal `C` of slot `s + 1` in a run drained at
-`C.slot`, for a high joint lock `l` of a cut `n` by `z` with `l.slot < C.slot`, every honest
-ballot of slot at least `C.slot − 1` cast by `ts(C.slot)` extending its
-target (`hcarry`), and a block `b` of its target root in the proposer's store above that store's
-finalized block: every node at or below the target is in the proposer walk's domain. The lock may
-be of either joint kind (a fast lock held at a cut or an attest-duty lock), of any slot from the
-floor `slot(g) + 3` up to `C.slot − 1`, held at any cut by `z`. The status
-line is `heldStatusLine_of_highLock` at the proposal event, the height above the reset height is
-`l`'s `HighAt` carried into the proposer's store (`σ_eq_of_mem`), and the slot-`s` ballot is a
-horizon-honest seat's cast (`honest_seat_casts`). -/
+/-- **The frame-case domain of a high fast lock**. At the proposal `C` of slot `s + 1` in a run
+drained at `C.slot`, for a high joint lock `l` of a cut `n` by `z` with `l.slot < C.slot`, every
+honest ballot of slot at least `C.slot − 1` cast by `ts(C.slot)` extending its target (`hcarry`),
+and a block `b` of its target root in the proposer's store above that store's finalized block: every
+node at or below the target is in the proposer walk's domain. The lock may be of either joint kind
+(a fast lock held at a cut or an attest-duty lock), of any slot from the floor `slot(g) + 3` up to
+`C.slot − 1`, held at any cut by `z`. The status line is `heldStatusLine_of_highLock` at the
+proposal event, the height above the reset height is `l`'s `HighAt` carried into the proposer's
+store (`σ_eq_of_mem`), and the slot-`s` ballot is a horizon-honest seat's cast
+(`honest_seat_casts`). -/
 theorem proposerDomain_of_highLock (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {i s : Nat}
     {C : Beacon (Fintype.card V)} (hD : DrainedAt ep r g aR C.slot z)
@@ -508,10 +504,9 @@ theorem proposerDomain_of_highLock (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (by omega) (hcarry a ja ha (by omega) hjt) hbr hL hbk hFb hh
 
 set_option backward.isDefEq.respectTransparency false in
-/-- **Honest proposals extend the recent fast locks, in a run drained at the proposal's slot,
-with the frame-case domain discharged** (`fastLocksComparable_of_drained_reset` with
-`proposerDomain_of_highLock`). Per high lock the input left is its carry to the honest ballots
-of slot at least `C.slot − 1` cast by `ts(C.slot)`. -/
+/-- **Honest proposals extend the recent fast locks, in a run drained at the proposal's slot, with
+the frame-case domain discharged** (`proposerDomain_of_highLock`). Per high lock the input left is
+its carry to the honest ballots of slot at least `C.slot − 1` cast by `ts(C.slot)`. -/
 theorem fastLocksComparable_of_drained_carry (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {i j s : Nat}
     {C : Beacon (Fintype.card V)} (hD : DrainedAt ep r g aR C.slot z)
@@ -551,12 +546,11 @@ theorem fastLocksComparable_of_drained_carry (hv : (epbsSystem ep V).Valid r) [N
     (by omega) (hcarry v n hn hvn hts l hl hf hk h2 hH) hbk hbr hFb
 
 set_option backward.isDefEq.respectTransparency false in
-/-- **The carry of a high joint lock to the honest ballots of slot at least `C.slot − 1`** (the
-per-lock `hcarry` of `fastLocksComparable_of_drained_reset`): `lockCarry_of_statusCarry` with R's
-status carry for the high source family (`statusCarry_all` of
+/-- **The carry of a high joint lock to the honest ballots of slot at least `C.slot − 1`**:
+`lockCarry_of_statusCarry` with R's status carry for the high source family (`statusCarry_all` of
 `statusCarryStep_of_drained_resetHigh`) and the beacon carry `highCarry_at`. The lock may be of
-either joint kind, of any slot from the floor `slot(g) + 3` with `l.slot + 2 ≤ C.slot`, held at
-any cut by `z`, with `ts(C.slot) ≤ z`. -/
+either joint kind, of any slot from the floor `slot(g) + 3` with `l.slot + 2 ≤ C.slot`, held at any
+cut by `z`, with `ts(C.slot) ≤ z`. -/
 theorem lockCarry_of_highLock (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)

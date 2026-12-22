@@ -25,9 +25,9 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 /-! # report_follow's heads supplier: the older FULL readiness in the window
 
 At an honest deadline cast of a warm honest proposal `Q` in a frame window, the older readiness
-conjunct of `heads_target_proposal_of_window` (item 10): a cast-frame split `C` of slot below `k`
-on `Q`'s line passing `OlderFullWins` is ready at `Q`'s proposal read. The gate's strict FULL
-majority gives an honest FULL ballot, and `olderFull_proposalReady` applies. -/
+conjunct of the HEAD-target assembly (item 10): a cast-frame split `C` of slot below `k` on `Q`'s
+line passing `OlderFullWins` is ready at `Q`'s proposal read. The gate's strict FULL majority gives
+an honest FULL ballot, and `olderFull_proposalReady` applies. -/
 
 public section
 
@@ -37,11 +37,10 @@ open Family Model
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
-/-- **The older FULL readiness at a window deadline cast** (item 10's older conjunct of
-`heads_target_proposal_of_window`). At an honest cast `h` of an honest proposal `Q` of slot
-`k + 1 ≤ N`, served through `slotStart N + 2Δ`, with `s₀ ≤ k`: every cast-frame split `C` on
-`Q`'s line of slot below `k`, bound EMPTY towards `Q` and passing `OlderFullWins`, is ready at
-`Q`'s proposal read (`olderFull_proposalReady`). -/
+/-- **The older FULL readiness at a window deadline cast** (item 10's older conjunct). At an honest
+cast `h` of an honest proposal `Q` of slot `k + 1 ≤ N`, served through `slotStart N + 2Δ`, with `s₀
+≤ k`: every cast-frame split `C` on `Q`'s line of slot below `k`, bound EMPTY towards `Q` and
+passing `OlderFullWins`, is ready at `Q`'s proposal read (`olderFull_proposalReady`). -/
 theorem olderReady_of_warm {g z : Time} {s₀ N : Nat}
     (hh : HealthyRun r g) (hnet : NetService r g z) (hzH : z ≤ r.2.horizon)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNz : slotStart r N + 2 * r.1.ΔAC ≤ z)
@@ -136,10 +135,9 @@ theorem olderReady_of_warm {g z : Time} {s₀ N : Nat}
   refine olderFull_proposalReady hv hnc hadm.1 hadm.2 hh.2.2 hzH hnet hCH hgk ha hjz
     (by omega) hq hA hRH hQ.1 hQs (hs.trans hQs) hyP hzP hgP hrs hAwake hC hG
 
-/-- **The window path's older-split readiness** (the `hrest` input of
-`heads_target_proposal_of_window`, item 10's older FULL readiness). In report_follow's frame window,
-with a warm honest proposal `Q` (`s₀ + 2k ≤ Q.slot`, `Q.slot + 1 ≤ N`): at every honest
-deadline cast of `Q`'s slot, every older split `C` (slot below `k`) on `Q`'s line bound EMPTY
+/-- **The window path's older-split readiness** (item 10's older FULL readiness). In report_follow's
+frame window, with a warm honest proposal `Q` (`s₀ + 2k ≤ Q.slot`, `Q.slot + 1 ≤ N`): at every
+honest deadline cast of `Q`'s slot, every older split `C` (slot below `k`) on `Q`'s line bound EMPTY
 towards `Q`, FULL in the cast domain and passing `OlderFullWins`, is ready at `Q`'s proposal read
 (`olderReady_of_warm`). -/
 theorem olderSplitReady_of_window {g : Time} {s₀ N : Nat} (hh : HealthyRun r g)

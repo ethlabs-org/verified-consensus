@@ -35,13 +35,12 @@ The σ-copies of the first half of `Compose/Service/Pivot`: the old origins of s
 and the walk's children towards an old origin. The proposer is honest at its proposal cut
 (`t_s`); the voters, writers and relaying nodes are honest at their own cuts.
 
-The counts in `proposal_best_toward_from` are at the proposer's cut, `d = t_s`, inside the
-slot-`(s−1)` committee `K (s − 1)`: the pool's validators honest at `d` cast their votes (Lemma G,
-`pool_vote_at`) and have one vote in it, the others are members of `K (s − 1)` in `(H d)ᶜ` (P);
-the honest slot-`(s−1)` batch is `VotersAt (s − 1) d`, which outnumbers `K (s − 1) ∩ (H d)ᶜ`
-(`faults_lt_voters`, `d = t_{s−1} + 4Δ`); an optimistic origin of label `s − 1` has
-`3/4 · committeeSize` counted seats of `K (s − 1)` against
-`2 |K (s − 1) ∩ (H d)ᶜ| < committeeSize`. -/
+The counts are at the proposer's cut, `d = t_s`, inside the slot-`(s−1)` committee `K (s − 1)`: the
+pool's validators honest at `d` cast their votes (Lemma G, `pool_vote_at`) and have one vote in it,
+the others are members of `K (s − 1)` in `(H d)ᶜ` (P); the honest slot-`(s−1)` batch is `VotersAt (s
+− 1) d`, which outnumbers `K (s − 1) ∩ (H d)ᶜ` (`faults_lt_voters`, `d = t_{s−1} + 4Δ`); an
+optimistic origin of label `s − 1` has `3/4 · committeeSize` counted seats of `K (s − 1)` against `2
+|K (s − 1) ∩ (H d)ᶜ| < committeeSize`. -/
 
 namespace Consensus.Goldilocks.Compose.Growing
 
@@ -71,10 +70,9 @@ theorem proposal_call_restarts_at {ini} (hrun : Growing.GoldilocksRun proposer d
   SleepyKernel.proposal_call_restarts_with hrun
   (goldilocks_ac_projection_from hrun hnc) hp hc hcall hd
 
-/-- **The head of a vote of a slot before `s`, cast by a node honest then, reaches the proposer**
-of slot `s`: its voter accepted it (or it is genesis) by `t_{s−1} + Δ`, and
-`proposer_relay_from`, under the service from `a` with its catch-up before
-`a + κ ≤ max (t_{s−1} + 3Δ) 0`. -/
+/-- **The head of a vote of a slot before `s`, cast by a node honest then, reaches the proposer** of
+slot `s`: its voter accepted it (or it is genesis) by `t_{s−1} + Δ`, and it is relayed under the
+service from `a` with its catch-up before `a + κ ≤ max (t_{s−1} + 3Δ) 0`. -/
 theorem proposer_accepts_head_from {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {a κ b : Time} (hsync : SleepyServiceFrom tr H ΔF a κ b)

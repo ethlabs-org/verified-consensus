@@ -1368,8 +1368,8 @@ private theorem tick_lock_writer {sp : Goldilocks.AC.ACParams} (A : State sp.n)
         exact List.mem_singleton_self _
   · exact fun l hl => Or.inl ⟨l, hl, rfl, .refl⟩
 
-/-- `lock_writer_at_call` keeping the lock's slot: a moved lock keeps it, and a written lock's
-slot is its confirmation's. -/
+/-- **The writer of a lock held at a call**, keeping the lock's slot: a moved lock keeps it, and a
+written lock's slot is its confirmation's. -/
 private theorem lock_writer_at_call_slotted (hv : (epbsSystem ep V).Valid r) {y : V} {j p : Nat}
     {e : LogEntry (Family.params (Reads.atCut r y j))} (he : (eventLog r y j)[p]? = some e)
     {ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j)))} (hℓ : e.cut = .ac ℓ)

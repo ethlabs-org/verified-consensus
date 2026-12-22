@@ -19,18 +19,18 @@ public section
 Plan of the block row for an honest acceptance (or own block) `B` at event `i` of `x`, read by an
 honest `y` at a call `j` past `D = max τ g + Δ` with `B` above `y`'s finalized block:
 
-1. **Publication** (`block_publication`): `x` releases at event `i` its signed forward wrapper of
-   `B`, which nests its wrappers of every non-genesis ancestor, so its parts hold the accepted
-   item object of each ancestor.
+1. **Publication**: `x` releases at event `i` its signed forward wrapper of `B`, which nests its
+   wrappers of every non-genesis ancestor, so its parts hold the accepted item object of each
+   ancestor.
 2. **Holding**: under Healthy the wrapper is held by `y` by `D − 1` (`held_of_healthy`), with no
    restart of `y` after its receipt.
 3. **Acceptance at the call** (`accepted_of_blockCall`): a block call of `y` on `B` at a store
    that holds `B`'s parent with `B` above the finalized block puts `B` in `y`'s tree, since an
    honest store accepted `B`.
-4. **Retry** (`Lemmas/Service/Tracked`): the received item stays seen or queued; once the parent
-   is stored and its payload ready (`reader_sample_before`), it is seen (`seen_of_tracked_ready`),
-   so its ingest made the block call of step 3. Induction on the parent, as stock
-   `block_service_psync_at` (Goldilocks Lemmas/Growing/Obligations/Network/PSync.lean:355).
+4. **Retry** (`Lemmas/Service/Tracked`): the received item stays seen or queued; once the parent is
+   stored and its payload ready, it is seen (`seen_of_tracked_ready`), so its ingest made the block
+   call of step 3. Induction on the parent, as stock `block_service_psync_at` (Goldilocks
+   Lemmas/Growing/Obligations/Network/PSync.lean:355).
 
 The assembly is `netService_block` in `Lemmas/Service/BlockService.lean`.
 

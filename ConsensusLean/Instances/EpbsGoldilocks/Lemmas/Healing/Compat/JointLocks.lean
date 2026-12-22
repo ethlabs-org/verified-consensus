@@ -15,8 +15,8 @@ takes two inputs at a slot-`(m + 1)` vote: the earlier honest votes of slot `m +
 (`hearlier`), and the slot-`m` optimistic origins are compatible with `B` (`hm`). The same split
 holds here, with `lo = a.slot − 1` the batch slot of the cast `a`:
 * a pre-cast lock of a slot above the carried lock's slot is on the line by S4's
-  `castLocks_comparable_from`, from that slot on, since every earlier honest ballot of a later
-  slot than the carried lock is above its beacon (`LockCarryStep`'s prior-ballot premise);
+  `castLocks_comparable_from`, from that slot on, since every earlier honest ballot of a later slot
+  than the carried lock is above its beacon (the carry step's prior-ballot premise);
 * a pre-cast lock of the carried lock's own slot exists only at the first transfer
   (`a.slot = l.slot + 1`). Stock discharges its `hm` there by intersecting the optimistic
   quorum with the carried lock's counted signers (Goldilocks/Lemmas/Growing/AC/Transfer.lean:
@@ -166,12 +166,12 @@ theorem jointLock_held_early (hv : (epbsSystem ep V).Valid r)
   · have := (emittedAt_time hv ha).2
     rwa [has] at this
 
-/-- **Named input: the attestation rows at the cast** (the row premise of `castWalkDomain_iff`,
-from row provenance). Under the line facts of `LockCarryStep` at a cast store above the
-finalized block that holds `P` above its finalized block, the honest high attestations of the
-store's blocks are sourced by locks of a counted family whose lines are comparable with `P` up to
-the cast, each of a slot at most the cast's, and of a slot below the cast's unless its target is
-below `P` or below a cast-slot block above `P`. -/
+/-- **Named input: the attestation rows at the cast** (the row premise of `castWalkDomain_iff`, from
+row provenance). Under the line facts of the carry step at a cast store above the finalized block
+that holds `P` above its finalized block, the honest high attestations of the store's blocks are
+sourced by locks of a counted family whose lines are comparable with `P` up to the cast, each of a
+slot at most the cast's, and of a slot below the cast's unless its target is below `P` or below a
+cast-slot block above `P`. -/
 def CastRowSources (r : (epbsSystem ep V).Run) (g z : Time) (Q : Lock → Nat → Prop) : Prop :=
   ∀ l n, Q l n → ∀ P ∈ HonestBlocks r, P.root = l.target.root →
     ∀ a j, EmittedAt r a j → r.2.cutTime (j + 1) ≤ z → l.slot < a.slot →

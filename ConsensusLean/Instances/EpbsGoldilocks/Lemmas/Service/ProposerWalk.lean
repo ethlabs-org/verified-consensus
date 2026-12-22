@@ -8,12 +8,11 @@ public section
 
 /-! # The proposer's walk passes a node whose edges it chooses
 
-The proposer-side counterpart of `walk_through` (`AC/StartPrefix.lean`): the recorded proposer
-tally reads the proposer views, its anchor is the anchor after unlocking against them, and the
-raw walk head is `headWalk` from that anchor (`proposer_walk_head_eq`); so the head is above every
-node above the anchor whose edges the walk chooses (`proposer_walk_through`). The proposer's
-domain is unrestricted: a node is in it exactly when it is in the plain walk domain
-(third conjunct of `proposer_walk_head_eq`). -/
+The proposer-side counterpart of `walk_through` (`AC/StartPrefix.lean`): the recorded proposer tally
+reads the proposer views, its anchor is the anchor after unlocking against them, and the raw walk
+head is `headWalk` from that anchor (`proposer_walk_head_eq`); so the head is above every node above
+the anchor whose edges the walk chooses. The proposer's domain is unrestricted: a node is in it
+exactly when it is in the plain walk domain (third conjunct of `proposer_walk_head_eq`). -/
 
 namespace Consensus.EpbsGoldilocks
 

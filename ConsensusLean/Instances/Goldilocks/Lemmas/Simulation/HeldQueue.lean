@@ -22,17 +22,15 @@ invariants follow from these by induction over the duties of a run.
   (`heldRefused_pollBatch`), and so does every
   step that keeps the key and the clock and does not grow `held` (`heldRefused_of_held`); only the
   clock and a restart set the time.
-* **The flush.** A batch poll after the tick step at a time the schedule allows processes every
-  held attestation by the own `on_attestation`, oldest first, before its FG update
-  (`heldDrain`), releases them at the end of its batch, and empties `held` (`pollBatch_snd`,
-  `pollBatch_flush`). Processing an attestation changes only the pool, which neither `ac_to_fg`
-  nor `fg_attest` reads, so the flush leaves what the FG update signs and queues unchanged
-  (`fgSigned_heldDrain`, `fgUpdate_outbox_heldDrain`).
-* **The stock schedule.** With `release ≡ true` no step makes `held` non-empty (`init_held`,
-  `fgUpdate_held_stock`, `pollBatch_held_stock` and the laws that keep `held`), and with
-  `held = []` the batch poll is the one of the stock node, releasing nothing more
-  (`pollBatch_of_held_nil`), so every stock lemma about `poll` applies
-  unchanged.
+* **The flush.** A batch poll after the tick step at a time the schedule allows processes every held
+  attestation by the own `on_attestation`, oldest first, before its FG update (`heldDrain`),
+  releases them at the end of its batch, and empties `held` (`pollBatch_snd`). Processing an
+  attestation changes only the pool, which neither `ac_to_fg` nor `fg_attest` reads, so the flush
+  leaves what the FG update signs and queues unchanged (`fgSigned_heldDrain`,
+  `fgUpdate_outbox_heldDrain`).
+* **The stock schedule.** With `release ≡ true` no step makes `held` non-empty (the laws that keep
+  `held`), and with `held = []` the batch poll is the one of the stock node, releasing nothing more,
+  so every stock lemma about `poll` applies unchanged.
 
 Every step is proved. -/
 

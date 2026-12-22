@@ -52,8 +52,8 @@ def AdjacentViews (r : (epbsSystem ep V).Run) (u : Nat) (z : Time) : Prop :=
             Tally.walkDomain = some (x, d) →
             Extends Φ ⟨B.root, .pending⟩ x ∨ Extends Φ x ⟨B.root, .pending⟩)
 
-/-- **`heal_after_reset_of_proposal_views` with the HEAD targets given directly**: the honest
-HEADs of a post-drain proposal's slot target it, in place of the deadline casts. -/
+/-- **Healing after the reset, with the HEAD targets given directly**: the honest HEADs of a
+post-drain proposal's slot target it, in place of the deadline casts. -/
 theorem heal_after_reset_of_heads_views {g a z : Time} {u : Nat}
     (hd : DrainedAt ep r g a u z) (hclean : CleanRun r) (hadm : ∃ avail, Relayed r avail)
     (transfer : ShortHorizonParentTransfer r g a z)

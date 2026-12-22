@@ -6,10 +6,9 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 
 /-! # Final records queue no block forward
 
-A forward wrapper without a message (`f.2.1 = none`) is queued only when the node accepts a
-block. The records on a final node keep its FG blocks (`final_record`, `final_record_att`), so
-every forward they queue names a message (`final_record_fwd`, `final_releaseAll_fwd`,
-`gossip_final_fwd`). -/
+A forward wrapper without a message (`f.2.1 = none`) is queued only when the node accepts a block.
+The records on a final node keep its FG blocks (`final_record`, `final_record_att`), so every
+forward they queue names a message (`final_record_fwd`, `final_releaseAll_fwd`). -/
 
 public section
 

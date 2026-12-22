@@ -18,13 +18,13 @@ later than `t_{slot(ḡ)+1} > ḡ` (`slotOf_spec`).
 
 * `exists_call_of_public`: an awake honest node ticks at every public time of `[ḡ, b]`, and the
   first cut of the tick is a call at that time.
-* `call_before_of_public`: from `c_z` on, a call at a public `q ≥ τ + Δ` meets the relay deadline
-  of `τ`: the node's restarts up to `b` are at or before `t_{slot(ḡ)+1} ≤ c_z`.
-* `callLag_of_awake` (`hcall`, `λ = 2Δ`): `q = Δ·⌈(τ + Δ)/Δ⌉ < τ + 2Δ ≤ time m`, so the call is
-  at a cut `j < m`, also when `time m = τ + 2Δ`. A unit wait is not available: an engine tick
-  at a non-public time has no cut.
-* `snapshotCall_of_awake` (`hcallZ`): the call at the public `c_z + Δ`, before every cut
-  at or after `lo ≥ c_z + Δ + 1`.
+* From `c_z` on, a call at a public `q ≥ τ + Δ` meets the relay deadline of `τ`: the node's restarts
+  up to `b` are at or before `t_{slot(ḡ)+1} ≤ c_z`.
+* The call lag (`hcall`, `λ = 2Δ`): `q = Δ·⌈(τ + Δ)/Δ⌉ < τ + 2Δ ≤ time m`, so the call is at a cut
+  `j < m`, also when `time m = τ + 2Δ`. A unit wait is not available: an engine tick at a non-public
+  time has no cut.
+* The snapshot call (`hcallZ`): the call at the public `c_z + Δ`, before every cut at or after `lo ≥
+  c_z + Δ + 1`.
 * `snapshot_of_awake` (`hsnap`).
 
 Only the NoAdvance premise of the frame-window route stays: it holds for `T ≤ a_z`

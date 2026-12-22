@@ -8,12 +8,11 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # The outage reader: event timing below a regular gate
 
-Every event strictly before a regular gate tick at `g = ts(s) + 6Δ` happens by `g`, and its
-slot's timeout is by `ts(s + 1) + Δ = ts(s) + 5Δ < g`. So when the gate is no later than the
-outage window end `b₁ + (4k + 6)Δ`, every such event and its slot timeout are within the
-horizon-clipped window end (`outage_holder_window_of_regular_gate`), the `window` premise of the
-in-window holder line. At the first restored label the gate is within the window end
-(`outage_restored_gate_le_winEnd`); a later reader gate need not be. -/
+Every event strictly before a regular gate tick at `g = ts(s) + 6Δ` happens by `g`, and its slot's
+timeout is by `ts(s + 1) + Δ = ts(s) + 5Δ < g`. So when the gate is no later than the outage window
+end `b₁ + (4k + 6)Δ`, every such event and its slot timeout are within the horizon-clipped window
+end, the `window` premise of the in-window holder line. At the first restored label the gate is
+within the window end (`outage_restored_gate_le_winEnd`); a later reader gate need not be. -/
 
 public section
 

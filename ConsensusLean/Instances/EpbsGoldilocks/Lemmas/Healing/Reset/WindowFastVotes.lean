@@ -26,17 +26,16 @@ public section
 
 /-! # Fast locks carried by later honest votes, without a drain
 
-The joint induction (`ballotAbove_of_joint_sources`) over the joint fast locks of floor `σ`
-held by `z`, after the GST `g ≤ ts σ`, in a healthy run with network service to `z`. The carry
-step comes from a majority cover at each cast (`lockCarryCore_of_majorityCover`). At the first
-successor the cover is the lock writer's quorum relayed to the cast
-(`first_transfer_cover_of_service`); at later successors it is the previous slot's honest seats
-(`laterSlot_voterCover_of_service`). The FG fact at the cast (`FGAtCast`), the walk domain on the
-lock's line and the walk anchor (`ConfWalkDomainBefore`, `ConfAnchorBefore`) are named
-inputs, stated under the induction's hypotheses so that their suppliers use only strictly
-earlier events. The drained
-analogue is `highCarry_at` (FastCarry.lean). The stock analogue is the Carry/Later induction
-(Goldilocks/Lemmas/AC/Steps/Compatible/Later.lean; Milestones/Spec/AC/Premises.lean, Carry). -/
+The joint induction (`ballotAbove_of_joint_sources`) over the joint fast locks of floor `σ` held by
+`z`, after the GST `g ≤ ts σ`, in a healthy run with network service to `z`. The carry step comes
+from a majority cover at each cast. At the first successor the cover is the lock writer's quorum
+relayed to the cast (`first_transfer_cover_of_service`); at later successors it is the previous
+slot's honest seats (`laterSlot_voterCover_of_service`). The FG fact at the cast (`FGAtCast`), the
+walk domain on the lock's line and the walk anchor (`ConfWalkDomainBefore`, `ConfAnchorBefore`) are
+named inputs, stated under the induction's hypotheses so that their suppliers use only strictly
+earlier events. The drained analogue is `highCarry_at` (FastCarry.lean). The stock analogue is the
+Carry/Later induction (Goldilocks/Lemmas/AC/Steps/Compatible/Later.lean;
+Milestones/Spec/AC/Premises.lean, Carry). -/
 
 namespace Consensus.EpbsGoldilocks
 
@@ -55,8 +54,8 @@ private theorem extends_rootPending' {n : Nat} {Φ : Frame n} {b : Beacon n} (hb
 /-- **The written fast locks of floor `σ` held by `z`**: fast locks of slot at least `σ` with an
 honest writer (`WrittenBy`, `FastWriter`) before the holding cut `n`, held by `z`. The induction
 uses a lock only through its writer and the writer's counted ballot, so this family contains the
-joint fast locks (`writtenLock_of_jointHeld`) and the fast locks in the pre-state of any honest
-logged entry (`writtenLock_of_entry`). -/
+joint fast locks and the fast locks in the pre-state of any honest logged entry
+(`writtenLock_of_entry`). -/
 abbrev WrittenLock (r : (epbsSystem ep V).Run) (σ : Nat) (z : Time) : Lock → Nat → Prop :=
   fun l n => (∃ v k q x, WrittenBy r l n v k q x ∧ FastWriter r l v k q) ∧ l.fast = true ∧
     σ ≤ l.slot ∧ n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z
@@ -298,10 +297,10 @@ theorem writtenAny_sameSlot (hv : (epbsSystem ep V).Valid r)
     (writtenAny_counted hv hnc hnet hzH hH hCH hσ1 hgσ h₂).1
     (writtenAny_sameSlot_nodes hv hnc hnet hzH hCH hgσ' l₁ n₁ l₂ n₂ h₁ h₂ hs hsz)
 
-/-- **The majority cover for the written locks of any kind**, without a drain. Fast locks and
-later successors as `majorityCastCover_writtenLock`; at a slow lock's first successor, the
-regular writer's score set relayed into the cast's views (`regular_score_cover_at`, as in
-`majorityCastCover_confLock`), carried down to the lock's target below the confirmation. -/
+/-- **The majority cover for the written locks of any kind**, without a drain. Fast locks and later
+successors as in the module header; at a slow lock's first successor, the regular writer's score set
+relayed into the cast's views (`regular_score_cover_at`, as in `majorityCastCover_confLock`),
+carried down to the lock's target below the confirmation. -/
 theorem majorityCastCover_of_writtenAny (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hnet : NetService r g z)
     (hzH : z ≤ r.2.horizon)
@@ -512,13 +511,13 @@ theorem runExtends_of_joint_sourcesIH (hv : (epbsSystem ep V).Valid r)
 
 open Goldilocks in
 /-- **The FG fact at the cast for the written locks of any kind, in a frame window**
-(`fgAtCast_writtenLock` with `writtenAny_counted`). In a clean run with a
-frame window `[lo, hi]` from `ts σ` and the FG margin, every later honest cast by `z ≤ hi` of a
-written lock's successor has its frame's finalized block comparable with the lock's beacon `P`.
-The lock's counted ballot, cast inside the window, has a viable descendant `W` of `P` in its cast
-store (`emitted_target_viable_descendant`); the window puts every honest call's finalized block
-below `W` without the caster holding `W` (`floor_anc_of_frameWindow`); so the finalized block and
-`P` are two ancestors of `W`. Uses no induction fact. -/
+(`writtenAny_counted`). In a clean run with a frame window `[lo, hi]` from `ts σ` and the FG margin,
+every later honest cast by `z ≤ hi` of a written lock's successor has its frame's finalized block
+comparable with the lock's beacon `P`. The lock's counted ballot, cast inside the window, has a
+viable descendant `W` of `P` in its cast store (`emitted_target_viable_descendant`); the window puts
+every honest call's finalized block below `W` without the caster holding `W`
+(`floor_anc_of_frameWindow`); so the finalized block and `P` are two ancestors of `W`. Uses no
+induction fact. -/
 theorem fgAtCast_of_writtenAny (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {lo hi : Time} {M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hW : FrameWindow r lo hi M top J) (hclean : CleanRun r)

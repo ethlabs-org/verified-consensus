@@ -14,7 +14,6 @@ form the growing proofs use,
 (`twoK`). This module reads them at the constant honest set:
 
 * `committeeP_of_facts`: P over the AC projection;
-* `mayVote_iff_of_facts`: an honest node may vote in exactly its committees' slots (the gate);
 * `cs2_of_twoK`: CS2 against `committeeSize`. -/
 
 namespace Consensus.Goldilocks.Healing
