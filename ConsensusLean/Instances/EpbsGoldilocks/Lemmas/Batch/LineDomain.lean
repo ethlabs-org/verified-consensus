@@ -228,9 +228,11 @@ theorem highEntriesBelow_of_slots {st : Goldilocks.Store sp.toParams (Header sp.
   have := hc C hC
   omega
 
-/-- **High left entries on the line, from the targets of its rows.** At a reachable store whose
-certificates have rows in `G`, if every row in `G` above height `H` names a block comparable with `Pb`, then every held entry of height at least `H + 1` that a held
-descendant has left is comparable with `Pb`: leaving it took a certificate that names it (`ProtocolBlocks.entry_att_of_lt`). -/
+/-- **High left entries on the line, from honest targets.** At a reachable store whose certificates
+each have an attestation in `G`, if every attestation in `G` of a held block above height `H` names
+a block comparable with `Pb`, then every held entry of height at least `H + 1` that a held
+descendant has left is comparable with `Pb`: leaving it took a certificate naming it
+(`ProtocolBlocks.entry_att_of_lt`). -/
 theorem highEntries_comparable_of_line
     {st : Goldilocks.Store sp.toParams (Header sp.n)}
     {acp₀ : Header sp.n} (hr : st.Reachable acp₀) {G : Goldilocks.FG.Att sp.n → Prop}
@@ -254,14 +256,15 @@ theorem highEntries_comparable_of_line
   exact hT Y hY a ha haH (by omega) E hE (haT.trans hZT).symm
 
 /-- **(H1) and (H2) for the candidate at a voter's store** (the per-cast V2 core, `W = b`). In a
-bound reachable store whose blocks have slots at most `c ≤ b.slot + 1`, whose
-certificates have rows in `G`, rows in `G` above `hz` naming blocks comparable with `b`, and `b`'s
-state above `hz`, both reset obligations of `tryHead_target_extends_of_reset` hold. -/
+bound reachable store whose blocks have slots at most `c ≤ b.slot + 1` and whose certificates each
+have an attestation in `G`, with the attestations in `G` above `hz` naming blocks comparable with
+`b`, and `b`'s state above `hz`, both reset obligations of `tryHead_target_extends_of_reset`
+hold. -/
 theorem lineReset_of_store
     {st : Goldilocks.Store sp.toParams (Header sp.n)} {acp₀ : Header sp.n}
     (hr : st.Reachable acp₀) (hB : BoundTree st.tree) {c : Nat} (hc : ∀ B ∈ st.tree, B.slot ≤ c)
-    {b : Beacon sp.n} (hbc : c ≤ b.slot + 1) {G : Goldilocks.FG.Att sp.n → Prop}
-    (hG : st.CertRows G) {hz : Nat}
+    {b : Beacon sp.n} (hbc : c ≤ b.slot + 1)
+    {G : Goldilocks.FG.Att sp.n → Prop} (hG : st.CertRows G) {hz : Nat}
     (hT : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, G a → hz < a.h →
       ∀ E ∈ st.tree, E.root = a.T → st.Anc E b ∨ st.Anc b E)
     (hh : hz + 1 ≤ (st.σ b.root).h) :

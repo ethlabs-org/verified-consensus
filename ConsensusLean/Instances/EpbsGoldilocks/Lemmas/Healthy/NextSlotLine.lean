@@ -66,7 +66,8 @@ theorem castStore_lineReset_before (hv : (epbsSystem ep V).Valid r) {g aR : Time
     Goldilocks.Store.Growing.LineAboveReset st rh b ∧
       Goldilocks.Store.Growing.HighEntriesBelow st rh b := by
   refine AC.lineReset_of_store hr hB (c := b.slot + 1) (fun B hB' => hcut B (hsub hB')) le_rfl
-    (hD.bound.certRows_before hv hk.1 hk.2 hr hsub) (fun Y hY a ha hGa hah E hE hEr => ?_) (hσ ▸ hHigh)
+    (hD.bound.certRows_before hv hk.1 hk.2 hr hsub) (fun Y hY a ha hGa hah E hE hEr => ?_)
+    (hσ ▸ hHigh)
   obtain ⟨j', hj', t, x, hs, hx, hxm, hw⟩ := hGa hah
   exact (honestTargetsOnLineBefore_iff.mp hT j' hj' _ t x hs hx hw a hxm hah v (j + 1) hk.1 E
     (hsub hE) hEr b (hsub hb) rfl).imp (hanc E hE b hb) (hanc b hb E hE)

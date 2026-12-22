@@ -109,8 +109,8 @@ theorem castWalkDomain_supported {st : Store sp.toParams (Header sp.n)} {acp₀ 
 candidate's height bound). -/
 theorem walkDomain_of_frozen_rows_supported
     {st : Store sp.toParams (Header sp.n)}
-    {acp₀ : Header sp.n} (hr : st.Reachable acp₀)
-    {G : Goldilocks.FG.Att sp.n → Prop} (hq : st.CertRows G)
+    {acp₀ : Header sp.n} (hr : st.Reachable acp₀) {G : FG.Att sp.n → Prop}
+    (hG : st.CertRows G)
     {P T : Beacon sp.n} (hP : P ∈ st.tree) (hFP : st.Anc st.F P) (hT : T ∈ st.tree)
     (hPT : st.Anc P T) {H : Nat} (hTh : H + 1 ≤ (st.σ T.root).h) {A : State sp.n} {t : Time} :
     let Φ := eraseFrame st.toFrame
@@ -135,7 +135,7 @@ theorem walkDomain_of_frozen_rows_supported
       intro E hE C hC hET hEh hEC hlt
       by_cases hEP : st.Anc E P
       · exact Or.inl hEP
-      · obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := cast_left_entry_row hr hq hC hET (by omega) hEC hlt
+      · obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := cast_left_entry_row hr hG hC hET (by omega) hEC hlt
         obtain ⟨W, hW, hWS, hPW, hEW⟩ := hRow Y hY a ha haH (by omega) E hE haT.symm hEP
         exact Or.inr ⟨W, hW, hWS, trivial, hPW, hEW⟩)
   have hsub : st.toFrame.tree ⊆ st.tree := fun _ h => h.1
@@ -177,8 +177,8 @@ theorem cast_walk_domain_of_rows_supported (hv : (epbsSystem ep V).Valid r)
     {lT : Nat} (hlT : lT < a.slot)
     (hTx : ∃ x i, i ≤ r.2.events.length ∧ r.2.point.HonestAt x (r.2.cutTime i) ∧
       T ∈ (Reads.atCut r x i).node.fg.tree ∧ r.2.cutTime i ≤ 4 * r.1.ΔAC * lT + r.1.ΔAC)
-    {H : Nat} (hTh : H + 1 ≤ (st.σ T.root).h)
-    {G : Goldilocks.FG.Att (Fintype.card V) → Prop} (hquorum : st.CertRows G)
+    {H : Nat} (hTh : H + 1 ≤ (st.σ T.root).h) {G : FG.Att (Fintype.card V) → Prop}
+    (hG : st.CertRows G)
     {Q : Lock → Nat → Prop} (hC : CountedBefore r Q)
     (hrows : ∀ Y ∈ st.tree, ∀ att ∈ Y.fgPayload, G att → H < att.h →
       ∃ L n, n ≤ j ∧ Q L n ∧ L.slot ≤ a.slot ∧
@@ -225,7 +225,7 @@ theorem cast_walk_domain_of_rows_supported (hv : (epbsSystem ep V).Valid r)
   have hfull := cast_full_checks_of_early_cut hv hq ha (by omega) hkj hPk hPs
     hKeep hEnv hObs hkf hroot
   rw [hf] at hfull ⊢
-  refine walkDomain_of_frozen_rows_supported hr hquorum hP hFP hT hPT hTh ?_ ?_ ?_ hfull
+  refine walkDomain_of_frozen_rows_supported hr hG hP hFP hT hPT hTh ?_ ?_ ?_ hfull
   · intro B hB hFB hBP
     have hBk := anc_stored hv v (show k ≤ j + 1 by omega) hPk (hBP.mono hhi)
     exact ⟨⟨B, ⟨hB, hFB⟩, rfl⟩, Or.inl (cast_pending_stamp_of_early_cut hv hjl hkj hBk hkf hKeep)⟩
