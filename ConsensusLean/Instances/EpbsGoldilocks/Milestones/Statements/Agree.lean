@@ -89,8 +89,7 @@ def ProposerVotersAgree : Prop := ∀ (r : (epbsSystem ep V).Run),
   ∀ qy ∈ Reads.talliesAt r y j, qy.kind = .voter →
   ∀ h, qy.emittedHead = some h → h.slot = s + 1 →
   r.2.point.HonestAt p (max t qy.time) → r.2.point.HonestAt y qy.time →
-  (S.log r).Delivers (S.pt r) (fun u => max u (4 * Δ * s) + Δ - 1)
-    (fun u => max u (4 * Δ * s) + r.1.ΔFG - 1) (t + Δ - 1) →
+  (S.log r).Delivers (S.pt r) (fun u => max u (4 * Δ * s) + Δ - 1) (t + Δ - 1) →
   AdmissionSync ep r s State.heads qp.heads →
   C ∈ qy.frame.tree → {B ∈ qp.frame.tree | B.slot ≤ s} = {B ∈ qy.frame.tree | B.slot ≤ s} →
   (∀ B ∈ qp.frame.tree, B.slot ≤ s → opponents qy.frame qy.heads ⟨B.root,.pending⟩ ⊆

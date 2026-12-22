@@ -67,20 +67,19 @@ asked at every capability and index, provided or not, and the outage witness
 names no output; only `sleepyStress` and `badProposer` are gated by the provided
 outputs. -/
 structure RealizableActive (V : Type) [Fintype V] [DecidableEq V] : Prop where
-  sleepy : ∀ cap i (ΔAC ΔFG : Time), 1 < ΔAC → 1 < ΔFG → ∃ r, (Sys F V).WitnessAt ΔAC ΔFG r ∧
+  sleepy : ∀ cap i (ΔAC : Time), 1 < ΔAC → ∃ r, (Sys F V).WitnessAt ΔAC r ∧
     (Sys F V).SleepyLive (shapeProgress F V) K cap i r ∧ ProgressActive F K cap i 0 r.2
-  healthy : ∀ cap i (ΔAC ΔFG g : Time), 1 < ΔAC → 1 < ΔFG → ΔFG ≤ (K.params.fgDelay : Time) * ΔAC →
-    0 ≤ g → ∃ r, (Sys F V).WitnessAt ΔAC ΔFG r ∧
+  healthy : ∀ cap i (ΔAC g : Time), 1 < ΔAC → 0 ≤ g → ∃ r, (Sys F V).WitnessAt ΔAC r ∧
     (Sys F V).HealthyLive (shapeProgress F V) K cap i g r ∧
     SafeActive ((Sys F V).cDur K r) ((Sys F V).heal K cap i g r) ((Sys F V).pt r) ∧
     ProgressActive F K cap i ((Sys F V).ready K g r) r.2
   sleepyStress : ∀ cap, (cap = .available ∨ cap = .stable) → (O.output cap).isSome →
     ∀ k : Nat, 2 ≤ k → K.params.θ * ((k : ℚ) + 1) < (k : ℚ) →
-    ∃ i, ∀ ΔAC ΔFG : Time, 1 < ΔAC → 1 < ΔFG → ∃ r, (Sys F V).WitnessAt ΔAC ΔFG r ∧
+    ∃ i, ∀ ΔAC : Time, 1 < ΔAC → ∃ r, (Sys F V).WitnessAt ΔAC r ∧
       (Sys F V).SleepyLive (shapeProgress F V) K cap i r ∧
       ((Sys F V).pt r).AwakeAtMost k ∧ ProgressActive F K cap i 0 r.2
-  outage : ∀ (ΔAC ΔFG : Time) (k : Nat), 1 < ΔAC → 1 < ΔFG →
-    ∃ r T b₀ b₁, (Sys F V).WitnessAt ΔAC ΔFG r ∧
+  outage : ∀ (ΔAC : Time) (k : Nat), 1 < ΔAC →
+    ∃ r T b₀ b₁, (Sys F V).WitnessAt ΔAC r ∧
     (Sys F V).Outage (shapeProgress F V).toExternal K T b₀ b₁ r ∧
     OutageActive ((Sys F V).cDur K r) ((K.params.recovery : Time) * ΔAC) T b₀ b₁
       ((Sys F V).pt r) ∧ (k : Time) * ΔAC ≤ T
@@ -89,31 +88,31 @@ structure RealizableActive (V : Type) [Fintype V] [DecidableEq V] : Prop where
   proposer slot (`BadProposerEvery`). A requirement that needs an honest
   ready proposer in every slot (e.g. `recur ⟨single, 1⟩`) fails here. Not
   part of L0 `Realizable` (L0 has no proposers). -/
-  badProposer : ∀ cap, (O.output cap).isSome → ∀ (ΔAC ΔFG g : Time), 1 < ΔAC → 1 < ΔFG →
-    ΔFG ≤ (K.params.fgDelay : Time) * ΔAC → 0 ≤ g →
-    ∃ i r, (Sys F V).WitnessAt ΔAC ΔFG r ∧
+  badProposer : ∀ cap, (O.output cap).isSome → ∀ (ΔAC g : Time), 1 < ΔAC →
+    0 ≤ g →
+    ∃ i r, (Sys F V).WitnessAt ΔAC r ∧
       (Sys F V).HealthyLive (shapeProgress F V) K cap i g r ∧
       ProgressActive F K cap i ((Sys F V).ready K g r) r.2 ∧ BadProposerEvery F K cap i r.2
   /-- Growth, sleepy (L0 `Realizable.sleepyGrowth`, with an active progress
   window). -/
-  sleepyGrowth : ∀ cap i (ΔAC ΔFG : Time), 1 < ΔAC → 1 < ΔFG → ∃ r, (Sys F V).Valid r ∧
-    ¬ (Sys F V).Excuse r ∧ ((Sys F V).pt r).env.ΔAC = ΔAC ∧ ((Sys F V).pt r).env.ΔFG = ΔFG ∧
+  sleepyGrowth : ∀ cap i (ΔAC : Time), 1 < ΔAC → ∃ r, (Sys F V).Valid r ∧
+    ¬ (Sys F V).Excuse r ∧ ((Sys F V).pt r).env.ΔAC = ΔAC ∧
     (Sys F V).SleepyLive (shapeProgress F V) K cap i r ∧
     GrowthActive ((Sys F V).cDur K r) 0 ((Sys F V).lat K cap i r) ((Sys F V).pt r) ∧
     ProgressActive F K cap i 0 r.2
   /-- Growth, healthy (L0 `Realizable.healthyGrowth`, with an active progress
   window). -/
-  healthyGrowth : ∀ cap i (ΔAC ΔFG g : Time), 1 < ΔAC → 1 < ΔFG →
-    ΔFG ≤ (K.params.fgDelay : Time) * ΔAC → 0 ≤ g → ∃ r, (Sys F V).Valid r ∧
-    ¬ (Sys F V).Excuse r ∧ ((Sys F V).pt r).env.ΔAC = ΔAC ∧ ((Sys F V).pt r).env.ΔFG = ΔFG ∧
+  healthyGrowth : ∀ cap i (ΔAC g : Time), 1 < ΔAC →
+    0 ≤ g → ∃ r, (Sys F V).Valid r ∧
+    ¬ (Sys F V).Excuse r ∧ ((Sys F V).pt r).env.ΔAC = ΔAC ∧
     (Sys F V).HealthyLive (shapeProgress F V) K cap i g r ∧
     GrowthActive ((Sys F V).cDur K r) ((Sys F V).heal K cap i g r) ((Sys F V).lat K cap i r)
       ((Sys F V).pt r) ∧
     ProgressActive F K cap i ((Sys F V).ready K g r) r.2
   /-- Growth, outage (L0 `Realizable.outageGrowth`). -/
-  outageGrowth : ∀ (ΔAC ΔFG : Time) (k : Nat), 1 < ΔAC → 1 < ΔFG →
+  outageGrowth : ∀ (ΔAC : Time) (k : Nat), 1 < ΔAC →
     ∃ r T b₀ b₁ u κ, (Sys F V).Valid r ∧ ¬ (Sys F V).Excuse r ∧
-    ((Sys F V).pt r).env.ΔAC = ΔAC ∧ ((Sys F V).pt r).env.ΔFG = ΔFG ∧
+    ((Sys F V).pt r).env.ΔAC = ΔAC ∧
     (Sys F V).Outage (shapeProgress F V).toExternal K T b₀ b₁ r ∧
     OutageActive ((Sys F V).cDur K r) ((K.params.recovery : Time) * ΔAC) T b₀ b₁
       ((Sys F V).pt r) ∧ (k : Time) * ΔAC ≤ T ∧ ((Sys F V).pt r).Ready ((Sys F V).cDur K r) u T ∧

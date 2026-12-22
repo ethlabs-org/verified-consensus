@@ -22,10 +22,10 @@ release gap `R`, and the outer gap `X`.
 * **Assumptions** (`ContractAssumptions`): the FG delay in slots `fgSlots ≥ 2` and the timeout
   `3·finalSlots ≤ δ_t`, where `finalSlots = ⌈(6 + fgDelay + R + G)/4⌉`. Each validator has a
   public signing appointment within the signing-gap bound and a release time within the
-  release-gap bound. Healthy runs have
-  `6·ΔAC + ΔFG ≤ 4·fgSlots·ΔAC` (the contract's FG delay
-  bound is `fgDelay = 4·fgSlots − 6`): the FG attestations of a round reach every node within
-  `fgSlots` slots, the paper's `c_F = ⌈(6Δ + Δ_F)/(4Δ)⌉ ≤ fgSlots`. `Setup` fixes the genesis root,
+  release-gap bound. In healthy runs, FG
+  attestations arrive within `fgDelay = 4·fgSlots − 6` message delays, so those of a round reach
+  every node within `fgSlots` slots. The paper's FG delay `Δ_F` is any bound with
+  `c_F = ⌈(6Δ + Δ_F)/(4Δ)⌉ ≤ fgSlots`. `Setup` fixes the genesis root,
   `δ_t`, the lock window `k ≥ 2`, the fast increment `c ≥ 2` (read by no coefficient), the
   optimistic switch (on by default; read by no coefficient), the deep-source depth `D` (off by
   default), the FG quorum rule (stock in all three statements), vote binding, signing calendar and
@@ -63,7 +63,7 @@ open Consensus.Model (Public)
 def healthyDrainLen (S : Setup) (X : ℕ+) : Nat := 2 * S.k + X
 
 /-- Fixed FG delay, signing-gap and timeout assumptions. `fgSlots` is the FG delay in slots
-(`4ΔAC` each): the healthy regime assumes `6·ΔAC + ΔFG ≤ 4·fgSlots·ΔAC` (`fgDelay`), the
+(`4ΔAC` each): in the healthy regime FG attestations arrive within `fgDelay` message delays, the
 paper's `c_F ≤ fgSlots`; the timeout pays the route-A window including the signing wait. The final
 pattern is determined by these, not chosen by a caller; outer gaps never enter the timeout
 bound. The contract fixes the outage look-back at `η = 12k + 7`, independently of these
@@ -93,8 +93,9 @@ structure ContractAssumptions (S : Setup) where
         44 * (3 * ((6 + (4 * fgSlots - 6) + releaseGap + signGap + 3) / 4) + 2) ≤ 4 * D := by
     intro _ h; cases h
 
-/-- The contract's FG delay bound `4·fgSlots − 6` (positive, `fgSlots ≥ 2`): the healthy regime's
-`ΔFG ≤ (4·fgSlots − 6)·ΔAC` is `6·ΔAC + ΔFG ≤ 4·fgSlots·ΔAC`. -/
+/-- The delay within which FG attestations arrive in the healthy regime, `4·fgSlots − 6` message
+delays (positive, `fgSlots ≥ 2`). With the 6 delays of a round before them, that is `fgSlots`
+slots. -/
 def ContractAssumptions.fgDelay {S : Setup} (A : ContractAssumptions S) : ℕ+ :=
   ⟨4 * A.fgSlots - 6, by have := A.two_le_fgSlots; omega⟩
 
@@ -181,9 +182,9 @@ Final progress is the chosen local pattern at every positive outer gap the deep-
 admits (`DeepAdmits`; every gap for the stock setup). One shared gap `X` indexes every row.
 An abbreviation exposes the index type for the adapter signatures.
 
-* FG delay bound `A.fgDelay = 4·fgSlots − 6`: the healthy regime assumes
-  `ΔFG ≤ (4·fgSlots − 6)·ΔAC`, i.e. `6·ΔAC + ΔFG ≤ 4·fgSlots·ΔAC` (an envelope, never a
-  deadline; final gap `finalSlots` also accounts for signing and release waits).
+* slow delay `A.fgDelay = 4·fgSlots − 6`: in the healthy regime FG attestations arrive within
+  that many message delays (the final gap `finalSlots` also accounts for signing and release
+  waits).
 
 Outage numbers (slot `4ΔAC`; slow arming only):
 * arming lag `4k + 6`: the label before the outage label (`k + 1½` slots before `b₀`) is fully
@@ -217,7 +218,7 @@ abbrev goldilocksContract {S : Setup} (A : ContractAssumptions S)
       (latency := fun cap X => C.latency cap X.1) with
     η := 12 * S.k + 7
     recovery := 9
-    fgDelay := A.fgDelay
+    slowDelay := A.fgDelay
     ahead := 5
     committeeAhead := 5 }
   progress := fun cap X =>

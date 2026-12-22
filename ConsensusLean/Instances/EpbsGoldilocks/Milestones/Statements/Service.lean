@@ -65,7 +65,6 @@ def AcceptedBy (y : V) (j q : Nat) (effective : Time) (B : Beacon (Fintype.card 
 /-- Pre-stop service cuts off at the recipient deadline, not at the call's time.
 Only messages require an AC call. Neither row imposes signed FG service. -/
 structure ACServiceBefore (b : Time) : Prop where
-  deltaF : 0 < r.1.ΔFG
   message : ∀ x i m, r.2.point.HonestAt x (evtTime r i) → SendOrAdmitAt r x i m →
     0 ≤ evtTime r i → ∀ y j q e ℓ, r.2.point.HonestAt y (evtTime r j) →
     (eventLog r y j)[q]? = some e → e.cut = .ac ℓ →

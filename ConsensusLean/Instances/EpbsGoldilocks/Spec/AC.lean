@@ -25,6 +25,12 @@ structure EpbsParams where
   /-- Public ingress budget, clipped to the environment's delivery bound. -/
   builderDelay : Nat := 0
 
+/-- The delay within which FG attestations arrive in the healthy regime, `4·fgSlots − 6` message
+delays (positive, `fgSlots ≥ 2`). With the 6 delays of a round before them, that is `fgSlots`
+slots. -/
+def EpbsParams.fgDelay (ep : EpbsParams) : ℕ+ :=
+  ⟨4 * ep.fgSlots - 6, by have := ep.two_le_fgSlots; omega⟩
+
 /-- A durable lock identifies a status child, never just its beacon root. -/
 structure Lock where
   target : Node

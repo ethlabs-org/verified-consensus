@@ -14,14 +14,14 @@ follow those fractions. Optimality is a conjunct of the Goldilocks headline, not
 
 **The setting.** There are *n* validators, each with one signing key. Some are *faulty*: the adversary controls them completely and knows everything, but cannot forge honest signatures. The set of faulty validators can grow during a run. A compromise is immediate and permanent, and from then on the adversary holds the validator's ordinary key. It can sign anything with that key, including objects that claim an earlier slot, while what the validator did while honest stays honest. A constant set is the static adversary. Honest validators can be *asleep* (offline) and wake up later. Clients submit transactions to awake honest validators. Each honest validator *reads* chains from its local view; Goldilocks gives two reads: the **confirmed** chain (from the available chain) and the **finalized** chain (from the finality gadget).
 
-**The network.** Time is discrete. A message an honest validator sends at time *t* reaches every honest validator that stays awake, within a delay bound: `ΔAC` for ordinary messages and transactions, and `ΔFG` for finality-gadget attestations. Before the *global stabilization time* (GST) the network can be asynchronous; afterwards the bounds hold. A validator that wakes up is sent again what it missed, within the same bound.
+**The network.** Time is discrete. A message an honest validator sends at time *t* reaches every honest validator that stays awake within the delay bound `ΔAC`, and so do transactions. The exception is finality-gadget attestations sent on their own, or in a relay that carries only attestations: only the healthy regime promises that they arrive, within (4·`fgSlots` − 6)·`ΔAC` after both their sending and the GST. Before the *global stabilization time* (GST) the network can be asynchronous; afterwards the bounds hold. A validator that wakes up is sent again what it missed, within the same bound.
 
 **The regimes.** Each guarantee holds in a stated set of conditions, called a regime:
 
 | Regime | Network | Participation |
 |---|---|---|
 | sleepy | synchronous from the start | at every time `t`, *ready* validators still honest at `min (t + ahead·ΔAC) horizon` outnumber the validators compromised by then, in the population and in every nonempty selected committee (no look-back) (Goldilocks proof target: `ahead = 5`); under constant faults, the faulty ones (a validator is ready after a short awake catch-up period) |
-| healthy | synchronous after a GST, and `ΔFG` is at most (4·`fgSlots` − 6)·`ΔAC` | fewer than *n*/3 faulty, and fewer than half of each committee selected after the GST, charged at the horizon; every honest validator awake after the GST |
+| healthy | synchronous after a GST, and finality-gadget attestations arrive within (4·`fgSlots` − 6)·`ΔAC` | fewer than *n*/3 faulty, and fewer than half of each committee selected after the GST, charged at the horizon; every honest validator awake after the GST |
 | outage | one bounded period of asynchrony | at every run time, η-sleepy participation (θ = ½) in the population and every nonempty committee selected in the look-back: validators ready with catch-up `max (19ΔAC) (η·ΔAC − 1)` outnumber faulty validators plus the other honest validators awake anywhere in the look-back, with faults charged at `min (t + 5ΔAC) horizon`; Goldilocks sets `η = 12k + 7`, and selection times are clamped at zero. Validators may fall asleep; readers retain catch-up `19ΔAC` |
 
 **The guarantees.** For Goldilocks, certified against a growing adversary (faults that only grow over a run), which includes constant faults.
@@ -54,7 +54,7 @@ The definition also rules out vacuous protocols: a protocol that never sends any
 | Protocol concept | Where it is in Lean |
 |---|---|
 | validators, keys, signatures, the adversary, every possible execution | the execution model, [`ConsensusLean/Spec/Model/`](ConsensusLean/Spec/Model/) |
-| network delays `ΔAC` and `ΔFG`, GST, awake and asleep | [`ConsensusLean/Spec/Problem/Network.lean`](ConsensusLean/Spec/Problem/Network.lean) |
+| network delay `ΔAC`, slow messages, GST, awake and asleep | [`ConsensusLean/Spec/Problem/Network.lean`](ConsensusLean/Spec/Problem/Network.lean) |
 | the regimes and the guarantees | [`ConsensusLean/Spec/Correct.lean`](ConsensusLean/Spec/Correct.lean) (`RunTable`, `Correct`) |
 | slots, proposers, blocks, votes, how a node handles them | a **chain shape**, [`ConsensusLean/Spec/Shape/`](ConsensusLean/Spec/Shape/) |
 | the conditions a chain shape must meet: chain-level safety and liveness claims, sensible numbers, enough proposer opportunities | the **obligations**, `ShapeObligations` ([`Spec/Shape/Obligations.lean`](ConsensusLean/Spec/Shape/Obligations.lean)) |

@@ -110,8 +110,8 @@ role (whatever it carries). -/
 def IsFGAttObj {n : Nat} (o : Object n) : Prop :=
   ∃ a, o.msg = .data (.fg a) ∧ o.auth = .signed a.val .fg
 
-/-- **The FG attestation objects** (`Model.Protocol.isFGAtt`, delivered strictly before the FG
-delay `ΔFG`): a signed FG attestation object (`IsFGAttObj`), and an unsigned relay wrapper whose
+/-- **The FG attestation objects**, the slow messages of ePBS (`Model.Protocol.slow`): a signed
+FG attestation object (`IsFGAttObj`), and an unsigned relay wrapper whose
 carried list is nonempty and consists of signed FG attestation objects only. Every other object is
 delivered strictly before `ΔAC`, including the empty relay wrapper and a relay wrapper that also
 carries AC objects. As in stock Goldilocks, attestations relayed together with an AC object get
@@ -470,7 +470,7 @@ noncomputable def epbsFamily (ep : EpbsParams) : Model.ProtocolFamily epbsSchema
     conflicts := fun o u => match o.msg,u.msg with
       | .data (.fg a),.data (.fg b) => decide (Goldilocks.FG.slashable a b)
       | _,_ => false
-    isFGAtt := Wire.isFGAtt }
+    slow := Wire.isFGAtt }
 
 noncomputable abbrev epbsSystem (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] :=
   Model.sysOf epbsSchema (epbsFamily ep) V

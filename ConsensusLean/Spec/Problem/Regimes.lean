@@ -14,7 +14,7 @@ The other numbers are instance numbers that the reviewer reads;
 they are not bounded: the generic outage witness of the realizability proofs
 assumes of a shape contract's numbers only `Admissible`, so every `η`, `lag`,
 `recovery` and every `budget ≥ 1` is realizable there (with
-enough validators to satisfy `Params.Room`, `ΔAC, ΔFG > 1`, on every window `(T, [b₀, b₁))` with
+enough validators to satisfy `Params.Room`, `ΔAC > 1`, on every window `(T, [b₀, b₁))` with
 `OutageTimes` (`0 ≤ T`, `T + lag·ΔAC ≤ b₀`, `b₁ ≤ b₀ + budget·ΔAC`), `T < b₀` and
 `b₀ + ΔAC ≤ b₁`, and a horizon at or after `b₁ + recovery·ΔAC`). The direction of
 each, for a larger value:
@@ -37,14 +37,10 @@ each, for a larger value:
 * look-aheads `ahead`, `committeeAhead`: population and committee participation are
   charged with later faults, and validators compromised by then leave the honest
   support, a stronger premise (`EnvPoint.retain`; `0`: current faults);
-* FG delay bound `fgDelay`: the healthy regime assumes `ΔFG ≤ fgDelay·ΔAC`, so a
-  larger bound weakens that premise (it admits slower FG attestations) and strengthens the
-  claims; it is an upper envelope of the FG delay `ΔFG` for the coefficients, never
-  a deadline (FG attestations are delivered strictly before `ΔFG` itself, `CommLog.PSync`)
-  and never an order between the delays (`ΔFG < ΔAC` is allowed).
+* slow delay `slowDelay`: the healthy regime owes slow messages within `slowDelay·ΔAC`, so a
+  larger number weakens that premise and strengthens the claims.
 
-The sleepy and outage regimes carry no FG delay bound: they are stated at every FG
-delay `ΔFG > 0` (whether sleepy needs a bound on `ΔFG` is an open audit question).
+The sleepy and outage regimes owe nothing for slow messages.
 
 The three regimes (`System.Sleepy`, `System.Healthy`, `System.Outage`) and
 the run quantities they use (`System.cDur`, `heal`, `ready`, `lat`) are read
@@ -54,7 +50,7 @@ every nonnegative selection time in its look-back. The GST is a parameter
 of the regimes, not of the environment; an outage run is partially
 synchronous with GST `b₁`, so the after-GST entries apply with `g = b₁` when their
 other premises hold: `Outage` supplies only the `PSync b₁` part of `Healthy`,
-not `HealthyOn` (participation and the fault bound) or the FG delay bound. -/
+not `HealthyOn` (participation and the fault bound) or the arrival of slow messages. -/
 
 namespace Consensus
 
@@ -85,12 +81,9 @@ structure Params (Idx : Type) where
   heal : Capability → Idx → Nat
   /-- Transaction latency per capability and index. -/
   latency : Capability → Idx → Nat
-  /-- FG delay bound `fgDelay ≥ 1`, a `ΔAC`-coefficient: the healthy regime assumes
-  `ΔFG ≤ fgDelay·ΔAC` (`System.Healthy`). Unlike the other numbers, a larger bound weakens that
-  premise (it admits slower FG attestations) and so strengthens the claims. An upper envelope of
-  the FG delay for the coefficients, not an order between the delays (`ΔFG < ΔAC` is allowed),
-  and never a deadline (FG attestations are delivered strictly before `ΔFG`). -/
-  fgDelay : ℕ+
+  /-- Slow messages arrive within `slowDelay·ΔAC` in the healthy regime. A larger number weakens
+  that premise and so strengthens the claims. -/
+  slowDelay : ℕ+
   /-- Participation look-ahead `ahead·ΔAC` of the sleepy and η-sleepy budgets:
   participation at `t` is counted against the validators compromised by
   `t + ahead·ΔAC` (clamped to the horizon, `EnvPoint.lookAhead`), and only
@@ -105,9 +98,9 @@ namespace Params
 variable {Idx : Type}
 
 /-- The standard thresholds `θ = ½`, `β = ⅓`, `βK = ½`, `α = ⅓`,
-look-back, look-aheads and recovery delay `0`, and FG delay bound `1` (an
+look-back, look-aheads and recovery delay `0`, and slow delay `1` (an
 instance sets them with
-`{ standard … with η := k, recovery := D, fgDelay := r }`). -/
+`{ standard … with η := k, recovery := D, slowDelay := r }`). -/
 def standard (catchUp lag budget : Nat) (heal latency : Capability → Idx → Nat) :
     Params Idx where
   catchUp := catchUp
@@ -121,7 +114,7 @@ def standard (catchUp lag budget : Nat) (heal latency : Capability → Idx → N
   recovery := 0
   heal := heal
   latency := latency
-  fgDelay := 1
+  slowDelay := 1
   ahead := 0
 
 /-- Admissible numbers allow realizable participation and positive fault bounds.
@@ -273,12 +266,12 @@ def Sleepy (X : External S) (K : Contract Prog) (r : S.Run) : Prop :=
 /-- **Healthy from GST `g`**: partial synchrony with GST `g`, fewer than
 `β·n` validators compromised by the horizon, and full participation: every
 validator honest at a time of `[max g 0, horizon]` is awake then (awake, not
-ready: readiness restricts readers and progress only); and the FG delay is within its bound,
-`ΔFG ≤ fgDelay·ΔAC`. Each nonempty committee selected in `[max g 0, horizon]`
+ready: readiness restricts readers and progress only); and slow messages arrive within
+`slowDelay·ΔAC`. Each nonempty committee selected in `[max g 0, horizon]`
 has fewer than fraction `βK` compromised members, charged at the horizon. -/
 def Healthy (X : External S) (K : Contract Prog) (g : Time) (r : S.Run) : Prop :=
   (S.log r).PSync (S.pt r) g ∧ (S.pt r).HealthyOn K.params.β g (S.pt r).horizon ∧
-    (S.pt r).env.ΔFG ≤ (K.params.fgDelay : Time) * (S.pt r).env.ΔAC ∧
+    (S.log r).SlowWithin (S.pt r) ((K.params.slowDelay : Time) * (S.pt r).env.ΔAC) g ∧
     (S.pt r).CommitteeHealthyOn (X.selected (S.pt r).env (X.ext r)) K.params.βK
       (max g 0) (S.pt r).horizon
 
