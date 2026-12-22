@@ -28,27 +28,9 @@ option weak.linter.unusedTactic = false
 option lean_lib Challenge weak.linter.style.longLine = false
 
 ## ConsensusLean.Init
-## ConsensusLean.Spec.Blocks.Chains
+## ConsensusLean.ProtocolBlocks.Spec.Blocks
 def Consensus.Blocks.Chain : Type → Type := fun Info => List.{0} (Consensus.Blocks.Header Info)
   #2330190150/2403974282
-def Consensus.Blocks.Chain.Linked : {Info : Type} → (Consensus.Blocks.Header Info → Nat) → Consensus.Blocks.Chain Info → Prop := fun {Info} hash c => Consensus.Blocks.Chain.LinkedFrom hash Consensus.Blocks.ParentRef.root c
-  #904129618/1802867706
-def Consensus.Blocks.Chain.LinkedFrom : {Info : Type} → (Consensus.Blocks.Header Info → Nat) → Consensus.Blocks.ParentRef → Consensus.Blocks.Chain Info → Prop := fun {Info} hash x x_1 => List.brecOn.{1, 0} (motive := fun x => Consensus.Blocks.ParentRef → Prop) x_1 (Consensus.Blocks.Chain.LinkedFrom._f hash) x
-  #2786396916/1050895971
-def Consensus.Blocks.Chain.LinkedFrom._f #3205424033/1026556628
-def Consensus.Blocks.Chain.LinkedFrom._sunfold #2786396916/2842488883
-def Consensus.Blocks.Chain.LinkedFrom._unsafe_rec #2786396916/4261135163
-def Consensus.Blocks.Chain.LinkedFrom.match_1 #4114685524/4192639386
-def Consensus.Blocks.Chain.PosFrom : {Info : Type} → Nat → Consensus.Blocks.Chain Info → Prop := fun {Info} x x_1 => List.brecOn.{1, 0} (motive := fun x => Nat → Prop) x_1 Consensus.Blocks.Chain.PosFrom._f x
-  #3937111457/810781579
-def Consensus.Blocks.Chain.PosFrom._f #2332851470/1013714173
-def Consensus.Blocks.Chain.PosFrom._sunfold #3937111457/3634812839
-def Consensus.Blocks.Chain.PosFrom._unsafe_rec #3937111457/3864595774
-def Consensus.Blocks.Chain.PosFrom.match_1 #1387138113/1366185582
-def Consensus.Blocks.Chain.PosIncreasing : {Info : Type} → Consensus.Blocks.Chain Info → Prop := fun {Info} c => Consensus.Blocks.Chain.PosFrom 0 c
-  #430892034/3366869462
-def Consensus.Blocks.Chain.Provenant : {Info : Type} → {n : Nat} → {Role Body : Type} → Set.{0} (Consensus.Model.Obj n Role (Consensus.Blocks.Header Info) Body) → (Consensus.Blocks.Header Info → Role → Prop) → Consensus.Blocks.Chain Info → Prop := fun {Info} {n} {Role Body} seen ok c => ∀ (h : Consensus.Blocks.Header Info), Membership.mem.{0, 0} c h → Exists.{1} fun k => Exists.{1} fun r => Exists.{1} fun cs => And (ok h r) (Membership.mem.{0, 0} seen (Consensus.Model.Obj.mk (Consensus.Model.Auth.signed k r) (Consensus.Model.Msg.item h) cs))
-  #4191389415/162608403
 induct Consensus.Blocks.Header : Type → Type
   #2330190150/-
 def Consensus.Blocks.Header._sizeOf_1 #1006006710/2972647125
@@ -120,6 +102,10 @@ ctor Consensus.Blocks.ParentRef.root : Consensus.Blocks.ParentRef
 def Consensus.Blocks.ParentRef.root.elim : {motive : Consensus.Blocks.ParentRef → Sort u} → (t : Consensus.Blocks.ParentRef) → Eq.{1} t.ctorIdx 0 → motive Consensus.Blocks.ParentRef.root → motive t := fun {motive} t h root => Consensus.Blocks.ParentRef.ctorElim.{u} 0 t ⋯ (PULift.up.{u, u} root)
   #3725604950/418313001
 theorem Consensus.Blocks.ParentRef.root.sizeOf_spec #4222069835/-
+def Consensus.Blocks.decodeTxs : Nat → List.{0} Consensus.Tx := fun n => Option.getD.{0} (Encodable.decode.{0} n) List.nil.{0}
+  #2228169644/738367264
+def Consensus.Blocks.encodeTxs : List.{0} Consensus.Tx → Nat := fun xs => Encodable.encode.{0} xs
+  #4261788139/3703561008
 theorem Consensus.Blocks.instCountableHeader : ∀ {Info : Type} [Countable.{1} Info], Countable.{1} (Consensus.Blocks.Header Info)
   #2450652715/-
 theorem Consensus.Blocks.instCountableParentRef : Countable.{1} Consensus.Blocks.ParentRef
@@ -146,15 +132,123 @@ def Consensus.Blocks.instDecidableEqParentRef.decEq.match_1 #3814663127/17780388
 def Consensus.Blocks.instReprParentRef : Repr.{0} Consensus.Blocks.ParentRef := Repr.mk.{0} Consensus.Blocks.instReprParentRef.repr
   #1821171690/4016315286
 def Consensus.Blocks.instReprParentRef.repr : Consensus.Blocks.ParentRef → Nat → Std.Format := fun x prec => Consensus.Blocks.instReprParentRef.repr.match_1✝.{1} (fun x => Std.Format) x (fun _ => Repr.addAppParen (Std.Format.nest (ite.{1} (GE.ge.{0} prec 1024) 1 2) (Std.Format.text "Consensus.Blocks.ParentRef.root")).group prec) fun a => Repr.addAppParen (Std.Format.nest (ite.{1} (GE.ge.{0} prec 1024) 1 2) (HAppend.hAppend.{0, 0, 0} (HAppend.hAppend.{0, 0, 0} (Std.Format.text "Consensus.Blocks.ParentRef.digest") Std.Format.line) (reprArg.{0} a))).group prec
-  #29127872/3911954711
-def _private.ConsensusLean.Spec.Blocks.Chains.0.Consensus.Blocks.instReprParentRef.repr.match_1 #3191845119/866161350
-## ConsensusLean.Spec.Blocks.Payload
-def Consensus.Blocks.decodeTxs : Nat → List.{0} Consensus.Tx := fun n => Option.getD.{0} (Encodable.decode.{0} n) List.nil.{0}
-  #2228169644/738367264
-def Consensus.Blocks.encodeTxs : List.{0} Consensus.Tx → Nat := fun xs => Encodable.encode.{0} xs
-  #4261788139/3703561008
+  #29127872/2953473694
 def Consensus.Blocks.ledgerOf : {Info : Type} → Consensus.Blocks.Chain Info → Consensus.Ledger := fun {Info} c => List.eraseDups.{0} (List.flatMap.{0, 0} (Function.comp.{1, 1, 1} Consensus.Blocks.decodeTxs Consensus.Blocks.Header.input) c)
   #3461060320/2992035079
+def _private.ConsensusLean.ProtocolBlocks.Spec.Blocks.0.Consensus.Blocks.instReprParentRef.repr.match_1 #3191845119/866161350
+## ConsensusLean.ProtocolBlocks.Spec.Roles
+induct Consensus.Shape.ShapeDuty : Type → Type
+  #2330190150/-
+def Consensus.Shape.ShapeDuty._sizeOf_1 #606251172/2500653210
+def Consensus.Shape.ShapeDuty._sizeOf_inst #217055022/379336276
+ctor Consensus.Shape.ShapeDuty.act : {Kind : Type} → Consensus.Blocks.Slot → Kind → Consensus.Shape.ShapeDuty Kind
+  #4081528429/-
+def Consensus.Shape.ShapeDuty.act.elim : {Kind : Type} → {motive : Consensus.Shape.ShapeDuty Kind → Sort u} → (t : Consensus.Shape.ShapeDuty Kind) → Eq.{1} t.ctorIdx 1 → ((s : Consensus.Blocks.Slot) → (k : Kind) → motive (Consensus.Shape.ShapeDuty.act s k)) → motive t := fun {Kind} {motive} t h act => Consensus.Shape.ShapeDuty.ctorElim.{u} 1 t ⋯ (PULift.up.{u, u} act)
+  #2997100066/3354325041
+theorem Consensus.Shape.ShapeDuty.act.inj #315923319/-
+theorem Consensus.Shape.ShapeDuty.act.injEq #367256010/-
+def Consensus.Shape.ShapeDuty.act.noConfusion : {Kind : Type} → {P : Sort u} → {s : Consensus.Blocks.Slot} → {k : Kind} → {s' : Consensus.Blocks.Slot} → {k' : Kind} → Eq.{1} (Consensus.Shape.ShapeDuty.act s k) (Consensus.Shape.ShapeDuty.act s' k') → (Eq.{1} s s' → HEq.{1} k k' → P) → P := fun {Kind} {P} {s} {k} {s'} {k'} eq k_1 => id.{u} (@Consensus.Shape.ShapeDuty.noConfusion.{u} P Kind (Consensus.Shape.ShapeDuty.act s k) Kind (Consensus.Shape.ShapeDuty.act s' k') ⋯ ⋯ k_1)
+  #3299738841/4122632496
+theorem Consensus.Shape.ShapeDuty.act.sizeOf_spec #2457357404/-
+def Consensus.Shape.ShapeDuty.casesOn : {Kind : Type} → {motive : Consensus.Shape.ShapeDuty Kind → Sort u} → (t : Consensus.Shape.ShapeDuty Kind) → ((s : Consensus.Blocks.Slot) → (hs : LT.lt.{0} 0 s) → motive (Consensus.Shape.ShapeDuty.propose s hs)) → ((s : Consensus.Blocks.Slot) → (k : Kind) → motive (Consensus.Shape.ShapeDuty.act s k)) → ((t : Nat) → motive (Consensus.Shape.ShapeDuty.pollPropose t)) → ((t : Nat) → motive (Consensus.Shape.ShapeDuty.poll t)) → motive t := fun {Kind} {motive} t propose act pollPropose poll => Consensus.Shape.ShapeDuty.rec.{u} (fun s hs => propose s hs) (fun s k => act s k) (fun t => pollPropose t) (fun t => poll t) t
+  #2008150603/1926619250
+def Consensus.Shape.ShapeDuty.ctorElim : {Kind : Type} → {motive : Consensus.Shape.ShapeDuty Kind → Sort u} → (ctorIdx : Nat) → (t : Consensus.Shape.ShapeDuty Kind) → Eq.{1} ctorIdx t.ctorIdx → Consensus.Shape.ShapeDuty.ctorElimType.{u} ctorIdx → motive t := fun {Kind} {motive} ctorIdx t h k => Consensus.Shape.ShapeDuty.casesOn.{u} (motive := fun t => Eq.{1} ctorIdx t.ctorIdx → motive t) t (fun s hs h => PULift.down.{u, u} (Eq.ndrec.{max 1 u, 1} k h) s hs) (fun s k_1 h => PULift.down.{u, u} (Eq.ndrec.{max 1 u, 1} k h) s k_1) (fun t h => PULift.down.{u, u} (Eq.ndrec.{max 1 u, 1} k h) t) (fun t h => PULift.down.{u, u} (Eq.ndrec.{max 1 u, 1} k h) t) h
+  #797500887/1056046670
+def Consensus.Shape.ShapeDuty.ctorElimType #989774126/1058537562
+def Consensus.Shape.ShapeDuty.ctorIdx #995453347/398290760
+def Consensus.Shape.ShapeDuty.noConfusion : {P : Sort u} → {Kind : Type} → {t : Consensus.Shape.ShapeDuty Kind} → {Kind' : Type} → {t' : Consensus.Shape.ShapeDuty Kind'} → Eq.{2} Kind Kind' → HEq.{1} t t' → Consensus.Shape.ShapeDuty.noConfusionType.{u} P t t' := fun {P} {Kind} {t} {Kind'} {t'} eq_1 eq_2 => Eq.ndrec.{u, 2} (motive := fun {Kind'} => {t' : Consensus.Shape.ShapeDuty Kind'} → HEq.{1} t t' → Consensus.Shape.ShapeDuty.noConfusionType.{u} P t t') (fun {t'} eq_2 => Eq.ndrec.{u, 1} (Consensus.Shape.ShapeDuty.casesOn.{u} t (fun s hs k => k ⋯) (fun s k k_1 => k_1 ⋯ ⋯) (fun t k => k ⋯) fun t k => k ⋯) ⋯) eq_1 eq_2
+  #1653963296/942355501
+def Consensus.Shape.ShapeDuty.noConfusionType #2788986484/3712614820
+ctor Consensus.Shape.ShapeDuty.poll : {Kind : Type} → Nat → Consensus.Shape.ShapeDuty Kind
+  #2868326526/-
+def Consensus.Shape.ShapeDuty.poll.elim : {Kind : Type} → {motive : Consensus.Shape.ShapeDuty Kind → Sort u} → (t : Consensus.Shape.ShapeDuty Kind) → Eq.{1} t.ctorIdx 3 → ((t : Nat) → motive (Consensus.Shape.ShapeDuty.poll t)) → motive t := fun {Kind} {motive} t h poll => Consensus.Shape.ShapeDuty.ctorElim.{u} 3 t ⋯ (PULift.up.{u, u} poll)
+  #172888866/2361774257
+theorem Consensus.Shape.ShapeDuty.poll.inj #916998540/-
+theorem Consensus.Shape.ShapeDuty.poll.injEq #2672269348/-
+def Consensus.Shape.ShapeDuty.poll.noConfusion : {Kind : Type} → {P : Sort u} → {t t' : Nat} → Eq.{1} (Consensus.Shape.ShapeDuty.poll t) (Consensus.Shape.ShapeDuty.poll t') → (Eq.{1} t t' → P) → P := fun {Kind} {P} {t t'} eq k => id.{u} (@Consensus.Shape.ShapeDuty.noConfusion.{u} P Kind (Consensus.Shape.ShapeDuty.poll t) Kind (Consensus.Shape.ShapeDuty.poll t') ⋯ ⋯ k)
+  #1223971668/1739201462
+theorem Consensus.Shape.ShapeDuty.poll.sizeOf_spec #1699869641/-
+ctor Consensus.Shape.ShapeDuty.pollPropose : {Kind : Type} → Nat → Consensus.Shape.ShapeDuty Kind
+  #2868326526/-
+def Consensus.Shape.ShapeDuty.pollPropose.elim : {Kind : Type} → {motive : Consensus.Shape.ShapeDuty Kind → Sort u} → (t : Consensus.Shape.ShapeDuty Kind) → Eq.{1} t.ctorIdx 2 → ((t : Nat) → motive (Consensus.Shape.ShapeDuty.pollPropose t)) → motive t := fun {Kind} {motive} t h pollPropose => Consensus.Shape.ShapeDuty.ctorElim.{u} 2 t ⋯ (PULift.up.{u, u} pollPropose)
+  #558708604/4057757528
+theorem Consensus.Shape.ShapeDuty.pollPropose.inj #869348150/-
+theorem Consensus.Shape.ShapeDuty.pollPropose.injEq #683896777/-
+def Consensus.Shape.ShapeDuty.pollPropose.noConfusion : {Kind : Type} → {P : Sort u} → {t t' : Nat} → Eq.{1} (Consensus.Shape.ShapeDuty.pollPropose t) (Consensus.Shape.ShapeDuty.pollPropose t') → (Eq.{1} t t' → P) → P := fun {Kind} {P} {t t'} eq k => id.{u} (@Consensus.Shape.ShapeDuty.noConfusion.{u} P Kind (Consensus.Shape.ShapeDuty.pollPropose t) Kind (Consensus.Shape.ShapeDuty.pollPropose t') ⋯ ⋯ k)
+  #3556343233/417477077
+theorem Consensus.Shape.ShapeDuty.pollPropose.sizeOf_spec #1274245896/-
+ctor Consensus.Shape.ShapeDuty.propose : {Kind : Type} → (s : Consensus.Blocks.Slot) → LT.lt.{0} 0 s → Consensus.Shape.ShapeDuty Kind
+  #1054487517/-
+def Consensus.Shape.ShapeDuty.propose.elim : {Kind : Type} → {motive : Consensus.Shape.ShapeDuty Kind → Sort u} → (t : Consensus.Shape.ShapeDuty Kind) → Eq.{1} t.ctorIdx 0 → ((s : Consensus.Blocks.Slot) → (hs : LT.lt.{0} 0 s) → motive (Consensus.Shape.ShapeDuty.propose s hs)) → motive t := fun {Kind} {motive} t h propose => Consensus.Shape.ShapeDuty.ctorElim.{u} 0 t ⋯ (PULift.up.{u, u} propose)
+  #2822053213/1142100635
+theorem Consensus.Shape.ShapeDuty.propose.inj #1827273811/-
+theorem Consensus.Shape.ShapeDuty.propose.injEq #2126442750/-
+def Consensus.Shape.ShapeDuty.propose.noConfusion : {Kind : Type} → {P : Sort u} → {s : Consensus.Blocks.Slot} → {hs : LT.lt.{0} 0 s} → {s' : Consensus.Blocks.Slot} → {hs' : LT.lt.{0} 0 s'} → Eq.{1} (Consensus.Shape.ShapeDuty.propose s hs) (Consensus.Shape.ShapeDuty.propose s' hs') → (Eq.{1} s s' → P) → P := fun {Kind} {P} {s} {hs} {s'} {hs'} eq k => id.{u} (@Consensus.Shape.ShapeDuty.noConfusion.{u} P Kind (Consensus.Shape.ShapeDuty.propose s hs) Kind (Consensus.Shape.ShapeDuty.propose s' hs') ⋯ ⋯ k)
+  #255393900/3436729600
+theorem Consensus.Shape.ShapeDuty.propose.sizeOf_spec #1810026686/-
+recursor Consensus.Shape.ShapeDuty.rec : {Kind : Type} → {motive : Consensus.Shape.ShapeDuty Kind → Sort u} → ((s : Consensus.Blocks.Slot) → (hs : LT.lt.{0} 0 s) → motive (Consensus.Shape.ShapeDuty.propose s hs)) → ((s : Consensus.Blocks.Slot) → (k : Kind) → motive (Consensus.Shape.ShapeDuty.act s k)) → ((t : Nat) → motive (Consensus.Shape.ShapeDuty.pollPropose t)) → ((t : Nat) → motive (Consensus.Shape.ShapeDuty.poll t)) → (t : Consensus.Shape.ShapeDuty Kind) → motive t
+  #2687067256/-
+def Consensus.Shape.ShapeDuty.recOn : {Kind : Type} → {motive : Consensus.Shape.ShapeDuty Kind → Sort u} → (t : Consensus.Shape.ShapeDuty Kind) → ((s : Consensus.Blocks.Slot) → (hs : LT.lt.{0} 0 s) → motive (Consensus.Shape.ShapeDuty.propose s hs)) → ((s : Consensus.Blocks.Slot) → (k : Kind) → motive (Consensus.Shape.ShapeDuty.act s k)) → ((t : Nat) → motive (Consensus.Shape.ShapeDuty.pollPropose t)) → ((t : Nat) → motive (Consensus.Shape.ShapeDuty.poll t)) → motive t := fun {Kind} {motive} t propose act pollPropose poll => Consensus.Shape.ShapeDuty.rec.{u} propose act pollPropose poll t
+  #2008150603/3961442384
+def Consensus.Shape.ShapeObj : Nat → Type → Type → Type → Type := fun n Kind Info Body => Consensus.Model.Obj n (Consensus.Shape.ShapeRole Kind) (Consensus.Blocks.Header Info) Body
+  #602070109/173063101
+induct Consensus.Shape.ShapeRole : Type → Type
+  #2330190150/-
+def Consensus.Shape.ShapeRole._sizeOf_1 #3987694162/670367442
+def Consensus.Shape.ShapeRole._sizeOf_inst #326246691/3652137403
+def Consensus.Shape.ShapeRole.casesOn : {Kind : Type} → {motive : Consensus.Shape.ShapeRole Kind → Sort u} → (t : Consensus.Shape.ShapeRole Kind) → ((s : Consensus.Blocks.Slot) → motive (Consensus.Shape.ShapeRole.proposer s)) → ((s : Consensus.Blocks.Slot) → (k : Kind) → motive (Consensus.Shape.ShapeRole.duty s k)) → motive Consensus.Shape.ShapeRole.poll → motive t := fun {Kind} {motive} t proposer duty poll => Consensus.Shape.ShapeRole.rec.{u} (fun s => proposer s) (fun s k => duty s k) poll t
+  #242653783/1815735216
+def Consensus.Shape.ShapeRole.ctorElim : {Kind : Type} → {motive : Consensus.Shape.ShapeRole Kind → Sort u} → (ctorIdx : Nat) → (t : Consensus.Shape.ShapeRole Kind) → Eq.{1} ctorIdx t.ctorIdx → Consensus.Shape.ShapeRole.ctorElimType.{u} ctorIdx → motive t := fun {Kind} {motive} ctorIdx t h k => Consensus.Shape.ShapeRole.casesOn.{u} (motive := fun t => Eq.{1} ctorIdx t.ctorIdx → motive t) t (fun s h => PULift.down.{u, u} (Eq.ndrec.{max 1 u, 1} k h) s) (fun s k_1 h => PULift.down.{u, u} (Eq.ndrec.{max 1 u, 1} k h) s k_1) (fun h => PULift.down.{u, u} (Eq.ndrec.{max 1 u, 1} k h)) h
+  #3458180969/1419663286
+def Consensus.Shape.ShapeRole.ctorElimType #494017539/3707064180
+def Consensus.Shape.ShapeRole.ctorIdx #3373089334/1655371668
+ctor Consensus.Shape.ShapeRole.duty : {Kind : Type} → Consensus.Blocks.Slot → Kind → Consensus.Shape.ShapeRole Kind
+  #1813116052/-
+def Consensus.Shape.ShapeRole.duty.elim : {Kind : Type} → {motive : Consensus.Shape.ShapeRole Kind → Sort u} → (t : Consensus.Shape.ShapeRole Kind) → Eq.{1} t.ctorIdx 1 → ((s : Consensus.Blocks.Slot) → (k : Kind) → motive (Consensus.Shape.ShapeRole.duty s k)) → motive t := fun {Kind} {motive} t h duty => Consensus.Shape.ShapeRole.ctorElim.{u} 1 t ⋯ (PULift.up.{u, u} duty)
+  #1958016061/661711003
+theorem Consensus.Shape.ShapeRole.duty.inj #3761012614/-
+theorem Consensus.Shape.ShapeRole.duty.injEq #1993474229/-
+def Consensus.Shape.ShapeRole.duty.noConfusion : {Kind : Type} → {P : Sort u} → {s : Consensus.Blocks.Slot} → {k : Kind} → {s' : Consensus.Blocks.Slot} → {k' : Kind} → Eq.{1} (Consensus.Shape.ShapeRole.duty s k) (Consensus.Shape.ShapeRole.duty s' k') → (Eq.{1} s s' → HEq.{1} k k' → P) → P := fun {Kind} {P} {s} {k} {s'} {k'} eq k_1 => id.{u} (@Consensus.Shape.ShapeRole.noConfusion.{u} P Kind (Consensus.Shape.ShapeRole.duty s k) Kind (Consensus.Shape.ShapeRole.duty s' k') ⋯ ⋯ k_1)
+  #1039351299/3111683461
+theorem Consensus.Shape.ShapeRole.duty.sizeOf_spec #2076620983/-
+def Consensus.Shape.ShapeRole.noConfusion : {P : Sort u} → {Kind : Type} → {t : Consensus.Shape.ShapeRole Kind} → {Kind' : Type} → {t' : Consensus.Shape.ShapeRole Kind'} → Eq.{2} Kind Kind' → HEq.{1} t t' → Consensus.Shape.ShapeRole.noConfusionType.{u} P t t' := fun {P} {Kind} {t} {Kind'} {t'} eq_1 eq_2 => Eq.ndrec.{u, 2} (motive := fun {Kind'} => {t' : Consensus.Shape.ShapeRole Kind'} → HEq.{1} t t' → Consensus.Shape.ShapeRole.noConfusionType.{u} P t t') (fun {t'} eq_2 => Eq.ndrec.{u, 1} (Consensus.Shape.ShapeRole.casesOn.{u} t (fun s k => k ⋯) (fun s k k_1 => k_1 ⋯ ⋯) fun k => k) ⋯) eq_1 eq_2
+  #987601674/606219814
+def Consensus.Shape.ShapeRole.noConfusionType #3460181632/2018887513
+ctor Consensus.Shape.ShapeRole.poll : {Kind : Type} → Consensus.Shape.ShapeRole Kind
+  #2190475534/-
+def Consensus.Shape.ShapeRole.poll.elim : {Kind : Type} → {motive : Consensus.Shape.ShapeRole Kind → Sort u} → (t : Consensus.Shape.ShapeRole Kind) → Eq.{1} t.ctorIdx 2 → motive Consensus.Shape.ShapeRole.poll → motive t := fun {Kind} {motive} t h poll => Consensus.Shape.ShapeRole.ctorElim.{u} 2 t ⋯ (PULift.up.{u, u} poll)
+  #17178368/3108137679
+theorem Consensus.Shape.ShapeRole.poll.sizeOf_spec #3510316590/-
+ctor Consensus.Shape.ShapeRole.proposer : {Kind : Type} → Consensus.Blocks.Slot → Consensus.Shape.ShapeRole Kind
+  #3719346479/-
+def Consensus.Shape.ShapeRole.proposer.elim : {Kind : Type} → {motive : Consensus.Shape.ShapeRole Kind → Sort u} → (t : Consensus.Shape.ShapeRole Kind) → Eq.{1} t.ctorIdx 0 → ((s : Consensus.Blocks.Slot) → motive (Consensus.Shape.ShapeRole.proposer s)) → motive t := fun {Kind} {motive} t h proposer => Consensus.Shape.ShapeRole.ctorElim.{u} 0 t ⋯ (PULift.up.{u, u} proposer)
+  #3449763436/3408371532
+theorem Consensus.Shape.ShapeRole.proposer.inj #901432070/-
+theorem Consensus.Shape.ShapeRole.proposer.injEq #3638967320/-
+def Consensus.Shape.ShapeRole.proposer.noConfusion : {Kind : Type} → {P : Sort u} → {s s' : Consensus.Blocks.Slot} → Eq.{1} (Consensus.Shape.ShapeRole.proposer s) (Consensus.Shape.ShapeRole.proposer s') → (Eq.{1} s s' → P) → P := fun {Kind} {P} {s s'} eq k => id.{u} (@Consensus.Shape.ShapeRole.noConfusion.{u} P Kind (Consensus.Shape.ShapeRole.proposer s) Kind (Consensus.Shape.ShapeRole.proposer s') ⋯ ⋯ k)
+  #3043483002/1162186270
+theorem Consensus.Shape.ShapeRole.proposer.sizeOf_spec #1147110927/-
+recursor Consensus.Shape.ShapeRole.rec : {Kind : Type} → {motive : Consensus.Shape.ShapeRole Kind → Sort u} → ((s : Consensus.Blocks.Slot) → motive (Consensus.Shape.ShapeRole.proposer s)) → ((s : Consensus.Blocks.Slot) → (k : Kind) → motive (Consensus.Shape.ShapeRole.duty s k)) → motive Consensus.Shape.ShapeRole.poll → (t : Consensus.Shape.ShapeRole Kind) → motive t
+  #2807598470/-
+def Consensus.Shape.ShapeRole.recOn : {Kind : Type} → {motive : Consensus.Shape.ShapeRole Kind → Sort u} → (t : Consensus.Shape.ShapeRole Kind) → ((s : Consensus.Blocks.Slot) → motive (Consensus.Shape.ShapeRole.proposer s)) → ((s : Consensus.Blocks.Slot) → (k : Kind) → motive (Consensus.Shape.ShapeRole.duty s k)) → motive Consensus.Shape.ShapeRole.poll → motive t := fun {Kind} {motive} t proposer duty poll => Consensus.Shape.ShapeRole.rec.{u} proposer duty poll t
+  #242653783/3262612383
+def Consensus.Shape.instDecidableEqShapeRole : {Kind : Type} → [DecidableEq.{1} Kind] → DecidableEq.{1} (Consensus.Shape.ShapeRole Kind) := fun {Kind} [DecidableEq.{1} Kind] => Consensus.Shape.instDecidableEqShapeRole.decEq
+  #3582643694/3772986808
+def Consensus.Shape.instDecidableEqShapeRole.decEq : {Kind : Type} → [DecidableEq.{1} Kind] → (x x_1 : Consensus.Shape.ShapeRole Kind) → Decidable (Eq.{1} x x_1) := fun {Kind} [DecidableEq.{1} Kind] x x_1 => Consensus.Shape.instDecidableEqShapeRole.decEq.match_1.{1} (fun x x_2 => Decidable (Eq.{1} x x_2)) x x_1 (fun a b => if h : Eq.{1} a b then Eq.ndrec.{1, 1} (Decidable.isTrue ⋯) h else Decidable.isFalse ⋯) (fun s s_1 k => Decidable.isFalse ⋯) (fun s => Decidable.isFalse ⋯) (fun s k s_1 => Decidable.isFalse ⋯) (fun a a_1 b b_1 => if h : Eq.{1} a b then Eq.ndrec.{1, 1} (if h : Eq.{1} a_1 b_1 then Eq.ndrec.{1, 1} (Decidable.isTrue ⋯) h else Decidable.isFalse ⋯) h else Decidable.isFalse ⋯) (fun s k => Decidable.isFalse ⋯) (fun s => Decidable.isFalse ⋯) (fun s k => Decidable.isFalse ⋯) fun _ => Decidable.isTrue ⋯
+  #2322953413/4069191239
+theorem Consensus.Shape.instDecidableEqShapeRole.decEq._proof_1 #3313146358/-
+theorem Consensus.Shape.instDecidableEqShapeRole.decEq._proof_10 #317364752/-
+theorem Consensus.Shape.instDecidableEqShapeRole.decEq._proof_11 #3268817084/-
+theorem Consensus.Shape.instDecidableEqShapeRole.decEq._proof_12 #3190596407/-
+theorem Consensus.Shape.instDecidableEqShapeRole.decEq._proof_2 #1520715892/-
+theorem Consensus.Shape.instDecidableEqShapeRole.decEq._proof_3 #2932732458/-
+theorem Consensus.Shape.instDecidableEqShapeRole.decEq._proof_4 #3394495670/-
+theorem Consensus.Shape.instDecidableEqShapeRole.decEq._proof_5 #180710617/-
+theorem Consensus.Shape.instDecidableEqShapeRole.decEq._proof_6 #2131288119/-
+theorem Consensus.Shape.instDecidableEqShapeRole.decEq._proof_7 #2090424349/-
+theorem Consensus.Shape.instDecidableEqShapeRole.decEq._proof_8 #2765038266/-
+theorem Consensus.Shape.instDecidableEqShapeRole.decEq._proof_9 #1187569274/-
+def Consensus.Shape.instDecidableEqShapeRole.decEq.match_1 #1531742110/424265035
 ## ConsensusLean.Spec.Blocks.Progress
 def Consensus.Blocks.HonestReadyIn : {V : Type} → [inst : Fintype.{0} V] → Consensus.EnvPoint V → Equiv.{1, 1} (Fin (Fintype.card.{0} V)) V → (Consensus.Blocks.Slot → Finset.{0} (Fin (Fintype.card.{0} V))) → Consensus.Blocks.Slot → Consensus.Time → Consensus.Time → Consensus.Time → Prop := fun {V} [Fintype.{0} V] p key sel s c t h => And (Finset.Nonempty.{0} (sel s)) (∀ (k : Fin (Fintype.card.{0} V)), Membership.mem.{0, 0} (sel s) k → And (p.Ready c (DFunLike.coe.{1, 1, 1} key k) t) (p.HonestAt (DFunLike.coe.{1, 1, 1} key k) (p.lookAhead h t)))
   #1903931972/3108643125
@@ -2076,6 +2170,25 @@ theorem Consensus.Shape.RealizableActive.sleepyStress : ∀ {O : Consensus.Outpu
 def Consensus.Shape.progLen : {O : Consensus.OutputSchema} → {Info : Type} → [inst : DecidableEq.{1} Info] → [inst_1 : Countable.{1} Info] → Consensus.Shape.ChainShapeFamily O Info → (K : Consensus.Contract Consensus.Blocks.ProgressReq) → {V : Type} → [Fintype.{0} V] → Consensus.Capability → K.Idx → Consensus.Env V → Consensus.Time := fun {O} {Info} [DecidableEq.{1} Info] [Countable.{1} Info] F K {V} [Fintype.{0} V] cap i E => Consensus.Shape.progLen.match_1.{1} (fun x => Consensus.Time) (K.progress cap i) (fun ρ => HMul.hMul.{0, 0, 0} (Nat.cast.{0} ρ.len) (F (Consensus.Model.pubOf E)).skel.grid.slotLen) fun m => 0
   #1371549070/1643305099
 def Consensus.Shape.progLen.match_1 #1271716835/4162592156
+## ConsensusLean.Spec.Shape.Chains
+def Consensus.Blocks.Chain.Linked : {Info : Type} → (Consensus.Blocks.Header Info → Nat) → Consensus.Blocks.Chain Info → Prop := fun {Info} hash c => Consensus.Blocks.Chain.LinkedFrom hash Consensus.Blocks.ParentRef.root c
+  #904129618/1802867706
+def Consensus.Blocks.Chain.LinkedFrom : {Info : Type} → (Consensus.Blocks.Header Info → Nat) → Consensus.Blocks.ParentRef → Consensus.Blocks.Chain Info → Prop := fun {Info} hash x x_1 => List.brecOn.{1, 0} (motive := fun x => Consensus.Blocks.ParentRef → Prop) x_1 (Consensus.Blocks.Chain.LinkedFrom._f hash) x
+  #2786396916/1050895971
+def Consensus.Blocks.Chain.LinkedFrom._f #3205424033/1026556628
+def Consensus.Blocks.Chain.LinkedFrom._sunfold #2786396916/2842488883
+def Consensus.Blocks.Chain.LinkedFrom._unsafe_rec #2786396916/4261135163
+def Consensus.Blocks.Chain.LinkedFrom.match_1 #4114685524/4192639386
+def Consensus.Blocks.Chain.PosFrom : {Info : Type} → Nat → Consensus.Blocks.Chain Info → Prop := fun {Info} x x_1 => List.brecOn.{1, 0} (motive := fun x => Nat → Prop) x_1 Consensus.Blocks.Chain.PosFrom._f x
+  #3937111457/810781579
+def Consensus.Blocks.Chain.PosFrom._f #2332851470/1013714173
+def Consensus.Blocks.Chain.PosFrom._sunfold #3937111457/3634812839
+def Consensus.Blocks.Chain.PosFrom._unsafe_rec #3937111457/3864595774
+def Consensus.Blocks.Chain.PosFrom.match_1 #1387138113/1366185582
+def Consensus.Blocks.Chain.PosIncreasing : {Info : Type} → Consensus.Blocks.Chain Info → Prop := fun {Info} c => Consensus.Blocks.Chain.PosFrom 0 c
+  #430892034/3366869462
+def Consensus.Blocks.Chain.Provenant : {Info : Type} → {n : Nat} → {Role Body : Type} → Set.{0} (Consensus.Model.Obj n Role (Consensus.Blocks.Header Info) Body) → (Consensus.Blocks.Header Info → Role → Prop) → Consensus.Blocks.Chain Info → Prop := fun {Info} {n} {Role Body} seen ok c => ∀ (h : Consensus.Blocks.Header Info), Membership.mem.{0, 0} c h → Exists.{1} fun k => Exists.{1} fun r => Exists.{1} fun cs => And (ok h r) (Membership.mem.{0, 0} seen (Consensus.Model.Obj.mk (Consensus.Model.Auth.signed k r) (Consensus.Model.Msg.item h) cs))
+  #4191389415/162608403
 ## ConsensusLean.Spec.Shape.Claims
 def Consensus.Shape.ShapeClaims : {O : Consensus.OutputSchema} → {Info : Type} → [inst : DecidableEq.{1} Info] → [inst_1 : Countable.{1} Info] → Consensus.Shape.ChainShapeFamily O Info → Consensus.Contract Consensus.Blocks.ProgressReq → Prop := fun {O} {Info} [DecidableEq.{1} Info] [Countable.{1} Info] F K => ∀ (V : Type) [inst_2 : Fintype.{0} V] [inst_3 : DecidableEq.{1} V], Consensus.Shape.ShapeClaimsAt F K V
   #3519115902/554404102
@@ -2331,101 +2444,6 @@ def Consensus.Shape.ChainShapeFamily : Consensus.OutputSchema → (Info : Type) 
 def Consensus.Shape.ProposalRole : {Info Kind : Type} → Consensus.Blocks.Header Info → Consensus.Shape.ShapeRole Kind → Prop := fun {Info Kind} h x => Consensus.Shape.ProposalRole.match_1.{1} (fun x => Prop) x (fun s => Eq.{1} s h.pos) (fun s k => False) fun _ => True
   #3848003697/702952313
 def Consensus.Shape.ProposalRole.match_1 #1373090258/1162388205
-induct Consensus.Shape.ShapeDuty : Type → Type
-  #2330190150/-
-def Consensus.Shape.ShapeDuty._sizeOf_1 #606251172/2500653210
-def Consensus.Shape.ShapeDuty._sizeOf_inst #217055022/379336276
-ctor Consensus.Shape.ShapeDuty.act : {Kind : Type} → Consensus.Blocks.Slot → Kind → Consensus.Shape.ShapeDuty Kind
-  #4081528429/-
-def Consensus.Shape.ShapeDuty.act.elim : {Kind : Type} → {motive : Consensus.Shape.ShapeDuty Kind → Sort u} → (t : Consensus.Shape.ShapeDuty Kind) → Eq.{1} t.ctorIdx 1 → ((s : Consensus.Blocks.Slot) → (k : Kind) → motive (Consensus.Shape.ShapeDuty.act s k)) → motive t := fun {Kind} {motive} t h act => Consensus.Shape.ShapeDuty.ctorElim.{u} 1 t ⋯ (PULift.up.{u, u} act)
-  #2997100066/3354325041
-theorem Consensus.Shape.ShapeDuty.act.inj #315923319/-
-theorem Consensus.Shape.ShapeDuty.act.injEq #367256010/-
-def Consensus.Shape.ShapeDuty.act.noConfusion : {Kind : Type} → {P : Sort u} → {s : Consensus.Blocks.Slot} → {k : Kind} → {s' : Consensus.Blocks.Slot} → {k' : Kind} → Eq.{1} (Consensus.Shape.ShapeDuty.act s k) (Consensus.Shape.ShapeDuty.act s' k') → (Eq.{1} s s' → HEq.{1} k k' → P) → P := fun {Kind} {P} {s} {k} {s'} {k'} eq k_1 => id.{u} (@Consensus.Shape.ShapeDuty.noConfusion.{u} P Kind (Consensus.Shape.ShapeDuty.act s k) Kind (Consensus.Shape.ShapeDuty.act s' k') ⋯ ⋯ k_1)
-  #3299738841/4122632496
-theorem Consensus.Shape.ShapeDuty.act.sizeOf_spec #2457357404/-
-def Consensus.Shape.ShapeDuty.casesOn : {Kind : Type} → {motive : Consensus.Shape.ShapeDuty Kind → Sort u} → (t : Consensus.Shape.ShapeDuty Kind) → ((s : Consensus.Blocks.Slot) → (hs : LT.lt.{0} 0 s) → motive (Consensus.Shape.ShapeDuty.propose s hs)) → ((s : Consensus.Blocks.Slot) → (k : Kind) → motive (Consensus.Shape.ShapeDuty.act s k)) → ((t : Nat) → motive (Consensus.Shape.ShapeDuty.pollPropose t)) → ((t : Nat) → motive (Consensus.Shape.ShapeDuty.poll t)) → motive t := fun {Kind} {motive} t propose act pollPropose poll => Consensus.Shape.ShapeDuty.rec.{u} (fun s hs => propose s hs) (fun s k => act s k) (fun t => pollPropose t) (fun t => poll t) t
-  #2008150603/1926619250
-def Consensus.Shape.ShapeDuty.ctorElim : {Kind : Type} → {motive : Consensus.Shape.ShapeDuty Kind → Sort u} → (ctorIdx : Nat) → (t : Consensus.Shape.ShapeDuty Kind) → Eq.{1} ctorIdx t.ctorIdx → Consensus.Shape.ShapeDuty.ctorElimType.{u} ctorIdx → motive t := fun {Kind} {motive} ctorIdx t h k => Consensus.Shape.ShapeDuty.casesOn.{u} (motive := fun t => Eq.{1} ctorIdx t.ctorIdx → motive t) t (fun s hs h => PULift.down.{u, u} (Eq.ndrec.{max 1 u, 1} k h) s hs) (fun s k_1 h => PULift.down.{u, u} (Eq.ndrec.{max 1 u, 1} k h) s k_1) (fun t h => PULift.down.{u, u} (Eq.ndrec.{max 1 u, 1} k h) t) (fun t h => PULift.down.{u, u} (Eq.ndrec.{max 1 u, 1} k h) t) h
-  #797500887/1056046670
-def Consensus.Shape.ShapeDuty.ctorElimType #989774126/1058537562
-def Consensus.Shape.ShapeDuty.ctorIdx #995453347/398290760
-def Consensus.Shape.ShapeDuty.noConfusion : {P : Sort u} → {Kind : Type} → {t : Consensus.Shape.ShapeDuty Kind} → {Kind' : Type} → {t' : Consensus.Shape.ShapeDuty Kind'} → Eq.{2} Kind Kind' → HEq.{1} t t' → Consensus.Shape.ShapeDuty.noConfusionType.{u} P t t' := fun {P} {Kind} {t} {Kind'} {t'} eq_1 eq_2 => Eq.ndrec.{u, 2} (motive := fun {Kind'} => {t' : Consensus.Shape.ShapeDuty Kind'} → HEq.{1} t t' → Consensus.Shape.ShapeDuty.noConfusionType.{u} P t t') (fun {t'} eq_2 => Eq.ndrec.{u, 1} (Consensus.Shape.ShapeDuty.casesOn.{u} t (fun s hs k => k ⋯) (fun s k k_1 => k_1 ⋯ ⋯) (fun t k => k ⋯) fun t k => k ⋯) ⋯) eq_1 eq_2
-  #1653963296/942355501
-def Consensus.Shape.ShapeDuty.noConfusionType #2788986484/3712614820
-ctor Consensus.Shape.ShapeDuty.poll : {Kind : Type} → Nat → Consensus.Shape.ShapeDuty Kind
-  #2868326526/-
-def Consensus.Shape.ShapeDuty.poll.elim : {Kind : Type} → {motive : Consensus.Shape.ShapeDuty Kind → Sort u} → (t : Consensus.Shape.ShapeDuty Kind) → Eq.{1} t.ctorIdx 3 → ((t : Nat) → motive (Consensus.Shape.ShapeDuty.poll t)) → motive t := fun {Kind} {motive} t h poll => Consensus.Shape.ShapeDuty.ctorElim.{u} 3 t ⋯ (PULift.up.{u, u} poll)
-  #172888866/2361774257
-theorem Consensus.Shape.ShapeDuty.poll.inj #916998540/-
-theorem Consensus.Shape.ShapeDuty.poll.injEq #2672269348/-
-def Consensus.Shape.ShapeDuty.poll.noConfusion : {Kind : Type} → {P : Sort u} → {t t' : Nat} → Eq.{1} (Consensus.Shape.ShapeDuty.poll t) (Consensus.Shape.ShapeDuty.poll t') → (Eq.{1} t t' → P) → P := fun {Kind} {P} {t t'} eq k => id.{u} (@Consensus.Shape.ShapeDuty.noConfusion.{u} P Kind (Consensus.Shape.ShapeDuty.poll t) Kind (Consensus.Shape.ShapeDuty.poll t') ⋯ ⋯ k)
-  #1223971668/1739201462
-theorem Consensus.Shape.ShapeDuty.poll.sizeOf_spec #1699869641/-
-ctor Consensus.Shape.ShapeDuty.pollPropose : {Kind : Type} → Nat → Consensus.Shape.ShapeDuty Kind
-  #2868326526/-
-def Consensus.Shape.ShapeDuty.pollPropose.elim : {Kind : Type} → {motive : Consensus.Shape.ShapeDuty Kind → Sort u} → (t : Consensus.Shape.ShapeDuty Kind) → Eq.{1} t.ctorIdx 2 → ((t : Nat) → motive (Consensus.Shape.ShapeDuty.pollPropose t)) → motive t := fun {Kind} {motive} t h pollPropose => Consensus.Shape.ShapeDuty.ctorElim.{u} 2 t ⋯ (PULift.up.{u, u} pollPropose)
-  #558708604/4057757528
-theorem Consensus.Shape.ShapeDuty.pollPropose.inj #869348150/-
-theorem Consensus.Shape.ShapeDuty.pollPropose.injEq #683896777/-
-def Consensus.Shape.ShapeDuty.pollPropose.noConfusion : {Kind : Type} → {P : Sort u} → {t t' : Nat} → Eq.{1} (Consensus.Shape.ShapeDuty.pollPropose t) (Consensus.Shape.ShapeDuty.pollPropose t') → (Eq.{1} t t' → P) → P := fun {Kind} {P} {t t'} eq k => id.{u} (@Consensus.Shape.ShapeDuty.noConfusion.{u} P Kind (Consensus.Shape.ShapeDuty.pollPropose t) Kind (Consensus.Shape.ShapeDuty.pollPropose t') ⋯ ⋯ k)
-  #3556343233/417477077
-theorem Consensus.Shape.ShapeDuty.pollPropose.sizeOf_spec #1274245896/-
-ctor Consensus.Shape.ShapeDuty.propose : {Kind : Type} → (s : Consensus.Blocks.Slot) → LT.lt.{0} 0 s → Consensus.Shape.ShapeDuty Kind
-  #1054487517/-
-def Consensus.Shape.ShapeDuty.propose.elim : {Kind : Type} → {motive : Consensus.Shape.ShapeDuty Kind → Sort u} → (t : Consensus.Shape.ShapeDuty Kind) → Eq.{1} t.ctorIdx 0 → ((s : Consensus.Blocks.Slot) → (hs : LT.lt.{0} 0 s) → motive (Consensus.Shape.ShapeDuty.propose s hs)) → motive t := fun {Kind} {motive} t h propose => Consensus.Shape.ShapeDuty.ctorElim.{u} 0 t ⋯ (PULift.up.{u, u} propose)
-  #2822053213/1142100635
-theorem Consensus.Shape.ShapeDuty.propose.inj #1827273811/-
-theorem Consensus.Shape.ShapeDuty.propose.injEq #2126442750/-
-def Consensus.Shape.ShapeDuty.propose.noConfusion : {Kind : Type} → {P : Sort u} → {s : Consensus.Blocks.Slot} → {hs : LT.lt.{0} 0 s} → {s' : Consensus.Blocks.Slot} → {hs' : LT.lt.{0} 0 s'} → Eq.{1} (Consensus.Shape.ShapeDuty.propose s hs) (Consensus.Shape.ShapeDuty.propose s' hs') → (Eq.{1} s s' → P) → P := fun {Kind} {P} {s} {hs} {s'} {hs'} eq k => id.{u} (@Consensus.Shape.ShapeDuty.noConfusion.{u} P Kind (Consensus.Shape.ShapeDuty.propose s hs) Kind (Consensus.Shape.ShapeDuty.propose s' hs') ⋯ ⋯ k)
-  #255393900/3436729600
-theorem Consensus.Shape.ShapeDuty.propose.sizeOf_spec #1810026686/-
-recursor Consensus.Shape.ShapeDuty.rec : {Kind : Type} → {motive : Consensus.Shape.ShapeDuty Kind → Sort u} → ((s : Consensus.Blocks.Slot) → (hs : LT.lt.{0} 0 s) → motive (Consensus.Shape.ShapeDuty.propose s hs)) → ((s : Consensus.Blocks.Slot) → (k : Kind) → motive (Consensus.Shape.ShapeDuty.act s k)) → ((t : Nat) → motive (Consensus.Shape.ShapeDuty.pollPropose t)) → ((t : Nat) → motive (Consensus.Shape.ShapeDuty.poll t)) → (t : Consensus.Shape.ShapeDuty Kind) → motive t
-  #2687067256/-
-def Consensus.Shape.ShapeDuty.recOn : {Kind : Type} → {motive : Consensus.Shape.ShapeDuty Kind → Sort u} → (t : Consensus.Shape.ShapeDuty Kind) → ((s : Consensus.Blocks.Slot) → (hs : LT.lt.{0} 0 s) → motive (Consensus.Shape.ShapeDuty.propose s hs)) → ((s : Consensus.Blocks.Slot) → (k : Kind) → motive (Consensus.Shape.ShapeDuty.act s k)) → ((t : Nat) → motive (Consensus.Shape.ShapeDuty.pollPropose t)) → ((t : Nat) → motive (Consensus.Shape.ShapeDuty.poll t)) → motive t := fun {Kind} {motive} t propose act pollPropose poll => Consensus.Shape.ShapeDuty.rec.{u} propose act pollPropose poll t
-  #2008150603/3961442384
-def Consensus.Shape.ShapeObj : Nat → Type → Type → Type → Type := fun n Kind Info Body => Consensus.Model.Obj n (Consensus.Shape.ShapeRole Kind) (Consensus.Blocks.Header Info) Body
-  #602070109/173063101
-induct Consensus.Shape.ShapeRole : Type → Type
-  #2330190150/-
-def Consensus.Shape.ShapeRole._sizeOf_1 #3987694162/670367442
-def Consensus.Shape.ShapeRole._sizeOf_inst #326246691/3652137403
-def Consensus.Shape.ShapeRole.casesOn : {Kind : Type} → {motive : Consensus.Shape.ShapeRole Kind → Sort u} → (t : Consensus.Shape.ShapeRole Kind) → ((s : Consensus.Blocks.Slot) → motive (Consensus.Shape.ShapeRole.proposer s)) → ((s : Consensus.Blocks.Slot) → (k : Kind) → motive (Consensus.Shape.ShapeRole.duty s k)) → motive Consensus.Shape.ShapeRole.poll → motive t := fun {Kind} {motive} t proposer duty poll => Consensus.Shape.ShapeRole.rec.{u} (fun s => proposer s) (fun s k => duty s k) poll t
-  #242653783/1815735216
-def Consensus.Shape.ShapeRole.ctorElim : {Kind : Type} → {motive : Consensus.Shape.ShapeRole Kind → Sort u} → (ctorIdx : Nat) → (t : Consensus.Shape.ShapeRole Kind) → Eq.{1} ctorIdx t.ctorIdx → Consensus.Shape.ShapeRole.ctorElimType.{u} ctorIdx → motive t := fun {Kind} {motive} ctorIdx t h k => Consensus.Shape.ShapeRole.casesOn.{u} (motive := fun t => Eq.{1} ctorIdx t.ctorIdx → motive t) t (fun s h => PULift.down.{u, u} (Eq.ndrec.{max 1 u, 1} k h) s) (fun s k_1 h => PULift.down.{u, u} (Eq.ndrec.{max 1 u, 1} k h) s k_1) (fun h => PULift.down.{u, u} (Eq.ndrec.{max 1 u, 1} k h)) h
-  #3458180969/1419663286
-def Consensus.Shape.ShapeRole.ctorElimType #494017539/3707064180
-def Consensus.Shape.ShapeRole.ctorIdx #3373089334/1655371668
-ctor Consensus.Shape.ShapeRole.duty : {Kind : Type} → Consensus.Blocks.Slot → Kind → Consensus.Shape.ShapeRole Kind
-  #1813116052/-
-def Consensus.Shape.ShapeRole.duty.elim : {Kind : Type} → {motive : Consensus.Shape.ShapeRole Kind → Sort u} → (t : Consensus.Shape.ShapeRole Kind) → Eq.{1} t.ctorIdx 1 → ((s : Consensus.Blocks.Slot) → (k : Kind) → motive (Consensus.Shape.ShapeRole.duty s k)) → motive t := fun {Kind} {motive} t h duty => Consensus.Shape.ShapeRole.ctorElim.{u} 1 t ⋯ (PULift.up.{u, u} duty)
-  #1958016061/661711003
-theorem Consensus.Shape.ShapeRole.duty.inj #3761012614/-
-theorem Consensus.Shape.ShapeRole.duty.injEq #1993474229/-
-def Consensus.Shape.ShapeRole.duty.noConfusion : {Kind : Type} → {P : Sort u} → {s : Consensus.Blocks.Slot} → {k : Kind} → {s' : Consensus.Blocks.Slot} → {k' : Kind} → Eq.{1} (Consensus.Shape.ShapeRole.duty s k) (Consensus.Shape.ShapeRole.duty s' k') → (Eq.{1} s s' → HEq.{1} k k' → P) → P := fun {Kind} {P} {s} {k} {s'} {k'} eq k_1 => id.{u} (@Consensus.Shape.ShapeRole.noConfusion.{u} P Kind (Consensus.Shape.ShapeRole.duty s k) Kind (Consensus.Shape.ShapeRole.duty s' k') ⋯ ⋯ k_1)
-  #1039351299/3111683461
-theorem Consensus.Shape.ShapeRole.duty.sizeOf_spec #2076620983/-
-def Consensus.Shape.ShapeRole.noConfusion : {P : Sort u} → {Kind : Type} → {t : Consensus.Shape.ShapeRole Kind} → {Kind' : Type} → {t' : Consensus.Shape.ShapeRole Kind'} → Eq.{2} Kind Kind' → HEq.{1} t t' → Consensus.Shape.ShapeRole.noConfusionType.{u} P t t' := fun {P} {Kind} {t} {Kind'} {t'} eq_1 eq_2 => Eq.ndrec.{u, 2} (motive := fun {Kind'} => {t' : Consensus.Shape.ShapeRole Kind'} → HEq.{1} t t' → Consensus.Shape.ShapeRole.noConfusionType.{u} P t t') (fun {t'} eq_2 => Eq.ndrec.{u, 1} (Consensus.Shape.ShapeRole.casesOn.{u} t (fun s k => k ⋯) (fun s k k_1 => k_1 ⋯ ⋯) fun k => k) ⋯) eq_1 eq_2
-  #987601674/606219814
-def Consensus.Shape.ShapeRole.noConfusionType #3460181632/2018887513
-ctor Consensus.Shape.ShapeRole.poll : {Kind : Type} → Consensus.Shape.ShapeRole Kind
-  #2190475534/-
-def Consensus.Shape.ShapeRole.poll.elim : {Kind : Type} → {motive : Consensus.Shape.ShapeRole Kind → Sort u} → (t : Consensus.Shape.ShapeRole Kind) → Eq.{1} t.ctorIdx 2 → motive Consensus.Shape.ShapeRole.poll → motive t := fun {Kind} {motive} t h poll => Consensus.Shape.ShapeRole.ctorElim.{u} 2 t ⋯ (PULift.up.{u, u} poll)
-  #17178368/3108137679
-theorem Consensus.Shape.ShapeRole.poll.sizeOf_spec #3510316590/-
-ctor Consensus.Shape.ShapeRole.proposer : {Kind : Type} → Consensus.Blocks.Slot → Consensus.Shape.ShapeRole Kind
-  #3719346479/-
-def Consensus.Shape.ShapeRole.proposer.elim : {Kind : Type} → {motive : Consensus.Shape.ShapeRole Kind → Sort u} → (t : Consensus.Shape.ShapeRole Kind) → Eq.{1} t.ctorIdx 0 → ((s : Consensus.Blocks.Slot) → motive (Consensus.Shape.ShapeRole.proposer s)) → motive t := fun {Kind} {motive} t h proposer => Consensus.Shape.ShapeRole.ctorElim.{u} 0 t ⋯ (PULift.up.{u, u} proposer)
-  #3449763436/3408371532
-theorem Consensus.Shape.ShapeRole.proposer.inj #901432070/-
-theorem Consensus.Shape.ShapeRole.proposer.injEq #3638967320/-
-def Consensus.Shape.ShapeRole.proposer.noConfusion : {Kind : Type} → {P : Sort u} → {s s' : Consensus.Blocks.Slot} → Eq.{1} (Consensus.Shape.ShapeRole.proposer s) (Consensus.Shape.ShapeRole.proposer s') → (Eq.{1} s s' → P) → P := fun {Kind} {P} {s s'} eq k => id.{u} (@Consensus.Shape.ShapeRole.noConfusion.{u} P Kind (Consensus.Shape.ShapeRole.proposer s) Kind (Consensus.Shape.ShapeRole.proposer s') ⋯ ⋯ k)
-  #3043483002/1162186270
-theorem Consensus.Shape.ShapeRole.proposer.sizeOf_spec #1147110927/-
-recursor Consensus.Shape.ShapeRole.rec : {Kind : Type} → {motive : Consensus.Shape.ShapeRole Kind → Sort u} → ((s : Consensus.Blocks.Slot) → motive (Consensus.Shape.ShapeRole.proposer s)) → ((s : Consensus.Blocks.Slot) → (k : Kind) → motive (Consensus.Shape.ShapeRole.duty s k)) → motive Consensus.Shape.ShapeRole.poll → (t : Consensus.Shape.ShapeRole Kind) → motive t
-  #2807598470/-
-def Consensus.Shape.ShapeRole.recOn : {Kind : Type} → {motive : Consensus.Shape.ShapeRole Kind → Sort u} → (t : Consensus.Shape.ShapeRole Kind) → ((s : Consensus.Blocks.Slot) → motive (Consensus.Shape.ShapeRole.proposer s)) → ((s : Consensus.Blocks.Slot) → (k : Kind) → motive (Consensus.Shape.ShapeRole.duty s k)) → motive Consensus.Shape.ShapeRole.poll → motive t := fun {Kind} {motive} t proposer duty poll => Consensus.Shape.ShapeRole.rec.{u} proposer duty poll t
-  #242653783/3262612383
 induct Consensus.Shape.Skeleton : Nat → Type 1
   #888224850/-
 def Consensus.Shape.Skeleton.Kind : {n : Nat} → Consensus.Shape.Skeleton n → Type := fun n self => self.4
@@ -2514,23 +2532,6 @@ recursor Consensus.Shape.Step.rec : {Kind : Type} → {motive : Consensus.Shape.
   #2370837567/-
 def Consensus.Shape.Step.recOn : {Kind : Type} → {motive : Consensus.Shape.Step Kind → Sort u} → (t : Consensus.Shape.Step Kind) → motive Consensus.Shape.Step.propose → ((k : Kind) → motive (Consensus.Shape.Step.kind k)) → motive Consensus.Shape.Step.pollPropose → motive Consensus.Shape.Step.poll → motive t := fun {Kind} {motive} t propose kind pollPropose poll => Consensus.Shape.Step.rec.{u} propose kind pollPropose poll t
   #3963624900/2536854144
-def Consensus.Shape.instDecidableEqShapeRole : {Kind : Type} → [DecidableEq.{1} Kind] → DecidableEq.{1} (Consensus.Shape.ShapeRole Kind) := fun {Kind} [DecidableEq.{1} Kind] => Consensus.Shape.instDecidableEqShapeRole.decEq
-  #3582643694/3772986808
-def Consensus.Shape.instDecidableEqShapeRole.decEq : {Kind : Type} → [DecidableEq.{1} Kind] → (x x_1 : Consensus.Shape.ShapeRole Kind) → Decidable (Eq.{1} x x_1) := fun {Kind} [DecidableEq.{1} Kind] x x_1 => Consensus.Shape.instDecidableEqShapeRole.decEq.match_1.{1} (fun x x_2 => Decidable (Eq.{1} x x_2)) x x_1 (fun a b => if h : Eq.{1} a b then Eq.ndrec.{1, 1} (Decidable.isTrue ⋯) h else Decidable.isFalse ⋯) (fun s s_1 k => Decidable.isFalse ⋯) (fun s => Decidable.isFalse ⋯) (fun s k s_1 => Decidable.isFalse ⋯) (fun a a_1 b b_1 => if h : Eq.{1} a b then Eq.ndrec.{1, 1} (if h : Eq.{1} a_1 b_1 then Eq.ndrec.{1, 1} (Decidable.isTrue ⋯) h else Decidable.isFalse ⋯) h else Decidable.isFalse ⋯) (fun s k => Decidable.isFalse ⋯) (fun s => Decidable.isFalse ⋯) (fun s k => Decidable.isFalse ⋯) fun _ => Decidable.isTrue ⋯
-  #2322953413/4069191239
-theorem Consensus.Shape.instDecidableEqShapeRole.decEq._proof_1 #3313146358/-
-theorem Consensus.Shape.instDecidableEqShapeRole.decEq._proof_10 #317364752/-
-theorem Consensus.Shape.instDecidableEqShapeRole.decEq._proof_11 #3268817084/-
-theorem Consensus.Shape.instDecidableEqShapeRole.decEq._proof_12 #3190596407/-
-theorem Consensus.Shape.instDecidableEqShapeRole.decEq._proof_2 #1520715892/-
-theorem Consensus.Shape.instDecidableEqShapeRole.decEq._proof_3 #2932732458/-
-theorem Consensus.Shape.instDecidableEqShapeRole.decEq._proof_4 #3394495670/-
-theorem Consensus.Shape.instDecidableEqShapeRole.decEq._proof_5 #180710617/-
-theorem Consensus.Shape.instDecidableEqShapeRole.decEq._proof_6 #2131288119/-
-theorem Consensus.Shape.instDecidableEqShapeRole.decEq._proof_7 #2090424349/-
-theorem Consensus.Shape.instDecidableEqShapeRole.decEq._proof_8 #2765038266/-
-theorem Consensus.Shape.instDecidableEqShapeRole.decEq._proof_9 #1187569274/-
-def Consensus.Shape.instDecidableEqShapeRole.decEq.match_1 #1531742110/424265035
 def Consensus.Shape.instDecidableProposalRole : {Info Kind : Type} → (h : Consensus.Blocks.Header Info) → (r : Consensus.Shape.ShapeRole Kind) → Decidable (Consensus.Shape.ProposalRole h r) := fun {Info Kind} h r => Consensus.Shape.ShapeRole.casesOn.{1} (motive := fun t => Eq.{1} r t → Decidable (Consensus.Shape.ProposalRole h r)) r (fun s h_1 => Eq.ndrec.{1, 1} (id.{1} inferInstance.{1}) ⋯) (fun s k h_1 => Eq.ndrec.{1, 1} (id.{1} inferInstance.{1}) ⋯) (fun h_1 => Eq.ndrec.{1, 1} (id.{1} inferInstance.{1}) ⋯) ⋯
   #3474936949/3912424939
 theorem Consensus.Shape.instDecidableProposalRole._proof_1 #1939664749/-

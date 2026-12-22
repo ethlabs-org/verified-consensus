@@ -1,8 +1,8 @@
 module
 public import ConsensusLean.Spec.Blocks.TimeGrid
 public import ConsensusLean.Spec.Blocks.Progress
-public import ConsensusLean.Spec.Blocks.Chains
-public import ConsensusLean.Spec.Blocks.Payload
+public import ConsensusLean.Spec.Shape.Chains
+public import ConsensusLean.ProtocolBlocks.Spec.Roles
 public import ConsensusLean.Spec.Model.System
 
 @[expose] public section
@@ -93,14 +93,6 @@ structure Skeleton (n : Nat) : Type 1 where
 
 attribute [instance] Skeleton.decKind
 
-/-- Signing roles: the proposer of a slot, a committee kind at a slot, or the
-poll role. -/
-inductive ShapeRole (Kind : Type) where
-  | proposer (s : Slot)
-  | duty (s : Slot) (k : Kind)
-  | poll
-  deriving DecidableEq
-
 /-- Closed provenance rule: a header may be signed as a proposal by the
 proposer of its own position, or in the poll role. -/
 def ProposalRole {Info Kind : Type} (h : Header Info) : ShapeRole Kind → Prop
@@ -111,19 +103,6 @@ def ProposalRole {Info Kind : Type} (h : Header Info) : ShapeRole Kind → Prop
 instance {Info Kind : Type} (h : Header Info) (r : ShapeRole Kind) :
     Decidable (ProposalRole h r) := by
   cases r <;> unfold ProposalRole <;> infer_instance
-
-/-- Duties: the proposal of a positive slot, a committee kind at a slot, and
-the two poll duties (proposal and message) at every unit tick `t ≥ 0`, not
-tied to the grid. -/
-inductive ShapeDuty (Kind : Type) where
-  | propose (s : Slot) (hs : 0 < s)
-  | act (s : Slot) (k : Kind)
-  | pollPropose (t : Nat)
-  | poll (t : Nat)
-
-/-- The wire objects of a shape. -/
-abbrev ShapeObj (n : Nat) (Kind Info Body : Type) : Type :=
-  Obj n (ShapeRole Kind) (Header Info) Body
 
 /-- A chain shape: the skeleton plus the protocol's state machine. Honest code
 knows the public parameters, its own key (`init`, `restore`) and its own role

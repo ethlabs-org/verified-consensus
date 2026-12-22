@@ -1,8 +1,7 @@
 module
 public import ConsensusLean.Spec.Blocks.TimeGrid
 public import ConsensusLean.Spec.Blocks.Progress
-public import ConsensusLean.Spec.Blocks.Chains
-public import ConsensusLean.Spec.Blocks.Payload
+public import ConsensusLean.ProtocolBlocks.Spec.Blocks
 import ConsensusLean.Lemmas.Tactic.Linarith
 public import Mathlib.Tactic.Ring
 
@@ -10,7 +9,7 @@ public section
 
 /-! # Building-block facts (outside the trusted surface)
 
-The lemmas about the definitions of `TimeGrid`, `Progress` and `Payload`
+The lemmas about the definitions of `TimeGrid` and `Progress`, and of the shared block format
 (names unchanged). The definition files hold definitions and instances only. -/
 
 namespace Consensus.Blocks
