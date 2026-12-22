@@ -53,6 +53,7 @@ public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Trace
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Valid
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.WaitingNode
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.WaitingRun
+public import ConsensusLeanTest.EpbsGoldilocks.OwnProposal
 public import ConsensusLeanTest.EpbsGoldilocks.PayloadDependency
 public import ConsensusLeanTest.EpbsGoldilocks.Projection
 public import ConsensusLeanTest.EpbsGoldilocks.ProjectionBridge

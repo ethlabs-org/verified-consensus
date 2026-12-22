@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.DynastyHost
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.RegimeProofs
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LedgerPrefix
@@ -12,47 +12,13 @@ public section
 
 /-! # The final window of ePBS, as dynasties need it
 
-`AnchorWindow` is what a healthy proof of ePBS has to show about four anchors, on one run and for
-any quorum rule. `anchor_slot` finds the slot of the first anchor after a query. -/
+`AnchorWindow` is what the healthy proofs show about four anchors, for any quorum rule.
+`anchor_slot` finds the slot of the first anchor after a query. -/
 
 namespace Consensus.EpbsGoldilocks
 open Model Blocks Goldilocks Goldilocks.TableRule
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
-
-/-- **What the ePBS healthy proofs owe to dynasties for finality**, on one run healthy from `g`. If
-four ready honest proposers lead slots one FG gap apart, the first of them after the heal point,
-then the first one proposes `B` and the last one `D`; an honest node holds `D` above `B`, three
-heights higher; and `B` is on the finalized chain of every reader that is ready one delay after
-`D` or later. -/
-def AnchorWindow (r : (epbsSystem ep V).Run) (g : Time) (X : ℕ+) : Prop :=
-  ∀ s, 0 < s → (epbsSystem ep V).heal (epbsContract ep) .final X g r < slotStart r s →
-    slotStart r (s + 3 * ep.fgSlots) + r.1.ΔAC ≤ r.2.horizon →
-    (∀ j ∈ [0, ep.fgSlots, 2 * ep.fgSlots, 3 * ep.fgSlots],
-      HonestReadyIn r.2.point r.2.key (fun u => r.2.sel (.proposer u))
-        (s + j) ((epbsSystem ep V).cDur (epbsContract ep) r) (slotStart r (s + j)) r.1.ΔAC) →
-    ∃ i B l D, EpbsGoldilocks.HonestProposal r i B ∧ B.slot = s ∧
-      EpbsGoldilocks.HonestProposal r l D ∧ D.slot = s + 3 * ep.fgSlots ∧
-      B.root ≠ ep.genesisRoot ∧ ReadyRead ep r (r.2.key B.proposer) (slotStart r s) ∧
-      (∃ u k, EpbsGoldilocks.HonestCut r u k ∧ let st := (Reads.atCut r u k).node.fg
-        D ∈ st.tree ∧ st.Anc B D ∧ (st.σ B.root).h + 3 ≤ (st.σ D.root).h) ∧
-      ∀ T, slotStart r (s + 3 * ep.fgSlots) + r.1.ΔAC ≤ T → T ≤ r.2.horizon →
-        ∀ y, ReadyRead ep r y T → ∃ status, OnChain ep r .finalized y T (eraseBlock B) status
-
-theorem anchorWindow_iff {r : (epbsSystem ep V).Run} {g : Time} {X : ℕ+} : AnchorWindow r g X ↔
-    ∀ s, 0 < s → (epbsSystem ep V).heal (epbsContract ep) .final X g r < slotStart r s →
-      slotStart r (s + 3 * ep.fgSlots) + r.1.ΔAC ≤ r.2.horizon →
-      (∀ j ∈ [0, ep.fgSlots, 2 * ep.fgSlots, 3 * ep.fgSlots],
-        HonestReadyIn r.2.point r.2.key (fun u => r.2.sel (.proposer u))
-          (s + j) ((epbsSystem ep V).cDur (epbsContract ep) r) (slotStart r (s + j)) r.1.ΔAC) →
-      ∃ i B l D, EpbsGoldilocks.HonestProposal r i B ∧ B.slot = s ∧
-        EpbsGoldilocks.HonestProposal r l D ∧ D.slot = s + 3 * ep.fgSlots ∧
-        B.root ≠ ep.genesisRoot ∧ ReadyRead ep r (r.2.key B.proposer) (slotStart r s) ∧
-        (∃ u k, EpbsGoldilocks.HonestCut r u k ∧ let st := (Reads.atCut r u k).node.fg
-          D ∈ st.tree ∧ st.Anc B D ∧ (st.σ B.root).h + 3 ≤ (st.σ D.root).h) ∧
-        ∀ T, slotStart r (s + 3 * ep.fgSlots) + r.1.ΔAC ≤ T → T ≤ r.2.horizon →
-          ∀ y, ReadyRead ep r y T → ∃ status, OnChain ep r .finalized y T (eraseBlock B) status :=
-  Iff.rfl
 
 /-- A block of a refined path is an ancestor of its tip. -/
 private theorem path_anc (r : (epbsSystem ep V).Run) (v : V) (i : Nat) {x} :

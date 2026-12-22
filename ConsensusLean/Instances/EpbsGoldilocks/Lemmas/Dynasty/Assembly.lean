@@ -1,9 +1,8 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.DynastyHost
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.AnchorWindow
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.LocalRun
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.RegimeProofs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.MassExit
-public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.AnchorWindow
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.ChangesOccur
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Effective
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Link
@@ -19,59 +18,11 @@ public section
 
 /-! # ePBS with dynasties, from the regime proofs
 
-`RegimeProofs ep` is what the proofs of the healthy, sleepy and outage regimes owe for the quorum
-rule of `ep`, whatever it is. They may use the rule only through `QuorumFacts` or `FaultyFail`.
-`epbsDynastyCorrect_of` derives `EpbsDynastyCorrect` from it. -/
+`epbsDynastyCorrect_of` derives `EpbsDynastyCorrect` from `RegimeProofs`: what the proofs of the
+healthy, sleepy and outage regimes show for any quorum rule. -/
 
 namespace Consensus.EpbsGoldilocks
 open Model Blocks Goldilocks Goldilocks.TableRule Goldilocks.DynastyRule FGProjection.RunCuts
-
-/-- **What the regime proofs of ePBS owe**, on every valid run without a hash collision and for
-every quorum rule. The first four use the rule through `QuorumFacts` and the other three through
-`FaultyFail`; none may count the faulty validators. -/
-structure RegimeProofs (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] (E : Env V)
-    (hn : 1 ≤ (pubOf E).n) (rho : Model.Run (epbsFamily ep) E) : Prop where
-  healthyLive : ∀ g, HealthyService (epbsLeaders ep) (epbsAdvert ep) rho g →
-    QuorumFacts (runTrace rho hn) (honestAt rho) rho.horizon →
-    ∀ cap out, epbsSchema.output cap = some out → ∀ X : ℕ+,
-      LedOn (epbsLeaders ep) (epbsAdvert ep) rho cap X (readyFrom (epbsAdvert ep) rho g)
-        rho.horizon →
-      (reads rho).TxLive (delays rho (epbsAdvert ep).params.catchUp) out
-        (healFrom (epbsAdvert ep) rho cap X g) (delays rho ((epbsAdvert ep).params.latency cap X))
-  healedSafe : ∀ g, HealthyService (epbsLeaders ep) (epbsAdvert ep) rho g →
-    QuorumFacts (runTrace rho hn) (honestAt rho) rho.horizon →
-    ∀ cap out, cap ≠ .final → epbsSchema.output cap = some out → ∀ X : ℕ+,
-      LedOn (epbsLeaders ep) (epbsAdvert ep) rho cap X (readyFrom (epbsAdvert ep) rho g)
-        (healFrom (epbsAdvert ep) rho cap X g) →
-      (reads rho).ReadySafe (delays rho (epbsAdvert ep).params.catchUp) out
-        (healFrom (epbsAdvert ep) rho cap X g)
-  anchorWindow : ∀ g, HealthyService (epbsLeaders ep) (epbsAdvert ep) rho g →
-    QuorumFacts (runTrace rho hn) (honestAt rho) rho.horizon → ∀ X : ℕ+,
-      LedOn (epbsLeaders ep) (epbsAdvert ep) rho .final X (readyFrom (epbsAdvert ep) rho g)
-        rho.horizon → AnchorWindow (ep := ep) ⟨E, rho⟩ g X
-  healedFrom : ∀ g, HealthyService (epbsLeaders ep) (epbsAdvert ep) rho g →
-    QuorumFacts (runTrace rho hn) (honestAt rho) rho.horizon → ∀ X : ℕ+,
-      LedOn (epbsLeaders ep) (epbsAdvert ep) rho .available X (readyFrom (epbsAdvert ep) rho g)
-        (healFrom (epbsAdvert ep) rho .available X g) →
-      healFrom (epbsAdvert ep) rho .available X g ≤ rho.horizon →
-      ∀ s : Nat, healFrom (epbsAdvert ep) rho .available X g ≤
-        slotStart (ep := ep) (V := V) ⟨E, rho⟩ s → HealedFrom (ep := ep) ⟨E, rho⟩ s rho.horizon
-  sleepySafe : Consensus.Sleepy (epbsLeaders ep) (epbsAdvert ep) rho →
-    FaultyFail (runTrace rho hn) (honestAt rho) rho.horizon →
-    ∀ cap out, cap ≠ .final → epbsSchema.output cap = some out →
-      (reads rho).ReadySafe (delays rho (epbsAdvert ep).params.catchUp) out 0
-  sleepyLive : Consensus.Sleepy (epbsLeaders ep) (epbsAdvert ep) rho →
-    FaultyFail (runTrace rho hn) (honestAt rho) rho.horizon →
-    ∀ cap out, cap ≠ .final → epbsSchema.output cap = some out → ∀ X : ℕ+,
-      LedOn (epbsLeaders ep) (epbsAdvert ep) rho cap X 0 rho.horizon →
-      (reads rho).TxLive (delays rho (epbsAdvert ep).params.catchUp) out 0
-        (delays rho ((epbsAdvert ep).params.latency cap X))
-  persists : ∀ T b₀ b₁, Consensus.Outage (epbsLeaders ep) (epbsAdvert ep) rho T b₀ b₁ →
-    FaultyFail (runTrace rho hn) (honestAt rho) rho.horizon →
-    ∀ out, epbsSchema.output .stable = some out →
-      (reads rho).ProtectedReadyFrom (delays rho (epbsAdvert ep).params.catchUp) out
-        ((epbsSchema.output .available).getD out) T
-        (b₁ + delays rho (epbsAdvert ep).params.recovery)
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
 
@@ -104,6 +55,17 @@ private theorem led_available (rho : Model.Run (epbsFamily ep) E) {g : Time} {X 
   have h0 : (0 : Time) ≤ ((X : Nat) : Time) * E.ΔAC := mul_nonneg (Int.natCast_nonneg _) hΔ.le
   linarith
 
+/-- The healthy service and the bound on the tables in use give the premise of the healthy
+proofs. -/
+private theorem healthyFacts (hn : 1 ≤ (pubOf E).n)
+    (rho : Model.Run (epbsFamily (withDynasties ep)) E) (hv : rho.ExecutionValid)
+    (hc : ¬ rho.HashCollision) {g : Time}
+    (service : HealthyService (epbsLeaders (withDynasties ep)) (epbsAdvert (withDynasties ep)) rho
+      g) (bound : FaultsBelow (epbsAdvert (withDynasties ep)) dynasty
+      (epbsHost (withDynasties ep) (pubOf E) hn) rho) : HealthyFacts hn rho g :=
+  healthyFacts_iff.2 ⟨service.1, service.2.1, service.2.2.1, service.2.2.2,
+    epbs_quorumFacts rho hn hv hc le_rfl bound _⟩
+
 /-- The rows about requests on a healthy run (`HealthyRows`), from the regime proofs. -/
 theorem epbs_healthyRows (ht : 3 * ep.fgSlots ≤ ep.timeout) (hn : 1 ≤ (pubOf E).n)
     (rho : Model.Run (epbsFamily (withDynasties ep)) E) (hv : rho.ExecutionValid)
@@ -112,13 +74,12 @@ theorem epbs_healthyRows (ht : 3 * ep.fgSlots ≤ ep.timeout) (hn : 1 ≤ (pubOf
     HealthyRows (epbsLeaders (withDynasties ep)) (epbsAdvert (withDynasties ep))
       (epbsHost (withDynasties ep) (pubOf E) hn) rho X g where
   requested service bound led := epbs_requested rho hn service led
-    (p.anchorWindow g service (epbs_quorumFacts rho hn hv hc le_rfl bound _) X led)
+    (p.anchorWindow g (healthyFacts hn rho hv hc service bound) X led)
   fresh service bound led := by
-    have q := epbs_quorumFacts rho hn hv hc (K := epbsAdvert (withDynasties ep)) le_rfl bound
-      rho.horizon
+    have h := healthyFacts hn rho hv hc service bound
     exact ⟨_, _, by omega, by omega, epbs_freshFinal rho hn hv service led
-      (p.anchorWindow g service q X led) hc ht fun hb =>
-        p.healedFrom g service q X (led_available rho led hb)
+      (p.anchorWindow g h X led) hc ht fun hb =>
+        p.healedFrom g h X (led_available rho led hb)
           ((le_add_of_nonneg_right (mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le)).trans hb)⟩
 
 /-- **`EpbsDynastyCorrect`, from the regime proofs.** -/
@@ -140,12 +101,21 @@ theorem epbsDynastyCorrect_of
     by_cases hc : rho.HashCollision
     · exact Or.inr hc
     · exact Or.inl (epbs_shared_accountable rho hn hv hc hα hg)
-  refine ⟨fun ht => ⟨⟨ha.catchUp_pos, ha.θ_range, ha.β_range, ha.α_range, ha.budget_pos⟩, ⟨rfl, rfl, rfl⟩,
-    rfl, dynasty_forward, fun pub hn => ⟨rfl, (dynasty.quorum_rule _ _).symm⟩,
+  refine ⟨fun ht => ⟨⟨ha.catchUp_pos, ha.θ_range, ha.β_range, ha.α_range, ha.budget_pos⟩,
+    ⟨rfl, rfl, rfl⟩, rfl, dynasty_forward, fun pub hn => ⟨rfl, (dynasty.quorum_rule _ _).symm⟩,
     fun V _ _ hn => ⟨fun E rho hv => ?_, fun hr =>
       ⟨epbs_weighted_occurs (withDynasties ep) dynasty V hr, epbs_changesOccur ep V hn hr
         fun E rho hv hc X => epbs_healthyRows ht hn rho hv hc
-          (p (withDynasties ep) ht V E hn rho hv hc) X 0⟩⟩⟩, acc⟩
+          (p (withDynasties ep) ht V E hn rho hv hc) X 0⟩⟩⟩, fun V _ _ hn E rho hv => {
+    nonFraming := epbs_nonFraming rho hv
+    nested := epbs_nested rho hv
+    finalMonotone := epbs_finalMonotone rho hv
+    finalAccountable := acc V hn E rho hv
+    healthyLive := fun _ _ _ _ _ h => h.elim
+    sleepySafe := fun _ _ _ _ h => h.elim
+    sleepyLive := fun _ _ _ _ _ h => h.elim
+    healedSafe := fun _ _ _ _ _ _ h => h.elim
+    persists := fun _ _ _ _ _ h => h.elim }⟩
   have orCollision : ∀ {P : Prop}, (¬ rho.HashCollision → P) → P ∨ rho.HashCollision := fun h =>
     (Classical.em rho.HashCollision).elim Or.inr fun hc => Or.inl (h hc)
   have q := fun hc => p (withDynasties ep) ht V E hn rho hv hc
@@ -155,14 +125,13 @@ theorem epbsDynastyCorrect_of
     finalMonotone := epbs_finalMonotone rho hv
     finalAccountable := fun g hg => (acc V hn E rho hv g hg).imp_left fun h => h.weight
     healthyLive := fun cap g hg X gst h led => orCollision fun hc =>
-      (q hc).healthyLive gst h.1 (epbs_quorumFacts rho hn hv hc le_rfl (h.2 hn) _) cap g hg X led
+      (q hc).healthyLive gst (healthyFacts hn rho hv hc h.1 (h.2 hn)) cap g hg X led
     sleepySafe := fun cap g hcap hg h => orCollision fun hc =>
       (q hc).sleepySafe h.1 (epbs_faultyFail rho hn hv hc (h.2 hn) _) cap g hcap hg
     sleepyLive := fun cap g hcap hg X h led => orCollision fun hc =>
       (q hc).sleepyLive h.1 (epbs_faultyFail rho hn hv hc (h.2 hn) _) cap g hcap hg X led
     healedSafe := fun cap g hcap hg X gst h led => orCollision fun hc =>
-      (q hc).healedSafe gst h.1 (epbs_quorumFacts rho hn hv hc le_rfl (h.2 hn) _) cap g hcap hg X
-        led
+      (q hc).healedSafe gst (healthyFacts hn rho hv hc h.1 (h.2 hn)) cap g hcap hg X led
     persists := fun g hg T b₀ b₁ h => orCollision fun hc =>
       (q hc).persists T b₀ b₁ h.1 (epbs_faultyFail rho hn hv hc (h.2 hn) _) g hg }, {
     included := Or.inl (epbs_included rho hn hv)
@@ -170,9 +139,9 @@ theorem epbsDynastyCorrect_of
     requested := fun X gst service bound led => orCollision fun hc =>
       requested_iff.1 ((epbs_healthyRows ht hn rho hv hc (q hc) X gst).requested service bound led)
     effective := fun X gst service bound led => orCollision fun hc u k v j hu hj hr hd => by
-      have f := epbs_quorumFacts rho hn hv hc (K := K) le_rfl bound rho.horizon
-      exact epbs_effective rho hn hv service led ((q hc).anchorWindow gst service f X led) hc ht
-        (fun hb => (q hc).healedFrom gst service f X (led_available rho led hb)
+      have f := healthyFacts hn rho hv hc service bound
+      exact epbs_effective rho hn hv service led ((q hc).anchorWindow gst f X led) hc ht
+        (fun hb => (q hc).healedFrom gst f X (led_available rho led hb)
           ((le_add_of_nonneg_right (mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le)).trans hb))
         bound hu hj hr hd }⟩
 
