@@ -397,20 +397,12 @@ private theorem high_row_member [sp.toParams.fg.StockRule]
       have result : ∃ Z ∈ (tr.state a.val j).fg.tree, ∃ row ∈ Z.fgPayload,
           row.val ∈ H d ∧ row.T = D.root ∧ Healing.Growing.HZ tr H g + 1 ≤ row.h := by
         have hrj := Healing.Growing.fg_reachable_at hrun hd hijd hav
-        rcases Compose.cache_quorum hrj (tr.state a.val j).fg.F (Or.inr rfl) with hg | ⟨Q, hQ, hQv⟩
-        · exact (hng (hDF ▸ hg)).elim
-        have hw : ∃ w ∈ Q, w ∈ H d := by
-          by_contra hn
-          simp only [not_exists, not_and] at hn
-          have hcard : Q.card ≤ (H d)ᶜ.ncard := by
-            simpa only [Set.ncard_coe_finset] using
-              (Set.ncard_le_ncard (show (↑Q : Set (Fin sp.n)) ⊆ (H d)ᶜ from
-                fun w hw => hn w hw) (Set.toFinite _))
-          have hq : sp.toParams.fg.q = (2 * sp.n + 2) / 3 := rfl
-          rw [hq] at hQ
+        have hq : (H d)ᶜ.ncard < sp.toParams.fg.q := by
+          change (H d)ᶜ.ncard < (2 * sp.n + 2) / 3
           omega
-        obtain ⟨w, hwQ, hwH⟩ := hw
-        obtain ⟨Z, hZ, row, hrow, rfl, hrowF⟩ := hQv w hwQ
+        rcases (ProtocolBlocks.certRows_of_card hrj hq).cache_row hrj (tr.state a.val j).fg.F
+            (Or.inr rfl) with hg | ⟨-, -, Z, hZ, -, row, hrow, ⟨hrowF, -⟩, hwH⟩
+        · exact (hng (hDF ▸ hg)).elim
         have hFm := (Store.cache_invariants _ _ _ _ hrj).1
         obtain ⟨E₀, hE₀, hE₀r, hE₀h⟩ :=
           Consensus.Goldilocks.Growing.LocalRun.signAt_entry hrun.toLocalRun hv hS

@@ -52,8 +52,9 @@ theorem trT_proposal_Bc : HonestProposal P₁ Unit {w₀} trT w₀ 11 Bc Bf := b
 /-- (a) Before cut `11`, the pool of `w₀` holds a progress quorum (`q = 1`) of current-entry rows
 for `Bf` (height `σ[Bf].h = 3` at cut `15`, root `Bf`): `aF`. -/
 theorem trT_quorum_Bc :
-    P₁.fg.q ≤ (((trT.store w₀ 11).atts.filter fun x =>
-      x.h = ((trT.store w₀ 15).σ Bf.root).h ∧ x.T = Bf.root).map FG.Att.val).toFinset.card := by
+    P₁.fg.quorum.On ((trT.store w₀ 11).σ Bf.root).chain (((trT.store w₀ 11).atts.filter fun x =>
+      x.h = ((trT.store w₀ 15).σ Bf.root).h ∧ x.T = Bf.root).map FG.Att.val).toFinset := by
+  refine P₁.fg.on_iff.2 ?_
   rw [trT_store_crossing.1, trT_store_crossing.2]
   decide
 
@@ -70,8 +71,9 @@ theorem trT_crossing_premises :
           HonestProposal P₁ Unit {w₀} trT p j Y Pr ∧ (trT.store w₀ 15).Anc Y Bx ∧
           w ≤ Y.slot ∧ Y.slot ≤ w + 3 - 1 ∧
           (Bf.slot + 1 ≤ Y.slot →
-            P₁.fg.q ≤ (((trT.store p j).atts.filter fun x => x.h =
-              ((trT.store w₀ 15).σ Bf.root).h ∧ x.T = Bf.root).map FG.Att.val).toFinset.card) := by
+            P₁.fg.quorum.On ((trT.store p j).σ Pr.root).chain
+              (((trT.store p j).atts.filter fun x => x.h = ((trT.store w₀ 15).σ Bf.root).h ∧
+                x.T = Bf.root).map FG.Att.val).toFinset) := by
   have hBcBx : (trT.store w₀ 15).Anc Bc Bx := by
     rw [trT_store_crossing.2]
     exact Relation.ReflTransGen.single ⟨rfl, rfl, rfl⟩

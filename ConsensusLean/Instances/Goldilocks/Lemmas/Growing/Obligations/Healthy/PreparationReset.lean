@@ -180,7 +180,9 @@ theorem healthy_preparation_reset_at [S.Stock]
   have hPr := Generic.premises_truncH (b := Q.bound)
     (sg := fun v : (goldilocksNode Q.params).Msg => v.val)
     (proposer := runProposer S Q.run.2 Q.hn) hcf hnc
-    ⟨hs.deltaF, hs.message, hs.block, hs.relay, hs.signedRow, hs.hold_le⟩ haw hf hcatch
+    ⟨hs.deltaF, hs.message, hs.block, hs.relay, hs.signedRow, hs.hold_le⟩ haw hf
+    ⟨Q.healthy.faulty, Q.healthy.pass, Q.healthy.agree, Q.healthy.entry⟩
+    hrun.time_mono hcatch
     (fun y k hy hr hk => Healing.Growing.noRestartUpTo_iff.mp hnr y k hy hr hk)
     ((Generic.timeout_grid_equation _ hgrid).mpr htimeout) (Generic.slotLen_of_grid hgrid)
     ⟨j, hj, hjt⟩ hH
@@ -280,7 +282,7 @@ theorem healthy_preparation_reset_at [S.Stock]
     ring_nf at hab' e1 e2 e3 e4 hz hGΔ ⊢
     linarith
   refine ⟨_, a, Healing.Growing.resetPremisesUpTo_of_reset_cover_at
-    hstart hnc hs haw Q.healthy.faulty Q.healthy.agree hf ha ha0
+    hstart hnc hs haw Q.healthy.faulty Q.healthy.agree ha ha0
     (hab.trans (hBGh.trans hb)) ⟨j, hj, hjt⟩ hcatch hnr
     htimeout hH
     (runCommittee_facts S Q.run.2 Q.hn Q.valid hnc)

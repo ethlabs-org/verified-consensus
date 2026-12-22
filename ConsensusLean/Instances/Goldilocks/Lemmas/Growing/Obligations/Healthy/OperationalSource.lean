@@ -38,7 +38,7 @@ variable {hold : Time}
 /-- **Selection repairs source recency**, even if the update retains a strict descendant of the
 proposal: the looked-up record has a source of a node honest at its own cut, no later than the
 update and with a label at least the update's. -/
-theorem operational_update_recent_source_at [sp.toParams.fg.StockRule] {b : Time}
+theorem operational_update_recent_source_at {b : Time}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {p : Fin sp.n} {k u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}

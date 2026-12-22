@@ -2,14 +2,16 @@ module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Growing.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Settle
 
 public section
 
 /-! # The snapshot height `H_z` as a maximum
 
-`HZ` is an `sSup` of naturals, which is `0` for an unbounded set. Once some cut is after `c_z`, only
-finitely many states are held by `c_z`: the set is bounded (`bddAbove_HZ`), so `HZ` bounds every one
-of its members (`hmax_le_HZ`) and one of them attains it (`exists_HZ_holder`). What an honest node
+`HZ` is an `sSup` of naturals, which is `0` for an unbounded set. A run has finitely many calls by
+`c_z`, so finitely many states are held by then: the set is bounded (`bddAbove_HZ_of_run`; from a
+cut after `c_z`, `bddAbove_HZ`), so `HZ` bounds every one of its members (`hmax_le_HZ`) and
+one of them attains it (`exists_HZ_holder`). What an honest node
 holds or signs above `H_z` is therefore after `c_z` (`cutZ_lt_of_hmax`, `cutZ_lt_of_signAt`). -/
 
 namespace Consensus.Goldilocks.Healing.Growing
@@ -59,19 +61,40 @@ theorem cutZ_lt_of_hmax {jZ : Nat} (hZ : FirstCutAfter tr jZ (cutZ P g)) {y : Fi
     (hh : HZ tr H g + 1 ≤ (tr.state y j).fg.hmax) : cutZ P g < t :=
   lt_of_not_ge fun htZ => absurd (hmax_le_HZ hZ ht htZ hj hy) (by omega)
 
+/-- The heights that `HZ` ranges over are bounded on a run: after its last call by `c_z` a node
+keeps its state. -/
+theorem bddAbove_HZ_of_run {proposer : Nat → Fin P.n} {dg : Digest (List (FG.Att P.n)) A.Payload}
+    {sg : A.Msg → Fin P.n} {ini : Fin P.n → A.State}
+    (hrun : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini) :
+    BddAbove {h | ∃ y j t, 0 ≤ t ∧ t ≤ cutZ P g ∧ (∀ k < j, tr.time k ≤ t) ∧ y ∈ H t ∧
+      (tr.state y j).fg.hmax = h} := by
+  obtain ⟨N, hN⟩ := (hrun.finite (cutZ P g)).bddAbove
+  refine (((Set.finite_univ (α := Fin P.n)).prod (Set.finite_Iic (N + 1))).image
+    fun p => (tr.state p.1 p.2).fg.hmax).bddAbove.mono ?_
+  rintro _ ⟨y, j, t, -, htZ, hj, -, rfl⟩
+  refine ⟨(y, min j (N + 1)), ⟨Set.mem_univ _, Set.mem_Iic.2 (min_le_right _ _)⟩, ?_⟩
+  have he : tr.state y j = tr.state y (min j (N + 1)) := state_eq_of_noCall (min_le_left _ _) ?_
+  · exact congrArg (·.fg.hmax) he.symm
+  rintro k hk hkj ⟨c, hc⟩
+  have : k ≤ N := hN ⟨by simp [hc.2], (hj k hkj).trans htZ⟩
+  omega
+
 /-- **A row above `H_z` that its signer signed while honest is signed after `c_z`**: the signer
 holds an entry of the row's height at the signing. -/
 theorem cutZ_lt_of_signAt {proposer : Nat → Fin P.n} {dg : Digest (List (FG.Att P.n)) A.Payload}
     {sg : A.Msg → Fin P.n} {ini : Fin P.n → A.State}
-    (hrun : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini) {jZ : Nat}
-    (hZ : FirstCutAfter tr jZ (cutZ P g)) {v : Fin P.n} {d : Nat} {att : FG.Att P.n}
-    (hv : v ∈ H (tr.time d)) (hs : tr.SignAt v d att) (hh : HZ tr H g + 1 ≤ att.h) :
-    cutZ P g < tr.time d := by
+    (hrun : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini) {v : Fin P.n}
+    {d : Nat} {att : FG.Att P.n} (hv : v ∈ H (tr.time d)) (hs : tr.SignAt v d att)
+    (hh : HZ tr H g + 1 ≤ att.h) : cutZ P g < tr.time d := by
   have hle : ∀ k < d, tr.time k ≤ tr.time d := fun k hk => hrun.time_mono hk.le
   obtain ⟨E, hE, -, hEh⟩ := hrun.signAt_entry hv hs
   have hmax := (Store.cache_invariants _ _ _ _
     (hrun.reachable_at (hrun.time_nonneg d) hle hv)).2.2.2.2.1 E hE
-  exact cutZ_lt_of_hmax hZ (hrun.time_nonneg d) hle hv (by omega)
+  refine lt_of_not_ge fun hdZ => ?_
+  have := le_csSup (bddAbove_HZ_of_run hrun (g := g))
+    ⟨v, d, _, hrun.time_nonneg d, hdZ, hle, hv, rfl⟩
+  change (tr.state v d).fg.hmax ≤ HZ tr H g at this
+  omega
 
 end Consensus.Goldilocks.Healing.Growing
 

@@ -1,9 +1,8 @@
 module
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StoreExecution
+import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 
 /-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
 * `Obligations/WindowAnchors.lean`
@@ -61,25 +60,19 @@ theorem FGStoreExecution.first_crossing_of_anc {ι : Type} {K : QuorumFamily ι 
         exact ⟨X, hX, hAX, hXW.trans hst, h1, h2⟩
       · exact ⟨W', hW', hAW.trans hst, Relation.ReflTransGen.refl, by omega, eT⟩
 
-/-- **The first block above an anchor at the next height**, in a reachable store: it is its own
-entry block. -/
+/-- **The first crossing above a held block**: the entry of the next height on the chain. -/
 theorem first_crossing_of_anc (hr : st.Reachable acp₀) {A B : NodeBlock P ACP}
     (hAB : st.Anc A B) (hh : (st.σ A.root).h < (st.σ B.root).h) :
     ∃ X ∈ st.tree, st.Anc A X ∧ st.Anc X B ∧ (st.σ X.root).h = (st.σ A.root).h + 1 ∧
       (st.σ X.root).Th = X.root := by
-  induction hAB with
-  | refl => exact absurd hh (lt_irrefl _)
-  | @tail W W' hAW hWW' ih =>
-    obtain ⟨hW, hW', hp⟩ := hWW'
-    obtain ⟨-, -, -, ht⟩ := ProtocolBlocks.step_σ hr hW' hp
-    have hst : st.Anc W W' := .single ⟨hW, hW', hp⟩
-    rcases Nat.lt_or_ge (st.σ A.root).h (st.σ W.root).h with hl | hl
-    · obtain ⟨X, hX, hAX, hXW, h1, h2⟩ := ih hl
-      exact ⟨X, hX, hAX, hXW.trans hst, h1, h2⟩
-    · have hle := Healing.h_le_of_store_anc hr hAW
-      rcases P.fg.stateTransition_ThSlot ht with ⟨e, -, -⟩ | ⟨e, -, eT⟩
-      · omega
-      · exact ⟨W', hW', hAW.trans hst, .refl, by omega, eT⟩
+  have hne : A ≠ B := by rintro rfl; exact lt_irrefl _ hh
+  obtain ⟨X, hX, hXB, hXh, hXT⟩ :=
+    entry_at_height P ACP hr (Goldilocks.Anc.mem hAB hne).2 (Nat.le_add_left 1 _) hh
+  refine ⟨X, hX, ?_, hXB, hXh, hXT⟩
+  rcases Goldilocks.Anc.total (accepted_tree P ACP acp₀ st hr).2.1 hAB hXB with h | h
+  · exact h
+  · have := Healing.h_le_of_store_anc hr h
+    omega
 
 /-- **The entry block of a self entry.** If `X` is its own entry block and `B₀ ⪯ X`, then
 `B₀ ⪯ T` for every held `T` of root `σ[X].Th` (roots of held blocks are unique). This is the
@@ -93,7 +86,7 @@ theorem FGStoreExecution.entry_anc_of_self {ι : Type} {K : QuorumFamily ι P.n}
   obtain rfl : T = X := hcoh.1 hT hX (he.trans hXT)
   exact hB
 
-/-- `FGStoreExecution.entry_anc_of_self` in a reachable store. -/
+/-- The entry block of a self entry, at a reachable store. -/
 theorem entry_anc_of_self (hr : st.Reachable acp₀) {B₀ X : NodeBlock P ACP} (hX : X ∈ st.tree)
     (hXT : (st.σ X.root).Th = X.root) (hB : st.Anc B₀ X) :
     ∀ T ∈ st.tree, T.root = (st.σ X.root).Th → st.Anc B₀ T := by

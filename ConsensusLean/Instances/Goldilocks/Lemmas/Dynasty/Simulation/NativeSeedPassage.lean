@@ -21,7 +21,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.FinalRowCover
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.FinalService
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.Completeness
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.RoundPlacement
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedSeedHeight
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SeedHeight
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedRowService
 import ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows.ReportPairing
 import ConsensusLean.Lemmas.Tactic.Linarith

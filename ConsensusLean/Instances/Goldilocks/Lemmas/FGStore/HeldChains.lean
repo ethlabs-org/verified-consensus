@@ -19,23 +19,6 @@ that excludes such signers, completes the argument.
 
 namespace Consensus.Goldilocks.Store
 
-/-- A target bit after counting is old or set by a counted non-timeout attestation on the
-entry. -/
-theorem mem_foldl_target {n : Nat} {σ : FG.ChainState n} {atts : List (FG.Att n)}
-    {v : Fin n} (h : v ∈ (atts.foldl FG.ChainState.processAtt σ).target) :
-    v ∈ σ.target ∨ ∃ a ∈ atts, a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th ∧ a.timeout = false :=
-  Consensus.ProtocolBlocks.mem_foldl_target h
-
-/-- A justification `(h_j, J)` with `h_j ≥ 1` has a quorum of non-timeout attestations on the
-chain with height pair `(h_j, J)` (with each target bit's attestation, for the induction). -/
-theorem justification_quorum (gp : FG.FGParams) [gp.StockRule] {c : List (FG.FGBlock gp.n)}
-    {σ : FG.ChainState gp.n} (h : gp.chainState c = some σ) :
-    (∀ v ∈ σ.target, ∃ a ∈ gp.chainAtts c,
-      a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th ∧ a.timeout = false) ∧
-    (1 ≤ σ.hj → ∃ Q : Finset (Fin gp.n), gp.q ≤ Q.card ∧ ∀ v ∈ Q, ∃ a ∈ gp.chainAtts c,
-      a.val = v ∧ a.h = σ.hj ∧ a.T = σ.J ∧ a.timeout = false) :=
-  Consensus.ProtocolBlocks.justification_quorum gp h
-
 variable {P : Params} {ACP : Type} {acp₀ : ACP}
 
 /-- **The chain of a held block.** A block `B` of a reachable store has a chain from genesis

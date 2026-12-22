@@ -72,9 +72,10 @@ def HonestProposal (H : Set (Fin P.n)) (tr : FGTrace P ACP) (p : Fin P.n) (i : N
 served by the block `Bs` that `p` proposes at cut `i` on the parent `Pr`, with the attestations `R`:
 * P1, P5: `Bs` is an honest proposal (accepted, so it passes `state_transition`) of a slot in
   `I(E, a, k_F) = [u + a + c_F, u + a + c_F + k_F]`, whose parent `Pr` extends `T`;
-* P2: the validators of `R` weigh at least `q`; each attestation is a target attestation for `E`
-  (height `h`, root `T_h`, no timeout), carrying `P_E` at an entry whose previous height is
-  justified, and is on `Pr`'s chain already or, when its signer is honest, signed by `t_{u+a} + 6Δ`;
+* P2: the validators of `R` are a quorum for a block on `Pr`'s chain; each attestation is a target
+  attestation for `E` (height `h`, root `T_h`, no timeout), carrying `P_E` at an entry whose
+  previous height is justified, and is on `Pr`'s chain already or, when its signer is honest, signed
+  by `t_{u+a} + 6Δ`;
 * P3–P4: each attestation is on `Pr`'s chain or in `p`'s pool at its proposal cut (processed at an
   earlier cut, before every object received at `t_{v*}`: the trace's tick order);
 * P6: `δ_t ≥ D = a + c_F + k_F`. -/
@@ -89,8 +90,8 @@ structure GoodWindow (H : Set (Fin P.n)) (tr : FGTrace P ACP) (cF : Nat) (T : No
   extends_entry : (tr.store p i).Anc T Pr
   /-- P1: the slot is in the window. -/
   window : T.slot + a + cF ≤ Bs.slot ∧ Bs.slot ≤ T.slot + a + cF + kF
-  /-- P2: the attestations' validators weigh at least `q`. -/
-  quorum : P.fg.q ≤ (R.image FG.Att.val).card
+  /-- P2: the attestations' validators are a quorum for a block on the parent's chain. -/
+  quorum : P.fg.quorum.On ((tr.store p i).σ Pr.root).chain (R.image FG.Att.val)
   /-- P2: target attestations for `E`, carrying `P_E` at an entry whose previous height is
   justified. -/
   fgAtts : ∀ r ∈ R, r.h = ((tr.store p i).σ T.root).h ∧ r.T = T.root ∧ r.timeout = false ∧
@@ -160,10 +161,11 @@ def PreviousHeightNotJustifiedEntry : Prop :=
 chain extends an entry `T` of slot `u` (height `h`), and let `g ≥ 1`, `r ≥ 1` with
 `C.slot ≥ u + max(δ_t, r) + g − 1`. If in every `g` consecutive slots after `u` up to `C.slot`
 the chain of `C` has an honest proposal whose proposer's pool, for a proposal of slot at least
-`u + r`, holds a progress quorum of current-entry attestations (height `h`, root `T_h`, target or
-timeout) before its proposal, then the chain of `C` leaves height `h`, by justification or
-timeout, within `max(δ_t, r) + g − 1` slots of `u`. (`r ≥ 1`: attestations for an entry of slot `u`
-are signed from `t_u` on; at `max(δ_t, r) = 0` the bound would be one slot short.) -/
+`u + r`, holds current-entry attestations (height `h`, root `T_h`, target or timeout) by a
+progress quorum for its parent's chain before its proposal, then the chain of `C` leaves height `h`,
+by justification or timeout, within `max(δ_t, r) + g − 1` slots of `u`. (`r ≥ 1`: attestations for
+an entry of slot `u` are signed from `t_u` on; at `max(δ_t, r) = 0` the bound would be one slot
+short.) -/
 def Crossing : Prop :=
   ∀ (acp₀ : ACP) (H : Set (Fin P.n)) (U : Set (NodeBlock P ACP)) (tr : FGTrace P ACP),
     FGLocalRun acp₀ H U tr → ∀ y ∈ H, ∀ (k : Nat) (C T : NodeBlock P ACP) (g r : Nat),
@@ -173,8 +175,8 @@ def Crossing : Prop :=
       ∃ (Y Pr : NodeBlock P ACP) (p : Fin P.n) (j : Nat), HonestProposal P ACP H tr p j Y Pr ∧
         (tr.store y k).Anc Y C ∧ w ≤ Y.slot ∧ Y.slot ≤ w + g - 1 ∧
         (T.slot + r ≤ Y.slot →
-          P.fg.q ≤ (((tr.store p j).atts.filter fun x =>
-            x.h = ((tr.store y k).σ T.root).h ∧ x.T = T.root).map FG.Att.val).toFinset.card)) →
+          P.fg.quorum.On ((tr.store p j).σ Pr.root).chain (((tr.store p j).atts.filter fun x =>
+            x.h = ((tr.store y k).σ T.root).h ∧ x.T = T.root).map FG.Att.val).toFinset)) →
     ∃ X ∈ (tr.store y k).tree, (tr.store y k).Anc T X ∧ (tr.store y k).Anc X C ∧
       ((tr.store y k).σ T.root).h < ((tr.store y k).σ X.root).h ∧
       X.slot ≤ T.slot + max P.δt r + g - 1

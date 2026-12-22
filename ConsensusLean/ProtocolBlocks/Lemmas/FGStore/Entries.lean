@@ -11,7 +11,7 @@ pair is `(h, E)`) was processed by `y` before `T + Δ` (the own proposal is `y`'
 `T + Δ`, and its payload comes from the pool), so an honest one was signed before `T + Δ`, at a
 public time, so at or before `T`, and (K1) at or before `T₀`: its signer is a namer of `E`. The
 progress set of a state at height `h` with entry `E` holds only the signers of such attestations
-on its chain, so it stays below `q` (and the target set, inside it): no block from `A` to `X`
+on its chain, so it is no quorum there (nor the target set, inside it): no block from `A` to `X`
 justifies or times out, and the height and entry stay. -/
 
 namespace Consensus.Goldilocks.Store
@@ -218,8 +218,9 @@ private theorem le_of_dvd_lt {Δ x t : Int} (hΔ : 0 < Δ) (hx : Δ ∣ x) (ht :
 variable (P ACP)
 
 /-- **G1.10, the core.** -/
-theorem quorum_free_entries [P.fg.StockRule] : QuorumFreeEntries P ACP := by
-  intro acp₀ H U tr 𝓔 T₀ T y hr _ hT hy hK hK' i X hX htime E hE h A hA hAX hAh hATh
+theorem quorum_free_entries : QuorumFreeEntries P ACP := by
+  classical
+  intro acp₀ H U tr 𝓔 T₀ T y hr _ hT hy hK' i X hX htime E hE hK h A hA hAX hAh hATh
   set st := tr.store y (i + 1)
   have hreach := store_reachable hr hy (i + 1)
   -- The attestations on the chain of `X` that name `E` are signed by namers of `E`.
@@ -252,11 +253,11 @@ theorem quorum_free_entries [P.fg.StockRule] : QuorumFreeEntries P ACP := by
       (lt_of_le_of_lt (hr.time_mono hj.le) hk)
     exact Or.inr ⟨j, a, ⟨src, hsign⟩,
       not_lt.1 fun h' => hK' a.val hv j a ⟨src, hsign⟩ h' hjT E hE haT, haT⟩
-  have hcard : ∀ p : Finset (Fin P.n), (∀ v ∈ p, v ∈ namers P ACP H tr T₀ E) →
-      p.card < P.fg.q := fun p hp => by
-    have := Set.ncard_le_ncard (s := (p : Set (Fin P.n))) hp (Set.toFinite _)
-    rw [Set.ncard_coe_finset] at this
-    exact lt_of_le_of_lt this (hK E hE)
+  have hfail : ∀ Y ∈ st.tree, st.Anc Y X → (st.σ Y.root).Th = E.root →
+      ∀ p : Finset (Fin P.n), (∀ v ∈ p, v ∈ namers P ACP H tr T₀ E) →
+      ¬ P.fg.quorum.On (st.σ Y.root).chain p := fun Y hY hYX hYT p hp hQ =>
+    hK Y hY hYX hYT (P.fg.quorum.mono
+      (fun v hv => Finset.mem_filter.2 ⟨Finset.mem_univ v, hp v hv⟩) hQ)
   -- The progress set of a state holds the signers of attestations on its chain on its entry.
   have hU : ∀ W, st.Anc (P.genesisBlock acp₀) W →
       (st.σ W.root).target ⊆ (st.σ W.root).prog ∧ ∀ v ∈ (st.σ W.root).prog,
@@ -300,13 +301,13 @@ theorem quorum_free_entries [P.fg.StockRule] : QuorumFreeEntries P ACP := by
         · exact hav ▸ hN _ h2 hWX a ha (haT.trans ihT)
       rcases hcase with ⟨hh, hTh, -⟩ | ⟨hq, -⟩
       · exact ⟨hh.trans ihh, hTh.trans ihT⟩
-      · exact absurd (P.fg.on_iff.1 hq) (not_le.2 (hcard p hpn))
+      · exact absurd hq (hfail _ h1 hW₁X ihT p hpn)
   have hXt : X ∈ st.tree := by
     rcases hAX.cases_tail with rfl | ⟨_, -, -, hXt, -⟩
     · exact hA
     · exact hXt
   obtain ⟨hh, hTh⟩ := hP X hAX .refl
-  refine ⟨hh, hTh, hcard _ fun v hv => ?_⟩
+  refine ⟨hh, hTh, hfail X hXt .refl hTh _ fun v hv => ?_⟩
   obtain ⟨W', hW't, hW', a, ha, hav, haT⟩ := (hU X (hg X hXt)).2 v hv
   exact hav ▸ hN W' hW't hW' a ha (haT.trans hTh)
 
