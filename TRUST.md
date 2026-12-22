@@ -75,9 +75,12 @@ certifying static Goldilocks or ePBS reads none of its files.
 **Reading the protected files.** The trusted layers have their order in `docs/definition.md`. For the protected
 files, read each surface on its own, in this order:
 
-1. Goldilocks (certified): `Instances/Goldilocks/Spec/{Common,FG,Frame,AC,Node,Run}`, then `NodeAsChainShape.lean` and
-   `AsChainShape.lean` for the node's wire format and handlers, then `Family.lean`, the protocol the headline is about,
-   then `Statements/Obligations.lean`. Only the endpoint `MeetsObligations` reads the compiled shape.
+1. Goldilocks (certified): `Instances/Goldilocks/Spec/{Common,FG,Frame,AC,Node,Run}`, then
+   `Spec/Engine/{VoteBinding,Wire,Adapter,Node}` for who signs votes, the messages and the steps that the engine runs,
+   then `Family.lean`, the protocol the headline is about,
+   then `Statements/Obligations.lean`.
+   The certified endpoint `MeetsObligations` also reads the compiled shape: `NodeAsChainShape.lean`, then
+   `AsChainShape.lean`.
 2. EpbsGoldilocks (certified; it reuses the Goldilocks node Spec of step 1, so a change there also reaches it):
    `Instances/EpbsGoldilocks/Spec/{CallLog,Ballots,AC,ForkChoice,Confirmation,Settlement,Reads,Family}`, then
    `Statements/{Protocol,NetService,Correct}`.
