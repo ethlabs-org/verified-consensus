@@ -21,7 +21,7 @@ variable {sp : ACParams}
 variable {hold : Time}
 
 /-- Protected stored locks compare when the reader is honest after all their completed cuts. -/
-theorem clean_stored_locks_compatible_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)}
+theorem clean_stored_locks_compatible_at {cm : Time → Finset (Fin sp.n)}
     {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y : Fin sp.n} {i : Nat} {t : Time} (ht : 0 ≤ t) (hle : ∀ q < i, tr.time q ≤ t)

@@ -533,8 +533,9 @@ Modelling choices:
 - **Times.** "At `t`" is the state before the first cut at a time `≥ t` (`FirstCutFrom`), "after all events at `t`"
   the state before the first cut at a time `> t` (`FirstCutAfter`). For a fixed honest set, `H_z` reads the latter
   at `c_z`. Under growing faults (`Healing.Growing.HZ`), `H_z` is the greatest `Σ.h_max` that a node had by `c_z`
-  while it was honest, also of nodes compromised by `c_z`. Otherwise HR.1 (a), that every honest attestation signed
-  by `c_z` has height at most `H_z`, would fail for a signer compromised before `c_z`. HS.0's
+  while it was honest, also of nodes compromised by `c_z`. CLAIMS writes HR.1 for a fixed faulty set; this is its
+  extension to growing faults. Otherwise HR.1 (a), that every honest attestation signed by `c_z` has height at most
+  `H_z`, could fail for a signer compromised before `c_z`. HS.0's
   "phase at `u`" is after all events at `u` and "settled at `w`" at `w`; HR.3 (b)'s "by `w + A`" is after all events
   at `w + A`. `HZ` is an `sSup`: under `Healthy(g)` the run is infinite, so the first cut after `c_z` exists, and
   the set is bounded (`Healing.Growing.bddAbove_HZ` for the growing form).
