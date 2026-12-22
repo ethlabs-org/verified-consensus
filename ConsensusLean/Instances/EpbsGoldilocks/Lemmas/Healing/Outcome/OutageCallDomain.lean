@@ -25,9 +25,9 @@ open Family FGProjection.RunCuts Goldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
-/-- When the faulty validators alone never pass a certificate, a beacon on the protected line is
-viable in the exact erased AC frame, provided each row signed before the event by a signer honest then
-is refined-compatible with the protected node. -/
+/-- When the faulty validators alone never pass a certificate, a beacon on the protected line
+is viable in the exact erased AC frame, provided each row signed before the event by a signer
+honest then is refined-compatible with the protected node. -/
 theorem outage_fg_viable_at_call (clean : CleanRun r) (hfail : FaultyShort r)
     {y : V} {i q : Nat}
     {e : LogEntry (params (Reads.atCut r y i))}
