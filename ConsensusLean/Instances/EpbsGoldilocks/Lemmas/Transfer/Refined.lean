@@ -411,8 +411,42 @@ private theorem recordOwn_tick_fg {ep : EpbsParams} {p : Model.Public}
     (L : Family.Local ep p) (hTick : L.atTick = true) (o : Wire.Object p.n) (ds)
     (ho : (∃ m, o.msg = .data (.ac m)) ∨ Wire.Forwarding o) :
     (Family.recordOwn L o ds).node.fg = L.node.fg ∧ (Family.recordOwn L o ds).atTick = true := by
-  -- STUB M3
-  sorry
+  classical
+  let R := Family.noteProposals L [o] ds
+  let U := Family.ingest R o ds
+  have hi : U.node.fg = L.node.fg ∧ U.atTick = true := by
+    rcases ho with ⟨m, hm⟩ | hf
+    · unfold U Family.ingest
+      by_cases h₁ : Wire.Forwarding o
+      · rw [ite_eq_left h₁]; exact ⟨rfl, hTick⟩
+      rw [ite_eq_right h₁]
+      by_cases h₂ : o ∈ R.seen
+      · rw [ite_eq_left h₂]; exact ⟨rfl, hTick⟩
+      rw [ite_eq_right h₂]
+      by_cases h₃ : Family.futureSlot R o
+      · rw [ite_eq_left h₃]; exact ⟨rfl, hTick⟩
+      rw [ite_eq_right h₃]
+      by_cases h₄ : Family.missingDependency R o
+      · rw [ite_eq_left h₄]; exact ⟨rfl, hTick⟩
+      rw [ite_eq_right h₄, hm]
+      dsimp only
+      by_cases ha : Wire.authentic o m ∧ o.carried = []
+      · rw [ite_eq_left ha]; exact ⟨rfl, hTick⟩
+      · rw [ite_eq_right ha]; exact ⟨rfl, hTick⟩
+    · unfold U Family.ingest
+      rw [ite_eq_left hf]
+      exact ⟨rfl, hTick⟩
+  have hU : (Family.release U).node.fg = L.node.fg ∧ (Family.release U).atTick = true := by
+    unfold Family.release
+    constructor <;> dsimp only <;> split
+    all_goals first | exact hi.1 | exact hi.2
+  let S := Family.release U
+  have hretry : Family.retry (if L.atTick then 0 else S.pending.length) S = S := by
+    rw [hTick]; rfl
+  unfold Family.recordOwn
+  dsimp only
+  rw [hretry]
+  exact hU
 
 set_option backward.isDefEq.respectTransparency false in
 /-- The proposal reads the FG store at the pre-event cut: the first tick duty only
