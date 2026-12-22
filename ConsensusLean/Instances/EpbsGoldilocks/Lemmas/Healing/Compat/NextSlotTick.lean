@@ -402,7 +402,7 @@ the state the `.attest` duty of an awake tick of a node honest at the tick reads
 `ts(C.slot)`. A target that is not high is carried by the reset seed; a high one is a high joint
 lock (`highLock_F_split`, the status-line domain), and the proposer cover runs from its writing
 read (`writer_tickPre_fast`) with the tick state's node chain and lock-slot bound. -/
-theorem tickPreLock_comparable [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem tickPreLock_comparable (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {i j' s : Nat}
     {C : Beacon (Fintype.card V)} (hD : DrainedFrom r g rh aR C.slot z)
     (hC : Proposed ep r i C) (hs : C.slot = s + 1) (hij : i = j' + 1)
@@ -553,7 +553,7 @@ theorem tickPreLock_comparable [ep.Stock] (hv : (epbsSystem ep V).Valid r) [None
 
 /-- **SC2's `htick`**: every next-slot fast lock of a tick's `.attest` state at a tick before
 `ts(C.slot)` is root-comparable with the honest proposal `C` (`tickPreLock_comparable`). -/
-theorem tickPre_prevSlot_roots_early [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem tickPre_prevSlot_roots_early (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {i j' s : Nat}
     {C : Beacon (Fintype.card V)} (hD : DrainedFrom r g rh aR C.slot z)
     (hC : Proposed ep r i C) (hs : C.slot = s + 1) (hij : i = j' + 1)

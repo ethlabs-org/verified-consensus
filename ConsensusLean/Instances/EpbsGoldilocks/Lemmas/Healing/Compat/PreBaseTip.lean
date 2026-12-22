@@ -224,7 +224,7 @@ set_option backward.isDefEq.respectTransparency false in
 below the reader's floor, hence below a reset source (`floor_refinedSource`); a written record
 extending `⟨B, PENDING⟩` is a confirmation output of its writer at or after the opening's slot
 start (`write_after_opening`), by the cut. -/
-theorem preRecordCovered_of_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem preRecordCovered_of_drained (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z d : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) {B : Beacon (Fintype.card V)}
     (hBH : B ∈ HonestBlocks r) : PreRecordCovered r g rh B (slotStart r B.slot - 1) d z := by
@@ -271,7 +271,7 @@ theorem preRecordCovered_of_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r) 
 
 /-- **`PreBaseTipCovered` in a drained run at the base `ts(B.slot) - 1`**
 (`preBaseTipCovered_of_parts`, `preRecordCovered_of_drained`). -/
-theorem preBaseTipCovered_of_drained [ep.Stock] [Nonempty V] (hclean : CleanRun r) {g aR z : Time}
+theorem preBaseTipCovered_of_drained [Nonempty V] (hclean : CleanRun r) {g aR z : Time}
     {u : Nat} (hD : DrainedFrom r g rh aR u z) {B : Beacon (Fintype.card V)}
     (hBH : B ∈ HonestBlocks r)
     (hkeep : ∀ y, ReadyRead ep r y (slotStart r B.slot + 6 * r.1.ΔAC) →

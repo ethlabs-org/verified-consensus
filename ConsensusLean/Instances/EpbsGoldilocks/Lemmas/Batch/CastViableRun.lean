@@ -52,7 +52,7 @@ theorem releasedTarget_fullSide (hv : (epbsSystem ep V).Valid r)
       RootsComparable r l.target.root b.root)
     {j' : Nat} (hj' : j' < N) {w : V} {t : Time} {o : Wire.Object (Fintype.card V)}
     (hs : r.2.SendsAt w j' t) (ho : o ∈ r.2.releasesAt j')
-    (hw : r.2.point.HonestAt w r.2.horizon) {a : Goldilocks.FG.Att (Fintype.card V)}
+    (hw : r.2.point.HonestAt w (max (resetCut r g) t)) {a : Goldilocks.FG.Att (Fintype.card V)}
     (hm : o.msg = .data (.fg a)) (hH : rh < a.h)
     {y : V} {i : Nat} {X : Beacon (Fintype.card V)} (hX : X ∈ (Reads.atCut r y i).node.fg.tree)
     (hXr : X.root = a.T) (hb : b ∈ (Reads.atCut r y i).node.fg.tree) :
@@ -64,8 +64,7 @@ theorem releasedTarget_fullSide (hv : (epbsSystem ep V).Valid r)
   have hXh : X ∈ HeldBlocks r := FGProjection.RunCuts.mem_heldBlocks.mpr ⟨y, i, hX⟩
   have hA := attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD hF)
   obtain ⟨l, hl, T, hT, hTr, Lb, hL, hLr, hTL⟩ :=
-    attSourcedByLock_iff.mp hA j' w t o hs ho
-      (honestAt_max_of_horizon hv (resetCut_le_horizon hD) hs hw) a hm hH
+    attSourcedByLock_iff.mp hA j' w t o hs ho hw a hm hH
   obtain rfl : T = X := hcoh.1 hT hXh (hTr.trans hXr.symm)
   obtain ⟨d, jd, hjd, hd, hds, hdA, hdH⟩ := countedBallot_joint hv hF (highLock_iff.mp hl).1
   obtain ⟨R, hR, hRr, T', hT', hT'r, hRT'⟩ := ballotAbove_iff.mp hdA
@@ -121,11 +120,12 @@ open FGProjection.RunCuts in
 `j` on `b`'s line, and the horizon-honest ballots of slot after `b` emitted before event `j`
 extending `⟨b, FULL⟩`. Every reachable bound sub-store holding `b` with `b`'s state has a
 `ViableWitnessFull` for the slot `b.slot + 2`. -/
-theorem castStore_viableWitnessFull [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem castStore_viableWitnessFull (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     {b : Beacon (Fintype.card V)} (hbH : b ∈ HonestBlocks r) {v : V} {j : Nat}
+    (hvj : HonestCut r v (j + 1))
     (hBal : ∀ d jd, jd < j → EmittedAt r d jd →
       r.2.point.HonestAt (r.2.key d.signer) r.2.horizon → b.slot + 1 ≤ d.slot →
       RunExtends r ⟨b.root, .full⟩ d.target)
@@ -135,11 +135,10 @@ theorem castStore_viableWitnessFull [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hslot : ∀ B ∈ (Reads.atCut r v (j + 1)).node.fg.tree, B.slot ≤ b.slot + 2)
     {L : Family.Local ep (Model.pubOf r.1)}
     {st : Goldilocks.Store (Family.params L).toParams (Header (Fintype.card V))}
-    {acp₀ : Header (Fintype.card V)} (hr : st.Reachable acp₀) (hB : BoundTree st.tree)
+    (hr : st.Reachable (epbsAC (Family.params L)).genesisPayload) (hB : BoundTree st.tree)
     (hsub : st.tree ⊆ (Reads.atCut r v (j + 1)).node.fg.tree)
     (hσ : st.σ b.root = (Reads.atCut r v (j + 1)).node.fg.σ b.root) (hb : b ∈ st.tree) :
     AC.ViableWitnessFull st b (b.slot + 2) := by
-  have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨v⟩
   have hcoh := heldBlocks_coherent hv hnc
   have hheld : st.tree ⊆ HeldBlocks r := fun B hB =>
     FGProjection.RunCuts.mem_heldBlocks.mpr ⟨v, j + 1, hsub hB⟩
@@ -160,14 +159,13 @@ theorem castStore_viableWitnessFull [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     rcases Relation.ReflTransGen.cases_head h with rfl | ⟨_, hp, _⟩
     · exact hY
     · exact hp.1
-  have hq := drained_faulty_lt_q hD L
   have hheldK : (Reads.atCut r v (j + 1)).node.fg.tree ⊆ HeldBlocks r := fun B hB =>
     FGProjection.RunCuts.mem_heldBlocks.mpr ⟨v, j + 1, hB⟩
-  have hcases := viable_or_child hr hq rh (st₀ := .full)
+  have hcases := viable_or_child hr (hD.bound.certRows_before hv hvj.1 hvj.2 hr hsub) rh (st₀ := .full)
     (by
-      intro Y hY a ha haH hah E hE hEr
-      obtain ⟨j', hj', t, o, hs, ho, hom⟩ := held_att_released_before hv hn (hsub hY) ha haH
-      rcases releasedTarget_fullSide hv hnc hD hF hbH hBal hlines hj' hs ho haH hom hah
+      intro Y hY a ha hGa hah E hE hEr
+      obtain ⟨j', hj', t, o, hs, ho, hom, hw⟩ := hGa hah
+      rcases releasedTarget_fullSide hv hnc hD hF hbH hBal hlines hj' hs ho hw hom hah
         (hsub hE) hEr (hsub hb) with h | ⟨C, -, hbind, hCE⟩
       · exact Or.inl (toSt (h.mono hheldK) hb)
       · have hCSt := toSt (hCE.mono hheldK) hE

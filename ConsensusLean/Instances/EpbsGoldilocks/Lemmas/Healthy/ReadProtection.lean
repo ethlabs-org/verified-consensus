@@ -1060,7 +1060,7 @@ open Goldilocks Family FGProjection.RunCuts in
 /-- A high carrier with a directional predecessor cast needs only the lines of the
 high FG sources before the proposal. The same lines compare its finalized floor
 and give viability above that floor, without a cast of the new proposal. -/
-theorem final_seed_viable_or_below_floor_of_lines [ep.Stock] {g a z : Time} {u j p s : Nat}
+theorem final_seed_viable_or_below_floor_of_lines {g a z : Time} {u j p s : Nat}
     (healthy : RunHealthy r g) (drained : DrainedFrom r g rh a u z)
     {C D : Beacon (Fintype.card V)} (held : C ∈ HonestBlocks r)
     (high : HighAt r rh C.root) (proposed : HonestProposal r j D)

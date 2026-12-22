@@ -101,7 +101,7 @@ set_option backward.isDefEq.respectTransparency false in
 (`confLineDomain_confLock_of_prior`), the anchor against the pending root
 (`confAnchorPending_confLock`), the cast finality (`fgAtCast_confLock`) and the majority cover
 (`majorityCastCover_confLock`). -/
-theorem lockCarryCore_confLock_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem lockCarryCore_confLock_drained (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) (hbu : 4 * r.1.ΔAC * u ≤ b + 1) :
@@ -200,7 +200,7 @@ theorem lockCarryCore_confLock_drained [ep.Stock] (hv : (epbsSystem ep V).Valid 
 `carriedOn_confLock_of_drained`): the carry step `lockCarryCore_confLock_drained`; the status
 step from the global beacon carry (`ballotAbove_of_joint_sources`) through
 `statusDomainInput_confLock` and `statusAnchorGood_confLock`, with `statusFinalCase_confLock`. -/
-theorem carriedOn_confLock_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem carriedOn_confLock_drained (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) (hbu : 4 * r.1.ΔAC * u ≤ b + 1) :
@@ -241,7 +241,7 @@ theorem carriedOn_confLock_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r) [
 /-- **The healed readers agree in a drained run** (as `healedReads_compatible`), with the walk
 domain and the anchor discharged: for a base `b ≤ d ≤ z` after the drain slot
 (`4Δu ≤ b`) with `max g 0 + 10Δ ≤ b`, the only named input is the pre-base tip coverage. -/
-theorem healedReads_compatible_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem healedReads_compatible_drained (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b d : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) (hbu : 4 * r.1.ΔAC * u ≤ b + 1) (hbd : b ≤ d) (hdz : d ≤ z)

@@ -46,7 +46,7 @@ honest proposal `C` in a run drained at its slot, every high joint lock held at 
 `runExtends_proposal_of_highLock`, and younger by the named input `hnext`, the next-slot carry
 over the same cuts at the block level (`NextSlotFastCarry` widened to the cast, root
 comparability only; a lock of `C`'s own slot is not yet written there). -/
-theorem lockLines_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+theorem lockLines_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {i j s : Nat}
     {C : Beacon (Fintype.card V)} {N : Nat} (hD : DrainedFrom r g rh aR C.slot z)
     (hC : Proposed ep r i C) (hs : C.slot = s + 1) (hij : i = j + 1)

@@ -116,7 +116,7 @@ theorem effStatusCarried_of_statusCarried {Q : Lock → Nat → Prop} {z : Time}
 /-- **`EffStatusCarried` for the reset family in a drained admissible run**, from the raw status
 carry (`statusCarried_of_drained_resetHigh`). The single place where the healed sources take the
 status carry: an effective carry supplied directly replaces it here. -/
-theorem effStatusCarried_of_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem effStatusCarried_of_drained (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) : EffStatusCarried r (ResetSources r g rh z) z :=
   effStatusCarried_of_statusCarried (statusCarried_of_drained_resetHigh hv hnc hD)
@@ -128,7 +128,7 @@ then, in a run drained by `z`, `⟨F, PENDING⟩` refines the target of a source
 a high joint lock whose block is above `J ⪰ F` (`attSourcedByLock_of_drained`); at most the reset
 height, `F` is below every high block (`F_anc_of_hj_lt_of_safe`), in particular the reset seed
 lock's (`highSeed_of_drained_held`). -/
-theorem floor_refinedSource [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem floor_refinedSource (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) {v : V} {j : Nat} (hj : j ≤ r.2.events.length)
     (hvj : r.2.point.HonestAt v (r.2.cutTime j)) (hjz : r.2.cutTime j ≤ z) :
@@ -146,7 +146,6 @@ theorem floor_refinedSource [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempt
   have hSH := store_subset_honestBlocks hv hj hvj
   have hFm : S.F ∈ S.tree := (Goldilocks.Store.cache_invariants _ _ _ _ hR).1
   have hFH : S.F ∈ HonestBlocks r := hSH hFm
-  have hn0 : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨v⟩
   -- the floor below an honest block `P` of a reset source's target root refines that target
   have finish : ∀ {l : Lock} {n : Nat}, ResetSources r g rh z l n → ∀ {P : Beacon (Fintype.card V)},
       P ∈ HonestBlocks r → P.root = l.target.root → Goldilocks.Anc (HonestBlocks r) S.F P →
@@ -159,23 +158,14 @@ theorem floor_refinedSource [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempt
       exact hr.trans hPr.symm
     rw [hxe]
     exact runExtends_pending_of_anc (honestChildBinds hv hnc) hFH hFP (effTarget r l).status
-  -- fewer than `2q − n`, so fewer than `q`, validators are faulty at the horizon
-  let Hs : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
-  have hV : Hsᶜ.ncard < 2 * (Family.params (Reads.atCut r v j)).toParams.fg.q -
-      (Family.params (Reads.atCut r v j)).toParams.n :=
-    (fgShareBudget_of_faultCount hD.few).honestKeys
-  have hq : Hsᶜ.ncard < (Family.params (Reads.atCut r v j)).toParams.fg.q :=
-    (fgShareBudget_of_faultCount hD.few).meet.honestKeys
   have hF3 := committeeHonestHalf_of_healthy_gst hv hD.healthy
     (g_le_floor g (4 * r.1.ΔAC) (by positivity))
-  by_cases hhighJ : rh + 1 ≤ S.hj
-  · -- the justification is honestly attested above `H`, by a high joint lock above it
-    obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hR
-        (ProtocolBlocks.certRows_of_card hR hq) hhighJ
-    obtain ⟨j', hj', t, o, hso, ho, hom⟩ := held_att_released hv hn0 hY ha haH
+  rcases hD.bound.finalized_cases_atCut hv hnc hD.healthy.certsAgree ⟨hj, hvj⟩ with
+    ⟨a, hah, haT, j', hj', t, o, hso, ho, hom, hw⟩ | hlow
+  · -- the justification is named by a row above `H`, sourced by a high joint lock above it
     obtain ⟨l, hl, T, hT, hTr, L, hL, hLr, hTL⟩ :=
       attSourcedByLock_iff.mp (attSourcedByLock_of_drained hv hnc hD) j' _ t o hso ho
-        (honestAt_max_of_horizon hv (resetCut_le_horizon hD) hso haH) a hom hah
+        hw a hom hah
     have hJm : S.J ∈ S.tree := (Goldilocks.Store.cache_invariants _ _ _ _ hR).2.1
     have hTJ : T = S.J := hcoh.1 hT (hheld v j hJm) (hTr.trans haT)
     rw [hTJ] at hTL
@@ -194,11 +184,7 @@ theorem floor_refinedSource [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempt
   · -- a low justification: `F` is below every high block, in particular the seed lock's
     obtain ⟨l, n, hl, hn, hnz, -, -⟩ := highSeed_of_drained_held hv hnc hD hF3
     obtain ⟨x, i', hi', hx, X, hX, hXr, hXh⟩ := highAt_iff.mp (highLock_iff.mp hl).2
-    have hR₂ := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r x i')).1
-    have hFX := Goldilocks.Anc.mono (store_subset_honestBlocks hv hi' hx)
-      (ProtocolBlocks.F_anc_of_hj_lt_of_safe hR hR₂ hcoh (hheld v j) (hheld x i')
-        (FGProjection.RunCuts.certsAgreeWith_of_held r hv hR hR₂ (hheld v j) (hheld x i') hV)
-        hX (by omega))
+    have hFX := (hlow x i' ⟨hi', hx⟩ X hX hXh).mono (store_subset_honestBlocks hv hi' hx)
     exact finish (hl.resetSource hn hnz) (store_subset_honestBlocks hv hi' hx hX) hXr hFX
 
 set_option backward.isDefEq.respectTransparency false in
@@ -207,7 +193,7 @@ derived inputs): an earlier source is carried to a later source's counted ballot
 (`ballotAbove_of_boundedHighSource`, `boundedHighSource_counted`), with its effective status when
 FULL or EMPTY (`EffStatusCarried`); sources of one slot by `boundedSource_sameSlot`, down to the
 effective targets (`nodesComparable_effTarget`). -/
-theorem resetSources_nodesComparable [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem resetSources_nodesComparable (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) (hSt : EffStatusCarried r (ResetSources r g rh z) z)
     {L L' : Lock} {n n' : Nat} (hL : ResetSources r g rh z L n)
@@ -254,7 +240,7 @@ theorem resetSources_nodesComparable [ep.Stock] (hv : (epbsSystem ep V).Valid r)
 /-- **Nodes below effective reset sources are compatible** (`resetSources_nodesComparable`; the
 `compare` input of `confirmedReads_compatible_of_sources` for
 `Q := EffSourceOf r (ResetSources g z rh)`). -/
-theorem resetSources_compatible [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem resetSources_compatible (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) (hSt : EffStatusCarried r (ResetSources r g rh z) z)
     {a b : Node} (ha : EffSourceOf r (ResetSources r g rh z) a)
@@ -459,7 +445,7 @@ private theorem carried_carried_comparable (hv : (epbsSystem ep V).Valid r)
 
 /-- **Members of the widened family are compatible** (`resetSources_compatible`,
 `source_carried_comparable`, `carried_carried_comparable`, and the same-slot input). -/
-theorem healedQ_compatible [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem healedQ_compatible (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) (hSt : EffStatusCarried r (ResetSources r g rh z) z)
     {P : Node → Nat → Prop} (hCC : CarriedOn r g rh z b z P)
@@ -526,7 +512,7 @@ the floor (`floor_refinedSource`); a non-floor tip below its record
 (`confirmedReadAtCut_record_or_floor`),
 itself a post-base confirmation output when its last writer is after the base (with `P` there,
 `hP`), or covered by `PreBaseTipCovered` otherwise. -/
-theorem healedTip_covered [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem healedTip_covered (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b d : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) {P : Node → Nat → Prop}
     (hP : ∀ v e p x m, ConfirmedEventAt r v e p x m → b < evtTime r e → evtTime r e ≤ z →
@@ -557,7 +543,7 @@ theorem healedTip_covered [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty 
 /-- **The healed readers agree** (the first conjunct of `HealthyReadPoint.healed`), from
 `ConfirmationCarried` on `(d, z]`, its earlier segment `(b, d]` (`CarriedOn`), the same-slot
 overlap from `b`, the premise `P` at every post-base confirmation, and `PreBaseTipCovered`. -/
-theorem confirmedReads_compatible_of_healedQ [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem confirmedReads_compatible_of_healedQ (hv : (epbsSystem ep V).Valid r)
     [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b d : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) (hSt : EffStatusCarried r (ResetSources r g rh z) z)
@@ -581,7 +567,7 @@ cuts `j ≤ k` of one reader with `d < cutTime j`, `cutTime k ≤ z` and the bas
 confirmation event of the reader at `j ≤ e < k` (vetoed regular selections included) is a
 post-base confirmation output, and the earlier tip is below a member of the family
 (`healedTip_covered`), so they are comparable (`healedQ_compatible`). -/
-theorem confirmedEvents_comparable_of_healedQ [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem confirmedEvents_comparable_of_healedQ (hv : (epbsSystem ep V).Valid r)
     [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b d : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) (hSt : EffStatusCarried r (ResetSources r g rh z) z)

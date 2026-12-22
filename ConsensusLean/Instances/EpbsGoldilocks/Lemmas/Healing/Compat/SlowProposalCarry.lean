@@ -100,7 +100,7 @@ theorem slowLock_runExtends_proposal_of_seed
 /-- A slow source is below the honest proposal through the seed when non-high. For a high
 source, split by the proposer's finality, obtaining a held ballot target from the proposal-slot
 drain and deriving the status line of earlier high attestations at the proposal read. -/
-theorem slowLock_runExtends_proposal_of_ballotCarry [ep.Stock]
+theorem slowLock_runExtends_proposal_of_ballotCarry 
     (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
     {i : Nat} {C : Beacon (Fintype.card V)} (hHonestProposal : HonestProposal r i C)
     {g aR z : Time} {σ m : Nat} {l : Lock}
@@ -248,7 +248,7 @@ theorem slowLock_runExtends_proposal_of_ballotCarry [ep.Stock]
             exact (Bool.false_ne_true (hf.symm.trans hf')).elim
           · exact (Bool.false_ne_true (hf.symm.trans hf')).elim
         · exact ⟨hn, sourceLock_iff.mpr (Or.inr ⟨hn, v, hv, hl, hσreset.trans hs⟩)⟩
-      have hStatusLine : HeldStatusLine r rh P l.target.status i := by
+      have hStatusLine : HeldStatusLine r (resetCut r g) rh P l.target.status i := by
         refine heldStatusLine_of_source hv hnc hd hPH hPr ?_ hBA ?_ ?_ hi.le
           ((cutTime_le hv (Nat.le_succ i) hi).trans (hti ▸ hz))
         · obtain ⟨c, jc, hc, hcs, hcz, -, hcx⟩ := hSupport
@@ -279,9 +279,9 @@ theorem slowLock_runExtends_proposal_of_ballotCarry [ep.Stock]
           (fun _ h => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨w, n, h⟩)
           (fun _ h => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨r.2.key C.proposer, i, h⟩) hPw hPi
         have hHeight : rh + 1 ≤ (st.σ P.root).h := by rw [← hσ]; exact hPh
-        obtain ⟨hV, hTop⟩ := viable_line_local hv hnc hd hStatusLine hPi hFP' hHeight hfg
+        obtain ⟨hV, hTop⟩ := viable_line_local hv hnc hd hcut hStatusLine hPi hFP' hHeight hfg
         exact ⟨eraseBlock P, hV, hPr, hTop⟩
-      rcases proposerF_comparable_high hv hnc hd.few (resetCut_le_horizon hd) hA hn hw hPw hPh hj
+      rcases proposerF_comparable_high hv hnc hd.healthy.certsAgree hd.bound hA hn hw hPw hPh hj
         hyj hlines with
         hPF | hFP
       · rw [← hij] at hPF

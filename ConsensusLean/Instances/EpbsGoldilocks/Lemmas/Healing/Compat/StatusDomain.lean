@@ -79,12 +79,12 @@ private theorem counted_held_early (hv : (epbsSystem ep V).Valid r)
 /-- **The recorded domain carries a refined source.** A high left entry beyond the source
 has a comparable refined row source. The first child binding the carried status is on the
 line to that entry, so it is frozen together with the row's carrier. -/
-theorem statusDomainInput_of_drained_by [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem statusDomainInput_of_drained_by (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z)
     {Q : Lock → Nat → Prop} (hC : RefinedCountedBefore r Q) (hCH : CountedHonest r Q)
-    (hS : RefinedSameSlot r Q) {H : Nat} (hA : AttSourcedByLockBy r (resetCut r g) Q H z)
-    (hQh : ∀ L n, Q L n → HighAt r H L.target.root)
+    (hS : RefinedSameSlot r Q) (hA : AttSourcedByLockBy r (resetCut r g) Q rh z)
+    (hQh : ∀ L n, Q L n → HighAt r rh L.target.root)
     (hQg : ∀ L n, Q L n → g ≤ 4 * r.1.ΔAC * L.slot)
     (hQz : ∀ L n, Q L n → r.2.cutTime n ≤ z)
     (hBA : ∀ L n, Q L n → r.2.cutTime n ≤ z → ∀ b j', EmittedAt r b j' →
@@ -153,16 +153,16 @@ theorem statusDomainInput_of_drained_by [ep.Stock] (hv : (epbsSystem ep V).Valid
     (countedHonest_iff.mp hCH) hA hq hqe hqh hjz (by omega) hg hr hfr hlo hhi hP hFP
     (fun K m hm hK => hroot K m hK hm)
   have hPh := cast_high_of_highAt hv hnc (j := j) hr hhi hP (hPr.symm ▸ hQh L n hL)
-  obtain ⟨W, _, hWS, hgW, hPW, hWv⟩ := castWalkDomain hr hP hFP hPS hPh
+  obtain ⟨W, _, hWS, hgW, hPW, hWv⟩ := castWalkDomain (H := rh) hr hP hFP hPS hPh
     (good := good) (Or.inl rfl) (by
       intro E hE Y hY hET hEh hEY hh
       by_cases hEP : st.Anc E P
       · exact Or.inl hEP
       right
       obtain ⟨U, hU, att, hatt, hHonest, hHeight, hEntry⟩ :=
-        cast_left_entry_row hr (cast_fg_honest_quorum hD v (j + 1)) hY hET (by omega) hEY hh
+        cast_left_entry_row hr (hD.bound.certRows_before hv hjl hvh hr hhi) hY hET (by omega) hEY hh
       obtain ⟨K, m, hmj, hK, -, hcase, E', hE', hEr', O, hO, hOr, hEO⟩ :=
-        hRows U hU att hatt hHonest (by omega)
+        hRows U hU att hatt (hHonest (show rh < att.h by omega)) (by omega)
       have hEE' : E' = E := hcoh.1 hE' (hHeld E hE) (hEr'.trans hEntry)
       subst E'
       obtain ⟨O', hO', hOr'⟩ := (refinedCountedBefore_iff.mp hC K m hK).1

@@ -249,10 +249,10 @@ theorem onChain_of_window {v : V} {u : Time} {B : Beacon (Fintype.card V)} {st :
 /-- **`b`'s PENDING node is in the domain** of every reachable store inside an honest read store
 holding `b` above its finalized tip, after a line reset (`viableHead_of_line`), in the store's
 frame and in its erased frame. -/
-theorem pending_domain_of_line [ep.Stock] (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : Nat}
+theorem pending_domain_of_line (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : Nat}
     {z : Time}
     (hD : DrainedFrom r g rh a u z) {b : Beacon (Fintype.card V)} {v : V} {k : Nat}
-    (hk : k ≤ r.2.events.length) (hTL : HonestTargetsOnLineBefore r (resetCut r g) rh b k)
+    (hvk : HonestCut r v k) (hTL : HonestTargetsOnLineBefore r (resetCut r g) rh b k)
     (hbk : b ∈ (Reads.atCut r v k).node.fg.tree)
     (hh : rh + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h)
     (hslot : ∀ Y ∈ (Reads.atCut r v k).node.fg.tree, Y.slot ≤ b.slot + 1)
@@ -264,7 +264,7 @@ theorem pending_domain_of_line [ep.Stock] (hv : (epbsSystem ep V).Valid r) {g a 
     AC.domain (Family.params L) A' st.toFrame st.toFrame.tree ⟨b.root, .pending⟩ ∧
       AC.domain (Family.params L) A' (eraseFrame st.toFrame) (eraseFrame st.toFrame).tree
         ⟨b.root, .pending⟩ := by
-  obtain ⟨hX, hFX, hXh, hXv⟩ := viableHead_of_line hv hD hk hTL hbk hh hslot L st hst hT hx
+  obtain ⟨hX, hFX, hXh, hXv⟩ := viableHead_of_line hv hD hvk hTL hbk hh hslot L st hst hT hx
   have frame_anc : ∀ {Y : Beacon (Fintype.card V)}, st.Anc st.F Y →
       st.toFrame.Anc st.toFrame.F Y := by
     intro Y h
@@ -447,7 +447,7 @@ and `hslow`, SC's), a drained recovery `hD`, and at every read of the window the
 the read honest, its clock in slot `s`, `b`'s line facts after the reset
 (`HonestTargetsOnLineBefore`, height, no held block beyond slot `s + 1`) and `b` above the
 finalized tip: `b` is on the reader's confirmed chain at some honest read of the window. -/
-theorem optimisticBeacon_read [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem optimisticBeacon_read (hv : (epbsSystem ep V).Valid r)
     (hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r))
     {b : Beacon (Fintype.card V)} (hb : b ∈ HonestBlocks r) (v : V)
     (Hn : Finset (Fin (Fintype.card V))) (hs0 : 0 < b.slot) (hHs : Hn ⊆ r.2.sel (.c1 b.slot))
@@ -520,13 +520,13 @@ theorem optimisticBeacon_read [ep.Stock] (hv : (epbsSystem ep V).Valid r)
       exact hFB u h₀ h₁ hB)
     (fun u h₀ h₁ hvotes => by
       obtain ⟨hHon, hbt, hFb⟩ := held u h₀ h₁ hvotes
-      obtain ⟨-, -, -, hTL, hh, hslot⟩ := hreadAt u h₀ h₁
+      obtain ⟨hvu, -, -, hTL, hh, hslot⟩ := hreadAt u h₀ h₁
       exact ⟨hHon, Or.inl rfl, ⟨b, hbt, rfl, hFb⟩, trivial,
-        fun L st hst hT hx A' _ => (pending_domain_of_line hv hD (Nat.findGreatest_le _) hTL hbt
-          (hh hbt) hslot L st hst hT hx A').2⟩)
+        fun L st hst hT hx A' _ => (pending_domain_of_line hv hD ⟨Nat.findGreatest_le _, hvu⟩ hTL
+          hbt (hh hbt) hslot L st hst hT hx A').2⟩)
   obtain ⟨-, hbt, hFb⟩ := held u hu₀ hu₁ hvotes
-  obtain ⟨-, hread, hclock, hTL, hh, hslot⟩ := hreadAt u hu₀ hu₁
-  have hDomU := (pending_domain_of_line hv hD (Nat.findGreatest_le _) hTL hbt (hh hbt) hslot
+  obtain ⟨hvu, hread, hclock, hTL, hh, hslot⟩ := hreadAt u hu₀ hu₁
+  have hDomU := (pending_domain_of_line hv hD ⟨Nat.findGreatest_le _, hvu⟩ hTL hbt (hh hbt) hslot
     (localAt ep r v u) (localAt ep r v u).node.fg
     (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v _)).1 subset_rfl ⟨b, hbt, rfl, hFb⟩
     (localAt ep r v u).node.ac).1

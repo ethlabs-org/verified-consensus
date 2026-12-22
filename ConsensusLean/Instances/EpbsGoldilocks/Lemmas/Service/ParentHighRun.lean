@@ -118,7 +118,7 @@ theorem proposal_setup_of_drained (hv : (epbsSystem ep V).Valid r)
 (`runExtends_proposal_of_highLock` at the proposal, drained at its slot, with the seat witness
 `seatTarget_above_F`): for a high joint lock `l` of a cut by `z` with `l.slot + 2 ≤ B.slot`, `l`'s
 target refines `⟨B, PENDING⟩`. -/
-theorem runExtends_proposal_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+theorem runExtends_proposal_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) {i : Nat} {B : Beacon (Fintype.card V)}
     (hB : HonestProposal r i B) (hu : u ≤ B.slot) (hz : slotStart r B.slot ≤ z)
@@ -131,7 +131,7 @@ theorem runExtends_proposal_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSystem
 
 /-- **A post-drain honest proposal has a high honest strict ancestor**: the target block of the
 reset's high joint lock. -/
-theorem seed_below_proposal_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+theorem seed_below_proposal_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) {i : Nat} {B : Beacon (Fintype.card V)}
     (hB : HonestProposal r i B) (hu : u ≤ B.slot) (hz : slotStart r B.slot ≤ z) :
@@ -177,7 +177,7 @@ theorem seed_below_proposal_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSystem
 
 /-- **The honest parent of a post-drain honest proposal has a high honest ancestor**: the target
 block of the reset's high joint lock (`seed_below_proposal_of_drained`). -/
-theorem parent_highAnchor_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+theorem parent_highAnchor_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) {i : Nat} {B : Beacon (Fintype.card V)}
     (hB : HonestProposal r i B) (hu : u ≤ B.slot) (hz : slotStart r B.slot ≤ z)
@@ -222,7 +222,7 @@ theorem height_lt_of_highAnchor (hv : (epbsSystem ep V).Valid r)
 
 /-- **A post-drain honest proposal is high**: held by its proposer after the proposal event, above
 the reset's high seed (`seed_below_proposal_of_drained`, `height_lt_of_highAnchor`). -/
-theorem highAt_proposal_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+theorem highAt_proposal_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) {i : Nat} {B : Beacon (Fintype.card V)}
     (hB : HonestProposal r i B) (hu : u ≤ B.slot) (hz : slotStart r B.slot ≤ z) :
@@ -243,7 +243,7 @@ theorem highAt_proposal_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSystem ep 
 regular close of `C`'s slot installs one under HEAD unanimity). `C` is high
 (`highAt_proposal_of_drained`), so the lock is a high joint lock of floor `slot(g) + 3`, and
 `highCarry_at` puts every honest ballot of a later slot cast by `z` above `C`. -/
-theorem runExtends_of_proposalLock [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+theorem runExtends_of_proposalLock [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) {i : Nat} {C : Beacon (Fintype.card V)}
     (hC : HonestProposal r i C) (hu : u ≤ C.slot)
@@ -283,7 +283,7 @@ theorem runExtends_of_proposalLock [ep.Stock] [Nonempty V] (hv : (epbsSystem ep 
 
 /-- `runExtends_of_proposalLock` for the horizon-honest seats' HEADs of a slot `s > C.slot` with
 `ts(s) + Δ ≤ z`. -/
-theorem nextBallotsAbove_of_lock [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+theorem nextBallotsAbove_of_lock [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) {i : Nat} {C : Beacon (Fintype.card V)}
     (hC : HonestProposal r i C) (hu : u ≤ C.slot)
@@ -372,7 +372,7 @@ theorem closeLock_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     hnt.trans (by linarith only [hclose, h6])⟩
 
 /-- `closeLock_of_drained`, then `nextBallotsAbove_of_lock`. -/
-theorem nextBallotsAbove_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+theorem nextBallotsAbove_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) {i : Nat} {C : Beacon (Fintype.card V)}
     (hC : HonestProposal r i C) (hu : u ≤ C.slot) (heads : HeadsTargetProposal r C)
@@ -414,7 +414,7 @@ private theorem ballotAbove_of_runExtends_pending (hv : (epbsSystem ep V).Valid 
 drained run, for an honest proposal `C` with `u ≤ C.slot` whose slot's horizon-honest HEADs extend
 `⟨C, PENDING⟩`: an older high lock is carried by such a HEAD (`highCarry_at`), and a lock of
 `C`'s slot has one as its counted ballot, so its target and `C` lie below a common ballot. -/
-theorem highLock_rootsComparable_of_slotBallots [ep.Stock] [Nonempty V]
+theorem highLock_rootsComparable_of_slotBallots [Nonempty V]
     (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) {i : Nat} {C : Beacon (Fintype.card V)}
@@ -509,7 +509,7 @@ theorem floorNotPast_iff {C : Beacon (Fintype.card V)} : FloorNotPast r C ↔
 finalized block other than genesis is two slots below a block of its store (`store_F_slot`);
 a store at a cut before `ts(C.slot + 2)` holds blocks of slot at most `C.slot + 1`
 (`lockSlot_atCut`); a block strictly above `C` has a larger slot, and genesis is below `C`. -/
-theorem floorNotPast_of_run [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem floorNotPast_of_run (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) (C : Beacon (Fintype.card V)) : FloorNotPast r C := by
   refine floorNotPast_iff.mpr fun v k hk hvk hkt hCF => ?_
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
@@ -545,7 +545,7 @@ slot; a lock of slot `C.slot + 1` has an earlier such cast as its counted ballot
 store's and the post-cast finalized blocks are comparable with `C` (`castFinalized_comparable`),
 hence below it (`FloorNotPast`); `C` is relayed before the freeze
 (`line_stored_before_cast_freeze`) and in the cast frame's viable tree (`castLine_viable`). -/
-theorem nextCastLine_of_slotBallots [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+theorem nextCastLine_of_slotBallots [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) {i : Nat} {C : Beacon (Fintype.card V)}
     (hC : HonestProposal r i C) (hu : u ≤ C.slot) (hsb : NextBallotsAbove r C.root C.slot)
@@ -606,7 +606,6 @@ theorem nextCastLine_of_slotBallots [ep.Stock] [Nonempty V] (hv : (epbsSystem ep
         exact ballotAbove_iff.mpr ⟨R, hR, hRr, T, hT, hTr, hRT⟩
       exact rootsComparable_of_common_ballot hcoh hab hCc
   have hA := attSourcedByLock_of_drained hv hnc hD
-  have hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V := hD.few
   -- `C` is high, held by its proposer after the proposal
   have hCz : slotStart r C.slot ≤ z := by linarith
   obtain ⟨x, i', hi', hx, X, hX, hXr, hXh⟩ :=
@@ -618,9 +617,8 @@ theorem nextCastLine_of_slotBallots [ep.Stock] [Nonempty V] (hv : (epbsSystem ep
   have hLr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v (j + 1))).1
   have hLsub := store_subset_honestBlocks hv (Nat.succ_le_of_lt hjl) hvh
   have hpost : Goldilocks.Anc (HonestBlocks r) L.node.fg.F C := by
-    rcases castFinalized_comparable hv hnc hf (resetCut_le_horizon hD) hA hi' hx hX hXh hjl hvh hLr
-      (fun _ h => h)
-      lines with h | h
+    rcases castFinalized_comparable hv hnc hD.healthy.certsAgree hD.bound hA hi' hx hX hXh
+      hjl hvh hLr (fun _ h => h) lines with h | h
     · have hFC := (floorNotPast_iff.mp floor) v (j + 1) (Nat.succ_le_of_lt hjl) hvh
         (by change evtTime r j ≤ _; linarith) h
       rw [hFC]
@@ -656,7 +654,7 @@ theorem nextCastLine_of_slotBallots [ep.Stock] [Nonempty V] (hv : (epbsSystem ep
       .refl (hhi hCst)
   have hT := honestTargetsOnLineBefore_of_lines hcoh hA (k := j)
     (fun l n hn hl => lines l n hn hl)
-  have hline := castLine_viable hv hnc hf hjl (resetCut_le_horizon hD) hT hst hhi
+  have hline := castLine_viable hv hnc hD.bound hjl hvh hT hst hhi
   have hcohs := (Goldilocks.Store.accepted_tree _ _ _ st hst).2.1
   have hRoot : Set.InjOn (fun Y : Beacon _ => Y.root) st.toFrame.tree :=
     fun Y hY Z hZ h => hcohs.1 hY.1 hZ.1 h
@@ -678,7 +676,7 @@ ballots.** At an honest tick at `C`'s regular close, the high joint locks held b
 `C.slot + 1` has an honest HEAD of that slot as its counted ballot), so the post-tick finalized
 block is below `C` (`castFinalized_comparable`, `FloorNotPast`), and `C` was relayed to the reader
 by the freeze (`line_stored_before_freeze_call`). -/
-theorem closeLine_of_slotBallots [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+theorem closeLine_of_slotBallots [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) {i : Nat} {C : Beacon (Fintype.card V)}
     (hC : HonestProposal r i C) (hu : u ≤ C.slot) (hsb : NextBallotsAbove r C.root C.slot)
@@ -735,7 +733,6 @@ theorem closeLine_of_slotBallots [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V)
         exact ballotAbove_iff.mpr ⟨R, hR, hRr, T, hT, hTr, hRT⟩
       exact rootsComparable_of_common_ballot hcoh hab hCc
   have hA := attSourcedByLock_of_drained hv hnc hD
-  have hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V := hD.few
   have hCz : slotStart r C.slot ≤ z := by linarith
   obtain ⟨x, i', hi', hx, X, hX, hXr, hXh⟩ :=
     highAt_iff.mp (highAt_proposal_of_drained hv hnc hD hC hu hCz)
@@ -744,9 +741,8 @@ theorem closeLine_of_slotBallots [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V)
   have hLr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y (j + 1))).1
   have hLsub := store_subset_honestBlocks hv (Nat.succ_le_of_lt hjl) hvh
   have hpost : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r y (j + 1)).node.fg.F C := by
-    rcases castFinalized_comparable hv hnc hf (resetCut_le_horizon hD) hA hi' hx hX hXh hjl hvh hLr
-      (fun _ h => h)
-      lines with h | h
+    rcases castFinalized_comparable hv hnc hD.healthy.certsAgree hD.bound hA hi' hx hX hXh
+      hjl hvh hLr (fun _ h => h) lines with h | h
     · have hFC := (floorNotPast_iff.mp floor) y (j + 1) (Nat.succ_le_of_lt hjl) hvh
         (by change evtTime r j ≤ _; linarith) h
       rw [hFC]
@@ -840,7 +836,7 @@ unanimity (`slotBallotsAbove_of_heads`), the next casters' line (`nextCastLine_o
 the next slot's ballots (`nextBallots_of_castLine`), the close readers' line
 (`closeLine_of_slotBallots`), the ready reader (`closeReady_of_drained`) and the floor bound
 (`floorNotPast_of_run`). -/
-theorem nextBallotsAbove_of_drained_heads [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+theorem nextBallotsAbove_of_drained_heads [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) {i : Nat} {C : Beacon (Fintype.card V)}
     (hC : HonestProposal r i C) (hu : u ≤ C.slot) (heads : HeadsTargetProposal r C)
@@ -876,7 +872,7 @@ slot's honest HEADs all target `⟨C, PENDING⟩`, with `C`'s regular close `ts(
 A lock up to `C`'s slot by `highLock_rootsComparable_of_slotBallots`; a later lock has an honest
 counted ballot of its slot, emitted before it, which extends `⟨C, PENDING⟩` (the close's fast lock
 on `C`, `closeLock_of_drained` with its inputs discharged, and `runExtends_of_proposalLock`). -/
-theorem highLock_rootsComparable_of_drained_heads [ep.Stock] [Nonempty V]
+theorem highLock_rootsComparable_of_drained_heads [Nonempty V]
     (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) {i : Nat} {C : Beacon (Fintype.card V)}
@@ -939,7 +935,7 @@ the honest HEADs of `C.slot` and `C.slot + 1` extend `⟨C, PENDING⟩` (`slotBa
 read (`final_seed_viable_or_below_floor_of_lines`), and in the viable case the proposer's anchor
 is comparable with `C` (`proposer_anchor_of_directional_votes`, as in
 `final_gap_two_parent_of_next_ballots`). -/
-theorem finalGapTwoInputs_of_heads [ep.Stock] {g a z : Time}
+theorem finalGapTwoInputs_of_heads {g a z : Time}
     (heads : ∀ u i (C : Beacon (Fintype.card V)), RunHealthy r g → DrainedFrom r g rh a u z →
       HonestProposal r i C → u ≤ C.slot → slotStart r C.slot + 6 * r.1.ΔAC ≤ z →
       HeadsTargetProposal r C) :

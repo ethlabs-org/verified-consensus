@@ -73,7 +73,7 @@ private theorem cast_floor_strictly_past_omitted_source (hv : (epbsSystem ep V).
 
 /-- The cast floor is below a reset source. If that source is above the given slot, its
 counted ballot precedes the cast. -/
-theorem cast_floor_source [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem cast_floor_source (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) {j : Nat} {c : HeadVote (Fintype.card V)}
     (hc : EmittedAt r c j) (hjz : r.2.cutTime (j + 1) ≤ z)
@@ -87,6 +87,11 @@ theorem cast_floor_source [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty 
   classical
   obtain ⟨st, hR, -, hfr, -, hsub, -⟩ := Family.castStore_of_cast hq hqe
   have hj := emittedAt_lt_length hv hc
+  have hvh : r.2.point.HonestAt (r.2.key c.signer) (r.2.cutTime (j + 1)) := by
+    obtain ⟨qq, hqq, hqqe, hqh⟩ := emittedAt_iff.mp hc
+    obtain ⟨ev, hev, het⟩ := cast_event r hv hqq hqqe
+    have : r.2.cutTime (j + 1) = qq.time := by simp only [Model.Run.cutTime, hev]; exact het
+    rw [this]; exact hqh
   have hcoh := heldBlocks_coherent hv hnc
   have hheld : ∀ B ∈ st.tree, B ∈ HeldBlocks r :=
     fun B hB => mem_heldBlocks.mpr ⟨_, j + 1, hsub hB⟩
@@ -95,37 +100,22 @@ theorem cast_floor_source [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty 
     apply hcoh.1 (hheld _ hfFm) (honestBlocks_subset_held hF)
     rw [hFr, hfr]
     rfl
-  let Hs : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
-  have hqcard : Hsᶜ.ncard <
-      (Family.params (Reads.atCut r (r.2.key c.signer) (j + 1))).toParams.fg.q :=
-    (fgShareBudget_of_faultCount hD.few).meet.honestKeys
   have hHalf := committeeHonestHalf_of_healthy_gst hv hD.healthy
     (g_le_floor g (4 * r.1.ΔAC) (Int.mul_pos (by decide) r.1.ΔAC_pos))
-  by_cases hhigh : rh + 1 ≤ st.hj
+  rcases finalized_cases hv hnc hD.healthy.certsAgree ⟨hj, hvh⟩ hR hsub
+    (hD.bound.certRows_before hv hj hvh hR hsub) with ⟨a, hah, haT, i, hij, t, o, hs, ho, hm, hw⟩ | hlow
   swap
-  · have hV : Hsᶜ.ncard <
-        2 * (Family.params (Reads.atCut r (r.2.key c.signer) (j + 1))).toParams.fg.q -
-          Fintype.card V :=
-      (fgShareBudget_of_faultCount hD.few).honestKeys
-    obtain ⟨l, k, hl, hk, hkz, -, hlu⟩ := highSeed_of_drained_held hv hnc hD hHalf
+  · obtain ⟨l, k, hl, hk, hkz, -, hlu⟩ := highSeed_of_drained_held hv hnc hD hHalf
     obtain ⟨x, i, hi, hx, X, hX, hXr, hXh⟩ := highAt_iff.mp (highLock_iff.mp hl).2
-    have hR₂ := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r x i)).1
-    have hheld₂ : (Reads.atCut r x i).node.fg.tree ⊆ HeldBlocks r :=
-      fun _ h => mem_heldBlocks.mpr ⟨x, i, h⟩
     have hHon := store_subset_honestBlocks hv hi hx
     have hFX := Goldilocks.Anc.mono hHon
-      (ProtocolBlocks.F_anc_of_hj_lt_of_safe hR hR₂ hcoh hheld hheld₂
-        (FGProjection.RunCuts.certsAgreeWith_of_held r hv hR hR₂ hheld hheld₂ hV) hX (by omega))
+      (hlow x i ⟨hi, hx⟩ X hX hXh)
     refine ⟨l, k, X, hl.resetSource hk hkz, hHon hX, hXr, hFst ▸ hFX, ?_⟩
     intro h
     exact (by omega : False).elim
-  obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hR
-      (ProtocolBlocks.certRows_of_card hR hqcard) hhigh
-  obtain ⟨i, hij, t, o, hs, ho, hm⟩ := held_att_released_before hv
-    (Fintype.card_pos_iff.mpr ⟨r.2.key c.signer⟩) (hsub hY) ha haH
   obtain ⟨l, hl, T, hT, hTr, P, hP, hPr, hTP⟩ := attSourcedByLock_iff.mp
     (attSourcedByLock_of_drained hv hnc hD) i _ t o hs ho
-    (honestAt_max_of_horizon hv (resetCut_le_horizon hD) hs haH) a hm hah
+    hw a hm hah
   have hJm := (Goldilocks.Store.cache_invariants _ _ _ _ hR).2.1
   obtain rfl : T = st.J := hcoh.1 hT (hheld _ hJm) (hTr.trans haT)
   have hFP : Goldilocks.Anc (HeldBlocks r) F P := (hFst ▸
@@ -165,7 +155,7 @@ private theorem runExtends_floor_of_comparable (hv : (epbsSystem ep V).Valid r)
     exact (not_le_of_gt hRF (slot_le_of_frame_anc (Φ := ⟨HonestBlocks r, B, ∅⟩) hgeo
       (hFT.trans hTR))).elim
 
-private theorem runExtends_floor_of_resetSource [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+private theorem runExtends_floor_of_resetSource (hv : (epbsSystem ep V).Valid r)
     [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z)
@@ -218,7 +208,7 @@ theorem confLock_drain_slot_le (hv : (epbsSystem ep V).Valid r) {z b : Time} {u 
 /-- After the drain-slot boundary, a cast omitting an earlier resolved confirmation
 extends it at the finalized floor. Low justifications use the reset seed; high ones use
 the lock behind the cast store's justification. -/
-theorem statusFinalCase_confLock [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem statusFinalCase_confLock (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) (hbu : 4 * r.1.ΔAC * u ≤ b + 1) :
@@ -236,7 +226,7 @@ theorem statusFinalCase_confLock [ep.Stock] (hv : (epbsSystem ep V).Valid r) [No
     (emittedAt_lt_length hv hc) hl hR hRr hRF hRFa hP hPr hFP hCount
 
 /-- The cast floor is comparable with the confirmation beacon regardless of its height. -/
-theorem fgAtCast_confLock [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem fgAtCast_confLock (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) (hbu : 4 * r.1.ΔAC * u ≤ b + 1) :

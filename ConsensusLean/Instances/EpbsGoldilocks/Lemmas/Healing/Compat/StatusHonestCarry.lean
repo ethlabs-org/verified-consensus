@@ -18,7 +18,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] [Nonempty V]
 
 /-- The status input for `honestCarry_of_lock` or `lockCarry_of_statusCarry`: a bounded high
 source belongs to the mixed family, regardless of how its lock was written. -/
-theorem refinedCarry_of_boundedHighSource [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem refinedCarry_of_boundedHighSource (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z)
     {L : Lock} {n : Nat}
@@ -32,7 +32,7 @@ theorem refinedCarry_of_boundedHighSource [ep.Stock] (hv : (epbsSystem ep V).Val
 
 /-- The high-status input of `honestCarry_of_slow_drained`. The regular source remains a source
 at the weaker reset floor; its beacon carry follows from the same bounded mixed family. -/
-theorem slowHighCarry_of_drained_resetHigh [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem slowHighCarry_of_drained_resetHigh (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u σ : Nat}
     (hD : DrainedFrom r g rh aR u z)
     (hσ : (g / (4 * r.1.ΔAC)).toNat + 2 ≤ σ)
@@ -57,7 +57,7 @@ theorem slowHighCarry_of_drained_resetHigh [ep.Stock] (hv : (epbsSystem ep V).Va
     L n hQ hst b j hb hjz hlt (ballotAbove_of_boundedHighSource hv hnc hD L n hQ hnz b j hb hjz hlt)
 
 /-- PSP's high fast-lock ballot carry, including its PENDING case. -/
-theorem honestCarry_of_boundedHighSource [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem honestCarry_of_boundedHighSource (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z)
     {L : Lock} {n s : Nat}
@@ -72,7 +72,7 @@ theorem honestCarry_of_boundedHighSource [ep.Stock] (hv : (epbsSystem ep V).Vali
     (fun _ => refinedCarry_of_boundedHighSource hv hnc hD hL hn hnz)
 
 /-- PSP's drained slow-source carry, with the mixed family supplying the high-status case. -/
-theorem honestCarry_of_slow_drained_resetHigh [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem honestCarry_of_slow_drained_resetHigh (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u σ : Nat}
     (hD : DrainedFrom r g rh aR u z) (hσ : (aR / (4 * r.1.ΔAC)).toNat + ep.k + 5 ≤ σ)
     {L : Lock} {n : Nat} (hL : SourceLock r σ L n) (hnz : r.2.cutTime n ≤ z)

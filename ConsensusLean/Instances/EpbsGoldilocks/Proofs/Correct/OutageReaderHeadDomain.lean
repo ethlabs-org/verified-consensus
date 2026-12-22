@@ -239,7 +239,8 @@ theorem outage_reader_terminal_support [ep.Stock] {T b₀ b₁ t : Time} {y : V}
       have hEq := honestBlocks_root_inj clean hD (hsub hB.1) (hDr.trans hBr.symm)
       exact Or.inl (storeAnc_of_held_anc hcoh hr (fun _ hZ => honestBlocks_subset_held (hsub hZ))
         ((hEq ▸ hED).mono honestBlocks_subset_held) hB.1)
-  rcases viable_or_child hr hq 0 hrows hB.1 (Goldilocks.Store.entry_input hr B.root).1 with
+  rcases viable_or_child hr (ProtocolBlocks.certRows_of_card hr hq) 0 hrows hB.1
+      (Goldilocks.Store.entry_input hr B.root).1 with
     hv | ⟨C, hC, hb, E, hE, hCE, _, hv, _⟩
   · exact Or.inl ⟨hB.1, hB.2, hv⟩
   · have hFC := hB.2.tail ⟨hB.1, hC, hb.1⟩

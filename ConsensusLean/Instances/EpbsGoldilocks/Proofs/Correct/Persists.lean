@@ -1034,7 +1034,8 @@ private theorem outage_stopping_witness [ep.Stock] {r : (epbsSystem ep V).Run} {
       obtain ⟨B', hB', hB'r, hEB⟩ := anc_of_extends inj (sub hE) hpath
       obtain rfl : B' = B := inj hB' (sub hB) hB'r
       exact ProtocolBlocks.anc_of_anc_universe hr coh sub hEB hB
-  rcases viable_or_child hr hq 0 ht hB (Store.entry_input hr B.root).1 with
+  rcases viable_or_child hr (ProtocolBlocks.certRows_of_card hr hq) 0 ht hB
+      (Store.entry_input hr B.root).1 with
     hV | ⟨C, hC, hbind, E, hE, hCE, _, hV, _⟩
   · exact Or.inl ⟨B, ⟨hB, hFB, hV⟩, rfl⟩
   · have hFC := hFB.tail ⟨hB, hC, hbind.1⟩

@@ -71,7 +71,8 @@ theorem restricted_viable_line [ep.Stock] {v : V} {j : Nat} {d : Time}
     omega
   obtain ⟨W, hW, hWS, hgW, hPW, hWv⟩ := castWalkDomain hr hP hFP (hLine P hP hFP .refl) hPh
     hGood fun E hE C hC hET hEh hEC hlt => by
-      obtain ⟨Y, hY, att, hatt, hattH, hah, haT⟩ := cast_left_entry_row hr hq' hC hET hEh hEC hlt
+      obtain ⟨Y, hY, att, hatt, hattH, hah, haT⟩ :=
+        cast_left_entry_row hr (ProtocolBlocks.certRows_of_card hr hq') hC hET hEh hEC hlt
       by_cases hEP : st.Anc E P
       · exact Or.inl hEP
       · exact Or.inr (hRow Y hY att hatt hattH (by omega) E hE haT.symm hEP)

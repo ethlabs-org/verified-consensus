@@ -230,7 +230,7 @@ attestation naming the justification `J ⪰ F` is on the target block `P`'s stat
 PENDING target, or at or above a child of `P` binding the target's status; the last two put
 `F ⪯ P` or the target below `⟨F, PENDING⟩`. At most the reset height, `F` is below every high
 block (G1.2). -/
-theorem highLock_F_split [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem highLock_F_split (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {i : Nat}
     {C : Beacon (Fintype.card V)} (hD : DrainedFrom r g rh aR C.slot z)
     (hC : Proposed ep r i C)
@@ -264,7 +264,6 @@ theorem highLock_F_split [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V
   have hSH := store_subset_honestBlocks hv hil.le hyi
   have hFm : S.F ∈ S.tree := (Goldilocks.Store.cache_invariants _ _ _ _ hR).1
   have hFH : S.F ∈ HonestBlocks r := hSH hFm
-  have hn0 : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨y⟩
   -- the target's high block
   obtain ⟨x, i', hi', hx, X, hX, hXr, hXh⟩ := highAt_iff.mp (highLock_iff.mp hl).2
   have hXH : X ∈ HonestBlocks r := store_subset_honestBlocks hv hi' hx hX
@@ -275,19 +274,10 @@ theorem highLock_F_split [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V
     fun h D hD hDr => by
       obtain rfl : D = X := hcoh.1 (hsubH hD) (hsubH hXH) (hDr.trans hXr.symm)
       exact h
-  -- fewer than `2q − n`, so fewer than `q`, validators are faulty at the horizon
-  let Hs : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
-  have hV : Hsᶜ.ncard < 2 * (Family.params (Reads.atCut r y i)).toParams.fg.q -
-      (Family.params (Reads.atCut r y i)).toParams.n :=
-    (fgShareBudget_of_faultCount hD.few).honestKeys
-  have hq : Hsᶜ.ncard < (Family.params (Reads.atCut r y i)).toParams.fg.q :=
-    (fgShareBudget_of_faultCount hD.few).meet.honestKeys
-  by_cases hhighJ : rh + 1 ≤ S.hj
-  · obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hR
-      (ProtocolBlocks.certRows_of_card hR hq) hhighJ
-    obtain ⟨j', hj', t, o, hso, ho, hom⟩ := held_att_released hv hn0 hY ha haH
-    have hL := heldStatusLine_of_highLock hv hnc hD hl hn hnz hsz hXH hXr hil.le hiz
-    obtain ⟨T, hT, hTr, hcase⟩ := heldStatusLine_iff.mp hL j' hj' _ t o hso ho haH a hom hah
+  rcases hD.bound.finalized_cases_atCut hv hnc hD.healthy.certsAgree ⟨hil.le, hyi⟩ with
+    ⟨a, hah, haT, j', hj', t, o, hso, ho, hom, hw⟩ | hlow
+  · have hL := heldStatusLine_of_highLock hv hnc hD hl hn hnz hsz hXH hXr hil.le hiz
+    obtain ⟨T, hT, hTr, hcase⟩ := heldStatusLine_iff.mp hL j' hj' _ t o hso ho hw a hom hah
     have hJm : S.J ∈ S.tree := (Goldilocks.Store.cache_invariants _ _ _ _ hR).2.1
     have hJH : S.J ∈ HonestBlocks r := hSH hJm
     have hTJ : T = S.J := hcoh.1 hT (hheld y i hJm) (hTr.trans haT)
@@ -314,11 +304,8 @@ theorem highLock_F_split [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V
         · obtain rfl : Z = X := hcoh.1 hZC.1 (hsubH hXH)
             (Option.some.inj (hZC.2.2.symm.trans hCB.1))
           exact Or.inl (left (honest_anc_of_held_anc' hv hnc hXH hFZ))
-  · have hR₂ := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r x i')).1
-    exact Or.inl (left (Goldilocks.Anc.mono (store_subset_honestBlocks hv hi' hx)
-      (ProtocolBlocks.F_anc_of_hj_lt_of_safe hR hR₂ hcoh (hheld y i) (hheld x i')
-        (FGProjection.RunCuts.certsAgreeWith_of_held r hv hR hR₂ (hheld y i) (hheld x i') hV)
-        hX (by omega))))
+  · exact Or.inl (left ((hlow x i' ⟨hi', hx⟩ X hX hXh).mono
+      (store_subset_honestBlocks hv hi' hx)))
 
 set_option backward.isDefEq.respectTransparency false in
 /-- **`NextSlotFastCarry` at an honest proposal, in an admissible run drained at its slot.** A
@@ -327,7 +314,7 @@ high joint lock: `prevSlotLock_comparable` with `highLock_F_split` and the domai
 line (`proposerDomain_of_statusLine`, the slot-`s` ballot its counted one). One with a target
 that is not high is carried by the reset seed (`fastLock_comparable_of_seed`,
 `seedCarry_at_proposal`). -/
-theorem nextSlotFastCarry_of_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem nextSlotFastCarry_of_drained (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {i j s : Nat}
     {C : Beacon (Fintype.card V)} (hD : DrainedFrom r g rh aR C.slot z)
     (hC : Proposed ep r i C) (hs : C.slot = s + 1) (hij : i = j + 1)
@@ -426,7 +413,7 @@ theorem nextSlotFastCarry_of_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r)
 /-- **Honest proposals extend the recent fast locks, in an admissible run drained at the
 proposal's slot** (`fastLocksComparable_of_drained_seed` with `seedCarry_at_proposal` and
 `nextSlotFastCarry_of_drained`): no named input left. -/
-theorem fastLocksComparable_of_drained_run [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem fastLocksComparable_of_drained_run (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {i j s : Nat}
     {C : Beacon (Fintype.card V)} (hD : DrainedFrom r g rh aR C.slot z)
     (hC : Proposed ep r i C) (hs : C.slot = s + 1) (hij : i = j + 1)

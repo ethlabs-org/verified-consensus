@@ -67,7 +67,7 @@ private theorem anc_toFrame {y : V} {K : Nat} {X : Beacon (Fintype.card V)}
   | @tail P Q hFP hp ih => exact ih.tail ⟨⟨hp.1, hFP⟩, ⟨hp.2.1, hFP.tail hp⟩, hp.2.2⟩
 
 /-- All the read-frame facts, at the early reader cuts, before the regular tick and at the read. -/
-private theorem readFrame_all [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+private theorem readFrame_all (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     {b : Beacon (Fintype.card V)} {g aR : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u (4 * r.1.ΔAC * b.slot + 6 * r.1.ΔAC)) (hu : u ≤ b.slot)
@@ -271,7 +271,7 @@ private theorem readFrame_all [ep.Stock] (hv : (epbsSystem ep V).Valid r)
 
 /-- **The read frame of a regular beacon read**: at the regular read `T = ts s + 6Δ`, the read
 store holds `b` above its finalized tip, and `b`'s line is viable there. -/
-theorem readFrame_line [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem readFrame_line (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     {b : Beacon (Fintype.card V)} {g aR : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u (4 * r.1.ΔAC * b.slot + 6 * r.1.ΔAC)) (hu : u ≤ b.slot)

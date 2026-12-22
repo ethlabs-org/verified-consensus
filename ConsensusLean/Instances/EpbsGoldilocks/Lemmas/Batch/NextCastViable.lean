@@ -49,7 +49,7 @@ open Goldilocks Goldilocks.AC
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 /-- **An honest cast two slots after a FULL candidate is above it.** -/
-theorem nextCast_above_full [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem nextCast_above_full (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {b : Beacon (Fintype.card V)}
     (hD : DrainedFrom r g rh aR (b.slot + 1) z)
     (hz : 4 * r.1.ΔAC * ((b.slot + 2 : Nat) : Int) + r.1.ΔAC ≤ z)
@@ -278,7 +278,7 @@ theorem nextCast_above_full [ep.Stock] (hv : (epbsSystem ep V).Valid r)
   exact castBallot_above_full_of_viable hv hjl hvh hq ha hbj hbF (by rw [hst]; omega)
     (fun st hr hbt _ hhi _ hσ hbst => by
       rw [hst]
-      exact castStore_viableWitnessFull hv hnc hD hF hbH
+      exact castStore_viableWitnessFull hv hnc hD hF hbH ⟨hjl, hvh⟩
         (fun d jd hjd hd hdH hds => hBal d jd hjd hd hdH (emittedAt_seated hv hd) hds) hlines
         hHigh1 hslot1 hr hbt hhi (hσ b hbst) hbst)
     (fun st hf hlo hhi A' l1 l2 l3 l4 hWI' =>
@@ -292,7 +292,7 @@ theorem nextCast_above_full [ep.Stock] (hv : (epbsSystem ep V).Valid r)
 (`σ = b.slot + 1`): slot `σ` by `promptBallot_runExtends`, slot `σ + 1` by
 `nextCast_above_full` with the claim for the earlier events (strong induction on the event
 index); the FG input of each cast is derived inside the induction from the earlier ballots. -/
-theorem nextSlotBallot_above_full [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem nextSlotBallot_above_full (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {b : Beacon (Fintype.card V)}
     (hD : DrainedFrom r g rh aR (b.slot + 1) z)
     (hz : 4 * r.1.ΔAC * ((b.slot + 2 : Nat) : Int) + r.1.ΔAC ≤ z)

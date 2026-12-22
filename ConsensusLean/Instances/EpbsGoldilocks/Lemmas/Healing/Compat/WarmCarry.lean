@@ -42,7 +42,7 @@ reset's committee bound and carry step, let `L` be an honest block of slot at le
 held by an honest node by `ts(L.slot) + Δ`, all of whose own slot's honest HEADs target
 `⟨L, PENDING⟩`, one of them cast by `z`, with the GST by `ts(L.slot − 1)`. Then every honest
 HEAD of a later slot cast by `z` is above `L`. -/
-theorem ballotAbove_of_headsTarget [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem ballotAbove_of_headsTarget (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
@@ -111,7 +111,7 @@ theorem ballotAbove_of_headsTarget [ep.Stock] (hv : (epbsSystem ep V).Valid r)
         (hPrior a k (hk.trans_le hm) ha (has ▸ hKL))
   have hA := attSourcedByLock_high hv hnc
     (highSourceFloor_of hv hnc hD hF)
-  rcases slowCarry_castFinalized_of_sources hv hnc hD.few (resetCut_le_horizon hD) hA hL hHigh hQ
+  rcases slowCarry_castFinalized_of_sources hv hnc hD.healthy.certsAgree hD.bound hA hL hHigh hQ
     hQb hHon
     hLines with h | hFP
   · exact h

@@ -51,7 +51,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 
 /-- Full beacon carry for the bounded reset family. The slow source's saved-read floor
 supplies its whole window, so the two kinds have the same ballot contract. -/
-theorem ballotAbove_of_boundedHighSource [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem ballotAbove_of_boundedHighSource (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) :
     ∀ L n, (HighSourceLock r ((g / (4 * r.1.ΔAC)).toNat + 2) rh L n ∧
@@ -132,7 +132,7 @@ theorem boundedSource_sameSlot (hv : (epbsSystem ep V).Valid r)
     hL.slot_ge (jointLock_slot_le_horizon hv (hL.joint_of_fast (hOpt ho)))
 
 /-- Status carry step for the bounded reset family in a drained admissible run. -/
-theorem statusCarryStep_of_drained_resetHigh [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem statusCarryStep_of_drained_resetHigh (hv : (epbsSystem ep V).Valid r)
     [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) :
@@ -191,7 +191,7 @@ theorem statusCarryStep_of_drained_resetHigh [ep.Stock] (hv : (epbsSystem ep V).
   have hFirst := statusFirstCover_of_count
     (statusFirstCount_of_parts hv hnc hD hg hH1 hQh hSlow hFast)
   have hLater := statusCoverLater_iff.mpr (statusCoverLater_of_drained hv hnc hD hg hQz hBA)
-  have hFin := statusFinalCase_of_resetFast_carry hv hnc hD hD.few hF hQh
+  have hFin := statusFinalCase_of_resetFast_carry hv hnc hD hF hQh
     (fun _ _ => boundedHighSource_of_resetFast) hC hS hQz hBA
   have hConf := statusConfirmNoSplit_of_support hv hnc hC hQz hBA
     (statusEventSupport_of_quorum hv hF' (fun L n hL => by have := hσ L n hL; omega)
@@ -214,7 +214,7 @@ theorem statusCarryStep_of_drained_resetHigh [ep.Stock] (hv : (epbsSystem ep V).
       (statusFullRetained_of_drained hv hnc hD hC hg)))
 
 /-- Pairwise status carry for the bounded reset family. -/
-theorem statusCarried_of_drained_resetHigh [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem statusCarried_of_drained_resetHigh (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) :
     let Q := fun L n =>

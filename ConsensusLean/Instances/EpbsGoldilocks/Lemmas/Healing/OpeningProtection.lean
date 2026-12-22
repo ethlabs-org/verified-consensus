@@ -251,7 +251,7 @@ theorem opening_heads_next [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i :
 /-- **The second slot's HEADs extend the opening.** Every honest HEAD of slot `B.slot + 2`
 (cast at `ts(B.slot + 2) + Δ = d + 3Δ`, before the regular call at `d + 4Δ`) emitted by `z`
 extends `⟨B, PENDING⟩`. -/
-theorem opening_heads_second [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem opening_heads_second (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)

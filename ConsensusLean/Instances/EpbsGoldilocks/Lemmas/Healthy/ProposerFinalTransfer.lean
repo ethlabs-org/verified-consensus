@@ -67,7 +67,7 @@ block.** For an honest proposal `Q` at event `i` in a run healthy from `g` with
 `ts(Q.slot) + Δ ≤ evtTime j ≤ z` (network service through `z`): the proposer's finalized block
 `F_Q` (at the proposal's cut) is below the reader's finalized block at the cut of `j`, in the
 reader's store. -/
-theorem proposer_finalized_below_reader [ep.Stock] {g z : Time} (hh : RunHealthy r g)
+theorem proposer_finalized_below_reader {g z : Time} (hh : RunHealthy r g)
     (hn : 0 < (Model.pubOf r.1).n)
     (run : Goldilocks.Growing.FGLocalRun
       (epbsAC (FGProjection.RunCuts.sp ep r.1 hn)).genesisPayload
@@ -198,7 +198,7 @@ theorem proposer_finalized_below_reader [ep.Stock] {g z : Time} (hh : RunHealthy
 /-- **The proposer's finalized block is below the finalized block of every later honest call
 store**: `proposer_finalized_below_reader` at the reader's event, and the call stores of that
 event only raise the finalized block (`fgBeforeCall_mono`). -/
-theorem proposer_finalized_below_call [ep.Stock] {g z : Time} (hh : RunHealthy r g)
+theorem proposer_finalized_below_call {g z : Time} (hh : RunHealthy r g)
     (hn : 0 < (Model.pubOf r.1).n)
     (run : Goldilocks.Growing.FGLocalRun
       (epbsAC (FGProjection.RunCuts.sp ep r.1 hn)).genesisPayload

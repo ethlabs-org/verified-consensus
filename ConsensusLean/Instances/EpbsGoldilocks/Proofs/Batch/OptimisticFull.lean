@@ -212,12 +212,13 @@ theorem optimisticFull [ep.Stock] : OptimisticFull (V := V) ep := by
     (fun u h₀ h₁ hvotes => by
       have hbk := heldAt u h₁ hvotes
       refine ⟨hHon u h₁, Or.inr fun X hX hXr => ?_, ⟨b, hbk, rfl, hFb u h₁ hbk⟩, hready u h₀,
-        fun L st hst hT hx A' hR => full_domain_of_line hv hD (Nat.findGreatest_le _) (hTL u h₁)
-          hbk (hh _ hbk) (readAt_store_slot hv h₁) L st hst hT hx A' hR⟩
+        fun L st hst hT hx A' hR => full_domain_of_line hv hD
+          ⟨Nat.findGreatest_le _, readAt_honest hRR' h₁.le⟩ (hTL u h₁) hbk (hh _ hbk) (readAt_store_slot hv h₁) L st hst hT hx A' hR⟩
       obtain rfl : X = b := hinj (hHon u h₁ hX) hb hXr
       omega)
   have hbk := heldAt u hu₁ hvotes
-  have hDomU := full_domain_frame_of_line hv hD (Nat.findGreatest_le _) (hTL u hu₁) hbk
+  have hDomU := full_domain_frame_of_line hv hD
+    ⟨Nat.findGreatest_le _, readAt_honest hRR' hu₁.le⟩ (hTL u hu₁) hbk
     (hh _ hbk) (readAt_store_slot hv hu₁) (localAt ep r v u) (localAt ep r v u).node.fg
     (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v _)).1 subset_rfl
     ⟨b, hbk, rfl, hFb u hu₁ hbk⟩ (localAt ep r v u).node.ac (hready u hu₀)

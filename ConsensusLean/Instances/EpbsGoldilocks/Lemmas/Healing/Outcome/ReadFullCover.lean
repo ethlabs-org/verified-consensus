@@ -223,7 +223,7 @@ read head is above `⟨X, FULL⟩`, except at a read of slot `m` before `ts(m) +
 the stored optimistic lock is the anchor). The latest view is the slot-`m` batch (covered by the
 writer's three-quarter set, `optimistic_cover_at_read`) or, from `ts(m + 1) + 2Δ`, the slot-`m + 1`
 batch (`read_cover_later_batch`), and `outputHead_full_of_cover` elects FULL at `X`. -/
-theorem read_full_of_pending_anchor [ep.Stock] (clean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem read_full_of_pending_anchor (clean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (drained : DrainedFrom r g rh aR B.slot z)
     {y : V} {e p j k : Nat} (hjk : j ≤ k) (hej : e < j)

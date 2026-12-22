@@ -182,7 +182,7 @@ open Goldilocks FGProjection.RunCuts in
 set_option backward.isDefEq.respectTransparency false in
 /-- The proposer's finalized floor is covered by an older high joint lock, or by a high joint
 lock with a writer before the proposal. The reset seed supplies the low-justification case. -/
-private theorem deadline_finalized_source [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+private theorem deadline_finalized_source [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {i k : Nat}
     {Q : Beacon (Fintype.card V)} (hD : DrainedFrom r g rh aR Q.slot z)
     (hQ : Proposed ep r i Q) (hQk : Q.slot = k + 1)
@@ -208,17 +208,13 @@ private theorem deadline_finalized_source [ep.Stock] [Nonempty V] (hv : (epbsSys
       RunExtends r ⟨S.F.root, .pending⟩ l.target := by
     have h := runExtends_pending_of_anc (honestChildBinds hv hnc) hF hFX l.target.status
     rwa [hr] at h
-  by_cases hJ : rh + 1 ≤ S.hj
-  · obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ :=
-      ProtocolBlocks.J_honest_att hR
-        (ProtocolBlocks.certRows_of_card hR (drained_faulty_lt_q hD (Reads.atCut r w i))) hJ
-    have hn0 : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨w⟩
-    have ht : (4 * r.1.ΔAC * Q.slot : Time) = 4 * r.1.ΔAC * (k + 1 : Nat) := by rw [hQk]
-    obtain ⟨e, hei, t, o, hsend, ho, hm, het⟩ :=
-      held_att_released_before_tick hv hn0 ht hQ.1 hY ha haH
-    obtain ⟨l, hl, T, hT, hTr, L, hL, hLr, hTL⟩ :=
-      attSourcedByLock_iff.mp (attSourcedByLock_of_drained hv hnc hD) e _ t o hsend ho
-        (honestAt_max_of_horizon hv (resetCut_le_horizon hD) hsend haH) a hm hah
+  have ht : (4 * r.1.ΔAC * Q.slot : Time) = 4 * r.1.ΔAC * (k + 1 : Nat) := by rw [hQk]
+  rcases finalized_cases hv hnc hD.healthy.certsAgree hcut hR (fun _ h => h)
+    ((hD.bound.certRows_atCut hv hcut).mono fun Z hZ a ha h hah =>
+      releasedBefore_tick hv ht hQ.1 hZ ha (h hah)) with
+    ⟨a, hah, haT, e, hei, t, o, hsend, ho, hm, het, hw⟩ | hlow
+  · obtain ⟨l, hl, T, hT, hTr, L, hL, hLr, hTL⟩ :=
+      attSourcedByLock_iff.mp (attSourcedByLock_of_drained hv hnc hD) e _ t o hsend ho hw a hm hah
     have hTJ : T = S.J := hcoh.1 hT (held w i hcache.2.1) (hTr.trans haT)
     have hFL : Goldilocks.Anc (HeldBlocks r) S.F L :=
       (Goldilocks.Anc.mono (held w i) hcache.2.2.1).trans (hTJ ▸ hTL)
@@ -236,11 +232,7 @@ private theorem deadline_finalized_source [ep.Stock] [Nonempty V] (hv : (epbsSys
       (Nat.lt_or_eq_of_le hslot).imp_right fun h => ⟨h, htime⟩⟩
   · obtain ⟨l, n, hl, hn, hnz, hla, -⟩ := highSeed_of_drained_held hv hnc hD hCH
     obtain ⟨x, e, he, hx, X, hX, hXr, hXh⟩ := highAt_iff.mp (highLock_iff.mp hl).2
-    have hR' := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r x e)).1
-    change ¬ rh + 1 ≤ (Reads.atCut r w i).node.fg.hj at hJ
-    have hFault := horizon_faults_below_intersection hD.few
-    have hFX := ProtocolBlocks.F_anc_of_hj_lt_of_safe hR hR' hcoh (held w i) (held x e)
-        (certsAgreeWith_of_held r hv hR hR' (held w i) (held x e) hFault) hX (by omega)
+    have hFX := hlow x e ⟨he, hx⟩ X hX hXh
     have hfloor := drained_source_floor hD (s := Q.slot) le_rfl
     exact ⟨l, n, hl, hn, hnz, finish hXr (hFX.mono (store_subset_honestBlocks hv he hx)),
       Or.inl (by omega)⟩
@@ -250,7 +242,7 @@ set_option backward.isDefEq.respectTransparency false in
 /-- The status, child and end callbacks for the actual recorded HEAD cast after drain.
 An older anchor source is carried by honest previous-slot HEADs. A source from the immediately
 previous slot instead supplies its optimistic quorum. -/
-theorem deadline_prefix_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+theorem deadline_prefix_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z)
     {i k : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hQk : Q.slot = k + 1)

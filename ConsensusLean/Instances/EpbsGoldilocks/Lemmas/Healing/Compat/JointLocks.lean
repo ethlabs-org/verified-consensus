@@ -196,7 +196,7 @@ def CastRowSources (r : (epbsSystem ep V).Run) (g : Time) (rh : Nat) (z : Time)
         P ∈ st.tree → st.Anc st.F P → ¬ Goldilocks.Anc (HonestBlocks r) P st.F →
         ∃ Q₀ : Lock → Nat → Prop, CountedBefore r Q₀ ∧
           (∀ Y ∈ st.tree, ∀ att ∈ Y.fgPayload,
-            r.2.point.HonestAt (r.2.key att.val) r.2.horizon → rh < att.h →
+            ReleasedBefore r g j att → rh < att.h →
             ∃ l' n', n' ≤ j ∧ Q₀ l' n' ∧ l'.slot ≤ a.slot ∧
               (l'.slot < a.slot ∨ ∃ T ∈ st.tree, T.root = att.T ∧ (st.Anc T P ∨
                 ∃ W ∈ st.tree, W.slot = a.slot ∧ st.Anc T W ∧ st.Anc P W)) ∧
@@ -226,7 +226,7 @@ theorem castRowSources_iff {g z : Time} {Q : Lock → Nat → Prop} :
         P ∈ st.tree → st.Anc st.F P → ¬ Goldilocks.Anc (HonestBlocks r) P st.F →
         ∃ Q₀ : Lock → Nat → Prop, CountedBefore r Q₀ ∧
           (∀ Y ∈ st.tree, ∀ att ∈ Y.fgPayload,
-            r.2.point.HonestAt (r.2.key att.val) r.2.horizon → rh < att.h →
+            ReleasedBefore r g j att → rh < att.h →
             ∃ l' n', n' ≤ j ∧ Q₀ l' n' ∧ l'.slot ≤ a.slot ∧
               (l'.slot < a.slot ∨ ∃ T ∈ st.tree, T.root = att.T ∧ (st.Anc T P ∨
                 ∃ W ∈ st.tree, W.slot = a.slot ∧ st.Anc T W ∧ st.Anc P W)) ∧
@@ -242,7 +242,7 @@ the walk domain contains `P`'s line by `castWalkDomain_of_drained`, with `P` hel
 lock's slot deadline (`jointLock_held_early`) and the attestation rows (`CastRowSources`), whose
 line facts come from the high attestation sources (`attSourcedByLock_high`,
 `countedHonest_high`) and the lines of the high locks up to the cast. -/
-theorem castCover_of_voterCover [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem castCover_of_voterCover (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
@@ -290,7 +290,7 @@ theorem castCover_of_voterCover [ep.Stock] (hv : (epbsSystem ep V).Valid r)
 same-slot locks** (`lockCarryCore_of_castCover`): FG at the cast from the high attestation sources
 (`fgAtCast_of_sources`, with the drain's fault bound), the cast cover from
 `castCover_of_voterCover`, and the pre-cast locks from `castLockLine_of_firstTransfer`. -/
-theorem jointCarryStep_of_voterCover [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem jointCarryStep_of_voterCover (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g : Time}
     (hVC : ∀ z, CastVoterCover r ((g / (4 * r.1.ΔAC)).toNat + 3) g rh z)
     (hRows : ∀ aR u z, DrainedFrom r g rh aR u z →
@@ -304,7 +304,7 @@ theorem jointCarryStep_of_voterCover [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh :=
   jointCarryStep_iff.mpr fun aR u z hD hF _ =>
     lockCarryCore_of_castCover hv hnc
-      (fgAtCast_of_sources hv hnc hD.few (resetCut_le_horizon hD)
+      (fgAtCast_of_sources hv hnc hD.healthy.certsAgree hD.bound
         (attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD hF))
         (fun _ _ h hn hz => ⟨h, hn, hz⟩) (fun _ _ hl => (highLock_iff.mp hl.1).2))
       (castCover_of_voterCover hv hnc hD hF (hVC z) (hRows aR u z hD hF))
@@ -313,7 +313,7 @@ theorem jointCarryStep_of_voterCover [ep.Stock] (hv : (epbsSystem ep V).Valid r)
 
 /-- **`JointCarryStep` from the attestation rows and the first transfer's same-slot locks**
 (`jointCarryStep_of_voterCover` with C-AC's `castVoterCover_holds`). -/
-theorem jointCarryStep_of_rows [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem jointCarryStep_of_rows (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g : Time}
     (hRows : ∀ aR u z, DrainedFrom r g rh aR u z →
       CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3) → CastRowSources r g rh z

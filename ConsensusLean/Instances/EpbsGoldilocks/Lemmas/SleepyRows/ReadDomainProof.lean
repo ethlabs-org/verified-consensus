@@ -66,7 +66,7 @@ theorem tipChild_viable [sp.toParams.fg.StockRule] {st : Store sp.toParams (Head
     (good := fun W => W = X ∨ ∃ C ∈ st.tree, ChildBinds X C s ∧ st.Anc C W) (Or.inl rfl)
     (fun E hE C' hC' hET hEh hEC hlt => by
       obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ :=
-        cast_left_entry_row hr hq hC' hET (by omega) hEC hlt
+        cast_left_entry_row hr (ProtocolBlocks.certRows_of_card hr hq) hC' hET (by omega) hEC hlt
       rcases hRow Y hY a ha haH (by omega) E hE haT.symm with h | ⟨C, hC, hb, hCE⟩
       · exact Or.inl h
       · exact Or.inr ⟨E, hE, trivial, Or.inr ⟨C, hC, hb, hCE⟩,

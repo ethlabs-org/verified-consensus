@@ -10,7 +10,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViableHead
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FinalizedCases
 
 public section
 
@@ -20,8 +20,8 @@ If every honest FG attestation released before cut `k` above the reset height na
 compatible with `P`, the FG store of every node at cut `k` keeps every block `W ⪯ P` above its
 finalized tip at height at least the reset height plus one in its viable tree
 (`fg_line_viable_step`). The store-level step is `ProtocolBlocks.mem_viableTree_of_line`; the
-run supplies reachability, the fault bound of the healthy regime and, for each honest attestation
-in a held block, its release by its signer before `k`. -/
+run supplies reachability and, for every certificate above the reset height, a row that its signer
+released before `k`. -/
 
 namespace Consensus.EpbsGoldilocks
 
@@ -99,7 +99,7 @@ theorem held_att_released (hv : (epbsSystem ep V).Valid r) (hn : 0 < (pubOf r.1)
 reset height names only blocks compatible with `P`, then at cut `k` the FG store of every node
 honest then keeps every `W ⪯ P` above its finalized tip, at height at least the reset height plus
 one, in its viable tree. -/
-theorem fg_line_viable_step [ep.Stock] (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : Nat}
+theorem fg_line_viable_step (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : Nat}
     {z : Time}
     (hD : DrainedFrom r g rh a u z) {P : Beacon (Fintype.card V)} (_hP : P ∈ HonestBlocks r)
     (k : Nat) (hk : k ≤ r.2.events.length)
@@ -108,7 +108,7 @@ theorem fg_line_viable_step [ep.Stock] (hv : (epbsSystem ep V).Valid r) {g a : T
       let st := (Reads.atCut r v k).node.fg
       ∀ W ∈ st.tree, st.Anc st.F W → st.Anc W P → rh + 1 ≤ (st.σ W.root).h →
         W ∈ st.toFrame.viableTree st.tree := by
-  intro v _ st W hW hF hWP hh
+  intro v hvh st W hW hF hWP hh
   have hn : 0 < (pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨v⟩
   -- the store is reachable
   have hr : (Reads.atCut r v k).node.fg.Reachable (epbsAC (sp ep r.1 hn)).genesisPayload := by
@@ -117,20 +117,15 @@ theorem fg_line_viable_step [ep.Stock] (hv : (epbsSystem ep V).Valid r) {g a : T
     rw [state_offs r.2 hn hk, show r.2.key (r.2.ownKey v) = v from
       r.2.key.apply_symm_apply v] at h
     exact h
-  -- fewer than `q` validators are faulty at the horizon
-  let Hs : Set (Fin (Fintype.card V)) := {x | r.2.point.HonestAt (r.2.key x) r.2.horizon}
-  have hq : Hsᶜ.ncard < (Family.params (Reads.atCut r v k)).toParams.fg.q :=
-    (fgShareBudget_of_faultCount hD.few).meet.honestKeys
   have hPt : P ∈ (Reads.atCut r v k).node.fg.tree := by
     rcases Relation.ReflTransGen.cases_tail hWP with he | ⟨_, _, hp⟩
     · exact he ▸ hW
     · exact hp.2.1
   refine ProtocolBlocks.mem_viableTree_of_line hr
-      (ProtocolBlocks.certRows_of_card hr hq) rh (Pb := P)
-    (fun Y hY a ha haH hH E hE hEr => ?_) hW hF hWP hh
-  obtain ⟨j, hj, t, x, hs, hx, hxm⟩ := held_att_released hv hn hY ha haH
-  exact hT j hj _ t x hs hx (honestAt_max_of_horizon hv (resetCut_le_horizon hD) hs haH) a hxm hH
-    v k hk E hE hEr P hPt rfl
+      (hD.bound.certRows_atCut hv ⟨hk, hvh⟩) rh (Pb := P)
+    (fun Y hY a ha hGa hH E hE hEr => ?_) hW hF hWP hh
+  obtain ⟨j, hj, t, x, hs, hx, hxm, hw⟩ := hGa hH
+  exact hT j hj _ t x hs hx hw a hxm hH v k hk E hE hEr P hPt rfl
 
 end Consensus.EpbsGoldilocks
 

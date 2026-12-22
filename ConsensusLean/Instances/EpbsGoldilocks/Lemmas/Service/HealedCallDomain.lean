@@ -58,7 +58,7 @@ private theorem g_le_floor_two (g d : Time) (hd : 0 < d) :
 /-- **Every high source lock is refined-comparable with a prefix of another.** For two high
 source locks `L` and `K` held by `z` in a drained run, and
 `x ⪯ K.target`, `L.target` and `x` are comparable in the honest refined tree. -/
-private theorem seed_nodesComparable [ep.Stock] (clean : CleanRun r) [Nonempty V] {g aR z : Time}
+private theorem seed_nodesComparable (clean : CleanRun r) [Nonempty V] {g aR z : Time}
     {u : Nat}
     (drained : DrainedFrom r g rh aR u z) {L K : Lock} {n n' : Nat} (hL : HighByZ r g rh z L n)
     (hK : HighByZ r g rh z K n') {x : Node} (hx : RunExtends r x K.target) :
@@ -109,13 +109,13 @@ private theorem highByZ_of_highLock {g z : Time} {l : Lock} {n : Nat}
 
 /-- **The high honest attestations before a cut by `z` are on `x`'s refined line**: each names
 a held block below the honest block of a lock target refined-comparable with `x`. -/
-private theorem highAtt_line [ep.Stock] (clean : CleanRun r) [Nonempty V] {g aR z : Time} {u : Nat}
+private theorem highAtt_line (clean : CleanRun r) [Nonempty V] {g aR z : Time} {u : Nat}
     (drained : DrainedFrom r g rh aR u z) {K : Lock} {n' : Nat} (hK : HighByZ r g rh z K n')
     {x : Node}
     (hx : RunExtends r x K.target) {k₀ : Nat} (hk₀ : k₀ ≤ r.2.events.length)
     (hk₀z : r.2.cutTime k₀ ≤ z) :
     ∀ j₀ < k₀, ∀ w t o, r.2.SendsAt w j₀ t → o ∈ r.2.releasesAt j₀ →
-      r.2.point.HonestAt w r.2.horizon →
+      r.2.point.HonestAt w (max (resetCut r g) t) →
       ∀ a : Goldilocks.FG.Att (Fintype.card V), o.msg = .data (.fg a) → rh < a.h →
         ∃ T ∈ HeldBlocks r, T.root = a.T ∧ ∃ l : Lock, NodesComparable r l.target x ∧
           ∃ P ∈ HonestBlocks r, P.root = l.target.root ∧ Goldilocks.Anc (HeldBlocks r) T P := by
@@ -127,8 +127,7 @@ private theorem highAtt_line [ep.Stock] (clean : CleanRun r) [Nonempty V] {g aR 
     (g_le_floor g _ (Int.mul_pos (by decide) r.1.ΔAC_pos))
   obtain ⟨l, hl, T, hT, hTr, L, hL, hLr, hTL⟩ :=
     attSourcedByLock_iff.mp (attSourcedByLock_high hv hnc
-      (highSourceFloor_of hv hnc drained hF₃)) j₀ w t o hs ho
-      (honestAt_max_of_horizon hv (resetCut_le_horizon drained) hs hw) a hm hH
+      (highSourceFloor_of hv hnc drained hF₃)) j₀ w t o hs ho hw a hm hH
   have hlz : HighByZ r g rh z l (j₀ + 1) :=
     highByZ_of_highLock hl ((cutTime_le hv hj₀ hk₀).trans hk₀z)
   have hgσ := g_le_floor_two g (4 * r.1.ΔAC) (Int.mul_pos (by decide) r.1.ΔAC_pos)
@@ -170,7 +169,7 @@ private theorem beacon_of_nodesComparable (clean : CleanRun r) {x y : Node}
 /-- **The call domain of a recent healed write.** The seed supplies the high line;
 the current target `w ⪰ x` need only be rooted in the call frame. A strict FULL prefix has
 its payload ready from the edge toward `w`; a terminal FULL prefix needs readiness as input. -/
-theorem recentHealedCall_domain_of_rooted [ep.Stock] (clean : CleanRun r) {g aR z : Time} {u : Nat}
+theorem recentHealedCall_domain_of_rooted (clean : CleanRun r) {g aR z : Time} {u : Nat}
     (drained : DrainedFrom r g rh aR u z) {y : V} {e k m : Nat} {x : Node} {seed : Lock}
     (hHigh : HighAt r rh x.root)
     (hseed : seed ∈ (Reads.atCut r y (e + 1)).node.ac.locks) (hslot : seed.slot = m)
@@ -193,7 +192,6 @@ theorem recentHealedCall_domain_of_rooted [ep.Stock] (clean : CleanRun r) {g aR 
   have hcoh := heldBlocks_coherent hv hnc
   have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
     hcoh.1.mono honestBlocks_subset_held
-  have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨y⟩
   have hjl : j < r.2.events.length := by have := hk.1; omega
   have hj1z : r.2.cutTime (j + 1) ≤ z := (cutTime_le hv hjk hk.1).trans hkz
   have hyj : r.2.point.HonestAt y (evtTime r j) := (honestCut_of_le hv hjk hk).2
@@ -239,12 +237,12 @@ theorem recentHealedCall_domain_of_rooted [ep.Stock] (clean : CleanRun r) {g aR 
   by_cases hp : x.status = .pending
   · -- PENDING: the beacon line through `X`
     have hT : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload,
-        a.val ∈ ({v | r.2.point.HonestAt (r.2.key v) r.2.horizon} :
-          Set (Fin (Fintype.card V))) → rh < a.h →
+        (rh < a.h → ReleasedBefore r g j a) → rh < a.h →
         ∀ E ∈ st.tree, E.root = a.T → st.Anc E X ∨ st.Anc X E := by
-      intro Y hY a ha haH hH E hE hEr
-      obtain ⟨j₀, hj₀, t, o, hs, ho, hom⟩ := held_att_released hv hn (hhi hY) ha haH
-      obtain ⟨T, hT, hTr, l, hcmp, P, hP, hPr, hTP⟩ := hline j₀ hj₀ _ t o hs ho haH a hom hH
+      intro Y hY a ha hGa hH E hE hEr
+      obtain ⟨j₀, hj₀, t, o, hs, ho, hom, hw₀⟩ := hGa hH
+      obtain ⟨T, hT, hTr, l, hcmp, P, hP, hPr, hTP⟩ :=
+        hline j₀ (hj₀.trans (Nat.lt_succ_self j)) _ t o hs ho hw₀ a hom hH
       obtain rfl : T = E := hcoh.1 hT (hheld E hE) (hTr.trans hEr.symm)
       have hcmp' : Goldilocks.Anc (HeldBlocks r) T X ∨ Goldilocks.Anc (HeldBlocks r) X T := by
         rcases beacon_of_nodesComparable clean hXH hXr hP hPr hcmp with hPX | ⟨hXP, -⟩
@@ -254,13 +252,12 @@ theorem recentHealedCall_domain_of_rooted [ep.Stock] (clean : CleanRun r) {g aR 
       · exact Or.inl (storeAnc_of_held_anc hcoh hr hheld h hX)
       · exact Or.inr (storeAnc_of_held_anc hcoh hr hheld h hE)
     obtain ⟨-, hFX', W, hW, hWv, hXW⟩ := ProtocolBlocks.mem_viableTree_of_line hr
-      (ProtocolBlocks.certRows_of_card hr (drained_faulty_lt_q drained (Reads.atCut r y j)))
-        rh hT hX hFX .refl hh
+      (drained.bound.certRows_before hv hjl hyj hr hhi) rh hT hX hFX .refl hh
     refine ⟨eraseBlock X, ⟨⟨X, ⟨hX, hFX⟩, rfl⟩, anc_erase hFX', eraseBlock W,
       ⟨W, ⟨hWv.1, hWv.2.1⟩, rfl⟩, ⟨W, hWv, rfl⟩, anc_erase hXW⟩, hXr, Or.inl hp⟩
   · -- FULL or EMPTY: the refined line through `X` and a child binding `x`'s status
     have hCst : ∀ j₀ < j + 1, ∀ w t o, r.2.SendsAt w j₀ t → o ∈ r.2.releasesAt j₀ →
-        r.2.point.HonestAt w r.2.horizon →
+        r.2.point.HonestAt w (max (resetCut r g) t) →
         ∀ a : Goldilocks.FG.Att (Fintype.card V), o.msg = .data (.fg a) →
           rh < a.h →
           ∀ z' i, i ≤ r.2.events.length → let st' := (Reads.atCut r z' i).node.fg
@@ -292,7 +289,7 @@ theorem recentHealedCall_domain_of_rooted [ep.Stock] (clean : CleanRun r) {g aR 
           · exact (Goldilocks.Anc.mem hCT' h).1
         exact Or.inr ⟨C, hCs, hbind, hCT'⟩
     have hTk : st.tree ⊆ (Reads.atCut r y (j + 1)).node.fg.tree := hhi
-    obtain ⟨hbV, hTop⟩ := viable_line_substore hv drained (k := j + 1) (by omega) hCst st hr hTk hX
+    obtain ⟨hbV, hTop⟩ := viable_line_substore hv drained (k := j + 1) ⟨hjl, hyj⟩ hCst st hr hTk hX
       hFX hh (S := (eraseFrame st.toFrame).tree) (fun _ => ⟨X, ⟨hX, hFX⟩, rfl⟩)
       (fun _ _ _ _ _ _ _ _ B hB hXB _ => ⟨B, ⟨hB, hFX.trans hXB⟩, rfl⟩)
     -- readiness: a FULL edge of the call store toward `w`, or the premise when `w = x`
@@ -314,7 +311,7 @@ theorem recentHealedCall_domain_of_rooted [ep.Stock] (clean : CleanRun r) {g aR 
 
 /-- **The call witness of a recent healed write.** A retargeted seed in the pre-state
 supplies the rooted target; the domain witness is exactly `x`. -/
-theorem recentHealedCall_domain [ep.Stock] (clean : CleanRun r) {g aR z : Time} {u : Nat}
+theorem recentHealedCall_domain (clean : CleanRun r) {g aR z : Time} {u : Nat}
     (drained : DrainedFrom r g rh aR u z) {y : V} {e k m : Nat} {x : Node} {seed : Lock}
     (hHigh : HighAt r rh x.root)
     (hseed : seed ∈ (Reads.atCut r y (e + 1)).node.ac.locks) (hslot : seed.slot = m)

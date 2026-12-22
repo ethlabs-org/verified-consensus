@@ -32,7 +32,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 
 /-- **The finalized tip of an honest cut store, two slots after the candidate, is below it in the
 honest tree.** -/
-theorem finalized_anc_candidate_run_two [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem finalized_anc_candidate_run_two (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z) {Q : Lock → Nat → Prop}
     (hA : AttSourcedByLock r (resetCut r g) Q rh) {b : Beacon (Fintype.card V)} {x : V}
@@ -65,7 +65,7 @@ open FGProjection.RunCuts
 
 /-- **The finalized tip after an event, two slots after the candidate, is below it**, with the
 locks only up to the cut before the event. -/
-theorem finalized_anc_candidate_before_two [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem finalized_anc_candidate_before_two (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z) {Q : Lock → Nat → Prop}
     (hA : AttSourcedByLock r (resetCut r g) Q rh) {b : Beacon (Fintype.card V)} {x : V}

@@ -218,7 +218,7 @@ at least three it suffices that the slot-`(D.slot - 1)` honest ballots lie above
 that every reset-family high lock written at an event `n ≤ j` (up to `D`'s proposal tick) has a
 target root comparable with `C`'s. Viability of `C` in the proposal frame, or `C` below the
 accepting floor, then follows from `final_seed_viable_or_below_floor_of_lines`. -/
-theorem finalParentLine_of_lines [ep.Stock] {g a z : Time}
+theorem finalParentLine_of_lines {g a z : Time}
     (inputs : ∀ u i j (C D : Beacon (Fintype.card V)), RunHealthy r g →
       DrainedFrom r g rh a u z → HonestProposal r i C → HonestProposal r j D → u ≤ C.slot →
       C.slot + 3 ≤ D.slot → slotStart r C.slot + 6 * r.1.ΔAC ≤ z → slotStart r D.slot ≤ z →

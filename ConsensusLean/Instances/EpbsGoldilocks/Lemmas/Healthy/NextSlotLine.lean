@@ -190,7 +190,7 @@ height be sourced by locks of `Q`, all comparable with `b` up to cut `j`. At an 
 whose store holds `b` and only blocks of slot at most `b.slot + 1`, the finalized tip is an
 ancestor of `b`: it is comparable with `b` (`voterFinalized_comparable`), and strictly above `b`
 it would be finalized below a block of slot above `b.slot + 1`. -/
-theorem finalized_anc_candidate [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem finalized_anc_candidate (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z) {Q : Lock → Nat → Prop}
     (hA : AttSourcedByLock r (resetCut r g) Q rh) {b : Beacon (Fintype.card V)} {x : V}
@@ -219,7 +219,7 @@ theorem finalized_anc_candidate [ep.Stock] (hv : (epbsSystem ep V).Valid r)
 /-- **D in the honest tree, before the candidate is stored.** As `finalized_anc_candidate`, without
 `b` in the cut store: the finalized tip of an honest cut whose blocks have slot at most
 `b.slot + 1` is an honest ancestor of `b`. -/
-theorem finalized_anc_candidate_run [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem finalized_anc_candidate_run (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z) {Q : Lock → Nat → Prop}
     (hA : AttSourcedByLock r (resetCut r g) Q rh) {b : Beacon (Fintype.card V)} {x : V}
@@ -250,7 +250,7 @@ section Before
 open FGProjection.RunCuts
 
 /-- **D before the event** (`finalized_anc_candidate` at cut `j + 1` with the locks up to `j`). -/
-theorem finalized_anc_candidate_before [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem finalized_anc_candidate_before (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z) {Q : Lock → Nat → Prop}
     (hA : AttSourcedByLock r (resetCut r g) Q rh) {b : Beacon (Fintype.card V)} {x : V}

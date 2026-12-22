@@ -139,7 +139,7 @@ block `E` of that store named by a row above the reset height of a horizon-hones
 the store, is below `X`, or above `X` through the child of `X` binding `x`'s status: the row is
 sourced by a reset-family lock (`attSourcedByLockBy_resetHigh`), whose effective target is
 comparable with `x′` (`healedQ_compatible`). -/
-theorem healedLine_row [ep.Stock] (hclean : CleanRun r) [Nonempty V] {g aR z b : Time} {u : Nat}
+theorem healedLine_row (hclean : CleanRun r) [Nonempty V] {g aR z b : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) (hSt : EffStatusCarried r (ResetSources r g rh z) z)
     {P : Node → Nat → Prop} (hCC : CarriedOn r g rh z b z P)
     (hS : SameSlotConfirmationsComparable r b z P) {x x' : Node}
@@ -148,9 +148,7 @@ theorem healedLine_row [ep.Stock] (hclean : CleanRun r) [Nonempty V] {g aR z b :
     {X : Beacon (Fintype.card V)} (hX : X ∈ (Reads.atCut r y k).node.fg.tree)
     (hXr : X.root = x.root)
     {E : Beacon (Fintype.card V)} (hE : E ∈ (Reads.atCut r y k).node.fg.tree)
-    {Y : Beacon (Fintype.card V)} (hY : Y ∈ (Reads.atCut r y k).node.fg.tree)
-    {a : Goldilocks.FG.Att (Fintype.card V)} (ha : a ∈ Y.fgPayload)
-    (haH : r.2.point.HonestAt (r.2.key a.val) r.2.horizon) (hah : rh < a.h)
+    {a : Goldilocks.FG.Att (Fintype.card V)} (ha : ReleasedBefore r g k a) (hah : rh < a.h)
     (haT : a.T = E.root) :
     let st := (Reads.atCut r y k).node.fg
     st.Anc E X ∨ (st.Anc X E ∧ (x.status ≠ .pending →
@@ -159,19 +157,16 @@ theorem healedLine_row [ep.Stock] (hclean : CleanRun r) [Nonempty V] {g aR z b :
   intro st
   have hv := hclean.1
   have hnc := hclean.2
-  have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨y⟩
   have hcoh := heldBlocks_coherent hv hnc
   have hr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y k)).1
   have hsub : st.tree ⊆ HonestBlocks r := store_subset_honestBlocks hv hk.1 hk.2
   have hheld : st.tree ⊆ HeldBlocks r := fun _ h => honestBlocks_subset_held (hsub h)
   have hF := committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_floor g (4 * r.1.ΔAC)
     (by linarith [r.1.ΔAC_pos]))
-  -- the row, by an honest signer, released before the cut
-  obtain ⟨j, hj, t, o, hs, ho, hom⟩ := held_att_released hv hn hY ha haH
+  obtain ⟨j, hj, t, o, hs, ho, hom, hw⟩ := ha
   have hjz : r.2.cutTime (j + 1) ≤ z := (cutTime_le hv (by omega) hk.1).trans hkz
   obtain ⟨l, hl, T, hT, hTr, L, hL, hLr, hTL⟩ :=
-    attSourcedByLockBy_iff.mp (attSourcedByLockBy_resetHigh hv hnc hD hF) j _ t o hs ho hjz
-      (honestAt_max_of_horizon hv (resetCut_le_horizon hD) hs haH)
+    attSourcedByLockBy_iff.mp (attSourcedByLockBy_resetHigh hv hnc hD hF) j _ t o hs ho hjz hw
       a hom hah
   have hTE : T = E := hcoh.1 hT (hheld hE) (hTr.trans haT)
   subst hTE
@@ -232,7 +227,7 @@ and `X` as in `healedLine_row`, `X` above the reset height, and the reader's flo
 so it is below `X` or above it through the child binding `x`'s status, and a floor strictly
 above `X` on that line would cover `x`; a lower justification puts the floor below `X` (G1.2,
 `F_anc_of_hj_lt_of_safe`). -/
-theorem healedLine_floor [ep.Stock] (hclean : CleanRun r) [Nonempty V] {g aR z b : Time} {u : Nat}
+theorem healedLine_floor (hclean : CleanRun r) [Nonempty V] {g aR z b : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) (hSt : EffStatusCarried r (ResetSources r g rh z) z)
     {P : Node → Nat → Prop} (hCC : CarriedOn r g rh z b z P)
     (hS : SameSlotConfirmationsComparable r b z P) {x x' : Node}
@@ -254,20 +249,11 @@ theorem healedLine_floor [ep.Stock] (hclean : CleanRun r) [Nonempty V] {g aR z b
   have hheld : st.tree ⊆ HeldBlocks r := fun _ h => honestBlocks_subset_held (hsub h)
   have hCB := honestChildBinds hv hnc
   obtain ⟨hFm, hJm, hFJ, -⟩ := Store.cache_invariants _ _ _ _ hr
-  -- fewer than `2q − n`, so fewer than `q`, validators are faulty at the horizon
-  let Hs : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
-  have hV : Hsᶜ.ncard < 2 * (Family.params (Reads.atCut r y k)).toParams.fg.q -
-      (Family.params (Reads.atCut r y k)).toParams.n :=
-    (fgShareBudget_of_faultCount hD.few).honestKeys
-  have hq : Hsᶜ.ncard < (Family.params (Reads.atCut r y k)).toParams.fg.q :=
-    (fgShareBudget_of_faultCount hD.few).meet.honestKeys
-  by_cases hhigh : rh + 1 ≤ st.hj
+  rcases hD.bound.finalized_cases_atCut hv hnc hD.healthy.certsAgree hk with
+    ⟨a, hah, haT, ha⟩ | hlow
   swap
-  · exact ProtocolBlocks.F_anc_of_hj_lt_of_safe hr hr hcoh hheld hheld
-      (certsAgreeWith_of_held r hv hr hr hheld hheld hV) hX (show st.hj < (st.σ X.root).h by omega)
-  obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hr
-      (ProtocolBlocks.certRows_of_card hr hq) hhigh
-  rcases healedLine_row hclean hD hSt hCC hS hx' hxx' hk hkz hX hXr hJm hY ha haH hah haT with
+  · exact hlow y k hk X hX hXh
+  rcases healedLine_row hclean hD hSt hCC hS hx' hxx' hk hkz hX hXr hJm ha hah haT with
     hJX | ⟨hXJ, href⟩
   · exact hFJ.trans hJX
   rcases Goldilocks.Anc.total stcoh hFJ hXJ with hFX | hXF
@@ -307,7 +293,7 @@ open Goldilocks FGProjection.RunCuts in
 for a FULL or EMPTY `x` is `X` itself or lies above the child of `X` binding `x`'s status: the
 height cases of `castWalkDomain`, with every high self-entry the chain left below `X` or on that
 line (`healedLine_row` on its exact honest row, `cast_left_entry_row`). -/
-theorem healedLine_viable [ep.Stock] (hclean : CleanRun r) [Nonempty V] {g aR z b : Time} {u : Nat}
+theorem healedLine_viable (hclean : CleanRun r) [Nonempty V] {g aR z b : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) (hSt : EffStatusCarried r (ResetSources r g rh z) z)
     {P : Node → Nat → Prop} (hCC : CarriedOn r g rh z b z P)
     (hS : SameSlotConfirmationsComparable r b z P) {x x' : Node}
@@ -330,10 +316,10 @@ theorem healedLine_viable [ep.Stock] (hclean : CleanRun r) [Nonempty V] {g aR z 
       st.Anc E X ∨ ∃ W ∈ st.tree, good W ∧ st.Anc X W ∧ st.Anc E W := by
     intro E hE C hC hET hEh hEC hlt
     obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ :=
-      cast_left_entry_row hr (cast_fg_honest_quorum hD y k) hC hET
+      cast_left_entry_row hr (hD.bound.certRows_atCut hclean.1 hk) hC hET
         (le_trans (Nat.le_add_left 1 _) hEh) hEC hlt
-    rcases healedLine_row hclean hD hSt hCC hS hx' hxx' hk hkz hX hXr hE hY ha haH
-        (by rw [hah]; exact hEh) haT with h | ⟨hXE, href⟩
+    rcases healedLine_row hclean hD hSt hCC hS hx' hxx' hk hkz hX hXr hE
+        (haH (by omega)) (by rw [hah]; exact hEh) haT with h | ⟨hXE, href⟩
     · exact Or.inl h
     · exact Or.inr ⟨E, hE, fun hp => Or.inr (let ⟨C, hC, hb, hCE⟩ := href hp; ⟨C, hC, hb, hCE⟩),
         hXE, .refl⟩
@@ -398,7 +384,7 @@ read's slot, held FULL when one slot old, and payload-ready when FULL and a viab
 floor does not cover `x`, the floor is below `x`, `x` is rooted in the raw frame, comparable with
 the anchor, and the walk from the anchor to `x` has domain and splits: the floor is below `X`
 (`healedLine_floor`), and `X` has a viable descendant on `x`'s line (`healedLine_viable`). -/
-theorem laterWalk_of_healedQ [ep.Stock] (hclean : CleanRun r) [Nonempty V] {g aR z b : Time}
+theorem laterWalk_of_healedQ (hclean : CleanRun r) [Nonempty V] {g aR z b : Time}
     {u : Nat}
     (hD : DrainedFrom r g rh aR u z) (hSt : EffStatusCarried r (ResetSources r g rh z) z)
     {P : Node → Nat → Prop} (hCC : CarriedOn r g rh z b z P)
