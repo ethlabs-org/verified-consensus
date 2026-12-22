@@ -31,8 +31,8 @@ def setupOne : Setup where
   two_le_c := le_rfl
   vote := stock
 
-/-- (a) The run's parameters are `setupOne`'s at one validator and unit delays. -/
-theorem sp1_eq_params : setupOne.params ⟨1, 1, one_pos, 1, one_pos⟩ le_rfl = sp1 := by
+/-- (a) The run's parameters are `setupOne`'s at one validator and unit delay. -/
+theorem sp1_eq_params : setupOne.params ⟨1, 1, one_pos⟩ le_rfl = sp1 := by
   have h : (fun s : Nat => 4 * (1 : Time) * (s : Time)) = fun s : Nat => 4 * (s : Time) := by
     funext s; ring
   simp only [Setup.params, setupOne, sp1, P1, h]

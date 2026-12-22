@@ -66,8 +66,7 @@ theorem EventInd.releaseAll (h : EventInd ρ y nd₀ J) (d : Option Duty) :
     · simpa only [List.append_assoc, List.singleton_append] using
         ih _ _ _ (h.record nd R ℓ c cs d hJ)
     · rename_i hb
-      exact ih _ _ _ (h.skip nd R ℓ c cs (Bool.eq_false_iff.mpr fun hr =>
-        hb (by rw [Bool.and_eq_true]; exact ⟨hr, rfl⟩)) hJ)
+      exact ih _ _ _ (h.skip nd R ℓ c cs (Bool.eq_false_iff.mpr hb) hJ)
 
 theorem EventInd.duty (h : EventInd ρ y nd₀ J) (d : Duty) {nd R ℓ} (hJ : J nd R ℓ []) :
     J (dutyStepLog ρ y nd d).1.1 (R ++ (dutyStepLog ρ y nd d).1.2)

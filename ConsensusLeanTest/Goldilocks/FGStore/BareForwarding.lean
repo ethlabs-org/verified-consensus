@@ -24,7 +24,7 @@ open ConflictRun
 
 /-- Two honest nodes, always awake, `ΔAC = 2`. -/
 def point (H : Time) : EnvPoint (Fin 2) where
-  env := ⟨2, by decide, 2, by decide, fun _ _ => true⟩
+  env := ⟨2, by decide, fun _ _ => true⟩
   faultyAt _ := ∅
   faultyAt_mono _ _ _ := le_rfl
   horizon := H
@@ -38,7 +38,7 @@ def log : CommLog (Fin 2) Nat where
   sent v m t := (v = 0 ∧ (t, m) ∈ [((8 : Time), 1), (16, 2), (24, 3)]) ∨ (v = 1 ∧ m = 1 ∧ t = 17)
   recv v m t := v = 1 ∧ (t, m) ∈ receipts
   inbox _ _ := []
-  fgAtt _ := False
+  slow _ := False
 
 /-- Processing one received block: a refused block changes nothing. -/
 noncomputable def receive (st : Store P6 (AC.Payload 6)) (m : Nat) : Store P6 (AC.Payload 6) :=
@@ -46,7 +46,7 @@ noncomputable def receive (st : Store P6 (AC.Payload 6)) (m : Nat) : Store P6 (A
 
 /-- The network is partially synchronous with GST `18`. -/
 theorem log_psync (H : Time) : log.PSync (point H) 18 := by
-  refine ⟨?_, fun v m t _ _ h => h.elim, fun u x τ _ _ _ h => by cases h⟩
+  refine ⟨?_, fun u x τ _ _ _ h => by cases h⟩
   intro v m t hs _ _ w a hta _ _ _ _
   have nw : ∀ u, ¬ Wakes (point H).env w u := fun u h => by cases h.2
   have hw : w = 0 ∨ w = 1 := by omega
