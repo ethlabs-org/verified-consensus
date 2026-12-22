@@ -113,11 +113,11 @@ Paths below are relative to `ConsensusLean/Instances/Goldilocks/`.
 | outputValid wrapper | `OutputValidAlways` | Fields:43–44 |
 | finalAccountable | `FinalAccountabilityReduction` | Fields:68–70 |
 | healthyLive | `HealthyLivenessReduction` | Fields:193–199; confirmed:167–174; stock final branch (deleted, Concrete/Final:325) |
-| sleepySafe | `SleepySafetyReduction`, proved by `sleepy_safety_reduction`, with `D : SleepyLayer1.Data A` | Fields:76–79 |
-| sleepyLive | `SleepyLivenessReduction`, proved by `sleepy_liveness_reduction`, with `D : SleepyLayer1.Data A` | Fields:206–212 |
+| sleepySafe | `SleepySafetyReduction`, proved by `sleepy_safety_reduction` | Fields:76–79 |
+| sleepyLive | `SleepyLivenessReduction`, proved by `sleepy_liveness_reduction` | Fields:206–212 |
 | healedSafe | `HealedSafetyReduction` | Fields:114–122 |
 | persists | `PersistenceReduction` | Fields:150–153 |
-| local-supplier assembly | `meetsObligations_of_local` in `CorrectnessEdges.lean`, with public-indexed `events : SleepyLayer1.Data` | stock Concrete/Endpoint:21–32; now instantiated by `meetsObligations_growing` |
+| local-supplier assembly | `meetsObligations_of_local` in `CorrectnessEdges.lean` | stock Concrete/Endpoint:21–32; now instantiated by `meetsObligations_growing` |
 
 The conclusion telescopes preserve the original capability tests, all progress forms,
 ready→horizon versus ready→heal intervals, ready-reader conditionality, HoldsAlways
@@ -128,19 +128,16 @@ the reductions. Admissibility, service, progress-fit, progress-tolerance and
 `HealthyBetaFit` and `CommitteeHalfFit` remain separate inputs. The stored-read context and outage policy remain
 explicit data families. The capstone is proved (`meetsObligations_of_local_proof`).
 
-The windowed `SleepyLayer1.EventSafety`, `Extension` and `ProposalCoverage` suppliers
+The windowed `SleepyLayer1.ReadSafety` and `ProposalCoverage` suppliers
 range over the consuming `RunMap`'s trace, honest sets, committee, proposer and digest,
-with window endpoint `b ≤ rho.horizon`. This restricts supplier quantification compared
-with a law for arbitrary traces and selections; it does not strengthen `Run` or change
-the headline claims. `ReadAgreement` and `ReadyReadSafety` use the same map and bound.
+with window endpoint `b ≤ rho.horizon`. The sleepy, outage and persistence reductions ask
+their suppliers of the run they speak about, not of every run.
 `LocalClaimSuppliers.outputValidity` separately supplies `OutputValidityEdge M` without
 readiness, regime or collision premises.
 
 Each reduction fixes one public-indexed EngineBinding B and uses exactly M = B.map E hE rho hv.
 Local contracts C, outage policy D and stored-read context R are indexed by that M;
 no fresh run, changed map, replacement proposal or unrestricted Prop callback is used.
-Here the capstone's `D` denotes outage policy; the two sleepy reductions' `D`
-denotes event data, passed as `events` by the capstone.
 The capstone's AC families are indexed by public parameters with a positive population;
 `shapeClaimsAt_of_isEmpty` proves every empty-population claim directly from its quantifiers.
 The two public-restriction recovery lemmas preserve the unconditional and excused wrappers
@@ -155,47 +152,25 @@ in the engine representation remain independent and unchanged.
 
 ## New interface rows and source limitations
 
-### Sleepy event and coverage suppliers
+### Sleepy read and coverage suppliers
 
 The reductions and `LocalClaimSuppliers` consume the following rows. Each row is
-PROVED for Goldilocks as recorded below and remains an obligation for an arbitrary map. The un-windowed sleepy fields of
-`ACCorrectLocal`, `FiniteLocal` and `SleepyReadPoint` are removed: proposal and
-inclusion now take the same run, binding, service, independent count windows and
-anchored-frame premises as `Extension`.
+PROVED for Goldilocks as recorded below and remains an obligation for an arbitrary map.
 
 | Input | Source and remaining obligation |
 | --- | --- |
-| `SleepyLayer1.EventSafety` | PROVED for Goldilocks by `Generic.SleepyLayer1.sleepy_event_safety_of_windows` in `Growing/Sleepy/Node/Layer1Proofs`, from the sleepy invariant (`sleepy_invariant_of_windows`), for any quorum rule under `FaultyFail`; actual composed-run frames only. `Generic.SleepyLayer1.goldilocksRunMap_event_safety` in `Growing/Simulation/SleepyWindows` matches the canonical generic row, conditional on an existing local supplier and `GoldilocksLocalData`; it does not construct that supplier. |
-| `SleepyLayer1.OutputProvenance` | PROVED for Goldilocks by `Generic.SleepyLayer1.goldilocks_output_provenance` in `Growing/Sleepy/Node/Layer1Proofs`. Actual-read held membership plus ancestry to an event or frame floor; no event-comparability premise. Held membership overlaps `LocalReadPoint.held` deliberately so the standalone generic `ReadAgreement` Prop target has a coherent genesis-root case without importing unrelated payload fields. |
-| `SleepyLayer1.Extension` | PROVED for Goldilocks by `Generic.SleepyLayer1.sleepy_extension_of_windows` in `Growing/Sleepy/Node/Layer1Proofs`. Same-reader ancestry at ordered cuts and evaluation times; not inferred from compatibility. `Generic.SleepyLayer1.goldilocksRunMap_extension` in `Growing/Simulation/SleepyWindows` matches the canonical generic row under `GoldilocksLocalData`, without constructing the local supplier. |
-| `SleepyLayer1.SourceProvenance` | PROVED for Goldilocks by `Generic.SleepyLayer1.goldilocks_source_provenance` in `Growing/Sleepy/Node/Layer1Proofs`. Report source is genesis, an ancestor of the reporter's finalized block at the report cut, or an ancestor of a same-reporter confirmation event at an earlier or equal cut. The finalized case is anchored through cache quorum provenance and strictly earlier signed rows, not a local AC confirmation or another `Anchored` base case. The source need not equal the event block. |
-| `PopulationQuorumSupply` | Shared FG requires `2 * (H t)ᶜ.ncard < P.n`; arbitrary admissible thresholds do not supply it. `Simulation.goldilocks_population_quorum_supply` proves it for the canonical run map with explicit `1/2 ≤ K.params.θ`, using the population clause independently of committee counts. |
-| `SleepyWindowSupply` | `Simulation.goldilocks_sleepy_window_supply` proves it for the canonical run map with explicit threshold and two independent look-ahead equalities. One mapped point supplies both regimes, preserving horizon-clamped honesty and awake bounds. Catch-up domination comes only from `ClaimDeadlineFit.catchUp`. Sleepy claims do not consume outage policy; neither regime interface depends on the other. |
-| `SleepyLayer1.ProposalCoverage` | PROVED for Goldilocks by `Generic.SleepyLayer1.sleepy_proposal_coverage_of_windows` in `Growing/Sleepy/Node/Layer1Proofs`; `Generic.SleepyLayer1.goldilocksRunMap_proposal_coverage` in `Growing/Simulation/SleepyWindows` matches the canonical row under `GoldilocksLocalData`, without constructing the local supplier. The committee window and `FaultyFail` are explicit, hold is at least Δ and margin at least 6Δ; the hold must survive the horizon. |
+| `SleepyLayer1.ReadSafety` | PROVED for Goldilocks by `Generic.SleepyLayer1.sleepy_read_safety_of_windows` in `Growing/Sleepy/Node/Layer1Proofs`, from `Regimes.Growing.sleepy_safe_at`, for any quorum rule under `FaultyFail`. It gives compatibility of two ready reads and ancestry of one reader's ordered reads. `goldilocksRunMap_readSafety` in `Growing/Simulation/SleepyWindows` matches the generic row under `GoldilocksLocalData`. |
+| `SleepyLayer1.ProposalCoverage` | PROVED for Goldilocks by `Generic.SleepyLayer1.sleepy_proposal_coverage_of_windows` in `Growing/Sleepy/Node/Layer1Proofs`; `goldilocksRunMap_proposal_coverage` in `Growing/Simulation/SleepyWindows` matches the generic row under `GoldilocksLocalData`. The committee window and `FaultyFail` are explicit, hold is at least Δ and margin at least 6Δ; the hold must survive the horizon. |
+| `SleepyFaultyFail`, `OutageFaultyFail` | On this run, the faulty validators are not a quorum for a block when an honest node first accepts it. At the stock rule `Simulation.goldilocks_sleepyFaultyFail` and `goldilocks_outageFaultyFail` prove them from the participation clause and `1/2 ≤ K.params.θ`. Another quorum rule supplies them from its own fault bound. |
+| `SleepyWindowSupply` | `Simulation.goldilocks_sleepy_window_supply` proves it for the canonical run map from the threshold and the committee look-ahead equality. One mapped point gives the committee's participation, preserving horizon-clamped honesty and awake bounds. Catch-up domination comes only from `ClaimDeadlineFit.catchUp`. |
 
-All eight generic adapter targets are PROVED in `Generic.SleepyLayer1`:
-
-| Target | Proof | Module under `Lemmas/Generic` |
-| --- | --- | --- |
-| `CacheProvenance` | `cache_provenance` | `SleepyFG` |
-| `RowProvenance` | `row_provenance` | `SleepyFG` |
-| `ConditionalViability` | `conditional_viability` | `SleepyFG` |
-| `FramesFromSources` | `frames_from_sources` | `SleepyGlue` |
-| `ReadAgreement` | `read_agreement` | `SleepyGlue` |
-| `ReadyReadSafety` | `ready_read_safety` | `SleepyGlue` |
-| `CommitteeTransport` | `committee_transport` | `SleepyTransport` |
-| `PopulationTransport` | `population_transport` | `SleepyTransport` |
-
-These proofs retain their explicit supplier premises: source provenance, event
-safety, output provenance, extension and the population quorum are not supplied
-by constructing a generic adapter. Count transport never substitutes one
-look-ahead for the other. The `SleepyCut` test guards the complete constant closures of
-`SleepyFG`, `SleepyGlue`, `SleepyTransport` and `ClaimReductionEdges`, allowing only the existing
-placement-only `AC.gbar` dependency.
+The generic adapter `CommitteeTransport` is proved by `committee_transport` in
+`Lemmas/Generic/SleepyTransport`. The `SleepyCut` test guards the complete constant closures of
+`SleepyTransport` and `ClaimReductionEdges`, allowing only the placement-only `AC.gbar` dependency.
 
 **PROVED canonical instance fit: slot constancy.** `GoldilocksWindowPremises` requires
-`cm (sp.ts s + sp.Δ) = cm (sp.ts s)` at every slot. Generic `EventSafety`,
-`Extension` and coverage contracts do not imply this for arbitrary committees.
+`cm (sp.ts s + sp.Δ) = cm (sp.ts s)` at every slot. The generic `ReadSafety`
+and coverage contracts do not imply this for arbitrary committees.
 Its source must be a property of the selected-committee RunMap together with the
 concrete run interface, reviewed with the instance discharge; it is not added as
 an unconditional generic law. `Simulation.GoldilocksSlotConstancy` states that
@@ -243,7 +218,7 @@ proved evidence at the canonical run map, not assumptions of the Goldilocks endp
 | local versus engine catch-up, latency/heal | ClaimDeadlineFit.catchUp/latency_le_margin/healthy_start | Goldilocks: PROVED by `goldilocks_claimDeadlineFit`; open for an arbitrary map. catchUp states C.catchUp + 1 ≤ cDur, supplying the stored-clock bridge's numerical slack without the bridge itself |
 | nonnegative durations | ACCorrectLocal.durations | Existing local data; no extra numerical supplier |
 | proposal hold through horizon and proposer cDur | ProposalWitnessRefinement → AdmissibleProposal; FinalWindowSupply for anchor 0 | Goldilocks: PROVED by `goldilocks_proposalWitnessRefinement` for nonfinal proposals; FinalWindowSupply PROVED for Goldilocks by `Simulation.goldilocks_finalWindowSupply`, with anchor-0 engine readiness. Same jointly selected witnesses; OPEN for an arbitrary map |
-| sleepy finite service and independent count windows | RegimeTransport.sleepy → `SleepyServicePrefix C` (0 ≤ b, `ACServiceBefore` through b, slot `FaultBoundAt` counts at the look-ahead clamped at b; no `Δ ≤ ΔFG` order); SleepyWindowSupply → CommitteeWindow and PopulationWindow | SleepyWindowSupply supplied for Goldilocks; RegimeTransport.sleepy PROVED for Goldilocks by `goldilocks_regimeTransport`; the concrete bridge `sleepyServiceBefore_of_prefix` gives the finite sleepy service at the S4 retained-evidence `served`; separate population/committee look-aheads; no finite⇒unbounded inference |
+| sleepy finite service and independent count windows | RegimeTransport.sleepy → `SleepyServicePrefix C` (0 ≤ b, `ACServiceBefore` through b, slot `FaultBoundAt` counts at the look-ahead clamped at b; no `Δ ≤ ΔFG` order); SleepyWindowSupply → CommitteeWindow | SleepyWindowSupply supplied for Goldilocks; RegimeTransport.sleepy PROVED for Goldilocks by `goldilocks_regimeTransport`; the concrete bridge `sleepyServiceBefore_of_prefix` gives the finite sleepy service at the S4 retained-evidence `served`; no finite⇒unbounded inference |
 | healthy finite service/awake/cardinal bounds | RegimeTransport.healthy: generic `Service … g E.ΔFG horizon` (the `Premises.sync` form; no `Δ ≤ ΔFG` order), awake, population and committee bounds | Goldilocks: PROVED by `goldilocks_regimeTransport` at the local data and `K S A`; Goldilocks service source `resetService_of_psync_at` with `signed_row_service_psync_at` at E.ΔFG. `GSTRunAt` was replaced: its `delta_le` failed when ΔFG < ΔAC |
 | accountable fraction | AccountableFractionFit | Goldilocks: PROVED by `goldilocks_accountableFractionFit`; open for arbitrary parameters |
 | all progress forms and matching query budget | ProposalWitnessRefinement, FinalWindowSupply | Goldilocks: PROVED by `goldilocks_proposalWitnessRefinement` for nonfinal proposals; FinalWindowSupply PROVED for Goldilocks by `Simulation.goldilocks_finalWindowSupply`. No single-pattern-only exclusion; OPEN for an arbitrary map |

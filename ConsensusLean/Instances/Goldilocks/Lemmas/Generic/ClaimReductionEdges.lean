@@ -387,7 +387,8 @@ theorem persistenceReduction {fgHold : Time} (C : ACCorrectLocal A sg fgHold)
     hT0 (by rw [hOR.lag]; exact hlag) hb01 (by rw [hOR.budget]; exact hbud)
     (by change b₁ ≤ b₁ + (K.params.recovery : Time) * E.ΔAC; linarith)
     (by rw [hOR.duration]; exact le_rfl) hsvc hgst hpop hcom
-    (by rw [(D E hpub rho hv).horizon]; exact hfail) _ _ _ _ _ (by rw [(D E hpub rho hv).horizon]; exact hmono hpv) hbv hsv ht₀
+    (by rw [(D E hpub rho hv).horizon]; exact hfail) _ _ _ _ _
+    (by rw [(D E hpub rho hv).horizon]; exact hmono hpv) hbv hsv ht₀
     (by rw [(D E hpub rho hv).horizon]; exact hmono hpw) hbw hsw
   have hi : (chainTrace rho).endCut T ≤ rho.events.length := Nat.findGreatest_le _
   have hj : (chainTrace rho).endCut t ≤ rho.events.length := Nat.findGreatest_le _

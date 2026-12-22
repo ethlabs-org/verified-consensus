@@ -236,36 +236,6 @@ to = ["ConsensusLean.Instances.Goldilocks.NodeAsChainShape"]
 reason = "The generic canonical trace reads the actual codec, adapter and encoder assembly."
 
 [[exception]]
-from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SleepyFG"]
-to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FrameViability",
-      "ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FGProjection",
-      "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Ancestry",
-      "ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Provenance"]
-reason = """AC-generic frame geometry, FG projection and cache provenance over arbitrary NodeAC.
-The imported modules also reach concrete AC facts; ConsensusLeanTest.Goldilocks.Generic.SleepyCut
-checks every declared constant's type and proof closure, including private and auxiliary constants,
-using HealingLeavesCut's traversal and controls. Exact source edges only"""
-
-[[exception]]
-from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SleepyGlue"]
-to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees",
-      "ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FrameGeometry"]
-reason = """AC-generic tree coherence and genesis ancestry for conditional sleepy read agreement.
-ConsensusLeanTest.Goldilocks.Generic.SleepyCut checks the complete constant closure using the
-HealingLeavesCut traversal and controls. Exact source edges only"""
-
-[[exception]]
-from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.ClaimReductionEdges"]
-to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FrameViability",
-      "ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Provenance",
-      "ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FrameGeometry"]
-reason = """Conditional sleepy reductions consume the AC-generic SleepyFG and SleepyGlue proofs.
-These three transitive edges are already allowed at those source modules; the generic healing
-leaves entry approves the module's other three (FGProjection, Ancestry, Trees).
-ConsensusLeanTest.Goldilocks.Generic.SleepyCut checks every ClaimReductionEdges constant's
-complete type and proof closure with the existing negative and proof-body controls"""
-
-[[exception]]
 from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingLeaves",
         "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingRounds",
         "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingEdges",
