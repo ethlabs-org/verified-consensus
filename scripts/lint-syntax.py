@@ -16,6 +16,7 @@ After a pass, the hashes of all named modules are added to MEMO.
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -110,25 +111,33 @@ def main():
     # Query all setups in one Lake invocation: saved .setup.json files are refreshed only
     # by compilation, not by cache hits/restores, and can contain obsolete imports/options.
     # Lake emits one JSON result per target, in argument order. Do not lint on query failure.
-    setups = []
+    # A setup lists the whole import closure (about 0.8 MB), so all of them in memory would take several
+    # GiB during the lint: the output stays in a file, and each lint reads its own line.
+    setups = {}  # module -> (offset, length) in output
     if modules:
+        output = tempfile.TemporaryFile(prefix="lint-syntax-")
         query = subprocess.run(["lake", "query", "--json", *[f"+{m}:setup" for m in modules]],
-                               capture_output=True, text=True)
+                               stdout=output, stderr=subprocess.PIPE, text=True)
         if query.stderr:
             print(query.stderr, end="", flush=True)
         if query.returncode:
             print("lint-syntax: FAIL (Lake setup query failed)", flush=True)
             return 1
-        setups = [json.loads(line) for line in query.stdout.splitlines()]
-        if len(setups) != len(modules) or any(s["name"] != m for s, m in zip(setups, modules)):
+        output.seek(0)
+        names, offset = [], 0
+        for line in output:
+            names.append(json.loads(line)["name"])
+            setups[names[-1]] = offset, len(line)
+            offset += len(line)
+        if names != modules:
             raise ValueError("Lake setup query did not return the requested modules")
-    setups = dict(zip(modules, setups))
 
     def lint(module):
         with tempfile.TemporaryDirectory(prefix="lint-syntax-") as scratch:
             scratch = Path(scratch)
             source = Path(module.replace(".", "/") + ".lean")
-            setup = setups[module]
+            offset, length = setups[module]
+            setup = json.loads(os.pread(output.fileno(), length, offset))
             for name in DEFERRED:
                 setup["options"]["weak.linter." + name] = True
             lint_setup = scratch / "module.setup.json"
