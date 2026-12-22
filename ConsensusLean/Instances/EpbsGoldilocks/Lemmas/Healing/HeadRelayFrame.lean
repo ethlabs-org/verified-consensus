@@ -46,7 +46,6 @@ def HeadIn {n : Nat} (v : HeadVote n) (T : Time) (A : State n) : Prop :=
     v₁.signer = v.signer ∧ v₂.signer = v.signer ∧ v₁.slot = v.slot ∧ v₂.slot = v.slot ∧
     (∃ u ≤ T, (v₁, u) ∈ A.heads) ∧ ∃ u ≤ T, (v₂, u) ∈ A.heads
 
-
 theorem headIn_iff {n : Nat} {v : HeadVote n} {T : Time} {A : State n} : HeadIn v T A ↔
     ((∃ u ≤ T, (v, u) ∈ A.heads) ∨ ∃ v₁ v₂ : HeadVote n, v₁ ≠ v₂ ∧ v₁ ≠ v ∧ v₂ ≠ v ∧
       v₁.signer = v.signer ∧ v₂.signer = v.signer ∧ v₁.slot = v.slot ∧ v₂.slot = v.slot ∧
@@ -70,8 +69,6 @@ def HeadStep (t : Time) (A B : State sp.n) : Prop :=
   (∀ x ∈ A.heads, x ∈ B.heads) ∧
     (∀ x ∈ B.heads, x ∈ A.heads ∨ (x.2 = t ∧ x.1.slot ≤ sp.slot t)) ∧
     (HeadsNodup A → HeadsNodup B)
-
-
 
 theorem headStep_iff {t : Time} {A B : State sp.n} : HeadStep (sp := sp) t A B ↔
     (∀ x ∈ A.heads, x ∈ B.heads) ∧
@@ -1601,11 +1598,6 @@ theorem envAdmit_iff {sp : Goldilocks.AC.ACParams} {P : Envelope sp.n} {e : LogE
 def Mute {sp : Goldilocks.AC.ACParams} (e : LogEntry sp) : Prop :=
   Silent e ∧ (∀ ℓ, e.cut = .ac ℓ → ℓ.call ≠ .restart) ∧ ∀ D, e.cut ≠ .fg (.block D true)
 
-theorem mute_iff {sp : Goldilocks.AC.ACParams} {e : LogEntry sp} :
-    Mute e ↔
-      Silent e ∧ (∀ ℓ, e.cut = .ac ℓ → ℓ.call ≠ .restart) ∧ ∀ D, e.cut ≠ .fg (.block D true) :=
-  Iff.rfl
-
 private theorem mute_fg {sp : Goldilocks.AC.ACParams} {e : LogEntry sp}
     {f : Goldilocks.FGLabel sp.toParams (epbsAC sp).Payload} (he : e.cut = .fg f)
     (hf : ∀ D, f ≠ .block D true := by intro _ h; cases h) : Mute e := by
@@ -1811,10 +1803,6 @@ ingests. -/
 def AcceptSource (e : EpbsParams) (D : Beacon p.n) (x : Object p.n) : Prop :=
   ∃ i k s digest, x.msg = .item i ∧ x.auth = .signed k (.proposer s) ∧
     i.beacon e.genesisRoot digest k = D
-
-theorem acceptSource_iff {e : EpbsParams} {D : Beacon p.n} {x : Object p.n} :
-    AcceptSource e D x ↔ ∃ i k s digest, x.msg = .item i ∧ x.auth = .signed k (.proposer s) ∧
-    i.beacon e.genesisRoot digest k = D := Iff.rfl
 
 /-- A logged fragment from `L` to `U`: the pool grows with stamps and slots in bound and stays
 distinct, and every logged receipt or emission of a ballot leaves it pooled or capped. -/
@@ -2307,7 +2295,6 @@ private theorem onBlock_F_anc {P : Goldilocks.Params} {ACP : Type}
   obtain rfl := Option.some.inj h
   exact updateFinality_addAtts_F_anc _ _ _ rfl
 
-
 /-- `on_block` at the node's clock. -/
 private theorem HeadFrame.onBlock {t : Time} (L : Local ep p) (origin : Origin p.n)
     (B : Beacon p.n)
@@ -2356,7 +2343,6 @@ private theorem HeadFrame.onBlock {t : Time} (L : Local ep p) (origin : Origin p
       cases hD
       exact hsrc
 
-
 /-- `on_ac_message` at the node's clock, of a message whose HEAD, if any, is not of a later
 slot. -/
 private theorem HeadFrame.onMessage {t : Time} (L : Local ep p) (origin : Origin p.n)
@@ -2394,83 +2380,8 @@ private theorem HeadFrame.pre {t : Time} {L M U : Local ep p}
 private theorem HeadFrame.ingest {t : Time} (L : Local ep p) (o : Object p.n) (ds)
     (origin : Origin p.n) :
     HeadFrame t L (CallLog.ingestLog L o ds origin).1 (CallLog.ingestLog L o ds origin).2 := by
-  classical
-  unfold CallLog.ingestLog
-  split
-  · exact HeadFrame.empty rfl rfl rfl
-  split
-  · exact HeadFrame.empty rfl rfl rfl
-  split
-  · exact HeadFrame.empty rfl rfl rfl
-  rename_i hfut
-  split
-  · exact HeadFrame.empty rfl rfl rfl
-  rename_i hdep
-  dsimp only
-  split
-  · rename_i m hm
-    split
-    · let M : Local ep p := {L with
-        seen := o :: L.seen
-        relay := if ∀ x, m ≠ .observation x then o :: L.relay else L.relay}
-      refine HeadFrame.pre (L := L) (M := M) rfl rfl
-        ((HeadFrame.onMessage M origin m ?_).congr rfl rfl)
-      intro a ha
-      subst ha
-      exact Nat.le_of_not_lt fun hlt => hfut (Or.inl ⟨a, hm, hlt⟩)
-    · exact HeadFrame.empty rfl rfl rfl
-  · split
-    · refine HeadFrame.quiet rfl rfl ?_
-        (hfg := fun ρ => congrFun (Goldilocks.Store.onAttestation_fields _ _).1 ρ)
-        (hF := by
-          change (Goldilocks.Store.onAttestation _ _).F = _
-          unfold Goldilocks.Store.onAttestation; split <;> rfl)
-        (hreach := fun _ hg => hg.tail (Or.inr ⟨_, rfl⟩))
-      simp only [CallLog.entries, Goldilocks.Node.onAttestation, List.map_cons, List.map_nil,
-        List.mem_singleton]
-      rintro e rfl
-      exact mute_fg rfl
-    · exact HeadFrame.empty rfl rfl rfl
-  · exact HeadFrame.empty rfl rfl rfl
-  · split <;> try exact HeadFrame.empty rfl rfl rfl
-    split
-    · rename_i i _ _ _ k s digest _ _ _
-      let B := i.beacon ep.genesisRoot digest k
-      let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-      let decl : Nat → Declaration p.n Node := Function.update L.node.ac.declarations B.root
-        ⟨held, i.header.heads.support ∩ held⟩
-      let M : Local ep p := {L with
-        seen := o :: L.seen
-        node := {L.node with ac := {L.node.ac with declarations := decl}}}
-      have hready : ∀ ρ X, B.parent = some ρ → M.node.fg.blocks ρ = some X →
-          B.acPayload.parentPayload = some X.acPayload.bid.digest →
-          ReadyPayload X M.node.ac.holds M.node.ac.sampled id := by
-        intro ρ X hp hX hf
-        by_contra hn
-        apply hdep
-        have hρ : parentRoot ep.genesisRoot i.parent = ρ := Option.some.inj hp
-        subst hρ
-        refine ⟨i, by assumption, ?_⟩
-        change match L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) with
-          | none => True
-          | some P => i.header.parentPayload = some P.acPayload.bid.digest ∧
-              ¬ ReadyPayload P L.node.ac.holds L.node.ac.sampled id
-        rw [show L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) = some X from hX]
-        exact ⟨hf, hn⟩
-      have h := HeadFrame.pre (t := t) (L := L) (M := M) rfl rfl
-        ((HeadFrame.onBlock M origin B hready
-          ⟨o, List.mem_cons_self .., i, k, s, digest, by assumption, by assumption, rfl⟩).congr
-          (U' := Family.publish M (some o) _) rfl rfl)
-      by_cases hc : (Family.publish M (some o)
-          (Goldilocks.Node.onBlock M.key M.node M.time B)).node.fg.blocks
-          B.root = some B
-      · repeat erw [ite_eq_left_of_eq_true _ _ (eq_true hc)]
-        exact ⟨h.grow, h.bound, h.slot, h.nodup, h.hit, h.egrow, h.ehit, h.rst, h.nores, h.tal,
-          h.admit, h.reg, h.opt, h.store, h.eadm, h.sgrow, h.asrc, h.fmono, h.voter, h.reach,
-          h.accept⟩
-      · repeat erw [ite_eq_right_of_eq_false _ _ (eq_false hc)]
-        exact h
-    · exact HeadFrame.empty rfl rfl rfl
+  -- STUB M3
+  sorry
 
 private theorem HeadFrame.release {t : Time} (L : Local ep p) :
     HeadFrame t L (Family.release L) [] :=
@@ -2564,7 +2475,6 @@ private theorem HeadFrame.recordOwn {t : Time} (L : Local ep p) (o : Object p.n)
             (hob := by rw [(FGProjection.Calls.release_node a.1).1])
             (hbl := fun _ => by rw [(FGProjection.Calls.release_node a.1).1])))
   exact h
-
 
 private theorem proposal_heads {sp : Goldilocks.AC.ACParams} (A : State sp.n) (Φ : Frame sp.n)
     (t : Time) : (AC.proposal sp (eraseState A) Φ t).1.heads = A.heads := by
@@ -2729,7 +2639,6 @@ private theorem HeadFrame.act {t : Time} (L : Local ep p) (d : Duty)
           · exact hq e he
           · obtain rfl := List.mem_singleton.mp he
             exact mute_fg rfl
-
 
 section Engine
 

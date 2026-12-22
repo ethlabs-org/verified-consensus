@@ -44,7 +44,7 @@ honest proposal `C` in a run drained at its slot, every high joint lock held at 
 `runExtends_proposal_of_highLock`, and younger by the named input `hnext`, the next-slot carry
 over the same cuts at the block level (`NextSlotFastCarry` widened to the cast, root
 comparability only; a lock of `C`'s own slot is not yet written there). -/
-theorem lockLines_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+theorem lockLines_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {i j s : Nat}
     {C : Beacon (Fintype.card V)} {N : Nat} (hD : DrainedAt ep r g aR C.slot z)
     {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
@@ -213,7 +213,7 @@ a run drained at the proposal's slot or before, `htick` from `tickPre_prevSlot_r
 `hsame` from `sameSlotJointLock_roots`. Named input: `hcasts`, every honest ballot of the
 proposal's slot emitted before this cast targets the proposal (the replay's conclusion at
 earlier casts). -/
-theorem parentViable_of_cast_drained [Nonempty V] {g aR z : Time} (hH : HealthyRun r g)
+theorem parentViable_of_cast_drained [ep.Stock] [Nonempty V] {g aR z : Time} (hH : HealthyRun r g)
     {i₀ s u : Nat} {B : Beacon (Fintype.card V)} (hD : DrainedAt ep r g aR u z)
     (hu : u ≤ B.slot)
     {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)

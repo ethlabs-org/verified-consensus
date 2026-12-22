@@ -108,7 +108,7 @@ open Goldilocks in
 /-- **The post-drain opening seeds the fixed anchor** at the reset height plus two, from the
 report cover, the crossed-parent transfer, the opening's HEAD unanimity and old reset origin
 (given as their bodies), healed ancestry and the high-target cover of the opening's line. -/
-theorem finalAnchorSeed_of_suppliers {g a z : Time}
+theorem finalAnchorSeed_of_suppliers [ep.Stock] {g a z : Time}
     (cover : FinalAnchorReportCover r g a z) (cross : FinalCrossedParent r g a z)
     (unan : ∀ i Q, HealthyRun r g → DrainedAt ep r g a Q.slot z → HonestProposal r i Q →
       max g 0 + 4 * r.1.ΔAC ≤ slotStart r Q.slot → slotStart r Q.slot + 2 * r.1.ΔAC ≤ z →
@@ -318,10 +318,11 @@ theorem finalAnchorSeed_of_suppliers {g a z : Time}
       ⟨hil, by obtain ⟨-, e, he, -⟩ := haccept; exact List.ne_nil_of_mem he⟩
     have hτ : max g 0 ≤ max (evtTime r k) g :=
       max_le (le_max_right _ _) ((hevt0 hkl).trans (le_max_left _ _))
-    have hdl := deadline_le_of_restarts hv hrest hil hyi hiz (δ := r.1.ΔFG) hτ
+    have hdl := deadline_le_of_restarts hv hrest hil hyi hiz
+      (δ := (ep.fgDelay : Time) * r.1.ΔAC) hτ
     have hτc : max (evtTime r k) g ≤ slotStart r (Q.slot + 1) + 2 * r.1.ΔAC :=
       max_le (htj' ▸ hevt hk hj'l) (by linarith only [le_max_left g 0, hready, hstep1, hΔ])
-    have hFG : r.1.ΔFG ≤ ((4 * ep.fgSlots - 6 : ℕ) : Time) * r.1.ΔAC := hhealthy.2.2.1
+    have hFG : (ep.fgDelay : Time) * r.1.ΔAC ≤ ((4 * ep.fgSlots - 6 : ℕ) : Time) * r.1.ΔAC := le_rfl
     rw [Nat.cast_sub (by omega : 6 ≤ 4 * ep.fgSlots)] at hFG
     push_cast at hFG
     have hfT : (ep.fgSlots : Time) ≤ ep.timeout := by exact_mod_cast hfgT
@@ -332,7 +333,8 @@ theorem finalAnchorSeed_of_suppliers {g a z : Time}
       mul_le_mul_of_nonneg_left hfT hΔ.le
     have hBs : slotStart r B.slot = 4 * r.1.ΔAC * B.slot := rfl
     have hQs : slotStart r Q.slot = 4 * r.1.ΔAC * Q.slot := rfl
-    have hd : deadline r y i (max (evtTime r k) g) r.1.ΔFG ≤ evtTime r i := by
+    have hd : deadline r y i (max (evtTime r k) g)
+        ((ep.fgDelay : Time) * r.1.ΔAC) ≤ evtTime r i := by
       rw [hti]
       linarith only [hdl, hτc, hFG, h1, h2, hstep1, hBs, hQs]
     obtain ⟨k'', hk'', hproc⟩ := served_row_processed hnet hxk hs hyi hcallB hiz hd

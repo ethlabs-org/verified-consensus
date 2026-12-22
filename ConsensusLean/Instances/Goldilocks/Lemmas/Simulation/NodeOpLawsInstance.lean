@@ -241,7 +241,7 @@ theorem traceEncoding_ioLaws {V : Type} [Fintype V] {E : Env V} (S : Setup)
   traceEncoding_induction S hn (fun e _ io => e.IOLaws io) <| by
   intro e _
   exact {
-    init_io := fun _ _ _ => rfl
+    init_io := fun _ _ => rfl
     setNode_io := fun _ _ => rfl
     setDue_io := fun _ _ => rfl
     applyCuts_io := fun _ _ _ => rfl
@@ -277,7 +277,7 @@ theorem traceEncoding_opLaws {V : Type} [Fintype V] {E : Env V} (S : Setup)
       dsimp only
       split <;> first | exact ⟨⟨[], rfl⟩, rfl, rfl⟩ | exact ⟨⟨[_], rfl⟩, rfl, rfl⟩
     wake_obs := fun _ _ _ => ⟨rfl, rfl⟩
-    init_obs := fun _ _ _ => ⟨rfl, rfl⟩
+    init_obs := fun _ _ => ⟨rfl, rfl⟩
     clock_obs := fun _ _ => ⟨rfl, rfl, rfl, rfl⟩
     voteIO := ⟨_, hio⟩
     propose_eq := rfl
@@ -301,7 +301,7 @@ theorem traceEncoding_opLaws {V : Type} [Fintype V] {E : Env V} (S : Setup)
         if (st.fgDue && S.release (pubOf E) st.self st.now) = true then (fgSigned st).toList
         else [], fun st t pr dg x => pollBatch_node_eq pr dg x st t⟩
     quiet := ⟨fun st => pollFlush st (S.release (pubOf E)) = [],
-      fun _ _ _ => pollFlush_of_unticked _ rfl, fun _ _ => pollFlush_of_unticked _ rfl,
+      fun _ _ => pollFlush_of_unticked _ rfl, fun _ _ => pollFlush_of_unticked _ rfl,
       fun st t => pollFlush_pollBatch st t,
       fun st o hs h => (pollFlush_congr (recordOwn_self st o hs) (recordOwn_now st o hs)
         (recordOwn_held st o hs) (recordOwn_ticked st o hs)).trans h,

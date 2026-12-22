@@ -62,10 +62,10 @@ def HonestBlocks : Set (Beacon (Fintype.card V)) := {B | ∃ y i t, i ≤ r.2.ev
   0 ≤ t ∧ (∀ k < i, evtTime r k ≤ t) ∧ r.2.point.HonestAt y t ∧
   B ∈ (Reads.atCut r y i).node.fg.tree}
 
-/-- Synchrony of actual processing through `z`, assumed independently of raw delivery.
-Ancestry uses the receiver's pre-event `F`; an earlier call in the same event may advance it. -/
+/-- Synchrony of actual processing through `z`, assumed independently of raw delivery: messages and
+blocks within `ΔAC`, FG attestations within `ep.fgDelay` message delays. Ancestry
+uses the receiver's pre-event `F`; an earlier call in the same event may advance it. -/
 structure NetService (g z : Time) : Prop where
-  deltaF : 0 < r.1.ΔFG
   message : ∀ x i m, r.2.point.HonestAt x (evtTime r i) → SendOrAdmitAt r x i m →
     ∀ y j, r.2.point.HonestAt y (evtTime r j) → IsCall r y j → evtTime r j ≤ z →
       deadline r y j (max (evtTime r i) g) r.1.ΔAC ≤ evtTime r j →
@@ -78,8 +78,9 @@ structure NetService (g z : Time) : Prop where
       ∃ k ≤ j, AcceptAt r y k B ∧ evtTime r k < deadline r y k (max (evtTime r i) g) r.1.ΔAC
   signedRow : ∀ x i a, r.2.point.HonestAt x (evtTime r i) → SignAt r x i a →
     ∀ y j, r.2.point.HonestAt y (evtTime r j) → IsCall r y j → evtTime r j ≤ z →
-      deadline r y j (max (evtTime r i) g) r.1.ΔFG ≤ evtTime r j →
-      ∃ k ≤ j, ProcessAttAt r y k a ∧ evtTime r k < deadline r y k (max (evtTime r i) g) r.1.ΔFG
+      deadline r y j (max (evtTime r i) g) ((ep.fgDelay : Time) * r.1.ΔAC) ≤ evtTime r j →
+      ∃ k ≤ j, ProcessAttAt r y k a ∧
+        evtTime r k < deadline r y k (max (evtTime r i) g) ((ep.fgDelay : Time) * r.1.ΔAC)
 
 /-- Post-GST relay through `z` is an instance of the block row, not another premise. -/
 theorem NetService.relay {g z} (h : NetService r g z) {x i B}

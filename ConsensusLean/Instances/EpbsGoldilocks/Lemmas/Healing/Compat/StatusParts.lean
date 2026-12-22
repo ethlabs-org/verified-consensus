@@ -115,17 +115,6 @@ theorem statusCast_of_parts {Q : Lock → Nat → Prop} {z : Time} (hW : StatusW
 
 /-! ### The two halves of the walk part -/
 
-/-- **(a1) The anchor**: `L`'s beacon is in the cast frame, and the recorded anchor sits below
-some node `y` of the frame comparable with `L.target` (the anchor's lock, or the frame's root).
-Its discharge is the comparability of the anchor's lock, a source of a lower slot, with `L`. -/
-def StatusAnchorInput (r : (epbsSystem ep V).Run) (Q : Lock → Nat → Prop) (z : Time) : Prop :=
-  ∀ L n, Q L n → L.target.status ≠ .pending → ∀ c j, EmittedAt r c j →
-    r.2.cutTime (j + 1) ≤ z → L.slot < c.slot → BallotAbove r L.target.root c →
-    ∀ q ∈ Reads.talliesAt r (r.2.key c.signer) j, q.emittedHead = some c →
-      (∃ B ∈ q.frame.tree, B.root = L.target.root) →
-      ∀ a d, q.walkDomain = some (a, d) → ∃ y, Extends q.frame a y ∧
-        (Extends q.frame y L.target ∨ Extends q.frame L.target y)
-
 /-- **(a2) The domain**: `L.target` is in the recorded walk domain, given the carry of the
 sources before the cast (`StatusPrior`). -/
 def StatusDomainInput (r : (epbsSystem ep V).Run) (Q : Lock → Nat → Prop) (z : Time) : Prop :=
@@ -135,14 +124,6 @@ def StatusDomainInput (r : (epbsSystem ep V).Run) (Q : Lock → Nat → Prop) (z
     ∀ q ∈ Reads.talliesAt r (r.2.key c.signer) j, q.emittedHead = some c →
       (∃ B ∈ q.frame.tree, B.root = L.target.root) →
       ∀ a d, q.walkDomain = some (a, d) → d L.target
-
-theorem statusAnchorInput_iff {Q : Lock → Nat → Prop} {z : Time} : StatusAnchorInput r Q z ↔
-    ∀ L n, Q L n → L.target.status ≠ .pending → ∀ c j, EmittedAt r c j →
-      r.2.cutTime (j + 1) ≤ z → L.slot < c.slot → BallotAbove r L.target.root c →
-      ∀ q ∈ Reads.talliesAt r (r.2.key c.signer) j, q.emittedHead = some c →
-        (∃ B ∈ q.frame.tree, B.root = L.target.root) →
-        ∀ a d, q.walkDomain = some (a, d) → ∃ y, Extends q.frame a y ∧
-          (Extends q.frame y L.target ∨ Extends q.frame L.target y) := Iff.rfl
 
 theorem statusDomainInput_iff {Q : Lock → Nat → Prop} {z : Time} : StatusDomainInput r Q z ↔
     ∀ L n, Q L n → L.target.status ≠ .pending → ∀ c j, EmittedAt r c j →
@@ -184,23 +165,6 @@ theorem anchor_good_of_below {n : Nat} {Φ : Frame n}
         exact absurd hlt (not_lt.mpr hCD)
     · exact Or.inr h
   · exact Or.inl hBa
-
-/-- **The walk part from its two halves.** -/
-theorem statusWalkInput_of_parts (hv : (epbsSystem ep V).Valid r) {Q : Lock → Nat → Prop}
-    {z : Time} (hA : StatusAnchorInput r Q z) (hD : StatusDomainInput r Q z) :
-    StatusWalkInput r Q z := by
-  rw [statusWalkInput_iff]
-  intro L n hL hst c j hc hjz hlt hab hprior q hq hqe hBf
-  obtain ⟨B, hB, hBr⟩ := hBf
-  have hanc := statusAnchorInput_iff.mp hA L n hL hst c j hc hjz hlt hab q hq hqe ⟨B, hB, hBr⟩
-  obtain ⟨-, -, -, -, -, hinj, -⟩ := walkInput_of_head_cast r hv hq hqe
-  have hLt : L.target = ⟨B.root, L.target.status⟩ := by
-    cases hT : L.target; rw [hT] at hBr; simp only [Node.mk.injEq, and_true]; exact hBr.symm
-  refine ⟨B, hB, hBr, fun a d had => ⟨?_, statusDomainInput_iff.mp hD L n hL hst c j hc hjz hlt
-    hab hprior q hq hqe ⟨B, hB, hBr⟩ a d had⟩⟩
-  obtain ⟨y, hay, hy⟩ := hanc a d had
-  rw [hLt] at hy ⊢
-  exact anchor_good_of_below hinj hB hay hy
 
 /-- Assemble the status carry at one cast. The anchor and cover can use the combined induction's
 earlier-event facts, in scope once the source and event are fixed. -/

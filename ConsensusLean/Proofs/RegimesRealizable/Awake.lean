@@ -181,7 +181,7 @@ protocol whose selections can name every validator the proposer of all slots, wi
 at all times. -/
 theorem exists_awakeRun_of {F : ProtocolFamily O} {L : Leaders F} {K : Advert}
     (hK : K.params.OptimalFaultTolerance) {E : Env V} (haw : ∀ v t, E.awake v t = true)
-    (hΔ : 1 < E.ΔAC) (hΔF : 1 < E.ΔFG) (D : Finset (Fin (Fintype.card V)))
+    (hΔ : 1 < E.ΔAC) (D : Finset (Fin (Fintype.card V)))
     (hsel : ∀ q, ∃ sel, (protoOf F E).SelAdmits sel ∧ (∀ s, sel (L.role (pubOf E) s) = {q}) ∧
       ∀ t, (L.committee (pubOf E) t).elim Finset.univ sel = D) {m : Nat}
     (hm : 2 * m < Fintype.card V) : ∃ (key : Fin (Fintype.card V) ≃ V) (q : V) (X : Finset V),
@@ -196,11 +196,9 @@ theorem exists_awakeRun_of {F : ProtocolFamily O} {L : Leaders F} {K : Advert}
   let p := awakePoint E X κ H submit
   obtain ⟨hash, hinj⟩ := Countable.exists_injective_nat (protoOf F E).Item
   obtain ⟨events, hv, he, hcau⟩ := Model.canonical_run_eager O F V E p.faultyAt p.faultyAt_mono H hH
-    key sel hadm submit hash (Model.stdIssue F E) (Model.stdVerify F E sel)
-    (fun _ => Model.Run.voteVerification_std _ rfl rfl) 0
+    key sel hadm submit hash (fun _ _ _ => 0) 0
   let rho := Model.Run.mk (F := F) (E := E) p.faultyAt p.faultyAt_mono H events key sel
-    submit (Model.eagerRelay E p.faultyAt submit) hash (Model.stdIssue F E)
-    (Model.stdVerify F E sel)
+    submit (Model.eagerRelay E p.faultyAt submit) hash (fun _ _ _ => 0)
   have hnc : ¬ rho.HashCollision :=
     Model.Run.not_hashCollision_of_injective (Model.Run.injectiveHash_iff.mpr hinj)
   have hcom : committee L rho = fun _ => C := by
@@ -228,9 +226,9 @@ theorem exists_awakeRun_of {F : ProtocolFamily O} {L : Leaders F} {K : Advert}
       change p.Ready _ (key (key.symm q)) _ ∧ p.HonestAt (key (key.symm q)) _
       rw [Equiv.apply_symm_apply]
       exact ⟨⟨honest _, fun u _ _ => haw _ _⟩, honest _⟩
-  refine ⟨rho, ⟨hv, hnc, hcau, rfl, he, haw, fun _ => rfl, fun a b => ?_, ⟨he.psync le_rfl hΔ hΔF,
-    ?_, ?_⟩, fun T b₀ b₁ hT => ⟨hT, ⟨he.syncUntil (Model.Run.log_sendsFromZero rho hv) le_rfl hΔ hΔF
-      b₀, he.psync ?_ hΔ hΔF⟩, ?_, fun δ _ _ => ?_⟩, led, fun t i a b => ?_⟩, rfl, rfl, rfl⟩
+  refine ⟨rho, ⟨hv, hnc, hcau, rfl, he, haw, fun _ => rfl, fun a b => ?_, ⟨he.psync le_rfl hΔ,
+    ?_, ?_⟩, fun T b₀ b₁ hT => ⟨hT, ⟨he.syncUntil (Model.Run.log_sendsFromZero rho hv) le_rfl hΔ
+      b₀, he.psync ?_ hΔ⟩, ?_, fun δ _ _ => ?_⟩, led, fun t i a b => ?_⟩, rfl, rfl, rfl⟩
   · rw [hcom, hK.βK_eq]
     intro t _ _ hC
     have h1 := Finset.card_le_card (Finset.inter_subset_inter (faulty_sub (E := E) (X := X) (κ := κ)
@@ -276,7 +274,7 @@ theorem exists_awakeRun {Info : Type} [DecidableEq Info] [Countable Info]
     (F : ChainShapeFamily O Info) {L : Leaders (compiled F)} (hL : L.Observes)
     (hR : ∀ pub s, L.role pub s = ShapeRole.proposer s) {K : Advert}
     (hK : K.params.OptimalFaultTolerance) (hf : ProgressFits K.contract F) {E : Env V}
-    (haw : ∀ v t, E.awake v t = true) (hΔ : 1 < E.ΔAC) (hΔF : 1 < E.ΔFG) {m : Nat}
+    (haw : ∀ v t, E.awake v t = true) (hΔ : 1 < E.ΔAC) {m : Nat}
     (hm : 2 * m < Fintype.card V) : ∃ (key : Fin (Fintype.card V) ≃ V) (q : V) (X : Finset V),
       X.card = m ∧ q ∉ X ∧ ∀ (κ H : Time) (submit : V → Time → List Tx), 0 ≤ H →
         ∃ rho : Model.Run (compiled F) E, AwakeRun L K rho X κ ∧ rho.key = key ∧
@@ -285,7 +283,7 @@ theorem exists_awakeRun {Info : Type} [DecidableEq Info] [Countable Info]
     obtain ⟨i⟩ := K.idx_nonempty
     exact hf .final i (pubOf E)
   let z : Fin (Fintype.card V) := ⟨0, by omega⟩
-  refine exists_awakeRun_of hK haw hΔ hΔF (placedCommittee F E z) (fun q =>
+  refine exists_awakeRun_of hK haw hΔ (placedCommittee F E z) (fun q =>
     ⟨placeSel F E (fun _ => false) z q, placeSel_admits F _ _ _ _ hF, fun s => ?_, fun t => ?_⟩) hm
   · rw [hR, placeSel_proposer]; rfl
   · rw [hL]

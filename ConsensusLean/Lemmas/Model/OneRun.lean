@@ -41,14 +41,15 @@ theorem sleepy_iff (hL : L.Observes) (rho : Run F E) :
     (sysOf O F V).Sleepy (L.progress V).toExternal K.contract ⟨E, rho⟩ ↔ Sleepy L K rho := by
   unfold Sleepy
   rw [← selected_eq hL rho]
-  exact and_congr (sysOf_delivers_iff rho _ _ _) Iff.rfl
+  exact and_congr (sysOf_delivers_iff rho _ _) Iff.rfl
 
 theorem healthy_iff (hL : L.Observes) (rho : Run F E) (g : Time) :
     (sysOf O F V).Healthy (L.progress V).toExternal K.contract g ⟨E, rho⟩ ↔
       Healthy L K rho g := by
   unfold Healthy
   rw [← selected_eq hL rho]
-  exact and_congr (sysOf_delivers_iff rho _ _ _) Iff.rfl
+  exact and_congr (sysOf_delivers_iff rho _ _)
+    (and_congr Iff.rfl (and_congr (sysOf_slowWithin_iff rho _ _) Iff.rfl))
 
 theorem outage_iff (hL : L.Observes) (rho : Run F E) (T b₀ b₁ : Time) :
     (sysOf O F V).Outage (L.progress V).toExternal K.contract T b₀ b₁ ⟨E, rho⟩ ↔
@@ -56,7 +57,7 @@ theorem outage_iff (hL : L.Observes) (rho : Run F E) (T b₀ b₁ : Time) :
   unfold Outage
   rw [← selected_eq hL rho]
   exact and_congr Iff.rfl (and_congr
-    (and_congr (sysOf_delivers_iff rho _ _ _) (sysOf_delivers_iff rho _ _ _)) Iff.rfl)
+    (and_congr (sysOf_delivers_iff rho _ _) (sysOf_delivers_iff rho _ _)) Iff.rfl)
 
 private theorem untag (rho : Run F E) (v : V) (i : Nat) :
     {o' | (⟨E, o'⟩ : (sysOf O F V).Obs) ∈ (sysOf O F V).view ⟨E, rho⟩ v i} = rho.ViewIdx v i := by
@@ -210,28 +211,28 @@ abbrev Progress.withValid {V Prog : Type} {S : System V} (X : Progress S Prog) (
 theorem Realizable.of_withValid {Prog : Type} {S : System V} {X : Progress S Prog}
     {K : Contract Prog} {W : S.Run → Prop} (hW : ∀ r, W r → S.Valid r)
     (h : Realizable (S.withValid W) (X.withValid W) K) : Realizable S X K where
-  sleepy cap i Δ ΔF h₁ h₂ := by
-    obtain ⟨r, ⟨⟨hv, hc⟩, he⟩, hl⟩ := h.sleepy cap i Δ ΔF h₁ h₂
+  sleepy cap i Δ h₁ := by
+    obtain ⟨r, ⟨⟨hv, hc⟩, he⟩, hl⟩ := h.sleepy cap i Δ h₁
     exact ⟨r, ⟨⟨hW r hv, hc⟩, he⟩, hl⟩
-  healthy cap i Δ ΔF g h₁ h₂ h₃ h₄ := by
-    obtain ⟨r, ⟨⟨hv, hc⟩, he⟩, hl⟩ := h.healthy cap i Δ ΔF g h₁ h₂ h₃ h₄
+  healthy cap i Δ g h₁ h₂ := by
+    obtain ⟨r, ⟨⟨hv, hc⟩, he⟩, hl⟩ := h.healthy cap i Δ g h₁ h₂
     exact ⟨r, ⟨⟨hW r hv, hc⟩, he⟩, hl⟩
   sleepyStress cap hc ho k hk hθ := by
     obtain ⟨i, hi⟩ := h.sleepyStress cap hc ho k hk hθ
-    refine ⟨i, fun Δ ΔF h₁ h₂ => ?_⟩
-    obtain ⟨r, ⟨⟨hv, hc⟩, he⟩, hl⟩ := hi Δ ΔF h₁ h₂
+    refine ⟨i, fun Δ h₁ => ?_⟩
+    obtain ⟨r, ⟨⟨hv, hc⟩, he⟩, hl⟩ := hi Δ h₁
     exact ⟨r, ⟨⟨hW r hv, hc⟩, he⟩, hl⟩
-  outage Δ ΔF k h₁ h₂ := by
-    obtain ⟨r, T, b₀, b₁, ⟨⟨hv, hc⟩, he⟩, hl⟩ := h.outage Δ ΔF k h₁ h₂
+  outage Δ k h₁ := by
+    obtain ⟨r, T, b₀, b₁, ⟨⟨hv, hc⟩, he⟩, hl⟩ := h.outage Δ k h₁
     exact ⟨r, T, b₀, b₁, ⟨⟨hW r hv, hc⟩, he⟩, hl⟩
-  sleepyGrowth cap i Δ ΔF h₁ h₂ := by
-    obtain ⟨r, hv, hl⟩ := h.sleepyGrowth cap i Δ ΔF h₁ h₂
+  sleepyGrowth cap i Δ h₁ := by
+    obtain ⟨r, hv, hl⟩ := h.sleepyGrowth cap i Δ h₁
     exact ⟨r, hW r hv, hl⟩
-  healthyGrowth cap i Δ ΔF g h₁ h₂ h₃ h₄ := by
-    obtain ⟨r, hv, hl⟩ := h.healthyGrowth cap i Δ ΔF g h₁ h₂ h₃ h₄
+  healthyGrowth cap i Δ g h₁ h₂ := by
+    obtain ⟨r, hv, hl⟩ := h.healthyGrowth cap i Δ g h₁ h₂
     exact ⟨r, hW r hv, hl⟩
-  outageGrowth Δ ΔF k h₁ h₂ := by
-    obtain ⟨r, T, b₀, b₁, u, κ, hv, hl⟩ := h.outageGrowth Δ ΔF k h₁ h₂
+  outageGrowth Δ k h₁ := by
+    obtain ⟨r, T, b₀, b₁, u, κ, hv, hl⟩ := h.outageGrowth Δ k h₁
     exact ⟨r, T, b₀, b₁, u, κ, hW r hv, hl⟩
 
 /-- System-level witnesses among the runs `W` give the one-run ones for all regimes `R` that
@@ -246,41 +247,41 @@ theorem occurs_of_realizable_on (hL : L.Observes) {W : (sysOf O F V).Run → Pro
       Sleepy L K rho → R.sleepy rho)
     (outage : ∀ {E : Env V} (rho : Run F E) T b₀ b₁, W ⟨E, rho⟩ → ¬ rho.HashCollision →
       Outage L K rho T b₀ b₁ → R.outage rho T b₀ b₁) : Occurs L K R V where
-  sleepy cap i Δ ΔF h₁ h₂ := by
-    obtain ⟨⟨E, rho⟩, ⟨⟨hv, hc, hst⟩, ha, hf⟩, ⟨hs, hp, ht⟩⟩ := h.sleepy cap i Δ ΔF h₁ h₂
-    exact ⟨E, rho, ⟨ha, hf, hW _ hv, hc⟩, hst,
+  sleepy cap i Δ h₁ := by
+    obtain ⟨⟨E, rho⟩, ⟨⟨hv, hc, hst⟩, ha⟩, ⟨hs, hp, ht⟩⟩ := h.sleepy cap i Δ h₁
+    exact ⟨E, rho, ⟨ha, hW _ hv, hc⟩, hst,
       ⟨sleepy rho hv hc ((sleepy_iff hL rho).1 hs), hp⟩, ht⟩
-  sleepyGrowth cap i Δ ΔF h₁ h₂ := by
-    obtain ⟨⟨E, rho⟩, hv, hc, ha, hf, ⟨hs, hp, -⟩, hg⟩ := h.sleepyGrowth cap i Δ ΔF h₁ h₂
-    exact ⟨E, rho, ⟨ha, hf, hW _ hv, hc⟩, ⟨sleepy rho hv hc ((sleepy_iff hL rho).1 hs), hp⟩, hg⟩
+  sleepyGrowth cap i Δ h₁ := by
+    obtain ⟨⟨E, rho⟩, hv, hc, ha, ⟨hs, hp, -⟩, hg⟩ := h.sleepyGrowth cap i Δ h₁
+    exact ⟨E, rho, ⟨ha, hW _ hv, hc⟩, ⟨sleepy rho hv hc ((sleepy_iff hL rho).1 hs), hp⟩, hg⟩
   fewAwake cap hc ho k hk hθ := by
     obtain ⟨i, hi⟩ := h.sleepyStress cap (nonfinal hc) ho k hk hθ
-    refine ⟨i, fun Δ ΔF h₁ h₂ => ?_⟩
-    obtain ⟨⟨E, rho⟩, ⟨⟨hv, hx, hst⟩, ha, hf⟩, ⟨hs, hp, ht⟩, hw⟩ := hi Δ ΔF h₁ h₂
-    exact ⟨E, rho, ⟨ha, hf, hW _ hv, hx⟩, hst,
+    refine ⟨i, fun Δ h₁ => ?_⟩
+    obtain ⟨⟨E, rho⟩, ⟨⟨hv, hx, hst⟩, ha⟩, ⟨hs, hp, ht⟩, hw⟩ := hi Δ h₁
+    exact ⟨E, rho, ⟨ha, hW _ hv, hx⟩, hst,
       ⟨sleepy rho hv hx ((sleepy_iff hL rho).1 hs), hp⟩, ht, hw⟩
-  healthy cap i Δ ΔF g h₁ h₂ h₃ h₄ := by
-    obtain ⟨⟨E, rho⟩, ⟨⟨hv, hc, hst⟩, ha, hf⟩, ⟨he, hs, hp, ht⟩, hg⟩ :=
-      h.healthy cap i Δ ΔF g h₁ h₂ h₃ h₄
-    exact ⟨E, rho, ⟨ha, hf, hW _ hv, hc⟩, hst,
+  healthy cap i Δ g h₁ h₂ := by
+    obtain ⟨⟨E, rho⟩, ⟨⟨hv, hc, hst⟩, ha⟩, ⟨he, hs, hp, ht⟩, hg⟩ :=
+      h.healthy cap i Δ g h₁ h₂
+    exact ⟨E, rho, ⟨ha, hW _ hv, hc⟩, hst,
       ⟨(sysOf_eagerFrom_iff rho g).1 he,
         healthy rho g hv hc ((healthy_iff hL rho g).1 hs), hp⟩, ht, hg⟩
-  healthyGrowth cap i Δ ΔF g h₁ h₂ h₃ h₄ := by
-    obtain ⟨⟨E, rho⟩, hv, hc, ha, hf, ⟨he, hs, hp, -⟩, hg⟩ :=
-      h.healthyGrowth cap i Δ ΔF g h₁ h₂ h₃ h₄
-    exact ⟨E, rho, ⟨ha, hf, hW _ hv, hc⟩,
+  healthyGrowth cap i Δ g h₁ h₂ := by
+    obtain ⟨⟨E, rho⟩, hv, hc, ha, ⟨he, hs, hp, -⟩, hg⟩ :=
+      h.healthyGrowth cap i Δ g h₁ h₂
+    exact ⟨E, rho, ⟨ha, hW _ hv, hc⟩,
       ⟨(sysOf_eagerFrom_iff rho g).1 he,
         healthy rho g hv hc ((healthy_iff hL rho g).1 hs), hp⟩, hg⟩
-  outage Δ ΔF k h₁ h₂ := by
-    obtain ⟨⟨E, rho⟩, T, b₀, b₁, ⟨⟨hv, hc, hst⟩, ha, hf⟩, ho, hact, hk⟩ := h.outage Δ ΔF k h₁ h₂
+  outage Δ k h₁ := by
+    obtain ⟨⟨E, rho⟩, T, b₀, b₁, ⟨⟨hv, hc, hst⟩, ha⟩, ho, hact, hk⟩ := h.outage Δ k h₁
     subst ha
-    exact ⟨E, rho, T, b₀, b₁, ⟨rfl, hf, hW _ hv, hc⟩, hst,
+    exact ⟨E, rho, T, b₀, b₁, ⟨rfl, hW _ hv, hc⟩, hst,
       outage rho T b₀ b₁ hv hc ((outage_iff hL rho _ _ _).1 ho), hk, hact⟩
-  outageGrowth Δ ΔF k h₁ h₂ := by
-    obtain ⟨⟨E, rho⟩, T, b₀, b₁, u, κ, hv, hc, ha, hf, ho, hact, hk, hu, hκ, huf, w, t, h3, h4, h5,
-      h6⟩ := h.outageGrowth Δ ΔF k h₁ h₂
+  outageGrowth Δ k h₁ := by
+    obtain ⟨⟨E, rho⟩, T, b₀, b₁, u, κ, hv, hc, ha, ho, hact, hk, hu, hκ, huf, w, t, h3, h4, h5,
+      h6⟩ := h.outageGrowth Δ k h₁
     subst ha
-    exact ⟨E, rho, T, b₀, b₁, u, κ, ⟨rfl, hf, hW _ hv, hc⟩,
+    exact ⟨E, rho, T, b₀, b₁, u, κ, ⟨rfl, hW _ hv, hc⟩,
       outage rho T b₀ b₁ hv hc ((outage_iff hL rho _ _ _).1 ho), hk, hact, hu, hκ, huf, w, t,
       h3, h5, h4, h6⟩
 
@@ -293,36 +294,36 @@ theorem occurs_of_realizable (hL : L.Observes)
 /-- The one-run witnesses give the system-level ones: `Occurs` drops nothing. -/
 theorem realizable_of_occurs (hL : L.Observes) (h : Occurs L K (regimes L K) V) :
     Realizable (sysOf O F V) (L.progress V) K.contract where
-  sleepy cap i Δ ΔF h₁ h₂ := by
-    obtain ⟨E, rho, ⟨ha, hf, hv, hc⟩, hst, ⟨hs, hp⟩, ht⟩ := h.sleepy cap i Δ ΔF h₁ h₂
-    exact ⟨⟨E, rho⟩, ⟨⟨hv, hc, hst⟩, ha, hf⟩, (sleepy_iff hL rho).2 hs, hp, ht⟩
-  sleepyGrowth cap i Δ ΔF h₁ h₂ := by
-    obtain ⟨E, rho, ⟨ha, hf, hv, hc⟩, ⟨hs, hp⟩, hg⟩ := h.sleepyGrowth cap i Δ ΔF h₁ h₂
-    exact ⟨⟨E, rho⟩, hv, hc, ha, hf, ⟨(sleepy_iff hL rho).2 hs, hp, hg.txLiveActive⟩, hg⟩
+  sleepy cap i Δ h₁ := by
+    obtain ⟨E, rho, ⟨ha, hv, hc⟩, hst, ⟨hs, hp⟩, ht⟩ := h.sleepy cap i Δ h₁
+    exact ⟨⟨E, rho⟩, ⟨⟨hv, hc, hst⟩, ha⟩, (sleepy_iff hL rho).2 hs, hp, ht⟩
+  sleepyGrowth cap i Δ h₁ := by
+    obtain ⟨E, rho, ⟨ha, hv, hc⟩, ⟨hs, hp⟩, hg⟩ := h.sleepyGrowth cap i Δ h₁
+    exact ⟨⟨E, rho⟩, hv, hc, ha, ⟨(sleepy_iff hL rho).2 hs, hp, hg.txLiveActive⟩, hg⟩
   sleepyStress cap hc ho k hk hθ := by
     obtain ⟨i, hi⟩ := h.fewAwake cap (by rcases hc with rfl | rfl <;> decide) ho k hk hθ
-    refine ⟨i, fun Δ ΔF h₁ h₂ => ?_⟩
-    obtain ⟨E, rho, ⟨ha, hf, hv, hx⟩, hst, ⟨hs, hp⟩, ht, hw⟩ := hi Δ ΔF h₁ h₂
-    exact ⟨⟨E, rho⟩, ⟨⟨hv, hx, hst⟩, ha, hf⟩, ⟨(sleepy_iff hL rho).2 hs, hp, ht⟩, hw⟩
-  healthy cap i Δ ΔF g h₁ h₂ h₃ h₄ := by
-    obtain ⟨E, rho, ⟨ha, hf, hv, hc⟩, hst, ⟨he, hs, hp⟩, ht, hg⟩ :=
-      h.healthy cap i Δ ΔF g h₁ h₂ h₃ h₄
-    exact ⟨⟨E, rho⟩, ⟨⟨hv, hc, hst⟩, ha, hf⟩,
+    refine ⟨i, fun Δ h₁ => ?_⟩
+    obtain ⟨E, rho, ⟨ha, hv, hx⟩, hst, ⟨hs, hp⟩, ht, hw⟩ := hi Δ h₁
+    exact ⟨⟨E, rho⟩, ⟨⟨hv, hx, hst⟩, ha⟩, ⟨(sleepy_iff hL rho).2 hs, hp, ht⟩, hw⟩
+  healthy cap i Δ g h₁ h₂ := by
+    obtain ⟨E, rho, ⟨ha, hv, hc⟩, hst, ⟨he, hs, hp⟩, ht, hg⟩ :=
+      h.healthy cap i Δ g h₁ h₂
+    exact ⟨⟨E, rho⟩, ⟨⟨hv, hc, hst⟩, ha⟩,
       ⟨(sysOf_eagerFrom_iff rho g).2 he, (healthy_iff hL rho g).2 hs, hp, ht⟩, hg⟩
-  healthyGrowth cap i Δ ΔF g h₁ h₂ h₃ h₄ := by
-    obtain ⟨E, rho, ⟨ha, hf, hv, hc⟩, ⟨he, hs, hp⟩, hg⟩ :=
-      h.healthyGrowth cap i Δ ΔF g h₁ h₂ h₃ h₄
-    exact ⟨⟨E, rho⟩, hv, hc, ha, hf,
+  healthyGrowth cap i Δ g h₁ h₂ := by
+    obtain ⟨E, rho, ⟨ha, hv, hc⟩, ⟨he, hs, hp⟩, hg⟩ :=
+      h.healthyGrowth cap i Δ g h₁ h₂
+    exact ⟨⟨E, rho⟩, hv, hc, ha,
       ⟨(sysOf_eagerFrom_iff rho g).2 he, (healthy_iff hL rho g).2 hs, hp, hg.txLiveActive⟩, hg⟩
-  outage Δ ΔF k h₁ h₂ := by
-    obtain ⟨E, rho, T, b₀, b₁, ⟨ha, hf, hv, hc⟩, hst, ho, hk, hact⟩ := h.outage Δ ΔF k h₁ h₂
+  outage Δ k h₁ := by
+    obtain ⟨E, rho, T, b₀, b₁, ⟨ha, hv, hc⟩, hst, ho, hk, hact⟩ := h.outage Δ k h₁
     subst ha
-    exact ⟨⟨E, rho⟩, T, b₀, b₁, ⟨⟨hv, hc, hst⟩, rfl, hf⟩, (outage_iff hL rho _ _ _).2 ho, hact, hk⟩
-  outageGrowth Δ ΔF k h₁ h₂ := by
-    obtain ⟨E, rho, T, b₀, b₁, u, κ, ⟨ha, hf, hv, hc⟩, ho, hk, hact, hu, hκ, huf, w, t, h3, h5, h4,
-      h6⟩ := h.outageGrowth Δ ΔF k h₁ h₂
+    exact ⟨⟨E, rho⟩, T, b₀, b₁, ⟨⟨hv, hc, hst⟩, rfl⟩, (outage_iff hL rho _ _ _).2 ho, hact, hk⟩
+  outageGrowth Δ k h₁ := by
+    obtain ⟨E, rho, T, b₀, b₁, u, κ, ⟨ha, hv, hc⟩, ho, hk, hact, hu, hκ, huf, w, t, h3, h5, h4,
+      h6⟩ := h.outageGrowth Δ k h₁
     subst ha
-    exact ⟨⟨E, rho⟩, T, b₀, b₁, u, κ, hv, hc, rfl, hf, (outage_iff hL rho _ _ _).2 ho, hact, hk,
+    exact ⟨⟨E, rho⟩, T, b₀, b₁, u, κ, hv, hc, rfl, (outage_iff hL rho _ _ _).2 ho, hact, hk,
       hu, hκ, huf, w, t, h3, h4, h5, h6⟩
 
 /-- **The one-run definition is the system-level one**: correct, with regimes that occur wherever

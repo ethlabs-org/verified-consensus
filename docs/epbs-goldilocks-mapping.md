@@ -7,15 +7,15 @@ are conditional economic milestones and are not correctness assumptions.
 | Reference | Rule or read | Statement |
 | --- | --- | --- |
 | G4(a) | Direct family on every valid run; recurrence requires a ready proposer at every offset, not a successful proposal | `Consensus.EpbsGoldilocks.EpbsGoldilocksCorrect`; certified headline `Consensus.EpbsGoldilocks.EpbsGoldilocksCorrectAll` (every parameter set with `3 · fgSlots ≤ timeout` and finite validator type, with the laws, non-framing, nesting, final monotonicity and accountable safety for every parameter set) |
-| G4(b) | Refined beacon read with its bound parent status: regular at 6Δ, optimistic before 2Δ on every header. FULL, when the bid's honest builder released the binding signed envelope within the proposal's first delay: regular at 10Δ or optimistic before 6Δ under the respective next-slot premises | `Consensus.EpbsGoldilocks.HonestProposalIncludedConfirmed` |
+| G4(b) | Refined beacon read with its bound parent status: every drain-covered Healthy read from 6Δ, Sleepy at 6Δ, optimistic before 2Δ. If an honest node holds the binding envelope by Δ, FULL at 10Δ or optimistically before 6Δ under the respective next-slot premises | `Consensus.EpbsGoldilocks.HonestProposalIncludedConfirmed` |
 | G4(c) | G4(a), G4(b) and payment erasure; no PTC participation floor | `Consensus.EpbsGoldilocks.OracleBoundedPtcImmunity` |
 | G4(c), erasure | Erase payment evidence but retain the root; AC actions commute and FG projection, confirmed block and head are unchanged | `Consensus.EpbsGoldilocks.PaymentNonInterference` |
 | G5(a) | Every FULL on the honest confirmed prefix, including implicit parent bindings and carried locks, has its binding envelope received by the reader at the read time | `Consensus.EpbsGoldilocks.ConfirmedFullAncestorsAvailable` |
 | G5(b), next slot | Honest parent binding to FULL at s+1 implies the proposer received the parent's binding envelope, whether the PTC or the proposer's own HEAD view chose FULL | `Consensus.EpbsGoldilocks.NextProposalFullAvailable` |
 | G5(b), later | Every FULL ancestor, in the honest proposer's frame, of a proposal at s+2 or later has its binding envelope received by the proposer | `Consensus.EpbsGoldilocks.LaterProposalRejectsUnavailableFull` |
-| G1 | The waiting builder releases for its first qualifying root. Under fast hop and retained viability, early FULL under next-slot optimism; FULL and one debit at each ready read from 10Δ if the FG drain for s+1 holds through that read | `Consensus.EpbsGoldilocks.WaitingRevealCanonicalFull` |
+| G1 | The waiting builder releases for its first qualifying root. Under fast hop and retained viability, early FULL under next-slot optimism; FULL and one debit at each ready read from 10Δ if the FG drain for s+1 holds through that read. Under the message rules it promises little until `AlignedStart`'s `seen` clause is restricted to objects the node handled (a signed object recorded even though refused can keep `AlignedStart` false at later slots, when two nodes ready at slot start differ on it); whoever revives payments must fix that first. | `Consensus.EpbsGoldilocks.WaitingRevealCanonicalFull` |
 | G2 | Synchronous builder ingress below the release threshold and erased HEAD keys: no signed payload or debit on either ledger | `Consensus.EpbsGoldilocks.WaitingNoReleaseNoCharge` |
-| G3 | A solvent header bid, bounded C1 ingress and a timely canonical carrier opportunity in s+1 or s+2 imply carrier extension. Each honest read from 14Δ gives one proposer credit if the FG drain for s+1 (the slot after the original proposal) holds through that read | `Consensus.EpbsGoldilocks.HonestProposerPaid` |
+| G3 | A solvent header bid, bounded C1 ingress and a timely canonical carrier opportunity in s+1 or s+2 imply carrier extension. Each honest read from 14Δ gives one proposer credit if the FG drain for s+1 (the slot after the original proposal) holds through that read. Under the message rules it promises little until `AlignedStart`'s `seen` clause is restricted to objects the node handled (a signed object recorded even though refused can keep `AlignedStart` false at later slots, when two nodes ready at slot start differ on it); whoever revives payments must fix that first. | `Consensus.EpbsGoldilocks.HonestProposerPaid` |
 
 G4(a) is proved without premises as `Consensus.EpbsGoldilocks.Correct.correct_of_valid`: its network
 service premise holds of every valid run (`Consensus.EpbsGoldilocks.regimeService_of_valid`). It is certified
@@ -29,6 +29,11 @@ regular beacon read (`Consensus.EpbsGoldilocks.Correct.healthyBeacon` on the Hea
 (`Consensus.EpbsGoldilocks.Batch.regularFull`). G4(c) is proved as
 `Consensus.EpbsGoldilocks.oracleBoundedPtcImmunity`, the conjunction of G4(a), G4(b) and
 `Consensus.EpbsGoldilocks.payment_non_interference`.
+
+Neither regular beacon row assumes prompt votes. The FULL rows require next-slot HEADs extending
+FULL, regardless of the builder's honesty or the PTC tally. Only the optimistic rows assume that
+prompt votes reach each ready reader's resolved support before the cutoff. The drain supplies
+the reset and timing bounds; Healthy gives network service, catch-up and the restart bound.
 
 The optimistic readers in G1 and G4(b) have Goldilocks `OptimisticInclusion`'s scope:
 ready at the cutoff and awake and AC-joined throughout the closed window ending there.

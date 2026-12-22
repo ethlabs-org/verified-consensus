@@ -100,13 +100,13 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   key in the candidate's role (`candidateRole`, by default the duty's role; §"Committee modelling"). `releaseAll`
   checks each candidate against the holdings left by the successful earlier
   candidates; a rejection does not retry or reorder the batch. This permits a same-event parent-wrapper
-  publication before a child's dependency check. Shape `pollBatch` defaults to the optional poll as a zero-or-one
+  publication before the child that carries it. Shape `pollBatch` defaults to the optional poll as a zero-or-one
   list, and the other shape handlers likewise compile to zero-or-one lists. No network or realizability premise
   depends on it, and delivery clocks need no change: `lastClock_deliver` and `now_eq_lastClock` establish the
   receipt time from event order.
 - **Own membership is known at `init` only.** `Protocol.init` and `ChainShape.init` receive the node's own role
-  membership; `restore` receives only the own key, what `durable` kept and the restart time. The selection is fixed
-  before execution, so the membership given at `init` is the membership at every later restart: a protocol that
+  membership and the check of others' proofs; `restore` receives only the own key, what `durable` kept and the
+  restart time. The selection is fixed before execution, so the membership given at `init` is the membership at every later restart: a protocol that
   needs it after a restart keeps it in its durable state (`Durable`). Goldilocks does so: `acRestart` carries
   `mayVote`.
 
@@ -115,32 +115,32 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
 - **The normal-delivery rule.** An honest send at `t` is held at `dl a` by every honest node awake throughout
   `[a, dl a]`, for every `a ≥ t`; a node that wakes at `u` gets the message by its deadline from `u`.
 - **Half-open delivery.** `CommLog.PSync` and `SyncUntil` hold a message strictly before the bound: deadlines
-  `max a g + ΔAC − 1` and `a + ΔAC − 1` (and `− 1` for rows), the paper's `[τ, max(τ, w) + Δ)`. So the
-  Goldilocks transport has the protocol delays equal to the engine delays (`Δ_p = Δ_e`, `ΔF_p = ΔF_e`;
-  `Setup.params`, `protoFGDelay`). The earlier inclusive form needed `Δ_p = Δ_e + 1`, whose extra unit only
+  `max a g + ΔAC − 1` and `a + ΔAC − 1`, the paper's `[τ, max(τ, w) + Δ)`. So the
+  Goldilocks transport has the protocol delay equal to the engine delay (`Δ_p = Δ_e`, `Setup.params`). The earlier inclusive form needed `Δ_p = Δ_e + 1`, whose extra unit only
   converted the inclusive engine endpoint to the strict node endpoint and budgeted no relay delay; half-open
   delivery makes it unnecessary.
-  - `Realizable` and `RealizableActive` quantify over `ΔAC > 1` and `ΔFG > 1`: at a delay of `1`, half-open
+  - `Realizable` and `RealizableActive` quantify over `ΔAC > 1`: at a delay of `1`, half-open
     delivery is same-time delivery, which no protocol-agnostic eager log meets. Behaviour still covers every
     delay `≥ 1`.
   - Direction: `Delivers` at `dl − 1` implies it at `dl`, so `PSync`, `SyncUntil` and `OutageNet` are strictly
     stronger premises than in the inclusive form, and with them `Sleepy`, `Healthy`, `Outage` and the prefix lemmas;
     every Behaviour row, and so `CorrectProtocol`, `ObligationsSufficient` and `MeetsObligations`, is weaker at each
     fixed delay (it covers the runs that deliver by `Δ − 1`). This is the paper's reading.
-- **Two delay bounds.** `Env` and `Model.Public` carry the message bound `ΔAC` and the row bound `ΔFG`,
-  both positive; neither bounds the other. The log carries the protocol's message class (`CommLog.fgAtt`, filled
-  only from `Protocol.isFGAtt` by `Model.Run.log` and `Model.tagLog`). `Delivers` serves rows within
-  `ΔFG` (`fgAtts`) and every other message and every transaction within `ΔAC` (`msgs`, `txs`). So no statement may
-  claim a block or a vote within `ΔFG`, and when `ΔFG < ΔAC` rows may overtake blocks.
-  - Only `System.Healthy` relates the two, by `ΔFG ≤ fgDelay·ΔAC` (`Params.fgDelay`, a plain `ΔAC`-coefficient: an
-    upper envelope for the coefficients, never a deadline; a larger bound weakens the premise). Sleepy and Outage
-    carry no ratio and so cover every `ΔFG > 0`: a weaker premise, stronger claims.
+- **One delay bound, and slow messages.** `Env` and `Model.Public` carry one message bound, `ΔAC`. A protocol may
+  mark a class of messages as slow (`Protocol.slow`, default none; `CommLog.slow` is filled only from it, by
+  `Model.Run.log` and `Model.tagLog`). `Delivers` serves transactions and every message that is not slow within `ΔAC`.
+  - Only `System.Healthy` owes slow messages, within `slowDelay·ΔAC` after both their sending and the GST
+    (`SlowWithin`; a larger `Params.slowDelay` weakens the premise). Sleepy and Outage owe nothing for them: a weaker
+    premise, stronger claims.
+  - A protocol is given no independently supplied bound on slow messages, so its behaviour, its leaders and its
+    committees cannot depend on one. A protocol with such a dependence is outside the model. A setup can still use a
+    multiple of `ΔAC` that it computes itself, such as the one it advertises.
   - Goldilocks rows are the standalone attestations and the relay wrappers of attestations only. A mixed relay
     wrapper (attestations with a block or a vote) and the empty wrapper are delivered within `ΔAC`, so
     attestations bundled with a block reach the others within `ΔAC`.
     ePBS classifies the same way (`Wire.isFGAtt`): a signed FG attestation object, and an unsigned relay
     wrapper (`.forwarded`) whose nonempty contents are all signed FG attestation objects. Unlike Goldilocks, the
-    carried attestation objects may themselves carry objects, as ePBS ingest does not require them to be empty.
+    class also covers attestation objects that carry something, which `ingest` does not handle.
 - **The node-level attestation clause has no lower bound, and node premises assume `Δ ≤ Δ_F`.** `AttDeliveredBy`
   has no `τ₀ ≤ time k`: a processing of the attestation before its signing or admission counts. Reason: an honest
   node forwards an admitted attestation as the same object, and L0 counts an earlier receipt (`CommLog.Held`), so a
@@ -152,7 +152,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
     `Δ`. So the node statements built on it (`SyncRun`, `GSTRun`, `SleepyRun`, `HealthyRun`, `HSShared`, the
     Persist, Run, Service and healing rows) cover only `Δ ≤ Δ_F`, the paper's range. No proof reads `delta_le`; the
     consumers of the clause read signings only.
-  - The generic L0 two-bound network stays unordered. The full network transports (`PSync ⇒ GSTRun`,
+  - L0 does not require the slow delay to be at least `Δ`. The full network transports (`PSync ⇒ GSTRun`,
     `SyncUntil ⇒ SyncBefore`, `PSync 0 ⇒ SyncRun`) are not stated; each would take `Δ ≤ Δ_F` as a hypothesis, and
     with the lower bound gone it would owe no signer provenance for attestations.
   - `MeetsObligations` needs no `Δ ≤ Δ_F`: `SyncOn` and `SyncRun` are outside the elaborated closure of
@@ -160,25 +160,22 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   - Rejected: restricting the clause to signings (it drops the forwarding of admitted attestations) and a local
     `max Δ Δ_F` deadline for admissions (two attestation fields).
 - **A delivery is a raw arrival.** There is no delivery-readiness condition in `ExecutionValid`: a delivery is a
-  raw arrival into the total `process` handler and the log, independently of dependency readiness or consensus
+  raw arrival into the total `process` handler and the log, independently of what the recipient holds and of consensus
   admission. Buffering and retries belong to the family; there is no engine buffer, no extra event kind and no
-  replay of `seen`. So valid runs only increase, Behaviour and the shape claims only strengthen, and the
-  poisoned-dependency exclusion is closed by construction. Do not infer monotonicity of `CorrectProtocol` for an
+  replay of `seen`. So valid runs only increase, and Behaviour and the shape claims only strengthen. Do not infer
+  monotonicity of `CorrectProtocol` for an
   arbitrary system from that inclusion alone: its witnesses are existential. The canonical runs still prove
-  `Adequate`, `Realizable` and `RealizableActive` (including `regimes_realizable`), prefix closure still uses
-  truncation, and `Run.canonical_delivery_ready` proves that the canonical witnesses also satisfy the
-  incoming-readiness condition. Goldilocks's carried parent-chain processing needs no admission premise.
-- **Dependencies guard outgoing releases.** One monotone holdings policy governs release: the engine releases a
-  candidate only when its dependencies are already held. The predicate is decidable and depends only on the
-  holdings and the object, which preserves rehashing invariance; neither it nor the protocol handlers receives the
-  hash function. Other instances use the unrestricted policy. The canonical scheduler keeps first releases rather
-  than last duplicates, which preserves dependency order at the same timestamps.
-  - Goldilocks's fresh child forwarding wrapper depends on the complete same-origin signed parent wrapper, not
-    merely a raw parent hash. Carried references are recursively processed, not inert pointers. The pre-envelope
-    dependency must already be held; nesting it in the current envelope does not satisfy the requirement. Unlike
-    the earlier `depsS`, the policy does not require `parentFG.isSome`: accepted-parent and timely-processing
-    conclusions remain protocol proof obligations, as do source/time authentication, closure to prior processing
-    (or own acceptance) and the store-to-seen/no-suppressed-release joins.
+  `Adequate`, `Realizable` and `RealizableActive` (including `regimes_realizable`), and prefix closure still
+  uses truncation. Goldilocks's carried parent-chain processing needs no admission premise.
+- **What an object carries guards its release.** The engine releases a candidate only when everything it carries is
+  already in the closure of what the node has seen. There is no second release policy: a
+  protocol with a release rule of its own applies it in `act` or `gossip`, before it hands the engine a candidate.
+  This narrows the class of protocols and chain shapes, and so the five review statements that quantify
+  over it (`ObligationsSufficient`, `ObligationsSufficientOn`, `RegimesRealizable`, `LogFaithful`, `HeldIffServed`).
+  A chain shape applies such a rule in its own steps, and cannot make it depend on the engine-written `input`.
+  Goldilocks and ePBS need no such rule. Goldilocks's child forwarding
+  wrapper carries the complete same-origin parent wrapper, so the parent goes first; nesting the parent in the child
+  does not satisfy the check. Accepted-parent and timely-processing conclusions are protocol proof obligations.
   - No FIFO channel or retry queue is assumed. The forwarding wrapper is itself a full-ancestry envelope
     (`AsChainShape.queueAccepted`): it carries the node's own wrapper of the parent, recursively, so one delivery
     brings the accepted chain from genesis. The model has no size limit or bandwidth charge: the same delivery deadline
@@ -242,7 +239,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   event: a validator in `faultyAt t` is faulty for every event stamped `t`. A constant set is the static adversary.
 - **Ordinary keys, immediate compromise.** From its compromise on, the adversary holds the validator's signing key.
   It can sign objects that claim an earlier slot or role, since the claimed slot is not the signing time.
-  `Unforgeable` binds a signer honest at the delivery time, and `Credentials` binds every key, compromised or not.
+  `Unforgeable` binds a signer honest at the delivery time. `Credentials` binds every signer of a
+  non-delegated object inside a delivery; for delegated bodies, the protocol decides whether to check.
   No forward security and no corruption delay are modelled. A delay would need corruption requests as well as
   effective compromise, and it does not stop old-key forgery once the key is extracted.
 - **Charging at consumption.** An honest signature made at `t` and consumed at `d` could be counted twice if its
@@ -268,7 +266,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
     second proposal (fork choice breaks score ties by the smaller root), and all votes are cast by the tick at
     `t_s + Δ`.
   The healthy budget needs no window: it is the bound at the horizon, and claims through a time `b` need only the
-  faults by `b` (prefix closure). `ΔFG` enters no window. Increasing a window, or adding a premise, after the
+  faults by `b` (prefix closure). Increasing a window, or adding a premise, after the
   statements land is a statement correction, raised with a counterexample.
 - **The static adversary keeps full strength.** `ShapeObligationsOn`, `CorrectProtocolOn` and
   `Review.ObligationsSufficientOn` state the obligations and correctness on a class of runs. At constant faults
@@ -316,8 +314,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   release gaps 0 the timeout bound is `3·fgSlots ≤ δ_t`. In general the two waits are bounded by `G` and `R`
   (`sign_liveness`, `release_liveness`), the timeout is `3·finalSlots ≤ δ_t` with
   `finalSlots = ⌈(4·fgSlots + R + G)/4⌉` (`ContractAssumptions.finalSlots`), and with deep sources on the depth
-  meets `deep_final`. The contract (`goldilocksContract`) sets `fgDelay := 4·fgSlots − 6`, so healthy runs have
-  `6·ΔAC + ΔFG ≤ 4·fgSlots·ΔAC` (the paper's `c_F ≤ fgSlots`).
+  meets `deep_final`. The contract (`goldilocksContract`) sets `slowDelay := 4·fgSlots − 6`, so in healthy
+  runs the FG attestations of a round arrive within `fgSlots` slots (the paper's `c_F ≤ fgSlots`).
 - **All time numbers are `ΔAC`-coefficients**, the node and the engine delay alike (`Δ_p = Δ_e` under half-open
   delivery). Current values:
   - catch-up `19` (`contract_catchUp`): it covers the Sleepy margin, `18ΔAC + 1 ≤ 19ΔAC` for every `ΔAC ≥ 1`. It is
@@ -419,7 +417,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   the proof window; instead, the θ-fraction participation bound over the look-back holds at every run time, in
   the population and in every nonempty committee selected in the look-back (a majority at the Goldilocks
   `θ = ½`). Increasing `η` strengthens this participation premise.
-- **Sleepy and Outage carry no ratio** (§"Network and delivery"); only Healthy bounds `ΔFG`.
+- **Sleepy and Outage owe nothing for slow messages** (§"Network and delivery"); only Healthy does.
 - **Committee clause of the outage regime.** `System.Outage` also reads the external selection
   (`External.selected`: in the model, the actual selection of the protocol's public `participationRole` at the
   observation slot, the whole population when it has none). Its look-back committee clause asks η-sleepy
@@ -716,10 +714,11 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   both the duty's role and the candidate's role (`Run.signedCandidate`). Goldilocks's `VoteBinding.candidateRole`
   gives a canonical vote of slot `s` the role `voteRole s` (`.duty s .vote` for a committee, `.poll` for `stock`)
   and leaves every other body in its duty's role. Reasons: this is the per-candidate historical role, so
-  a vote's signature binds its slot's committee whatever its release time, and `Credentials` forces every signer,
-  faulty ones included, to be selected for the role it claims; poll scheduling and release order stay those of
-  the population binding. Restricting `candidateRole` to duty roles was rejected: the population vote role is
-  `.poll`, which is not a duty role, and `Credentials` already ties every claimed role to the signer's selection.
+  a vote's signature binds its slot's committee whatever its release time, and a node accepts a vote only with
+  the proof that its signer, faulty or not, is selected for the role it claims (`Run.membership`); poll scheduling
+  and release order stay those of the population binding. Restricting `candidateRole` to duty roles was rejected:
+  the population vote role is `.poll`, which is not a duty role, and the membership proof already ties the vote's
+  claimed role to its signer's selection.
 - **The `mayVote` gate.** `ACState.mayVote s` is the node's own permission to vote in slot `s`. For a committee
   binding, `installVote` sets it at `init` from the actual own-role membership the engine passes
   (`mayVote s = p (voteRole s)`), and it is kept across restarts (§"Correctness and the review statements");
@@ -797,6 +796,60 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   (`outage_lock_protected_from_service_with`) then protect the confirmed read. The stock rule
   derives `FaultyFail` from the outage population bound.
 
+## ePBS model choices
+
+- **Messages carry only what they need.** An honest HEAD, PTC or envelope message, bid or FG attestation
+  carries nothing (`Wire.acObj`, `Wire.attObj`), and only that canonical form gets an AC or FG call. A
+  block carries exactly its contents (`Wire.carried`): the parent's binding envelope when it binds the
+  parent FULL, the canonical objects of its attestations, the external bid, and the HEAD votes its
+  payment evidence names, each certificate's votes sorted by `ballotKey` (within the certificate, not
+  across the block). Anything else, missing or extra, refuses the block.
+  Reason: a message that carries the sender's signed history nests every earlier message and can hide
+  missing delivery steps; stock Goldilocks votes and blocks carry the same minimum (`voteObj`,
+  `payloadObjs`). `IsFGAttObj` and `conflicts` still read wrapped attestations, so wrapping a
+  conflicting attestation does not escape accountability.
+  Visible effects beyond the size of the messages: a lone attestation is bounded only by
+  `SlowWithin` with the contract's `slowDelay`, unless it travels with an AC object or in a block; a wrapped conflicting attestation counts as
+  evidence at the node where it arrives, but that node does not pass it on; and since a later message no
+  longer carries the history, nodes can disagree for longer on whether a faulty proposer equivocated.
+  Under these rules `AlignedStart`'s `seen` clause (every signed object in one ready node's `seen` is in
+  the other's) promises little. A signed object recorded even though refused can keep `AlignedStart` false at
+  later slots: it suffices that two nodes are ready at slot start, the first has recorded it by `t−ΔAC−1` and
+  the second still lacks it at `t−1`. So G1 and G3, which assume it, promise little until the clause is
+  restricted to objects the node handled. Whoever revives payments must restrict it first.
+- **A FULL child carries its parent's binding envelope, and it must bind.** The carried envelope must
+  `Binds` the parent block once the parent is held, signer and slot included. Two cases stay apart. A
+  malformed carriage (an object missing or extra, or an envelope of the wrong root or payload) is never
+  queued; it refuses the block at once. A well-shaped envelope with the wrong signer or slot can be
+  queued while the parent is missing, and the block is refused at the retry once the parent is held.
+  A FULL binding of genesis has no valid carriage, since genesis has no payload (a genesis envelope is
+  never stored, so such a block could never become ready). Reason: a FULL child that is otherwise
+  admissible and within its window then needs no separate delivery of the envelope wherever its parent
+  is held (future-slot blocks, duplicates and blocks the FG refuses are still turned away), and every
+  admitted FULL child brings an envelope that binds its parent. Under partial synchrony the envelope's own honest sends would reach a
+  late waker anyway; carrying it is a first-copy choice, not a liveness requirement.
+- **Contents before the block, and deferral.** ePBS processes a delivery's carried objects before the
+  object that carries them (reverse preorder) and defers a block for a missing parent or parent envelope;
+  stock processes in preorder, stops at a refused block, and has no queue. Reason: a FULL-binding block
+  carries its parent's binding envelope; processed block-first, such a block would be deferred for that
+  envelope with the copy it carries unprocessed, and would wait for a second copy. Contents first admits
+  it, when it is otherwise admissible and within its window. A block whose carriage is absent or
+  malformed is refused, never queued. Refusing a block whose
+  parent is missing would lose it for good at a node that stays awake: its one receipt is consumed, and
+  partial synchrony owes it no second copy.
+- **Declared HEAD names.** ePBS admits a block whatever names it declares and keeps only previous-slot
+  names; a name counts only if it is pool-held or its signer's equivocation pair is held, and after two
+  merged names for one signer, further names add no direct or wildcard weight for that signer. Stock
+  refuses a block whose declared names are of another slot, duplicated, outside the support order, or more
+  than two per validator (`Goldilocks/Spec/AC/Views.lean`, `validPayload`). Refusing the whole block is not
+  neutral: it would also change the unique-proposal merge, the tree and every count that reads the block.
+- **The FG quorum rule is a parameter, and the headline names the stock rule.** `EpbsParams.quorum` is
+  the FG quorum rule at the run's FG parameters; `clock` applies it, and it weights FG votes only (the HEAD
+  and PTC committees and the release and payment counts keep their own counts). It defaults to the stock
+  rule, but `EpbsGoldilocksCorrectAll` states its premise `∀ gp, ep.quorum gp = .stock gp.n gp.hn`, so no
+  certified claim rests on the default. The premise ranges over every `gp`, including FG parameters
+  `clock` never supplies; that is stronger than the runs need, and it matches the stock headline's form.
+
 ## Final liveness
 
 - **Final recurrence is a good window every `X` slots.** The final pattern is a bounded window of honest ready
@@ -810,8 +863,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   only at the four anchors, three anchor steps of `c`, and `P₃.slot ≤ P₀.slot + δ_t`. Only this coverage lemma needs
   the span bound; the seed needs `δ_t ≥ 4`. `δ_t` is a fixed constant, independent of `X`; tolerance keeps
   `X = span + 2` as an existential witness only, and every leaf stays valid for every admitted `X`. The row delay
-  enters only through the rise timeout `6Δ + ΔF ≤ 4Δ·δ_t`, paid by `3c ≤ δ_t`; the transport runs at the actual
-  protocol FG delay `protoFGDelay` (`FinalQueryAt.hsSharedUpTo_at`).
+  enters only through the rise timeout `6Δ + ΔF ≤ 4Δ·δ_t`, paid by `3c ≤ δ_t`; the transport runs at the
+  contract's slow delay `slowDur (K S A)` (`FinalQueryAt.hsSharedUpTo_at`).
 - **The good window requires inclusion only of current-entry attestations.** P5 of `Store.GoodWindow` (`Store.HonestProposal`
   and its growing copy) asks the honest proposal to include the pooled attestations for its parent's current entry
   (its height and entry, target or timeout), not every pooled attestation valid against the parent's state (CLAIMS
@@ -874,7 +927,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   and optimality in one
   place, so a reader need not compose the two statements.
 - **Non-framing is the protocol's obligation; the engine has no slashing protection.** `releaseAll` checks only
-  carried objects and dependencies. `ShapeObligations` (and `ShapeObligationsOn`) require `GuardIdleAlways F`:
+  carried objects. `ShapeObligations` (and `ShapeObligationsOn`) require `GuardIdleAlways F`:
   on every valid run of the compiled family no candidate fails `protects` (`Run.GuardIdle`, `Spec/Model/Guard`),
   so honest code never signs an object that conflicts with itself or with an own-signed object its node has seen;
   `sysOf_nonFraming` derives the `nonFraming` row from it. The statement speaks of candidates before release, since
@@ -906,11 +959,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   The instances are Goldilocks and EpbsGoldilocks. The statement about changing validator
   sets, `Instances/Goldilocks/{TableRule,DynastyRule}`, is protected the same way; it is proved, not certified, and no
   static layer imports it.
-- **The two delivery classes are protocol-neutral.** The generic model has two delivery bounds, `Env.ΔAC` for
-  every message and `Env.ΔFG` for the class `CommLog.fgAtt` (`Protocol.isFGAtt`, default `False`), with the regime
-  coefficient `Params.fgDelay`. The second class is a slot for any message kind a protocol delivers under its own
-  bound; with the default, a protocol has none. The names come from Goldilocks' available chain and finality gadget.
-  Reason they stay: a rename would touch every trusted file and proof without changing any meaning.
+- **Slow messages are protocol-neutral.** The generic model has one delay bound and one class of messages that may
+  arrive late (`Protocol.slow`), which a protocol fills with any message kind. With the default, a protocol has none.
 - **The Shape examples are not on the trusted surface.** `ConsensusLean/Examples/Shape/{Bft,Streamlet,Tendermint}`
   form one unprotected `Examples` layer. Reason: they are demonstrations of `Shape` (contract values with fit and
   tolerance proofs), not protocol instances, and no Challenge or comparator statement reaches them (a compiled
@@ -970,12 +1020,6 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
 
 ## Open questions
 
-- **Sleepy row-independence.** Do the sleepy claims hold at every `ΔFG > 0`, as `System.Sleepy` (no ratio) states,
-  for every family? Goldilocks's `sleepySafe`, `sleepyLive` and `persists` are proved with no ratio premise, for
-  each positive `ΔFG`, in the two-bound model (`Obligations.Growing.meetsObligations_growing`, standard axioms). That
-  model still imposes finite row delivery at `ΔFG`: `System.Sleepy` contains `PSync 0` and `System.Outage` contains
-  `OutageNet`, whose `fgAtts` clause delivers rows by `ΔFG`. This is not independence from any row-delivery
-  assumption, and it does not allow unbounded or missing delivery. Generically the question is open.
 - **All-occurrences provenance.** Collision transport targets the constructed trace; provenance over all
   occurrences, including refused calls and non-honest nodes, is not stated.
 - **The first part of claims HS.3** (§"Goldilocks model choices"): neither a proof nor a counterexample is known.

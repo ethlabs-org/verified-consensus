@@ -31,7 +31,7 @@ def epW : EpbsParams where
 abbrev VW := Fin 2
 
 /-- Validator `1` is awake from `2`; validator `0` (faulty) is never awake. -/
-def envW : Env VW := ⟨1, one_pos, 1, one_pos, fun v t => v = 1 && decide (2 ≤ t)⟩
+def envW : Env VW := ⟨1, one_pos, fun v t => v = 1 && decide (2 ≤ t)⟩
 
 noncomputable abbrev FW := epbsFamily epW
 noncomputable abbrev PW := protoOf FW envW
@@ -80,8 +80,7 @@ noncomputable def runW : Run FW envW where
   submit _ _ := []
   relay _ _ := []
   hash := hashW
-  issue q := q.2.2.elim
-  verify _ _ := false
+  proof _ _ _ := 0
 
 noncomputable abbrev RW : (epbsSystem epW VW).Run := ⟨envW, runW⟩
 
@@ -146,7 +145,6 @@ theorem runW_valid : runW.ExecutionValid where
     change (selection epW 2 r).Admits (selW r)
     cases r <;> simp only [Model.SelSpec.Admits, selection, epW, selW] <;> rfl
   credentials := by
-    refine ⟨⟨fun q => q.2.2.elim, fun _ _ d => d.elim⟩, ?_⟩
     intro i w o t h o' ho' k r hs _
     have hi : i < 3 := by
       have := (List.getElem?_eq_some_iff.1 h).1; simpa [runW, evsW] using this

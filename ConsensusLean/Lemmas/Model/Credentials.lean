@@ -7,13 +7,13 @@ public section
 /-! # Provenance is an authorized signer
 
 In every valid run, every signed object inside anything an honest node
-observed, other than a delegated vote body (`Protocol.voteBody`, authenticated by
-evidence instead), is signed by a key selected for its role. Delivered objects
-satisfy this by `OtherCredentials`; the engine signs a node's own candidates only
+observed, other than a delegated vote body (`Protocol.checks`, whose
+membership is left to the protocol), is signed by a key selected for its role. Delivered objects
+satisfy this by `Credentials`; the engine signs a node's own candidates only
 with its own key in a role that selects it, and releases a candidate only if
 everything it carries was already seen. The same induction shows that a causal
-network (every delivery is an earlier release) satisfies `OtherCredentials` by
-itself, which the canonical run uses; with `VoteVerification`, `Credentials`. -/
+network (every delivery is an earlier release) satisfies `Credentials` by
+itself, which the canonical run uses. -/
 
 namespace Consensus.Model
 
@@ -27,7 +27,7 @@ variable (rho : Run F E)
 for its role. -/
 def Authorized (o : (protoOf F E).Object) : Prop :=
   ∀ d, Obj.Contains o d → ∀ k r, d.auth = .signed k r →
-    (∀ b, d.msg = .data b → (protoOf F E).voteBody b = false) → k ∈ rho.sel r
+    (∀ b, d.msg = .data b → (protoOf F E).checks b = false) → k ∈ rho.sel r
 
 omit [DecidableEq V] in
 /-- A tick keeps `seen` authorized and releases only authorized objects. -/
@@ -36,14 +36,14 @@ private theorem tick_authorized (nd : Node (protoOf F E)) (v : V) (t : Time)
     (∀ o ∈ (rho.tick nd v t).1.seen, rho.Authorized o) ∧
       (∀ o ∈ (rho.tick nd v t).2, rho.Authorized o) := by
   have hr : ∀ o ∈ (rho.tick nd v t).2, ∀ k r, o.auth = .signed k r →
-      (∀ b, o.msg = .data b → (protoOf F E).voteBody b = false) → k ∈ rho.sel r :=
+      (∀ b, o.msg = .data b → (protoOf F E).checks b = false) → k ∈ rho.sel r :=
     fun o ho k r ha _ => rho.tick_selected nd v t ho ha
   obtain ⟨cs, -, h2, h1⟩ := rho.tick_flat nd v t
   rw [h2] at hr ⊢
   rw [h1]
   exact releaseAll_preserves rho.hash _
     (fun d => ∀ k r, d.auth = .signed k r →
-      (∀ b, d.msg = .data b → (protoOf F E).voteBody b = false) → k ∈ rho.sel r) _ _ hs hr
+      (∀ b, d.msg = .data b → (protoOf F E).checks b = false) → k ∈ rho.sel r) _ _ hs hr
 
 omit [DecidableEq V] in
 /-- A delivery of an authorized object keeps `seen` authorized and releases
@@ -53,7 +53,7 @@ private theorem deliver_authorized (nd : Node (protoOf F E)) (v : V) (p : (proto
     (∀ o ∈ (rho.deliver nd v p t).1.seen, rho.Authorized o) ∧
       (∀ o ∈ (rho.deliver nd v p t).2, rho.Authorized o) := by
   have hr : ∀ o ∈ (rho.deliver nd v p t).2, ∀ k r, o.auth = .signed k r →
-      (∀ b, o.msg = .data b → (protoOf F E).voteBody b = false) → k ∈ rho.sel r :=
+      (∀ b, o.msg = .data b → (protoOf F E).checks b = false) → k ∈ rho.sel r :=
     fun o ho k r ha _ => rho.deliver_selected nd v p t ho ha
   have hs' : ∀ o ∈ nd.seen ++ [p], rho.Authorized o := by
     intro o ho
@@ -65,7 +65,7 @@ private theorem deliver_authorized (nd : Node (protoOf F E)) (v : V) (p : (proto
   rw [h1]
   exact releaseAll_preserves rho.hash _
     (fun d => ∀ k r, d.auth = .signed k r →
-      (∀ b, d.msg = .data b → (protoOf F E).voteBody b = false) → k ∈ rho.sel r) _ _ hs' hr
+      (∀ b, d.msg = .data b → (protoOf F E).checks b = false) → k ∈ rho.sel r) _ _ hs' hr
 
 /-- If every object delivered before event cut `i` is authorized, so is
 everything every node has seen at cut `i`. -/
@@ -126,21 +126,20 @@ vote body's signer is a member through its verified evidence instead. -/
 theorem selected_of_observed (hv : rho.ExecutionValid) {o : (protoOf F E).Object}
     (ho : o ∈ rho.Observed) {o' : (protoOf F E).Object} (hc : Obj.Contains o o')
     {k : Fin (Fintype.card V)} {r : (protoOf F E).Role} (ha : o'.auth = .signed k r)
-    (hb : ∀ b, o'.msg = .data b → (protoOf F E).voteBody b = false) :
+    (hb : ∀ b, o'.msg = .data b → (protoOf F E).checks b = false) :
     k ∈ rho.sel r := by
   have hd : ∀ i, ∀ j ≤ i, ∀ w o t, rho.events[j]? = some (Event.deliver w o t) →
       rho.Authorized o :=
-    fun _ j _ w o t he => hv.credentials.2 j w o t he
+    fun _ j _ w o t he => hv.credentials j w o t he
   obtain ⟨v, i, _, _, hov⟩ := ho
   obtain ⟨j, o₀, _, hr, hc₀⟩ := rho.mem_viewIdx_iff.mp hov
   rcases hr with ⟨t, _, hr⟩ | ⟨t, he⟩
   · exact rho.releasesAt_authorized j (hd j) o₀ hr o' (hc₀.trans hc) k r ha hb
-  · exact hv.credentials.2 j v o₀ t he o' (hc₀.trans hc) k r ha hb
+  · exact hv.credentials j v o₀ t he o' (hc₀.trans hc) k r ha hb
 
 /-- A causal network (every delivery is an earlier release) delivers only
-authorized objects: `OtherCredentials` holds, and with `VoteVerification`, `Credentials`. -/
-theorem credentials_of_causal (hvv : rho.VoteVerification) (hc : rho.Causal) :
-    rho.Credentials := by
+authorized objects: `Credentials` holds. -/
+theorem credentials_of_causal (hc : rho.Causal) : rho.Credentials := by
   have D : ∀ i : Nat, ∀ k < i, ∀ w o t, rho.events[k]? = some (Event.deliver w o t) →
       rho.Authorized o := by
     intro i
@@ -152,36 +151,35 @@ theorem credentials_of_causal (hvv : rho.VoteVerification) (hc : rho.Causal) :
       · exact ih k hk w o t he
       · obtain ⟨j, _, _, hj, _, hjo⟩ := causal_iff.mp hc k w o t he
         exact rho.releasesAt_authorized j (fun m hm => ih m (by omega)) o hjo
-  exact ⟨hvv, fun i w o t he => D (i + 1) i (by omega) w o t he⟩
+  exact fun i w o t he => D (i + 1) i (by omega) w o t he
 
 omit [DecidableEq V] in
-/-- **The own issuer gate.** A node's own issuer gives evidence for data `d` in role `r` exactly
-when a role that selects its own key, and then the run's issued evidence for its own claim. -/
-theorem voteIO_own_eq_some_iff (v : V) (r : (protoOf F E).Role) (d : (protoOf F E).VoteData)
-    (z : (protoOf F E).Token) :
-    (rho.voteIO v).own r d = some z ↔
-      rho.ownKey v ∈ rho.sel r ∧ z = rho.issue (rho.ownKey v, r, d) := by
-  simp only [voteIO]
-  split_ifs with h <;> simp [h, eq_comm]
+/-- A node has proofs for a role exactly when its own key is selected for it. -/
+theorem membership_own_isSome (v : V) (r : (protoOf F E).Role) :
+    ((rho.membership v).own r).isSome = decide (rho.ownKey v ∈ rho.sel r) := by
+  by_cases h : rho.ownKey v ∈ rho.sel r <;> simp [membership, h]
 
 omit [DecidableEq V] in
-/-- A selected node's own issuer gives evidence. -/
-theorem voteIO_own_isSome {v : V} {r : (protoOf F E).Role} (h : rho.ownKey v ∈ rho.sel r)
-    (d : (protoOf F E).VoteData) :
-    (rho.voteIO v).own r d = some (rho.issue (rho.ownKey v, r, d)) :=
-  (rho.voteIO_own_eq_some_iff v r d _).2 ⟨h, rfl⟩
+/-- A selected node's own proofs are the run's. -/
+theorem membership_own_eq {v : V} {r : (protoOf F E).Role} (h : rho.ownKey v ∈ rho.sel r) :
+    (rho.membership v).own r = some (rho.proof r (rho.ownKey v)) := by
+  simp [membership, h]
 
 omit [DecidableEq V] in
-/-- **Own evidence verifies.** Under `VoteVerification`, evidence the own issuer gives for a
-canonical own claim (the data claims the node's own key in that role) passes every node's
-check. -/
-theorem voteIO_own_check (hvv : rho.VoteVerification) {v : V} {r : (protoOf F E).Role}
-    {d : (protoOf F E).VoteData} {z : (protoOf F E).Token}
-    (hz : (rho.voteIO v).own r d = some z)
-    (hc : (protoOf F E).claim d = some (rho.ownKey v, r)) (w : V) :
-    (rho.voteIO w).check (rho.ownKey v) r d z = true := by
-  obtain ⟨hs, rfl⟩ := (rho.voteIO_own_eq_some_iff v r d z).1 hz
-  exact (hvv.2 _ _ _ _).2 ⟨hc, hs, rfl⟩
+/-- An own proof is the run's, and the node is selected. -/
+theorem membership_own_eq_some {v : V} {r : (protoOf F E).Role} {f : (protoOf F E).Body → Nat}
+    (h : (rho.membership v).own r = some f) :
+    rho.ownKey v ∈ rho.sel r ∧ f = rho.proof r (rho.ownKey v) := by
+  by_cases hs : rho.ownKey v ∈ rho.sel r
+  · rw [rho.membership_own_eq hs] at h; exact ⟨hs, (Option.some.inj h).symm⟩
+  · simp [membership, hs] at h
+
+omit [DecidableEq V] in
+/-- A node's check accepts exactly the proof of a selected key. -/
+theorem membership_check_iff (v : V) (k : Fin (Fintype.card V)) (r : (protoOf F E).Role)
+    (b : (protoOf F E).Body) (z : Nat) :
+    (rho.membership v).check k r b z = true ↔ k ∈ rho.sel r ∧ z = rho.proof r k b := by
+  simp [membership]
 
 end Run
 end Consensus.Model

@@ -51,7 +51,7 @@ def proto (pub : Public) : Protocol pub Unit where
   selSpec := fun r => if r then .sized 1 else .fixed Finset.univ
   role := fun _ => false
   duties := fun t => [t]
-  init := fun _ _ _ => ()
+  init := fun _ _ => ()
   clock := fun _ _ _ => ()
   act := fun _ _ => ((), [(.data (), [])])
   gossip := fun _ _ => []
@@ -59,72 +59,49 @@ def proto (pub : Public) : Protocol pub Unit where
   recordOwn := fun _ _ _ => ()
   durable := fun _ => ()
   restore := fun _ _ _ => ()
-  tokensCover := ⟨⟨fun x => absurd x.2 (by simp), fun x => absurd x.2 (by simp)⟩⟩
   out := fun _ _ => []
   conflicts := fun _ _ => false
 
 /-- The test family. -/
 def family : ProtocolFamily schema := proto
 
-/-- Data depends on a previously held item; items have no dependency. -/
-def dependentProto : Protocol ⟨1, 1, by decide, 1, by decide⟩ Unit :=
-  { proto ⟨1, 1, by decide, 1, by decide⟩ with
-    dependencies := {
-      ready := fun held (o : Obj 1 Bool Unit Unit) => match o.msg with
-        | .item _ => true
-        | .data _ => held.any fun p => p.item?.isSome
-      mono := by
-        intro held held' o hsub h
-        split at h
-        · rfl
-        · simp only [List.any_eq_true] at h ⊢
-          obtain ⟨p, hp, hr⟩ := h
-          exact ⟨p, hsub hp, hr⟩ } }
-
-/-- Dependencies must precede a release; later candidates cannot retroactively enable it. -/
-theorem release_dependency_order :
-    let parent : dependentProto.Object := .mk .none (.item ()) []
-    let child : dependentProto.Object := .mk .none (.data ()) []
-    (releaseAll dependentProto (fun _ => 0) 0 ⟨(), []⟩ [child, parent]).2 = [parent] ∧
-    (releaseAll dependentProto (fun _ => 0) 0 ⟨(), []⟩ [parent, child]).2 = [parent, child] := by
+/-- An object goes out only after everything it carries: a later candidate cannot enable an earlier
+one. -/
+theorem release_carried_order :
+    let P := proto ⟨1, 1, by decide⟩
+    let parent : P.Object := .mk .none (.item ()) []
+    let child : P.Object := .mk .none (.data ()) [parent]
+    (releaseAll P (fun _ => 0) 0 ⟨(), []⟩ [child, parent]).2 = [parent] ∧
+    (releaseAll P (fun _ => 0) 0 ⟨(), []⟩ [parent, child]).2 = [parent, child] := by
   decide
 
-/-- One selected duty emits a batch; data needs an earlier item release. -/
+/-- One selected duty emits a batch, in an order that depends on its time; the data object carries
+the item object of key `0`. -/
 def batchProto (pub : Public) : Protocol pub Unit :=
+  let child : Msg Unit Unit × List (Obj pub.n Bool Unit Unit) :=
+    (.data (), if h : 0 < pub.n then [.mk (.signed ⟨0, h⟩ false) (.item ()) []] else [])
   { proto pub with
     Duty := Time
-    act := fun _ (t : Time) => ((), if t = 0 then [(.item (), []), (.data (), [])]
-      else [(.data (), []), (.item (), [])])
-    dependencies := {
-      ready := fun held o => match o.msg with
-        | .item _ => true
-        | .data _ => held.any fun p => p.item?.isSome
-      mono := by
-        intro held held' o hsub h
-        split at h
-        · rfl
-        · simp only [List.any_eq_true] at h ⊢
-          obtain ⟨p, hp, hr⟩ := h
-          exact ⟨p, hsub hp, hr⟩ } }
+    act := fun _ (t : Time) => ((),
+      if t = 0 then [(.item (), []), child] else [child, (.item (), [])]) }
 
-/-- Batch order is observable through the duty interface: parent-first releases both;
-child-first refuses the child without retry. Unselected duties release neither. -/
-theorem signed_batch_dependency_order :
-    let rho : Run (O := schema) batchProto (Env.mk 1 (by decide) 1 (by decide) (fun _ _ => true)) :=
+/-- Batch order is observable through the duty interface: carried-first releases both;
+carrier-first refuses the carrier without retry. An unselected duty releases neither. -/
+theorem signed_batch_carried_order :
+    let rho : Run (O := schema) batchProto (Env.mk 1 (by decide) (fun _ _ => true)) :=
       Run.mk (fun _ => ∅) monotone_const 1 [] (pkiFin 1) (fun _ => Finset.univ)
-        (fun _ _ => []) (fun _ _ => []) (fun _ => 0) (fun q => q.2.2.elim) (fun _ _ => false)
+        (fun _ _ => []) (fun _ _ => []) (fun _ => 0) (fun _ _ _ => 0)
     let parent := Obj.mk (.signed (0 : Fin 1) false) (.item ()) []
-    let child := Obj.mk (.signed (0 : Fin 1) false) (.data ()) []
+    let child := Obj.mk (.signed (0 : Fin 1) false) (.data ()) [parent]
     (rho.dutyStep 0 ⟨(), []⟩ (0 : Time)).2 = [parent, child] ∧
     (rho.dutyStep 0 ⟨(), []⟩ (1 : Time)).2 = [parent] ∧
     ({ rho with sel := fun _ => ∅ }.dutyStep 0 ⟨(), []⟩ (0 : Time)).2 = [] := by
   simp [Run.dutyStep, Run.signedCandidate, Run.ownKey, batchProto, proto, protoOf,
-    releaseAll, releasable, Obj.carried, Model.closure, Obj.parts, Obj.item?,
-    Obj.msg, pkiFin]
+    releaseAll, releasable, Obj.carried, Model.closure, Obj.parts, Obj.parts.partsList, pkiFin]
   exact ⟨rfl, rfl⟩
 
 /-- Two validators, always awake, `Δ = 3`, `GST = 4`. -/
-def env : Env (Fin 2) := ⟨3, by decide, 3, by decide, fun _ _ => true⟩
+def env : Env (Fin 2) := ⟨3, by decide, fun _ _ => true⟩
 
 /-- An admissible selection: every key in role `false`, key `0` in role `true`. -/
 def sel : Bool → Finset (Fin (Fintype.card (Fin 2))) :=
@@ -154,7 +131,7 @@ theorem sel_valid (rho : Run family env) (h : rho.sel = sel) : rho.SelValid := b
 survives restarts and is available to the next clock. -/
 def relayedRun : Run family env :=
   Run.mk (fun _ => ∅) monotone_const 5 [.restart 0 3] (pkiFin 2) sel (fun _ _ => [])
-      (fun _ t => if t = 2 then [42] else []) (fun _ => 0) (fun q => q.2.2.elim) (fun _ _ => false)
+      (fun _ t => if t = 2 then [42] else []) (fun _ => 0) (fun _ _ _ => 0)
 
 theorem injected_held : CommLog.TxHeld relayedRun.log 0 42 3 :=
   ⟨2, by decide, by decide, by simp [relayedRun, Run.log, Run.inbox]⟩
@@ -193,12 +170,12 @@ admissible selection but violates `Credentials`. -/
 def forgedRun : Run family env :=
   Run.mk (fun _ => ∅) monotone_const 5
       [.deliver 0 (.mk (.signed 1 true) (.data ()) []) 0] (pkiFin 2) sel
-      (fun _ _ => []) (fun _ _ => []) (fun _ => 0) (fun q => q.2.2.elim) (fun _ _ => false)
+      (fun _ _ => []) (fun _ _ => []) (fun _ => 0) (fun _ _ _ => 0)
 
 theorem forged_role_invalid : forgedRun.SelValid ∧ ¬ forgedRun.Credentials := by
   refine ⟨sel_valid _ rfl, ?_⟩
   intro h
-  have := h.2 0 0 _ 0 rfl _ (.refl _) 1 true rfl (fun _ _ => rfl)
+  have := h 0 0 _ 0 rfl _ (.refl _) 1 true rfl (fun _ _ => rfl)
   simp [forgedRun, sel] at this
 
 /-- Hence a forged role makes the run invalid. -/
@@ -251,15 +228,15 @@ theorem conflictsTrue_releases_unsigned_only {V : Type} [Fintype V] [DecidableEq
 conflicts with itself, and that candidate is the duty's refusal, so a run executing this duty
 has no idle guard. -/
 theorem conflictsTrue_guard_fires :
-    let rho : Run (O := schema) familyC (Env.mk 1 (by decide) 1 (by decide) (fun _ _ => true)) :=
+    let rho : Run (O := schema) familyC (Env.mk 1 (by decide) (fun _ _ => true)) :=
       Run.mk (fun _ => ∅) monotone_const 1 [] (pkiFin 1) (fun _ => Finset.univ)
-        (fun _ _ => []) (fun _ _ => []) (fun _ => 0) (fun q => q.2.2.elim) (fun _ _ => false)
+        (fun _ _ => []) (fun _ _ => []) (fun _ => 0) (fun _ _ _ => 0)
     let c := Obj.mk (.signed (0 : Fin 1) false) (.data ()) []
     (rho.dutyStep 0 ⟨(), []⟩ (0 : Time)).2 = [c] ∧
       rho.dutyRefusals 0 ⟨(), []⟩ (0 : Time) = [c] := by
   simp [Run.dutyStep, Run.dutyRefusals, Run.signedCandidate, Run.ownKey, familyC, protoC, proto,
     protoOf, releaseAll, guardRefusals, releasable, protects, Obj.carried, Model.closure,
-    Obj.signer?, Obj.auth, pkiFin, DependencyPolicy.trivial]
+    Obj.signer?, Obj.auth, pkiFin]
   rfl
 
 /-- Protection fires on own candidates only: a candidate signed by key `1`
@@ -290,7 +267,7 @@ def seqProto (pub : Public) : Protocol pub Unit where
   selSpec := fun _ => .fixed Finset.univ
   role := id
   duties := fun _ => [false, true]
-  init := fun _ _ _ => 0
+  init := fun _ _ => 0
   clock := fun s _ _ => s
   act := fun s d => (if d then s else s + 1, [(.data s, [])])
   gossip := fun _ _ => []
@@ -298,7 +275,6 @@ def seqProto (pub : Public) : Protocol pub Unit where
   recordOwn := fun s _ _ => s + 10
   durable := fun _ => ()
   restore := fun _ _ _ => 0
-  tokensCover := ⟨⟨fun x => absurd x.2 (by simp), fun x => absurd x.2 (by simp)⟩⟩
   out := fun _ _ => []
   conflicts := fun _ _ => false
 

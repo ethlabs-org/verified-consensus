@@ -52,7 +52,7 @@ theorem final_record_att {s : Nat} {L : Local ep p} (hF : FinalOK s L) (ht : L.a
     have hF' : ¬ Forwarding o := by
       rintro ⟨t, h | ⟨m', h⟩⟩ <;> rw [hm] at h <;> cases h
     have hM : ¬ missingDependency L o := by
-      rintro ⟨i, hi, -⟩; rw [hm] at hi; cases hi
+      rintro ⟨i, _, _, _, hi, -⟩; rw [hm] at hi; cases hi
     unfold ingest
     by_cases hS : o ∈ L.seen
     · simp only [hF', hS, ↓reduceIte]

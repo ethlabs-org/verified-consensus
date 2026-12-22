@@ -102,7 +102,7 @@ theorem ingest_ac (L : Local ep p) {o : Object p.n} {m : Message p.n}
   have hF : ¬ Forwarding o := by
     rintro ⟨t, h | ⟨m', h⟩⟩ <;> rw [hm] at h <;> cases h
   have hM : ¬ missingDependency L o := by
-    rintro ⟨i, hi, -⟩; rw [hm] at hi; cases hi
+    rintro ⟨i, _, _, _, hi, -⟩; rw [hm] at hi; cases hi
   unfold ingest
   by_cases hS : o ∈ L.seen
   · simp only [hF, hS, ↓reduceIte]; exact Or.inl (Quietly.refl L)
@@ -130,9 +130,6 @@ theorem Quietly.lockSlot {L U : Local ep p} (h : Quietly L U) {s : Nat}
 /-- Roots `R` name no held block below the clock's slot. -/
 def RootOK (L : Local ep p) (R : Nat → Prop) : Prop :=
   ∀ r, R r → ∀ P ∈ L.node.fg.tree, P.root = r → (params L).slot L.time ≤ P.slot
-
-theorem rootOK_iff {L : Local ep p} {R : Nat → Prop} : RootOK L R ↔
-    ∀ r, R r → ∀ P ∈ L.node.fg.tree, P.root = r → (params L).slot L.time ≤ P.slot := Iff.rfl
 
 /-- **A retry after a calm step is quiet**, and the node stays final apart from its outbox. -/
 theorem retry_after_calm {R : Nat → Prop} {s : Nat} {L V : Local ep p} (hF : FinalOK s L)
@@ -318,7 +315,7 @@ theorem ingest_final {s : Nat} {L : Local ep p} (hF : FinalOK s L) (o : Object p
     have hF' : ¬ Forwarding o := by
       rintro ⟨t, h | ⟨m', h⟩⟩ <;> rw [hfw] at h <;> cases h
     have hM : ¬ missingDependency L o := by
-      rintro ⟨i, hi, -⟩; rw [hfw] at hi; cases hi
+      rintro ⟨i, _, _, _, hi, -⟩; rw [hfw] at hi; cases hi
     unfold ingest
     by_cases hS : o ∈ L.seen
     · simp only [hF', hS, ↓reduceIte]; exact Quietly.refl L

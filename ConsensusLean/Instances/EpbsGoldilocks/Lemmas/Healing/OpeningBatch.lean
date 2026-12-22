@@ -59,18 +59,6 @@ def LiveLockOrigins (r : (epbsSystem ep V).Run) (B : Beacon (Fintype.card V)) (y
           CompatibleNodes r ⟨B.root, .pending⟩ w)) ∨
       CompatibleNodes r ⟨B.root, .pending⟩ l.target
 
-theorem liveLockOrigins_iff {B : Beacon (Fintype.card V)} {y : V} :
-    LiveLockOrigins r B y ↔
-    let t := slotStart r B.slot + 6 * r.1.ΔAC
-    ∀ j, r.2.events[j]? = some (.tick y t) →
-      ∀ l ∈ (Reads.atCut r y j).node.ac.locks,
-        (Family.params (Reads.atCut r y j)).slot t ≤ l.expiry →
-        (∃ v i p m w, i < j ∧ r.2.point.HonestAt v (evtTime r i) ∧
-          ConfirmedEventAt r v i p w m ∧ RunExtends r l.target w ∧
-          ((slotStart r B.slot < evtTime r i ∧ m < B.slot) ∨
-            CompatibleNodes r ⟨B.root, .pending⟩ w)) ∨
-        CompatibleNodes r ⟨B.root, .pending⟩ l.target := Iff.rfl
-
 /-- **The opening batch call's evidence, consumer form** (the `input` of
 `protectedPrefixAt_batch_targets` for reader `y`): the floor at the deadline's end cut covers the
 opening, or at the reader's regular call each live pre-call lock has an indexed origin satisfying
@@ -150,8 +138,7 @@ private theorem drainedAt_le {g aR z T : Time} {u : Nat} (hD : DrainedAt ep r g 
   obtain ⟨q, hq, hqc, hqa⟩ := post_snapshot_event_of_reset hR (resetCut_lt_of_isReset hR)
   refine ⟨h1, h2, h3, ⟨?_, hR, haT, ⟨q, hq, hqc, hqa.trans haT⟩, hcatch,
     fun y k hy hk hkT => hrs y k hy hk (hkT.trans hTz)⟩, h5, hTz.trans h6⟩
-  exact ⟨hnet.deltaF,
-    fun x i m hx hs y j hy hc hjT hd => hnet.message x i m hx hs y j hy hc (hjT.trans hTz) hd,
+  exact ⟨fun x i m hx hs y j hy hc hjT hd => hnet.message x i m hx hs y j hy hc (hjT.trans hTz) hd,
     fun x i B hx hs y j hy hc hjT hd => hnet.block x i B hx hs y j hy hc (hjT.trans hTz) hd,
     fun x i a hx hs y j hy hc hjT hd => hnet.signedRow x i a hx hs y j hy hc (hjT.trans hTz) hd⟩
 
@@ -257,7 +244,7 @@ the opening for `m = B.slot` (unanimity) and extends it for `m = B.slot + 1` (`o
 For `m < B.slot`, after the drain time the confirmation carry (`carriedOn_confLock_drained`,
 clause 2) puts it below the honest opening casts; before the drain time the lock of its slot held
 at the end of the writing event is below the opening (`preDrain_lock_below_opening`). -/
-theorem liveLockOrigins_of_drained (hclean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem liveLockOrigins_of_drained [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
@@ -373,7 +360,7 @@ theorem liveLockOrigins_of_drained (hclean : CleanRun r) {g aR z : Time} {i : Na
 /-- **The opening batch's evidence in a drained run.** For a ready reader at the opening's regular
 deadline, the consumer-form batch evidence holds, given the opening's HEAD unanimity and the
 named input `LiveLockOrigins`. -/
-theorem openingBatchInputHeads_of_drained (hclean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem openingBatchInputHeads_of_drained [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)

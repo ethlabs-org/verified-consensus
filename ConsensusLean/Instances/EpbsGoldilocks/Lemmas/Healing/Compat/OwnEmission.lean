@@ -65,12 +65,6 @@ def EmitStep (A U : State sp.n) (es : List (AC.Em sp)) (m : Option (Message sp.n
     (∀ e ∈ es, ∀ h, e.msg = .head h → ∃ q ∈ qs, q.emittedHead = some h) ∧
     ∀ e ∈ U.heads, e ∈ A.heads ∨ m = some (.head e.1) ∨ ∃ q ∈ qs, q.emittedHead = some e.1
 
-theorem emitStep_iff {A U : State sp.n} {es : List (AC.Em sp)} {m : Option (Message sp.n)} :
-    EmitStep A U es m ↔ ∃ qs, U.tallies = qs ++ A.tallies ∧
-      (∀ e ∈ es, ∀ h, e.msg = .head h → ∃ q ∈ qs, q.emittedHead = some h) ∧
-      ∀ e ∈ U.heads, e ∈ A.heads ∨ m = some (.head e.1) ∨
-        ∃ q ∈ qs, q.emittedHead = some e.1 := Iff.rfl
-
 private theorem EmitStep.of_eq {A U : State sp.n} {m : Option (Message sp.n)}
     (ht : U.tallies = A.tallies) (hh : U.heads = A.heads) : EmitStep A U [] m :=
   ⟨[], ht, fun _ h => (List.not_mem_nil h).elim, fun _ he => Or.inl (hh ▸ he)⟩
@@ -390,65 +384,8 @@ private theorem eOut_see (L : Local ep p) (o : Wire.Object p.n) (rl : List (Wire
 
 private theorem eOut_ingest (L : Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) : EOut L (ingest L o ds) [] := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact .refl _
-  split
-  · exact .refl _
-  split
-  · exact .refl _
-  split
-  · exact .of_eq rfl (fun _ h => h) rfl rfl fun _ h => h
-  have hS : EOut L {L with seen := o :: L.seen} [] :=
-    .of_eq rfl (fun _ h => List.mem_cons_of_mem _ h) rfl rfl fun _ h => h
-  split
-  · rename_i m hm
-    split
-    · rename_i ha
-      let L' : Local ep p := { L with
-        seen := o :: L.seen
-        relay := if ∀ x, m ≠ .observation x then o :: L.relay else L.relay }
-      refine (eOut_see L o _ : EOut L L' []).trans
-        (eOut_onMessage L' m fun a hma => ⟨o, List.mem_cons_self, ?_, ?_⟩)
-      · rw [hm, hma]
-      · subst hma; exact ha
-    · exact hS
-  · split
-    · rename_i a _ _
-      let L' : Local ep p := { L with
-        seen := o :: L.seen
-        relay := o :: L.relay }
-      refine (eOut_see L o (o :: L.relay) : EOut L L' []).trans
-        (.of_eq rfl (fun _ h => h) rfl rfl fun x hx => ?_)
-      change QHead (L'.outbox ++ _) x at hx
-      exact (qHead_append.mp hx).resolve_right fun ⟨_, h, _⟩ => by
-        cases h
-    · exact hS
-  · exact hS
-  · rename_i i hi
-    split
-    · rename_i k s dg ha hd
-      split
-      · let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let B := i.beacon ep.genesisRoot dg k
-        let decl := Function.update L.node.ac.declarations B.root
-          ⟨held, i.header.heads.support ∩ held⟩
-        let U : Local ep p := { L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}} }
-        have hU : EOut L U [] :=
-          hS.trans ⟨rfl, fun _ h => h, [], rfl, fun a ha => ha.elim Or.inl
-            (fun h => (RelHeadIn.nil h).elim), fun e he _ => Or.inl he⟩
-        let W := publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)
-        have hw : EOut L W [] := hU.trans (eOut_onBlock U B)
-        change EOut L (if W.node.fg.blocks B.root = some B then _ else W) []
-        split
-        · exact hw.trans (.of_eq rfl (fun _ h => h) rfl rfl fun _ h => h)
-        · exact hw
-      · exact hS
-    · exact hS
+  -- STUB M3
+  sorry
 
 private theorem eOut_release (L : Local ep p) : EOut L (release L) [] := by
   unfold Family.release
@@ -694,13 +631,6 @@ private def OwnInv (v : V) (i : Nat) : Prop :=
   (∀ e ∈ L.node.ac.heads, e.1.signer = L.key →
     (∃ j < i, Em e.1 j) ∨ Wire.backed L.seen (.head e.1)) ∧
   ∀ j < i, ∀ τ, r.2.SendsAt v j τ → ∀ a, RelHeadIn (r.2.releasesAt j) a → ∃ j' ≤ j, Em a j'
-
-private theorem talliesAt_same {v : V} {j : Nat}
-    (h : (Reads.atCut r v (j + 1)).node.ac.tallies = (Reads.atCut r v j).node.ac.tallies) :
-    Reads.talliesAt r v j = [] := by
-  unfold Reads.talliesAt
-  dsimp only
-  rw [h, Nat.sub_self, List.take_zero, List.reverse_nil]
 
 private theorem ownInv_step {v : V} {i : Nat} {R : List (Wire.Object (Fintype.card V))}
     (ih : OwnInv r v i) (hE : EOut (Reads.atCut r v i) (Reads.atCut r v (i + 1)) R)

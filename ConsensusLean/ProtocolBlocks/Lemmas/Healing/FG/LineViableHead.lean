@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Certificates
 public import ConsensusLean.Instances.Goldilocks.Spec.FG.Store.View
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
@@ -25,13 +26,13 @@ open Consensus.Goldilocks
 
 variable {P : Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
 
-/-- **A line's top block is a viable head.** With fewer than `q` faulty validators, if every
-honest attestation of a held block above height `H` names a block compatible with `B`, `B` is
+/-- **A line's top block is a viable head.** If every certificate has an attestation in `G`, every
+attestation in `G` of a held block above height `H` names a block compatible with `B`, `B` is
 held above the finalized tip at state height at least `H + 1`, and no held block is more than one
 slot above `B`, then `B` is a viable head of the store's frame. -/
-theorem mem_viableHeads_of_line_top [P.fg.StockRule] (hr : st.Reachable acp₀) {Hs : Set (Fin P.n)}
-    (hq : Hsᶜ.ncard < P.fg.q) (H : Nat) {B : NodeBlock P ACP}
-    (hT : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, a.val ∈ Hs → H < a.h →
+theorem mem_viableHeads_of_line_top (hr : st.Reachable acp₀) {G : FG.Att P.n → Prop}
+    (hG : st.CertRows G) (H : Nat) {B : NodeBlock P ACP}
+    (hT : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, G a → H < a.h →
       ∀ E ∈ st.tree, E.root = a.T → st.Anc E B ∨ st.Anc B E)
     (hB : B ∈ st.tree) (hF : st.Anc st.F B) (hh : H + 1 ≤ (st.σ B.root).h)
     (hslot : ∀ Y ∈ st.tree, Y.slot ≤ B.slot + 1) : B ∈ st.toFrame.viableHeads := by
@@ -59,7 +60,7 @@ theorem mem_viableHeads_of_line_top [P.fg.StockRule] (hr : st.Reachable acp₀) 
     by_contra hn
     push Not at hn
     obtain ⟨Z, -, hZX, hZh, Y, hY, a, ha, haH, hah, haT⟩ :=
-      entry_att_of_lt hr (certRows_of_card hr hq) hX (st.hmax - 1) (by omega) (by omega)
+      entry_att_of_lt hr hG hX (st.hmax - 1) (by omega) (by omega)
     obtain ⟨E, hE, hEX, hEh, hET⟩ :=
       Goldilocks.Store.entry_at_height P ACP hr hX (h := st.hmax - 1) (by omega) (by omega)
     have hZT : (st.σ Z.root).Th = E.root := by
@@ -96,7 +97,7 @@ theorem mem_viableHeads_of_line_top [P.fg.StockRule] (hr : st.Reachable acp₀) 
   refine Or.inr ⟨by omega, Or.inr ?_⟩
   -- the justification is at `B`'s height, honestly targeted, so `B`'s own entry
   obtain ⟨Y, hY, a, ha, haH, haHa, haT⟩ :=
-    J_honest_att hr (certRows_of_card hr hq) (H := H) (by omega)
+    J_honest_att hr hG (H := H) (by omega)
   rcases hT Y hY a ha haH haHa st.J hJt haT.symm with hJB | hBJ
   · exact hJB
   obtain ⟨E, hE, hEB, hEh, hET⟩ :=

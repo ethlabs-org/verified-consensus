@@ -154,7 +154,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 /-- **The recorded domain at an honest HEAD cast, for a candidate of any height**
 (`cast_walk_domain_of_rows` with a high descendant `T` of the candidate, held early by an honest
 node, in place of the candidate's height bound). -/
-theorem cast_walk_domain_of_rows_supported (hv : (epbsSystem ep V).Valid r)
+theorem cast_walk_domain_of_rows_supported [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hnet : NetService r g z)
     {v : V} {j : Nat} {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
     {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a)
@@ -300,7 +300,7 @@ its slot, above the reset height by the drain's seed, unless a high left entry n
 source; the reset-family lock sources are comparable with the output by the confirmation's slot
 (`confirmation_resetSource_comparable`) or, for later slots, through their counted ballot and the
 earlier-ballot premise. -/
-theorem confLineDomain_confLock_of_prior (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem confLineDomain_confLock_of_prior [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) (hbu : 4 * r.1.ΔAC * u ≤ b + 1)
@@ -485,7 +485,7 @@ the status carry of the earlier ballots (`StatusPrior`), the output `⟨P, st⟩
 walk domain of every later honest cast holding `P`: the frozen witness is the output's honest
 supporter's target (high by the drain seed), above `P`'s child binding `st`, unless a high left
 entry needs its row's reset-lock source, which then lies above that child too. -/
-theorem statusDomainInput_confLock (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem statusDomainInput_confLock [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) (hbu : 4 * r.1.ΔAC * u ≤ b + 1)

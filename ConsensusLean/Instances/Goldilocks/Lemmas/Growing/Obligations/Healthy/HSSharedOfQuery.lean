@@ -17,8 +17,8 @@ The shared HS premises on the canonical growing trace with the time-indexed hone
 * `hsSharedUpTo_of_rows_at`: the shared HS premises through the horizon at a parametric `Δ_F`,
   from attestation service at `Δ_F` and the run’s quorum facts. A node honest at a restart is
   asleep one tick before it, hence restarts by `ḡ`.
-* `FinalQueryAt.hsSharedUpTo_at`, `FinalQueryAt.protoFGDelay_delivery_at`: the final query's
-  instance at the release hold `R·Δ_AC` and the FG delay `Δ_F,p + R·Δ_AC`. -/
+* `FinalQueryAt.hsSharedUpTo_at`, `FinalQueryAt.slowDur_delivery_at`: the final query's
+  instance at the release hold `R·Δ_AC` and the FG delay `Δ_F + R·Δ_AC`. -/
 
 namespace Consensus.Goldilocks.Obligations.Growing
 open AsChainShape Simulation Obligations
@@ -73,9 +73,9 @@ private theorem hsSharedUpTo_of_rows_at (run : (Sys (goldilocks S) V).Run)
     (noCollision : ¬ run.2.HashCollision)
     {g : Time} (K : Contract ProgressReq) (healthy : HealthyRun K run hn g run.2.horizon)
     {ΔF hold : Time}
-    (hrow : PSyncFGAttTransportAt S run.2
+    (hrow : FGAttServiceAt S run.2
         (simTraceAt S run.2 hn)
-        (honestKeysAt S run.2) ΔF hold)
+        (honestKeysAt S run.2) ΔF g hold)
     (hΔF : 0 < ΔF) (hhold : hold ≤ ΔF)
     (htd : 6 * (S.params
       (Model.pubOf run.1) hn).Δ + ΔF ≤
@@ -85,7 +85,7 @@ private theorem hsSharedUpTo_of_rows_at (run : (Sys (goldilocks S) V).Run)
       (honestKeysAt S run.2)
       (digestOf S run.2) g ΔF run.2.horizon hold := by
   have hnc := noCollRun_simTraceAt S run.2 hn valid noCollision
-  have hnet : run.2.log.PSync run.2.point g := (Model.sysOf_delivers_iff _ _ _ _).mp healthy.sync
+  have hnet : run.2.log.PSync run.2.point g := (Model.sysOf_delivers_iff _ _ _).mp healthy.sync
   have hawake : ∀ y t, y ∈ honestKeysAt S run.2 t →
       AC.gbar g ≤ t → t ≤ run.2.horizon →
       (simTraceAt S run.2 hn).awake y t := by
@@ -113,37 +113,38 @@ variable {S A V}
 
 /-- **The shared HS premises of a final query through its horizon** under growing faults, at GST
 `Q.gst`, the release hold `R·Δ_AC` of the contract's release gap `R = A.releaseGap` and the FG delay
-`Δ_F,p + R·Δ_AC` (`Δ_F,p = protoFGDelay (pubOf E)`), with the network's attestation service there
+`Δ_F + R·Δ_AC` (`Δ_F = slowDur (K S A) E`), with the network's attestation service there
 (`signed_row_service_psync_at` at `A.release_liveness`), the rise timeout
-`6Δ + Δ_F,p + R·Δ ≤ 4Δ·δ_t` (`protoFGDelay_delivery_of_fgDelay` and
+`6Δ + Δ_F + R·Δ ≤ 4Δ·δ_t` (`slowDur_delivery` and
 `ContractAssumptions.fgSlots_releaseGap_signGap_le`), and the digest of the run. -/
 theorem hsSharedUpTo_at
     (Q : FinalQueryAt S A V) :
     Healing.Growing.HSSharedUpTo Q.trace Q.keys (digestOf S Q.run.2) Q.gst
-      (protoFGDelay (Model.pubOf Q.run.1) + (A.releaseGap : Time) * Q.run.1.ΔAC)
+      (slowDur (K S A) Q.run.1 + (A.releaseGap : Time) * Q.run.1.ΔAC)
       Q.run.2.horizon ((A.releaseGap : Time) * Q.run.1.ΔAC) := by
-  have hp := protoFGDelay_pos (Model.pubOf Q.run.1)
+  have hp := slowDur_pos (K S A) Q.run.1
   have hΔ : 0 < Q.run.1.ΔAC := Q.run.1.ΔAC_pos
   have hR : (0 : Time) ≤ (A.releaseGap : Time) * Q.run.1.ΔAC :=
     mul_nonneg (Nat.cast_nonneg _) hΔ.le
-  have hd : 6 * Q.run.1.ΔAC + protoFGDelay (Model.pubOf Q.run.1) ≤
+  have hd : 6 * Q.run.1.ΔAC + slowDur (K S A) Q.run.1 ≤
       4 * Q.run.1.ΔAC * (A.fgSlots : Time) :=
-    protoFGDelay_delivery_of_fgDelay S A V Q.run Q.hn Q.healthy.fgDelay
+    slowDur_delivery A Q.run.1
   have hc : 4 * (A.fgSlots : Time) + (A.releaseGap : Time) ≤ 4 * (S.δt : Time) := by
     have := A.fgSlots_releaseGap_signGap_le
     exact_mod_cast (show 4 * A.fgSlots + A.releaseGap ≤ 4 * S.δt by omega)
   have hcΔ := mul_le_mul_of_nonneg_left hc hΔ.le
   exact hsSharedUpTo_of_rows_at S V Q.run Q.hn Q.valid Q.noCollision (K S A) Q.healthy
     (signed_row_service_psync_at S Q.run.2 Q.hn Q.valid
-      (releaseGapAt_of_assumptions A (Model.pubOf Q.run.1) Q.hn))
+      (releaseGapAt_of_assumptions A (Model.pubOf Q.run.1) Q.hn)
+      (slowDur_pos _ _) ((Model.sysOf_slowWithin_iff _ _ _).mp Q.healthy.slow))
     (by linarith) (by linarith)
     (by change 6 * Q.run.1.ΔAC + _ ≤ 4 * Q.run.1.ΔAC * (S.δt : Time); nlinarith)
 
-/-- **The FG transport of a final query** at its FG gap: `6Δ + Δ_F,p ≤ 4Δ·fgSlots`. -/
-theorem protoFGDelay_delivery_at
+/-- **The FG transport of a final query** at its FG gap: `6Δ + Δ_F ≤ 4Δ·fgSlots`. -/
+theorem slowDur_delivery_at
     (Q : FinalQueryAt S A V) :
-    6 * Q.params.Δ + protoFGDelay (Model.pubOf Q.run.1) ≤ 4 * Q.params.Δ * (A.fgSlots : Time) :=
-  protoFGDelay_delivery_of_fgDelay S A V Q.run Q.hn Q.healthy.fgDelay
+    6 * Q.params.Δ + slowDur (K S A) Q.run.1 ≤ 4 * Q.params.Δ * (A.fgSlots : Time) :=
+  slowDur_delivery A Q.run.1
 
 end FinalQueryAt
 

@@ -50,9 +50,11 @@ def epbsAdvert (ep : EpbsParams) : Advert where
   schedule and sleep rules, the table holds or a signature was forged, a membership credential
   failed, or the selection is inadmissible (`BindingFailure`).
 
-At least two FG slots is the standing bound of every `EpbsParams` (`two_le_fgSlots`). There is no
-further hypothesis. The laws of the trace and adequacy hold for every protocol of the model
-(`sysOf_laws`, `sysOf_adequate`) and are not restated.
+At least two FG slots is the standing bound of every `EpbsParams` (`two_le_fgSlots`). The one
+further hypothesis is that the FG quorum rule is the stock rule, `⌈2n/3⌉` signers; it weights FG
+votes only, and the HEAD and PTC committees and the release and payment counts keep their own.
+The laws of the trace and adequacy hold for every protocol of the model (`sysOf_laws`,
+`sysOf_adequate`) and are not restated.
 
 Liveness is about transactions submitted to awake, honest nodes, and it is met through beacon
 blocks alone: an honest proposer writes its mempool into the beacon block's input, which every
@@ -60,7 +62,7 @@ ledger reads, while an envelope's transactions enter a ledger only for a FULL bl
 envelope the reader holds. So the liveness this states promises nothing about payloads: it holds
 even if every payload is withheld. -/
 def EpbsGoldilocksCorrectAll : Prop :=
-  ∀ ep : EpbsParams,
+  ∀ ep : EpbsParams, (∀ gp, ep.quorum gp = .stock gp.n gp.hn) →
     let L := epbsLeaders ep
     let K := epbsAdvert ep
     K.params.OptimalFaultTolerance ∧

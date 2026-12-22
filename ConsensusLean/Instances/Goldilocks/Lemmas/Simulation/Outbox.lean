@@ -507,17 +507,6 @@ theorem pollRole_selected_of_not_vote {v : V} {b : Body} (hsel : rho.ownKey v �
   exact hsel
 
 omit [DecidableEq V] in
-/-- A poll object has no release dependency. -/
-theorem pollObj_ready (v : V) (held : List (Model.protoOf (compiled (goldilocks S)) E).Object)
-    (b : Body) :
-    (Model.protoOf (compiled (goldilocks S)) E).dependencies.ready held (pollObj S rho v b)
-        = true := by
-  change (dependencies _).ready _ (.mk (.signed _ (pollRole S.vote (pubOf E).n b)) (.data b) []) =
-    true
-  generalize pollRole S.vote (pubOf E).n b = r
-  cases r <;> cases b <;> rfl
-
-omit [DecidableEq V] in
 /-- The poll candidates are its ordinary body (the head of `pollPre`'s outbox), fresh wrappers
 and vote envelopes in queue order, then the held attestations it flushes. -/
 theorem act_poll_snd (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (t : Nat) :
@@ -701,9 +690,8 @@ theorem dutyStep_carried (v : V) (nd : Model.Node (Model.protoOf (compiled (gold
     · rename_i h
       simp only [Model.releaseAll, List.mem_singleton] at hc
       subst hc
-      have h1 := (Bool.and_eq_true_iff.1 h).1
-      unfold Model.releasable at h1
-      exact of_decide_eq_true (List.all_eq_true.1 h1 x hx)
+      unfold Model.releasable at h
+      exact of_decide_eq_true (List.all_eq_true.1 h x hx)
     · simp [Model.releaseAll] at hc
 
 omit [DecidableEq V] in
@@ -768,7 +756,7 @@ theorem dutyStep_poll_rel (v : V) (nd : Model.Node (Model.protoOf (compiled (gol
   split
   · exact List.mem_cons_self
   · rename_i h
-    exact absurd (Bool.and_eq_true_iff.2 ⟨hc, pollObj_ready S rho v _ b⟩) h
+    exact absurd hc h
 
 omit [DecidableEq V] in
 include hn in

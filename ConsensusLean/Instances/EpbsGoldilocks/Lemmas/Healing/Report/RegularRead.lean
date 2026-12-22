@@ -582,7 +582,8 @@ theorem final_anchor_reader_locks {g a z : Time} {B : Beacon (Fintype.card V)}
 
 /-- At the logged final-anchor close, either report on the fixed pending line
 or exhibit an earlier signed report strictly above the anchor's height. -/
-theorem finalAnchorReportCover_of_drained (g a z : Time) : FinalAnchorReportCover r g a z := by
+theorem finalAnchorReportCover_of_drained [ep.Stock] (g a z : Time) :
+    FinalAnchorReportCover r g a z := by
   refine (finalAnchorReportCover_iff r g a z).mpr ?_
   intro i B hh hP hs hgen hB hD hw hlogged y j q e ℓ _ htime hjz hy he _ hc hcall
   have hv := hh.1.1
@@ -648,7 +649,7 @@ theorem finalAnchorReportCover_of_drained (g a z : Time) : FinalAnchorReportCove
 /-- In the frame window the floor after a next-slot cast stays below the
 proposal, and the cast's actual call frame has the proposal as a viable head
 already held by the voter before its freeze. -/
-private theorem next_cast_window_line {g b : Time} {s₀ N M : Nat} {top : Prop}
+private theorem next_cast_window_line [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hnet : NetService r g b)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
@@ -716,7 +717,7 @@ private theorem next_cast_window_line {g b : Time} {s₀ N M : Nat} {top : Prop}
 /-- Slot unanimity propagates through the next slot's honest casts in the frame window.
 The recorded cast frame supplies the viable witness, and the earlier casts supply the
 comparable pre-walk locks. No drained reset is assumed. -/
-theorem nextBallotsAbove_of_frameWindow {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem nextBallotsAbove_of_frameWindow [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hnet : NetService r g b)
     (hb : b ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
@@ -875,7 +876,7 @@ theorem nextBallotsAbove_of_frameWindow {g b : Time} {s₀ N M : Nat} {top : Pro
 /-- In a warm frame window, slot unanimity gives the deadline unlock quorum without a drained
 reset: the close's floor bound applies to each earlier tally, and service puts the honest
 seats' actual casts in that tally's view. The same window propagates the line to the next slot. -/
-theorem closeStoredLocks_of_window_casts {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem closeStoredLocks_of_window_casts [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hnet : NetService r g b)
     (hb : b ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
@@ -995,7 +996,7 @@ theorem closeStoredLocks_of_window_casts {g b : Time} {s₀ N M : Nat} {top : Pr
 
 /-- Main's healing report input, from warm slot unanimity and the later fast-lock carry.
 The next-slot ancestry needed at the close is derived here, not a supplier premise. -/
-theorem acHealing_report_follow
+theorem acHealing_report_follow [ep.Stock]
     (heads : ∀ (r : (epbsSystem ep V).Run) g b, HealthyRun r g → NetService r g b →
       CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon → ∀ s₀ N M top J,
       FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J →

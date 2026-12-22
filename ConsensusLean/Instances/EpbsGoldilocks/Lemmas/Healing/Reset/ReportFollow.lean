@@ -46,16 +46,6 @@ def SameReaderReport (r : (epbsSystem ep V).Run) (s₀ N : Nat) : Prop :=
     ∃ e expiry, (eventLog r y j)[q]? = some e ∧
       (⟨⟨B.root, .pending⟩, B.slot, true, expiry⟩ : Lock) ∈ e.acPre.locks ∧ B.slot + 1 ≤ expiry
 
-theorem sameReaderReport_iff {s₀ N : Nat} : SameReaderReport r s₀ N ↔
-    ∀ i B, HonestProposal r i B → s₀ + 2 * ep.k ≤ B.slot → B.slot + 1 ≤ N →
-    ∀ y, r.2.point.HonestAt y (slotStart r (B.slot + 1) + 2 * r.1.ΔAC) →
-    ∃ j q Φ E R, ReportEntry r y j q Φ E ∧ R ∈ Φ.tree ∧ eraseBlock R = E ∧
-      R ∈ HonestBlocks r ∧ evtTime r j = slotStart r (B.slot + 1) + 2 * r.1.ΔAC ∧
-      Anc (HonestBlocks r) B R ∧
-      ∃ e expiry, (eventLog r y j)[q]? = some e ∧
-        (⟨⟨B.root, .pending⟩, B.slot, true, expiry⟩ : Lock) ∈ e.acPre.locks ∧
-          B.slot + 1 ≤ expiry := Iff.rfl
-
 /-- **`report_follow` for one run and window**, from the same-reader midpoint and the
 frame-window fast-lock carry: the conclusion of the `ACHealing.report_follow` field. -/
 theorem reportFollow_of_parts {g b : Time} {s₀ N M : Nat} {top : Prop}
@@ -106,14 +96,6 @@ def CloseViable (r : (epbsSystem ep V).Run) (B : Beacon (Fintype.card V)) : Prop
     (eventLog r y j)[q]? = some e → e.cut = .ac ℓ → ℓ.call = .toFG →
     B ∈ (fgBeforeCall r y j q).toFrame.viableHeads
 
-theorem closeViable_iff {B : Beacon (Fintype.card V)} : CloseViable r B ↔
-    ∀ y j q (e : LogEntry (Family.params (Reads.atCut r y j)))
-      (ℓ : ACLabel (epbsAC (Family.params (Reads.atCut r y j)))),
-      r.2.events[j]? = some (.tick y (slotStart r (B.slot + 1) + 2 * r.1.ΔAC)) →
-      r.2.point.HonestAt y (slotStart r (B.slot + 1) + 2 * r.1.ΔAC) →
-      (eventLog r y j)[q]? = some e → e.cut = .ac ℓ → ℓ.call = .toFG →
-      B ∈ (fgBeforeCall r y j q).toFrame.viableHeads := Iff.rfl
-
 /-- **Named input: the close tick installs `B`'s regular fast lock** (the conclusion of D2's
 `final_anchor_regular_lock`, whose HEAD premise is `HeadsTargetProposal r B`): the first logged
 call of every honest close tick of `B` leaves `B`'s PENDING fast lock of slot `B.slot`,
@@ -124,13 +106,6 @@ def CloseLock (r : (epbsSystem ep V).Run) (B : Beacon (Fintype.card V)) : Prop :
     ∃ e expiry, (eventLog r y j)[0]? = some e ∧
       (⟨⟨B.root, .pending⟩, B.slot, true, expiry⟩ : Lock) ∈ e.acPost.locks ∧
       B.slot + 1 ≤ expiry
-
-theorem closeLock_iff {B : Beacon (Fintype.card V)} : CloseLock r B ↔
-    ∀ y j, r.2.events[j]? = some (.tick y (slotStart r (B.slot + 1) + 2 * r.1.ΔAC)) →
-      r.2.point.HonestAt y (slotStart r (B.slot + 1) + 2 * r.1.ΔAC) →
-      ∃ e expiry, (eventLog r y j)[0]? = some e ∧
-        (⟨⟨B.root, .pending⟩, B.slot, true, expiry⟩ : Lock) ∈ e.acPost.locks ∧
-        B.slot + 1 ≤ expiry := Iff.rfl
 
 /-- **The same-reader midpoint from the close inputs** (D2's
 `same_reader_report_of_close_inputs`): in a warm window of a healthy run, a close lock and close
@@ -191,7 +166,7 @@ theorem proposalAcceptHeight_iff {B : Beacon (Fintype.card V)} : ProposalAcceptH
 /-- **The proposal is a viable head at every call store of the close event** (D2's
 `rooted_viable_at_close_of_signed_admission`), in a frame window of a healthy, served run. At
 `p = 0` this roots `B` in the reader's store at the start of the close tick. -/
-theorem closeViable_at_of_proposalHeight {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem closeViable_at_of_proposalHeight [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hnet : NetService r g b)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
@@ -226,7 +201,7 @@ theorem closeViable_at_of_proposalHeight {g b : Time} {s₀ N M : Nat} {top : Pr
       linarith only [hstep, hΔ])
 
 /-- **Close viability from the proposal height** in a frame window of a healthy, served run. -/
-theorem closeViable_of_proposalHeight {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem closeViable_of_proposalHeight [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hnet : NetService r g b)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
@@ -234,17 +209,6 @@ theorem closeViable_of_proposalHeight {g b : Time} {s₀ N M : Nat} {top : Prop}
     (hBN : B.slot + 1 ≤ N) (hph : ProposalAcceptHeight r B) : CloseViable r B :=
   fun _ _ _ _ _ hj hy he _ _ => closeViable_at_of_proposalHeight hh hnet hW hg hNb hB hs hBN hph
     hj hy (List.getElem?_eq_some_iff.mp he).1
-
-/-- **The post-tick floor is below `B` while the event-end justification is below `B`'s height**
-(D2's `close_floor_anc_of_low_justification` at the event-end store, `CallReplayFull`). -/
-theorem closePostFloor_of_low_justification {g : Time} (hh : HealthyRun r g) {x : V} {k q : Nat}
-    {B : Beacon (Fintype.card V)} (hq : q < (eventLog r x k).length)
-    (hx : r.2.point.HonestAt x (evtTime r k)) (hB : B ∈ (fgBeforeCall r x k q).tree)
-    {y : V} {i : Nat} (hi : i < r.2.events.length) (hy : r.2.point.HonestAt y (evtTime r i))
-    (hlow : (Reads.atCut r y (i + 1)).node.fg.hj < ((fgBeforeCall r x k q).σ B.root).h) :
-    Anc (HonestBlocks r) (Reads.atCut r y (i + 1)).node.fg.F B := by
-  rw [← CallReplayFull (r := r) y i] at hlow ⊢
-  exact close_floor_anc_of_low_justification hh hq hx hB hi hy hlow
 
 open Goldilocks in
 /-- **The post-event floor of an honest reader is below a block at the window's height.** Let
@@ -255,7 +219,7 @@ pair is at most its own justified height at the signing call (`fin_le_hj_of_sign
 is in the window, or before it, and then below the signer's tick at the window's start; the
 window bounds both by `M - 2` below the top and by `M - 1` at the top. No honesty of `y` after
 the event is used. -/
-theorem closePostFloor_of_frameWindow {g lo hi : Time} {M : Nat} {top : Prop}
+theorem closePostFloor_of_frameWindow [ep.Stock] {g lo hi : Time} {M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hW : FrameWindow r lo hi M top J)
     {x : V} {k q : Nat} {B : Beacon (Fintype.card V)} (hq : q < (eventLog r x k).length)
     (hx : r.2.point.HonestAt x (evtTime r k)) (hB : B ∈ (fgBeforeCall r x k q).tree)
@@ -321,7 +285,7 @@ theorem closePostFloor_of_frameWindow {g lo hi : Time} {M : Nat} {top : Prop}
 
 /-- **The post-tick floor at the close of a proposal**, from its accepted height, in a frame
 window through the close of the last slot `N`. -/
-theorem closePostFloor_of_proposalHeight {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem closePostFloor_of_proposalHeight [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
@@ -378,66 +342,11 @@ theorem closeStoredLocks_iff {B : Beacon (Fintype.card V)} : CloseStoredLocks r 
           Extends (eraseFrame (Reads.atCut r y j).node.fg.toFrame) l.target
             ⟨B.root, .pending⟩ := Iff.rfl
 
-/-- **The close reader's live locks are comparable with the proposal**, from S4's
-`readerLocks_at_tick_node` (every stored lock at the close tick is run-comparable with
-`⟨B, PENDING⟩`) and D2's `close_stored_locks_of_nodesComparable`, given the proposal in the
-reader's frame at the close. The inputs are S4's: the honest half of the committees from
-`B.slot`, the HEAD carry of slots `B.slot` and `B.slot + 1`, and the unlock quorum of the
-reader's deadline tally. -/
-theorem closeStoredLocks_of_readerLocks {g : Time} (hh : HealthyRun r g)
-    {B : Beacon (Fintype.card V)} (hBH : B ∈ HonestBlocks r)
-    (hg : max g 0 ≤ slotStart r B.slot) (hF : CommitteeHonestHalf r B.slot)
-    (hNext : ∀ a j, EmittedAt r a j → r.2.point.HonestAt (r.2.key a.signer) r.2.horizon →
-      a.signer ∈ r.2.sel (.c1 a.slot) → B.slot ≤ a.slot → a.slot ≤ B.slot + 1 →
-      RunExtends r ⟨B.root, .pending⟩ a.target)
-    (hUnl : ∀ v kD, r.2.events[kD]? = some (.tick v (slotStart r (B.slot + 1) + r.1.ΔAC)) →
-      ∀ (q : Tally (Fintype.card V)) j', j' < kD + 1 → q ∈ Reads.talliesAt r v j' →
-      q.kind = .voter → q.slot = B.slot →
-      ∀ st : Goldilocks.Store (Family.params (Reads.atCut r v (kD + 1))).toParams
-          (Header (Fintype.card V)),
-        st.Reachable (epbsAC (Family.params (Reads.atCut r v (kD + 1)))).genesisPayload →
-        BoundTree st.tree → q.frame = eraseFrame st.toFrame →
-        st.tree ⊆ (Reads.atCut r v (kD + 1)).node.fg.tree →
-        B ∈ st.tree ∧ st.Anc st.F B ∧ ∃ H : Finset (Fin (Fintype.card V)),
-          (Family.params (Reads.atCut r v (kD + 1))).committeeSize ≤ 2 * H.card ∧
-          ∀ k ∈ H, ∃ c ∈ q.heads.support, c ∈ q.heads.held ∧ c.signer = k ∧
-            Extends q.frame ⟨B.root, .pending⟩ c.target)
-    (hmem : ∀ y j, r.2.events[j]? = some (.tick y (slotStart r (B.slot + 1) + 2 * r.1.ΔAC)) →
-      r.2.point.HonestAt y (slotStart r (B.slot + 1) + 2 * r.1.ΔAC) →
-      B ∈ (Reads.atCut r y j).node.fg.toFrame.tree) :
-    CloseStoredLocks r B := by
-  refine closeStoredLocks_iff.mpr fun y j hj hy => ?_
-  have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-  have hjl := (List.getElem?_eq_some_iff.mp hj).1
-  have hjt : evtTime r j = slotStart r (B.slot + 1) + 2 * r.1.ΔAC := Family.evtTime_of hj
-  have hjz : evtTime r j ≤ r.2.horizon := by
-    rw [Family.evtTime_of (List.getElem?_eq_getElem hjl)]
-    exact (hh.1.1.in_horizon _ (List.getElem_mem hjl)).2
-  have hstep : slotStart r (B.slot + 1) = slotStart r B.slot + 4 * r.1.ΔAC := by
-    simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
-  let t := slotStart r (B.slot + 1) + r.1.ΔAC
-  have htz : t ≤ r.2.horizon := by
-    have : t ≤ evtTime r j := by rw [hjt]; simp only [t]; linarith only [hΔ]
-    exact this.trans hjz
-  have hgt : max g 0 ≤ t := by simp only [t]; linarith only [hg, hstep, hΔ]
-  have hyt : r.2.point.HonestAt y t :=
-    fun hf => hy (r.2.point.faultyAt_mono (by simp only [t]; linarith only [hΔ]) hf)
-  have hv : r.2.ExecutionValid := hh.1.1
-  obtain ⟨kD, hkD, hkDe⟩ := List.getElem_of_mem (hv.tick_total y t ((le_max_right g 0).trans hgt)
-    htz hyt (hh.2.2.2.1.2 y t hgt htz hyt))
-  have hkD' : r.2.events[kD]? = some (.tick y t) := hkDe ▸ List.getElem?_eq_getElem hkD
-  have hcmp := readerLocks_at_tick_node hh.1.1 hh.1.2 hh.2.2 hBH (P := ⟨B.root, .pending⟩) rfl hF
-    (by simpa only [slotStart] using hg) (v := y) (kD := kD) (jT := j)
-    (by simpa only [t, slotStart] using hkD') (by simpa only [slotStart] using hj)
-    (by simpa only [slotStart] using hy) hNext (hUnl y kD hkD')
-  exact close_stored_locks_of_nodesComparable hh.1 hjl (hjt ▸ hy) (hmem y j hj hy)
-    fun l hl _ _ => hcmp l hl
-
 /-- **The close lock of a warm honest proposal** (D2's `final_anchor_regular_lock_of_emitted`),
 in a frame window through the close of the last slot: the proposal is rooted
 in the reader's store at the close (`closeViable_at_of_proposalHeight`), the post-tick floor
 is below it (`closePostFloor_of_proposalHeight`), and every HEAD of its slot targets it. -/
-theorem closeLock_of_proposalHeight {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem closeLock_of_proposalHeight [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hnet : NetService r g b)
     (hb : b ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
@@ -483,7 +392,7 @@ theorem closeLock_of_proposalHeight {g b : Time} {s₀ N M : Nat} {top : Prop}
 heights, the HEAD targets and the close readers' stored locks of the warm honest proposals,
 and the frame-window fast-lock carry: the `ACHealing.report_follow` field for one run and
 window. -/
-theorem reportFollow_of_close_inputs {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem reportFollow_of_close_inputs [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hnet : NetService r g b)
     (hcatch : CatchRun r g (2 * r.1.ΔAC)) (hb : b ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
@@ -516,7 +425,7 @@ theorem reportFollow_of_close_inputs {g b : Time} {s₀ N M : Nat} {top : Prop}
 /-- **`report_follow` for one run and window from the HEAD targets, the close readers' stored
 locks and the fast-lock carry**: `reportFollow_of_close_inputs`, with the proposal heights from
 D2's `own_proposal_height_index_of_healthy`. -/
-theorem reportFollow_of_heads_locks {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem reportFollow_of_heads_locks [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hnet : NetService r g b)
     (hcatch : CatchRun r g (2 * r.1.ΔAC)) (hb : b ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)

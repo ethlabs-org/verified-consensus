@@ -14,7 +14,7 @@ without assuming any AC message type or that the chosen polls suffice to release
 namespace Consensus.Goldilocks.NodeAsChainShape
 
 open Blocks Shape
-open Model (Public Msg DependencyPolicy)
+open Model (Public Msg)
 
 variable {P : Params} {A : NodeAC P} {K I B O S : Type}
 
@@ -217,10 +217,9 @@ noncomputable def chainTo {Payload : Type} (header : NodeBlock P Payload → Hea
           | some bp => chainTo header blocks fuel bp
           | none => []) ++ [header b]
 
-/-- Shape operations with a fixed wire type and an explicit state type; `Tok` and `D` are the
-vote-authentication evidence and vote data (`Model.VoteIO`) given to `init`. -/
-structure Ops (n : Nat) (K I B O State Tok D : Type) where
-  init : Fin n → (ShapeRole K → Bool) → Model.VoteIO Tok (ShapeRole K) D n → State
+/-- Shape operations with a fixed wire type and an explicit state type. -/
+structure Ops (n : Nat) (K I B O State : Type) where
+  init : Fin n → Model.Membership n (ShapeRole K) B → State
   clock : State → Time → State
   propose : State → Slot → State × Option (ParentRef × I × List (ShapeObj n K I B))
   pollPropose : State → Time → State × Option (ParentRef × Nat × I × List (ShapeObj n K I B))
@@ -234,12 +233,8 @@ structure Ops (n : Nat) (K I B O State Tok D : Type) where
 
 /-- Assemble a polling and slot-proposing chain shape. -/
 def shape {pub : Public} [Countable I] [DecidableEq B] (k : Skeleton pub.n)
-    {S Tok D : Type} [DecidableEq Tok] [Infinite Tok] [Countable D]
-    (g : Ops pub.n k.Kind I B O S Tok D)
-    (claim : D → Option (Fin pub.n × ShapeRole k.Kind)) (voteBody : B → Bool)
-    (presented : ShapeObj pub.n k.Kind I B → Option ((Fin pub.n × ShapeRole k.Kind × D) × Tok))
+    {S : Type} (g : Ops pub.n k.Kind I B O S) (checks : B → Bool)
     (role : ShapeDuty k.Kind → Msg (Header I) B → Option (ShapeRole k.Kind))
-    (dep : DependencyPolicy (ShapeObj pub.n k.Kind I B))
     (conflict : ShapeObj pub.n k.Kind I B → ShapeObj pub.n k.Kind I B → Bool)
     (fg : ShapeObj pub.n k.Kind I B → Prop) : ChainShape pub O I where
   skel := k
@@ -247,14 +242,7 @@ def shape {pub : Public} [Countable I] [DecidableEq B] (k : Skeleton pub.n)
   Body := B
   Durable := S
   decBody := inferInstance
-  Token := Tok
-  VoteData := D
-  claim := claim
-  tokensCover := by
-    obtain ⟨f, hf⟩ := Countable.exists_injective_nat {d : D // (claim d).isSome}
-    exact ⟨⟨Infinite.natEmbedding Tok ∘ f, (Infinite.natEmbedding Tok).injective.comp hf⟩⟩
-  voteBody := voteBody
-  presented := presented
+  checks := checks
   candidateRole := role
   init := g.init
   clock := g.clock
@@ -265,19 +253,18 @@ def shape {pub : Public} [Countable I] [DecidableEq B] (k : Skeleton pub.n)
   pollBatch := g.pollBatch
   gossip := g.gossip
   process := g.process
-  dependencies := dep
   recordOwn := g.recordOwn
   durable := id
   restore := g.restore
   out := g.out
   conflicts := conflict
-  isFGAtt := fg
+  slow := fg
 
 /-- Lift nonempty-node operations to a public shape. At zero keys it sends and reads nothing. -/
-def familyOps {n : Nat} {Tok D : Type} {S : (1 ≤ n) → Type}
-    (G : (hn : 1 ≤ n) → Ops n K I B O (S hn) Tok D) :
-    Ops n K I B O ((hn : 1 ≤ n) → S hn) Tok D where
-  init k p io hn := (G hn).init k p io
+def familyOps {n : Nat} {S : (1 ≤ n) → Type}
+    (G : (hn : 1 ≤ n) → Ops n K I B O (S hn)) :
+    Ops n K I B O ((hn : 1 ≤ n) → S hn) where
+  init k m hn := (G hn).init k m
   clock st t hn := (G hn).clock (st hn) t
   propose st s :=
     if hn : 1 ≤ n then (fun _ => ((G hn).propose (st hn) s).1, ((G hn).propose (st hn) s).2)

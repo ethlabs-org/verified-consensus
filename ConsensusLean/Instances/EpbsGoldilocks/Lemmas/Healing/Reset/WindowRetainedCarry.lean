@@ -17,7 +17,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 /-- Later honest ballots extend the raw target of a retained non-PENDING written lock, given
 status carry over the retained family. The PENDING walk anchor uses the holding evidence of the
 individual source, not a carry hypothesis over the larger family of all written locks. -/
-theorem runExtends_writtenRetainedHeld_warm {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem runExtends_writtenRetainedHeld_warm [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)

@@ -40,7 +40,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 the earlier honest casts of the slot target `⟨C, PENDING⟩`: by induction on the first violation,
 labels below `C`'s slot through `proposerStatusCover_of_sleepy`, labels of `C`'s slot through
 their supporters. -/
-theorem deadline_events_compatible (hrun : SleepyRun r)
+theorem deadline_events_compatible [ep.Stock] (hrun : SleepyRun r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     {i : Nat} {C : Beacon (Fintype.card V)} (hC : Proposed ep r i C)
     (hready : ReadyRead ep r (r.2.key C.proposer) (evtTime r i))

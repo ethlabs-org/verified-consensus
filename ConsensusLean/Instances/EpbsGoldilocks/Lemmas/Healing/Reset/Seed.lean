@@ -106,19 +106,6 @@ private theorem foldLog_cons' {α β γ : Type} (f : β → α → β × List γ
   simpa only [CallLog.foldLog, List.foldl_cons, List.nil_append, List.append_nil] using
     aux (f b x).1 (f b x).2 []
 
-private theorem onChain_of_erase (L : Local ep p) {Pr row}
-    (hPr : Pr ∈ L.node.fg.tree) (hrow : L.node.fg.OnChain (eraseBlock Pr) row) :
-    L.node.fg.OnChain Pr row := by
-  obtain ⟨X, hX, hanc, ha⟩ := hrow
-  by_cases he : X = eraseBlock Pr
-  · subst X
-    exact ⟨Pr, hPr, .refl, ha⟩
-  · have hh := (Anc.mem hanc he).2
-    change L.node.fg.blocks Pr.root = some (eraseBlock Pr) at hh
-    change L.node.fg.blocks Pr.root = some Pr at hPr
-    rw [hPr] at hh
-    exact ⟨X, hX, (Option.some.inj hh) ▸ hanc, ha⟩
-
 private theorem runDutiesLog_cons {W : Type} [Fintype W] {E : Env W}
     (ρ : Model.Run (epbsFamily ep) E) (y : W) (nd : CallLog.EngineNode ep E) (d : Duty)
     (ds : List Duty) :
@@ -144,7 +131,6 @@ private theorem runDutiesLog_cons {W : Type} [Fintype W] {E : Env W}
   simpa only [List.nil_append, List.append_nil] using
     congrArg (fun z => (z.1, (CallLog.dutyStepLog ρ y nd d).2 ++ z.2))
       (h (CallLog.dutyStepLog ρ y nd d).1.1 (CallLog.dutyStepLog ρ y nd d).1.2 [])
-
 
 open Goldilocks in
 /-- The tick that releases a proposal logs its tick duty first; the FG store after that
@@ -362,7 +348,7 @@ open Goldilocks in
 the actual parent `Pr` read by the proposal call carries the bound: the anchor reaches
 `H + 2` if `Pr` already has it, or if `Pr` is at `H + 1`, its entry is a full FG timeout
 old, and a quorum of rows for that entry was processed at earlier events. -/
-theorem anchor_height_of_parent_rows {i : Nat} {B : Beacon (Fintype.card V)} (H : Nat)
+theorem anchor_height_of_parent_rows [ep.Stock] {i : Nat} {B : Beacon (Fintype.card V)} (H : Nat)
     (hB : Proposed ep r i B) (hpos : 0 < B.slot)
     (ha : AcceptAt r (r.2.key B.proposer) i B) :
     let y := r.2.key B.proposer
@@ -418,7 +404,7 @@ theorem served_row_processed {g z : Time} (hnet : NetService r g z) {x y : V} {j
     {row : Goldilocks.FG.Att (Fintype.card V)}
     (hx : r.2.point.HonestAt x (evtTime r j)) (hs : SignAt r x j row)
     (hy : r.2.point.HonestAt y (evtTime r i)) (hi : IsCall r y i) (hiz : evtTime r i ≤ z)
-    (hd : deadline r y i (max (evtTime r j) g) r.1.ΔFG ≤ evtTime r i) :
+    (hd : deadline r y i (max (evtTime r j) g) ((ep.fgDelay : Time) * r.1.ΔAC) ≤ evtTime r i) :
     ∃ k < i, ProcessAttAt r y k row := by
   obtain ⟨k, hki, hproc, htime⟩ := hnet.signedRow x j row hx hs y i hy hi hiz hd
   exact ⟨k, lt_of_le_of_ne hki fun h => (h ▸ htime).not_ge hd, hproc⟩
@@ -568,7 +554,8 @@ theorem signAt_attest {x : V} {k : Nat} {a : FG.Att (Fintype.card V)} (hs : Sign
 open Goldilocks in
 /-- The finality pair of a logged signature names a self-entry below the signed entry, in the
 signer's store before the attempt. -/
-theorem signAt_fin_entry {x : V} {k : Nat} {a : FG.Att (Fintype.card V)} (hs : SignAt r x k a)
+theorem signAt_fin_entry [ep.Stock] {x : V} {k : Nat} {a : FG.Att (Fintype.card V)}
+    (hs : SignAt r x k a)
     {h T : Nat} (hfin : a.fin = some (h, T)) :
     ∃ q, ∃ J ∈ (fgBeforeCall r x k q).tree, ∃ X ∈ (fgBeforeCall r x k q).tree,
       X.root = a.T ∧ ((fgBeforeCall r x k q).σ X.root).h = a.h ∧
@@ -593,7 +580,7 @@ open Goldilocks in
 /-- A horizon-honest signature above `H` whose finality pair is at height `h` names, in that
 pair, the entry `E` of height `h` on the carrier's line, read in a later cut of the signer
 that holds `E ⪯ Q`. -/
-theorem fin_pair_on_line {H : Nat} {Q : Beacon (Fintype.card V)} {K : Nat}
+theorem fin_pair_on_line [ep.Stock] {H : Nat} {Q : Beacon (Fintype.card V)} {K : Nat}
     (hT : HighTargetsOnLine r H Q K) {x : V} (hx : r.2.point.HonestAt x r.2.horizon)
     {k c' : Nat} (hkK : k < K) (hkc : k < c') (hc' : c' ≤ r.2.events.length)
     {a : FG.Att (Fintype.card V)} (hs : SignAt r x k a) (hah : H < a.h) {h T : Nat}
@@ -621,7 +608,7 @@ open Goldilocks in
 a horizon-honest node's record at a cut `c` has its targets, timeouts and locks at a height
 `h` above `H` naming the entry `E` of height `h` on the line of `Q`, measured in a later cut
 of the same node that holds `E ⪯ Q`. -/
-theorem record_on_line {H : Nat} {Q : Beacon (Fintype.card V)} {K : Nat}
+theorem record_on_line [ep.Stock] {H : Nat} {Q : Beacon (Fintype.card V)} {K : Nat}
     (hT : HighTargetsOnLine r H Q K) {x : V} (hx : r.2.point.HonestAt x r.2.horizon)
     {c c' : Nat} (hcc : c ≤ c') (hc' : c' ≤ r.2.events.length) (hcK : c ≤ K)
     {E : Beacon (Fintype.card V)}
@@ -667,7 +654,7 @@ above `H` whose target is the entry `E`, held with `E ⪯ Q` at any later cut `c
 is a target vote by
 the signer's key, and when that entry's previous height is justified above `H` it carries
 the finality pair `(hj, J)`. -/
-theorem signAt_normal {H : Nat} {Q : Beacon (Fintype.card V)} {K : Nat}
+theorem signAt_normal [ep.Stock] {H : Nat} {Q : Beacon (Fintype.card V)} {K : Nat}
     (hT : HighTargetsOnLine r H Q K) {x : V} (hx : r.2.point.HonestAt x r.2.horizon)
     {k : Nat} {a : FG.Att (Fintype.card V)} (hs : SignAt r x k a) (hkK : k ≤ K)
     {c' : Nat} (hkc : k < c') (hc' : c' ≤ r.2.events.length) {E : Beacon (Fintype.card V)}

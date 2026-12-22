@@ -37,15 +37,6 @@ namespace Consensus.EpbsGoldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
-private theorem extends_tip_mem' {n : Nat} {Φ : Frame n} {x y : Node} (h : Extends Φ x y)
-    (hx : ∃ X ∈ Φ.tree, X.root = x.root) : ∃ Y ∈ Φ.tree, Y.root = y.root := by
-  induction h with
-  | refl => exact hx
-  | tail _ e _ =>
-    obtain ⟨B, hB, -, h | ⟨-, C, hC, hCr, -⟩⟩ := e
-    · exact ⟨B, hB, h.2.1.symm⟩
-    · exact ⟨C, hC, hCr⟩
-
 open Classical in
 /-- The honest supporter of `optimistic_supporter_emitted`, kept in the supporter set. -/
 private theorem supporter_mem (hv : (epbsSystem ep V).Valid r) {y : V} {j : Nat}

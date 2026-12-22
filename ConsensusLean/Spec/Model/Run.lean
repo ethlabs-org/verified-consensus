@@ -25,8 +25,7 @@ At a tick of awake node `v` at `t`, the engine
    duty's role does (`signedCandidate`); the candidates go through release (3),
    in order, before the next duty runs;
 3. releases a candidate only if every object it carries is already in the
-   closure of `seen` (so honest code passes on no object it has not seen) and
-   its dependencies are held (`P.dependencies.ready` on the closure of `seen`);
+   closure of `seen` (so honest code passes on no object it has not seen);
    it then adds it to `seen` and records it with `recordOwn`;
 4. last, builds unsigned gossip from the final state and releases it as in 3.
 
@@ -41,8 +40,8 @@ At a raw arrival to awake node `v` at `t`, the engine runs `process`, adds the
 object to `seen`, then runs the protocol's `deliverDuties t` as in 2–3 and
 gossip as in 4, from the processed state: what the delivery makes the node
 emit, relay or acknowledge leaves at the delivery's own time, not at the
-next tick (which may never come if the node sleeps). The engine neither checks
-incoming dependency readiness nor buffers arrivals; admission and retries are
+next tick (which may never come if the node sleeps). The engine passes every
+arrival on and buffers none; admission and retries are
 the protocol's responsibility. The durable `seen` log is evidence, not a retry queue.
 At a restart it runs
 `restore` (with the own key) of
@@ -85,7 +84,7 @@ end Event
 
 /-- The public parameters of an environment. -/
 abbrev pubOf {V : Type} [Fintype V] (E : Env V) : Public :=
-  ⟨Fintype.card V, E.ΔAC, E.ΔAC_pos, E.ΔFG, E.ΔFG_pos⟩
+  ⟨Fintype.card V, E.ΔAC, E.ΔAC_pos⟩
 
 variable {V : Type} [Fintype V] [DecidableEq V]
 
@@ -115,13 +114,9 @@ structure Run {O : OutputSchema} (F : ProtocolFamily O) (E : Env V) where
   /-- The hash function: arbitrary, possibly with collisions; evaluated only by
   the engine. -/
   hash : (protoOf F E).Item → Nat
-  /-- The deployed vote-authentication mechanism, model-side and never given to a node
-  whole: the evidence issued for a vote claim (signer, role, vote data), and the verifier.
-  Their soundness and completeness is the binding `Run.VoteVerification`. -/
-  issue : Fin (Fintype.card V) × (protoOf F E).Role × (protoOf F E).VoteData →
-    (protoOf F E).Token
-  verify : Fin (Fintype.card V) × (protoOf F E).Role × (protoOf F E).VoteData →
-    (protoOf F E).Token → Bool
+  /-- The proof of membership of each key for each role and body. Any function; nodes meet only the
+  values that `membership` gives them. -/
+  proof : (protoOf F E).Role → Fin (Fintype.card V) → (protoOf F E).Body → Nat
 
 variable {O : OutputSchema} {F : ProtocolFamily O} {E : Env V}
 
@@ -167,16 +162,15 @@ def protects {pub : Public} {Out : Type} (P : Protocol pub Out) (k : Key pub)
   else true
 
 /-- Release candidates in order, for the node with own key `k`: a candidate is
-released if it is `releasable` and its dependencies are held
-(`P.dependencies.ready` on the closure of `seen`); released objects join
-`seen` at once, so later candidates of the same tick are checked against
-them. The key does not decide a release; it names the node whose candidates
-`Run.GuardIdle` checks with `protects`. -/
+released if it is `releasable`; released objects join `seen` at once, so later
+candidates of the same tick are checked against them. The key does not decide a
+release; it names the node whose candidates `Run.GuardIdle` checks with
+`protects`. -/
 def releaseAll {pub : Public} {Out : Type} (P : Protocol pub Out) (hash : P.Item → Nat)
     (k : Key pub) : Node P → List P.Object → Node P × List P.Object
   | nd, [] => (nd, [])
   | nd, c :: cs =>
-    if releasable nd.seen c && P.dependencies.ready (closure nd.seen) c then
+    if releasable nd.seen c then
       let nd' : Node P := ⟨P.recordOwn nd.st c (digests hash c), nd.seen ++ [c]⟩
       let r := releaseAll P hash k nd' cs
       (r.1, c :: r.2)
@@ -202,18 +196,17 @@ def ownKey (v : V) : Fin (Fintype.card V) := rho.key.symm v
 /-- The validator that signed an object, through the PKI. -/
 def signerOf (o : (protoOf F E).Object) : Option V := o.signer?.map rho.key
 
-/-- The vote authentication a node is installed with: the run's verifier, and the run's
-issuer restricted to the node's own key and the roles that select it. -/
-def voteIO (v : V) : VoteIO (protoOf F E).Token (protoOf F E).Role (protoOf F E).VoteData
-    (Fintype.card V) :=
-  ⟨fun k r d z => rho.verify (k, r, d) z,
-    fun r d => if rho.ownKey v ∈ rho.sel r then some (rho.issue (rho.ownKey v, r, d)) else none⟩
+/-- What node `v` can prove and check about membership: only a selected key's own proof passes. This
+assumes that the deployed check is sound and complete; a failure of it is not among
+`BindingFailure`. -/
+def membership (v : V) : Membership (Fintype.card V) (protoOf F E).Role (protoOf F E).Body where
+  own r := if rho.ownKey v ∈ rho.sel r then some (rho.proof r (rho.ownKey v)) else none
+  check k r b z := decide (k ∈ rho.sel r ∧ z = rho.proof r k b)
 
-/-- The initial world: every node starts in `init` of its own key, its role membership and its
-vote authentication, having seen nothing. -/
+/-- The initial world: every node starts in `init` of its own key and its membership, having seen
+nothing. -/
 def initWorld (v : V) : Node (protoOf F E) :=
-  ⟨(protoOf F E).init (rho.ownKey v) (fun r => decide (rho.ownKey v ∈ rho.sel r))
-    (rho.voteIO v), []⟩
+  ⟨(protoOf F E).init (rho.ownKey v) (rho.membership v), []⟩
 
 /-- The ordered candidates of duty `d`, signed with the selected node's own key
 in each candidate's signing role. The node must belong to both the duty's selection
@@ -258,7 +251,7 @@ def tick (nd : Node (protoOf F E)) (v : V) (t : Time) :
 /-- A raw arrival of `o` to node `v` at `t`: `process` and the `seen` entry, then
 the delivery duties in order, then gossip from the final state. No awake test:
 the conditions deliver only to awake nodes (`ExecutionValid.deliver_awake`).
-No dependency test: the protocol owns buffering and admission. -/
+No test of what the node holds: the protocol owns buffering and admission. -/
 def deliver (nd : Node (protoOf F E)) (v : V) (o : (protoOf F E).Object) (t : Time) :
     Node (protoOf F E) × List (protoOf F E).Object :=
   let nd₁ : Node (protoOf F E) :=

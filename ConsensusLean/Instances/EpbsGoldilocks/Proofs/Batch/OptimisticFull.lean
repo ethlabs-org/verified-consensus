@@ -1,5 +1,7 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Regime
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Batch
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticFullRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticFull
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticRun
@@ -16,11 +18,11 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockExpiry
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
 
-/-! # G4(b) conjunct 3: the optimistic FULL read
+/-! # G4(b): the optimistic FULL read
 
 `Batch.OptimisticFull` on every valid excuse-free run. The read is the window read of the
 slot-`(s + 1)` batch (`window_read_of_batch`, `s = b.slot`) for the candidate `⟨b, FULL⟩`, with
-`b`'s payload readiness as the state fact (`payload_ready_at_read`, from `PromptRelease`). The
+`b`'s payload readiness as the state fact (`payload_ready_at_read`, from `PromptEnvelope`). The
 reader's locks before `ts(s + 1)` are comparable with `⟨b, FULL⟩`: each is carried to an honest
 ballot of slot `s + 1` (`lock_carried_of_drained`), whose target extends `⟨b, FULL⟩`
 (`exists_promptBallot`). The line facts at the window's reads (honest targets on `b`'s line,
@@ -36,7 +38,7 @@ namespace Consensus.EpbsGoldilocks.Batch
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
 /-- **The optimistic FULL read** (`Batch.OptimisticFull`) on every valid excuse-free run. -/
-theorem optimisticFull : OptimisticFull (V := V) ep := by
+theorem optimisticFull [ep.Stock] : OptimisticFull (V := V) ep := by
   classical
   intro r hv hnc i b hP _
   dsimp only
@@ -44,7 +46,8 @@ theorem optimisticFull : OptimisticFull (V := V) ep := by
   have : Nonempty V := ⟨v⟩
   have hΔ := r.1.ΔAC_pos
   have h4 : 0 < 4 * r.1.ΔAC := by linarith
-  obtain ⟨g, aR, hD, -⟩ := hRD
+  obtain ⟨g, aR, hWindow, -⟩ := hRD
+  have hD := drainedAt_of_window hv hnc hWindow
   have hs0 := proposed_slot_pos hP
   have hb := honestBlocks_of_proposal_held hv ⟨hP, hprop⟩
     (proposal_held_after hv hnc ⟨hP, hprop⟩ hs0)
@@ -65,7 +68,7 @@ theorem optimisticFull : OptimisticFull (V := V) ep := by
   have hz : 4 * r.1.ΔAC * ((b.slot + 1 : Nat) : Int) + r.1.ΔAC ≤
       4 * r.1.ΔAC * b.slot + 6 * r.1.ΔAC := by
     rw [hT4]; linarith
-  obtain ⟨-, hfb, hPH⟩ := hB
+  obtain ⟨hfb, hPH⟩ := hB
   -- an honest ballot of slot `s + 1` above `⟨b, FULL⟩`
   obtain ⟨c₀, j₀, hc₀, hc₀s, hc₀h, hc₀x⟩ := exists_promptBallot hv (by decide : 1 ≤ 4) hfb hPH hH
   have hc₀z : r.2.cutTime (j₀ + 1) ≤ 4 * r.1.ΔAC * b.slot + 6 * r.1.ΔAC :=
@@ -143,12 +146,6 @@ theorem optimisticFull : OptimisticFull (V := V) ep := by
     · exact hB
     · exact hp.1
   -- the payload is ready in the window
-  have hgb : b.root ≠ ep.genesisRoot := by
-    obtain ⟨o, _, item, _, _, hp⟩ := hP.2
-    rw [hp]
-    change Wire.taggedRoot ep.genesisRoot (r.2.hash item) ≠ ep.genesisRoot
-    unfold Wire.taggedRoot
-    split <;> omega
   have hgt : g ≤ 4 * r.1.ΔAC * b.slot := by
     simpa using gst_le_prevSlot_of_drained hD
   obtain ⟨kc, hkc, hkct⟩ := ReadyRead.exists_call_at hv hRR
@@ -160,7 +157,7 @@ theorem optimisticFull : OptimisticFull (V := V) ep := by
         4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC := max_self _
     have hhon : ∀ τ, τ ≤ 4 * r.1.ΔAC * b.slot + 6 * r.1.ΔAC → r.2.point.HonestAt v τ :=
       fun τ hτ hf => hRR.2.2.1 (r.2.point.faultyAt_mono hτ hf)
-    refine payload_ready_at_read hv hD.2.2.2.1.1 hPR hgb (by linarith) (y := v) (k := kc)
+    refine payload_ready_at_read hv hD.2.2.2.1.1 hPR (by linarith) (y := v) (k := kc)
       (hkct ▸ hRR.2.2.1) hkc hkct.le ?_ (by rw [hkct]; linarith)
       (w := 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC) (by linarith) (by rw [hmax]; linarith)
       (by rw [hmax]; exact hhon _ (by linarith)) ?_ (by rw [hmax]; rw [hT4] at hu; linarith)

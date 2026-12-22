@@ -228,30 +228,6 @@ theorem final_opening_before_anchor (reset : ResetHealBudgetSupply ep V) {X : �
   · exact hdr _ z (hQu ▸ hmin) (by rw [hQu]; linarith only [huz, hΔ]) hz
   · exact hdr _ z (hmin.trans hus) (by linarith only [hsz, hΔ]) hz
 
-/-- Seed the actual first anchor of the selected final window and retain its
-drained reset for the later height-advance steps. -/
-theorem final_anchor_seed_of_heal (reset : ResetHealBudgetSupply ep V) {X : ℕ+} {g z : Time} {i B}
-    (htimeout : 3 * ep.fgSlots ≤ ep.timeout) (run : HealthyRun r g)
-    (hp : let S := epbsSystem ep V; let K := epbsContract ep
-      S.prog (epbsProgress ep V) K .final X (S.ready K g r) r.2.horizon r)
-    (hs : (epbsSystem ep V).heal (epbsContract ep) .final X g r < slotStart r B.slot)
-    (hlast : slotStart r (B.slot + 3 * ep.fgSlots) + r.1.ΔAC ≤ z) (hz : z ≤ r.2.horizon)
-    (seed : ∀ a, FinalAnchorSeed r g a z)
-    (hB : HonestProposal r i B) (haccept : AcceptAt r (r.2.key B.proposer) i B) :
-    ∃ a, DrainedAt ep r g a B.slot z ∧
-      resetHeight r g + 2 ≤ ((Reads.atCut r (r.2.key B.proposer) (i + 1)).node.fg.σ B.root).h := by
-  obtain ⟨a, j, Q, hQ, hpos, hready, hgap, hQdr, hBdr⟩ :=
-    final_opening_before_anchor r reset htimeout run hp hs hlast hz
-  have hle : slotStart r (B.slot + 2) ≤ slotStart r (B.slot + 3 * ep.fgSlots) :=
-    mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr (by have := ep.two_le_fgSlots; omega))
-      (Int.mul_nonneg (by decide) r.1.ΔAC_pos.le)
-  have hBz : slotStart r B.slot + 6 * r.1.ΔAC ≤ z := by
-    unfold slotStart at hle hlast ⊢
-    push_cast at hle hlast
-    linarith only [hle, hlast, r.1.ΔAC_pos]
-  exact ⟨a, hBdr, (finalAnchorSeed_iff r g a z).mp (seed a)
-    j Q i B run hQdr hQ hpos hready hB hgap hBz haccept⟩
-
 /-- A post-drain report above `h` crosses the actual parent of the later
 proposal. Height transfers to every honest holder of that parent. -/
 def FinalCrossedParent (g a z : Time) : Prop :=
@@ -316,7 +292,7 @@ open Goldilocks in
 /-- A same-height report yields a signature for the carrier's entry. A refusal
 due to an earlier higher signature cannot name a different entry at that height:
 its writer is comparable with the carrier and its finality entry is below it. -/
-theorem final_report_row {H K : Nat} {Q E S : Beacon (Fintype.card V)}
+theorem final_report_row [ep.Stock] {H K : Nat} {Q E S : Beacon (Fintype.card V)}
     {Φ x i p c}
     (cover : HighTargetsOnLine r H Q K)
     (hx : r.2.point.HonestAt x r.2.horizon) (report : ReportEntry r x i p Φ S)
@@ -350,7 +326,7 @@ theorem final_report_row {H K : Nat} {Q E S : Beacon (Fintype.card V)}
 open Goldilocks in
 /-- The first seed gives height at least `H+2`. If the previous height was
 justified, it is therefore above `H` and the real signature includes its pair. -/
-theorem final_report_normal {H K : Nat} {Q E S : Beacon (Fintype.card V)}
+theorem final_report_normal [ep.Stock] {H K : Nat} {Q E S : Beacon (Fintype.card V)}
     {Φ x i p c} (cover : HighTargetsOnLine r H Q K)
     (hx : r.2.point.HonestAt x r.2.horizon) (report : ReportEntry r x i p Φ S)
     (hiK : i < K) (hic : i < c) (hc : c ≤ r.2.events.length)
@@ -377,7 +353,7 @@ theorem final_report_normal {H K : Nat} {Q E S : Beacon (Fintype.card V)}
 open Goldilocks in
 /-- A quorum of timely target rows for the actual parent makes the accepted
 proposal advance even when the parent's entry is too young for a timeout. -/
-theorem final_height_of_served_targets {g z : Time} (hnet : NetService r g z)
+theorem final_height_of_served_targets [ep.Stock] {g z : Time} (hnet : NetService r g z)
     {y i p e B Pr} (he : (eventLog r y i)[p]? = some e) (hcut : e.cut = .fg (.block B true))
     (hPr : Pr ∈ (fgBeforeCall r y i p).tree) (hparent : B.parent = some Pr.root)
     (hy : r.2.point.HonestAt y (evtTime r i)) (hiz : evtTime r i ≤ z)
@@ -389,7 +365,7 @@ theorem final_height_of_served_targets {g z : Time} (hnet : NetService r g z)
     let σ := (fgBeforeCall r y i p).σ Pr.root
     (∀ v ∈ S, ∃ j row, SignAt r (r.2.key v) j row ∧
       r.2.point.HonestAt (r.2.key v) (evtTime r j) ∧
-      deadline r y i (max (evtTime r j) g) r.1.ΔFG ≤ evtTime r i ∧
+      deadline r y i (max (evtTime r j) g) ((ep.fgDelay : Time) * r.1.ΔAC) ≤ evtTime r i ∧
       row.val = v ∧ row.h = σ.h ∧ row.T = σ.Th ∧ row.timeout = false ∧
       (σ.previousHeightJustified → (σ.hj, σ.J) ∈ σ.pending → row.fin = some (σ.hj, σ.J))) →
     σ.h < ((fgBeforeCall r y i (p+1)).σ B.root).h := by
@@ -462,7 +438,7 @@ theorem final_relay_deadline_eq {g a z : Time} {u y j} {t : Time}
 open Goldilocks in
 /-- All horizon-honest validators suffice for the target quorum. A signing
 bound one FG delay before the proposal is enough after drained restart. -/
-theorem final_height_of_drained_targets {g a z v : Time} {u y i p e B Pr}
+theorem final_height_of_drained_targets [ep.Stock] {g a z v : Time} {u y i p e B Pr}
     (dr : DrainedAt ep r g a u z) (run : HealthyRun r g)
     (he : (eventLog r y i)[p]? = some e) (hcut : e.cut = .fg (.block B true))
     (hPr : Pr ∈ (fgBeforeCall r y i p).tree) (hparent : B.parent = some Pr.root)
@@ -470,7 +446,7 @@ theorem final_height_of_drained_targets {g a z v : Time} {u y i p e B Pr}
     (hpayload : ∀ k row, k < i → ProcessAttAt r y k row →
       ((fgBeforeCall r y i p).σ Pr.root).validAtt row →
       row ∈ B.fgPayload ∨ (fgBeforeCall r y i p).OnChain Pr row)
-    (hgv : max g 0 ≤ v) (hv : v + r.1.ΔFG ≤ evtTime r i) :
+    (hgv : max g 0 ≤ v) (hv : v + (ep.fgDelay : Time) * r.1.ΔAC ≤ evtTime r i) :
     let σ := (fgBeforeCall r y i p).σ Pr.root
     (∀ k, r.2.point.HonestAt (r.2.key k) r.2.horizon → ∃ j row,
       SignAt r (r.2.key k) j row ∧ evtTime r j ≤ v ∧
@@ -503,7 +479,9 @@ theorem final_height_of_drained_targets {g a z v : Time} {u y i p e B Pr}
   obtain ⟨j, row, hs, hj, hrow⟩ := hrows k hH
   have hx : r.2.point.HonestAt (r.2.key k) (evtTime r j) := by
     intro h
-    exact hH (r.2.faultyAt_mono (by linarith only [hj, hv, hnet.deltaF, hiz, hz]) h)
+    have hfg : 0 < (ep.fgDelay : Time) * r.1.ΔAC :=
+      mul_pos (by exact_mod_cast ep.fgDelay.pos) r.1.ΔAC_pos
+    exact hH (r.2.faultyAt_mono (by linarith only [hj, hv, hfg, hiz, hz]) h)
   refine ⟨j, row, hs, hx, ?_, hrow⟩
   have hτ : max (evtTime r j) g ≤ v := max_le hj ((le_max_left g 0).trans hgv)
   unfold deadline
@@ -561,7 +539,7 @@ open Goldilocks FGProjection.RunCuts in
 /-- When the actual parent and the reported descendant are both still at the
 anchor's height, they share its entry and justified pair. The report's own
 store already holds the anchor, so its post-event cut suffices for normalization. -/
-theorem final_rows_of_same_height_reports {g : Time} {K : Nat}
+theorem final_rows_of_same_height_reports [ep.Stock] {g : Time} {K : Nat}
     {Q Pr : Beacon (Fintype.card V)} {y i p}
     (run : HealthyRun r g) (cover : HighTargetsOnLine r (resetHeight r g) Q K)
     (hPr : Pr ∈ (fgBeforeCall r y i p).tree)
@@ -642,7 +620,7 @@ theorem final_rows_of_same_height_reports {g : Time} {K : Nat}
 open Goldilocks in
 /-- Resolve a step at the actual acceptance. A report above the anchor height
 must cross the parent; otherwise all reports must be normalized target rows. -/
-theorem final_step_of_reports {g a z v : Time} {u y i p e B Pr h}
+theorem final_step_of_reports [ep.Stock] {g a z v : Time} {u y i p e B Pr h}
     (dr : DrainedAt ep r g a u z) (run : HealthyRun r g)
     (he : (eventLog r y i)[p]? = some e) (hcut : e.cut = .fg (.block B true))
     (hPr : Pr ∈ (fgBeforeCall r y i p).tree) (hparent : B.parent = some Pr.root)
@@ -650,7 +628,7 @@ theorem final_step_of_reports {g a z v : Time} {u y i p e B Pr h}
     (hpayload : ∀ k row, k < i → ProcessAttAt r y k row →
       ((fgBeforeCall r y i p).σ Pr.root).validAtt row →
       row ∈ B.fgPayload ∨ (fgBeforeCall r y i p).OnChain Pr row)
-    (hgv : max g 0 ≤ v) (hv : v + r.1.ΔFG ≤ evtTime r i)
+    (hgv : max g 0 ≤ v) (hv : v + (ep.fgDelay : Time) * r.1.ΔAC ≤ evtTime r i)
     (hle : h ≤ ((fgBeforeCall r y i p).σ Pr.root).h) :
     let σ := (fgBeforeCall r y i p).σ Pr.root
     let post := fgBeforeCall r y i (p+1)
@@ -670,7 +648,7 @@ open Goldilocks FGProjection.RunCuts in
 /-- A zero-gap close at each honest reporter suffices for the next fixed
 anchor's strict step. If a parent or a report has already crossed the anchor
 height, keep that advance instead of requiring a quorum at the old height. -/
-theorem final_step_of_close_reports {g a z v : Time} {K u y i p e B Pr Q}
+theorem final_step_of_close_reports [ep.Stock] {g a z v : Time} {K u y i p e B Pr Q}
     (dr : DrainedAt ep r g a u z) (run : HealthyRun r g)
     (cover : HighTargetsOnLine r (resetHeight r g) Q K)
     (he : (eventLog r y i)[p]? = some e) (hcut : e.cut = .fg (.block B true))
@@ -680,7 +658,7 @@ theorem final_step_of_close_reports {g a z v : Time} {K u y i p e B Pr Q}
     (hpayload : ∀ k row, k < i → ProcessAttAt r y k row →
       ((fgBeforeCall r y i p).σ Pr.root).validAtt row →
       row ∈ B.fgPayload ∨ (fgBeforeCall r y i p).OnChain Pr row)
-    (hgv : max g 0 ≤ v) (hv : v + r.1.ΔFG ≤ evtTime r i) :
+    (hgv : max g 0 ≤ v) (hv : v + (ep.fgDelay : Time) * r.1.ΔAC ≤ evtTime r i) :
     let pre := fgBeforeCall r y i p
     let post := fgBeforeCall r y i (p+1)
     let h := (pre.σ Q.root).h
@@ -734,10 +712,11 @@ theorem final_step_of_close_reports {g a z v : Time} {K u y i p e B Pr Q}
 
 /-- The configured FG delay uses the exact time from a zero-gap close to
 the next fixed anchor, including when `fgSlots = 2`. -/
-theorem final_close_served_by_next_anchor {g : Time} {s : Nat} (run : HealthyRun r g) :
-    slotStart r (s+1) + 2 * r.1.ΔAC + r.1.ΔFG ≤ slotStart r (s+ep.fgSlots) := by
-  have hdelay := run.2.2.2.2.1
-  change r.1.ΔFG ≤ ((4 * ep.fgSlots - 6 : Nat) : Time) * r.1.ΔAC at hdelay
+theorem final_close_served_by_next_anchor {s : Nat} :
+    slotStart r (s+1) + 2 * r.1.ΔAC + (ep.fgDelay : Time) * r.1.ΔAC ≤
+      slotStart r (s+ep.fgSlots) := by
+  have hdelay : (ep.fgDelay : Time) * r.1.ΔAC ≤ ((4 * ep.fgSlots - 6 : Nat) : Time) * r.1.ΔAC :=
+    le_rfl
   have hf := ep.two_le_fgSlots
   rw [Int.natCast_sub (by omega : 6 ≤ 4 * ep.fgSlots)] at hdelay
   unfold slotStart
@@ -792,7 +771,8 @@ open Goldilocks in
 /-- Turn normalized close evidence into the exact comparison used by the
 four-anchor assembly. The payload is checked at the accepting call, not at a
 later post-event cut. -/
-theorem final_adjacent_step {g a z : Time} {i j p K : Nat} {A B Pr : Beacon (Fintype.card V)}
+theorem final_adjacent_step [ep.Stock] {g a z : Time} {i j p K : Nat}
+    {A B Pr : Beacon (Fintype.card V)}
     {e : LogEntry (Family.params (Reads.atCut r (r.2.key B.proposer) j))}
     (run : HealthyRun r g) (dr : DrainedAt ep r g a A.slot z)
     (cover : HighTargetsOnLine r (resetHeight r g) A K)
@@ -830,9 +810,10 @@ theorem final_adjacent_step {g a z : Time} {i j p K : Nat} {A B Pr : Beacon (Fin
       mul_nonneg (Int.mul_nonneg (by decide) r.1.ΔAC_pos.le) (Int.natCast_nonneg _)
     exact max_le (by linarith only [hd, hmono, r.1.ΔAC_pos])
       (by linarith only [hzero, hmono, r.1.ΔAC_pos])
-  have hserve : slotStart r (A.slot + 1) + 2 * r.1.ΔAC + r.1.ΔFG ≤ evtTime r j := by
+  have hserve : slotStart r (A.slot + 1) + 2 * r.1.ΔAC + (ep.fgDelay : Time) * r.1.ΔAC ≤
+      evtTime r j := by
     rw [ht, hgap]
-    exact final_close_served_by_next_anchor r run
+    exact final_close_served_by_next_anchor r
   obtain ⟨hs, finish⟩ := final_step_seed_at_cuts r run.1 ha he hcut hPr hAP seed
   exact finish (final_step_of_close_reports r dr run cover he hcut hPr hparent hAP hy
     (ht ▸ hbz) hpayload hτ hserve hs reports)
@@ -1020,7 +1001,7 @@ theorem finalCloseRows_of_report_cover {g a z : Time} (cover : FinalAnchorReport
 open Goldilocks in
 /-- Use short-horizon transfer to seat the later parent, then advance at the
 actual accepting call and carry the seed into the later proposal's post-cut. -/
-theorem final_adjacent_step_of_suppliers {g a z : Time} {i j p : Nat}
+theorem final_adjacent_step_of_suppliers [ep.Stock] {g a z : Time} {i j p : Nat}
     {A B : Beacon (Fintype.card V)}
     {e : LogEntry (Family.params (Reads.atCut r (r.2.key B.proposer) j))}
     (run : HealthyRun r g) (dr : DrainedAt ep r g a A.slot z)

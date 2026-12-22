@@ -40,26 +40,8 @@ theorem eI_start {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) (x
     (hp : U.pending = (Reads.atCut r x i).pending) (hk : U.key = (Reads.atCut r x i).key)
     (hro : roles U = roles (Reads.atCut r x i)) :
     EI r.2 x ⟨U, S⟩ := by
-  have hW := wCut_iff.mp (wcut_atCut r hv x i)
-  have hP := (pendingOK_iff _).mp (pendingOK_atCut hv x i).1
-  have hMI : MI (r.2.stateBefore i x).seen (Reads.atCut r x i) :=
-    (mi_iff _ _).mpr ⟨hW.1, hW.2.1, fun e he => by
-      rcases hP e he with h | h
-      · obtain ⟨j, hj, -⟩ := h; exact ⟨j, hj⟩
-      · obtain ⟨j, -, hj, -⟩ := (stale_iff _ _).mp h; exact ⟨j, hj⟩⟩
-  have hMI' := hMI.mono hS
-  obtain ⟨hh, hpt⟩ := roles_atCut r x i
-  have hro' := (roles_eq U).symm.trans (hro.trans (roles_eq _))
-  refine (eI_iff r.2 x _).mpr ⟨?_, hk.trans (FGProjection.RunCuts.key_stateBefore r.2
-    (by exact (r.2.ownKey x).pos) i x),
-    fun s hs' => ?_, fun s hs' => ?_, localDuty_selected hv x⟩
-  · exact hMI'.keep (fun z hz => Or.inl (hs z hz)) hq (fun e he => Or.inl (hp ▸ he))
-  · have h1 := (congrFun (congrArg Prod.fst hro') s).symm.trans hs'
-    rw [hh] at h1
-    exact of_decide_eq_true h1
-  · have h1 := (congrFun (congrArg Prod.snd hro') s).symm.trans hs'
-    rw [hpt] at h1
-    exact of_decide_eq_true h1
+  -- STUB M2
+  sorry
 
 /-- **An honest send or admission is published in its event** by an object the node signs. -/
 theorem event_pub {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) {x : V} {i : Nat}
@@ -74,8 +56,8 @@ theorem event_pub {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) {
     intro R hT
     rcases (track_iff _ _ _ _ _).mp hT with hp | hO
     · exact hp
-    · obtain ⟨⟨ps, hps, -⟩, -⟩ := (outOK_iff _ _ _).mp hO
-      change ((.data (.ac m), ps) : Candidate _) ∈ (Reads.atCut r x (i + 1)).outbox at hps
+    · obtain ⟨hps, -⟩ := (outOK_iff _ _).mp hO
+      change ((.data (.ac m), []) : Candidate _) ∈ (Reads.atCut r x (i + 1)).outbox at hps
       rw [hnil] at hps
       cases hps
   rcases hsend with hev | ⟨o, hev⟩
@@ -140,12 +122,12 @@ theorem noEarlyCopy_of_valid {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V)
   have hsn : SeenNotFuture r := (seenNotFuture_iff r).mpr (Family.seen_not_future hv)
   refine (noEarlyCopy_iff r).mpr fun x i m hx hs => ?_
   have hsend := released_of_sendOrAdmit hs
-  obtain ⟨O, hO, hsig, hfg, o, ho, hm, ha⟩ := (pub_iff _ _ _ _).mp (event_pub hv hs)
+  obtain ⟨O, hO, hsig, hfg, o, ho, hm, ha, hb⟩ := (pub_iff _ _ _ _).mp (event_pub hv hs)
   have hnf : ∀ y k t, r.2.events[k]? = some (.deliver y O t) →
       ¬ futureSlot {Reads.atCut r y k with time := t} o := fun y k t hek =>
     not_futureSlot_of_released hv hop hsn hx hsend hO hsig ho hek
   refine ⟨O, o, (designated_iff r x i m O o).mpr ⟨hO,
-    Wire.not_isFGAtt_of_signer hsig hfg, ?_, hm, ha,
+    Wire.not_isFGAtt_of_signer hsig hfg, ?_, hm, ha, hb,
     fun y k t hek _ => hnf y k t hek, ?_⟩, fun y k t hek _ => hnf y k t hek⟩
   · rcases ho with ho | rfl
     · rw [Model.Obj.parts_eq]

@@ -14,8 +14,8 @@ contract `K` (numbers only). Three parts:
 * `Adequate`: the acceptance interface that rules out a vacuous system
   (coverage of every environment point and GST by a valid, excuse-free run;
   prefix closure).
-* `Realizable` (for a validator count satisfying `Params.Room`): every regime, at every `ΔAC > 1`
-  and `ΔFG > 1` (the healthy regime within its FG delay bound), every GST and
+* `Realizable` (for a validator count satisfying `Params.Room`): every regime, at every `ΔAC > 1`,
+  every GST and
   arbitrarily late outages, is met by a clean witness with
   active claims, plus a sleepy stress witness with at most `k` honest validators
   awake for every `k ≥ 2` with `θ·(k + 1) < k`; and the sleepy, healthy and outage regimes have
@@ -85,9 +85,9 @@ def Witness (r : S.Run) : Prop :=
   S.Valid r ∧ ¬ S.Excuse r ∧ (S.pt r).ConstantFaults ∧ ((S.pt r).faultyAt 0).Nonempty ∧
     ((S.pt r).honestAt 0).Nonempty
 
-/-- A clean witness at the delays `ΔAC` and `ΔFG`: a clean witness whose environment has them. -/
-def WitnessAt (ΔAC ΔFG : Time) (r : S.Run) : Prop :=
-  S.Witness r ∧ (S.pt r).env.ΔAC = ΔAC ∧ (S.pt r).env.ΔFG = ΔFG
+/-- A clean witness whose environment has the delay `ΔAC`. -/
+def WitnessAt (ΔAC : Time) (r : S.Run) : Prop :=
+  S.Witness r ∧ (S.pt r).env.ΔAC = ΔAC
 
 end System
 
@@ -242,12 +242,11 @@ def HealthyLive (X : Progress S Prog) (K : Contract Prog) (cap : Capability) (i 
 end System
 
 /-- **Realizability**: every regime is met by a clean witness with active
-claims, at every `ΔAC > 1` and `ΔFG > 1` (the healthy regime at every
-`ΔFG ≤ fgDelay·ΔAC`; at `ΔAC = 1` delivery strictly before `t + ΔAC` is same-time
+claims, at every `ΔAC > 1` (at `ΔAC = 1` delivery strictly before `t + ΔAC` is same-time
 delivery, which no protocol-agnostic eager log meets, `CommLog.PSync`),
 every GST (with a log silent before it), and arbitrarily late outages; and
 every provided available or stable output is live, at one index (per
-validator type, capability and awake bound) that serves every `ΔAC` and `ΔFG`,
+validator type, capability and awake bound) that serves every `ΔAC`,
 with at most `k` honest validators awake for each `k ≥ 2` satisfying
 `θ·(k + 1) < k` (sleepy stress witness). The sleepy witnesses
 carry liveness activity (`TxLiveActive`, inside `SleepyLive`) but no
@@ -262,14 +261,13 @@ witnesses (`sleepyGrowth`, `healthyGrowth`, `outageGrowth`) are valid and
 excuse-free runs whose faults grow inside their active part. -/
 structure Realizable (S : System V) (X : Progress S Prog) (K : Contract Prog) :
     Prop where
-  sleepy : ∀ cap i (ΔAC ΔFG : Time), 1 < ΔAC → 1 < ΔFG →
-    ∃ r, S.WitnessAt ΔAC ΔFG r ∧ S.SleepyLive X K cap i r
-  healthy : ∀ cap i (ΔAC ΔFG g : Time), 1 < ΔAC → 1 < ΔFG → ΔFG ≤ (K.params.fgDelay : Time) * ΔAC →
-    0 ≤ g → ∃ r, S.WitnessAt ΔAC ΔFG r ∧
+  sleepy : ∀ cap i (ΔAC : Time), 1 < ΔAC →
+    ∃ r, S.WitnessAt ΔAC r ∧ S.SleepyLive X K cap i r
+  healthy : ∀ cap i (ΔAC g : Time), 1 < ΔAC → 0 ≤ g → ∃ r, S.WitnessAt ΔAC r ∧
     S.HealthyLive X K cap i g r ∧ SafeActive (S.cDur K r) (S.heal K cap i g r) (S.pt r)
   /-- Sleepy stress: every provided available or stable output is live, at
-  one index chosen before the delays (it may depend on the validators and the
-  capability and `k`, not on `ΔAC` or `ΔFG`), on a sleepy witness at every `ΔAC` and `ΔFG`
+  one index chosen before the delay (it may depend on the validators and the
+  capability and `k`, not on `ΔAC`), on a sleepy witness at every `ΔAC`
   where at most `k` honest validators are awake at any time, for every `k ≥ 2`
   with `θ·(k + 1) < k`. The bound is independent of the population size;
   two awake validators are required for the distinct-node activity witness.
@@ -278,31 +276,30 @@ structure Realizable (S : System V) (X : Progress S Prog) (K : Contract Prog) :
   fails here. -/
   sleepyStress : ∀ cap, (cap = .available ∨ cap = .stable) → (S.schema.output cap).isSome →
     ∀ k : Nat, 2 ≤ k → K.params.θ * ((k : ℚ) + 1) < (k : ℚ) →
-    ∃ i, ∀ ΔAC ΔFG : Time, 1 < ΔAC → 1 < ΔFG →
-      ∃ r, S.WitnessAt ΔAC ΔFG r ∧ S.SleepyLive X K cap i r ∧ (S.pt r).AwakeAtMost k
-  outage : ∀ (ΔAC ΔFG : Time) (k : Nat), 1 < ΔAC → 1 < ΔFG →
-    ∃ r T b₀ b₁, S.WitnessAt ΔAC ΔFG r ∧ S.Outage X.toExternal K T b₀ b₁ r ∧
+    ∃ i, ∀ ΔAC : Time, 1 < ΔAC →
+      ∃ r, S.WitnessAt ΔAC r ∧ S.SleepyLive X K cap i r ∧ (S.pt r).AwakeAtMost k
+  outage : ∀ (ΔAC : Time) (k : Nat), 1 < ΔAC →
+    ∃ r T b₀ b₁, S.WitnessAt ΔAC r ∧ S.Outage X.toExternal K T b₀ b₁ r ∧
       OutageActive (S.cDur K r) ((K.params.recovery : Time) * ΔAC) T b₀ b₁ (S.pt r) ∧
       (k : Time) * ΔAC ≤ T
-  /-- Growth, sleepy: at every delays, a valid excuse-free sleepy witness on which
+  /-- Growth, sleepy: at every delay, a valid excuse-free sleepy witness on which
   faults grow inside the active part (`GrowthActive`), with sleepy liveness
   exercised. -/
-  sleepyGrowth : ∀ cap i (ΔAC ΔFG : Time), 1 < ΔAC → 1 < ΔFG → ∃ r, S.Valid r ∧ ¬ S.Excuse r ∧
-    (S.pt r).env.ΔAC = ΔAC ∧ (S.pt r).env.ΔFG = ΔFG ∧ S.SleepyLive X K cap i r ∧
+  sleepyGrowth : ∀ cap i (ΔAC : Time), 1 < ΔAC → ∃ r, S.Valid r ∧ ¬ S.Excuse r ∧
+    (S.pt r).env.ΔAC = ΔAC ∧ S.SleepyLive X K cap i r ∧
     GrowthActive (S.cDur K r) 0 (S.lat K cap i r) (S.pt r)
-  /-- Growth, healthy: at every delays within the FG delay bound and every GST,
+  /-- Growth, healthy: at every delay and every GST,
   a valid excuse-free healthy witness on which faults grow inside the active
   part, with healed liveness exercised. -/
-  healthyGrowth : ∀ cap i (ΔAC ΔFG g : Time), 1 < ΔAC → 1 < ΔFG →
-    ΔFG ≤ (K.params.fgDelay : Time) * ΔAC → 0 ≤ g → ∃ r, S.Valid r ∧ ¬ S.Excuse r ∧
-    (S.pt r).env.ΔAC = ΔAC ∧ (S.pt r).env.ΔFG = ΔFG ∧ S.HealthyLive X K cap i g r ∧
+  healthyGrowth : ∀ cap i (ΔAC g : Time), 1 < ΔAC → 0 ≤ g → ∃ r, S.Valid r ∧ ¬ S.Excuse r ∧
+    (S.pt r).env.ΔAC = ΔAC ∧ S.HealthyLive X K cap i g r ∧
     GrowthActive (S.cDur K r) (S.heal K cap i g r) (S.lat K cap i r) (S.pt r)
   /-- Growth, outage: an active outage armed arbitrarily late whose protected
   source, ready at `T`, is compromised at a later time `κ`, with a reader ready
   at a time from both the recovery point and `κ`. -/
-  outageGrowth : ∀ (ΔAC ΔFG : Time) (k : Nat), 1 < ΔAC → 1 < ΔFG →
+  outageGrowth : ∀ (ΔAC : Time) (k : Nat), 1 < ΔAC →
     ∃ r T b₀ b₁ u κ, S.Valid r ∧ ¬ S.Excuse r ∧ (S.pt r).env.ΔAC = ΔAC ∧
-    (S.pt r).env.ΔFG = ΔFG ∧ S.Outage X.toExternal K T b₀ b₁ r ∧
+    S.Outage X.toExternal K T b₀ b₁ r ∧
     OutageActive (S.cDur K r) ((K.params.recovery : Time) * ΔAC) T b₀ b₁ (S.pt r) ∧
     (k : Time) * ΔAC ≤ T ∧ (S.pt r).Ready (S.cDur K r) u T ∧ T < κ ∧
     u ∈ (S.pt r).faultyAt κ ∧ ∃ w t, S.recoveryAt K b₁ r ≤ t ∧ t ≤ (S.pt r).horizon ∧ κ ≤ t ∧

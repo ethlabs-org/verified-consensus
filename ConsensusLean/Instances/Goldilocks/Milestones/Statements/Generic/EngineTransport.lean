@@ -15,24 +15,25 @@ variable {P : Params} {A : NodeAC P} {O : OutputSchema} {Info : Type}
 variable {rho : Model.Run (compiled F) E} {payload : A.Blk → Set Nat}
 
 /-- Regime transport to the run map: the service form `SleepyServicePrefix` of a sleepy run at the
-local look-ahead, without an order between `ΔAC` and `ΔFG`, and ready reads. -/
+local look-ahead, and ready reads. -/
 structure RegimeTransport (M : RunMap rho payload) (K : Contract ProgressReq)
     {fgHold : Time} (C : ACCorrectLocal A M.signer fgHold) : Prop where
   sleepy : rho.ExecutionValid → ¬ rho.HashCollision →
     (Sys F V).Sleepy (shapeProgress F V).toExternal K ⟨E, rho⟩ →
-    SleepyServicePrefix C M.trace M.honest E.ΔFG C.look rho.horizon
+    SleepyServicePrefix C M.trace M.honest E.ΔAC C.look rho.horizon
   ready : ∀ c v i, i ≤ rho.events.length → rho.point.Ready c v (rho.cutTime i) →
     ReadyRead M c (M.validator.symm v) (M.cut i) (rho.cutTime i)
 
-/-- **Healthy from GST `gst`, for any quorum rule**: synchrony, every honest validator awake, the FG
-delay within its bound, healthy committees, and the facts about the quorum rule. Outside the
+/-- **Healthy from GST `gst`, for any quorum rule**: synchrony, every honest validator awake, slow
+messages within their bound, healthy committees, and the facts about the quorum rule. Outside the
 committee clause it counts no validators. The quorum facts hold from the start of the run, not only
 from `gst`; a protocol instance derives them from its own bound on the faults. -/
 structure HealthyFacts (M : RunMap rho payload) (K : Contract ProgressReq) (gst : Time) :
     Prop where
   sync : ((Sys F V).log ⟨E, rho⟩).PSync ((Sys F V).pt ⟨E, rho⟩) gst
   awake : ∀ v t, max gst 0 ≤ t → t ≤ rho.horizon → rho.point.HonestAt v t → E.awake v t = true
-  fgDelay : E.ΔFG ≤ (K.params.fgDelay : Time) * E.ΔAC
+  slow : ((Sys F V).log ⟨E, rho⟩).SlowWithin ((Sys F V).pt ⟨E, rho⟩)
+    ((K.params.slowDelay : Time) * E.ΔAC) gst
   committee : ((Sys F V).pt ⟨E, rho⟩).CommitteeHealthyOn
     ((shapeProgress F V).toExternal.selected ((Sys F V).pt ⟨E, rho⟩).env
       ((shapeProgress F V).toExternal.ext ⟨E, rho⟩)) K.params.βK (max gst 0) rho.horizon

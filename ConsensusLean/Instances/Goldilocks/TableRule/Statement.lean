@@ -126,14 +126,14 @@ def weightIn (H : List Tx) (X : Finset V) : Nat :=
 /-! ## The regimes and accountability -/
 
 /-- Healthy from GST `g`, apart from finality: synchrony from `g`; every honest validator awake
-from `g` on, one that has exited included; the second message class at most `fgDelay` message delays
-slow; and fewer than `βK` of every nonempty committee compromised by the horizon. This is `Healthy`
-without its bound on the number of faulty validators; `FaultsBelow` bounds the weight of those that
-are faulty while their tables are in use. -/
+from `g` on, one that has exited included; slow messages delivered within `slowDelay` message
+delays; and fewer than `βK` of every nonempty committee compromised by the horizon. This is
+`Healthy` without its bound on the number of faulty validators; `FaultsBelow` bounds the weight of
+those that are faulty while their tables are in use. -/
 def HealthyService (g : Time) : Prop :=
   rho.log.PSync rho.point g ∧
     (∀ v t, max g 0 ≤ t → t ≤ rho.horizon → rho.point.HonestAt v t → E.awake v t = true) ∧
-    E.ΔFG ≤ delays rho K.params.fgDelay ∧
+    rho.log.SlowWithin rho.point (delays rho K.params.slowDelay) g ∧
     rho.point.CommitteeHealthyOn (committee L rho) K.params.βK (max g 0) rho.horizon
 
 /-- At event `i` the honest node `v` accepts a block with the chain `c ++ [b]`, and no honest node

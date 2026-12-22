@@ -27,11 +27,6 @@ def CallsBelow {sp : Goldilocks.AC.ACParams} (s : Nat) (log : List (LogEntry sp)
     (∀ v, ℓ.call = .message (.head v) → v.slot ≤ s) ∧
       ∀ v, ℓ.call = .message (.ptc v) → v.slot ≤ s
 
-theorem callsBelow_iff {sp : Goldilocks.AC.ACParams} (s : Nat) (log : List (LogEntry sp)) :
-    CallsBelow s log ↔ ∀ e ∈ log, ∀ ℓ, e.cut = .ac ℓ →
-      (∀ v, ℓ.call = .message (.head v) → v.slot ≤ s) ∧
-        ∀ v, ℓ.call = .message (.ptc v) → v.slot ≤ s := Iff.rfl
-
 private theorem CallsBelow.nil {sp : Goldilocks.AC.ACParams} (s : Nat) :
     CallsBelow s ([] : List (LogEntry sp)) := fun _ h => by cases h
 

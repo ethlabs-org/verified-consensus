@@ -49,9 +49,9 @@ structure SimulatesAt (tr : GoldilocksTrace (S.params (pubOf E) hn))
       ι (i + 1) = ι i + (tickTail S rho hn v i t).length
   deliver : ∀ v i o t, rho.events[i]? = some (.deliver v o t) →
     DeliverSeq (sp := S.params (pubOf E) hn) (binding := S.vote)
-      (runProposer S rho hn) tr (digestOf S rho) (rho.voteIO v)
+      (runProposer S rho hn) tr (digestOf S rho) (voteAuth (rho.membership v))
       (Model.digests rho.hash o) (rho.ownKey v) t
-      (delivered (rho.voteIO v) (Model.digests rho.hash o) (stateAt S rho hn v i) o)
+      (delivered (voteAuth (rho.membership v)) (Model.digests rho.hash o) (stateAt S rho hn v i) o)
       (ι i) (ι (i + 1))
   restart : ∀ v i t, rho.events[i]? = some (.restart v t) →
     tr.GroupAt (runProposer S rho hn) (digestOf S rho) (rho.ownKey v) (ι i) t .restart ∧
@@ -75,7 +75,7 @@ structure SimulatesAt (tr : GoldilocksTrace (S.params (pubOf E) hn))
     (tr.EmitAt y k m ∨
       (tr.MsgCallAt y k m ∧
         m ∉ (tr.state y k).ac.pool m.slot ∧ m ∈ (tr.post k).ac.pool m.slot)) →
-    ∃ z, rho.verify (m.val, S.vote.voteRole m.slot, encodeVote m) z = true ∧
+    ∃ z, voteCheck S rho m.val (S.vote.voteRole m.slot) (encodeVote m) z = true ∧
       let envelope : (Model.protoOf (compiled (goldilocks S)) E).Object :=
         .mk (.signed y .poll) (.data (.voteForward (tr.time k) (encodeVote m))) [voteObj m z]
       ∃ i, ι i ≤ k ∧ k < ι (i + 1) ∧ rho.SendsAt (rho.key y) i (tr.time k) ∧

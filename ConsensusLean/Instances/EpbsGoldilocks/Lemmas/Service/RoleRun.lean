@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Roles
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.CallLog
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Reads
 import ConsensusLean.Lemmas.Model.Candidates
+import ConsensusLean.Lemmas.Model.Credentials
 import ConsensusLean.Lemmas.Model.Objects
 
 public section
@@ -57,10 +58,6 @@ theorem transition_onBlock_roles (L : Local ep p) (B) :
 
 theorem roles_publish (L : Local ep p) (o) (r) :
     roles (publish L o r) = roles (transition L r) := by rfl
-
-private theorem ite_roles {c : Prop} [Decidable c] {a b : Local ep p} {X}
-    (ha : roles a = X) (hb : roles b = X) : roles (if c then a else b) = X := by
-  split <;> assumption
 
 theorem ingest_roles (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
     roles (ingest L o ds) = roles L := by
@@ -233,7 +230,9 @@ theorem roles_atCut (r : (epbsSystem ep V).Run) (y : V) (k : Nat) :
       (fun s => decide (r.2.ownKey y ∈ r.2.sel (.ptc s)))) from
     ⟨congrArg Prod.fst h, congrArg Prod.snd h⟩
   induction k generalizing y with
-  | zero => rfl
+  | zero =>
+    exact Prod.ext (funext fun s => r.2.membership_own_isSome y (.c1 s))
+      (funext fun s => r.2.membership_own_isSome y (.ptc s))
   | succ k ih =>
     unfold Reads.atCut at ih ⊢
     cases he : r.2.events[k]? with

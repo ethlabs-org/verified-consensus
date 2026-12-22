@@ -44,11 +44,6 @@ def LineKeptBy (r : (epbsSystem ep V).Run) (P : Beacon (Fintype.card V)) (z : Ti
     ∀ T ∈ HonestBlocks r, T.root = a.target.root →
       Goldilocks.Anc (HonestBlocks r) T P ∨ Goldilocks.Anc (HonestBlocks r) P T
 
-theorem lineKeptBy_iff {P : Beacon (Fintype.card V)} {z : Time} : LineKeptBy r P z ↔
-    ∀ a j, EmittedAt r a j → r.2.cutTime (j + 1) ≤ z → P.slot ≤ a.slot →
-      ∀ T ∈ HonestBlocks r, T.root = a.target.root →
-        Goldilocks.Anc (HonestBlocks r) T P ∨ Goldilocks.Anc (HonestBlocks r) P T := Iff.rfl
-
 /-- **`P`'s line persists by `z` among horizon-honest seats**: `LineKeptBy` for the ballots
 whose signer is honest through the horizon. -/
 def LineKeptByHonest (r : (epbsSystem ep V).Run) (P : Beacon (Fintype.card V)) (z : Time) :
@@ -150,112 +145,6 @@ theorem honestTargetsOnLine_of_drained' (hv : (epbsSystem ep V).Valid r)
   exact hLine c jc hc hcH ((cutTime_le hv (by omega) (hn.trans hk)).trans
     ((cutTime_le hv hn hk).trans hkz)) hcs
 
-/-- `honestTargetsOnLine_of_drained'` with `P`'s line kept among all honest ballots. -/
-theorem honestTargetsOnLine_of_drained (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {P : Beacon (Fintype.card V)} (hP : P ∈ HonestBlocks r)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
-    (hVoted : LineVotedBy r P z) (hLine : LineKeptBy r P z) {k : Nat}
-    (hk : k ≤ r.2.events.length) (hkz : r.2.cutTime k ≤ z) :
-    HonestTargetsOnLineBefore r (resetHeight r g) P k :=
-  honestTargetsOnLine_of_drained' hv hnc hD hP hF hK hVoted hLine.honest hk hkz
-
-/-- **`P`'s line is FG-viable at every honest cut no later than `z`** (`fg_line_viable_step` with
-`honestTargetsOnLine_of_drained`): for H's G1/G3 persistence. -/
-theorem lineViable_of_drained (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {P : Beacon (Fintype.card V)} (hP : P ∈ HonestBlocks r)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
-    (hVoted : LineVotedBy r P z) (hLine : LineKeptBy r P z) (k : Nat)
-    (hk : k ≤ r.2.events.length) (hkz : r.2.cutTime k ≤ z) :
-    ∀ v, r.2.point.HonestAt v (r.2.cutTime k) →
-      let st := (Reads.atCut r v k).node.fg
-      ∀ W ∈ st.tree, st.Anc st.F W → st.Anc W P → resetHeight r g + 1 ≤ (st.σ W.root).h →
-        W ∈ st.toFrame.viableTree st.tree :=
-  fg_line_viable_step hv hD hP k hk
-    (honestTargetsOnLine_of_drained hv hnc hD hP hF hK hVoted hLine hk hkz)
-
-/-- **The committee bound from Healthy**: every HEAD committee from slot `σ` on, with `g ≤ ts σ`,
-is observed at `ts s + Δ` inside Healthy's window when that time is before the horizon, and is
-then less than half faulty by the horizon (`seatHonestMajority_of_healthy`; size
-`min n headSeats` by `SelValid`). -/
-theorem committeeHonestHalf_of_healthy (hv : (epbsSystem ep V).Valid r) [Nonempty V] {g : Time}
-    (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
-    {σ : Nat} (hg : g ≤ 4 * r.1.ΔAC * σ)
-    (hz : ∀ s, σ ≤ s → 4 * r.1.ΔAC * s ≤ r.2.horizon → 4 * r.1.ΔAC * s + r.1.ΔAC ≤ r.2.horizon) :
-    CommitteeHonestHalf r σ := by
-  rw [committeeHonestHalf_iff]
-  intro s hs hsh
-  have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-  have hcard : (r.2.sel (.c1 s)).card = min (Fintype.card V) ep.headSeats := by
-    have h := (show r.2.ExecutionValid from hv).selValid (.c1 s)
-    change (r.2.sel (.c1 s)).card = min ep.headSeats (Fintype.card V) at h
-    rw [h, min_comm]
-  have hne : (r.2.sel (.c1 s)).Nonempty := Finset.card_pos.mp (by
-    rw [hcard]; exact lt_min Fintype.card_pos ep.headSeats_pos)
-  have hσs : 4 * r.1.ΔAC * (σ : Int) ≤ 4 * r.1.ΔAC * s :=
-    mul_le_mul_of_nonneg_left (by exact_mod_cast hs) (by linarith)
-  have hs0 : (0 : Int) ≤ 4 * r.1.ΔAC * s := by positivity
-  have hM := seatHonestMajority_iff.mp (seatHonestMajority_of_healthy hH (s := s)
-    (max_le (by linarith) (by linarith)) (hz s hs hsh)) hne
-  rw [hcard] at hM
-  exact hM
-
-/-- **Every later honest ballot is on the line of an honest fast lock** (for `LineKeptBy` above
-the lock): in a drained run, an honest fast lock of slot `q ≥ slot(g) + 3` on `P`'s beacon is
-carried by every honest ballot of a later slot cast by `z` (`ballotAbove_of_joint`). -/
-theorem lineKept_above_lock (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
-    {L : Lock} {i : Nat} (hL : HonestFastLock r ((g / (4 * r.1.ΔAC)).toNat + 3) L i)
-    (hiz : r.2.cutTime i ≤ z) (hLh : HighAt r (resetHeight r g) L.target.root)
-    {P : Beacon (Fintype.card V)} (hP : P ∈ HonestBlocks r) (hPr : P.root = L.target.root) :
-    ∀ a j, EmittedAt r a j → r.2.cutTime (j + 1) ≤ z → L.slot < a.slot →
-      ∀ T ∈ HonestBlocks r, T.root = a.target.root → Goldilocks.Anc (HonestBlocks r) P T := by
-  have hcoh := heldBlocks_coherent hv hnc
-  have hsub := honestBlocks_subset_held (r := r)
-  intro a j ha haz hlt T hT hTr
-  obtain ⟨R, hR, hRr, T', hT', hT'r, hRT⟩ := ballotAbove_iff.mp
-    (highCarry_of_drained hv hnc hD hF hK L i
-      (highLock_iff.mpr ⟨jointLock_iff.mpr (Or.inl hL), hLh⟩) (honestFastLock_iff.mp hL).1 hiz
-      a j ha haz hlt)
-  obtain rfl : R = P := hcoh.1 (hsub hR) (hsub hP) (hRr.trans hPr.symm)
-  obtain rfl : T' = T := hcoh.1 (hsub hT') (hsub hT) (hT'r.trans hTr.symm)
-  exact hRT
-
-/-- **Post-reset high fast locks lie on `P`'s line** (the carrier form `PostResetFastOnCarrier`
-over the high fast locks): every honest fast lock of slot at least `σ` whose target names a block
-above the reset height is comparable with `P` in every honest store, from a vote for `P` by `z`
-and the persistence of `P`'s line among all honest ballots. -/
-theorem postResetHighFastOnCarrier_of_drained (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {P : Beacon (Fintype.card V)} (hP : P ∈ HonestBlocks r)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
-    (hVoted : LineVotedBy r P z) (hLine : ∀ z', LineKeptBy r P z') :
-    ∀ v i w k, i ≤ r.2.events.length → r.2.cutTime i ≤ z → k ≤ r.2.events.length →
-      r.2.point.HonestAt v (r.2.cutTime i) → r.2.point.HonestAt w (r.2.cutTime k) →
-      ∀ l ∈ (Reads.atCut r v i).node.ac.locks, l.fast = true →
-      (g / (4 * r.1.ΔAC)).toNat + 3 ≤ l.slot → HighAt r (resetHeight r g) l.target.root →
-      let st := (Reads.atCut r w k).node.fg
-      ∀ X ∈ st.tree, X.root = l.target.root → ∀ Y ∈ st.tree, Y.root = P.root →
-        st.Anc X Y ∨ st.Anc Y X := by
-  intro v i w k hi hiz hk hvi hwk l hl hf hσ hlh st X hX hXr Y hY hYr
-  have hcoh := heldBlocks_coherent hv hnc
-  have hheld : st.tree ⊆ FGProjection.RunCuts.HeldBlocks r :=
-    fun _ h => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨w, k, h⟩
-  have hc := rootsComparable_high hv hnc hD hP hF hK hVoted
-    (highLock_iff.mpr ⟨jointLock_iff.mpr (Or.inl (honestFastLock_iff.mpr ⟨hi, v, hvi, hl, hf, hσ⟩)),
-      hlh⟩) hi hiz
-    fun c jc hc _ _ hcs => hLine _ c jc hc le_rfl hcs
-  rcases rootsComparable_iff.mp hc X (hheld hX) hXr Y (hheld hY) hYr with h | h
-  · exact Or.inl (store_anc_of_held_anc hcoh h hY)
-  · exact Or.inr (store_anc_of_held_anc hcoh h hX)
-
 /-! ### The seed: a high joint lock before the drain slot -/
 
 /-- **A high joint lock of slot below the drain slot** (the seed of H's reduction). The reset
@@ -315,24 +204,6 @@ theorem highSeed_of_drained_held (hv : (epbsSystem ep V).Valid r)
   have hLS := (Family.nodeStepOn_tickPre r (Family.lockSlot_lift _ _).toStep y he hw hts hds
     (Family.lockSlot_atCut r hv y hjl.le _ hT)).1
   exact ((AC.lockSlot_iff.mp hLS).2 l hl).1
-
-/-- `highSeed_of_drained_held` without the cut of the seed lock. -/
-theorem highSeed_of_drained_le (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {g aR : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3)) :
-    ∃ l n, HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n ∧
-      l.slot ≤ (aR / (4 * r.1.ΔAC)).toNat ∧ l.slot < u :=
-  let ⟨l, n, hl, _, _, hs, hu⟩ := highSeed_of_drained_held hv hnc hD hF
-  ⟨l, n, hl, hs, hu⟩
-
-/-- `highSeed_of_drained_le` without the slot bound at the signature. -/
-theorem highSeed_of_drained (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {g aR : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3)) :
-    ∃ l n, HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n ∧ l.slot < u :=
-  let ⟨l, n, hl, _, _, _, hu⟩ := highSeed_of_drained_held hv hnc hD hF
-  ⟨l, n, hl, hu⟩
 
 end Consensus.EpbsGoldilocks
 

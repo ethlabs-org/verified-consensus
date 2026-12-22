@@ -75,24 +75,6 @@ theorem anchor_comparable_of_locks (hclean : CleanRun r) {y : V} {k : Nat}
     (A := (Reads.atCut r y k).node.ac) (t := t) (hanch x hxΦ)
     (fun l hl' => AC.live_comparable hR hl hl')
 
-/-- **A node below the read cut's anchor is covered by the raw head** (the raw output extends
-its anchor, `outputHead_extends_anchor`). -/
-theorem healedHeadCovers_of_anchor {y : V} {k : Nat} {x : Node}
-    (h : Extends (Goldilocks.Node.frame (Reads.atCut r y k).node) x
-      (AC.anchor (Family.params (Reads.atCut r y k)) (Reads.atCut r y k).node.ac
-        (Goldilocks.Node.frame (Reads.atCut r y k).node) (Reads.atCut r y k).time)) :
-    HealedHeadCovers r y k x := by
-  obtain ⟨-, -, hF, -⟩ := rawFrame_wellFormed r y k
-  exact healedHeadCovers_iff.mpr (Or.inr (h.trans (outputHead_extends_anchor hF)))
-
-/-- **A protected prefix is covered by the raw head**: by the finalized floor, or below the
-anchor (`healedHeadCovers_of_anchor`). -/
-theorem healedHeadCovers_of_protected {y : V} {k : Nat} {x : Node}
-    (h : ProtectedPrefixAt r y k x) : HealedHeadCovers r y k x := by
-  rcases protectedPrefixAt_iff.mp h with hF | ⟨-, -, ha⟩
-  · exact healedHeadCovers_iff.mpr (Or.inl hF)
-  · exact healedHeadCovers_of_anchor ha
-
 /-- **The reader's unexpired locks after the opening's deadline are comparable with the
 opening.** At an honest cut `j` of `y` by `z`, every stored lock with expiry past the opening's
 slot has its target comparable with `⟨B, PENDING⟩` in the run: its
@@ -100,7 +82,7 @@ slotted origin `w` (`lockOrigin_slotted_held_atCut`) is below the honest opening
 older than the opening's: the carry after the drain time, `preDrain_lock_below_opening` before),
 is the opening (its slot, by unanimity), or has an honest supporter above the opening (a later
 slot, `opening_carried`). -/
-theorem locks_comparable_opening (hclean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem locks_comparable_opening [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
@@ -189,7 +171,7 @@ theorem locks_comparable_opening (hclean : CleanRun r) {g aR z : Time} {i : Nat}
 
 /-- **The anchor of a reader past the opening's slot is comparable with the opening**
 (`anchor_comparable_of_locks`, `locks_comparable_opening`), when the opening is in the frame. -/
-theorem opening_anchor_comparable (hclean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem opening_anchor_comparable [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)

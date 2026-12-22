@@ -109,7 +109,7 @@ the replayed store are comparable with `a` (`hrows`, supplied by the outer lock 
 call frame's finalized root is comparable with `a` (`hF`), the readiness of a FULL `a` that is
 itself the lock target (`hReady`; below a strictly higher target the replayed store supplies it,
 `armed_call_ready_below`), and the stopping witness of a non-PENDING `a` (`hTop`). -/
-theorem outage_armed_call_replay (clean : CleanRun r) {T b₀ b₁ : Time}
+theorem outage_armed_call_replay [ep.Stock] (clean : CleanRun r) {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) {y : V} {j : Nat} (hj : HonestCut r y (j + 1))
     {a : Node} {seed : Lock} (p : Nat) (e : LogEntry (params (Reads.atCut r y j)))
     (he : (eventLog r y j)[p]? = some e)
@@ -206,41 +206,6 @@ theorem outage_armed_call_replay (clean : CleanRun r) {T b₀ b₁ : Time}
   have hDom := AC.domain_on_line_tree (sp := sp) (A := eraseState e.acPre) hRoot hRooted hbx hxb
     hReady' (fun hs => hTop hs _ hbx.1 hxb.symm) a .refl
   exact ⟨hFa_run, hLocal, hDom, hxΦ⟩
-
-/-- Call-frame coverage implies coverage at event exit. -/
-theorem outage_armed_call (clean : CleanRun r) {T b₀ b₁ : Time}
-    (hout : OutagePolicy r T b₀ b₁) {y : V} {j : Nat} (hj : HonestCut r y (j + 1))
-    {a : Node} {seed : Lock} (p : Nat) (e : LogEntry (params (Reads.atCut r y j)))
-    (he : (eventLog r y j)[p]? = some e)
-    (ℓ : ACLabel (epbsAC (params (Reads.atCut r y j)))) (hc : e.cut = .ac ℓ)
-    (x : Node) (hax : RunExtends r a x) (hx : { seed with target := x } ∈ e.acPre.locks)
-    (hrows : ∀ Y ∈ (fgBeforeCall r y j p).tree, ∀ row ∈ Y.fgPayload,
-      r.2.point.HonestAt (r.2.key row.val) (r.2.cutTime (j + 1)) →
-      CompatibleNodes r a ⟨row.T, .pending⟩)
-    (hF : CompatibleNodes r a ⟨ℓ.frame.F.root, .pending⟩)
-    (hReady : let Φ := eraseFrame ℓ.frame
-      a = x → a.status = .full → ∀ B ∈ Φ.tree, B.root = a.root →
-        ReadyPayload B (eraseState e.acPre).holds (eraseState e.acPre).sampled id)
-    (hTop : let Φ := eraseFrame ℓ.frame
-      a.status ≠ .pending → ∀ B ∈ Φ.tree, B.root = a.root →
-        B ∈ Φ.viableHeads ∨ ∃ C ∈ Φ.viableTree Φ.tree, ChildBinds B C a.status) :
-    let sp := params (Reads.atCut r y j)
-    let Φ := eraseFrame ℓ.frame
-    RunExtends r a ⟨(Reads.atCut r y (j + 1)).node.fg.F.root, .pending⟩ ∨
-      (RunExtends r ⟨ℓ.frame.F.root, .pending⟩ a ∧
-        Extends Φ ⟨Φ.F.root, .pending⟩ a ∧ AC.domain sp (eraseState e.acPre) Φ Φ.tree a ∧
-        ∃ B ∈ Φ.tree, B.root = x.root) := by
-  intro sp Φ
-  apply (outage_armed_call_replay clean hout hj p e he ℓ hc x hax hx hrows hF hReady hTop).imp_left
-  intro haF
-  rw [acCall_frame_eq_replay he hc] at haF
-  obtain ⟨_, hanc⟩ := fgBeforeCall_F_anc (r := r) y p (Nat.lt_succ_self j)
-  have hn := Family.nodeChain_atCut r y (j + 1)
-  have hHon : (Reads.atCut r y (j + 1)).node.fg.tree ⊆ HonestBlocks r := fun _ h =>
-    store_subset_honestBlocks clean.1 hj.1 hj.2 h
-  have hFj : (Reads.atCut r y (j + 1)).node.fg.F ∈ (Reads.atCut r y (j + 1)).node.fg.tree :=
-    (Goldilocks.Store.cache_invariants _ _ _ _ (AC.nodeChain_iff.mp hn).1).1
-  exact runExtends_trans haF ⟨_, hHon hFj, honest_extends_of_anc hn hHon ⟨_, hFj, rfl, hanc⟩ _⟩
 
 /-! ### A retargeted lock keeps a FULL target's payload ready
 
@@ -488,22 +453,6 @@ theorem step_keeps_ready_target_of_tick (self : Fin sp.n) (c : (epbsAC sp).Call)
       · exact toOut hU.1 hU.2 h
     · exact toOut (hpA.1.trans hU.1) (hpA.2.trans hU.2) h
 
-/-- **An AC step keeps a FULL lock target's payload ready** for the locks of a slot `σ` that the
-step cannot write afresh (`σ` is neither the step's slot nor the one before):
-`step_keeps_ready_target_of_tick` without the tick condition. -/
-theorem step_keeps_ready_target (self : Fin sp.n) (c : (epbsAC sp).Call) {pre : State sp.n}
-    {Ψ : Frame sp.n} {t : Time} {σ : Nat} :
-    let Φ := eraseFrame Ψ
-    let out := (epbsAC sp).step self pre Ψ t c
-    Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree →
-    (∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ChildBinds B C .full →
-      ReadyPayload B pre.holds pre.sampled id) →
-    σ ≠ sp.slot t → σ + 1 ≠ sp.slot t →
-    (∀ l ∈ pre.locks, l.slot = σ → FullReadyIn Φ pre l.target) →
-    ∀ l ∈ out.1.locks, l.slot = σ → FullReadyIn Φ out.1 l.target :=
-  fun hR hFP hσ hσ1 => step_keeps_ready_target_of_tick self c hR hFP hσ
-    (fun h => absurd h hσ1)
-
 end ReadyTarget
 
 /-- **A logged AC call keeps a FULL lock target's payload ready** for the locks of a slot `σ`
@@ -539,19 +488,6 @@ theorem entry_keeps_ready_target_of_tick (hv : (epbsSystem ep V).Valid r) {y : V
     self ℓ.call hR hFP hσ hreg hpre
   rw [hstep] at h
   exact h
-
-/-- **A logged AC call keeps a FULL lock target's payload ready** for the locks of a slot `σ`
-that the call cannot write afresh: `entry_keeps_ready_target_of_tick` with `σ` not the slot
-before the call's. -/
-theorem entry_keeps_ready_target (hv : (epbsSystem ep V).Valid r) {y : V} {j p : Nat}
-    {e : LogEntry (params (Reads.atCut r y j))} (he : (eventLog r y j)[p]? = some e)
-    {ℓ : ACLabel (epbsAC (params (Reads.atCut r y j)))} (hc : e.cut = .ac ℓ) {σ : Nat}
-    (hσ : σ ≠ (params (Reads.atCut r y j)).slot (evtTime r j))
-    (hσ1 : σ + 1 ≠ (params (Reads.atCut r y j)).slot (evtTime r j))
-    (hpre : ∀ l ∈ e.acPre.locks, l.slot = σ → FullReadyIn (eraseFrame ℓ.frame) e.acPre l.target) :
-    ∀ l ∈ e.acPost.locks, l.slot = σ → FullReadyIn (eraseFrame ℓ.frame) e.acPost l.target :=
-  entry_keeps_ready_target_of_tick hv he hc hσ (fun h => absurd h hσ1) hpre
-
 
 end Consensus.EpbsGoldilocks
 

@@ -29,7 +29,7 @@ noncomputable def releaseAllCalls :
     Model.Node (Pr ep E) → List (Pr ep E).Object → List (Label ep (pubOf E) hn)
   | _, [] => []
   | nd, c :: cs =>
-    if releasable nd.seen c && (Pr ep E).dependencies.ready (closure nd.seen) c then
+    if releasable nd.seen c then
       recordOwnCalls hn nd.st c (digests rho.hash c) ++
         releaseAllCalls ⟨(Pr ep E).recordOwn nd.st c (digests rho.hash c), nd.seen ++ [c]⟩ cs
     else releaseAllCalls nd cs
@@ -46,7 +46,7 @@ theorem releaseAll_fgChain (k : Key (pubOf E)) (cs : List (Pr ep E).Object)
   | nil => exact .nil _
   | cons c cs ih =>
     unfold releaseAll releaseAllCalls
-    cases hc : (releasable nd.seen c && (Pr ep E).dependencies.ready (closure nd.seen) c)
+    cases hc : (releasable nd.seen c)
     · simp only [Bool.false_eq_true, ↓reduceIte]
       exact ih nd
     · simp only [↓reduceIte]
@@ -290,6 +290,47 @@ theorem runDutiesCalls_noAttest (v : V) (ds : List (Pr ep E).Duty)
     unfold runDutiesCalls
     exact (dutyStepCalls_noAttest rho hn v nd (hds d List.mem_cons_self)).append
       (ih (fun d' hd' => hds d' (List.mem_cons_of_mem _ hd')) _)
+
+/-- **A signing call of a tick comes from its `.attest` duty**, run after the duties `pre`. -/
+theorem attest_of_mem_tickCalls (nd : Model.Node (Pr ep E)) (v : V) (t : Time) {src}
+    {a : FG.Att (pubOf E).n} (hm : FGLabel.attest src (some a) ∈ tickCalls rho hn nd v t) :
+    E.awake v t = true ∧ rho.ownKey v ∈ rho.sel ((Pr ep E).role .attest) ∧
+      ∃ pre post, (Pr ep E).duties t = pre ++ .attest :: post ∧
+        FGLabel.attest src (some a) ∈ actCalls hn
+          (rho.runDuties v ⟨(Pr ep E).clock nd.st t (mempool rho.inbox v t), nd.seen⟩ pre).1.st
+            .attest := by
+  unfold tickCalls at hm
+  split at hm
+  swap
+  · cases hm
+  rename_i haw
+  refine ⟨haw, ?_⟩
+  rcases List.mem_append.1 hm with hm | hm
+  swap
+  · exact (noAttest_iff.1 (releaseAllCalls_noAttest rho hn _ _) _ _ hm).elim
+  generalize (Pr ep E).duties t = ds at hm ⊢
+  generalize (⟨(Pr ep E).clock nd.st t (mempool rho.inbox v t), nd.seen⟩ : Model.Node (Pr ep E)) =
+    nd₁ at hm ⊢
+  induction ds generalizing nd₁ with
+  | nil => cases hm
+  | cons d ds ih =>
+    unfold runDutiesCalls at hm
+    rcases List.mem_append.1 hm with hm | hm
+    · by_cases hd : d = .attest
+      swap
+      · exact (noAttest_iff.1 (dutyStepCalls_noAttest rho hn v nd₁ hd) _ _ hm).elim
+      subst hd
+      unfold dutyStepCalls at hm
+      split at hm
+      swap
+      · cases hm
+      rename_i hsel
+      refine ⟨hsel, [], ds, rfl, ?_⟩
+      rcases List.mem_append.1 hm with hm | hm
+      · exact hm
+      · exact (noAttest_iff.1 (releaseAllCalls_noAttest rho hn _ _) _ _ hm).elim
+    · obtain ⟨hsel, pre, post, rfl, hA⟩ := ih _ hm
+      exact ⟨hsel, d :: pre, post, rfl, by rwa [Run.runDuties_cons]⟩
 
 /-- A delivery signs nothing. -/
 theorem deliverCalls_noAttest (nd : Model.Node (Pr ep E)) (v : V) (o : (Pr ep E).Object)
@@ -539,11 +580,6 @@ theorem OwnBlocks.append {K : Fin (pubOf E).n} {t : Time} {ℓs ℓs' : List (La
     (h : OwnBlocks hn K t ℓs) (h' : OwnBlocks hn K t ℓs') : OwnBlocks hn K t (ℓs ++ ℓs') :=
   fun ℓ hℓ => (List.mem_append.mp hℓ).elim (h ℓ) (h' ℓ)
 
-theorem OwnBlocks.noAttest {K : Fin (pubOf E).n} {t : Time} {ℓs : List (Label ep (pubOf E) hn)}
-    (h : OwnBlocks hn K t ℓs) : NoAttest ℓs := noAttest_iff.mpr fun src signed hm => by
-  obtain ⟨B, acc, hB, -⟩ := h _ hm
-  cases hB
-
 theorem releaseAll_ownBlocks {t : Time} (v : V) (cs : List (Pr ep E).Object)
     (hcs : ∀ c ∈ cs, (∀ a, c.msg ≠ .data (.fg a)) ∧
       (∀ k r, c.auth = .signed k r → k = rho.ownKey v) ∧
@@ -738,7 +774,6 @@ theorem tickCalls_split (nd : Model.Node (Pr ep E)) (v : V) (t : Time) (hO : Out
 
 end TickOrder
 
-
 /-! ## No second admission of a seen own proposal, along engine steps -/
 
 section BlockedSteps
@@ -756,11 +791,11 @@ theorem blocked_releaseAll (k : Key (pubOf E)) (cs : List (Pr ep E).Object)
   | cons c cs ih =>
     unfold releaseAll at hrel ⊢
     unfold releaseAllCalls
-    by_cases hb : (releasable nd.seen c && (Pr ep E).dependencies.ready (closure nd.seen) c) = true
+    by_cases hb : releasable nd.seen c = true
     · rw [ite_eq_left_of_eq_true _ _ (eq_true hb)] at hrel ⊢
       rw [ite_eq_left_of_eq_true _ _ (eq_true hb)]
       have hc : AllParts ok c := by
-        have hcar := allParts_carried_of_releasable hseen (Bool.and_eq_true_iff.mp hb).1
+        have hcar := allParts_carried_of_releasable hseen hb
         obtain ⟨a, m, zs⟩ := c
         exact AllParts.mk (hrel _ List.mem_cons_self) hcar
       obtain ⟨h1, h2⟩ := ih ⟨(Pr ep E).recordOwn nd.st c (digests rho.hash c),

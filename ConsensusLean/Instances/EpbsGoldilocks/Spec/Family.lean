@@ -5,6 +5,7 @@ public import ConsensusLean.Spec.Model.System
 public import ConsensusLean.Spec.Blocks.Payload
 public import Mathlib.Tactic.DeriveCountable
 public import Mathlib.Logic.Equiv.List
+public import Mathlib.Data.Finset.Sort
 
 @[expose] public section
 
@@ -105,18 +106,67 @@ def authentic {n : Nat} (o : Object n) (msg : Message n) : Prop := match msg wit
 def backed {n : Nat} (objects : List (Object n)) (v : Message n) : Prop :=
   ∃ o ∈ objects, o.msg = .data (.ac v) ∧ authentic o v
 
+/-- The canonical object of an AC message: signed by `k` in the message's role, carrying nothing.
+Honest nodes send AC messages only in this form, and only this form gets an AC call. -/
+def acObj {n : Nat} (k : Fin n) (m : Message n) : Object n :=
+  .mk (.signed k (msgRole m)) (.data (.ac m)) []
+
+/-- The canonical object of an FG attestation: signed by its validator in the `.fg` role,
+carrying nothing. Only this form gets an FG call. -/
+def attObj {n : Nat} (a : Goldilocks.FG.Att n) : Object n :=
+  .mk (.signed a.val .fg) (.data (.fg a)) []
+
+/-- The wire order of HEAD votes: signer, then slot, then target root, then target status,
+lexicographic at every level. -/
+def ballotKey {n : Nat} (v : HeadVote n) : Lex (ℕ × Lex (ℕ × Lex (ℕ × ℕ))) :=
+  toLex (v.signer.val, toLex (v.slot, toLex (v.target.root, match v.target.status with
+    | .pending => 0 | .full => 1 | .empty => 2)))
+
+theorem ballotKey_injective {n : Nat} : Function.Injective (ballotKey (n := n)) := by
+  rintro ⟨a, s, r, x⟩ ⟨b, s', r', x'⟩ h
+  simp only [ballotKey, toLex_inj, Prod.mk.injEq] at h
+  obtain ⟨h₁, h₂, h₃, h₄⟩ := h
+  cases x <;> cases x' <;> simp_all [Fin.ext_iff]
+
+/-- The linear order of HEAD votes by `ballotKey`, used only to put a payment certificate's votes
+in a fixed wire order. -/
+abbrev ballotOrder (n : Nat) : LinearOrder (HeadVote n) :=
+  LinearOrder.lift' ballotKey ballotKey_injective
+
+/-- A payment certificate's votes in their wire order (`ballotKey`). -/
+def evidenceVotes {n : Nat} (e : PaymentEvidence n) : List (HeadVote n) :=
+  letI := ballotOrder n
+  e.votes.sort (· ≤ ·)
+
+/-- The shape of the parent envelope an item carries: none for an EMPTY binding; for a FULL
+binding of a non-genesis parent, an envelope for the parent root whose payload is the committed
+digest. A FULL binding of genesis has no valid shape, since genesis has no payload. That the
+envelope binds the parent block itself (its builder and slot) is checked once the parent is held. -/
+def EnvelopeFor {n : Nat} (g : Nat) (i : Item n) : Option (Envelope n) → Prop
+  | none => i.header.parentPayload = none
+  | some e => i.parent.isSome ∧ i.header.parentPayload = some e.payload ∧
+      e.root = parentRoot g i.parent
+
+/-- What a block signed by `k` carries, in order: the parent's binding envelope (for a FULL
+binding), the canonical objects of its attestations, the external bid (none for a self-build), and
+the HEAD votes its payment evidence names. Nothing else. -/
+def carried {n : Nat} (k : Fin n) (i : Item n) (env : Option (Envelope n)) : List (Object n) :=
+  env.toList.map (fun e => acObj e.signer (.envelope e)) ++ i.atts.map attObj ++
+  (if i.header.bid.builder = k then [] else [acObj i.header.bid.builder (.bid i.header.bid)]) ++
+  i.header.paymentEvidence.flatMap fun e => (evidenceVotes e).map fun w => acObj w.signer (.head w)
+
 /-- A signed FG attestation object: an FG attestation body signed by its validator in the `.fg`
 role (whatever it carries). -/
 def IsFGAttObj {n : Nat} (o : Object n) : Prop :=
   ∃ a, o.msg = .data (.fg a) ∧ o.auth = .signed a.val .fg
 
-/-- **The FG attestation objects** (`Model.Protocol.isFGAtt`, delivered strictly before the FG
-delay `ΔFG`): a signed FG attestation object (`IsFGAttObj`), and an unsigned relay wrapper whose
+/-- **The FG attestation objects**, the slow messages of ePBS (`Model.Protocol.slow`): a signed
+FG attestation object (`IsFGAttObj`), and an unsigned relay wrapper whose
 carried list is nonempty and consists of signed FG attestation objects only. Every other object is
 delivered strictly before `ΔAC`, including the empty relay wrapper and a relay wrapper that also
 carries AC objects. As in stock Goldilocks, attestations relayed together with an AC object get
-the bound of the bundle. Unlike stock, the carried attestation objects may themselves carry
-objects, since ePBS ingest does not require attestation objects to carry nothing. -/
+the bound of the bundle. Unlike stock, the class also covers attestation objects that carry
+something, which `ingest` does not handle. -/
 def isFGAtt {n : Nat} : Object n → Prop
   | .mk .none (.data .forwarded) cs => cs ≠ [] ∧ ∀ c ∈ cs, IsFGAttObj c
   | o => IsFGAttObj o
@@ -212,7 +262,7 @@ noncomputable def transition (L : Local ep p) (r : Goldilocks.NodeState (epbsAC 
     List (Goldilocks.Cut (epbsAC (params L)))) : Local ep p :=
   { L with node := r.1, outbox := L.outbox ++ r.2.flatMap fun c => match c with
       | .fg _ => []
-      | .ac l => l.emits.map fun e => (.data (.ac e.msg),L.seen.filter fun o => o.auth ≠ .none) }
+      | .ac l => l.emits.map fun e => (.data (.ac e.msg),[]) }
 
 open Classical in
 /-- `transition`, then queue signed wrappers for successful block acceptances of `origin` and for
@@ -222,7 +272,6 @@ emission with its own signed object. Refused and duplicate calls queue nothing. 
 noncomputable def publish (L : Local ep p) (origin : Option (Object p.n))
     (r : Goldilocks.NodeState (epbsAC (params L)) × List (Goldilocks.Cut (epbsAC (params L)))) :
     Local ep p :=
-  let parts := L.seen.filter fun o => o.auth ≠ .none
   let own := r.2.flatMap fun c => match c with
     | .fg _ => []
     | .ac l => l.emits.map (·.msg)
@@ -234,7 +283,7 @@ noncomputable def publish (L : Local ep p) (origin : Option (Object p.n))
   let admitted := candidates.dedup.filter fun m => (∀ x, m ≠ .observation x) ∧
     ¬ (epbsAC (params L)).holdsMsg L.node.ac m ∧ (epbsAC (params L)).holdsMsg r.1.ac m
   let objOf := fun (m : Message p.n) =>
-    if m ∈ own then some (.mk (.signed L.key (msgRole m)) (.data (.ac m)) parts) else origin
+    if m ∈ own then some (acObj L.key m) else origin
   let accepted : List (Beacon p.n) := r.2.filterMap fun c => match c with
     | .fg (.block B true) => some B
     | _ => none
@@ -246,11 +295,17 @@ noncomputable def publish (L : Local ep p) (origin : Option (Object p.n))
 
 abbrev backed {n : Nat} := @Wire.backed n
 
-/-- A mismatched digest is invalid, not a dependency that later delivery can satisfy. -/
+/-- A block waits only for a missing parent, or for the payload of a parent it binds FULL. Only a
+proposer-signed item that carries exactly its contents waits, and, once the parent is held, only if
+its carried envelope binds that parent; anything else is invalid, not a dependency that later
+delivery can satisfy. A mismatched digest is invalid too. -/
 def missingDependency (L : Local ep p) (o : Object p.n) : Prop :=
-  ∃ i, o.msg = .item i ∧ match L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) with
+  ∃ i k s env, o.msg = .item i ∧ o.auth = .signed k (.proposer s) ∧
+    EnvelopeFor ep.genesisRoot i env ∧ o.carried = Wire.carried k i env ∧
+    match L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) with
     | none => True
-    | some P => i.header.parentPayload = some P.acPayload.bid.digest ∧
+    | some P => (∀ e ∈ env, e.Binds P id) ∧
+        i.header.parentPayload = some P.acPayload.bid.digest ∧
         ¬ ReadyPayload P L.node.ac.holds L.node.ac.sampled id
 
 /-- An object of a slot after the node's current slot: a HEAD or PTC ballot, or a block item.
@@ -273,10 +328,10 @@ noncomputable def ingest (L : Local ep p) (o : Object p.n)
   else
   let L := {L with seen := o :: L.seen}
   match o.msg with
-  | .data (.ac m) => if authentic o m then
+  | .data (.ac m) => if authentic o m ∧ o.carried = [] then
       let L := {L with relay := if ∀ x, m ≠ .observation x then o :: L.relay else L.relay}
       publish L (some o) (Goldilocks.Node.onMessage L.key L.node L.time m) else L
-  | .data (.fg a) => if o.auth = .signed a.val .fg ∧ a.WellFormed then
+  | .data (.fg a) => if o.auth = .signed a.val .fg ∧ a.WellFormed ∧ o.carried = [] then
       transition {L with relay := o :: L.relay} (Goldilocks.Node.onAttestation L.node a) else L
   | .data _ => L
   | .item i => match o.auth, digests.lookup i with
@@ -284,12 +339,12 @@ noncomputable def ingest (L : Local ep p) (o : Object p.n)
       let B := i.beacon ep.genesisRoot digest k
       let root := B.root
       if (L.node.fg.blocks root).isNone ∧ i.slot = s ∧ i.header.bid.slot = s ∧
-          (∃ P, L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) = some P ∧
+          (∃ P env, L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) = some P ∧
             (i.header.parentPayload = none ∨
-              i.header.parentPayload = some P.acPayload.bid.digest)) ∧
-          (∀ a ∈ i.atts, a.WellFormed ∧ ∃ x ∈ o.parts,
-            x.auth = .signed a.val .fg ∧ x.msg = .data (.fg a)) ∧
-          (i.header.bid.builder = k ∨ backed o.parts (.bid i.header.bid)) then
+              i.header.parentPayload = some P.acPayload.bid.digest) ∧
+            EnvelopeFor ep.genesisRoot i env ∧ o.carried = Wire.carried k i env ∧
+            ∀ e ∈ env, e.Binds P id) ∧
+          (∀ a ∈ i.atts, a.WellFormed) then
         let held := i.header.heads.held.filter fun v => v.slot+1 = s
         let decl : Declaration p.n Node := ⟨held,i.header.heads.support ∩ held⟩
         let A := {L.node.ac with declarations := Function.update L.node.ac.declarations root decl}
@@ -335,8 +390,7 @@ noncomputable def release (L : Local ep p) : Local ep p :=
   | some B =>
     let b := B.acPayload.bid
     let data := if B.proposer = L.key then B.input else (L.offered.lookup b).getD B.input
-    let m : Candidate p.n := (.data (.ac (.envelope ⟨L.key,s,B.root,data⟩)),
-      L.seen.filter fun o => o.auth ≠ .none)
+    let m : Candidate p.n := (.data (.ac (.envelope ⟨L.key,s,B.root,data⟩)), [])
     {L with released := b :: L.released, outbox := L.outbox ++ [m]}
 
 open Classical in
@@ -396,7 +450,10 @@ noncomputable def act (L : Local ep p) (d : Duty) : Local ep p × List (Candidat
         (eraseFrame (Goldilocks.Node.frame L.node)) L.time
       let i : Item p.n := ⟨parentRef ep.genesisRoot d.head.root,s,L.node.ac.input,
         L.node.fg.proposalAttestations d.head,{h with paymentEvidence := evidence}⟩
-      ({L with node := r.1},[(.item i,L.seen.filter fun o => o.auth ≠ .none)])
+      -- A FULL binding carries the parent's held binding envelope.
+      let env := if h.parentPayload.isSome then
+        (L.node.ac.envelopes.find? fun e => decide (e.1.Binds d.head id)).map Prod.fst else none
+      ({L with node := r.1},[(.item i,Wire.carried L.key i env)])
   | .offer s =>
     let b : Bid p.n := ⟨s,L.key,L.node.ac.input,ep.bidValue L.key.val⟩
     if b.value ≤ ep.collateral L.key.val then
@@ -441,7 +498,6 @@ noncomputable def epbsFamily (ep : EpbsParams) : Model.ProtocolFamily epbsSchema
     Role := Role, Duty := Duty, Item := Wire.Item p.n, Body := Wire.Body p.n
     decRole := inferInstance, decItem := Classical.decEq _, decBody := Classical.decEq _
     cntItem := inferInstance
-    tokensCover := ⟨⟨fun d => d.val.elim, fun x => x.val.elim⟩⟩
     selSpec := selection ep p.n
     role := fun d => match d with
       | .propose s => .proposer s | .offer _ | .release => .builder
@@ -455,7 +511,7 @@ noncomputable def epbsFamily (ep : EpbsParams) : Model.ProtocolFamily epbsSchema
       (if t % (4*p.ΔAC) = 2*p.ΔAC then [.offer (slot t+1)] else []) ++
       [.receive t,.release,.attest,.retry]
     deliverDuties := fun t => [.receive t,.release]
-    init := fun k own _ => Family.init ep p k own
+    init := fun k m => Family.init ep p k fun r => (m.own r).isSome
     clock := fun L t tx => {L with
       time := t, relay := [], atTick := true
       node := {L.node with ac := {L.node.ac with input := Blocks.encodeTxs tx}}}
@@ -471,7 +527,7 @@ noncomputable def epbsFamily (ep : EpbsParams) : Model.ProtocolFamily epbsSchema
     conflicts := fun o u => match o.msg,u.msg with
       | .data (.fg a),.data (.fg b) => decide (Goldilocks.FG.slashable a b)
       | _,_ => false
-    isFGAtt := Wire.isFGAtt }
+    slow := Wire.isFGAtt }
 
 noncomputable abbrev epbsSystem (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] :=
   Model.sysOf epbsSchema (epbsFamily ep) V

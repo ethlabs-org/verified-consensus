@@ -191,7 +191,7 @@ theorem g3_bundle : (epbsSystem epH VH).Valid RH ∧ ¬ (epbsSystem epH VH).Excu
   -- ReadyRead of B1's proposer
   · rw [hkey, hslot]; exact readyRead_H (by decide) (by decide)
   -- AlignedStart
-  · rw [hsl]; exact (healthyBatch1 hkOk endOk 3 hv0 hv1).1
+  · rw [hsl]; exact alignedStart_B1
   -- B1 is the only wire proposal of slot 1
   · intro C hC hCs
     rw [hsl] at hCs

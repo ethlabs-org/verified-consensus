@@ -51,19 +51,16 @@ namespace Consensus.CommLog
 variable {V M : Type} {p : EnvPoint V} {L : CommLog V M}
 
 /-- A smaller cut is weaker. -/
-theorem Delivers.mono_cut {dl dlF : Time → Time} {cut cut' : Time}
-    (h : L.Delivers p dl dlF cut) (hc : cut' ≤ cut) : L.Delivers p dl dlF cut' :=
-  h.reindex (f := id) (fun _ => le_rfl) (fun _ => rfl) (fun _ => rfl) hc
+theorem Delivers.mono_cut {dl : Time → Time} {cut cut' : Time}
+    (h : L.Delivers p dl cut) (hc : cut' ≤ cut) : L.Delivers p dl cut' :=
+  h.reindex (f := id) (fun _ => le_rfl) (fun _ => rfl) hc
 
 /-- A later GST is weaker. -/
 theorem PSync.mono {g g' : Time} (hg : g ≤ g') (h : L.PSync p g) : L.PSync p g' := by
-  apply h.reindex (f := fun a => max a g') (fun a => le_max_left a g') ?_ ?_ le_rfl
-  · intro a
-    show max a g' + p.env.ΔAC - 1 = max (max a g') g + p.env.ΔAC - 1
-    rw [max_assoc, max_eq_left hg]
-  · intro a
-    show max a g' + p.env.ΔFG - 1 = max (max a g') g + p.env.ΔFG - 1
-    rw [max_assoc, max_eq_left hg]
+  apply h.reindex (f := fun a => max a g') (fun a => le_max_left a g') ?_ le_rfl
+  intro a
+  show max a g' + p.env.ΔAC - 1 = max (max a g') g + p.env.ΔAC - 1
+  rw [max_assoc, max_eq_left hg]
 
 /-- Synchrony up to a cut is weaker at a smaller cut. -/
 theorem SyncUntil.mono {b b' : Time} (hb : b' ≤ b) (h : L.SyncUntil p b) : L.SyncUntil p b' :=
@@ -75,7 +72,7 @@ namespace Consensus.Shape.Tests.Network
 open Consensus
 
 /-- `Δ = 2`; validator 0 always awake, validator 1 asleep before time `2`. -/
-def envW : Env (Fin 2) := ⟨2, by decide, 2, by decide, fun v t => decide (v = 0 ∨ 2 ≤ t)⟩
+def envW : Env (Fin 2) := ⟨2, by decide, fun v t => decide (v = 0 ∨ 2 ≤ t)⟩
 
 /-- Both honest, horizon `5`, no submissions. -/
 def ptW : EnvPoint (Fin 2) := ⟨envW, fun _ => ∅, monotone_const, 5, fun _ _ => []⟩
@@ -124,7 +121,7 @@ theorem held_all (w : Fin 2) (d : Time) (hd : 2 ≤ d) : (logW recvAt2).Held ptW
 no delivery interval `[a, max a 0 + Δ − 1]` with `a < 2`, and every later one ends at `3` or
 later. -/
 theorem waker_receipt_at_wake : (logW recvAt2).PSync ptW 0 := by
-  refine ⟨?_, fun _ _ _ _ _ h => h.elim, ?_⟩
+  refine ⟨?_, ?_⟩
   · rintro v m t ⟨-, rfl⟩ - - w a ha - - - haw
     have h0 := le_max_right a 0
     fin_cases w
@@ -149,7 +146,7 @@ def recvAt3 : Fin 2 → Unit → Time → Prop := fun w _ t => w = 1 ∧ t = 3
 its wake `2`, satisfies `PSync 0`. Validator 1 is awake over no delivery
 interval `[a, max a 0 + 2 − 1]` with `a < 2`. -/
 theorem waker_not_instant : (logW recvAt3).PSync ptW 0 ∧ ¬ (logW recvAt3).Held ptW 1 () 2 := by
-  refine ⟨⟨?_, fun _ _ _ _ _ h => h.elim, ?_⟩, ?_⟩
+  refine ⟨⟨?_, ?_⟩, ?_⟩
   · rintro v m t ⟨-, rfl⟩ - - w a ha - hh - haw
     fin_cases w
     · refine ⟨0, ?_, Or.inl ⟨rfl, rfl⟩, fun u _ _ hwk => ?_⟩
@@ -201,7 +198,7 @@ theorem waker_late : ¬ (logW recvAt4).PSync ptW 0 := by
   · exact absurd ht' (by decide)
 
 /-- Validator 0 awake at `0`, asleep at `1`, awake again (a wake) at `2`. -/
-def envR : Env (Fin 2) := ⟨1, by decide, 1, by decide, fun _ t => decide (t ≠ 1)⟩
+def envR : Env (Fin 2) := ⟨1, by decide, fun _ t => decide (t ≠ 1)⟩
 
 /-- Validator 0 received one message at `0`. -/
 def logR : CommLog (Fin 2) Unit :=
@@ -223,7 +220,7 @@ theorem held_restart : logR.Held ptR 0 () 1 ∧ ¬ logR.Held ptR 0 () 2 := by
     · exact hn 2 (by decide) le_rfl ⟨by simp [ptR, envR], by simp [ptR, envR]⟩
 
 /-- Both validators always awake, `Δ = 2`, GST `0`. -/
-def envN : Env (Fin 2) := ⟨2, by decide, 2, by decide, fun _ _ => true⟩
+def envN : Env (Fin 2) := ⟨2, by decide, fun _ _ => true⟩
 
 def ptN : EnvPoint (Fin 2) := ⟨envN, fun _ => ∅, monotone_const, 5, fun _ _ => []⟩
 
@@ -261,7 +258,7 @@ theorem receipt_at_deadline : ¬ (logD 2).PSync ptN 0 := by
 /-- **Acceptance strictly before the bound**: receipt at `t + Δ − 1 = 1` meets `PSync 0`
 ("received by that time" at the last time before the bound). -/
 theorem receipt_before_deadline : (logD 1).PSync ptN 0 := by
-  refine ⟨?_, fun _ _ _ _ _ h => h.elim, ?_⟩
+  refine ⟨?_, ?_⟩
   · rintro v m t ⟨-, rfl⟩ - - w a ha - - - -
     have h1 : (1 : Time) ≤ max a 0 + ptN.env.ΔAC - 1 := by
       change (1 : Time) ≤ max a 0 + 2 - 1
@@ -307,7 +304,7 @@ open Consensus.Model in
 def deliveredRun (o : (protoOf Model.family Model.env).Object) : Run Model.family Model.env :=
   Run.mk (fun _ => ∅) monotone_const 5 [.deliver 1 o 1] (pkiFin 2) Model.sel
       (fun _ _ => []) (fun _ _ => [])
-      (fun _ => 0) (fun q => q.2.2.elim) (fun _ _ => false)
+      (fun _ => 0) (fun _ _ _ => 0)
 
 open Consensus.Model in
 /-- The delivery is a receipt in the system's log, tagged with the run's
@@ -330,7 +327,7 @@ honest send at `t` has a deadline `d = max t g' + Δ − 1` in the horizon and a
 honest node awake throughout `[t, d]` has not sent the message itself by `d`. -/
 theorem silent_not_psync {V M : Type} (p : EnvPoint V) (L : CommLog V M)
     (hq : ∀ w m t, ¬ L.recv w m t) {g' t : Time} {v w : V} {m : M} (hv : p.HonestAt v t)
-    (hs : L.sent v m t) (hr : ¬ L.fgAtt m)
+    (hs : L.sent v m t) (hr : ¬ L.slow m)
     (hw : p.HonestAt w (max t g' + p.env.ΔAC - 1))
     (hd : max t g' + p.env.ΔAC - 1 ≤ p.horizon)
     (ha : p.AwakeOnClosed w t (max t g' + p.env.ΔAC - 1))
@@ -355,17 +352,17 @@ theorem silent_run_valid (O : OutputSchema) (F : ProtocolFamily O) (V : Type) [F
     (submit : V → Time → List Tx) (hash : (protoOf F E).Item → Nat) :
     ∃ (relay : V → Time → List Tx) (events : List (Event V (protoOf F E).Object)),
       let rho := Run.mk (F := F) (E := E) faultyAt hmono horizon events key sel submit relay hash
-        (stdIssue F E) (stdVerify F E sel)
+        (fun _ _ _ => 0)
       rho.ExecutionValid ∧ (∀ w o t, ¬ rho.receives w o t) ∧
-        ∀ g' v w o t, v ∉ faultyAt t → rho.releases v o t → ¬ (protoOf F E).isFGAtt o →
+        ∀ g' v w o t, v ∉ faultyAt t → rho.releases v o t → ¬ (protoOf F E).slow o →
           w ∉ faultyAt (max t g' + E.ΔAC - 1) →
           max t g' + E.ΔAC - 1 ≤ horizon →
           (∀ u, t ≤ u → u ≤ max t g' + E.ΔAC - 1 → E.awake w u = true) →
           (∀ t', t' ≤ max t g' + E.ΔAC - 1 → ¬ rho.releases w o t') →
           ¬ CommLog.PSync rho.point rho.log g' := by
   obtain ⟨relay, events, hv, he⟩ :=
-    canonical_run_from O F V E faultyAt hmono horizon hh key sel hsel submit hash (stdIssue F E)
-      (stdVerify F E sel) (fun _ => Run.voteVerification_std _ rfl rfl) (horizon + 1)
+    canonical_run_from O F V E faultyAt hmono horizon hh key sel hsel submit hash (fun _ _ _ => 0)
+      (horizon + 1)
   refine ⟨relay, events, hv, ?_, ?_⟩
   · intro w o t hr
     have hq := he.quiet w o t hr
@@ -392,7 +389,7 @@ def tickedRun : Run Model.family Model.env :=
   Run.mk (fun _ => ∅) monotone_const 2
       [.tick 0 0, .tick 1 0, .tick 0 1, .tick 1 1, .tick 0 2, .tick 1 2] (pkiFin 2)
       Model.sel (fun _ _ => []) (fun _ t => if t = 1 then [42] else []) (fun _ => 0)
-      (fun q => q.2.2.elim) (fun _ _ => false)
+      (fun _ _ _ => 0)
 
 open Consensus.Model in
 theorem tickedRun_valid : tickedRun.ExecutionValid := by
@@ -422,7 +419,7 @@ theorem tickedRun_valid : tickedRun.ExecutionValid := by
     exact absurd hw.2 (by simp [Model.env])
   · intro i w o t h
     exact absurd h (hnd i w o t)
-  · refine ⟨⟨fun q _ _ _ _ => q.2.2.elim, fun _ _ d _ => d.elim⟩, fun i w o t h => ?_⟩
+  · intro i w o t h
     exact absurd h (hnd i w o t)
 
 open Consensus.Model in
@@ -441,248 +438,68 @@ theorem truncate_relayedRun :
   · simp [Run.truncate_eq, tickedRun, Event.time]
   · simp [sysOf, tagLog, Run.log, Run.truncate_eq, tickedRun, Run.inbox]
 
-/-! ## Two bounds: rows strictly before `ΔF`, every other message strictly before `Δ`
+/-! ## Ordinary and slow messages
 
-Two honest validators, always awake, `Δ = 2`, horizon `10`; validator 0 sends one message at
-`0`, validator 1 receives it at `R`; the message is a row exactly when `row`. Delivery is
-strictly before the bound, so a row is due by `ΔF − 1` and any other message by `Δ − 1 = 1`.
-Regression witnesses at `ΔF < Δ`, `ΔF = Δ` and `ΔF > Δ` (`two_bound_witnesses`), and two
-controls (`row_held_to_row_bound`: a row is due by `ΔF − 1`, not by `Δ − 1`, when `ΔF < Δ`;
-`nonrow_held_to_message_bound`: a non-row is due by `Δ − 1`, not by `ΔF − 1`, when `ΔF > Δ`;
-the row witness at `ΔF = 5 > Δ` shows that `msgs` does not hold rows to `Δ`), so no order
-between the two bounds is assumed in either direction. -/
+Two honest validators, always awake, `Δ = 2`, horizon `10`; validator 0 sends one message at `0`,
+validator 1 receives it at `R`. `PSync` owes the message strictly before `Δ` unless it is slow;
+`SlowWithin D` owes it strictly before `D` if it is slow (`slow_and_ordinary_bounds`). -/
 
-/-- `Δ = 2`, row bound `ΔF`, everyone awake. -/
-def envT (ΔF : Time) (h : 0 < ΔF) : Env (Fin 2) := ⟨2, by decide, ΔF, h, fun _ _ => true⟩
+/-- `Δ = 2`, everyone awake. -/
+def envT : Env (Fin 2) := ⟨2, by decide, fun _ _ => true⟩
 
 /-- Both honest, horizon `10`, no submissions. -/
-def ptT (ΔF : Time) (h : 0 < ΔF) : EnvPoint (Fin 2) :=
-  ⟨envT ΔF h, fun _ => ∅, monotone_const, 10, fun _ _ => []⟩
+def ptT : EnvPoint (Fin 2) := ⟨envT, fun _ => ∅, monotone_const, 10, fun _ _ => []⟩
 
-/-- Validator 0 sends at `0`, validator 1 receives at `R`; the message is a row iff `row`. -/
-def logT (row : Prop) (R : Time) : CommLog (Fin 2) Unit :=
-  ⟨fun v _ t => v = 0 ∧ t = 0, fun v _ t => v = 1 ∧ t = R, fun _ _ => [], fun _ => row⟩
+/-- Validator 0 sends at `0`, validator 1 receives at `R`; the message is slow iff `slow`. -/
+def logT (slow : Prop) (R : Time) : CommLog (Fin 2) Unit :=
+  ⟨fun v _ t => v = 0 ∧ t = 0, fun v _ t => v = 1 ∧ t = R, fun _ _ => [], fun _ => slow⟩
 
-theorem heldT {ΔF : Time} {h : 0 < ΔF} {row : Prop} {R : Time} (w : Fin 2) (d : Time)
-    (h0 : 0 ≤ d) (hR : R ≤ d) : (logT row R).Held (ptT ΔF h) w () d := by
-  fin_cases w
-  · exact ⟨0, h0, Or.inl ⟨rfl, rfl⟩, fun u _ _ hwk => by simp [Wakes, ptT, envT] at hwk⟩
-  · exact ⟨R, hR, Or.inr ⟨rfl, rfl⟩, fun u _ _ hwk => by simp [Wakes, ptT, envT] at hwk⟩
-
-/-- A receipt by `ΔF − 1` (a row) or by `Δ − 1 = 1` (any other message) meets `PSync 0`. -/
-theorem psyncT {ΔF : Time} {h : 0 < ΔF} {row : Prop} {R : Time}
-    (hrow : row → R ≤ ΔF - 1) (hnr : ¬ row → R ≤ 1) : (logT row R).PSync (ptT ΔF h) 0 := by
-  refine ⟨?_, ?_, ?_⟩
-  · rintro v m t ⟨-, rfl⟩ - hr w a ha - - - -
-    have := hnr hr
-    have := le_max_right a 0
-    exact heldT w (max a 0 + 2 - 1) (by linarith) (by linarith)
-  · rintro v m t ⟨-, rfl⟩ - hr w a ha - - - -
-    have := hrow hr
-    have := le_max_right a 0
-    exact heldT w (max a 0 + ΔF - 1) (by dsimp only [Time] at *; omega) (by linarith)
-  · intro u x τ _ _ _ hx
-    exact absurd hx List.not_mem_nil
-
-/-- **Regression witnesses** at `ΔF = 1 < Δ`, `ΔF = 2 = Δ` and `ΔF = 5 > Δ`: a row received
-exactly at `ΔF − 1` and a non-row received exactly at `Δ − 1` meet `PSync 0` (at `ΔF = 1`
-the row is due at its send time `0`). -/
-theorem two_bound_witnesses :
-    (logT True 0).PSync (ptT 1 one_pos) 0 ∧ (logT False 1).PSync (ptT 1 one_pos) 0 ∧
-    (logT True 1).PSync (ptT 2 two_pos) 0 ∧ (logT False 1).PSync (ptT 2 two_pos) 0 ∧
-    (logT True 4).PSync (ptT 5 (by decide)) 0 ∧ (logT False 1).PSync (ptT 5 (by decide)) 0 := by
-  refine ⟨psyncT ?_ ?_, psyncT ?_ ?_, psyncT ?_ ?_, psyncT ?_ ?_, psyncT ?_ ?_, psyncT ?_ ?_⟩ <;>
-    simp
-
-/-- **Control at `ΔF < Δ`**: a row received only at `Δ − 1 = 1` misses its row deadline
-`ΔF − 1 = 0` (rows are held to their own bound, not to `Δ`). -/
-theorem row_held_to_row_bound : ¬ (logT True 1).PSync (ptT 1 one_pos) 0 := by
-  intro hp
-  obtain ⟨t', ht', hs, -⟩ := hp.fgAtts 0 () 0 ⟨rfl, rfl⟩
-    (by simp [EnvPoint.HonestAt, ptT]) trivial 1 0 le_rfl (by decide) (by decide)
-    (by simp [EnvPoint.HonestAt, ptT]) (fun _ _ _ => rfl)
-  rcases hs with ⟨h1, -⟩ | ⟨-, rfl⟩
-  · exact absurd h1 (by decide)
-  · exact absurd ht' (by decide)
-
-/-- **Control at `ΔF > Δ`**: a non-row received only at `ΔF − 1 = 4` misses its deadline
-`Δ − 1 = 1` (the larger row bound does not extend to other messages). -/
-theorem nonrow_held_to_message_bound : ¬ (logT False 4).PSync (ptT 5 (by decide)) 0 := by
-  intro hp
-  obtain ⟨t', ht', hs, -⟩ := hp.msgs 0 () 0 ⟨rfl, rfl⟩
-    (by simp [EnvPoint.HonestAt, ptT]) id 1 0 le_rfl (by decide) (by decide)
-    (by simp [EnvPoint.HonestAt, ptT]) (fun _ _ _ => rfl)
-  rcases hs with ⟨h1, -⟩ | ⟨-, rfl⟩
-  · exact absurd h1 (by decide)
-  · exact absurd ht' (by decide)
-
-/-- A receipt at `ΔF` or later (a row, with `ΔF ≤ 11` so the deadline `ΔF − 1` is within the
-horizon `10`) or at `Δ = 2` or later (any other message) misses `PSync 0`: the always-awake
-validator 1 must hold the message strictly before the bound. -/
-theorem not_psyncT {ΔF : Time} {h : 0 < ΔF} {row : Prop} {R : Time}
-    (hrow : row → ΔF ≤ R) (hnr : ¬ row → 2 ≤ R) (hF : ΔF ≤ 11) :
-    ¬ (logT row R).PSync (ptT ΔF h) 0 := by
-  intro hp
-  have hd : max 0 0 + (ptT ΔF h).env.ΔFG - 1 ≤ (ptT ΔF h).horizon := by
-    change max 0 0 + ΔF - 1 ≤ 10; rw [max_self]; dsimp only [Time] at *; omega
-  by_cases hr : row
-  · obtain ⟨t', ht', hs, -⟩ := hp.fgAtts 0 () 0 ⟨rfl, rfl⟩
-      (by simp [EnvPoint.HonestAt, ptT]) hr 1 0 le_rfl hd hd
-      (by simp [EnvPoint.HonestAt, ptT]) (fun _ _ _ => rfl)
-    rcases hs with ⟨h1, -⟩ | ⟨-, rfl⟩
-    · exact absurd h1 (by decide)
-    · have := hrow hr
-      change t' ≤ max 0 0 + ΔF - 1 at ht'
-      rw [max_self] at ht'; dsimp only [Time] at *; omega
-  · obtain ⟨t', ht', hs, -⟩ := hp.msgs 0 () 0 ⟨rfl, rfl⟩
-      (by simp [EnvPoint.HonestAt, ptT]) hr 1 0 le_rfl
-      (by change max (0 : Time) 0 + 2 - 1 ≤ 10; decide)
-      (by change max (0 : Time) 0 + 2 - 1 ≤ 10; decide)
-      (by simp [EnvPoint.HonestAt, ptT]) (fun _ _ _ => rfl)
-    rcases hs with ⟨h1, -⟩ | ⟨-, rfl⟩
-    · exact absurd h1 (by decide)
-    · have := hnr hr
-      change t' ≤ max 0 0 + 2 - 1 at ht'
-      rw [max_self] at ht'; dsimp only [Time] at *; omega
-
-/-- **Rejections at the bound**: the six former at-bound witnesses (a row received exactly at
-`ΔF`, a non-row exactly at `Δ = 2`, at `ΔF = 1, 2, 5`) now miss `PSync 0` (delivery is strictly
-before the bound). -/
-theorem two_bound_at_bound_late :
-    ¬ (logT True 1).PSync (ptT 1 one_pos) 0 ∧ ¬ (logT False 2).PSync (ptT 1 one_pos) 0 ∧
-    ¬ (logT True 2).PSync (ptT 2 two_pos) 0 ∧ ¬ (logT False 2).PSync (ptT 2 two_pos) 0 ∧
-    ¬ (logT True 5).PSync (ptT 5 (by decide)) 0 ∧ ¬ (logT False 2).PSync (ptT 5 (by decide)) 0 := by
-  refine ⟨not_psyncT ?_ ?_ ?_, not_psyncT ?_ ?_ ?_, not_psyncT ?_ ?_ ?_, not_psyncT ?_ ?_ ?_,
-    not_psyncT ?_ ?_ ?_, not_psyncT ?_ ?_ ?_⟩ <;> simp
-
-namespace RawArrival
-open Consensus.Model
-
-/-- An honest proposal needs a faulty credentialed item before it may be released. -/
-abbrev proto (pub : Public) : Protocol pub Unit :=
-  { Model.proto pub with dependencies := (Model.batchProto pub).dependencies }
-
-def env : Env (Fin 3) := ⟨2, by decide, 2, by decide, fun _ _ => true⟩
-def poison : Obj 3 Bool Unit Unit := .mk (.signed 2 true) (.item ()) []
-def child : Obj 3 Bool Unit Unit := .mk (.signed 0 false) (.data ()) []
-
-/-- Only the sender receives the prerequisite; the recipient receives the proposal alone. -/
-def run : Run (O := schema) proto env :=
-  Run.mk (fun _ => {2}) monotone_const 2
-    [.tick 0 0, .tick 1 0, .deliver 0 poison 0,
-      .tick 0 1, .tick 1 1, .deliver 1 child 1, .tick 0 2, .tick 1 2]
-    (pkiFin 3) (fun (r : Bool) => if r then {2} else Finset.univ)
-    (fun _ _ => []) (fun _ _ => []) (fun _ => 0) (fun q => q.2.2.elim) (fun _ _ => false)
-
-private theorem valid : run.ExecutionValid := by
-  refine ⟨by decide, ?_, by decide, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · simp [run, Event.keyLe, Event.time, Event.phase]
-  · intro e he
-    simp only [run, List.mem_cons, List.not_mem_nil, or_false] at he
-    rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
-  · intro e he
-    simp only [run, List.mem_cons, List.not_mem_nil, or_false] at he
-    rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
-  · intro v t ht hh hv _
-    change t ≤ 2 at hh
-    fin_cases v <;> interval_cases t <;> simp_all [run]
-  · intro v t _; rfl
-  · intro v o t _; rfl
-  · intro v t he
-    simp [run] at he
-  · intro v t _ _ _ h
-    simp [Wakes, env] at h
-  · intro i v o t he q hq u hu hs
-    have hi : i < 8 := (List.getElem?_eq_some_iff.mp he).1
-    interval_cases i <;> simp [run] at he
-    · obtain ⟨rfl, rfl, rfl⟩ := he
-      have hq' : q = poison := List.mem_singleton.mp hq
-      subst q
-      change some (2 : Fin 3) = some u at hu
-      cases Option.some.inj hu
-      exact False.elim (hs (by simp [run]))
-    · obtain ⟨rfl, rfl, rfl⟩ := he
-      have hq' : q = child := List.mem_singleton.mp hq
-      subst q
-      change some (0 : Fin 3) = some u at hu
-      cases Option.some.inj hu
-      exact ⟨3, 1, by decide, Or.inl rfl, List.mem_singleton_self _⟩
-  · intro r
-    cases r
-    · rfl
-    · change ({2} : Finset (Fin 3)).card = min 1 3
-      decide
-  · refine ⟨⟨fun q _ _ _ _ => q.2.2.elim, fun _ _ d _ => d.elim⟩, ?_⟩
-    intro i v o t he q hq k r ha _
-    have hi : i < 8 := (List.getElem?_eq_some_iff.mp he).1
-    interval_cases i <;> simp [run] at he
-    · obtain ⟨rfl, rfl, rfl⟩ := he
-      have hq' : q = poison := List.mem_singleton.mp hq
-      subst q
-      simp only [poison, Obj.auth] at ha
-      obtain ⟨rfl, rfl⟩ := ha
-      exact Finset.mem_singleton_self _
-    · obtain ⟨rfl, rfl, rfl⟩ := he
-      have hq' : q = child := List.mem_singleton.mp hq
-      subst q
-      simp only [child, Obj.auth] at ha
-      obtain ⟨rfl, rfl⟩ := ha
-      exact Finset.mem_univ _
-
-private theorem releases_iff (v : Fin 3) (o : Obj 3 Bool Unit Unit) (t : Time) :
-    run.releases v o t ↔ v = 0 ∧ o = child ∧ (t = 1 ∨ t = 2) := by
+/-- A message of the class `C` meets a deadline `D − 1` exactly if it is received by then. -/
+theorem arrivesT {slow C : Prop} {R D : Time} (hD : 0 < D) (hF : D ≤ 11) :
+    (logT slow R).Arrives ptT (fun _ => C) (fun a => max a 0 + D - 1) 10 ↔ (C → R ≤ D - 1) := by
   constructor
-  · rintro ⟨i, he, ho⟩
-    have hi : i < 8 := by
-      rcases he with he | ⟨p, he⟩ <;> exact (List.getElem?_eq_some_iff.mp he).1
-    have hr : run.releasesAt i = if i = 3 ∨ i = 6 then [child] else [] := by
-      interval_cases i <;> rfl
-    rw [hr] at ho
-    split at ho
-    next h =>
-      obtain rfl := List.mem_singleton.mp ho
-      rcases h with rfl | rfl <;> simp [Run.SendsAt, run] at he <;> aesop
-    next h => exact False.elim (List.not_mem_nil ho)
-  · rintro ⟨rfl, rfl, rfl | rfl⟩
-    · exact ⟨3, Or.inl rfl, List.mem_singleton_self _⟩
-    · exact ⟨6, Or.inl rfl, List.mem_singleton_self _⟩
+  · intro h hC
+    have hd : max 0 0 + D - 1 ≤ 10 := by rw [max_self]; dsimp only [Time] at *; omega
+    obtain ⟨t', ht', hs, -⟩ := h 0 () 0 ⟨rfl, rfl⟩ (by simp [EnvPoint.HonestAt, ptT]) hC 1 0 le_rfl
+      hd hd (by simp [EnvPoint.HonestAt, ptT]) (fun _ _ _ => rfl)
+    rcases hs with ⟨h1, -⟩ | ⟨-, rfl⟩
+    · exact absurd h1 (by decide)
+    · beta_reduce at ht'; rw [max_self] at ht'; dsimp only [Time] at *; omega
+  · rintro h v m t ⟨-, rfl⟩ - hC w a ha - - - -
+    have hR := h hC
+    have ha' := le_max_right a 0
+    have hw : ∀ u : Time, ¬ Wakes ptT.env w u := fun u hwk => by simp [Wakes, ptT, envT] at hwk
+    fin_cases w
+    · exact ⟨0, by dsimp only [Time] at *; omega, Or.inl ⟨rfl, rfl⟩, fun u _ _ hwk => hw u hwk⟩
+    · exact ⟨R, by dsimp only [Time] at *; omega, Or.inr ⟨rfl, rfl⟩, fun u _ _ hwk => hw u hwk⟩
 
-private theorem psync : run.log.PSync run.point 0 := by
-  refine ⟨?_, ?_, ?_⟩
-  · intro v o t hs _ _ w a ha _ _ hw _
-    obtain ⟨rfl, rfl, ht⟩ := (releases_iff v o t).mp hs
-    have hta : 1 ≤ a := by rcases ht with rfl | rfl <;> dsimp only [Time] at * <;> omega
-    refine ⟨1, ?_, ?_, ?_⟩
-    · change 1 ≤ max a 0 + 2 - 1; dsimp only [Time] at *; omega
-    · fin_cases w
-      · exact Or.inl ((releases_iff 0 child 1).mpr ⟨rfl, rfl, Or.inl rfl⟩)
-      · exact Or.inr ⟨5, rfl⟩
-      · simp [EnvPoint.HonestAt, Run.point, run] at hw
-    · intro u _ _ h
-      simp [Wakes, Run.point, run, env] at h
-  · intro v o t hs hv hrow
-    exact False.elim hrow
-  · intro v x t ht hv ha hx
-    exact False.elim (List.not_mem_nil hx)
+/-- `PSync 0` owes an ordinary message by `Δ − 1 = 1` and a slow message never. -/
+theorem psyncT {slow : Prop} {R : Time} : (logT slow R).PSync ptT 0 ↔ (¬ slow → R ≤ 1) := by
+  have h := arrivesT (slow := slow) (C := ¬ slow) (R := R) (D := 2) (by decide) (by decide)
+  exact ⟨fun H => h.mp H.msgs, fun H => ⟨h.mpr H, fun _ _ _ _ _ _ hx => absurd hx List.not_mem_nil⟩⟩
 
-/-- Withholding a prerequisite no longer removes an honest proposal's timely raw arrival
-from valid synchronous executions. Its deadline is in the horizon; the recipient remains
-unready and never receives the prerequisite. No protocol admission is asserted. -/
-theorem poisoned_arrival : run.ExecutionValid ∧ run.log.PSync run.point 0 ∧
-    run.releases 0 child 1 ∧ run.receives 1 child 1 ∧
-    (proto (pubOf env)).dependencies.ready
-      (closure (P := proto (pubOf env)) (run.stateBefore 5 1).seen) child = false ∧
-    poison ∉ run.ViewIdx 1 run.events.length := by
-  exact ⟨valid, psync, ⟨3, Or.inl rfl, List.mem_singleton_self _⟩,
-    ⟨5, rfl⟩, rfl, by change poison ∉ [child]; decide⟩
+/-- `SlowWithin D 0` owes a slow message by `D − 1` and an ordinary message never. -/
+theorem slowWithinT {slow : Prop} {R D : Time} (hD : 0 < D) (hF : D ≤ 11) :
+    (logT slow R).SlowWithin ptT D 0 ↔ (slow → R ≤ D - 1) := arrivesT hD hF
 
-end RawArrival
+/-- **The two classes at their bounds** (`Δ = 2`). An ordinary message received at `1` meets
+`PSync 0`; at `2` it is late, and `SlowWithin` does not excuse it. A slow message meets `PSync 0`
+whenever it arrives; within `D = 5` it is on time at `4` and late at `5`, and within `D = 1`, below
+`Δ`, it is late at `1`. -/
+theorem slow_and_ordinary_bounds :
+    (logT False 1).PSync ptT 0 ∧ ¬ (logT False 2).PSync ptT 0 ∧
+    (logT False 9).SlowWithin ptT 1 0 ∧ (logT True 9).PSync ptT 0 ∧
+    (logT True 4).SlowWithin ptT 5 0 ∧ ¬ (logT True 5).SlowWithin ptT 5 0 ∧
+    (logT True 0).SlowWithin ptT 1 0 ∧ ¬ (logT True 1).SlowWithin ptT 1 0 := by
+  refine ⟨psyncT.mpr ?_, mt psyncT.mp ?_, (slowWithinT ?_ ?_).mpr ?_, psyncT.mpr ?_,
+    (slowWithinT ?_ ?_).mpr ?_, mt (slowWithinT ?_ ?_).mp ?_, (slowWithinT ?_ ?_).mpr ?_,
+    mt (slowWithinT ?_ ?_).mp ?_⟩ <;> simp
 
 section Compromise
 
 /-- The only transaction source is honest at submission, then compromised at one. -/
 def sourcePoint : EnvPoint (Fin 2) where
-  env := ⟨2, by decide, 2, by decide, fun _ _ => true⟩
+  env := ⟨2, by decide, fun _ _ => true⟩
   faultyAt := fun t => if 1 ≤ t then {0} else ∅
   faultyAt_mono := by
     intro a b hab
@@ -737,7 +554,7 @@ theorem compromised_recipient_excluded :
 
 /-- An honest pre-exposure message stays owed after its sender is compromised. -/
 theorem compromised_sender_message_owed (L : CommLog (Fin 2) Unit)
-    (h : L.PSync sourcePoint 0) (hs : L.sent 0 () 0) (hf : ¬ L.fgAtt ()) :
+    (h : L.PSync sourcePoint 0) (hs : L.sent 0 () 0) (hf : ¬ L.slow ()) :
     L.Held sourcePoint 1 () 1 := by
   exact h.msgs 0 () 0 hs (by simp [EnvPoint.HonestAt, sourcePoint]) hf
     1 0 le_rfl (by decide) (by decide)
@@ -745,12 +562,12 @@ theorem compromised_sender_message_owed (L : CommLog (Fin 2) Unit)
 
 /-- Key one wakes at two while the source is already compromised. -/
 def wakingPoint : EnvPoint (Fin 2) :=
-  { sourcePoint with env := ⟨2, by decide, 2, by decide,
+  { sourcePoint with env := ⟨2, by decide,
       fun v t => decide (v = 0 ∨ 2 ≤ t)⟩ }
 
 /-- A waking recipient is re-served by its own delay bound, not the original send's bound. -/
 theorem compromised_sender_waking_service (L : CommLog (Fin 2) Unit)
-    (h : L.PSync wakingPoint 0) (hs : L.sent 0 () 0) (hf : ¬ L.fgAtt ()) :
+    (h : L.PSync wakingPoint 0) (hs : L.sent 0 () 0) (hf : ¬ L.slow ()) :
     Wakes wakingPoint.env 1 2 ∧ L.Held wakingPoint 1 () 3 := by
   refine ⟨by norm_num [Wakes, wakingPoint], ?_⟩
   apply h.msgs 0 () 0 hs (by simp [EnvPoint.HonestAt, wakingPoint, sourcePoint]) hf

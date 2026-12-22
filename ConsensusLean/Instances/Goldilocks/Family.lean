@@ -51,14 +51,7 @@ noncomputable def goldilocksFamily (S : Setup) : ProtocolFamily schema := fun pu
     decItem := inferInstance
     decBody := inferInstance
     cntItem := inferInstance
-    VoteData := WireVote
-    claim := voteClaim (binding := S.vote) pub.n
-    tokensCover := by
-      obtain ⟨f, hf⟩ := Countable.exists_injective_nat
-        {d : WireVote // (voteClaim (binding := S.vote) pub.n d).isSome}
-      exact ⟨⟨f, hf⟩⟩
-    voteBody := voteBody
-    presented := presented (binding := S.vote)
+    checks := voteBody
     selSpec := fun
       | .proposer _ => .sized 1
       | .duty _ k => S.vote.kindSel pub k
@@ -78,8 +71,8 @@ noncomputable def goldilocksFamily (S : Setup) : ProtocolFamily schema := fun pu
       (if h : 0 < (t / slotLen).toNat ∧ t % slotLen = 0 then [.propose _ h.1] else []) ++
       [.poll t.toNat, .poll t.toNat]
     deliverDuties := fun t => if t < 0 then [] else [.poll t.toNat]
-    init := fun k own io =>
-      (fun hn => (nodeOps (S.params pub hn) S.vote (S.sign pub) (S.release pub)).init k own io, [])
+    init := fun k m =>
+      (fun hn => (nodeOps (S.params pub hn) S.vote (S.sign pub) (S.release pub)).init k m, [])
     clock := fun st t txs => (fun hn => { st.1 hn with now := t, ticked := false }, txs)
     act := fun st d => match d with
       | .propose s _ =>
@@ -98,14 +91,13 @@ noncomputable def goldilocksFamily (S : Setup) : ProtocolFamily schema := fun pu
         | cs => [(.data .relay, cs)]
       else []
     process := fun st o hs => (fun hn => process (st.1 hn) o hs, st.2)
-    dependencies := dependencies pub.n (binding := S.vote)
     recordOwn := fun st o hs => (fun hn => recordOwn (st.1 hn) o hs, st.2)
     durable := fun st => st.1
     restore := fun k d t => (fun hn => restore k (d hn) t, [])
     out := fun g st =>
       ledgerOf (if hn : 1 ≤ pub.n then outOf (st.1 hn).node (st.1 hn).now g else [])
     conflicts := conflicts (binding := S.vote)
-    isFGAtt := isFGAtt (binding := S.vote) }
+    slow := isFGAtt (binding := S.vote) }
 
 /-- Slots of four delays, each led by its proposer role. -/
 def goldilocksLeaders (S : Setup) : Leaders (goldilocksFamily S) where

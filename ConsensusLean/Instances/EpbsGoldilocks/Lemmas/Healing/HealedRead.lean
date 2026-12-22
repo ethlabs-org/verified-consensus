@@ -25,7 +25,7 @@ namespace Consensus.EpbsGoldilocks
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
 /-- **The opening's HEAD unanimity in a drained run** (`finalOpeningHeads_of_drained`). -/
-theorem openingHeadUnanimous_of_drained (hclean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem openingHeadUnanimous_of_drained [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
@@ -59,7 +59,7 @@ theorem healedReadCovers_iff {B : Beacon (Fintype.card V)} {z : Time} :
 /-- **The `healed` conclusions of the healed read point**, in the shape of
 `HealthyReadPoint.healed`, given the raw-head coverage family `HealedReadCovers` for every
 drained honest opening (the opening's own coverage is `healedOpeningCovers_of_drained`). -/
-theorem healthyReadPoint_healed
+theorem healthyReadPoint_healed [ep.Stock]
     (covers : ∀ (r : (epbsSystem ep V).Run) g a i B z, CleanRun r →
       (∃ avail, Relayed r avail) → HonestProposal r i B → DrainedAt ep r g a B.slot z →
       max g 0 + 4 * r.1.ΔAC ≤ evtTime r i → evtTime r i + 6 * r.1.ΔAC ≤ z →

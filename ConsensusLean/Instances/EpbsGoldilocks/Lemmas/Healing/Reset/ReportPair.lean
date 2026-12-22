@@ -1001,8 +1001,7 @@ private theorem mem_releaseAll_of_bare (k : Key (pubOf E)) {c : (protoOf (epbsFa
     unfold releaseAll
     rcases List.mem_cons.mp hm with rfl | hm
     · have hr : releasable nd.seen c = true := by simp [releasable, hc]
-      have hd : (protoOf (epbsFamily ep) E).dependencies.ready (closure nd.seen) c = true := rfl
-      simp only [hr, hd, Bool.true_and, ite_true]
+      simp only [hr, ite_true]
       exact List.mem_cons_self
     · split
       · exact List.mem_cons_of_mem _ (ih _ hm)
@@ -1012,7 +1011,7 @@ private theorem dutyStep_attest_released (y : W) (nd : CallLog.EngineNode ep E)
     {e : LogEntry (params nd.st)} {B} {a : FG.Att (pubOf E).n}
     (he : e ∈ (CallLog.dutyStepLog ρ y nd .attest).2) (hc : e.cut = .fg (.attest B (some a))) :
     ∃ o ∈ (CallLog.dutyStepLog ρ y nd .attest).1.2, o.msg = .data (.fg a) ∧
-      o.auth = .signed (ρ.ownKey y) .fg := by
+      o.auth = .signed (ρ.ownKey y) .fg ∧ o.carried = [] := by
   classical
   unfold CallLog.dutyStepLog at he ⊢
   dsimp only at he ⊢
@@ -1020,7 +1019,7 @@ private theorem dutyStep_attest_released (y : W) (nd : CallLog.EngineNode ep E)
   · rename_i hsel
     rcases List.mem_append.mp he with he | he
     · have hm := act_attest_candidate nd.st he hc
-      refine ⟨.mk (.signed (ρ.ownKey y) .fg) (.data (.fg a)) [], ?_, rfl, rfl⟩
+      refine ⟨.mk (.signed (ρ.ownKey y) .fg) (.data (.fg a)) [], ?_, rfl, rfl, rfl⟩
       simp only [hsel, ↓reduceIte]
       rw [CallLog.releaseAllLog_state]
       refine mem_releaseAll_of_bare ρ _
@@ -1044,7 +1043,7 @@ private theorem tick_attest_released (nd : CallLog.EngineNode ep E) (y : W) (t :
     {e : LogEntry (params nd.st)} {B} {a : FG.Att (pubOf E).n}
     (he : e ∈ (CallLog.tickLog ρ nd y t).2) (hc : e.cut = .fg (.attest B (some a))) :
     ∃ o ∈ (CallLog.tickLog ρ nd y t).1.2, o.msg = .data (.fg a) ∧
-      o.auth = .signed (ρ.ownKey y) .fg := by
+      o.auth = .signed (ρ.ownKey y) .fg ∧ o.carried = [] := by
   unfold CallLog.tickLog at he ⊢
   dsimp only at he ⊢
   split at he
@@ -1513,7 +1512,7 @@ by the signer's key in the FG role. -/
 theorem signAt_released_signed {y : V} {k : Nat} {a : FG.Att (Fintype.card V)}
     (hs : SignAt r y k a) :
     ∃ t o, r.2.SendsAt y k t ∧ o ∈ r.2.releasesAt k ∧ o.msg = .data (.fg a) ∧
-      o.auth = .signed (r.2.ownKey y) .fg := by
+      o.auth = .signed (r.2.ownKey y) .fg ∧ o.carried = [] := by
   obtain ⟨B, hk, e, he, hc⟩ := hs
   unfold eventLog at he
   cases hev : r.2.events[k]? with

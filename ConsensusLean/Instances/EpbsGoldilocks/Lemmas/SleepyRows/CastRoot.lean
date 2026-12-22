@@ -34,7 +34,7 @@ open Goldilocks in
 an honest block `B₀` above genesis, and every event before the cast's event `j` compatible with
 `⟨B₀, PENDING⟩` (the rows of the cast store are released before `j`,
 `held_att_released_before`). -/
-theorem castRoot_comparable (hrun : SleepyRun r) {v : V} {j : Nat}
+theorem castRoot_comparable [ep.Stock] (hrun : SleepyRun r) {v : V} {j : Nat}
     (hjl : j < r.2.events.length) (hvh : r.2.point.HonestAt v (r.2.cutTime (j + 1)))
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
     {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a)

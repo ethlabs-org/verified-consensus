@@ -27,22 +27,23 @@ open Family Wire
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
 /-- A designated publication of an honest send or admission of `m` at event `i`: an object `O`
-released at `i`, not an FG attestation, with a part `o` saying `m` that is the sender's own
-signed emission (with its message call) or carried, and that no delivery of `O` at or after
-the release drops as of a future slot. Stock Goldilocks designates the first release of the
-self-signed stamped forward (`VotePublication`, Lemmas/Growing/Obligations/Network/Service.lean). -/
+released at `i`, not an FG attestation, with a part `o` saying `m`, itself carrying nothing,
+that is the sender's own signed emission (with its message call) or carried, and that no delivery
+of `O` at or after the release drops as of a future slot. Stock Goldilocks designates the first
+release of the self-signed stamped forward (`VotePublication`,
+Lemmas/Growing/Obligations/Network/Service.lean). -/
 def Designated (r : (epbsSystem ep V).Run) (x : V) (i : Nat) (m : Message (Fintype.card V))
     (O : (Model.protoOf (epbsFamily ep) r.1).Object) (o : Object (Fintype.card V)) : Prop :=
-  O ∈ r.2.releasesAt i ∧ ¬ (Model.protoOf (epbsFamily ep) r.1).isFGAtt O ∧ o ∈ O.parts ∧
-    o.msg = .data (.ac m) ∧ authentic o m ∧
+  O ∈ r.2.releasesAt i ∧ ¬ (Model.protoOf (epbsFamily ep) r.1).slow O ∧ o ∈ O.parts ∧
+    o.msg = .data (.ac m) ∧ authentic o m ∧ o.carried = [] ∧
     (∀ y k t, r.2.events[k]? = some (.deliver y O t) → evtTime r i ≤ t →
       ¬ futureSlot {Reads.atCut r y k with time := t} o) ∧
     ((O.signer? = some (r.2.ownKey x) ∧ MsgCallAt r x i m) ∨ o ∈ O.carried)
 
 theorem designated_iff (r : (epbsSystem ep V).Run) (x : V) (i : Nat) (m) (O) (o) :
     Designated r x i m O o ↔ O ∈ r.2.releasesAt i ∧
-      ¬ (Model.protoOf (epbsFamily ep) r.1).isFGAtt O ∧ o ∈ O.parts ∧
-      o.msg = .data (.ac m) ∧ authentic o m ∧
+      ¬ (Model.protoOf (epbsFamily ep) r.1).slow O ∧ o ∈ O.parts ∧
+      o.msg = .data (.ac m) ∧ authentic o m ∧ o.carried = [] ∧
       (∀ y k t, r.2.events[k]? = some (.deliver y O t) → evtTime r i ≤ t →
         ¬ futureSlot {Reads.atCut r y k with time := t} o) ∧
       ((O.signer? = some (r.2.ownKey x) ∧ MsgCallAt r x i m) ∨ o ∈ O.carried) := Iff.rfl
@@ -101,21 +102,23 @@ theorem held_of_healthy {r : (epbsSystem ep V).Run} {g : Time}
     (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
     {x : V} {O : (Model.protoOf (epbsFamily ep) r.1).Object} {τ : Time}
     (hs : r.2.releases x O τ) (hx : r.2.point.HonestAt x τ)
-    (hnf : ¬ (Model.protoOf (epbsFamily ep) r.1).isFGAtt O) (hτ : 0 ≤ τ) {y : V}
+    (hnf : ¬ (Model.protoOf (epbsFamily ep) r.1).slow O) (hτ : 0 ≤ τ) {y : V}
     (hdh : max τ g + r.1.ΔAC - 1 ≤ r.2.horizon)
     (hy : r.2.point.HonestAt y (max τ g + r.1.ΔAC - 1)) :
     CommLog.Held r.2.point r.2.log y O (max τ g + r.1.ΔAC - 1) := by
   obtain ⟨hp, ⟨-, haw⟩, -⟩ := hh
-  have hd := (Model.sysOf_delivers_iff (O := epbsSchema) (F := epbsFamily ep) r.2 _ _ _).mp hp
+  have hd := (Model.sysOf_delivers_iff (O := epbsSchema) (F := epbsFamily ep) r.2 _ _).mp hp
   have := hd.msgs x O τ hs hx hnf y (max τ g) (le_max_left _ _)
-    (by rw [max_eq_left (le_max_right τ g)]; exact hdh)
-    (by rw [max_eq_left (le_max_right τ g)]; exact hdh)
-    (by rw [max_eq_left (le_max_right τ g)]; exact hy)
+    (by beta_reduce; rw [max_eq_left (le_max_right τ g)]; exact hdh)
+    (by beta_reduce; rw [max_eq_left (le_max_right τ g)]; exact hdh)
+    (by beta_reduce; rw [max_eq_left (le_max_right τ g)]; exact hy)
     (by
+      beta_reduce
       rw [max_eq_left (le_max_right τ g)]
       intro u hu hu'
       refine haw y u ?_ (hu'.trans hdh) (honestAt_of_le hu' hy)
       exact max_le ((le_max_right τ g).trans hu) (hτ.trans ((le_max_left τ g).trans hu)))
+  beta_reduce at this
   rwa [max_eq_left (le_max_right τ g)] at this
 
 /-- An honest send or admission is at a tick or delivery of the node: a restart's only call is
@@ -274,7 +277,7 @@ theorem not_futureSlot_at_release {r : (epbsSystem ep V).Run} (hv : (epbsSystem 
       exact (ownPartsNow_iff r).mp hop x j t O hx hs hO _ ho' _ ro ha hxk
     · simp [Model.Obj.signer?, ha] at hs'
   rcases ho with ho | ho
-  · rcases (owned_iff _ _).mp (carried_seen_of_release r hs hO o ho) with h | h
+  · rcases (owned_iff _ _).mp (carried_seen_of_release hv hs hO o ho) with h | h
     · have := (seenNotFuture_iff r).mp hsn x (j + 1) o h
       refine not_futureSlot_mono this ?_
       rw [atCut_time_of_sends hv hs]
@@ -323,7 +326,7 @@ theorem netService_message {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).V
         evtTime r k < deadline r y k (max (evtTime r i) g) r.1.ΔAC := by
   intro x i m hx hsa y j hy hc hzj hd
   have hsend := released_of_sendOrAdmit hsa
-  obtain ⟨O, o, ⟨hO, hnf, ho, hm, ha, hnfut, hcase⟩, hearly⟩ :=
+  obtain ⟨O, o, ⟨hO, hnf, ho, hm, ha, hb, hnfut, hcase⟩, hearly⟩ :=
     (noEarlyCopy_iff r).mp hne x i m hx hsa
   have hi := (sendsAt_time hsend).2
   have hτ := evtTime_nonneg hv i
@@ -370,10 +373,11 @@ theorem netService_message {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).V
       linarith [le_max_left τ g]
     · obtain ⟨k', hk', hcall⟩ :=
         msgCallAt_of_seen r y ((releaseCarriedSeen_iff r).mp hcs _ _ _ hsk _ hOk _ hcar _ hm) hm ha
+          hb
       exact finish k' ((evtTime_mono hv (Nat.lt_succ_iff.mp hk') hkl).trans (htk ▸ ht')) hcall
   · have htk : evtTime r k = t' := evtTime_of_getElem hek
     have hkl : k < r.2.events.length := (List.getElem?_eq_some_iff.mp hek).1
-    rcases msgCallAt_of_deliver hv hek ho hm ha with ⟨k', hk', hcall⟩ | hfut
+    rcases msgCallAt_of_deliver hv hek ho hm ha hb with ⟨k', hk', hcall⟩ | hfut
     · exact finish k' ((evtTime_mono hv hk' hkl).trans (htk ▸ ht')) hcall
     · exfalso
       by_cases hlt : t' < τ

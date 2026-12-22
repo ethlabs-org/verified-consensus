@@ -128,7 +128,7 @@ theorem stock_rejected (S : Setup) (hS : S.quorum = fun gp => .stock gp.n gp.hn)
     (L : Leaders (goldilocksFamily S)) (K : Advert) (M : Mechanism) (D : K.Idx → Nat → Nat) :
     ¬ Correct L K M D (goldilocksHost S) := by
   intro h
-  have h1 := (h.2.2.2.2.1 ⟨1, 1, by decide, 1, by decide⟩ le_rfl).2
+  have h1 := (h.2.2.2.2.1 ⟨1, 1, by decide⟩ le_rfl).2
   refine quorum_ne_stock M _ (h1.symm.trans ?_)
   change S.quorum _ = _
   rw [hS]

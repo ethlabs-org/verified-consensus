@@ -86,30 +86,6 @@ theorem resolvedAtCast_of_floor_relayAt {g z gR : Time} (hh : HealthyRun r g)
     fun _ _ _ E _ hE => transport_envelopes_of_relayAt hv hQ.1 hk
       (proposalRead_envelope_admitted hv he hE) hq hh' (hs.trans hk) hhon hdl hrelay hgR hAenv
 
-theorem resolvedAtCast_of_floor {g z b : Time} (hh : HealthyRun r g) (hnet : NetService r g z)
-    (hsvc : ACServiceBefore r b) {i k : Nat} {Q : Beacon (Fintype.card V)}
-    (hQ : HonestProposal r i Q) (hk : Q.slot = k + 1) (hg : max g 0 ≤ slotStart r Q.slot)
-    {p : Tally (Fintype.card V)} (hp : p ∈ Reads.talliesAt r (r.2.key Q.proposer) i)
-    (hpk : p.kind = .proposer) {y : V} {j : Nat} {q : Tally (Fintype.card V)}
-    (hq : q ∈ Reads.talliesAt r y j) {h : HeadVote (Fintype.card V)}
-    (hh' : q.emittedHead = some h) (hs : h.slot = Q.slot)
-    (ht : q.time = slotStart r Q.slot + r.1.ΔAC) (hy : r.2.point.HonestAt y q.time)
-    (hz : q.time ≤ z) (hb : q.time ≤ b) (hMem : Q ∈ q.frame.tree) {A : State (Fintype.card V)}
-    (hAenv : ∀ x ∈ (Reads.atCut r y j).node.ac.envelopes, x ∈ A.envelopes)
-    (hAblocks : ∀ B ∈ q.frame.tree, ∃ t, (B, t) ∈ A.blocks)
-    (hroot : ∀ v ∈ p.heads.support, ∀ B u, (B, u) ∈ (eraseState (proposalRead ep r i
-      (r.2.key Q.proposer) (4 * r.1.ΔAC * (k + 1 : Nat))).node.ac).blocks →
-      B.root = v.target.root → ∀ C ∈ p.frame.tree, C.root = v.target.root → C = B)
-    {v : HeadVote (Fintype.card V)} (hvS : v ∈ p.heads.support)
-    (hAbove : ∀ X ∈ p.frame.tree, X.root = v.target.root → q.frame.F ∈ p.frame.tree →
-      p.frame.Anc q.frame.F X) : A.headStamp q.frame v < ⊤ := by
-  obtain ⟨⟨-, -, e, he, ℓ, hℓ, -⟩, hjt, -, -⟩ := head_cast_sends hh.1.1 hq hh'
-  obtain ⟨idx, hidx⟩ := List.mem_iff_getElem?.mp he
-  exact resolvedAtCast_of_floor_relayAt hh hnet hQ hk hg hp hpk hq hh' hs ht hy hz
-    (envelopeRelayAt_of_service hh.1.1 hsvc (hjt ▸ hy) ⟨idx, e, ℓ, hidx, hℓ⟩ (hjt ▸ hb))
-    (mul_nonneg (mul_nonneg (by decide) r.1.ΔAC_pos.le) (by positivity))
-    hMem hAenv hAblocks hroot hvS hAbove
-
 /-- **`resolvedAtProposal` at an honest deadline cast, for a vote above the floor.** A name in
 the cast input's frozen slot-`k` support that the proposer holds is supported by the proposer
 when its target's block of the cast frame is above the proposer's floor whenever the caster's
@@ -159,39 +135,6 @@ theorem resolvedAtProposal_of_floor_relayAt {g gR : Time} (hh : HealthyRun r g)
     rw [ite_eq_right_of_eq_false _ _ (eq_false (fun h => by cases h))]
     exact stamp_lt_iff_entry.mpr ⟨(B, u), hBu, hBr.trans hXr.symm, hu⟩
   exact absurd hlate (not_le.mpr hlt)
-
-theorem resolvedAtProposal_of_floor {g b : Time} (hh : HealthyRun r g)
-    (hsvc : ACServiceBefore r b) {i k : Nat} {Q : Beacon (Fintype.card V)}
-    (hQ : HonestProposal r i Q) (hk : Q.slot = k + 1)
-    (hgQ : max g 0 + 4 * r.1.ΔAC ≤ slotStart r Q.slot)
-    (hready : ReadyRead ep r (r.2.key Q.proposer) (evtTime r i))
-    {p : Tally (Fintype.card V)} (hp : p ∈ Reads.talliesAt r (r.2.key Q.proposer) i)
-    (hpk : p.kind = .proposer) {y : V} {j : Nat} {q : Tally (Fintype.card V)}
-    (hq : q ∈ Reads.talliesAt r y j) {h : HeadVote (Fintype.card V)}
-    (hh' : q.emittedHead = some h) (ht : q.time = slotStart r Q.slot + r.1.ΔAC)
-    (hy : r.2.point.HonestAt y q.time) (hb : q.time ≤ b) {A : State (Fintype.card V)}
-    (hW : WalkInput (Family.params (Reads.atCut r y j)) q false A)
-    (hAup : ∀ e ∈ A.blocks, e ∈ (Reads.atCut r y (j + 1)).node.ac.blocks ∨
-      (eraseBlock e.1, e.2) ∈ (Reads.atCut r y (j + 1)).node.ac.blocks)
-    (hAenv' : ∀ x ∈ A.envelopes, x ∈ (Reads.atCut r y (j + 1)).node.ac.envelopes)
-    (hAroot : ∀ B t, (B, t) ∈ A.blocks → ∀ D ∈ q.frame.tree, D.root = B.root → D = B)
-    (hPblocks : ∀ B ∈ p.frame.tree, ∃ t, (B, t) ∈ (eraseState (proposalRead ep r i
-      (r.2.key Q.proposer) (4 * r.1.ΔAC * (k + 1 : Nat))).node.ac).blocks) :
-    let sp := Family.params (Reads.atCut r y j)
-    let F := Goldilocks.AC.ETime.of (Goldilocks.AC.freeze sp (k + 1))
-    ∀ v ∈ (A.headView q.frame k F).support, v ∈ p.heads.held →
-      (∀ X ∈ q.frame.tree, X.root = v.target.root → q.frame.F ∉ p.frame.tree →
-        q.frame.Anc p.frame.F X) → v ∈ p.heads.support := by
-  have hit := Proposed.evtTime_eq_slotStart hQ.1
-  have hbi : evtTime r i ≤ b := by
-    have hΔ := r.1.ΔAC_pos
-    linarith
-  obtain ⟨idx, e, he, hpe⟩ := (mem_talliesAt_iff hh.1.1).mp hp
-  obtain ⟨ℓ, hℓ⟩ := tallyDelta_ac he hpe
-  exact resolvedAtProposal_of_floor_relayAt hh hQ hk hgQ hready
-    (envelopeRelayAt_of_service hh.1.1 hsvc hready.2.2.1 ⟨idx, e, ℓ, he, hℓ⟩ hbi)
-    (mul_nonneg (mul_nonneg (by decide) r.1.ΔAC_pos.le) (by positivity))
-    hp hpk hq hh' ht hy hW hAup hAenv' hAroot hPblocks
 
 end Consensus.EpbsGoldilocks
 

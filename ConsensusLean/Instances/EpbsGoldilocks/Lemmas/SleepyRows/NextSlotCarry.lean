@@ -96,7 +96,7 @@ open Classical in
 /-- **The Sleepy next-slot carry of a held proposal** (`SleepyReadInputs.nextSlotCarry`): when
 every honest HEAD of a ready, held proposal's slot extends it, and there is one, every honest
 HEAD of the next slot extends it. -/
-theorem nextSlotCarry_of_sleepy : ∀ (r : (epbsSystem ep V).Run), SleepyRun r →
+theorem nextSlotCarry_of_sleepy [ep.Stock] : ∀ (r : (epbsSystem ep V).Run), SleepyRun r →
     ACServiceBefore r r.2.horizon → AnchoredFrames r →
     ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
     ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →

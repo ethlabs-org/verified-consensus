@@ -12,7 +12,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Head
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Service
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.PostReset
+import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
+import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.OlderHead
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.StartPrefix
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ChildBinds
@@ -39,48 +40,6 @@ public section
 namespace Consensus.EpbsGoldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
-
-/-- **Named hypothesis: post-reset height steps are covered by honest high fast locks.** At every
-cut `i` from the start of slot `u + 1` up to `z` of a node honest there, every block `W` of its FG
-store at height at least `resetHeight + 2`, and every self-entry `X` (`σ[X].Th = X`) below `W`
-one height lower (the entry `W`'s chain left, `entry_at_height`), there is an honest post-reset
-high fast lock (`HighLock` from slot `slot(g) + 3`, above the reset height), held by cut `i`, of
-slot at most the cut's, whose target beacon descends from `X` among the honest blocks. (A block's
-slot does not bound its rows' release: a faulty proposer can backdate `W`.) -/
-def PostResetCoherent (r : (epbsSystem ep V).Run) (g z : Time) (u : Nat) : Prop :=
-  ∀ y i, i ≤ r.2.events.length → 4 * r.1.ΔAC * ((u + 1 : Nat) : Int) ≤ r.2.cutTime i →
-    r.2.cutTime i ≤ z → r.2.point.HonestAt y (r.2.cutTime i) →
-    let st := (Reads.atCut r y i).node.fg
-    ∀ W ∈ st.tree, resetHeight r g + 2 ≤ (st.σ W.root).h →
-    ∀ X ∈ st.tree, st.Anc X W → (st.σ X.root).h + 1 = (st.σ W.root).h →
-      (st.σ X.root).Th = X.root →
-      ∃ l n, n ≤ i ∧ HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n ∧
-        l.slot ≤ (r.2.cutTime i / (4 * r.1.ΔAC)).toNat ∧
-          ∃ Xh ∈ HonestBlocks r, Xh.root = X.root ∧ ∃ L ∈ HonestBlocks r,
-            L.root = l.target.root ∧ Goldilocks.Anc (HonestBlocks r) Xh L
-
-theorem postResetCoherent_iff {r : (epbsSystem ep V).Run} {g z : Time} {u : Nat} :
-    PostResetCoherent r g z u ↔
-      ∀ y i, i ≤ r.2.events.length → 4 * r.1.ΔAC * ((u + 1 : Nat) : Int) ≤ r.2.cutTime i →
-        r.2.cutTime i ≤ z → r.2.point.HonestAt y (r.2.cutTime i) →
-        let st := (Reads.atCut r y i).node.fg
-        ∀ W ∈ st.tree, resetHeight r g + 2 ≤ (st.σ W.root).h →
-        ∀ X ∈ st.tree, st.Anc X W → (st.σ X.root).h + 1 = (st.σ W.root).h →
-          (st.σ X.root).Th = X.root →
-          ∃ l n, n ≤ i ∧ HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n ∧
-            l.slot ≤ (r.2.cutTime i / (4 * r.1.ΔAC)).toNat ∧
-              ∃ Xh ∈ HonestBlocks r, Xh.root = X.root ∧ ∃ L ∈ HonestBlocks r,
-                L.root = l.target.root ∧
-                Goldilocks.Anc (HonestBlocks r) Xh L :=
-  Iff.rfl
-
-/-- **`PostResetCoherent` holds in a drained run** under the committee bound from `slot(g) + 3`
-(`postReset_entry_lock_cut`). -/
-theorem postResetCoherent_of_drained {r : (epbsSystem ep V).Run}
-    (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat}
-    {z : Time} (hD : DrainedAt ep r g aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3)) : PostResetCoherent r g z u :=
-  postResetCoherent_iff.mpr (postReset_entry_lock_cut hv hnc hD hF)
 
 /-- The participants of an honest cast's views are seats of the previous slot's committee. -/
 private theorem castViews_seated {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
@@ -378,68 +337,6 @@ theorem payloadSample_of_emittedFull {r : (epbsSystem ep V).Run} (hv : (epbsSyst
     exact ((show r.2.ExecutionValid from hv).in_horizon _ (List.getElem_mem hjcl)).2
   exact payloadSample_of_emittedFull_honestCut hv hnc hSS hec
     (fun hf => hck (r.2.point.faultyAt_mono hjcH hf)) hB hext hT
-
-open Classical in
-/-- **A relayed envelope with an available payload is ready at a later honest cast's input**
-(the cast consumer of a payload sample). At an honest HEAD cast `a` (tally `q`, event `j`) with
-walk input `A` holding the pre-cast cut's envelopes and observations: let the caster hold an
-envelope `P` binding `B`, first received by `e`, with `B`'s payload available at `t`, the caster
-honest and awake on `[w, max (max t w) e + Δ]`, and that service deadline at most the cast time.
-Then `B`'s payload is ready in `tryHead`'s input form, its sample stamped before the cast slot's
-`ts + Δ` (`SampleDeadline`, `sample_before_max`). -/
-theorem castInput_ready_of_envelope {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
-    {avail : PayloadId → Time → Prop} (hS : SampleService r avail) {v : V} {j : Nat}
-    {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
-    {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a) {A : State (Fintype.card V)}
-    (hEnv : ∀ x ∈ (Reads.atCut r v j).node.ac.envelopes, x ∈ A.envelopes)
-    (hObs : ∀ x ∈ (Reads.atCut r v j).node.ac.observations, x ∈ A.observations)
-    {B : Beacon (Fintype.card V)} {P : Envelope (Fintype.card V)} (hP : P.Binds B id)
-    {t w e : Time} (ht : avail (payloadId B) t) (hw : 0 ≤ w)
-    (hheld : (P, e) ∈ (Reads.atCut r v r.2.events.length).node.ac.envelopes)
-    (hdl : max (max t w) e + r.1.ΔAC ≤ q.time) (hH : max (max t w) e + r.1.ΔAC ≤ r.2.horizon)
-    (hHon : r.2.point.HonestAt v (max (max t w) e + r.1.ΔAC))
-    (hAwake : r.2.point.AwakeOnClosed v w (max (max t w) e + r.1.ΔAC)) :
-    let sp := Family.params (Reads.atCut r v j)
-    ReadyPayload B A.holds (fun P => ∃ τ < sp.ts (sp.slot q.time) + sp.Δ,
-      (⟨P.slot, P.root, P.payload⟩, τ) ∈ A.observations) id := by
-  intro sp
-  have hΔ := r.1.ΔAC_pos
-  -- the first receipt of `P`
-  let Lf := (Reads.atCut r v r.2.events.length).node.ac.envelopes
-  let Fs := Lf.toFinset.filter (fun x : Envelope (Fintype.card V) × Time => x.1 = P)
-  obtain ⟨x, hx, hmin⟩ := Fs.exists_min_image Prod.snd
-    ⟨(P, e), Finset.mem_filter.mpr ⟨List.mem_toFinset.mpr hheld, rfl⟩⟩
-  obtain ⟨hxL, hxP⟩ := Finset.mem_filter.mp hx
-  obtain ⟨P', e₀⟩ := x
-  simp only at hxP
-  subst hxP
-  have hfirst : ∀ τ, (P', τ) ∈ Lf → e₀ ≤ τ := fun τ hτ =>
-    hmin (P', τ) (Finset.mem_filter.mpr ⟨List.mem_toFinset.mpr hτ, rfl⟩)
-  have he₀ : e₀ ≤ e := hfirst e hheld
-  have hle : max (max t w) e₀ + r.1.ΔAC ≤ max (max t w) e + r.1.ΔAC := by
-    have := max_le_max (le_refl (max t w)) he₀
-    linarith
-  obtain ⟨i, hi, -, hilt, hiP, u, hu, hsam⟩ := sample_before_max hS hP ht hw
-    (List.mem_toFinset.mp hxL) hfirst (hle.trans hH)
-    (fun hf => hHon (r.2.point.faultyAt_mono hle hf))
-    (fun τ h₁ h₂ => hAwake τ h₁ (h₂.trans hle))
-  -- the sampling cut precedes the cast
-  obtain ⟨-, hjl, -⟩ := (head_cast_sends hv hq ha).1
-  have htj : evtTime r j = q.time := (head_cast_sends hv hq ha).2.1
-  obtain ⟨A₀, -, -, -, htimeout, -⟩ := walkInput_of_head_cast_lower r hv hq ha
-  have hit : r.2.cutTime i < q.time := lt_of_lt_of_le hilt (hle.trans hdl)
-  have hij : i ≤ j := by
-    by_contra hn
-    have hmono : r.2.cutTime (j + 1) ≤ r.2.cutTime i := cutTime_le hv (by omega) hi
-    have : r.2.cutTime (j + 1) = evtTime r j := by
-      simp only [Model.Run.cutTime, evtTime, List.getElem?_eq_getElem hjl]
-    linarith
-  have hid : (⟨P'.slot, P'.root, P'.payload⟩ : PayloadId) = payloadId B := by
-    obtain ⟨-, h1, h2, h3⟩ := hP
-    simp only [payloadId, h1, h2, ← h3, id]
-  refine ⟨P', ⟨e₀, hEnv _ (envelope_mono r.2 hv v hij hjl.le hiP)⟩, hP, u, ?_, ?_⟩
-  · exact (hu.trans_lt hit).trans_le htimeout
-  · rw [hid]; exact hObs _ (samples_mono r.2 v hij hsam)
 
 /-- **An honest supported FULL voter's payload sample reaches the proposer** (`hFullReady` of
 `OlderHead.splitF_head_of_honest`). At an honest cast `a` of slot `k + 1` (event `j`, cast state

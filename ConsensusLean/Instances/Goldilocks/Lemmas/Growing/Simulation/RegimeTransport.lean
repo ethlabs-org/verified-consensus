@@ -73,7 +73,7 @@ theorem goldilocks_regimeTransport (S : Setup) (A : ContractAssumptions S) {E : 
       (cutTime_bounds S rho hv' (Nat.zero_le _)).1.trans
         (cutTime_bounds S rho hv' (Nat.zero_le _)).2
     simp only [goldilocksRunMap_trace, goldilocksRunMap_honest]
-    refine ⟨h0, ⟨E.ΔFG_pos, ?_, ?_⟩, ?_⟩
+    refine ⟨h0, ⟨E.ΔAC_pos, ?_, ?_⟩, ?_⟩
     · intro x i m hx hm hi0 y j ℓ hy hcall hdb hdl
       have hsrc : (simTraceAt S rho hn).projAC.SendOrAdmit x i m := by
         obtain ⟨ℓ₀, hc₀, hm₀⟩ := hm

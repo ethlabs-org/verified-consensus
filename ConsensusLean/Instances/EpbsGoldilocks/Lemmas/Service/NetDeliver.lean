@@ -161,14 +161,14 @@ theorem msgCall_of_held (hv : (epbsSystem ep V).Valid r) {x : V} {i : Nat}
     {m : Message (Fintype.card V)} (hx : r.2.point.HonestAt x (evtTime r i))
     (hsa : SendOrAdmitAt r x i m) {y : V} {D : Time} (hiD : evtTime r i ≤ D)
     (hheld : ∀ O, r.2.releases x O (evtTime r i) →
-      ¬ (Model.protoOf (epbsFamily ep) r.1).isFGAtt O → CommLog.Held r.2.point r.2.log y O D) :
+      ¬ (Model.protoOf (epbsFamily ep) r.1).slow O → CommLog.Held r.2.point r.2.log y O D) :
     ∃ k, MsgCallAt r y k m ∧ evtTime r k ≤ D := by
   have hne := noEarlyCopy_of_valid hv
   have hcs : ReleaseCarriedSeen r := (releaseCarriedSeen_iff r).mpr
     fun _ _ _ hs _ hO _ ho _ hm => Family.release_carried_seen_own hv hs hO ho hm
   have hsend := released_of_sendOrAdmit hsa
   obtain ⟨O, o, hdes, hearly⟩ := (noEarlyCopy_iff r).mp hne x i m hx hsa
-  obtain ⟨hO, hnf, ho, hm, ha, hnfut, hcase⟩ := (designated_iff r x i m O o).mp hdes
+  obtain ⟨hO, hnf, ho, hm, ha, hb, hnfut, hcase⟩ := (designated_iff r x i m O o).mp hdes
   have hτ := evtTime_nonneg hv i
   generalize hτdef : evtTime r i = τ at hx hsend hτ hnfut hearly hiD hheld
   obtain ⟨t', ht', hsr, -⟩ := hheld O ⟨i, hsend, hO⟩ hnf
@@ -183,22 +183,23 @@ theorem msgCall_of_held (hv : (epbsSystem ep V).Valid r) {x : V} {i : Nat}
       exact ⟨i, hcall, hτdef ▸ hiD⟩
     · obtain ⟨k', hk', hcall⟩ :=
         msgCallAt_of_seen r y ((releaseCarriedSeen_iff r).mp hcs _ _ _ hsk _ hOk _ hcar _ hm) hm ha
+          hb
       exact ⟨k', hcall, (evtTime_mono hv (Nat.lt_succ_iff.mp hk') hkl).trans (htk ▸ ht')⟩
   · have htk : evtTime r k = t' := evtTime_of_getElem hek
     have hkl : k < r.2.events.length := (List.getElem?_eq_some_iff.mp hek).1
-    rcases msgCallAt_of_deliver hv hek ho hm ha with ⟨k', hk', hcall⟩ | hfut
+    rcases msgCallAt_of_deliver hv hek ho hm ha hb with ⟨k', hk', hcall⟩ | hfut
     · exact ⟨k', hcall, (evtTime_mono hv hk' hkl).trans (htk ▸ ht')⟩
     · exfalso
       by_cases hlt : t' < τ
       · exact hearly y k t' hek hlt hfut
       · exact hnfut y k t' hek (not_lt.mp hlt) hfut
 
-/-- **The message row for any delivery deadline.** Under `Delivers dl dlF cut`, an honest send
+/-- **The message row for any delivery deadline.** Under `Delivers dl cut`, an honest send
 or admission of `m` at event `i` reaches every `y` honest at `dl a` and awake on `[a, dl a]`, for
 a start `a ≥ evtTime r i` with `dl a` within `cut` and the horizon and `evtTime r i ≤ dl a`:
 `y` makes a message call of `m` at an event no later than `dl a`. -/
-theorem msgCall_of_delivers (hv : (epbsSystem ep V).Valid r) {dl dlF : Time → Time} {cut : Time}
-    (hd : r.2.log.Delivers r.2.point dl dlF cut) {x : V} {i : Nat}
+theorem msgCall_of_delivers (hv : (epbsSystem ep V).Valid r) {dl : Time → Time} {cut : Time}
+    (hd : r.2.log.Delivers r.2.point dl cut) {x : V} {i : Nat}
     {m : Message (Fintype.card V)} (hx : r.2.point.HonestAt x (evtTime r i))
     (hsa : SendOrAdmitAt r x i m) {y : V} {a : Time} (ha : evtTime r i ≤ a)
     (hiD : evtTime r i ≤ dl a) (hcut : dl a ≤ cut) (hhor : dl a ≤ r.2.horizon)
@@ -217,14 +218,14 @@ theorem deadline_eq_restartFloor {y : V} {j : Nat} {e δ : Time}
   | some w => rfl
 
 /-- **The message row before the recipient deadline, for a GST-parametric delivery.** Let
-`Delivers dl dlF cut` with `dl a = max a g + Δ − 1` for `a ≥ 0` (`PSync g`; `SyncUntil` is
+`Delivers dl cut` with `dl a = max a g + Δ − 1` for `a ≥ 0` (`PSync g`; `SyncUntil` is
 `g = 0`). An honest send or admission of `m` at event `i` reaches a node `y` honest at its call
 `j` (a tick or delivery at `t`), when the deadline from `max (evtTime r i) g` and `y`'s last
 restart is at most `t` and its predecessor within `cut`: `y` makes a message call of `m` at an
 earlier event strictly before that deadline. No participation premise: `y` has been awake since
 its last restart. -/
-theorem msgCall_before_deadline (hv : (epbsSystem ep V).Valid r) {dl dlF : Time → Time}
-    {cut g : Time} (hd : r.2.log.Delivers r.2.point dl dlF cut)
+theorem msgCall_before_deadline (hv : (epbsSystem ep V).Valid r) {dl : Time → Time}
+    {cut g : Time} (hd : r.2.log.Delivers r.2.point dl cut)
     (hdl : ∀ a, 0 ≤ a → dl a = max a g + r.1.ΔAC - 1) {x : V} {i : Nat}
     {m : Message (Fintype.card V)} (hx : r.2.point.HonestAt x (evtTime r i))
     (hsa : SendOrAdmitAt r x i m) {y : V} {j : Nat} {t : Time} (hj : r.2.SendsAt y j t)

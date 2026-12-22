@@ -632,22 +632,22 @@ theorem duty_cut_vote_member (hv : rho.ExecutionValid) {v : V} (_hv' : v ∉ rho
   ⟨h.1.trans (cut_self S rho hn hc), of_decide_eq_true h.2⟩
 
 omit [DecidableEq V] in
-/-- A candidate that carries nothing and whose dependencies are always ready is released. -/
+/-- A candidate that carries nothing is released. -/
 private theorem mem_releaseAll_free {pub : Model.Public} {Out : Type} {P : Model.Protocol pub Out}
     (hash : P.Item → Nat) (k : Model.Key pub) :
     ∀ (nd : Model.Node P) (cs : List P.Object) {c : P.Object}, c ∈ cs → c.carried = [] →
-      (∀ held, P.dependencies.ready held c = true) → c ∈ (Model.releaseAll P hash k nd cs).2
-  | _, [], _, hc, _, _ => absurd hc List.not_mem_nil
-  | nd, d :: cs, c, hc, hcar, hready => by
+      c ∈ (Model.releaseAll P hash k nd cs).2
+  | _, [], _, hc, _ => absurd hc List.not_mem_nil
+  | nd, d :: cs, c, hc, hcar => by
     unfold Model.releaseAll
     split
     · rcases List.mem_cons.mp hc with rfl | hc
       · exact List.mem_cons_self
-      · exact List.mem_cons_of_mem _ (mem_releaseAll_free hash k _ cs hc hcar hready)
+      · exact List.mem_cons_of_mem _ (mem_releaseAll_free hash k _ cs hc hcar)
     · rename_i hf
       rcases List.mem_cons.mp hc with rfl | hc
-      · exact absurd (by simp [Model.releasable, hcar, hready]) hf
-      · exact mem_releaseAll_free hash k nd cs hc hcar hready
+      · exact absurd (by simp [Model.releasable, hcar]) hf
+      · exact mem_releaseAll_free hash k nd cs hc hcar
 
 private theorem poll_duty_inventory (hv : rho.ExecutionValid)
     {v : V} {i p : Nat} {nd} {k : Nat}
@@ -718,7 +718,7 @@ private theorem poll_duty_inventory (hv : rho.ExecutionValid)
       hsel, ↓reduceIte]
     rw [signedCandidate_poll S rho hn v nd k hsel]
     refine mem_releaseAll_free _ _ _ _ (List.mem_append_right _
-      (List.mem_map.mpr ⟨a, ha, ?_⟩)) rfl fun held => pollObj_ready S rho v held _
+      (List.mem_map.mpr ⟨a, ha, ?_⟩)) rfl
     rw [← attObj_eq_pollObj_of_val S rho hav]
     unfold attObj
     rw [hav]
@@ -870,7 +870,7 @@ private theorem event_inventory (hv : rho.ExecutionValid)
     rw [stateAt_eq] at hmv
     have hm' : (shapeOf S hn (rho.stateBefore 0 v)).node.ac.mayVote m.slot = true := hm
     rw [hmv] at hm'
-    exact ⟨_, rho.voteIO_own_isSome (of_decide_eq_true hm') _⟩
+    exact ⟨_, congrArg (Option.map _) (rho.membership_own_eq (of_decide_eq_true hm'))⟩
   · intro nd t _ hi
     rw [NodeAsChainShape.CanonicalTrace.afterClock_eq]
     exact hi
@@ -908,7 +908,7 @@ private theorem event_inventory (hv : rho.ExecutionValid)
         exact poll_duty_inventory S rho hn hv (.deliver he (List.getElem?_eq_some_iff.mp hd).1.le)
           (Or.inr ⟨_, _, he, hd⟩) hi
 
-/-- A vote allowed by the engine state's gate has a token from its installed issuer. -/
+/-- A vote allowed by the engine state's gate has a membership proof. -/
 theorem stateAt_ownToken_exists (hv : rho.ExecutionValid) (v : V) (i : Nat)
     (m : Vote (Fintype.card V))
     (hm : (stateAt S rho hn v i).node.ac.mayVote m.slot = true) :

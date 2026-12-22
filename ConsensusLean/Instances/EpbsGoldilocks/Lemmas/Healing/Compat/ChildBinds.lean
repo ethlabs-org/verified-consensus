@@ -35,11 +35,6 @@ def Bound (L : Local ep p) : Prop :=
     ∃ P, L.node.fg.blocks pr = some P ∧
       (C.acPayload.parentPayload = none ∨ C.acPayload.parentPayload = some P.acPayload.bid.digest)
 
-theorem bound_iff {L : Local ep p} : Bound L ↔
-    ∀ C : Beacon p.n, L.node.fg.blocks C.root = some C → ∀ pr, C.parent = some pr →
-      ∃ P, L.node.fg.blocks pr = some P ∧ (C.acPayload.parentPayload = none ∨
-        C.acPayload.parentPayload = some P.acPayload.bid.digest) := Iff.rfl
-
 private theorem Bound.keep {L U : Local ep p} (h : Bound L)
     (hf : U.node.fg.blocks = L.node.fg.blocks) : Bound U := by
   unfold Bound; rw [hf]; exact h
@@ -77,56 +72,8 @@ private theorem Bound.onBlock {L : Local ep p} (h : Bound L) (B : Beacon p.n)
 
 private theorem Bound.ingest {L : Local ep p} (h : Bound L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) : Bound (Family.ingest L o ds) := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · rename_i m hm
-    split
-    · exact h.keep rfl
-    · exact h
-  · split
-    · refine h.keep ?_
-      change (Store.onAttestation L.node.fg _).blocks = _
-      unfold Store.onAttestation
-      split <;> rfl
-    · exact h
-  · exact h
-  · rename_i i hi
-    split
-    · rename_i k s dg ha hd
-      split
-      · rename_i hc
-        let B := i.beacon ep.genesisRoot dg k
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let decl := Function.update L.node.ac.declarations B.root
-          (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)
-        let U : Local ep p := {L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}}}
-        have hw : Bound (publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)) := by
-          refine Bound.keep
-            (L := {U with node := (Goldilocks.Node.onBlock U.key U.node U.time B).1}) ?_ rfl
-          refine Bound.onBlock (L := U) (h.keep rfl) B ?_
-          intro pr hpr
-          obtain ⟨P, hP, hb⟩ := hc.2.2.2.1
-          obtain rfl : parentRoot ep.genesisRoot i.parent = pr := Option.some.inj hpr
-          exact ⟨P, hP, hb⟩
-        let W := publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)
-        change Bound (if W.node.fg.blocks B.root = some B then _ else W)
-        split
-        · exact hw.keep rfl
-        · exact hw
-      · exact h
-    · exact h
+  -- STUB M3
+  sorry
 
 private theorem Bound.release {L : Local ep p} (h : Bound L) : Bound (Family.release L) := by
   unfold Family.release

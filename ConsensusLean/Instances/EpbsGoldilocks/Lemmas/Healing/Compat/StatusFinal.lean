@@ -19,7 +19,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 /-- Finality only queries comparison against high fast attestation sources. Their label floor
 comes from the release, not from the cast; in particular this does not assert that their
 counted ballots are in the warm window. -/
-theorem statusFinalCase_of_resetFast (hv : (epbsSystem ep V).Valid r)
+theorem statusFinalCase_of_resetFast [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z)
     (hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V)
@@ -38,7 +38,7 @@ theorem statusFinalCase_of_resetFast (hv : (epbsSystem ep V).Valid r)
 
 /-- Compare finality witnesses by the carry to the later source's counted ballot. Only
 fast attestation witnesses enter this comparison, including when the carried source is slow. -/
-theorem statusFinalCase_of_resetFast_carry (hv : (epbsSystem ep V).Valid r)
+theorem statusFinalCase_of_resetFast_carry [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z)
     (hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V)
@@ -57,23 +57,6 @@ theorem statusFinalCase_of_resetFast_carry (hv : (epbsSystem ep V).Valid r)
   have hmz := (cutTime_le hv (hm.trans (Nat.le_succ j)) hj).trans hjz
   exact sourcesComparable_before hv hnc hC hS hQz hBA hL hst hc hjz hlt hprior
     (hQFast l m hl (hm.trans hj.le) hmz) hm
-
-/-- **`StatusFinalCase` for high sources.** -/
-theorem statusFinalCase_of_prior (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r)
-    (hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V) {H : Nat}
-    {Q : Lock → Nat → Prop} {z : Time} (hA : AttSourcedByLock r Q H)
-    (hQh : ∀ l n, Q l n → HighAt r H l.target.root)
-    (hC : RefinedCountedBefore r Q) (hS : RefinedSameSlot r Q)
-    (hQz : ∀ L n, Q L n → r.2.cutTime n ≤ z)
-    (hBA : ∀ L n, Q L n → r.2.cutTime n ≤ z → ∀ b j', EmittedAt r b j' →
-      r.2.cutTime (j' + 1) ≤ z → L.slot < b.slot → BallotAbove r L.target.root b) :
-    StatusFinalCase r Q z := by
-  rw [statusFinalCase_iff]
-  intro L n hL hst c j hc hjz hlt hab hprior q hq hqe
-  exact statusFinal_at_cast hv hnc hf hA hQh hL hc hab
-    (fun L' n' hL' hn' => sourcesComparable_before hv hnc hC hS hQz hBA hL hst hc hjz hlt hprior
-      hL' hn') hq hqe
 
 end Consensus.EpbsGoldilocks
 

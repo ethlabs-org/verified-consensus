@@ -159,7 +159,7 @@ theorem held_atts_not_slashable (hv : (epbsSystem ep V).Valid r)
 
 /-- **The certificates of two held stores agree** when fewer than `2q − n` keys are not honest at
 the horizon. -/
-theorem certsAgreeWith_of_held (hv : (epbsSystem ep V).Valid r) {hn : 0 < (pubOf r.1).n}
+theorem certsAgreeWith_of_held [ep.Stock] (hv : (epbsSystem ep V).Valid r) {hn : 0 < (pubOf r.1).n}
     {acp₀ : Header (Fintype.card V)}
     {S₁ S₂ : Store (sp ep r.1 hn).toParams (Header (Fintype.card V))}
     (hR₁ : S₁.Reachable acp₀) (hR₂ : S₂.Reachable acp₀) (h₁ : S₁.tree ⊆ HeldBlocks r)

@@ -81,9 +81,11 @@ files, read each surface on its own, in this order:
 2. EpbsGoldilocks (certified; it reuses the Goldilocks node Spec of step 1, so a change there also reaches it):
    `Instances/EpbsGoldilocks/Spec/{CallLog,Ballots,AC,ForkChoice,Confirmation,Settlement,Reads,Family}`, then
    `Statements/{Protocol,NetService,Correct}`.
-3. Changing validator sets (proved, not certified): `Instances/Goldilocks/TableRule/{Spec,
-   Statement,Checkpoint,Host}`, then `Instances/Goldilocks/DynastyRule/{Spec,Headline}`, and for ePBS
-   `Instances/EpbsGoldilocks/DynastyHost.lean`. They read only the static files of steps 1 and 2.
+3. Changing validator sets (not certified): `Instances/Goldilocks/TableRule/{Spec,
+   Statement,Checkpoint,Host}`, then `Instances/Goldilocks/DynastyRule/{Spec,Headline}`, whose theorem is proved, and
+   for ePBS `Instances/EpbsGoldilocks/DynastyHost.lean`, a statement whose proof is not finished: it depends on seven
+   regime proofs that are still open. The Goldilocks files read only the static files of step 1;
+   `DynastyHost.lean` reads the static files of steps 1 and 2 and the Goldilocks dynasty files above.
 
 Each surface has its own snapshot file, `scripts/instance-spec-snapshot/<surface>.txt` (`goldilocks`, `epbs`,
 `dynasties`, `epbs-dynasties`; a layer's `surface` in `scripts/boundaries.toml`), whose section headers name the module, so a reviewer of
@@ -151,18 +153,24 @@ allowlist: a privacy check, not a trust check.
 
 ## 5. Assumed, not proved
 
-Model adequacy assumes one-key-per-validator PKI, sound membership credentials, unforgeable
-key/role-binding signatures, the stated delivery service
+Model adequacy assumes one-key-per-validator PKI, sound membership credentials, a reliable check of
+membership proofs, unforgeable key/role-binding signatures, the stated delivery service
 (including forwarded adversarial objects and persistent transaction inboxes), known Δ and unit ticks,
 restart/tick/delivery event order and restarts at wakes, and hash collision resistance.
+A node's check of a membership proof (in Goldilocks, the proof on a head vote) is assumed reliable: the proof of a
+selected signer for that role and that body always passes, and nothing else does. This is built into the
+model (`Run.membership`), so no headline lists a malfunction of this check as an excuse, and none covers a deployment
+in which it can malfunction.
 
 A signature covers the whole object, including everything attached to it: every delivered object whose signer is still
 honest equals one that signer released earlier, with the same attachments in the same order (`Run.Unforgeable`). When
 the network owes a delivery, one deadline covers the whole object, with no limit on its size or on what it carries
-(`Obj.carried`): under partial synchrony, an honest sender's message is held strictly within `ΔAC` (`ΔFG` for FG
-attestation objects) after the later of the GST and the start of the service, by every honest node awake throughout
-(`CommLog.Delivers`, `CommLog.PSync`). Both certified protocols use this. An ePBS node's votes, envelopes and proposals
-carry every signed object in its seen record when it creates them (`transition`, `release` and `act` in
+(`Obj.carried`): under partial synchrony, an honest sender's message is held strictly within `ΔAC` after the later of
+the GST and the start of the service, by every honest node awake throughout (`CommLog.Delivers`, `CommLog.PSync`). Slow
+messages, here the FG attestation objects, are owed only in the healthy regime, within `slowDelay·ΔAC`
+(`CommLog.SlowWithin`). Both certified protocols use this. An ePBS node's votes and builder envelopes
+carry nothing; its proposals carry exactly the parent's binding envelope (for a FULL binding), the objects of their
+attestations, the external bid and the HEAD votes their payment evidence names (`Wire.carried` in
 `EpbsGoldilocks/Spec/Family.lean`). In both protocols, the wrapper that forwards a block contains the sender's own wrapper
 of the parent, and so on back to the child of genesis (`queueAccepted`). So the theorems do not cover fetching missing
 ancestors or evidence, or an honest vote that arrives before what it carries.

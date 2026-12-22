@@ -127,7 +127,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 open Classical in
 /-- **The anchor of an honest cast is below genesis or below an honest HEAD emitted at a
 strictly earlier event.** -/
-theorem restored_cast_anchor_provenance {r : (epbsSystem ep V).Run} (clean : CleanRun r)
+theorem restored_cast_anchor_provenance [ep.Stock] {r : (epbsSystem ep V).Run} (clean : CleanRun r)
     {avail : PayloadId → Time → Prop} (adm : Relayed r avail) {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) (pre : ACServiceBefore r b₀) (post : PostStopService r b₁)
     {w : HeadVote (Fintype.card V)} {k : Nat} {qw : Tally (Fintype.card V)}

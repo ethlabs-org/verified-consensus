@@ -238,7 +238,7 @@ the walk domain contains `P`'s line by `castWalkDomain_of_drained`, with `P` hel
 lock's slot deadline (`jointLock_held_early`) and the attestation rows (`CastRowSources`), whose
 line facts come from the high attestation sources (`attSourcedByLock_high`,
 `countedHonest_high`) and the lines of the high locks up to the cast. -/
-theorem castCover_of_voterCover (hv : (epbsSystem ep V).Valid r)
+theorem castCover_of_voterCover [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedAt ep r g aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
@@ -286,7 +286,7 @@ theorem castCover_of_voterCover (hv : (epbsSystem ep V).Valid r)
 same-slot locks** (`lockCarryCore_of_castCover`): FG at the cast from the high attestation sources
 (`fgAtCast_of_sources`, with the drain's fault bound), the cast cover from
 `castCover_of_voterCover`, and the pre-cast locks from `castLockLine_of_firstTransfer`. -/
-theorem jointCarryStep_of_voterCover (hv : (epbsSystem ep V).Valid r)
+theorem jointCarryStep_of_voterCover [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g : Time}
     (hVC : ∀ z, CastVoterCover r ((g / (4 * r.1.ΔAC)).toNat + 3) g z)
     (hRows : ∀ aR u z, DrainedAt ep r g aR u z →
@@ -309,7 +309,7 @@ theorem jointCarryStep_of_voterCover (hv : (epbsSystem ep V).Valid r)
 
 /-- **`JointCarryStep` from the attestation rows and the first transfer's same-slot locks**
 (`jointCarryStep_of_voterCover` with C-AC's `castVoterCover_holds`). -/
-theorem jointCarryStep_of_rows (hv : (epbsSystem ep V).Valid r)
+theorem jointCarryStep_of_rows [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g : Time}
     (hRows : ∀ aR u z, DrainedAt ep r g aR u z →
       CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3) → CastRowSources r g z

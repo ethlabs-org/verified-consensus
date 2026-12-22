@@ -27,7 +27,7 @@ open FGProjection.RunCuts
 
 /-- `voterFinalized_comparable` at cut `j + 1` with the locks only up to cut `j`: the honest
 attestation of the justification was released before event `j` (`held_att_released_before`). -/
-theorem voterFinalized_comparable_before (hv : (epbsSystem ep V).Valid r)
+theorem voterFinalized_comparable_before [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedAt ep r g aR u z) {Q : Lock → Nat → Prop}
     (hA : AttSourcedByLock r Q (resetHeight r g)) {P : Beacon (Fintype.card V)} {x : V}

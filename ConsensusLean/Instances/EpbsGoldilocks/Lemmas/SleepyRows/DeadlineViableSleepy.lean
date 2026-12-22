@@ -101,7 +101,7 @@ private theorem castStore_line (hrun : SleepyRun r) {v : V} {j : Nat}
     · exact Or.inr (conv hX hE h)
 
 /-- **A cast-frame block compatible with every earlier event has a viable head above it.** -/
-theorem castFrame_viable_above (hrun : SleepyRun r) {v : V} {j : Nat}
+theorem castFrame_viable_above [ep.Stock] (hrun : SleepyRun r) {v : V} {j : Nat}
     (hjl : j < r.2.events.length) (hvh : r.2.point.HonestAt v (r.2.cutTime (j + 1)))
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
     {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a)
@@ -121,7 +121,7 @@ theorem castFrame_viable_above (hrun : SleepyRun r) {v : V} {j : Nat}
 
 /-- **The parent of a cast-frame block compatible with every earlier event, and with no
 later-slot block above it, is a viable head** (`parent_mem_viableHeads_of_line` at height `0`). -/
-theorem castFrame_parent_viable (hrun : SleepyRun r) {v : V} {j : Nat}
+theorem castFrame_parent_viable [ep.Stock] (hrun : SleepyRun r) {v : V} {j : Nat}
     (hjl : j < r.2.events.length) (hvh : r.2.point.HonestAt v (r.2.cutTime (j + 1)))
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
     {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a)
@@ -205,7 +205,8 @@ proposer's. The proposer's blocks above the caster's finalized tip reach the cas
 before the deadline (`ACServiceBefore.relay`; the caster has not restarted since the previous
 slot), and honest FG targets are anchored below agreeing events (`released_target_anchored`,
 `EventSafety`), so `ProtocolBlocks.isViable_of_relay_targets` applies without FG safety. -/
-theorem deadline_sharedViable_sleepy (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.horizon)
+theorem deadline_sharedViable_sleepy [ep.Stock] (hrun : SleepyRun r)
+    (hsvc : ACServiceBefore r r.2.horizon)
     (hsafe : ∀ i x y, i ≤ r.2.events.length →
       EventWithin r i x → EventWithin r i y → CompatibleNodes r x y)
     {i k : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B) (hk : B.slot = k + 1)
@@ -355,7 +356,8 @@ open Goldilocks in
 honest FG row of the proposer's store names a block below an agreeing event (or genesis), as is
 the anchored finalized tip, so all are compatible with it, and
 `ProtocolBlocks.mem_viableTree_of_line` applies at height `0`. -/
-theorem proposal_finalized_viableTree_sleepy (hrun : SleepyRun r) (hfr : AnchoredFrames r)
+theorem proposal_finalized_viableTree_sleepy [ep.Stock] (hrun : SleepyRun r)
+    (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length →
       EventWithin r i x → EventWithin r i y → CompatibleNodes r x y)
     {i : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B)
@@ -440,7 +442,7 @@ theorem proposal_finalized_viableTree_sleepy (hrun : SleepyRun r) (hfr : Anchore
 the proposal's parent, the walk's head, is a viable head of the proposer's frame
 (`proposal_read_walk_parent_viable_of_F` with `proposal_finalized_viableTree_sleepy`), so the
 EMPTY-binding arm holds. -/
-theorem deadline_proposer_tip_sleepy (hrun : SleepyRun r) (hfr : AnchoredFrames r)
+theorem deadline_proposer_tip_sleepy [ep.Stock] (hrun : SleepyRun r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length →
       EventWithin r i x → EventWithin r i y → CompatibleNodes r x y)
     {i k : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B) (hk : B.slot = k + 1)
@@ -479,7 +481,7 @@ theorem deadline_proposer_tip_sleepy (hrun : SleepyRun r) (hfr : AnchoredFrames 
 
 /-- **A proposal in its deadline cast frame is a viable head there**, when every event before
 the cast is compatible with it. -/
-theorem deadline_proposal_viableHead (hrun : SleepyRun r) {i : Nat}
+theorem deadline_proposal_viableHead [ep.Stock] (hrun : SleepyRun r) {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B)
     (hhold : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC))
     {y : V} {j : Nat} {q : Tally (Fintype.card V)} {h : HeadVote (Fintype.card V)}
@@ -514,7 +516,7 @@ theorem deadline_proposal_viableHead (hrun : SleepyRun r) {i : Nat}
 membership in the deadline cast frame (`DeadlineCastMem`) and the compatibility of every event
 before an honest deadline cast with the proposal (`hP`, the shared early-events lemma of the
 membership family). -/
-theorem deadlineViable_sleepy
+theorem deadlineViable_sleepy [ep.Stock]
     (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
     (hP : ∀ (r : (epbsSystem ep V).Run), SleepyRun r →
       ACServiceBefore r r.2.horizon → AnchoredFrames r →

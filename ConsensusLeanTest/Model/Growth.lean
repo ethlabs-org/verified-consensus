@@ -35,7 +35,7 @@ def payload (nested role : Bool) : (protoOf family env).Object :=
 
 def arrival (t : Time) (nested role : Bool) : Run family env :=
   Run.mk faults faults_mono 2 [.deliver 0 (payload nested role) t] (pkiFin 2) sel
-    (fun _ _ => []) (fun _ _ => []) (fun _ => 0) (fun q => q.2.2.elim) (fun _ _ => false)
+    (fun _ _ => []) (fun _ _ => []) (fun _ => 0) (fun _ _ _ => 0)
 
 /-- At key exposure, no earlier honest release is required, even for a nested signature. -/
 theorem arrival_at_compromise_unforgeable (nested role : Bool) :
@@ -79,13 +79,12 @@ theorem compromised_wrong_role_rejected (nested : Bool) :
     cases nested
     · exact .refl _
     · exact Obj.Contains.step (by simp [payload, Obj.carried]) (.refl _)
-  have hh := h.2 0 0 _ 1 rfl _ hc 1 true rfl (fun _ _ => rfl)
+  have hh := h 0 0 _ 1 rfl _ hc 1 true rfl (fun _ _ => rfl)
   simp [arrival, sel] at hh
 
 /-- The credentialed object at exposure still satisfies the membership binding. -/
 theorem compromised_selected_role_admitted (nested : Bool) :
     (arrival 1 nested false).Credentials := by
-  refine ⟨⟨fun q _ _ _ _ => q.2.2.elim, fun _ _ d _ => d.elim⟩, ?_⟩
   intro i w o t he o' hc k r hs _
   have hi : i = 0 := by
     cases i with
@@ -107,20 +106,19 @@ def bitProto (pub : Public) : Protocol pub Unit :=
   { proto pub with
     Body := Bool
     decBody := inferInstance
-    voteBody := fun _ => false
-    presented := fun _ => none
+    checks := fun _ => false
+    init := fun _ _ => ()
     candidateRole := fun d _ => (proto pub).role d
     act := fun _ _ => ((), [(.data false, [])])
     gossip := fun _ _ => []
     process := fun _ _ _ => ()
     recordOwn := fun _ _ _ => ()
-    dependencies := .trivial _
-    isFGAtt := fun _ => False
+    slow := fun _ => False
     conflicts := fun a b => decide (a.msg ≠ b.msg) }
 
 def bitFamily : ProtocolFamily schema := bitProto
 
-def bitEnv : Env (Fin 2) := ⟨1, by decide, 1, by decide, fun _ _ => true⟩
+def bitEnv : Env (Fin 2) := ⟨1, by decide, fun _ _ => true⟩
 
 def honestBit : (protoOf bitFamily bitEnv).Object :=
   .mk (.signed 1 false) (.data false) []
@@ -132,8 +130,7 @@ def forgedBit : (protoOf bitFamily bitEnv).Object :=
 def growthRun : Run bitFamily bitEnv :=
   Run.mk faults faults_mono 1
     [.tick 0 0, .tick 1 0, .tick 0 1, .deliver 0 forgedBit 1]
-    (pkiFin 2) sel (fun _ _ => []) (fun _ _ => []) (fun _ => 0) (fun q => q.2.2.elim)
-    (fun _ _ => false)
+    (pkiFin 2) sel (fun _ _ => []) (fun _ _ => []) (fun _ => 0) (fun _ _ _ => 0)
 
 /-- Non-vacuity at L1: the honest release and the post-exposure forgery share a valid run. -/
 theorem growth_run_valid : growthRun.ExecutionValid := by
@@ -168,8 +165,7 @@ theorem growth_run_valid : growthRun.ExecutionValid := by
     · rfl
     · change ({0} : Finset (Fin 2)).card = min 1 2
       decide
-  · refine ⟨⟨fun q _ _ _ _ => q.2.2.elim, fun _ _ d _ => d.elim⟩, ?_⟩
-    intro i v o t he q hq k r ha _
+  · intro i v o t he q hq k r ha _
     have hi : i < 4 := (List.getElem?_eq_some_iff.mp he).1
     interval_cases i <;> simp [growthRun] at he
     obtain ⟨rfl, rfl, rfl⟩ := he

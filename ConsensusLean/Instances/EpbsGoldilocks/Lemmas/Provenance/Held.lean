@@ -65,9 +65,6 @@ theorem Held.of {L U : Local ep p} (h : Held ok L) (hs : ∀ z ∈ U.seen, z ∈
   ⟨fun z hz => h.1 z (hs z hz), fun z hz => h.2.1 z (hr z hz), fun e he => h.2.2.1 e (hq e he),
     fun c hc => h.2.2.2 c (ho c hc)⟩
 
-theorem Held.seen_filter {L : Local ep p} (h : Held ok L) (f : Object p.n → Bool) :
-    ∀ z ∈ L.seen.filter f, AllParts ok z := fun z hz => h.1 z (List.mem_filter.mp hz).1
-
 theorem held_noteProposals {L : Local ep p} (h : Held ok L) (os : List (Object p.n))
     (ds : List (Item p.n × Nat)) : Held ok (noteProposals L os ds) := h
 
@@ -83,7 +80,7 @@ theorem held_transition {L : Local ep p} (h : Held ok L)
     | fg _ => cases hc
     | ac l =>
       obtain ⟨e, -, rfl⟩ := List.mem_map.mp hc
-      exact h.seen_filter _
+      exact fun _ hz => absurd hz List.not_mem_nil
 
 theorem held_publish {L : Local ep p} (h : Held ok L) (origin : Option (Object p.n))
     (r : Goldilocks.NodeState (epbsAC (params L)) × List (Goldilocks.Cut (epbsAC (params L)))) :
@@ -158,7 +155,7 @@ theorem held_release {L : Local ep p} (h : Held ok L) : Held ok (release L) := b
     rcases List.mem_append.mp hc with hc | hc
     · exact h.2.2.2 c hc
     · obtain rfl := List.mem_singleton.mp hc
-      exact h.seen_filter _
+      exact fun _ hz => absurd hz List.not_mem_nil
 
 theorem held_retry (k : Nat) {L : Local ep p} (h : Held ok L) : Held ok (retry k L) := by
   classical
@@ -268,10 +265,10 @@ theorem held_releaseAll (k : Key (pubOf E)) (cs : List (Pr ep E).Object)
   | nil => exact ⟨h, hseen, fun c hc => by cases hc⟩
   | cons c cs ih =>
     unfold releaseAll at hrel ⊢
-    by_cases hb : (releasable nd.seen c && (Pr ep E).dependencies.ready (closure nd.seen) c) = true
+    by_cases hb : releasable nd.seen c = true
     · rw [ite_eq_left_of_eq_true _ _ (eq_true hb)] at hrel ⊢
       have hc : AllParts ok c := by
-        have hcar := allParts_carried_of_releasable hseen (Bool.and_eq_true_iff.mp hb).1
+        have hcar := allParts_carried_of_releasable hseen hb
         obtain ⟨a, m, zs⟩ := c
         exact AllParts.mk (hrel _ List.mem_cons_self) hcar
       obtain ⟨h1, h2, h3⟩ := ih ⟨(Pr ep E).recordOwn nd.st c (digests rho.hash c),

@@ -36,7 +36,7 @@ def trivialSkel (pub : Public) : Skeleton pub.n where
 
 /-- An absolute grid need not be divisible by the environment delay. -/
 def slackSkel : Skeleton 1 :=
-  { trivialSkel ⟨1, 3, by decide, 3, by decide⟩ with
+  { trivialSkel ⟨1, 3, by decide⟩ with
     grid := ⟨16, by decide⟩
     phase := fun _ => 4 }
 
@@ -55,7 +55,7 @@ def trivialShape (pub : Public) : ChainShape pub Unit Unit where
   Body := Unit
   Durable := Unit
   decBody := inferInstance
-  init := fun _ _ _ => ()
+  init := fun _ _ => ()
   clock := fun s _ => s
   propose := fun s _ => (s, none)
   act := fun s _ _ => (s, none)
@@ -66,7 +66,6 @@ def trivialShape (pub : Public) : ChainShape pub Unit Unit where
   recordOwn := fun s _ _ => s
   durable := fun s => s
   restore := fun _ d _ => d
-  tokensCover := ⟨⟨fun x => absurd x.2 (by simp), fun x => absurd x.2 (by simp)⟩⟩
   out := fun _ _ => []
   conflicts := fun _ _ => false
 
@@ -119,7 +118,7 @@ theorem poll_disabled_forged {V : Type} [Fintype V] {E : Env V}
     (hc : Obj.Contains o o') {k : Fin (Fintype.card V)} (ha : o'.auth = .signed k ShapeRole.poll) :
     ¬ rho.Credentials := by
   intro hcr
-  have hk := hcr.2 i w o t he o' hc k ShapeRole.poll ha (fun _ _ => rfl)
+  have hk := hcr i w o t he o' hc k ShapeRole.poll ha (fun _ _ => rfl)
   have hs : rho.sel ShapeRole.poll = ∅ := hsel ShapeRole.poll
   rw [hs] at hk
   exact Finset.notMem_empty _ hk
@@ -145,7 +144,7 @@ def pollShape (pub : Public) : ChainShape pub Unit Unit where
   Body := Unit
   Durable := Key pub × Nat
   decBody := inferInstance
-  init := fun k _ _ => (k, 0)
+  init := fun k _ => (k, 0)
   clock := fun s _ => s
   propose := fun s _ => (s, none)
   act := fun s _ _ => (s, none)
@@ -157,7 +156,6 @@ def pollShape (pub : Public) : ChainShape pub Unit Unit where
   recordOwn := fun s _ _ => s
   durable := fun s => s
   restore := fun _ d _ => d
-  tokensCover := ⟨⟨fun x => absurd x.2 (by simp), fun x => absurd x.2 (by simp)⟩⟩
   out := fun _ _ => []
   conflicts := fun _ _ => false
 
@@ -171,7 +169,7 @@ theorem poll_proposal_local_height (pub : Public) (k : Key pub) (t : Nat) (xs : 
   simp [compile, withMempool, pollShape, h]
 
 /-- Public parameters with `Δ = 2` and three keys. -/
-def pub2 : Public := ⟨3, 2, by decide, 2, by decide⟩
+def pub2 : Public := ⟨3, 2, by decide⟩
 
 /-- Time 3 is off the slot grid (slots of `4·Δ = 8`), and yet the poll
 proposal duty of tick 3 is due at 3: poll duties exist at every unit tick. -/

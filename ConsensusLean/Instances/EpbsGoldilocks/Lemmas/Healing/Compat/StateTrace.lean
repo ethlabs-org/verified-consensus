@@ -233,8 +233,7 @@ private theorem ACTrace.releaseAll (y : V) (d : Option Duty)
       ACTrace (params nd.st) (logLists nd.st.node.ac) u.2 (logLists u.1.1.st.node.ac)
     change trace (releaseAllLog r.2 y d nd (c :: cs))
     rw [releaseAllLog]
-    by_cases h : Model.releasable (P := Model.protoOf (epbsFamily ep) r.1) nd.seen c &&
-      (Model.protoOf (epbsFamily ep) r.1).dependencies.ready (Model.closure nd.seen) c
+    by_cases h : Model.releasable (P := Model.protoOf (epbsFamily ep) r.1) nd.seen c
     · simp only [h, ite_true]
       exact (ACTrace.own nd.st c _ d).append
         (ih ⟨(recordOwnLog nd.st c (Model.digests r.2.hash c) d).1, nd.seen ++ [c]⟩)
@@ -355,7 +354,6 @@ private theorem ACTrace.forward {sp : Goldilocks.AC.ACParams} {P : Nat → State
     | zero => cases he'; simpa using hpre
     | succ p => rw [← hq]; exact hall p e' he'
 
-
 private theorem ACTrace.fg_lists {sp : Goldilocks.AC.ACParams}
     {a b} {es : List (LogEntry sp)} (h : ACTrace sp a es b)
     {e : LogEntry sp} (he : e ∈ es) {f} (hf : e.cut = .fg f) :
@@ -396,26 +394,6 @@ theorem eventLog_ac_forward {y : V} {j : Nat}
     exact hP q A B h.1 h.2.1 h.2.2.1 h.2.2.2.1 h.2.2.2.2.1 h.2.2.2.2.2.1
   obtain ⟨hend, hall⟩ := (acTrace_atCut (r := r) y j).forward hP' 0 rfl h0
     fun p e he hp => by rw [Nat.zero_add] at hp ⊢; exact step p e he hp
-  exact ⟨by rw [Nat.zero_add] at hend; exact hend _ rfl,
-    fun p e he => by have := hall p e he; rwa [Nat.zero_add] at this⟩
-
-/-- An FG entry does not change the HEAD vote guard. -/
-theorem eventLog_fg_voted {y : V} {j : Nat} {e : LogEntry (Family.params (Reads.atCut r y j))}
-    (he : e ∈ eventLog r y j) {f} (hf : e.cut = .fg f) : e.acPost.voted = e.acPre.voted :=
-  congrArg (fun z => z.2.2.2.2.2.2) ((acTrace_atCut (r := r) y j).fg_lists he hf)
-
-/-- Fold an indexed invariant of the HEAD vote guard through an event's chronological log. -/
-theorem eventLog_voted_forward {y : V} {j : Nat} {P : Nat → Int → Prop}
-    (h0 : P 0 (Reads.atCut r y j).node.ac.voted)
-    (step : ∀ p e, (eventLog r y j)[p]? = some e → P p e.acPre.voted → P (p + 1) e.acPost.voted) :
-    P (eventLog r y j).length (Reads.atCut r y (j + 1)).node.ac.voted ∧
-      ∀ p e, (eventLog r y j)[p]? = some e → P p e.acPre.voted := by
-  obtain ⟨hend, hall⟩ := (acTrace_atCut (r := r) y j).forward
-    (P := fun q A => P q A.voted)
-    (fun _ A B h hp => by
-      have hv : A.voted = B.voted := congrArg (fun z => z.2.2.2.2.2.2) h
-      exact hv ▸ hp) 0 rfl h0
-    (fun p e he hp => by simp only [Nat.zero_add] at hp ⊢; exact step p e he hp)
   exact ⟨by rw [Nat.zero_add] at hend; exact hend _ rfl,
     fun p e he => by have := hall p e he; rwa [Nat.zero_add] at this⟩
 

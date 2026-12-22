@@ -75,7 +75,7 @@ theorem injectGST_relay : (base.injectGST g extra).relay = base.relay := by
   rw [base.injectGST_withEvents g extra, withEvents_eq]
 
 /-- Unsigned additions with no signed subobjects do not affect either signing binding. -/
-theorem injectGST_valid (h0 : 0 ≤ base.horizon) (hsel : base.SelValid) (hvv : base.VoteVerification)
+theorem injectGST_valid (h0 : 0 ≤ base.horizon) (hsel : base.SelValid)
     (hunsigned : ∀ o d, d ∈ extra o → ∀ c, Obj.Contains d c → c.auth = .none) :
     (base.injectGST g extra).ExecutionValid := by
   have ha : ∀ t v d, d ∈ base.gstInjections g extra t v →
@@ -83,7 +83,7 @@ theorem injectGST_valid (h0 : 0 ≤ base.horizon) (hsel : base.SelValid) (hvv : 
     intro t v d hd c hc
     obtain ⟨o, _, h⟩ := List.mem_flatMap.mp hd
     exact hunsigned o d h c hc
-  apply base.injectEvents_valid _ _ h0 hsel hvv (fun _ => le_max_left ..)
+  apply base.injectEvents_valid _ _ h0 hsel (fun _ => le_max_left ..)
   · intro t v d hd c hc u hu
     simp [signerOf, Obj.signer?, ha t v d hd c hc] at hu
   · intro t v d hd c hc k role h

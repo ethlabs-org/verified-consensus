@@ -154,9 +154,9 @@ private theorem cast_pollPropose_candidates {s q : ChainShape (pubOf E) O.Id I} 
 /-- The receiver's vote authentication `io` held by the envelope: `init` stores it, every local
 operation keeps it, and processing decodes messages with it. -/
 structure Encoding.IOLaws (e : Encoding F E p hN hn A)
-    (io : e.State hn → Model.VoteIO e.Tok (ShapeRole e.skel.Kind) e.Data (pubOf E).n) :
+    (io : e.State hn → e.Auth) :
     Prop where
-  init_io : ∀ k select x, io ((e.ops hn).init k select x) = x
+  init_io : ∀ k m, io ((e.ops hn).init k m) = e.auth m
   setNode_io : ∀ st n, io (e.adapter.setNode st n) = io st
   setDue_io : ∀ st b, io (e.adapter.setDue st b) = io st
   applyCuts_io : ∀ st w cuts, io (e.adapter.applyCuts st w cuts) = io st
@@ -189,7 +189,7 @@ structure Encoding.OpLaws (e : Encoding F E p hN hn A) (due : e.State hn → Boo
     d.self r = d.self st ∧ d.now r = d.now st
   wake_obs : ∀ st k t, let d := e.adapter; let r := d.wake st k t
     d.self r = k ∧ d.now r = t
-  init_obs : ∀ k select x, let r := (e.ops hn).init k select x
+  init_obs : ∀ k m, let r := (e.ops hn).init k m
     e.adapter.self r = k ∧ due r = false
   voteIO : ∃ io, e.IOLaws io
   clock_obs : ∀ st t, let d := e.adapter; let r := (e.ops hn).clock st t
@@ -212,7 +212,7 @@ structure Encoding.OpLaws (e : Encoding F E p hN hn A) (due : e.State hn → Boo
   /-- A quiet state's batch poll flushes nothing. The clock, every batch poll and the initial
   state are quiet, and recording an own object and processing a delivery keep it. -/
   quiet : ∃ Q : e.State hn → Prop,
-    (∀ k select x, Q ((e.ops hn).init k select x)) ∧ (∀ st t, Q ((e.ops hn).clock st t)) ∧
+    (∀ k m, Q ((e.ops hn).init k m)) ∧ (∀ st t, Q ((e.ops hn).clock st t)) ∧
     (∀ st t, Q ((e.ops hn).pollBatch st t).1) ∧
     (∀ st o hs, Q st → Q ((e.ops hn).recordOwn st o hs)) ∧
     (∀ st o hs, Q st → Q ((e.ops hn).process st o hs)) ∧
@@ -242,7 +242,7 @@ namespace Encoding.OpLaws
 def quietOf (L : e.OpLaws due) : e.State hn → Prop := L.quiet.choose
 
 theorem quietOf_spec (L : e.OpLaws due) :
-    (∀ k select x, L.quietOf ((e.ops hn).init k select x)) ∧
+    (∀ k m, L.quietOf ((e.ops hn).init k m)) ∧
     (∀ st t, L.quietOf ((e.ops hn).clock st t)) ∧
     (∀ st t, L.quietOf ((e.ops hn).pollBatch st t).1) ∧
     (∀ st o hs, L.quietOf st → L.quietOf ((e.ops hn).recordOwn st o hs)) ∧
@@ -693,12 +693,11 @@ private theorem deliver_obs (L : e.OpLaws due) (rho : Model.Run (compiled F) E)
     exact ⟨rfl, rfl, id, fun _ _ => rfl⟩
 
 private theorem cast_init {s q : ChainShape (pubOf E) O.Id I} (h : s = q)
-    (k : Fin (Fintype.card V)) (sel : (compile s).Role → Bool)
-    (io : Model.VoteIO s.Token (compile s).Role s.VoteData (Fintype.card V)) :
-    cast (congrArg (fun x => x.State) h) (s.init k sel io) =
-      q.init k (fun r => sel (cast (congrArg (fun x => (compile x).Role) h.symm) r))
-        (cast (congrArg (fun x => Model.VoteIO x.Token (compile x).Role x.VoteData
-          (Fintype.card V)) h) io) := by
+    (k : Fin (Fintype.card V))
+    (m : Model.Membership (Fintype.card V) (compile s).Role (compile s).Body) :
+    cast (congrArg (fun x => x.State) h) (s.init k m) =
+      q.init k (cast (congrArg (fun x => Model.Membership (Fintype.card V) (compile x).Role
+        (compile x).Body) h) m) := by
   cases h
   rfl
 
@@ -709,19 +708,16 @@ private theorem cast_restore {s q : ChainShape (pubOf E) O.Id I} (h : s = q)
   cases h
   rfl
 
-/-- The initial envelope uses the engine's actual role selections and the node's vote
-authentication. -/
+/-- The initial envelope uses the node's own membership proofs and checks. -/
 theorem envelope_init (rho : Model.Run (compiled F) E) (v : V) :
     envelope e (rho.initWorld v) =
-      (e.ops hn).init (rho.ownKey v)
-        (fun r => decide (rho.ownKey v ∈ rho.sel (engineRole e r))) (voteIOAt e rho v) := by
+      (e.ops hn).init (rho.ownKey v) (membershipAt e rho v) := by
   rw [envelope_eq]
   change (cast (congrArg (fun x : ChainShape (pubOf E) O.Id I => x.State) e.shape_eq)
-    ((F (pubOf E)).init (rho.ownKey v) _ (rho.voteIO v))) hn = _
-  simp only [engineRole_eq, voteIOAt_eq]
+    ((F (pubOf E)).init (rho.ownKey v) (rho.membership v))) hn = _
+  rw [membershipAt_eq]
   exact congrArg (fun st : ∀ h, e.State h => st hn)
-    (cast_init e.shape_eq (rho.ownKey v) (fun r => decide (rho.ownKey v ∈ rho.sel r))
-      (rho.voteIO v))
+    (cast_init e.shape_eq (rho.ownKey v) (rho.membership v))
 
 /-- Restoring an engine node restores its instance envelope. -/
 theorem envelope_restore (nd : Model.Node (Model.protoOf (compiled F) E))
@@ -740,8 +736,7 @@ theorem cut_envelope [DecidableEq V] (rho : Model.Run (compiled F) E) (v : V) (i
 /-- Replay a cut invariant, separating the node's own steps from cuts that leave it unchanged. -/
 private theorem cut_induction [DecidableEq V] (rho : Model.Run (compiled F) E) (v : V)
     (P : Nat → e.State hn → Prop)
-    (init : P 0 ((e.ops hn).init (rho.ownKey v)
-      (fun r => decide (rho.ownKey v ∈ rho.sel (engineRole e r))) (voteIOAt e rho v)))
+    (init : P 0 ((e.ops hn).init (rho.ownKey v) (membershipAt e rho v)))
     (other : ∀ i st, (∀ ev, rho.events[i]? = some ev → ev.node ≠ v) → P i st → P (i + 1) st)
     (tick : ∀ i t, rho.events[i]? = some (.tick v t) →
       P i (envelope e (rho.stateBefore i v)) →
@@ -782,7 +777,7 @@ theorem cut_obs [DecidableEq V] (L : e.OpLaws due) (rho : Model.Run (compiled F)
     (v : V) (i : Nat) :
     e.adapter.self (stateAt e rho v i) = rho.ownKey v ∧ due (stateAt e rho v i) = false := by
   refine cut_induction rho v (fun _ st => e.adapter.self st = rho.ownKey v ∧ due st = false)
-    (L.init_obs _ _ _) (fun _ _ _ h => h) ?_ ?_ ?_ i
+    (L.init_obs _ _) (fun _ _ _ h => h) ?_ ?_ ?_ i
   · intro i t _ ih
     obtain ⟨hk, _, hd⟩ := tick_pres L rho v (rho.stateBefore i v) t
     exact ⟨hk.trans ih.1, hd ih.2⟩
@@ -848,7 +843,7 @@ private theorem cut_quiet [DecidableEq V] (L : e.OpLaws due) (rho : Model.Run (c
     (hv : rho.ExecutionValid) (v : V) :
     ∀ i, LastRestart rho v i ∨ L.quietOf (stateAt e rho v i) := by
   refine cut_induction rho v (fun i st => LastRestart rho v i ∨ L.quietOf st)
-    (Or.inr ((quietOf_spec L).1 _ _ _)) (fun _ _ h ih => ih.imp_left (lastRestart_other rho h))
+    (Or.inr ((quietOf_spec L).1 _ _)) (fun _ _ h ih => ih.imp_left (lastRestart_other rho h))
     (fun _ t _ _ => Or.inr (tick_quiet L rho v _ t (poll_selected L rho hv v))) ?_ ?_
   · intro i o t he ih
     exact Or.inr (deliver_quiet L rho v _ o t ((quietOf_spec L).2.2.2.2.1 _ _ _
@@ -859,7 +854,7 @@ private theorem cut_quiet [DecidableEq V] (L : e.OpLaws due) (rho : Model.Run (c
 
 section VoteIO
 
-variable {io : e.State hn → Model.VoteIO e.Tok (ShapeRole e.skel.Kind) e.Data (pubOf E).n}
+variable {io : e.State hn → e.Auth}
 
 private theorem processOne_io (hio : e.IOLaws io) (C : WireCodec A e.skel.Kind I e.Body)
     (hs : List (Header I × Nat)) (st : e.State hn)
@@ -948,8 +943,8 @@ private theorem deliver_io (L : e.OpLaws due) (hio : e.IOLaws io)
 /-- The envelope at every cut holds the node's own vote authentication. -/
 theorem cut_io [DecidableEq V] (L : e.OpLaws due) (hio : e.IOLaws io)
     (rho : Model.Run (compiled F) E) (v : V) (i : Nat) :
-    io (stateAt e rho v i) = voteIOAt e rho v := by
-  refine cut_induction rho v (fun _ st => io st = voteIOAt e rho v) (hio.init_io _ _ _)
+    io (stateAt e rho v i) = e.auth (membershipAt e rho v) := by
+  refine cut_induction rho v (fun _ st => io st = e.auth (membershipAt e rho v)) (hio.init_io _ _)
     (fun _ _ _ h => h) (fun _ t _ h => (tick_io L hio rho v _ t).trans h)
     (fun _ o t _ h => (deliver_io L hio rho v _ o t).trans h) ?_ i
   intro i t _ ih
@@ -1220,7 +1215,7 @@ theorem duties_mempool (rho : Model.Run (compiled F) E)
 
 end Encoding.OpLaws
 
-/-- Both release guards for the actual selected proposal, proved by the instance. -/
+/-- The release guard for the actual selected proposal, proved by the instance. -/
 def Encoding.ProposalReady [DecidableEq V] (e : Encoding F E p hN hn A) : Prop :=
   ∀ (rho : Model.Run (compiled F) E), rho.ExecutionValid →
     ∀ {i v t}, rho.events[i]? = some (.tick v t) →
@@ -1231,8 +1226,7 @@ def Encoding.ProposalReady [DecidableEq V] (e : Encoding F E p hN hn A) : Prop :
     ∀ par info cs, ((e.ops hn).propose (envelope e pre) s).2 = some (par, info, cs) →
     let o := engineObj e (.mk (.signed (rho.ownKey v) (.proposer s))
       (.item ⟨par, s, encodeTxs pre.st.2, info⟩) cs)
-    Model.releasable pre.seen o = true ∧
-      (Model.protoOf (compiled F) E).dependencies.ready (Model.closure pre.seen) o = true
+    Model.releasable pre.seen o = true
 
 /-- Unpack readiness at the actual proposal duty and its signed candidate. -/
 theorem Encoding.proposalReady_iff [DecidableEq V] : e.ProposalReady ↔
@@ -1245,8 +1239,7 @@ theorem Encoding.proposalReady_iff [DecidableEq V] : e.ProposalReady ↔
     ∀ par info cs, ((e.ops hn).propose (envelope e pre) s).2 = some (par, info, cs) →
     let o := engineObj e (.mk (.signed (rho.ownKey v) (.proposer s))
       (.item ⟨par, s, encodeTxs pre.st.2, info⟩) cs)
-    Model.releasable pre.seen o = true ∧
-      (Model.protoOf (compiled F) E).dependencies.ready (Model.closure pre.seen) o = true := by
+    Model.releasable pre.seen o = true := by
   rfl
 
 namespace Encoding.OpLaws

@@ -37,7 +37,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 set_option backward.isDefEq.respectTransparency false in
 /-- **The opening's line covers the high targets by its six-delay read** (the body of
 FinalHeight's `FinalOpeningLine.supply`, from `FinalOpeningHeads.supply`'s conclusion `hun`). -/
-theorem highTargetsOnLine_of_heads {g a z : Time} {j : Nat} {Q : Beacon (Fintype.card V)}
+theorem highTargetsOnLine_of_heads [ep.Stock] {g a z : Time} {j : Nat} {Q : Beacon (Fintype.card V)}
     (hh : HealthyRun r g) (hD : DrainedAt ep r g a Q.slot z) (hQ : HonestProposal r j Q)
     (hgQ : max g 0 + 4 * r.1.ΔAC ≤ slotStart r Q.slot)
     (hz6 : slotStart r Q.slot + 6 * r.1.ΔAC ≤ z)
@@ -101,7 +101,8 @@ theorem highTargetsOnLine_of_heads {g a z : Time} {j : Nat} {Q : Beacon (Fintype
 
 /-- **`FinalOpeningLine` from `FinalOpeningHeads`** (`highTargetsOnLine_of_heads`, with the
 opening's honest heads from `FinalOpeningHeads.supply` at `ts(Q) ≤ z`). -/
-theorem finalOpeningLine_of_heads {g a z : Time} (hH : FinalOpeningHeads (r := r) g a z) :
+theorem finalOpeningLine_of_heads [ep.Stock] {g a z : Time}
+    (hH : FinalOpeningHeads (r := r) g a z) :
     FinalOpeningLine (r := r) g a z := by
   refine ⟨fun j Q hh hD hQ hgQ hz6 => ?_⟩
   have hΔ := r.1.ΔAC_pos

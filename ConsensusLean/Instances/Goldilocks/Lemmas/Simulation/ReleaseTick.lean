@@ -79,8 +79,7 @@ private theorem release_head (v : V) (nd : Model.Node (Model.protoOf (compiled (
     · rw [pollOrdinary_some_pos S rho hk]
       have hr : Model.releasable nd.seen (pollObj S rho v b) = true := by
         simp [Model.releasable, Model.Obj.carried]
-      have hd := pollObj_ready S rho v (Model.closure nd.seen) b
-      simp only [Model.releaseAll, hr, hd, Bool.true_and, relHead, Option.elim_some, hk]
+      simp only [Model.releaseAll, hr, relHead, Option.elim_some, hk]
       rfl
     · rw [pollOrdinary_some_neg S rho hk]
       simp [Model.releaseAll, relHead, hk]
@@ -337,8 +336,9 @@ private theorem dutyStep_voteIO (v : V)
     v nd d
 
 /-- **Every engine state holds the node's own vote authentication**: the generic `cut_io` at
-Goldilocks' laws (`init` installs `rho.voteIO v` and every handler keeps it). -/
-theorem stateAt_voteIO (v : V) (i : Nat) : (stateAt S rho hn v i).voteIO = rho.voteIO v :=
+Goldilocks' laws (`init` installs `voteAuth (rho.membership v)` and every handler keeps it). -/
+theorem stateAt_voteIO (v : V) (i : Nat) :
+    (stateAt S rho hn v i).voteIO = voteAuth (rho.membership v) :=
   stateAt_voteIO_of_trace S rho hn (NodeAsChainShape.CanonicalTrace.Encoding.OpLaws.cut_io
     (traceEncoding_opLaws S hn) (traceEncoding_ioLaws S hn) rho) v i
 

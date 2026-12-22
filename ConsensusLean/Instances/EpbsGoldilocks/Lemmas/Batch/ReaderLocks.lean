@@ -66,8 +66,8 @@ theorem recentLock_comparable (hv : (epbsSystem ep V).Valid r)
 emission per honest seat and slot), which is released, so it names `b`'s root
 (`disclosed_ballot_ok`). -/
 theorem healthyBallot_root (hValid : (epbsSystem ep V).Valid r) {b : Beacon (Fintype.card V)}
-    {full : Option (Beacon (Fintype.card V))} {den : Nat}
-    (h : HealthyBatch ep r b.slot den ⟨b.root, .pending⟩ full)
+    {requireArrival : Bool} {den : Nat}
+    (h : HealthyBatch ep r b.slot den ⟨b.root, .pending⟩ requireArrival)
     (hH : 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hFrame : ∀ (w : V) i, ∀ q ∈ Reads.talliesAt r w i, q.kind = .voter →
       (∃ a : HeadVote (Fintype.card V), q.emittedHead = some a ∧ a.slot = b.slot ∧
@@ -81,7 +81,7 @@ theorem healthyBallot_root (hValid : (epbsSystem ep V).Valid r) {b : Beacon (Fin
     a.target.root = b.root := by
   have honT : r.2.point.HonestAt (r.2.key a.signer) (4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC) :=
     fun hf => hah (r.2.point.faultyAt_mono hH hf)
-  have hP := h.2.2
+  have hP := h.2
   obtain ⟨i, u, o, a', -, hu, hsend, ho, hm, hauth, hka, has', q, hq, -, hem, hqu, -, -⟩ :=
     hP a.signer hseat honT
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
@@ -95,33 +95,6 @@ theorem healthyBallot_root (hValid : (epbsSystem ep V).Valid r) {b : Beacon (Fin
   have hdisc : Disclosed ep r (.head a) :=
     ⟨r.2.key a.signer, u, o, Or.inl ⟨i, hsend, ho⟩, o, Model.Obj.Contains.refl o, hm, hauth⟩
   exact (ballotOK_iff.mp (disclosed_ballot_ok hValid h hH hFrame a hdisc has)).2 hah
-
-/-- **An honest ballot of a Healthy batch's slot is above the candidate**: it names `b`'s root
-(`healthyBallot_root`), and `b` is an honest block. -/
-theorem healthyBallot_above (hValid : (epbsSystem ep V).Valid r) {b : Beacon (Fintype.card V)}
-    {full : Option (Beacon (Fintype.card V))} {den : Nat}
-    (h : HealthyBatch ep r b.slot den ⟨b.root, .pending⟩ full)
-    (hH : 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC ≤ r.2.horizon)
-    (hFrame : ∀ (w : V) i, ∀ q ∈ Reads.talliesAt r w i, q.kind = .voter →
-      (∃ a : HeadVote (Fintype.card V), q.emittedHead = some a ∧ a.slot = b.slot ∧
-        Extends q.frame ⟨b.root, .pending⟩ a.target) →
-      r.2.point.HonestAt w q.time →
-      (∀ B ∈ q.frame.tree, 4 * r.1.ΔAC * B.slot ≤ q.time) ∧
-        Set.InjOn (fun C : Beacon (Fintype.card V) => C.root) q.frame.tree ∧ b ∈ q.frame.tree)
-    (hb : b ∈ HonestBlocks r) {a : HeadVote (Fintype.card V)} {j : Nat} (ha : EmittedAt r a j)
-    (hah : r.2.point.HonestAt (r.2.key a.signer) r.2.horizon)
-    (hseat : a.signer ∈ r.2.sel (.c1 b.slot)) (has : a.slot = b.slot) :
-    RunExtends r ⟨b.root, .pending⟩ a.target := by
-  have hroot := healthyBallot_root hValid h hH hFrame ha hah hseat has
-  have key : ∀ x : Node, x.root = b.root → RunExtends r ⟨b.root, .pending⟩ x := by
-    rintro ⟨tr, ts⟩ hx
-    change tr = b.root at hx
-    subst hx
-    cases ts with
-    | pending => exact ⟨b, hb, .refl⟩
-    | full => exact ⟨b, hb, .single ⟨b, hb, rfl, Or.inl ⟨rfl, rfl, nofun⟩⟩⟩
-    | empty => exact ⟨b, hb, .single ⟨b, hb, rfl, Or.inl ⟨rfl, rfl, nofun⟩⟩⟩
-  exact key _ hroot
 
 end Consensus.EpbsGoldilocks
 

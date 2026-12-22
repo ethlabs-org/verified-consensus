@@ -5,6 +5,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Lemmas.Model.Laws
+import ConsensusLean.Lemmas.Model.Credentials
 
 /-! # Every honest seat casts its HEAD ballot
 
@@ -477,7 +478,7 @@ theorem castReady_atCut (hv : (epbsSystem ep V).Valid r) (v : V) (B : WithBot Ti
   intro i
   induction i with
   | zero =>
-    refine ⟨rfl, rfl, fun s hs _ => ?_, bot_le⟩
+    refine ⟨rfl, funext fun s => r.2.membership_own_isSome v (.c1 s), fun s hs _ => ?_, bot_le⟩
     change (-1 : Int) = s at hs
     omega
   | succ j ih =>

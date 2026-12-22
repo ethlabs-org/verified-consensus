@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedReads
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedStatusFinal
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedAnchor
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ConfWalkDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedSameSlot
@@ -38,14 +38,6 @@ public section
 namespace Consensus.EpbsGoldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
-
-/-- A node of a frame block's root extends the block's PENDING node. -/
-private theorem extends_rootPending_p {n : Nat} {Φ : Frame n} {b : Beacon n} (hb : b ∈ Φ.tree)
-    {y : Node} (hy : b.root = y.root) : Extends Φ ⟨b.root, .pending⟩ y := by
-  by_cases hs : y.status = .pending
-  · have : y = ⟨b.root, .pending⟩ := by cases y; simp_all
-    rw [this]
-  · exact Relation.ReflTransGen.single ⟨b, hb, rfl, Or.inl ⟨rfl, hy.symm, hs⟩⟩
 
 /-- A confirmation pseudo-lock after the base is of a slot above the GST floor. -/
 private theorem confLock_slot_floor_p (hv : (epbsSystem ep V).Valid r) {g z b : Time}
@@ -107,7 +99,7 @@ set_option backward.isDefEq.respectTransparency false in
 (`confLineDomain_confLock_of_prior`), the anchor against the pending root
 (`confAnchorPending_confLock`), the cast finality (`fgAtCast_confLock`) and the majority cover
 (`majorityCastCover_confLock`). -/
-theorem lockCarryCore_confLock_drained (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem lockCarryCore_confLock_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) (hbu : 4 * r.1.ΔAC * u ≤ b + 1) :
@@ -206,7 +198,7 @@ theorem lockCarryCore_confLock_drained (hv : (epbsSystem ep V).Valid r) [Nonempt
 `carriedOn_confLock_of_drained`): the carry step `lockCarryCore_confLock_drained`; the status
 step from the global beacon carry (`ballotAbove_of_joint_sources`) through
 `statusDomainInput_confLock` and `statusAnchorGood_confLock`, with `statusFinalCase_confLock`. -/
-theorem carriedOn_confLock_drained (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem carriedOn_confLock_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) (hbu : 4 * r.1.ΔAC * u ≤ b + 1) :
@@ -247,7 +239,7 @@ theorem carriedOn_confLock_drained (hv : (epbsSystem ep V).Valid r) [Nonempty V]
 /-- **The healed readers agree in a drained run** (as `healedReads_compatible`), with the walk
 domain and the anchor discharged: for a base `b ≤ d ≤ z` after the drain slot
 (`4Δu ≤ b`) with `max g 0 + 10Δ ≤ b`, the only named input is the pre-base tip coverage. -/
-theorem healedReads_compatible_drained (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem healedReads_compatible_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b d : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) (hbu : 4 * r.1.ΔAC * u ≤ b + 1) (hbd : b ≤ d) (hdz : d ≤ z)

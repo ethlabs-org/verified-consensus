@@ -32,6 +32,11 @@ theorem qual_iff {B : Blk} (hsl : B.slot = 1) (q : Family.ReleaseCheck N) :
   rw [h4, h5, card_sel (fun _ h => by cases h), hsl]
   rfl
 
+/-- The economics rows still require alignment independently of the prompt vote batch. -/
+theorem alignedStart_B1 : AlignedStart epH RH 1 :=
+  alignedStart_of hkOk endOk (s := 1) (z := 2) rfl rfl rfl (by decide) (by decide) (by decide)
+    batchFacts.2.2.2.1
+
 theorem headFault_at (s den : Nat) (t : Time) : HeadFaultBound epH RH s den t := by
   unfold HeadFaultBound
   dsimp only
@@ -136,7 +141,7 @@ theorem g1_bundle : (epbsSystem epH VH).Valid RH ∧ ¬ (epbsSystem epH VH).Excu
   obtain ⟨heager, hp0, hp1, hnoc, o, ho, hx⟩ := g1Facts
   obtain ⟨x, hxo, hb⟩ := opt_any hx
   obtain ⟨hbp, hg⟩ := of_decide_eq_true hb
-  obtain ⟨hs, hs1, hk, hbld, -, h8, -, -, hv0, hv1, -, -, hsend, oe, hoe, he⟩ := hbp
+  obtain ⟨hs, hs1, hk, hbld, -, h8, -, -, -, -, -, -, hsend, oe, hoe, he⟩ := hbp
   obtain ⟨hbs, ⟨ob, hob, hbid⟩, hrc, hpre, hvt, hfh, hlate⟩ := hg
   obtain ⟨hprop, hkey, hslot, hsl⟩ := proposed_B1 hkOk ho hxo hs hs1 hk
   have hb1 : RH.2.key (beaconOf x).acPayload.bid.builder = v1 := Fin.ext hbld
@@ -167,7 +172,7 @@ theorem g1_bundle : (epbsSystem epH VH).Valid RH ∧ ¬ (epbsSystem epH VH).Excu
       change 1 = x.2.1.val at this; rw [hk] at this; cases this
     · rw [hbld]; exact heager
   -- AlignedStart
-  · rw [hsl]; exact (healthyBatch1 hkOk endOk 3 hv0 hv1).1
+  · rw [hsl]; exact alignedStart_B1
   · exact headFault_at _ _ _
   -- a qualifying check
   · refine ⟨cutH 3 + 3, hlen, q, ?_, hqr, (qual_iff hsl q).2 hqq⟩

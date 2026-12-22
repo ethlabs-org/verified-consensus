@@ -178,12 +178,10 @@ theorem sleepySafe_prefix (h : CorrectProtocol S X K) {cap : Capability} {g : S.
     refine ⟨?_, hθ.prefix hbh (by linarith [h.behaviour.admissible.θ_range.2])
       h.behaviour.admissible.θ_range.1, hcommitteeSleepy⟩
     have hd : (S.log r).Delivers (S.pt r) (fun a => max a 0 + (S.pt r).env.ΔAC - 1)
-        (fun a => max a 0 + (S.pt r).env.ΔFG - 1) b :=
-      hs.reindex (f := fun a => max a 0) (fun a => le_max_left a 0) (fun _ => rfl) (fun _ => rfl)
-        le_rfl
+        b :=
+      hs.reindex (f := fun a => max a 0) (fun a => le_max_left a 0) (fun _ => rfl) le_rfl
     exact hd.prefix hL hbh
       (fun _ => le_max_add_sub_one (S.pt r).env.ΔAC_pos)
-      (fun _ => le_max_add_sub_one (S.pt r).env.ΔFG_pos)
   rcases h.behaviour.sleepySafe cap g hcap hg r' hv' hreg with hr | he
   · rw [hc] at hr; exact Or.inl (hP.readySafeUpTo hr)
   · exact Or.inr (hE he)
@@ -220,10 +218,9 @@ theorem sleepyLive_prefix (h : CorrectProtocol S X K) {cap : Capability} {g : S.
     refine ⟨?_, hθ.prefix hbh (by linarith [h.behaviour.admissible.θ_range.2])
       h.behaviour.admissible.θ_range.1, hcommitteeSleepy⟩
     have hd := hs.reindex (f := fun a => max a 0) (fun a => le_max_left a 0)
-      (fun _ => rfl) (fun _ => rfl) le_rfl
+      (fun _ => rfl) le_rfl
     exact hd.prefix hL hbh
       (fun _ => le_max_add_sub_one (S.pt r).env.ΔAC_pos)
-      (fun _ => le_max_add_sub_one (S.pt r).env.ΔFG_pos)
   have hpr : S.prog X K cap i 0 (S.pt r').horizon r' := by
     rw [show (S.pt r').horizon = b from congrArg EnvPoint.horizon hP.point]
     unfold System.prog at hp ⊢
@@ -234,18 +231,29 @@ theorem sleepyLive_prefix (h : CorrectProtocol S X K) {cap : Capability} {g : S.
     exact Or.inl (hP.txLive hl)
   · exact Or.inr (hE he)
 
+omit [Fintype V] [DecidableEq V] in
+private theorem slow_prefix {r r' : S.Run} {b gst : Time} (hL : (S.log r').AgreesUpTo (S.log r) b)
+    (hbh : b ≤ (S.pt r).horizon) (h : (S.log r).Arrives (S.pt r) (S.log r).slow
+      (fun a => max a gst + (K.params.slowDelay : Time) * (S.pt r).env.ΔAC - 1) b) :
+    (S.log r').SlowWithin { S.pt r with horizon := b }
+      ((K.params.slowDelay : Time) * (S.pt r).env.ΔAC) gst := by
+  unfold CommLog.SlowWithin
+  rw [hL.2.2]
+  exact h.prefix hL hbh fun _ => le_max_add_sub_one
+    (mul_pos (by exact_mod_cast K.params.slowDelay.pos) (S.pt r).env.ΔAC_pos)
+
 /-- Healed safety of the past: a run partially synchronous with GST `gst` and
-healthy up to `b` (FG delay within its bound, selected committees healthy on `[max gst 0, b]`),
-with progress on `[ready, heal]` and `heal ≤ b`, is
+healthy up to `b` (slow messages within their bound, selected committees healthy on
+`[max gst 0, b]`), with progress on `[ready, heal]` and `heal ≤ b`, is
 safe for ready readers at cuts in `[heal, b]`, whatever happens after `b`. -/
 theorem healedSafe_prefix (h : CorrectProtocol S X K) {cap : Capability} {g : S.schema.Id}
     (hcap : cap = .available ∨ cap = .stable) (hg : S.schema.output cap = some g)
     (r : S.Run) (hv : S.Valid r) (i : K.Idx) (gst : Time) {b : Time} (hb0 : 0 ≤ b)
     (hbh : b ≤ (S.pt r).horizon)
-    (hs : (S.log r).Delivers (S.pt r) (fun a => max a gst + (S.pt r).env.ΔAC - 1)
-      (fun a => max a gst + (S.pt r).env.ΔFG - 1) b)
+    (hs : (S.log r).Delivers (S.pt r) (fun a => max a gst + (S.pt r).env.ΔAC - 1) b)
     (hH : (S.pt r).HealthyOn K.params.β gst b)
-    (hrat : (S.pt r).env.ΔFG ≤ (K.params.fgDelay : Time) * (S.pt r).env.ΔAC)
+    (hslow : (S.log r).Arrives (S.pt r) (S.log r).slow
+      (fun a => max a gst + (K.params.slowDelay : Time) * (S.pt r).env.ΔAC - 1) b)
     (hcommitteeHealthy : (S.pt r).CommitteeHealthyOn (X.selected (S.pt r).env (X.ext r))
       K.params.βK (max gst 0) b)
     (hp : S.prog X K cap i (S.ready K gst r) (S.heal K cap i gst r) r)
@@ -262,10 +270,9 @@ theorem healedSafe_prefix (h : CorrectProtocol S X K) {cap : Capability} {g : S.
   have hreg : S.Healthy X.toExternal K gst r' := by
     unfold System.Healthy
     rw [hselection, show S.pt r' = { S.pt r with horizon := b } from hP.point]
-    refine ⟨?_, hH, hrat, hcommitteeHealthy⟩
+    refine ⟨?_, hH, slow_prefix hL hbh hslow, hcommitteeHealthy⟩
     exact hs.prefix hL hbh
       (fun _ => le_max_add_sub_one (S.pt r).env.ΔAC_pos)
-      (fun _ => le_max_add_sub_one (S.pt r).env.ΔFG_pos)
   have hpr : S.prog X K cap i (S.ready K gst r') (S.heal K cap i gst r') r' := by
     rw [hready, hheal]
     unfold System.prog at hp ⊢
@@ -280,10 +287,10 @@ selected committees healthy on `[max gst 0, b]`. -/
 theorem healthyLive_prefix (h : CorrectProtocol S X K) {cap : Capability} {g : S.schema.Id}
     (hg : S.schema.output cap = some g) (r : S.Run) (hv : S.Valid r) (i : K.Idx)
     (gst : Time) {b : Time} (hb0 : 0 ≤ b) (hbh : b ≤ (S.pt r).horizon)
-    (hs : (S.log r).Delivers (S.pt r) (fun a => max a gst + (S.pt r).env.ΔAC - 1)
-      (fun a => max a gst + (S.pt r).env.ΔFG - 1) b)
+    (hs : (S.log r).Delivers (S.pt r) (fun a => max a gst + (S.pt r).env.ΔAC - 1) b)
     (hH : (S.pt r).HealthyOn K.params.β gst b)
-    (hrat : (S.pt r).env.ΔFG ≤ (K.params.fgDelay : Time) * (S.pt r).env.ΔAC)
+    (hslow : (S.log r).Arrives (S.pt r) (S.log r).slow
+      (fun a => max a gst + (K.params.slowDelay : Time) * (S.pt r).env.ΔAC - 1) b)
     (hcommitteeHealthy : (S.pt r).CommitteeHealthyOn (X.selected (S.pt r).env (X.ext r))
       K.params.βK (max gst 0) b)
     (hp : S.prog X K cap i (S.ready K gst r) b r) :
@@ -305,8 +312,8 @@ theorem healthyLive_prefix (h : CorrectProtocol S X K) {cap : Capability} {g : S
     unfold System.Healthy
     rw [hselection, show S.pt r' = { S.pt r with horizon := b } from hP.point]
     exact ⟨hs.prefix hL hbh
-      (fun _ => le_max_add_sub_one (S.pt r).env.ΔAC_pos)
-      (fun _ => le_max_add_sub_one (S.pt r).env.ΔFG_pos), hH, hrat, hcommitteeHealthy⟩
+      (fun _ => le_max_add_sub_one (S.pt r).env.ΔAC_pos), hH,
+      slow_prefix hL hbh hslow, hcommitteeHealthy⟩
   have hpr : S.prog X K cap i (S.ready K gst r') (S.pt r').horizon r' := by
     rw [hready, show (S.pt r').horizon = b from congrArg EnvPoint.horizon hP.point]
     unfold System.prog at hp ⊢
@@ -328,8 +335,7 @@ theorem outage_prefix (h : CorrectProtocol S X K) {g : S.schema.Id}
     {T b₀ b₁ b : Time} (hb0 : 0 ≤ b) (hbh : b ≤ (S.pt r).horizon)
     (hT : OutageTimes K.params (S.pt r).env.ΔAC T b₀ b₁)
     (hs : (S.log r).SyncUntil (S.pt r) b₀)
-    (hps : (S.log r).Delivers (S.pt r) (fun a => max a b₁ + (S.pt r).env.ΔAC - 1)
-      (fun a => max a b₁ + (S.pt r).env.ΔFG - 1) b)
+    (hps : (S.log r).Delivers (S.pt r) (fun a => max a b₁ + (S.pt r).env.ΔAC - 1) b)
     (hθ : (S.pt r).EtaSleepyOn K.params.θ ((K.params.η : Time) * (S.pt r).env.ΔAC)
       (max (S.cDur K r) ((K.params.η : Time) * (S.pt r).env.ΔAC - 1)) (S.aheadDur K r) 0 b)
     (hcommitteeSleepy : ∀ δ : Time, 0 ≤ δ → δ ≤ (K.params.η : Time) * (S.pt r).env.ΔAC →
@@ -360,9 +366,7 @@ theorem outage_prefix (h : CorrectProtocol S X K) {g : S.schema.Id}
       (by linarith [h.behaviour.admissible.θ_range.2]) h.behaviour.admissible.θ_range.1,
       hcommitteeSleepy⟩
     · exact hs.prefix hL hbh (fun _ => le_add_sub_one hΔ)
-        (fun _ => le_add_sub_one (S.pt r).env.ΔFG_pos)
     · exact hps.prefix hL hbh (fun _ => le_max_add_sub_one hΔ)
-        (fun _ => le_max_add_sub_one (S.pt r).env.ΔFG_pos)
   have hTb : T ≤ S.recoveryAt K b₁ r := by
     obtain ⟨-, hl, h01, -⟩ := hT
     have : (0 : Time) ≤ (K.params.lag : Time) * (S.pt r).env.ΔAC := by positivity
@@ -388,10 +392,7 @@ theorem served (h : CorrectProtocol S X K) (hn : K.params.Room (Fintype.card V))
       ∃ x u w t t', (S.pt r).HonestAt u t ∧ (S.pt r).HonestAt w t' ∧ w ≠ u ∧
         x ∈ (S.pt r).submit u t ∧ (∀ τ, x ∉ (S.pt r).submit w τ) ∧
         t' ≤ (S.pt r).horizon ∧ x ∈ (S.trace r).readAt g w t' := by
-  have hrat : Δ ≤ (K.params.fgDelay : Time) * Δ :=
-    le_mul_of_one_le_left (by linarith) (by exact_mod_cast K.params.fgDelay.pos)
-  obtain ⟨r, ⟨hw, hd, -⟩, ⟨-, hH, hp, ha⟩, -⟩ :=
-    (h.realizable hn).healthy cap i Δ Δ gst hΔ hΔ hrat hgst
+  obtain ⟨r, ⟨hw, hd⟩, ⟨-, hH, hp, ha⟩, -⟩ := (h.realizable hn).healthy cap i Δ gst hΔ hgst
   refine ⟨r, hw, hd, hH, hp, ?_⟩
   rcases h.behaviour.healthyLive cap g hg i gst r hw.1 ⟨hH, hp⟩ with hl | he
   · exact hl.served ha

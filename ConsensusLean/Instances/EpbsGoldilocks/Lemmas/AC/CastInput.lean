@@ -30,7 +30,7 @@ tallies (`CastAppend`), so every emitted HEAD of an event has its pre-cast state
 `walkInput_of_head_cast_retains_payload`, `head_cast_payload_at_next_cut`). -/
 
 -- The cast exports share the private `castInput_atCut` destructuring.
-set_option linter.style.longFile 2600
+set_option linter.style.longFile 2300
 
 public section
 
@@ -557,25 +557,6 @@ private theorem regular_receipts (A : State sp.n) (Φ : Frame sp.n) (t : Time) (
   unfold AC.regular AC.record
   dsimp only
   split <;> (try split_ifs) <;> rfl
-
-private theorem tick_receipts (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
-    (AC.tick sp A Φ t k).1.proposalReceipts = A.proposalReceipts := by
-  unfold AC.tick
-  dsimp only
-  split; · rfl
-  split; · exact tryHead_receipts ..
-  split
-  · generalize he : (if sp.slot t = 0 then A else AC.regular sp A Φ t (sp.slot t - 1)) = U
-    have hU : U.proposalReceipts = A.proposalReceipts := by
-      rw [← he]
-      split
-      · rfl
-      · exact regular_receipts ..
-    split
-    · rw [receive_receipts]
-      exact hU
-    · exact hU
-  · rfl
 
 private theorem CastAppend.trans {M : HeadVote sp.n → Prop} {A U W : State sp.n} {t : Time}
     (h₁ : CastAppend sp M A U t) (h₂ : CastAppend sp M U W t) : CastAppend sp M A W t := by
@@ -1145,100 +1126,8 @@ private theorem CastAppend.ingest (L : Local ep p) (o : Wire.Object p.n)
     (hsrc : ∀ a, o.msg = .data (.ac (.head a)) → Wire.authentic o (.head a) →
       M a ∨ (a.slot : Int) ≤ L.node.ac.voted) :
     CastAppend (params L) M L.node.ac (Family.ingest L o ds).node.ac L.time := by
-  classical
-  let sp := params L
-  unfold Family.ingest
-  dsimp only
-  by_cases hw : Wire.Forwarding o
-  · rw [ite_eq_left hw]
-    exact .of_eq _ rfl
-  rw [ite_eq_right hw]
-  by_cases hs : o ∈ L.seen
-  · rw [ite_eq_left hs]
-    exact .of_eq _ rfl
-  rw [ite_eq_right hs]
-  by_cases hf : Family.futureSlot L o
-  · rw [ite_eq_left hf]
-    exact .of_eq _ rfl
-  rw [ite_eq_right hf]
-  by_cases hd : Family.missingDependency L o
-  · rw [ite_eq_left hd]
-    exact .of_eq _ rfl
-  rw [ite_eq_right hd]
-  cases hm : o.msg with
-  | data b =>
-    cases b with
-    | ac m =>
-      dsimp only
-      by_cases ha : Wire.authentic o m
-      · rw [ite_eq_left ha]
-        exact CastAppend.onMessage L m hb (fun a ham => hsrc a (by rw [hm, ham]) (ham ▸ ha))
-      · rw [ite_eq_right ha]
-        exact .of_eq _ rfl
-    | fg a =>
-      dsimp only
-      by_cases ha : o.auth = .signed a.val .fg ∧ a.WellFormed
-      · rw [ite_eq_left ha]
-        exact .of_eq _ rfl
-      · rw [ite_eq_right ha]
-        exact .of_eq _ rfl
-    | forwarded | forward _ | messageForward _ _ => exact .of_eq _ rfl
-  | item i =>
-    dsimp only
-    cases ha : o.auth with
-    | signed k role =>
-      cases role <;> try exact CastAppend.of_eq _ rfl
-      case proposer slot =>
-        cases he : ds.lookup i with
-        | none => exact .of_eq _ rfl
-        | some digest =>
-          dsimp only
-          let B := i.beacon ep.genesisRoot digest k
-          by_cases h : (L.node.fg.blocks B.root).isNone ∧ i.slot = slot ∧
-              i.header.bid.slot = slot ∧
-              (∃ P, L.node.fg.blocks (Wire.parentRoot ep.genesisRoot i.parent) = some P ∧
-                (i.header.parentPayload = none ∨
-                  i.header.parentPayload = some P.acPayload.bid.digest)) ∧
-              (∀ a ∈ i.atts, a.WellFormed ∧ ∃ x ∈ o.parts,
-                x.auth = .signed a.val .fg ∧ x.msg = .data (.fg a)) ∧
-              (i.header.bid.builder = k ∨ Wire.backed o.parts (.bid i.header.bid))
-          · have go (U : Local ep p) (hU : CastAppend sp M L.node.ac U.node.ac L.time)
-                (b : Prop) (db : Decidable b) (rl : List (Wire.Object p.n))
-                (certs : List (Nat × PaymentEvidence p.n))
-                (reservations : List (Bid p.n × Nat)) : CastAppend sp M L.node.ac
-                  (@ite _ b db {U with relay := rl, certificates := certs, reservations}
-                    U).node.ac L.time := by
-              cases db with
-              | isTrue hb => rw [ite_eq_left hb]; exact hU
-              | isFalse hb => rw [ite_eq_right hb]; exact hU
-            rw [ite_eq_left h]
-            apply go
-            let held := i.header.heads.held.filter fun v => v.slot + 1 = slot
-            let U : Local ep p := {L with node := {L.node with ac := {L.node.ac with
-              declarations := Function.update L.node.ac.declarations B.root
-                (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)}}}
-            refine CastAppend.onBlock U B ⟨bc_congr hb.1, hb.2.1.update
-              (Option.isNone_iff_eq_none.mp h.1) _ rfl rfl,
-              AC.nodeChain_keep hb.2.2.1 rfl rfl,
-              (deferredItems_iff _).mpr ((deferredItems_iff L).mp hb.2.2.2)⟩ ?_ ?_
-            rotate_left
-            · intro Q hQ hpar
-              obtain ⟨P, hP, hpp⟩ := h.2.2.2.1
-              have hQr : Q.root = Wire.parentRoot ep.genesisRoot i.parent :=
-                (Option.some.inj hpar).symm
-              have hQb : U.node.fg.blocks Q.root = some Q := hQ
-              rw [hQr] at hQb
-              obtain rfl : Q = P := Option.some.inj (hQb.symm.trans hP)
-              exact hpp
-            change Function.update L.node.ac.declarations B.root _ B.root = declOf B
-            rw [Function.update_self, declOf_eq]
-            change _ = (⟨i.header.heads.held.filter fun v => v.slot + 1 = i.slot,
-              i.header.heads.support ∩ i.header.heads.held.filter fun v => v.slot + 1 = i.slot⟩ :
-                Declaration p.n Node)
-            rw [h.2.1]
-          · rw [ite_eq_right h]
-            exact .of_eq _ rfl
-    | _ => exact .of_eq _ rfl
+  -- STUB M3
+  sorry
 
 private theorem release_time (L : Local ep p) : (Family.release L).time = L.time := by
   simp only [Family.release]
@@ -1783,30 +1672,6 @@ theorem walkInput_of_head_cast (hv : (epbsSystem ep V).Valid r)
     walkInput_of_head_cast_retains_payload r hv hq hh
   ⟨A, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, hR⟩
 
-/-- **The pre-cast state's blocks are kept at the next cut.** `walkInput_of_head_cast`, adding
-that every AC block of the state `A` that the emitting `tryHead` reads is held by the voter's AC
-state at the next cut, possibly with its payment evidence erased (last conjunct). With the
-receipts inclusion, `uniqueProposal_of_castReceipts` (`Transfer/Refined.lean`) gives
-`AC.uniqueProposal` for this `A`. -/
-theorem walkInput_of_head_cast_blocks (hv : (epbsSystem ep V).Valid r)
-    {v : V} {j : Nat} {q : Tally (Fintype.card V)}
-    (hq : q ∈ Reads.talliesAt r v j) {h : HeadVote (Fintype.card V)}
-    (hh : q.emittedHead = some h) :
-    let sp := Family.params (Reads.atCut r v j)
-    let L' := (Reads.atCut r v (j+1)).node.ac
-    ∃ A, q.kind = .voter ∧ h.slot = sp.slot q.time ∧
-      q.time ≤ sp.ts (sp.slot q.time) + sp.Δ ∧ AC.joined sp A q.time ∧
-      Set.InjOn Goldilocks.Block.root q.frame.tree ∧
-      WalkInput sp q false A ∧ A.heads ⊆ L'.heads ∧ A.ptc ⊆ L'.ptc ∧
-      (∀ B ∈ q.frame.tree, ∃ t, (B,t) ∈ A.blocks) ∧
-      (∀ B t, (B,t) ∈ A.blocks → ∀ D ∈ q.frame.tree, D.root = B.root → D = B) ∧
-      (∃ self e, e ∈ (AC.tryHead sp A q.frame q.time self).2 ∧ e.msg = .head h) ∧
-      A.proposalReceipts ⊆ L'.proposalReceipts ∧
-      ∀ e ∈ A.blocks, e ∈ L'.blocks ∨ (eraseBlock e.1, e.2) ∈ L'.blocks :=
-  let ⟨A, _, h1, h2, h3, h4, h5, _, h6, h7, h8, h9, h10, h11, hK, hR, _⟩ :=
-    (castInput_atCut r hv hq).1 h hh
-  ⟨A, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, hR, hK⟩
-
 /-- **The pre-cast state keeps the cut's pools.** `walkInput_of_head_cast`, with the state `A`
 that the emitting `tryHead` reads also holding the voter's HEAD pool, AC blocks (possibly with
 payment evidence erased), envelopes and observations at the cut before the event. -/
@@ -1831,32 +1696,6 @@ theorem walkInput_of_head_cast_lower (hv : (epbsSystem ep V).Valid r)
     (castInput_atCut r hv hq).1 h hh
   ⟨A, ⟨l1, l2, fun _ hx => l3 hx, fun _ hx => l4 hx⟩, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10,
     h11, hR⟩
-
-/-- **The pre-cast state between the two cuts.** `walkInput_of_head_cast_lower`, with every AC
-block of the state `A` that the emitting `tryHead` reads also held by the voter's AC state at
-the next cut, possibly with its payment evidence erased (last conjunct). -/
-theorem walkInput_of_head_cast_kept (hv : (epbsSystem ep V).Valid r)
-    {v : V} {j : Nat} {q : Tally (Fintype.card V)}
-    (hq : q ∈ Reads.talliesAt r v j) {h : HeadVote (Fintype.card V)}
-    (hh : q.emittedHead = some h) :
-    let sp := Family.params (Reads.atCut r v j)
-    let L := (Reads.atCut r v j).node.ac
-    let L' := (Reads.atCut r v (j+1)).node.ac
-    ∃ A, (L.heads ⊆ A.heads ∧ (∀ e ∈ L.blocks, e ∈ A.blocks ∨ (eraseBlock e.1, e.2) ∈ A.blocks) ∧
-      (∀ x ∈ L.envelopes, x ∈ A.envelopes) ∧ ∀ x ∈ L.observations, x ∈ A.observations) ∧
-      q.kind = .voter ∧ h.slot = sp.slot q.time ∧
-      q.time ≤ sp.ts (sp.slot q.time) + sp.Δ ∧ AC.joined sp A q.time ∧
-      Set.InjOn Goldilocks.Block.root q.frame.tree ∧
-      WalkInput sp q false A ∧ A.heads ⊆ L'.heads ∧ A.ptc ⊆ L'.ptc ∧
-      (∀ B ∈ q.frame.tree, ∃ t, (B,t) ∈ A.blocks) ∧
-      (∀ B t, (B,t) ∈ A.blocks → ∀ D ∈ q.frame.tree, D.root = B.root → D = B) ∧
-      (∃ self e, e ∈ (AC.tryHead sp A q.frame q.time self).2 ∧ e.msg = .head h) ∧
-      A.proposalReceipts ⊆ L'.proposalReceipts ∧
-      ∀ e ∈ A.blocks, e ∈ L'.blocks ∨ (eraseBlock e.1, e.2) ∈ L'.blocks :=
-  let ⟨A, ⟨l1, l2⟩, h1, h2, h3, h4, h5, _, h6, h7, h8, h9, h10, h11, hK, hR, ⟨l3, l4⟩, _, _⟩ :=
-    (castInput_atCut r hv hq).1 h hh
-  ⟨A, ⟨l1, l2, fun _ hx => l3 hx, fun _ hx => l4 hx⟩, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10,
-    h11, hR, hK⟩
 
 /-- The envelope and sample pools used by the actual HEAD survive its event. -/
 theorem head_cast_payload_at_next_cut (hv : (epbsSystem ep V).Valid r)
@@ -1982,27 +1821,6 @@ private theorem head_cast_fresh_ptc (hv : (epbsSystem ep V).Valid r)
     obtain ⟨e, he, hee⟩ := (hlog.mono sp hK) B hB
     obtain ⟨D, hD', hDe⟩ := hΨ e.1 e.2 he
     exact ⟨D, hD', hDe.trans hee⟩
-
-/-- **One cast witness with its PTC lower bound, cast-state facts and kept blocks.** -/
-theorem walkInput_of_head_cast_ptc_kept (hv : (epbsSystem ep V).Valid r) {v : V} {j : Nat}
-    {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j) {h : HeadVote (Fintype.card V)}
-    (hh : q.emittedHead = some h) : let sp := Family.params (Reads.atCut r v j)
-    let L := (Reads.atCut r v j).node.ac; let L' := (Reads.atCut r v (j+1)).node.ac
-    ∃ A, L.ptc ⊆ A.ptc ∧ ((L.heads ⊆ A.heads ∧ (∀ e ∈ L.blocks, e ∈ A.blocks ∨
-      (eraseBlock e.1, e.2) ∈ A.blocks) ∧ (∀ x ∈ L.envelopes, x ∈ A.envelopes) ∧
-      ∀ x ∈ L.observations, x ∈ A.observations) ∧ q.kind = .voter ∧ h.slot = sp.slot q.time ∧
-      q.time ≤ sp.ts (sp.slot q.time) + sp.Δ ∧ AC.joined sp A q.time ∧
-      Set.InjOn Goldilocks.Block.root q.frame.tree ∧ WalkInput sp q false A ∧ A.heads ⊆ L'.heads ∧
-      A.ptc ⊆ L'.ptc ∧ (∀ B ∈ q.frame.tree, ∃ t, (B,t) ∈ A.blocks) ∧ (∀ B t, (B,t) ∈ A.blocks →
-      ∀ D ∈ q.frame.tree, D.root = B.root → D = B) ∧ (∃ self e, e ∈ (AC.tryHead sp A q.frame q.time
-      self).2 ∧ e.msg = .head h) ∧ A.proposalReceipts ⊆ L'.proposalReceipts ∧
-      A.envelopes ⊆ L'.envelopes ∧ A.observations ⊆ L'.observations ∧
-      ∀ B ∈ q.frame.tree, A.declarations B.root = declOf B) ∧
-      ∀ e ∈ A.blocks, e ∈ L'.blocks ∨ (eraseBlock e.1, e.2) ∈ L'.blocks :=
-  let ⟨A, ⟨l1, l2⟩, h1, h2, h3, h4, h5, _, h6, h7, h8, h9, h10, h11, hK, hR, ⟨l3, l4⟩, ⟨p1, p2⟩, hD,
-    _, _, _, _, _, _, hpp⟩ := (castInput_atCut r hv hq).1 h hh
-  ⟨A, hpp, ⟨⟨l1, l2, fun _ hx => l3 hx, fun _ hx => l4 hx⟩, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10,
-    h11, hR, p1, p2, hD⟩, hK⟩
 
 /-- **One cast witness with its PTC lower bound, cast-state facts, kept blocks, voting guard,
 pool sources and pre-cast locks**: `walkInput_of_head_cast_ptc_kept`'s witness with the rest of
@@ -2337,43 +2155,6 @@ theorem walkInput_of_head_cast_lock_order (hv : (epbsSystem ep V).Valid r)
           ∀ c ∈ q'.heads.held ∪ q'.heads.support, c.slot = q'.slot ∧ ∃ u, (c, u) ∈ A.heads :=
   let ⟨A, i, h1, h2, h3, h4, _⟩ := walkInput_of_head_cast_emit_order r hv hq hh
   ⟨A, i, h1, h2, h3, h4⟩
-
-/-- **The pre-cast state keeps the cut's PTC pool.** `walkInput_of_head_cast_locks`, with the
-voter's PTC pool at the cut before the event also in the pool of the state `A` that the emitting
-`tryHead` reads (first conjunct). -/
-theorem walkInput_of_head_cast_ptc (hv : (epbsSystem ep V).Valid r)
-    {v : V} {j : Nat} {q : Tally (Fintype.card V)}
-    (hq : q ∈ Reads.talliesAt r v j) {h : HeadVote (Fintype.card V)}
-    (hh : q.emittedHead = some h) :
-    let sp := Family.params (Reads.atCut r v j)
-    let L := (Reads.atCut r v j).node.ac
-    let L' := (Reads.atCut r v (j+1)).node.ac
-    ∃ A, L.ptc ⊆ A.ptc ∧
-      (L.heads ⊆ A.heads ∧ (∀ e ∈ L.blocks, e ∈ A.blocks ∨ (eraseBlock e.1, e.2) ∈ A.blocks) ∧
-      (∀ x ∈ L.envelopes, x ∈ A.envelopes) ∧ ∀ x ∈ L.observations, x ∈ A.observations) ∧
-      q.kind = .voter ∧ h.slot = sp.slot q.time ∧
-      q.time ≤ sp.ts (sp.slot q.time) + sp.Δ ∧ AC.joined sp A q.time ∧
-      Set.InjOn Goldilocks.Block.root q.frame.tree ∧
-      WalkInput sp q false A ∧ A.heads ⊆ L'.heads ∧ A.ptc ⊆ L'.ptc ∧
-      (∀ B ∈ q.frame.tree, ∃ t, (B,t) ∈ A.blocks) ∧
-      (∀ B t, (B,t) ∈ A.blocks → ∀ D ∈ q.frame.tree, D.root = B.root → D = B) ∧
-      (∃ self e, e ∈ (AC.tryHead sp A q.frame q.time self).2 ∧ e.msg = .head h) ∧
-      A.proposalReceipts ⊆ L'.proposalReceipts ∧
-      A.envelopes ⊆ L'.envelopes ∧ A.observations ⊆ L'.observations ∧
-      (∀ B ∈ q.frame.tree, A.declarations B.root = declOf B) ∧
-      A.voted ≠ (sp.slot q.time : Int) ∧
-      (∀ l ∈ A.locks,
-        (∃ l₀ ∈ L.locks, l₀.slot = l.slot ∧ l₀.fast = l.fast ∧ l₀.expiry = l.expiry ∧
-          LocalExtends (Reads.atCut r v (j+1)) l.target l₀.target) ∨
-        ∃ q' ∈ Reads.talliesAt r v j, q'.slot = l.slot ∧ (q'.kind = .optimistic → l.fast = true) ∧
-          (∃ x, Compat.Confirms sp q' x ∧
-            LocalExtends (Reads.atCut r v (j+1)) l.target x) ∧
-          (∀ B ∈ q'.frame.tree, ∃ D ∈ (Reads.atCut r v (j+1)).node.fg.tree,
-            eraseBlock D = eraseBlock B) ∧
-          ∀ c ∈ q'.heads.held ∪ q'.heads.support, c.slot = q'.slot ∧ ∃ u, (c, u) ∈ A.heads) ∧
-      A.mayHead = L.mayHead :=
-  let ⟨A, hpp, hA, _⟩ := head_cast_fresh_ptc r hv hq hh
-  ⟨A, hpp, hA⟩
 
 /-- **A cast frame holds its root.** The frame of an emitted HEAD's tally is the erased frame
 of the voter's store at the call, which holds its finalized block. -/

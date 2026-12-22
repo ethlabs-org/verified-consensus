@@ -54,10 +54,10 @@ def HashCollision : Prop :=
 end Run
 
 /-- A log over the objects of environment `E`, each tagged with `E`; a tagged
-object is an FG attestation exactly when its object is one of `L` (`L.fgAtt`). -/
+object is slow exactly when its object is (`L.slow`). -/
 def tagLog {M : Env V → Type} (E : Env V) (L : CommLog V (M E)) : CommLog V (Σ E, M E) :=
   ⟨fun v m t => ∃ o, m = ⟨E, o⟩ ∧ L.sent v o t, fun v m t => ∃ o, m = ⟨E, o⟩ ∧ L.recv v o t,
-    L.inbox, fun m => ∃ o, m = ⟨E, o⟩ ∧ L.fgAtt o⟩
+    L.inbox, fun m => ∃ o, m = ⟨E, o⟩ ∧ L.slow o⟩
 
 /-- The system of family `F`. Reducible by unfolding: `(sysOf O F V).schema`
 is `O` by definition. -/

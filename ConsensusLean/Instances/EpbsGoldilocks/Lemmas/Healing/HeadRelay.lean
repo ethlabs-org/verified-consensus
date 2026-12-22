@@ -272,40 +272,6 @@ theorem head_held_before_freeze {V : Type} [Fintype V] [DecidableEq V] {ep : Epb
     (by rw [hmax]; exact hd) hf hrs
 
 open Family in
-/-- **A block is accepted before the next slot's freeze.** Let an honest `x` accept, or propose,
-after the GST `g` and before `ts(s) + 2Δ`, a block `B` above `y`'s finalized tip in the honest
-blocks. At an honest call of `y` whose relay deadline for it, and the freeze `ts(s) + 3Δ` of slot
-`s + 1`, are not after the call, and with `y` not restarted after `ts(s)`, `y` accepted `B` at an
-earlier event before the freeze. -/
-theorem block_accepted_before_freeze {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
-    {r : (epbsSystem ep V).Run} {g z : Time} (hnet : NetService r g z) {s : Nat} {x : V}
-    {i : Nat} {B : Beacon (Fintype.card V)} (hx : r.2.point.HonestAt x (evtTime r i))
-    (hb : AcceptAt r x i B ∨ OwnBlockAt r x i B) (hg : g ≤ evtTime r i)
-    (hτ : evtTime r i < 4 * r.1.ΔAC * s + 2 * r.1.ΔAC)
-    {y : V} {k : Nat} (hy : r.2.point.HonestAt y (evtTime r k)) (hc : IsCall r y k)
-    (hz : evtTime r k ≤ z)
-    (hd : deadline r y k (evtTime r i) r.1.ΔAC ≤ 4 * r.1.ΔAC * s + 3 * r.1.ΔAC)
-    (hf : 4 * r.1.ΔAC * s + 3 * r.1.ΔAC ≤ evtTime r k)
-    (hrs : ∀ j ≤ k, RestartAt r y j → evtTime r j ≤ 4 * r.1.ΔAC * s)
-    (ha : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r y k).node.fg.F B) :
-    ∃ k' < k, AcceptAt r y k' B ∧ evtTime r k' < 4 * r.1.ΔAC * s + 3 * r.1.ΔAC := by
-  have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-  have hmax : max (evtTime r i) g = evtTime r i := max_eq_left hg
-  obtain ⟨k', hk'k, hacc, hlt⟩ := hnet.block x i B hx hb y k hy hc hz
-    (by rw [hmax]; exact hd.trans hf) ha
-  rw [hmax] at hlt
-  have hdl := deadline_le (r := r) (y := y) (k := k') (τ := evtTime r i) (δ := r.1.ΔAC)
-    (fun j hj hR => hrs j (hj.trans hk'k) hR)
-  have hk'S : evtTime r k' < 4 * r.1.ΔAC * s + 3 * r.1.ΔAC := by
-    have h1 : max (evtTime r i) (4 * r.1.ΔAC * s) < 4 * r.1.ΔAC * s + 2 * r.1.ΔAC :=
-      max_lt hτ (by linarith)
-    linarith
-  refine ⟨k', ?_, hacc, hk'S⟩
-  rcases Nat.lt_or_eq_of_le hk'k with h | rfl
-  · exact h
-  · exact absurd (lt_of_lt_of_le hk'S hf) (lt_irrefl _)
-
-open Family in
 /-- **A sent or admitted envelope is not rooted at genesis.** No AC call emits an envelope, and
 a call adds only envelopes rooted away from genesis (`AC.envelopes_step_new`). -/
 theorem envelope_root_ne_of_sendOrAdmit {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
@@ -376,65 +342,6 @@ theorem envelope_held_before_of_max {V : Type} [Fintype V] [DecidableEq V] {ep :
   exact ⟨u, lt_of_le_of_lt hu' hk'T,
     envelope_mono r.2 hv y (hj₀.trans (by omega)) hkl.le hu⟩
 
-/-- `envelope_held_before_of_max` for a send or admission after the GST. -/
-theorem envelope_held_before {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
-    {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) {g z : Time}
-    (hnet : NetService r g z) {x : V} {i : Nat} {P : Envelope (Fintype.card V)}
-    (hx : r.2.point.HonestAt x (evtTime r i)) (hs : SendOrAdmitAt r x i (.envelope P))
-    (hg : g ≤ evtTime r i) {y : V} {k : Nat} (hy : r.2.point.HonestAt y (evtTime r k))
-    (hc : IsCall r y k) (hz : evtTime r k ≤ z) {T : Time}
-    (hd : deadline r y k (evtTime r i) r.1.ΔAC ≤ T) (hf : T ≤ evtTime r k) :
-    ∃ u < T, (P, u) ∈ (Reads.atCut r y k).node.ac.envelopes :=
-  envelope_held_before_of_max hv hnet hx hs hy hc hz (by rw [max_eq_left hg]; exact hd) hf
-
-open Family in
-/-- **An envelope and its payload's sample are held before the freeze.** Under
-`envelope_held_before`'s premises with relay bound `D`, let the envelope bind `B`, whose payload
-is available at `t`, and let `y` be honest and awake on `[w, ts(s) + 3Δ]` with
-`max (max t w) D + Δ ≤ ts(s) + 3Δ ≤ horizon`. Then at a cut of `y` before `ts(s) + 3Δ`, `y`
-holds `P`, first received at `e₀ < D`, and a sample of `B`'s payload. This combines the relay
-with `sample_before_max` (the receipt deadline, `SampleDeadline`); stock Goldilocks has no payload,
-so no analogue. -/
-theorem envelope_sampled_before_freeze {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
-    {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) {g z : Time}
-    (hnet : NetService r g z) {avail : PayloadId → Time → Prop} (hS : SampleService r avail)
-    {x : V} {i : Nat} {P : Envelope (Fintype.card V)} {B : Beacon (Fintype.card V)}
-    (hP : P.Binds B id) (hx : r.2.point.HonestAt x (evtTime r i))
-    (hs : SendOrAdmitAt r x i (.envelope P)) (hg : g ≤ evtTime r i) {y : V} {k : Nat}
-    (hy : r.2.point.HonestAt y (evtTime r k)) (hc : IsCall r y k) (hz : evtTime r k ≤ z)
-    {D : Time} (hd : deadline r y k (evtTime r i) r.1.ΔAC ≤ D) (hf : D ≤ evtTime r k)
-    {t w : Time} (ht : avail (payloadId B) t) (hw : 0 ≤ w)
-    (hD : max (max t w) D + r.1.ΔAC ≤ 4 * r.1.ΔAC * P.slot + 3 * r.1.ΔAC)
-    (hH : 4 * r.1.ΔAC * P.slot + 3 * r.1.ΔAC ≤ r.2.horizon)
-    (hHon : r.2.point.HonestAt y (4 * r.1.ΔAC * P.slot + 3 * r.1.ΔAC))
-    (hAwake : r.2.point.AwakeOnClosed y w (4 * r.1.ΔAC * P.slot + 3 * r.1.ΔAC)) :
-    ∃ j ≤ r.2.events.length, r.2.cutTime j < 4 * r.1.ΔAC * P.slot + 3 * r.1.ΔAC ∧
-      (∃ e₀ < D, (P, e₀) ∈ (Reads.atCut r y j).node.ac.envelopes) ∧
-      ∃ receipt ≤ r.2.cutTime j,
-        (payloadId B, receipt) ∈ Reads.samples (Reads.atCut r y j).node.ac := by
-  obtain ⟨u, huD, hu⟩ := envelope_held_before hv hnet hx hs hg hy hc hz hd hf
-  -- the first stamp `e₀` of `P` at `y`'s final cut
-  have hkl : k < r.2.events.length := hc.1
-  let Lf := (Reads.atCut r y r.2.events.length).node.ac.envelopes
-  have huf : (P, u) ∈ Lf := envelope_mono r.2 hv y hkl.le le_rfl hu
-  let Fs := Lf.toFinset.filter (fun q : Envelope (Fintype.card V) × Time => q.1 = P)
-  obtain ⟨q, hq, hmin⟩ := Fs.exists_min_image Prod.snd
-    ⟨(P, u), Finset.mem_filter.mpr ⟨List.mem_toFinset.mpr huf, rfl⟩⟩
-  obtain ⟨hqL, hqP⟩ := Finset.mem_filter.mp hq
-  obtain ⟨P', e₀⟩ := q
-  simp only at hqP
-  subst hqP
-  have hheld : (P', e₀) ∈ Lf := List.mem_toFinset.mp hqL
-  have hfirst : ∀ τ, (P', τ) ∈ Lf → e₀ ≤ τ := fun τ hτ =>
-    hmin (P', τ) (Finset.mem_filter.mpr ⟨List.mem_toFinset.mpr hτ, rfl⟩)
-  have he₀ : e₀ < D := lt_of_le_of_lt (hfirst u huf) huD
-  have hle : max (max t w) e₀ + r.1.ΔAC ≤ 4 * r.1.ΔAC * P'.slot + 3 * r.1.ΔAC := by
-    have := max_le_max (le_refl (max t w)) he₀.le
-    linarith
-  obtain ⟨j, hj, -, hjlt, hjP, hsam⟩ := sample_before_max hS hP ht hw hheld hfirst
-    (hle.trans hH) (fun hf' => hHon (r.2.point.faultyAt_mono hle hf'))
-    (fun τ h₁ h₂ => hAwake τ h₁ (h₂.trans hle))
-  exact ⟨j, hj, lt_of_lt_of_le hjlt hle, ⟨e₀, he₀, hjP⟩, hsam⟩
 open Family in
 /-- **A cast is a send at a time in its slot's voting window.** An emitted HEAD `a` in a tally
 of `v` at event `j` is sent by `v` at `j`, at the tally's time, which lies in
@@ -653,40 +560,6 @@ private theorem regular_read_holds {V : Type} [Fintype V] [DecidableEq V] {ep : 
   · exact Or.inr ⟨a₁, inHeld a₁ hl1 hm1, a₂, inHeld a₂ hl2 hm2, h12, h1, h2, hs1, hs2, hl1, hl2⟩
 
 open Family in
-/-- **Regular reads of one slot hold each other's resolved support** (the refined lane's
-`RegularRelayed r g z`, unfolded). Let honest `v₁` and `v₂` record regular tallies `q₁` and `q₂`
-of slot `s` at events `i₁` and `i₂`, with the GST `g` at or before `ts(s)` and `i₂` within the
-service horizon `z`. Then `q₂` holds every resolved supporter of `q₁`, or two other ballots of its
-signer and slot. The supporter is in `v₁`'s pool stamped before the early cut `ts(s) + 2Δ`, so
-`v₁` admitted or sent it then (`pool_head_admitted`); `v₂` reads at its tick at
-`ts(s+1) + 2Δ = ts(s) + 6Δ`, joined, so not restarted after `ts(s)`; the relay is
-`head_held_before_freeze_of_max`, into `v₂`'s pool before the read, which the read holds. -/
-theorem regular_supporters_relayed {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
-    {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) {g z : Time}
-    (hnet : NetService r g z) {v₁ v₂ : V} {i₁ i₂ : Nat} {q₁ q₂ : Tally (Fintype.card V)}
-    {s : Nat} (hq₁ : q₁ ∈ Reads.talliesAt r v₁ i₁) (hk₁ : q₁.kind = .regular)
-    (hs₁ : q₁.slot = s) (hh₁ : r.2.point.HonestAt v₁ (r.2.cutTime (i₁ + 1)))
-    (hq₂ : q₂ ∈ Reads.talliesAt r v₂ i₂) (hk₂ : q₂.kind = .regular) (hs₂ : q₂.slot = s)
-    (hh₂ : r.2.point.HonestAt v₂ (r.2.cutTime (i₂ + 1))) (hg : g ≤ 4 * r.1.ΔAC * s)
-    (hz : r.2.cutTime (i₂ + 1) ≤ z) :
-    ∀ a ∈ q₁.heads.support, a ∈ q₂.heads.held ∨ ∃ a₁ ∈ q₂.heads.held, ∃ a₂ ∈ q₂.heads.held,
-      a₁ ≠ a₂ ∧ a₁ ≠ a ∧ a₂ ≠ a ∧ a₁.signer = a.signer ∧ a₂.signer = a.signer ∧
-      a₁.slot = a.slot ∧ a₂.slot = a.slot := by
-  intro a ha
-  have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-  -- the supporter: admitted by `v₁` before `ts(s) + 2Δ`
-  obtain ⟨hl₁, -, -, -, A₁, hR₁, -, hA₁, -⟩ := regular_event hv v₁ hq₁ hk₁
-  obtain ⟨u, hu, hau, has⟩ := (AC.regTally_iff.mp hR₁).2.2.2.1 a ha
-  rw [hs₁] at hu has
-  obtain ⟨j, hj, hsj, hju⟩ := pool_head_admitted hv (hA₁ _ hau)
-  have hjt : evtTime r j ≤ evtTime r i₁ := evtTime_le_evtTime hv (by omega) hl₁
-  have hx : r.2.point.HonestAt v₁ (evtTime r j) :=
-    fun hf => hh₁ (r.2.point.faultyAt_mono hjt hf)
-  exact regular_read_holds hv hnet hx hsj (by rw [hju]; exact hu) has hq₂ hk₂ hs₂ hh₂ hg
-    (Or.inl hz)
-
-
-open Family in
 /-- `regular_supporters_relayed` with the reader's event unbounded: the service horizon `z`
 need only cover the freeze `ts(s) + 3Δ`, at which the reader ticks before its read (it did not
 restart after `ts(s)`, so it was awake, `tick_before`). -/
@@ -713,41 +586,6 @@ theorem regular_supporters_relayed' {V : Type} [Fintype V] [DecidableEq V] {ep :
     fun hf => hh₁ (r.2.point.faultyAt_mono hjt hf)
   exact regular_read_holds hv hnet hx hsj (by rw [hju]; exact hu) has hq₂ hk₂ hs₂ hh₂ hg
     (Or.inr hdz)
-
-open Family in
-/-- **A regular read holds an optimistic read's resolved support** of its slot (the refined lane's
-`OptimisticRelayed r g z`, unfolded). An optimistic tally of slot `s` is recorded at an event
-before `ts(s) + 2Δ` (`AC.OptTally`, `tally_frame_retained`), so each supporter in the reader's pool
-was admitted by then (`pool_head_admitted`); the regular reader holds it as in
-`regular_supporters_relayed`. -/
-theorem optimistic_supporters_relayed {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
-    {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) {g z : Time}
-    (hnet : NetService r g z) {v₁ v₂ : V} {i₁ i₂ : Nat} {q₁ q₂ : Tally (Fintype.card V)}
-    {s : Nat} (hl₁ : i₁ < r.2.events.length) (hh₁ : r.2.point.HonestAt v₁ (r.2.cutTime (i₁ + 1)))
-    (hq₁ : q₁ ∈ Reads.talliesAt r v₁ i₁) (hk₁ : q₁.kind = .optimistic) (hs₁ : q₁.slot = s)
-    (hq₂ : q₂ ∈ Reads.talliesAt r v₂ i₂) (hk₂ : q₂.kind = .regular) (hs₂ : q₂.slot = s)
-    (hh₂ : r.2.point.HonestAt v₂ (r.2.cutTime (i₂ + 1))) (hg : g ≤ 4 * r.1.ΔAC * s)
-    (hz : r.2.cutTime (i₂ + 1) ≤ z) :
-    ∀ a ∈ q₁.heads.support, a ∈ q₂.heads.held ∨ ∃ a₁ ∈ q₂.heads.held, ∃ a₂ ∈ q₂.heads.held,
-      a₁ ≠ a₂ ∧ a₁ ≠ a ∧ a₂ ≠ a ∧ a₁.signer = a.signer ∧ a₂.signer = a.signer ∧
-      a₁.slot = a.slot ∧ a₂.slot = a.slot := by
-  intro a ha
-  obtain ⟨hsl, hlt, hsup⟩ := AC.optTally_iff.mp (optimistic_event hv v₁ hq₁ hk₁)
-  obtain ⟨u, hau, has⟩ := hsup a ha
-  rw [hs₁] at has hlt
-  have hqt : q₁.time = evtTime r i₁ := (tally_frame_retained r.2 hv v₁ i₁ hl₁ q₁ hq₁).1
-  -- the stamp is at most the read's event time
-  obtain ⟨e, he, -, hue⟩ := (poolInv_iff.mp (poolInv hv v₁ (i₁ + 1))).2.2 _ hau
-  have hue' : u ≤ evtTime r i₁ := hue.trans (evtTime_le_evtTime hv (by omega) hl₁)
-  obtain ⟨j, hj, hsj, hju⟩ := pool_head_admitted hv hau
-  have hjt : evtTime r j ≤ evtTime r i₁ := evtTime_le_evtTime hv (by omega) hl₁
-  have hx : r.2.point.HonestAt v₁ (evtTime r j) :=
-    fun hf => hh₁ (r.2.point.faultyAt_mono hjt hf)
-  have hu : evtTime r j < 4 * r.1.ΔAC * s + 2 * r.1.ΔAC := by
-    have h1 : q₁.time < 4 * r.1.ΔAC * s + 2 * r.1.ΔAC := hlt
-    rw [hju]; linarith
-  exact regular_read_holds hv hnet hx hsj hu has hq₂ hk₂ hs₂ hh₂ hg (Or.inl hz)
-
 
 open Family in
 /-- `optimistic_supporters_relayed` with the reader's event unbounded: the service horizon `z`
@@ -780,103 +618,6 @@ theorem optimistic_supporters_relayed' {V : Type} [Fintype V] [DecidableEq V] {e
     have h1 : q₁.time < 4 * r.1.ΔAC * s + 2 * r.1.ΔAC := hlt
     rw [hju]; linarith
   exact regular_read_holds hv hnet hx hsj hu has hq₂ hk₂ hs₂ hh₂ hg (Or.inr hdz)
-
-open Family Model in
-/-- **The FULL edges below a relayed block are sampled before the voter's deadline** (the joint
-lane's `LineSampled r P a.slot y j`, unfolded, at an honest cast of `a` by `y` at event `j`). An
-honest node holds `P` by `ts l + Δ` for a slot `l < a.slot`, and `P` lies above `y`'s finalized
-block. `P`'s acceptance is relayed to `y` by `ts(a.slot) − 2Δ`; every block of `P`'s line that `y`
-stores by then binding its parent FULL was admitted only with that parent's payload ready
-(`missingDependency`), so `y` holds a binding envelope and a sample of it, stamped before the
-voter's deadline `ts(a.slot) + Δ`. Stock Goldilocks has no payload and no analogue. -/
-theorem line_sampled_of_relay {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
-    {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) {g z : Time}
-    (hnet : NetService r g z) {P : Beacon (Fintype.card V)} {a : HeadVote (Fintype.card V)}
-    {j : Nat} {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key a.signer) j)
-    (ha : q.emittedHead = some a) (hav : r.2.point.HonestAt (r.2.key a.signer) q.time)
-    (hg : g ≤ 4 * r.1.ΔAC * (a.slot - 1 : Nat)) (hz : r.2.cutTime (j + 1) ≤ z) {l : Nat}
-    (hl : l < a.slot)
-    (hx : ∃ x i, i ≤ r.2.events.length ∧ r.2.point.HonestAt x (r.2.cutTime i) ∧
-      P ∈ (Reads.atCut r x i).node.fg.tree ∧ r.2.cutTime i ≤ 4 * r.1.ΔAC * l + r.1.ΔAC)
-    (hanc : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r (r.2.key a.signer) j).node.fg.F P) :
-    let y := r.2.key a.signer
-    let st := (Reads.atCut r y j).node.fg
-    ∀ C ∈ st.tree, ∀ D ∈ st.tree, D.parent = some C.root →
-      D.acPayload.parentPayload = some C.acPayload.bid.digest → st.Anc D P →
-      ∃ e : Envelope (Fintype.card V), (∃ u, (e, u) ∈ (Reads.atCut r y j).node.ac.envelopes) ∧
-        e.Binds C id ∧ ∃ u', u' < 4 * r.1.ΔAC * a.slot + r.1.ΔAC ∧
-          (⟨e.slot, e.root, e.payload⟩, u') ∈ (Reads.atCut r y j).node.ac.observations := by
-  intro y st C hC D hD hDC hf hDP
-  have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-  have hm := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-  obtain ⟨hsa, hta, hla, -⟩ := head_cast_sends hv hq ha
-  have hrs := head_cast_restarts hv hq ha
-  have hc : IsCall r y j := by
-    obtain ⟨-, hjl, e, he, -⟩ := hsa
-    exact ⟨hjl, List.ne_nil_of_mem he⟩
-  have hjl : j < r.2.events.length := hc.1
-  have hy : r.2.point.HonestAt y (evtTime r j) := hta ▸ hav
-  have ha1 : 1 ≤ a.slot := by omega
-  have hS : (4 * r.1.ΔAC * a.slot : Time) =
-      4 * r.1.ΔAC * (a.slot - 1 : Nat) + 4 * r.1.ΔAC := by
-    have : (a.slot : Time) = ((a.slot - 1 : Nat) : Time) + 1 := by
-      have : a.slot = (a.slot - 1) + 1 := by omega
-      conv_lhs => rw [this]
-      push_cast; ring
-    rw [this]; ring
-  have hlS : (4 * r.1.ΔAC * l : Time) ≤ 4 * r.1.ΔAC * (a.slot - 1 : Nat) := by
-    have : (l : Time) ≤ ((a.slot - 1 : Nat) : Time) := by exact_mod_cast (by omega : l ≤ a.slot - 1)
-    nlinarith
-  -- `y` stores `P` at a cut `m₀ ≤ j` all of whose events are before the deadline
-  obtain ⟨m₀, hm₀j, hPm, hm₀t⟩ : ∃ m₀ ≤ j, P ∈ (Reads.atCut r y m₀).node.fg.tree ∧
-      ∀ i < m₀, evtTime r i < 4 * r.1.ΔAC * a.slot + r.1.ΔAC := by
-    obtain ⟨x, i, hil, hxh, hPx, hit⟩ := hx
-    rcases tree_first x hPx with h0 | ⟨i', hi', hn, hP1⟩
-    · exact ⟨0, Nat.zero_le _, h0, fun _ h => absurd h (Nat.not_lt_zero _)⟩
-    obtain ⟨hacc, -⟩ := new_block hv x hn hP1
-    have hi't : evtTime r i' ≤ r.2.cutTime i := hm.cutTime_mono (i' + 1) i (by omega) hil
-    have hxi : r.2.point.HonestAt x (evtTime r i') :=
-      fun hf' => hxh (r.2.point.faultyAt_mono hi't hf')
-    have hτ : max (evtTime r i') g ≤ 4 * r.1.ΔAC * (a.slot - 1 : Nat) + r.1.ΔAC :=
-      max_le (by linarith) (by linarith)
-    have hdl : ∀ k ≤ j, deadline r y k (max (evtTime r i') g) r.1.ΔAC ≤
-        4 * r.1.ΔAC * (a.slot - 1 : Nat) + 2 * r.1.ΔAC := by
-      intro k hk
-      have h1 := deadline_le (r := r) (y := y) (k := k) (τ := max (evtTime r i') g)
-        (δ := r.1.ΔAC) (fun j' hj' hR => hrs j' (hj'.trans hk) hR)
-      have h2 : max (max (evtTime r i') g) (4 * r.1.ΔAC * (a.slot - 1 : Nat)) ≤
-          4 * r.1.ΔAC * (a.slot - 1 : Nat) + r.1.ΔAC := max_le hτ (by linarith)
-      linarith
-    obtain ⟨k', hk'j, hAy, hlt⟩ := hnet.block x i' P hxi (Or.inl hacc) y j hy hc hz
-      (by have := hdl j le_rfl; linarith) hanc
-    have hk't : evtTime r k' < 4 * r.1.ΔAC * (a.slot - 1 : Nat) + 2 * r.1.ΔAC :=
-      lt_of_lt_of_le hlt (hdl k' hk'j)
-    have hk'lt : k' < j := by
-      rcases Nat.lt_or_eq_of_le hk'j with h | rfl
-      · exact h
-      · exfalso; linarith
-    refine ⟨k' + 1, hk'lt, accept_tree hv hAy, fun i hi => ?_⟩
-    have := evtTime_le_evtTime hv (Nat.lt_succ_iff.mp hi) hAy.1
-    linarith
-  -- `D` is stored by `m₀`, and was admitted with its parent's payload ready
-  have hDm := anc_stored hv y hm₀j hPm hDP
-  rcases tree_first y hDm with h0 | ⟨iD, hiD, hn, hD1⟩
-  · rw [tree_zero_parent h0] at hDC; cases hDC
-  obtain ⟨-, ρ, C', hp, hC', hr⟩ := new_block hv y hn hD1
-  have hρ : ρ = C.root := Option.some.inj (hp.symm.trans hDC)
-  subst hρ
-  have hC'j := fg_blocks_mono hv y (show iD + 1 ≤ j by omega) hC'
-  have hCj : (Reads.atCut r y j).node.fg.blocks C.root = some C := hC
-  rw [hCj] at hC'j
-  obtain rfl := Option.some.inj hC'j
-  obtain ⟨e, ⟨u, hu⟩, hb, ⟨u', hu'⟩⟩ := hr hf
-  have hle : iD + 1 ≤ j := by omega
-  refine ⟨e, ⟨u, envelope_mono r.2 hv y hle hjl.le hu⟩, hb, u', ?_,
-    samples_mono r.2 y hle hu'⟩
-  have h1 := sample_time_le_cut r.2 hv y (by omega) hu'
-  have h2 := hm₀t iD hiD
-  change u' ≤ evtTime r iD at h1
-  linarith
 
 open Family in
 /-- **The previous slot's honest targets are resolved at a cast.** Let `v` cast a HEAD `a` of

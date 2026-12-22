@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.FGLine
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViableHead
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
@@ -31,7 +32,8 @@ held at `k` at state height above the reset height, and no block held at `k` mor
 above `b`; `st` is any reachable store of blocks held at `k` (such as the store at `k` itself)
 holding a block of `b`'s root above its finalized block
 (`ProtocolBlocks.mem_viableHeads_of_line_top`). -/
-theorem viableHead_of_line (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : Nat} {z : Time}
+theorem viableHead_of_line [ep.Stock] (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : Nat}
+    {z : Time}
     (hD : DrainedAt ep r g a u z) {b : Beacon (Fintype.card V)} {v : V} {k : Nat}
     (hk : k ≤ r.2.events.length) (hTL : HonestTargetsOnLineBefore r (resetHeight r g) b k)
     (hbk : b ∈ (Reads.atCut r v k).node.fg.tree)
@@ -80,7 +82,8 @@ theorem viableHead_of_line (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : Na
     ProtocolBlocks.σ_eq_of_mem hst hrK (U := K.tree) (fun _ hA _ hB he => hrootK hA hB he) hT
       (fun _ h => h) hX hbk
   have hVH : X ∈ st.toFrame.viableHeads := by
-    refine ProtocolBlocks.mem_viableHeads_of_line_top hst hq (resetHeight r g) (B := X)
+    refine ProtocolBlocks.mem_viableHeads_of_line_top hst
+      (ProtocolBlocks.certRows_of_card hst hq) (resetHeight r g) (B := X)
       (fun Y hY a ha haH hH E hE hEr => ?_) hX hFX (by rw [hσ]; exact hh)
       (fun Y hY => hslot Y (hT hY))
     obtain ⟨j, hj, t, o, hs, ho, hom⟩ := held_att_released hv hn (hT hY) ha haH

@@ -541,116 +541,6 @@ theorem slowSource_window_reads {ep : EpbsParams} {V : Type} [Fintype V] [Decida
       slowLock_window_reads hv hi hHon hLock hf hlo hhi
     exact ⟨v, j, hj, q, x, hRead, hPath⟩
 
-/-- At the first successor, every older lock still live is in the slow writer's
-saved window, provided its expiry is at most its label plus `k`. -/
-theorem firstSuccessor_olderLock_in_window {k s : Nat} {l : Lock}
-    (hl : l.slot ≤ s) (hLive : s + 1 ≤ l.expiry) (hExpiry : l.expiry ≤ l.slot + k) :
-    (s : Int) - k < l.slot ∧ (l.slot : Int) ≤ s := by omega
-
-open Family in
-/-- A nonempty saved row of positive label has a unique earlier gate. The preservation input
-is `saved_eq_between_cuts` from the saved-row timing layer. Unlike awake-window gate existence,
-this implication only needs the presence of the saved row. -/
-theorem savedRead_gate_of_some {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
-    {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) {v : V} {s n : Nat}
-    {x : Node} (hs : 0 < s) (hn : n ≤ r.2.events.length)
-    (hPreserve : ∀ a b, a ≤ b → b ≤ r.2.events.length →
-      (∀ i, a ≤ i → i < b → ∀ t, r.2.events[i]? = some (.tick v t) →
-        let sp := params (Reads.atCut r v i)
-        t = sp.ts (sp.slot t) + 2 * sp.Δ → ↑(sp.slot t - 1) ≠ (s : Int)) →
-      (Reads.atCut r v b).node.ac.saved s = (Reads.atCut r v a).node.ac.saved s)
-    (hx : (Reads.atCut r v n).node.ac.saved s = some x) :
-    ∃ i < n, r.2.events[i]? = some (.tick v (4 * r.1.ΔAC * s + 6 * r.1.ΔAC)) ∧
-      (Reads.atCut r v (i + 1)).node.ac.saved s = some x := by
-  have phase {i : Nat} {t : Time}
-      (ht : t = (params (Reads.atCut r v i)).ts ((params (Reads.atCut r v i)).slot t) +
-        2 * (params (Reads.atCut r v i)).Δ)
-      (he : ↑((params (Reads.atCut r v i)).slot t - 1) = (s : Int)) :
-      t = 4 * r.1.ΔAC * s + 6 * r.1.ΔAC := by
-    have h : (params (Reads.atCut r v i)).slot t = s + 1 := by
-      have h' : (params (Reads.atCut r v i)).slot t - 1 = s := by exact_mod_cast he
-      omega
-    rw [h] at ht
-    change t = 4 * r.1.ΔAC * ↑(s + 1 : Nat) + 2 * r.1.ΔAC at ht
-    rw [ht]
-    push_cast
-    ring
-  classical
-  by_cases hex : ∃ i < n, r.2.events[i]? = some (.tick v (4 * r.1.ΔAC * s + 6 * r.1.ΔAC))
-  · obtain ⟨i, hi, he⟩ := hex
-    refine ⟨i, hi, he, ?_⟩
-    rw [← hPreserve (i + 1) n hi hn ?_]
-    · exact hx
-    · intro j hij _ t hj _ ht hslot
-      rw [phase ht hslot] at hj
-      obtain ⟨hil, hie⟩ := List.getElem?_eq_some_iff.mp he
-      obtain ⟨hjl, hje⟩ := List.getElem?_eq_some_iff.mp hj
-      have := (List.Nodup.getElem_inj_iff hv.nodup (hi := hil) (hj := hjl)).mp (hie.trans hje.symm)
-      omega
-  · have hInit := hPreserve 0 n (Nat.zero_le n) hn (by
-      intro i _ hi t he sp ht hslot
-      exact hex ⟨i, hi, phase ht hslot ▸ he⟩)
-    rw [hInit] at hx
-    cases hx
-
-open Family in
-/-- Turn a saved row at its writing gate into an honest regular read. The exact tally
-membership comes from `regularTally_mem_talliesAt`; the cut's saved row comes from the
-first-call saved-row equation. The latter is about `saved`, not `latestConfirmed`. -/
-theorem regularRead_of_saved_gate {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
-    {r : (epbsSystem ep V).Run} {v : V} {i s : Nat} {t : Time} {x : Node}
-    (hi : i < r.2.events.length) (hv : r.2.point.HonestAt v (r.2.cutTime (i + 1)))
-    (hx : (Reads.atCut r v (i + 1)).node.ac.saved s = some x)
-    (hGate : let L := Reads.atCut r v i
-      let sp := params L
-      let A := eraseState L.node.ac
-      let Φ := eraseFrame (Goldilocks.Node.frame L.node)
-      (Reads.atCut r v (i + 1)).node.ac.saved s = (AC.regular sp A Φ t s).saved s)
-    (hTally : let L := Reads.atCut r v i
-      let sp := params L
-      let A := eraseState L.node.ac
-      let Φ := eraseFrame (Goldilocks.Node.frame L.node)
-      (⟨.regular, Φ, t, s, { A.headView Φ s ⊤ with support :=
-        (A.headView Φ s (.of (sp.ts s + 2 * sp.Δ))).support }, none, none, none⟩ : Tally sp.n)
-        ∈ Reads.talliesAt r v i) :
-    let L := Reads.atCut r v i
-    let sp := params L
-    let A := eraseState L.node.ac
-    let Φ := eraseFrame (Goldilocks.Node.frame L.node)
-    ∃ q, RegularRead r v i q s x ∧
-      q.heads.support = (A.headView Φ s (.of (sp.ts s + 2 * sp.Δ))).support := by
-  let L := Reads.atCut r v i
-  let A := eraseState L.node.ac
-  let Φ := eraseFrame (Goldilocks.Node.frame L.node)
-  let sp := params L
-  let q : Tally sp.n := ⟨.regular, Φ, t, s, { A.headView Φ s ⊤ with support :=
-    (A.headView Φ s (.of (sp.ts s + 2 * sp.Δ))).support }, none, none, none⟩
-  refine ⟨q, regularRead_iff.mpr ⟨hi, hv, hTally, rfl, rfl, ?_⟩, rfl⟩
-  change _ = (AC.regular sp A Φ t s).saved s at hGate
-  rwa [hGate, AC.regular_saved_tally, Function.update_self] at hx
-
-open Family in
-/-- A saved row at a joined native regular gate supplies a regular read with its
-exact early support, independently of whether that gate changed `latestConfirmed`. -/
-theorem regularRead_of_native_saved {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
-    {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
-    {v : V} {i s : Nat} {t : Time} {x : Node}
-    (he : r.2.events[i]? = some (.tick v t))
-    (hHon : r.2.point.HonestAt v (r.2.cutTime (i + 1)))
-    (hj : AC.joined (params (Reads.atCut r v i)) (Reads.atCut r v i).node.ac t)
-    (hs : (params (Reads.atCut r v i)).slot t = s + 1)
-    (ht : let sp := params (Reads.atCut r v i); t = sp.ts (sp.slot t) + 2 * sp.Δ)
-    (hx : (Reads.atCut r v (i + 1)).node.ac.saved s = some x)
-    (hGate : let L := Reads.atCut r v i
-      (Reads.atCut r v (i + 1)).node.ac.saved s = (AC.regular (params L)
-        (eraseState L.node.ac) (eraseFrame (Goldilocks.Node.frame L.node)) t s).saved s) :
-    let L := Reads.atCut r v i
-    ∃ q, RegularRead r v i q s x ∧ q.heads.support =
-      ((eraseState L.node.ac).headView (eraseFrame (Goldilocks.Node.frame L.node)) s
-        (.of (4 * r.1.ΔAC * s + 2 * r.1.ΔAC))).support := by
-  exact regularRead_of_saved_gate (List.getElem?_eq_some_iff.mp he).1 hHon hx hGate
-    (regularTally_mem_talliesAt hv he hj hs ht)
-
 /-- A slow source lies below the confirmation of its honest regular writer. An optimistic
 write cannot account for it, even if its target has since moved to an ancestor. -/
 theorem slowSource_regularRead {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
@@ -1310,7 +1200,7 @@ private theorem slowCarry_stamp_lt {α : Type} {entries : List (α × Time)} {ok
 open Family Goldilocks Goldilocks.AC in
 /-- A pre-freeze line at its frame-window height belongs to the actual voter walk domain. -/
 theorem slowCarry_domain_of_frameWindow {V : Type} [Fintype V] [DecidableEq V]
-    {ep : EpbsParams} {r : (epbsSystem ep V).Run} (hc : CleanRun r)
+    {ep : EpbsParams} [ep.Stock] {r : (epbsSystem ep V).Run} (hc : CleanRun r)
     {lo hi : Time} {M : Nat} {top : Prop} {J P : Beacon (Fintype.card V)}
     (hW : FrameWindow r lo hi M top J) (hL : LineHeight r lo hi M top J P)
     (hMargin :

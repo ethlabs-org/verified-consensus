@@ -246,18 +246,6 @@ theorem negative_forward_rejected (sp : AC.ACParams) (hs : List (Blocks.Header I
     decodeForward sp (binding := stock) hs (forwardObj sp x t none B) = none := by
   simp [forwardObj, decodeForward, hb, not_le.mpr ht]
 
-/-- Carrying a parent in the current envelope is insufficient: the exact parent
-must already be held. A different timestamped object does not substitute for it. -/
-theorem forward_dependency_preheld :
-    let parent : Wire 1 := .mk (.signed 0 .poll) (.data (.forward 1)) []
-    let other : Wire 1 := .mk (.signed 0 .poll) (.data (.forward 2)) []
-    let child : Wire 1 := .mk (.signed 0 .poll) (.data (.forward 3))
-      [parent, .mk .none (.data .relay) []]
-    (dependencies 1).ready [] child = false ∧
-      (dependencies 1).ready [other] child = false ∧
-      (dependencies 1).ready [parent] child = true := by
-  decide
-
 /-- Without observation metadata, the horizon consists of times covered by a labelled action. -/
 theorem action_only_horizon {sp : AC.ACParams}
     (tr : GoldilocksTrace sp) (h : tr.observationHorizon = none) (t : Time) :
@@ -272,7 +260,7 @@ theorem projection_observation {sp : AC.ACParams}
 
 /-- Regression: a non-public terminal observation belongs to a valid run. -/
 def terminalPoint : EnvPoint (Fin 1) :=
-  ⟨⟨2, by decide, 2, by decide, fun _ _ => true⟩, fun _ => ∅,
+  ⟨⟨2, by decide, fun _ _ => true⟩, fun _ => ∅,
     monotone_const, 1, fun _ _ => []⟩
 
 /-- A ready reader remains awake at the finite horizon, and a strictly later unlabelled
@@ -329,7 +317,7 @@ theorem tagged_genesis_boundary :
 /-- Engine Δ=2 induces protocol Δ=2 (`Δ_p = Δ_e`), with no increment in either grid:
 slots of `4Δ = 8`. -/
 theorem protocol_delay_grid (S : Setup) :
-    let pub : Model.Public := ⟨1, 2, by decide, 2, by decide⟩
+    let pub : Model.Public := ⟨1, 2, by decide⟩
     (({ S with vote := AsChainShape.stock } : Setup).params pub (by decide)).Δ = 2 ∧
       (goldilocks { S with vote := AsChainShape.stock } pub).skel.grid.slotTime 1 = 8 ∧
       (goldilocksShape (({ S with vote := AsChainShape.stock } : Setup).params pub
@@ -444,8 +432,8 @@ theorem forwarding_root_alias (sp : AC.ACParams) (x : Fin sp.n) (t : Time)
   simp at hr
 
 /-- **Row classification** (`isFGAtt`): a standalone attestation and a
-relay wrapper of attestations only are rows (bound `ΔF`); a mixed relay wrapper (an attestation
-with a vote) and the empty relay wrapper are not (bound `Δ`). -/
+relay wrapper of attestations only are slow messages; a mixed relay wrapper (an attestation
+with a vote) and the empty relay wrapper are not. -/
 theorem isFGAtt_classification {n : Nat} (a : FG.Att n) (v : AC.Vote n) (z : Nat) :
     isFGAtt (attObj (binding := stock) a) ∧
       isFGAtt (.mk .none (.data .relay) [attObj a] : Wire n) ∧

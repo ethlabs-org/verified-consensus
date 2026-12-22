@@ -55,7 +55,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 proposal** (`proposal_holds_cast_witness` with the block's storing cut in place of the cast's
 slot bound): a block held by an honest caster at a cut at least `Δ` before the proposal is
 accepted by then, so served to the proposer, and viable in its store. -/
-theorem proposal_holds_stored_witness {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem proposal_holds_stored_witness [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
     {J W : Beacon (Fintype.card V)} (hh : HealthyRun r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
@@ -205,7 +205,7 @@ its cast store (`emitted_target_viable_descendant`), which is a viable head at t
 (`proposal_holds_cast_witness`, `a.slot < Q.slot`). The status: the window witness above the
 effective target stored by `c` before `ts(c.slot − 1) + 3Δ` (`warmHeldWitnessEff_of_window`) is a
 viable head at the proposal (`proposal_holds_stored_witness`). -/
-theorem lockLine_of_window_warm {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem lockLine_of_window_warm [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
@@ -326,7 +326,7 @@ private theorem warm_honest_cast {g : Time} {s₀ N : Nat} (hh : HealthyRun r g)
 
 /-- **`WindowLockLineEff` at a warm honest proposal of a frame window** (`lockLine_of_window_warm`
 with an honest cast of `Q`'s slot). -/
-theorem windowLockLineEff_of_window_warm {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem windowLockLineEff_of_window_warm [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
@@ -351,7 +351,7 @@ theorem windowLockLineEff_of_window_warm {g : Time} {s₀ N M : Nat} {top : Prop
 
 /-- **`OlderWindowLockLine` at a warm honest proposal of a frame window**
 (`lockLine_of_window_warm` with an honest cast of the slot before `Q`'s). -/
-theorem olderWindowLockLine_of_window_warm {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem olderWindowLockLine_of_window_warm [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)

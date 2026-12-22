@@ -23,8 +23,8 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 `dl a = max a g + Δ − 1`, an honest send or admission of `m` at `τ`, and a call `j` of `y` at or
 after `deadline r y j (max τ g) Δ`, `y` made a message call of `m` at an event `k < j` before the
 deadline at `k`. -/
-theorem msgCall_timely (hv : (epbsSystem ep V).Valid r) {dl dlF : Time → Time}
-    {cut g : Time} (hd : r.2.log.Delivers r.2.point dl dlF cut)
+theorem msgCall_timely (hv : (epbsSystem ep V).Valid r) {dl : Time → Time}
+    {cut g : Time} (hd : r.2.log.Delivers r.2.point dl cut)
     (hdl : ∀ a, 0 ≤ a → dl a = max a g + r.1.ΔAC - 1) {x : V} {i : Nat}
     {m : Message (Fintype.card V)} (hx : r.2.point.HonestAt x (evtTime r i))
     (hsa : SendOrAdmitAt r x i m) {y : V} {j : Nat} {t : Time} (hj : r.2.SendsAt y j t)

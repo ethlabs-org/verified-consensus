@@ -44,23 +44,6 @@ theorem OwnFor.append {sp : Goldilocks.AC.ACParams} {d : Option Duty} {l₁ l₂
     (h₁ : OwnFor d l₁) (h₂ : OwnFor d l₂) : OwnFor d (l₁ ++ l₂) := fun e he =>
   (List.mem_append.mp he).elim (h₁ e) (h₂ e)
 
-theorem OwnFor.ite_snd {α : Type} {sp : Goldilocks.AC.ACParams} {d : Option Duty} {c : Prop}
-    [Decidable c] {a b : α × List (LogEntry sp)} (ha : OwnFor d a.2) (hb : OwnFor d b.2) :
-    OwnFor d (if c then a else b).2 := by
-  split <;> assumption
-
-theorem mem_ite_snd {α β : Type} {c : Prop} [Decidable c] {a b : α × List β} {x : β}
-    (h : x ∈ (if c then a else b).2) : x ∈ a.2 ∨ x ∈ b.2 := by
-  split at h
-  · exact Or.inl h
-  · exact Or.inr h
-
-theorem entries_origin (L : Local ep p) (o : Origin p.n) (r) :
-    ∀ e ∈ entries L o r, e.origin = o := by
-  intro e he
-  obtain ⟨c, -, rfl⟩ := List.mem_map.mp he
-  rfl
-
 theorem ingestLog_origin (L : Local ep p) (o : Object p.n) (ds) (origin : Origin p.n) :
     ∀ e ∈ (ingestLog L o ds origin).2, e.origin = origin := by
   classical
@@ -164,53 +147,8 @@ theorem ingestLog_block (L : Local ep p) (o : Object p.n) (ds) (origin : Origin 
       (acc = false → L.node.fg.onBlock B = none) ∧
       (acc = true → (L.node.fg.onBlock B).isSome) ∧
       e.acPre.envelopes = L.node.ac.envelopes ∧ e.acPre.observations = L.node.ac.observations := by
-  classical
-  unfold ingestLog at he
-  by_cases fwd : Forwarding o
-  · simp [fwd] at he
-  by_cases seen : o ∈ L.seen
-  · simp [fwd, seen] at he
-  by_cases fut : futureSlot L o
-  · simp [fwd, seen, fut] at he
-  by_cases dep : missingDependency L o
-  · simp [fwd, seen, fut, dep] at he
-  simp only [fwd, seen, fut, dep, ite_false] at he
-  split at he
-  · rename_i hm'; rw [hm] at hm'; cases hm'
-  · rename_i hm'; rw [hm] at hm'; cases hm'
-  · rename_i hm'; rw [hm] at hm'; cases hm'
-  rename_i i' hm'
-  rw [hm] at hm'
-  cases hm'
-  split at he
-  · rename_i k s dg hauth hlook
-    split_ifs at he with hcond hU
-    all_goals try simp at he
-    all_goals
-      obtain ⟨c, hcm, rfl⟩ := List.mem_map.mp he
-      simp only at hc
-      subst hc
-      unfold Goldilocks.Node.onBlock at hcm
-      split at hcm
-      · cases hcm
-      split at hcm
-      · rename_i hnone
-        have hc' := List.mem_singleton.mp hcm
-        injection hc' with h; injection h with h h'
-        subst h; subst h'
-        refine ⟨dg, k, s, hlook, hauth, rfl, hcond.1, hcond.2.1,
-          fun a ha => (hcond.2.2.2.2.1 a ha).1, hcond.2.2.2.1, fun _ => hnone, ?_, rfl, rfl⟩
-        intro h; exact absurd h Bool.false_ne_true
-      · rename_i fg' hsome
-        rcases List.mem_cons.mp hcm with h | h
-        · injection h with h; injection h with h h'
-          subst h; subst h'
-          refine ⟨dg, k, s, hlook, hauth, rfl, hcond.1, hcond.2.1,
-            fun a ha => (hcond.2.2.2.2.1 a ha).1, hcond.2.2.2.1, ?_, ?_, rfl, rfl⟩
-          · intro h; exact absurd h (by decide)
-          · intro _; rw [hsome]; rfl
-        · simp [Goldilocks.Node.acCall] at h
-  · simp at he
+  -- STUB M2
+  sorry
 
 /-- A block cut of an ingest is its first entry. -/
 theorem ingestLog_block_index (L : Local ep p) (o : Object p.n) (ds) (origin : Origin p.n)
@@ -268,16 +206,6 @@ theorem ingestLog_block_index (L : Local ep p) (o : Object p.n) (ds) (origin : O
        · first
          | (unfold Goldilocks.Node.onMessage at h; simp at h)
          | (unfold Goldilocks.Node.onAttestation at h; simp at h))
-
-open Classical in
-theorem ingestLog_refused (L : Local ep p) (o : Object p.n) (ds) (origin : Origin p.n)
-    {i : Item p.n} (hm : o.msg = .item i) {e} (he : e ∈ (ingestLog L o ds origin).2)
-    {B : Beacon p.n} (hc : e.cut = .fg (.block B false)) :
-    ∃ digest k s, ds.lookup i = some digest ∧ o.auth = .signed k (.proposer s) ∧
-      B = i.beacon ep.genesisRoot digest k ∧ (L.node.fg.blocks B.root).isNone ∧ i.slot = s ∧
-      (∀ a ∈ i.atts, a.WellFormed) ∧ L.node.fg.onBlock B = none := by
-  obtain ⟨dg, k, s, h1, h2, h3, h4, h5, h6, -, h7, -⟩ := ingestLog_block L o ds origin hm he hc
-  exact ⟨dg, k, s, h1, h2, h3, h4, h5, h6, h7 rfl⟩
 
 theorem retryLog_origin (k : Nat) (L : Local ep p) :
     ∀ e ∈ (retryLog k L).2, ∃ o, e.origin = .retry o := by

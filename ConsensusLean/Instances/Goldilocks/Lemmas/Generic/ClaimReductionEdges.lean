@@ -234,7 +234,7 @@ theorem persistenceReduction (hv : rho.ExecutionValid) (h : LocalClaimSuppliers 
   obtain ⟨-, hsw, hpw, hbw⟩ := h.storedRead.end_read hv _ hcDur w t ht0 ht hwt
   rw [end_read_output_eq h.storedRead hv (h.reads.confirmed_tip g hg) hcDur hT0 hTh hvT,
     end_read_output_eq h.storedRead hv (h.resilience g hg) hcDur ht0 ht hwt]
-  have hanc := h.outageRead.protection _ _ _ _ _ D.point E.ΔFG T b₀ b₁
+  have hanc := h.outageRead.protection _ _ _ _ _ D.point E.ΔAC T b₀ b₁
     ((Sys F V).recoveryAt K b₁ ⟨E, rho⟩) hrun (h.run.no_collision hv hc) D.binding
     hT0 (by rw [h.recovery.lag]; exact hlag) hb01 (by rw [h.recovery.budget]; exact hbud)
     (by change b₁ ≤ b₁ + (K.params.recovery : Time) * E.ΔAC; linarith)
@@ -532,7 +532,7 @@ theorem sleepy_safety_reduction (hv : rho.ExecutionValid) (h : LocalClaimSupplie
   have hrun := h.run.run hv
   have hnc := h.run.no_collision hv hcollision
   obtain ⟨p, hp, hK⟩ := sleepy_windows h.sleepyWindows h.deadlines hv hs
-  have hsafe := h.sleepyRead E.ΔFG rho.horizon p le_rfl hrun hnc hp
+  have hsafe := h.sleepyRead E.ΔAC rho.horizon p le_rfl hrun hnc hp
     (h.regime.sleepy hv hcollision hs) hK hfail
   have htip : ∀ st t, M.tip g st t = A.confirmed st.ac (Node.frame st) t := by
     rcases hcap with rfl | rfl
@@ -624,7 +624,7 @@ theorem sleepy_liveness_reduction (hv : rho.ExecutionValid) (h : LocalClaimSuppl
       h.storedRead.end_read hv L.catchUp L.durations.2.1 v d hd hb hvlocal
     have hkb : M.trace.time k ≤ rho.horizon :=
       (le_add_of_nonneg_right L.durations.2.2.2.2).trans hhold
-    have hanc := h.sleepyProposal E.ΔFG rho.horizon p le_rfl hrun hnc hp
+    have hanc := h.sleepyProposal E.ΔAC rho.horizon p le_rfl hrun hnc hp
       (h.regime.sleepy hv hcollision hs) hK hfail X k _ _ d
       hP hk hhold hkb hmargin hreader hboundary hstrict
     have hheld := h.localRead.held _ _ _ _ _ hrun _ _ _ _ hreader.1

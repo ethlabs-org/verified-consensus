@@ -158,7 +158,8 @@ theorem TreeFrom.ingest {L : Local ep p} (h : TreeFrom hn hash L) (o : Object p.
           refine Or.inr ⟨o, List.mem_cons_self, i, hi, ?_, ?_, ?_⟩
           · simpa only [Wire.Item.beacon, accepted.2.1] using ha
           · rw [hdg]; rfl
-          · exact fun a h => (accepted.2.2.2.2.1 a h).2
+          · obtain ⟨-, _, -, -, -, hc, -⟩ := accepted.2.2.2.1
+            exact fun a h => ⟨_, attObj_mem_parts hc h, rfl, rfl⟩
         have hW : ∀ U : Local ep p, U.node.fg.tree ⊆
             insert (i.beacon ep.genesisRoot dg k) L.node.fg.tree → U.seen = o :: L.seen →
             U.pending = L.pending → U.inbox = L.inbox → TreeFrom hn hash U := by

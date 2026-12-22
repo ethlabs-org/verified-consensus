@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Correct
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.FinalMonotone
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LedgerPrefix
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
 import ConsensusLean.Lemmas.Model.Laws
@@ -36,7 +37,8 @@ private theorem time_before_offs (hv : rho.ExecutionValid) {i : Nat} (hi : i ≤
   change rho.cutTime (c.1+1) ≤ rho.cutTime i at hmono
   simpa only [Model.Run.cutTime, hev] using hmono
 
-private theorem projected_convictions (r : (epbsSystem ep V).Run) (hpos : 0 < (pubOf r.1).n)
+private theorem projected_convictions [ep.Stock] (r : (epbsSystem ep V).Run)
+    (hpos : 0 < (pubOf r.1).n)
     (hv : (epbsSystem ep V).Valid r) (hc : ¬ (epbsSystem ep V).Excuse r)
     (u v : V) {i j : Nat} (hi : ((epbsSystem ep V).trace r).InCuts 0 i)
     (hj : ((epbsSystem ep V).trace r).InCuts 0 j)
@@ -130,7 +132,8 @@ private theorem restrict_anc {S : Set (Beacon (Fintype.card V))} (hS : Coherent 
     exact ⟨hA, ha.tail ⟨hQ, hB, he.2.2⟩⟩
 
 /-- Accountable safety of the finalized ledger on the unrestricted system. -/
-theorem finalAccountable_unrestricted : ∀ g, (epbsSystem ep V).schema.output .final = some g →
+theorem finalAccountable_unrestricted [ep.Stock] : ∀ g,
+    (epbsSystem ep V).schema.output .final = some g →
     (epbsSystem ep V).Holds (fun _ => True)
       (fun r => (epbsSystem ep V).AccountablySafe r (epbsContract ep).params.α g 0) := by
   intro g hg r hv _
@@ -174,7 +177,7 @@ theorem finalAccountable_unrestricted : ∀ g, (epbsSystem ep V).schema.output .
       (fun h => Or.inr (ledgerPre v u hi.1 h₂ h₁ h)))
   · exact Or.inr (projected_convictions r hn hv hc u v hi hj hu hw h)
 
-theorem finalAccountable : FinalAccountable ep V :=
+theorem finalAccountable [ep.Stock] : FinalAccountable ep V :=
   fun g hg r hv ha => finalAccountable_unrestricted g hg r hv ha
 
 end Consensus.EpbsGoldilocks.Correct

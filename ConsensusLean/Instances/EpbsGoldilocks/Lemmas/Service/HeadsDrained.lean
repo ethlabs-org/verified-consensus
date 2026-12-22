@@ -17,6 +17,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposalLock
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.NextSlotTick
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.NextSlotRoots
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.NextSlotDrained
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViableHead
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
@@ -48,7 +49,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 line**: a held fast lock by `nextSlotFastRootsComparable_upto` with `NextSlotFastCarry` from
 `nextSlotFastCarry_of_drained`, and an attest-duty lock by `tickPre_prevSlot_roots` at a tick from
 `ts(Q.slot)` and by `tickPre_prevSlot_roots_early` before. -/
-theorem prevSlotLines_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+theorem prevSlotLines_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop}
     (hAdm : Relayed r avail) {i : Nat} {Q : Beacon (Fintype.card V)}
@@ -71,7 +72,8 @@ theorem prevSlotLines_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
 /-- **The high joint locks held by `Q`'s deadline are on `Q`'s line**, given that the honest
 HEADs of `Q`'s slot emitted before event `N` extend `⟨Q, PENDING⟩`, for locks of cuts `n ≤ N` by
 `ts(Q) + Δ`. -/
-theorem highLock_rootsComparable_before_deadline [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+theorem highLock_rootsComparable_before_deadline [ep.Stock] [Nonempty V]
+    (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop}
     (hAdm : Relayed r avail) {i : Nat} {Q : Beacon (Fintype.card V)}
@@ -126,7 +128,7 @@ theorem highLock_rootsComparable_before_deadline [Nonempty V] (hv : (epbsSystem 
 honest node `y` ending by `ts(Q) + Δ`, whose earlier honest HEADs of `Q`'s slot extend
 `⟨Q, PENDING⟩`: the post-event finalized block and the finalized block of every call store of
 the event are below `Q` in the honest tree. -/
-theorem deadlineCast_floor [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+theorem deadlineCast_floor [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop}
     (hAdm : Relayed r avail) {i : Nat} {Q : Beacon (Fintype.card V)}
@@ -173,7 +175,7 @@ theorem deadlineCast_floor [Nonempty V] (hv : (epbsSystem ep V).Valid r)
 
 /-- **At a deadline cast, a post-drain honest proposal is a viable head of the cast frame**, given
 that the earlier honest HEADs of its slot extend `⟨Q, PENDING⟩`. -/
-theorem proposal_mem_viableHeads_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+theorem proposal_mem_viableHeads_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop}
     (hAdm : Relayed r avail) {i : Nat} {Q : Beacon (Fintype.card V)}
@@ -257,7 +259,8 @@ theorem proposal_mem_viableHeads_of_drained [Nonempty V] (hv : (epbsSystem ep V)
     have := (AC.lockSlot_iff.mp (Family.lockSlot_atCut r hv y (Nat.succ_le_of_lt hj) X.slot
       hTs)).1 Y (hsub hY)
     omega
-  refine ⟨X, ProtocolBlocks.mem_viableHeads_of_line_top hst hqc (resetHeight r g)
+  refine ⟨X, ProtocolBlocks.mem_viableHeads_of_line_top hst
+    (ProtocolBlocks.certRows_of_card hst hqc) (resetHeight r g)
     (fun Y hY a ha haH hH E hE hEr => ?_) hX hFX hhigh hslot, hXe⟩
   obtain ⟨j', hj', t, x', hs, hx', hxm⟩ := held_att_released_before hv hn (hsub hY) ha haH
   have hU := honestTargetsOnLineBefore_iff.mp hT j' hj' _ t x' hs hx' haH a hxm hH y (j + 1) hj

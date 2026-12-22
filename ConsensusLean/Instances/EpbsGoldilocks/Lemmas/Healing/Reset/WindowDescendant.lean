@@ -14,7 +14,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 /-- A viable descendant at an honest HEAD cast is held at a consuming call two slots later
 if the descendant itself was accepted or proposed by an honest node by the emitting event.
 The counted HEAD may name an ancestor: service of the HEAD alone is not service of the witness. -/
-theorem held_lineHeight_descendant_of_window {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem held_lineHeight_descendant_of_window [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J P W : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hnet : NetService r g b)
     (hwindow : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)

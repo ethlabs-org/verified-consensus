@@ -11,7 +11,7 @@ namespace Consensus.EpbsGoldilocks.Test.Carrier
 
 open Goldilocks Model Wire
 
-abbrev pub : Model.Public := ⟨2, 1, by decide, 1, by decide⟩
+abbrev pub : Model.Public := ⟨2, 1, by decide⟩
 abbrev ep := Singleton.ep1
 abbrev B := Test.beacon 2 1 1 0 1 7 (parent := some 0) (value := 5)
 abbrev vote : HeadVote 2 := ⟨0, 1, ⟨1, .pending⟩⟩
@@ -72,7 +72,9 @@ private theorem ingested : post.node.fg.blocks C.root = some C ∧
   have hn : carrier ∉ pre.seen := by simp [pre, carrier, signature]
   have hp : pre.node.fg.blocks (parentRoot ep.genesisRoot item.parent) = some B := rfl
   have hf : ¬ Family.missingDependency pre carrier := by
-    rintro ⟨i, hi, h⟩; cases hi; rw [hp] at h; cases h.1
+    rintro ⟨i, _, _, _, hi, -, -, -, h⟩; cases hi; rw [hp] at h; cases h.2.1
+  have hcar : carrier.carried = Wire.carried 0 item none := by
+    simp [Obj.carried, Wire.carried, Wire.evidenceVotes, Wire.acObj, msgRole]
   have hv : Wire.backed carrier.parts (.head vote) :=
     ⟨signature, by simp [Obj.parts, Obj.parts.partsList], rfl, rfl⟩
   generalize he : post = U
@@ -87,13 +89,14 @@ private theorem ingested : post.node.fg.blocks C.root = some C ∧
   rw [hl] at he
   dsimp only at he
   have hg : (pre.node.fg.blocks C.root).isNone = true ∧ item.slot = 2 ∧ item.header.bid.slot = 2 ∧
-      (∃ P, pre.node.fg.blocks (parentRoot ep.genesisRoot item.parent) = some P ∧
+      (∃ P env, pre.node.fg.blocks (parentRoot ep.genesisRoot item.parent) = some P ∧
         (item.header.parentPayload = none ∨
-          item.header.parentPayload = some P.acPayload.bid.digest)) ∧
-      (∀ a ∈ item.atts, a.WellFormed ∧ ∃ x ∈ carrier.parts,
-        x.auth = .signed a.val .fg ∧ x.msg = .data (.fg a)) ∧
-      (item.header.bid.builder = 0 ∨ Family.backed carrier.parts (.bid item.header.bid)) :=
-    ⟨rfl, rfl, rfl, ⟨B, hp, Or.inl rfl⟩, fun _ h => (List.not_mem_nil h).elim, Or.inl rfl⟩
+          item.header.parentPayload = some P.acPayload.bid.digest) ∧
+        EnvelopeFor ep.genesisRoot item env ∧ carrier.carried = Wire.carried 0 item env ∧
+        ∀ e ∈ env, e.Binds P id) ∧
+      (∀ a ∈ item.atts, a.WellFormed) :=
+    ⟨rfl, rfl, rfl, ⟨B, none, hp, Or.inl rfl, rfl, hcar, fun _ h => by cases h⟩,
+      fun _ h => (List.not_mem_nil h).elim⟩
   erw [ite_eq_left_of_eq_true _ _ (eq_true hg)] at he
   have takeAccepted {p : Prop} [Decidable p] {x y : Family.Local ep pub}
       (h : (if p then x else y) = U) (hp : p) : x = U := by simpa [hp] using h

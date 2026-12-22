@@ -33,7 +33,7 @@ def ep2 : EpbsParams where
 
 abbrev V2 := Fin 2
 
-def env2 : Env V2 := ⟨1, one_pos, 1, one_pos, fun _ _ => true⟩
+def env2 : Env V2 := ⟨1, one_pos, fun _ _ => true⟩
 
 noncomputable abbrev F2 := epbsFamily ep2
 noncomputable abbrev P2 := protoOf F2 env2
@@ -75,8 +75,7 @@ noncomputable def base2 : Run F2 env2 where
   submit _ _ := []
   relay _ _ := []
   hash := hash2
-  issue q := q.2.2.elim
-  verify _ _ := false
+  proof _ _ _ := 0
 
 theorem ownKey_zero : base2.ownKey 0 = k0 := rfl
 

@@ -227,29 +227,6 @@ theorem statusLineSampled_of_drained_cast (hv : (epbsSystem ep V).Valid r)
     StatusLineSampled r Q z :=
   statusLineSampled_of_service hv hnc hD.2.2.1 hD.2.2.2.1.1 hD.2.2.2.2.2 hC hQg
 
-/-- Source readiness in a drained run; the cast frame determines finalized ancestry. -/
-theorem statusLineSampled_of_drained_by (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z) {Q : Lock → Nat → Prop} (hC : RefinedCountedBefore r Q)
-    (hQg : ∀ L n, Q L n → g ≤ 4 * r.1.ΔAC * L.slot)
-    (_hFB : ∀ L n, Q L n → ∀ c j, EmittedAt r c j → r.2.cutTime (j + 1) ≤ z →
-      L.slot < c.slot → ∀ B ∈ HonestBlocks r, B.root = c.target.root →
-        Goldilocks.Anc (HonestBlocks r) (Reads.atCut r (r.2.key c.signer) (j + 1)).node.fg.F B) :
-    StatusLineSampled r Q z :=
-  statusLineSampled_of_drained_cast hv hnc hD hC hQg
-
-/-- Source readiness from finalized ancestry at all queried slots and cuts. -/
-theorem statusLineSampled_of_drained (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {Q : Lock → Nat → Prop} (hC : RefinedCountedBefore r Q)
-    (hQg : ∀ L n, Q L n → g ≤ 4 * r.1.ΔAC * L.slot)
-    (hFB : ∀ L n, Q L n → ∀ v j s, L.slot < s → r.2.point.HonestAt v (r.2.cutTime (j + 1)) →
-      ∀ a i, EmittedAt r a i → a.slot = s → ∀ B ∈ HonestBlocks r, B.root = a.target.root →
-        Goldilocks.Anc (HonestBlocks r) (Reads.atCut r v (j + 1)).node.fg.F B) :
-    StatusLineSampled r Q z :=
-  statusLineSampled_of_drained_by hv hnc hD hC hQg fun L n hL c j hc _ hlt =>
-    hFB L n hL _ j c.slot hlt (cast_honest hv hc) c j hc rfl
-
 /-- A FULL source's counted cast supplies its own envelope and sample by the source deadline.
 If the ballot names a strict descendant, the first refined edge is a child that bound FULL. -/
 theorem full_source_evidence (hv : (epbsSystem ep V).Valid r)

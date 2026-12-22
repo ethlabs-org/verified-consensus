@@ -24,7 +24,8 @@ open Classical in
 post-recovery read cut, given the restored cast line and, at every cut, the holder line, the
 live-fast compatibility and the stored-lock compatibility at honest cuts (the conclusion of the
 joint post-window induction), the raw head extends `a` above the floor. -/
-theorem outageReaderHead_of_lines {r : (epbsSystem ep V).Run} {avail : PayloadId → Time → Prop}
+theorem outageReaderHead_of_lines [ep.Stock] {r : (epbsSystem ep V).Run}
+    {avail : PayloadId → Time → Prop}
     {T b₀ b₁ : Time} {x y : V} {t : Time}
     (clean : CleanRun r) (adm : Relayed r avail) (hout : OutagePolicy r T b₀ b₁)
     (pre : ACServiceBefore r b₀) (post : PostStopService r b₁) (hx : ReadyRead ep r x T)

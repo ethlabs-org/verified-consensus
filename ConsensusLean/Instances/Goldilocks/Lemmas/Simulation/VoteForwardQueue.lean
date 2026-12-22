@@ -595,8 +595,7 @@ private theorem releaseAll_voteForward_suffix (hash : Blocks.Header Info → Nat
   obtain ⟨tv, htv, rfl⟩ := List.mem_map.mp (List.mem_of_getElem? hi)
   obtain ⟨z, hz, hh⟩ := hheld tv htv
   rw [hz]
-  refine ⟨releasable_voteForward S x _ tv.1 tv.2.1 z ?_,
-    dependencies_voteForward _ x tv.1 tv.2.1 z⟩
+  refine releasable_voteForward S x _ tv.1 tv.2.1 z ?_
   exact Model.closure_mono (fun _ h => List.mem_append_left _ h) hh
 
 omit [DecidableEq V] in
@@ -704,11 +703,7 @@ theorem dutyStep_poll_voteForward_of_own_vote (v : V)
     · exact List.mem_cons_self
     · rename_i h
       exfalso
-      apply h
-      apply Bool.and_eq_true_iff.mpr
-      refine ⟨?_, ?_⟩
-      · rfl
-      · exact pollObj_ready S rho v _ _
+      exact h rfl
   · refine ⟨z', hz', ?_⟩
     erw [Model.releaseAll_seen]
     exact Model.closure_mono (fun _ h => List.mem_append_left _ h) he

@@ -43,7 +43,7 @@ private theorem anchor_writer_supporter (hv : (epbsSystem ep V).Valid r)
 
 /-- Every unexpired lock at the walk input is below a reset source whose slot
 is at most the confirmation's, or below an earlier counted ballot of a later slot. -/
-private theorem anchor_lock_source (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+private theorem anchor_lock_source [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
     {a : HeadVote (Fintype.card V)} {j m : Nat} (ha : EmittedAt r a j)
@@ -130,7 +130,7 @@ private theorem anchor_lock_source (hv : (epbsSystem ep V).Valid r) [Nonempty V]
           (hkj.trans hj.le) honk ⟨R, hR, hRr⟩
     exact Or.inl ⟨S, n, hS', by omega, runExtends_trans hlK hKS⟩
 
-private theorem healed_anchor_comparable (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+private theorem healed_anchor_comparable [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) (hbu : 4 * r.1.ΔAC * u ≤ b + 1)
@@ -176,7 +176,7 @@ private theorem healed_anchor_comparable (hv : (epbsSystem ep V).Valid r) [Nonem
 
 /-- Beacon-level anchor comparison for the joint lock step, when the confirmation beacon
 is in the cast frame. Only earlier ballots enter the induction hypothesis. -/
-theorem confAnchorPending_confLock (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem confAnchorPending_confLock [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) (hbu : 4 * r.1.ΔAC * u ≤ b + 1)
@@ -205,7 +205,7 @@ theorem confAnchorPending_confLock (hv : (epbsSystem ep V).Valid r) [Nonempty V]
 
 /-- No sibling status can be chosen by the anchor of a later cast. The beacon carry
 provides the line of the earlier supporting ballot, and `StatusPrior` supplies its status. -/
-theorem statusAnchorGood_confLock (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem statusAnchorGood_confLock [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) (hbu : 4 * r.1.ΔAC * u ≤ b + 1)

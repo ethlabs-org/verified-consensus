@@ -71,7 +71,7 @@ theorem continued_live_past_horizon (hc : GoldilocksSystemCorrect) (S : Setup) [
 /-- **`TxLive` for the deadlines up to the hand-over**: on a hand-over run with `heal ≤ T ≤
 horizon` and progress on `[ready, horizon]`, a transaction submitted at `t` is read by every
 ready reader at every deadline `t' ∈ [max t heal + ΔAC + lat, T]`. The prefix through `T` is
-healthy: partial synchrony delivers up to `T`, with the hand-over's health and FG delay bound,
+healthy: partial synchrony delivers up to `T`, with the hand-over's health and slow messages,
 committee health, and progress restricted to `[ready, T]`
 (`healthyLive_prefix`). -/
 theorem continued_live_upTo_handover (hc : GoldilocksSystemCorrect) (S : Setup) [hS : S.Stock]
@@ -93,8 +93,9 @@ theorem continued_live_upTo_handover (hc : GoldilocksSystemCorrect) (S : Setup) 
     add_nonneg (le_max_right gst 0) (mul_nonneg (Nat.cast_nonneg _) (Sy.pt r).env.ΔAC_pos.le)
   exact (hc S hS.quorum_eq A V).healthyLive_prefix hg r hv i gst (h0.trans hhT)
     hTh
-    (CommLog.Delivers.reindex (f := id) hh.1 (fun _ => le_rfl) (fun _ => rfl) (fun _ => rfl) hTh)
-    hh.2.1 hh.2.2.1 hh.2.2.2.2.2.1
+    (CommLog.Delivers.reindex (f := id) hh.1 (fun _ => le_rfl) (fun _ => rfl) hTh)
+    hh.2.1 (CommLog.Arrives.reindex (f := id) hh.2.2.1 (fun _ => le_rfl) (fun _ => rfl) hTh)
+    hh.2.2.2.2.2.1
     ((shapeProgress (goldilocks S) V).mono le_rfl hTh hp)
 
 end Consensus.Goldilocks

@@ -450,13 +450,6 @@ def InvG (ok : Object p.n → Prop) (G : Time → Prop) (Q : Local ep p → Prop
   Inv ok Q L ∧ G L.time
 
 omit H in
-theorem inv0_iff {L : Local ep p} : Inv0 Q L ↔ Q L ∧ AC.NodeChain (sp := params L) L.node :=
-  Iff.rfl
-
-omit H in
-theorem inv_iff {L : Local ep p} : Inv ok Q L ↔ Inv0 Q L ∧ SeenOk ok L := Iff.rfl
-
-omit H in
 theorem invG_iff {L : Local ep p} : InvG ok G Q L ↔
     ((Q L ∧ AC.NodeChain (sp := params L) L.node) ∧ SeenOk ok L) ∧ G L.time := Iff.rfl
 
@@ -487,75 +480,8 @@ theorem invMessage {L : Local ep p} (h : Inv0 Q L) (hs : ∀ o ∈ L.seen, ok o)
 theorem invIngest0 {L : Local ep p} (h : Inv0 Q L) (hs : ∀ o ∈ L.seen, ok o)
     (hG : G L.time) (o : Object p.n) (ho : ok o) (ds : List (Item p.n × Nat)) :
     Inv0 Q (Family.ingest L o ds) := by
-  classical
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact h
-  split
-  · exact invFrame H h hs rfl rfl
-  let L' : Local ep p := { L with seen := o :: L.seen }
-  have hL' : Inv0 Q L' := invFrame H h hs rfl rfl
-  have hs' : ∀ x ∈ L'.seen, ok x := by
-    intro x hx
-    rcases List.mem_cons.mp hx with rfl | hx
-    · exact ho
-    · exact hs x hx
-  split
-  · rename_i m hm
-    split
-    · rename_i ha
-      exact invMessage H
-        (L := {L' with relay := if (∀ x, m ≠ Message.observation x) then o :: L.relay else L.relay})
-        (invFrame H h hs rfl rfl) hs' hG m
-        (Or.inl ⟨o, List.mem_cons_self, hm, ha⟩) (some o)
-    · exact hL'
-  · split
-    · rename_i a _ _
-      have h₁ : Inv0 Q {L' with node := (Goldilocks.Node.onAttestation L'.node a).1} :=
-        ⟨H.attestation L' a hL'.2 hs' hL'.1 hG, AC.nodeChain_fgAttestation hL'.2 a⟩
-      exact invFrame (U := transition {L' with relay := o :: L.relay} _) H h₁ hs' rfl rfl
-    · exact hL'
-  · exact hL'
-  · rename_i i hi
-    split
-    · rename_i k s dg ha hd
-      split
-      · rename_i hguard
-        let B := i.beacon ep.genesisRoot dg k
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let decl := Function.update L.node.ac.declarations B.root
-          (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)
-        let U : Local ep p := { L' with
-          node := {L.node with ac := {L.node.ac with declarations := decl}} }
-        have hU : Inv0 Q U := invKeep H hL' hs' rfl rfl (tal := [])
-          (rcp := L.node.ac.proposalReceipts) (inp := L.node.ac.input)
-          (blk := ⟨_, Or.inl rfl⟩) rfl
-        have hbind : ∀ Q ∈ U.node.fg.tree, B.parent = some Q.root →
-            B.acPayload.parentPayload = none ∨
-              B.acPayload.parentPayload = some Q.acPayload.bid.digest := by
-          intro Q hQ hpar
-          obtain ⟨P, hP, hpp⟩ := hguard.2.2.2.1
-          have hQr : Q.root = parentRoot ep.genesisRoot i.parent :=
-            (Option.some.inj hpar).symm
-          have hQb : U.node.fg.blocks Q.root = some Q := hQ
-          rw [hQr] at hQb
-          obtain rfl : Q = P := Option.some.inj (hQb.symm.trans hP)
-          exact hpp
-        have hV : Inv0 Q {U with node := (Goldilocks.Node.onBlock U.key U.node U.time B).1} :=
-          ⟨H.block U B hU.2 hs' hU.1 hG hbind, AC.nodeChain_onBlock hU.2 _ _ B hbind⟩
-        let W := publish U (some o) (Goldilocks.Node.onBlock U.key U.node U.time B)
-        have hw : Inv0 Q W := invFrame H hV hs' rfl rfl
-        change Inv0 Q (if W.node.fg.blocks B.root = some B then _ else W)
-        split
-        · exact invFrame H hw hs' rfl rfl
-        · exact hw
-      · exact hL'
-    · exact hL'
+  -- STUB M3
+  sorry
 
 omit H in
 private theorem release_time (L : Local ep p) : (Family.release L).time = L.time := by
@@ -891,7 +817,7 @@ private theorem inv_atCut {V : Type} [Fintype V] [DecidableEq V]
     Inv (RunOk r) Q (Reads.atCut r v i) := by
   induction i with
   | zero =>
-    refine ⟨⟨H.init (r.2.ownKey v) (fun r' => decide (r.2.ownKey v ∈ r.2.sel r')),
+    refine ⟨⟨H.init (r.2.ownKey v) (fun r' => ((r.2.membership v).own r').isSome),
       AC.nodeChain_init _ rfl⟩, ?_⟩
     refine ⟨fun _ hm => ?_, fun _ hm => ?_⟩ <;> cases hm
   | succ i ih =>
@@ -1015,20 +941,6 @@ theorem frame_wellFormed_atCut {V : Type} [Fintype V] [DecidableEq V]
   intro L Φ
   obtain ⟨hr, hb, -, hc⟩ := AC.nodeChain_iff.mp (nodeChain_atCut r v i)
   exact ⟨AC.erase_finite hr, AC.erase_injOn hr, AC.erase_F_mem hr, AC.erase_anchored hb, hc⟩
-
-/-- **The FG source at every cut is below the pre-call anchor**: the block a node hands to
-`fg_attest` after cut `i` is the beacon of a node at or below its anchor. -/
-theorem toFG_le_anchor_atCut {V : Type} [Fintype V] [DecidableEq V]
-    (r : (epbsSystem ep V).Run) (v : V) (i : Nat) {t : Time}
-    {B : Beacon (params (Reads.atCut r v i)).n} :
-    let L := Reads.atCut r v i
-    let Φ := Goldilocks.Node.frame L.node
-    ((epbsAC (params L)).toFG L.node.ac Φ t).2 = some B →
-    ∃ x, AC.beacon (params L) (eraseFrame Φ) x = B ∧
-      Extends (eraseFrame Φ) x (AC.anchor (params L) (eraseState L.node.ac) (eraseFrame Φ) t) := by
-  intro L Φ h
-  obtain ⟨hT, hR, -, -, hc⟩ := frame_wellFormed_atCut r v i
-  exact AC.toFG_le_anchor hT hR hc h
 
 /-- **One node event under a step lift.** The step fields carry `Q` from cut `i` of `v` to cut
 `i + 1` when event `i` is not a restart of `v` and `G` holds at the time of event `i` (if it is a

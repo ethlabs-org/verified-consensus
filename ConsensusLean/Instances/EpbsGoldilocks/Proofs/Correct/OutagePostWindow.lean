@@ -509,7 +509,8 @@ private theorem restored_cast_prev_slot {T b₀ b₁ : Time} (hout : OutagePolic
 open Classical in
 /-- The restored predecessor supplies domain and FULL readiness in the emitting walk,
 not just in the indexed call's pre-state. The walk must be tied to the same entry. -/
-theorem restored_cast_walk_domain_ready (clean : CleanRun r) {avail : PayloadId → Time → Prop}
+theorem restored_cast_walk_domain_ready [ep.Stock] (clean : CleanRun r)
+    {avail : PayloadId → Time → Prop}
     (adm : Relayed r avail) {T b₀ b₁ : Time} (hout : OutagePolicy r T b₀ b₁)
     (post : PostStopService r b₁) {v u : HeadVote (Fintype.card V)} {i p j : Nat}
     {q : Tally (Fintype.card V)} {P : Node}
@@ -777,7 +778,7 @@ set_option linter.unusedVariables false in
 open Classical in
 /-- The restored cast line and the three strict-cut lines are proved together at the
 origin, and then restricted to the source read below that origin. -/
-theorem outage_post_window_carry_and_lines {r : (epbsSystem ep V).Run} {avail T b₀ b₁ x}
+theorem outage_post_window_carry_and_lines [ep.Stock] {r : (epbsSystem ep V).Run} {avail T b₀ b₁ x}
     (clean : CleanRun r) (adm : Relayed r avail) (hout : OutagePolicy r T b₀ b₁)
     (pre : ACServiceBefore r b₀) (post : PostStopService r b₁) (hx : ReadyRead ep r x T)
     (kernel : PrefixKernel r b₀) {σ : Nat} {P : Node}

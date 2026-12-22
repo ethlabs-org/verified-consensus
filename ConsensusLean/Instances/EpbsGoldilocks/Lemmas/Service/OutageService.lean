@@ -67,8 +67,8 @@ theorem regimeService_outage : ∀ (r : (epbsSystem ep V).Run) T b₀ b₁,
     ACServiceBefore r b₀ ∧ PostStopService r b₁ := by
   intro r T b₀ b₁ hv hnc ⟨avail, hadm⟩ ho
   obtain ⟨-, ⟨hsync, hpsync⟩, -⟩ := ho
-  have hs := (Model.sysOf_delivers_iff (O := epbsSchema) (F := epbsFamily ep) r.2 _ _ _).mp hsync
-  have hp := (Model.sysOf_delivers_iff (O := epbsSchema) (F := epbsFamily ep) r.2 _ _ _).mp hpsync
+  have hs := (Model.sysOf_delivers_iff (O := epbsSchema) (F := epbsFamily ep) r.2 _ _).mp hsync
+  have hp := (Model.sysOf_delivers_iff (O := epbsSchema) (F := epbsFamily ep) r.2 _ _).mp hpsync
   exact ⟨acServiceBefore_of_syncUntil hv hnc hadm hs, postStopService_of_psync hv hnc hadm hp⟩
 
 end Consensus.EpbsGoldilocks

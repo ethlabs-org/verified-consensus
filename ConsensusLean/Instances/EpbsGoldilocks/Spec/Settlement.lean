@@ -7,7 +7,9 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Spec.ForkChoice
 
 Fold an exact confirmed prefix, oldest first, from its opening ledger. A reorganization
 replaces the input prefix; no spent flag from a losing branch survives. Evidence is a side
-input keyed by carrier root, not an AC validity condition. -/
+input keyed by carrier root, not an AC validity condition. Payment validity is checked at
+settlement; block admission nevertheless requires exactly the signed vote objects named by the
+evidence, in wire order, as part of its prescribed carriage (`Wire.carried`). -/
 
 namespace Consensus.EpbsGoldilocks
 

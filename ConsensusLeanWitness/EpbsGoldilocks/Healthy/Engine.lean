@@ -47,9 +47,9 @@ theorem releaseAll_cons {k : Key pubH} {S S' : Sym} {rc rc' : List (Family.Relea
     releaseAll PH hashH k (S.nd rc E) (c :: cs) =
       let r := releaseAll PH hashH k (S'.nd rc' (E ++ [c])) cs
       (r.1, c :: r.2) := by
-  have hrel : (releasable E c && PH.dependencies.ready (closure E) c) = true := by
-    simp only [releasable, List.all_eq_true, decide_eq_true_eq, Bool.and_eq_true]
-    exact ⟨hc, rfl⟩
+  have hrel : releasable E c = true := by
+    simp only [releasable, List.all_eq_true, decide_eq_true_eq]
+    exact hc
   simp only [Model.releaseAll]
   split
   swap
@@ -121,7 +121,19 @@ theorem S0_ok (v : VH) : (S0 v).Ok where
     rw [List.mem_singleton] at hB; subst hB
     exact iff_of_true (Or.inl le_rfl) List.mem_cons_self
 
-theorem initWorld_eq (v : VH) : (runH es hz).initWorld v = (S0 v).nd [] [] := rfl
+theorem initWorld_eq (v : VH) : (runH es hz).initWorld v = (S0 v).nd [] [] := by
+  have h (q : PH.Role) : (((runH es hz).membership v).own q).isSome =
+      decide (baseH.ownKey v ∈ baseH.sel q) := by
+    change (if baseH.ownKey v ∈ baseH.sel q then some _ else none).isSome = _
+    split <;> simp [*]
+  have h₁ : (S0 v).ac.mayHead = fun s => (((runH es hz).membership v).own (.c1 s)).isSome :=
+    funext fun s => (h (.c1 s)).symm
+  have h₂ : (S0 v).ac.mayPtc = fun s => (((runH es hz).membership v).own (.ptc s)).isSome :=
+    funext fun s => (h (.ptc s)).symm
+  have hS : S0 v = { S0 v with ac := { (S0 v).ac with
+      mayHead := (S0 v).ac.mayHead, mayPtc := (S0 v).ac.mayPtc } } := rfl
+  rw [hS, h₁, h₂]
+  rfl
 
 end Consensus.EpbsGoldilocks.Healthy
 

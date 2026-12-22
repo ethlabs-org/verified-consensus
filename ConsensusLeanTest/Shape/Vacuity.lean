@@ -52,7 +52,7 @@ theorem notReadyAtMost_below_not_realizable {O : OutputSchema} {Info : Type}
     ¬ Realizable (sysOf O (compiled F) V) (shapeProgress F V) K := by
   intro h
   obtain ⟨i, hi⟩ := h.sleepyStress .available (Or.inl rfl) ho 2 le_rfl (by norm_num; exact hθ)
-  obtain ⟨r, ⟨-, hd, -⟩, ⟨-, hprog, hlive⟩, hawake⟩ := hi 2 2 (by norm_num) (by norm_num)
+  obtain ⟨r, -, ⟨-, hprog, hlive⟩, hawake⟩ := hi 2 (by norm_num)
   let S := sysOf O (compiled F) V
   have hc : 0 ≤ S.cDur K r := mul_nonneg (by positivity) (S.pt r).env.ΔAC_pos.le
   have hD : 0 ≤ S.lat K .available i r :=
@@ -191,9 +191,9 @@ theorem allProposers_unfit {O : OutputSchema} {Info : Type} [DecidableEq Info]
     (K : Contract ProgressReq) (cap : Capability) (i : K.Idx) (ρ : Recurrence)
     (hK : K.progress cap i = .recur ρ) : ¬ ProgressFits K F := by
   intro h
-  have := h cap i ⟨2, 1, by decide, 1, by decide⟩
+  have := h cap i ⟨2, 1, by decide⟩
   rw [hK] at this
-  change ∀ s, (F ⟨2, 1, by decide, 1, by decide⟩).skel.proposerSel s = .sized 1 at this
+  change ∀ s, (F ⟨2, 1, by decide⟩).skel.proposerSel s = .sized 1 at this
   have := this 0
   rw [hF] at this
   cases this
@@ -204,7 +204,7 @@ theorem noProgressFit_contract (K : Contract ProgressReq) (cap : Capability) (i 
     (ρ : Recurrence) (hK : K.progress cap i = .recur ρ) :
     ¬ ProgressFits K (show ChainShapeFamily schema Unit from fun pub => pollShape pub) := by
   intro h
-  have := h cap i ⟨1, 1, by decide, 1, by decide⟩
+  have := h cap i ⟨1, 1, by decide⟩
   rw [hK] at this
   cases this 0
 
@@ -259,16 +259,16 @@ variable {O : OutputSchema} {Info : Type} [DecidableEq Info] [Countable Info]
 /-- Credential forgery (L2 form): a delivered object containing a
 proposal signed by a key not selected as the slot's proposer makes the run
 invalid, for every family. The signed object must not be a delegated vote body
-(`voteBody`): those are authenticated by verified evidence, not by the selection. -/
+(`checks`): the protocol checks their signer's membership itself. -/
 theorem credential_forgery_excluded {F : ChainShapeFamily O Info} {V : Type} [Fintype V]
     [DecidableEq V] {E : Env V} (rho : Model.Run (compiled F) E) {i : Nat} {w : V}
     {o : (protoOf (compiled F) E).Object} {t : Time}
     (he : rho.events[i]? = some (.deliver w o t)) {o' : (protoOf (compiled F) E).Object}
     (hc : Obj.Contains o o') {k : Fin (Fintype.card V)} {s : Nat}
     (ha : o'.auth = .signed k (ShapeRole.proposer s))
-    (hb : ∀ b, o'.msg = .data b → (protoOf (compiled F) E).voteBody b = false)
+    (hb : ∀ b, o'.msg = .data b → (protoOf (compiled F) E).checks b = false)
     (hk : k ∉ rho.sel (ShapeRole.proposer s)) : ¬ rho.ExecutionValid := fun hv =>
-  hk (hv.credentials.2 i w o t he o' hc k _ ha hb)
+  hk (hv.credentials i w o t he o' hc k _ ha hb)
 
 open Consensus.Shape.Tests.Shapes (trivialFamily)
 open Consensus.Shape.Tests.Realizable (point3 sel3 sel3_admits)
@@ -281,7 +281,7 @@ def forgedProposal : Model.Run (compiled trivialFamily) point3.env :=
       [.deliver 1 (.mk (.signed ⟨1, by simp⟩ (ShapeRole.proposer 0))
         (.item ⟨.root, 0, 0, ()⟩) []) 0]
       (pkiFin 3) sel3 (fun _ _ => []) (fun _ _ => []) (fun _ => 1)
-      (fun q => q.2.2.elim) (fun _ _ => false)
+      (fun _ _ _ => 0)
 
 /-- The forged run has an admissible selection, and is invalid. -/
 theorem forgedProposal_invalid : forgedProposal.SelValid ∧ ¬ forgedProposal.ExecutionValid := by

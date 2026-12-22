@@ -16,7 +16,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CacheQuorum
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 
 /-! # Anchored frames in a sleepy run
 
@@ -58,7 +58,8 @@ private theorem sleepy_quorum_honest (sleepy : SleepyRun r) {y : V} (i : Nat) :
 
 /-- **The cache blocks of an honest cut are anchored** in a sleepy run: the finalized or
 justified block `X` is genesis, or below a confirmation of an honest node before the cut. -/
-theorem sleepy_cache_anchored (sleepy : SleepyRun r) {v : V} {i : Nat} (hi : HonestCut r v i)
+theorem sleepy_cache_anchored [ep.Stock] (sleepy : SleepyRun r) {v : V} {i : Nat}
+    (hi : HonestCut r v i)
     {X : Beacon (Fintype.card V)}
     (hX : X = (Reads.atCut r v i).node.fg.J ∨ X = (Reads.atCut r v i).node.fg.F) :
     Anchored r i ⟨X.root, .pending⟩ := by
@@ -113,7 +114,8 @@ theorem sleepy_cache_anchored (sleepy : SleepyRun r) {v : V} {i : Nat} (hi : Hon
 /-- **The finalized line at an honest cut of a sleepy run**: a store block compatible with every
 confirmation before the cut is finalized or in the viable tree (`anchoredCallFrames_of_sleepy` at
 the cut's store). -/
-theorem sleepy_cut_viable (sleepy : SleepyRun r) {y : V} {i : Nat} (hi : HonestCut r y i) :
+theorem sleepy_cut_viable [ep.Stock] (sleepy : SleepyRun r) {y : V} {i : Nat}
+    (hi : HonestCut r y i) :
     let st := (Reads.atCut r y i).node.fg
     let Φ := st.toFrame
     ∀ B ∈ Φ.tree, (∀ x, EventWithin r i x → CompatibleNodes r ⟨B.root, .pending⟩ x) →
@@ -142,7 +144,7 @@ theorem sleepy_cut_viable (sleepy : SleepyRun r) {y : V} {i : Nat} (hi : HonestC
   exact ⟨⟨hBt, hFB⟩, hFB', W, ⟨hW.1, hW.2.1⟩, hW, hBW⟩
 
 /-- **Anchored frames in a sleepy run** (the `frames` field of `SleepyLayer1`). -/
-theorem anchoredFrames_of_sleepy (sleepy : SleepyRun r) : AnchoredFrames r := by
+theorem anchoredFrames_of_sleepy [ep.Stock] (sleepy : SleepyRun r) : AnchoredFrames r := by
   intro y i hi
   exact ⟨sleepy_cache_anchored sleepy hi (Or.inr rfl), sleepy_cache_anchored sleepy hi (Or.inl rfl),
     fun _ B hB hP => Or.inr (sleepy_cut_viable sleepy hi B hB hP)⟩

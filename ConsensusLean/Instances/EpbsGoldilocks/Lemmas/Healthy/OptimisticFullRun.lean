@@ -86,7 +86,7 @@ theorem ballotAbove_of_runExtends_honest (hv : (epbsSystem ep V).Valid r)
 for `x` at slot `s`, a ballot of slot `s` emitted by a seat honest at the horizon is the seat's
 prompt vote (`honestEmitsOnce_of_run`), whose cast frame extends `x` to its target. -/
 theorem promptBallot_runExtends (hv : (epbsSystem ep V).Valid r) {s : Nat} {x : Node}
-    {full : Option (Beacon (Fintype.card V))} (hPH : PromptHeads ep r s x full)
+    {requireArrival : Bool} (hPH : PromptHeads ep r s x requireArrival)
     (hH : 4 * r.1.ΔAC * s + 2 * r.1.ΔAC ≤ r.2.horizon)
     {c : HeadVote (Fintype.card V)} {j : Nat} (hc : EmittedAt r c j) (hcs : c.slot = s)
     (hch : r.2.point.HonestAt (r.2.key c.signer) r.2.horizon) : RunExtends r x c.target := by
@@ -120,7 +120,7 @@ open Classical in
 honest at the horizon (one exists under the batch's fault bound) by the slot's first delay. -/
 theorem exists_promptBallot (hv : (epbsSystem ep V).Valid r) {s den : Nat} (hden : 1 ≤ den)
     (hfb : HeadFaultBound ep r s den r.2.horizon) {x : Node}
-    {full : Option (Beacon (Fintype.card V))} (hPH : PromptHeads ep r s x full)
+    {requireArrival : Bool} (hPH : PromptHeads ep r s x requireArrival)
     (hH : 4 * r.1.ΔAC * s + 2 * r.1.ΔAC ≤ r.2.horizon) :
     ∃ c j, EmittedAt r c j ∧ c.slot = s ∧
       r.2.point.HonestAt (r.2.key c.signer) r.2.horizon ∧ RunExtends r x c.target := by
@@ -151,7 +151,7 @@ the reset seed `⟨R, PENDING⟩`, `R` the target of the high lock behind the re
 (`highLock_of_signAt`), which every later honest ballot extends (`highCarry_of_drained`): its
 counted honest ballot extends both, and the seed is not below the lock's target, which would then
 be high (`highAt_of_runExtends`). -/
-theorem lock_carried_of_drained_held (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem lock_carried_of_drained_held [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {s : Nat}
     (hD : DrainedAt ep r g aR s z) (hz : 4 * r.1.ΔAC * s + r.1.ΔAC ≤ z)
     {v : V} {n : Nat} (hn : n ≤ r.2.events.length) (hvn : r.2.point.HonestAt v (r.2.cutTime n))
@@ -212,7 +212,7 @@ theorem lock_carried_of_drained_held (hv : (epbsSystem ep V).Valid r) [Nonempty 
 /-- **A lock held before a drained slot is carried by every honest ballot of the slot**
 (`lock_carried_of_drained_held` at a cut before `ts(s)`, where every lock is of a slot below `s`,
 `lock_slot_lt_of_cut`). -/
-theorem lock_carried_of_drained (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem lock_carried_of_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {s : Nat}
     (hD : DrainedAt ep r g aR s z) (hz : 4 * r.1.ΔAC * s + r.1.ΔAC ≤ z)
     {v : V} {n : Nat} (hn : n ≤ r.2.events.length) (hvn : r.2.point.HonestAt v (r.2.cutTime n))
@@ -230,7 +230,7 @@ honest ballot of slot `s` emitted by `z`, above `P`, and let every ballot of slo
 before cut `k` by a seat honest at the horizon be above `P`. A high joint lock of a slot below `s`
 is carried to `c` (`highCarry_of_drained`); one of slot `s` or later is of slot `s` (it is held
 before `ts(s + 1)`), and its counted honest ballot is above `P` (`countedBallot_joint`). -/
-theorem rootsComparable_of_ballots (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem rootsComparable_of_ballots [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {s : Nat}
     (hD : DrainedAt ep r g aR s z) {P : Beacon (Fintype.card V)}
     {c : HeadVote (Fintype.card V)} {j : Nat} (hc : EmittedAt r c j) (hcs : c.slot = s)
@@ -262,7 +262,7 @@ theorem rootsComparable_of_ballots (hv : (epbsSystem ep V).Valid r) [Nonempty V]
 `ts(s) + 2Δ`) is in the full view of a reader ready at `ts(s) + 2Δ` at some time of
 `[ts(s), ts(s) + 2Δ)`, and its target extends `x` (`runExtends_of_tally`). -/
 theorem window_arrivals_extend (hv : (epbsSystem ep V).Valid r) {s : Nat} {x : Node}
-    {full : Option (Beacon (Fintype.card V))} (hPH : PromptHeads ep r s x full) {v : V}
+    (hPH : PromptHeads ep r s x) {v : V}
     (hRR : ReadyRead ep r v (4 * r.1.ΔAC * s + 2 * r.1.ΔAC))
     (Hn : Finset (Fin (Fintype.card V))) (hHs : Hn ⊆ r.2.sel (.c1 s))
     (hHn : ∀ k ∈ Hn, r.2.point.HonestAt (r.2.key k) (4 * r.1.ΔAC * s + 2 * r.1.ΔAC)) :
@@ -272,9 +272,9 @@ theorem window_arrivals_extend (hv : (epbsSystem ep V).Valid r) {s : Nat} {x : N
           (Goldilocks.Node.frame (localAt ep r v z).node) s ⊤).support := by
   intro k hk
   have hΔ := r.1.ΔAC_pos
-  obtain ⟨i, u', o, a, -, hu', hsend, -, -, -, hka, -, q, hq, -, -, -, hext, -, harr⟩ :=
+  obtain ⟨i, u', o, a, -, hu', hsend, -, -, -, hka, -, q, hq, -, -, -, hext, harr⟩ :=
     hPH k (hHs hk) (hHn k hk)
-  obtain ⟨z, hz₀, hz₁, hsup⟩ := harr v hRR
+  obtain ⟨z, hz₀, hz₁, hsup⟩ := harr rfl v hRR
   refine ⟨a, hka, ?_, z, hz₀, hz₁, hsup⟩
   have hev : ∃ ev : Model.Event V (Model.protoOf (epbsFamily ep) r.1).Object,
       r.2.events[i]? = some ev ∧ ev.time = u' := by
@@ -294,7 +294,7 @@ theorem window_arrivals_extend (hv : (epbsSystem ep V).Valid r) {s : Nat} {x : N
 /-- **⟨b, FULL⟩ is in the domain of every sub-store of an honest read store, in the store's own
 frame**, with `b`'s payload ready: the frame form of `full_domain_of_line` (OptimisticFull.lean),
 for the domain premise of `onChain_of_window`. -/
-theorem full_domain_frame_of_line (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : Nat}
+theorem full_domain_frame_of_line [ep.Stock] (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : Nat}
     {z : Time} (hD : DrainedAt ep r g a u z) {b : Beacon (Fintype.card V)} {v : V} {k : Nat}
     (hk : k ≤ r.2.events.length) (hTL : HonestTargetsOnLineBefore r (resetHeight r g) b k)
     (hbk : b ∈ (Reads.atCut r v k).node.fg.tree)

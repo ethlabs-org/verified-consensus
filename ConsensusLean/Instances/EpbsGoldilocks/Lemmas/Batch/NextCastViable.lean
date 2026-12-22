@@ -33,7 +33,7 @@ majority of the slot-`σ` views (`honestViewMajorityH_of_drained`, targets above
 `finalized_anc_candidate_before_two`, with the high joint locks on `b`'s line by
 `rootsComparable_high_next`), `b` stored before the freeze (`line_stored_before_cast_freeze`),
 the readiness (`castReady_of_early_cut`, `castReadyTop_of_early_cut` with
-`payload_ready_of_release`), and the viability witness of every store the cast can have read
+`payload_ready_of_envelope`), and the viability witness of every store the cast can have read
 (`castStore_viableWitnessFull`). `nextSlotBallot_above_full` is the induction over the events;
 the ballots of slot after `b` before a cast extend `⟨b, FULL⟩` by the induction itself. -/
 
@@ -46,14 +46,14 @@ open Goldilocks Goldilocks.AC
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 /-- **An honest cast two slots after a FULL candidate is above it.** -/
-theorem nextCast_above_full (hv : (epbsSystem ep V).Valid r)
+theorem nextCast_above_full [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {b : Beacon (Fintype.card V)}
     (hD : DrainedAt ep r g aR (b.slot + 1) z)
     (hz : 4 * r.1.ΔAC * ((b.slot + 2 : Nat) : Int) + r.1.ΔAC ≤ z)
     (hfb : HeadFaultBound ep r (b.slot + 1) 3 r.2.horizon)
-    {full : Option (Beacon (Fintype.card V))}
-    (hPH : PromptHeads ep r (b.slot + 1) ⟨b.root, .full⟩ full)
-    (hbH : b ∈ HonestBlocks r) (hPR : PromptRelease ep r b) (hgb : b.root ≠ ep.genesisRoot)
+    {requireArrival : Bool}
+    (hPH : PromptHeads ep r (b.slot + 1) ⟨b.root, .full⟩ requireArrival)
+    (hbH : b ∈ HonestBlocks r) (hPR : PromptEnvelope ep r b)
     {v : V} {j : Nat} (hjl : j < r.2.events.length)
     (hvh : r.2.point.HonestAt v (r.2.cutTime (j + 1)))
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
@@ -180,7 +180,7 @@ theorem nextCast_above_full (hv : (epbsSystem ep V).Valid r)
     fun τ hτ hf => hvE (r.2.point.faultyAt_mono hτ hf)
   have hmax : max (4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC) (4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC) =
       4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC := max_self _
-  obtain ⟨m, hml, -, hmt, hR⟩ := payload_ready_of_release hv hD.2.2.2.1.1 hPR hgb
+  obtain ⟨m, hml, -, hmt, hR⟩ := payload_ready_of_envelope hv hD.2.2.2.1.1 hPR
     (by linarith) hvE ⟨hjl', List.ne_nil_of_mem he⟩ hjz
     (fun j' hj' hrst => by
       have hjk : evtTime r j' ≤ evtTime r j := Family.evtTime_le_evtTime hv hj' hjl
@@ -289,14 +289,14 @@ theorem nextCast_above_full (hv : (epbsSystem ep V).Valid r)
 (`σ = b.slot + 1`): slot `σ` by `promptBallot_runExtends`, slot `σ + 1` by
 `nextCast_above_full` with the claim for the earlier events (strong induction on the event
 index); the FG input of each cast is derived inside the induction from the earlier ballots. -/
-theorem nextSlotBallot_above_full (hv : (epbsSystem ep V).Valid r)
+theorem nextSlotBallot_above_full [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {b : Beacon (Fintype.card V)}
     (hD : DrainedAt ep r g aR (b.slot + 1) z)
     (hz : 4 * r.1.ΔAC * ((b.slot + 2 : Nat) : Int) + r.1.ΔAC ≤ z)
     (hfb : HeadFaultBound ep r (b.slot + 1) 3 r.2.horizon)
-    {full : Option (Beacon (Fintype.card V))}
-    (hPH : PromptHeads ep r (b.slot + 1) ⟨b.root, .full⟩ full)
-    (hbH : b ∈ HonestBlocks r) (hPR : PromptRelease ep r b) (hgb : b.root ≠ ep.genesisRoot) :
+    {requireArrival : Bool}
+    (hPH : PromptHeads ep r (b.slot + 1) ⟨b.root, .full⟩ requireArrival)
+    (hbH : b ∈ HonestBlocks r) (hPR : PromptEnvelope ep r b) :
     ∀ a j, EmittedAt r a j → r.2.point.HonestAt (r.2.key a.signer) r.2.horizon →
       a.signer ∈ r.2.sel (.c1 a.slot) → b.slot + 1 ≤ a.slot → a.slot ≤ b.slot + 2 →
       RunExtends r ⟨b.root, .full⟩ a.target := by
@@ -316,7 +316,7 @@ theorem nextSlotBallot_above_full (hv : (epbsSystem ep V).Valid r)
   have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
   have hcutT : r.2.cutTime (j + 1) = q.time := by simpa only [Model.Run.cutTime, he] using het
   have hvh : r.2.point.HonestAt (r.2.key a.signer) (r.2.cutTime (j + 1)) := hcutT ▸ hqh
-  exact nextCast_above_full hv hnc hD hz hfb hPH hbH hPR hgb hjl hvh hq hem has
+  exact nextCast_above_full hv hnc hD hz hfb hPH hbH hPR hjl hvh hq hem has
     (fun c jc hjc hc hch hcs hcsl => ih jc hjc c hc hch hcs (by omega) (by omega))
 
 end Consensus.EpbsGoldilocks

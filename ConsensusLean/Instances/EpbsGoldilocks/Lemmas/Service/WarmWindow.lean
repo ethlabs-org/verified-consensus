@@ -1,12 +1,8 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.WarmStatusStep
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.OlderFastStatusWindow
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.DeadlinePrefixWindow
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallFloorWindow
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.DeadlinePrefix
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.DeadlineSameSlotCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastOwnBallot
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowFastVotes
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ProposerWalk
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ParentSplit
@@ -23,7 +19,14 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.NextS
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FastLocks
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FastLocksEff
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowStatusFamily
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.DeadlinePrefixWindow
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.DeadlinePrefix
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowConfDomain
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowFastVotes
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.ClosePrefix
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportFollow
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.FinalHeight
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeadsTarget
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OlderFastRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposalFinalized
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OlderFastStatus
@@ -32,16 +35,12 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.NextSlotWind
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryCast
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CommitteeHalf
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlotRun
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.TargetSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposalHonest
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ProposerFloorVotes
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ProposerFinalTransfer
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.PreFloorLocks
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowConfDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Seed
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.SeedAssembly
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
@@ -123,7 +122,8 @@ comparable with each honest previous-slot HEAD target). If `F` is below the lock
 the floor below the slot-`(Q.slot − 1)` targets follows from the carry; otherwise one honest
 seat's target is either above `⟨F, PENDING⟩` (the route through `F`) or below it, and then the
 lock target is below `⟨F, PENDING⟩` and so below the proposal. -/
-theorem olderFastStatusCarryEff_of_window_warm_nodeFloor {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem olderFastStatusCarryEff_of_window_warm_nodeFloor [ep.Stock] {g : Time} {s₀ N M : Nat}
+    {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
@@ -374,30 +374,6 @@ theorem olderFastStatusCarryEff_of_window_warm_nodeFloor {g : Time} {s₀ N M : 
       exact runExtends_trans (runExtends_trans hla₁ haF)
         (finalized_runExtends_proposal hv hnc hQ.1 hpos hQH hcut)
 
-open Goldilocks Classical in
-/-- **The status of an older fast lock is carried to a warm honest proposal, without a seed**
-(`OlderFastStatusCarryEff r Q`), given the effective carry of the written locks of floor `s₀ + k`
-(`hX1`: later honest ballots extend each such lock's effective target; a slow lock is asked
-only with held provenance, an honest node holding it at the cut) and the proposer-specific
-named inputs. -/
-theorem olderFastStatusCarryEff_of_window_warm {g : Time} {s₀ N M : Nat} {top : Prop}
-    {J : Beacon (Fintype.card V)} (hh : HealthyRun r g)
-    (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
-    (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
-    (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
-    (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
-    (hX1 : ∀ l n, WrittenAny r (s₀ + ep.k) (slotStart r N + 2 * r.1.ΔAC) l n →
-      (l.fast = false → ∃ v, n ≤ r.2.events.length ∧ r.2.point.HonestAt v (r.2.cutTime n) ∧
-        l ∈ (Reads.atCut r v n).node.ac.locks) → ∀ a j,
-      EmittedAt r a j → r.2.cutTime (j + 1) ≤ slotStart r N + 2 * r.1.ΔAC → l.slot < a.slot →
-      RunExtends r (effTarget r l) a.target)
-    {i : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hQN : Q.slot ≤ N)
-    (hwarm : s₀ + 2 * ep.k ≤ Q.slot) (hFB : ProposerFloorPrev r i Q)
-    (hLine : OlderWindowLockLine r i Q) :
-    OlderFastStatusCarryEff r Q :=
-  olderFastStatusCarryEff_of_window_warm_nodeFloor hh hnet hb hW hg hX1 hQ hQN hwarm
-    (proposerNodeFloorPrev_of_floor hh.1.1 hh.1.2 hQ (by have := ep.two_le_k; omega) hFB) hLine
-
 /-- The far end of a frame path from a node rooted in the frame is rooted in the frame. -/
 private theorem root_of_extends_right_warm {n : Nat} {Φ : Frame n} {a b : Node}
     (ha : ∃ A ∈ Φ.tree, A.root = a.root) (h : Extends Φ a b) :
@@ -420,43 +396,6 @@ private theorem not_child_below_frameF {n : Nat} {Φ : Frame n} (hΦ : Goldilock
   have := hCD.2.1
   omega
 
-/-- **The old floor gives the finalized-root arm**: below every horizon-honest HEAD target of the
-previous slot (`ProposerFloorPrev`, through `emitted_target_held`). -/
-private theorem farm_of_floor {g : Time} (hh : HealthyRun r g) {i k : Nat}
-    {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hQk : Q.slot = k + 1)
-    (hFB : ProposerFloorPrev r i Q) {q : Tally (Fintype.card V)} {ap : Node} :
-    (∃ X ∈ q.frame.tree, X.root = ap.root) → RunExtends r ap
-          ⟨(Reads.atCut r (r.2.key Q.proposer) i).node.fg.F.root, .pending⟩ →
-        (∀ a e, EmittedAt r a e → a.slot = k →
-          r.2.point.HonestAt (r.2.key a.signer) r.2.horizon → RunExtends r ap a.target) ∨
-        ap = ⟨q.frame.F.root, .pending⟩ := by
-  intro _ hapF
-  left
-  intro a e ha has hah
-  have hv := hh.1.1
-  have hnc := hh.1.2
-  have hΔ := r.1.ΔAC_pos
-  obtain ⟨qa, hqa, hqae, hqah⟩ := emittedAt_iff.mp ha
-  have hxa : r.2.point.HonestAt (r.2.key a.signer) (r.2.cutTime (e + 1)) := by
-    change r.2.point.HonestAt _ (evtTime r e)
-    rw [(head_cast_sends hv hqa hqae).2.1]; exact hqah
-  have hsuba := store_subset_honestBlocks hv
-    (show e + 1 ≤ r.2.events.length by have := emittedAt_lt_length hv ha; omega) hxa
-  obtain ⟨T, hT, hTr⟩ := emitted_target_held hv hqa hqae
-  have hFT := proposerFloorPrev_iff.mp hFB a e ha (by omega) hah T (hsuba hT) hTr
-  have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hQ.1.1).1
-  have hit : evtTime r i = slotStart r Q.slot := Proposed.evtTime_eq_slotStart hQ.1
-  have hwc : r.2.point.HonestAt (r.2.key Q.proposer) (r.2.cutTime i) := fun hf =>
-    hQ.2 (r.2.point.faultyAt_mono ((((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r
-      hv).cutTime_mono i (i + 1) (Nat.le_succ i) hil).trans (by
-        change evtTime r i ≤ _; rw [hit]; linarith only [hΔ])) hf)
-  have hFH : (Reads.atCut r (r.2.key Q.proposer) i).node.fg.F ∈ HonestBlocks r :=
-    store_subset_honestBlocks hv hil.le hwc (Goldilocks.Store.cache_invariants _ _ _ _
-      (AC.nodeChain_iff.mp (Family.nodeChain_atCut r (r.2.key Q.proposer) i)).1).1
-  have h := runExtends_pending_of_anc (honestChildBinds hv hnc) hFH hFT a.target.status
-  rw [hTr] at h
-  exact runExtends_trans hapF h
-
 /-- A refined path from a FULL or EMPTY node never returns to the PENDING node of its own root:
 its first edge goes to a child, of a larger slot. -/
 private theorem status_pending_of_extends_self {n : Nat} {Φ : Frame n}
@@ -478,7 +417,7 @@ private theorem status_pending_of_extends_self {n : Nat} {Φ : Frame n}
 is the cast frame's finalized root, PENDING**: the cast store's finalized block is above the
 proposer's (`proposer_finalized_below_call`), every cast-frame block is above the cast store's
 finalized block, and slots pin the three blocks together. -/
-private theorem farm_of_transfer {g : Time} {s₀ N : Nat} (hh : HealthyRun r g)
+private theorem farm_of_transfer [ep.Stock] {g : Time} {s₀ N : Nat} (hh : HealthyRun r g)
     (hn : 0 < (Model.pubOf r.1).n)
     (run : Goldilocks.Growing.FGLocalRun
       (epbsAC (FGProjection.RunCuts.sp ep r.1 hn)).genesisPayload
@@ -1091,214 +1030,13 @@ private theorem deadline_prefix_core'' {g : Time} {s₀ N : Nat} (hh : HealthyRu
     hy hzq hCS hapq
 
 open Goldilocks Classical in
-/-- **The deadline walk follows the proposer's prefix at a warm proposal, without a seed**
-(`deadline_prefix_of_window` with floor `s₀ + k`): the status, child and end callbacks of an honest
-deadline cast of `Q`, given the eligibility inputs of the cast, the effective carry of the written
-locks of that floor (`hX1`), the proposer's finalized block below the previous slot's honest HEAD
-targets (`hFB`), the cover from a slot-`k` proposer lock (`hSame`), and the cover of an anchor
-below an older proposer lock whose target `effTarget` demotes (`hDemoted`). -/
-theorem deadline_prefix_of_window_warm {g : Time} {s₀ N : Nat} (hh : HealthyRun r g)
-    (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
-    (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
-    (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
-    (hX1 : ∀ l n, WrittenAny r (s₀ + ep.k) (slotStart r N + 2 * r.1.ΔAC) l n →
-      (l.fast = false → ∃ v, n ≤ r.2.events.length ∧ r.2.point.HonestAt v (r.2.cutTime n) ∧
-        l ∈ (Reads.atCut r v n).node.ac.locks) → ∀ a j,
-      EmittedAt r a j → r.2.cutTime (j + 1) ≤ slotStart r N + 2 * r.1.ΔAC → l.slot < a.slot →
-      RunExtends r (effTarget r l) a.target)
-    {i k : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hQk : Q.slot = k + 1)
-    (hQN : Q.slot ≤ N) (hwarm : s₀ + 2 * ep.k ≤ Q.slot)
-    (hFB : ProposerFloorPrev r i Q)
-    {y : V} {j : Nat} {q : Tally (Fintype.card V)} {h : HeadVote (Fintype.card V)}
-    (hq : q ∈ Reads.talliesAt r y j) (hqh : q.emittedHead = some h) (hhs : h.slot = Q.slot)
-    (hy : r.2.point.HonestAt y q.time)
-    {p : Tally (Fintype.card V)} (hp : p ∈ Reads.talliesAt r (r.2.key Q.proposer) i)
-    (hpk : p.kind = .proposer)
-    {A : State (Fintype.card V)} {ap aq : Node} {dp dq : Node → Prop}
-    (hA : WalkInput (Family.params (Reads.atCut r y j)) q false A)
-    (hCS : CastState r y j q h A)
-    (hpd : p.walkDomain = some (ap, dp)) (hqd : q.walkDomain = some (aq, dq))
-    (hFrame : Goldilocks.FrameOK q.frame) (hBound : BoundTree q.frame.tree)
-    (hQu : AC.uniqueProposal (Family.params (Reads.atCut r y j)) A q.frame
-      ((Family.params (Reads.atCut r y j)).slot q.time) Q)
-    (hQV : Q ∈ q.frame.viableHeads)
-    (hapq : ∃ X ∈ q.frame.tree, X.root = ap.root)
-    (hLine : Extends q.frame ap ⟨Q.root, .pending⟩)
-    (hReady : ∀ C ∈ q.frame.tree, Extends q.frame ⟨C.root, .full⟩ ⟨Q.root, .pending⟩ →
-      ReadyPayload C A.holds (fun E => ∃ τ < q.time,
-        (⟨E.slot, E.root, E.payload⟩, τ) ∈ A.observations) id)
-    (hSame : ∀ L ∈ (Reads.atCut r (r.2.key Q.proposer) i).node.ac.locks, L.slot = k →
-      RunExtends r ap L.target →
-      ∃ S E : Finset (Fin (Fintype.card V)),
-        (∀ x ∈ S, x ∈ q.heads.participants ∧
-          (1 < (q.heads.held.filter fun a => a.signer = x).card ∨
-            ∃ a ∈ q.heads.held, a.signer = x ∧ a ∈ q.heads.support ∧
-              Extends q.frame ap a.target)) ∧
-        (∀ x ∈ S, 1 < (q.heads.held.filter fun a => a.signer = x).card → x ∈ E) ∧
-        q.heads.participants.card + E.card < 2 * S.card)
-    (hDemoted : ∀ L ∈ (Reads.atCut r (r.2.key Q.proposer) i).node.ac.locks, L.slot < k →
-      effTarget r L ≠ L.target → RunExtends r ap L.target →
-      ∃ S E : Finset (Fin (Fintype.card V)),
-        (∀ x ∈ S, x ∈ q.heads.participants ∧
-          (1 < (q.heads.held.filter fun a => a.signer = x).card ∨
-            ∃ a ∈ q.heads.held, a.signer = x ∧ a ∈ q.heads.support ∧
-              Extends q.frame ap a.target)) ∧
-        (∀ x ∈ S, 1 < (q.heads.held.filter fun a => a.signer = x).card → x ∈ E) ∧
-        q.heads.participants.card + E.card < 2 * S.card) :
-    let sp := Family.params (Reads.atCut r y j)
-    (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
-      Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
-      chooseStatus q.frame aq (sp.slot q.time) C q.heads
-        (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = st) ∧
-    (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
-      Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
-      let score (E : Beacon sp.n) := q.heads.score (Extends q.frame ⟨E.root, .pending⟩) true
-      (C ∉ q.frame.viableHeads ∨ D.slot = sp.slot q.time ∨
-        q.heads.participants.card < 2 * score D) ∧
-      ∀ E ∈ q.frame.tree, ChildBinds C E st → E ≠ D → score E < score D) ∧
-    (∀ C ∈ q.frame.tree, ap.root = C.root → ap.status ≠ .pending →
-      chooseStatus q.frame aq (sp.slot q.time) C q.heads
-        (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = ap.status) :=
-  deadline_prefix_core hh hnet hb hg hX1 hQ hQk hQN hwarm hq hqh hhs hy hp hpk hA hCS hpd hqd
-    hFrame hBound hQu hQV hapq hLine hReady hSame hDemoted (farm_of_floor hh hQ hQk hFB)
-
-open Goldilocks Classical in
-/-- **The deadline walk follows the proposer's prefix at a warm proposal, without a seed**
-(`deadline_prefix_of_window_warm` with the anchor's line to the proposal derived). When the
-proposer's anchor `ap` is rooted in the cast frame, it is below the proposer's walk head
-(`headWalk_extends`), whose beacon `Q` binds (`proposed_read_walk`), so below `⟨Q, PENDING⟩` in
-the run and then in the cast frame (`runExtends_in_cast`);
-otherwise the three callbacks are vacuous. -/
-theorem deadline_prefix_of_window_warm' {g : Time} {s₀ N : Nat} (hh : HealthyRun r g)
-    (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
-    (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
-    (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
-    (hX1 : ∀ l n, WrittenAny r (s₀ + ep.k) (slotStart r N + 2 * r.1.ΔAC) l n →
-      (l.fast = false → ∃ v, n ≤ r.2.events.length ∧ r.2.point.HonestAt v (r.2.cutTime n) ∧
-        l ∈ (Reads.atCut r v n).node.ac.locks) → ∀ a j,
-      EmittedAt r a j → r.2.cutTime (j + 1) ≤ slotStart r N + 2 * r.1.ΔAC → l.slot < a.slot →
-      RunExtends r (effTarget r l) a.target)
-    {i k : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hQk : Q.slot = k + 1)
-    (hQN : Q.slot ≤ N) (hwarm : s₀ + 2 * ep.k ≤ Q.slot)
-    (hFB : ProposerFloorPrev r i Q)
-    {y : V} {j : Nat} {q : Tally (Fintype.card V)} {h : HeadVote (Fintype.card V)}
-    (hq : q ∈ Reads.talliesAt r y j) (hqh : q.emittedHead = some h) (hhs : h.slot = Q.slot)
-    (hy : r.2.point.HonestAt y q.time)
-    {p : Tally (Fintype.card V)} (hp : p ∈ Reads.talliesAt r (r.2.key Q.proposer) i)
-    (hpk : p.kind = .proposer)
-    {A : State (Fintype.card V)} {ap aq : Node} {dp dq : Node → Prop}
-    (hA : WalkInput (Family.params (Reads.atCut r y j)) q false A)
-    (hCS : CastState r y j q h A)
-    (hpd : p.walkDomain = some (ap, dp)) (hqd : q.walkDomain = some (aq, dq))
-    (hFrame : Goldilocks.FrameOK q.frame) (hBound : BoundTree q.frame.tree)
-    (hQu : AC.uniqueProposal (Family.params (Reads.atCut r y j)) A q.frame
-      ((Family.params (Reads.atCut r y j)).slot q.time) Q)
-    (hQV : Q ∈ q.frame.viableHeads)
-    (hReady : ∀ C ∈ q.frame.tree, Extends q.frame ⟨C.root, .full⟩ ⟨Q.root, .pending⟩ →
-      ReadyPayload C A.holds (fun E => ∃ τ < q.time,
-        (⟨E.slot, E.root, E.payload⟩, τ) ∈ A.observations) id)
-    (hSame : ∀ L ∈ (Reads.atCut r (r.2.key Q.proposer) i).node.ac.locks, L.slot = k →
-      RunExtends r ap L.target →
-      ∃ S E : Finset (Fin (Fintype.card V)),
-        (∀ x ∈ S, x ∈ q.heads.participants ∧
-          (1 < (q.heads.held.filter fun a => a.signer = x).card ∨
-            ∃ a ∈ q.heads.held, a.signer = x ∧ a ∈ q.heads.support ∧
-              Extends q.frame ap a.target)) ∧
-        (∀ x ∈ S, 1 < (q.heads.held.filter fun a => a.signer = x).card → x ∈ E) ∧
-        q.heads.participants.card + E.card < 2 * S.card)
-    (hDemoted : ∀ L ∈ (Reads.atCut r (r.2.key Q.proposer) i).node.ac.locks, L.slot < k →
-      effTarget r L ≠ L.target → RunExtends r ap L.target →
-      ∃ S E : Finset (Fin (Fintype.card V)),
-        (∀ x ∈ S, x ∈ q.heads.participants ∧
-          (1 < (q.heads.held.filter fun a => a.signer = x).card ∨
-            ∃ a ∈ q.heads.held, a.signer = x ∧ a ∈ q.heads.support ∧
-              Extends q.frame ap a.target)) ∧
-        (∀ x ∈ S, 1 < (q.heads.held.filter fun a => a.signer = x).card → x ∈ E) ∧
-        q.heads.participants.card + E.card < 2 * S.card) :
-    let sp := Family.params (Reads.atCut r y j)
-    (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
-      Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
-      chooseStatus q.frame aq (sp.slot q.time) C q.heads
-        (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = st) ∧
-    (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
-      Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
-      let score (E : Beacon sp.n) := q.heads.score (Extends q.frame ⟨E.root, .pending⟩) true
-      (C ∉ q.frame.viableHeads ∨ D.slot = sp.slot q.time ∨
-        q.heads.participants.card < 2 * score D) ∧
-      ∀ E ∈ q.frame.tree, ChildBinds C E st → E ≠ D → score E < score D) ∧
-    (∀ C ∈ q.frame.tree, ap.root = C.root → ap.status ≠ .pending →
-      chooseStatus q.frame aq (sp.slot q.time) C q.heads
-        (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = ap.status) :=
-  deadline_prefix_core' hh hnet hb hg hX1 hQ hQk hQN hwarm hq hqh hhs hy hp hpk hA hCS hpd hqd
-    hFrame hBound hQu hQV hReady hSame hDemoted (farm_of_floor hh hQ hQk hFB)
-
-open Goldilocks Classical in
-/-- **The deadline walk follows the proposer's prefix at a warm proposal, without a seed**
-(`deadline_prefix_of_frameWindow` with floor `s₀ + k`: `deadline_prefix_of_window_warm'` with the
-cover from a slot-`k` proposer lock, `deadline_prefix_same_slot_cover`). Named inputs: the
-effective carry of the written locks of floor `s₀ + k` (`hX1`), the proposer's floor `hFB`, and
-the cover of an anchor below a demoted older proposer lock (`hDemoted`). -/
-theorem deadline_prefix_of_frameWindow_warm {g : Time} {s₀ N : Nat} (hh : HealthyRun r g)
-    (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
-    (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
-    (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
-    (hX1 : ∀ l n, WrittenAny r (s₀ + ep.k) (slotStart r N + 2 * r.1.ΔAC) l n →
-      (l.fast = false → ∃ v, n ≤ r.2.events.length ∧ r.2.point.HonestAt v (r.2.cutTime n) ∧
-        l ∈ (Reads.atCut r v n).node.ac.locks) → ∀ a j,
-      EmittedAt r a j → r.2.cutTime (j + 1) ≤ slotStart r N + 2 * r.1.ΔAC → l.slot < a.slot →
-      RunExtends r (effTarget r l) a.target)
-    {i k : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hQk : Q.slot = k + 1)
-    (hQN : Q.slot ≤ N) (hwarm : s₀ + 2 * ep.k ≤ Q.slot)
-    (hFB : ProposerFloorPrev r i Q)
-    {y : V} {j : Nat} {q : Tally (Fintype.card V)} {h : HeadVote (Fintype.card V)}
-    (hq : q ∈ Reads.talliesAt r y j) (hqh : q.emittedHead = some h) (hhs : h.slot = Q.slot)
-    (hy : r.2.point.HonestAt y q.time)
-    {p : Tally (Fintype.card V)} (hp : p ∈ Reads.talliesAt r (r.2.key Q.proposer) i)
-    (hpk : p.kind = .proposer)
-    {A : State (Fintype.card V)} {ap aq : Node} {dp dq : Node → Prop}
-    (hA : WalkInput (Family.params (Reads.atCut r y j)) q false A)
-    (hCS : CastState r y j q h A)
-    (hpd : p.walkDomain = some (ap, dp)) (hqd : q.walkDomain = some (aq, dq))
-    (hFrame : Goldilocks.FrameOK q.frame) (hBound : BoundTree q.frame.tree)
-    (hQu : AC.uniqueProposal (Family.params (Reads.atCut r y j)) A q.frame
-      ((Family.params (Reads.atCut r y j)).slot q.time) Q)
-    (hQV : Q ∈ q.frame.viableHeads)
-    (hReady : ∀ C ∈ q.frame.tree, Extends q.frame ⟨C.root, .full⟩ ⟨Q.root, .pending⟩ →
-      ReadyPayload C A.holds (fun E => ∃ τ < q.time,
-        (⟨E.slot, E.root, E.payload⟩, τ) ∈ A.observations) id)
-    (hDemoted : ∀ L ∈ (Reads.atCut r (r.2.key Q.proposer) i).node.ac.locks, L.slot < k →
-      effTarget r L ≠ L.target → RunExtends r ap L.target →
-      ∃ S E : Finset (Fin (Fintype.card V)),
-        (∀ x ∈ S, x ∈ q.heads.participants ∧
-          (1 < (q.heads.held.filter fun a => a.signer = x).card ∨
-            ∃ a ∈ q.heads.held, a.signer = x ∧ a ∈ q.heads.support ∧
-              Extends q.frame ap a.target)) ∧
-        (∀ x ∈ S, 1 < (q.heads.held.filter fun a => a.signer = x).card → x ∈ E) ∧
-        q.heads.participants.card + E.card < 2 * S.card) :
-    let sp := Family.params (Reads.atCut r y j)
-    (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
-      Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
-      chooseStatus q.frame aq (sp.slot q.time) C q.heads
-        (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = st) ∧
-    (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
-      Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
-      let score (E : Beacon sp.n) := q.heads.score (Extends q.frame ⟨E.root, .pending⟩) true
-      (C ∉ q.frame.viableHeads ∨ D.slot = sp.slot q.time ∨
-        q.heads.participants.card < 2 * score D) ∧
-      ∀ E ∈ q.frame.tree, ChildBinds C E st → E ≠ D → score E < score D) ∧
-    (∀ C ∈ q.frame.tree, ap.root = C.root → ap.status ≠ .pending →
-      chooseStatus q.frame aq (sp.slot q.time) C q.heads
-        (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = ap.status) :=
-  deadline_prefix_core'' hh hnet hb hg hX1 hQ hQk hQN hwarm hq hqh hhs hy hp hpk hA hCS hpd hqd
-    hFrame hBound hQu hQV hReady hDemoted (farm_of_floor hh hQ hQk hFB)
-
-open Goldilocks Classical in
 /-- **The deadline walk follows the proposer's prefix at a warm proposal's deadline cast, with no
 floor input**: `deadline_prefix_of_frameWindow_warm` without the proposer's floor `hFB`, for a cast
 at the deadline `ts(Q.slot) + Δ`. When the proposer's anchor is its finalized root, or a lock
 target moved to it, and is rooted in the cast frame, it is the cast frame's finalized root
 (`anchor_eq_castFrameF`, from `proposer_finalized_below_call`), and every callback is vacuous. -/
-theorem deadline_prefix_of_frameWindow_warm_at {g : Time} {s₀ N : Nat} (hh : HealthyRun r g)
+theorem deadline_prefix_of_frameWindow_warm_at [ep.Stock] {g : Time} {s₀ N : Nat}
+    (hh : HealthyRun r g)
     (hn : 0 < (Model.pubOf r.1).n)
     (run : Goldilocks.Growing.FGLocalRun
       (epbsAC (FGProjection.RunCuts.sp ep r.1 hn)).genesisPayload

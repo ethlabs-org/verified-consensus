@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
+import ConsensusLean.Lemmas.Model.Objects
 
 public section
 
@@ -7,7 +8,23 @@ public section
 
 `Family.publish` is `Family.transition` with the forwarding state updated: every other field
 agrees (`publish_node`, …). A queued forwarding wrapper becomes a `forward` or `messageForward`
-candidate (`Family.forwardCandidate`): never an item, an AC message or an FG attestation. -/
+candidate (`Family.forwardCandidate`): never an item, an AC message or an FG attestation.
+`Wire.attObj_mem_parts`: a block's object has the bare object of each of its attestations as a
+part. -/
+
+namespace Consensus.EpbsGoldilocks.Wire
+
+/-- A block object that carries exactly its contents has the bare object of each attestation of the
+block as a part. -/
+theorem attObj_mem_parts {n : Nat} {o : Object n} {k : Fin n} {i : Item n}
+    {env : Option (Envelope n)} (hc : o.carried = Wire.carried k i env)
+    {a : Goldilocks.FG.Att n} (ha : a ∈ i.atts) : attObj a ∈ o.parts :=
+  Model.Obj.Contains.step (by
+    rw [hc]
+    exact List.mem_append_left _ (List.mem_append_left _
+      (List.mem_append_right _ (List.mem_map_of_mem ha)))) (Model.Obj.Contains.refl _)
+
+end Consensus.EpbsGoldilocks.Wire
 
 namespace Consensus.EpbsGoldilocks.Family
 
@@ -18,8 +35,6 @@ variable {ep : EpbsParams} {p : Model.Public} (L : Local ep p) (o : Option (Wire
 
 theorem publish_node : (publish L o r).node = (transition L r).node := rfl
 theorem publish_outbox : (publish L o r).outbox = (transition L r).outbox := rfl
-theorem publish_key : (publish L o r).key = L.key := rfl
-theorem publish_time : (publish L o r).time = L.time := rfl
 theorem publish_pending : (publish L o r).pending = L.pending := rfl
 theorem publish_seen : (publish L o r).seen = L.seen := rfl
 
@@ -42,8 +57,7 @@ theorem publish_closed (P : Wire.Object p.n → Prop)
     (hw : ∀ w ∈ L.wrappers, P w.2) (hf : ∀ f ∈ L.forwards, ∀ x ∈ f.2.2, P x)
     (ho : ∀ x, o = some x → P x)
     (hown : ∀ l, Goldilocks.Cut.ac l ∈ r.2 → ∀ e ∈ l.emits,
-      P (.mk (.signed L.key (Wire.msgRole e.msg)) (.data (.ac e.msg))
-        (L.seen.filter fun o => o.auth ≠ .none))) :
+      P (Wire.acObj L.key e.msg)) :
     (∀ w ∈ (publish L o r).wrappers, P w.2) ∧
       ∀ f ∈ (publish L o r).forwards, ∀ x ∈ f.2.2, P x := by
   classical
@@ -160,12 +174,6 @@ theorem mem_outbox_of_mem_drain {os : List (Candidate n)} {fs : List (Forward n)
     (h : (Model.Msg.data (.ac m), cs) ∈ os ++ fs.map forwardCandidate) :
     (Model.Msg.data (.ac m), cs) ∈ os :=
   (List.mem_append.mp h).resolve_right not_mem_forwards_ac
-
-/-- An item among a duty's drained candidates comes from its outbox. -/
-theorem mem_outbox_of_mem_drain_item {os : List (Candidate n)} {fs : List (Forward n)}
-    {i : Wire.Item n} {cs : List (Wire.Object n)}
-    (h : (Model.Msg.item i, cs) ∈ os ++ fs.map forwardCandidate) : (Model.Msg.item i, cs) ∈ os :=
-  (List.mem_append.mp h).resolve_right not_mem_forwards_item
 
 end Consensus.EpbsGoldilocks.Family
 

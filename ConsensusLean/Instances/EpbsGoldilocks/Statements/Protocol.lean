@@ -21,8 +21,8 @@ def epbsContract (ep : EpbsParams) : Contract ProgressReq where
     (fun _ X => 40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75)
     (fun cap X => if cap = .final then 4 * ((X : Nat) + 3 * ep.fgSlots) + 1
       else 4 * (X : Nat) + 6) with
-    η := 12 * ep.k + 7, recovery := 9, fgDelay := ⟨4 * ep.fgSlots - 6, by
-      have := ep.two_le_fgSlots; omega⟩, ahead := 5, committeeAhead := 5 }
+    η := 12 * ep.k + 7, recovery := 9, slowDelay := ep.fgDelay, ahead := 5,
+    committeeAhead := 5 }
   progress := fun cap X => .recur { gap := X, hold := 1, pattern := if cap = .final then
     ⟨[0, ep.fgSlots, 2 * ep.fgSlots, 3 * ep.fgSlots], by simp⟩ else Pattern.single }
 
@@ -99,7 +99,12 @@ def ReadyRead (r : (epbsSystem ep V).Run) (v : V) (t : Time) : Prop :=
   0 ≤ t ∧ t ≤ r.2.horizon ∧ r.2.point.Ready ((epbsSystem ep V).cDur (epbsContract ep) r) v t
 
 /-- Healthy through the duty, with the honest ready nodes agreeing on finalized root and
-unlocked anchor at the start of the slot. Neither the new block nor its status is assumed. -/
+unlocked anchor at the start of the slot. Neither the new block nor its status is assumed.
+Under the message rules, in which no message carries history, its `seen` clause promises little.
+A signed object recorded even though refused can keep `AlignedStart` false at later slots: it
+suffices that two nodes are ready at slot start, the first has recorded it by `t−ΔAC−1` and the
+second still lacks it at `t−1`. The clause should be restricted to objects the node handled
+before payments are revived. -/
 def AlignedStart (r : (epbsSystem ep V).Run) (s : Nat) : Prop :=
   let t : Time := 4 * r.1.ΔAC * s
   (∃ gst, gst ≤ t-r.1.ΔAC ∧
@@ -118,10 +123,10 @@ def AlignedStart (r : (epbsSystem ep V).Run) (s : Nat) : Prop :=
       (Φ.F.root, anchor, {y : Node | Extends Φ y anchor})
     pins v = pins w
 
-/-- Every honest assigned signer releases a HEAD vote extending the candidate before 2Δ;
-the signing view, not the receiver's wildcard score or a confirmed record, tests extension. -/
+/-- Every honest assigned signer releases a HEAD extending the candidate by Δ in its signing
+view. Only optimistic reads require the vote in every ready reader's support before 2Δ. -/
 def PromptHeads (r : (epbsSystem ep V).Run) (s : Nat) (x : Node)
-    (full : Option (Beacon (Fintype.card V)) := none) : Prop :=
+    (requireArrival : Bool := true) : Prop :=
   let t : Time := 4*r.1.ΔAC*s
   ∀ k ∈ r.2.sel (.c1 s), r.2.point.HonestAt (r.2.key k) (t+2*r.1.ΔAC) →
     ∃ i u o, ∃ a : HeadVote (Fintype.card V), t ≤ u ∧ u ≤ t+r.1.ΔAC ∧
@@ -129,16 +134,15 @@ def PromptHeads (r : (epbsSystem ep V).Run) (s : Nat) (x : Node)
       Wire.authentic o (.head a) ∧ a.signer = k ∧ a.slot = s ∧
       ∃ q ∈ Reads.talliesAt r (r.2.key k) i, q.kind = .voter ∧ q.emittedHead = some a ∧
         q.time = u ∧ Extends q.frame x a.target ∧
-        (∀ b, full = some b → ∃ p, q.ptc = some p ∧ directMajority b p) ∧
-        ∀ w, ReadyRead ep r w (t+2*r.1.ΔAC) →
+        (requireArrival = true → ∀ w, ReadyRead ep r w (t+2*r.1.ΔAC) →
           ∃ z, t ≤ z ∧ z < t+2*r.1.ΔAC ∧
             let L := localAt ep r w z
-            a ∈ (L.node.ac.headView (Goldilocks.Node.frame L.node) s ⊤).support
+            a ∈ (L.node.ac.headView (Goldilocks.Node.frame L.node) s ⊤).support)
 
-/-- Stock Healthy batch premise at one slot for the indicated candidate. -/
+/-- C1 fault bound and prompt votes for the candidate, without a slot-start agreement premise. -/
 def HealthyBatch (r : (epbsSystem ep V).Run) (s den : Nat) (x : Node)
-    (full : Option (Beacon (Fintype.card V)) := none) : Prop :=
-  AlignedStart ep r s ∧ HeadFaultBound ep r s den r.2.horizon ∧ PromptHeads ep r s x full
+    (requireArrival : Bool := true) : Prop :=
+  HeadFaultBound ep r s den r.2.horizon ∧ PromptHeads ep r s x requireArrival
 
 /-- Healthy synchrony covers every reader's catch-up window before this optimistic batch starts. -/
 def RecoveredBatchStart (r : (epbsSystem ep V).Run) (j : Nat) : Prop :=
@@ -165,11 +169,19 @@ def DrainedAt (r : (epbsSystem ep V).Run) (g a : Time) (u : Nat) (z : Time) : Pr
   (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r ∧
   ResetPremisesUpTo ep r g a z ∧ drainTime ep r a ≤ u ∧ z ≤ r.2.horizon
 
+/-- The reset and timing facts for inclusion. Healthy supplies the service facts of `DrainedAt`. -/
+def DrainWindow (r : (epbsSystem ep V).Run) (g a : Time) (u : Nat) (z : Time) : Prop :=
+  ep.fgSlots ≤ ep.timeout ∧ g ≤ 4*r.1.ΔAC*u - r.1.ΔAC ∧
+  (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r ∧
+  IsReset r g a ∧ a ≤ z ∧
+  (∃ k < r.2.events.length, resetCut r g < evtTime r k ∧ evtTime r k ≤ z) ∧
+  drainTime ep r a ≤ u ∧ z ≤ r.2.horizon
+
 def FGDrained (r : (epbsSystem ep V).Run) (u : Nat) (z : Time) : Prop :=
-  ∃ g a, DrainedAt ep r g a u z
+  ∃ g a, DrainWindow ep r g a u z
 
 def RecoveredDrained (r : (epbsSystem ep V).Run) (u : Nat) (z : Time) : Prop :=
-  ∃ g a, DrainedAt ep r g a u z ∧
+  ∃ g a, DrainWindow ep r g a u z ∧
     max g 0 ≤ max 0 (4*r.1.ΔAC*u - (epbsSystem ep V).cDur (epbsContract ep) r - 1)
 
 /-- The bid's honest builder released the binding signed envelope in the proposal's first delay. -/
@@ -179,6 +191,11 @@ def PromptRelease (r : (epbsSystem ep V).Run) (b : Beacon (Fintype.card V)) : Pr
   ∃ P o u, t ≤ u ∧ u ≤ t+r.1.ΔAC ∧ r.2.point.HonestAt v u ∧
     r.2.releases v o u ∧ o.msg = .data (.ac (.envelope P)) ∧ Wire.authentic o (.envelope P) ∧
       P.Binds b id
+
+/-- An honest node holds a binding envelope at a represented cut by the first deadline. -/
+def PromptEnvelope (r : (epbsSystem ep V).Run) (b : Beacon (Fintype.card V)) : Prop :=
+  ∃ v i P, i ≤ r.2.events.length ∧ r.2.cutTime i ≤ 4 * r.1.ΔAC * b.slot + r.1.ΔAC ∧
+    r.2.point.HonestAt v (r.2.cutTime i) ∧ (Reads.atCut r v i).node.ac.holds P ∧ P.Binds b id
 
 /-- G4(a): the stock correctness statement, on every valid run of the direct family, with no
 availability restriction. A payload is available to a node once the node has received its
@@ -203,11 +220,10 @@ def EpbsSafetyUnrestricted : Prop :=
 
 /-- A slot-(s+1) optimistic HEAD batch confirms the status strictly before its 2Δ cut.
 The read is in that batch's slot, not a prior read of the same bid. -/
-def OptimisticFullRead (r : (epbsSystem ep V).Run) (b : Beacon (Fintype.card V))
-    (full : Option (Beacon (Fintype.card V)) := none) : Prop :=
+def OptimisticFullRead (r : (epbsSystem ep V).Run) (b : Beacon (Fintype.card V)) : Prop :=
   let Δ := r.1.ΔAC
   let t : Time := 4 * Δ * b.slot
-  HealthyBatch ep r (b.slot+1) 4 ⟨b.root,.full⟩ full → RecoveredDrained ep r (b.slot+1) (t+6*Δ) →
+  HealthyBatch ep r (b.slot+1) 4 ⟨b.root,.full⟩ → RecoveredDrained ep r (b.slot+1) (t+6*Δ) →
     r.2.point.HonestAt (r.2.key b.proposer) (t+Δ) →
     ∀ v, ReadyRead ep r v (t + 6*Δ) →
     (∀ d, t + 4*Δ ≤ d → d ≤ t + 6*Δ → r.1.awake v d = true ∧
@@ -222,10 +238,11 @@ def ProposalReads (r : (epbsSystem ep V).Run) : Prop := ∀ i b, Proposed ep r i
   let t : Time := 4 * Δ * b.slot
   let beacon : Node := ⟨b.root,.pending⟩
   ReadyRead ep r (r.2.key b.proposer) t →
-  (((HealthyBatch ep r b.slot 3 beacon ∧ FGDrained ep r b.slot (t+6*Δ) ∧
-    r.2.point.HonestAt (r.2.key b.proposer) (t+Δ)) ∨
-    ((epbsSystem ep V).Sleepy (epbsProgress ep V).toExternal (epbsContract ep) r ∧
-      r.2.point.HonestAt (r.2.key b.proposer) (t+Δ))) →
+  (∀ z, t + 6*Δ ≤ z → FGDrained ep r b.slot z →
+    r.2.point.HonestAt (r.2.key b.proposer) (t+Δ) →
+    ∀ v, ReadyRead ep r v z → ∃ status, OnChain ep r .confirmed v z b status) ∧
+  ((epbsSystem ep V).Sleepy (epbsProgress ep V).toExternal (epbsContract ep) r →
+    r.2.point.HonestAt (r.2.key b.proposer) (t+Δ) →
     ∀ v, ReadyRead ep r v (t + 6*Δ) →
     (∃ status, OnChain ep r .confirmed v (t + 6*Δ) b status)) ∧
   (HealthyBatch ep r b.slot 4 beacon → RecoveredDrained ep r b.slot (t+2*Δ) →
@@ -236,26 +253,22 @@ def ProposalReads (r : (epbsSystem ep V).Run) : Prop := ∀ i b, Proposed ep r i
       AC.joined (Family.params L) L.node.ac d) →
     ∃ u, t ≤ u ∧ u < t + 2*Δ ∧ HonestRead r v u ∧
       (∃ status, OnChain ep r .confirmed v u b status)) ∧
-  (PromptRelease ep r b → OptimisticFullRead ep r b (some b)) ∧
-  (PromptRelease ep r b → HealthyBatch ep r (b.slot+1) 3 ⟨b.root,.full⟩ (some b) →
+  (PromptEnvelope ep r b → OptimisticFullRead ep r b) ∧
+  (PromptEnvelope ep r b → HealthyBatch ep r (b.slot+1) 3 ⟨b.root,.full⟩ false →
     FGDrained ep r (b.slot+1) (t+10*Δ) → r.2.point.HonestAt (r.2.key b.proposer) (t+Δ) →
     ∀ v, ReadyRead ep r v (t + 10*Δ) → OnChain ep r .confirmed v (t + 10*Δ) b .full)
 
-/-- Honest proposals meet the regular and optimistic read bounds on every valid excuse-free run,
-but each row is conditional on its premises; none is derived from the network model. Every row
-needs the proposer ready at the slot start and honest at `t + Δ`. The Healthy and optimistic rows
-need `HealthyBatch`: `AlignedStart` (Healthy from a GST at most `t − Δ`, honest assigned seats
-ready, ready readers sharing earlier signed objects and agreeing on finalized root and unlocked
-anchor), `HeadFaultBound` (fewer than a third, or for optimistic rows a quarter, of the slot's C1
-seats faulty) and `PromptHeads` (each honest assigned seat releases by `t + Δ` a HEAD vote
-extending the candidate, in every ready reader's resolved HEAD support before `t + 2Δ`; for FULL,
-with a direct PTC majority in its tally). They also need `FGDrained` or `RecoveredDrained`
-(`fgSlots ≤ timeout`, processing service after GST through the read, catch-up within `2Δ`, no
-honest restart after `max GST 0` through the read, and an FG reset at least `2k + 5` slots before
-the batch; for optimistic reads, GST before the readers' catch-up window). The Sleepy alternative
-replaces these with the Sleepy regime. The FULL rows also need `PromptRelease` (the honest builder
-releases the binding envelope by `t + Δ`), and optimistic readers must be awake and AC-joined
-throughout their window. -/
+/-- On every valid excuse-free run the proposer must be ready at slot start `t` and honest at
+`t + Δ`. The beacon appears at every ready read from `t + 6Δ` covered by `FGDrained` (Healthy,
+`fgSlots ≤ timeout`, GST by one delay before the slot and an FG reset at least `2k + 5` slots
+earlier), or at `t + 6Δ` under Sleepy. Neither regular beacon row needs a prompt batch.
+
+Both FULL rows require an honest holder of the binding envelope by `t + Δ` and prompt next-slot
+HEADs extending FULL. The regular FULL read at `t + 10Δ` needs the drain for that next slot and
+fewer than a third faulty C1 seats. Optimistic reads (beacon in the proposal slot, FULL in the
+next) require a recovered drain, fewer than a quarter faulty C1 seats and prompt extending HEADs
+in every ready reader's resolved support strictly before the slot's two-delay cutoff. The reader
+must be ready at the cutoff and awake and AC-joined throughout the window. -/
 def HonestProposalIncludedConfirmed : Prop := ∀ r,
   (epbsSystem ep V).Valid r → ¬ (epbsSystem ep V).Excuse r → ProposalReads ep r
 

@@ -27,7 +27,8 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 lines): in a drained admissible run, for an honest proposal `Q` of a slot at least the drained slot
 whose first delay ends by `z`, every slow lock of an honest node at a cut before `ts(Q)`, of slot
 between `Q.slot − k` and `Q.slot − 2`, has its target below `⟨Q, PENDING⟩`. -/
-theorem slowLock_runExtends_proposal_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+theorem slowLock_runExtends_proposal_of_drained [ep.Stock] [Nonempty V]
+    (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop}
     (hAdm : Relayed r avail) {i : Nat} {Q : Beacon (Fintype.card V)}

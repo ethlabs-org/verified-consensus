@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Outbox
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.HandlerFields
+import ConsensusLean.Lemmas.Model.Credentials
 
 public section
 
@@ -268,7 +269,8 @@ theorem stateAt_voteMember (hv : rho.ExecutionValid) (v : V) :
       rw [hr]
       simp only [VoteBinding.installVote, hp]
       exact (decide_eq_true (poll_selected S rho hv v)).symm
-    | some k => exact S.vote.installVote_mayVote (by simp [hp]) _ _ s
+    | some k =>
+      exact (S.vote.installVote_mayVote (by simp [hp]) _ _ s).trans (rho.membership_own_isSome v _)
   | i + 1 => by
     match he : rho.events[i]? with
     | none => rw [stateAt_succ_none S rho hn v he]; exact stateAt_voteMember hv v i

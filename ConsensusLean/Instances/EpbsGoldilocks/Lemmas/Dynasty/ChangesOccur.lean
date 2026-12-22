@@ -53,12 +53,12 @@ theorem epbs_changesOccur (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq 
     change 1 ≤ 4 * ep.k - 5
     omega
   refine changesOccur_of hn (by change 1 ≤ 19; decide) hb ho (Correct.room_population hr)
-    fun E haw hΔ hΔF => ⟨fun rho hv hc => ?_, rows E, fun m hm => ?_,
+    fun E haw hΔ => ⟨fun rho hv hc => ?_, rows E, fun m hm => ?_,
       fun rho hv hcau hrel v i c h ha => epbs_submitted rho hn hcau hrel h ha⟩
   · exact (epbs_link rho hn hv hc).nodeFacts hv ho.β_eq.le (dynasty.quorum_rule _ _).symm
       (fun _ _ h => epbs_head rho hn hv hc h) fun _ _ h => epbs_starts rho hn hv h
   · obtain ⟨C, hC⟩ := lead_selection (withDynasties ep) E
-    exact Shape.exists_awakeRun_of ho haw hΔ hΔF C hC hm
+    exact Shape.exists_awakeRun_of ho haw hΔ C hC hm
 
 end Consensus.EpbsGoldilocks
 end

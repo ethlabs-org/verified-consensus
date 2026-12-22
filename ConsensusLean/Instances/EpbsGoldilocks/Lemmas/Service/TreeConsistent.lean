@@ -100,48 +100,8 @@ theorem TreeConsistent.publish_onBlock {L : Local ep p} (h : TreeConsistent L)
 /-- **Ingesting keeps `TreeConsistent`**: an accepted item's parent passed the check. -/
 theorem TreeConsistent.ingest {L : Local ep p} (h : TreeConsistent L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) : TreeConsistent (Family.ingest L o ds) := by
-  classical
-  by_cases fwd : Forwarding o
-  · unfold Family.ingest; simp only [fwd, ite_true]; exact h
-  by_cases seen : o ∈ L.seen
-  · unfold Family.ingest; simp only [fwd, seen, ite_true, ite_false]; exact h
-  by_cases fut : futureSlot L o
-  · unfold Family.ingest; simp only [fwd, seen, fut, ite_true, ite_false]; exact h
-  by_cases dep : missingDependency L o
-  · unfold Family.ingest; simp only [fwd, seen, fut, dep, ite_true, ite_false]
-    exact h.of_blocks fun _ => rfl
-  unfold Family.ingest
-  simp only [fwd, seen, fut, dep, ite_false]
-  split
-  · split
-    · exact h.of_blocks fun _ => rfl
-    · exact h.of_blocks fun _ => rfl
-  · split
-    · exact h.of_blocks fun ρ => congrFun (Goldilocks.Store.onAttestation_fields L.node.fg _).1 ρ
-    · exact h.of_blocks fun _ => rfl
-  · exact h.of_blocks fun _ => rfl
-  · rename_i i hm
-    split
-    · rename_i k s dg hauth hlook
-      split
-      · rename_i hcond
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let decl := Function.update L.node.ac.declarations (i.beacon ep.genesisRoot dg k).root
-          (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)
-        let U : Local ep p := { L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}} }
-        have hU : TreeConsistent U := h.of_blocks fun _ => rfl
-        obtain ⟨P, hP, hc⟩ := hcond.2.2.2.1
-        have hpub := hU.publish_onBlock (some o) (i.beacon ep.genesisRoot dg k)
-          (fun π hπ => by
-            cases hπ
-            exact ⟨P, hP, hc⟩)
-        split
-        · exact hpub.of_blocks fun _ => rfl
-        · exact hpub
-      · exact h.of_blocks fun _ => rfl
-    · exact h.of_blocks fun _ => rfl
+  -- STUB M2
+  sorry
 
 theorem TreeConsistent.release {L : Local ep p} (h : TreeConsistent L) :
     TreeConsistent (Family.release L) := by

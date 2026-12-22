@@ -17,7 +17,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable.Results
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 
 public section
 
@@ -297,7 +297,7 @@ leaf of the proposal height, stock `hj_lt_of_isViable` and `hmax_pred_le_of_isVi
 logged accepted block cut whose block `B` has a parent `D` held and viable in the store before
 the cut, and carries every row of that store's `proposalAttestations` for `D`, the store after
 the cut puts `B` at height at least `hmax - 1` and above `hj` of the store before. -/
-theorem accepted_proposal_height {y : V} {i p : Nat}
+theorem accepted_proposal_height [ep.Stock] {y : V} {i p : Nat}
     {e : LogEntry (Family.params (Reads.atCut r y i))} (he : (eventLog r y i)[p]? = some e)
     {B D : Beacon (Fintype.card V)} (hc : e.cut = .fg (.block B true))
     (hp : B.parent = some D.root) (hD : D ∈ (fgBeforeCall r y i p).tree)

@@ -1,7 +1,6 @@
 module
 public import ConsensusLean.Lemmas.Model.Canonical.Construction
 public import ConsensusLean.Lemmas.Model.Truncate
-public import ConsensusLean.Lemmas.Model.VoteVerification
 
 public section
 
@@ -15,13 +14,11 @@ meets the L0 acceptance interface `System.Adequate`:
   `Fintype.equivFin` and, per role, a selection from `SelSpec.admits_exists`;
 * coverage (`sysOf_covers`), from `canonical_run_eager`: every point with `0 ≤ horizon`, PKI,
   admissible selection and GST `g` has a valid run whose log is eager from `g`,
-  with the standard lawful vote issuer and verifier (`stdIssue`, `stdVerify`, from the
-  protocol's token cover) for that same selection;
   with an injective hash (items are countable, so one exists) it has no hash
   collision, hence no excuse; its point and external data are the given ones,
   so progress carries over unchanged;
 * prefix closure, from `Run.truncate`: the truncation at `b` is valid, is the
-  L0 prefix of the run, and has the same PKI, selection, issuer and verifier; progress carries
+  L0 prefix of the run, and has the same PKI, selection and membership proofs; progress carries
   over by `Progress.shrink` (the horizon shrinks to `b`). -/
 
 namespace Consensus.Model
@@ -65,13 +62,11 @@ theorem sysOf_covers {Prog : Type} (Y : Progress (sysOf O F V) Prog)
   cases hY
   obtain ⟨key, sel⟩ := e
   obtain ⟨hash, hinj⟩ := Countable.exists_injective_nat (protoOf F p.env).Item
-  -- the standard lawful vote issuer and verifier, for this selection
   obtain ⟨events, hvalid, heager, hcau⟩ :=
     canonical_run_eager O F V p.env p.faultyAt p.faultyAt_mono p.horizon hp
-      key sel he p.submit hash (stdIssue F p.env) (stdVerify F p.env sel)
-      (fun _ => Run.voteVerification_std _ rfl rfl) g
+      key sel he p.submit hash (fun _ _ _ => 0) g
   refine ⟨⟨p.env, Run.mk p.faultyAt p.faultyAt_mono p.horizon
-    events key sel p.submit _ hash (stdIssue F p.env) (stdVerify F p.env sel)⟩,
+    events key sel p.submit _ hash (fun _ _ _ => 0)⟩,
     hvalid, ?_, hcau, rfl, rfl, sysOf_eagerFrom _ heager, (fun _ _ _ _ h => h), fun _ => rfl⟩
   rintro ⟨x, y, hxy, -, -, hh⟩
   exact hxy (hinj hh)

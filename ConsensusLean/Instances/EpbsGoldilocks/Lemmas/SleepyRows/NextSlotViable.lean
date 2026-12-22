@@ -43,23 +43,6 @@ namespace Consensus.EpbsGoldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
-/-- **Fewer than half the validators are faulty at the horizon of a Sleepy run.** -/
-theorem sleepy_faults_half (hrun : SleepyRun r) (h0 : 0 ≤ r.2.horizon) :
-    2 * r.2.point.faultCount r.2.horizon < Fintype.card V :=
-  FGBudget.sleepy_faultCount_half hrun h0
-
-/-- **The finalized block is comparable with a node compatible with every earlier event.** -/
-theorem finalized_comparable (hrun : SleepyRun r) (hfr : AnchoredFrames r) {v : V} {j : Nat}
-    (hj : HonestCut r v j) {b : Node}
-    (hP : ∀ x, EventWithin r j x → CompatibleNodes r x b)
-    (hgb : RunExtends r ⟨ep.genesisRoot, .pending⟩ b) :
-    NodesComparable r ⟨(Reads.atCut r v j).node.fg.F.root, .pending⟩ b := by
-  rcases (hfr v j hj).1 with hg | ⟨x, hx, hFx⟩
-  · rw [hg]; exact nodesComparable_iff.mpr (Or.inl hgb)
-  · rcases hP x hx with hxb | hbx
-    · exact nodesComparable_iff.mpr (Or.inl (runExtends_trans hFx hxb))
-    · exact nodesComparable_of_common hrun.1.1 hrun.1.2 hFx hbx
-
 open Goldilocks in
 /-- **An FG row released by a horizon-honest signer at an event before `N` names a block
 comparable with `b`**, when every event before `N` is compatible with `b` and every lock of an
@@ -125,7 +108,7 @@ open Goldilocks in
 `B₀` be stored by the caster at a cut `k ≤ j`, above the cast frame's root, every event before
 the cast's event `j` be compatible with `⟨B₀, PENDING⟩`. Then the cast frame holds `B₀`'s copy
 and a viable head of the whole frame above it. -/
-theorem cast_proposal_viable (hrun : SleepyRun r) {v : V} {j : Nat}
+theorem cast_proposal_viable [ep.Stock] (hrun : SleepyRun r) {v : V} {j : Nat}
     (hjl : j < r.2.events.length) (hvh : r.2.point.HonestAt v (r.2.cutTime (j + 1)))
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
     {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a)

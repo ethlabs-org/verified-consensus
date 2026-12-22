@@ -30,31 +30,6 @@ namespace Consensus.EpbsGoldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
-/-- **The status step of the written locks of floor `σ`, with no seed.** -/
-theorem statusCarryStepIH_writtenAny_warm {g z : Time} {σ : Nat} (hh : HealthyRun r g)
-    (hn : NetService r g z) (hzH : z ≤ r.2.horizon) (hCH : CommitteeHonestHalf r σ)
-    (hσ1 : 1 ≤ σ) (hgσ : g ≤ slotStart r (σ - 1))
-    (hFin : StatusFinalCase r (WrittenAny r σ z) z)
-    (hD : StatusDomainInput r (WrittenAny r σ z) z)
-    (hA : StatusAnchorInputIH r (WrittenAny r σ z) z) :
-    StatusCarryStepIH r (WrittenAny r σ z) z := by
-  have hv := hh.1.1
-  have hnc := hh.1.2
-  have hC : RefinedCountedBefore r (WrittenAny r σ z) :=
-    refinedCountedBefore_iff.mpr fun l n hl => by
-      obtain ⟨hR, a, j, hj, ha, has, hla, -⟩ :=
-        writtenAny_counted hv hnc hn hzH hh.2.2 hCH hσ1 hgσ hl
-      exact ⟨hR, a, j, hj, ha, has, hla⟩
-  have hReady := statusReadyInput_writtenAny hh hn hzH hCH hσ1 hgσ
-  rw [statusCarryStepIH_iff]
-  intro L n hL hst c j hc hjz hlt hab P hP hPr hroots hprev hnode hprior
-  exact statusCarry_at_cast_of_parts hv hnc (castFrameStore_of_run hv) hC
-    (honestTargetSlot_of_run hv hnc) hFin hD hReady hL hst hc hjz hlt hab hprior
-    (statusAnchorInputIH_iff.mp hA L n hL hst c j hc hjz hlt hab P hP hPr hroots hprev hnode
-      hprior)
-    (statusCoverAt_writtenAny hv hnc hn hzH hh.2.2 hCH hσ1 hgσ hL hst hc hjz hlt hab hprev
-      hprior)
-
 /-- **The written locks of floor `σ` whose effective target is the raw target**: written by `z`
 (`WrittenAny r σ z`) and chosen by its honest supporters (`SupportersChoseTarget`). -/
 def WrittenRetained (r : (epbsSystem ep V).Run) (σ : Nat) (z : Time) (L : Lock) (n : Nat) :
@@ -67,7 +42,7 @@ theorem writtenRetained_iff {σ : Nat} {z : Time} {L : Lock} {n : Nat} :
 /-- **The status step of a family of retained written locks at a warm floor of a frame window**
 (`statusCarryStepIH_writtenRetained_warm` for any family `Q` inside `WrittenRetained`, such as
 the retained locks with held provenance for slow members). -/
-theorem statusCarryStepIH_of_writtenRetained_warm {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem statusCarryStepIH_of_writtenRetained_warm [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
@@ -147,23 +122,6 @@ theorem statusCarryStepIH_of_writtenRetained_warm {g : Time} {s₀ N M : Nat} {t
     (honestTargetSlot_of_run hv hnc) hFin hD hReady hLQ hst hc hjz hlt hab hprior
     (statusAnchorInputIH_iff.mp hA L n hLQ hst c j hc hjz hlt hab P hP hPr hroots hprev hnode
       hprior) hCover
-
-/-- **The status step of the retained written locks at a warm floor of a frame window.** For the
-written locks of floor `s₀ + k` by `z = ts(N) + 2Δ` whose effective target is the raw target, the
-status step (`StatusCarryStepIH`) from the anchor input with the induction hypothesis over the
-same family (`StatusAnchorInputIH`); the finalized case and the walk domain come from the window
-(`statusFinalCase_warmFloor_eff`, `statusDomainInput_warmFloor_eff`). -/
-theorem statusCarryStepIH_writtenRetained_warm {g : Time} {s₀ N M : Nat} {top : Prop}
-    {J : Beacon (Fintype.card V)} (hh : HealthyRun r g)
-    (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
-    (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
-    (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
-    (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
-    (hA : StatusAnchorInputIH r (WrittenRetained r (s₀ + ep.k) (slotStart r N + 2 * r.1.ΔAC))
-      (slotStart r N + 2 * r.1.ΔAC)) :
-    StatusCarryStepIH r (WrittenRetained r (s₀ + ep.k) (slotStart r N + 2 * r.1.ΔAC))
-      (slotStart r N + 2 * r.1.ΔAC) :=
-  statusCarryStepIH_of_writtenRetained_warm hh hnet hb hW hg (fun _ _ h => h) hA
 
 end Consensus.EpbsGoldilocks
 

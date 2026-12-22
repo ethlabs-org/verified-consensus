@@ -90,45 +90,6 @@ theorem adjacent_parent_of_heads_target (hclean : CleanRun r)
   exact Or.inr ⟨hfg, B, hViable, .refl, by omega, hAnchor,
     opening_directional_majority hclean hd hB hBpos hgst (by linarith) headsTargetProposal⟩
 
-/-- Assemble the healed chain from the indexed adjacent and non-adjacent routes.
-For adjacent proposals only the exact engine views remain as inputs: the
-accepting floor, or a viable carrier comparable with the proposal anchor. -/
-theorem heal_after_reset_of_proposal_views {g a z : Time} {u : Nat}
-    (hd : DrainedAt ep r g a u z) (hclean : CleanRun r) (hadm : ∃ avail, Relayed r avail)
-    (transfer : ShortHorizonParentTransfer r g a z)
-    (deadlineTarget : ∀ i B, HonestProposal r i B → u ≤ B.slot →
-      slotStart r B.slot + 6 * r.1.ΔAC ≤ z → DeadlineCastsTarget r B)
-    (adjacentViews : ∀ i j B C, HonestProposal r i B → HonestProposal r j C → u ≤ B.slot →
-      C.slot = B.slot + 1 → slotStart r C.slot + 6 * r.1.ΔAC ≤ z →
-      ∀ (p : Nat) (e : LogEntry (Family.params (Reads.atCut r (r.2.key C.proposer) j))),
-        (eventLog r (r.2.key C.proposer) j)[p]? = some e → e.cut = .fg (.block C true) →
-        let y := r.2.key C.proposer
-        let L := proposalRead ep r j y (slotStart r C.slot)
-        let raw := Goldilocks.Node.frame L.node
-        let Φ := eraseFrame raw
-        let A := eraseState L.node.ac
-        Goldilocks.Anc (HonestBlocks r) B (fgBeforeCall r y j p).F ∨
-          B ∈ raw.viableTree raw.tree ∧
-            (∀ x d, (AC.walk (Family.params L) A Φ (slotStart r C.slot) true).1.tallies.head?.bind
-              Tally.walkDomain = some (x, d) →
-              Extends Φ ⟨B.root, .pending⟩ x ∨ Extends Φ x ⟨B.root, .pending⟩)) :
-    HealedFrom r u z := by
-  apply heal_after_reset_of_short_horizon hd hclean hadm transfer
-  intro i j B C hB hC hu hslot hz p e he hc
-  have hΔ := r.1.ΔAC_pos
-  have hmono : slotStart r B.slot ≤ slotStart r C.slot :=
-    mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr (by omega)) (by linarith)
-  have hpos : 0 < B.slot := by
-    have h := hd.2.2.2.2.1.trans hu
-    unfold drainTime at h
-    omega
-  have hheads := headsTargetProposal_iff.mp (honest_heads_target_proposal_of_deadline hclean.1 hB
-    hpos (deadlineTarget i B hB hu (by linarith)))
-  obtain ⟨P, hP, hpar, hBP, _⟩ := adjacent_parent_of_heads_target hclean hd hC hslot hu
-    (by linarith) (fun b k hb hs _ => hheads b k hb hs) he hc
-    (adjacentViews i j B C hB hC hu hslot hz p e he hc)
-  exact ⟨P, hP, hpar, hBP⟩
-
 end Consensus.EpbsGoldilocks
 
 end

@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Carried
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Model.Protection
@@ -78,54 +79,34 @@ private theorem restartTime_le_atCut {bound : Time} (v : V) (i : Nat)
       · cases e <;> simp only [Event.node] at hw <;>
         rw [Run.step, Function.update_of_ne (Ne.symm hw)] <;> exact hprev
 
-/-- A selected honest proposer has a real tick at the opening. Its restart
-time is already old enough to satisfy the preceding-slot join check. -/
-theorem exists_opening_tick {g : Time} {s : Nat} {k : Fin (Fintype.card V)}
-    (hv : (epbsSystem ep V).Valid r)
-    (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
-    (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s) (hz : slotStart r s ≤ r.2.horizon)
-    (hk : r.2.point.HonestAt (r.2.key k) (slotStart r s)) :
-    ∃ i, r.2.events[i]? = some (.tick (r.2.key k) (slotStart r s)) ∧
-      (r.2.stateBefore i (r.2.key k)).st.node.ac.restartTime ≤
-        (slotStart r s - 4 * r.1.ΔAC : Time) := by
-  have hΔ := r.1.ΔAC_pos
-  have hg₀ := le_max_right g 0
-  have hgt : max g 0 ≤ slotStart r s := by linarith only [hg, hΔ]
-  have hz₀ : 0 ≤ slotStart r s := hg₀.trans hgt
-  have hawake := hh.2.1.2 (r.2.key k) (slotStart r s) hgt hz hk
-  obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp (hv.tick_total _ _ hz₀ hz hk hawake)
-  refine ⟨i, hi, restartTime_le_atCut _ i (fun j _ u hj => ?_)⟩
-  have hu := restart_event_le_gst_of_healthy hv hh (List.mem_iff_getElem?.mpr ⟨j, hj⟩)
-  linarith only [hg, hu]
-
 omit [DecidableEq V] in
 private theorem proposal_candidate {p : Model.Public} (L : Family.Local ep p) (s : Nat)
     (hj : AC.joined (Family.params L) (eraseState L.node.ac) L.time) :
-    ∃ item : Wire.Item p.n, item.slot = s ∧
-      (Family.act L (.propose s)).2 = [(.item item, L.seen.filter fun o => o.auth ≠ .none)] := by
+    ∃ (item : Wire.Item p.n) (cs : List (Wire.Object p.n)), item.slot = s ∧
+      (Family.act L (.propose s)).2 = [(.item item, cs)] := by
   classical
   let a := AC.proposal (Family.params L) (eraseState L.node.ac)
     (eraseFrame (Goldilocks.Node.frame L.node)) L.time
   have hr : (Goldilocks.Node.acProposal L.node L.time).2.2 = a.2 := rfl
   simp only [Family.act, hr, a, AC.proposal, hj, not_true_eq_false, ↓reduceIte]
-  exact ⟨_, rfl, rfl⟩
+  exact ⟨_, _, rfl, rfl⟩
 
 set_option backward.isDefEq.respectTransparency false in
 private theorem proposal_released (v : V) (nd : Model.Node (RunProto r)) (s : Nat)
     (hk : r.2.ownKey v ∈ r.2.sel (.proposer s))
     (hj : AC.joined (Family.params nd.st) (eraseState nd.st.node.ac) nd.st.time)
-    (hseen : nd.st.seen ⊆ closure nd.seen) :
+    (hcar : ∀ c ∈ (Family.act nd.st (.propose s)).2, ∀ x ∈ c.2, x ∈ closure nd.seen) :
     ∃ item : Wire.Item (Fintype.card V), ∃ o ∈ (r.2.dutyStep v nd (.propose s)).2,
       item.slot = s ∧ o.msg = .item item ∧ o.auth = .signed (r.2.ownKey v) (.proposer s) := by
   classical
-  obtain ⟨item, hs, hc⟩ := proposal_candidate nd.st s hj
+  obtain ⟨item, cs, hs, hc⟩ := proposal_candidate nd.st s hj
   let o : (RunProto r).Object := .mk (.signed (r.2.ownKey v) (.proposer s))
-    (.item item) (nd.st.seen.filter fun x => x.auth ≠ .none)
+    (.item item) cs
   have hcan : r.2.signedCandidate v (.propose s) (Family.act nd.st (.propose s)).2 = [o] := by
     rw [hc]
     simp only [Run.signedCandidate]
     change (if r.2.ownKey v ∈ r.2.sel (.proposer s) then
-      [(.item item, nd.st.seen.filter fun x => x.auth ≠ .none)].filterMap (fun (m, cs) =>
+      [(.item item, cs)].filterMap (fun (m, cs) =>
         if r.2.ownKey v ∈ r.2.sel ((RunProto r).candidateRole (.propose s) m) then
           some (.mk (.signed (r.2.ownKey v) ((RunProto r).candidateRole (.propose s) m)) m cs)
         else none) else []) = [o]
@@ -134,16 +115,15 @@ private theorem proposal_released (v : V) (nd : Model.Node (RunProto r)) (s : Na
     have hrole : (RunProto r).candidateRole (.propose s) (.item item) = .proposer s :=
       congrArg Role.proposer hs
     rw [hrole, ite_eq_left hk]
-    rfl
   have hReady : releasable nd.seen o = true :=
-    List.all_eq_true.mpr (fun x hx => decide_eq_true (hseen (List.mem_filter.mp hx).1))
-  have hDep : (RunProto r).dependencies.ready (closure nd.seen) o = true := rfl
+    List.all_eq_true.mpr (fun x hx => decide_eq_true
+      (hcar _ (hc ▸ List.mem_singleton_self _) x hx))
   refine ⟨item, o, ?_, hs, rfl, rfl⟩
   have hsel : r.2.ownKey v ∈ r.2.sel ((RunProto r).role (.propose s)) := hk
   rw [r.2.dutyStep_eq, ite_eq_left hsel]
   change o ∈ (releaseAll (RunProto r) r.2.hash (r.2.ownKey v) _
     (r.2.signedCandidate v (.propose s) (Family.act nd.st (.propose s)).2)).2
-  rw [hcan, releaseAll, hReady, hDep]
+  rw [hcan, releaseAll, hReady]
   exact List.mem_cons_self
 
 private theorem opening_duties {s : Nat} (hs : 0 < s) :
@@ -205,7 +185,7 @@ private theorem joined_after_opening_tick {s i : Nat} {v : V}
 
 set_option backward.isDefEq.respectTransparency false in
 /-- The joined proposer duty produces an actual signed proposal, provided the pre-duty
-engine holdings cover the protocol-local objects it carries. -/
+engine holdings cover the objects it carries. -/
 private theorem proposed_of_joined_duty {s i : Nat} {k : Fin (Fintype.card V)}
     (hs : 0 < s) (hk : k ∈ r.2.sel (.proposer s))
     (he : r.2.events[i]? = some (.tick (r.2.key k) (slotStart r s)))
@@ -218,7 +198,8 @@ private theorem proposed_of_joined_duty {s i : Nat} {k : Fin (Fintype.card V)}
       let P := protoOf (epbsFamily ep) r.1
       let pre : Model.Node P := ⟨P.clock start.st t (mempool r.2.inbox v t), start.seen⟩
       let mid := (r.2.dutyStep v pre (.tick t)).1
-      mid.st.seen ⊆ closure mid.seen) : ∃ B, Proposed ep r i B ∧ B.proposer = k ∧ B.slot = s := by
+      ∀ c ∈ (Family.act mid.st (.propose s)).2, ∀ x ∈ c.2, x ∈ closure mid.seen) :
+    ∃ B, Proposed ep r i B ∧ B.proposer = k ∧ B.slot = s := by
   let v := r.2.key k
   let t := slotStart r s
   let start := r.2.stateBefore i v
@@ -496,7 +477,12 @@ theorem exists_proposed_of_ready {s : Nat} {k : Fin (Fintype.card V)}
     ⟨(RunProto r).clock start.st t (mempool r.2.inbox v t), start.seen⟩
   have hh : HeldAt {o | o ∈ closure pre.seen} pre.st := heldAt_stateBefore v i
   have hm := heldAt_dutyStep v pre (.tick t) hh
-  exact ⟨i, proposed_of_joined_duty hs hk hi ha (ready_opening_restart_bound hv hr hi) hm.1⟩
+  have hc := propose_carried_seen hv hi (ds₁ := [.tick t]) (opening_duties hs)
+  dsimp only at hc
+  rw (config := {transparency := .default}) [r.2.runDuties_cons, r.2.runDuties_nil] at hc
+  dsimp only at hc
+  exact ⟨i, proposed_of_joined_duty hs hk hi ha (ready_opening_restart_bound hv hr hi)
+    fun c h x hx => hm.1 x (hc c h x hx)⟩
 
 /-- A reset signature strictly after the snapshot is itself the real post-snapshot event
 required by the drain premise. -/

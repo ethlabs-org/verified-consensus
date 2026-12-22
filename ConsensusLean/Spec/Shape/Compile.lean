@@ -100,12 +100,7 @@ def compile (S : ChainShape pub Out Info) : Model.Protocol pub Out where
   decItem := inferInstance
   decBody := inferInstance
   cntItem := inferInstance
-  Token := S.Token
-  VoteData := S.VoteData
-  claim := S.claim
-  tokensCover := S.tokensCover
-  voteBody := S.voteBody
-  presented := S.presented
+  checks := S.checks
   selSpec := S.skel.selSpec
   role := S.skel.role
   candidateRole d m := (S.candidateRole d m).getD (S.skel.role d)
@@ -113,7 +108,7 @@ def compile (S : ChainShape pub Out Info) : Model.Protocol pub Out where
     ShapeRole.duty (S.skel.grid.slotOf t) k
   duties := S.skel.duties
   deliverDuties := S.skel.deliverDuties
-  init k p io := (S.init k p io, [])
+  init k m := (S.init k m, [])
   clock st t xs := (S.clock st.1 t, xs)
   act st d := match d with
     | .propose s _ => withMempool st.2 (fun (par, info, cs) =>
@@ -126,13 +121,12 @@ def compile (S : ChainShape pub Out Info) : Model.Protocol pub Out where
       ((r.1, st.2), r.2.map fun (b, cs) => (.data b, cs))
   gossip st t := S.gossip st.1 t
   process st o hs := (S.process st.1 o hs, st.2)
-  dependencies := S.dependencies
   recordOwn st o hs := (S.recordOwn st.1 o hs, st.2)
   durable st := S.durable st.1
   restore k d t := (S.restore k d t, [])
   out g st := ledgerOf (S.out g st.1)
   conflicts := S.conflicts
-  isFGAtt := S.isFGAtt
+  slow := S.slow
 
 /-- The model family of a shape family. -/
 abbrev compiled {O : OutputSchema} (F : ChainShapeFamily O Info) : Model.ProtocolFamily O :=

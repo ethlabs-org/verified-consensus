@@ -138,7 +138,8 @@ theorem outage_reader_gate_anchor_of_locks {r : (epbsSystem ep V).Run} {T t : Ti
 `a = confirmedRead x T`: `a` is at or below genesis, or it lies below a slotted origin by `T` of
 a slot starting by `T` (directly, or through the finalized floor of the read). The origin is
 moved to `b₀`, where the kernel compares it. -/
-theorem outage_reader_source {r : (epbsSystem ep V).Run} {avail : PayloadId → Time → Prop}
+theorem outage_reader_source [ep.Stock] {r : (epbsSystem ep V).Run}
+    {avail : PayloadId → Time → Prop}
     {T b₀ b₁ : Time} (clean : CleanRun r) (adm : Relayed r avail)
     (hout : OutagePolicy r T b₀ b₁) (hb : b₀ ≤ r.2.horizon) (pre : ACServiceBefore r b₀) {x : V}
     (hx : ReadyRead ep r x T) :
@@ -618,7 +619,7 @@ theorem outage_reader_gate_cover_of_lines {r : (epbsSystem ep V).Run}
 
 /-- Gate cover and anchor at the actual awake regular gate of a slotted source.
 Both proofs consume the producer lines at the pre-call cut. -/
-theorem outage_reader_gate_of_lines {r : (epbsSystem ep V).Run}
+theorem outage_reader_gate_of_lines [ep.Stock] {r : (epbsSystem ep V).Run}
     {avail : PayloadId → Time → Prop} {T b₀ b₁ t : Time} {x y : V} {s j σ : Nat} {P : Node}
     {e : LogEntry (Family.params (Reads.atCut r y j))}
     {ℓ : ACLabel (epbsAC (Family.params (Reads.atCut r y j)))}

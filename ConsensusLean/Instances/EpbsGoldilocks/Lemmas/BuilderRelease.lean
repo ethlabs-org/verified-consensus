@@ -1233,18 +1233,6 @@ private theorem stamp_ne_top_source {α : Type} (entries : List (α × Time)) (o
   intro u rfl e he
   exact ite_eq_right (fun ho => (hn ⟨e, he, ho⟩).elim)
 
-private theorem mem_headView_support {n : Nat} (A : State n) (Φ : Frame n) (s : Nat)
-    (a : HeadVote n) : a ∈ (A.headView Φ s ⊤).support ↔
-      (∃ t, (a, t) ∈ A.heads ∧ a.slot = s ∧ Goldilocks.AC.ETime.of t < ⊤) ∧
-      A.headStamp Φ a < ⊤ := by
-  unfold State.headView Pool.read
-  simp only [Finset.mem_filter, List.mem_toFinset, List.mem_map, List.mem_filter]
-  constructor
-  · rintro ⟨⟨⟨v,t⟩, ⟨hm, ht⟩, rfl⟩, hs⟩
-    exact ⟨⟨t, hm, of_decide_eq_true ht⟩, hs⟩
-  · rintro ⟨⟨t, hm, ht⟩, hs⟩
-    exact ⟨⟨(a,t), ⟨hm, decide_eq_true ht⟩, rfl⟩, hs⟩
-
 private theorem headView_source {n : Nat} (A : State n) (Φ : Frame n) (s : Nat)
     (a : HeadVote n) (ha : a ∈ (A.headView Φ s ⊤).support) :
     (∃ t, (a, t) ∈ A.heads) ∧ A.headStamp Φ a < ⊤ := by
@@ -1460,13 +1448,6 @@ private theorem optimistic_envelopes (sp : Goldilocks.AC.ACParams) (A : State sp
 
 private theorem optimistic_heads (sp : Goldilocks.AC.ACParams) (A : State sp.n)
     (Φ : Frame sp.n) (t : Time) : (AC.optimistic sp A Φ t).heads = A.heads := by
-  classical
-  unfold AC.optimistic AC.record
-  dsimp only
-  split <;> split_ifs <;> rfl
-
-private theorem optimistic_voted (sp : Goldilocks.AC.ACParams) (A : State sp.n)
-    (Φ : Frame sp.n) (t : Time) : (AC.optimistic sp A Φ t).voted = A.voted := by
   classical
   unfold AC.optimistic AC.record
   dsimp only
@@ -1808,7 +1789,7 @@ theorem SeenFrom.ingest {hash : Item p.n → Nat} {ok : Object p.n → Prop} {L 
         · obtain ⟨t, ht⟩ := hP
           rcases List.mem_cons.mp ht with ht | ht
           · have hp' : P = e := congrArg Prod.fst ht
-            exact ⟨o, List.mem_cons_self, hp'.symm ▸ hm, hp'.symm ▸ ha⟩
+            exact ⟨o, List.mem_cons_self, hp'.symm ▸ hm, hp'.symm ▸ ha.1⟩
           · exact old P ⟨t, ht⟩
       | head | ptc => exact old P hP
       | bid =>
@@ -2129,7 +2110,7 @@ private theorem releaseAll_parts_invariant {V : Type} [Fintype V] [DecidableEq V
         intro x hx
         rcases (show c.Contains x from hx).cases with rfl | ⟨y, hy, hx⟩
         · exact hc _ List.mem_cons_self
-        · have hy' := List.all_eq_true.mp (Bool.and_eq_true_iff.mp hf).1 y hy
+        · have hy' := List.all_eq_true.mp hf y hy
           obtain ⟨o, ho, hp⟩ := (mem_closure_iff _ _).mp (of_decide_eq_true hy')
           exact hs x ((mem_closure_iff _ _).mpr ⟨o, ho, hp.trans hx⟩)
       apply ih _ _ (fun x hx => hc x (List.mem_cons_of_mem _ hx)) (hrec _ c hpart h)

@@ -1,5 +1,7 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Regime
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Batch
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RegularAboveFull
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.NextCastViable
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.UnlockFull
@@ -25,7 +27,7 @@ import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
 
-/-! # G4(b) conjunct 4: the regular FULL read
+/-! # G4(b): the regular FULL read
 
 `Batch.RegularFull` on every valid excuse-free run. With `σ = b.slot + 1` and the read
 `T = ts(σ + 1) + 2Δ = ts(b.slot) + 10Δ`, the read is the reader's regular tick of the slot-`σ`
@@ -69,13 +71,14 @@ private theorem root_of_support_cut {n s : Nat} {A : State n} {Φ : Frame n}
   · exact (not_top_lt ht).elim
 
 /-- **The regular FULL read** (`Batch.RegularFull`) on every valid excuse-free run. -/
-theorem regularFull : RegularFull (V := V) ep := by
+theorem regularFull [ep.Stock] : RegularFull (V := V) ep := by
   classical
   intro r hv hnc i b hP _
   dsimp only
   intro hPR hB hRD hprop v hRR
   have : Nonempty V := ⟨v⟩
-  obtain ⟨g, aR, hD⟩ := hRD
+  obtain ⟨g, aR, hWindow⟩ := hRD
+  have hD := drainedAt_of_window hv hnc hWindow
   set T : Time := 4 * r.1.ΔAC * b.slot + 10 * r.1.ΔAC with hTdef
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have h4 : 0 < 4 * r.1.ΔAC := by linarith
@@ -106,10 +109,10 @@ theorem regularFull : RegularFull (V := V) ep := by
   have hcut : ∀ {a c : Nat}, a ≤ c → c ≤ r.2.events.length → r.2.cutTime a ≤ r.2.cutTime c :=
     fun hac hc => ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono _ _
       hac hc
-  obtain ⟨hAS, hfb, hPH⟩ := hB
+  obtain ⟨hfb, hPH⟩ := hB
   -- the honest ballots of slots `σ` and `σ + 1` are above `⟨b, FULL⟩`
-  have hNextF := nextSlotBallot_above_full hv hnc hD (by push_cast; linarith) hfb hPH hb hPR hgb
-  obtain ⟨hfin, htick, hFΨ, hbΨ, hFxΨ, hDom⟩ := readFrame_full hv hnc hD hfb hPH hb hPR hgb
+  have hNextF := nextSlotBallot_above_full hv hnc hD (by push_cast; linarith) hfb hPH hb hPR
+  obtain ⟨hfin, htick, hFΨ, hbΨ, hFxΨ, hDom⟩ := readFrame_full hv hnc hD hfb hPH hb hPR
     hNextF hRR
   -- the reader's ticks at `T - Δ` and `T`
   have hc : (epbsSystem ep V).cDur (epbsContract ep) r = 19 * r.1.ΔAC := rfl
@@ -181,7 +184,7 @@ theorem regularFull : RegularFull (V := V) ep := by
       (by rw [hST]; exact hjT) (by rw [hST]; exact hvT)
   rw [hST] at hLt hsl hlk hlc hS hC
   -- the batch votes in the regular view, above `⟨b, FULL⟩`
-  have hB1 := regularView_batch_node hv hnc hD ⟨hAS, hfb, hPH⟩ hH (by linarith)
+  have hB1 := regularView_batch_node hv hnc hD ⟨hfb, hPH⟩ hH (by linarith)
     (by linarith) hq hqk hqs (by rw [hjT1]; exact hvT) (fun c jc hc hcs hch B hB hBr => by
       obtain ⟨R, hR, hRr, T', hT', hT'r, hRT⟩ := ballotAbove_iff.mp
         (ballotAbove_of_runExtends_honest hv hnc hb (promptBallot_runExtends hv hPH hH hc hcs hch))

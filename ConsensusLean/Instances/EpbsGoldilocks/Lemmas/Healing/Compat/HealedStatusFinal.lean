@@ -71,7 +71,7 @@ private theorem cast_floor_strictly_past_omitted_source (hv : (epbsSystem ep V).
 
 /-- The cast floor is below a reset source. If that source is above the given slot, its
 counted ballot precedes the cast. -/
-theorem cast_floor_source (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem cast_floor_source [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {j : Nat} {c : HeadVote (Fintype.card V)}
     (hc : EmittedAt r c j) (hjz : r.2.cutTime (j + 1) ≤ z)
@@ -162,7 +162,8 @@ private theorem runExtends_floor_of_comparable (hv : (epbsSystem ep V).Valid r)
     exact (not_le_of_gt hRF (slot_le_of_frame_anc (Φ := ⟨HonestBlocks r, B, ∅⟩) hgeo
       (hFT.trans hTR))).elim
 
-private theorem runExtends_floor_of_resetSource (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+private theorem runExtends_floor_of_resetSource [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+    [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) {L l : Lock} {n k j : Nat}
@@ -214,7 +215,7 @@ theorem confLock_drain_slot_le (hv : (epbsSystem ep V).Valid r) {z b : Time} {u 
 /-- After the drain-slot boundary, a cast omitting an earlier resolved confirmation
 extends it at the finalized floor. Low justifications use the reset seed; high ones use
 the lock behind the cast store's justification. -/
-theorem statusFinalCase_confLock (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem statusFinalCase_confLock [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) (hbu : 4 * r.1.ΔAC * u ≤ b + 1) :
@@ -232,7 +233,7 @@ theorem statusFinalCase_confLock (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (emittedAt_lt_length hv hc) hl hR hRr hRF hRFa hP hPr hFP hCount
 
 /-- The cast floor is comparable with the confirmation beacon regardless of its height. -/
-theorem fgAtCast_confLock (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem fgAtCast_confLock [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) (hbu : 4 * r.1.ΔAC * u ≤ b + 1) :

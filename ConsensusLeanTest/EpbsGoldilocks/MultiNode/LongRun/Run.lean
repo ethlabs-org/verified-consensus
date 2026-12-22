@@ -32,7 +32,7 @@ def ep1 : EpbsParams where
 abbrev V1 := Fin 2
 
 /-- Validator `0` is always awake, validator `1` never. -/
-def env1 : Env V1 := ⟨1, one_pos, 1, one_pos, fun v _ => decide (v = 0)⟩
+def env1 : Env V1 := ⟨1, one_pos, fun v _ => decide (v = 0)⟩
 
 noncomputable abbrev F1 := epbsFamily ep1
 noncomputable abbrev P1 := protoOf F1 env1
@@ -65,8 +65,7 @@ noncomputable def run1 : Run F1 env1 where
   submit _ _ := []
   relay _ _ := []
   hash := hash1
-  issue q := q.2.2.elim
-  verify _ _ := false
+  proof _ _ _ := 0
 
 /-- The system run. -/
 noncomputable abbrev R1 : (epbsSystem ep1 V1).Run := ⟨env1, run1⟩
@@ -123,7 +122,7 @@ theorem run1_valid : run1.ExecutionValid where
     change (selection ep1 2 r).Admits (sel1 r)
     cases r <;> simp only [SelSpec.Admits, selection, ep1, sel1]
     all_goals first | rfl | (split <;> rfl)
-  credentials := ⟨⟨fun q => q.2.2.elim, fun _ _ d => d.elim⟩, fun i _ _ _ h => absurd h no_deliver⟩
+  credentials i _ _ _ h := absurd h no_deliver
 
 theorem run1_noExcuse : ¬ (epbsSystem ep1 V1).Excuse R1 := by
   rintro ⟨x, y, hxy, -, -, h⟩

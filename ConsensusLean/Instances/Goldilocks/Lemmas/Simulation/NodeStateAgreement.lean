@@ -45,20 +45,19 @@ theorem deliveryPost_eq (v : V) (t : Time) (i : Nat)
 
 omit [DecidableEq V] in
 /-- A selected duty with one signed, ready candidate releases and records precisely that object.
-For a proposal, the instance proves the singleton signing equation and both readiness guards. -/
+For a proposal, the instance proves the singleton signing equation and the release guard. -/
 theorem dutyStep_release_singleton (rho : Model.Run (compiled F) E) (v : V)
     (nd : Model.Node (Model.protoOf (compiled F) E)) (d : (Model.protoOf (compiled F) E).Duty)
     (o : (Model.protoOf (compiled F) E).Object)
     (hsel : rho.ownKey v ∈ rho.sel ((Model.protoOf (compiled F) E).role d))
     (hc : rho.signedCandidate v d ((Model.protoOf (compiled F) E).act nd.st d).2 = [o])
-    (hcarried : Model.releasable nd.seen o = true)
-    (hready : (Model.protoOf (compiled F) E).dependencies.ready (Model.closure nd.seen) o = true) :
+    (hcarried : Model.releasable nd.seen o = true) :
     rho.dutyStep v nd d =
       (⟨(Model.protoOf (compiled F) E).recordOwn
           ((Model.protoOf (compiled F) E).act nd.st d).1 o (Model.digests rho.hash o),
         nd.seen ++ [o]⟩, [o]) := by
   rw [rho.dutyStep_eq, ite_eq_left hsel, hc]
-  simp only [Model.releaseAll, hcarried, hready, Bool.and_self, ite_true]
+  simp only [Model.releaseAll, hcarried, ite_true]
 
 /-- Project an intermediate engine node into the instance's shape state. -/
 def envelope (e : Encoding F E p hN hn A) (nd : Model.Node (Model.protoOf (compiled F) E)) :
@@ -102,7 +101,7 @@ open Classical in
 /-- Local operation laws and valid-run alignment for the encoded shape. `due` is an observer
 used only in the proofs of these laws, never in the construction of the replay. -/
 structure Encoding.Lawful (e : Encoding F E p hN hn A) (due : e.State hn → Bool) : Prop where
-  init_due : ∀ k select io, due ((e.ops hn).init k select io) = false
+  init_due : ∀ k m, due ((e.ops hn).init k m) = false
   set_due : ∀ st b, due (e.adapter.setDue st b) = b
   clock_due : ∀ st t, due ((e.ops hn).clock st t) = due st
   process_due : ∀ st o hs, due ((e.ops hn).process st o hs) = due st
@@ -166,13 +165,12 @@ structure Encoding.Lawful (e : Encoding F E p hN hn A) (due : e.State hn → Boo
     e.adapter.node ((e.ops hn).restore k st t) = (Node.restart k (e.adapter.node st) t).1
 
 omit [DecidableEq V] in
-private theorem cast_init {s s' : ChainShape (Model.pubOf E) O.Id I} (h : s = s')
-    (k : Fin (Fintype.card V)) (select : (compile s).Role → Bool)
-    (io : Model.VoteIO s.Token (compile s).Role s.VoteData (Fintype.card V)) :
-    cast (congrArg (fun q => q.State) h) (s.init k select io) =
-      s'.init k (fun r => select (cast (congrArg (fun q => (compile q).Role) h.symm) r))
-        (cast (congrArg (fun q => Model.VoteIO q.Token (compile q).Role q.VoteData
-          (Fintype.card V)) h) io) := by
+private theorem cast_init {s q : ChainShape (Model.pubOf E) O.Id I} (h : s = q)
+    (k : Fin (Fintype.card V))
+    (m : Model.Membership (Fintype.card V) (compile s).Role (compile s).Body) :
+    cast (congrArg (fun x => x.State) h) (s.init k m) =
+      q.init k (cast (congrArg (fun x => Model.Membership (Fintype.card V) (compile x).Role
+        (compile x).Body) h) m) := by
   cases h
   rfl
 
@@ -181,13 +179,12 @@ private theorem stateAt_zero (v : V) :
   rw [stateAt_eq, initial_eq]
   have hk : rho.key (rho.ownKey v) = v := rho.key.apply_symm_apply v
   simp only [Model.Run.stateBefore, List.take_zero, List.foldl_nil, Model.Run.initWorld,
-    engineRole_eq, voteIOAt_eq, hk]
+    membershipAt_eq, hk]
   change e.adapter.node ((cast (congrArg (fun q : ChainShape (Model.pubOf E) O.Id I => q.State)
     e.shape_eq)
-    ((F (Model.pubOf E)).init (rho.ownKey v) _ (rho.voteIO v))) hn) = _
+    ((F (Model.pubOf E)).init (rho.ownKey v) (rho.membership v))) hn) = _
   exact congrArg (fun st : ∀ h, e.State h => e.adapter.node (st hn))
-    (cast_init e.shape_eq (rho.ownKey v) (fun r => decide (rho.ownKey v ∈ rho.sel r))
-      (rho.voteIO v))
+    (cast_init e.shape_eq (rho.ownKey v) (rho.membership v))
 
 omit [DecidableEq V] in
 private theorem cast_restore {s s' : ChainShape (Model.pubOf E) O.Id I} (h : s = s')
