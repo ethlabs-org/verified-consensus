@@ -11,7 +11,7 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Gol
 Transcribed from `specs/goldilocks/tex/goldilocks-claims.tex` §"Healing: top-level
 statements" (HR.1, `HighOrigin` and `T_heal`) and §"Healing: phase service" (the
 HS shared premises, the settled predicate and the constants `D`, `C`, `A`), over the Goldilocks run
-(`Spec/Run`, `GoldilocksRun`). The run bundle, H.3 including its bridge vocabulary, HR.2–HR.4,
+(`Spec/Run`, `GoldilocksRun`). The run bundle, H.3 including its bridge vocabulary, HR.1–HR.4,
 H.4 and the phase-service statements HS.0–HS.5 are
 retired as milestone statements; the statements here are the types of the lemmas the recovery
 proofs read.
@@ -19,11 +19,7 @@ proofs read.
 **Vocabulary.**
 
 * `cutZ` is `c_z = t_{slot(ḡ)+3}`; `HZ` is `H_z`, the greatest `Σ.h_max` of the honest nodes
-  after all events at `c_z` (`FirstCutAfter`: the state before the first cut after `c_z`);
-  `IsReset` says that `a` is the reset `a_z`, the first time at which an honest validator signs an
-  attestation whose height pair has height `H_z + 1` (honest signing is at public times, in ticks,
-  so this is the first public time of one); `HighEntries` are the entries of heights `≥ H_z + 1`
-  of the honest accepted chains.
+  after all events at `c_z` (`FirstCutAfter`: the state before the first cut after `c_z`).
 * `CatchRun` is `Catch(κ)`, `PropPlus` is `Prop⁺(G_p)` (an honest joined proposal at a slot start
   in every window `[τ, τ + G_p]` from `ḡ`, whose slot-`(s−1)` support references are held by every
   honest node before the vote deadline `t_s + Δ`: the ready-proposer premise), `NoRestartAfter`
@@ -57,18 +53,6 @@ variable {P : Params} {A : NodeAC P} (tr : RunTrace A) (H : Set (Fin P.n))
 (When no cut follows `c_z`, which `Healthy(g)` excludes, the set is empty and this is `0`.) -/
 noncomputable def HZ (g : Time) : Nat :=
   sSup {h | ∃ y ∈ H, ∃ j, FirstCutAfter tr j (cutZ P g) ∧ (tr.state y j).fg.hmax = h}
-
-/-- **The reset `a_z`** (claims HR.1 (c)): `a` is the first time at which an honest validator
-signs an attestation whose height pair has height `H_z + 1`. -/
-def IsReset (g a : Time) : Prop :=
-  (∃ y ∈ H, ∃ k att, tr.SignAt y k att ∧ att.h = HZ tr H g + 1 ∧ tr.time k = a) ∧
-    ∀ y ∈ H, ∀ k att, tr.SignAt y k att → att.h = HZ tr H g + 1 → a ≤ tr.time k
-
-/-- The entries of heights `≥ H_z + 1` of the honest accepted chains: the blocks `E` of an honest
-tree that are the entry `T_h` of an accepted state of height `h ≥ H_z + 1`. -/
-def HighEntries (Hz : Nat) : Set (NodeBlock P A.Payload) :=
-  {E | ∃ y ∈ H, ∃ i, E ∈ (tr.state y i).fg.tree ∧ ∃ B ∈ (tr.state y i).fg.tree,
-    Hz + 1 ≤ ((tr.state y i).fg.σ B.root).h ∧ ((tr.state y i).fg.σ B.root).Th = E.root}
 
 /-- **`Catch(κ)` over a run** (accepted-old-block catch-up): every block an honest node accepts
 at a time `< ḡ` is accepted before `ḡ + κ` by every honest `y` whose `Σ.F` at `ḡ + κ` it extends
@@ -190,51 +174,6 @@ def HighOrigin (g : Time) (x : Fin sp.n) (i j : Nat) (B : AC.Blk sp.n (List (FG.
     HZ tr H g + 1 ≤ ((tr.state x i).fg.σ B.root).h
 
 end Goldilocks
-
-/-- **HR.1, cut and reset.** In a Goldilocks run (unforgeable signatures, durable records) under
-`Healthy(g)` and `NoColl`, with `c_z = t_{slot(ḡ)+3}` (`≤ ḡ + 12Δ`) and `H_z`:
-(a) every honest attestation signed at or before `c_z` has a height pair of height `≤ H_z`; from
-`c_z` on, every block `C` that `ac_to_fg` returns at an honest `x` is the block of a live fast
-lock of `x` whose label `j` has a fast-lock write at `x` after `ḡ` on a descendant of `C` (A1.5
-with `τ = ḡ`; the lock's block is the written block moved back to an ancestor), or, with deep
-sources on and no fast-lock candidate, a deep candidate under the deep anchor, which, when its
-state height is `≥ H_z + 1`, `x` received after `c_z` (its stamp is later than `c_z`, so with
-the deep age guard it is unusable before `D` slots after `c_z`);
-(b) the chain of an honest accepted block of state height `≥ H_z + 2` carries an honest
-attestation whose height pair has height `H_z + 1`;
-(c) if `a` is the reset `a_z`: `a > c_z` and no honest height pair of height `≥ H_z + 1` is
-signed before `a`; at the FG update (`fg_attest`) of each honest tick at `a` the accepted
-frontier is `≤ H_z + 1`, so every honest attestation signed at `a` has height `≤ H_z + 1`; and
-for every entry of height `≥ H_z + 1` the first clause of (K1) of G1.10 holds with
-`T₀ = a − Δ`. -/
-def CutAndReset : Prop :=
-  ∀ (sp : ACParams) [sp.toParams.fg.StockRule]
-    (proposer : Nat → Fin sp.n)
-    (dg : Digest (List (FG.Att sp.n)) (Payload sp.n)) (H : Set (Fin sp.n))
-    (tr : GoldilocksTrace sp) (g ΔF : Time),
-    GoldilocksRun proposer dg H tr → tr.HealthyRun H ΔF g → Compose.NoCollRun dg tr →
-    cutZ sp.toParams g ≤ gbar g + 12 * sp.Δ ∧
-    (∀ y ∈ H, ∀ k att, tr.SignAt y k att → tr.time k ≤ cutZ sp.toParams g →
-      att.h ≤ HZ tr H g) ∧
-    (∀ x ∈ H, ∀ i ℓ C, AC.ToFGAt tr.projAC x i ℓ C → cutZ sp.toParams g ≤ tr.time i →
-      (∃ l ∈ AC.liveLocks sp (tr.state x i).ac.locks ℓ.frame (tr.time i),
-        l.fast = true ∧ l.block = C.root ∧
-        ∃ i' < i, ∃ B CV, AC.FastLockAt tr.projAC x i' l.slot B CV ∧ gbar g < tr.time i' ∧
-          Anc (tr.HonestBlocks H) C B) ∨
-      (AC.FallbackSourceAt sp (tr.state x i).ac ℓ.frame (tr.time i) C ∧
-        (HZ tr H g + 1 ≤ ((tr.state x i).fg.σ C.root).h →
-          AC.ETime.of (cutZ sp.toParams g) < (tr.state x i).ac.blockStamp C.root))) ∧
-    (∀ y ∈ H, ∀ i, ∀ X ∈ (tr.state y i).fg.tree, HZ tr H g + 2 ≤ ((tr.state y i).fg.σ X.root).h →
-      ∃ Y, (tr.state y i).fg.Anc Y X ∧ ∃ att ∈ Y.fgPayload, att.val ∈ H ∧ att.h = HZ tr H g + 1) ∧
-    ∀ a, IsReset tr H g a →
-      cutZ sp.toParams g < a ∧
-      (∀ y ∈ H, ∀ k att, tr.SignAt y k att → HZ tr H g + 1 ≤ att.h → a ≤ tr.time k) ∧
-      (∀ y ∈ H, ∀ k src signed, tr.CallAt y k (.fg (.attest src signed)) → tr.time k = a →
-        (tr.state y k).fg.hmax ≤ HZ tr H g + 1) ∧
-      (∀ y ∈ H, ∀ k att, tr.SignAt y k att → tr.time k = a → att.h ≤ HZ tr H g + 1) ∧
-      ∀ E ∈ HighEntries tr H (HZ tr H g),
-        (Store.namers sp.toParams (Payload sp.n) H tr.projFG (a - sp.Δ) E).ncard <
-          sp.toParams.fg.q
 
 section Top
 

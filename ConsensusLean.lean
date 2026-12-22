@@ -761,11 +761,8 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.ACProjection
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Deadline
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.DeadlineWake
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FGProjection
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FrameCandidate
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FrameGeometry
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FrameSourceGeometry
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FrameViability
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FrameWitness
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.GoldilocksAC
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Holding
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Order
@@ -798,9 +795,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Frame
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameBase
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameFrozen
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameLabels
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameSources
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameWitness
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.HeldRow
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Kernel.FrameFrozen
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Kernel.FrameWitness
@@ -813,7 +808,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.RecordWri
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Served
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.ServedBase
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.ServedSteps
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.SourceLabels
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.SourceProvenance
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Timing
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transfer

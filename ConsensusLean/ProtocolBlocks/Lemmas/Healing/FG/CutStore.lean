@@ -166,13 +166,6 @@ theorem exists_entry_of_createAtt (hr : st.Reachable acp₀) {Λ Λ' : FG.Record
       exact hEr
     · rw [hh, ← hEr]
 
-/-- The height pair that `fg_attest` signs is at most `Σ.h_max`. -/
-theorem createAtt_h_le (hr : st.Reachable acp₀) {Λ Λ' : FG.Record} {v : Fin P.n}
-    {src : NodeBlock P ACP} {a : Att P.n}
-    (h : Λ.createAtt v (st.σ (st.σ src.root).Th) = some (a, Λ')) : a.h ≤ st.hmax := by
-  obtain ⟨E, hE, -, hEh⟩ := exists_entry_of_createAtt hr h
-  exact hEh ▸ (Goldilocks.Store.cache_invariants P ACP acp₀ st hr).2.2.2.2.1 E hE
-
 /-- **One state per block across stores**: two reachable stores whose trees lie in a set with
 injective roots give a block they both hold the same state. -/
 theorem σ_eq_of_mem {st₁ st₂ : Store P ACP} (hr₁ : st₁.Reachable acp₀) (hr₂ : st₂.Reachable acp₀)

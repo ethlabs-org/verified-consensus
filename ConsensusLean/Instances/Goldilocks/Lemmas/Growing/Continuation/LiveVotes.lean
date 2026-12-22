@@ -8,7 +8,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Origin
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Committee
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Frame
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameLabels
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameFrozen
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.RowSources
 
@@ -23,8 +23,7 @@ suffix lemmas under the service from `ḡ` (`suffix_agree_from` and its siblings
 
 * `proposer_row_labels`, `voter_row_labels`: a high row held by the proposer (by a voter of slot
   `s`) is sourced below a member of a label below `s`: a result written by the read has label at
-  most `s − 2`, and an optimistic origin of label `s` is excluded (`proposal_no_optimistic_of`,
-  `no_optimistic_before_held_row_of`);
+  most `s − 2`, and an optimistic origin of label `s` is excluded;
 * `seeded_start_old`: the walk's start is below a member of the old family: `F`
   (`seeded_reader_old`), or a live lock block, below the proposer's lock write of a label in
   `[r, s)`;
