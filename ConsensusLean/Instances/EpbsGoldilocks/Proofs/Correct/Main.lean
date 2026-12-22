@@ -7,15 +7,15 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Final
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealedSafe
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealthyLive
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Laws
-public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Nested
-public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.NonFraming
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Nested
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.NonFraming
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReadPoint
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderAssembly
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutagePostWindow
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Regime
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Persists
-public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Realizable
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Realizable
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.SleepyLive
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.SleepySafe
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.SleepyRead
@@ -343,12 +343,6 @@ theorem safety_unrestricted : EpbsSafetyUnrestricted (V := V) ep :=
     finalAccountable_unrestricted⟩
 
 /-! ### The headline, on single runs -/
-
-/-- The leaders name the committee the protocol declares. -/
-theorem epbsLeaders_observes : (epbsLeaders ep).Observes := fun _ _ => rfl
-
-theorem epbsLeaders_progress : epbsProgress ep V = (epbsLeaders ep).progress V :=
-  Model.Leaders.progress_eq fun π _ _ _ _ _ => by cases π <;> rfl
 
 /-- **The one-run form of the headline is the system-level one**: the family is correct, with
 regimes that occur, exactly when it is a `CorrectProtocol` at `epbsContract ep`, at every finite

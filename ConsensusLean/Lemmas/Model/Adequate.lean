@@ -13,7 +13,7 @@ meets the L0 acceptance interface `System.Adequate`:
 
 * admissible external data in every environment: the PKI
   `Fintype.equivFin` and, per role, a selection from `SelSpec.admits_exists`;
-* coverage, from `canonical_run_from`: every point with `0 ≤ horizon`, PKI,
+* coverage (`sysOf_covers`), from `canonical_run_eager`: every point with `0 ≤ horizon`, PKI,
   admissible selection and GST `g` has a valid run whose log is eager from `g`,
   with the standard lawful vote issuer and verifier (`stdIssue`, `stdVerify`, from the
   protocol's token cover) for that same selection;
@@ -52,6 +52,30 @@ theorem sysOf_eagerFrom (rho : Run F E) {g : Time}
   · rintro w m t ⟨o, rfl, hr⟩
     exact h.quiet w o t hr
 
+/-- Coverage by causal runs with the eager relay. -/
+theorem sysOf_covers {Prog : Type} (Y : Progress (sysOf O F V) Prog)
+    (hY : Y.toExternal = sysExternal O F V) {p : EnvPoint V} (hp : 0 ≤ p.horizon)
+    (e : Y.Ext p.env) (he : Y.Admits p.env e) (g : Time) :
+    ∃ r : (sysOf O F V).Run, r.2.ExecutionValid ∧ ¬ r.2.HashCollision ∧ r.2.Causal ∧
+      r.2.relay = eagerRelay r.1 r.2.faultyAt r.2.submit ∧ (sysOf O F V).pt r = p ∧
+      ((sysOf O F V).log r).EagerFrom ((sysOf O F V).pt r) g ∧
+      (∀ π c s t, Y.holds π c s t p e → Y.holds π c s t ((sysOf O F V).pt r) (Y.ext r)) ∧
+      ∀ t, Y.selected ((sysOf O F V).pt r).env (Y.ext r) t = Y.selected p.env e t := by
+  obtain ⟨X, holds, mono, shrink, _⟩ := Y
+  cases hY
+  obtain ⟨key, sel⟩ := e
+  obtain ⟨hash, hinj⟩ := Countable.exists_injective_nat (protoOf F p.env).Item
+  -- the standard lawful vote issuer and verifier, for this selection
+  obtain ⟨events, hvalid, heager, hcau⟩ :=
+    canonical_run_eager O F V p.env p.faultyAt p.faultyAt_mono p.horizon hp
+      key sel he p.submit hash (stdIssue F p.env) (stdVerify F p.env sel)
+      (fun _ => Run.voteVerification_std _ rfl rfl) g
+  refine ⟨⟨p.env, Run.mk p.faultyAt p.faultyAt_mono p.horizon
+    events key sel p.submit _ hash (stdIssue F p.env) (stdVerify F p.env sel)⟩,
+    hvalid, ?_, hcau, rfl, rfl, sysOf_eagerFrom _ heager, (fun _ _ _ _ h => h), fun _ => rfl⟩
+  rintro ⟨x, y, hxy, -, -, hh⟩
+  exact hxy (hinj hh)
+
 /-- The model system is adequate for every progress reader over the model's
 external data. -/
 theorem sysOf_adequate {Prog : Type} (Y : Progress (sysOf O F V) Prog)
@@ -62,18 +86,10 @@ theorem sysOf_adequate {Prog : Type} (Y : Progress (sysOf O F V) Prog)
   · exact ⟨((Fintype.equivFin V).symm, fun ρ => Classical.choose
       ((protoOf F E).selSpec ρ).admits_exists), fun ρ => Classical.choose_spec
       ((protoOf F E).selSpec ρ).admits_exists⟩
-  · rintro p hp ⟨key, sel⟩ hsel g
-    obtain ⟨hash, hinj⟩ := Countable.exists_injective_nat (protoOf F p.env).Item
-    -- the standard lawful vote issuer and verifier, for this selection
-    obtain ⟨relay, events, hvalid, heager⟩ :=
-      canonical_run_from O F V p.env p.faultyAt p.faultyAt_mono p.horizon hp
-        key sel hsel p.submit hash (stdIssue F p.env) (stdVerify F p.env sel)
-        (fun _ => Run.voteVerification_std _ rfl rfl) g
-    refine ⟨⟨p.env, Run.mk p.faultyAt p.faultyAt_mono p.horizon
-      events key sel p.submit relay hash (stdIssue F p.env) (stdVerify F p.env sel)⟩,
-      hvalid, ?_, rfl, sysOf_eagerFrom _ heager, (fun _ _ _ _ h => h), fun _ => rfl⟩
-    rintro ⟨x, y, hxy, -, -, hh⟩
-    exact hxy (hinj hh)
+  · intro p hp e he g
+    obtain ⟨r, hv, hx, h⟩ :=
+      sysOf_covers ⟨sysExternal O F V, holds, mono, shrink, ‹_›⟩ rfl hp e he g
+    exact ⟨r, hv, hx, h.2.2⟩
   · rintro ⟨E, rho⟩ hv b hb0 hbh
     obtain ⟨hP, hview, hlog, hexc⟩ := rho.truncate_prefix (O := O) hv b
     exact ⟨⟨E, rho.truncate b⟩, rho.truncate_valid hv hb0 hbh, hP, hview, hlog, hexc,

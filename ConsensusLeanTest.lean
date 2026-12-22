@@ -194,6 +194,7 @@ public import ConsensusLeanTest.Tactic.LinarithFrontEnd
 public import ConsensusLeanTest.Valset.BudgetPoison
 public import ConsensusLeanTest.Valset.Controls
 public import ConsensusLeanTest.Valset.EngineReadouts
+public import ConsensusLeanTest.Valset.EpbsDynasty
 public import ConsensusLeanTest.Valset.Mechanisms
 public import ConsensusLeanTest.Valset.Members
 

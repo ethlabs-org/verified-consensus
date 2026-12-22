@@ -1,6 +1,8 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Correct
-import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Adequate
+public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
+public import ConsensusLean.Lemmas.Model.OneRun
+public import ConsensusLean.Proofs.RegimesRealizable.Main
 import ConsensusLean.Lemmas.Blocks.Facts
 import ConsensusLean.Lemmas.Model.Adequate
 import ConsensusLean.Lemmas.Model.SysLog
@@ -14,6 +16,25 @@ namespace Consensus.EpbsGoldilocks.Correct
 open Blocks Model
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
+
+/-- The leaders name the committee the protocol declares. -/
+theorem epbsLeaders_observes : (epbsLeaders ep).Observes := fun _ _ => rfl
+
+theorem epbsLeaders_progress : epbsProgress ep V = (epbsLeaders ep).progress V :=
+  Model.Leaders.progress_eq fun π _ _ _ _ _ => by cases π <;> rfl
+
+/-- The valid quiet runs: transaction `0` is the only one submitted, at most one validator is ever
+faulty, and nodes receive only what nodes released. -/
+abbrev QuietRun (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] (r : (system ep V).Run) :
+    Prop := r.2.ExecutionValid ∧ Shape.Quiet r.2
+
+/-- The ePBS system on its quiet runs. -/
+noncomputable abbrev quietSystem (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] :=
+  (system ep V).withValid (QuietRun ep V)
+
+/-- The progress reader on the quiet runs. -/
+noncomputable abbrev quietProgress (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] :=
+  (progress ep V).withValid (QuietRun ep V)
 
 theorem recurrence_of_ready (p : EnvPoint V)
     (key : Fin (Fintype.card V) ≃ V) (sel : Role → Finset (Fin (Fintype.card V)))
@@ -180,6 +201,25 @@ private theorem select_for_ready (p : EnvPoint V) (G : Finset V) {w : V}
   exact preferred_committee_margin p G C hg hGC hn
     (fun v hv => ⟨(hready v hv).1 d, (hready v hv).2⟩) (hf d) c t
 
+/-- Nothing is submitted but transaction `0`, and at most one validator is ever faulty. -/
+private def QuietPoint (p : EnvPoint V) : Prop :=
+  (∀ v t, ∀ x ∈ p.submit v t, x = 0) ∧ ∃ z, ∀ t, p.faultyAt t ⊆ {z}
+
+/-- Coverage by quiet runs. -/
+private theorem covers (p : EnvPoint V) (h0 : 0 ≤ p.horizon) (hq : QuietPoint p)
+    (x : (epbsProgress ep V).Ext p.env) (hx : (epbsProgress ep V).Admits p.env x) (g : Time) :
+    ∃ r : (quietSystem ep V).Run, (quietSystem ep V).Valid r ∧ ¬ (quietSystem ep V).Excuse r ∧
+      (quietSystem ep V).pt r = p ∧
+      ((quietSystem ep V).log r).EagerFrom ((quietSystem ep V).pt r) g ∧
+      (∀ π c s t, (epbsProgress ep V).holds π c s t p x →
+        (epbsProgress ep V).holds π c s t ((quietSystem ep V).pt r) ((epbsProgress ep V).ext r)) ∧
+      ∀ t, (epbsProgress ep V).selected ((quietSystem ep V).pt r).env
+        ((epbsProgress ep V).ext r) t = (epbsProgress ep V).selected p.env x t := by
+  obtain ⟨r, hv, hc, hcau, hrel, hp, h⟩ := sysOf_covers (epbsProgress ep V) rfl h0 x hx g
+  refine ⟨r, ⟨hv, ?_, ?_, hcau, hrel⟩, hc, hp, h⟩
+  · rw [← hp] at hq; exact hq.1
+  · rw [← hp] at hq; exact hq.2
+
 omit [DecidableEq V] in
 private theorem ready_above_of_margin (p : EnvPoint V) {d c t : Time}
     (h : ((p.faultyAt d).card : ℚ) < ((p.retain d).readyAt c t).card) :
@@ -188,7 +228,7 @@ private theorem ready_above_of_margin (p : EnvPoint V) {d c t : Time}
     ((p.retain d).readyAt c t).card
   linarith only [h]
 
-private theorem cover_sleepy (hA : Adequate ep V) (p : EnvPoint V) (h0 : 0 ≤ p.horizon)
+private theorem cover_sleepy (p : EnvPoint V) (hq : QuietPoint p) (h0 : 0 ≤ p.horizon)
     (G : Finset V) {w : V} (hw : w ∈ G) (hg : 2 ≤ G.card)
     (hready : ∀ v ∈ G, (∀ t, p.HonestAt v t) ∧ ∀ t, p.env.awake v t = true)
     (hf : ∀ d, (p.faultyAt d).card ≤ 1)
@@ -197,13 +237,13 @@ private theorem cover_sleepy (hA : Adequate ep V) (p : EnvPoint V) (h0 : 0 ≤ p
     (cap : Capability) (i : (epbsContract ep).Idx)
     (hl : p.TxLiveActive ((epbsContract ep).params.catchUp * p.env.ΔAC) 0
       ((epbsContract ep).params.latency cap i * p.env.ΔAC)) :
-    ∃ r : (system ep V).Run, (system ep V).Valid r ∧ ¬ (system ep V).Excuse r ∧
-      (system ep V).pt r = p ∧
-      (system ep V).SleepyLive (progress ep V) (epbsContract ep) cap i r := by
+    ∃ r : (quietSystem ep V).Run, (quietSystem ep V).Valid r ∧ ¬ (quietSystem ep V).Excuse r ∧
+      (quietSystem ep V).pt r = p ∧
+      (quietSystem ep V).SleepyLive (quietProgress ep V) (epbsContract ep) cap i r := by
   classical
   obtain ⟨x, hx, hp, hm⟩ := select_for_ready (ep := ep) p G hw hg hready hf
   obtain ⟨r, hv, hn, ht, he, hprog, hsel⟩ :=
-    (show (system ep V).Adequate (progress ep V) from hA).covers p h0 x hx 0
+    covers p h0 hq x hx 0
   refine ⟨r, hv, hn, ht, ?_⟩
   have hsync := he.psync le_rfl (by rwa [ht]) (by rwa [ht])
   constructor
@@ -218,8 +258,7 @@ private theorem cover_sleepy (hA : Adequate ep V) (p : EnvPoint V) (h0 : 0 ≤ p
       exact constant_awakePoint_committee p _ ha (fun t d hn => hm t d _ t hn)
   · refine ⟨?_, ?_⟩
     · unfold System.prog
-      apply hprog
-      exact hp cap i _ _ _
+      exact hprog _ _ _ _ (hp cap i _ _ _)
     · rwa [System.cDur, System.lat, ht]
 
 private def witnessPoint (E : Env V) (f src : V) (κ : Option Time) (H : Time) : EnvPoint V :=
@@ -230,13 +269,27 @@ private def witnessPoint (E : Env V) (f src : V) (κ : Option Time) (H : Time) :
       intro t u htu
       by_cases h : a ≤ t
       · simp [h, h.trans htu]
-      · simp [h], H, fun v t => if v = src ∧ t = 0 then [42] else []⟩
+      · simp [h], H, fun v t => if v = src ∧ t = 0 then [0] else []⟩
 
 omit [Fintype V] in
 private theorem point_fault_card (E : Env V) (f src : V) (κ : Option Time) (H d : Time) :
     ((witnessPoint E f src κ H).faultyAt d).card ≤ 1 := by
   cases κ <;> simp only [witnessPoint, Finset.card_singleton, le_refl]
   split <;> simp
+
+omit [Fintype V] in
+private theorem point_quiet (E : Env V) (f src : V) (κ : Option Time) (H : Time) :
+    QuietPoint (witnessPoint E f src κ H) := by
+  refine ⟨fun v t x hx => ?_, f, fun t => ?_⟩
+  · dsimp only [witnessPoint] at hx
+    split_ifs at hx
+    · exact List.mem_singleton.mp hx
+    · cases hx
+  · cases κ <;> dsimp only [witnessPoint]
+    · exact Finset.Subset.refl _
+    · split_ifs
+      · exact Finset.Subset.refl _
+      · exact Finset.empty_subset _
 
 omit [Fintype V] in
 private theorem point_honest (E : Env V) {f v : V} (src : V) (κ : Option Time) (H t : Time)
@@ -252,22 +305,24 @@ private theorem point_txLive (E : Env V) (f src w : V) (κ : Option Time) (H c s
     (hw : w ≠ src) (hr : (witnessPoint E f src κ H).Ready c w H)
     (hH : max 0 start + E.ΔAC + D ≤ H) :
     (witnessPoint E f src κ H).TxLiveActive c start D := by
-  refine ⟨42, 0, H, src, w, le_rfl, hsrc, hsrcA, ?_, hw, ?_, hH, le_rfl, hr⟩
+  refine ⟨0, 0, H, src, w, le_rfl, hsrc, hsrcA, ?_, hw, ?_, hH, le_rfl, hr⟩
   · simp [witnessPoint]
   · intro t
     simp [witnessPoint, hw]
 
 omit [DecidableEq V] in
-private theorem room_population (hr : (epbsContract ep).params.Room (Fintype.card V)) :
+/-- With room there are at least five validators. -/
+theorem room_population (hr : (epbsContract ep).params.Room (Fintype.card V)) :
     5 ≤ Fintype.card V := by
   have h : (1 / 2 : ℚ) * Fintype.card V < (Fintype.card V : ℚ) - 2 := hr.1
   have h' : (4 : ℚ) < Fintype.card V := by linarith only [h]
   exact_mod_cast h'
 
 private theorem static_witness (E : Env V) (f src : V) {H : Time}
-    (hsrc : src ≠ f) (r : (system ep V).Run) (hp : (system ep V).pt r = witnessPoint E f src none H)
-    (hv : (system ep V).Valid r) (hn : ¬ (system ep V).Excuse r) :
-    (system ep V).WitnessAt E.ΔAC E.ΔFG r := by
+    (hsrc : src ≠ f) (r : (quietSystem ep V).Run)
+    (hp : (quietSystem ep V).pt r = witnessPoint E f src none H)
+    (hv : (quietSystem ep V).Valid r) (hn : ¬ (quietSystem ep V).Excuse r) :
+    (quietSystem ep V).WitnessAt E.ΔAC E.ΔFG r := by
   refine ⟨⟨hv, hn, ?_, ?_, ?_⟩, ?_, ?_⟩
   · rw [hp]; exact fun _ => rfl
   · rw [hp]; exact Finset.singleton_nonempty f
@@ -275,12 +330,12 @@ private theorem static_witness (E : Env V) (f src : V) {H : Time}
   · rw [hp]; rfl
   · rw [hp]; rfl
 
-private theorem sleepy_static (hA : Adequate ep V) (f u w : V) (huf : u ≠ f) (hwf : w ≠ f)
+private theorem sleepy_static (f u w : V) (huf : u ≠ f) (hwf : w ≠ f)
     (huw : u ≠ w) (cap : Capability) (i : (epbsContract ep).Idx) (Δ ΔF : Time)
     (hΔ : 1 < Δ) (hΔF : 1 < ΔF) :
-    ∃ r, (system ep V).WitnessAt Δ ΔF r ∧
-      (system ep V).SleepyLive (progress ep V) (epbsContract ep) cap i r ∧
-      ((system ep V).pt r).AwakeAtMost 2 := by
+    ∃ r, (quietSystem ep V).WitnessAt Δ ΔF r ∧
+      (quietSystem ep V).SleepyLive (quietProgress ep V) (epbsContract ep) cap i r ∧
+      ((quietSystem ep V).pt r).AwakeAtMost 2 := by
   let G : Finset V := {u, w}
   have hΔ0 := zero_lt_one.trans hΔ
   let E : Env V := ⟨Δ, hΔ0, ΔF, zero_lt_one.trans hΔF, fun v _ => decide (v ∈ G)⟩
@@ -301,7 +356,7 @@ private theorem sleepy_static (hA : Adequate ep V) (f u w : V) (huf : u ≠ f) (
   have hL : p.TxLiveActive ((epbsContract ep).params.catchUp * Δ) 0 D :=
     point_txLive E f u w none H _ 0 D ((hgood u hu).1 0) ((hgood u hu).2 0) huw.symm
       (willing_ready ((hgood w hw).1 H) (hgood w hw).2) (by simp [H, E])
-  obtain ⟨r, hv, hn, hp, hl⟩ := cover_sleepy hA p (add_nonneg hΔ0.le hD)
+  obtain ⟨r, hv, hn, hp, hl⟩ := cover_sleepy p (point_quiet ..) (add_nonneg hΔ0.le hD)
     G hw hcard.ge hgood (point_fault_card E f u none H) (fun _ _ _ => rfl) hΔ hΔF cap i hL
   refine ⟨r, static_witness E f u huf r hp hv hn, hl, ?_⟩
   rw [hp]
@@ -311,7 +366,7 @@ private theorem sleepy_static (hA : Adequate ep V) (f u w : V) (huf : u ≠ f) (
   intro v hv
   exact of_decide_eq_true (Finset.mem_filter.mp hv).2
 
-private theorem cover_healthy (hA : Adequate ep V) (p : EnvPoint V) (h0 : 0 ≤ p.horizon)
+private theorem cover_healthy (p : EnvPoint V) (hq : QuietPoint p) (h0 : 0 ≤ p.horizon)
     (G : Finset V) {w : V} (hw : w ∈ G) (hg : 2 ≤ G.card)
     (hready : ∀ v ∈ G, (∀ t, p.HonestAt v t) ∧ ∀ t, p.env.awake v t = true)
     (hf : ∀ d, (p.faultyAt d).card ≤ 1) (ha : ∀ v t, p.env.awake v t = true)
@@ -321,13 +376,13 @@ private theorem cover_healthy (hA : Adequate ep V) (p : EnvPoint V) (h0 : 0 ≤ 
     (hl : p.TxLiveActive ((epbsContract ep).params.catchUp * p.env.ΔAC)
       (max g 0 + (epbsContract ep).params.heal cap i * p.env.ΔAC)
       ((epbsContract ep).params.latency cap i * p.env.ΔAC)) :
-    ∃ r : (system ep V).Run, (system ep V).Valid r ∧ ¬ (system ep V).Excuse r ∧
-      (system ep V).pt r = p ∧
-      (system ep V).HealthyLive (progress ep V) (epbsContract ep) cap i g r := by
+    ∃ r : (quietSystem ep V).Run, (quietSystem ep V).Valid r ∧ ¬ (quietSystem ep V).Excuse r ∧
+      (quietSystem ep V).pt r = p ∧
+      (quietSystem ep V).HealthyLive (quietProgress ep V) (epbsContract ep) cap i g r := by
   classical
   obtain ⟨x, hx, hp, hm⟩ := select_for_ready (ep := ep) p G hw hg hready hf
   obtain ⟨r, hv, hn, ht, he, hprog, hsel⟩ :=
-    (show (system ep V).Adequate (progress ep V) from hA).covers p h0 x hx g
+    covers p h0 hq x hx g
   refine ⟨r, hv, hn, ht, he, ⟨he.psync le_rfl (by rwa [ht]) (by rwa [ht]), ?_, ?_, ?_⟩, ?_, ?_⟩
   · rw [ht]
     have hf' : ((p.faultyAt p.horizon).card : ℚ) ≤ 1 := by exact_mod_cast hf p.horizon
@@ -366,14 +421,14 @@ private theorem pair_ready (E : Env V) (f src u w : V) (κ : Option Time) (H : T
   · obtain rfl := Finset.mem_singleton.mp hv
     exact ⟨fun t => point_honest E src κ H t hwf, hwa⟩
 
-private theorem healthy_static (hA : Adequate ep V) (f u w : V) (huf : u ≠ f) (hwf : w ≠ f)
+private theorem healthy_static (f u w : V) (huf : u ≠ f) (hwf : w ≠ f)
     (huw : u ≠ w) (hN : 5 ≤ Fintype.card V) (cap : Capability) (i : (epbsContract ep).Idx)
     (Δ ΔF g : Time) (hΔ : 1 < Δ) (hΔF : 1 < ΔF)
     (hF : ΔF ≤ (epbsContract ep).params.fgDelay * Δ) :
-    ∃ r, (system ep V).WitnessAt Δ ΔF r ∧
-      (system ep V).HealthyLive (progress ep V) (epbsContract ep) cap i g r ∧
-      SafeActive ((system ep V).cDur (epbsContract ep) r)
-        ((system ep V).heal (epbsContract ep) cap i g r) ((system ep V).pt r) := by
+    ∃ r, (quietSystem ep V).WitnessAt Δ ΔF r ∧
+      (quietSystem ep V).HealthyLive (quietProgress ep V) (epbsContract ep) cap i g r ∧
+      SafeActive ((quietSystem ep V).cDur (epbsContract ep) r)
+        ((quietSystem ep V).heal (epbsContract ep) cap i g r) ((quietSystem ep V).pt r) := by
   have hΔ0 := zero_lt_one.trans hΔ
   let E : Env V := ⟨Δ, hΔ0, ΔF, zero_lt_one.trans hΔF, fun _ _ => true⟩
   let C : Time := (epbsContract ep).params.catchUp * Δ
@@ -390,7 +445,7 @@ private theorem healthy_static (hA : Adequate ep V) (f u w : V) (huf : u ≠ f) 
     willing_ready (point_honest E u none H t hwf) fun _ => rfl
   have hL : p.TxLiveActive C a D := point_txLive E f u w none H C a D (hu 0).1 rfl huw.symm
     (hw H) (by change max 0 a + Δ + D ≤ H; rw [max_eq_right ha]; dsimp [H]; linarith)
-  obtain ⟨r, hv, hn, hp, hl⟩ := cover_healthy hA p hH {u,w}
+  obtain ⟨r, hv, hn, hp, hl⟩ := cover_healthy p (point_quiet ..) hH {u,w}
     (Finset.mem_insert_of_mem (Finset.mem_singleton_self w)) (by simp [huw])
     (pair_ready E f u u w none H huf hwf (fun _ => rfl) (fun _ => rfl))
     (point_fault_card E f u none H) (fun _ _ => rfl) hN hΔ hΔF cap i g hF hL
@@ -411,25 +466,25 @@ private theorem live_growth_point (E : Env V) (f w : V) (hwf : w ≠ f) (c a D H
   have hrw : ∀ t, p.Ready c w t := fun t =>
     willing_ready (point_honest E f (some 1) H t hwf) hwa
   refine ⟨point_txLive E f f w (some 1) H c a D hh (hfa 0) hwf (hrw H) hH, ?_⟩
-  refine ⟨f, w, 42, 0, 0, 1, H, hwf.symm, le_rfl, le_rfl, zero_lt_one,
+  refine ⟨f, w, 0, 0, 0, 1, H, hwf.symm, le_rfl, le_rfl, zero_lt_one,
     by change 1 < 0 + E.ΔAC; rwa [zero_add], hH₁, le_rfl, hH, willing_ready hh hfa,
     hfa 0, by simp [witnessPoint], ?_, hh, by simp [witnessPoint], hrw 0, hrw H⟩
   intro v t ht
   by_contra hv
   simp [witnessPoint, hv] at ht
 
-private theorem live_growth (hA : Adequate ep V) (f u w : V) (huf : u ≠ f) (hwf : w ≠ f)
+private theorem live_growth (f u w : V) (huf : u ≠ f) (hwf : w ≠ f)
     (huw : u ≠ w) (hN : 5 ≤ Fintype.card V) (cap : Capability) (i : (epbsContract ep).Idx)
     (Δ ΔF : Time) (hΔ : 1 < Δ) (hΔF : 1 < ΔF) (gst : Option Time)
     (hF : gst.isSome → ΔF ≤ (epbsContract ep).params.fgDelay * Δ) :
-    ∃ r, (system ep V).Valid r ∧ ¬ (system ep V).Excuse r ∧
-      ((system ep V).pt r).env.ΔAC = Δ ∧ ((system ep V).pt r).env.ΔFG = ΔF ∧
+    ∃ r, (quietSystem ep V).Valid r ∧ ¬ (quietSystem ep V).Excuse r ∧
+      ((quietSystem ep V).pt r).env.ΔAC = Δ ∧ ((quietSystem ep V).pt r).env.ΔFG = ΔF ∧
       (match gst with
-      | none => (system ep V).SleepyLive (progress ep V) (epbsContract ep) cap i r
-      | some g => (system ep V).HealthyLive (progress ep V) (epbsContract ep) cap i g r) ∧
-      GrowthActive ((system ep V).cDur (epbsContract ep) r)
-        (match gst with | none => 0 | some g => (system ep V).heal (epbsContract ep) cap i g r)
-        ((system ep V).lat (epbsContract ep) cap i r) ((system ep V).pt r) := by
+      | none => (quietSystem ep V).SleepyLive (quietProgress ep V) (epbsContract ep) cap i r
+      | some g => (quietSystem ep V).HealthyLive (quietProgress ep V) (epbsContract ep) cap i g r) ∧
+      GrowthActive ((quietSystem ep V).cDur (epbsContract ep) r)
+        (match gst with | none => 0 | some g => (quietSystem ep V).heal (epbsContract ep) cap i g r)
+        ((quietSystem ep V).lat (epbsContract ep) cap i r) ((quietSystem ep V).pt r) := by
   have hΔ0 := zero_lt_one.trans hΔ
   let E : Env V := ⟨Δ, hΔ0, ΔF, zero_lt_one.trans hΔF, fun _ _ => true⟩
   let D : Time := (epbsContract ep).params.latency cap i * Δ
@@ -451,21 +506,21 @@ private theorem live_growth (hA : Adequate ep V) (f u w : V) (huf : u ≠ f) (hw
   cases gst with
   | none =>
     obtain ⟨r, hv, hn, ht, hL⟩ :=
-      cover_sleepy hA p hH G hw hg hp hf (fun _ _ _ => rfl) hΔ hΔF cap i hl
+      cover_sleepy p (point_quiet ..) hH G hw hg hp hf (fun _ _ _ => rfl) hΔ hΔF cap i hl
     exact ⟨r, hv, hn, by rw [ht]; rfl, by rw [ht]; rfl, hL,
       by rwa [System.cDur, System.lat, ht]⟩
   | some g =>
-    obtain ⟨r, hv, hn, ht, hL⟩ := cover_healthy hA p hH G hw hg hp hf (fun _ _ => rfl)
+    obtain ⟨r, hv, hn, ht, hL⟩ := cover_healthy p (point_quiet ..) hH G hw hg hp hf (fun _ _ => rfl)
       hN hΔ hΔF cap i g (hF rfl) hl
     refine ⟨r, hv, hn, by rw [ht]; rfl, by rw [ht]; rfl, hL, ?_⟩
     dsimp only
     rwa [System.cDur, System.heal, System.lat, ht]
 
-private theorem outage_run (hA : Adequate ep V) (f u w s : V)
+private theorem outage_run (f u w s : V)
     (huf : u ≠ f) (hwf : w ≠ f) (huw : u ≠ w) (hus : u ≠ s) (hws : w ≠ s) (hsf : s ≠ f)
     (Δ ΔF : Time) (k : Nat) (hΔ : 1 < Δ) (hΔF : 1 < ΔF) (grow : Bool) :
     let K := epbsContract ep
-    let S := system ep V
+    let S := quietSystem ep V
     let T : Time := (k : Time) * Δ
     let κ := T + 1
     let b₀ := T + (K.params.lag : Time) * Δ + Δ
@@ -475,7 +530,7 @@ private theorem outage_run (hA : Adequate ep V) (f u w s : V)
       fun v _ => decide (v ≠ s)⟩
     ∃ r : S.Run, S.Valid r ∧ ¬ S.Excuse r ∧
       S.pt r = witnessPoint E f u (if grow then some κ else none) H ∧
-      S.Outage (progress ep V).toExternal K T b₀ b₁ r ∧
+      S.Outage (quietProgress ep V).toExternal K T b₀ b₁ r ∧
       OutageActive (S.cDur K r) ((K.params.recovery : Time) * Δ) T b₀ b₁ (S.pt r) := by
   classical
   dsimp only
@@ -511,11 +566,11 @@ private theorem outage_run (hA : Adequate ep V) (f u w s : V)
   obtain ⟨x, hx, _, hm⟩ := select_for_ready (ep := ep) p G
     (Finset.mem_insert_of_mem (Finset.mem_singleton_self w)) hg hr hf
   obtain ⟨r, hv, hn, hp, he, _, hsel⟩ :=
-    (show (system ep V).Adequate (progress ep V) from hA).covers p hH x hx 0
-  have hsent : ((system ep V).log r).SendsFromZero ((system ep V).pt r) := by
+    covers p hH (point_quiet E f u onset H) x hx 0
+  have hsent : ((quietSystem ep V).log r).SendsFromZero ((quietSystem ep V).pt r) := by
     rw [CommLog.sendsFromZero_iff]
     rintro v m t ⟨o, rfl, hs⟩ hh
-    exact CommLog.sendsFromZero_iff.mp (r.2.log_sendsFromZero hv) v o t hs hh
+    exact CommLog.sendsFromZero_iff.mp (r.2.log_sendsFromZero hv.1) v o t hs hh
   refine ⟨r, hv, hn, hp, ?_, ?_⟩
   · refine ⟨?_, ⟨he.syncUntil hsent le_rfl (by rwa [hp]) (by rwa [hp]) b₀,
       he.psync hb₁ (by rwa [hp]) (by rwa [hp])⟩, ?_, ?_⟩
@@ -548,11 +603,11 @@ private theorem outage_run (hA : Adequate ep V) (f u w s : V)
       ⟨s, b₀, le_rfl, hbb, point_honest E u onset H b₀ hsf, by simp [p, witnessPoint, E]⟩,
       ⟨w, H, le_rfl, le_rfl, willing_ready (point_honest E u onset H H hwf) hw⟩⟩
 
-/-- Restricted coverage supplies valid runs for all seven regime witnesses. The
+/-- Coverage by quiet runs supplies all seven regime witnesses. The
 environment constructions use one static or eventual fault, and keep a ready
 proposer for every anchor of the ePBS recurrence. -/
-theorem realizable_of_adequate (hA : Adequate ep V) : Realizable ep V := by
-  intro _ _ room
+theorem realizable_quiet (room : (epbsContract ep).params.Room (Fintype.card V)) :
+    Consensus.Realizable (quietSystem ep V) (quietProgress ep V) (epbsContract ep) := by
   have hN := room_population room
   let key : Fin (Fintype.card V) ≃ V := (Fintype.equivFin V).symm
   let f := key ⟨0, by omega⟩
@@ -569,26 +624,26 @@ theorem realizable_of_adequate (hA : Adequate ep V) : Realizable ep V := by
   have hsf : s ≠ f := hne (by decide)
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro cap i Δ ΔF hΔ hΔF
-    obtain ⟨r, hw, hl, _⟩ := sleepy_static hA f u w huf hwf huw cap i Δ ΔF hΔ hΔF
+    obtain ⟨r, hw, hl, _⟩ := sleepy_static f u w huf hwf huw cap i Δ ΔF hΔ hΔF
     exact ⟨r, hw, hl⟩
   · intro cap i Δ ΔF g hΔ hΔF hF _
-    exact healthy_static hA f u w huf hwf huw hN cap i Δ ΔF g hΔ hΔF hF
+    exact healthy_static f u w huf hwf huw hN cap i Δ ΔF g hΔ hΔF hF
   · intro cap _ _ k hk _
     let i : (epbsContract ep).Idx := ⟨1, by decide⟩
     refine ⟨i, fun Δ ΔF hΔ hΔF => ?_⟩
-    obtain ⟨r, hw, hl, ha⟩ := sleepy_static hA f u w huf hwf huw cap i Δ ΔF hΔ hΔF
+    obtain ⟨r, hw, hl, ha⟩ := sleepy_static f u w huf hwf huw cap i Δ ΔF hΔ hΔF
     exact ⟨r, hw, hl, fun t h₀ hH => (ha t h₀ hH).trans hk⟩
   · intro Δ ΔF k hΔ hΔF
     obtain ⟨r, hv, hn, hp, ho, ha⟩ :=
-      outage_run hA f u w s huf hwf huw hus hws hsf Δ ΔF k hΔ hΔF false
+      outage_run f u w s huf hwf huw hus hws hsf Δ ΔF k hΔ hΔF false
     exact ⟨r, _, _, _, static_witness _ f u huf r hp hv hn, ho, ha, le_rfl⟩
   · intro cap i Δ ΔF hΔ hΔF
-    exact live_growth hA f u w huf hwf huw hN cap i Δ ΔF hΔ hΔF none (by simp)
+    exact live_growth f u w huf hwf huw hN cap i Δ ΔF hΔ hΔF none (by simp)
   · intro cap i Δ ΔF g hΔ hΔF hF _
-    exact live_growth hA f u w huf hwf huw hN cap i Δ ΔF hΔ hΔF (some g) (fun _ => hF)
+    exact live_growth f u w huf hwf huw hN cap i Δ ΔF hΔ hΔF (some g) (fun _ => hF)
   · intro Δ ΔF k hΔ hΔF
     obtain ⟨r, hv, hn, hp, ho, ha⟩ :=
-      outage_run hA f u w s huf hwf huw hus hws hsf Δ ΔF k hΔ hΔF true
+      outage_run f u w s huf hwf huw hus hws hsf Δ ΔF k hΔ hΔF true
     let T : Time := (k : Time) * Δ
     let b₀ := T + ((epbsContract ep).params.lag : Time) * Δ + Δ
     let b₁ := b₀ + Δ
@@ -617,7 +672,8 @@ theorem realizable_of_adequate (hA : Adequate ep V) : Realizable ep V := by
         (fun _ => decide_eq_true hws)
 
 /-- All seven shape witnesses exist in the admissible ePBS system. -/
-theorem realizable : Realizable ep V := realizable_of_adequate adequate
+theorem realizable : Realizable ep V := fun _ _ room =>
+  (realizable_quiet room).of_withValid fun _ h => h.1
 
 end Consensus.EpbsGoldilocks.Correct
 

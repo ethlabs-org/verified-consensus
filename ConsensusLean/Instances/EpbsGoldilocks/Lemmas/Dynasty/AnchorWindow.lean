@@ -105,9 +105,9 @@ theorem onChain_held {r : (epbsSystem ep V).Run} {y : V} {T : Time}
     (((epbsSystem ep V).trace r).endCut T))
   exact path_anc r y _ _ _ (Store.cache_invariants _ _ _ _ hr).1 _ h
 
-/-- **The first anchor after a query**: a query `q` from the heal point on, with a final latency left
-in the run, is followed by a slot whose four anchors are led by ready honest proposers, the last one
-delay before the deadline. -/
+/-- **The first anchor after a query**: a query `q` from the heal point on, with a final latency
+left in the run, is followed by a slot whose four anchors are led by ready honest proposers, the
+last one delay before the deadline. -/
 theorem anchor_slot {E : Env V} (rho : Model.Run (epbsFamily ep) E) {X : ℕ+} {g q : Time}
     (led : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .final X (readyFrom (epbsAdvert ep) rho g)
       rho.horizon) (hq : healFrom (epbsAdvert ep) rho .final X g ≤ q)
