@@ -51,6 +51,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnHeld
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
+import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
