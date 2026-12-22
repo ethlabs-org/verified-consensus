@@ -212,7 +212,7 @@ structure Encoding.OpLaws (e : Encoding F E p hN hn A) (due : e.State hn → Boo
   /-- A quiet state's batch poll flushes nothing. The clock, every batch poll and the initial
   state are quiet, and recording an own object and processing a delivery keep it. -/
   quiet : ∃ Q : e.State hn → Prop,
-    (∀ k select x, Q ((e.ops hn).init k select x)) ∧ (∀ st t, Q ((e.ops hn).clock st t)) ∧
+    (∀ k m, Q ((e.ops hn).init k m)) ∧ (∀ st t, Q ((e.ops hn).clock st t)) ∧
     (∀ st t, Q ((e.ops hn).pollBatch st t).1) ∧
     (∀ st o hs, Q st → Q ((e.ops hn).recordOwn st o hs)) ∧
     (∀ st o hs, Q st → Q ((e.ops hn).process st o hs)) ∧
@@ -242,7 +242,7 @@ namespace Encoding.OpLaws
 def quietOf (L : e.OpLaws due) : e.State hn → Prop := L.quiet.choose
 
 theorem quietOf_spec (L : e.OpLaws due) :
-    (∀ k select x, L.quietOf ((e.ops hn).init k select x)) ∧
+    (∀ k m, L.quietOf ((e.ops hn).init k m)) ∧
     (∀ st t, L.quietOf ((e.ops hn).clock st t)) ∧
     (∀ st t, L.quietOf ((e.ops hn).pollBatch st t).1) ∧
     (∀ st o hs, L.quietOf st → L.quietOf ((e.ops hn).recordOwn st o hs)) ∧
@@ -777,7 +777,7 @@ theorem cut_obs [DecidableEq V] (L : e.OpLaws due) (rho : Model.Run (compiled F)
     (v : V) (i : Nat) :
     e.adapter.self (stateAt e rho v i) = rho.ownKey v ∧ due (stateAt e rho v i) = false := by
   refine cut_induction rho v (fun _ st => e.adapter.self st = rho.ownKey v ∧ due st = false)
-    (L.init_obs _ _ _) (fun _ _ _ h => h) ?_ ?_ ?_ i
+    (L.init_obs _ _) (fun _ _ _ h => h) ?_ ?_ ?_ i
   · intro i t _ ih
     obtain ⟨hk, _, hd⟩ := tick_pres L rho v (rho.stateBefore i v) t
     exact ⟨hk.trans ih.1, hd ih.2⟩

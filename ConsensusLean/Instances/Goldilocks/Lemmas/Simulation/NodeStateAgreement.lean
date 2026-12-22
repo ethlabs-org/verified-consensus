@@ -101,7 +101,7 @@ open Classical in
 /-- Local operation laws and valid-run alignment for the encoded shape. `due` is an observer
 used only in the proofs of these laws, never in the construction of the replay. -/
 structure Encoding.Lawful (e : Encoding F E p hN hn A) (due : e.State hn → Bool) : Prop where
-  init_due : ∀ k select io, due ((e.ops hn).init k select io) = false
+  init_due : ∀ k m, due ((e.ops hn).init k m) = false
   set_due : ∀ st b, due (e.adapter.setDue st b) = b
   clock_due : ∀ st t, due ((e.ops hn).clock st t) = due st
   process_due : ∀ st o hs, due ((e.ops hn).process st o hs) = due st
