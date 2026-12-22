@@ -612,7 +612,7 @@ theorem exists_ready_opening_slot {cap : Capability} (hc : cap = .available ∨ 
 existence of a post-snapshot event by the reset. -/
 theorem drainedFrom_of_reset_service {g a z : Time} {u : Nat}
     (hparam : ep.fgSlots ≤ ep.timeout)
-    (hh : HealthyFor r g) (hfew : FewFaulty r) (hbd : ResetBound r g rh r.2.horizon)
+    (hh : HealthyFor r g) (hbd : ResetBound r g rh r.2.horizon)
     (ha : max g 0 + r.1.ΔAC ≤ a) (hr : IsResetAt r g rh a)
     (hsnap : ∃ k < r.2.events.length, resetCut r g < evtTime r k ∧ evtTime r k ≤ a)
     (hs : NetService r g z) (hc : CatchRun r g (2 * r.1.ΔAC))
@@ -676,7 +676,7 @@ theorem resetHealBudgetSupply_of_observed_reset
   refine ⟨a, hr, hab, ⟨j, hj, hjc, hja.trans har⟩, ?_, ?_, i, B, hB, ?_⟩
   · intro u z hu hz hbound
     obtain ⟨hnet, hcatch, hrestart⟩ := hservice r g z hh hbound
-    exact drainedFrom_of_reset_service (by omega) hh.healthy hh.few hbd ha hr ⟨j, hj, hjc, hja⟩
+    exact drainedFrom_of_reset_service (by omega) hh.healthy hbd ha hr ⟨j, hj, hjc, hja⟩
       hnet hcatch hrestart hu hz hbound
   · linarith only [hread, hslot]
   · rw [hBs]

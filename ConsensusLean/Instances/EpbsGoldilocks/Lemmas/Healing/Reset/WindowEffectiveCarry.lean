@@ -14,7 +14,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 /-- Later honest ballots in a served warm window extend the effective target of every written
 lock with held provenance in the slow case. Retained non-PENDING targets use status carry;
 all other effective targets need only beacon ancestry. -/
-theorem x1Eff_of_window_warm [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem x1Eff_of_window_warm {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealthyRows
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
@@ -100,82 +101,32 @@ theorem correct_of_rows (nonFraming : NonFraming ep V) (finalMonotone : FinalMon
     finalAccountable, healthyLive, sleepySafe, sleepyLive, healedSafe, persists⟩,
     adequate, realizable hfg htimeout⟩
 
-section ReadPointsWarm
-
-variable (service : AnyRule.RegimeService ep V)
-
-include service
-
-/-- **The five AC rows without the early seed**: report_follow from the node-floor window inputs
-`WarmFloorInputs`, whose proposer floor is `proposerNodeFloorPrev_of_window`
-(`warmFloorInputs_of_demoted`, with the demoted-lock inputs `WarmDemotedInputs` vacuous by
-`warmDemotedInputs_of_valid`) (`acHealing_report_follow_of_window_warm_nodeFloor` with the projected
-FG run `fgLocalRun`, its window fast-lock carry lane R's `windowFastCarry_of_window_warm`), the heal
-after a reset from Joint's `heal_after_reset_of_drained` (no named input), the healed read point's
-`healed` field from `healthyReadPoint_healed` (D3's `healedReadCovers_of_drained`), its `proposal`
-field from `healthyReadPoint_proposal_of_drained` (no named input), its `finalized` field from the
-anchor steps (`healthyReadPoint_finalized_of_anchor_steps`), and source HEAD unanimity for both
-parent-transfer gaps from `heads_target_proposal_of_drained` and the opening's HEAD unanimity from
-`finalOpeningHeads_of_drained` (no named inputs). The non-framing, finality and local read point
-rows are the proved `nonFraming`, `finalMonotone`, `finalAccountable` and `localReadPoint`; the
-Sleepy rows come from `sleepyRowInputs` and `sleepyReadInputs` (`OfflineRows`); outage
-persistence goes through B's `outageReadPoint_of_joint` with E's post-window producer
-`outage_post_window_carry_and_lines`. -/
-theorem correct_of_readPoints_warm [ep.Stock] : EpbsGoldilocksCorrect (V := V) ep := by
-  have healAfterReset : ∀ (r : (epbsSystem ep V).Run) g rh a u z, CleanRun r →
-      DrainedFrom r g rh a u z → HealedFrom r u z :=
-    fun r g rh a u z hc hd => heal_after_reset_of_drained r g rh a u z hc hd
-  have heads : ∀ (r : (epbsSystem ep V).Run) g rh a z u i (C : Beacon (Fintype.card V)),
-      RunHealthy r g → DrainedFrom r g rh a u z → HonestProposal r i C → u ≤ C.slot →
-      slotStart r C.slot + 6 * r.1.ΔAC ≤ z → HeadsTargetProposal r C := by
-    intro r g rh a z u i C hh hD hC hu hz
-    have : Nonempty V := ⟨r.2.key C.proposer⟩
-    exact heads_target_proposal_of_drained hh.clean.1 hh.clean.2 hD hC hu
-      (by linarith only [hz, r.1.ΔAC_pos])
-  have unan (r : (epbsSystem ep V).Run) g rh a z : FinalOpeningHeads r g rh a z :=
-    finalOpeningHeads_of_drained (r := r) g a z
-  intro htimeout
-  have reset := resetHealBudgetSupply_of_rise
-    (acHealing_report_follow_of_window_warm_nodeFloor
-      (fun r hn clean => FGProjection.RunCuts.fgLocalRun r hn clean.1 clean.2)
-      (fun _ _ _ _ _ _ _ _ => windowFastCarry_of_window_warm)
-      (fun _ _ _ hh _ _ _ _ _ _ _ _ hW _ _ =>
-        warmFloorInputs_of_demoted hh hW (warmDemotedInputs_of_valid hh.clean.1)))
-    (healthyService_of_regime service)
-  have line (r : (epbsSystem ep V).Run) g rh a z := finalOpeningLine_of_heads (unan r g rh a z)
-  have anchorSeed (r : (epbsSystem ep V).Run) g rh a z : FinalAnchorSeed r g rh a z := by
-    rw [finalAnchorSeed_iff]
-    intro j Q i B run
-    have hs := finalAnchorSeed_of_suppliers
-      (finalAnchorReportCover_of_drained g a z) finalCrossedParent_of_run
-      (unan r g rh a z).supply (finalOpeningOrigin r g a z).supply
-      (fun u dr => healAfterReset r g rh a u z run.clean dr) (line r g rh a z).supply
-    exact (finalAnchorSeed_iff r g a z).mp hs j Q i B run
-  have transfer (r : (epbsSystem ep V).Run) g rh a z : ShortHorizonParentTransfer r g rh a z :=
-    finalParentTransfer_of_line r
-      (finalGapTwoInputs_of_heads (heads r g rh a z)) (finalParentLine_of_heads (heads r g rh a z))
-  have rows (r : (epbsSystem ep V).Run) g rh a z : FinalCloseRows r g rh a z :=
-    finalCloseRows_of_report_cover r (finalAnchorReportCover_of_drained g a z)
-      finalCrossedParent_of_run (unan r g rh a z) (line r g rh a z)
-  have healthy : AnyRule.HealthyReadPoint ep V :=
-    ⟨healthyReadPoint_healed healedReadCovers_of_drained, healthyReadPoint_proposal_of_drained,
-      healthyReadPoint_finalized_of_anchor_steps reset anchorSeed transfer finalProposalRows rows⟩
-  exact correct_of_rows nonFraming finalMonotone finalAccountable
-    (healthyLive_of_anchor_steps htimeout reset healthy localReadPoint anchorSeed transfer
-      finalProposalRows rows)
+/-- **ePBS Goldilocks is correct** (G4(a)). The healthy rows come from `HealthyRows`, the sleepy and
+outage rows from `OfflineRows`, on the network service of every valid run
+(`regimeService_of_valid`). -/
+theorem correct_of_valid [ep.Stock] : EpbsGoldilocksCorrect (V := V) ep := fun ht =>
+  correct_of_rows nonFraming finalMonotone finalAccountable
+    (healthyLive_of ht resetHealBudgetSupply healthyReadPoint localReadPoint)
     (sleepySafe_of sleepyRowInputs)
     (sleepyLive_of sleepyRowInputs sleepyReadInputs)
-    (healedSafe_of_readPoint htimeout reset healAfterReset healthy localReadPoint)
-    (persists_of_outageReadPoint service (outageReadPoint_of_joint
-      outage_post_window_carry_and_lines))
-    htimeout
+    (healedSafe_of ht resetHealBudgetSupply
+      (fun r g rh a u z hc hd => heal_after_reset_of_drained r g rh a u z hc hd)
+      healthyReadPoint localReadPoint)
+    (persists_of_outageReadPoint regimeService_of_valid
+      (outageReadPoint_of_joint outage_post_window_carry_and_lines)) ht
 
-end ReadPointsWarm
-
-/-- **ePBS Goldilocks is correct** (G4(a)): `correct_of_readPoints_warm` on the network service
-premise, which holds of every valid run (`regimeService_of_valid`). -/
-theorem correct_of_valid [ep.Stock] : EpbsGoldilocksCorrect (V := V) ep :=
-  correct_of_readPoints_warm regimeService_of_valid
+/-- **The regime proofs of ePBS, for any quorum rule**, on every valid run without a hash collision
+when the FG timeout is at least three FG gaps. -/
+theorem regimeProofs (ht : 3 * ep.fgSlots ≤ ep.timeout) {E : Model.Env V}
+    {rho : Model.Run (epbsFamily ep) E} (hn : 1 ≤ (Model.pubOf E).n) (hv : rho.ExecutionValid)
+    (hc : ¬ rho.HashCollision) : RegimeProofs ep V E hn rho where
+  healthyLive _ h _ _ hout _ hled := healthyLive_of_facts ht hv hc h hout hled
+  healedSafe _ h _ _ hcap hout _ hled := healedSafe_of_facts ht hv hc h hcap hout hled
+  anchorWindow _ h _ hled := anchorWindow_of_facts ht hv hc h hled
+  healedFrom _ h _ hled hh _ hs := healedFrom_of_facts ht hv hc h hled hh hs
+  sleepySafe hs hf _ _ hcap hout := sleepySafe_of_faultyFail hn hv hc hs hf hcap hout
+  sleepyLive hs hf _ _ hcap hout _ hled := sleepyLive_of_faultyFail hn hv hc hs hf hcap hout hled
+  persists _ _ _ ho hf _ hout := persists_of_faultyFail hn hv hc ho hf hout
 
 /-- The availability-free rows on the unrestricted system. -/
 theorem safety_unrestricted [ep.Stock] : EpbsSafetyUnrestricted (V := V) ep :=

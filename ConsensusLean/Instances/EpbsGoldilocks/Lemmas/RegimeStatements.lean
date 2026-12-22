@@ -12,8 +12,50 @@ Each statement here has the name of a milestone statement. It takes the premises
 `Lemmas/RegimePremises` in place of the trusted regimes. At the stock rule it implies the milestone
 statement (`Lemmas/StockStatements`). -/
 
-namespace Consensus.EpbsGoldilocks.AnyRule
+namespace Consensus.EpbsGoldilocks
 open Goldilocks FGProjection.RunCuts
+
+section Window
+open Blocks
+variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
+
+/-- **The final windows of a run healthy from `g`.** If
+four ready honest proposers lead slots one FG gap apart, the first of them after the heal point,
+then the first one proposes `B` and the last one `D`; an honest node holds `D` above `B`, three
+heights higher; and `B` is on the finalized chain of every reader that is ready one delay after
+`D` or later. -/
+def AnchorWindow (r : (epbsSystem ep V).Run) (g : Time) (X : ℕ+) : Prop :=
+  ∀ s, 0 < s → (epbsSystem ep V).heal (epbsContract ep) .final X g r < slotStart r s →
+    slotStart r (s + 3 * ep.fgSlots) + r.1.ΔAC ≤ r.2.horizon →
+    (∀ j ∈ [0, ep.fgSlots, 2 * ep.fgSlots, 3 * ep.fgSlots],
+      HonestReadyIn r.2.point r.2.key (fun u => r.2.sel (.proposer u))
+        (s + j) ((epbsSystem ep V).cDur (epbsContract ep) r) (slotStart r (s + j)) r.1.ΔAC) →
+    ∃ i B l D, EpbsGoldilocks.HonestProposal r i B ∧ B.slot = s ∧
+      EpbsGoldilocks.HonestProposal r l D ∧ D.slot = s + 3 * ep.fgSlots ∧
+      B.root ≠ ep.genesisRoot ∧ ReadyRead ep r (r.2.key B.proposer) (slotStart r s) ∧
+      (∃ u k, EpbsGoldilocks.HonestCut r u k ∧ let st := (Reads.atCut r u k).node.fg
+        D ∈ st.tree ∧ st.Anc B D ∧ (st.σ B.root).h + 3 ≤ (st.σ D.root).h) ∧
+      ∀ T, slotStart r (s + 3 * ep.fgSlots) + r.1.ΔAC ≤ T → T ≤ r.2.horizon →
+        ∀ y, ReadyRead ep r y T → ∃ status, OnChain ep r .finalized y T (eraseBlock B) status
+
+theorem anchorWindow_iff {r : (epbsSystem ep V).Run} {g : Time} {X : ℕ+} : AnchorWindow r g X ↔
+    ∀ s, 0 < s → (epbsSystem ep V).heal (epbsContract ep) .final X g r < slotStart r s →
+      slotStart r (s + 3 * ep.fgSlots) + r.1.ΔAC ≤ r.2.horizon →
+      (∀ j ∈ [0, ep.fgSlots, 2 * ep.fgSlots, 3 * ep.fgSlots],
+        HonestReadyIn r.2.point r.2.key (fun u => r.2.sel (.proposer u))
+          (s + j) ((epbsSystem ep V).cDur (epbsContract ep) r) (slotStart r (s + j)) r.1.ΔAC) →
+      ∃ i B l D, EpbsGoldilocks.HonestProposal r i B ∧ B.slot = s ∧
+        EpbsGoldilocks.HonestProposal r l D ∧ D.slot = s + 3 * ep.fgSlots ∧
+        B.root ≠ ep.genesisRoot ∧ ReadyRead ep r (r.2.key B.proposer) (slotStart r s) ∧
+        (∃ u k, EpbsGoldilocks.HonestCut r u k ∧ let st := (Reads.atCut r u k).node.fg
+          D ∈ st.tree ∧ st.Anc B D ∧ (st.σ B.root).h + 3 ≤ (st.σ D.root).h) ∧
+        ∀ T, slotStart r (s + 3 * ep.fgSlots) + r.1.ΔAC ≤ T → T ≤ r.2.horizon →
+          ∀ y, ReadyRead ep r y T → ∃ status, OnChain ep r .finalized y T (eraseBlock B) status :=
+  Iff.rfl
+
+end Window
+
+namespace AnyRule
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
 
@@ -54,21 +96,12 @@ structure HealthyReadPoint (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq
     ∀ y t, evtTime r i + 6*r.1.ΔAC ≤ t → t ≤ z → ReadyRead ep r y t →
       RunExtends r ⟨B.root,.pending⟩ (confirmedRead r y t)
   /-- In a post-heal four-anchor window, the proposal of the first slot reaches every
-  ready finalized read one delay after the fourth slot or later. To exercise this
-  field, use four selected ready proposers and a ready reader at that deadline. -/
+  ready finalized read one delay after the fourth slot or later. -/
   finalized : ∀ (r : (epbsSystem ep V).Run) g (X : ℕ+), 3*ep.fgSlots ≤ ep.timeout →
     RunHealthy r g →
     let S := epbsSystem ep V
     let K := epbsContract ep
-    S.prog (epbsProgress ep V) K .final X (S.ready K g r) r.2.horizon r →
-    ∀ s, 0 < s → S.heal K .final X g r < slotStart r s →
-    (∀ j ∈ [0, ep.fgSlots, 2*ep.fgSlots, 3*ep.fgSlots],
-      Blocks.HonestReadyIn r.2.point r.2.key (fun u => r.2.sel (.proposer u))
-        (s+j) (S.cDur K r) (slotStart r (s+j)) r.1.ΔAC) →
-    ∀ T, slotStart r (s+3*ep.fgSlots) + r.1.ΔAC ≤ T → T ≤ r.2.horizon →
-    ∃ i B, Proposed ep r i B ∧ B.slot = s ∧ B.root ≠ ep.genesisRoot ∧
-      ReadyRead ep r (r.2.key B.proposer) (slotStart r s) ∧
-      ∀ y, ReadyRead ep r y T → ∃ status, OnChain ep r .finalized y T (eraseBlock B) status
+    S.prog (epbsProgress ep V) K .final X (S.ready K g r) r.2.horizon r → AnchorWindow r g X
 
 structure OutageReadPoint (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] : Prop where
   protection : ∀ (r : (epbsSystem ep V).Run) T b₀ b₁,
@@ -125,6 +158,8 @@ structure SleepyLayer1 (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] 
     ∀ y u, t + 6*r.1.ΔAC ≤ u →
     ReadyRead ep r y u → RunExtends r ⟨B.root,.pending⟩ (confirmedRead r y u)
 
-end Consensus.EpbsGoldilocks.AnyRule
+end AnyRule
+
+end Consensus.EpbsGoldilocks
 
 end

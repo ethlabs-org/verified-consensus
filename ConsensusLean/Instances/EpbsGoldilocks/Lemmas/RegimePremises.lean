@@ -14,11 +14,7 @@ only at the stock rule. The proofs take these premises instead:
 * `HealthyFor`: `System.Healthy` with `QuorumFacts` in place of the bound;
 * `RunHealthy`, `RunSleepy`: a clean run with the premises of its regime;
 * `DrainedFrom`: the trusted `DrainedAt` at a height `rh` with the facts of `ResetBound`, in place
-  of `resetHeight`.
-
-`FewFaulty` is the bound itself. `RunHealthy` and `DrainedFrom` still carry it in the field `few`,
-for the proofs that count. The quorum lanes replace each use by a fact about the rule; then the
-field goes. -/
+  of `resetHeight`. -/
 
 namespace Consensus.EpbsGoldilocks
 open Goldilocks FGProjection.RunCuts
@@ -37,15 +33,10 @@ structure HealthyFor (r : (epbsSystem ep V).Run) (g : Time) : Prop where
     ((epbsProgress ep V).toExternal.selected ((epbsSystem ep V).pt r).env
       ((epbsProgress ep V).toExternal.ext r)) (epbsContract ep).params.βK (max g 0) r.2.horizon
 
-/-- Fewer than a third of the validators are faulty by the horizon. -/
-abbrev FewFaulty (r : (epbsSystem ep V).Run) : Prop :=
-  (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V
-
 /-- A clean run that is healthy from `g`. -/
 structure RunHealthy (r : (epbsSystem ep V).Run) (g : Time) : Prop where
   clean : CleanRun r
   healthy : HealthyFor r g
-  few : FewFaulty r
 
 /-- **The faulty validators alone never pass a certificate** that an honest node accepts in the run.
 `hn` says that there is a validator; without one there is no trace. -/
@@ -72,11 +63,10 @@ structure DrainedFrom (r : (epbsSystem ep V).Run) (g : Time) (rh : Nat) (a : Tim
   drain : drainTime ep r a ≤ u
   le_horizon : z ≤ r.2.horizon
   bound : ResetBound r g rh r.2.horizon
-  few : FewFaulty r
 
 theorem DrainedFrom.run {r : (epbsSystem ep V).Run} {g : Time} {rh : Nat} {a : Time} {u : Nat}
     {z : Time} (h : DrainedFrom r g rh a u z) (hc : CleanRun r) : RunHealthy r g :=
-  ⟨hc, h.healthy, h.few⟩
+  ⟨hc, h.healthy⟩
 
 end Consensus.EpbsGoldilocks
 end

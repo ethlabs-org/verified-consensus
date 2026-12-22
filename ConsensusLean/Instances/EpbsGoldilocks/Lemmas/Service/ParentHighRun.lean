@@ -79,7 +79,7 @@ theorem proposal_setup_of_drained (hv : (epbsSystem ep V).Valid r)
   have hD' : DrainedFrom r g rh aR B.slot z := by
     refine ⟨hD.slots, hD.margin.trans (sub_le_sub_right (mul_le_mul_of_nonneg_left
       (by exact_mod_cast (show u ≤ B.slot by omega)) (by linarith)) _), hD.healthy, hD.reset,
-      hD.drain.trans (by omega), hD.le_horizon, hD.bound, hD.few⟩
+      hD.drain.trans (by omega), hD.le_horizon, hD.bound⟩
   -- the proposal's event, its proposer honest there
   set y := r.2.key B.proposer
   have hti : evtTime r i = 4 * r.1.ΔAC * B.slot := proposed_evtTime hB.1

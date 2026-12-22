@@ -48,7 +48,7 @@ theorem slowLock_runExtends_proposal_of_drained [Nonempty V]
   have hD' : DrainedFrom r g rh aR Q.slot z :=
     ⟨hD.slots, hD.margin.trans (sub_le_sub_right (mul_le_mul_of_nonneg_left
       (by exact_mod_cast hu) (by linarith)) _), hD.healthy, hD.reset,
-      hD.drain.trans hu, hD.le_horizon, hD.bound, hD.few⟩
+      hD.drain.trans hu, hD.le_horizon, hD.bound⟩
   have hti : evtTime r i = slotStart r Q.slot := proposed_evtTime hQ.1
   have hzi : evtTime r i ≤ z := by rw [hti]; linarith
   have hil : i < r.2.events.length := (Family.tick_isCall hv hQ.1.1).1

@@ -28,7 +28,7 @@ theorem healthyFor_of_healthy [ep.Stock] (hc : CleanRun r)
 theorem runHealthy_of_healthy [ep.Stock] (hc : CleanRun r)
     (h : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r) :
     RunHealthy r g :=
-  ⟨hc, healthyFor_of_healthy hc h, h.2.1.1⟩
+  ⟨hc, healthyFor_of_healthy hc h⟩
 
 theorem runSleepy_of_sleepy [ep.Stock] (hc : CleanRun r)
     (h : (epbsSystem ep V).Sleepy (epbsProgress ep V).toExternal (epbsContract ep) r) :
@@ -40,7 +40,7 @@ theorem drainedFrom_of_drainedAt [ep.Stock] (hc : CleanRun r) {a z : Time} {u : 
     (h : DrainedAt ep r g a u z) : DrainedFrom r g (resetHeight r g) a u z := by
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
   obtain ⟨p, b⟩ := resetPremisesAt_of_upTo hc.1 h3.2.1.1 h6 h4
-  exact ⟨h1, h2, healthyFor_of_healthy hc h3, p, h5, h6, b, h3.2.1.1⟩
+  exact ⟨h1, h2, healthyFor_of_healthy hc h3, p, h5, h6, b⟩
 
 theorem AnyRule.ResetHealBudgetSupply.stock [ep.Stock] (N : AnyRule.ResetHealBudgetSupply ep V) :
     EpbsGoldilocks.ResetHealBudgetSupply ep V := by
@@ -49,7 +49,7 @@ theorem AnyRule.ResetHealBudgetSupply.stock [ep.Stock] (N : AnyRule.ResetHealBud
   obtain ⟨a, h1, h2, h3, h4, h5⟩ := N r g cap X hcap hT (runHealthy_of_healthy hh.1 hh.2.2) _
     (resetBound_resetHeight hh.1.1 hh.2.2.2.1.1 hcut) hp hz
   refine ⟨a, isReset_iff.2 h1, h2, h3, fun u z hu hs hzz => ?_, h5⟩
-  obtain ⟨d1, d2, -, d4, d5, d6, -, -⟩ := h4 u z hu hs hzz
+  obtain ⟨d1, d2, -, d4, d5, d6, -⟩ := h4 u z hu hs hzz
   exact ⟨d1, d2, hh.2.2, resetPremisesUpTo_iff.2 d4, d5, d6⟩
 
 theorem AnyRule.HealthyReadPoint.stock [ep.Stock] (N : AnyRule.HealthyReadPoint ep V) :
@@ -57,7 +57,12 @@ theorem AnyRule.HealthyReadPoint.stock [ep.Stock] (N : AnyRule.HealthyReadPoint 
   healed r g a i B z hc _ hB hd := N.healed r g _ a i B z hc hB (drainedFrom_of_drainedAt hc hd)
   proposal r g a i B z hc _ hB hr hd :=
     N.proposal r g _ a i B z hc hB hr (drainedFrom_of_drainedAt hc hd)
-  finalized r g X hT hh := N.finalized r g X hT (runHealthy_of_healthy hh.1 hh.2.2)
+  finalized r g X hT hh := by
+    intro S K hp s hs hpost duties T hT' hTz
+    obtain ⟨i, B, -, -, hB, hBs, -, -, hne, hrd, -, hfin⟩ :=
+      anchorWindow_iff.1 (N.finalized r g X hT (runHealthy_of_healthy hh.1 hh.2.2) hp) s hs hpost
+        (hT'.trans hTz) duties
+    exact ⟨i, B, hB.1, hBs, hne, hrd, hfin T hT' hTz⟩
 
 theorem AnyRule.OutageReadPoint.stock [ep.Stock] (N : AnyRule.OutageReadPoint ep V) :
     EpbsGoldilocks.OutageReadPoint ep V where

@@ -399,9 +399,10 @@ to = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Retained",
 reason = "The finalized output uses retained headers and transfers a covering FG entry from an honest source to a reader via growing replay safety."
 
 [[exception]]
-from = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main"]
+from = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealthyRows",
+        "ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main"]
 to = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.LocalReadPoint.Main"]
-reason = "Main assembles the proved local read point."
+reason = "The healthy rows and Main assemble the proved local read point."
 
 [[exception]]
 from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusReadinessRun",

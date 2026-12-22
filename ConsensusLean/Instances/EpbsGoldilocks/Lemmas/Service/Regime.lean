@@ -42,7 +42,7 @@ theorem healthyService_of_regime (service : AnyRule.RegimeService ep V)
     NetService r g z ∧ CatchRun r g (2 * r.1.ΔAC) ∧
       ∀ y i, r.2.point.HonestAt y (evtTime r i) → RestartAt r y i → evtTime r i ≤ z →
         evtTime r i ≤ max g 0 := by
-  obtain ⟨⟨hv, hnc⟩, hh, -⟩ := healthy
+  obtain ⟨⟨hv, hnc⟩, hh⟩ := healthy
   have net := service.healthy r g hv hnc hh
   refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_⟩
   · intro x i m hx hm y j hy hc hj hd
