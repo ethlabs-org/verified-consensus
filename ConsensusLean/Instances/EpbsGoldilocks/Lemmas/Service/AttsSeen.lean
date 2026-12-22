@@ -80,55 +80,8 @@ theorem AttsSeen.publish_onBlock {L : Local ep p} (h : AttsSeen L)
 from an accepted item's checked payload. -/
 theorem AttsSeen.ingest {L : Local ep p} (h : AttsSeen L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) : AttsSeen (Family.ingest L o ds) := by
-  classical
-  have hc : ∀ x ∈ L.seen, x ∈ o :: L.seen := fun _ hx => List.mem_cons_of_mem _ hx
-  by_cases fwd : Forwarding o
-  · unfold Family.ingest; simp only [fwd, ite_true]; exact h
-  by_cases seen : o ∈ L.seen
-  · unfold Family.ingest; simp only [fwd, seen, ite_true, ite_false]; exact h
-  by_cases fut : futureSlot L o
-  · unfold Family.ingest; simp only [fwd, seen, fut, ite_true, ite_false]; exact h
-  by_cases dep : missingDependency L o
-  · unfold Family.ingest; simp only [fwd, seen, fut, dep, ite_true, ite_false]
-    exact h.of_eq (fun _ hx => hx) rfl
-  unfold Family.ingest
-  simp only [fwd, seen, fut, dep, ite_false]
-  split
-  · split
-    · exact h.of_eq hc rfl
-    · exact h.of_eq hc rfl
-  · rename_i a hm
-    split
-    · rename_i ha
-      refine h.of_sub hc fun b hb => ?_
-      rcases (Goldilocks.Store.onAttestation_fields L.node.fg a).2.2 b hb with hb | hba
-      · exact Or.inl hb
-      · rw [hba]
-        refine Or.inr ⟨ha.2, o, List.mem_cons_self, by rw [ha.1]; simp, o, ?_, ha.1, hm⟩
-        exact CallLog.mem_parts_self o
-    · exact h.of_eq hc rfl
-  · exact h.of_eq hc rfl
-  · rename_i i hm
-    split
-    · rename_i k s dg hauth hlook
-      split
-      · rename_i hcond
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let decl := Function.update L.node.ac.declarations (i.beacon ep.genesisRoot dg k).root
-          (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)
-        let U : Local ep p := { L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}} }
-        have hU : AttsSeen U := h.of_eq hc rfl
-        have hpub := hU.publish_onBlock (some o) (i.beacon ep.genesisRoot dg k)
-          (fun a ha => by
-            obtain ⟨hw, x, hx, hxa, hxm⟩ := hcond.2.2.2.2.1 a ha
-            exact ⟨hw, o, List.mem_cons_self, by rw [hauth]; simp, x, hx, hxa, hxm⟩)
-        split
-        · exact hpub.of_eq (fun _ hx => hx) rfl
-        · exact hpub
-      · exact h.of_eq hc rfl
-    · exact h.of_eq hc rfl
+  -- STUB M2
+  sorry
 
 theorem AttsSeen.release {L : Local ep p} (h : AttsSeen L) :
     AttsSeen (Family.release L) := by

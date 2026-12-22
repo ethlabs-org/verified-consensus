@@ -387,7 +387,8 @@ theorem healedQ_of_nonfloor_read (hv : (epbsSystem ep V).Valid r)
 
 /-- Compare the earlier nonfloor tip with a reader lock by following it back to its writer.
 Only locks written at or before the confirmation base need a separate carrier. -/
-theorem readTip_comparable_of_lock_origin (clean : CleanRun r) {g aR b d z : Time} {u : Nat}
+theorem readTip_comparable_of_lock_origin [ep.Stock] (clean : CleanRun r) {g aR b d z : Time}
+    {u : Nat}
     (drained : DrainedAt ep r g aR u z) (status : EffStatusCarried r (ResetSources r g z) z)
     (carry : CarriedOn r g z b z (fun _ _ => True))
     (same : SameSlotConfirmationsComparable r b z (fun _ _ => True))
@@ -418,7 +419,7 @@ theorem readTip_comparable_of_lock_origin (clean : CleanRun r) {g aR b d z : Tim
 
 /-- Opening protection supplies a healed carrier for the opening itself, even when its
 batch-end floor already covers the opening. The carrier, not the opening, is in `HealedQ`. -/
-theorem opening_carrier_of_batch_protection (clean : CleanRun r) {g aR z : Time}
+theorem opening_carrier_of_batch_protection [ep.Stock] (clean : CleanRun r) {g aR z : Time}
     {B : Beacon (Fintype.card V)} (drained : DrainedAt ep r g aR B.slot z)
     (hB : B ∈ HonestBlocks r) {y : V} (hdz : slotStart r B.slot + 6 * r.1.ΔAC ≤ z)
     (ready : ReadyRead ep r y (slotStart r B.slot + 6 * r.1.ΔAC)) :
@@ -573,7 +574,7 @@ the confirmation family (after `max g 0 + 10Δ` by the drain), so that every rec
 opening is a post-base confirmation output; a record written at or before the base uses the
 pre-base input. The same raw-head coverage condition serves both forward reads and
 the opening prefix; opening confirmation transport is supplied separately. -/
-theorem healed_read_of_healedQ (hclean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem healed_read_of_healedQ [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)

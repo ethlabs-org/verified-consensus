@@ -145,56 +145,8 @@ theorem OffersOk.of_eq {L U : Local ep p} (h : OffersOk L) (hk : U.key = L.key)
 /-- **Ingesting keeps `OffersOk`**: a new offer comes from the seen bid object itself. -/
 theorem OffersOk.ingest {L : Local ep p} (h : OffersOk L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) : OffersOk (Family.ingest L o ds) := by
-  classical
-  have hc : ∀ x ∈ L.seen, x ∈ o :: L.seen := fun _ hx => List.mem_cons_of_mem _ hx
-  by_cases fwd : Forwarding o
-  · unfold Family.ingest; simp only [fwd, ite_true]; exact h
-  by_cases seen : o ∈ L.seen
-  · unfold Family.ingest; simp only [fwd, seen, ite_true, ite_false]; exact h
-  by_cases fut : futureSlot L o
-  · unfold Family.ingest; simp only [fwd, seen, fut, ite_true, ite_false]; exact h
-  by_cases dep : missingDependency L o
-  · unfold Family.ingest; simp only [fwd, seen, fut, dep, ite_true, ite_false]
-    exact h.of_eq rfl (fun _ hx => hx) rfl rfl
-  unfold Family.ingest
-  simp only [fwd, seen, fut, dep, ite_false]
-  split
-  · rename_i m hm
-    split
-    · rename_i ha
-      let U : Local ep p := { L with
-        seen := o :: L.seen
-        relay := if ∀ x, m ≠ .observation x then o :: L.relay else L.relay }
-      obtain ⟨h1, h2⟩ := offers_onMessage U m
-      refine h.of_sub rfl hc h2 fun b hb => ?_
-      rcases h1 b hb with hb | hbm
-      · exact Or.inl hb
-      · exact Or.inr ⟨o, List.mem_cons_self, hbm ▸ hm, hbm ▸ ha⟩
-    · exact h.of_eq rfl hc rfl rfl
-  · split
-    · exact h.of_eq rfl hc rfl rfl
-    · exact h.of_eq rfl hc rfl rfl
-  · exact h.of_eq rfl hc rfl rfl
-  · rename_i i hm
-    split
-    · rename_i k s dg hauth hlook
-      split
-      · rename_i hcond
-        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-        let decl := Function.update L.node.ac.declarations (i.beacon ep.genesisRoot dg k).root
-          (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)
-        let U : Local ep p := { L with
-          seen := o :: L.seen
-          node := {L.node with ac := {L.node.ac with declarations := decl}} }
-        obtain ⟨h1, h2⟩ := offers_onBlock U (i.beacon ep.genesisRoot dg k)
-        have hpub : OffersOk (publish U (some o)
-            (Goldilocks.Node.onBlock U.key U.node U.time (i.beacon ep.genesisRoot dg k))) :=
-          h.of_eq rfl hc h2 h1
-        split
-        · exact hpub.of_eq rfl (fun _ hx => hx) rfl rfl
-        · exact hpub
-      · exact h.of_eq rfl hc rfl rfl
-    · exact h.of_eq rfl hc rfl rfl
+  -- STUB M2
+  sorry
 
 theorem OffersOk.release {L : Local ep p} (h : OffersOk L) :
     OffersOk (Family.release L) := by

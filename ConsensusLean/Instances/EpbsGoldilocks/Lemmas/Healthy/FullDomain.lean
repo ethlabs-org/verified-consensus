@@ -127,7 +127,7 @@ naming, in the node's store at `k`, a block at or below `b` or at or above a chi
 `st` (`hCst`), `b` is in the viable tree of the node's frame, and it is a viable head or has a child
 binding `st` in that viable tree. For `st = PENDING` (no child binds it) this makes `b` a viable
 head. -/
-theorem viable_line_at_store (hv : (epbsSystem ep V).Valid r)
+theorem viable_line_at_store [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     {g a : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g a u z)
     {b : Beacon (Fintype.card V)} {v : V} {k : Nat} {st₀ : Status}
     (hCst : ∀ j < k, ∀ w t o, r.2.SendsAt w j t → o ∈ r.2.releasesAt j →
@@ -174,7 +174,7 @@ theorem viable_line_at_store (hv : (epbsSystem ep V).Valid r)
 
 /-- **⟨b, st⟩ is in the domain at an honest read** (no slot bound): `viable_line_at_store`, with
 `b`'s payload ready in the node's AC state when `st` is FULL. -/
-theorem status_domain_at_store (hv : (epbsSystem ep V).Valid r)
+theorem status_domain_at_store [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     {g a : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g a u z)
     {b : Beacon (Fintype.card V)} {v : V} {k : Nat} {st₀ : Status}
     (hCst : ∀ j < k, ∀ w t o, r.2.SendsAt w j t → o ∈ r.2.releasesAt j →
@@ -200,7 +200,7 @@ the witnesses of the case split: `b` when it is viable (`hSb`), and, for a child
 binding `st₀` below a viable block `E` with a strict descendant, named by a horizon-honest
 attestation above the reset height (the entry below the top height, or the justification `Σ.J`),
 the blocks from `b` up to `E` (`hSE`). -/
-theorem viable_line_substore_strict (hv : (epbsSystem ep V).Valid r)
+theorem viable_line_substore_strict [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     {g a : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g a u z)
     {b : Beacon (Fintype.card V)} {v : V} {k : Nat} (hk : k ≤ r.2.events.length) {st₀ : Status}
     (hCst : ∀ j < k, ∀ w t o, r.2.SendsAt w j t → o ∈ r.2.releasesAt j →
@@ -282,7 +282,7 @@ theorem viable_line_substore_strict (hv : (epbsSystem ep V).Valid r)
 
 /-- **The viable line in a sub-store, restricted to a domain set, from its witnesses**
 (`viable_line_substore_strict` without the strict-descendant hypothesis). -/
-theorem viable_line_substore (hv : (epbsSystem ep V).Valid r)
+theorem viable_line_substore [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     {g a : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g a u z)
     {b : Beacon (Fintype.card V)} {v : V} {k : Nat} (hk : k ≤ r.2.events.length) {st₀ : Status}
     (hCst : ∀ j < k, ∀ w t o, r.2.SendsAt w j t → o ∈ r.2.releasesAt j →

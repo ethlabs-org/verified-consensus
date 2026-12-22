@@ -1200,7 +1200,7 @@ private theorem slowCarry_stamp_lt {α : Type} {entries : List (α × Time)} {ok
 open Family Goldilocks Goldilocks.AC in
 /-- A pre-freeze line at its frame-window height belongs to the actual voter walk domain. -/
 theorem slowCarry_domain_of_frameWindow {V : Type} [Fintype V] [DecidableEq V]
-    {ep : EpbsParams} {r : (epbsSystem ep V).Run} (hc : CleanRun r)
+    {ep : EpbsParams} [ep.Stock] {r : (epbsSystem ep V).Run} (hc : CleanRun r)
     {lo hi : Time} {M : Nat} {top : Prop} {J P : Beacon (Fintype.card V)}
     (hW : FrameWindow r lo hi M top J) (hL : LineHeight r lo hi M top J P)
     (hMargin :

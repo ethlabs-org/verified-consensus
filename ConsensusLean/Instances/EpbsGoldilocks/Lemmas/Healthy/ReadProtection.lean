@@ -1181,7 +1181,8 @@ private theorem projected_store {hn : 0 < (pubOf r.1).n} {e : Nat}
 open Goldilocks Model FGProjection.RunCuts in
 /-- From the fourth anchor's native acceptance to finalized output at the reader's end cut.
 Relay is needed only if the reader's finalized floor is below the fourth anchor. -/
-theorem final_window_onChain_of_replay (hn : 0 < (pubOf r.1).n) (hv : (epbsSystem ep V).Valid r)
+theorem final_window_onChain_of_replay [ep.Stock] (hn : 0 < (pubOf r.1).n)
+    (hv : (epbsSystem ep V).Valid r)
     (run : Growing.FGLocalRun (epbsAC (sp ep r.1 hn)).genesisPayload (honestAt r.2)
       ((runTrace r.2 hn).HonestBlocksAt (honestAt r.2)) (runTrace r.2 hn).projFG)
     {g z T : Time} {x y : V} {i j : Nat} {A B F : Beacon (Fintype.card V)}
@@ -1254,7 +1255,7 @@ theorem final_window_onChain_of_replay (hn : 0 < (pubOf r.1).n) (hv : (epbsSyste
 open Goldilocks Model FGProjection.RunCuts in
 /-- The first of four held anchors appears in the native finalized output once the
 fourth anchor has its three height advances and can relay to the reader. -/
-theorem final_window_onChain (hn : 0 < (pubOf r.1).n) (hv : (epbsSystem ep V).Valid r)
+theorem final_window_onChain [ep.Stock] (hn : 0 < (pubOf r.1).n) (hv : (epbsSystem ep V).Valid r)
     (run : Growing.FGLocalRun (epbsAC (sp ep r.1 hn)).genesisPayload (honestAt r.2)
       ((runTrace r.2 hn).HonestBlocksAt (honestAt r.2)) (runTrace r.2 hn).projFG)
     {g z T : Time} {x y : V} {i j s : Nat} (P : Fin 4 → Beacon (Fintype.card V))
@@ -1290,7 +1291,7 @@ theorem final_window_onChain (hn : 0 < (pubOf r.1).n) (hv : (epbsSystem ep V).Va
 open Goldilocks Model FGProjection.RunCuts in
 /-- Full participation supplies the relay call at the fourth anchor's one-delay deadline,
 and rules out a restart that would postpone processing past that call. -/
-theorem final_window_onChain_of_healthy (hn : 0 < (pubOf r.1).n) {g T : Time}
+theorem final_window_onChain_of_healthy [ep.Stock] (hn : 0 < (pubOf r.1).n) {g T : Time}
     (healthy : HealthyRun r g) (svc : RegimeService ep V)
     (run : Growing.FGLocalRun (epbsAC (sp ep r.1 hn)).genesisPayload (honestAt r.2)
       ((runTrace r.2 hn).HonestBlocksAt (honestAt r.2)) (runTrace r.2 hn).projFG)
@@ -1337,7 +1338,7 @@ theorem final_window_onChain_of_healthy (hn : 0 < (pubOf r.1).n) {g T : Time}
 open Goldilocks in
 /-- Use the actual accepted child to find its parent in the later store. Coherence
 identifies that parent with the end of the earlier anchor's honest line. -/
-private theorem accepted_anchor_step (hv : (epbsSystem ep V).Valid r)
+private theorem accepted_anchor_step [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {x y : V} {i j : Nat}
     {B C P : Beacon (Fintype.card V)} (first : AcceptAt r x i B) (second : AcceptAt r y j C)
     (hx : r.2.point.HonestAt x (evtTime r i)) (hy : r.2.point.HonestAt y (evtTime r j))
@@ -1415,7 +1416,7 @@ open Goldilocks Family FGProjection.RunCuts in
 /-- A high carrier with a directional predecessor cast needs only the lines of the
 high FG sources before the proposal. The same lines compare its finalized floor
 and give viability above that floor, without a cast of the new proposal. -/
-theorem final_seed_viable_or_below_floor_of_lines {g a z : Time} {u j p s : Nat}
+theorem final_seed_viable_or_below_floor_of_lines [ep.Stock] {g a z : Time} {u j p s : Nat}
     (healthy : HealthyRun r g) (drained : DrainedAt ep r g a u z)
     {C D : Beacon (Fintype.card V)} (held : C ∈ HonestBlocks r)
     (high : HighAt r (resetHeight r g) C.root) (proposed : HonestProposal r j D)
@@ -1532,7 +1533,7 @@ theorem final_recent_lock_comparable_of_next_ballots {j s : Nat}
 open Goldilocks Model FGProjection.RunCuts in
 /-- Own acceptance is recovered at each selected proposal. The parent and progress
 supplier sees the indexed accepting calls: slot spacing alone gives no height rise. -/
-theorem final_window_of_anchor_parents (hn : 0 < (pubOf r.1).n) {g T : Time} {X : ℕ+}
+theorem final_window_of_anchor_parents [ep.Stock] (hn : 0 < (pubOf r.1).n) {g T : Time} {X : ℕ+}
     (healthy : HealthyRun r g) (svc : RegimeService ep V)
     (run : Growing.FGLocalRun (epbsAC (sp ep r.1 hn)).genesisPayload (honestAt r.2)
       ((runTrace r.2 hn).HonestBlocksAt (honestAt r.2)) (runTrace r.2 hn).projFG)

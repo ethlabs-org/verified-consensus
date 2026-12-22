@@ -34,7 +34,8 @@ private theorem honest_endCut'' {r : (epbsSystem ep V).Run} {v : V} {t : Time}
 /-- **The outage reader's finalized floors.** The proposition `OutageReaderFloors`, stated
 out: at every cut up to the read cut `k`, the reader's finalized PENDING node is comparable with
 the source read `a`, given the live-fast compatibility of `a` through `k`. -/
-theorem outage_reader_floors (r : (epbsSystem ep V).Run) {avail : PayloadId → Time → Prop}
+theorem outage_reader_floors [ep.Stock] (r : (epbsSystem ep V).Run)
+    {avail : PayloadId → Time → Prop}
     {T b₀ b₁ : Time} {x y : V} {t : Time}
     (clean : CleanRun r) (_adm : Relayed r avail) (hout : OutagePolicy r T b₀ b₁)
     (_pre : ACServiceBefore r b₀) (_post : PostStopService r b₁) (hx : ReadyRead ep r x T)

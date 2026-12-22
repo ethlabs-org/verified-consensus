@@ -77,7 +77,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 /-- The call-time finalized block compares with the origin at its exact status.
 If the justified block conflicts, no honest attestation in the cast store can name
 it. Its entry would then be kept without increasing height, contradicting justification. -/
-theorem cast_root_compatible_with_origin (sleepy : SleepyRun r) {v : V} {j : Nat}
+theorem cast_root_compatible_with_origin [ep.Stock] (sleepy : SleepyRun r) {v : V} {j : Nat}
     (hj : j < r.2.events.length) (hy : r.2.point.HonestAt v (evtTime r j))
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
     {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a) {x : Node}
@@ -917,7 +917,7 @@ theorem origin_row_cast_carrier (clean : CleanRun r) {stop d : Time}
 
 /-- Freeze-restricted viability along the origin, with a viable descendant
 whose branch is consistent with the exact refined status at the origin. -/
-private theorem origin_restricted_viability (clean : CleanRun r)
+private theorem origin_restricted_viability [ep.Stock] (clean : CleanRun r)
     {stop d : Time} (svc : ACServiceBefore r stop)
     {a c : HeadVote (Fintype.card V)} {j i : Nat} {x : Node}
     (hc : EmittedAt r c i) (hs : c.slot < a.slot) (hxc : RunExtends r x c.target)
@@ -1021,7 +1021,7 @@ private theorem origin_restricted_viability (clean : CleanRun r)
 open Classical in
 /-- Restricted viability supplies the domain's beacon and status-binding child obligations.
 Only the envelope and sample conditions for FULL nodes remain. -/
-theorem origin_domain_of_full_checks (clean : CleanRun r)
+theorem origin_domain_of_full_checks [ep.Stock] (clean : CleanRun r)
     {stop d : Time} (svc : ACServiceBefore r stop)
     {a c : HeadVote (Fintype.card V)} {j i : Nat} {x : Node}
     (hc : EmittedAt r c i) (hs : c.slot < a.slot) (hxc : RunExtends r x c.target)
@@ -1753,7 +1753,8 @@ theorem cast_above_origin_of_domain (clean : CleanRun r)
 
 /-- Isolate the unfinished branch of the causal cast step: the exact origin is above the
 cast root, and the walk's locks are already compatible with it. -/
-theorem sleepy_cast_step_of_above_root (sleepy : SleepyRun r) (svc : ACServiceBefore r r.2.horizon)
+theorem sleepy_cast_step_of_above_root [ep.Stock] (sleepy : SleepyRun r)
+    (svc : ACServiceBefore r r.2.horizon)
     (frames : AnchoredFrames r)
     (above : ∀ {y j s x q a}, VotesBefore r j → OriginBy r r.2.horizon s x → s < a.slot →
       r.2.point.HonestAt y (evtTime r j) → q ∈ Reads.talliesAt r y j → q.emittedHead = some a →
@@ -1793,7 +1794,7 @@ theorem sleepy_cast_step_of_above_root (sleepy : SleepyRun r) (svc : ACServiceBe
 
 open Classical in
 /-- Strict event-index induction: every honest later-slot cast carries the exact origin. -/
-theorem sleepy_votesBefore (sleepy : SleepyRun r) (svc : ACServiceBefore r r.2.horizon)
+theorem sleepy_votesBefore [ep.Stock] (sleepy : SleepyRun r) (svc : ACServiceBefore r r.2.horizon)
     (frames : AnchoredFrames r) : ∀ j, VotesBefore r j := by
   apply votesBefore_of_cast_step sleepy svc
   intro j hvotes _
@@ -1845,14 +1846,14 @@ theorem sleepy_votesBefore (sleepy : SleepyRun r) (svc : ACServiceBefore r r.2.h
     exact ⟨P, ⟨u, hu⟩, hP, τ, hτt.trans (cast_times hv hq ha (by omega)).2.2, hτ⟩
 
 /-- Any two honest confirmation events already observed at a cut are compatible. -/
-theorem sleepy_eventSafety (sleepy : SleepyRun r) (svc : ACServiceBefore r r.2.horizon)
+theorem sleepy_eventSafety [ep.Stock] (sleepy : SleepyRun r) (svc : ACServiceBefore r r.2.horizon)
     (frames : AnchoredFrames r) :
     ∀ i x y, i ≤ r.2.events.length →
       EventWithin r i x → EventWithin r i y → CompatibleNodes r x y :=
   fun i _ _ _ => eventSafety_of_votesBefore sleepy svc (sleepy_votesBefore sleepy svc frames i)
 
 /-- Every later-slot honest HEAD extends the exact refined node selected by the earlier slot. -/
-theorem headExtends : ∀ (r : (epbsSystem ep V).Run), SleepyRun r →
+theorem headExtends [ep.Stock] : ∀ (r : (epbsSystem ep V).Run), SleepyRun r →
     ACServiceBefore r r.2.horizon → AnchoredFrames r →
     ∀ y i p s x, r.2.point.HonestAt y (evtTime r i) → SlottedConfirmation r y i p s x →
     ∀ w (j q : Nat) (e : LogEntry (Family.params (Reads.atCut r w j)))

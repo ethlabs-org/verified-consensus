@@ -65,7 +65,8 @@ slot-`b.slot` ballots name `b`'s root (`hRoot`) with a PENDING status (`hS2`), t
 at the cast given `b` below the finalized block after it (`hReady`), and a walk input of the cast
 whose locks of slot `b.slot` or later are comparable with `b` (`hRun`), `a`'s target is at or
 above `⟨b, PENDING⟩`. -/
-theorem nextCast_above (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
+theorem nextCast_above [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+    (hnc : ¬ (epbsSystem ep V).Excuse r)
     {g aR : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)

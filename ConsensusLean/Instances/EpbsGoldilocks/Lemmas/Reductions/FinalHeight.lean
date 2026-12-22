@@ -292,7 +292,7 @@ open Goldilocks in
 /-- A same-height report yields a signature for the carrier's entry. A refusal
 due to an earlier higher signature cannot name a different entry at that height:
 its writer is comparable with the carrier and its finality entry is below it. -/
-theorem final_report_row {H K : Nat} {Q E S : Beacon (Fintype.card V)}
+theorem final_report_row [ep.Stock] {H K : Nat} {Q E S : Beacon (Fintype.card V)}
     {Φ x i p c}
     (cover : HighTargetsOnLine r H Q K)
     (hx : r.2.point.HonestAt x r.2.horizon) (report : ReportEntry r x i p Φ S)
@@ -326,7 +326,7 @@ theorem final_report_row {H K : Nat} {Q E S : Beacon (Fintype.card V)}
 open Goldilocks in
 /-- The first seed gives height at least `H+2`. If the previous height was
 justified, it is therefore above `H` and the real signature includes its pair. -/
-theorem final_report_normal {H K : Nat} {Q E S : Beacon (Fintype.card V)}
+theorem final_report_normal [ep.Stock] {H K : Nat} {Q E S : Beacon (Fintype.card V)}
     {Φ x i p c} (cover : HighTargetsOnLine r H Q K)
     (hx : r.2.point.HonestAt x r.2.horizon) (report : ReportEntry r x i p Φ S)
     (hiK : i < K) (hic : i < c) (hc : c ≤ r.2.events.length)
@@ -353,7 +353,7 @@ theorem final_report_normal {H K : Nat} {Q E S : Beacon (Fintype.card V)}
 open Goldilocks in
 /-- A quorum of timely target rows for the actual parent makes the accepted
 proposal advance even when the parent's entry is too young for a timeout. -/
-theorem final_height_of_served_targets {g z : Time} (hnet : NetService r g z)
+theorem final_height_of_served_targets [ep.Stock] {g z : Time} (hnet : NetService r g z)
     {y i p e B Pr} (he : (eventLog r y i)[p]? = some e) (hcut : e.cut = .fg (.block B true))
     (hPr : Pr ∈ (fgBeforeCall r y i p).tree) (hparent : B.parent = some Pr.root)
     (hy : r.2.point.HonestAt y (evtTime r i)) (hiz : evtTime r i ≤ z)
@@ -438,7 +438,7 @@ theorem final_relay_deadline_eq {g a z : Time} {u y j} {t : Time}
 open Goldilocks in
 /-- All horizon-honest validators suffice for the target quorum. A signing
 bound one FG delay before the proposal is enough after drained restart. -/
-theorem final_height_of_drained_targets {g a z v : Time} {u y i p e B Pr}
+theorem final_height_of_drained_targets [ep.Stock] {g a z v : Time} {u y i p e B Pr}
     (dr : DrainedAt ep r g a u z) (run : HealthyRun r g)
     (he : (eventLog r y i)[p]? = some e) (hcut : e.cut = .fg (.block B true))
     (hPr : Pr ∈ (fgBeforeCall r y i p).tree) (hparent : B.parent = some Pr.root)
@@ -539,7 +539,7 @@ open Goldilocks FGProjection.RunCuts in
 /-- When the actual parent and the reported descendant are both still at the
 anchor's height, they share its entry and justified pair. The report's own
 store already holds the anchor, so its post-event cut suffices for normalization. -/
-theorem final_rows_of_same_height_reports {g : Time} {K : Nat}
+theorem final_rows_of_same_height_reports [ep.Stock] {g : Time} {K : Nat}
     {Q Pr : Beacon (Fintype.card V)} {y i p}
     (run : HealthyRun r g) (cover : HighTargetsOnLine r (resetHeight r g) Q K)
     (hPr : Pr ∈ (fgBeforeCall r y i p).tree)
@@ -620,7 +620,7 @@ theorem final_rows_of_same_height_reports {g : Time} {K : Nat}
 open Goldilocks in
 /-- Resolve a step at the actual acceptance. A report above the anchor height
 must cross the parent; otherwise all reports must be normalized target rows. -/
-theorem final_step_of_reports {g a z v : Time} {u y i p e B Pr h}
+theorem final_step_of_reports [ep.Stock] {g a z v : Time} {u y i p e B Pr h}
     (dr : DrainedAt ep r g a u z) (run : HealthyRun r g)
     (he : (eventLog r y i)[p]? = some e) (hcut : e.cut = .fg (.block B true))
     (hPr : Pr ∈ (fgBeforeCall r y i p).tree) (hparent : B.parent = some Pr.root)
@@ -648,7 +648,7 @@ open Goldilocks FGProjection.RunCuts in
 /-- A zero-gap close at each honest reporter suffices for the next fixed
 anchor's strict step. If a parent or a report has already crossed the anchor
 height, keep that advance instead of requiring a quorum at the old height. -/
-theorem final_step_of_close_reports {g a z v : Time} {K u y i p e B Pr Q}
+theorem final_step_of_close_reports [ep.Stock] {g a z v : Time} {K u y i p e B Pr Q}
     (dr : DrainedAt ep r g a u z) (run : HealthyRun r g)
     (cover : HighTargetsOnLine r (resetHeight r g) Q K)
     (he : (eventLog r y i)[p]? = some e) (hcut : e.cut = .fg (.block B true))
@@ -771,7 +771,8 @@ open Goldilocks in
 /-- Turn normalized close evidence into the exact comparison used by the
 four-anchor assembly. The payload is checked at the accepting call, not at a
 later post-event cut. -/
-theorem final_adjacent_step {g a z : Time} {i j p K : Nat} {A B Pr : Beacon (Fintype.card V)}
+theorem final_adjacent_step [ep.Stock] {g a z : Time} {i j p K : Nat}
+    {A B Pr : Beacon (Fintype.card V)}
     {e : LogEntry (Family.params (Reads.atCut r (r.2.key B.proposer) j))}
     (run : HealthyRun r g) (dr : DrainedAt ep r g a A.slot z)
     (cover : HighTargetsOnLine r (resetHeight r g) A K)
@@ -1000,7 +1001,7 @@ theorem finalCloseRows_of_report_cover {g a z : Time} (cover : FinalAnchorReport
 open Goldilocks in
 /-- Use short-horizon transfer to seat the later parent, then advance at the
 actual accepting call and carry the seed into the later proposal's post-cut. -/
-theorem final_adjacent_step_of_suppliers {g a z : Time} {i j p : Nat}
+theorem final_adjacent_step_of_suppliers [ep.Stock] {g a z : Time} {i j p : Nat}
     {A B : Beacon (Fintype.card V)}
     {e : LogEntry (Family.params (Reads.atCut r (r.2.key B.proposer) j))}
     (run : HealthyRun r g) (dr : DrainedAt ep r g a A.slot z)

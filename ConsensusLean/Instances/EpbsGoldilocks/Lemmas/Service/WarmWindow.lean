@@ -122,7 +122,8 @@ comparable with each honest previous-slot HEAD target). If `F` is below the lock
 the floor below the slot-`(Q.slot − 1)` targets follows from the carry; otherwise one honest
 seat's target is either above `⟨F, PENDING⟩` (the route through `F`) or below it, and then the
 lock target is below `⟨F, PENDING⟩` and so below the proposal. -/
-theorem olderFastStatusCarryEff_of_window_warm_nodeFloor {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem olderFastStatusCarryEff_of_window_warm_nodeFloor [ep.Stock] {g : Time} {s₀ N M : Nat}
+    {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
@@ -416,7 +417,7 @@ private theorem status_pending_of_extends_self {n : Nat} {Φ : Frame n}
 is the cast frame's finalized root, PENDING**: the cast store's finalized block is above the
 proposer's (`proposer_finalized_below_call`), every cast-frame block is above the cast store's
 finalized block, and slots pin the three blocks together. -/
-private theorem farm_of_transfer {g : Time} {s₀ N : Nat} (hh : HealthyRun r g)
+private theorem farm_of_transfer [ep.Stock] {g : Time} {s₀ N : Nat} (hh : HealthyRun r g)
     (hn : 0 < (Model.pubOf r.1).n)
     (run : Goldilocks.Growing.FGLocalRun
       (epbsAC (FGProjection.RunCuts.sp ep r.1 hn)).genesisPayload
@@ -1034,7 +1035,8 @@ floor input**: `deadline_prefix_of_frameWindow_warm` without the proposer's floo
 at the deadline `ts(Q.slot) + Δ`. When the proposer's anchor is its finalized root, or a lock
 target moved to it, and is rooted in the cast frame, it is the cast frame's finalized root
 (`anchor_eq_castFrameF`, from `proposer_finalized_below_call`), and every callback is vacuous. -/
-theorem deadline_prefix_of_frameWindow_warm_at {g : Time} {s₀ N : Nat} (hh : HealthyRun r g)
+theorem deadline_prefix_of_frameWindow_warm_at [ep.Stock] {g : Time} {s₀ N : Nat}
+    (hh : HealthyRun r g)
     (hn : 0 < (Model.pubOf r.1).n)
     (run : Goldilocks.Growing.FGLocalRun
       (epbsAC (FGProjection.RunCuts.sp ep r.1 hn)).genesisPayload

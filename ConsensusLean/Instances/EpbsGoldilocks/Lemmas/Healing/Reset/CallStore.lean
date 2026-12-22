@@ -3,7 +3,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Servi
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.NetService
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Tree
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Handlers
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Provenance
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.ChainRows
@@ -441,10 +442,10 @@ private theorem ShareFrame.ingest (L : Local ep p) (o : Wire.Object p.n) (ds) (o
       let U := publish M (some o) result
       have h := (ShareFrame.block L M rfl B origin (fun _ hm => List.mem_cons_of_mem _ hm)
         (fun a ha => by
-          obtain ⟨_, w, hw, hwa, hwm⟩ := hbind.2.2.2.2.1 a ha
-          exact ⟨o, List.mem_cons_self, w, hw, hwa, hwm⟩)
+          obtain ⟨-, _, -, -, -, hcar, -⟩ := hbind.2.2.2.1
+          exact ⟨o, List.mem_cons_self, _, attObj_mem_parts hcar ha, rfl, rfl⟩)
         (by
-          obtain ⟨P, hP, -⟩ := hbind.2.2.2.1
+          obtain ⟨P, _, hP, -⟩ := hbind.2.2.2.1
           exact ⟨_, rfl, by rw [hP]; rfl⟩)).congr (W := U) rfl rfl
       change ShareFrame L U (CallLog.entries M origin result) at h
       by_cases hc : U.node.fg.blocks B.root = some B
@@ -1028,7 +1029,7 @@ theorem accepted_mem_post {y i B} (h : AcceptAt r y i B) :
 open Goldilocks in
 /-- At an accepting event, the actual child inherits a high parent or crosses a mature
 parent's height with a quorum carried by the child and its parent chain. -/
-theorem accepted_height_of_parent_or_rows {y i B Pr H} (ha : AcceptAt r y i B)
+theorem accepted_height_of_parent_or_rows [ep.Stock] {y i B Pr H} (ha : AcceptAt r y i B)
     (hpar : B.parent = some Pr.root) :
     let st := (Reads.atCut r y (i + 1)).node.fg
     let gp := (params (Reads.atCut r y (i + 1))).toParams.fg

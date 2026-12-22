@@ -61,7 +61,8 @@ honest and promptly released, and the horizon-honest seated ballots of slots `σ
 above `⟨b, FULL⟩`, a reader ready at `T` has: its finalized block below `b` at its cuts up to
 `T`; `b` above its finalized block before its tick at `T`; and at the read, `⟨b, FULL⟩` in the
 domain of its frame. -/
-theorem readFrame_full (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
+theorem readFrame_full [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+    (hnc : ¬ (epbsSystem ep V).Excuse r)
     {g aR : Time} {b : Beacon (Fintype.card V)}
     (hD : DrainedAt ep r g aR (b.slot + 1) (4 * r.1.ΔAC * b.slot + 10 * r.1.ΔAC))
     (hfb : HeadFaultBound ep r (b.slot + 1) 3 r.2.horizon)

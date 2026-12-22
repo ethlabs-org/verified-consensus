@@ -799,7 +799,7 @@ theorem callStore_accept_source (hv : (epbsSystem ep V).Valid r) {y : V} {i p : 
 
 /-- Even a HEAD that fell back to the cast floor has a viable descendant in
 its replayed store: any witness of the maximum height lies above that floor. -/
-theorem emitted_target_viable_descendant {lo hi : Time} {M : Nat} {top : Prop}
+theorem emitted_target_viable_descendant [ep.Stock] {lo hi : Time} {M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hwindow : FrameWindow r lo hi M top J)
     (hclean : CleanRun r) {i : Nat} {a : HeadVote (Fintype.card V)} (ha : EmittedAt r a i)
     (hy : r.2.point.HonestAt (r.2.key a.signer) (evtTime r i))
@@ -825,7 +825,7 @@ theorem emitted_target_viable_descendant {lo hi : Time} {M : Nat} {top : Prop}
 /-- The counted HEAD of a warm-window fast lock has a viable descendant in
 its cast store, above the lock beacon. The cast's slot is no later than the
 source call's slot, so a two-slot gap from the source also serves the cast. -/
-theorem windowFastLock_viable_descendant {g lo hi : Time} {s₀ M : Nat} {top : Prop}
+theorem windowFastLock_viable_descendant [ep.Stock] {g lo hi : Time} {s₀ M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hg : g ≤ slotStart r s₀)
     (hwindow : FrameWindow r lo hi M top J) (hlo : lo ≤ slotStart r s₀)
     (hmargin :
@@ -882,7 +882,7 @@ private theorem genesis_anc_call_floor (hv : (epbsSystem ep V).Valid r) {x y : V
 
 /-- Relay the counted HEAD's viable witness from its own acceptance, not from
 the lock writer. The consuming call can be in the slot after a regular writer. -/
-theorem countedHead_floor_or_held_descendant {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem countedHead_floor_or_held_descendant [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J P W : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hnet : NetService r g b)
     (hwindow : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
@@ -903,7 +903,7 @@ theorem countedHead_floor_or_held_descendant {g b : Time} {s₀ N M : Nat} {top 
 
 /-- At the later call, either the floor already covers the fast lock's beacon,
 or the store holds a descendant carrying the window's line-height bound. -/
-theorem windowFastLock_floor_or_held_descendant {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem windowFastLock_floor_or_held_descendant [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hnet : NetService r g b)
     (hwindow : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
@@ -934,7 +934,7 @@ theorem windowFastLock_floor_or_held_descendant {g b : Time} {s₀ N M : Nat} {t
 /-- A timely viable descendant puts the lock beacon itself in the proposer
 domain's viable tree, unless the floor already covers the beacon. The witness
 is only needed for viability; the walk need not choose that descendant. -/
-theorem call_floor_or_viable_prefix {lo hi : Time} {M : Nat} {top : Prop}
+theorem call_floor_or_viable_prefix [ep.Stock] {lo hi : Time} {M : Nat} {top : Prop}
     {J P D : Beacon (Fintype.card V)} (hwindow : FrameWindow r lo hi M top J)
     (hclean : CleanRun r) {w : V} {k q : Nat} (hq : q < (eventLog r w k).length)
     (hw : r.2.point.HonestAt w (evtTime r k)) (hklo : lo ≤ evtTime r k) (hkhi : evtTime r k ≤ hi)
@@ -1166,7 +1166,7 @@ theorem windowProposerCoverSupply_iff {g b : Time} {s₀ N M : Nat} {top : Prop}
 
 /-- The window carry follows from proposer's directional cover in its actual
 logged frame. Neither the delivery nor the floor case needs that cover. -/
-theorem windowFastCarry_of_proposerCover {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem windowFastCarry_of_proposerCover [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (cover : WindowProposerCoverSupply r g b s₀ N M top J) :
     WindowFastCarry r g b s₀ N M top J := by
   apply windowFastCarry_of_stored

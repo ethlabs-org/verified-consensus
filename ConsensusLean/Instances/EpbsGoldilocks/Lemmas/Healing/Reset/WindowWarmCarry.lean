@@ -40,7 +40,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 /-- A viable witness held in an earlier honest cast's call store reaches the receiving
 voter before freeze, even in the immediate successor slot. Relay the witness block itself:
 the earlier ballot need not name it. -/
-theorem viableWitness_stored_before_cast_freeze {g z lo hi : Time} {M : Nat} {top : Prop}
+theorem viableWitness_stored_before_cast_freeze [ep.Stock] {g z lo hi : Time} {M : Nat} {top : Prop}
     {J W : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hn : NetService r g z)
     (hW : FrameWindow r lo hi M top J)
     {a b : HeadVote (Fintype.card V)} {i j p : Nat} (ha : EmittedAt r a i) (hb : EmittedAt r b j)
@@ -83,7 +83,8 @@ theorem viableWitness_stored_before_cast_freeze {g z lo hi : Time} {M : Nat} {to
 
 /-- The counted cast supplies a viable descendant of the lock. Its pre-freeze
 receipt places the older PENDING line in the receiving cast's walk domain. -/
-theorem confWalkDomainPending_of_writtenAny_warm {g z lo hi : Time} {M σ : Nat} {top : Prop}
+theorem confWalkDomainPending_of_writtenAny_warm [ep.Stock] {g z lo hi : Time} {M σ : Nat}
+    {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hn : NetService r g z)
     (hzH : z ≤ r.2.horizon) (hW : FrameWindow r lo hi M top J)
     (hCH : CommitteeHonestHalf r σ) (hσ1 : 1 ≤ σ) (hgσ : g ≤ slotStart r (σ - 1))

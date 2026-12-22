@@ -48,7 +48,7 @@ private theorem lock_anc_proposal (hcoh : Coherent (HeldBlocks r))
 /-- A drained report's low lock does not need to be recent relative to the proposal.
 Its counted ballot is later than the reset seed and extends both lines. The lock
 cannot be above the seed, which would place it above the reset height at its holder. -/
-private theorem low_lock_anc_proposal [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+private theorem low_lock_anc_proposal [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u i j s k : Nat}
     {B L : Beacon (Fintype.card V)} {l : Lock} {x : V}
     (hd : DrainedAt ep r g aR u z) (hDB : DrainedAt ep r g aR B.slot z)
@@ -108,7 +108,7 @@ private theorem low_lock_anc_proposal [Nonempty V] (hv : (epbsSystem ep V).Valid
 /-- A drained report crosses the signed parent of a later proposal once high fast
 locks of its immediate predecessor slot are comparable, including the locks
 in the exact attest-duty state. Neither low nor older high locks need that input. -/
-theorem finalCrossedParent_of_nextSlotJoint {g aR z : Time}
+theorem finalCrossedParent_of_nextSlotJoint [ep.Stock] {g aR z : Time}
     (next : ∀ i B, HealthyRun r g → DrainedAt ep r g aR B.slot z → HonestProposal r i B →
       0 < i → slotStart r B.slot ≤ z →
       ∀ l n, HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n →
@@ -200,7 +200,7 @@ theorem finalCrossedParent_of_nextSlotJoint {g aR z : Time}
   · exact lock_anc_proposal hcoh hLH hBH hLr h
 
 /-- A drained report crosses the actual signed parent of the later proposal. -/
-theorem finalCrossedParent_of_run {g aR z : Time} : FinalCrossedParent r g aR z := by
+theorem finalCrossedParent_of_run [ep.Stock] {g aR z : Time} : FinalCrossedParent r g aR z := by
   apply finalCrossedParent_of_nextSlotJoint
   intro i B run hd hB hi0 hz l n hhl hn hbefore hls
   have hv := run.1.1

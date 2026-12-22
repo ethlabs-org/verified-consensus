@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.NetService
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.LocalRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.TreeFrom
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Provenance
@@ -77,7 +78,8 @@ theorem held_att_released (hv : (epbsSystem ep V).Valid r) (hn : 0 < (pubOf r.1)
 reset height names only blocks compatible with `P`, then at cut `k` the FG store of every node
 honest then keeps every `W ⪯ P` above its finalized tip, at height at least the reset height plus
 one, in its viable tree. -/
-theorem fg_line_viable_step (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : Nat} {z : Time}
+theorem fg_line_viable_step [ep.Stock] (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : Nat}
+    {z : Time}
     (hD : DrainedAt ep r g a u z) {P : Beacon (Fintype.card V)} (_hP : P ∈ HonestBlocks r)
     (k : Nat) (hk : k ≤ r.2.events.length)
     (hT : HonestTargetsOnLineBefore r (resetHeight r g) P k) :

@@ -978,7 +978,7 @@ private theorem outage_replay_faults_lt_q {r : (epbsSystem ep V).Run} {T b₀ b�
 
 /-- A non-PENDING prefix can stop at its viable beacon or proceed through a
 viable child binding its status. An equal-root row only witnesses the beacon. -/
-private theorem outage_stopping_witness {r : (epbsSystem ep V).Run} {T b₀ b₁ : Time}
+private theorem outage_stopping_witness [ep.Stock] {r : (epbsSystem ep V).Run} {T b₀ b₁ : Time}
     (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁)
     {y : V} {j p : Nat} {e : LogEntry (Family.params (Reads.atCut r y j))}
     {ℓ : ACLabel (epbsAC (Family.params (Reads.atCut r y j)))}
@@ -1929,7 +1929,7 @@ private theorem outage_keep_after_writer {r : (epbsSystem ep V).Run}
 
 /-- Finality lies below a justified target. If that target is not genesis,
 an honest FG row in the replay supplies its comparability with the prefix. -/
-theorem outage_finalized_compatible {r : (epbsSystem ep V).Run} {T b₀ b₁ : Time}
+theorem outage_finalized_compatible [ep.Stock] {r : (epbsSystem ep V).Run} {T b₀ b₁ : Time}
     (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁)
     {y : V} {j p : Nat} {e : LogEntry (Family.params (Reads.atCut r y j))}
     {ℓ : ACLabel (epbsAC (Family.params (Reads.atCut r y j)))}
@@ -2067,7 +2067,7 @@ private theorem outage_carry_inputs_of_holder_line {r : (epbsSystem ep V).Run} {
 open Classical in
 /-- Carry an armed lock and its slot's FULL readiness from the writer output
 or the start of a later event. Finality covering the prefix replaces the lock. -/
-private theorem outage_event_lock_carry {r : (epbsSystem ep V).Run} {T b₀ b₁ : Time}
+private theorem outage_event_lock_carry [ep.Stock] {r : (epbsSystem ep V).Run} {T b₀ b₁ : Time}
     (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁)
     {y : V} {j : Nat} (hj : HonestCut r y (j + 1)) {a : Node} {seed : Lock}
     (seed_live : (Family.params (Reads.atCut r y j)).slot (evtTime r j) ≤ seed.expiry)
@@ -2212,7 +2212,7 @@ private theorem outage_event_lock_carry {r : (epbsSystem ep V).Run} {T b₀ b₁
 
 /-- Carry one writer's protection across honest cuts. Retain the slot payload
 invariant only while a lock is needed; finality cover is monotone by itself. -/
-private theorem outage_lock_carry_to_cut {r : (epbsSystem ep V).Run} {T b₀ b₁ : Time}
+private theorem outage_lock_carry_to_cut [ep.Stock] {r : (epbsSystem ep V).Run} {T b₀ b₁ : Time}
     (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁) {y : V} {i m : Nat}
     (hy : HonestCut r y m) (him : i < m) {a : Node} {seed : Lock} {u : Time}
     (hi : r.2.events[i]? = some (.tick y u))
@@ -2448,7 +2448,8 @@ private theorem outage_logged_head_of_cover {r : (epbsSystem ep V).Run} (clean :
     extends_of_erase (Ψ := st.toFrame) (fun _ h => sub h.1) hpath⟩
 
 /-- Either branch of the indexed protection invariant constrains the actual HEAD. -/
-private theorem outage_logged_head_of_protection {r : (epbsSystem ep V).Run} {T b₀ b₁ : Time}
+private theorem outage_logged_head_of_protection [ep.Stock] {r : (epbsSystem ep V).Run}
+    {T b₀ b₁ : Time}
     (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁)
     {y : V} {j p : Nat} (hj : HonestCut r y (j + 1))
     {e : LogEntry (Family.params (Reads.atCut r y j))} (he : (eventLog r y j)[p]? = some e)
@@ -2494,7 +2495,7 @@ private theorem outage_logged_head_of_protection {r : (epbsSystem ep V).Run} {T 
 
 /-- From the actual writer to a later HEAD, conditional only on the two outer
 induction inputs (prior FG sources and prior supporting casts). -/
-private theorem outage_head_of_writer {r : (epbsSystem ep V).Run} {T b₀ b₁ : Time}
+private theorem outage_head_of_writer [ep.Stock] {r : (epbsSystem ep V).Run} {T b₀ b₁ : Time}
     (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁)
     {y : V} {i j p : Nat} (hj : HonestCut r y (j + 1)) (earlier : Earlier i 0 j p)
     {a : Node} {seed : Lock} {u : Time} (hi : r.2.events[i]? = some (.tick y u))
@@ -2565,7 +2566,7 @@ private theorem outage_head_of_writer {r : (epbsSystem ep V).Run} {T b₀ b₁ :
 open Classical in
 /-- Use the actual emitting call to consume the holder's writer. An earlier finalized
 cover needs no lock; otherwise the prior holder line supplies the carry across the logs. -/
-theorem outage_holder_cast_of_writer {r : (epbsSystem ep V).Run} {T b₀ b₁ : Time}
+theorem outage_holder_cast_of_writer [ep.Stock] {r : (epbsSystem ep V).Run} {T b₀ b₁ : Time}
     (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁) (hn : 0 < (Model.pubOf r.1).n)
     {a P : Node} {σ j : Nat} (kernel : PrefixKernel r b₀) (source : OriginBy r b₀ σ P)
     (below : RunExtends r a P) (sourceStart : 4 * r.1.ΔAC * σ ≤ T)
@@ -2609,7 +2610,7 @@ theorem outage_holder_cast_of_writer {r : (epbsSystem ep V).Run} {T b₀ b₁ : 
 open Classical ProtocolBlocks in
 /-- A caster awake from the arming window uses its actual earlier regular writer.
 Only the counted seats, not the caster, must satisfy readiness at the counting endpoint. -/
-theorem outage_holder_writer_of_window {r : (epbsSystem ep V).Run}
+theorem outage_holder_writer_of_window [ep.Stock] {r : (epbsSystem ep V).Run}
     {avail : PayloadId → Time → Prop} (clean : CleanRun r) (adm : Relayed r avail)
     {T b₀ b₁ : Time} (hout : OutagePolicy r T b₀ b₁) (hn : 0 < (Model.pubOf r.1).n)
     (pre : ACServiceBefore r b₀) {a P : Node} {σ j : Nat}

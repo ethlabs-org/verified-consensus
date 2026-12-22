@@ -133,7 +133,8 @@ open Classical FGProjection.RunCuts in
 `(y, i, p)` whose honest rows are all comparable with `X`, let `Bx` be `X`'s block. A block `W`
 with `h(Bx) + 2 ≤ h(W)` has an honestly named entry at height `h(Bx) + 1` below it; that entry
 is comparable with `X`, and it is not below `Bx` (its height is larger), so it is above `Bx`. -/
-theorem anc_of_height_ge {r : (epbsSystem ep V).Run} (clean : CleanRun r) {T b₀ b₁ : Time}
+theorem anc_of_height_ge [ep.Stock] {r : (epbsSystem ep V).Run} (clean : CleanRun r)
+    {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) {y : V} {i p : Nat} (hi : HonestCut r y (i + 1)) {X : Node}
     (rows : ∀ Y ∈ (fgBeforeCall r y i p).tree, ∀ row ∈ Y.fgPayload,
       r.2.point.HonestAt (r.2.key row.val) (r.2.cutTime (i + 1)) →
@@ -182,7 +183,7 @@ with every honest row of the call store `st` comparable with `P`, `P` above `st.
 and `P`'s block `Bx` at least two heights below `hmax`. The `hmax` block extends `Bx`
 (`anc_of_height_ge`), so `st.F` is in the viable tree; the voter walk then stops below a viable
 head, at a current-slot beacon (the early gate), and the store holds no later slot. -/
-theorem early_cast_viable_current_slot {r : (epbsSystem ep V).Run} (clean : CleanRun r)
+theorem early_cast_viable_current_slot [ep.Stock] {r : (epbsSystem ep V).Run} (clean : CleanRun r)
     {T b₀ b₁ : Time} (hout : OutagePolicy r T b₀ b₁)
     {v : HeadVote (Fintype.card V)} {i p s : Nat}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key v.signer) i)
@@ -289,7 +290,7 @@ theorem early_cast_viable_current_slot {r : (epbsSystem ep V).Run} (clean : Clea
 
 open Classical in
 /-- **Low regime** (`h(Bx) + 3 ≤ hmax`): the early caster's current-slot head line. -/
-theorem restored_early_timing_low
+theorem restored_early_timing_low [ep.Stock]
     {r : (epbsSystem ep V).Run} (clean : CleanRun r)
     {avail : PayloadId → Time → Prop} (_adm : Relayed r avail) {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) (_pre : ACServiceBefore r b₀) (_post : PostStopService r b₁)

@@ -576,7 +576,7 @@ open Classical in
 `hmax − 1` entry above `Bx`: held early or current-slot is excluded by `hnone`, late is excluded
 by minimality); `h(B) ≥ hmax − 2`; and `stw.J` is below `B` when `stw.hj = hmax − 2`. Here
 `hmax` is `y`'s call store's. -/
-theorem late_parent_viable
+theorem late_parent_viable [ep.Stock]
     {r : (epbsSystem ep V).Run} (clean : CleanRun r)
     {avail : PayloadId → Time → Prop} (_adm : Relayed r avail) {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) (_pre : ACServiceBefore r b₀) (post : PostStopService r b₁)
@@ -803,7 +803,7 @@ open Classical in
 parent `B` (`cast_crosses_into`): `B` is viable (step 4), `C` is old-slot, and `C` has no
 majority, since the `H` ballots of `scored` are held early, hence not above `C`
 (`declaration_no_majority`). -/
-theorem late_cast_absurd
+theorem late_cast_absurd [ep.Stock]
     {r : (epbsSystem ep V).Run} (clean : CleanRun r)
     {avail : PayloadId → Time → Prop} (adm : Relayed r avail) {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) (pre : ACServiceBefore r b₀) (post : PostStopService r b₁)

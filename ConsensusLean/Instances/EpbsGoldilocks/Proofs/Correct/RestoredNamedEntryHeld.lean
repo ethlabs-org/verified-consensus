@@ -55,7 +55,7 @@ by an honest node by `ts s + 2Δ`, hence is in the call store. Otherwise the fir
 slot-`(s + 1)` cast, lock, toFG source or anchor above an old-slot block not held early would sit
 in a store with `hmax ≤ hmax − 1` and justification at most `T'`, whose `hmax − 2` region is
 viable; the walk leaves it only for a current-slot child or a majority (`scored`). -/
-theorem early_named_entry_late
+theorem early_named_entry_late [ep.Stock]
     {r : (epbsSystem ep V).Run} (clean : CleanRun r)
     {avail : PayloadId → Time → Prop} (adm : Relayed r avail) {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) (pre : ACServiceBefore r b₀) (post : PostStopService r b₁)
@@ -125,7 +125,7 @@ by an honest node by `ts s + 2Δ`, hence is in the call store. Otherwise the fir
 slot-`(s + 1)` cast, lock, toFG source or anchor above an old-slot block not held early would sit
 in a store with `hmax ≤ hmax − 1` and justification at most `T'`, whose `hmax − 2` region is
 viable; the walk leaves it only for a current-slot child or a majority (`scored`). -/
-theorem early_named_entry
+theorem early_named_entry [ep.Stock]
     {r : (epbsSystem ep V).Run} (clean : CleanRun r)
     {avail : PayloadId → Time → Prop} (adm : Relayed r avail) {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) (pre : ACServiceBefore r b₀) (post : PostStopService r b₁)
@@ -192,7 +192,7 @@ theorem early_named_entry
 open Classical in
 /-- **Middle regime** (`h(Bx) = hmax − 2`): a named entry at `hmax − 1` held early or
 current-slot. -/
-theorem restored_early_timing_mid
+theorem restored_early_timing_mid [ep.Stock]
     {r : (epbsSystem ep V).Run} (clean : CleanRun r)
     {avail : PayloadId → Time → Prop} (adm : Relayed r avail) {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) (pre : ACServiceBefore r b₀) (post : PostStopService r b₁)
@@ -400,7 +400,7 @@ theorem restored_early_timing_mid
 
 open Classical in
 /-- **The early restored cast's `timing` input**: both regimes. -/
-theorem restored_early_timing
+theorem restored_early_timing [ep.Stock]
     {r : (epbsSystem ep V).Run} (clean : CleanRun r)
     {avail : PayloadId → Time → Prop} (adm : Relayed r avail) {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) (pre : ACServiceBefore r b₀) (post : PostStopService r b₁)

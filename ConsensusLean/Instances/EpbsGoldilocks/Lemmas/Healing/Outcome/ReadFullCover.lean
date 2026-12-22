@@ -21,6 +21,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
 import ConsensusLean.Lemmas.Model.Laws
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.ReadPoint
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ReadLaterCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CommitteeHalf
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
@@ -220,7 +221,7 @@ read head is above `⟨X, FULL⟩`, except at a read of slot `m` before `ts(m) +
 the stored optimistic lock is the anchor). The latest view is the slot-`m` batch (covered by the
 writer's three-quarter set, `optimistic_cover_at_read`) or, from `ts(m + 1) + 2Δ`, the slot-`m + 1`
 batch (`read_cover_later_batch`), and `outputHead_full_of_cover` elects FULL at `X`. -/
-theorem read_full_of_pending_anchor (clean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem read_full_of_pending_anchor [ep.Stock] (clean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (drained : DrainedAt ep r g aR B.slot z)
     {avail : PayloadId → Time → Prop} (adm : Relayed r avail)

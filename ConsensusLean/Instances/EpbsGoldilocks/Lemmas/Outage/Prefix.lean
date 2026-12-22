@@ -380,7 +380,8 @@ theorem outage_released_row_pending_compatible (clean : CleanRun r) {p : Node} {
 
 /-- A non-genesis FG cache has an honest row naming that cache. Honesty is
 at the observation time, not the horizon; the quorum is the FG population. -/
-theorem outage_cache_honest_row (hout : OutagePolicy r T b₀ b₁) {v : V} {i : Nat} {t : Time}
+theorem outage_cache_honest_row [ep.Stock] (hout : OutagePolicy r T b₀ b₁) {v : V} {i : Nat}
+    {t : Time}
     (ht : 0 ≤ t) (horizon : t ≤ r.2.horizon) {X : Beacon (Fintype.card V)}
     (hX : X = (Reads.atCut r v i).node.fg.J ∨ X = (Reads.atCut r v i).node.fg.F)
     (nonGenesis : X.root ≠ ep.genesisRoot) :
@@ -459,7 +460,8 @@ theorem outage_replayed_row_pending_compatible (clean : CleanRun r) {p : Node} {
 
 /-- Cache compatibility at PENDING follows from the historical live-lock invariant.
 It does not assert that a FULL ancestor is still viable in the current FG frame. -/
-theorem outage_cache_pending_compatible (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁)
+theorem outage_cache_pending_compatible [ep.Stock] (clean : CleanRun r)
+    (hout : OutagePolicy r T b₀ b₁)
     {p : Node} {v : V} {i : Nat} (hi : i ≤ r.2.events.length)
     (locks : OutageLiveFastCompatible r p i) {X : Beacon (Fintype.card V)}
     (hX : X = (Reads.atCut r v i).node.fg.J ∨ X = (Reads.atCut r v i).node.fg.F)

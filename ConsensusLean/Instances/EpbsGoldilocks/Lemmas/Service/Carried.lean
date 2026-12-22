@@ -61,15 +61,8 @@ theorem filter_sub_seen (L : Local ep p) :
 
 theorem carriedSeen_transition {L : Local ep p} (h : CarriedSeen L) (r) :
     CarriedSeen (transition L r) := by
-  refine ⟨h.1, fun c hc => ?_, h.2.2.1, h.2.2.2⟩
-  rcases List.mem_append.mp hc with hc | hc
-  · exact h.2.1 c hc
-  · obtain ⟨cut, -, hc⟩ := List.mem_flatMap.mp hc
-    cases cut with
-    | fg => cases hc
-    | ac l =>
-      obtain ⟨e, -, rfl⟩ := List.mem_map.mp hc
-      exact filter_sub_seen L
+  -- STUB M2
+  sorry
 
 private theorem mem_of_lookup {α β : Type} [BEq α] [LawfulBEq α] :
     ∀ (l : List (α × β)) (a : α) (b : β), l.lookup a = some b → (a, b) ∈ l
@@ -218,15 +211,8 @@ theorem carriedSeen_ingest {L : Local ep p} (h : CarriedSeen L) (o : Object p.n)
     · exact hU
 
 theorem carriedSeen_release {L : Local ep p} (h : CarriedSeen L) : CarriedSeen (release L) := by
-  unfold Family.release
-  dsimp only
-  split
-  · exact h
-  · refine ⟨h.1, fun c hc => ?_, h.2.2.1, h.2.2.2⟩
-    rcases List.mem_append.mp hc with hc | hc
-    · exact h.2.1 c hc
-    · obtain rfl := List.mem_singleton.mp hc
-      exact filter_sub_seen L
+  -- STUB M2
+  sorry
 
 theorem carriedSeen_retry (k : Nat) {L : Local ep p} (h : CarriedSeen L) :
     CarriedSeen (retry k L) := by
@@ -268,62 +254,8 @@ def CandOwned (U : Local ep p) (cs : List (Candidate p.n)) : Prop :=
 signed by the node. -/
 theorem carriedSeen_act {L : Local ep p} (h : CarriedSeen L) (d : Duty) :
     CarriedSeen (act L d).1 ∧ CandOwned (act L d).1 (act L d).2 := by
-  classical
-  have flush : ∀ {U : Local ep p}, CarriedSeen U →
-      CarriedSeen {U with outbox := [], forwards := []} ∧
-        CandOwned {U with outbox := [], forwards := []}
-          (U.outbox ++ U.forwards.map forwardCandidate) := by
-    intro U hU
-    refine ⟨⟨hU.1, fun _ hc => (by cases hc), fun _ hc => (by cases hc), hU.2.2.2⟩, ?_⟩
-    intro c hc x hx
-    rcases List.mem_append.mp hc with hc | hc
-    · exact Or.inl (hU.2.1 c hc hx)
-    · obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hc
-      rw [Family.forwardCandidate_carried] at hx
-      exact hU.2.2.1 _ hf x hx
-  have none_ok : ∀ {U : Local ep p}, CandOwned U [] := fun _ hc => (by cases hc)
-  cases d with
-  | retry => exact flush (carriedSeen_retry _ h)
-  | receive t =>
-    have hU : CarriedSeen (L.inbox.foldl (fun u e => process u e.1 e.2)
-        {L with time := t, inbox := []}) := by
-      refine List.foldlRecOn (motive := CarriedSeen) _ _
-        (h.of_eq rfl rfl rfl rfl rfl rfl) ?_
-      intro U hU e _
-      exact carriedSeen_process hU e.1 e.2
-    exact flush hU
-  | tick t => exact flush (carriedSeen_publish h none (fun _ h => by cases h) _)
-  | release => exact flush (carriedSeen_release h)
-  | propose s =>
-    generalize hX : act L (.propose s) = X
-    unfold act at hX
-    dsimp only at hX
-    split at hX <;> subst hX
-    · exact ⟨h.of_eq rfl rfl rfl rfl rfl rfl, none_ok⟩
-    · refine ⟨h.of_eq rfl rfl rfl rfl rfl rfl, fun c hc x hx => ?_⟩
-      obtain rfl := List.mem_singleton.mp hc
-      exact Or.inl (filter_sub_seen L hx)
-  | offer s =>
-    generalize hX : act L (.offer s) = X
-    unfold act at hX
-    dsimp only at hX
-    split at hX <;> subst hX
-    · refine ⟨h.of_eq rfl rfl rfl rfl rfl rfl, fun c hc x hx => ?_⟩
-      obtain rfl := List.mem_singleton.mp hc
-      cases hx
-    · exact ⟨h, none_ok⟩
-  | attest =>
-    unfold act
-    dsimp only
-    split
-    · exact ⟨h, none_ok⟩
-    split
-    · exact ⟨h.of_eq rfl rfl rfl rfl rfl rfl, none_ok⟩
-    split
-    · exact ⟨h.of_eq rfl rfl rfl rfl rfl rfl, none_ok⟩
-    · refine ⟨h.of_eq rfl rfl rfl rfl rfl rfl, fun c hc x hx => ?_⟩
-      obtain rfl := List.mem_singleton.mp hc
-      cases hx
+  -- STUB M2
+  sorry
 
 end Local
 

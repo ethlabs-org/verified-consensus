@@ -36,7 +36,7 @@ above `H` be sourced by a lock of `Q`, and every lock of `Q` at a cut up to `j` 
   `F ⪯ J`, is comparable with `P` (stock's high case, VoteDomain.lean:138-176);
 * otherwise `F` is finalized at most at `H`, below `P` by G1.2
   (`ProtocolBlocks.F_anc_of_hj_lt_of_safe`). -/
-theorem voterFinalized_comparable (hv : (epbsSystem ep V).Valid r)
+theorem voterFinalized_comparable [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedAt ep r g aR u z) {Q : Lock → Nat → Prop}
     (hA : AttSourcedByLock r Q (resetHeight r g)) {P : Beacon (Fintype.card V)} {x : V}

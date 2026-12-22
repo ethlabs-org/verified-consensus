@@ -247,7 +247,8 @@ theorem onChain_of_window {v : V} {u : Time} {B : Beacon (Fintype.card V)} {st :
 /-- **`b`'s PENDING node is in the domain** of every reachable store inside an honest read store
 holding `b` above its finalized tip, after a line reset (`viableHead_of_line`), in the store's
 frame and in its erased frame. -/
-theorem pending_domain_of_line (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : Nat} {z : Time}
+theorem pending_domain_of_line [ep.Stock] (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : Nat}
+    {z : Time}
     (hD : DrainedAt ep r g a u z) {b : Beacon (Fintype.card V)} {v : V} {k : Nat}
     (hk : k ≤ r.2.events.length) (hTL : HonestTargetsOnLineBefore r (resetHeight r g) b k)
     (hbk : b ∈ (Reads.atCut r v k).node.fg.tree)
@@ -444,7 +445,7 @@ and `hslow`, SC's), a drained recovery `hD`, and at every read of the window the
 the read honest, its clock in slot `s`, `b`'s line facts after the reset
 (`HonestTargetsOnLineBefore`, height, no held block beyond slot `s + 1`) and `b` above the
 finalized tip: `b` is on the reader's confirmed chain at some honest read of the window. -/
-theorem optimisticBeacon_read (hv : (epbsSystem ep V).Valid r)
+theorem optimisticBeacon_read [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r))
     {b : Beacon (Fintype.card V)} (hb : b ∈ HonestBlocks r) (v : V)
     (Hn : Finset (Fin (Fintype.card V))) (hs0 : 0 < b.slot) (hHs : Hn ⊆ r.2.sel (.c1 b.slot))

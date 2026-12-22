@@ -1580,7 +1580,7 @@ private theorem held_anc_of_run_extends (clean : CleanRun r) {v : V} {i : Nat}
 /-- At an honest outage cut, a held beacon on the protected line stays viable.
 Refined source compatibility covers every honest progress
 row, so the FG counting argument does not require the healthy reset. -/
-theorem outage_fg_viable_of_live_fast (clean : CleanRun r) {T b₀ b₁ : Time}
+theorem outage_fg_viable_of_live_fast [ep.Stock] (clean : CleanRun r) {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) {v : V} {i : Nat} (hi : HonestCut r v i)
     {p : Node} (locks : OutageLiveFastCompatible r p i) {P W : Beacon (Fintype.card V)} :
     let st := (Reads.atCut r v i).node.fg

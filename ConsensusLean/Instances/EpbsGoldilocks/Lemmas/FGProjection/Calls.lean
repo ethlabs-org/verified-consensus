@@ -67,9 +67,9 @@ noncomputable def ingestCalls (L : Local ep p) (o : Object p.n) (ds : List (Item
   if futureSlot L o then [] else
   if missingDependency L o then [] else
   match o.msg with
-  | .data (.ac m) => if authentic o m then
+  | .data (.ac m) => if authentic o m ∧ o.carried = [] then
       fgCalls (Goldilocks.Node.onMessage L.key L.node L.time m).2 else []
-  | .data (.fg a) => if o.auth = .signed a.val .fg ∧ a.WellFormed then
+  | .data (.fg a) => if o.auth = .signed a.val .fg ∧ a.WellFormed ∧ o.carried = [] then
       fgCalls (Goldilocks.Node.onAttestation L.node a).2 else []
   | .data _ => []
   | .item i => match o.auth, ds.lookup i with
@@ -77,12 +77,12 @@ noncomputable def ingestCalls (L : Local ep p) (o : Object p.n) (ds : List (Item
       let B := i.beacon ep.genesisRoot digest k
       let root := B.root
       if (L.node.fg.blocks root).isNone ∧ i.slot = s ∧ i.header.bid.slot = s ∧
-          (∃ P, L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) = some P ∧
+          (∃ P env, L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) = some P ∧
             (i.header.parentPayload = none ∨
-              i.header.parentPayload = some P.acPayload.bid.digest)) ∧
-          (∀ a ∈ i.atts, a.WellFormed ∧ ∃ x ∈ o.parts,
-            x.auth = .signed a.val .fg ∧ x.msg = .data (.fg a)) ∧
-          (i.header.bid.builder = k ∨ Family.backed o.parts (.bid i.header.bid)) then
+              i.header.parentPayload = some P.acPayload.bid.digest) ∧
+            EnvelopeFor ep.genesisRoot i env ∧ o.carried = Wire.carried k i env ∧
+            ∀ e ∈ env, e.Binds P id) ∧
+          (∀ a ∈ i.atts, a.WellFormed) then
         let held := i.header.heads.held.filter fun v => v.slot+1 = s
         let decl : Declaration p.n Node := ⟨held,i.header.heads.support ∩ held⟩
         let A := {L.node.ac with declarations := Function.update L.node.ac.declarations root decl}
@@ -123,13 +123,13 @@ theorem ingest_fgChain (hn : 0 < p.n) (L : Local ep p) (o : Object p.n)
     next h1 =>
       simp only [eq_false h1, ↓reduceIte]
       exact .nil _
-  · by_cases hau : authentic o m
+  · by_cases hau : authentic o m ∧ o.carried = []
     · simp only [eq_true hau, ↓reduceIte]
       refine FGChain.of_start ?_ (onMessage_fgChain (A := epbsAC (params L)) L.key _ L.time _)
       rfl
     · simp only [eq_false hau, ↓reduceIte]
       exact .nil _
-  · by_cases hau : o.auth = .signed a.val .fg ∧ a.WellFormed
+  · by_cases hau : o.auth = .signed a.val .fg ∧ a.WellFormed ∧ o.carried = []
     · simp only [eq_true hau, ↓reduceIte]
       refine FGChain.of_start ?_
         (onAttestation_fgChain (A := epbsAC (params L)) L.key _ L.time _)
@@ -690,10 +690,6 @@ theorem AttInv.of {L U : Local ep p} (h : AttInv A hon L) (hs : ∀ z ∈ U.seen
     fun c hc => h.2.2.2.1 c (ho c hc), fun w hw' => h.2.2.2.2.1 w (hw ▸ hw'),
     fun f hf' => h.2.2.2.2.2 f (hf ▸ hf')⟩
 
-/-- Seen objects, filtered, carry `FgOk` parts. -/
-theorem AttInv.seen_filter {L : Local ep p} (h : AttInv A hon L) (f : Object p.n → Bool) :
-    ∀ z ∈ L.seen.filter f, PartsOk A hon z := fun z hz => h.1 z (List.mem_filter.mp hz).1
-
 theorem CallsOk.nil {P : Goldilocks.Params} {ACP : Type} {A : FG.Att P.n → Prop}
     {hon : Fin P.n → Prop} : CallsOk (ACP := ACP) A hon [] := fun _ h => by cases h
 
@@ -752,8 +748,8 @@ theorem callsOk_ingest (L : Local ep p) (o : Object p.n) (ds : List (Item p.n ×
     refine CallsOk.dite (fun h1 => ?_) (fun _ => CallsOk.nil)
     intro ℓ hℓ b hb hh
     have hbB := processed_onBlock (Ac := epbsAC (params L)) _ _ _ _ ℓ hℓ b hb
-    obtain ⟨-, x, hx, hxa, hxm⟩ := h1.2.2.2.2.1 b hbB
-    exact ho x hx b hxm hxa hh
+    obtain ⟨-, _, -, -, -, hc, -⟩ := h1.2.2.2.1
+    exact ho _ (attObj_mem_parts hc hbB) b rfl rfl hh
   · refine CallsOk.dite (fun _ => ?_) (fun _ => CallsOk.nil)
     erw [processed_onMessage]; exact CallsOk.nil
   · refine CallsOk.dite (fun hau => ?_) (fun _ => CallsOk.nil)
@@ -776,7 +772,7 @@ theorem attInv_transition {L : Local ep p} (h : AttInv A hon L)
     | fg _ => cases hc
     | ac l =>
       obtain ⟨e, -, rfl⟩ := List.mem_map.mp hc
-      exact ⟨fun a ha => (by cases ha), h.seen_filter _⟩
+      exact ⟨fun a ha => (by cases ha), fun _ hz => absurd hz List.not_mem_nil⟩
 
 theorem attInv_publish {L : Local ep p} (h : AttInv A hon L) (origin : Option (Object p.n))
     (ho : ∀ x, origin = some x → PartsOk A hon x)
@@ -785,7 +781,8 @@ theorem attInv_publish {L : Local ep p} (h : AttInv A hon L) (origin : Option (O
   have hT := attInv_transition h r
   ⟨hT.1, hT.2.1, hT.2.2.1, hT.2.2.2.1, publish_closed L origin r (PartsOk A hon)
     (fun _ _ hp => PartsOk.mk (fun b hb => by cases hb) hp) h.2.2.2.2.1 h.2.2.2.2.2 ho
-    (fun _ _ _ _ => PartsOk.mk (fun b hb => by cases hb) (h.seen_filter _))⟩
+    (fun _ _ _ _ => PartsOk.mk (fun b hb => by cases hb)
+      fun _ hz => absurd hz List.not_mem_nil)⟩
 
 theorem attInv_cert_ite {U : Local ep p} (h : AttInv A hon U) {c : Prop} [Decidable c]
     {o : Object p.n} (ho : PartsOk A hon o)
@@ -855,7 +852,7 @@ theorem attInv_release {L : Local ep p} (h : AttInv A hon L) : AttInv A hon (rel
     rcases List.mem_append.mp hc with hc | hc
     · exact h.2.2.2.1 c hc
     · obtain rfl := List.mem_singleton.mp hc
-      exact ⟨fun a ha => (by cases ha), h.seen_filter _⟩
+      exact ⟨fun a ha => (by cases ha), fun _ hz => absurd hz List.not_mem_nil⟩
 
 theorem attInv_retry (hn : 0 < p.n) (k : Nat) {L : Local ep p} (h : AttInv A hon L) :
     CallsOk A hon (retryCalls hn k L) ∧ AttInv A hon (retry k L) := by
@@ -968,7 +965,10 @@ theorem attInv_act (hn : 0 < p.n) {L : Local ep p} (h : AttInv A hon L) (d : Dut
     · exact ⟨h, fun c hc => by cases hc⟩
     · refine ⟨h, fun c hc => ?_⟩
       obtain rfl := List.mem_singleton.mp hc
-      exact ⟨fun a ha => (by cases ha), fun z hz => (h.seen_filter _ z hz).mono fun _ h => Or.inl h⟩
+      refine ⟨fun a ha => (by cases ha), fun z hz => ?_⟩
+      -- STUB M1: a proposal carries attestations of the node's pool, which `AttInv` does not
+      -- constrain, so this needs a further conjunct or hypothesis about the pool.
+      sorry
   | offer s =>
     refine ⟨CallsOk.nil, ?_⟩
     generalize hX : act L (.offer s) = X

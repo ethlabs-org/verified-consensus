@@ -49,7 +49,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 
 /-- Full beacon carry for the bounded reset family. The slow source's saved-read floor
 supplies its whole window, so the two kinds have the same ballot contract. -/
-theorem ballotAbove_of_boundedHighSource (hv : (epbsSystem ep V).Valid r)
+theorem ballotAbove_of_boundedHighSource [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) :
     ∀ L n, (HighSourceLock r ((g / (4 * r.1.ΔAC)).toNat + 2) (resetHeight r g) L n ∧
@@ -130,7 +130,8 @@ theorem boundedSource_sameSlot (hv : (epbsSystem ep V).Valid r)
     hL.slot_ge (jointLock_slot_le_horizon hv (hL.joint_of_fast (hOpt ho)))
 
 /-- Status carry step for the bounded reset family in a drained admissible run. -/
-theorem statusCarryStep_of_drained_resetHigh (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem statusCarryStep_of_drained_resetHigh [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+    [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop}
     (hAdm : Relayed r avail) :
@@ -212,7 +213,7 @@ theorem statusCarryStep_of_drained_resetHigh (hv : (epbsSystem ep V).Valid r) [N
       (statusFullRetained_of_drained hv hnc hD hAdm hC hg)))
 
 /-- Pairwise status carry for the bounded reset family. -/
-theorem statusCarried_of_drained_resetHigh (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem statusCarried_of_drained_resetHigh [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop}
     (hAdm : Relayed r avail) :

@@ -138,7 +138,7 @@ private theorem root_of_erase_root {n : Nat} {Φ : Frame n} {x : Node}
 open Classical in
 /-- **The lock half of `SameSlotCoverAt`**, from `RecordLockSeed` and the FULL tip case
 `SameSlotFullCover`. -/
-theorem sameSlotCoverAt_of_seed {r : (epbsSystem ep V).Run} (hrun : SleepyRun r)
+theorem sameSlotCoverAt_of_seed [ep.Stock] {r : (epbsSystem ep V).Run} (hrun : SleepyRun r)
     (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)

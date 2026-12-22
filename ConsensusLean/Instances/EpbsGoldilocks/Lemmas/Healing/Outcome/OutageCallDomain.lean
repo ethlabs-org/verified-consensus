@@ -28,7 +28,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 /-- Under the outage fault bound, a beacon on the protected line is viable in
 the exact erased AC frame, provided each honest row in the replayed store
 is refined-compatible with the protected node. -/
-theorem outage_fg_viable_at_call (clean : CleanRun r) {T b₀ b₁ : Time}
+theorem outage_fg_viable_at_call [ep.Stock] (clean : CleanRun r) {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) {y : V} {i q : Nat}
     {e : LogEntry (params (Reads.atCut r y i))}
     {ℓ : ACLabel (epbsAC (params (Reads.atCut r y i)))}

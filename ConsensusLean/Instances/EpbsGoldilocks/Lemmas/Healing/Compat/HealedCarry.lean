@@ -115,7 +115,7 @@ set_option backward.isDefEq.respectTransparency false in
 (`ballotAbove_of_boundedHighSource`), at its FULL or EMPTY status by R's status carry
 (`statusCarry_all`, `statusCarryStep_of_drained_resetHigh`), at PENDING since the honest blocks
 bind their parents (`runExtends_pending_of_anc`). -/
-theorem resetSource_below_ballot (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem resetSource_below_ballot [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
     {l : Lock} {n : Nat} (hl : ResetSources r g z l n) {c : HeadVote (Fintype.card V)} {j : Nat}
@@ -136,7 +136,7 @@ most its own.** An earlier source is below the confirmation's honest supporter
 (`confirmation_honestSupporter`, `resetSource_below_ballot`); a source of the same slot is below
 the confirmation of its writing read (`sourceLock_writer`), comparable with the confirmation
 (`sameSlotReads_comparable`). -/
-theorem confirmation_resetSource_comparable (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem confirmation_resetSource_comparable [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) {v : V} {e p m : Nat} {x : Node}
@@ -177,7 +177,7 @@ theorem laterCarry_iff {b z : Time} {P : Node → Nat → Prop} : LaterCarry r b
 (`confirmation_honestSupporter`, `confirmation_resetSource_comparable`). Taking `lo := b` and
 `hi := z` gives both of the read point's windows (`CarriedOn.append`'s inputs are restrictions
 of it). -/
-theorem carriedOn_of_laterCarry (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem carriedOn_of_laterCarry [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) {P : Node → Nat → Prop} (hL : LaterCarry r b z P) :

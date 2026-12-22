@@ -41,7 +41,7 @@ be at least three heights below the store's top and `W ⪰ Bx` a viable store bl
 current slot. Then `W` satisfies the `timing` existential: its line is below a current-slot
 block (itself), and `X` is below `⟨W, PENDING⟩` in the run through the honestly named entry at
 height `h(W) − 1`, strictly above `Bx`. -/
-theorem timing_of_current_slot_head (clean : CleanRun r) {T b₀ b₁ : Time}
+theorem timing_of_current_slot_head [ep.Stock] (clean : CleanRun r) {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) {y : V} {i p : Nat} (hi : HonestCut r y (i + 1)) {X : Node}
     {Bx : Beacon (Fintype.card V)} (hBx : Bx ∈ (fgBeforeCall r y i p).tree)
     (hBxr : Bx.root = X.root) (hFBx : (fgBeforeCall r y i p).Anc (fgBeforeCall r y i p).F Bx)

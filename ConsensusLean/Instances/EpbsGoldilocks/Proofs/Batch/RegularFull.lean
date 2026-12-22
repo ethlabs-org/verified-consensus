@@ -1,6 +1,7 @@
 module
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Regime
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Batch
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RegularAboveFull
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.NextCastViable
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.UnlockFull
@@ -70,7 +71,7 @@ private theorem root_of_support_cut {n s : Nat} {A : State n} {Φ : Frame n}
   · exact (not_top_lt ht).elim
 
 /-- **The regular FULL read** (`Batch.RegularFull`) on every valid excuse-free run. -/
-theorem regularFull : RegularFull (V := V) ep := by
+theorem regularFull [ep.Stock] : RegularFull (V := V) ep := by
   classical
   intro r hv hnc i b hP _
   dsimp only

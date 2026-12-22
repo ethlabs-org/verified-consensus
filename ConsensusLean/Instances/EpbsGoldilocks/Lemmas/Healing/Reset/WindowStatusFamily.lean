@@ -126,7 +126,7 @@ theorem runExtends_of_counted_strict_anc (hh : CleanRun r) {x y : Node}
   exact runExtends_trans hpend (runExtends_pending_of_anc (honestChildBinds hh.1 hh.2) hT hTW _)
 
 open Goldilocks Family in
-private theorem statusFinalAt_warmFloor_of_held {g : Time} {s₀ N M : Nat} {top : Prop}
+private theorem statusFinalAt_warmFloor_of_held [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     {x : Node} {P W : Beacon (Fintype.card V)} (hP : P ∈ HonestBlocks r) (hPr : P.root = x.root)
@@ -183,7 +183,7 @@ private theorem statusFinalAt_warmFloor_of_held {g : Time} {s₀ N M : Nat} {top
     (nodesComparable_iff.mpr (Or.inl hline))
 
 open Goldilocks Goldilocks.AC Family in
-private theorem statusDomainAt_warmFloor_of_held {g : Time} {s₀ N M : Nat} {top : Prop}
+private theorem statusDomainAt_warmFloor_of_held [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
@@ -305,7 +305,7 @@ theorem warmHeldWitnessEff_iff {s₀ N M : Nat} {top : Prop} {J : Beacon (Fintyp
 open Goldilocks Family in
 /-- Relay an actual FULL witness, an in-domain exact EMPTY witness, or the viable line
 of a strictly extending counted ballot. -/
-theorem warmHeldWitnessEff_of_window {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem warmHeldWitnessEff_of_window [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
@@ -407,7 +407,7 @@ open Goldilocks Family in
 /-- The held witness for an older slow lock with a resolved effective target. A witness
 at the target root is the caller's honest block `P`; otherwise it extends the target
 in the refined tree. No choice of counted ballot by the caller is needed. -/
-theorem olderSlowHeldWitness_of_window_warm {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem olderSlowHeldWitness_of_window_warm [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
@@ -437,7 +437,7 @@ theorem olderSlowHeldWitness_of_window_warm {g : Time} {s₀ N M : Nat} {top : P
 open Goldilocks Goldilocks.AC Family in
 /-- A resolved effective target whose root is still in the frame belongs to the cast's
 recorded domain. The held witness is independent of the prior-carry induction. -/
-theorem statusDomainInput_warmFloor_eff {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem statusDomainInput_warmFloor_eff [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
@@ -461,7 +461,7 @@ theorem statusDomainInput_warmFloor_eff {g : Time} {s₀ N M : Nat} {top : Prop}
 open Goldilocks Family in
 /-- I3 for a resolved effective target: its root is still present or the finalized floor
 lies above the effective target. -/
-theorem statusFinalCase_warmFloor_eff {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem statusFinalCase_warmFloor_eff [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)

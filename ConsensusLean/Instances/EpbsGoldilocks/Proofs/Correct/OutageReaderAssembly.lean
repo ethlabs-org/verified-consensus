@@ -25,7 +25,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
 
 /-- Read protection for the slotted source branch, using the reader's selected awake gate.
 The source split and the joint producer run before this assembly. -/
-theorem outage_read_point_of_selected_gate {r : (epbsSystem ep V).Run}
+theorem outage_read_point_of_selected_gate [ep.Stock] {r : (epbsSystem ep V).Run}
     {avail : PayloadId → Time → Prop} {T b₀ b₁ t : Time} {x y : V} {σ : Nat} {P : Node}
     (clean : CleanRun r) (adm : Relayed r avail) (hout : OutagePolicy r T b₀ b₁)
     (pre : ACServiceBefore r b₀) (post : PostStopService r b₁) (kernel : PrefixKernel r b₀)
@@ -114,7 +114,7 @@ theorem outage_read_point_of_selected_gate {r : (epbsSystem ep V).Run}
 
 /-- Discharge the source split before assembling the selected reader gate. The joint producer
 is only invoked on the slotted branch; the two genesis-pending cases do not need it. -/
-theorem outageReadPoint_of_joint
+theorem outageReadPoint_of_joint [ep.Stock]
     (produce : ∀ {r : (epbsSystem ep V).Run} {avail T b₀ b₁ x},
       CleanRun r → Relayed r avail → OutagePolicy r T b₀ b₁ →
       ACServiceBefore r b₀ → PostStopService r b₁ → ReadyRead ep r x T →

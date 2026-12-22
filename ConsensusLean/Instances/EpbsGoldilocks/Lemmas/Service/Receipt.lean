@@ -89,7 +89,7 @@ theorem mem_ingest_seen (L : Local ep p) {o : Object p.n} (ds : List (Item p.n �
   · exact Or.inr hf
   left
   have hd : ¬ missingDependency L o := by
-    rintro ⟨i, hi, -⟩
+    rintro ⟨i, _, _, _, hi, -⟩
     rw [hm] at hi
     cases hi
   rw [CallLog.ingest_seen_of_pass L ds (CallLog.not_forwarding_of_ac hm) hs hf hd]

@@ -29,7 +29,7 @@ theorem domain_of_growsPayload {sp : Goldilocks.AC.ACParams} {A A' : State sp.n}
   exact readyPayload_mono (hr hf) (AC.growsPayload_iff.mp hA).1 (AC.growsPayload_iff.mp hA).2
 
 /-- **The Sleepy write domain of the earlier read.** -/
-theorem writeDomain_of_sleepy (hrun : SleepyRun r) (hfr : AnchoredFrames r)
+theorem writeDomain_of_sleepy [ep.Stock] (hrun : SleepyRun r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)
     {y : V} {i j₀ q s : Nat} (hi : ReadyCut r y i) (hj₀ : j₀ < i)

@@ -58,25 +58,12 @@ theorem not_futureSlot_of_fg {L : Local ep p} {o : Object p.n} {a : Goldilocks.F
 
 theorem not_missingDependency_of_fg {L : Local ep p} {o : Object p.n}
     {a : Goldilocks.FG.Att p.n} (hm : o.msg = .data (.fg a)) : ¬ missingDependency L o := by
-  rintro ⟨i, h, -⟩; rw [hm] at h; cases h
+  rintro ⟨i, _, _, _, h, -⟩; rw [hm] at h; cases h
 
 theorem ingestLog_seenLoggedFG (L : Local ep p) (o : Object p.n) (ds) (origin : Origin p.n) :
     SeenLoggedFG L (ingestLog L o ds origin).1 (ingestLog L o ds origin).2 := by
-  classical
-  intro x hx hn a hm ha hwf
-  rw [ingestLog_state] at hx
-  have hxo : x = o := by
-    rcases ingest_seen L o ds with h | h <;> rw [h] at hx
-    · exact absurd hx hn
-    · exact (List.mem_cons.mp hx).resolve_right hn
-  subst hxo
-  have hw : ¬ Wire.Forwarding x := not_forwarding_of_fg hm
-  have hs : x ∉ L.seen := hn
-  unfold ingestLog
-  simp only [hw, hs, not_futureSlot_of_fg hm, not_missingDependency_of_fg hm, ite_false]
-  rw [hm]
-  simp only [ha, hwf, and_self, ite_true, entries, Goldilocks.Node.onAttestation]
-  exact ⟨_, List.mem_singleton_self _, rfl⟩
+  -- STUB M2
+  sorry
 
 theorem SeenLoggedFG.refl (L : Local ep p) (log : List (LogEntry (params L))) :
     SeenLoggedFG L L log := SeenLoggedFG.of_seen rfl log

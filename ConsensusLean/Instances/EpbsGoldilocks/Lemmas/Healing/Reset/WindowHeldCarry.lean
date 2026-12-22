@@ -27,7 +27,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 
 /-- In a served warm window, later honest ballots carry the beacon line of every
 written lock whose slow case has a holding cut. No early seed or status carry is needed. -/
-theorem ballotAbove_writtenAnyHeld_warm {g z : Time} {s₀ M : Nat} {top : Prop}
+theorem ballotAbove_writtenAnyHeld_warm [ep.Stock] {g z : Time} {s₀ M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hn : NetService r g z)
     (hzH : z ≤ r.2.horizon) (hW : FrameWindow r (slotStart r s₀) z M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) :
@@ -81,7 +81,7 @@ theorem x1Eff_of_beacon_and_status (hv : (epbsSystem ep V).Valid r)
     exact hp
 
 /-- An older fast lock in a served warm window lies on the proposal's beacon line. -/
-theorem olderFastBeaconCarry_of_window_warm {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem olderFastBeaconCarry_of_window_warm [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hn : NetService r g b)
     (hb : b ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
@@ -164,7 +164,7 @@ theorem olderFastBeaconCarry_of_window_warm {g b : Time} {s₀ N M : Nat} {top :
   exact ⟨P, hP, hPr, (hcoh.1 hQ' (honestProposal_mem_honestBlocks hv hnc hQ hpos) hQr) ▸ hPQ'⟩
 
 /-- Fast lock carry from an honest logged pre-state in a served warm window, without a seed. -/
-theorem windowFastCarry_of_window_warm {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem windowFastCarry_of_window_warm [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} : WindowFastCarry r g b s₀ N M top J := by
   apply windowFastCarry_of_proposerCover
   apply windowProposerCoverSupply_of_ballotAncestry

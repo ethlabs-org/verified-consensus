@@ -124,7 +124,8 @@ theorem payload_ready_at_read (hv : (epbsSystem ep V).Valid r) {g z : Time}
 ready: the store-level domain premise of `base_acCall` for a FULL candidate. Under the premises
 of `viableHead_of_line`, for any AC state `A'` with `b`'s payload ready, `⟨b, FULL⟩` is in `A'`'s
 domain over `st`'s erased frame. -/
-theorem full_domain_of_line (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : Nat} {z : Time}
+theorem full_domain_of_line [ep.Stock] (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : Nat}
+    {z : Time}
     (hD : DrainedAt ep r g a u z) {b : Beacon (Fintype.card V)} {v : V} {k : Nat}
     (hk : k ≤ r.2.events.length) (hTL : HonestTargetsOnLineBefore r (resetHeight r g) b k)
     (hbk : b ∈ (Reads.atCut r v k).node.fg.tree)

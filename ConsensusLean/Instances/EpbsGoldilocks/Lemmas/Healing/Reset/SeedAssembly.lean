@@ -108,7 +108,7 @@ open Goldilocks in
 /-- **The post-drain opening seeds the fixed anchor** at the reset height plus two, from the
 report cover, the crossed-parent transfer, the opening's HEAD unanimity and old reset origin
 (given as their bodies), healed ancestry and the high-target cover of the opening's line. -/
-theorem finalAnchorSeed_of_suppliers {g a z : Time}
+theorem finalAnchorSeed_of_suppliers [ep.Stock] {g a z : Time}
     (cover : FinalAnchorReportCover r g a z) (cross : FinalCrossedParent r g a z)
     (unan : ∀ i Q, HealthyRun r g → DrainedAt ep r g a Q.slot z → HonestProposal r i Q →
       max g 0 + 4 * r.1.ΔAC ≤ slotStart r Q.slot → slotStart r Q.slot + 2 * r.1.ΔAC ≤ z →

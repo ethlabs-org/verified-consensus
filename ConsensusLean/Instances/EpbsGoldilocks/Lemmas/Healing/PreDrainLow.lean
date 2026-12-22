@@ -17,7 +17,7 @@ namespace Consensus.EpbsGoldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
-private theorem preDrain_below_opening (hclean : CleanRun r) {g aR z : Time} {i : Nat}
+private theorem preDrain_below_opening [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
@@ -117,7 +117,7 @@ private theorem preDrain_below_opening (hclean : CleanRun r) {g aR z : Time} {i 
 /-- The target of a pre-drain lock is below the opening if the writer's end cut holds a lock
 of its slot above it and below the logged result. A high written target is a reset source; a low
 target is below the seed. The possibly vetoed suffix of the raw result is not carried. -/
-theorem preDrain_lock_below_opening (hclean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem preDrain_lock_below_opening [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)

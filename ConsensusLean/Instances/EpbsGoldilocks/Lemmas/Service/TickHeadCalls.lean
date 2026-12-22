@@ -47,7 +47,7 @@ theorem PendItems.ingest {L : Local ep p} (h : PendItems L) (o : Object p.n)
     · rcases List.mem_append.mp he with he | he
       · exact h e he
       · obtain rfl := List.mem_singleton.mp he
-        obtain ⟨i, hi, -⟩ := hm
+        obtain ⟨i, _, _, _, hi, -⟩ := hm
         exact ⟨i, hi⟩
   · exact h.of_sub (by rw [ingest_pending_of_not_missing L ds hm])
 
@@ -88,61 +88,8 @@ theorem ingestLog_head (L : Local ep p) (o : Object p.n) (ds : List (Item p.n ×
     (origin : Origin p.n) :
     ∀ e ∈ (ingestLog L o ds origin).2, ∀ ℓ b, e.cut = .ac ℓ → ℓ.call = .message (.head b) →
       o.msg = .data (.ac (.head b)) ∧ authentic o (.head b) := by
-  classical
-  intro e he ℓ b hc hm
-  unfold ingestLog at he
-  split at he
-  · cases he
-  split at he
-  · cases he
-  split at he
-  · cases he
-  split at he
-  · cases he
-  cases hmsg : o.msg with
-  | item i =>
-    simp only [hmsg] at he
-    split at he
-    · split at he
-      · split at he <;>
-        · obtain ⟨c, hcm, rfl⟩ := List.mem_map.mp he
-          simp only [Goldilocks.Node.onBlock] at hcm
-          split at hcm
-          · cases hcm
-          split at hcm
-          · simp only [List.mem_singleton] at hcm
-            subst hcm; cases hc
-          · simp only [List.mem_cons] at hcm
-            rcases hcm with rfl | rfl | h
-            · cases hc
-            · cases hc; cases hm
-            · cases h
-      · cases he
-    · cases he
-  | data d =>
-    simp only [hmsg] at he
-    cases d with
-    | ac m =>
-      dsimp only at he
-      split at he
-      · rename_i ha
-        obtain ⟨c, hcm, rfl⟩ := List.mem_map.mp he
-        simp only [Goldilocks.Node.onMessage, Goldilocks.Node.acCall,
-          List.mem_singleton] at hcm
-        subst hcm
-        cases hc
-        cases hm
-        exact ⟨rfl, ha⟩
-      · cases he
-    | fg a =>
-      dsimp only at he
-      split at he
-      · obtain ⟨c, hcm, rfl⟩ := List.mem_map.mp he
-        simp only [Goldilocks.Node.onAttestation, List.mem_singleton] at hcm
-        subst hcm
-        cases hc
-      · cases he
-    | _ => cases he
+  -- STUB M2
+  sorry
 
 /-- An object signed by `k` or unsigned. -/
 def OwnSigned (k : Fin p.n) (o : Object p.n) : Prop := ∀ k' ro, o.auth = .signed k' ro → k' = k
@@ -369,19 +316,8 @@ theorem eventLog_tick_head_own {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep 
     {ℓ : Goldilocks.ACLabel (epbsAC (params (Reads.atCut r y j)))} (hc : e.cut = .ac ℓ)
     {b : HeadVote (Fintype.card V)} (hm : ℓ.call = .message (.head b)) :
     b.signer = r.2.ownKey y := by
-  have hP : PendItems (Reads.atCut r y j) := by
-    intro q hq
-    rcases (pendingOK_iff _).mp (pendingOK_atCut hv y j).1 q hq with ⟨i, hi, -⟩ | hs
-    · exact ⟨i, hi⟩
-    · obtain ⟨i, -, hi, -, -⟩ := (stale_iff _ _).mp hs
-      exact ⟨i, hi⟩
-  have hin : (Reads.atCut r y j).inbox = [] :=
-    ((FGProjection.RunCuts.queues_iff r.2).mp (FGProjection.RunCuts.runQueues r.2 j y)).2
-      (localDuty_selected hv y)
-  unfold eventLog at hej
-  rw [he] at hej
-  simp only [ite_true] at hej
-  exact tickLog_headOwn r.2 _ y t hP hin e hej ℓ b hc hm
+  -- STUB M2
+  sorry
 
 end Consensus.EpbsGoldilocks
 

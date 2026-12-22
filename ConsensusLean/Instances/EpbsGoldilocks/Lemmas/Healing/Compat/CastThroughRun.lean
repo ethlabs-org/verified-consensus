@@ -36,7 +36,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 gives the beacon carry and, for a FULL or EMPTY target not high at the reset height,
 `slowStatus_of_not_high` the status; a high refined target takes the status carry of a high family
 (`hHigh`, Refined's `statusCarry_all` conclusion for `L`). -/
-theorem honestCarry_of_slow_drained (hv : (epbsSystem ep V).Valid r)
+theorem honestCarry_of_slow_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u σ : Nat}
     (hD : DrainedAt ep r g aR u z) (hσ : (aR / (4 * r.1.ΔAC)).toNat + ep.k + 5 ≤ σ)
     {L : Lock} {n : Nat} (hL : SourceLock r σ L n) (hnz : r.2.cutTime n ≤ z)

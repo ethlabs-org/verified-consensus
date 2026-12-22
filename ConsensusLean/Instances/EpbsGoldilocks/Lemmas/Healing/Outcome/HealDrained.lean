@@ -82,7 +82,7 @@ In the viable case those HEADs are a majority of held supporting views of the pr
 (`proposal_votes_of_emitted_casts`), and every recent live lock is comparable with `B`
 (`final_recent_lock_comparable_of_next_ballots`), so the walk anchor is comparable with `B`
 (`proposer_anchor_of_directional_votes`). -/
-theorem adjacentViews_of_drained {g a z : Time} {u : Nat} (hclean : CleanRun r)
+theorem adjacentViews_of_drained [ep.Stock] {g a z : Time} {u : Nat} (hclean : CleanRun r)
     (hadm : ∃ avail, Relayed r avail) (hd : DrainedAt ep r g a u z) :
     AdjacentViews r u z := by
   intro i j B C hB hC hu hslot hz p e he hc y L raw Φ A
@@ -184,7 +184,8 @@ theorem adjacentViews_of_drained {g a z : Time} {u : Nat} (hclean : CleanRun r)
 input: the adjacent proposal views from `adjacentViews_of_drained`, HEAD targets from
 `heads_target_proposal_of_drained`, and the short-horizon parent transfer from them
 (`finalParentTransfer_of_line`). -/
-theorem heal_after_reset_of_drained (r : (epbsSystem ep V).Run) (g a : Time) (u : Nat) (z : Time)
+theorem heal_after_reset_of_drained [ep.Stock] (r : (epbsSystem ep V).Run) (g a : Time) (u : Nat)
+    (z : Time)
     (hclean : CleanRun r) (hadm : ∃ avail, Relayed r avail) (hd : DrainedAt ep r g a u z) :
     HealedFrom r u z := by
   have hΔ := r.1.ΔAC_pos
@@ -208,7 +209,7 @@ its raw heads are covered at every ready read after `ts(B.slot) + 6Δ`
 (`healedOpeningCovers_of_drained`), and those two give the proposal at every such confirmed read
 (`healed_opening_read_heads`). The proposal's `6Δ` margin above `max g 0` covers the `4Δ` these
 need, and the read itself gives `ts(B.slot) + 6Δ ≤ z`. The proposer's ready read is unused. -/
-theorem healthyReadPoint_proposal_of_drained :
+theorem healthyReadPoint_proposal_of_drained [ep.Stock] :
     ∀ (r : (epbsSystem ep V).Run) g a i B z,
       CleanRun r → (∃ avail, Relayed r avail) →
       HonestProposal r i B → ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →

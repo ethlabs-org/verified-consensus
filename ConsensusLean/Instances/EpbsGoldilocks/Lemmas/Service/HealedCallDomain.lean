@@ -55,7 +55,8 @@ private theorem g_le_floor_two (g d : Time) (hd : 0 < d) :
 /-- **Every high source lock is refined-comparable with a prefix of another.** For two high
 source locks `L` and `K` held by `z` in a drained run with `Relayed` availability, and
 `x ⪯ K.target`, `L.target` and `x` are comparable in the honest refined tree. -/
-private theorem seed_nodesComparable (clean : CleanRun r) [Nonempty V] {g aR z : Time} {u : Nat}
+private theorem seed_nodesComparable [ep.Stock] (clean : CleanRun r) [Nonempty V] {g aR z : Time}
+    {u : Nat}
     (drained : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop}
     (adm : Relayed r avail) {L K : Lock} {n n' : Nat} (hL : HighByZ r g z L n)
     (hK : HighByZ r g z K n') {x : Node} (hx : RunExtends r x K.target) :
@@ -106,7 +107,7 @@ private theorem highByZ_of_highLock {g z : Time} {l : Lock} {n : Nat}
 
 /-- **The high honest attestations before a cut by `z` are on `x`'s refined line**: each names
 a held block below the honest block of a lock target refined-comparable with `x`. -/
-private theorem highAtt_line (clean : CleanRun r) [Nonempty V] {g aR z : Time} {u : Nat}
+private theorem highAtt_line [ep.Stock] (clean : CleanRun r) [Nonempty V] {g aR z : Time} {u : Nat}
     (drained : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop}
     (adm : Relayed r avail) {K : Lock} {n' : Nat} (hK : HighByZ r g z K n') {x : Node}
     (hx : RunExtends r x K.target) {k₀ : Nat} (hk₀ : k₀ ≤ r.2.events.length)
@@ -166,7 +167,7 @@ private theorem beacon_of_nodesComparable (clean : CleanRun r) {x y : Node}
 /-- **The call domain of a recent healed write.** The seed supplies the high line;
 the current target `w ⪰ x` need only be rooted in the call frame. A strict FULL prefix has
 its payload ready from the edge toward `w`; a terminal FULL prefix needs readiness as input. -/
-theorem recentHealedCall_domain_of_rooted (clean : CleanRun r) {g aR z : Time} {u : Nat}
+theorem recentHealedCall_domain_of_rooted [ep.Stock] (clean : CleanRun r) {g aR z : Time} {u : Nat}
     (drained : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop}
     (adm : Relayed r avail) {y : V} {e k m : Nat} {x : Node} {seed : Lock}
     (hHigh : HighAt r (resetHeight r g) x.root)
@@ -311,7 +312,7 @@ theorem recentHealedCall_domain_of_rooted (clean : CleanRun r) {g aR z : Time} {
 
 /-- **The call witness of a recent healed write.** A retargeted seed in the pre-state
 supplies the rooted target; the domain witness is exactly `x`. -/
-theorem recentHealedCall_domain (clean : CleanRun r) {g aR z : Time} {u : Nat}
+theorem recentHealedCall_domain [ep.Stock] (clean : CleanRun r) {g aR z : Time} {u : Nat}
     (drained : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop}
     (adm : Relayed r avail) {y : V} {e k m : Nat} {x : Node} {seed : Lock}
     (hHigh : HighAt r (resetHeight r g) x.root)

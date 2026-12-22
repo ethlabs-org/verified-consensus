@@ -61,7 +61,7 @@ theorem deadlineEventsCompatible_cast (hP : DeadlineEventsCompatible ep V) :
 
 open Goldilocks in
 /-- **The Sleepy supplier of `DeadlineReplayCompare`.** -/
-theorem deadlineReplayCompare_sleepy (hP : DeadlineEventsCompatible ep V) :
+theorem deadlineReplayCompare_sleepy [ep.Stock] (hP : DeadlineEventsCompatible ep V) :
     SleepyDeadlineFamily ep V DeadlineReplayCompare := by
   have mem := deadlineCastMem_sleepy_of_compatible hP
   have oldTree := deadlineOldTree_sleepy mem

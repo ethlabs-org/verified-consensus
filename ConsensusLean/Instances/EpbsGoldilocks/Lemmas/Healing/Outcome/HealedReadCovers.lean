@@ -160,7 +160,7 @@ private theorem writer_prefix_held (clean : CleanRun r) {y : V} {e p k : Nat}
 
 /-- Unlike an intervening replay, the final read needs the exact status in domain.
 For FULL, use terminal readiness at a viable head, or readiness along its viable binding child. -/
-private theorem healedRead_exact_domain (clean : CleanRun r) [Nonempty V]
+private theorem healedRead_exact_domain [ep.Stock] (clean : CleanRun r) [Nonempty V]
     {g aR z b : Time} {u : Nat} (drained : DrainedAt ep r g aR u z)
     (hstatus : EffStatusCarried r (ResetSources r g z) z)
     {P : Node → Nat → Prop} (hcarry : CarriedOn r g z b z P)
@@ -198,7 +198,7 @@ private theorem healedRead_exact_domain (clean : CleanRun r) [Nonempty V]
 
 /-- A high prefix of the actual optimistic selection seeds the recent lock carry. The writer
 frames must hold the prefix itself; the selected record is allowed to be strictly above it. -/
-theorem recentHealedSeed_of_drained (clean : CleanRun r) {g aR z : Time} {u : Nat}
+theorem recentHealedSeed_of_drained [ep.Stock] (clean : CleanRun r) {g aR z : Time} {u : Nat}
     (drained : DrainedAt ep r g aR u z) {y : V} {e p : Nat}
     {en : LogEntry (params (Reads.atCut r y e))}
     {ℓ : ACLabel (epbsAC (params (Reads.atCut r y e)))}
@@ -333,7 +333,7 @@ private theorem opening_slot_le_of_confirmed_descendant (clean : CleanRun r)
 writer supplies the score ballots and the opening supplies height for the healed walk.
 Before the recent writer's score cutoff, its fresh stored lock covers the exact tip.
 From the cutoff on, carry the root at PENDING and recover FULL in the read view. -/
-theorem healedReadCovers_of_window_inputs (clean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem healedReadCovers_of_window_inputs [ep.Stock] (clean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
@@ -686,7 +686,7 @@ theorem healedReadCovers_of_window_inputs (clean : CleanRun r) {g aR z : Time} {
         (fun h => h.trans (outputHead_extends_anchor hFΦ)))
 
 /-- The healed coverage input to the correctness assembly, from the drained opening. -/
-theorem healedReadCovers_of_drained (r : (epbsSystem ep V).Run) (g a : Time) (i : Nat)
+theorem healedReadCovers_of_drained [ep.Stock] (r : (epbsSystem ep V).Run) (g a : Time) (i : Nat)
     (B : Beacon (Fintype.card V)) (z : Time) (clean : CleanRun r)
     (hadm : ∃ avail, Relayed r avail) (hB : HonestProposal r i B)
     (drained : DrainedAt ep r g a B.slot z) (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)

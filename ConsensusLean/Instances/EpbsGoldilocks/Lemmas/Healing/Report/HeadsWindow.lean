@@ -151,7 +151,7 @@ theorem warmDemotedInputs_of_valid (hv : (epbsSystem ep V).Valid r) {s₀ N : Na
 
 /-- **The node-floor window inputs from the demoted-lock inputs**: the proposer floor of every
 warm proposal is `proposerNodeFloorPrev_of_window` in the window `[ts s₀, ts N + 2Δ]`. -/
-theorem warmFloorInputs_of_demoted {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem warmFloorInputs_of_demoted [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hin : WarmDemotedInputs r s₀ N) : WarmFloorInputs r s₀ N := by
@@ -170,7 +170,8 @@ callbacks asked only at deadline casts (`heads_target_proposal_of_carries_at`) a
 floor (`deadline_prefix_of_frameWindow_warm_at`), and the demoted-lock support `hDem` and kept
 demoted locks `hKept` of the proposal as inputs. The growing FG run of the projected trace (`run`,
 supplied by `fgLocalRun`) is a premise. -/
-theorem heads_target_proposal_of_frameWindow_warm_nodeFloor {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem heads_target_proposal_of_frameWindow_warm_nodeFloor [ep.Stock] {g : Time} {s₀ N M : Nat}
+    {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g)
     (hn : 0 < (Model.pubOf r.1).n)
     (run : Goldilocks.Growing.FGLocalRun
@@ -240,7 +241,7 @@ theorem heads_target_proposal_of_frameWindow_warm_nodeFloor {g : Time} {s₀ N M
 `acHealing_report_follow_of_window_warm`, with the HEAD targets from
 `heads_target_proposal_of_frameWindow_warm_nodeFloor` and the window inputs `WarmFloorInputs`. The
 projected FG run of a clean run (`run`) is a premise; `fgLocalRun` supplies it. -/
-theorem acHealing_report_follow_of_window_warm_nodeFloor
+theorem acHealing_report_follow_of_window_warm_nodeFloor [ep.Stock]
     (run : ∀ (r : (epbsSystem ep V).Run) (hn : 0 < (Model.pubOf r.1).n), CleanRun r →
       Goldilocks.Growing.FGLocalRun
         (epbsAC (FGProjection.RunCuts.sp ep r.1 hn)).genesisPayload

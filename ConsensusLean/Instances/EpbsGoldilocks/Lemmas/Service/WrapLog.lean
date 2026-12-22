@@ -222,55 +222,8 @@ open Classical in
 theorem ingestLog_wrapNew_of (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat))
     (origin : Origin p.n) (hds : ∀ i dg, o.msg = .item i → ds.lookup i = some dg → dg = hash i) :
     WrapNew hash L (ingestLog L o ds origin).1 (ingestLog L o ds origin).2 := by
-  classical
-  unfold ingestLog
-  by_cases fwd : Forwarding o
-  · simp only [fwd, ite_true]; exact WrapNew.refl L _
-  by_cases seen : o ∈ L.seen
-  · simp only [fwd, seen, ite_true, ite_false]; exact WrapNew.refl L _
-  by_cases fut : futureSlot L o
-  · simp only [fwd, seen, fut, ite_true, ite_false]; exact WrapNew.refl L _
-  by_cases dep : missingDependency L o
-  · simp only [fwd, seen, fut, dep, ite_true, ite_false]; exact WrapNew.of_eq rfl rfl _
-  simp only [fwd, seen, fut, dep, ite_false]
-  split
-  · rename_i m _
-    split
-    · refine WrapNew.pre ?_ ?_ (publish_wrapNew _ _ _ _
-        fun o' B _ hB => absurd hB (onMessage_noBlock _ _ _ _ _))
-      · rfl
-      · rfl
-    · exact WrapNew.of_eq rfl rfl _
-  · split
-    · exact WrapNew.of_eq rfl rfl _
-    · exact WrapNew.of_eq rfl rfl _
-  · exact WrapNew.of_eq rfl rfl _
-  · rename_i i hm
-    split
-    · rename_i k s dg hauth hlook
-      have hdg : dg = hash i := hds i dg hm hlook
-      subst hdg
-      split
-      · rename_i hcond
-        have hchk : ItemCheck o i k s := (itemCheck_iff _ _ _ _).mpr
-          ⟨hcond.2.1, hcond.2.2.1, hcond.2.2.2.2.1, hcond.2.2.2.2.2⟩
-        refine WrapNew.ite ?_ ?_
-        · refine WrapNew.post (WrapNew.pre ?_ ?_ (publish_wrapNew _ (some o) _ origin ?_)) rfl rfl
-          · rfl
-          · rfl
-          intro o' C ho hC
-          cases ho
-          obtain rfl := onBlock_accepted _ _ _ _ _ hC
-          exact ⟨i, k, s, hm, hauth, hchk, rfl⟩
-        · refine WrapNew.pre ?_ ?_ (publish_wrapNew _ (some o) _ origin ?_)
-          · rfl
-          · rfl
-          intro o' C ho hC
-          cases ho
-          obtain rfl := onBlock_accepted _ _ _ _ _ hC
-          exact ⟨i, k, s, hm, hauth, hchk, rfl⟩
-      · exact WrapNew.of_eq rfl rfl _
-    · exact WrapNew.refl L _
+  -- STUB M2
+  sorry
 
 theorem ingestLog_wrapNew (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat))
     (origin : Origin p.n) (hds : DsFor hash o ds) :

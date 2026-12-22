@@ -22,7 +22,7 @@ namespace Consensus.EpbsGoldilocks
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} (r : (epbsSystem ep V).Run)
 
 /-- The committee bound and the joint carry step of a healthy run. -/
-private theorem committee_and_carry {g : Time} (run : HealthyRun r g) [Nonempty V] :
+private theorem committee_and_carry [ep.Stock] {g : Time} (run : HealthyRun r g) [Nonempty V] :
     CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3) ∧
       JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g := by
   have hv := run.1.1
@@ -33,7 +33,7 @@ private theorem committee_and_carry {g : Time} (run : HealthyRun r g) [Nonempty 
       (fun _ _ _ hD _ => castRowSources_of_drained hv hnc hD)⟩
 
 /-- **The old reset origin is below the opening** (`FinalOpeningOrigin`), for every run. -/
-theorem finalOpeningOrigin (g a z : Time) : FinalOpeningOrigin r g a z := by
+theorem finalOpeningOrigin [ep.Stock] (g a z : Time) : FinalOpeningOrigin r g a z := by
   refine ⟨fun i Q run => ?_⟩
   have : Nonempty V := ⟨r.2.key Q.proposer⟩
   obtain ⟨hF, hK⟩ := committee_and_carry r run

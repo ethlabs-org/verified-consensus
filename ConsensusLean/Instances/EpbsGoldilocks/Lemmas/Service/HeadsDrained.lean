@@ -48,7 +48,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 line**: a held fast lock by `nextSlotFastRootsComparable_upto` with `NextSlotFastCarry` from
 `nextSlotFastCarry_of_drained`, and an attest-duty lock by `tickPre_prevSlot_roots` at a tick from
 `ts(Q.slot)` and by `tickPre_prevSlot_roots_early` before. -/
-theorem prevSlotLines_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+theorem prevSlotLines_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop}
     (hAdm : Relayed r avail) {i : Nat} {Q : Beacon (Fintype.card V)}
@@ -71,7 +71,8 @@ theorem prevSlotLines_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
 /-- **The high joint locks held by `Q`'s deadline are on `Q`'s line**, given that the honest
 HEADs of `Q`'s slot emitted before event `N` extend `⟨Q, PENDING⟩`, for locks of cuts `n ≤ N` by
 `ts(Q) + Δ`. -/
-theorem highLock_rootsComparable_before_deadline [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+theorem highLock_rootsComparable_before_deadline [ep.Stock] [Nonempty V]
+    (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop}
     (hAdm : Relayed r avail) {i : Nat} {Q : Beacon (Fintype.card V)}
@@ -126,7 +127,7 @@ theorem highLock_rootsComparable_before_deadline [Nonempty V] (hv : (epbsSystem 
 honest node `y` ending by `ts(Q) + Δ`, whose earlier honest HEADs of `Q`'s slot extend
 `⟨Q, PENDING⟩`: the post-event finalized block and the finalized block of every call store of
 the event are below `Q` in the honest tree. -/
-theorem deadlineCast_floor [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+theorem deadlineCast_floor [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop}
     (hAdm : Relayed r avail) {i : Nat} {Q : Beacon (Fintype.card V)}
@@ -173,7 +174,7 @@ theorem deadlineCast_floor [Nonempty V] (hv : (epbsSystem ep V).Valid r)
 
 /-- **At a deadline cast, a post-drain honest proposal is a viable head of the cast frame**, given
 that the earlier honest HEADs of its slot extend `⟨Q, PENDING⟩`. -/
-theorem proposal_mem_viableHeads_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+theorem proposal_mem_viableHeads_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop}
     (hAdm : Relayed r avail) {i : Nat} {Q : Beacon (Fintype.card V)}

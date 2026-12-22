@@ -30,7 +30,8 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
 
 open Classical in
 /-- **The first restored cast extends the source read** (`OutageFirstRestoredCast`). -/
-theorem outage_first_restored_cast (r : (epbsSystem ep V).Run) {avail : PayloadId → Time → Prop}
+theorem outage_first_restored_cast [ep.Stock] (r : (epbsSystem ep V).Run)
+    {avail : PayloadId → Time → Prop}
     {T b₀ b₁ : Time} {x : V} (hn : 0 < (Model.pubOf r.1).n)
     (clean : CleanRun r) (adm : Relayed r avail) (hout : OutagePolicy r T b₀ b₁)
     (pre : ACServiceBefore r b₀) (_post : PostStopService r b₁) (kernel : PrefixKernel r b₀)

@@ -45,7 +45,7 @@ set_option backward.isDefEq.respectTransparency false in
 per entry: at an entry whose frame still holds `x`'s block above its finalized block, `C` is above
 it too, so a viable head of the erased frame (`viableHead_of_line`), and the run path from `x`
 lies in the frame, `frame_extends_of_runExtends`). -/
-theorem writeLineViable_of_lineTargets (hv : (epbsSystem ep V).Valid r)
+theorem writeLineViable_of_lineTargets [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z)
     {v : V} {a p : Nat} {x : Node} {C : Beacon (Fintype.card V)}
@@ -138,7 +138,7 @@ writer `v` at event `a` no later than `z`, a high `x` run-below `⟨C, PENDING�
 `C` of the event's slot held in the store at entry `p`, with `C`'s line voted by `z` and an
 honest ballot of `C`'s slot targeting it, stays in the domain of every later call of the event
 whose frame still holds `x`'s block. (At or after the HEAD deadline `WriteDomain` is vacuous.) -/
-theorem writeDomain_of_block (hv : (epbsSystem ep V).Valid r)
+theorem writeDomain_of_block [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))

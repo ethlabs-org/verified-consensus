@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Tree
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Handlers
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.Agree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlotRead
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
@@ -226,7 +227,8 @@ private theorem held_atts_not_slashable_at_cut {ep : EpbsParams} {V : Type} [Fin
 open Family FGProjection.RunCuts in
 /-- The default proposer anchor is in the viable tree: a maximum-height block
 is above finality by FG attestation safety, not just by store reachability. -/
-private theorem proposal_read_finalized_viable_tree {ep : EpbsParams} {V : Type} [Fintype V]
+private theorem proposal_read_finalized_viable_tree {ep : EpbsParams} [ep.Stock] {V : Type}
+    [Fintype V]
     [DecidableEq V] {r : (epbsSystem ep V).Run} (hc : CleanRun r)
     {i : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B) (hs : 0 < B.slot)
     (hfault : (r.2.point.faultyAt (evtTime r i)).card <
@@ -479,7 +481,8 @@ theorem proposal_read_walk_parent_viable_of_F {ep : EpbsParams} {V : Type} [Fint
 open Family in
 /-- The successful proposal's erased head denotes a viable raw parent in the
 proposer's own store. Both live and default anchors start in the viable tree. -/
-theorem proposal_read_walk_parent_viable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
+theorem proposal_read_walk_parent_viable {ep : EpbsParams} [ep.Stock] {V : Type} [Fintype V]
+    [DecidableEq V]
     {r : (epbsSystem ep V).Run} (hc : CleanRun r)
     {i : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B) (hs : 0 < B.slot)
     (hfault : (r.2.point.faultyAt (evtTime r i)).card <
@@ -695,7 +698,7 @@ open Family in
 /-- The accepted cut of a positive-slot proposal in a clean run has
 both height bounds. The FG calculation uses the raw parent and the rows the
 proposer actually signed, not a reconstruction in a later store. -/
-theorem own_proposal_height {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
+theorem own_proposal_height {ep : EpbsParams} [ep.Stock] {V : Type} [Fintype V] [DecidableEq V]
     {r : (epbsSystem ep V).Run} (hclean : CleanRun r)
     {i : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B)
     (hfault : (r.2.point.faultyAt (evtTime r i)).card <
@@ -739,7 +742,8 @@ theorem own_proposal_height {ep : EpbsParams} {V : Type} [Fintype V] [DecidableE
     accepted_proposal_height he hc hpar (hstore.symm ▸ hD'.1) (hstore.symm ▸ hXV) hrows⟩
 
 /-- The frozen proposal-height field, with safety measured at the proposal cut. -/
-theorem acHealing_proposal_height {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] :
+theorem acHealing_proposal_height {ep : EpbsParams} [ep.Stock] {V : Type} [Fintype V]
+    [DecidableEq V] :
     ∀ (r : (epbsSystem ep V).Run), CleanRun r → ∀ lo hi M top J,
       FrameWindow r lo hi M top J → ∀ i B, Proposed ep r i B →
       lo ≤ evtTime r i → evtTime r i ≤ hi →
@@ -760,7 +764,7 @@ theorem acHealing_proposal_height {ep : EpbsParams} {V : Type} [Fintype V] [Deci
 
 open Family in
 /-- A healthy proposal supplies its indexed acceptance and the following AC cut. -/
-theorem own_proposal_height_index_of_healthy {ep : EpbsParams} {V : Type}
+theorem own_proposal_height_index_of_healthy {ep : EpbsParams} [ep.Stock] {V : Type}
     [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run} {g : Time} (hh : HealthyRun r g)
     {i : Nat} {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B) :
     let y := r.2.key B.proposer

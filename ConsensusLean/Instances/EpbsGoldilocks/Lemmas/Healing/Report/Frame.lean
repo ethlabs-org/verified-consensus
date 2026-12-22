@@ -257,7 +257,7 @@ theorem isViable_transfer_of_frameWindow {lo hi : Time} {M : Nat} {top : Prop}
 open Goldilocks FGProjection.RunCuts in
 /-- A viable witness in the window lies above the other call's floor, without
 assuming that the other reader has received the witness yet. -/
-theorem floor_anc_of_frameWindow {lo hi : Time} {M : Nat} {top : Prop}
+theorem floor_anc_of_frameWindow [ep.Stock] {lo hi : Time} {M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hwindow : FrameWindow r lo hi M top J)
     (hclean : CleanRun r) {x k q}
     (hq : q < (eventLog r x k).length) (hp : p < (eventLog r y i).length)
@@ -324,7 +324,7 @@ private theorem healthy_horizon_below_intersection {g : Time} (hh : HealthyRun r
 open Goldilocks FGProjection.RunCuts in
 /-- A high cached justification does not prevent delivery of the anchor if the
 actual finalizing witness is still below the anchor's height. -/
-theorem close_floor_anc_of_low_finalized {g : Time} {x : V} {k q : Nat}
+theorem close_floor_anc_of_low_finalized [ep.Stock] {g : Time} {x : V} {k q : Nat}
     (hh : HealthyRun r g) (hq : q < (eventLog r x k).length)
     (hx : r.2.point.HonestAt x (evtTime r k))
     (hB : B ∈ (fgBeforeCall r x k q).tree)
@@ -349,7 +349,7 @@ theorem close_floor_anc_of_low_finalized {g : Time} {x : V} {k q : Nat}
 open Goldilocks in
 /-- The finalizing witness supplies a horizon-honest row with the exact cached
 finality pair, independently of which block witnesses the cached justification. -/
-theorem close_finality_row {g : Time} (hh : HealthyRun r g)
+theorem close_finality_row [ep.Stock] {g : Time} (hh : HealthyRun r g)
     {X : Beacon (Fintype.card V)} (hX : X ∈ (fgBeforeCall r y i p).tree)
     (hF : ((fgBeforeCall r y i p).σ X.root).F = (fgBeforeCall r y i p).F.root)
     (hpos : 1 ≤ ((fgBeforeCall r y i p).σ X.root).hF) :
@@ -378,7 +378,7 @@ theorem close_finality_row {g : Time} (hh : HealthyRun r g)
 open Goldilocks in
 /-- A row that finalizes a positive height signs strictly above it. Use the
 carrier's FG transition to read well-formedness even for older carried rows. -/
-theorem close_finality_row_above {g : Time} (hh : HealthyRun r g)
+theorem close_finality_row_above [ep.Stock] {g : Time} (hh : HealthyRun r g)
     {X : Beacon (Fintype.card V)} (hX : X ∈ (fgBeforeCall r y i p).tree)
     (hF : ((fgBeforeCall r y i p).σ X.root).F = (fgBeforeCall r y i p).F.root)
     (hpos : 1 ≤ ((fgBeforeCall r y i p).σ X.root).hF) :
@@ -437,7 +437,7 @@ theorem rooted_high_at_close_of_service {g z : Time} {x : V} {k q height : Nat}
 open Goldilocks FGProjection.RunCuts in
 /-- A high cached justification at the close is comparable with the anchor
 if its witnessing signed row has already been put on the high-signature line. -/
-theorem close_justification_of_high_line {g : Time} (hh : HealthyRun r g)
+theorem close_justification_of_high_line [ep.Stock] {g : Time} (hh : HealthyRun r g)
     (hi : i < r.2.events.length) (hy : r.2.point.HonestAt y (evtTime r i))
     (hB : B ∈ (fgBeforeCall r y i p).tree)
     (hJ : resetHeight r g < (fgBeforeCall r y i p).hj)
@@ -471,7 +471,7 @@ theorem close_justification_of_high_line {g : Time} (hh : HealthyRun r g)
 
 /-- The final seed is strictly above reset height. If it is on the tight
 frame's predecessor rung, that rung is the justified height and hence high. -/
-theorem close_tight_justification_of_high_line {g : Time} (hh : HealthyRun r g)
+theorem close_tight_justification_of_high_line [ep.Stock] {g : Time} (hh : HealthyRun r g)
     (hi : i < r.2.events.length) (hy : r.2.point.HonestAt y (evtTime r i))
     (hB : B ∈ (fgBeforeCall r y i p).tree)
     (hseed : resetHeight r g + 1 ≤ ((fgBeforeCall r y i p).σ B.root).h)
@@ -491,7 +491,7 @@ theorem close_tight_justification_of_high_line {g : Time} (hh : HealthyRun r g)
 open Goldilocks in
 /-- Use the window's first indexed cut for the service test and its consuming
 cut for the rooted, viable witness. The two cuts need not have the same floor. -/
-theorem rooted_viable_at_close_of_service {g z lo hi : Time} {M : Nat} {top : Prop}
+theorem rooted_viable_at_close_of_service [ep.Stock] {g z lo hi : Time} {M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hwindow : FrameWindow r lo hi M top J)
     (hh : HealthyRun r g) {x k q a u}
     (hq : q < (eventLog r x k).length) (hp : p < (eventLog r y i).length)
@@ -522,7 +522,8 @@ theorem rooted_viable_at_close_of_service {g z lo hi : Time} {M : Nat} {top : Pr
 open Goldilocks in
 /-- The accepted proposal is served from its own block call. The immediately
 following AC call supplies an actual post-admission cut in the height window. -/
-theorem rooted_viable_at_close_of_signed_admission {g z lo hi : Time} {M : Nat} {top : Prop}
+theorem rooted_viable_at_close_of_signed_admission [ep.Stock] {g z lo hi : Time} {M : Nat}
+    {top : Prop}
     {J : Beacon (Fintype.card V)} (hwindow : FrameWindow r lo hi M top J)
     (hh : HealthyRun r g) {x k q}
     {e : LogEntry (Family.params (Reads.atCut r x k))}
@@ -1295,7 +1296,7 @@ open Goldilocks FGProjection.RunCuts in
 /-- The high-frame fallback uses the row at successor height, not an arbitrary
 signature carried by a higher beacon. It was signed before the close event.
 `hline` is the release-indexed anchor-line conclusion for the prefix before the close. -/
-theorem close_viable_or_higher_report {g a : Time} (hreset : IsReset r g a)
+theorem close_viable_or_higher_report [ep.Stock] {g a : Time} (hreset : IsReset r g a)
     (hclean : CleanRun r)
     (hfault : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V)
     (hcut : resetCut r g ≤ r.2.horizon) (hi : i < r.2.events.length)
@@ -1398,7 +1399,7 @@ theorem close_viable_or_higher_report {g a : Time} (hreset : IsReset r g a)
 open Goldilocks in
 /-- A high finalizing witness bypasses delivery: its honest row already came
 from a higher report, provided that row's entry is on the anchor's line. -/
-theorem earlier_report_of_high_finalized {g : Time} (hh : HealthyRun r g)
+theorem earlier_report_of_high_finalized [ep.Stock] {g : Time} (hh : HealthyRun r g)
     {u : V} {j q : Nat} (hj : j < r.2.events.length)
     (hu : r.2.point.HonestAt u (evtTime r j))
     (hB : B ∈ (fgBeforeCall r u j q).tree)
@@ -1435,7 +1436,7 @@ theorem earlier_report_of_high_finalized {g : Time} (hh : HealthyRun r g)
 open Goldilocks in
 /-- The indexed finalized floor is below the anchor, or a carried finality row
 leads to an earlier higher report. This works at the full replay length too. -/
-theorem close_floor_or_earlier_report {g : Time} (hh : HealthyRun r g)
+theorem close_floor_or_earlier_report [ep.Stock] {g : Time} (hh : HealthyRun r g)
     {u : V} {j q : Nat} (hq : q < (eventLog r u j).length)
     (hu : r.2.point.HonestAt u (evtTime r j))
     (hB : B ∈ (fgBeforeCall r u j q).tree) (hpos : 1 ≤ ((fgBeforeCall r u j q).σ B.root).h)
@@ -1490,7 +1491,7 @@ theorem close_signed_target_comparable (hclean : CleanRun r) {Q : Lock → Nat �
 open Goldilocks Model in
 /-- Split the close floor from the comparison of the source locks of its
 carried rows. Strict release chronology holds even in the full replay. -/
-theorem close_floor_or_report_of_lock_sources {g : Time} (hh : HealthyRun r g)
+theorem close_floor_or_report_of_lock_sources [ep.Stock] {g : Time} (hh : HealthyRun r g)
     {Q : Lock → Nat → Prop} (hA : AttSourcedByLock r Q (resetHeight r g))
     {u : V} {j q : Nat} (hq : q < (eventLog r u j).length)
     (hu : r.2.point.HonestAt u (evtTime r j)) (hB : B ∈ (fgBeforeCall r u j q).tree)
@@ -1515,7 +1516,7 @@ open Goldilocks in
 /-- The drained source-lock comparison supplies the floor split at any index of
 the close event: use zero for service, the report index for viability, and the
 length of the log for the post-event floor. -/
-theorem close_floor_or_report_of_drained {g a z : Time} (hh : HealthyRun r g)
+theorem close_floor_or_report_of_drained [ep.Stock] {g a z : Time} (hh : HealthyRun r g)
     (hD : DrainedAt ep r g a B.slot z) (hBh : B ∈ HonestBlocks r)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
@@ -1545,7 +1546,8 @@ theorem close_floor_or_report_of_drained {g a z : Time} (hh : HealthyRun r g)
 open Goldilocks in
 /-- At the specified close cut, use the regular fast lock if the anchor is
 viable. If the frame has crossed its next height, retain the earlier report. -/
-theorem final_anchor_report_at_close {g a : Time} (hh : HealthyRun r g) (hreset : IsReset r g a)
+theorem final_anchor_report_at_close [ep.Stock] {g a : Time} (hh : HealthyRun r g)
+    (hreset : IsReset r g a)
     (hcut : resetCut r g ≤ r.2.horizon) (hg : max g 0 ≤ slotStart r B.slot)
     (htick : r.2.events[i]? = some (.tick y (slotStart r (B.slot + 1) + 2 * r.1.ΔAC)))
     (hy : r.2.point.HonestAt y (evtTime r i))
@@ -1654,7 +1656,7 @@ theorem final_anchor_seed_cast {g a z : Time} (hh : HealthyRun r g)
 
 /-- Read the anchor's drained height at its own indexed acceptance, not at a
 later cast or relay. The HEAD witnesses the height; the proposal supplies service. -/
-theorem final_anchor_seed_at_proposal {g a z : Time} (hh : HealthyRun r g)
+theorem final_anchor_seed_at_proposal [ep.Stock] {g a z : Time} (hh : HealthyRun r g)
     (hD : DrainedAt ep r g a B.slot z) (hB : B ∈ HonestBlocks r)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
@@ -1809,7 +1811,7 @@ theorem final_anchor_regular_lock_of_emitted {g z : Time}
 open Goldilocks in
 /-- At any of the three close cuts, a crossed floor supplies an earlier report.
 Otherwise serve the anchor, install its regular lock, and read the actual report. -/
-theorem final_anchor_report_of_drained {g a z : Time} (hh : HealthyRun r g)
+theorem final_anchor_report_of_drained [ep.Stock] {g a z : Time} (hh : HealthyRun r g)
     (hD : DrainedAt ep r g a B.slot z) (hBh : B ∈ HonestBlocks r)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)

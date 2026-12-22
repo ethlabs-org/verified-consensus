@@ -364,7 +364,7 @@ theorem firstTransferLocks_high (hv : (epbsSystem ep V).Valid r)
 
 /-- **`JointCarryStep` from the attestation rows** (`jointCarryStep_of_rows` with
 `firstTransferLocks_high`). -/
-theorem jointCarryStep_of_rowSources (hv : (epbsSystem ep V).Valid r)
+theorem jointCarryStep_of_rowSources [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g : Time}
     (hRows : ∀ aR u z, DrainedAt ep r g aR u z →
       CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3) → CastRowSources r g z

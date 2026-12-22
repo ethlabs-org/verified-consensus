@@ -244,7 +244,7 @@ the opening for `m = B.slot` (unanimity) and extends it for `m = B.slot + 1` (`o
 For `m < B.slot`, after the drain time the confirmation carry (`carriedOn_confLock_drained`,
 clause 2) puts it below the honest opening casts; before the drain time the lock of its slot held
 at the end of the writing event is below the opening (`preDrain_lock_below_opening`). -/
-theorem liveLockOrigins_of_drained (hclean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem liveLockOrigins_of_drained [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
@@ -360,7 +360,7 @@ theorem liveLockOrigins_of_drained (hclean : CleanRun r) {g aR z : Time} {i : Na
 /-- **The opening batch's evidence in a drained run.** For a ready reader at the opening's regular
 deadline, the consumer-form batch evidence holds, given the opening's HEAD unanimity and the
 named input `LiveLockOrigins`. -/
-theorem openingBatchInputHeads_of_drained (hclean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem openingBatchInputHeads_of_drained [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)

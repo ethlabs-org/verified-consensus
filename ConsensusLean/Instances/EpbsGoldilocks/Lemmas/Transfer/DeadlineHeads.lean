@@ -180,7 +180,7 @@ open Goldilocks FGProjection.RunCuts in
 set_option backward.isDefEq.respectTransparency false in
 /-- The proposer's finalized floor is covered by an older high joint lock, or by a high joint
 lock with a writer before the proposal. The reset seed supplies the low-justification case. -/
-private theorem deadline_finalized_source [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+private theorem deadline_finalized_source [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {i k : Nat}
     {Q : Beacon (Fintype.card V)} (hD : DrainedAt ep r g aR Q.slot z)
     (hQ : Proposed ep r i Q) (hQk : Q.slot = k + 1)
@@ -247,7 +247,7 @@ set_option backward.isDefEq.respectTransparency false in
 /-- The status, child and end callbacks for the actual recorded HEAD cast after drain.
 An older anchor source is carried by honest previous-slot HEADs. A source from the immediately
 previous slot instead supplies its optimistic quorum. -/
-theorem deadline_prefix_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+theorem deadline_prefix_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
     {i k : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hQk : Q.slot = k + 1)

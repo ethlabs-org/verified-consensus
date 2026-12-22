@@ -75,7 +75,7 @@ source, `c` an honest HEAD emitted at event `j` above `L`'s beacon, and `L` refi
 every source held by cut `j`. Then at `c`'s tally, `L`'s beacon is in the cast frame, or the
 frame's `⟨F, PENDING⟩` extends `L.target`. (Only sources held by cut `j` are read: the
 justification's attestation was released before event `j`, `held_att_released_before`.) -/
-theorem statusFinal_at_cast_of_attSources (hv : (epbsSystem ep V).Valid r)
+theorem statusFinal_at_cast_of_attSources [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     (hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V) {H : Nat}
     {A : Lock → Nat → Prop} {z : Time} (hA : AttSourcedByLockBy r A H z)

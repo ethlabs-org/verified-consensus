@@ -25,7 +25,7 @@ honest proposal `C` closing by `z`; this is the input of `finalGapTwoInputs_of_h
 next-slot ballots are `nextBallotsAbove_of_drained_heads`, the high source
 `highAt_proposal_of_drained`, and the lock lines up to `D`'s proposal tick
 `highLock_rootsComparable_of_drained_heads`. -/
-theorem finalParentLine_of_heads {g a z : Time}
+theorem finalParentLine_of_heads [ep.Stock] {g a z : Time}
     (heads : ∀ u i (C : Beacon (Fintype.card V)), HealthyRun r g → DrainedAt ep r g a u z →
       HonestProposal r i C → u ≤ C.slot → slotStart r C.slot + 6 * r.1.ΔAC ≤ z →
       HeadsTargetProposal r C) :

@@ -105,7 +105,7 @@ theorem correct_of_rows (nonFraming : NonFraming ep V) (finalMonotone : FinalMon
 
 /-- **The Sleepy deadline-cast inputs**, from OH's `deadlineEventsCompatible_sleepy` and the family
 suppliers. -/
-private theorem sleepyDeadlineCast :
+private theorem sleepyDeadlineCast [ep.Stock] :
     ∀ (r : (epbsSystem ep V).Run), SleepyRun r →
       ACServiceBefore r r.2.horizon → AnchoredFrames r →
       ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
@@ -141,7 +141,7 @@ Sleepy deadline casts are `sleepyDeadlineCast`; the Sleepy layer is `anchoredFra
 `outputProvenance`, `sourceProvenance` and `proposalCoverage_of_sleepy`; outage persistence goes
 through B's `outageReadPoint_of_joint` with E's post-window producer
 `outage_post_window_carry_and_lines`. -/
-theorem correct_of_readPoints_warm : EpbsGoldilocksCorrect (V := V) ep := by
+theorem correct_of_readPoints_warm [ep.Stock] : EpbsGoldilocksCorrect (V := V) ep := by
   have healAfterReset : ∀ (r : (epbsSystem ep V).Run) g a u z, CleanRun r →
       (∃ avail, Relayed r avail) → DrainedAt ep r g a u z → HealedFrom r u z :=
     fun r g a u z hc ha hd => heal_after_reset_of_drained r g a u z hc ha hd
@@ -201,11 +201,11 @@ end ReadPointsWarm
 
 /-- **ePBS Goldilocks is correct** (G4(a)): `correct_of_readPoints_warm` on the network service
 premise, which holds of every valid run (`regimeService_of_valid`). -/
-theorem correct_of_valid : EpbsGoldilocksCorrect (V := V) ep :=
+theorem correct_of_valid [ep.Stock] : EpbsGoldilocksCorrect (V := V) ep :=
   correct_of_readPoints_warm regimeService_of_valid
 
 /-- The availability-free rows on the unrestricted system. -/
-theorem safety_unrestricted : EpbsSafetyUnrestricted (V := V) ep :=
+theorem safety_unrestricted [ep.Stock] : EpbsSafetyUnrestricted (V := V) ep :=
   ⟨laws_unrestricted, nonFraming_unrestricted, nested_unrestricted, finalMonotone_unrestricted,
     finalAccountable_unrestricted⟩
 
@@ -228,7 +228,8 @@ theorem optimalFaultTolerance : (epbsAdvert ep).params.OptimalFaultTolerance := 
 
 /-- **ePBS Goldilocks is correct**, on single runs: `correct_of_valid` and `safety_unrestricted`
 carried over by `Correct.of_system`, `occurs_of_realizable` and `runTable_unconditional`. -/
-theorem correct_all : EpbsGoldilocksCorrectAll := fun ep => by
+theorem correct_all : EpbsGoldilocksCorrectAll := fun ep hq => by
+  have : ep.Stock := ⟨hq⟩
   refine ⟨optimalFaultTolerance, fun V _ _ _ rho hv => ?_, fun ht => ?_⟩
   · obtain ⟨-, hn, hs, hm, ha⟩ := safety_unrestricted (V := V) (ep := ep)
     exact runTable_unconditional (O := epbsSchema) (F := epbsFamily ep) (L := epbsLeaders ep)
@@ -362,7 +363,7 @@ private theorem healthyPromptBallots {r : (epbsSystem ep V).Run} (hv : (epbsSyst
   exact ⟨a, j, ha, has, hr, haj⟩
 
 /-- The drain gives the healed proposal margin at every covered read from six delays on. -/
-theorem healthyBeacon : Batch.HealthyBeacon (V := V) ep := by
+theorem healthyBeacon [ep.Stock] : Batch.HealthyBeacon (V := V) ep := by
   dsimp only [Batch.HealthyBeacon]
   intro r hv hnc i b hP hready z hz hDr hprop v hread
   obtain ⟨g, a, hw⟩ := hDr
@@ -407,7 +408,7 @@ private theorem seedCarry_of_openingBallot {r : (epbsSystem ep V).Run}
     exact h
 
 /-- The early optimistic beacon read is independent of the five correctness rows. -/
-theorem optimisticBeacon : Batch.OptimisticBeacon (V := V) ep := by
+theorem optimisticBeacon [ep.Stock] : Batch.OptimisticBeacon (V := V) ep := by
   classical
   intro r hv hnc i b hP _ _ _ hB hRD hprop v hRR hAJ
   have hadm := relayed_of_valid hv

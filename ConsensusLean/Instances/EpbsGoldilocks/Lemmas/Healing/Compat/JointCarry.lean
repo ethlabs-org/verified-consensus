@@ -189,7 +189,8 @@ theorem storeAnc_of_held_anc (hcoh : Goldilocks.Coherent (HeldBlocks r))
 reachable store `st` below the next cut store of a node honest there): honest attestations in
 `st`'s blocks were released before event `j` (`held_att_released_before`), so honest targets on
 `P`'s line before cut `j` suffice (`ProtocolBlocks.mem_viableTree_of_line`). -/
-theorem castLine_viable (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
+theorem castLine_viable [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+    (hnc : ¬ (epbsSystem ep V).Excuse r)
     (hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V) {H : Nat}
     {P : Beacon (Fintype.card V)} {v : V} {j : Nat} (hj : j < r.2.events.length)
     (hT : HonestTargetsOnLineBefore r H P j)
@@ -230,7 +231,7 @@ CarryRun.lean, at a reachable store `st` below the next cut store of a node hone
 `hdomain` at the cast frame, Goldilocks/Lemmas/Growing/Healing/Kernel/VoteDomain.lean:33-185).
 Honest attestations of `st`'s blocks were released before event `j`
 (`held_att_released_before`), so the lines of the locks up to cut `j` suffice. -/
-theorem castFinalized_comparable (hv : (epbsSystem ep V).Valid r)
+theorem castFinalized_comparable [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     (hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V) {H : Nat}
     {Q : Lock → Nat → Prop}
@@ -626,7 +627,7 @@ horizon fault bound, given the lines up to the cast of a family `Q` sourcing the
 attestations above `H`: it names the cast store's finalized block, which is comparable with `P`
 (`castFinalized_comparable`). No slot bound on the store is needed; when the frame's finalized
 block is above `P`, every HEAD of the cast is above `P` (`castF_anc_or_ballotAbove`). -/
-theorem castFrameFinalized_comparable (hv : (epbsSystem ep V).Valid r)
+theorem castFrameFinalized_comparable [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     (hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V) {H : Nat}
     {Q : Lock → Nat → Prop} (hA : AttSourcedByLock r Q H) {P : Beacon (Fintype.card V)}
@@ -650,7 +651,7 @@ theorem castFrameFinalized_comparable (hv : (epbsSystem ep V).Valid r)
 /-- **FG at the cast after the reset**, under the horizon fault bound, from a family `Qs` of
 attestation sources above `H` whose locks held by `z` are in `Q`, with `Q`'s beacons above `H`
 (`castFrameFinalized_comparable`). -/
-theorem fgAtCast_of_sources (hv : (epbsSystem ep V).Valid r)
+theorem fgAtCast_of_sources [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     (hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V) {H : Nat}
     {z : Time} {Q Qs : Lock → Nat → Prop} (hA : AttSourcedByLock r Qs H)

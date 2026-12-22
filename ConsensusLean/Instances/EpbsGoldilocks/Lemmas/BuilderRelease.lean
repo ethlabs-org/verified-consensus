@@ -1789,7 +1789,7 @@ theorem SeenFrom.ingest {hash : Item p.n → Nat} {ok : Object p.n → Prop} {L 
         · obtain ⟨t, ht⟩ := hP
           rcases List.mem_cons.mp ht with ht | ht
           · have hp' : P = e := congrArg Prod.fst ht
-            exact ⟨o, List.mem_cons_self, hp'.symm ▸ hm, hp'.symm ▸ ha⟩
+            exact ⟨o, List.mem_cons_self, hp'.symm ▸ hm, hp'.symm ▸ ha.1⟩
           · exact old P ⟨t, ht⟩
       | head | ptc => exact old P hP
       | bid =>

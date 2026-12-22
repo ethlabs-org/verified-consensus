@@ -117,7 +117,7 @@ open FGProjection.RunCuts in
 `j` on `b`'s line, and the horizon-honest ballots of slot after `b` emitted before event `j`
 extending `⟨b, FULL⟩`. Every reachable bound sub-store holding `b` with `b`'s state has a
 `ViableWitnessFull` for the slot `b.slot + 2`. -/
-theorem castStore_viableWitnessFull (hv : (epbsSystem ep V).Valid r)
+theorem castStore_viableWitnessFull [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedAt ep r g aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))

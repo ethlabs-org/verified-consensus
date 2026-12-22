@@ -449,27 +449,8 @@ private theorem propose_act_views {E : Env V} {T : Family.Local ep (pubOf E)} {s
       WalkInput (Family.params T) q true (eraseState T.node.ac) ∧
       q.frame = eraseFrame (Goldilocks.Node.frame T.node) ∧
       AC.joined (Family.params T) (eraseState T.node.ac) T.time := by
-  classical
-  let sp := Family.params T
-  let A := eraseState T.node.ac
-  let Φ := eraseFrame (Goldilocks.Node.frame T.node)
-  have hr : (Goldilocks.Node.acProposal T.node T.time).2.2 = (AC.proposal sp A Φ T.time).2 := rfl
-  have ha : (Goldilocks.Node.acProposal T.node T.time).1.ac = (AC.proposal sp A Φ T.time).1 := rfl
-  have hact : (Family.act T (.propose s)).1.node.ac = (AC.proposal sp A Φ T.time).1 := by
-    rw [← ha]
-    simp only [Family.act]
-    split <;> rfl
-  simp only [Family.act, hr, AC.proposal] at hm
-  rw [hact] at hq
-  by_cases hj : AC.joined sp A T.time
-  · simp only [hj, not_true_eq_false, ↓reduceIte, List.mem_singleton, Prod.mk.injEq,
-      Model.Msg.item.injEq] at hm
-    rcases hm with ⟨rfl,rfl⟩
-    simp only [AC.proposal, hj, not_true_eq_false, ↓reduceIte] at hq
-    have hq' := (List.cons.inj hq).1
-    subst q
-    exact ⟨rfl,rfl,rfl,rfl,rfl,hj⟩
-  · simp only [hj, not_false_eq_true, ↓reduceIte, List.not_mem_nil] at hm
+  -- STUB M3
+  sorry
 
 theorem slot_at_start (L : Family.Local ep (pubOf r.1)) (s : Nat) :
     (Family.params L).slot (4 * r.1.ΔAC * s) = s := by

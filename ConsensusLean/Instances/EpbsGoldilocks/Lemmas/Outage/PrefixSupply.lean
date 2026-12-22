@@ -428,7 +428,8 @@ private theorem outage_compatible_of_event (clean : CleanRun r)
     exact run_extends_total clean hxc (votes t z oz w k q c hkj htk hc (hcs ▸ hts))
 
 /-- Observe the FG quorum in the actual replayed cast store at the cast's time. -/
-private theorem outage_cast_root_compatible (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁)
+private theorem outage_cast_root_compatible [ep.Stock] (clean : CleanRun r)
+    (hout : OutagePolicy r T b₀ b₁)
     {v : V} {j : Nat} (hj : j < r.2.events.length)
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
     {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a) {x : Node}
@@ -507,7 +508,7 @@ private theorem outage_compatible_of_tally_at_cast (clean : CleanRun r)
 
 /-- At an honest pre-stop cast, either the finalized root already covers the
 origin or the original emitting walk has compatible locks above a comparable root. -/
-private theorem outage_cast_step_of_above_root (clean : CleanRun r)
+private theorem outage_cast_step_of_above_root [ep.Stock] (clean : CleanRun r)
     (hout : OutagePolicy r T b₀ b₁) (svc : ACServiceBefore r b₀)
     (above : ∀ {y j s x q a}, OutageVotesBefore r b₀ j → OriginBy r b₀ s x → s < a.slot →
       r.2.point.HonestAt y (evtTime r j) → evtTime r j ≤ b₀ →
@@ -553,7 +554,7 @@ private theorem outage_cast_step_of_above_root (clean : CleanRun r)
 
 /-- At an honest cut the finalized floor is genesis or has an honest confirmation origin
 before the cut. Follow a quorum row to the lock in its actual attest-time state. -/
-theorem outage_floor_anchored (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁)
+theorem outage_floor_anchored [ep.Stock] (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁)
     {v : V} {i : Nat} (hi : HonestCut r v i) :
     Anchored r i ⟨(Reads.atCut r v i).node.fg.F.root, .pending⟩ := by
   let F := (Reads.atCut r v i).node.fg.F
@@ -594,7 +595,7 @@ theorem outage_floor_anchored (clean : CleanRun r) (hout : OutagePolicy r T b₀
 
 /-- Bound the confirmation behind a ready read by the query time, including when
 the read uses the finalized floor rather than its local confirmation record. -/
-theorem outage_read_origin (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁)
+theorem outage_read_origin [ep.Stock] (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁)
     {v : V} {u : Time} (ready : ReadyRead ep r v u) :
     let L := Reads.atCut r v (((epbsSystem ep V).trace r).endCut u)
     let a := confirmedRead r v u
@@ -622,7 +623,7 @@ theorem outage_read_origin (clean : CleanRun r) (hout : OutagePolicy r T b₀ b�
 
 open Classical in
 /-- The original outage run supplies the exact refined prefix, through the stop. -/
-theorem outagePrefixSupply : OutagePrefixSupply ep V := by
+theorem outagePrefixSupply [ep.Stock] : OutagePrefixSupply ep V := by
   apply outagePrefixSupply_iff.mpr
   intro r avail T b₀ b₁ clean adm hout _ svc
   have hv := clean.1

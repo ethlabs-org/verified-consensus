@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockW
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.SlottedConfirmation
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LockLine
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
@@ -335,7 +336,7 @@ theorem readWildcardCover_of_sameSlot_confirmation {ep : EpbsParams} {V : Type}
 
 /-- The wildcard branch of the same-slot FULL case for reads whose clock and cut
 are still in the selection's scoring interval. -/
-theorem sameSlotRead_wildcard_between_cutoffs {ep : EpbsParams} {V : Type}
+theorem sameSlotRead_wildcard_between_cutoffs {ep : EpbsParams} [ep.Stock] {V : Type}
     [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run} (sleepy : SleepyRun r)
     (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
@@ -361,7 +362,7 @@ open Classical in
 /-- From the next cutoff on, the same-slot selection is covered by the scoring batch.
 Before the reader's own update tick at the boundary it still scores the original quorum;
 after that tick, the next batch has a strict honest majority above the selection. -/
-theorem sameSlotFull_cover_after_cutoff {ep : EpbsParams} {V : Type}
+theorem sameSlotFull_cover_after_cutoff {ep : EpbsParams} [ep.Stock] {V : Type}
     [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run} (sleepy : SleepyRun r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →

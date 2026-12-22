@@ -652,7 +652,8 @@ current-slot block. For a deadline cast, `W` is the honestly named height entry 
 (`viable_or_named_above`, the rows being comparable with `P` through the live fast locks), whose
 line is delivered by `restored_named_line_at_deadline_cast`. Early casts are the input
 `earlyCast`. -/
-theorem restored_cast_named_line_before_freeze {r : (epbsSystem ep V).Run} (clean : CleanRun r)
+theorem restored_cast_named_line_before_freeze [ep.Stock] {r : (epbsSystem ep V).Run}
+    (clean : CleanRun r)
     {T b₀ b₁ : Time} (hout : OutagePolicy r T b₀ b₁) (post : PostStopService r b₁)
     {v : HeadVote (Fintype.card V)} {i p s : Nat}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key v.signer) i)

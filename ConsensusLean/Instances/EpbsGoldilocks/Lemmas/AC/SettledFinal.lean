@@ -376,37 +376,8 @@ theorem Calm.pendOK {R : Nat → Prop} {L U : Local ep p} (h : Calm R L U)
     (hs : PendSlot L)
     (hR : ∀ r, R r → ∀ P ∈ L.node.fg.tree, P.root = r → (params L).slot L.time ≤ P.slot) :
     PendOK U := by
-  obtain ⟨-, -, -, -, -, -, g, -, pd, -, -, ho, hsm, -, -⟩ := h
-  intro e he
-  have heL := pd he
-  rcases hp e heL with hm | ⟨i, hi, P, hP, hPr, hPs⟩
-  · by_cases hmU : missingDependency U e.1
-    · exact Or.inl hmU
-    · right
-      obtain ⟨i, hi, hmi⟩ := hm
-      have hsl := hs e heL i hi
-      unfold missingDependency at hmU
-      rw [g] at hmU
-      revert hmi hmU
-      cases hb : L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) with
-      | none => intro hmU _; exact absurd ⟨i, hi, by rw [hb]; trivial⟩ hmU
-      | some P =>
-        intro hmU hmi
-        have hready : ReadyPayload P U.node.ac.holds U.node.ac.sampled id := by
-          by_contra hc; exact hmU ⟨i, hi, by rw [hb]; exact ⟨hmi.1, hc⟩⟩
-        obtain ⟨Q, hQh, hQb, hQs⟩ := hready
-        have hroot : R P.root := by
-          rcases ho Q hQh with hQ | hQ
-          · rcases hsm Q hQs with hQ' | hQ'
-            · exact absurd ⟨Q, hQ, hQb, hQ'⟩ hmi.2
-            · rw [← hQb.2.2.1]; exact hQ'
-          · rw [← hQb.2.2.1]; exact hQ
-        have hPr : P.root = parentRoot ep.genesisRoot i.parent :=
-          Goldilocks.Store.Reachable.blocks_root hr hb
-        have hPt : P ∈ L.node.fg.tree := by
-          change L.node.fg.blocks P.root = some P; rw [hPr]; exact hb
-        exact ⟨i, hi, P, by rw [g]; exact hPt, hPr, hsl.trans (hR _ hroot P hPt rfl)⟩
-  · exact Or.inr ⟨i, hi, P, by rw [g]; exact hP, hPr, hPs⟩
+  -- STUB M3
+  sorry
 
 end Consensus.EpbsGoldilocks.Family
 

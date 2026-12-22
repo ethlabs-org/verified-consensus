@@ -14,7 +14,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 /-- The EMPTY binding of an honest proposal attaches to a viable head in its proposer tally.
 This supplies the EMPTY-eligibility arm of deadline replay even when the proposer's tip is
 PENDING; it does not depend on the caster's frame or on network service. -/
-theorem deadline_proposer_resolved_or_empty {g : Time} (hh : HealthyRun r g) {i k : Nat}
+theorem deadline_proposer_resolved_or_empty [ep.Stock] {g : Time} (hh : HealthyRun r g) {i k : Nat}
     {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hk : Q.slot = k + 1)
     {p : Tally (Fintype.card V)} (hp : p ∈ Reads.talliesAt r (r.2.key Q.proposer) i)
     (hpk : p.kind = .proposer) {y : V} {j : Nat} :

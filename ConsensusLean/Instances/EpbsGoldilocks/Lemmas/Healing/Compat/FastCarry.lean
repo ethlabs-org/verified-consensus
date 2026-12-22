@@ -93,7 +93,7 @@ theorem firstTransferLocks_at (hv : (epbsSystem ep V).Valid r)
 /-- **The cast cover for the high joint locks of floor `σ ≤ slot(g) + 3`**
 (`castCover_of_voterCover` from any floor after `g`; the attestation sources stay the high joint
 locks of floor `slot(g) + 3`, held by `z` inside the carried family). -/
-theorem castCover_at (hv : (epbsSystem ep V).Valid r)
+theorem castCover_at [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedAt ep r g aR u z) {σ : Nat} (hF : CommitteeHonestHalf r σ)
     (hσ : (g / (4 * r.1.ΔAC)).toNat + 1 ≤ σ) (hσ3 : σ ≤ (g / (4 * r.1.ΔAC)).toNat + 3) :
@@ -134,7 +134,7 @@ theorem castCover_at (hv : (epbsSystem ep V).Valid r)
 
 /-- **The FG-free carry step for the high joint locks of floor `σ ≤ slot(g) + 3`**, in a drained
 run with the committee bound from `σ` (`lockCarryCore_of_castCover`). -/
-theorem lockCarryCore_at (hv : (epbsSystem ep V).Valid r)
+theorem lockCarryCore_at [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedAt ep r g aR u z) {σ : Nat} (hF : CommitteeHonestHalf r σ)
     (hσ : (g / (4 * r.1.ΔAC)).toNat + 1 ≤ σ) (hσ3 : σ ≤ (g / (4 * r.1.ΔAC)).toNat + 3) :
@@ -152,7 +152,7 @@ theorem lockCarryCore_at (hv : (epbsSystem ep V).Valid r)
 /-- **The joint carry from any floor `σ ≤ slot(g) + 3`**: every high joint lock of floor `σ`
 held by `z` is carried by every later honest ballot cast by `z` (`highCarry_of_drained`'s
 induction, `ballotAbove_of_joint_sources`, with `lockCarryCore_at`). -/
-theorem highCarry_at (hv : (epbsSystem ep V).Valid r)
+theorem highCarry_at [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedAt ep r g aR u z) {σ : Nat} (hF : CommitteeHonestHalf r σ)
     (hσ : (g / (4 * r.1.ΔAC)).toNat + 1 ≤ σ) (hσ3 : σ ≤ (g / (4 * r.1.ΔAC)).toNat + 3) :
@@ -179,7 +179,7 @@ theorem highCarry_at (hv : (epbsSystem ep V).Valid r)
 /-- **A high fast source lock of label at least `slot(g) + 2` is carried by every later honest
 ballot cast by `z`** (`highCarry_at` with floor `slot(g) + 2`; the committee bound from the
 drain's Healthy regime, `committeeHonestHalf_of_healthy_gst`). -/
-theorem ballotAbove_of_high_fast_of_drained (hv : (epbsSystem ep V).Valid r)
+theorem ballotAbove_of_high_fast_of_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedAt ep r g aR u z) {L : Lock} {n : Nat}
     (hL : HighSourceLock r ((g / (4 * r.1.ΔAC)).toNat + 2) (resetHeight r g) L n)

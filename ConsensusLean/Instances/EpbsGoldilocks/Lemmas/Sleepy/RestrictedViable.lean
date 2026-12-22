@@ -44,7 +44,7 @@ row of positive height whose target entry is not below `P` names a target below 
 descendant of `P` satisfying `good` (`hRow`; `good P` holds), the witness satisfies `good`;
 and every frame block on `P`'s line is in the viable tree restricted to `S`. The fault bound
 at the row observation time gives the honest rows (`cast_left_entry_row`). -/
-theorem restricted_viable_line {v : V} {j : Nat} {d : Time}
+theorem restricted_viable_line [ep.Stock] {v : V} {j : Nat} {d : Time}
     (hFault : r.2.point.faultCount d < (2 * Fintype.card V + 2) / 3)
     {q : Tally (Fintype.card V)}
     {st : Goldilocks.Store (Family.params (Reads.atCut r v (j + 1))).toParams

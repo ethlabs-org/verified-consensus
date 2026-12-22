@@ -223,12 +223,12 @@ theorem own_item_ready (L : Local ep p) (hF : L.node.fg.F ∈ L.node.fg.tree) (s
     rcases hmem with ⟨B, hB, he⟩ | he
     · exact ⟨B, hB.1, he.symm⟩
     · exact ⟨L.node.fg.F, hF, he⟩
-  obtain ⟨i', hm, hmd⟩ := hmd
+  obtain ⟨i', _, _, _, hm, -, -, -, hmd⟩ := hmd
   rw [ho] at hm
   cases hm
   simp only [noteProposals, Goldilocks.Node.acProposal, parentRoot_parentRef, hdB] at hmd
   rw [show (eraseBlock B).root = B.root from rfl, hB] at hmd
-  obtain ⟨hpp, hnr⟩ := hmd
+  obtain ⟨-, hpp, hnr⟩ := hmd
   obtain ⟨-, ⟨P, hs, hbind, hsam⟩, -⟩ := hready _ hpp
   apply hnr
   refine ⟨P, ?_, ?_, ?_⟩

@@ -89,7 +89,7 @@ proposer's store after its own acceptance. Every horizon-honest validator's repo
 close (D2's `report_follow`, given here for `B`) extends `B` and lies below `X`'s actual parent;
 below the reader's justified cache (leaf 9) the report is at `B`'s height and yields a row for
 `B`'s entry, served to `X`'s proposer before its proposal; a quorum of these rows crosses. -/
-theorem round_of_warm {g z : Time}
+theorem round_of_warm [ep.Stock] {g z : Time}
     (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
     (hclean : CleanRun r) (hnet : NetService r g z)
     (hrest : ∀ y k, r.2.point.HonestAt y (evtTime r k) → RestartAt r y k → evtTime r k ≤ z →
@@ -346,7 +346,7 @@ opening and `n` timeout-spaced rounds, with `n` rounds enough to lift the propos
 bound `M - 1` (or `M` in a top frame) above `H`, some horizon-honest validator signs above `H`
 by `hi` (stock `HealingEdges.lean:rise_reset_rounds_within_of`). Proposals come from nonfinal
 progress; D2's `proposal_height` and `report_follow` are given for this run. -/
-theorem rise_signs {g z : Time} (hrun : HealthyRun r g) (hnet : NetService r g z)
+theorem rise_signs [ep.Stock] {g z : Time} (hrun : HealthyRun r g) (hnet : NetService r g z)
     (hrest : ∀ y k, r.2.point.HonestAt y (evtTime r k) → RestartAt r y k → evtTime r k ≤ z →
       evtTime r k ≤ max g 0)
     (hz : z ≤ r.2.horizon) (hfgT : ep.fgSlots ≤ ep.timeout) (h3 : 3 ≤ ep.timeout)
@@ -637,7 +637,7 @@ progress through heal and service through the horizon, an honest signature above
 snapshot height, hence a reset strictly after the snapshot, occurs within the reset
 coefficient (stock `HealingEdges.lean:exists_reset_within`, `PreparationReset.lean:204–220`).
 D2's `proposal_height` and `report_follow` are the `ACHealing` fields. -/
-theorem reset_within_of_rise
+theorem reset_within_of_rise [ep.Stock]
     (hph : ∀ (r : (epbsSystem ep V).Run), CleanRun r → ∀ lo hi M top J,
       FrameWindow r lo hi M top J → ∀ i B, Proposed ep r i B →
       lo ≤ evtTime r i → evtTime r i ≤ hi →
@@ -797,7 +797,7 @@ theorem reset_within_of_rise
 /-- **The drain budget from D2's suppliers and service.** `ResetHealBudgetSupply` from the
 `proposal_height` and `report_follow` fields of `ACHealing` and network service through the
 horizon. -/
-theorem resetHealBudgetSupply_of_rise
+theorem resetHealBudgetSupply_of_rise [ep.Stock]
     (hph : ∀ (r : (epbsSystem ep V).Run), CleanRun r → ∀ lo hi M top J,
       FrameWindow r lo hi M top J → ∀ i B, Proposed ep r i B →
       lo ≤ evtTime r i → evtTime r i ≤ hi →

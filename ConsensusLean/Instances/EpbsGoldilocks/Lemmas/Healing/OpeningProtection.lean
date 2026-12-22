@@ -135,7 +135,7 @@ that confirmation (`carriedOn_confLock_drained` with base `d`). -/
 
 /-- **The opening slot's successor HEADs extend the opening.** Every honest HEAD of slot
 `B.slot + 1` (cast at `ts(B.slot + 1) + Δ = d − Δ`) emitted by `z` extends `⟨B, PENDING⟩`. -/
-theorem opening_heads_next (hclean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem opening_heads_next [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
@@ -250,7 +250,7 @@ theorem opening_heads_next (hclean : CleanRun r) {g aR z : Time} {i : Nat}
 /-- **The second slot's HEADs extend the opening.** Every honest HEAD of slot `B.slot + 2`
 (cast at `ts(B.slot + 2) + Δ = d + 3Δ`, before the regular call at `d + 4Δ`) emitted by `z`
 extends `⟨B, PENDING⟩`. -/
-theorem opening_heads_second (hclean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem opening_heads_second [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
@@ -315,7 +315,7 @@ theorem openingFloorBelow_iff {B : Beacon (Fintype.card V)} {z : Time} :
 /-- At the next regular call, directional second-slot HEADs suffice to bound the reader's floor.
 All counted ballots before that cut are in the opening, its first two successors, or an earlier
 slot handled by joint carry. A strict descendant of the opening cannot yet have finalized. -/
-theorem openingFloorBelow {g aR z : Time} {i : Nat}
+theorem openingFloorBelow [ep.Stock] {g aR z : Time} {i : Nat}
     (hclean : CleanRun r) {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
@@ -484,7 +484,7 @@ of slot `B.slot + 1`, a node above `⟨B, PENDING⟩`: the honest seats of slot 
 majority of the tally's participants (`honestReadMajority_of_drained`; their targets are above
 the reader's floor by `OpeningFloorBelow` and `opening_heads_next`), each holding one supported
 vote above the opening, so the confirmation extends it (`getConfirmation_extends_of_votes`). -/
-theorem opening_seed_confirmation (hclean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem opening_seed_confirmation [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
@@ -598,7 +598,7 @@ the opening's, emitted by `z`, extends `⟨B, PENDING⟩`. The next two slots ar
 `opening_heads_next` and `opening_heads_second`; later slots are carried
 (`carriedOn_confLock_drained`, base `d`) from a regular confirmation at `d + 4Δ` of the
 next slot's HEADs, which extends the opening by `getConfirmation_extends_of_votes`. -/
-theorem opening_carried (hclean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem opening_carried [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
@@ -658,7 +658,7 @@ confirmation of slot `m` at an honest event strictly after `d` (and by `z`) is b
 ballot of slot `m` (`carriedOn_confLock_drained`, base `d`): of a later slot it extends the
 opening (`opening_carried`), of the opening slot it is the opening (`OpeningHeadUnanimous`);
 an older slot's confirmation is below every opening-slot ballot, hence below the opening. -/
-theorem opening_confirmations_comparable (hclean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem opening_confirmations_comparable [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
@@ -744,7 +744,7 @@ theorem opening_confirmations_comparable (hclean : CleanRun r) {g aR z : Time} {
 below its record or floor (the `batch` protection); every later confirmation is comparable with
 the opening (`opening_confirmations_comparable`); and `head` covers the opening at the read cut
 (the shared head-cover input). -/
-theorem healed_opening_read (hclean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem healed_opening_read [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)

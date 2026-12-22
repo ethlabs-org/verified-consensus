@@ -47,7 +47,8 @@ voter's store at cut `k`, ancestry-closed in it and agreeing on `b`'s state. Wit
 targets above the reset height on `b`'s line before `k` (`honestTargetsOnLine_of_drained`), `b`'s
 state above the reset height (H1, a named input) and the cut store's slots at most
 `b.slot + 1`, both reset obligations of `AC.tryHead_target_extends_of_reset` hold at `st`. -/
-theorem castStore_lineReset_before (hv : (epbsSystem ep V).Valid r) {g aR : Time} {u : Nat}
+theorem castStore_lineReset_before [ep.Stock] (hv : (epbsSystem ep V).Valid r) {g aR : Time}
+    {u : Nat}
     {z : Time}
     (hD : DrainedAt ep r g aR u z) {b : Beacon (Fintype.card V)} {v : V} {j : Nat}
     (hk : j + 1 ≤ r.2.events.length) (hT : HonestTargetsOnLineBefore r (resetHeight r g) b j)
@@ -185,7 +186,7 @@ height be sourced by locks of `Q`, all comparable with `b` up to cut `j`. At an 
 whose store holds `b` and only blocks of slot at most `b.slot + 1`, the finalized tip is an
 ancestor of `b`: it is comparable with `b` (`voterFinalized_comparable`), and strictly above `b`
 it would be finalized below a block of slot above `b.slot + 1`. -/
-theorem finalized_anc_candidate (hv : (epbsSystem ep V).Valid r)
+theorem finalized_anc_candidate [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedAt ep r g aR u z) {Q : Lock → Nat → Prop}
     (hA : AttSourcedByLock r Q (resetHeight r g)) {b : Beacon (Fintype.card V)} {x : V}
@@ -214,7 +215,7 @@ theorem finalized_anc_candidate (hv : (epbsSystem ep V).Valid r)
 /-- **D in the honest tree, before the candidate is stored.** As `finalized_anc_candidate`, without
 `b` in the cut store: the finalized tip of an honest cut whose blocks have slot at most
 `b.slot + 1` is an honest ancestor of `b`. -/
-theorem finalized_anc_candidate_run (hv : (epbsSystem ep V).Valid r)
+theorem finalized_anc_candidate_run [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedAt ep r g aR u z) {Q : Lock → Nat → Prop}
     (hA : AttSourcedByLock r Q (resetHeight r g)) {b : Beacon (Fintype.card V)} {x : V}
@@ -245,7 +246,7 @@ section Before
 open FGProjection.RunCuts
 
 /-- **D before the event** (`finalized_anc_candidate` at cut `j + 1` with the locks up to `j`). -/
-theorem finalized_anc_candidate_before (hv : (epbsSystem ep V).Valid r)
+theorem finalized_anc_candidate_before [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedAt ep r g aR u z) {Q : Lock → Nat → Prop}
     (hA : AttSourcedByLock r Q (resetHeight r g)) {b : Beacon (Fintype.card V)} {x : V}

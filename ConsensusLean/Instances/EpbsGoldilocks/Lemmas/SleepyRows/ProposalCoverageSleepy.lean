@@ -16,7 +16,7 @@ namespace Consensus.EpbsGoldilocks
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
 /-- **Proposal coverage in a Sleepy run** (`SleepyLayer1Rest.ProposalCoverage`). -/
-theorem proposalCoverage_of_sleepy (hr : SleepyReadInputs ep V) :
+theorem proposalCoverage_of_sleepy [ep.Stock] (hr : SleepyReadInputs ep V) :
     ∀ (r : (epbsSystem ep V).Run), SleepyRun r → ACServiceBefore r r.2.horizon →
     AnchoredFrames r → ∀ i B, Proposed ep r i B →
     let t := evtTime r i

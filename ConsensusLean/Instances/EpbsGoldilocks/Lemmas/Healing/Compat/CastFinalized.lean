@@ -49,7 +49,7 @@ open Family in
 /-- The post-reset attestation sources determine the finalized side of the carry split,
 without assuming the cast already holds the source beacon. -/
 theorem slowCarry_castFinalized_of_sources {V : Type} [Fintype V] [DecidableEq V]
-    {ep : EpbsParams} {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
+    {ep : EpbsParams} [ep.Stock] {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     (hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V) {H : Nat}
     {S : Lock → Nat → Prop} (hA : AttSourcedByLock r S H)

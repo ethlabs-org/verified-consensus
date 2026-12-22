@@ -186,7 +186,7 @@ theorem outage_reader_full_ready_of_child {y : V} {k : Nat} {a : Node}
 
 /-- A protected node held above the floor is viable in the raw read frame.
 The live-fast line is needed through the read cut, not only through its gate. -/
-theorem outage_reader_viable_of_live_fast {T b₀ b₁ t : Time} {y : V} {p : Node}
+theorem outage_reader_viable_of_live_fast [ep.Stock] {T b₀ b₁ t : Time} {y : V} {p : Node}
     (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁) (hy : ReadyRead ep r y t) :
     let k := ((epbsSystem ep V).trace r).endCut t
     let Φ := Goldilocks.Node.frame (Reads.atCut r y k).node
@@ -201,7 +201,7 @@ theorem outage_reader_viable_of_live_fast {T b₀ b₁ t : Time} {y : V} {p : No
 
 /-- A refined source can stop at its beacon or continue through a viable child
 binding its status. The comparison with a pending row respects the child binding. -/
-theorem outage_reader_terminal_support {T b₀ b₁ t : Time} {y : V} {a : Node}
+theorem outage_reader_terminal_support [ep.Stock] {T b₀ b₁ t : Time} {y : V} {a : Node}
     (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁) (hy : ReadyRead ep r y t) :
     let k := ((epbsSystem ep V).trace r).endCut t
     let L := Reads.atCut r y k
@@ -248,7 +248,7 @@ theorem outage_reader_terminal_support {T b₀ b₁ t : Time} {y : V} {a : Node}
 /-- At the source root, the live-fast line supplies viability. A refined terminal
 status still needs a stopping head or a matching child; a terminal FULL with no
 such child needs its own payload evidence. Interior FULL nodes use admission. -/
-theorem outage_reader_domain_of_terminal {T b₀ b₁ t : Time} {x y : V}
+theorem outage_reader_domain_of_terminal [ep.Stock] {T b₀ b₁ t : Time} {x y : V}
     (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁) (hy : ReadyRead ep r y t) :
     let k := ((epbsSystem ep V).trace r).endCut t
     let L := Reads.atCut r y k
@@ -459,7 +459,8 @@ theorem outage_reader_terminal_full_ready {avail : PayloadId → Time → Prop} 
 
 /-- Read-cut domain assembly from the joint induction's lines and post-stop service.
 The raw anchor also needs compatibility for all stored locks, not just live fast locks. -/
-theorem outage_reader_head_domain_of_read_cut {avail : PayloadId → Time → Prop} {T b₀ b₁ t : Time}
+theorem outage_reader_head_domain_of_read_cut [ep.Stock] {avail : PayloadId → Time → Prop}
+    {T b₀ b₁ t : Time}
     {x y : V} (clean : CleanRun r) (adm : Relayed r avail) (hout : OutagePolicy r T b₀ b₁)
     (post : PostStopService r b₁) (hx : ReadyRead ep r x T)
     (ht : b₁ + 9 * r.1.ΔAC ≤ t) (hy : ReadyRead ep r y t) :

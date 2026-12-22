@@ -61,7 +61,7 @@ the cast witness's lock lines (`castLockLines`, the older slow carry from
 same-slot casts by strong induction over cast events. Item 10's prefix status, child and end are
 `deadline_prefix_of_drained`, its older FULL readiness `olderReady_of_warm` (a strict FULL
 majority at the cast). No named inputs remain. -/
-theorem heads_target_proposal_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+theorem heads_target_proposal_of_drained [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop}
     (hAdm : Relayed r avail) {i : Nat} {Q : Beacon (Fintype.card V)}

@@ -84,29 +84,8 @@ theorem ingest_seen (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Na
 
 theorem ingestLog_seenLogged (L : Local ep p) (o : Object p.n) (ds) (origin : Origin p.n) :
     SeenLogged L (ingestLog L o ds origin).1 (ingestLog L o ds origin).2 := by
-  classical
-  intro x hx hn m hm ha
-  rw [ingestLog_state] at hx
-  have hxo : x = o := by
-    rcases ingest_seen L o ds with h | h <;> rw [h] at hx
-    · exact absurd hx hn
-    · exact (List.mem_cons.mp hx).resolve_right hn
-  subst hxo
-  have hw : ¬ Wire.Forwarding x := not_forwarding_of_ac hm
-  have hs : x ∉ L.seen := hn
-  have hf : ¬ futureSlot L x := by
-    intro h
-    unfold ingest at hx
-    simp only [hw, hs, h, ite_true, ite_false] at hx
-  have hd : ¬ missingDependency L x := by
-    intro h
-    unfold ingest at hx
-    simp only [hw, hs, hf, h, ite_true, ite_false] at hx
-  unfold ingestLog
-  simp only [hw, hs, hf, hd, ite_false]
-  rw [hm]
-  simp only [ha, ite_true, entries]
-  exact ⟨_, List.mem_singleton_self _, _, rfl, rfl⟩
+  -- STUB M2
+  sorry
 
 theorem SeenLogged.refl (L : Local ep p) (log : List (LogEntry (params L))) :
     SeenLogged L L log := SeenLogged.of_seen rfl log

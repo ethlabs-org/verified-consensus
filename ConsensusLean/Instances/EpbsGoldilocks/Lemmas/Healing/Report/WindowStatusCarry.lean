@@ -64,7 +64,7 @@ theorem olderFast_statusThroughFloor (hh : CleanRun r) {x : Node}
 
 /-- A source on the window-height line can itself be the frozen viable head for its status.
 Only a FULL source needs the separate pre-freeze payload evidence. -/
-theorem windowStatus_domain_at_viableHead {lo hi : Time} {M : Nat} {top : Prop}
+theorem windowStatus_domain_at_viableHead [ep.Stock] {lo hi : Time} {M : Nat} {top : Prop}
     {J P : Beacon (Fintype.card V)} (hh : CleanRun r) (hW : FrameWindow r lo hi M top J)
     (hL : LineHeight r lo hi M top J P)
     (hmargin :
@@ -121,7 +121,7 @@ theorem windowStatus_domain_at_viableHead {lo hi : Time} {M : Nat} {top : Prop}
 
 /-- Below a frozen seed, the source already has a viable status-binding continuation. The
 line's acceptance supplies the FULL checks, so no separate FULL relay is needed here. -/
-theorem windowStatus_domain_below_seed {lo hi : Time} {M : Nat} {top : Prop}
+theorem windowStatus_domain_below_seed [ep.Stock] {lo hi : Time} {M : Nat} {top : Prop}
     {J B : Beacon (Fintype.card V)} (hh : CleanRun r) (hW : FrameWindow r lo hi M top J)
     (hL : LineHeight r lo hi M top J B)
     (hmargin :

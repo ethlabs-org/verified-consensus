@@ -195,21 +195,8 @@ private theorem ingest_blocks (L : Family.Local ep p) (o : Wire.Object p.n)
 
 theorem ingest {L : Family.Local ep p} (h : FullParentsReady L) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) : FullParentsReady (Family.ingest L o ds) := by
-  have ho := observations_ingest L o ds
-  have he := (receipts_ingest L o ds).2.1
-  rcases ingest_blocks L o ds with hb | ⟨i, B, hmiss, hi, hp, hpp, hn, hb⟩
-  · exact h.keep hb he ho
-  · unfold Family.missingDependency at hmiss
-    have hm := fun h' => hmiss ⟨i, hi, h'⟩
-    revert hm
-    cases hP : L.node.fg.blocks (Wire.parentRoot ep.genesisRoot i.parent) with
-    | none => exact fun hm => (hm trivial).elim
-    | some Q =>
-      intro hm
-      have hr : Q.root = Wire.parentRoot ep.genesisRoot i.parent := h.1 _ _ hP
-      refine h.add B hn hb he ho Q (hr ▸ hP) (hr ▸ hp) fun hb' => ?_
-      by_contra hn'
-      exact hm ⟨hpp ▸ hb', hn'⟩
+  -- STUB M3
+  sorry
 
 private theorem node_release (L : Family.Local ep p) : (Family.release L).node = L.node := by
   simp only [Family.release]

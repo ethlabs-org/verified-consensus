@@ -143,7 +143,7 @@ open Goldilocks in
 /-- **The trusted reset height under the stock count.** Fewer than a third are faulty by the
 horizon, so every certificate has a signer honest through the horizon. That signer was honest at the
 reset cut, where it held at most the reset height; so it signed a row above it later. -/
-theorem resetBound_resetHeight (hv : (epbsSystem ep V).Valid r)
+theorem resetBound_resetHeight [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hfault : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V)
     (hcut : resetCut r g ≤ r.2.horizon) : ResetBound r g (resetHeight r g) r.2.horizon where
   rows := by
@@ -192,7 +192,7 @@ theorem resetBound_resetHeight (hv : (epbsSystem ep V).Valid r)
 
 /-- **The trusted premises give the parametric ones at the trusted height**, under the stock
 count. -/
-theorem resetPremisesAt_of_upTo (hv : (epbsSystem ep V).Valid r)
+theorem resetPremisesAt_of_upTo [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hfault : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V)
     {a z : Time} (hz : z ≤ r.2.horizon) (hp : ResetPremisesUpTo ep r g a z) :
     ResetPremisesAt r g (resetHeight r g) a z ∧ ResetBound r g (resetHeight r g) r.2.horizon := by
@@ -238,7 +238,7 @@ open Goldilocks FGProjection.RunCuts in
 cache is at least `h`. The node that had `h` may turn faulty after it did: the relay of its blocks
 is owed from their acceptance. The two store-safety inputs are stated on native cuts, independently
 of any projected run. -/
-theorem ResetBound.le_hmax_after_service {b : Time} (hbd : ResetBound r g h b)
+theorem ResetBound.le_hmax_after_service [ep.Stock] {b : Time} (hbd : ResetBound r g h b)
     (hv : (epbsSystem ep V).Valid r)
     (hcoh : Coherent (HonestBlocks r))
     (hsafe : ∀ {a b},
@@ -306,7 +306,7 @@ theorem ResetBound.le_hmax_after_service {b : Time} (hbd : ResetBound r g h b)
   omega
 
 open Goldilocks FGProjection.RunCuts in
-private theorem held_fgBeforeCall_of_relay (hv : (epbsSystem ep V).Valid r)
+private theorem held_fgBeforeCall_of_relay [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hcoh : Coherent (HonestBlocks r)) {H : Set (Fin (Fintype.card V))}
     (hq : Hᶜ.ncard < 2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V)
     (hsafe : ∀ {a b},
@@ -370,7 +370,7 @@ theorem fgBeforeCall_honestBlocks (hv : (epbsSystem ep V).Valid r)
 
 open Goldilocks in
 /-- After one relay deadline, an honest reader's FG frame key dominates the sender's key. -/
-theorem fgBeforeCall_key_le_of_service (hv : (epbsSystem ep V).Valid r)
+theorem fgBeforeCall_key_le_of_service [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hcoh : Coherent (HonestBlocks r)) {H : Set (Fin (Fintype.card V))}
     (hq : Hᶜ.ncard < 2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V)
     (hsafe : ∀ {a b},
@@ -399,7 +399,7 @@ theorem fgBeforeCall_key_le_of_service (hv : (epbsSystem ep V).Valid r)
 open Goldilocks in
 /-- A constant frame key fixes the height and top bit; the justified block is common
 in top frames by quorum intersection. -/
-theorem frameWindow_of_constant_key (hv : (epbsSystem ep V).Valid r)
+theorem frameWindow_of_constant_key [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hcoh : Coherent (HonestBlocks r)) {H : Set (Fin (Fintype.card V))}
     (hq : Hᶜ.ncard < 2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V)
     (hsafe : ∀ {a b},
@@ -450,7 +450,7 @@ theorem frameWindow_of_constant_key (hv : (epbsSystem ep V).Valid r)
 open Goldilocks in
 /-- With the four possible pre-reset keys and one relay delay between attempts, some
 window has a common FG frame. Window lengths may depend on the key of the attempt. -/
-theorem exists_frameWindow_of_key_range (hv : (epbsSystem ep V).Valid r)
+theorem exists_frameWindow_of_key_range [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hcoh : Coherent (HonestBlocks r)) {H : Set (Fin (Fintype.card V))}
     (hq : Hᶜ.ncard < 2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V)
     (hsafe : ∀ {a b},
@@ -563,7 +563,7 @@ theorem signed_le_before_reset (hbd : ResetBound r g h b) {a : Time} (hr : IsRes
 end ResetBound
 
 /-- `ResetBound.signed_le_before_reset` at the trusted height, under the stock count. -/
-theorem signed_height_le_before_reset {a : Time} (hr : IsReset r g a)
+theorem signed_height_le_before_reset [ep.Stock] {a : Time} (hr : IsReset r g a)
     (hv : (epbsSystem ep V).Valid r)
     (hfault : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V)
     (hcut : resetCut r g ≤ r.2.horizon)
@@ -615,7 +615,7 @@ theorem ResetBound.hmax_le_of_no_reset {b : Time} (hbd : ResetBound r g h b)
 open Goldilocks in
 /-- After the relay of the reset cut and before any bounded reset, the actual call height has only
 two possible values. The event may execute earlier store writes before this call. -/
-theorem ResetBound.fgBeforeCall_range (hbd : ResetBound r g h r.2.horizon)
+theorem ResetBound.fgBeforeCall_range [ep.Stock] (hbd : ResetBound r g h r.2.horizon)
     (hv : (epbsSystem ep V).Valid r) (hcoh : Coherent (HonestBlocks r))
     (hsafe : ∀ {a b},
       (∃ B ∈ HonestBlocks r, a ∈ B.fgPayload) → (∃ B ∈ HonestBlocks r, b ∈ B.fgPayload) →
@@ -645,7 +645,7 @@ theorem horizon_faults_below_intersection
 open Goldilocks FGProjection.RunCuts in
 /-- Search for a constant frame in the served pre-reset interval. The only possible
 keys are the snapshot height or its successor, each with either top bit. -/
-theorem ResetBound.exists_frameWindow (hbd : ResetBound r g h r.2.horizon)
+theorem ResetBound.exists_frameWindow [ep.Stock] (hbd : ResetBound r g h r.2.horizon)
     (hclean : CleanRun r)
     (hfault : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V)
     {lo z : Time} (hnet : NetService r g z) (hcatch : CatchRun r g (2 * r.1.ΔAC))
@@ -691,7 +691,7 @@ theorem ResetBound.exists_frameWindow (hbd : ResetBound r g h r.2.horizon)
 
 open Goldilocks FGProjection.RunCuts in
 /-- `ResetBound.exists_frameWindow` at the trusted height, under the stock count. -/
-theorem exists_frameWindow_of_no_reset (hclean : CleanRun r)
+theorem exists_frameWindow_of_no_reset [ep.Stock] (hclean : CleanRun r)
     (hfault : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V)
     {lo z : Time} (hnet : NetService r g z) (hcatch : CatchRun r g (2 * r.1.ΔAC))
     (hcut : max g 0 ≤ resetCut r g) (hcz : resetCut r g ≤ r.2.horizon)
@@ -728,7 +728,7 @@ theorem ResetBound.exists_reset_of_high {b : Time} (hbd : ResetBound r g h b)
   omega
 
 /-- `ResetBound.exists_reset_of_high` at the trusted height, under the stock count. -/
-theorem exists_after_snapshot_reset_of_high (hv : (epbsSystem ep V).Valid r) {T : Time}
+theorem exists_after_snapshot_reset_of_high [ep.Stock] (hv : (epbsSystem ep V).Valid r) {T : Time}
     (hfault : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V)
     (hcut : resetCut r g ≤ r.2.horizon)
     (hex : ∃ y i att, r.2.point.HonestAt y (max (resetCut r g) (evtTime r i)) ∧
@@ -780,7 +780,7 @@ theorem ResetBound.crossing_signed_after_reset {b : Time} (hbd : ResetBound r g 
 open Goldilocks FGProjection.RunCuts in
 /-- A carried high row backed by a horizon-honest signer has an actual signing
 event at or after the reset, even when its carrier arrives much later. -/
-theorem high_carried_row_signed_after_reset {a : Time} (hr : IsReset r g a)
+theorem high_carried_row_signed_after_reset [ep.Stock] {a : Time} (hr : IsReset r g a)
     (hv : (epbsSystem ep V).Valid r)
     (hfault : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V)
     (hcut : resetCut r g ≤ r.2.horizon) {y i B row} (hi : i < r.2.events.length)

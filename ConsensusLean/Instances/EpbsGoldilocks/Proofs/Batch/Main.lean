@@ -36,7 +36,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
 /-- **The Sleepy deadline-cast inputs**, from `deadlineEventsCompatible_sleepy` and the family
 suppliers. -/
-theorem sleepyDeadlineCast :
+theorem sleepyDeadlineCast [ep.Stock] :
     ∀ (r : (epbsSystem ep V).Run), SleepyRun r →
       ACServiceBefore r r.2.horizon → AnchoredFrames r →
       ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
@@ -51,18 +51,18 @@ theorem sleepyDeadlineCast :
     (deadlineReplayCompare_sleepy hP)
 
 /-- **The Sleepy read inputs hold of every run.** -/
-theorem sleepyReadInputs : SleepyReadInputs ep V :=
+theorem sleepyReadInputs [ep.Stock] : SleepyReadInputs ep V :=
   sleepyReadInputs_of_sleepy nextSlotCarry_of_sleepy sleepyDeadlineCast
 
 /-- **The Sleepy row inputs hold of every run.** -/
-theorem sleepyRowInputs : SleepyRowInputs ep V :=
+theorem sleepyRowInputs [ep.Stock] : SleepyRowInputs ep V :=
   SleepyRowInputs.of_layer1 (sleepyLayer1_of_rest ⟨fun _ h => anchoredFrames_of_sleepy h,
     fun _ clean y i hi => outputProvenance clean y i hi,
     fun _ clean y i p Φ B hy h => sourceProvenance clean y i p Φ B hy h,
     proposalCoverage_of_sleepy sleepyReadInputs⟩) regimeService_of_valid
 
 /-- **Sleepy beacon inclusion** (`Batch.SleepyBeacon`) on every valid excuse-free run. -/
-theorem sleepyBeacon : SleepyBeacon (V := V) ep :=
+theorem sleepyBeacon [ep.Stock] : SleepyBeacon (V := V) ep :=
   sleepyBeacon_of sleepyRowInputs sleepyReadInputs
 
 end Consensus.EpbsGoldilocks.Batch
@@ -75,7 +75,8 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 an honest proposal. The regular beacon read follows from `Correct.healthyBeacon` or
 `Batch.sleepyBeacon`. The other rows are `Correct.optimisticBeacon`, `Batch.optimisticFull`
 and `Batch.regularFull`. -/
-theorem honestProposalIncludedConfirmed : HonestProposalIncludedConfirmed (V := V) ep := by
+theorem honestProposalIncludedConfirmed [ep.Stock] : HonestProposalIncludedConfirmed
+    (V := V) ep := by
   intro r hv hnc i b hP
   dsimp only
   intro hready
@@ -90,7 +91,7 @@ theorem honestProposalIncludedConfirmed : HonestProposalIncludedConfirmed (V := 
 
 /-- **G4(c)** (`OracleBoundedPtcImmunity`): G4(a) (`Correct.correct_of_valid`), G4(b)
 (`honestProposalIncludedConfirmed`) and payment non-interference (`payment_non_interference`). -/
-theorem oracleBoundedPtcImmunity : OracleBoundedPtcImmunity (V := V) ep :=
+theorem oracleBoundedPtcImmunity [ep.Stock] : OracleBoundedPtcImmunity (V := V) ep :=
   ⟨Correct.correct_of_valid, honestProposalIncludedConfirmed, payment_non_interference ep⟩
 
 end Consensus.EpbsGoldilocks

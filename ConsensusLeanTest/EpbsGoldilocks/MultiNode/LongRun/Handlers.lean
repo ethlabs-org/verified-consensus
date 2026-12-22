@@ -129,7 +129,7 @@ theorem Inv.transition {ph : Bool} {L : Loc} (h : Inv it ph T R L)
         obtain ⟨e, he, rfl⟩ := List.mem_map.1 hc
         have hg := hemit l hk e he
         refine ⟨⟨hg.msg, fun P hP => ?_, fun o ho => ?_, fun hp v hv => hslot hp l hk e he v hv,
-          fun P hP => ?_, fun b hb => ?_⟩, fun o ho => h.seen o (List.mem_filter.1 ho).1⟩
+          fun P hP => ?_, fun b hb => ?_⟩, fun _ ho => absurd ho List.not_mem_nil⟩
         · rw [hP] at hg; exact hg.elim
         · rw [ho] at hg; exact hg.elim
         · rw [hP] at hg; exact hg.elim
@@ -156,7 +156,7 @@ theorem Inv.transition {ph : Bool} {L : Loc} (h : Inv it ph T R L)
       | fg _ => cases hc
       | ac l =>
         obtain ⟨e, -, rfl⟩ := List.mem_map.1 hc
-        exact h.syncS o (List.mem_filter.1 ho).1
+        exact absurd ho List.not_mem_nil
   wrappers := h.wrappers
   forwards := h.forwards
 
@@ -181,7 +181,7 @@ theorem Inv.publish {ph : Bool} {L : Loc} {origin : Option (Wire.Object pub1.n)}
     (fun t _ hp => objGood_wrap (b' := .forward t) trivial hp) h.wrappers h.forwards ho (by
       intro l hl e he
       have hm : ((Model.Msg.data (.ac e.msg) : Model.Msg (Wire.Item pub1.n) (Wire.Body pub1.n)),
-          L.seen.filter fun o => o.auth ≠ .none) ∈ (Family.transition L r).outbox :=
+          []) ∈ (Family.transition L r).outbox :=
         List.mem_append_right _ (List.mem_flatMap.2 ⟨_, hl, List.mem_map.2 ⟨e, he, rfl⟩⟩)
       intro x hx
       rw [Obj.parts_eq] at hx
@@ -504,12 +504,12 @@ theorem Inv.ingest {ph : Bool} {L : Loc} (h : Inv it ph T R L) {o : Wire.Object 
   split
   · exfalso
     rename_i h2
-    obtain ⟨i, hi, hn⟩ := h2
+    obtain ⟨i, _, _, _, hi, -, -, -, hn⟩ := h2
     have hm := ho.self; rw [hi] at hm
     obtain ⟨hph, rfl⟩ := hm
     rw [(h.item hph).parent] at hn
     rw [show Wire.parentRoot ep1.genesisRoot none = 0 from rfl, h.genesis_held] at hn
-    cases (h.item hph).pp.symm.trans hn.1
+    cases (h.item hph).pp.symm.trans hn.2.1
   · have hL : Inv it ph T R ({ L with seen := o :: L.seen } : Loc) :=
       { h with
         seen := (fun x hx => by
@@ -601,7 +601,7 @@ theorem Inv.release {ph : Bool} {L : Loc} (h : Inv it ph T R L) :
         subst hc
         refine ⟨⟨blk_root_ne it ∘ (hXb ▸ ·), fun P hP => ?_, (fun _ h => by cases h),
           (fun _ v hv => by cases hv), fun P hP => ?_, fun _ hb => by cases hb⟩,
-          fun o ho => h.seen o (List.mem_filter.1 ho).1⟩
+          fun _ ho => absurd ho List.not_mem_nil⟩
         · cases hP
           exact ⟨hph, by rw [hXb]⟩
         · cases hP
@@ -619,7 +619,7 @@ theorem Inv.release {ph : Bool} {L : Loc} (h : Inv it ph T R L) :
       · exact h.syncO c hc o ho
       · rw [List.mem_singleton] at hc
         subst hc
-        exact h.syncS o (List.mem_filter.1 ho).1
+        exact absurd ho List.not_mem_nil
 
 theorem Inv.noteProposals {ph : Bool} {L : Loc} (h : Inv it ph T R L)
     (os : List (Wire.Object pub1.n)) (ds : List (Wire.Item pub1.n × Nat)) :

@@ -368,7 +368,7 @@ held above `H` by an honest node are comparable in the honest tree (Joint's
 nodes are in the proposer's frame (`proposerLockInputs_of_carry`'s `hlF`); when `F` is above `P`,
 a PENDING node of `P` is below `⟨F, PENDING⟩`, and a FULL or EMPTY node needs `F`'s chain to take
 its status. -/
-theorem proposerF_comparable_high (hv : (epbsSystem ep V).Valid r)
+theorem proposerF_comparable_high [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     (hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V) {H : Nat}
     {Q : Lock → Nat → Prop} (hA : AttSourcedByLock r Q H) {P : Beacon (Fintype.card V)}
@@ -459,7 +459,7 @@ block `F` (at the cut `j + 1` before the proposal) and `P` are comparable
 `proposerLockInputs_of_carry` with `proposerStatusCover_of_casts`); if `P` is strictly below `F`,
 `x` refines the proposal through `F`, given a node `z` on a store block above `F` that `x` refines
 (`runExtends_proposal_of_below_finalized`). -/
-theorem lockTarget_runExtends_proposal (hv : (epbsSystem ep V).Valid r)
+theorem lockTarget_runExtends_proposal [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     (hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V) {H : Nat}
     {Q : Lock → Nat → Prop} (hA : AttSourcedByLock r Q H) {i j : Nat} (hij : i = j + 1)
@@ -576,7 +576,7 @@ come from `DrainedAt` (`committeeHonestHalf_of_drained`, `restarts_le_of_healthy
 the inputs left are the target's carry (`hcarry`, e.g. from `lockCarry_of_statusCarry`), the
 frame-case domain (`hdom`, e.g. `proposerDomain_of_read`) and the sources' root comparability
 (`hlines`, for `castFinalized_comparable`). -/
-theorem fastLocksComparable_of_drained_at (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem fastLocksComparable_of_drained_at [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {i j s H : Nat}
     {C : Beacon (Fintype.card V)} (hD : DrainedAt ep r g aR C.slot z)
     (hC : Proposed ep r i C) (hs : C.slot = s + 1) (hij : i = j + 1)
@@ -702,7 +702,7 @@ across slots, the earlier lock's target is carried (`highCarry_at`, beacon level
 lock's counted honest ballot (`refinedCountedBefore_of_run_horizon`), whose target also extends
 the later lock's target, so the two are comparable (`nodesComparable_of_common`); within a slot,
 `jointLocks_sameSlot_roots` (with the relays from `NetService`). -/
-theorem highLocks_rootsComparable (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem highLocks_rootsComparable [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedAt ep r g aR u z) {l l' : Lock} {n n' : Nat}
     (hl : HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n)
@@ -759,7 +759,8 @@ family `HighLock (slot(g) + 3) (resetHeight g)`): `AttSourcedByLock` from
 `attSourcedByLock_of_drained` and the sources' root comparability from
 `highLocks_rootsComparable`. Per high lock the inputs left are its carry and the frame-case
 domain. -/
-theorem fastLocksComparable_of_drained_reset_at (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem fastLocksComparable_of_drained_reset_at [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+    [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {i j s : Nat}
     {C : Beacon (Fintype.card V)} (hD : DrainedAt ep r g aR C.slot z)
     (hC : Proposed ep r i C) (hs : C.slot = s + 1) (hij : i = j + 1)

@@ -191,7 +191,7 @@ open Goldilocks Model FGProjection.RunCuts in
 /-- Transfer coverage from the fourth anchor's source to a finalized read. The native relay
 is used only if replay puts the reader's pre-event floor below the covering entry. The height
 advance is an independent source-store hypothesis, not a consequence of relay. -/
-theorem finalized_window_onChain (hn : 0 < (pubOf r.1).n) (clean : CleanRun r)
+theorem finalized_window_onChain [ep.Stock] (hn : 0 < (pubOf r.1).n) (clean : CleanRun r)
     {g z T : Time} {x y : V} {i j : Nat} {A B : Beacon (Fintype.card V)}
     (net : NetService r g z) (source : AcceptAt r x i B)
     (hx : r.2.point.HonestAt x (evtTime r i)) (hg : g ≤ evtTime r i)

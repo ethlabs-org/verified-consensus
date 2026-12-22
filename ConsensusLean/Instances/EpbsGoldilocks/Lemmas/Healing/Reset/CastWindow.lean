@@ -97,7 +97,7 @@ blocks and in the store, and every block between them that lies in a domain `S` 
 is in the viable tree of `S` (`P` is its own viable witness). For the voter's frozen walk domain
 the caller supplies `P ∈ S` and the line's membership, e.g. from `P` held before the freeze or
 below a block of the cast's slot. -/
-theorem fgAtCall_of_frameWindow {lo hi : Time} {M : Nat} {top : Prop}
+theorem fgAtCall_of_frameWindow [ep.Stock] {lo hi : Time} {M : Nat} {top : Prop}
     {J P : Beacon (Fintype.card V)} (hW : FrameWindow r lo hi M top J) (hclean : CleanRun r)
     (hL : LineHeight r lo hi M top J P)
     (hmargin :
@@ -128,7 +128,7 @@ theorem fgAtCall_of_frameWindow {lo hi : Time} {M : Nat} {top : Prop}
 at the cast). An honest HEAD cast of event `j` in the window reads the erased frame of a call
 store at which a block `P` held at its line height is viable, above the store's finalized block,
 with its line from that block in the viable tree. -/
-theorem fgAtCast_of_frameWindow (hv : (epbsSystem ep V).Valid r) {lo hi : Time} {M : Nat}
+theorem fgAtCast_of_frameWindow [ep.Stock] (hv : (epbsSystem ep V).Valid r) {lo hi : Time} {M : Nat}
     {top : Prop} {J P : Beacon (Fintype.card V)} (hW : FrameWindow r lo hi M top J)
     (hclean : CleanRun r) (hL : LineHeight r lo hi M top J P)
     (hmargin :

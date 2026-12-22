@@ -166,7 +166,7 @@ theorem proposalAcceptHeight_iff {B : Beacon (Fintype.card V)} : ProposalAcceptH
 /-- **The proposal is a viable head at every call store of the close event** (D2's
 `rooted_viable_at_close_of_signed_admission`), in a frame window of a healthy, served run. At
 `p = 0` this roots `B` in the reader's store at the start of the close tick. -/
-theorem closeViable_at_of_proposalHeight {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem closeViable_at_of_proposalHeight [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hnet : NetService r g b)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
@@ -201,7 +201,7 @@ theorem closeViable_at_of_proposalHeight {g b : Time} {s₀ N M : Nat} {top : Pr
       linarith only [hstep, hΔ])
 
 /-- **Close viability from the proposal height** in a frame window of a healthy, served run. -/
-theorem closeViable_of_proposalHeight {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem closeViable_of_proposalHeight [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hnet : NetService r g b)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
@@ -219,7 +219,7 @@ pair is at most its own justified height at the signing call (`fin_le_hj_of_sign
 is in the window, or before it, and then below the signer's tick at the window's start; the
 window bounds both by `M - 2` below the top and by `M - 1` at the top. No honesty of `y` after
 the event is used. -/
-theorem closePostFloor_of_frameWindow {g lo hi : Time} {M : Nat} {top : Prop}
+theorem closePostFloor_of_frameWindow [ep.Stock] {g lo hi : Time} {M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hW : FrameWindow r lo hi M top J)
     {x : V} {k q : Nat} {B : Beacon (Fintype.card V)} (hq : q < (eventLog r x k).length)
     (hx : r.2.point.HonestAt x (evtTime r k)) (hB : B ∈ (fgBeforeCall r x k q).tree)
@@ -285,7 +285,7 @@ theorem closePostFloor_of_frameWindow {g lo hi : Time} {M : Nat} {top : Prop}
 
 /-- **The post-tick floor at the close of a proposal**, from its accepted height, in a frame
 window through the close of the last slot `N`. -/
-theorem closePostFloor_of_proposalHeight {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem closePostFloor_of_proposalHeight [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
@@ -346,7 +346,7 @@ theorem closeStoredLocks_iff {B : Beacon (Fintype.card V)} : CloseStoredLocks r 
 in a frame window through the close of the last slot: the proposal is rooted
 in the reader's store at the close (`closeViable_at_of_proposalHeight`), the post-tick floor
 is below it (`closePostFloor_of_proposalHeight`), and every HEAD of its slot targets it. -/
-theorem closeLock_of_proposalHeight {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem closeLock_of_proposalHeight [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hnet : NetService r g b)
     (hb : b ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
@@ -392,7 +392,7 @@ theorem closeLock_of_proposalHeight {g b : Time} {s₀ N M : Nat} {top : Prop}
 heights, the HEAD targets and the close readers' stored locks of the warm honest proposals,
 and the frame-window fast-lock carry: the `ACHealing.report_follow` field for one run and
 window. -/
-theorem reportFollow_of_close_inputs {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem reportFollow_of_close_inputs [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hnet : NetService r g b)
     (hcatch : CatchRun r g (2 * r.1.ΔAC)) (hb : b ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
@@ -425,7 +425,7 @@ theorem reportFollow_of_close_inputs {g b : Time} {s₀ N M : Nat} {top : Prop}
 /-- **`report_follow` for one run and window from the HEAD targets, the close readers' stored
 locks and the fast-lock carry**: `reportFollow_of_close_inputs`, with the proposal heights from
 D2's `own_proposal_height_index_of_healthy`. -/
-theorem reportFollow_of_heads_locks {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem reportFollow_of_heads_locks [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hnet : NetService r g b)
     (hcatch : CatchRun r g (2 * r.1.ΔAC)) (hb : b ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)

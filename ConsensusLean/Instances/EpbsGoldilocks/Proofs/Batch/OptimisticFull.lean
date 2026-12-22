@@ -1,6 +1,7 @@
 module
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Regime
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Batch
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticFullRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticFull
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticRun
@@ -37,7 +38,7 @@ namespace Consensus.EpbsGoldilocks.Batch
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
 /-- **The optimistic FULL read** (`Batch.OptimisticFull`) on every valid excuse-free run. -/
-theorem optimisticFull : OptimisticFull (V := V) ep := by
+theorem optimisticFull [ep.Stock] : OptimisticFull (V := V) ep := by
   classical
   intro r hv hnc i b hP _
   dsimp only

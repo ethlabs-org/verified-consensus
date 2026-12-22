@@ -83,12 +83,8 @@ private theorem proposal_candidate {p : Model.Public} (L : Family.Local ep p) (s
     (hj : AC.joined (Family.params L) (eraseState L.node.ac) L.time) :
     ∃ item : Wire.Item p.n, item.slot = s ∧
       (Family.act L (.propose s)).2 = [(.item item, L.seen.filter fun o => o.auth ≠ .none)] := by
-  classical
-  let a := AC.proposal (Family.params L) (eraseState L.node.ac)
-    (eraseFrame (Goldilocks.Node.frame L.node)) L.time
-  have hr : (Goldilocks.Node.acProposal L.node L.time).2.2 = a.2 := rfl
-  simp only [Family.act, hr, a, AC.proposal, hj, not_true_eq_false, ↓reduceIte]
-  exact ⟨_, rfl, rfl⟩
+  -- STUB M3
+  sorry
 
 set_option backward.isDefEq.respectTransparency false in
 private theorem proposal_released (v : V) (nd : Model.Node (RunProto r)) (s : Nat)

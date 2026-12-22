@@ -284,7 +284,7 @@ theorem slowCarry_highSource_comparable (hv : (epbsSystem ep V).Valid r)
 /-- At a later cast either the finalized block carries the slow source already,
 or the source is above that finalized block and all earlier honest high
 attestation targets compare with the source. -/
-theorem slowCarry_castLine_of_high (hv : (epbsSystem ep V).Valid r)
+theorem slowCarry_castLine_of_high [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z)
     {L : Lock} {i j : Nat} {w : V} {R Q : Tally (Fintype.card V)} {x : Node}
@@ -602,7 +602,7 @@ private theorem slowCarry_from_source (hv : (epbsSystem ep V).Valid r)
 
 /-- The first successor uses the saved regular majority; every later cast
 uses the previous-slot cover. -/
-private theorem ballotAbove_of_slow_of_labels (hv : (epbsSystem ep V).Valid r)
+private theorem ballotAbove_of_slow_of_labels [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u σ : Nat}
     (hD : DrainedAt ep r g aR u z) [Nonempty V]
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
@@ -711,7 +711,7 @@ private theorem ballotAbove_of_slow_of_labels (hv : (epbsSystem ep V).Valid r)
     (b := eraseBlock P)
     (fun a k hk ha haSlot => hPr.symm ▸ hPrior a k hk ha haSlot) hRH hRR hQ hQb hHon hState hPB rfl
 
-private theorem ballotAbove_of_slow_of_window (hv : (epbsSystem ep V).Valid r)
+private theorem ballotAbove_of_slow_of_window [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u σ : Nat}
     (hD : DrainedAt ep r g aR u z) [Nonempty V]
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
@@ -738,7 +738,7 @@ private theorem ballotAbove_of_slow_of_window (hv : (epbsSystem ep V).Valid r)
     (show ((L.slot + 1 - ep.k : Nat) : Int) ≤ l₀.slot by omega) (by positivity))
 
 /-- Slow carry assembly after the reset's fast transfer. -/
-theorem ballotAbove_of_slow_of_fastCarry (hv : (epbsSystem ep V).Valid r)
+theorem ballotAbove_of_slow_of_fastCarry [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u σ : Nat}
     (hD : DrainedAt ep r g aR u z) (hσ : (aR / (4 * r.1.ΔAC)).toNat + ep.k + 5 ≤ σ)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
@@ -761,7 +761,7 @@ theorem ballotAbove_of_slow_of_fastCarry (hv : (epbsSystem ep V).Valid r)
 
 /-- A high slow source carries without an older reset seed. GST must precede
 the oldest label that can still constrain the first successor's cast. -/
-theorem ballotAbove_of_high_slow (hv : (epbsSystem ep V).Valid r)
+theorem ballotAbove_of_high_slow [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u σ : Nat}
     (hD : DrainedAt ep r g aR u z) {L : Lock} {n : Nat}
     (hL : HighSourceLock r σ (resetHeight r g) L n) (hnz : r.2.cutTime n ≤ z)
@@ -847,7 +847,7 @@ theorem slowSource_slot_floor (hv : (epbsSystem ep V).Valid r)
 /-- A high slow source at the reset floor carries at every later honest cast.
 Its oldest saved confirmation clears GST, so even the first successor is at or after
 `slot(max g 0) + k + 2`; the caller does not need to supply this cutoff. -/
-theorem ballotAbove_of_high_slow_of_reset_floor (hv : (epbsSystem ep V).Valid r)
+theorem ballotAbove_of_high_slow_of_reset_floor [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {L : Lock} {n : Nat}
     (hL : HighSourceLock r ((g / (4 * r.1.ΔAC)).toNat + 2) (resetHeight r g) L n)
@@ -863,7 +863,7 @@ theorem ballotAbove_of_high_slow_of_reset_floor (hv : (epbsSystem ep V).Valid r)
     (by positivity))
 
 /-- Later honest ballots carry the beacon of a slow source written by the drain horizon. -/
-theorem ballotAbove_of_slow (hv : (epbsSystem ep V).Valid r)
+theorem ballotAbove_of_slow [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u σ : Nat}
     (hD : DrainedAt ep r g aR u z) (hσ : (aR / (4 * r.1.ΔAC)).toNat + ep.k + 5 ≤ σ)
     {L : Lock} {n : Nat} (hL : SourceLock r σ L n) (hnz : r.2.cutTime n ≤ z)
@@ -879,7 +879,7 @@ theorem ballotAbove_of_slow (hv : (epbsSystem ep V).Valid r)
   exact ballotAbove_of_slow_of_fastCarry hv hnc hD hσ hF hK hL hnz hf b j hb hjz hslot
 
 /-- Later honest ballots extend the exact refined target of a non-high slow source. -/
-theorem slowStatus_of_not_high (hv : (epbsSystem ep V).Valid r)
+theorem slowStatus_of_not_high [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u σ : Nat}
     (hD : DrainedAt ep r g aR u z) (hσ : (aR / (4 * r.1.ΔAC)).toNat + ep.k + 5 ≤ σ)
     {L : Lock} {n : Nat} (hL : SourceLock r σ L n) (hnz : r.2.cutTime n ≤ z)

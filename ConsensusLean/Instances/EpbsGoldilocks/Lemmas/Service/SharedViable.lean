@@ -230,7 +230,7 @@ proposer's frame viable in the caster's frame is viable in the proposer's: every
 proposer's store above the caster's justified height extends the caster's finalized block
 (FG safety) and is relayed to the caster before the cast (`netService_block_of_valid`), so
 `isViable_of_relay` applies to the two stores. -/
-theorem sharedViable_of_cast {g : Time} (hH : HealthyRun r g) {i k : Nat}
+theorem sharedViable_of_cast [ep.Stock] {g : Time} (hH : HealthyRun r g) {i k : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B) (hk : B.slot = k + 1)
     (hgB : max g 0 + 4 * r.1.ΔAC ≤ slotStart r B.slot)
     {p : Tally (Fintype.card V)} (hp : p ∈ Reads.talliesAt r (r.2.key B.proposer) i)
@@ -340,7 +340,8 @@ deadline replay inputs). At an honest deadline cast `q` of the slot of a proposa
 caster's frame, if every honest attestation above height `H` in a block the caster holds after
 the cast names a block comparable with `B`, then `B`'s parent `R`, held at height at least
 `H + 1`, is a viable head (`parent_mem_viableHeads_of_line`; the frame holds no later slot). -/
-theorem parentViable_of_cast {g : Time} (hH : HealthyRun r g) {B : Beacon (Fintype.card V)}
+theorem parentViable_of_cast [ep.Stock] {g : Time} (hH : HealthyRun r g)
+    {B : Beacon (Fintype.card V)}
     {y : V} {j : Nat} {q : Tally (Fintype.card V)} {h : HeadVote (Fintype.card V)}
     (hq : q ∈ Reads.talliesAt r y j) (hh : q.emittedHead = some h) (hs : h.slot = B.slot)
     (hy : r.2.point.HonestAt y q.time) (hBq : B ∈ q.frame.tree) (H : Nat)
@@ -416,7 +417,7 @@ theorem attTargets_comparable_of_lockLines [Nonempty V] (hclean : CleanRun r)
 /-- **Item 5b from the source locks' lines**: `parentViable_of_cast` with its attestation premise
 from `attTargets_comparable_of_lockLines`. In a drained run take `Q` the high joint locks and
 `H = resetHeight g` (`attSourcedByLock_of_drained`). -/
-theorem parentViable_of_cast_lockLines [Nonempty V] {g : Time} (hH : HealthyRun r g)
+theorem parentViable_of_cast_lockLines [ep.Stock] [Nonempty V] {g : Time} (hH : HealthyRun r g)
     {Q : Lock → Nat → Prop} {H : Nat} (hA : AttSourcedByLock r Q H)
     {B : Beacon (Fintype.card V)} (hBH : B ∈ HonestBlocks r)
     {y : V} {j : Nat} {q : Tally (Fintype.card V)} {h : HeadVote (Fintype.card V)}
@@ -440,7 +441,7 @@ cast's frame when both the proposal and the cast are in a `FrameWindow`. The par
 proposer's walk head, viable in the proposer's store (`proposal_read_walk_parent_viable`), and
 viability of a block of both stores transfers across the window
 (`isViable_transfer_of_frameWindow`). -/
-theorem parentViable_of_cast_frameWindow (hclean : CleanRun r) {lo hi : Time} {M : Nat}
+theorem parentViable_of_cast_frameWindow [ep.Stock] (hclean : CleanRun r) {lo hi : Time} {M : Nat}
     {top : Prop} {J : Beacon (Fintype.card V)} (hW : FrameWindow r lo hi M top J) {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B) (hs : 0 < B.slot)
     (hfault : (r.2.point.faultyAt (evtTime r i)).card <
@@ -505,7 +506,8 @@ theorem parentViable_of_cast_frameWindow (hclean : CleanRun r) {lo hi : Time} {M
 /-- **Item 5b in a frame window, for an honest proposal with slot-based window bounds**:
 `parentViable_of_cast_frameWindow` with the proposal's fault bound from Healthy's horizon bound
 and the cast at `ts(B.slot) + Δ`. -/
-theorem parentViable_of_cast_frameWindow_slot {g : Time} (hH : HealthyRun r g) {lo hi : Time}
+theorem parentViable_of_cast_frameWindow_slot [ep.Stock] {g : Time} (hH : HealthyRun r g)
+    {lo hi : Time}
     {M : Nat} {top : Prop} {J : Beacon (Fintype.card V)} (hW : FrameWindow r lo hi M top J)
     {i : Nat} {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B) (hs : 0 < B.slot)
     (hlo : lo ≤ slotStart r B.slot) (hhi : slotStart r B.slot + r.1.ΔAC ≤ hi)

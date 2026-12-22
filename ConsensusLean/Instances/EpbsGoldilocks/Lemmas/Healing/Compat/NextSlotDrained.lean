@@ -226,7 +226,7 @@ attestation naming the justification `J ⪰ F` is on the target block `P`'s stat
 PENDING target, or at or above a child of `P` binding the target's status; the last two put
 `F ⪯ P` or the target below `⟨F, PENDING⟩`. At most the reset height, `F` is below every high
 block (G1.2). -/
-theorem highLock_F_split (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem highLock_F_split [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {i : Nat}
     {C : Beacon (Fintype.card V)} (hD : DrainedAt ep r g aR C.slot z)
     {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
@@ -324,7 +324,7 @@ high joint lock: `prevSlotLock_comparable` with `highLock_F_split` and the domai
 line (`proposerDomain_of_statusLine`, the slot-`s` ballot its counted one). One with a target
 that is not high is carried by the reset seed (`fastLock_comparable_of_seed`,
 `seedCarry_at_proposal`). -/
-theorem nextSlotFastCarry_of_drained (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem nextSlotFastCarry_of_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {i j s : Nat}
     {C : Beacon (Fintype.card V)} (hD : DrainedAt ep r g aR C.slot z)
     {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
@@ -423,7 +423,7 @@ theorem nextSlotFastCarry_of_drained (hv : (epbsSystem ep V).Valid r) [Nonempty 
 /-- **Honest proposals extend the recent fast locks, in an admissible run drained at the
 proposal's slot** (`fastLocksComparable_of_drained_seed` with `seedCarry_at_proposal` and
 `nextSlotFastCarry_of_drained`): no named input left. -/
-theorem fastLocksComparable_of_drained_run (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+theorem fastLocksComparable_of_drained_run [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {i j s : Nat}
     {C : Beacon (Fintype.card V)} (hD : DrainedAt ep r g aR C.slot z)
     {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)

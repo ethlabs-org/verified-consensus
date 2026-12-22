@@ -70,7 +70,7 @@ open FGProjection.RunCuts in
 /-- **The finality pair of an honest signature is at most its signer's justified cache**, in
 the store its attempt read: the pair is the justification of a held state, and held
 attestations are safe for horizon-honest signers (stock `hj_ge_of_lock_at`). -/
-theorem fin_le_hj_of_signAt (hclean : CleanRun r)
+theorem fin_le_hj_of_signAt [ep.Stock] (hclean : CleanRun r)
     (hfault : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V)
     {y : V} {k : Nat} {a : FG.Att (Fintype.card V)} (hs : SignAt r y k a)
     (hy : r.2.point.HonestAt y (evtTime r k)) {h T : Nat} (hfin : a.fin = some (h, T)) :
@@ -123,7 +123,7 @@ theorem report_signs_at_height {y : V} {j p : Nat} {Φ : Frame (Fintype.card V)}
 /-- **A report above the reader's justified cache yields its row** (stock
 `HealingLeaves.lean:row_or_high_of_report_at_from`, kind F): a refusing lock at the report's
 height would name a justification at that height, not above the cache. -/
-theorem report_row_of_above_hj (hclean : CleanRun r)
+theorem report_row_of_above_hj [ep.Stock] (hclean : CleanRun r)
     (hfault : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V)
     {y : V} {j p : Nat} {Φ : Frame (Fintype.card V)}
     {E : Beacon (Fintype.card V)} (hrep : ReportEntry r y j p Φ E)

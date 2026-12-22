@@ -8,12 +8,12 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
 Three validators, `Δ = 1`. Validator `0` is honest, asleep until `16`, and is the only C1 seat of
 every slot; validators `1` and `2` are faulty from time `0` and form an FG supermajority
 (`q = 2`). The faulty proposer `1` builds `B` (slot 1, self-built, digest `7`), signs its envelope,
-and builds `C` (slot 2, binding `B` FULL), `D` and `E` (slots 3 and 4), which carry the faulty
-FG attestations that justify and then finalize `C`. One unsigned delivery at `16` carries
-everything, including an unsigned sample of `B`'s payload, which honest nodes ignore. This file
-holds the parameters, the FG stores after each block, the AC facts before the node rejoins, and
-the run with its validity; `G5Rejection.Counterexample` evaluates the node and states the
-counterexample.
+and builds `C` (slot 2, binding `B` FULL and carrying that envelope), `D` and `E` (slots 3 and 4),
+which carry the faulty FG attestations that justify and then finalize `C`. One unsigned delivery at
+`16` carries everything, including an unsigned sample of `B`'s payload, which honest nodes ignore.
+This file holds the parameters, the FG stores after each block, the AC facts before the node
+rejoins, and the run with its validity; `G5Rejection.Counterexample` evaluates the node and states
+the counterexample.
 
 The beacon inputs of `B` and `C` encode a transaction list `xs`, which every definition here takes
 as a parameter. Its default `[]` gives the counterexample's run, where every input is
@@ -106,44 +106,39 @@ def gp : FG.FGParams := ⟨3, by decide, 6, 0, .stock 3 (by decide)⟩
 theorem gp_eq : sp3.toParams.fg = gp := rfl
 abbrev σ0 : FG.ChainState N := FG.ChainState.init gp
 
-noncomputable def σB := (gp.stateTransition σ0 bB.fgView).getD σ0
-noncomputable def σC := (gp.stateTransition σB bC.fgView).getD σ0
-noncomputable def σD := (gp.stateTransition σC bD.fgView).getD σ0
-noncomputable def σE := (gp.stateTransition σD bE.fgView).getD σ0
+noncomputable def σB (xs : List Tx := []) : FG.ChainState sp3.n :=
+  (gp.stateTransition σ0 (bB xs).fgView).getD σ0
+noncomputable def σC (xs : List Tx := []) : FG.ChainState sp3.n :=
+  (gp.stateTransition (σB xs) (bC xs).fgView).getD σ0
+noncomputable def σD (xs : List Tx := []) : FG.ChainState sp3.n :=
+  (gp.stateTransition (σC xs) bD.fgView).getD σ0
+noncomputable def σE (xs : List Tx := []) : FG.ChainState sp3.n :=
+  (gp.stateTransition (σD xs) bE.fgView).getD σ0
 
-theorem tB : gp.stateTransition σ0 bB.fgView = some σB := by
-  unfold σB; cases h : gp.stateTransition σ0 bB.fgView
-  · exact absurd h (by decide +kernel)
-  · rfl
-theorem tC : gp.stateTransition σB bC.fgView = some σC := by
-  unfold σC; cases h : gp.stateTransition σB bC.fgView
-  · exact absurd h (by decide +kernel)
-  · rfl
-theorem tD : gp.stateTransition σC bD.fgView = some σD := by
-  unfold σD; cases h : gp.stateTransition σC bD.fgView
-  · exact absurd h (by decide +kernel)
-  · rfl
-theorem tE : gp.stateTransition σD bE.fgView = some σE := by
-  unfold σE; cases h : gp.stateTransition σD bE.fgView
-  · exact absurd h (by decide +kernel)
-  · rfl
+private theorem some_getD {α : Type} {o : Option α} {a : α} (h : o.isSome = true) :
+    o = some (o.getD a) := by cases o <;> simp_all
 
-@[simp] theorem σE_h : σE.h = 4 := by decide +kernel
-@[simp] theorem σE_J : σE.J = 4 := by decide +kernel
-@[simp] theorem σE_hj : σE.hj = 3 := by decide +kernel
-@[simp] theorem σE_F : σE.F = 3 := by decide +kernel
-@[simp] theorem σD_h : σD.h = 3 := by decide +kernel
-@[simp] theorem σD_J : σD.J = 3 := by decide +kernel
-@[simp] theorem σD_hj : σD.hj = 2 := by decide +kernel
-@[simp] theorem σD_F : σD.F = 0 := by decide +kernel
-@[simp] theorem σC_h : σC.h = 2 := by decide +kernel
-@[simp] theorem σC_J : σC.J = 0 := by decide +kernel
-@[simp] theorem σC_hj : σC.hj = 1 := by decide +kernel
-@[simp] theorem σC_F : σC.F = 0 := by decide +kernel
-@[simp] theorem σB_h : σB.h = 1 := by decide +kernel
-@[simp] theorem σB_J : σB.J = 0 := by decide +kernel
-@[simp] theorem σB_hj : σB.hj = 0 := by decide +kernel
-@[simp] theorem σB_F : σB.F = 0 := by decide +kernel
+theorem tB : gp.stateTransition σ0 (bB xs).fgView = some (σB xs) := some_getD (by cbv)
+theorem tC : gp.stateTransition (σB xs) (bC xs).fgView = some (σC xs) := some_getD (by cbv)
+theorem tD : gp.stateTransition (σC xs) bD.fgView = some (σD xs) := some_getD (by cbv)
+theorem tE : gp.stateTransition (σD xs) bE.fgView = some (σE xs) := some_getD (by cbv)
+
+@[simp] theorem σE_h : (σE xs).h = 4 := by cbv
+@[simp] theorem σE_J : (σE xs).J = 4 := by cbv
+@[simp] theorem σE_hj : (σE xs).hj = 3 := by cbv
+@[simp] theorem σE_F : (σE xs).F = 3 := by cbv
+@[simp] theorem σD_h : (σD xs).h = 3 := by cbv
+@[simp] theorem σD_J : (σD xs).J = 3 := by cbv
+@[simp] theorem σD_hj : (σD xs).hj = 2 := by cbv
+@[simp] theorem σD_F : (σD xs).F = 0 := by cbv
+@[simp] theorem σC_h : (σC xs).h = 2 := by cbv
+@[simp] theorem σC_J : (σC xs).J = 0 := by cbv
+@[simp] theorem σC_hj : (σC xs).hj = 1 := by cbv
+@[simp] theorem σC_F : (σC xs).F = 0 := by cbv
+@[simp] theorem σB_h : (σB xs).h = 1 := by cbv
+@[simp] theorem σB_J : (σB xs).J = 0 := by cbv
+@[simp] theorem σB_hj : (σB xs).hj = 0 := by cbv
+@[simp] theorem σB_F : (σB xs).F = 0 := by cbv
 
 /-! ## FG stores -/
 
@@ -169,21 +164,21 @@ theorem st0_blocks (r : Nat) : st0.blocks r = if r = 0 then some bG else none :=
 noncomputable def st1 (xs : List Tx := []) : St :=
   { st0 with
     blocks := Function.update st0.blocks 2 (some (bB xs))
-    «σ» := Function.update st0.σ 2 σB }
+    «σ» := Function.update st0.σ 2 (σB xs) }
 noncomputable def st2 (xs : List Tx := []) : St :=
   { st1 xs with
     blocks := Function.update (st1 xs).blocks 3 (some (bC xs))
-    «σ» := Function.update (st1 xs).σ 3 σC
+    «σ» := Function.update (st1 xs).σ 3 (σC xs)
     hmax := 2, J := bG, hj := 1 }
 noncomputable def st3 (xs : List Tx := []) : St :=
   { st2 xs with
     blocks := Function.update (st2 xs).blocks 4 (some bD)
-    «σ» := Function.update (st2 xs).σ 4 σD
+    «σ» := Function.update (st2 xs).σ 4 (σD xs)
     hmax := 3, J := (bC xs), hj := 2 }
 noncomputable def st4 (xs : List Tx := []) : St :=
   { st3 xs with
     blocks := Function.update (st3 xs).blocks 5 (some bE)
-    «σ» := Function.update (st3 xs).σ 5 σE
+    «σ» := Function.update (st3 xs).σ 5 (σE xs)
     hmax := 4, J := bD, hj := 3, F := (bC xs) }
 
 /-- The store after `k` of the four blocks, with any attestation pool. -/
@@ -247,7 +242,7 @@ theorem blk_ne {X Y : Blk} (h : X.root ≠ Y.root) : X ≠ Y := fun e => h (e �
 theorem onBlock_B (as : List (FG.Att sp3.n)) :
     ∃ st', ({ st0 with atts := as } : St).onBlock (bB xs) = some st' ∧ StoreIs xs 1 st' := by
   have hG : bG ∈ ({ st0 with atts := as } : St).tree := rfl
-  rw [onBlock_some (b := bB xs) (pr := 0) (σ' := σB) rfl rfl (by simp [st0_blocks])
+  rw [onBlock_some (b := bB xs) (pr := 0) (σ' := σB xs) rfl rfl (by simp [st0_blocks])
     (anc_tail Relation.ReflTransGen.refl (Set.mem_insert_of_mem _ hG) (Set.mem_insert _ _) rfl) tB]
   refine ⟨_, rfl, storeIs_addAtts ⟨as, ?_⟩ _⟩
   classical
@@ -285,7 +280,7 @@ theorem sanc_C_D {st : St} (h3 : st.blocks 3 = some (bC xs)) (h4 : st.blocks 4 =
     st.Anc (bC xs) bD := anc_C_D h3 h4
 
 theorem hvd_C {st : St} (h3 : st.blocks 3 = some (bC xs)) (h4 : st.blocks 4 = some bD)
-    (h5 : st.blocks 5 = some bE) (hσ : st.σ 5 = σE) (hm : st.hmax ≤ 4) :
+    (h5 : st.blocks 5 = some bE) (hσ : st.σ 5 = σE xs) (hm : st.hmax ≤ 4) :
     st.HasViableDescendant (bC xs) :=
   ⟨bE, h5, anc_C_E h3 h4 h5, Or.inl (by rw [show bE.root = 5 from rfl, hσ, σE_h]; exact hm)⟩
 
@@ -296,10 +291,10 @@ theorem onBlock_C (as : List (FG.Att sp3.n)) :
   classical
   have h0 : ({ st1 xs with atts := as } : St).blocks 0 = some bG := by simp [st1, st0_blocks]
   have h2 : ({ st1 xs with atts := as } : St).blocks 2 = some (bB xs) := by simp [st1]
-  rw [onBlock_some (b := bC xs) (pr := 2) (σ' := σC) rfl (by simp [st1, st0_blocks])
+  rw [onBlock_some (b := bC xs) (pr := 2) (σ' := σC xs) rfl (by simp [st1, st0_blocks])
     (by rw [h2]; simp)
     (anc_G_C (Set.mem_insert_of_mem _ h0) (Set.mem_insert_of_mem _ h2)
-      (Set.mem_insert _ _)) (by simp only [st1]; exact tC)]
+      (Set.mem_insert _ _)) (by simp only [st1]; exact tC (xs := xs))]
   refine ⟨_, rfl, storeIs_addAtts ⟨as, ?_⟩ _⟩
   unfold Store.updateFinality
   simp [Store.LexLt, st0_blocks, Function.update_of_ne, st1, st2, stk]
@@ -310,9 +305,9 @@ theorem onBlock_D (as : List (FG.Att sp3.n)) :
   have h0 : ({ st2 xs with atts := as } : St).blocks 0 = some bG := by simp [st2, st1, st0_blocks]
   have h2 : ({ st2 xs with atts := as } : St).blocks 2 = some (bB xs) := by simp [st2, st1]
   have h3 : ({ st2 xs with atts := as } : St).blocks 3 = some (bC xs) := by simp [st2]
-  rw [onBlock_some (pr := 3) (σ' := σD) rfl (by simp [st2, st1, st0_blocks]) (by rw [h3]; simp)
+  rw [onBlock_some (pr := 3) (σ' := σD xs) rfl (by simp [st2, st1, st0_blocks]) (by rw [h3]; simp)
     (anc_G_D (Set.mem_insert_of_mem _ h0) (Set.mem_insert_of_mem _ h2)
-      (Set.mem_insert_of_mem _ h3) (Set.mem_insert _ _)) (by simp only [st2]; exact tD)]
+      (Set.mem_insert_of_mem _ h3) (Set.mem_insert _ _)) (by simp only [st2]; exact tD (xs := xs))]
   refine ⟨_, rfl, storeIs_addAtts ⟨as, ?_⟩ _⟩
   unfold Store.updateFinality
   simp [Store.LexLt, st0_blocks, Function.update_of_ne, st1, st2, st3, stk, sanc_G_C (xs := xs)]
@@ -325,16 +320,16 @@ theorem onBlock_E (as : List (FG.Att sp3.n)) :
   have h2 : ({ st3 xs with atts := as } : St).blocks 2 = some (bB xs) := by simp [st3, st2, st1]
   have h3 : ({ st3 xs with atts := as } : St).blocks 3 = some (bC xs) := by simp [st3, st2]
   have h4 : ({ st3 xs with atts := as } : St).blocks 4 = some bD := by simp [st3]
-  rw [onBlock_some (pr := 4) (σ' := σE) rfl (by simp [st3, st2, st1, st0_blocks])
+  rw [onBlock_some (pr := 4) (σ' := σE xs) rfl (by simp [st3, st2, st1, st0_blocks])
     (by rw [h4]; simp)
     (anc_G_E (Set.mem_insert_of_mem _ h0) (Set.mem_insert_of_mem _ h2)
       (Set.mem_insert_of_mem _ h3) (Set.mem_insert_of_mem _ h4) (Set.mem_insert _ _))
-    (by simp only [st3]; exact tE)]
+    (by simp only [st3]; exact tE (xs := xs))]
   refine ⟨_, rfl, storeIs_addAtts ⟨as, ?_⟩ _⟩
   unfold Store.updateFinality
   simp [Store.LexLt, st0_blocks, Function.update_of_ne, st1, st2, st3, st4, stk,
     sanc_G_D (xs := xs), sanc_G_C (xs := xs), sanc_C_D (xs := xs)]
-  refine hvd_C ?_ ?_ ?_ ?_ ?_ <;> rfl
+  exact hvd_C (xs := xs) rfl rfl rfl (by simp only [Function.update_self]) le_rfl
 
 /-! ## The AC before it rejoins -/
 
@@ -422,21 +417,21 @@ def envP : Envelope N := ⟨k1, 1, 2, 7⟩
 def oB (xs : List Tx := []) : Obj := .mk (.signed k1 (.proposer 1)) (.item (itB xs)) []
 def oP : Obj := .mk (.signed k1 .builder) (.data (.ac (.envelope envP))) []
 def oC (xs : List Tx := []) : Obj :=
-  .mk (.signed k1 (.proposer 2)) (.item (itC xs)) (attsC.map attObj)
+  .mk (.signed k1 (.proposer 2)) (.item (itC xs)) (oP :: attsC.map attObj)
 def oD : Obj := .mk (.signed k1 (.proposer 3)) (.item itD) (attsD.map attObj)
 def oE : Obj := .mk (.signed k1 (.proposer 4)) (.item itE) (attsE.map attObj)
 
 /-- An unsigned sample of `B`'s payload, injected by the adversary; never authentic. -/
 def oS : Obj := .mk .none (.data (.ac (.observation ⟨1, 2, 7⟩))) []
 
-/-- One unsigned delivery carrying everything; its parts are processed `B`, `P`, the sample, `C`,
-`D`, `E`. -/
-def wObj (xs : List Tx := []) : Obj := .mk .none (.data .forwarded) [oE, oD, (oC xs), oS, oP, oB xs]
+/-- One unsigned delivery carrying everything; its parts are processed `B`, the sample, `P` (which
+`C` carries), `C`, `D`, `E`. -/
+def wObj (xs : List Tx := []) : Obj := .mk .none (.data .forwarded) [oE, oD, (oC xs), oS, oB xs]
 
 theorem wObj_parts : (wObj xs).parts = [(wObj xs), oE, attObj (att k1 3 4 (some (2, 3))),
     attObj (att k2 3 4 (some (2, 3))), oD, attObj (att k1 2 3 (some (1, 0))),
-    attObj (att k2 2 3 (some (1, 0))), (oC xs), attObj (att k1 1 0 none), attObj (att k2 1 0 none),
-    oS, oP, oB xs] := rfl
+    attObj (att k2 2 3 (some (1, 0))), (oC xs), oP, attObj (att k1 1 0 none),
+    attObj (att k2 1 0 none), oS, oB xs] := rfl
 
 noncomputable def ds3 (xs : List Tx := []) : List (Wire.Item N × Nat) :=
   digests (P := P3) (hash3 xs) (wObj xs)
@@ -462,8 +457,7 @@ noncomputable def run3 (xs : List Tx := []) : Run F3 env3 where
   submit _ _ := []
   relay _ _ := []
   hash := (hash3 xs)
-  issue q := q.2.2.elim
-  verify _ _ := false
+  proof _ _ _ := 0
 
 noncomputable abbrev R3 (xs : List Tx := []) : (epbsSystem ep3 V3).Run := ⟨env3, (run3 xs)⟩
 

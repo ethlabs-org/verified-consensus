@@ -30,7 +30,8 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 
 open FGProjection.RunCuts in
 /-- **The unlocking views of the slot after a FULL candidate.** -/
-theorem unlock_of_view_full (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
+theorem unlock_of_view_full [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+    (hnc : ¬ (epbsSystem ep V).Excuse r)
     {g aR : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g aR u z)
     {b : Beacon (Fintype.card V)} (hbH : b ∈ HonestBlocks r)
     {requireArrival : Bool}

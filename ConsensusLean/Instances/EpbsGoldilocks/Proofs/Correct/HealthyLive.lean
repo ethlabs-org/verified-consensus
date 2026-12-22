@@ -47,7 +47,7 @@ private theorem final_anchor_of_ready {r : (epbsSystem ep V).Run} {s : Nat}
 open Goldilocks FGProjection.RunCuts in
 /-- The fourth acceptance covers the fixed first anchor at every later ready
 read, using the reader's actual deadline call and the drained horizon. -/
-private theorem final_read_of_window {r : (epbsSystem ep V).Run} {g a z T : Time}
+private theorem final_read_of_window [ep.Stock] {r : (epbsSystem ep V).Run} {g a z T : Time}
     {u i j : Nat} {y : V} {A D : Beacon (Fintype.card V)} (run : HealthyRun r g)
     (dr : DrainedAt ep r g a u z) (prop : HonestProposal r i D)
     (accept : AcceptAt r (r.2.key D.proposer) i D)
@@ -94,7 +94,7 @@ private theorem final_anchor_ne_genesis {r : (epbsSystem ep V).Run} {i : Nat}
 open Goldilocks in
 /-- Compose three exact accepting-call steps and relay the resulting coverage.
 The fourth proposal only needs one further AC delay, not its own close. -/
-private theorem final_read_of_fixed_steps {r : (epbsSystem ep V).Run} {g a z T : Time}
+private theorem final_read_of_fixed_steps [ep.Stock] {r : (epbsSystem ep V).Run} {g a z T : Time}
     {i j k l p q s : Nat} {A B C D : Beacon (Fintype.card V)}
     (run : HealthyRun r g)
     (dr : DrainedAt ep r g a A.slot z) (transfer : ShortHorizonParentTransfer r g a z)
@@ -152,7 +152,8 @@ private theorem final_relay_call {r : (epbsSystem ep V).Run} {g t T : Time} {y :
 open Goldilocks in
 /-- Native assembly of the finalized read from four fixed proposals and their
 adjacent close/acceptance evidence. -/
-private theorem finalized_of_anchor_steps {r : (epbsSystem ep V).Run} {g T : Time} {X : ℕ+}
+private theorem finalized_of_anchor_steps [ep.Stock] {r : (epbsSystem ep V).Run} {g T : Time}
+    {X : ℕ+}
     (reset : ResetHealBudgetSupply ep V) (htimeout : 3 * ep.fgSlots ≤ ep.timeout)
     (run : HealthyRun r g)
     (hp : let S := epbsSystem ep V; let K := epbsContract ep
@@ -350,7 +351,7 @@ theorem healthyLive_of_readPoint (htimeout : 3 * ep.fgSlots ≤ ep.timeout)
 /-- **The `finalized` field of the healed read point from the anchor steps**: the post-heal
 four-anchor window's first proposal reaches every ready finalized read
 (`finalized_of_anchor_steps`), from the reset budget and the final anchor rows. -/
-theorem healthyReadPoint_finalized_of_anchor_steps (reset : ResetHealBudgetSupply ep V)
+theorem healthyReadPoint_finalized_of_anchor_steps [ep.Stock] (reset : ResetHealBudgetSupply ep V)
     (seed : ∀ (r : (epbsSystem ep V).Run) g a z, FinalAnchorSeed r g a z)
     (transfer : ∀ (r : (epbsSystem ep V).Run) g a z, ShortHorizonParentTransfer r g a z)
     (proposal : ∀ (r : (epbsSystem ep V).Run), FinalProposalRows r)
@@ -385,7 +386,7 @@ theorem healthyReadPoint_finalized_of_anchor_steps (reset : ResetHealBudgetSuppl
 
 /-- Assemble healthy liveness without assuming the finalized reader field.
 Only the nonfinal proposal field of `healthy` is used. -/
-theorem healthyLive_of_anchor_steps (htimeout : 3 * ep.fgSlots ≤ ep.timeout)
+theorem healthyLive_of_anchor_steps [ep.Stock] (htimeout : 3 * ep.fgSlots ≤ ep.timeout)
     (reset : ResetHealBudgetSupply ep V)
     (healthy : HealthyReadPoint ep V) (localRead : LocalReadPoint ep V)
     (seed : ∀ (r : (epbsSystem ep V).Run) g a z, FinalAnchorSeed r g a z)

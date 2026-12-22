@@ -77,7 +77,7 @@ private theorem counted_held_early (hv : (epbsSystem ep V).Valid r)
 /-- **The recorded domain carries a refined source.** A high left entry beyond the source
 has a comparable refined row source. The first child binding the carried status is on the
 line to that entry, so it is frozen together with the row's carrier. -/
-theorem statusDomainInput_of_drained_by (hv : (epbsSystem ep V).Valid r)
+theorem statusDomainInput_of_drained_by [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
     {Q : Lock → Nat → Prop} (hC : RefinedCountedBefore r Q) (hCH : CountedHonest r Q)

@@ -109,7 +109,7 @@ the replayed store are comparable with `a` (`hrows`, supplied by the outer lock 
 call frame's finalized root is comparable with `a` (`hF`), the readiness of a FULL `a` that is
 itself the lock target (`hReady`; below a strictly higher target the replayed store supplies it,
 `armed_call_ready_below`), and the stopping witness of a non-PENDING `a` (`hTop`). -/
-theorem outage_armed_call_replay (clean : CleanRun r) {T b₀ b₁ : Time}
+theorem outage_armed_call_replay [ep.Stock] (clean : CleanRun r) {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) {y : V} {j : Nat} (hj : HonestCut r y (j + 1))
     {a : Node} {seed : Lock} (p : Nat) (e : LogEntry (params (Reads.atCut r y j)))
     (he : (eventLog r y j)[p]? = some e)

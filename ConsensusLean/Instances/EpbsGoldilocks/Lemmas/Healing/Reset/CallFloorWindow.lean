@@ -34,7 +34,7 @@ open Goldilocks
 
 /-- **An honest call's finalized block and an honest HEAD's target block lie below one honest
 block**, in a frame window, with no seed. -/
-theorem callFloor_head_common_of_window {lo hi : Time} {M : Nat} {top : Prop}
+theorem callFloor_head_common_of_window [ep.Stock] {lo hi : Time} {M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hW : FrameWindow r lo hi M top J) (hclean : CleanRun r)
     (hmargin :
       ({v | r.2.point.HonestAt (r.2.key v) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
@@ -55,7 +55,7 @@ theorem callFloor_head_common_of_window {lo hi : Time} {M : Nat} {top : Prop}
 
 /-- **An honest call's finalized block is comparable with every honest HEAD's target block** in
 a frame window, with no seed (`callFloor_head_common_of_window`). -/
-theorem callFloor_head_comparable_of_window {lo hi : Time} {M : Nat} {top : Prop}
+theorem callFloor_head_comparable_of_window [ep.Stock] {lo hi : Time} {M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hW : FrameWindow r lo hi M top J) (hclean : CleanRun r)
     (hmargin :
       ({v | r.2.point.HonestAt (r.2.key v) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <

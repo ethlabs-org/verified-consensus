@@ -39,7 +39,7 @@ variable {ep V}
 
 /-- **`SleepyLayer1` from its remaining fields**: event safety is `sleepy_eventSafety` and read
 extension is the Sleepy invariant's (`sleepyInvariant_of_sleepy`). -/
-theorem sleepyLayer1_of_rest (h : SleepyLayer1Rest ep V) : SleepyLayer1 ep V where
+theorem sleepyLayer1_of_rest [ep.Stock] (h : SleepyLayer1Rest ep V) : SleepyLayer1 ep V where
   frames := h.frames
   EventSafety := fun _ hrun hsvc hfr => sleepy_eventSafety hrun hsvc hfr
   OutputProvenance := h.OutputProvenance

@@ -54,7 +54,7 @@ namespace Consensus.EpbsGoldilocks
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 /-- **A pre-base origin of a live stored lock is below a healed carrier.** -/
-theorem prebaseLock_carrier_of_drained (hclean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem prebaseLock_carrier_of_drained [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
@@ -138,7 +138,7 @@ block `E` of that store named by a row above the reset height of a horizon-hones
 the store, is below `X`, or above `X` through the child of `X` binding `x`'s status: the row is
 sourced by a reset-family lock (`attSourcedByLockBy_resetHigh`), whose effective target is
 comparable with `x′` (`healedQ_compatible`). -/
-theorem healedLine_row (hclean : CleanRun r) [Nonempty V] {g aR z b : Time} {u : Nat}
+theorem healedLine_row [ep.Stock] (hclean : CleanRun r) [Nonempty V] {g aR z b : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) (hSt : EffStatusCarried r (ResetSources r g z) z)
     {P : Node → Nat → Prop} (hCC : CarriedOn r g z b z P)
     (hS : SameSlotConfirmationsComparable r b z P) {x x' : Node}
@@ -230,7 +230,7 @@ and `X` as in `healedLine_row`, `X` above the reset height, and the reader's flo
 so it is below `X` or above it through the child binding `x`'s status, and a floor strictly
 above `X` on that line would cover `x`; a lower justification puts the floor below `X` (G1.2,
 `F_anc_of_hj_lt_of_safe`). -/
-theorem healedLine_floor (hclean : CleanRun r) [Nonempty V] {g aR z b : Time} {u : Nat}
+theorem healedLine_floor [ep.Stock] (hclean : CleanRun r) [Nonempty V] {g aR z b : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) (hSt : EffStatusCarried r (ResetSources r g z) z)
     {P : Node → Nat → Prop} (hCC : CarriedOn r g z b z P)
     (hS : SameSlotConfirmationsComparable r b z P) {x x' : Node}
@@ -305,7 +305,7 @@ open Goldilocks FGProjection.RunCuts in
 for a FULL or EMPTY `x` is `X` itself or lies above the child of `X` binding `x`'s status: the
 height cases of `castWalkDomain`, with every high self-entry the chain left below `X` or on that
 line (`healedLine_row` on its exact honest row, `cast_left_entry_row`). -/
-theorem healedLine_viable (hclean : CleanRun r) [Nonempty V] {g aR z b : Time} {u : Nat}
+theorem healedLine_viable [ep.Stock] (hclean : CleanRun r) [Nonempty V] {g aR z b : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z) (hSt : EffStatusCarried r (ResetSources r g z) z)
     {P : Node → Nat → Prop} (hCC : CarriedOn r g z b z P)
     (hS : SameSlotConfirmationsComparable r b z P) {x x' : Node}
@@ -396,7 +396,8 @@ read's slot, held FULL when one slot old, and payload-ready when FULL and a viab
 floor does not cover `x`, the floor is below `x`, `x` is rooted in the raw frame, comparable with
 the anchor, and the walk from the anchor to `x` has domain and splits: the floor is below `X`
 (`healedLine_floor`), and `X` has a viable descendant on `x`'s line (`healedLine_viable`). -/
-theorem laterWalk_of_healedQ (hclean : CleanRun r) [Nonempty V] {g aR z b : Time} {u : Nat}
+theorem laterWalk_of_healedQ [ep.Stock] (hclean : CleanRun r) [Nonempty V] {g aR z b : Time}
+    {u : Nat}
     (hD : DrainedAt ep r g aR u z) (hSt : EffStatusCarried r (ResetSources r g z) z)
     {P : Node → Nat → Prop} (hCC : CarriedOn r g z b z P)
     (hS : SameSlotConfirmationsComparable r b z P) {x x' : Node}

@@ -501,7 +501,7 @@ The lock's counted ballot, cast inside the window, has a viable descendant `W` o
 store (`emitted_target_viable_descendant`); the window puts every honest call's finalized block
 below `W` without the caster holding `W` (`floor_anc_of_frameWindow`); so the finalized block and
 `P` are two ancestors of `W`. Uses no induction fact. -/
-theorem fgAtCast_of_writtenAny (hv : (epbsSystem ep V).Valid r)
+theorem fgAtCast_of_writtenAny [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {lo hi : Time} {M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hW : FrameWindow r lo hi M top J) (hclean : CleanRun r)
     (hmargin :

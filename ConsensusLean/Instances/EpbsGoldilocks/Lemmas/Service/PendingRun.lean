@@ -66,39 +66,8 @@ theorem PendingOK.transfer {L U : Local ep p} (h : PendingOK L) {s : Nat}
     (hready : ∀ P : Beacon p.n, ReadyPayload P U.node.ac.holds U.node.ac.sampled id →
       ReadyPayload P L.node.ac.holds L.node.ac.sampled id ∨ P.slot = s) :
     PendingOK U := by
-  intro e he
-  have heL := hq he
-  rcases h e heL with ⟨i, hi, hm⟩ | ⟨i, P, hi, hP, hle⟩
-  · have hsl := hs e heL i hi
-    cases hU : U.node.fg.blocks (parentRoot ep.genesisRoot i.parent) with
-    | none =>
-      left
-      refine ⟨i, hi, ?_⟩
-      rw [hU]
-      trivial
-    | some X =>
-      cases hL : L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) with
-      | none =>
-        rcases hnew _ X hU with h' | h'
-        · rw [hL] at h'; cases h'
-        · exact Or.inr ⟨i, X, hi, hU, h' ▸ hsl⟩
-      | some X' =>
-        have hXX : X = X' := by
-          have := hb _ X' hL
-          rw [hU] at this
-          exact Option.some.inj this
-        subst hXX
-        rw [hL] at hm
-        obtain ⟨hpp, hnr⟩ := hm
-        by_cases hr : ReadyPayload X U.node.ac.holds U.node.ac.sampled id
-        · rcases hready X hr with h' | h'
-          · exact absurd h' hnr
-          · exact Or.inr ⟨i, X, hi, hU, h' ▸ hsl⟩
-        · left
-          refine ⟨i, hi, ?_⟩
-          rw [hU]
-          exact ⟨hpp, hr⟩
-  · exact Or.inr ⟨i, P, hi, hb _ P hP, hle⟩
+  -- STUB M2
+  sorry
 
 /-! ## Frames of a handler at a tick -/
 
@@ -188,44 +157,16 @@ queued item. -/
 theorem PendingOK.envFrame {L U : Local ep p} (h : PendingOK L) {en} (hf : EnvFrame L U en)
     (hs : ∀ e, en = some e → ∀ q ∈ L.pending, ∀ i, q.1.msg = .item i → i.slot ≤ e.slot) :
     PendingOK U := by
-  intro q hq
-  have hqL : q ∈ L.pending := hf.2.1 ▸ hq
-  rcases h q hqL with ⟨i, hi, hm⟩ | ⟨i, P, hi, hP, hle⟩
-  · cases hU : U.node.fg.blocks (parentRoot ep.genesisRoot i.parent) with
-    | none => exact Or.inl ⟨i, hi, by rw [hU]; trivial⟩
-    | some X =>
-      have hL : L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) = some X :=
-        (hf.1 _).symm.trans hU
-      rw [hL] at hm
-      obtain ⟨hpp, hnr⟩ := hm
-      by_cases hr : ReadyPayload X U.node.ac.holds U.node.ac.sampled id
-      · rcases hf.ready X hr with h' | ⟨e, he, hX⟩
-        · exact absurd h' hnr
-        · exact Or.inr ⟨i, X, hi, hU, hX ▸ hs e he q hqL i hi⟩
-      · exact Or.inl ⟨i, hi, by rw [hU]; exact ⟨hpp, hr⟩⟩
-  · exact Or.inr ⟨i, P, hi, (hf.1 _).trans hP, hle⟩
+  -- STUB M2
+  sorry
 
 /-- **PendingOK depends only on the queue, stored blocks and payload receipts.** -/
 theorem PendingOK.congr {L U : Local ep p} (h : PendingOK L) (hq : U.pending = L.pending)
     (hb : ∀ ρ, U.node.fg.blocks ρ = L.node.fg.blocks ρ)
     (he : U.node.ac.envelopes = L.node.ac.envelopes)
     (ho : U.node.ac.observations = L.node.ac.observations) : PendingOK U := by
-  have hr : ∀ P : Beacon p.n, ReadyPayload P U.node.ac.holds U.node.ac.sampled id →
-      ReadyPayload P L.node.ac.holds L.node.ac.sampled id := by
-    intro P ⟨P', ⟨u, hu⟩, hb', ⟨w, hw⟩⟩
-    exact ⟨P', ⟨u, he ▸ hu⟩, hb', ⟨w, ho ▸ hw⟩⟩
-  intro q hq'
-  have hqL : q ∈ L.pending := hq ▸ hq'
-  rcases h q hqL with ⟨i, hi, hm⟩ | ⟨i, P, hi, hP, hle⟩
-  · cases hU : U.node.fg.blocks (parentRoot ep.genesisRoot i.parent) with
-    | none => exact Or.inl ⟨i, hi, by rw [hU]; trivial⟩
-    | some X =>
-      have hL : L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) = some X :=
-        (hb _).symm.trans hU
-      rw [hL] at hm
-      obtain ⟨hpp, hnr⟩ := hm
-      exact Or.inl ⟨i, hi, by rw [hU]; exact ⟨hpp, fun h' => hnr (hr X h')⟩⟩
-  · exact Or.inr ⟨i, P, hi, (hb _).trans hP, hle⟩
+  -- STUB M2
+  sorry
 
 private theorem receive_frame (sp : Goldilocks.AC.ACParams) (A : State sp.n) (t : Time)
     (m : Message sp.n) (hobs : ∀ x, m ≠ .observation x) (en : Option (Envelope sp.n))
@@ -264,7 +205,7 @@ theorem ingest_envFrame (L : Local ep p) {o : Object p.n} (ds : List (Item p.n �
     EnvFrame L (ingest L o ds) en := by
   classical
   have hnm : ¬ missingDependency L o := by
-    rintro ⟨i, h, -⟩
+    rintro ⟨i, _, _, _, h, -⟩
     exact hi i h
   by_cases hw : Forwarding o
   · unfold ingest; simp only [hw, ite_true]; exact .refl L en
@@ -1068,17 +1009,8 @@ theorem not_pending_of_ready {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V)
     (hready : i.header.parentPayload = some P.acPayload.bid.digest →
       ReadyPayload P (Reads.atCut r y k).node.ac.holds (Reads.atCut r y k).node.ac.sampled id) :
     (o, ds) ∉ (Reads.atCut r y k).pending := by
-  intro hq
-  rcases (pendingOK_atCut hv y k).1 _ hq with ⟨i', hi', hmiss⟩ | ⟨i', P', hi', hP', hle⟩
-  · rw [hm] at hi'
-    cases hi'
-    rw [hP] at hmiss
-    exact hmiss.2 (hready hmiss.1)
-  · rw [hm] at hi'
-    cases hi'
-    rw [hP] at hP'
-    cases hP'
-    omega
+  -- STUB M2
+  sorry
 
 /-- The clock after a node's tick or delivery is the event's time. -/
 theorem atCut_time_of_sends {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)

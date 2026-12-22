@@ -348,7 +348,7 @@ open Goldilocks in
 the actual parent `Pr` read by the proposal call carries the bound: the anchor reaches
 `H + 2` if `Pr` already has it, or if `Pr` is at `H + 1`, its entry is a full FG timeout
 old, and a quorum of rows for that entry was processed at earlier events. -/
-theorem anchor_height_of_parent_rows {i : Nat} {B : Beacon (Fintype.card V)} (H : Nat)
+theorem anchor_height_of_parent_rows [ep.Stock] {i : Nat} {B : Beacon (Fintype.card V)} (H : Nat)
     (hB : Proposed ep r i B) (hpos : 0 < B.slot)
     (ha : AcceptAt r (r.2.key B.proposer) i B) :
     let y := r.2.key B.proposer
@@ -554,7 +554,8 @@ theorem signAt_attest {x : V} {k : Nat} {a : FG.Att (Fintype.card V)} (hs : Sign
 open Goldilocks in
 /-- The finality pair of a logged signature names a self-entry below the signed entry, in the
 signer's store before the attempt. -/
-theorem signAt_fin_entry {x : V} {k : Nat} {a : FG.Att (Fintype.card V)} (hs : SignAt r x k a)
+theorem signAt_fin_entry [ep.Stock] {x : V} {k : Nat} {a : FG.Att (Fintype.card V)}
+    (hs : SignAt r x k a)
     {h T : Nat} (hfin : a.fin = some (h, T)) :
     ∃ q, ∃ J ∈ (fgBeforeCall r x k q).tree, ∃ X ∈ (fgBeforeCall r x k q).tree,
       X.root = a.T ∧ ((fgBeforeCall r x k q).σ X.root).h = a.h ∧
@@ -579,7 +580,7 @@ open Goldilocks in
 /-- A horizon-honest signature above `H` whose finality pair is at height `h` names, in that
 pair, the entry `E` of height `h` on the carrier's line, read in a later cut of the signer
 that holds `E ⪯ Q`. -/
-theorem fin_pair_on_line {H : Nat} {Q : Beacon (Fintype.card V)} {K : Nat}
+theorem fin_pair_on_line [ep.Stock] {H : Nat} {Q : Beacon (Fintype.card V)} {K : Nat}
     (hT : HighTargetsOnLine r H Q K) {x : V} (hx : r.2.point.HonestAt x r.2.horizon)
     {k c' : Nat} (hkK : k < K) (hkc : k < c') (hc' : c' ≤ r.2.events.length)
     {a : FG.Att (Fintype.card V)} (hs : SignAt r x k a) (hah : H < a.h) {h T : Nat}
@@ -607,7 +608,7 @@ open Goldilocks in
 a horizon-honest node's record at a cut `c` has its targets, timeouts and locks at a height
 `h` above `H` naming the entry `E` of height `h` on the line of `Q`, measured in a later cut
 of the same node that holds `E ⪯ Q`. -/
-theorem record_on_line {H : Nat} {Q : Beacon (Fintype.card V)} {K : Nat}
+theorem record_on_line [ep.Stock] {H : Nat} {Q : Beacon (Fintype.card V)} {K : Nat}
     (hT : HighTargetsOnLine r H Q K) {x : V} (hx : r.2.point.HonestAt x r.2.horizon)
     {c c' : Nat} (hcc : c ≤ c') (hc' : c' ≤ r.2.events.length) (hcK : c ≤ K)
     {E : Beacon (Fintype.card V)}
@@ -653,7 +654,7 @@ above `H` whose target is the entry `E`, held with `E ⪯ Q` at any later cut `c
 is a target vote by
 the signer's key, and when that entry's previous height is justified above `H` it carries
 the finality pair `(hj, J)`. -/
-theorem signAt_normal {H : Nat} {Q : Beacon (Fintype.card V)} {K : Nat}
+theorem signAt_normal [ep.Stock] {H : Nat} {Q : Beacon (Fintype.card V)} {K : Nat}
     (hT : HighTargetsOnLine r H Q K) {x : V} (hx : r.2.point.HonestAt x r.2.horizon)
     {k : Nat} {a : FG.Att (Fintype.card V)} (hs : SignAt r x k a) (hkK : k ≤ K)
     {c' : Nat} (hkc : k < c') (hc' : c' ≤ r.2.events.length) {E : Beacon (Fintype.card V)}

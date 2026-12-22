@@ -19,7 +19,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 /-- Finality only queries comparison against high fast attestation sources. Their label floor
 comes from the release, not from the cast; in particular this does not assert that their
 counted ballots are in the warm window. -/
-theorem statusFinalCase_of_resetFast (hv : (epbsSystem ep V).Valid r)
+theorem statusFinalCase_of_resetFast [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z)
     (hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V)
@@ -38,7 +38,7 @@ theorem statusFinalCase_of_resetFast (hv : (epbsSystem ep V).Valid r)
 
 /-- Compare finality witnesses by the carry to the later source's counted ballot. Only
 fast attestation witnesses enter this comparison, including when the carried source is slow. -/
-theorem statusFinalCase_of_resetFast_carry (hv : (epbsSystem ep V).Valid r)
+theorem statusFinalCase_of_resetFast_carry [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedAt ep r g aR u z)
     (hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V)

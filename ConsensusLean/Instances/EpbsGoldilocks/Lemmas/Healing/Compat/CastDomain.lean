@@ -264,7 +264,7 @@ theorem cast_frozen_witness_of_counted (hv : (epbsSystem ep V).Valid r)
 
 /-- **The recorded domain at an honest HEAD cast.** Earlier row sources relay before freeze;
 same-slot rows can instead use a current-slot carrier in the actual cast store. -/
-theorem cast_walk_domain_of_rows (hv : (epbsSystem ep V).Valid r)
+theorem cast_walk_domain_of_rows [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hnet : NetService r g z)
     {v : V} {j : Nat} {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
     {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a)
@@ -1049,7 +1049,7 @@ theorem cast_rows_of_slot_start_proposal (hv : (epbsSystem ep V).Valid r)
 
 /-- **The frozen line input to the joint carry.** The row family supplies the same-slot
 carriers; rows from earlier slots instead get their carriers by relay. -/
-theorem castWalkDomain_of_drained (hv : (epbsSystem ep V).Valid r)
+theorem castWalkDomain_of_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} : CastWalkDomain r g z := by
   apply castWalkDomain_iff.mpr
   intro aR u hD a j ha hjz hg q hq hqa hqh A hA st hr hf hlo hhi
