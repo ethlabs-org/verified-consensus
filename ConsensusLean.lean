@@ -571,6 +571,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealedSafe
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealthyLive
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Laws
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OfflineRows
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageFirstRestoredCast
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageHolderCastResolved
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageInteriorSlow

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Persists
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.RestoredCastService
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
@@ -507,7 +508,8 @@ private theorem restored_cast_prev_slot {T b₀ b₁ : Time} (hout : OutagePolic
 open Classical in
 /-- The restored predecessor supplies domain and FULL readiness in the emitting walk,
 not just in the indexed call's pre-state. The walk must be tied to the same entry. -/
-theorem restored_cast_walk_domain_ready [ep.Stock] (clean : CleanRun r) {T b₀ b₁ : Time}
+theorem restored_cast_walk_domain_ready (clean : CleanRun r) (hfail : FaultyShort r)
+    {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁)
     (post : PostStopService r b₁) {v u : HeadVote (Fintype.card V)} {i p j : Nat}
     {q : Tally (Fintype.card V)} {P : Node}
@@ -518,14 +520,7 @@ theorem restored_cast_walk_domain_ready [ep.Stock] (clean : CleanRun r) {T b₀ 
     (path : RunExtends r P u.target) (fast : OutageLiveFastCompatible r P i)
     (above : Extends q.frame ⟨q.frame.F.root, .pending⟩ P)
     (pre : ACServiceBefore r b₀) {σ : Nat} (origin : OriginBy r b₀ σ P)
-    (rowsAll : ∀ x n p', n ≤ i → HonestCut r x (n + 1) →
-      ∀ Y ∈ (fgBeforeCall r x n p').tree, ∀ row ∈ Y.fgPayload,
-        r.2.point.HonestAt (r.2.key row.val) (r.2.cutTime (n + 1)) →
-        CompatibleNodes r P ⟨row.T, .pending⟩)
-    (rowsRun : ∀ (row : Goldilocks.FG.Att (Fintype.card V)) (j : Nat) (t : Time)
-      (o : Wire.Object (Fintype.card V)), j < i → r.2.SendsAt (r.2.key row.val) j t →
-      o ∈ r.2.releasesAt j → o.msg = .data (.fg row) →
-      r.2.point.HonestAt (r.2.key row.val) (evtTime r j) → CompatibleNodes r P ⟨row.T, .pending⟩)
+    (rows : ∀ row, HonestRow r i row → CompatibleNodes r P ⟨row.T, .pending⟩)
     (carry : ∀ (w c : HeadVote (Fintype.card V)) (k m : Nat), EmittedAt r w k →
       w.slot = u.slot + 1 → EmittedAt r c m → c.slot = u.slot →
       let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
@@ -566,11 +561,11 @@ theorem restored_cast_walk_domain_ready [ep.Stock] (clean : CleanRun r) {T b₀ 
   have early := restored_cast_origin_line_before_freeze clean hout pre post hq hqv cast slot awake
     restore origin floor hKeep
   have scored := restored_slot_scored clean hout pre post restore carry
-  have timing := restored_cast_named_line_before_freeze clean hout post hq hqv cast slot awake
+  have timing := restored_cast_named_line_before_freeze clean hfail hout post hq hqv cast slot awake
     restore fast floor hKeep (fun hearly _ hBx hBxr hBxv =>
-      restored_early_timing clean hout pre post hq hqv cast slot awake restore
-        (by rw [← slot]; exact hearly) rowsAll (fun w k qw _ => scored w k qw) floor hKeep
-        hBx hBxr hBxv rowsRun)
+      restored_early_timing clean hfail hout pre post hq hqv cast slot awake restore
+        (by rw [← slot]; exact hearly) rows (fun w k qw _ => scored w k qw) floor hKeep
+        hBx hBxr hBxv)
   -- the predecessor's target block, held before the freeze
   obtain ⟨Q, hQ, hQa, hhon⟩ := emittedAt_iff.mp prior
   obtain ⟨send, time, _, hdeadline⟩ := head_cast_sends hv hQ hQa
@@ -773,8 +768,8 @@ set_option linter.unusedVariables false in
 open Classical in
 /-- The restored cast line and the three strict-cut lines are proved together at the
 origin, and then restricted to the source read below that origin. -/
-theorem outage_post_window_carry_and_lines [ep.Stock] {r : (epbsSystem ep V).Run} {T b₀ b₁ x}
-    (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁)
+theorem outage_post_window_carry_and_lines {r : (epbsSystem ep V).Run} {T b₀ b₁ x}
+    (clean : CleanRun r) (hfail : FaultyShort r) (hout : OutagePolicy r T b₀ b₁)
     (pre : ACServiceBefore r b₀) (post : PostStopService r b₁) (hx : ReadyRead ep r x T)
     (kernel : PrefixKernel r b₀) {σ : Nat} {P : Node}
     (origin : OriginBy r b₀ σ P) (sourceStart : 4 * r.1.ΔAC * σ ≤ T)
@@ -839,9 +834,10 @@ theorem outage_post_window_carry_and_lines [ep.Stock] {r : (epbsSystem ep V).Run
           (congrArg (r.2.point.HonestAt (r.2.key v.signer)) ht).mpr hon⟩
       rw [hP]
       exact genesis_le_of_emitted_target hv hem ⟨_, honestBlocks_of_cut hv hj hB, .refl⟩
-    exact outage_holder_cast_of_writer clean hout hn kernel origin self sourceStart genesis line
+    exact outage_holder_cast_of_writer clean hfail hout hn kernel origin self sourceStart genesis
+      line
       (fun _ hk => fast.mono hk) hem hz
-      (outage_holder_writer_of_window clean hout hn pre kernel origin self sourceStart genesis
+      (outage_holder_writer_of_window clean hfail hout hn pre kernel origin self sourceStart genesis
         hP line (fun _ hk => fast.mono hk) hem stop (hs.trans expires) hz awake honest)
   have stepLate (n : Nat)
       (prev : ∀ i < n, ∀ v, EmittedAt r v i → good v i → RunExtends r P v.target)
@@ -862,7 +858,7 @@ theorem outage_post_window_carry_and_lines [ep.Stock] {r : (epbsSystem ep V).Run
         rw [htime]; exact honestTime⟩
     obtain ⟨p, e, ℓ, W, log, cut, cast, frame, joined, delta, qs, views, preH, pool, blocks, env⟩ :=
       restored_cast_voter_pool hv hq hqv honest.2
-    rcases outage_finalized_compatible clean hout log cut honest genesis fast with h | floor
+    rcases outage_finalized_compatible clean hfail log cut honest genesis fast with h | floor
     · exact cast_extends_below_root hv (emittedAt_lt_length hv he) honest.2 hq hqv (frame.symm ▸ h)
     let s := v.slot - 1
     have succession : v.slot = s + 1 := by dsimp [s]; omega
@@ -878,19 +874,8 @@ theorem outage_post_window_carry_and_lines [ep.Stock] {r : (epbsSystem ep V).Run
     have usucc := succession.trans (congrArg (· + 1) uslot).symm
     have restored : j₁ ≤ s := by omega
     have restore := uslot.symm ▸ (restored_cast_prev_slot hout hn restored).2
-    have rowsAll : ∀ x k p', k ≤ n → HonestCut r x (k + 1) →
-        ∀ Y ∈ (fgBeforeCall r x k p').tree, ∀ row ∈ Y.fgPayload,
-          r.2.point.HonestAt (r.2.key row.val) (r.2.cutTime (k + 1)) →
-          CompatibleNodes r P ⟨row.T, .pending⟩ :=
-      fun _ _ _ hk hx _ hY _ hrow hhon =>
-        outage_replayed_row_pending_compatible clean hx.1 (fast.mono hk) hY hrow hhon
-    have rowsRun : ∀ (row : Goldilocks.FG.Att (Fintype.card V)) (k : Nat) (t : Time)
-        (o : Wire.Object (Fintype.card V)), k < n → r.2.SendsAt (r.2.key row.val) k t →
-        o ∈ r.2.releasesAt k → o.msg = .data (.fg row) →
-        r.2.point.HonestAt (r.2.key row.val) (evtTime r k) →
-        CompatibleNodes r P ⟨row.T, .pending⟩ :=
-      fun _ _ _ _ hk hs ho hm hhon =>
-        outage_released_row_pending_compatible clean fast hk hs ho hm hhon
+    have rows : ∀ row, HonestRow r n row → CompatibleNodes r P ⟨row.T, .pending⟩ :=
+      fun _ => outage_honest_row_compatible clean fast
     have carry := restored_slot_holder_carry hv hout hn he succession slot prev
     let y := r.2.key v.signer
     let params := Family.params (Reads.atCut r y n)
@@ -952,8 +937,9 @@ theorem outage_post_window_carry_and_lines [ep.Stock] {r : (epbsSystem ep V).Run
           change A.voted < (params.slot q.time : Int) at guard
           rw [castSlot] at guard
           exact Or.inr (Or.inr (by omega))
-    obtain ⟨domain, ready⟩ := restored_cast_walk_domain_ready clean hout post hq hqv cast prior
-      hj usucc restore path fast above pre origin rowsAll rowsRun (uslot.symm ▸ carry)
+    obtain ⟨domain, ready⟩ := restored_cast_walk_domain_ready clean hfail hout post hq hqv cast
+        prior
+      hj usucc restore path fast above pre origin rows (uslot.symm ▸ carry)
       A walk keep hEnv hObs fullStamp ⟨e, ℓ, log, cut, delta, frame⟩
     exact cast_above_origin_of_domain clean hq hqv honest.2 cover walk emits locks domain ready
   let writers (n : Nat) : Prop :=
@@ -1122,7 +1108,7 @@ theorem outage_post_window_carry_and_lines [ep.Stock] {r : (epbsSystem ep V).Run
           rcases ihCall k hk trivial with cmp | cmp
           · exact run_extends_total clean cmp (runExtends_of_tally hv hil hy qmem (hfr ▸ path))
           · exact Or.inr ((runExtends_of_tally hv hil hy qmem (hfr ▸ path)).trans cmp)
-        have floor := outage_finalized_compatible clean hout he hc ⟨hil, hy⟩ genesis fast
+        have floor := outage_finalized_compatible clean hfail he hc ⟨hil, hy⟩ genesis fast
         obtain ⟨_, _, _, hNative⟩ := tick_entry_native (List.mem_of_getElem? he) hc htick
         rw [hNative] at floor
         refine outage_interior_slow_writer_compatible clean hout hn pre kernel origin self

@@ -171,7 +171,8 @@ theorem viable_line_local [ep.Stock] (hv : (epbsSystem ep V).Valid r)
         · rw [hp] at hCB; exact hCB.2.2.elim) hbk hFb .refl hh
     obtain ⟨-, hFB, W, hW, hWv, hBW⟩ := hvt
     exact ⟨erase_vt ⟨⟨hbk, hFb⟩, hFB, W, ⟨hW, hWv.2.1⟩, hWv, hBW⟩, fun h => (h hp).elim⟩
-  · rcases viable_or_child hrK (drained_faulty_lt_q hD (Reads.atCut r v k)) rh
+  · rcases viable_or_child hrK (ProtocolBlocks.certRows_of_card hrK
+        (drained_faulty_lt_q hD (Reads.atCut r v k))) rh
         (st₀ := st₀) (fun Y hY a ha haH hH E hE hEr => by
           rcases hT Y hY a ha haH hH E hE hEr with h | ⟨h, -⟩ | h
           · exact Or.inl h
@@ -318,8 +319,7 @@ theorem heldStatusLine_of_source [ep.Stock] (hv : (epbsSystem ep V).Valid r) [No
   rw [heldStatusLine_iff]
   intro j hj w t o hs ho hw a hom hH
   obtain ⟨l', hl', T, hT, hTr, L', hL', hL'r, hTL'⟩ :=
-    attSourcedByLock_iff.mp (attSourcedByLock_of_drained hv hnc hD) j w t o hs ho
-      (honestAt_max_of_horizon hv (resetCut_le_horizon hD) hs hw) a hom hH
+    attSourcedByLock_iff.mp (attSourcedByLock_of_drained hv hnc hD) j w t o hs ho hw a hom hH
   have hj1 : j + 1 ≤ r.2.events.length := by omega
   have hj1z : r.2.cutTime (j + 1) ≤ z := (hmono (j + 1) k (by omega) hk).trans hkz
   obtain ⟨⟨R', hR', hR'r⟩, c', jc', hjc', hc', hc's, hext', -, -⟩ :=
@@ -685,7 +685,7 @@ theorem runExtends_proposal_of_highLock [ep.Stock] (hv : (epbsSystem ep V).Valid
   obtain ⟨a₀, j₀, ha₀, has₀, hjt₀, Z, hZ, hFZ, hZr⟩ := hW
   obtain ⟨w, kw, hkw, hw, P, hPw, hPr, hPh⟩ := highAt_iff.mp (highLock_iff.mp hl).2
   have hPH : P ∈ HonestBlocks r := store_subset_honestBlocks hv hkw hw hPw
-  refine lockTarget_runExtends_proposal hv hnc hD.few (resetCut_le_horizon hD)
+  refine lockTarget_runExtends_proposal hv hnc hD.few
     (attSourcedByLock_of_drained hv hnc hD) hij hC hpos hCH hcut hPH hPr hkw hw hPw hPh
     (fun l' n' hn' hl' => ?_) (fun hFP => ?_) (hcarry a₀ j₀ ha₀ has₀ hjt₀) hFZ hZr
   · have hn'z : r.2.cutTime n' ≤ z := by
@@ -1040,8 +1040,7 @@ theorem seatTarget_above_F [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty
     obtain ⟨j', hj', t, o, hso, ho, hom, hjt⟩ := held_att_released_before_tick hv hn
       (show 4 * r.1.ΔAC * (C.slot : Int) = 4 * r.1.ΔAC * (s + 1 : Nat) by rw [hs]) hC.1 hY ha haH
     obtain ⟨l, hl, T, hT, hTr, L, hL, hLr, hTL⟩ :=
-      attSourcedByLock_iff.mp (attSourcedByLock_of_drained hv hnc hD) j' _ t o hso ho
-        (honestAt_max_of_horizon hv (resetCut_le_horizon hD) hso haH) a hom hah
+      attSourcedByLock_iff.mp (attSourcedByLock_of_drained hv hnc hD) j' _ t o hso ho haH a hom hah
     have hJm : S.J ∈ S.tree := (Goldilocks.Store.cache_invariants _ _ _ _ hR).2.1
     have hTJ : T = S.J := hcoh.1 hT (hheld y i hJm) (hTr.trans haT)
     rw [hTJ] at hTL

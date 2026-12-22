@@ -55,7 +55,7 @@ private theorem honest_anc_of_runExtends'' (hv : (epbsSystem ep V).Valid r)
 
 /-- **The proposal is in an honest deadline cast frame of its slot**, in a Sleepy run, when every
 event before the cast is compatible with it. -/
-theorem deadline_cast_mem_sleepy [ep.Stock] (hrun : RunSleepy r)
+theorem deadline_cast_mem_sleepy (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon)
     {i : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B)
     (hready : ReadyRead ep r (r.2.key B.proposer) (evtTime r i))
@@ -187,7 +187,7 @@ theorem deadlineEventsCompatible_iff : DeadlineEventsCompatible ep V ↔
     ∀ x, EventWithin r j x → CompatibleNodes r x ⟨C.root, .pending⟩ := Iff.rfl
 
 /-- **The Sleepy supplier of `DeadlineCastMem`, from the earlier events' compatibility.** -/
-theorem deadlineCastMem_sleepy_of_compatible [ep.Stock] (hP : DeadlineEventsCompatible ep V) :
+theorem deadlineCastMem_sleepy_of_compatible (hP : DeadlineEventsCompatible ep V) :
     SleepyDeadlineFamily ep V DeadlineCastMem := by
   refine sleepyDeadlineFamily_iff.mpr fun r hrun hsvc hfr i B hB hready hhold => ?_
   refine deadlineCastMem_iff.mpr fun y j q h hq hh hsl ht hy hc => ?_
@@ -201,7 +201,7 @@ theorem deadlineCastMem_sleepy_of_compatible [ep.Stock] (hP : DeadlineEventsComp
 
 /-- **The earlier events of every Sleepy deadline cast are compatible with its proposal**
 (`deadline_events_compatible`). -/
-theorem deadlineEventsCompatible_sleepy [ep.Stock] : DeadlineEventsCompatible ep V :=
+theorem deadlineEventsCompatible_sleepy : DeadlineEventsCompatible ep V :=
   fun _ hrun hsvc hfr _ _ hB hready hhold _ hjl hj hc =>
     deadline_events_compatible hrun hsvc hfr hB hready hhold hjl hj hc
 

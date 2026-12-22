@@ -1,7 +1,9 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Timing
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.NextComparable
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
@@ -72,11 +74,11 @@ theorem stamped_head_atCut_of_honest (hv : (epbsSystem ep V).Valid r)
 
 /-- Supply the restricted kernel on the original run; no all-run Sleepy premise. -/
 def OutagePrefixSupply (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] : Prop :=
-  ∀ (r : (epbsSystem ep V).Run) T b₀ b₁, CleanRun r →
+  ∀ (r : (epbsSystem ep V).Run) T b₀ b₁, CleanRun r → FaultyShort r →
     OutagePolicy r T b₀ b₁ → b₀ ≤ r.2.horizon → ACServiceBefore r b₀ → PrefixKernel r b₀
 
 theorem outagePrefixSupply_iff : OutagePrefixSupply ep V ↔
-    ∀ (r : (epbsSystem ep V).Run) T b₀ b₁, CleanRun r →
+    ∀ (r : (epbsSystem ep V).Run) T b₀ b₁, CleanRun r → FaultyShort r →
       OutagePolicy r T b₀ b₁ → b₀ ≤ r.2.horizon → ACServiceBefore r b₀ → PrefixKernel r b₀ := by
   rfl
 
@@ -377,98 +379,26 @@ theorem outage_released_row_pending_compatible (clean : CleanRun r) {p : Node} {
   · exact run_extends_total clean hpx hEx
   · exact Or.inr (hEx.trans hxp)
 
-/-- A non-genesis FG cache has an honest row naming that cache. Honesty is
-at the observation time, not the horizon; the quorum is the FG population. -/
-theorem outage_cache_honest_row [ep.Stock] (hout : OutagePolicy r T b₀ b₁) {v : V} {i : Nat}
-    {t : Time}
-    (ht : 0 ≤ t) (horizon : t ≤ r.2.horizon) {X : Beacon (Fintype.card V)}
-    (hX : X = (Reads.atCut r v i).node.fg.J ∨ X = (Reads.atCut r v i).node.fg.F)
-    (nonGenesis : X.root ≠ ep.genesisRoot) :
-    ∃ Z ∈ (Reads.atCut r v i).node.fg.tree, ∃ a ∈ Z.fgPayload,
-      a.T = X.root ∧ r.2.point.HonestAt (r.2.key a.val) t := by
-  have hr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v i)).1
-  rcases ProtocolBlocks.cache_quorum hr X hX with hg | ⟨_, Q, hQ, rows⟩
-  · exact (nonGenesis hg).elim
-  obtain ⟨k, hk, hon⟩ := outage_fg_quorum_honest hout ht horizon Q
-    ((Goldilocks.FG.FGParams.on_iff _).1 hQ)
-  obtain ⟨Z, hZ, a, ha, hak, hax⟩ := rows k hk
-  exact ⟨Z, hZ, a, ha, hax, hak.symm ▸ hon⟩
-
-open Goldilocks Model FGProjection.Calls FGProjection.RunCuts in
-/-- A row honest at the observation cut was released by its signer before that cut. -/
-theorem outage_held_row_released (hv : (epbsSystem ep V).Valid r)
-    {v : V} {i : Nat} (hi : i ≤ r.2.events.length) {Z : Beacon (Fintype.card V)}
-    (hZ : Z ∈ (Reads.atCut r v i).node.fg.tree) {a : Goldilocks.FG.Att (Fintype.card V)}
-    (ha : a ∈ Z.fgPayload) (hon : r.2.point.HonestAt (r.2.key a.val) (r.2.cutTime i)) :
-    ∃ j < i, ∃ t o, r.2.SendsAt (r.2.key a.val) j t ∧ o ∈ r.2.releasesAt j ∧
-      o.msg = .data (.fg a) := by
-  have hn : 0 < (pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨v⟩
-  obtain ⟨o, ho, x, hx, hxa, hxm⟩ :=
-    ((treeFrom_stateBefore r.2 (hn' := hn) i v).prov hZ).attestation ha
-  have hsrc : Src r.2 v i x :=
-    allParts_iff.mp ((held_iff.mp (held_stateBefore r.2 i v)).1 o ho) x hx
-  have honBefore (j : Nat) (hj : j < i) : r.2.key a.val ∉ r.2.faultyAt (evTime r.2 j) := by
-    have hk : j < r.2.events.length := hj.trans_le hi
-    have he : evTime r.2 j = evtTime r j := by
-      rw [evTime_of (List.getElem?_eq_getElem hk)]
-      simp only [evtTime, Run.cutTime, List.getElem?_eq_getElem hk]
-    rw [he]
-    have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-    exact fun hf => hon (r.2.faultyAt_mono (hl.cutTime_mono (j + 1) i hj hi) hf)
-  rcases (src_iff r.2).mp hsrc with ⟨j, hj, O, τ, he, hxO⟩ | ⟨j, hj, τ, hs, hxr⟩
-  · have hτ : evTime r.2 j = τ := evTime_of he
-    obtain ⟨j', hj', t, hsend, hrel⟩ :=
-      signed_part_released r.2 hv (Or.inr he) hxO hxa (hτ ▸ honBefore j hj)
-    exact ⟨j', hj'.trans_lt hj, t, x, hsend, hrel, hxm⟩
-  · obtain ⟨j', hj', t, hsend, hrel⟩ := signed_part_released r.2 hv (Or.inl ⟨hs, hxr⟩)
-      (Model.Obj.Contains.refl x) hxa (sendsAt_time r.2 hs ▸ honBefore j hj)
-    exact ⟨j', hj'.trans_lt hj, t, x, hsend, hrel, hxm⟩
-
-open Goldilocks Model in
-/-- Every held row honest at this cut names a PENDING entry comparable to the
-protected line. This applies to progress rows as well as cache quorum rows. -/
-theorem outage_held_row_pending_compatible (clean : CleanRun r) {p : Node} {v : V}
-    {i : Nat} (hi : i ≤ r.2.events.length) (locks : OutageLiveFastCompatible r p i)
-    {Z : Beacon (Fintype.card V)} (hZ : Z ∈ (Reads.atCut r v i).node.fg.tree)
-    {a : FG.Att (Fintype.card V)} (ha : a ∈ Z.fgPayload)
-    (hon : r.2.point.HonestAt (r.2.key a.val) (r.2.cutTime i)) :
-    CompatibleNodes r p ⟨a.T, .pending⟩ := by
-  have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r clean.1
-  obtain ⟨j, hj, t, o, hs, ho, hm⟩ := outage_held_row_released clean.1 hi hZ ha hon
-  have hjh : r.2.point.HonestAt (r.2.key a.val) (evtTime r j) :=
-    fun hf => hon (r.2.faultyAt_mono (hl.cutTime_mono (j + 1) i hj hi) hf)
-  exact outage_released_row_pending_compatible clean locks hj hs ho hm hjh
-
-open Goldilocks Model in
-/-- Even a row first held during this event was signed before the event: it
-cannot be collected from the later attest duty. The outer induction's lock
-compatibility through the pre-event cut is enough for the call store. -/
-theorem outage_replayed_row_pending_compatible (clean : CleanRun r) {p : Node} {v : V}
-    {i q : Nat} (hi : i + 1 ≤ r.2.events.length) (locks : OutageLiveFastCompatible r p i)
-    {Z : Beacon (Fintype.card V)} (hZ : Z ∈ (fgBeforeCall r v i q).tree)
-    {a : FG.Att (Fintype.card V)} (ha : a ∈ Z.fgPayload)
-    (hon : r.2.point.HonestAt (r.2.key a.val) (r.2.cutTime (i + 1))) :
-    CompatibleNodes r p ⟨a.T, .pending⟩ := by
-  have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r clean.1
-  have hn : 0 < (pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨v⟩
-  have hheld := (fgBeforeCall_tree_bounds v i q).2 hZ
-  obtain ⟨j, hj, t, o, hs, ho, hm⟩ := held_att_released_before_of_cut clean.1 hn hi hheld ha hon
-  have hjh : r.2.point.HonestAt (r.2.key a.val) (evtTime r j) :=
-    fun hf => hon (r.2.faultyAt_mono (hl.cutTime_mono (j + 1) (i + 1) (by omega) hi) hf)
-  exact outage_released_row_pending_compatible clean locks hj hs ho hm hjh
+/-- **A row signed while its signer was honest names a PENDING entry compatible with the protected
+line**, whoever holds it. This applies to progress rows as well as certificate rows. -/
+theorem outage_honest_row_compatible (clean : CleanRun r) {p : Node} {i : Nat}
+    (locks : OutageLiveFastCompatible r p i) {a : Goldilocks.FG.Att (Fintype.card V)}
+    (h : HonestRow r i a) : CompatibleNodes r p ⟨a.T, .pending⟩ := by
+  obtain ⟨j, hj, hsign, hon⟩ := honestRow_iff.1 h
+  obtain ⟨t, o, hs, ho, hm⟩ := signAt_released hsign
+  exact outage_released_row_pending_compatible clean locks hj hs ho hm hon
 
 /-- Cache compatibility at PENDING follows from the historical live-lock invariant.
 It does not assert that a FULL ancestor is still viable in the current FG frame. -/
-theorem outage_cache_pending_compatible [ep.Stock] (clean : CleanRun r)
-    (hout : OutagePolicy r T b₀ b₁)
-    {p : Node} {v : V} {i : Nat} (hi : i ≤ r.2.events.length)
+theorem outage_cache_pending_compatible (clean : CleanRun r) (hfail : FaultyShort r)
+    {p : Node} {v : V} {i : Nat} (hi : HonestCut r v i)
     (locks : OutageLiveFastCompatible r p i) {X : Beacon (Fintype.card V)}
     (hX : X = (Reads.atCut r v i).node.fg.J ∨ X = (Reads.atCut r v i).node.fg.F)
     (nonGenesis : X.root ≠ ep.genesisRoot) : CompatibleNodes r p ⟨X.root, .pending⟩ := by
-  have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r clean.1
-  obtain ⟨Z, hZ, a, ha, hT, hon⟩ := outage_cache_honest_row hout
-    (hl.cutTime_mono 0 i (Nat.zero_le i) hi) (hl.cutTime_le_horizon i hi) hX nonGenesis
-  exact hT ▸ outage_held_row_pending_compatible clean hi locks hZ ha hon
+  obtain ⟨_, _, _, _, _, a, _, ⟨hT, _⟩, hrow⟩ :=
+    ((certRows_atCut clean hfail hi).cache_row
+      (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v i)).1 X hX).resolve_left nonGenesis
+  exact hT ▸ outage_honest_row_compatible clean locks hrow
 
 end Consensus.EpbsGoldilocks
 

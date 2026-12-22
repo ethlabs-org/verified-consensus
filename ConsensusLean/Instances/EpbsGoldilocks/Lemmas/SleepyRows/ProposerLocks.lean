@@ -23,7 +23,7 @@ set_option linter.unusedVariables false in
 /-- The proposer's unexpired locks are comparable with an earlier confirmation in its read frame.
 Each stored lock lies below an earlier writing confirmation. Sleepy event safety compares that
 writer with the given confirmation even if the latter has the proposal's timestamp. -/
-theorem proposerLocks_comparable_of_sleepy [ep.Stock] (hrun : RunSleepy r)
+theorem proposerLocks_comparable_of_sleepy (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     {i : Nat} {C : Beacon (Fintype.card V)} (hC : Proposed ep r i C)
     (hready : ReadyRead ep r (r.2.key C.proposer) (evtTime r i))

@@ -113,7 +113,7 @@ private theorem record_resolved_slot_lt (hclean : CleanRun r) {y : V} {j₀ q s 
   exact hBs
 
 /-- **`ReadFrameAt` on the Sleepy path.** -/
-theorem readFrameAt_of_sleepy [ep.Stock] (hrun : RunSleepy r) (hfr : AnchoredFrames r)
+theorem readFrameAt_of_sleepy (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y) : ReadFrameAt r := by
   rw [readFrameAt_iff]

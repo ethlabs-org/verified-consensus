@@ -11,7 +11,6 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.PendingRun
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Laws
 import Mathlib.Tactic.Ring
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudgetCount
 
 public section
 
@@ -549,28 +548,6 @@ theorem outage_vote_signer_counts (h : OutagePolicy r T b₀ b₁) (s : Nat) (z 
     B.card < H.card ∧ 2 * B.card < K.card :=
   outage_signer_counts_in_slot h s z hz hne
     ⟨by linarith [r.1.ΔAC_pos], by linarith [r.1.ΔAC_pos]⟩ hvote
-
-/-- Outage population readiness bounds faulty validators below the FG quorum,
-including at cuts without a C1 committee bound for the attesting signers. -/
-theorem outage_fg_faults_lt (h : OutagePolicy r T b₀ b₁) {t : Time}
-    (ht : 0 ≤ t) (horizon : t ≤ r.2.horizon) :
-    (r.2.point.faultyAt t).card < (2 * Fintype.card V + 2) / 3 :=
-  FGBudget.outage_faultCount_lt h ht horizon
-
-/-- An FG-size quorum contains a signer honest at the observation time. -/
-theorem outage_fg_quorum_honest (h : OutagePolicy r T b₀ b₁) {t : Time}
-    (ht : 0 ≤ t) (horizon : t ≤ r.2.horizon) (Q : Finset (Fin (Fintype.card V)))
-    (hQ : (2 * Fintype.card V + 2) / 3 ≤ Q.card) :
-    ∃ v ∈ Q, r.2.point.HonestAt (r.2.key v) t := by
-  classical
-  by_contra! hbad
-  have hsub : Q.map r.2.key.toEmbedding ⊆ r.2.point.faultyAt t := by
-    intro x hx
-    obtain ⟨v, hv, rfl⟩ := Finset.mem_map.mp hx
-    exact Classical.not_not.mp (hbad v hv)
-  have hbound := Finset.card_le_card hsub
-  rw [Finset.card_map] at hbound
-  exact (outage_fg_faults_lt h ht horizon).not_ge (hQ.trans hbound)
 
 end Consensus.EpbsGoldilocks
 

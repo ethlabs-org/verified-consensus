@@ -160,10 +160,10 @@ theorem castStore_viableWitnessFull [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     rcases Relation.ReflTransGen.cases_head h with rfl | ⟨_, hp, _⟩
     · exact hY
     · exact hp.1
-  have hq := drained_faulty_lt_q hD L
   have hheldK : (Reads.atCut r v (j + 1)).node.fg.tree ⊆ HeldBlocks r := fun B hB =>
     FGProjection.RunCuts.mem_heldBlocks.mpr ⟨v, j + 1, hB⟩
-  have hcases := viable_or_child hr hq rh (st₀ := .full)
+  have hcases := viable_or_child hr
+    (ProtocolBlocks.certRows_of_card hr (drained_faulty_lt_q hD L)) rh (st₀ := .full)
     (by
       intro Y hY a ha haH hah E hE hEr
       obtain ⟨j', hj', t, o, hs, ho, hom⟩ := held_att_released_before hv hn (hsub hY) ha haH

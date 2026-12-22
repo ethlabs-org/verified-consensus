@@ -12,6 +12,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Nested
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.NonFraming
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReadPoint
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderAssembly
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OfflineRows
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutagePostWindow
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Regime
@@ -28,18 +29,11 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Layer1
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.HeadsWindow
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowHeldCarry
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.CastLockLines
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotCarry
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastSleepy
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineScoreSleepy
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastWitnessSleepy
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineOldTreeSleepy
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineViableSleepy
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastMemSleepy
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineReplayCompareSleepy
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.LocalReadPoint.Main
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.AnchoredFrames
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ProposalCoverageSleepy
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SleepyProvenance
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.HealedReadCovers
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.HealDrained
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HealedRead
@@ -106,22 +100,6 @@ theorem correct_of_rows (nonFraming : NonFraming ep V) (finalMonotone : FinalMon
     finalAccountable, healthyLive, sleepySafe, sleepyLive, healedSafe, persists⟩,
     adequate, realizable hfg htimeout⟩
 
-/-- **The Sleepy deadline-cast inputs**, from OH's `deadlineEventsCompatible_sleepy` and the family
-suppliers. -/
-private theorem sleepyDeadlineCast [ep.Stock] :
-    ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
-      ACServiceBefore r r.2.horizon → AnchoredFrames r →
-      ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
-      ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
-      r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC) →
-      DeadlineCastInputsSubset r i B :=
-  have hP := deadlineEventsCompatible_sleepy (ep := ep) (V := V)
-  have mem := deadlineCastMem_sleepy_of_compatible hP
-  deadlineCast_of_sleepy mem (deadlineCastWitness_sleepy mem) (deadlineOldTree_sleepy mem)
-    (deadlineViable_sleepy mem (deadlineEventsCompatible_cast hP))
-    (deadlineScoreAgree_sleepy mem (deadlineOldTree_sleepy mem))
-    (deadlineReplayCompare_sleepy hP)
-
 section ReadPointsWarm
 
 variable (service : AnyRule.RegimeService ep V)
@@ -140,9 +118,8 @@ anchor steps (`healthyReadPoint_finalized_of_anchor_steps`), and source HEAD una
 parent-transfer gaps from `heads_target_proposal_of_drained` and the opening's HEAD unanimity from
 `finalOpeningHeads_of_drained` (no named inputs). The non-framing, finality and local read point
 rows are the proved `nonFraming`, `finalMonotone`, `finalAccountable` and `localReadPoint`; the
-Sleepy deadline casts are `sleepyDeadlineCast`; the Sleepy layer is `anchoredFrames_of_sleepy`,
-`outputProvenance`, `sourceProvenance` and `proposalCoverage_of_sleepy`; outage persistence goes
-through B's `outageReadPoint_of_joint` with E's post-window producer
+Sleepy rows come from `sleepyRowInputs` and `sleepyReadInputs` (`OfflineRows`); outage
+persistence goes through B's `outageReadPoint_of_joint` with E's post-window producer
 `outage_post_window_carry_and_lines`. -/
 theorem correct_of_readPoints_warm [ep.Stock] : EpbsGoldilocksCorrect (V := V) ep := by
   have healAfterReset : ∀ (r : (epbsSystem ep V).Run) g rh a u z, CleanRun r →
@@ -157,12 +134,6 @@ theorem correct_of_readPoints_warm [ep.Stock] : EpbsGoldilocksCorrect (V := V) e
       (by linarith only [hz, r.1.ΔAC_pos])
   have unan (r : (epbsSystem ep V).Run) g rh a z : FinalOpeningHeads r g rh a z :=
     finalOpeningHeads_of_drained (r := r) g a z
-  have hr : SleepyReadInputs ep V :=
-    sleepyReadInputs_of_sleepy nextSlotCarry_of_sleepy sleepyDeadlineCast
-  have sleepy : SleepyLayer1Rest ep V := ⟨fun _ h => anchoredFrames_of_sleepy h,
-    fun _ clean y i hi => outputProvenance clean y i hi,
-    fun _ clean y i p Φ B hy h => sourceProvenance clean y i p Φ B hy h,
-    proposalCoverage_of_sleepy hr⟩
   intro htimeout
   have reset := resetHealBudgetSupply_of_rise
     (acHealing_report_follow_of_window_warm_nodeFloor
@@ -192,8 +163,8 @@ theorem correct_of_readPoints_warm [ep.Stock] : EpbsGoldilocksCorrect (V := V) e
   exact correct_of_rows nonFraming finalMonotone finalAccountable
     (healthyLive_of_anchor_steps htimeout reset healthy localReadPoint anchorSeed transfer
       finalProposalRows rows)
-    (sleepySafe_of (SleepyRowInputs.of_layer1 (sleepyLayer1_of_rest sleepy) service))
-    (sleepyLive_of (SleepyRowInputs.of_layer1 (sleepyLayer1_of_rest sleepy) service) hr)
+    (sleepySafe_of sleepyRowInputs)
+    (sleepyLive_of sleepyRowInputs sleepyReadInputs)
     (healedSafe_of_readPoint htimeout reset healAfterReset healthy localReadPoint)
     (persists_of_outageReadPoint service (outageReadPoint_of_joint
       outage_post_window_carry_and_lines))

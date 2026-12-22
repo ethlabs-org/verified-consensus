@@ -111,19 +111,14 @@ private theorem submitted_mem_mempool {x : Tx} {v : V} {t a : Time}
   obtain ⟨z, hz, hza, hm⟩ := hh' hh hh hhonest hAwake
   exact mem_mempool_of_ingress ⟨z, hz, by linarith only [hza], hm⟩
 
-/-- **Sleepy transaction liveness** (`sleepyLive`), from the inputs of the other lanes. -/
-theorem sleepyLive_of [ep.Stock] (h : SleepyRowInputs ep V) (hr : SleepyReadInputs ep V) :
-    SleepyLive ep V := by
-  intro cap g hcap hg i r hvalid hA
-  have hv := hvalid
-  obtain ⟨hsl, hprog⟩ := hA
-  by_cases hexc : (epbsSystem ep V).Excuse r
-  · exact Or.inr hexc
-  refine Or.inl ?_
-  have hgc : g = .confirmed := by
-    rcases hcap with rfl | rfl <;> exact (Option.some.inj hg).symm
-  subst hgc
-  have hrun : RunSleepy r := runSleepy_of_sleepy ⟨hv, hexc⟩ hsl
+/-- **Transactions reach the confirmed output of a sleepy run**, for any quorum rule. -/
+theorem txLive_of_runSleepy (h : SleepyRowInputs ep V) (hr : SleepyReadInputs ep V)
+    (hrun : RunSleepy r) {cap : Capability} (hcap : cap = .available ∨ cap = .stable) {i : ℕ+}
+    (hprog : (system ep V).prog (progress ep V) (epbsContract ep) cap i 0 r.2.horizon r) :
+    ((epbsSystem ep V).trace r).TxLive ((epbsSystem ep V).cDur (epbsContract ep) r) .confirmed 0
+      ((epbsSystem ep V).lat (epbsContract ep) cap i r) := by
+  obtain ⟨hv, hexc⟩ := hrun.clean
+  have hsl := hrun.sleepy
   have hsvc := h.service r hv hexc hsl
   have hfr := h.frames r hrun
   intro x t u hsub hu huh v hready
@@ -145,6 +140,17 @@ theorem sleepyLive_of [ep.Stock] (h : SleepyRowInputs ep V) (hr : SleepyReadInpu
     (by rw [hte, hBk]; exact hhold) (by rw [hte]; exact hdl) hvu
   obtain ⟨status, hon⟩ := onChain_of_runExtends ⟨hv, hexc⟩ hB hvu hinc
   exact mem_readAt_of_onChain (hBs ▸ hpos) hon (by rw [hBin, Blocks.decode_encodeTxs]; exact hmem)
+
+/-- **Sleepy transaction liveness** (`sleepyLive`), from the inputs of the other lanes. -/
+theorem sleepyLive_of [ep.Stock] (h : SleepyRowInputs ep V) (hr : SleepyReadInputs ep V) :
+    SleepyLive ep V := by
+  intro cap g hcap hg i r hv ⟨hsl, hprog⟩
+  have hgc : g = .confirmed := by
+    rcases hcap with rfl | rfl <;> exact (Option.some.inj hg).symm
+  subst hgc
+  by_cases hexc : (epbsSystem ep V).Excuse r
+  · exact Or.inr hexc
+  · exact Or.inl (txLive_of_runSleepy h hr (runSleepy_of_sleepy ⟨hv, hexc⟩ hsl) hcap hprog)
 
 end Consensus.EpbsGoldilocks.Correct
 

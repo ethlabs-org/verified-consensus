@@ -59,7 +59,7 @@ theorem sameSlotFullAfterCutoff_iff {r : (epbsSystem ep V).Run} : SameSlotFullAf
 variable {r : (epbsSystem ep V).Run}
 
 /-- **`SameSlotFullCover` on the Sleepy path**, from the after-cutoff case. -/
-theorem sameSlotFullCover_of_sleepy [ep.Stock] (hrun : RunSleepy r) (hfr : AnchoredFrames r)
+theorem sameSlotFullCover_of_sleepy (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)
     (hpost : SameSlotFullAfterCutoff r) : SameSlotFullCover r := by
@@ -75,7 +75,7 @@ theorem sameSlotFullCover_of_sleepy [ep.Stock] (hrun : RunSleepy r) (hfr : Ancho
       (not_lt.mp hpre) (not_lt.mp hmid)
 
 /-- **The Sleepy invariant** from the after-cutoff case of the same-slot FULL record cover. -/
-theorem sleepyInvariant_of_afterCutoff [ep.Stock] (hrun : RunSleepy r)
+theorem sleepyInvariant_of_afterCutoff (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     (hpost : SameSlotFullAfterCutoff r) : SleepyInvariant r :=
   sleepyInvariant_of_fullCover hrun hsvc hfr
@@ -83,7 +83,7 @@ theorem sleepyInvariant_of_afterCutoff [ep.Stock] (hrun : RunSleepy r)
 
 /-- **`SameSlotFullAfterCutoff` on the Sleepy path** (C-inv's `sameSlotFull_cover_after_cutoff`):
 every honest HEAD of slot `s + 1` extends the record (`headExtends`). -/
-theorem sameSlotFullAfterCutoff_of_sleepy [ep.Stock] (hrun : RunSleepy r)
+theorem sameSlotFullAfterCutoff_of_sleepy (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r) :
     SameSlotFullAfterCutoff r := by
   refine sameSlotFullAfterCutoff_iff.mpr ?_
@@ -104,7 +104,7 @@ theorem sameSlotFullAfterCutoff_of_sleepy [ep.Stock] (hrun : RunSleepy r)
 
 /-- **The Sleepy invariant on a Sleepy run** with AC service through the horizon and anchored
 frames: no named input remains. -/
-theorem sleepyInvariant_of_sleepy [ep.Stock] (hrun : RunSleepy r)
+theorem sleepyInvariant_of_sleepy (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r) : SleepyInvariant r :=
   sleepyInvariant_of_afterCutoff hrun hsvc hfr (sameSlotFullAfterCutoff_of_sleepy hrun hsvc hfr)
 

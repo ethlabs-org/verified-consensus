@@ -509,7 +509,7 @@ theorem floorNotPast_iff {C : Beacon (Fintype.card V)} : FloorNotPast r C ↔
 finalized block other than genesis is two slots below a block of its store (`store_F_slot`);
 a store at a cut before `ts(C.slot + 2)` holds blocks of slot at most `C.slot + 1`
 (`lockSlot_atCut`); a block strictly above `C` has a larger slot, and genesis is below `C`. -/
-theorem floorNotPast_of_run [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem floorNotPast_of_run (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) (C : Beacon (Fintype.card V)) : FloorNotPast r C := by
   refine floorNotPast_iff.mpr fun v k hk hvk hkt hCF => ?_
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos

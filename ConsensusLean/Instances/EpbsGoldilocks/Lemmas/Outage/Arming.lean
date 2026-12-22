@@ -8,6 +8,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockChain
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Prefix
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Timing
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LiveStable
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
@@ -41,7 +42,6 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 set_option linter.style.longFile 2200
 
@@ -1582,23 +1582,18 @@ private theorem held_anc_of_run_extends (clean : CleanRun r) {v : V} {i : Nat}
 /-- At an honest outage cut, a held beacon on the protected line stays viable.
 Refined source compatibility covers every honest progress
 row, so the FG counting argument does not require the healthy reset. -/
-theorem outage_fg_viable_of_live_fast [ep.Stock] (clean : CleanRun r) {T b₀ b₁ : Time}
-    (hout : OutagePolicy r T b₀ b₁) {v : V} {i : Nat} (hi : HonestCut r v i)
+theorem outage_fg_viable_of_live_fast (clean : CleanRun r) (hfail : FaultyShort r)
+    {v : V} {i : Nat} (hi : HonestCut r v i)
     {p : Node} (locks : OutageLiveFastCompatible r p i) {P W : Beacon (Fintype.card V)} :
     let st := (Reads.atCut r v i).node.fg
     P ∈ st.tree → P.root = p.root → W ∈ st.tree → st.Anc st.F W → st.Anc W P →
     W ∈ st.toFrame.viableTree st.tree := by
   intro st hP hp hW hF hWP
   have hr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v i)).1
-  have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r clean.1
-  have hq : ({k | r.2.point.HonestAt (r.2.key k) (r.2.cutTime i)} :
-      Set (Fin (Fintype.card V)))ᶜ.ncard < (Family.params (Reads.atCut r v i)).toParams.fg.q :=
-    (outage_fgMeetBudget hout (hl.cutTime_mono 0 i (Nat.zero_le _) hi.1)
-      (hl.cutTime_le_horizon i hi.1)).honestKeys
   refine ProtocolBlocks.mem_viableTree_of_line hr
-      (ProtocolBlocks.certRows_of_card hr hq) 0 (fun Y hY a ha hon _ E hE he => ?_)
+      (certRows_atCut clean hfail hi) 0 (fun _ _ _ _ hrow _ E hE he => ?_)
     hW hF hWP (Goldilocks.Store.entry_input hr W.root).1
-  rcases outage_held_row_pending_compatible clean hi.1 locks hY ha hon with h | h
+  rcases outage_honest_row_compatible clean locks hrow with h | h
   · exact Or.inr (held_anc_of_run_extends clean hi hP hE hp he h)
   · exact Or.inl (held_anc_of_run_extends clean hi hE hP he hp h)
 

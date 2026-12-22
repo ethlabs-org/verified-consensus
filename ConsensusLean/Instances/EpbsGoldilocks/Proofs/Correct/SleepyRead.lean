@@ -17,7 +17,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 /-- **The read facts of inclusion**, given the next-slot carry and the deadline replay inputs of
 a held proposal; every later-slot honest HEAD extends a confirmation by the cast carry
 (`headExtends`). -/
-theorem sleepyReadInputs_of_sleepy [ep.Stock]
+theorem sleepyReadInputs_of_sleepy
     (nextSlotCarry : ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
       ACServiceBefore r r.2.horizon → AnchoredFrames r →
       ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
