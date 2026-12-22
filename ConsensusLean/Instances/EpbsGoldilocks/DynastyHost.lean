@@ -44,9 +44,8 @@ def EpbsDynastyCorrect : Prop :=
     (3 * ep.fgSlots ≤ ep.timeout →
       Goldilocks.TableRule.Correct L K dynasty (Goldilocks.DynastyRule.deadline K) N) ∧
     ∀ (V : Type) [Fintype V] [DecidableEq V] (hn : 1 ≤ Fintype.card V) (E : Env V)
-      (rho : Model.Run (epbsFamily (withDynasties ep)) E), rho.ExecutionValid →
-      RunTable L K rho (fun _ => False) False (fun _ _ _ => False)
-        (SharedAccountable K dynasty (N (pubOf E) hn) rho)
+      (rho : Model.Run (epbsFamily (withDynasties ep)) E), rho.StructuralValid →
+      AlwaysRun rho (SharedAccountable K dynasty (N (pubOf E) hn) rho)
 
 end Consensus.EpbsGoldilocks
 end

@@ -26,7 +26,6 @@ def shape {pub : Public} [Countable I] [DecidableEq B] (k : Skeleton pub.n)
   Body := B
   Durable := S
   decBody := inferInstance
-  checks := checks
   candidateRole := role
   init := g.init
   clock := g.clock

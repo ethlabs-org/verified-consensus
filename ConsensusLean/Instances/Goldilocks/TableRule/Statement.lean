@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Spec.Correct
+public import ConsensusLean.Spec.Occurs
 public import ConsensusLean.Instances.Goldilocks.TableRule.Spec
 public import ConsensusLean.Instances.Goldilocks.Spec.Node.State
 
@@ -272,6 +272,11 @@ def weighted {O : OutputSchema} {F : ProtocolFamily O} (L : Leaders F) (K : Adve
   outage {V} _ _ {E} rho T b₀ b₁ := Outage L K rho T b₀ b₁ ∧
     ∀ hn : 1 ≤ Fintype.card V, NoFaultyQuorum M (N (pubOf E) hn) rho
 
+/-- The rules of a run, and cryptography did not fail. -/
+def Clean {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V] [DecidableEq V]
+    {E : Env V} (rho : Run F E) : Prop :=
+  rho.StructuralValid ∧ ¬ rho.Forgery ∧ ¬ rho.HashCollision
+
 /-- Changes really happen, on clean runs: a fresh positive deposit and a fresh exit take effect, and
 the sleepy and outage regimes occur on runs that use changed tables, in the outage before its
 stable output is read. In `beyond`, a healthy run goes on while the faulty are `β` or more of all
@@ -279,17 +284,16 @@ validators by number: after some have exited, the bound is on those that remain.
 structure ChangesOccur {O : OutputSchema} {F : ProtocolFamily O} (L : Leaders F) (K : Advert)
     (M : Mechanism) (D : K.Idx → Nat → Nat) (N : ∀ pub : Public, 1 ≤ pub.n → Host F pub)
     (V : Type) [Fintype V] [DecidableEq V] (hn : 1 ≤ Fintype.card V) : Prop where
-  deposit : ∃ (E : Env V) (rho : Run F E), rho.ExecutionValid ∧ ¬ rho.HashCollision ∧
+  deposit : ∃ (E : Env V) (rho : Run F E), Clean rho ∧
     TakesEffect L K M D (N (pubOf E) hn) rho fun k => ∃ a, 0 < a ∧ k = .deposit a
-  exit : ∃ (E : Env V) (rho : Run F E), rho.ExecutionValid ∧ ¬ rho.HashCollision ∧
+  exit : ∃ (E : Env V) (rho : Run F E), Clean rho ∧
     TakesEffect L K M D (N (pubOf E) hn) rho (· = .exit)
-  sleepy : ∃ (E : Env V) (rho : Run F E), rho.ExecutionValid ∧ ¬ rho.HashCollision ∧
+  sleepy : ∃ (E : Env V) (rho : Run F E), Clean rho ∧
     (weighted L K M N).sleepy rho ∧ TablesUsed M (N (pubOf E) hn) rho rho.horizon
-  outage : ∃ (E : Env V) (rho : Run F E) (T b₀ b₁ : Time), rho.ExecutionValid ∧
-    ¬ rho.HashCollision ∧ (weighted L K M N).outage rho T b₀ b₁ ∧
+  outage : ∃ (E : Env V) (rho : Run F E) (T b₀ b₁ : Time), Clean rho ∧ (weighted L K M N).outage rho T b₀ b₁ ∧
       TablesUsed M (N (pubOf E) hn) rho T
   beyond : ∃ (E : Env V) (rho : Run F E) (i : K.Idx) (g : Time) (v : V) (j : Nat),
-    rho.ExecutionValid ∧ ¬ rho.HashCollision ∧ (weighted L K M N).healthy rho g ∧
+    Clean rho ∧ (weighted L K M N).healthy rho g ∧
       LedOn L K rho .final i (readyFrom K rho g) rho.horizon ∧
       (∃ c b, FirstAccepts (N (pubOf E) hn) rho v j c b) ∧
       healFrom K rho .final i g ≤ rho.cutTime (j + 1) ∧
@@ -305,10 +309,11 @@ def Correct {O : OutputSchema} {F : ProtocolFamily O} (L : Leaders F) (K : Adver
   K.params.Admissible ∧ K.params.OptimalFaultTolerance ∧ (O.output .final).isSome ∧ M.Forward ∧
   (∀ pub hn, (N pub hn).P.n = pub.n ∧ (N pub hn).P.fg.quorum = M.quorum (N pub hn).P.fg) ∧
   ∀ (V : Type) [Fintype V] [DecidableEq V] (hn : 1 ≤ Fintype.card V),
-    (∀ (E : Env V) (rho : Run F E), rho.ExecutionValid →
-      RunTable L K rho ((weighted L K M N).healthy rho) ((weighted L K M N).sleepy rho)
-        ((weighted L K M N).outage rho) (WeightAccountable K M (N (pubOf E) hn) rho) ∧
-      SetCorrect L K M D (N (pubOf E) hn) rho) ∧
+    (∀ (E : Env V) (rho : Run F E), rho.StructuralValid →
+      AlwaysRun rho (WeightAccountable K M (N (pubOf E) hn) rho) ∧
+      (SleepyRun L K rho ((weighted L K M N).sleepy rho) ((weighted L K M N).outage rho) ∧
+        HealthyRun L K rho ((weighted L K M N).healthy rho) ∧
+        SetCorrect L K M D (N (pubOf E) hn) rho ∨ rho.Forgery ∨ rho.HashCollision)) ∧
     (K.params.Room (Fintype.card V) →
       Occurs L K (weighted L K M N) V ∧ ChangesOccur L K M D N V hn)
 

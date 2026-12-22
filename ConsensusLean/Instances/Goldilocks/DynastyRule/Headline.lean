@@ -27,7 +27,7 @@ def GoldilocksDynastyCorrect : Prop :=
     let N := goldilocksHost (withDynasties S)
     TableRule.Correct L K dynasty (deadline K) N ∧
     ∀ (V : Type) [Fintype V] [DecidableEq V] (hn : 1 ≤ Fintype.card V) (E : Env V)
-      (rho : Model.Run (goldilocksFamily (withDynasties S)) E), rho.ExecutionValid →
+      (rho : Model.Run (goldilocksFamily (withDynasties S)) E), rho.StructuralValid →
       ∀ g, schema.output .final = some g →
         (SharedAccountable K dynasty (N (Model.pubOf E) hn) rho g ∧
           ExactRead (N (Model.pubOf E) hn) rho g) ∨ rho.HashCollision

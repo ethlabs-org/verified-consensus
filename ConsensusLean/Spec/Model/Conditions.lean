@@ -22,17 +22,19 @@ namespace Run
 
 variable (rho : Run F E)
 
-/-- Unforgeable signatures: every signed object inside an object delivered at
-time `t` whose signer is honest at `t` was released by that signer at an earlier
-event. A key compromised by `t` signs anything, including objects that claim an
-earlier slot or role: the claimed slot is not the signing time (ordinary keys, no
-forward security). A genuine earlier release keeps its provenance after its
-signer is compromised. -/
-def Unforgeable : Prop :=
-  ∀ (i : Nat) (w : V) (o : (protoOf F E).Object) (t : Time),
-    rho.events[i]? = some (Event.deliver w o t) →
-    ∀ o', Obj.Contains o o' → ∀ u, rho.signerOf o' = some u → u ∉ rho.faultyAt t →
-      ∃ (j : Nat) (t' : Time), j < i ∧ rho.SendsAt u j t' ∧ o' ∈ rho.releasesAt j
+/-- **The signature of `u` was forged**: an honest node accepted an object that contains, at any
+depth, an object signed by `u` at a time when `u` was honest, and `u` had not released that object
+before. A key compromised by then signs anything, including objects that claim an earlier slot or
+role, so a faulty validator cannot cause this by signing. What `u` released while honest keeps its
+provenance after `u` is compromised. -/
+def Forged (u : V) : Prop :=
+  ∃ (i : Nat) (w : V) (o o' : (protoOf F E).Object) (t : Time),
+    rho.events[i]? = some (Event.deliver w o t) ∧ Obj.Contains o o' ∧
+      rho.signerOf o' = some u ∧ u ∉ rho.faultyAt t ∧
+      ¬ ∃ (j : Nat) (t' : Time), j < i ∧ rho.SendsAt u j t' ∧ o' ∈ rho.releasesAt j
+
+/-- Some signature was forged. -/
+def Forgery : Prop := ∃ u, rho.Forged u
 
 /-- The run's selection is admissible for every role. -/
 def SelValid : Prop := (protoOf F E).SelAdmits rho.sel
@@ -68,15 +70,6 @@ structure StructuralValid : Prop where
     Wakes E v t → Event.restart v t ∈ rho.events
   -- Selection.
   selValid : SelValid rho
-
-/-- **A valid execution**: the rules of a run and unforgeable signatures. -/
-structure ExecutionValid : Prop extends StructuralValid rho where
-  unforgeable : Unforgeable rho
-
-/-- **A signature was forged**: an honest node accepted an object that contains, at any depth, the
-signature of a validator that was honest then and had not released it. A faulty validator cannot
-cause this by signing. -/
-def Forgery : Prop := ¬ rho.Unforgeable
 
 /-- The run's communication log (L0 `CommLog`): engine releases, accepted arrivals
 and inboxes, independently of handler admission. Network conditions are the L0 ones

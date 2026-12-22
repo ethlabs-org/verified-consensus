@@ -58,7 +58,6 @@ noncomputable def goldilocksFamily (S : Setup) : ProtocolFamily schema := fun pu
     decItem := inferInstance
     decBody := inferInstance
     cntItem := inferInstance
-    checks := voteBody
     selSpec := fun
       | .proposer _ => .sized 1
       | .duty _ k => S.vote.kindSel pub k
