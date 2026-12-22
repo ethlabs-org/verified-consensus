@@ -5,7 +5,7 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Quo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
 import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Counted
 import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.OnRuns
-import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.ClaimReductionEdges
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Concrete.Endpoint
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
 import ConsensusLean.Lemmas.Model.OneRun
 import ConsensusLean.Lemmas.Problem.Facts.Transfer
@@ -18,11 +18,12 @@ public section
 `goldilocks_sleepySafe` and `goldilocks_sleepyLive` are the rows `RunTable.sleepySafe` and
 `RunTable.sleepyLive` at the sleepy regime of dynasties: participation as in static Goldilocks, and
 `NoFaultyQuorum`, which bounds the faulty weight in the tables that test a block when it is first
-accepted. `NoFaultyQuorum` gives `FaultyFail` on the run, and the sleepy reductions use nothing else
-about the quorum rule. -/
+accepted. `NoFaultyQuorum` gives `FaultyFail` on the run, and `sleepySafe_of_faultyFail` and
+`sleepyLive_of_faultyFail` use nothing else about the quorum rule. -/
 
 namespace Consensus.Goldilocks.DynastyRule
-open Model TableRule AsChainShape Shape Simulation Blocks Generic Obligations
+open Model TableRule AsChainShape Shape Simulation Blocks Obligations
+  Obligations.Growing
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
 
@@ -40,22 +41,6 @@ theorem compiled_faultyFail (S : Setup)
   exact faultyFail_of_tablesShort ((dynasty.quorum_rule _ _).symm.trans (dynasty_quorum _))
     ((compiled_link rho hn hv hc).tablesShort hv hq b)
 
-/-- **Sleepy safety and proposal liveness on one run**, for any quorum rule with `FaultyFail`. -/
-private theorem compiled_sleepy (S : Setup) (A : ContractAssumptions S)
-    (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
-    (hv : rho.ExecutionValid) (hF : SleepyFaultyFail (goldilocksRunMap S rho hn hv) (K S A))
-    {cap : Capability} {g : schema.Id} (hcap : cap = .available ∨ cap = .stable)
-    (hg : schema.output cap = some g)
-    (hs : (Sys (goldilocks S) V).Sleepy (shapeProgress (goldilocks S) V).toExternal (K S A)
-      ⟨E, rho⟩) :
-    ((chainTrace rho).ReadySafe ((Sys (goldilocks S) V).cDur (K S A) ⟨E, rho⟩) g 0 ∨
-      rho.HashCollision) ∧
-    ∀ i, (Sys (goldilocks S) V).prog (shapeProgress (goldilocks S) V) (K S A) cap i 0 rho.horizon
-        ⟨E, rho⟩ →
-      ProposalLiveReady rho ((Sys (goldilocks S) V).cDur (K S A) ⟨E, rho⟩) g 0
-        ((K S A).params.latency cap i) ∨ rho.HashCollision := by
-  sorry
-
 /-- Chains to ledgers and proposals to transactions: the two rows on one run of the compiled shape,
 at its leaders, from the dynasty bound. -/
 private theorem compiled_rows (S : Setup) (A : ContractAssumptions (withDynasties S))
@@ -71,16 +56,15 @@ private theorem compiled_rows (S : Setup) (A : ContractAssumptions (withDynastie
         (delays rho ((goldilocksAdvert A).params.latency cap i)) ∨ rho.HashCollision := by
   by_cases hcol : rho.HashCollision
   · exact ⟨.inr hcol, fun _ _ => .inr hcol⟩
-  have hF : SleepyFaultyFail (goldilocksRunMap (withDynasties S) rho hn hv)
-      (K (withDynasties S) A) := fun _ _ => compiled_faultyFail S rho hn hv hcol hq _
+  have hF := compiled_faultyFail S rho hn hv hcol hq rho.horizon
   have hsys := (sleepy_iff (K := goldilocksAdvert A) (shapeLeaders_observes _) rho).2 hs
   rw [shapeLeaders_progress] at hsys
   have hcap : cap = .available ∨ cap = .stable := by cases cap <;> simp_all
-  obtain ⟨hsafe, hlive⟩ := compiled_sleepy _ A rho hn hv hF hcap hg hsys
   have e : reads rho = (chainTrace rho).map ledgerOf := ledgerTrace rho
   rw [e]
-  refine ⟨hsafe.imp_left fun h => h.map ledgerOf_prefix, fun i hi => ?_⟩
-  refine (hlive i ?_).imp_left fun h => ?_
+  refine ⟨(sleepySafe_of_faultyFail _ A rho hn hv cap g hcap hg hsys hF).imp_left fun h =>
+    h.map ledgerOf_prefix, fun i hi => ?_⟩
+  refine (sleepyLive_of_faultyFail _ A rho hn hv cap g hcap hg i hsys hF ?_).imp_left fun h => ?_
   · have h : (sysOf schema (compiled (goldilocks (withDynasties S))) V).prog
         ((shapeLeaders (withDynasties S)).progress V) (goldilocksAdvert A).contract cap i 0
         rho.horizon ⟨E, rho⟩ := hi
