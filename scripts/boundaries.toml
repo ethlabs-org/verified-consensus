@@ -4728,3 +4728,9 @@ from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.StockRegimes
 to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts"]
 reason = "healthyFacts_of_healthy reads healthy_quorumFacts of Lemmas.StockFacts; both modules are reached only through it."
+
+[[exception]]
+from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OffersBacked"]
+to = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlotRead",
+      "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.SettledCut"]
+reason = "The proposal read fields and the own block call read the proposer's lock slot and settled cut, which the ePBS FG lemma layer proves."
