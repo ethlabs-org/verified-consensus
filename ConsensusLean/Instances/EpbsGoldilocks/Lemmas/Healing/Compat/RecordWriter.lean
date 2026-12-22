@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LockLine
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
@@ -1463,10 +1464,10 @@ private theorem lastWrite_tick_first (nd : EngineNode ep r.1) (y : V) (t : Time)
   have hst : start.st.time = t := rfl
   let a := actLog start.st (.tick t)
   let b := releaseAllLog r.2 y (some (.tick t)) ⟨a.1.1, start.seen⟩
-    (r.2.signedCandidate y (.tick t) a.1.2)
+    (r.2.signedMsgs y (.tick t) a.1.2)
   have hu : dutyStepLog r.2 y start (.tick t) = (b.1, a.2 ++ b.2) := by
     have hk : r.2.ownKey y ∈ r.2.sel (P.role (.tick t)) := hr ▸ hsel
-    simp only [dutyStepLog]
+    rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
     exact ite_eq_left_of_eq_true _ _ (eq_true hk)
   obtain ⟨e, ha2, hea⟩ : ∃ e, a.2 = [e] ∧
       e.acPost.latestConfirmed = a.1.1.node.ac.latestConfirmed := ⟨_, rfl, rfl⟩

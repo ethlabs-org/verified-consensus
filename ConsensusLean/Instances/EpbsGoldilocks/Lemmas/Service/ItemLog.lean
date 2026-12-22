@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SeenLog
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.NetService
 import ConsensusLean.Lemmas.Model.Candidates
@@ -470,7 +471,7 @@ theorem dutyStepLog_itemLogged (y : V) (nd : EngineNode ep E) (d : Duty)
     (h : PendDs ρ.hash nd.st) (hin : InboxDs ρ.hash nd.st) :
     ItemLogged ρ.hash nd.st (dutyStepLog ρ y nd d).1.1.st (dutyStepLog ρ y nd d).2 ∧
       PendDs ρ.hash (dutyStepLog ρ y nd d).1.1.st := by
-  unfold dutyStepLog
+  rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
   dsimp only
   split
   · obtain ⟨h₁, h₂⟩ := actLog_itemLogged nd.st d h hin
@@ -514,11 +515,10 @@ theorem releaseAll_inbox (k) (nd : EngineNode ep E) (cs) :
 
 theorem dutyStep_inboxDs (y : V) (nd : EngineNode ep E) (d : Duty) (h : InboxDs ρ.hash nd.st) :
     InboxDs ρ.hash (ρ.dutyStep y nd d).1.st := by
-  unfold Model.Run.dutyStep
-  dsimp only
+  rw (config := {transparency := .default}) [ρ.dutyStep_msgs]
   split
   · have hr := releaseAll_inbox ρ (ρ.ownKey y) ⟨(Family.act nd.st d).1, nd.seen⟩
-      (ρ.signedCandidate y d (Family.act nd.st d).2)
+      (ρ.signedMsgs y d (Family.act nd.st d).2)
     have ha : InboxDs ρ.hash (Family.act nd.st d).1 := by
       rcases act_inbox nd.st d with hi | hi
       · exact h.of_inbox hi

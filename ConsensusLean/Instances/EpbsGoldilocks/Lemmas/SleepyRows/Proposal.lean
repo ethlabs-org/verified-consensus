@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
@@ -287,14 +288,14 @@ theorem ready_proposer_proposes (hv : (epbsSystem ep V).Valid r) {s : Nat} (hs :
     rfl
   let obj : Wire.Object (Fintype.card V) := .mk (.signed k (.proposer s)) (.item it) cs
   have hsel : r.2.ownKey v ∈ r.2.sel (P.role (.propose s)) := by rw [hkv]; exact hk
-  have hcand : r.2.signedCandidate v (.propose s) (P.act mid.st (.propose s)).2 = [obj] := by
-    have hsel' : r.2.ownKey v ∈ r.2.sel (P.candidateRole (.propose s) (.item it)) := by
+  have hcand : r.2.signedMsgs v (.propose s) (Family.act mid.st (.propose s)).2 = [obj] := by
+    have hsel' : r.2.ownKey v ∈ r.2.sel (Wire.signRole (.item it)) := by
       rw [hkv]; exact hk
-    unfold Run.signedCandidate
+    unfold Run.signedMsgs
     rw [ite_eq_left hsel]
     change List.filterMap _ (Family.act mid.st (.propose s)).2 = _
     rw [hact]
-    have hc : P.candidateRole (.propose s) (.item it) = .proposer s := rfl
+    have hc : Wire.signRole (.item it) = .proposer s := rfl
     simp only [hkv]
     dsimp only [List.filterMap]
     split
@@ -313,7 +314,7 @@ theorem ready_proposer_proposes (hv : (epbsSystem ep V).Valid r) {s : Nat} (hs :
     have hz' : z ∈ mid.st.seen := (List.mem_filter.mp hz).1
     exact SeenKnown.seen_closure r hknown hz'
   have hstep : obj ∈ (r.2.dutyStep v mid (.propose s)).2 := by
-    rw (config := {transparency := .default}) [r.2.dutyStep_eq, ite_eq_left hsel, hcand]
+    rw (config := {transparency := .default}) [r.2.dutyStep_msgs, ite_eq_left hsel, hcand]
     simp only [releaseAll, hrel]
     exact List.mem_cons_self
   have hrelease : obj ∈ r.2.releasesAt i := by

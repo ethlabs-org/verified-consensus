@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.EarlierHead
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.SplitReady
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
@@ -575,25 +576,25 @@ theorem proposalRead_fg_eq_atCut {V : Type} [Fintype V] [DecidableEq V]
   have hem := AC.tick_slotStart (eraseState P.node.ac)
     (eraseFrame (Goldilocks.Node.frame P.node)) P.key hts
   change (r.2.dutyStep v ⟨P, nd.seen⟩ (.tick t)).1.st.node.fg = nd.st.node.fg
-  rw (config := {transparency := .default}) [r.2.dutyStep_eq]
+  rw (config := {transparency := .default}) [r.2.dutyStep_msgs]
   by_cases hsel : r.2.ownKey v ∈ r.2.sel ((RunProto r).role (.tick t))
   · rw [ite_eq_left hsel]
     suffices h : (let U := (releaseAll (RunProto r) r.2.hash (r.2.ownKey v)
           ⟨(Family.act P (.tick t)).1, nd.seen⟩
-          (r.2.signedCandidate v (.tick t) (Family.act P (.tick t)).2)).1.st
+          (r.2.signedMsgs v (.tick t) (Family.act P (.tick t)).2)).1.st
         U.node.fg = nd.st.node.fg ∧ U.atTick = true) from h.1
     refine releaseAll_invariant (P := RunProto r) (fun U : Family.Local ep (pubOf r.1) =>
       U.node.fg = nd.st.node.fg ∧ U.atTick = true) _ _ _ _ ?_ ?_
     · intro L o ds ho hL
       have ho' := releaseAll_subset (P := RunProto r) _ _ _ _ o ho
-      unfold Run.signedCandidate at ho'
+      unfold Run.signedMsgs at ho'
       split at ho' <;> try contradiction
       obtain ⟨⟨m, parts⟩, hc, he⟩ := List.mem_filterMap.mp ho'
       dsimp only at he
       split at he <;> try contradiction
       cases he
       let x : Wire.Object (Fintype.card V) :=
-        .mk (.signed (r.2.ownKey v) ((RunProto r).candidateRole (.tick t) m)) m parts
+        .mk (.signed (r.2.ownKey v) (Wire.signRole m)) m parts
       have hm : (∃ a, x.msg = .data (.ac a)) ∨ Wire.Forwarding x := by
         rcases List.mem_append.mp hc with hc | hc
         · left

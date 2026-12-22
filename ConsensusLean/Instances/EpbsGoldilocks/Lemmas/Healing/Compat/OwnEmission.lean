@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LockLine
@@ -598,11 +599,10 @@ private theorem eOut_dutyStep (v : V) (nd : Model.Node (protoOf (epbsFamily ep) 
   by_cases hk : r.2.ownKey v ∈ r.2.sel ((protoOf (epbsFamily ep) r.1).role d)
   · let U := Family.act nd.st d
     let start : Model.Node (protoOf (epbsFamily ep) r.1) := ⟨U.1, nd.seen⟩
-    let cs := r.2.signedCandidate v d U.2
+    let cs := r.2.signedMsgs v d U.2
     let post := releaseAll (protoOf (epbsFamily ep) r.1) r.2.hash (r.2.ownKey v) start cs
     have heq : r.2.dutyStep v nd d = post := by
-      rw (config := {transparency := .default}) [r.2.dutyStep_eq, ite_eq_left hk]
-      rfl
+      rw (config := {transparency := .default}) [r.2.dutyStep_msgs, ite_eq_left hk]
     rw [heq]
     have hA := eOut_act nd.st d
     obtain ⟨hk₂, hs₂, ys, hy, ho₂, hh₂⟩ := eOut_iff.mp (eOut_releaseAll r v start cs)
@@ -612,12 +612,12 @@ private theorem eOut_dutyStep (v : V) (nd : Model.Node (protoOf (epbsFamily ep) 
       · rcases ho₂ a (Or.inl ha) with ha | ha
         · exact Or.inl (qHead_append.mpr (Or.inl ha))
         · exact Or.inr ha
-      · obtain ⟨m, parts, hmem, _, _, rfl⟩ := (r.2.mem_signedCandidate).mp
+      · obtain ⟨m, parts, hmem, _, _, rfl⟩ := (r.2.mem_signedMsgs).mp
           (releaseAll_subset r.2.hash (r.2.ownKey v) start cs o ho)
         exact Or.inl (qHead_append.mpr (Or.inr ⟨(m, parts), hmem, hm⟩))
     exact List.nil_append post.2 ▸ hA.trans hM
   · have heq : r.2.dutyStep v nd d = (nd, []) := by
-      rw (config := {transparency := .default}) [r.2.dutyStep_eq, ite_eq_right hk]
+      rw (config := {transparency := .default}) [r.2.dutyStep_msgs, ite_eq_right hk]
     rw [heq]
     exact .refl _
 

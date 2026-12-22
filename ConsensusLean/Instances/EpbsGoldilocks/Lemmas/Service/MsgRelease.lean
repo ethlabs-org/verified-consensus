@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.MsgPublish
 
 public section
@@ -143,10 +144,10 @@ theorem releaseAllLog_pub (d : Option Duty) {m : Message (Model.pubOf E).n} (hn 
 
 variable (ρ y) in
 /-- Every signed candidate is signed by the node's key. -/
-theorem signedCandidate_signer (d : Duty) (cands) :
-    ∀ c ∈ ρ.signedCandidate y d cands, c.signer? = some (ρ.ownKey y) := by
+theorem signedMsgs_signer (d : Duty) (cands) :
+    ∀ c ∈ ρ.signedMsgs y d cands, c.signer? = some (ρ.ownKey y) := by
   intro c hc
-  unfold Model.Run.signedCandidate at hc
+  unfold Model.Run.signedMsgs at hc
   split at hc
   · obtain ⟨x, -, hx⟩ := List.mem_filterMap.mp hc
     dsimp only at hx
@@ -157,12 +158,12 @@ theorem signedCandidate_signer (d : Duty) (cands) :
 
 variable (ρ y) in
 /-- A candidate of a selected duty, of a selected role, is signed. -/
-theorem mem_signedCandidate (d : Duty) (cands) {c} (hc : c ∈ cands)
+theorem mem_signedMsgs (d : Duty) (cands) {c} (hc : c ∈ cands)
     (hd : ρ.ownKey y ∈ ρ.sel ((Model.protoOf (epbsFamily ep) E).role d))
-    (hr : ρ.ownKey y ∈ ρ.sel ((Model.protoOf (epbsFamily ep) E).candidateRole d c.1)) :
-    Model.Obj.mk (.signed (ρ.ownKey y) ((Model.protoOf (epbsFamily ep) E).candidateRole d c.1))
-      c.1 c.2 ∈ ρ.signedCandidate y d cands := by
-  unfold Model.Run.signedCandidate
+    (hr : ρ.ownKey y ∈ ρ.sel (Wire.signRole c.1)) :
+    Model.Obj.mk (.signed (ρ.ownKey y) (Wire.signRole c.1))
+      c.1 c.2 ∈ ρ.signedMsgs y d cands := by
+  unfold Model.Run.signedMsgs
   rw [ite_eq_left_of_eq_true _ _ (eq_true hd)]
   refine List.mem_filterMap.mpr ⟨c, hc, ?_⟩
   dsimp only
@@ -174,7 +175,7 @@ theorem drained_pub (d : Duty) (nd : EngineNode ep E) (h : EI ρ y nd) {U : Loca
     (hd : ρ.ownKey y ∈ ρ.sel ((Model.protoOf (epbsFamily ep) E).role d))
     (ho : OutOK nd.seen m U ∨ FwdOK nd.seen m U) (nd' : EngineNode ep E)
     (hs : nd'.seen = nd.seen) (dd : Option Duty) :
-    Pub ρ y (releaseAllLog ρ y dd nd' (ρ.signedCandidate y d
+    Pub ρ y (releaseAllLog ρ y dd nd' (ρ.signedMsgs y d
       (U.outbox ++ U.forwards.map forwardCandidate))).1.2 m := by
   obtain ⟨-, hk, hh, hp, hl⟩ := (eI_iff ρ y nd).mp h
   obtain ⟨-, -, hgk, hro⟩ := (grows_iff _ _).mp hg
@@ -188,7 +189,7 @@ theorem drained_pub (d : Duty) (nd : EngineNode ep E) (h : EI ρ y nd) {U : Loca
       rcases hr with ⟨a, rfl, -, hm⟩ | ⟨b, rfl, -, hm⟩
       · exact hh a.slot ((congrFun (congrArg Prod.fst hro') a.slot).symm.trans hm)
       · exact hp b.slot ((congrFun (congrArg Prod.snd hro') b.slot).symm.trans hm)
-    have hO := mem_signedCandidate ρ y d _ hmem hd hrole
+    have hO := mem_signedMsgs ρ y d _ hmem hd hrole
     refine (pub_iff ρ y _ m).mpr ⟨_, mem_releaseAll (ρ := ρ) _ _ nd' hO (fun z hz => by
       rw [hs]; exact hcl z hz), rfl, fun a ha => (by cases ha), _, Or.inr rfl, rfl, ?_⟩
     rcases hr with ⟨a, rfl, ha, -⟩ | ⟨b, rfl, hb, -⟩
@@ -199,7 +200,7 @@ theorem drained_pub (d : Duty) (nd : EngineNode ep E) (h : EI ρ y nd) {U : Loca
     obtain ⟨t, fm, cs⟩ := f
     simp only at hfm hcl hz
     subst hfm
-    have hO := mem_signedCandidate ρ y d _ hmem hd hl
+    have hO := mem_signedMsgs ρ y d _ hmem hd hl
     refine (pub_iff ρ y _ m).mpr ⟨_, mem_releaseAll (ρ := ρ) _ _ nd' hO (fun w hw => by
       rw [hs]; exact hcl w hw), rfl, fun a ha => (by cases ha), z, Or.inl hz, hzm, hza⟩
 
@@ -213,13 +214,13 @@ theorem dutyStepLog_pub (d : Duty) {m : Message (Model.pubOf E).n} (hn : Network
         Track ρ y (dutyStepLog ρ y nd d).1.2 (dutyStepLog ρ y nd d).1.1 m) ∧
       ∀ e ∈ (dutyStepLog ρ y nd d).2, EmitAdmit e m →
         Track ρ y (dutyStepLog ρ y nd d).1.2 (dutyStepLog ρ y nd d).1.1 m := by
-  unfold dutyStepLog
+  rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
   dsimp only
   by_cases hd : ρ.ownKey y ∈ ρ.sel ((Model.protoOf (epbsFamily ep) E).role d)
   · rw [ite_eq_left_of_eq_true _ _ (eq_true hd)]
     obtain ⟨hMI, hcase⟩ := actLog_pub (S := nd.seen) (nd.st : Local ep _) d
       ((eI_iff ρ y nd).mp h).1
-    have hsig := signedCandidate_signer ρ y d (actLog (nd.st : Local ep _) d).1.2
+    have hsig := signedMsgs_signer ρ y d (actLog (nd.st : Local ep _) d).1.2
     rcases hcase with ⟨hg, hq⟩ | ⟨U, hU, hg, hdr, hob⟩
     · have h1 : EI ρ y ⟨(actLog (nd.st : Local ep _) d).1.1, nd.seen⟩ := h.grows hMI hg
       obtain ⟨i1, i2, i3, i4⟩ := releaseAllLog_pub (ρ := ρ) (y := y) (some d) hn _ _ h1
@@ -239,7 +240,7 @@ theorem dutyStepLog_pub (d : Duty) {m : Message (Model.pubOf E).n} (hn : Network
         fun c hc _ _ => hsig c hc
       have hpub : OutOK nd.seen m U ∨ FwdOK nd.seen m U →
           Pub ρ y (releaseAllLog ρ y (some d) ⟨(actLog (nd.st : Local ep _) d).1.1, nd.seen⟩
-            (ρ.signedCandidate y d (actLog (nd.st : Local ep _) d).1.2)).1.2 m := by
+            (ρ.signedMsgs y d (actLog (nd.st : Local ep _) d).1.2)).1.2 m := by
         intro ho
         rw [show (actLog (nd.st : Local ep _) d).1.2 =
           U.outbox ++ U.forwards.map forwardCandidate by rw [hdr']]

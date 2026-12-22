@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnCarried
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.WrapRun
 import ConsensusLean.Lemmas.Model.Candidates
@@ -157,8 +158,8 @@ variable {r : (epbsSystem ep V).Run} {v : V} {W0 : List (Nat × Object (pubOf r.
 theorem pend_selected {L : Local ep (pubOf r.1)} {c0 : Candidate (pubOf r.1).n}
     {x : Object (pubOf r.1).n} (d : Duty)
     (h : Pend (r.2.ownKey v) (SelH r v) (SelP r v) L [c0] x) :
-    r.2.ownKey v ∈ r.2.sel ((protoOf (epbsFamily ep) r.1).candidateRole d c0.1) ∧
-      x = Obj.mk (.signed (r.2.ownKey v) ((protoOf (epbsFamily ep) r.1).candidateRole d c0.1))
+    r.2.ownKey v ∈ r.2.sel (Wire.signRole c0.1) ∧
+      x = Obj.mk (.signed (r.2.ownKey v) (Wire.signRole c0.1))
         c0.1 c0.2 ∧ ∃ m, c0.1 = .data (.ac m) := by
   obtain ⟨m, cs, h1, h2, h3⟩ := pend_iff.mp h
   obtain rfl := List.mem_singleton.mp h2
@@ -171,8 +172,8 @@ theorem pend_selected {L : Local ep (pubOf r.1)} {c0 : Candidate (pubOf r.1).n}
 /-- **The in-flight candidates are released in order**, each own emission marked seen. -/
 theorem releaseC (d : Duty)
     (g : Candidate (pubOf r.1).n → Option (protoOf (epbsFamily ep) r.1).Object)
-    (hg : ∀ c, g c = if r.2.ownKey v ∈ r.2.sel ((protoOf (epbsFamily ep) r.1).candidateRole d c.1)
-      then some (Obj.mk (.signed (r.2.ownKey v) ((protoOf (epbsFamily ep) r.1).candidateRole d c.1))
+    (hg : ∀ c, g c = if r.2.ownKey v ∈ r.2.sel (Wire.signRole c.1)
+      then some (Obj.mk (.signed (r.2.ownKey v) (Wire.signRole c.1))
         c.1 c.2) else none)
     (C : List (Candidate (pubOf r.1).n)) (nd : Model.Node (protoOf (epbsFamily ep) r.1))
     {Rev : List (protoOf (epbsFamily ep) r.1).Object} {F : List (Forward (pubOf r.1).n)}
@@ -189,12 +190,12 @@ theorem releaseC (d : Duty)
   | nil => simpa [releaseAll] using h
   | cons c0 C ih =>
     rw [List.filterMap_cons]
-    by_cases hsel : r.2.ownKey v ∈ r.2.sel ((protoOf (epbsFamily ep) r.1).candidateRole d c0.1)
+    by_cases hsel : r.2.ownKey v ∈ r.2.sel (Wire.signRole c0.1)
     · rw [hg, ite_eq_left_of_eq_true _ _ (eq_true hsel)]
       dsimp only
       unfold releaseAll
       let s0 : (protoOf (epbsFamily ep) r.1).Object :=
-        Obj.mk (.signed (r.2.ownKey v) ((protoOf (epbsFamily ep) r.1).candidateRole d c0.1))
+        Obj.mk (.signed (r.2.ownKey v) (Wire.signRole c0.1))
           c0.1 c0.2
       have hout : ∀ x ∈ c0.2, x ∈ nd.st.seen := h.cq.out c0 List.mem_cons_self
       have hnow : ¬ futureSlot nd.st s0 := msgNow_iff.mp (h.cq.now c0 List.mem_cons_self) _ _
@@ -363,19 +364,19 @@ variable (r v) in
 /-- The engine's signing of an own candidate of duty `d`. -/
 noncomputable def gSig (d : Duty) (c : Candidate (pubOf r.1).n) :
     Option (protoOf (epbsFamily ep) r.1).Object :=
-  if r.2.ownKey v ∈ r.2.sel ((protoOf (epbsFamily ep) r.1).candidateRole d c.1) then
-    some (Obj.mk (.signed (r.2.ownKey v) ((protoOf (epbsFamily ep) r.1).candidateRole d c.1))
+  if r.2.ownKey v ∈ r.2.sel (Wire.signRole c.1) then
+    some (Obj.mk (.signed (r.2.ownKey v) (Wire.signRole c.1))
       c.1 c.2)
   else none
 
 theorem signed_split (d : Duty) (hsel : r.2.ownKey v ∈ r.2.sel .localDuty)
     (hs : r.2.ownKey v ∈ r.2.sel ((protoOf (epbsFamily ep) r.1).role d))
     (L : Local ep (pubOf r.1)) :
-    r.2.signedCandidate v d ((protoOf (epbsFamily ep) r.1).act L d).2 =
+    r.2.signedMsgs v d (Family.act L d).2 =
       (actSplit L d).1.filterMap (gSig r v d) ++ (actSplit L d).2.map (sgnFwd r v) := by
-  change r.2.signedCandidate v d (Family.act L d).2 = _
-  refine (congrArg (r.2.signedCandidate v d) (act_split L d)).trans ?_
-  unfold Model.Run.signedCandidate
+  change r.2.signedMsgs v d (Family.act L d).2 = _
+  refine (congrArg (r.2.signedMsgs v d) (act_split L d)).trans ?_
+  unfold Model.Run.signedMsgs
   rw [ite_eq_left_of_eq_true _ _ (eq_true hs)]
   refine (List.filterMap_append ..).trans (congrArg₂ (· ++ ·) rfl (filterMap_fwds r v _ ?_ _))
   intro f
@@ -392,7 +393,7 @@ theorem dutyStep_jq (hsel : r.2.ownKey v ∈ r.2.sel .localDuty)
     JQ r v W0 (Rev ++ (r.2.dutyStep v nd d).2) (r.2.dutyStep v nd d).1.seen [] []
         (r.2.dutyStep v nd d).1.st ∧
       (r.2.dutyStep v nd d).1.seen = nd.seen ++ (r.2.dutyStep v nd d).2 := by
-  rw (config := {transparency := .default}) [r.2.dutyStep_eq]
+  rw (config := {transparency := .default}) [r.2.dutyStep_msgs]
   by_cases hs : r.2.ownKey v ∈ r.2.sel ((protoOf (epbsFamily ep) r.1).role d)
   · have hc := signed_split (r := r) (v := v) d hsel hs nd.st
     rw [ite_eq_left_of_eq_true _ _ (eq_true hs), hc, releaseAll_append]
@@ -408,7 +409,7 @@ theorem dutyStep_jq (hsel : r.2.ownKey v ∈ r.2.sel .localDuty)
       ⟨h.wq.act d, h.cq.act d htick hrec hprop, fun O hO =>
         ⟨fun x hx ha => hseen ((h.claim O hO).1 x hx ha), not_future_mono (h.claim O hO).2 ht⟩⟩
     obtain ⟨h1, h2⟩ := releaseC d (gSig r v d) (fun _ => rfl) _
-      ⟨((protoOf (epbsFamily ep) r.1).act nd.st d).1, nd.seen⟩ hA
+      ⟨(Family.act nd.st d).1, nd.seen⟩ hA
     obtain ⟨h3, h4⟩ := releaseF _ _ h1
     exact ⟨h3.congR (List.append_assoc _ _ _), by rw [h4, h2, List.append_assoc]⟩
   · rw [ite_eq_right_of_eq_false _ _ (eq_false hs)]
@@ -424,13 +425,13 @@ variable {r : (epbsSystem ep V).Run} {v : V} {W0 : List (Nat × Object (pubOf r.
 theorem dutyStep_time (nd : Model.Node (protoOf (epbsFamily ep) r.1)) (d : Duty) :
     (r.2.dutyStep v nd d).1.st.time = nd.st.time ∨
       ∃ t, d = .receive t ∧ (r.2.dutyStep v nd d).1.st.time = t := by
-  rw (config := {transparency := .default}) [r.2.dutyStep_eq]
+  rw (config := {transparency := .default}) [r.2.dutyStep_msgs]
   by_cases hs : r.2.ownKey v ∈ r.2.sel ((protoOf (epbsFamily ep) r.1).role d)
   · rw [ite_eq_left_of_eq_true _ _ (eq_true hs)]
     have h := releaseAll_invariant_digests r v
-      (fun L => L.time = ((protoOf (epbsFamily ep) r.1).act nd.st d).1.time)
-      ⟨((protoOf (epbsFamily ep) r.1).act nd.st d).1, nd.seen⟩
-      (r.2.signedCandidate v d ((protoOf (epbsFamily ep) r.1).act nd.st d).2)
+      (fun L => L.time = (Family.act nd.st d).1.time)
+      ⟨(Family.act nd.st d).1, nd.seen⟩
+      (r.2.signedMsgs v d (Family.act nd.st d).2)
       (fun L o _ hL => ((Prod.mk.inj (recordOwn_key_time L o _)).2).trans hL) rfl
     rw [h]
     have ha := (Prod.mk.inj (act_key_time nd.st d)).2

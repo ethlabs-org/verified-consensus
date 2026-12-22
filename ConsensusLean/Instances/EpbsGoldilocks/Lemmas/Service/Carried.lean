@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Receipt
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
@@ -410,7 +411,7 @@ theorem dutyStep_carried (y : V) (nd : CallLog.EngineNode ep E) (d : Duty)
   · obtain ⟨ha, hc⟩ := carriedSeen_act h d
     refine releaseAll_carried ρ _ ⟨(act nd.st d).1, nd.seen⟩ _ ha ?_
     intro c hc'
-    obtain ⟨m, cs, hm, -, -, rfl⟩ := (ρ.mem_signedCandidate).mp hc'
+    obtain ⟨m, cs, hm, -, -, rfl⟩ := (ρ.mem_signedCandidate_msgs).mp hc'
     exact hc (m, cs) hm
   · exact ⟨h, fun _ hO => by cases hO⟩
 

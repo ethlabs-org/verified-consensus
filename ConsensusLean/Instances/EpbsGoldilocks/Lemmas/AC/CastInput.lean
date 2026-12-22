@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
@@ -1514,13 +1515,13 @@ private theorem inv_dutyStep (hv : (epbsSystem ep V).Valid r) {L₀ : Family.Loc
       rw [show r.2.sel .localDuty = Finset.univ from hv.selValid .localDuty]
       exact Finset.mem_univ _
     · exact Or.inr htm
-  rw (config := {transparency := .default}) [r.2.dutyStep_eq]
+  rw (config := {transparency := .default}) [r.2.dutyStep_msgs]
   by_cases hk : r.2.ownKey v ∈ r.2.sel ((RunProto r).role d)
   · rw [ite_eq_left hk]
     refine inv_releaseAll r v _ _ (Family.act nd.st d).1.node.ac.voted ?_ ⟨⟨hca, htime,
       hcorr.act d, htime ▸ hva1, hva2, fun e he x hx a h1 h2 => ?_⟩, le_rfl⟩
     · intro o ho a h1 _
-      obtain ⟨m, cs, hmc, -, -, rfl⟩ := r.2.mem_signedCandidate.mp ho
+      obtain ⟨m, cs, hmc, -, -, rfl⟩ := r.2.mem_signedMsgs.mp ho
       exact hcand (m, cs) hmc a h1
     · change e ∈ (Family.act nd.st d).1.inbox at he
       rw (config := {transparency := .default}) [inbox_act] at he
