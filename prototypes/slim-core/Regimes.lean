@@ -13,7 +13,7 @@ namespace Slim.Bridge
 
 variable {V : Type} [Fintype V] [DecidableEq V] {O : Consensus.OutputSchema} {W : Slim.World V}
   {F : Consensus.Model.ProtocolFamily O} {X : Time} {hX : 0 < X}
-  {io : (pub : Slim.Public) → Fin pub.n → Slim.Membership pub.n (F (pub.at X hX)).Role →
+  {io : (pub : Slim.Public) → Fin pub.n → Slim.Membership pub.n (F (pub.at X hX)).Role (F (pub.at X hX)).Body →
     VoteIO (F (pub.at X hX)).Token (F (pub.at X hX)).Role (F (pub.at X hX)).VoteData pub.n}
 
 /-- Vote authentication for today's reading of `rho`: what each node is given, and today's binding. -/

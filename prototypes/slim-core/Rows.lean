@@ -11,7 +11,7 @@ variable {O : Consensus.OutputSchema} {F : Consensus.Model.ProtocolFamily O}
 
 /-- The vote authentication given to today's nodes, from the membership of the new core. -/
 abbrev IO (F : Consensus.Model.ProtocolFamily O) := (X : Time) → (hX : 0 < X) →
-  (pub : Slim.Public) → Fin pub.n → Slim.Membership pub.n (F (pub.at X hX)).Role →
+  (pub : Slim.Public) → Fin pub.n → Slim.Membership pub.n (F (pub.at X hX)).Role (F (pub.at X hX)).Body →
     VoteIO (F (pub.at X hX)).Token (F (pub.at X hX)).Role (F (pub.at X hX)).VoteData pub.n
 
 /-- **`G` never reads the second delay**: at every `X` it is today's protocol at `X`. -/

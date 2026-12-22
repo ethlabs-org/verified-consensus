@@ -21,7 +21,7 @@ def selSpec {n : Nat} : Model.SelSpec n → Slim.SelSpec n
 
 /-- Today's protocol, read as a slim one; `io` is the vote authentication handed to `init`. -/
 abbrev toSlim (P : Model.Protocol (pub.at X hX) Out)
-    (io : Fin pub.n → Slim.Membership pub.n P.Role → VoteIO P.Token P.Role P.VoteData pub.n) :
+    (io : Fin pub.n → Slim.Membership pub.n P.Role P.Body → VoteIO P.Token P.Role P.VoteData pub.n) :
     Slim.Protocol pub Out where
   State := P.State
   Role := P.Role
@@ -54,7 +54,7 @@ def Redundant (P : Model.Protocol (pub.at X hX) Out) : Prop :=
     P.dependencies.ready (Model.closure seen) c = true
 
 variable {P : Model.Protocol (pub.at X hX) Out}
-  {io : Fin pub.n → Slim.Membership pub.n P.Role → VoteIO P.Token P.Role P.VoteData pub.n}
+  {io : Fin pub.n → Slim.Membership pub.n P.Role P.Body → VoteIO P.Token P.Role P.VoteData pub.n}
 
 /-- Today's node, read as a slim one. -/
 abbrev node (nd : Model.Node P) : Slim.Node (toSlim P io) := ⟨nd.st, nd.seen⟩
@@ -109,7 +109,7 @@ abbrev env (X : Time) (hX : 0 < X) : Env V := ⟨W.Δ, W.Δ_pos, X, hX, W.awake�
 
 variable (F : Model.ProtocolFamily O)
   (X : Time) (hX : 0 < X)
-  (io : (pub : Slim.Public) → Fin pub.n → Slim.Membership pub.n (F (pub.at X hX)).Role →
+  (io : (pub : Slim.Public) → Fin pub.n → Slim.Membership pub.n (F (pub.at X hX)).Role (F (pub.at X hX)).Body →
     VoteIO (F (pub.at X hX)).Token (F (pub.at X hX)).Role (F (pub.at X hX)).VoteData pub.n)
 
 /-- Today's capabilities. -/

@@ -107,8 +107,8 @@ structure Run (F : ProtocolFamily O) (W : World V) where
   key : Fin (Fintype.card V) ≃ V
   /-- The keys selected for each role. -/
   sel : (F W.pub).Role → Finset (Fin (Fintype.card V))
-  /-- The proof that each selected key can show for a role. -/
-  proof : (F W.pub).Role → Fin (Fintype.card V) → Nat
+  /-- The proof of membership in a role that each selected key can show for a message. -/
+  proof : (F W.pub).Role → Fin (Fintype.card V) → (F W.pub).Body → Nat
   /-- The transactions the network passes on to each node. -/
   relay : V → Time → List Tx
   /-- Any function. Honest nodes see only the digests of items they receive or send. -/
@@ -128,9 +128,9 @@ def inbox (v : V) (t : Time) : List Tx := W.submit v t ++ rho.relay v t
 def mine (v : V) (r : (F W.pub).Role) : Bool := decide (rho.key.symm v ∈ rho.sel r)
 
 /-- What node `v` can prove and check: only a selected key's own proof passes. -/
-def membership (v : V) : Membership (Fintype.card V) (F W.pub).Role where
+def membership (v : V) : Membership (Fintype.card V) (F W.pub).Role (F W.pub).Body where
   own r := if rho.mine v r then some (rho.proof r (rho.key.symm v)) else none
-  check k r z := decide (k ∈ rho.sel r ∧ z = rho.proof r k)
+  check k r b z := decide (k ∈ rho.sel r ∧ z = rho.proof r k b)
 
 /-- What an event does at its node, and what the node sends. -/
 def react (nd : Node (F W.pub)) : Event V rho.Object → Node (F W.pub) × List rho.Object

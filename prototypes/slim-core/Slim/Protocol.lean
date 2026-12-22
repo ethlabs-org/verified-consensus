@@ -33,11 +33,12 @@ def SelSpec.Admits {n : Nat} : SelSpec n → Finset (Fin n) → Prop
   | .fixed T, S => S = T
   | .sized m, S => S.card = min m n
 
-/-- What a node can do about role membership: show its own proof for a role it is selected for, and
-check a proof that key `k` shows for a role. It cannot ask who is selected. -/
-structure Membership (n : Nat) (Role : Type) where
-  own : Role → Option Nat
-  check : Fin n → Role → Nat → Bool
+/-- What a node can do about role membership: in a role it is selected for, prove its membership for
+each message it signs; and check the proof that key `k` shows for a message in a role. It cannot ask
+who is selected. -/
+structure Membership (n : Nat) (Role Body : Type) where
+  own : Role → Option (Body → Nat)
+  check : Fin n → Role → Body → Nat → Bool
 
 /-- A protocol with ledgers `Out`. -/
 structure Protocol (pub : Public) (Out : Type) : Type 1 where
@@ -67,7 +68,7 @@ structure Protocol (pub : Public) (Out : Type) : Type 1 where
   /-- The duties that follow a delivery, in order. -/
   deliverDuties : Time → List Duty := fun _ => []
   /-- The first state, from the node's own key and its proofs of membership. -/
-  init : Fin pub.n → Membership pub.n Role → State
+  init : Fin pub.n → Membership pub.n Role Body → State
   /-- The start of a tick, with every transaction the node has received so far. -/
   clock : State → Time → List Tx → State
   /-- Run a duty: the new state, and messages to sign, each with its role and the objects it
