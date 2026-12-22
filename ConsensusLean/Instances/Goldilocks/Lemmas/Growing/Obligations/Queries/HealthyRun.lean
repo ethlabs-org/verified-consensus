@@ -1,7 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.Defs
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts
-import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PreparationService
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.CertsAgree
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Run
@@ -47,10 +46,8 @@ theorem HealthyRun.of_healthyOn [S.Stock] {K : Contract ProgressReq} (hβ : K.pa
     HealthyRun K run hn g b := by
   have hrun := simTraceAt_goldilocksRun S run.2 hn hv
   have hf := healthy_preparation_faults_at run hn hβ hb on
-  obtain ⟨hfail, hagree⟩ := quorumFacts_of_third hrun.toLocalRun hf
-  exact ⟨sync, on.2, fgDelay, committee, hfail,
-    fun y k X Y _ hk _ _ _ => honest_on_of_faults (hf _ (hrun.time_nonneg k) hk) _, hagree,
-    sameEntry_stock _ _ _⟩
+  have hq := quorumFacts_of_third hrun.toLocalRun hf
+  exact ⟨sync, on.2, fgDelay, committee, hq.faulty, hq.pass, hq.agree, hq.entry⟩
 
 /-- The healthy regime of a fixed validator set, through the horizon. -/
 theorem HealthyRun.of_healthy [S.Stock] {K : Contract ProgressReq} (hβ : K.params.β ≤ 1 / 3)

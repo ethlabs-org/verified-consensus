@@ -57,6 +57,7 @@ structure LocalClaimSuppliers {P : Params} {A : NodeAC P} {O : OutputSchema} {In
   finalWindow : FinalWindowSupply M K C.catchUp C.hold
   finalReads : FinalReadTransport M C (E.ΔFG + fgHold)
   accountability : ActualReadAccountability M C.run
+  accountableFraction : AccountableFractionFit P K
   outage : OutageTransport M D K
   recovery : OutageRecoveryBinding M K C
   outageService : OutageServiceSupply M K C

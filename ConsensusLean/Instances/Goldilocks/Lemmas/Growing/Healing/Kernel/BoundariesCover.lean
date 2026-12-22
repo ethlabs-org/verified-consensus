@@ -75,9 +75,8 @@ theorem resetPremisesUpTo_of_reset_cover_at
     obtain rfl : D = D' := Option.some_injective _ (hD.symm.trans hD')
     exact le_rfl
   have hZT : cutZ sp.toParams g + sp.Δ ≤ T := by
-    obtain ⟨k, hk, -⟩ := hsnapshot
     have := lt_drainTime (sp := sp) ha0
-    have := cutZ_lt_reset_of_snapshot_at hrun ⟨k, hk⟩ hreset
+    have := cutZ_lt_reset_of_snapshot_at hrun hreset
     linarith
   -- the snapshot at `T`: the first cut after `c_z`, within `Δ` of it (the honest nodes at `T` are
   -- awake on `[ḡ, T]`), not `b`'s snapshot bound

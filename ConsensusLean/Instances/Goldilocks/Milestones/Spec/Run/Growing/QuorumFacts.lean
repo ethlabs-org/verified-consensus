@@ -15,7 +15,9 @@ None asks for honesty after a block came into use:
 * `HonestPass`: the validators honest when an honest node proposes a block are a quorum for it;
 * `CertsAgree`: a finality count names the block of every certificate that leaves its height, and
   two justifications of one height name one block;
-* `SameEntry`: chains with one entry have one rule. -/
+* `SameEntry`: chains with one entry have one rule.
+
+`QuorumFacts` bundles the four. -/
 
 namespace Consensus.Goldilocks
 
@@ -70,6 +72,15 @@ def SameEntry (tr : RunTrace A) (H : Time → Set (Fin P.n)) (b : Time) : Prop :
     ((tr.state y i).fg.σ X.root).Th = ((tr.state z k).fg.σ W.root).Th →
     ∀ S, P.quorum.On ((tr.state y i).fg.σ X.root).chain S →
       P.quorum.On ((tr.state z k).fg.σ W.root).chain S
+
+/-- **The quorum premise of a healthy run through `b`**: what its proofs use about the rule and the
+faulty validators. It counts no validators. A protocol instance derives it from its own bound on the
+faults. -/
+structure QuorumFacts (tr : RunTrace A) (H : Time → Set (Fin P.n)) (b : Time) : Prop where
+  faulty : FaultyFail tr H b
+  pass : HonestPass tr H b
+  agree : CertsAgree tr H b
+  entry : SameEntry tr H b
 
 end Consensus.Goldilocks
 
