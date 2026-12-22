@@ -375,33 +375,49 @@ theorem eventCalls_attestPublic (w : V → Model.Node (Pr ep E)) (e : Event V (P
 
 /-! ## Processed attestations
 
-An engine step keeps the processed-attestation invariant `AttInv A hon` of its node: its FG
-calls process, with an honest signer, only attestations of `A` or signed by an earlier call of
-the step (`Good`), and every FG attestation it releases is of `A` or signed by one of its
-calls (`StepOk`). -/
+An engine step keeps `NodeOk A hon`: every FG attestation of an honest signer in what the node holds
+is in `A`. Its FG calls process, with an honest signer, only attestations of `A` or signed by an
+earlier call of the step (`Good`), and every FG attestation it releases is of `A` or signed by one
+of its calls (`StepOk`). What a released candidate carries needs no argument of its own: the engine
+releases only what lies in the closure of `seen`. -/
 
 section Processed
 
 variable {A : FG.Att (pubOf E).n → Prop} {hon : Fin (pubOf E).n → Prop}
 
-/-- An engine step's conclusion: its calls are `Good`, its node keeps `AttInv` with the
+/-- The parts of what the node holds and has seen are `FgOk`, and its output queue holds only AC
+messages. -/
+def NodeOk (A : FG.Att (pubOf E).n → Prop) (hon : Fin (pubOf E).n → Prop)
+    (nd : Model.Node (Pr ep E)) : Prop :=
+  Held (FgOk A hon) nd.st ∧ (∀ x ∈ nd.seen, AllParts (FgOk A hon) x) ∧ OutAc nd.st
+
+theorem nodeOk_iff {nd : Model.Node (Pr ep E)} : NodeOk A hon nd ↔
+    Held (FgOk A hon) nd.st ∧ (∀ x ∈ nd.seen, AllParts (FgOk A hon) x) ∧ OutAc nd.st := Iff.rfl
+
+theorem NodeOk.mono {A' : FG.Att (pubOf E).n → Prop} {hon' : Fin (pubOf E).n → Prop}
+    {nd : Model.Node (Pr ep E)} (h : NodeOk A hon nd) (hA : ∀ a, A a → A' a)
+    (hh : ∀ k, hon' k → hon k) : NodeOk A' hon' nd :=
+  ⟨h.1.mono fun _ hw => hw.mono hA hh,
+    fun x hx => (h.2.1 x hx).mono fun _ hw => hw.mono hA hh, h.2.2⟩
+
+/-- An engine step's conclusion: its calls are `Good`, its node stays `NodeOk` with the
 attestations it signed added, and it releases FG attestations only of `A` or signed by a call. -/
 def StepOk (A : FG.Att (pubOf E).n → Prop) (hon : Fin (pubOf E).n → Prop)
     (ℓs : List (Label ep (pubOf E) hn)) (nd : Model.Node (Pr ep E)) (out : List (Pr ep E).Object) :
     Prop :=
-  Good A hon ℓs ∧ AttInv (fun a => A a ∨ signedIn ℓs a) hon nd.st ∧
+  Good A hon ℓs ∧ NodeOk (fun a => A a ∨ signedIn ℓs a) hon nd ∧
     ∀ o ∈ out, ∀ a, o.msg = .data (.fg a) → A a ∨ signedIn ℓs a
 
 theorem stepOk_iff {ℓs : List (Label ep (pubOf E) hn)} {nd : Model.Node (Pr ep E)}
     {out : List (Pr ep E).Object} :
-    StepOk hn A hon ℓs nd out ↔ Good A hon ℓs ∧ AttInv (fun a => A a ∨ signedIn ℓs a) hon nd.st ∧
+    StepOk hn A hon ℓs nd out ↔ Good A hon ℓs ∧ NodeOk (fun a => A a ∨ signedIn ℓs a) hon nd ∧
       ∀ o ∈ out, ∀ a, o.msg = .data (.fg a) → A a ∨ signedIn ℓs a := Iff.rfl
 
 /-- `StepOk` from calls that process only attestations of `A`. -/
 theorem StepOk.of_callsOk {ℓs : List (Label ep (pubOf E) hn)} {nd : Model.Node (Pr ep E)}
-    {out : List (Pr ep E).Object} (hc : CallsOk A hon ℓs) (h : AttInv A hon nd.st)
+    {out : List (Pr ep E).Object} (hc : CallsOk A hon ℓs) (h : NodeOk A hon nd)
     (ho : ∀ o ∈ out, ∀ a, o.msg = .data (.fg a) → A a) : StepOk hn A hon ℓs nd out :=
-  ⟨hc.good, h.mono fun _ h => Or.inl h, fun o hoo a ha => Or.inl (ho o hoo a ha)⟩
+  ⟨hc.good, h.mono (fun _ h => Or.inl h) fun _ h => h, fun o hoo a ha => Or.inl (ho o hoo a ha)⟩
 
 /-- Two steps in sequence. -/
 theorem StepOk.append {ℓs ℓs' : List (Label ep (pubOf E) hn)} {nd nd' : Model.Node (Pr ep E)}
@@ -413,68 +429,62 @@ theorem StepOk.append {ℓs ℓs' : List (Label ep (pubOf E) hn)} {nd nd' : Mode
     rcases ha with (ha | ha) | ha
     exacts [Or.inl ha, Or.inr (signedIn_append.mpr (Or.inl ha)),
       Or.inr (signedIn_append.mpr (Or.inr ha))]
-  refine ⟨h.1.append h'.1, h'.2.1.mono hA, fun o ho a ha => ?_⟩
+  refine ⟨h.1.append h'.1, h'.2.1.mono hA fun _ h => h, fun o ho a ha => ?_⟩
   rcases List.mem_append.mp ho with ho | ho
   · exact (h.2.2 o ho a ha).imp id fun h => (signedIn_append.mpr (Or.inl h))
   · exact hA a (h'.2.2 o ho a ha)
 
-theorem attInv_releaseAll (k : Key (pubOf E)) (cs : List (Pr ep E).Object)
-    (hcs : ∀ c ∈ cs, PartsOk A hon c) (nd : Model.Node (Pr ep E)) (h : AttInv A hon nd.st) :
-    CallsOk A hon (releaseAllCalls rho hn nd cs) ∧
-      AttInv A hon (releaseAll (Pr ep E) rho.hash k nd cs).1.st := by
-  induction cs generalizing nd with
-  | nil => exact ⟨CallsOk.nil, h⟩
-  | cons c cs ih =>
-    unfold releaseAll releaseAllCalls
-    have hcs' : ∀ c ∈ cs, PartsOk A hon c := fun c hc => hcs c (List.mem_cons_of_mem _ hc)
-    split
-    · obtain ⟨hc, hU⟩ := attInv_recordOwn hn h c (digests rho.hash c) (hcs c List.mem_cons_self)
-      obtain ⟨hc', hU'⟩ := ih hcs' ⟨(Pr ep E).recordOwn nd.st c (digests rho.hash c),
-        nd.seen ++ [c]⟩ hU
-      exact ⟨hc.append hc', hU'⟩
-    · exact ih hcs' nd h
-
-/-- Releasing candidates whose parts are `FgOk` and whose FG attestations are of `A`. -/
+/-- Releasing candidates whose FG attestations are of `A`. -/
 theorem stepOk_releaseAll (k : Key (pubOf E)) (cs : List (Pr ep E).Object)
-    (hcs : ∀ c ∈ cs, PartsOk A hon c) (hfg : ∀ c ∈ cs, ∀ a, c.msg = .data (.fg a) → A a)
-    (nd : Model.Node (Pr ep E)) (h : AttInv A hon nd.st) :
+    (hfg : ∀ c ∈ cs, ∀ a, c.msg = .data (.fg a) → A a) (nd : Model.Node (Pr ep E))
+    (h : NodeOk A hon nd) :
     StepOk hn A hon (releaseAllCalls rho hn nd cs) (releaseAll (Pr ep E) rho.hash k nd cs).1
-      (releaseAll (Pr ep E) rho.hash k nd cs).2 :=
-  let r := attInv_releaseAll rho hn k cs hcs nd h
-  .of_callsOk hn r.1 r.2 fun o ho => hfg o (releaseAll_subset _ _ _ _ o ho)
+      (releaseAll (Pr ep E) rho.hash k nd cs).2 := by
+  have hout := fun o (ho : o ∈ (releaseAll (Pr ep E) rho.hash k nd cs).2) =>
+    hfg o (releaseAll_subset _ _ _ _ o ho)
+  obtain ⟨h1, h2, -⟩ := held_releaseAll rho k cs nd h.1 h.2.1
+    fun c hc => fgOk_iff.mpr fun a ha _ _ => hout c hc a ha
+  refine .of_callsOk hn ?_ ⟨h1, h2, (keeps_iff.mp (releaseAll_keeps rho k cs nd)).2.2 h.2.2⟩ hout
+  clear h1 h2 hout
+  obtain ⟨hH, hs, -⟩ := h
+  induction cs generalizing nd with
+  | nil => exact CallsOk.nil
+  | cons c cs ih =>
+    unfold releaseAllCalls
+    have hfg' := fun x hx => hfg x (List.mem_cons_of_mem _ hx)
+    split
+    · rename_i hb
+      have hc : AllParts (FgOk A hon) c := by
+        have hcar := allParts_carried_of_releasable hs hb
+        obtain ⟨a, m, zs⟩ := c
+        exact .mk (fgOk_iff.mpr fun a ha _ _ => hfg _ List.mem_cons_self a ha) hcar
+      exact (callsOk_recordOwn hn hH c _ hc).append (ih hfg' _ (held_recordOwn hH c _ hc)
+        fun x hx => (List.mem_append.mp hx).elim (hs x) fun hx => List.mem_singleton.mp hx ▸ hc)
+    · exact ih hfg' nd hH hs
 
 theorem stepOk_dutyStep (v : V) (d : (Pr ep E).Duty) (nd : Model.Node (Pr ep E))
-    (h : AttInv A hon nd.st) :
+    (h : NodeOk A hon nd) :
     StepOk hn A hon (dutyStepCalls rho hn v nd d) (rho.dutyStep v nd d).1
       (rho.dutyStep v nd d).2 := by
   rw [Run.dutyStep_eq]
   unfold dutyStepCalls
   by_cases hs : rho.ownKey v ∈ rho.sel ((Pr ep E).role d)
   · rw [ite_eq_left_of_eq_true _ _ (eq_true hs), ite_eq_left_of_eq_true _ _ (eq_true hs)]
-    obtain ⟨hc, hU, hout⟩ := attInv_act hn h d
-    have hcand : ∀ o ∈ rho.signedCandidate v d ((Pr ep E).act nd.st d).2,
-        ∃ m cs, (m, cs) ∈ (act nd.st d).2 ∧ o = .mk (.signed (rho.ownKey v)
-          ((Pr ep E).candidateRole d m)) m cs := by
-      intro o ho
-      obtain ⟨m, cs, hm, -, -, rfl⟩ := rho.mem_signedCandidate.mp ho
-      exact ⟨m, cs, hm, rfl⟩
-    have hR := stepOk_releaseAll rho hn (A := fun a => A a ∨ signedIn (actCalls hn nd.st d) a)
-      (rho.ownKey v) (rho.signedCandidate v d ((Pr ep E).act nd.st d).2)
-      (fun o ho => by
-        obtain ⟨m, cs, hm, rfl⟩ := hcand o ho
-        exact PartsOk.mk (outOk_iff.mp (hout _ hm)).1 (outOk_iff.mp (hout _ hm)).2)
-      (fun o ho a ha => by
-        obtain ⟨m, cs, hm, rfl⟩ := hcand o ho
-        exact (outOk_iff.mp (hout _ hm)).1 a ha)
-      ⟨((Pr ep E).act nd.st d).1, nd.seen⟩ (hU.mono fun _ h => Or.inl h)
+    have hU : NodeOk A hon ⟨((Pr ep E).act nd.st d).1, nd.seen⟩ :=
+      ⟨held_act h.1 d, h.2.1, outAc_act nd.st d h.2.2⟩
     have h0 : StepOk hn A hon (actCalls hn nd.st d) ⟨((Pr ep E).act nd.st d).1, nd.seen⟩ [] :=
-      .of_callsOk hn hc hU (fun o ho => by cases ho)
-    exact h0.append hn hR
+      .of_callsOk hn (callsOk_act hn h.1 d) hU (fun o ho => by cases ho)
+    refine h0.append hn (stepOk_releaseAll rho hn (rho.ownKey v) _ (fun o ho a ha => Or.inr ?_) _
+      h0.2.1)
+    obtain ⟨m, cs, hm, -, -, rfl⟩ := rho.mem_signedCandidate.mp ho
+    obtain ⟨rfl, hA⟩ := act_fg nd.st h.2.2 hm ha
+    obtain ⟨hp, B, Λ, hB, hat⟩ := attestsAt_iff.mp hA
+    exact signedIn_iff.mpr ⟨B, mem_actCalls_attest hn hp hB hat⟩
   · rw [ite_eq_right_of_eq_false _ _ (eq_false hs), ite_eq_right_of_eq_false _ _ (eq_false hs)]
     exact .of_callsOk hn CallsOk.nil h (fun o ho => by cases ho)
 
 theorem stepOk_runDuties (v : V) (ds : List (Pr ep E).Duty) :
-    ∀ {A : FG.Att (pubOf E).n → Prop} (nd : Model.Node (Pr ep E)), AttInv A hon nd.st →
+    ∀ {A : FG.Att (pubOf E).n → Prop} (nd : Model.Node (Pr ep E)), NodeOk A hon nd →
       StepOk hn A hon (runDutiesCalls rho hn v nd ds) (rho.runDuties v nd ds).1
         (rho.runDuties v nd ds).2 := by
   induction ds with
@@ -488,31 +498,25 @@ theorem stepOk_runDuties (v : V) (ds : List (Pr ep E).Duty) :
 
 /-- Gossip forwards the relayed objects, unsigned. -/
 theorem stepOk_gossip (k : Key (pubOf E)) (nd : Model.Node (Pr ep E)) (t : Time)
-    (h : AttInv A hon nd.st) :
+    (h : NodeOk A hon nd) :
     StepOk hn A hon (releaseAllCalls rho hn nd (gossipCandidates (Pr ep E) nd.st t))
       (releaseAll (Pr ep E) rho.hash k nd (gossipCandidates (Pr ep E) nd.st t)).1
       (releaseAll (Pr ep E) rho.hash k nd (gossipCandidates (Pr ep E) nd.st t)).2 := by
-  have hg : ∀ o ∈ gossipCandidates (Pr ep E) nd.st t,
-      o = .mk .none (.data .forwarded) nd.st.relay := by
-    intro o ho
-    obtain ⟨mc, hmc, rfl⟩ := mem_gossipCandidates.mp ho
-    change mc ∈ (if nd.st.relay.isEmpty then [] else [(.data .forwarded, nd.st.relay)]) at hmc
-    split at hmc
-    · cases hmc
-    · obtain rfl := List.mem_singleton.mp hmc
-      rfl
-  refine stepOk_releaseAll rho hn k _ (fun o ho => ?_) (fun o ho a ha => ?_) nd h
-  · rw [hg o ho]
-    exact PartsOk.mk (fun b hb => by cases hb) ((attInv_iff.mp h).2.1)
-  · rw [hg o ho] at ha
+  refine stepOk_releaseAll rho hn k _ (fun o ho a ha => ?_) nd h
+  obtain ⟨mc, hmc, rfl⟩ := mem_gossipCandidates.mp ho
+  change mc ∈ (if nd.st.relay.isEmpty then [] else [(.data .forwarded, nd.st.relay)]) at hmc
+  split at hmc
+  · cases hmc
+  · obtain rfl := List.mem_singleton.mp hmc
     cases ha
 
-theorem stepOk_tick (nd : Model.Node (Pr ep E)) (v : V) (t : Time) (h : AttInv A hon nd.st) :
+theorem stepOk_tick (nd : Model.Node (Pr ep E)) (v : V) (t : Time) (h : NodeOk A hon nd) :
     StepOk hn A hon (tickCalls rho hn nd v t) (rho.tick nd v t).1 (rho.tick nd v t).2 := by
-  have h₁ : AttInv A hon ((Pr ep E).clock nd.st t (mempool rho.inbox v t)) := by
-    obtain ⟨h1, -, h3, h4⟩ := attInv_iff.mp h
-    exact attInv_iff.mpr ⟨h1, fun z hz => (by
-      change z ∈ ([] : List (Wire.Object (pubOf E).n)) at hz; cases hz), h3, h4⟩
+  have h₁ : NodeOk A hon ⟨(Pr ep E).clock nd.st t (mempool rho.inbox v t), nd.seen⟩ := by
+    obtain ⟨h1, -, h3, h4⟩ := held_iff.mp h.1
+    exact ⟨held_iff.mpr ⟨h1, fun z hz => (by
+      change z ∈ ([] : List (Wire.Object (pubOf E).n)) at hz; cases hz), h3, h4⟩, h.2.1,
+      outAc_iff.mpr fun c hc => outAc_iff.mp h.2.2 c hc⟩
   unfold tickCalls
   cases hw : E.awake v t
   · rw [Run.tick_of_asleep rho nd v t hw]
@@ -520,17 +524,20 @@ theorem stepOk_tick (nd : Model.Node (Pr ep E)) (v : V) (t : Time) (h : AttInv A
     exact .of_callsOk hn CallsOk.nil h₁ (fun o ho => by cases ho)
   · rw [Run.tick_of_awake rho nd v t hw]
     simp only [↓reduceIte]
-    have hD := stepOk_runDuties rho hn v ((Pr ep E).duties t) (nd := ⟨_, nd.seen⟩) h₁
+    have hD := stepOk_runDuties rho hn v ((Pr ep E).duties t) _ h₁
     exact hD.append hn (stepOk_gossip rho hn _ _ t hD.2.1)
 
 theorem stepOk_deliver (nd : Model.Node (Pr ep E)) (v : V) (o : (Pr ep E).Object) (t : Time)
-    (h : AttInv A hon nd.st) (ho : PartsOk A hon o) :
+    (h : NodeOk A hon nd) (ho : AllParts (FgOk A hon) o) :
     StepOk hn A hon (deliverCalls rho hn nd v o t) (rho.deliver nd v o t).1
       (rho.deliver nd v o t).2 := by
-  have h₁ : AttInv A hon ((Pr ep E).process nd.st o (digests rho.hash o)) := by
-    obtain ⟨h1, -, h3, h4⟩ := attInv_iff.mp h
-    refine attInv_iff.mpr ⟨h1, fun z hz => (by
-      change z ∈ ([] : List (Wire.Object (pubOf E).n)) at hz; cases hz), fun e he => ?_, h4⟩
+  have h₁ : NodeOk A hon
+      ⟨(Pr ep E).process nd.st o (digests rho.hash o), nd.seen ++ [o]⟩ := by
+    obtain ⟨h1, -, h3, h4⟩ := held_iff.mp h.1
+    refine ⟨held_iff.mpr ⟨h1, fun z hz => (by
+      change z ∈ ([] : List (Wire.Object (pubOf E).n)) at hz; cases hz), fun e he => ?_, h4⟩,
+      fun x hx => (List.mem_append.mp hx).elim (h.2.1 x) fun hx => List.mem_singleton.mp hx ▸ ho,
+      outAc_iff.mpr fun c hc => outAc_iff.mp h.2.2 c hc⟩
     rcases List.mem_append.mp he with he | he
     · exact h3 e (List.mem_append_left _ he)
     · rcases List.mem_append.mp he with he | he
@@ -539,18 +546,14 @@ theorem stepOk_deliver (nd : Model.Node (Pr ep E)) (v : V) (o : (Pr ep E).Object
         exact ho
   rw [Run.deliver_eq]
   unfold deliverCalls
-  have hD := stepOk_runDuties rho hn v ((Pr ep E).deliverDuties t) (nd := ⟨_, nd.seen ++ [o]⟩) h₁
+  have hD := stepOk_runDuties rho hn v ((Pr ep E).deliverDuties t) _ h₁
   exact hD.append hn (stepOk_gossip rho hn _ _ t hD.2.1)
 
 /-- A restart keeps what the node saw and relays, and empties its queues. -/
-theorem attInv_restore (k : Key (pubOf E)) (L : Local ep (pubOf E)) (t : Time)
-    (h : AttInv A hon L) :
-    AttInv A hon ((Pr ep E).restore k ((Pr ep E).durable L) t) := by
-  obtain ⟨h1, h2, -, -, h5, h6⟩ := attInv_iff.mp h
-  refine attInv_iff.mpr ⟨h1, h2, fun e he => ?_, fun c hc => (by cases hc), h5, h6⟩
-  change e ∈ ([] : List (Wire.Object (pubOf E).n × List (Wire.Item (pubOf E).n × Nat))) ++ []
-    at he
-  simp at he
+theorem nodeOk_restore (k : Key (pubOf E)) (nd : Model.Node (Pr ep E)) (t : Time)
+    (h : NodeOk A hon nd) :
+    NodeOk A hon ⟨(Pr ep E).restore k ((Pr ep E).durable nd.st) t, nd.seen⟩ :=
+  ⟨held_restore k nd.st t h.1, h.2.1, outAc_iff.mpr fun c hc => by cases hc⟩
 
 end Processed
 
