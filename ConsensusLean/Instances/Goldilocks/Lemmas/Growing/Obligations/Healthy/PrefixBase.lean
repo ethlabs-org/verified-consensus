@@ -160,12 +160,11 @@ theorem ResetPremisesUpTo.committeeHalf {b : Time} {cm : Time → Finset (Fin sp
     CommitteeHalfUpTo tr H (Generic.dictOfTime sp cm) g b :=
   ⟨hp.committeeFacts, fun _ hgs hsb _ hd0 hdb => hp.committee_cs2_at hgs hsb hd0 hdb⟩
 
-/-- **The healthy AC premises on a read prefix, from the service and the committee half bound**:
-the finite reset service, awake honest nodes from `ḡ`, the per-time fault bound and catch-up give
-the static healthy AC base of the validators honest at a read time `d ∈ [0, b]`, on the prefix
-through `d`, over the blocks they hold there, at the slot committees `K` of a run from `K`'s
-committee start. Their facts restrict to the prefix, and the committee half bound gives CS2 from
-`ḡ` through `d`. No reset is used. -/
+/-- **The healthy AC premises on a read prefix, from the service and the committee half bound**: the
+finite reset service, awake honest nodes from `ḡ` and catch-up give the static healthy AC base of
+the validators honest at a read time `d ∈ [0, b]`, on the prefix through `d`, over the blocks they
+hold there, at the slot committees `K` of a run from `K`'s committee start. Their facts restrict to
+the prefix, and the committee half bound gives CS2 from `ḡ` through `d`. No reset is used. -/
 theorem CommitteeHalfUpTo.healthy_base_before_at
     {K : AC.CommitteeDict sp.n} {b : Time}
     (hK : CommitteeHalfUpTo tr H K g b)
@@ -173,7 +172,6 @@ theorem CommitteeHalfUpTo.healthy_base_before_at
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) (hs : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hfaults : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
     (hc : CatchRun tr H g (2 * sp.Δ)) {d : Time} (hd0 : 0 ≤ d) (hdb : d ≤ b) :
     AC.HealthyBaseUpTo K (tr.projAC.upTo d) (H d)
       ((tr.upTo d).HonestBlocks (H d)) proposer g d := by
@@ -183,7 +181,7 @@ theorem CommitteeHalfUpTo.healthy_base_before_at
   have hdr := Healing.projection_driven_of_run hpre hncp hpre.genesis_root_ok
   rw [RunTrace.upTo_projAC] at hr hdr
   refine ⟨hr, hdr, sync_window_at_reset_at hrun hs.toAC (AC.le_gbar g) hd0,
-    catch_window_at_gbar_at hrun hc hd0, ?_, hfaults d hd0 hdb, hK.facts.hsize,
+    catch_window_at_gbar_at hrun hc hd0, ?_, hK.facts.hsize,
     AC.CommitteePAt.upTo hrun.time_mono hrun.antitone hK.facts.hP d,
     AC.CommitteeTAt.upTo hrun.antitone (hK.facts.committeeTAt hrun hnc) d,
     fun s hgs hsd => hK.cs2 s hgs (hsd.trans hdb) d hd0 hdb⟩
@@ -201,7 +199,7 @@ theorem healthy_base_of_reset_catch_before_at {b : Time}
     {d : Time} (hd0 : 0 ≤ d) (hdb : d ≤ b) :
     AC.HealthyBaseUpTo (Generic.dictOfTime sp cm) (tr.projAC.upTo d) (H d)
       ((tr.upTo d).HonestBlocks (H d)) proposer g d :=
-  hp.committeeHalf.healthy_base_before_at hp.run hp.noColl hp.sync hp.awake hp.faults hp.catchUp
+  hp.committeeHalf.healthy_base_before_at hp.run hp.noColl hp.sync hp.awake hp.catchUp
     hd0 hdb
 
 end Consensus.Goldilocks.Healing.Growing

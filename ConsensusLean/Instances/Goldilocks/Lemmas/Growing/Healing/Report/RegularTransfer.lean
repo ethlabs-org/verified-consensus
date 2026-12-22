@@ -36,7 +36,6 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Relay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.WriterCompatible
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.SlowLocks
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Restarts
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGChain.QuorumMargin
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run
 
@@ -402,7 +401,7 @@ theorem regular_next_votes_of_windowWitness_atWith
   · exact htransfer
 
 /-- V-B8 over the fixed-maximum shadow window; the stock-window version remains open. -/
-theorem regular_later_heads_at [sp.toParams.fg.StockRule]
+theorem regular_later_heads_at
     {g ΔF b : Time} {s₀ s N M : Nat} {isTop : Prop}
     {J D : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts N + sp.Δ) M isTop J)
@@ -410,7 +409,7 @@ theorem regular_later_heads_at [sp.toParams.fg.StockRule]
     (hrun : Growing.GoldilocksRun proposer dg H tr (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) (hsvc : Healing.Growing.ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hf : CertsAgree tr H b)
     (hcatch : Healing.Growing.CatchRun tr H g (2 * sp.Δ))
     (hnr : Healing.Growing.NoRestartAfter tr H (gbar g))
     (hwarm : s₀ + sp.k ≤ s) (hpos : 0 < s) (hs₀ : s₀ ≤ s - 1)
@@ -469,7 +468,7 @@ theorem regular_later_heads_at [sp.toParams.fg.StockRule]
           (hib.trans (h6.trans hmb)) ih hK)
         (KernelProof.writer_merged_service_at hrun hnc hsvc hgs hx hy hu hc hs)
   obtain ⟨z, q, hz, hqc, e, ⟨ell, hc, he⟩, -, hes, Q, hQU, hQr, hCQ⟩ :=
-    Healing.Growing.KernelProof.result_honest_supporter_before_at hrun hnc hsvc hawake hf hcatch hnr
+    Healing.Growing.KernelProof.result_honest_supporter_before_at hrun hnc hsvc hawake hcatch hnr
       (hm.trans (hts hs₀s)) hx hres (by
         obtain ⟨ell', hu, -, -⟩ := hres
         exact hu.2.2.1.trans_le (h6.trans hmb)) hK
@@ -507,17 +506,15 @@ theorem regular_later_heads_at [sp.toParams.fg.StockRule]
     have hfin (y : Fin sp.n) (i : Nat) (hy : y ∈ H (tr.time i))
         (hlo : sp.ts s ≤ tr.time i) (hhi : tr.time i ≤ sp.ts N + sp.Δ) :=
       hwindow.finalized_below_descendant_at hrun hnc hy hz hz
-        (sp.toParams.fg.faults_lt_quorum_margin
-          (hf _ ((hrun.time_nonneg i).trans (le_max_left _ _))
-            (max_le (hhi.trans hmb) (hqhi.trans hmb)))) hlo hhi hQ.1 hwit hQ.1 .refl
-    have hw := Healing.windowWitness_of_frameWindow hrun hnc hwindow hz hQ.1 hwit
+        hf (hhi.trans hmb) (hqhi.trans hmb) hlo hhi hQ.1 hwit hQ.1 .refl
+    have hw := Healing.windowWitness_of_frameWindow hrun hnc hwindow hf hmb hz hQ.1 hwit
     have hnext : sp.ts (s + 1 : Nat) + sp.Δ ≤ sp.ts s + 6 * sp.Δ := by
       rw [hstep]
       linarith
-    have hbase := Healing.Growing.next_votes_of_windowWitness_at hrun hnc hsvc hawake hf
-      hcatch hgs hnext (h6.trans hmb) hz (by linarith) hc hHd
+    have hbase := Healing.Growing.next_votes_of_windowWitness_at hrun hnc hsvc hawake
+      hcatch hgs hnext hz (by linarith) hc hHd
       (hw.mono le_rfl h6) (fun y i hy hlo hhi => hfin y i hy hlo (hhi.trans h6)) hDQ htransfer
-    exact Shadow.PU.Growing.later_heads_of_windowWitness_at hrun hnc hsvc hawake hf
+    exact Shadow.PU.Growing.later_heads_of_windowWitness_at hrun hnc hsvc hawake
       hcatch hnr hgs hmb hz (by linarith) hc hHd hw hfin hDQ hbase hK
   · obtain ⟨hA, l, hl, hls, a, hai, D', CV', hza, hop, -, -, -, hQD⟩ := ho
     have hheads := Shadow.PU.Growing.optimistic_supporter_later_heads_at hframe hrun hnc

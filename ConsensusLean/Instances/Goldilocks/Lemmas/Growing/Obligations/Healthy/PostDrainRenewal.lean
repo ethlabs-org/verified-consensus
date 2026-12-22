@@ -495,7 +495,7 @@ theorem fast_lock_renewal_post_at [sp.toParams.fg.StockRule] {cm : Time → Fins
   obtain ⟨-, hs₀, hsa⟩ := warm_slot_after_reset hp hR
   have hjoin := fun w hw => joined_voteTime_of_warm_frame_upTo_at hp.run hnr hs₀
     (show sp.slot a + 1 + 1 ≤ s + 1 by omega) (by have := @hstep (s + 1); linarith) (y := w) hw
-  exact ⟨k, fast_update_of_finalized_at hp.run hp.noColl hp.sync hp.awake hp.faults hp.catchUp
+  exact ⟨k, fast_update_of_finalized_at hp.run hp.noColl hp.sync hp.awake hp.catchUp
     hnr hgr le_rfl hjoin hfin hPg (hext_of (s + 1) le_rfl (by omega))
     (hext_of (s + 2) (by omega) le_rfl) hyk hu hk'.le hkb hp.committeeHalf⟩
 

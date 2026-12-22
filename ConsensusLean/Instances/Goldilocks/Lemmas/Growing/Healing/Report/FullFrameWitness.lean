@@ -1,4 +1,6 @@
 module
+import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.CertsAgree
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.HeldSafety
 public import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Trees
@@ -96,13 +98,13 @@ theorem full_frame_viable_witness_atWith
     exact Anc.restrict .refl hFQ
 
 /-- The full P-U frame has a viable maximum-height witness above its finalized root. -/
-theorem full_frame_viable_witness_at [sp.toParams.fg.StockRule] {proposer : Nat → Fin sp.n}
+theorem full_frame_viable_witness_at {proposer : Nat → Fin sp.n}
     {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
     {tr : GoldilocksTrace sp} {ini}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (_hnc : Compose.NoCollRun dg tr) {y : Fin sp.n} {i : Nat}
+    (hnc : Compose.NoCollRun dg tr) {y : Fin sp.n} {i : Nat}
     (hy : y ∈ H (tr.time i))
-    (hf : (H (tr.time i))ᶜ.ncard < 2 * sp.toParams.fg.q - sp.n) :
+    {b : Time} (hf : CertsAgree tr H b) (hib : tr.time i ≤ b) :
     ∃ Q ∈ (Node.frame (tr.state y i)).tree,
       Q ∈ (Node.frame (tr.state y i)).viableHeads ∧
       (Node.frame (tr.state y i)).Anc (Node.frame (tr.state y i)).F Q := by
@@ -112,10 +114,8 @@ theorem full_frame_viable_witness_at [sp.toParams.fg.StockRule] {proposer : Nat 
   simp only [Node.frame_eq]
   apply full_frame_viable_witness_of_max hr
   intro Q hQ hheight
-  exact Goldilocks.Store.F_anc_of_hmax_le_of_safe hr hr
-    (Goldilocks.Store.accepted_tree _ _ _ _ hr).2.1 subset_rfl subset_rfl
-    (ProtocolBlocks.certsAgreeWith_of_safe hr hr hf
-      (Healing.Growing.held_atts_safe_at hrun ht hle hy ht hle hy le_rfl le_rfl)) hQ hheight.ge
+  exact hf.F_storeAnc_of_hj_lt hrun.toLocalRun (Compose.Growing.honest_blocks_coherent hrun hnc)
+    ht hib hle hy ht hib hle hy hQ (hheight ▸ Healing.Store.hj_lt_hmax_of_reachable hr)
 
 end Consensus.Goldilocks.Healing.Growing
 
