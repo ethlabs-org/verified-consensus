@@ -71,10 +71,10 @@ theorem signedCandidate_eq {v : VH} {d : PH.Duty} (hsel : baseH.ownKey v ∈ bas
   induction cands with
   | nil => rfl
   | cons c cs ih =>
-    rw [List.filterMap_cons_some (b := (Obj.mk (.signed (baseH.ownKey v) (Wire.signRole c.1))
-      c.1 c.2 : PH.Object)) (by exact ite_eq_left (hc c List.mem_cons_self)),
-      ih (fun c' h => hc c' (List.mem_cons_of_mem _ h))]
-    rfl
+    refine (List.filterMap_cons_some (b := (Obj.mk (.signed (baseH.ownKey v)
+      (Wire.signRole c.1)) c.1 c.2 : PH.Object)) ?_).trans
+        (congrArg (_ :: ·) (ih fun c' h => hc c' (List.mem_cons_of_mem _ h)))
+    exact ite_eq_left (hc c List.mem_cons_self)
 
 /-! ## The initial state -/
 
