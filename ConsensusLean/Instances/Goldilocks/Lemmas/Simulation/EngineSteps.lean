@@ -345,7 +345,8 @@ theorem dutyStep_propose_node (v : V) (nd : Model.Node (Model.protoOf (compiled
     rcases hr : (acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).2.2 with _ | ⟨d, p⟩
     · simp only [hr] at hact1 hact2
       rw [hact2]
-      simp only [Option.map_none, Option.toList_none, Model.Run.signedSends]
+      simp only [Option.map_none, Option.toList_none]
+      rw (config := {transparency := .default}) [Model.Run.signedSends_eq]
       erw [List.filterMap_nil]
       simp only [ite_self, Model.releaseAll]
       change (a.1.1 hn).node = _
@@ -358,7 +359,9 @@ theorem dutyStep_propose_node (v : V) (nd : Model.Node (Model.protoOf (compiled
           (.propose s hs) (.item h) = .proposer s := fun h => by
         change (S.vote.candidateRole _ (.propose s hs) (.item h)).getD (.proposer s) = .proposer s
         exact congrArg (Option.getD · _) (candidateRole_item _ _ _ h)
-      simp only [Option.map, Option.toList_some, Model.Run.signedSends, hrole]
+      simp only [Option.map, Option.toList_some]
+      rw (config := {transparency := .default}) [Model.Run.signedSends_eq]
+      simp only [hrole]
       erw [List.filterMap_cons, List.filterMap_nil, hcrole]
       have hmem : rho.ownKey v ∈ rho.sel (.proposer s) := by
         rw [hsel]

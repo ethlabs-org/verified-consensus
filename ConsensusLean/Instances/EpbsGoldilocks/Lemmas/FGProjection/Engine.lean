@@ -952,7 +952,7 @@ theorem dutyStep_propose (v : V) (s₁ : Nat) (d : (Pr ep E).Duty) (hd : d = .pr
       (keeps_iff.mp (keeps_act nd.st (fun _ h => by cases h))).1.trans hat
     have hlen : (rho.signedMsgs v (.propose s₁)
         (Family.act nd.st (.propose s₁)).2).length ≤ 1 := by
-      unfold Run.signedMsgs
+      rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
       split <;> exact (List.length_filterMap_le _ _).trans (act_propose_length nd.st s₁)
     have hcand : ∀ c ∈ rho.signedMsgs v (.propose s₁) (Family.act nd.st (.propose s₁)).2,
         ∀ ds, c ∈ ((Pr ep E).recordOwn (Family.act nd.st (.propose s₁)).1 c ds).seen := by

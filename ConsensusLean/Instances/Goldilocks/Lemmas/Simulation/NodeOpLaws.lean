@@ -1186,7 +1186,7 @@ theorem proposal_candidates (L : e.OpLaws due) (rho : Model.Run (compiled F) E)
         engineObj e (.mk (.signed (rho.ownKey v) (.proposer s))
           (.item ⟨par, s, encodeTxs nd.st.2, info⟩) cs)).toList := by
   dsimp only
-  rw [Model.Run.signedSends, role_engineDuty, Skeleton.role, ite_eq_left hsel]
+  rw [Model.Run.signedSends_eq, role_engineDuty, Skeleton.role, ite_eq_left hsel]
   have hsel' : rho.ownKey v ∈ rho.sel (.proposer s) := by
     exact engineRole_proposer e s ▸ hsel
   simp only [engineDuty_eq, engineObj_eq, envelope_eq]

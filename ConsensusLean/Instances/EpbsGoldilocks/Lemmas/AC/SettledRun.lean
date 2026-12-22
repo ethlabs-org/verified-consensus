@@ -483,7 +483,7 @@ theorem propose_pre {V : Type} [Fintype V] [DecidableEq V] (r : (epbsSystem ep V
   split
   · refine releaseAll_le_one r v (Pre s t) _ _ ?_ hpre fun o _ => pre_record hpre o _
       (Or.inr ⟨hqP, fun c hc => by rw [hoP, hob] at hc; cases hc⟩)
-    unfold Model.Run.signedMsgs
+    rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
     split <;>
       exact (List.length_filterMap_le _ _).trans (FGProjection.Calls.act_propose_length nd.st s')
   · exact ⟨hg, hh, hI, ht, hin, ha, hps, hs⟩

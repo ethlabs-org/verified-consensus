@@ -208,7 +208,7 @@ private theorem mem_signedMsgs {r : (epbsSystem ep V).Run} {v : V}
     {cs : List (Msg (protoOf (epbsFamily ep) r.1).Item (protoOf (epbsFamily ep) r.1).Body ×
       List (protoOf (epbsFamily ep) r.1).Object)} {o : (protoOf (epbsFamily ep) r.1).Object}
     (ho : o ∈ r.2.signedMsgs v d cs) : ∃ c ∈ cs, o.msg = c.1 := by
-  unfold Run.signedMsgs at ho
+  rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq] at ho
   split at ho
   · obtain ⟨⟨m, ps⟩, hc, he⟩ := List.mem_filterMap.mp ho
     dsimp only at he

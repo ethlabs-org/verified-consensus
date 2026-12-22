@@ -192,7 +192,8 @@ theorem dutyStep_wq (r : (epbsSystem ep V).Run) {k : Fin (pubOf r.1).n}
         r.2.signedMsgs v d A ++ Fs.map (sgnFwd r v) := by
       change r.2.signedMsgs v d (Family.act nd.st d).2 = _
       refine (congrArg (r.2.signedMsgs v d) (act_split nd.st d)).trans ?_
-      unfold Model.Run.signedMsgs
+      rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq,
+        Model.Run.signedMsgs_eq]
       rw [ite_eq_left_of_eq_true _ _ (eq_true hs), ite_eq_left_of_eq_true _ _ (eq_true hs)]
       refine (List.filterMap_append ..).trans (congrArg (_ ++ ·) (filterMap_fwds r v _ ?_ Fs))
       intro f

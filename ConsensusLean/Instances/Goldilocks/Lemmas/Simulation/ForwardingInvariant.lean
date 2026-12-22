@@ -224,7 +224,9 @@ private theorem dutyStep_forwardInventory {V : Type} [Fintype V] {E : Env V} (S 
       rfl
     erw [Model.Run.dutyStep_send]
     split
-    · simp only [hempty, Model.Run.signedSends, List.filterMap_nil, ite_self, Model.releaseAll]
+    · rw [hempty]
+      rw (config := {transparency := .default}) [Model.Run.signedSends_eq]
+      simp only [List.filterMap_nil, ite_self, Model.releaseAll]
       change WrappersAccounted _ ((Shape.send ((goldilocks S) (pubOf E)) nd.st
         (.pollPropose t)).1.1 hn) ∧ PendingReady _ (pendingWrappers
           ((Shape.send ((goldilocks S) (pubOf E)) nd.st (.pollPropose t)).1.1 hn))
@@ -930,7 +932,8 @@ theorem dutyStep_propose_candidate_eq {V : Type} [Fintype V] {E : Env V}
     have hm := Model.releaseAll_subset _ _ _ _ o ho
     have hlen : (rho.signedSends v (.propose s hs)
         (Shape.send ((goldilocks S) (pubOf E)) nd.st (.propose s hs)).2).length ≤ 1 := by
-      simp only [Model.Run.signedSends, hsel, ↓reduceIte]
+      rw (config := {transparency := .default}) [Model.Run.signedSends_eq]
+      simp only [hsel, ↓reduceIte]
       exact (List.length_filterMap_le _ _).trans hl
     generalize rho.signedSends v (.propose s hs)
       (Shape.send ((goldilocks S) (pubOf E)) nd.st (.propose s hs)).2 = cs at hm hlen ⊢

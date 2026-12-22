@@ -60,7 +60,7 @@ theorem signed_propose (i : Wire.Item pub1.n) (hi : i.slot = 1) (cs : List (Wire
     run1.signedMsgs 0 (.propose 1) [(.item i, cs)] =
       [.mk (.signed k0 (.proposer 1)) (.item i) cs] := by
   have hk : run1.ownKey 0 = k0 := fin1_eq _
-  unfold Run.signedMsgs
+  rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
   rw [hk]
   have hr : Wire.signRole (Msg.item i) = .proposer 1 := by
     change Role.proposer i.slot = _; rw [hi]
@@ -239,7 +239,8 @@ theorem receive_step {R : Req} {nd : Model.Node P1} (h : Inv it1 true 4 (Rs R nd
       run1.signedMsgs 0 (.receive 4) nd.st.outbox ++
         run1.signedMsgs 0 (.receive 4) (nd.st.forwards.map Family.forwardCandidate) := by
     rw [hout]
-    unfold Run.signedMsgs
+    rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq,
+      Model.Run.signedMsgs_eq, Model.Run.signedMsgs_eq]
     rw [ite_eq_left_of_eq_true _ _ (eq_true (hsel _)),
       ite_eq_left_of_eq_true _ _ (eq_true (hsel _)),
       ite_eq_left_of_eq_true _ _ (eq_true (hsel _))]
@@ -247,7 +248,7 @@ theorem receive_step {R : Req} {nd : Model.Node P1} (h : Inv it1 true 4 (Rs R nd
   have hgood (cs : List (Family.Candidate pub1.n)) (hO : OutGood it1 true R cs) :
       ∀ c ∈ run1.signedMsgs 0 (.receive 4) cs, ObjGood it1 true c := by
     intro c hc
-    unfold Run.signedMsgs at hc
+    rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq] at hc
     rw [ite_eq_left_of_eq_true _ _ (eq_true (hsel _))] at hc
     obtain ⟨⟨m, cs⟩, hm, hfa⟩ := List.mem_filterMap.1 hc
     dsimp only at hfa
@@ -258,7 +259,7 @@ theorem receive_step {R : Req} {nd : Model.Node P1} (h : Inv it1 true 4 (Rs R nd
       ObjGood it1 true c ∧ releasable nd.seen c = true := by
     intro c hc
     refine ⟨hgood _ (fun c hc => ⟨(h.outbox c hc).1, (h.outbox c hc).2⟩) c hc, ?_⟩
-    unfold Run.signedMsgs at hc
+    rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq] at hc
     rw [ite_eq_left_of_eq_true _ _ (eq_true (hsel _))] at hc
     obtain ⟨⟨m, cs⟩, hm, hfa⟩ := List.mem_filterMap.1 hc
     dsimp only at hfa
@@ -267,7 +268,7 @@ theorem receive_step {R : Req} {nd : Model.Node P1} (h : Inv it1 true 4 (Rs R nd
     exact List.all_eq_true.2 fun x hx => decide_eq_true (h.syncO _ hm x hx)
   have hin : (show P1.Object from oEnv P cs') ∈
       run1.signedMsgs 0 (.receive 4) nd.st.outbox := by
-    unfold Run.signedMsgs
+    rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
     rw [ite_eq_left_of_eq_true _ _ (eq_true (hsel _))]
     refine List.mem_filterMap.2 ⟨_, hmem, ?_⟩
     dsimp only

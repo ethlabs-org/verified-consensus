@@ -286,7 +286,7 @@ theorem releaseAllLog_headOwn (y : V) (d : Option Duty) (nd : EngineNode ep E) (
 theorem signedMsgs_ownSigned (y : V) (d : Duty) (cands) :
     ∀ c ∈ ρ.signedMsgs y d cands, OwnSigned (ρ.ownKey y) c := by
   intro c hc k' ro ha
-  unfold Model.Run.signedMsgs at hc
+  rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq] at hc
   split at hc
   · obtain ⟨⟨m, cs⟩, -, hm⟩ := List.mem_filterMap.mp hc
     dsimp only at hm

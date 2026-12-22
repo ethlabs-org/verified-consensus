@@ -66,7 +66,7 @@ theorem signedCandidate_eq {v : VH} {d : PH.Duty} (hsel : baseH.ownKey v ∈ bas
     (hc : ∀ c ∈ cands, baseH.ownKey v ∈ baseH.sel (Wire.signRole c.1)) :
     (runH es hz).signedMsgs v d cands =
       cands.map fun c => .mk (.signed (baseH.ownKey v) (Wire.signRole c.1)) c.1 c.2 := by
-  unfold Run.signedMsgs
+  rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
   rw [ite_eq_left (show (runH es hz).ownKey v ∈ (runH es hz).sel (PH.role d) from hsel)]
   induction cands with
   | nil => rfl

@@ -1063,6 +1063,9 @@ theorem receive_deliver' {L : Loc} (h : TInv L) :
   rw [h.1.inbox, List.nil_append]
   exact receive_deliver h
 
+-- The proofs below use a duty step only through `dutyStep_wrap`.
+attribute [local irreducible] Run.dutyStep
+
 theorem runDuties2 (nd : Model.Node P3) (d1 d2 : P3.Duty) (Q : Loc → Prop)
     (hQ : ∀ L o ds, Q L → Wire.Forwarding o → Q (P3.recordOwn L o ds))
     (h1 : run3.ownKey 0 ∈ run3.sel (P3.role d1)) (h2 : run3.ownKey 0 ∈ run3.sel (P3.role d2))

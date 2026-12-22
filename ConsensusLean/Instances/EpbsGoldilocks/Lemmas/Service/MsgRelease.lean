@@ -147,7 +147,7 @@ variable (ρ y) in
 theorem signedMsgs_signer (d : Duty) (cands) :
     ∀ c ∈ ρ.signedMsgs y d cands, c.signer? = some (ρ.ownKey y) := by
   intro c hc
-  unfold Model.Run.signedMsgs at hc
+  rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq] at hc
   split at hc
   · obtain ⟨x, -, hx⟩ := List.mem_filterMap.mp hc
     dsimp only at hx
@@ -163,7 +163,7 @@ theorem mem_signedMsgs (d : Duty) (cands) {c} (hc : c ∈ cands)
     (hr : ρ.ownKey y ∈ ρ.sel (Wire.signRole c.1)) :
     Model.Obj.mk (.signed (ρ.ownKey y) (Wire.signRole c.1))
       c.1 c.2 ∈ ρ.signedMsgs y d cands := by
-  unfold Model.Run.signedMsgs
+  rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
   rw [ite_eq_left_of_eq_true _ _ (eq_true hd)]
   refine List.mem_filterMap.mpr ⟨c, hc, ?_⟩
   exact ite_eq_left_of_eq_true _ _ (eq_true hr)

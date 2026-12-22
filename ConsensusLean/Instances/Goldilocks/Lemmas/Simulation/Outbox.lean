@@ -539,7 +539,7 @@ theorem dutyStep_act (v : V) (nd : Model.Node (Model.protoOf (compiled (goldiloc
   split
   · have h0 : rho.signedSends v (.act s k)
         (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.act s k)).2 = [] := by
-      unfold Model.Run.signedSends
+      rw (config := {transparency := .default}) [Model.Run.signedSends_eq]
       split <;> rfl
     dsimp only
     rw [h0]
@@ -583,7 +583,7 @@ theorem signedCandidate_of_default_mem (v : V) (d : (Model.protoOf (compiled
         a.map (fun (m, cs) => .mk (.signed (rho.ownKey v) ((Model.protoOf (compiled
             (goldilocks S)) E).role d)) m cs)
       else [] := by
-  unfold Model.Run.signedSends
+  rw (config := {transparency := .default}) [Model.Run.signedSends_eq]
   by_cases hk : rho.ownKey v ∈ rho.sel ((Model.protoOf (compiled (goldilocks S)) E).role d)
   · rw [ite_eq_left hk, ite_eq_left hk]
     apply filterMap_eq_map_of
@@ -609,7 +609,7 @@ theorem signedCandidate_poll (v : V) (nd : Model.Node (Model.protoOf (compiled
         (pollFlush (shapeOf S hn nd) (S.release (pubOf E))).map (fun a =>
           .mk (.signed (rho.ownKey v) .poll) (.data (.att (encodeAtt a))) []) := by
   rw [act_poll_snd S hn]
-  unfold Model.Run.signedSends
+  rw (config := {transparency := .default}) [Model.Run.signedSends_eq]
   rw [ite_eq_left (show rho.ownKey v ∈ rho.sel
     ((Model.protoOf (compiled (goldilocks S)) E).role (.poll t)) from hsel)]
   erw [List.filterMap_append, List.filterMap_append, List.filterMap_append, Option.toList_map,
@@ -682,9 +682,11 @@ theorem dutyStep_carried (v : V) (nd : Model.Node (Model.protoOf (compiled (gold
   have hlen : l.length ≤ 1 := by
     rw [← hl]
     by_cases hsel : rho.ownKey v ∈ rho.sel ((Model.protoOf (compiled (goldilocks S)) E).role d)
-    · simp only [Model.Run.signedSends, hsel, ↓reduceIte]
+    · rw (config := {transparency := .default}) [Model.Run.signedSends_eq]
+      simp only [hsel, ↓reduceIte]
       exact (List.length_filterMap_le _ _).trans (act_candidates_length S nd.st d hd)
-    · simp only [Model.Run.signedSends, hsel, ↓reduceIte, List.length_nil, Nat.zero_le]
+    · rw (config := {transparency := .default}) [Model.Run.signedSends_eq]
+      simp only [hsel, ↓reduceIte, List.length_nil, Nat.zero_le]
   match l, hlen with
   | [], _ => simp [Model.releaseAll] at hc
   | [c'], _ =>
@@ -775,7 +777,8 @@ theorem dutyStep_pollPropose_snd (v : V)
     rfl
   dsimp only
   rw [h2]
-  simp [Model.Run.signedSends, Model.releaseAll]
+  erw [Model.Run.signedSends_nil]
+  simp [Model.releaseAll]
   split <;> rfl
 
 omit [DecidableEq V] in

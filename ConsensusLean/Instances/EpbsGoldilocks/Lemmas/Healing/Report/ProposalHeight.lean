@@ -554,7 +554,7 @@ private theorem propose_release_log_prefix {ep : EpbsParams} {V : Type} [Fintype
   change o ∈ (Model.releaseAll _ ρ.hash (ρ.ownKey y) ⟨(act nd.st (.propose s)).1, nd.seen⟩
     (ρ.signedMsgs y (.propose s) (act nd.st (.propose s)).2)).2 at ho
   have hlen : (ρ.signedMsgs y (.propose s) (act nd.st (.propose s)).2).length ≤ 1 := by
-    unfold Model.Run.signedMsgs
+    rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
     split <;> exact (List.length_filterMap_le _ _).trans
       (FGProjection.Calls.act_propose_length nd.st s)
   generalize hC : ρ.signedMsgs y (.propose s) (act nd.st (.propose s)).2 = C at ho hlen ⊢

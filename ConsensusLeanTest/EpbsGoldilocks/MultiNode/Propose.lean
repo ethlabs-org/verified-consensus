@@ -117,7 +117,9 @@ theorem process_item {k : Fin pub2.n} {L : Loc} (h : Inv bid1 it2 k false 4 R L)
 theorem signed_item (hs : it2.slot = 1) :
     base2.signedMsgs 0 (.propose 1) [(Msg.item it2, cs2)] = [oItemE] := by
   have : base2.signedMsgs 0 (.propose 1) [(Msg.item it2, cs2)] =
-      [.mk (.signed k0 (.proposer it2.slot)) (.item it2) cs2] := rfl
+      [.mk (.signed k0 (.proposer it2.slot)) (.item it2) cs2] := by
+    rw (config := {transparency := .default}) [Run.signedMsgs_eq]
+    rfl
   rw [this, hs]
   rfl
 
@@ -291,7 +293,8 @@ theorem deliver_item {nd : Model.Node P2} (h : Inv bid1 it2 k1 false 4 (Rs R nd.
         base2.signedMsgs 1 (.receive ((4 : Nat) : Int))
           (X.forwards.map Family.forwardCandidate) := by
     rw [hout]
-    unfold Run.signedMsgs
+    rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq,
+      Model.Run.signedMsgs_eq, Model.Run.signedMsgs_eq]
     rw [ite_eq_left_of_eq_true _ _ (eq_true hsel), ite_eq_left_of_eq_true _ _ (eq_true hsel),
       ite_eq_left_of_eq_true _ _ (eq_true hsel)]
     exact List.filterMap_append

@@ -291,7 +291,7 @@ theorem ready_proposer_proposes (hv : (epbsSystem ep V).Valid r) {s : Nat} (hs :
   have hcand : r.2.signedMsgs v (.propose s) (Family.act mid.st (.propose s)).2 = [obj] := by
     have hsel' : r.2.ownKey v ∈ r.2.sel (Wire.signRole (.item it)) := by
       rw [hkv]; exact hk
-    unfold Run.signedMsgs
+    rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
     rw [ite_eq_left hsel]
     change List.filterMap _ (Family.act mid.st (.propose s)).2 = _
     rw [hact]

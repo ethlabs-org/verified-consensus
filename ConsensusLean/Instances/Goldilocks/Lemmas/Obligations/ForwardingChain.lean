@@ -150,8 +150,9 @@ private theorem decoded_held_scheduled_proposal_of_own {V : Type} [Fintype V] [D
       erw [Model.Run.dutyStep_send]
       simp only [
         show (protoOf (compiled (goldilocks S)) E).role (.propose s hs) = .proposer s from rfl,
-        hsel, ↓reduceIte, hempty, Model.Run.signedSends, List.filterMap_nil,
-        Model.releaseAll]
+        hsel, ↓reduceIte, hempty]
+      erw [rho.signedSends_nil]
+      simp only [Model.releaseAll]
       change WrappersDecoded (digests rho.hash)
           ((Shape.send ((goldilocks S) (pubOf E)) nd.st (.propose s hs)).1.1 hn) ∧
         WrappersHeld (digests rho.hash)

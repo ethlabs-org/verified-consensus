@@ -124,7 +124,7 @@ private theorem proposal_released (v : V) (nd : Model.Node (RunProto r)) (s : Na
     (.item item) (nd.st.seen.filter fun x => x.auth ≠ .none)
   have hcan : r.2.signedMsgs v (.propose s) (Family.act nd.st (.propose s)).2 = [o] := by
     rw [hc]
-    simp only [Run.signedMsgs]
+    rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
     change (if r.2.ownKey v ∈ r.2.sel (.proposer s) then
       [(.item item, nd.st.seen.filter fun x => x.auth ≠ .none)].filterMap (fun (m, cs) =>
         if r.2.ownKey v ∈ r.2.sel (Wire.signRole m) then

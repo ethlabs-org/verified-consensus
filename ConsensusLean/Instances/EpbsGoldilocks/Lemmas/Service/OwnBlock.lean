@@ -351,7 +351,7 @@ theorem signedMsgs_single (y : V) (d : Duty) (m cs) :
     ρ.signedMsgs y d [(m, cs)] = [] ∨
       ρ.signedMsgs y d [(m, cs)] = [.mk (.signed (ρ.ownKey y)
         (Wire.signRole m)) m cs] := by
-  unfold Model.Run.signedMsgs
+  rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
   split_ifs
   · simp only [List.filterMap_cons, List.filterMap_nil]
     split_ifs <;> simp
@@ -370,7 +370,7 @@ theorem releaseAllLog_signed_single (y : V) (d : Option Duty) (nd : EngineNode e
 theorem releaseAllLog_signed_nil (y : V) (d : Option Duty) (nd : EngineNode ep E) (d' : Duty)
     {e} (he : e ∈ (releaseAllLog ρ y d nd (ρ.signedMsgs y d' [])).2) : False := by
   have h0 : ρ.signedMsgs y d' [] = [] := by
-    unfold Model.Run.signedMsgs; split_ifs <;> rfl
+    rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]; split_ifs <;> rfl
   rw [h0] at he; cases he
 
 /-- **A refused direct own call of the propose duty** is the call on the duty's item block,

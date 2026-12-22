@@ -445,7 +445,7 @@ theorem dutyStep_offer (nd : Model.Node PW) (h : Q nd.st) :
       (runW.signedMsgs 1 (.offer 1) (Family.act nd.st (.offer 1)).2)).2 = [oBid]
   rw [h2]
   have hs : runW.signedMsgs 1 (.offer 1) [(.data (.ac (.bid bidW)), [])] = [oBid] := by
-    unfold Run.signedMsgs
+    rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
     rw [ite_eq_left (sel_univ (.offer 1) (Or.inl rfl))]
     simp only [List.filterMap_cons, List.filterMap_nil]
     split

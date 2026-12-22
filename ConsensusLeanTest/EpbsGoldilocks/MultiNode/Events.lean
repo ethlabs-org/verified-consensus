@@ -179,6 +179,7 @@ theorem act_offer1' {nd : Model.Node P2} (hnd : nd.st = L1t) (hk : L1t.key = k1)
 theorem signed_bid :
     base2.signedMsgs 1 (.offer 1) [(Msg.data (Wire.Body.ac (Message.bid bid1)), [])] =
       [oBid] := by
+  rw (config := {transparency := .default}) [Run.signedMsgs_eq]
   rfl
 
 /-- The offer duty of `k1` at time `2` releases `oBid`. -/

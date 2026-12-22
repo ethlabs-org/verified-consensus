@@ -587,7 +587,7 @@ theorem proposalRead_fg_eq_atCut {V : Type} [Fintype V] [DecidableEq V]
       U.node.fg = nd.st.node.fg ∧ U.atTick = true) _ _ _ _ ?_ ?_
     · intro L o ds ho hL
       have ho' := releaseAll_subset (P := RunProto r) _ _ _ _ o ho
-      unfold Run.signedMsgs at ho'
+      rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq] at ho'
       split at ho' <;> try contradiction
       obtain ⟨⟨m, parts⟩, hc, he⟩ := List.mem_filterMap.mp ho'
       dsimp only at he

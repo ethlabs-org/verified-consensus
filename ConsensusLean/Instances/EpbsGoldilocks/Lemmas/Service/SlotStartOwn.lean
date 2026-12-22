@@ -364,7 +364,7 @@ theorem dutyStepLog_propose_le {c : Nat} (y : V) (nd : EngineNode ep E) (s : Nat
   -- the single candidate is the duty's item, whose dependency holds
   have hlen : (ρ.signedMsgs y (.propose s) (actLog nd.st (.propose s)).1.2).length ≤ 1 := by
     rw [hact]
-    unfold Model.Run.signedMsgs
+    rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
     split <;> exact (List.length_filterMap_le _ _).trans
       (FGProjection.Calls.act_propose_length nd.st s)
   have hcand : ∀ x ∈ ρ.signedMsgs y (.propose s) (actLog nd.st (.propose s)).1.2,
@@ -433,7 +433,7 @@ theorem dutyStepLog_own_released (y : V) (nd : EngineNode ep E) (s : Nat) {e}
   have hact : (actLog nd.st (.propose s)).1 = act nd.st (.propose s) := actLog_state _ _
   have hlen : (ρ.signedMsgs y (.propose s) (actLog nd.st (.propose s)).1.2).length ≤ 1 := by
     rw [hact]
-    unfold Model.Run.signedMsgs
+    rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
     split <;> exact (List.length_filterMap_le _ _).trans
       (FGProjection.Calls.act_propose_length nd.st s)
   generalize hC : ρ.signedMsgs y (.propose s) (actLog nd.st (.propose s)).1.2 = C

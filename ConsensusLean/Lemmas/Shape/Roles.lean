@@ -21,12 +21,12 @@ section Compile
 variable {pub : Public} {Out : Type}
 
 /-- The role a shape signs message `m` of duty `d` in. -/
-@[expose] def sendRole (S : ChainShape pub Out Info) (d : ShapeDuty S.skel.Kind)
+abbrev sendRole (S : ChainShape pub Out Info) (d : ShapeDuty S.skel.Kind)
     (m : Msg (Header Info) S.Body) : ShapeRole S.skel.Kind :=
   (S.candidateRole d m).getD (S.skel.role d)
 
 /-- A duty's state and its messages, without the roles they are signed in. -/
-@[expose] def send (S : ChainShape pub Out Info) (st : (compile S).State) (d : (compile S).Duty) :
+abbrev send (S : ChainShape pub Out Info) (st : (compile S).State) (d : (compile S).Duty) :
     (compile S).State × List (Msg (Header Info) S.Body × List (compile S).Object) :=
   match d with
   | .propose s _ => withMempool st.2 (fun (par, info, cs) =>
@@ -55,26 +55,30 @@ variable {O : OutputSchema} {Info : Type} [DecidableEq Info] [Countable Info]
 
 /-- The messages `a` of duty `d`, each signed in its role when that role and the duty's both select
 the key. -/
-@[expose] def signedSends (v : V) (d : (protoOf (compiled F) E).Duty)
+def signedSends (v : V) (d : (protoOf (compiled F) E).Duty)
     (a : List (Msg (Header Info) (F (pubOf E)).Body × List (protoOf (compiled F) E).Object)) :
     List (protoOf (compiled F) E).Object :=
-  if rho.ownKey v ∈ rho.sel ((protoOf (compiled F) E).role d) then
-    a.filterMap fun (m, cs) =>
-      let r := sendRole (F (pubOf E)) d m
-      if rho.ownKey v ∈ rho.sel r then some (.mk (.signed (rho.ownKey v) r) m cs) else none
-  else []
+  rho.signedCandidate v d (a.map fun (m, cs) => (sendRole (F (pubOf E)) d m, m, cs))
+
+theorem signedSends_eq (v : V) (d : (protoOf (compiled F) E).Duty)
+    (a : List (Msg (Header Info) (F (pubOf E)).Body × List (protoOf (compiled F) E).Object)) :
+    rho.signedSends v d a = if rho.ownKey v ∈ rho.sel ((protoOf (compiled F) E).role d) then
+        a.filterMap fun (m, cs) =>
+          let r := sendRole (F (pubOf E)) d m
+          if rho.ownKey v ∈ rho.sel r then some (.mk (.signed (rho.ownKey v) r) m cs) else none
+      else [] := by
+  exact ite_congr rfl (fun _ => List.filterMap_map) fun _ => rfl
 
 /-- The candidates the engine signs for a duty of a compiled shape. -/
 theorem signedCandidate_act (v : V) (st : (protoOf (compiled F) E).State)
     (d : (protoOf (compiled F) E).Duty) :
     rho.signedCandidate v d ((protoOf (compiled F) E).act st d).2 =
       rho.signedSends v d (send (F (pubOf E)) st d).2 := by
-  change rho.signedCandidate v d ((send (F (pubOf E)) st d).2.map _) = _
-  exact ite_congr rfl (fun _ => List.filterMap_map) fun _ => rfl
+  rfl
 
 theorem signedSends_nil (v : V) (d : (protoOf (compiled F) E).Duty) :
     rho.signedSends v d [] = [] := by
-  unfold signedSends
+  rw [signedSends_eq]
   exact ite_self _
 
 theorem mem_signedSends {v : V} {d : (protoOf (compiled F) E).Duty}
@@ -84,7 +88,7 @@ theorem mem_signedSends {v : V} {d : (protoOf (compiled F) E).Duty}
       ∃ m cs, (m, cs) ∈ a ∧ rho.ownKey v ∈ rho.sel ((protoOf (compiled F) E).role d) ∧
         rho.ownKey v ∈ rho.sel (sendRole (F (pubOf E)) d m) ∧
         o = .mk (.signed (rho.ownKey v) (sendRole (F (pubOf E)) d m)) m cs := by
-  unfold signedSends
+  rw [signedSends_eq]
   by_cases hk : rho.ownKey v ∈ rho.sel ((protoOf (compiled F) E).role d)
   · simp [hk, eq_comm]
   · simp [hk]
@@ -102,7 +106,7 @@ theorem mem_signedCandidate_act {v : V} {st : (protoOf (compiled F) E).State}
 theorem signedSends_length_le (v : V) (d : (protoOf (compiled F) E).Duty)
     (a : List (Msg (Header Info) (F (pubOf E)).Body × List (protoOf (compiled F) E).Object)) :
     (rho.signedSends v d a).length ≤ a.length := by
-  unfold signedSends
+  rw [signedSends_eq]
   split
   · exact List.length_filterMap_le _ _
   · exact Nat.zero_le _

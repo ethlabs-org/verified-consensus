@@ -177,7 +177,8 @@ theorem proposal_duty_forward_origin (v : V)
     rcases hr : (acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).2.2 with _ | ⟨d, p⟩
     · simp only [hr] at hact1 hact2
       erw [hact2] at hq
-      simp only [Option.map_none, Option.toList_none, Model.Run.signedSends] at hq
+      simp only [Option.map_none, Option.toList_none] at hq
+      rw (config := {transparency := .default}) [Model.Run.signedSends_eq] at hq
       split at hq
       all_goals
         change q ∈ (a.1.1 hn).forwards at hq

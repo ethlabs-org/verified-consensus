@@ -185,7 +185,7 @@ theorem Inv.dutyStep {ph : Bool} (hs0 : ph = false → sp1.slot T = 0 ∨ T = 4)
     have hd := hd' hk
     have hcs : ∀ c ∈ run1.signedMsgs 0 d (Family.act nd.st d).2, ObjGood it ph c := by
       intro c hc
-      unfold Run.signedMsgs at hc
+      rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq] at hc
       simp only [hk, ↓reduceIte] at hc
       obtain ⟨⟨m, cs⟩, hm, hfa⟩ := List.mem_filterMap.1 hc
       dsimp only at hfa

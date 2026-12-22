@@ -13,7 +13,7 @@ signs from them (`signedMsgs`). -/
 namespace Consensus.EpbsGoldilocks.Wire
 
 /-- The role a message is signed in. -/
-@[expose] def signRole {n : Nat} (m : Model.Msg (Item n) (Body n)) : Role := (withRole (m, [])).1
+abbrev signRole {n : Nat} (m : Model.Msg (Item n) (Body n)) : Role := (withRole (m, [])).1
 
 end Consensus.EpbsGoldilocks.Wire
 
@@ -25,19 +25,25 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] {E : Env V} (rho : Run (epbsFa
 
 /-- The messages `a` of duty `d`, each signed in its role when that role and the duty's both select
 the key. -/
-@[expose] noncomputable def signedMsgs (v : V) (d : Duty)
+noncomputable def signedMsgs (v : V) (d : Duty)
     (a : List (Msg (Wire.Item (pubOf E).n) (Wire.Body (pubOf E).n) ×
       List (protoOf (epbsFamily ep) E).Object)) : List (protoOf (epbsFamily ep) E).Object :=
-  if rho.ownKey v ∈ rho.sel ((protoOf (epbsFamily ep) E).role d) then
-    a.filterMap fun (m, cs) =>
-      let r := Wire.signRole m
-      if rho.ownKey v ∈ rho.sel r then some (.mk (.signed (rho.ownKey v) r) m cs) else none
-  else []
+  rho.signedCandidate v d (a.map Wire.withRole)
 
 theorem signedCandidate_withRole (v : V) (d : Duty)
     (a : List (Msg (Wire.Item (pubOf E).n) (Wire.Body (pubOf E).n) ×
       List (protoOf (epbsFamily ep) E).Object)) :
     rho.signedCandidate v d (a.map Wire.withRole) = rho.signedMsgs v d a := by
+  rfl
+
+theorem signedMsgs_eq (v : V) (d : Duty)
+    (a : List (Msg (Wire.Item (pubOf E).n) (Wire.Body (pubOf E).n) ×
+      List (protoOf (epbsFamily ep) E).Object)) :
+    rho.signedMsgs v d a = if rho.ownKey v ∈ rho.sel ((protoOf (epbsFamily ep) E).role d) then
+        a.filterMap fun (m, cs) =>
+          let r := Wire.signRole m
+          if rho.ownKey v ∈ rho.sel r then some (.mk (.signed (rho.ownKey v) r) m cs) else none
+      else [] := by
   exact ite_congr rfl (fun _ => List.filterMap_map) fun _ => rfl
 
 theorem mem_signedMsgs {v : V} {d : Duty}
@@ -47,7 +53,7 @@ theorem mem_signedMsgs {v : V} {d : Duty}
       ∃ m cs, (m, cs) ∈ a ∧ rho.ownKey v ∈ rho.sel ((protoOf (epbsFamily ep) E).role d) ∧
         rho.ownKey v ∈ rho.sel (Wire.signRole m) ∧
         o = .mk (.signed (rho.ownKey v) (Wire.signRole m)) m cs := by
-  unfold signedMsgs
+  rw [signedMsgs_eq]
   by_cases hk : rho.ownKey v ∈ rho.sel ((protoOf (epbsFamily ep) E).role d)
   · simp [hk, eq_comm]
   · simp [hk]

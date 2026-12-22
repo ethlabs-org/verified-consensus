@@ -376,7 +376,7 @@ theorem signed_split (d : Duty) (hsel : r.2.ownKey v ∈ r.2.sel .localDuty)
       (actSplit L d).1.filterMap (gSig r v d) ++ (actSplit L d).2.map (sgnFwd r v) := by
   change r.2.signedMsgs v d (Family.act L d).2 = _
   refine (congrArg (r.2.signedMsgs v d) (act_split L d)).trans ?_
-  unfold Model.Run.signedMsgs
+  rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
   rw [ite_eq_left_of_eq_true _ _ (eq_true hs)]
   refine (List.filterMap_append ..).trans (congrArg₂ (· ++ ·) rfl (filterMap_fwds r v _ ?_ _))
   intro f

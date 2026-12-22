@@ -1025,7 +1025,7 @@ private theorem dutyStep_attest_released (y : W) (nd : CallLog.EngineNode ep E)
       rw [CallLog.releaseAllLog_state]
       refine mem_releaseAll_of_bare ρ _
         (c := .mk (.signed (ρ.ownKey y) .fg) (.data (.fg a)) []) rfl _ _ ?_
-      unfold Model.Run.signedMsgs
+      rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
       simp only [hsel, ↓reduceIte]
       refine List.mem_filterMap.mpr ⟨_, hm, ?_⟩
       have hr : Wire.signRole (Msg.data (Body.fg a)) =

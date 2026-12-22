@@ -254,7 +254,8 @@ theorem dutyStep_propose_full (v : V) (nd : Model.Node (Model.protoOf (compiled
     rcases hr : (acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).2.2 with _ | ⟨d, p⟩
     · simp only [hr] at hact1 hact2
       rw [hact2]
-      simp only [Option.map_none, Option.toList_none, Model.Run.signedSends]
+      simp only [Option.map_none, Option.toList_none]
+      rw (config := {transparency := .default}) [Model.Run.signedSends_eq]
       erw [List.filterMap_nil]
       simp only [ite_self, Model.releaseAll]
       refine ⟨by
