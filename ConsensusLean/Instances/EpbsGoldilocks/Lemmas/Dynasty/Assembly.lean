@@ -127,7 +127,7 @@ theorem epbsDynastyCorrect_of
       (E : Env V) (hn : 1 ≤ (pubOf E).n) (rho : Model.Run (epbsFamily ep) E),
       rho.ExecutionValid → ¬ rho.HashCollision → RegimeProofs ep V E hn rho) :
     EpbsDynastyCorrect := by
-  intro ep ht L K N
+  intro ep L K N
   have hα : K.params.α ≤ 1 / 3 := le_rfl
   have ha := Params.standard_admissible (catchUp := 19) (lag := 4 * ep.k + 6)
     (budget := 4 * ep.k - 5) (Idx := ℕ+) (heal := K.params.heal) (latency := K.params.latency)
@@ -140,7 +140,7 @@ theorem epbsDynastyCorrect_of
     by_cases hc : rho.HashCollision
     · exact Or.inr hc
     · exact Or.inl (epbs_shared_accountable rho hn hv hc hα hg)
-  refine ⟨⟨⟨ha.catchUp_pos, ha.θ_range, ha.β_range, ha.α_range, ha.budget_pos⟩, ⟨rfl, rfl, rfl⟩,
+  refine ⟨fun ht => ⟨⟨ha.catchUp_pos, ha.θ_range, ha.β_range, ha.α_range, ha.budget_pos⟩, ⟨rfl, rfl, rfl⟩,
     rfl, dynasty_forward, fun pub hn => ⟨rfl, (dynasty.quorum_rule _ _).symm⟩,
     fun V _ _ hn => ⟨fun E rho hv => ?_, fun hr =>
       ⟨epbs_weighted_occurs (withDynasties ep) dynasty V hr, epbs_changesOccur ep V hn hr
