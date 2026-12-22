@@ -2146,6 +2146,7 @@ public import ConsensusLean.Lemmas.Model.Laws
 public import ConsensusLean.Lemmas.Model.Mempool
 public import ConsensusLean.Lemmas.Model.NodeInduction
 public import ConsensusLean.Lemmas.Model.Objects
+public import ConsensusLean.Lemmas.Model.OneRun
 public import ConsensusLean.Lemmas.Model.Protection
 public import ConsensusLean.Lemmas.Model.Protocol
 public import ConsensusLean.Lemmas.Model.Retain
@@ -2313,6 +2314,7 @@ public import ConsensusLean.Spec.Blocks.Chains
 public import ConsensusLean.Spec.Blocks.Payload
 public import ConsensusLean.Spec.Blocks.Progress
 public import ConsensusLean.Spec.Blocks.TimeGrid
+public import ConsensusLean.Spec.Correct
 public import ConsensusLean.Spec.Model.Conditions
 public import ConsensusLean.Spec.Model.Guard
 public import ConsensusLean.Spec.Model.Leaders

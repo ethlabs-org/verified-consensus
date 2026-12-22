@@ -53,17 +53,17 @@ non-proof constant (generated matchers exempt) to have a review pair, and `Conse
 compiles alpha-equality, binder-kind and axiom pins. Primary statement: `Consensus.Review.ObligationsSufficient`, and
 its form on a class of runs `ObligationsSufficientOn` (at constant faults, the static adversary at full strength);
 secondaries: `RegimesRealizable`, `LogFaithful`, `HeldIffServed`. Challenge adds the Goldilocks endpoint and headline,
-`MeetsObligations` and `Consensus.Goldilocks.GoldilocksCorrect` (Goldilocks is a `CorrectProtocol` under the growing
+`MeetsObligations` and `Consensus.Goldilocks.GoldilocksCorrect` (Goldilocks is `Correct` under the growing
 adversary and its contract satisfies `Params.OptimalFaultTolerance`), the headline's explicit-excuse form
 `GoldilocksCorrectWithExcuses`, from `Instances/Goldilocks/Statements/Obligations.lean`.
 All three Goldilocks statements cover every vote binding. The endpoint includes outage
 resilience and sleepy safety and liveness as shape-claim fields, not separate comparator roots.
 Challenge also certifies the ePBS Goldilocks headline `Consensus.EpbsGoldilocks.EpbsGoldilocksCorrectAll`
 (`Instances/EpbsGoldilocks/Statements/Correct.lean`): for every parameter set `ep` and every finite validator
-type, if `3 * ep.fgSlots ≤ ep.timeout`, the direct ePBS family is a `CorrectProtocol` at `epbsContract ep` with
-no restriction of its valid runs (G4(a)); and, with no bound on the timeout, the laws, non-framing, nesting and
+type, if `3 * ep.fgSlots ≤ ep.timeout`, the direct ePBS family is `Correct` at `epbsAdvert ep` with
+no restriction of its valid runs (G4(a)); and, with no bound on the timeout, non-framing, nesting and
 final monotonicity hold on every valid run, and accountable safety up to hash collisions
-(`EpbsSafetyUnrestricted`). `2 ≤ ep.fgSlots` is the standing bound of every `EpbsParams`. Beyond the other
+(the rows of `RunTable` that assume no regime). `2 ≤ ep.fgSlots` is the standing bound of every `EpbsParams`. Beyond the other
 roots, its import closure is `Statements/Protocol`, `Statements/NetService`, `Spec/CallLog` and the rest of the
 ePBS Spec, all protected.
 

@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Statements.Obligations
-public import ConsensusLean.Lemmas.Model.Excuses
+public import ConsensusLean.Lemmas.Model.OneRun
 
 public section
 
@@ -143,24 +143,22 @@ private theorem correct_congr {O : OutputSchema} {F G : ProtocolFamily O} (e : F
 
 /-- The leaders of the compiled shape. -/
 private noncomputable def shapeLeaders (S : Setup) : Leaders (compiled (goldilocks S)) :=
-  ⟨fun pub => (goldilocks S pub).skel.grid, fun _ s => ShapeRole.proposer s⟩
+  ⟨fun pub => (goldilocks S pub).skel.grid, fun _ s => ShapeRole.proposer s,
+    fun pub => (compiled (goldilocks S) pub).participationRole⟩
 
 private theorem leaders_heq (S : Setup) : HEq (goldilocksLeaders S) (shapeLeaders S) := by
   have h : ∀ (F G : ProtocolFamily schema) (_ : F = G) (g : Public → TimeGrid)
-      (r : (pub : Public) → Slot → (F pub).Role) (r' : (pub : Public) → Slot → (G pub).Role),
-      HEq r r' → HEq (Leaders.mk g r : Leaders F) (Leaders.mk g r' : Leaders G) := by
-    rintro F G rfl g r r' h; cases h; rfl
-  exact h _ _ (goldilocksFamily_eq S) _ _ _ HEq.rfl
-
-private theorem progress_ext {V Prog : Type} {S : System V} {X : External S}
-    {h h' : Prog → Time → Time → Time → (p : EnvPoint V) → X.Ext p.env → Prop} (e : h = h')
-    {m s u m' s' u'} : (⟨X, h, m, s, u⟩ : Progress S Prog) = ⟨X, h', m', s', u'⟩ := by
-  subst e; rfl
+      (r : (pub : Public) → Slot → (F pub).Role) (r' : (pub : Public) → Slot → (G pub).Role)
+      (c : (pub : Public) → Time → Option (F pub).Role)
+      (c' : (pub : Public) → Time → Option (G pub).Role), HEq r r' → HEq c c' →
+      HEq (Leaders.mk g r c : Leaders F) (Leaders.mk g r' c' : Leaders G) := by
+    rintro F G rfl g r r' c c' h h'; cases h; cases h'; rfl
+  exact h _ _ (goldilocksFamily_eq S) _ _ _ _ _ HEq.rfl HEq.rfl
 
 private theorem shapeLeaders_progress (S : Setup) (V : Type) [Fintype V] [DecidableEq V] :
     (shapeLeaders S).progress V = shapeProgress (goldilocks S) V := by
-  refine progress_ext ?_
-  funext π c s e p x; cases π <;> rfl
+  refine (Leaders.progress_eq fun π c s e p x => ?_).symm
+  cases π <;> rfl
 
 /-- The direct family is correct exactly when the compiled shape is. -/
 theorem correct_iff_compiled (S : Setup) (V : Type) [Fintype V] [DecidableEq V]
@@ -171,12 +169,27 @@ theorem correct_iff_compiled (S : Setup) (V : Type) [Fintype V] [DecidableEq V]
   rw [← shapeLeaders_progress]
   exact correct_congr (goldilocksFamily_eq S) (leaders_heq S)
 
-/-- The headline, read on the compiled shape, where the proofs work. -/
-theorem GoldilocksCorrect.compiled (h : GoldilocksCorrect) (S : Setup) (A : ContractAssumptions S)
-    (V : Type) [Fintype V] [DecidableEq V] :
-    CorrectProtocol (sysOf schema (Shape.compiled (goldilocks S)) V)
-      (shapeProgress (goldilocks S) V) (goldilocksContract A (contract_coefficients S A)) :=
-  (correct_iff_compiled S V _).1 (h S A V).1
+/-- The leaders name the committee the protocol declares. -/
+theorem goldilocksLeaders_observes (S : Setup) : (goldilocksLeaders S).Observes := fun _ _ => rfl
+
+/-- The advertised numbers and patterns are the contract's. -/
+theorem goldilocksAdvert_contract {S : Setup} (A : ContractAssumptions S) :
+    (goldilocksAdvert A).contract = goldilocksContract A (contract_coefficients S A) := rfl
+
+/-- **The one-run form of the headline is the system-level one**: `goldilocksFamily S` is correct,
+with regimes that occur, exactly when the compiled shape is a `CorrectProtocol` at the contract of
+the endpoint, at every finite validator type. -/
+theorem goldilocks_correct_iff_system (S : Setup) (A : ContractAssumptions S) :
+    (Correct (goldilocksLeaders S) (goldilocksAdvert A) ∧
+      ∀ (V : Type) [Fintype V] [DecidableEq V], (goldilocksAdvert A).params.Room (Fintype.card V) →
+        Occurs (goldilocksLeaders S) (goldilocksAdvert A)
+          (regimes (goldilocksLeaders S) (goldilocksAdvert A)) V) ↔
+    ∀ (V : Type) [Fintype V] [DecidableEq V],
+      CorrectProtocol (sysOf schema (compiled (goldilocks S)) V) (shapeProgress (goldilocks S) V)
+        (goldilocksContract A (contract_coefficients S A)) :=
+  (correct_iff_system (goldilocksLeaders_observes S)).trans
+    ⟨fun h V _ _ => (correct_iff_compiled S V _).1 (h V),
+      fun h V _ _ => (correct_iff_compiled S V _).2 (h V)⟩
 
 end Consensus.Goldilocks
 

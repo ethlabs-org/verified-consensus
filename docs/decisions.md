@@ -40,6 +40,11 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   (`CorrectProtocol`) as a fixed table of properties, each with a fixed regime; an instance supplies only numbers.
   The precise protocol properties live in the instance's statements. Reason: a reviewer reads one definition for
   every protocol, and an instance cannot tailor what "correct" means to what it can prove.
+- **The headlines are stated on single runs.** `Correct` and `Occurs` (`Spec/Correct.lean`) state the property table
+  and the regimes on one run of the execution model. The system-level `CorrectProtocol` is the form the generic
+  statements and the proofs use. `correct_iff_system` proves the two equivalent for leaders that name the protocol's
+  own committee, which holds by definition for both instances. Reason: a reader of a headline need not read an
+  abstract system, its progress reader or its adequacy, which every protocol of the model has.
 - **Three layers.** L0 is the problem (what a correct protocol is), L1 the model (a generic execution engine), L2
   the shape (a protocol skeleton compiled to the model). The network is part of L0, as a communication log, and L1
   proves once that its log is faithful (`LogFaithful`), so no instance reproves delivery.
@@ -797,7 +802,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   (§"Adversary growth"), the headline's explicit-excuse form `GoldilocksCorrectWithExcuses`, and the ePBS
   Goldilocks headline `EpbsGoldilocksCorrectAll` (G4(a) with no restriction of its valid runs, for every parameter
   set with `3 · fgSlots ≤ timeout`, `2 ≤ fgSlots` being the standing bound of `EpbsParams`, and every finite
-  validator type; and, for every parameter set, the laws, non-framing, nesting and final monotonicity on every
+  validator type; and, for every parameter set, non-framing, nesting and final monotonicity on every
   valid run, and accountable safety up to hash collisions; in its own module
   `Instances/EpbsGoldilocks/Statements/Correct`, because every closed `Prop` of a milestone statements module is
   a root). The other ePBS claims (G4(b), G4(c), G5, economics) stay proved lemmas.
@@ -829,15 +834,14 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   explicitly (`goldilocks S`, for every `S : Setup`), so the reviewed roots carry the arbitrary-binding result; the
   explicit binding protects those roots, not an arbitrary caller that omits the binding. No change to the defaults
   is planned: removing them is a separate trusted API migration that needs maintainer approval.
-- **The headline statement `GoldilocksCorrect`** is certified next to `MeetsObligations`: for every setup,
-  assumption set and finite validator type, the Goldilocks family in the general execution model is an L0
-  `CorrectProtocol` at `goldilocksContract A (contract_coefficients S A)`, conjoined with that contract's
-  `Params.OptimalFaultTolerance`. The correctness conjunct is the composition of
-  `MeetsObligations` with `Review.ObligationsSufficient` (proved in `Solution` by `ShapeObligations.correct` of
-  `meets_obligations`), with their parameters and no further hypothesis. The optimality conjunct adds
-  `Params.OptimalFaultTolerance` to the trusted reach without adding a Challenge root. It states correctness
-  and optimality in one
-  place, so a reader need not compose the two statements.
+- **The headline statement `GoldilocksCorrect`** is certified next to `MeetsObligations`: for every setup and
+  assumption set, the Goldilocks family is `Correct` (every valid run, with any finite set of validators, meets the
+  property table at `goldilocksAdvert A`), its contract has `Params.OptimalFaultTolerance`, and its regimes occur
+  (`Occurs`) for every finite validator type with `Params.Room`. The proof takes the system-level `CorrectProtocol`
+  from `MeetsObligations` with `Review.ObligationsSufficient` (proved in `Solution` by `ShapeObligations.correct` of
+  `meets_obligations`), with their parameters and no further hypothesis, and carries it to single runs by
+  `correct_iff_system`. The optimality conjunct adds `Params.OptimalFaultTolerance` to the trusted reach without adding
+  a Challenge root. It states correctness and optimality in one place, so a reader need not compose the two statements.
 - **Non-framing is the protocol's obligation; the engine has no slashing protection.** `releaseAll` checks only
   carried objects and dependencies. `ShapeObligations` (and `ShapeObligationsOn`) require `GuardIdleAlways F`:
   on every valid run of the compiled family no candidate fails `protects` (`Run.GuardIdle`, `Spec/Model/Guard`),
