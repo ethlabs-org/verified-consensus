@@ -2551,6 +2551,7 @@ name = "Instances.EpbsGoldilocks.Lemmas"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AvailablePrefix",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudgetCount",
+            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockFacts",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FutureSlot",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.FGLine",
@@ -4681,5 +4682,43 @@ reason = "The node-floor supplier states ProposerNodeFloorPrev (Compat.NextSlotW
 [[exception]]
 from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeldHeight"]
 to = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main",
-      "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows"]
-reason = "The rows above the internal reset height come from the quorum facts of the FG projection, whose signed rows are proved once for Goldilocks."
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows",
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts",
+      "ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Safety"]
+reason = "The rows above the internal reset height come from the quorum facts of the FG projection, whose signed rows are proved once for Goldilocks. The last two come with Lemmas.StockFacts, whose storesFG_runTrace it uses."
+
+[[exception]]
+from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockFacts"]
+to = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main",
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows",
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts",
+      "ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Safety"]
+reason = "Four imports, one step each. Proofs.FGProjection.Main: fgLocalRun, the run trace is an FG local run. Growing.Run.SignedRows: StoresFG and storesFG_iff, the trace holds the nodes' FG states. Generic.QuorumFacts: faultyFail_of_card, honestPass_stock and sameEntry_stock, what the stock rule gives. Growing.FG.Safety: FGLocalRun.certsAgreeWith, two certificates of a run agree."
+
+[[exception]]
+from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.Finalized",
+        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ProposerFinalTransfer",
+        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.WarmWindow",
+        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.WarmLockLines",
+        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.HeadsWindow",
+        "ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealthyLive",
+        "ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main",
+        "ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch.Main"]
+to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows",
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts"]
+reason = "The transfer of finality between nodes takes CertsAgree of the run trace, which Lemmas.StockFacts gives for the stock rule; its imports come along."
+
+[[exception]]
+from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ProposerFinalTransfer",
+        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.WarmWindow",
+        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.WarmLockLines",
+        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.HeadsWindow"]
+to = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main"]
+reason = "The same transfer reads the run trace as an FG local run."
+
+[[exception]]
+from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ProposerFinalTransfer",
+        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.WarmWindow",
+        "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.WarmLockLines"]
+to = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Retained"]
+reason = "It comes with Lemmas.Healthy.Finalized, which holds final_window_reader_cache."

@@ -17,6 +17,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposalLock
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.NextSlotTick
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.NextSlotRoots
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.NextSlotDrained
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViableHead
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
@@ -258,7 +259,8 @@ theorem proposal_mem_viableHeads_of_drained [ep.Stock] [Nonempty V] (hv : (epbsS
     have := (AC.lockSlot_iff.mp (Family.lockSlot_atCut r hv y (Nat.succ_le_of_lt hj) X.slot
       hTs)).1 Y (hsub hY)
     omega
-  refine ⟨X, ProtocolBlocks.mem_viableHeads_of_line_top hst hqc (resetHeight r g)
+  refine ⟨X, ProtocolBlocks.mem_viableHeads_of_line_top hst
+    (ProtocolBlocks.certRows_of_card hst hqc) (resetHeight r g)
     (fun Y hY a ha haH hH E hE hEr => ?_) hX hFX hhigh hslot, hXe⟩
   obtain ⟨j', hj', t, x', hs, hx', hxm⟩ := held_att_released_before hv hn (hsub hY) ha haH
   have hU := honestTargetsOnLineBefore_iff.mp hT j' hj' _ t x' hs hx' haH a hxm hH y (j + 1) hj

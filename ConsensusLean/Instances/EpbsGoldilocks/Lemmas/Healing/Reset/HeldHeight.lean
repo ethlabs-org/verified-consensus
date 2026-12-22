@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Height
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.LocalRun
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockFacts
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows
@@ -68,8 +69,7 @@ theorem resetBound_heldHeight (hv : (epbsSystem ep V).Valid r)
   attained := heldHeight_attained hne
   held := heldBelow_iff.2 fun _ hx => hmax_le_heldHeight resetCut_nonneg le_rfl le_rfl hx
   rows := by
-    have hst : (runTrace r.2 hn).StoresFG (honestAt r.2) :=
-      RunTrace.storesFG_iff.2 fun y i _ _ _ _ => congrArg Prod.fst (projFG_state r.2 hn y i)
+    have hst := storesFG_runTrace r hn
     have htime {k : Nat} (hk : k < r.2.events.length) : evtTime r k = evTime r.2 k := by
       rw [evTime_of (List.getElem?_eq_getElem hk)]
       simp only [evtTime, Model.Run.cutTime, List.getElem?_eq_getElem hk]

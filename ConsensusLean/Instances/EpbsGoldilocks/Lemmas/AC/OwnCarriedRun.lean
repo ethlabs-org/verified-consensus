@@ -9,6 +9,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Provenance
 import ConsensusLean.Lemmas.Model.Credentials
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Carried
 
 /-! # What a node releases carries AC messages it has seen
 
@@ -388,7 +389,8 @@ theorem dutyStep_jq (hsel : r.2.ownKey v ∈ r.2.sel .localDuty)
     (nd : Model.Node (protoOf (epbsFamily ep) r.1)) (d : Duty)
     {Rev : List (protoOf (epbsFamily ep) r.1).Object} (h : JQ r v W0 Rev nd.seen [] [] nd.st)
     (htick : ∀ t, d = .tick t → t = nd.st.time) (hrec : ∀ t, d = .receive t → nd.st.time ≤ t)
-    (hprop : ∀ s, d = .propose s → s ≤ (params nd.st).slot nd.st.time) :
+    (hprop : ∀ s, d = .propose s → s ≤ (params nd.st).slot nd.st.time)
+    (hcar : ∀ s, d = .propose s → ∀ c ∈ (act nd.st d).2, ∀ x ∈ c.2, x ∈ nd.st.seen) :
     JQ r v W0 (Rev ++ (r.2.dutyStep v nd d).2) (r.2.dutyStep v nd d).1.seen [] []
         (r.2.dutyStep v nd d).1.st ∧
       (r.2.dutyStep v nd d).1.seen = nd.seen ++ (r.2.dutyStep v nd d).2 := by
@@ -405,7 +407,7 @@ theorem dutyStep_jq (hsel : r.2.ownKey v ∈ r.2.sel .localDuty)
     have hseen := seen_act nd.st d
     have hA : JQ r v W0 Rev nd.seen (actSplit nd.st d).1 (actSplit nd.st d).2
         (Family.act nd.st d).1 :=
-      ⟨h.wq.act d, h.cq.act d htick hrec hprop, fun O hO =>
+      ⟨h.wq.act d, h.cq.act d htick hrec hprop hcar, fun O hO =>
         ⟨fun x hx ha => hseen ((h.claim O hO).1 x hx ha), not_future_mono (h.claim O hO).2 ht⟩⟩
     obtain ⟨h1, h2⟩ := releaseC d (gSig r v d) (fun _ => rfl) _
       ⟨((protoOf (epbsFamily ep) r.1).act nd.st d).1, nd.seen⟩ hA
@@ -447,6 +449,9 @@ theorem runDuties_jq (hsel : r.2.ownKey v ∈ r.2.sel .localDuty) (T : Time) (ds
     (hprop : ∀ s, Duty.propose s ∈ ds → s ≤ (params nd.st).slot T)
     (hT : nd.st.time ≤ T)
     (hfix : ∀ d ∈ ds, ((∃ t, d = .tick t) ∨ ∃ s, d = .propose s) → nd.st.time = T)
+    (hcar : ∀ ds₁ s ds₂, ds = ds₁ ++ .propose s :: ds₂ →
+      ∀ c ∈ (act (r.2.runDuties v nd ds₁).1.st (.propose s)).2, ∀ x ∈ c.2,
+        x ∈ (r.2.runDuties v nd ds₁).1.st.seen)
     {Rev : List (protoOf (epbsFamily ep) r.1).Object} (h : JQ r v W0 Rev nd.seen [] [] nd.st) :
     JQ r v W0 (Rev ++ (r.2.runDuties v nd ds).2) (r.2.runDuties v nd ds).1.seen [] []
         (r.2.runDuties v nd ds).1.st ∧
@@ -465,6 +470,7 @@ theorem runDuties_jq (hsel : r.2.ownKey v ∈ r.2.sel .localDuty) (T : Time) (ds
       (fun s hs => by
         rw [hfix d List.mem_cons_self (Or.inr ⟨s, hs⟩)]
         exact hprop s (hs ▸ List.mem_cons_self))
+      (fun s hs => by subst hs; exact hcar [] s ds rfl)
     have hstep : (r.2.dutyStep v nd d).1.st.time = nd.st.time ∨
         (r.2.dutyStep v nd d).1.st.time = T :=
       (dutyStep_time (v := v) nd d).imp_right fun ⟨t, ht, h'⟩ => h'.trans (hd2 t ht)
@@ -472,7 +478,11 @@ theorem runDuties_jq (hsel : r.2.ownKey v ∈ r.2.sel .localDuty) (T : Time) (ds
       (r.2.dutyStep v nd d).1 (fun s hs => hprop s (List.mem_cons_of_mem _ hs))
       (hstep.elim (fun h => h ▸ hT) (fun h => h.le))
       (fun d' hd' hk => hstep.elim (fun h => h.trans (hfix d' (List.mem_cons_of_mem _ hd') hk))
-        id) h1
+        id)
+      (fun ds₁ s ds₂ he => by
+        have := hcar (d :: ds₁) s ds₂ (congrArg _ he)
+        rw (config := {transparency := .default}) [r.2.runDuties_cons] at this
+        exact this) h1
     exact ⟨h3.congR (List.append_assoc _ _ _), by rw [h4, h2, List.append_assoc]⟩
 
 end RunDuties
@@ -532,7 +542,11 @@ theorem duties_ok {p : Model.Public} {t : Time} {d : Duty}
 theorem tick_jq (hv : (epbsSystem ep V).Valid r) (nd : Model.Node (protoOf (epbsFamily ep) r.1))
     (t : Time) (ht0 : 0 ≤ t)
     (h : JQ r v W0 [] nd.seen [] []
-      ((protoOf (epbsFamily ep) r.1).clock nd.st t (mempool r.2.inbox v t))) :
+      ((protoOf (epbsFamily ep) r.1).clock nd.st t (mempool r.2.inbox v t)))
+    (hcar : ∀ ds₁ s ds₂, (protoOf (epbsFamily ep) r.1).duties t = ds₁ ++ .propose s :: ds₂ →
+      let U := (r.2.runDuties v ⟨(protoOf (epbsFamily ep) r.1).clock nd.st t
+        (mempool r.2.inbox v t), nd.seen⟩ ds₁).1.st
+      ∀ c ∈ (act U (.propose s)).2, ∀ x ∈ c.2, x ∈ U.seen) :
     JQ r v W0 (r.2.tick nd v t).2 (r.2.tick nd v t).1.seen [] [] (r.2.tick nd v t).1.st ∧
       (r.2.tick nd v t).1.seen = nd.seen ++ (r.2.tick nd v t).2 := by
   have hsel : r.2.ownKey v ∈ r.2.sel .localDuty := by
@@ -545,7 +559,7 @@ theorem tick_jq (hv : (epbsSystem ep V).Valid r) (nd : Model.Node (protoOf (epbs
     obtain ⟨h1, h2⟩ := runDuties_jq hsel t ((protoOf (epbsFamily ep) r.1).duties t)
       (fun d hd => duties_ok hd)
       ⟨(protoOf (epbsFamily ep) r.1).clock nd.st t (mempool r.2.inbox v t), nd.seen⟩
-      (fun s hs => duties_propose _ ht0 hs) le_rfl (fun _ _ _ => rfl) h
+      (fun s hs => duties_propose _ ht0 hs) le_rfl (fun _ _ _ => rfl) hcar h
     obtain ⟨h3, h4⟩ := gossip_jq _ t h1
     exact ⟨h3.congR (by rw [List.nil_append]), by rw [h4, h2, List.append_assoc]⟩
 
@@ -572,7 +586,13 @@ theorem deliver_jq (hv : (epbsSystem ep V).Valid r) (nd : Model.Node (protoOf (e
     (fun d hd hk => by
       change d ∈ [Duty.receive t, .release] at hd
       simp at hd
-      rcases hd with rfl | rfl <;> rcases hk with ⟨_, h'⟩ | ⟨_, h'⟩ <;> cases h') h
+      rcases hd with rfl | rfl <;> rcases hk with ⟨_, h'⟩ | ⟨_, h'⟩ <;> cases h')
+    (fun ds₁ s ds₂ he => by
+      have hm : Duty.propose s ∈ ds₁ ++ .propose s :: ds₂ :=
+        List.mem_append_right _ List.mem_cons_self
+      replace hm : Duty.propose s ∈ [Duty.receive t, .release] :=
+        (congrArg (Duty.propose s ∈ ·) he).mpr hm
+      simp at hm) h
   obtain ⟨h3, h4⟩ := gossip_jq _ t h1
   exact ⟨h3.congR (by rw [List.nil_append]), by rw [h4, h2, List.append_assoc]⟩
 
@@ -657,7 +677,7 @@ theorem event_jq (hv : (epbsSystem ep V).Valid r) {i : Nat}
         cq_start hO hk hob rfl (sameMay_iff.mpr ⟨rfl, rfl⟩) rfl (hle.trans hev) rfl rfl rfl rfl,
         fun O hO' => by cases hO'⟩
     rw [hrel]
-    exact ⟨_, (tick_jq hv nd t ht0 h0).1⟩
+    exact ⟨_, (tick_jq hv nd t ht0 h0 fun _ _ _ => propose_carried_seen hv he).1⟩
   | deliver w o t =>
     change w = v at hw
     subst w
