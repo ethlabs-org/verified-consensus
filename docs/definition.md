@@ -499,8 +499,8 @@ Correctness admits non-optimal fractions. `Params.OptimalFaultTolerance` separat
 Accountability retains `β ≤ α ≤ 1`, so healthy faults are below the accountable fraction.
 There is no ordering between `β` and `βK` in admissibility: full-selection healthy equivalence
 takes `β ≤ βK` explicitly, which standard and Goldilocks fractions satisfy.
-The healthy generic reductions require the instance fits `HealthyBetaFit` (`β ≤ ⅓`)
-and `CommitteeHalfFit` (`βK ≤ ½`); these do not restrict the definition of correctness.
+The proofs of the healthy claims require `β ≤ ⅓` (for a fixed validator set) and
+`CommitteeHalfFit` (`βK ≤ ½`); these do not restrict the definition of correctness.
 
 `Params.Room P n` is `θ·n < n − 2 ∧ 1 < β·(n − 1) ∧ 1 < βK·(n − 1)`, over rationals.
 Admissibility permits some such `n`. At the optimal fractions this is exactly `5 ≤ n`,

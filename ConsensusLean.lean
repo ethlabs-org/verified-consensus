@@ -1255,13 +1255,20 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Accountable
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Agree
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Captures
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Certs
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.ChangesOccur
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Conflict
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Counted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Effective
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Examples
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Exits
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Fresh
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.GoldilocksLink
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.HealthyFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Held
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Link
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.MassExit
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Occurs
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Offline
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.OnRuns
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Rows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Rule
@@ -1671,7 +1678,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Endpoint.Accountable
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Endpoint.Outputs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Endpoint.Prefix
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.EngineBinding
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.EngineSteps
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Events
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.FinalReads
@@ -1689,6 +1695,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Goldi
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Groups
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.GuardIdle
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.HealedReadAncestry
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.HealthyFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.HeldRelease
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Interface
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.LocalRows
@@ -2162,6 +2169,7 @@ public import ConsensusLean.Lemmas.Tactic.Linarith
 public import ConsensusLean.Main
 public import ConsensusLean.Proofs.Behaviour.Main
 public import ConsensusLean.Proofs.Faithful.Main
+public import ConsensusLean.Proofs.RegimesRealizable.Awake
 public import ConsensusLean.Proofs.RegimesRealizable.Basic
 public import ConsensusLean.Proofs.RegimesRealizable.Growth
 public import ConsensusLean.Proofs.RegimesRealizable.Main

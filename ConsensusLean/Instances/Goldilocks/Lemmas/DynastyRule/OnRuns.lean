@@ -54,7 +54,7 @@ theorem tablesBelowAt_iff {G : Nat → Prop} : TablesBelowAt tr H G ↔
 variable {U : Set A.Blk} {G : Nat → Prop}
 
 /-- The FG state of a node honest at `t` is reachable. -/
-private theorem reachable (hr : Growing.FGLocalRun A.genesisPayload H U tr.projFG)
+theorem held_reachable (hr : Growing.FGLocalRun A.genesisPayload H U tr.projFG)
     (hst : tr.StoresFG H) {y : Fin P.n} {k : Nat} {u : Time} (hu : 0 ≤ u)
     (hk : ∀ q < k, tr.time q ≤ u) (hy : y ∈ H u) :
     (tr.state y k).fg.Reachable A.genesisPayload := by
@@ -62,7 +62,8 @@ private theorem reachable (hr : Growing.FGLocalRun A.genesisPayload H U tr.projF
   have h := Store.store_reachable_of_exec (hr.exec_upTo hu) hy k
   rwa [FGTrace.store, Trace.upTo_state tr.projFG y hk] at h
 
-private theorem tree_subset (hr : Growing.FGLocalRun A.genesisPayload H U tr.projFG)
+/-- What an honest node holds is in the blocks of the run. -/
+theorem held_tree_subset (hr : Growing.FGLocalRun A.genesisPayload H U tr.projFG)
     (hst : tr.StoresFG H) {y : Fin P.n} {k : Nat} {u : Time} (hu : 0 ≤ u)
     (hk : ∀ q < k, tr.time q ≤ u) (hy : y ∈ H u) : (tr.state y k).fg.tree ⊆ U := by
   rw [← RunTrace.storesFG_iff.1 hst y k u hu hk hy]
@@ -78,7 +79,7 @@ theorem honestPass_inUse (hQ : P.fg.quorum = quorum P.fg)
   have hle : ∀ q < k, tr.time q ≤ tr.time k := fun q hq => hr.time_mono hq.le
   have sub : (Finset.univ \ Finset.univ.filter (· ∉ H (tr.time k)) : Finset (Fin P.n)) ⊆
       Finset.univ.filter (· ∈ H (tr.time k)) := fun v hv => by simpa using hv
-  obtain ⟨p, hrun, -⟩ := held_run hQ (reachable hr hst (hr.time_nonneg k) hle
+  obtain ⟨p, hrun, -⟩ := held_run hQ (held_reachable hr hst (hr.time_nonneg k) hle
     hX.1) hY
   have := honest_pass P.fg hrun (h y k X Y hX hk hY hp p hrun)
   change P.fg.quorum.On _ _
@@ -225,8 +226,8 @@ theorem held_agree (hQ : P.fg.quorum = quorum P.fg)
     (hd : d ++ [D] <+: ((tr.state z k).fg.σ Z.root).chain) :
     (P.fg.FinalizesBy c B j x S → P.fg.LeavesBy d D j x' T → x = x') ∧
       (P.fg.JustifiesBy c B j x S → P.fg.JustifiesBy d D j x' T → x = x') := by
-  have h1 := held_unforked (reachable hr hst ht hi hy) (reachable hr hst hu hk hz) hr.coherent.1
-    (tree_subset hr hst ht hi hy) (tree_subset hr hst hu hk hz) hX hZ
+  have h1 := held_unforked (held_reachable hr hst ht hi hy) (held_reachable hr hst hu hk hz)
+    hr.coherent.1 (held_tree_subset hr hst ht hi hy) (held_tree_subset hr hst hu hk hz) hX hZ
   have h2 := inUse hr hst h ht hi gi hy hu hk gk hz hX hZ
   -- the node counts with the dynasty rule
   have key : ∀ Q, Q = quorum P.fg →
@@ -262,8 +263,9 @@ theorem final_agree_inUse (hQ : P.fg.quorum = quorum P.fg)
       ((tr.state z k).fg.σ (tr.state z k).fg.F.root).chain := by
   have gi : ∀ q < i, q < n := fun q hq => hq.trans_le hin
   have gk : ∀ q < k, q < n := fun q hq => hq.trans_le hkn
-  exact final_compatible_of hr.coherent (reachable hr hst ht hi hy) (reachable hr hst hu hk hz)
-    (tree_subset hr hst ht hi hy) (tree_subset hr hst hu hk hz)
+  exact final_compatible_of hr.coherent (held_reachable hr hst ht hi hy)
+    (held_reachable hr hst hu hk hz)
+    (held_tree_subset hr hst ht hi hy) (held_tree_subset hr hst hu hk hz)
     (finalCross_iff.2 fun hX hW _ _ _ _ _ _ _ _ _ hc hd =>
       (held_agree hQ hr hst h ht hi gi hy hu hk gk hz hX hW hc hd).1)
     (finalCross_iff.2 fun hX hW _ _ _ _ _ _ _ _ _ hc hd =>
