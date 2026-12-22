@@ -22,8 +22,6 @@ relay applies since the voter's `Σ.F` is below `C`, below each head. -/
 
 namespace Consensus.Goldilocks.Compose
 
-variable {wm : AC.WriteMode}
-
 open AC (ACParams Vote Payload)
 
 /-! ### One honest node over an AC trace -/
@@ -34,10 +32,9 @@ variable {FGP : Type} {sp : ACParams} {H : Set (Fin sp.n)}
   {U : Set (AC.Blk sp.n FGP)} {T : AC.GTrace sp FGP}
 
 /-- **Frames are closed under acceptance**: every ancestor (inside `U`) of a block of an honest
-node's frame at a call is genesis or was accepted by the node at that call or an earlier one. With
-the unlock given. -/
-theorem frame_anc_acceptedU
-    {u : Nat → Set AC.Lock} {ini} (hr : AC.ACLocalRunU wm u H U T ini)
+node's frame at a call is genesis or was accepted by the node at that call or an earlier one. -/
+theorem frame_anc_accepted
+    {ini} (hr : ACLocalRun (AC.goldilocksAC sp FGP) H U T ini)
     {y : Fin sp.n} (hy : y ∈ H) :
     ∀ i (ℓ : ACLabel (AC.goldilocksAC sp FGP)), T.CallAt y i ℓ → ∀ B ∈ ℓ.frame.tree, ∀ X,
       Anc U X B → X.root = sp.genesisRoot ∨ ∃ k ≤ i, T.AcceptAt y k X := by
@@ -97,17 +94,17 @@ theorem result_writer {ini} (hr : ACLocalRun (AC.goldilocksAC sp FGP) H U T ini)
   obtain ⟨ℓX, ⟨hcX, htick, -, -⟩, -, rfl⟩ := hR
   have hΦXU := (AC.frameIn_of_callAt hr hX hcX).2
   rintro v ⟨hvp, -, hvres, R, hR, hRr, hCR⟩
-  have hvs : v.slot = s := AC.state_pool_slotU sp hr.toU hini hX i₀ s v hvp
+  have hvs : v.slot = s := AC.state_pool_slot sp hr hini hX i₀ s v hvp
   -- the stamps of the vote and of its head are before `t_s + 2Δ`
   obtain ⟨hvst, hbst⟩ : (T.state X i₀).voteStamp v < AC.ETime.of (sp.ts s + 2 * sp.Δ) ∧
       (T.state X i₀).blockStamp v.head < AC.ETime.of (sp.ts s + 2 * sp.Δ) :=
     (AC.resolutionTime_elim hvres).2.2
   refine ⟨hvs, ?_, R, hΦXU hR, hRr, Anc.mono hΦXU hCR, ?_⟩
-  · obtain ⟨k, -, hsend, hst, hsl⟩ := AC.pool_origin_sentU hr.toU hini hX i₀ v (hvs ▸ hvp)
+  · obtain ⟨k, -, hsend, hst, hsl⟩ := AC.pool_origin_sent hr hini hX i₀ v (hvs ▸ hvp)
     rw [hst, AC.etime_of_lt_of] at hvst
     exact ⟨k, hsend, (AC.ts_le_iff_le_slot sp (hr.time_nonneg k) s).2
       (by rw [← hvs]; exact_mod_cast hsl), hvst⟩
-  · rcases frame_anc_acceptedU hr.toU hX i₀ ℓX hcX R hR R Relation.ReflTransGen.refl with
+  · rcases frame_anc_accepted hr hX i₀ ℓX hcX R hR R Relation.ReflTransGen.refl with
       hg | ⟨k, hk, hacc⟩
     · exact Or.inl hg
     · refine Or.inr ⟨k, hacc, not_le.1 fun hge => ?_⟩
@@ -118,7 +115,7 @@ theorem result_writer {ini} (hr : ACLocalRun (AC.goldilocksAC sp FGP) H U T ini)
         rw [Option.some.inj (hc'.2.symm.trans hcX.2), htick] at hcall
         cases hcall
       rw [← hRr] at hbst
-      have h := (blockStamp_ge_of_accept hr hX hacc (AC.accept_ne_genesisU sp hr.toU hX hacc) i₀
+      have h := (blockStamp_ge_of_accept hr hX hacc (AC.accept_ne_genesis sp hr hX hacc) i₀
         hki).trans_lt
         hbst
       rw [AC.etime_of_lt_of] at h
@@ -143,14 +140,14 @@ theorem optimistic_writer_votes {ini} (hr : ACLocalRun (AC.goldilocksAC sp FGP) 
   rw [hsl] at hti
   have hΦU := (AC.frameIn_of_callAt hr hx hc).2
   rintro v ⟨hvA, R, hR, hRr, hCR⟩
-  have hv1 := AC.optimisticPoint_pool_postU hr.toU hx hp s hvA
-  have hvs : v.slot = s := AC.state_pool_slotU sp hr.toU hini hx (i₀ + 1) s v hv1
+  have hv1 := AC.optimisticPoint_pool_post hr hx hp s hvA
+  have hvs : v.slot = s := AC.state_pool_slot sp hr hini hx (i₀ + 1) s v hv1
   refine ⟨hvs, ?_, R, hΦU hR, hRr, Anc.mono hΦU hCR, ?_⟩
   · obtain ⟨k, hk, hsend, -, hsl'⟩ :=
-      AC.pool_origin_sentU hr.toU hini hx (i₀ + 1) v (hvs ▸ hv1)
+      AC.pool_origin_sent hr hini hx (i₀ + 1) v (hvs ▸ hv1)
     exact ⟨k, hsend, (AC.ts_le_iff_le_slot sp (hr.time_nonneg k) s).2
       (by rw [← hvs]; exact_mod_cast hsl'), (hr.time_mono (Nat.le_of_lt_succ hk)).trans_lt hti⟩
-  · rcases frame_anc_acceptedU hr.toU hx i₀ ℓx hc R hR R Relation.ReflTransGen.refl with
+  · rcases frame_anc_accepted hr hx i₀ ℓx hc R hR R Relation.ReflTransGen.refl with
       hg | ⟨k, hk, hacc⟩
     · exact Or.inl hg
     · exact Or.inr ⟨k, hacc, lt_of_le_of_lt (hr.time_mono hk) hti⟩

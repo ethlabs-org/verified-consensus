@@ -66,7 +66,7 @@ theorem slow_stored_locks_of_same_label
     refine ⟨ell, C, (upTo_updateAt hm).mpr ⟨le_rfl, hu⟩, ?_, ?_⟩
     · rwa [hst]
     · simpa only [hst, Trace.upTo_time] using hdeep
-  obtain ⟨q, R, RV, hR, hDR⟩ := slow_window_resultsU (hr := hrr.localRun.toU)
+  obtain ⟨q, R, RV, hR, hDR⟩ := slow_window_results (hr := hrr.localRun)
     hac.vstart hx hslow' l.slot (by omega) hle
   obtain ⟨hqr, hR⟩ := (upTo_resultAt hm).mp hR
   have hcomp := hcompare l.slot (by omega) hle q R RV

@@ -10,7 +10,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 /-! # The pre-cast locks of a carry step are on the lock's line
 
 `CastLockLine` (JointCarry.lean) for a lock family whose slots are at least `σ`, under the
-committee bound from `σ`. Stock's `locks_compatibleU` (Goldilocks/Lemmas/AC/Steps/Unlock.lean:115)
+committee bound from `σ`. Stock's `locks_compatible` (Goldilocks/Lemmas/AC/Steps/Unlock.lean:115)
 takes two inputs at a slot-`(m + 1)` vote: the earlier honest votes of slot `m + 1` extend `B`
 (`hearlier`), and the slot-`m` optimistic origins are compatible with `B` (`hm`). The same split
 holds here, with `lo = a.slot − 1` the batch slot of the cast `a`:

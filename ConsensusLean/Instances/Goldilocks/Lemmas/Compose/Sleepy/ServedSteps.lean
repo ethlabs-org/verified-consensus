@@ -305,7 +305,7 @@ theorem honest_head_in_frame_at_read {ini} (hrun : GoldilocksRun proposer dg H t
   -- `y` accepted `Hd'` before `t_l + 2Δ`, by its tick then
   obtain ⟨hinj, hacc⟩ : Hd' ∈ (tr.state y jc).fg.tree ∧
       AC.AcceptedBefore tr.projAC y Hd' (sp.ts L + 2 * sp.Δ) := by
-    rcases frame_anc_acceptedU hr.toU hx j' ℓ' hcall Hd' hHd'Φ Hd' .refl with hg | ⟨k, hk, hkA⟩
+    rcases frame_anc_accepted hr hx j' ℓ' hcall Hd' hHd'Φ Hd' .refl with hg | ⟨k, hk, hkA⟩
     · refine ⟨?_, Or.inl hg⟩
       obtain ⟨-, -, hgen, -⟩ := Store.accepted_tree _ _ _ _ (fg_reachable hrun.toLocalRun hy jc)
       rwa [hU.1 hHd ⟨y, hy, jc, hgen⟩ hg]
@@ -361,7 +361,7 @@ theorem honest_head_in_frame_at_read {ini} (hrun : GoldilocksRun proposer dg H t
   have hHdjc : Hd' ∈ (Node.frame (tr.state y jc)).tree :=
     ⟨hinj, anc_of_anc_superset hU (fun X hX => ⟨y, hy, jc, hX⟩) (by simp [Params.genesisBlock])
       (hanc jc) (hgr.2.trans hF) hinj⟩
-  have hst := AC.blockStamp_lt_of_acceptedBeforeU sp hr.toU hrun.vstart hy hcj
+  have hst := AC.blockStamp_lt_of_acceptedBefore sp hr hrun.vstart hy hcj
     (by rw [hframe]; exact hHdjc) hacc
     (fun k hk hrk => by
       change tr.time k < _
@@ -395,7 +395,7 @@ theorem latest_vote_delivered {ini} (hrun : GoldilocksRun proposer dg H tr ini)
   have hΔ : 0 < sp.Δ := sp.toParams.hΔ
   obtain ⟨hTt, hres, jc, hjci, ℓj, hcj, htj⟩ := latest_slot_tick_at_read hrun hy hrd hL
   obtain ⟨ℓ, hck, he⟩ := hv
-  obtain ⟨hval, hsl', -, -⟩ := AC.castAt_specU hr.toU hx ⟨hck, he⟩
+  obtain ⟨hval, hsl', -, -⟩ := AC.castAt_spec hr hx ⟨hck, he⟩
   -- `x` casts one vote per slot, so its only slot-`L` vote in an honest pool is `e.msg`
   have huniq : ∀ m σ (a : Vote sp.n), a ∈ (tr.projAC.state y m).pool σ → a.val = e.msg.val →
       a.slot = e.msg.slot → a = e.msg := by
@@ -403,7 +403,7 @@ theorem latest_vote_delivered {ini} (hrun : GoldilocksRun proposer dg H tr ini)
     obtain ⟨j, -, e', hv', he'⟩ :=
       pool_vote_emitted hrun hy m σ a ha (by rw [hav, hval]; exact hx)
     rw [hav, hval] at hv'
-    obtain ⟨-, rfl⟩ := AC.one_vote_per_slotU sp _ _ _ _ hr.toU x hx j k e' e hv' ⟨ℓ, hck, he⟩
+    obtain ⟨-, rfl⟩ := AC.one_vote_per_slot sp _ _ _ _ hr x hx j k e' e hv' ⟨ℓ, hck, he⟩
       (by rw [he', has])
     exact he'.symm
   have hk : tr.projAC.time k ≤ sp.ts L + sp.Δ := by
@@ -480,15 +480,15 @@ theorem latest_vote_delivered {ini} (hrun : GoldilocksRun proposer dg H tr ini)
     have h1 := hprev k' (by omega) ℓ' hc'
     have h2 := hres' r ⟨ℓr, hcr, hrr'⟩ (hrd.before r hr2)
     exact lt_irrefl _ (h1.trans (hu.trans_le (h2.trans (hk0.trans hkk'))))) L
-  rcases AC.held_of_processAtU hr.toU hy hp (by rw [hes, hsk']; omega) (by rw [hes, hsk']) with
+  rcases AC.held_of_processAt hr hy hp (by rw [hes, hsk']; omega) (by rw [hes, hsk']) with
     h | ⟨a, ha, a', ha', hne, hav, hav'⟩
   · rw [hes] at h
     exact hpm h
   · rw [hes] at ha ha'
     have h1 := huniq _ _ a ha hav
-      (by simpa [hes] using AC.state_pool_slotU sp hr.toU hrun.vstart hy _ L a ha)
+      (by simpa [hes] using AC.state_pool_slot sp hr hrun.vstart hy _ L a ha)
     have h2 := huniq _ _ a' ha' hav'
-      (by simpa [hes] using AC.state_pool_slotU sp hr.toU hrun.vstart hy _ L a' ha')
+      (by simpa [hes] using AC.state_pool_slot sp hr hrun.vstart hy _ L a' ha')
     exact absurd (h1.trans h2.symm) hne
 
 /-- A read at `t ≥ 0` is before `t_l + 6Δ`, with `l` the latest view's slot at `t`. -/

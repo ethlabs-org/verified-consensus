@@ -37,7 +37,7 @@ theorem fast_selection_slot_le_atWith
   obtain ⟨y, hy, i, e, hv, hs, W, hW, hWr, hDW⟩ :=
     AC.fastLock_honest_vote hr K
       (AC.CommitteePAt.upTo hac.localRun.time_mono hac.localRun.antitone hPK _) hx ho' hf
-  obtain ⟨W', hW', hW'r, hWs⟩ := AC.honest_headU hr.toU hy hv
+  obtain ⟨W', hW', hW'r, hWs⟩ := AC.honest_head hr hy hv
   obtain rfl : W' = W := hac.localRun.coherent.1 hW' hW (hW'r.trans hWr.symm)
   exact (Anc.slot_le hac.localRun.coherent hDW).1.trans (hWs.trans_eq hs)
 
@@ -211,7 +211,7 @@ theorem toFG_warm_origin_atWith
       ((Trace.upTo_callAt _).mpr ⟨le_rfl, ha⟩)
     have hRD := hRA.trans ((AC.viableAncestor_anc hW.1 hD).2.mono hW.2)
     have hPD := (Anc.slot_le hac.localRun.coherent (hPR.trans hRD)).1
-    have hDa := AC.frame_slot_leU sp hr.localRun.toU hya
+    have hDa := AC.frame_slot_le sp hr.localRun hya
       ((Trace.upTo_callAt _).mpr ⟨le_rfl, ha⟩) D hD
     change D.slot ≤ sp.slot (tr.time a) at hDa
     have hDj : sp.slot (tr.time a) ≤ j + 1 := by
@@ -245,7 +245,7 @@ theorem toFG_warm_origin_atWith
     have hr := hac.upTo (hac.localRun.time_nonneg i)
     have hRc := (AC.toFG_source (AC.frameIn_of_callAt hr.localRun hy
       ((Trace.upTo_callAt _).mpr ⟨le_rfl, hto.1⟩)).1 hto.2.2).1.1
-    have hRs := AC.frame_slot_leU sp hr.localRun.toU hy
+    have hRs := AC.frame_slot_le sp hr.localRun hy
       ((Trace.upTo_callAt _).mpr ⟨le_rfl, hto.1⟩) R hRc
     change R.slot ≤ sp.slot (tr.time i) at hRs
     have hPRs := (Anc.slot_le hac.localRun.coherent hPR).1

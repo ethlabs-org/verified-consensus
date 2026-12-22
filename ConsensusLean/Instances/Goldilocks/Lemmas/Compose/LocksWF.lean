@@ -23,7 +23,7 @@ theorem locksWF_state {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
     {y : Fin sp.n} (hy : y ∈ H) (i : Nat) : AC.LocksWF sp (tr.state y i).ac.locks := by
   rw [← projAC_state hrun.toLocalRun hy]
-  exact AC.locksWF_stateU (hr := (goldilocks_ac_projection_from hrun hnc).localRun.toU)
+  exact AC.locksWF_state (hr := (goldilocks_ac_projection_from hrun hnc).localRun)
     hrun.vstart hy i
 
 end Consensus.Goldilocks.Compose

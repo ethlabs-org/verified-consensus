@@ -7,6 +7,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Count
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVotes
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.SideCount
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 
 public section
 
@@ -26,17 +27,8 @@ instead have opponents inclusion and name a current-slot proposal. -/
 
 namespace Consensus.Goldilocks.AC
 
-variable {wm : AC.WriteMode}
-
 variable {FGP : Type} {sp : ACParams} {H : Set (Fin sp.n)}
   {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP} {proposer : Nat → Fin sp.n}
-
-/-- The genesis block of an honest node's initial frame is in `U`, with slot `0`. -/
-theorem genesis_mem (hr : ACLocalRun (goldilocksAC sp FGP) H U tr) {y : Fin sp.n}
-    (hy : y ∈ H) (i : Nat) :
-    ∀ {ℓ : ACLabel (goldilocksAC sp FGP)}, tr.CallAt y i ℓ →
-      ∃ G ∈ U, G.root = sp.genesisRoot ∧ G.slot = 0 :=
-  genesis_memU (hr := hr.toU) (y := y) (hy := hy) (i := i)
 
 /-- A resolved vote has its head in the tree, of slot at most the vote's, and the head's stamp
 is at most the resolution time. -/
@@ -62,8 +54,8 @@ private theorem ancR_transfer (hU : Coherent U) {Φ Ψ : Frm sp.n FGP} (hΦU : �
   exact ⟨R, hHd, rfl, ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΨ hΨU hX (hanc.mono hΦU) hHd⟩
 
 /-- Proposal and merged views agree given forwarding, declared-vote backing and head delivery. -/
-private theorem view_agree_of_forwardU
-    {ini} {u : Nat → Set Lock} (hrun : ACRunU wm u proposer tr H U ini)
+private theorem view_agree_of_forward
+    {ini} (hrun : ACRun proposer tr H U ini)
     (hini : ∀ y, VoteStart sp.genesisRoot (ini y))
     {s : Nat} {p y : Fin sp.n} {i j : Nat}
     {ℓp ℓy : ACLabel (goldilocksAC sp FGP)} {pay : Payload sp.n} {e : Em sp FGP}
@@ -91,8 +83,8 @@ private theorem view_agree_of_forwardU
   have hr := hrun.localRun
   have hU : Coherent U := hr.coherent
   obtain ⟨hcp, hcall, d, hpay⟩ := hprop
-  obtain ⟨hΦp, hΦpU⟩ := frameIn_of_callU hr hp hcp
-  obtain ⟨hΦy, hΦyU⟩ := frameIn_of_callU hr hy hc.1
+  obtain ⟨hΦp, hΦpU⟩ := frameIn_of_call hr hp hcp
+  obtain ⟨hΦy, hΦyU⟩ := frameIn_of_call hr hy hc.1
   have hΔ : 0 < sp.Δ := sp.toParams.hΔ
   have hts : sp.ts (s + 1 : Nat) = sp.ts s + 4 * sp.Δ := by
     simp only [ACParams.ts]; push_cast; ring
@@ -108,11 +100,11 @@ private theorem view_agree_of_forwardU
     rw [hcp.1, hcall] at he
     have hj' : joined sp (tr.post i) (tr.time i) := by
       have hpost : tr.post i = tr.state p i :=
-        (congrArg Prod.fst he).symm
+        (congrArg Prod.fst he).symm.trans (acProposal_state sp _ _ _)
       rw [hpost]
       exact hjp
     intro k hk hrk
-    have := ((joined_awakeU sp) FGP H U tr hr p hp i ℓp hcp hj').2 k hk hrk
+    have := ((joined_awake sp) FGP H U tr hr p hp i ℓp hcp hj').2 k hk hrk
     rwa [hsi, hcast] at this
   -- the only slot-`(s+1)` block of the honest frames is the proposal
   obtain ⟨P, hP, hPs, hPpay⟩ := hP
@@ -121,12 +113,12 @@ private theorem view_agree_of_forwardU
   have hPsup : declaredSupportVotes P = (voteViewList (tr.state p i) ℓp.frame (s : Int) ⊤).2 := by
     simp only [declaredSupportVotes, hPpay]
   have huniq : ∀ X, HonestFrameBlock tr H X → X.slot = s + 1 → X = P := fun X hX hXs =>
-    frameBlock_uniqueU hrun (by omega) (hpp ▸ hp) hX ⟨y, hy, j, ℓy, hc.1, hP⟩ hXs hPs
+    frameBlock_unique hrun (by omega) (hpp ▸ hp) hX ⟨y, hy, j, ℓy, hc.1, hP⟩ hXs hPs
   -- the proposal's votes are the proposer's slot-`s` pool
   have hpool : ∀ w ∈ (tr.state p i).pool s, (tr.state p i).voteStamp w < ⊤ := by
     intro w hw
-    have hws := state_pool_slotU sp hr hini hp i s w hw
-    obtain ⟨k, -, -, h, -⟩ := pool_origin_sentU hr hini hp i w (hws ▸ hw)
+    have hws := state_pool_slot sp hr hini hp i s w hw
+    obtain ⟨k, -, -, h, -⟩ := pool_origin_sent hr hini hp i w (hws ▸ hw)
     exact h ▸ etime_of_lt_top _
   have hset : {w | w ∈ (voteViewList (tr.state p i) ℓp.frame (s : Int) ⊤).1} =
       {w | w ∈ (tr.state p i).pool s} :=
@@ -135,9 +127,9 @@ private theorem view_agree_of_forwardU
   have hstar : ∀ x ∈ e.readPoint.pool s, e.readPoint.voteStamp x < ETime.of (sp.ts s + 3 * sp.Δ) →
       x ∈ (tr.state p i).pool s ∨ x.val ∈ equivocators {w | w ∈ (tr.state p i).pool s} := by
     intro x hx hxt
-    obtain ⟨hx1, hx2⟩ := readPoint_poolU hr hy hc hx
-    have hxs : x.slot = s := state_pool_slotU sp hr hini hy (j + 1) s x hx1
-    obtain ⟨k, -, hsend, hst, hsl⟩ := pool_origin_sentU hr hini hy (j + 1) x (hxs ▸ hx1)
+    obtain ⟨hx1, hx2⟩ := readPoint_pool hr hy hc hx
+    have hxs : x.slot = s := state_pool_slot sp hr hini hy (j + 1) s x hx1
+    obtain ⟨k, -, hsend, hst, hsl⟩ := pool_origin_sent hr hini hy (j + 1) x (hxs ▸ hx1)
     rw [hx2 hxs] at hst
     have htk : tr.time k < sp.ts s + 3 * sp.Δ := etime_of_lt_of.1 (hst ▸ hxt)
     have hsk : sp.ts s ≤ tr.time k :=
@@ -201,10 +193,10 @@ private theorem view_agree_of_forwardU
       rcases hstar x hxp (by simpa [freeze, hcast] using hxt) with hxP | hxP
       · -- the proposer holds it, resolved
         have hbs : (tr.state p i).blockStamp x.head ≠ ⊤ := by
-          refine hRr ▸ (blockStamp_lt_of_acceptedBeforeU sp hr hini hp hcp hRp
+          refine hRr ▸ (blockStamp_lt_of_acceptedBefore sp hr hini hp hcp hRp
             (T := tr.time i + 1) ?_ (fun k hk hrk => ?_)
             (Or.inr (by rw [hcall]; simp))).trans (etime_of_lt_top _) |>.ne
-          · rcases frame_acceptedU hr hp i hcp R hRp with h | ⟨k, hk, h⟩
+          · rcases frame_accepted hr hp i hcp R hRp with h | ⟨k, hk, h⟩
             · exact Or.inl h
             · exact Or.inr ⟨k, h, (hr.time_mono hk).trans_lt (lt_add_one _)⟩
           · have htime := hrsp k hk hrk
@@ -243,8 +235,8 @@ theorem view_agree_window_before {ini} (hrun : ACRun proposer tr H U ini)
       ∀ X ∈ ℓp.frame.tree, X ∈ ℓy.frame.tree →
         supporters ℓp.frame (View.ofLists pay) s X =
           supporters ℓy.frame (mergedVoteView sp e.readPoint ℓy.frame (s + 1)) s X := by
-  refine view_agree_of_forwardU hrun.toU hini hp hy hpp hprop hti hc hP ?_
-    (count_declared_of_window_beforeU hrun.localRun.toU hini hp hy hprop hti hc hes hP
+  refine view_agree_of_forward hrun hini hp hy hpp hprop hti hc hP ?_
+    (count_declared_of_window_before hrun.localRun hini hp hy hprop hti hc hes hP
       hdeadline hsync ha hjb)
     hyp hpy
   intro k v hsend hsk htk hvs hrs
@@ -260,9 +252,9 @@ theorem view_agree_window_before {ini} (hrun : ACRun proposer tr H U ini)
       omega
   simpa only [hvs] using h
 
-/-- `view_agree` with the unlock given. -/
-theorem view_agreeU
-    {ini} {u : Nat → Set Lock} (hrun : ACRunU wm u proposer tr H U ini) {s : Nat} {p y : Fin sp.n}
+/-- The original source-window service also suffices for view agreement. -/
+theorem view_agree
+    {ini} (hrun : ACRun proposer tr H U ini) {s : Nat} {p y : Fin sp.n}
     {i j : Nat}
     {ℓp ℓy : ACLabel (goldilocksAC sp FGP)} {pay : Payload sp.n} {e : Em sp FGP}
     (hp : p ∈ H) (hy : y ∈ H) (hpp : p = proposer (s + 1))
@@ -283,14 +275,14 @@ theorem view_agreeU
       ∀ X ∈ ℓp.frame.tree, X ∈ ℓy.frame.tree →
         supporters ℓp.frame (View.ofLists pay) s X =
           supporters ℓy.frame (mergedVoteView sp e.readPoint ℓy.frame (s + 1)) s X := by
-  refine view_agree_of_forwardU hrun hrun.vstart hp hy hpp hprop hti hc hP
-    ?_ (count_declared_of_syncU hrun.localRun hrun.vstart hp hy hprop hti hc hes hP
+  refine view_agree_of_forward hrun hrun.vstart hp hy hpp hprop hti hc hP
+    ?_ (count_declared_of_sync hrun.localRun hrun.vstart hp hy hprop hti hc hes hP
       hdeadline hsync) hyp hpy
   intro k v hsend hsk htk hvs hrs
   have hΔ := sp.toParams.hΔ
   have hts : sp.ts (s + 1 : Nat) = sp.ts s + 4 * sp.Δ := by
     simp only [ACParams.ts]; push_cast; ring
-  have h := sync_forwardU hrun.localRun hsync hy hsend hsk
+  have h := sync_forward hrun.localRun hsync hy hsend hsk
     (by rw [hts]; linarith only [htk, hΔ]) hp hprop.1
     (fun k' hk' hr' => (hrs k' hk' hr').trans hsk)
     (by rw [hti, hts]; linarith only [htk, hΔ])
@@ -298,32 +290,6 @@ theorem view_agreeU
       rw [slot_of_mem sp s (hsk.trans h₁) (by rw [hts]; linarith only [h₂, htk, hΔ]), hvs]
       omega
   simpa only [hvs] using h
-
-/-- The original source-window service also suffices for view agreement. -/
-theorem view_agree {ini} (hrun : ACRun proposer tr H U ini) {s : Nat} {p y : Fin sp.n} {i j : Nat}
-    {ℓp ℓy : ACLabel (goldilocksAC sp FGP)} {pay : Payload sp.n} {e : Em sp FGP}
-    (hp : p ∈ H) (hy : y ∈ H) (hpp : p = proposer (s + 1))
-    (hprop : ProposalAt tr p i ℓp pay) (hti : tr.time i = sp.ts (s + 1 : Nat))
-    (hc : CastAt tr y j ℓy e) (hes : e.msg.slot = s + 1)
-    (hP : ∃ P ∈ ℓy.frame.tree, P.slot = s + 1 ∧ P.acPayload = pay)
-    (hdeadline : tr.time j = sp.ts (s + 1 : Nat) + sp.Δ)
-    (hsync : SyncAC (goldilocksAC sp FGP) H U (sp.ts s) (sp.ts (s + 1 : Nat)) tr)
-    (hyp : ∀ Hd ∈ ℓy.frame.tree, Hd.slot ≤ s →
-      e.readPoint.blockStamp Hd.root < ETime.of (freeze sp (s + 1)) → Anc U ℓp.frame.F Hd →
-        Hd ∈ ℓp.frame.tree)
-    (hpy : ∀ x ∈ pay.2, ∀ Hd ∈ ℓp.frame.tree, Hd.root = x.head → Anc U ℓy.frame.F Hd →
-      Hd ∈ ℓy.frame.tree) :
-    equivocators (View.ofLists pay).votes =
-        equivocators (mergedVoteView sp e.readPoint ℓy.frame (s + 1)).votes ∧
-      voters (View.ofLists pay).votes =
-        voters (mergedVoteView sp e.readPoint ℓy.frame (s + 1)).votes ∧
-      ∀ X ∈ ℓp.frame.tree, X ∈ ℓy.frame.tree →
-        supporters ℓp.frame (View.ofLists pay) s X =
-          supporters ℓy.frame (mergedVoteView sp e.readPoint ℓy.frame (s + 1)) s X :=
-  view_agreeU (hrun := hrun.toU) (s := s) (p := p) (y := y) (i := i) (j := j) (ℓp := ℓp)
-      (ℓy := ℓy) (pay := pay) (e := e) (hp := hp) (hy := hy) (hpp := hpp) (hprop := hprop)
-          (hti := hti) (hc := hc) (hes := hes) (hP := hP) (hdeadline := hdeadline)
-          (hsync := hsync) (hyp := hyp) (hpy := hpy)
 
 end Consensus.Goldilocks.AC
 

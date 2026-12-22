@@ -55,7 +55,7 @@ theorem optimistic_isBest_of_carry_at {ini : Fin sp.n → ACState sp.n}
     rintro w ⟨v, hv, rfl, -⟩
     exact hPK.2 x i₀ ℓx A hx hpt s v hv
   have hfreeze : sp.ts s + 3 * sp.Δ ≤ tr.time i := by
-    have hsv := (castAt_specU hry.localRun.toU hy hc').2.1
+    have hsv := (castAt_spec hry.localRun hy hc').2.1
     change e.msg.slot = sp.slot (tr.time i) at hsv
     have ht := (ts_le_iff_le_slot sp (hr.time_nonneg i) (s + 1 : Nat)).mpr
       (by rw [← hsv, hs])
@@ -67,18 +67,18 @@ theorem optimistic_isBest_of_carry_at {ini : Fin sp.n → ACState sp.n}
   let V := mergedVoteView sp e.readPoint ℓ.frame (s + 1)
   have hcover : SX ⊆ supporters ℓ.frame V s B ∪ equivocators V.votes := by
     rintro w ⟨v, hv, rfl, R, hR, hRr, hDR⟩
-    exact carried_coverU hry.toU hy hc' hs hBt hcarry'
+    exact carried_cover hry hy hc' hs hBt hcarry'
       ⟨hv, R, hR, hRr, hDR⟩
-      (optimisticPoint_pool_slotU hrx.localRun.toU hrx.vstart hx hpt' hv)
-      ⟨R, hΦxU hR, hRr, (frame_slot_leU sp hrx.localRun.toU hx hpt'.1 R hR).trans hslx.le,
+      (optimisticPoint_pool_slot hrx.localRun hrx.vstart hx hpt' hv)
+      ⟨R, hΦxU hR, hRr, (frame_slot_le sp hrx.localRun hx hpt'.1 R hR).trans hslx.le,
         hBD.trans (Anc.mono hΦxU hDR)⟩
   have hVK : voters V.votes ⊆ K.committee s := by
     rintro w ⟨v, hv, rfl⟩
     have hK := hTK y i ℓ e hy hc s v hv
-    rwa [merged_vote_slotU hry.localRun.toU hry.vstart hy hc' v hv] at hK
+    rwa [merged_vote_slot hry.localRun hry.vstart hy hc' v hv] at hK
   have hE : (equivocators V.votes).ncard ≤ (K.committee s ∩ (H (tr.time i))ᶜ).ncard :=
     Set.ncard_le_ncard fun w hw => by
-      refine ⟨?_, fun hwH => honest_not_equivocatorU hry.toU hy hc' hwH hw⟩
+      refine ⟨?_, fun hwH => honest_not_equivocator hry hy hc' hwH hw⟩
       obtain ⟨a, ha, -, -, -, rfl, -⟩ := hw
       exact hVK ⟨a, ha, rfl⟩
   have hsplit : SX.ncard + (K.committee s \ SX).ncard = sp.committeeSize := by
@@ -113,7 +113,7 @@ theorem optimistic_prefix_of_carry_at {ini : Fin sp.n → ACState sp.n}
   have hT : ℓ.frame.viableTree (voteDomain sp e.readPoint ℓ.frame (s + 1)) ⊆ ℓ.frame.tree :=
     fun _ h => voteDomain_subset_tree (Frame.viableTree_subset h)
   have hBt := hT hB
-  have hdomA := voteDomain_ancU hry.localRun.toU hry.vstart hy hc'
+  have hdomA := voteDomain_anc hry.localRun hry.vstart hy hc'
   rw [hs] at hdomA
   rw [getHead_eq_ghost]
   refine anc_ghost_of_best hΦ.1.coherent hT (hΦ.1.finite.subset hT) hBt _ haB

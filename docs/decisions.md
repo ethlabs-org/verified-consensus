@@ -654,12 +654,10 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   lock blocks form a chain, and `getAnchor` agrees on every `FrameOK` frame. They can differ on a lock set whose
   live blocks are siblings: for siblings `H` and `K` with `H` the higher, the old veto rejects the candidate `H`
   (it conflicts with `K`), the new one accepts it. Such a set does not arise on a lawful run from a start that
-  preserves the invariant. Where it can arise, the meaning of a raw definition changes: the write helpers
-  `newLocksM` and `updateConfirmationM` (they read the veto from an arbitrary lock set), the raw predicates
+  preserves the invariant. Where it can arise, the meaning of a raw definition changes: the raw predicates
   `FastUpdateAt`, `SlowLockAt` and `OptimisticLockAt` (the last through `optimisticSelect`, whose candidate test
-  contains the veto), and the trace shapes that do not constrain the stored locks: `ReachableAtUFrom` from an
-  arbitrary `s₀`, `ACLocalRunU` from an arbitrary `ini` (no `VoteStart`), and `ACLocalRunStep` replacement
-  outputs (`lawful` constrains the oracle lock set, not the output). `UpdateAt` and `ResultAt` read no veto or
+  contains the veto), and the trace shapes that do not constrain the stored locks: `ACLocalRun` from
+  an arbitrary `ini` (no `VoteStart`). `UpdateAt` and `ResultAt` read no veto or
   anchor and are unchanged; `deepAnchor` is definitionally unchanged. The test
   `highest_lock_sibling_tip` states the new behaviour on such a set, and the singleton-lock rejections are
   unchanged. The pq-dc specification follows after this lands.
@@ -709,10 +707,9 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   faulty than honest, awake and joined members). `CommitteeDict.BindsSel` is the one link from a dictionary to the
   run's actual selection of `voteRole s`.
 - **Statements at population-sized committees take the size equation as a premise.** The run records
-  `GoldilocksRun`, `Growing.GoldilocksRun`, `AC.ACRun`, `AC.ACRunU` and `AC.Growing.ACRun` state the
+  `GoldilocksRun`, `Growing.GoldilocksRun`, `AC.ACRun` and `AC.Growing.ACRun` state the
   run and trace laws only, for every vote binding, and carry no committee size. A milestone statement proved or
-  stated for population-sized committees takes `sp.committeeSize = sp.n` as a premise (as the `stock` field of
-  `AC.HealthyBaseU` does). The growing-fault R.2 rows
+  stated for population-sized committees takes `sp.committeeSize = sp.n` as a premise. The growing-fault R.2 rows
   `Regimes.Growing.IncludeSleepy` and `GrowSleepy` (`Results/Statements/SleepyGrowth`) are stated at a slot
   dictionary `K` instead: from its committee start, with its committee facts and its committee support
   `CommitteeSleepy`, and no size equation. So are the static healing statements: the HS shared premises
@@ -722,10 +719,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   and CS2 for every slot after the slot of
   `ḡ` (`twoK`; no count at a slot that starts at or before `ḡ`); the retired HR.3, HS.1, HS.2 and HS.4 ran
   from `K`'s committee start. CS (`FaultBoundK`) is not a premise: the proofs
-  derive it where they count, at slots whose previous slot starts after `ḡ`. The AC healing bundle
-  `HealthyBaseU` (`Milestones/Statements/Healing/ACU`) and the proof-side `AC.HealthyBase` built on it
-  carry the size equation as a field;
-  `GoldilocksRunData`, the run conjunct of `GoldilocksHealingData`, does not: its `Run` equation is the
+  derive it where they count, at slots whose previous slot starts after `ḡ`. `GoldilocksRunData`, the run conjunct of
+  `GoldilocksHealingData`, does not carry the size equation as a field: its `Run` equation is the
   committee-start run with `0 < committeeSize`, every slot committee of size `committeeSize`, and
   `NoCollRun → CommitteeFacts`, and its `start` equation is the committee start.
   The lemmas on those chains take it as an explicit

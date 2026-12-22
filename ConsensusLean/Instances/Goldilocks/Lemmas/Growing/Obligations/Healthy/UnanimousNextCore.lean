@@ -127,7 +127,7 @@ theorem unanimous_head_accepted_core_atWith {acini : Fin sp.n → AC.ACState sp.
   have hHdq := (AC.frameIn_of_callAt hrq.localRun hwq hvq.1).2 hHd
   obtain rfl : Hd = P := hac.localRun.coherent.1 hHdq hP
     (he.trans (hun w q e' hwq ⟨ellv, hv⟩ (hqj.trans hjb) hvs))
-  obtain hz | ⟨k, hk, ha⟩ := AC.frame_genesis_or_acceptedU sp hrq.localRun.toU hwq hvq.1 Hd hHd
+  obtain hz | ⟨k, hk, ha⟩ := AC.frame_genesis_or_accepted sp hrq.localRun hwq hvq.1 Hd hHd
   · omega
   obtain ⟨hkq, ha⟩ := (ACTrace.upTo_acceptAt (A := AC.goldilocksAC sp _)).mp ha
   change tr.time k ≤ tr.time q at hkq
@@ -192,7 +192,7 @@ theorem unanimous_later_vote_viable_core_atWith {acini : Fin sp.n → AC.ACState
     exact hroot
   have hum' : sp.ts u ≤ sp.ts m := (AC.ts_le_iff sp).2 (by exact_mod_cast hum)
   have hti : sp.ts (m + 1 : Nat) ≤ tr.time j := by
-    have h := (AC.castAt_specU hrj.localRun.toU hy hcj).2.1
+    have h := (AC.castAt_spec hrj.localRun hy hcj).2.1
     change e.msg.slot = sp.slot (tr.time j) at h
     have hnn : 0 ≤ tr.time j := hac.localRun.time_nonneg j
     exact (AC.ts_le_iff_le_slot sp hnn _).2 (by omega)
@@ -312,7 +312,7 @@ theorem extend_next_votes_core_atWith {acini : Fin sp.n → AC.ACState sp.n}
   · intro y j ell e hy hc' hs hjb hFP hvi ih
     have htime : sp.ts (m + 1 : Nat) ≤ tr.time j := by
       have hrj := hac.upTo (hac.localRun.time_nonneg j)
-      have h := (AC.castAt_specU hrj.localRun.toU hy
+      have h := (AC.castAt_spec hrj.localRun hy
         (AC.upTo_castAt.mpr ⟨le_rfl, hc'⟩)).2.1
       change e.msg.slot = sp.slot (tr.time j) at h
       have hnn : 0 ≤ tr.time j := hac.localRun.time_nonneg j
@@ -403,7 +403,7 @@ theorem unanimous_next_votes_extend_core_atWith {acini : Fin sp.n → AC.ACState
   · intro y j ell e hy hcast hs hjb hFP hvi ih
     have htime : sp.ts (u + 1 : Nat) ≤ tr.time j := by
       have hrj := hac.upTo (hac.localRun.time_nonneg j)
-      have h := (AC.castAt_specU hrj.localRun.toU hy
+      have h := (AC.castAt_spec hrj.localRun hy
         (AC.upTo_castAt.mpr ⟨le_rfl, hcast⟩)).2.1
       change e.msg.slot = sp.slot (tr.time j) at h
       have hnn : 0 ≤ tr.time j := hac.localRun.time_nonneg j

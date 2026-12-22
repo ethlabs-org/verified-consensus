@@ -22,7 +22,7 @@ The premises of the AC step statements that read the AC's votes and its joining 
   or two other slot-`s` votes of that validator. `Carry(s, S, B)`: every honest vote of slot
   `s + 1` satisfies it.
 
-The AC starts of the run records (`ACRun`, `ACRunU`, their growing forms, `GoldilocksRun`) are
+The AC starts of the run records (`ACRun`, its growing form, `GoldilocksRun`) are
 starts up to the vote permission (`VoteStart`): the initial state with some own-role vote
 permission installed; the initial state is one (`voteStart_initial`). -/
 

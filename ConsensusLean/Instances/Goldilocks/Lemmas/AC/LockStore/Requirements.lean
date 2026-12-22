@@ -290,8 +290,8 @@ theorem interface_requirements_from (FGP : Type) {s₀ : ACState sp.n}
       replace hok := ACInterface.callOK_ofStart.1 hok
       obtain ⟨A₁, V, σ, h1, h2, rfl⟩ := (h.callOK hU ⟨hΦ, hΦU⟩ hok).step_emits hU hok.1.1
         hok.1.2 x t (ht₀.trans ht) c.ofStart e he d hd
-      have hsp := stamp_parentU sp FGP x U hU h₀ _ _ _
-        (ACInterface.ReachableAtFrom.step c.ofStart hr ht hok).toU
+      have hsp := stamp_parent sp FGP x U hU h₀ _ _ _
+        (ACInterface.ReachableAtFrom.step c.ofStart hr ht hok)
       beta_reduce at hsp
       rw [← h2] at hsp
       exact headOK_of hU hok.1.1 hok.1.2 h1 (fun B hB => voteDomain_subset_tree hB)

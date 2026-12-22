@@ -36,7 +36,7 @@ theorem accepted_voter_tree_at_with {s : Nat}
   have hr := D.acRun.upTo (D.hrun.time_nonneg i)
   have hc' := AC.upTo_castAt.mpr (And.intro le_rfl hc)
   obtain ⟨hΦ, hΦU⟩ := AC.frameIn_of_callAt hr.localRun hy hc'.1
-  obtain ⟨_, hslot, hjoin, _⟩ := AC.castAt_specU hr.localRun.toU hy hc'
+  obtain ⟨_, hslot, hjoin, _⟩ := AC.castAt_spec hr.localRun hy hc'
   have hti : sp.slot (tr.time i) = s + 1 := hslot ▸ hs
   have ht : sp.ts (s + 1 : Nat) ≤ tr.time i := by
     exact (AC.ts_le_iff_le_slot sp (D.hrun.time_nonneg i) _).mpr
@@ -50,7 +50,7 @@ theorem accepted_voter_tree_at_with {s : Nat}
   have hBt : B ∈ ℓ.frame.tree := by
     rcases hacc' with hg | ⟨k, hk, hkt⟩
     · obtain ⟨G, hGU, hGr, hGp⟩ :=
-        AC.genesis_mem_of_callU sp hr.localRun.toU hy _ _ hc'.1
+        AC.genesis_mem_of_call sp hr.localRun hy _ _ hc'.1
       obtain rfl : B = G := D.coherent.1 hBU hGU (hg.trans hGr.symm)
       obtain h | ⟨c, _, hcp⟩ := (Relation.ReflTransGen.cases_tail_iff _ _ _).mp hFB
       · exact h ▸ hΦ.rooted.1
@@ -59,16 +59,16 @@ theorem accepted_voter_tree_at_with {s : Nat}
         by_contra h
         have := hr.localRun.time_mono (le_of_not_ge h)
         exact lt_irrefl _ (hT.trans (this.trans_lt hkt))
-      exact AC.mem_tree_of_acceptAtU sp hr.localRun.toU hy hk hki hc'.1 hFB
+      exact AC.mem_tree_of_acceptAt sp hr.localRun hy hk hki hc'.1 hFB
   have hjp : AC.joined sp ((tr.projAC.upTo (tr.time i)).post i) (tr.time i) := by
     unfold AC.joined
-    rw [AC.restartTime_of_castAtU hr.localRun.toU hy hc']
+    rw [AC.restartTime_of_castAt hr.localRun hy hc']
     exact hjoin
   have hrs : ∀ k ≤ i, ACTrace.RestartAt (A := AC.goldilocksAC sp _)
       (tr.projAC.upTo (tr.time i)) y k →
       tr.time k < AC.freeze sp e.msg.slot := by
     intro k hk hrc
-    have h := (AC.joined_awakeU sp _ (H (tr.time i)) _ _ hr.localRun.toU
+    have h := (AC.joined_awake sp _ (H (tr.time i)) _ _ hr.localRun
       y hy i ℓ hc'.1 hjp).2 k hk hrc
     change tr.time k ≤ sp.ts ((sp.slot (tr.time i) : Int) - 1) at h
     rw [hti] at h

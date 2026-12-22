@@ -4,7 +4,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Basic
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WriteMode
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.HandlerFields
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
@@ -194,11 +193,10 @@ private theorem LockInv.update {A : ACState sp.n} (h : LockInv U A Φ) (t : Time
   · exact h.of_eq (updateConfirmation_locks_of_none hC)
       (updateConfirmation_latestConfirmed_of_none hC)
   · have hw := updateConfirmation_locks_of_some (t := t) hC
-    have path : ∀ p ∈ newLocksM sp (WriteMode.parent sp) A Φ t s C
-        (Function.update A.saved s (some C.root)) A.locks,
+    have path : ∀ p ∈ newLocks sp A Φ t s C,
         ∃ Y ∈ Φ.tree, Y.root = p.1 ∧ Φ.Anc Y C ∧ ¬ conflictsWithLock sp A.locks Φ t Y := by
       intro p hp
-      rcases mem_newLocksM.1 hp with ⟨-, Y, hY, rfl⟩ | ⟨Y, hY, rfl⟩ <;>
+      rcases mem_newLocks.1 hp with ⟨Y, hY, rfl⟩ | ⟨Y, hY, rfl⟩ <;>
         obtain ⟨⟨⟨ht, -, ha⟩, hv⟩, -⟩ := (deepest_mem hY).1 <;> exact ⟨Y, ht, rfl, ha, hv⟩
     by_cases hconf : conflictsWithLock sp A.locks Φ t C
     · refine h.addLocks_below hU hΦ hΦU hw (fun p hp => ?_)

@@ -325,7 +325,7 @@ theorem CommitteeFacts.of_full (hrun : Growing.GoldilocksRun proposer dg H tr)
 /-- **T from P**: a vote of the merged view of a cast of a node honest at it is backed in the read
 point's pool by itself or by a vote of its validator of its slot
 (`AC.merged_declared_backing_at_vote_slot`), and the read point's pool is in the node's pool after
-the cast (`AC.readPoint_poolU`, P). -/
+the cast (`AC.readPoint_pool`, P). -/
 theorem CommitteeFacts.committeeTAt {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K) {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr) :
     AC.CommitteeTAt K tr.projAC H :=

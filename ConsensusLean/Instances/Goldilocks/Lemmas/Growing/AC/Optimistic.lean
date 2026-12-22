@@ -40,12 +40,12 @@ theorem optimistic_transfer_stored
   have hc' := upTo_castAt.mpr ⟨le_rfl, hc⟩
   obtain ⟨ℓx, A, hpt, hslx, hsel, rfl⟩ := hopt
   have hpt' := (upTo_optimisticPoint htime).mpr ⟨le_rfl, hpt⟩
-  obtain ⟨_, _, _, hhead⟩ := castAt_specU hry.localRun.toU hy hc'
-  obtain ⟨hΦ, hΦU⟩ := frameIn_of_callU hry.localRun.toU hy hc'.1
-  obtain ⟨_, hΦxU⟩ := frameIn_of_callU hrx.localRun.toU hx hpt'.1
+  obtain ⟨_, _, _, hhead⟩ := castAt_spec hry.localRun hy hc'
+  obtain ⟨hΦ, hΦU⟩ := frameIn_of_call hry.localRun hy hc'.1
+  obtain ⟨_, hΦxU⟩ := frameIn_of_call hrx.localRun hx hpt'.1
   have hσ : ((s + 1 : Nat) : Int) - 1 = (s : Int) := by push_cast; ring
   rw [hs, hσ] at hhead
-  have hdomA := voteDomain_ancU hry.localRun.toU hry.vstart hy hc'
+  have hdomA := voteDomain_anc hry.localRun hry.vstart hy hc'
   rw [hs] at hdomA
   have hBt : B ∈ ℓ.frame.tree := by
     rcases hviab with h | h
@@ -63,7 +63,7 @@ theorem optimistic_transfer_stored
   have hxi : tr.time i₀ ≤ tr.time i := by
     have hslt : tr.time i₀ < sp.ts s + 2 * sp.Δ := by
       exact hslx ▸ optimisticSelect_time_lt hsel
-    have hsv : e.msg.slot = sp.slot (tr.time i) := (castAt_specU hry.localRun.toU hy hc').2.1
+    have hsv : e.msg.slot = sp.slot (tr.time i) := (castAt_spec hry.localRun hy hc').2.1
     have ht := (ts_le_iff_le_slot sp (hr.time_nonneg i) (s + 1 : Nat)).mpr
       (by rw [← hsv, hs])
     simp only [ACParams.ts] at ht hslt
@@ -71,7 +71,7 @@ theorem optimistic_transfer_stored
     have := sp.toParams.hΔ
     linarith
   have hfreeze : sp.ts s + 3 * sp.Δ ≤ tr.time i := by
-    have hsv : e.msg.slot = sp.slot (tr.time i) := (castAt_specU hry.localRun.toU hy hc').2.1
+    have hsv : e.msg.slot = sp.slot (tr.time i) := (castAt_spec hry.localRun hy hc').2.1
     have ht := (ts_le_iff_le_slot sp (hr.time_nonneg i) (s + 1 : Nat)).mpr
       (by rw [← hsv, hs])
     simp only [ACParams.ts] at ht ⊢
@@ -82,18 +82,18 @@ theorem optimistic_transfer_stored
   set V := mergedVoteView sp e.readPoint ℓ.frame (s + 1)
   have hcover : SX ⊆ supporters ℓ.frame V s B ∪ equivocators V.votes := by
     rintro w ⟨v, hv, rfl, R, hR, hRr, hDR⟩
-    exact carried_coverU hry.toU hy hc' hs hBt hcarry'
+    exact carried_cover hry hy hc' hs hBt hcarry'
       ⟨hv, R, hR, hRr, hDR⟩
-      (optimisticPoint_pool_slotU hrx.localRun.toU hrx.vstart hx hpt' hv) ⟨R, hΦxU hR, hRr,
-        (frame_slot_leU sp hrx.localRun.toU hx hpt'.1 R hR).trans hslx.le,
+      (optimisticPoint_pool_slot hrx.localRun hrx.vstart hx hpt' hv) ⟨R, hΦxU hR, hRr,
+        (frame_slot_le sp hrx.localRun hx hpt'.1 R hR).trans hslx.le,
         hBD.trans (Anc.mono hΦxU hDR)⟩
   have hW : voters V.votes ⊆ K.committee s := by
     rintro u ⟨v, hv, rfl⟩
     have hK := (hT (tr.time i)) y hy i ℓ e hc' s v hv
-    rwa [merged_vote_slotU hry.localRun.toU hry.vstart hy hc' v hv] at hK
+    rwa [merged_vote_slot hry.localRun hry.vstart hy hc' v hv] at hK
   have hE : equivocators V.votes ⊆ K.committee s ∩ (H (tr.time i))ᶜ := by
     intro w hw
-    refine ⟨?_, fun hwH => honest_not_equivocatorU hry.toU hy hc' hwH hw⟩
+    refine ⟨?_, fun hwH => honest_not_equivocator hry hy hc' hwH hw⟩
     obtain ⟨a, ha, -, -, -, rfl, -⟩ := hw
     exact hW ⟨a, ha, rfl⟩
   have hm : ∀ (Φ' : Frm sp.n FGP) (A' : ACState sp.n) (D' : Blk sp.n FGP), FrameOK Φ' →
@@ -110,15 +110,15 @@ theorem optimistic_transfer_stored
     obtain ⟨w, ⟨⟨v₁, hv₁, rfl, R₁, hR₁, hR₁r, hBR₁⟩, v₂, hv₂, hv₂w, R₂, hR₂, hR₂r, hDR₂⟩, hwH⟩ :=
       quorums_meet (K.committee s) (hsize s) hSX hO' h34 h34' hf2
     have hwH : v₁.val ∈ H (tr.time i) := not_not.mp hwH
-    obtain ⟨_, j₁, hj₁, e₁, hvote₁, rfl⟩ := optimisticPoint_pool_voteU hrx.toU hx hpt' hv₁
+    obtain ⟨_, j₁, hj₁, e₁, hvote₁, rfl⟩ := optimisticPoint_pool_vote hrx hx hpt' hv₁
       (hr.antitone hxi hwH)
     obtain ⟨hs₂, j₂, hj₂, e₂, hvote₂, rfl⟩ := hpool v₂ hv₂ (hv₂w ▸ hwH)
     have hvote₁' := (upTo_voteAt).mp hvote₁
     have hvote₁'' := upTo_voteAt.mpr ⟨hvote₁'.1.trans hxi, hvote₁'.2⟩
-    obtain ⟨_, rfl⟩ := AC.one_vote_per_slotU sp FGP (H (tr.time i)) U
-      (tr.upTo (tr.time i)) hry.localRun.toU _ hwH j₁ j₂ e₁ e₂ hvote₁''
+    obtain ⟨_, rfl⟩ := AC.one_vote_per_slot sp FGP (H (tr.time i)) U
+      (tr.upTo (tr.time i)) hry.localRun _ hwH j₁ j₂ e₁ e₂ hvote₁''
       (hv₂w ▸ hvote₂)
-      (by rw [optimisticPoint_pool_slotU hrx.localRun.toU hrx.vstart hx hpt' hv₁, hs₂])
+      (by rw [optimisticPoint_pool_slot hrx.localRun hrx.vstart hx hpt' hv₁, hs₂])
     obtain rfl : R₂ = R₁ := hU.1 (hΦ'U hR₂) (hΦxU hR₁) (hR₂r.trans hR₁r.symm)
     exact anc_total hU (Anc.mono hΦ'U hDR₂) (hBD.trans (Anc.mono hΦxU hBR₁))
   have hearlier' : EarlierVotesExtend (tr.upTo (tr.time i)) (H (tr.time i)) U i (s + 1) B := by
@@ -129,7 +129,7 @@ theorem optimistic_transfer_stored
     cover_count (K.committee s) (hsize s) hSX hW hE h34 hf2
   have hcore := anc_getHead hU hΦ hΦU e.readPoint (tr.time i) V (s : Int)
     (fun B hB => voteDomain_subset_tree hB) hdomA hviab.voteDomain
-    (locks_compatibleU hry.toU K (hP (tr.time i)) hy hc' hs hBt
+    (locks_compatible hry K (hP (tr.time i)) hy hc' hs hBt
       (S := SX) (fun w hw => by
         rcases hcover hw with ⟨_, x, hx, hxv, hxs, hxa⟩ | h
         · exact Or.inr ⟨x, hx, hxv, by exact_mod_cast hxs, hxa⟩

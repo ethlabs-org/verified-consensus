@@ -39,8 +39,8 @@ theorem vote_head_eq_of_anchor_eq_atWith {acini : Fin sp.n → AC.ACState sp.n}
   have hc' : AC.CastAt (tr.projAC.upTo (tr.time i)) y i ell e :=
     ⟨(Trace.upTo_callAt _).mpr ⟨le_rfl, hc.1⟩, hc.2⟩
   have hPhi := (AC.frameIn_of_callAt hr hy hc'.1).1
-  have hslot := AC.frame_slot_leU sp hr.toU hy hc'.1
-  have hs := (AC.castAt_specU hr.toU hy hc').2.1
+  have hslot := AC.frame_slot_le sp hr hy hc'.1
+  have hs := (AC.castAt_spec hr hy hc').2.1
   have hstop : ¬ ∃ C, AC.IsBest sp
       (AC.headScore sp ell.frame (AC.mergedVoteView sp e.readPoint ell.frame e.msg.slot)
         ((e.msg.slot : Int) - 1))
@@ -59,7 +59,7 @@ theorem vote_head_eq_of_anchor_eq_atWith {acini : Fin sp.n → AC.ACState sp.n}
     rw [AC.getHead_eq_ghost]
     rw [haP]
     exact AC.ghost_fuel_stable (Nat.zero_le _) hstop
-  exact (AC.castAt_specU hr.toU hy hc').2.2.2.trans (congrArg Block.root heq)
+  exact (AC.castAt_spec hr hy hc').2.2.2.trans (congrArg Block.root heq)
 
 /-- The stock run supplies native AC anchor geometry without changing the stock claim. -/
 theorem vote_head_eq_of_anchor_eq_at
@@ -101,7 +101,7 @@ theorem frozen_viable_of_anchor_path_atWith {acini : Fin sp.n → AC.ACState sp.
   have hrootXf := ProtocolBlocks.Frame.anc_tree_of_anc_U hU hPhi.1 hPhi.2 hPhi.1.rooted.1 hrootX hXt
   obtain ⟨Y, hY, hvY, hPY⟩ := Frame.viableTree_witness hP
   exact Frame.mem_viableTree_iff.mpr
-    ⟨AC.voterBlockTree_ancU hr.toU hac.vstart hy hc' P hPd X hXPf, hrootXf,
+    ⟨AC.voterBlockTree_anc hr hac.vstart hy hc' P hPd X hXPf, hrootXf,
       Y, hY, hvY, hXPf.trans hPY⟩
 
 /-- The stock projection instantiates native frozen-path closure. -/

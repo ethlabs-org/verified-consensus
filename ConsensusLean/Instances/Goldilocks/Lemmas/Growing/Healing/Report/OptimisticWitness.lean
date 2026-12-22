@@ -126,7 +126,7 @@ theorem optimisticLock_pair_compatible_atWith
   have heqv : v = v' := by
     have hr := hac.upTo (d := max (tr.time i) (tr.time j))
       (hi0.trans (le_max_left _ _))
-    have heq := AC.one_vote_per_slotU sp _ _ _ _ hr.localRun.toU w hw a c ev ev'
+    have heq := AC.one_vote_per_slot sp _ _ _ _ hr.localRun w hw a c ev ev'
       (AC.upTo_voteAt.mpr ⟨hat.trans (le_max_left _ _), by simpa only [hvw] using hev⟩)
       (AC.upTo_voteAt.mpr ⟨hct.trans (le_max_right _ _), by simpa only [hv'w] using hev'⟩)
       (by simp only [hevv, hevv', (hvD v hv).2.1, (hvE v' hv').2.1])
@@ -221,7 +221,7 @@ theorem optimistic_next_votes_of_windowWitness_atWith
     · exact Or.inl hXF
     have hQdom : Q ∈ AC.voterBlockTree sp e.readPoint ell.frame (s + 1) :=
       ⟨hQt, Or.inl hstamp⟩
-    have hdom := AC.voterBlockTree_ancU hr.localRun.toU hr.vstart hy hc'
+    have hdom := AC.voterBlockTree_anc hr.localRun hr.vstart hy hc'
     rw [hs] at hdom
     exact Or.inr ⟨hFX, Or.inl (Frame.mem_viableTree_iff.mpr
       ⟨hdom Q hQdom X hXQf, hrootX, Q, hQdom, hvQ, hXQf⟩)⟩
@@ -331,7 +331,7 @@ theorem
     have hlsb := UnanimousStep.proposal_locks_slot_atWith hac hy hti hno l hl
     have heq : l.slot = s := by omega
     rw [← hstate] at hl
-    obtain ⟨O, hLO, a, CW, ho⟩ := AC.proposal_high_lockU hr.localRun.toU hac.vstart hy
+    obtain ⟨O, hLO, a, CW, ho⟩ := AC.proposal_high_lock hr.localRun hac.vstart hy
       hti hl hls hL hLr
     rw [heq] at ho
     obtain ⟨hat, ho⟩ := (AC.upTo_optimisticLockAt hac.localRun.time_mono).mp ho
@@ -479,7 +479,7 @@ theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.optimistic_next_proposal_o
     have heq : l.slot = s := by omega
     obtain ⟨L', hL', hL'r, -⟩ := AC.lock_below_origin hr hacP.vstart hy i l hl
     obtain rfl : L = L' := hU.1 hL (subU hL') (hLr.trans hL'r.symm)
-    obtain ⟨O, hLO, a', CW, ho⟩ := AC.proposal_high_lockU hr.toU hacP.vstart hy hti hl hls hL' hLr
+    obtain ⟨O, hLO, a', CW, ho⟩ := AC.proposal_high_lock hr hacP.vstart hy hti hl hls hL' hLr
     rw [heq] at ho
     obtain ⟨ha't, ho⟩ := (AC.upTo_optimisticLockAt hmono).mp ho
     have hya' : y ∈ H (tr.time a') := hrun.antitone ha't hy

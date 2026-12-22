@@ -33,11 +33,11 @@ private theorem joined_before_cast
   have hr := (hac.upTo (d := tr.time k) (hac.localRun.time_nonneg k)).localRun
   have hc' := AC.upTo_castAt.mpr (And.intro le_rfl hc)
   have hj : AC.joined sp ((tr.projAC.upTo (tr.time k)).post k) (tr.time k) := by
-    have hv := (AC.castAt_specU hr.toU hy hc').2.2.1
+    have hv := (AC.castAt_spec hr hy hc').2.2.1
     unfold AC.joined at hv ⊢
-    rw [AC.restartTime_of_castAtU hr.toU hy hc']
+    rw [AC.restartTime_of_castAt hr hy hc']
     exact hv
-  have hrestart := (AC.joined_awakeU sp _ _ _ _ hr.toU y hy k ell hc'.1 hj).2
+  have hrestart := (AC.joined_awake sp _ _ _ _ hr y hy k ell hc'.1 hj).2
   unfold AC.joined
   induction q with
   | zero =>
@@ -145,9 +145,9 @@ theorem selected_vote_before_late_delivery
   have hve : AC.VoteAt (tr.projAC.upTo (tr.time k)) y k e := ⟨ell, hc'⟩
   by_cases hvs : ((tr.projAC.upTo (tr.time k)).state y (jt + o)).votedSlot =
       (e.msg.slot : Int)
-  · rcases AC.cast_of_votedSlotU hr.toU hac.vstart hy (jt + o) e.msg.slot hvs with
+  · rcases AC.cast_of_votedSlot hr hac.vstart hy (jt + o) e.msg.slot hvs with
       ⟨j', hj', e', hv', hes⟩ | hfalse
-    · have heq := (AC.one_vote_per_slotU sp _ _ _ _ hr.toU y hy j' k e' e hv' hve hes).1
+    · have heq := (AC.one_vote_per_slot sp _ _ _ _ hr y hy j' k e' e hv' hve hes).1
       omega
     · exact absurd hmay (by rw [hfalse]; decide)
   · have hexec := hr.exec (jt + o) ellt hct'.2 (hct'.1 ▸ hy)
@@ -159,8 +159,8 @@ theorem selected_vote_before_late_delivery
       htt.trans htk.symm] at hexec
     rw [hexec] at hne
     obtain ⟨e', he'⟩ := List.exists_mem_of_ne_nil _ hne
-    have hs := (AC.castAt_specU hr.toU hy ⟨hct', he'⟩).2.1
-    have heq := (AC.one_vote_per_slotU sp _ _ _ _ hr.toU y hy (jt + o) k e' e
+    have hs := (AC.castAt_spec hr hy ⟨hct', he'⟩).2.1
+    have heq := (AC.one_vote_per_slot sp _ _ _ _ hr y hy (jt + o) k e' e
       ⟨ellt, hct', he'⟩ hve (by
         rw [hs]
         change sp.slot (tr.time (jt + o)) = _

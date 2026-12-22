@@ -59,7 +59,7 @@ theorem fastLock_writer {ini} (hr : ACLocalRun (AC.goldilocksAC sp FGP) H U T in
   rcases hfl with ⟨ℓX, C, ⟨hcX, htick, -, -⟩, -, -, -, rfl⟩ | ⟨ℓx, A, hp, hsl, hsel, rfl⟩
   · have hΦXU : ℓX.frame.tree ⊆ U := (AC.frameIn_of_callAt hr hx hcX).2
     rintro v ⟨hvp, -, hvres, R, hR, hRr, hCR⟩
-    have hvs : v.slot = s := AC.state_pool_slotU sp hr.toU hini hx i₀ s v hvp
+    have hvs : v.slot = s := AC.state_pool_slot sp hr hini hx i₀ s v hvp
     obtain ⟨hvst, hbst⟩ : (T.state x i₀).voteStamp v < AC.ETime.of (sp.ts s + 2 * sp.Δ) ∧
         (T.state x i₀).blockStamp v.head < AC.ETime.of (sp.ts s + 2 * sp.Δ) :=
       (AC.resolutionTime_elim hvres).2.2
@@ -71,13 +71,13 @@ theorem fastLock_writer {ini} (hr : ACLocalRun (AC.goldilocksAC sp FGP) H U T in
           (by rw [← hvs]; exact_mod_cast hsl), hvst⟩
       · exfalso
         rw [hst, AC.etime_of_lt_of] at hvst
-        have hBv := (AC.frame_validPayloadU sp hr.toU hx hck B hB).1 v hvB
-        have hBs := AC.frame_slot_leU sp hr.toU hx hck B hB
+        have hBv := (AC.frame_validPayload sp hr hx hck B hB).1 v hvB
+        have hBs := AC.frame_slot_le sp hr hx hck B hB
         have : ¬ ((s + 1 : Nat) : Int) ≤ sp.slot (T.time k) := fun h => by
           have := (AC.ts_le_iff_le_slot sp (hr.time_nonneg k) _).2 h
           rw [hts] at this; linarith only [hΔ, hvst, this]
         omega
-    · rcases frame_anc_acceptedU hr.toU hx i₀ ℓX hcX R hR R Relation.ReflTransGen.refl with
+    · rcases frame_anc_accepted hr hx i₀ ℓX hcX R hR R Relation.ReflTransGen.refl with
         hg | ⟨k, hk, hacc⟩
       · exact Or.inl hg
       · refine Or.inr ⟨k, hacc, not_le.1 fun hge => ?_⟩
@@ -88,7 +88,7 @@ theorem fastLock_writer {ini} (hr : ACLocalRun (AC.goldilocksAC sp FGP) H U T in
           rw [Option.some.inj (hc'.2.symm.trans hcX.2), htick] at hcall
           cases hcall
         rw [← hRr] at hbst
-        have h := (blockStamp_ge_of_accept hr hx hacc (AC.accept_ne_genesisU sp hr.toU hx hacc) i₀
+        have h := (blockStamp_ge_of_accept hr hx hacc (AC.accept_ne_genesis sp hr hx hacc) i₀
           hki).trans_lt hbst
         rw [AC.etime_of_lt_of] at h
         linarith only [hge, h]
@@ -98,19 +98,19 @@ theorem fastLock_writer {ini} (hr : ACLocalRun (AC.goldilocksAC sp FGP) H U T in
     rw [hsl] at hti
     have hΦU : ℓx.frame.tree ⊆ U := (AC.frameIn_of_callAt hr hx hc).2
     rintro v ⟨hvA, R, hR, hRr, hCR⟩
-    have hv1 := AC.optimisticPoint_pool_postU hr.toU hx hp s hvA
-    have hvs : v.slot = s := AC.state_pool_slotU sp hr.toU hini hx (i₀ + 1) s v hv1
+    have hv1 := AC.optimisticPoint_pool_post hr hx hp s hvA
+    have hvs : v.slot = s := AC.state_pool_slot sp hr hini hx (i₀ + 1) s v hv1
     refine ⟨hvs, ?_, R, hΦU hR, hRr, Anc.mono hΦU hCR, ?_⟩
     · rcases AC.pool_origin hr hini hx (i₀ + 1) v (by rw [hvs]; exact hv1) with
         ⟨k, hk, hsend, -, hsl'⟩ | ⟨k, hk, ℓk, hck, -, -, B, hB, hvB⟩
       · exact ⟨k, hsend, (AC.ts_le_iff_le_slot sp (hr.time_nonneg k) s).2
           (by rw [← hvs]; exact_mod_cast hsl'), lt_of_le_of_lt (hr.time_mono (by omega)) hti⟩
       · exfalso
-        have hBv := (AC.frame_validPayloadU sp hr.toU hx hck B hB).1 v hvB
-        have hBs := AC.frame_slot_leU sp hr.toU hx hck B hB
+        have hBv := (AC.frame_validPayload sp hr hx hck B hB).1 v hvB
+        have hBs := AC.frame_slot_le sp hr hx hck B hB
         have := AC.slot_mono sp (hr.time_nonneg k) (hr.time_mono (show k ≤ i₀ by omega))
         omega
-    · rcases frame_anc_acceptedU hr.toU hx i₀ ℓx hc R hR R Relation.ReflTransGen.refl with
+    · rcases frame_anc_accepted hr hx i₀ ℓx hc R hR R Relation.ReflTransGen.refl with
         hg | ⟨k, hk, hacc⟩
       · exact Or.inl hg
       · exact Or.inr ⟨k, hacc, lt_of_le_of_lt (hr.time_mono hk) hti⟩

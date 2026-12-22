@@ -4,7 +4,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WriteMode
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Chain
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Locks
@@ -32,7 +31,7 @@ comparability: it holds of every Goldilocks run, by the handlers alone.
   origin, a block of the node's tree (`record_origin`).
 * Every stored lock sits below an origin of its own slot from an earlier cut (`lock_origin`): the
   update of slot `s` locks blocks on its result's path, an optimistic check locks its selection,
-  and the lock functions only move locks back (`AC.locks_move_back`). `AC.lock_provenanceU` does
+  and the lock functions only move locks back (`AC.locks_move_back`). `AC.lock_provenance` does
   not tie an update's locks to its result, so both facts come from one induction over the cuts
   of the node (`good_state`), which follows each AC handler (`Good`, `Down`). -/
 

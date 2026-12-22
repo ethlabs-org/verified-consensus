@@ -4,7 +4,6 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Goldilocks
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WriteMode
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Locks
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolFacts
@@ -136,7 +135,7 @@ private theorem good_updateConfirmation (hΦ : FrameOK Φ) (hD : Down Φ G)
   · rw [AC.updateConfirmation_locks_of_some hC]
     refine good_addLocks hΦ hD h.2 ?_
     intro p hp
-    rcases AC.mem_newLocksM.1 hp with ⟨-, D, hd, rfl⟩ | ⟨D, hd, rfl⟩ <;>
+    rcases AC.mem_newLocks.1 hp with ⟨D, hd, rfl⟩ | ⟨D, hd, rfl⟩ <;>
       exact hG D (AC.deepest_mem hd).1.1.1.1 (AC.deepest_mem hd).1.1.1.2.2 _ _
 
 theorem good_onTick (hΦ : FrameOK Φ) (hD : Down Φ G) (x : Fin sp.n)
