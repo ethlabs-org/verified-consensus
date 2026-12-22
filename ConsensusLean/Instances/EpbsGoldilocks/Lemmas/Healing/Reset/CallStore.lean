@@ -1029,14 +1029,14 @@ theorem accepted_mem_post {y i B} (h : AcceptAt r y i B) :
 open Goldilocks in
 /-- At an accepting event, the actual child inherits a high parent or crosses a mature
 parent's height with a quorum carried by the child and its parent chain. -/
-theorem accepted_height_of_parent_or_rows [ep.Stock] {y i B Pr H} (ha : AcceptAt r y i B)
+theorem accepted_height_of_parent_or_rows {y i B Pr H} (ha : AcceptAt r y i B)
     (hpar : B.parent = some Pr.root) :
     let st := (Reads.atCut r y (i + 1)).node.fg
     let gp := (params (Reads.atCut r y (i + 1))).toParams.fg
     Pr ∈ st.tree →
     (H + 2 ≤ (st.σ Pr.root).h ∨
       (H + 1 ≤ (st.σ Pr.root).h ∧ (st.σ Pr.root).ThSlot + gp.δt ≤ B.slot ∧
-        ∃ S : Finset (Fin (Fintype.card V)), gp.q ≤ S.card ∧
+        ∃ S : Finset (Fin (Fintype.card V)), gp.quorum.On (st.σ Pr.root).chain S ∧
           ∀ v ∈ S, ∃ a : FG.Att (Fintype.card V), a.val = v ∧ a.h = (st.σ Pr.root).h ∧
             a.T = (st.σ Pr.root).Th ∧ (a ∈ B.fgPayload ∨ st.OnChain Pr a))) →
     H + 2 ≤ (st.σ B.root).h := by
@@ -1045,8 +1045,7 @@ theorem accepted_height_of_parent_or_rows [ep.Stock] {y i B Pr H} (ha : AcceptAt
   have hB := accepted_mem_post ha
   rcases hheight with hhigh | ⟨hlow, hmature, S, hS, hrows⟩
   · exact hhigh.trans (Healing.h_le_of_store_anc hr (.single ⟨hPr, hB, hpar⟩))
-  · have hc := ProtocolBlocks.cross_of_rows hr hB hPr hpar S
-      ((params (Reads.atCut r y (i + 1))).toParams.fg.on_iff.2 hS) hrows hmature
+  · have hc := ProtocolBlocks.cross_of_rows hr hB hPr hpar S hS hrows hmature
     change (st.σ B.root).h = (st.σ Pr.root).h + 1 at hc
     omega
 
