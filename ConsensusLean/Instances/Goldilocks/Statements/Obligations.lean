@@ -227,8 +227,8 @@ abbrev goldilocksContract {S : Setup} (A : ContractAssumptions S)
 
 /-- **Goldilocks meets the obligations**, the concrete endpoint: for every setup with
 the stock FG quorum rule and every assumption set (the FG delay, signing-gap and release-gap
-bounds and timeout), the Goldilocks family at the setup's vote binding meets the obligations as an Ebb-and-Flow protocol,
-for every finite validator type, including the empty type (its schema provides exactly
+bounds and timeout), the Goldilocks family at the setup's vote binding meets the obligations as an
+Ebb-and-Flow protocol, for every finite validator type, including the empty type (its schema provides exactly
 the final, stable and available capabilities; available and stable are both the `confirmed`
 output) at the contract `goldilocksContract A (contract_coefficients S A)`, every number of which
 is fixed above. -/
@@ -256,7 +256,8 @@ noncomputable def goldilocksAdvert {S : Setup} (A : ContractAssumptions S) : Adv
 
 /-- **Goldilocks is correct and optimally fault tolerant**, the headline statement: for every
 setup `S` that counts FG quorums with the stock rule and every assumption set `A` (the FG delay,
-signing-gap and release-gap bounds, the timeout and the deep-source depth), the Goldilocks protocol `goldilocksFamily S`
+signing-gap and release-gap bounds, the timeout and the deep-source depth), the Goldilocks
+protocol `goldilocksFamily S`
 
 * is `Correct`: every valid run, with any finite set of validators in any environment, meets the
   property table at the numbers and leader patterns of `goldilocksAdvert A`;
