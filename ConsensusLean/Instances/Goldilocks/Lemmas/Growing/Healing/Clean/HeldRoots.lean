@@ -11,15 +11,19 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.LeftEnt
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Rows
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Boot
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Frame
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.ResultAnc
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Finality
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Prefix
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Records
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
 /-! # The finalized-chain root at a call compares with held blocks, under growing faults
 
-The growing forms of `ResetPremisesUpTo.high_J_root_of_held_at_call_before` and
-`low_root_of_held_seed_at_call` (`Healing/Retention/Boot`). The caller is honest at its call `≤ b`,
+The caller is honest at its call `≤ b`,
 and every other node is read at its own cut. A high justified height places the call after `c_z`
 (`cutZ_le_of_high_hj_at`), and the high-root law reads honesty at the later of each cut and `c_z`,
 the charge of a high origin's writer.

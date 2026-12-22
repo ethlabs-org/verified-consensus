@@ -37,11 +37,10 @@ public section
 
 /-! # The clean optimistic source and the next proposal, under growing faults
 
-The growing form of `Healing.ResetPremisesUpTo.clean_optimistic_proposal_parent`. The proposer is
-honest at its call: its locks and frame are read on the prefix through the call. The source's
-writer is honest at its write only. Its counted votes reach the proposer through the release
-service owed at each release (`heldAtProposal_of_writer_at`), and the optimistic count is read
-across the two cuts (`optimistic_first_proposal_anc_at`). -/
+The proposer is honest at its call: its locks and frame are read on the prefix through the call. The
+source's writer is honest at its write only. Its counted votes reach the proposer through the
+release service owed at each release (`heldAtProposal_of_writer_at`), and the optimistic count is
+read across the two cuts (`optimistic_first_proposal_anc_at`). -/
 
 namespace Consensus.Goldilocks.Healing.Growing.ResetPremisesUpTo
 

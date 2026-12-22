@@ -8,15 +8,14 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.Frames
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.ProposalPasses
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.SupplierViews
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.SupplierFrames
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
 /-! # A held actual proposal is viable at a post-drain cast, under growing faults
 
-`ResetPremisesUpTo.reset_proposal_viable_at`, the growing form of the static
-`reset_proposal_viable` (`Healing/Outcome/SupplierViews`): the proposer honest through
+`ResetPremisesUpTo.reset_proposal_viable_at`: the proposer honest through
 `t_u + hold`, the voter at its cast. The cast's `F` is below the proposal
 (`reset_vote_root_below_proposal_at`), the proposal is in the voter's block tree as a current-slot
 block, and it is viable at the voter (`reset_vote_viable_above_old_or_covered_at`): every
@@ -32,7 +31,7 @@ variable {sp : ACParams}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g ΔF a b : Time}
 variable {fgHold : Time}
 
-/-- (`Healing.ResetPremisesUpTo.reset_proposal_viable`, Outcome/SupplierViews.) -/
+/-- A held proposal of a post-drain slot is viable at a cast of that slot. -/
 theorem reset_proposal_viable_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK fgHold)
     {p y : Fin sp.n} {k i j u : Nat}

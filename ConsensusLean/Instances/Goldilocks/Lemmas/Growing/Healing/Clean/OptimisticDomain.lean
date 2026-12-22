@@ -20,7 +20,7 @@ public section
 
 /-! # The vote domain of a clean optimistic source, under growing faults
 
-The growing form of `Healing.ResetPremisesUpTo.optimistic_vote_domain_before`: a clean optimistic
+A clean optimistic
 source, written by a node honest at its write, is below the frame root of a later vote of a node
 honest at it, or viable in its voter block tree, given the earlier votes of nodes honest at them.
 The held-target vote domain (`held_target_vote_domain_before_of_quarantine_at`) receives the
