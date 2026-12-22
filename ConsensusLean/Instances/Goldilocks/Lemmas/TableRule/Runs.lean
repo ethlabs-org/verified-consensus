@@ -6,6 +6,11 @@ public section
 
 /-! # Facts about every mechanism -/
 
+/-- The validators `faulty` hold less than the fraction `f` of a table, and somebody has weight. -/
+abbrev Consensus.Valset.Below {V : Type} [Fintype V] (w : Weight V) (faulty : Finset V) (f : ℚ) :
+    Prop :=
+  0 < total w ∧ (mass w faulty : ℚ) < f * (total w : ℚ)
+
 namespace Consensus.Goldilocks.TableRule.Mechanism
 open FG
 

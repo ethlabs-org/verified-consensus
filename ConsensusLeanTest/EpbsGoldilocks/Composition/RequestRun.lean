@@ -1,7 +1,7 @@
 module
 public import ConsensusLeanTest.EpbsGoldilocks.G5Rejection.Counterexample
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Composition.RequestSource
-public import ConsensusLean.Dynamic.Spec.Membership
+public import ConsensusLean.Instances.Goldilocks.TableRule.Spec
 public import Mathlib.Data.Fin.VecNotation
 import Mathlib.Tactic.FinCases
 
@@ -227,15 +227,14 @@ theorem requestRun_payload_only (g : Output) :
 zeroes slot `1` and leaves the others at their genesis unit. The second occurrence is a replay
 of the same owner and nonce, so the log with one occurrence gives the same table. -/
 theorem requestRun_exit :
-    (Valset.members ((beaconRequests (beaconRequestSource RX .finalized 0 3)).map
-        (Valset.Entry.request · 0)) : Weight (Fin 3)) = ![1, 0, 1] ∧
-      (Valset.members [Valset.Entry.request exitTx 0] : Weight (Fin 3)) = ![1, 0, 1] := by
+    Valset.weightsOf 3 (beaconRequests (beaconRequestSource RX .finalized 0 3)) = ![1, 0, 1] ∧
+      Valset.weightsOf 3 [exitTx] = ![1, 0, 1] := by
   rw [(requestRun_source .finalized).2]
   constructor <;>
   · funext i
     fin_cases i <;>
-      simp [Valset.members, Valset.membersOn, List.zipIdx, Valset.memberStep, exitTx,
-        Valset.Request.decode, Valset.applyRequest, Valset.genesis, Function.update]
+      simp [Valset.weightsOf, exitTx, Valset.Request.decode, Valset.applyRequest, Valset.genesis,
+        Function.update]
 
 /-- A sibling of `B`: the same parent, slot and beacon input, another root. -/
 def bB' : Bcn := { xB with root := 6 }

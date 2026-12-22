@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Rule
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Rule
+public import ConsensusLean.Instances.Goldilocks.DynastyReplay.Rule
 
 public section
 
