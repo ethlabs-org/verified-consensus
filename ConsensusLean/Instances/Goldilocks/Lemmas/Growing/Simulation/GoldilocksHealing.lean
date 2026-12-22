@@ -100,7 +100,7 @@ theorem resetPremisesUpTo_of_premises_budget [sp.toParams.fg.StockRule]
     (Healing.Growing.noRestartUpTo_iff.2 fun y q hy hq _ => hp.noRestart y q hy hq) hΔF
     hp.nonempty (hrun'.2.2.2.1 hp.noColl) hβ hrun'.2.1 hp.committee (fun D hD => ?_)
     fun T hpT hT hd hTb => Healing.Growing.healthy_high_source_cover_at hpT hT hd hTb hsvc.toAC
-      hp.awake hp.faults hp.committee
+      hp.awake hfail hagree hp.committee
   -- the budget: `t_{slot a + 2k + 6} ≤ t_{slot c_z + D} ≤ c_z + 4DΔ`
   have hb := hbud D hD
   have hsl : sp.toParams.slotOf a = sp.slot a := rfl

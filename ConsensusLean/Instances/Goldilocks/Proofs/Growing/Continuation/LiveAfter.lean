@@ -18,6 +18,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.NoColl
 import ConsensusLean.Proofs.Behaviour.Main
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockFacts
 
 public section
 
@@ -134,8 +135,11 @@ theorem continued_live_after_handover (S : Setup) [S.Stock] (A : ContractAssumpt
       hW.ge le_rfl (hh.committeeSleepyOn_from_ready hθ.le (by
         rw [hW]; change 5 * E.ΔAC ≤ 6 * E.ΔAC; linarith)) hσr
       (le_max_of_le_left ((hσr.trans hrT).trans hTh))
-  -- conviction below a third on held chains
-  have hcv := Obligations.Growing.chainConvictedBelow_at S A rho hn hv hh.2.2.2.2.1
+  -- the certificate facts: fewer than half faulty, and conviction below a third on held chains
+  have hfail := Compose.Growing.SleepyKernel.faultyFail_of_two
+    (simTraceAt_goldilocksRun S rho hn hv) hB.two
+  have hagree := (Obligations.Growing.chainConvictedBelow_at S A rho hn hv hh.2.2.2.2.1
+    rho.horizon).certsAgree (simTraceAt_goldilocksRun S rho hn hv)
   -- the payload bridge for the deadlines after `T`
   rw [show Sy.trace ⟨E, rho⟩ = _ from ledgerTrace rho, Trace.map_eq]
   refine proposalLive_txLive_above (b := T + 1) hv (c₀ := contract_catchUp S A)
@@ -150,8 +154,9 @@ theorem continued_live_after_handover (S : Setup) [S.Stock] (A : ContractAssumpt
   have hTQ : T ≤ Q.deadline := by
     change T ≤ q + (K.params.latency cap i : Time) * E.ΔAC
     exact (le_add_of_nonneg_right (by norm_num : (0 : Time) ≤ 1)).trans hTq
-  exact Obligations.Growing.continued_proposal_live_at S A V Q hcv hseed hTQ hsvc' (hB.mono hqb)
-    (hKB.mono hqb) (hinv Q.deadline hTQ hsvc' (hB.mono hqb) (hKB.mono hqb) hcv) hp
+  exact Obligations.Growing.continued_proposal_live_at S A V Q hseed hTQ hsvc'
+    (hfail.mono hqb) (hagree.mono hqb) (hB.mono hqb) (hKB.mono hqb)
+    (hinv Q.deadline hTQ hsvc' (hfail.mono hqb) (hagree.mono hqb) (hKB.mono hqb)) hp
     (by change Sy.ready K gst ⟨E, rho⟩ ≤ q; rw [hready]; linarith) hdt₁
     (by change t₁ + 8 * sp.Δ ≤ q; linarith)
 

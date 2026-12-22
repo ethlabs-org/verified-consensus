@@ -10,6 +10,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Frame
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameLabels
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.RowSources
 
 public section
 
@@ -76,13 +77,13 @@ theorem proposer_row_labels
     (hS : SeededRun tr H proposer dg g ΔF T r σ t₁ b K (cm := cm) (βK := βK) (ini := ini))
     (hp : p ∈ H (tr.time i)) (hc : tr.projAC.CallAt p i ℓp) (hcall : ℓp.call = .proposal)
     (hti : tr.time i = sp.ts s) (hb : tr.time i ≤ b) (hrs : r ≤ s) :
-    ∀ m < i, ∀ X, tr.AcceptAt p m X → ∀ a ∈ X.fgPayload, a.val ∈ H (tr.time i) →
-      ∀ k < m, tr.SignAt a.val k a → ∀ c < k, ∀ C l O OV,
-        HealedOrigin tr H g r (r + sp.k - 1) C l (tr.time c) →
+    ∀ m < i, ∀ X, tr.AcceptAt p m X → ∀ a ∈ X.fgPayload,
+      ∀ k < m, tr.SignAt a.val k a → a.val ∈ H (tr.time k) → ∀ c < k, ∀ C l O OV,
+        HealedOrigin tr H g r (r + sp.k - 1) C l (tr.time k) →
         ∀ z, z ∈ H (tr.time c) →
         (AC.ResultAt tr.projAC z c l O OV ∨ AC.OptimisticLockAt tr.projAC z c l O OV) →
         l + 1 ≤ s := by
-  intro m hm X hX a ha hav k hkm hsg c hck C l O OV hC z hz hO
+  intro m hm X hX a ha k hkm hsg hav c hck C l O OV hC z hz hO
   have hΔ := sp.toParams.hΔ
   have hci : tr.time c ≤ tr.time i := hS.run.time_mono (by omega)
   rcases hO with hR | hOp
@@ -124,13 +125,13 @@ theorem voter_row_labels
     {j : Nat} (hy : y ∈ H (tr.time j)) {ℓy : ACLabel (goldilocksNode sp)}
     {e : AC.Em sp (List (FG.Att sp.n))} (hcy : AC.CastAt tr.projAC y j ℓy e)
     (hes : e.msg.slot = s) (hs0 : 0 < s) (hjb : tr.time j ≤ b) (hrs : r ≤ s) :
-    ∀ m < j, ∀ X, tr.AcceptAt y m X → ∀ a ∈ X.fgPayload, a.val ∈ H (tr.time j) →
-      ∀ k < m, tr.SignAt a.val k a → ∀ c < k, ∀ C l O OV,
-        HealedOrigin tr H g r (r + sp.k - 1) C l (tr.time c) →
+    ∀ m < j, ∀ X, tr.AcceptAt y m X → ∀ a ∈ X.fgPayload,
+      ∀ k < m, tr.SignAt a.val k a → a.val ∈ H (tr.time k) → ∀ c < k, ∀ C l O OV,
+        HealedOrigin tr H g r (r + sp.k - 1) C l (tr.time k) →
         ∀ z, z ∈ H (tr.time c) →
         (AC.ResultAt tr.projAC z c l O OV ∨ AC.OptimisticLockAt tr.projAC z c l O OV) →
         l + 1 ≤ s := by
-  intro m hmj X hX a ha hav k hkm hsg c hck C l O OV hC z hz hO
+  intro m hmj X hX a ha k hkm hsg hav c hck C l O OV hC z hz hO
   have hΔ := sp.toParams.hΔ
   have hcj : tr.time c ≤ tr.time j := hS.run.time_mono (by omega)
   have hjt : tr.time j ≤ sp.ts s + sp.Δ := hes ▸ (cast_head_fcRoot_at hS.run hS.noColl hy hcy).2
@@ -149,8 +150,8 @@ theorem voter_row_labels
   obtain ⟨s', rfl⟩ : ∃ s', l = s' + 1 := ⟨l - 1, by omega⟩
   have hc0 := hS.run.time_nonneg c
   have hcs : sp.slot (tr.time c) = s' + 1 := by obtain ⟨-, -, -, h, -⟩ := id hOp; exact h
-  refine no_optimistic_before_held_row_at hS.run hS.noColl hS.facts hy hcy hes hX hmj
-    (hS.run.antitone (hm hmj.le) hav) hkm hsg hz hck hOp ?_
+  refine no_optimistic_before_signed_row_at hS.run hS.noColl hS.facts hy hcy hes hX hmj
+    hkm hsg hav hz hck hOp ?_
   rw [← hS.facts.hsize (s' + 1)]
   refine hS.committee.two_in_slot hrs
     ((AC.ts_le_iff_le_slot sp hc0 _).2 (by rw [hcs])) (lt_of_not_ge fun h => ?_)
@@ -177,7 +178,7 @@ private theorem lockWithin_label_le (hrun : Growing.GoldilocksRun proposer dg H 
 at a proposal at `t_s ∈ [t₁, b]`: `F` by `seeded_reader_old`; a live lock block is below the
 proposer's lock write of the lock's slot, of a label in `[r, s)` (`SeededRun.live_label`,
 `proposal_locks_slot_of`), so below a member of the old family (`old_cover`). -/
-theorem seeded_start_old [sp.toParams.fg.StockRule]
+theorem seeded_start_old
     (hS : SeededRun tr H proposer dg g ΔF T r σ t₁ b K (cm := cm) (βK := βK) (ini := ini))
     (hs : σ + 1 ≤ s)
     (hp : p ∈ H (tr.time i)) (hc : tr.projAC.CallAt p i ℓp) (hcall : ℓp.call = .proposal)
@@ -225,7 +226,7 @@ them are `P`: `F` is below a member of the old family (`seeded_reader_old`); a l
 another slot is below the voter's lock write of a label in `[r, s)`, below a member of the old
 family; a lock of slot `s` is below an optimistic selection, supported by an honest earlier voter
 of slot `s`, whose vote is `P`. -/
-theorem seeded_vote_anchor [sp.toParams.fg.StockRule]
+theorem seeded_vote_anchor
     (hS : SeededRun tr H proposer dg g ΔF T r σ t₁ b K (cm := cm) (βK := βK) (ini := ini))
     (hs : σ + 1 ≤ s)
     {P D : AC.Blk sp.n (List (FG.Att sp.n))} (hPU : P ∈ tr.HonestBlocksAt H)
@@ -331,7 +332,7 @@ theorem seeded_vote_anchor [sp.toParams.fg.StockRule]
 /-- The voter facts of the suffix lemmas at a vote of slot `s ≥ σ + 1` at a time in `[t₁, b]`,
 when every member of the old family is below `Q`: the frame root is below `Q`, and every held
 block above `Q` is viable (`seeded_reader_old`). -/
-private theorem seeded_voter_facts [sp.toParams.fg.StockRule]
+private theorem seeded_voter_facts
     (hS : SeededRun tr H proposer dg g ΔF T r σ t₁ b K (cm := cm) (βK := βK) (ini := ini))
     (hs : σ + 1 ≤ s) {Q : AC.Blk sp.n (List (FG.Att sp.n))}
     (hpass : ∀ O, SeededOld tr H g r b s O → Anc (tr.HonestBlocksAt H) O Q)
@@ -357,7 +358,7 @@ proposal `P` of slot `s` at `t_s ≥ t₁` by a proposer honest at `t_s + Δ ≤
 of a node honest at its vote is `P` (`honest_votes_eq_proposal_of`), with the pivot over the old
 family (`pivot_of`), the viability from `seeded_reader_old`, and the suffix lemmas under the
 service from `ḡ`. -/
-theorem seeded_votes_eq_proposal [sp.toParams.fg.StockRule]
+theorem seeded_votes_eq_proposal
     (hS : SeededRun tr H proposer dg g ΔF T r σ t₁ b K (cm := cm) (βK := βK) (ini := ini))
     (hs : σ + 1 ≤ s) {k : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hp : p ∈ H (sp.ts s + sp.Δ)) (hP : tr.ProposesAt p k P) (hPs : P.slot = s)

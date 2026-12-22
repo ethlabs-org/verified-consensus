@@ -55,7 +55,7 @@ theorem high_J_source_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
   have hsnap := hp.snapshot.imp fun _ h => h.1
   have hJ : (tr.state y k).fg.J ∈ tr.HonestBlocksAt H :=
     ⟨y, k, t, ht, hle, hy, (Store.cache_invariants _ _ _ _ (fg_reachable_at hrun ht hle hy)).2.1⟩
-  obtain ⟨att, d, hdk, hv, hs, hT, hh⟩ :=
+  obtain ⟨-, -, att, -, d, hdk, hv, hs, hT, hh⟩ :=
     Outcome.high_J_row_at hrun hnc hp.faulty ht htb hle hy hhigh
   rcases hp.quarantine_or_cover_at htb with hpre | hc
   · obtain ⟨r, hrd, l, O, ho, E, hE, hEO, hEr, -⟩ :=
