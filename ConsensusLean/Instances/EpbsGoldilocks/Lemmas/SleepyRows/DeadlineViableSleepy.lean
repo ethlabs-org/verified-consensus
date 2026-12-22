@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastSleepy
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -229,28 +230,23 @@ theorem deadline_sharedViable_sleepy [ep.Stock] (hrun : SleepyRun r)
     rw [hti, htq, ht] at this
     change 4 * r.1.ΔAC * (B.slot : Int) + r.1.ΔAC ≤ _ at this
     linarith
-  -- fewer than an FG quorum are faulty at the horizon
-  let Hs : Set (Fin (Fintype.card V)) := {x | r.2.point.HonestAt (r.2.key x) r.2.horizon}
-  have hq' : Hsᶜ.ncard < (Family.params (Reads.atCut r v i)).toParams.fg.q := by
-    have h0 : 0 ≤ r.2.horizon := (evtTime_nonneg hv j).trans hjH
-    exact (sleepy_fgMeetBudget hrun h0).honestKeys
+  -- the rows of both stores that were signed while their signers were honest
+  have hfail := sleepy_faultyShort hrun
+  have hcP : HonestCut r v i := ⟨hil.le, fun hf => hvh (r.2.faultyAt_mono
+    (hlaws.cutTime_mono i (i + 1) (Nat.le_succ i) hil) hf)⟩
+  have hC₁ : P.CertRows (HonestRow r j) :=
+    (certRows_atCut hrun.1 hfail hcP).mono fun _ _ _ _ h => h.mono hij.le
+  have hC₂ : S.CertRows (HonestRow r j) := certRows_beforeCall hrun.1 hfail ⟨hjl, hyj⟩ c
   -- honest targets of either store are anchored, hence pairwise compatible
-  have hanch : ∀ Y, (Y ∈ P.tree ∨ Y ∈ S.tree) → ∀ a ∈ Y.fgPayload, a.val ∈ Hs →
+  have hanch : ∀ a, HonestRow r j a →
       ∃ x, (x = ⟨ep.genesisRoot, .pending⟩ ∨ EventWithin r (j + 1) x) ∧
         RunExtends r ⟨a.T, .pending⟩ x := by
-    intro Y hY a ha haH
-    have hYc : ∃ w m, m ≤ j ∧ Y ∈ (Reads.atCut r w (m + 1)).node.fg.tree := by
-      rcases hY with hY | hY
-      · exact ⟨v, i, hij.le, store_tree_mono_le (Nat.le_succ i) hil hY⟩
-      · exact ⟨y, j, le_rfl, (fgBeforeCall_tree_bounds (r := r) y j c).2 hY⟩
-    obtain ⟨w, m, hm, hYm⟩ := hYc
-    obtain ⟨j', hj', t, o, hs, ho, hom⟩ := held_att_released_before hv
-      (Fintype.card_pos_iff.mpr ⟨v⟩) hYm ha haH
+    intro a haH
+    obtain ⟨j', hj', hsign, hon⟩ := honestRow_iff.1 haH
+    obtain ⟨t, o, hs, ho, hom⟩ := signAt_released hsign
     obtain ⟨x, hx, hax⟩ : ∃ x, (x = ⟨ep.genesisRoot, .pending⟩ ∨ EventWithin r (j' + 1) x) ∧
         RunExtends r ⟨a.T, .pending⟩ x :=
-      (attestation_source_at_honest_release hrun.1 hs ho hom
-        (fun hf => haH (r.2.faultyAt_mono (((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r
-          hv).cutTime_le_horizon (j' + 1) ((hj'.trans_le hm).trans hjl)) hf))).elim
+      (attestation_source_at_honest_release hrun.1 hs ho hom hon).elim
         (fun h => ⟨_, .inl rfl, h⟩) fun ⟨x, hx, h⟩ => ⟨x, .inr hx, h⟩
     refine ⟨x, hx.imp_right fun ⟨w', k', p', hk', hw', hc'⟩ => ⟨w', k', p', by omega, hw', hc'⟩,
       hax⟩
@@ -262,14 +258,14 @@ theorem deadline_sharedViable_sleepy [ep.Stock] (hrun : SleepyRun r)
     · exact genesis_le_store hv ⟨hjl, hyj⟩ ((fgBeforeCall_tree_bounds (r := r) y j c).2 hE)
   have hpair : ∀ E₁ E₂ : Beacon (Fintype.card V), (E₁ ∈ P.tree ∨ E₁ ∈ S.tree) →
       (E₂ ∈ P.tree ∨ E₂ ∈ S.tree) →
-      (∃ Y, (Y ∈ P.tree ∨ Y ∈ S.tree) ∧ ∃ a ∈ Y.fgPayload, a.val ∈ Hs ∧ a.T = E₁.root) →
-      (∃ Y, (Y ∈ P.tree ∨ Y ∈ S.tree) ∧ ∃ a ∈ Y.fgPayload, a.val ∈ Hs ∧ a.T = E₂.root) →
+      (∃ Y, (Y ∈ P.tree ∨ Y ∈ S.tree) ∧ ∃ a ∈ Y.fgPayload, HonestRow r j a ∧ a.T = E₁.root) →
+      (∃ Y, (Y ∈ P.tree ∨ Y ∈ S.tree) ∧ ∃ a ∈ Y.fgPayload, HonestRow r j a ∧ a.T = E₂.root) →
       Goldilocks.Compatible (HonestBlocks r) E₁ E₂ := by
-    intro E₁ E₂ hE₁ hE₂ ⟨Y₁, hY₁, a₁, ha₁, haH₁, haT₁⟩ ⟨Y₂, hY₂, a₂, ha₂, haH₂, haT₂⟩
+    intro E₁ E₂ hE₁ hE₂ ⟨_, _, a₁, _, haH₁, haT₁⟩ ⟨_, _, a₂, _, haH₂, haT₂⟩
     have hH₁ : E₁ ∈ HonestBlocks r := hE₁.elim (fun h => hPsub h) (fun h => hSsub h)
     have hH₂ : E₂ ∈ HonestBlocks r := hE₂.elim (fun h => hPsub h) (fun h => hSsub h)
-    obtain ⟨x₁, hx₁, h₁⟩ := hanch Y₁ hY₁ a₁ ha₁ haH₁
-    obtain ⟨x₂, hx₂, h₂⟩ := hanch Y₂ hY₂ a₂ ha₂ haH₂
+    obtain ⟨x₁, hx₁, h₁⟩ := hanch a₁ haH₁
+    obtain ⟨x₂, hx₂, h₂⟩ := hanch a₂ haH₂
     rw [haT₁] at h₁
     rw [haT₂] at h₂
     have hrun_cmp : CompatibleNodes r ⟨E₁.root, .pending⟩ ⟨E₂.root, .pending⟩ := by
@@ -324,8 +320,8 @@ theorem deadline_sharedViable_sleepy [ep.Stock] (hrun : SleepyRun r)
     ((erase_of_tree' ((fgBeforeCall_tree_bounds (r := r) y j c).2 hX1.1)).symm.trans
       hX1e).trans (erase_of_tree' hX0.1)
   subst hX1P
-  exact ⟨X1, ProtocolBlocks.isViable_of_relay_targets hrP hrS hcoh hPsub hSsub hq' hpair hrelay
-    hX0 hX1, rfl⟩
+  exact ⟨X1, ProtocolBlocks.isViable_of_relay_targets hrP hrS hcoh hPsub hSsub hC₁ hC₂ hpair
+    hrelay hX0 hX1, rfl⟩
 
 open Goldilocks in
 /-- **The finalized tip of a ready proposer's frame is in its viable tree** under Sleepy: every
