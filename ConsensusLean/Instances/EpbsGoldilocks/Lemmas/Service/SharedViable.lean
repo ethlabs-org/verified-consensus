@@ -131,16 +131,16 @@ theorem isViable_of_relay [P.fg.StockRule] {st₁ st₂ : Store P ACP} (hR₁ : 
   · rw [hJ]
     exact ProtocolBlocks.anc_of_anc_universe hR₁ hU hsub₁ (hv.mono hsub₂) hX₁
 
-/-- **The parent of an honestly targeted top block is a viable head.** With fewer than `q`
-faulty validators, if every honest attestation of a held block above height `H` names a block
+/-- **The parent of a targeted top block is a viable head.** If every certificate has a row
+satisfying `G` and every such attestation above height `H` names a block
 comparable with `Q`, no held descendant of `Q` has a later slot than `Q`, and `Q`'s parent `R`
 is held above the finalized tip at height at least `H + 1`, then `R` is a viable head. The top
-height's entry is honestly targeted, so on `Q`'s line; it is not `Q` (a block of the top height
-would descend from `Q`), so `h_max ≤ h(R) + 1`; a justification at `h(R)` is honestly targeted,
+height's entry is targeted, so on `Q`'s line; it is not `Q` (a block of the top height
+would descend from `Q`), so `h_max ≤ h(R) + 1`; a justification at `h(R)` is targeted,
 and it is not `Q` (`Q` would be the entry of `R`'s height), so it is below `R`. -/
-theorem parent_mem_viableHeads_of_line [P.fg.StockRule] {st : Store P ACP} (hr : st.Reachable acp₀)
-    {Hs : Set (Fin P.n)} (hq : Hsᶜ.ncard < P.fg.q) (H : Nat) {Q R : NodeBlock P ACP}
-    (hT : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, a.val ∈ Hs → H < a.h →
+theorem parent_mem_viableHeads_of_line {st : Store P ACP} (hr : st.Reachable acp₀)
+    {G : FG.Att P.n → Prop} (hG : st.CertRows G) (H : Nat) {Q R : NodeBlock P ACP}
+    (hT : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, G a → H < a.h →
       ∀ E ∈ st.tree, E.root = a.T → st.Anc E Q ∨ st.Anc Q E)
     (hR : R ∈ st.tree) (hQ : Q ∈ st.tree) (hpar : Q.parent = some R.root)
     (hF : st.Anc st.F R) (hh : H + 1 ≤ (st.σ R.root).h)
@@ -170,8 +170,7 @@ theorem parent_mem_viableHeads_of_line [P.fg.StockRule] {st : Store P ACP} (hr :
     by_contra hn
     push Not at hn
     obtain ⟨Z, -, hZX, hZh, Y, hY, a, ha, haH, hah, haT⟩ :=
-      ProtocolBlocks.entry_att_of_lt hr
-        (ProtocolBlocks.certRows_of_card hr hq) hX (st.hmax - 1) (by omega) (by omega)
+      ProtocolBlocks.entry_att_of_lt hr hG hX (st.hmax - 1) (by omega) (by omega)
     obtain ⟨E, hE, hEX, hEh, hET⟩ :=
       Store.entry_at_height P ACP hr hX (h := st.hmax - 1) (by omega) (by omega)
     have hZT : (st.σ Z.root).Th = E.root := by
@@ -194,8 +193,7 @@ theorem parent_mem_viableHeads_of_line [P.fg.StockRule] {st : Store P ACP} (hr :
   · exact Or.inl hj
   right
   -- the justification is at `R`'s height, honestly targeted, and not `Q`
-  obtain ⟨Y, hY, a, ha, haH, haHa, haT⟩ := ProtocolBlocks.J_honest_att hr
-      (ProtocolBlocks.certRows_of_card hr hq) (H := H) (by omega)
+  obtain ⟨Y, hY, a, ha, haH, haHa, haT⟩ := ProtocolBlocks.J_honest_att hr hG (H := H) (by omega)
   rcases hline hJt (hT Y hY a ha haH haHa st.J hJt haT.symm) with hJQ | hJR
   · exfalso
     rcases ProtocolBlocks.J_self_entry hr with ⟨-, h0⟩ | ⟨hJh, hJT⟩
@@ -377,8 +375,9 @@ theorem parentViable_of_cast [ep.Stock] {g : Time} (hH : HealthyRun r g)
   obtain ⟨B0, hB0, hB0e⟩ := hBq
   obtain rfl : R0 = R := (erase_of_tree (hSU hR0.1)).symm.trans hR0e
   obtain rfl : B0 = B := (erase_of_tree (hSU hB0.1)).symm.trans hB0e
-  refine ⟨R0, parent_mem_viableHeads_of_line hrS (Hs := {k | r.2.point.HonestAt (r.2.key k)
-    r.2.horizon}) (lt_of_lt_of_le hV (by change _ ≤ (2 * Fintype.card V + 2) / 3; omega)) H
+  have hrows := ProtocolBlocks.certRows_of_card hrS (H := {k | r.2.point.HonestAt (r.2.key k)
+    r.2.horizon}) (lt_of_lt_of_le hV (by change _ ≤ (2 * Fintype.card V + 2) / 3; omega))
+  refine ⟨R0, parent_mem_viableHeads_of_line hrS hrows H
     (fun Y hY a ha haH haHa E hE haT => ?_) hR0.1 hB0.1 hpar hR0.2 ?_ ?_,
     erase_of_tree (hSU hR0.1)⟩
   · rcases hT Y (hSU hY) a ha haH haHa E (hSU hE) haT with hEB | hBE
