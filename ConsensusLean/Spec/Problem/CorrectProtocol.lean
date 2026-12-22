@@ -266,7 +266,7 @@ structure Realizable (S : System V) (X : Progress S Prog) (K : Contract Prog) :
   healthy : ∀ cap i (ΔAC g : Time), 1 < ΔAC → 0 ≤ g → ∃ r, S.WitnessAt ΔAC r ∧
     S.HealthyLive X K cap i g r ∧ SafeActive (S.cDur K r) (S.heal K cap i g r) (S.pt r)
   /-- Sleepy stress: every provided available or stable output is live, at
-  one index chosen before the delays (it may depend on the validators and the
+  one index chosen before the delay (it may depend on the validators and the
   capability and `k`, not on `ΔAC`), on a sleepy witness at every `ΔAC`
   where at most `k` honest validators are awake at any time, for every `k ≥ 2`
   with `θ·(k + 1) < k`. The bound is independent of the population size;
