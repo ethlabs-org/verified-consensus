@@ -51,14 +51,18 @@ The specification change is done on the base: the message rules, the field `Epbs
 1. **The dead proofs go.** 1,090 dead ePBS declarations (24,322 lines) are still on the base. If they stay, the lanes
    repair proofs that nobody uses.
 2. M1 and quorum lane 0 run, one thread each. Lane 0 adds the healthy premise for a run of the system.
-3. **One thread changes the shared premises**, before the lanes that run beside each other:
+3. **The premise sweep: one thread changes the shared premises**, before the lanes that run beside each other. It edits
+   no trusted file:
    - `Relayed` goes: every valid run is relayed (`relayed_of_valid`). 188 declarations in 78 files. A lemma for every
      `avail` is specialised to `availFromSamples`, not deleted.
-   - The healthy premise changes in its definitions (section "The healthy premise"). 169 files state it, and 107 of them
-     are in no quorum lane, so no lane would reach them otherwise.
-   - The reset height becomes a parameter (section "Reset height"). 71 files.
+   - The healthy premise of the proofs loses the count (section "The healthy premise"). 169 files state it, and 107 of
+     them are in no quorum lane, so no lane would reach them otherwise.
+   - The proofs take the height as a parameter (section "Reset height"). 71 files. The trusted `resetHeight`, `IsReset` and
+     `ResetPremisesUpTo` do not change.
 
-   Together 207 files. The files under `Milestones/Statements` are statements: read them back.
+   Together 207 files. Four files under `Milestones/Statements` change: `Healing`, `ReadPoint`, `Service` and `Sleepy`.
+   They are not on the trusted surface, but they are statements: exact old and new text and a read-back by two model
+   families come before the sweep lands.
 4. M2, M3 and quorum lanes 1 to 4 run beside each other, with the waits named above and in the table.
 5. Lane 5, then lane 6.
 
@@ -202,9 +206,8 @@ structure `ResetBound r g h b` (the three facts) and `ResetPremisesAt` (the prem
   lanes that becomes `CertsAgree`.
 
 The parametric premises replace `ResetPremisesUpTo` and `resetHeight` in the lemmas: 71 live proof files name one of
-them, and 33 of those are in a quorum lane anyway. 136 declarations state `DrainedAt` beside the height, so `DrainedAt`
-takes `h` too. In almost all of them it is a rename. The
-other way, keeping the static proof for the inclusion statement, would leave a second copy of most of these files.
+them, and 33 of those are in a quorum lane anyway. 136 declarations state `DrainedAt` beside the height, so
+the internal form of `DrainedAt` takes `h` too. In almost all of them it is a rename. The other way, keeping the static proof for the inclusion statement, would leave a second copy of most of these files.
 
 The certified headline does not read `resetHeight` (checked on the constants of `EpbsGoldilocksCorrectAll`).
 The inclusion statement `HonestProposalIncludedConfirmed` does, through `FGDrained` and `RecoveredDrained`.
@@ -225,12 +228,20 @@ Goldilocks' `Growing/Obligations/Queries/HealthyRun` (`work/fradamt/healthy-quer
 equivalent form for a run of the system, **in the order of `Healthy`**: `PSync ∧ (QuorumFacts ∧ awake) ∧ fgDelay ∧
 committee`. A proof that opens the premise by position then still works, except where it reads the count.
 
-**Change the definitions, not the callers.** `HealthyRun` (`Milestones/Statements/Healing`) and `DrainedAt`
-(`Statements/Protocol`) contain `Healthy`; 232 live declarations state the first and 337 the second. With that form
-in both, the files that only pass them along do not change. `DrainedAt` is in a trusted file, but only proofs and
-milestone statements use it, so move it to `Milestones/Statements/Healing`;
-that edits a trusted file and needs a `Trusted-surface:` line. `DrainWindow` and `FGDrained` belong to
-the inclusion statement and stay.
+**No trusted definition changes.** `HealthyRun` and `DrainedAt` contain `Healthy`; 232 live declarations state the first
+and 337 the second.
+
+- `DrainedAt` is in the trusted `Statements/Protocol` and stays as it is. The proofs get an internal twin with the
+  height `h` as an argument, `ResetPremisesAt` in place of `ResetPremisesUpTo`, and the form above in place of `Healthy`.
+  A script renames the callers. `DrainWindow` and `FGDrained` belong to the inclusion statement and stay too.
+- `HealthyRun` is in `Milestones/Statements/Healing`, which is not trusted. Its definition changes, so the files that
+  only pass it along do not.
+- The twin, `IsResetAt` and `ResetPremisesAt` go into `Milestones/Statements`, because `ACHealing` and `HealthyReadPoint`
+  state them and that layer may not import `Lemmas`.
+
+**The milestone statements must not get weaker.** Under the stock rule the old premises imply the new ones, so a statement
+that has them only as premises gets stronger. `ResetHealBudgetSupply` also has `DrainedAt` in its conclusion: there the
+new form no longer gives the count, which its user has from its own `Healthy`. Say this in the read-back.
 
 Which results dynasties need under that premise is in the next section.
 
