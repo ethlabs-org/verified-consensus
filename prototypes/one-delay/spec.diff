@@ -1,0 +1,488 @@
+--- old/Spec/Correct.lean
++++ new/Spec/Correct.lean
+@@ -75,7 +75,7 @@
+ /-- **Healthy from GST `g`**: synchrony from `g`; fewer than `β·n` validators compromised by the
+-horizon and every honest one awake from `g` on; the second message class at most `fgDelay` message
+-delays slow; and fewer than `βK` of every nonempty committee compromised by the horizon. -/
++horizon and every honest one awake from `g` on; slow messages delivered within `slowDelay` message
++delays; and fewer than `βK` of every nonempty committee compromised by the horizon. -/
+ def Healthy (g : Time) : Prop :=
+   rho.log.PSync rho.point g ∧ rho.point.HealthyOn K.params.β g rho.horizon ∧
+-    E.ΔFG ≤ delays rho K.params.fgDelay ∧
++    rho.log.SlowWithin rho.point (delays rho K.params.slowDelay) g ∧
+     rho.point.CommitteeHealthyOn (committee L rho) K.params.βK (max g 0) rho.horizon
+@@ -85,3 +85,3 @@
+ and inside the committee unless it is empty. Validators compromised within the look-ahead count as
+-compromised already, not as ready. -/
++compromised already, not as ready. Nothing is owed for slow messages. -/
+ def Sleepy : Prop :=
+@@ -100,3 +100,3 @@
+ (η − 1)`, which covers that look-back, and everyone awake in the look-back who is not ready counts
+-against the threshold. -/
++against the threshold. Nothing is owed for slow messages. -/
+ def Outage (T b₀ b₁ : Time) : Prop :=
+@@ -194,5 +194,5 @@
+ 
+-/-- A valid run at the given delays on which honest nodes saw no hash collision. -/
+-def CleanAt (Δ ΔF : Time) (rho : Run F E) : Prop :=
+-  E.ΔAC = Δ ∧ E.ΔFG = ΔF ∧ rho.ExecutionValid ∧ ¬ rho.HashCollision
++/-- A valid run at message delay `Δ` on which honest nodes saw no hash collision. -/
++def CleanAt (Δ : Time) (rho : Run F E) : Prop :=
++  E.ΔAC = Δ ∧ rho.ExecutionValid ∧ ¬ rho.HashCollision
+ 
+@@ -219,15 +219,14 @@
+ 
+-/-- **The regimes occur** among the validators `V`: at all delays above 1 (in the healthy regime,
+-with the second delay within `fgDelay` message delays), every regime holds on some clean run, with
+-a transaction or a read at stake (`TxLiveActive`, `SafeActive`, `OutageActive`). Each regime
+-occurs both with a static adversary (`StaticFaults`) and with one that compromises a validator
+-while its transaction or its stable read is still owed protection (`GrowthActive`, and the last
+-lines of `outageGrowth`). -/
++/-- **The regimes occur** among the validators `V`: at every message delay above 1, every regime
++holds on some clean run, with a transaction or a read at stake (`TxLiveActive`, `SafeActive`,
++`OutageActive`). Each regime occurs both with a static adversary (`StaticFaults`) and with one that
++compromises a validator while its transaction or its stable read is still owed protection
++(`GrowthActive`, and the last lines of `outageGrowth`). -/
+ structure Occurs (L : Leaders F) (K : Advert) (R : Regimes F) (V : Type) [Fintype V]
+     [DecidableEq V] : Prop where
+-  sleepy : ∀ cap i (Δ ΔF : Time), 1 < Δ → 1 < ΔF → ∃ (E : Env V) (rho : Run F E),
+-    CleanAt Δ ΔF rho ∧ StaticFaults rho.point ∧ SleepyLed L K R rho cap i ∧
++  sleepy : ∀ cap i (Δ : Time), 1 < Δ → ∃ (E : Env V) (rho : Run F E),
++    CleanAt Δ rho ∧ StaticFaults rho.point ∧ SleepyLed L K R rho cap i ∧
+       rho.point.TxLiveActive (delays rho K.params.catchUp) 0 (delays rho (K.params.latency cap i))
+-  sleepyGrowth : ∀ cap i (Δ ΔF : Time), 1 < Δ → 1 < ΔF → ∃ (E : Env V) (rho : Run F E),
+-    CleanAt Δ ΔF rho ∧ SleepyLed L K R rho cap i ∧
++  sleepyGrowth : ∀ cap i (Δ : Time), 1 < Δ → ∃ (E : Env V) (rho : Run F E),
++    CleanAt Δ rho ∧ SleepyLed L K R rho cap i ∧
+       GrowthActive (delays rho K.params.catchUp) 0 (delays rho (K.params.latency cap i)) rho.point
+@@ -238,4 +237,4 @@
+     ∀ k : Nat, 2 ≤ k → K.params.θ * ((k : ℚ) + 1) < (k : ℚ) →
+-      ∃ i, ∀ Δ ΔF : Time, 1 < Δ → 1 < ΔF → ∃ (E : Env V) (rho : Run F E),
+-        CleanAt Δ ΔF rho ∧ StaticFaults rho.point ∧ SleepyLed L K R rho cap i ∧
++      ∃ i, ∀ Δ : Time, 1 < Δ → ∃ (E : Env V) (rho : Run F E),
++        CleanAt Δ rho ∧ StaticFaults rho.point ∧ SleepyLed L K R rho cap i ∧
+         rho.point.TxLiveActive (delays rho K.params.catchUp) 0
+@@ -244,5 +243,5 @@
+   ready again later. -/
+-  healthy : ∀ cap i (Δ ΔF g : Time), 1 < Δ → 1 < ΔF → ΔF ≤ (K.params.fgDelay : Time) * Δ → 0 ≤ g →
++  healthy : ∀ cap i (Δ g : Time), 1 < Δ → 0 ≤ g →
+     ∃ (E : Env V) (rho : Run F E),
+-      CleanAt Δ ΔF rho ∧ StaticFaults rho.point ∧ HealthyLed L K R rho cap i g ∧
++      CleanAt Δ rho ∧ StaticFaults rho.point ∧ HealthyLed L K R rho cap i g ∧
+       rho.point.TxLiveActive (delays rho K.params.catchUp) (healFrom K rho cap i g)
+@@ -250,4 +249,4 @@
+       SafeActive (delays rho K.params.catchUp) (healFrom K rho cap i g) rho.point
+-  healthyGrowth : ∀ cap i (Δ ΔF g : Time), 1 < Δ → 1 < ΔF → ΔF ≤ (K.params.fgDelay : Time) * Δ →
+-    0 ≤ g → ∃ (E : Env V) (rho : Run F E), CleanAt Δ ΔF rho ∧ HealthyLed L K R rho cap i g ∧
++  healthyGrowth : ∀ cap i (Δ g : Time), 1 < Δ → 0 ≤ g →
++    ∃ (E : Env V) (rho : Run F E), CleanAt Δ rho ∧ HealthyLed L K R rho cap i g ∧
+       GrowthActive (delays rho K.params.catchUp) (healFrom K rho cap i g)
+@@ -255,5 +254,5 @@
+   /-- An outage armed as late as wished. -/
+-  outage : ∀ (Δ ΔF : Time) (k : Nat), 1 < Δ → 1 < ΔF →
++  outage : ∀ (Δ : Time) (k : Nat), 1 < Δ →
+     ∃ (E : Env V) (rho : Run F E) (T b₀ b₁ : Time),
+-      CleanAt Δ ΔF rho ∧ StaticFaults rho.point ∧ R.outage rho T b₀ b₁ ∧ (k : Time) * Δ ≤ T ∧
++      CleanAt Δ rho ∧ StaticFaults rho.point ∧ R.outage rho T b₀ b₁ ∧ (k : Time) * Δ ≤ T ∧
+       OutageActive (delays rho K.params.catchUp) (delays rho K.params.recovery) T b₀ b₁ rho.point
+@@ -261,5 +260,5 @@
+   that and the recovery point. -/
+-  outageGrowth : ∀ (Δ ΔF : Time) (k : Nat), 1 < Δ → 1 < ΔF →
++  outageGrowth : ∀ (Δ : Time) (k : Nat), 1 < Δ →
+     ∃ (E : Env V) (rho : Run F E) (T b₀ b₁ : Time) (u : V) (κ : Time),
+-      CleanAt Δ ΔF rho ∧ R.outage rho T b₀ b₁ ∧ (k : Time) * Δ ≤ T ∧
++      CleanAt Δ rho ∧ R.outage rho T b₀ b₁ ∧ (k : Time) * Δ ≤ T ∧
+       OutageActive (delays rho K.params.catchUp) (delays rho K.params.recovery) T b₀ b₁ rho.point ∧
+--- old/Spec/Model/Conditions.lean
++++ new/Spec/Model/Conditions.lean
+@@ -129,3 +129,3 @@
+ def log : CommLog V (protoOf F E).Object :=
+-  ⟨rho.releases, rho.receives, rho.inbox, (protoOf F E).isFGAtt⟩
++  ⟨rho.releases, rho.receives, rho.inbox, (protoOf F E).slow⟩
+ 
+--- old/Spec/Model/Protocol.lean
++++ new/Spec/Model/Protocol.lean
+@@ -16,3 +16,3 @@
+ 
+-Honest code knows the public parameters `n`, `ΔAC` and `ΔFG`, its own key
++Honest code knows the public parameters `n` and `ΔAC`, its own key
+ (`init` and `restore` receive it) and its own role membership (`init` receives
+@@ -30,3 +30,3 @@
+ /-- The public parameters that honest code may depend on: the number of
+-validators and the two delay bounds (`Env.ΔAC`, `Env.ΔFG`). -/
++validators and the delay bound (`Env.ΔAC`). -/
+ structure Public where
+@@ -35,4 +35,2 @@
+   ΔAC_pos : 0 < ΔAC
+-  ΔFG : Time
+-  ΔFG_pos : 0 < ΔFG
+ 
+@@ -147,6 +145,6 @@
+   conflicts : Obj pub.n Role Item Body → Obj pub.n Role Item Body → Bool
+-  /-- The FG attestation objects: delivered within the FG delay `ΔFG` instead of `ΔAC`
+-  (`CommLog.fgAtt`, through `Run.log`). Every other object is delivered within
+-  `ΔAC`. Default: none. -/
+-  isFGAtt : Obj pub.n Role Item Body → Prop := fun _ => False
++  /-- The objects that the network may deliver late (`CommLog.slow`, through `Run.log`). They are
++  owed only in the healthy regime, within the delay that the protocol advertises
++  (`Params.slowDelay`). Every other object is delivered within `ΔAC`. Default: none. -/
++  slow : Obj pub.n Role Item Body → Prop := fun _ => False
+ 
+--- old/Spec/Model/Run.lean
++++ new/Spec/Model/Run.lean
+@@ -86,3 +86,3 @@
+ abbrev pubOf {V : Type} [Fintype V] (E : Env V) : Public :=
+-  ⟨Fintype.card V, E.ΔAC, E.ΔAC_pos, E.ΔFG, E.ΔFG_pos⟩
++  ⟨Fintype.card V, E.ΔAC, E.ΔAC_pos⟩
+ 
+--- old/Spec/Model/System.lean
++++ new/Spec/Model/System.lean
+@@ -56,6 +56,6 @@
+ /-- A log over the objects of environment `E`, each tagged with `E`; a tagged
+-object is an FG attestation exactly when its object is one of `L` (`L.fgAtt`). -/
++object is slow exactly when its object is (`L.slow`). -/
+ def tagLog {M : Env V → Type} (E : Env V) (L : CommLog V (M E)) : CommLog V (Σ E, M E) :=
+   ⟨fun v m t => ∃ o, m = ⟨E, o⟩ ∧ L.sent v o t, fun v m t => ∃ o, m = ⟨E, o⟩ ∧ L.recv v o t,
+-    L.inbox, fun m => ∃ o, m = ⟨E, o⟩ ∧ L.fgAtt o⟩
++    L.inbox, fun m => ∃ o, m = ⟨E, o⟩ ∧ L.slow o⟩
+ 
+--- old/Spec/Problem/Basic.lean
++++ new/Spec/Problem/Basic.lean
+@@ -15,3 +15,3 @@
+ protocol's output schema, each serving some of three capabilities), what
+-the world is (an environment: the bounds `ΔAC` and `ΔFG` and an awake profile; and per run the
++the world is (an environment: the delay bound `ΔAC` and an awake profile; and per run the
+ honest nodes, a horizon and transaction submissions), and what an
+@@ -65,8 +65,6 @@
+ 
+-/-- The physical environment: the delay bound `ΔAC` of messages and
+-transactions, the delay bound `ΔFG` of FG attestations (the protocol's FG attestation
+-messages, `CommLog.fgAtt`), and when each node is awake. Time is in integer
+-units; both bounds are positive integer numbers of units, and neither is
+-assumed to bound the other; nodes act at every integer time (unit ticks). The
+-GST is not part of the environment: it is a parameter of the network regimes
++/-- The physical environment: the delay bound `ΔAC` of messages and transactions, a
++positive number of time units, and when each node is awake. Messages that a protocol
++marks as slow (`CommLog.slow`) are not owed by this bound. Nodes act at every integer time
++(unit ticks). The GST is not part of the environment: it is a parameter of the network regimes
+ (`Network.lean`, `Regimes.lean`). -/
+@@ -75,4 +73,2 @@
+   ΔAC_pos : 0 < ΔAC
+-  ΔFG : Time
+-  ΔFG_pos : 0 < ΔFG
+   awake : V → Time → Bool
+@@ -234,6 +230,5 @@
+ submissions and network relay; the inbox is cumulative across restarts), and
+-the message class: `fgAtt m` marks the FG attestation messages, delivered strictly before
+-`ΔFG` instead of `ΔAC`. In the model the class is the protocol's (`Model.Run.log`,
+-`Model.tagLog`), never chosen per run. The network conditions on it are in
+-`Network.lean`. -/
++the message class: `slow m` marks the messages that the network may deliver late. In the model the
++class is the protocol's (`Model.Run.log`, `Model.tagLog`), never chosen per run. The network
++conditions on it are in `Network.lean`. -/
+ structure CommLog (V M : Type) where
+@@ -242,3 +237,3 @@
+   inbox : V → Time → List Tx
+-  fgAtt : M → Prop
++  slow : M → Prop
+ 
+--- old/Spec/Problem/CorrectProtocol.lean
++++ new/Spec/Problem/CorrectProtocol.lean
+@@ -16,4 +16,4 @@
+   prefix closure).
+-* `Realizable` (for a validator count satisfying `Params.Room`): every regime, at every `ΔAC > 1`
+-  and `ΔFG > 1` (the healthy regime within its FG delay bound), every GST and
++* `Realizable` (for a validator count satisfying `Params.Room`): every regime, at every `ΔAC > 1`,
++  every GST and
+   arbitrarily late outages, is met by a clean witness with
+@@ -87,5 +87,5 @@
+ 
+-/-- A clean witness at the delays `ΔAC` and `ΔFG`: a clean witness whose environment has them. -/
+-def WitnessAt (ΔAC ΔFG : Time) (r : S.Run) : Prop :=
+-  S.Witness r ∧ (S.pt r).env.ΔAC = ΔAC ∧ (S.pt r).env.ΔFG = ΔFG
++/-- A clean witness whose environment has the delay `ΔAC`. -/
++def WitnessAt (ΔAC : Time) (r : S.Run) : Prop :=
++  S.Witness r ∧ (S.pt r).env.ΔAC = ΔAC
+ 
+@@ -244,4 +244,3 @@
+ /-- **Realizability**: every regime is met by a clean witness with active
+-claims, at every `ΔAC > 1` and `ΔFG > 1` (the healthy regime at every
+-`ΔFG ≤ fgDelay·ΔAC`; at `ΔAC = 1` delivery strictly before `t + ΔAC` is same-time
++claims, at every `ΔAC > 1` (at `ΔAC = 1` delivery strictly before `t + ΔAC` is same-time
+ delivery, which no protocol-agnostic eager log meets, `CommLog.PSync`),
+@@ -249,3 +248,3 @@
+ every provided available or stable output is live, at one index (per
+-validator type, capability and awake bound) that serves every `ΔAC` and `ΔFG`,
++validator type, capability and awake bound) that serves every `ΔAC`,
+ with at most `k` honest validators awake for each `k ≥ 2` satisfying
+@@ -264,6 +263,5 @@
+     Prop where
+-  sleepy : ∀ cap i (ΔAC ΔFG : Time), 1 < ΔAC → 1 < ΔFG →
+-    ∃ r, S.WitnessAt ΔAC ΔFG r ∧ S.SleepyLive X K cap i r
+-  healthy : ∀ cap i (ΔAC ΔFG g : Time), 1 < ΔAC → 1 < ΔFG → ΔFG ≤ (K.params.fgDelay : Time) * ΔAC →
+-    0 ≤ g → ∃ r, S.WitnessAt ΔAC ΔFG r ∧
++  sleepy : ∀ cap i (ΔAC : Time), 1 < ΔAC →
++    ∃ r, S.WitnessAt ΔAC r ∧ S.SleepyLive X K cap i r
++  healthy : ∀ cap i (ΔAC g : Time), 1 < ΔAC → 0 ≤ g → ∃ r, S.WitnessAt ΔAC r ∧
+     S.HealthyLive X K cap i g r ∧ SafeActive (S.cDur K r) (S.heal K cap i g r) (S.pt r)
+@@ -271,3 +269,3 @@
+   one index chosen before the delays (it may depend on the validators and the
+-  capability and `k`, not on `ΔAC` or `ΔFG`), on a sleepy witness at every `ΔAC` and `ΔFG`
++  capability and `k`, not on `ΔAC`), on a sleepy witness at every `ΔAC`
+   where at most `k` honest validators are awake at any time, for every `k ≥ 2`
+@@ -280,20 +278,19 @@
+     ∀ k : Nat, 2 ≤ k → K.params.θ * ((k : ℚ) + 1) < (k : ℚ) →
+-    ∃ i, ∀ ΔAC ΔFG : Time, 1 < ΔAC → 1 < ΔFG →
+-      ∃ r, S.WitnessAt ΔAC ΔFG r ∧ S.SleepyLive X K cap i r ∧ (S.pt r).AwakeAtMost k
+-  outage : ∀ (ΔAC ΔFG : Time) (k : Nat), 1 < ΔAC → 1 < ΔFG →
+-    ∃ r T b₀ b₁, S.WitnessAt ΔAC ΔFG r ∧ S.Outage X.toExternal K T b₀ b₁ r ∧
++    ∃ i, ∀ ΔAC : Time, 1 < ΔAC →
++      ∃ r, S.WitnessAt ΔAC r ∧ S.SleepyLive X K cap i r ∧ (S.pt r).AwakeAtMost k
++  outage : ∀ (ΔAC : Time) (k : Nat), 1 < ΔAC →
++    ∃ r T b₀ b₁, S.WitnessAt ΔAC r ∧ S.Outage X.toExternal K T b₀ b₁ r ∧
+       OutageActive (S.cDur K r) ((K.params.recovery : Time) * ΔAC) T b₀ b₁ (S.pt r) ∧
+       (k : Time) * ΔAC ≤ T
+-  /-- Growth, sleepy: at every delays, a valid excuse-free sleepy witness on which
++  /-- Growth, sleepy: at every delay, a valid excuse-free sleepy witness on which
+   faults grow inside the active part (`GrowthActive`), with sleepy liveness
+   exercised. -/
+-  sleepyGrowth : ∀ cap i (ΔAC ΔFG : Time), 1 < ΔAC → 1 < ΔFG → ∃ r, S.Valid r ∧ ¬ S.Excuse r ∧
+-    (S.pt r).env.ΔAC = ΔAC ∧ (S.pt r).env.ΔFG = ΔFG ∧ S.SleepyLive X K cap i r ∧
++  sleepyGrowth : ∀ cap i (ΔAC : Time), 1 < ΔAC → ∃ r, S.Valid r ∧ ¬ S.Excuse r ∧
++    (S.pt r).env.ΔAC = ΔAC ∧ S.SleepyLive X K cap i r ∧
+     GrowthActive (S.cDur K r) 0 (S.lat K cap i r) (S.pt r)
+-  /-- Growth, healthy: at every delays within the FG delay bound and every GST,
++  /-- Growth, healthy: at every delay and every GST,
+   a valid excuse-free healthy witness on which faults grow inside the active
+   part, with healed liveness exercised. -/
+-  healthyGrowth : ∀ cap i (ΔAC ΔFG g : Time), 1 < ΔAC → 1 < ΔFG →
+-    ΔFG ≤ (K.params.fgDelay : Time) * ΔAC → 0 ≤ g → ∃ r, S.Valid r ∧ ¬ S.Excuse r ∧
+-    (S.pt r).env.ΔAC = ΔAC ∧ (S.pt r).env.ΔFG = ΔFG ∧ S.HealthyLive X K cap i g r ∧
++  healthyGrowth : ∀ cap i (ΔAC g : Time), 1 < ΔAC → 0 ≤ g → ∃ r, S.Valid r ∧ ¬ S.Excuse r ∧
++    (S.pt r).env.ΔAC = ΔAC ∧ S.HealthyLive X K cap i g r ∧
+     GrowthActive (S.cDur K r) (S.heal K cap i g r) (S.lat K cap i r) (S.pt r)
+@@ -302,5 +299,5 @@
+   at a time from both the recovery point and `κ`. -/
+-  outageGrowth : ∀ (ΔAC ΔFG : Time) (k : Nat), 1 < ΔAC → 1 < ΔFG →
++  outageGrowth : ∀ (ΔAC : Time) (k : Nat), 1 < ΔAC →
+     ∃ r T b₀ b₁ u κ, S.Valid r ∧ ¬ S.Excuse r ∧ (S.pt r).env.ΔAC = ΔAC ∧
+-    (S.pt r).env.ΔFG = ΔFG ∧ S.Outage X.toExternal K T b₀ b₁ r ∧
++    S.Outage X.toExternal K T b₀ b₁ r ∧
+     OutageActive (S.cDur K r) ((K.params.recovery : Time) * ΔAC) T b₀ b₁ (S.pt r) ∧
+--- old/Spec/Problem/Network.lean
++++ new/Spec/Problem/Network.lean
+@@ -22,4 +22,4 @@
+ `Sync`; on integer time, "strictly before `d`" is "by `d − 1`". `Delivers`
+-states it for a deadline function `dl` (`msgs`, every message that is not an
+-FG attestation): for every start `a ≥ t`, an honest node awake throughout `[a, dl a]`
++states it for a deadline function `dl` (`msgs`, every message that is not
++slow): for every start `a ≥ t`, an honest node awake throughout `[a, dl a]`
+ holds the message at `dl a`. With `dl a = max a GST + ΔAC − 1`: a node awake
+@@ -29,6 +29,5 @@
+ it. At `ΔAC = 1` this is same-time delivery (a receipt at the send's time
+-counts, `Held`); realizability starts at `ΔAC = 2` (`Realizable`). FG attestation
+-messages (`CommLog.fgAtt`) follow the same rule with their own deadline function `dlF`
+-(`fgAtts`, bound `ΔFG`, deadline `max a GST + ΔFG − 1`); neither bound is assumed
+-to bound the other, and an FG attestation is never served by the `msgs` clause.
++counts, `Held`); realizability starts at `ΔAC = 2` (`Realizable`). Slow
++messages (`CommLog.slow`) are owed only where a regime says so, within a bound it
++names (`SlowWithin`).
+ Transactions (`txs`) follow the rule of `dl`. Partial synchrony (`PSync g`),
+@@ -59,21 +58,19 @@
+ 
+-/-- Delivery with deadline function `dl` for messages and transactions and
+-`dlF` for FG attestations, for deadlines up to the time `cut` (a time, not a trace cut
+-index) and up to the horizon. -/
+-structure Delivers (dl dlF : Time → Time) (cut : Time) : Prop where
+-  /-- Normal delivery: a send at `t` by a node honest at `t`, of a message
+-  that is not an FG attestation, is held at `dl a`, for every start `a ≥ t`, by every
+-  node honest at `dl a` (hence throughout the interval) and awake throughout the
+-  delivery interval `[a, dl a]`. The obligation stays after the sender is
+-  compromised. At `a = t` this is delivery by `dl t` (for `PSync`, strictly before
+-  the bound) to nodes awake over `[t, dl t]`; at a later `a` it is re-service, by
+-  `dl a`, to a node that wakes at `a` (a restart loses earlier receipts, see
+-  `Held`). -/
+-  msgs : ∀ v m t, L.sent v m t → p.HonestAt v t → ¬ L.fgAtt m → ∀ w a, t ≤ a →
++/-- The messages of class `C` are delivered by the deadline function `dl`, for deadlines up to the
++time `cut` (a time, not a trace cut index) and up to the horizon: a send at `t` by a node honest at
++`t` is held at `dl a`, for every start `a ≥ t`, by every node honest at `dl a` (hence throughout the
++interval) and awake throughout the delivery interval `[a, dl a]`. The obligation stays after the
++sender is compromised. At `a = t` this is delivery by `dl t` (for `PSync`, strictly before the
++bound) to nodes awake over `[t, dl t]`; at a later `a` it is re-service, by `dl a`, to a node that
++wakes at `a` (a restart loses earlier receipts, see `Held`). -/
++def Arrives (C : M → Prop) (dl : Time → Time) (cut : Time) : Prop :=
++  ∀ v m t, L.sent v m t → p.HonestAt v t → C m → ∀ w a, t ≤ a →
+     dl a ≤ cut → dl a ≤ p.horizon → p.HonestAt w (dl a) → p.AwakeOnClosed w a (dl a) →
+       L.Held p w m (dl a)
+-  /-- The same rule for FG attestations, with the FG deadline `dlF`. -/
+-  fgAtts : ∀ v m t, L.sent v m t → p.HonestAt v t → L.fgAtt m → ∀ w a, t ≤ a →
+-    dlF a ≤ cut → dlF a ≤ p.horizon → p.HonestAt w (dlF a) → p.AwakeOnClosed w a (dlF a) →
+-      L.Held p w m (dlF a)
++
++/-- Delivery with deadline function `dl` for ordinary messages and transactions, for deadlines up to
++the time `cut` and up to the horizon. Nothing is owed for slow messages. -/
++structure Delivers (dl : Time → Time) (cut : Time) : Prop where
++  /-- Every message that is not slow. -/
++  msgs : L.Arrives p (fun m => ¬ L.slow m) dl cut
+   /-- Persistent network ingress: a transaction submitted at `τ ≥ 0` to a node
+@@ -87,11 +84,11 @@
+ /-- Partial synchrony with GST `g`: held strictly before `max a g + ΔAC` (deadline
+-`max a g + ΔAC − 1`), and strictly before `max a g + ΔFG` for FG attestations, up to the
+-horizon. `PSync 0` is synchrony. -/
+-def PSync (g : Time) : Prop :=
+-  L.Delivers p (fun a => max a g + p.env.ΔAC - 1) (fun a => max a g + p.env.ΔFG - 1) p.horizon
+-
+-/-- Synchrony (held strictly before `a + ΔAC`, `a + ΔFG` for FG attestations) for deadlines up
+-to `b`. -/
+-def SyncUntil (b : Time) : Prop :=
+-  L.Delivers p (fun a => a + p.env.ΔAC - 1) (fun a => a + p.env.ΔFG - 1) b
++`max a g + ΔAC − 1`), up to the horizon. `PSync 0` is synchrony. -/
++def PSync (g : Time) : Prop := L.Delivers p (fun a => max a g + p.env.ΔAC - 1) p.horizon
++
++/-- Slow messages arrive within `D` of GST `g`: held strictly before `max a g + D`. -/
++def SlowWithin (D g : Time) : Prop :=
++  L.Arrives p L.slow (fun a => max a g + D - 1) p.horizon
++
++/-- Synchrony (held strictly before `a + ΔAC`) for deadlines up to `b`. -/
++def SyncUntil (b : Time) : Prop := L.Delivers p (fun a => a + p.env.ΔAC - 1) b
+ 
+@@ -120,3 +117,3 @@
+   (∀ v m t, t ≤ b → (L.sent v m t ↔ L'.sent v m t) ∧ (L.recv v m t ↔ L'.recv v m t)) ∧
+-    (∀ v t, t ≤ b → L.inbox v t = L'.inbox v t) ∧ L.fgAtt = L'.fgAtt
++    (∀ v t, t ≤ b → L.inbox v t = L'.inbox v t) ∧ L.slow = L'.slow
+ 
+--- old/Spec/Problem/Regimes.lean
++++ new/Spec/Problem/Regimes.lean
+@@ -16,3 +16,3 @@
+ `recovery` and every `budget ≥ 1` is realizable there (with
+-enough validators to satisfy `Params.Room`, `ΔAC, ΔFG > 1`, on every window `(T, [b₀, b₁))` with
++enough validators to satisfy `Params.Room`, `ΔAC > 1`, on every window `(T, [b₀, b₁))` with
+ `OutageTimes` (`0 ≤ T`, `T + lag·ΔAC ≤ b₀`, `b₁ ≤ b₀ + budget·ΔAC`), `T < b₀` and
+@@ -39,10 +39,6 @@
+   support, a stronger premise (`EnvPoint.retain`; `0`: current faults);
+-* FG delay bound `fgDelay`: the healthy regime assumes `ΔFG ≤ fgDelay·ΔAC`, so a
+-  larger bound weakens that premise (it admits slower FG attestations) and strengthens the
+-  claims; it is an upper envelope of the FG delay `ΔFG` for the coefficients, never
+-  a deadline (FG attestations are delivered strictly before `ΔFG` itself, `CommLog.PSync`)
+-  and never an order between the delays (`ΔFG < ΔAC` is allowed).
++* slow delay `slowDelay`: the healthy regime owes slow messages within `slowDelay·ΔAC`, so a
++  larger number weakens that premise and strengthens the claims.
+ 
+-The sleepy and outage regimes carry no FG delay bound: they are stated at every FG
+-delay `ΔFG > 0` (whether sleepy needs a bound on `ΔFG` is an open audit question).
++The sleepy and outage regimes owe nothing for slow messages.
+ 
+@@ -56,3 +52,3 @@
+ other premises hold: `Outage` supplies only the `PSync b₁` part of `Healthy`,
+-not `HealthyOn` (participation and the fault bound) or the FG delay bound. -/
++not `HealthyOn` (participation and the fault bound) or the arrival of slow messages. -/
+ 
+@@ -87,8 +83,5 @@
+   latency : Capability → Idx → Nat
+-  /-- FG delay bound `fgDelay ≥ 1`, a `ΔAC`-coefficient: the healthy regime assumes
+-  `ΔFG ≤ fgDelay·ΔAC` (`System.Healthy`). Unlike the other numbers, a larger bound weakens that
+-  premise (it admits slower FG attestations) and so strengthens the claims. An upper envelope of
+-  the FG delay for the coefficients, not an order between the delays (`ΔFG < ΔAC` is allowed),
+-  and never a deadline (FG attestations are delivered strictly before `ΔFG`). -/
+-  fgDelay : ℕ+
++  /-- Slow messages arrive within `slowDelay·ΔAC` in the healthy regime. A larger number weakens
++  that premise and so strengthens the claims. -/
++  slowDelay : ℕ+
+   /-- Participation look-ahead `ahead·ΔAC` of the sleepy and η-sleepy budgets:
+@@ -107,5 +100,5 @@
+ /-- The standard thresholds `θ = ½`, `β = ⅓`, `βK = ½`, `α = ⅓`,
+-look-back, look-aheads and recovery delay `0`, and FG delay bound `1` (an
++look-back, look-aheads and recovery delay `0`, and slow delay `1` (an
+ instance sets them with
+-`{ standard … with η := k, recovery := D, fgDelay := r }`). -/
++`{ standard … with η := k, recovery := D, slowDelay := r }`). -/
+ def standard (catchUp lag budget : Nat) (heal latency : Capability → Idx → Nat) :
+@@ -123,3 +116,3 @@
+   latency := latency
+-  fgDelay := 1
++  slowDelay := 1
+   ahead := 0
+@@ -275,4 +268,4 @@
+ validator honest at a time of `[max g 0, horizon]` is awake then (awake, not
+-ready: readiness restricts readers and progress only); and the FG delay is within its bound,
+-`ΔFG ≤ fgDelay·ΔAC`. Each nonempty committee selected in `[max g 0, horizon]`
++ready: readiness restricts readers and progress only); and slow messages arrive within
++`slowDelay·ΔAC`. Each nonempty committee selected in `[max g 0, horizon]`
+ has fewer than fraction `βK` compromised members, charged at the horizon. -/
+@@ -280,3 +273,3 @@
+   (S.log r).PSync (S.pt r) g ∧ (S.pt r).HealthyOn K.params.β g (S.pt r).horizon ∧
+-    (S.pt r).env.ΔFG ≤ (K.params.fgDelay : Time) * (S.pt r).env.ΔAC ∧
++    (S.log r).SlowWithin (S.pt r) ((K.params.slowDelay : Time) * (S.pt r).env.ΔAC) g ∧
+     (S.pt r).CommitteeHealthyOn (X.selected (S.pt r).env (X.ext r)) K.params.βK
+--- old/Spec/Shape/Active.lean
++++ new/Spec/Shape/Active.lean
+@@ -69,6 +69,5 @@
+ structure RealizableActive (V : Type) [Fintype V] [DecidableEq V] : Prop where
+-  sleepy : ∀ cap i (ΔAC ΔFG : Time), 1 < ΔAC → 1 < ΔFG → ∃ r, (Sys F V).WitnessAt ΔAC ΔFG r ∧
++  sleepy : ∀ cap i (ΔAC : Time), 1 < ΔAC → ∃ r, (Sys F V).WitnessAt ΔAC r ∧
+     (Sys F V).SleepyLive (shapeProgress F V) K cap i r ∧ ProgressActive F K cap i 0 r.2
+-  healthy : ∀ cap i (ΔAC ΔFG g : Time), 1 < ΔAC → 1 < ΔFG → ΔFG ≤ (K.params.fgDelay : Time) * ΔAC →
+-    0 ≤ g → ∃ r, (Sys F V).WitnessAt ΔAC ΔFG r ∧
++  healthy : ∀ cap i (ΔAC g : Time), 1 < ΔAC → 0 ≤ g → ∃ r, (Sys F V).WitnessAt ΔAC r ∧
+     (Sys F V).HealthyLive (shapeProgress F V) K cap i g r ∧
+@@ -78,7 +77,7 @@
+     ∀ k : Nat, 2 ≤ k → K.params.θ * ((k : ℚ) + 1) < (k : ℚ) →
+-    ∃ i, ∀ ΔAC ΔFG : Time, 1 < ΔAC → 1 < ΔFG → ∃ r, (Sys F V).WitnessAt ΔAC ΔFG r ∧
++    ∃ i, ∀ ΔAC : Time, 1 < ΔAC → ∃ r, (Sys F V).WitnessAt ΔAC r ∧
+       (Sys F V).SleepyLive (shapeProgress F V) K cap i r ∧
+       ((Sys F V).pt r).AwakeAtMost k ∧ ProgressActive F K cap i 0 r.2
+-  outage : ∀ (ΔAC ΔFG : Time) (k : Nat), 1 < ΔAC → 1 < ΔFG →
+-    ∃ r T b₀ b₁, (Sys F V).WitnessAt ΔAC ΔFG r ∧
++  outage : ∀ (ΔAC : Time) (k : Nat), 1 < ΔAC →
++    ∃ r T b₀ b₁, (Sys F V).WitnessAt ΔAC r ∧
+     (Sys F V).Outage (shapeProgress F V).toExternal K T b₀ b₁ r ∧
+@@ -91,5 +90,5 @@
+   part of L0 `Realizable` (L0 has no proposers). -/
+-  badProposer : ∀ cap, (O.output cap).isSome → ∀ (ΔAC ΔFG g : Time), 1 < ΔAC → 1 < ΔFG →
+-    ΔFG ≤ (K.params.fgDelay : Time) * ΔAC → 0 ≤ g →
+-    ∃ i r, (Sys F V).WitnessAt ΔAC ΔFG r ∧
++  badProposer : ∀ cap, (O.output cap).isSome → ∀ (ΔAC g : Time), 1 < ΔAC →
++    0 ≤ g →
++    ∃ i r, (Sys F V).WitnessAt ΔAC r ∧
+       (Sys F V).HealthyLive (shapeProgress F V) K cap i g r ∧
+@@ -98,4 +97,4 @@
+   window). -/
+-  sleepyGrowth : ∀ cap i (ΔAC ΔFG : Time), 1 < ΔAC → 1 < ΔFG → ∃ r, (Sys F V).Valid r ∧
+-    ¬ (Sys F V).Excuse r ∧ ((Sys F V).pt r).env.ΔAC = ΔAC ∧ ((Sys F V).pt r).env.ΔFG = ΔFG ∧
++  sleepyGrowth : ∀ cap i (ΔAC : Time), 1 < ΔAC → ∃ r, (Sys F V).Valid r ∧
++    ¬ (Sys F V).Excuse r ∧ ((Sys F V).pt r).env.ΔAC = ΔAC ∧
+     (Sys F V).SleepyLive (shapeProgress F V) K cap i r ∧
+@@ -105,5 +104,5 @@
+   window). -/
+-  healthyGrowth : ∀ cap i (ΔAC ΔFG g : Time), 1 < ΔAC → 1 < ΔFG →
+-    ΔFG ≤ (K.params.fgDelay : Time) * ΔAC → 0 ≤ g → ∃ r, (Sys F V).Valid r ∧
+-    ¬ (Sys F V).Excuse r ∧ ((Sys F V).pt r).env.ΔAC = ΔAC ∧ ((Sys F V).pt r).env.ΔFG = ΔFG ∧
++  healthyGrowth : ∀ cap i (ΔAC g : Time), 1 < ΔAC →
++    0 ≤ g → ∃ r, (Sys F V).Valid r ∧
++    ¬ (Sys F V).Excuse r ∧ ((Sys F V).pt r).env.ΔAC = ΔAC ∧
+     (Sys F V).HealthyLive (shapeProgress F V) K cap i g r ∧
+@@ -113,5 +112,5 @@
+   /-- Growth, outage (L0 `Realizable.outageGrowth`). -/
+-  outageGrowth : ∀ (ΔAC ΔFG : Time) (k : Nat), 1 < ΔAC → 1 < ΔFG →
++  outageGrowth : ∀ (ΔAC : Time) (k : Nat), 1 < ΔAC →
+     ∃ r T b₀ b₁ u κ, (Sys F V).Valid r ∧ ¬ (Sys F V).Excuse r ∧
+-    ((Sys F V).pt r).env.ΔAC = ΔAC ∧ ((Sys F V).pt r).env.ΔFG = ΔFG ∧
++    ((Sys F V).pt r).env.ΔAC = ΔAC ∧
+     (Sys F V).Outage (shapeProgress F V).toExternal K T b₀ b₁ r ∧
+--- old/Spec/Shape/Compile.lean
++++ new/Spec/Shape/Compile.lean
+@@ -133,3 +133,3 @@
+   conflicts := S.conflicts
+-  isFGAtt := S.isFGAtt
++  slow := S.slow
+ 
+--- old/Spec/Shape/Shape.lean
++++ new/Spec/Shape/Shape.lean
+@@ -205,5 +205,4 @@
+   conflicts : ShapeObj pub.n skel.Kind Info Body → ShapeObj pub.n skel.Kind Info Body → Bool
+-  /-- The FG attestation objects (`Model.Protocol.isFGAtt`): delivered strictly before `ΔFG`.
+-  Default: none. -/
+-  isFGAtt : ShapeObj pub.n skel.Kind Info Body → Prop := fun _ => False
++  /-- The objects that the network may deliver late (`Model.Protocol.slow`). Default: none. -/
++  slow : ShapeObj pub.n skel.Kind Info Body → Prop := fun _ => False
+ 
