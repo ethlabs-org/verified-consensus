@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.DeadlineFra
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ParentSplit
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.ProposalHeight
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 public section
 
@@ -27,15 +28,7 @@ theorem deadline_proposer_resolved_or_empty {g : Time} (hh : HealthyRun r g) {i 
   have hle : evtTime r i ≤ r.2.horizon := by
     simpa only [evtTime, Model.Run.cutTime, hQ.1.1] using hit
   have hmargin := horizon_faults_below_intersection hh.2.2.2.1.1
-  have heq : ({a | r.2.point.HonestAt (r.2.key a) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ =
-      r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-    ext a
-    simp [EnvPoint.HonestAt]
-  have hrange : (↑(r.2.point.faultyAt r.2.horizon) : Set V) ⊆ Set.range r.2.key := by
-    rw [r.2.key.surjective.range_eq]
-    exact Set.subset_univ _
-  rw [heq, Set.ncard_preimage_of_injective_subset_range r.2.key.injective hrange,
-    Set.ncard_coe_finset] at hmargin
+  rw [honestKeys_compl_ncard] at hmargin
   have hV := proposal_read_walk_parent_viable hh.1 hQ.1 (by omega)
     ((Finset.card_le_card (r.2.faultyAt_mono hle)).trans_lt hmargin)
   obtain ⟨-, hframe, -, -, hparent, -⟩ := proposed_read_walk r hk hQ.1 hp hpk

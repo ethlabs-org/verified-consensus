@@ -85,7 +85,8 @@ theorem viable_or_named_above [Pr.fg.StockRule] (hr : st.Reachable acp₀) {Hs :
     obtain rfl : J' = st.J := hcoh.1 hJ' hJt (hJr.trans hKJ)
     rcases hcase with ⟨-, h0⟩ | ⟨hJh, hJT⟩
     · omega
-    obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := J_honest_att hr hq (H := 0) (by omega)
+    obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := J_honest_att hr
+        (certRows_of_card hr hq) (H := 0) (by omega)
     exact ⟨by omega, hJT, Y, hY, a, ha, haH, hah, haT⟩
   -- `Pb` at the height below the top is viable unless the justification is above it
   have atBelow : (st.σ Pb.root).h + 1 = st.hmax →
@@ -102,7 +103,7 @@ theorem viable_or_named_above [Pr.fg.StockRule] (hr : st.Reachable acp₀) {Hs :
         haT⟩
   -- the honest entry of the height below the top
   obtain ⟨Z, -, hZX, hZh, Y, hY, a, ha, haH, hah, haT⟩ :=
-    entry_att_of_lt hr hq hX (st.hmax - 1) (by omega) (by omega)
+    entry_att_of_lt hr (certRows_of_card hr hq) hX (st.hmax - 1) (by omega) (by omega)
   obtain ⟨E, hE, hEX, hEh, hET⟩ :=
     Goldilocks.Store.entry_at_height Pr ACP hr hX (h := st.hmax - 1) (by omega) (by omega)
   have hZT : (st.σ Z.root).Th = E.root := by

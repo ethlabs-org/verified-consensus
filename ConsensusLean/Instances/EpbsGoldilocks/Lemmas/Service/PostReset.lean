@@ -15,6 +15,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.Lemmas.Model.Laws
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 public section
 
@@ -104,30 +105,15 @@ theorem postReset_entry_lock (hv : (epbsSystem ep V).Valid r)
   intro y i _ _ _ _ st W hW hWh X hX hXW hXh hXT
   have hRC := resetCut_le_horizon hD
   have hfloor := highSourceFloor_of hv hnc hD hF
-  have hfault : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V :=
-    hD.2.2.1.2.1.1
   -- fewer than `q` validators are faulty at the horizon
-  let Hs : Set (Fin (Fintype.card V)) := {x | r.2.point.HonestAt (r.2.key x) r.2.horizon}
-  have hq : Hsᶜ.ncard < (Family.params (Reads.atCut r y i)).toParams.fg.q := by
-    have he : Hsᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-      ext x
-      simp [Hs, EnvPoint.HonestAt]
-    have hc : Hsᶜ.ncard = r.2.point.faultCount r.2.horizon := by
-      rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective,
-        Set.ncard_coe_finset]
-      · rfl
-      · rw [r.2.key.surjective.range_eq]
-        exact Set.subset_univ _
-    have hf' : 3 * r.2.point.faultCount r.2.horizon < Fintype.card V := by
-      exact_mod_cast (show (3 : ℚ) * r.2.point.faultCount r.2.horizon < Fintype.card V by
-        linarith only [hfault])
-    rw [hc]
-    change r.2.point.faultCount r.2.horizon < (2 * Fintype.card V + 2) / 3
-    omega
+  have hq : ({x | r.2.point.HonestAt (r.2.key x) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
+      (Family.params (Reads.atCut r y i)).toParams.fg.q :=
+    (healthy_fgShareBudget hD.2.2.1).meet.honestKeys
   have hr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y i)).1
   -- an honest row of `X`'s height naming `X`
   obtain ⟨Z, -, hZW, hZh, Y, hY, a, ha, haH, hah, haT⟩ :=
-    ProtocolBlocks.entry_att_of_lt hr hq hW (st.σ X.root).h (by omega)
+    ProtocolBlocks.entry_att_of_lt hr
+      (ProtocolBlocks.certRows_of_card hr hq) hW (st.σ X.root).h (by omega)
       (by change (st.σ X.root).h < (st.σ W.root).h; omega)
   have hZT : (st.σ Z.root).Th = X.root := by
     have hcoh := (Goldilocks.Store.accepted_tree _ _ _ _ hr).2.1

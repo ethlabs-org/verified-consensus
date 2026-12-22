@@ -55,6 +55,7 @@ import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # The Sleepy directed carry at one cast
 
@@ -87,23 +88,11 @@ theorem cast_root_compatible_with_origin (sleepy : SleepyRun r) {v : V} {j : Nat
   obtain ⟨st, hr, _, hfr, _, hhi, _, _, _⟩ := Family.castStore_in_cut hq ha
   have hsub := hhi.trans (store_subset_honestBlocks hv (Nat.succ_le_of_lt hj) hy)
   let H : Set (Fin (Fintype.card V)) := {i | r.2.point.HonestAt (r.2.key i) r.2.horizon}
-  have hF : Hᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-    ext i
-    simp [H, EnvPoint.HonestAt]
-  have hcard : Hᶜ.ncard = r.2.point.faultCount r.2.horizon := by
-    rw [hF, Set.ncard_preimage_of_injective_subset_range r.2.key.injective,
-      Set.ncard_coe_finset]
-    · rfl
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
   have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   have h0 := laws.cutTime_zero ▸ (laws.cutTime_mono 0 (j + 1) (Nat.zero_le _) hj).trans
     (laws.cutTime_le_horizon (j + 1) hj)
-  have hquorum : Hᶜ.ncard < (Family.params (Reads.atCut r v (j + 1))).toParams.fg.q := by
-    rw [hcard]
-    change r.2.point.faultCount r.2.horizon < (2 * Fintype.card V + 2) / 3
-    have := sleepy_faults_half sleepy h0
-    omega
+  have hquorum : Hᶜ.ncard < (Family.params (Reads.atCut r v (j + 1))).toParams.fg.q :=
+    (sleepy_fgMeetBudget sleepy h0).honestKeys
   obtain ⟨hFm, hJm, hFJ, ⟨B, hB, hBJ, _⟩, _⟩ := Goldilocks.Store.cache_invariants _ _ _ st hr
   obtain ⟨E, hE, hEr, hEB, hentry⟩ := ProtocolBlocks.J_entry_of_reachable hr hB
   have huniq := (Goldilocks.Store.accepted_tree _ _ _ _ hr).2.1.1
@@ -117,7 +106,8 @@ theorem cast_root_compatible_with_origin (sleepy : SleepyRun r) {v : V} {j : Nat
         have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨v⟩
         obtain ⟨i, hi, t, o, hs, ho, hm⟩ := held_att_released_before hv hn (hhi hW) hbW hon
         exact hb (hbJ ▸ compatible_of_attestation_before_cast sleepy.1 hP hg hs ho hm hi hon)
-      have h := (ProtocolBlocks.entry_kept hr hquorum hrow hEB hJh).1
+      have h := (ProtocolBlocks.entry_kept hr
+          (ProtocolBlocks.certRows_of_card hr hquorum) hrow hEB hJh).1
       have hlt := ProtocolBlocks.hj_lt_h hr hB
       omega
   have hCB := honestChildBinds_iff.mpr (honestChildBinds_of_run hv sleepy.1.2)
@@ -2030,8 +2020,8 @@ theorem sleepy_votesBefore (sleepy : SleepyRun r) (svc : ACServiceBefore r r.2.h
     (fun hold => older_origin_view_certificate sleepy svc hVotes hx hold hq ha hy hF)
     (sleepy_committee_faults sleepy s)
   have h0 := (cutTime_le hv (Nat.zero_le (k + 1)) (head_cast_sends hv hq ha).1.2.1).trans hjb
-  have hhalf := sleepy_faults_half sleepy h0
-  have hFault : r.2.point.faultCount r.2.horizon < (2 * Fintype.card V + 2) / 3 := by omega
+  have hFault : r.2.point.faultCount r.2.horizon < (2 * Fintype.card V + 2) / 3 :=
+    (fgMeetBudget_unit _).mp (sleepy_fgMeetBudget sleepy h0)
   refine cast_above_origin_of_domain sleepy.1 hq ha hy hCover hA hem hlocks
     (origin_domain_of_full_checks sleepy.1 svc hc (hcs ▸ hs) hxc hq ha hy hjb hF hFault hKeep
       (fun Y hY att hatt hh hn =>

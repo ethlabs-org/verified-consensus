@@ -15,6 +15,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointCarry
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # The early restored cast's frozen line, by the height of the origin's block
 
@@ -248,16 +249,10 @@ theorem restored_early_timing_mid
   have hinj := honestBlocks_root_inj clean
   let tc := r.2.cutTime (i + 1)
   let H : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) tc}
-  have hqF : Hᶜ.ncard < (Family.params (Reads.atCut r (r.2.key v.signer) i)).toParams.fg.q := by
-    have hEq : Hᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt tc) : Set V) := by
-      ext k
-      simp [H, EnvPoint.HonestAt]
-    rw [hEq, Set.ncard_preimage_of_injective_subset_range r.2.key.injective, Set.ncard_coe_finset]
-    · have htrace := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r clean.1
-      exact outage_fg_faults_lt hout (htrace.cutTime_mono 0 (i + 1) (Nat.zero_le _) hi.1)
-        (htrace.cutTime_le_horizon (i + 1) hi.1)
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
+  have htrace := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r clean.1
+  have hqF : Hᶜ.ncard < (Family.params (Reads.atCut r (r.2.key v.signer) i)).toParams.fg.q :=
+    (outage_fgMeetBudget hout (htrace.cutTime_mono 0 (i + 1) (Nat.zero_le _) hi.1)
+      (htrace.cutTime_le_horizon (i + 1) hi.1)).honestKeys
   have hTargets : ∀ Y ∈ st.tree, ∀ row ∈ Y.fgPayload, row.val ∈ H → 0 < row.h →
       ∀ E ∈ st.tree, E.root = row.T → st.Anc E Bx ∨ st.Anc Bx E := by
     intro Y hY row hrow hrowH _ E hE hEr
@@ -338,7 +333,8 @@ theorem restored_early_timing_mid
     subst hJJ
     rcases hcase with ⟨-, h0⟩ | ⟨hJh, -⟩
     · omega
-    obtain ⟨Y, hY, a, ha, haH, ha0, haT⟩ := J_honest_att hr hqF (H := 0) (by omega)
+    obtain ⟨Y, hY, a, ha, haH, ha0, haT⟩ := J_honest_att hr
+        (certRows_of_card hr hqF) (H := 0) (by omega)
     exact ⟨by omega, Y, hY, a, ha, haH, ha0, haT⟩
   by_cases hA : st.Anc Bx W ∧ (st.hmax ≤ (st.σ W.root).h ∨
       (st.hj + 1 = st.hmax ∧ st.Anc st.J W))
@@ -348,7 +344,7 @@ theorem restored_early_timing_mid
     have hWH := hHon hW
     rcases hcase with hWh | ⟨hj, hJW⟩
     · obtain ⟨Z, hZ, hZW, hZh, Y, hY, a, ha, haH, hah, haT⟩ :=
-        entry_att_of_lt hr hqF hW (st.hmax - 1) (by omega) (by omega)
+        entry_att_of_lt hr (certRows_of_card hr hqF) hW (st.hmax - 1) (by omega) (by omega)
       obtain ⟨Z', hZ', hZ'W, hZ'h, hZ'T⟩ :=
         Goldilocks.Store.entry_at_height _ _ hr hW (h := st.hmax - 1) (by omega) (by omega)
       have hTh : (st.σ Z.root).Th = Z'.root := by
@@ -372,7 +368,8 @@ theorem restored_early_timing_mid
       by_cases hBxW : st.Anc Bx W
       · exact hA ⟨hBxW, Or.inl hWh⟩
       · obtain ⟨Z, hZ, hZW, hZh, Y, hY, a, ha, haH, hah, haT⟩ :=
-          entry_att_of_lt hr hqF hW ((st.σ Bx.root).h + 1) (by omega) (by omega)
+          entry_att_of_lt hr
+            (certRows_of_card hr hqF) hW ((st.σ Bx.root).h + 1) (by omega) (by omega)
         obtain ⟨Z', hZ', hZ'W, hZ'h, hZ'T⟩ := Goldilocks.Store.entry_at_height _ _ hr hW
           (h := (st.σ Bx.root).h + 1) (by omega) (by omega)
         have hTh : (st.σ Z.root).Th = Z'.root := by

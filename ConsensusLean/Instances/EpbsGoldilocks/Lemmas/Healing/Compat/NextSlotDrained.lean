@@ -43,6 +43,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import ConsensusLean.Lemmas.Model.Laws
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Positivity
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # Next-slot fast locks are comparable with an honest proposal, in a drained run
 
@@ -273,32 +274,14 @@ theorem highLock_F_split (hv : (epbsSystem ep V).Valid r) [Nonempty V]
       exact h
   -- fewer than `2q − n`, so fewer than `q`, validators are faulty at the horizon
   let Hs : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
-  have hf' : 3 * r.2.point.faultCount r.2.horizon < Fintype.card V := by
-    have hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V :=
-      hD.2.2.1.2.1.1
-    exact_mod_cast (show (3 : ℚ) * r.2.point.faultCount r.2.horizon < Fintype.card V by
-      linarith only [hf])
-  have hc : Hsᶜ.ncard = r.2.point.faultCount r.2.horizon := by
-    have he : Hsᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-      ext k
-      simp [Hs, EnvPoint.HonestAt]
-    rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective,
-      Set.ncard_coe_finset]
-    · rfl
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
   have hV : Hsᶜ.ncard < 2 * (Family.params (Reads.atCut r y i)).toParams.fg.q -
-      (Family.params (Reads.atCut r y i)).toParams.n := by
-    rw [hc]
-    change r.2.point.faultCount r.2.horizon <
-      2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V
-    omega
-  have hq : Hsᶜ.ncard < (Family.params (Reads.atCut r y i)).toParams.fg.q := by
-    rw [hc]
-    change r.2.point.faultCount r.2.horizon < (2 * Fintype.card V + 2) / 3
-    omega
+      (Family.params (Reads.atCut r y i)).toParams.n :=
+    (healthy_fgShareBudget hD.2.2.1).honestKeys
+  have hq : Hsᶜ.ncard < (Family.params (Reads.atCut r y i)).toParams.fg.q :=
+    (healthy_fgShareBudget hD.2.2.1).meet.honestKeys
   by_cases hhighJ : resetHeight r g + 1 ≤ S.hj
-  · obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hR hq hhighJ
+  · obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hR
+      (ProtocolBlocks.certRows_of_card hR hq) hhighJ
     obtain ⟨j', hj', t, o, hso, ho, hom⟩ := held_att_released hv hn0 hY ha haH
     have hL := heldStatusLine_of_highLock hv hnc hD hAdm hl hn hnz hsz hXH hXr hil.le hiz
     obtain ⟨T, hT, hTr, hcase⟩ := heldStatusLine_iff.mp hL j' hj' _ t o hso ho haH a hom hah
@@ -330,10 +313,9 @@ theorem highLock_F_split (hv : (epbsSystem ep V).Valid r) [Nonempty V]
           exact Or.inl (left (honest_anc_of_held_anc' hv hnc hXH hFZ))
   · have hR₂ := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r x i')).1
     exact Or.inl (left (Goldilocks.Anc.mono (store_subset_honestBlocks hv hi' hx)
-      (ProtocolBlocks.F_anc_of_hj_lt_of_safe hR hR₂ hcoh (hheld y i) (hheld x i') hV
-        (fun a b ha hb hav => FGProjection.RunCuts.held_atts_not_slashable r hv
-          (S := HeldBlocks r) (fun _ h => h) (let ⟨Y, hY, h⟩ := ha; ⟨Y, hheld y i hY, h⟩)
-          (let ⟨Y, hY, h⟩ := hb; ⟨Y, hheld x i' hY, h⟩) hav) hX (by omega))))
+      (ProtocolBlocks.F_anc_of_hj_lt_of_safe hR hR₂ hcoh (hheld y i) (hheld x i')
+        (FGProjection.RunCuts.certsAgreeWith_of_held r hv hR hR₂ (hheld y i) (hheld x i') hV)
+        hX (by omega))))
 
 set_option backward.isDefEq.respectTransparency false in
 /-- **`NextSlotFastCarry` at an honest proposal, in an admissible run drained at its slot.** A

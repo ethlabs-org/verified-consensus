@@ -2,6 +2,8 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Coherent
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Unforgeable
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Reads
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
@@ -154,6 +156,18 @@ theorem held_atts_not_slashable (hv : (epbsSystem ep V).Valid r)
     (j + l + 1)
   exact FG.client_safety _ a.val inputs hin a (hrun j (by omega) a hj) b
     (hrun l (by omega) b hl) hab
+
+/-- **The certificates of two held stores agree** when fewer than `2q − n` keys are not honest at
+the horizon. -/
+theorem certsAgreeWith_of_held (hv : (epbsSystem ep V).Valid r) {hn : 0 < (pubOf r.1).n}
+    {acp₀ : Header (Fintype.card V)}
+    {S₁ S₂ : Store (sp ep r.1 hn).toParams (Header (Fintype.card V))}
+    (hR₁ : S₁.Reachable acp₀) (hR₂ : S₂.Reachable acp₀) (h₁ : S₁.tree ⊆ HeldBlocks r)
+    (h₂ : S₂.tree ⊆ HeldBlocks r)
+    (hV : ({k | r.2.point.HonestAt (r.2.key k) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
+      2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V) : S₁.CertsAgreeWith S₂ :=
+  ProtocolBlocks.certsAgreeWith_of_safe hR₁ hR₂ hV fun _ _ ⟨A, hA, ha⟩ ⟨C, hC, hb⟩ hk =>
+    held_atts_not_slashable r hv subset_rfl ⟨A, h₁ hA, ha⟩ ⟨C, h₂ hC, hb⟩ hk
 
 end Consensus.EpbsGoldilocks.FGProjection.RunCuts
 

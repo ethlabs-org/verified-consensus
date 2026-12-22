@@ -37,6 +37,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.FrameHeaders
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ChildBinds
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # Viability at a Sleepy deadline cast
 
@@ -86,26 +87,12 @@ private theorem castStore_line (hrun : SleepyRun r) {v : V} {j : Nat}
     obtain rfl : C = Z := hinj1 hC (hhi hZ) hCr
     exact hanc Y hY C hZ hYC
   refine ⟨?_, fun Y hY a ha haH _ E hE hEr => ?_⟩
-  · let Hs : Set (Fin (Fintype.card V)) := {x | r.2.point.HonestAt (r.2.key x) r.2.horizon}
-    have he : Hsᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-      ext x
-      simp [Hs, EnvPoint.HonestAt]
-    have hc : Hsᶜ.ncard = r.2.point.faultCount r.2.horizon := by
-      rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective,
-        Set.ncard_coe_finset]
-      · rfl
-      · rw [r.2.key.surjective.range_eq]
-        exact Set.subset_univ _
-    have h0 : 0 ≤ r.2.horizon := by
+  · have h0 : 0 ≤ r.2.horizon := by
       have hlaws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
       have h1 : r.2.cutTime 0 ≤ r.2.cutTime (j + 1) := hlaws.cutTime_mono 0 (j + 1) (by omega) hjl
       have h2 : r.2.cutTime (j + 1) ≤ r.2.horizon := hlaws.cutTime_le_horizon (j + 1) hjl
       exact (show (0 : Time) ≤ r.2.cutTime 0 from le_refl 0).trans (h1.trans h2)
-    have hf2 := sleepy_faults_half hrun h0
-    change Hsᶜ.ncard < _
-    rw [hc]
-    change r.2.point.faultCount r.2.horizon < (2 * Fintype.card V + 2) / 3
-    omega
+    exact (sleepy_fgMeetBudget hrun h0).honestKeys
   · obtain ⟨j', hj', t, o, hs, ho, hom⟩ := held_att_released_before hv
       (Fintype.card_pos_iff.mpr ⟨v⟩) (hhi hY) ha haH
     rcases nodesComparable_iff.mp (released_row_comparable hrun hP hgb (attest_locks_anchored hv)
@@ -126,7 +113,8 @@ theorem castFrame_viable_above (hrun : SleepyRun r) {v : V} {j : Nat}
   rw [hf] at hX ⊢
   obtain ⟨X₀, ⟨hX₀, hFX₀⟩, rfl⟩ := hX
   obtain ⟨hq', hT⟩ := castStore_line hrun hjl hvh hhi hanc hX₀ hP hgb
-  obtain ⟨-, -, W, hW, hWv, hXW⟩ := ProtocolBlocks.mem_viableTree_of_line hr hq' 0 (Pb := X₀)
+  obtain ⟨-, -, W, hW, hWv, hXW⟩ := ProtocolBlocks.mem_viableTree_of_line hr
+      (ProtocolBlocks.certRows_of_card hr hq') 0 (Pb := X₀)
     hT hX₀ hFX₀ .refl (by have := ProtocolBlocks.hj_lt_h hr hX₀; omega)
   exact ⟨eraseBlock W, ⟨W, ⟨hWv.1, hWv.2.1⟩, rfl⟩, ⟨W, hWv, rfl⟩,
     anc_erase (Φ := st.toFrame) hXW⟩
@@ -272,20 +260,8 @@ theorem deadline_sharedViable_sleepy (hrun : SleepyRun r) (hsvc : ACServiceBefor
   -- fewer than an FG quorum are faulty at the horizon
   let Hs : Set (Fin (Fintype.card V)) := {x | r.2.point.HonestAt (r.2.key x) r.2.horizon}
   have hq' : Hsᶜ.ncard < (Family.params (Reads.atCut r v i)).toParams.fg.q := by
-    have he : Hsᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-      ext x
-      simp [Hs, EnvPoint.HonestAt]
-    have hc : Hsᶜ.ncard = r.2.point.faultCount r.2.horizon := by
-      rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective,
-        Set.ncard_coe_finset]
-      · rfl
-      · rw [r.2.key.surjective.range_eq]
-        exact Set.subset_univ _
     have h0 : 0 ≤ r.2.horizon := (evtTime_nonneg hv j).trans hjH
-    have hf2 := sleepy_faults_half hrun h0
-    rw [hc]
-    change r.2.point.faultCount r.2.horizon < (2 * Fintype.card V + 2) / 3
-    omega
+    exact (sleepy_fgMeetBudget hrun h0).honestKeys
   -- honest targets of either store are anchored, hence pairwise compatible
   have hanch : ∀ Y, (Y ∈ P.tree ∨ Y ∈ S.tree) → ∀ a ∈ Y.fgPayload, a.val ∈ Hs →
       ∃ x, (x = ⟨ep.genesisRoot, .pending⟩ ∨ EventWithin r (j + 1) x) ∧
@@ -424,21 +400,9 @@ theorem proposal_finalized_viableTree_sleepy (hrun : SleepyRun r) (hfr : Anchore
   -- fewer than an FG quorum are faulty at the horizon
   let Hs : Set (Fin (Fintype.card V)) := {x | r.2.point.HonestAt (r.2.key x) r.2.horizon}
   have hq' : Hsᶜ.ncard < (Family.params (Reads.atCut r v i)).toParams.fg.q := by
-    have he : Hsᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-      ext x
-      simp [Hs, EnvPoint.HonestAt]
-    have hc : Hsᶜ.ncard = r.2.point.faultCount r.2.horizon := by
-      rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective,
-        Set.ncard_coe_finset]
-      · rfl
-      · rw [r.2.key.surjective.range_eq]
-        exact Set.subset_univ _
     have h0 : 0 ≤ r.2.horizon :=
       (evtTime_nonneg hv i).trans (hlaws.cutTime_le_horizon (i + 1) hil)
-    have hf2 := sleepy_faults_half hrun h0
-    rw [hc]
-    change r.2.point.faultCount r.2.horizon < (2 * Fintype.card V + 2) / 3
-    omega
+    exact (sleepy_fgMeetBudget hrun h0).honestKeys
   have hT : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, a.val ∈ Hs → 0 < a.h →
       ∀ E ∈ st.tree, E.root = a.T → st.Anc E st.F ∨ st.Anc st.F E := by
     intro Y hY a ha haH _ E hE hEr
@@ -463,7 +427,8 @@ theorem proposal_finalized_viableTree_sleepy (hrun : SleepyRun r) (hfr : Anchore
         (honest_anc_of_run hv hnc (hsub hE) (hsub hF) h) hF)
     · exact Or.inr (ProtocolBlocks.anc_of_anc_universe hr hcoh hsub
         (honest_anc_of_run hv hnc (hsub hF) (hsub hE) h) hE)
-  obtain ⟨-, -, W, hW, hWv, hFW⟩ := ProtocolBlocks.mem_viableTree_of_line hr hq' 0 (Pb := st.F)
+  obtain ⟨-, -, W, hW, hWv, hFW⟩ := ProtocolBlocks.mem_viableTree_of_line hr
+      (ProtocolBlocks.certRows_of_card hr hq') 0 (Pb := st.F)
     hT hF .refl .refl (by have := ProtocolBlocks.hj_lt_h hr hF; omega)
   change (eraseFrame L.node.fg.toFrame).F ∈
     (eraseFrame L.node.fg.toFrame).viableTree (eraseFrame L.node.fg.toFrame).tree
