@@ -189,30 +189,65 @@ count, and a check for `Set.ncard` does not see it. So lane 0 also adds a health
 same service premises, with `FaultyFail`, `HonestPass`, `CertsAgree` and `SameEntry` in its place, as `HealthyRun` in
 Goldilocks' `Growing/Obligations/Queries/HealthyRun` (`work/fradamt/healthy-queries`). The stock premise implies it.
 
-Dynasties need one result under that premise, for any quorum rule: the conclusion of `HealthyReadPoint.finalized`,
-unchanged. `requested` follows from it (`epbs_honestFinal`, `Lemmas/Dynasty/HonestFinal` on
-`work/fradamt/changing-set`). Its route is `final_read_of_window` (`Proofs/Correct/HealthyLive`),
-`finalized_window_onChain` and `final_window_covered` (`Lemmas/Healthy/Finalized`), which take `CertsAgree` in
-place of a count, and `final_window_of_anchor_parents`, which asks for `q ≤ S.card`.
+Which results dynasties need under that premise is in the next section.
 
-## Open rows for ePBS with dynasties
+## What the dynasty theorem needs from the lanes
 
-Accountability, `included` and `read` are proved. The rest is open. The owners are not named yet.
+Goldilocks with dynasties is proved (`goldilocksDynastyCorrect`, `work/fradamt/healthy-queries`, ee19020337). Its
+regime rows come from five theorems that hold for every quorum rule, in `Growing/Obligations/Concrete/Endpoint.lean`.
+**The lanes deliver the same five for ePBS, and two more**, each for one run `r` of `epbsSystem ep V`, with
+`CleanRun r` and `3 * ep.fgSlots ≤ ep.timeout`. None may use the stock rule, a number of faulty validators, or the
+system's `Healthy` (which contains such a number). `S`, `K` and `P` stand for `epbsSystem ep V`, `epbsContract ep`
+and `epbsProgress ep V`.
 
-| row | lane | needs |
+The premise about the rule is one of these two, and nothing else:
+
+- `FaultyFail (runTrace r.2 hn) (honestAt r.2) r.2.horizon` for the sleepy and outage rows;
+- `HealthyFacts r g` for the healthy rows, a structure that lane 0 adds: synchrony from `g`, every honest
+  validator awake from `max g 0` to the horizon, the bound on the FG delay, the committee bound, and
+  `QuorumFacts (runTrace r.2 hn) (honestAt r.2) r.2.horizon`. The model is
+  `Milestones/Statements/Generic/EngineTransport` in Goldilocks.
+
+| # | theorem | lane | further premises | conclusion |
+|---|---|---|---|---|
+| 1 | `healthyLive_of_facts` | 2 | `HealthyFacts r g`; `S.prog P K cap X (S.ready K g r) r.2.horizon r` | the row `Behaviour.healthyLive` on `r`, for every output |
+| 2 | `healedSafe_of_facts` | 1, then 5 | `HealthyFacts r g`; `S.prog P K cap X (S.ready K g r) (S.heal K cap X g r) r`; `cap ≠ .final` | ready reads are safe from `S.heal K cap X g r` |
+| 3 | `sleepySafe_of_faultyFail` | 4 | `S.Sleepy P.toExternal K r`; `FaultyFail`; `cap ≠ .final` | ready reads are safe from 0 |
+| 4 | `sleepyLive_of_faultyFail` | 4 | the same, and `S.prog P K cap X 0 r.2.horizon r` | liveness from 0 |
+| 5 | `persists_of_faultyFail` | 3 | `S.Outage P.toExternal K T b₀ b₁ r`; `FaultyFail` | the stable read at `T` is protected from the recovery point |
+| 6 | `anchorWindow_of_facts` | 2 | `HealthyFacts r g`; `S.prog P K .final X (S.ready K g r) r.2.horizon r` | `AnchorWindow r g X`, below |
+| 7 | `healedFrom_of_facts` | 1 | `HealthyFacts r g`; `S.prog P K .available X (S.ready K g r) (S.heal K .available X g r) r`; the heal point is within the horizon | `HealedFrom r u r.2.horizon` for every slot `u` with `S.heal K .available X g r ≤ slotStart r u` |
+
+**6 extends `HealthyReadPoint.finalized`.** Its proof already has what is added. `AnchorWindow r g X` says: for every
+slot `s > 0` after the final heal point whose four anchor slots `s + j·fgSlots` have ready honest proposers, there
+are `HonestProposal`s `B` of slot `s` and `D` of slot `s + 3·fgSlots`, and
+
+- an honest node that holds `D` at some cut, with `Anc B D` in its store and the height of `B` plus 3 at most the
+  height of `D` (this is the conclusion of `final_window_of_own_accepts`);
+- `B.root ≠ ep.genesisRoot`, and the proposer of `B` is ready at the start of `s`;
+- for every `T` from one delay after `D`'s slot to the horizon, `B` is on the finalized chain of every reader that is
+  ready at `T` (the conclusion of `HealthyReadPoint.finalized`).
+
+The route of 6 is `final_read_of_window` (`Proofs/Correct/HealthyLive`), `finalized_window_onChain` and
+`final_window_covered` (`Lemmas/Healthy/Finalized`), which take `CertsAgree` in place of a count, and
+`final_window_of_anchor_parents`, which asks for `q ≤ S.card`. The route of 2 is `healedSafe_of_readPoint`
+(`Proofs/Correct/HealedSafe`), with the internal height below its reset.
+
+`requested`, `FreshFinal` and `effective` follow from 6 and 7. **7 is `heal_after_reset` at the reset of
+`ResetHealBudgetSupply`**, so it is available as soon as lane 1 has both without the count.
+
+The dynasty owner writes the definition of `AnchorWindow` and the proofs from 6 and 7, on `work/fradamt/epbs-dynasty`.
+
+## Rows of ePBS with dynasties
+
+| row | owner | needs |
 |---|---|---|
-| `nonFraming` | 6 | |
-| `nested` | 6 | |
-| `finalMonotone` | 6 | the general theorem exists and is not instantiated |
-| `healthyLive` | 2 | the healthy premise without the count |
-| `sleepySafe`, `sleepyLive` | 4 | |
-| `healedSafe` | 1, then 5 | the internal height and `ResetHealBudgetSupply`; `healedSafe_of_readPoint` (`Proofs/Correct/HealedSafe`) for any quorum rule |
-| `persists` | 3 | M3 before it |
-| `requested` | 6 | `AnchorFinalized`, from the conclusion of `HealthyReadPoint.finalized` |
-| `effective` | 6 | |
-| `Occurs`, `ChangesOccur` | 6 | a run that realizes them |
-
-The lane of a row is where its main proof is. Lane 6 assembles them all.
+| `finalAccountable`, `included`, `read` | proved, on `work/fradamt/changing-set` | |
+| `nonFraming`, `nested`, `finalMonotone`, `Occurs` | design thread, on `work/fradamt/epbs-dynasty-rows` | |
+| `healthyLive`, `healedSafe`, `sleepySafe`, `sleepyLive`, `persists` | dynasty owner | theorems 1 to 5 |
+| `requested`, `effective` | dynasty owner | theorems 6 and 7 |
+| `HealthyFacts` and `FaultyFail` from the bound on the tables | dynasty owner | `HealthyFacts` of lane 0 |
+| `ChangesOccur`, assembly | dynasty owner | a run that realizes the changes; all rows |
 
 The hand-over milestone (Goldilocks' `GoldilocksContinues`) is outside the dynasty theorem. An ePBS version of it is
 optional later work and belongs to no lane.
