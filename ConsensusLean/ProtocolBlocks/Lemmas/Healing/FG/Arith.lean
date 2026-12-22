@@ -3,9 +3,9 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Run
 import ConsensusLean.Lemmas.Tactic.Linarith
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Healing/Arith.lean`
--/
+/-! The arithmetic of the healing cut `cutZ` on the slot grid: its slot (`cutZ_eq`), its bounds
+around `gbar` (`cutZ_le`, `lt_cutZ`, `cutZ_add_lt_ready_add`) and `gbar` below every time past it
+(`gbar_le_of_cutZ_le`). The Goldilocks proofs use these declarations directly. -/
 
 public section
 

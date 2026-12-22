@@ -12,7 +12,6 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
 import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.ChainRows
 import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Client
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Quorum
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FGProjection
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.FinalityPair
@@ -24,23 +23,21 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.O
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Reset
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Store
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.HeldSafety
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.Deadline
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Settle
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Ancestry
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameKey
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.Healing
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SelectedQuorum
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameWindowCore
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.StoreCache
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Deadline
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ProposalCrosses
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.RecordsCore
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Source
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.CallLag
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AcquireClient
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameLag
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
 
 public section
 
@@ -1454,7 +1451,7 @@ private theorem F_anc_of_hj_lt_at
     (hlt : (tr.state y i).fg.hj < ((tr.state y i).fg.σ B.root).h) :
     (tr.state y i).fg.Anc (tr.state y i).fg.F B :=
   have hR := hrun.reachable_at ht hle hy
-  Healing.Store.F_anc_of_hj_lt_of_safe hR hR
+  ProtocolBlocks.F_anc_of_hj_lt_of_safe hR hR
     (Goldilocks.Store.accepted_tree _ _ _ _ hR).2.1 subset_rfl subset_rfl
     (hf.agreeWith ⟨t, ht, le_rfl, hle, hy, hB⟩ ⟨t, ht, le_rfl, hle, hy, hB⟩) hB hlt
 
@@ -1473,11 +1470,11 @@ private theorem hj_ge_of_lock_at
   have hR := hrun.reachable_at ht hlek hy
   by_contra hlt
   have hlt' : (tr.state y k).fg.hj < ((tr.state y k).fg.σ B.root).h := by
-    have := Healing.Store.hj_lt_h hR hB
+    have := ProtocolBlocks.hj_lt_h hR hB
     omega
   have hFB := F_anc_of_hj_lt_at hrun ht hlek hy hf hB hlt'
-  obtain ⟨E, hE, hEr, hEB, -⟩ := Healing.Store.J_entry_of_reachable hR hB
-  have hEh := Healing.Store.J_height_le hR hB hE hEr
+  obtain ⟨E, hE, hEr, hEB, -⟩ := ProtocolBlocks.J_entry_of_reachable hR hB
+  have hEh := ProtocolBlocks.J_height_le hR hB hE hEr
   have hjm := hrun.jmax_at ht hlek hy B hB E hE hEr
   obtain ⟨-, hcoh, -, hgen⟩ := Goldilocks.Store.accepted_tree _ _ _ _ hR
   rcases Anc.total hcoh hFB hEB with hFE | hEF
@@ -1513,7 +1510,7 @@ private theorem lock_root_eq_J_at
   have hR := hrun.reachable_at ht hle hy
   obtain ⟨-, -, -, ⟨Bj, hBjt, hBjJ, hBjhj⟩, -⟩ :=
     Goldilocks.Store.cache_invariants _ _ _ _ hR
-  have he := Goldilocks.Store.J_eq_of_hj_eq_of_safe hR hR
+  have he := ProtocolBlocks.J_eq_of_hj_eq_of_safe hR hR
     (hf.agreeWith ⟨t, ht, le_rfl, hle, hy, hB'⟩ ⟨t, ht, le_rfl, hle, hy, hB'⟩) hB' hBjt (by omega)
   exact hBJ.symm.trans (he.trans hBjJ)
 
@@ -1558,9 +1555,9 @@ private theorem lock_free_or_entry_of_frame_at
   have hr := hrun.reachable_at ht hle hy
   obtain ⟨⟨-, hETh⟩, hEh, hEC⟩ := hE
   obtain ⟨-, hJm, -, ⟨Bj, hBj, hBjJ, hBjhj⟩, -⟩ := Goldilocks.Store.cache_invariants _ _ _ _ hr
-  have hJh := Healing.Store.J_height_le hr hBj hJm hBjJ.symm
+  have hJh := ProtocolBlocks.J_height_le hr hBj hJm hBjJ.symm
   have hJCh := Healing.h_le_of_store_anc hr hJC
-  obtain ⟨E', hE', hE'r, -, hE'g⟩ := Healing.Store.J_entry_of_reachable hr hBj
+  obtain ⟨E', hE', hE'r, -, hE'g⟩ := ProtocolBlocks.J_entry_of_reachable hr hBj
   have hE'J : E' = (tr.state y k).fg.J := by
     have h1 : (tr.state y k).fg.blocks E'.root = some E' := hE'
     have h2 : (tr.state y k).fg.blocks (tr.state y k).fg.J.root = some (tr.state y k).fg.J := hJm

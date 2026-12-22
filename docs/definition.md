@@ -64,6 +64,12 @@ signs in each role, what runs at a tick and at a delivery, and the node's handle
 slot grid, each slot's proposer role and the committee the regimes watch. `goldilocksAdvert A` holds the numbers and
 the leader patterns.
 
+The assumption set `A` is a `ContractAssumptions S`. With signing and release gaps 0 and deep sources
+off, its timing conditions are `fgSlots ≥ 2` and `3·fgSlots ≤ δ_t`. In general the signing and release waits are bounded by gaps `G` and `R`
+(`sign_liveness`, `release_liveness`), the timeout satisfies `3·finalSlots ≤ δ_t` with
+`finalSlots = ⌈(4·fgSlots + R + G)/4⌉` (`ContractAssumptions.finalSlots`), and with deep sources on the depth meets
+`deep_final`.
+
 The proof goes through the shape layer, which a reader of the headline can skip. The generic statement
 `ObligationsSufficient` below, applied to the endpoint `MeetsObligations` without its profile label (`.2`), gives the
 system-level `CorrectProtocol` of the compiled shape. `correct_iff_compiled` carries that to `goldilocksFamily S`, which
@@ -802,10 +808,18 @@ faults.
 - **PKI:** one key per validator, known to all.
 - **Credentials:** the deployed membership mechanism is sound for the
   selection.
-- **Signatures:** unforgeable, binding key and role.
+- **Signatures:** unforgeable, binding key, role, content and the ordered list of carried objects. Every delivered
+  object whose signer is still honest equals one that signer released earlier, attachments included
+  (`Run.Unforgeable` compares whole objects).
 - **Delivery:** the network rule above, for honest releases, including
   honest re-releases of adversarial objects, and for transactions (inboxes
   survive restarts).
+- **Attachments:** when the network rule owes a delivery, its one deadline covers the whole object, whatever it
+  carries; neither size nor count is bounded (`Obj.carried`, `CommLog.Delivers`). An ePBS node's votes, envelopes and
+  proposals carry every signed object in its seen record when it creates them (`transition`, `release` and `act` in
+  `Instances/EpbsGoldilocks/Spec/Family.lean`); its FG attestations carry nothing. The block-forwarding wrappers of both
+  protocols nest the sender's own wrapper of the parent, back to the child of genesis (`queueAccepted` in that file and
+  in `Instances/Goldilocks/AsChainShape.lean`).
 - **Raw arrivals:** each delivery enters the protocol's total `process` handler
   and the communication log, regardless of dependency readiness or consensus
   admission. Buffering and retries belong to the protocol; `seen` is durable
