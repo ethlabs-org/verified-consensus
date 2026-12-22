@@ -262,7 +262,8 @@ noncomputable def dutyStepLog (y : V) (nd : EngineNode ep E) (d : Duty) :=
   let P := Model.protoOf (epbsFamily ep) E
   if ρ.ownKey y ∈ ρ.sel (P.role d) then
     let a := actLog nd.st d
-    let b := releaseAllLog ρ y (some d) ⟨a.1.1, nd.seen⟩ (ρ.signedCandidate y d a.1.2)
+    let b := releaseAllLog ρ y (some d) ⟨a.1.1, nd.seen⟩
+      (ρ.signedCandidate y d (a.1.2.map Wire.withRole))
     (b.1, a.2 ++ b.2)
   else ((nd, []), [])
 

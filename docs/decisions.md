@@ -94,7 +94,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   public parameters. The generic progress and realizability proofs need only a positive slot length, not scaling
   or divisibility by the delay.
 - **Ordered duty batches.** A selected protocol duty returns an ordered list of candidates, each signed by its own
-  key in the candidate's role (`candidateRole`, by default the duty's role; §"Committee modelling"). `releaseAll`
+  key in the role that the duty returned with it (`act`; §"Committee modelling"). `releaseAll`
   checks each candidate against the holdings left by the successful earlier
   candidates; a rejection does not retry or reorder the batch. This permits a same-event parent-wrapper
   publication before the child that carries it. Shape `pollBatch` defaults to the optional poll as a zero-or-one
@@ -694,16 +694,16 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   (`goldilocks S`, for every `S : Setup` with the stock quorum rule). Source contract assumptions
   and coefficients retain their original setup index; stock query consumers reconstruct the same assumption
   fields locally when the query requires the updated setup index.
-- **Votes leave through the poll outbox and are signed in their historical role (`candidateRole`).** No binding
+- **Votes leave through the poll outbox and are signed in their historical role.** No binding
   schedules a committee duty (`kinds := []`): the AC emits a vote at a delivery or a tick, the shape queues it, and
-  the next selected poll releases it, possibly in a later slot. The generic `candidateRole d m` names the role
-  that authorizes candidate `m` of duty `d`; the engine signs a candidate only if the node's key is selected for
-  both the duty's role and the candidate's role (`Run.signedCandidate`). Goldilocks's `VoteBinding.candidateRole`
+  the next selected poll releases it, possibly in a later slot. A duty returns each candidate with the
+  role to sign it in (`Protocol.act`); the engine signs a candidate only if the node's key is selected for
+  both the duty's role and the candidate's role (`Run.signedCandidate`). Goldilocks's `pollRole`
   gives a canonical vote of slot `s` the role `voteRole s` (`.duty s .vote` for a committee, `.poll` for `stock`)
   and leaves every other body in its duty's role. Reasons: this is the per-candidate historical role, so
   a vote's signature binds its slot's committee whatever its release time, and a node accepts a vote only with
   the proof that its signer, faulty or not, is selected for the role it claims (`Run.membership`); poll scheduling
-  and release order stay those of the population binding. Restricting `candidateRole` to duty roles was rejected:
+  and release order stay those of the population binding. Restricting these roles to duty roles was rejected:
   the population vote role is `.poll`, which is not a duty role, and the membership proof already ties the vote's
   claimed role to its signer's selection.
 - **The `mayVote` gate.** `ACState.mayVote s` is the node's own permission to vote in slot `s`. For a committee
