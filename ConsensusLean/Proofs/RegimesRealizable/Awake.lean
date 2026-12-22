@@ -26,8 +26,8 @@ variable {O : OutputSchema} {V : Type} [Fintype V] [DecidableEq V]
 
 /-- A synchronous run without a hash collision on which everybody is always awake, what validators
 release is all that arrives, the leader of every slot is honest and ready, and the validators `X`
-turn faulty at `κ`. `led` and `led_until` give the leader patterns of the final output on the run and
-on its beginnings. -/
+turn faulty at `κ`. `led` and `led_until` give the leader patterns of the final output on the run
+and on its beginnings. -/
 structure AwakeRun {F : ProtocolFamily O} {E : Env V} (L : Leaders F) (K : Advert)
     (rho : Model.Run F E) (X : Finset V) (κ : Time) : Prop where
   valid : rho.ExecutionValid
@@ -194,14 +194,15 @@ theorem exists_awakeRun {Info : Type} [DecidableEq Info] [Countable Info]
   obtain ⟨hash, events, hv, hnc, he, hcau⟩ := real_run_eager key F p hH 0 sel
     (placeSel_admits F _ _ _ _ hF)
   let rho := Model.Run.mk (F := compiled F) (E := E) p.faultyAt p.faultyAt_mono H events key sel
-    submit (Model.eagerRelay E p.faultyAt submit) hash (Model.stdIssue _ _) (Model.stdVerify _ _ sel)
+    submit (Model.eagerRelay E p.faultyAt submit) hash (Model.stdIssue _ _)
+    (Model.stdVerify _ _ sel)
   have hcom : committee L rho = fun _ => C := by
     rw [← selected_eq hL rho]
     funext t
     exact placeSel_selected F E (fun _ => false) z (key.symm q) key t
   have hold : ∀ (p' : EnvPoint V), p'.env = E → (∀ t, p'.HonestAt q t) → ∀ i c a b,
-      shapeHolds F (.recur (K.progress .final i)) c a b p' (key, placeSel F p'.env (fun _ => false) z
-        (key.symm q)) := by
+      shapeHolds F (.recur (K.progress .final i)) c a b p'
+        (key, placeSel F p'.env (fun _ => false) z (key.symm q)) := by
     intro p' henv hh i c a b
     refine placeSel_holds F p' key _ _ z (key.symm q) (Or.inl rfl) (fun c t h => ?_) c a b
     rw [Equiv.apply_symm_apply]

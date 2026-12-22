@@ -13,9 +13,11 @@ public section
 /-! # A run on which many validators exit and then turn faulty
 
 `applied`: on a healthy run on which everybody is awake, the requests submitted at time zero are
-applied, some time later, by every table of what each node has finalized. The healthy rows are used on the run up to that time only, so the argument is not
-circular: the bound on the tables in use after it (`faultsBelow_of_massExit`) follows from what the
-nodes hold by then. -/
+applied, some time later, by every table of what each node has finalized.
+
+`faultsBelow_of_massExit`: the bound on the tables in use holds although all who exited turn faulty
+after that time. The healthy rows are used on the run up to that time only, so the argument is not
+circular: what the nodes hold by then gives the bound for the rest of the run. -/
 
 namespace Consensus.Goldilocks.DynastyRule
 open Model FG TableRule

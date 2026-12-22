@@ -456,7 +456,8 @@ private theorem exit_run (A : ExampleFacts L K N) (B : Numbers K E) (i : K.Idx) 
   · exact Nat.find_min some_ (by omega) ⟨w, hw, ha⟩
   · rw [R.faulty, ite_eq_left hstart, hXm, B.β]
     have : Fintype.card V ≤ 3 * ((Fintype.card V + 2) / 3) := by omega
-    have : (Fintype.card V : ℚ) ≤ 3 * (((Fintype.card V + 2) / 3 : Nat) : ℚ) := by exact_mod_cast this
+    have : (Fintype.card V : ℚ) ≤ 3 * (((Fintype.card V + 2) / 3 : Nat) : ℚ) := by
+      exact_mod_cast this
     linarith
 
 end Occur
