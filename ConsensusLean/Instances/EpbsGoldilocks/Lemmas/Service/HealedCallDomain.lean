@@ -251,7 +251,8 @@ theorem recentHealedCall_domain_of_rooted (clean : CleanRun r) {g aR z : Time} {
       · exact Or.inl (storeAnc_of_held_anc hcoh hr hheld h hX)
       · exact Or.inr (storeAnc_of_held_anc hcoh hr hheld h hE)
     obtain ⟨-, hFX', W, hW, hWv, hXW⟩ := ProtocolBlocks.mem_viableTree_of_line hr
-      (drained_faulty_lt_q drained (Reads.atCut r y j)) (resetHeight r g) hT hX hFX .refl hh
+      (ProtocolBlocks.certRows_of_card hr (drained_faulty_lt_q drained (Reads.atCut r y j)))
+        (resetHeight r g) hT hX hFX .refl hh
     refine ⟨eraseBlock X, ⟨⟨X, ⟨hX, hFX⟩, rfl⟩, anc_erase hFX', eraseBlock W,
       ⟨W, ⟨hWv.1, hWv.2.1⟩, rfl⟩, ⟨W, hWv, rfl⟩, anc_erase hXW⟩, hXr, Or.inl hp⟩
   · -- FULL or EMPTY: the refined line through `X` and a child binding `x`'s status

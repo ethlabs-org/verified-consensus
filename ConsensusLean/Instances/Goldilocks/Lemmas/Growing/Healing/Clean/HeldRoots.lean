@@ -63,7 +63,7 @@ theorem high_J_source_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     Outcome.high_J_row_at hrun hnc hp.faulty ht htb hle hy hhigh
   rcases hp.quarantine_or_cover_at htb with hpre | hc
   · obtain ⟨r, hrd, l, O, ho, E, hE, hEO, hEr, -⟩ :=
-      Outcome.high_row_source_at hrun hnc (Outcome.honest_at_cutZ_of_signAt hrun hsnap hv hs hh)
+      Outcome.high_row_source_at hrun hnc (Outcome.honest_at_cutZ_of_signAt hrun hv hs hh)
         hs hh hsnap fun D hD => (hle d hdk).trans (hpre D hD)
     have hsub : (tr.state att.val r).fg.tree ⊆ tr.HonestBlocksAt H :=
       fun _ h => ⟨att.val, r, tr.time r, hrun.time_nonneg r, fun q hq => hrun.time_mono hq.le,

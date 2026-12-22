@@ -19,6 +19,8 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudgetCount
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # The FG fault bound of a Sleepy run
 
@@ -43,42 +45,8 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 
 /-- **Fewer than half the validators are faulty at the horizon of a Sleepy run.** -/
 theorem sleepy_faults_half (hrun : SleepyRun r) (h0 : 0 ≤ r.2.horizon) :
-    2 * r.2.point.faultCount r.2.horizon < Fintype.card V := by
-  classical
-  have hs := hrun.2.2.2.1 r.2.horizon h0 le_rfl
-  let W := (epbsSystem ep V).aheadDur (epbsContract ep) r
-  let q := r.2.point.retain (r.2.point.lookAhead W r.2.horizon)
-  let c := (epbsSystem ep V).cDur (epbsContract ep) r
-  change (1 / 2 : ℚ) * ((q.readyAt c r.2.horizon).card + q.faultCount r.2.horizon : ℚ) <
-    (q.readyAt c r.2.horizon).card at hs
-  have hW : (0 : Time) ≤ W := by
-    change (0 : Time) ≤ ((5 : Nat) : Time) * r.1.ΔAC
-    have := r.1.ΔAC_pos
-    positivity
-  have hd : r.2.point.lookAhead W r.2.horizon = r.2.horizon := by
-    change min (r.2.horizon + W) r.2.point.horizon = r.2.horizon
-    exact min_eq_right (by change r.2.horizon ≤ r.2.horizon + W; linarith)
-  have hf : q.faultyAt r.2.horizon = r.2.point.faultyAt r.2.horizon := by
-    change r.2.point.faultyAt (r.2.point.lookAhead W r.2.horizon) = _
-    rw [hd]
-  have hdisj : Disjoint (q.readyAt c r.2.horizon) (q.faultyAt r.2.horizon) := by
-    rw [Finset.disjoint_left]
-    intro v hv hvf
-    exact (Finset.mem_filter.mp hv).2.1 hvf
-  have hcard := Finset.card_union_of_disjoint hdisj
-  have hle := Finset.card_le_univ (q.readyAt c r.2.horizon ∪ q.faultyAt r.2.horizon)
-  have hfc : q.faultCount r.2.horizon = r.2.point.faultCount r.2.horizon := by
-    change (q.faultyAt r.2.horizon).card = _
-    rw [hf]; rfl
-  rw [hfc] at hs
-  have hR : (q.readyAt c r.2.horizon).card + r.2.point.faultCount r.2.horizon ≤
-      Fintype.card V := by
-    rw [← hfc]; change _ + (q.faultyAt r.2.horizon).card ≤ _; omega
-  have h2 : r.2.point.faultCount r.2.horizon < (q.readyAt c r.2.horizon).card := by
-    have : ((r.2.point.faultCount r.2.horizon : Nat) : ℚ) <
-        ((q.readyAt c r.2.horizon).card : ℚ) := by linarith
-    exact_mod_cast this
-  omega
+    2 * r.2.point.faultCount r.2.horizon < Fintype.card V :=
+  FGBudget.sleepy_faultCount_half hrun h0
 
 /-- **The finalized block is comparable with a node compatible with every earlier event.** -/
 theorem finalized_comparable (hrun : SleepyRun r) (hfr : AnchoredFrames r) {v : V} {j : Nat}
@@ -191,25 +159,14 @@ theorem cast_proposal_viable (hrun : SleepyRun r) {v : V} {j : Nat}
   -- fewer than an FG quorum are faulty at the horizon
   let Hs : Set (Fin (Fintype.card V)) := {x | r.2.point.HonestAt (r.2.key x) r.2.horizon}
   have hq' : Hsᶜ.ncard < (Family.params (Reads.atCut r v (j + 1))).toParams.fg.q := by
-    have he : Hsᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-      ext x
-      simp [Hs, EnvPoint.HonestAt]
-    have hc : Hsᶜ.ncard = r.2.point.faultCount r.2.horizon := by
-      rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective,
-        Set.ncard_coe_finset]
-      · rfl
-      · rw [r.2.key.surjective.range_eq]
-        exact Set.subset_univ _
     have h0 : 0 ≤ r.2.horizon := by
       have hlaws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
       have h1 : r.2.cutTime 0 ≤ r.2.cutTime (j + 1) := hlaws.cutTime_mono 0 (j + 1) (by omega) hjl
       have h2 : r.2.cutTime (j + 1) ≤ r.2.horizon := hlaws.cutTime_le_horizon (j + 1) hjl
       exact (show (0 : Time) ≤ r.2.cutTime 0 from le_refl 0).trans (h1.trans h2)
-    have hf2 := sleepy_faults_half hrun h0
-    rw [hc]
-    change r.2.point.faultCount r.2.horizon < (2 * Fintype.card V + 2) / 3
-    omega
-  have hV := ProtocolBlocks.mem_viableTree_of_line hr hq' 0 (Pb := B₀)
+    exact (sleepy_fgMeetBudget hrun h0).honestKeys
+  have hV := ProtocolBlocks.mem_viableTree_of_line hr
+      (ProtocolBlocks.certRows_of_card hr hq') 0 (Pb := B₀)
     (fun Y hY a ha haH _ E hE hEr => by
       obtain ⟨j', hj', t, o, hs, ho, hom⟩ := held_att_released_before hv
         (Fintype.card_pos_iff.mpr ⟨v⟩) (hhi hY) ha haH

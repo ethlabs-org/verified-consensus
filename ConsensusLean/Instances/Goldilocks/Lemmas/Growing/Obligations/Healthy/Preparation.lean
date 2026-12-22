@@ -20,11 +20,11 @@ theorem healthy_repair_catch_at (Q : HealthyPreparationQueryAt S A V)
     (hb : AC.gbar Q.gst + Q.params.Δ ≤ Q.bound) :
     Healing.Growing.CatchRun Q.trace Q.keys Q.gst (2 * Q.params.Δ) := by
   have hnet : Q.run.2.log.PSync Q.run.2.point Q.gst :=
-    (Model.sysOf_delivers_iff _ _ _ _).mp Q.healthy.1
+    (Model.sysOf_delivers_iff _ _ _ _).mp Q.healthy.sync
   have hb' : max Q.gst 0 + Q.run.1.ΔAC ≤ Q.bound := hb
   exact catchRun_of_psync_at S Q.run.2 Q.hn Q.valid
     (noCollRun_simTraceAt S Q.run.2 Q.hn Q.valid Q.noCollision)
-    hnet (fun v t ht _ htw hv => Q.healthy.2.1.2 v t ht (by linarith only [htw, hb']) hv)
+    hnet (fun v t ht _ htw hv => Q.healthy.awake v t ht (by linarith only [htw, hb']) hv)
 
 end Consensus.Goldilocks.Obligations.Growing
 

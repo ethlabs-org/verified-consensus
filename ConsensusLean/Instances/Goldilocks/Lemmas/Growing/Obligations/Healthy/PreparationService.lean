@@ -22,10 +22,11 @@ private theorem healthy_awake_of_bindings {P : Params} {A : NodeAC P} {tr : RunT
     {E : Env V} {rho : Model.Run F E} (key : Fin P.n ≃ V)
     (hH : ∀ y t, t ≤ rho.horizon → y ∈ H t → rho.point.HonestAt (key y) t)
     (hw : ∀ y t, E.awake (key y) t = true → 0 ≤ t → t ≤ rho.horizon → tr.awake y t)
-    {β : ℚ} {g b : Time} (hb : b ≤ rho.horizon) (h : rho.point.HealthyOn β g b) :
+    {g b : Time} (hb : b ≤ rho.horizon)
+    (h : ∀ v t, max g 0 ≤ t → t ≤ b → rho.point.HonestAt v t → E.awake v t = true) :
     ∀ y t, y ∈ H t → max g 0 ≤ t → t ≤ b → tr.awake y t := by
   intro y t hy hg ht
-  exact hw y t (h.2 _ t hg ht (hH y t (ht.trans hb) hy)) ((le_max_right _ _).trans hg)
+  exact hw y t (h _ t hg ht (hH y t (ht.trans hb) hy)) ((le_max_right _ _).trans hg)
     (ht.trans hb)
 
 /-- Healthy participation makes every currently honest validator awake in the mapped window. -/
@@ -36,16 +37,16 @@ theorem _root_.Consensus.Goldilocks.Generic.RunMap.healthy_awake_at
     {β : ℚ} {g b : Time} (hb : b ≤ rho.horizon) (h : rho.point.HealthyOn β g b) :
     ∀ y t, y ∈ M.honest t → max g 0 ≤ t → t ≤ b → M.trace.awake y t :=
   healthy_awake_of_bindings M.validator (fun _ _ ht => (M.honest_iff_of_le ht).mp)
-    (fun y t hw h0 ht => (M.awake_eq y t).mpr ⟨hw, h0, ht⟩) hb h
+    (fun y t hw h0 ht => (M.awake_eq y t).mpr ⟨hw, h0, ht⟩) hb h.2
 
 /-- Every validator honest at the current time is awake after GST, up to a healthy bound. -/
 theorem healthy_preparation_awake_at (run : (Sys (goldilocks S) V).Run)
-    (hn : 1 ≤ Fintype.card V) {β : ℚ} {g b : Time} (hb : b ≤ run.2.horizon)
-    (hH : ((Sys (goldilocks S) V).pt run).HealthyOn β g b) :
+    (hn : 1 ≤ Fintype.card V) {g b : Time} (hb : b ≤ run.2.horizon)
+    (hw : ∀ v t, max g 0 ≤ t → t ≤ b → run.2.point.HonestAt v t → run.1.awake v t = true) :
     ∀ y t, y ∈ honestKeysAt S run.2 t → AC.gbar g ≤ t → t ≤ b →
       (simTraceAt S run.2 hn).awake y t := by
   refine healthy_awake_of_bindings (tr := simTraceAt S run.2 hn)
-    (H := honestKeysAt S run.2) run.2.key ?_ ?_ hb hH
+    (H := honestKeysAt S run.2) run.2.key ?_ ?_ hb hw
   · intro y t ht hy
     rw [mem_honestKeysAt_iff S run.2, min_eq_left ht] at hy
     exact hy
@@ -105,8 +106,9 @@ theorem healthy_preparation_service_at (run : (Sys (goldilocks S) V).Run)
 /-- An honest restart up to a healthy bound cannot follow GST: its preceding sleep contradicts
 healthy wakefulness. -/
 theorem healthy_preparation_noRestart_at (run : (Sys (goldilocks S) V).Run)
-    (hn : 1 ≤ Fintype.card V) (hv : (Sys (goldilocks S) V).Valid run) {β : ℚ} {g b : Time}
-    (hb : b ≤ run.2.horizon) (hH : ((Sys (goldilocks S) V).pt run).HealthyOn β g b) :
+    (hn : 1 ≤ Fintype.card V) (hv : (Sys (goldilocks S) V).Valid run) {g b : Time}
+    (hb : b ≤ run.2.horizon)
+    (hw : ∀ v t, max g 0 ≤ t → t ≤ b → run.2.point.HonestAt v t → run.1.awake v t = true) :
     Healing.Growing.NoRestartUpTo (simTraceAt S run.2 hn) (honestKeysAt S run.2) (AC.gbar g)
       b := by
   rw [Healing.Growing.noRestartUpTo_iff]
@@ -122,7 +124,7 @@ theorem healthy_preparation_noRestart_at (run : (Sys (goldilocks S) V).Run)
   have hs := simTrace_asleep_before_restart S run.2 hn hv y hy0 i
     (by simpa only [simTraceAt_eq S run.2 hn] using hr)
   rw [← simTraceAt_eq S run.2 hn] at hs
-  exact hs (healthy_preparation_awake_at run hn hb hH y ((simTraceAt S run.2 hn).time i - 1)
+  exact hs (healthy_preparation_awake_at run hn hb hw y ((simTraceAt S run.2 hn).time i - 1)
     (hrun.antitone (by linarith) hy) (Int.le_sub_one_of_lt hgi) (by linarith))
 
 end Consensus.Goldilocks.Obligations.Growing

@@ -132,7 +132,7 @@ The generated library root is an inventory, not the recommended reading order.
 | What does correctness require? | `Spec/Problem/CorrectProtocol.lean`, `Statements/Review.lean` | Generic property table and review roots; `Main.lean` composes the sufficiency proof. |
 | What does an execution mean? | `Spec/Model/Run.lean`, `Lemmas/Model/View.lean`, `Lemmas/Model/Laws.lean` | Events, holdings and reads; `Proofs/Faithful/Main.lean` packages communication faithfulness. |
 | How does a shape give correctness? | `Spec/Shape/Obligations.lean`, `Proofs/Behaviour/Main.lean` | Shape claims refine the generic properties; `Proofs/RegimesRealizable/Main.lean` constructs active regime witnesses. |
-| What is the concrete protocol? | `Instances/Goldilocks/Spec/`, `Instances/Goldilocks/AsChainShape.lean` | Node transition rules and their engine representation; `Statements/Obligations.lean` fixes the contract and endpoint. |
+| What is the concrete protocol? | `Instances/Goldilocks/Spec/`, `Instances/Goldilocks/{AsChainShape,Family}.lean` | Node transition rules and their engine representation; `Statements/Obligations.lean` fixes the contract and endpoint. |
 | Where is a Goldilocks paper claim stated? | `Instances/Goldilocks/Milestones/Statements/` and the mapping | Milestone vocabulary outside the certified statement surface; `Proofs/<M>/Main.lean` packages proved fields. |
 | Where is the endpoint assembled? | `Instances/Goldilocks/Proofs/Growing/Obligations/Main.lean`, `Instances/Goldilocks/Lemmas/Growing/Obligations/Concrete/Endpoint.lean` | Endpoints consume finite regime suppliers, simulation and read projections, rather than assuming open whole-run transport goals. |
 

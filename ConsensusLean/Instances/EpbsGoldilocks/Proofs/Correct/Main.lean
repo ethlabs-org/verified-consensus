@@ -1,5 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
+public import ConsensusLean.Lemmas.Model.OneRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Adequate
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Final
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealedSafe
@@ -339,6 +341,44 @@ theorem correct_of_valid : EpbsGoldilocksCorrect (V := V) ep :=
 theorem safety_unrestricted : EpbsSafetyUnrestricted (V := V) ep :=
   ⟨laws_unrestricted, nonFraming_unrestricted, nested_unrestricted, finalMonotone_unrestricted,
     finalAccountable_unrestricted⟩
+
+/-! ### The headline, on single runs -/
+
+/-- The leaders name the committee the protocol declares. -/
+theorem epbsLeaders_observes : (epbsLeaders ep).Observes := fun _ _ => rfl
+
+theorem epbsLeaders_progress : epbsProgress ep V = (epbsLeaders ep).progress V :=
+  Model.Leaders.progress_eq fun π _ _ _ _ _ => by cases π <;> rfl
+
+/-- **The one-run form of the headline is the system-level one**: the family is correct, with
+regimes that occur, exactly when it is a `CorrectProtocol` at `epbsContract ep`, at every finite
+validator type. -/
+theorem correct_iff_system :
+    (Correct (epbsLeaders ep) (epbsAdvert ep) ∧
+      ∀ (V : Type) [Fintype V] [DecidableEq V], (epbsAdvert ep).params.Room (Fintype.card V) →
+        Occurs (epbsLeaders ep) (epbsAdvert ep) (regimes (epbsLeaders ep) (epbsAdvert ep)) V) ↔
+    ∀ (V : Type) [Fintype V] [DecidableEq V],
+      CorrectProtocol (epbsSystem ep V) (epbsProgress ep V) (epbsContract ep) := by
+  simp only [epbsLeaders_progress]
+  exact Consensus.correct_iff_system epbsLeaders_observes
+
+/-- The stock fractions are optimal. -/
+theorem optimalFaultTolerance : (epbsAdvert ep).params.OptimalFaultTolerance := ⟨rfl, rfl, rfl⟩
+
+/-- **ePBS Goldilocks is correct**, on single runs: `correct_of_valid` and `safety_unrestricted`
+carried over by `Correct.of_system`, `occurs_of_realizable` and `runTable_unconditional`. -/
+theorem correct_all : EpbsGoldilocksCorrectAll := fun ep => by
+  refine ⟨optimalFaultTolerance, fun V _ _ _ rho hv => ?_, fun ht => ?_⟩
+  · obtain ⟨-, hn, hs, hm, ha⟩ := safety_unrestricted (V := V) (ep := ep)
+    exact runTable_unconditional (O := epbsSchema) (F := epbsFamily ep) (L := epbsLeaders ep)
+      (K := epbsAdvert ep) hn hs hm ha rho hv
+  · have h : ∀ (V : Type) [Fintype V] [DecidableEq V],
+        CorrectProtocol (Model.sysOf epbsSchema (epbsFamily ep) V) ((epbsLeaders ep).progress V)
+          (epbsAdvert ep).contract := fun V _ _ => by
+      rw [← epbsLeaders_progress]; exact correct_of_valid (V := V) (ep := ep) ht
+    have hc : Correct (epbsLeaders ep) (epbsAdvert ep) := .of_system epbsLeaders_observes h
+    exact ⟨hc, fun V _ _ hr => occurs_of_realizable epbsLeaders_observes ((h V).realizable hr),
+      fun _ _ _ _ _ hs => hc.with_excuses hs⟩
 
 open Classical in
 private theorem healthyCommittee {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)

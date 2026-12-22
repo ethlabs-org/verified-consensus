@@ -137,7 +137,7 @@ theorem carrier_processed_of_honest_at (Q : FinalQueryAt S A V) :
     (forwardAtAcceptanceAt_iff S Q.run.2 Q.hn _ _ _).mp
       (forwardAtAcceptance_at S Q.run.2 Q.hn Q.valid) _ _ _ hmem hacc
   have hnet : Q.run.2.log.PSync Q.run.2.point Q.gst :=
-    (Model.sysOf_delivers_iff _ _ _ _).mp Q.healthy.1
+    (Model.sysOf_delivers_iff _ _ _ _).mp Q.healthy.sync
   have hΔ := Q.run.1.ΔAC_pos
   have hg : max Q.gst 0 ≤ Q.query :=
     (le_add_of_nonneg_right (mul_nonneg (Int.natCast_nonneg _) hΔ.le)).trans Q.mature

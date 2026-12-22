@@ -103,10 +103,10 @@ theorem final_window_extract_of_gap_delayed_at [S.Stock]
       hlat hplace
   have hc : Healing.Growing.CatchRun Q.trace H Q.gst (2 * Q.params.Δ) := by
     have hnet : Q.run.2.log.PSync Q.run.2.point Q.gst :=
-      (Model.sysOf_delivers_iff _ _ _ _).mp Q.healthy.1
+      (Model.sysOf_delivers_iff _ _ _ _).mp Q.healthy.sync
     exact catchRun_of_psync_at S Q.run.2 Q.hn Q.valid
       (noCollRun_simTraceAt S Q.run.2 Q.hn Q.valid Q.noCollision) hnet
-      (fun v t ht hb _ hv => Q.healthy.2.1.2 v t ht hb hv)
+      (fun v t ht hb _ hv => Q.healthy.awake v t ht hb hv)
   obtain ⟨Ps, hPs⟩ := hpropose u hu0 huh hdu
   choose P hP using fun i : Fin 4 => hpropose _ (hanc i).1 (hanc i).2.1 (hanc i).2.2
   have hδ2 : 2 ≤ Q.params.toParams.fg.δt :=

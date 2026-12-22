@@ -32,6 +32,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.ProposalHeig
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.Agree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadCuts
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # Viability of a shared block passes from a later store to an earlier one
 
@@ -103,7 +104,8 @@ theorem isViable_of_relay [P.fg.StockRule] {st₁ st₂ : Store P ACP} (hR₁ : 
     have hB₁lt := ProtocolBlocks.hj_lt_h hR₁ hB₁
     have hB₂ := hrelay _ hB₁ (by omega)
     have hFJ : st₂.Anc st₂.F st₁.J := ProtocolBlocks.anc_of_anc_universe hR₂ hU hsub₂
-      ((ProtocolBlocks.F_anc_of_hj_lt_of_safe hR₂ hR₁ hU hsub₂ hsub₁ hV hs₂₁ hJ₁
+      ((ProtocolBlocks.F_anc_of_hj_lt_of_safe hR₂ hR₁ hU hsub₂ hsub₁
+        (ProtocolBlocks.certsAgreeWith_of_safe hR₂ hR₁ hV hs₂₁) hJ₁
         (by omega)).mono hsub₁) hJ₂
     have h := (ProtocolBlocks.jMax_iff st₂).mp (ProtocolBlocks.jMax_of_reachable hR₂) B₁ hB₂
       st₁.J hJ₂ (by rw [← hσ hB₁ hB₂, hB₁J]) hFJ
@@ -121,7 +123,8 @@ theorem isViable_of_relay [P.fg.StockRule] {st₁ st₂ : Store P ACP} (hR₁ : 
   right
   have hjeq : st₁.hj = st₂.hj := by omega
   have hJ : st₁.J = st₂.J :=
-    ProtocolBlocks.J_eq_of_cache_hj_eq_of_safe hR₁ hR₂ hU hsub₁ hsub₂ hV hs₁₂ hjeq
+    ProtocolBlocks.J_eq_of_cache_hj_eq_of_safe hR₁ hR₂ hU hsub₁ hsub₂
+      (ProtocolBlocks.certsAgreeWith_of_safe hR₁ hR₂ hV hs₁₂) hjeq
   rcases hv with hv | ⟨-, hv | hv⟩
   · omega
   · omega
@@ -167,7 +170,8 @@ theorem parent_mem_viableHeads_of_line [P.fg.StockRule] {st : Store P ACP} (hr :
     by_contra hn
     push Not at hn
     obtain ⟨Z, -, hZX, hZh, Y, hY, a, ha, haH, hah, haT⟩ :=
-      ProtocolBlocks.entry_att_of_lt hr hq hX (st.hmax - 1) (by omega) (by omega)
+      ProtocolBlocks.entry_att_of_lt hr
+        (ProtocolBlocks.certRows_of_card hr hq) hX (st.hmax - 1) (by omega) (by omega)
     obtain ⟨E, hE, hEX, hEh, hET⟩ :=
       Store.entry_at_height P ACP hr hX (h := st.hmax - 1) (by omega) (by omega)
     have hZT : (st.σ Z.root).Th = E.root := by
@@ -190,7 +194,8 @@ theorem parent_mem_viableHeads_of_line [P.fg.StockRule] {st : Store P ACP} (hr :
   · exact Or.inl hj
   right
   -- the justification is at `R`'s height, honestly targeted, and not `Q`
-  obtain ⟨Y, hY, a, ha, haH, haHa, haT⟩ := ProtocolBlocks.J_honest_att hr hq (H := H) (by omega)
+  obtain ⟨Y, hY, a, ha, haH, haHa, haT⟩ := ProtocolBlocks.J_honest_att hr
+      (ProtocolBlocks.certRows_of_card hr hq) (H := H) (by omega)
   rcases hline hJt (hT Y hY a ha haH haHa st.J hJt haT.symm) with hJQ | hJR
   · exfalso
     rcases ProtocolBlocks.J_self_entry hr with ⟨-, h0⟩ | ⟨hJh, hJT⟩
@@ -287,8 +292,9 @@ theorem sharedViable_of_cast {g : Time} (hH : HealthyRun r g) {i k : Nat}
     intro Y hY hYh
     have hLj := (hj_bounds_fgBeforeCall (r := r) y j c).1
     have hAnc : Goldilocks.Anc (HonestBlocks r) L.F Y :=
-      (ProtocolBlocks.F_anc_of_hj_lt_of_safe hrL hrP hcoh hLsub hPsub hV
-        (fun a b ⟨Z, hZ, ha⟩ ⟨Z', hZ', hb⟩ => hsafe a b ⟨Z, hLsub hZ, ha⟩ ⟨Z', hPsub hZ', hb⟩)
+      (ProtocolBlocks.F_anc_of_hj_lt_of_safe hrL hrP hcoh hLsub hPsub
+        (ProtocolBlocks.certsAgreeWith_of_safe hrL hrP hV (fun a b ⟨Z, hZ, ha⟩ ⟨Z', hZ', hb⟩ =>
+          hsafe a b ⟨Z, hLsub hZ, ha⟩ ⟨Z', hPsub hZ', hb⟩))
         hY (lt_of_le_of_lt hLj hYh)).mono hPsub
     apply (fgBeforeCall_tree_bounds (r := r) y j c).1
     rcases Family.tree_first v hY with h0 | ⟨e, he, h1, h2⟩
@@ -602,20 +608,11 @@ theorem parentViable_of_cast_frameWindow_slot {g : Time} (hH : HealthyRun r g) {
   have hle : evtTime r i ≤ r.2.horizon := by
     have := hv.in_horizon _ (List.mem_of_getElem? hB.1.1)
     simpa only [evtTime, Model.Run.cutTime, hB.1.1] using this.2
-  have hf := Finset.card_le_card (r.2.faultyAt_mono hle)
-  have hhf := horizon_faults_below_intersection hH.2.2.2.1.1
-  have heq : ({k | r.2.point.HonestAt (r.2.key k) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ =
-      r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-    ext k
-    simp [EnvPoint.HonestAt]
-  have hrange : (↑(r.2.point.faultyAt r.2.horizon) : Set V) ⊆ Set.range r.2.key := by
-    rw [r.2.key.surjective.range_eq]
-    exact Set.subset_univ _
-  rw [heq, Set.ncard_preimage_of_injective_subset_range r.2.key.injective hrange,
-    Set.ncard_coe_finset] at hhf
+  have hf := (fgShareBudget_unit _).mp
+    ((fgShareBudget_of_faultCount hH.2.2.2.1.1).mono (r.2.point.faultyAt_mono hle))
   have hvy : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i) :=
     honestAt_of_le (by rw [hti]; linarith) hB.2
-  exact parentViable_of_cast_frameWindow hH.1 hW hB.1 hs (hf.trans_lt hhf) hvy (hti ▸ hlo)
+  exact parentViable_of_cast_frameWindow hH.1 hW hB.1 hs hf hvy (hti ▸ hlo)
     (by rw [hti]; linarith) hq hh hy (by rw [ht]; linarith) (ht ▸ hhi)
 
 end Consensus.EpbsGoldilocks

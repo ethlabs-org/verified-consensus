@@ -1,16 +1,18 @@
 module
+public import ConsensusLean.Spec.Correct
 public import ConsensusLean.Spec.Shape.Obligations
 public import ConsensusLean.Instances.Goldilocks.AsChainShape
+public import ConsensusLean.Instances.Goldilocks.Family
 
 @[expose] public section
 
 /-! # Goldilocks meets the shape obligations (statement)
 
 The concrete obligations endpoint of the Goldilocks family at the setup's vote binding
-(`goldilocks S`, the node of `AsChainShape` as a chain shape): for every setup `S` and every
-assumption set `A`, the family meets the shape obligations (shape claims, admissible numbers, a
-served ledger, progress that fits the skeleton and tolerates validators not ready and bad proposer
-slots) on every run, faults growing over it, as an Ebb-and-Flow protocol
+(`goldilocks S`, the node of `AsChainShape` as a chain shape): for every setup `S` with the stock
+FG quorum rule and every assumption set `A`, the family meets the shape obligations (shape claims,
+admissible numbers, a served ledger, progress that fits the skeleton and tolerates validators not
+ready and bad proposer slots) on every run, faults growing over it, as an Ebb-and-Flow protocol
 (`ShapeObligationsAs .ebbAndFlow`: the schema provides all three capabilities, available and
 stable aliased to `confirmed`, final served by `finalized`), at the contract
 `goldilocksContract A (contract_coefficients S A)`, whose every number is a closed formula in the
@@ -26,12 +28,13 @@ release gap `R`, and the outer gap `X`.
   `fgSlots` slots, the paper's `c_F = ⌈(6Δ + Δ_F)/(4Δ)⌉ ≤ fgSlots`. `Setup` fixes the genesis root,
   `δ_t`, the lock window `k ≥ 2`, the fast increment `c ≥ 2` (read by no coefficient), the
   optimistic switch (on by default; read by no coefficient), the deep-source depth `D` (off by
-  default), vote binding, signing calendar and release schedule.
+  default), the FG quorum rule (stock in all three statements), vote binding, signing calendar and
+  release schedule.
   With deep sources on (`deepDepth = some D`), `D` admits the gap `3·finalSlots + 2`,
   the largest a progress pattern needs to tolerate a bad slot
   (`11 + healMargin (3·finalSlots + 2) ≤ 4D`, `deep_final`), and so every smaller gap.
-  The endpoint and headlines hold at every vote binding for calendars and schedules satisfying
-  the gap bounds.
+  The endpoint and headlines hold at every vote binding, with the stock quorum rule, for calendars
+  and schedules satisfying the gap bounds.
 * **Contract** (`goldilocksContract`): the standard thresholds, the FG delay bound, the outage
   numbers, and the progress patterns (`finalWindow A` for the final output, one honest ready
   proposer for the others, in every window of the outer gap). One shared outer gap `X` indexes
@@ -223,57 +226,67 @@ abbrev goldilocksContract {S : Setup} (A : ContractAssumptions S)
         gap := X.1
         hold := 1 }
 
-/-- **Goldilocks meets the obligations**, the concrete endpoint: for every setup with
-the stock FG quorum rule and every assumption set (the FG delay, signing-gap and release-gap
-bounds and timeout), the Goldilocks family at the setup's vote binding meets the obligations as an Ebb-and-Flow protocol,
-for every finite validator type, including the empty type (its schema provides exactly
-the final, stable and available capabilities; available and stable are both the `confirmed`
-output) at the contract `goldilocksContract A (contract_coefficients S A)`, every number of which
-is fixed above. -/
+/-- **Goldilocks meets the obligations**, the concrete endpoint: for every setup with the stock FG
+quorum rule and every assumption set (the FG delay, signing-gap and release-gap bounds and
+timeout), the Goldilocks family at the setup's vote binding meets the obligations as an
+Ebb-and-Flow protocol, for every finite validator type, including the empty type (its schema
+provides exactly the final, stable and available capabilities; available and stable are both the
+`confirmed` output) at the contract `goldilocksContract A (contract_coefficients S A)`, every
+number of which is fixed above. -/
 def MeetsObligations : Prop :=
   ∀ (S : Setup) (_ : ∀ gp, S.quorum gp = .stock gp.n gp.hn) (A : ContractAssumptions S),
     ShapeObligationsAs .ebbAndFlow (goldilocks S)
       (goldilocksContract A (contract_coefficients S A))
 
-/-- **Goldilocks is correct and optimally fault tolerant**, the headline statement:
-for every setup `S` that counts FG quorums with the stock rule (`⌈2n/3⌉` signers), every assumption
-set `A` (the FG delay, signing-gap and release-gap bounds and timeout) and every finite
-validator type `V`, including the empty type, the family at `S`'s vote binding, compiled and run
-by the general execution model (`sysOf schema (compiled (goldilocks S)) V`, with progress read by
-`shapeProgress`), is an L0
-`CorrectProtocol` at the contract `goldilocksContract A (contract_coefficients S A)`,
-whose fractions satisfy `Params.OptimalFaultTolerance`. Correctness composes
-`MeetsObligations` with the review statement `ObligationsSufficient`; optimality
-pins the contract's fractions. Neither conjunct adds a further hypothesis. The engine has no
-slashing protection, so the non-framing row of `CorrectProtocol` is Goldilocks' own: it comes from
-the endpoint's obligation that slashing protection never fires (`Shape.GuardIdleAlways`). -/
-def GoldilocksCorrect : Prop :=
-  ∀ (S : Setup) (_ : ∀ gp, S.quorum gp = .stock gp.n gp.hn) (A : ContractAssumptions S)
-    (V : Type) [Fintype V] [DecidableEq V],
-    CorrectProtocol (Model.sysOf schema (compiled (goldilocks S)) V)
-      (shapeProgress (goldilocks S) V)
-      (goldilocksContract A (contract_coefficients S A)) ∧
-      (goldilocksContract A (contract_coefficients S A)).params.OptimalFaultTolerance
+/-- What Goldilocks advertises: the numbers of `goldilocksContract A (contract_coefficients S A)`
+and its leader patterns, at every outer gap of `X` slots that the deep-source depth admits. The
+pattern is one proposer for the available and stable outputs, and the four anchors of
+`finalWindow A` for the final one. A pattern starts within every `X` slots: every window that
+opens inside the stretch a claim names and still fits in it, the pattern's span included, has a
+start slot from which the whole pattern is led by honest ready proposers (`PatternRecurrence`).
+Each proposer is also honest one delay later, or at the horizon if that is earlier. -/
+noncomputable def goldilocksAdvert {S : Setup} (A : ContractAssumptions S) : Advert :=
+  let K := goldilocksContract A (contract_coefficients S A)
+  { Idx := K.Idx
+    idx_nonempty := K.idx_nonempty
+    params := K.params
+    progress := fun cap X =>
+      { pattern := if cap = .final then finalWindow A else Pattern.single
+        gap := X.1
+        hold := 1 } }
 
-/-- **Goldilocks is correct or a binding fails.** For every setup with the
-stock FG quorum rule, timing assumption set and finite validator type, including the empty type, on
-every structurally valid run of the family at the setup's vote binding the
-entire correctness property table holds on the single run `r` (validity means
-"is `r`"), or a signature forgery, credential failure or inadmissible selection
-holds. Collisions excuse only `Holds` rows, never `HoldsAlways` rows. The laws
-`convicts_mono` and `view_mono` remain global over all runs. `SelValid` ranges
-over every selection role, including slots beyond the horizon; selection is
-external data fixed before execution, so a failure need not be an observed event.
-No execution binding is an antecedent. Network regimes and proposer progress
-remain the premises of their respective rows. Adequacy and realizability retain
-their original valid, binding-sound, collision-free witnesses. -/
+/-- **Goldilocks is correct and optimally fault tolerant**, the headline statement: for every
+setup `S` that counts FG quorums with the stock rule and every assumption set `A` (the FG delay,
+signing-gap and release-gap bounds, the timeout and the deep-source depth), the Goldilocks protocol
+`goldilocksFamily S`
+
+* is `Correct`: every valid run, with any finite set of validators in any environment, meets the
+  property table at the numbers and leader patterns of `goldilocksAdvert A`;
+* has the optimal fault-tolerance fractions (`Params.OptimalFaultTolerance`);
+* is judged under regimes that occur (`Occurs`), among any finite set of validators large enough
+  for its fractions (`Params.Room`; here at least five).
+
+No conjunct adds a hypothesis. The engine has no slashing protection, so non-framing is the
+protocol's own. -/
+def GoldilocksCorrect : Prop :=
+  ∀ (S : Setup) (_ : ∀ gp, S.quorum gp = .stock gp.n gp.hn) (A : ContractAssumptions S),
+    Correct (goldilocksLeaders S) (goldilocksAdvert A) ∧
+    (goldilocksAdvert A).params.OptimalFaultTolerance ∧
+    ∀ (V : Type) [Fintype V] [DecidableEq V], (goldilocksAdvert A).params.Room (Fintype.card V) →
+      Occurs (goldilocksLeaders S) (goldilocksAdvert A)
+        (regimes (goldilocksLeaders S) (goldilocksAdvert A)) V
+
+/-- **Goldilocks is correct or a binding fails**: for every setup that counts FG quorums with the
+stock rule and every assumption set, on every run that respects the schedule and sleep rules
+(`StructuralValid`), the whole property table holds, or a signature was forged, a membership
+credential failed, or the selection is inadmissible (`BindingFailure`). A hash collision excuses
+only the rows of the table that name it. The selection covers every role, slots beyond the horizon
+included, and is fixed before execution, so its failure need not be an observed event. -/
 def GoldilocksCorrectWithExcuses : Prop :=
   ∀ (S : Setup) (_ : ∀ gp, S.quorum gp = .stock gp.n gp.hn) (A : ContractAssumptions S)
-    (V : Type) [Fintype V] [DecidableEq V],
-    CorrectProtocolWithExcuses (Model.sysOf schema (compiled (goldilocks S)) V)
-      (shapeProgress (goldilocks S) V)
-      (goldilocksContract A (contract_coefficients S A))
-      (fun r => r.2.StructuralValid) (fun r => r.2.BindingFailure)
+    (V : Type) [Fintype V] [DecidableEq V] (E : Env V)
+    (rho : Model.Run (goldilocksFamily S) E), rho.StructuralValid →
+      RunCorrect (goldilocksLeaders S) (goldilocksAdvert A) rho ∨ rho.BindingFailure
 
 end Consensus.Goldilocks
 

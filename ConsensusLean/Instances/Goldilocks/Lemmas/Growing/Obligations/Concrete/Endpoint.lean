@@ -13,7 +13,8 @@ public section
 /-! # The growing-fault endpoint at every vote binding
 
 `meetsObligations_growing`: the shape obligations of `goldilocks S` at `K S A`, for every setup
-`S`, from the capstone (`meetsObligations_of_local_proof`) at the Goldilocks engine binding, the
+`S` with the stock quorum rule, from the capstone (`meetsObligations_of_local_proof`) at the
+Goldilocks engine binding, the
 local supplier built from the healing witness (`goldilocksACCorrectLocal_of_healing`,
 `goldilocks_ac_healing`) and the local claim suppliers of the canonical run map
 (`goldilocks_localClaimSuppliers`), and the idle slashing guard (`Simulation.guardIdle`). The

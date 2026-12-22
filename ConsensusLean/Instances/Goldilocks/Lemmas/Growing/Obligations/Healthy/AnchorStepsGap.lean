@@ -7,7 +7,11 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Heal
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.AnchorStepsGap
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.WindowCrossing
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.OperationalUnanimous
+import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.ResetSource
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.Seed
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SnapshotHeight
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.HighReports
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.FinPair
@@ -196,7 +200,7 @@ private theorem anchorStep_of_reports_within_at [sp.toParams.fg.StockRule]
     · exact (hcross z r e R hzr hto ht hAR hlt).elim
     · rw [← heq', Healing.Growing.σ_eq_honest_at hrun hnc hr0 hleR hzr h0 hle0 hpX hAz hAp, hEh]
   rcases hsup.supply h0 hle0 hpX hE rfl hTe hhT hhj (by linarith [hd0]) hTDb hreports with
-    ⟨ids, hcard, hids⟩ | ⟨x, r, e, C, hx, hto, hdr, hrD, hlt⟩
+    hids | ⟨x, r, e, C, hx, hto, hdr, hrD, hlt⟩
   swap
   · -- A delayed vote used a higher source: its report lifts `X`'s parent above the entry.
     obtain ⟨Pr', hPr'H, hpar', -, habove⟩ :=
@@ -207,8 +211,20 @@ private theorem anchorStep_of_reports_within_at [sp.toParams.fg.StockRule]
     omega
   have hPrTh := Healing.Th_eq_of_anc hr hAPr heq
   obtain ⟨hPrJ, hPrhj⟩ := Healing.J_hj_eq_of_anc hr hAPr heq
-  refine ⟨ids, hcard, fun z hz => ?_⟩
-  obtain ⟨hzd, att, j, hsig, -, hah, haT, hato, hjt, hfin⟩ := hids z hz
+  -- the nodes honest at the proposal pass at `Pr`, and each has signed its row
+  classical
+  have hpass : sp.toParams.quorum.On ((tr.state (proposer (s + c)) kX).fg.σ Pr.root).chain
+      (Finset.univ.filter (· ∈ H (tr.time kX))) :=
+    honest_on_of_faults (hp.faults _ h0 (by rw [htX]; exact hb)) _
+  have hzX : max (Healing.cutZ sp.toParams g) (sp.ts s + 6 * sp.Δ + G * sp.Δ + D + hold) ≤
+      tr.time kX := by
+    have hca := hp.cutZ_lt_reset_at
+    have had := Healing.lt_drainTime (sp := sp) ((Healing.Growing.cutZ_nonneg _ g).trans hca.le)
+    rw [htX]
+    exact max_le (by linarith) (by linarith [hs.sync.hold_le])
+  refine ⟨_, hpass, fun z hz => ?_⟩
+  have hzd := hrun.antitone hzX (Finset.mem_filter.1 hz).2
+  obtain ⟨att, j, hsig, -, hah, haT, hato, hjt, hfin⟩ := hids z hzd
   refine ⟨j, att, hrun.antitone (le_max_right _ _) hzd, hsig, hjt, ?_, ?_, hato,
     fun hbd _ => ?_⟩
   · rw [hah, hEh, heq]

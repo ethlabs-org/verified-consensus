@@ -25,19 +25,19 @@ theorem Consensus.Review.obligationsSufficientOn : Consensus.Review.ObligationsS
 theorem Consensus.Goldilocks.meetsObligations : Consensus.Goldilocks.MeetsObligations := sorry
 theorem Consensus.Goldilocks.goldilocksCorrect : Consensus.Goldilocks.GoldilocksCorrect := sorry
 
-/-- On every structural run: the full behaviour on that single run, or a forgery,
-credential failure or inadmissible selection. Collisions excuse only `Holds`
-rows, never `HoldsAlways` rows. The laws `convicts_mono` and `view_mono` remain
-global over all runs. `SelValid` checks every role, including slots beyond the
-horizon, of selection data fixed before execution; a failure need not be observed.
-No execution binding is assumed; adequacy and realizability keep their clean witnesses. -/
+/-- For every setup that counts FG quorums with the stock rule and every assumption set, on every run
+that respects the schedule and sleep rules: the whole property table of that run, or a signature
+forgery, a credential failure or an inadmissible selection. A hash collision excuses only the rows
+that name it. The selection covers every role, slots beyond the horizon included, and
+is fixed before execution; its failure need not be observed. That the regimes occur is part of
+`goldilocksCorrect`, not of this statement. -/
 theorem Consensus.Goldilocks.goldilocksCorrectWithExcuses : Consensus.Goldilocks.GoldilocksCorrectWithExcuses := sorry
 
-/-- For every parameter set `ep` and every finite validator type: if `3 * ep.fgSlots ≤ ep.timeout`,
-the direct ePBS family is a correct protocol at its contract with no restriction of its valid runs
-(G4(a)); and, with no bound on the timeout, the laws, non-framing, nesting and final monotonicity
-hold on every valid run, and accountable safety up to hash collisions. `2 ≤ ep.fgSlots` is the
-standing bound of every `EpbsParams`. -/
+/-- For every parameter set `ep`: optimal fault-tolerance fractions; on every valid run, at any
+timeout, the rows of the property table that assume no regime; and, if `3 * ep.fgSlots ≤
+ep.timeout`, the direct ePBS family is `Correct` with no restriction of its valid runs, its
+regimes occur, and every run that respects the schedule and sleep rules meets the table or names a
+failed binding. `2 ≤ ep.fgSlots` is the standing bound of every `EpbsParams`. -/
 theorem Consensus.EpbsGoldilocks.epbsGoldilocksCorrectAll : Consensus.EpbsGoldilocks.EpbsGoldilocksCorrectAll := sorry
 
 end

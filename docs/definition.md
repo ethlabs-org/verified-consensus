@@ -17,48 +17,59 @@ the chain shape: slots, proposers, votes and a state machine, compiled to an L1 
 and headline below and the headline's explicit-excuse form `GoldilocksCorrectWithExcuses`; and the ePBS Goldilocks
 headline `EpbsGoldilocksCorrectAll` (G4(a) with no restriction of its valid runs, for every
 parameter set with `3 · fgSlots ≤ timeout`, `2 ≤ fgSlots` being the standing bound of `EpbsParams`,
-and every finite validator type; and, for every parameter set, the laws, non-framing, nesting and
+and every finite validator type; and, for every parameter set, non-framing, nesting and
 final monotonicity on every valid run, and accountable safety up to hash collisions).
-All three Goldilocks statements cover `goldilocks S` at every `S : Setup`; the endpoint includes
+All three Goldilocks statements cover `goldilocks S` at every `S : Setup` with the stock FG quorum rule; the endpoint includes
 the `persists`, `sleepySafe` and `sleepyLive` shape claims. The headline is `Consensus.Goldilocks.GoldilocksCorrect`, from
 `ConsensusLean/Instances/Goldilocks/Statements/Obligations.lean` (in namespace `Consensus.Goldilocks`), together
 with the endpoint it composes:
 
 ```lean
-/-- **Goldilocks meets the obligations**, the concrete endpoint: for every setup and every
-assumption set (the FG delay in slots `fgSlots ≥ 2` and the timeout `3·fgSlots ≤ δ_t`), the
-Goldilocks family meets the obligations as an Ebb-and-Flow protocol (its schema provides exactly
-the final, stable and available capabilities; available and stable are both the `confirmed`
-output) at the contract `goldilocksContract A (contract_coefficients S A)`, every number of which
-is fixed above. -/
+/-- **Goldilocks meets the obligations**, the concrete endpoint: for every setup with the stock FG
+quorum rule and every assumption set (the FG delay, signing-gap and release-gap bounds and
+timeout), the Goldilocks family at the setup's vote binding meets the obligations as an
+Ebb-and-Flow protocol, for every finite validator type, including the empty type (its schema
+provides exactly the final, stable and available capabilities; available and stable are both the
+`confirmed` output) at the contract `goldilocksContract A (contract_coefficients S A)`, every
+number of which is fixed above. -/
 def MeetsObligations : Prop :=
-  ∀ (S : Setup) (A : ContractAssumptions S),
-    ShapeObligationsAs .ebbAndFlow (goldilocks S) (goldilocksContract A (contract_coefficients S A))
+  ∀ (S : Setup) (_ : ∀ gp, S.quorum gp = .stock gp.n gp.hn) (A : ContractAssumptions S),
+    ShapeObligationsAs .ebbAndFlow (goldilocks S)
+      (goldilocksContract A (contract_coefficients S A))
 
-/-- **Goldilocks is correct and optimally fault tolerant**, the headline statement:
-for every setup `S`, every assumption set
-`A` (the FG delay in slots `fgSlots ≥ 2` and the timeout `3·fgSlots ≤ δ_t`) and every finite
-validator type `V`, the Goldilocks family, compiled and run by the general execution model
-(`sysOf schema (compiled (goldilocks S)) V`, with progress read by `shapeProgress`), is an L0
-`CorrectProtocol` at the contract `goldilocksContract A (contract_coefficients S A)`,
-whose fractions satisfy `Params.OptimalFaultTolerance`. Correctness composes
-`MeetsObligations` with the review statement `ObligationsSufficient`; optimality
-pins the contract's fractions. Neither conjunct adds a hypothesis. The engine has no slashing
-protection, so the non-framing row of `CorrectProtocol` is Goldilocks' own: it comes from the
-endpoint's obligation that slashing protection never fires (`Shape.GuardIdleAlways`). -/
+/-- **Goldilocks is correct and optimally fault tolerant**, the headline statement: for every
+setup `S` that counts FG quorums with the stock rule and every assumption set `A` (the FG delay,
+signing-gap and release-gap bounds, the timeout and the deep-source depth), the Goldilocks protocol
+`goldilocksFamily S`
+
+* is `Correct`: every valid run, with any finite set of validators in any environment, meets the
+  property table at the numbers and leader patterns of `goldilocksAdvert A`;
+* has the optimal fault-tolerance fractions (`Params.OptimalFaultTolerance`);
+* is judged under regimes that occur (`Occurs`), among any finite set of validators large enough
+  for its fractions (`Params.Room`; here at least five).
+
+No conjunct adds a hypothesis. The engine has no slashing protection, so non-framing is the
+protocol's own. -/
 def GoldilocksCorrect : Prop :=
-  ∀ (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V],
-    CorrectProtocol (Model.sysOf schema (compiled (goldilocks S)) V)
-      (shapeProgress (goldilocks S) V) (goldilocksContract A (contract_coefficients S A)) ∧
-      (goldilocksContract A (contract_coefficients S A)).params.OptimalFaultTolerance
+  ∀ (S : Setup) (_ : ∀ gp, S.quorum gp = .stock gp.n gp.hn) (A : ContractAssumptions S),
+    Correct (goldilocksLeaders S) (goldilocksAdvert A) ∧
+    (goldilocksAdvert A).params.OptimalFaultTolerance ∧
+    ∀ (V : Type) [Fintype V] [DecidableEq V], (goldilocksAdvert A).params.Room (Fintype.card V) →
+      Occurs (goldilocksLeaders S) (goldilocksAdvert A)
+        (regimes (goldilocksLeaders S) (goldilocksAdvert A)) V
 ```
 
-The correctness conjunct follows from `ShapeObligations.correct (Obligations.meets_obligations S A).2 V`: the
-generic statement `ObligationsSufficient` below, applied to the Goldilocks endpoint `MeetsObligations` without its
-profile label (`.2`; the profile is below). Optimality follows from the contract's standard fractions. The
-endpoint's slashing-protection obligation `GuardIdleAlways` is `Simulation.guardIdle`: only a poll's own
-attestation can conflict, it is the first candidate of its batch, and the node's FG record admits it
-(`FG.client_safety`). The other four certified statements are the generic ones that follow.
+`goldilocksFamily S` (`Instances/Goldilocks/Family.lean`) is the Goldilocks node written directly as a protocol: who
+signs in each role, what runs at a tick and at a delivery, and the node's handlers. `goldilocksLeaders S` names its
+slot grid, each slot's proposer role and the committee the regimes watch. `goldilocksAdvert A` holds the numbers and
+the leader patterns.
+
+The proof goes through the shape layer, which a reader of the headline can skip. The generic statement
+`ObligationsSufficient` below, applied to the endpoint `MeetsObligations` without its profile label (`.2`), gives the
+system-level `CorrectProtocol` of the compiled shape. `correct_iff_compiled` carries that to `goldilocksFamily S`, which
+equals `compiled (goldilocks S)`, and `correct_iff_system` to single runs. The endpoint's slashing-protection obligation
+`GuardIdleAlways` is `Simulation.guardIdle`: only an attestation the node signed itself can conflict, a poll returns it
+when signed or later when held, and the node's FG record never signs two that conflict (`FG.client_safety`).
 
 ## The statements
 
@@ -187,6 +198,27 @@ outputs therefore cannot meet the obligations, for every protocol.
 
 ## The definition of a correct protocol
 
+The headlines use `Correct` and `Occurs` (`ConsensusLean/Spec/Correct.lean`), which are stated on single runs of the
+execution model:
+
+- **`Correct L K`**: the numbers are admissible, the protocol serves a final or an available output, and every valid
+  run, with any finite set of validators in any environment, satisfies `RunCorrect`: the property table `RunTable` at
+  the regimes `Healthy`, `Sleepy` and `Outage`.
+- **`Occurs L K R V`**: each regime holds on some valid, collision-free run, with a static adversary and with one that
+  compromises validators during the run, and with a transaction or a read at stake.
+
+`L : Leaders F` is the slot grid, each slot's proposer role and the watched committee; `K : Advert` is the numbers and
+the leader patterns.
+
+**The two definitions agree.** The generic statements, and the rest of this section, use the older system-level form
+`CorrectProtocol`, which is stated for an abstract system with an abstract progress reader. For leaders that name the
+committee the protocol declares, `Correct` together with `Occurs` wherever `Params.Room` holds is the same as
+`CorrectProtocol` at every finite validator type (`correct_iff_system`, `ConsensusLean/Lemmas/Model/OneRun.lean`,
+untrusted). Both headlines meet that condition by definition. The one-run form does not restate `Laws` and `Adequate`,
+because they hold for every protocol of the model (`sysOf_laws`, `sysOf_adequate`).
+
+### The system-level form
+
 A protocol is **correct** when its system `S` (with its progress reader `X`)
 meets a contract `K` that supplies **only numbers**:
 
@@ -194,7 +226,7 @@ meets a contract `K` that supplies **only numbers**:
 structure CorrectProtocol (S : System V) (X : Progress S Prog) (K : Contract Prog) : Prop where
   behaviour  : Behaviour S X K                    -- the fixed property table, under fixed regimes
   adequate   : S.Adequate X                       -- the system is not vacuous
-  realizable : 5 ≤ Fintype.card V → Realizable S X K  -- every regime is met, with active claims
+  realizable : K.params.Room (Fintype.card V) → Realizable S X K  -- every regime is met, with active claims
 ```
 
 (`ConsensusLean/Spec/Problem/CorrectProtocol.lean`.) All three parts are L0 definitions. The
@@ -687,17 +719,19 @@ The generated library root only collects imports.
 14. `ConsensusLean/Spec/Model/Served.lean`: Engine holding at a deadline (`Run.Served`), used by the `HeldIffServed` review statement.
 15. `ConsensusLean/Spec/Blocks/TimeGrid.lean`: Slots, their lengths and times, with phases measured in multiples of ΔAC.
 16. `ConsensusLean/Spec/Blocks/Progress.lean`: Patterns, recurrence windows, `ProgressReq`, `PatternRecurrence` and `NotReadyOn`.
-17. `ConsensusLean/Spec/Blocks/Chains.lean`: Headers and chains, explicit roots and digests, structural prefixes, linkage and provenance.
-18. `ConsensusLean/Spec/Blocks/Payload.lean`: Transaction encoding/decoding and `ledgerOf`: decoded inputs with first occurrences retained (`List.eraseDups`).
-19. `ConsensusLean/Spec/Shape/Shape.lean`: Skeletons (with the participation kind), closed signing roles and proposal provenance, duties, `ChainShape` (with the candidate-role override) and `ChainShapeFamily`.
-20. `ConsensusLean/Spec/Shape/Compile.lean`: The compilation of skeleton duties and shape state machines to model protocols (`compiled`), including the candidate and participation roles.
-21. `ConsensusLean/Spec/Shape/Run.lean`: Compiled systems (`Sys`), chain traces, output validity, proposal liveness and `shapeProgress`.
-22. `ConsensusLean/Spec/Shape/Claims.lean`: The chain-level safety, liveness, accountability and resilience claims (`ShapeClaims`).
-23. `ConsensusLean/Spec/Shape/ProgressFit.lean`: `ProgressFits` and `ProgressTolerant`: one proposer per recurrence slot and bad-slot/participation tolerance.
-24. `ConsensusLean/Spec/Shape/Active.lean`: Progress activity, `BadProposerEvery`, and `RealizableActive`, including its bad-proposer witness.
-25. `ConsensusLean/Spec/Shape/Obligations.lean`: The obligations premise `ShapeObligations`: protocol claims, admissible numbers, service, progress fit and tolerance; its profile-labelled form `ShapeObligationsAs`.
-26. `ConsensusLean/Spec/Shape/OnRuns.lean`: The obligations on a class of runs (`ShapeClaimsOnAt`, `ShapeObligationsOn`, `ShapeObligationsOnAs`): each claim restricted to the runs whose point satisfies a predicate, at constant faults the static adversary.
-27. `ConsensusLean/Statements/Review.lean`: The five review statements as `Prop` definitions: `ObligationsSufficient`, `ObligationsSufficientOn`, `RegimesRealizable`, `LogFaithful`, `HeldIffServed`.
+17. `ConsensusLean/Spec/Model/Leaders.lean`: The slot leaders of a protocol family (`Leaders`: a slot grid, each slot's proposing role and the committee the regimes watch) and the progress reader they give.
+18. `ConsensusLean/Spec/Correct.lean`: **The definition the headlines use**, on single runs: the regimes, the property table `RunTable`, `Correct` and `Occurs`.
+19. `ConsensusLean/Spec/Blocks/Chains.lean`: Headers and chains, explicit roots and digests, structural prefixes, linkage and provenance.
+20. `ConsensusLean/Spec/Blocks/Payload.lean`: Transaction encoding/decoding and `ledgerOf`: decoded inputs with first occurrences retained (`List.eraseDups`).
+21. `ConsensusLean/Spec/Shape/Shape.lean`: Skeletons (with the participation kind), closed signing roles and proposal provenance, duties, `ChainShape` (with the candidate-role override) and `ChainShapeFamily`.
+22. `ConsensusLean/Spec/Shape/Compile.lean`: The compilation of skeleton duties and shape state machines to model protocols (`compiled`), including the candidate and participation roles.
+23. `ConsensusLean/Spec/Shape/Run.lean`: Compiled systems (`Sys`), chain traces, output validity, proposal liveness and `shapeProgress`.
+24. `ConsensusLean/Spec/Shape/Claims.lean`: The chain-level safety, liveness, accountability and resilience claims (`ShapeClaims`).
+25. `ConsensusLean/Spec/Shape/ProgressFit.lean`: `ProgressFits` and `ProgressTolerant`: one proposer per recurrence slot and bad-slot/participation tolerance.
+26. `ConsensusLean/Spec/Shape/Active.lean`: Progress activity, `BadProposerEvery`, and `RealizableActive`, including its bad-proposer witness.
+27. `ConsensusLean/Spec/Shape/Obligations.lean`: The obligations premise `ShapeObligations`: protocol claims, admissible numbers, service, progress fit and tolerance; its profile-labelled form `ShapeObligationsAs`.
+28. `ConsensusLean/Spec/Shape/OnRuns.lean`: The obligations on a class of runs (`ShapeClaimsOnAt`, `ShapeObligationsOn`, `ShapeObligationsOnAs`): each claim restricted to the runs whose point satisfies a predicate, at constant faults the static adversary.
+29. `ConsensusLean/Statements/Review.lean`: The five review statements as `Prop` definitions: `ObligationsSufficient`, `ObligationsSufficientOn`, `RegimesRealizable`, `LogFaithful`, `HeldIffServed`.
 
 <!-- /spec-files -->
 

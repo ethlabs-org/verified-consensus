@@ -19,6 +19,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.AttReleasedBefore
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # The AC carry step for the joint locks, at the cast
 
@@ -204,27 +205,14 @@ theorem castLine_viable (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem e
   have hheld : ∀ B ∈ st.tree, B ∈ HeldBlocks r :=
     fun _ h => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨v, j + 1, hsub h⟩
   let Hs : Set (Fin (Fintype.card V)) := {x | r.2.point.HonestAt (r.2.key x) r.2.horizon}
-  have hq : Hsᶜ.ncard < (Family.params (Reads.atCut r v (j + 1))).toParams.fg.q := by
-    have he : Hsᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-      ext x
-      simp [Hs, EnvPoint.HonestAt]
-    have hc : Hsᶜ.ncard = r.2.point.faultCount r.2.horizon := by
-      rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective,
-        Set.ncard_coe_finset]
-      · rfl
-      · rw [r.2.key.surjective.range_eq]
-        exact Set.subset_univ _
-    have hf' : 3 * r.2.point.faultCount r.2.horizon < Fintype.card V := by
-      exact_mod_cast (show (3 : ℚ) * r.2.point.faultCount r.2.horizon < Fintype.card V by
-        linarith only [hf])
-    rw [hc]
-    change r.2.point.faultCount r.2.horizon < (2 * Fintype.card V + 2) / 3
-    omega
+  have hq : Hsᶜ.ncard < (Family.params (Reads.atCut r v (j + 1))).toParams.fg.q :=
+    (fgShareBudget_of_faultCount hf).meet.honestKeys
   have hPt : P ∈ st.tree := by
     rcases Relation.ReflTransGen.cases_tail hWP with he | ⟨_, _, hp⟩
     · exact he ▸ hW
     · exact hp.2.1
-  refine ProtocolBlocks.mem_viableTree_of_line hst hq H (Pb := P)
+  refine ProtocolBlocks.mem_viableTree_of_line hst
+      (ProtocolBlocks.certRows_of_card hst hq) H (Pb := P)
     (fun Y hY a ha haH hH E hE hEr => ?_) hW hF hWP hh
   obtain ⟨j', hj', t, x, hs, hx, hxm⟩ := held_att_released_before hv hn (hsub hY) ha haH
   have hU := honestTargetsOnLineBefore_iff.mp hT j' hj' _ t x hs hx haH a hxm hH v (j + 1) hj
@@ -268,30 +256,14 @@ theorem castFinalized_comparable (hv : (epbsSystem ep V).Valid r)
   have hH₂ := store_subset_honestBlocks hv hi hx
   have hFm : st.F ∈ st.tree := (Goldilocks.Store.cache_invariants _ _ _ _ hst).1
   let Hs : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
-  have hf' : 3 * r.2.point.faultCount r.2.horizon < Fintype.card V := by
-    exact_mod_cast (show (3 : ℚ) * r.2.point.faultCount r.2.horizon < Fintype.card V by
-      linarith only [hf])
-  have hc : Hsᶜ.ncard = r.2.point.faultCount r.2.horizon := by
-    have he : Hsᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-      ext k
-      simp [Hs, EnvPoint.HonestAt]
-    rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective,
-      Set.ncard_coe_finset]
-    · rfl
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
   have hV : Hsᶜ.ncard < 2 * (Family.params (Reads.atCut r v (j + 1))).toParams.fg.q -
-      (Family.params (Reads.atCut r v (j + 1))).toParams.n := by
-    rw [hc]
-    change r.2.point.faultCount r.2.horizon <
-      2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V
-    omega
-  have hq : Hsᶜ.ncard < (Family.params (Reads.atCut r v (j + 1))).toParams.fg.q := by
-    rw [hc]
-    change r.2.point.faultCount r.2.horizon < (2 * Fintype.card V + 2) / 3
-    omega
+      (Family.params (Reads.atCut r v (j + 1))).toParams.n :=
+    (fgShareBudget_of_faultCount hf).honestKeys
+  have hq : Hsᶜ.ncard < (Family.params (Reads.atCut r v (j + 1))).toParams.fg.q :=
+    (fgShareBudget_of_faultCount hf).meet.honestKeys
   by_cases hhigh : H + 1 ≤ st.hj
-  · obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hst hq hhigh
+  · obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hst
+      (ProtocolBlocks.certRows_of_card hst hq) hhigh
     obtain ⟨j', hj', t, o, hs, ho, hom⟩ := held_att_released_before hv hn (hsub hY) ha haH
     obtain ⟨l, hl, T, hT, hTr, L, hL, hLr, hTL⟩ :=
       attSourcedByLock_iff.mp hA j' _ t o hs ho haH a hom hah
@@ -306,10 +278,9 @@ theorem castFinalized_comparable (hv : (epbsSystem ep V).Valid r)
     · exact Or.inr (Goldilocks.Anc.mono hH₂ (store_anc_of_held_anc hcoh h hPx))
     · exact Or.inl (Goldilocks.Anc.mono hH₁ (storeAnc_of_held_anc hcoh hst hheldS h hFm))
   · refine Or.inr (Goldilocks.Anc.mono hH₂ ?_)
-    exact ProtocolBlocks.F_anc_of_hj_lt_of_safe hst hR₂ hcoh hheldS (hheld x i) hV
-      (fun a b ha hb hav => FGProjection.RunCuts.held_atts_not_slashable r hv (S := HeldBlocks r)
-        (fun _ h => h) (let ⟨Y, hY, h⟩ := ha; ⟨Y, hheldS hY, h⟩)
-        (let ⟨Y, hY, h⟩ := hb; ⟨Y, hheld x i hY, h⟩) hav) hPx (by omega)
+    exact ProtocolBlocks.F_anc_of_hj_lt_of_safe hst hR₂ hcoh hheldS (hheld x i)
+        (FGProjection.RunCuts.certsAgreeWith_of_held r hv hst hR₂ hheldS (hheld x i) hV)
+        hPx (by omega)
 
 /-- **Named input (C-AC): the voter cover at the cast** for the joint locks of slot at least
 `σ` (stock's three cover sources: the honest seats of the batch committee, `next_transfer_from`;

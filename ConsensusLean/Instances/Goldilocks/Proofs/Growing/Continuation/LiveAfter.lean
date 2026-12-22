@@ -28,17 +28,16 @@ public section
 run has a hash collision. Deadlines up to `T` are the healthy prefix's
 (`continued_live_upTo_handover`).
 
-Each query `q ≥ heal` with deadline `> T` is a confirmed query in the hand-over regime
-(`handover_query_regime`). Its proposal liveness (`continued_proposal_live_at`) takes the seed and
-the read start `t₁` of the seeded invariant of the hand-over query bounded at `T`
-(`handover_invariant_at`: `t_{r+k} ≤ t₁`, `t₁ + 8Δ + 1 ≤ heal ≤ q`), the reset service from
-partial synchrony (`acResetService_of_psync_at`), the slot counts from `r` from the sleepy budget
-from `ready` (`sleepy_bounds_at`), the committee counts of the run's committees `voteK` from `r`
-from the committee budget from `ready` (`Handover.committeeSleepyOn_from_ready`,
-`committee_bounds_at`), conviction below a third on held chains
-(`chainConvictedBelow_at`), all restricted to the deadline, and `ready ≤ t_r ≤ t₁ ≤ q` from the
-seed's timing. The payload bridge for the deadlines after `T` (`proposalLive_txLive_above`) gives
-the transaction reads. -/
+Each query `q ≥ heal` with deadline `> T` is a confirmed query. Its proposal liveness
+(`continued_proposal_live_at`) takes the seed and the read start `t₁` of the seeded invariant of
+the hand-over query bounded at `T` (`handover_invariant_at`: `t_{r+k} ≤ t₁`, `t₁ + 8Δ + 1 ≤ heal ≤
+q`), the reset service from partial synchrony (`acResetService_of_psync_at`), the slot counts from
+`r` from the sleepy budget from `ready` (`sleepy_bounds_at`), the committee counts of the run's
+committees `voteK` from `r` from the committee budget from `ready`
+(`Handover.committeeSleepyOn_from_ready`, `committee_bounds_at`), conviction below a third on held
+chains (`chainConvictedBelow_at`), all restricted to the deadline, and `ready ≤ t_r ≤ t₁ ≤ q` from
+the seed's timing. The payload bridge for the deadlines after `T` (`proposalLive_txLive_above`)
+gives the transaction reads. -/
 
 namespace Consensus.Goldilocks
 
@@ -144,7 +143,7 @@ theorem continued_live_after_handover (S : Setup) [S.Stock] (A : ContractAssumpt
   intro q hq hTq hqh hrq
   let Q : Obligations.Growing.ConfirmedQueryAt S A V :=
     ⟨⟨E, rho⟩, hn, cap, hcap, i, gst, q, hv,
-      hx, Or.inr (Or.inr (Obligations.Growing.handover_query_regime S A V hh hhT hp hq)), hqh, hrq⟩
+      hx, hqh, hrq⟩
   have hqb : Q.deadline ≤ rho.horizon := hqh
   have hsvc' : Healing.Growing.ACResetService Q.trace Q.keys gst ΔF := hsvc
   have hTQ : T ≤ Q.deadline := by

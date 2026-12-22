@@ -12,6 +12,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
 import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.State
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # The proposer's finalized block reaches every honest reader one delay later
 
@@ -153,24 +154,14 @@ theorem proposer_finalized_below_reader {g z : Time} (hh : HealthyRun r g)
   have faults : ((honestAt r.2 (max (evtTime r i) (evtTime r j)))ᶜ :
       Set (Fin (Fintype.card V))).ncard < 2 * (sp ep r.1 hn).toParams.fg.q - Fintype.card V := by
     rw [max_eq_right hij]
-    have hbound : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V :=
-      hh.2.2.2.1.1
-    have hnat : 3 * r.2.point.faultCount r.2.horizon < Fintype.card V := by
-      exact_mod_cast (show (3 : ℚ) * r.2.point.faultCount r.2.horizon < Fintype.card V by
-        linarith only [hbound])
-    have heq : (honestAt r.2 (evtTime r j))ᶜ =
-        r.2.key ⁻¹' (↑(r.2.point.faultyAt (evtTime r j)) : Set V) := by
+    have heq : honestAt r.2 (evtTime r j) =
+        {k | r.2.point.HonestAt (r.2.key k) (evtTime r j)} := by
       ext k
-      simp [mem_honestAt]
+      simp [mem_honestAt, EnvPoint.HonestAt]
       rfl
-    rw [heq, Set.ncard_preimage_of_injective_subset_range r.2.key.injective, Set.ncard_coe_finset]
-    · have hmon := Finset.card_le_card (r.2.faultyAt_mono hjH)
-      change (r.2.point.faultyAt (evtTime r j)).card ≤ r.2.point.faultCount r.2.horizon at hmon
-      change (r.2.point.faultyAt (evtTime r j)).card <
-        2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V
-      omega
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
+    rw [heq]
+    exact ((fgShareBudget_of_faultCount hh.2.2.2.1.1).mono
+      (r.2.point.faultyAt_mono hjH)).honestKeys
   have replay : stx.blocks (stx.σ B.root).F = some stx.F := by
     rw [hBF]; exact hFQ
   rw [hsty, ← hread]

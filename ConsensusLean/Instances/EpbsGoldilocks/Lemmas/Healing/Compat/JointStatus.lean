@@ -9,6 +9,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # The finalized case of a carried status, for high sources (`StatusFinalCase`)
 
@@ -136,30 +137,13 @@ theorem statusFinal_at_cast_of_attSources (hv : (epbsSystem ep V).Valid r)
     · exact absurd ⟨eraseBlock R, hfr ▸ ⟨R, ⟨hRst, h⟩, rfl⟩, hRr⟩ hin
   -- fewer than `2q − n`, so fewer than `q`, validators are faulty at the horizon
   let Hs : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
-  have hf' : 3 * r.2.point.faultCount r.2.horizon < Fintype.card V := by
-    exact_mod_cast (show (3 : ℚ) * r.2.point.faultCount r.2.horizon < Fintype.card V by
-      linarith only [hf])
-  have hc' : Hsᶜ.ncard = r.2.point.faultCount r.2.horizon := by
-    have he : Hsᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-      ext k
-      simp [Hs, EnvPoint.HonestAt]
-    rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective,
-      Set.ncard_coe_finset]
-    · rfl
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
   have hV : Hsᶜ.ncard <
       2 * (Family.params (Reads.atCut r (r.2.key c.signer) (j + 1))).toParams.fg.q -
-        (Family.params (Reads.atCut r (r.2.key c.signer) (j + 1))).toParams.n := by
-    rw [hc']
-    change r.2.point.faultCount r.2.horizon <
-      2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V
-    omega
+        (Family.params (Reads.atCut r (r.2.key c.signer) (j + 1))).toParams.n :=
+    (fgShareBudget_of_faultCount hf).honestKeys
   have hqq : Hsᶜ.ncard <
-      (Family.params (Reads.atCut r (r.2.key c.signer) (j + 1))).toParams.fg.q := by
-    rw [hc']
-    change r.2.point.faultCount r.2.horizon < (2 * Fintype.card V + 2) / 3
-    omega
+      (Family.params (Reads.atCut r (r.2.key c.signer) (j + 1))).toParams.fg.q :=
+    (fgShareBudget_of_faultCount hf).meet.honestKeys
   -- the source's beacon is high, at an honest holder's cut
   obtain ⟨x, i, hi, hx, X, hX, hXr, hXh⟩ := highAt_iff.mp hL
   have hheld : ∀ (w : V) (k : Nat), (Reads.atCut r w k).node.fg.tree ⊆ HeldBlocks r :=
@@ -170,17 +154,17 @@ theorem statusFinal_at_cast_of_attSources (hv : (epbsSystem ep V).Valid r)
   swap
   · -- a low justification: `F` is below `R` (G1.2), against `R ≺ F`
     exfalso
-    have hFX := ProtocolBlocks.F_anc_of_hj_lt_of_safe hst hR₂ hcoh hheldS (hheld x i) hV
-      (fun a b ha hb hav => FGProjection.RunCuts.held_atts_not_slashable r hv (S := HeldBlocks r)
-        (fun _ h => h) (let ⟨Y, hY, h⟩ := ha; ⟨Y, hheldS Y hY, h⟩)
-        (let ⟨Y, hY, h⟩ := hb; ⟨Y, hheld x i hY, h⟩) hav) hX (by omega)
+    have hFX := ProtocolBlocks.F_anc_of_hj_lt_of_safe hst hR₂ hcoh hheldS (hheld x i)
+        (FGProjection.RunCuts.certsAgreeWith_of_held r hv hst hR₂ hheldS (hheld x i) hV)
+        hX (by omega)
     have hFXs : st.Anc st.F R :=
       storeAnc_of_held_anc hcoh hst hheldS (hFX.mono (hheld x i)) hRst
     rcases AC.slot_lt_of_store_anc hbd hFXs with he | hlt
     · rw [he] at hRF; omega
     · omega
   -- a high justification: an honest attestation names `J ⪰ F`, sourced by a lock of `Q`
-  obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hst hqq hhigh
+  obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hst
+      (ProtocolBlocks.certRows_of_card hst hqq) hhigh
   obtain ⟨j', hj', t, o, hs, ho, hom⟩ := held_att_released_before hv hnV (hhi hY) ha haH
   have hj'z := (cutTime_le hv (by omega : j' + 1 ≤ j + 1) hjl).trans hjz
   obtain ⟨l', hl', T', hT', hT'r, L', hL', hL'r, hT'L'⟩ :=

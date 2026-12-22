@@ -40,6 +40,11 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   (`CorrectProtocol`) as a fixed table of properties, each with a fixed regime; an instance supplies only numbers.
   The precise protocol properties live in the instance's statements. Reason: a reviewer reads one definition for
   every protocol, and an instance cannot tailor what "correct" means to what it can prove.
+- **The headlines are stated on single runs.** `Correct` and `Occurs` (`Spec/Correct.lean`) state the property table
+  and the regimes on one run of the execution model. The system-level `CorrectProtocol` is the form the generic
+  statements and the proofs use. `correct_iff_system` proves the two equivalent for leaders that name the protocol's
+  own committee, which holds by definition for both instances. Reason: a reader of a headline need not read an
+  abstract system, its progress reader or its adequacy, which every protocol of the model has.
 - **Three layers.** L0 is the problem (what a correct protocol is), L1 the model (a generic execution engine), L2
   the shape (a protocol skeleton compiled to the model). The network is part of L0, as a communication log, and L1
   proves once that its log is faithful (`LogFaithful`), so no instance reproves delivery.
@@ -421,6 +426,32 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   restriction. The standard and Goldilocks values β = ⅓ and βK = ½ satisfy it. The healthy generic
   reductions separately require `HealthyBetaFit` (β ≤ ⅓) and `CommitteeHalfFit` (βK ≤ ½), discharged
   by the instance. Population thresholds serve population claims; committee bounds serve committee-counted claims.
+- **Faults of a changing set are charged while a table is in use** (`TableRule/Statement`). A table is charged with
+  the validators faulty at the moment an honest node is the first to accept a block that it tests, and at no other
+  moment. A charge at the end of the run would count every validator that ever exited, because every honest node once
+  had the genesis table at its head; today's dynasty headline still has that charge.
+- **Weak subjectivity is a premise next to the changing-set statement** (`TableRule/Checkpoint`), for one public period
+  `W`; the execution model and the static statement do not mention it. It says that the finalized block of a node that
+  is the first to accept a block is not strictly behind what an honest node had finalized `W` earlier. With less than
+  `β` of faults in the active set, and in what left it less than `W` ago, it implies the bound above
+  (`faultsBelow_of_active`). The run that it excludes: all genesis validators are replaced and exit, their exits are
+  applied by all tables of a finalized block, and they turn faulty more than `W` later. A node that still has genesis
+  finalized, because it was offline or cut off, is shown a fork that they sign from genesis on. It accepts the fork and
+  finalizes it. A fixed set has no such run: a fork needs a third of the same validators to be faulty, which its bound
+  excludes until the end of the run.
+- **The model has no operation that starts a node from a checkpoint**, to keep the generic core small. A syncing node
+  that first receives the chain up to a block whose state finalizes its checkpoint is covered. (The chain up to the
+  checkpoint alone is not enough: a block never finalizes itself.) Runs in which it gets another new block before that
+  are excluded, not proved safe, even if that block is harmless.
+- **A table is charged at every first acceptance, not only at blocks that seem to matter.** Charging only blocks with a
+  passing test or an honest proposer was considered, so that a harmless block given to a syncing node would not end the
+  claims. It does not close the gap. A faulty proposer can publish an old block of its own again under a new root, with
+  the same honest votes. The copy passes the same test (`twin_passes`, `ConsensusLeanTest/Valset/Mechanisms`), repeats
+  what everyone finalized, and still charges the old tables. Charging a test only if faulty votes decide it fails too:
+  exited validators can add their votes to the same harmless target. Either charge would only weaken an assumption, so
+  it can be added later, at the price of one more trusted definition.
+- **Exited validators and the available chain.** They must stay awake while honest, and they count in any committee
+  that selects them, with the faults at the end of the run, because the available chain keeps its own committee.
 - **Node-level regime rows.** The node-level rows R.1, R.2, R.7 and R.8 (`Milestones/Statements/Regimes/{Sleepy,
   Always}`) are proved milestones, and the obligations proof uses their definitions. The node-level rows R.3–R.6
   (healed, final, outage, weak continuation) are not stated: R.3–R.5 correspond to the generic rows `healedSafe`,
@@ -565,8 +596,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   tests of a block, as a function of the chain that the block extends (`ChainState.chain`). Its laws: adding signers
   keeps a quorum, and two quorums for the same chain share a signer. The rule reads the parent's chain, so the test
   belongs to the state that is extended and a block cannot change its own quorum. The certified protocols use
-  `QuorumRule.stock`, `⌈2n/3⌉` signers on every chain: `Setup.params` and the ePBS `clock` name it explicitly, so the
-  headlines quantify over no rule. FG lemmas that do not count signers hold for every rule; the others assume
+  `QuorumRule.stock`, `⌈2n/3⌉` signers on every chain: `Setup.quorum` is a field, and the three certified statements
+  assume that it is the stock rule; the ePBS `clock` fixes it. FG lemmas that do not count signers hold for every rule; the others assume
   `FGParams.StockRule`. The rule is a parameter so that validator sets that change need no second copy of the FG.
 - **Graded fast locks.** Each lock carries its own expiry, fixed at the write; a lock is live at `t` while
   `slot(t) ≤ l.expiry` (`Lock.LiveAt`); unlock and the move back keep it, and a restart keeps the locks. A slow lock
@@ -660,7 +691,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   slot. Which certified statement holds at which binding is in §"Trusted surface and Challenge scope".
   Stock-only consumers specialize binding-generic queries explicitly at `goldilocks {S with vote := stock}`. The growing queries `FinalQueryAt`, `HealthyPreparationQueryAt` and `ConfirmedQueryAt`, and the final-window extraction, take every `S : Setup`; this does not by itself generalize every supplier or the endpoint. Their stock users pass `{S with vote := stock}`.
   The trusted statements and `meetsObligations_growing` hold at every vote binding
-  (`goldilocks S`, for every `S : Setup`). Source contract assumptions
+  (`goldilocks S`, for every `S : Setup` with the stock quorum rule). Source contract assumptions
   and coefficients retain their original setup index; stock query consumers reconstruct the same assumption
   fields locally when the query requires the updated setup index.
 - **Votes leave through the poll outbox and are signed in their historical role (`candidateRole`).** No binding
@@ -784,7 +815,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   (§"Adversary growth"), the headline's explicit-excuse form `GoldilocksCorrectWithExcuses`, and the ePBS
   Goldilocks headline `EpbsGoldilocksCorrectAll` (G4(a) with no restriction of its valid runs, for every parameter
   set with `3 · fgSlots ≤ timeout`, `2 ≤ fgSlots` being the standing bound of `EpbsParams`, and every finite
-  validator type; and, for every parameter set, the laws, non-framing, nesting and final monotonicity on every
+  validator type; and, for every parameter set, non-framing, nesting and final monotonicity on every
   valid run, and accountable safety up to hash collisions; in its own module
   `Instances/EpbsGoldilocks/Statements/Correct`, because every closed `Prop` of a milestone statements module is
   a root). The other ePBS claims (G4(b), G4(c), G5, economics) stay proved lemmas.
@@ -813,11 +844,11 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
 - **`AsChainShape` keeps its `stock` defaults.** The trusted `AsChainShape` API defaults its vote binding to
   `stock` at its optional vote-binding parameters (the section variable at `AsChainShape.lean:290` and the
   named defaults). The Challenge and Solution roots state their binding
-  explicitly (`goldilocks S`, for every `S : Setup`), so the reviewed roots carry the arbitrary-binding result; the
+  explicitly (`goldilocks S`, for every `S : Setup` with the stock quorum rule), so the reviewed roots carry the arbitrary-binding result; the
   explicit binding protects those roots, not an arbitrary caller that omits the binding. No change to the defaults
   is planned: removing them is a separate trusted API migration that needs maintainer approval.
-- **The headline statement `GoldilocksCorrect`** is certified next to `MeetsObligations`: for every setup,
-  assumption set and finite validator type, the Goldilocks family in the general execution model is an L0
+- **The headline statement `GoldilocksCorrect`** is certified next to `MeetsObligations`: for every setup
+  with the stock quorum rule, assumption set and finite validator type, the Goldilocks family in the general execution model is an L0
   `CorrectProtocol` at `goldilocksContract A (contract_coefficients S A)`, conjoined with that contract's
   `Params.OptimalFaultTolerance`. The correctness conjunct is the composition of
   `MeetsObligations` with `Review.ObligationsSufficient` (proved in `Solution` by `ShapeObligations.correct` of
