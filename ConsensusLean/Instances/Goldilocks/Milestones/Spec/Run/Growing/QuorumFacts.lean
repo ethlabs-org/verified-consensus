@@ -7,13 +7,14 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Certificates
 /-! # What the proofs use about the FG quorum rule on a run
 
 The rule of `Params.quorum` reads the parent's chain. A run proof that needs more than the laws of
-`QuorumRule` takes one of four facts, each about blocks that honest nodes accept or hold. None asks
-for honesty after a block came into use:
+`QuorumRule` takes one of four facts, each about blocks that honest nodes accept, propose or hold.
+None asks for honesty after a block came into use:
 
 * `FaultyFail`: the validators faulty when an honest node first accepts a block are not a quorum for
   it;
 * `HonestPass`: the validators honest when an honest node proposes a block are a quorum for it;
-* `CertsAgree`: the certificates of one height name one block;
+* `CertsAgree`: a finality count names the block of every certificate that leaves its height, and
+  two justifications of one height name one block;
 * `SameEntry`: chains with one entry have one rule. -/
 
 namespace Consensus.Goldilocks
@@ -31,7 +32,7 @@ def RunTrace.FirstAcceptAt (tr : RunTrace A) (H : Time → Set (Fin P.n)) (y : F
   y ∈ H (tr.time k) ∧ tr.AcceptAt y k X ∧ ∀ m < k, ∀ z ∈ H (tr.time m), ¬ tr.AcceptAt z m X
 
 open Classical in
-/-- **Sleepy, outage, boot.** When an honest node is the first to accept `X`, on the parent `Y`, the
+/-- **Every regime.** When an honest node is the first to accept `X`, on the parent `Y`, the
 validators that are faulty at that cut are not a quorum for the test of `X`. Later acceptances of
 `X` assume nothing: a node that syncs late accepts old blocks when their signers may have turned
 faulty. -/
@@ -48,9 +49,9 @@ def HonestPass (tr : RunTrace A) (H : Time → Set (Fin P.n)) (b : Time) : Prop 
     Y ∈ (tr.state y k).fg.tree → X.parent = some Y.root →
     P.quorum.On ((tr.state y k).fg.σ Y.root).chain (Finset.univ.filter (· ∈ H (tr.time k)))
 
-/-- **Healthy and continuation.** On chains that honest nodes hold by `b`, the certificates for one
-height name one block: a finality count agrees with a crossing, and two justifications agree. (Two
-timeouts may name two blocks: that is not slashable.) -/
+/-- **Healthy.** On chains that honest nodes hold by `b`, a finality count names the block of every
+certificate that leaves its height, and two justifications of one height name one block. (A timeout
+may name another block than a justification or a second timeout: that is not slashable.) -/
 structure CertsAgree (tr : RunTrace A) (H : Time → Set (Fin P.n)) (b : Time) : Prop where
   final : ∀ {y i X z k W c B d D j x x' S T}, tr.HoldsBy H b y i X → tr.HoldsBy H b z k W →
     c ++ [B] <+: ((tr.state y i).fg.σ X.root).chain →

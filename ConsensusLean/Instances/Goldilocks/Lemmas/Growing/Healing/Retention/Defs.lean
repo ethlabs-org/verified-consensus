@@ -129,7 +129,8 @@ structure ResetPremisesUpTo (proposer : Nat → Fin sp.n)
   awake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t
   /-- The validators faulty when an honest node first accepts a block are not a quorum for it. -/
   faulty : FaultyFail tr H b
-  /-- The certificates of one height name one block. -/
+  /-- A finality count names the block of every certificate that leaves its height, and two
+  justifications of one height name one block. -/
   agree : CertsAgree tr H b
   /-- Read only by healthy proofs that still count the faulty validators; `faulty` and `agree`
   replace it. -/

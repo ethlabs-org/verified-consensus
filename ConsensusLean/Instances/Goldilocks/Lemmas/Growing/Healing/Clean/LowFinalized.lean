@@ -10,7 +10,8 @@ public section
 
 `ResetPremisesUpTo.low_finalized_below_origin_at`: for a reader honest at `t ≤ b` with
 `Σ.h_j ≤ H_z`, its `Σ.F` is below the high origin's block, held by its writer at its write `≤ b`,
-because the certificates of one height name one block (`CertsAgree.F_anc_of_hj_lt`). -/
+because a finality count names the block of every certificate that leaves its height
+(`CertsAgree.F_anc_of_hj_lt`). -/
 
 namespace Consensus.Goldilocks.Healing.Growing.ResetPremisesUpTo
 
