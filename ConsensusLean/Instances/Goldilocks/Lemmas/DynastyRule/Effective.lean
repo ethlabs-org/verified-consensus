@@ -159,6 +159,15 @@ def FreshFinal (c : Time) (N : Host F (pubOf E)) (rho : Run F E) (heal : Time) (
       run N.P.fg (a ++ [Z]) = some q ∧ p.1.h < q.1.h ∧ 0 < q.1.hF ∧
       t ≤ N.P.slotTime (slotOf (a ++ [Z]) q.1.F) ∧ N.P.slotTime Z.slot ≤ t + delays rho D
 
+theorem freshFinal_iff {c : Time} {N : Host F (pubOf E)} {rho : Run F E} {heal : Time} {D R : Nat} :
+    FreshFinal c N rho heal D R ↔
+      ∀ v j t, j ≤ rho.events.length → rho.point.Ready c v (rho.cutTime j) → heal ≤ t →
+        t + delays rho (D + R) ≤ rho.cutTime j →
+        ∃ a Z p q, a ++ [Z] <+: finalChain (nodeAt N rho v j) ∧ run N.P.fg a = some p ∧
+          run N.P.fg (a ++ [Z]) = some q ∧ p.1.h < q.1.h ∧ 0 < q.1.hF ∧
+          t ≤ N.P.slotTime (slotOf (a ++ [Z]) q.1.F) ∧ N.P.slotTime Z.slot ≤ t + delays rho D :=
+  Iff.rfl
+
 /-- What effectiveness needs of a node, in any network: its head extends its finalized block, and it
 finalizes no block before the block's slot starts. -/
 structure HeadFacts (N : Host F (pubOf E)) (rho : Run F E) : Prop where
