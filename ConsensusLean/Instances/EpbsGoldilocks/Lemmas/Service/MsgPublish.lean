@@ -461,8 +461,81 @@ theorem ingestLog_pub (L : Local ep p) (o : Object p.n) (ds) (origin : Origin p.
     (hea : EmitAdmit e m) :
     OutOK m (ingestLog L o ds origin).1 ∨ (o.msg = .data (.ac m) ∧ authentic o m ∧ o.carried = [] ∧
       ∃ f ∈ (ingestLog L o ds origin).1.forwards, f.2.1 = some m ∧ f.2.2 = [o]) := by
-  -- STUB M2
-  sorry
+  classical
+  have nofg : ∀ (L' : Local ep p) (r : Goldilocks.NodeState (epbsAC (params L')) ×
+      List (Goldilocks.Cut (epbsAC (params L')))), (∀ c ∈ r.2, ∀ ℓ, c ≠ .ac ℓ) →
+      e ∈ entries L' origin r → EmitAdmit e m → False := by
+    intro L' r hr he' hea'
+    obtain ⟨c, hc, rfl⟩ := List.mem_map.mp he'
+    obtain ⟨ℓ, hcl, -⟩ := hea'
+    exact hr c hc ℓ hcl
+  unfold ingestLog at he ⊢
+  by_cases fwd : Forwarding o
+  · simp [fwd] at he
+  by_cases seen : o ∈ L.seen
+  · simp [fwd, seen] at he
+  by_cases fut : futureSlot L o
+  · simp [fwd, seen, fut] at he
+  by_cases dep : missingDependency L o
+  · simp [fwd, seen, fut, dep] at he
+  simp only [fwd, seen, fut, dep, ite_false] at he ⊢
+  split
+  · rename_i m' hm
+    simp only [hm] at he
+    by_cases hauth : authentic o m' ∧ o.carried = []
+    · simp only [hauth] at he ⊢
+      have hr := onMessage_cut (sp := params L) L.key L.node L.time m'
+      rcases publish_pub _ origin (some o) _ (fun c hc ℓ hcl => by
+          obtain ⟨Φ, h1, h2, h3⟩ := hr c hc ℓ hcl
+          exact ⟨Φ, by rw [h1]; exact nofun, by rw [h1]; exact h2, by rw [h1]; exact h3⟩)
+        he hn hea with h | ⟨ℓ, hc, hcall, hown, hpre, hpost⟩
+      · exact Or.inl h
+      · obtain ⟨Φ, h1, -, -⟩ := hr _ hc ℓ rfl
+        have hmm : m' = m := by
+          rw [h1] at hcall; injection hcall
+        subst hmm
+        refine Or.inr ⟨hm, hauth.1, trivial, _,
+          publish_fwd _ o _ hc hcall hn hpre hpost ?_, rfl, rfl⟩
+        intro c hc' l hcl em hem
+        have : c = .ac ℓ := by
+          have h1 := List.mem_singleton.mp hc
+          have h2 := List.mem_singleton.mp hc'
+          exact h2.trans h1.symm
+        subst this
+        cases hcl
+        exact hown em hem
+    · simp only [hauth, ite_false] at he
+      cases he
+  · rename_i a hm
+    simp only [hm] at he
+    split at he
+    · exact (nofg _ _ (fun c hc ℓ hcl => by
+        obtain rfl := List.mem_singleton.mp hc; cases hcl) he hea).elim
+    · cases he
+  · rename_i b hb hm
+    simp only [hm] at he
+    cases he
+  · rename_i i hm
+    simp only [hm] at he
+    split at he
+    · rename_i k s dg hauth hlook
+      split at he
+      · rename_i hcond
+        rw [ite_eq_left_of_eq_true _ _ (eq_true hcond)]
+        have hr := fun st => onBlock_cut (sp := params L) L.key st L.time
+          (i.beacon ep.genesisRoot dg k)
+        split at he <;> split
+        all_goals first
+          | (exfalso; contradiction)
+          | (rcases publish_pub _ origin (some o) _ (fun c hc ℓ hcl => by
+                obtain ⟨Φ, h1, h2, h3⟩ := hr _ c hc ℓ hcl
+                exact ⟨Φ, by rw [h1]; exact nofun, by rw [h1]; exact h2, by rw [h1]; exact h3⟩)
+              he hn hea with h | ⟨ℓ, hc, hcall, -⟩
+             · exact Or.inl h
+             · obtain ⟨Φ, h1, -⟩ := hr _ _ hc ℓ rfl
+               rw [h1] at hcall; cases hcall)
+      · cases he
+    · cases he
 
 /-! ## Queued forwards, and the handler folds -/
 

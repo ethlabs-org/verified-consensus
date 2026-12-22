@@ -57,8 +57,15 @@ theorem CarriedSeen.of_eq {L U : Local ep p} (h : CarriedSeen L) (hs : U.seen = 
 
 theorem carriedSeen_transition {L : Local ep p} (h : CarriedSeen L) (r) :
     CarriedSeen (transition L r) := by
-  -- STUB M2
-  sorry
+  refine ⟨h.1, fun c hc => ?_, h.2.2.1, h.2.2.2⟩
+  rcases List.mem_append.mp hc with hc | hc
+  · exact h.2.1 c hc
+  · obtain ⟨cut, -, hc⟩ := List.mem_flatMap.mp hc
+    cases cut with
+    | fg => cases hc
+    | ac l =>
+      obtain ⟨e, -, rfl⟩ := List.mem_map.mp hc
+      exact List.nil_subset _
 
 private theorem mem_of_lookup {α β : Type} [BEq α] [LawfulBEq α] :
     ∀ (l : List (α × β)) (a : α) (b : β), l.lookup a = some b → (a, b) ∈ l
@@ -207,8 +214,15 @@ theorem carriedSeen_ingest {L : Local ep p} (h : CarriedSeen L) (o : Object p.n)
     · exact hU
 
 theorem carriedSeen_release {L : Local ep p} (h : CarriedSeen L) : CarriedSeen (release L) := by
-  -- STUB M2
-  sorry
+  unfold Family.release
+  dsimp only
+  split
+  · exact h
+  · refine ⟨h.1, fun c hc => ?_, h.2.2.1, h.2.2.2⟩
+    rcases List.mem_append.mp hc with hc | hc
+    · exact h.2.1 c hc
+    · obtain rfl := List.mem_singleton.mp hc
+      exact List.nil_subset _
 
 theorem carriedSeen_retry (k : Nat) {L : Local ep p} (h : CarriedSeen L) :
     CarriedSeen (retry k L) := by

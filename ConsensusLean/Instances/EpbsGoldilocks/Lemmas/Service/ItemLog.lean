@@ -35,18 +35,16 @@ open Classical in
 theorem dsFor_iff (hash : Item p.n → Nat) (o : Object p.n) (ds : List (Item p.n × Nat)) :
     DsFor hash o ds ↔ ∀ i, o.msg = .item i → ds.lookup i = some (hash i) := Iff.rfl
 
-/-- The state-independent checks `ingest` makes on a proposer-signed item object. -/
-def ItemCheck (o : Object p.n) (i : Item p.n) (key : Fin p.n) (s : Nat) : Prop :=
-  i.slot = s ∧ i.header.bid.slot = s ∧
-    (∀ a ∈ i.atts, a.WellFormed ∧ ∃ x ∈ o.parts, x.auth = .signed a.val .fg ∧
-      x.msg = .data (.fg a)) ∧
-    (i.header.bid.builder = key ∨ Family.backed o.parts (.bid i.header.bid))
+/-- The state-independent checks on the signed item and its exact carried list. -/
+def ItemCheck (g : Nat) (o : Object p.n) (i : Item p.n) (key : Fin p.n) (s : Nat)
+    (env : Option (Envelope p.n)) : Prop :=
+  i.slot = s ∧ i.header.bid.slot = s ∧ EnvelopeFor g i env ∧ o.carried = Wire.carried key i env ∧
+    ∀ a ∈ i.atts, a.WellFormed
 
-theorem itemCheck_iff (o : Object p.n) (i : Item p.n) (key : Fin p.n) (s : Nat) :
-    ItemCheck o i key s ↔ i.slot = s ∧ i.header.bid.slot = s ∧
-      (∀ a ∈ i.atts, a.WellFormed ∧ ∃ x ∈ o.parts, x.auth = .signed a.val .fg ∧
-        x.msg = .data (.fg a)) ∧
-      (i.header.bid.builder = key ∨ Family.backed o.parts (.bid i.header.bid)) := Iff.rfl
+theorem itemCheck_iff (g : Nat) (o : Object p.n) (i : Item p.n) (key : Fin p.n) (s : Nat)
+    (env : Option (Envelope p.n)) : ItemCheck g o i key s env ↔
+    i.slot = s ∧ i.header.bid.slot = s ∧ EnvelopeFor g i env ∧ o.carried = Wire.carried key i env ∧
+    ∀ a ∈ i.atts, a.WellFormed := Iff.rfl
 
 /-- Stored blocks persist from `L` to `U`, and every item object newly seen in `U`, passing its
 checks with a consistent stored parent, has its block stored in `U` or a block call in `log`. -/
@@ -54,9 +52,10 @@ def ItemLogged (hash : Item p.n → Nat) (L U : Local ep p) (log : List (LogEntr
     Prop :=
   (∀ ρ X, L.node.fg.blocks ρ = some X → U.node.fg.blocks ρ = some X) ∧
   ∀ o ∈ U.seen, o ∉ L.seen → ∀ i key s, o.msg = .item i → o.auth = .signed key (.proposer s) →
-    ItemCheck o i key s →
+    ∀ env, ItemCheck ep.genesisRoot o i key s env →
     (∀ P, U.node.fg.blocks (parentRoot ep.genesisRoot i.parent) = some P →
-      i.header.parentPayload = none ∨ i.header.parentPayload = some P.acPayload.bid.digest) →
+      (i.header.parentPayload = none ∨ i.header.parentPayload = some P.acPayload.bid.digest) ∧
+      ∀ e ∈ env, e.Binds P id) →
     (∃ X, U.node.fg.blocks (i.beacon ep.genesisRoot (hash i) key).root = some X) ∨
       ∃ e ∈ log, ∃ acc, e.cut = .fg (.block (i.beacon ep.genesisRoot (hash i) key) acc)
 
@@ -64,10 +63,11 @@ theorem itemLogged_iff (hash : Item p.n → Nat) (L U : Local ep p)
     (log : List (LogEntry (params L))) : ItemLogged hash L U log ↔
       (∀ ρ X, L.node.fg.blocks ρ = some X → U.node.fg.blocks ρ = some X) ∧
       ∀ o ∈ U.seen, o ∉ L.seen → ∀ i key s, o.msg = .item i →
-        o.auth = .signed key (.proposer s) → ItemCheck o i key s →
+        o.auth = .signed key (.proposer s) → ∀ env, ItemCheck ep.genesisRoot o i key s env →
         (∀ P, U.node.fg.blocks (parentRoot ep.genesisRoot i.parent) = some P →
-          i.header.parentPayload = none ∨
-            i.header.parentPayload = some P.acPayload.bid.digest) →
+          (i.header.parentPayload = none ∨
+            i.header.parentPayload = some P.acPayload.bid.digest) ∧
+          ∀ e ∈ env, e.Binds P id) →
         (∃ X, U.node.fg.blocks (i.beacon ep.genesisRoot (hash i) key).root = some X) ∨
           ∃ e ∈ log, ∃ acc, e.cut = .fg (.block (i.beacon ep.genesisRoot (hash i) key) acc) :=
   Iff.rfl
@@ -84,20 +84,20 @@ theorem ItemLogged.refl (L : Local ep p) (log : List (LogEntry (params L))) :
 theorem ItemLogged.trans {L M U : Local ep p} {l₁ l₂ : List (LogEntry (params L))}
     (h₁ : ItemLogged hash L M l₁) (h₂ : ItemLogged hash M U l₂) :
     ItemLogged hash L U (l₁ ++ l₂) := by
-  refine ⟨fun ρ X h => h₂.1 ρ X (h₁.1 ρ X h), fun o ho hn i key s hm ha hc hp => ?_⟩
+  refine ⟨fun ρ X h => h₂.1 ρ X (h₁.1 ρ X h), fun o ho hn i key s hm ha env hc hp => ?_⟩
   by_cases hM : o ∈ M.seen
-  · rcases h₁.2 o hM hn i key s hm ha hc (fun P hP => hp P (h₂.1 _ _ hP)) with ⟨X, hX⟩ | h
+  · rcases h₁.2 o hM hn i key s hm ha env hc (fun P hP => hp P (h₂.1 _ _ hP)) with ⟨X, hX⟩ | h
     · exact Or.inl ⟨X, h₂.1 _ _ hX⟩
     · obtain ⟨e, he, acc, hce⟩ := h
       exact Or.inr ⟨e, List.mem_append_left _ he, acc, hce⟩
-  · rcases h₂.2 o ho hM i key s hm ha hc hp with h | ⟨e, he, acc, hce⟩
+  · rcases h₂.2 o ho hM i key s hm ha env hc hp with h | ⟨e, he, acc, hce⟩
     · exact Or.inl h
     · exact Or.inr ⟨e, List.mem_append_right _ he, acc, hce⟩
 
 theorem ItemLogged.mono {L U : Local ep p} {l l' : List (LogEntry (params L))}
     (h : ItemLogged hash L U l) (hl : l ⊆ l') : ItemLogged hash L U l' := by
-  refine ⟨h.1, fun o ho hn i key s hm ha hc hp => ?_⟩
-  rcases h.2 o ho hn i key s hm ha hc hp with h' | ⟨e, he, acc, hce⟩
+  refine ⟨h.1, fun o ho hn i key s hm ha env hc hp => ?_⟩
+  rcases h.2 o ho hn i key s hm ha env hc hp with h' | ⟨e, he, acc, hce⟩
   · exact Or.inl h'
   · exact Or.inr ⟨e, hl he, acc, hce⟩
 
@@ -124,7 +124,7 @@ private theorem onBlock_blocks_mono {P : Goldilocks.Params} {ACP : Type}
   have hρ : ρ ≠ B.root := by rintro rfl; rw [hnew] at hX; cases hX
   simp [hρ, hX]
 
-private theorem nodeOnBlock_mono {sp : Goldilocks.AC.ACParams} (k : Fin sp.n)
+theorem nodeOnBlock_mono {sp : Goldilocks.AC.ACParams} (k : Fin sp.n)
     (st : Goldilocks.NodeState (epbsAC sp)) (t : Time) (B : Beacon sp.n) (ρ : Nat) (X)
     (hX : st.fg.blocks ρ = some X) : (Goldilocks.Node.onBlock k st t B).1.fg.blocks ρ = some X := by
   unfold Goldilocks.Node.onBlock
@@ -148,8 +148,95 @@ private theorem nodeOnBlock_logs {sp : Goldilocks.AC.ACParams} (k : Fin sp.n)
 theorem ingestLog_itemLogged (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat))
     (origin : Origin p.n) (hds : DsFor hash o ds) :
     ItemLogged hash L (ingestLog L o ds origin).1 (ingestLog L o ds origin).2 := by
-  -- STUB M2
-  sorry
+  classical
+  -- only `o` can join `seen`, so a newly seen item is `o`'s
+  have only : ∀ {U : Local ep p}, U.seen = o :: L.seen → ∀ o' ∈ U.seen, o' ∉ L.seen → o' = o :=
+    fun hU o' ho hn => by rw [hU] at ho; exact (List.mem_cons.mp ho).resolve_right hn
+  have notItem : ∀ {U : Local ep p}, U.seen = o :: L.seen → (∀ i, o.msg ≠ .item i) →
+      (∀ ρ X, L.node.fg.blocks ρ = some X → U.node.fg.blocks ρ = some X) →
+      ∀ (log : List (LogEntry (params L))), ItemLogged hash L U log :=
+    fun hU hi hb log => ⟨hb, fun o' ho hn i _ _ hm => by
+      obtain rfl := only hU o' ho hn
+      exact absurd hm (hi i)⟩
+  unfold ingestLog
+  by_cases fwd : Forwarding o
+  · simp only [fwd, ite_true]; exact ItemLogged.refl L _
+  by_cases seen : o ∈ L.seen
+  · simp only [fwd, seen, ite_true, ite_false]; exact ItemLogged.refl L _
+  by_cases fut : futureSlot L o
+  · simp only [fwd, seen, fut, ite_true, ite_false]; exact ItemLogged.refl L _
+  by_cases dep : missingDependency L o
+  · simp only [fwd, seen, fut, dep, ite_true, ite_false]
+    exact ItemLogged.of_eq (fun _ => rfl) rfl _
+  simp only [fwd, seen, fut, dep, ite_false]
+  split
+  · rename_i m hm
+    split
+    · refine notItem ?_ (fun i h => by rw [hm] at h; cases h) ?_ _
+      · rfl
+      · exact fun _ _ h => h
+    · refine notItem ?_ (fun i h => by rw [hm] at h; cases h) ?_ _
+      · rfl
+      · exact fun _ _ h => h
+  · rename_i a hm
+    split
+    · refine notItem ?_ (fun i h => by rw [hm] at h; cases h) (fun ρ X h => ?_) _
+      · rfl
+      change (L.node.fg.onAttestation a).blocks ρ = some X
+      rw [(Goldilocks.Store.onAttestation_fields L.node.fg a).1]
+      exact h
+    · refine notItem ?_ (fun i h => by rw [hm] at h; cases h) ?_ _
+      · rfl
+      · exact fun _ _ h => h
+  · rename_i b hb hm
+    refine notItem ?_ (fun i h => by rw [hm] at h; cases h) ?_ _
+    · rfl
+    · exact fun _ _ h => h
+  · rename_i i hm
+    split
+    · rename_i k s dg hauth hlook
+      have hdg : dg = hash i := Option.some.inj (hlook.symm.trans (hds i hm))
+      subst hdg
+      have hslot : ¬ (params L).toParams.slotOf L.time < i.slot :=
+        fun h => fut (Or.inr (Or.inr ⟨i, hm, h⟩))
+      split
+      · rename_i hcond
+        refine ItemLogged.ite ?_ ?_
+        all_goals
+          refine ⟨fun ρ X h => nodeOnBlock_mono _ _ _ _ ρ X h, ?_⟩
+          intro o' ho hn i' key' s' hm' ha' env _ _
+          have ho' := only rfl o' ho hn
+          subst ho'
+          rw [hm] at hm'
+          cases hm'
+          rw [hauth] at ha'
+          cases ha'
+          right
+          refine ⟨_, List.mem_map_of_mem (nodeOnBlock_logs _ _ _ _ ?_).choose_spec, _, rfl⟩
+          exact hslot
+      · rename_i hcond
+        refine ⟨fun _ _ h => h, fun o' ho hn i' key' s' hm' ha' env hc hp => ?_⟩
+        obtain rfl := only rfl o' ho hn
+        rw [hm] at hm'; cases hm'; rw [hauth] at ha'; cases ha'
+        left
+        obtain ⟨P, hP⟩ : ∃ P, L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) = some P := by
+          cases hq : L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) with
+          | none =>
+            exact absurd ⟨i, k, s, env, hm, hauth, hc.2.2.1, hc.2.2.2.1, by
+              rw [hq]; trivial⟩ dep
+          | some P => exact ⟨P, rfl⟩
+        cases hr : L.node.fg.blocks (i.beacon ep.genesisRoot (hash i) k).root with
+        | some X => exact ⟨X, rfl⟩
+        | none =>
+          exfalso
+          obtain ⟨h1, h2, he, hw, hwf⟩ := hc
+          obtain ⟨hpp, hb⟩ := hp P hP
+          exact hcond ⟨by rw [hr]; rfl, h1, h2, ⟨P, env, hP, hpp, he, hw, hb⟩, hwf⟩
+    · rename_i hno
+      refine ⟨fun _ _ h => h, fun o' ho hn i' key' s' hm' ha' env _ _ => ?_⟩
+      obtain rfl := only rfl o' ho hn
+      rw [hm] at hm'; cases hm'
+      exact absurd (hds i hm) (fun h => hno key' s' (hash i) ha' h)
 
 /-- Every queued entry's digests name its item by `hash`. -/
 def PendDs (hash : Item p.n → Nat) (L : Local ep p) : Prop :=

@@ -1,4 +1,6 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.HeldSteps
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.AttsSeen
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Receipt
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SeenLogFG
 import ConsensusLean.Lemmas.Model.Objects
@@ -296,6 +298,69 @@ theorem attCallAt_of_seen (r : (epbsSystem ep V).Run) (y : V) {k : Nat}
     · obtain ⟨e, he, hc⟩ :=
         (CallLog.seenLoggedFG_iff _ _ _).mp (eventLog_seenLoggedFG r y k) o ho hk a hm ha hb hw
       exact ⟨k, Nat.lt_succ_self k, lt_length_of_mem_eventLog he, e, he, hc⟩
+
+open FGProjection.Calls
+
+/-- Delivered FG parts enter `seen` directly. An own release is either ingested itself or
+carries only parts of earlier engine objects, by the release guard. -/
+private theorem held_fg_seen {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
+    (y : V) (k : Nat) :
+    let ok := fun o : Object (Fintype.card V) => ∀ a, o.msg = .data (.fg a) →
+      o ∈ (Reads.atCut r y k).seen
+    Held ok (Reads.atCut r y k) ∧ ∀ x ∈ (r.2.stateBefore k y).seen, AllParts ok x := by
+  induction k with
+  | zero =>
+    refine ⟨held_iff.mpr ⟨?_, ?_, ?_, ?_⟩, ?_⟩ <;> intro _ h <;> cases h
+  | succ k ih =>
+    unfold Reads.atCut at ih ⊢
+    cases he : r.2.events[k]? with
+    | none =>
+      have hw : r.2.stateBefore (k + 1) = r.2.stateBefore k := by
+        simp [Model.Run.stateBefore, List.take_add_one, he]
+      rwa [hw]
+    | some e =>
+      rw [r.2.stateBefore_succ he]
+      by_cases hy : e.node = y
+      swap
+      · cases e <;> simp only [Model.Event.node] at hy <;>
+          rw [Model.Run.step, Function.update_of_ne (Ne.symm hy)] <;> exact ih
+      obtain ⟨h, hs⟩ := ih
+      cases e with
+      | tick v t =>
+        change v = y at hy
+        subst v
+        simp only [Model.Run.step, Function.update_self]
+        have sub := seen_tick r.2 (r.2.stateBefore k y) y t
+        have H := held_tick r.2 (r.2.stateBefore k y) y t
+          (h.mono fun _ hx a ha => sub (hx a ha))
+          (fun x hx => (hs x hx).mono fun _ hz a ha => sub (hz a ha))
+          (tick_released_seen_fg r.2 _ y t)
+        exact ⟨H.1, H.2.1⟩
+      | deliver v o t =>
+        change v = y at hy
+        subst v
+        simp only [Model.Run.step, Function.update_self]
+        have sub := seen_deliver r.2 (r.2.stateBefore k y) y o t
+        have H := held_deliver r.2 (r.2.stateBefore k y) y o t
+          (h.mono fun _ hx a ha => sub (hx a ha))
+          (fun x hx => (hs x hx).mono fun _ hz a ha => sub (hz a ha))
+          (allParts_iff.mpr fun _ hx _ hm =>
+            (mem_deliver_seen_fg r.2 y (localDuty_selected hv y) _ o t hx hm).resolve_right
+              (CallLog.not_futureSlot_of_fg hm))
+          (deliver_released_seen_fg r.2 _ y o t)
+        exact ⟨H.1, H.2.1⟩
+      | restart v t =>
+        change v = y at hy
+        subst v
+        simp only [Model.Run.step, Function.update_self]
+        exact ⟨held_restore _ _ _ h, hs⟩
+
+/-- Every pooled vote has its canonical bare object in the local seen list. -/
+theorem pooled_att_seen {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
+    (y : V) (k : Nat) {a : Goldilocks.FG.Att (Fintype.card V)}
+    (ha : a ∈ (Reads.atCut r y k).node.fg.atts) : attObj a ∈ (Reads.atCut r y k).seen := by
+  obtain ⟨-, z, hz, hp⟩ := (attOk_iff _ _).mp ((attsSeen_iff _).mp (attsSeen_atCut r y k) a ha)
+  exact (allParts_iff.mp ((held_iff.mp (held_fg_seen hv y k).1).1 z hz)) _ hp a rfl
 
 end Run
 

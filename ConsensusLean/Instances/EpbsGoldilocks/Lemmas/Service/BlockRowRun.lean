@@ -19,7 +19,7 @@ public section
 Plan of the block row for an honest acceptance (or own block) `B` at event `i` of `x`, read by an
 honest `y` at a call `j` past `D = max τ g + Δ` with `B` above `y`'s finalized block:
 
-1. **Publication** (`block_publication`): `x` releases at event `i` its signed forward wrapper of
+1. **Publication** (`acceptance_publication`): `x` releases at event `i` a signed wrapper of
    `B`, which nests its wrappers of every non-genesis ancestor, so its parts hold the accepted
    item object of each ancestor.
 2. **Holding**: under Healthy the wrapper is held by `y` by `D − 1` (`held_of_healthy`), with no
@@ -28,7 +28,8 @@ honest `y` at a call `j` past `D = max τ g + Δ` with `B` above `y`'s finalized
    that holds `B`'s parent with `B` above the finalized block puts `B` in `y`'s tree, since an
    honest store accepted `B`.
 4. **Retry** (`Lemmas/Service/Tracked`): the received item stays seen or queued; once the parent
-   is stored and its payload ready (`reader_sample_before`), it is seen (`seen_of_tracked_ready`),
+   is stored and its payload ready (`reader_sample_before_msg`),
+   it enters `seen` (`seen_of_tracked_ready`),
    so its ingest made the block call of step 3. Induction on the parent, as stock
    `block_service_psync_at` (Goldilocks Lemmas/Growing/Obligations/Network/PSync.lean:355).
 
@@ -120,7 +121,7 @@ theorem wrapper_atCut {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid 
     (k : Nat) : ∀ e ∈ (Reads.atCut r y k).wrappers, ∃ A ∈ (Reads.atCut r y k).node.fg.tree,
       A.root = e.1 ∧ ∃ t parts,
         e.2 = .mk (.signed (Reads.atCut r y k).key .localDuty) (.data (.forward t)) parts ∧
-        (∃ o ∈ parts, CallLog.ItemOf (ep := ep) r.2.hash o A) ∧
+        (∃ o ∈ parts, CallLog.ItemOf r.2.hash (Reads.atCut r y k) o A) ∧
         ∀ ρ, A.parent = some ρ → ρ ≠ ep.genesisRoot →
           ∃ W ∈ parts, (ρ, W) ∈ (Reads.atCut r y k).wrappers := by
   induction k with
@@ -130,7 +131,8 @@ theorem wrapper_atCut {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid 
     have hw := (CallLog.wrapNew_iff _ _ _ _).mp (eventLog_wrapNew r y k)
     by_cases hold : e ∈ (Reads.atCut r y k).wrappers
     · obtain ⟨A, hA, hr, t, parts, he', ho, hp⟩ := ih e hold
-      refine ⟨A, fg_blocks_mono hv y (Nat.le_succ k) hA, hr, t, parts, hw.2.1 ▸ he', ho,
+      refine ⟨A, fg_blocks_mono hv y (Nat.le_succ k) hA, hr, t, parts, hw.2.1 ▸ he',
+        ho.imp fun _ h => ⟨h.1, h.2.mono fun _ _ h => fg_blocks_mono hv y (Nat.le_succ k) h⟩,
         fun ρ h1 h2 => (hp ρ h1 h2).imp fun W hW => ⟨hW.1, hw.1 hW.2⟩⟩
     · obtain ⟨A, hr, ⟨le, hle, hc⟩, t, parts, he', ho, hp⟩ :=
         (CallLog.wrapEntry_iff _ _ _ _ _).mp (hw.2.2 e he hold)
@@ -175,7 +177,7 @@ theorem acceptance_publication {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep 
     ∃ O : (Model.protoOf (epbsFamily ep) r.1).Object, O ∈ r.2.releasesAt i ∧
       r.2.SendsAt x i (evtTime r i) ∧ ¬ (Model.protoOf (epbsFamily ep) r.1).slow O ∧
       O.signer? = some (r.2.ownKey x) ∧
-      ∃ o ∈ O.carried, CallLog.ItemOf (ep := ep) r.2.hash o B := by
+      ∃ o ∈ O.carried, CallLog.ItemOf r.2.hash (Reads.atCut r x (i + 1)) o B := by
   have hB1 : (Reads.atCut r x (i + 1)).node.fg.blocks B.root = some B := accept_tree hv hA
   have hg : B.root ≠ ep.genesisRoot := by
     intro hg
