@@ -28,11 +28,6 @@ def FwdStep (L U : Local ep p) : Prop :=
     ∀ f ∈ U.forwards, f ∈ L.forwards ∨ f.2.1 ≠ none ∨
       ∃ x, L.node.fg.blocks x = none ∧ (U.node.fg.blocks x).isSome
 
-theorem fwdStep_iff {L U : Local ep p} : FwdStep L U ↔
-    (∀ x B, L.node.fg.blocks x = some B → U.node.fg.blocks x = some B) ∧
-      ∀ f ∈ U.forwards, f ∈ L.forwards ∨ f.2.1 ≠ none ∨
-        ∃ x, L.node.fg.blocks x = none ∧ (U.node.fg.blocks x).isSome := Iff.rfl
-
 theorem FwdStep.of_eq {L U : Local ep p} (hb : U.node.fg.blocks = L.node.fg.blocks)
     (hf : U.forwards = L.forwards) : FwdStep L U :=
   ⟨fun _ _ h => by rw [hb]; exact h, fun f h => Or.inl (hf ▸ h)⟩
@@ -296,22 +291,6 @@ theorem final_releaseAll_fwd (r : (epbsSystem ep V).Run) (v : V) (s : Nat)
   rcases hm f hf with hf | hf
   · exact hfw f hf
   · exact Or.inr hf
-
-/-- **Gossip records on a final node** keep its FG tree and queue only forwards that name a
-message. -/
-theorem gossip_final_fwd (r : (epbsSystem ep V).Run) (v : V) {s : Nat}
-    (nd : Model.Node (protoOf (epbsFamily ep) r.1)) (t : Time) (hF : FinalOK s nd.st) :
-    let U := (releaseAll (protoOf (epbsFamily ep) r.1) r.2.hash (r.2.ownKey v) nd
-      (gossipCandidates (protoOf (epbsFamily ep) r.1) nd.st t)).1.st
-    U.node.fg.tree = nd.st.node.fg.tree ∧
-      ∀ f ∈ U.forwards, f ∈ nd.st.forwards ∨ f.2.1 ≠ none := by
-  refine (final_releaseAll_fwd r v s nd _ hF fun o ho => ?_).2
-  obtain ⟨mc, hmc, rfl⟩ := mem_gossipCandidates.mp ho
-  change mc ∈ (if nd.st.relay.isEmpty then [] else [(.data .forwarded, nd.st.relay)]) at hmc
-  split at hmc
-  · cases hmc
-  · rw [List.mem_singleton.mp hmc]
-    exact finalCand_iff.mpr (Or.inr (Or.inr (Or.inl rfl)))
 
 /-- The records of final candidates on a final node keep every queued forward naming a
 message. -/

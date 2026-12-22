@@ -236,15 +236,6 @@ theorem toFG_source_below_lock_or_finalized {A : ACState sp.n} {Φ : Frm sp.n FG
       exact Or.inl ⟨a, (deepest_mem ha).1,
         by simpa only [getAnchor, ha, Option.getD_some] using hC.2.1⟩
 
-/-- With deep sources off, a block that `ac_to_fg` returns is a fast-lock candidate. -/
-theorem toFG_candidate {A : ACState sp.n} {Φ : Frm sp.n FGP} {t : Time}
-    {C : Blk sp.n FGP} (hΦ : FrameOK Φ) (hD : sp.deepDepth = none)
-    (h : (acToFG sp A Φ t).2 = some C) :
-    C ∈ toFGCandidates sp A Φ t := by
-  rcases (toFG_source hΦ h).2 with hC | ⟨_, hD', _⟩
-  · exact hC
-  · rw [hD] at hD'; cases hD'
-
 /-- The voter block tree is closed under ancestors when block stamps grow along parent edges. -/
 private theorem voterBlockTree_closed {A : ACState sp.n} {Φ : Frm sp.n FGP}
     (hsp : ∀ B ∈ Φ.tree, ∀ Pa ∈ Φ.tree, B.parent = some Pa.root →

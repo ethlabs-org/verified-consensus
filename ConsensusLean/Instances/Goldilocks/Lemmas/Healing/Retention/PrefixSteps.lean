@@ -9,6 +9,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Groups
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Order
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Record
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -54,15 +55,13 @@ theorem receipt_pool_mem {A : AC.ACState sp.n} {t : Time} {B : AC.Blk sp.n FGP}
 private theorem tryVote_pool_mem (self : Fin sp.n) (A : AC.ACState sp.n) (Φ : AC.Frm sp.n FGP)
     (t : Time) {w : AC.Vote sp.n} {s : Nat} (h : w ∈ (AC.tryVote sp self A Φ t).1.pool s) :
     w ∈ A.pool s ∨ w.val = self := by
-  unfold AC.tryVote at h
-  dsimp only at h
-  split_ifs at h
-  all_goals first
-    | exact Or.inl h
-    | (rw [AC.optimistic_pool] at h
-       rcases admit_pool_mem h with h | rfl
-       · exact Or.inl h
-       · exact Or.inr rfl)
+  revert h
+  refine AC.tryVote_ind (P := fun r => w ∈ r.1.pool s → w ∈ A.pool s ∨ w.val = self) Or.inl
+    (fun _ _ _ _ h => Or.inl (by simpa using h)) fun _ _ _ _ h => ?_
+  rw [AC.optimistic_pool] at h
+  rcases admit_pool_mem h with h | rfl
+  · exact Or.inl (by simpa using h)
+  · exact Or.inr (by simp)
 
 /-- At a slot start, a nondelivery call takes only own votes or votes from its input block. -/
 theorem step_pool_new (self : Fin sp.n) (A : AC.ACState sp.n) (Φ : AC.Frm sp.n FGP)

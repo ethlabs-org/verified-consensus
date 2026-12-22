@@ -6,6 +6,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Schedule
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVoteTransfer
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -41,11 +42,8 @@ private theorem optimistic_restartTime (A : ACState sp.n) (Φ : Frm sp.n FGP) (t
 theorem tryVote_restartTimeWith
     {L : Set Lock} (x : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FGP)
     (t : Time) : (tryVoteWithM sp wm x L A Φ t).1.restartTime = A.restartTime := by
-  unfold tryVoteWithM tryVoteWith
-  dsimp only
-  split_ifs <;>
-    simp only [optimistic_restartTime,
-      admitVote_restartTime]
+  exact tryVoteWith_ind (P := fun r => r.1.restartTime = A.restartTime) rfl (fun _ _ => by simp)
+    fun _ _ => by simp only [optimistic_restartTime, admitVote_restartTime, votePoint_restartTime]
 
 theorem updateConfirmation_restartTime (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time)
     (s : Nat) : (updateConfirmation sp A Φ t s).restartTime = A.restartTime := by
@@ -78,13 +76,9 @@ private theorem cast_time_leU
     (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
     (hc : CastAt tr y i ℓ e) : tr.time i ≤ sp.ts (sp.slot (tr.time i)) + sp.Δ := by
   have hv : ∀ (A : ACState sp.n) (t : Time), (tryVoteWithM sp wm y (u i) A ℓ.frame t).2 ≠ [] →
-      t ≤ sp.ts (sp.slot t) + sp.Δ := by
-    intro A t h
-    by_contra ht
-    have hguard : ¬ joined sp A t ∨ A.votedSlot = sp.slot t ∨
-        sp.ts (sp.slot t) + sp.Δ < t := Or.inr (Or.inr (lt_of_not_ge ht))
-    simp only [tryVoteWithM, tryVoteWith, hguard, ite_true] at h
-    exact h rfl
+      t ≤ sp.ts (sp.slot t) + sp.Δ :=
+    fun A t => tryVoteWith_ind (P := fun r => r.2 ≠ [] → t ≤ sp.ts (sp.slot t) + sp.Δ)
+      (absurd rfl) (fun _ _ => absurd rfl) fun h _ _ => h.time_le
   have hΦ : FrameOK ℓ.frame := by
     rcases hr.frameLaw y hy i ℓ hc.1 with ⟨-, Φ₀, -, -, h⟩ | ⟨j, ℓ', -, -, -, h⟩ <;>
       exact h.1.1
@@ -264,22 +258,6 @@ theorem writer_merged {ini} (hrun : ACRun proposer tr H U ini) {X : Fin sp.n} (h
   writer_mergedU (hrun := hrun.toU) (X := X) (hX := hX) (i₀ := i₀) (s := s) (ℓX := ℓX)
       (hupd := hupd) (y := y) (hy := hy) (i := i) (ℓ := ℓ) (e := e) (hc := hc) (hs := hs)
           (hsync := hsync)
-
-/-- A1.8 (d) with an inclusive source window and the writer's update cutoff. -/
-theorem writer_merged_window_before {ini} (hrun : ACRun proposer tr H U ini) {a b : Time}
-    (hsync : ServiceWindowBefore H U a b tr) {X : Fin sp.n} (hX : X ∈ H) {i₀ s : Nat}
-    (ha : a ≤ sp.ts s)
-    {ℓX : ACLabel (goldilocksAC sp FGP)} (hupd : UpdateAt tr X i₀ s ℓX)
-    (hi₀ : tr.time i₀ ≤ b) {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
-    {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
-    (hc : CastAt tr y i ℓ e) (hs : e.msg.slot = s + 1) :
-    ∀ v ∈ (mergedVoteView sp e.readPoint ℓ.frame (s + 1)).votes, v.slot = s →
-      v ∈ (tr.state X i₀).pool s ∨ v.val ∈ equivocators {w | w ∈ (tr.state X i₀).pool s} := by
-  exact writer_merged_of_syncU hrun.toU hX hupd hy hc hs (Or.inr {
-    message := fun x hx k m hm h0 z hz j ℓ hc hd ht =>
-      hsync.message x hx k m hm (ha.trans h0) z hz j ℓ hc (hd.trans hi₀) ht
-    relay := fun x hx k B hB h0 z hz j ℓ hc hd ht hanc =>
-      hsync.relay x hx k B hB (ha.trans h0) z hz j ℓ hc (hd.trans hi₀) ht hanc })
 
 end Consensus.Goldilocks.AC
 

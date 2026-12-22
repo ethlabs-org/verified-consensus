@@ -44,17 +44,6 @@ omit [DecidableEq V] in
 @[simp] theorem withEvents_point (es : List (Event V (protoOf F E).Object)) :
     (rho.withEvents es).point = rho.point := by rfl
 
-@[simp] theorem withEvents_step (es : List (Event V (protoOf F E).Object)) :
-    (rho.withEvents es).step = rho.step := by rfl
-
-omit [DecidableEq V] in
-@[simp] theorem withEvents_tick (es : List (Event V (protoOf F E).Object)) :
-    (rho.withEvents es).tick = rho.tick := by rfl
-
-omit [DecidableEq V] in
-@[simp] theorem withEvents_deliver (es : List (Event V (protoOf F E).Object)) :
-    (rho.withEvents es).deliver = rho.deliver := by rfl
-
 omit [DecidableEq V] in
 @[simp] theorem withEvents_key (es : List (Event V (protoOf F E).Object)) :
     (rho.withEvents es).key = rho.key := by rfl

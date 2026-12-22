@@ -5,7 +5,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable.Results
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.RecordsCore
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.FinalityPair
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.CutSteps
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Records
 
 public section

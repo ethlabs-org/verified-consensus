@@ -67,7 +67,7 @@ theorem cast_proposalU
     (fun _ h => voteDomain_subset_tree h.1) _ _ _ _, ?_, hhead⟩
   rw [hslot] at ht ⊢
   by_contra hn
-  exact hb.2.2.2.2.2.1 ⟨ht, Or.inr hn⟩
+  exact headReady_iff.1 hb.2.2.2.2.2.1 ⟨ht, Or.inr (by rwa [voterHead_eq])⟩
 
 end Consensus.Goldilocks.AC
 

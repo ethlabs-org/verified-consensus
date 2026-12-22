@@ -153,9 +153,6 @@ private theorem known_retry {L : Local ep p} (h : KnownFrom S L) (k : Nat) :
       exact known_ingest (L := {L with pending := L.pending.erase e})
         ⟨h.1, fun x hx => h.2.1 x (List.mem_of_mem_erase hx), h.2.2⟩ e.1 e.2 hS
 
-private theorem known_publish {L : Local ep p} (h : KnownFrom S L) o r :
-    KnownFrom S (publish L o r) := h
-
 private theorem known_process {L : Local ep p} (h : KnownFrom S L) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) (ho : ∀ x ∈ o.parts, S x) :
     KnownFrom S (process L o ds) :=

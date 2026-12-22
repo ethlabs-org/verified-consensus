@@ -5,6 +5,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WriteMode
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.RelTrace
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.HandlerFields
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -35,9 +36,9 @@ private theorem updateM_mayVote (m : WriteMode) (A : ACState sp.n) (Φ : Frm sp.
 private theorem tryVoteWithM_mayVote (m : WriteMode) (self : Fin sp.n) (L : Set Lock)
     (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
     (tryVoteWithM sp m self L A Φ t).1.mayVote = A.mayVote := by
-  unfold tryVoteWithM tryVoteWith
-  dsimp only
-  split_ifs <;> simp only [optimisticConfirmation_mayVote, admitVote_mayVote]
+  refine tryVoteWith_ind (P := fun r => r.1.mayVote = A.mayVote) rfl (fun _ _ => by simp)
+    fun _ _ => ?_
+  simp only [optimisticConfirmation_mayVote, admitVote_mayVote, votePoint_mayVote]
 
 /-- Every call with the locks after a given unlock, at any write mode, keeps the permission
 `mayVote`. -/
@@ -60,33 +61,6 @@ theorem stepWithM_mayVote (m : WriteMode) (self : Fin sp.n)
     exact (tryVoteWithM_mayVote m self L _ Φ t).trans
       ((optimisticConfirmation_mayVote _ _ _).trans (blockReceipt_mayVote _ _ _))
   | restart => exact acRestart_mayVote self A Φ t
-
-/-- On a trace with the unlock given per call, which starts every honest node at the initial
-state, every honest node may vote in every slot at every cut. -/
-theorem traceWithM_mayVote {m : WriteMode} {u : Nat → Set Lock}
-    {H : Set (Fin sp.n)} {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP}
-    (hr : ACLocalRunU m u H U tr) {y : Fin sp.n} (hy : y ∈ H) (i s : Nat) :
-    (tr.state y i).mayVote s = true := by
-  induction i with
-  | zero => change (tr.init y).mayVote s = true; rw [hr.init y hy]; rfl
-  | succ i ih =>
-    by_cases hc : ∃ ℓ, tr.CallAt y i ℓ
-    · obtain ⟨ℓ, hc⟩ := hc
-      have he := hr.exec i ℓ hc.2 (hc.1 ▸ hy)
-      rw [hc.1] at he
-      have hp := stepWithM_mayVote m y (u i) (tr.state y i) ℓ.frame (tr.time i) ℓ.call
-      rw [he] at hp
-      have hs : tr.state y (i + 1) = tr.post i := by simp [Trace.state, hc.1, hc.2]
-      rw [hs, hp]
-      exact ih
-    · have hs : tr.state y (i + 1) = tr.state y i := by
-        rw [Trace.state]
-        split_ifs with h
-        · obtain ⟨ℓ, hℓ⟩ := Option.ne_none_iff_exists'.mp h.2
-          exact False.elim (hc ⟨ℓ, h.1, hℓ⟩)
-        · rfl
-      rw [hs]
-      exact ih
 
 /-! ### The unlock input of a call -/
 

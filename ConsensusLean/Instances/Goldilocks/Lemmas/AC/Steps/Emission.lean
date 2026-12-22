@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Trace
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.CommitteeRun
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -38,13 +39,10 @@ theorem optimistic_blockStamp (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) 
 private theorem tryVote_emits
     {L : Set Lock} (x : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
     ∀ e ∈ (tryVoteWithM sp wm x L A Φ t).2, VoteSpec x Φ t e := by
-  unfold tryVoteWithM tryVoteWith
-  dsimp only
-  split_ifs
-  all_goals first
-    | (intro e he; simp at he; done)
-    | simp only [List.mem_singleton, forall_eq]
-      exact ⟨rfl, rfl, rfl⟩
+  refine tryVoteWith_ind (P := fun r => ∀ e ∈ r.2, VoteSpec x Φ t e) (by simp) (by simp)
+    fun _ _ e he => ?_
+  obtain rfl := List.mem_singleton.1 he
+  simp only [VoteSpec, ownVote_msg, ownVote_readPoint, voterHead_eq, and_self]
 
 /-- A single call emits only its own signer's vote, without a coherent-universe premise. -/
 theorem step_emission_signer (y : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FGP)
@@ -55,7 +53,7 @@ theorem step_emission_signer (y : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FG
   rcases stepWithM_voteBranch (L := parentUnlock sp A Φ t c) y hΦ ht c
       (A' := (stepWithM sp (WriteMode.parent sp) y (parentUnlock sp A Φ t c) A Φ t c).1)
       (es := (stepWithM sp (WriteMode.parent sp) y (parentUnlock sp A Φ t c) A Φ t c).2) rfl with
-    ⟨hn, -⟩ | ⟨-, -, -, -, -, -, htv⟩
+    ⟨hn, -⟩ | ⟨-, -, -, htv⟩
   · rw [hn] at he
     exact absurd he List.not_mem_nil
   · exact (tryVote_emits y _ Φ t e (by rw [htv]; exact he)).1

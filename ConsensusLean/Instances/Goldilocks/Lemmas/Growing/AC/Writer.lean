@@ -7,6 +7,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Opponents
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Restarts
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -24,13 +25,9 @@ private theorem cast_time_le {K : Set (Fin sp.n)}
     (hy : y ∈ K) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
     (hc : CastAt tr y i ℓ e) : tr.time i ≤ sp.ts (sp.slot (tr.time i)) + sp.Δ := by
   have hv : ∀ (A : ACState sp.n) (t : Time), (tryVote sp y A ℓ.frame t).2 ≠ [] →
-      t ≤ sp.ts (sp.slot t) + sp.Δ := by
-    intro A t h
-    by_contra ht
-    have hguard : ¬ joined sp A t ∨ A.votedSlot = sp.slot t ∨
-        sp.ts (sp.slot t) + sp.Δ < t := Or.inr (Or.inr (lt_of_not_ge ht))
-    simp only [AC.tryVote, hguard, ite_true] at h
-    exact h rfl
+      t ≤ sp.ts (sp.slot t) + sp.Δ :=
+    fun A t => tryVote_ind (P := fun r => r.2 ≠ [] → t ≤ sp.ts (sp.slot t) + sp.Δ)
+      (absurd rfl) (fun _ _ _ _ => absurd rfl) fun _ _ h _ _ => h.time_le
   have hΦ := (frameIn_of_callU hr.toU hy hc.1).1
   obtain ⟨hc, he⟩ := hc
   have hx := hr.exec i ℓ hc.2 (hc.1 ▸ hy)
