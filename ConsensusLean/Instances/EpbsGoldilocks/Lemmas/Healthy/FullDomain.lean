@@ -1,4 +1,6 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Certificates
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.FGLine
@@ -32,33 +34,35 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 open Family
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 /-- Fewer than `q` validators are faulty at the horizon of a drained run. -/
-theorem drained_faulty_lt_q {g a : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g a u z)
+theorem drained_faulty_lt_q {g a : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh a u z)
     (L : Family.Local ep (Model.pubOf r.1)) :
     ({x | r.2.point.HonestAt (r.2.key x) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
       (Family.params L).toParams.fg.q :=
-  (healthy_fgShareBudget hD.2.2.1).meet.honestKeys
+  (fgShareBudget_of_faultCount hD.few).meet.honestKeys
 
-/-- **The store-level case split** behind `viable_line_at_read`: in a reachable store with fewer
-than `q` faulty validators, where every honest attestation above `H` names a block at or below
+/-- **The store-level case split** behind `viable_line_at_read`: in a reachable store whose
+certificates each have a row with `G`, where every such row above `H` names a block at or below
 `b` or at or above a child of `b` binding `st₀`, a held `b` at state height above `H` is viable,
-or has a held child `C` binding `st₀` below a viable block `E` named by an honest attestation (of
-a signer in `Hs`, above `H`). `E` is the entry below the top height or the justification `Σ.J`:
-the witnesses are `b` and honestly attested blocks, and `E` has a strict descendant (the top
-block, or the justification's justifier). -/
-theorem viable_or_child {sp : Goldilocks.AC.ACParams} [sp.toParams.fg.StockRule]
+or has a held child `C` binding `st₀` below a viable block `E` named by a row with `G` above `H`.
+`E` is the entry below the top height or the justification `Σ.J`: the witnesses are `b` and blocks
+named by such rows, and `E` has a strict descendant (the top block, or the justification's
+justifier). -/
+theorem viable_or_child {sp : Goldilocks.AC.ACParams}
     {st : Goldilocks.Store sp.toParams (Header sp.n)} {acp₀ : Header sp.n}
-    (hr : st.Reachable acp₀) {Hs : Set (Fin sp.n)} (hq : Hsᶜ.ncard < sp.toParams.fg.q) (H : Nat)
+    (hr : st.Reachable acp₀) {G : Goldilocks.FG.Att sp.n → Prop} (hG : st.CertRows G) (H : Nat)
     {b : Beacon sp.n} {st₀ : Status}
-    (hT : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, a.val ∈ Hs → H < a.h → ∀ E ∈ st.tree,
+    (hT : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, G a → H < a.h → ∀ E ∈ st.tree,
       E.root = a.T → st.Anc E b ∨ ∃ C ∈ st.tree, ChildBinds b C st₀ ∧ st.Anc C E)
     (hbk : b ∈ st.tree) (hh : H + 1 ≤ (st.σ b.root).h) :
     st.IsViable b ∨ ∃ C ∈ st.tree, ChildBinds b C st₀ ∧ ∃ E ∈ st.tree, st.Anc C E ∧
-      (∃ Y ∈ st.tree, ∃ a ∈ Y.fgPayload, a.val ∈ Hs ∧ H < a.h ∧ a.T = E.root) ∧
+      (∃ Y ∈ st.tree, ∃ a ∈ Y.fgPayload, G a ∧ H < a.h ∧ a.T = E.root) ∧
       st.IsViable E ∧ ∃ D ∈ st.tree, st.Anc E D ∧ E ≠ D := by
   have hcoh := (Goldilocks.Store.accepted_tree _ _ _ _ hr).2.1
   obtain ⟨-, hJt, -, ⟨KJ, hKJt, hKJ, hKj⟩, -, ⟨X, hX, hXh⟩, -⟩ :=
@@ -81,15 +85,14 @@ theorem viable_or_child {sp : Goldilocks.AC.ACParams} [sp.toParams.fg.StockRule]
       omega
   -- the honest entry below the top height
   obtain ⟨Z, -, hZX, hZh, Y, hY, a, ha, haH, hah, haT⟩ :=
-    ProtocolBlocks.entry_att_of_lt hr
-      (ProtocolBlocks.certRows_of_card hr hq) hX (st.hmax - 1) (by omega) (by omega)
+    ProtocolBlocks.entry_att_of_lt hr hG hX (st.hmax - 1) (by omega) (by omega)
   obtain ⟨E, hE, hEX, hEh, hET⟩ :=
     ProtocolBlocks.entry_at_height hr hX (h := st.hmax - 1) (by omega) (by omega)
   have hZT : (st.σ Z.root).Th = E.root := by
     rcases Goldilocks.Anc.total hcoh hZX hEX with h | h
     · exact (Goldilocks.Healing.Th_eq_of_anc hr h (hZh.trans hEh.symm).symm).symm.trans hET
     · exact (Goldilocks.Healing.Th_eq_of_anc hr h (hZh.trans hEh.symm)).trans hET
-  have hEa : ∃ Y ∈ st.tree, ∃ a ∈ Y.fgPayload, a.val ∈ Hs ∧ H < a.h ∧ a.T = E.root :=
+  have hEa : ∃ Y ∈ st.tree, ∃ a ∈ Y.fgPayload, G a ∧ H < a.h ∧ a.T = E.root :=
     ⟨Y, hY, a, ha, haH, by omega, haT.trans hZT⟩
   have hED : ∃ D ∈ st.tree, st.Anc E D ∧ E ≠ D := ⟨X, hX, hEX, fun he => by
     rw [he] at hEh
@@ -102,7 +105,7 @@ theorem viable_or_child {sp : Goldilocks.AC.ACParams} [sp.toParams.fg.StockRule]
     by_cases hj : st.hj + 1 < st.hmax
     · exact Or.inl (Or.inr ⟨hbh, Or.inl hj⟩)
     obtain ⟨Y', hY', a', ha', haH', hah', haT'⟩ :=
-      ProtocolBlocks.J_honest_att hr (ProtocolBlocks.certRows_of_card hr hq) (H := H) (by omega)
+      ProtocolBlocks.J_honest_att hr hG (H := H) (by omega)
     rcases hT Y' hY' a' ha' haH' hah' st.J hJt haT'.symm with hJb | ⟨C, hCk, hCB, hCJ⟩
     · exact Or.inl (Or.inr ⟨hbh, Or.inr hJb⟩)
     · exact Or.inr ⟨C, hCk, hCB, st.J, hJt, hCJ, ⟨Y', hY', a', ha', haH', hah', haT'⟩,
@@ -113,7 +116,7 @@ theorem viable_or_child {sp : Goldilocks.AC.ACParams} [sp.toParams.fg.StockRule]
     have hbE := Goldilocks.Healing.h_le_of_store_anc hr
       (((show st.Anc b b from .refl).tail ⟨hbk, hCk, hCB.1⟩).trans hCE)
     obtain ⟨Y', hY', a', ha', haH', hah', haT'⟩ :=
-      ProtocolBlocks.J_honest_att hr (ProtocolBlocks.certRows_of_card hr hq) (H := H) (by omega)
+      ProtocolBlocks.J_honest_att hr hG (H := H) (by omega)
     rcases hT Y' hY' a' ha' haH' hah' st.J hJt haT'.symm with hJb | ⟨C', hC'k, hC'B, hC'J⟩
     · exact Or.inr ⟨C, hCk, hCB, E, hE, hCE, hEa, Or.inr ⟨by omega, Or.inr
         (hJb.trans (((show st.Anc b b from .refl).tail ⟨hbk, hCk, hCB.1⟩).trans hCE))⟩, hED⟩
@@ -128,17 +131,17 @@ naming, in the node's store at `k`, a block at or below `b` or at or above a chi
 binding `st` in that viable tree. For `st = PENDING` (no child binds it) this makes `b` a viable
 head. -/
 theorem viable_line_at_store [ep.Stock] (hv : (epbsSystem ep V).Valid r)
-    {g a : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g a u z)
+    {g a : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh a u z)
     {b : Beacon (Fintype.card V)} {v : V} {k : Nat} {st₀ : Status}
     (hCst : ∀ j < k, ∀ w t o, r.2.SendsAt w j t → o ∈ r.2.releasesAt j →
       r.2.point.HonestAt w r.2.horizon →
-      ∀ a : Goldilocks.FG.Att (Fintype.card V), o.msg = .data (.fg a) → resetHeight r g < a.h →
+      ∀ a : Goldilocks.FG.Att (Fintype.card V), o.msg = .data (.fg a) → rh < a.h →
         let st := (Reads.atCut r v k).node.fg
         ∀ X ∈ st.tree, X.root = a.T →
           st.Anc X b ∨ ∃ C ∈ st.tree, ChildBinds b C st₀ ∧ st.Anc C X)
     (hbk : b ∈ (Reads.atCut r v k).node.fg.tree)
     (hFb : (Reads.atCut r v k).node.fg.Anc (Reads.atCut r v k).node.fg.F b)
-    (hh : resetHeight r g + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h) :
+    (hh : rh + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h) :
     let L := Reads.atCut r v k
     let Ψ := Goldilocks.Node.frame L.node
     b ∈ Ψ.viableTree Ψ.tree ∧
@@ -150,7 +153,7 @@ theorem viable_line_at_store [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v k)).1
   replace hbk : b ∈ S.tree := hbk
   replace hFb : S.Anc S.F b := hFb
-  replace hh : resetHeight r g + 1 ≤ (S.σ b.root).h := hh
+  replace hh : rh + 1 ≤ (S.σ b.root).h := hh
   have frame_anc : ∀ {B W : Beacon (Fintype.card V)}, S.Anc S.F B → S.Anc B W → Ψ.Anc B W := by
     intro B W hFB hBW
     induction hBW with
@@ -161,8 +164,8 @@ theorem viable_line_at_store [ep.Stock] (hv : (epbsSystem ep V).Valid r)
       S.Anc B W → S.IsViable W → B ∈ Ψ.viableTree Ψ.tree := fun hB hFB hW hBW hWv =>
     ⟨⟨hB, hFB⟩, frame_anc .refl hFB, _, ⟨hW, hFB.trans hBW⟩, ⟨hW, hFB.trans hBW, hWv⟩,
       frame_anc hFB hBW⟩
-  rcases viable_or_child hrK (drained_faulty_lt_q hD L) (resetHeight r g)
-      (Hs := ({x | r.2.point.HonestAt (r.2.key x) r.2.horizon} : Set (Fin (Fintype.card V))))
+  rcases viable_or_child hrK (ProtocolBlocks.certRows_of_card hrK (drained_faulty_lt_q hD L))
+      rh
       (fun Y hY a ha haH hH E hE hEr =>
         let ⟨j, hj, t, o, hs, ho, hom⟩ := held_att_released hv hn hY ha haH
         hCst j hj _ t o hs ho haH a hom hH E hE hEr) hbk hh with
@@ -175,17 +178,17 @@ theorem viable_line_at_store [ep.Stock] (hv : (epbsSystem ep V).Valid r)
 /-- **⟨b, st⟩ is in the domain at an honest read** (no slot bound): `viable_line_at_store`, with
 `b`'s payload ready in the node's AC state when `st` is FULL. -/
 theorem status_domain_at_store [ep.Stock] (hv : (epbsSystem ep V).Valid r)
-    {g a : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g a u z)
+    {g a : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh a u z)
     {b : Beacon (Fintype.card V)} {v : V} {k : Nat} {st₀ : Status}
     (hCst : ∀ j < k, ∀ w t o, r.2.SendsAt w j t → o ∈ r.2.releasesAt j →
       r.2.point.HonestAt w r.2.horizon →
-      ∀ a : Goldilocks.FG.Att (Fintype.card V), o.msg = .data (.fg a) → resetHeight r g < a.h →
+      ∀ a : Goldilocks.FG.Att (Fintype.card V), o.msg = .data (.fg a) → rh < a.h →
         let st := (Reads.atCut r v k).node.fg
         ∀ X ∈ st.tree, X.root = a.T →
           st.Anc X b ∨ ∃ C ∈ st.tree, ChildBinds b C st₀ ∧ st.Anc C X)
     (hbk : b ∈ (Reads.atCut r v k).node.fg.tree)
     (hFb : (Reads.atCut r v k).node.fg.Anc (Reads.atCut r v k).node.fg.F b)
-    (hh : resetHeight r g + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h)
+    (hh : rh + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h)
     (hR : st₀ = .full →
       ReadyPayload b (Reads.atCut r v k).node.ac.holds (Reads.atCut r v k).node.ac.sampled id) :
     let L := Reads.atCut r v k
@@ -201,11 +204,11 @@ binding `st₀` below a viable block `E` with a strict descendant, named by a ho
 attestation above the reset height (the entry below the top height, or the justification `Σ.J`),
 the blocks from `b` up to `E` (`hSE`). -/
 theorem viable_line_substore_strict [ep.Stock] (hv : (epbsSystem ep V).Valid r)
-    {g a : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g a u z)
+    {g a : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh a u z)
     {b : Beacon (Fintype.card V)} {v : V} {k : Nat} (hk : k ≤ r.2.events.length) {st₀ : Status}
     (hCst : ∀ j < k, ∀ w t o, r.2.SendsAt w j t → o ∈ r.2.releasesAt j →
       r.2.point.HonestAt w r.2.horizon →
-      ∀ a : Goldilocks.FG.Att (Fintype.card V), o.msg = .data (.fg a) → resetHeight r g < a.h →
+      ∀ a : Goldilocks.FG.Att (Fintype.card V), o.msg = .data (.fg a) → rh < a.h →
         ∀ z i, i ≤ r.2.events.length → let st := (Reads.atCut r z i).node.fg
           ∀ X ∈ st.tree, X.root = a.T → b ∈ st.tree →
             st.Anc X b ∨ ∃ C ∈ st.tree, ChildBinds b C st₀ ∧ st.Anc C X)
@@ -213,11 +216,11 @@ theorem viable_line_substore_strict [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (st : Goldilocks.Store (Family.params L).toParams (Header (Fintype.card V)))
     (hst : st.Reachable (epbsAC (Family.params L)).genesisPayload)
     (hT : st.tree ⊆ (Reads.atCut r v k).node.fg.tree)
-    (hbk : b ∈ st.tree) (hFb : st.Anc st.F b) (hh : resetHeight r g + 1 ≤ (st.σ b.root).h)
+    (hbk : b ∈ st.tree) (hFb : st.Anc st.F b) (hh : rh + 1 ≤ (st.σ b.root).h)
     {S : Set (Beacon (Fintype.card V))} (hSb : st.IsViable b → eraseBlock b ∈ S)
     (hSE : ∀ C ∈ st.tree, ChildBinds b C st₀ → ∀ E ∈ st.tree, st.Anc C E →
       (∃ Y ∈ st.tree, ∃ a ∈ Y.fgPayload, r.2.point.HonestAt (r.2.key a.val) r.2.horizon ∧
-        resetHeight r g < a.h ∧ a.T = E.root) → st.IsViable E →
+        rh < a.h ∧ a.T = E.root) → st.IsViable E →
       (∃ D ∈ st.tree, st.Anc E D ∧ E ≠ D) →
       ∀ B ∈ st.tree, st.Anc b B → st.Anc B E → eraseBlock B ∈ S) :
     let Φ := eraseFrame st.toFrame
@@ -249,7 +252,7 @@ theorem viable_line_substore_strict [ep.Stock] (hv : (epbsSystem ep V).Valid r)
         exact (ih hZ.1).tail hZ
   have hTst : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload,
       a.val ∈ ({x | r.2.point.HonestAt (r.2.key x) r.2.horizon} : Set (Fin (Fintype.card V))) →
-      resetHeight r g < a.h → ∀ E ∈ st.tree, E.root = a.T →
+      rh < a.h → ∀ E ∈ st.tree, E.root = a.T →
         st.Anc E b ∨ ∃ C ∈ st.tree, ChildBinds b C st₀ ∧ st.Anc C E := by
     intro Y hY a ha haH hH E hE hEr
     obtain ⟨j, hj, t, o, hs, ho, hom⟩ := held_att_released hv hn (hT hY) ha haH
@@ -270,7 +273,8 @@ theorem viable_line_substore_strict [ep.Stock] (hv : (epbsSystem ep V).Valid r)
       eraseBlock B ∈ Φ.viableTree S := fun {B W} hB hFB hW hBW hWv hBS hWS =>
     ⟨hBS, anc_erase (frame_anc .refl hFB), eraseBlock W, hWS,
       ⟨W, ⟨hW, hFB.trans hBW, hWv⟩, rfl⟩, anc_erase (frame_anc hFB hBW)⟩
-  rcases viable_or_child hst (drained_faulty_lt_q hD L) (resetHeight r g) hTst hbk hh with
+  rcases viable_or_child hst (ProtocolBlocks.certRows_of_card hst (drained_faulty_lt_q hD L))
+      rh hTst hbk hh with
     hbv | ⟨C, hCk, hCB, W, hW, hCW, hWa, hWv, hWD⟩
   · have hbS := hSb hbv
     exact ⟨inVT hbk hFb hbk .refl hbv hbS hbS, Or.inl ⟨b, ⟨hbk, hFb, hbv⟩, rfl⟩⟩
@@ -283,11 +287,11 @@ theorem viable_line_substore_strict [ep.Stock] (hv : (epbsSystem ep V).Valid r)
 /-- **The viable line in a sub-store, restricted to a domain set, from its witnesses**
 (`viable_line_substore_strict` without the strict-descendant hypothesis). -/
 theorem viable_line_substore [ep.Stock] (hv : (epbsSystem ep V).Valid r)
-    {g a : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g a u z)
+    {g a : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh a u z)
     {b : Beacon (Fintype.card V)} {v : V} {k : Nat} (hk : k ≤ r.2.events.length) {st₀ : Status}
     (hCst : ∀ j < k, ∀ w t o, r.2.SendsAt w j t → o ∈ r.2.releasesAt j →
       r.2.point.HonestAt w r.2.horizon →
-      ∀ a : Goldilocks.FG.Att (Fintype.card V), o.msg = .data (.fg a) → resetHeight r g < a.h →
+      ∀ a : Goldilocks.FG.Att (Fintype.card V), o.msg = .data (.fg a) → rh < a.h →
         ∀ z i, i ≤ r.2.events.length → let st := (Reads.atCut r z i).node.fg
           ∀ X ∈ st.tree, X.root = a.T → b ∈ st.tree →
             st.Anc X b ∨ ∃ C ∈ st.tree, ChildBinds b C st₀ ∧ st.Anc C X)
@@ -295,11 +299,11 @@ theorem viable_line_substore [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (st : Goldilocks.Store (Family.params L).toParams (Header (Fintype.card V)))
     (hst : st.Reachable (epbsAC (Family.params L)).genesisPayload)
     (hT : st.tree ⊆ (Reads.atCut r v k).node.fg.tree)
-    (hbk : b ∈ st.tree) (hFb : st.Anc st.F b) (hh : resetHeight r g + 1 ≤ (st.σ b.root).h)
+    (hbk : b ∈ st.tree) (hFb : st.Anc st.F b) (hh : rh + 1 ≤ (st.σ b.root).h)
     {S : Set (Beacon (Fintype.card V))} (hSb : st.IsViable b → eraseBlock b ∈ S)
     (hSE : ∀ C ∈ st.tree, ChildBinds b C st₀ → ∀ E ∈ st.tree, st.Anc C E →
       (∃ Y ∈ st.tree, ∃ a ∈ Y.fgPayload, r.2.point.HonestAt (r.2.key a.val) r.2.horizon ∧
-        resetHeight r g < a.h ∧ a.T = E.root) → st.IsViable E →
+        rh < a.h ∧ a.T = E.root) → st.IsViable E →
       ∀ B ∈ st.tree, st.Anc b B → st.Anc B E → eraseBlock B ∈ S) :
     let Φ := eraseFrame st.toFrame
     eraseBlock b ∈ Φ.viableTree S ∧ (eraseBlock b ∈ Φ.viableHeads ∨

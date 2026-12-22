@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inputs
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.EarlyCut
@@ -20,11 +21,11 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 /-- No honest confirmation of the proposal's slot predates the proposal event. A regular
 confirmation is too late, and an optimistic confirmation needs an honest HEAD whose cast frame
 already contains a block from that slot. -/
-theorem no_early_optimistic (hrun : SleepyRun r) {i : Nat} {Q : Beacon (Fintype.card V)}
+theorem no_early_optimistic (hrun : RunSleepy r) {i : Nat} {Q : Beacon (Fintype.card V)}
     (hQ : HonestProposal r i Q) (hpos : 0 < Q.slot) {v : V} {j' p : Nat} {x : Node}
     (hx : SlottedConfirmation r v j' p Q.slot x)
     (hv : r.2.point.HonestAt v (evtTime r j')) (hj' : j' < i) : False := by
-  have hvalid := hrun.1.1
+  have hvalid := hrun.clean.1
   have hi := (List.getElem?_eq_some_iff.mp hQ.1.1).1
   have ht := (Family.evtTime_le_evtTime hvalid hj'.le hi).trans_eq hQ.1.evtTime_eq
   have hΔ := r.1.ΔAC_pos

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SameSlotCover
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OptimisticWriteLock
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.WriteDomainSleepy
@@ -83,7 +84,7 @@ open Classical in
 /-- **Sleepy's committee clause at any time of a slot**: fewer than half of the slot's committee
 is compromised by the clause's look-ahead `min (t + 5Δ) horizon`, for `t` in the slot and within
 the horizon (`committee_bound_capped` at an arbitrary time of the slot). -/
-theorem committee_half_at (hrun : SleepyRun r) (y : V) {m : Nat} {t : Time} (ht0 : 0 ≤ t)
+theorem committee_half_at (hrun : RunSleepy r) (y : V) {m : Nat} {t : Time} (ht0 : 0 ≤ t)
     (hlo : 4 * r.1.ΔAC * m ≤ t) (hhi : t < 4 * r.1.ΔAC * (m + 1 : Nat)) (hth : t ≤ r.2.horizon) :
     2 * ((r.2.sel (.c1 m)).filter fun k =>
       ¬ r.2.point.HonestAt (r.2.key k) (min (t + 5 * r.1.ΔAC) r.2.horizon)).card <
@@ -109,12 +110,12 @@ theorem committee_half_at (hrun : SleepyRun r) (y : V) {m : Nat} {t : Time} (ht0
     dsimp only [epbsProgress, Model.sysExternal]
     rw [show (Model.protoOf (epbsFamily ep) ((epbsSystem ep V).pt r).env).participationRole t =
       some (.c1 m) from hrole]
-  have hcard := hrun.1.1.selValid (Role.c1 m)
+  have hcard := hrun.clean.1.selValid (Role.c1 m)
   change (r.2.sel (.c1 m)).card = min ep.headSeats (Fintype.card V) at hcard
   have hne : K.Nonempty := by
     rw [Finset.map_nonempty, ← Finset.card_pos, hcard]
     exact lt_min ep.headSeats_pos (Fintype.card_pos_iff.mpr ⟨y⟩)
-  have hc := hrun.2.2.2.2 t ht0 hth (hK.symm ▸ hne)
+  have hc := hrun.sleepy.2.2 t ht0 hth (hK.symm ▸ hne)
   simp only [le_refl, ↓reduceIte] at hc
   rw [hK] at hc
   have hla : ((epbsSystem ep V).pt r).lookAhead ((epbsSystem ep V).committeeAheadDur
@@ -159,14 +160,14 @@ theorem committee_half_at (hrun : SleepyRun r) (y : V) {m : Nat} {t : Time} (ht0
   omega
 
 /-- **`RecordLockSeed` on the Sleepy path.** -/
-theorem recordLockSeed_of_sleepy [ep.Stock] (hrun : SleepyRun r) (hfr : AnchoredFrames r)
+theorem recordLockSeed_of_sleepy (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)
  : RecordLockSeed r := by
   rw [recordLockSeed_iff]
   intro y i hi j₀ q s hj₀ hS hopt x c hxc hres hnf
-  have hv := hrun.1.1
-  have hnc := hrun.1.2
+  have hv := hrun.clean.1
+  have hnc := hrun.clean.2
   have hci : HonestCut r y i := ⟨hi.1, hi.2.1⟩
   have hj1 : HonestCut r y (j₀ + 1) := honestCut_of_le hv (by omega) hci
   have hva : r.2.point.HonestAt y (evtTime r j₀) := hj1.2

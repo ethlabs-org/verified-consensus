@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.NextSlotLine
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.RefinedAncestry
@@ -31,6 +32,8 @@ slot `s` naming `b` cast by `ts s + Δ` (`readFrame_line`):
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open Model
 
@@ -67,9 +70,9 @@ private theorem anc_toFrame {y : V} {K : Nat} {X : Beacon (Fintype.card V)}
 private theorem readFrame_all [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     {b : Beacon (Fintype.card V)} {g aR : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u (4 * r.1.ΔAC * b.slot + 6 * r.1.ΔAC)) (hu : u ≤ b.slot)
+    (hD : DrainedFrom r g rh aR u (4 * r.1.ΔAC * b.slot + 6 * r.1.ΔAC)) (hu : u ≤ b.slot)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
+    (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     (hb : b ∈ HonestBlocks r) (hs1 : 1 ≤ b.slot)
     (hNext : ∀ a j, EmittedAt r a j → r.2.point.HonestAt (r.2.key a.signer) r.2.horizon →
       a.signer ∈ r.2.sel (.c1 a.slot) → b.slot ≤ a.slot → a.slot ≤ b.slot + 1 →
@@ -99,14 +102,14 @@ private theorem readFrame_all [ep.Stock] (hv : (epbsSystem ep V).Valid r)
   have hTs2 : T < 4 * r.1.ΔAC * (b.slot + 1 + 1 : Nat) := by
     rw [hTdef]; push_cast; linarith
   have hg : g ≤ 4 * r.1.ΔAC * b.slot - r.1.ΔAC := by
-    have h := hD.2.1
+    have h := hD.margin
     have : (4 * r.1.ΔAC * u : Time) ≤ 4 * r.1.ΔAC * b.slot :=
       mul_le_mul_of_nonneg_left (by exact_mod_cast hu) (by linarith)
     linarith
   have hA := attSourcedByLock_high hv hnc (resetCut_le_horizon hD) (highSourceFloor_of hv hnc hD hF)
   -- the high joint locks held before a cut of time at most `T` are on `b`'s line
   have hlines : ∀ K, K ≤ r.2.events.length → (∀ jc < K, evtTime r jc ≤ T) → ∀ l n, n ≤ K →
-      HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n →
+      HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n →
       RootsComparable r l.target.root b.root := by
     intro K hKl hKc l n hn hl
     have hnz : r.2.cutTime n ≤ T := by
@@ -133,7 +136,7 @@ private theorem readFrame_all [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     exact (AC.lockSlot_iff.mp hls).1
   -- `b`'s state above the reset height in every store holding it
   have hHigh : ∀ y K, b ∈ (Reads.atCut r y K).node.fg.tree →
-      resetHeight r g + 1 ≤ ((Reads.atCut r y K).node.fg.σ b.root).h := fun y K hbk =>
+      rh + 1 ≤ ((Reads.atCut r y K).node.fg.σ b.root).h := fun y K hbk =>
     hHigh_of_drained hv hnc hD hF hK ha₀ (ha₀z.trans (by linarith)) (hu.trans ha₀s.ge) hb ha₀b hbk
   -- the seed's voter holds `b` after its cast, by `ts s + Δ`
   obtain ⟨q, hq, hem, hqh⟩ := emittedAt_iff.mp ha₀
@@ -181,12 +184,12 @@ private theorem readFrame_all [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     have hdl : deadline r v jT (max (evtTime r i) g) r.1.ΔAC ≤ evtTime r jT := by
       refine (Family.deadline_le (S := max g 0) fun j hj hR => ?_).trans ?_
       · have hjt : evtTime r j ≤ T := (Family.evtTime_le_evtTime hv hj hjTl).trans hjTt.le
-        exact hD.2.2.2.1.2.2.2.2.2 v j (fun hf => hvT (r.2.point.faultyAt_mono hjt hf)) hR hjt
+        exact hD.reset.restart v j (fun hf => hvT (r.2.point.faultyAt_mono hjt hf)) hR hjt
       · rw [hjTt]
         have : max (max (evtTime r i) g) (max g 0) ≤ 4 * r.1.ΔAC * b.slot + r.1.ΔAC :=
           max_le (max_le hit (by linarith)) (max_le (by linarith) (by linarith))
         linarith
-    obtain ⟨k', hk', hacc', hlt⟩ := hD.2.2.2.1.1.block (r.2.key a₀.signer) i b hxi (Or.inl hacc)
+    obtain ⟨k', hk', hacc', hlt⟩ := hD.reset.net.block (r.2.key a₀.signer) i b hxi (Or.inl hacc)
       v jT (by rw [hjTt]; exact hvT) (Family.tick_isCall hv hjT) (by rw [hjTt]) hdl
       (hAfin jT hjTl.le hvj hcj)
     have hk'T : evtTime r k' < evtTime r jT :=
@@ -271,9 +274,9 @@ store holds `b` above its finalized tip, and `b`'s line is viable there. -/
 theorem readFrame_line [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     {b : Beacon (Fintype.card V)} {g aR : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u (4 * r.1.ΔAC * b.slot + 6 * r.1.ΔAC)) (hu : u ≤ b.slot)
+    (hD : DrainedFrom r g rh aR u (4 * r.1.ΔAC * b.slot + 6 * r.1.ΔAC)) (hu : u ≤ b.slot)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
+    (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     (hb : b ∈ HonestBlocks r) (hs1 : 1 ≤ b.slot)
     (hNext : ∀ a j, EmittedAt r a j → r.2.point.HonestAt (r.2.key a.signer) r.2.horizon →
       a.signer ∈ r.2.sel (.c1 a.slot) → b.slot ≤ a.slot → a.slot ≤ b.slot + 1 →

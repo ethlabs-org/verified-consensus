@@ -1,4 +1,6 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.WarmStatusStep
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallFloorWindow
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.DeadlineSameSlotCover
@@ -124,7 +126,7 @@ seat's target is either above `⟨F, PENDING⟩` (the route through `F`) or belo
 lock target is below `⟨F, PENDING⟩` and so below the proposal. -/
 theorem olderFastStatusCarryEff_of_window_warm_nodeFloor [ep.Stock] {g : Time} {s₀ N M : Nat}
     {top : Prop}
-    {J : Beacon (Fintype.card V)} (hh : HealthyRun r g)
+    {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
@@ -143,8 +145,8 @@ theorem olderFastStatusCarryEff_of_window_warm_nodeFloor [ep.Stock] {g : Time} {
   -- a FULL or EMPTY effective target is the raw target
   have hle := effTarget_eq_of_status_ne_pending hst
   rw [hle] at hst ⊢
-  have hv := hh.1.1
-  have hnc := hh.1.2
+  have hv := hh.clean.1
+  have hnc := hh.clean.2
   have hΔ := r.1.ΔAC_pos
   have hk2 := ep.two_le_k
   set z := slotStart r N + 2 * r.1.ΔAC with hzdef
@@ -167,9 +169,9 @@ theorem olderFastStatusCarryEff_of_window_warm_nodeFloor [ep.Stock] {g : Time} {
   have hgσ' : g ≤ 4 * r.1.ΔAC * (s₀ + ep.k) :=
     hgσ.trans (hmono (show s₀ + ep.k - 1 ≤ s₀ + ep.k by omega))
   have : Nonempty V := ⟨r.2.key Q.proposer⟩
-  have hCH := committeeHonestHalf_of_healthy_gst hv hh.2.2 hgσ'
+  have hCH := committeeHonestHalf_of_healthy_gst hv hh.healthy hgσ'
   have hzH : z ≤ r.2.horizon := hb
-  have hmargin := horizon_faults_below_intersection hh.2.2.2.1.1
+  have hmargin := horizon_faults_below_intersection hh.few
   have hCz : slotStart r Q.slot ≤ z := by
     have := hmono hQN; linarith only [this, hΔ]
   have hσl : s₀ + ep.k ≤ l.slot := by omega
@@ -181,7 +183,7 @@ theorem olderFastStatusCarryEff_of_window_warm_nodeFloor [ep.Stock] {g : Time} {
     fun a j ha has hjt =>
       hle ▸ hX1 l n hlW (fun _ => ⟨v, hn, hvn, hl⟩) a j ha (hjt.trans hCz) (by omega)
   obtain ⟨⟨R, hR, hRr⟩, c, ic, -, hc, hcs, hlc, -, hch⟩ :=
-    writtenAny_counted hv hnc hnet hzH hh.2.2 hCH hσ1 hgσ hlW
+    writtenAny_counted hv hnc hnet hzH hh.healthy hCH hσ1 hgσ hlW
   -- the proposer's call and store
   set w := r.2.key Q.proposer with hwdef
   set s := Q.slot - 1 with hsdef
@@ -206,19 +208,19 @@ theorem olderFastStatusCarryEff_of_window_warm_nodeFloor [ep.Stock] {g : Time} {
     intro k _ hk'
     obtain ⟨t, ht'⟩ := Family.restart_event hv hk'
     rw [Family.evtTime_of ht']
-    have h1 := restart_event_le_gst_of_healthy hv hh.2.2 (List.mem_of_getElem? ht')
+    have h1 := restart_event_le_gst_of_healthy hv hh.healthy (List.mem_of_getElem? ht')
     have h2 := hmono (show s₀ + ep.k ≤ s by omega)
     have h3 := hmono (show s₀ ≤ s₀ + ep.k by omega)
     change t ≤ slotStart r s
     linarith only [h1, h2, h3, hg, hΔ]
-  have hFs : CommitteeHonestHalf r s := committeeHonestHalf_of_healthy_gst hv hh.2.2 hgs
+  have hFs : CommitteeHonestHalf r s := committeeHonestHalf_of_healthy_gst hv hh.healthy hgs
   have hzs : 4 * r.1.ΔAC * (s : Time) + 3 * r.1.ΔAC ≤ z := by
     have := hmono (show s + 1 ≤ N by omega); rw [hsucc] at this
     change 4 * r.1.ΔAC * (s : Time) + 4 * r.1.ΔAC ≤ 4 * r.1.ΔAC * (N : Time) at this
     rw [hzdef]
     change _ ≤ 4 * r.1.ΔAC * (N : Time) + 2 * r.1.ΔAC
     linarith only [this, hΔ]
-  have hcast := honest_seat_casts hv hzH hh.2.2.2.1.2 s (by omega)
+  have hcast := honest_seat_casts hv hzH hh.healthy.awake s (by omega)
     (hgσ.trans (hmono (show s₀ + ep.k - 1 ≤ s - 1 by omega))) hzs
   have hFH : (Reads.atCut r w i).node.fg.F ∈ HonestBlocks r := by
     have hR := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r w i)).1
@@ -277,14 +279,14 @@ theorem olderFastStatusCarryEff_of_window_warm_nodeFloor [ep.Stock] {g : Time} {
       change 4 * r.1.ΔAC * (c.slot : Time) ≤ 4 * r.1.ΔAC * (N : Time) at this
       change r.2.cutTime (ic + 1) ≤ 4 * r.1.ΔAC * (N : Time) + 2 * r.1.ΔAC
       linarith only [hct', this, hΔ]
-    have hFT := callFloor_head_comparable_of_window hW hh.1 hmargin h0 hyi hilo hihi hc hcH hclo
+    have hFT := callFloor_head_comparable_of_window hW hh.clean hmargin h0 hyi hilo hihi hc hcH hclo
       hchi hT hTr
     have hFT' : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r w i).node.fg.F T ∨
         Goldilocks.Anc (HonestBlocks r) T (Reads.atCut r w i).node.fg.F := hFT
     have hRF0 : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r w i).node.fg.F R ∨
         Goldilocks.Anc (HonestBlocks r) R (Reads.atCut r w i).node.fg.F := by
       rcases hFT' with h | h
-      · exact Goldilocks.Anc.total (honestBlocks_coherent hh.1) h hRT
+      · exact Goldilocks.Anc.total (honestBlocks_coherent hh.clean) h hRT
       · exact Or.inr (hRT.trans h)
     rcases hRF0 with h | h
     · exact Or.inl h
@@ -329,7 +331,6 @@ theorem olderFastStatusCarryEff_of_window_warm_nodeFloor [ep.Stock] {g : Time} {
         have h := runExtends_pending_of_anc (honestChildBinds hv hnc) hFH hFR l.target.status
         rwa [hRr] at h
       exact hFanc (runExtends_trans hFl (habove a j ha (by omega) (hslot a j ha has)))
-    obtain ⟨avail, hAdm⟩ := hh.2.1
     have hgw : g ≤ slotStart r (Q.slot - 1) := hgs
     have hDomP : ∀ b ∈ (Reads.atCut r w i).node.fg.tree, b.root = l.target.root →
         (Reads.atCut r w i).node.fg.Anc (Reads.atCut r w i).node.fg.F b →
@@ -344,7 +345,8 @@ theorem olderFastStatusCarryEff_of_window_warm_nodeFloor [ep.Stock] {g : Time} {
       obtain ⟨hVT, hTop⟩ := olderWindowLockLine_iff.mp hLine v n hn hvn hts l hl hf hk h2 b hbS
         hbr hFb
       rw [hle] at hTop
-      exact proposerDomain_of_viable hv hnc hAdm.1 hAdm.2 hnet hh.2.2 hQ.1 hpos hyi hcall
+      exact proposerDomain_of_viable hv hnc (relayed_of_valid hh.clean.1).1
+        (relayed_of_valid hh.clean.1).2 hnet hh.healthy hQ.1 hpos hyi hcall
         hzi hgw ha₁ (by omega) hla₁ hVT hbr.symm hTop
     obtain ⟨hx, -, hDomL⟩ := proposerLockInputs_iff.mp
       (proposerLockInputs_of_carry_at hv hnc hnet hQ.1 hQs hyi hcall hzi hrs hgs hFs hcast hFB
@@ -417,7 +419,7 @@ private theorem status_pending_of_extends_self {n : Nat} {Φ : Frame n}
 is the cast frame's finalized root, PENDING**: the cast store's finalized block is above the
 proposer's (`proposer_finalized_below_call`), every cast-frame block is above the cast store's
 finalized block, and slots pin the three blocks together. -/
-private theorem farm_of_transfer [ep.Stock] {g : Time} {s₀ N : Nat} (hh : HealthyRun r g)
+private theorem farm_of_transfer [ep.Stock] {g : Time} {s₀ N : Nat} (hh : RunHealthy r g)
     (hn : 0 < (Model.pubOf r.1).n)
     (run : Goldilocks.Growing.FGLocalRun
       (epbsAC (FGProjection.RunCuts.sp ep r.1 hn)).genesisPayload
@@ -437,8 +439,8 @@ private theorem farm_of_transfer [ep.Stock] {g : Time} {s₀ N : Nat} (hh : Heal
         ap = ⟨q.frame.F.root, .pending⟩ := by
   intro hapq hapF
   right
-  have hv := hh.1.1
-  have hnc := hh.1.2
+  have hv := hh.clean.1
+  have hnc := hh.clean.2
   have hΔ := r.1.ΔAC_pos
   have hmono {u w : Nat} (huw : u ≤ w) : slotStart r u ≤ slotStart r w :=
     mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr huw) (by linarith only [hΔ])
@@ -453,7 +455,7 @@ private theorem farm_of_transfer [ep.Stock] {g : Time} {s₀ N : Nat} (hh : Heal
     (by rw [hev, ht]; have := hmono hQN; linarith only [this, hΔ])
   set st := fgBeforeCall r y j pc with hst
   have hsub := fgBeforeCall_honestBlocks hv (p := pc) hjl hyj
-  have hcoh := honestBlocks_coherent hh.1
+  have hcoh := honestBlocks_coherent hh.clean
   have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
     (heldBlocks_coherent hv hnc).1.mono honestBlocks_subset_held
   obtain ⟨X, hX, hXr⟩ := hapq
@@ -503,7 +505,7 @@ deadline cast of `Q`, given the eligibility inputs of the cast, the effective ca
 locks of that floor (`hX1`), the proposer's finalized block below the previous slot's honest HEAD
 targets (`hFB`), the cover from a slot-`k` proposer lock (`hSame`), and the cover of an anchor
 below an older proposer lock whose target `effTarget` demotes (`hDemoted`). -/
-private theorem deadline_prefix_core {g : Time} {s₀ N : Nat} (hh : HealthyRun r g)
+private theorem deadline_prefix_core {g : Time} {s₀ N : Nat} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
@@ -570,8 +572,8 @@ private theorem deadline_prefix_core {g : Time} {s₀ N : Nat} (hh : HealthyRun 
       chooseStatus q.frame aq (sp.slot q.time) C q.heads
         (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = ap.status) := by
   intro sp
-  have hv := hh.1.1
-  have hnc := hh.1.2
+  have hv := hh.clean.1
+  have hnc := hh.clean.2
   have hΔ := r.1.ΔAC_pos
   have hk2 := ep.two_le_k
   set z := slotStart r N + 2 * r.1.ΔAC with hzdef
@@ -590,9 +592,9 @@ private theorem deadline_prefix_core {g : Time} {s₀ N : Nat} (hh : HealthyRun 
   have hgσ' : g ≤ 4 * r.1.ΔAC * (s₀ + ep.k) :=
     hgσ.trans (hmono (show s₀ + ep.k - 1 ≤ s₀ + ep.k by omega))
   have : Nonempty V := ⟨r.2.key Q.proposer⟩
-  have hCH := committeeHonestHalf_of_healthy_gst hv hh.2.2 hgσ'
+  have hCH := committeeHonestHalf_of_healthy_gst hv hh.healthy hgσ'
   have hzH : z ≤ r.2.horizon := hb
-  have hmargin := horizon_faults_below_intersection hh.2.2.2.1.1
+  have hmargin := horizon_faults_below_intersection hh.few
   -- timing at slot `k`
   have hBk : s₀ + ep.k + 1 ≤ k := by omega
   have hGST : g ≤ slotStart r (k - 1) :=
@@ -611,7 +613,7 @@ private theorem deadline_prefix_core {g : Time} {s₀ N : Nat} (hh : HealthyRun 
         (∀ x ∈ S, 1 < (q.heads.held.filter fun a => a.signer = x).card → x ∈ E) ∧
         q.heads.participants.card + E.card < 2 * S.card := by
     intro hC
-    obtain ⟨S, hcount, hS⟩ := deadline_prefix_honest_cover_of_service hv hnc hh.2.2 hnet hzH
+    obtain ⟨S, hcount, hS⟩ := deadline_prefix_honest_cover_of_service hv hnc hh.healthy hnet hzH
       hq hqh hy (hhs.trans hQk) hGST (by omega) hzk hCS hapq hC
     refine ⟨S, ∅, fun x hx => ?_, fun x hx hlt => ?_, by simpa using hcount⟩
     · obtain ⟨hpart, a, ha, hsig, hsup, hext, -⟩ := hS x hx
@@ -735,7 +737,7 @@ proposer's anchor `ap` is rooted in the cast frame, it is below the proposer's w
 (`headWalk_extends`), whose beacon `Q` binds (`proposed_read_walk`), so below `⟨Q, PENDING⟩` in
 the run and then in the cast frame (`runExtends_in_cast`);
 otherwise the three callbacks are vacuous. -/
-private theorem deadline_prefix_core' {g : Time} {s₀ N : Nat} (hh : HealthyRun r g)
+private theorem deadline_prefix_core' {g : Time} {s₀ N : Nat} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
@@ -806,8 +808,8 @@ private theorem deadline_prefix_core' {g : Time} {s₀ N : Nat} (hh : HealthyRun
     refine ⟨fun C D st _ hD _ _ hDa => (hapq (root_of_extends_right_warm ⟨D, hD, rfl⟩ hDa)).elim,
       fun C D st _ hD _ _ hDa => (hapq (root_of_extends_right_warm ⟨D, hD, rfl⟩ hDa)).elim,
       fun C hC hr _ => (hapq ⟨C, hC, hr.symm⟩).elim⟩
-  have hv := hh.1.1
-  have hnc := hh.1.2
+  have hv := hh.clean.1
+  have hnc := hh.clean.2
   set w := r.2.key Q.proposer with hwdef
   have hΔ := r.1.ΔAC_pos
   have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hQ.1.1).1
@@ -927,7 +929,7 @@ open Goldilocks Classical in
 cover from a slot-`k` proposer lock, `deadline_prefix_same_slot_cover`). Named inputs: the
 effective carry of the written locks of floor `s₀ + k` (`hX1`), the proposer's floor `hFB`, and
 the cover of an anchor below a demoted older proposer lock (`hDemoted`). -/
-private theorem deadline_prefix_core'' {g : Time} {s₀ N : Nat} (hh : HealthyRun r g)
+private theorem deadline_prefix_core'' {g : Time} {s₀ N : Nat} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
@@ -988,7 +990,7 @@ private theorem deadline_prefix_core'' {g : Time} {s₀ N : Nat} (hh : HealthyRu
   · refine ⟨fun C D st _ hD _ _ hDa => (hapq (root_of_extends_right_warm ⟨D, hD, rfl⟩ hDa)).elim,
       fun C D st _ hD _ _ hDa => (hapq (root_of_extends_right_warm ⟨D, hD, rfl⟩ hDa)).elim,
       fun C hC hr _ => (hapq ⟨C, hC, hr.symm⟩).elim⟩
-  have hv := hh.1.1
+  have hv := hh.clean.1
   have hΔ := r.1.ΔAC_pos
   have hmono {u w : Nat} (huw : u ≤ w) : slotStart r u ≤ slotStart r w :=
     mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr huw) (by linarith only [hΔ])
@@ -997,7 +999,7 @@ private theorem deadline_prefix_core'' {g : Time} {s₀ N : Nat} (hh : HealthyRu
     have := le_max_left g 0
     linarith only [h1, hg, this, hΔ]
   have : Nonempty V := ⟨r.2.key Q.proposer⟩
-  have hCHk := committeeHonestHalf_of_healthy_gst hv hh.2.2 (σ := k) hgk
+  have hCHk := committeeHonestHalf_of_healthy_gst hv hh.healthy (σ := k) hgk
   have hzq : q.time ≤ slotStart r N + 2 * r.1.ΔAC := by
     obtain ⟨ev, hevj, hevt⟩ := cast_event r hv hq hqh
     have hcut : r.2.cutTime (j + 1) = q.time := by
@@ -1036,7 +1038,7 @@ at the deadline `ts(Q.slot) + Δ`. When the proposer's anchor is its finalized r
 target moved to it, and is rooted in the cast frame, it is the cast frame's finalized root
 (`anchor_eq_castFrameF`, from `proposer_finalized_below_call`), and every callback is vacuous. -/
 theorem deadline_prefix_of_frameWindow_warm_at [ep.Stock] {g : Time} {s₀ N : Nat}
-    (hh : HealthyRun r g)
+    (hh : RunHealthy r g)
     (hn : 0 < (Model.pubOf r.1).n)
     (run : Goldilocks.Growing.FGLocalRun
       (epbsAC (FGProjection.RunCuts.sp ep r.1 hn)).genesisPayload

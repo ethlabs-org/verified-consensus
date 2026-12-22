@@ -18,7 +18,7 @@ public section
 /-! # The reset rise
 
 Pieces of the bounded reset: under a constant frame, honest proposals spaced by the FG
-timeout rise one height per round until a report reaches `resetHeight + 1`, and a report
+timeout rise one height per round until a report reaches `rh + 1`, and a report
 that high makes its reporter sign at that height (stock `HealingLeaves.lean`,
 `HealingRounds.lean`, `HealingEdges.lean:exists_reset_within`). -/
 

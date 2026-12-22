@@ -1,6 +1,7 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Persists
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.EarlyCut
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockChain
@@ -127,8 +128,9 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 open Classical in
 /-- **The anchor of an honest cast is below genesis or below an honest HEAD emitted at a
 strictly earlier event.** -/
-theorem restored_cast_anchor_provenance [ep.Stock] {r : (epbsSystem ep V).Run} (clean : CleanRun r)
-    {avail : PayloadId → Time → Prop} (adm : Relayed r avail) {T b₀ b₁ : Time}
+theorem restored_cast_anchor_provenance {r : (epbsSystem ep V).Run} (clean : CleanRun r)
+    (hfail : FaultyShort r)
+    {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) (pre : ACServiceBefore r b₀) (post : PostStopService r b₁)
     {w : HeadVote (Fintype.card V)} {k : Nat} {qw : Tally (Fintype.card V)}
     (hqw : qw ∈ Reads.talliesAt r (r.2.key w.signer) k) (hqww : qw.emittedHead = some w)
@@ -151,25 +153,14 @@ theorem restored_cast_anchor_provenance [ep.Stock] {r : (epbsSystem ep V).Run} (
         RunExtends r ⟨qw.frame.F.root, .pending⟩ b.target := by
     obtain ⟨st, hr, -, hf, -, hsub, -⟩ := Family.castStore_in_cut hqw hqww
     have hroot : qw.frame.F.root = st.F.root := by rw [hf]; rfl
-    rcases ProtocolBlocks.cache_quorum hr st.F (Or.inr rfl) with hg | ⟨_, Q, hQ, rows⟩
+    rcases (certRows_inEvent clean hfail ⟨Nat.succ_le_of_lt hk, hyc⟩ hr
+      hsub).cache_row hr st.F (Or.inr rfl) with hg | ⟨_, _, _, _, _, row, _, ⟨hT, _⟩, hrow⟩
     · refine Or.inl ?_
       have e : (⟨qw.frame.F.root, .pending⟩ : Node) = ⟨ep.genesisRoot, .pending⟩ := by
         rw [hroot, hg]; rfl
       exact e ▸ lift (.refl : Extends qw.frame ⟨qw.frame.F.root, .pending⟩ _)
-    have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-    have h0 : 0 ≤ r.2.cutTime (k + 1) :=
-      laws.cutTime_zero ▸ laws.cutTime_mono 0 (k + 1) (Nat.zero_le _) hk
-    have hh := laws.cutTime_le_horizon (k + 1) hk
-    obtain ⟨u, hu, hon⟩ := outage_fg_quorum_honest hout h0 hh Q
-      ((Goldilocks.FG.FGParams.on_iff _).1 hQ)
-    obtain ⟨Z, hZ, row, hrow, hval, hT⟩ := rows u hu
-    have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨y⟩
-    obtain ⟨j', hj', t', o, hs, ho, hm⟩ := held_att_released_before_of_cut hv hn
-      (Nat.succ_le_of_lt hk) (hsub hZ) hrow (hval.symm ▸ hon)
-    have hjl : j' < r.2.events.length := hj'.trans hk
-    have hwj : r.2.point.HonestAt (r.2.key row.val) (evtTime r j') := fun hf' =>
-      (hval.symm ▸ hon) (r.2.point.faultyAt_mono
-        (Family.evtTime_le_evtTime hv hj'.le hk) hf')
+    obtain ⟨j', hj', hsign, hwj⟩ := honestRow_iff.1 hrow
+    obtain ⟨t', o, hs, ho, hm⟩ := signAt_released hsign
     obtain ⟨b, m, hb, hmj, hpath⟩ := released_row_supporter clean hout hs ho hm hwj
     refine Or.inr ⟨b, m, lt_of_le_of_lt hmj hj', hb, ?_⟩
     rw [hroot, ← hT]
@@ -189,7 +180,7 @@ theorem restored_cast_anchor_provenance [ep.Stock] {r : (epbsSystem ep V).Run} (
       have hF := hsubH (Store.cache_invariants _ _ _ _
         (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y (k + 1))).1).1
       obtain ⟨b, m, hm, hb, hbp⟩ := (restored_lock_supporters clean hout
-        (restored_slow_lock_supporter clean adm hout pre post)).1 y k
+        (restored_slow_lock_supporter clean hout pre post)).1 y k
         (honestCut_of_le hv (Nat.le_succ k) hcut) l₀ hl₀
       exact ⟨b, m, hm, hb, (runExtends_of_local hsubH hF hpath).trans hbp⟩
     have hq'm := List.mem_of_getElem? hq'

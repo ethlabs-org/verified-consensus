@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedSources
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlotRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
@@ -16,7 +17,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # Confirmations of one slot are comparable after the reset
 
-`SameSlotConfirmationsComparable` (HealedSources) under `DrainedAt`, for confirmation events
+`SameSlotConfirmationsComparable` (HealedSources) under `DrainedFrom`, for confirmation events
 after `g + 6Δ`. Each confirmation event is a recorded tally of its slot `m` at the event: a
 regular tally read at `ts(m+1) + 2Δ`, or an optimistic tally read in `[ts(m), ts(m) + 2Δ)`. Two of
 them meet in a counted ballot above both outputs, as for the same-slot lock writers
@@ -29,6 +30,8 @@ Stock compares lock writers the same way (Goldilocks/Lemmas/Growing/AC/Transfer.
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
@@ -203,7 +206,7 @@ recorded tally of slot `m` at an event by `z` of a node honest at it; a regular 
 `ts(m)`, before the horizon. -/
 theorem sameSlotReads_comparable (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z) {m : Nat} (hg : g ≤ 4 * r.1.ΔAC * m)
+    (hD : DrainedFrom r g rh aR u z) {m : Nat} (hg : g ≤ 4 * r.1.ΔAC * m)
     {v₁ v₂ : V} {i₁ i₂ : Nat} {q₁ q₂ : Tally (Fintype.card V)} {x₁ x₂ : Node}
     (hi₁ : i₁ < r.2.events.length) (hon₁ : r.2.point.HonestAt v₁ (evtTime r i₁))
     (hq₁ : q₁ ∈ Reads.talliesAt r v₁ i₁) (hqm₁ : q₁.slot = m)
@@ -215,8 +218,8 @@ theorem sameSlotReads_comparable (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hz₂ : evtTime r i₂ ≤ z) :
     NodesComparable r x₁ x₂ := by
   have hΔ := r.1.ΔAC_pos
-  have hnet : NetService r g z := hD.2.2.2.1.1
-  have hzH : z ≤ r.2.horizon := hD.2.2.2.2.2
+  have hnet : NetService r g z := hD.reset.net
+  have hzH : z ≤ r.2.horizon := hD.le_horizon
   have hO := optimisticRelayed_of_netService hv hnet
   have kind : ∀ {L : Family.Local ep (Model.pubOf r.1)} {q : Tally (Fintype.card V)} {x : Node},
       Compat.Confirms (Family.params L) q x → q.kind = .regular ∨ q.kind = .optimistic := by
@@ -241,7 +244,7 @@ theorem sameSlotReads_comparable (hv : (epbsSystem ep V).Valid r) [Nonempty V]
       hqm₂ hk₂ hp₂ hc₂ hg (by linarith)
   · obtain ⟨hl₁, -⟩ := T₁.2 hk₁
     exact optimistic_optimistic_confirmations hv hnc
-      (committeeHonestHalf_of_healthy_gst hv hD.2.2.1 hg) (by linarith) hi₁ hon₁ hq₁ hqm₁ hk₁
+      (committeeHonestHalf_of_healthy_gst hv hD.healthy hg) (by linarith) hi₁ hon₁ hq₁ hqm₁ hk₁
       hc₁ hi₂ hon₂ hq₂ hqm₂ hk₂ hc₂
 
 /-- A confirmation event after `g + 6Δ` is of a slot `m` with `g ≤ ts(m)`. -/
@@ -255,11 +258,11 @@ theorem ConfirmedEventAt.gst_le (hv : (epbsSystem ep V).Valid r) {g b : Time}
   · linarith [(T.1 hk).1]
   · linarith [(T.2 hk).2, r.1.ΔAC_pos]
 
-/-- **Confirmations of one slot after `g + 6Δ` are comparable under `DrainedAt`**, for any
+/-- **Confirmations of one slot after `g + 6Δ` are comparable under `DrainedFrom`**, for any
 premise `P` (it is not used): `sameSlotReads_comparable` on their recorded reads. -/
 theorem sameSlotConfirmationsComparable_of_drained (hv : (epbsSystem ep V).Valid r)
     [Nonempty V] (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z) (hb : g + 6 * r.1.ΔAC ≤ b) (P : Node → Nat → Prop) :
+    (hD : DrainedFrom r g rh aR u z) (hb : g + 6 * r.1.ΔAC ≤ b) (P : Node → Nat → Prop) :
     SameSlotConfirmationsComparable r b z P := by
   refine sameSlotConfirmationsComparable_iff.mpr
     fun v₁ i₁ p₁ x₁ v₂ i₂ p₂ x₂ m h₁ h₂ hb₁ hz₁ hon₁ _ _ hz₂ hon₂ _ => ?_

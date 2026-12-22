@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastViableRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.FinalizedTwo
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastReadyFull
@@ -41,6 +42,8 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 open Goldilocks Goldilocks.AC
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
@@ -48,7 +51,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 /-- **An honest cast two slots after a FULL candidate is above it.** -/
 theorem nextCast_above_full [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {b : Beacon (Fintype.card V)}
-    (hD : DrainedAt ep r g aR (b.slot + 1) z)
+    (hD : DrainedFrom r g rh aR (b.slot + 1) z)
     (hz : 4 * r.1.ΔAC * ((b.slot + 2 : Nat) : Int) + r.1.ΔAC ≤ z)
     (hfb : HeadFaultBound ep r (b.slot + 1) 3 r.2.horizon)
     {requireArrival : Bool}
@@ -69,20 +72,20 @@ theorem nextCast_above_full [ep.Stock] (hv : (epbsSystem ep V).Valid r)
   have hcoh := heldBlocks_coherent hv hnc
   have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
     hcoh.1.mono honestBlocks_subset_held
-  have hF := committeeHonestHalf_of_healthy_gst hv hD.2.2.1 (g_le_floor g _ h4)
-  have hK := jointCarryStep_of_rowSources hv hnc (g := g)
+  have hF := committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_floor g _ h4)
+  have hK := jointCarryStep_of_rowSources hv hnc (g := g) (rh := rh)
     (fun _ _ _ hD _ => castRowSources_of_drained hv hnc hD)
   have hA := attSourcedByLock_high hv hnc (resetCut_le_horizon hD)
     (highSourceFloor_of hv hnc hD hF)
   have hgt : g ≤ 4 * r.1.ΔAC * b.slot := by simpa using gst_le_prevSlot_of_drained hD
   have ht0 : (0 : Time) ≤ 4 * r.1.ΔAC * b.slot := by positivity
-  have hzH : z ≤ r.2.horizon := hD.2.2.2.2.2
+  have hzH : z ≤ r.2.horizon := hD.le_horizon
   have hts1 : 4 * r.1.ΔAC * ((b.slot + 1 : Nat) : Int) = 4 * r.1.ΔAC * b.slot + 4 * r.1.ΔAC := by
     push_cast; ring
   have hts2 : 4 * r.1.ΔAC * ((b.slot + 2 : Nat) : Int) = 4 * r.1.ΔAC * b.slot + 8 * r.1.ΔAC := by
     push_cast; ring
   have hH : 4 * r.1.ΔAC * ((b.slot + 1 : Nat) : Int) + 2 * r.1.ΔAC ≤ r.2.horizon := by linarith
-  have hFs := committeeHonestHalf_of_healthy_gst hv hD.2.2.1 (σ := b.slot + 1) (by linarith)
+  have hFs := committeeHonestHalf_of_healthy_gst hv hD.healthy (σ := b.slot + 1) (by linarith)
   -- the cast's times
   obtain ⟨hsend, hct, hjlo, hjhi⟩ := head_cast_sends hv hq ha
   rw [has] at hjlo hjhi
@@ -129,7 +132,7 @@ theorem nextCast_above_full [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     · exact promptBallot_runExtends hv hPH hH hc h hch
     · exact IH c jc hjc hc hch hcs h
   -- the high joint locks before the cast are on `b`'s line
-  have hlines : ∀ l n, n ≤ j → HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n →
+  have hlines : ∀ l n, n ≤ j → HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n →
       RootsComparable r l.target.root b.root := by
     intro l n hn hl
     refine rootsComparable_high_next hv hnc hD hbH hF hK
@@ -149,7 +152,7 @@ theorem nextCast_above_full [ep.Stock] (hv : (epbsSystem ep V).Valid r)
   have hFbj := finalized_anc_candidate_run_two hv hnc hD hA hj₀l hx₀ hb₀ hbh hjl.le hvj hlines
     hslotj
   have ha1 : a.slot - 1 = b.slot + 1 := by omega
-  obtain ⟨k, hkj, hbk, hkt⟩ := line_stored_before_cast_freeze hv hD.2.2.2.1.1 hvE hjz hq ha
+  obtain ⟨k, hkj, hbk, hkt⟩ := line_stored_before_cast_freeze hv hD.reset.net hvE hjz hq ha
     (by rw [ha1]; linarith) (show b.slot + 1 < a.slot by omega)
     ⟨_, _, hj₀l, hx₀, hb₀, hc₀z⟩ hFbj
   have hbj : b ∈ (Reads.atCut r v j).node.fg.tree := Family.fg_blocks_mono hv v hkj hbk
@@ -180,11 +183,11 @@ theorem nextCast_above_full [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     fun τ hτ hf => hvE (r.2.point.faultyAt_mono hτ hf)
   have hmax : max (4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC) (4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC) =
       4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC := max_self _
-  obtain ⟨m, hml, -, hmt, hR⟩ := payload_ready_of_envelope hv hD.2.2.2.1.1 hPR
+  obtain ⟨m, hml, -, hmt, hR⟩ := payload_ready_of_envelope hv hD.reset.net hPR
     (by linarith) hvE ⟨hjl', List.ne_nil_of_mem he⟩ hjz
     (fun j' hj' hrst => by
       have hjk : evtTime r j' ≤ evtTime r j := Family.evtTime_le_evtTime hv hj' hjl
-      have hre := hD.2.2.2.1.2.2.2.2.2 v j' (hhonE _ hjk) hrst (hjk.trans hjz)
+      have hre := hD.reset.restart v j' (hhonE _ hjk) hrst (hjk.trans hjz)
       have hg0 : max g 0 ≤ 4 * r.1.ΔAC * b.slot := max_le hgt ht0
       linarith)
     (by push_cast at hjlo; linarith) (w := 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC) (by linarith)
@@ -192,7 +195,7 @@ theorem nextCast_above_full [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (by
       rw [hmax]
       intro d hd₀ hd₁
-      exact hD.2.2.1.2.1.2 v d (max_le (by linarith) (by linarith)) (le_trans (by linarith) hzH)
+      exact hD.healthy.awake v d (max_le (by linarith) (by linarith)) (le_trans (by linarith) hzH)
         (hhonE _ (by push_cast at hjlo; linarith)))
   rw [hmax] at hmt
   have hmj : m ≤ j := by
@@ -291,7 +294,7 @@ theorem nextCast_above_full [ep.Stock] (hv : (epbsSystem ep V).Valid r)
 index); the FG input of each cast is derived inside the induction from the earlier ballots. -/
 theorem nextSlotBallot_above_full [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {b : Beacon (Fintype.card V)}
-    (hD : DrainedAt ep r g aR (b.slot + 1) z)
+    (hD : DrainedFrom r g rh aR (b.slot + 1) z)
     (hz : 4 * r.1.ΔAC * ((b.slot + 2 : Nat) : Int) + r.1.ΔAC ≤ z)
     (hfb : HeadFaultBound ep r (b.slot + 1) 3 r.2.horizon)
     {requireArrival : Bool}
@@ -302,7 +305,7 @@ theorem nextSlotBallot_above_full [ep.Stock] (hv : (epbsSystem ep V).Valid r)
       RunExtends r ⟨b.root, .full⟩ a.target := by
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hH : 4 * r.1.ΔAC * ((b.slot + 1 : Nat) : Int) + 2 * r.1.ΔAC ≤ r.2.horizon := by
-    have := hD.2.2.2.2.2
+    have := hD.le_horizon
     push_cast at hz ⊢
     linarith
   intro a j

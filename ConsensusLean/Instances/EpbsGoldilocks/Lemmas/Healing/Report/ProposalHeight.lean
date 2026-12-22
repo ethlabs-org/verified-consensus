@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Tree
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Handlers
@@ -764,7 +765,7 @@ theorem acHealing_proposal_height {ep : EpbsParams} [ep.Stock] {V : Type} [Finty
 open Family in
 /-- A healthy proposal supplies its indexed acceptance and the following AC cut. -/
 theorem own_proposal_height_index_of_healthy {ep : EpbsParams} [ep.Stock] {V : Type}
-    [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run} {g : Time} (hh : HealthyRun r g)
+    [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run} {g : Time} (hh : RunHealthy r g)
     {i : Nat} {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B) :
     let y := r.2.key B.proposer
     ∃ (q : Nat) (e : LogEntry (params (Reads.atCut r y i))),
@@ -775,13 +776,13 @@ theorem own_proposal_height_index_of_healthy {ep : EpbsParams} [ep.Stock] {V : T
   intro y
   have ht : evtTime r i = slotStart r B.slot := by
     simp only [evtTime, Model.Run.cutTime, hB.1.1, Model.Event.time, slotStart]
-  have hti := hh.1.1.in_horizon _ (List.mem_of_getElem? hB.1.1)
+  have hti := hh.clean.1.in_horizon _ (List.mem_of_getElem? hB.1.1)
   have hle : evtTime r i ≤ r.2.horizon := by
     simpa only [evtTime, Model.Run.cutTime, hB.1.1] using hti.2
   have hf := Finset.card_le_card (r.2.faultyAt_mono hle)
-  have hhf := horizon_faults_below_intersection hh.2.2.2.1.1
+  have hhf := horizon_faults_below_intersection hh.few
   rw [honestKeys_compl_ncard] at hhf
-  obtain ⟨q, e, -, hq, -, hc, hn, hheight⟩ := own_proposal_height hh.1 hB.1 (hf.trans_lt hhf)
+  obtain ⟨q, e, -, hq, -, hc, hn, hheight⟩ := own_proposal_height hh.clean hB.1 (hf.trans_lt hhf)
   exact ⟨q, e, ht, hq, hc, hn, hheight⟩
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]

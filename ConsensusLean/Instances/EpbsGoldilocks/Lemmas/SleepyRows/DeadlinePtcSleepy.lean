@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastSleepy
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.PtcRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.PtcRelayFrame
@@ -210,7 +211,7 @@ that keeps the cut's PTC pool and is kept into the next cut: a slot-`k` PTC ball
 before the freeze counts in the proposer's read, and every slot-`k` PTC ballot of the proposer's
 read counts in `A` (the eighth and ninth conjuncts of `DeadlineReplayCompare`). -/
 theorem deadlinePtc_sleepy :
-    ∀ (r : (epbsSystem ep V).Run), SleepyRun r → ACServiceBefore r r.2.horizon →
+    ∀ (r : (epbsSystem ep V).Run), RunSleepy r → ACServiceBefore r r.2.horizon →
       AnchoredFrames r → ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
       ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
       r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC) →

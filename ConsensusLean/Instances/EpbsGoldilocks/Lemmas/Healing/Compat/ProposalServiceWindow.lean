@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
@@ -18,7 +19,7 @@ slot start `w`, take the admission cutoff `T₀ = w + Δ` (an upper bound, not a
 Then the proposer is awake through the sampling deadline `max w (T₀ + Δ) + Δ = w + 3Δ`,
 strictly before the proposal. This cutoff also covers GST and all proposer restarts. -/
 theorem proposal_service_window (hv : (epbsSystem ep V).Valid r) {g : Time}
-    (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hh : HealthyFor r g)
     {i : Nat} {C : Beacon (Fintype.card V)} (hC : Proposed ep r i C) (hpos : 0 < C.slot)
     (hy : r.2.point.HonestAt (r.2.key C.proposer) (evtTime r i))
     (hg : g ≤ slotStart r (C.slot - 1)) :
@@ -51,7 +52,7 @@ theorem proposal_service_window (hv : (epbsSystem ep V).Valid r) {g : Time}
   refine ⟨hw, (le_max_left g 0).trans (hg'.trans hw₀), hd, hdH,
     fun hf => hy (r.2.faultyAt_mono hdi hf), ?_, ?_⟩
   · intro t hwt htd
-    exact hh.2.1.2 _ t (hg'.trans hwt) (htd.trans hdH)
+    exact hh.awake _ t (hg'.trans hwt) (htd.trans hdH)
       (fun hf => hy (r.2.faultyAt_mono (htd.trans hdi) hf))
   · intro k hk
     obtain ⟨t, hkt⟩ := restart_event hv hk

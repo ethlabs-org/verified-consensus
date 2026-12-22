@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Batch
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
@@ -30,6 +31,8 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 open Classical in
@@ -43,7 +46,7 @@ each seat of `H` holding exactly one ballot, early-supported, whose target exten
 (`promptBallot_runExtends`). -/
 theorem regularView_batch_node (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {x : Node} {σ : Nat}
+    (hD : DrainedFrom r g rh aR u z) {x : Node} {σ : Nat}
     {requireArrival : Bool} (hB : HealthyBatch ep r σ 3 x requireArrival)
     (hH : 4 * r.1.ΔAC * σ + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hg : g ≤ 4 * r.1.ΔAC * σ) (hdz : 4 * r.1.ΔAC * σ + 3 * r.1.ΔAC ≤ z)
@@ -150,7 +153,7 @@ theorem regularView_batch_node (hv : (epbsSystem ep V).Valid r)
       obtain ⟨j', -, hE'⟩ := pool_ballot_emitted hv hl₂ hu' hk'
       exact honestEmitsOnce_iff.mp (honestEmitsOnce_of_run hv) a' a j' i hE' haE
         (hs'.trans hka.symm) hsl'
-    rcases regular_read_supports_honest_cast hv hnc hD.2.2.2.1.1 (hka ▸ hq) hem hax has hg hq₂ hk₂
+    rcases regular_read_supports_honest_cast hv hnc hD.reset.net (hka ▸ hq) hem hax has hg hq₂ hk₂
       hs₂ hh₂ hdz (hFB a i haE has haH) hShape with
       ⟨hah, has2⟩ | ⟨a₁, h₁, a₂, h₂, h12, h1, -, hs1, -, hsl1, -⟩
     · refine ⟨a, hah, hka, has2, hext, fun a' ha' hs' => huniq a' ha' hs' ?_⟩

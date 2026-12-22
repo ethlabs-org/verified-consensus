@@ -7,8 +7,8 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 /-! # Regime fault counts behind the ePBS FG budget
 
 The two readiness counts that the Sleepy and Outage regimes give for faulty validators.
-`Lemmas.FGBudget` turns them into FG budgets; the regime lemmas that state these counts
-(`sleepy_faults_half`, `outage_fg_faults_lt`) forward here. -/
+`Lemmas.FGBudget` turns the first into an FG budget, and `Lemmas.StockFacts` turns both into the
+facts about the quorum rule. -/
 
 public section
 
@@ -17,10 +17,12 @@ namespace Consensus.EpbsGoldilocks.FGBudget
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
 /-- Sleepy participation at the horizon: fewer than half the validators are faulty there. -/
-theorem sleepy_faultCount_half (hrun : SleepyRun r) (h0 : 0 ≤ r.2.horizon) :
+theorem sleepy_faultCount_half
+    (hs : (epbsSystem ep V).Sleepy (epbsProgress ep V).toExternal (epbsContract ep) r)
+    (h0 : 0 ≤ r.2.horizon) :
     2 * r.2.point.faultCount r.2.horizon < Fintype.card V := by
   classical
-  have hs := hrun.2.2.2.1 r.2.horizon h0 le_rfl
+  have hs := hs.2.1 r.2.horizon h0 le_rfl
   let W := (epbsSystem ep V).aheadDur (epbsContract ep) r
   let q := r.2.point.retain (r.2.point.lookAhead W r.2.horizon)
   let c := (epbsSystem ep V).cDur (epbsContract ep) r

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.WalkDomain
 
 /-! # The reader's domain on the whole span from the anchor to a node below an event
@@ -19,7 +20,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 
 /-- **The walk's domain on the span to a node below an honest event**, given the terminal
 node's domain (the `hDom` premise of `headReadAtCut_extends_of_majority`). -/
-theorem walkSpan_domain (hrun : SleepyRun r) (hfr : AnchoredFrames r)
+theorem walkSpan_domain (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)
     {y : V} {j : Nat} (hj : HonestCut r y j) {x z : Node} (hzE : EventWithin r j z)

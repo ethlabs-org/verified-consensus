@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowFastVotes
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
@@ -26,7 +27,7 @@ down from its confirmation to the target. -/
 theorem statusFirstCover_writtenAny (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hnet : NetService r g z)
     (hzH : z ≤ r.2.horizon)
-    (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hH : HealthyFor r g)
     {σ : Nat} (hCH : CommitteeHonestHalf r σ) (_hσ1 : 1 ≤ σ)
     (hgσ : g ≤ 4 * r.1.ΔAC * (σ - 1 : Nat)) : StatusFirstCover r (WrittenAny r σ z) z := by
   refine statusFirstCover_of_count (statusFirstCount_iff.mpr ?_)

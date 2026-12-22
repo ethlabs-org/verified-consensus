@@ -1,31 +1,31 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastDomain
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Certificates
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotViable
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.StoreFacts
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.AttReleasedBefore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointCarry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RunAncestry
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # Restricted FG viability at a sleepy cast
 
 At an honest cast, a candidate `P` of the cast store whose line above the finalized tip lies in
 the frozen voter set `S` has a frozen viable descendant `W`, and every frame block on `P`'s line
-is in the frame's viable tree restricted to `S`. Only the high honest rows matter: fewer than an
-FG quorum are faulty at the horizon (`sleepy_faults_half`), so each left entry of positive height
-has an honest row on its root (`cast_left_entry_row`), and the row premise puts that entry below
+is in the frame's viable tree restricted to `S`. Only the rows signed while honest matter: each left
+entry of positive height has one on its root (`CertRows.left_row`), and the row premise puts that
+entry below
 `P` or below a frozen descendant of `P` (`castWalkDomain` with `H = 0`). There is no height-zero
 branch: every store block has positive height, `hj < h` (`ProtocolBlocks.hj_lt_h`). -/
 
@@ -42,39 +42,36 @@ frame is the erased cast store `st`, a candidate `P` above the finalized tip, wh
 the frozen set `S` (`hLine`), has a frozen viable descendant `W` in `S`, provided every honest
 row of positive height whose target entry is not below `P` names a target below a frozen
 descendant of `P` satisfying `good` (`hRow`; `good P` holds), the witness satisfies `good`;
-and every frame block on `P`'s line is in the viable tree restricted to `S`. The fault bound
-at the row observation time gives the honest rows (`cast_left_entry_row`). -/
-theorem restricted_viable_line [ep.Stock] {v : V} {j : Nat} {d : Time}
-    (hFault : r.2.point.faultCount d < (2 * Fintype.card V + 2) / 3)
+and every frame block on `P`'s line is in the viable tree restricted to `S`. `G` holds of a row of
+each certificate of the store (`hG`); the callers take the rows signed while honest. -/
+theorem restricted_viable_line {v : V} {j : Nat}
     {q : Tally (Fintype.card V)}
     {st : Goldilocks.Store (Family.params (Reads.atCut r v (j + 1))).toParams
       (Header (Fintype.card V))}
     (hr : st.Reachable (epbsAC (Family.params (Reads.atCut r v (j + 1)))).genesisPayload)
+    {G : FG.Att (Fintype.card V) → Prop} (hG : st.CertRows G)
     (hf : q.frame = eraseFrame st.toFrame)
     {P : Beacon (Fintype.card V)} (hP : P ∈ st.tree) (hFP : st.Anc st.F P)
     {good : Beacon (Fintype.card V) → Prop} (hGood : good P)
     {S : Set (Beacon (Fintype.card V))}
     (hLine : ∀ B ∈ st.tree, st.Anc st.F B → st.Anc B P → eraseBlock B ∈ S)
     (hRow : ∀ Y ∈ st.tree, ∀ att ∈ Y.fgPayload,
-      r.2.point.HonestAt (r.2.key att.val) d → 0 < att.h →
+      G att → 0 < att.h →
       ∀ E ∈ st.tree, E.root = att.T → ¬ st.Anc E P →
         ∃ W ∈ st.tree, eraseBlock W ∈ S ∧ good W ∧ st.Anc P W ∧ st.Anc E W) :
     ∃ W ∈ st.tree, eraseBlock W ∈ S ∧ good W ∧ st.Anc P W ∧
       eraseBlock W ∈ q.frame.viableHeads ∧
       ∀ B ∈ q.frame.tree, q.frame.Anc q.frame.F B →
         q.frame.Anc B (eraseBlock P) → B ∈ q.frame.viableTree S := by
-  let Hs : Set (Fin (Fintype.card V)) := {x | r.2.point.HonestAt (r.2.key x) d}
-  have hq' : Hsᶜ.ncard < (Family.params (Reads.atCut r v (j + 1))).toParams.fg.q :=
-    (honestKeys_compl_ncard r d).trans_lt hFault
   have hPh : 0 + 1 ≤ (st.σ P.root).h := by
     have := ProtocolBlocks.hj_lt_h hr hP
     omega
   obtain ⟨W, hW, hWS, hgW, hPW, hWv⟩ := castWalkDomain hr hP hFP (hLine P hP hFP .refl) hPh
     hGood fun E hE C hC hET hEh hEC hlt => by
-      obtain ⟨Y, hY, att, hatt, hattH, hah, haT⟩ := cast_left_entry_row hr hq' hC hET hEh hEC hlt
+      obtain ⟨Y, hY, -, att, hatt, ⟨hah, haT⟩, hattG⟩ := hG.left_row hr hE hC hEC hlt
       by_cases hEP : st.Anc E P
       · exact Or.inl hEP
-      · exact Or.inr (hRow Y hY att hatt hattH (by omega) E hE haT.symm hEP)
+      · exact Or.inr (hRow Y hY att hatt hattG (by omega) E hE (haT.trans hET).symm hEP)
   refine ⟨W, hW, hWS, hgW, hPW, hf ▸ hWv, ?_⟩
   rw [hf]
   exact cast_frozen_line hr hP hFP hPW hWS hWv hLine

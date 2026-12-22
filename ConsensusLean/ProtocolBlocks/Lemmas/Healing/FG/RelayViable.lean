@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Certificates
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 public import ConsensusLean.Instances.Goldilocks.Spec.FG.Store.View
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
@@ -14,11 +15,12 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 
 /-! # Viability passes back along a relay when honest targets agree
 
-Two FG stores `st₁` (earlier) and `st₂` (later) over one coherent universe, fewer than `q` faulty
-validators, every block of `st₁` above `st₂`'s finalized tip relayed into `st₂`, and the blocks
-named by honest attestations of either store pairwise compatible. Then a block of `st₁`'s frame
-that is a viable head of `st₂` is a viable head of `st₁` (`isViable_of_relay_targets`). This
-replaces FG safety (quorum intersection) by agreement of honest targets:
+Two FG stores `st₁` (earlier) and `st₂` (later) over one coherent universe. Each certificate of
+either store has a good row (`CertRows`), such as a row signed while its signer was honest. Every
+block of `st₁` above `st₂`'s finalized tip is relayed into `st₂`, and the blocks named by good rows
+of either store ("honestly targeted") are pairwise compatible. Then a block of `st₁`'s frame that is
+a viable head of `st₂` is a viable head of `st₁` (`isViable_of_relay_targets`). This replaces FG
+safety (quorum intersection) by agreement of honest targets, for every quorum rule:
 
 * `st₂`'s top height is at least `st₁`'s: the entry of the height below `st₁`'s top is honestly
   targeted, so compatible with `st₂`'s finalized tip (which is below `st₂`'s honestly targeted
@@ -53,13 +55,12 @@ private theorem mem_of_anc_universe {st : Store P ACP} (hr : st.Reachable acp₀
   · exact ⟨(h'.mem hZW).1, h'⟩
 
 /-- The justification is the genesis block, or a self entry of the justified height at least one
-named by an honest attestation of the store. -/
-private theorem J_cases [P.fg.StockRule] {st : Store P ACP} (hr : st.Reachable acp₀)
-    {Hs : Set (Fin P.n)}
-    (hq : Hsᶜ.ncard < P.fg.q) :
+named by a good row of the store. -/
+private theorem J_cases {st : Store P ACP} (hr : st.Reachable acp₀)
+    {Good : FG.Att P.n → Prop} (hC : st.CertRows Good) :
     st.J = P.genesisBlock acp₀ ∨ (1 ≤ st.hj ∧ (st.σ st.J.root).h = st.hj ∧
       (st.σ st.J.root).Th = st.J.root ∧
-      ∃ Y ∈ st.tree, ∃ a ∈ Y.fgPayload, a.val ∈ Hs ∧ a.T = st.J.root) := by
+      ∃ Y ∈ st.tree, ∃ a ∈ Y.fgPayload, Good a ∧ a.T = st.J.root) := by
   obtain ⟨-, hJ, -⟩ := Goldilocks.Store.cache_invariants _ _ _ _ hr
   rcases J_self_entry hr with ⟨hg, -⟩ | ⟨hh, hT⟩
   · exact Or.inl hg
@@ -70,20 +71,20 @@ private theorem J_cases [P.fg.StockRule] {st : Store P ACP} (hr : st.Reachable a
       have := hj_lt_h hr hJ
       omega
     · obtain ⟨Y, hY, a, ha, haH, -, haT⟩ :=
-        J_honest_att hr (certRows_of_card hr hq) (H := st.hj - 1) (by omega)
+        J_honest_att hr hC (H := st.hj - 1) (by omega)
       exact Or.inr ⟨hj1, hh, hT, Y, hY, a, ha, haH, haT⟩
 
 /-- **Viability of a shared block passes from a later store to an earlier one** when the earlier
 store's blocks above the later finalized tip are relayed and honest targets agree. -/
-theorem isViable_of_relay_targets [P.fg.StockRule] {st₁ st₂ : Store P ACP}
+theorem isViable_of_relay_targets {st₁ st₂ : Store P ACP}
     (hR₁ : st₁.Reachable acp₀)
     (hR₂ : st₂.Reachable acp₀) {U : Set (NodeBlock P ACP)} (hU : Coherent U)
-    (hsub₁ : st₁.tree ⊆ U) (hsub₂ : st₂.tree ⊆ U) {Hs : Set (Fin P.n)}
-    (hq : Hsᶜ.ncard < P.fg.q)
+    (hsub₁ : st₁.tree ⊆ U) (hsub₂ : st₂.tree ⊆ U)
+    {Good : FG.Att P.n → Prop} (hC₁ : st₁.CertRows Good) (hC₂ : st₂.CertRows Good)
     (hpair : ∀ E₁ E₂ : NodeBlock P ACP, (E₁ ∈ st₁.tree ∨ E₁ ∈ st₂.tree) →
       (E₂ ∈ st₁.tree ∨ E₂ ∈ st₂.tree) →
-      (∃ Y, (Y ∈ st₁.tree ∨ Y ∈ st₂.tree) ∧ ∃ a ∈ Y.fgPayload, a.val ∈ Hs ∧ a.T = E₁.root) →
-      (∃ Y, (Y ∈ st₁.tree ∨ Y ∈ st₂.tree) ∧ ∃ a ∈ Y.fgPayload, a.val ∈ Hs ∧ a.T = E₂.root) →
+      (∃ Y, (Y ∈ st₁.tree ∨ Y ∈ st₂.tree) ∧ ∃ a ∈ Y.fgPayload, Good a ∧ a.T = E₁.root) →
+      (∃ Y, (Y ∈ st₁.tree ∨ Y ∈ st₂.tree) ∧ ∃ a ∈ Y.fgPayload, Good a ∧ a.T = E₂.root) →
       Goldilocks.Compatible U E₁ E₂)
     (hrelay : ∀ Z ∈ st₁.tree, Goldilocks.Anc U st₂.F Z → Z ∈ st₂.tree)
     {X : NodeBlock P ACP} (hX : X ∈ st₁.toFrame.tree) (hXv : X ∈ st₂.toFrame.viableHeads) :
@@ -104,10 +105,10 @@ theorem isViable_of_relay_targets [P.fg.StockRule] {st₁ st₂ : Store P ACP}
   have hG₂ : G ∈ st₂.tree := genesis_mem hR₂
   -- an honestly targeted block of either store is compatible with `st₂`'s finalized tip
   have hJ₂c : ∀ E, (E ∈ st₁.tree ∨ E ∈ st₂.tree) →
-      (∃ Y, (Y ∈ st₁.tree ∨ Y ∈ st₂.tree) ∧ ∃ a ∈ Y.fgPayload, a.val ∈ Hs ∧ a.T = E.root) →
+      (∃ Y, (Y ∈ st₁.tree ∨ Y ∈ st₂.tree) ∧ ∃ a ∈ Y.fgPayload, Good a ∧ a.T = E.root) →
       Goldilocks.Compatible U E st₂.J := by
     intro E hE hT
-    rcases J_cases hR₂ hq with hg | ⟨-, -, -, Y, hY, a, ha, haH, haT⟩
+    rcases J_cases hR₂ hC₂ with hg | ⟨-, -, -, Y, hY, a, ha, haH, haT⟩
     · rw [hg]
       rcases hE with hE | hE
       · exact Or.inr (Goldilocks.Anc.mono hsub₁
@@ -116,7 +117,7 @@ theorem isViable_of_relay_targets [P.fg.StockRule] {st₁ st₂ : Store P ACP}
           ((Goldilocks.Store.accepted_tree _ _ _ _ hR₂).2.2.2 E hE))
     · exact hpair E st₂.J hE (Or.inr hJ₂) hT ⟨Y, Or.inr hY, a, ha, haH, haT⟩
   have hFc : ∀ E, (E ∈ st₁.tree ∨ E ∈ st₂.tree) →
-      (∃ Y, (Y ∈ st₁.tree ∨ Y ∈ st₂.tree) ∧ ∃ a ∈ Y.fgPayload, a.val ∈ Hs ∧ a.T = E.root) →
+      (∃ Y, (Y ∈ st₁.tree ∨ Y ∈ st₂.tree) ∧ ∃ a ∈ Y.fgPayload, Good a ∧ a.T = E.root) →
       Goldilocks.Compatible U E st₂.F := by
     intro E hE hT
     have hFJU := Goldilocks.Anc.mono hsub₂ hFJ₂
@@ -138,7 +139,7 @@ theorem isViable_of_relay_targets [P.fg.StockRule] {st₁ st₂ : Store P ACP}
     rw [← hZh] at hlt
     have hZ2 : 2 ≤ (st₁.σ Z.root).h := by omega
     obtain ⟨Zb, hZb, hZbZ, hZbh, Y, hY, a, ha, haH, -, haT⟩ :=
-      entry_att_of_lt hR₁ (certRows_of_card hR₁ hq) hZ ((st₁.σ Z.root).h - 1) (by omega) (by omega)
+      entry_att_of_lt hR₁ hC₁ hZ ((st₁.σ Z.root).h - 1) (by omega) (by omega)
     obtain ⟨⟨E, hE, hEr, hEZb, hEh, hET⟩, -⟩ :=
       Goldilocks.Store.entry_state_of_source _ _ _ _ hR₁ Zb hZb
     have hETs : (st₁.σ E.root).Th = E.root := hET.trans hEr.symm
@@ -178,7 +179,7 @@ theorem isViable_of_relay_targets [P.fg.StockRule] {st₁ st₂ : Store P ACP}
   right
   set h := (st₁.σ X.root).h with hhdef
   have hj₁ : st₁.hj = h := by omega
-  rcases J_cases hR₁ hq with hg₁ | ⟨-, hJ₁h, hJ₁T, Y, hY, a, ha, haH, haT⟩
+  rcases J_cases hR₁ hC₁ with hg₁ | ⟨-, hJ₁h, hJ₁T, Y, hY, a, ha, haH, haT⟩
   · rw [hg₁]
     exact (Goldilocks.Store.accepted_tree _ _ _ _ hR₁).2.2.2 X hX₁
   -- `st₁`'s justification is genesis, or in `st₂` with `st₂`'s justified height `h`
@@ -208,7 +209,7 @@ theorem isViable_of_relay_targets [P.fg.StockRule] {st₁ st₂ : Store P ACP}
   -- `st₂`'s justification is `st₁`'s: two compatible self entries of height `h`
   have hJeq : st₁.J = st₂.J := by
     obtain ⟨Y₂, hY₂, a₂, ha₂, haH₂, -, haT₂⟩ :=
-      J_honest_att hR₂ (certRows_of_card hR₂ hq) (H := h - 1) (by omega)
+      J_honest_att hR₂ hC₂ (H := h - 1) (by omega)
     have hJ₂T : (st₂.σ st₂.J.root).h = h ∧ (st₂.σ st₂.J.root).Th = st₂.J.root := by
       rcases J_self_entry hR₂ with ⟨-, h0⟩ | ⟨hh0, hT0⟩
       · omega

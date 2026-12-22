@@ -1,4 +1,6 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposerStatusLine
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposerCover
@@ -63,6 +65,8 @@ the target's child as well. -/
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open Family
 open FGProjection.RunCuts (HeldBlocks)
@@ -228,11 +232,10 @@ PENDING target, or at or above a child of `P` binding the target's status; the l
 block (G1.2). -/
 theorem highLock_F_split [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {i : Nat}
-    {C : Beacon (Fintype.card V)} (hD : DrainedAt ep r g aR C.slot z)
-    {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
+    {C : Beacon (Fintype.card V)} (hD : DrainedFrom r g rh aR C.slot z)
     (hC : Proposed ep r i C)
     (hy : r.2.point.HonestAt (r.2.key C.proposer) (evtTime r i)) (hz : evtTime r i ≤ z)
-    {l : Lock} {n : Nat} (hl : HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n)
+    {l : Lock} {n : Nat} (hl : HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n)
     (hn : n ≤ r.2.events.length) (hnz : r.2.cutTime n ≤ z) (hls : l.slot + 1 ≤ C.slot) :
     (∀ D ∈ HonestBlocks r, D.root = l.target.root →
       Goldilocks.Anc (HonestBlocks r) (Reads.atCut r (r.2.key C.proposer) i).node.fg.F D) ∨
@@ -276,14 +279,14 @@ theorem highLock_F_split [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V
   let Hs : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
   have hV : Hsᶜ.ncard < 2 * (Family.params (Reads.atCut r y i)).toParams.fg.q -
       (Family.params (Reads.atCut r y i)).toParams.n :=
-    (healthy_fgShareBudget hD.2.2.1).honestKeys
+    (fgShareBudget_of_faultCount hD.few).honestKeys
   have hq : Hsᶜ.ncard < (Family.params (Reads.atCut r y i)).toParams.fg.q :=
-    (healthy_fgShareBudget hD.2.2.1).meet.honestKeys
-  by_cases hhighJ : resetHeight r g + 1 ≤ S.hj
+    (fgShareBudget_of_faultCount hD.few).meet.honestKeys
+  by_cases hhighJ : rh + 1 ≤ S.hj
   · obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hR
       (ProtocolBlocks.certRows_of_card hR hq) hhighJ
     obtain ⟨j', hj', t, o, hso, ho, hom⟩ := held_att_released hv hn0 hY ha haH
-    have hL := heldStatusLine_of_highLock hv hnc hD hAdm hl hn hnz hsz hXH hXr hil.le hiz
+    have hL := heldStatusLine_of_highLock hv hnc hD hl hn hnz hsz hXH hXr hil.le hiz
     obtain ⟨T, hT, hTr, hcase⟩ := heldStatusLine_iff.mp hL j' hj' _ t o hso ho haH a hom hah
     have hJm : S.J ∈ S.tree := (Goldilocks.Store.cache_invariants _ _ _ _ hR).2.1
     have hJH : S.J ∈ HonestBlocks r := hSH hJm
@@ -326,8 +329,7 @@ that is not high is carried by the reset seed (`fastLock_comparable_of_seed`,
 `seedCarry_at_proposal`). -/
 theorem nextSlotFastCarry_of_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {i j s : Nat}
-    {C : Beacon (Fintype.card V)} (hD : DrainedAt ep r g aR C.slot z)
-    {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
+    {C : Beacon (Fintype.card V)} (hD : DrainedFrom r g rh aR C.slot z)
     (hC : Proposed ep r i C) (hs : C.slot = s + 1) (hij : i = j + 1)
     (hCH : C ∈ HonestBlocks r) (hcut : HonestCut r (r.2.key C.proposer) i)
     (hy : r.2.point.HonestAt (r.2.key C.proposer) (evtTime r i)) (hz : evtTime r i ≤ z) :
@@ -337,7 +339,7 @@ theorem nextSlotFastCarry_of_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r)
   have hpos : 0 < C.slot := by omega
   have hcoh := heldBlocks_coherent hv hnc
   have hmono := ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono
-  have hnet := hD.2.2.2.1.1
+  have hnet := hD.reset.net
   have hcall : IsCall r (r.2.key C.proposer) i := Family.tick_isCall hv hC.1
   have hil : i < r.2.events.length := hcall.1
   have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := Proposed.evtTime_eq_slotStart hC
@@ -351,7 +353,7 @@ theorem nextSlotFastCarry_of_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (mul_le_mul_of_nonneg_left (by exact_mod_cast Nat.sub_le s 1) (by linarith))
   have hgw : g ≤ slotStart r (C.slot - 1) := by
     rw [show C.slot - 1 = s by omega]; exact hg
-  have hrs := restarts_le_of_healthy hv hD.2.2.1 hg (r.2.key C.proposer) i
+  have hrs := restarts_le_of_healthy hv hD.healthy hg (r.2.key C.proposer) i
   have hgst := gstSlot_add_le_of_drained hD
   rw [toNat_max_ediv g _ (by positivity)] at hgst
   have hCs : (4 * r.1.ΔAC * C.slot : Time) = 4 * r.1.ΔAC * s + 4 * r.1.ΔAC := by
@@ -373,14 +375,14 @@ theorem nextSlotFastCarry_of_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r)
   have hyi : r.2.point.HonestAt y (r.2.cutTime i) := fun hf => hy (r.2.point.faultyAt_mono
     (hmono i (i + 1) (Nat.le_succ i) hil) hf)
   have hiz : r.2.cutTime i ≤ z := (hmono i (i + 1) (Nat.le_succ i) hil).trans hz
-  have hseed := seedCarry_at_proposal hv hnc hD hAdm hC hs hij hCH hcut hy hz
+  have hseed := seedCarry_at_proposal hv hnc hD hC hs hij hCH hcut hy hz
   refine nextSlotFastCarry_iff.mpr fun w n hn hwn hnt l hl hlf hls => ?_
   have hnt' : r.2.cutTime n < 4 * r.1.ΔAC * C.slot := hnt
   have hnz : r.2.cutTime n ≤ z := by linarith
-  by_cases hH : HighAt r (resetHeight r g) l.target.root
+  by_cases hH : HighAt r rh l.target.root
   swap
   · exact fastLock_comparable_of_seed hv hnc hFk hseed hn hwn hnt hl hlf (by omega) hH
-  have hlH : HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n :=
+  have hlH : HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n :=
     highLock_iff.mpr ⟨jointLock_iff.mpr (Or.inl (honestFastLock_iff.mpr
       ⟨hn, w, hwn, hl, hlf, by omega⟩)), hH⟩
   have hsz : 4 * r.1.ΔAC * l.slot + 3 * r.1.ΔAC ≤ z := by
@@ -388,7 +390,7 @@ theorem nextSlotFastCarry_of_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r)
       have : ((l.slot : Int) + 1) ≤ (C.slot : Int) := by exact_mod_cast hls.le
       nlinarith
     linarith
-  have hFl := highLock_F_split hv hnc hD hAdm hC hy hz hlH hn hnz hls.le
+  have hFl := highLock_F_split hv hnc hD hC hy hz hlH hn hnz hls.le
   -- the domain at a target block above `F`, from its status line and the counted ballot
   have hDom : (∃ R ∈ (Reads.atCut r y i).node.fg.tree, R.root = l.target.root ∧
       (Reads.atCut r y i).node.fg.Anc (Reads.atCut r y i).node.fg.F R) →
@@ -401,21 +403,22 @@ theorem nextSlotFastCarry_of_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r)
           (proposalRead ep r i y (4 * r.1.ΔAC * C.slot)).node)).tree x := by
     rintro ⟨R, hR, hRr, hFR⟩
     have hRH : R ∈ HonestBlocks r := store_subset_honestBlocks hv hil.le hyi hR
-    have hL := heldStatusLine_of_highLock hv hnc hD hAdm hlH hn hnz hsz hRH hRr hil.le hiz
+    have hL := heldStatusLine_of_highLock hv hnc hD hlH hn hnz hsz hRH hRr hil.le hiz
     have hheld (w' : V) (m : Nat) : (Reads.atCut r w' m).node.fg.tree ⊆ HeldBlocks r :=
       fun _ h => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨w', m, h⟩
-    have hh : resetHeight r g + 1 ≤ ((Reads.atCut r y i).node.fg.σ R.root).h := by
+    have hh : rh + 1 ≤ ((Reads.atCut r y i).node.fg.σ R.root).h := by
       obtain ⟨x, i', -, -, X, hX, hXr, hXh⟩ := highAt_iff.mp hH
       obtain rfl : X = R := hcoh.1 (hheld x i' hX) (hheld y i hR) (hXr.trans hRr.symm)
       rw [ProtocolBlocks.σ_eq_of_mem (AC.nodeChain_iff.mp (Family.nodeChain_atCut r x i')).1
         (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y i)).1 hcoh.1 (hheld x i') (hheld y i)
         hX hR] at hXh
       omega
-    have hF3 := committeeHonestHalf_of_healthy_gst hv hD.2.2.1
+    have hF3 := committeeHonestHalf_of_healthy_gst hv hD.healthy
       (g_le_floor g (4 * r.1.ΔAC) (by positivity))
     obtain ⟨-, c, jc, -, hc, hcs, hext, -, -⟩ :=
       refinedCountedBefore_of_run_horizon hv hF3 l n (highLock_iff.mp hlH).1
-    exact proposerDomain_of_statusLine hv hnc hAdm.1 hAdm.2 hD hC hpos hy hz hgw hc
+    exact proposerDomain_of_statusLine hv hnc (relayed_of_valid hv).1 (relayed_of_valid hv).2 hD hC
+      hpos hy hz hgw hc
       (by omega) hext hRr hL hR hFR hh
   exact prevSlotLock_comparable hv hnc hnet hC hs hy hcall hz hrs hg (honestEmitsOnce_of_run hv)
     hHalf hCH hn hwn hnt' hl hlf (hFk.mono (by omega)) (by omega) (by omega) hFl hDom
@@ -425,15 +428,14 @@ proposal's slot** (`fastLocksComparable_of_drained_seed` with `seedCarry_at_prop
 `nextSlotFastCarry_of_drained`): no named input left. -/
 theorem fastLocksComparable_of_drained_run [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {i j s : Nat}
-    {C : Beacon (Fintype.card V)} (hD : DrainedAt ep r g aR C.slot z)
-    {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
+    {C : Beacon (Fintype.card V)} (hD : DrainedFrom r g rh aR C.slot z)
     (hC : Proposed ep r i C) (hs : C.slot = s + 1) (hij : i = j + 1)
     (hCH : C ∈ HonestBlocks r) (hcut : HonestCut r (r.2.key C.proposer) i)
     (hy : r.2.point.HonestAt (r.2.key C.proposer) (evtTime r i)) (hz : evtTime r i ≤ z) :
     FastLocksComparable r C :=
-  fastLocksComparable_of_drained_seed hv hnc hD hAdm hC hs hij hCH hcut hy hz
-    (seedCarry_at_proposal hv hnc hD hAdm hC hs hij hCH hcut hy hz)
-    (nextSlotFastCarry_of_drained hv hnc hD hAdm hC hs hij hCH hcut hy hz)
+  fastLocksComparable_of_drained_seed hv hnc hD hC hs hij hCH hcut hy hz
+    (seedCarry_at_proposal hv hnc hD hC hs hij hCH hcut hy hz)
+    (nextSlotFastCarry_of_drained hv hnc hD hC hs hij hCH hcut hy hz)
 
 end Consensus.EpbsGoldilocks
 
