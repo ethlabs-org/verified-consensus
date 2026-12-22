@@ -504,17 +504,16 @@ private theorem service_truncH {tr : RunTrace A} {H : Time → Set (Fin P.n)} {g
     hs.signedRow x i att hx.1 hsg (fun k hk hs' ht h0 => (hxh k hk hs' ht h0).1) y j hy.1
   hold_le := hs.hold_le
 
-/-- **The premises on the honest sets truncated after `b`**, with restarts bounded only up to
-`b`. Committee faults, faults, service, wakefulness and catch-up read honesty up to `b`, or only
-in hypotheses, where the truncation is `H` or a subset of it; a restart honest on the truncation
-is at a time `≤ b`, so `NoRestartUpTo` bounds it. The run on the truncation is
+/-- **The premises on the honest sets truncated after `b`**, with restarts bounded only up to `b`.
+Committee faults, the certificate facts, service, wakefulness and catch-up read honesty up to `b`,
+or only in hypotheses, where the truncation is `H` or a subset of it; a restart honest on the
+truncation is at a time `≤ b`, so `NoRestartUpTo` bounds it. The run on the truncation is
 `ACRun.run_truncH`. -/
 theorem premises_truncH {cm : Time → Finset (Fin P.n)} {βK : ℚ} {proposer : Nat → Fin P.n}
     {dg : Digest (List (FG.Att P.n)) A.Payload} {tr : RunTrace A} {H : Time → Set (Fin P.n)}
     {g ΔF b hold : Time} (hcom : CommitteeFaultsUpTo βK cm H g b) (hnc : Compose.NoCollRun dg tr)
     (hsvc : Service tr H g ΔF b hold) (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ P.n - 1) (hq : QuorumFacts tr H b)
-    (htm : Monotone tr.time) (hcatch : CatchRun tr H g (2 * P.Δ))
+    (hq : QuorumFacts tr H b) (htm : Monotone tr.time) (hcatch : CatchRun tr H g (2 * P.Δ))
     (hnr : NoRestartUpTo A tr H (gbar g) b)
     (htd : ∀ s, P.slotTime s + 6 * P.Δ + ΔF ≤ P.slotTime (s + P.δt))
     (hsl : ∀ s, P.slotTime s + 4 * P.Δ ≤ P.slotTime (s + 1))
@@ -525,7 +524,6 @@ theorem premises_truncH {cm : Time → Finset (Fin P.n)} {βK : ℚ} {proposer :
   noColl := hnc
   sync := service_truncH hsvc b
   awake y t hy := hawake y t hy.1
-  faults t ht htb := by simpa only [truncH_eq_of_le htb] using hf t ht htb
   quorum := hq.truncH htm
   catchUp := catchRun_truncH hcatch b
   noRestart y k hy hk := hnr y k hy.1 hk hy.2
@@ -543,7 +541,7 @@ theorem premises_restrict_truncH {cm : Time → Finset (Fin P.n)} {βK : ℚ}
     (h : Premises tr H cm βK proposer dg sg g ΔF b hold)
     (htm : Monotone tr.time) :
     Premises tr (truncH H b) cm βK proposer dg sg g ΔF b hold :=
-  premises_truncH h.committee h.noColl h.sync h.awake h.faults h.quorum htm h.catchUp
+  premises_truncH h.committee h.noColl h.sync h.awake h.quorum htm h.catchUp
     (fun y k hy hk _ => h.noRestart y k hy hk) h.timeoutDelay h.slotLen h.snapshot h.nonempty
 
 /-- Vote latency on the honest sets truncated after `b`: the signing source extends the report

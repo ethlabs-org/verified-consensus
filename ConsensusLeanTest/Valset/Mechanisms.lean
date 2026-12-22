@@ -145,13 +145,13 @@ theorem counts_with (S : Setup) (M : Mechanism) (pub : Public) (hn : 1 ≤ pub.n
 A bound that charges old tables with the faults at the end of the run says nothing about this run
 (two of six are not less than a third). The statement must cover it. -/
 
-/-- The exit of key `k`, as its first request. -/
-def exitTx (k : Nat) : Tx := Nat.pair (k + 1) (Nat.pair 0 1)
+/-- The exit of key `k` with nonce `1`. -/
+def exitNonceOne (k : Nat) : Tx := Nat.pair (k + 1) (Nat.pair 0 1)
 
 theorem six_after_exits :
-    Valset.weightsOf 6 [exitTx 0, exitTx 1] = fun i => if i.val < 2 then 0 else 1 := by
+    Valset.weightsOf 6 [exitNonceOne 0, exitNonceOne 1] = fun i => if i.val < 2 then 0 else 1 := by
   funext i
-  fin_cases i <;> simp [Valset.weightsOf, Valset.Request.decode, exitTx, Valset.applyRequest,
+  fin_cases i <;> simp [Valset.weightsOf, Valset.Request.decode, exitNonceOne, Valset.applyRequest,
     Valset.genesis, Nat.unpair_pair, Function.update]
 
 /-- **The six-validator run is covered.** Only the keys `0` and `1` ever turn faulty, `W` after an
@@ -164,26 +164,28 @@ theorem six_covered {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintyp
     (R : FinalFacts K M N rho) (hC : RecentCheckpoint N rho W)
     (h6 : Fintype.card V = 6) (hβ : K.params.β = 1 / 3)
     (key : ∀ t, ∀ v ∈ rho.faultyAt t, (rho.key.symm v).val < 2)
-    (only : ∀ c : List (FGBlock N.P.n), ∀ H ∈ tablesOf M N c, H <+: [exitTx 0, exitTx 1])
+    (only : ∀ c : List (FGBlock N.P.n), ∀ H ∈ tablesOf M N c,
+      H <+: [exitNonceOne 0, exitNonceOne 1])
     (late : ∀ i, rho.faultyAt (rho.cutTime i) ≠ ∅ → ∃ u k, HonestCut rho u k ∧
       rho.cutTime k ≤ rho.cutTime i - W ∧
         tablesOf M N (finalChain (nodeAt N rho u k)) ≠ [] ∧
-        ∀ H ∈ tablesOf M N (finalChain (nodeAt N rho u k)), H = [exitTx 0, exitTx 1]) :
+        ∀ H ∈ tablesOf M N (finalChain (nodeAt N rho u k)), H = [exitNonceOne 0, exitNonceOne 1]) :
     FaultsBelow K M N rho := by
-  have w : ∀ x : V, Valset.weightsOf (Fintype.card V) [exitTx 0, exitTx 1] (rho.key.symm x) =
+  have w : ∀ x : V, Valset.weightsOf (Fintype.card V) [exitNonceOne 0, exitNonceOne 1]
+      (rho.key.symm x) =
       if (rho.key.symm x).val < 2 then 0 else 1 := by
-    have : ∀ n (hn : n = 6) (i : Fin n), Valset.weightsOf n [exitTx 0, exitTx 1] i =
+    have : ∀ n (hn : n = 6) (i : Fin n), Valset.weightsOf n [exitNonceOne 0, exitNonceOne 1] i =
         if i.val < 2 then 0 else 1 := by
       rintro _ rfl i; rw [six_after_exits]
     exact fun x => this _ h6 _
-  have two : ∀ H, H <+: [exitTx 0, exitTx 1] →
+  have two : ∀ H, H <+: [exitNonceOne 0, exitNonceOne 1] →
       0 < Valset.weightsOf (Fintype.card V) H ⟨2, by omega⟩ := by
-    have : ∀ n (hn : n = 6) H, H <+: [exitTx 0, exitTx 1] →
+    have : ∀ n (hn : n = 6) H, H <+: [exitNonceOne 0, exitNonceOne 1] →
         0 < Valset.weightsOf n H ⟨2, by omega⟩ := by
       rintro _ rfl H hH
-      obtain ⟨k, rfl⟩ : ∃ k, H = [exitTx 0, exitTx 1].take k :=
+      obtain ⟨k, rfl⟩ : ∃ k, H = [exitNonceOne 0, exitNonceOne 1].take k :=
         ⟨_, List.prefix_iff_eq_take.mp hH⟩
-      rcases k with _ | _ | k <;> simp [Valset.weightsOf, Valset.Request.decode, exitTx,
+      rcases k with _ | _ | k <;> simp [Valset.weightsOf, Valset.Request.decode, exitNonceOne,
         Valset.applyRequest, Valset.genesis, Nat.unpair_pair, Function.update]
     exact this _ h6
   refine faultsBelow_of_active hv hW hM R (fun v i c _ _ H hH hs => ?_) hC
@@ -198,7 +200,7 @@ theorem six_covered {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintyp
     by_cases h : rho.faultyAt (rho.cutTime i) = ∅
     · rw [h]; rfl
     obtain ⟨u, k, hu, hk, hne, hall⟩ := late i h
-    obtain rfl : H = [exitTx 0, exitTx 1] := by
+    obtain rfl : H = [exitNonceOne 0, exitNonceOne 1] := by
       by_contra hx
       exact hs ⟨u, k, hu, hk, hne, fun H₀ h₀ => hall H₀ h₀ ▸ ⟨only c H hH, hx⟩⟩
     exact Finset.sum_eq_zero fun x hx => (w x).trans (ite_eq_left (key _ x hx))

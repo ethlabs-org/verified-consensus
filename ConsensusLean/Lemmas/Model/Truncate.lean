@@ -33,6 +33,22 @@ theorem truncate_eq (b : Time) : rho.truncate b =
     { rho with horizon := b, events := rho.events.filter (fun e => decide (e.time ≤ b)) } := by rfl
 
 omit [DecidableEq V] in
+theorem truncate_faultyAt (b : Time) : (rho.truncate b).faultyAt = rho.faultyAt := by rfl
+
+omit [DecidableEq V] in
+theorem truncate_horizon (b : Time) : (rho.truncate b).horizon = b := by rfl
+
+omit [DecidableEq V] in
+theorem truncate_key (b : Time) : (rho.truncate b).key = rho.key := by rfl
+
+omit [DecidableEq V] in
+theorem truncate_submit (b : Time) : (rho.truncate b).submit = rho.submit := by rfl
+
+omit [DecidableEq V] in
+theorem truncate_submittedToSome {b : Time} {x : Tx} {t : Time} :
+    (rho.truncate b).point.SubmittedToSome x t ↔ rho.point.SubmittedToSome x t := by rfl
+
+omit [DecidableEq V] in
 /-- On a time-sorted list, the events at times `≤ b` form a prefix, and every
 later event is after `b`. -/
 private theorem filter_time_split (b : Time) :
@@ -77,7 +93,7 @@ theorem truncate_getElem? {i : Nat} (hi : i < (rho.truncate b).events.length) :
     (rho.truncate b).events[i]? = rho.events[i]? := by
   rw [hsplit, List.getElem?_append_left hi]
 
-private theorem truncate_stateBefore {i : Nat} (hi : i ≤ (rho.truncate b).events.length) :
+theorem truncate_stateBefore {i : Nat} (hi : i ≤ (rho.truncate b).events.length) :
     (rho.truncate b).stateBefore i = rho.stateBefore i := by
   change ((rho.truncate b).events.take i).foldl rho.step rho.initWorld =
     (rho.events.take i).foldl rho.step rho.initWorld
@@ -259,6 +275,21 @@ theorem truncate_prefix (hv : rho.ExecutionValid) (b : Time) :
     have hiy' : iy ≤ rho.events.length := by omega
     exact ⟨x, y, hxy, ⟨ox, ⟨vx, ix, hix', hvx, hox⟩, hx⟩,
       ⟨oy, ⟨vy, iy, hiy', hvy, hoy⟩, hy⟩, hh⟩
+
+/-- Before a time after the horizon of the truncation, an eager log stays eager. -/
+theorem truncate_eagerFrom (hv : rho.ExecutionValid) {b g : Time} (hb : b ≤ rho.horizon)
+    (h : rho.log.EagerFrom rho.point g) :
+    (rho.truncate b).log.EagerFrom (rho.truncate b).point g := by
+  obtain ⟨ys, hsplit, hys⟩ := rho.truncate_split hv.sorted b
+  have late : ∀ {w o t}, (rho.truncate b).receives w o t → t ≤ b := by
+    rintro w o t ⟨i, hi⟩
+    exact (mem_truncate_events.mp (List.mem_of_getElem? hi)).2
+  refine ⟨fun v m t hs hh w a ha hab hw haw => ?_, fun w m t hr => ?_, h.txs⟩
+  · have ha' : a ≤ b := hab
+    have ht : t ≤ b := ((le_max_left t g).trans_lt ha).le.trans ha'
+    exact (truncate_receives_iff hsplit hys ha').2
+      (h.recv v m t ((truncate_releases_iff hsplit hys ht).1 hs) hh w a ha (ha'.trans hb) hw haw)
+  · exact h.quiet w m t ((truncate_receives_iff hsplit hys (late hr)).1 hr)
 
 end Run
 

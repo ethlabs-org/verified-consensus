@@ -33,11 +33,11 @@ def growthTxPoint (key : Fin (Fintype.card V) ≃ V) (hn : 3 ≤ Fintype.card V)
       · exact Finset.Subset.refl _,
     H, fun v t => if v = key ⟨0, by omega⟩ ∧ t = 0 then [tx] else []⟩
 
-/-- The growth point at transaction `42`. -/
+/-- The growth point at transaction `0`. -/
 def growthPoint (key : Fin (Fintype.card V) ≃ V) (hn : 3 ≤ Fintype.card V)
     (Δ : Time) (hΔ : 0 < Δ) (ΔF : Time) (hΔF : 0 < ΔF)
     (awake : V → Time → Bool) (H κ : Time) : EnvPoint V :=
-  growthTxPoint key hn Δ hΔ ΔF hΔF awake H κ 42
+  growthTxPoint key hn Δ hΔ ΔF hΔF awake H κ 0
 
 theorem growthPoint_eq (key : Fin (Fintype.card V) ≃ V) (hn : 3 ≤ Fintype.card V)
     (Δ : Time) (hΔ : 0 < Δ) (ΔF : Time) (hΔF : 0 < ΔF)
@@ -56,6 +56,29 @@ theorem growthPoint_eq (key : Fin (Fintype.card V) ≃ V) (hn : 3 ≤ Fintype.ca
         submit := fun v t => if v = key ⟨0, by omega⟩ ∧ t = 0 then [tx] else [] } := by
   rw [txPoint_eq]
   rfl
+
+/-- A causal run with the eager relay at the growth point for transaction `0` is quiet. -/
+theorem quiet_of_growthPoint {F : Model.ProtocolFamily O} {key : Fin (Fintype.card V) ≃ V}
+    {hn : 3 ≤ Fintype.card V} {Δ ΔF H κ : Time} {hΔ : 0 < Δ} {hΔF : 0 < ΔF}
+    {awake : V → Time → Bool} {E : Env V} {rho : Model.Run F E}
+    (hp : rho.point = growthTxPoint key hn Δ hΔ ΔF hΔF awake H κ 0)
+    (hrel : rho.relay = Model.eagerRelay rho.point.env rho.point.faultyAt rho.point.submit)
+    (hc : rho.Causal) : Quiet rho := by
+  refine ⟨fun v t x hx => ?_, ⟨key ⟨0, by omega⟩, fun t => ?_⟩, hc, hrel⟩
+  · change x ∈ rho.point.submit v t at hx
+    rw [hp] at hx
+    unfold growthTxPoint at hx
+    dsimp only at hx
+    split_ifs at hx
+    · exact List.mem_singleton.mp hx
+    · cases hx
+  · change rho.point.faultyAt t ⊆ _
+    rw [hp]
+    unfold growthTxPoint
+    dsimp only
+    split_ifs
+    · exact Finset.Subset.refl _
+    · exact Finset.empty_subset _
 
 section Point
 variable (key : Fin (Fintype.card V) ≃ V) (hn : 3 ≤ Fintype.card V)
@@ -339,7 +362,7 @@ theorem growing_live_witness (F : ChainShapeFamily O Info) (K : Contract Progres
     (ha : K.params.Admissible) (hroom : K.params.Room (Fintype.card V))
     (hf : ProgressFits K F) (cap : Capability) (i : K.Idx)
     (Δ ΔF g start progressStart : Time) (hΔ1 : 1 < Δ) (hΔF1 : 1 < ΔF) :
-    ∃ r : (Sys F V).Run, (Sys F V).Valid r ∧ ¬ (Sys F V).Excuse r ∧
+    ∃ r : (Sys F V).Run, Quiet r.2 ∧ (Sys F V).Valid r ∧ ¬ (Sys F V).Excuse r ∧
       ((Sys F V).pt r).env.ΔAC = Δ ∧ ((Sys F V).pt r).env.ΔFG = ΔF ∧
       CommLog.EagerFrom ((Sys F V).pt r) ((Sys F V).log r) g ∧
       ((Sys F V).pt r).SleepyOn K.params.θ ((Sys F V).cDur K r)
@@ -364,14 +387,14 @@ theorem growing_live_witness (F : ChainShapeFamily O Info) (K : Contract Progres
   have h0 : 0 ≤ max 0 start := le_max_left _ _
   have hp0 : 0 ≤ max 0 progressStart := le_max_left _ _
   obtain ⟨key', _, -, hk1, hgood⟩ := exists_witness_key key hn (extremalCommittee F E)
-  obtain ⟨rho, -, -, -, -, -, h⟩ := growing_live_witness_at (tx := 42) F K key hn ha hroom cap i
+  obtain ⟨rho, hp, -, -, hrel, hc, h⟩ := growing_live_witness_at (tx := 0) F K key hn ha hroom cap i
     Δ ΔF g start progressStart hΔ1 hΔF1 H (by dsimp [H]; linarith) (by dsimp [H]; linarith)
     (by dsimp [H]; linarith) key' _ (extremalSel_admits F _) _
     (selected_of_duty F _ key' _ fun _ _ => rfl)
     (hgood.imp_right (theta_margin_of_large ha.θ_range.1 hroom.1 _))
     (hgood.imp_right (beta_margin_of_large ha.β_range.2 hroom.2.2 _))
-    (growthPoint_holds (tx := 42) key hn _ _ H 1 F K key' hk1 hf cap i)
-  exact ⟨_, h⟩
+    (growthPoint_holds (tx := 0) key hn _ _ H 1 F K key' hk1 hf cap i)
+  exact ⟨_, quiet_of_growthPoint hp hrel hc, h⟩
 
 /-- An outage with transaction `tx`, a protected source compromised after arming and a surviving
 reader, at a run PKI `key'` and an admissible selection `sel` whose every selected committee is
@@ -484,7 +507,7 @@ theorem growing_outage_witness (F : ChainShapeFamily O Info) (K : Contract Progr
     (ha : K.params.Admissible) (hroom : K.params.Room (Fintype.card V))
     (Δ ΔF : Time) (k : Nat)
     (hΔ1 : 1 < Δ) (hΔF1 : 1 < ΔF) :
-    ∃ r T b₀ b₁ u κ, (Sys F V).Valid r ∧ ¬ (Sys F V).Excuse r ∧
+    ∃ r T b₀ b₁ u κ, Quiet r.2 ∧ (Sys F V).Valid r ∧ ¬ (Sys F V).Excuse r ∧
       ((Sys F V).pt r).env.ΔAC = Δ ∧ ((Sys F V).pt r).env.ΔFG = ΔF ∧
       (Sys F V).Outage (shapeProgress F V).toExternal K T b₀ b₁ r ∧
       OutageActive ((Sys F V).cDur K r) ((K.params.recovery : Time) * Δ) T b₀ b₁
@@ -496,10 +519,10 @@ theorem growing_outage_witness (F : ChainShapeFamily O Info) (K : Contract Progr
   obtain ⟨key', sel, C, hsel, hselected, hgood⟩ := exists_outage_selection F
     (⟨Δ, zero_lt_one.trans hΔ1, ΔF, zero_lt_one.trans hΔF1,
       asleepAlways (kv key hn 2 (by decide))⟩ : Env V) key hn
-  obtain ⟨r, T, b₀, b₁, u, κ, -, -, -, -, h⟩ := growing_outage_witness_at (tx := 42) F K key hn ha
-    hroom Δ ΔF k hΔ1 hΔF1 key' sel hsel C hselected
-    (fun H => asleepAlways_committee_margin key hn _ _ H ha.θ_range hroom.1 C hgood)
-  exact ⟨r, T, b₀, b₁, u, κ, h⟩
+  obtain ⟨r, T, b₀, b₁, u, κ, ⟨H, hp⟩, -, hrel, hc, h⟩ :=
+    growing_outage_witness_at (tx := 0) F K key hn ha hroom Δ ΔF k hΔ1 hΔF1 key' sel hsel C
+      hselected (fun H => asleepAlways_committee_margin key hn _ _ H ha.θ_range hroom.1 C hgood)
+  exact ⟨r, T, b₀, b₁, u, κ, quiet_of_growthPoint hp hrel hc, h⟩
 
 end Consensus.Shape
 end

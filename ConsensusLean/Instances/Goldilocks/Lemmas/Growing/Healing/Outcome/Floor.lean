@@ -141,7 +141,9 @@ theorem row_entry_member_before_cast_at
   obtain ⟨E₀, hE₀, hE₀r, r, hrd, s, C, D, hC, hEC, _, z, hz, hlock⟩ :=
     signed_row_lock_member_before_at hp.run hp.noColl hvd hs
       (by rwa [signed_row_height_at hp.run hp.noColl hvd hs ht hle hy hE hT])
-      (hp.snapshot.imp fun _ h => h.1) hcover ((hp.run.time_mono hdk.le).trans hkb) hp.faulty
+      (hp.snapshot.imp fun _ h => h.1)
+      (fun D hD => by linarith [hcover.drain_le D hD, sp.toParams.hΔ])
+      ((hp.run.time_mono hdk.le).trans hkb) hp.faulty
   have he₀ : E₀ = E := hU.1 hE₀ (hsub hE) (hE₀r.trans hT)
   subst E₀
   exact ⟨C, s, hC.mono hdk.le,

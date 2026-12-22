@@ -125,7 +125,9 @@ theorem proposal_entry_below_old_or_healed_at
   obtain ⟨E₀, hE₀, hE₀r, r, hrd, s, M, D, hM, hEM, -, z, hvr, hlock⟩ :=
     Outcome.signed_row_lock_member_before_at hp.run hp.noColl hv hs
       (by rwa [Outcome.signed_row_height_at hp.run hp.noColl hv hs ht hle hpH hE hT])
-      (hp.snapshot.imp fun _ h => h.1) hc (hdt.trans hib) hp.faulty
+      (hp.snapshot.imp fun _ h => h.1)
+      (fun D hD => by linarith [hc.drain_le D hD, sp.toParams.hΔ]) (hdt.trans hib)
+      hp.faulty
   obtain rfl : E₀ = E := hU.1 hE₀ (hsub hE) (hE₀r.trans hT)
   exact Or.inr ⟨hc, M, s, hM.mono (by omega), lock_label_lt_at_proposal_at hp hpH hci hcall hti hib
     (by omega : r < i) hvr (healedOrigin_cutZ_le_ts hp hM.healedOrigin) hlock, hEM⟩

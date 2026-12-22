@@ -16,7 +16,7 @@ public section
 /-! # The conviction bridge of an engine run
 
 `Obligations.Growing.chainConvictedBelow_at`: `ConvictedBelow` of the engine run (the continuation
-premise) gives `ChainConvictedBelow` (`Healing/Frontier/Accountable`) on `simTraceAt` with the
+premise) gives `ChainConvictedBelowUpTo` (`Healing/Frontier/Accountable`) on `simTraceAt` with the
 time-indexed honest keys. -/
 
 namespace Consensus.Goldilocks.Obligations.Growing
@@ -28,20 +28,20 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup) (A : Con
   (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
 /-- **The engine premise gives the trace form.** `ConvictedBelow` of the run (at `α = 1/3`) gives
-`ChainConvictedBelow` on the canonical trace with the time-indexed honest keys. A trace state
+`ChainConvictedBelowUpTo` on the canonical trace with the time-indexed honest keys. A trace state
 before cut `i` of a node honest at `t ≥ 0`, after every cut before `i`, maps to the engine cut `q`
 after the event of its last labelled cut before `i`: its owner is honest at `cutTime q ≤ t`, and
 every attestation on a chain of its tree is in its engine view `ViewIdx v q` (its blocks are
 genesis or accepted before `cutMap q`, `accepted_in_view_at`). `convicted_count` then bounds the
 crossing set by the convictions of the two views. Consumed by the continuation endpoint, which
-supplies `ChainConvictedBelow` to the seeded invariant and the continued reads. -/
+supplies `ChainConvictedBelowUpTo` to the seeded invariant and the continued reads. -/
 theorem chainConvictedBelow_at (hv : rho.ExecutionValid)
-    (hcb : (Sys (goldilocks S) V).ConvictedBelow (K S A) ⟨E, rho⟩) :
-    Compose.Growing.ChainConvictedBelow (simTraceAt S rho hn)
-        (honestKeysAt S rho) := by
+    (hcb : (Sys (goldilocks S) V).ConvictedBelow (K S A) ⟨E, rho⟩) (b : Time) :
+    Compose.Growing.ChainConvictedBelowUpTo (simTraceAt S rho hn)
+        (honestKeysAt S rho) b := by
   classical
-  refine Compose.Growing.chainConvictedBelow_iff.2
-    fun y z i j t t' ht hi hy ht' hj hz X₁ hX₁ X₂ hX₂ W hW => ?_
+  refine Compose.Growing.chainConvictedBelowUpTo_iff.2
+    fun y z i j t t' ht _ hi hy ht' _ hj hz X₁ hX₁ X₂ hX₂ W hW => ?_
   obtain ⟨q₁, hq₁, hh₁, hv₁⟩ := held_atts_in_view_at S rho hn hv ht hi hy
   obtain ⟨q₂, hq₂, hh₂, hv₂⟩ := held_atts_in_view_at S rho hn hv ht' hj hz
   set Vw := rho.ViewIdx (rho.key y) q₁ ∪ rho.ViewIdx (rho.key z) q₂

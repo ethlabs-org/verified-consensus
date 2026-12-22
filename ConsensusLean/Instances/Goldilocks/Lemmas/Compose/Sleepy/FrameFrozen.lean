@@ -12,8 +12,7 @@ public section
 
 /-! # Goldilocks under `Sleepy`: the frozen witness
 
-An honest head relayed before the freeze lies in the voter block tree. `Frame` supplies the
-honest-store geometry; `FrameLabels` uses this witness for viability at votes. -/
+An honest head relayed before the freeze lies in the voter block tree. -/
 
 namespace Consensus.Goldilocks.Compose
 

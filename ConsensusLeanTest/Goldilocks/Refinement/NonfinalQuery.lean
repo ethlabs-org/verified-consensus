@@ -87,7 +87,7 @@ theorem healthyPreparationQuery_applies [S.Stock] {V : Type} [Fintype V] [Decida
       Q.index = idx ∧ Q.gst = gst ∧ Q.bound = r.2.horizon :=
   ⟨⟨r, hn, cap, hcap, idx, gst, r.2.horizon, hv, hc, le_rfl, .of_healthy
     (by rw [goldilocksContract_params_eq]; norm_num [Params.standard])
-      hn hv hh, hh.2.1⟩, rfl, rfl, rfl, rfl, rfl⟩
+      hn hv hh⟩, rfl, rfl, rfl, rfl, rfl⟩
 
 theorem outageQuery_applies {V : Type} [Fintype V] [DecidableEq V]
     (r : (Sys (goldilocks (Ss S)) V).Run)

@@ -16,12 +16,9 @@ The store facts that HR.1 reads at the honest nodes of a run:
 * an unheld root has the initial chain state, and so does genesis (`σ_of_blocks_none`,
   `σ_genesis`); an accepted block's state is the transition of its parent's (`step_σ`);
 * the height pair `(h, T)` that `fg_attest` signs names a held block `E` with root `T` whose state
-  has height `h` (`exists_entry_of_createAtt`), so `h ≤ Σ.h_max`;
+  has height `h` (`exists_entry_of_createAtt`);
 * two reachable stores whose trees lie in a set with injective roots give a common block the same
   state (`σ_eq_of_mem`);
-* **G0.2 (f)**: a chain leaves a height only with a quorum of attestations of that height on it, so
-  when every certificate has an attestation in `G`, every height below a block's state height has
-  one on the block's chain (`exists_honest_att_of_lt`);
 * along the store's ancestry the state height does not decrease (`h_le_of_store_anc`), and while
   it stays the entry stays (`Th_eq_of_anc`, G0.2 (i)) and so does its slot (`ThSlot_eq_of_anc`);
   a held block's entry slot is at most its slot (`ThSlot_le_slot`). -/
@@ -75,12 +72,6 @@ theorem exists_entry_of_createAtt (hr : st.Reachable acp₀) {Λ Λ' : FG.Record
     ∃ E ∈ st.tree, E.root = a.T ∧ (st.σ E.root).h = a.h := by
   exact Consensus.ProtocolBlocks.exists_entry_of_createAtt hr h
 
-/-- The height pair that `fg_attest` signs is at most `Σ.h_max`. -/
-theorem createAtt_h_le (hr : st.Reachable acp₀) {Λ Λ' : FG.Record} {v : Fin P.n}
-    {src : NodeBlock P ACP} {a : Att P.n}
-    (h : Λ.createAtt v (st.σ (st.σ src.root).Th) = some (a, Λ')) : a.h ≤ st.hmax := by
-  exact Consensus.ProtocolBlocks.createAtt_h_le hr h
-
 /-- **One state per block across stores**: two reachable stores whose trees lie in a set with
 injective roots give a block they both hold the same state. -/
 theorem σ_eq_of_mem {st₁ st₂ : Store P ACP} (hr₁ : st₁.Reachable acp₀) (hr₂ : st₂.Reachable acp₀)
@@ -88,14 +79,6 @@ theorem σ_eq_of_mem {st₁ st₂ : Store P ACP} (hr₁ : st₁.Reachable acp₀
     (h₂ : st₂.tree ⊆ U) {B : NodeBlock P ACP} (hB₁ : B ∈ st₁.tree) (hB₂ : B ∈ st₂.tree) :
     st₁.σ B.root = st₂.σ B.root := by
   exact Consensus.ProtocolBlocks.σ_eq_of_mem hr₁ hr₂ hU h₁ h₂ hB₁ hB₂
-
-/-- **G0.2 (f) at a store.** Every height `h ≥ 1` below the state height of a held block `X` has an
-attestation of height `h` in `G` on `X`'s chain, when every certificate has one. -/
-theorem exists_honest_att_of_lt (hr : st.Reachable acp₀) {G : Att P.n → Prop}
-    (hG : st.CertRows G) {X : NodeBlock P ACP} (hX : X ∈ st.tree) :
-    ∀ h, 1 ≤ h → h < (st.σ X.root).h →
-      ∃ Y, st.Anc Y X ∧ ∃ a ∈ Y.fgPayload, G a ∧ a.h = h := by
-  exact Consensus.ProtocolBlocks.exists_honest_att_of_lt hr hG hX
 
 end Store
 
