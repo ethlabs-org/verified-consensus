@@ -407,8 +407,8 @@ theorem pollFlush_eq_nil {st : State sp binding} (h : HeldRefused release st) :
 /-! ## The stock schedule -/
 
 /-- The initial state holds nothing. -/
-theorem init_held (sign release : Fin sp.n → Time → Bool) k p io :
-    ((nodeOps sp binding sign release).init k p io).held = [] := by rfl
+theorem init_held (sign release : Fin sp.n → Time → Bool) k m :
+    ((nodeOps sp binding sign release).init k m).held = [] := by rfl
 
 /-- The stock FG update (`release ≡ true`) holds nothing new. -/
 theorem fgUpdate_held_stock (st : State sp binding) : (fgUpdate st).held = st.held := by

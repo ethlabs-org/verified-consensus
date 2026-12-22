@@ -633,7 +633,8 @@ theorem simTrace_init_eq (y : Fin (Fintype.card V)) :
     funext r
     by_cases hr : y ∈ rho.sel r <;>
       simp [Model.Run.membership, Model.Run.ownKey, hr]
-  rw [← h]
+  refine Eq.trans ?_ (congrArg (fun f => Node.initWith (goldilocksNode (S.params (pubOf E) hn))
+    (S.vote.installVote f (goldilocksNode (S.params (pubOf E) hn)).initial)) h)
   rfl
 
 /-- The node of a trace cut. -/
