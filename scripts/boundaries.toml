@@ -4875,42 +4875,18 @@ reason = """The dynasty headlines (Endpoint.Headlines) state the static obligati
 
 # Static independence (check-boundaries.py FAIL[independence]): the whole import closure of each entry's roots,
 # whatever the layer matrix, the exceptions and the reuse entries allow, holds no module under an `exclude` prefix.
-# The excluded dynasty families: the dynamic extension (Dynamic, Instances.Goldilocks.Dynasty) and every layer only
-# the dynasty proofs use (Lemmas.Dynasty, Milestones.Statements.Dynasty, ProtocolBlocks Lemmas.FGDynasty and
-# Milestones.Statements.FGDynasty). The static certified roots never read them, the ePBS surface (its own Challenge
-# root) never reads them, and the static Goldilocks surface and the trusted layers never read ePBS either. These
-# excludes also fix the [[reuse]] sides (above).
+# This entry names the dynasty families, once. Every other library module is static (`outside`), so a new directory is
+# checked from its first commit, and a new directory that imports a family fails until it is listed here. Both static
+# surfaces, the trusted layers and Solution are roots by name too: a family that covered one of their modules would
+# fail, not hide it. The excludes also fix the [[reuse]] sides (above). Remove a family when its last module goes.
 [[independence]]
-name = "static Goldilocks surface"
-surfaces = ["goldilocks"]
-exclude = ["ConsensusLean.Dynamic", "ConsensusLean.Instances.Goldilocks.Dynasty",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty",
-           "ConsensusLean.Instances.Goldilocks.Milestones.Statements.Dynasty",
-           "ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty",
-           "ConsensusLean.ProtocolBlocks.Milestones.Statements.FGDynasty",
-           "ConsensusLean.Instances.Goldilocks.TableRule",
-           "ConsensusLean.Instances.Goldilocks.DynastyRule",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.TableRule",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule",
-           "ConsensusLean.Instances.EpbsGoldilocks"]
-
-[[independence]]
-name = "ePBS surface"
-surfaces = ["epbs"]
-exclude = ["ConsensusLean.Dynamic", "ConsensusLean.Instances.Goldilocks.Dynasty",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty",
-           "ConsensusLean.Instances.Goldilocks.Milestones.Statements.Dynasty",
-           "ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty",
-           "ConsensusLean.ProtocolBlocks.Milestones.Statements.FGDynasty",
-           "ConsensusLean.Instances.Goldilocks.TableRule",
-           "ConsensusLean.Instances.Goldilocks.DynastyRule",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.TableRule",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule"]
-
-[[independence]]
-name = "trusted layers"
+name = "static"
+outside = true
+surfaces = ["goldilocks", "epbs"]
 trusted = true
-exclude = ["ConsensusLean.Dynamic", "ConsensusLean.Instances.Goldilocks.Dynasty",
+modules = ["Solution"]
+exclude = ["ConsensusLean.Dynamic",
+           "ConsensusLean.Instances.Goldilocks.Dynasty",
            "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty",
            "ConsensusLean.Instances.Goldilocks.Milestones.Statements.Dynasty",
            "ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty",
@@ -4919,38 +4895,14 @@ exclude = ["ConsensusLean.Dynamic", "ConsensusLean.Instances.Goldilocks.Dynasty"
            "ConsensusLean.Instances.Goldilocks.DynastyRule",
            "ConsensusLean.Instances.Goldilocks.Lemmas.TableRule",
            "ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule",
-           "ConsensusLean.Instances.EpbsGoldilocks"]
+           "ConsensusLean.Instances.Goldilocks.Proofs.DynastyRule"]
 
+# The static Goldilocks surface and the trusted layers never read ePBS (which reads them).
 [[independence]]
-name = "Solution"
-modules = ["Solution"]
-exclude = ["ConsensusLean.Dynamic", "ConsensusLean.Instances.Goldilocks.Dynasty",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty",
-           "ConsensusLean.Instances.Goldilocks.Milestones.Statements.Dynasty",
-           "ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty",
-           "ConsensusLean.ProtocolBlocks.Milestones.Statements.FGDynasty",
-           "ConsensusLean.Instances.Goldilocks.TableRule",
-           "ConsensusLean.Instances.Goldilocks.DynastyRule",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.TableRule",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule"]
-
-# The shared static proofs, whatever Solution reaches: no static layer reads the changing-set statement or its proofs.
-[[independence]]
-name = "static proofs"
-modules = ["ConsensusLean.Lemmas", "ConsensusLean.Proofs", "ConsensusLean.Main", "ConsensusLean.ProtocolBlocks",
-           "ConsensusLean.Instances.Goldilocks.Milestones", "ConsensusLean.Instances.Goldilocks.Results",
-           "ConsensusLean.Instances.Goldilocks.Proofs.ACBase", "ConsensusLean.Instances.Goldilocks.Proofs.Growing",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.AC",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Common", "ConsensusLean.Instances.Goldilocks.Lemmas.Compose",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.FGChain", "ConsensusLean.Instances.Goldilocks.Lemmas.FGStore",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Generic", "ConsensusLean.Instances.Goldilocks.Lemmas.Growing",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Healing", "ConsensusLean.Instances.Goldilocks.Lemmas.Obligations",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Simulation", "ConsensusLean.Instances.EpbsGoldilocks.Milestones",
-           "ConsensusLean.Instances.EpbsGoldilocks.Proofs"]
-exclude = ["ConsensusLean.Instances.Goldilocks.TableRule",
-           "ConsensusLean.Instances.Goldilocks.DynastyRule",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.TableRule",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule"]
+name = "Goldilocks without ePBS"
+surfaces = ["goldilocks"]
+trusted = true
+exclude = ["ConsensusLean.Instances.EpbsGoldilocks"]
 
 [checks]
 proofs_component_prefixes = ["ConsensusLean.Proofs",
