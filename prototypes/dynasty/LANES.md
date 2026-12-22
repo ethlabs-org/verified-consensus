@@ -110,7 +110,7 @@ part of an object that is not a block.
 | lane | files | declarations | their lines | of these fail on the base | their lines | work |
 |---|---|---|---|---|---|---|
 | M1. Where objects come from | 12 | 66 | 1,204 | 10 | 369 | carried objects are one level deep, so the closure invariants become direct |
-| M2. Publication and delivery | 25 | 136 | 2,948 | 30 | 1,173 | most of `OwnCarried`, `OwnCarriedRun` and `Carried` should go: a vote or an envelope has nothing to check |
+| M2. Publication and delivery | 28 | 136 | 2,948 | 30 | 1,173 | most of `OwnCarried`, `OwnCarriedRun` and `Carried` should go: a vote or an envelope has nothing to check |
 | M3. Users of `backed` and of the signed history | 34 | 51 | 2,175 | 22 | 1,385 | one new case in the block check, repeated wherever a proof opens `ingest` |
 
 `Statements/Protocol` and `Milestones/Statements/Economics` mention the history: read them back.
@@ -118,6 +118,15 @@ part of an object that is not a block.
 Two proof obligations are new. An honest proposal is released only if the node has seen each object it
 carries in its bare form, the parent's envelope included. A receiver that admits a block has processed
 that envelope.
+
+**Statements of M2 that the new rules make false.** `SeenLogged` and `SeenLoggedFG` say that every authentic message a node
+has newly seen got a call. `ingest` now puts a message that carries something in `seen` without a call. Both definitions,
+and `msgCallAt_of_seen` and `attCallAt_of_seen` that follow from them, need the premise `o.carried = []`; their users show
+that an honest object is bare.
+
+**What M2 owes to M3.** `AttOk` says `Wire.attObj a ∈ S`, not that some seen object contains the attestation. A block also
+adds its attestations to the pool, so this needs one more invariant: when a block is admitted, the objects it carries have
+been seen. M1 keeps the statement of `own_item_ready`, which M3 uses.
 
 In M2 use `Lemmas/EventInd`, the induction over an ePBS event. It stays an ePBS module: a version shared with stock was larger in total. `ItemLog` and
 `WrapLog` are rebuilt on it, 1,288 lines to 785 for 310 new ones, and no part of it opens `ingest`.
@@ -247,10 +256,10 @@ and 337 the second.
 - `DrainedAt` is in the trusted `Statements/Protocol` and stays as it is. The proofs get an internal twin with the
   height `h` as an argument, `ResetPremisesAt` in place of `ResetPremisesUpTo`, and the form above in place of `Healthy`.
   A script renames the callers. `DrainWindow` and `FGDrained` belong to the inclusion statement and stay too.
-- The other statements move from `Milestones/Statements` to `Lemmas/Unrestricted/Healing`: `QuorumFacts` is about
-  `runTrace`, which is defined under `Lemmas`, and a milestone statement may not import that. `HealthyRun` keeps its
-  name, so the files that only pass it along change an import at most.
-- `SleepyRun` and `OutageReadPoint` get the premise `FaultyFail`. Without it they would claim something for rules under
+- The other statements stay in `Milestones/Statements` too, and are proved from new ones under the stock rule. The new
+  ones go to `Lemmas/Unrestricted/Healing`, under names of their own: `QuorumFacts` is about `runTrace`, which is defined
+  under `Lemmas`, and a milestone statement may not import that. A script renames the callers.
+- The new `SleepyRun` and `OutageReadPoint` have the premise `FaultyFail`. Without it they would claim something for rules under
   which the faulty validators can be a quorum.
 
 **The statements must not get weaker.** Under the stock rule the old premises imply the new ones, so a statement
@@ -340,7 +349,7 @@ optional later work and belongs to no lane.
 
 ### M2
 
-`Lemmas/AC/OwnCarried`, `Lemmas/AC/OwnCarriedRun`, `Lemmas/AC/WrapRun`, `Lemmas/AC/WrapStep`, `Lemmas/Service/AttsSeen`, `Lemmas/Service/BlockRowRun`, `Lemmas/Service/BlockService`, `Lemmas/Service/Carried`, `Lemmas/Service/ItemLog`, `Lemmas/Service/MsgPublish`, `Lemmas/Service/MsgRelease`, `Lemmas/Service/Net`, `Lemmas/Service/NetDeliver`, `Lemmas/Service/NoEarlyCopyRun`, `Lemmas/Service/OwnHeld`, `Lemmas/Service/RelayDeliver`, `Lemmas/Service/OffersBacked`, `Lemmas/Service/OwnBlock`, `Lemmas/Service/PendingRun`, `Lemmas/Service/Receipt`, `Lemmas/Service/SeenLog`, `Lemmas/Service/SeenLogFG`, `Lemmas/Service/TickHeadCalls`, `Lemmas/Service/TreeConsistent`, `Lemmas/Service/WrapLog`
+`Lemmas/AC/OwnCarried`, `Lemmas/AC/OwnCarriedRun`, `Lemmas/AC/WrapRun`, `Lemmas/AC/WrapStep`, `Lemmas/Service/AttsSeen`, `Lemmas/Service/BlockRowRun`, `Lemmas/Service/BlockService`, `Lemmas/Service/Carried`, `Lemmas/Service/ItemLog`, `Lemmas/Service/MsgPublish`, `Lemmas/Service/MsgRelease`, `Lemmas/Service/Net`, `Lemmas/Service/NetDeliver`, `Lemmas/Service/NoEarlyCopyRun`, `Lemmas/Service/OwnHeld`, `Lemmas/Service/RelayDeliver`, `Lemmas/Service/OffersBacked`, `Lemmas/Service/OwnBlock`, `Lemmas/Service/PendingRun`, `Lemmas/Service/Receipt`, `Lemmas/Service/SeenLog`, `Lemmas/Service/SeenLogFG`, `Lemmas/Service/TickHeadCalls`, `Lemmas/Service/TreeConsistent`, `Lemmas/Service/WrapLog`, `Lemmas/Service/SeenCall`, `Lemmas/Service/ReceiptFG`, `Lemmas/Service/SignedRow`
 
 ### M3
 
