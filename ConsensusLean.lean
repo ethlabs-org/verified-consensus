@@ -1263,6 +1263,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Captures
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Certs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.ChangesOccur
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Conflict
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Consequences
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Counted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Effective
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Examples
