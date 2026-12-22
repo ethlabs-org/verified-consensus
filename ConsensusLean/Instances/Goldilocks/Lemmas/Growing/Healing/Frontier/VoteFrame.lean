@@ -11,7 +11,7 @@ The sleepy V-step after the split slot transfers a member `B` of the healed fami
 vote of a slot `s + 1 > σ + 1` only if `B` is in the vote's viable voter tree or at or below its
 `fc_root`. From genesis this is `vote_frame_at`: `Σ.J`, hence `Σ.F` and `fc_root`, compare with `B`
 through the honest sources of the voter's high rows, which sit below origins of labels at most `s`
-(`vote_row_source`), all pairwise compatible; and `B` lies between `Σ.F` and a frozen witness.
+(`vote_row_sources_at`), all pairwise compatible; and `B` lies between `Σ.F` and a frozen witness.
 
 After a hand-over the voter's tree holds pre-reset rows whose sources sit below origins of labels
 under the floors, outside the family, so the genesis classification of the rows does not apply. The
