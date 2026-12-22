@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Handlers
 public import ConsensusLean.Lemmas.Model.Candidates
 
@@ -193,9 +194,9 @@ theorem Inv.releaseAll {ph : Bool} (hs0 : ph = false → sp2.slot T = 0 ∨ T = 
 signed in the proposer role of its slot, which selects only `k0`. -/
 theorem signed_good {ph : Bool} {v : V2} {d : P2.Duty} (hi : ph = true → ItemOK b it)
     {cs : List (Family.Candidate pub2.n)} (hcs : OutGood b it ph R cs) :
-    ∀ c ∈ base2.signedCandidate v d cs, ObjGood b it ph c := by
+    ∀ c ∈ base2.signedMsgs v d cs, ObjGood b it ph c := by
   intro c hc
-  obtain ⟨m, cs', hm, -, hk, rfl⟩ := base2.mem_signedCandidate.1 hc
+  obtain ⟨m, cs', hm, -, hk, rfl⟩ := base2.mem_signedMsgs.1 hc
   refine objGood_mk (hcs _ hm).1 (fun i hmi => ?_) (fun o ho => (hcs _ hm).2 o ho)
   have hmg := (hcs _ hm).1
   rw [hmi] at hmg hk ⊢
@@ -211,16 +212,16 @@ theorem Inv.dutyStep {ph : Bool} (hs0 : ph = false → sp2.slot T = 0 ∨ T = 4)
     {nd : Model.Node P2} {d : P2.Duty}
     (hn : base2.ownKey v ∉ base2.sel (P2.role d) → Inv b it k ph T (Rs R nd.seen) nd.st)
     (hd : base2.ownKey v ∈ base2.sel (P2.role d) →
-      Inv b it k ph T (Rs R nd.seen) (P2.act nd.st d).1 ∧
-        OutGood b it ph (Rs R nd.seen) (P2.act nd.st d).2) :
+      Inv b it k ph T (Rs R nd.seen) (Family.act nd.st d).1 ∧
+        OutGood b it ph (Rs R nd.seen) (Family.act nd.st d).2) :
     Inv b it k ph T (Rs R (base2.dutyStep v nd d).1.seen) (base2.dutyStep v nd d).1.st ∧
       ∀ o ∈ (base2.dutyStep v nd d).2, ObjGood b it ph o := by
-  rw [Run.dutyStep_eq]
+  rw (config := {transparency := .default}) [Run.dutyStep_msgs]
   split
   · rename_i hk
     obtain ⟨hA, hO⟩ := hd hk
     have hcs := signed_good (v := v) (d := d) hA.item hO
-    obtain ⟨h1, h2⟩ := Inv.releaseAll hs0 (base2.ownKey v) _ ⟨(P2.act nd.st d).1, nd.seen⟩
+    obtain ⟨h1, h2⟩ := Inv.releaseAll hs0 (base2.ownKey v) _ ⟨(Family.act nd.st d).1, nd.seen⟩
       (fun c hc => hcs c hc) hA
     exact ⟨h1, fun o ho => hcs o (h2 o ho)⟩
   · rename_i hk; exact ⟨hn hk, by simp⟩
@@ -229,7 +230,8 @@ theorem Inv.dutyStep {ph : Bool} (hs0 : ph = false → sp2.slot T = 0 ∨ T = 4)
 theorem Inv.runDuties {ph : Bool} (hs0 : ph = false → sp2.slot T = 0 ∨ T = 4) {v : V2}
     (ds : List P2.Duty)
     (hds : ∀ d ∈ ds, base2.ownKey v ∈ base2.sel (P2.role d) → ∀ (R : Req) (L : Loc),
-      Inv b it k ph T R L → Inv b it k ph T R (P2.act L d).1 ∧ OutGood b it ph R (P2.act L d).2) :
+      Inv b it k ph T R L →
+        Inv b it k ph T R (Family.act L d).1 ∧ OutGood b it ph R (Family.act L d).2) :
     ∀ (nd : Model.Node P2), Inv b it k ph T (Rs R nd.seen) nd.st →
       Inv b it k ph T (Rs R (base2.runDuties v nd ds).1.seen) (base2.runDuties v nd ds).1.st ∧
       ∀ o ∈ (base2.runDuties v nd ds).2, ObjGood b it ph o := by
@@ -282,7 +284,8 @@ theorem Inv.tick {ph : Bool} {v : V2} {nd : Model.Node P2}
     {t : Nat} (hT : T ≤ t) (ht : ph = true → 4 ≤ (t : Time) ∧ (t : Time) ≤ 5)
     (hs0 : ph = false → sp2.slot t = 0 ∨ (t : Int) = 4)
     (hds : ∀ d ∈ P2.duties t, base2.ownKey v ∈ base2.sel (P2.role d) → ∀ (R : Req) (L : Loc),
-      Inv b it k ph t R L → Inv b it k ph t R (P2.act L d).1 ∧ OutGood b it ph R (P2.act L d).2) :
+      Inv b it k ph t R L →
+        Inv b it k ph t R (Family.act L d).1 ∧ OutGood b it ph R (Family.act L d).2) :
     Inv b it k ph t (Rs R (base2.tick nd v t).1.seen) (base2.tick nd v t).1.st ∧
       ∀ o ∈ (base2.tick nd v t).2, ObjGood b it ph o := by
   rw [Run.tick_of_awake _ _ _ _ rfl]
@@ -302,7 +305,8 @@ theorem Inv.tick_snap {ph : Bool} {v : V2} {nd : Model.Node P2}
     {t : Nat} (hT : T ≤ t) (ht : ph = true → 4 ≤ (t : Time) ∧ (t : Time) ≤ 5)
     (hs0 : ph = false → sp2.slot t = 0 ∨ (t : Int) = 4)
     (hds : ∀ d ∈ P2.duties t, base2.ownKey v ∈ base2.sel (P2.role d) → ∀ (R : Req) (L : Loc),
-      Inv b it k ph t R L → Inv b it k ph t R (P2.act L d).1 ∧ OutGood b it ph R (P2.act L d).2) :
+      Inv b it k ph t R L →
+        Inv b it k ph t R (Family.act L d).1 ∧ OutGood b it ph R (Family.act L d).2) :
     Inv b it k ph t (Rs {R with envT := (t : Time), envs := nd.st.node.ac.envelopes}
         (base2.tick nd v t).1.seen) (base2.tick nd v t).1.st ∧
       ∀ o ∈ (base2.tick nd v t).2, ObjGood b it ph o := by
@@ -321,7 +325,7 @@ theorem Inv.tick_snap {ph : Bool} {v : V2} {nd : Model.Node P2}
 /-- The receive duty right after a delivery processes the delivered object at its time. -/
 theorem act_receive_deliver (L : Loc) (hp : L.inbox = []) (o : Wire.Object pub2.n)
     (ds : List (Wire.Item pub2.n × Nat)) (t : Time) :
-    P2.act (P2.process L o ds) (.receive t) =
+    Family.act (P2.process L o ds) (.receive t) =
       let U := Family.process {L with atTick := false, relay := [], time := t, inbox := []} o ds
       ({U with outbox := [], forwards := []},
         U.outbox ++ U.forwards.map Family.forwardCandidate) := by
@@ -363,9 +367,9 @@ theorem Inv.deliver_of {ph : Bool} {v : V2} {nd : Model.Node P2} (hp : nd.st.inb
       base2.ownKey v ∈ base2.sel (P2.role d) := fun d hd => by
     rcases hd with hd | hd <;> rw [hd] <;> exact Finset.mem_univ _
   have hrecv : Inv b it k ph t (Rs R' (nd.seen ++ [o]))
-        (P2.act (P2.process nd.st o (digests base2.hash o)) (.receive t)).1 ∧
+        (Family.act (P2.process nd.st o (digests base2.hash o)) (.receive t)).1 ∧
       OutGood b it ph (Rs R' (nd.seen ++ [o]))
-        (P2.act (P2.process nd.st o (digests base2.hash o)) (.receive t)).2 := by
+        (Family.act (P2.process nd.st o (digests base2.hash o)) (.receive t)).2 := by
     erw [act_receive_deliver _ hp]; exact ⟨hU.flush, hU.outbox_good⟩
   obtain ⟨h1, g1⟩ := Inv.dutyStep (d := .receive t) (v := v)
     (nd := ⟨P2.process nd.st o (digests base2.hash o), nd.seen ++ [o]⟩) hs0

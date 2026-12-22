@@ -95,6 +95,13 @@ def msgRole {n : Nat} : Message n → Role
   | .bid _ | .envelope _ => .builder
   | .observation _ => .localDuty
 
+/-- A message to sign, with the role it is signed in: its own, whatever duty sends it. -/
+def withRole {n : Nat} : Model.Msg (Item n) (Body n) × List (Object n) →
+    Role × Model.Msg (Item n) (Body n) × List (Object n)
+  | (m, cs) => (match m with
+      | .item i => .proposer i.slot | .data (.ac m) => msgRole m
+      | .data (.fg _) => .fg | _ => .localDuty, m, cs)
+
 def authentic {n : Nat} (o : Object n) (msg : Message n) : Prop := match msg with
   | .head v => o.auth = .signed v.signer (.c1 v.slot)
   | .ptc v => o.auth = .signed v.signer (.ptc v.slot)
@@ -445,9 +452,6 @@ noncomputable def epbsFamily (ep : EpbsParams) : Model.ProtocolFamily epbsSchema
     role := fun d => match d with
       | .propose s => .proposer s | .offer _ | .release => .builder
       | .attest => .fg | _ => .localDuty
-    candidateRole := fun _ m => match m with
-      | .item i => .proposer i.slot | .data (.ac m) => Wire.msgRole m
-      | .data (.fg _) => .fg | _ => .localDuty
     participationRole := fun t => some (.c1 (slot t))
     duties := fun t => [.tick t] ++
       (if t > 0 ∧ t % (4*p.ΔAC) = 0 then [.propose (slot t)] else []) ++
@@ -458,7 +462,7 @@ noncomputable def epbsFamily (ep : EpbsParams) : Model.ProtocolFamily epbsSchema
     clock := fun L t tx => {L with
       time := t, relay := [], atTick := true
       node := {L.node with ac := {L.node.ac with input := Blocks.encodeTxs tx}}}
-    act := Family.act
+    act := fun L d => let a := Family.act L d; (a.1, a.2.map Wire.withRole)
     process := fun L o ds => {L with atTick := false, relay := [], inbox := L.inbox ++ [(o,ds)]}
     recordOwn := Family.recordOwn
     gossip := fun L _ => if L.relay.isEmpty then [] else [(.data .forwarded,L.relay)]

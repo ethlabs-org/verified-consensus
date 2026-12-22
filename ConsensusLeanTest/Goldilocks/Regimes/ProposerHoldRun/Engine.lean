@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLeanTest.Goldilocks.Regimes.ProposerHoldRun.Run
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.EngineSteps
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.RunSchedule
@@ -102,7 +103,7 @@ theorem root_proposer {i : Nat} {o : Obj S} (ho : o ∈ (rho S).releasesAt i)
       rw [h2] at ho
       rcases hcs o (Model.releaseAll_subset _ _ _ _ o ho) with hc | hc
       · obtain ⟨d, hd, st, -, hc⟩ := (rho S).dutyCandidate_iff.mp hc
-        obtain ⟨m, cs', -, hk, -, rfl⟩ := (rho S).mem_signedCandidate.mp hc
+        obtain ⟨m, cs', -, hk, -, rfl⟩ := (rho S).mem_signedCandidate_act.mp hc
         injection ha with _ hr
         obtain ⟨ht, hs⟩ := duty_proposer hd hr
         exact ⟨v, t, rfl, ht, hs, hr ▸ hk⟩
@@ -114,10 +115,9 @@ theorem root_proposer {i : Nat} {o : Obj S} (ho : o ∈ (rho S).releasesAt i)
       rw [h2] at ho
       rcases hcs o (Model.releaseAll_subset _ _ _ _ o ho) with hc | hc
       · obtain ⟨d, hd, st, -, hc⟩ := (rho S).deliverCandidate_iff.mp hc
-        obtain ⟨m, cs', -, -, -, rfl⟩ := (rho S).mem_signedCandidate.mp hc
+        obtain ⟨m, cs', -, -, -, rfl⟩ := (rho S).mem_signedCandidate_act.mp hc
         injection ha with _ hr
-        have hrole : (Model.protoOf (compiled (goldilocks { S with vote := stock }))
-            env).candidateRole d m =
+        have hrole : Shape.sendRole (goldilocks { S with vote := stock } (Model.pubOf env)) d m =
             (Model.protoOf (compiled (goldilocks { S with vote := stock })) env).role d := rfl
         rw [hrole] at hr
         rw [deliverDuty_poll hd] at hr

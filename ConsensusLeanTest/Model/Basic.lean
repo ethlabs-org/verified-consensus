@@ -52,7 +52,7 @@ def proto (pub : Public) : Protocol pub Unit where
   duties := fun t => [t]
   init := fun _ _ => ()
   clock := fun _ _ _ => ()
-  act := fun _ _ => ((), [(.data (), [])])
+  act := fun _ _ => ((), [(false, .data (), [])])
   gossip := fun _ _ => []
   process := fun _ _ _ => ()
   recordOwn := fun _ _ _ => ()
@@ -76,12 +76,12 @@ theorem release_carried_order :
 /-- One selected duty emits a batch, in an order that depends on its time; the data object carries
 the item object of key `0`. -/
 def batchProto (pub : Public) : Protocol pub Unit :=
-  let child : Msg Unit Unit × List (Obj pub.n Bool Unit Unit) :=
-    (.data (), if h : 0 < pub.n then [.mk (.signed ⟨0, h⟩ false) (.item ()) []] else [])
+  let child : Bool × Msg Unit Unit × List (Obj pub.n Bool Unit Unit) :=
+    (false, .data (), if h : 0 < pub.n then [.mk (.signed ⟨0, h⟩ false) (.item ()) []] else [])
   { proto pub with
     Duty := Time
     act := fun _ (t : Time) => ((),
-      if t = 0 then [(.item (), []), child] else [child, (.item (), [])]) }
+      if t = 0 then [(false, .item (), []), child] else [child, (false, .item (), [])]) }
 
 /-- Batch order is observable through the duty interface: carried-first releases both;
 carrier-first refuses the carrier without retry. An unselected duty releases neither. -/
@@ -266,7 +266,7 @@ def seqProto (pub : Public) : Protocol pub Unit where
   duties := fun _ => [false, true]
   init := fun _ _ => 0
   clock := fun s _ _ => s
-  act := fun s d => (if d then s else s + 1, [(.data s, [])])
+  act := fun s d => (if d then s else s + 1, [(d, .data s, [])])
   gossip := fun _ _ => []
   process := fun s _ _ => s
   recordOwn := fun s _ _ => s + 10

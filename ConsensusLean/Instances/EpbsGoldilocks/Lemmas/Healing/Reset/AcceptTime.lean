@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.NetService
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Service
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
@@ -282,15 +283,15 @@ private theorem releaseAllLog_time (y : W) (d) (nd : CallLog.EngineNode ep E) (c
 private theorem dutyStepLog_time (y : W) (nd : CallLog.EngineNode ep E) (d : Duty) :
     SlotOK (CallLog.dutyStepLog ρ y nd d).1.1.st.time (CallLog.dutyStepLog ρ y nd d).2 := by
   have hs := CallLog.dutyStepLog_state ρ y nd d
-  unfold CallLog.dutyStepLog
+  rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
   dsimp only
   split
   · rename_i hsel
     have ha := actLog_time nd.st d
     have hr := releaseAllLog_time ρ y (some d) ⟨(CallLog.actLog nd.st d).1.1, nd.seen⟩
-      (ρ.signedCandidate y d (CallLog.actLog nd.st d).1.2)
+      (ρ.signedMsgs y d (CallLog.actLog nd.st d).1.2)
     have hfin : (CallLog.releaseAllLog ρ y (some d) ⟨(CallLog.actLog nd.st d).1.1, nd.seen⟩
-        (ρ.signedCandidate y d (CallLog.actLog nd.st d).1.2)).1.1.st.time =
+        (ρ.signedMsgs y d (CallLog.actLog nd.st d).1.2)).1.1.st.time =
         (CallLog.actLog nd.st d).1.1.time := by
       rw [CallLog.releaseAllLog_state]
       exact releaseAll_invariant (P := protoOf (epbsFamily ep) E)
@@ -357,7 +358,7 @@ private theorem deliverLog_time (nd : CallLog.EngineNode ep E) (y : W) (o) (t : 
   let a := CallLog.dutyStepLog ρ y start (.receive t)
   have ha : a.1.1.st.time = t := by
     change (CallLog.dutyStepLog ρ y start (.receive t)).1.1.st.time = t
-    unfold CallLog.dutyStepLog
+    rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
     dsimp only
     split
     · rw [CallLog.releaseAllLog_state]

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.PublicationQueue
 import ConsensusLean.Lemmas.Model.Constant
 
@@ -84,9 +85,9 @@ private theorem tick_forward_queue (hv : rho.ExecutionValid) {i : Nat} {v : V}
               · exact False.elim (noPoll _ (hpoll _) h)
             · rw [dutyStep_pollPropose_snd S rho hn] at h
               exact False.elim (List.not_mem_nil h)
-          · unfold Model.Run.dutyStep at h
+          · erw [Model.Run.dutyStep_send] at h
             split at h
-            · obtain ⟨m, cs, _, _, _, ho⟩ := rho.mem_signedCandidate.mp
+            · obtain ⟨m, cs, _, _, _, ho⟩ := rho.mem_signedSends.mp
                 (Model.releaseAll_subset _ _ _ _ o h)
               have he := ho.symm.trans (forwardObj_of_decodeForward _ _ _ _ _ _ hd)
               injection he with hauth hmsg _

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Family
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Interface
 public import ConsensusLean.Lemmas.Model.Objects
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.HeldQueue
@@ -40,26 +41,23 @@ theorem candidateRole_item (B : VoteBinding) (n : Nat) (d : ShapeDuty B.Kind) (h
     B.candidateRole n d (.item h) = none := by
   cases hp : B.participationKind <;> simp [VoteBinding.candidateRole, hp]
 
-/-- The role in which a poll duty signs the body `b`: its effective candidate role (the
-binding's override, else the poll role). -/
-def pollRole (B : VoteBinding) (n : Nat) (b : Body) : ShapeRole B.Kind :=
-  (B.candidateRole n (.poll 0) (.data b)).getD .poll
-
 /-- The poll role is the effective candidate role of a poll duty: the binding's override, else
 the poll role. -/
 theorem pollRole_eq (B : VoteBinding) (n : Nat) (b : Body) :
     pollRole B n b = (B.candidateRole n (.poll 0) (.data b)).getD .poll := by
-  rfl
+  cases b <;> cases hp : B.participationKind <;>
+    simp only [pollRole, VoteBinding.candidateRole, VoteBinding.voteRole, hp, Option.getD_none]
+  all_goals split <;> simp_all
 
 /-- A poll signs a canonical vote body in the vote's role. -/
 theorem pollRole_vote (B : VoteBinding) {n : Nat} (m : Vote n) (z : Nat) :
     pollRole B n (.vote (encodeVote m) z) = B.voteRole m.slot :=
-  B.candidateRole_poll_vote 0 m z
+  (pollRole_eq _ _ _).trans (B.candidateRole_poll_vote 0 m z)
 
 /-- A poll signs every non-vote body in the poll role. -/
 theorem pollRole_of_not_vote (B : VoteBinding) (n : Nat) {b : Body} (hb : ∀ w z, b ≠ .vote w z) :
     pollRole B n b = .poll :=
-  B.candidateRole_poll_nonvote n 0 b hb
+  (pollRole_eq _ _ _).trans (B.candidateRole_poll_nonvote n 0 b hb)
 
 /-- An encoded vote decodes to itself. -/
 theorem decodeVote_encodeVote {n : Nat} (v : Vote n) : decodeVote n (encodeVote v) = some v := by

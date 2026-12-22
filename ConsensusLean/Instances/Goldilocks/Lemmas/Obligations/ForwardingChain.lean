@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ForwardingDecodeBase
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.PublicationDecode
 
@@ -138,7 +139,7 @@ private theorem decoded_held_scheduled_proposal_of_own {V : Type} [Fintype V] [D
     cases hdp : (Node.acProposal (shapeOf S hn nd).node (shapeOf S hn nd).now).2.2 with
     | none =>
       have hempty :
-          ((protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).2 = [] := by
+          (Shape.send ((goldilocks S) (pubOf E)) nd.st (.propose s hs)).2 = [] := by
         rw [act_propose_snd S hn nd s hs]
         simp only [propose_eq, hdp, Option.map_none, Option.toList_none]
         rfl
@@ -146,14 +147,16 @@ private theorem decoded_held_scheduled_proposal_of_own {V : Type} [Fintype V] [D
       change WrappersDecoded (digests rho.hash)
           (shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1) ∧
         WrappersHeld (digests rho.hash) (shapeOf S hn (rho.dutyStep v nd (.propose s hs)).1)
-      simp only [Model.Run.dutyStep,
+      erw [Model.Run.dutyStep_send]
+      simp only [
         show (protoOf (compiled (goldilocks S)) E).role (.propose s hs) = .proposer s from rfl,
-        hsel, ↓reduceIte, hempty, Model.Run.signedCandidate, List.filterMap_nil,
-        Model.releaseAll]
+        hsel, ↓reduceIte, hempty]
+      erw [rho.signedSends_nil]
+      simp only [Model.releaseAll]
       change WrappersDecoded (digests rho.hash)
-          (((protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).1.1 hn) ∧
+          ((Shape.send ((goldilocks S) (pubOf E)) nd.st (.propose s hs)).1.1 hn) ∧
         WrappersHeld (digests rho.hash)
-          (((protoOf (compiled (goldilocks S)) E).act nd.st (.propose s hs)).1.1 hn)
+          ((Shape.send ((goldilocks S) (pubOf E)) nd.st (.propose s hs)).1.1 hn)
       rw [shapeOf_act_propose S hn]
       exact hpre
     | some result =>

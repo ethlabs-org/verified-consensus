@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.LongRun.Event4
 import ConsensusLean.Lemmas.Model.Candidates
 
@@ -57,13 +58,13 @@ theorem act_propose_eq {L : Loc} {s : Nat} (h : L.node.ac.restartTime = ⊥) :
     rw [show (propRes L).2 = some (d', hd') from heq']
 
 theorem signed_propose (i : Wire.Item pub1.n) (hi : i.slot = 1) (cs : List (Wire.Object pub1.n)) :
-    run1.signedCandidate 0 (.propose 1) [(.item i, cs)] =
+    run1.signedMsgs 0 (.propose 1) [(.item i, cs)] =
       [.mk (.signed k0 (.proposer 1)) (.item i) cs] := by
-  have hr : (protoOf F1 env1).candidateRole (Duty.propose 1) (Msg.item i) = .proposer 1 := by
+  have hr : Wire.signRole (Msg.item i) = .proposer 1 := by
     change Role.proposer i.slot = _; rw [hi]
   have h1 : run1.ownKey 0 ∈ run1.sel ((protoOf F1 env1).role (Duty.propose 1)) := by decide
   have h2 : run1.ownKey 0 ∈ run1.sel (Role.proposer 1) := by decide
-  unfold Run.signedCandidate
+  rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
   rw [ite_eq_left_of_eq_true _ _ (eq_true h1)]
   simp only [List.filterMap_cons, List.filterMap_nil, hr]
   rw [ite_eq_left_of_eq_true _ _ (eq_true h2)]
@@ -143,13 +144,13 @@ theorem propose_step {nd : Model.Node P1} (h : Inv it1 false 4 (Rs R nd.seen) nd
         (Model.Msg.data (.ac (.envelope P)), cs') ∈ (run1.dutyStep 0 nd (.propose 1)).1.st.outbox ∧
         P.slot = 1 ∧ P.root = B1.root ∧ P.payload = B1.input ∧ P.signer = k0 := by
   have hsel : run1.ownKey 0 ∈ run1.sel ((protoOf F1 env1).role (.propose 1)) := by decide
-  unfold Run.dutyStep
+  rw (config := {transparency := .default}) [Run.dutyStep_msgs]
   rw [ite_eq_left_of_eq_true _ _ (eq_true hsel)]
   dsimp only
-  have ha : (P1.act nd.st (.propose 1)).2 =
+  have ha : (Family.act nd.st (.propose 1)).2 =
       [(.item it1, nd.st.seen.filter fun o => o.auth ≠ .none)] := by
     rw [← hL]; exact act_propose_eq h.rt
-  have hsc : run1.signedCandidate 0 (.propose 1) (P1.act nd.st (.propose 1)).2 =
+  have hsc : run1.signedMsgs 0 (.propose 1) (Family.act nd.st (.propose 1)).2 =
       [o4 k0 (nd.st.seen.filter fun o => o.auth ≠ .none)] := by
     rw [ha]; exact signed_propose it1 hit.slot _
   rw [hsc]
@@ -162,7 +163,7 @@ theorem propose_step {nd : Model.Node P1} (h : Inv it1 false 4 (Rs R nd.seen) nd
   rw [ite_eq_left_of_eq_true _ _ (eq_true hrel)]
   dsimp only
   have hA : Inv it1 false 4 (Rs R (nd.seen ++ [show P1.Object from o4 k0 cs]))
-      (P1.act nd.st (.propose 1)).1 :=
+      (Family.act nd.st (.propose 1)).1 :=
     h.act_propose0.objs_mono (closure_mono fun x hx => List.mem_append_left _ hx)
   obtain ⟨h1, h2, h3⟩ := recordOwn_o4 hA hit (fun c hc => h.seen c (hcs' c hc))
     (parts_mem_closure nd.seen _)
@@ -234,23 +235,23 @@ theorem receive_step {R : Req} {nd : Model.Node P1} (h : Inv it1 true 4 (Rs R nd
   have hselR : run1.ownKey 0 ∈ run1.sel ((protoOf F1 env1).role (.receive 4)) :=
     Finset.mem_univ _
   obtain ⟨hA, -⟩ := h.act_receive
-  have hout : (P1.act nd.st (.receive 4)).2 =
+  have hout : (Family.act nd.st (.receive 4)).2 =
       nd.st.outbox ++ nd.st.forwards.map Family.forwardCandidate := by
-    change (Family.act nd.st (.receive 4)).2 = _
     simp only [Family.act]
     rw [h.inbox, List.foldl_nil]
-  have hsplit : run1.signedCandidate 0 (.receive 4) (P1.act nd.st (.receive 4)).2 =
-      run1.signedCandidate 0 (.receive 4) nd.st.outbox ++
-        run1.signedCandidate 0 (.receive 4) (nd.st.forwards.map Family.forwardCandidate) := by
+  have hsplit : run1.signedMsgs 0 (.receive 4) (Family.act nd.st (.receive 4)).2 =
+      run1.signedMsgs 0 (.receive 4) nd.st.outbox ++
+        run1.signedMsgs 0 (.receive 4) (nd.st.forwards.map Family.forwardCandidate) := by
     rw [hout]
-    unfold Run.signedCandidate
+    rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq,
+      Model.Run.signedMsgs_eq, Model.Run.signedMsgs_eq]
     rw [ite_eq_left_of_eq_true _ _ (eq_true hselR), ite_eq_left_of_eq_true _ _ (eq_true hselR),
       ite_eq_left_of_eq_true _ _ (eq_true hselR)]
     exact List.filterMap_append
   have hgood (cs : List (Family.Candidate pub1.n)) (hO : OutGood it1 true R cs) :
-      ∀ c ∈ run1.signedCandidate 0 (.receive 4) cs, ObjGood it1 true c := by
+      ∀ c ∈ run1.signedMsgs 0 (.receive 4) cs, ObjGood it1 true c := by
     intro c hc
-    unfold Run.signedCandidate at hc
+    rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq] at hc
     rw [ite_eq_left_of_eq_true _ _ (eq_true hselR)] at hc
     obtain ⟨⟨m, cs⟩, hm, hfa⟩ := List.mem_filterMap.1 hc
     dsimp only at hfa
@@ -263,11 +264,11 @@ theorem receive_step {R : Req} {nd : Model.Node P1} (h : Inv it1 true 4 (Rs R nd
       change Auth.signed (run1.ownKey 0) (Role.proposer i.slot) = _
       rw [he, (h.item rfl).slot]; rfl
     · cases hfa
-  have hcs : ∀ c ∈ run1.signedCandidate 0 (.receive 4) nd.st.outbox,
+  have hcs : ∀ c ∈ run1.signedMsgs 0 (.receive 4) nd.st.outbox,
       ObjGood it1 true c ∧ releasable nd.seen c = true := by
     intro c hc
     refine ⟨hgood _ (fun c hc => ⟨(h.outbox c hc).1, (h.outbox c hc).2⟩) c hc, ?_⟩
-    unfold Run.signedCandidate at hc
+    rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq] at hc
     rw [ite_eq_left_of_eq_true _ _ (eq_true hselR)] at hc
     obtain ⟨⟨m, cs⟩, hm, hfa⟩ := List.mem_filterMap.1 hc
     dsimp only at hfa
@@ -276,26 +277,25 @@ theorem receive_step {R : Req} {nd : Model.Node P1} (h : Inv it1 true 4 (Rs R nd
       exact List.all_eq_true.2 fun x hx => decide_eq_true (h.syncO _ hm x hx)
     · cases hfa
   have hin : (show P1.Object from oEnv P cs') ∈
-      run1.signedCandidate 0 (.receive 4) nd.st.outbox := by
-    unfold Run.signedCandidate
+      run1.signedMsgs 0 (.receive 4) nd.st.outbox := by
+    rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
     rw [ite_eq_left_of_eq_true _ _ (eq_true hselR)]
     refine List.mem_filterMap.2 ⟨_, hmem, ?_⟩
     dsimp only
     split
     · rfl
     · exact absurd (Finset.mem_univ _) ‹_›
-  have hseen : (P1.act nd.st (.receive 4)).1.seen = nd.st.seen := by
-    change (Family.act nd.st (.receive 4)).1.seen = _
+  have hseen : (Family.act nd.st (.receive 4)).1.seen = nd.st.seen := by
     simp only [Family.act]
     rw [h.inbox, List.foldl_nil]
-  unfold Run.dutyStep
+  rw (config := {transparency := .default}) [Run.dutyStep_msgs]
   rw [ite_eq_left_of_eq_true _ _ (eq_true hselR)]
   dsimp only
   rw [hsplit, Consensus.Model.releaseAll_append]
-  obtain ⟨u, hu, h1, h2⟩ := releaseAll_env hP _ ⟨(P1.act nd.st (.receive 4)).1, nd.seen⟩
+  obtain ⟨u, hu, h1, h2⟩ := releaseAll_env hP _ ⟨(Family.act nd.st (.receive 4)).1, nd.seen⟩
     (fun c hc => (hcs c hc).1) (fun c hc => (hcs c hc).2) hA hin (fun hm => by
       exfalso
-      change oEnv P cs' ∈ (P1.act nd.st (.receive 4)).1.seen at hm
+      change oEnv P cs' ∈ (Family.act nd.st (.receive 4)).1.seen at hm
       rw [hseen] at hm
       have hc : oEnv P cs' ∈ nd.st.seen.filter (fun o => o.auth ≠ .none) :=
         List.mem_filter.2 ⟨hm, decide_eq_true (fun h => by cases h)⟩

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLeanTest.EpbsGoldilocks.Singleton.Handlers
 
 @[expose] public section
@@ -170,30 +171,30 @@ theorem Inv.releaseAll {ph : Bool} (hs0 : ph = false → sp1.slot T = 0 ∨ T = 
 /-- One duty, given that its `act` keeps the invariant with good candidates. -/
 theorem Inv.dutyStep {ph : Bool} (hs0 : ph = false → sp1.slot T = 0 ∨ T = 4) {nd : Model.Node P1}
     (h : Inv it ph T (Rs R nd.seen) nd.st) {d : P1.Duty}
-    (hd : Inv it ph T (Rs R nd.seen) (P1.act nd.st d).1 ∧
-      OutGood it ph (Rs R nd.seen) (P1.act nd.st d).2) :
+    (hd : Inv it ph T (Rs R nd.seen) (Family.act nd.st d).1 ∧
+      OutGood it ph (Rs R nd.seen) (Family.act nd.st d).2) :
     Inv it ph T (Rs R (run1.dutyStep 0 nd d).1.seen) (run1.dutyStep 0 nd d).1.st ∧
       ∀ o ∈ (run1.dutyStep 0 nd d).2, ObjGood it ph o := by
-  unfold Run.dutyStep
+  rw (config := {transparency := .default}) [Run.dutyStep_msgs]
   split
   · rename_i hk
-    have hcs : ∀ c ∈ run1.signedCandidate 0 d (P1.act nd.st d).2, ObjGood it ph c := by
+    have hcs : ∀ c ∈ run1.signedMsgs 0 d (Family.act nd.st d).2, ObjGood it ph c := by
       intro c hc
-      unfold Run.signedCandidate at hc
+      rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq] at hc
       simp only [hk, ↓reduceIte] at hc
       obtain ⟨⟨m, cs⟩, hm, hfa⟩ := List.mem_filterMap.1 hc
       dsimp only at hfa
       split at hfa
       · cases hfa; exact objGood_mk (hd.2 _ hm).1 (fun o ho => (hd.2 _ hm).2 o ho)
       · cases hfa
-    obtain ⟨h1, h2⟩ := Inv.releaseAll hs0 _ ⟨(P1.act nd.st d).1, nd.seen⟩ hcs hd.1
+    obtain ⟨h1, h2⟩ := Inv.releaseAll hs0 _ ⟨(Family.act nd.st d).1, nd.seen⟩ hcs hd.1
     exact ⟨h1, fun o ho => hcs o (h2 o ho)⟩
   · exact ⟨h, by simp⟩
 
 /-- A sequence of duties, each keeping the invariant. -/
 theorem Inv.runDuties {ph : Bool} (hs0 : ph = false → sp1.slot T = 0 ∨ T = 4) (ds : List P1.Duty)
     (hds : ∀ d ∈ ds, ∀ (R : Req) (L : Loc), Inv it ph T R L →
-      Inv it ph T R (P1.act L d).1 ∧ OutGood it ph R (P1.act L d).2) :
+      Inv it ph T R (Family.act L d).1 ∧ OutGood it ph R (Family.act L d).2) :
     ∀ (r : Model.Node P1 × List P1.Object), Inv it ph T (Rs R r.1.seen) r.1.st →
       (∀ o ∈ r.2, ObjGood it ph o) →
       Inv it ph T (Rs R (ds.foldl (fun r d => let s := run1.dutyStep 0 r.1 d; (s.1, r.2 ++ s.2))

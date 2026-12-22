@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.WrapStep
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.SettledCut
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.NetService
@@ -181,17 +182,17 @@ theorem dutyStep_wq (r : (epbsSystem ep V).Run) {k : Fin (pubOf r.1).n}
     WQ k W0 (R ++ (r.2.dutyStep v nd d).2) (r.2.dutyStep v nd d).1.seen []
         (r.2.dutyStep v nd d).1.st ∧
       (r.2.dutyStep v nd d).1.seen = nd.seen ++ (r.2.dutyStep v nd d).2 := by
-  rw (config := {transparency := .default}) [r.2.dutyStep_eq]
+  rw (config := {transparency := .default}) [r.2.dutyStep_msgs]
   by_cases hs : r.2.ownKey v ∈ r.2.sel ((protoOf (epbsFamily ep) r.1).role d)
   · rw [ite_eq_left_of_eq_true _ _ (eq_true hs)]
     have hU := h.act d
     set A := (actSplit nd.st d).1
     set Fs := (actSplit nd.st d).2
-    have hc : r.2.signedCandidate v d ((protoOf (epbsFamily ep) r.1).act nd.st d).2 =
-        r.2.signedCandidate v d A ++ Fs.map (sgnFwd r v) := by
-      change r.2.signedCandidate v d (Family.act nd.st d).2 = _
-      refine (congrArg (r.2.signedCandidate v d) (act_split nd.st d)).trans ?_
-      unfold Model.Run.signedCandidate
+    have hc : r.2.signedMsgs v d (Family.act nd.st d).2 =
+        r.2.signedMsgs v d A ++ Fs.map (sgnFwd r v) := by
+      refine (congrArg (r.2.signedMsgs v d) (act_split nd.st d)).trans ?_
+      rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq,
+        Model.Run.signedMsgs_eq]
       rw [ite_eq_left_of_eq_true _ _ (eq_true hs), ite_eq_left_of_eq_true _ _ (eq_true hs)]
       refine (List.filterMap_append ..).trans (congrArg (_ ++ ·) (filterMap_fwds r v _ ?_ Fs))
       intro f
@@ -199,8 +200,8 @@ theorem dutyStep_wq (r : (epbsSystem ep V).Run) {k : Fin (pubOf r.1).n}
       cases m <;> exact ite_eq_left_of_eq_true _ _ (eq_true hsel)
     rw [hc, releaseAll_append]
     dsimp only
-    obtain ⟨h1, h2⟩ := releaseAll_wq r v ⟨((protoOf (epbsFamily ep) r.1).act nd.st d).1, nd.seen⟩
-      (r.2.signedCandidate v d A) (R := R) hU
+    obtain ⟨h1, h2⟩ := releaseAll_wq r v ⟨(Family.act nd.st d).1, nd.seen⟩
+      (r.2.signedMsgs v d A) (R := R) hU
     obtain ⟨h3, h4⟩ := releaseAll_fwds r v hk Fs _ h1
     refine ⟨by simpa [List.append_assoc] using h3, ?_⟩
     rw [h4, h2]

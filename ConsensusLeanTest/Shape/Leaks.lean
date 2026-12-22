@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Spec.Shape.Claims
 public import ConsensusLean.Spec.Shape.OnRuns
 public import ConsensusLean.Spec.Shape.ProgressFit
@@ -563,11 +564,11 @@ theorem recorder_live (rho : Model.Run (compiled (familyC false)) env)
     rw [hprop]
     rfl
   have hcand : Obj.mk (.signed (rho.ownKey v) (ShapeRole.proposer s)) (.item h) [] ∈
-      rho.signedCandidate v (.propose s hspos)
-        ((protoOf (compiled (familyC false)) env).act nd₁.st (.propose s hspos)).2 :=
-    (rho.mem_signedCandidate).mpr ⟨_, _, List.mem_singleton_self _, hsel, hsel, rfl⟩
+      rho.signedSends v (.propose s hspos)
+        (Shape.send ((familyC false) (pubOf env)) nd₁.st (.propose s hspos)).2 :=
+    (rho.mem_signedSends).mpr ⟨_, _, List.mem_singleton_self _, hsel, hsel, rfl⟩
   have hrel := releaseAll_record rho.hash (rho.ownKey v) _
-    ⟨((protoOf (compiled (familyC false)) env).act nd₁.st (.propose s hspos)).1, nd₁.seen⟩ hcand
+    ⟨(Shape.send ((familyC false) (pubOf env)) nd₁.st (.propose s hspos)).1, nd₁.seen⟩ hcand
   have hrel' : Obj.mk (.signed (rho.ownKey v) (ShapeRole.proposer s)) (.item h) [] ∈
       rho.releasesAt i ∧ h ∈ rec ((rho.stateBefore (i + 1) v).st.1) := by
     simp only [Model.Run.releasesAt, hi', rho.stateBefore_succ hi', Model.Run.step,
@@ -576,7 +577,8 @@ theorem recorder_live (rho : Model.Run (compiled (familyC false)) env)
     erw [rho.runDuties_cons]
     have hseld : rho.ownKey v ∈
         rho.sel ((protoOf (compiled (familyC false)) env).role (.propose s hspos)) := hsel
-    simp only [Model.Run.dutyStep, hseld, ↓reduceIte]
+    erw [Model.Run.dutyStep_send]
+    simp only [hseld, ↓reduceIte]
     refine ⟨List.mem_append_left _ (List.mem_append_left _ hrel.1), ?_⟩
     refine Model.releaseAll_invariant
       (fun s : (protoOf (compiled (familyC false)) env).State => h ∈ rec s.1) _ _ _ _

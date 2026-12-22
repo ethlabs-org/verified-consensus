@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Link
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Effective
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Requests
@@ -237,7 +238,7 @@ private theorem propose_time {n : Nat} (sk : Skeleton n) {t : Time} {st : Step s
 
 private theorem act_block {pub : Public} {st : (compiled (goldilocks S) pub).State}
     {d : (compiled (goldilocks S) pub).Duty} {h : Blocks.Header Info} {cs}
-    (hm : (.item h, cs) ∈ ((compiled (goldilocks S) pub).act st d).2) :
+    (hm : (.item h, cs) ∈ (Shape.send (goldilocks S pub) st d).2) :
     ∃ hs, d = ShapeDuty.propose h.pos hs := by
   cases d with
   | propose s hs =>
@@ -271,7 +272,7 @@ private theorem released_block (rho : Model.Run (compiled (goldilocks S)) E)
   refine ⟨?_, released_item_payload hv hr⟩
   rcases rho.releases_provenance hr with ⟨i, -, hd | hc⟩ | ⟨i, q, hi, hd | hc⟩
   · obtain ⟨d, hdt, st, -, hc⟩ := (rho.dutyCandidate_iff).mp hd
-    obtain ⟨m, cs', hact, -, -, he⟩ := (rho.mem_signedCandidate).mp hc
+    obtain ⟨m, cs', hact, -, -, he⟩ := (rho.mem_signedCandidate_act).mp hc
     injection he with _ hm
     subst hm
     obtain ⟨hs, rfl⟩ := act_block hact
@@ -281,7 +282,7 @@ private theorem released_block (rho : Model.Run (compiled (goldilocks S)) E)
     injection he with ha
     cases ha
   · obtain ⟨d, hdt, st, -, hc⟩ := (rho.deliverCandidate_iff).mp hd
-    obtain ⟨m, cs', hact, -, -, he⟩ := (rho.mem_signedCandidate).mp hc
+    obtain ⟨m, cs', hact, -, -, he⟩ := (rho.mem_signedCandidate_act).mp hc
     injection he with _ hm
     subst hm
     obtain ⟨hs, rfl⟩ := act_block hact

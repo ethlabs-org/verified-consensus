@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Calls
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Apply
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Attest
@@ -62,8 +63,8 @@ release of its candidates. -/
 noncomputable def dutyStepCalls (v : V) (nd : Model.Node (Pr ep E)) (d : (Pr ep E).Duty) :
     List (Label ep (pubOf E) hn) :=
   if rho.ownKey v ∈ rho.sel ((Pr ep E).role d) then
-    actCalls hn nd.st d ++ releaseAllCalls rho hn ⟨((Pr ep E).act nd.st d).1, nd.seen⟩
-      (rho.signedCandidate v d ((Pr ep E).act nd.st d).2)
+    actCalls hn nd.st d ++ releaseAllCalls rho hn ⟨(Family.act nd.st d).1, nd.seen⟩
+      (rho.signedMsgs v d (Family.act nd.st d).2)
   else []
 
 theorem key'_act (L : Local ep (pubOf E)) (d : Duty) : key' hn (act L d).1 = key' hn L :=
@@ -72,14 +73,14 @@ theorem key'_act (L : Local ep (pubOf E)) (d : Duty) : key' hn (act L d).1 = key
 theorem dutyStep_fgChain (v : V) (nd : Model.Node (Pr ep E)) (d : (Pr ep E).Duty) :
     FGChain (key' hn nd.st) (fgState hn nd.st) (dutyStepCalls rho hn v nd d)
       (fgState hn (rho.dutyStep v nd d).1.st) := by
-  rw [Run.dutyStep_eq]
+  rw (config := {transparency := .default}) [Run.dutyStep_msgs]
   unfold dutyStepCalls
   by_cases hs : rho.ownKey v ∈ rho.sel ((Pr ep E).role d)
   · simp only [hs, ↓reduceIte]
     have h1 := act_fgChain hn nd.st d
     have h2 := releaseAll_fgChain rho hn (rho.ownKey v)
-      (rho.signedCandidate v d ((Pr ep E).act nd.st d).2) ⟨((Pr ep E).act nd.st d).1, nd.seen⟩
-    have hk : key' hn ((Pr ep E).act nd.st d).1 = key' hn nd.st := key'_act hn _ _
+      (rho.signedMsgs v d (Family.act nd.st d).2) ⟨(Family.act nd.st d).1, nd.seen⟩
+    have hk : key' hn (Family.act nd.st d).1 = key' hn nd.st := key'_act hn _ _
     rw [hk] at h2
     exact h1.append h2
   · simp only [hs, ↓reduceIte]
@@ -87,7 +88,7 @@ theorem dutyStep_fgChain (v : V) (nd : Model.Node (Pr ep E)) (d : (Pr ep E).Duty
 
 theorem key'_dutyStep (v : V) (nd : Model.Node (Pr ep E)) (d : (Pr ep E).Duty) :
     key' hn (rho.dutyStep v nd d).1.st = key' hn nd.st := by
-  rw [Run.dutyStep_eq]
+  rw (config := {transparency := .default}) [Run.dutyStep_msgs]
   split
   · exact releaseAll_invariant (P := Pr ep E) (fun s => key' hn s = key' hn nd.st) rho.hash _ _ _
       (fun s o hs _ h => (key'_recordOwn hn s o hs).trans h) (key'_act hn _ _)
@@ -255,7 +256,7 @@ theorem dutyStepCalls_noAttest (v : V) (nd : Model.Node (Pr ep E)) {d : (Pr ep E
 theorem time_dutyStep (v : V) (nd : Model.Node (Pr ep E)) (d : (Pr ep E).Duty) {t : Time}
     (ht : nd.st.time = t) (hd : ∀ t', d = .receive t' → t' = t) :
     (rho.dutyStep v nd d).1.st.time = t := by
-  rw [Run.dutyStep_eq]
+  rw (config := {transparency := .default}) [Run.dutyStep_msgs]
   split
   · refine releaseAll_invariant (P := Pr ep E) (fun s => s.time = t) rho.hash _ _ _
       (fun s o hs _ h => (congrArg Prod.snd (recordOwn_key_time s o hs)).trans h) ?_
@@ -406,27 +407,27 @@ theorem stepOk_dutyStep (v : V) (d : (Pr ep E).Duty) (nd : Model.Node (Pr ep E))
     (h : AttInv A hon nd.st) :
     StepOk hn A hon (dutyStepCalls rho hn v nd d) (rho.dutyStep v nd d).1
       (rho.dutyStep v nd d).2 := by
-  rw [Run.dutyStep_eq]
+  rw (config := {transparency := .default}) [Run.dutyStep_msgs]
   unfold dutyStepCalls
   by_cases hs : rho.ownKey v ∈ rho.sel ((Pr ep E).role d)
   · rw [ite_eq_left_of_eq_true _ _ (eq_true hs), ite_eq_left_of_eq_true _ _ (eq_true hs)]
     obtain ⟨hc, hU, hout⟩ := attInv_act hn h d
-    have hcand : ∀ o ∈ rho.signedCandidate v d ((Pr ep E).act nd.st d).2,
+    have hcand : ∀ o ∈ rho.signedMsgs v d (Family.act nd.st d).2,
         ∃ m cs, (m, cs) ∈ (act nd.st d).2 ∧ o = .mk (.signed (rho.ownKey v)
-          ((Pr ep E).candidateRole d m)) m cs := by
+          (Wire.signRole m)) m cs := by
       intro o ho
-      obtain ⟨m, cs, hm, -, -, rfl⟩ := rho.mem_signedCandidate.mp ho
+      obtain ⟨m, cs, hm, -, -, rfl⟩ := rho.mem_signedMsgs.mp ho
       exact ⟨m, cs, hm, rfl⟩
     have hR := stepOk_releaseAll rho hn (A := fun a => A a ∨ signedIn (actCalls hn nd.st d) a)
-      (rho.ownKey v) (rho.signedCandidate v d ((Pr ep E).act nd.st d).2)
+      (rho.ownKey v) (rho.signedMsgs v d (Family.act nd.st d).2)
       (fun o ho => by
         obtain ⟨m, cs, hm, rfl⟩ := hcand o ho
         exact PartsOk.mk (outOk_iff.mp (hout _ hm)).1 (outOk_iff.mp (hout _ hm)).2)
       (fun o ho a ha => by
         obtain ⟨m, cs, hm, rfl⟩ := hcand o ho
         exact (outOk_iff.mp (hout _ hm)).1 a ha)
-      ⟨((Pr ep E).act nd.st d).1, nd.seen⟩ (hU.mono fun _ h => Or.inl h)
-    have h0 : StepOk hn A hon (actCalls hn nd.st d) ⟨((Pr ep E).act nd.st d).1, nd.seen⟩ [] :=
+      ⟨(Family.act nd.st d).1, nd.seen⟩ (hU.mono fun _ h => Or.inl h)
+    have h0 : StepOk hn A hon (actCalls hn nd.st d) ⟨(Family.act nd.st d).1, nd.seen⟩ [] :=
       .of_callsOk hn hc hU (fun o ho => by cases ho)
     exact h0.append hn hR
   · rw [ite_eq_right_of_eq_false _ _ (eq_false hs), ite_eq_right_of_eq_false _ _ (eq_false hs)]
@@ -576,14 +577,14 @@ theorem dutyStep_ownBlocks {t : Time} (v : V) (d : (Pr ep E).Duty) (hda : d ≠ 
       ((∀ t', d ≠ .receive t') → (rho.dutyStep v nd d).1.st.inbox = nd.st.inbox) ∧
       (∀ t', d = .receive t' → rho.ownKey v ∈ rho.sel ((Pr ep E).role d) →
         (rho.dutyStep v nd d).1.st.inbox = []) := by
-  rw [Run.dutyStep_eq]
+  rw (config := {transparency := .default}) [Run.dutyStep_msgs]
   unfold dutyStepCalls
   by_cases hs : rho.ownKey v ∈ rho.sel ((Pr ep E).role d)
   · rw [ite_eq_left_of_eq_true _ _ (eq_true hs), ite_eq_left_of_eq_true _ _ (eq_true hs)]
     -- the state after `act`
-    have hA : ((Pr ep E).act nd.st d).1.atTick = true ∧ OutAc ((Pr ep E).act nd.st d).1 ∧
-        ((∀ t', d ≠ .receive t') → ((Pr ep E).act nd.st d).1.inbox = nd.st.inbox) ∧
-        (∀ t', d = .receive t' → ((Pr ep E).act nd.st d).1.inbox = []) := by
+    have hA : (Family.act nd.st d).1.atTick = true ∧ OutAc (Family.act nd.st d).1 ∧
+        ((∀ t', d ≠ .receive t') → (Family.act nd.st d).1.inbox = nd.st.inbox) ∧
+        (∀ t', d = .receive t' → (Family.act nd.st d).1.inbox = []) := by
       by_cases hr : ∃ t', d = .receive t'
       · obtain ⟨t', rfl⟩ := hr
         obtain ⟨h1, h2, h3⟩ := act_receive nd.st t'
@@ -596,14 +597,14 @@ theorem dutyStep_ownBlocks {t : Time} (v : V) (d : (Pr ep E).Duty) (hda : d ≠ 
       (fun t' h => hin t' h hs)
     have hcand := act_candidates nd.st hO hda
     obtain ⟨h1, h2⟩ := releaseAll_ownBlocks rho hn v (t := t)
-      (rho.signedCandidate v d ((Pr ep E).act nd.st d).2) (fun c hc => by
-        obtain ⟨m, cs, hm, -, -, rfl⟩ := rho.mem_signedCandidate.mp hc
+      (rho.signedMsgs v d (Family.act nd.st d).2) (fun c hc => by
+        obtain ⟨m, cs, hm, -, -, rfl⟩ := rho.mem_signedMsgs.mp hc
         obtain ⟨hf, hi⟩ := hcand _ hm
         refine ⟨hf, fun k r hk => ?_, fun i hit => ?_⟩
         · cases hk; rfl
         · obtain ⟨s, rfl, rfl⟩ := hi i hit
           exact hdp _ rfl)
-      ⟨((Pr ep E).act nd.st d).1, nd.seen⟩ hA.1
+      ⟨(Family.act nd.st d).1, nd.seen⟩ hA.1
     have h2' := keeps_iff.mp h2
     refine ⟨?_, h2'.1.trans hA.1, h2'.2.2 hA.2.1, fun h => h2'.2.1.trans (hA.2.2.1 h),
       fun t' h _ => h2'.2.1.trans (hA.2.2.2 t' h)⟩
@@ -773,7 +774,7 @@ theorem blocked_dutyStep (v : V) (d : (Pr ep E).Duty) (nd : Model.Node (Pr ep E)
     (hrel : ∀ c ∈ (rho.dutyStep v nd d).2, ok c) :
     NoOwn (y : Fin (clock ep (pubOf E) hn).toParams.n) s (dutyStepCalls rho hn v nd d) ∧
       Blocked ok y s (rho.dutyStep v nd d).1.st := by
-  rw [Run.dutyStep_eq] at hrel ⊢
+  rw (config := {transparency := .default}) [Run.dutyStep_msgs] at hrel ⊢
   unfold dutyStepCalls
   by_cases hs : rho.ownKey v ∈ rho.sel ((Pr ep E).role d)
   · rw [ite_eq_left_of_eq_true _ _ (eq_true hs)] at hrel ⊢
@@ -880,9 +881,9 @@ theorem dutyStep_items (v : V) (d : (Pr ep E).Duty) (hd : ∀ s, d ≠ .propose 
     (nd : Model.Node (Pr ep E)) (hO : OutAc nd.st) :
     ∀ c ∈ (rho.dutyStep v nd d).2, ∀ i, c.msg ≠ .item i := by
   intro c hc i hi
-  rw [Run.dutyStep_eq] at hc
+  rw (config := {transparency := .default}) [Run.dutyStep_msgs] at hc
   split at hc
-  · obtain ⟨m, cs, hm, -, -, rfl⟩ := rho.mem_signedCandidate.mp (releaseAll_subset _ _ _ _ c hc)
+  · obtain ⟨m, cs, hm, -, -, rfl⟩ := rho.mem_signedMsgs.mp (releaseAll_subset _ _ _ _ c hc)
     obtain ⟨s', rfl, -⟩ := act_items nd.st hO d _ hm i hi
     exact hd s' rfl
   · cases hc
@@ -919,7 +920,7 @@ theorem dutyStepCalls_tick (v : V) (t : Time) (nd : Model.Node (Pr ep E))
       List.nil_append]
     refine releaseAllCalls_nil_of rho hn _ (fun c hc => ?_) _
       ((keeps_iff.mp (keeps_act nd.st (fun _ h => by cases h))).1.trans hat)
-    obtain ⟨m, cs, hm, -, -, rfl⟩ := rho.mem_signedCandidate.mp hc
+    obtain ⟨m, cs, hm, -, -, rfl⟩ := rho.mem_signedMsgs.mp hc
     obtain ⟨h1, h2⟩ := act_candidates nd.st hO (fun h => by cases h) _ hm
     refine ⟨h1, fun i hi => ?_⟩
     obtain ⟨s', h, -⟩ := h2 i hi
@@ -935,22 +936,22 @@ theorem dutyStep_propose (v : V) (s₁ : Nat) (d : (Pr ep E).Duty) (hd : d = .pr
       (∀ c ∈ (rho.dutyStep v nd d).2, c ∈ (rho.dutyStep v nd d).1.st.seen) ∧
       ∀ B acc, FGLabel.block B acc ∈ dutyStepCalls rho hn v nd d →
         ∀ a ∈ B.fgPayload, a ∈ nd.st.node.fg.atts := by
-  rw [Run.dutyStep_eq]
+  rw (config := {transparency := .default}) [Run.dutyStep_msgs]
   unfold dutyStepCalls
   subst hd
   split
   · erw [actCalls_eq_nil hn _ (fun h => by cases h) (fun h => by cases h) (fun _ h => by cases h),
       List.nil_append]
-    have hat' : ((Pr ep E).act nd.st (.propose s₁)).1.atTick = true :=
+    have hat' : (Family.act nd.st (.propose s₁)).1.atTick = true :=
       (keeps_iff.mp (keeps_act nd.st (fun _ h => by cases h))).1.trans hat
-    have hlen : (rho.signedCandidate v (.propose s₁)
-        ((Pr ep E).act nd.st (.propose s₁)).2).length ≤ 1 := by
-      unfold Run.signedCandidate
+    have hlen : (rho.signedMsgs v (.propose s₁)
+        (Family.act nd.st (.propose s₁)).2).length ≤ 1 := by
+      rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
       split <;> exact (List.length_filterMap_le _ _).trans (act_propose_length nd.st s₁)
-    have hcand : ∀ c ∈ rho.signedCandidate v (.propose s₁) ((Pr ep E).act nd.st (.propose s₁)).2,
-        ∀ ds, c ∈ ((Pr ep E).recordOwn ((Pr ep E).act nd.st (.propose s₁)).1 c ds).seen := by
+    have hcand : ∀ c ∈ rho.signedMsgs v (.propose s₁) (Family.act nd.st (.propose s₁)).2,
+        ∀ ds, c ∈ ((Pr ep E).recordOwn (Family.act nd.st (.propose s₁)).1 c ds).seen := by
       intro c hc ds
-      obtain ⟨m, cs, hm, -, -, rfl⟩ := rho.mem_signedCandidate.mp hc
+      obtain ⟨m, cs, hm, -, -, rfl⟩ := rho.mem_signedMsgs.mp hc
       obtain ⟨i, hi, hsl⟩ := act_propose_mem nd.st s₁ _ hm
       dsimp only at hi
       subst hi
@@ -961,19 +962,19 @@ theorem dutyStep_propose (v : V) (s₁ : Nat) (d : (Pr ep E).Duty) (hd : d = .pr
       · cases hv'
       · cases hi'
         apply hslot
-        have ht : ((Pr ep E).act nd.st (.propose s₁)).1.time = nd.st.time :=
+        have ht : (Family.act nd.st (.propose s₁)).1.time = nd.st.time :=
           congrArg Prod.snd (act_key_time nd.st (.propose s₁))
         rw [← hsl]
-        change (params nd.st).toParams.slotOf ((Pr ep E).act nd.st (.propose s₁)).1.time < i.slot
+        change (params nd.st).toParams.slotOf (Family.act nd.st (.propose s₁)).1.time < i.slot
           at hlt
         rw [ht] at hlt
         exact hlt
-    have hpay : ∀ c ∈ rho.signedCandidate v (.propose s₁) ((Pr ep E).act nd.st (.propose s₁)).2,
+    have hpay : ∀ c ∈ rho.signedMsgs v (.propose s₁) (Family.act nd.st (.propose s₁)).2,
         ∀ i, c.msg = .item i → ∀ a ∈ i.atts, a ∈ nd.st.node.fg.atts := by
       intro c hc i hi
-      obtain ⟨m, cs, hm, -, -, rfl⟩ := rho.mem_signedCandidate.mp hc
+      obtain ⟨m, cs, hm, -, -, rfl⟩ := rho.mem_signedMsgs.mp hc
       exact act_propose_atts nd.st s₁ _ hm i hi
-    generalize hC : rho.signedCandidate v (.propose s₁) ((Pr ep E).act nd.st (.propose s₁)).2 = C
+    generalize hC : rho.signedMsgs v (.propose s₁) (Family.act nd.st (.propose s₁)).2 = C
       at hlen hcand hpay ⊢
     match C, hlen, hcand, hpay with
     | [], _, _, _ =>

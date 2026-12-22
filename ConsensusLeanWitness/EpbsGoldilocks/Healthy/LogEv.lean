@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLeanWitness.EpbsGoldilocks.Healthy.Log
 public import ConsensusLeanWitness.EpbsGoldilocks.Healthy.HKRun
 
@@ -227,12 +228,12 @@ theorem releaseAllLog_kit {es : List Ev} (v : VH) (d : Option PH.Duty) :
 /-- The projected log of `dutyN`. -/
 noncomputable def dutyNL (v : VH) (x : Nd) (d : PH.Duty) : List PE :=
   actNL x.S d ++ releaseAllNL (some d) ⟨(actN x.S d).1, (actN x.S d).2.1 ++ x.rc, x.E⟩
-    (signN v d (actN x.S d).2.2)
+    (signN v (actN x.S d).2.2)
 
 theorem dutyStepLog_kit {es : List Ev} (v : VH) (x : Nd) (d : PH.Duty) (hx : Good x)
     (hsel : baseH.ownKey v ∈ baseH.sel (PH.role d)) (h : DutyOk v x d) :
     (CallLog.dutyStepLog (runH es hz) v x.nd d).2.map proj = dutyNL v x d := by
-  unfold CallLog.dutyStepLog
+  rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
   rw [ite_eq_left (show (runH es hz).ownKey v ∈ (runH es hz).sel (PH.role d) from hsel)]
   have hact : (CallLog.actLog (x.S.loc x.rc) d).1 =
       ((actN x.S d).1.loc ((actN x.S d).2.1 ++ x.rc), (actN x.S d).2.2) := by
@@ -240,7 +241,7 @@ theorem dutyStepLog_kit {es : List Ev} (v : VH) (x : Nd) (d : PH.Duty) (hx : Goo
   change List.map proj ((CallLog.actLog (x.S.loc x.rc) d).2 ++
     (CallLog.releaseAllLog (runH es hz) v (some d)
       ⟨(CallLog.actLog (x.S.loc x.rc) d).1.1, x.E⟩
-      ((runH es hz).signedCandidate v d (CallLog.actLog (x.S.loc x.rc) d).1.2)).2) = _
+      ((runH es hz).signedMsgs v d (CallLog.actLog (x.S.loc x.rc) d).1.2)).2) = _
   rw [List.map_append, actLog_kit hx.ok x.rc d, hact]
   dsimp only
   rw [signedCandidate_eq (es := es) (hz := hz) hsel _ h.1]
@@ -291,7 +292,7 @@ theorem runDutiesLog_kit {es : List Ev} (v : VH) : ∀ (ds : List PH.Duty)
       rw [List.map_append, dutyStepLog_kit v p.1 d hp hsel hr.1, List.append_assoc]
     · rw [ite_eq_right hsel] at hr ⊢
       have hs : CallLog.dutyStepLog (runH es hz) v p.1.nd d = ((p.1.nd, []), []) := by
-        unfold CallLog.dutyStepLog
+        rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
         exact ite_eq_right (show (runH es hz).ownKey v ∉ (runH es hz).sel (PH.role d) from hsel)
       change List.map proj (List.foldl _ (((CallLog.dutyStepLog (runH es hz) v p.1.nd d).1.1,
         p.2 ++ (CallLog.dutyStepLog (runH es hz) v p.1.nd d).1.2),
@@ -352,7 +353,7 @@ noncomputable def recvOut (t : Time) (x : Nd) (o : PH.Object) : List (Family.Can
 noncomputable def deliverNL (v : VH) (t : Time) (x : Nd) (o : PH.Object) : List PE :=
   let f := recvN t x o
   let objs := (f.1.outbox ++ f.1.forwards.map Family.forwardCandidate).map fun c =>
-    (.mk (.signed (baseH.ownKey v) (PH.candidateRole (.receive t) c.1)) c.1 c.2 : PH.Object)
+    (.mk (.signed (baseH.ownKey v) (Wire.signRole c.1)) c.1 c.2 : PH.Object)
   let a := releaseAllN (recvNd t x o) objs
   let r := dutyN v a.1 .release
   pfNL false (noteRcS {x.S with relay := [], atTick := false, time := t} (rcPart o), x.rc) o ++
@@ -404,29 +405,30 @@ theorem deliverLog_kit {es : List Ev} {v : VH} {t : Time} {x : Nd} {o : PH.Objec
     rw [← hplog]; rfl
   obtain ⟨a1, a2⟩ := releaseAll_eq (baseH.ownKey v) _
     (recvNd t x o)
-    hfo (signN_carried (d := .receive t) fun c hc hw y hy => by
+    hfo (signN_carried fun c hc hw y hy => by
       rcases List.mem_append.1 hc with hc | hc
       · exact pof.1 c hc y hy
       · obtain ⟨⟨t', _ | m', cs'⟩, -, rfl⟩ := List.mem_map.1 hc <;> cases hw) hrel
   have hrS : (CallLog.dutyStepLog (runH es hz) v ⟨pendN x o, x.E ++ [o]⟩ (.receive t)).1 =
       ((releaseAllN (recvNd t x o)
-        (signN v (.receive t) (recvOut t x o))).1.nd,
+        (signN v (recvOut t x o))).1.nd,
        (releaseAllN (recvNd t x o)
-        (signN v (.receive t) (recvOut t x o))).2) := by
+        (signN v (recvOut t x o))).2) := by
     erw [CallLog.dutyStepLog_state]
-    unfold Run.dutyStep
+    rw (config := {transparency := .default}) [Run.dutyStep_msgs]
     rw [ite_eq_left
       (show (runH es hz).ownKey v ∈ (runH es hz).sel (PH.role (.receive t)) from hsel)]
-    change releaseAll PH hashH (baseH.ownKey v) ⟨(PH.act (pendN x o) (.receive t)).1, x.E ++ [o]⟩
-      ((runH es hz).signedCandidate v (.receive t) (PH.act (pendN x o) (.receive t)).2) = _
-    have hrecv' : PH.act (pendN x o) (.receive t) =
+    change releaseAll PH hashH (baseH.ownKey v)
+      ⟨(Family.act (pendN x o) (.receive t)).1, x.E ++ [o]⟩
+      ((runH es hz).signedMsgs v (.receive t) (Family.act (pendN x o) (.receive t)).2) = _
+    have hrecv' : Family.act (pendN x o) (.receive t) =
         ((recvNd t x o).S.loc (recvNd t x o).rc, recvOut t x o) := hrecv
     rw [hrecv', signedCandidate_eq (es := es) (hz := hz) hsel (recvOut t x o) hrole]
     exact a1
   have hrL : (CallLog.dutyStepLog (runH es hz) v ⟨pendN x o, x.E ++ [o]⟩ (.receive t)).2.map proj
       = pfNL false (R, x.rc) o ++ releaseAllNL (some (.receive t)) (recvNd t x o)
-        (signN v (.receive t) (recvOut t x o)) := by
-    unfold CallLog.dutyStepLog
+        (signN v (recvOut t x o)) := by
+    rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
     rw [ite_eq_left
       (show (runH es hz).ownKey v ∈ (runH es hz).sel (PH.role (.receive t)) from hsel)]
     dsimp only
@@ -437,7 +439,7 @@ theorem deliverLog_kit {es : List Ev} {v : VH} {t : Time} {x : Nd} {o : PH.Objec
       Model.Node PH) = (recvNd t x o).nd
       from rfl]
     erw [releaseAllLog_kit v (some (.receive t)) _ _ hfo
-      (signN_carried (d := .receive t) fun c hc hw y hy => by
+      (signN_carried fun c hc hw y hy => by
       rcases List.mem_append.1 hc with hc | hc
       · exact pof.1 c hc y hy
       · obtain ⟨⟨t', _ | m', cs'⟩, -, rfl⟩ := List.mem_map.1 hc <;> cases hw) hrel]

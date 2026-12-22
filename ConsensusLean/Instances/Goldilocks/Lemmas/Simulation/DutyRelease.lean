@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Interface
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Model.DutyFold
@@ -45,11 +46,11 @@ theorem dutyStep_att_poll {v : V} (nd : Model.Node (Model.protoOf (compiled (gol
       ((poll (nd.st.1 hn) t (S.release (pubOf E))).2 = some (.att (encodeAtt a), []) ∨
         S.release (pubOf E) (nd.st.1 hn).self (nd.st.1 hn).now = true ∧
           a ∈ (nd.st.1 hn).held) := by
-  unfold Model.Run.dutyStep at ha
+  erw [Model.Run.dutyStep_send] at ha
   split at ha
   · rename_i hsel
     have hc := Model.releaseAll_subset _ _ _ _ _ ha
-    obtain ⟨m, cs, hm, _, _, he⟩ := rho.mem_signedCandidate.mp hc
+    obtain ⟨m, cs, hm, _, _, he⟩ := rho.mem_signedSends.mp hc
     have he' := he
     change (Model.Obj.mk (.signed a.val (ShapeRole.poll : ShapeRole S.vote.Kind))
       (.data (Body.att (encodeAtt a))) [] : Wire (Fintype.card V) S.vote) = _ at he'
@@ -58,7 +59,7 @@ theorem dutyStep_att_poll {v : V} (nd : Model.Node (Model.protoOf (compiled (gol
     cases d with
     | act s k => exact absurd hm List.not_mem_nil
     | propose s hs =>
-      have hr : (Model.protoOf (compiled (goldilocks S)) E).candidateRole (.propose s hs)
+      have hr : Shape.sendRole ((goldilocks S) (Model.pubOf E)) (.propose s hs)
           (.data (.att (encodeAtt a))) = .proposer s := by
         change (S.vote.candidateRole _ (.propose s hs) (.data (.att (encodeAtt a)))).getD
           (.proposer s) = .proposer s
@@ -134,7 +135,7 @@ theorem attObj_mem_closure_runDuties (v : V)
     rw [runDuties_append] at ha ⊢
     change _ ∨ attObj a ∈ _ ++ (rho.dutyStep v (rho.runDuties v nd ds).1 d).2
     change attObj a ∈ Model.closure (rho.dutyStep v (rho.runDuties v nd ds).1 d).1.seen at ha
-    unfold Model.Run.dutyStep at ha ⊢
+    erw [Model.Run.dutyStep_send] at ha ⊢
     split at ha
     · rename_i hsel
       simp only [hsel, ↓reduceIte]
@@ -142,16 +143,16 @@ theorem attObj_mem_closure_runDuties (v : V)
         attObj a ∈ Model.closure (rho.runDuties v nd ds).1.seen ∨
           attObj a ∈ (Model.releaseAll (Model.protoOf (compiled (goldilocks S)) E)
             rho.hash (rho.ownKey v)
-            ⟨((Model.protoOf (compiled (goldilocks S)) E).act (rho.runDuties v nd ds).1.st d).1,
+            ⟨(Shape.send ((goldilocks S) (Model.pubOf E)) (rho.runDuties v nd ds).1.st d).1,
               (rho.runDuties v nd ds).1.seen⟩
-            (rho.signedCandidate v d
-              ((Model.protoOf (compiled (goldilocks S)) E).act
+            (rho.signedSends v d
+              (Shape.send ((goldilocks S) (Model.pubOf E))
                   (rho.runDuties v nd ds).1.st d).2)).2
       have hp := Model.releaseAll_preserves rho.hash (rho.ownKey v) Q
-        ⟨((Model.protoOf (compiled (goldilocks S)) E).act (rho.runDuties v nd ds).1.st d).1,
+        ⟨(Shape.send ((goldilocks S) (Model.pubOf E)) (rho.runDuties v nd ds).1.st d).1,
           (rho.runDuties v nd ds).1.seen⟩
-        (rho.signedCandidate v d
-          ((Model.protoOf (compiled (goldilocks S)) E).act (rho.runDuties v nd ds).1.st d).2)
+        (rho.signedSends v d
+          (Shape.send ((goldilocks S) (Model.pubOf E)) (rho.runDuties v nd ds).1.st d).2)
         (fun o ho b hb he => Or.inl (he ▸ (Model.mem_closure_iff _ _).mpr ⟨o, ho, hb⟩))
         (fun o ho he => Or.inr (he ▸ ho))
       obtain ⟨o, ho, hc⟩ := (Model.mem_closure_iff _ _).mp ha

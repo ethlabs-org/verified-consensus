@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Calls
 import ConsensusLean.Lemmas.Model.Candidates
@@ -797,7 +798,7 @@ theorem PtcFrame.dutyStep {t : Time} (y : W) (nd : CallLog.EngineNode ep E) (d :
   split
   · let a := CallLog.actLog nd.st d
     exact (PtcFrame.act nd.st d hd).append
-      (PtcFrame.releaseAll ρ y (some d) ⟨a.1.1, nd.seen⟩ (ρ.signedCandidate y d a.1.2))
+      (PtcFrame.releaseAll ρ y (some d) ⟨a.1.1, nd.seen⟩ _)
   · exact PtcFrame.of_eq rfl
 
 private theorem PtcFrame.runDuties {t : Time} (y : W) (nd : CallLog.EngineNode ep E)

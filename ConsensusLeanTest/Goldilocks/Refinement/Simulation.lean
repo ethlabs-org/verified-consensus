@@ -108,15 +108,18 @@ theorem relayed_at_horizon (v : V)
     ∃ cs, o ∈ cs ∧ rho.releases v (.mk .none (.data .relay) cs) rho.horizon :=
   (relayedFrom_iff { S with vote := stock } rho v o rho.horizon).mp h
 
-/-- At the stock binding `releasedFrom_of_pending` concludes its population-wide form, by `rfl`:
+/-- At the stock binding `releasedFrom_of_pending` concludes its population-wide form:
 the pending body was released as the object signed in the poll role. -/
 theorem releasedFrom_of_pending_stock (hv : rho.ExecutionValid) {i : Nat}
     {ev : Model.Event V (Model.protoOf (compiled (goldilocks { S with vote := stock })) E).Object}
     (he : rho.events[i]? = some ev) {b : Body}
     (hb : b ∈ (stateAt { S with vote := stock } rho hn ev.node (i + 1)).outbox) :
     ReleasedFrom { S with vote := stock } rho ev.node
-      (Model.Obj.mk (.signed (rho.ownKey ev.node) .poll) (.data b) []) ev.time :=
-  releasedFrom_of_pending { S with vote := stock } rho hn hv he hb
+      (Model.Obj.mk (.signed (rho.ownKey ev.node) .poll) (.data b) []) ev.time := by
+  have h := releasedFrom_of_pending { S with vote := stock } rho hn hv he hb
+  unfold pollObj at h
+  rw [pollRole_eq] at h
+  exact h
 
 omit [DecidableEq V] in
 /-- A canonical block declaring one head vote, which `on_block` accepts, runs only the block

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Interface
 public import ConsensusLean.ProtocolBlocks.Milestones.Statements.FGSafety
 import ConsensusLean.Lemmas.Model.Objects
@@ -313,7 +314,7 @@ private theorem history_duty {v : V} {signed : FG.Att (Fintype.card V) → Prop}
     (d : (Model.protoOf (compiled (goldilocks S)) E).Duty)
     (h : HasHistory (rho.ownKey v) (nd.st.1 hn) signed) :
     HasHistory (rho.ownKey v) ((rho.dutyStep v nd d).1.st.1 hn) signed := by
-  unfold Model.Run.dutyStep
+  erw [Model.Run.dutyStep_send]
   split
   · apply history_release
     cases d with
@@ -447,7 +448,7 @@ private theorem history_duty_sign {v : V} {signed : FG.Att (Fintype.card V) → 
     have hsign := history_pollBatch_sign h k (S.release (pubOf E)) hdue hC ha
     have hall : HasHistory (rho.ownKey v)
         ((rho.dutyStep v nd (.poll k)).1.st.1 hn) (fun b => signed b ∨ b = a) := by
-      unfold Model.Run.dutyStep
+      erw [Model.Run.dutyStep_send]
       simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.poll k)
           = .poll from rfl,
         hsel, ↓reduceIte]
@@ -953,7 +954,7 @@ private theorem queued_duty {v : V} {signed : FG.Att (Fintype.card V) → Prop}
     (h : Queued (nd.st.1 hn) signed) :
     Queued ((rho.dutyStep v nd d).1.st.1 hn)
       (fun a => signed a ∨ Signs S rho hn v nd d a) := by
-  unfold Model.Run.dutyStep
+  erw [Model.Run.dutyStep_send]
   split
   · rename_i hsel
     apply queued_release

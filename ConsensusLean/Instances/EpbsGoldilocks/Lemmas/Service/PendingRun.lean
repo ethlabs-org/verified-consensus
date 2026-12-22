@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Pending
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.CallLog
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Reads
@@ -768,11 +769,10 @@ theorem releaseAll_pres (Q : Local ep (Model.pubOf E) → Prop) (k) (nd : CallLo
 /-- A duty step keeps a property its act establishes (when selected) and its records keep. -/
 theorem dutyStep_pres (Q : Local ep (Model.pubOf E) → Prop) (y : V) (nd : CallLog.EngineNode ep E)
     (d : Duty) (h : Q nd.st) (hact : Q (Family.act nd.st d).1)
-    (hs : ∀ c ∈ ρ.signedCandidate y d (Family.act nd.st d).2, ∀ L, Q L →
+    (hs : ∀ c ∈ ρ.signedMsgs y d (Family.act nd.st d).2, ∀ L, Q L →
       Q (Family.recordOwn L c (Model.digests ρ.hash c))) :
     Q (ρ.dutyStep y nd d).1.st := by
-  unfold Model.Run.dutyStep
-  dsimp only
+  rw (config := {transparency := .default}) [Model.Run.dutyStep_msgs]
   split
   · exact releaseAll_pres ρ Q _ ⟨(Family.act nd.st d).1, nd.seen⟩ _ hact hs
   · exact h
@@ -781,11 +781,10 @@ theorem dutyStep_of_selected (Q : Local ep (Model.pubOf E) → Prop) (y : V)
     (nd : CallLog.EngineNode ep E) (d : Duty)
     (hsel : ρ.ownKey y ∈ ρ.sel ((Model.protoOf (epbsFamily ep) E).role d))
     (hact : Q (Family.act nd.st d).1)
-    (hs : ∀ c ∈ ρ.signedCandidate y d (Family.act nd.st d).2, ∀ L, Q L →
+    (hs : ∀ c ∈ ρ.signedMsgs y d (Family.act nd.st d).2, ∀ L, Q L →
       Q (Family.recordOwn L c (Model.digests ρ.hash c))) :
     Q (ρ.dutyStep y nd d).1.st := by
-  unfold Model.Run.dutyStep
-  dsimp only
+  rw (config := {transparency := .default}) [Model.Run.dutyStep_msgs]
   simp only [hsel, ↓reduceIte]
   exact releaseAll_pres ρ Q _ ⟨(Family.act nd.st d).1, nd.seen⟩ _ hact hs
 
@@ -945,7 +944,7 @@ theorem tick_tickOK (nd : CallLog.EngineNode ep E) (y : V) (t : Time)
       ⟨(act_time _ _).trans ht, (act_atTick _ _).trans hat, hsb.act _ (fun u h => by cases h),
       (retry_blocked N.st.pending.length N.st le_rfl).pendingOK.congr rfl (fun _ => rfl) rfl
         rfl⟩) fun c hc L hL => hL.recordOwn ?_ _
-    obtain ⟨m, cs, hm, -, -, rfl⟩ := (ρ.mem_signedCandidate).mp hc
+    obtain ⟨m, cs, hm, -, -, rfl⟩ := (ρ.mem_signedMsgs).mp hc
     exact harmless_drain hU hUt hm _ rfl
   · intro c hc L hL
     refine hL.recordOwn ?_ _
