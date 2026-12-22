@@ -4694,3 +4694,9 @@ to = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts",
       "ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Safety"]
 reason = "Four imports, one step each. Proofs.FGProjection.Main: fgLocalRun, the run trace is an FG local run. Growing.Run.SignedRows: StoresFG and storesFG_iff, the trace holds the nodes' FG states. Generic.QuorumFacts: faultyFail_of_card, honestPass_stock and sameEntry_stock, what the stock rule gives. Growing.FG.Safety: FGLocalRun.certsAgreeWith, two certificates of a run agree."
+
+[[exception]]
+from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.StockRegimes"]
+to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows",
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts"]
+reason = "healthyFacts_of_healthy reads healthy_quorumFacts of Lemmas.StockFacts; both modules are reached only through it."
