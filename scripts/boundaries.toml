@@ -1272,7 +1272,6 @@ prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.ViableEntry",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StoreExecution",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StrictReplay",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldChains",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Client"]
