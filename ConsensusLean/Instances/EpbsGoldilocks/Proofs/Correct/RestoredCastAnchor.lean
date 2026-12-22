@@ -160,7 +160,8 @@ theorem restored_cast_anchor_provenance {r : (epbsSystem ep V).Run} (clean : Cle
     have h0 : 0 ≤ r.2.cutTime (k + 1) :=
       laws.cutTime_zero ▸ laws.cutTime_mono 0 (k + 1) (Nat.zero_le _) hk
     have hh := laws.cutTime_le_horizon (k + 1) hk
-    obtain ⟨u, hu, hon⟩ := outage_fg_quorum_honest hout h0 hh Q ((Goldilocks.FG.FGParams.on_iff _).1 hQ)
+    obtain ⟨u, hu, hon⟩ := outage_fg_quorum_honest hout h0 hh Q
+      ((Goldilocks.FG.FGParams.on_iff _).1 hQ)
     obtain ⟨Z, hZ, row, hrow, hval, hT⟩ := rows u hu
     have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨y⟩
     obtain ⟨j', hj', t', o, hs, ho, hm⟩ := held_att_released_before_of_cut hv hn

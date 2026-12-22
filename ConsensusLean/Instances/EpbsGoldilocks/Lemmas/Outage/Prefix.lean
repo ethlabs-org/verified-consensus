@@ -473,7 +473,8 @@ theorem outage_cache_honest_row (hout : OutagePolicy r T b₀ b₁) {v : V} {i :
   have hr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v i)).1
   rcases ProtocolBlocks.cache_quorum hr X hX with hg | ⟨_, Q, hQ, rows⟩
   · exact (nonGenesis hg).elim
-  obtain ⟨k, hk, hon⟩ := outage_fg_quorum_honest hout ht horizon Q ((Goldilocks.FG.FGParams.on_iff _).1 hQ)
+  obtain ⟨k, hk, hon⟩ := outage_fg_quorum_honest hout ht horizon Q
+    ((Goldilocks.FG.FGParams.on_iff _).1 hQ)
   obtain ⟨Z, hZ, a, ha, hak, hax⟩ := rows k hk
   exact ⟨Z, hZ, a, ha, hax, hak.symm ▸ hon⟩
 

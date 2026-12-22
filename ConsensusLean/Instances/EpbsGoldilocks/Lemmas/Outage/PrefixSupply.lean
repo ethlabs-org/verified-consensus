@@ -443,7 +443,8 @@ private theorem outage_cast_root_compatible (clean : CleanRun r) (hout : OutageP
   let laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r clean.1
   have h0 := laws.cutTime_zero ▸ laws.cutTime_mono 0 (j + 1) (Nat.zero_le _) hj
   have hh := laws.cutTime_le_horizon (j + 1) hj
-  obtain ⟨k, hk, hon⟩ := outage_fg_quorum_honest hout h0 hh Q ((Goldilocks.FG.FGParams.on_iff _).1 hQ)
+  obtain ⟨k, hk, hon⟩ := outage_fg_quorum_honest hout h0 hh Q
+    ((Goldilocks.FG.FGParams.on_iff _).1 hQ)
   obtain ⟨B, hB, row, hrow, hkey, hT⟩ := rows k hk
   have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨v⟩
   obtain ⟨i, hi, t, o, hs, ho, hm⟩ :=
