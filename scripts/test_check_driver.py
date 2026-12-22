@@ -22,6 +22,7 @@ class DriverTests(unittest.TestCase):
             scripts = root / "scripts"
             scripts.mkdir()
             (scripts / "boundaries.toml").write_text(CONFIG)
+            (scripts / "data-files.txt").write_text(Path(__file__).with_name("data-files.txt").read_text())
             (scripts / "test_check_decls_waivers.sh").write_text("exit 0\n")
             # Keep parsing, configuration, selection, failure handling and summaries verbatim.
             # Only expensive step implementations and external self-test programs are replaced.
@@ -297,7 +298,15 @@ python3() {
                  ({"ConsensusLean/Lemmas/Probe.lean": "modified"}, True, "changed", "downstream cone (built): 2 modules", "SKIP  4 Spec surface: extensions"),
                  ({"ConsensusLean/Lemmas/Probe.lean": "deleted"}, True, "changed", "check-decls: ConsensusLean", "SKIP  4 Spec surface: extensions"),
                  ({"docs/probe.md": "modified"}, False, "fast", "no import graph", "PLAN  1 build"),
-                 ({"scripts/probe.py": "untracked"}, True, "fast", "with the self-tests", "PLAN  0 pins self-test")]
+                 ({"scripts/probe.py": "untracked"}, True, "fast", "with the self-tests", "PLAN  0 pins self-test"),
+                 # Project data the checks read: everything runs, without the self-tests ...
+                 ({"scripts/instance-spec-snapshot/probe.txt": "modified", "scripts/rule-contracts.toml": "modified"},
+                  True, "fast", "SKIP  0 pins self-test", "PLAN  2 boundaries"),
+                 # ... unless a script, a fixture or the list itself changed too.
+                 ({"scripts/spec-snapshot.txt": "modified", "scripts/fixtures/spec-snapshot.txt": "modified"},
+                  True, "fast", "with the self-tests", "PLAN  0 pins self-test"),
+                 ({"scripts/data-files.txt.new": "untracked"}, True, "fast", "with the self-tests",
+                  "PLAN  0 pins self-test")]
         for paths, graph, mode, first, second in cases:
             with self.subTest(paths=paths, graph=graph):
                 result = self.drive("--changed", "BASE", "--plan", paths=paths, graph=graph, result_file=False)

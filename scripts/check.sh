@@ -64,7 +64,8 @@
 #                        module changed, the protected-surface snapshot only if a module of it is in the
 #                        downstream cone of the change (or a .lean file under trusted_paths was deleted or lies
 #                        outside the checked libraries), grep on the changed files. A change of scripts/ or of the build
-#                        configuration falls back to --fast (with --selftests for scripts/). scripts/check-changed.sh
+#                        configuration falls back to --fast, with --selftests when a script or fixture changed: not for
+#                        the project data the checks read (scripts/data-files.txt). scripts/check-changed.sh
 #   --reach              in --fast mode, also run step 4's reach report (a report, not a gate)
 #   --canary             in --fast mode, also run step 14 (CI passes it when the build configuration changed)
 #   --selftests          also run the self-tests (fixtures) in --fast mode; with --changed, runs --fast
@@ -269,7 +270,7 @@ compute_changes() {
   ((${#CHANGED[@]})) && printf '  %s\n' "${CHANGED[@]}" || echo "  (none)"
   for f in "${CHANGED[@]}"; do
     case "$f" in
-      scripts/*) scripts_changed=1; infra+=("$f") ;;
+      scripts/*) infra+=("$f"); grep -qE -f scripts/data-files.txt <<<"$f" || scripts_changed=1 ;;
       lean-toolchain|lake-manifest.json|lakefile.toml|lakefile.lean) infra+=("$f") ;;
     esac
   done
@@ -277,7 +278,7 @@ compute_changes() {
     mode=fast; ((scripts_changed)) && selftests=1
     for f in "${infra[@]}"; do [[ "$f" == scripts/* ]] || canary=1; done
     echo "  NOTE  the check stack or the build configuration changed (${#infra[@]} files): no sound restriction;"
-    echo "        running --fast on everything$( ((scripts_changed)) && echo ', with the self-tests (scripts/ changed)')"
+    echo "        running --fast on everything$( ((scripts_changed)) && echo ', with the self-tests (a script or fixture changed)')"
     return 0
   fi
   # Only the graph is used here (step 2 reports the findings); it is written whenever the imports parse.

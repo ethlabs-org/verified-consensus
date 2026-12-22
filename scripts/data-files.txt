@@ -1,0 +1,4 @@
+^scripts/boundaries\.toml$
+^scripts/rule-contracts\.toml$
+^scripts/spec-snapshot\.txt$
+^scripts/instance-spec-snapshot/[a-z][a-z0-9-]*\.txt$

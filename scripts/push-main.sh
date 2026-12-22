@@ -3,7 +3,7 @@
 #   - the tree is clean (check-changed would also check uncommitted and untracked files, which are not pushed),
 #   - HEAD contains origin/main (rebase first),
 #   - `scripts/check.sh --changed origin/main` passes (the downstream cone of the change; a change to scripts/ or the
-#     build configuration runs the whole fast mode, with self-tests for scripts/),
+#     build configuration runs the whole fast mode, with self-tests when a script or fixture changed),
 #   - `scripts/review-boundary.sh --require-base origin/main` passes (every commit that touches the trusted surface
 #     carries a `Trusted-surface: <what and why>` line; without a usable base it fails instead of skipping),
 #   - `scripts/check-commit-emails.py origin/main HEAD` passes (every author, committer and co-author address of the

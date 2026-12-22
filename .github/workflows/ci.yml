@@ -175,11 +175,13 @@ jobs:
             echo "no usable base ('$BASE'): self-tests, reach report and rebuild canary on"; flags="--selftests --reach --canary"
           else
             flags=""
-            if [[ -n "$(git diff --name-only "$BASE" HEAD -- "${paths[@]}")" ]]; then
-              git diff --name-only "$BASE" HEAD -- "${paths[@]}"
+            # The project data the checks read (scripts/data-files.txt, as in check.sh --changed) needs no self-tests.
+            stack="$(git diff --no-renames --name-only "$BASE" HEAD -- "${paths[@]}" | { grep -vE -f scripts/data-files.txt || (($? == 1)); })"
+            if [[ -n "$stack" ]]; then
+              echo "$stack"
               echo "the check stack or the build configuration changed: self-tests on"; flags="--selftests"
             else
-              echo "no change to ${paths[*]}: self-tests off (nightly)"
+              echo "no change to ${paths[*]} besides scripts/data-files.txt: self-tests off (nightly)"
             fi
             build_config=(lakefile.toml lakefile.lean lake-manifest.json lean-toolchain)
             if [[ -n "$(git diff --name-only "$BASE" HEAD -- "${build_config[@]}")" ]]; then
