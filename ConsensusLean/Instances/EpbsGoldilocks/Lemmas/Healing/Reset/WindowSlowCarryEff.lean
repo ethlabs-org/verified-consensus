@@ -31,7 +31,7 @@ open Goldilocks Family in
 /-- The warm slow-lock carry over effective targets. The later-ballot premise is X1Eff.
 A demoted target uses beacon ancestry from a counted ballot; a resolved target uses the
 held status witness, which relays the actual chooser when one exists. -/
-theorem olderSlowCarryEff_of_window_warm [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem olderSlowCarryEff_of_window_warm {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)

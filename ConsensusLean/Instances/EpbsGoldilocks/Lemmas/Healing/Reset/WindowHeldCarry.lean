@@ -84,7 +84,7 @@ theorem x1Eff_of_beacon_and_status (hv : (epbsSystem ep V).Valid r)
     exact hp
 
 /-- An older fast lock in a served warm window lies on the proposal's beacon line. -/
-theorem olderFastBeaconCarry_of_window_warm [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem olderFastBeaconCarry_of_window_warm {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g) (hn : NetService r g b)
     (hb : b ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)

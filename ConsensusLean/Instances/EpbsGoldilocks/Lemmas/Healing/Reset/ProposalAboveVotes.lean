@@ -195,7 +195,7 @@ open Classical in
 the proposer floor needs no walk; otherwise, the frame geometry must give a viable target
 (with a status-binding child if needed). The carried line then puts the ballot targets above
 the proposer floor. -/
-theorem proposal_above_of_prevSlot_votes_warm [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem proposal_above_of_prevSlot_votes_warm {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)}
     (hh : RunHealthy r g) (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
