@@ -1598,6 +1598,10 @@ public import ConsensusLean.Instances.Goldilocks.Spec.Common.Attestation
 public import ConsensusLean.Instances.Goldilocks.Spec.Common.Block
 public import ConsensusLean.Instances.Goldilocks.Spec.Common.Params
 public import ConsensusLean.Instances.Goldilocks.Spec.Common.Tree
+public import ConsensusLean.Instances.Goldilocks.Spec.Engine.Adapter
+public import ConsensusLean.Instances.Goldilocks.Spec.Engine.Node
+public import ConsensusLean.Instances.Goldilocks.Spec.Engine.VoteBinding
+public import ConsensusLean.Instances.Goldilocks.Spec.Engine.Wire
 public import ConsensusLean.Instances.Goldilocks.Spec.FG.Client
 public import ConsensusLean.Instances.Goldilocks.Spec.FG.State
 public import ConsensusLean.Instances.Goldilocks.Spec.FG.Store.Duties

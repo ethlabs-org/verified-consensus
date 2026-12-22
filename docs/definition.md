@@ -826,7 +826,7 @@ faults.
   proposals carry every signed object in its seen record when it creates them (`transition`, `release` and `act` in
   `Instances/EpbsGoldilocks/Spec/Family.lean`); its FG attestations carry nothing. The block-forwarding wrappers of both
   protocols nest the sender's own wrapper of the parent, back to the child of genesis (`queueAccepted` in that file and
-  in `Instances/Goldilocks/AsChainShape.lean`).
+  in `Instances/Goldilocks/Spec/Engine/Node.lean`).
 - **Raw arrivals:** each delivery enters the protocol's total `process` handler
   and the communication log, whatever the recipient holds and regardless of consensus
   admission. Buffering and retries belong to the protocol; `seen` is durable
@@ -900,7 +900,10 @@ are the intended ones.
 ### Goldilocks
 
 The Goldilocks obligations endpoint is `Instances/Goldilocks/Statements/Obligations` (trusted surface,
-protected snapshot), stated over the Spec it reaches (`Instances/Goldilocks/Spec/`, `AsChainShape.lean`). The
+protected snapshot), stated over the Spec it reaches. The direct protocol, which the headlines use, is
+`Instances/Goldilocks/Family.lean` over the node in `Instances/Goldilocks/Spec/`, whose engine side is
+`Spec/Engine/{VoteBinding,Wire,Adapter,Node}.lean`. The same node also has a chain-shape wrapper,
+`NodeAsChainShape.lean` and `AsChainShape.lean`; of the certified statements, only the endpoint reads it. The
 other milestone statements, and the Spec vocabulary only they use (traces, run premises, frame laws, the AC
 requirements, the node's tick steps), are proved lemmas in the untrusted `Instances/Goldilocks/Milestones/`.
 A reviewer goes from a claim to its proof in four steps: the node in
