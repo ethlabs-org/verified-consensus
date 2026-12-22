@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Spec.FG.State
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Quorum
 
 public section
 
@@ -15,6 +16,10 @@ structure QuorumModel (n : Nat) where
   honest : ∀ F, Ok F → Q (Finset.univ \ F)
   share : ∀ F S T, Ok F → Q S → Q T → ∃ v ∈ S ∩ T, v ∉ F
 
+/-- A count is the sum of unit weights. -/
+private theorem unit_sum {n : Nat} (S : Finset (Fin n)) : ∑ _v ∈ S, (1 : Nat) = S.card :=
+  (Finset.card_eq_sum_ones S).symm
+
 /-- The stock two-thirds count test, with the original integer fault budget. -/
 def QuorumModel.stock (gp : FG.FGParams) : QuorumModel gp.n where
   Q S := gp.q ≤ S.card
@@ -23,26 +28,18 @@ def QuorumModel.stock (gp : FG.FGParams) : QuorumModel gp.n where
   Ok_mono h hf := le_trans (Nat.mul_le_mul_left 3 (Finset.card_le_card h)) hf
   honest F hf := by
     have hn := gp.hn
-    have hcard : (Finset.univ \ F).card = gp.n - F.card := by
-      rw [Finset.card_sdiff]
-      simp
+    change 3 * F.card ≤ gp.n - 1 at hf
     change (2 * gp.n + 2) / 3 ≤ (Finset.univ \ F).card
-    rw [hcard]
-    omega
+    have h := FG.weighted_honest_quorum (fun _ : Fin gp.n => 1) F
+      (by simp only [unit_sum, Finset.card_univ, Fintype.card_fin]; omega)
+    simpa only [unit_sum, Finset.card_univ, Fintype.card_fin] using h
   share F S T hf hs ht := by
-    by_contra h
-    have hsub : S ∩ T ⊆ F := by
-      intro v hv
-      by_contra hvf
-      exact h ⟨v, hv, hvf⟩
-    have hi := Finset.card_le_card hsub
-    have hu : (S ∪ T).card ≤ gp.n := by
-      simpa using (Finset.card_le_univ (s := S ∪ T))
-    have he := Finset.card_union_add_card_inter S T
     have hn := gp.hn
+    change 3 * F.card ≤ gp.n - 1 at hf
     change (2 * gp.n + 2) / 3 ≤ S.card at hs
     change (2 * gp.n + 2) / 3 ≤ T.card at ht
-    omega
+    refine FG.weighted_quorum_share (fun _ => 1) F S T ?_ ?_ ?_ <;>
+      simp only [unit_sum, Finset.card_univ, Fintype.card_fin] <;> omega
 
 theorem QuorumModel.stock_quorum (gp : FG.FGParams) (S : Finset (Fin gp.n)) :
     (stock gp).Q S ↔ gp.q ≤ S.card := by rfl

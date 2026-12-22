@@ -235,6 +235,13 @@ the payload. Every FULL domain entry, including a childless head or live anchor,
 So every FULL binding in an honest FG store, and every FULL ancestor of the bound
 parent in an honest proposal's frame, comes with that node's own receipt of the bound payload.
 A wrong digest is invalid, not a missing dependency.
+Deferral replaces the refusal of a block with a missing parent, and the oldest-first processing of
+forwarded blocks, in the shared composition. The forwarding wrapper still carries the block with
+its accepted ancestors, but the node takes the wrapper's parts in reverse, child before parent. It
+skips parts that it has already seen, defers an unseen block whose parent or bound envelope is
+missing, and after each part retries the deferred blocks whose dependencies are now held. A child
+can stay deferred after its parent is accepted, until the bound envelope arrives.
+A restart discards the deferred blocks.
 Ingress does not mark a future-slot HEAD ballot, PTC ballot or block seen, relay it, or
 queue it; a later in-window copy is processed normally. Receipt of an authenticated
 future-slot proposal still records its signed content root for equivocation detection.

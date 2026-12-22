@@ -155,6 +155,19 @@ Model adequacy assumes one-key-per-validator PKI, sound membership credentials, 
 key/role-binding signatures, the stated delivery service
 (including forwarded adversarial objects and persistent transaction inboxes), known Δ and unit ticks,
 restart/tick/delivery event order and restarts at wakes, and hash collision resistance.
+
+A signature covers the whole object, including everything attached to it: every delivered object whose signer is still
+honest equals one that signer released earlier, with the same attachments in the same order (`Run.Unforgeable`). When
+the network owes a delivery, one deadline covers the whole object, with no limit on its size or on what it carries
+(`Obj.carried`): under partial synchrony, an honest sender's message is held strictly within `ΔAC` (`ΔFG` for FG
+attestation objects) after the later of the GST and the start of the service, by every honest node awake throughout
+(`CommLog.Delivers`, `CommLog.PSync`). Both certified protocols use this. An ePBS node's votes and builder envelopes
+carry nothing; its proposals carry exactly the parent's binding envelope (for a FULL binding), the objects of their
+attestations, the external bid and the HEAD votes their payment evidence names (`Wire.carried` in
+`EpbsGoldilocks/Spec/Family.lean`). In both protocols, the wrapper that forwards a block contains the sender's own wrapper
+of the parent, and so on back to the child of genesis (`queueAccepted`). So the theorems do not cover fetching missing
+ancestors or evidence, or an honest vote that arrives before what it carries.
+
 All-knowing adversary whose set of compromised validators grows (`EnvPoint.faultyAt`, monotone): a compromise is
 immediate and permanent, with the ordinary signing key (no forward-secure keys, no corruption delay); it takes
 effect before every event of its time; an honest release keeps its provenance after its signer is compromised.

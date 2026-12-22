@@ -372,18 +372,29 @@ $\mathsf{Sync}[a,b]$ & every block and AC message that an honest node sends
   admission refused before the object's slot, does not count, and a refused
   receipt triggers nothing (an honest node forwards an object when it accepts
   it, composition \S``Model'');
-  attestations with $\Delta_F$, in the same form; and \emph{acceptance relay}: a block that an
-  honest node accepts at $\tau\in[a,b]$ is accepted by every honest~$y$ whose
-  $\Sigma.F$ it extends before $\max(\tau,w_y)+\Delta$ (the protocol refuses a
-  block whose parent is missing and nothing delivers it again, so receipt
-  alone does not give acceptance; the old continuation claims assume the same
+  attestations with $\Delta_F$, in the same form, except that an earlier
+  processing counts (an attestation is forwarded as the same object, its
+  processing is never refused, and the pool keeps it); and \emph{acceptance relay}: a block that an
+  honest node accepts at $\tau\in[a,b]$ is accepted before
+  $\max(\tau,w_y)+\Delta$ by every honest~$y$ whose $\Sigma.F$ at that
+  deadline it extends (under
+  $\mathsf{NoColl}$ this follows from the delivery clause, applied to the
+  forwarded object, and the forwarding rule of composition \S``Model'': the accepting node forwards the
+  block with its accepted ancestors, oldest first, so $y$ processes the whole
+  chain in order before that deadline; $\Sigma.F$ only advances, so at each
+  step it is on the block's chain, and the blocks that $y$ lacks extend it;
+  receipt of the block alone would not
+  give acceptance, because the protocol refuses a block whose parent is
+  missing and nothing need deliver it again; the clause is stated because the
+  nodes below use it, and the old continuation claims assume the same
   ``acceptance relay'') &
   \texttt{CommLog.SyncUntil}, \texttt{PSync}; the strict deadline is the
   Lean half-open deadline (\S``Runs''); relay across sleep F-8\\
 $\mathsf{GST}(g)$ & $\mathsf{Sync}[g,\infty)$, and an object sent before~$g$
   is processed as if sent at~$g$ (for its deadline only, $\max(g,w_y)+\Delta$,
-  or $+\Delta_F$ for an attestation: it is still processed at or after its
-  real send time) & \texttt{PSync g} (check)\\
+  or $+\Delta_F$ for an attestation: blocks and AC messages must still be
+  processed at or after their real send time; for attestations an earlier
+  processing counts) & \texttt{PSync g} (check)\\
 $\mathsf{Sleepy}$ & $\mathsf{Sync}[0,\infty)$ and $f<h_t$ at every
   $t\in\{t_s,\ t_s+\Delta,\ t_s+2\Delta : s\geq0\}$ (the protocol's ``Fault bound''~(29eb7209), with $h$ read
   as awake and joined) &
@@ -409,7 +420,8 @@ $\mathsf{Catch}(\kappa)$ & accepted-old-block catch-up
   $\bar g$ is accepted before $\bar g+\kappa$ by every honest node whose
   $\Sigma.F$ at $\bar g+\kappa$ it extends, with its needed ancestry & none
   for an abstract node run:
-  \texttt{PSync} gives delivery, not acceptance (bridge B1); on the engine's
+  \texttt{PSync} alone gives delivery, not acceptance (bridge B1; with the
+  forwarding rule see \S\ref{sec:healing-top}); on the engine's
   canonical simulation \texttt{catchRun\_of\_psync\_at} gives
   $\mathsf{Catch}(2\Delta)$ from a valid execution, $\mathsf{NoColl}$,
   \texttt{PSync} and every honest node awake from $\max(g,0)$\\
@@ -1473,6 +1485,9 @@ across phase changes, C1.2, C1.3 and O.1.
 
 \emph{Shared premises.}  Every HS node quantifies over the reachable
 composed-node run (Spec/Run), not over arbitrary AC states or frames.  Assume
+the stock calendar and release schedule (every honest tick may sign, and
+every attestation is published at its signing; the Lean structure
+\texttt{Healing.HSShared} does not carry this premise),
 $\mathsf{NoColl}$, $\mathsf{GenRoot}$, unforgeable signatures, persistent honest client records,
 finite event prefixes, $\mathsf{Healthy}(g)$ with
 $g=\max(\mathrm{GST},0)$, no honest restart after~$g$, and strict acceptance
@@ -1529,11 +1544,11 @@ cut is assumed.  From the cut $c=t_{\slot(g)+3}$ this needs $c\geq g+\kappa$
 $t_{\slot(g+\kappa)+3}$; there $H$ is redefined, and no unbounded readiness
 wait is charged to $\mathsf{Settle}(\Delta)$.}
 {G1.1, G1.2, G0.3, F.2, F.3, C0.5}{paper proof (not in this repository).}{S.  The
-accepted-old-block bound~$\kappa$ is a regime premise: neither the
-acceptance-relay clause of $\mathsf{Sync}$ (acceptances at $\tau\geq g$) nor
-the $\mathsf{GST}$ convention (delivery, not acceptance, of old objects)
-gives it in an abstract node run (the engine supplies $\kappa=2\Delta$,
-\S``Premises'').  Its Lean proof, at $\kappa=2\Delta$ with the original cut
+accepted-old-block bound~$\kappa$ is a regime premise: the
+acceptance-relay clause of $\mathsf{Sync}$ covers only acceptances at
+$\tau\geq g$.  For the older ones the $\mathsf{GST}$ convention and the
+forwarding rule give $\kappa=\Delta$ (\S\ref{sec:healing-top}, $\mathsf{Catch}$;
+the engine supplies $\kappa=2\Delta$, \S``Premises'').  Its Lean proof, at $\kappa=2\Delta$ with the original cut
 only, is retired with HR.3 (\S\ref{sec:lean-status}, note~4).}
 
 \dagnode{HS.1}{Effective-phase viable-witness retention}{Under the shared
@@ -1742,9 +1757,13 @@ $\tau<\bar g$, with its needed ancestry, is accepted before $\bar g+\kappa$
 by every honest node~$y$ whose $\Sigma.F$ at $\bar g+\kappa$ it extends (in an
 AC trace: $\Fr.F$).  This is the HS shared premise
 \emph{accepted-old-block catch-up}~$\kappa$.  ($\mathsf{Sync}$'s acceptance
-relay covers only $\tau\geq g$.  $\mathsf{GST}(g)$ re-delivers objects sent
-before~$g$, but a block refused for a missing parent is not delivered again.
-This is about an abstract node run; on the engine's canonical simulation
+relay covers only $\tau\geq g$.  For $\tau<g$ the $\mathsf{GST}(g)$
+convention and the forwarding rule of composition \S``Model'' give
+$\mathsf{Catch}(\Delta)$, and so $\mathsf{Catch}(2\Delta)$, under
+$\mathsf{Healthy}(g)$ and $\mathsf{NoColl}$: the forwarded block comes with
+its accepted ancestors, so its processing before $\bar g+\Delta$ gives its
+acceptance.  The nodes below keep $\mathsf{Catch}$ as a premise.
+On the engine's canonical simulation
 $\mathsf{Catch}(2\Delta)$ is supplied when every honest node is awake
 from~$\bar g$, \S``Premises''.)
 With $\kappa>2\Delta$, the nodes below hold with
@@ -1982,7 +2001,8 @@ of~$m$.}
 \dagnode{HR.3}{Reset existence}{A run node.  Assume $\mathsf{Healthy}(g)$,
 $\mathsf{Catch}(2\Delta)$, $\mathsf{Prop}^{+}(G_{\mathrm p})$ and the HS
 shared premises (\S\ref{sec:healing-service}) with $\kappa=2\Delta$ and
-$G=G_{\mathrm p}$.
+$G=G_{\mathrm p}$; these include the stock calendar and release schedule,
+without which a calendar that never signs would leave no reset.
 (a) For every $u\geq c_z$, HS.0 applies at~$u$, because
 $c_z>\bar g+8\Delta\geq\bar g+\kappa$: $\mathsf{Settle}(\Delta)$.
 (b) From every settled time~$w$, by $w+A_{\mathrm{HS}}$ either the effective
@@ -2190,8 +2210,9 @@ separate recovery obligation; the settled-phase restriction is unchanged.
 The obligations target is the endpoint of \S\ref{sec:obligations}, proved in
 Lean.  The rows it certifies are stated in \S\ref{sec:certified-rows}.
 The table below lists one node per row of the archived
-\texttt{GoldilocksTarget}.  R.1, R.2, R.7 and R.8 are live node statements,
-proved in Lean (\S\ref{sec:lean-status}).  The node statements of
+\texttt{GoldilocksTarget}.  R.2, R.7 and R.8 are live node statements,
+proved in Lean; R.1 is retired as a node statement, and its finite form is a
+proved lemma (\S\ref{sec:lean-status}).  The node statements of
 R.3--R.6 (marked~$\dagger$) were archived unproved (consensus-lean
 \texttt{archive/consensus-lean-regimes}), with their own premises and
 constants.  Of their target rows, \texttt{healedSafe} and \texttt{healthyLive} (R.3, both outputs, with
@@ -2920,14 +2941,15 @@ A1.9 & --- & retired as a milestone statement (no field of
   $D\neq\bot$ a deep-candidate source is not one of these cases\\
 A1.8 & \texttt{AC.Growing.ResultTransfer} & proved (\texttt{AC.Growing.acSteps}), per vote under
   its premises\\
-A1.6 & \texttt{Compose.HeadExtendsRecord} & proved
-  (\texttt{head\_extends\_record}), with $\mathsf{NoColl}$; the condition
-  \texttt{ServedAt} has no awake conjunct, which follows from the call\\
-A1.7 & \texttt{Compose.Inclusion} & proved (\texttt{inclusion\_sleepy}),
-  with the completed update at $t_s+6\Delta$ and $\mathsf{NoColl}$; stronger
-  than A1.7 in form: it drops $t\geq t_s+6\Delta$, awake at~$t$, awake and
-  joined at $t_s+6\Delta$ and $\mathsf{GenRoot}$, which follow from the
-  call, the update clause and the run\\
+A1.6 & --- & retired as a milestone statement; not stated in Lean.  Related
+  lemma, for a node ready at the node catch-up $18\Delta$ and a run with the
+  finite sleepy service: \texttt{Compose.Growing.ready\_read\_record\_at}, the
+  confirmed read is the block that $\AC.\latestConfirmed$ names when the frame
+  holds it, and $\Sigma.F$ otherwise\\
+A1.7 & --- & retired as a milestone statement; not stated in Lean.  For
+  proposers and readers ready at the node catch-up, inclusion is
+  \texttt{Regimes.Growing.IncludeSleepy} (R.2); A1.7's form for nodes that are
+  only awake and joined stays a paper claim\\
 G1.1 & \texttt{FG.QuorumIntersection} & proved (\texttt{fg\_safety})\\
 G1.2 & \texttt{FG.FGParams.finalization\_meets\_crossing} & proved core
   lemma, note~1\\
@@ -2971,7 +2993,7 @@ H.1, corollary & --- & not stated in Lean\\
 H.2 & --- & not stated in Lean\\
 H.2 (run) & --- & not stated in Lean\\
 HR.1 & --- & static milestone retired; separate cut, source, chain and reset facts\\
-HR.2 & \texttt{Healing.PhaseCount} & proved (\texttt{phase\_count})\\
+HR.2 & --- & retired, with its proof; not stated in Lean\\
 HR.3 & --- & retired (owner decision)\\
 HR.4 & --- & retired (owner decision)\\
 HR.5 & --- & retired (owner decision); its guarantee is G1.9 (b),
@@ -2987,9 +3009,11 @@ H.4 & \texttt{Healing.T\_heal} & the statement (available healing) is
 O.1 (node) & --- & retired (owner decision): a paper claim\\
 O.1 (target) & none & open research; not a premise of \texttt{MeetsObligations};
   the certified finality-liveness row does not need it\\
-R.1 & \texttt{Regimes.SleepySafe} & proved (\texttt{sleepy\_safe}), at
-  the node catch-up $18\Delta$; stronger than R.1: agreement holds for any
-  two honest reads, ready or not, and monotonicity needs no time-$0$ window; the prefix row is the generic
+R.1 & --- & retired as a milestone statement.  Its finite form is the lemma
+  \texttt{Regimes.Growing.sleepy\_safe\_at}, under growing faults up to a
+  time~$b$: agreement and monotonicity of the reads of nodes ready at the node
+  catch-up $18\Delta$; the certified row is row~7 of
+  \S\ref{sec:certified-rows}; the prefix row is the generic
   \texttt{Consensus.CorrectProtocol.\allowbreak sleepySafe\_prefix} (for every \texttt{CorrectProtocol}
   system: available and stable outputs, under \texttt{SyncUntil}~$b$ and
   \texttt{SleepyOn}~$[0,b]$; conclusion
