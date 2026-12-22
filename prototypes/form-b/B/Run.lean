@@ -85,7 +85,8 @@ structure Run {O : OutputSchema} (F : ProtocolFamily O) (E : Env V) where
   /-- The hash function: arbitrary, possibly with collisions; evaluated only by
   the engine. -/
   hash : (protoOf F E).Item → Nat
-  /-- The proof of membership in a role that each selected key can show for a body. -/
+  /-- The proof of membership of each key for each role and body. Any function; nodes meet only the
+  values that `membership` gives them. -/
   proof : (protoOf F E).Role → Fin (Fintype.card V) → (protoOf F E).Body → Nat
 
 variable {O : OutputSchema} {F : ProtocolFamily O} {E : Env V}
@@ -166,7 +167,9 @@ def ownKey (v : V) : Fin (Fintype.card V) := rho.key.symm v
 /-- The validator that signed an object, through the PKI. -/
 def signerOf (o : (protoOf F E).Object) : Option V := o.signer?.map rho.key
 
-/-- What node `v` can prove and check about membership: only a selected key's own proof passes. -/
+/-- What node `v` can prove and check about membership: only a selected key's own proof passes. This
+assumes that the deployed check is sound and complete; a failure of it is not among
+`BindingFailure`. -/
 def membership (v : V) : Membership (Fintype.card V) (protoOf F E).Role (protoOf F E).Body where
   own r := if rho.ownKey v ∈ rho.sel r then some (rho.proof r (rho.ownKey v)) else none
   check k r b z := decide (k ∈ rho.sel r ∧ z = rho.proof r k b)

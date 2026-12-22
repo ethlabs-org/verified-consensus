@@ -35,9 +35,9 @@ open Goldilocks
 open ModelB Blocks Shape AsChainShape
 open Model (Public)
 
-/-- How a node authenticates votes, from what it can prove and check about membership. A vote's proof
-is about its body with the proof itself left out (`0`). A check also asks that the vote data claims
-this signer and role. -/
+/-- How a node authenticates votes, from what it can prove and check about membership. A vote's
+proof is about its body with the proof itself left out (`0`). A check also asks that the vote data
+claims this signer and role. -/
 def voteAuth {n : Nat} {binding : VoteBinding}
     (m : Membership n (ShapeRole binding.Kind) Body) : VoteAuth n binding where
   check k r w z := decide (voteClaim n w = some (k, r)) && m.check k r (.vote w 0) z

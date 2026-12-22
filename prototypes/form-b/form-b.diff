@@ -1,6 +1,15 @@
 --- old/Spec/Model/Protocol.lean
 +++ new/Spec/Model/Protocol.lean
-@@ -59,12 +59,10 @@
+@@ -17,6 +17,6 @@
+ Honest code knows the public parameters `n`, `ΔAC` and `ΔFG`, its own key
+ (`init` and `restore` receive it) and its own role membership (`init` receives
+-it). It never sees other nodes' membership, the PKI, the
+-fault profile, the GST, the awake profile, the submission or relay functions, or
++it). It is not given other nodes' membership, except what `Membership.check` tells it. It never
++sees the PKI, the fault profile, the GST, the awake profile, the submission or relay functions, or
+ the hash function: the engine gives it its own and relayed transactions (at its
+ ticks) and the digests of the items it receives or signs. Dispatch is engine-side:
+@@ -59,12 +59,13 @@
  end SelSpec
  
 -/-- **Vote authentication available to a node** (installed at `init`, kept across restarts by
@@ -11,15 +20,18 @@
 -structure VoteIO (Tok Role Data : Type) (n : Nat) where
 -  check : Fin n → Role → Data → Tok → Bool
 -  own : Role → Data → Option Tok
-+/-- What a node can do about role membership: in a role it is selected for, prove its membership for
-+each body it signs; and check the proof that key `k` shows for a body in a role. It cannot ask who is
-+selected. -/
++/-- What a node can do about role membership. `own r` is `none` if the node is not selected for role
++`r`; otherwise it gives a proof of membership for any body, whether or not the node signs it.
++`check k r b z` says whether `z`, which can be any number, is the proof of selected key `k` for body
++`b` in role `r`. A check says nothing about who signed `b`. The interface does not stop a protocol
++from learning who is selected, by trying proofs. Goldilocks only checks proofs that a vote shows it,
++and ePBS never checks one. -/
 +structure Membership (n : Nat) (Role Body : Type) where
 +  own : Role → Option (Body → Nat)
 +  check : Fin n → Role → Body → Nat → Bool
  
  /-- A protocol for public parameters `pub`, with output identifiers `Out`. -/
-@@ -87,27 +85,7 @@
+@@ -87,27 +88,9 @@
    /-- Items are countable, so an injective hash exists. -/
    cntItem : Countable Item
 -  /-- Vote-authentication evidence (an abstract, copyable carrier; infinite, so distinct
@@ -45,12 +57,14 @@
 -  presented evidence (a parser, not a membership test); `none` on any other object. -/
 -  presented : Obj pub.n Role Item Body → Option ((Fin pub.n × Role × VoteData) × Token) :=
 -    fun _ => none
-+  /-- The bodies whose signer's membership the protocol checks itself (`Membership.check`). Any other
-+  object with an unselected signer never arrives (`Run.Credentials`). -/
++  /-- The bodies for which the model leaves the signer's membership to the protocol: a valid run may
++  deliver them signed by an unselected key, and nothing here makes the protocol check
++  (`Membership.check`). For every other signed object, a valid run delivers only selected signers
++  (`Run.Credentials`). -/
 +  checks : Body → Bool := fun _ => false
    /-- Who may act in each role: public, closed syntax; the run picks an
    admissible set of keys. -/
-@@ -128,7 +106,6 @@
+@@ -128,7 +111,6 @@
    emit leaves at the delivery's own time. Default: none. -/
    deliverDuties : Time → List Duty := fun _ => []
 -  /-- The initial state, given the own key, its actual role membership, and its vote
@@ -60,7 +74,7 @@
 +  init : Key pub → Membership pub.n Role Body → State
    /-- The clock update at a tick, with the node's cumulative own and relayed transactions
    so far. -/
-@@ -170,5 +147,4 @@
+@@ -170,5 +152,4 @@
  
  attribute [instance] Protocol.decRole Protocol.decItem Protocol.decBody Protocol.cntItem
 -  Protocol.decToken Protocol.infToken
@@ -68,7 +82,7 @@
  /-- `sel` is an admissible selection of `P`: admissible for every role. -/
 --- old/Spec/Model/Run.lean
 +++ new/Spec/Model/Run.lean
-@@ -115,11 +115,6 @@
+@@ -115,11 +115,7 @@
    the engine. -/
    hash : (protoOf F E).Item → Nat
 -  /-- The deployed vote-authentication mechanism, model-side and never given to a node
@@ -78,11 +92,12 @@
 -    (protoOf F E).Token
 -  verify : Fin (Fintype.card V) × (protoOf F E).Role × (protoOf F E).VoteData →
 -    (protoOf F E).Token → Bool
-+  /-- The proof of membership in a role that each selected key can show for a body. -/
++  /-- The proof of membership of each key for each role and body. Any function; nodes meet only the
++  values that `membership` gives them. -/
 +  proof : (protoOf F E).Role → Fin (Fintype.card V) → (protoOf F E).Body → Nat
  
  variable {O : OutputSchema} {F : ProtocolFamily O} {E : Env V}
-@@ -201,16 +196,13 @@
+@@ -201,16 +197,15 @@
  def signerOf (o : (protoOf F E).Object) : Option V := o.signer?.map rho.key
  
 -/-- The vote authentication a node is installed with: the run's verifier, and the run's
@@ -91,7 +106,9 @@
 -    (Fintype.card V) :=
 -  ⟨fun k r d z => rho.verify (k, r, d) z,
 -    fun r d => if rho.ownKey v ∈ rho.sel r then some (rho.issue (rho.ownKey v, r, d)) else none⟩
-+/-- What node `v` can prove and check about membership: only a selected key's own proof passes. -/
++/-- What node `v` can prove and check about membership: only a selected key's own proof passes. This
++assumes that the deployed check is sound and complete; a failure of it is not among
++`BindingFailure`. -/
 +def membership (v : V) : Membership (Fintype.card V) (protoOf F E).Role (protoOf F E).Body where
 +  own r := if rho.ownKey v ∈ rho.sel r then some (rho.proof r (rho.ownKey v)) else none
 +  check k r b z := decide (k ∈ rho.sel r ∧ z = rho.proof r k b)
@@ -108,7 +125,7 @@
  /-- The ordered candidates of duty `d`, signed with the selected node's own key
 --- old/Spec/Model/Conditions.lean
 +++ new/Spec/Model/Conditions.lean
-@@ -38,32 +38,14 @@
+@@ -38,32 +38,15 @@
  def SelValid : Prop := (protoOf F E).SelAdmits rho.sel
  
 -/-- A vote claim `(k, r, d)` is canonical: its data claims signer `k` in role `r`. -/
@@ -132,9 +149,10 @@
 -def OtherCredentials : Prop :=
 +/-- Credentials: every signed object inside a delivered object is signed by a key selected for its
 +role, faulty and compromised signers included (a compromise creates no credential the selection did
-+not give), unless its body is one whose signer the protocol checks itself (`Protocol.checks`). Each
-+nested object is classified on its own. This is the soundness of the deployed membership mechanisms
-+(a public committee list, VRF proofs, …). -/
++not give), unless its body is one for which the model leaves membership to the protocol
++(`Protocol.checks`). Each nested object is classified on its own. This is the soundness of the
++deployed membership mechanisms (a public committee list, VRF proofs, …) for the bodies that the
++protocol does not check. -/
 +def Credentials : Prop :=
    ∀ (i : Nat) (w : V) (o : (protoOf F E).Object) (t : Time),
      rho.events[i]? = some (Event.deliver w o t) →
@@ -148,14 +166,25 @@
 +      (∀ b, o'.msg = .data b → (protoOf F E).checks b = false) → k ∈ rho.sel r
  
  /-- A valid execution.
+@@ -115,6 +98,8 @@
+ 
+ /-- A failed execution binding: a delivered forgery, an unsound membership
+-credential, or an inadmissible selection. Selection is included as a deployment
+-binding, without claiming that committee admissibility itself is cryptographic.
++credential, or an inadmissible selection. For the bodies that the protocol checks itself, a failure
++of the deployed check is not among these: `Run.membership` assumes it sound and complete. Selection
++is included as a deployment binding, without claiming that committee admissibility itself is
++cryptographic.
+ `SelValid` ranges over every selection role, including slots beyond the horizon.
+ Selection is external data fixed before execution: its failure is a concrete
 --- old/Goldilocks/Family.lean
 +++ new/Goldilocks/Family.lean
 @@ -39,4 +39,12 @@
    if hn : 1 ≤ pub.n then (fun _ => (f hn (st hn)).1, (f hn (st hn)).2) else (st, none')
  
-+/-- How a node authenticates votes, from what it can prove and check about membership. A vote's proof
-+is about its body with the proof itself left out (`0`). A check also asks that the vote data claims
-+this signer and role. -/
++/-- How a node authenticates votes, from what it can prove and check about membership. A vote's
++proof is about its body with the proof itself left out (`0`). A check also asks that the vote data
++claims this signer and role. -/
 +def voteAuth {n : Nat} {binding : VoteBinding}
 +    (m : Membership n (ShapeRole binding.Kind) Body) : VoteAuth n binding where
 +  check k r w z := decide (voteClaim n w = some (k, r)) && m.check k r (.vote w 0) z

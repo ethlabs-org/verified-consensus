@@ -1,0 +1,109 @@
+--- old/Challenge.lean
++++ new/Challenge.lean
+@@ -28,6 +28,7 @@
+ /-- On every run that respects the schedule and sleep rules: the whole property table of that run,
+-or a signature forgery, a credential failure or an inadmissible selection. A hash collision excuses
+-only the rows that name it. The selection covers every role, slots beyond the horizon included, and
+-is fixed before execution; its failure need not be observed. That the regimes occur is part of
+-`goldilocksCorrect`, not of this statement. -/
++or a signature forgery, a message other than a head vote from an unselected signer, or an
++inadmissible selection. The check of a head vote's membership proof is assumed reliable. A hash
++collision excuses only the rows that name it. The selection covers every role, slots beyond the
++horizon included, and is fixed before execution; its failure need not be observed. That the regimes
++occur is part of `goldilocksCorrect`, not of this statement. -/
+ theorem Consensus.Goldilocks.goldilocksCorrectWithExcuses : Consensus.Goldilocks.GoldilocksCorrectWithExcuses := sorry
+--- old/ConsensusLean/Instances/Goldilocks/Statements/Obligations.lean
++++ new/ConsensusLean/Instances/Goldilocks/Statements/Obligations.lean
+@@ -277,5 +277,7 @@
+ /-- **Goldilocks is correct or a binding fails**: on every run that respects the schedule and sleep
+-rules (`StructuralValid`), the whole property table holds, or a signature was forged, a membership
+-credential failed, or the selection is inadmissible (`BindingFailure`). A hash collision excuses
+-only the rows of the table that name it. The selection covers every role, slots beyond the horizon
++rules (`StructuralValid`), the whole property table holds, or a signature was forged, a message
++other than a head vote was delivered from an unselected signer, or the selection is inadmissible
++(`BindingFailure`). A failed check of a head vote's membership proof is not in this list: the model
++assumes the check reliable (`Run.membership`). A hash collision excuses only the rows of the table
++that name it. The selection covers every role, slots beyond the horizon
+ included, and is fixed before execution, so its failure need not be an observed event. -/
+--- old/docs/decisions.md
++++ new/docs/decisions.md
+@@ -226,3 +226,4 @@
+   It can sign objects that claim an earlier slot or role, since the claimed slot is not the signing time.
+-  `Unforgeable` binds a signer honest at the delivery time, and `Credentials` binds every key, compromised or not.
++  `Unforgeable` binds a signer honest at the delivery time, and membership (`Credentials`, or the protocol's own
++  check) binds every key, compromised or not.
+   No forward security and no corruption delay are modelled. A delay would need corruption requests as well as
+@@ -662,6 +663,7 @@
+   and leaves every other body in its duty's role. Reasons: this is the per-candidate historical role, so
+-  a vote's signature binds its slot's committee whatever its release time, and `Credentials` forces every signer,
+-  faulty ones included, to be selected for the role it claims; poll scheduling and release order stay those of
+-  the population binding. Restricting `candidateRole` to duty roles was rejected: the population vote role is
+-  `.poll`, which is not a duty role, and `Credentials` already ties every claimed role to the signer's selection.
++  a vote's signature binds its slot's committee whatever its release time, and a node accepts a vote only with
++  the proof that its signer, faulty or not, is selected for the role it claims (`Run.membership`); poll scheduling
++  and release order stay those of the population binding. Restricting `candidateRole` to duty roles was rejected: the population vote role is
++  `.poll`, which is not a duty role, and the membership proof already ties the vote's claimed role to its signer's
++  selection.
+ - **The `mayVote` gate.** `ACState.mayVote s` is the node's own permission to vote in slot `s`. For a committee
+--- old/docs/definition.md
++++ new/docs/definition.md
+@@ -744,3 +744,7 @@
+   a key selected for its role, faulty signers included
+-  (`Run.selected_of_observed`). Signatures bind their role.
++  (`Run.selected_of_observed`), except bodies for which the protocol checks
++  membership itself (`Protocol.checks`; in Goldilocks, head votes). A valid run may
++  deliver those from an unselected signer. The node's check of a membership
++  proof passes exactly the proofs of selected signers (`Run.membership`).
++  Signatures bind their role.
+ - **No slashing protection in the engine.** The engine releases whatever
+@@ -800,3 +804,6 @@
+ - **Credentials:** the deployed membership mechanism is sound for the
+-  selection.
++  selection, for every message that the protocol does not check itself.
++- **Membership proofs:** the proof of a selected signer always passes a node's
++  check, and nothing else does. This is part of the run (`Run.membership`), not
++  a premise, so no statement covers its failure.
+ - **Signatures:** unforgeable, binding key and role.
+--- old/docs/goldilocks-mapping.md
++++ new/docs/goldilocks-mapping.md
+@@ -44,3 +44,4 @@
+ run premises. On each such run, the complete behaviour table holds on that single run, or there is
+-a signature forgery, a credential failure, or an inadmissible selection. An observed hash collision
++a signature forgery, a message other than a head vote from an unselected signer, or an inadmissible
++selection. The check of a head vote's membership proof is assumed reliable. An observed hash collision
+ excuses only `Holds` rows, never `HoldsAlways` rows (non-framing, nesting and final monotonicity).
+--- old/README.md
++++ new/README.md
+@@ -67,3 +67,3 @@
+ - `MeetsObligations`: Goldilocks meets the obligations at every vote binding, including the outage and sleepy claims;
+-- `GoldilocksCorrectWithExcuses`: on every run that respects the schedule and sleep rules, the property table holds or a binding failed (forgery, credential failure, inadmissible selection);
++- `GoldilocksCorrectWithExcuses`: on every run that respects the schedule and sleep rules, the property table holds or a binding failed (a forgery, a message other than a head vote from an unselected signer, an inadmissible selection); the check of a head vote's membership proof is assumed reliable;
+ - `ObligationsSufficient`: every chain shape that meets the obligations (`ShapeObligations`) is correct;
+--- old/Solution.lean
++++ new/Solution.lean
+@@ -53,5 +53,6 @@
+ 
+-/-- Goldilocks' full per-run behaviour, or a forgery, credential failure or
+-inadmissible selection. Collisions excuse only `Holds`, never `HoldsAlways` rows;
+-conviction and view monotonicity remain global. Selection checks every role,
++/-- Goldilocks' full per-run behaviour, or a forgery, a message other than a
++head vote from an unselected signer, or an inadmissible selection. The check of a
++head vote's membership proof is assumed reliable. Collisions excuse only `Holds`,
++never `HoldsAlways` rows; conviction and view monotonicity remain global. Selection checks every role,
+ including slots beyond the horizon, in data fixed before execution, not only
+--- old/TRUST.md
++++ new/TRUST.md
+@@ -155,3 +155,4 @@
+ 
+-Model adequacy assumes one-key-per-validator PKI, sound membership credentials, unforgeable
++Model adequacy assumes one-key-per-validator PKI, sound membership credentials, a reliable check of
++membership proofs, unforgeable
+ key/role-binding signatures, the stated delivery service
+@@ -159,2 +160,7 @@
+ restart/tick/delivery event order and restarts at wakes, and hash collision resistance.
++A node's check of a membership proof (in Goldilocks, the proof on a head vote) is assumed reliable: the proof of a
++selected signer always passes, and nothing else does. This is built into the model (`Run.membership`), so no headline
++mentions it: the per-run headlines do not list a failed check among the failures that excuse a run, and say nothing
++about a deployment in which the check can fail.
++
+ All-knowing adversary whose set of compromised validators grows (`EnvPoint.faultyAt`, monotone): a compromise is

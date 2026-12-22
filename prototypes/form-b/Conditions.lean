@@ -39,9 +39,10 @@ def SelValid : Prop := (protoOf F E).SelAdmits rho.sel
 
 /-- Credentials: every signed object inside a delivered object is signed by a key selected for its
 role, faulty and compromised signers included (a compromise creates no credential the selection did
-not give), unless its body is one whose signer the protocol checks itself (`Protocol.checks`). Each
-nested object is classified on its own. This is the soundness of the deployed membership mechanisms
-(a public committee list, VRF proofs, …). -/
+not give), unless its body is one for which the model leaves membership to the protocol
+(`Protocol.checks`). Each nested object is classified on its own. This is the soundness of the
+deployed membership mechanisms (a public committee list, VRF proofs, …) for the bodies that the
+protocol does not check. -/
 def Credentials : Prop :=
   ∀ (i : Nat) (w : V) (o : (protoOf F E).Object) (t : Time),
     rho.events[i]? = some (Event.deliver w o t) →
@@ -96,8 +97,10 @@ structure StructuralValid : Prop where
     Wakes E v t → Event.restart v t ∈ rho.events
 
 /-- A failed execution binding: a delivered forgery, an unsound membership
-credential, or an inadmissible selection. Selection is included as a deployment
-binding, without claiming that committee admissibility itself is cryptographic.
+credential, or an inadmissible selection. For the bodies that the protocol checks itself, a failure
+of the deployed check is not among these: `Run.membership` assumes it sound and complete. Selection
+is included as a deployment binding, without claiming that committee admissibility itself is
+cryptographic.
 `SelValid` ranges over every selection role, including slots beyond the horizon.
 Selection is external data fixed before execution: its failure is a concrete
 fact about the run data, not necessarily an observed event. -/

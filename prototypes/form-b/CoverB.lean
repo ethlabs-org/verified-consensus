@@ -349,16 +349,18 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
 noncomputable abbrev io (ep : EpbsParams) : IO (epbsFamily ep) := fun _ _ =>
   ⟨fun _ _ d _ => d.elim, fun _ d => d.elim⟩
 
-/-- **ePBS**: the same, with any proofs. -/
+/-- **ePBS, every parameter set**: a valid run today is valid in form B, with the same events, states,
+messages, reads and views, whatever the proofs. -/
 theorem cover {ep : EpbsParams} (r : Run (epbsFamily ep) E) (hv : r.ExecutionValid) (proof) :
     let n := runB (io := io ep) r proof
-    n.ExecutionValid ∧ (∀ i v, n.stateBefore i v = nd (r.stateBefore i v)) ∧ n.log = r.log ∧
+    n.ExecutionValid ∧ n.events = r.events ∧ (∀ i v, n.stateBefore i v = nd (r.stateBefore i v)) ∧
+      (∀ i, n.releasesAt i = r.releasesAt i) ∧ n.log = r.log ∧
       (∀ g v i, n.readIdx g v i = r.readIdx g v i) ∧ ∀ v i, n.ViewIdx v i = r.ViewIdx v i :=
   have hio : ∀ v, io ep (pubOf E) ((runB (io := io ep) r proof).membership v) = r.voteIO v := fun v =>
     congr (congrArg VoteIO.mk (funext fun _ => funext fun _ => funext fun d => d.elim))
       (funext fun _ => funext fun d => d.elim)
   have ho := observed_eq r proof hio
-  ⟨valid_eq r _ hio hv, states_eq r _ hio, ho.2.2, ho.1, ho.2.1⟩
+  ⟨valid_eq r _ hio hv, rfl, states_eq r _ hio, releases_eq r _ hio, ho.2.2, ho.1, ho.2.1⟩
 
 theorem family_eq (ep : EpbsParams) :
     Consensus.EpbsGoldilocksB.epbsFamily ep = convF (epbsFamily ep) (io ep) := by

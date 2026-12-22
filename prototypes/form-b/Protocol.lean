@@ -16,8 +16,8 @@ whose duty acts at the proposal time, and blocks are items of the protocol.
 
 Honest code knows the public parameters `n`, `ΔAC` and `ΔFG`, its own key
 (`init` and `restore` receive it) and its own role membership (`init` receives
-it). It never sees other nodes' membership, the PKI, the
-fault profile, the GST, the awake profile, the submission or relay functions, or
+it). It is not given other nodes' membership, except what `Membership.check` tells it. It never
+sees the PKI, the fault profile, the GST, the awake profile, the submission or relay functions, or
 the hash function: the engine gives it its own and relayed transactions (at its
 ticks) and the digests of the items it receives or signs. Dispatch is engine-side:
 a candidate is signed only if the key is selected for both the duty and candidate roles.
@@ -58,9 +58,12 @@ def Admits : SelSpec n → Finset (Fin n) → Prop
 
 end SelSpec
 
-/-- What a node can do about role membership: in a role it is selected for, prove its membership for
-each body it signs; and check the proof that key `k` shows for a body in a role. It cannot ask who is
-selected. -/
+/-- What a node can do about role membership. `own r` is `none` if the node is not selected for role
+`r`; otherwise it gives a proof of membership for any body, whether or not the node signs it.
+`check k r b z` says whether `z`, which can be any number, is the proof of selected key `k` for body
+`b` in role `r`. A check says nothing about who signed `b`. The interface does not stop a protocol
+from learning who is selected, by trying proofs. Goldilocks only checks proofs that a vote shows it,
+and ePBS never checks one. -/
 structure Membership (n : Nat) (Role Body : Type) where
   own : Role → Option (Body → Nat)
   check : Fin n → Role → Body → Nat → Bool
@@ -84,8 +87,10 @@ structure Protocol (pub : Public) (Out : Type) : Type 1 where
   decBody : DecidableEq Body
   /-- Items are countable, so an injective hash exists. -/
   cntItem : Countable Item
-  /-- The bodies whose signer's membership the protocol checks itself (`Membership.check`). Any other
-  object with an unselected signer never arrives (`Run.Credentials`). -/
+  /-- The bodies for which the model leaves the signer's membership to the protocol: a valid run may
+  deliver them signed by an unselected key, and nothing here makes the protocol check
+  (`Membership.check`). For every other signed object, a valid run delivers only selected signers
+  (`Run.Credentials`). -/
   checks : Body → Bool := fun _ => false
   /-- Who may act in each role: public, closed syntax; the run picks an
   admissible set of keys. -/
