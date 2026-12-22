@@ -6,7 +6,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Finali
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Settle
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Ready
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FrameSourceGeometry
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FrameGeometry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.WeakBase
 import ConsensusLean.Lemmas.Tactic.Linarith
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Geo
