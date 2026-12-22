@@ -40,8 +40,26 @@ theorem eI_start {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) (x
     (hp : U.pending = (Reads.atCut r x i).pending) (hk : U.key = (Reads.atCut r x i).key)
     (hro : roles U = roles (Reads.atCut r x i)) :
     EI r.2 x ⟨U, S⟩ := by
-  -- STUB M2
-  sorry
+  have hW := wCut_iff.mp (wcut_atCut r hv x i)
+  have hP := (pendingOK_iff _).mp (pendingOK_atCut hv x i).1
+  have hMI : MI (r.2.stateBefore i x).seen (Reads.atCut r x i) :=
+    (mi_iff _ _).mpr ⟨hW.1, hW.2.1, fun e he => by
+      rcases hP e he with h | h
+      · obtain ⟨j, _, _, _, hj, -⟩ := h; exact ⟨j, hj⟩
+      · obtain ⟨j, -, hj, -⟩ := (stale_iff _ _).mp h; exact ⟨j, hj⟩⟩
+  have hMI' := hMI.mono hS
+  obtain ⟨hh, hpt⟩ := roles_atCut r x i
+  have hro' := (roles_eq U).symm.trans (hro.trans (roles_eq _))
+  refine (eI_iff r.2 x _).mpr ⟨?_, hk.trans (FGProjection.RunCuts.key_stateBefore r.2
+    (by exact (r.2.ownKey x).pos) i x),
+    fun s hs' => ?_, fun s hs' => ?_, localDuty_selected hv x⟩
+  · exact hMI'.keep (fun z hz => Or.inl (hs z hz)) hq (fun e he => Or.inl (hp ▸ he))
+  · have h1 := (congrFun (congrArg Prod.fst hro') s).symm.trans hs'
+    rw [hh] at h1
+    exact of_decide_eq_true h1
+  · have h1 := (congrFun (congrArg Prod.snd hro') s).symm.trans hs'
+    rw [hpt] at h1
+    exact of_decide_eq_true h1
 
 /-- **An honest send or admission is published in its event** by an object the node signs. -/
 theorem event_pub {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) {x : V} {i : Nat}
