@@ -87,7 +87,7 @@ of the run's committees `voteK` from `r` through `b` (their committee facts are 
 `voteK_facts`). `t₁` is the later of the record cover's start and
 the drain `t_{r+k}`; both are at least `8Δ + 1` before the heal point (`handover_seed_cover_at`),
 and `t₁` does not depend on `b`. -/
-theorem handover_invariant_at [S.Stock]
+theorem handover_invariant_at
     (Q : HealthyPreparationQueryAt S A V) (h0 : 0 ≤ Q.heal)
     (hb : Q.heal ≤ Q.bound)
     (hp : (Sys (goldilocks S) V).prog
