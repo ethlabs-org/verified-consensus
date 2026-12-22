@@ -32,6 +32,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # A frozen viable witness at a cast
 
@@ -385,20 +386,8 @@ theorem cast_high_of_highAt (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSyst
 theorem cast_fg_honest_quorum {g aR z : Time} {u : Nat} (hD : DrainedAt ep r g aR u z)
     (v : V) (j : Nat) :
     {k : Fin (Fintype.card V) | r.2.point.HonestAt (r.2.key k) r.2.horizon}ᶜ.ncard <
-      (params (Reads.atCut r v j)).toParams.fg.q := by
-  have he : {k : Fin (Fintype.card V) | r.2.point.HonestAt (r.2.key k) r.2.horizon}ᶜ =
-      r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-    ext k
-    simp [EnvPoint.HonestAt]
-  have hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V := hD.2.2.1.2.1.1
-  have hf' : 3 * r.2.point.faultCount r.2.horizon < Fintype.card V := by
-    exact_mod_cast (show (3 : ℚ) * r.2.point.faultCount r.2.horizon < Fintype.card V by
-      linarith only [hf])
-  rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective, Set.ncard_coe_finset]
-  · change r.2.point.faultCount r.2.horizon < (2 * Fintype.card V + 2) / 3
-    omega
-  · rw [r.2.key.surjective.range_eq]
-    exact Set.subset_univ _
+      (params (Reads.atCut r v j)).toParams.fg.q :=
+  (healthy_fgShareBudget hD.2.2.1).meet.honestKeys
 
 /-- A released FG row in the half-open first delta of a slot was signed at its start. -/
 theorem fg_release_time_eq_slot_start {v : V} {i s : Nat} {t : Time}

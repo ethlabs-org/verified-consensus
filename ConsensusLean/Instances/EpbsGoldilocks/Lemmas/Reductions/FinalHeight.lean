@@ -24,6 +24,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # Suppliers for the fixed-anchor final height advance
 
@@ -481,14 +482,7 @@ theorem final_height_of_drained_targets {g a z v : Time} {u y i p e B Pr}
   have ⟨_, _, _, ⟨hnet, _, _, _, _, _⟩, _, hz⟩ := dr
   let H : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
   let S : Finset (Fin (Fintype.card V)) := H.toFinset
-  have hcard : Hᶜ.ncard = r.2.point.faultCount r.2.horizon := by
-    have heq : Hᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-      ext k
-      simp [H, EnvPoint.HonestAt]
-    rw [heq, Set.ncard_preimage_of_injective_subset_range r.2.key.injective, Set.ncard_coe_finset]
-    · rfl
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
+  have hcard : Hᶜ.ncard = r.2.point.faultCount r.2.horizon := honestKeys_compl_ncard r _
   have hncard : H.ncard + Hᶜ.ncard = Fintype.card V := by
     rw [Set.ncard_add_ncard_compl, Nat.card_eq_fintype_card, Fintype.card_fin]
   have hfault : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V :=

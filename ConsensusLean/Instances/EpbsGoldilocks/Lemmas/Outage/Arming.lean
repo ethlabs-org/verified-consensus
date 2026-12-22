@@ -40,6 +40,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 set_option linter.style.longFile 2800
 
@@ -1763,17 +1764,10 @@ theorem outage_fg_viable_of_live_fast (clean : CleanRun r) {T b₀ b₁ : Time}
   intro st hP hp hW hF hWP
   have hr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v i)).1
   have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r clean.1
-  let t := r.2.cutTime i
-  let H : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) t}
-  have hq : Hᶜ.ncard < (Family.params (Reads.atCut r v i)).toParams.fg.q := by
-    have he : Hᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt t) : Set V) := by
-      ext k
-      simp [H, EnvPoint.HonestAt]
-    rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective, Set.ncard_coe_finset]
-    · exact outage_fg_faults_lt hout (hl.cutTime_mono 0 i (Nat.zero_le _) hi.1)
-        (hl.cutTime_le_horizon i hi.1)
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
+  have hq : ({k | r.2.point.HonestAt (r.2.key k) (r.2.cutTime i)} :
+      Set (Fin (Fintype.card V)))ᶜ.ncard < (Family.params (Reads.atCut r v i)).toParams.fg.q :=
+    (outage_fgMeetBudget hout (hl.cutTime_mono 0 i (Nat.zero_le _) hi.1)
+      (hl.cutTime_le_horizon i hi.1)).honestKeys
   refine ProtocolBlocks.mem_viableTree_of_line hr hq 0 (fun Y hY a ha hon _ E hE he => ?_)
     hW hF hWP (Goldilocks.Store.entry_input hr W.root).1
   rcases outage_held_row_pending_compatible clean hi.1 locks hY ha hon with h | h

@@ -37,6 +37,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 set_option linter.style.longFile 2200
 
@@ -318,21 +319,8 @@ private theorem healthy_deadline_le {g τ δ : Time} (hh : HealthyRun r g) :
 
 private theorem healthy_horizon_below_intersection {g : Time} (hh : HealthyRun r g) :
     ({v | r.2.point.HonestAt (r.2.key v) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
-      2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V := by
-  have he : ({v | r.2.point.HonestAt (r.2.key v) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ =
-      r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-    ext v
-    simp [EnvPoint.HonestAt]
-  rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective, Set.ncard_coe_finset]
-  · have hf : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V :=
-      hh.2.2.2.1.1
-    have hb : 3 * r.2.point.faultCount r.2.horizon < Fintype.card V := by
-      exact_mod_cast (show (3 : ℚ) * r.2.point.faultCount r.2.horizon < Fintype.card V by
-        linarith only [hf])
-    change r.2.point.faultCount r.2.horizon < _
-    omega
-  · rw [r.2.key.surjective.range_eq]
-    exact Set.subset_univ _
+      2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V :=
+  (fgShareBudget_of_faultCount hh.2.2.2.1.1).honestKeys
 
 open Goldilocks FGProjection.RunCuts in
 /-- A close store below the anchor's seed height has its finalized tip on the
@@ -1493,20 +1481,8 @@ theorem close_viable_or_higher_report {g a : Time} (hreset : IsReset r g a)
   · exact Or.inl hv
   obtain ⟨W, hW, hcross⟩ := hW
   let H : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
-  have hcard : Hᶜ.ncard = r.2.point.faultCount r.2.horizon := by
-    have he : Hᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-      ext k
-      simp [H, EnvPoint.HonestAt]
-    rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective, Set.ncard_coe_finset]
-    · rfl
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
-  have hq : Hᶜ.ncard < (Family.params (Reads.atCut r y i)).toParams.fg.q := by
-    have hb : 3 * r.2.point.faultCount r.2.horizon < Fintype.card V := by
-      exact_mod_cast (show (3 : ℚ) * r.2.point.faultCount r.2.horizon < Fintype.card V by
-        linarith only [hfault])
-    change Hᶜ.ncard < (2 * Fintype.card V + 2) / 3
-    omega
+  have hq : Hᶜ.ncard < (Family.params (Reads.atCut r y i)).toParams.fg.q :=
+    (fgShareBudget_of_faultCount hfault).meet.honestKeys
   obtain ⟨C, hC, row, hrow, hx, hh, T, hT, hTr⟩ :=
     crossing_row (reachable_fgBeforeCall (r := r) y i p) hW hq (by omega) hcross
   have hx : r.2.point.HonestAt (r.2.key row.val) r.2.horizon := hx

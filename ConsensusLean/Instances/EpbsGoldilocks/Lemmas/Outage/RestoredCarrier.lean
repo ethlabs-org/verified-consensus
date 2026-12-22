@@ -30,6 +30,7 @@ import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 public section
 
@@ -202,15 +203,9 @@ private theorem restored_terminal_support (clean : CleanRun r) {T b₀ b₁ : Ti
   have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r clean.1
   let t := r.2.cutTime (i + 1)
   let H : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) t}
-  have hq : Hᶜ.ncard < (params (Reads.atCut r y i)).toParams.fg.q := by
-    have he : Hᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt t) : Set V) := by
-      ext k
-      simp [H, EnvPoint.HonestAt]
-    rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective, Set.ncard_coe_finset]
-    · exact outage_fg_faults_lt hout (hl.cutTime_mono 0 (i + 1) (Nat.zero_le _) hi.1)
-        (hl.cutTime_le_horizon (i + 1) hi.1)
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
+  have hq : Hᶜ.ncard < (params (Reads.atCut r y i)).toParams.fg.q :=
+    (outage_fgMeetBudget hout (hl.cutTime_mono 0 (i + 1) (Nat.zero_le _) hi.1)
+      (hl.cutTime_le_horizon (i + 1) hi.1)).honestKeys
   have hrows : ∀ Y ∈ st.tree, ∀ row ∈ Y.fgPayload, row.val ∈ H → 0 < row.h →
       ∀ E ∈ st.tree, E.root = row.T → st.Anc E B ∨
         ∃ C ∈ st.tree, ChildBinds B C a.status ∧ st.Anc C E := by

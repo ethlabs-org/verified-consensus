@@ -13,6 +13,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RunFrame
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # A status child of `b` in the domain at a read without a slot bound
 
@@ -39,25 +40,8 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 theorem drained_faulty_lt_q {g a : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g a u z)
     (L : Family.Local ep (Model.pubOf r.1)) :
     ({x | r.2.point.HonestAt (r.2.key x) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
-      (Family.params L).toParams.fg.q := by
-  let Hs : Set (Fin (Fintype.card V)) := {x | r.2.point.HonestAt (r.2.key x) r.2.horizon}
-  have he : Hsᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-    ext x
-    simp [Hs, EnvPoint.HonestAt]
-  have hc : Hsᶜ.ncard = r.2.point.faultCount r.2.horizon := by
-    rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective,
-      Set.ncard_coe_finset]
-    · rfl
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
-  have hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V :=
-    hD.2.2.1.2.1.1
-  have hf' : 3 * r.2.point.faultCount r.2.horizon < Fintype.card V := by
-    exact_mod_cast (show (3 : ℚ) * r.2.point.faultCount r.2.horizon < Fintype.card V by
-      linarith only [hf])
-  change Hsᶜ.ncard < (2 * Fintype.card V + 2) / 3
-  rw [hc]
-  omega
+      (Family.params L).toParams.fg.q :=
+  (healthy_fgShareBudget hD.2.2.1).meet.honestKeys
 
 /-- **The store-level case split** behind `viable_line_at_read`: in a reachable store with fewer
 than `q` faulty validators, where every honest attestation above `H` names a block at or below

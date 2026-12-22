@@ -35,6 +35,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
 import ConsensusLean.ProtocolBlocks.Lemmas.Outage.Window
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 public section
 
@@ -213,15 +214,9 @@ theorem outage_reader_terminal_support {T b₀ b₁ t : Time} {y : V} {a : Node}
   have hr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y k)).1
   have htrace := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r clean.1
   let H : Set (Fin (Fintype.card V)) := {i | r.2.point.HonestAt (r.2.key i) (r.2.cutTime k)}
-  have hq : Hᶜ.ncard < (Family.params L).toParams.fg.q := by
-    have he : Hᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt (r.2.cutTime k)) : Set V) := by
-      ext i
-      simp [H, EnvPoint.HonestAt]
-    rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective, Set.ncard_coe_finset]
-    · exact outage_fg_faults_lt hout (htrace.cutTime_mono 0 k (Nat.zero_le _) hi.1)
-        (htrace.cutTime_le_horizon k hi.1)
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
+  have hq : Hᶜ.ncard < (Family.params L).toParams.fg.q :=
+    (outage_fgMeetBudget hout (htrace.cutTime_mono 0 k (Nat.zero_le _) hi.1)
+      (htrace.cutTime_le_horizon k hi.1)).honestKeys
   have hcoh := heldBlocks_coherent clean.1 clean.2
   have hsub {Z} (hZ : Z ∈ st.tree) := honestBlocks_of_cut clean.1 hi hZ
   have ha : a = ⟨B.root, a.status⟩ := congrArg (fun root => Node.mk root a.status) hBr.symm

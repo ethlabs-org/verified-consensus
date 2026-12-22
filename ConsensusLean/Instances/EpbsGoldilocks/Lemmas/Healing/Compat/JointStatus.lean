@@ -9,6 +9,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # The finalized case of a carried status, for high sources (`StatusFinalCase`)
 
@@ -136,30 +137,13 @@ theorem statusFinal_at_cast_of_attSources (hv : (epbsSystem ep V).Valid r)
     · exact absurd ⟨eraseBlock R, hfr ▸ ⟨R, ⟨hRst, h⟩, rfl⟩, hRr⟩ hin
   -- fewer than `2q − n`, so fewer than `q`, validators are faulty at the horizon
   let Hs : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
-  have hf' : 3 * r.2.point.faultCount r.2.horizon < Fintype.card V := by
-    exact_mod_cast (show (3 : ℚ) * r.2.point.faultCount r.2.horizon < Fintype.card V by
-      linarith only [hf])
-  have hc' : Hsᶜ.ncard = r.2.point.faultCount r.2.horizon := by
-    have he : Hsᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-      ext k
-      simp [Hs, EnvPoint.HonestAt]
-    rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective,
-      Set.ncard_coe_finset]
-    · rfl
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
   have hV : Hsᶜ.ncard <
       2 * (Family.params (Reads.atCut r (r.2.key c.signer) (j + 1))).toParams.fg.q -
-        (Family.params (Reads.atCut r (r.2.key c.signer) (j + 1))).toParams.n := by
-    rw [hc']
-    change r.2.point.faultCount r.2.horizon <
-      2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V
-    omega
+        (Family.params (Reads.atCut r (r.2.key c.signer) (j + 1))).toParams.n :=
+    (fgShareBudget_of_faultCount hf).honestKeys
   have hqq : Hsᶜ.ncard <
-      (Family.params (Reads.atCut r (r.2.key c.signer) (j + 1))).toParams.fg.q := by
-    rw [hc']
-    change r.2.point.faultCount r.2.horizon < (2 * Fintype.card V + 2) / 3
-    omega
+      (Family.params (Reads.atCut r (r.2.key c.signer) (j + 1))).toParams.fg.q :=
+    (fgShareBudget_of_faultCount hf).meet.honestKeys
   -- the source's beacon is high, at an honest holder's cut
   obtain ⟨x, i, hi, hx, X, hX, hXr, hXh⟩ := highAt_iff.mp hL
   have hheld : ∀ (w : V) (k : Nat), (Reads.atCut r w k).node.fg.tree ⊆ HeldBlocks r :=

@@ -12,6 +12,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # The finalized case of a healed confirmation's status carry -/
 
@@ -93,33 +94,17 @@ theorem cast_floor_source (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     rw [hFr, hfr]
     rfl
   let Hs : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
-  have hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V := hD.2.2.1.2.1.1
-  have hf' : 3 * r.2.point.faultCount r.2.horizon < Fintype.card V := by
-    exact_mod_cast (show (3 : ℚ) * r.2.point.faultCount r.2.horizon < Fintype.card V by linarith)
-  have hcard : Hsᶜ.ncard = r.2.point.faultCount r.2.horizon := by
-    have he : Hsᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-      ext k
-      simp [Hs, EnvPoint.HonestAt]
-    rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective, Set.ncard_coe_finset]
-    · rfl
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
   have hqcard : Hsᶜ.ncard <
-      (Family.params (Reads.atCut r (r.2.key c.signer) (j + 1))).toParams.fg.q := by
-    rw [hcard]
-    change r.2.point.faultCount r.2.horizon < (2 * Fintype.card V + 2) / 3
-    omega
+      (Family.params (Reads.atCut r (r.2.key c.signer) (j + 1))).toParams.fg.q :=
+    (healthy_fgShareBudget hD.2.2.1).meet.honestKeys
   have hHalf := committeeHonestHalf_of_healthy_gst hv hD.2.2.1
     (g_le_floor g (4 * r.1.ΔAC) (Int.mul_pos (by decide) r.1.ΔAC_pos))
   by_cases hhigh : resetHeight r g + 1 ≤ st.hj
   swap
   · have hV : Hsᶜ.ncard <
         2 * (Family.params (Reads.atCut r (r.2.key c.signer) (j + 1))).toParams.fg.q -
-          Fintype.card V := by
-      rw [hcard]
-      change r.2.point.faultCount r.2.horizon <
-        2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V
-      omega
+          Fintype.card V :=
+      (healthy_fgShareBudget hD.2.2.1).honestKeys
     obtain ⟨l, k, hl, hk, hkz, -, hlu⟩ := highSeed_of_drained_held hv hnc hD hHalf
     obtain ⟨x, i, hi, hx, X, hX, hXr, hXh⟩ := highAt_iff.mp (highLock_iff.mp hl).2
     have hR₂ := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r x i)).1

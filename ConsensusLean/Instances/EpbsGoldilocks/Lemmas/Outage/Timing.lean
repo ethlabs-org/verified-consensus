@@ -11,6 +11,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.PendingRun
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Laws
 import Mathlib.Tactic.Ring
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudgetCount
 
 public section
 
@@ -633,27 +634,8 @@ theorem outage_fg_quorum_holder_of_charged (h : OutagePolicy r T b₀ b₁) {t :
 including at cuts without a C1 committee bound for the attesting signers. -/
 theorem outage_fg_faults_lt (h : OutagePolicy r T b₀ b₁) {t : Time}
     (ht : 0 ≤ t) (horizon : t ≤ r.2.horizon) :
-    (r.2.point.faultyAt t).card < (2 * Fintype.card V + 2) / 3 := by
-  classical
-  let p := r.2.point
-  let q := p.retain (p.lookAhead (5 * r.1.ΔAC) t)
-  have hready := (h.2.2.1 t ht horizon).readyAbove (by change 0 ≤ (1 : ℚ) / 2; norm_num)
-  let c := max ((epbsSystem ep V).cDur (epbsContract ep) r)
-    (((epbsContract ep).params.η : Time) * r.1.ΔAC - 1)
-  change (1 / 2 : ℚ) * (((q.readyAt c t).card : ℚ) + (q.faultyAt t).card) <
-    ((q.readyAt c t).card : ℚ) at hready
-  have hfr : (q.faultyAt t).card < (q.readyAt c t).card := by
-    exact_mod_cast (show ((q.faultyAt t).card : ℚ) < (q.readyAt c t).card by linarith)
-  have hdis : Disjoint (q.readyAt c t) (q.faultyAt t) := Finset.disjoint_left.mpr fun v hv =>
-    (Finset.mem_filter.mp (show v ∈ Finset.univ.filter (fun v => q.Ready c v t) from hv)).2.1
-  have hsum : (q.readyAt c t).card + (q.faultyAt t).card ≤ Fintype.card V := by
-    rw [← Finset.card_union_of_disjoint hdis]
-    exact Finset.card_le_univ _
-  have htq : t ≤ p.lookAhead (5 * r.1.ΔAC) t :=
-    le_min (le_add_of_nonneg_right (by have := r.1.ΔAC_pos; positivity)) horizon
-  have hf : (p.faultyAt t).card ≤ (q.faultyAt t).card := Finset.card_le_card (p.faultyAt_mono htq)
-  change (p.faultyAt t).card < _
-  omega
+    (r.2.point.faultyAt t).card < (2 * Fintype.card V + 2) / 3 :=
+  FGBudget.outage_faultCount_lt h ht horizon
 
 /-- An FG-size quorum contains a signer honest at the observation time. -/
 theorem outage_fg_quorum_honest (h : OutagePolicy r T b₀ b₁) {t : Time}

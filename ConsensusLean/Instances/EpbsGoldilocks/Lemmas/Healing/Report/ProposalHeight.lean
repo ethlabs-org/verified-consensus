@@ -29,6 +29,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 public section
 
@@ -245,15 +246,9 @@ private theorem proposal_read_finalized_viable_tree {ep : EpbsParams} {V : Type}
   have hco := held_coherent r hc.1 hc.2 (S := HeldBlocks r) subset_rfl
   have hsub : st.tree ⊆ HeldBlocks r := fun _ h => mem_heldBlocks.mpr ⟨y, i, h⟩
   let H : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) (evtTime r i)}
-  have he : Hᶜ = r.2.key ⁻¹' (↑(r.2.point.faultyAt (evtTime r i)) : Set V) := by
-    ext k
-    simp [H, EnvPoint.HonestAt]
   have hf : Hᶜ.ncard <
-      2 * (params (Reads.atCut r y i)).toParams.fg.q - Fintype.card V := by
-    rw [he, Set.ncard_preimage_of_injective_subset_range r.2.key.injective, Set.ncard_coe_finset]
-    · exact hfault
-    · rw [r.2.key.surjective.range_eq]
-      exact Set.subset_univ _
+      2 * (params (Reads.atCut r y i)).toParams.fg.q - Fintype.card V :=
+    (honestKeys_compl_ncard r (evtTime r i)).trans_lt hfault
   have hFW := ProtocolBlocks.F_anc_of_hmax_le_of_safe hr hr hco hsub hsub hf
     (fun _ _ ha hb hon => held_atts_not_slashable_at_cut hc.1 hB.1 ha hb hon) hW hWh.ge
   change (eraseFrame L.node.fg.toFrame).F ∈
@@ -781,15 +776,7 @@ theorem own_proposal_height_index_of_healthy {ep : EpbsParams} {V : Type}
     simpa only [evtTime, Model.Run.cutTime, hB.1.1] using hti.2
   have hf := Finset.card_le_card (r.2.faultyAt_mono hle)
   have hhf := horizon_faults_below_intersection hh.2.2.2.1.1
-  have heq : ({k | r.2.point.HonestAt (r.2.key k) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ =
-      r.2.key ⁻¹' (↑(r.2.point.faultyAt r.2.horizon) : Set V) := by
-    ext k
-    simp [EnvPoint.HonestAt]
-  have hrange : (↑(r.2.point.faultyAt r.2.horizon) : Set V) ⊆ Set.range r.2.key := by
-    rw [r.2.key.surjective.range_eq]
-    exact Set.subset_univ _
-  rw [heq, Set.ncard_preimage_of_injective_subset_range r.2.key.injective hrange,
-    Set.ncard_coe_finset] at hhf
+  rw [honestKeys_compl_ncard] at hhf
   obtain ⟨q, e, -, hq, -, hc, hn, hheight⟩ := own_proposal_height hh.1 hB.1 (hf.trans_lt hhf)
   exact ⟨q, e, ht, hq, hc, hn, hheight⟩
 
