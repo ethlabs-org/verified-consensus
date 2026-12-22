@@ -43,27 +43,27 @@ theorem committeeOne_candidateRole_att (n t : Nat) (a : WireAtt) :
 
 /-- Initialization installs the own membership in the slot's committee as the vote permission. -/
 theorem committeeOne_init_mayVote (S : Setup) (pub : Public) (hn : 1 ≤ pub.n) (key : Fin pub.n)
-    (p : ShapeRole VoteKind → Bool) (io : VoteAuth pub.n committeeOne) (s : Slot) :
-    (((goldilocks { S with vote := committeeOne } pub).init key p io hn).node.ac).mayVote s =
-      p (.duty s .vote) :=
-  committeeOne.installVote_mayVote (Option.some_ne_none _) p _ s
+    (m : Model.Membership pub.n (ShapeRole VoteKind) Body) (s : Slot) :
+    (((goldilocks { S with vote := committeeOne } pub).init key m hn).node.ac).mayVote s =
+      (m.own (.duty s .vote)).isSome :=
+  committeeOne.installVote_mayVote (Option.some_ne_none _) _ _ s
 
 /-- A node outside the slot-`s` committee emits no slot-`s` vote from its initial AC state, at
 any call, frame and time. -/
 theorem committeeOne_nonmember_silent (S : Setup) (pub : Public) (hn : 1 ≤ pub.n)
-    (key : Fin pub.n) (p : ShapeRole VoteKind → Bool) (io : VoteAuth pub.n committeeOne) (s : Slot)
-    (hp : p (.duty s .vote) = false) (Φ : AC.Frm pub.n (List (FG.Att pub.n))) (t : Time)
+    (key : Fin pub.n) (m : Model.Membership pub.n (ShapeRole VoteKind) Body)
+    (s : Slot) (hp : m.own (.duty s .vote) = none) (Φ : AC.Frm pub.n (List (FG.Att pub.n))) (t : Time)
     (c : (AC.goldilocksAC (({ S with vote := committeeOne } : Setup).params pub hn)
       (List (FG.Att pub.n))).Call) :
     ∀ e ∈ ((AC.goldilocksAC (({ S with vote := committeeOne } : Setup).params pub hn)
       (List (FG.Att pub.n))).step key
-        (((goldilocks { S with vote := committeeOne } pub).init key p io hn).node.ac) Φ t c).2,
+        (((goldilocks { S with vote := committeeOne } pub).init key m hn).node.ac) Φ t c).2,
       e.msg.slot ≠ s := by
   intro e he hs
   have h := AC.emits_mayVote
     (sp := ({ S with vote := committeeOne } : Setup).params pub hn)
     key _ Φ t c e he
-  rw [hs, committeeOne_init_mayVote S pub hn key p io s, hp] at h
+  rw [hs, committeeOne_init_mayVote S pub hn key m s, hp] at h
   exact Bool.false_ne_true h
 
 /-- On a valid engine run, a node outside the slot-`s` committee emits no slot-`s` vote from its

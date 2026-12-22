@@ -843,7 +843,7 @@ private theorem cut_quiet [DecidableEq V] (L : e.OpLaws due) (rho : Model.Run (c
     (hv : rho.ExecutionValid) (v : V) :
     ∀ i, LastRestart rho v i ∨ L.quietOf (stateAt e rho v i) := by
   refine cut_induction rho v (fun i st => LastRestart rho v i ∨ L.quietOf st)
-    (Or.inr ((quietOf_spec L).1 _ _ _)) (fun _ _ h ih => ih.imp_left (lastRestart_other rho h))
+    (Or.inr ((quietOf_spec L).1 _ _)) (fun _ _ h ih => ih.imp_left (lastRestart_other rho h))
     (fun _ t _ _ => Or.inr (tick_quiet L rho v _ t (poll_selected L rho hv v))) ?_ ?_
   · intro i o t he ih
     exact Or.inr (deliver_quiet L rho v _ o t ((quietOf_spec L).2.2.2.2.1 _ _ _

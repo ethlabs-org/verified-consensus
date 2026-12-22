@@ -175,7 +175,7 @@ theorem runProposer_digestOf :
 
 omit [DecidableEq V] in
 /-- Whether `z` proves that key `k` is selected for role `r`, on vote data `w` that claims both. -/
-def voteCheck (k : Fin (Fintype.card V)) (r : ShapeRole S.vote.Kind) (w : WireVote) (z : Nat) :
+abbrev voteCheck (k : Fin (Fintype.card V)) (r : ShapeRole S.vote.Kind) (w : WireVote) (z : Nat) :
     Bool :=
   decide (voteClaim (Fintype.card V) w = some (k, r)) &&
     decide (k ∈ rho.sel r ∧ z = rho.proof r k (.vote w 0))

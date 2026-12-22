@@ -340,7 +340,7 @@ end SameTrace
 
 theorem rehash_sameTrace (rho : Run F E) (hash' : (protoOf F E).Item → Nat)
     (ha : ∀ x, rho.ObservedItem x → hash' x = rho.hash x) :
-    rho.SameTrace {rho with hash := hash'} := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ha⟩
+    rho.SameTrace {rho with hash := hash'} := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ha⟩
 
 /-- Every collision-free run has an injective-hash trace twin. -/
 theorem injective_twin (rho : Run F E) (hn : ¬ rho.HashCollision) :

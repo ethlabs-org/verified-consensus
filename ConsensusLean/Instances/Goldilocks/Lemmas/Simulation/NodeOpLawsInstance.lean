@@ -301,7 +301,7 @@ theorem traceEncoding_opLaws {V : Type} [Fintype V] {E : Env V} (S : Setup)
         if (st.fgDue && S.release (pubOf E) st.self st.now) = true then (fgSigned st).toList
         else [], fun st t pr dg x => pollBatch_node_eq pr dg x st t⟩
     quiet := ⟨fun st => pollFlush st (S.release (pubOf E)) = [],
-      fun _ _ _ => pollFlush_of_unticked _ rfl, fun _ _ => pollFlush_of_unticked _ rfl,
+      fun _ _ => pollFlush_of_unticked _ rfl, fun _ _ => pollFlush_of_unticked _ rfl,
       fun st t => pollFlush_pollBatch st t,
       fun st o hs h => (pollFlush_congr (recordOwn_self st o hs) (recordOwn_now st o hs)
         (recordOwn_held st o hs) (recordOwn_ticked st o hs)).trans h,

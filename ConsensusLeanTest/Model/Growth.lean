@@ -85,7 +85,6 @@ theorem compromised_wrong_role_rejected (nested : Bool) :
 /-- The credentialed object at exposure still satisfies the membership binding. -/
 theorem compromised_selected_role_admitted (nested : Bool) :
     (arrival 1 nested false).Credentials := by
-  refine ⟨⟨fun q _ _ _ _ => q.2.2.elim, fun _ _ d _ => d.elim⟩, ?_⟩
   intro i w o t he o' hc k r hs _
   have hi : i = 0 := by
     cases i with
@@ -165,8 +164,7 @@ theorem growth_run_valid : growthRun.ExecutionValid := by
     · rfl
     · change ({0} : Finset (Fin 2)).card = min 1 2
       decide
-  · refine ⟨⟨fun q _ _ _ _ => q.2.2.elim, fun _ _ d _ => d.elim⟩, ?_⟩
-    intro i v o t he q hq k r ha _
+  · intro i v o t he q hq k r ha _
     have hi : i < 4 := (List.getElem?_eq_some_iff.mp he).1
     interval_cases i <;> simp [growthRun] at he
     obtain ⟨rfl, rfl, rfl⟩ := he

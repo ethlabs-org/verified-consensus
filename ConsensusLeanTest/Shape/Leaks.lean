@@ -261,8 +261,7 @@ theorem fabricated :
   obtain ⟨relay, es, valid, -⟩ := Model.canonical_run_from schema
     (compiled (family false false true)) (Fin 1) env (fun _ => ∅) monotone_const
     0 le_rfl (pkiFin 1) testSel
-    (testSel_admits _ _ _) (fun _ _ => []) goodHash (fun _ _ _ => 0)
-    (fun _ => ⟨fun q => q.2.2.elim, fun _ _ d => d.elim⟩) 0
+    (testSel_admits _ _ _) (fun _ _ => []) goodHash (fun _ _ _ => 0) 0
   let r : Model.Run (compiled (family false false true)) env :=
     Model.Run.mk (fun _ => ∅) monotone_const 0 es (pkiFin 1) testSel
       (fun _ _ => []) relay goodHash (fun _ _ _ => 0)
@@ -280,7 +279,7 @@ def familyC (conf : Bool) : ChainShapeFamily schema Unit := fun pub => {
   skel := testSkel pub
   State := Chain Unit, Body := Unit, Durable := Chain Unit
   decBody := inferInstance
-  init := fun _ _ _ => [], clock := fun s _ => s
+  init := fun _ _ => [], clock := fun s _ => s
   propose := fun s _ => (s, some (.root, (), []))
   act := fun s _ _ => (s, some ((), []))
   pollPropose := fun s _ => (s, none), poll := fun s _ => (s, none)

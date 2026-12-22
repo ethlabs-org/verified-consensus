@@ -175,7 +175,7 @@ def forgedRun : Run family env :=
 theorem forged_role_invalid : forgedRun.SelValid ∧ ¬ forgedRun.Credentials := by
   refine ⟨sel_valid _ rfl, ?_⟩
   intro h
-  have := h.2 0 0 _ 0 rfl _ (.refl _) 1 true rfl (fun _ _ => rfl)
+  have := h 0 0 _ 0 rfl _ (.refl _) 1 true rfl (fun _ _ => rfl)
   simp [forgedRun, sel] at this
 
 /-- Hence a forged role makes the run invalid. -/
@@ -267,7 +267,7 @@ def seqProto (pub : Public) : Protocol pub Unit where
   selSpec := fun _ => .fixed Finset.univ
   role := id
   duties := fun _ => [false, true]
-  init := fun _ _ _ => 0
+  init := fun _ _ => 0
   clock := fun s _ _ => s
   act := fun s d => (if d then s else s + 1, [(.data s, [])])
   gossip := fun _ _ => []

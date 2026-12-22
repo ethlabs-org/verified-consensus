@@ -524,10 +524,10 @@ theorem run3_valid : run3.ExecutionValid where
   selValid r := by
     change (selection ep3 3 r).Admits (sel3 r)
     cases r <;> rfl
-  credentials := ⟨⟨fun q => q.2.2.elim, fun _ _ d => d.elim⟩, fun i w o t h o' ho' k r hk _ => by
+  credentials i w o t h o' ho' k r hk _ := by
     have he := List.mem_of_getElem? h
     rcases mem_evs.1 he with h | h | h <;> cases h
-    exact (wObj_signed ho' hk).2⟩
+    exact (wObj_signed ho' hk).2
 
 theorem run3_noExcuse : ¬ (epbsSystem ep3 V3).Excuse R3 := by
   rintro ⟨x, y, hxy, -, -, h⟩

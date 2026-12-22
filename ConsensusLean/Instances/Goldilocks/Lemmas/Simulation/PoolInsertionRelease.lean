@@ -493,6 +493,7 @@ theorem queuedChecked_poll {release : Fin sp.n → Time → Bool} (st : State sp
 
 end QueuedChecks
 
+omit [DecidableEq V] in
 /-- A node's own check accepts its own proofs on its own votes. -/
 theorem ownChecks_of_eq_voteIO {v : V}
     {st : State (S.params (pubOf E) hn) S.vote}
