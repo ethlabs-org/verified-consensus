@@ -1,9 +1,9 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Service
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.NetService
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Tree
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Handlers
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Provenance
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.ChainRows
@@ -1060,7 +1060,7 @@ theorem accepted_mem_post {y i B} (h : AcceptAt r y i B) :
 open Goldilocks in
 /-- At an accepting event, the actual child inherits a high parent or crosses a mature
 parent's height with a quorum carried by the child and its parent chain. -/
-theorem accepted_height_of_parent_or_rows {y i B Pr H} (ha : AcceptAt r y i B)
+theorem accepted_height_of_parent_or_rows [ep.Stock] {y i B Pr H} (ha : AcceptAt r y i B)
     (hpar : B.parent = some Pr.root) :
     let st := (Reads.atCut r y (i + 1)).node.fg
     let gp := (params (Reads.atCut r y (i + 1))).toParams.fg

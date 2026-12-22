@@ -122,6 +122,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.FinalWindows
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.HonestFinal
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Link
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Occurs
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Proposes
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.QuorumFacts
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Rows
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Economics.FirstCheck
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGAttObj
