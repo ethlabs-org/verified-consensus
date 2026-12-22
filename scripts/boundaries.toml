@@ -4744,3 +4744,9 @@ from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.StockRegimes
 to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts"]
 reason = "healthyFacts_of_healthy reads healthy_quorumFacts of Lemmas.StockFacts; both modules are reached only through it."
+
+[[exception]]
+from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas"]
+to = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Proposes",
+      "ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Components"]
+reason = "HonestPass speaks about the proposals of the run trace: the module turns it into a fact about the honest proposals of the ePBS run, which Proposes identifies with them. The import walk is transitive, so the entry names the directory."
