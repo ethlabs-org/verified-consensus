@@ -291,7 +291,7 @@ theorem slot_one {t : Time} (h12 : 12 ≤ t) (h13 : t ≤ 13) :
 /-- **An honest node votes in slot `1` by `13` once it accepts the twin's block by `13`**: at the
 AC block call after the acceptance, it has voted in slot `1` already, or it votes now because
 its unlocked walk selects a slot-`1` twin. -/
-theorem accept_vote {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) {k : Nat}
+theorem accept_vote [S.Stock] {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) {k : Nat}
     {X : Blk (({ S with vote := AsChainShape.stock } : Setup).params (pubOf env) one_le_card)}
     (hacc : (tr S).AcceptAt y k X)
     (hX : blockObj (({ S with vote := AsChainShape.stock } : Setup).params (pubOf env) one_le_card)
@@ -382,6 +382,9 @@ theorem accept_vote {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) {k : Nat}
       exact List.map_eq_nil_iff.mp hi.1
     obtain ⟨-, -, -, hσ⟩ := hreach1.step_σ hB (hparent B hB hs)
     rw [hreach1.σ_genesis] at hσ
+    have : sp.toParams.fg.StockRule := inferInstanceAs
+      ((({ S with vote := AsChainShape.stock } : Setup).params (pubOf env)
+        one_le_card).toParams.fg.StockRule)
     have htrans : sp.toParams.fg.stateTransition (FG.ChainState.init sp.toParams.fg)
         B.fgView = some { FG.ChainState.init sp.toParams.fg with
           s := 1, L := B.root, chain := [B.fgView] } := by
@@ -484,7 +487,7 @@ theorem deliverSeq_single {sp : AC.ACParams}
   | noCut e hce hz _ => exact Or.inr (Or.inr ⟨e, hce, hz⟩)
 
 /-- **Every honest node votes in slot `1` by `13`**, on receiving the twin. -/
-theorem twin_vote {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) :
+theorem twin_vote [S.Stock] {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) :
     ∃ j e, AC.VoteAt (tr S).projAC y j e ∧ e.msg.slot = 1 ∧ (tr S).time j ≤ 13 := by
   obtain ⟨i, hi⟩ := twin_event hy
   have hd := (simTraceAt_simulates { S with vote := stock } (rhoc S) one_le_card rhoc_valid).deliver
@@ -513,7 +516,7 @@ theorem twin_vote {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) :
 
 /-- **Every honest vote of a slot `≤ 1` is cast by `13`**: one of slot `0` before `12`, the one of
 slot `1` is the vote on the twin (one vote per slot). -/
-theorem vote_time {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) {j : Nat}
+theorem vote_time [S.Stock] {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) {j : Nat}
     {e : AC.Em (({ S with vote := AsChainShape.stock } : Setup).params (pubOf env) one_le_card)
       (List (FG.Att (({ S with vote := AsChainShape.stock } : Setup).params
         (pubOf env) one_le_card).n))}
@@ -537,7 +540,7 @@ theorem vote_time {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) {j : Nat}
 
 /-- **Every honest vote of a slot `≤ 1` has the head genesis or the twin's block**, a block of the
 voter's tree. -/
-theorem vote_head {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) {j : Nat}
+theorem vote_head [S.Stock] {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) {j : Nat}
     {e : AC.Em (({ S with vote := AsChainShape.stock } : Setup).params (pubOf env) one_le_card)
       (List (FG.Att (({ S with vote := AsChainShape.stock } : Setup).params
         (pubOf env) one_le_card).n))}

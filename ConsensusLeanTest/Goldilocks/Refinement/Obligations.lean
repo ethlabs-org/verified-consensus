@@ -393,7 +393,7 @@ theorem meetsObligations_realizable_small :
     RealizableActive (goldilocks { setupSmall with vote := AsChainShape.stock })
       (goldilocksContract assumptionsSmall (contract_coefficients setupSmall assumptionsSmall))
       (Fin 5) :=
-  have h := (Growing.meets_obligations setupSmall assumptionsSmall).2
+  have h := (Growing.meets_obligations setupSmall (fun _ => rfl) assumptionsSmall).2
   regimes_realizable _ _ h.admissible h.progressFits h.progressTolerant (Fin 5)
     (((meetsObligations_optimalFaultTolerance setupSmall assumptionsSmall).room_iff _).mpr
       (by decide))
@@ -406,7 +406,8 @@ theorem goldilocksCorrect_realizable_small :
       (compiled (goldilocks { setupSmall with vote := AsChainShape.stock })) (Fin 5))
       (shapeProgress (goldilocks { setupSmall with vote := AsChainShape.stock }) (Fin 5))
       (goldilocksContract assumptionsSmall (contract_coefficients setupSmall assumptionsSmall)) :=
-  (Consensus.Goldilocks.goldilocksCorrect setupSmall assumptionsSmall (Fin 5)).1.realizable
+  (Consensus.Goldilocks.goldilocksCorrect setupSmall (fun _ => rfl) assumptionsSmall
+    (Fin 5)).1.realizable
     (((meetsObligations_optimalFaultTolerance setupSmall assumptionsSmall).room_iff _).mpr
       (by decide))
 
@@ -447,8 +448,8 @@ theorem goldilocksCorrectWithExcuses_nonvacuous :
     · exact hf hv.2.2.1
     · exact hf hv.2.2.2
   refine ⟨r, hv.1, hf, hw.1.2.1, ?_⟩
-  rcases (Consensus.Goldilocks.goldilocksCorrectWithExcuses setupSmall assumptionsSmall
-    (Fin 5)).behaviour r hv.1 with hb | he
+  rcases (Consensus.Goldilocks.goldilocksCorrectWithExcuses setupSmall (fun _ => rfl)
+    assumptionsSmall (Fin 5)).behaviour r hv.1 with hb | he
   · exact ⟨hb, hb.nonFraming r rfl,
       fun c₁ c₂ g₁ g₂ hlt hg₁ hg₂ => hb.nested c₁ c₂ g₁ g₂ hlt hg₁ hg₂ r rfl,
       fun g hg => hb.finalMonotone g hg r rfl⟩
