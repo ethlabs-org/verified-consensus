@@ -55,7 +55,7 @@ theorem goldilocks_finalReadTransport (S : Setup) [S.Stock] {E : Env V}
     rw [goldilocksRunMap_trace S rho hn hv] at hacc hcD hp3 hpD
     rw [goldilocksRunMap_trace S rho hn hv, goldilocksRunMap_honest S rho hn hv]
       at hanc hheights hrr hx ⊢
-    rw [goldilocksRunMap_honest S rho hn hv] at hft
+    rw [goldilocksRunMap_trace S rho hn hv, goldilocksRunMap_honest S rho hn hv] at hft
     set tr := simTraceAt S rho hn
     set H := honestKeysAt S rho
     have hnc : Compose.NoCollRun (digestOf S rho) tr := hP.noColl

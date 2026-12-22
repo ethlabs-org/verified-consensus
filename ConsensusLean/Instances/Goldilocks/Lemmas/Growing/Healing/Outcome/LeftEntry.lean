@@ -46,15 +46,24 @@ private theorem fg_run {ini : Fin sp.n → (goldilocksNode sp).State}
 (`cutZ_lt_of_signAt`). -/
 theorem honest_at_cutZ_of_signAt {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hsnap : ∃ k, FirstCutAfter tr k (cutZ sp.toParams g)) {v : Fin sp.n} {d : Nat}
-    {att : FG.Att sp.n} (hv : v ∈ H (tr.time d)) (hs : tr.SignAt v d att)
+    {v : Fin sp.n} {d : Nat} {att : FG.Att sp.n} (hv : v ∈ H (tr.time d)) (hs : tr.SignAt v d att)
     (hh : HZ tr H g + 1 ≤ att.h) : v ∈ H (max (cutZ sp.toParams g) (tr.time d)) := by
-  obtain ⟨j, hj⟩ := hsnap
-  rwa [max_eq_right (cutZ_lt_of_signAt hrun.toLocalRun hj hv hs hh).le]
+  rwa [max_eq_right (cutZ_lt_of_signAt hrun.toLocalRun hv hs hh).le]
 
 private theorem stores_fg {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini) : tr.StoresFG H :=
   Consensus.Goldilocks.Growing.LocalRun.storesFG hrun.toLocalRun
+
+/-- `FaultyFail.certRows` on a Goldilocks run: the store of an honest reader is reachable, and each
+certificate on a chain that it holds has a row signed while its signer was honest. -/
+theorem certRows_at {ini : Fin sp.n → (goldilocksNode sp).State}
+    (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
+    (hnc : Compose.NoCollRun dg tr) {b : Time} (hfail : FaultyFail tr H b)
+    {y : Fin sp.n} {k : Nat} {t : Time} (ht : 0 ≤ t) (htb : t ≤ b)
+    (hle : ∀ q < k, tr.time q ≤ t) (hy : y ∈ H t) :
+    (tr.state y k).fg.Reachable (goldilocksNode sp).genesisPayload ∧
+      (tr.state y k).fg.CertRows fun a => ∃ j < k, tr.SignAt a.val j a ∧ a.val ∈ H (tr.time j) :=
+  hfail.certRows (fg_run hrun hnc) (stores_fg hrun) ht htb hle hy
 
 /-- A row signed while honest that names a held block has that block's height. -/
 theorem signed_row_height_at {ini : Fin sp.n → (goldilocksNode sp).State}
@@ -102,16 +111,16 @@ theorem high_J_row_at {ini : Fin sp.n → (goldilocksNode sp).State}
     {y : Fin sp.n} {k : Nat} {t : Time} (ht : 0 ≤ t) (htb : t ≤ b)
     (hle : ∀ q < k, tr.time q ≤ t) (hy : y ∈ H t) {Hz : Nat}
     (hhigh : Hz + 1 ≤ (tr.state y k).fg.hj) :
-    ∃ att, ∃ d < k, att.val ∈ H (tr.time d) ∧ tr.SignAt att.val d att ∧
-      att.T = (tr.state y k).fg.J.root ∧ Hz + 1 ≤ att.h := by
+    ∃ W ∈ (tr.state y k).fg.tree, ∃ att ∈ W.fgPayload, ∃ d < k, att.val ∈ H (tr.time d) ∧
+      tr.SignAt att.val d att ∧ att.T = (tr.state y k).fg.J.root ∧ Hz + 1 ≤ att.h := by
   have hreach := fg_reachable_at hrun ht hle hy
   obtain ⟨-, -, -, ⟨X, hX, hXJ, hXj⟩, -⟩ := Store.cache_invariants _ _ _ _ hreach
   obtain ⟨E, hE, hEr, hEX, ⟨-, h0⟩ | ⟨hEh, hET⟩⟩ := Store.J_entry_hj _ _ hreach hX
   · omega
   have := Consensus.ProtocolBlocks.hj_lt_h hreach hX
-  obtain ⟨-, -, att, -, d, hd, hv, hs, hT, hh⟩ :=
+  obtain ⟨W, hW, att, ha, d, hd, hv, hs, hT, hh⟩ :=
     left_row_at hrun hnc hfail ht htb hle hy hE hET hEX (by omega)
-  exact ⟨att, d, hd, hv, hs, hT.trans (hEr.trans hXJ), by omega⟩
+  exact ⟨W, hW, att, ha, d, hd, hv, hs, hT.trans (hEr.trans hXJ), by omega⟩
 
 /-- A high entry left by a held chain was named by a signer honest at its signing, from a high
 origin that it wrote before. -/
@@ -136,7 +145,7 @@ theorem left_entry_origin_at
   obtain ⟨W, hW, att, ha, d, hdk, hv, hs, haT, hah⟩ :=
     left_row_at hrun hnc hfail ht htb hle hy hE hET hEC hlt
   obtain ⟨r, hrd, l, O, ho, E₀, hE₀, hE₀O, hE₀r, -⟩ :=
-    high_row_source_at hrun hnc (honest_at_cutZ_of_signAt hrun hsnap hv hs (by omega)) hs
+    high_row_source_at hrun hnc (honest_at_cutZ_of_signAt hrun hv hs (by omega)) hs
       (by omega) hsnap fun D hD => (hle d hdk).trans (hqt D hD)
   have hsub₀ : (tr.state att.val r).fg.tree ⊆ tr.HonestBlocksAt H :=
     fun _ h => ⟨att.val, r, tr.time r, hrun.time_nonneg r,
@@ -216,8 +225,9 @@ theorem signed_source_lock_after_drain_at
     · exact hng
 
 /-- A high signed entry is below a healed member and an honestly written lock of its label,
-strictly before the signing. A finalized fallback inherits the witness through a strictly
-earlier row signed while honest; that witness's writer need not be the original signer. -/
+strictly before the signing, when the quarantine ends after the drain (`hdr`). A finalized fallback
+inherits the witness through a strictly earlier row signed while honest; that witness's writer need
+not be the original signer. -/
 theorem signed_row_lock_member_before_at
     {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
@@ -225,8 +235,8 @@ theorem signed_row_lock_member_before_at
     {a b : Time} {v : Fin sp.n} {d : Nat} {att : FG.Att sp.n}
     (hv : v ∈ H (tr.time d)) (hs : tr.SignAt v d att)
     (hh : HZ tr H g + 1 ≤ att.h) (hsnap : ∃ k, FirstCutAfter tr k (cutZ sp.toParams g))
-    (hc : HighSourceCover tr H g a b) (hdb : tr.time d ≤ b)
-    (hfail : FaultyFail tr H b) :
+    (hdr : ∀ D, sp.deepDepth = some D → drainTime sp a ≤ cutZ sp.toParams g + 4 * D * sp.Δ)
+    (hdb : tr.time d ≤ b) (hfail : FaultyFail tr H b) :
     ∃ E ∈ tr.HonestBlocksAt H, E.root = att.T ∧ ∃ r < d, ∃ s C D,
       HealedMemberBefore tr H g a b C s d ∧
       Anc (tr.HonestBlocksAt H) E C ∧ Anc (tr.HonestBlocksAt H) C D ∧
@@ -236,7 +246,7 @@ theorem signed_row_lock_member_before_at
   rename_i d ih
   by_cases hq : ∀ D, sp.deepDepth = some D → tr.time d ≤ cutZ sp.toParams g + 4 * D * sp.Δ
   · obtain ⟨r, hrd, l, O, ho, E, hE, hEO, hEr, -⟩ :=
-      high_row_source_at hrun hnc (honest_at_cutZ_of_signAt hrun hsnap hv hs hh) hs hh hsnap hq
+      high_row_source_at hrun hnc (honest_at_cutZ_of_signAt hrun hv hs hh) hs hh hsnap hq
     have hO := hrun.antitone (le_max_right _ _) ho.1
     have hr0 := hrun.time_nonneg r
     have hler : ∀ q < r, tr.time q ≤ tr.time r := fun q hq => hrun.time_mono hq.le
@@ -252,8 +262,7 @@ theorem signed_row_lock_member_before_at
   push Not at hq
   obtain ⟨Dd, hD, hlt⟩ := hq
   obtain ⟨src, hcall⟩ := hs
-  have hdt : drainTime sp a ≤ tr.time d := by
-    linarith [(hc.drain_le Dd hD), sp.toParams.hΔ]
+  have hdt : drainTime sp a ≤ tr.time d := (hdr Dd hD).trans hlt.le
   obtain ⟨hsrc, hlock | ⟨j, hdj, hsrcF, _, hng⟩⟩ :=
     signed_source_lock_after_drain_at hrun hnc hv hcall hdt
   swap
@@ -325,7 +334,8 @@ theorem signed_row_covered_before_at
     ∃ E ∈ tr.HonestBlocksAt H, E.root = att.T ∧
       CoveredBefore tr H g a b (sp.slot (tr.time d)) d E := by
   obtain ⟨E, hE, hEr, r, hrd, s, C, D, hC, hEC, -, z, hvr, hlock⟩ :=
-    signed_row_lock_member_before_at hrun hnc hv hs hh hsnap hc hdb hfail
+    signed_row_lock_member_before_at hrun hnc hv hs hh hsnap
+      (fun D hD => by linarith [hc.drain_le D hD, sp.toParams.hΔ]) hdb hfail
   have hlabel : s ≤ sp.slot (tr.time r) := by
     have hupd : ∀ ell, AC.UpdateAt tr.projAC z r s ell → s ≤ sp.slot (tr.time r) := by
       intro ell hu

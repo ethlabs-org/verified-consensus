@@ -22,30 +22,33 @@ variable {P : Params} {A : NodeAC P} {O : OutputSchema} {Info : Type}
   {F : ChainShapeFamily O Info} {V : Type} [Fintype V] [DecidableEq V]
   {E : Env V} {rho : Model.Run (compiled F) E} {payload : A.Blk → Set Nat}
 
-/-- The population quorum needed by shared FG reasoning, independently of the committee
-count. An arbitrary admissible threshold need not imply this inequality. -/
-def PopulationQuorumSupply (M : RunMap rho payload) (K : Contract ProgressReq) : Prop :=
-  rho.ExecutionValid →
-    (Sys F V).Sleepy (shapeProgress F V).toExternal K ⟨E, rho⟩ →
-    ∀ t, 0 ≤ t → t ≤ rho.horizon → 2 * (M.honest t)ᶜ.ncard < P.n
+/-- In a sleepy run, the validators faulty when an honest node first accepts a block are not a
+quorum for it. The stock rule has this from the participation count; another rule has it from its
+own bound on the run. -/
+def SleepyFaultyFail (M : RunMap rho payload) (K : Contract ProgressReq) : Prop :=
+  rho.ExecutionValid → (Sys F V).Sleepy (shapeProgress F V).toExternal K ⟨E, rho⟩ →
+    FaultyFail M.trace M.honest rho.horizon
 
-/-- One point on the mapped validator indices, with independent look-ahead fits.
-The population and committee transports retain their own charge times. -/
+/-- The same in a run with an outage. -/
+def OutageFaultyFail (M : RunMap rho payload) (K : Contract ProgressReq) : Prop :=
+  rho.ExecutionValid → ∀ T b₀ b₁,
+    (Sys F V).Outage (shapeProgress F V).toExternal K T b₀ b₁ ⟨E, rho⟩ →
+      FaultyFail M.trace M.honest rho.horizon
+
+/-- One point on the mapped validator indices, with the committee's participation. -/
 def SleepyWindowSupply (M : RunMap rho payload) (K : Contract ProgressReq)
     {fgHold : Time} (C : ACCorrectLocal A M.signer fgHold) : Prop :=
   ∃ p : EnvPoint (Fin P.n), RunPointBinding M.trace M.honest p ∧
-    p.horizon = rho.horizon ∧ C.θ = K.params.θ ∧ 0 ≤ C.θ ∧ C.θ ≤ 1 ∧
-    C.look = (Sys F V).aheadDur K ⟨E, rho⟩ ∧
+    p.horizon = rho.horizon ∧ 0 ≤ C.θ ∧ C.θ ≤ 1 ∧
     C.committeeLook = (Sys F V).committeeAheadDur K ⟨E, rho⟩ ∧
     (rho.ExecutionValid →
       (Sys F V).Sleepy (shapeProgress F V).toExternal K ⟨E, rho⟩ →
-      p.SleepyOn C.θ ((Sys F V).cDur K ⟨E, rho⟩) C.look 0 rho.horizon ∧
       p.CommitteeSleepyOn M.committee C.θ 0 ((Sys F V).cDur K ⟨E, rho⟩)
         C.committeeLook 0 rho.horizon)
 
 /-- Numerical matching from `confirmed_duration_supply_at` and the contract
 catch-up/heal/latency equations in `Lemmas/Obligations/ContractDefs`.
-The chosen local parameters and FG threshold arithmetic must satisfy every field. -/
+The chosen local parameters must satisfy every field. -/
 structure ClaimDeadlineFit (M : RunMap rho payload) (K : Contract ProgressReq)
     {fgHold : Time} (C : ACCorrectLocal A M.signer fgHold) : Prop where
   /-- One unit of readiness slack permits the local read at the stored clock. -/
@@ -53,10 +56,11 @@ structure ClaimDeadlineFit (M : RunMap rho payload) (K : Contract ProgressReq)
   latency_le_margin : C.latency ≤ C.margin
   healthy_start : ∀ cap idx gst, (cap = .available ∨ cap = .stable) →
     max gst 0 + C.margin ≤ (Sys F V).heal K cap idx gst ⟨E, rho⟩
-  accountable : K.params.α * (P.n : ℚ) ≤ (2 * P.q - P.n : Nat)
-  final_faults : ∀ t, 0 ≤ t → t ≤ rho.horizon →
-    3 * (M.honest t)ᶜ.ncard ≤ P.n - 1 →
-    (M.honest t)ᶜ.ncard < 2 * P.q - P.n
+
+/-- The advertised accountable fraction fits the FG threshold: two quorums share at least `α·n`
+validators. -/
+def AccountableFractionFit (P : Params) (K : Contract ProgressReq) : Prop :=
+  K.params.α * (P.n : ℚ) ≤ (2 * P.q - P.n : Nat)
 
 /-- Admissibility of the witness selected by `confirmed_query_slot_at` and
 `confirmed_slot_event_at`, as consumed by `confirmed_payload_projection_at`.
@@ -125,8 +129,8 @@ deadline on. Cache ancestry uses `cacheCoverage_of_anchor_window_upTo_at`.
 The cache's `Premises` are on the honest sets truncated after `deadline`, as
 `DeadlinePremisesSupply` returns them. Nobody is honest on that truncation after the
 deadline, since `truncH H b t = H t ∩ {t ≤ b}`, so a reader at `deadline ≤ t` keeps its
-honesty, its run and the population threshold at `t` on `M.honest`, and the window ancestry
-and the conclusion stay over `M.honest`'s honest blocks; ancestry over the truncated honest
+honesty, its run and the agreement of the certificates through `t` on `M.honest`, and the window
+ancestry and the conclusion stay over `M.honest`'s honest blocks; ancestry over the truncated honest
 blocks is ancestry over `M.honest`'s, as `honestBlocksAt_truncH_subset` gives. The premises are
 at `C`'s release hold and FG delay `ΔF` (default `E.ΔFG`). -/
 structure FinalReadTransport (M : RunMap rho payload) {fgHold : Time}
@@ -148,7 +152,7 @@ structure FinalReadTransport (M : RunMap rho payload) {fgHold : Time}
     ∀ y j t, deadline ≤ t →
     ReadyReadPoint M.trace M.honest rho.horizon C.catchUp y j t →
     ReadBoundary M.trace y j →
-    (M.honest t)ᶜ.ncard < 2 * P.q - P.n →
+    CertsAgree M.trace M.honest t →
     Anc (M.trace.HonestBlocksAt M.honest) (W.block 0) (M.trace.finalizedAt y j)
 
 /-- Actual-read population evidence from `finalAccountable_readPoint`

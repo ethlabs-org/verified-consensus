@@ -7,7 +7,10 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Heal
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.AnchorStepsGap
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.WindowCrossing
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.OperationalUnanimous
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.ResetSource
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.Seed
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SnapshotHeight
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.HighReports
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.FinPair
@@ -65,10 +68,11 @@ slot `s` and `X` at slot `s + c`, `2 ≤ c`, after the drain and by the horizon,
 by signers honest a hold later (`RowSupplyWithin`), rows signed by `t_s + 6Δ + D` delivered to
 `X`'s proposer (`hdel`), and a higher report by then seen by it
 (`hcr`): `AnchorStepAt tr H A X`. -/
-private theorem anchorStep_of_reports_within_at [sp.toParams.fg.StockRule]
+private theorem anchorStep_of_reports_within_at
     {g ΔR a b gS ΔF D hold : Time}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔR a b cm βK hold)
+    (hpass : HonestPass tr H b)
     (hs : Healing.Growing.HSSharedUpTo tr H dg gS ΔF b hold)
     (hhold : 0 ≤ hold)
     {s c s' : Nat} (hc2 : 2 ≤ c) (hs' : s' = s + c)
@@ -196,7 +200,7 @@ private theorem anchorStep_of_reports_within_at [sp.toParams.fg.StockRule]
     · exact (hcross z r e R hzr hto ht hAR hlt).elim
     · rw [← heq', Healing.Growing.σ_eq_honest_at hrun hnc hr0 hleR hzr h0 hle0 hpX hAz hAp, hEh]
   rcases hsup.supply h0 hle0 hpX hE rfl hTe hhT hhj (by linarith [hd0]) hTDb hreports with
-    ⟨ids, hcard, hids⟩ | ⟨x, r, e, C, hx, hto, hdr, hrD, hlt⟩
+    hids | ⟨x, r, e, C, hx, hto, hdr, hrD, hlt⟩
   swap
   · -- A delayed vote used a higher source: its report lifts `X`'s parent above the entry.
     obtain ⟨Pr', hPr'H, hpar', -, habove⟩ :=
@@ -207,8 +211,18 @@ private theorem anchorStep_of_reports_within_at [sp.toParams.fg.StockRule]
     omega
   have hPrTh := Healing.Th_eq_of_anc hr hAPr heq
   obtain ⟨hPrJ, hPrhj⟩ := Healing.J_hj_eq_of_anc hr hAPr heq
-  refine ⟨ids, hcard, fun z hz => ?_⟩
-  obtain ⟨hzd, att, j, hsig, -, hah, haT, hato, hjt, hfin⟩ := hids z hz
+  -- the nodes honest at the proposal pass at `Pr`, and each has signed its row
+  classical
+  have hOn := hpass _ _ _ _ hpX (by rw [htX]; exact hb) hpropX hPr hpar
+  have hzX : max (Healing.cutZ sp.toParams g) (sp.ts s + 6 * sp.Δ + G * sp.Δ + D + hold) ≤
+      tr.time kX := by
+    have hca := hp.cutZ_lt_reset_at
+    have had := Healing.lt_drainTime (sp := sp) ((Healing.Growing.cutZ_nonneg _ g).trans hca.le)
+    rw [htX]
+    exact max_le (by linarith) (by linarith [hs.sync.hold_le])
+  refine ⟨_, hOn, fun z hz => ?_⟩
+  have hzd := hrun.antitone hzX (Finset.mem_filter.1 hz).2
+  obtain ⟨att, j, hsig, -, hah, haT, hato, hjt, hfin⟩ := hids z hzd
   refine ⟨j, att, hrun.antitone (le_max_right _ _) hzd, hsig, hjt, ?_, ?_, hato,
     fun hbd _ => ?_⟩
   · rw [hah, hEh, heq]
@@ -219,9 +233,10 @@ private theorem anchorStep_of_reports_within_at [sp.toParams.fg.StockRule]
     rw [hfin hbE, hEJ, hEhj, hPrJ, hPrhj]
 
 /-- One anchor step using reports delayed by the signing calendar, with no additional row delay. -/
-theorem anchorStep_gap_delayed_at [sp.toParams.fg.StockRule] {g ΔR a b gS ΔF hold : Time}
+theorem anchorStep_gap_delayed_at {g ΔR a b gS ΔF hold : Time}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔR a b cm βK hold)
+    (hpass : HonestPass tr H b)
     {sign : Fin sp.n → Time → Bool} (hcal : RunTrace.SignCalendarAt tr proposer dg H sign)
     (hs : Healing.Growing.HSSharedUpTo tr H dg gS ΔF b hold)
     (hhold : 0 ≤ hold)
@@ -237,7 +252,7 @@ theorem anchorStep_gap_delayed_at [sp.toParams.fg.StockRule] {g ΔR a b gS ΔF h
     (hh : ∃ y k, y ∈ H (tr.time k) ∧ A ∈ (tr.state y k).fg.tree ∧
       Healing.Growing.HZ tr H g + 2 ≤ ((tr.state y k).fg.σ A.root).h) :
     AnchorStepAt tr H A X := by
-  apply anchorStep_of_reports_within_at hp hs hhold hc2 hs' (hp.rowSupplyWithin_zero hhold)
+  apply anchorStep_of_reports_within_at hp hpass hs hhold hc2 hs' (hp.rowSupplyWithin_zero hhold)
     le_rfl
     (G := G) (by simpa using hdel) (by linarith) _ hA hX hR hb hgS hh
   intro hAH hAs hu hAg hun hgu hR hb
@@ -246,7 +261,7 @@ theorem anchorStep_gap_delayed_at [sp.toParams.fg.StockRule] {g ΔR a b gS ΔF h
 
 /-- A height bound at a holder honest at its cut carries to a later honest proposal above it,
 read at its proposer just after the proposal cut. -/
-private theorem height_next_at [sp.toParams.fg.StockRule] {g ΔR a b : Time}
+private theorem height_next_at {g ΔR a b : Time}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔR a b cm βK hold)
     {s s' : Nat}
@@ -275,9 +290,10 @@ private theorem height_next_at [sp.toParams.fg.StockRule] {g ΔR a b : Time}
 
 /-- The three anchor steps with a signing-gap bound at each public anchor. Reports carry
 the calendar delay; the same-report rows have delay zero. -/
-theorem anchorSteps_gap_delayed_at [sp.toParams.fg.StockRule] {g ΔR a b gS ΔF hold : Time}
+theorem anchorSteps_gap_delayed_at {g ΔR a b gS ΔF hold : Time}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔR a b cm βK hold)
+    (hpass : HonestPass tr H b)
     {sign : Fin sp.n → Time → Bool} (hcal : RunTrace.SignCalendarAt tr proposer dg H sign)
     (hs : Healing.Growing.HSSharedUpTo tr H dg gS ΔF b hold)
     (hhold : 0 ≤ hold)
@@ -310,16 +326,16 @@ theorem anchorSteps_gap_delayed_at [sp.toParams.fg.StockRule] {g ΔR a b gS ΔF 
         sp.ts s + 7 * sp.Δ + G * sp.Δ ≤ sp.ts t := by
     rw [ht, ts_add_gap (sp := sp)]
     exact ⟨by linarith, by linarith⟩
-  have st0 := anchorStep_gap_delayed_at hp hcal hs hhold hc2 rfl
+  have st0 := anchorStep_gap_delayed_at hp hpass hcal hs hhold hc2 rfl
     (hgap s₀ le_rfl (by omega)) (hbudget (s := s₀) rfl).1 (hbudget (s := s₀) rfl).2
     hP0 hP1 hR ((hmono _ _ (by omega)).trans hb) hgS hh₀
   have e1 : s₀ + 2 * c = (s₀ + c) + c := by omega
-  have st1 := anchorStep_gap_delayed_at hp hcal hs hhold hc2 e1
+  have st1 := anchorStep_gap_delayed_at hp hpass hcal hs hhold hc2 e1
     (hgap (s₀ + c) (by omega) (by omega)) (hbudget e1).1 (hbudget e1).2 hP1 hP2
     (hR.trans (hmono _ _ (by omega))) ((hmono _ _ (by omega)).trans hb)
     (by linarith [hmono s₀ (s₀ + c) (by omega)]) h1
   have e2 : s₀ + 3 * c = (s₀ + 2 * c) + c := by omega
-  have st2 := anchorStep_gap_delayed_at hp hcal hs hhold hc2 e2
+  have st2 := anchorStep_gap_delayed_at hp hpass hcal hs hhold hc2 e2
     (hgap (s₀ + 2 * c) (by omega) le_rfl) (hbudget e2).1 (hbudget e2).2 hP2 hP3
     (hR.trans (hmono _ _ (by omega))) hb
     (by linarith [hmono s₀ (s₀ + 2 * c) (by omega)]) h2

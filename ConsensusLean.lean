@@ -1280,13 +1280,11 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Share
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Today
 public import ConsensusLean.Instances.Goldilocks.Lemmas.FGChain.QuorumMargin
 public import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
-public import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.CacheProvenance
 public import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.ChainRows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Client
 public import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.CutSteps
 public import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.HeldChains
 public import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.SeedCandidacy
-public import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.TargetProvenance
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.ChainRepresentationEdges
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.ClaimReductionEdges
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.CorrectnessEdges
@@ -1300,11 +1298,8 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.OutageSupply
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SelectedEventLaws
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SelectedQuorum
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SelectedQuorumStock
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SelectedSourceCalls
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SleepyCommitteeCount
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SleepyFG
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SleepyGlue
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SleepyTransport
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Agree
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Base
@@ -1508,7 +1503,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.R
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.RegularSupport
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.RegularTransfer
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.ReportFollow
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.Row
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.SelectedRetention
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.ServiceCarry
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.UnanimousStep
@@ -1518,6 +1512,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retentio
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Rows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.RowService
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.RowSupply
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SeedHeight
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedCallTiming
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedFrameBounds
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedFrozen
@@ -1527,7 +1522,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Selected
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedRowService
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedRows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedSeed
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedSeedHeight
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedSeedHeld
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedSeedRows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedSources
@@ -1869,7 +1863,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.CallLag
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.Deadline
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameKey
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameLag
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameLagCore
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameWindowCore
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FreshLock
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.StoreCache
@@ -1878,12 +1871,10 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundati
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Healed
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.ParentStop
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.PivotGeometry
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.PivotRowSources
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.ProposalStart
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.SuffixTransfer
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Supplier
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.SupplierFrames
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.SupplierViews
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.UnanimityWalk
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.ViableEntry
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.PreAdvance
@@ -1897,7 +1888,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ProposalPath
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Regimes.Inclusion
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.RegularBase
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.AcceptedFinality
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Boot
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.ClientSteps
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Finality

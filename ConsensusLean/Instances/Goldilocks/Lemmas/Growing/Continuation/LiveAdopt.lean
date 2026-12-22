@@ -75,7 +75,7 @@ vote is `P`, through `b ≥ t_s + Δ`: by induction on the vote's cut, `later_tr
 the block `P`, compatible with every member of a label `≤ s` (`seeded_member_anc_proposal`), with
 the live locks of the vote of labels `≥ r` (`handover_live_lock_label_at`) and the frozen witness
 `seeded_vote_frame_of`. -/
-theorem seeded_votes_succ_extend [sp.toParams.fg.StockRule]
+theorem seeded_votes_succ_extend
     (hS : SeededRun tr H proposer dg g ΔF T r σ t₁ b K (cm := cm) (βK := βK) (ini := ini))
     (hs : σ + 1 ≤ s) (hPU : P ∈ tr.HonestBlocksAt H) (hsb : sp.ts s + sp.Δ ≤ b)
     (hall : ∀ x j e, HVoteAt tr H x j e → e.msg.slot = s → e.msg.head = P.root) :
@@ -103,8 +103,7 @@ theorem seeded_votes_succ_extend [sp.toParams.fg.StockRule]
       (fun l hl _ => handover_live_lock_label_at hS.seed.toHandoverCore hx ⟨hc, he⟩ (by omega) l
         hl) hBc
       (fun hw => seeded_vote_frame_of hS.run hS.noColl hS.seed.toHandoverCore hS.horizon hS.service
-        hS.bounds
-        (hS.conv.upTo _) hs hPb hx ⟨hc, he⟩ hes hjb (fun C l hC hl => hBc C l hC hl)
+        hS.faulty hS.agree hs hPb hx ⟨hc, he⟩ hes hjb (fun C l hC hl => hBc C l hC hl)
         hw hS.facts hS.committee)
       (fun x k e' hv hs => ⟨P, hPU, (hall x k e' hv hs).symm, .refl⟩)
       (fun z j' hj' hz e' hv' hs' => ih j' hj' z e' (hVoteAt_iff.2 ⟨hz, hv'⟩) hs'
@@ -116,7 +115,7 @@ compatible with `P` (`updater_F_anc_of_compatible`). A low updater's `Σ.F` is b
 seed, a member of a label `< r`, below `P`. A high updater's `Σ.J` is below the source of a high
 row, below a member written before the update, of a label `≤ s + 1`: below `P` for a label `≤ s`,
 and below an optimistic origin of label `s + 1` whose honest supporter extends `P`. -/
-theorem seeded_updater_F_anc [sp.toParams.fg.StockRule]
+theorem seeded_updater_F_anc
     (hS : SeededRun tr H proposer dg g ΔF T r σ t₁ b K (cm := cm) (βK := βK) (ini := ini))
     (hs : σ + 1 ≤ s) (hPU : P ∈ tr.HonestBlocksAt H) (hPs : P.slot = s)
     (hall : ∀ x j e, HVoteAt tr H x j e → e.msg.slot = s → e.msg.head = P.root)
@@ -139,7 +138,6 @@ theorem seeded_updater_F_anc [sp.toParams.fg.StockRule]
   have hi : ∀ q < k₀, tr.time q ≤ tr.time k₀ := fun _ h => hrun.time_mono h.le
   have hdt : sp.ts (r + sp.k : Nat) ≤ tr.time k₀ := hS.drain.trans ht₁
   have hcall := hS.called hy hdt le_rfl
-  have hf := hS.bounds.two _ hd hb
   set R : AC.Blk sp.n (List (FG.Att sp.n)) → Prop := fun D => Compatible (tr.HonestBlocksAt H) D P
   have hRc : ∀ A B, Anc (tr.HonestBlocksAt H) A B → R B → R A := by
     rintro A B hAB (hBP | hPB)
@@ -151,25 +149,21 @@ theorem seeded_updater_F_anc [sp.toParams.fg.StockRule]
   have hFJ' := Healing.Growing.honest_anc_of_store_anc_at hd hi hy hFJ
   by_cases hlow : (tr.state y k₀).fg.hj ≤ Healing.Growing.HZ tr H g
   · obtain ⟨x, q, l, S, hS', hqT, hl, hFS, -, -⟩ :=
-      low_seed_held hrun hnc hS.conv hS.seed.toHandoverCore hd hi hy hcall hlow
+      low_seed_held_upTo hrun hnc hS.seed.toHandoverCore hS.agree hS.horizon hd hi hy hb hcall
+        hlow
     exact Or.inl (hFS.trans (hmem (.of_high (hqT.trans hS.horizon) hS') (by omega)))
   -- the high rows, sourced below members compatible with `P`
-  have hst := Trace.upTo_state tr y hi
-  have hrun' := hrun.upTo hd
-  have hnc' := hnc.upTo (tr.time k₀)
-  have hsub := upTo_subset hrun hd
   have hsl₀ : sp.slot (tr.time k₀) = s + 1 := by
     have h6 : sp.ts s + 6 * sp.Δ = sp.ts ((s + 1 : Nat) : Int) + 2 * sp.Δ :=
       (AC.slot_arithmetic sp s).2.2
     rw [ht, h6]
     simpa using (AC.slot_arithmetic sp (s + 1)).1 2 (by omega)
-  have hzd : Healing.cutZ sp.toParams g ≤ tr.time k₀ := by
-    have := ts_le_ts (sp := sp) (show r ≤ r + sp.k by omega)
-    linarith [ProtocolBlocks.cutZ_le sp g, hS.seed.timing.2.2]
-  have hsrc := rowsAbove_of hrun hnc hS.seed.toHandoverCore hd hzd hi hy hf (Q := fun C _ => R C)
-    fun m hm X hX a ha hav k hkm hsg c hck C l O OV hC z hz hO => by
+  have hsrc := rowsCovered_of hrun hnc hS.seed.toHandoverCore hS.faulty hd hi hb hy
+    (Q := fun C _ => R C)
+    fun m hm X hX a ha k hkm hsg hav c hck C l O OV hC z hz hO => by
       have hck₀ : tr.time c ≤ tr.time k₀ := hrun.time_mono (by omega)
-      have hCb := hC.mono (hck₀.trans hb)
+      have hkk₀ : tr.time k ≤ tr.time k₀ := hrun.time_mono (by omega)
+      have hCb := hC.mono (hkk₀.trans hb)
       rcases hO with hR | hOp
       · obtain ⟨ℓ', hu', _⟩ := hR
         have ht' : tr.time c = sp.ts l + 6 * sp.Δ := hu'.2.2.1
@@ -189,27 +183,18 @@ theorem seeded_updater_F_anc [sp.toParams.fg.StockRule]
       obtain ⟨z, j, e, hv, hjb, hes, Hd, hHd, hHdr, hOH⟩ := honest_supporter_at hrun hnc
           hS.facts hS.sync hS.committee (by omega)
         (by linarith [hS.gbar_le (show r ≤ s + 1 by omega)])
-        (hO'.mono (hck₀.trans hb))
+        (hO'.mono (hkk₀.trans hb))
       obtain ⟨Hd', hHd', hHd'r, hPH⟩ := hsucc z j e hv hes (hjb.trans le_rfl)
       obtain rfl : Hd' = Hd := hU.1 hHd' hHd (hHd'r.trans hHdr.symm)
       exact Anc.total hU (hCO'.trans hOH) hPH
-  have hsrc' := rowsAbove_height_mono hsrc
-    (show Healing.Growing.HZ tr H g + 1 ≤ ((tr.upTo (tr.time k₀)).state y k₀).fg.hj by
-      rw [hst]; omega)
-  obtain ⟨-, -, D, ⟨C, l, hCR, -, hDC⟩, hDs⟩ := Compose.justified_honest_source_of hrun' hnc' hf
-    hy hsrc' (by rw [hst]; omega)
-  rw [hst] at hDs
-  have hJP : (tr.state y k₀).fg.J ∈ (tr.upTo (tr.time k₀)).HonestBlocks (H (tr.time k₀)) :=
-    ⟨y, hy, k₀, by rw [hst]; exact hJm⟩
-  obtain ⟨x', hx', k', -, -, hJD, -, -⟩ := Compose.honest_source_entry hrun' hnc' hDs hJP rfl
-  have hJR : R (tr.state y k₀).fg.J := hRc _ _
-    ((Anc.mono (fun Z hZ => hsub ⟨x', hx', k', hZ⟩) hJD).trans (hDC.mono hsub)) hCR
-  exact hRc _ _ hFJ' hJR
+  obtain ⟨-, C, l, hCR, hJC⟩ := high_justification_member hrun hnc hS.faulty hd hi hb hy hsrc
+    (by omega)
+  exact hRc _ _ (hFJ'.trans hJC) hCR
 
 /-- **A result of an update at a time in `[t₁, b]` that is a member of the healed family is not
 vetoed**: every live lock block of the updater is on the healed chain (`seeded_locks_at`), so
 compatible with the member. -/
-theorem seeded_result_not_vetoed [sp.toParams.fg.StockRule]
+theorem seeded_result_not_vetoed
     (hS : SeededRun tr H proposer dg g ΔF T r σ t₁ b K (cm := cm) (βK := βK) (ini := ini))
     {y : Fin sp.n} {k₀ m : Nat} (hy : y ∈ H (tr.time k₀)) {ℓ : ACLabel (goldilocksNode sp)}
     (hu : AC.UpdateAt tr.projAC y k₀ m ℓ) (ht₁ : t₁ ≤ tr.time k₀) (hb : tr.time k₀ ≤ b)
@@ -237,7 +222,7 @@ honest slot-`s` vote is `P` (`seeded_votes_eq_proposal`), the updater's `Σ.F` i
 (`seeded_updater_F_anc`), so `P` is held above it with a strict majority
 (`proposal_held_at_update_from`, `proposal_majority_at_update_from`, `adopt_result_of`); the
 result is an origin of label `s ≥ r + k − 1`, a member, so not vetoed. -/
-theorem seeded_adopt_result [sp.toParams.fg.StockRule]
+theorem seeded_adopt_result
     (hS : SeededRun tr H proposer dg g ΔF T r σ t₁ b K (cm := cm) (βK := βK) (ini := ini))
     (hs : σ + 1 ≤ s) {p : Fin sp.n} {k : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
     (hP : tr.ProposesAt p k P) (hPs : P.slot = s) (ht₁ : t₁ ≤ sp.ts s)

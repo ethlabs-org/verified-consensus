@@ -62,7 +62,7 @@ theorem healthy_preparation_reset_fit_at
     mul_nonneg hr0 (sub_nonneg.mpr hd), hd]
 
 /-- Actual proposals from progress and finite healthy service supply a bounded reset. -/
-theorem healthy_preparation_reset_at [S.Stock]
+theorem healthy_preparation_reset_at
     (Q : HealthyPreparationQueryAt S A V)
     (hb : Q.heal ≤ Q.bound)
     (hp : (Sys (goldilocks S) V).prog
@@ -113,9 +113,6 @@ theorem healthy_preparation_reset_at [S.Stock]
     (add_pos_of_pos_of_nonneg (protoFGDelay_pos _) hRΔ)
     (le_add_of_nonneg_left (protoFGDelay_pos _).le)
   have haw := healthy_preparation_awake_at Q.run Q.hn Q.bound_le Q.healthy.awake
-  have hf : ∀ t, 0 ≤ t → t ≤ Q.bound → 3 * (Q.keys t)ᶜ.ncard ≤ Q.params.n - 1 :=
-    healthy_preparation_faults_at Q.run Q.hn
-      (by rw [goldilocksContract_params_eq]; norm_num [Params.standard]) Q.bound_le Q.count
   have hfit := healthy_preparation_reset_fit_at S A V Q
   have hready : Q.ready =
       max Q.gst 0 + (Sys (goldilocks S) V).cDur (K S A) Q.run + 1 := rfl
@@ -180,7 +177,9 @@ theorem healthy_preparation_reset_at [S.Stock]
   have hPr := Generic.premises_truncH (b := Q.bound)
     (sg := fun v : (goldilocksNode Q.params).Msg => v.val)
     (proposer := runProposer S Q.run.2 Q.hn) hcf hnc
-    ⟨hs.deltaF, hs.message, hs.block, hs.relay, hs.signedRow, hs.hold_le⟩ haw hf hcatch
+    ⟨hs.deltaF, hs.message, hs.block, hs.relay, hs.signedRow, hs.hold_le⟩ haw
+    ⟨Q.healthy.faulty, Q.healthy.pass, Q.healthy.agree, Q.healthy.entry⟩
+    hrun.time_mono hcatch
     (fun y k hy hr hk => Healing.Growing.noRestartUpTo_iff.mp hnr y k hy hr hk)
     ((Generic.timeout_grid_equation _ hgrid).mpr htimeout) (Generic.slotLen_of_grid hgrid)
     ⟨j, hj, hjt⟩ hH
@@ -280,7 +279,7 @@ theorem healthy_preparation_reset_at [S.Stock]
     ring_nf at hab' e1 e2 e3 e4 hz hGΔ ⊢
     linarith
   refine ⟨_, a, Healing.Growing.resetPremisesUpTo_of_reset_cover_at
-    hstart hnc hs haw Q.healthy.faulty Q.healthy.agree hf ha ha0
+    hstart hnc hs haw Q.healthy.faulty Q.healthy.agree ha ha0
     (hab.trans (hBGh.trans hb)) ⟨j, hj, hjt⟩ hcatch hnr
     htimeout hH
     (runCommittee_facts S Q.run.2 Q.hn Q.valid hnc)

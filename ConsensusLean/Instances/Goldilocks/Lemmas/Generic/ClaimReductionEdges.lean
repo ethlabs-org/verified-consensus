@@ -5,8 +5,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.ChainRepresentat
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.CorrectnessEdges
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.OutageSupply
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingLeaves
-import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SleepyFG
-import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SleepyGlue
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SleepyTransport
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.SeedCandidacy
@@ -97,22 +95,19 @@ root suppliers remain explicit; none enters an unconditional claim. Goldilocks i
 `Simulation.goldilocks_regimeTransport` and the sleepy rows of `goldilocks_localClaimSuppliers`. -/
 def SleepySafetyReduction {fgHold : Time} (C : ACCorrectLocal A sg fgHold)
     (B : EngineBinding (F := F) (V := V) pub payload sg C.run) (K : Contract ProgressReq)
-    (D : SleepyLayer1.Data A)
     (R : ∀ E hE rho (hv : rho.ExecutionValid), StoredReadContext (B.map E hE rho hv)) : Prop :=
-  (∀ E hE rho (hv : rho.ExecutionValid),
+  ∀ E hE rho (hv : rho.ExecutionValid),
     let M := B.map E hE rho hv
     let L : ACCorrectLocal A M.signer fgHold := B.signer_eq E hE rho hv ▸ C
     (∃ hold, RegimeTransport M K L hold) ∧ EngineReadPoint M ∧
       StoredReadTransport M (R E hE rho hv) ∧
-      LocalReadPoint L ∧ SleepyLayer1.EventSafety M L D ∧ SleepyLayer1.OutputProvenance L D ∧
-      SleepyLayer1.Extension M L D ∧ SleepyLayer1.SourceProvenance L D ∧
-      PopulationQuorumSupply M K ∧ SleepyWindowSupply M K L ∧ ClaimDeadlineFit M K L ∧
+      LocalReadPoint L ∧ SleepyLayer1.ReadSafety M L ∧
+      SleepyFaultyFail M K ∧ SleepyWindowSupply M K L ∧ ClaimDeadlineFit M K L ∧
       ReadRepresentation M ∧ HonestReadTransport M ∧
-      (¬ rho.HashCollision → Coherent (M.trace.HonestBlocksAt M.honest))) →
+      (¬ rho.HashCollision → Coherent (M.trace.HonestBlocksAt M.honest)) →
     ∀ cap g, (cap = .available ∨ cap = .stable) → O.output cap = some g →
-      (Sys F V).Holds (fun r => Model.pubOf r.1 = pub ∧
-        (Sys F V).Sleepy (shapeProgress F V).toExternal K r) fun r =>
-        (chainTrace r.2).ReadySafe ((Sys F V).cDur K r) g 0
+      (Sys F V).Sleepy (shapeProgress F V).toExternal K ⟨E, rho⟩ →
+        (chainTrace rho).ReadySafe ((Sys F V).cDur K ⟨E, rho⟩) g 0 ∨ rho.HashCollision
 
 /-- Sleepy proposal reduction, proved by `sleepy_liveness_reduction`, keeping the original
 progress interval,
@@ -120,27 +115,23 @@ reader-conditional deadline and hash-collision branch. The strengthened witness
 supplier selects advertised readiness jointly with the proposal. -/
 def SleepyLivenessReduction {fgHold : Time} (C : ACCorrectLocal A sg fgHold)
     (B : EngineBinding (F := F) (V := V) pub payload sg C.run) (K : Contract ProgressReq)
-    (D : SleepyLayer1.Data A)
     (R : ∀ E hE rho (hv : rho.ExecutionValid), StoredReadContext (B.map E hE rho hv)) : Prop :=
-  (∀ E hE rho (hv : rho.ExecutionValid),
+  ∀ E hE rho (hv : rho.ExecutionValid),
     let M := B.map E hE rho hv
     let L : ACCorrectLocal A M.signer fgHold := B.signer_eq E hE rho hv ▸ C
     (∃ hold, RegimeTransport M K L hold) ∧
       ProposalProgressTransport M ∧
       ProposalWitnessRefinement M K L ∧ ClaimDeadlineFit M K L ∧
-      StoredReadTransport M (R E hE rho hv) ∧ SleepyLayer1.ProposalCoverage M L D ∧
+      StoredReadTransport M (R E hE rho hv) ∧ SleepyLayer1.ProposalCoverage M L ∧
       LocalReadPoint L ∧
-      SleepyLayer1.EventSafety M L D ∧ SleepyLayer1.OutputProvenance L D ∧
-      SleepyLayer1.Extension M L D ∧ SleepyLayer1.SourceProvenance L D ∧
-      PopulationQuorumSupply M K ∧ SleepyWindowSupply M K L ∧
+      SleepyFaultyFail M K ∧ SleepyWindowSupply M K L ∧
       ReadRepresentation M ∧ HonestReadTransport M ∧
-      (¬ rho.HashCollision → Coherent (M.trace.HonestBlocksAt M.honest))) →
+      (¬ rho.HashCollision → Coherent (M.trace.HonestBlocksAt M.honest)) →
     ∀ cap g, (cap = .available ∨ cap = .stable) → O.output cap = some g →
-      ∀ idx : K.Idx, (Sys F V).Holds
-        (fun r => Model.pubOf r.1 = pub ∧ (Sys F V).Sleepy (shapeProgress F V).toExternal K r ∧
-          (Sys F V).prog (shapeProgress F V) K cap idx 0
-          ((Sys F V).pt r).horizon r)
-        fun r => ProposalLiveReady r.2 ((Sys F V).cDur K r) g 0 (K.params.latency cap idx)
+      ∀ idx : K.Idx, (Sys F V).Sleepy (shapeProgress F V).toExternal K ⟨E, rho⟩ →
+        (Sys F V).prog (shapeProgress F V) K cap idx 0 rho.horizon ⟨E, rho⟩ →
+          ProposalLiveReady rho ((Sys F V).cDur K ⟨E, rho⟩) g 0 (K.params.latency cap idx) ∨
+            rho.HashCollision
 
 /-- All-capability healthy liveness reduction. Actual final deadline premises and actual-read
 cache transport are separate supplier contracts. FinalWindowSupply jointly selects advertised
@@ -182,7 +173,7 @@ def FinalAccountabilityReduction {fgHold : Time} (C : ACCorrectLocal A sg fgHold
     let M := B.map E hE rho hv
     let L : ACCorrectLocal A M.signer fgHold := B.signer_eq E hE rho hv ▸ C
     EngineReadPoint M ∧ ActualReadAccountability M L.run ∧
-      ClaimDeadlineFit M K L ∧ ReadRepresentation M ∧ HonestReadTransport M ∧
+      AccountableFractionFit P K ∧ ReadRepresentation M ∧ HonestReadTransport M ∧
       HonestChainReads M ∧
       (¬ rho.HashCollision → Coherent (M.trace.HonestBlocksAt M.honest))) →
     ∀ g, O.output .final = some g → (Sys F V).Holds (fun r => Model.pubOf r.1 = pub ∧ True)
@@ -197,20 +188,19 @@ def PersistenceReduction {fgHold : Time} (C : ACCorrectLocal A sg fgHold)
     (B : EngineBinding (F := F) (V := V) pub payload sg C.run) (K : Contract ProgressReq)
     (D : ∀ E hE rho (hv : rho.ExecutionValid), OutagePolicy (B.map E hE rho hv))
     (R : ∀ E hE rho (hv : rho.ExecutionValid), StoredReadContext (B.map E hE rho hv)) : Prop :=
-  (∀ E hE rho (hv : rho.ExecutionValid),
+  ∀ E hE rho (hv : rho.ExecutionValid),
     let M := B.map E hE rho hv
     let L : ACCorrectLocal A M.signer fgHold := B.signer_eq E hE rho hv ▸ C
     OutageTransport M (D E hE rho hv) K ∧
       OutageRecoveryBinding M K L ∧ OutageServiceSupply M K L ∧
-      ResilienceTipTransport M ∧ OutageReadPoint L ∧
+      ResilienceTipTransport M ∧ OutageReadPoint L ∧ OutageFaultyFail M K ∧
       StoredReadTransport M (R E hE rho hv) ∧ LocalReadPoint L ∧
       ReadRepresentation M ∧ HonestReadTransport M ∧
-      (¬ rho.HashCollision → Coherent (M.trace.HonestBlocksAt M.honest))) →
+      (¬ rho.HashCollision → Coherent (M.trace.HonestBlocksAt M.honest)) →
     ∀ g, O.output .stable = some g → ∀ T b₀ b₁,
-      (Sys F V).Holds (fun r => Model.pubOf r.1 = pub ∧
-        (Sys F V).Outage (shapeProgress F V).toExternal K T b₀ b₁ r) fun r =>
-        (chainTrace r.2).ProtectedReadyFrom ((Sys F V).cDur K r) g
-          (resilienceTarget O g) T ((Sys F V).recoveryAt K b₁ r)
+      (Sys F V).Outage (shapeProgress F V).toExternal K T b₀ b₁ ⟨E, rho⟩ →
+        (chainTrace rho).ProtectedReadyFrom ((Sys F V).cDur K ⟨E, rho⟩) g
+          (resilienceTarget O g) T ((Sys F V).recoveryAt K b₁ ⟨E, rho⟩) ∨ rho.HashCollision
 
 /-- Healed-safety reduction. Reset and the selected drain
 budget are independent inputs to healing. Same-reader ancestry uses its own actual
@@ -255,7 +245,7 @@ finalized caches (`HonestChainReads`). Compatible caches give a chain prefix
 (`ReadRepresentation.ancestor_prefix` in the coherent honest universe). Incompatible caches give
 `2q − n` validators with slashable attestation pairs on the two finality chains
 (`ActualReadAccountability`), which the readers' views hold (`chain_att_view`), and
-`α·n ≤ 2q − n` (`ClaimDeadlineFit.accountable`). -/
+`α·n ≤ 2q − n` (`AccountableFractionFit`). -/
 theorem finalAccountabilityReduction {fgHold : Time} (C : ACCorrectLocal A sg fgHold)
     (B : EngineBinding (F := F) (V := V) pub payload sg C.run) (K : Contract ProgressReq) :
     FinalAccountabilityReduction C B K := by
@@ -324,7 +314,7 @@ theorem finalAccountabilityReduction {fgHold : Time} (C : ACCorrectLocal A sg fg
     rw [Finset.card_map] at hcard
     have hV : Fintype.card V = P.n := by
       simpa using (Fintype.card_congr M.validator).symm
-    have hacc' := hfit.accountable
+    have hacc' : K.params.α * (P.n : ℚ) ≤ ((2 * P.q - P.n : Nat) : ℚ) := hfit
     rw [hV]
     calc (P.n : ℚ) * K.params.α = K.params.α * P.n := mul_comm _ _
       _ ≤ ((2 * P.q - P.n : Nat) : ℚ) := hacc'
@@ -350,13 +340,11 @@ theorem persistenceReduction {fgHold : Time} (C : ACCorrectLocal A sg fgHold)
     (D : ∀ E hE rho (hv : rho.ExecutionValid), OutagePolicy (B.map E hE rho hv))
     (R : ∀ E hE rho (hv : rho.ExecutionValid), StoredReadContext (B.map E hE rho hv)) :
     PersistenceReduction C B K D R := by
-  intro h g hg T b₀ b₁ r hv hpre
-  obtain ⟨E, rho⟩ := r
-  obtain ⟨hpub, hout⟩ := hpre
+  intro E hpub rho hv _ _ h g hg T b₀ b₁ hout
   by_cases hc : rho.HashCollision
   · exact Or.inr hc
   refine Or.inl ?_
-  obtain ⟨hOT, hOR, hOS, hRT, hOP, hSR, hLR, hrep, hhr, hcoh⟩ := h E hpub rho hv
+  obtain ⟨hOT, hOR, hOS, hRT, hOP, hOF, hSR, hLR, hrep, hhr, hcoh⟩ := h
   set M := B.map E hpub rho hv
   have hT := B.run_transport E hpub rho hv
   have hrun : (B.signer_eq E hpub rho hv ▸ C).run.Run M.committee M.proposer M.digest M.honest
@@ -368,6 +356,7 @@ theorem persistenceReduction {fgHold : Time} (C : ACCorrectLocal A sg fgHold)
   have hcoh := hcoh hc
   obtain ⟨hsvc, hgst⟩ := hOS hv hc T b₀ b₁ hout
   obtain ⟨hpop, hcom⟩ := hOT.participation_local hOR hv hout
+  have hfail := hOF hv T b₀ b₁ hout
   obtain ⟨htimes, -⟩ := hout
   change 0 ≤ T ∧ T + (K.params.lag : Time) * E.ΔAC ≤ b₀ ∧ b₀ ≤ b₁ ∧
     b₁ ≤ b₀ + (K.params.budget : Time) * E.ΔAC at htimes
@@ -398,7 +387,8 @@ theorem persistenceReduction {fgHold : Time} (C : ACCorrectLocal A sg fgHold)
     hT0 (by rw [hOR.lag]; exact hlag) hb01 (by rw [hOR.budget]; exact hbud)
     (by change b₁ ≤ b₁ + (K.params.recovery : Time) * E.ΔAC; linarith)
     (by rw [hOR.duration]; exact le_rfl) hsvc hgst hpop hcom
-    _ _ _ _ _ (by rw [(D E hpub rho hv).horizon]; exact hmono hpv) hbv hsv ht₀
+    (by rw [(D E hpub rho hv).horizon]; exact hfail) _ _ _ _ _
+    (by rw [(D E hpub rho hv).horizon]; exact hmono hpv) hbv hsv ht₀
     (by rw [(D E hpub rho hv).horizon]; exact hmono hpw) hbw hsw
   have hi : (chainTrace rho).endCut T ≤ rho.events.length := Nat.findGreatest_le _
   have hj : (chainTrace rho).endCut t ≤ rho.events.length := Nat.findGreatest_le _
@@ -627,10 +617,8 @@ theorem healthyLivenessReduction {fgHold : Time} (C : ACCorrectLocal A sg fgHold
     have hi : (chainTrace rho).endCut D ≤ rho.events.length := Nat.findGreatest_le _
     have hh : rho.point.HonestAt w (rho.cutTime ((chainTrace rho).endCut D)) := fun hf =>
       hwr.1 (rho.faultyAt_mono (cutTime_endCut_le rho hD0) hf)
-    have hfD := hP.faults D hD0 le_rfl
-    rw [truncH_eq_of_le le_rfl] at hfD
     have hF := hfr.cache _ gst t D W hcf hrun hP hacc hanc hheights _ _ D le_rfl
-      (hmono hp) hbd (hfit.final_faults D hD0 htD hfD)
+      (hmono hp) hbd (certsAgree_truncH_iff.1 hP.quorum.agree)
     have hFt : (M.trace.state (M.validator.symm w)
         (M.cut ((chainTrace rho).endCut D))).fg.F ∈ (M.trace.state (M.validator.symm w)
         (M.cut ((chainTrace rho).endCut D))).fg.tree :=
@@ -684,55 +672,36 @@ private theorem sleepy_windows {M : RunMap rho payload} {K : Contract ProgressRe
     (hf : ClaimDeadlineFit M K C) (hv : rho.ExecutionValid)
     (hs : (Sys F V).Sleepy (shapeProgress F V).toExternal K ⟨E, rho⟩) :
     ∃ p, RunPointBinding M.trace M.honest p ∧
-      SleepyLayer1.CommitteeWindow C p M.committee rho.horizon ∧
-      SleepyLayer1.PopulationWindow C p rho.horizon := by
-  obtain ⟨p, hp, hb, hθ, h0, h1, hl, hcl, hw⟩ := hw
-  obtain ⟨hpop, hK⟩ := hw hv hs
+      SleepyLayer1.CommitteeWindow C p M.committee rho.horizon := by
+  obtain ⟨p, hp, hb, h0, h1, hcl, hw⟩ := hw
   have hc : C.catchUp ≤ (Sys F V).cDur K ⟨E, rho⟩ :=
     (le_add_of_nonneg_right zero_le_one).trans hf.catchUp
   exact ⟨p, hp,
-    SleepyLayer1.committee_transport M C p rho.horizon _ _ hb.ge hc rfl h0 h1 hK,
-    SleepyLayer1.population_transport M C p rho.horizon _ _ hb.ge hc rfl h0 h1 hpop⟩
-
-private theorem sleepy_frames [P.fg.StockRule] {M : RunMap rho payload} {K : Contract ProgressReq}
-    {fgHold : Time} {C : ACCorrectLocal A M.signer fgHold} {D : SleepyLayer1.Data A}
-    (hsource : SleepyLayer1.SourceProvenance C D)
-    (hq : PopulationQuorumSupply M K) (hv : rho.ExecutionValid)
-    (hs : (Sys F V).Sleepy (shapeProgress F V).toExternal K ⟨E, rho⟩)
-    (hrun : C.run.Run M.committee M.proposer M.digest M.honest M.trace)
-    (hnc : Compose.NoCollRun M.digest M.trace) :
-    SleepyLayer1.AnchoredFrames D M.trace M.honest rho.horizon := by
-  exact SleepyLayer1.frames_from_sources C D
-    (SleepyLayer1.cache_provenance C D) (SleepyLayer1.row_provenance C D)
-    (SleepyLayer1.conditional_viability C D) hsource _ _ _ _ _ _ hrun hnc
-    (fun _ _ t hr => hq hv hs t hr.2.2.1 hr.2.2.2)
+    SleepyLayer1.committee_transport M C p rho.horizon _ _ hb.ge hc rfl h0 h1 (hw hv hs)⟩
 
 /-- Bounded explicit-read sleepy safety, preserving the original collision excuse. -/
-theorem sleepy_safety_reduction [P.fg.StockRule] {fgHold : Time} (C : ACCorrectLocal A sg fgHold)
+theorem sleepy_safety_reduction {fgHold : Time} (C : ACCorrectLocal A sg fgHold)
     (B : EngineBinding (F := F) (V := V) pub payload sg C.run) (K : Contract ProgressReq)
-    (D : SleepyLayer1.Data A)
     (R : ∀ E hE rho (hv : rho.ExecutionValid), StoredReadContext (B.map E hE rho hv)) :
-    SleepySafetyReduction C B K D R := by
-  intro supply cap g hcap hg r hv ⟨hpub, hs⟩
+    SleepySafetyReduction C B K R := by
+  intro E hpub rho hv _ _ supply cap g hcap hg hs
+  let r : (Sys F V).Run := ⟨E, rho⟩
   by_cases hcollision : r.2.HashCollision
   · exact Or.inr hcollision
   left
   let M := B.map r.1 hpub r.2 hv
   let L : ACCorrectLocal A M.signer fgHold := B.signer_eq r.1 hpub r.2 hv ▸ C
-  obtain ⟨⟨_, hreg⟩, _, hstored, hlocal, hevents, houtputs, hext, hsource,
-    hquorum, hwindow, hfit, hrep, hread, hcoh⟩ := supply r.1 hpub r.2 hv
+  obtain ⟨⟨_, hreg⟩, _, hstored, hlocal, hread', hquorum, hwindow, hfit, hrep, hread, hcoh⟩ :=
+    supply
   have hrun : L.run.Run M.committee M.proposer M.digest M.honest M.trace := by
     rw [ACCorrectLocal.cast_signer (B.signer_eq r.1 hpub r.2 hv) C
       (fun _ C' => C'.run.Run = C.run.Run) rfl]
     have := (B.run_transport r.1 hpub r.2 hv).run hv
     rwa [ACRun.cast_run] at this
   have hnc := (B.run_transport r.1 hpub r.2 hv).no_collision hv hcollision
-  obtain ⟨p, hp, hK, hpop⟩ := sleepy_windows hwindow hfit hv hs
-  have hframes := sleepy_frames hsource hquorum hv hs hrun hnc
-  have hsafe := SleepyLayer1.ready_read_safety M L D
-    (SleepyLayer1.read_agreement M L D) hevents houtputs hext
-    r.1.ΔFG r.2.horizon p le_rfl hrun hnc hp (hreg.sleepy hv hcollision hs)
-    hK hpop hframes
+  obtain ⟨p, hp, hK⟩ := sleepy_windows hwindow hfit hv hs
+  have hsafe := hread' E.ΔFG rho.horizon p le_rfl hrun hnc hp (hreg.sleepy hv hcollision hs)
+    hK (hquorum hv hs)
   have htip : ∀ st t, M.tip g st t = A.confirmed st.ac (Node.frame st) t := by
     rcases hcap with rfl | rfl
     · exact M.available_tip g hg
@@ -798,27 +767,26 @@ private theorem ancestor_held {st : Store P A.Payload} {U : Set A.Blk}
   · exact (Anc.mem (Store.anc_of_anc_universe hr hU hsub ha hy) he).1
 
 /-- Reader-conditional proposal liveness from the jointly admissible witness. -/
-theorem sleepy_liveness_reduction [P.fg.StockRule] {fgHold : Time} (C : ACCorrectLocal A sg fgHold)
+theorem sleepy_liveness_reduction {fgHold : Time} (C : ACCorrectLocal A sg fgHold)
     (B : EngineBinding (F := F) (V := V) pub payload sg C.run) (K : Contract ProgressReq)
-    (D : SleepyLayer1.Data A)
     (R : ∀ E hE rho (hv : rho.ExecutionValid), StoredReadContext (B.map E hE rho hv)) :
-    SleepyLivenessReduction C B K D R := by
-  intro supply cap g hcap hg idx r hv ⟨hpub, hs, hprog⟩
+    SleepyLivenessReduction C B K R := by
+  intro E hpub rho hv _ _ supply cap g hcap hg idx hs hprog
+  let r : (Sys F V).Run := ⟨E, rho⟩
   by_cases hcollision : r.2.HashCollision
   · exact Or.inr hcollision
   left
   let M := B.map r.1 hpub r.2 hv
   let L : ACCorrectLocal A M.signer fgHold := B.signer_eq r.1 hpub r.2 hv ▸ C
   obtain ⟨⟨_, hreg⟩, hprogress, hwitness, hfit, hstored, hcoverage, hlocal,
-    _, _, _, hsource, hquorum, hwindow, hrep, hread, hcoh⟩ := supply r.1 hpub r.2 hv
+    hquorum, hwindow, hrep, hread, hcoh⟩ := supply
   have hrun : L.run.Run M.committee M.proposer M.digest M.honest M.trace := by
     rw [ACCorrectLocal.cast_signer (B.signer_eq r.1 hpub r.2 hv) C
       (fun _ C' => C'.run.Run = C.run.Run) rfl]
     have := (B.run_transport r.1 hpub r.2 hv).run hv
     rwa [ACRun.cast_run] at this
   have hnc := (B.run_transport r.1 hpub r.2 hv).no_collision hv hcollision
-  obtain ⟨p, hp, hK, hpop⟩ := sleepy_windows hwindow hfit hv hs
-  have hframes := sleepy_frames hsource hquorum hv hs hrun hnc
+  obtain ⟨p, hp, hK⟩ := sleepy_windows hwindow hfit hv hs
   have htip : ∀ st t, M.tip g st t = A.confirmed st.ac (Node.frame st) t := by
     rcases hcap with rfl | rfl
     · exact M.available_tip g hg
@@ -845,7 +813,7 @@ theorem sleepy_liveness_reduction [P.fg.StockRule] {fgHold : Time} (C : ACCorrec
     have hkb : M.trace.time k ≤ r.2.horizon :=
       (le_add_of_nonneg_right L.durations.2.2.2.2).trans hhold
     have hanc := hcoverage r.1.ΔFG r.2.horizon p le_rfl hrun hnc hp
-      (hreg.sleepy hv hcollision hs) hK hpop hframes X k _ _ d
+      (hreg.sleepy hv hcollision hs) hK (hquorum hv hs) X k _ _ d
       hP hk hhold hkb hmargin hreader hboundary hstrict
     have hheld := hlocal.held _ _ _ _ _ hrun _ _ _ _ hreader.1
     have hsub : (M.trace.state (M.validator.symm v)
@@ -878,7 +846,7 @@ theorem meetsObligations_of_local_proof {O : OutputSchema} {Info : Type} [Decida
     (F : ChainShapeFamily O Info) (K : Contract ProgressReq) :
     meetsObligations_of_local F K := by
   rw [meetsObligations_of_local_iff]
-  intro P _ A sg _ C events B D R hL hadm hserv hfit htol hguard hβ hcf
+  intro P A sg _ C B D R hL hadm hserv hfit htol hguard hβ hcf
   refine ⟨fun V _ _ => ?_, hadm, hserv, hfit, htol, hguard⟩
   have hE := shapeClaimsAt_of_isEmpty F K V
   refine
@@ -898,7 +866,7 @@ theorem meetsObligations_of_local_proof {O : OutputSchema} {Info : Type} [Decida
       finalAccountable := fun g hg => holds_of_forall_public (fun pub hn =>
         finalAccountabilityReduction (C ⟨pub, hn⟩) (B V ⟨pub, hn⟩) K (fun E hE rho hv =>
           let L := hL V ⟨pub, hn⟩ E hE rho hv
-          ⟨L.engineRead, L.accountability, L.deadlines, L.reads, L.honestReads,
+          ⟨L.engineRead, L.accountability, L.accountableFraction, L.reads, L.honestReads,
             L.honestChains, L.coherent⟩) g hg) fun h => (hE h).finalAccountable g hg
       healthyLive := fun cap g hg idx gst => holds_of_forall_public (fun pub hn =>
         healthyLivenessReduction (C ⟨pub, hn⟩) (B V ⟨pub, hn⟩) K (R V ⟨pub, hn⟩) hadm hβ hcf
@@ -909,22 +877,18 @@ theorem meetsObligations_of_local_proof {O : OutputSchema} {Info : Type} [Decida
             L.storedRead, L.healthyRead, L.localRead, L.reads,
             L.honestReads, L.coherent⟩) cap g hg idx gst)
         fun h => (hE h).healthyLive cap g hg idx gst
-      sleepySafe := fun cap g hcap hg => holds_of_forall_public (fun pub hn =>
-        sleepy_safety_reduction (C ⟨pub, hn⟩) (B V ⟨pub, hn⟩) K (events ⟨pub, hn⟩) (R V ⟨pub, hn⟩)
-          (fun E hE rho hv =>
-          let L := hL V ⟨pub, hn⟩ E hE rho hv
-          ⟨L.regime, L.engineRead, L.storedRead, L.localRead, L.eventSafety,
-            L.outputProvenance, L.extension, L.sourceProvenance, L.populationQuorum,
-            L.sleepyWindows, L.deadlines, L.reads, L.honestReads, L.coherent⟩) cap g hcap hg)
+      sleepySafe := fun cap g hcap hg => holds_of_forall_public (fun pub hn r hv hr =>
+        let L := hL V ⟨pub, hn⟩ r.1 hr.1 r.2 hv
+        sleepy_safety_reduction (C ⟨pub, hn⟩) (B V ⟨pub, hn⟩) K (R V ⟨pub, hn⟩) r.1 hr.1 r.2 hv
+          ⟨L.regime, L.engineRead, L.storedRead, L.localRead, L.sleepyRead, L.sleepyFaulty,
+            L.sleepyWindows, L.deadlines, L.reads, L.honestReads, L.coherent⟩ cap g hcap hg hr.2)
         fun h => (hE h).sleepySafe cap g hcap hg
-      sleepyLive := fun cap g hcap hg idx => holds_of_forall_public (fun pub hn =>
-        sleepy_liveness_reduction (C ⟨pub, hn⟩) (B V ⟨pub, hn⟩) K (events ⟨pub, hn⟩) (R V ⟨pub, hn⟩)
-          (fun E hE rho hv =>
-          let L := hL V ⟨pub, hn⟩ E hE rho hv
+      sleepyLive := fun cap g hcap hg idx => holds_of_forall_public (fun pub hn r hv hr =>
+        let L := hL V ⟨pub, hn⟩ r.1 hr.1 r.2 hv
+        sleepy_liveness_reduction (C ⟨pub, hn⟩) (B V ⟨pub, hn⟩) K (R V ⟨pub, hn⟩) r.1 hr.1 r.2 hv
           ⟨L.regime, L.progress, L.proposalWitness, L.deadlines, L.storedRead,
-            L.sleepyProposal, L.localRead, L.eventSafety, L.outputProvenance, L.extension,
-            L.sourceProvenance, L.populationQuorum, L.sleepyWindows, L.reads, L.honestReads,
-            L.coherent⟩) cap g hcap hg idx)
+            L.sleepyProposal, L.localRead, L.sleepyFaulty, L.sleepyWindows, L.reads, L.honestReads,
+            L.coherent⟩ cap g hcap hg idx hr.2.1 hr.2.2)
         fun h => (hE h).sleepyLive cap g hcap hg idx
       healedSafe := fun cap g hcap hg idx gst => holds_of_forall_public (fun pub hn =>
         healedSafetyReduction (C ⟨pub, hn⟩) (B V ⟨pub, hn⟩) K (R V ⟨pub, hn⟩) hadm hβ hcf
@@ -934,12 +898,12 @@ theorem meetsObligations_of_local_proof {O : OutputSchema} {Info : Type} [Decida
             L.resetBudget, L.healthyRead, L.localRead, L.storedRead,
             L.healedAncestry, L.reads, L.honestReads, L.coherent⟩) cap g hcap hg idx gst)
         fun h => (hE h).healedSafe cap g hcap hg idx gst
-      persists := fun g hg T b₀ b₁ => holds_of_forall_public (fun pub hn =>
+      persists := fun g hg T b₀ b₁ => holds_of_forall_public (fun pub hn r hv hr =>
+        let L := hL V ⟨pub, hn⟩ r.1 hr.1 r.2 hv
         persistenceReduction (C ⟨pub, hn⟩) (B V ⟨pub, hn⟩) K (D V ⟨pub, hn⟩) (R V ⟨pub, hn⟩)
-          (fun E hE rho hv =>
-          let L := hL V ⟨pub, hn⟩ E hE rho hv
-          ⟨L.outage, L.recovery, L.outageService, L.resilience, L.outageRead, L.storedRead,
-            L.localRead, L.reads, L.honestReads, L.coherent⟩) g hg T b₀ b₁)
+          r.1 hr.1 r.2 hv
+          ⟨L.outage, L.recovery, L.outageService, L.resilience, L.outageRead, L.outageFaulty,
+            L.storedRead, L.localRead, L.reads, L.honestReads, L.coherent⟩ g hg T b₀ b₁ hr.2)
         fun h => (hE h).persists g hg T b₀ b₁ }
 
 

@@ -2,6 +2,10 @@ module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Model
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedCallTiming
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SnapshotHeight
+import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Projection
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Growing
 public import ConsensusLean.Instances.Goldilocks.Spec.FG.Client
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
@@ -78,11 +82,10 @@ Leaf 6c (`reset_of_high_source_at_from`): a high `fg_attest` source of a caller 
 at `c_z` forces a reset no later; with no earlier high signing, the client's record has no lock or
 sent content at that height, so the call signs and leaf 1 applies.
 
-Leaf 6 (`reset_of_high_report_at_from`): a report of height at least `HZ + 1`, by a reporter
-honest at it and at `c_z`, is followed in the same tick by its `fg_attest` call with the same
-store (`voteLatency_zero_from`), so leaf 6c gives a reset no later. Under a vote latency `D`
-(`VoteLatencyAt`: the `fg_attest` call on a source at least as high follows within `D`), the reset
-comes at most `D` after the report (`reset_of_high_report_within_from`).
+Leaf 6 (`reset_of_high_report_within_from`): a report of height at least `HZ + 1`, by a reporter
+honest at `c_z` and at a vote latency `D` after it (`VoteLatencyAt`: the `fg_attest` call on a
+source at least as high follows within `D`), gives a reset at most `D` after the report. Every node
+run has latency `0` (`voteLatency_zero_from`): the call follows in the same tick, on the same store.
 
 Leaf 7 (`sign_from_report_at_from`): an honest signing comes from the report of the `ac_to_fg`
 cut just before it, at the same time and with the same store; under the requirements of the
@@ -684,71 +687,52 @@ theorem held_atts_safe_at_from {P : Params} {A : NodeAC P} {proposer : Nat → F
 /-! ## Leaf 2, upper bound -/
 
 /-- Before any height advance, an honest observer's cached height is at most the snapshot
-height plus one, with the quorum budget charged at the later of the snapshot and observation. -/
-theorem hmax_le_of_noAdvance_at_from {P : Params} [P.fg.StockRule] {A : NodeAC P}
+height plus one: above it, a held chain has a row of that height that its signer signed while honest
+(`FaultyFail.height_row`), after `c_z`. -/
+theorem hmax_le_of_noAdvance_at_from {P : Params} {A : NodeAC P}
     {proposer : Nat → Fin P.n} {dg : Digest (List (FG.Att P.n)) A.Payload}
     {H : Time → Set (Fin P.n)} {sg : A.Msg → Fin P.n} {tr : RunTrace A}
     {ini : Fin P.n → A.State} {g T : Time} {y : Fin P.n} {i : Nat}
     (hrun : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
-    (hna : NoAdvance tr H g T) (hy : y ∈ H (tr.time i))
-    (hq : (H (max (Healing.cutZ P g) (tr.time i)))ᶜ.ncard < P.fg.q)
+    (hfg : Growing.FGLocalRun A.genesisPayload H (tr.HonestBlocksAt H) tr.projFG)
+    (hna : NoAdvance tr H g T) (hy : y ∈ H (tr.time i)) (hq : FaultyFail tr H (tr.time i))
     (hiT : tr.time i < T) :
     (tr.state y i).fg.hmax ≤ Healing.Growing.HZ tr H g + 1 := by
-  have hr := hrun.upTo (hrun.time_nonneg i)
-  have hs : (tr.upTo (tr.time i)).state y i = tr.state y i :=
-    Trace.upTo_state tr y (fun _ hk => hrun.time_mono hk.le)
-  have hR := Compose.fg_reachable hr hy i
-  obtain ⟨_, _, _, _, _, ⟨X, hX, hXh⟩, _⟩ := Store.cache_invariants _ _ _ _ hR
+  have hle : ∀ k < i, tr.time k ≤ tr.time i := fun k hk => hrun.time_mono hk.le
+  obtain ⟨X, hX, hXh⟩ := (Store.cache_invariants _ _ _ _
+    (hrun.reachable_at (hrun.time_nonneg i) hle hy)).2.2.2.2.2.1
   by_contra hlt
-  rw [← hs] at hlt
-  obtain ⟨Y, hYX, a, ha, haH, hah⟩ :=
-    Healing.Store.exists_honest_att_of_lt hR (ProtocolBlocks.certRows_of_card hR hq) hX
-    (Healing.Growing.HZ tr H g + 1) (by omega) (by omega)
-  have hY : Y ∈ ((tr.upTo (tr.time i)).state y i).fg.tree := by
-    by_cases he : Y = X
-    · exact he ▸ hX
-    · exact (Anc.mem hYX he).1
-  rcases Compose.tree_cases hr hy hY with rfl | ⟨k, hki, hA⟩
-  · cases ha
-  obtain ⟨j, hjk, hj⟩ := hr.att_unforgeable y hy k a
-    (Or.inr ⟨Y, ⟨true, hA⟩, ha⟩) (hrun.antitone (le_max_right _ _) haH)
-  have hjT : tr.time j < T := (hrun.time_mono (by omega)).trans_lt hiT
-  obtain ⟨hjt, hj⟩ := (RunTrace.upTo_signAt tr).mp hj
-  have := hna a.val j a (hrun.antitone (max_le_max le_rfl hjt) haH) hj hjT
+  obtain ⟨Y, -, -, a, -, hah, j, hj, hs, haH⟩ := RunTrace.signedRow_iff.1 <|
+    hq.height_row hfg hrun.storesFG (hrun.time_nonneg i) le_rfl hle hy hX
+      (k := Healing.Growing.HZ tr H g + 1) (by omega) (by omega)
+  have hz := Healing.Growing.cutZ_lt_of_signAt hrun haH hs hah.ge
+  have := hna a.val j a (by rwa [max_eq_right hz.le]) hs ((hle j hj).trans_lt hiT)
   omega
 
 /-! ## Leaf 1 -/
 
 /-- **Leaf 1**: a high signing by a signer honest at it and at `c_z` gives a reset no later. -/
-theorem reset_of_height_advance_at_from {P : Params} [P.fg.StockRule] {A : NodeAC P}
+theorem reset_of_height_advance_at_from {P : Params} {A : NodeAC P}
     {proposer : Nat → Fin P.n} {dg : Digest (List (FG.Att P.n)) A.Payload}
     {H : Time → Set (Fin P.n)} {tr : RunTrace A} {ini : Fin P.n → A.State}
     {sg : A.Msg → Fin P.n} (hrun : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
-    {g : Time} {y : Fin P.n} {k : Nat} {att : FG.Att P.n}
-    (hq : (H (max (Healing.cutZ P g) (tr.time k)))ᶜ.ncard < P.fg.q)
+    (hfg : Growing.FGLocalRun A.genesisPayload H (tr.HonestBlocksAt H) tr.projFG)
+    {g : Time} {y : Fin P.n} {k : Nat} {att : FG.Att P.n} (hq : FaultyFail tr H (tr.time k))
     (hyz : y ∈ H (max (Healing.cutZ P g) (tr.time k)))
     (hs : tr.SignAt y k att) (hh : Healing.Growing.HZ tr H g + 1 ≤ att.h) :
     ∃ a, Healing.Growing.IsReset tr H g a ∧ a ≤ tr.time k := by
   classical
   have hy := hrun.antitone (le_max_right _ _) hyz
   have hle : ∀ q < k, tr.time q ≤ tr.time k := fun q hq => hrun.time_mono hq.le
-  have hr := hrun.reachable_at (hrun.time_nonneg k) hle hy
   have hex₀ : ∃ j z a, z ∈ H (max (Healing.cutZ P g) (tr.time j)) ∧ tr.SignAt z j a ∧
       a.h = Healing.Growing.HZ tr H g + 1 ∧ tr.time j ≤ tr.time k := by
     rcases hh.lt_or_eq with hlt | heq
     · obtain ⟨E, hE, _, hEh⟩ := hrun.signAt_entry hy hs
-      obtain ⟨Y, hYE, a, ha, haH, hah⟩ :=
-        Healing.Store.exists_honest_att_of_lt hr (ProtocolBlocks.certRows_of_card hr hq) hE
-          (Healing.Growing.HZ tr H g + 1)
-          (by omega) (by omega)
-      have hY : Y ∈ (tr.state y k).fg.tree := by
-        by_cases he : Y = E
-        · exact he ▸ hE
-        · exact (Anc.mem hYE he).1
-      obtain ⟨src, hc⟩ := hs
-      obtain ⟨j, hj, hjk⟩ := hrun.signed_before_attest hy hc hY ha
-        (hrun.antitone (le_max_right _ _) haH)
-      exact ⟨j, a.val, a, hrun.antitone (max_le_max le_rfl hjk.le) haH, hj, hah, hjk.le⟩
+      obtain ⟨Y, -, -, a, -, hah, j, hj, hjs, haH⟩ := RunTrace.signedRow_iff.1 <|
+        hq.height_row hfg hrun.storesFG (hrun.time_nonneg k) le_rfl hle hy hE
+          (k := Healing.Growing.HZ tr H g + 1) (by omega) (by omega)
+      have hz := Healing.Growing.cutZ_lt_of_signAt hrun haH hjs hah.ge
+      exact ⟨j, a.val, a, by rwa [max_eq_right hz.le], hjs, hah, hle j hj⟩
     · exact ⟨k, y, att, hyz, hs, heq.symm, le_rfl⟩
   obtain ⟨j, z, att, hz, hs, hh, hjk⟩ := hex₀
   have hex : ∃ j z att, z ∈ H (max (Healing.cutZ P g) (tr.time j)) ∧ tr.SignAt z j att ∧
@@ -864,13 +848,13 @@ theorem reset_of_high_source_at_with {P : Params} {A : NodeAC P}
       exact hprev ⟨j, hj, att, hs, hah.symm ▸ hh⟩
 
 /-- **Leaf 6c**: a high FG source of a node honest at it and at `c_z` forces a reset no later. -/
-theorem reset_of_high_source_at_from {P : Params} [P.fg.StockRule] {A : NodeAC P}
+theorem reset_of_high_source_at_from {P : Params} {A : NodeAC P}
     {proposer : Nat → Fin P.n} {dg : Digest (List (FG.Att P.n)) A.Payload}
     {H : Time → Set (Fin P.n)} {tr : RunTrace A} {ini : Fin P.n → A.State}
     {sg : A.Msg → Fin P.n} (hrun : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
+    (hfg : Growing.FGLocalRun A.genesisPayload H (tr.HonestBlocksAt H) tr.projFG)
     {g : Time} {y : Fin P.n} {k : Nat} {C : A.Blk} {s : Option (FG.Att P.n)}
-    (hyz : y ∈ H (max (Healing.cutZ P g) (tr.time k)))
-    (hq : (H (max (Healing.cutZ P g) (tr.time k)))ᶜ.ncard < P.fg.q)
+    (hyz : y ∈ H (max (Healing.cutZ P g) (tr.time k))) (hq : FaultyFail tr H (tr.time k))
     (hc : tr.CallAt y k (.fg (.attest C s)))
     (hh : Healing.Growing.HZ tr H g + 1 ≤ ((tr.state y k).fg.σ C.root).h) :
     ∃ a, Healing.Growing.IsReset tr H g a ∧ a ≤ tr.time k := by
@@ -895,10 +879,7 @@ theorem reset_of_high_source_at_from {P : Params} [P.fg.StockRule] {A : NodeAC P
   · obtain ⟨j, hj, att, hs, hh⟩ := hprev
     have hjt := hrun.time_mono hj.le
     have hjz := max_le_max (le_refl (Healing.cutZ P g)) hjt
-    have hqj : (H (max (Healing.cutZ P g) (tr.time j)))ᶜ.ncard < P.fg.q :=
-      lt_of_le_of_lt (Set.ncard_le_ncard (Set.compl_subset_compl.mpr
-        (hrun.antitone hjz)) (Set.toFinite _)) hq
-    obtain ⟨a, ha, haj⟩ := reset_of_height_advance_at_from hrun hqj
+    obtain ⟨a, ha, haj⟩ := reset_of_height_advance_at_from hrun hfg (hq.mono hjt)
       (hrun.antitone hjz hyz) hs hh
     exact ⟨a, ha, haj.trans hjt⟩
   have hlock : (tr.state y k).record.lock ((tr.state y k).fg.σ C.root).h = none := by
@@ -912,7 +893,7 @@ theorem reset_of_high_source_at_from {P : Params} [P.fg.StockRule] {A : NodeAC P
   cases s with
   | some att =>
     have hcl := (hrun.attest_some hc hy).1
-    apply reset_of_height_advance_at_from hrun hq hyz ⟨C, hc⟩
+    apply reset_of_height_advance_at_from hrun hfg hq hyz ⟨C, hc⟩
     rw [(Healing.Store.createAtt_eq hcl).1, he]
     exact hh
   | none =>
@@ -965,17 +946,16 @@ theorem voteLatency_zero_from {P : Params} {A : NodeAC P} {proposer : Nat → Fi
     by rw [hfg], .refl, i, le_rfl, by omega, ell, hc, hto, hres⟩
 
 /-- **Leaf 6 under vote latency `D`**: a report of height at least `HZ + 1`, by a reporter honest
-at `D` after it and at `c_z`, with fewer than `q` faulty at that time, gives a reset no later than
-`D` after the report. -/
-theorem reset_of_high_report_within_from {P : Params} [P.fg.StockRule] {A : NodeAC P}
+at `D` after it and at `c_z`, gives a reset no later than `D` after the report. -/
+theorem reset_of_high_report_within_from {P : Params} {A : NodeAC P}
     {proposer : Nat → Fin P.n}
     {dg : Digest (List (FG.Att P.n)) A.Payload} {H : Time → Set (Fin P.n)}
     {tr : RunTrace A} {ini : Fin P.n → A.State} {g D : Time}
     {y : Fin P.n} {i : Nat} {R : A.Blk}
     {sg : A.Msg → Fin P.n} (hrun : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
+    (hfg : Growing.FGLocalRun A.genesisPayload H (tr.HonestBlocksAt H) tr.projFG)
     (hlat : VoteLatencyAt tr H D)
-    (hyz : y ∈ H (max (Healing.cutZ P g) (tr.time i + D)))
-    (hq : (H (max (Healing.cutZ P g) (tr.time i + D)))ᶜ.ncard < P.fg.q)
+    (hyz : y ∈ H (max (Healing.cutZ P g) (tr.time i + D))) (hq : FaultyFail tr H (tr.time i + D))
     (hR : ReportAt tr y i R)
     (hh : Healing.Growing.HZ tr H g + 1 ≤ ((tr.state y i).fg.σ R.root).h) :
     ∃ a, Healing.Growing.IsReset tr H g a ∧ a ≤ tr.time i + D := by
@@ -983,27 +963,9 @@ theorem reset_of_high_report_within_from {P : Params} [P.fg.StockRule] {A : Node
     hlat.attests y i R hR (hrun.antitone (le_max_right _ _) hyz)
   have hmono : max (Healing.cutZ P g) (tr.time k) ≤ max (Healing.cutZ P g) (tr.time i + D) :=
     max_le_max le_rfl hk
-  have hqk : (H (max (Healing.cutZ P g) (tr.time k)))ᶜ.ncard < P.fg.q :=
-    lt_of_le_of_lt (Set.ncard_le_ncard
-      (Set.compl_subset_compl.2 fun x hx => hrun.antitone hmono hx) (Set.toFinite _)) hq
   obtain ⟨a, ha, hat⟩ :=
-    reset_of_high_source_at_from hrun (hrun.antitone hmono hyz) hqk hc (hh.trans hCh)
+    reset_of_high_source_at_from hrun hfg (hrun.antitone hmono hyz) (hq.mono hk) hc (hh.trans hCh)
   exact ⟨a, ha, hat.trans hk⟩
-
-/-- A high report gives a high FG source in the same tick, hence a reset no later
-(`reset_of_high_report_within_from` at latency `0`). -/
-theorem reset_of_high_report_at_from {P : Params} [P.fg.StockRule] {A : NodeAC P}
-    {proposer : Nat → Fin P.n} {dg : Digest (List (FG.Att P.n)) A.Payload}
-    {H : Time → Set (Fin P.n)} {sg : A.Msg → Fin P.n} {tr : RunTrace A}
-    {ini : Fin P.n → A.State} {g : Time} {y : Fin P.n} {i : Nat} {R : A.Blk}
-    (hrun : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
-    (hyz : y ∈ H (max (Healing.cutZ P g) (tr.time i)))
-    (hq : (H (max (Healing.cutZ P g) (tr.time i)))ᶜ.ncard < P.fg.q)
-    (hR : ReportAt tr y i R)
-    (hh : Healing.Growing.HZ tr H g + 1 ≤ ((tr.state y i).fg.σ R.root).h) :
-    ∃ a, Healing.Growing.IsReset tr H g a ∧ a ≤ tr.time i := by
-  simpa using reset_of_high_report_within_from hrun (voteLatency_zero_from hrun)
-    (by simpa using hyz) (by simpa using hq) hR hh
 
 /-! ## Leaf 7 -/
 
@@ -1108,33 +1070,32 @@ theorem σ_eq_honest_at_from
     (fun _ hX => ⟨z, j, u, hu, hle', hz, hX⟩) hBy hBz
 
 /-- Strict-height finalized ancestry for two independently honest held-state observations. -/
-theorem F_anc_of_hmax_le_at_from [P.fg.StockRule]
+theorem F_anc_of_hmax_le_at_from
     (h : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
     (hnc : Compose.NoCollRun dg tr) {y x : Fin P.n} {m i : Nat} {u t : Time}
     (hu : 0 ≤ u) (hytime : ∀ k < m, tr.time k ≤ u) (hy : y ∈ H u)
     (ht : 0 ≤ t) (hxtime : ∀ k < i, tr.time k ≤ t) (hx : x ∈ H t)
-    (hf : (H (max u t))ᶜ.ncard < 2 * P.fg.q - P.n)
+    (hf : CertsAgree tr H (max u t))
     {B : A.Blk} (hB : B ∈ (tr.state x i).fg.tree)
     (hle : (tr.state y m).fg.hmax ≤ ((tr.state x i).fg.σ B.root).h) :
     Anc (tr.HonestBlocksAt H) (tr.state y m).fg.F B :=
-  honest_anc_of_store_anc_at_from ht hxtime hx <| Store.F_anc_of_hmax_le_of_safe
+  honest_anc_of_store_anc_at_from ht hxtime hx <| hf.F_anc_of_hmax_le
+    ⟨u, hu, le_max_left _ _, hytime, hy,
+      Healing.Store.genesis_mem (h.reachable_at hu hytime hy)⟩
+    ⟨t, ht, le_max_right _ _, hxtime, hx, hB⟩
     (h.reachable_at hu hytime hy) (h.reachable_at ht hxtime hx)
     (Compose.Growing.honest_blocks_coherent_local h hnc)
     (fun _ hX => ⟨y, m, u, hu, hytime, hy, hX⟩)
-    (fun _ hX => ⟨x, i, t, ht, hxtime, hx, hX⟩)
-    (ProtocolBlocks.certsAgreeWith_of_safe (h.reachable_at hu hytime hy)
-      (h.reachable_at ht hxtime hx) hf
-      (held_atts_safe_at_from h hu hytime hy ht hxtime hx (le_max_left _ _) (le_max_right _ _)))
-    hB hle
+    (fun _ hX => ⟨x, i, t, ht, hxtime, hx, hX⟩) hle
 
 /-- Relay and catch-up carry a held block to a receiver whose height has not passed it. -/
-theorem held_of_relay_le_at_from [P.fg.StockRule]
+theorem held_of_relay_le_at_from
     (h : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
     (hnc : Compose.NoCollRun dg tr) {g ΔF b κ τ : Time}
     (hsvc : Service tr H g ΔF b hold) (hcatch : CatchRun tr H g κ)
     {x z : Fin P.n} {i m : Nat} (hτ0 : 0 ≤ τ) (hx : x ∈ H τ)
     (hz : z ∈ H (tr.time m))
-    (hf : (H (max τ (tr.time m)))ᶜ.ncard < 2 * P.fg.q - P.n)
+    (hf : CertsAgree tr H (max τ (tr.time m)))
     {B : A.Blk} (hB : B ∈ (tr.state x i).fg.tree)
     (hh : (tr.state z m).fg.hmax ≤ ((tr.state x i).fg.σ B.root).h)
     (hτ : ∀ k < i, tr.time k ≤ τ)
@@ -1207,13 +1168,13 @@ theorem HZ_le_hmax_of_relay {g : Time}
 /-- **Leaf 2, lower bound.** After its relay obligation is paid, a receiver honest at its cut
 has at least the snapshot height, for any node run under growing faults from any starts `ini`. The
 relay is owed from the holder's acceptance, also when the holder is compromised right after it. -/
-theorem HZ_le_hmax_at_from [P.fg.StockRule]
+theorem HZ_le_hmax_at_from
     (h : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
     (hnc : Compose.NoCollRun dg tr) {g ΔF b κ : Time}
     (hsvc : Service tr H g ΔF b hold) (hcatch : CatchRun tr H g κ)
     (hH : (H (cutZ P g)).Nonempty) (hsnap : ∃ j, FirstCutAfter tr j (cutZ P g))
     {z : Fin P.n} {m : Nat} (hz : z ∈ H (tr.time m))
-    (hf : (H (max (cutZ P g) (tr.time m)))ᶜ.ncard < 2 * P.fg.q - P.n)
+    (hf : CertsAgree tr H (max (cutZ P g) (tr.time m)))
     (hcall : ∃ j < m, tr.IsCall z j ∧ tr.deadline z j (max (cutZ P g) g) P.Δ ≤ tr.time j)
     (hcm : gbar g + κ ≤ tr.time m) : HZ tr H g ≤ (tr.state z m).fg.hmax := by
   obtain ⟨j, hj⟩ := hsnap
@@ -1224,8 +1185,7 @@ theorem HZ_le_hmax_at_from [P.fg.StockRule]
     (fun x i t ht _ hi hx =>
       (Store.cache_invariants _ _ _ _ (h.reachable_at ht hi hx)).2.2.2.2.2.1)
     (fun x i t ht htZ hi hx B hB hh => held_of_relay_le_at_from h hnc hsvc hcatch ht hx hz
-      ((Set.ncard_le_ncard (Set.compl_subset_compl.2
-        (h.antitone (max_le_max htZ le_rfl)))).trans_lt hf) hB hh hi
+      (hf.mono (max_le_max htZ le_rfl)) hB hh hi
       ⟨c, hcm', hcc, (tr.deadline_mono z c (max_le_max htZ le_rfl) P.Δ).trans hcd⟩ hcm)
     (fun x i t ht _ hi hx B hB hBz =>
       σ_eq_honest_at_from h hnc ht hi hx (h.time_nonneg m) hm hz hB hBz)
@@ -1484,28 +1444,26 @@ private theorem signed_fin_justified_at
   rw [hWσ, hfin] at hfp
   exact Healing.Store.finalityPair_justified hr hW hfp.symm
 
-/-- Finalized-cache ancestry under held-attestation safety. -/
-private theorem F_anc_of_hj_lt_at [P.fg.StockRule]
+/-- Finalized-cache ancestry when the certificates agree. -/
+private theorem F_anc_of_hj_lt_at
     {sg : A.Msg → Fin P.n} (hrun : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
     {y : Fin P.n} {i : Nat} {t : Time}
     (ht : 0 ≤ t) (hle : ∀ k < i, tr.time k ≤ t) (hy : y ∈ H t)
-    (hf : (H t)ᶜ.ncard < 2 * P.fg.q - P.n)
+    (hf : CertsAgree tr H t)
     {B : A.Blk} (hB : B ∈ (tr.state y i).fg.tree)
     (hlt : (tr.state y i).fg.hj < ((tr.state y i).fg.σ B.root).h) :
     (tr.state y i).fg.Anc (tr.state y i).fg.F B :=
   have hR := hrun.reachable_at ht hle hy
   Healing.Store.F_anc_of_hj_lt_of_safe hR hR
     (Goldilocks.Store.accepted_tree _ _ _ _ hR).2.1 subset_rfl subset_rfl
-    (ProtocolBlocks.certsAgreeWith_of_safe hR hR hf
-      (hrun.held_atts_safe_at ht hle hy ht hle hy le_rfl le_rfl))
-    hB hlt
+    (hf.agreeWith ⟨t, ht, le_rfl, hle, hy, hB⟩ ⟨t, ht, le_rfl, hle, hy, hB⟩) hB hlt
 
 /-- A finality lock is below the justified cache when that cache is maximal. -/
-private theorem hj_ge_of_lock_at [P.fg.StockRule]
+private theorem hj_ge_of_lock_at
     {sg : A.Msg → Fin P.n} (hrun : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
     {y : Fin P.n} {i : Nat} {t : Time}
     (ht : 0 ≤ t) (hle : ∀ k < i, tr.time k ≤ t) (hy : y ∈ H t)
-    (hf : (H t)ᶜ.ncard < 2 * P.fg.q - P.n) {h r : Nat}
+    (hf : CertsAgree tr H t) {h r : Nat}
     (hl : (tr.state y i).record.lock h = some r) : h ≤ (tr.state y i).fg.hj := by
   obtain ⟨k, hk, att, hsa, hfin⟩ := (hrun.client_record_origin ht hle hy h r).2 hl
   have hlek : ∀ q < k, tr.time q ≤ t := fun q hq => hle q (hq.trans hk)
@@ -1538,11 +1496,11 @@ private theorem hj_ge_of_lock_at [P.fg.StockRule]
       omega
 
 /-- A lock at the cache's justified height names the cache's justified root. -/
-private theorem lock_root_eq_J_at [P.fg.StockRule]
+private theorem lock_root_eq_J_at
     {sg : A.Msg → Fin P.n} (hrun : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
     (hnc : Compose.NoCollRun dg tr) {y : Fin P.n} {i : Nat} {t : Time}
     (ht : 0 ≤ t) (hle : ∀ k < i, tr.time k ≤ t) (hy : y ∈ H t)
-    (hf : (H t)ᶜ.ncard < 2 * P.fg.q - P.n) {h r : Nat}
+    (hf : CertsAgree tr H t) {h r : Nat}
     (hl : (tr.state y i).record.lock h = some r) (hj : (tr.state y i).fg.hj = h) :
     r = (tr.state y i).fg.J.root := by
   obtain ⟨k, hk, att, hsa, hfin⟩ := (hrun.client_record_origin ht hle hy h r).2 hl
@@ -1556,9 +1514,7 @@ private theorem lock_root_eq_J_at [P.fg.StockRule]
   obtain ⟨-, -, -, ⟨Bj, hBjt, hBjJ, hBjhj⟩, -⟩ :=
     Goldilocks.Store.cache_invariants _ _ _ _ hR
   have he := Goldilocks.Store.J_eq_of_hj_eq_of_safe hR hR
-    (ProtocolBlocks.certsAgreeWith_of_safe hR hR hf
-      (hrun.held_atts_safe_at ht hle hy ht hle hy le_rfl le_rfl))
-    hB' hBjt (by omega)
+    (hf.agreeWith ⟨t, ht, le_rfl, hle, hy, hB'⟩ ⟨t, ht, le_rfl, hle, hy, hB'⟩) hB' hBjt (by omega)
   exact hBJ.symm.trans (he.trans hBjJ)
 
 /-- No honest advance implies no finality lock at the frontier before the deadline. -/
@@ -1579,11 +1535,11 @@ private theorem lock_none_of_noAdvance_at
   omega
 
 /-- In kind F the source-height lock is free; in kind J it is free or the entry. -/
-private theorem lock_free_or_entry_of_frame_at [P.fg.StockRule]
+private theorem lock_free_or_entry_of_frame_at
     {sg : A.Msg → Fin P.n} (hrun : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
     (hnc : Compose.NoCollRun dg tr) {y : Fin P.n} {k : Nat} {t : Time}
     (ht : 0 ≤ t) (hle : ∀ i < k, tr.time i ≤ t) (hy : y ∈ H t)
-    (hf : (H t)ᶜ.ncard < 2 * P.fg.q - P.n)
+    (hf : CertsAgree tr H t)
     {C E : A.Blk} {h : Nat}
     (hE : EntryOf (tr.state y k).fg C E h) (hCh : ((tr.state y k).fg.σ C.root).h = h)
     (hkind : (tr.state y k).fg.hj < h ∨
@@ -1669,11 +1625,11 @@ private theorem client_progress_of_lock_at
 above `B`, by a caller honest at it and at `c_z` before any height advance, with `B`'s kind at
 `k`, has signed a row for `B`'s height and entry by `k`, or `C` is higher than `B`. The call need
 not follow a report in the same tick, so a delayed vote uses this directly. -/
-theorem row_or_high_of_attest_at_from [P.fg.StockRule]
+theorem row_or_high_of_attest_at_from
     {sg : A.Msg → Fin P.n} (hrun : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
-    (hnc : Compose.NoCollRun dg tr) {g T : Time}
-    (hf : ∀ t, 0 ≤ t → t < T → 3 * (H t)ᶜ.ncard ≤ P.n - 1) (hna : NoAdvance tr H g T)
-    {y : Fin P.n} {k : Nat} {C B : A.Blk} {s : Option (FG.Att P.n)}
+    (hnc : Compose.NoCollRun dg tr) {g T : Time} {y : Fin P.n} {k : Nat}
+    (hf : CertsAgree tr H (tr.time k)) (hna : NoAdvance tr H g T)
+    {C B : A.Blk} {s : Option (FG.Att P.n)}
     (hyz : y ∈ H (max (cutZ P g) (tr.time k)))
     (hc : tr.CallAt y k (.fg (.attest C s))) (hkT : tr.time k < T)
     (hCm : C ∈ (tr.state y k).fg.tree) (hBC : Anc (tr.HonestBlocksAt H) B C)
@@ -1701,11 +1657,6 @@ theorem row_or_high_of_attest_at_from [P.fg.StockRule]
   rcases hheight.lt_or_eq with hlt | heq
   · exact Or.inr hlt
   left
-  have hf' : (H (tr.time k))ᶜ.ncard < 2 * P.fg.q - P.n := by
-    have hbound := hf (tr.time k) ht0 hkT
-    have hn := P.hn
-    change (H (tr.time k))ᶜ.ncard < 2 * ((2 * P.n + 2) / 3) - P.n
-    omega
   obtain ⟨⟨E, hE, hEr, hEC, hEh, hETh⟩, -⟩ :=
     Goldilocks.Store.entry_state_of_source _ _ _ _ hreach C hCm
   have hEnt : EntryOf (tr.state y k).fg C E ((tr.state y k).fg.σ B.root).h :=
@@ -1717,7 +1668,7 @@ theorem row_or_high_of_attest_at_from [P.fg.StockRule]
     rcases hkind heq.symm with hHZ | hk
     · rw [hHZ]
       exact Or.inl (lock_none_of_noAdvance_at hrun hna ht0 hle hyz hkT)
-    · exact lock_free_or_entry_of_frame_at hrun hnc ht0 hle hy hf'
+    · exact lock_free_or_entry_of_frame_at hrun hnc ht0 hle hy hf
         hEnt heq.symm hk
   rcases client_progress_of_lock_at hrun ht0 hle le_rfl hy hc hEnt
       heq.symm hlock with
@@ -1727,13 +1678,13 @@ theorem row_or_high_of_attest_at_from [P.fg.StockRule]
     exact ⟨j, att, hrun.antitone hjt hy, hsign, hjt, hah, haT.trans hTh⟩
 
 /-- Leaf 4: a held report by a reporter honest at it and at `c_z`, before any height advance and
-under the fault bound, either supplies a row of the lower block signed while honest, or is strictly
-higher than it. -/
-theorem row_or_high_of_report_at_from [P.fg.StockRule]
+when the certificates agree, either supplies a row of the lower block signed while honest, or is
+strictly higher than it. -/
+theorem row_or_high_of_report_at_from
     (hrun : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
-    (hnc : Compose.NoCollRun dg tr) {g T : Time}
-    (hf : ∀ t, 0 ≤ t → t < T → 3 * (H t)ᶜ.ncard ≤ P.n - 1) (hna : NoAdvance tr H g T)
-    {y : Fin P.n} {i : Nat} {R B : A.Blk} (hyz : y ∈ H (max (cutZ P g) (tr.time i)))
+    (hnc : Compose.NoCollRun dg tr) {g T : Time} {y : Fin P.n} {i : Nat}
+    (hf : CertsAgree tr H (tr.time i)) (hna : NoAdvance tr H g T)
+    {R B : A.Blk} (hyz : y ∈ H (max (cutZ P g) (tr.time i)))
     (hR : ReportAt tr y i R) (hiT : tr.time i < T) (hRm : R ∈ (tr.state y i).fg.tree)
     (hBR : Anc (tr.HonestBlocksAt H) B R)
     (hkind : ((tr.state y i).fg.σ R.root).h = ((tr.state y i).fg.σ B.root).h →
@@ -1764,8 +1715,8 @@ theorem row_or_high_of_report_at_from [P.fg.StockRule]
   have hs' := Trace.upTo_state tr y hle'
   have hfg : (tr.state y (i + 1)).fg = (tr.state y i).fg := by
     simpa only [hs, hs'] using hfg'
-  have := row_or_high_of_attest_at_from hrun hnc hf hna (by rwa [ht']) hatt (by rwa [ht'])
-    (by rwa [hfg]) hBR (by rw [hfg]; exact hkind)
+  have := row_or_high_of_attest_at_from hrun hnc (by rwa [ht']) hna (by rwa [ht']) hatt
+    (by rwa [ht']) (by rwa [hfg]) hBR (by rw [hfg]; exact hkind)
   rw [hfg, ht'] at this
   exact this
 
@@ -1818,6 +1769,34 @@ theorem _root_.Consensus.Goldilocks.Growing.LocalRun.truncH
 theorem honestBlocksAt_truncH_subset (b : Time) :
     tr.HonestBlocksAt (truncH H b) ⊆ tr.HonestBlocksAt H :=
   fun _ ⟨y, i, t, ht, hle, hy, hB⟩ => ⟨y, i, t, ht, hle, hy.1, hB⟩
+
+/-- Holding by `b` reads honesty by `b`, where the truncation is `H`. -/
+theorem holdsBy_truncH_iff {b : Time} {y : Fin P.n} {i : Nat} {X : A.Blk} :
+    tr.HoldsBy (truncH H b) b y i X ↔ tr.HoldsBy H b y i X :=
+  exists_congr fun _ => and_congr_right fun _ => and_congr_right fun ht => by
+    rw [truncH_eq_of_le ht]
+
+theorem certsAgree_truncH_iff {b : Time} :
+    CertsAgree tr (truncH H b) b ↔ CertsAgree tr H b := by
+  constructor <;> rintro ⟨h1, h2⟩
+  · exact ⟨fun hX hW => h1 (holdsBy_truncH_iff.2 hX) (holdsBy_truncH_iff.2 hW),
+      fun hX hW => h2 (holdsBy_truncH_iff.2 hX) (holdsBy_truncH_iff.2 hW)⟩
+  · exact ⟨fun hX hW => h1 (holdsBy_truncH_iff.1 hX) (holdsBy_truncH_iff.1 hW),
+      fun hX hW => h2 (holdsBy_truncH_iff.1 hX) (holdsBy_truncH_iff.1 hW)⟩
+
+/-- **The quorum facts through `b` read honesty only up to `b`**: they hold on the honest sets
+truncated after `b`. -/
+theorem _root_.Consensus.Goldilocks.QuorumFacts.truncH {b : Time} (h : QuorumFacts tr H b)
+    (htm : Monotone tr.time) : QuorumFacts tr (truncH H b) b where
+  faulty y k X Y hX hk := by
+    rw [truncH_eq_of_le hk]
+    refine h.faulty y k X Y ⟨hX.1.1, hX.2.1, fun m hm z hz => hX.2.2 m hm z ?_⟩ hk
+    exact ⟨hz, (htm hm.le).trans hk⟩
+  pass y k X Y hy hk := by
+    rw [truncH_eq_of_le hk]
+    exact h.pass y k X Y hy.1 hk
+  agree := certsAgree_truncH_iff.2 h.agree
+  entry hX hW := h.entry (holdsBy_truncH_iff.1 hX) (holdsBy_truncH_iff.1 hW)
 
 theorem catchRun_truncH {g κ : Time} (hc : CatchRun tr H g κ) (b : Time) :
     CatchRun tr (truncH H b) g κ :=

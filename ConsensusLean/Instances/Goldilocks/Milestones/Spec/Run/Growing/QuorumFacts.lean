@@ -15,7 +15,9 @@ None asks for honesty after a block came into use:
 * `HonestPass`: the validators honest when an honest node proposes a block are a quorum for it;
 * `CertsAgree`: a finality count names the block of every certificate that leaves its height, and
   two justifications of one height name one block;
-* `SameEntry`: chains with one entry have one rule. -/
+* `SameEntry`: chains with one entry have one rule.
+
+`QuorumFacts` bundles the four. -/
 
 namespace Consensus.Goldilocks
 
@@ -49,9 +51,11 @@ def HonestPass (tr : RunTrace A) (H : Time → Set (Fin P.n)) (b : Time) : Prop 
     Y ∈ (tr.state y k).fg.tree → X.parent = some Y.root →
     P.quorum.On ((tr.state y k).fg.σ Y.root).chain (Finset.univ.filter (· ∈ H (tr.time k)))
 
-/-- **Healthy.** On chains that honest nodes hold by `b`, a finality count names the block of every
-certificate that leaves its height, and two justifications of one height name one block. (A timeout
-may name another block than a justification or a second timeout: that is not slashable.) -/
+/-- **Healthy; after a hand-over it follows from fewer than a third convicted**
+(`ChainConvictedBelowUpTo.certsAgree`). On chains that honest nodes hold by `b`, a finality count
+names the block of every certificate that leaves its height, and two justifications of one height
+name one block. (A timeout may name another block than a justification or a second timeout: that is
+not slashable.) -/
 structure CertsAgree (tr : RunTrace A) (H : Time → Set (Fin P.n)) (b : Time) : Prop where
   final : ∀ {y i X z k W c B d D j x x' S T}, tr.HoldsBy H b y i X → tr.HoldsBy H b z k W →
     c ++ [B] <+: ((tr.state y i).fg.σ X.root).chain →
@@ -70,6 +74,15 @@ def SameEntry (tr : RunTrace A) (H : Time → Set (Fin P.n)) (b : Time) : Prop :
     ((tr.state y i).fg.σ X.root).Th = ((tr.state z k).fg.σ W.root).Th →
     ∀ S, P.quorum.On ((tr.state y i).fg.σ X.root).chain S →
       P.quorum.On ((tr.state z k).fg.σ W.root).chain S
+
+/-- **The quorum premise of a healthy run through `b`**: what its proofs use about the rule and the
+faulty validators. It counts no validators. A protocol instance derives it from its own bound on the
+faults. -/
+structure QuorumFacts (tr : RunTrace A) (H : Time → Set (Fin P.n)) (b : Time) : Prop where
+  faulty : FaultyFail tr H b
+  pass : HonestPass tr H b
+  agree : CertsAgree tr H b
+  entry : SameEntry tr H b
 
 end Consensus.Goldilocks
 

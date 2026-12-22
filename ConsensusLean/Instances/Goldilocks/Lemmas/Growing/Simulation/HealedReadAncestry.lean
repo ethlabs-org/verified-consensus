@@ -28,8 +28,7 @@ theorem goldilocks_healedReadAncestry (S : Setup) [S.Stock] (A : ContractAssumpt
     { run := ⟨E, rho⟩, hn := hn, cap := cap, nonfinal := hcap, index := idx,
       gst := gst, bound := rho.horizon, valid := hv', noCollision := hc, bound_le := le_rfl,
       healthy := .of_healthy (S := S) (run := ⟨E, rho⟩)
-        (by rw [goldilocksContract_params_eq]; norm_num [Params.standard]) hn hv' hhealthy,
-      count := hhealthy.2.1 }
+        (by rw [goldilocksContract_params_eq]; norm_num [Params.standard]) hn hv' hhealthy }
   simp only [goldilocksRunMap_trace, goldilocksRunMap_honest, goldilocksStoredReadContext_tip]
   rw [goldilocksStoredReadContext_now] at hjb
   exact Obligations.Growing.healthy_cut_tips_ancestor_at S A V Q h0 hb hp

@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.Truncation
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingLeaves
+import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingRounds
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
@@ -8,7 +9,6 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.StoreCache
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameWindowCore
 import ConsensusLean.Instances.Goldilocks.Lemmas.Common.StatementsBundle
 import ConsensusLean.Instances.Goldilocks.Lemmas.FGChain.QuorumMargin
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameLagCore
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Geo
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
@@ -28,8 +28,7 @@ at `T`.
 `rise_reset_rounds_within_of` proves the rise under vote latency `D` over any `ACHealing`, by
 induction on the remaining rounds: a warm high proposal gives the reset (leaf 10 under latency);
 a lower one is crossed by the next honest proposal `δt` to `δt + G - 1` slots later (leaf 11),
-which is one round closer. The real-time reset `exists_reset_within` uses this induction;
-`rise_reset_rounds_at_of` supplies its latency-`0` case for the milestone contract.
+which is one round closer. The real-time reset `exists_reset_within` uses this induction.
 
 `premises_truncH` assembles the bundled premises on the honest sets truncated after `b` from the
 premises for `H` with restarts bounded only up to `b` (`NoRestartUpTo`). With
@@ -57,7 +56,8 @@ namespace Consensus.Goldilocks.Healing
 
 The rise round count is the milestone `riseRounds`: from `h_max − 1` a warm proposal needs
 `r(v) = 2 − ⌊(v − 2HZ)/2⌋` rounds (`2, 2, 1, 1` on `v = 2HZ + j`). The window length is
-`len(v) = d + r(v)·ρ + s` (`riseLen`). The store-level key lag is `Healing.key_le_of_relay`. -/
+`len(v) = d + r(v)·ρ + s` (`riseLen`). The store-level key lag is
+`frameKey_lag_with`. -/
 
 open Consensus.Goldilocks.Generic (riseRounds)
 
@@ -304,9 +304,8 @@ variable {P : Params} {A : NodeAC P} {sg : A.Msg → Fin P.n} {runs : ACRun A sg
 
 /-- Reset or no advance: by a horizon of the bundled premises, either a reset happens by `T` or
 no signer honest at its signing and at `c_z` signs above `HZ` before `T`. A high signing gives
-the reset by leaf 1, with fewer than `q` faulty nodes at `max c_z t_k ≤ b` (`Premises.faults`,
-`Premises.snapshot`). -/
-theorem reset_or_noAdvance [P.fg.StockRule] {hold : Time} :
+the reset by leaf 1. -/
+theorem reset_or_noAdvance {hold : Time} :
     ∀ {cm βK tr H proposer dg g ΔF b T},
       runs.Run cm proposer dg H tr → Premises tr H cm βK proposer dg sg g ΔF b hold → T ≤ b →
       (∃ a, IsReset tr H g a ∧ a ≤ T) ∨ NoAdvance tr H g T := by
@@ -315,10 +314,8 @@ theorem reset_or_noAdvance [P.fg.StockRule] {hold : Time} :
       tr.time k < T ∧ HZ tr H g + 1 ≤ att.h
   · obtain ⟨v, k, att, hv, hs, hk, hh⟩ := hadv
     have hrl := runs.run_local hrun
-    obtain ⟨j, hj, hjb⟩ := hP.snapshot
-    have hmax : max (cutZ P g) (tr.time k) ≤ b := max_le (hj.2.le.trans hjb) (hk.le.trans hTb)
     obtain ⟨a, ha, hak⟩ := reset_of_height_advance_at_from hrl
-      (faults_lt_q hP.faults ((hrl.time_nonneg k).trans (le_max_right _ _)) hmax) hv hs hh
+      (ACRun.fgLocalRun hrun hP.noColl) (hP.quorum.faulty.mono (hk.le.trans hTb)) hv hs hh
     exact Or.inl ⟨a, ha, hak.trans hk.le⟩
   · refine Or.inr fun v k att hv hs hk => ?_
     by_contra h
@@ -331,12 +328,12 @@ rounds `r`. A warm proposal at or above `HZ + 1` gives the reset by leaf 10 unde
 proposer's store, which has the warm proposal's replay state (`proposal_mem_at_from`,
 `σ_eq_honest_at_from`), and the induction hypothesis applies at `x`. The spacing gives `δt ≥ 2`
 with `ΔF > 0`, and every slot time is read from `ProposesAt`. -/
-theorem rise_reset_rounds_within_of [P.fg.StockRule] {hold : Time} (O : ACHealing A sg runs hold)
+theorem rise_reset_rounds_within_of {hold : Time} (O : ACHealing A sg runs hold)
     {cm proposer dg H} {tr : RunTrace A} {βK : ℚ} {g ΔF b T D : Time}
     {s₀ N Gp M : Nat} {isTop : Prop} {J : A.Blk}
     (hβ : βK ≤ 1 / 2) (hframe : SlotWindowWithin tr H O.reportDelay s₀ N M isTop J)
     (hrun : runs.Run cm proposer dg H tr) (hP : Premises tr H cm βK proposer dg sg g ΔF b hold)
-    (hlat : VoteLatencyAt tr H D) (hD : 0 ≤ D)
+    (hlat : VoteLatencyAt tr H D)
     (hsp : ∀ s, shiftDelay P O.reportDelay (P.slotTime (s + 1) + 2 * P.Δ) + ΔF ≤
       P.slotTime (s + P.δt))
     (hm : gbar g + 4 * P.Δ ≤ P.slotTime s₀) (hfol : O.follow ≤ P.δt) (hG : 1 ≤ Gp)
@@ -369,7 +366,7 @@ theorem rise_reset_rounds_within_of [P.fg.StockRule] {hold : Time} (O : ACHealin
   | zero =>
     intro u z kB B hs₀u hwarm hN hT hTD hz hdes hB hBs hrise
     simpa only [Nat.zero_mul, Nat.add_zero] using
-      reset_of_high_proposal_within_of_healing O hβ hframe hrun hP hlat hD hm hwarm
+      reset_of_high_proposal_within_of_healing O hβ hframe hrun hP hlat hm hwarm
         (by simpa using hN) hmb (by simpa using hTD) hz hdes hB hBs (by simpa using hrise)
   | succ r ih =>
     intro u z kB B hs₀u hwarm hN hT hTD hz hdes hB hBs hrise
@@ -381,14 +378,13 @@ theorem rise_reset_rounds_within_of [P.fg.StockRule] {hold : Time} (O : ACHealin
       linarith
     by_cases hh : HZ tr H g + 1 ≤ ((tr.state z (kB + 1)).fg.σ B.root).h
     · obtain ⟨a, ha, hat⟩ := reset_of_high_proposal_within_of_healing O hβ hframe hrun hP hlat
-        hD hm hwarm (by omega) hmb (by rw [shiftDelay_eq_add] at hTD ⊢; linarith) hz hdes hB hBs hh
+        hm hwarm (by omega) hmb (by rw [shiftDelay_eq_add] at hTD ⊢; linarith) hz hdes hB hBs hh
       exact ⟨a, ha, by rw [shiftDelay_eq_add] at hat ⊢; linarith⟩
     obtain ⟨x, hxl, hxr, hpx, kX, X, hX, hXs⟩ := hgp (u + P.δt) (by omega) (by omega)
     have htX : tr.time kX = P.slotTime x := by rw [hX.2.2, hXs]
     have hpx0 : proposer x ∈ H (tr.time kX) := hrl.antitone (by rw [htX]; linarith) hpx
-    obtain ⟨hBp, -, hcross⟩ := round_of_warm_at_of_healing O hβ hP.committee hframe hrun hnc
-      hP.sync hP.awake hP.faults hP.catchUp hP.noRestart hP.slotLen hsp hP.snapshot hm hs₀u
-      hwarm hfol hP.timeoutDelay hxl (by omega) hmb hP.nonempty hTb hna
+    obtain ⟨hBp, -, hcross⟩ := round_of_warm_at_of_healing O hβ hframe hrun hP hsp hm hs₀u
+      hwarm hfol hxl (by omega) hmb hTb hna
       hstrict hz hdes hB hBs hpx0 rfl hX hXs
     have htB : tr.time kB = P.slotTime u := by rw [hB.2.2, hBs]
     have hz0 : z ∈ H (tr.time kB) := hrl.antitone (by rw [htB]; linarith) hz
@@ -408,26 +404,14 @@ theorem rise_reset_rounds_within_of [P.fg.StockRule] {hold : Time} (O : ACHealin
       (hsx.trans hT) (by linarith) hpx rfl hX hXs (by omega)
     exact ⟨a, ha, by linarith⟩
 
-/-- The rise contract over the supplier `O`: the latency-`0` case of
-`rise_reset_rounds_within_of` (`voteLatency_zero_from`). -/
-theorem rise_reset_rounds_at_of [P.fg.StockRule] {hold : Time} (O : ACHealing A sg runs hold) :
-    rise_reset_rounds_at A sg O := by
-  intro cm proposer dg H tr βK g ΔF b T s₀ N G M isTop J hβ hcom hframe hrun hnc hsvc
-    hawake hf hcatch hnr hsl hsp hsnap hm hfol hG htd hgp hmb hHb hTb hna r u z kB B hs₀u hwarm
-    hN hT hz hdes hB hBs hrise
-  simpa only [add_zero] using rise_reset_rounds_within_of O hβ hframe hrun
-    ⟨hcom, hnc, hsvc, hawake, hf, hcatch, hnr, htd, hsl, hsnap, hHb⟩
-    (voteLatency_zero_from (runs.run_local hrun)) le_rfl hsp hm hfol hG hgp hmb hTb hna r
-    hs₀u hwarm hN hT (by rw [add_zero]; exact hT.trans hTb) hz hdes hB hBs hrise
-
 /-- **The milestone key lag** between independently honest observations, after a call of `z` at or
-after the relay deadline of `i` (`Healing.key_le_of_relay` at the two observations). -/
-theorem frameKey_lag_obs_from [P.fg.StockRule] {proposer : Nat → Fin P.n}
+after the relay deadline of `i` (`frameKey_lag_with` at the two observations). -/
+theorem frameKey_lag_obs_from {proposer : Nat → Fin P.n}
     {dg : Digest (List (FG.Att P.n)) A.Payload} {H : Time → Set (Fin P.n)}
     {tr : RunTrace A} {ini : Fin P.n → A.State} {hold : Time}
     (h : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
     (hnc : Compose.NoCollRun dg tr) {g ΔF b κ : Time}
-    (hf : ∀ t, 0 ≤ t → t ≤ b → (H t)ᶜ.ncard < 2 * P.fg.q - P.n)
+    (hf : CertsAgree tr H b)
     (hsvc : Service tr H g ΔF b hold) (hcatch : CatchRun tr H g κ)
     {x z : Fin P.n} {i m : Nat} (hx : x ∈ H (tr.time i)) (hz : z ∈ H (tr.time m))
     (him : tr.time i ≤ tr.time m) (hmb : tr.time m ≤ b)
@@ -438,8 +422,6 @@ theorem frameKey_lag_obs_from [P.fg.StockRule] {proposer : Nat → Fin P.n}
   have hm0 := h.time_nonneg m
   have hxle : ∀ k < i, tr.time k ≤ tr.time i := fun k hk => h.time_mono hk.le
   have hzle : ∀ k < m, tr.time k ≤ tr.time m := fun k hk => h.time_mono hk.le
-  have hfmi : (H (max (tr.time i) (tr.time m)))ᶜ.ncard < 2 * P.fg.q - P.n := by
-    rw [max_eq_right him]; exact hf _ hm0 hmb
   have hRx := h.reachable_at hi0 hxle hx
   have hRz := h.reachable_at hm0 hzle hz
   have hcoh := Compose.Growing.honest_blocks_coherent_local h hnc
@@ -464,24 +446,25 @@ theorem frameKey_lag_obs_from [P.fg.StockRule] {proposer : Nat → Fin P.n}
     (Healing.Store.hj_lt_hmax_of_reachable hRz)
     (fun _ hBz hBx => σ_eq_honest_at_from h hnc hm0 hzle hz hi0 hxle hx hBz hBx)
     (fun _ _ hBC hC => h.held_anc_at hnc hm0 hzle hz (hBC.mono subx) hC)
-    (fun _ hB hh => held_of_relay_le_at_from h hnc hsvc hcatch hi0 hx hz hfmi hB hh hxle hcall
+    (fun _ hB hh => held_of_relay_le_at_from h hnc hsvc hcatch hi0 hx hz
+      (hf.mono (max_le (him.trans hmb) hmb)) hB hh hxle hcall
       hcm) ?_ ((Healing.jMax_iff _).mp (Healing.jMax_of_reachable hRz))
   · rcases Store.J_self_entry hRx with ⟨he, hh⟩ | he
     · exact Or.inl ⟨congrArg (·.root) he, hh⟩
     · exact Or.inr he.1
   · intro hlt
     exact Healing.Store.F_anc_of_hj_lt_of_safe hRz hRx hcoh subz subx
-      (ProtocolBlocks.certsAgreeWith_of_safe hRz hRx (hf _ hm0 hmb)
-        (held_atts_safe_at_from h hm0 hzle hz hi0 hxle hx le_rfl him)) hJx hlt
+      (hf.agreeWith ⟨_, hm0, hmb, hzle, hz, Healing.Store.genesis_mem hRz⟩
+        ⟨_, hi0, him.trans hmb, hxle, hx, hJx⟩) hJx hlt
 
 /-- A milestone key that is constant over the cuts of `[lo, hi]` of nodes honest at them gives a
 `FrameWindow`, when `hi ≤ b`: `J` from agreement at equal `h_j`. -/
-theorem frameWindow_of_frameKey_eq_obs_from [P.fg.StockRule] {proposer : Nat → Fin P.n}
+theorem frameWindow_of_frameKey_eq_obs_from {proposer : Nat → Fin P.n}
     {dg : Digest (List (FG.Att P.n)) A.Payload} {H : Time → Set (Fin P.n)}
     {tr : RunTrace A} {ini : Fin P.n → A.State}
     (h : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
     (hnc : Compose.NoCollRun dg tr) {b : Time}
-    (hf : ∀ t, 0 ≤ t → t ≤ b → (H t)ᶜ.ncard < 2 * P.fg.q - P.n)
+    (hf : CertsAgree tr H b)
     {lo hi : Time} (hhi : hi ≤ b)
     (hK : ∀ y z i m, y ∈ H (tr.time i) → z ∈ H (tr.time m) → lo ≤ tr.time i →
       tr.time i ≤ hi → lo ≤ tr.time m → tr.time m ≤ hi →
@@ -498,12 +481,11 @@ theorem frameWindow_of_frameKey_eq_obs_from [P.fg.StockRule] {proposer : Nat →
         (Compose.Growing.honest_blocks_coherent_local h hnc)
         (fun _ hX => ⟨y, i, tr.time i, h.time_nonneg i, hle i, hy, hX⟩)
         (fun _ hX => ⟨z, m, tr.time m, h.time_nonneg m, hle m, hz, hX⟩)
-        (ProtocolBlocks.certsAgreeWith_of_safe (h.reachable_at (h.time_nonneg i) (hle i) hy)
-          (h.reachable_at (h.time_nonneg m) (hle m) hz)
-          (hf _ ((h.time_nonneg i).trans (le_max_left _ _))
-            (max_le (hi.trans hhi) (hm.trans hhi)))
-          (held_atts_safe_at_from h (h.time_nonneg i) (hle i) hy (h.time_nonneg m) (hle m) hz
-            (le_max_left _ _) (le_max_right _ _)))
+        (hf.agreeWith
+          ⟨_, h.time_nonneg i, hi.trans hhi, hle i, hy,
+            Healing.Store.genesis_mem (h.reachable_at (h.time_nonneg i) (hle i) hy)⟩
+          ⟨_, h.time_nonneg m, hm.trans hhi, hle m, hz,
+            Healing.Store.genesis_mem (h.reachable_at (h.time_nonneg m) (hle m) hz)⟩)
         he)
   exact ⟨M, isTop, J, ⟨h1, h2, h3⟩⟩
 
@@ -522,16 +504,16 @@ private theorem service_truncH {tr : RunTrace A} {H : Time → Set (Fin P.n)} {g
     hs.signedRow x i att hx.1 hsg (fun k hk hs' ht h0 => (hxh k hk hs' ht h0).1) y j hy.1
   hold_le := hs.hold_le
 
-/-- **The premises on the honest sets truncated after `b`**, with restarts bounded only up to
-`b`. Committee faults, faults, service, wakefulness and catch-up read honesty up to `b`, or only
-in hypotheses, where the truncation is `H` or a subset of it; a restart honest on the truncation
-is at a time `≤ b`, so `NoRestartUpTo` bounds it. The run on the truncation is
+/-- **The premises on the honest sets truncated after `b`**, with restarts bounded only up to `b`.
+Committee faults, the certificate facts, service, wakefulness and catch-up read honesty up to `b`,
+or only in hypotheses, where the truncation is `H` or a subset of it; a restart honest on the
+truncation is at a time `≤ b`, so `NoRestartUpTo` bounds it. The run on the truncation is
 `ACRun.run_truncH`. -/
 theorem premises_truncH {cm : Time → Finset (Fin P.n)} {βK : ℚ} {proposer : Nat → Fin P.n}
     {dg : Digest (List (FG.Att P.n)) A.Payload} {tr : RunTrace A} {H : Time → Set (Fin P.n)}
     {g ΔF b hold : Time} (hcom : CommitteeFaultsUpTo βK cm H g b) (hnc : Compose.NoCollRun dg tr)
     (hsvc : Service tr H g ΔF b hold) (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ P.n - 1) (hcatch : CatchRun tr H g (2 * P.Δ))
+    (hq : QuorumFacts tr H b) (htm : Monotone tr.time) (hcatch : CatchRun tr H g (2 * P.Δ))
     (hnr : NoRestartUpTo A tr H (gbar g) b)
     (htd : ∀ s, P.slotTime s + 6 * P.Δ + ΔF ≤ P.slotTime (s + P.δt))
     (hsl : ∀ s, P.slotTime s + 4 * P.Δ ≤ P.slotTime (s + 1))
@@ -542,7 +524,7 @@ theorem premises_truncH {cm : Time → Finset (Fin P.n)} {βK : ℚ} {proposer :
   noColl := hnc
   sync := service_truncH hsvc b
   awake y t hy := hawake y t hy.1
-  faults t ht htb := by simpa only [truncH_eq_of_le htb] using hf t ht htb
+  quorum := hq.truncH htm
   catchUp := catchRun_truncH hcatch b
   noRestart y k hy hk := hnr y k hy.1 hk hy.2
   timeoutDelay := htd
@@ -556,9 +538,10 @@ whole-run bound. -/
 theorem premises_restrict_truncH {cm : Time → Finset (Fin P.n)} {βK : ℚ}
     {proposer : Nat → Fin P.n} {dg : Digest (List (FG.Att P.n)) A.Payload} {tr : RunTrace A}
     {H : Time → Set (Fin P.n)} {g ΔF b hold : Time}
-    (h : Premises tr H cm βK proposer dg sg g ΔF b hold) :
+    (h : Premises tr H cm βK proposer dg sg g ΔF b hold)
+    (htm : Monotone tr.time) :
     Premises tr (truncH H b) cm βK proposer dg sg g ΔF b hold :=
-  premises_truncH h.committee h.noColl h.sync h.awake h.faults h.catchUp
+  premises_truncH h.committee h.noColl h.sync h.awake h.quorum htm h.catchUp
     (fun y k hy hk _ => h.noRestart y k hy hk) h.timeoutDelay h.slotLen h.snapshot h.nonempty
 
 /-- Vote latency on the honest sets truncated after `b`: the signing source extends the report
@@ -581,7 +564,7 @@ private theorem voteLatency_truncH {hold : Time} (O : ACHealing A sg runs hold)
 
 /-- **The real-time reset** over the supplier `O`, on the honest sets truncated after the horizon
 `b` (`premises_truncH` supplies the premises from restarts bounded up to `b`). -/
-theorem exists_reset_within [P.fg.StockRule] {hold : Time} (O : ACHealing A sg runs hold)
+theorem exists_reset_within {hold : Time} (O : ACHealing A sg runs hold)
     {cm proposer dg H tr} {βK : ℚ} {g ΔF b r D : Time} {Gp L : Nat}
     (hβ : βK ≤ 1 / 2) (hgrid : ∀ s : Nat, P.slotTime s = (s : Time) * (4 * P.Δ))
     (hrun : runs.Run cm proposer dg H tr)
@@ -617,8 +600,7 @@ theorem exists_reset_within [P.fg.StockRule] {hold : Time} (O : ACHealing A sg r
     have h2 : (0 : Time) ≤ (ρ : Time) * P.Δ := by positivity
     rw [hBdef] at hb
     nlinarith
-  have hf2 : ∀ t, 0 ≤ t → t ≤ b → (H' t)ᶜ.ncard < 2 * P.fg.q - P.n := fun t h0 htb =>
-    P.fg.faults_lt_quorum_margin (hP.faults t h0 htb)
+  have hagree := hP.quorum.agree
   -- without an advance before `B` there is no high signing
   rcases reset_or_noAdvance hrun' hP hb with ⟨a, ha, hab⟩ | hna
   · exact ⟨a, (isReset_truncH_iff hczb (hab.trans hb)).mp ha, hab⟩
@@ -646,12 +628,12 @@ theorem exists_reset_within [P.fg.StockRule] {hold : Time} (O : ACHealing A sg r
       exact frameKey_bounds
         (HZ_le_hmax_at_from hrl hnc hP.sync hP.catchUp
           (hP.nonempty.mono (hrl.antitone hczb)) hsnap hy
-          (by rw [hmx]; exact hf2 _ (hrl.time_nonneg i) hib) hcall (by linarith))
-        (hmax_le_of_noAdvance_at_from hrl hna hy
-          (by rw [hmx]; exact faults_lt_q hP.faults (hrl.time_nonneg i) hib) hiB))
+          (by rw [hmx]; exact hagree.mono hib) hcall (by linarith))
+        (hmax_le_of_noAdvance_at_from hrl (ACRun.fgLocalRun hrun' hnc) hna hy
+          (hP.quorum.faulty.mono hib) hiB))
     (fun x z i k hx hz hi _ hik hk => by
       have hkb : tr.time k ≤ b := hk.le.trans hb
-      exact frameKey_lag_obs_from hrl hnc hf2 hP.sync hP.catchUp hx hz (by linarith) hkb
+      exact frameKey_lag_obs_from hrl hnc hagree hP.sync hP.catchUp hx hz (by linarith) hkb
         (callLag_of_awake_at_from hrl hP.awake hczlo hz hi hik hkb) (by linarith))
     (by rw [hsum]; linarith)
   have hpart : ∑ j ∈ Finset.range (v - 2 * HZ tr H' g + 1), (len (2 * HZ tr H' g + j) + 2 * P.Δ)
@@ -659,7 +641,7 @@ theorem exists_reset_within [P.fg.StockRule] {hold : Time} (O : ACHealing A sg r
     Finset.sum_le_sum_of_subset_of_nonneg (Finset.range_mono (by omega))
       (fun j _ _ => add_nonneg (hlen _) (by linarith))
   have hend : a + len v ≤ B - 4 := by linarith
-  obtain ⟨M, isTop, J, hwin⟩ := frameWindow_of_frameKey_eq_obs_from hrl hnc hf2
+  obtain ⟨M, isTop, J, hwin⟩ := frameWindow_of_frameKey_eq_obs_from hrl hnc hagree
     (show a + len v ≤ b by linarith) (fun y z i m hy hz hi₁ hi₂ hm₁ hm₂ => by
       rw [hK y i hy hi₁ hi₂, hK z m hz hm₁ hm₂])
   -- the first slot in the window starts the proposal gap
@@ -690,11 +672,10 @@ theorem exists_reset_within [P.fg.StockRule] {hold : Time} (O : ACHealing A sg r
   have huN : u + rr * ρ + 1 ≤ N := by omega
   have hts₀ : P.slotTime s₀ ≤ P.slotTime u := hmono (by omega)
   have htuN : P.slotTime u ≤ P.slotTime N := hmono (by omega)
-  have hu0 : (0 : Time) ≤ P.slotTime u := by rw [hgrid]; positivity
   have hrise := rounds_le_warm_proposal_at_of_healing O hrun' hnc hwin
     (fun y i hy h1 h2 => hK y i hy h1 h2) hv (hslo.trans hts₀) (by linarith)
     (hrl.antitone (by linarith) hpu) rfl hB hBs
-    (hf2 _ hu0 (by linarith))
+    (hagree.mono (by linarith)) (SameEntry.mono hP.quorum.entry (by linarith))
   -- the rise under latency
   have hsp : ∀ s, shiftDelay P O.reportDelay (P.slotTime (s + 1) + 2 * P.Δ) + ΔF ≤
       P.slotTime (s + P.δt) := by
@@ -707,7 +688,7 @@ theorem exists_reset_within [P.fg.StockRule] {hold : Time} (O : ACHealing A sg r
     rw [shiftDelay_eq_add]
     linarith [hmono huN]
   obtain ⟨a', ha', hat⟩ := rise_reset_rounds_within_of O hβ
-    (hwin.mono hslo (by rw [shiftDelay_eq_add]; linarith)) hrun' hP hlat' hD hsp
+    (hwin.mono hslo (by rw [shiftDelay_eq_add]; linarith)) hrun' hP hlat' hsp
     (by linarith) (O.follow_le hrun' hP) hG hgpN hmb hb hna rr (by omega) hul huN
     (by linarith) (by linarith) hpu rfl hB hBs hrise
   have hab : a' ≤ B := by linarith

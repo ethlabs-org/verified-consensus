@@ -29,7 +29,7 @@ structure LocalClaimSuppliers {P : Params} {A : NodeAC P} {O : OutputSchema} {In
     {rho : Model.Run (compiled F) E} {payload : A.Blk → Set Nat}
     (M : RunMap rho payload) {fgHold : Time} (C : ACCorrectLocal A M.signer fgHold)
     (K : Contract ProgressReq)
-    (D : OutagePolicy M) (R : StoredReadContext M) (events : SleepyLayer1.Data A) : Prop where
+    (D : OutagePolicy M) (R : StoredReadContext M) : Prop where
   /-- Regime transport at some release hold. -/
   regime : ∃ hold, RegimeTransport M K C hold
   /-- Output validity on valid executions, without a readiness or regime premise. -/
@@ -41,15 +41,13 @@ structure LocalClaimSuppliers {P : Params} {A : NodeAC P} {O : OutputSchema} {In
   coherent : ¬ rho.HashCollision → Coherent (M.trace.HonestBlocksAt M.honest)
   engineRead : EngineReadPoint M
   localRead : LocalReadPoint C
-  sleepyProposal : SleepyLayer1.ProposalCoverage M C events
-  eventSafety : SleepyLayer1.EventSafety M C events
-  outputProvenance : SleepyLayer1.OutputProvenance C events
-  extension : SleepyLayer1.Extension M C events
-  sourceProvenance : SleepyLayer1.SourceProvenance C events
-  populationQuorum : PopulationQuorumSupply M K
+  sleepyProposal : SleepyLayer1.ProposalCoverage M C
+  sleepyRead : SleepyLayer1.ReadSafety M C
+  sleepyFaulty : SleepyFaultyFail M K
   sleepyWindows : SleepyWindowSupply M K C
   healthyRead : HealthyReadPoint C
   outageRead : OutageReadPoint C
+  outageFaulty : OutageFaultyFail M K
   deadlines : ClaimDeadlineFit M K C
   progress : ProposalProgressTransport M
   proposalWitness : ProposalWitnessRefinement M K C
@@ -57,6 +55,7 @@ structure LocalClaimSuppliers {P : Params} {A : NodeAC P} {O : OutputSchema} {In
   finalWindow : FinalWindowSupply M K C.catchUp C.hold
   finalReads : FinalReadTransport M C (E.ΔFG + fgHold)
   accountability : ActualReadAccountability M C.run
+  accountableFraction : AccountableFractionFit P K
   outage : OutageTransport M D K
   recovery : OutageRecoveryBinding M K C
   outageService : OutageServiceSupply M K C
@@ -95,17 +94,16 @@ proof route, not premises. Requirements and genesis roots come from the binding'
 run_transport and the AC run laws. No ShapeClaims or compiled-run premise is admitted.
 The five non-claim obligations (with the idle slashing guard, `GuardIdleAlways`), HealthyBetaFit
 and CommitteeHalfFit remain independent inputs.
-The parameters use the stock quorum rule.
+The parameters may use any quorum rule: the suppliers carry the facts about it.
 Local AC parameters require a positive population. Empty validator types need no binding:
 their reader/proposer claims are vacuous; the conclusion still covers every finite type. -/
 def meetsObligations_of_local {O : OutputSchema} {Info : Type}
     [DecidableEq Info] [Countable Info] (F : ChainShapeFamily O Info)
     (K : Contract ProgressReq) : Prop :=
-  ∀ (P : {pub : Model.Public // 1 ≤ pub.n} → Params) [∀ pub, (P pub).fg.StockRule]
+  ∀ (P : {pub : Model.Public // 1 ≤ pub.n} → Params)
     (A : ∀ pub, NodeAC (P pub)) (sg : ∀ pub, (A pub).Msg → Fin (P pub).n)
     {fgHold : {pub : Model.Public // 1 ≤ pub.n} → Time}
     (C : ∀ pub, ACCorrectLocal (A pub) (sg pub) (fgHold pub))
-    (events : ∀ pub, SleepyLayer1.Data (A pub))
     (B : ∀ (V : Type) [Fintype V] [DecidableEq V] pub,
       EngineBinding (F := F) (V := V) pub.val (C pub).payload (sg pub) (C pub).run)
     (D : ∀ (V : Type) [Fintype V] [DecidableEq V] pub E hE rho hv,
@@ -115,7 +113,7 @@ def meetsObligations_of_local {O : OutputSchema} {Info : Type}
     (∀ (V : Type) [Fintype V] [DecidableEq V] pub E hE rho hv,
       LocalClaimSuppliers ((B V pub).map E hE rho hv)
         ((B V pub).signer_eq E hE rho hv ▸ C pub) K
-        (D V pub E hE rho hv) (R V pub E hE rho hv) (events pub)) →
+        (D V pub E hE rho hv) (R V pub E hE rho hv)) →
     K.params.Admissible → O.Serves → ProgressFits K F → ProgressTolerant O K →
     GuardIdleAlways F → HealthyBetaFit K → CommitteeHalfFit K → ShapeObligations F K
 
@@ -125,11 +123,10 @@ theorem meetsObligations_of_local_iff {O : OutputSchema} {Info : Type}
     [DecidableEq Info] [Countable Info] (F : ChainShapeFamily O Info)
     (K : Contract ProgressReq) :
     meetsObligations_of_local F K ↔
-    ∀ (P : {pub : Model.Public // 1 ≤ pub.n} → Params) [∀ pub, (P pub).fg.StockRule]
+    ∀ (P : {pub : Model.Public // 1 ≤ pub.n} → Params)
       (A : ∀ pub, NodeAC (P pub)) (sg : ∀ pub, (A pub).Msg → Fin (P pub).n)
       {fgHold : {pub : Model.Public // 1 ≤ pub.n} → Time}
     (C : ∀ pub, ACCorrectLocal (A pub) (sg pub) (fgHold pub))
-      (events : ∀ pub, SleepyLayer1.Data (A pub))
       (B : ∀ (V : Type) [Fintype V] [DecidableEq V] pub,
         EngineBinding (F := F) (V := V) pub.val (C pub).payload (sg pub) (C pub).run)
       (D : ∀ (V : Type) [Fintype V] [DecidableEq V] pub E hE rho hv,
@@ -139,7 +136,7 @@ theorem meetsObligations_of_local_iff {O : OutputSchema} {Info : Type}
       (∀ (V : Type) [Fintype V] [DecidableEq V] pub E hE rho hv,
         LocalClaimSuppliers ((B V pub).map E hE rho hv)
           ((B V pub).signer_eq E hE rho hv ▸ C pub) K
-          (D V pub E hE rho hv) (R V pub E hE rho hv) (events pub)) →
+          (D V pub E hE rho hv) (R V pub E hE rho hv)) →
       K.params.Admissible → O.Serves → ProgressFits K F → ProgressTolerant O K →
       GuardIdleAlways F → HealthyBetaFit K → CommitteeHalfFit K → ShapeObligations F K :=
   by exact Iff.rfl

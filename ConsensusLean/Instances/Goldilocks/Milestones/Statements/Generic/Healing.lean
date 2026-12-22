@@ -13,8 +13,8 @@ theorem that proves it.
 namespace Consensus.Goldilocks.Generic
 
 open AC (gbar)
-open Healing (FirstCutAfter cutZ)
-open Healing.Growing (HZ IsReset CatchRun NoRestartAfter)
+open Healing (cutZ)
+open Healing.Growing (HZ)
 
 variable {P : Params} (A : NodeAC P) (sg : A.Msg → Fin P.n)
 variable {runs : ACRun A sg} {hold : Time}
@@ -54,7 +54,7 @@ predicate by `row_or_high_of_report_at_from` (Lemmas/Generic/HealingLeaves), thr
 def row_or_high_of_report_at (runs : ACRun A sg) : Prop :=
   ∀ {cm proposer dg H tr} {g T : Time} {y : Fin P.n} {i : Nat} {R B : A.Blk},
     runs.Run cm proposer dg H tr → Compose.NoCollRun dg tr →
-    (∀ t, 0 ≤ t → t < T → 3 * (H t)ᶜ.ncard ≤ P.n - 1) → NoAdvance tr H g T →
+    CertsAgree tr H (tr.time i) → NoAdvance tr H g T →
     y ∈ H (max (cutZ P g) (tr.time i)) → ReportAt tr y i R → tr.time i < T →
     R ∈ (tr.state y i).fg.tree → Anc (tr.HonestBlocksAt H) B R →
     (((tr.state y i).fg.σ R.root).h = ((tr.state y i).fg.σ B.root).h →
@@ -68,16 +68,6 @@ def row_or_high_of_report_at (runs : ACRun A sg) : Prop :=
         att.T = ((tr.state y i).fg.σ B.root).Th) ∨
         ((tr.state y i).fg.σ B.root).h < ((tr.state y i).fg.σ R.root).h)
 
-/-- Leaf 6: a high report by a reporter honest at it and at `c_z` implies a reset. Proved for any
-run predicate by `reset_of_high_report_at_from` (Lemmas/Generic/HealingLeaves), through
-`ACRun.run_local`. -/
-def reset_of_high_report_at (runs : ACRun A sg) : Prop :=
-  ∀ {cm proposer dg H tr} {g : Time} {y : Fin P.n} {i : Nat} {R : A.Blk},
-    runs.Run cm proposer dg H tr → y ∈ H (max (cutZ P g) (tr.time i)) →
-    (H (max (cutZ P g) (tr.time i)))ᶜ.ncard < P.fg.q → ReportAt tr y i R →
-    HZ tr H g + 1 ≤ ((tr.state y i).fg.σ R.root).h →
-    ∃ a, IsReset tr H g a ∧ a ≤ tr.time i
-
 /-- Leaf 8: deficit at a fixed key. The Prop is parameterized by a healing supplier whose value does
 not occur in its body; its proof uses the supplier's `proposal_height`. Proved over any supplier by
 `rounds_le_warm_proposal_at_of_healing` (Lemmas/Generic/HealingRounds). -/
@@ -90,7 +80,7 @@ def rounds_le_warm_proposal_at (_O : ACHealing A sg runs hold) : Prop :=
       frameKey A (tr.state y i).fg = v) →
     2 * HZ tr H g ≤ v → af ≤ P.slotTime u → P.slotTime u ≤ af + len →
     z ∈ H (P.slotTime u) → z = proposer u → tr.ProposesAt z kB B → B.slot = u →
-    (H (P.slotTime u))ᶜ.ncard < 2 * P.fg.q - P.n →
+    CertsAgree tr H (P.slotTime u) → SameEntry tr H (P.slotTime u) →
     HZ tr H g + 1 ≤ ((tr.state z (kB + 1)).fg.σ B.root).h + riseRounds (HZ tr H g) v
 
 /-- Leaf 9: report kind. The Prop is parameterized by a healing supplier whose value does not occur
@@ -101,7 +91,8 @@ def report_kind_of_warm_at (_O : ACHealing A sg runs hold) : Prop :=
     {z : Fin P.n} {kB : Nat} {y : Fin P.n} {i : Nat},
     runs.Run cm proposer dg H tr → Compose.NoCollRun dg tr → FrameWindow tr H lo hi M isTop J →
     z ∈ H (P.slotTime u) → z = proposer u → tr.ProposesAt z kB B → B.slot = u →
-    lo ≤ P.slotTime u → P.slotTime u ≤ hi → (H (P.slotTime u))ᶜ.ncard < 2 * P.fg.q - P.n →
+    lo ≤ P.slotTime u → P.slotTime u ≤ hi →
+    CertsAgree tr H (P.slotTime u) → SameEntry tr H (P.slotTime u) →
     y ∈ H (tr.time i) → ReportAt tr y i R → Anc (tr.HonestBlocksAt H) B R →
     lo ≤ tr.time i → tr.time i ≤ hi →
     ((tr.state y i).fg.σ R.root).h = ((tr.state y i).fg.σ B.root).h →
@@ -109,46 +100,17 @@ def report_kind_of_warm_at (_O : ACHealing A sg runs hold) : Prop :=
       ((tr.state y i).fg.hj = ((tr.state y i).fg.σ B.root).h ∧
         (tr.state y i).fg.Anc (tr.state y i).fg.J R)
 
-/-- Leaf 10: a warm high proposal forces the next reset. Proved over any supplier by
-`reset_of_high_proposal_at_of_healing` (Lemmas/Generic/HealingRounds). -/
-def reset_of_high_proposal_at (O : ACHealing A sg runs hold) : Prop :=
-  ∀ {cm proposer dg H tr} {βK : ℚ} {g ΔF b : Time} {s₀ u N M : Nat}
-    {isTop : Prop} {J B : A.Blk}
-    {z : Fin P.n} {kB : Nat},
-    βK ≤ 1 / 2 → CommitteeFaultsUpTo βK cm H g b →
-    SlotWindowWithin tr H O.reportDelay s₀ N M isTop J →
-    runs.Run cm proposer dg H tr → Compose.NoCollRun dg tr →
-    Service tr H g ΔF b hold → (∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t) →
-    (∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ P.n - 1) →
-    CatchRun tr H g (2 * P.Δ) → NoRestartAfter tr H (gbar g) →
-    (∀ s, P.slotTime s + 4 * P.Δ ≤ P.slotTime (s + 1)) →
-    (∀ s, P.slotTime s + 6 * P.Δ + ΔF ≤ P.slotTime (s + P.δt)) →
-    (∃ k, FirstCutAfter tr k (cutZ P g) ∧ tr.time k ≤ b) →
-    gbar g + 4 * P.Δ ≤ P.slotTime s₀ → s₀ ≤ u → s₀ + O.warmup ≤ u →
-    u + 1 ≤ N → shiftDelay P O.reportDelay (P.slotTime N + 2 * P.Δ) ≤ b → (H b).Nonempty →
-    z ∈ H (P.slotTime u + P.Δ) → z = proposer u → tr.ProposesAt z kB B → B.slot = u →
-    HZ tr H g + 1 ≤ ((tr.state z (kB + 1)).fg.σ B.root).h →
-    ∃ a, IsReset tr H g a ∧ a ≤ shiftDelay P O.reportDelay (P.slotTime (u + 1) + 2 * P.Δ)
-
 /-- Leaf 11: both compared heights are read in the later proposer's store. Proved over any
 supplier by `round_of_warm_at_of_healing` (Lemmas/Generic/HealingRounds). -/
 def round_of_warm_at (O : ACHealing A sg runs hold) : Prop :=
   ∀ {cm proposer dg H tr} {βK : ℚ} {g ΔF b T : Time} {s₀ u x N M : Nat} {isTop : Prop}
     {J B X : A.Blk} {z : Fin P.n} {kB : Nat} {p : Fin P.n} {kX : Nat},
-    βK ≤ 1 / 2 → CommitteeFaultsUpTo βK cm H g b →
-    SlotWindowWithin tr H O.reportDelay s₀ N M isTop J →
-    runs.Run cm proposer dg H tr → Compose.NoCollRun dg tr →
-    Service tr H g ΔF b hold → (∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t) →
-    (∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ P.n - 1) →
-    CatchRun tr H g (2 * P.Δ) → NoRestartAfter tr H (gbar g) →
-    (∀ s, P.slotTime s + 4 * P.Δ ≤ P.slotTime (s + 1)) →
+    βK ≤ 1 / 2 → SlotWindowWithin tr H O.reportDelay s₀ N M isTop J →
+    runs.Run cm proposer dg H tr → Premises tr H cm βK proposer dg sg g ΔF b hold →
     (∀ s, shiftDelay P O.reportDelay (P.slotTime (s + 1) + 2 * P.Δ) + ΔF ≤
       P.slotTime (s + P.δt)) →
-    (∃ k, FirstCutAfter tr k (cutZ P g) ∧ tr.time k ≤ b) →
     gbar g + 4 * P.Δ ≤ P.slotTime s₀ → s₀ ≤ u → s₀ + O.warmup ≤ u → O.follow ≤ P.δt →
-    (∀ s, P.slotTime s + 6 * P.Δ + ΔF ≤ P.slotTime (s + P.δt)) →
-    u + P.δt ≤ x → x ≤ N → shiftDelay P O.reportDelay (P.slotTime N + 2 * P.Δ) ≤ b →
-    (H b).Nonempty → T ≤ b →
+    u + P.δt ≤ x → x ≤ N → shiftDelay P O.reportDelay (P.slotTime N + 2 * P.Δ) ≤ b → T ≤ b →
     NoAdvance tr H g T → shiftDelay P O.reportDelay (P.slotTime (u + 1) + 2 * P.Δ) < T →
     z ∈ H (P.slotTime u + P.Δ) → z = proposer u → tr.ProposesAt z kB B → B.slot = u →
     p ∈ H (tr.time kX) → p = proposer x → tr.ProposesAt p kX X → X.slot = x →

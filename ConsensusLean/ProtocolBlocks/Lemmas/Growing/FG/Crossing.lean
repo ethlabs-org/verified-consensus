@@ -8,7 +8,7 @@ public section
 namespace Consensus.Goldilocks.Store.Growing
 
 /-- G1.8(a): the observing node and each proposal need honesty only at their own cuts. -/
-theorem crossing (P : Params) [P.fg.StockRule] (ACP : Type) : Crossing P ACP := by
+theorem crossing (P : Params) (ACP : Type) : Crossing P ACP := by
   intro acp₀ H U tr hr y k C T g r hy hC hT hTC _ _ hCs hw
   let rt := tr.upTo (tr.time k)
   have rr := hr.upTo (hr.time_nonneg k)
@@ -123,9 +123,13 @@ theorem crossing (P : Params) [P.fg.StockRule] (ACP : Type) : Crossing P ACP := 
         exact ⟨by omega, hxT.trans hPrTh.symm⟩
       exact ⟨x, hP5 x hx hv.1 hv.2 hon, rfl, by omega, hxT.trans hPrTh.symm⟩
   rcases Store.step_entry (step hYt hYpar) with ⟨-, -, -, hp, hto⟩ | ⟨hh, -, -⟩
-  · refine absurd ⟨P.fg.on_iff.2 (hq'.trans (Finset.card_le_card fun v hv => ?_)), ?_⟩ hto
-    · simp only [List.mem_toFinset, List.mem_map, List.mem_filter, decide_eq_true_eq] at hv
-      obtain ⟨x, ⟨hx, hxh, hxT⟩, rfl⟩ := hv
+  · rw [σ_eq_of_held hr (hr.time_nonneg j) (hr.time_nonneg k) hpH hy
+      (fun l hl => hr.time_mono hl.le) (fun l hl => hr.time_mono hl.le) hPrp hPrt] at hq'
+    refine absurd ⟨P.fg.quorum.mono ?_ hq', ?_⟩ hto
+    · intro v hv
+      obtain ⟨x, hx, rfl⟩ := List.mem_map.1 (List.mem_toFinset.1 hv)
+      obtain ⟨hx, hx'⟩ := List.mem_filter.1 hx
+      obtain ⟨hxh, hxT⟩ := of_decide_eq_true hx'
       exact hp _ (hrows x hx hxh hxT)
     · change ((tr.store y k).σ Pr.root).ThSlot + P.δt ≤ Y.slot
       omega

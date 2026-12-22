@@ -57,7 +57,7 @@ compatibility holds and whose source is the anchor or a viable block extended by
 label `L` by `t` of a node honest at its vote, and the slot-`L` committee's fault bound charged
 at `t`, with awake and joined members at `t_L + Δ ≤ t`: the read is the record. -/
 theorem read_eq_record_of_current_votes_at
-    {sp : AC.ACParams} [sp.toParams.fg.StockRule]
+    {sp : AC.ACParams}
     {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)} {proposer : Nat → Fin sp.n}
     {dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n)} {a : Time}
     {ini : Fin sp.n → (goldilocksNode sp).State}
@@ -217,7 +217,7 @@ theorem healthy_repair_schedule_of_preparation_at
 
 /-- The repair schedule of the preparation initializer: its finite preparation schedule keeps
 its reset time, service delay and query (`healthy_repair_schedule_of_preparation_at`). -/
-theorem healthy_repair_schedule_at [S.Stock]
+theorem healthy_repair_schedule_at
     (Q : HealthyPreparationQueryAt S A V)
     (h0 : 0 ≤ Q.heal) (hb : Q.heal ≤ Q.bound)
     (hp : (Sys (goldilocks S) V).prog (shapeProgress (goldilocks S) V)
@@ -269,7 +269,7 @@ theorem repair_opening_join (D : RepairSchedule tr H proposer dg g b cm βK)
 
 /-- **Any operational opening repairs the post-update source cover**, under growing faults. No
 current-read geometry or prior repair invariant is used. -/
-theorem receiver_repair_of_opening_at [sp.toParams.fg.StockRule]
+theorem receiver_repair_of_opening_at
     (D : RepairSchedule tr H proposer dg g b cm βK)
     (O : RepairOpening D) : ReceiverRepair D O := by
   rw [receiverRepair_iff]
@@ -291,7 +291,7 @@ cut `n` (read at `t`) is its finalized block or below a result or optimistic loc
 at its own cut, before `n` and by `t`. The reader is honest at the update, so the opening repaired
 it (`receiver_repair_of_opening_at`); its update cut, at time `t_slot + 6Δ < tr.time n`, is before
 `n`. -/
-theorem record_sources_before_now_at [sp.toParams.fg.StockRule]
+theorem record_sources_before_now_at
     (D : RepairSchedule tr H proposer dg g b cm βK)
     (O : RepairOpening D) {y : Fin sp.n} {n : Nat} {t : Time}
     (hrp : Regimes.ReadPoint tr n t) (hy : y ∈ H t)

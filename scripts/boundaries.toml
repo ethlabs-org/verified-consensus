@@ -236,36 +236,6 @@ to = ["ConsensusLean.Instances.Goldilocks.NodeAsChainShape"]
 reason = "The generic canonical trace reads the actual codec, adapter and encoder assembly."
 
 [[exception]]
-from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SleepyFG"]
-to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FrameViability",
-      "ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FGProjection",
-      "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Ancestry",
-      "ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Provenance"]
-reason = """AC-generic frame geometry, FG projection and cache provenance over arbitrary NodeAC.
-The imported modules also reach concrete AC facts; ConsensusLeanTest.Goldilocks.Generic.SleepyCut
-checks every declared constant's type and proof closure, including private and auxiliary constants,
-using HealingLeavesCut's traversal and controls. Exact source edges only"""
-
-[[exception]]
-from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SleepyGlue"]
-to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees",
-      "ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FrameGeometry"]
-reason = """AC-generic tree coherence and genesis ancestry for conditional sleepy read agreement.
-ConsensusLeanTest.Goldilocks.Generic.SleepyCut checks the complete constant closure using the
-HealingLeavesCut traversal and controls. Exact source edges only"""
-
-[[exception]]
-from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.ClaimReductionEdges"]
-to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FrameViability",
-      "ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Provenance",
-      "ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FrameGeometry"]
-reason = """Conditional sleepy reductions consume the AC-generic SleepyFG and SleepyGlue proofs.
-These three transitive edges are already allowed at those source modules; the generic healing
-leaves entry approves the module's other three (FGProjection, Ancestry, Trees).
-ConsensusLeanTest.Goldilocks.Generic.SleepyCut checks every ClaimReductionEdges constant's
-complete type and proof closure with the existing negative and proof-body controls"""
-
-[[exception]]
 from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingLeaves",
         "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingRounds",
         "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingEdges",
@@ -323,10 +293,22 @@ HealingLeaves and ClaimReductionEdges reach it only through other approved modul
 target only."""
 
 [[exception]]
-from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingEdges"]
-to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameLagCore"]
-reason = """HealingEdges, the generic assembly edges, imports the frame-lag core directly; the leaves
-reach it only through Healing.M1.FrameLag. Exact source and target only."""
+from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingLeaves",
+        "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingRounds",
+        "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingEdges",
+        "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.ClaimReductionEdges"]
+to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows"]
+reason = """the leaves on `FaultyFail` read the row that a signer signed while honest, a theorem over any
+node AC (`FaultyFail.height_row`). HealingLeaves imports it; the other three reach it through HealingLeaves.
+The same cut guard checks their constants. Exact sources and target only."""
+
+[[exception]]
+from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingRounds",
+        "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingEdges"]
+to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.FGProjection"]
+reason = """`ACRun.fgLocalRun` gives the FG projection of an available chain's run, for any node AC, from
+the laws of `ACRun`. HealingEdges reaches it through HealingRounds. The same cut guard checks their
+constants. Exact sources and target only."""
 
 [[exception]]
 from = ["ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.GoldilocksBridge"]
@@ -658,16 +640,6 @@ from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.HeadsSuppl
 to = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Head",
       "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Retained"]
 reason = "report_follow's heads supplier composes the older FULL readiness (Transfer.OlderHeadRun, which reads a FULL voter's verified envelope and sample) with the HEAD-target assembler (SleepyRows.HeadsTargetAssembly, reaching Retained through HeadsTargetSupply -> Adopt -> RunAncestry); both are reached only through those modules."
-
-[[exception]]
-from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SelectedQuorumStock"]
-to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts"]
-reason = "The stock selected-quorum instance uses honest-read reachability and antitone honesty."
-
-[[exception]]
-from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SelectedQuorumStock"]
-to = ["ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CacheQuorum"]
-reason = "The stock selected-quorum instance retains actual replay-backed counting heights."
 
 [[exception]]
 from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingEdges"]
@@ -4654,7 +4626,7 @@ modules = ["ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.RawW
            "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedRowService",
            "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedRows",
            "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedSeed",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedSeedHeight",
+           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SeedHeight",
            "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedSeedHeld",
            "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedSeedRows",
            "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedSources",

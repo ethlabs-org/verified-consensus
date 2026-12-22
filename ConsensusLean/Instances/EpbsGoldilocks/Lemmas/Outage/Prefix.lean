@@ -24,6 +24,7 @@ import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CacheQuorum
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 
 public section
 
@@ -470,9 +471,10 @@ theorem outage_cache_honest_row (hout : OutagePolicy r T b₀ b₁) {v : V} {i :
     ∃ Z ∈ (Reads.atCut r v i).node.fg.tree, ∃ a ∈ Z.fgPayload,
       a.T = X.root ∧ r.2.point.HonestAt (r.2.key a.val) t := by
   have hr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v i)).1
-  rcases ProtocolBlocks.cache_quorum hr X hX with hg | ⟨Q, hQ, rows⟩
+  rcases ProtocolBlocks.cache_quorum hr X hX with hg | ⟨_, Q, hQ, rows⟩
   · exact (nonGenesis hg).elim
-  obtain ⟨k, hk, hon⟩ := outage_fg_quorum_honest hout ht horizon Q hQ
+  obtain ⟨k, hk, hon⟩ := outage_fg_quorum_honest hout ht horizon Q
+    ((Goldilocks.FG.FGParams.on_iff _).1 hQ)
   obtain ⟨Z, hZ, a, ha, hak, hax⟩ := rows k hk
   exact ⟨Z, hZ, a, ha, hax, hak.symm ▸ hon⟩
 
@@ -531,7 +533,7 @@ theorem outage_cache_has_good_row (hv : (epbsSystem ep V).Valid r)
   let A := (r.2.point.retain t).awakeIn (max 0 (t - η)) t
   have hr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v i)).1
   have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-  rcases ProtocolBlocks.cache_quorum hr X hX with hg | ⟨Q, hQ, rows⟩
+  rcases ProtocolBlocks.cache_quorum hr X hX with hg | ⟨_, Q, hQ, rows⟩
   · exact (nonGenesis hg).elim
   by_contra! hbad
   have charged : Q.map r.2.key.toEmbedding ⊆ R ∪ A ∪ r.2.point.faultyAt t := by
@@ -548,7 +550,8 @@ theorem outage_cache_has_good_row (hv : (epbsSystem ep V).Valid r)
       stale Y hY a ha hT (hbad Y hY a ha hT) hf j hj u o hs ho hm, hu, hf, haw⟩
     exact Finset.mem_union_left _ (Finset.mem_union_right _ haA)
   obtain ⟨k, hk, hR⟩ := outage_fg_quorum_holder_of_charged hout
-    (laws.cutTime_mono 0 i (Nat.zero_le i) hi) (laws.cutTime_le_horizon i hi) Q hQ charged
+    (laws.cutTime_mono 0 i (Nat.zero_le i) hi) (laws.cutTime_le_horizon i hi) Q
+    ((Goldilocks.FG.FGParams.on_iff _).1 hQ) charged
   obtain ⟨Y, hY, a, ha, rfl, hT⟩ := rows k hk
   exact hbad Y hY a ha hT (holder Y hY a ha hT hR)
 
