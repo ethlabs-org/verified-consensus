@@ -263,8 +263,9 @@ theorem readDomainAt_of_sleepy [ep.Stock] (hrun : SleepyRun r) (hfr : AnchoredFr
     intro Y hY a ha haH E _ hEr
     obtain ⟨j', hj', t, o, hs, ho, hom⟩ :=
       held_att_released_before hv (Fintype.card_pos_iff.mpr ⟨y⟩) hY ha haH
-    exact released_row_comparable hrun hP hgc (attest_locks_anchored hv) hs ho hom
-      (by omega) haH hEr
+    exact released_row_comparable hrun.1 hP hgc hs ho hom (by omega)
+      (fun hf => haH (r.2.faultyAt_mono (((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r
+          hv).cutTime_le_horizon (j' + 1) (hj'.trans hk.1)) hf)) hEr
   have hline : ∀ Pb ∈ S.tree, S.Anc S.F Pb → S.Anc Pb Xc →
       Pb ∈ Φ.viableTree Φ.tree := by
     intro Pb hPb hFPb hPXc
@@ -557,10 +558,12 @@ theorem readDomainAlong_of_sleepy_ready [ep.Stock] (hrun : SleepyRun r) (hfr : A
     intro Y hY a ha haH E _ hEr
     obtain ⟨j', hj', t, o, hs, ho, hom⟩ := held_att_released_before hv
       (Fintype.card_pos_iff.mpr ⟨y⟩) ((fgBeforeCall_tree_bounds y j p).2 hY) ha haH
-    exact released_row_comparable hrun hP (hcx ▸ (genesis_le_store hv hj1
+    exact released_row_comparable hrun.1 hP (hcx ▸ (genesis_le_store hv hj1
       ((fgBeforeCall_tree_bounds y j p).2 hXc)).trans
         (runExtends_pending_of_anc (honestChildBinds hv hnc) (hsub hXc) .refl c.status))
-      (attest_locks_anchored hv) hs ho hom (by omega) haH hEr
+      hs ho hom (by omega)
+      (fun hf => haH (r.2.faultyAt_mono (((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r
+          hv).cutTime_le_horizon (j' + 1) (hj'.trans hj1.1)) hf)) hEr
   have hline : ∀ Pb ∈ st.tree, st.Anc st.F Pb → st.Anc Pb Xc →
       ∃ W ∈ st.tree, st.Anc Pb W ∧ st.IsViable W := by
     intro Pb hPb hFPb hPXc

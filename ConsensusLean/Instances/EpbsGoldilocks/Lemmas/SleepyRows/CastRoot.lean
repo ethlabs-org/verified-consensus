@@ -92,8 +92,10 @@ theorem castRoot_comparable [ep.Stock] (hrun : SleepyRun r) {v : V} {j : Nat}
         intro W hW a haW haT haH
         have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨v⟩
         obtain ⟨j', hj', t, o, hs, ho, hom⟩ := held_att_released_before hv hn (hhi hW) haW haH
-        have hcmp := released_row_comparable hrun hP hgb (attest_locks_anchored hv) hs ho hom hj'
-          haH haT.symm
+        have hcmp := released_row_comparable hrun.1 hP hgb hs ho hom hj'
+          (fun hf => haH (r.2.faultyAt_mono (((Model.sysOf_laws epbsSchema (epbsFamily ep)
+            V).trace r
+          hv).cutTime_le_horizon (j' + 1) (hj'.trans hjl)) hf)) haT.symm
         rcases nodesComparable_iff.mp hcmp with h | h
         · exact hc (Or.inl (conv (hsub hJm) h hB₀))
         · exact hc (Or.inr (conv hB₀ h (hsub hJm)))

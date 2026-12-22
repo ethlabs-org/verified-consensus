@@ -313,8 +313,9 @@ theorem olderEvent_domain_sleepy [ep.Stock] (hrun : SleepyRun r)
     obtain ⟨j', hj', t', o, hso, ho, hom⟩ :=
       held_att_released_before hv (Fintype.card_pos_iff.mpr ⟨y⟩)
         (store_tree_mono_le (Nat.le_succ i) (Nat.succ_le_of_lt hil) hY) ha haH
-    exact released_row_comparable hrun hP hgx (attest_locks_anchored hv) hso ho hom
-      (by omega) haH hEr
+    exact released_row_comparable hrun.1 hP hgx hso ho hom (by omega)
+      (fun hf => haH (r.2.faultyAt_mono (((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r
+          hv).cutTime_le_horizon (j' + 1) (hj'.trans hil)) hf)) hEr
   have hXv : X ∈ S.toFrame.viableTree S.toFrame.tree := by
     obtain ⟨-, -, W, hW, hWv, hPW⟩ := ProtocolBlocks.mem_viableTree_of_line hRS
         (ProtocolBlocks.certRows_of_card hRS hq) 0 (Pb := X)

@@ -24,18 +24,13 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # The FG fault bound of a Sleepy run
 
-Sleepy participation at the horizon makes the ready validators more than the compromised ones
-there, so fewer than half the validators are faulty at the horizon (`sleepy_faults_half`), hence
-fewer than an FG quorum `⌈2n/3⌉`. At an honest cut whose events are all compatible with a PENDING
-node `b` above genesis, the finalized block is comparable with `b` (`finalized_comparable`): it
-is genesis or below such an event (`AnchoredFrames`). Every FG row released before such a cut by
-a horizon-honest signer names a block comparable with `b` (`released_row_comparable`), given
-that every lock of an honest attest-time state is anchored: the row's entry is below a fast lock
-target of its attest-time state (`attest_source_lock`), which is genesis or below an earlier
-event. Then a
-block stored early by a next-slot caster and above its cast frame's root has a viable head of the
-whole cast frame above it (`cast_proposal_viable`, `ProtocolBlocks.mem_viableTree_of_line` at
-height `0`). -/
+In a Sleepy run fewer than half the validators are faulty at the horizon, hence fewer than an FG
+quorum `⌈2n/3⌉`. Every FG row that its signer released while honest, before an honest cut whose
+events are all compatible with a node `b` above genesis, names a block comparable with `b`
+(`released_row_comparable`): the row's entry is genesis or below an earlier event
+(`attestation_source_at_honest_release`). Then a block stored early by a next-slot
+caster and above its cast frame's root has a viable head of the whole cast frame above it
+(`cast_proposal_viable`, `ProtocolBlocks.mem_viableTree_of_line` at height `0`). -/
 
 public section
 
@@ -44,64 +39,20 @@ namespace Consensus.EpbsGoldilocks
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
 open Goldilocks in
-/-- **An FG row released by a horizon-honest signer at an event before `N` names a block
-comparable with `b`**, when every event before `N` is compatible with `b` and every lock of an
-honest attest-time state is anchored. -/
-theorem released_row_comparable (hrun : SleepyRun r) {b : Node} {N : Nat}
+/-- **An FG row that its signer released while honest, at an event before `N`, names a block
+comparable with `b`**, when every event before `N` is compatible with `b`. The signer may be faulty
+later. -/
+theorem released_row_comparable (clean : CleanRun r) {b : Node} {N : Nat}
     (hP : ∀ x, EventWithin r N x → CompatibleNodes r x b)
     (hgb : RunExtends r ⟨ep.genesisRoot, .pending⟩ b)
-    (hLock : ∀ (w : V) (j : Nat) (t : Time) (pre post : List Duty),
-      r.2.events[j]? = some (.tick w t) → r.1.awake w t = true →
-      (Model.protoOf (epbsFamily ep) r.1).duties t = pre ++ .attest :: post →
-      r.2.point.HonestAt w t →
-      ∀ l ∈ (Family.tickPre r w j t pre).1.st.node.ac.locks, Anchored r (j + 1) l.target)
     {w : V} {j : Nat} {t : Time} {o : (Model.protoOf (epbsFamily ep) r.1).Object}
     (hs : r.2.SendsAt w j t) (ho : o ∈ r.2.releasesAt j) {a : FG.Att (Fintype.card V)}
-    (hom : o.msg = .data (.fg a)) (hjN : j < N) (haH : r.2.point.HonestAt w r.2.horizon)
+    (hom : o.msg = .data (.fg a)) (hjN : j < N) (hh : r.2.point.HonestAt w (evtTime r j))
     {E : Beacon (Fintype.card V)} (hEr : E.root = a.T) :
     NodesComparable r ⟨E.root, .pending⟩ b := by
-  have hv := hrun.1.1
-  obtain ⟨pre, post, hds, he, hw, l, hl, -, -, E', hE', hE'r, -, X, hX, hXr, hE'X⟩ :=
-    attest_source_lock r hs ho hom
-  have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
-  have hlaws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-  have hct : r.2.cutTime (j + 1) = t := by simp only [Model.Run.cutTime, he]; rfl
-  have hth : t ≤ r.2.horizon := by
-    have h : r.2.cutTime (j + 1) ≤ r.2.horizon := hlaws.cutTime_le_horizon (j + 1) hjl
-    rwa [hct] at h
-  have hwt : r.2.point.HonestAt w t :=
-    fun hf => haH (r.2.point.faultyAt_mono hth hf)
-  have hcut : HonestCut r w (j + 1) := ⟨hjl, by rw [hct]; exact hwt⟩
-  have hsub : (Family.tickPre r w j t pre).1.st.node.fg.tree ⊆ HonestBlocks r :=
-    fun _ h => honestBlocks_of_cut hv hcut (tickPre_store_sub hv he hw hds h)
-  have hEl : RunExtends r ⟨E'.root, .pending⟩ l.target := by
-    have h := runExtends_pending_of_anc
-      (honestChildBinds_iff.mpr (honestChildBinds_of_run hv hrun.1.2)) (hsub hE')
-      (Goldilocks.Anc.mono hsub hE'X) l.target.status
-    rwa [hXr] at h
-  rw [hEr, ← hE'r]
-  rcases hLock _ j t pre post he hw hds hwt l hl with hg | ⟨x, hx, hlx⟩
-  · rw [hg] at hEl
-    exact nodesComparable_iff.mpr (Or.inl (runExtends_trans hEl hgb))
-  · obtain ⟨y', i, p, hi, hy', hc⟩ := hx
-    have hxN : EventWithin r N x := ⟨y', i, p, by omega, hy', hc⟩
-    have hEx := runExtends_trans hEl hlx
-    rcases hP x hxN with hxb | hbx
-    · exact nodesComparable_iff.mpr (Or.inl (runExtends_trans hEx hxb))
-    · exact nodesComparable_of_common hv hrun.1.2 hEx hbx
-
-/-- **The lock premise of `released_row_comparable` and `cast_proposal_viable` holds in every
-valid run** (the Sleepy invariant lane's `tickPre_locks_anchored`). -/
-theorem attest_locks_anchored (hv : (epbsSystem ep V).Valid r) :
-    ∀ (w : V) (j : Nat) (t : Time) (pre post : List Duty),
-      r.2.events[j]? = some (.tick w t) → r.1.awake w t = true →
-      (Model.protoOf (epbsFamily ep) r.1).duties t = pre ++ .attest :: post →
-      r.2.point.HonestAt w t →
-      ∀ l ∈ (Family.tickPre r w j t pre).1.st.node.ac.locks, Anchored r (j + 1) l.target := by
-  intro w j t pre post he hw hd hwt l hl
-  have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
-  have hct : r.2.cutTime (j + 1) = t := by simp only [Model.Run.cutTime, he]; rfl
-  exact tickPre_locks_anchored hv ⟨hjl, by rw [hct]; exact hwt⟩ he hw hd hl
+  rw [hEr, nodesComparable_iff]
+  exact (compatible_of_attestation_before_cast clean (fun x hx => (hP x hx).symm) hgb
+    hs ho hom hjN hh).symm
 
 open Goldilocks in
 /-- **The viable-head witness at a next-slot cast** (premise (i) of `nextSlot_walkDomain`). Let
@@ -153,8 +104,10 @@ theorem cast_proposal_viable [ep.Stock] (hrun : SleepyRun r) {v : V} {j : Nat}
     (fun Y hY a ha haH _ E hE hEr => by
       obtain ⟨j', hj', t, o, hs, ho, hom⟩ := held_att_released_before hv
         (Fintype.card_pos_iff.mpr ⟨v⟩) (hhi hY) ha haH
-      rcases nodesComparable_iff.mp (released_row_comparable hrun hP hgb (attest_locks_anchored hv)
-        hs ho hom hj' haH hEr) with h | h
+      rcases nodesComparable_iff.mp (released_row_comparable hrun.1 hP hgb
+        hs ho hom hj'
+        (fun hf => haH (r.2.faultyAt_mono (((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r
+          hv).cutTime_le_horizon (j' + 1) (hj'.trans hjl)) hf)) hEr) with h | h
       · exact Or.inl (conv hE hB₀st h)
       · exact Or.inr (conv hB₀st hE h))
     hB₀st hFst .refl (by have := ProtocolBlocks.hj_lt_h hr hB₀st; omega)

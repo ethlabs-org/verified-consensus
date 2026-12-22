@@ -105,7 +105,8 @@ theorem cast_root_compatible_with_origin [ep.Stock] (sleepy : SleepyRun r) {v : 
         intro W hW b hbW hbJ hon
         have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨v⟩
         obtain ⟨i, hi, t, o, hs, ho, hm⟩ := held_att_released_before hv hn (hhi hW) hbW hon
-        exact hb (hbJ ▸ compatible_of_attestation_before_cast sleepy.1 hP hg hs ho hm hi hon)
+        exact hb (hbJ ▸ compatible_of_attestation_before_cast sleepy.1 hP hg hs ho hm hi fun hf =>
+          hon (r.2.faultyAt_mono (laws.cutTime_le_horizon (i + 1) (hi.trans hj)) hf))
       have h := (ProtocolBlocks.entry_kept hr
           (ProtocolBlocks.certRows_of_card hr hquorum) hrow hEB hJh).1
       have hlt := ProtocolBlocks.hj_lt_h hr hB

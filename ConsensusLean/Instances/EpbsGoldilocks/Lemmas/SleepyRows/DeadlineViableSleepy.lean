@@ -95,8 +95,10 @@ private theorem castStore_line (hrun : SleepyRun r) {v : V} {j : Nat}
     exact (sleepy_fgMeetBudget hrun h0).honestKeys
   · obtain ⟨j', hj', t, o, hs, ho, hom⟩ := held_att_released_before hv
       (Fintype.card_pos_iff.mpr ⟨v⟩) (hhi hY) ha haH
-    rcases nodesComparable_iff.mp (released_row_comparable hrun hP hgb (attest_locks_anchored hv)
-      hs ho hom hj' haH hEr) with h | h
+    rcases nodesComparable_iff.mp (released_row_comparable hrun.1 hP hgb
+      hs ho hom hj'
+      (fun hf => haH (r.2.faultyAt_mono (((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r
+          hv).cutTime_le_horizon (j' + 1) (hj'.trans hjl)) hf)) hEr) with h | h
     · exact Or.inl (conv hE hX h)
     · exact Or.inr (conv hX hE h)
 
@@ -165,46 +167,13 @@ private theorem honest_anc_of_run (hv : (epbsSystem ep V).Valid r)
   exact hYC
 
 open Goldilocks in
-/-- **The target of an FG row released by a horizon-honest signer is anchored**: below the
-genesis node or an honest event before the release (its attest-time fast lock's target, as in
-`released_row_comparable`). -/
-private theorem released_target_anchored (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {w : V} {j : Nat} {t : Time} {o : (Model.protoOf (epbsFamily ep) r.1).Object}
-    (hs : r.2.SendsAt w j t) (ho : o ∈ r.2.releasesAt j) {a : FG.Att (Fintype.card V)}
-    (hom : o.msg = .data (.fg a)) (haH : r.2.point.HonestAt w r.2.horizon) :
-    ∃ x, (x = ⟨ep.genesisRoot, .pending⟩ ∨ EventWithin r (j + 1) x) ∧
-      RunExtends r ⟨a.T, .pending⟩ x := by
-  obtain ⟨pre, post, hds, he, hw, l, hl, -, -, E', hE', hE'r, -, X, hX, hXr, hE'X⟩ :=
-    attest_source_lock r hs ho hom
-  have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
-  have hlaws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-  have hct : r.2.cutTime (j + 1) = t := by simp only [Model.Run.cutTime, he]; rfl
-  have hth : t ≤ r.2.horizon := by
-    have h : r.2.cutTime (j + 1) ≤ r.2.horizon := hlaws.cutTime_le_horizon (j + 1) hjl
-    rwa [hct] at h
-  have hwt : r.2.point.HonestAt w t :=
-    fun hf => haH (r.2.point.faultyAt_mono hth hf)
-  have hcut : HonestCut r w (j + 1) := ⟨hjl, by rw [hct]; exact hwt⟩
-  have hsub : (Family.tickPre r w j t pre).1.st.node.fg.tree ⊆ HonestBlocks r :=
-    fun _ h => honestBlocks_of_cut hv hcut (tickPre_store_sub hv he hw hds h)
-  have hEl : RunExtends r ⟨E'.root, .pending⟩ l.target := by
-    have h := runExtends_pending_of_anc
-      (honestChildBinds_iff.mpr (honestChildBinds_of_run hv hnc)) (hsub hE')
-      (Goldilocks.Anc.mono hsub hE'X) l.target.status
-    rwa [hXr] at h
-  rw [← hE'r]
-  rcases attest_locks_anchored hv _ j t pre post he hw hds hwt l hl with hg | ⟨x, hx, hlx⟩
-  · exact ⟨_, Or.inl rfl, hg ▸ hEl⟩
-  · exact ⟨x, Or.inr hx, runExtends_trans hEl hlx⟩
-
-open Goldilocks in
 /-- **Old viable heads at a Sleepy deadline cast** (the first conjunct of `DeadlineViable`): a
 block of the proposer's frame that is a viable head of the caster's frame is a viable head of the
 proposer's. The proposer's blocks above the caster's finalized tip reach the caster's call store
 before the deadline (`ACServiceBefore.relay`; the caster has not restarted since the previous
-slot), and honest FG targets are anchored below agreeing events (`released_target_anchored`,
-`EventSafety`), so `ProtocolBlocks.isViable_of_relay_targets` applies without FG safety. -/
+slot), and honest FG targets are anchored below agreeing events
+(`attestation_source_at_honest_release`, `EventSafety`), so
+`ProtocolBlocks.isViable_of_relay_targets` applies without FG safety. -/
 theorem deadline_sharedViable_sleepy [ep.Stock] (hrun : SleepyRun r)
     (hsvc : ACServiceBefore r r.2.horizon)
     (hsafe : ∀ i x y, i ≤ r.2.events.length →
@@ -275,7 +244,12 @@ theorem deadline_sharedViable_sleepy [ep.Stock] (hrun : SleepyRun r)
     obtain ⟨w, m, hm, hYm⟩ := hYc
     obtain ⟨j', hj', t, o, hs, ho, hom⟩ := held_att_released_before hv
       (Fintype.card_pos_iff.mpr ⟨v⟩) hYm ha haH
-    obtain ⟨x, hx, hax⟩ := released_target_anchored hv hnc hs ho hom haH
+    obtain ⟨x, hx, hax⟩ : ∃ x, (x = ⟨ep.genesisRoot, .pending⟩ ∨ EventWithin r (j' + 1) x) ∧
+        RunExtends r ⟨a.T, .pending⟩ x :=
+      (attestation_source_at_honest_release hrun.1 hs ho hom
+        (fun hf => haH (r.2.faultyAt_mono (((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r
+          hv).cutTime_le_horizon (j' + 1) ((hj'.trans_le hm).trans hjl)) hf))).elim
+        (fun h => ⟨_, .inl rfl, h⟩) fun ⟨x, hx, h⟩ => ⟨x, .inr hx, h⟩
     refine ⟨x, hx.imp_right fun ⟨w', k', p', hk', hw', hc'⟩ => ⟨w', k', p', by omega, hw', hc'⟩,
       hax⟩
   have hgen : ∀ E, (E ∈ P.tree ∨ E ∈ S.tree) →
@@ -410,7 +384,12 @@ theorem proposal_finalized_viableTree_sleepy [ep.Stock] (hrun : SleepyRun r)
     intro Y hY a ha haH _ E hE hEr
     obtain ⟨j', hj', t, o, hsd, ho, hom⟩ := held_att_released_before hv
       (Fintype.card_pos_iff.mpr ⟨v⟩) (store_tree_mono_le (Nat.le_succ i) hil hY) ha haH
-    obtain ⟨x, hx, hax⟩ := released_target_anchored hv hnc hsd ho hom haH
+    obtain ⟨x, hx, hax⟩ : ∃ x, (x = ⟨ep.genesisRoot, .pending⟩ ∨ EventWithin r (j' + 1) x) ∧
+        RunExtends r ⟨a.T, .pending⟩ x :=
+      (attestation_source_at_honest_release hrun.1 hsd ho hom
+        (fun hf => haH (r.2.faultyAt_mono (((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r
+          hv).cutTime_le_horizon (j' + 1) (hj'.trans hil)) hf))).elim
+        (fun h => ⟨_, .inl rfl, h⟩) fun ⟨x, hx, h⟩ => ⟨x, .inr hx, h⟩
     rw [← hEr] at hax
     obtain ⟨x', hx', hFx'⟩ := hFa
     have hcmp : CompatibleNodes r ⟨E.root, .pending⟩ ⟨st.F.root, .pending⟩ := by

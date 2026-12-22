@@ -136,7 +136,9 @@ theorem sleepy_cut_viable [ep.Stock] (sleepy : SleepyRun r) {y : V} {i : Nat}
       obtain ⟨j, hj, t, o, hs, ho, hm⟩ := held_att_released hv hn hY hrow hrowH
       have hcmp := rootsComparable_of_nodesComparable hv sleepy.1.2 ⟨B, hHon hBt, rfl⟩
         ⟨E, hHon hE, hEr⟩ (nodesComparable_iff.mpr
-          (compatible_of_attestation_before_cast sleepy.1 hP hg hs ho hm hj hrowH))
+          (compatible_of_attestation_before_cast sleepy.1 hP hg hs ho hm hj fun hf =>
+            hrowH (r.2.faultyAt_mono (((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r
+              hv).cutTime_le_horizon (j + 1) (hj.trans_le hi.1)) hf)))
       rcases rootsComparable_iff.mp hcmp B (hHeld hBt) rfl E (hHeld hE) hEr with h | h
       · exact Or.inr (storeAnc_of_held_anc hcoh hr hHeld h hE)
       · exact Or.inl (storeAnc_of_held_anc hcoh hr hHeld h hBt))
