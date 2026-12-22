@@ -81,70 +81,15 @@ structure HonestChainReads (M : RunMap (A := A) rho payload) : Prop where
     (mappedReadState M v j).fg.Anc
       (mappedReadState M v i).fg.F (mappedReadState M v j).fg.F
 
-/-- Nesting edge, at every bounded honest read, without a regime or excuse.
-Consumer: `ShapeClaimsAt.nested`. Proved by `nestedChainEdge`. -/
-def NestedChainEdge (M : RunMap (A := A) rho payload) : Prop :=
-  ChainRepresentation A M.chain M.header → HonestChainReads M → rho.ExecutionValid →
-    ∀ c₁ c₂ g₁ g₂, c₁.rank < c₂.rank → O.output c₁ = some g₁ → O.output c₂ = some g₂ →
-      (chainTrace rho).Nested g₁ g₂
-
-/-- Monotonicity edge. The E1 final-tip identity identifies the cache;
-growth preserves the old cache chain, then same-store ancestry gives the prefix.
-Consumer: `ShapeClaimsAt.finalMonotone`.
-Proved by `finalMonotoneChainEdge`. -/
-def FinalMonotoneChainEdge (M : RunMap (A := A) rho payload) : Prop :=
-  ChainRepresentation A M.chain M.header → HonestChainReads M →
-    rho.ExecutionValid → ∀ g, O.output .final = some g → (chainTrace rho).Monotone g 0
-
-/-- System-level nesting assembly at fixed public parameters, without an excuse.
-One binding supplies one map per valid run, reused for every output and read.
-Proved by `nestedChainsAlways`. -/
-def NestedChainsAlways {pub : Model.Public}
-    (B : EngineBinding (F := F) (V := V) pub payload sg runs) : Prop :=
-  (∀ E hE rho (hv : rho.ExecutionValid),
-    ChainRepresentation A (B.map E hE rho hv).chain (B.map E hE rho hv).header ∧
-      HonestChainReads (B.map E hE rho hv)) →
-    ∀ c₁ c₂ g₁ g₂, c₁.rank < c₂.rank → O.output c₁ = some g₁ → O.output c₂ = some g₂ →
-      (Sys F V).HoldsAlways fun r => Model.pubOf r.1 = pub → (chainTrace r.2).Nested g₁ g₂
-
-/-- System-level final monotonicity assembly. The wrapper has no collision
-escape or constant-fault restriction; the binding fixes only public parameters.
-Proved by `finalChainsAlways`. -/
-def FinalChainsAlways {pub : Model.Public}
-    (B : EngineBinding (F := F) (V := V) pub payload sg runs) : Prop :=
-  (∀ E hE rho (hv : rho.ExecutionValid),
-    ChainRepresentation A (B.map E hE rho hv).chain (B.map E hE rho hv).header ∧
-      HonestChainReads (B.map E hE rho hv)) →
-    ∀ g, O.output .final = some g →
-      (Sys F V).HoldsAlways fun r => Model.pubOf r.1 = pub → (chainTrace r.2).Monotone g 0
-
-/-- The system-level nesting assembly, read through its suppliers. -/
-theorem nestedChainsAlways_iff {pub : Model.Public}
-    (B : EngineBinding (F := F) (V := V) pub payload sg runs) :
-    NestedChainsAlways B ↔ ((∀ E hE rho (hv : rho.ExecutionValid),
-      ChainRepresentation A (B.map E hE rho hv).chain (B.map E hE rho hv).header ∧
-        HonestChainReads (B.map E hE rho hv)) →
-      ∀ c₁ c₂ g₁ g₂, c₁.rank < c₂.rank → O.output c₁ = some g₁ → O.output c₂ = some g₂ →
-        (Sys F V).HoldsAlways fun r => Model.pubOf r.1 = pub → (chainTrace r.2).Nested g₁ g₂) :=
-  by exact Iff.rfl
-
-/-- The system-level final monotonicity assembly, read through its suppliers. -/
-theorem finalChainsAlways_iff {pub : Model.Public}
-    (B : EngineBinding (F := F) (V := V) pub payload sg runs) :
-    FinalChainsAlways B ↔ ((∀ E hE rho (hv : rho.ExecutionValid),
-      ChainRepresentation A (B.map E hE rho hv).chain (B.map E hE rho hv).header ∧
-        HonestChainReads (B.map E hE rho hv)) →
-      ∀ g, O.output .final = some g →
-        (Sys F V).HoldsAlways fun r => Model.pubOf r.1 = pub → (chainTrace r.2).Monotone g 0) :=
-  by exact Iff.rfl
-
-section ChainEdgeProofs
-
 /-- Nesting at every honest read: both reads are chains in the reader's mapped store
 (`HonestChainReads.output_read`), whose tips are ordered by local ancestry (`nested_tips`) in a
 reachable store, so the lower-rank chain is a prefix (`ChainRepresentation.same_store_prefix`). -/
-theorem nestedChainEdge (M : RunMap (A := A) rho payload) : NestedChainEdge M := by
-  intro hrep hreads hv c₁ c₂ g₁ g₂ hc h₁ h₂ v i hi hh
+theorem nestedChainEdge {M : RunMap (A := A) rho payload}
+    (hrep : ChainRepresentation A M.chain M.header) (hreads : HonestChainReads M)
+    (hv : rho.ExecutionValid) (c₁ c₂ : Capability) (g₁ g₂ : O.Id) (hc : c₁.rank < c₂.rank)
+    (h₁ : O.output c₁ = some g₁) (h₂ : O.output c₂ = some g₂) :
+    (chainTrace rho).Nested g₁ g₂ := by
+  intro v i hi hh
   rw [hreads.output_read v i hi hh g₁, hreads.output_read v i hi hh g₂]
   exact hrep.same_store_prefix _ (hreads.reachable hv v i hi hh) _ _
     (hreads.nested_tips hv v i hi hh c₁ c₂ g₁ g₂ hc h₁ h₂)
@@ -153,35 +98,17 @@ theorem nestedChainEdge (M : RunMap (A := A) rho payload) : NestedChainEdge M :=
 (`finalized_tip`). The later store holds the earlier one's blocks (`tree_growth`), so the earlier
 cache keeps its chain (`store_growth`), and it is a local ancestor of the later cache
 (`finalized_ancestry`), so its chain is a prefix (`same_store_prefix`). -/
-theorem finalMonotoneChainEdge (M : RunMap (A := A) rho payload) :
-    FinalMonotoneChainEdge M := by
-  intro hrep hreads hv g hg v i j hi hij hj hhi hhj
+theorem finalMonotoneChainEdge {M : RunMap (A := A) rho payload}
+    (hrep : ChainRepresentation A M.chain M.header) (hreads : HonestChainReads M)
+    (hv : rho.ExecutionValid) (g : O.Id) (hg : O.output .final = some g) :
+    (chainTrace rho).Monotone g 0 := by
+  intro v i j hi hij hj hhi hhj
   rw [hreads.output_read v i hi.1 hhi g, hreads.output_read v j hj.1 hhj g,
     hreads.finalized_tip g hg, hreads.finalized_tip g hg,
     hrep.store_growth _ _ (hreads.reachable hv v i hi.1 hhi)
       (hreads.tree_growth hv v i j hij hj.1 hhj) _ (hreads.finalized_held hv v i hi.1 hhi)]
   exact hrep.same_store_prefix _ (hreads.reachable hv v j hj.1 hhj) _ _
     (hreads.finalized_ancestry hv v i j hij hj.1 hhj)
-
-/-- System-level nesting at fixed public parameters, from `nestedChainEdge` on the binding's
-map of each valid run. -/
-theorem nestedChainsAlways {pub : Model.Public}
-    (B : EngineBinding (F := F) (V := V) pub payload sg runs) : NestedChainsAlways B := by
-  intro h c₁ c₂ g₁ g₂ hc h₁ h₂ r hv hpub
-  obtain ⟨E, rho⟩ := r
-  exact nestedChainEdge (B.map E hpub rho hv) (h E hpub rho hv).1 (h E hpub rho hv).2 hv
-    c₁ c₂ g₁ g₂ hc h₁ h₂
-
-/-- System-level final monotonicity at fixed public parameters, from
-`finalMonotoneChainEdge` on the binding's map of each valid run. -/
-theorem finalChainsAlways {pub : Model.Public}
-    (B : EngineBinding (F := F) (V := V) pub payload sg runs) : FinalChainsAlways B := by
-  intro h g hg r hv hpub
-  obtain ⟨E, rho⟩ := r
-  exact finalMonotoneChainEdge (B.map E hpub rho hv) (h E hpub rho hv).1 (h E hpub rho hv).2
-    hv g hg
-
-end ChainEdgeProofs
 
 end Consensus.Goldilocks.Generic
 
