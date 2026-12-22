@@ -148,7 +148,8 @@ theorem dutyStep_propose {nd : Model.Node P2} (h : Inv bid1 it2 k0 false 4 (Rs R
     exact act_propose_eq hrt hk hit.pp
   have hrel : releasable nd.seen oItemE = true :=
     List.all_eq_true.2 fun x hx => decide_eq_true (hcar x hx)
-  have hA : Inv bid1 it2 k0 false 4 (Rs R (nd.seen ++ [oItemE])) (P2.act nd.st (.propose 1)).1 :=
+  have hA : Inv bid1 it2 k0 false 4 (Rs R (nd.seen ++ [oItemE]))
+      (Family.act nd.st (.propose 1)).1 :=
     h.act_propose0.objs_mono (closure_mono fun x hx => List.mem_append_left _ hx)
   let ds := digests (P := P2) hash2 oItemE
   let K := Family.noteProposals (Family.act nd.st (.propose 1)).1 [oItem] ds
@@ -231,6 +232,9 @@ theorem tick_propose (h : Inv bid1 it2 k0 false 3 (Rs R (runB.stateBefore 9 0).s
     · exact h6.gossip o (g7 o ho)
   · simp only [List.append_nil, List.mem_append]
     exact Or.inl (Or.inr (Or.inl (by erw [r2]; exact List.mem_singleton_self _)))
+
+-- The proofs below use duty steps and deliveries only through their lemmas.
+attribute [local irreducible] Run.dutyStep Run.deliver
 
 set_option maxHeartbeats 800000 in
 -- The receive step releases the outbox, then the forwarding queue: matching the node after both

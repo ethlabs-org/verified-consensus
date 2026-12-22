@@ -923,7 +923,7 @@ theorem runDuties_wrap (Q : Loc → Prop)
     (hQ : ∀ L o ds, Q L → Wire.Forwarding o → Q (P3.recordOwn L o ds)) :
     ∀ (ds : List P3.Duty) (nd : Model.Node P3) (acc : List P3.Object),
     (∀ d ∈ ds, (run3 xs).ownKey 0 ∈ (run3 xs).sel (P3.role d) → ∀ L, Q L →
-      Q (P3.act L d).1 ∧ WrapOut (P3.act L d).2) → Q nd.st →
+      Q (Family.act L d).1 ∧ WrapOut (Family.act L d).2) → Q nd.st →
     Q (ds.foldl (fun r d => let s := (run3 xs).dutyStep 0 r.1 d; (s.1, r.2 ++ s.2))
       (nd, acc)).1.st ∧
       ∀ o ∈ (ds.foldl (fun r d => let s := (run3 xs).dutyStep 0 r.1 d; (s.1, r.2 ++ s.2))
@@ -953,7 +953,7 @@ theorem release_relay (L : Loc) : (Family.release L).relay = L.relay := by
 
 theorem TInv.act {L : Loc} (h : TInv xs L) {d : P3.Duty}
     (hd : d = .tick 16 ∨ d = .receive 16 ∨ d = .release ∨ d = .attest ∨ d = .retry) :
-    TInv xs (P3.act L d).1 ∧ WrapOut (P3.act L d).2 := by
+    TInv xs (Family.act L d).1 ∧ WrapOut (Family.act L d).2 := by
   obtain ⟨hi, hs, hr⟩ := h
   rcases hd with rfl | rfl | rfl | rfl | rfl
   · obtain ⟨h1, h2⟩ := hi.act_tick
@@ -1062,8 +1062,9 @@ theorem gossip_fwd {st : Loc} (h : ∀ x ∈ st.relay, x ∈ (wObj xs).parts) :
 
 theorem receive_deliver' {L : Loc} (h : TInv xs L) :
     Inv xs 4 true true
-      (P3.act (P3.process L (wP xs) (digests (run3 xs).hash (wP xs))) (.receive 16)).1 ∧
-      WrapOut (P3.act (P3.process L (wP xs) (digests (run3 xs).hash (wP xs))) (.receive 16)).2 := by
+      (Family.act (P3.process L (wP xs) (digests (run3 xs).hash (wP xs))) (.receive 16)).1 ∧
+      WrapOut (Family.act (P3.process L (wP xs) (digests (run3 xs).hash (wP xs)))
+        (.receive 16)).2 := by
   change Inv xs 4 true true
     (Family.act { L with atTick := false, relay := [], inbox := L.inbox ++ [(wObj xs, ds3 xs)] }
       (.receive 16)).1 ∧
@@ -1080,8 +1081,8 @@ theorem runDuties2 (nd : Model.Node P3) (d1 d2 : P3.Duty) (Q : Loc → Prop)
     (hQ : ∀ L o ds, Q L → Wire.Forwarding o → Q (P3.recordOwn L o ds))
     (h1 : (run3 xs).ownKey 0 ∈ (run3 xs).sel (P3.role d1))
     (h2 : (run3 xs).ownKey 0 ∈ (run3 xs).sel (P3.role d2))
-    (hq1 : Q (P3.act nd.st d1).1) (he1 : WrapOut (P3.act nd.st d1).2)
-    (hq2 : ∀ L, Q L → Q (P3.act L d2).1 ∧ WrapOut (P3.act L d2).2) :
+    (hq1 : Q (Family.act nd.st d1).1) (he1 : WrapOut (Family.act nd.st d1).2)
+    (hq2 : ∀ L, Q L → Q (Family.act L d2).1 ∧ WrapOut (Family.act L d2).2) :
     Q ([d1, d2].foldl (fun r d => let s := (run3 xs).dutyStep 0 r.1 d; (s.1, r.2 ++ s.2))
       (nd, [])).1.st ∧
     ∀ o ∈ ([d1, d2].foldl (fun r d => let s := (run3 xs).dutyStep 0 r.1 d; (s.1, r.2 ++ s.2))

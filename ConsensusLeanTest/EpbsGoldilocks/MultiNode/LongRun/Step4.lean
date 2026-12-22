@@ -170,7 +170,7 @@ theorem propose_step {nd : Model.Node P1} (h : Inv it1 false 4 (Rs R nd.seen) nd
   rw [ite_eq_left_of_eq_true _ _ (eq_true hrel)]
   dsimp only
   have hA : Inv it1 false 4 (Rs R (nd.seen ++ [show P1.Object from o4]))
-      (P1.act nd.st (.propose 1)).1 :=
+      (Family.act nd.st (.propose 1)).1 :=
     h.act_propose0.objs_mono (closure_mono fun x hx => List.mem_append_left _ hx)
   obtain ⟨h1, h2, h3⟩ := recordOwn_o4 hA hit (parts_mem_closure nd.seen _)
   exact ⟨h1.addBlock h2 rfl, rfl, h3⟩
@@ -301,7 +301,7 @@ theorem receive_step {R : Req} {nd : Model.Node P1} (h : Inv it1 true 4 (Rs R nd
   obtain ⟨u, hu, h1, h2⟩ := releaseAll_env hP _ ⟨(Family.act nd.st (.receive 4)).1, nd.seen⟩
     (fun c hc => (hcs c hc).1) (fun c hc => (hcs c hc).2) hA hin (fun hm => by
       exfalso
-      change oEnv P ∈ (P1.act nd.st (.receive 4)).1.seen at hm
+      change oEnv P ∈ (Family.act nd.st (.receive 4)).1.seen at hm
       rw [hseen] at hm
       exact hns hm)
   have hF : OutGood it1 true R (nd.st.forwards.map Family.forwardCandidate) := h.forwards_good
