@@ -75,7 +75,7 @@ theorem confirmedQuery_applies {V : Type} [Fintype V] [DecidableEq V]
   ⟨⟨r, hn, cap, hcap, idx, gst, t, hv, hc, hb, hr⟩,
     rfl, rfl, rfl, rfl, rfl⟩
 
-theorem healthyPreparationQuery_applies {V : Type} [Fintype V] [DecidableEq V]
+theorem healthyPreparationQuery_applies [S.Stock] {V : Type} [Fintype V] [DecidableEq V]
     (r : (Sys (goldilocks (Ss S)) V).Run)
     (hn : 1 ≤ Fintype.card V) (cap : Capability)
     (hcap : cap = .available ∨ cap = .stable) (idx : (K (Ss S) (As S A)).Idx) (gst : Time)
@@ -86,7 +86,8 @@ theorem healthyPreparationQuery_applies {V : Type} [Fintype V] [DecidableEq V]
     ∃ Q : HealthyPreparationQueryAt (Ss S) (As S A) V, Q.run = r ∧ Q.cap = cap ∧
       Q.index = idx ∧ Q.gst = gst ∧ Q.bound = r.2.horizon :=
   ⟨⟨r, hn, cap, hcap, idx, gst, r.2.horizon, hv, hc, le_rfl, .of_healthy
-    (by rw [goldilocksContract_params_eq]; norm_num [Params.standard]) hn hv hh, hh.2.1⟩, rfl, rfl, rfl, rfl, rfl⟩
+    (by rw [goldilocksContract_params_eq]; norm_num [Params.standard])
+      hn hv hh, hh.2.1⟩, rfl, rfl, rfl, rfl, rfl⟩
 
 theorem outageQuery_applies {V : Type} [Fintype V] [DecidableEq V]
     (r : (Sys (goldilocks (Ss S)) V).Run)
@@ -137,7 +138,7 @@ theorem healthy_run_prog {H : Time}
 
 /-- (a) A `HealthyPreparationQueryAt` at `K (Ss S) (As S A)`: the two-validator run,
 `.available`, index 1, GST 0, bound at the horizon. -/
-theorem healthyPreparationQuery_witness (H : Time) (hH : 0 ≤ H) :
+theorem healthyPreparationQuery_witness [S.Stock] (H : Time) (hH : 0 ≤ H) :
     ∃ Q : HealthyPreparationQueryAt (Ss S) (As S A) (Fin 2), Q.run.2.point = point H ∧
       Q.run.2.sel = sel S H ∧ Q.run.1 = (point H).env := by
   obtain ⟨r, hE, hp, hs, hv, hc, hh⟩ := healthy_run_K S A H hH
@@ -147,7 +148,7 @@ theorem healthyPreparationQuery_witness (H : Time) (hH : 0 ≤ H) :
 
 /-- (a) The reset fit of `healthy_preparation_reset_fit_at` on that query, with `ready < heal`
 strictly. -/
-theorem healthyPreparation_fit (H : Time) (hH : 0 ≤ H) :
+theorem healthyPreparation_fit [S.Stock] (H : Time) (hH : 0 ≤ H) :
     ∃ Q : HealthyPreparationQueryAt (Ss S) (As S A) (Fin 2),
       Q.ready + (healthyResetCoeff (Ss S) Q.index : Time) * Q.params.Δ +
         (healthyResetSlack (Ss S) Q.index : Time) ≤ Q.heal ∧ Q.ready < Q.heal := by
@@ -184,7 +185,7 @@ theorem confirmedQuery_healthy :
 /-- (a) Non-vacuous: on that query `confirmed_query_slot_at` gives a producer slot (a ready
 proposer with its duty in the window after the query, still honest through its hold). The
 readiness start is the Healthy `ready`, before the query by the reset fit. -/
-theorem confirmedQuery_producer :
+theorem confirmedQuery_producer [S.Stock] :
     ∃ Q : ConfirmedQueryAt (Ss S) (As S A) (Fin 2),
       Nonempty (ConfirmedProducerSlotAt (Ss S) (As S A) (Fin 2) Q) := by
   obtain ⟨Q, hE, hp, hs, hc, hi, hg, hq, hh⟩ := confirmedQuery_healthy S A
