@@ -37,8 +37,7 @@ The reset-form facts of the clean cluster's inductions, read with each node hone
 cut.
 
 * `reset_syncACAt`: from the GST on, the reset service is AC synchrony on the projection, with each
-  sender honest at its send or acceptance and each recipient at its call (the growing form of
-  `Healing.ResetService.syncAC`);
+  sender honest at its send or acceptance and each recipient at its call;
 * `carry_of_senders`: `Carry_y` for slot-`s` votes, each sent or admitted in `[t_s, t_s + 2Δ)` by
   a node honest then, with heads above the voter's `Σ.F` that are genesis or accepted while
   honest before `t_s + 2Δ`. The deliveries come from the reset service, a head accepted before

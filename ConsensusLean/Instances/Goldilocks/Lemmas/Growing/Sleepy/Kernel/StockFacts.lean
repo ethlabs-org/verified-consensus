@@ -4,7 +4,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Hi
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Growing.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockGeometry
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.TargetProvenance
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SelectedEvents
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.FGProjection

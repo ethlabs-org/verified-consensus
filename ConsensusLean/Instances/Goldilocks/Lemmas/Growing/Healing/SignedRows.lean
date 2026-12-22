@@ -198,7 +198,8 @@ theorem justify_of_signed_rows'_upTo_at [sp.toParams.fg.StockRule]
   have hnr := no_restart_before (hs := hs) hrun hp hkb
   obtain ⟨hfg, hXt, hPrt, hσX, hσPr, hplace⟩ :=
     proposal_rows_placed_at hrun hs.noColl hp hX hpar' hPr'
-  have := Healing.justify_step' hfg hp hXt hPrt hpar' S hS fun y hy => by
+  have := Healing.justify_step' hfg hp hXt hPrt hpar' S
+    (sp.toParams.fg.on_iff.2 hS) fun y hy => by
     obtain ⟨k, att, hyk, hsg, hk, hah, haT, hto, hfin⟩ := hsig y hy
     have hyk' : y ∈ H (tr.time k) := hrun.antitone (by linarith) hyk
     obtain ⟨k', hk', hproc, _⟩ :=
@@ -242,7 +243,8 @@ theorem cross_of_signed_rows_upTo_at [sp.toParams.fg.StockRule]
   have hnr := no_restart_before (hs := hs) hrun hp hkb
   obtain ⟨hfg, hXt, hPrt, hσX, hσPr, hplace⟩ :=
     proposal_rows_placed_at hrun hs.noColl hp hX hpar' hPr'
-  have := Healing.cross_step hfg hp hXt hPrt hpar' S hS (fun y hy => by
+  have := Healing.cross_step hfg hp hXt hPrt hpar' S
+    (sp.toParams.fg.on_iff.2 hS) (fun y hy => by
       obtain ⟨k, att, hyk, hsg, hk, hah, haT⟩ := hsig y hy
       have hyk' : y ∈ H (tr.time k) := hrun.antitone (by linarith) hyk
       obtain ⟨k', hk', hproc, _⟩ :=
