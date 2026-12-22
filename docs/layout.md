@@ -38,7 +38,7 @@ so every module reaches it. It is part of the trusted surface.
 `scripts/boundaries.toml` is the one configuration of the import rules, checked
 at source level by `scripts/check-boundaries.py` (module headers parsed by `lean --deps-json`; no build,
 so no stale build output hides a violation). Every module is in exactly one `[[layer]]` (prefixes never
-overlap); `allow` lists the layers it may import, written out in full:
+overlap); `allow` lists the layers directly below it; it may import those and everything they allow, transitively. The table gives the closure for the generic layers:
 
 | Layer | May also import |
 |---|---|
@@ -63,7 +63,7 @@ overlap); `allow` lists the layers it may import, written out in full:
 The checker fails on: a missing, unparsable or mistyped config (missing or unknown keys included); a
 module in no layer; a `Proofs/<M>/` directory without its own layer, or a milestone imported other than
 through `Proofs.<M>.Main` (exception or not); an import outside `allow`, directly or through another
-module's exception (printed with its path); allow lists that are cyclic, not downward-closed, or let a
+module's exception (printed with its path); allow lists that are cyclic or let a
 trusted layer import an untrusted one; `import Mathlib`; an import of a library root or an import-only
 aggregate, or `import all`, outside the tests; a module that does not reach `ConsensusLean.Init` through
 public imports (except `ToMathlib` and the meta tool `ReviewGuard`); a fixture module or an unknown

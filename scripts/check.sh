@@ -538,7 +538,9 @@ selftest_build() {
 # --- step 2: boundaries ---------------------------------------------------------------------------
 step_boundaries() {
   set +e
-  python3 -I scripts/check-boundaries.py --config "$CFG" --lakefile lakefile.toml --inventory-out "$INV"
+  # The layer pairs gained and lost since the base are printed (a report): one entry can widen many layers.
+  local b="${base:-$(git merge-base HEAD origin/main 2>/dev/null)}"
+  python3 -I scripts/check-boundaries.py --config "$CFG" --lakefile lakefile.toml --inventory-out "$INV" ${b:+--closure-base "$b"}
   local rc=$?
   set -e
   [[ $rc -eq 0 && -s "$INV" ]] || { echo "  no inventory: every later step needs it"; return 1; }

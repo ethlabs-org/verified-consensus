@@ -271,8 +271,8 @@ edit."boundaries.toml" = [['''prefixes = ["Fx.Init"]
 allow = []''', '''prefixes = ["Fx.Init"]
 allow = ["Spec"]''']]
 
-[NotClosed]
-expect = "FAIL[config] layer Lemmas: allow is not downward-closed: it allows Statements, which allows Init"
+# `allow` lists direct edges: Lemmas reaches Init through Statements without listing it.
+[AllowIsTransitive]
 edit."boundaries.toml" = [['allow = ["Init", "ToMathlib", "Spec", "Statements"]', 'allow = ["ToMathlib", "Spec", "Statements"]']]
 
 [TrustedAllowsUntrusted]
@@ -1329,8 +1329,8 @@ allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "GenericStatements
 expose = true''', '''"Proofs.Q", "Main", "GenericStatements"]
 expose = true''']]
 
-[GrowingGenericRequiresClosure]
-expect = "FAIL[config] layer Sol: allow is not downward-closed: it allows Lemmas, which allows GenericStatements"
+[GrowingGenericTransitive]
+# Sol reaches GenericStatements through Lemmas: passes without an entry of its own.
 files."Fx/GenericStatements/Contract.lean" = "module\npublic import Fx.Spec.A\npublic def contract : Prop := Nat = Nat\n"
 edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Init\npublic import Fx.GenericStatements.Contract"]]
 edit."Fx/Lemmas/L.lean" = [['public import Fx.Statements.S', "public import Fx.Statements.S\npublic import Fx.GenericStatements.Contract"]]
@@ -1487,8 +1487,8 @@ allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "GenericStatements
 expose = true''', '''"Proofs.Q", "Main", "GenericStatements", "GenericEdges"]
 expose = true''']]
 
-[GrowingGenericEdgesRequiresClosure]
-expect = "FAIL[config] layer Sol: allow is not downward-closed: it allows Lemmas, which allows GenericEdges"
+[GrowingGenericEdgesTransitive]
+# Sol reaches GenericEdges through Lemmas: passes without an entry of its own.
 files."Fx/GenericStatements/Contract.lean" = "module\npublic import Fx.Spec.A\npublic def contract : Prop := Nat = Nat\n"
 files."Fx/Lemmas/Generic/Edge.lean" = "module\npublic import Fx.GenericStatements.Contract\npublic def edge : Prop := contract → contract\n"
 edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Init\npublic import Fx.GenericStatements.Contract\npublic import Fx.Lemmas.Generic.Edge"]]

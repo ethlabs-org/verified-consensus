@@ -21,8 +21,9 @@ Libraries: every lakefile target is a configured lib, a fixture lib or a tool (`
   every source-level check here but are left out of `--inventory-out` and `--graph-out`, the lists of what
   check.sh builds and checks against build output.
 Layers: every module except a generated root is in exactly one `[[layer]]`: prefixes never overlap.
-  `allow` lists the other layers a module may import directly; the lists are acyclic and downward-closed
-  (a layer allows everything its allowed layers allow), so the direct rule bounds the whole import closure.
+  `allow` lists the layers directly below a layer; the lists are acyclic. A module may import the listed layers and
+  every layer they allow, transitively (the closure is computed here), so the direct rule bounds the whole import
+  closure. `--closure-base REV` prints the layer pairs gained and lost against REV's configuration (a report).
   A trusted layer allows only trusted layers; a `protected` layer only trusted and protected ones. `sorry = true`
   (where check.sh lets unfinished proofs stay) is allowed only on an untrusted layer whose every prefix is in a
   default library and has a `Lemmas` or `Proofs` component. Every directory `<parent>.<M>` under a
@@ -128,6 +129,23 @@ def block_instance_paths(direct):
                 else:
                     todo.append((dep, path + [dep]))
     return bad
+
+def closure(allow):
+    """The transitive closure of acyclic allow lists: layer -> every layer below it."""
+    out = {}
+    def below(n):
+        if n not in out:
+            out[n] = set(allow[n]).union(*(below(x) for x in allow[n]))
+        return out[n]
+    for n in allow:
+        below(n)
+    return out
+
+def closure_diff(old, new):
+    """The layer pairs `A -> B` (A may import B) gained and lost between two parsed configurations."""
+    pairs = [{(a, b) for a, bs in closure({l["name"]: l["allow"] for l in c["layer"]}).items() for b in bs}
+             for c in (old, new)]
+    return sorted(pairs[1] - pairs[0]), sorted(pairs[0] - pairs[1])
 
 def lib_prefixes(lake_lib):  # module prefixes a lakefile lib owns (its roots, glob stems and one-module globs)
     globs = [g[:-2] if g.endswith((".*", ".+")) else g for g in lake_lib.get("globs", [])]
@@ -375,7 +393,7 @@ def check(tree, cfg_path, lakefile, parse=deps_json, inventory_out=None, graph_o
         else:
             fixture_pfx += lib_prefixes(lake_libs[f])
 
-    # --- layers: names, prefixes, allow lists (acyclic, downward-closed, trusted below trusted), milestones
+    # --- layers: names, prefixes, allow lists (acyclic, closed here, trusted below trusted), milestones
     layers = {}
     for l in cfg["layer"]:
         if l["name"] in layers:
@@ -408,10 +426,7 @@ def check(tree, cfg_path, lakefile, parse=deps_json, inventory_out=None, graph_o
         state[n] = 2
         return hit
     if not any([cyclic(n, []) for n in layers]):
-        for n in layers:
-            for x in sorted(allow[n]):
-                for y in sorted(allow[x] - allow[n]):
-                    fails.append(f"FAIL[config] layer {n}: allow is not downward-closed: it allows {x}, which allows {y}")
+        allow = closure(allow)
     trusted = {n for n, l in layers.items() if l.get("trusted") is True}
     for n in sorted(trusted):
         for x in sorted(allow[n] - trusted):
@@ -856,6 +871,12 @@ def self_test(fixtures):
                 ok &= good
     finally:
         shutil.rmtree(work)
+    abc = {"A": [], "B": ["A"], "C": ["B"], "D": []}
+    assert closure(abc) == {"A": set(), "B": {"A"}, "C": {"A", "B"}, "D": set()}
+    cfg = lambda allow: {"layer": [{"name": n, "allow": a} for n, a in allow.items()]}
+    assert closure_diff(cfg(abc), cfg(abc | {"C": ["B", "A"]})) == ([], [])  # a redundant entry changes nothing
+    assert closure_diff(cfg(abc), cfg(abc | {"B": ["A", "D"]})) == ([("B", "D"), ("C", "D")], [])
+    assert closure_diff(cfg(abc), cfg(abc | {"C": []})) == ([], [("C", "A"), ("C", "B")])
     assert under("A.B", "A") and under("A", "A") and not under("AB", "A") and not under("A", "A.B")
     assert lib_prefixes({"name": "F", "roots": [], "globs": ["F.+"]}) == ["F"]
     assert has_expose("@[\n  expose] public section") and has_expose("@[instance, «expose»] def x := 1") and \
@@ -885,6 +906,8 @@ if __name__ == "__main__":
     ap.add_argument("--inventory-out",
                     help="write the inventory (lib, module, leaf|parent, layer, trusted|-, protected|-, surface|-)")
     ap.add_argument("--graph-out", help="write the import graph of the checked libraries (lib, module, import)")
+    ap.add_argument("--closure-base", metavar="REV",
+                    help="also print the layer pairs gained and lost against REV's configuration (a report)")
     ap.add_argument("--self-test", metavar="FIXTURES_DIR", nargs="?", const="scripts/fixtures/boundaries")
     a = ap.parse_args()
     if a.self_test:
@@ -892,5 +915,15 @@ if __name__ == "__main__":
     fails = check(a.tree, a.config, a.lakefile, inventory_out=a.inventory_out, graph_out=a.graph_out)
     for f in fails:
         print(f)
+    if a.closure_base and not fails:
+        old = subprocess.run(["git", "show", f"{a.closure_base}:{a.config}"], capture_output=True, text=True)
+        if old.returncode:
+            print(f"  NOTE  layer closure: no configuration at {a.closure_base}")
+        else:
+            gained, lost = closure_diff(tomllib.loads(old.stdout), tomllib.loads(Path(a.config).read_text()))
+            print(f"  NOTE  layer closure against {a.closure_base}: {len(gained)} pairs gained, {len(lost)} lost")
+            for sign, pairs in (("+", gained), ("-", lost)):
+                for x, y in pairs:
+                    print(f"    {sign} {x} may import {y}")
     print(f"check-boundaries: {'FAILED' if fails else 'passed'} ({len(fails)} findings)")
     sys.exit(1 if fails else 0)

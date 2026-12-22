@@ -50,7 +50,7 @@ prefixes = ["ConsensusLean.Core"]
 [[layer]]
 name = "Solution"
 prefixes = ["Solution"]
-allow = ["Lemmas"]
+allow = ["Proofs"]
 """
 HEADER = "module\npublic import ConsensusLean.Lemmas.Base\n"
 CALLS = "public section\n\ntheorem t (a b : Int) (h : a < b) : a ≤ b := by\n  linarith\n"

@@ -117,10 +117,12 @@ def strip_comments(text):
 def config(root):
     """The checked libraries, the trusted paths and the module prefixes that may import Lemmas."""
     cfg = tomllib.loads((root / "scripts/boundaries.toml").read_text())
-    may_import = []
-    for layer in cfg["layer"]:
-        if layer["name"] == "Lemmas" or "Lemmas" in layer.get("allow", []):
-            may_import += layer["prefixes"]
+    # `allow` lists the layers directly below; a layer may import everything below it (check-boundaries.py).
+    allow = {layer["name"]: layer.get("allow", []) for layer in cfg["layer"]}
+    above = {"Lemmas"}
+    while (more := {n for n, a in allow.items() if above & set(a)} - above):
+        above |= more
+    may_import = [p for layer in cfg["layer"] if layer["name"] in above for p in layer["prefixes"]]
     return [lib["name"] for lib in cfg["lib"]], cfg["checks"]["trusted_paths"], may_import
 
 
