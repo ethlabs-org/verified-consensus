@@ -551,6 +551,15 @@ trusted = true
 about = "generic definitions and contract; no block format"
 
 [[layer]]
+name = "Spec.Dynamic"
+prefixes = ["ConsensusLean.Spec.Dynamic"]
+expose = true
+protected = true
+surface = "dynasties"
+allow = ["Spec"]
+about = "what a correct protocol guarantees while its validator set changes; no fixed-set module imports it"
+
+[[layer]]
 name = "ProtocolBlocks.Spec"
 prefixes = ["ConsensusLean.ProtocolBlocks.Spec"]
 expose = true
@@ -1831,7 +1840,7 @@ prefixes = ["ConsensusLean.Instances.Goldilocks.TableRule"]
 expose = true
 protected = true
 surface = "dynasties"
-allow = ["Instances.Goldilocks.AsChainShape"]
+allow = ["Spec.Dynamic", "Instances.Goldilocks.AsChainShape"]
 about = "changing validator sets: mechanisms, the statement on one run, weak subjectivity, the Goldilocks host"
 
 [[layer]]
@@ -1864,7 +1873,8 @@ about = "Goldilocks with dynasties is correct"
 
 [[layer]]
 name = "Instances.EpbsGoldilocks.DynastyHost"
-prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.DynastyHost"]
+prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.DynastyHost",
+            "ConsensusLean.Instances.EpbsGoldilocks.DynastyCorrect"]
 expose = true
 protected = true
 surface = "epbs-dynasties"
@@ -1908,7 +1918,9 @@ outside = true
 surfaces = ["goldilocks", "epbs"]
 trusted = true
 modules = ["Solution"]
-exclude = ["ConsensusLean.Instances.EpbsGoldilocks.DynastyHost",
+exclude = ["ConsensusLean.Spec.Dynamic",
+           "ConsensusLean.Instances.EpbsGoldilocks.DynastyCorrect",
+           "ConsensusLean.Instances.EpbsGoldilocks.DynastyHost",
            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty",
            "ConsensusLean.Instances.EpbsGoldilocks.Proofs.Dynasty",
            "ConsensusLean.Instances.Goldilocks.TableRule",
@@ -1987,7 +1999,8 @@ trusted_paths = ["ConsensusLean/Init.lean",
                   "ConsensusLean/Instances/EpbsGoldilocks/Statements",
                   "ConsensusLean/Instances/Goldilocks/TableRule",
                   "ConsensusLean/Instances/Goldilocks/DynastyRule",
-                  "ConsensusLean/Instances/EpbsGoldilocks/DynastyHost.lean"]
+                  "ConsensusLean/Instances/EpbsGoldilocks/DynastyHost.lean",
+                  "ConsensusLean/Instances/EpbsGoldilocks/DynastyCorrect.lean"]
 # The statement and spec files: the trusted_paths entries whose content defines what is proved. Every commit that
 # changes one carries a line `Fidelity read-back: PASS` (scripts/review-boundary.sh, united with the list at the
 # base). The rest of trusted_paths (Init, Core, ToMathlib, comparator.json, toolchain, manifest, review pins) needs
@@ -2012,7 +2025,8 @@ readback_paths = ["ConsensusLean/Spec.lean",
                   "ConsensusLean/Instances/EpbsGoldilocks/Statements",
                   "ConsensusLean/Instances/Goldilocks/TableRule",
                   "ConsensusLean/Instances/Goldilocks/DynastyRule",
-                  "ConsensusLean/Instances/EpbsGoldilocks/DynastyHost.lean"]
+                  "ConsensusLean/Instances/EpbsGoldilocks/DynastyHost.lean",
+                  "ConsensusLean/Instances/EpbsGoldilocks/DynastyCorrect.lean"]
 
 [[exception]]
 from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ProposerNodeFloorGuard"]
