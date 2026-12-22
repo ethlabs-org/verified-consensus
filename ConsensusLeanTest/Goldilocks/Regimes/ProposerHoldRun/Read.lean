@@ -165,7 +165,7 @@ theorem read_hdr [S.Stock] {h : Header Info}
       (pubOf env) one_le_card).toParams.hΔ
     linarith
   have hcut := Obligations.Growing.ready_read_cut_at { S with vote := stock } (rhoc S) one_le_card
-    rhoc_valid hc0 (by norm_num) hth hready
+    (rhoc_valid (S := S)) hc0 (by norm_num) hth hready
   rw [simTraceAt_eq] at hcut
   have hi : (chainTrace (rhoc S)).endCut 41 ≤ (rhoc S).events.length := Nat.findGreatest_le _
   have hhon : (2 : Fin 5) ∉ (rhoc S).faultyAt 0 := by rw [rhoc_faultyAt]; decide
@@ -173,7 +173,8 @@ theorem read_hdr [S.Stock] {h : Header Info}
     (mem_honestKeys_iff { S with vote := stock } (rhoc S) _).mpr
         (by rw [ownKey_key' { S with vote := stock } (rhoc S)]; exact hhon)
   rw [read_eq_out { S with vote := stock } (rhoc S) one_le_card, outOf,
-    simTrace_state { S with vote := stock } (rhoc S) one_le_card rhoc_const rhoc_valid 2 hhon _ hi,
+    simTrace_state { S with vote := stock } (rhoc S) one_le_card rhoc_const
+      (rhoc_valid (S := S)) 2 hhon _ hi,
         hcut.2.2] at hh
   set y := (rhoc S).ownKey 2
   set j := cutMap { S with vote := stock } (rhoc S) one_le_card ((chainTrace (rhoc S)).endCut 41)
@@ -183,7 +184,7 @@ theorem read_hdr [S.Stock] {h : Header Info}
   have hyg : y ∈ Hg S 41 := mem_Hg.mpr hy
   have hreach := Compose.fg_reachable rhoc_run.toLocalRun hy j
   have hrd := Obligations.Growing.ready_transport_at { S with vote := stock } (rhoc S) one_le_card
-    rhoc_valid (by norm_num) hth hready
+    (rhoc_valid (S := S)) (by norm_num) hth hready
   rw [simTraceAt_eq] at hrd
   have hC : Small S C ∧ C ∈ ((tr S).state y j).fg.tree := by
     rcases Compose.Growing.ready_read_record_at rhoc_runAt rhoc_noColl rhoc_invariantAt
