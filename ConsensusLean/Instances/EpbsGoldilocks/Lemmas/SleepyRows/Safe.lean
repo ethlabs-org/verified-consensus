@@ -18,9 +18,9 @@ Run ancestry between two confirmed tips at honest cuts gives a ledger prefix: bo
 are reconstructed from the same retained headers, and a terminal FULL tip has a binding
 envelope because the read stops at or below the output head. Ready readers' confirmed tips
 are comparable: each lies below genesis or below an honest confirmation event
-(`OutputProvenance`, `AnchoredFrames`), and the events agree (`EventSafety`). This replaces
-stock `sleepy_safety_reduction` (`Goldilocks/Lemmas/Generic/ClaimReductionEdges.lean`) without
-a chain-shape simulation; the status-aware ledger and the FULL tip envelope are ePBS-only. -/
+(`OutputProvenance`, `AnchoredFrames`), and the events agree (`EventSafety`). This does for ePBS
+what the stock `sleepy_safety_reduction` does for the chain shape, without a simulation; the
+status-aware ledger and the FULL tip envelope are ePBS-only. -/
 
 public section
 
