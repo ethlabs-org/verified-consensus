@@ -635,18 +635,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.NetService
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
 public import ConsensusLean.Instances.Goldilocks.AsChainShape
-public import ConsensusLean.Instances.Goldilocks.DynastyReplay.Accountability
-public import ConsensusLean.Instances.Goldilocks.DynastyReplay.Authentication
-public import ConsensusLean.Instances.Goldilocks.DynastyReplay.Basic
-public import ConsensusLean.Instances.Goldilocks.DynastyReplay.Certificates
-public import ConsensusLean.Instances.Goldilocks.DynastyReplay.Defs
-public import ConsensusLean.Instances.Goldilocks.DynastyReplay.History
-public import ConsensusLean.Instances.Goldilocks.DynastyReplay.Invariants
-public import ConsensusLean.Instances.Goldilocks.DynastyReplay.Paths
-public import ConsensusLean.Instances.Goldilocks.DynastyReplay.Rule
-public import ConsensusLean.Instances.Goldilocks.DynastyReplay.Signers
-public import ConsensusLean.Instances.Goldilocks.DynastyReplay.Snapshots
-public import ConsensusLean.Instances.Goldilocks.DynastyReplay.Triggers
 public import ConsensusLean.Instances.Goldilocks.DynastyRule.Headline
 public import ConsensusLean.Instances.Goldilocks.DynastyRule.Spec
 public import ConsensusLean.Instances.Goldilocks.Family
@@ -833,7 +821,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.OnRuns
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Rows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Rule
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Share
-public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Today
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.SharedTable
 public import ConsensusLean.Instances.Goldilocks.Lemmas.FGChain.QuorumMargin
 public import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
 public import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.ChainRows

@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Counted
 public import ConsensusLean.Instances.Goldilocks.TableRule.Host
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Count
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Active
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.FinCases
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Runs
