@@ -134,7 +134,7 @@ theorem finalAnchorSeed_of_suppliers [ep.Stock] {g a z : Time}
     (hT : ∀ j Q, RunHealthy r g → DrainedFrom r g rh a Q.slot z → HonestProposal r j Q →
       max g 0 + 4 * r.1.ΔAC ≤ slotStart r Q.slot → slotStart r Q.slot + 6 * r.1.ΔAC ≤ z →
       ∀ K ≤ r.2.events.length, r.2.cutTime K ≤ slotStart r Q.slot + 6 * r.1.ΔAC →
-        HighTargetsOnLine r rh Q K) :
+        HonestTargetsOnLineBefore r (resetCut r g) rh Q K) :
     FinalAnchorSeed r g rh a z := by
   rw [finalAnchorSeed_iff]
   intro j Q i B run hQdr hQ hpos hready hB hgap hBz y haccept
@@ -353,7 +353,9 @@ theorem finalAnchorSeed_of_suppliers [ep.Stock] {g a z : Time}
     have hXh' : ((Reads.atCut r (r.2.key v) (j' + 1)).node.fg.σ X.root).h =
         (st'.σ (st'.σ E.root).Th).h := by
       rw [hσ X hX, hEr]
-    have heq := fin_pair_on_line hTK hxh (Nat.lt_succ_of_lt hk) (Nat.lt_succ_of_lt hk) hj'l hs
+    have heq := fin_pair_on_line hv (resetCut_le_horizon hQdr) hTK hxh (Nat.lt_succ_of_lt hk)
+      (Nat.lt_succ_of_lt hk) hj'l
+      hs
       (by change (st'.σ (st'.σ E.root).Th).h < a'.h at hlt; omega) hfin
       (hsub hQst') (hsub hX) (hXQ.mono hsub) hXs hXh'
     exact hTne (heq.trans (by rw [hEr, hXT]; exact hXr))

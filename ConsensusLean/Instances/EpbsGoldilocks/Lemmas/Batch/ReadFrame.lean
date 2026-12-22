@@ -106,7 +106,7 @@ private theorem readFrame_all [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     have : (4 * r.1.ΔAC * u : Time) ≤ 4 * r.1.ΔAC * b.slot :=
       mul_le_mul_of_nonneg_left (by exact_mod_cast hu) (by linarith)
     linarith
-  have hA := attSourcedByLock_high hv hnc (resetCut_le_horizon hD) (highSourceFloor_of hv hnc hD hF)
+  have hA := attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD hF)
   -- the high joint locks held before a cut of time at most `T` are on `b`'s line
   have hlines : ∀ K, K ≤ r.2.events.length → (∀ jc < K, evtTime r jc ≤ T) → ∀ l n, n ≤ K →
       HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n →

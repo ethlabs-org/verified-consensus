@@ -299,7 +299,7 @@ frame**, with `b`'s payload ready: the frame form of `full_domain_of_line` (Opti
 for the domain premise of `onChain_of_window`. -/
 theorem full_domain_frame_of_line [ep.Stock] (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : Nat}
     {z : Time} (hD : DrainedFrom r g rh a u z) {b : Beacon (Fintype.card V)} {v : V} {k : Nat}
-    (hk : k ≤ r.2.events.length) (hTL : HonestTargetsOnLineBefore r rh b k)
+    (hk : k ≤ r.2.events.length) (hTL : HonestTargetsOnLineBefore r (resetCut r g) rh b k)
     (hbk : b ∈ (Reads.atCut r v k).node.fg.tree)
     (hh : rh + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h)
     (hslot : ∀ Y ∈ (Reads.atCut r v k).node.fg.tree, Y.slot ≤ b.slot + 1)

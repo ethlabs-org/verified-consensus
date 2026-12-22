@@ -163,7 +163,7 @@ theorem Good.recordOwn {x : Nd} (hx : Good x) {c : PH.Object}
 theorem Good.act {x : Nd} (hx : Good x) (d : PH.Duty) :
     Good ⟨(actN x.S d).1, (actN x.S d).2.1 ++ x.rc, x.E⟩ :=
   ⟨hx.ok.actN d, closed_of_seen (actN_seen x.S d) hx.closed,
-    fun y hy => hx.inE y (by rw [← actN_seen x.S d]; exact hy), (actN_out hx.out d).1,
+    fun y hy => hx.inE y (by rw [← actN_seen x.S d]; exact hy), actN_outOk hx.out d,
     actN_fr hx.fr hx.ok d⟩
 
 /-! ## Releasing own candidates -/
@@ -244,11 +244,11 @@ theorem dutyStepLog_kit {es : List Ev} (v : VH) (x : Nd) (d : PH.Duty) (hx : Goo
   rw [List.map_append, actLog_kit hx.ok x.rc d, hact]
   dsimp only
   rw [signedCandidate_eq (es := es) (hz := hz) hsel _ h.1]
-  have ho := actN_out hx.out d
+  have ho := actN_out hx.out d h.2.1
   rw [show (⟨(actN x.S d).1.loc ((actN x.S d).2.1 ++ x.rc), x.E⟩ : Model.Node PH) =
     Nd.nd ⟨(actN x.S d).1, (actN x.S d).2.1 ++ x.rc, x.E⟩ from rfl]
   erw [releaseAllLog_kit v (some d) _ _ (hx.act d)
-      (signN_carried fun c hc y hy => by rw [actN_seen]; exact ho.2 c hc y hy) h.2]
+      (signN_carried fun c hc y hy => by rw [actN_seen]; exact ho.2 c hc y hy) h.2.2]
   rfl
 
 /-- The projected log of `runN`. -/

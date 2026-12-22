@@ -281,7 +281,8 @@ theorem slowLock_runExtends_proposal_of_ballotCarry [ep.Stock]
         have hHeight : rh + 1 ≤ (st.σ P.root).h := by rw [← hσ]; exact hPh
         obtain ⟨hV, hTop⟩ := viable_line_local hv hnc hd hStatusLine hPi hFP' hHeight hfg
         exact ⟨eraseBlock P, hV, hPr, hTop⟩
-      rcases proposerF_comparable_high hv hnc hd.few hA hn hw hPw hPh hj hyj hlines with
+      rcases proposerF_comparable_high hv hnc hd.few (resetCut_le_horizon hd) hA hn hw hPw hPh hj
+        hyj hlines with
         hPF | hFP
       · rw [← hij] at hPF
         by_cases hEq : P = (Reads.atCut r (r.2.key C.proposer) i).node.fg.F

@@ -291,15 +291,17 @@ structure FinalOpeningLine (g : Time) (rh : Nat) (a z : Time) : Prop where
   supply : ∀ j Q, RunHealthy r g → DrainedFrom r g rh a Q.slot z → HonestProposal r j Q →
     max g 0 + 4 * r.1.ΔAC ≤ slotStart r Q.slot → slotStart r Q.slot + 6 * r.1.ΔAC ≤ z →
     ∀ K ≤ r.2.events.length, r.2.cutTime K ≤ slotStart r Q.slot + 6 * r.1.ΔAC →
-      HighTargetsOnLine r rh Q K
+      HonestTargetsOnLineBefore r (resetCut r g) rh Q K
 
 open Goldilocks in
 /-- A same-height report yields a signature for the carrier's entry. A refusal
 due to an earlier higher signature cannot name a different entry at that height:
 its writer is comparable with the carrier and its finality entry is below it. -/
-theorem final_report_row [ep.Stock] {H K : Nat} {Q E S : Beacon (Fintype.card V)}
+theorem final_report_row [ep.Stock] (hv : (epbsSystem ep V).Valid r) {H K : Nat}
+    {Q E S : Beacon (Fintype.card V)}
     {Φ x i p c}
-    (cover : HighTargetsOnLine r H Q K)
+    {cut : Time} (hcut : cut ≤ r.2.horizon)
+    (cover : HonestTargetsOnLineBefore r cut H Q K)
     (hx : r.2.point.HonestAt x r.2.horizon) (report : ReportEntry r x i p Φ S)
     (hiK : i < K) (hic : i < c) (hc : c ≤ r.2.events.length)
     (hQ : Q ∈ (Reads.atCut r x c).node.fg.tree)
@@ -315,8 +317,8 @@ theorem final_report_row [ep.Stock] {H K : Nat} {Q E S : Beacon (Fintype.card V)
   have comparable {k row X} (hk : k ≤ i) (hs : SignAt r x k row) (h : H < row.h)
       (hX : X ∈ st.tree) (hXr : X.root = row.T) : st.Anc X Q ∨ st.Anc Q X := by
     obtain ⟨t, o, hsend, hrelease, hmsg⟩ := signAt_released hs
-    exact (highTargetsOnLine_iff r H Q K).mp cover k (hk.trans_lt hiK) x t o hsend hrelease
-      hx row hmsg h x c hc X hX hXr Q hQ rfl
+    exact honestTargetsOnLineBefore_iff.mp cover k (hk.trans_lt hiK) x t o hsend hrelease
+      (honestAt_max_of_horizon hv hcut hsend hx) row hmsg h x c hc X hX hXr Q hQ rfl
   rcases report_row_or_higher report with
     ⟨k, hk, row, hs, hh, hT⟩ | ⟨T, hn, k, hk, row, hs, hf, hh⟩
   · exact ⟨k, hk, row, hs, hh.trans hheight, hT.trans htarget⟩
@@ -331,8 +333,10 @@ theorem final_report_row [ep.Stock] {H K : Nat} {Q E S : Beacon (Fintype.card V)
 open Goldilocks in
 /-- The first seed gives height at least `H+2`. If the previous height was
 justified, it is therefore above `H` and the real signature includes its pair. -/
-theorem final_report_normal [ep.Stock] {H K : Nat} {Q E S : Beacon (Fintype.card V)}
-    {Φ x i p c} (cover : HighTargetsOnLine r H Q K)
+theorem final_report_normal [ep.Stock] (hv : (epbsSystem ep V).Valid r) {H K : Nat}
+    {Q E S : Beacon (Fintype.card V)}
+    {Φ x i p c} {cut : Time} (hcut : cut ≤ r.2.horizon)
+    (cover : HonestTargetsOnLineBefore r cut H Q K)
     (hx : r.2.point.HonestAt x r.2.horizon) (report : ReportEntry r x i p Φ S)
     (hiK : i < K) (hic : i < c) (hc : c ≤ r.2.events.length)
     (hQ : Q ∈ (Reads.atCut r x c).node.fg.tree)
@@ -347,10 +351,10 @@ theorem final_report_normal [ep.Stock] {H K : Nat} {Q E S : Beacon (Fintype.card
   intro σ hroot hseed fg hheight htarget
   have hhigh : H < σ.h := by omega
   obtain ⟨k, hk, row, hs, hh, hT⟩ :=
-    final_report_row r cover hx report hiK hic hc hQ hE hEQ hroot hhigh hheight htarget
-  obtain ⟨hv, htimeout, hfin⟩ := signAt_normal cover hx hs (hk.trans hiK.le)
+    final_report_row r hv hcut cover hx report hiK hic hc hQ hE hEQ hroot hhigh hheight htarget
+  obtain ⟨hval, htimeout, hfin⟩ := signAt_normal hv hcut cover hx hs (hk.trans hiK.le)
     (hk.trans_lt hic) hc hQ hE hEQ hT.symm (hh.symm ▸ hhigh)
-  refine ⟨k, hk, row, hs, hh, hT.trans hroot.symm, hv, htimeout, fun hp => hfin hp ?_⟩
+  refine ⟨k, hk, row, hs, hh, hT.trans hroot.symm, hval, htimeout, fun hp => hfin hp ?_⟩
   change H < σ.hj
   have hp' : σ.hj + 1 = σ.h := hp.2
   omega
@@ -547,7 +551,8 @@ anchor's height, they share its entry and justified pair. The report's own
 store already holds the anchor, so its post-event cut suffices for normalization. -/
 theorem final_rows_of_same_height_reports [ep.Stock] {g : Time} {K : Nat}
     {Q Pr : Beacon (Fintype.card V)} {y i p}
-    (run : RunHealthy r g) (cover : HighTargetsOnLine r rh Q K)
+    (run : RunHealthy r g) (hcut : resetCut r g ≤ r.2.horizon)
+    (cover : HonestTargetsOnLineBefore r (resetCut r g) rh Q K)
     (hPr : Pr ∈ (fgBeforeCall r y i p).tree)
     (hQP : Goldilocks.Anc (HonestBlocks r) Q Pr) :
     let pre := fgBeforeCall r y i p
@@ -607,7 +612,7 @@ theorem final_rows_of_same_height_reports [ep.Stock] {g : Time} {K : Nat}
     rw [← hr]
     exact hRT.trans hEr.symm
   obtain ⟨k, hk, row, hsign, hrowh, hrowT, hval, htimeout, hfin⟩ :=
-    final_report_normal r cover hx report hjK (Nat.lt_succ_self j) hlen
+    final_report_normal r run.clean.1 hcut cover hx report hjK (Nat.lt_succ_self j) hlen
       (sub hQrep) (sub hE) (hEQ.mono sub) hs (hh.symm ▸ hseed)
       (by rw [htarget, hsame]) (by rw [htarget, hET, hEr])
   have htime := ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r run.clean.1).cutTime_mono
@@ -656,7 +661,7 @@ anchor's strict step. If a parent or a report has already crossed the anchor
 height, keep that advance instead of requiring a quorum at the old height. -/
 theorem final_step_of_close_reports [ep.Stock] {g a z v : Time} {K u y i p e B Pr Q}
     (dr : DrainedFrom r g rh a u z) (run : RunHealthy r g)
-    (cover : HighTargetsOnLine r rh Q K)
+    (cover : HonestTargetsOnLineBefore r (resetCut r g) rh Q K)
     (he : (eventLog r y i)[p]? = some e) (hcut : e.cut = .fg (.block B true))
     (hPr : Pr ∈ (fgBeforeCall r y i p).tree) (hparent : B.parent = some Pr.root)
     (hQP : Goldilocks.Anc (HonestBlocks r) Q Pr)
@@ -690,8 +695,9 @@ theorem final_step_of_close_reports [ep.Stock] {g a z v : Time} {K u y i p e B P
   · apply final_step_of_reports r dr run he hcut hPr hparent hy hiz hpayload hgv hv hle
     intro k hk
     rcases reports k hk with ⟨j, q, Φ, S, R, hjK, hjv, report, hR, hRS, hQR, hRh⟩ | hcross
-    · obtain ⟨l, row, hs, ht, hrow⟩ := final_rows_of_same_height_reports r run cover hPr hQP
-        (hh ▸ hseed) hh k j q Φ S R hk hjK report hR hRS hQR (hRh.trans hh)
+    · obtain ⟨l, row, hs, ht, hrow⟩ := final_rows_of_same_height_reports r run
+        (resetCut_le_horizon dr) cover hPr hQP (hh ▸ hseed) hh k j q Φ S R hk hjK report hR hRS hQR
+          (hRh.trans hh)
       obtain ⟨hkey, hheight, htarget, htimeout, hfin⟩ := hrow
       exact Or.inl ⟨l, row, hs, ht.trans hjv, hkey, hheight, htarget, htimeout, fun hp _ => hfin hp⟩
     · exact Or.inr hcross
@@ -781,7 +787,7 @@ theorem final_adjacent_step [ep.Stock] {g a z : Time} {i j p K : Nat}
     {A B Pr : Beacon (Fintype.card V)}
     {e : LogEntry (Family.params (Reads.atCut r (r.2.key B.proposer) j))}
     (run : RunHealthy r g) (dr : DrainedFrom r g rh a A.slot z)
-    (cover : HighTargetsOnLine r rh A K)
+    (cover : HonestTargetsOnLineBefore r (resetCut r g) rh A K)
     (ha : AcceptAt r (r.2.key A.proposer) i A) (hb : HonestProposal r j B)
     (hgap : B.slot = A.slot + ep.fgSlots) (hbz : slotStart r B.slot ≤ z)
     (he : (eventLog r (r.2.key B.proposer) j)[p]? = some e) (hcut : e.cut = .fg (.block B true))
@@ -906,7 +912,7 @@ structure FinalCloseRows (g : Time) (rh : Nat) (a z : Time) : Prop where
     let post := fgBeforeCall r (r.2.key B.proposer) j (p + 1)
     let h := (pre.σ A.root).h
     A ∈ pre.tree →
-    ∃ K, HighTargetsOnLine r rh A K ∧
+    ∃ K, HonestTargetsOnLineBefore r (resetCut r g) rh A K ∧
       ∀ k, let x := r.2.key k
         r.2.point.HonestAt x r.2.horizon →
         (∃ l q Φ S R, l < K ∧ evtTime r l ≤ slotStart r (A.slot + 1) + 2 * r.1.ΔAC ∧

@@ -52,7 +52,8 @@ theorem slowCarry_castFinalized_of_sources {V : Type} [Fintype V] [DecidableEq V
     {ep : EpbsParams} [ep.Stock] {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     (hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V) {H : Nat}
-    {S : Lock → Nat → Prop} (hA : AttSourcedByLock r S H)
+    {S : Lock → Nat → Prop} {cut : Time} (hcut : cut ≤ r.2.horizon)
+    (hA : AttSourcedByLock r cut S H)
     {P : Beacon (Fintype.card V)} (hP : P ∈ HonestBlocks r) (hHigh : HighAt r H P.root)
     {j : Nat} {b : HeadVote (Fintype.card V)} {Q : Tally (Fintype.card V)}
     (hQ : Q ∈ Reads.talliesAt r (r.2.key b.signer) j) (hQb : Q.emittedHead = some b)
@@ -79,7 +80,7 @@ theorem slowCarry_castFinalized_of_sources {V : Type} [Fintype V] [DecidableEq V
   have hEq := hcoh.1 (honestBlocks_subset_held hFs) (honestBlocks_subset_held hF)
     (hrs.trans hFr.symm)
   rw [← hEq]
-  exact castFinalized_comparable hv hnc hf hA hi hx hX hXh hj (ht ▸ hHon) hr hsub hLines
+  exact castFinalized_comparable hv hnc hf hcut hA hi hx hX hXh hj (ht ▸ hHon) hr hsub hLines
 
 end Consensus.EpbsGoldilocks
 

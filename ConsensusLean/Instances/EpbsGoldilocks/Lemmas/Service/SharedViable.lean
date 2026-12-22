@@ -385,7 +385,8 @@ locks' lines.** An honest attestation above `H` held at cut `j + 1` was released
 `H = rh`); when every such lock's target is root-comparable with `B`, its target is
 comparable with `B` (`close_signed_target_comparable`). -/
 theorem attTargets_comparable_of_lockLines [Nonempty V] (hclean : CleanRun r)
-    {Q : Lock → Nat → Prop} {H : Nat} (hA : AttSourcedByLock r Q H)
+    {Q : Lock → Nat → Prop} {H : Nat} {cut : Time} (hcut : cut ≤ r.2.horizon)
+    (hA : AttSourcedByLock r cut Q H)
     {B : Beacon (Fintype.card V)} (hB : B ∈ HonestBlocks r) {y : V} {j : Nat}
     (hU : (Reads.atCut r y (j + 1)).node.fg.tree ⊆ HonestBlocks r)
     (hlines : ∀ k < j, ∀ l, Q l (k + 1) → RootsComparable r l.target.root B.root) :
@@ -396,8 +397,8 @@ theorem attTargets_comparable_of_lockLines [Nonempty V] (hclean : CleanRun r)
   intro Y hY a ha hk hah E hE hEr
   have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ‹Nonempty V›
   obtain ⟨k, hkj, t, o, hs, ho, hm⟩ := held_att_released_before hclean.1 hn hY ha hk
-  rcases close_signed_target_comparable hclean hA hB hs ho hk hm hah
-    (hlines k hkj) E (hU hE) hEr with h | h
+  rcases close_signed_target_comparable hclean hA hB hs ho
+    (honestAt_max_of_horizon hclean.1 hcut hs hk) hm hah (hlines k hkj) E (hU hE) hEr with h | h
   · exact Or.inr h
   · exact Or.inl h
 
@@ -405,7 +406,8 @@ theorem attTargets_comparable_of_lockLines [Nonempty V] (hclean : CleanRun r)
 from `attTargets_comparable_of_lockLines`. In a drained run take `Q` the high joint locks and
 `H = rh` (`attSourcedByLock_of_drained`). -/
 theorem parentViable_of_cast_lockLines [ep.Stock] [Nonempty V] {g : Time} (hH : RunHealthy r g)
-    {Q : Lock → Nat → Prop} {H : Nat} (hA : AttSourcedByLock r Q H)
+    {Q : Lock → Nat → Prop} {H : Nat} {cut : Time} (hcut : cut ≤ r.2.horizon)
+    (hA : AttSourcedByLock r cut Q H)
     {B : Beacon (Fintype.card V)} (hBH : B ∈ HonestBlocks r)
     {y : V} {j : Nat} {q : Tally (Fintype.card V)} {h : HeadVote (Fintype.card V)}
     (hq : q ∈ Reads.talliesAt r y j) (hh : q.emittedHead = some h) (hs : h.slot = B.slot)
@@ -425,7 +427,7 @@ theorem parentViable_of_cast_lockLines [ep.Stock] [Nonempty V] {g : Time} (hH : 
     (fun p => ProtocolBlocks.certRows_of_card (reachable_fgBeforeCall (r := r) y j p)
       (H := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon})
       (lt_of_lt_of_le hV (by change _ ≤ (2 * Fintype.card V + 2) / 3; omega)))
-    (attTargets_comparable_of_lockLines hH.clean hA hBH hU hlines)
+    (attTargets_comparable_of_lockLines hH.clean hcut hA hBH hU hlines)
 
 /-- **Item 5b in a frame window**: the proposal's parent is a viable head of an honest deadline
 cast's frame when both the proposal and the cast are in a `FrameWindow`. The parent is the

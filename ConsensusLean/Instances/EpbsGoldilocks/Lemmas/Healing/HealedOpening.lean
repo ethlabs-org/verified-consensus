@@ -171,7 +171,7 @@ theorem healedHeadCovers_opening_at_update [ep.Stock] (hclean : CleanRun r) {g a
       rw [hat] at hTr
       obtain rfl : T = B := hinj hT hBH hTr
       exact Or.inl .refl
-  have hA := attSourcedByLock_high hv hnc (resetCut_le_horizon hD)
+  have hA := attSourcedByLock_high hv hnc
     (highSourceFloor_of hv hnc hD hF)
   have hlines : ∀ n, n ≤ r.2.events.length → r.2.cutTime n ≤ z → ∀ l n', n' ≤ n →
       HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n' →

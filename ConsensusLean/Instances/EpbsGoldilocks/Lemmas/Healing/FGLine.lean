@@ -32,26 +32,44 @@ open Goldilocks Model Consensus.EpbsGoldilocks.Family FGProjection FGProjection.
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
-/-- Every FG attestation above height `H` released before cut `k` by a node honest at the horizon
-names, in every node's store at every cut, only blocks compatible with `P`. -/
-def HonestTargetsOnLineBefore (r : (epbsSystem ep V).Run) (H : Nat)
+/-- Every FG attestation above height `H` released before cut `k`, whose signer was
+honest at the release and at `cut`, names, in every node's store at every cut, only blocks
+compatible with `P`. -/
+def HonestTargetsOnLineBefore (r : (epbsSystem ep V).Run) (cut : Time) (H : Nat)
     (P : Beacon (Fintype.card V)) (k : Nat) : Prop :=
   ∀ j < k, ∀ w t o, r.2.SendsAt w j t → o ∈ r.2.releasesAt j →
-    r.2.point.HonestAt w r.2.horizon →
+    r.2.point.HonestAt w (max cut t) →
     ∀ a : Goldilocks.FG.Att (Fintype.card V), o.msg = .data (.fg a) → H < a.h →
       ∀ z i, i ≤ r.2.events.length → let st := (Reads.atCut r z i).node.fg
         ∀ X ∈ st.tree, X.root = a.T → ∀ Y ∈ st.tree, Y.root = P.root → st.Anc X Y ∨ st.Anc Y X
 
-theorem honestTargetsOnLineBefore_iff {r : (epbsSystem ep V).Run} {H : Nat}
-    {P : Beacon (Fintype.card V)} {k : Nat} : HonestTargetsOnLineBefore r H P k ↔
+theorem honestTargetsOnLineBefore_iff {r : (epbsSystem ep V).Run} {cut : Time} {H : Nat}
+    {P : Beacon (Fintype.card V)} {k : Nat} : HonestTargetsOnLineBefore r cut H P k ↔
       ∀ j < k, ∀ w t o, r.2.SendsAt w j t → o ∈ r.2.releasesAt j →
-        r.2.point.HonestAt w r.2.horizon →
+        r.2.point.HonestAt w (max cut t) →
         ∀ a : Goldilocks.FG.Att (Fintype.card V), o.msg = .data (.fg a) → H < a.h →
           ∀ z i, i ≤ r.2.events.length → let st := (Reads.atCut r z i).node.fg
             ∀ X ∈ st.tree, X.root = a.T → ∀ Y ∈ st.tree, Y.root = P.root →
               st.Anc X Y ∨ st.Anc Y X := Iff.rfl
 
 variable {r : (epbsSystem ep V).Run}
+
+/-- In a drained run the reset cut is before the horizon: some event after it is no later than
+`z ≤ horizon`. -/
+theorem resetCut_le_horizon {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z) :
+    resetCut r g ≤ r.2.horizon := by
+  obtain ⟨-, -, -, ⟨-, -, -, ⟨k, -, hk, hkz⟩, -⟩, -, hz⟩ := hD
+  exact (hk.trans_le hkz).le.trans hz
+
+/-- A sender honest through the horizon is honest at its release and at any earlier `cut`. -/
+theorem honestAt_max_of_horizon (hv : (epbsSystem ep V).Valid r) {cut : Time}
+    (hcut : cut ≤ r.2.horizon) {w : V} {j : Nat} {t : Time} (hs : r.2.SendsAt w j t)
+    (hw : r.2.point.HonestAt w r.2.horizon) : r.2.point.HonestAt w (max cut t) := by
+  have hx : r.2.ExecutionValid := hv
+  refine fun hf => hw (r.2.point.faultyAt_mono (max_le hcut ?_) hf)
+  rcases hs with he | ⟨x, he⟩
+  · exact (hx.in_horizon _ (List.mem_of_getElem? he)).2
+  · exact (hx.in_horizon _ (List.mem_of_getElem? he)).2
 
 /-- An honest attestation in a block of a node's store at cut `k` was released by its signer at
 an event before `k`. -/
@@ -85,7 +103,7 @@ theorem fg_line_viable_step [ep.Stock] (hv : (epbsSystem ep V).Valid r) {g a : T
     {z : Time}
     (hD : DrainedFrom r g rh a u z) {P : Beacon (Fintype.card V)} (_hP : P ∈ HonestBlocks r)
     (k : Nat) (hk : k ≤ r.2.events.length)
-    (hT : HonestTargetsOnLineBefore r rh P k) :
+    (hT : HonestTargetsOnLineBefore r (resetCut r g) rh P k) :
     ∀ v, r.2.point.HonestAt v (r.2.cutTime k) →
       let st := (Reads.atCut r v k).node.fg
       ∀ W ∈ st.tree, st.Anc st.F W → st.Anc W P → rh + 1 ≤ (st.σ W.root).h →
@@ -111,7 +129,8 @@ theorem fg_line_viable_step [ep.Stock] (hv : (epbsSystem ep V).Valid r) {g a : T
       (ProtocolBlocks.certRows_of_card hr hq) rh (Pb := P)
     (fun Y hY a ha haH hH E hE hEr => ?_) hW hF hWP hh
   obtain ⟨j, hj, t, x, hs, hx, hxm⟩ := held_att_released hv hn hY ha haH
-  exact hT j hj _ t x hs hx haH a hxm hH v k hk E hE hEr P hPt rfl
+  exact hT j hj _ t x hs hx (honestAt_max_of_horizon hv (resetCut_le_horizon hD) hs haH) a hxm hH
+    v k hk E hE hEr P hPt rfl
 
 end Consensus.EpbsGoldilocks
 

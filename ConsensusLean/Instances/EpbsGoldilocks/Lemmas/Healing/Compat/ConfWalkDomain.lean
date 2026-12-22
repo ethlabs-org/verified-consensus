@@ -412,7 +412,7 @@ theorem confLineDomain_confLock_of_prior [ep.Stock] (hv : (epbsSystem ep V).Vali
       exact rootsComparable_of_common_ballot hcoh
         (ballotAbove_iff.mpr ⟨R', hR', hR'r, Z, hZ, hZr, hRZ⟩)
         (hprior c' jc' (by omega) hc' (by omega))
-  have hA := attSourcedByLock_high hv hnc (resetCut_le_horizon hD)
+  have hA := attSourcedByLock_high hv hnc
     (highSourceFloor_of hv hnc hD hF3)
   have hrows := cast_rows_of_slot_start_proposal hv hnc hD (slotStart_block_own hv)
     (countedHonest_iff.mp (countedHonest_high hv hF3)) hA hq hqa hqh hjz' (by omega) hg hr hf
@@ -642,7 +642,7 @@ theorem statusDomainInput_confLock [ep.Stock] (hv : (epbsSystem ep V).Valid r) [
     rw [hPr]
     exact rootsComparable_of_nodesComparable hv hnc ⟨R', hR', hR'r⟩ ⟨P, hHon hP, hPr⟩
       (hcmp K m hm hK)
-  have hA := attSourcedByLock_high hv hnc (resetCut_le_horizon hD)
+  have hA := attSourcedByLock_high hv hnc
     (highSourceFloor_of hv hnc hD hF3)
   have hRows := cast_rows_of_slot_start_proposal hv hnc hD (slotStart_block_own hv)
     (countedHonest_iff.mp (countedHonest_high hv hF3)) hA hq hqe hqh hjz' (by omega) hg hr hfr

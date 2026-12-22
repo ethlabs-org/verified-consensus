@@ -174,7 +174,8 @@ theorem floor_refinedSource [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempt
         (ProtocolBlocks.certRows_of_card hR hq) hhighJ
     obtain ⟨j', hj', t, o, hso, ho, hom⟩ := held_att_released hv hn0 hY ha haH
     obtain ⟨l, hl, T, hT, hTr, L, hL, hLr, hTL⟩ :=
-      attSourcedByLock_iff.mp (attSourcedByLock_of_drained hv hnc hD) j' _ t o hso ho haH a hom hah
+      attSourcedByLock_iff.mp (attSourcedByLock_of_drained hv hnc hD) j' _ t o hso ho
+        (honestAt_max_of_horizon hv (resetCut_le_horizon hD) hso haH) a hom hah
     have hJm : S.J ∈ S.tree := (Goldilocks.Store.cache_invariants _ _ _ _ hR).2.1
     have hTJ : T = S.J := hcoh.1 hT (hheld v j hJm) (hTr.trans haT)
     rw [hTJ] at hTL

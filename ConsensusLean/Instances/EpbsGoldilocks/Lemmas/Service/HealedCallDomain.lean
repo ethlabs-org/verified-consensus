@@ -126,8 +126,9 @@ private theorem highAtt_line [ep.Stock] (clean : CleanRun r) [Nonempty V] {g aR 
   have hF₃ := committeeHonestHalf_of_healthy_gst hv drained.healthy
     (g_le_floor g _ (Int.mul_pos (by decide) r.1.ΔAC_pos))
   obtain ⟨l, hl, T, hT, hTr, L, hL, hLr, hTL⟩ :=
-    attSourcedByLock_iff.mp (attSourcedByLock_high hv hnc (resetCut_le_horizon drained)
-      (highSourceFloor_of hv hnc drained hF₃)) j₀ w t o hs ho hw a hm hH
+    attSourcedByLock_iff.mp (attSourcedByLock_high hv hnc
+      (highSourceFloor_of hv hnc drained hF₃)) j₀ w t o hs ho
+      (honestAt_max_of_horizon hv (resetCut_le_horizon drained) hs hw) a hm hH
   have hlz : HighByZ r g rh z l (j₀ + 1) :=
     highByZ_of_highLock hl ((cutTime_le hv hj₀ hk₀).trans hk₀z)
   have hgσ := g_le_floor_two g (4 * r.1.ΔAC) (Int.mul_pos (by decide) r.1.ΔAC_pos)

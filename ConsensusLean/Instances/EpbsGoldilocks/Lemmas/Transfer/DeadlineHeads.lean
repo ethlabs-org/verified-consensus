@@ -217,7 +217,8 @@ private theorem deadline_finalized_source [ep.Stock] [Nonempty V] (hv : (epbsSys
     obtain ⟨e, hei, t, o, hsend, ho, hm, het⟩ :=
       held_att_released_before_tick hv hn0 ht hQ.1 hY ha haH
     obtain ⟨l, hl, T, hT, hTr, L, hL, hLr, hTL⟩ :=
-      attSourcedByLock_iff.mp (attSourcedByLock_of_drained hv hnc hD) e _ t o hsend ho haH a hm hah
+      attSourcedByLock_iff.mp (attSourcedByLock_of_drained hv hnc hD) e _ t o hsend ho
+        (honestAt_max_of_horizon hv (resetCut_le_horizon hD) hsend haH) a hm hah
     have hTJ : T = S.J := hcoh.1 hT (held w i hcache.2.1) (hTr.trans haT)
     have hFL : Goldilocks.Anc (HeldBlocks r) S.F L :=
       (Goldilocks.Anc.mono (held w i) hcache.2.2.1).trans (hTJ ▸ hTL)

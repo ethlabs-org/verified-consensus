@@ -69,8 +69,7 @@ def noteProposalsS (S : Sym) (os : List Obj) : Sym :=
 
 /-! ## Proposal receipts of a carried tree
 
-`noteProposalsS S o.parts` folds the unshared parts list of `o`, which grows exponentially along a
-run (every honest object carries what its sender has seen). Inserting a receipt that is already
+`noteProposalsS S o.parts` folds the unshared parts list of `o`. Inserting a receipt that is already
 held changes nothing, so the fold depends only on the receipts in order of first occurrence:
 `rcPart o` lists them, by structural recursion, so the kernel evaluates each shared subtree once,
 and `noteProposalsS_parts` replaces the fold by one over that short list. -/
@@ -213,17 +212,6 @@ theorem forwarding_iff (o : Obj) : Wire.Forwarding o ↔ fwdB o.msg = true := by
   obtain ⟨a, m, cs⟩ := o
   change (∃ t, m = _ ∨ ∃ x, m = _) ↔ fwdB m = true
   rcases m with i | (_ | _ | _ | t | ⟨t, x⟩) <;> simp [fwdB]
-
-/-- The signed objects of a list, computably. -/
-def signedOf (l : List Obj) : List Obj := l.filter fun o => o.auth != .none
-
-theorem filter_signed (l : List Obj) (inst : ∀ o : Obj, Decidable (o.auth ≠ .none)) :
-    (l.filter fun o => @decide (o.auth ≠ .none) (inst o)) = signedOf l := by
-  unfold signedOf
-  congr 1
-  funext o
-  rw [Bool.eq_iff_iff, decide_eq_true_iff, bne_iff_ne]
-
 
 /-! ## Frames from frame data -/
 

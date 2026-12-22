@@ -54,7 +54,7 @@ theorem castStore_lineReset_before [ep.Stock] (hv : (epbsSystem ep V).Valid r) {
     {u : Nat}
     {z : Time}
     (hD : DrainedFrom r g rh aR u z) {b : Beacon (Fintype.card V)} {v : V} {j : Nat}
-    (hk : j + 1 ≤ r.2.events.length) (hT : HonestTargetsOnLineBefore r rh b j)
+    (hk : j + 1 ≤ r.2.events.length) (hT : HonestTargetsOnLineBefore r (resetCut r g) rh b j)
     (hHigh : rh + 1 ≤ ((Reads.atCut r v (j + 1)).node.fg.σ b.root).h)
     (hcut : ∀ B ∈ (Reads.atCut r v (j + 1)).node.fg.tree, B.slot ≤ b.slot + 1)
     {st : Goldilocks.Store (Family.params (Reads.atCut r v (j + 1))).toParams
@@ -73,7 +73,8 @@ theorem castStore_lineReset_before [ep.Stock] (hv : (epbsSystem ep V).Valid r) {
     hq (fun Y hY a ha haH hah E hE hEr => ?_) (hσ ▸ hHigh)
   obtain ⟨j', hj', t, x, hs, hx, hxm⟩ :=
     held_att_released_before hv (Fintype.card_pos_iff.mpr ⟨v⟩) (hsub hY) ha haH
-  exact (honestTargetsOnLineBefore_iff.mp hT j' hj' _ t x hs hx haH a hxm hah v (j + 1) hk E
+  exact (honestTargetsOnLineBefore_iff.mp hT j' hj' _ t x hs hx
+    (honestAt_max_of_horizon hv (resetCut_le_horizon hD) hs haH) a hxm hah v (j + 1) hk E
     (hsub hE) hEr b (hsub hb) rfl).imp (hanc E hE b hb) (hanc b hb E hE)
 
 /-- **(H1) from a high seed below an honest ballot's target.** A high joint lock `l` (its target
@@ -192,7 +193,7 @@ it would be finalized below a block of slot above `b.slot + 1`. -/
 theorem finalized_anc_candidate [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z) {Q : Lock → Nat → Prop}
-    (hA : AttSourcedByLock r Q rh) {b : Beacon (Fintype.card V)} {x : V}
+    (hA : AttSourcedByLock r (resetCut r g) Q rh) {b : Beacon (Fintype.card V)} {x : V}
     {i : Nat} (hi : i ≤ r.2.events.length) (hx : r.2.point.HonestAt x (r.2.cutTime i))
     (hbx : b ∈ (Reads.atCut r x i).node.fg.tree)
     (hbh : rh < ((Reads.atCut r x i).node.fg.σ b.root).h) {y : V} {j : Nat}
@@ -221,7 +222,7 @@ theorem finalized_anc_candidate [ep.Stock] (hv : (epbsSystem ep V).Valid r)
 theorem finalized_anc_candidate_run [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z) {Q : Lock → Nat → Prop}
-    (hA : AttSourcedByLock r Q rh) {b : Beacon (Fintype.card V)} {x : V}
+    (hA : AttSourcedByLock r (resetCut r g) Q rh) {b : Beacon (Fintype.card V)} {x : V}
     {i : Nat} (hi : i ≤ r.2.events.length) (hx : r.2.point.HonestAt x (r.2.cutTime i))
     (hbx : b ∈ (Reads.atCut r x i).node.fg.tree)
     (hbh : rh < ((Reads.atCut r x i).node.fg.σ b.root).h) {y : V} {j : Nat}
@@ -252,7 +253,7 @@ open FGProjection.RunCuts
 theorem finalized_anc_candidate_before [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z) {Q : Lock → Nat → Prop}
-    (hA : AttSourcedByLock r Q rh) {b : Beacon (Fintype.card V)} {x : V}
+    (hA : AttSourcedByLock r (resetCut r g) Q rh) {b : Beacon (Fintype.card V)} {x : V}
     {i : Nat} (hi : i ≤ r.2.events.length) (hx : r.2.point.HonestAt x (r.2.cutTime i))
     (hbx : b ∈ (Reads.atCut r x i).node.fg.tree)
     (hbh : rh < ((Reads.atCut r x i).node.fg.σ b.root).h) {y : V} {j : Nat}
