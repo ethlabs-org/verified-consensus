@@ -35,7 +35,7 @@ open LongRun Goldilocks Kit Model
 noncomputable abbrev avail1 : PayloadId → Time → Prop := releasedAvail R1
 
 theorem itemOK_it1 : ItemOK it1 := by
-  obtain ⟨_, -, _, _, _, -, h4, -⟩ := run_facts
+  obtain ⟨_, -, _, -, h4, -⟩ := run_facts
   exact h4.item rfl
 
 theorem B1_slot : B1.slot = 1 := itemOK_it1.slot
@@ -47,17 +47,17 @@ theorem honest1 (v : V1) (t : Time) : R1.2.point.HonestAt v t := by
 theorem awake0 (t : Time) : R1.1.awake 0 t = true := rfl
 
 theorem avail1_B1 : ∀ t, 4 ≤ t → avail1 (payloadId B1) t := by
-  obtain ⟨_, -, P, _, cs', hP, h4, -, -, hr, -⟩ := run_facts
+  obtain ⟨_, -, P, hP, h4, -, -, hr, -⟩ := run_facts
   have hit := h4.item rfl
   intro t ht
-  refine ⟨0, B1, P, oEnv P cs', 4, ht, honest1 0 4, by rw [hP.2.2.2]; rfl, ?_, ⟨4, ?_, hr⟩,
+  refine ⟨0, B1, P, oEnv P, 4, ht, honest1 0 4, by rw [hP.2.2.2]; rfl, ?_, ⟨4, ?_, hr⟩,
     rfl, ?_, rfl⟩
   · refine ⟨hP.2.2.2.trans (by change k0 = it1.header.bid.builder; rw [hit.bid]),
       hP.1.trans hit.slot.symm, hP.2.1, ?_⟩
     change P.payload = it1.header.bid.digest
     rw [hit.bid, hP.2.2.1]; rfl
   · left; rw [evs_get 4 (by decide)]; rfl
-  · change (oEnv P cs').auth = _
+  · change (oEnv P).auth = _
     rw [hP.2.2.2]; rfl
 
 /-- The availability is not `True`: nothing is available before time `4`. -/
@@ -112,7 +112,7 @@ theorem longRun_reads :
         let L := localAt ep1 R1 0 d
         AC.joined (Family.params L) L.node.ac d) ∧
       ReadyRead ep1 R1 0 (t + 10*Δ) := by
-  obtain ⟨_, -, P, cs, cs', hP, h4, -, hr, henv, -⟩ := run_facts
+  obtain ⟨_, -, P, hP, h4, -, hr, henv, -⟩ := run_facts
   have hit := h4.item rfl
   have ht : (4 * R1.1.ΔAC * B1.slot : Time) = 4 := by rw [B1_slot]; rfl
   have hΔ : R1.1.ΔAC = 1 := rfl
@@ -127,12 +127,12 @@ theorem longRun_reads :
   · rfl
   · unfold PromptRelease
     rw [ht]
-    refine ⟨P, oEnv P cs', 4, le_rfl, by decide, honest1 _ 4, ⟨4, ?_, henv⟩, rfl, ?_,
+    refine ⟨P, oEnv P, 4, le_rfl, by decide, honest1 _ 4, ⟨4, ?_, henv⟩, rfl, ?_,
       ?_, hP.1.trans B1_slot.symm, hP.2.1, ?_⟩
     · left; rw [evs_get 4 (by decide)]; change some (ev 4) = some (.tick (R1.2.key _) 4)
       rw [show R1.2.key B1.acPayload.bid.builder = 0 from by
         change it1.header.bid.builder = k0; rw [hit.bid]]; rfl
-    · change (oEnv P cs').auth = _
+    · change (oEnv P).auth = _
       rw [hP.2.2.2]; rfl
     · rw [hP.2.2.2]; change k0 = it1.header.bid.builder; rw [hit.bid]
     · change P.payload = it1.header.bid.digest

@@ -87,6 +87,15 @@ theorem propRes_some {L : Loc} (h : L.node.ac.restartTime = ⊥) :
   obtain ⟨sc, H, d⟩ := w
   exact ⟨_, rfl⟩
 
+/-- The item of a proposal result. -/
+theorem itemOf_some {L : Loc} {s : Nat} {d} {hd : Header pub2.n}
+    (h : (propRes L).2 = some (d, hd)) : itemOf L s =
+      let evidence := AC.proposalEvidence sp2 (eraseState L.node.ac)
+        (eraseFrame (Node.frame L.node)) L.time
+      ⟨Wire.parentRef ep2.genesisRoot d.head.root, s, L.node.ac.input,
+        L.node.fg.proposalAttestations d.head, {hd with paymentEvidence := evidence}⟩ := by
+  unfold itemOf; rw [h]
+
 /-- From a phase-`false` state of key `k0` holding the external slot-`1` bid `b`, the slot-`1`
 item binds genesis EMPTY on `b`. -/
 theorem itemOf_ok {it' : Wire.Item pub2.n} {L : Loc} (h : Inv b it' k0 false T R L)
@@ -108,16 +117,12 @@ theorem itemOf_ok {it' : Wire.Item pub2.n} {L : Loc} (h : Inv b it' k0 false T R
   have hbid := proposal_bid_offer (sp := sp2) heq (b := b) h.offers hbm (by rw [hb1, hs])
     (by rw [show (eraseState L.node.ac).proposerKey = L.node.ac.proposerKey from rfl, h.pk, hbk]
         exact k0_ne_k1.symm)
-  refine ⟨?_, rfl, ?_, hpp, hgood, hbid, by rw [hbk]; exact k0_ne_k1.symm⟩
+  refine ⟨?_, rfl, ?_, hpp, hgood, hbid, by rw [hbk]; exact k0_ne_k1.symm,
+    fun e he w hw => ?_⟩
   · simp [hroot, Wire.parentRef, ep2]
   · rw [hfg]; rfl
-
-/-! ## Engine steps -/
-
-theorem digests_ok (o : P2.Object) : ∀ i d, (i, d) ∈ digests (P := P2) hash2 o → d = hash2 i := by
-  intro i d h
-  obtain ⟨_, -, hx⟩ := List.mem_map.1 h
-  cases hx; rfl
+  · obtain ⟨τ, hτ⟩ := proposalEvidence_pooled (sp := sp2) e he w hw
+    exact ⟨h.clean.heads _ hτ, h.votes0 rfl _ hτ⟩
 
 theorem objGood_mk {ph : Bool} {a : Auth pub2.n Role}
     {m : Model.Msg (Wire.Item pub2.n) (Wire.Body pub2.n)}
@@ -130,6 +135,30 @@ theorem objGood_mk {ph : Bool} {a : Auth pub2.n Role}
   · exact ⟨hm, ha⟩
   · obtain ⟨c, hc, hx⟩ := List.mem_flatMap.1 hx
     exact hcs c hc x hx
+
+/-- What the proposed item carries is good in either phase: the bid `b` and the votes of its
+payment evidence. -/
+theorem carried_good {it : Wire.Item pub2.n} (hit : ItemOK b it) {ph : Bool} :
+    ∀ o ∈ Wire.carried k0 it none, ObjGood b it ph o := by
+  intro o ho
+  unfold Wire.carried at ho
+  rw [hit.atts, hit.bid, ite_eq_right hit.ext] at ho
+  simp only [Option.toList_none, List.map_nil, List.nil_append, List.mem_append,
+    List.mem_singleton, List.mem_flatMap, List.mem_map, Wire.evidenceVotes, Finset.mem_sort] at ho
+  rcases ho with rfl | ⟨e, he, w, hw, rfl⟩
+  · exact objGood_mk (m := .data (.ac (.bid b))) (cs := [])
+      ⟨trivial, by simp, by simp, by simp, by simp⟩ (fun _ h => by cases h) (by simp)
+  · obtain ⟨h1, h2⟩ := hit.evid e he w hw
+    exact objGood_mk (m := .data (.ac (.head w))) (cs := [])
+      ⟨h1, by simp, fun _ v hv => by cases hv; exact h2, by simp, by simp⟩
+      (fun _ h => by cases h) (by simp)
+
+/-! ## Engine steps -/
+
+theorem digests_ok (o : P2.Object) : ∀ i d, (i, d) ∈ digests (P := P2) hash2 o → d = hash2 i := by
+  intro i d h
+  obtain ⟨_, -, hx⟩ := List.mem_map.1 h
+  cases hx; rfl
 
 /-- The objects an engine node has seen, as the sync set. -/
 def Rs (R : Req) (seen : List P2.Object) : Req := {R with objs := {x | x ∈ closure seen}}
@@ -427,14 +456,6 @@ theorem Inv.addOffered {ph : Bool} {L : Loc} (h : Inv b it k ph T R L) {x : Bid 
       rcases List.mem_cons.1 hx' with rfl | hx'
       · exact hx
       · exact h.reqOffered x' hx' }
-
-theorem Inv.addSeen {ph : Bool} {L : Loc} (h : Inv b it k ph T R L) {o : Wire.Object pub2.n}
-    (ho : o ∈ L.seen) : Inv b it k ph T {R with seen := o :: R.seen} L :=
-  { h with
-    reqSeen := fun o' ho' => by
-      rcases List.mem_cons.1 ho' with rfl | ho'
-      · exact ho
-      · exact h.reqSeen o' ho' }
 
 theorem Inv.addEnv {ph : Bool} {L : Loc} (h : Inv b it k ph T R L) {e : Envelope pub2.n × Time}
     (he : e ∈ L.node.ac.envelopes) : Inv b it k ph T {R with envReq := e :: R.envReq} L :=

@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanTest.EpbsGoldilocks.Singleton.Event4
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnCarriedRun
 import ConsensusLean.Lemmas.Model.Candidates
 
 @[expose] public section
@@ -42,9 +43,9 @@ theorem propRes_some {L : Loc} (h : L.node.ac.restartTime = ⊥) : ∃ dh, (prop
   obtain ⟨sc, H, d⟩ := w
   exact ⟨_, rfl⟩
 
-theorem act_propose_eq {L : Loc} {s : Nat} (h : L.node.ac.restartTime = ⊥) :
-    (Family.act L (.propose s)).2 =
-      [(.item (itemOf L s), L.seen.filter fun o => o.auth ≠ .none)] := by
+theorem act_propose_eq {L : Loc} {s : Nat} (h : L.node.ac.restartTime = ⊥)
+    (hit : ItemOK (itemOf L s)) : (Family.act L (.propose s)).2 =
+      [(.item (itemOf L s), Wire.carried k0 (itemOf L s) none)] := by
   obtain ⟨⟨d, hd⟩, heq⟩ := propRes_some h
   simp only [Family.act]
   split
@@ -52,8 +53,11 @@ theorem act_propose_eq {L : Loc} {s : Nat} (h : L.node.ac.restartTime = ⊥) :
     have h' : (propRes L).2 = none := hn
     rw [heq] at h'; cases h'
   · rename_i d' hd' heq'
-    unfold itemOf
-    rw [show (propRes L).2 = some (d', hd') from heq']
+    have hi := itemOf_some (s := s) heq'
+    have hpp : hd'.parentPayload = none := by have := hit.pp; rwa [hi] at this
+    have he : hd'.parentPayload.isSome = false := by rw [hpp]; rfl
+    simp only [he, Bool.false_eq_true, ↓reduceIte, fin1_eq L.key, hi]
+    rfl
 
 theorem signed_propose (i : Wire.Item pub1.n) (hi : i.slot = 1) (cs : List (Wire.Object pub1.n)) :
     run1.signedCandidate 0 (.propose 1) [(.item i, cs)] =
@@ -83,41 +87,46 @@ theorem Inv.foldIR {ph : Bool} (hs0 : ph = false → sp1.slot T = 0 ∨ T = 4)
 
 /-- The node records its own proposal: it admits `B1` at time `4` and queues its envelope. -/
 theorem recordOwn_o4 {R : Req} {L : Loc} (h : Inv it1 false 4 R L) (hit : ItemOK it1)
-    {cs : List (Wire.Object pub1.n)} (hcs : ∀ c ∈ cs, ObjGood it1 false c)
-    (hoS : ∀ x ∈ (o4 k0 cs).parts, x ∈ R.objs) :
-    Inv it1 true 4 R (Family.recordOwn L (o4 k0 cs) (digests (P := P1) hash1 (o4 k0 cs))) ∧
+    (hoS : ∀ x ∈ o4.parts, x ∈ R.objs) :
+    Inv it1 true 4 R (Family.recordOwn L o4 (digests (P := P1) hash1 o4)) ∧
       (B1, (4 : Time)) ∈
-        (Family.recordOwn L (o4 k0 cs) (digests (P := P1) hash1 (o4 k0 cs))).node.ac.blocks ∧
-      ∃ (P : Envelope pub1.n) (cs' : List (Wire.Object pub1.n)),
-        cs' = (Family.recordOwn L (o4 k0 cs) (digests (P := P1) hash1 (o4 k0 cs))).seen.filter
-          (fun o => o.auth ≠ .none) ∧
-        (Model.Msg.data (.ac (.envelope P)), cs') ∈
-          (Family.recordOwn L (o4 k0 cs) (digests (P := P1) hash1 (o4 k0 cs))).outbox ∧
+        (Family.recordOwn L o4 (digests (P := P1) hash1 o4)).node.ac.blocks ∧
+      (∀ P, oEnv P ∉ (Family.recordOwn L o4 (digests (P := P1) hash1 o4)).seen) ∧
+      ∃ P : Envelope pub1.n, (Model.Msg.data (.ac (.envelope P)), []) ∈
+          (Family.recordOwn L o4 (digests (P := P1) hash1 o4)).outbox ∧
         P.slot = 1 ∧ P.root = B1.root ∧ P.payload = B1.input := by
-  let ds := digests (P := P1) hash1 (o4 k0 cs)
-  let K := Family.noteProposals L [o4 k0 cs] ds
-  have e : Family.recordOwn L (o4 k0 cs) ds =
-      let V := Family.release (Family.ingest K (o4 k0 cs) ds)
+  let ds := digests (P := P1) hash1 o4
+  let K := Family.noteProposals L [o4] ds
+  have e : Family.recordOwn L o4 ds =
+      let V := Family.release (Family.ingest K o4 ds)
       Family.retry (if L.atTick then 0 else V.pending.length) V := by
     unfold Family.recordOwn; rfl
   rw [e]
   dsimp only
   have hU' : Inv it1 false 4 R K := h.noteProposals _ _
   generalize K = U at hU' ⊢
-  have hn : o4 k0 cs ∉ U.seen := fun hm => by
+  have hn : o4 ∉ U.seen := fun hm => by
     have := (hU'.seen _ hm).self
     exact absurd this.1 (by decide)
   have hL : Inv it1 true 4 R U := hU'.lift (by rw [hU'.now]; decide) hit
-  have ho : ObjGood it1 true (o4 k0 cs) :=
-    objGood_mk ⟨rfl, rfl⟩ (fun c hc => (hcs c hc).mono)
-  have hI := hL.ingest ho (hoS _ (Obj.Contains.refl _)) (digests_ok (o4 k0 cs))
+  have ho : ObjGood it1 true o4 :=
+    objGood_mk ⟨rfl, rfl⟩ (carried_good hit)
+  have hI := hL.ingest ho (hoS _ (Obj.Contains.refl _)) (digests_ok o4)
     (fun h => by cases h)
-  have hb := ingest_o4 hU' hit k0 cs hn
+  have hb := ingest_o4 hU' hit hn
   rw [hI.release.pending, List.length_nil, ite_self, Family.retry]
-  obtain ⟨P, cs', hcs', hm, hP⟩ :=
+  obtain ⟨P, hm, hP⟩ :=
     release_env hI hb ((released_ingest U _ _).trans (hU'.released0 rfl))
-  exact ⟨hI.release, by rw [release_node]; exact hb, P, cs', by rw [release_seen]; exact hcs',
-    hm, hP⟩
+  refine ⟨hI.release, by rw [release_node]; exact hb, fun Q hQ => ?_, P, hm, hP⟩
+  rw [release_seen] at hQ
+  have hU0 : oEnv Q ∉ U.seen := fun hm => by
+    have := ((hU'.seen _ hm).self.2.1 Q rfl).1
+    exact absurd this (by decide)
+  rcases seen_ingest U o4 ds with he | he <;> rw [he] at hQ
+  · exact hU0 hQ
+  · rcases List.mem_cons.1 hQ with hQ | hQ
+    · exact absurd (congrArg Obj.msg hQ) (by simp [oEnv, o4])
+    · exact hU0 hQ
 
 theorem mem_closure_self {seen : List P1.Object} {x : P1.Object} (h : x ∈ seen) :
     x ∈ closure seen :=
@@ -129,39 +138,35 @@ noncomputable def Rb (R : Req) : Req := {R with blocks := (B1, (4 : Time)) :: R.
 /-- The proposal duty at the tick of time `4`: the node releases `o4`, admits `B1` and queues
 its envelope. -/
 theorem propose_step {nd : Model.Node P1} (h : Inv it1 false 4 (Rs R nd.seen) nd.st)
-    (hL : itemOf nd.st 1 = it1) (hit : ItemOK it1) :
+    (hL : itemOf nd.st 1 = it1) (hit : ItemOK it1)
+    (hcar : ∀ o ∈ Wire.carried k0 it1 none, o ∈ closure nd.seen) :
     Inv it1 true 4 (Rs (Rb R) (run1.dutyStep 0 nd (.propose 1)).1.seen)
         (run1.dutyStep 0 nd (.propose 1)).1.st ∧
-      (run1.dutyStep 0 nd (.propose 1)).2 =
-        [o4 k0 (nd.st.seen.filter fun o => o.auth ≠ .none)] ∧
-      ∃ (P : Envelope pub1.n) (cs' : List (Wire.Object pub1.n)),
-        cs' = (run1.dutyStep 0 nd (.propose 1)).1.st.seen.filter (fun o => o.auth ≠ .none) ∧
-        (Model.Msg.data (.ac (.envelope P)), cs') ∈ (run1.dutyStep 0 nd (.propose 1)).1.st.outbox ∧
+      (run1.dutyStep 0 nd (.propose 1)).2 = [o4] ∧
+      (∀ P, oEnv P ∉ (run1.dutyStep 0 nd (.propose 1)).1.st.seen) ∧
+      ∃ P : Envelope pub1.n,
+        (Model.Msg.data (.ac (.envelope P)), []) ∈ (run1.dutyStep 0 nd (.propose 1)).1.st.outbox ∧
         P.slot = 1 ∧ P.root = B1.root ∧ P.payload = B1.input := by
   have hsel : run1.ownKey 0 ∈ run1.sel ((protoOf F1 env1).role (.propose 1)) := Finset.mem_univ _
   unfold Run.dutyStep
   rw [ite_eq_left_of_eq_true _ _ (eq_true hsel)]
   dsimp only
   have ha : (P1.act nd.st (.propose 1)).2 =
-      [(.item it1, nd.st.seen.filter fun o => o.auth ≠ .none)] := by
-    rw [← hL]; exact act_propose_eq h.rt
-  have hsc : run1.signedCandidate 0 (.propose 1) (P1.act nd.st (.propose 1)).2 =
-      [o4 k0 (nd.st.seen.filter fun o => o.auth ≠ .none)] := by
+      [(.item it1, Wire.carried k0 it1 none)] := by
+    have := act_propose_eq (s := 1) h.rt (hL.symm ▸ hit)
+    rwa [hL] at this
+  have hsc : run1.signedCandidate 0 (.propose 1) (P1.act nd.st (.propose 1)).2 = [o4] := by
     rw [ha]; exact signed_propose it1 hit.slot _
   rw [hsc]
-  generalize hcs : nd.st.seen.filter (fun o => o.auth ≠ .none) = cs
-  have hcs' : ∀ c ∈ cs, c ∈ nd.st.seen := fun c hc => by
-    rw [← hcs] at hc; exact (List.mem_filter.1 hc).1
-  have hrel : releasable nd.seen (o4 k0 cs) = true :=
-    List.all_eq_true.2 fun x hx => decide_eq_true (h.syncS x (hcs' x hx))
+  have hrel : releasable nd.seen o4 = true :=
+    List.all_eq_true.2 fun x hx => decide_eq_true (hcar x hx)
   simp only [Model.releaseAll]
   rw [ite_eq_left_of_eq_true _ _ (eq_true hrel)]
   dsimp only
-  have hA : Inv it1 false 4 (Rs R (nd.seen ++ [show P1.Object from o4 k0 cs]))
+  have hA : Inv it1 false 4 (Rs R (nd.seen ++ [show P1.Object from o4]))
       (P1.act nd.st (.propose 1)).1 :=
     h.act_propose0.objs_mono (closure_mono fun x hx => List.mem_append_left _ hx)
-  obtain ⟨h1, h2, h3⟩ := recordOwn_o4 hA hit (fun c hc => h.seen c (hcs' c hc))
-    (parts_mem_closure nd.seen _)
+  obtain ⟨h1, h2, h3⟩ := recordOwn_o4 hA hit (parts_mem_closure nd.seen _)
   exact ⟨h1.addBlock h2 rfl, rfl, h3⟩
 
 theorem releasable_mono {seen l : List P1.Object} {c : P1.Object} (h : releasable seen c = true) :
@@ -176,15 +181,15 @@ noncomputable def Ro (R : Req) (u : Time) : Req :=
 
 /-- Releasing candidates among which is the envelope binding `B1`: the node records its sample. -/
 theorem releaseAll_env {R : Req} {P : Envelope pub1.n}
-    (hP : P.slot = 1 ∧ P.root = B1.root ∧ P.payload = B1.input) {cs' : List (Wire.Object pub1.n)} :
+    (hP : P.slot = 1 ∧ P.root = B1.root ∧ P.payload = B1.input) :
     ∀ (cands : List P1.Object) (nd : Model.Node P1), (∀ c ∈ cands, ObjGood it1 true c) →
       (∀ c ∈ cands, releasable nd.seen c = true) → Inv it1 true 4 (Rs R nd.seen) nd.st →
-      (show P1.Object from oEnv P cs') ∈ cands →
-      (oEnv P cs' ∈ nd.st.seen → ∃ τ, (P, τ) ∈ nd.st.node.ac.envelopes) →
+      (show P1.Object from oEnv P) ∈ cands →
+      (oEnv P ∈ nd.st.seen → ∃ τ, (P, τ) ∈ nd.st.node.ac.envelopes) →
       ∃ u ≤ (4 : Time),
         Inv it1 true 4 (Rs (Ro R u) (releaseAll P1 hash1 (run1.ownKey 0) nd cands).1.seen)
           (releaseAll P1 hash1 (run1.ownKey 0) nd cands).1.st ∧
-        (show P1.Object from oEnv P cs') ∈ (releaseAll P1 hash1 (run1.ownKey 0) nd cands).2 := by
+        (show P1.Object from oEnv P) ∈ (releaseAll P1 hash1 (run1.ownKey 0) nd cands).2 := by
   intro cands
   induction cands with
   | nil => intro _ _ _ _ hm; cases hm
@@ -199,7 +204,7 @@ theorem releaseAll_env {R : Req} {P : Envelope pub1.n}
     have hg' : ∀ c' ∈ cs, ObjGood it1 true c' := fun c' h' => hg c' (List.mem_cons_of_mem _ h')
     have hr' : ∀ c' ∈ cs, releasable (nd.seen ++ [c]) c' = true :=
       fun c' h' => releasable_mono (hr c' (List.mem_cons_of_mem _ h'))
-    by_cases hc : c = oEnv P cs'
+    by_cases hc : c = oEnv P
     · subst hc
       obtain ⟨u, hu, hI⟩ := recordOwn_env hm' hP (hg _ List.mem_cons_self)
         (parts_mem_closure nd.seen _) hsh
@@ -211,21 +216,20 @@ theorem releaseAll_env {R : Req} {P : Envelope pub1.n}
         (hm'.recordOwn (hg c List.mem_cons_self) (parts_mem_closure nd.seen c) (digests_ok c)
           (fun h => by cases h)) hm2
         (hm'.recordOwnSH (hg c List.mem_cons_self) (parts_mem_closure nd.seen c) (digests_ok c)
-          (fun h => by cases h) (o := oEnv P cs') rfl (by
-            change (oEnv P cs').auth = _
-            rw [fin1_eq P.signer]; rfl) (hP.2.1 ▸ blk_root_ne _) hsh)
+          (fun h => by cases h) (o := oEnv P) rfl (by
+            change (oEnv P).auth = _
+            rw [fin1_eq P.signer]; rfl) rfl (hP.2.1 ▸ blk_root_ne _) hsh)
       exact ⟨u, hu, h1, List.mem_cons_of_mem _ h2⟩
 
 /-- The receive duty at time `4` releases the queued envelope and records the own sample. -/
 theorem receive_step {R : Req} {nd : Model.Node P1} (h : Inv it1 true 4 (Rs R nd.seen) nd.st)
-    {P : Envelope pub1.n} {cs' : List (Wire.Object pub1.n)}
-    (hmem : (Model.Msg.data (.ac (.envelope P)), cs') ∈ nd.st.outbox)
+    {P : Envelope pub1.n} (hmem : (Model.Msg.data (.ac (.envelope P)), []) ∈ nd.st.outbox)
     (hP : P.slot = 1 ∧ P.root = B1.root ∧ P.payload = B1.input)
-    (hcs' : cs' = nd.st.seen.filter (fun o => o.auth ≠ .none)) :
+    (hns : oEnv P ∉ nd.st.seen) :
     ∃ u ≤ (4 : Time),
       Inv it1 true 4 (Rs (Ro R u) (run1.dutyStep 0 nd (.receive 4)).1.seen)
         (run1.dutyStep 0 nd (.receive 4)).1.st ∧
-      (show P1.Object from oEnv P cs') ∈ (run1.dutyStep 0 nd (.receive 4)).2 := by
+      (show P1.Object from oEnv P) ∈ (run1.dutyStep 0 nd (.receive 4)).2 := by
   have hsel : ∀ r, run1.ownKey 0 ∈ run1.sel r := fun _ => Finset.mem_univ _
   obtain ⟨hA, -⟩ := h.act_receive
   have hout : (P1.act nd.st (.receive 4)).2 =
@@ -263,7 +267,7 @@ theorem receive_step {R : Req} {nd : Model.Node P1} (h : Inv it1 true 4 (Rs R nd
     rw [ite_eq_left_of_eq_true _ _ (eq_true (hsel _))] at hfa
     cases hfa
     exact List.all_eq_true.2 fun x hx => decide_eq_true (h.syncO _ hm x hx)
-  have hin : (show P1.Object from oEnv P cs') ∈
+  have hin : (show P1.Object from oEnv P) ∈
       run1.signedCandidate 0 (.receive 4) nd.st.outbox := by
     unfold Run.signedCandidate
     rw [ite_eq_left_of_eq_true _ _ (eq_true (hsel _))]
@@ -284,12 +288,9 @@ theorem receive_step {R : Req} {nd : Model.Node P1} (h : Inv it1 true 4 (Rs R nd
     (fun c hc => (hcs c hc).1)
     (fun c hc => (hcs c hc).2) hA hin (fun hm => by
       exfalso
-      change oEnv P cs' ∈ (P1.act nd.st (.receive 4)).1.seen at hm
+      change oEnv P ∈ (P1.act nd.st (.receive 4)).1.seen at hm
       rw [hseen] at hm
-      have hc : oEnv P cs' ∈ nd.st.seen.filter (fun o => o.auth ≠ .none) :=
-        List.mem_filter.2 ⟨hm, decide_eq_true (fun h => by cases h)⟩
-      rw [← hcs'] at hc
-      exact not_mem_carried (oEnv P cs') hc)
+      exact hns hm)
   have hF : OutGood it1 true R (nd.st.forwards.map Family.forwardCandidate) := h.forwards_good
   obtain ⟨h3, -⟩ := Inv.releaseAll (R := Ro R u) (fun h => by cases h) _ _ (hgood _ hF) h1
   exact ⟨u, hu, h3, List.mem_append_left _ h2⟩
@@ -317,11 +318,11 @@ noncomputable def R4 (u : Time) : Req := Ro (Rb R0) u
 
 /-- The tick of time `4`: the node proposes `o4`, releases the envelope binding `B1` and records
 its sample of `B1`'s payload by time `4`. -/
-theorem inv_event4 : ∃ u ≤ (4 : Time), ∃ (P : Envelope pub1.n) (cs cs' : List (Wire.Object pub1.n)),
+theorem inv_event4 : ∃ u ≤ (4 : Time), ∃ P : Envelope pub1.n,
     (P.slot = 1 ∧ P.root = B1.root ∧ P.payload = B1.input) ∧
     Inv it1 true 4 (Rs (R4 u) (run1.stateBefore 5 0).seen) (run1.stateBefore 5 0).st ∧
-    (show P1.Object from o4 k0 cs) ∈ run1.releasesAt 4 ∧
-    (show P1.Object from oEnv P cs') ∈ run1.releasesAt 4 ∧
+    (show P1.Object from o4) ∈ run1.releasesAt 4 ∧
+    (show P1.Object from oEnv P) ∈ run1.releasesAt 4 ∧
     ∀ o ∈ run1.releasesAt 4, ObjGood it1 true o := by
   rw [node_succ 4 (by decide), releasesAt_eq 4 (by decide), tick4_eq]
   dsimp only
@@ -330,9 +331,15 @@ theorem inv_event4 : ∃ u ≤ (4 : Time), ∃ (P : Envelope pub1.n) (cs cs' : L
   have hc : Inv it1 false 4 (Rs R0 nd4.seen) nd4.st := h3.clock (by decide) (fun h => by cases h)
   obtain ⟨h1, g1⟩ := Inv.dutyStep (fun _ => Or.inr rfl) hc (hc.act_tick (fun _ => Or.inr rfl))
   have hit : ItemOK it1 := itemOf_ok h1 (by rw [show L4.time = 4 from h1.now]; decide)
-  obtain ⟨h2, r2, P, cs', hcs', hmem, hP⟩ := propose_step h1 rfl hit
+  have hcar : ∀ o ∈ Wire.carried k0 it1 none,
+      o ∈ closure (run1.dutyStep 0 nd4 (.tick 4)).1.seen := by
+    have hseen := propose_carried_seen (r := R1) run1_valid (evs_get 4 (by decide))
+      (ds₁ := [.tick 4]) duties4
+    exact fun o ho => h1.syncS o
+      (hseen _ (by erw [act_propose_eq h1.rt hit]; exact List.mem_singleton_self _) o ho)
+  obtain ⟨h2, r2, hns, P, hmem, hP⟩ := propose_step h1 rfl hit hcar
   obtain ⟨-, g3⟩ := Inv.dutyStep (fun h => by cases h) h2 h2.act_receive
-  obtain ⟨u, hu, h3', r3⟩ := receive_step h2 hmem hP hcs'
+  obtain ⟨u, hu, h3', r3⟩ := receive_step h2 hmem hP (hns P)
   obtain ⟨h4, g4⟩ := Inv.dutyStep (fun h => by cases h) h3' h3'.act_release
   obtain ⟨h5, g5⟩ := Inv.dutyStep (fun h => by cases h) h4 h4.act_attest
   obtain ⟨h6, g6⟩ := Inv.dutyStep (fun h => by cases h) h5 h5.act_retry
@@ -342,9 +349,8 @@ theorem inv_event4 : ∃ u ≤ (4 : Time), ∃ (P : Envelope pub1.n) (cs cs' : L
     rw [r2]
     intro o ho
     obtain rfl : o = _ := List.mem_singleton.1 ho
-    exact objGood_mk ⟨rfl, rfl⟩ (fun c hc => (h1.seen c (List.mem_filter.1 hc).1).mono)
-  refine ⟨u, hu, P, (run1.dutyStep 0 nd4 (.tick 4)).1.st.seen.filter (fun o => o.auth ≠ .none), cs',
-    hP, h7, ?_, ?_, ?_⟩
+    exact objGood_mk ⟨rfl, rfl⟩ (carried_good hit)
+  refine ⟨u, hu, P, hP, h7, ?_, ?_, ?_⟩
   · refine List.mem_append_left _ ?_
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_left _
