@@ -540,6 +540,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.FinalMo
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Nested
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.NonFraming
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Realizable
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.RegimeProofs
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.StockRegimes
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Agree
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Batch
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Correct
@@ -1801,6 +1803,7 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CountedCrossing
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Crossing
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Finality
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.FinalizedComparable
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.FrameLag
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.FrameWindow
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Geo

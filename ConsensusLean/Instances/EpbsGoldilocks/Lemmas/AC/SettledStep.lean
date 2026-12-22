@@ -458,8 +458,100 @@ theorem good_of_sett_same {L U : Local ep p} (hs : Sett L) (h : OB L) (hk : U.ke
 theorem ingest_step {L : Local ep p} (hn : AC.NodeChain L.node) (hh : Headers L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) :
     Mono L (ingest L o ds) ∧ (Good L → Good (ingest L o ds)) := by
-  -- STUB M3
-  sorry
+  classical
+  have same : ∀ U : Local ep p, U.key = L.key → U.time = L.time → U.node = L.node →
+      U.released = L.released → U.offered = L.offered → U.reservations = L.reservations →
+      U.outbox = L.outbox → Mono L U ∧ (Good L → Good U) := by
+    intro U hk ht hnd hr hof hres ho
+    refine ⟨⟨hk, ht, hr ▸ fun _ h => h, by rw [hnd], ⟨[], by rw [hnd]; rfl⟩,
+      fun h => by rw [hnd]; exact h⟩, fun hg => ?_⟩
+    exact (hg.of_same hk ht (by rw [hnd]) (by rw [hnd]) hr hof hres ho).2
+  unfold ingest
+  dsimp only
+  split
+  · exact same L rfl rfl rfl rfl rfl rfl rfl
+  split
+  · exact same L rfl rfl rfl rfl rfl rfl rfl
+  split
+  · exact same L rfl rfl rfl rfl rfl rfl rfl
+  split
+  · exact same _ rfl rfl rfl rfl rfl rfl rfl
+  let L' : Local ep p := { L with seen := o :: L.seen }
+  have hL' := same L' rfl rfl rfl rfl rfl rfl rfl
+  split
+  · rename_i m hm
+    split
+    · let L₁ : Local ep p :=
+        {L' with relay := if (∀ x, m ≠ Message.observation x) then o :: L.relay else L.relay}
+      have h₁ := same L₁ rfl rfl rfl rfl rfl rfl rfl
+      have hh₁ : Headers L₁ := hh.of_eq rfl rfl
+      obtain ⟨hm₂, hs₂, ho₂⟩ := message_step (L := L₁) hn hh₁ (some o) m
+      refine ⟨h₁.1.trans hm₂, fun hg => ⟨Or.inr hs₂, ho₂ (h₁.2 hg).2⟩⟩
+    · exact hL'
+  · split
+    · rename_i a _ _
+      have h₁ := same {L' with relay := o :: L.relay} rfl rfl rfl rfl rfl rfl rfl
+      obtain ⟨hm₂, hg₂⟩ := attestation_step (L := {L' with relay := o :: L.relay}) hn a
+      exact ⟨h₁.1.trans hm₂, fun hg => hg₂ (h₁.2 hg)⟩
+    · exact hL'
+  · exact hL'
+  · rename_i i hi
+    split
+    · rename_i k s dg ha hd
+      split
+      · rename_i hguard
+        let B := i.beacon ep.genesisRoot dg k
+        let held := i.header.heads.held.filter fun v => v.slot + 1 = s
+        let dec := Function.update L.node.ac.declarations B.root
+          (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)
+        let U₀ : Local ep p := { L' with
+          node := {L.node with ac := {L.node.ac with declarations := dec}} }
+        have hroot : L.node.fg.blocks B.root = none := Option.isNone_iff_eq_none.mp hguard.1
+        have hd₀ := declare_step (L := L') (hh.of_eq rfl rfl) B.root hroot
+          ⟨held, i.header.heads.support ∩ held⟩
+        have hn₀ : AC.NodeChain U₀.node := AC.nodeChain_keep hn rfl rfl
+        have hh₀ : Headers U₀ := hh.of_eq rfl rfl
+        have hbind : ∀ Q ∈ U₀.node.fg.tree, B.parent = some Q.root →
+            B.acPayload.parentPayload = none ∨
+              B.acPayload.parentPayload = some Q.acPayload.bid.digest := by
+          intro Q hQ hpar
+          obtain ⟨P, -, hP, hpp, -⟩ := hguard.2.2.2.1
+          have hQr : Q.root = parentRoot ep.genesisRoot i.parent :=
+            (Option.some.inj hpar).symm
+          have hQb : U₀.node.fg.blocks Q.root = some Q := hQ
+          rw [hQr] at hQb
+          obtain rfl : Q = P := Option.some.inj (hQb.symm.trans hP)
+          exact hpp
+        have hb := block_step (L := U₀) hn₀ hh₀ (some o) B hbind
+        let W := publish U₀ (some o) (Goldilocks.Node.onBlock U₀.key U₀.node U₀.time B)
+        change Mono L (if W.node.fg.blocks B.root = some B then _ else W) ∧
+          (Good L → Good (if W.node.fg.blocks B.root = some B then _ else W))
+        rcases hb with ⟨hnd, hob⟩ | ⟨hmW, hsW, hoW⟩
+        · have hne : ¬ W.node.fg.blocks B.root = some B := by
+            change ¬ (publish U₀ (some o) _).node.fg.blocks B.root = some B
+            rw [publish_node]
+            change ¬ (Goldilocks.Node.onBlock U₀.key U₀.node U₀.time B).1.fg.blocks B.root = some B
+            have : (Goldilocks.Node.onBlock U₀.key U₀.node U₀.time B).1 = U₀.node := hnd
+            rw [this]
+            change ¬ L.node.fg.blocks B.root = some B
+            rw [hroot]; exact nofun
+          simp only [hne, ↓reduceIte]
+          have hW : Good U₀ → Mono U₀ W ∧ Good W := fun hg =>
+            hg.of_same (U := W) rfl rfl (by rw [hnd]) (by rw [hnd]) rfl rfl rfl hob
+          have hmW : Mono U₀ W := by
+            refine ⟨rfl, rfl, fun _ h => h, ?_, ⟨[], ?_⟩, fun h => ?_⟩
+            · rw [hnd]
+            · rw [hnd]; rfl
+            · rw [hnd]; exact h
+          exact ⟨hL'.1.trans (hd₀.1.trans hmW), fun hg => (hW (hd₀.2 (hL'.2 hg))).2⟩
+        · have hmm : Mono L W := hL'.1.trans (hd₀.1.trans hmW)
+          have hgW : Good L → Good W := fun hg => ⟨Or.inr hsW, hoW (hd₀.2 (hL'.2 hg)).2⟩
+          split
+          · refine ⟨hmm.trans ⟨rfl, rfl, fun _ h => h, fun _ h => h, ⟨[], rfl⟩, id⟩,
+              fun hg => (good_of_sett_same hsW (hgW hg).2 ?_ ?_ ?_ ?_ ?_).2⟩ <;> rfl
+          · exact ⟨hmm, hgW⟩
+      · exact hL'
+    · exact hL'
 
 /-! ## Composite steps
 
