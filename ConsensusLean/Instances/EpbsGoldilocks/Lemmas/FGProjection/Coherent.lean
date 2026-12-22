@@ -55,18 +55,6 @@ theorem final_root_injOn (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem 
   · exact absurd (he.trans (by rw [hC']; rfl)) (hg B hB')
   · exact wire_proposal_unique r hv hnc hB' hC' he
 
-/-- A block of the honest trees is genesis or a wire proposal of the run. -/
-theorem honest_block_prov {B : Beacon (Fintype.card V)}
-    (hB : B ∈ (runTrace r.2 hn).HonestBlocksAt (honestAt r.2)) :
-    B = (sp ep r.1 hn).toParams.genesisBlock (epbsAC (sp ep r.1 hn)).genesisPayload ∨
-      WireProposal ep r B := by
-  obtain ⟨y, i, t, -, -, -, hB⟩ := hB
-  have hB' : B ∈ ((runTrace r.2 hn).projFG.store y i).tree := by
-    change B ∈ ((runTrace r.2 hn).projFG.state y i).1.tree
-    rw [projFG_state r.2 hn y i]
-    exact hB
-  exact final_block_prov r hn (fg_tree_final r.2 hn y i hB')
-
 /-- **Coherence.** Roots are injective on the honest blocks, and slots increase along their
 parent edges. -/
 theorem fg_coherent (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r) :

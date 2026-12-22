@@ -41,20 +41,6 @@ theorem mem_tree_of_frame {ini} (hrun : GoldilocksRun proposer dg H tr ini)
   rw [Compose.frame_of_projAC hrun hy hc] at hB
   exact hB.1
 
-/-- The stored block of a fast-lock write is in the writer's FG tree, below its selection. -/
-theorem storedFastLock_mem (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr)
-    {x : Fin sp.n} (hx : x ∈ H) {i s : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}
-    {CV : Set (AC.Vote sp.n)} (h : Compose.StoredFastLockAt tr x i s B CV) :
-    B ∈ (tr.state x i).fg.tree ∧ ∃ D, AC.FastLockAt tr.projAC x i s D CV ∧
-      Anc (tr.HonestBlocks H) B D := by
-  unfold Compose.StoredFastLockAt at h
-  obtain ⟨ℓ, D, hc, hfl, rfl⟩ := h
-  have hr := (Compose.goldilocks_ac_projection_from hrun hnc).localRun
-  obtain ⟨hΦ, hΦU⟩ := AC.frameIn_of_callAt hr hx hc
-  obtain ⟨hvt, hva⟩ := AC.viableAncestor_anc hΦ (fastLockAt_frame_mem hfl hc)
-  exact ⟨mem_tree_of_frame hrun hx hc hvt, D, hfl, hva.mono hΦU⟩
-
 /-- **A fast-lock write is joined** (run level): `JoinedAt` at the write's time. -/
 theorem joinedAt_of_fastLockAt {ini} (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr)

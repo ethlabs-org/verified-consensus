@@ -1,8 +1,9 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.WriteBlockViable
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OptimisticWriteInputs
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointRun
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusNoSplit
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Attest
@@ -63,16 +64,6 @@ def EarlyAttestLocksOld (r : (epbsSystem ep V).Run) (C : Beacon (Fintype.card V)
     ∀ pre post, (Model.protoOf (epbsFamily ep) r.1).duties t = pre ++ .attest :: post →
     ∀ l ∈ (Family.tickPre r w j t pre).1.st.node.ac.locks, l.fast = true →
       l.slot < C.slot ∨ RootsComparable r l.target.root C.root
-
-theorem earlyAttestLocksOld_iff {C : Beacon (Fintype.card V)} {k : Nat} :
-    EarlyAttestLocksOld r C k ↔
-    ∀ j < k, ∀ w t o, r.2.SendsAt w j t → o ∈ r.2.releasesAt j →
-      ∀ a : Goldilocks.FG.Att (Fintype.card V), o.msg = .data (.fg a) →
-      r.2.point.HonestAt w r.2.horizon →
-      ∀ pre post, (Model.protoOf (epbsFamily ep) r.1).duties t = pre ++ .attest :: post →
-      ∀ l ∈ (Family.tickPre r w j t pre).1.st.node.ac.locks, l.fast = true →
-        l.slot < C.slot ∨ RootsComparable r l.target.root C.root :=
-  Iff.rfl
 
 /-- **`hTL`: honest attestations before the write's cut name blocks on `C`'s line.** Each honest
 attestation above the reset height released before cut `k` is sourced by the attester's high fast

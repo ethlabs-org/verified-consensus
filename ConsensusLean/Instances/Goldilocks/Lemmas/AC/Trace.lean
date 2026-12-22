@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.RelTrace
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.VoteBranch
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.HandlerFields
 import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Ancestry
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -717,23 +718,18 @@ private theorem tryVote_voteStep {L : Set Lock} (self : Fin sp.n) (A : ACState s
     (Φ : Frm sp.n FGP)
     (t : Time) :
     VoteStep A (tryVoteWithM sp wm self L A Φ t).1 (tryVoteWithM sp wm self L A Φ t).2 t := by
-  unfold tryVoteWithM tryVoteWith
-  dsimp only
-  split_ifs with h₁ h₂
-  all_goals try exact VoteStep.refl A t
-  all_goals
-    try exact ⟨rfl, Or.inr rfl, by simp, fun _ h => absurd h List.not_mem_nil⟩
-  all_goals
-    simp only [not_or, not_not, not_lt] at h₁
-    obtain ⟨hj, hv, -⟩ := h₁
-    have k₁ := fun A₁ v => ((optimistic_keeps (admitVote sp A₁ t v) Φ t).1.trans
-      (admitVote_keeps A₁ t v).1)
-    have k₂ := fun A₁ v => ((optimistic_keeps (admitVote sp A₁ t v) Φ t).2.trans
-      (admitVote_keeps A₁ t v).2)
-    refine ⟨k₂ _ _, Or.inr (k₁ _ _), by simp, fun e he => ?_⟩
-    rw [List.mem_singleton] at he
-    subst he
-    exact ⟨rfl, hj, hv, k₁ _ _⟩
+  refine tryVoteWith_ind (P := fun r => VoteStep A r.1 r.2 t) (VoteStep.refl A t)
+    (fun _ _ => ⟨votePoint_restartTime _ _ _, Or.inr (votePoint_votedSlot _ _ _), by simp,
+      fun _ h => absurd h List.not_mem_nil⟩) fun h _ => ?_
+  have k := (optimistic_keeps (admitVote sp (votePoint sp L A (sp.slot t)) t
+    (ownVote sp self (votePoint sp L A (sp.slot t)) Φ t).msg) Φ t)
+  have k' := (admitVote_keeps (votePoint sp L A (sp.slot t)) t
+    (ownVote sp self (votePoint sp L A (sp.slot t)) Φ t).msg)
+  have hv := (k.1.trans k'.1).trans (votePoint_votedSlot L A (sp.slot t))
+  refine ⟨(k.2.trans k'.2).trans (votePoint_restartTime _ _ _), Or.inr hv, by simp,
+    fun e he => ?_⟩
+  obtain rfl := List.mem_singleton.1 he
+  exact ⟨by simp, h.joined, h.not_voted, hv⟩
 
 private theorem acOnMessage_voteStep {L : Set Lock} (self : Fin sp.n) (A : ACState sp.n) (Φ : Frm
     sp.n FGP)

@@ -9,6 +9,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.HandlerFields
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.CommitteeSelection
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeInventorySchedule
 public import Mathlib.Tactic.LinearCombination
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -84,24 +85,16 @@ private theorem VoteStep.post {A A' A'' : ACState sp.n} {es : List (AC.Em sp FGP
 
 private theorem tryVote_voteStep (self : Fin sp.n) (A : ACState sp.n) (Φ : AC.Frm sp.n FGP)
     (t : Time) : VoteStep A (AC.tryVote sp self A Φ t).1 (AC.tryVote sp self A Φ t).2 t := by
-  unfold AC.tryVote
-  dsimp only
-  split_ifs with h₁ h₂
-  · exact VoteStep.refl A t
-  all_goals try exact VoteStep.refl A t
-  all_goals
-    try exact ⟨rfl, Or.inr rfl, by simp, fun _ h => absurd h List.not_mem_nil⟩
-  all_goals
-    simp only [not_or, not_not, not_lt] at h₁
-    obtain ⟨hj, hv, -⟩ := h₁
-    have k₁ := fun A₁ v => ((optimistic_keeps (AC.admitVote sp A₁ t v) Φ t).1.trans
-      (admitVote_keeps A₁ t v).1)
-    have k₂ := fun A₁ v => ((optimistic_keeps (AC.admitVote sp A₁ t v) Φ t).2.trans
-      (admitVote_keeps A₁ t v).2)
-    refine ⟨k₂ _ _, Or.inr (k₁ _ _), by simp, fun e he => ?_⟩
-    rw [List.mem_singleton] at he
-    subst he
-    exact ⟨hj, hv, k₁ _ _⟩
+  refine AC.tryVote_ind (P := fun r => VoteStep A r.1 r.2 t) (VoteStep.refl A t)
+    (fun _ _ _ _ => ⟨AC.votePoint_restartTime _ _ _, Or.inr (AC.votePoint_votedSlot _ _ _),
+      by simp, fun _ h => absurd h List.not_mem_nil⟩) fun L _ h _ => ?_
+  have k := optimistic_keeps (AC.admitVote sp (AC.votePoint sp L A (sp.slot t)) t
+    (AC.ownVote sp self (AC.votePoint sp L A (sp.slot t)) Φ t).msg) Φ t
+  have k' := admitVote_keeps (AC.votePoint sp L A (sp.slot t)) t
+    (AC.ownVote sp self (AC.votePoint sp L A (sp.slot t)) Φ t).msg
+  have hv := (k.1.trans k'.1).trans (AC.votePoint_votedSlot L A (sp.slot t))
+  exact ⟨(k.2.trans k'.2).trans (AC.votePoint_restartTime _ _ _), Or.inr hv, by simp,
+    fun _ _ => ⟨h.joined, h.not_voted, hv⟩⟩
 
 private theorem acOnBlock_voteStep (self : Fin sp.n) (A : ACState sp.n) (Φ : AC.Frm sp.n FGP)
     (t : Time) (B : AC.Blk sp.n FGP) :

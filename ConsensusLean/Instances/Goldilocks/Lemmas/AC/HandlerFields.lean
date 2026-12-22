@@ -6,6 +6,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.RestartStamp
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Restart
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -184,17 +185,10 @@ theorem trace_mayVote_stock {H : Set (Fin sp.n)}
 /-- **The emission gate.** `try_vote` emits only a vote of a slot its state may vote in. -/
 private theorem tryVote_emits_mayVote (self : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FGP)
     (t : Time) : ∀ e ∈ (tryVote sp self A Φ t).2, A.mayVote e.msg.slot = true := by
-  unfold tryVote
-  lift_lets
-  extract_lets s V A₁ dom H A₂ vote A₃
-  split_ifs with h₁ h₂ h₃
-  · simp
-  · simp
-  · intro e he
-    rw [List.mem_singleton] at he
-    subst he
-    exact h₃
-  · simp
+  refine tryVote_ind (P := fun r => ∀ e ∈ r.2, A.mayVote e.msg.slot = true)
+    (by simp) (by simp) fun L _ _ hm e he => ?_
+  obtain rfl := List.mem_singleton.1 he
+  simpa using hm
 
 /-- Every vote emitted by `ac_on_block` is of a slot that the input state may vote in. -/
 private theorem acOnBlock_emits_mayVote (self : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FGP)

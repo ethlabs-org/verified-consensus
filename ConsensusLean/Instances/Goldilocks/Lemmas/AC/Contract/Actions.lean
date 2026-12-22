@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Frame
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Locks
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Tree
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -161,13 +162,17 @@ theorem tryVote_state (self : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FGP) (
     B = { A with
       votedSlot := B.votedSlot, locks := B.locks,
       latestConfirmed := B.latestConfirmed, entries := B.entries } := by
-  unfold tryVote
+  have hp (L) : votePoint sp L A (sp.slot t) = { A with
+      votedSlot := (votePoint sp L A (sp.slot t)).votedSlot
+      locks := (votePoint sp L A (sp.slot t)).locks } := by
+    rw [votePoint_eq]; split <;> rfl
+  refine tryVote_ind (P := fun r => r.1 = { A with
+    votedSlot := r.1.votedSlot, locks := r.1.locks,
+    latestConfirmed := r.1.latestConfirmed, entries := r.1.entries }) rfl
+    (fun L _ _ _ => (hp L).trans (by simp)) fun L _ _ _ => ?_
   dsimp only
-  split_ifs <;> try rfl
-  all_goals
-    dsimp only
-    unfold optimisticConfirmation
-    split <;> (try rw [updateLatestConfirmed_state]) <;> rw [admitVote_state]
+  unfold optimisticConfirmation
+  split <;> (try rw [updateLatestConfirmed_state]) <;> rw [admitVote_state, hp L]
 
 /-- A tick writes only the fields of the voting and confirmation phases. -/
 theorem acOnTick_state (self : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :

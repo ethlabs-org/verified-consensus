@@ -46,19 +46,6 @@ theorem GoldilocksRunWith.upTo {law : OnBlockLaw sp.toParams (Payload sp.n)}
     genesis_root_ok := h.genesis_root_ok
     vstart := h.vstart }
 
-/-- A selected-law store invariant holds at every honest held-state observation. -/
-theorem _root_.Consensus.Goldilocks.Healing.Growing.fg_reachable_atWith
-    {law : OnBlockLaw sp.toParams (Payload sp.n)}
-    {labels : RunTrace.EventLabels (goldilocksNode sp)}
-    {ini : Fin sp.n → (goldilocksNode sp).State}
-    {ownOrigin : Fin sp.n → Nat → (goldilocksNode sp).Blk → Prop}
-    (hrun : Growing.GoldilocksRunWith law labels proposer dg H tr ini ownOrigin)
-    {y : Fin sp.n} {i : Nat} {t : Time} (ht : 0 ≤ t)
-    (hle : ∀ k < i, tr.time k ≤ t) (hy : y ∈ H t) :
-    law.reachable (goldilocksNode sp).genesisPayload (tr.state y i).fg := by
-  have h := Compose.fg_reachableWith (hrun.upTo ht).toLocalRun hy i
-  rwa [Trace.upTo_state tr y hle] at h
-
 /-- **Retention.** The prefix through `d` of a run under growing faults is a static run for the
 validators honest at `d` (`0 ≤ d`: they were honest at the start), from the same starts. -/
 theorem GoldilocksRun.upTo {ini : Fin sp.n → (goldilocksNode sp).State}

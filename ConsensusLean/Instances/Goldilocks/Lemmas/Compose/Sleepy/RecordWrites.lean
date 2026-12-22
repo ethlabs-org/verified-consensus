@@ -28,6 +28,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transport
 import ConsensusLean.Lemmas.Tactic.Linarith
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.Service
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -113,30 +114,13 @@ theorem writes_tryVote (x : Fin sp.n) (A : AC.ACState sp.n) (Φ : AC.Frm sp.n FG
     Writes Φ (fun B => ∃ e ∈ (AC.tryVote sp x A Φ t).2,
         AC.optimisticSelect sp (AC.admitVote sp e.readPoint t e.msg) Φ t = some B)
       A.latestConfirmed (AC.tryVote sp x A Φ t).1.latestConfirmed := by
-  unfold AC.tryVote
-  dsimp only
-  by_cases h₁ : ¬ AC.joined sp A t ∨ A.votedSlot = sp.slot t ∨ sp.ts (sp.slot t) + sp.Δ < t
-  · rw [ite_eq_left h₁]
-    exact .refl
-  rw [ite_eq_right h₁]
-  by_cases h₂ : t < sp.ts (sp.slot t) + sp.Δ ∧ (sp.slot t = 0 ∨
-      (AC.getHead sp
-        (if 0 < sp.slot t then { A with locks := (AC.unlock sp A.locks Φ t ((sp.slot t : Int) - 1)
-            (AC.mergedVoteView sp A Φ (sp.slot t))) } else A)
-        Φ t (Φ.viableTree (AC.voteDomain sp
-          (if 0 < sp.slot t then { A with locks := (AC.unlock sp A.locks Φ t ((sp.slot t : Int) - 1)
-              (AC.mergedVoteView sp A Φ (sp.slot t))) } else A) Φ (sp.slot t)))
-        (AC.mergedVoteView sp A Φ (sp.slot t)) ((sp.slot t : Int) - 1)).slot ≠ sp.slot t)
-  · rw [ite_eq_left h₂]
-    exact .refl
-  rw [ite_eq_right h₂]
-  by_cases hm : A.mayVote (sp.slot t) = true
-  · simp only [hm, ite_true]
-    refine (writes_optimistic _ Φ t ?_).mono fun B hB => ⟨_, List.mem_singleton_self _, hB⟩
-    rw [admitVote_latestConfirmed]
-    split_ifs <;> rfl
-  · simp only [hm, Bool.false_eq_true, ite_false]
-    split_ifs <;> exact Writes.of_eq rfl
+  refine AC.tryVote_ind (P := fun r => Writes Φ (fun B => ∃ e ∈ r.2,
+    AC.optimisticSelect sp (AC.admitVote sp e.readPoint t e.msg) Φ t = some B)
+      A.latestConfirmed r.1.latestConfirmed) .refl
+    (fun _ _ _ _ => Writes.of_eq (AC.votePoint_latestConfirmed _ _ _)) fun L _ _ _ => ?_
+  refine (writes_optimistic _ Φ t ?_).mono fun B hB =>
+    ⟨_, List.mem_singleton_self _, by rwa [AC.ownVote_readPoint]⟩
+  rw [admitVote_latestConfirmed, AC.votePoint_latestConfirmed]
 
 theorem writes_updateConfirmation (A : AC.ACState sp.n) (Φ : AC.Frm sp.n FGP) (t : Time)
     (s : Nat) :
@@ -345,11 +329,6 @@ theorem RecLock.keep {Φ : AC.Frm sp.n FGP} (hΦ : FrameOK Φ) {t : Time} {r₀ 
     exact Or.inr ⟨C, hC, hr.trans hCr, Or.inr ⟨hopt, e, he, hk _ hl ⟨Nat.le_succ _,
       (Nat.le_add_right _ 2).trans he, _, hva, rfl, hcan.symm⟩⟩⟩
 
-theorem ulc_rec (A : AC.ACState sp.n) (Φ : AC.Frm sp.n FGP) (C : AC.Blk sp.n FGP) :
-    (AC.updateLatestConfirmed sp A Φ C).latestConfirmed = A.latestConfirmed ∨
-      (AC.updateLatestConfirmed sp A Φ C).latestConfirmed = C.root := by
-  exact AC.updateLatestConfirmed_mem A Φ C
-
 theorem RecLock.write {Φ : AC.Frm sp.n FGP} (hΦ : FrameOK Φ) {t : Time} {r₀ : Nat}
     {Res Opt : AC.Blk sp.n FGP → Prop} {A A' : AC.ACState sp.n}
     (h : RecLock Φ t r₀ Res Opt A) (hk : KeepAll Φ t A A') {C : AC.Blk sp.n FGP}
@@ -410,49 +389,29 @@ theorem reclock_tryVote {Φ : AC.Frm sp.n FGP} (hΦ : FrameOK Φ) {t : Time} {r�
       RecLock Φ t r₀ Res (fun B => Opt B ∨ ∃ e ∈ (AC.tryVote sp x A Φ t).2,
           AC.optimisticSelect sp (AC.admitVote sp e.readPoint t e.msg) Φ t = some B)
         (AC.tryVote sp x A Φ t).1 := by
-  unfold AC.tryVote
-  dsimp only
-  by_cases h₁ : ¬ AC.joined sp A t ∨ A.votedSlot = sp.slot t ∨ sp.ts (sp.slot t) + sp.Δ < t
-  · rw [ite_eq_left h₁]
-    exact ⟨KeepAll.of_eq rfl, h.mono (fun _ h => h) fun _ h => Or.inl h⟩
-  rw [ite_eq_right h₁]
-  by_cases h₂ : t < sp.ts (sp.slot t) + sp.Δ ∧ (sp.slot t = 0 ∨
-      (AC.getHead sp
-        (if 0 < sp.slot t then { A with locks := (AC.unlock sp A.locks Φ t ((sp.slot t : Int) - 1)
-            (AC.mergedVoteView sp A Φ (sp.slot t))) } else A)
-        Φ t (Φ.viableTree (AC.voteDomain sp
-          (if 0 < sp.slot t then { A with locks := (AC.unlock sp A.locks Φ t ((sp.slot t : Int) - 1)
-              (AC.mergedVoteView sp A Φ (sp.slot t))) } else A) Φ (sp.slot t)))
-        (AC.mergedVoteView sp A Φ (sp.slot t)) ((sp.slot t : Int) - 1)).slot ≠ sp.slot t)
-  · rw [ite_eq_left h₂]
-    exact ⟨KeepAll.of_eq rfl, h.mono (fun _ h => h) fun _ h => Or.inl h⟩
-  rw [ite_eq_right h₂]
-  by_cases h₃ : 0 < sp.slot t
-  · rw [ite_eq_left h₃]
-    by_cases hm : A.mayVote (sp.slot t) = true
-    · simp only [hm, ite_true]
-      refine (reclock_opt_admit hΦ h ?_ ?_ _ ?_).imp id fun hr => hr.mono
-        (fun _ h => h) fun B h => h.imp_right fun h => ⟨_, List.mem_singleton_self _, h⟩
-      · exact keepAll_unlock hΦ rfl
-      · rfl
-      · rintro _ ⟨l, ⟨l₀, hl₀, B, hB, hr, ht, rfl⟩, hs, B₁, hB₁, hr₁, rfl⟩
-        have := hcap l₀ hl₀
-        split_ifs <;> exact this
-    · simp only [hm, Bool.false_eq_true, ite_false]
-      refine ⟨keepAll_unlock hΦ rfl, RecLock.mono ?_ (fun _ h => h) fun _ h => Or.inl h⟩
-      exact h.keep hΦ (keepAll_unlock hΦ rfl) rfl
-  · rw [ite_eq_right h₃]
-    by_cases hm : A.mayVote (sp.slot t) = true
-    · simp only [hm, ite_true]
-      refine (reclock_opt_admit hΦ h ?_ ?_ _ ?_).imp id fun hr => hr.mono
-        (fun _ h => h) fun B h => h.imp_right fun h => ⟨_, List.mem_singleton_self _, h⟩
-      · exact KeepAll.of_eq rfl
-      · rfl
-      · exact hcap
-    · simp only [hm, Bool.false_eq_true, ite_false]
-      exact ⟨KeepAll.of_eq rfl,
-        (h.keep hΦ (KeepAll.of_eq rfl) rfl).mono
-          (fun _ h => h) fun _ h => Or.inl h⟩
+  have hp {L} (hL : L = AC.unlock sp A.locks Φ t ((sp.slot t : Int) - 1)
+      (AC.mergedVoteView sp A Φ (sp.slot t))) :
+      KeepAll Φ t A (AC.votePoint sp L A (sp.slot t)) ∧
+        ∀ l ∈ (AC.votePoint sp L A (sp.slot t)).locks, l.expiry ≤ l.slot + sp.k := by
+    by_cases h₃ : 0 < sp.slot t
+    · refine ⟨keepAll_unlock hΦ (((AC.votePoint_locks _ _ _).trans (ite_eq_left h₃)).trans hL), ?_⟩
+      rw [AC.votePoint_locks, ite_eq_left h₃, hL]
+      rintro _ ⟨l, ⟨l₀, hl₀, B, hB, hr, ht, rfl⟩, hs, B₁, hB₁, hr₁, rfl⟩
+      have := hcap l₀ hl₀
+      split_ifs <;> exact this
+    · exact ⟨KeepAll.of_eq (by simp [h₃]), by simpa [h₃] using hcap⟩
+  have wait : KeepAll Φ t A A ∧ RecLock Φ t r₀ Res (fun B => Opt B ∨
+      ∃ e ∈ ([] : List (AC.Em sp FGP)),
+        AC.optimisticSelect sp (AC.admitVote sp e.readPoint t e.msg) Φ t = some B) A :=
+    ⟨KeepAll.of_eq rfl, h.mono (fun _ h => h) fun _ h => Or.inl h⟩
+  refine AC.tryVote_ind (P := fun r => KeepAll Φ t A r.1 ∧
+    RecLock Φ t r₀ Res (fun B => Opt B ∨ ∃ e ∈ r.2,
+      AC.optimisticSelect sp (AC.admitVote sp e.readPoint t e.msg) Φ t = some B) r.1) wait
+    (fun _ hL _ _ => ⟨(hp hL).1, (h.keep hΦ (hp hL).1 (AC.votePoint_latestConfirmed _ _ _)).mono
+      (fun _ h => h) fun _ h => Or.inl h⟩) fun _ hL _ _ => ?_
+  exact (reclock_opt_admit hΦ h (hp hL).1 (AC.votePoint_latestConfirmed _ _ _) _ (hp hL).2).imp id
+    fun hr => hr.mono (fun _ h => h) fun B h => h.imp_right fun h =>
+      ⟨_, List.mem_singleton_self _, by rwa [AC.ownVote_readPoint]⟩
 
 theorem reclock_update {Φ : AC.Frm sp.n FGP} (hΦ : FrameOK Φ) {t : Time} {r₀ : Nat}
     {Res Opt : AC.Blk sp.n FGP → Prop} {A : AC.ACState sp.n} (h : RecLock Φ t r₀ Res Opt A)

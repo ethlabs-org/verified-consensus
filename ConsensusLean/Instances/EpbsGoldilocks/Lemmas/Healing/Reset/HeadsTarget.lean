@@ -66,62 +66,6 @@ theorem currentSlotPending_iff : CurrentSlotPending r ↔
       T ∈ (Reads.atCut r (r.2.key a.signer) (j + 1)).node.fg.tree → T.root = a.target.root →
       T.slot = a.slot → a.target.status = .pending := Iff.rfl
 
-/-- **Named input (B, `deadline_walk_of_proposer_replay`): a deadline cast of `Q`'s slot targets
-`⟨Q, PENDING⟩`.** Every honest HEAD of `Q`'s slot recorded by a tally read at `ts(Q.slot) + Δ`
-targets the proposal (the second conjunct of `DeadlineReplay`). -/
-def DeadlineCastsTarget (r : (epbsSystem ep V).Run) (Q : Beacon (Fintype.card V)) : Prop :=
-  ∀ v j (q : Tally (Fintype.card V)) (h : HeadVote (Fintype.card V)),
-    q ∈ Reads.talliesAt r v j → q.emittedHead = some h → h.slot = Q.slot →
-    r.2.point.HonestAt v q.time → q.time = slotStart r Q.slot + r.1.ΔAC →
-    h.target = ⟨Q.root, .pending⟩
-
-theorem deadlineCastsTarget_iff {Q : Beacon (Fintype.card V)} : DeadlineCastsTarget r Q ↔
-    ∀ v j (q : Tally (Fintype.card V)) (h : HeadVote (Fintype.card V)),
-      q ∈ Reads.talliesAt r v j → q.emittedHead = some h → h.slot = Q.slot →
-      r.2.point.HonestAt v q.time → q.time = slotStart r Q.slot + r.1.ΔAC →
-      h.target = ⟨Q.root, .pending⟩ := Iff.rfl
-
-/-- **Honest HEADs of an honest proposal's slot target it** (the warm-proposal HEAD unanimity),
-from the early-cast and deadline-cast inputs. No synchrony is used beyond the inputs: a HEAD of
-slot `s` is cast by `ts(s) + Δ`, and the proposer is honest then. -/
-theorem honest_heads_target_proposal (hv : (epbsSystem ep V).Valid r) {i : Nat}
-    {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hpos : 0 < Q.slot)
-    (hearly : EarlyCastSlot r) (hpend : CurrentSlotPending r) (hdl : DeadlineCastsTarget r Q) :
-    HeadsTargetProposal r Q := by
-  intro a j hE has
-  obtain ⟨q, hq, hqa, hah⟩ := emittedAt_iff.mp hE
-  obtain ⟨A, -, hs, hle, -⟩ := walkInput_of_head_cast r hv hq hqa
-  have hsQ : (Family.params (Reads.atCut r (r.2.key a.signer) j)).slot q.time = Q.slot :=
-    hs.symm.trans has
-  have hdead : (Family.params (Reads.atCut r (r.2.key a.signer) j)).ts Q.slot +
-      (Family.params (Reads.atCut r (r.2.key a.signer) j)).Δ = slotStart r Q.slot + r.1.ΔAC := by
-    rfl
-  rcases hle.lt_or_eq with hlt | heq
-  · obtain ⟨T, hT, hTr, hTs⟩ := hearly _ j q a hq hqa hlt
-    obtain ⟨s, hs1⟩ : ∃ s, Q.slot = s + 1 := ⟨Q.slot - 1, by omega⟩
-    have hqt : q.time ≤ slotStart r Q.slot + r.1.ΔAC := by
-      rw [hsQ, hdead] at hle
-      exact hle
-    have hp : r.2.point.HonestAt (r.2.key Q.proposer) q.time :=
-      fun hf => hQ.2 (r.2.point.faultyAt_mono hqt hf)
-    have hTQ := slot_succ_tree_unique r hv hs1 hQ.1 hq hqa hp T hT (hTs.trans (has.trans hs1))
-    have hroot : T.root = Q.root := by
-      have h := congrArg (fun X : Beacon (Fintype.card V) => X.root) hTQ
-      exact h
-    obtain ⟨e0, he0, -⟩ := cast_event r hv hq hqa
-    have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp he0).1
-    obtain ⟨T', hT', hT'T⟩ := (tally_frame_retained r.2 hv _ j hjl q hq).2 hT
-    have hT'r : T'.root = T.root := by
-      have h := congrArg (fun X : Beacon (Fintype.card V) => X.root) hT'T
-      exact h
-    have hT's : T'.slot = T.slot := by
-      have h := congrArg (fun X : Beacon (Fintype.card V) => X.slot) hT'T
-      exact h
-    have hst := hpend a j hE T' hT' (hT'r.trans hTr) (hT's.trans hTs)
-    have ht : a.target = ⟨a.target.root, a.target.status⟩ := rfl
-    rw [ht, hst, ← hTr, hroot]
-  · exact hdl _ j q a hq hqa has hah (by rw [heq, hsQ, hdead])
-
 end Consensus.EpbsGoldilocks
 
 end

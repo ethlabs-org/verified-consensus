@@ -499,12 +499,6 @@ theorem observations_ingest (L : Family.Local ep p) (o : Wire.Object p.n)
     L.node.ac.observations ⊆ (Family.ingest L o ds).node.ac.observations :=
   (samples_ingest L o ds).1.1
 
-/-- An AC message never drops a payload observation. -/
-theorem observations_onMessage (L : Family.Local ep p) (m : Message p.n) :
-    L.node.ac.observations ⊆ (Family.transition L
-      (Goldilocks.Node.onMessage L.key L.node L.time m)).node.ac.observations :=
-  (samples_onMessage L m).1
-
 /-- A duty never drops a payload observation. -/
 theorem observations_act (L : Family.Local ep p) (d : Duty) :
     L.node.ac.observations ⊆ (Family.act L d).1.node.ac.observations :=
@@ -1538,7 +1532,6 @@ theorem released_item_propose_read {r : (epbsSystem ep V).Run} {i : Nat} {v : V}
     rw [ρ.runDuties_cons v pre (.tick t) [], ρ.runDuties_nil] at h
     exact h
 
-
 /-- `released_item_propose_read` without naming the read state. -/
 theorem released_item_propose {r : (epbsSystem ep V).Run} {i : Nat} {v : V} {s : Nat}
     (hpos : 0 < s) (htick : r.2.events[i]? = some (.tick v (4 * r.1.ΔAC * s)))
@@ -1846,15 +1839,6 @@ theorem proposed_parent_ready (hC : Proposed ep r i C) (hpos : 0 < C.slot)
   have hD := full_header_parent_domain (erased_frame_root_unique L) hparent hheader hb
   exact ready_mono hobs.2 hobs.1 (ready_of_full_domain L B hD fun X hX hroot =>
     (beacon_of_mem (erased_frame_root_unique L) hX hroot).symm.trans hB.symm)
-
-theorem proposed_parent_sample (hC : Proposed ep r i C) (hpos : 0 < C.slot)
-    (q : Tally (Fintype.card V)) (hq : q ∈ Reads.talliesAt r (r.2.key C.proposer) i)
-    (hk : q.kind = .proposer)
-    (hB : B = AC.beacon (Family.params (Reads.atCut r (r.2.key C.proposer) i)) q.frame
-      ⟨B.root, .pending⟩)
-    (hb : ChildBinds B C .full) :
-    ∃ τ, (payloadId B, τ) ∈ (Reads.atCut r (r.2.key C.proposer) (i + 1)).node.ac.observations :=
-  sample_of_ready (proposed_parent_ready hC hpos q hq hk hB hb)
 
 /-- A FULL node that the recorded domain permits has the exact beacon's payload ready at the
 proposer, not merely some envelope with the same digest. -/

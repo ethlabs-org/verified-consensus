@@ -6,6 +6,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Writer
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -53,19 +54,13 @@ private theorem tryVote_em
     e.msg.slot = sp.slot t ∧ t ≤ sp.ts (sp.slot t) + sp.Δ ∧
       e.readPoint.locks = (if 0 < sp.slot t then L else A.locks) ∧
       mergedVoteView sp e.readPoint Φ (sp.slot t) = mergedVoteView sp A Φ (sp.slot t) := by
-  unfold tryVoteWithM tryVoteWith at he
-  dsimp only at he
-  split_ifs at he with h1 h2 h3
-  · simp at he
-  · simp at he
-  all_goals
-    first
-    | exact (List.not_mem_nil he).elim
-    | rw [List.mem_singleton] at he
-      subst he
-      refine ⟨rfl, not_lt.1 (not_or.1 (not_or.1 h1).2).2, ?_, rfl⟩
-      split_ifs
-      rfl
+  revert he
+  refine tryVoteWith_ind (P := fun r => e ∈ r.2 → e.msg.slot = sp.slot t ∧
+    t ≤ sp.ts (sp.slot t) + sp.Δ ∧ e.readPoint.locks = (if 0 < sp.slot t then L else A.locks) ∧
+    mergedVoteView sp e.readPoint Φ (sp.slot t) = mergedVoteView sp A Φ (sp.slot t))
+    (by simp) (by simp) fun h _ he => ?_
+  obtain rfl := List.mem_singleton.1 he
+  simp only [ownVote_msg, ownVote_readPoint, votePoint_locks, votePoint_view, h.time_le, and_self]
 
 /-! ## Over an AC trace -/
 
@@ -126,7 +121,7 @@ theorem readPoint_locks_branchU
   obtain ⟨hV, rfl, -⟩ := voteBranchAt_inputU hr hy hb
   have hlaw := hr.lawfulAt hy hb.callAt (frameIn_of_callAtU hr hy hb.callAt).1
   rw [hV] at hlaw
-  simp only [hs, ↓reduceIte]
+  rw [votePoint_locks, ite_eq_left hs, votePoint_view]
   exact ⟨_, hlaw⟩
 
 /-- **The locks at the read point of a vote of slot `s > 0`, with the unlock given**: the
@@ -149,7 +144,7 @@ theorem readPoint_locks_branch (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini
     ∃ L, R.locks = unlock sp L ℓ.frame (tr.time i) ((sp.slot (tr.time i) : Int) - 1)
       (mergedVoteView sp R ℓ.frame (sp.slot (tr.time i))) := by
   obtain ⟨rfl, -⟩ := voteBranchAt_input hr hy hb
-  simp only [hs, ↓reduceIte]
+  rw [votePoint_locks, ite_eq_left hs, votePoint_view]
   exact ⟨_, rfl⟩
 
 /-- Every vote of an honest validator in the pools of `A` has its pool's slot and was emitted

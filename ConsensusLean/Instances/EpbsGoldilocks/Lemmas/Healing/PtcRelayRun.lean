@@ -36,11 +36,6 @@ variable {ep : EpbsParams}
 def PtcKept {p : Public} (P0 : Local ep p) (T : Time) (L : Local ep p) : Prop :=
   (∀ x ∈ P0.node.ac.ptc, x ∈ L.node.ac.ptc) ∧ ∀ x ∈ L.node.ac.ptc, x ∈ P0.node.ac.ptc ∨ x.2 = T
 
-theorem ptcKept_iff {p : Public} {P0 L : Local ep p} {T : Time} :
-    PtcKept P0 T L ↔
-      (∀ x ∈ P0.node.ac.ptc, x ∈ L.node.ac.ptc) ∧
-        ∀ x ∈ L.node.ac.ptc, x ∈ P0.node.ac.ptc ∨ x.2 = T := Iff.rfl
-
 /-- **`PtcKept` lifts through node steps whose calls are at `T`.** -/
 theorem ptcKept_step {p : Public} (P0 : Local ep p) (T : Time) (ok : Object p.n → Prop) :
     NodeStepOn ok (fun τ => τ = T) (PtcKept P0 T) := by

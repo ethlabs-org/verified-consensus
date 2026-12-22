@@ -56,9 +56,6 @@ def extremalKeys {N : Nat} : SelSpec N → Finset (Fin N)
   | .fixed T => T
   | .sized m => if m < N then Finset.univ.filter fun k => 1 ≤ k.val ∧ k.val ≤ m else Finset.univ
 
-theorem extremalKeys_fixed {N : Nat} (T : Finset (Fin N)) :
-    extremalKeys (.fixed T) = T := by rfl
-
 theorem extremalKeys_sized {N : Nat} (m : Nat) :
     extremalKeys (N := N) (.sized m) =
       if m < N then Finset.univ.filter (fun k : Fin N => 1 ≤ k.val ∧ k.val ≤ m)
@@ -425,22 +422,6 @@ theorem committeeHealthy_of_fault_margin {V : Type} [DecidableEq V]
   · have h1 : ({f} ∩ C).card ≤ 1 := (Finset.card_le_card Finset.inter_subset_left).trans (by simp)
     have hF : ((p.faultyAt b ∩ C).card : ℚ) ≤ 1 := by exact_mod_cast hle.trans h1
     exact hF.trans_lt hmargin
-
-/-- The room bound controls a selected committee with at most one fault. -/
-theorem committeeHealthy_of_one_fault {V : Type} [Fintype V] [DecidableEq V]
-    (hn : 3 ≤ Fintype.card V) (p : EnvPoint V) (C : Finset V) (f : V) {βK : ℚ}
-    (hβK : 0 < βK) (hroom : 1 < βK * ((Fintype.card V : ℚ) - 1))
-    (a b : Time) (hf : p.faultyAt b ⊆ {f})
-    (hgood : f ∉ C ∨ Fintype.card V - 1 ≤ C.card) :
-    p.CommitteeHealthyOn (fun _ => C) βK a b := by
-  refine committeeHealthy_of_fault_margin p C f hβK a b hf (hgood.imp_right fun hlarge => ?_)
-  have hn1 : Fintype.card V - 1 + 1 = Fintype.card V := by omega
-  have hsize : (Fintype.card V : ℚ) - 1 ≤ C.card := by
-    have hq : ((Fintype.card V - 1 : Nat) : ℚ) + 1 = Fintype.card V := by
-      exact_mod_cast hn1
-    have hq' : ((Fintype.card V - 1 : Nat) : ℚ) ≤ C.card := by exact_mod_cast hlarge
-    linarith only [hq, hq']
-  exact hroom.trans_le (mul_le_mul_of_nonneg_left hsize hβK.le)
 
 /-! ## The bad-slot selection -/
 

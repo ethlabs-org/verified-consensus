@@ -208,7 +208,6 @@ theorem poolInv (hv : (epbsSystem ep V).Valid r) (y : V) (i : Nat) : PoolInv r y
           rw [h1]
           exact ⟨ih.1, ih.2.1, fun x hx => (ih.2.2 x hx).imp fun e h => ⟨by omega, h.2⟩⟩
 
-
 /-- With no restart of `y` in `[j₀, k)`, `y`'s pool only grows from cut `j₀` to cut `k`. -/
 theorem heads_persist (hv : (epbsSystem ep V).Valid r) (y : V) {j₀ k : Nat}
     (hjk : j₀ ≤ k) (hno : ∀ j, j₀ ≤ j → j < k → ∀ w, r.2.events[j]? ≠ some (.restart y w)) :
@@ -575,58 +574,6 @@ theorem envelope_admitted (hv : (epbsSystem ep V).Valid r) (y : V) {m : Nat}
     · obtain ⟨i, hi, hs⟩ := ih hm
       exact ⟨i, by omega, hs⟩
     · exact ⟨m, by omega, envelope_admitted_event hv y m h hm⟩
-
-/-- **An accepted block's source object.** When `y` accepts `Q` at event `k`, its `seen` after
-the event holds a signed proposal object `x` whose beacon is `Q`, and `x` is a part of an object
-delivered to `y`, or an object `y` released, at an event up to `k` (`RunCuts.Src`). Parts are
-transitive (`Model.Obj.Contains`), so wrapped and retried proposals are covered; `y`'s own
-proposals are the release case. -/
-theorem accept_source (hv : (epbsSystem ep V).Valid r) {y : V} {k : Nat}
-    {Q : Beacon (Fintype.card V)} (hA : AcceptAt r y k Q) :
-    ∃ x ∈ (Reads.atCut r y (k + 1)).seen, ∃ i key s digest, x.msg = .item i ∧
-      x.auth = .signed key (.proposer s) ∧ i.beacon ep.genesisRoot digest key = Q ∧
-      ((∃ j ≤ k, ∃ O τ, r.2.events[j]? = some (.deliver y O τ) ∧ x ∈ O.parts) ∨
-        ∃ j ≤ k, ∃ τ, r.2.SendsAt y j τ ∧ x ∈ r.2.releasesAt j) := by
-  obtain ⟨-, e, he, hc⟩ := hA
-  obtain ⟨x, hx, hxs⟩ :
-      ∃ x ∈ (Reads.atCut r y (k + 1)).seen, AcceptSource ep Q x := by
-    cases hev : r.2.events[k]? with
-    | none =>
-      obtain ⟨-, h2⟩ := atCut_succ_other (r := r) y (i := k) (fun ev h => by simp [hev] at h)
-      rw [h2] at he; cases he
-    | some ev =>
-      have ht0 : 0 ≤ ev.time := (hv.in_horizon ev (List.mem_of_getElem? hev)).1
-      by_cases hn : ev.node = y
-      · cases ev with
-        | tick w t =>
-          have hn' : w = y := hn
-          rw [hn'] at hev
-          exact (HeadFrame.event (t := t) y ht0 (Or.inl hev)).asrc Q ⟨e, he, hc⟩
-        | deliver w o t =>
-          have hn' : w = y := hn
-          rw [hn'] at hev
-          exact (HeadFrame.event (t := t) y ht0 (Or.inr ⟨o, hev⟩)).asrc Q ⟨e, he, hc⟩
-        | restart w t =>
-          have hn' : w = y := hn
-          rw [hn'] at hev
-          have hlog : eventLog r y k = (CallLog.restartLog r.2 (r.2.stateBefore k y) y t).2 := by
-            simp [eventLog, hev]
-          rw [hlog] at he
-          simp only [CallLog.restartLog, CallLog.entries, Goldilocks.Node.restart, List.map_cons,
-            List.map_nil, List.mem_singleton] at he
-          subst he
-          cases hc
-      · obtain ⟨-, h2⟩ := atCut_succ_other (r := r) y (i := k)
-          (fun ev' h => by rw [hev] at h; cases h; exact hn)
-        rw [h2] at he; cases he
-  obtain ⟨i, key, s, digest, hm, ha, hb⟩ := acceptSource_iff.mp hxs
-  refine ⟨x, hx, i, key, s, digest, hm, ha, hb, ?_⟩
-  have hsrc := (FGProjection.Calls.held_iff.mp
-    (FGProjection.RunCuts.held_stateBefore r.2 (k + 1) y)).1 x hx
-  rcases (FGProjection.RunCuts.src_iff r.2).mp hsrc.self with
-    ⟨j, hj, O, τ, hO, hxO⟩ | ⟨j, hj, τ, hS, hxS⟩
-  · exact Or.inl ⟨j, by omega, O, τ, hO, hxO⟩
-  · exact Or.inr ⟨j, by omega, τ, hS, hxS⟩
 
 private theorem talliesAt_nil {y : V} {i : Nat}
     (h : (Reads.atCut r y (i + 1)).node.ac.tallies = (Reads.atCut r y i).node.ac.tallies)
