@@ -127,7 +127,7 @@ theorem false_progress_not_correct (hX : ∀ π c s e p x, ¬ X.holds π c s e p
 /-- A well-formed point: `Δ = 1`, GST `0`, everybody honest and awake,
 horizon `0`, no submissions. -/
 def trivPoint (V : Type) : EnvPoint V :=
-  ⟨⟨1, by decide, 1, by decide, fun _ _ => true⟩, fun _ => ∅,
+  ⟨⟨1, by decide, fun _ _ => true⟩, fun _ => ∅,
     monotone_const, 0, fun _ _ => []⟩
 
 omit [Fintype V] [DecidableEq V] in
@@ -167,7 +167,7 @@ section Prefix
 /-- Two honest, always-awake validators, `Δ = 2` (deadlines `a + 1`), horizon `3`, no
 submissions. -/
 def prefixPoint : EnvPoint (Fin 2) :=
-  ⟨⟨2, by decide, 2, by decide, fun _ _ => true⟩, fun _ => ∅,
+  ⟨⟨2, by decide, fun _ _ => true⟩, fun _ => ∅,
     monotone_const, 3, fun _ _ => []⟩
 
 /-- Validator `0` sends at `2`; nobody ever receives anything. -/
@@ -224,7 +224,7 @@ section Rotating
 /-- Four honest validators; at time `t`, validator `t mod 4` sleeps. `Δ = 1`,
 horizon `10`. -/
 def rotPoint : EnvPoint (Fin 4) :=
-  ⟨⟨1, by decide, 1, by decide, fun v t => decide (t % 4 ≠ ((v : Nat) : Int))⟩,
+  ⟨⟨1, by decide, fun v t => decide (t % 4 ≠ ((v : Nat) : Int))⟩,
     fun _ => ∅, monotone_const, 10,
     fun _ _ => []⟩
 
@@ -347,7 +347,7 @@ section EtaHistory
 /-- Ten validators, `0` faulty, `1`–`3` honest and always awake, `4`–`9`
 honest and awake only at time `0`. `Δ = 1`, horizon `10`. -/
 def briefPoint : EnvPoint (Fin 10) :=
-  ⟨⟨1, by decide, 1, by decide, fun v t => decide ((v : Nat) ≤ 3 ∨ t = 0)⟩,
+  ⟨⟨1, by decide, fun v t => decide ((v : Nat) ≤ 3 ∨ t = 0)⟩,
     fun _ => {0}, monotone_const, 10,
     fun _ _ => []⟩
 
@@ -401,7 +401,7 @@ theorem eta_sleepy_counts_brief :
 /-- Seven validators, `0` faulty, `1`–`2` honest and always awake, `3`–`6`
 honest and always asleep. `Δ = 1`, horizon `10`. -/
 def startPoint : EnvPoint (Fin 7) :=
-  ⟨⟨1, by decide, 1, by decide, fun v _ => decide ((v : Nat) ≤ 2)⟩,
+  ⟨⟨1, by decide, fun v _ => decide ((v : Nat) ≤ 2)⟩,
     fun _ => {0}, monotone_const, 10,
     fun _ _ => []⟩
 

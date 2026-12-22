@@ -42,7 +42,7 @@ open Consensus.Model (pubOf)
 /-- Four validators, always awake, key `0` faulty, engine `Δ = ΔF = 2`, horizon `40`, no
 submissions. -/
 def point : EnvPoint (Fin 4) :=
-  ⟨⟨2, by decide, 2, by decide, fun _ _ => true⟩,
+  ⟨⟨2, by decide, fun _ _ => true⟩,
     fun _ => {0}, monotone_const, 40, fun _ _ => []⟩
 
 theorem one_le_card : 1 ≤ Fintype.card (Fin 4) := by decide

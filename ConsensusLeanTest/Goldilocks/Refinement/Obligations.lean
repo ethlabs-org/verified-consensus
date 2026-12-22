@@ -27,12 +27,11 @@ Labelled by kind (CONTRIBUTING "Statements"):
   `contract_latency` takes its documented value (`4X + 6`, `4(X + 3c) + 1`) at each capability,
   and both Sleepy margins hold there.
 
-* (b) The FG delay in slots `fgSlots` (its FG delay bound `fgDelay = 4·fgSlots − 6`):
+* (b) The FG delay in slots `fgSlots` (its slow delay `fgDelay = 4·fgSlots − 6`):
   `fgSlots_two` gives every constant at the smallest gap (`6 ≤ δt`, the window `[0, 2, 4, 6]`,
   final latency `4(X + 6) + 1`, bound `2`); `fgSlots_three` and `fgSlots_ten` give the window,
   latency and bound at `fgSlots = 3` and `10`; `timeout_rejects_gap` rejects `fgSlots = 10` at
-  `δt = 29`; `fg_transport_slow` and `fg_transport_fast` instantiate `fgDelay_bound_iff` at
-  `ΔFG > ΔAC` and `ΔFG < ΔAC`.
+  `δt = 29`.
 
 `contract_heal` (`catchUp + healMargin`, `contract_heal_val`) is pinned by `heal_val`, which also
 checks `healMargin` as the rise-round route's heal bound at `λ = 2Δ`.
@@ -313,13 +312,13 @@ noncomputable def setupRow : Setup where
   vote := stock
 
 /-- (b) FG gap `2`: `6 ≤ δt`, the window `[0, 2, 4, 6]` of span `6`, final latency `4(X + 6) + 1`;
-the contract's FG delay bound is `4·2 − 6 = 2` (its healthy regime assumes `ΔFG ≤ 2·ΔAC`). -/
+the contract's slow delay is `4·2 − 6 = 2`. -/
 theorem fgSlots_two (X : ℕ+) :
     assumptionsSmall.fgSlots = 2 ∧ 6 ≤ setupSmall.δt ∧
       (finalWindow assumptionsSmall).offsets = [0, 2, 4, 6] ∧
       (finalWindow assumptionsSmall).span = 6 ∧
       contract_latency setupSmall assumptionsSmall .final X = 4 * ((X : Nat) + 6) + 1 ∧
-      (K setupSmall assumptionsSmall).params.fgDelay = 2 :=
+      (K setupSmall assumptionsSmall).params.slowDelay = 2 :=
   ⟨rfl, assumptionsSmall.six_le_δt, by rw [finalWindow_offsets]; rfl, by rw [finalWindow_span]; rfl,
     by rw [contract_latency_final]; rfl, rfl⟩
 
@@ -349,24 +348,23 @@ def assumptionsGapTen : ContractAssumptions setupRow where
   release_liveness _ _ t _ := ⟨t, le_rfl, by simp, rfl⟩
   timeout := by decide
 
-/-- (b) FG gap `3`: the window `[0, 3, 6, 9]`, final latency `4(X + 9) + 1`, FG delay bound `6`. -/
+/-- (b) FG gap `3`: the window `[0, 3, 6, 9]`, final latency `4(X + 9) + 1`, slow delay `6`. -/
 theorem fgSlots_three (X : ℕ+) :
     (finalWindow assumptionsGapThree).offsets = [0, 3, 6, 9] ∧
       contract_latency setupRow assumptionsGapThree .final X = 4 * ((X : Nat) + 9) + 1 ∧
       contract_latency setupRow assumptionsGapThree .available X = 4 * (X : Nat) + 6 ∧
-      (K setupRow assumptionsGapThree).params.fgDelay = 6 :=
+      (K setupRow assumptionsGapThree).params.slowDelay = 6 :=
   ⟨by rw [finalWindow_offsets]; rfl, by rw [contract_latency_final]; rfl,
     by rw [contract_latency_available], rfl⟩
 
 /-- (b) FG gap `10`: the window `[0, 10, 20, 30]` (span `30 = δt`), final latency `4(X + 30) + 1`;
-the nonfinal latency stays `4X + 6`; the FG delay bound is `34` (so the healthy regime assumes
-`ΔFG ≤ 34·ΔAC`, i.e. `6·ΔAC + ΔFG ≤ 40·ΔAC`). -/
+the nonfinal latency stays `4X + 6`; the slow delay is `34`. -/
 theorem fgSlots_ten (X : ℕ+) :
     (finalWindow assumptionsGapTen).offsets = [0, 10, 20, 30] ∧
       (finalWindow assumptionsGapTen).span = setupRow.δt ∧
       contract_latency setupRow assumptionsGapTen .final X = 4 * ((X : Nat) + 30) + 1 ∧
       contract_latency setupRow assumptionsGapTen .stable X = 4 * (X : Nat) + 6 ∧
-      (K setupRow assumptionsGapTen).params.fgDelay = 34 :=
+      (K setupRow assumptionsGapTen).params.slowDelay = 34 :=
   ⟨by rw [finalWindow_offsets]; rfl, by rw [finalWindow_span]; rfl,
     by rw [contract_latency_final]; rfl, by rw [contract_latency_stable], rfl⟩
 
@@ -376,15 +374,6 @@ theorem timeout_rejects_gap (S : Setup) (h : S.δt = 29) :
   rintro ⟨A, hA⟩
   have := A.timeout
   omega
-
-/-- (b) Slower FG attestations (`ΔFG = 34 > ΔAC = 1`, FG gap `10`): the healthy bound
-`ΔFG ≤ 34·ΔAC` is `6ΔAC + ΔFG = 40 ≤ 40 = 4ΔAC·10`. -/
-theorem fg_transport_slow : 6 * (1 : Time) + 34 ≤ 4 * 1 * (assumptionsGapTen.fgSlots : Time) :=
-  (fgDelay_bound_iff assumptionsGapTen 1 34).1 (by decide)
-
-/-- (b) Faster FG attestations (`ΔFG = 1 < ΔAC = 5`, FG gap `2`): `31 ≤ 40 = 4ΔAC·2`. -/
-theorem fg_transport_fast : 6 * (5 : Time) + 1 ≤ 4 * 5 * (assumptionsSmall.fgSlots : Time) :=
-  (fgDelay_bound_iff assumptionsSmall 5 1).1 (by decide)
 
 /-- (a) The active witnesses of the endpoint's contract at `setupSmall`, `assumptionsSmall` on five
 validators: sleepy, healthy, sleepy-stress, outage and bad-proposer runs exist

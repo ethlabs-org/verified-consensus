@@ -28,7 +28,7 @@ def ep1 : EpbsParams where
 
 abbrev V1 := Fin 1
 
-def env1 : Env V1 := ⟨1, one_pos, 1, one_pos, fun _ _ => true⟩
+def env1 : Env V1 := ⟨1, one_pos, fun _ _ => true⟩
 
 noncomputable abbrev F1 := epbsFamily ep1
 noncomputable abbrev P1 := protoOf F1 env1

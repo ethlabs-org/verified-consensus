@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Lemmas.Problem.DerivedFacts
 public import ConsensusLean.Spec.Problem.Network
+public import Mathlib.Data.PNat.Notation
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -91,10 +92,12 @@ theorem EagerFrom.psync {g g' : Time} (h : L.EagerFrom p g) (hg : g ≤ g')
     (hΔ : 1 < p.env.ΔAC) : L.PSync p g' :=
   h.delivers (max_lt_deadline hg hΔ) _
 
-/-- In an eager log from `g`, slow messages arrive within every `D > 1` of every GST `g' ≥ g`. -/
-theorem EagerFrom.slowWithin {g g' D : Time} (h : L.EagerFrom p g) (hg : g ≤ g') (hD : 1 < D) :
-    L.SlowWithin p D g' :=
-  h.arrives _ (max_lt_deadline hg hD) _
+/-- In an eager log from `g`, slow messages arrive within `n·Δ` of every GST `g' ≥ g`, at a delay
+`Δ > 1` and for every positive `n`. -/
+theorem EagerFrom.slowWithin {g g' Δ : Time} {n : ℕ+} (h : L.EagerFrom p g) (hg : g ≤ g')
+    (hΔ : 1 < Δ) : L.SlowWithin p ((n : Time) * Δ) g' :=
+  h.arrives _ (max_lt_deadline hg (hΔ.trans_le
+    (le_mul_of_one_le_left (zero_lt_one.trans hΔ).le (by exact_mod_cast n.one_le)))) _
 
 /-- An eager log from `g ≤ 0` with no honest send before `0` is synchronous up
 to every cut. -/

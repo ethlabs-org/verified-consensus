@@ -54,7 +54,7 @@ private theorem runExtends_votes_of_window {g b : Time} {s₀ N M : Nat}
       l.slot < a.slot → RunExtends r ⟨P.root, .pending⟩ a.target := by
   have hv := hh.1.1
   have hn' : NetService r g (slotStart r N + 2 * r.1.ΔAC) :=
-    ⟨hn.deltaF, fun x i m hx hm y j hy hc hj => hn.message x i m hx hm y j hy hc (hj.trans hNb),
+    ⟨fun x i m hx hm y j hy hc hj => hn.message x i m hx hm y j hy hc (hj.trans hNb),
       fun x i B hx hB y j hy hc hj => hn.block x i B hx hB y j hy hc (hj.trans hNb),
       fun x i a hx ha y j hy hc hj => hn.signedRow x i a hx ha y j hy hc (hj.trans hNb)⟩
   let _ : Nonempty V := ⟨r.2.key B.proposer⟩
@@ -322,7 +322,7 @@ private theorem statusDomainInput_of_servedWindow {g b : Time} {s₀ N M : Nat} 
       StatusDomainInput r (WrittenAny r B.slot (slotStart r N + 2 * r.1.ΔAC))
         (slotStart r N + 2 * r.1.ΔAC) :=
   statusDomainInput_writtenAny hh
-    ⟨hn.deltaF, fun x i m hx hm y j hy hc hj => hn.message x i m hx hm y j hy hc (hj.trans hNb),
+    ⟨fun x i m hx hm y j hy hc hj => hn.message x i m hx hm y j hy hc (hj.trans hNb),
       fun x i B hx hB y j hy hc hj => hn.block x i B hx hB y j hy hc (hj.trans hNb),
       fun x i a hx ha y j hy hc hj => hn.signedRow x i a hx ha y j hy hc (hj.trans hNb)⟩
     (hNb.trans hb) hW hg

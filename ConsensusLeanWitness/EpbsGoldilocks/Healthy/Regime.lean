@@ -54,12 +54,21 @@ theorem psync_H (h : HKOkOf hz) (g : Time) :
     ((epbsSystem epH VH).log (RHof hz)).PSync (RHof hz).2.point g := by
   have hpos : ∀ a : Time, a ≤ max a g + 1 - 1 := fun a => by
     rw [Int.add_sub_cancel]; exact le_max_left _ _
-  refine ⟨?_, ?_, ?_⟩
-  · intro v m t hs _ _ w a hta _ _ _ _
-    exact held_H h w m v t _ hs (le_trans hta (hpos a))
+  refine ⟨?_, ?_⟩
   · intro v m t hs _ _ w a hta _ _ _ _
     exact held_H h w m v t _ hs (le_trans hta (hpos a))
   · intro u x τ _ _ _ hx; exact absurd hx List.not_mem_nil
+
+/-- Slow messages arrive within the contract's two delays. -/
+theorem slowWithin_H (h : HKOkOf hz) (g : Time) :
+    ((epbsSystem epH VH).log (RHof hz)).SlowWithin (RHof hz).2.point
+      (((epbsContract epH).params.slowDelay : Time) * envH.ΔAC) g := by
+  intro v m t hs _ _ w a hta _ _ _ _
+  refine held_H h w m v t _ hs (hta.trans ?_)
+  change a ≤ max a g + 2 - 1
+  have := le_max_left a g
+  dsimp only [Time] at *
+  omega
 
 theorem readyAt_H (p : EnvPoint VH) (hp : p.env = envH) (hf : ∀ u, p.faultyAt u = ∅)
     (c t : Time) : p.readyAt c t = Finset.univ := by
@@ -71,10 +80,9 @@ theorem readyAt_H (p : EnvPoint VH) (hp : p.env = envH) (hf : ∀ u, p.faultyAt 
 theorem healthy_H (h : HKOkOf hz) :
     (epbsSystem epH VH).Healthy (epbsProgress epH VH).toExternal (epbsContract epH) 0
       (RHof hz) := by
-  refine ⟨psync_H h 0, ⟨?_, fun _ _ _ _ _ => rfl⟩, ?_, ?_⟩
+  refine ⟨psync_H h 0, ⟨?_, fun _ _ _ _ _ => rfl⟩, slowWithin_H h 0, ?_⟩
   · change ((∅ : Finset VH).card : ℚ) < 1 / 3 * Fintype.card VH
     simp
-  · change (1 : Time) ≤ ((4 * 2 - 6 : Nat) : Time) * 1; decide
   · intro t _ _ hK
     change (((∅ : Finset VH) ∩ _).card : ℚ) < 1 / 2 * _
     simp only [Finset.empty_inter, Finset.card_empty, Nat.cast_zero]

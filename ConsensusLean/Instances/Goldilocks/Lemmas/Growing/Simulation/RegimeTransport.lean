@@ -79,7 +79,7 @@ theorem goldilocks_regimeTransport (S : Setup) (A : ContractAssumptions S) {E : 
       (cutTime_bounds S rho hv' (Nat.zero_le _)).1.trans
         (cutTime_bounds S rho hv' (Nat.zero_le _)).2
     simp only [goldilocksRunMap_trace, goldilocksRunMap_honest]
-    refine ⟨h0, ⟨E.ΔFG_pos, ?_, ?_⟩, ?_⟩
+    refine ⟨h0, ⟨E.ΔAC_pos, ?_, ?_⟩, ?_⟩
     · intro x i m hx hm hi0 y j ℓ hy hcall hdb hdl
       have hsrc : (simTraceAt S rho hn).projAC.SendOrAdmit x i m := by
         obtain ⟨ℓ₀, hc₀, hm₀⟩ := hm
@@ -108,15 +108,14 @@ theorem goldilocks_regimeTransport (S : Setup) (A : ContractAssumptions S) {E : 
       exact Growing.sleepy_faultBoundAt S rho hn hv' le_rfl hhalf ht0 ht0 hsd
   · -- healthy
     intro hv' hc g hh
-    obtain ⟨hnet, hon, -, hcom⟩ := hh
+    obtain ⟨hnet, hon, hslow, hcom⟩ := hh
     have hs := Obligations.Growing.healthy_preparation_service_at (S := S) ⟨E, rho⟩ hn hv' hc
       le_rfl hnet (Obligations.Growing.signed_row_service_psync_at S rho hn hv'
-        (releaseGapAt_of_assumptions A (pubOf E) hn))
+        (releaseGapAt_of_assumptions A (pubOf E) hn) (slowDur_pos (K S A) E)
+        ((Model.sysOf_slowWithin_iff _ _ _).mp hslow))
       (fun _ v t h₁ h₂ h₃ => hon.2 v t h₁ h₂ h₃)
-      (by rw [protoFGDelay_eq]
-          exact add_pos_of_pos_of_nonneg E.ΔFG_pos (mul_nonneg (Nat.cast_nonneg _) E.ΔAC_pos.le))
-      (by rw [protoFGDelay_eq]; exact le_add_of_nonneg_left E.ΔFG_pos.le)
-    rw [protoFGDelay_eq] at hs
+      (add_pos_of_pos_of_nonneg (slowDur_pos _ _) (mul_nonneg (Nat.cast_nonneg _) E.ΔAC_pos.le))
+      (le_add_of_nonneg_left (slowDur_pos _ _).le)
     let M := goldilocksRunMap S rho hn hv
     refine ⟨?_, fun y t hgt htb hy => M.healthy_awake_at le_rfl hon y t hy hgt htb,
       fun _ _ hdb => M.healthy_population_at le_rfl hon hdb, M.committeeFaultsUpTo hcom⟩

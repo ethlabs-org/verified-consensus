@@ -31,15 +31,15 @@ variable {V : Type} [Fintype V] [DecidableEq V] (S : Setup) {E : Env V}
 /-- **Premises of a healthy Goldilocks run at a bound within its horizon, at any vote binding and
 contract.** Under `β ≤ 1/3`, a valid collision-free run healthy from `gst` meets every `Premises`
 field at every `b ≤ horizon` with `max gst 0 + 13·ΔAC ≤ b`, for a release schedule of gap `R`
-at the release hold `R·ΔAC` and the FG delay `ΔFG + R·ΔAC` (`R = 0` is the hold-0 form). The
+at the release hold `R·ΔAC` and the FG delay `(slowDelay + R)·ΔAC` (`R = 0` is the hold-0 form). The
 service is the healthy service through `b`; wakefulness, faults and committee counts are the
 horizon's restricted to `b`; restarts are bounded on the whole run, since every call is within
-the horizon. The timeout fit is the coefficient bound `fgDelay + 6 + R ≤ 4·δt`; the snapshot reserve
-is `13·ΔAC`, since `c_z + Δ ≤ ḡ + 13Δ`. -/
+the horizon. The timeout fit is the coefficient bound `slowDelay + 6 + R ≤ 4·δt`; the snapshot
+reserve is `13·ΔAC`, since `c_z + Δ ≤ ḡ + 13Δ`. -/
 theorem goldilocks_premises_at [S.Stock] (hv : rho.ExecutionValid)
     (K : Contract ProgressReq) {R : ℕ}
     (hgap : ReleaseGapAt (S.params (Model.pubOf E) hn).toParams (S.release (Model.pubOf E)) R 0)
-    (hβ : K.params.β ≤ 1 / 3) (hfg : K.params.fgDelay + 6 + R ≤ 4 * S.δt)
+    (hβ : K.params.β ≤ 1 / 3) (hfg : K.params.slowDelay + 6 + R ≤ 4 * S.δt)
     (hnc : ¬ rho.HashCollision) {gst b : Time}
     (hH : (Sys (goldilocks S) V).Healthy (shapeProgress (goldilocks S) V).toExternal K gst
       ⟨E, rho⟩)
@@ -47,12 +47,13 @@ theorem goldilocks_premises_at [S.Stock] (hv : rho.ExecutionValid)
     Generic.Premises (goldilocksRunMap S rho hn hv).trace (goldilocksRunMap S rho hn hv).honest
       (goldilocksRunMap S rho hn hv).committee K.params.βK
       (goldilocksRunMap S rho hn hv).proposer (goldilocksRunMap S rho hn hv).digest
-      (goldilocksRunMap S rho hn hv).signer gst (E.ΔFG + (R : Time) * E.ΔAC) b
+      (goldilocksRunMap S rho hn hv).signer gst
+      ((K.params.slowDelay : Time) * E.ΔAC + (R : Time) * E.ΔAC) b
       ((R : Time) * E.ΔAC) := by
   classical
   simp only [goldilocksRunMap_trace, goldilocksRunMap_honest, goldilocksRunMap_committee,
     goldilocksRunMap_digest]
-  obtain ⟨hps, hon, hΔF, hcom⟩ := hH
+  obtain ⟨hps, hon, hslow, hcom⟩ := hH
   let sp := S.params (Model.pubOf E) hn
   have hΔ0 : 0 < E.ΔAC := E.ΔAC_pos
   have hb0 : 0 ≤ b := by linarith [le_max_right gst 0]
@@ -91,18 +92,18 @@ theorem goldilocks_premises_at [S.Stock] (hv : rho.ExecutionValid)
       noColl := hncr
       sync := by
         have hs := Obligations.Growing.healthy_preparation_service_at (S := S) ⟨E, rho⟩ hn hv hnc
-          hb hps (Obligations.Growing.signed_row_service_psync_at S rho hn hv hgap)
+          hb hps (Obligations.Growing.signed_row_service_psync_at S rho hn hv hgap
+            (Obligations.slowDur_pos K E) ((Model.sysOf_slowWithin_iff _ _ _).mp hslow))
           (fun _ v t h₁ h₂ h₃ => hon.2 v t h₁ (h₂.trans hb) h₃)
-          (by rw [Obligations.protoFGDelay_eq]; exact add_pos_of_pos_of_nonneg E.ΔFG_pos hR0)
-          (by rw [Obligations.protoFGDelay_eq]; exact le_add_of_nonneg_left E.ΔFG_pos.le)
-        rw [Obligations.protoFGDelay_eq] at hs
+          (add_pos_of_pos_of_nonneg (Obligations.slowDur_pos K E) hR0)
+          (le_add_of_nonneg_left (Obligations.slowDur_pos K E).le)
         exact Healing.Growing.ResetService.toService hs
       awake := fun y t hy hg htb => haw y t hy hg (htb.trans hb)
       faults := fun t ht htb => hf t ht (htb.trans hb)
       quorum := quorumFacts_of_third (P := sp.toParams) hrun.toLocalRun
         fun t ht htb => hf t ht (htb.trans hb)
       catchUp := Obligations.Growing.catchRun_of_psync_at S rho hn hv hncr
-        ((Model.sysOf_delivers_iff _ _ _ _).mp hps) fun v u hu hub _ hvf =>
+        ((Model.sysOf_delivers_iff _ _ _).mp hps) fun v u hu hub _ hvf =>
           hon.2 v u hu hub hvf
       noRestart := fun y k hy hk => by
         have hnr := Obligations.Growing.healthy_preparation_noRestart_at (S := S) ⟨E, rho⟩ hn hv
@@ -111,11 +112,11 @@ theorem goldilocks_premises_at [S.Stock] (hv : rho.ExecutionValid)
         exact Healing.Growing.noRestartUpTo_iff.mp hnr y k hy ⟨ℓ, hc, ‹_›⟩
           (Obligations.Growing.isCall_time_le_horizon S rho hn hv ⟨_, hc⟩)
       timeoutDelay := (Generic.timeout_grid_equation _ hgrid).mpr (by
-        have hfg' : ((K.params.fgDelay : Nat) + 6 + R : Time) ≤ 4 * (S.δt : Time) := by
+        have hfg' : ((K.params.slowDelay : Nat) + 6 + R : Time) ≤ 4 * (S.δt : Time) := by
           exact_mod_cast hfg
         have hm := mul_le_mul_of_nonneg_right hfg' hΔ0.le
-        have hF : E.ΔFG ≤ (K.params.fgDelay : Time) * E.ΔAC := hΔF
-        change 6 * E.ΔAC + (E.ΔFG + (R : Time) * E.ΔAC) ≤ 4 * E.ΔAC * (S.δt : Time)
+        change 6 * E.ΔAC + ((K.params.slowDelay : Time) * E.ΔAC + (R : Time) * E.ΔAC) ≤
+          4 * E.ΔAC * (S.δt : Time)
         linarith)
       slotLen := Generic.slotLen_of_grid hgrid
       snapshot := hsnap'
@@ -129,10 +130,10 @@ theorem goldilocks_preparation_premises_supply [S.Stock] (hv : rho.ExecutionVali
     (K : Contract ProgressReq)
     {R : ℕ}
     (hgap : ReleaseGapAt (S.params (Model.pubOf E) hn).toParams (S.release (Model.pubOf E)) R 0)
-    (hfg : K.params.fgDelay + 6 + R ≤ 4 * S.δt)
+    (hfg : K.params.slowDelay + 6 + R ≤ 4 * S.δt)
     (hheal : ∀ cap idx, (cap = .available ∨ cap = .stable) → 13 ≤ K.params.heal cap idx) :
     Generic.PreparationPremisesSupply (goldilocksRunMap S rho hn hv) K ((R : Time) * E.ΔAC)
-      (E.ΔFG + (R : Time) * E.ΔAC) := by
+      ((K.params.slowDelay : Time) * E.ΔAC + (R : Time) * E.ΔAC) := by
   intro hβ _ hnc cap idx gst hcap hH _ hhb
   refine goldilocks_premises_at S rho hn hv K hgap hβ hfg hnc hH le_rfl ?_
   have h13 : (13 : Time) ≤ (K.params.heal cap idx : Time) := by exact_mod_cast hheal cap idx hcap
@@ -144,16 +145,16 @@ theorem goldilocks_preparation_premises_supply [S.Stock] (hv : rho.ExecutionVali
 `β ≤ 1/3` and the timeout fit, a valid collision-free healthy run meets every `Premises` field at
 the exact final deadline `d = query + latency·ΔAC ≤ horizon` (`goldilocks_premises_at`), and so on
 the honest sets truncated after `d` (`premises_restrict_truncH`). The service is at the release
-hold `R·ΔAC` and the FG delay `E.ΔFG + R·ΔAC`; the snapshot is witnessed by `d`,
+hold `R·ΔAC` and the FG delay `(slowDelay + R)·ΔAC`; the snapshot is witnessed by `d`,
 from `13 ≤ heal` and `heal ≤ query`. -/
 theorem goldilocks_deadlinePremisesSupply [S.Stock] (hv : rho.ExecutionValid)
     (K : Contract ProgressReq)
     {R : ℕ}
     (hgap : ReleaseGapAt (S.params (Model.pubOf E) hn).toParams (S.release (Model.pubOf E)) R 0)
-    (hβ : K.params.β ≤ 1 / 3) (hfg : K.params.fgDelay + 6 + R ≤ 4 * S.δt)
+    (hβ : K.params.β ≤ 1 / 3) (hfg : K.params.slowDelay + 6 + R ≤ 4 * S.δt)
     (hheal : ∀ idx, 13 ≤ K.params.heal .final idx) :
     Generic.DeadlinePremisesSupply (goldilocksRunMap S rho hn hv) K ((R : Time) * E.ΔAC)
-      (E.ΔFG + (R : Time) * E.ΔAC) := by
+      ((K.params.slowDelay : Time) * E.ΔAC + (R : Time) * E.ΔAC) := by
   intro _ hnc idx gst query hH _ hq hd _
   refine Generic.premises_restrict_truncH
     (goldilocks_premises_at S rho hn hv K hgap hβ hfg hnc hH hd ?_)

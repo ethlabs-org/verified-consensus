@@ -161,7 +161,7 @@ theorem msgCall_of_held (hv : (epbsSystem ep V).Valid r) {x : V} {i : Nat}
     {m : Message (Fintype.card V)} (hx : r.2.point.HonestAt x (evtTime r i))
     (hsa : SendOrAdmitAt r x i m) {y : V} {D : Time} (hiD : evtTime r i ≤ D)
     (hheld : ∀ O, r.2.releases x O (evtTime r i) →
-      ¬ (Model.protoOf (epbsFamily ep) r.1).isFGAtt O → CommLog.Held r.2.point r.2.log y O D) :
+      ¬ (Model.protoOf (epbsFamily ep) r.1).slow O → CommLog.Held r.2.point r.2.log y O D) :
     ∃ k, MsgCallAt r y k m ∧ evtTime r k ≤ D := by
   have hne := noEarlyCopy_of_valid hv
   have hcs : ReleaseCarriedSeen r := (releaseCarriedSeen_iff r).mpr

@@ -68,7 +68,7 @@ def system : WSystem (Fin 2) where
   Run := Unit
   trace _ :=
     { point :=
-        { env := ⟨1, by decide, 1, by decide, fun _ _ => true⟩
+        { env := ⟨1, by decide, fun _ _ => true⟩
           faultyAt := fun _ => ∅
           faultyAt_mono := monotone_const
           horizon := 4
@@ -278,7 +278,7 @@ def boolSystem : WSystem Bool where
   Run := Unit
   trace _ :=
     { point :=
-        { env := ⟨1, by decide, 1, by decide, fun _ _ => true⟩
+        { env := ⟨1, by decide, fun _ _ => true⟩
           faultyAt := fun _ => ∅
           faultyAt_mono := monotone_const
           horizon := 4

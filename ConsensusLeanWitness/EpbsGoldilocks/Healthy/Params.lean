@@ -6,7 +6,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Econo
 
 /-! # Healthy kit: parameters
 
-Two validators (`V = Fin 2`, keys `k0` and `k1`), `Δ = ΔFG = 1`, both honest and awake throughout.
+Two validators (`V = Fin 2`, keys `k0` and `k1`), `Δ = 1`, both honest and awake throughout.
 Both keys hold both C1 seats and both PTC seats of every slot (`headSeats = ptcSeats = 2`); `k0`
 proposes the odd slots and `k1` the even ones. Only `k1` can bid (`collateral`), and it waits
 (`eager = false`, `builderDelay = 0`). The hash of an item is its slot,
@@ -31,7 +31,7 @@ def epH : EpbsParams where
 
 abbrev VH := Fin 2
 
-def envH : Env VH := ⟨1, one_pos, 1, one_pos, fun _ _ => true⟩
+def envH : Env VH := ⟨1, one_pos, fun _ _ => true⟩
 
 noncomputable abbrev FH := epbsFamily epH
 noncomputable abbrev PH := protoOf FH envH

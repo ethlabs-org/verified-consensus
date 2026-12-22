@@ -159,9 +159,11 @@ def HealthyLivenessReduction {fgHold : Time} (C : ACCorrectLocal A sg fgHold)
     (∃ hold, RegimeTransport M K L hold) ∧
       ProposalProgressTransport M ∧
       ProposalWitnessRefinement M K L ∧ ClaimDeadlineFit M K L ∧
-      DeadlinePremisesSupply M K fgHold (E.ΔFG + fgHold) ∧ FinalWindowSupply M K L.catchUp L.hold ∧
-      FinalReadTransport M L (E.ΔFG + fgHold) ∧
-      PreparationPremisesSupply M K fgHold (E.ΔFG + fgHold) ∧ ResetHealBudgetSupply M K L ∧
+      DeadlinePremisesSupply M K fgHold ((K.params.slowDelay : Time) * E.ΔAC + fgHold) ∧
+      FinalWindowSupply M K L.catchUp L.hold ∧
+      FinalReadTransport M L ((K.params.slowDelay : Time) * E.ΔAC + fgHold) ∧
+      PreparationPremisesSupply M K fgHold ((K.params.slowDelay : Time) * E.ΔAC + fgHold) ∧
+      ResetHealBudgetSupply M K L ∧
       StoredReadTransport M (R E hE rho hv) ∧ HealthyReadPoint L ∧ LocalReadPoint L ∧
       ReadRepresentation M ∧ HonestReadTransport M ∧
       (¬ rho.HashCollision → Coherent (M.trace.HonestBlocksAt M.honest))) →
@@ -224,7 +226,8 @@ def HealedSafetyReduction {fgHold : Time} (C : ACCorrectLocal A sg fgHold)
     let M := B.map E hE rho hv
     let L : ACCorrectLocal A M.signer fgHold := B.signer_eq E hE rho hv ▸ C
     (∃ hold, RegimeTransport M K L hold) ∧ EngineReadPoint M ∧
-      ClaimDeadlineFit M K L ∧ PreparationPremisesSupply M K fgHold (E.ΔFG + fgHold) ∧
+      ClaimDeadlineFit M K L ∧
+      PreparationPremisesSupply M K fgHold ((K.params.slowDelay : Time) * E.ΔAC + fgHold) ∧
       ResetHealBudgetSupply M K L ∧
       HealthyReadPoint L ∧ LocalReadPoint L ∧
       StoredReadTransport M (R E hE rho hv) ∧ HealedReadAncestry M K (R E hE rho hv) ∧
@@ -393,7 +396,7 @@ theorem persistenceReduction {fgHold : Time} (C : ACCorrectLocal A sg fgHold)
   obtain ⟨-, hsw, hpw, hbw⟩ := hSR.end_read hv _ hcDur w t ht0 ht hwt
   rw [end_read_output_eq hSR hv (hrep.confirmed_tip g hg) hcDur hT0 hTh hvT,
     end_read_output_eq hSR hv (hRT g hg) hcDur ht0 ht hwt]
-  have hanc := hOP.protection _ _ _ _ _ (D E hpub rho hv).point E.ΔFG T b₀ b₁
+  have hanc := hOP.protection _ _ _ _ _ (D E hpub rho hv).point E.ΔAC T b₀ b₁
     ((Sys F V).recoveryAt K b₁ ⟨E, rho⟩) hrun (hT.no_collision hv hc) (D E hpub rho hv).binding
     hT0 (by rw [hOR.lag]; exact hlag) hb01 (by rw [hOR.budget]; exact hbud)
     (by change b₁ ≤ b₁ + (K.params.recovery : Time) * E.ΔAC; linarith)
@@ -729,7 +732,7 @@ theorem sleepy_safety_reduction [P.fg.StockRule] {fgHold : Time} (C : ACCorrectL
   have hframes := sleepy_frames hsource hquorum hv hs hrun hnc
   have hsafe := SleepyLayer1.ready_read_safety M L D
     (SleepyLayer1.read_agreement M L D) hevents houtputs hext
-    r.1.ΔFG r.2.horizon p le_rfl hrun hnc hp (hreg.sleepy hv hcollision hs)
+    r.1.ΔAC r.2.horizon p le_rfl hrun hnc hp (hreg.sleepy hv hcollision hs)
     hK hpop hframes
   have htip : ∀ st t, M.tip g st t = A.confirmed st.ac (Node.frame st) t := by
     rcases hcap with rfl | rfl
@@ -842,7 +845,7 @@ theorem sleepy_liveness_reduction [P.fg.StockRule] {fgHold : Time} (C : ACCorrec
       hstored.end_read hv L.catchUp L.durations.2.1 v d hd hb hvlocal
     have hkb : M.trace.time k ≤ r.2.horizon :=
       (le_add_of_nonneg_right L.durations.2.2.2.2).trans hhold
-    have hanc := hcoverage r.1.ΔFG r.2.horizon p le_rfl hrun hnc hp
+    have hanc := hcoverage r.1.ΔAC r.2.horizon p le_rfl hrun hnc hp
       (hreg.sleepy hv hcollision hs) hK hpop hframes X k _ _ d
       hP hk hhold hkb hmargin hreader hboundary hstrict
     have hheld := hlocal.held _ _ _ _ _ hrun _ _ _ _ hreader.1

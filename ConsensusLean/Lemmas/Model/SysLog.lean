@@ -81,7 +81,7 @@ theorem sysOf_log_slow (rho : Run F E) (o : (protoOf F E).Object) :
     exact ⟨o, rfl, h⟩
 
 /-- Arrival in `sysOf` is arrival in the run's log, for classes that agree on the run's objects. -/
-theorem sysOf_arrives_iff (rho : Run F E) {C' : (sysOf O F V).Msg → Prop}
+theorem sysOf_arrives_iff (rho : Run F E) {C' : (Σ E, (protoOf F E).Object) → Prop}
     {C : (protoOf F E).Object → Prop} (hC : ∀ o, C' ⟨E, o⟩ ↔ C o) (dl : Time → Time) (cut : Time) :
     CommLog.Arrives ((sysOf O F V).trace ⟨E, rho⟩).point ((sysOf O F V).log ⟨E, rho⟩) C' dl cut ↔
       CommLog.Arrives rho.point rho.log C dl cut := by
@@ -97,7 +97,8 @@ theorem sysOf_arrives_iff (rho : Run F E) {C' : (sysOf O F V).Msg → Prop}
 theorem sysOf_delivers_iff (rho : Run F E) (dl : Time → Time) (cut : Time) :
     CommLog.Delivers ((sysOf O F V).trace ⟨E, rho⟩).point ((sysOf O F V).log ⟨E, rho⟩) dl cut ↔
       CommLog.Delivers rho.point rho.log dl cut := by
-  have h := sysOf_arrives_iff rho (fun o => not_congr (sysOf_log_slow rho o)) dl cut
+  have h := sysOf_arrives_iff rho (C' := fun m => ¬ ((sysOf O F V).log ⟨E, rho⟩).slow m)
+    (C := fun o => ¬ rho.log.slow o) (fun o => not_congr (sysOf_log_slow rho o)) dl cut
   exact ⟨fun H => ⟨h.mp H.msgs, H.txs⟩, fun H => ⟨h.mpr H.msgs, H.txs⟩⟩
 
 /-- Slow messages arrive in `sysOf` as they do in the run's log. -/

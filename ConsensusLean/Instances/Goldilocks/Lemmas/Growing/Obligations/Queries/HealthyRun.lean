@@ -17,13 +17,14 @@ open AsChainShape Simulation Blocks Shape
 
 variable {S : Setup} {V : Type} [Fintype V] [DecidableEq V]
 
-/-- Healthy from GST `g` up to `b`: synchrony, every honest validator awake, the FG delay within its
-bound, healthy committees, and the facts about the quorum rule. -/
+/-- Healthy from GST `g` up to `b`: synchrony, every honest validator awake, slow messages
+within their bound, healthy committees, and the facts about the quorum rule. -/
 structure HealthyRun (K : Contract ProgressReq) (run : (Sys (goldilocks S) V).Run)
     (hn : 1 ≤ Fintype.card V) (g b : Time) : Prop where
   sync : ((Sys (goldilocks S) V).log run).PSync ((Sys (goldilocks S) V).pt run) g
   awake : ∀ v t, max g 0 ≤ t → t ≤ b → run.2.point.HonestAt v t → run.1.awake v t = true
-  fgDelay : run.1.ΔFG ≤ (K.params.fgDelay : Time) * run.1.ΔAC
+  slow : ((Sys (goldilocks S) V).log run).SlowWithin ((Sys (goldilocks S) V).pt run)
+    ((K.params.slowDelay : Time) * run.1.ΔAC) g
   committee : ((Sys (goldilocks S) V).pt run).CommitteeHealthyOn
     ((shapeProgress (goldilocks S) V).toExternal.selected ((Sys (goldilocks S) V).pt run).env
       ((shapeProgress (goldilocks S) V).toExternal.ext run)) K.params.βK (max g 0) b

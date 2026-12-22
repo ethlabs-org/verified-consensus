@@ -418,7 +418,7 @@ theorem served_row_processed {g z : Time} (hnet : NetService r g z) {x y : V} {j
     {row : Goldilocks.FG.Att (Fintype.card V)}
     (hx : r.2.point.HonestAt x (evtTime r j)) (hs : SignAt r x j row)
     (hy : r.2.point.HonestAt y (evtTime r i)) (hi : IsCall r y i) (hiz : evtTime r i ≤ z)
-    (hd : deadline r y i (max (evtTime r j) g) r.1.ΔFG ≤ evtTime r i) :
+    (hd : deadline r y i (max (evtTime r j) g) ((ep.fgDelay : Time) * r.1.ΔAC) ≤ evtTime r i) :
     ∃ k < i, ProcessAttAt r y k row := by
   obtain ⟨k, hki, hproc, htime⟩ := hnet.signedRow x j row hx hs y i hy hi hiz hd
   exact ⟨k, lt_of_le_of_ne hki fun h => (h ▸ htime).not_ge hd, hproc⟩

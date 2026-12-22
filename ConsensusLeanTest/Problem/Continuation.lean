@@ -37,10 +37,8 @@ theorem empty_valid_not_continues (hS : ∀ r, ¬ S.Valid r) (h5 : 5 ≤ Fintype
     ¬ Continues S X K := by
   intro h
   obtain ⟨i⟩ := K.idx_nonempty
-  have hd : (2 : Time) ≤ (K.params.fgDelay : Time) * 2 :=
-    le_mul_of_one_le_left (by norm_num) (by exact_mod_cast K.params.fgDelay.pos)
-  obtain ⟨r, -, -, hv, -⟩ := h.realizable h5 .available i 2 2 0 (.inl rfl) (by norm_num)
-    (by norm_num) hd le_rfl
+  obtain ⟨r, -, -, hv, -⟩ := h.realizable h5 .available i 2 0 (.inl rfl)
+    (by norm_num) le_rfl
   exact hS r hv
 
 /-- An excuse on every run: does not continue (for `|V| ≥ 5`). -/
@@ -48,10 +46,8 @@ theorem excuse_true_not_continues (hS : ∀ r, S.Excuse r) (h5 : 5 ≤ Fintype.c
     ¬ Continues S X K := by
   intro h
   obtain ⟨i⟩ := K.idx_nonempty
-  have hd : (2 : Time) ≤ (K.params.fgDelay : Time) * 2 :=
-    le_mul_of_one_le_left (by norm_num) (by exact_mod_cast K.params.fgDelay.pos)
-  obtain ⟨r, -, -, -, hne, -⟩ := h.realizable h5 .available i 2 2 0 (.inl rfl) (by norm_num)
-    (by norm_num) hd le_rfl
+  obtain ⟨r, -, -, -, hne, -⟩ := h.realizable h5 .available i 2 0 (.inl rfl)
+    (by norm_num) le_rfl
   exact hne (hS r)
 
 /-- A progress reader that never holds: does not continue (for `|V| ≥ 5`). -/
@@ -59,10 +55,8 @@ theorem false_progress_not_continues (hX : ∀ π c s e p x, ¬ X.holds π c s e
     (h5 : 5 ≤ Fintype.card V) : ¬ Continues S X K := by
   intro h
   obtain ⟨i⟩ := K.idx_nonempty
-  have hd : (2 : Time) ≤ (K.params.fgDelay : Time) * 2 :=
-    le_mul_of_one_le_left (by norm_num) (by exact_mod_cast K.params.fgDelay.pos)
-  obtain ⟨r, -, -, -, -, -, -, -, -, hp, -⟩ := h.realizable h5 .available i 2 2 0 (.inl rfl)
-    (by norm_num) (by norm_num) hd le_rfl
+  obtain ⟨r, -, -, -, -, -, -, -, hp, -⟩ := h.realizable h5 .available i 2 0 (.inl rfl)
+    (by norm_num) le_rfl
   exact hX _ _ _ _ _ _ hp
 
 end Vacuous
@@ -73,7 +67,7 @@ section FullSelection
 variable {V : Type} [Fintype V] [DecidableEq V] {Prog : Type} {S : System V}
 
 /-- **Full-selection specialisation**: when every validator is selected at every time, the
-population hand-over (partial synchrony, health up to `T`, the FG delay bound, sleepy
+population hand-over (partial synchrony, health up to `T`, slow messages within their bound, sleepy
 participation from `T`, conviction below `α`) supplies the committee conjuncts of `Handover`. -/
 theorem handover_of_full_selection (X : External S) (K : Contract Prog) {g T : Time} {r : S.Run}
     (hX : ∀ t, X.selected (S.pt r).env (X.ext r) t = Finset.univ)
@@ -81,7 +75,7 @@ theorem handover_of_full_selection (X : External S) (K : Contract Prog) {g T : T
     (hW : S.committeeAheadDur K r = S.aheadDur K r)
     (h5 : 5 * (S.pt r).env.ΔAC ≤ S.aheadDur K r)
     (h : (S.log r).PSync (S.pt r) g ∧ (S.pt r).HealthyOn K.params.β g T ∧
-      (S.pt r).env.ΔFG ≤ (K.params.fgDelay : Time) * (S.pt r).env.ΔAC ∧
+      (S.log r).SlowWithin (S.pt r) ((K.params.slowDelay : Time) * (S.pt r).env.ΔAC) g ∧
       (S.pt r).SleepyOn K.params.θ (S.cDur K r) (S.aheadDur K r) T (S.pt r).horizon ∧
       S.ConvictedBelow K r) :
     S.Handover X K g T r := by
@@ -165,7 +159,7 @@ section Witness
 /-- Five validators, all awake, `Δ = 1`; none compromised before `5`, `{0, 1}` from `5` on;
 horizon `10`, no submissions (`Tests.Growth.point` with every validator awake). -/
 def handoverPoint : EnvPoint (Fin 5) :=
-  { Tests.Growth.point with env := ⟨1, by decide, 1, by decide, fun _ _ => true⟩ }
+  { Tests.Growth.point with env := ⟨1, by decide, fun _ _ => true⟩ }
 
 /-- One run on `handoverPoint`: an empty log, empty views, no conviction, no excuse. -/
 def handoverSys : System (Fin 5) where

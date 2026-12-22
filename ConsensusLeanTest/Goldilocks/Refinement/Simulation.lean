@@ -260,7 +260,7 @@ theorem projection_observation {sp : AC.ACParams}
 
 /-- Regression: a non-public terminal observation belongs to a valid run. -/
 def terminalPoint : EnvPoint (Fin 1) :=
-  ⟨⟨2, by decide, 2, by decide, fun _ _ => true⟩, fun _ => ∅,
+  ⟨⟨2, by decide, fun _ _ => true⟩, fun _ => ∅,
     monotone_const, 1, fun _ _ => []⟩
 
 /-- A ready reader remains awake at the finite horizon, and a strictly later unlabelled

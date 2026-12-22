@@ -187,11 +187,11 @@ abbrev ptS : EnvPoint (Fin 5) :=
 
 /-- One window of every control progress requirement is at most `16` long. -/
 theorem progLen_le (cap : Capability) :
-    progLen ctrlFamily ctrlK cap k1 (⟨2, two_pos, 2, two_pos, allAwake⟩ : Env (Fin 5)) ≤ 16 := by
+    progLen ctrlFamily ctrlK cap k1 (⟨2, two_pos, allAwake⟩ : Env (Fin 5)) ≤ 16 := by
   cases cap <;> decide
 
 theorem progLen_nonneg' (cap : Capability) :
-    0 ≤ progLen ctrlFamily ctrlK cap k1 (⟨2, two_pos, 2, two_pos, allAwake⟩ : Env (Fin 5)) :=
+    0 ≤ progLen ctrlFamily ctrlK cap k1 (⟨2, two_pos, allAwake⟩ : Env (Fin 5)) :=
   progLen_nonneg _ _ _ _ _
 
 /-- **Positive controls** (sleepy, and healthy at GST `5` with a log silent
@@ -214,21 +214,20 @@ theorem positive_controls (cap : Capability) :
   have hlat : (ctrlK.params.latency cap k1 : Time) * 2 = 2 := by cases cap <;> rfl
   constructor
   · obtain ⟨rho, hpt, hw, hs, hp, hpa, ht⟩ :=
-      sleepy_witness (F := ctrlFamily) key5 card5 two_pos two_pos 40 ctrlK_admissible
-        ctrl_room (by norm_num) (by norm_num) ctrlK_progressFits cap k1
+      sleepy_witness (F := ctrlFamily) key5 card5 two_pos 40 ctrlK_admissible
+        ctrl_room (by norm_num) ctrlK_progressFits cap k1
         (by rw [hlat]; linarith)
     refine ⟨⟨_, rho⟩, hpt, hw, hs, hp, hpa, ht, ?_⟩
     have hps : CommLog.PSync rho.point rho.log 0 :=
-      (Model.sysOf_delivers_iff (O := ctrlSchema) rho _ _ _).mp hs.1
+      (Model.sysOf_delivers_iff (O := ctrlSchema) rho _ _).mp hs.1
     exact active_relay rho hps le_rfl (mul_nonneg (Nat.cast_nonneg _) (Env.ΔAC_pos _).le)
       (fun _ _ => by rw [realPoint_env_eq]; exact allAwake_apply _ _) ht
   · have hheal : max (5 : Time) 0 + (ctrlK.params.heal cap k1 : Time) * 2 = 7 := by
       cases cap <;> rfl
     have hrdy : max (5 : Time) 0 + (ctrlK.params.catchUp : Time) * 2 + 1 = 8 := by decide
     obtain ⟨rho, hpt, hw, he, hH, hp, hpa, ht, hsa⟩ :=
-      healthy_witness (F := ctrlFamily) key5 card5 two_pos two_pos 40 ctrlK_admissible
-        ctrl_room (by norm_num) (by norm_num) ctrlK_progressFits cap k1 5
-        (le_mul_of_one_le_left zero_le_two (by exact_mod_cast ctrlK.params.fgDelay.pos))
+      healthy_witness (F := ctrlFamily) key5 card5 two_pos 40 ctrlK_admissible
+        ctrl_room (by norm_num) ctrlK_progressFits cap k1 5
         (by rw [hheal, hlat]; norm_num) (by rw [hheal]; norm_num)
         (by rw [hrdy]; linarith)
     exact ⟨⟨_, rho⟩, hpt, hw, he.quiet, he, hH, hp, hpa, ht, hsa⟩
@@ -249,11 +248,9 @@ theorem ctrl_not_obligations (K : Contract ProgressReq) :
   obtain ⟨i⟩ := K.idx_nonempty
   obtain ⟨n, hn⟩ := h.admissible.exists_room
   have hc := h.correct _ (Fin n)
-  have hrat : (2 : Time) ≤ (K.params.fgDelay : Time) * 2 :=
-    le_mul_of_one_le_left (by norm_num) (by exact_mod_cast K.params.fgDelay.pos)
-  obtain ⟨r, ⟨hw, _, _⟩, ⟨_, hH, hp, ha⟩, _⟩ :=
-    (hc.realizable (by simpa using hn)).healthy .available i 2 2 0
-      (by norm_num) (by norm_num) hrat le_rfl
+  obtain ⟨r, ⟨hw, _⟩, ⟨_, hH, hp, ha⟩, _⟩ :=
+    (hc.realizable (by simpa using hn)).healthy .available i 2 0
+      (by norm_num) le_rfl
   rcases hc.behaviour.healthyLive .available _ rfl i 0 r
       ⟨hw.1, hw.2.2.1⟩ ⟨hH, hp⟩ with hl | he
   · obtain ⟨x, u, w, t, t', _, _, _, _, _, _, hx⟩ := hl.served ha
@@ -275,8 +272,8 @@ theorem outage_control :
       (∀ t, (S.pt r).env.awake (kv key5 card5 2 (by decide)) t = false) ∧
       ((S.pt r).faultyAt 0).Nonempty := by
   obtain ⟨rho, hpt, hw, ho, hoa⟩ :=
-    outage_witness (F := ctrlFamily) key5 card5 two_pos two_pos 40 ctrlK_admissible
-      ctrl_room (by norm_num) (by norm_num) (T := 2) (b₀ := 6) (b₁ := 8)
+    outage_witness (F := ctrlFamily) key5 card5 two_pos 40 ctrlK_admissible
+      ctrl_room (by norm_num) (T := 2) (b₀ := 6) (b₁ := 8)
       ⟨by norm_num, by decide, by norm_num, by decide⟩ (by norm_num) (by norm_num) (by decide)
   have hη : ctrlK.params.η = 2 := rfl
   have hc : ctrlK.params.catchUp = 1 := rfl

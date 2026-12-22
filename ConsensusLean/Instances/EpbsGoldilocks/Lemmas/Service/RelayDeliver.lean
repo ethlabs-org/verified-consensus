@@ -144,7 +144,7 @@ theorem served_ancestor_from (hv : (epbsSystem ep V).Valid r)
     (hnw : NewWrapperReleased r) (hop : OwnPartsNow r) (hsn : SeenNotFuture r)
     {y : V} {a : Time}
     (hheld : ∀ x' (O : (Model.protoOf (epbsFamily ep) r.1).Object) τ', r.2.releases x' O τ' →
-      r.2.point.HonestAt x' τ' → ¬ (Model.protoOf (epbsFamily ep) r.1).isFGAtt O → 0 ≤ τ' →
+      r.2.point.HonestAt x' τ' → ¬ (Model.protoOf (epbsFamily ep) r.1).slow O → 0 ≤ τ' →
       τ' ≤ a → CommLog.Held r.2.point r.2.log y O (a + r.1.ΔAC - 1))
     (henv : ∀ x' i' P, r.2.point.HonestAt x' (evtTime r i') →
       SendOrAdmitAt r x' i' (.envelope P) → evtTime r i' ≤ a →
@@ -422,7 +422,7 @@ theorem tree_by_deadline (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem 
     fun v h1 h2 => hawk v h1 (h2.trans (hkt ▸ hdk))
   have hyD : r.2.point.HonestAt y (a + r.1.ΔAC) := honestAt_of_le hdk hy
   have hheld : ∀ x' (O : (Model.protoOf (epbsFamily ep) r.1).Object) τ', r.2.releases x' O τ' →
-      r.2.point.HonestAt x' τ' → ¬ (Model.protoOf (epbsFamily ep) r.1).isFGAtt O → 0 ≤ τ' →
+      r.2.point.HonestAt x' τ' → ¬ (Model.protoOf (epbsFamily ep) r.1).slow O → 0 ≤ τ' →
       τ' ≤ a → CommLog.Held r.2.point r.2.log y O (a + r.1.ΔAC - 1) := by
     intro x' O τ' hs hx' hnf _ hτ'
     have h := hdel.msgs x' O τ' hs hx' hnf y a hτ' (by rw [hdl a hga]; exact hcut)

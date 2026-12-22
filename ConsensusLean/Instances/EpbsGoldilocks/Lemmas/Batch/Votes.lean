@@ -145,8 +145,8 @@ theorem held_of_release {r : (epbsSystem ep V).Run} {g : Time}
     exact hHealthyOn.2 w τ (max_le (hgu.trans hτ) (hu0.trans hτ)) (hdτ.trans hH)
       (fun hf => hw (ρ.point.faultyAt_mono hdτ hf))
   have hSource : ((epbsSystem ep V).log ⟨E, ρ⟩).sent v ⟨E, o⟩ u := ⟨o, rfl, i, hsend, ho⟩
-  have hNot : ¬ ((epbsSystem ep V).log ⟨E, ρ⟩).fgAtt ⟨E, o⟩ := by
-    rw [sysOf_log_fgAtt ρ o]
+  have hNot : ¬ ((epbsSystem ep V).log ⟨E, ρ⟩).slow ⟨E, o⟩ := by
+    rw [sysOf_log_slow ρ o]
     exact hNotFG
   obtain hServed := hSync.msgs _ _ _ hSource hv hNot w u le_rfl
   rw [max_eq_left hgu] at hServed
@@ -189,8 +189,8 @@ theorem honest_vote_held_before_cutoff {r : (epbsSystem ep V).Run} {s : Nat} {w 
       (fun hf => hHonest (ρ.point.faultyAt_mono hdτ hf))
   have hSource : ((epbsSystem ep V).log ⟨E, ρ⟩).sent (ρ.key k) ⟨E, o⟩ u :=
     ⟨o, rfl, i, hsend, ho⟩
-  have hNotFG : ¬ ((epbsSystem ep V).log ⟨E, ρ⟩).fgAtt ⟨E, o⟩ := by
-    rw [sysOf_log_fgAtt ρ o]
+  have hNotFG : ¬ ((epbsSystem ep V).log ⟨E, ρ⟩).slow ⟨E, o⟩ := by
+    rw [sysOf_log_slow ρ o]
     exact Wire.not_isFGAtt_of_ac hm
   have hud : u ≤ d := by dsimp only [Time, d] at *; omega
   have huH : u ≤ ρ.horizon := hud.trans hH

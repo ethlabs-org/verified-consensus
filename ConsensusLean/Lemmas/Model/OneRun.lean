@@ -41,14 +41,14 @@ theorem sleepy_iff (hL : L.Observes) (rho : Run F E) :
     (sysOf O F V).Sleepy (L.progress V).toExternal K.contract ⟨E, rho⟩ ↔ Sleepy L K rho := by
   unfold Sleepy
   rw [← selected_eq hL rho]
-  exact and_congr (sysOf_delivers_iff rho _ _ _) Iff.rfl
+  exact and_congr (sysOf_delivers_iff rho _ _) Iff.rfl
 
 theorem healthy_iff (hL : L.Observes) (rho : Run F E) (g : Time) :
     (sysOf O F V).Healthy (L.progress V).toExternal K.contract g ⟨E, rho⟩ ↔
       Healthy L K rho g := by
   unfold Healthy
   rw [← selected_eq hL rho]
-  exact and_congr (sysOf_delivers_iff rho _ _ _) Iff.rfl
+  exact and_congr (sysOf_delivers_iff rho _ _) Iff.rfl
 
 theorem outage_iff (hL : L.Observes) (rho : Run F E) (T b₀ b₁ : Time) :
     (sysOf O F V).Outage (L.progress V).toExternal K.contract T b₀ b₁ ⟨E, rho⟩ ↔
@@ -56,7 +56,7 @@ theorem outage_iff (hL : L.Observes) (rho : Run F E) (T b₀ b₁ : Time) :
   unfold Outage
   rw [← selected_eq hL rho]
   exact and_congr Iff.rfl (and_congr
-    (and_congr (sysOf_delivers_iff rho _ _ _) (sysOf_delivers_iff rho _ _ _)) Iff.rfl)
+    (and_congr (sysOf_delivers_iff rho _ _) (sysOf_delivers_iff rho _ _)) Iff.rfl)
 
 private theorem untag (rho : Run F E) (v : V) (i : Nat) :
     {o' | (⟨E, o'⟩ : (sysOf O F V).Obs) ∈ (sysOf O F V).view ⟨E, rho⟩ v i} = rho.ViewIdx v i := by

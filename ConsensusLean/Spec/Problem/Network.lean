@@ -32,10 +32,10 @@ tick at `max(t, GST) + ΔAC`, which runs before the deliveries of its time, read
 it. At `ΔAC = 1` this is same-time delivery (a receipt at the send's time
 counts, `Held`); realizability starts at `ΔAC = 2` (`Realizable`). Transactions
 (`txs`) follow the rule of `dl`. Partial synchrony (`PSync g`), synchrony up to a cut
-(`SyncUntil b`) and the outage network (`OutageNet b₀ b₁`) are instances; `EagerFrom g` is the shape of the model's
-canonical logs. Receipt is raw network service, independent of what the recipient
-holds and of protocol admission: the model passes each arrival to the total `process` handler
-(whose own releases leave then). Its resulting state is read by the next tick,
+(`SyncUntil b`) and the outage network (`OutageNet b₀ b₁`) are instances; `EagerFrom g` is
+the shape of the model's canonical logs. Receipt is raw network service, independent of what the
+recipient holds and of protocol admission: the model passes each arrival to the total `process`
+handler (whose own releases leave then). Its resulting state is read by the next tick,
 at the latest the tick at the bound itself; buffering and retries belong to the
 protocol. Sends are covered at every time, submissions from `0`. -/
 

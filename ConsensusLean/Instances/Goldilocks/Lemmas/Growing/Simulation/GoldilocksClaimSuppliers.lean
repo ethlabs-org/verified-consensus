@@ -57,7 +57,7 @@ theorem goldilocks_localClaimSuppliers (S : Setup) [S.Stock] (A : ContractAssump
       C.committeeLook = 5 * E.ΔAC ∧ C.catchUp = 18 * E.ΔAC ∧ C.hold = E.ΔAC)
     ⟨hdata.θ, hΔ ▸ hdata.look, hΔ ▸ hdata.committeeLook, hΔ ▸ hdata.catchUp,
       hΔ ▸ hdata.hold⟩
-  have hfgR : (K S A).params.fgDelay + 6 + A.releaseGap ≤ 4 * S.δt := by
+  have hfgR : (K S A).params.slowDelay + 6 + A.releaseGap ≤ 4 * S.δt := by
     have h1 := A.fgDelay_val
     have h2 := A.fgSlots_releaseGap_signGap_le
     have h3 := A.two_le_fgSlots

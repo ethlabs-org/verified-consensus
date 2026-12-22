@@ -113,8 +113,6 @@ noncomputable def indexedRunPoint {W : Type} [Fintype W] [DecidableEq W]
   env := {
     ΔAC := E.ΔAC
     ΔAC_pos := E.ΔAC_pos
-    ΔFG := E.ΔFG
-    ΔFG_pos := E.ΔFG_pos
     awake := fun y t => decide (E.awake (key y) t = true ∧ 0 ≤ t ∧ t ≤ rho.horizon) }
   faultyAt := fun t => (rho.faultyAt (min t rho.horizon)).preimage key key.injective.injOn
   faultyAt_mono := fun t u htu y hy => by

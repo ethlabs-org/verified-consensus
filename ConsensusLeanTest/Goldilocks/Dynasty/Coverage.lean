@@ -17,7 +17,7 @@ open Consensus.Goldilocks.Dynasty.AsChainShape
 open Consensus.Shape
 
 private def point : EnvPoint (Fin 1) where
-  env := ⟨1, by decide, 1, by decide, fun _ _ => false⟩
+  env := ⟨1, by decide, fun _ _ => false⟩
   faultyAt _ := ∅
   faultyAt_mono := fun _ _ _ => Finset.Subset.refl _
   horizon := 0

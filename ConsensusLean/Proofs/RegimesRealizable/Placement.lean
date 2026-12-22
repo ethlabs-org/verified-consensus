@@ -81,9 +81,9 @@ def placedCommittee (E : Env V) (z : Fin (Fintype.card V)) : Finset (Fin (Fintyp
     fun k => placeKeys z ((F (pubOf E)).skel.kindSel k)
 
 /-- The placed committee depends only on the delays, not on the awake profile. -/
-theorem placedCommittee_awake {Δ ΔF : Time} (hΔ : 0 < Δ) (hΔF : 0 < ΔF)
+theorem placedCommittee_awake {Δ : Time} (hΔ : 0 < Δ)
     (awake awake' : V → Time → Bool) (z : Fin (Fintype.card V)) :
-    placedCommittee F ⟨Δ, hΔ, ΔF, hΔF, awake⟩ z = placedCommittee F ⟨Δ, hΔ, ΔF, hΔF, awake'⟩ z := by
+    placedCommittee F ⟨Δ, hΔ, awake⟩ z = placedCommittee F ⟨Δ, hΔ, awake'⟩ z := by
   unfold placedCommittee
   rfl
 

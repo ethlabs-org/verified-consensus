@@ -40,7 +40,7 @@ theorem goldilocks_outageServiceSupply (S : Setup) (A : ContractAssumptions S) {
   have hrun := simTraceAt_goldilocksRun S rho hn hv'
   have hs := Growing.outage_pre_service_at Q
   simp only [goldilocksRunMap_trace, goldilocksRunMap_honest]
-  refine ⟨⟨E.ΔFG_pos, ?_, hs.relay⟩, Growing.outage_postStopService_at Q⟩
+  refine ⟨⟨E.ΔAC_pos, ?_, hs.relay⟩, Growing.outage_postStopService_at Q⟩
   intro x i m hx hm hi0 y j ℓ hy hcall hdb hdl
   have hsrc : (simTraceAt S rho hn).projAC.SendOrAdmit x i m := by
     obtain ⟨ℓ₀, hc₀, hm₀⟩ := hm

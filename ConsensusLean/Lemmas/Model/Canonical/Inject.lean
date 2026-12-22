@@ -672,6 +672,7 @@ theorem injectEvents_arrives (h0 : 0 ≤ rho.horizon) {D : Time} (h1 : 1 < D)
   rw [show (rho.injectRun delay inj).point = rho.point from withEvents_point _ _]
   intro v m τ hr _ _ w a hτa _ hdh hw haw
   replace haw := haw _ (by have := le_max_left a 0; dsimp only [Time] at *; omega) le_rfl
+  beta_reduce at hdh hw haw ⊢
   obtain ⟨j, hs, hm⟩ := (hr : r.releases v m τ)
   obtain ⟨e, he, -, het⟩ := hs.exists_event
   have hτ0 : 0 ≤ τ := het ▸ (rho.injectEvents_in_horizon delay inj h0

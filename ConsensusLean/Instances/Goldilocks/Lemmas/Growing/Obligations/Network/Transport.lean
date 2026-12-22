@@ -45,7 +45,7 @@ trace `simTraceAt`, with honesty read at the time each law reads it:
 
 Contents: network holdings (`publication_held_psync_at`), releases by a deadline
 (`signed_released_by_at`), the attestation service contract
-`PSyncFGAttTransportAt` with its monotone lift, and its base supplier `signed_row_service_psync_at`
+`FGAttServiceAt` with its monotone lift, and its base supplier `signed_row_service_psync_at`
 at the release hold `R·Δ_AC` of a release schedule of gap `R`. -/
 
 namespace Consensus.Goldilocks.RunTrace
@@ -129,7 +129,7 @@ theorem publication_held_before_syncUntil
     (hnet : rho.log.SyncUntil rho.point b) {x y : Fin (Fintype.card V)} {j : Nat} {τ : Time}
     {o : (Model.protoOf (compiled F) E).Object}
     (hrel : rho.releases (rho.key x) o τ) (hx : rho.key x ∉ rho.faultyAt τ)
-    (hrow : ¬ rho.log.fgAtt o)
+    (hrow : ¬ rho.log.slow o)
     (hy : y ∈ honestKeysAt rho ((simTrace e rho).time j)) (hj : (simTrace e rho).IsCall y j)
     (hτ : 0 ≤ τ) (hb : (simTrace e rho).deadline y j τ p.Δ ≤ b)
     (hd : (simTrace e rho).deadline y j τ p.Δ ≤ (simTrace e rho).time j) :
@@ -144,7 +144,7 @@ theorem publication_held_before_psync
     {x y : Fin (Fintype.card V)} {j : Nat} {τ : Time}
     {o : (Model.protoOf (compiled F) E).Object}
     (hrel : rho.releases (rho.key x) o τ) (hx : rho.key x ∉ rho.faultyAt τ)
-    (hrow : ¬ rho.log.fgAtt o)
+    (hrow : ¬ rho.log.slow o)
     (hy : y ∈ honestKeysAt rho ((simTrace e rho).time j)) (hj : (simTrace e rho).IsCall y j)
     (hτ : 0 ≤ τ) (hb : (simTrace e rho).deadline y j (max τ g) p.Δ ≤ rho.horizon)
     (hd : (simTrace e rho).deadline y j (max τ g) p.Δ ≤ (simTrace e rho).time j) :
@@ -199,20 +199,20 @@ private theorem held_att_processed_before
   have hlt := (ht.trans hud).trans_lt hd
   exact ⟨k, le_of_not_gt fun h => (not_lt_of_ge (hj.trans (hr.time_mono h.le))) hlt, hk, hlt⟩
 
-/-- Supply the `Generic.Service.signedRow` law from FG partial synchrony, at release hold `hold`:
-a signing at `i` by `x` is released (`hrel`) at a time in `[time i, max (time i) g + hold]` by
-`x` honest then, when `x` is honest at the release bound or `hold = 0` and the bound is within
-the horizon, and the FG delay `ΔF`
-pays the engine's FG delay after that bound. The own signing premise is the one of
+/-- Supply the `Generic.Service.signedRow` law when slow messages arrive within `D`, at release hold
+`hold`: a signing at `i` by `x` is released (`hrel`) at a time in `[time i, max (time i) g + hold]`
+by `x` honest then, when `x` is honest at the release bound or `hold = 0` and the bound is within
+the horizon, and `ΔF` pays `D` after that bound. The own signing premise is the one of
 `SyncOnAt.attestation`. -/
 theorem signed_row_service_psync
     (hr : Growing.LocalRun proposer (digestOf e rho) (honestKeysAt rho) sg (simTrace e rho) ini)
-    {g ΔF hold : Time} (hnet : rho.log.PSync rho.point g)
+    {g D ΔF hold : Time} (hD : 0 < D)
+    (hslow : rho.log.SlowWithin rho.point D g)
     (attObj : FG.Att (Fintype.card V) → (Model.protoOf (compiled F) E).Object)
     (hdecode : ∀ a, a.WellFormed → ∀ v,
       canonEvent (receiverCodec e rho v) (Model.digests rho.hash (attObj a)) (wireOf e (attObj a)) =
         some (.attestation a))
-    (hrow : ∀ a, rho.log.fgAtt (attObj a))
+    (hrow : ∀ a, rho.log.slow (attObj a))
     (hrel : ∀ x i a, x ∈ honestKeysAt rho ((simTrace e rho).time i) →
       (simTrace e rho).SignAt x i a →
       (hold ≠ 0 → x ∈ honestKeysAt rho (max ((simTrace e rho).time i) g + hold)) →
@@ -223,7 +223,7 @@ theorem signed_row_service_psync
         rho.releases (rho.key x) (attObj a) u ∧ rho.key x ∉ rho.faultyAt u)
     (hown : ∀ y a u, rho.releases (rho.key y) (attObj a) u →
       ∃ k, (simTrace e rho).ProcessAttAt y k a ∧ (simTrace e rho).time k ≤ u)
-    (hhold : 0 ≤ hold) (hslack : ∀ w : Time, w + hold + E.ΔFG - 1 < w + ΔF) :
+    (hhold : 0 ≤ hold) (hslack : ∀ w : Time, w + hold + D - 1 < w + ΔF) :
     ∀ x i a, x ∈ honestKeysAt rho ((simTrace e rho).time i) → (simTrace e rho).SignAt x i a →
       (∀ k ≤ i, (simTrace e rho).SignAt x k a →
         (simTrace e rho).time k = (simTrace e rho).time i → hold ≠ 0 →
@@ -248,7 +248,7 @@ theorem signed_row_service_psync
     have hb := hbj.1
     obtain ⟨w, hw, heq, haw⟩ := deadline_awake_interval hr hy hj
       ((hr.time_nonneg i).trans (le_max_left _ g)) ΔF
-    have hFG : 0 + 1 ≤ E.ΔFG := Int.add_one_le_of_lt E.ΔFG_pos
+    have hFG : 0 + 1 ≤ D := Int.add_one_le_of_lt hD
     obtain ⟨u, hsu, hub, hrel', hxu⟩ := hrel x i a hx hs (hxh i le_rfl hs rfl) (tr.time j)
       (by rw [heq] at hd; linarith [hslack w]) hb
       fun h0 v t hgt htj => haw₀ h0 v t hgt (htj.trans hbj.2)
@@ -257,11 +257,11 @@ theorem signed_row_service_psync
     have huc : u ≤ c := hc ▸ le_max_left _ _
     have hcw : c ≤ w + hold := hc ▸ max_le (hub.trans (by linarith)) (by linarith)
     have hgc : max c g = c := max_eq_left ((le_max_right _ g).trans (hw.trans hwc))
-    have hlt : c + E.ΔFG - 1 < tr.deadline y j (max (tr.time i) g) ΔF := by
+    have hlt : c + D - 1 < tr.deadline y j (max (tr.time i) g) ΔF := by
       rw [heq]; linarith [hslack w]
-    have hbound : c + E.ΔFG - 1 ≤ tr.time j := hlt.le.trans hd
+    have hbound : c + D - 1 ≤ tr.time j := hlt.le.trans hd
     have hh := hbound.trans hb
-    have held := hnet.fgAtts (rho.key x) (attObj a) u hrel' hxu (hrow a)
+    have held := hslow (rho.key x) (attObj a) u hrel' hxu (hrow a)
       (rho.key y) c huc (by rwa [hgc]) (by rwa [hgc])
       (by rw [hgc]; exact not_faulty_of_mem_honestKeysAt hy hbound hh)
       (by rw [hgc]; exact fun t hct htd => haw t (hwc.trans hct) (htd.trans hbound))
@@ -318,7 +318,7 @@ theorem publication_held_psync_at (hn : 1 ≤ Fintype.card V) {g : Time}
     (r : Publication (Model.protoOf (compiled (goldilocks S)) E))
     (hr : (publisherExecution S rho).actual r)
     (hx : rho.key r.origin ∉ rho.faultyAt ((publisherExecution S rho).eventTime r.event))
-    (hrow : ¬ rho.log.fgAtt r.object)
+    (hrow : ¬ rho.log.slow r.object)
     {y : V} {a : Time} (hy : y ∉ rho.faultyAt (max a g + E.ΔAC - 1))
     (ha : (publisherExecution S rho).eventTime r.event ≤ a)
     (hh : max a g + E.ΔAC - 1 ≤ rho.horizon)
@@ -396,7 +396,7 @@ private theorem own_att_process_by (hn : 1 ≤ Fintype.card V) (hv : rho.Executi
 `time i ≤ u ≤ max (time i) g + R·Δ_AC`, by `x` uncompromised at `u`: at the signing tick when the
 schedule allows release then, and otherwise from the held queue by the first awake tick allowing
 release (`released_by_of_release_liveness` with `held_flush`). In that case `R ≠ 0`, and the
-premises are those of `PSyncFGAttTransportAt` at hold `R·Δ_AC`: `x` honest at the bound, the
+premises are those of `FGAttServiceAt` at hold `R·Δ_AC`: `x` honest at the bound, the
 bound `c` within the horizon and participation from `max g 0` through `c`. -/
 private theorem signed_released_by_at (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid) {R : ℕ}
     (hgap : ReleaseGapAt (S.params (Model.pubOf E) hn).toParams (S.release (Model.pubOf E)) R 0)
@@ -454,28 +454,26 @@ variable {sp : AC.ACParams}
   (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n)) (ΔF : Time)
 
 /-- Signed FG attestations of a node honest at the signing cut are processed before the
-attestation deadline at FG delay `Δ_F` at recipient calls within the engine horizon, by every
+attestation deadline at delay `ΔF` at recipient calls within the engine horizon, by every
 recipient honest at its call. An earlier processing of the identical attestation is sufficient.
 With a release hold `hold ≠ 0` (own attestations published up to `hold` after the effective
 signing time), the signer must also be honest at `max (time i) g + hold`, in the form of
 `SyncOnAt.attestation`, and every node honest at a time from `max g 0` up to the reading call is
 awake then (the participation of `HealthyOn`). At `hold = 0` both premises are vacuous. -/
-def PSyncFGAttTransportAt (hold : Time := 0) : Prop :=
-  ∀ g, rho.log.PSync rho.point g →
-    ∀ x i a, x ∈ H (tr.time i) → tr.SignAt x i a →
-      (∀ k ≤ i, tr.SignAt x k a → tr.time k = tr.time i → hold ≠ 0 →
-        x ∈ H (max (tr.time i) g + hold)) →
-      ∀ y j, y ∈ H (tr.time j) → tr.IsCall y j → tr.time j ≤ rho.horizon →
-        (hold ≠ 0 → ∀ v t, max g 0 ≤ t → t ≤ tr.time j → rho.point.HonestAt v t →
-          rho.point.env.awake v t = true) →
-        tr.deadline y j (max (tr.time i) g) ΔF ≤ tr.time j →
-        ∃ k ≤ j, tr.ProcessAttAt y k a ∧
-          tr.time k < tr.deadline y k (max (tr.time i) g) ΔF
+def FGAttServiceAt (g : Time) (hold : Time := 0) : Prop :=
+  ∀ x i a, x ∈ H (tr.time i) → tr.SignAt x i a →
+    (∀ k ≤ i, tr.SignAt x k a → tr.time k = tr.time i → hold ≠ 0 →
+      x ∈ H (max (tr.time i) g + hold)) →
+    ∀ y j, y ∈ H (tr.time j) → tr.IsCall y j → tr.time j ≤ rho.horizon →
+      (hold ≠ 0 → ∀ v t, max g 0 ≤ t → t ≤ tr.time j → rho.point.HonestAt v t →
+        rho.point.env.awake v t = true) →
+      tr.deadline y j (max (tr.time i) g) ΔF ≤ tr.time j →
+      ∃ k ≤ j, tr.ProcessAttAt y k a ∧
+        tr.time k < tr.deadline y k (max (tr.time i) g) ΔF
 
 /-- The signed-attestation service contract, without exposing its definition to consumers. -/
-theorem psyncFGAttTransportAt_iff (hold : Time := 0) :
-    PSyncFGAttTransportAt S rho tr H ΔF hold ↔
-    ∀ g, rho.log.PSync rho.point g →
+theorem fgAttServiceAt_iff (g : Time) (hold : Time := 0) :
+    FGAttServiceAt S rho tr H ΔF g hold ↔
       ∀ x i a, x ∈ H (tr.time i) → tr.SignAt x i a →
         (∀ k ≤ i, tr.SignAt x k a → tr.time k = tr.time i → hold ≠ 0 →
           x ∈ H (max (tr.time i) g + hold)) →
@@ -490,31 +488,31 @@ theorem psyncFGAttTransportAt_iff (hold : Time := 0) :
 variable {S rho tr H} in
 /-- **The monotone lift of attestation service**: service at `Δ₁` is service at every
 `Δ₂ ≥ Δ₁`, at the same hold. -/
-theorem PSyncFGAttTransportAt.mono {Δ₁ Δ₂ hold : Time}
-    (h : PSyncFGAttTransportAt S rho tr H Δ₁ hold) (h12 : Δ₁ ≤ Δ₂) :
-    PSyncFGAttTransportAt S rho tr H Δ₂ hold := by
-  intro g hnet x i a hx hs hxh y j hy hj hb haw hd
-  obtain ⟨k, hkj, hp, ht⟩ := h g hnet x i a hx hs hxh y j hy hj hb haw
+theorem FGAttServiceAt.mono {Δ₁ Δ₂ g hold : Time}
+    (h : FGAttServiceAt S rho tr H Δ₁ g hold) (h12 : Δ₁ ≤ Δ₂) :
+    FGAttServiceAt S rho tr H Δ₂ g hold := by
+  intro x i a hx hs hxh y j hy hj hb haw hd
+  obtain ⟨k, hkj, hp, ht⟩ := h x i a hx hs hxh y j hy hj hb haw
     ((tr.deadline_mono_delta y j _ h12).trans hd)
   exact ⟨k, hkj, hp, ht.trans_le (tr.deadline_mono_delta y k _ h12)⟩
 
-/-- **The base attestation supplier, at the FG delay and release hold**, under growing faults:
-for a release schedule of gap `R`, partial synchrony of the engine log serves the signed
-attestations of a node honest at its signing cut at the release hold `R·Δ_AC` and the FG delay
-`protoFGDelay (pubOf E) + R·Δ_AC`, at every recipient call within the horizon by a recipient honest
+/-- **The base attestation supplier, at the slow delay and release hold**, under growing faults:
+for a release schedule of gap `R`, slow messages that arrive within `D` serve the signed
+attestations of a node honest at its signing cut at the release hold `R·Δ_AC` and the delay
+`D + R·Δ_AC`, at every recipient call within the horizon by a recipient honest
 at the call. Held attestations are released within the hold through `held_flush`. -/
 theorem signed_row_service_psync_at {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E)
     (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid) {R : ℕ}
-    (hgap : ReleaseGapAt (S.params (Model.pubOf E) hn).toParams (S.release (Model.pubOf E)) R 0) :
-    PSyncFGAttTransportAt S rho (simTraceAt S rho hn) (honestKeysAt S rho)
-      (protoFGDelay (Model.pubOf E) + (R : Time) * E.ΔAC) ((R : Time) * E.ΔAC) := by
-  rw [psyncFGAttTransportAt_iff (hold := (R : Time) * E.ΔAC),
+    (hgap : ReleaseGapAt (S.params (Model.pubOf E) hn).toParams (S.release (Model.pubOf E)) R 0)
+    {g D : Time} (hD : 0 < D) (hslow : rho.log.SlowWithin rho.point D g) :
+    FGAttServiceAt S rho (simTraceAt S rho hn) (honestKeysAt S rho)
+      (D + (R : Time) * E.ΔAC) g ((R : Time) * E.ΔAC) := by
+  rw [fgAttServiceAt_iff (hold := (R : Time) * E.ΔAC),
     network_trace_eq S rho hn, network_honestKeysAt_eq S rho]
-  intro g hnet
   apply NodeAsChainShape.CanonicalTrace.signed_row_service_psync (network_localRun S rho hn hv)
-    hnet (attObj (binding := S.vote)) (decode_attObj S rho hn)
-    (fun a => (log_fgAtt_iff S rho _).mpr (isFGAtt_attObj a)) (hold := (R : Time) * E.ΔAC)
+    hD hslow (attObj (binding := S.vote)) (decode_attObj S rho hn)
+    (fun a => (log_slow_iff S rho _).mpr (isFGAtt_attObj a)) (hold := (R : Time) * E.ΔAC)
   · intro x i a hx hs hxR c hc hch haw
     rw [← network_trace_eq S rho hn, ← network_honestKeysAt_eq S rho] at hx hxR
     rw [← network_trace_eq S rho hn] at hs hc ⊢
@@ -522,8 +520,6 @@ theorem signed_row_service_psync_at {V : Type} [Fintype V] [DecidableEq V] {E : 
   · exact fun _ _ _ => own_att_process_by S rho hn hv
   · exact mul_nonneg (Nat.cast_nonneg _) E.ΔAC_pos.le
   · intro w
-    have hFG : (Model.pubOf E).ΔFG = E.ΔFG := rfl
-    rw [protoFGDelay_eq, hFG]
     linarith
 
 end Consensus.Goldilocks.Obligations.Growing

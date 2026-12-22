@@ -326,15 +326,24 @@ theorem Sleepy.of_le {X : External S} (hc : K'.params.catchUp = K.params.catchUp
     rw [cDur_of_catchUp hc]
     exact (EnvPoint.CommitteeSleepyOn.mono h.2.2 h0 hθ le_rfl).ahead_mono hw h0
 
-/-- A weaker fault bound, a weaker committee fault fraction and a larger FG delay bound keep the
+/-- Slow messages that arrive within `D` arrive within every larger bound. -/
+theorem slowWithin_mono {V M : Type} {p : EnvPoint V} {L : CommLog V M} {D D' g : Time}
+    (hD : D ≤ D') (h : L.SlowWithin p D g) : L.SlowWithin p D' g := by
+  refine CommLog.Arrives.reindex h (f := fun a => max a g + (D' - D))
+    (fun a => ?_) (fun a => ?_) le_rfl
+  · linarith [le_max_left a g]
+  · change max a g + D' - 1 = max (max a g + (D' - D)) g + D - 1
+    rw [max_eq_left (by linarith [le_max_right a g])]; ring
+
+/-- A weaker fault bound, a weaker committee fault fraction and a larger slow delay keep the
 healthy regime. -/
 theorem Healthy.of_le {X : External S} {g : Time} (hβ : K.params.β ≤ K'.params.β)
-    (hβK : K.params.βK ≤ K'.params.βK) (hr : K.params.fgDelay ≤ K'.params.fgDelay)
+    (hβK : K.params.βK ≤ K'.params.βK) (hr : K.params.slowDelay ≤ K'.params.slowDelay)
     (h : S.Healthy X K g r) : S.Healthy X K' g r := by
-  refine ⟨h.1, EnvPoint.HealthyOn.mono h.2.1 hβ, h.2.2.1.trans ?_,
+  refine ⟨h.1, EnvPoint.HealthyOn.mono h.2.1 hβ, slowWithin_mono ?_ h.2.2.1,
     fun t ha hb hK => (h.2.2.2 t ha hb hK).trans_le
       (mul_le_mul_of_nonneg_right hβK (Nat.cast_nonneg _))⟩
-  have hr' : ((K.params.fgDelay : Nat) : Time) ≤ (K'.params.fgDelay : Nat) := by
+  have hr' : ((K.params.slowDelay : Nat) : Time) ≤ (K'.params.slowDelay : Nat) := by
     exact_mod_cast hr
   exact mul_le_mul_of_nonneg_right hr' (S.pt r).env.ΔAC_pos.le
 
@@ -386,7 +395,7 @@ section Lost
 /-- Two honest validators, always awake, `Δ = 2` (deadlines `a + 1` before the GST shift),
 horizon `10`. -/
 def ptL : EnvPoint (Fin 2) :=
-  ⟨⟨2, by decide, 2, by decide, fun _ _ => true⟩, fun _ => ∅,
+  ⟨⟨2, by decide, fun _ _ => true⟩, fun _ => ∅,
     monotone_const, 10, fun _ _ => []⟩
 
 /-- Validator 0 sends at `0`; nobody receives anything. -/
@@ -469,7 +478,7 @@ section Sleeper
 /-- Five validators, `0` faulty; honest `4` asleep on `[2, 5]`; `Δ = 1`,
 horizon `10`, no submissions. -/
 def ptS : EnvPoint (Fin 5) :=
-  ⟨⟨1, by decide, 1, by decide, fun v t => decide (v ≠ 4 ∨ t < 2 ∨ 5 < t)⟩,
+  ⟨⟨1, by decide, fun v t => decide (v ≠ 4 ∨ t < 2 ∨ 5 < t)⟩,
     fun _ => {0}, monotone_const, 10,
     fun _ _ => []⟩
 
@@ -520,7 +529,7 @@ section WakeAtGST
 /-- Three honest validators, all asleep before `5` and awake from `5`; `Δ = 1`,
 horizon `20`. -/
 def ptG : EnvPoint (Fin 3) :=
-  ⟨⟨1, by decide, 1, by decide, fun _ t => decide (5 ≤ t)⟩, fun _ => ∅,
+  ⟨⟨1, by decide, fun _ t => decide (5 ≤ t)⟩, fun _ => ∅,
     monotone_const, 20, fun _ _ => []⟩
 
 /-- A wake at GST: healthy from `5` at `β = ⅓` (and the healthy regime holds
@@ -555,12 +564,12 @@ section FullParticipation
 
 /-- Three honest validators; validator `2` always asleep. -/
 def ptT : EnvPoint (Fin 3) :=
-  ⟨⟨1, by decide, 1, by decide, fun v _ => decide (v ≠ 2)⟩, fun _ => ∅,
+  ⟨⟨1, by decide, fun v _ => decide (v ≠ 2)⟩, fun _ => ∅,
     monotone_const, 10, fun _ _ => []⟩
 
 /-- Three honest validators, everyone always awake. -/
 def ptA : EnvPoint (Fin 3) :=
-  ⟨⟨1, by decide, 1, by decide, fun _ _ => true⟩, fun _ => ∅,
+  ⟨⟨1, by decide, fun _ _ => true⟩, fun _ => ∅,
     monotone_const, 10, fun _ _ => []⟩
 
 /-- The healthy regime is full participation: two of three honest validators
@@ -580,7 +589,7 @@ section Faults
 
 /-- One faulty validator among three, everyone awake. -/
 def ptF : EnvPoint (Fin 3) :=
-  ⟨⟨1, by decide, 1, by decide, fun _ _ => true⟩, fun _ => {0},
+  ⟨⟨1, by decide, fun _ _ => true⟩, fun _ => {0},
     monotone_const, 10, fun _ _ => []⟩
 
 /-- So one faulty validator among three is never healthy at `β = ⅓`, on any
@@ -613,13 +622,13 @@ section OutageLookBack
 /-- Five validators, `0` faulty; honest `4` asleep before `3` and awake from
 `3` (a late waker); `Δ = 1`, horizon `10`, no submissions. -/
 def ptW : EnvPoint (Fin 5) :=
-  ⟨⟨1, by decide, 1, by decide, fun v t => decide (v ≠ 4 ∨ 3 ≤ t)⟩,
+  ⟨⟨1, by decide, fun v t => decide (v ≠ 4 ∨ 3 ≤ t)⟩,
     fun _ => {0}, monotone_const, 10,
     fun _ _ => []⟩
 
 /-- As `ptW`, with honest `3` and `4` both waking at `3`. -/
 def ptW2 : EnvPoint (Fin 5) :=
-  ⟨⟨1, by decide, 1, by decide, fun v t => decide ((v ≠ 3 ∧ v ≠ 4) ∨ 3 ≤ t)⟩,
+  ⟨⟨1, by decide, fun v t => decide ((v ≠ 3 ∧ v ≠ 4) ∨ 3 ≤ t)⟩,
     fun _ => {0}, monotone_const, 10,
     fun _ _ => []⟩
 

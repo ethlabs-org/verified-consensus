@@ -177,7 +177,7 @@ theorem acceptance_publication {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep 
     (hnw : NewWrapperReleased r) {x : V} {i : Nat} {B : Beacon (Fintype.card V)}
     (hx : r.2.point.HonestAt x (evtTime r i)) (hA : AcceptAt r x i B) :
     ∃ O : (Model.protoOf (epbsFamily ep) r.1).Object, O ∈ r.2.releasesAt i ∧
-      r.2.SendsAt x i (evtTime r i) ∧ ¬ (Model.protoOf (epbsFamily ep) r.1).isFGAtt O ∧
+      r.2.SendsAt x i (evtTime r i) ∧ ¬ (Model.protoOf (epbsFamily ep) r.1).slow O ∧
       O.signer? = some (r.2.ownKey x) ∧
       ∃ o ∈ O.carried, CallLog.ItemOf (ep := ep) r.2.hash o B := by
   have hB1 : (Reads.atCut r x (i + 1)).node.fg.blocks B.root = some B := accept_tree hv hA
@@ -213,11 +213,11 @@ theorem block_publication {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Va
     (hnw : NewWrapperReleased r) {x : V} {i : Nat} {B : Beacon (Fintype.card V)}
     (hx : r.2.point.HonestAt x (evtTime r i)) (hB : AcceptAt r x i B ∨ OwnBlockAt r x i B) :
     ∃ O : (Model.protoOf (epbsFamily ep) r.1).Object, O ∈ r.2.releasesAt i ∧
-      r.2.SendsAt x i (evtTime r i) ∧ ¬ (Model.protoOf (epbsFamily ep) r.1).isFGAtt O ∧
+      r.2.SendsAt x i (evtTime r i) ∧ ¬ (Model.protoOf (epbsFamily ep) r.1).slow O ∧
       ∃ o ∈ O.parts, CallLog.ItemOf (ep := ep) r.2.hash o B := by
   have pub : AcceptAt r x i B → ∃ O : (Model.protoOf (epbsFamily ep) r.1).Object,
       O ∈ r.2.releasesAt i ∧ r.2.SendsAt x i (evtTime r i) ∧
-      ¬ (Model.protoOf (epbsFamily ep) r.1).isFGAtt O ∧
+      ¬ (Model.protoOf (epbsFamily ep) r.1).slow O ∧
       ∃ o ∈ O.parts, CallLog.ItemOf (ep := ep) r.2.hash o B := fun hA => by
     obtain ⟨O, hO, hs, hnf, -, o, ho, hio⟩ := acceptance_publication hv hnw hx hA
     exact ⟨O, hO, hs, hnf, o, Model.Obj.Contains.step ho (Model.Obj.Contains.refl o), hio⟩

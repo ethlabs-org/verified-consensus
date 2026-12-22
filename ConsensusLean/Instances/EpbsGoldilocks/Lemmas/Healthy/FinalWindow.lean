@@ -213,7 +213,7 @@ theorem resetPremisesUpTo_of_healthy {g a d : Time} (svc : RegimeService ep V)
       evtTime r k ≤ d → evtTime r k ≤ max g 0) :
     ResetPremisesUpTo ep r g a d := by
   have net := svc.healthy r g healthy.1.1 healthy.1.2 healthy.2.1 healthy.2.2
-  refine ⟨⟨net.deltaF, ?_, ?_, ?_⟩, reset, ha, snapshot, catchup, noRestart⟩
+  refine ⟨⟨?_, ?_, ?_⟩, reset, ha, snapshot, catchup, noRestart⟩
   · intro x i m hx hm y j hy hc hj hdeadline
     exact net.message x i m hx hm y j hy hc (hj.trans hd) hdeadline
   · intro x i B hx hB y j hy hc hj hdeadline hfloor

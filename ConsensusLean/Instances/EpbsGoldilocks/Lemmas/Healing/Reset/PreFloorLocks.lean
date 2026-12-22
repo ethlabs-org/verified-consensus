@@ -309,8 +309,8 @@ private theorem preFloor_comparisons {g b z : Time} {s₀ N M : Nat} {top : Prop
       exact (not_le_of_gt (hcL.trans_lt hLs))
         (run_slot_mono hI hBH rfl hCH hCr (runExtends_trans h haL))
   have hzb := hz.trans hNb
-  have hnet' : NetService r g z := ⟨hnet.deltaF,
-    fun x i m hx hm y j hy hc hj hd => hnet.message x i m hx hm y j hy hc (hj.trans hzb) hd,
+  have hnet' : NetService r g z := ⟨fun x i m hx hm y j hy hc hj hd =>
+    hnet.message x i m hx hm y j hy hc (hj.trans hzb) hd,
     fun x i B hx hB y j hy hc hj hd ha => hnet.block x i B hx hB y j hy hc (hj.trans hzb) hd ha,
     fun x i a hx ha y j hy hc hj hd => hnet.signedRow x i a hx ha y j hy hc (hj.trans hzb) hd⟩
   have hzH := hz.trans (hNb.trans hb)

@@ -101,7 +101,7 @@ theorem signed_batch_carried_order :
   exact ⟨rfl, rfl⟩
 
 /-- Two validators, always awake, `Δ = 3`, `GST = 4`. -/
-def env : Env (Fin 2) := ⟨3, by decide, 3, by decide, fun _ _ => true⟩
+def env : Env (Fin 2) := ⟨3, by decide, fun _ _ => true⟩
 
 /-- An admissible selection: every key in role `false`, key `0` in role `true`. -/
 def sel : Bool → Finset (Fin (Fintype.card (Fin 2))) :=

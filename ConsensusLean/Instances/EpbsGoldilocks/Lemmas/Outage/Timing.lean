@@ -411,7 +411,6 @@ theorem outage_writer_slot_lt (hv : (epbsSystem ep V).Valid r)
 the times of the later consuming calls. -/
 theorem preService_mono {c b : Time} (h : ACServiceBefore r b) (hc : c ≤ b) :
     ACServiceBefore r c where
-  deltaF := h.deltaF
   message x i m hx hm hi y j q e ℓ hy he hℓ hb hj :=
     h.message x i m hx hm hi y j q e ℓ hy he hℓ (hb.trans hc) hj
   relay x i B hx hB hi y j q hy hq hb hj ha :=

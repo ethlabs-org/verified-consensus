@@ -41,8 +41,7 @@ theorem healthy_query_cover_at [S.Stock] (Q : HealthyPreparationQueryAt S A V)
     Healing.Growing.HighSourceCover Q.trace Q.keys Q.gst a Q.bound := by
   have hnc := noCollRun_simTraceAt S Q.run.2 Q.hn Q.valid Q.noCollision
   have hsvc := acResetService_of_psync_at S Q.run.2 Q.hn Q.valid hnc
-    ((Model.sysOf_delivers_iff _ _ _ _).mp Q.healthy.sync)
-    (Obligations.releaseGapAt_of_assumptions A _ Q.hn) hpT.sync.deltaF
+    ((Model.sysOf_delivers_iff _ _ _).mp Q.healthy.sync) hpT.sync.deltaF
   exact Healing.Growing.healthy_high_source_cover_at hpT hT hdrain hTb hsvc
     (healthy_preparation_awake_at Q.run Q.hn Q.bound_le Q.healthy.awake)
     (healthy_preparation_faults_at Q.run Q.hn

@@ -83,8 +83,8 @@ theorem acceptanceRelay
     (hx : rho.key x ∉ rho.faultyAt ((simTrace e rho).time i))
     (pub : ∃ o parent ev, cutMap e rho ev ≤ i ∧ i < cutMap e rho (ev + 1) ∧
       rho.SendsAt (rho.key x) ev ((simTrace e rho).time i) ∧ o ∈ rho.releasesAt ev ∧
-      fwd o = some (x, (simTrace e rho).time i, parent, B) ∧ ¬ rho.log.fgAtt o)
-    (held : ∀ o, rho.releases (rho.key x) o ((simTrace e rho).time i) → ¬ rho.log.fgAtt o →
+      fwd o = some (x, (simTrace e rho).time i, parent, B) ∧ ¬ rho.log.slow o)
+    (held : ∀ o, rho.releases (rho.key x) o ((simTrace e rho).time i) → ¬ rho.log.slow o →
       ∀ k, y ∈ honestKeysAt rho ((simTrace e rho).time k) → (simTrace e rho).IsCall y k →
         (simTrace e rho).deadline y k σ p.Δ ≤ b →
         (simTrace e rho).deadline y k σ p.Δ ≤ (simTrace e rho).time k →
@@ -151,9 +151,9 @@ theorem messageDeliveredBy
     (own : ∃ k, (simTrace e rho).ProcessMsgAt x k m ∧
       (simTrace e rho).time k = (simTrace e rho).time i)
     (pub : ∃ o, MsgPub x ((simTrace e rho).time i) m o ∧
-      rho.releases (rho.key x) o ((simTrace e rho).time i) ∧ ¬ rho.log.fgAtt o)
+      rho.releases (rho.key x) o ((simTrace e rho).time i) ∧ ¬ rho.log.slow o)
     (hx : rho.key x ∉ rho.faultyAt ((simTrace e rho).time i))
-    (held : ∀ o, rho.releases (rho.key x) o ((simTrace e rho).time i) → ¬ rho.log.fgAtt o →
+    (held : ∀ o, rho.releases (rho.key x) o ((simTrace e rho).time i) → ¬ rho.log.slow o →
       ∀ k, y ∈ honestKeysAt rho ((simTrace e rho).time k) → (simTrace e rho).IsCall y k →
         (simTrace e rho).deadline y k σ p.Δ ≤ b →
         (simTrace e rho).deadline y k σ p.Δ ≤ (simTrace e rho).time k →
@@ -270,7 +270,7 @@ theorem acceptancePublication (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionVal
       i < NodeAsChainShape.CanonicalTrace.cutMap (traceEncoding S hn) rho (ev + 1) ∧
       rho.SendsAt (rho.key x) ev ((simTraceAt S rho hn).time i) ∧ o ∈ rho.releasesAt ev ∧
       decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
-        some (x, (simTraceAt S rho hn).time i, parent, B) ∧ ¬ rho.log.fgAtt o := by
+        some (x, (simTraceAt S rho hn).time i, parent, B) ∧ ¬ rho.log.slow o := by
   obtain ⟨r, parent, hr, horg, hlo, hhi, htime, _, hdecode⟩ :=
     (forwardAtAcceptanceAt_iff S rho hn _ _ _).mp (forwardAtAcceptance_at S rho hn hv) x i B hx hi
   rw [(simTrace_encoding S rho hn).2] at hlo hhi
@@ -364,7 +364,7 @@ theorem sleepyServiceBefore_of_syncUntil_at (hv : rho.ExecutionValid)
         obtain ⟨z, hck, r, -, -, hs, hrel, hf⟩ := hsim.vote_forwarded x i m hx
           (sendOrAdmit_forward_source_at hr hx hsrc)
         exact ⟨_, votePublication_intro S rho hck hs hrel hf, ⟨r, hs, hrel⟩,
-          by simp [log_fgAtt_iff, isFGAtt, IsAttObj]⟩)
+          by simp [log_slow_iff, isFGAtt, IsAttObj]⟩)
       hh (fun _ hrel hrow _ hy hj =>
         NodeAsChainShape.CanonicalTrace.publication_held_before_syncUntil
           hrun le_rfl hbh hnet hrel hh hrow hy hj h0)

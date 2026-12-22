@@ -242,8 +242,8 @@ private theorem slow_prefix {r r' : S.Run} {b gst : Time} (hL : (S.log r').Agree
     (mul_pos (by exact_mod_cast K.params.slowDelay.pos) (S.pt r).env.ΔAC_pos)
 
 /-- Healed safety of the past: a run partially synchronous with GST `gst` and
-healthy up to `b` (slow messages within their bound, selected committees healthy on `[max gst 0, b]`),
-with progress on `[ready, heal]` and `heal ≤ b`, is
+healthy up to `b` (slow messages within their bound, selected committees healthy on
+`[max gst 0, b]`), with progress on `[ready, heal]` and `heal ≤ b`, is
 safe for ready readers at cuts in `[heal, b]`, whatever happens after `b`. -/
 theorem healedSafe_prefix (h : CorrectProtocol S X K) {cap : Capability} {g : S.schema.Id}
     (hcap : cap = .available ∨ cap = .stable) (hg : S.schema.output cap = some g)
@@ -311,7 +311,8 @@ theorem healthyLive_prefix (h : CorrectProtocol S X K) {cap : Capability} {g : S
     unfold System.Healthy
     rw [hselection, show S.pt r' = { S.pt r with horizon := b } from hP.point]
     exact ⟨hs.prefix hL hbh
-      (fun _ => le_max_add_sub_one (S.pt r).env.ΔAC_pos), hH, slow_prefix hL hbh hslow, hcommitteeHealthy⟩
+      (fun _ => le_max_add_sub_one (S.pt r).env.ΔAC_pos), hH,
+      slow_prefix hL hbh hslow, hcommitteeHealthy⟩
   have hpr : S.prog X K cap i (S.ready K gst r') (S.pt r').horizon r' := by
     rw [hready, show (S.pt r').horizon = b from congrArg EnvPoint.horizon hP.point]
     unfold System.prog at hp ⊢

@@ -31,7 +31,7 @@ high-source cover through the bound. Supplied above Continuation (`healthy_query
 abbrev HealthyQueryCover (Q : HealthyPreparationQueryAt S A V) : Prop :=
   ∀ a T, Healing.Growing.ResetPremisesUpTo Q.trace Q.keys
       (runProposer S Q.run.2 Q.hn) (digestOf S Q.run.2) Q.gst
-      (protoFGDelay (Model.pubOf Q.run.1) + (A.releaseGap : Time) * Q.params.Δ) a T
+      (slowDur (K S A) Q.run.1 + (A.releaseGap : Time) * Q.params.Δ) a T
       (runCommittee S Q.run.2 Q.hn) (K S A).params.βK ((A.releaseGap : Time) * Q.params.Δ) →
     (∀ D, Q.params.deepDepth = some D →
       T ≤ Healing.cutZ Q.params.toParams Q.gst + 4 * D * Q.params.Δ) →
@@ -90,15 +90,15 @@ theorem healthy_preparation_reset_at [S.Stock]
   have hRΔ : (0 : Time) ≤ (A.releaseGap : Time) * Q.params.Δ :=
     mul_nonneg (Nat.cast_nonneg _) hΔ.le
   have htimeoutG : 6 * Q.params.Δ + (Gs : Time) * Q.params.Δ +
-      (protoFGDelay (Model.pubOf Q.run.1) + (A.releaseGap : Time) * Q.params.Δ) ≤
+      (slowDur (K S A) Q.run.1 + (A.releaseGap : Time) * Q.params.Δ) ≤
       4 * Q.params.Δ * (Q.params.toParams.fg.δt : Time) := by
-    have hd := protoFGDelay_delivery_of_fgDelay S A V Q.run Q.hn Q.healthy.fgDelay
+    have hd := slowDur_delivery A Q.run.1
     have hc : (4 : Time) * A.fgSlots + A.releaseGap + Gs ≤ 4 * S.δt := by exact_mod_cast hGsT
     have hG : (0 : Time) ≤ (Gs : Time) * Q.params.Δ := mul_nonneg (Nat.cast_nonneg _) hΔ.le
     change 6 * Q.params.Δ + _ ≤ 4 * Q.params.Δ * (A.fgSlots : Time) at hd
     rw [hδeq]
     nlinarith only [hd, hc, hΔ, hG, hRΔ, mul_le_mul_of_nonneg_right hc hΔ.le]
-  have htimeout : 6 * Q.params.Δ + (protoFGDelay (Model.pubOf Q.run.1) +
+  have htimeout : 6 * Q.params.Δ + (slowDur (K S A) Q.run.1 +
       (A.releaseGap : Time) * Q.params.Δ) ≤ 4 * Q.params.Δ * (Q.params.toParams.fg.δt : Time) := by
     have hG : (0 : Time) ≤ (Gs : Time) * Q.params.Δ := mul_nonneg (Nat.cast_nonneg _) hΔ.le
     linarith only [htimeoutG, hG]
@@ -109,9 +109,10 @@ theorem healthy_preparation_reset_at [S.Stock]
   have hβ : (K S A).params.βK ≤ 1 / 2 := by rw [goldilocksContract_params_eq]; exact le_rfl
   have hs := healthy_preparation_service_at Q.run Q.hn Q.valid Q.noCollision Q.bound_le
     Q.healthy.sync (signed_row_service_psync_at S Q.run.2 Q.hn Q.valid
-      (Obligations.releaseGapAt_of_assumptions A _ Q.hn)) (fun _ => Q.healthy.awake)
-    (add_pos_of_pos_of_nonneg (protoFGDelay_pos _) hRΔ)
-    (le_add_of_nonneg_left (protoFGDelay_pos _).le)
+      (Obligations.releaseGapAt_of_assumptions A _ Q.hn) (slowDur_pos _ _)
+      ((Model.sysOf_slowWithin_iff _ _ _).mp Q.healthy.slow)) (fun _ => Q.healthy.awake)
+    (add_pos_of_pos_of_nonneg (slowDur_pos _ _) hRΔ)
+    (le_add_of_nonneg_left (slowDur_pos _ _).le)
   have haw := healthy_preparation_awake_at Q.run Q.hn Q.bound_le Q.healthy.awake
   have hf : ∀ t, 0 ≤ t → t ≤ Q.bound → 3 * (Q.keys t)ᶜ.ncard ≤ Q.params.n - 1 :=
     healthy_preparation_faults_at Q.run Q.hn

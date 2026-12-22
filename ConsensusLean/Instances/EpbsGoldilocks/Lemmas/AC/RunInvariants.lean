@@ -2520,7 +2520,7 @@ theorem gossip_carries_relay (v : V) (nd : Model.Node (RunProto r)) (t : Time)
     (hE : Wire.backed nd.st.relay (.envelope E)) :
     ∃ o ∈ (releaseAll (RunProto r) r.2.hash (r.2.ownKey v) nd
       (gossipCandidates (RunProto r) nd.st t)).2,
-      ¬ (RunProto r).isFGAtt o ∧ Wire.backed o.parts (.envelope E) := by
+      ¬ (RunProto r).slow o ∧ Wire.backed o.parts (.envelope E) := by
   classical
   obtain ⟨x,hx,hm,ha⟩ := hE
   let o : (RunProto r).Object := .mk .none (.data .forwarded) nd.st.relay
@@ -3010,7 +3010,7 @@ sample. The strict time bound places any earlier receipt before the target event
 theorem transported_envelope_at_cut (hv : (epbsSystem ep V).Valid r)
     {dl dlF : Time → Time} {cut : Time} (hnet : r.2.log.Delivers r.2.point dl dlF cut)
     {v w : V} {t a : Time} {o : Wire.Object (Fintype.card V)}
-    (hs : r.2.releases v o t) (hn : ¬ (RunProto r).isFGAtt o)
+    (hs : r.2.releases v o t) (hn : ¬ (RunProto r).slow o)
     (hta : t ≤ a) (hc : dl a ≤ cut) (hh : dl a ≤ r.2.horizon)
     (hw : r.2.point.HonestAt w (dl a)) (ha : r.2.point.AwakeOnClosed w a (dl a))
     {j : Nat} {e : Event V (RunProto r).Object} (hj : r.2.events[j]? = some e)

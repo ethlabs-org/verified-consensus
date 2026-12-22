@@ -106,7 +106,7 @@ theorem olderFastBeaconCarry_of_window_warm {g b : Time} {s₀ N M : Nat} {top :
   have hCH := committeeHonestHalf_of_healthy_gst hv hh.2.2 (hgσ.trans (hmono (Nat.sub_le σ 1)))
   have hz := hNb.trans hb
   have hn' : NetService r g z :=
-    ⟨hn.deltaF, fun x i m hx hm y j hy hc hj => hn.message x i m hx hm y j hy hc (hj.trans hNb),
+    ⟨fun x i m hx hm y j hy hc hj => hn.message x i m hx hm y j hy hc (hj.trans hNb),
       fun x i B hx hB y j hy hc hj => hn.block x i B hx hB y j hy hc (hj.trans hNb),
       fun x i a hx ha y j hy hc hj => hn.signedRow x i a hx ha y j hy hc (hj.trans hNb)⟩
   have hpos : 0 < Q.slot := by omega
@@ -197,7 +197,7 @@ theorem windowFastCarry_of_window_warm {g b : Time} {s₀ N M : Nat} {top : Prop
   change sj ≤ l.slot + 2 at hs
   have hKz : evtTime r k ≤ z := by dsimp [z]; linarith only [hkN, hΔ]
   have hn' : NetService r g z :=
-    ⟨hn.deltaF, fun x i m hx hm y j hy hc hj => hn.message x i m hx hm y j hy hc (hj.trans hNb),
+    ⟨fun x i m hx hm y j hy hc hj => hn.message x i m hx hm y j hy hc (hj.trans hNb),
       fun x i B hx hB y j hy hc hj => hn.block x i B hx hB y j hy hc (hj.trans hNb),
       fun x i a hx ha y j hy hc hj => hn.signedRow x i a hx ha y j hy hc (hj.trans hNb)⟩
   have hWritten : WrittenAnyHeld r (s₀ + ep.k) z l (j + 1) :=

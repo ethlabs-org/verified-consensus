@@ -14,34 +14,20 @@ public section
 /-! # Goldilocks Obligations: the obligations contract and its coefficients
 
 The characterising lemmas of the fixed assumptions (`ContractAssumptions`: the FG delay in slots
-`fgSlots`, its FG delay bound `fgDelay = 4·fgSlots − 6`, and the timeout), the final pattern
+`fgSlots`, the delay `fgDelay = 4·fgSlots − 6` in message delays, and the timeout), the final
+pattern
 (`finalWindow`, gap `finalSlots`, including the signing wait), the coefficients (`contract_catchUp`,
 `contract_heal`, `contract_latency`) and the contract `goldilocksContract`, all defined in the
-statement module `Statements/Obligations`, and the abbreviation `K`. The FG transport is
-instantiated at the actual protocol FG delay `protoFGDelay` (HSSharedRun). -/
+statement module `Statements/Obligations`, and the abbreviation `K`. The attestation
+delay of a healthy run is `slowDur` (HSSharedRun). -/
 
 namespace Consensus.Goldilocks.Obligations
 open AsChainShape
 open Blocks Shape
 
-/-- The contract's FG delay bound is `4·fgSlots − 6`. -/
+/-- The contract's slow delay is `4·fgSlots − 6`. -/
 theorem _root_.Consensus.Goldilocks.ContractAssumptions.fgDelay_val {S : Setup}
     (A : ContractAssumptions S) : (A.fgDelay : Nat) = 4 * A.fgSlots - 6 := by rfl
-
-/-- The healthy regime's FG delay bound of `K S A`, read in slots: `ΔF ≤ (4·fgSlots − 6)·Δ` is
-`6Δ + ΔF ≤ 4Δ·fgSlots`. -/
-theorem fgDelay_bound_iff {S : Setup} (A : ContractAssumptions S) (Δ ΔF : Time) :
-    ΔF ≤ (A.fgDelay : Time) * Δ ↔ 6 * Δ + ΔF ≤ 4 * Δ * (A.fgSlots : Time) := by
-  have h : ((A.fgDelay : Nat) : Time) + 6 = 4 * (A.fgSlots : Time) := by
-    have := A.two_le_fgSlots
-    have : (A.fgDelay : Nat) + 6 = 4 * A.fgSlots := by rw [A.fgDelay_val]; omega
-    exact_mod_cast this
-  have h' : 4 * Δ * (A.fgSlots : Time) = ((A.fgDelay : Nat) : Time) * Δ + 6 * Δ := by
-    rw [show 4 * Δ * (A.fgSlots : Time) = Δ * (4 * (A.fgSlots : Time)) by ring, ← h]
-    ring
-  change ΔF ≤ ((A.fgDelay : Nat) : Time) * Δ ↔ _
-  rw [h']
-  constructor <;> intro <;> linarith
 
 /-- The timeout covers the gap-2 bound `6 ≤ δ_t` for every FG gap. -/
 theorem _root_.Consensus.Goldilocks.ContractAssumptions.six_le_δt {S : Setup}
@@ -118,7 +104,7 @@ theorem goldilocksContract_params_eq {S : Setup} (A : ContractAssumptions S)
       { Params.standard C.catchUp (4 * S.k + 6)
         (4 * S.k - 5) (fun cap X => C.heal cap X.1) (fun cap X => C.latency cap X.1) with
         η := 12 * S.k + 7, recovery := 9,
-        fgDelay := A.fgDelay, ahead := 5, committeeAhead := 5 } := by rfl
+        slowDelay := A.fgDelay, ahead := 5, committeeAhead := 5 } := by rfl
 
 theorem contract_coefficients_catchUp (S : Setup) (A : ContractAssumptions S) :
     (contract_coefficients S A).catchUp = contract_catchUp S A := by rfl

@@ -84,7 +84,7 @@ def HeadWalkBridge : Prop :=
     (getHead sp stock Ψ t T W batch).root
 
 private abbrev params : ACParams where
-  toParams := ⟨1, by decide, 1, by decide, fun s => 4 * (s : Int), rfl,
+  toParams := ⟨1, by decide, fun s => 4 * (s : Int), rfl,
     fun _ _ h => Int.mul_lt_mul_of_pos_left (Int.ofNat_lt.mpr h) (by decide),
     fun _ => one_dvd _, 0, 6, .stock 1 (by decide)⟩
   slotTime_eq _ := rfl

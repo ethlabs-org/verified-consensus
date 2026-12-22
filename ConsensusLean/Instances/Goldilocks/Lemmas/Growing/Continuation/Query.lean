@@ -14,7 +14,7 @@ public section
 /-! # The bounded healed-safety query of a hand-over run
 
 A hand-over run at `T` is healthy up to `T`: partial synchrony from GST `g`, fewer than fraction
-`β` compromised by `T` with full participation on `[max g 0, T]`, the FG delay within its bound,
+`β` compromised by `T` with full participation on `[max g 0, T]`, slow messages within their bound,
 and its selected committees healthy at `βK` on `[max g 0, T]`. These are the healthy fields of a
 healed-safety query with the bound `T`, so a valid collision-free hand-over run with `T` inside
 its horizon is such a query. With the heal point at
@@ -36,7 +36,7 @@ open AsChainShape Simulation Blocks Shape
 variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
 /-- **The healed-safety query of a hand-over run**, bounded at the hand-over time `T`: the healthy
-fields are the hand-over's partial synchrony, its health up to `T`, its FG delay bound and the
+fields are the hand-over's partial synchrony, its health up to `T`, its slow messages and the
 health of its selected committees. -/
 abbrev handoverQuery [S.Stock] (hn : 1 ≤ Fintype.card V)
     {r : (Sys (goldilocks S) V).Run}
