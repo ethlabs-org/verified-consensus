@@ -17,7 +17,8 @@ first two from Goldilocks correctness, discharged by `goldilocks_correct`. -/
 namespace Consensus.Goldilocks
 
 /-- **Goldilocks continues after healing under corruption growth.** -/
-theorem goldilocks_continues : GoldilocksContinues := fun S A V _ _ =>
+theorem goldilocks_continues : GoldilocksContinues := fun S hS A V _ _ =>
+  have : S.Stock := ⟨hS⟩
   ⟨continued_safe_growing Growing.goldilocks_correct S A V,
     continued_live_growing Growing.goldilocks_correct S A V, continues_realizable S A V⟩
 

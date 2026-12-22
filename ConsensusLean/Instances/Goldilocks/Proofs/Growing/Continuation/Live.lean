@@ -24,8 +24,8 @@ open Blocks Shape
 /-- **Continued liveness** (`Continues.continuedLive` for Goldilocks), from Goldilocks
 correctness: the healthy regime past the horizon, and before it the healthy prefix through `T`
 and the seeded proposal liveness after `T`. -/
-theorem continued_live_growing (hc : GoldilocksCorrect) (S : Setup) (A : ContractAssumptions S)
-    (V : Type) [Fintype V] [DecidableEq V] :
+theorem continued_live_growing (hc : GoldilocksCorrect) (S : Setup) [S.Stock]
+    (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V] :
     let Sy := Model.sysOf schema (compiled (goldilocks S)) V
     let K := goldilocksContract A (contract_coefficients S A)
     ∀ cap g, (cap = .available ∨ cap = .stable) → Sy.schema.output cap = some g →
