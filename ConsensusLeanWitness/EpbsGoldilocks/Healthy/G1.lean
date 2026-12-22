@@ -7,7 +7,7 @@ public import ConsensusLeanWitness.EpbsGoldilocks.Healthy.Reads2
 
 B1 is built by `v1`, a waiting external builder (it offered its bid at `2`, and `eager = false`).
 At `4`, `v1`'s release checks of B1 reach two exact signers at event `cutH 3 + 3`; the first that
-qualifies, check `19` of that event, fires, and `v1` releases B1's envelope at that event. Every
+qualifies fires, and `v1` releases B1's envelope at that event. Every
 earlier check of `v1` is short of signers. B1 stays viable in every node's frame through `14`,
 both PTC members release their slot-1 votes at `6`, and both nodes hold B1, its envelope, their
 sample of it and both exact HEAD signers at `4` (`FastHop`). Every node reads `(B1, FULL)` at `8`
@@ -64,10 +64,8 @@ def G1P (x : Wire.Item N × Fin N × Nat) : Prop :=
   (beaconOf x).slot = (beaconOf x).acPayload.bid.slot ∧
   (∃ o ∈ (stepE W2 (.tick v1 2)).2, (bidMsg o).any (fun b' =>
     decide (b' = (beaconOf x).acPayload.bid ∧ o.auth = .signed b'.builder .builder)) = true) ∧
-  ((rcW (simW (worldH 3) ((evs 3).take 3)) (evAt 3 3) v1)[19]?).any (fun q =>
-    decide (q.root = (beaconOf x).root ∧ QualN q ∧ q.fired = true)) = true ∧
-  (∀ j < 19, ((rcW (simW (worldH 3) ((evs 3).take 3)) (evAt 3 3) v1)[j]?).all
-    (fun c => !decide (QualN c)) = true) ∧
+  ((rcW (simW (worldH 3) ((evs 3).take 3)) (evAt 3 3) v1).find? (fun c => decide (QualN c))).any
+    (fun q => decide (q.root = (beaconOf x).root ∧ q.fired = true)) = true ∧
   (∀ u ∈ List.range' 4 11, ∀ v : VH,
     vtP ((worldH u v).S.cc.drop (worldH u v).S.fi) (worldH u v).S.hr (fun _ => True) (beaconOf x)) ∧
   (∀ v : VH, (beaconOf x) ∈ (worldH 4 v).S.cc.drop (worldH 4 v).S.fi ∧
