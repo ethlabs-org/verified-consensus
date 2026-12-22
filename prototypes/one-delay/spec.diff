@@ -271,23 +271,40 @@
      OutageActive (S.cDur K r) ((K.params.recovery : Time) * ΔAC) T b₀ b₁ (S.pt r) ∧
 --- old/Spec/Problem/Network.lean
 +++ new/Spec/Problem/Network.lean
-@@ -22,4 +22,4 @@
+@@ -10,6 +10,9 @@
+ 
+-> every message an honest node sends at `t` is received, strictly before the
+-> delivery bound, by every honest node that is awake over the delivery
+-> interval, and is re-served, strictly before the bound, to nodes that wake
+-> later.
++> every message an honest node sends at `t`, unless the protocol marks it slow, is
++> received, strictly before the delivery bound, by every honest node that is awake
++> over the delivery interval, and is re-served, strictly before the bound, to nodes
++> that wake later.
++
++A slow message (`CommLog.slow`) is owed only where a regime says so, within a bound
++that the regime names (`SlowWithin`).
+ 
+@@ -22,4 +25,4 @@
  `Sync`; on integer time, "strictly before `d`" is "by `d − 1`". `Delivers`
 -states it for a deadline function `dl` (`msgs`, every message that is not an
 -FG attestation): for every start `a ≥ t`, an honest node awake throughout `[a, dl a]`
 +states it for a deadline function `dl` (`msgs`, every message that is not
 +slow): for every start `a ≥ t`, an honest node awake throughout `[a, dl a]`
  holds the message at `dl a`. With `dl a = max a GST + ΔAC − 1`: a node awake
-@@ -29,6 +29,5 @@
+@@ -29,9 +32,5 @@
  it. At `ΔAC = 1` this is same-time delivery (a receipt at the send's time
 -counts, `Held`); realizability starts at `ΔAC = 2` (`Realizable`). FG attestation
 -messages (`CommLog.fgAtt`) follow the same rule with their own deadline function `dlF`
 -(`fgAtts`, bound `ΔFG`, deadline `max a GST + ΔFG − 1`); neither bound is assumed
 -to bound the other, and an FG attestation is never served by the `msgs` clause.
-+counts, `Held`); realizability starts at `ΔAC = 2` (`Realizable`). Slow
-+messages (`CommLog.slow`) are owed only where a regime says so, within a bound it
-+names (`SlowWithin`).
- Transactions (`txs`) follow the rule of `dl`. Partial synchrony (`PSync g`),
+-Transactions (`txs`) follow the rule of `dl`. Partial synchrony (`PSync g`),
+-synchrony up to a cut (`SyncUntil b`) and the outage network
+-(`OutageNet b₀ b₁`) are instances; `EagerFrom g` is the shape of the model's
++counts, `Held`); realizability starts at `ΔAC = 2` (`Realizable`). Transactions
++(`txs`) follow the rule of `dl`. Partial synchrony (`PSync g`), synchrony up to a cut
++(`SyncUntil b`) and the outage network (`OutageNet b₀ b₁`) are instances; `EagerFrom g` is the shape of the model's
+ canonical logs. Receipt is raw network service, independent of dependency readiness
 @@ -59,21 +58,19 @@
  
 -/-- Delivery with deadline function `dl` for messages and transactions and
@@ -325,7 +342,7 @@
 +  /-- Every message that is not slow. -/
 +  msgs : L.Arrives p (fun m => ¬ L.slow m) dl cut
    /-- Persistent network ingress: a transaction submitted at `τ ≥ 0` to a node
-@@ -87,11 +84,11 @@
+@@ -87,11 +84,12 @@
  /-- Partial synchrony with GST `g`: held strictly before `max a g + ΔAC` (deadline
 -`max a g + ΔAC − 1`), and strictly before `max a g + ΔFG` for FG attestations, up to the
 -horizon. `PSync 0` is synchrony. -/
@@ -339,14 +356,15 @@
 +`max a g + ΔAC − 1`), up to the horizon. `PSync 0` is synchrony. -/
 +def PSync (g : Time) : Prop := L.Delivers p (fun a => max a g + p.env.ΔAC - 1) p.horizon
 +
-+/-- Slow messages arrive within `D` of GST `g`: held strictly before `max a g + D`. -/
++/-- Slow messages arrive within `D` after both their sending and GST `g`: held strictly before
++`max a g + D`, for every start `a` at or after the send. -/
 +def SlowWithin (D g : Time) : Prop :=
 +  L.Arrives p L.slow (fun a => max a g + D - 1) p.horizon
 +
 +/-- Synchrony (held strictly before `a + ΔAC`) for deadlines up to `b`. -/
 +def SyncUntil (b : Time) : Prop := L.Delivers p (fun a => a + p.env.ΔAC - 1) b
  
-@@ -120,3 +117,3 @@
+@@ -120,3 +118,3 @@
    (∀ v m t, t ≤ b → (L.sent v m t ↔ L'.sent v m t) ∧ (L.recv v m t ↔ L'.recv v m t)) ∧
 -    (∀ v t, t ≤ b → L.inbox v t = L'.inbox v t) ∧ L.fgAtt = L'.fgAtt
 +    (∀ v t, t ≤ b → L.inbox v t = L'.inbox v t) ∧ L.slow = L'.slow
