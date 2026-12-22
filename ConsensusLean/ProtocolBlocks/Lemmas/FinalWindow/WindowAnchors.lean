@@ -2,6 +2,8 @@ module
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StoreExecution
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 
 /-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
 * `Obligations/WindowAnchors.lean`
@@ -59,20 +61,25 @@ theorem FGStoreExecution.first_crossing_of_anc {ι : Type} {K : QuorumFamily ι 
         exact ⟨X, hX, hAX, hXW.trans hst, h1, h2⟩
       · exact ⟨W', hW', hAW.trans hst, Relation.ReflTransGen.refl, by omega, eT⟩
 
-/-- Stock execution specializes the concrete first-crossing geometry. -/
-theorem first_crossing_of_anc [P.fg.StockRule] (hr : st.Reachable acp₀) {A B : NodeBlock P ACP}
+/-- **The first block above an anchor at the next height**, in a reachable store: it is its own
+entry block. -/
+theorem first_crossing_of_anc (hr : st.Reachable acp₀) {A B : NodeBlock P ACP}
     (hAB : st.Anc A B) (hh : (st.σ A.root).h < (st.σ B.root).h) :
     ∃ X ∈ st.tree, st.Anc A X ∧ st.Anc X B ∧ (st.σ X.root).h = (st.σ A.root).h + 1 ∧
       (st.σ X.root).Th = X.root := by
-  let C := FGStoreExecution.stock hr
-  apply C.first_crossing_of_anc ?_ hAB hh
-  intro Y Z hY hZ hp
-  have hs : ∀ r, C.stateAt r = st.σ r := C.view_stateAt
-  have hb : ∀ B, C.embed B = B.fgView := C.block_view
-  rw [hs, hs, hb]
-  obtain ⟨Y', hY', hYr, ht⟩ := hr.step_σ hZ hp
-  obtain rfl : Y' = Y := (accepted_tree P ACP acp₀ st hr).2.1.1 hY' hY hYr
-  exact ht
+  induction hAB with
+  | refl => exact absurd hh (lt_irrefl _)
+  | @tail W W' hAW hWW' ih =>
+    obtain ⟨hW, hW', hp⟩ := hWW'
+    obtain ⟨-, -, -, ht⟩ := ProtocolBlocks.step_σ hr hW' hp
+    have hst : st.Anc W W' := .single ⟨hW, hW', hp⟩
+    rcases Nat.lt_or_ge (st.σ A.root).h (st.σ W.root).h with hl | hl
+    · obtain ⟨X, hX, hAX, hXW, h1, h2⟩ := ih hl
+      exact ⟨X, hX, hAX, hXW.trans hst, h1, h2⟩
+    · have hle := Healing.h_le_of_store_anc hr hAW
+      rcases P.fg.stateTransition_ThSlot ht with ⟨e, -, -⟩ | ⟨e, -, eT⟩
+      · omega
+      · exact ⟨W', hW', hAW.trans hst, .refl, by omega, eT⟩
 
 /-- **The entry block of a self entry.** If `X` is its own entry block and `B₀ ⪯ X`, then
 `B₀ ⪯ T` for every held `T` of root `σ[X].Th` (roots of held blocks are unique). This is the
@@ -86,13 +93,13 @@ theorem FGStoreExecution.entry_anc_of_self {ι : Type} {K : QuorumFamily ι P.n}
   obtain rfl : T = X := hcoh.1 hT hX (he.trans hXT)
   exact hB
 
-/-- Stock root uniqueness specializes the concrete self-entry geometry. -/
-theorem entry_anc_of_self [P.fg.StockRule] (hr : st.Reachable acp₀) {B₀ X : NodeBlock P ACP}
-    (hX : X ∈ st.tree)
+/-- `FGStoreExecution.entry_anc_of_self` in a reachable store. -/
+theorem entry_anc_of_self (hr : st.Reachable acp₀) {B₀ X : NodeBlock P ACP} (hX : X ∈ st.tree)
     (hXT : (st.σ X.root).Th = X.root) (hB : st.Anc B₀ X) :
     ∀ T ∈ st.tree, T.root = (st.σ X.root).Th → st.Anc B₀ T := by
-  exact (FGStoreExecution.stock hr).entry_anc_of_self
-    (accepted_tree P ACP acp₀ st hr).2.1 hX hXT hB
+  intro T hT he
+  obtain rfl : T = X := (accepted_tree P ACP acp₀ st hr).2.1.1 hT hX (he.trans hXT)
+  exact hB
 
 end
 
