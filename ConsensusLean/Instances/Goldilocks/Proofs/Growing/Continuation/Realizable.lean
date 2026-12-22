@@ -402,7 +402,7 @@ theorem handover_realizable (F : ChainShapeFamily O Info) (K : Contract Progress
   have hse := Model.sysOf_eagerFrom (O := O) rho he
   have hL := Model.sysOf_laws O (compiled F) V
   have hFn : 2 * Fv.card + 1 ≤ Fintype.card V := by rw [hFv]; omega
-  refine ⟨r, T, κ, hv, hnc, rfl, rfl,
+  refine ⟨r, T, κ, hv, hnc, rfl,
     ⟨hse.psync le_rfl hΔ1,
       handoverPoint_healthy Fv (key q) hΔ H κ (by omega) ha.β_range.1 g T (lt_add_one T),
       hse.slowWithin le_rfl hΔ1,

@@ -16,7 +16,7 @@ of a round before them the attestations take at most `fgSlots` slots (`slowDur_d
 
 namespace Consensus.Goldilocks.Obligations
 
-open Blocks
+open AsChainShape Blocks
 
 variable {V : Type}
 

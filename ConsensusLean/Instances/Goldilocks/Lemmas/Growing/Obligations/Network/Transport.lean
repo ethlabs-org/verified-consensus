@@ -262,9 +262,10 @@ theorem signed_row_service_psync
     have hbound : c + D - 1 ≤ tr.time j := hlt.le.trans hd
     have hh := hbound.trans hb
     have held := hslow (rho.key x) (attObj a) u hrel' hxu (hrow a)
-      (rho.key y) c huc (by rwa [hgc]) (by rwa [hgc])
-      (by rw [hgc]; exact not_faulty_of_mem_honestKeysAt hy hbound hh)
-      (by rw [hgc]; exact fun t hct htd => haw t (hwc.trans hct) (htd.trans hbound))
+      (rho.key y) c huc (by beta_reduce; rwa [hgc]) (by beta_reduce; rwa [hgc])
+      (by beta_reduce; rw [hgc]; exact not_faulty_of_mem_honestKeysAt hy hbound hh)
+      (by beta_reduce; rw [hgc]; exact fun t hct htd => haw t (hwc.trans hct) (htd.trans hbound))
+    beta_reduce at held
     rw [hgc] at held
     obtain ⟨k, hkj, hp, ht⟩ := held_att_processed_before hr (hdecode a hwf _) (hown y a) held
       hlt hd
@@ -471,6 +472,7 @@ def FGAttServiceAt (g : Time) (hold : Time := 0) : Prop :=
       ∃ k ≤ j, tr.ProcessAttAt y k a ∧
         tr.time k < tr.deadline y k (max (tr.time i) g) ΔF
 
+omit [DecidableEq V] in
 /-- The signed-attestation service contract, without exposing its definition to consumers. -/
 theorem fgAttServiceAt_iff (g : Time) (hold : Time := 0) :
     FGAttServiceAt S rho tr H ΔF g hold ↔
@@ -485,6 +487,7 @@ theorem fgAttServiceAt_iff (g : Time) (hold : Time := 0) :
             tr.time k < tr.deadline y k (max (tr.time i) g) ΔF := by
   rfl
 
+omit [DecidableEq V] in
 variable {S rho tr H} in
 /-- **The monotone lift of attestation service**: service at `Δ₁` is service at every
 `Δ₂ ≥ Δ₁`, at the same hold. -/

@@ -65,14 +65,16 @@ theorem held_fg_of_healthy {r : (epbsSystem ep V).Run} {g : Time}
   obtain ⟨-, ⟨-, haw⟩, hslow, -⟩ := hh
   have hd := (Model.sysOf_slowWithin_iff (O := epbsSchema) (F := epbsFamily ep) r.2 _ _).mp hslow
   have := hd x O τ hs hx hfg y (max τ g) (le_max_left _ _)
-    (by rw [max_eq_left (le_max_right τ g)]; exact hdh)
-    (by rw [max_eq_left (le_max_right τ g)]; exact hdh)
-    (by rw [max_eq_left (le_max_right τ g)]; exact hy)
+    (by beta_reduce; rw [max_eq_left (le_max_right τ g)]; exact hdh)
+    (by beta_reduce; rw [max_eq_left (le_max_right τ g)]; exact hdh)
+    (by beta_reduce; rw [max_eq_left (le_max_right τ g)]; exact hy)
     (by
+      beta_reduce
       rw [max_eq_left (le_max_right τ g)]
       intro u hu hu'
       refine haw y u ?_ (hu'.trans hdh) (honestAt_of_le hu' hy)
       exact max_le ((le_max_right τ g).trans hu) (hτ.trans ((le_max_left τ g).trans hu)))
+  beta_reduce at this
   rwa [max_eq_left (le_max_right τ g)] at this
 
 /-- **Signed row of NetService from Healthy.** -/

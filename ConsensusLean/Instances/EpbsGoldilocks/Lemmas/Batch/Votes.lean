@@ -148,6 +148,7 @@ theorem held_of_release {r : (epbsSystem ep V).Run} {g : Time}
   have hNot : ¬ ((epbsSystem ep V).log ⟨E, ρ⟩).slow ⟨E, o⟩ :=
     fun h => hNotFG ((sysOf_log_slow ρ o).mp h)
   obtain hServed := hSync.msgs _ _ _ hSource hv hNot w u le_rfl
+  beta_reduce at hServed
   rw [max_eq_left hgu] at hServed
   exact (sysOf_held_iff ρ w o d).mp (hServed hH hH hw hAwake)
 
@@ -194,6 +195,7 @@ theorem honest_vote_held_before_cutoff {r : (epbsSystem ep V).Run} {s : Nat} {w 
   have huH : u ≤ ρ.horizon := hud.trans hH
   obtain hServed := hSync.msgs _ _ _ hSource
     (fun hf => hkHonest (ρ.point.faultyAt_mono huH hf)) hNotFG w u le_rfl
+  beta_reduce at hServed
   rw [max_eq_left hgu] at hServed
   exact ⟨a, hkey, hslot, q, hext, d, htu.trans hud, hd, o, hm, ha,
     (sysOf_held_iff ρ w o d).mp (hServed hH hH hHonest hAwake)⟩

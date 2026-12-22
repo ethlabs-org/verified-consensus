@@ -97,7 +97,7 @@ theorem EagerFrom.psync {g g' : Time} (h : L.EagerFrom p g) (hg : g ≤ g')
 theorem EagerFrom.slowWithin {g g' Δ : Time} {n : ℕ+} (h : L.EagerFrom p g) (hg : g ≤ g')
     (hΔ : 1 < Δ) : L.SlowWithin p ((n : Time) * Δ) g' :=
   h.arrives _ (max_lt_deadline hg (hΔ.trans_le
-    (le_mul_of_one_le_left (zero_lt_one.trans hΔ).le (by exact_mod_cast (one_le : 1 ≤ n))))) _
+    (le_mul_of_one_le_left (zero_lt_one.trans hΔ).le (by exact_mod_cast n.pos)))) _
 
 /-- An eager log from `g ≤ 0` with no honest send before `0` is synchronous up
 to every cut. -/
