@@ -25,8 +25,8 @@ public section
 `goldilocks_localClaimSuppliers`: for any local supplier `C` at its data equations
 (`GoldilocksLocalData`), the canonical run map of a valid engine run supplies every row of
 `LocalClaimSuppliers` at the endpoint contract `K S A`, with `C` carried along the run map's signer
-(`goldilocksRunMap_signer`), the outage policy `goldilocksOutagePolicy`, the stored read context
-`goldilocksStoredReadContext` and the events `goldilocksEvents`. Each field is its proved row. -/
+(`goldilocksRunMap_signer`), the outage policy `goldilocksOutagePolicy` and the stored read context
+`goldilocksStoredReadContext`. Each field is its proved row. -/
 
 namespace Consensus.Goldilocks.Generic
 
@@ -46,8 +46,7 @@ theorem goldilocks_localClaimSuppliers (S : Setup) [S.Stock] (A : ContractAssump
     (hdata : GoldilocksLocalData (S.params (pubOf E) hn) C sign G A.releaseGap) :
     LocalClaimSuppliers (goldilocksRunMap S rho hn hv)
       ((goldilocksRunMap_signer S rho hn hv).symm ▸ C) (K S A)
-      (goldilocksOutagePolicy S rho hn hv) (goldilocksStoredReadContext S rho hn hv)
-      (goldilocksEvents (S.params (pubOf E) hn)) := by
+      (goldilocksOutagePolicy S rho hn hv) (goldilocksStoredReadContext S rho hn hv) := by
   have hsg := (goldilocksRunMap_signer S rho hn hv).symm
   have hcast := fun (Q : ∀ s, ACCorrectLocal (goldilocksNode (S.params (pubOf E) hn))
       s fgHold → Prop) (h : Q _ C) => ACCorrectLocal.cast_signer hsg C Q h
@@ -88,20 +87,15 @@ theorem goldilocks_localClaimSuppliers (S : Setup) [S.Stock] (A : ContractAssump
     engineRead := goldilocksRunMap_engineReadPoint S rho hn hv
     localRead := hcast (fun _ C => LocalReadPoint C) (goldilocks_localReadPoint C hdata.healing.1)
     sleepyProposal := goldilocksRunMap_proposal_coverage S rho hn hv C hdata
-    eventSafety := goldilocksRunMap_event_safety S rho hn hv C hdata
-    outputProvenance := hcast (fun _ C => SleepyLayer1.OutputProvenance C _)
-      (goldilocksLocal_output_provenance C hdata)
-    extension := goldilocksRunMap_extension S rho hn hv C hdata
-    sourceProvenance := hcast (fun _ C => SleepyLayer1.SourceProvenance C _)
-      (goldilocksLocal_source_provenance C hdata)
-    populationQuorum := goldilocks_population_quorum_supply S E rho hn hv (K S A) hθK.ge
+    sleepyRead := goldilocksRunMap_readSafety S rho hn hv C hdata
+    sleepyFaulty := goldilocks_sleepyFaultyFail S rho hn hv (K S A) hθK.ge
     sleepyWindows := goldilocks_sleepy_window_supply
       S E rho hn hv (K S A) _
       (hfields.1.trans hθK.symm) (by rw [hfields.1]; norm_num) (by rw [hfields.1]; norm_num)
-      (by rw [hfields.2.1]; change _ = ((5 : Nat) : Time) * E.ΔAC; norm_num)
       (by rw [hfields.2.2.1]; change _ = ((5 : Nat) : Time) * E.ΔAC; norm_num)
     healthyRead := hcast (fun _ C => HealthyReadPoint C) (goldilocks_healthyReadPoint C hdata)
     outageRead := hcast (fun _ C => OutageReadPoint C) (goldilocks_outageReadPoint C hdata)
+    outageFaulty := goldilocks_outageFaultyFail S rho hn hv (K S A) hθK.ge
     deadlines := goldilocks_claimDeadlineFit S A rho hn hv C hdata hsg
     accountableFraction := goldilocks_accountableFractionFit S A hn
     progress := goldilocks_proposalProgressTransport S rho hn hv

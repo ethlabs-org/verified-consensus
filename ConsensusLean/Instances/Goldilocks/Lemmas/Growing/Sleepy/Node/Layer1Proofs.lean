@@ -11,16 +11,13 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.Inclusio
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Regimes
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Outage.RetainedCount
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockFacts
 
 public section
 
-/-! # Concrete sleepy provenance, and the sleepy claims from the windows
+/-! # The sleepy claims from the windows
 
-The confirmation events are actual results and optimistic locks of the composed Goldilocks run. The
-`*_of_windows` theorems read the invariant, event safety, proposal coverage and extension from
-`GoldilocksWindowPremises`, for any quorum rule; `faultyFail_of_population` supplies `FaultyFail`
-at the stock rule. -/
+`sleepy_read_safety_of_windows` and `sleepy_proposal_coverage_of_windows` read safety and proposal
+coverage from `GoldilocksWindowPremises`, for any quorum rule. -/
 
 namespace Consensus.Goldilocks.Generic.SleepyLayer1
 
@@ -30,116 +27,6 @@ open Compose.Growing
 variable {sp : ACParams}
   {sign : Fin sp.n → Time → Bool} {G : Nat}
 
-
-private theorem anchored_of_chain {tr : GoldilocksTrace sp}
-    {H : Time → Set (Fin sp.n)} {b t : Time} {B : AC.Blk sp.n (List (FG.Att sp.n))}
-    (h : OnOriginChainWithin tr H B t) (ht : t ≤ b) :
-    Anchored (goldilocksEvents sp) tr H b t B := by
-  rcases onOriginChainWithin_iff.1 h with hg | ⟨C, s, hC, hBC⟩
-  · exact Or.inl hg
-  obtain ⟨x, i, CV, hx, hi, he⟩ := originWithin_iff.1 hC
-  exact Or.inr ⟨C, ⟨x, i, s, hx, hi, hi.trans ht,
-    goldilocksEvents_confirmedEvent_iff.2 ⟨CV, he⟩⟩, hBC⟩
-
-theorem goldilocks_output_provenance :
-    GoldilocksOutputProvenance (sp := sp) sign G := by
-  rw [goldilocksOutputProvenance_iff]
-  intro cm proposer dg H tr b hrun hnc y i t hread _
-  obtain ⟨hrun, -⟩ := (goldilocksRunInterface_run_iff cm).1 hrun
-  obtain ⟨hy, ⟨hi, -⟩, ht0, htb⟩ := hread
-  have hr := hrun.upTo ht0
-  have hs := Trace.upTo_state tr y hi
-  have hΦ := Store.frame_realization _ _ _ _ (Compose.fg_reachable hr.toLocalRun hy i)
-  rw [hs] at hΦ
-  have hsub : (Node.frame (tr.state y i)).tree ⊆ tr.HonestBlocksAt H :=
-    fun X hX => ⟨y, i, t, ht0, hi, hy, hX.1⟩
-  have hcoh := Compose.Growing.honest_blocks_coherent_local hrun.toLocalRun hnc
-  obtain ⟨htip, hXe, -⟩ := AC.acConfirmed_lower (Φ := Node.frame (tr.state y i)) hΦ
-    (tr.state y i).ac t
-  refine ⟨htip.1, ?_⟩
-  obtain ⟨R, hR, hRr, hRc⟩ := record_origin_at hrun hnc ht0 hi le_rfl hy
-  have hRa : Anchored (goldilocksEvents sp) tr H b t R :=
-    anchored_of_chain (onOriginChainWithin_iff.2
-      (hRc.imp_right fun ⟨s, h⟩ => ⟨R, s, h, .refl⟩)) htb
-  change Anchored (goldilocksEvents sp) tr H b t (AC.acConfirmed sp (tr.state y i).ac
-    (Node.frame (tr.state y i)) t) ∨ Anc (tr.HonestBlocksAt H)
-      (AC.acConfirmed sp (tr.state y i).ac (Node.frame (tr.state y i)) t)
-      (tr.state y i).fg.F
-  cases hl : AC.lookup (Node.frame (tr.state y i)) (tr.state y i).ac.latestConfirmed with
-  | none =>
-    rw [hl, Option.getD_none] at hXe
-    exact Or.inr (hXe.mono hsub)
-  | some W =>
-    rw [hl, Option.getD_some] at hXe
-    obtain ⟨hW, hWr⟩ := AC.lookup_eq_some hl
-    have hRU : R ∈ tr.HonestBlocksAt H := ⟨y, i, t, ht0, hi, hy, hR⟩
-    have hWR : W = R := hcoh.1 (hsub hW) hRU (hWr.trans hRr.symm)
-    rw [hWR] at hXe
-    rcases hRa with hg | ⟨E, he, hRE⟩
-    · have hgmem := (Compose.FrameGeometry.honest_genesis_anc hr.toLocalRun
-        (show R ∈ (tr.upTo t).HonestBlocks (H t) from ⟨y, hy, i, hs.symm ▸ hR⟩)).1
-      have hgU := RunTrace.honestBlocks_upTo_subset hrun.time_mono ht0 hgmem
-      obtain rfl : R = sp.toParams.genesisBlock ([], []) := hcoh.1 hRU hgU hg
-      rcases Relation.ReflTransGen.cases_tail hXe with h | ⟨Z, _, hz⟩
-      · exact Or.inl (Or.inl (congrArg Block.root h.symm))
-      · cases hz.2.2
-    · exact Or.inl (Or.inr ⟨E, he, (hXe.mono hsub).trans hRE⟩)
-
-theorem goldilocks_source_provenance :
-    GoldilocksSourceProvenance (sp := sp) sign G := by
-  rw [goldilocksSourceProvenance_iff]
-  intro cm proposer dg H tr b hrun hnc y i B hy hib hreport
-  obtain ⟨hrun, -⟩ := (goldilocksRunInterface_run_iff cm).1 hrun
-  obtain ⟨ℓ, hc, hto, hB⟩ := hreport
-  have hd := hrun.time_nonneg i
-  have hr := acRun_upTo hrun hnc hd
-  have hcA := Compose.projAC_callAt.2 hc
-  have htoA : AC.ToFGAt tr.projAC y i ℓ B := by
-    refine ⟨hcA, hto, ?_⟩
-    rw [projAC_state_at hrun hy]
-    exact hB
-  obtain ⟨hΦ, hΦU⟩ := frameIn_at hrun hnc hy hcA
-  obtain ⟨-, hs⟩ := AC.toFG_source_below_lock_or_finalized hΦ htoA.2.2
-  rcases hs with ⟨a, ha, hBa⟩ | ⟨-, D, -, hdeep⟩
-  swap
-  · right; left
-    have hBF := hdeep.2.1.mono hΦU
-    rw [(hrun.cutLaw y i _ hc hy).1] at hBF
-    exact hBF
-  obtain ⟨haT, l, ⟨l₀, hl₀, B₀, hB₀, hB₀r, -, rfl⟩, hla⟩ := ha
-  have hae : a = ℓ.frame.viableAncestor B₀ :=
-    hΦ.coherent.1 haT (AC.viableAncestor_anc hΦ hB₀).1 hla.symm
-  have hstate := projAC_upTo_state hrun (y := y) (le_refl (tr.time i))
-  -- the stored lock, fast or slow, sits below a lock write of the node at an earlier cut
-  obtain ⟨k, hki, D, hkt, hlock, L, hL, hLr, hLD⟩ : ∃ k < i, ∃ D, tr.time k ≤ tr.time i ∧
-      ((∃ CV, AC.FastLockAt tr.projAC y k l₀.slot D CV) ∨
-        AC.SlowLockAt tr.projAC y k l₀.slot D) ∧
-      ∃ L ∈ (tr.upTo (tr.time i)).HonestBlocks (H (tr.time i)), L.root = l₀.block ∧
-        Anc ((tr.upTo (tr.time i)).HonestBlocks (H (tr.time i))) L D := by
-    cases hfast : l₀.fast
-    · obtain ⟨k, hki, D, ⟨ℓu, C, hu, hC, hD⟩, L, hL, hLr, hLD⟩ :=
-        AC.slow_lock_provenance hr.localRun hr.vstart hy i l₀ (hstate.symm ▸ hl₀) hfast
-      obtain ⟨hkt, hu⟩ := (AC.upTo_updateAt hrun.time_mono).1 hu
-      have hs : (tr.projAC.upTo (tr.time i)).state y k = tr.projAC.state y k :=
-        Trace.upTo_state _ y fun _ hq => (hrun.time_mono hq.le).trans hkt
-      rw [hs] at hC hD
-      rw [Trace.upTo_time] at hD
-      exact ⟨k, hki, D, hkt, Or.inr ⟨ℓu, C, hu, hC, hD⟩, L, hL, hLr, hLD⟩
-    · obtain ⟨k, hki, D, CV, hlock, L, hL, hLr, hLD⟩ :=
-        AC.fast_lock_provenance hr.localRun hr.vstart hy i l₀ (hstate.symm ▸ hl₀) hfast
-      obtain ⟨hkt, hlock⟩ := (AC.upTo_fastLockAt hrun.time_mono).1 hlock
-      exact ⟨k, hki, D, hkt, Or.inl ⟨CV, hlock⟩, L, hL, hLr, hLD⟩
-  have hyk := hrun.antitone hkt hy
-  obtain ⟨E, EV, hevent, hDE⟩ := lock_below_origin_at hrun hnc hyk hlock
-  have hLU := upTo_subset hrun hd hL
-  obtain rfl : B₀ = L := (Compose.Growing.honest_blocks_coherent_local hrun.toLocalRun hnc).1
-    (hΦU hB₀) hLU (hB₀r.trans hLr.symm)
-  right; right
-  refine ⟨k, l₀.slot, E, hki.le, hyk, hkt.trans hib,
-    goldilocksEvents_confirmedEvent_iff.2 ⟨EV, hevent⟩, ?_⟩
-  rw [hae] at hBa
-  exact (Anc.mono hΦU (hBa.trans (AC.viableAncestor_anc hΦ hB₀).2)).trans
-    ((hLD.mono (upTo_subset hrun hd)).trans hDE)
 
 /-- The finite sleepy service at `Δ` from the generic AC service at the Goldilocks
 retained-evidence `served`: the AC message service is fresh processing
@@ -219,25 +106,6 @@ theorem retained_count {proposer : Nat → Fin sp.n}
     (fun _ hy hw => Obligations.Growing.ready_implies_joined_at hrun.toLocalRun hy ht
       (join_le_of_catchUp hc) hw) S h
 
-/-- Stock: a strict half of the ready validators against the faulty, at every time up to `b`, gives
-`FaultyFail`. -/
-theorem faultyFail_of_population [sp.toParams.fg.StockRule] {proposer : Nat → Fin sp.n}
-    {dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n)}
-    {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)} {ini}
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    {p : EnvPoint (Fin sp.n)} (hbind : RunPointBinding tr H p) {c b : Time}
-    (hc : Regimes.catchUp sp ≤ c)
-    (hpop : ∀ t, 0 ≤ t → t ≤ b → (p.retain t).ReadyAbove (1 / 2) c t) : FaultyFail tr H b := by
-  refine SleepyKernel.faultyFail_of_two hrun fun d h0 hdb => ?_
-  have h := retained_count hrun hbind hc h0 le_rfl Finset.univ
-    (by simpa only [Finset.inter_univ, EnvPoint.ReadyAbove, EnvPoint.faultCount,
-      EnvPoint.retain, Nat.cast_add] using hpop d h0 hdb)
-  rw [Finset.coe_univ, Set.univ_inter, Set.univ_inter] at h
-  have hle := h.trans_le (Set.ncard_le_ncard fun y hy => hy.1)
-  have hn := Set.ncard_add_ncard_compl (H d)
-  rw [Nat.card_eq_fintype_card, Fintype.card_fin] at hn
-  omega
-
 /-- The committee bounds of the window premises. Positivity and slot sizes are explicit. -/
 private theorem committee_bounds_of_windows {proposer : Nat → Fin sp.n}
     {dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n)}
@@ -283,40 +151,6 @@ private theorem committee_bounds_of_windows {proposer : Nat → Fin sp.n}
     simp only [dictOfTime, sp.slotTime_eq]
     exact AC.cs2_of_cs _ (fun _ hy => hy.1) h
 
-/-- **The sleepy invariant from the windows**, for any quorum rule. -/
-theorem sleepy_invariant_of_windows {proposer : Nat → Fin sp.n}
-    {dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n)}
-    {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)} {ini}
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : Compose.NoCollRun dg tr)
-    {cm : Time → Finset (Fin sp.n)} (hpos : 0 < sp.committeeSize)
-    (hKB : CommitteeFacts tr H (dictOfTime sp cm))
-    {p : EnvPoint (Fin sp.n)} {c committeeLook ΔF b : Time}
-    (hw : GoldilocksWindowPremises tr H p cm c committeeLook ΔF b) :
-    SleepyInvariantUpTo tr H b := by
-  have hBK := committee_bounds_of_windows hrun hpos hKB.hsize hw
-  obtain ⟨-, -, -, -, -, hb, hsync, -, hF⟩ := goldilocksWindowPremises_iff.mp hw
-  exact sleepy_invariant_at hrun hnc hKB hb hsync hF hBK
-
-/-- Confirmation events are the origins compared by the sleepy invariant. -/
-theorem sleepy_event_safety_of_windows {proposer : Nat → Fin sp.n}
-    {dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n)}
-    {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)} {ini}
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : Compose.NoCollRun dg tr)
-    {cm : Time → Finset (Fin sp.n)} (hpos : 0 < sp.committeeSize)
-    (hKB : CommitteeFacts tr H (dictOfTime sp cm))
-    {p : EnvPoint (Fin sp.n)} {c committeeLook ΔF b : Time}
-    (hw : GoldilocksWindowPremises tr H p cm c committeeLook ΔF b)
-    {B B' : AC.Blk sp.n (List (FG.Att sp.n))} (hB : EventWithin (goldilocksEvents sp) tr H b b B)
-    (hB' : EventWithin (goldilocksEvents sp) tr H b b B') :
-    Compatible (tr.HonestBlocksAt H) B B' := by
-  obtain ⟨x, i, s, hx, _, hib, he⟩ := hB
-  obtain ⟨x', i', s', hx', _, hi'b, he'⟩ := hB'
-  obtain ⟨CV, he⟩ := goldilocksEvents_confirmedEvent_iff.mp he
-  obtain ⟨CV', he'⟩ := goldilocksEvents_confirmedEvent_iff.mp he'
-  exact (sleepy_invariant_of_windows hrun hnc hpos hKB hw).origins_compatible B s B' s'
-    (originWithin_iff.mpr ⟨x, i, CV, hx, hib, he⟩)
-    (originWithin_iff.mpr ⟨x', i', CV', hx', hi'b, he'⟩)
-
 private theorem ready_of_window {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)}
     {c t : Time} {y : Fin sp.n} (hc : Regimes.catchUp sp ≤ c)
     (hy : y ∈ H t)
@@ -351,47 +185,30 @@ theorem sleepy_proposal_coverage_of_windows {proposer : Nat → Fin sp.n}
   exact Regimes.Growing.include_sleepy_at hrun hnc hb hsync hF hp'
     (by linarith) hy.1.2.2.2 (ready_of_window hc hy.1.1 hy.2) ⟨hy.1.2.1.1, hjt⟩ hKB hBK
 
-/-- Same-reader extension from the shared windows, with positivity explicit. -/
-theorem sleepy_extension_of_windows {proposer : Nat → Fin sp.n}
+/-- Ready-read safety from the shared windows, with positivity explicit: agreement of two readers
+and extension of one. -/
+theorem sleepy_read_safety_of_windows {proposer : Nat → Fin sp.n}
     {dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n)}
     {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)} {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : Compose.NoCollRun dg tr)
     {cm : Time → Finset (Fin sp.n)} (hpos : 0 < sp.committeeSize)
     (hKB : CommitteeFacts tr H (dictOfTime sp cm))
     {p : EnvPoint (Fin sp.n)} {c committeeLook ΔF b : Time}
-    (hw : GoldilocksWindowPremises tr H p cm c committeeLook ΔF b)
-    {y i j t u} (hi : ReadyReadPoint tr H b c y i t)
-    (hj : ReadyReadPoint tr H b c y j u) (hbi : ReadBoundary tr y i)
-    (hbj : ReadBoundary tr y j) (hij : i ≤ j) (htu : t ≤ u) :
-    Anc (tr.HonestBlocksAt H) (confirmedRead tr y i t) (confirmedRead tr y j u) := by
+    (hw : GoldilocksWindowPremises tr H p cm c committeeLook ΔF b) :
+    (∀ y z i j t u, ReadyReadPoint tr H b c y i t → ReadyReadPoint tr H b c z j u →
+      ReadBoundary tr y i → ReadBoundary tr z j →
+      Compatible (tr.HonestBlocksAt H) (confirmedRead tr y i t) (confirmedRead tr z j u)) ∧
+    (∀ y i j t u, ReadyReadPoint tr H b c y i t → ReadyReadPoint tr H b c y j u →
+      ReadBoundary tr y i → ReadBoundary tr y j → i ≤ j → t ≤ u →
+      Anc (tr.HonestBlocksAt H) (confirmedRead tr y i t) (confirmedRead tr y j u)) := by
   have hBK := committee_bounds_of_windows hrun hpos hKB.hsize hw
   obtain ⟨-, -, hc, -, -, hb, hsync, -, hF⟩ := goldilocksWindowPremises_iff.mp hw
-  exact (Regimes.Growing.sleepy_safe_at hrun hnc hb hsync hF hKB hBK).mono
-    y i j t u hi.1.2.1 hj.1.2.1 hbi hbj hij htu hi.1.2.2.1 hj.1.2.2.2
-    (ready_of_window hc hi.1.1 hi.2) (ready_of_window hc hj.1.1 hj.2)
-
-/-- Output provenance remains quantified over every run of the supplied local interface. -/
-theorem goldilocksLocal_output_provenance
-    {fgHold : Time} (C : ACCorrectLocal (goldilocksNode sp) (fun v => v.val) fgHold)
-    {sign : Fin sp.n → Time → Bool} {G : Nat}
-    {Rg : Nat} (hdata : GoldilocksLocalData sp C sign G Rg) :
-    OutputProvenance C (goldilocksEvents sp) := by
-  intro cm proposer dg H tr b hrun hnc
-  rw [hdata.healing.1.1] at hrun
-  exact (goldilocksOutputProvenance_iff.mp goldilocks_output_provenance)
-    cm proposer dg H tr b ((goldilocksRunInterface_run_iff cm).mpr hrun) hnc
-
-/-- Source provenance retains the same-reporter event and its ancestry witness. -/
-theorem goldilocksLocal_source_provenance
-    {fgHold : Time} (C : ACCorrectLocal (goldilocksNode sp) (fun v => v.val) fgHold)
-    {sign : Fin sp.n → Time → Bool} {G : Nat}
-    {Rg : Nat} (hdata : GoldilocksLocalData sp C sign G Rg) :
-    SourceProvenance C (goldilocksEvents sp) := by
-  intro cm proposer dg H tr b hrun hnc
-  rw [hdata.healing.1.1] at hrun
-  exact (goldilocksSourceProvenance_iff.mp goldilocks_source_provenance)
-    cm proposer dg H tr b ((goldilocksRunInterface_run_iff cm).mpr hrun) hnc
-
+  have hs := Regimes.Growing.sleepy_safe_at hrun hnc hb hsync hF hKB hBK
+  exact ⟨fun y z i j t u hi hj hbi hbj => hs.agree y z i j t u hi.1.2.1 hj.1.2.1 hbi hbj
+      hi.1.2.2.1 hi.1.2.2.2 hj.1.2.2.1 hj.1.2.2.2 (ready_of_window hc hi.1.1 hi.2)
+      (ready_of_window hc hj.1.1 hj.2),
+    fun y i j t u hi hj hbi hbj hij htu => hs.mono y i j t u hi.1.2.1 hj.1.2.1 hbi hbj hij htu
+      hi.1.2.2.1 hj.1.2.2.2 (ready_of_window hc hi.1.1 hi.2) (ready_of_window hc hj.1.1 hj.2)⟩
 
 end Consensus.Goldilocks.Generic.SleepyLayer1
 
