@@ -606,7 +606,7 @@ theorem proposerCredential (hv : rho.ExecutionValid)
     b.proposer = runProposer rho hn b.slot := by
   obtain ⟨i, v, o, u, w, he, hw, hd⟩ := block_source e rho hg
   obtain ⟨header, cs, rfl, _, _, _, _⟩ := decoded_block e rho hw hd
-  have ha := hv.credentials.2 i v o u he _ hw b.proposer (.proposer b.slot) (by
+  have ha := hv.credentials i v o u he _ hw b.proposer (.proposer b.slot) (by
     rw [engineObj_eq]
     exact cast_signed_proposer e.shape_eq _ _ _ _) (fun x hb => by
     rw [engineObj_eq] at hb

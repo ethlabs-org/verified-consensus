@@ -745,7 +745,12 @@ The generated library root only collects imports.
   protocol's closed `SelSpec`.
 - **Credentials.** Every signed object inside a delivered object is signed by
   a key selected for its role, faulty signers included
-  (`Run.selected_of_observed`). Signatures bind their role.
+  (`Run.selected_of_observed`), except bodies whose membership is delegated to
+  the protocol (`Protocol.checks`; in Goldilocks, head votes). A valid run may
+  deliver those from an unselected signer, whether or not the protocol checks.
+  The node's check of a membership proof passes exactly the proofs of
+  selected signers (`Run.membership`).
+  Signatures bind their role.
 - **No slashing protection in the engine.** The engine releases whatever
   honest code signs, once the node has seen everything it carries. Non-framing is the protocol's obligation
   (`GuardIdleAlways` in `ShapeObligations`): on every valid run no candidate
@@ -801,7 +806,11 @@ faults.
 
 - **PKI:** one key per validator, known to all.
 - **Credentials:** the deployed membership mechanism is sound for the
-  selection.
+  selection, for every signed object whose membership is not delegated to the
+  protocol, at any depth inside a delivered object.
+- **Membership proofs:** the proof of a selected signer always passes a node's
+  check, and nothing else does. This is part of the run (`Run.membership`), not
+  a premise, so no statement covers its failure.
 - **Signatures:** unforgeable, binding key and role.
 - **Delivery:** the network rule above, for honest releases, including
   honest re-releases of adversarial objects, and for transactions (inboxes

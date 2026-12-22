@@ -294,7 +294,7 @@ theorem growing_live_witness_at {tx : Tx} (F : ChainShapeFamily O Info) (K : Con
     (show 0 ≤ H from le_trans (by decide : (0 : Time) ≤ 1) hH) g sel hsel
   let rho := Model.Run.mk (F := compiled F) (E := p.env) p.faultyAt p.faultyAt_mono H
     events key' sel p.submit (Model.eagerRelay p.env p.faultyAt p.submit) hash
-    (Model.stdIssue _ _) (Model.stdVerify _ _ sel)
+    (fun _ _ _ => 0)
   have hselEq : (shapeProgress F V).selected p.env (key', sel) = fun _ => C := funext hC
   refine ⟨rho, rfl, rfl, rfl, rfl, hcau, hv, hnc, rfl, rfl, Model.sysOf_eagerFrom rho he,
     ?_, ?_, ?_, ?_, hprog _ _ _,
@@ -425,7 +425,7 @@ theorem growing_outage_witness_at {tx : Tx} (F : ChainShapeFamily O Info) (K : C
   obtain ⟨hash, events, hv, hnc, he, hcau⟩ := real_run_eager key' F p hH0 0 sel hsel
   let rho := Model.Run.mk (F := compiled F) (E := p.env) p.faultyAt p.faultyAt_mono H
     events key' sel p.submit (Model.eagerRelay p.env p.faultyAt p.submit) hash
-    (Model.stdIssue _ _) (Model.stdVerify _ _ sel)
+    (fun _ _ _ => 0)
   let r : (Sys F V).Run := ⟨p.env, rho⟩
   have haw (j : Nat) (hj : j < 3) (hj2 : j ≠ 2) (t : Time) :
       awake (kv key hn j hj) t = true := by

@@ -451,8 +451,7 @@ noncomputable def run3 : Run F3 env3 where
   submit _ _ := []
   relay _ _ := []
   hash := hash3
-  issue q := q.2.2.elim
-  verify _ _ := false
+  proof _ _ _ := 0
 
 noncomputable abbrev R3 : (epbsSystem ep3 V3).Run := ⟨env3, run3⟩
 

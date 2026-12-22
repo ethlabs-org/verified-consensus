@@ -331,9 +331,21 @@ def presented {n : Nat} :
       | none => none
   | _ => none
 
-/-- The vote authentication a Goldilocks node holds. -/
-abbrev VoteAuth (n : Nat) (binding : VoteBinding := stock) :=
-  Model.VoteIO Nat (ShapeRole binding.Kind) WireVote n
+/-- **The vote authentication a Goldilocks node holds** (installed at `init`, kept across restarts):
+`check k r w z` verifies the proof `z` shown with vote data `w` claimed signed by key `k` in role
+`r`; `own r w` gives the proof for the node's *own* vote data `w` in role `r` (`none` when its key is
+not selected for `r`). -/
+structure VoteAuth (n : Nat) (binding : VoteBinding := stock) where
+  check : Fin n → ShapeRole binding.Kind → WireVote → Nat → Bool
+  own : ShapeRole binding.Kind → WireVote → Option Nat
+
+/-- How a node authenticates votes, from what it can prove and check about membership. A vote's
+proof is about its body with the proof itself left out (`0`). A check also asks that the vote data
+claims this signer and role. -/
+def voteAuth {n : Nat} (m : Model.Membership n (ShapeRole binding.Kind) Body) :
+    VoteAuth n binding where
+  check k r w z := decide (voteClaim n w = some (k, r)) && m.check k r (.vote w 0) z
+  own r w := (m.own r).map fun f => f (.vote w 0)
 
 /-- The canonical object of an attestation: signed by its validator in its effective role (`.poll`),
 carrying nothing. -/
@@ -778,10 +790,10 @@ variable (sp) in
 noncomputable def nodeOps (binding : VoteBinding)
     (sign : Fin sp.n → Time → Bool := fun _ _ => true)
     (release : Fin sp.n → Time → Bool := fun _ _ => true) :
-    NodeAsChainShape.Ops sp.n binding.Kind Info Body Out (State sp binding) Nat WireVote where
-  init k p io := ⟨k, Node.initWith (goldilocksNode sp)
-    (binding.installVote p (goldilocksNode sp).initial),
-    0, [], [], false, fun _ => none, [], [], io, [], false⟩
+    NodeAsChainShape.Ops sp.n binding.Kind Info Body Out (State sp binding) where
+  init k m := ⟨k, Node.initWith (goldilocksNode sp)
+    (binding.installVote (fun r => (m.own r).isSome) (goldilocksNode sp).initial),
+    0, [], [], false, fun _ => none, [], [], voteAuth m, [], false⟩
   clock st t := { st with now := t, ticked := false }
   propose := propose
   pollPropose st _ := ({ nodeTick st sign with ticked := true }, none)
@@ -803,8 +815,7 @@ noncomputable def goldilocksShape (binding : VoteBinding := stock) :
     ChainShape sp.pub Out Info :=
   NodeAsChainShape.shape { skeleton sp.pub (binding := binding) with
     grid := ⟨4 * sp.Δ, mul_pos (by decide) sp.toParams.hΔ⟩ }
-    (nodeOps sp binding) (voteClaim (binding := binding) sp.n) voteBody
-    (presented (binding := binding)) (binding.candidateRole sp.n)
+    (nodeOps sp binding) voteBody (binding.candidateRole sp.n)
     (conflicts (binding := binding))
     (isFGAtt (binding := binding))
 
@@ -887,8 +898,7 @@ noncomputable def goldilocks (S : Setup) :
   NodeAsChainShape.shape (skeleton pub (binding := binding))
     (NodeAsChainShape.familyOps fun hn =>
       nodeOps (S.params pub hn) binding (S.sign pub) (S.release pub))
-    (voteClaim (binding := binding) pub.n) voteBody (presented (binding := binding))
-    (binding.candidateRole pub.n)
+    voteBody (binding.candidateRole pub.n)
     (conflicts (binding := binding)) (isFGAtt (binding := binding))
 
 /-! ## Equations for the Goldilocks wire and state -/

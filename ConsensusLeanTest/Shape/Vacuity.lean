@@ -259,16 +259,16 @@ variable {O : OutputSchema} {Info : Type} [DecidableEq Info] [Countable Info]
 /-- Credential forgery (L2 form): a delivered object containing a
 proposal signed by a key not selected as the slot's proposer makes the run
 invalid, for every family. The signed object must not be a delegated vote body
-(`voteBody`): those are authenticated by verified evidence, not by the selection. -/
+(`checks`): the protocol checks their signer's membership itself. -/
 theorem credential_forgery_excluded {F : ChainShapeFamily O Info} {V : Type} [Fintype V]
     [DecidableEq V] {E : Env V} (rho : Model.Run (compiled F) E) {i : Nat} {w : V}
     {o : (protoOf (compiled F) E).Object} {t : Time}
     (he : rho.events[i]? = some (.deliver w o t)) {o' : (protoOf (compiled F) E).Object}
     (hc : Obj.Contains o o') {k : Fin (Fintype.card V)} {s : Nat}
     (ha : o'.auth = .signed k (ShapeRole.proposer s))
-    (hb : ∀ b, o'.msg = .data b → (protoOf (compiled F) E).voteBody b = false)
+    (hb : ∀ b, o'.msg = .data b → (protoOf (compiled F) E).checks b = false)
     (hk : k ∉ rho.sel (ShapeRole.proposer s)) : ¬ rho.ExecutionValid := fun hv =>
-  hk (hv.credentials.2 i w o t he o' hc k _ ha hb)
+  hk (hv.credentials i w o t he o' hc k _ ha hb)
 
 open Consensus.Shape.Tests.Shapes (trivialFamily)
 open Consensus.Shape.Tests.Realizable (point3 sel3 sel3_admits)

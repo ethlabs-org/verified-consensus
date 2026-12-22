@@ -39,10 +39,9 @@ theorem coverage (F : ChainShapeFamily O Info) {V : Type} [Fintype V] [Decidable
   obtain ⟨hash, hinj⟩ := Countable.exists_injective_nat (protoOf (compiled F) p.env).Item
   obtain ⟨relay, events, hv, he, -⟩ :=
     Model.canonical_run_from_causal O (compiled F) V p.env p.faultyAt p.faultyAt_mono
-      p.horizon hp key sel hsel p.submit hash (Model.stdIssue _ _) (Model.stdVerify _ _ sel)
-      (fun _ => Model.Run.voteVerification_std _ rfl rfl) g
+      p.horizon hp key sel hsel p.submit hash (fun _ _ _ => 0) g
   let rho := Model.Run.mk (F := compiled F) (E := p.env) p.faultyAt p.faultyAt_mono
-      p.horizon events key sel p.submit relay hash (Model.stdIssue _ _) (Model.stdVerify _ _ sel)
+      p.horizon events key sel p.submit relay hash (fun _ _ _ => 0)
   exact ⟨rho, rfl, rfl, rfl, hv,
     Model.Run.not_hashCollision_of_injective (Model.Run.injectiveHash_iff.mpr hinj), he⟩
 

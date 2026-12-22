@@ -355,7 +355,7 @@ theorem silent_run_valid (O : OutputSchema) (F : ProtocolFamily O) (V : Type) [F
     (submit : V → Time → List Tx) (hash : (protoOf F E).Item → Nat) :
     ∃ (relay : V → Time → List Tx) (events : List (Event V (protoOf F E).Object)),
       let rho := Run.mk (F := F) (E := E) faultyAt hmono horizon events key sel submit relay hash
-        (stdIssue F E) (stdVerify F E sel)
+        (fun _ _ _ => 0)
       rho.ExecutionValid ∧ (∀ w o t, ¬ rho.receives w o t) ∧
         ∀ g' v w o t, v ∉ faultyAt t → rho.releases v o t → ¬ (protoOf F E).isFGAtt o →
           w ∉ faultyAt (max t g' + E.ΔAC - 1) →
@@ -364,8 +364,7 @@ theorem silent_run_valid (O : OutputSchema) (F : ProtocolFamily O) (V : Type) [F
           (∀ t', t' ≤ max t g' + E.ΔAC - 1 → ¬ rho.releases w o t') →
           ¬ CommLog.PSync rho.point rho.log g' := by
   obtain ⟨relay, events, hv, he⟩ :=
-    canonical_run_from O F V E faultyAt hmono horizon hh key sel hsel submit hash (stdIssue F E)
-      (stdVerify F E sel) (fun _ => Run.voteVerification_std _ rfl rfl) (horizon + 1)
+    canonical_run_from O F V E faultyAt hmono horizon hh key sel hsel submit hash (fun _ _ _ => 0) (horizon + 1)
   refine ⟨relay, events, hv, ?_, ?_⟩
   · intro w o t hr
     have hq := he.quiet w o t hr

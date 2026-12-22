@@ -226,7 +226,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   event: a validator in `faultyAt t` is faulty for every event stamped `t`. A constant set is the static adversary.
 - **Ordinary keys, immediate compromise.** From its compromise on, the adversary holds the validator's signing key.
   It can sign objects that claim an earlier slot or role, since the claimed slot is not the signing time.
-  `Unforgeable` binds a signer honest at the delivery time, and `Credentials` binds every key, compromised or not.
+  `Unforgeable` binds a signer honest at the delivery time, and membership (`Credentials`, or the protocol's own
+  check) binds every key, compromised or not.
   No forward security and no corruption delay are modelled. A delay would need corruption requests as well as
   effective compromise, and it does not stop old-key forgery once the key is extracted.
 - **Charging at consumption.** An honest signature made at `t` and consumed at `d` could be counted twice if its
@@ -695,10 +696,11 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   both the duty's role and the candidate's role (`Run.signedCandidate`). Goldilocks's `VoteBinding.candidateRole`
   gives a canonical vote of slot `s` the role `voteRole s` (`.duty s .vote` for a committee, `.poll` for `stock`)
   and leaves every other body in its duty's role. Reasons: this is the per-candidate historical role, so
-  a vote's signature binds its slot's committee whatever its release time, and `Credentials` forces every signer,
-  faulty ones included, to be selected for the role it claims; poll scheduling and release order stay those of
-  the population binding. Restricting `candidateRole` to duty roles was rejected: the population vote role is
-  `.poll`, which is not a duty role, and `Credentials` already ties every claimed role to the signer's selection.
+  a vote's signature binds its slot's committee whatever its release time, and a node accepts a vote only with
+  the proof that its signer, faulty or not, is selected for the role it claims (`Run.membership`); poll scheduling
+  and release order stay those of the population binding. Restricting `candidateRole` to duty roles was rejected:
+  the population vote role is `.poll`, which is not a duty role, and the membership proof already ties the vote's
+  claimed role to its signer's selection.
 - **The `mayVote` gate.** `ACState.mayVote s` is the node's own permission to vote in slot `s`. For a committee
   binding, `installVote` sets it at `init` from the actual own-role membership the engine passes
   (`mayVote s = p (voteRole s)`), and it is kept across restarts (§"Correctness and the review statements");

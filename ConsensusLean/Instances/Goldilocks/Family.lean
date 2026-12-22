@@ -51,14 +51,7 @@ noncomputable def goldilocksFamily (S : Setup) : ProtocolFamily schema := fun pu
     decItem := inferInstance
     decBody := inferInstance
     cntItem := inferInstance
-    VoteData := WireVote
-    claim := voteClaim (binding := S.vote) pub.n
-    tokensCover := by
-      obtain ⟨f, hf⟩ := Countable.exists_injective_nat
-        {d : WireVote // (voteClaim (binding := S.vote) pub.n d).isSome}
-      exact ⟨⟨f, hf⟩⟩
-    voteBody := voteBody
-    presented := presented (binding := S.vote)
+    checks := voteBody
     selSpec := fun
       | .proposer _ => .sized 1
       | .duty _ k => S.vote.kindSel pub k
@@ -78,8 +71,8 @@ noncomputable def goldilocksFamily (S : Setup) : ProtocolFamily schema := fun pu
       (if h : 0 < (t / slotLen).toNat ∧ t % slotLen = 0 then [.propose _ h.1] else []) ++
       [.poll t.toNat, .poll t.toNat]
     deliverDuties := fun t => if t < 0 then [] else [.poll t.toNat]
-    init := fun k own io =>
-      (fun hn => (nodeOps (S.params pub hn) S.vote (S.sign pub) (S.release pub)).init k own io, [])
+    init := fun k m =>
+      (fun hn => (nodeOps (S.params pub hn) S.vote (S.sign pub) (S.release pub)).init k m, [])
     clock := fun st t txs => (fun hn => { st.1 hn with now := t, ticked := false }, txs)
     act := fun st d => match d with
       | .propose s _ =>

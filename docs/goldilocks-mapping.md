@@ -42,7 +42,9 @@ are unchanged. The latter also owns the frame-sequence vocabulary, not needed by
 
 The additive headline `Consensus.Goldilocks.GoldilocksCorrectWithExcuses` keeps schedule and sleep as
 run premises. On each such run, the complete behaviour table holds on that single run, or there is
-a signature forgery, a credential failure, or an inadmissible selection. An observed hash collision
+a signature forgery, a delivered object that contains a signed object, other than a head vote, whose
+signer was not selected for its role, or an inadmissible selection. The check of a head vote's
+membership proof is assumed reliable. An observed hash collision
 excuses only `Holds` rows, never `HoldsAlways` rows (non-framing, nesting and final monotonicity).
 The laws `convicts_mono` and `view_mono` remain global over all runs. Selection admissibility is a
 deployment binding, not itself a cryptographic claim: `SelValid` checks every selection role,

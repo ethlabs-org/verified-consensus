@@ -107,8 +107,7 @@ def bitProto (pub : Public) : Protocol pub Unit :=
   { proto pub with
     Body := Bool
     decBody := inferInstance
-    voteBody := fun _ => false
-    presented := fun _ => none
+    checks := fun _ => false
     candidateRole := fun d _ => (proto pub).role d
     act := fun _ _ => ((), [(.data false, [])])
     gossip := fun _ _ => []
