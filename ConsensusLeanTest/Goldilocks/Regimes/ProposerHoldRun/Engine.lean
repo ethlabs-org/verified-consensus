@@ -306,7 +306,7 @@ theorem key1_vote_slot {i : Nat} {e : Ev S} (he : (rho S).events[i]? = some e) (
       one_le_card).label k ≠ none := by
     rw [hc.2]; simp
   have hth := Simulation.simTrace_labelled_time_le { S with vote := stock } (rho12 S) one_le_card
-    rho12_valid hl
+    (rho12_valid (S := S)).toStructuralValid hl
   change _ ≤ (12 : Time) at hth
   have h0 := hrun.time_nonneg k
   have hsl := AC.slot_eq
