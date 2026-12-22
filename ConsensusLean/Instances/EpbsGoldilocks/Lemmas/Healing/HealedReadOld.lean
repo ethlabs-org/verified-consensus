@@ -330,7 +330,8 @@ theorem healedLine_viable [ep.Stock] (hclean : CleanRun r) [Nonempty V] {g aR z 
       st.Anc E X ∨ ∃ W ∈ st.tree, good W ∧ st.Anc X W ∧ st.Anc E W := by
     intro E hE C hC hET hEh hEC hlt
     obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ :=
-      cast_left_entry_row hr (cast_fg_honest_quorum hD y k) hC hET
+      cast_left_entry_row hr
+        (ProtocolBlocks.certRows_of_card hr (cast_fg_honest_quorum hD y k)) hC hET
         (le_trans (Nat.le_add_left 1 _) hEh) hEC hlt
     rcases healedLine_row hclean hD hSt hCC hS hx' hxx' hk hkz hX hXr hE hY ha haH
         (by rw [hah]; exact hEh) haT with h | ⟨hXE, href⟩

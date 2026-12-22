@@ -160,7 +160,8 @@ theorem statusDomainInput_of_drained_by [ep.Stock] (hv : (epbsSystem ep V).Valid
       · exact Or.inl hEP
       right
       obtain ⟨U, hU, att, hatt, hHonest, hHeight, hEntry⟩ :=
-        cast_left_entry_row hr (cast_fg_honest_quorum hD v (j + 1)) hY hET (by omega) hEY hh
+        cast_left_entry_row hr (ProtocolBlocks.certRows_of_card hr
+          (cast_fg_honest_quorum hD v (j + 1))) hY hET (by omega) hEY hh
       obtain ⟨K, m, hmj, hK, -, hcase, E', hE', hEr', O, hO, hOr, hEO⟩ :=
         hRows U hU att hatt hHonest (by omega)
       have hEE' : E' = E := hcoh.1 hE' (hHeld E hE) (hEr'.trans hEntry)

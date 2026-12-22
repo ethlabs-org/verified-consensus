@@ -167,7 +167,7 @@ theorem olderFastBeaconCarry_of_window_warm {g b : Time} {s₀ N M : Nat} {top :
   exact ⟨P, hP, hPr, (hcoh.1 hQ' (honestProposal_mem_honestBlocks hv hnc hQ hpos) hQr) ▸ hPQ'⟩
 
 /-- Fast lock carry from an honest logged pre-state in a served warm window, without a seed. -/
-theorem windowFastCarry_of_window_warm [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem windowFastCarry_of_window_warm {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} : WindowFastCarry r g b s₀ N M top J := by
   apply windowFastCarry_of_proposerCover
   apply windowProposerCoverSupply_of_ballotAncestry

@@ -15,10 +15,10 @@ their weight `∑ v ∈ F, w v` against the FG quorum `⌈2W/3⌉` of the total 
   so any two quorums share a signer outside `F`.
 
 Stock FG is the unit weight `w = fun _ => 1`, where the budgets are the counts
-`|F| < q` and `|F| < 2q − n` (`fgMeetBudget_unit`, `fgShareBudget_unit`). Healthy
-supplies the budget: at most a third of the weight (`fgShareBudget_of_faultCount`). A read turns a unit budget into the count of keys not honest at the
-read time (`FGMeetBudget.honestKeys`, `FGShareBudget.honestKeys`), the form the stock FG store
-lemmas take. -/
+`|F| < q` and `|F| < 2q − n` (`fgMeetBudget_unit`, `fgShareBudget_unit`). Healthy supplies the
+budget: at most a third of the weight (`fgShareBudget_of_faultCount`). A read turns a unit budget
+into the count of keys not honest at the read time (`FGMeetBudget.honestKeys`,
+`FGShareBudget.honestKeys`), the form the stock FG store lemmas take. -/
 
 public section
 

@@ -152,7 +152,7 @@ theorem warmDemotedInputs_of_valid (hv : (epbsSystem ep V).Valid r) {s₀ N : Na
 
 /-- **The node-floor window inputs from the demoted-lock inputs**: the proposer floor of every
 warm proposal is `proposerNodeFloorPrev_of_window` in the window `[ts s₀, ts N + 2Δ]`. -/
-theorem warmFloorInputs_of_demoted [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem warmFloorInputs_of_demoted {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hin : WarmDemotedInputs r s₀ N) : WarmFloorInputs r s₀ N := by
