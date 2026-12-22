@@ -135,7 +135,7 @@ open Healing.Growing in
 /-- A clean optimistic writer, honest at its write, that remains in the final frame of a reader
 honest at `t ≤ b` is an ancestor candidate at creation and every intervening cut, including the
 terminal cut. -/
-theorem clean_optimistic_writer_candidate_interval_at [sp.toParams.fg.StockRule]
+theorem clean_optimistic_writer_candidate_interval_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {y : Fin sp.n} {q s n : Nat} {t : Time} {R : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -203,7 +203,7 @@ open Healing.Growing in
 /-- Even a retained writer before the repair update was created no earlier than the opening slot:
 its held block extends the operational proposal. A writer after the update satisfies the same
 bound directly by time monotonicity. -/
-theorem retained_writer_slot_after_update_at [sp.toParams.fg.StockRule]
+theorem retained_writer_slot_after_update_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {p : Fin sp.n} {k u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -266,7 +266,7 @@ open Healing.Growing in
 /-- At slot `s + 2`, on the prefix through a read time `t ≤ b` of a reader honest at `t`, the votes
 of the actual unlock view held from validators honest at `t` extend a clean optimistic source of
 slot `s` by a writer honest at its write; only validators faulty at `t` can oppose it. -/
-private theorem optimistic_unlock_keeps_at [sp.toParams.fg.StockRule]
+private theorem optimistic_unlock_keeps_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x y : Fin sp.n} {q s j : Nat} {t : Time} {R : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -314,7 +314,7 @@ private theorem optimistic_unlock_keeps_at [sp.toParams.fg.StockRule]
 open Healing.Growing in
 /-- The actual slot-`s` fast lock, of expiry at least `s + 2`, survives at a reader honest at
 `t ≤ b` until the next-result deadline, provided the held source remains a candidate. -/
-theorem young_optimistic_lock_persists_at [sp.toParams.fg.StockRule]
+theorem young_optimistic_lock_persists_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x y : Fin sp.n} {q s i n : Nat} {t : Time}
@@ -360,7 +360,7 @@ theorem young_optimistic_lock_persists_at [sp.toParams.fg.StockRule]
 open Healing.Growing in
 /-- The next-result alternative at a specified update, so engine callers may choose the tick
 known to precede their stored-clock observation. -/
-theorem optimistic_result_or_finalized_at_update_at [sp.toParams.fg.StockRule]
+theorem optimistic_result_or_finalized_at_update_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x y : Fin sp.n} {r s j : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}
