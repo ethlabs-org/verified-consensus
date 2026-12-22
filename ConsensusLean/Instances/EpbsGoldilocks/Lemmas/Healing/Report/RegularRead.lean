@@ -585,7 +585,7 @@ theorem final_anchor_reader_locks {g a z : Time} {B : Beacon (Fintype.card V)}
 
 /-- At the logged final-anchor close, either report on the fixed pending line
 or exhibit an earlier signed report strictly above the anchor's height. -/
-theorem finalAnchorReportCover_of_drained [ep.Stock] (g a z : Time) :
+theorem finalAnchorReportCover_of_drained (g a z : Time) :
     FinalAnchorReportCover r g rh a z := by
   refine (finalAnchorReportCover_iff r g a z).mpr ?_
   intro i B hh hP hs hgen hB hD hw hlogged y j q e ℓ _ htime hjz hy he _ hc hcall

@@ -173,7 +173,7 @@ open Classical in
 only at the deadline casts (`DeadlinePrefixCallbacksAt`): the proof of
 `heads_target_proposal_of_carries`, which reads the callbacks only there (an early cast targets the
 unique current-slot block, `emitted_target_of_deadline_at`). -/
-theorem heads_target_proposal_of_carries_at [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem heads_target_proposal_of_carries_at {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hwindow : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
