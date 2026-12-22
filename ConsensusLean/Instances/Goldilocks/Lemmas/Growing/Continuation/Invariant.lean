@@ -137,7 +137,7 @@ private theorem HandoverSeed.drainTime_eq {T : Time} {r σ : Nat}
 at `t ≥ t_{r+k}` is the viable ancestor of a stored lock block, which is below its holder's own
 lock write of the lock's slot (`lock_write_at`); after the drain that slot is `≥ r`
 (`drain_live_locks`), so the write is a member. -/
-theorem seeded_locks_at [sp.toParams.fg.StockRule]
+theorem seeded_locks_at
     (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
     {T : Time} {r σ : Nat} {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hseed : HandoverSeed tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {b : Time}
@@ -171,7 +171,7 @@ theorem seeded_locks_at [sp.toParams.fg.StockRule]
 
 /-- **FG sources from the drain on are on the healed chain**: a source is below a live lock's
 write of a label `≥ r`, or below the finalized cache, whose membership is supplied separately. -/
-theorem seeded_sources_at [sp.toParams.fg.StockRule]
+theorem seeded_sources_at
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr)
     {T : Time} {r σ : Nat} {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
@@ -220,7 +220,6 @@ theorem seeded_record_at (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hn
     {T : Time} {r σ : Nat} {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hseed : HandoverSeed tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {t₁ b : Time}
     (hTb : T ≤ b) (hsvc : Healing.Growing.ACResetService tr H g ΔF)
-    (hB : SleepyBoundsFrom tr H r b) (hcv : ChainConvictedBelow tr H)
     (hdt : sp.ts (r + sp.k : Nat) ≤ t₁)
     (hcov : ∀ y n t, t₁ ≤ t → t ≤ T → y ∈ H t → Regimes.ReadPoint tr n t →
       HealedRecordCoverAt tr H (r + sp.k - 1) y n t
@@ -230,34 +229,34 @@ theorem seeded_record_at (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hn
       HealedRecordCoverAt tr H (r + sp.k - 1) y n t
         ((AC.lookup (Node.frame (tr.state y n)) (tr.state y n).ac.latestConfirmed).getD
           (tr.state y n).fg.F) := by
-  exact seeded_record_cover_at hrun hnc hseed hTb hsvc hB hcv hdt hcov
+  exact seeded_record_cover_at hrun hnc hseed hTb hsvc hdt hcov
 
 /-- Any two members of the healed family within `b ≥ T` are compatible (`healed_frontier_at`). -/
-private theorem seeded_members_compatible [sp.toParams.fg.StockRule]
+private theorem seeded_members_compatible
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hseed : HandoverSeed tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {b : Time}
       (hTb : T ≤ b)
-    (hsvc : Healing.Growing.ACResetService tr H g ΔF) (hB : SleepyBoundsFrom tr H r b)
-    (hcv : ChainConvictedBelow tr H)
+    (hsvc : Healing.Growing.ACResetService tr H g ΔF) (hfail : FaultyFail tr H b)
+    (hagree : CertsAgree tr H b)
     {K : AC.CommitteeDict sp.n} (hK : CommitteeFacts tr H K)
     (hKB : CommitteeBoundsFrom tr H K r b) :
     ∀ C s C' s', HealedOrigin tr H g r (r + sp.k - 1) C s b →
       HealedOrigin tr H g r (r + sp.k - 1) C' s' b → Compatible (tr.HonestBlocksAt H) C C' :=
   fun C s C' s' h h' => healedOriginsBelow_iff.1
-    (healed_frontier_at hrun hnc hseed.toHandoverCore hTb hsvc hB (hcv.upTo _) hK hKB
+    (healed_frontier_at hrun hnc hseed.toHandoverCore hTb hsvc hfail hagree hK hKB
       (max s s' + 1)).1 C s C' s' (by omega) (by omega) h h'
 
 /-- **The seeded cache facts.** For a reader honest at `t ∈ [t₁, b]` that has called from
 `t_{r−k−3}` on before its read, the finalized root `F` is on the healed chain and compatible with
 every family member held in the frame (`seeded_caches_of`). -/
-theorem seeded_caches_at [sp.toParams.fg.StockRule]
+theorem seeded_caches_at
     (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
     {T : Time} {r σ : Nat} {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hseed : HandoverSeed tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {t₁ b : Time}
     (hTb : T ≤ b) (hsvc : Healing.Growing.ACResetService tr H g ΔF)
-    (hB : SleepyBoundsFrom tr H r b) (hcv : ChainConvictedBelow tr H)
+    (hfail : FaultyFail tr H b) (hagree : CertsAgree tr H b)
     (hdt : sp.ts (r + sp.k : Nat) ≤ t₁) {y : Fin sp.n} {i : Nat} {t : Time} (ht₁ : t₁ ≤ t)
     (hi : ∀ k < i, tr.time k ≤ t) (htb : t ≤ b) (hy : y ∈ H t)
     (hcall : ∃ c < i, ∃ ell : ACLabel (goldilocksNode sp), tr.projAC.CallAt y c ell ∧
@@ -269,20 +268,19 @@ theorem seeded_caches_at [sp.toParams.fg.StockRule]
         C ∈ (Node.frame (tr.state y i)).tree →
         Compatible (tr.HonestBlocksAt H) (Node.frame (tr.state y i)).F C :=
   have ht0 : 0 ≤ t := (ts_natCast_nonneg _).trans (hdt.trans ht₁)
-  seeded_caches_of hrun hnc hseed.toHandoverCore (hcv.upTo _) hTb
-    (seeded_members_compatible hrun hnc hseed hTb hsvc hB hcv hK hKB) ht0 hi htb hy
-    (hB.two t ht0 htb) hcall
+  seeded_caches_of hrun hnc hseed.toHandoverCore hfail hagree hTb
+    (seeded_members_compatible hrun hnc hseed hTb hsvc hfail hagree hK hKB) ht0 hi htb hy hcall
 
 /-- **S3 at full reads for the healed chain.** A block on the healed chain held in the frame of a
 reader honest at `t ∈ [t₁, b]` that has called from `t_{r−k−3}` on before its read is at or below
 `F` or in the full viable tree (`seeded_viable_of`: above `F`, the block is viable, or
 below the crossing of the floor, a high row, or below the low reader's held seed). -/
-theorem seeded_viable_at [sp.toParams.fg.StockRule]
+theorem seeded_viable_at
     (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
     {T : Time} {r σ : Nat} {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hseed : HandoverSeed tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {t₁ b : Time}
     (hTb : T ≤ b) (hsvc : Healing.Growing.ACResetService tr H g ΔF)
-    (hB : SleepyBoundsFrom tr H r b) (hcv : ChainConvictedBelow tr H)
+    (hfail : FaultyFail tr H b) (hagree : CertsAgree tr H b)
     (hdt : sp.ts (r + sp.k : Nat) ≤ t₁) {y : Fin sp.n} {i : Nat} {t : Time} (ht₁ : t₁ ≤ t)
     (hi : ∀ k < i, tr.time k ≤ t) (htb : t ≤ b) (hy : y ∈ H t)
     (hcall : ∃ c < i, ∃ ell : ACLabel (goldilocksNode sp), tr.projAC.CallAt y c ell ∧
@@ -293,9 +291,9 @@ theorem seeded_viable_at [sp.toParams.fg.StockRule]
       (Node.frame (tr.state y i)).Anc C (Node.frame (tr.state y i)).F ∨
         C ∈ (Node.frame (tr.state y i)).viableTree (Node.frame (tr.state y i)).tree :=
   have ht0 : 0 ≤ t := (ts_natCast_nonneg _).trans (hdt.trans ht₁)
-  fun _ hC hCt => seeded_viable_of hrun hnc hseed.toHandoverCore (hcv.upTo _) hTb
-    (seeded_members_compatible hrun hnc hseed hTb hsvc hB hcv hK hKB) ht0 hi htb hy
-    (hB.two t ht0 htb) hcall hC hCt
+  fun _ hC hCt => seeded_viable_of hrun hnc hseed.toHandoverCore hfail hagree hTb
+    (seeded_members_compatible hrun hnc hseed hTb hsvc hfail hagree hK hKB) ht0 hi htb hy hcall
+    hC hCt
 
 /-- **The held seed past `T`**. The seed's high origin `S` is in the frame of every honest call at
 a time in `[t_{r−k−3}, b]` whose `Σ.F` it extends: after `T`, through the caller's tick at
@@ -318,14 +316,14 @@ reset service and the slot counts from `r` through `b ≥ T`, conviction below a
 cover through `T` from `t_c` on, the seeded invariant at the floors `(r, r + k − 1)` holds from
 `t₁ = max t_c t_{r+k}`. The frontier is `healed_frontier_at`; locks and sources go through the
 holder's lock write (`seeded_locks_at`, `seeded_sources_at`). -/
-theorem seeded_invariant_of_cover_at [sp.toParams.fg.StockRule]
+theorem seeded_invariant_of_cover_at
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hseed : HandoverSeed tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {b : Time}
       (hTb : T ≤ b)
-    (hsvc : Healing.Growing.ACResetService tr H g ΔF) (hB : SleepyBoundsFrom tr H r b)
-    (hcv : ChainConvictedBelow tr H) {tc : Time}
+    (hsvc : Healing.Growing.ACResetService tr H g ΔF) (hfail : FaultyFail tr H b)
+    (hagree : CertsAgree tr H b) {tc : Time}
     (hcov : ∀ y n t, tc ≤ t → t ≤ T → y ∈ H t → Regimes.ReadPoint tr n t →
       HealedRecordCoverAt tr H (r + sp.k - 1) y n t
         ((AC.lookup (Node.frame (tr.state y n)) (tr.state y n).ac.latestConfirmed).getD
@@ -334,21 +332,21 @@ theorem seeded_invariant_of_cover_at [sp.toParams.fg.StockRule]
     (hKB : CommitteeBoundsFrom tr H K r b) :
     SeededInvariant tr H g r (r + sp.k - 1) (max tc (sp.ts (r + sp.k : Nat))) b := by
   have hdt : sp.ts (r + sp.k : Nat) ≤ max tc (sp.ts (r + sp.k : Nat)) := le_max_right _ _
-  have hF := healed_frontier_at hrun hnc hseed.toHandoverCore hTb hsvc hB (hcv.upTo _) hK hKB
-  exact ⟨seeded_members_compatible hrun hnc hseed hTb hsvc hB hcv hK hKB,
+  have hF := healed_frontier_at hrun hnc hseed.toHandoverCore hTb hsvc hfail hagree hK hKB
+  exact ⟨seeded_members_compatible hrun hnc hseed hTb hsvc hfail hagree hK hKB,
     fun C s hC y i e he hib hs =>
       healedVotesBelow_iff.1 (hF e.msg.slot).2 C s hC y i e he hib hs le_rfl,
-    seeded_record_at hrun hnc hseed hTb hsvc hB hcv hdt
+    seeded_record_at hrun hnc hseed hTb hsvc hdt
       (fun y n t ht htT hy hrp => hcov y n t ((le_max_left _ _).trans ht) htT hy hrp),
     fun y i t ht₁ hi htb hy hcall =>
-      seeded_caches_at hrun hnc hseed hTb hsvc hB hcv hdt ht₁ hi htb hy hcall hK hKB,
+      seeded_caches_at hrun hnc hseed hTb hsvc hfail hagree hdt ht₁ hi htb hy hcall hK hKB,
     fun y i t ht₁ hi htb hy => seeded_locks_at hrun hnc hseed (hdt.trans ht₁) hi htb hy,
     fun y i ℓ C hy hi hib h => seeded_sources_at hrun hnc hseed hy (hdt.trans hi) hib
-      (seeded_caches_at hrun hnc hseed hTb hsvc hB hcv hdt hi
+      (seeded_caches_at hrun hnc hseed hTb hsvc hfail hagree hdt hi
         (fun _ hk => hrun.time_mono hk.le) hib hy
         (seeded_reader_called_at hrun hseed.toHandoverCore hy (hdt.trans hi) le_rfl) hK hKB).1 h,
     fun y i t ht₁ hi htb hy hcall =>
-      seeded_viable_at hrun hnc hseed hTb hsvc hB hcv hdt ht₁ hi htb hy hcall hK hKB,
+      seeded_viable_at hrun hnc hseed hTb hsvc hfail hagree hdt ht₁ hi htb hy hcall hK hKB,
     seed_held_past_at hrun hnc hseed hTb⟩
 
 end Consensus.Goldilocks.Compose.Growing

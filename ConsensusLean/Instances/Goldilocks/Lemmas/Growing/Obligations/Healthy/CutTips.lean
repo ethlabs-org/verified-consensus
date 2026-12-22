@@ -28,7 +28,7 @@ variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [Decidab
 
 /-- **Temporal ancestry of the read tips** of one reader ready at two cuts from the heal point,
 the later read within the query's bound. -/
-theorem healthy_cut_tips_ancestor_at [S.Stock]
+theorem healthy_cut_tips_ancestor_at
     (Q : HealthyPreparationQueryAt S A V)
     (h0 : 0 ≤ Q.heal) (hb : Q.heal ≤ Q.bound)
     (hp : (Sys (goldilocks S) V).prog (shapeProgress (goldilocks S) V)

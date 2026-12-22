@@ -57,21 +57,21 @@ private theorem CommitteeBoundsFrom.of_le {K : AC.CommitteeDict sp.n} {σ₀ σ�
     (h : CommitteeBoundsFrom tr H K σ₀ b) (hσ : σ₀ ≤ σ₁) : CommitteeBoundsFrom tr H K σ₁ b :=
   ⟨fun s d hs => h.slotK s d (hσ.trans hs), fun s d hs => h.twoK s d (hσ.trans hs)⟩
 
-/-- **The healed frontier from the floor through the horizon** (at the floors
-`(r, r + k − 1)`): from the hand-over seed, with the reset service and the slot counts
-from `r` through `b ≥ T`, every finite frontier of the healed family holds up to `b`. The label
+/-- **The healed frontier from the floor through the horizon** (at the floors `(r, r + k − 1)`):
+from the hand-over seed, with the reset service, the committee counts from `r` and the certificate
+facts through `b ≥ T`, every finite frontier of the healed family holds up to `b`. The label
 induction (`frontier_at`) starts at `σ + 1`: the seed's frontier holds up to `b`
-(`HandoverCore.frontier_upTo`); `r + k − 1 ≤ σ + 1`; the service is the sleepy service from `ḡ`
-with the seed's catch-up (`sleepyServiceFrom_of_reset`, `ḡ + 2Δ ≤ t_r ≤ t_{σ+1}`); the live locks
-at the votes after `σ` have labels `≥ r` (`handover_live_lock_label_at`); the frozen witness is
+(`HandoverCore.frontier_upTo`); `r + k − 1 ≤ σ + 1`; the service is the sleepy service from `ḡ` with
+the seed's catch-up (`sleepyServiceFrom_of_reset`, `ḡ + 2Δ ≤ t_r ≤ t_{σ+1}`); the live locks at the
+votes after `σ` have labels `≥ r` (`handover_live_lock_label_at`); the frozen witness is
 `seeded_vote_frame_at`. -/
-theorem healed_frontier_at [sp.toParams.fg.StockRule]
+theorem healed_frontier_at
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr)
     {T : Time} {r σ : Nat} (hseed : HandoverCore tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK))
       {b : Time}
     (hTb : T ≤ b) (hsvc : Healing.Growing.ACResetService tr H g ΔF)
-    (hB : SleepyBoundsFrom tr H r b) (hcv : ChainConvictedBelowUpTo tr H b)
+    (hfail : FaultyFail tr H b) (hagree : CertsAgree tr H b)
     {K : AC.CommitteeDict sp.n} (hK : CommitteeFacts tr H K)
     (hKB : CommitteeBoundsFrom tr H K r b) :
     ∀ s, HealedOriginsBelow tr H g r (r + sp.k - 1) s b ∧
@@ -84,7 +84,8 @@ theorem healed_frontier_at [sp.toParams.fg.StockRule]
     (by linarith) (fun s hs y i ℓ e hy hc hes _ l hl _ =>
       handover_live_lock_label_at hseed hy hc (by omega) l hl)
     (fun s hs hP y i ℓ e hy hc hes hib B j hBm hj hw =>
-      seeded_vote_frame_at hrun hnc hseed hTb hsvc hB hcv hs hP hy hc hes hib hBm hj hw hK hKB)
+      seeded_vote_frame_at hrun hnc hseed hTb hsvc hfail hagree hs hP hy hc hes hib hBm hj hw
+        hK hKB)
     (hseed.frontier_upTo hrun hnc)
 
 end Consensus.Goldilocks.Compose.Growing
