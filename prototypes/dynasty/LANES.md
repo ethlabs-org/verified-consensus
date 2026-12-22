@@ -73,9 +73,9 @@ The specification change is done on the base: the message rules, the field `Epbs
    - The proofs take the height as a parameter (section "Reset height"). 71 files. The trusted `resetHeight`, `IsReset` and
      `ResetPremisesUpTo` do not change.
 
-   Together 207 files. Four files under `Milestones/Statements` change: `Healing`, `ReadPoint`, `Service` and `Sleepy`.
-   They are not on the trusted surface, but they are statements: exact old and new text and a read-back by two model
-   families come before the sweep lands.
+   Together 207 files. The statements of nine internal definitions change; `prototypes/sweep/STATEMENTS.md` on
+   `work/epbs-sweep-statements` has the old and new text. They are not on the trusted surface, but a read-back by two
+   model families comes before the sweep lands.
 4. M2, M3 and quorum lanes 1 to 4 run beside each other, with the waits named above and in the table.
 5. Lane 5, then lane 6.
 
@@ -247,12 +247,13 @@ and 337 the second.
 - `DrainedAt` is in the trusted `Statements/Protocol` and stays as it is. The proofs get an internal twin with the
   height `h` as an argument, `ResetPremisesAt` in place of `ResetPremisesUpTo`, and the form above in place of `Healthy`.
   A script renames the callers. `DrainWindow` and `FGDrained` belong to the inclusion statement and stay too.
-- `HealthyRun` is in `Milestones/Statements/Healing`, which is not trusted. Its definition changes, so the files that
-  only pass it along do not.
-- The twin, `IsResetAt` and `ResetPremisesAt` go into `Milestones/Statements`, because `ACHealing` and `HealthyReadPoint`
-  state them and that layer may not import `Lemmas`.
+- The other statements move from `Milestones/Statements` to `Lemmas/Unrestricted/Healing`: `QuorumFacts` is about
+  `runTrace`, which is defined under `Lemmas`, and a milestone statement may not import that. `HealthyRun` keeps its
+  name, so the files that only pass it along change an import at most.
+- `SleepyRun` and `OutageReadPoint` get the premise `FaultyFail`. Without it they would claim something for rules under
+  which the faulty validators can be a quorum.
 
-**The milestone statements must not get weaker.** Under the stock rule the old premises imply the new ones, so a statement
+**The statements must not get weaker.** Under the stock rule the old premises imply the new ones, so a statement
 that has them only as premises gets stronger. `ResetHealBudgetSupply` also has `DrainedAt` in its conclusion: there the
 new form no longer gives the count, which its user has from its own `Healthy`. Say this in the read-back.
 
