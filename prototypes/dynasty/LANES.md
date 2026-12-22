@@ -63,7 +63,10 @@ The specification change is done on the base: the message rules, the field `Epbs
 
 1. **The dead proofs go.** 1,090 dead ePBS declarations (24,322 lines) are still on the base. If they stay, the lanes
    repair proofs that nobody uses.
-2. M1 and quorum lane 0 run, one thread each. Lane 0 adds the healthy premise for a run of the system.
+2. M1 and quorum lane 0 run, one thread each. **Lane 0 proves the four facts of `StockFacts` before the sweep starts**
+   (`prototypes/sweep/Sweep.lean` on `work/epbs-sweep-statements`): `QuorumFacts` on a healthy run, `FaultyFail` on a
+   sleepy and on an outage run, and `CertsAgree` when fewer than `2q − n` validators are faulty. The old statements
+   follow from the new ones only with these. If one fails, the sweep stops.
 3. **The premise sweep: one thread changes the shared premises**, before the lanes that run beside each other. It edits
    no trusted file:
    - `Relayed` goes: every valid run is relayed (`relayed_of_valid`). 188 declarations in 78 files. A lemma for every
@@ -73,9 +76,8 @@ The specification change is done on the base: the message rules, the field `Epbs
    - The proofs take the height as a parameter (section "Reset height"). 71 files. The trusted `resetHeight`, `IsReset` and
      `ResetPremisesUpTo` do not change.
 
-   Together 207 files. The statements of nine internal definitions change; `prototypes/sweep/STATEMENTS.md` on
-   `work/epbs-sweep-statements` has the old and new text. They are not on the trusted surface, but a read-back by two
-   model families comes before the sweep lands.
+   Together 207 files. `prototypes/sweep/STATEMENTS.md` has the new statements beside the old ones, which stay and are
+   derived. The commit message records the restatement.
 4. M2, M3 and quorum lanes 1 to 4 run beside each other, with the waits named above and in the table.
 5. Lane 5, then lane 6.
 
@@ -246,9 +248,10 @@ count, and a check for `Set.ncard` does not see it. So lane 0 also adds a health
 same service premises, with `QuorumFacts` (`FaultyFail`, `HonestPass`, `CertsAgree` and `SameEntry`) in its place, as `HealthyRun` in
 Goldilocks' `Growing/Obligations/Queries/HealthyRun` (`work/fradamt/healthy-queries`). The stock premise implies it.
 
-`HealthyFacts` exists now, in `Lemmas/Unrestricted/RegimeProofs` on `work/fradamt/epbs-dynasty`. Lane 0 adds an
-equivalent form for a run of the system, **in the order of `Healthy`**: `PSync ∧ (QuorumFacts ∧ awake) ∧ fgDelay ∧
-committee`. A proof that opens the premise by position then still works, except where it reads the count.
+**One definition, `HealthyFor`**, for a run of the system and in the order of `Healthy`: `PSync ∧ (QuorumFacts ∧ awake) ∧
+fgDelay ∧ committee`. A proof that opens the premise by position then still works, except where it reads the count.
+`HealthyFacts` in `Lemmas/Unrestricted/RegimeProofs` is defined by it, and `healthyFacts_iff` keeps its statement
+(`prototypes/sweep/OneDefinition.lean`). The sweep makes this edit.
 
 **No trusted definition changes.** `HealthyRun` and `DrainedAt` contain `Healthy`; 232 live declarations state the first
 and 337 the second.
