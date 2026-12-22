@@ -239,7 +239,7 @@ CHALLENGE="$(cfg challenge_module)"
 SOLUTION="$(cfg solution_module)"
 STATEMENTS="$(cfg statements_module)"
 mapfile -t MILESTONE_STATEMENTS < <(cfg milestone_statements_modules)
-COMPARATOR_STATEMENTS=("$STATEMENTS" "${MILESTONE_STATEMENTS[@]}")  # step 9: the challenge imports exactly these
+COMPARATOR_STATEMENTS=("${MILESTONE_STATEMENTS[@]}")  # step 9: the challenge states exactly their closed statements
 mapfile -t PROVED_MILESTONES < <(cfg proved_milestone_modules)  # step 3b: gated like the solution, not certified
 case "$THEOREMS_MODE" in report|enforce) ;; *) echo "check.sh: theorems_mode must be report or enforce" >&2; exit 2 ;; esac
 ((${#LIBS[@]} > 0 && ${#DEFAULT_LIBS[@]} > 0 && ${#EXTRA_TARGETS[@]} > 0)) ||
@@ -543,7 +543,7 @@ step_boundaries() {
   for m in "${NOCONST_EXEMPT[@]}"; do
     inv_kind parent | grep -xF "$m" >/dev/null || { echo "  FAIL[config] noconst_exempt $m is not a module with descendants"; bad=1; }
   done
-  # The statements modules are frozen by the tag (step 9's challenge imports exactly them): the review
+  # The statements modules are frozen by the tag (step 9's challenge states what they define): the review
   # statements module is in a trusted layer, each milestone statements module's file is under `trusted_paths`.
   inv_trusted | grep -xF "$STATEMENTS" >/dev/null || { echo "  FAIL[config] $STATEMENTS is not in a trusted layer"; bad=1; }
   for m in "${MILESTONE_STATEMENTS[@]}"; do
@@ -1278,14 +1278,12 @@ $FX/grep/Example.lean:18: example := \`\`Nat.succ rfl" ]] && echo "  ok: only th
 step_vendor() { sha256sum --strict -c scripts/vendor.sha256; }
 
 # --- step 9: comparator config (jq glue) and the challenge module ----------------------------------
-# comparator_config_ok <config.json> <statements file>: exactly the four keys, the challenge and
-# solution modules, one theorem per Prop statement (`Consensus.Review.S` -> `Consensus.Review.s`),
-# the three standard axioms, and no `definition_names`.
+# comparator_config_ok <config.json> <names file>: exactly the four keys, the challenge and solution
+# modules, the theorem names of the challenge (one per line in the names file, from challenge_ok), the
+# three standard axioms, and no `definition_names`.
 comparator_config_ok() {
-  jq -e -s --rawfile st "$2" --arg ch "$CHALLENGE" --arg so "$SOLUTION" '
-    def lowerfirst: (.[:1] | ascii_downcase) + .[1:];
-    def thm: (split(".") | .[:-1] + [(.[-1] | lowerfirst)] | join("."));
-    ([$st | split("\n")[] | select(length > 0) | thm] | sort) as $want
+  jq -e -s --rawfile nm "$2" --arg ch "$CHALLENGE" --arg so "$SOLUTION" '
+    ([$nm | split("\n")[] | select(length > 0)] | sort) as $want
     | length == 1 and (.[0] | type) == "object" and (.[0]
     | (keys == ["challenge_module", "permitted_axioms", "solution_module", "theorem_names"])
     and .challenge_module == $ch and .solution_module == $so and $ch != $so
@@ -1294,39 +1292,42 @@ comparator_config_ok() {
     and (.theorem_names | sort) == $want
     and (.permitted_axioms | sort) == ["Classical.choice", "Quot.sound", "propext"])' "$1" >/dev/null
 }
-# challenge_ok <file> <statements file>: the challenge imports exactly the statements modules
-# (COMPARATOR_STATEMENTS, in that order; lean --deps-json, besides the implicit `Init`), and its text with
-# comments removed (`--` to the end of the line, nested `/- ... -/` blocks, wherever they occur) is exactly
-# the template: `module`, one `public import <m>` per statements module (in that order),
-# `@[expose] public section`, one `theorem <s> : <S> := sorry` per statement S (`s` its lower-first
-# name; any order) and `end`. Nothing else, so no declaration can hide next to a comment.
+# challenge_ok <file> <statements file> <names out>: the challenge imports statements modules only
+# (COMPARATOR_STATEMENTS; lean --deps-json, besides the implicit `Init`), and its text with comments removed
+# (`--` to the end of the line, nested `/- ... -/` blocks, wherever they occur) and white space collapsed is
+# exactly the template: `module`, the `public import`s, `@[expose] public section`, one
+# `theorem <name> : <S> := sorry` per statement S of the statements file (any order) and `end`. Names differ,
+# and a name's namespace contains its statement, so no theorem is named after another protocol. Nothing else,
+# so no declaration can hide next to a comment. The names go to <names out>.
 challenge_ok() {
-  local f="$1" st="$2"
+  local f="$1" st="$2" names="$3"
   lake env lean --deps-json "$f" |
-    jq -e --args '.imports[0].errors == [] and ([.imports[0].result.imports[].module | select(. != "Init")] == $ARGS.positional)' \
-      "${COMPARATOR_STATEMENTS[@]}" >/dev/null ||
-    { echo "  FAIL[challenge-imports] $f must import exactly ${COMPARATOR_STATEMENTS[*]}"; return 1; }
-  python3 -I - "$f" "$st" "${COMPARATOR_STATEMENTS[@]}" <<'PY' || return 1
-import sys
-src, stmts, specs = open(sys.argv[1]).read(), open(sys.argv[2]).read().split(), sys.argv[3:]
+    jq -e --args '.imports[0].errors == [] and ([.imports[0].result.imports[].module | select(. != "Init")]
+      | length > 0 and (. - $ARGS.positional) == [])' "${COMPARATOR_STATEMENTS[@]}" >/dev/null ||
+    { echo "  FAIL[challenge-imports] $f may import only ${COMPARATOR_STATEMENTS[*]}"; return 1; }
+  python3 -I - "$f" "$st" "$names" <<'PY' || return 1
+import re, sys
+src, stmts = open(sys.argv[1]).read(), open(sys.argv[2]).read().split()
 out, i, depth = [], 0, 0
-while i < len(src):  # drop comments (nested block comments, line comments); keep newlines
-    if src.startswith("/-", i): depth, i = depth + 1, i + 2
+while i < len(src):  # drop comments (nested block comments, line comments); a comment separates words
+    if src.startswith("/-", i): depth, i = depth + 1, i + 2; out.append(" ")
     elif depth and src.startswith("-/", i): depth, i = depth - 1, i + 2
-    elif depth: out.append("\n" if src[i] == "\n" else ""); i += 1
+    elif depth: i += 1
     elif src.startswith("--", i): i = src.find("\n", i) if "\n" in src[i:] else len(src)
     else: out.append(src[i]); i += 1
-got = [" ".join(l.split()) for l in "".join(out).splitlines() if l.strip()]
-def thm(s):
-    *ns, last = s.split(".")
-    return f"theorem {'.'.join(ns + [last[:1].lower() + last[1:]])} : {s} := sorry"
-head = ["module", *(f"public import {m}" for m in specs), "@[expose] public section"]
-ok = (depth == 0 and stmts and got[:len(head)] == head and got[-1:] == ["end"]
-      and sorted(got[len(head):-1]) == sorted(thm(s) for s in stmts))
+text = " ".join("".join(out).split())
+name = r"[\w.']+"
+thms = re.findall(rf" theorem ({name}) : ({name}) := sorry(?= )", text)
+shape = rf"module( public import {name})+ @\[expose\] public section( theorem {name} : {name} := sorry)+ end"
+def ns(n): return n.rpartition(".")[0]
+names = [n for n, _ in thms]
+ok = (depth == 0 and stmts and re.fullmatch(shape, text) and sorted(t for _, t in thms) == sorted(stmts)
+      and len(set(names)) == len(names) and all(ns(n) and (ns(t) + ".").startswith(ns(n) + ".") for n, t in thms))
 if not ok:
     print(f"  FAIL[challenge] {sys.argv[1]} (comments removed) is not the template for {len(stmts)} statements:")
-    print("\n".join("    " + l for l in got))
-sys.exit(0 if ok else 1)
+    print("    " + text)
+    sys.exit(1)
+open(sys.argv[3], "w").write("".join(n + "\n" for n in names))
 PY
 }
 step_comparator_config() {
@@ -1337,28 +1338,27 @@ step_comparator_config() {
       { echo "  FAIL[challenge] milestone statements module $m has no closed Prop statement"; return 1; }
   done
   "${SURFACE[@]}" statements --modules "${COMPARATOR_STATEMENTS[@]}" >"$WORK/statements.txt" &&
-    comparator_config_ok comparator.json "$WORK/statements.txt" &&
-    challenge_ok "$(mod_file "$CHALLENGE")" "$WORK/statements.txt" &&
+    challenge_ok "$(mod_file "$CHALLENGE")" "$WORK/statements.txt" "$WORK/challenge-names.txt" &&
+    comparator_config_ok comparator.json "$WORK/challenge-names.txt" &&
     echo "  comparator.json and $(mod_file "$CHALLENGE") match the $(wc -l <"$WORK/statements.txt") statements of ${COMPARATOR_STATEMENTS[*]}"
 }
 selftest_comparator_config() {
   set +e
   local rc=0 c
-  expect_pass comparator_config_ok "$FX/comparator/config-good.json" "$FX/comparator/statements.txt" || rc=1
+  expect_pass comparator_config_ok "$FX/comparator/config-good.json" "$FX/comparator/names.txt" || rc=1
   for c in same defnames axioms names extra challenge multi; do
-    expect_fail - comparator_config_ok "$FX/comparator/config-$c.json" "$FX/comparator/statements.txt" || rc=1
+    expect_fail - comparator_config_ok "$FX/comparator/config-$c.json" "$FX/comparator/names.txt" || rc=1
   done
-  expect_fail - comparator_config_ok "$FX/comparator/config-empty.json" "$FX/comparator/statements-empty.txt" || rc=1
-  # The challenge module: the real one against fixture statements lists, and fixture challenges.
+  expect_fail - comparator_config_ok "$FX/comparator/config-empty.json" "$FX/comparator/names-empty.txt" || rc=1
+  # The challenge module: the real one against its own and shortened statements lists, and fixture challenges.
   "${SURFACE[@]}" statements --modules "${COMPARATOR_STATEMENTS[@]}" >"$WORK/statements.txt" || { echo "  statements failed"; rc=1; }
   head -n -1 "$WORK/statements.txt" >"$WORK/statements-short.txt"
-  expect_fail 'is not the template' challenge_ok "$(mod_file "$CHALLENGE")" "$WORK/statements-short.txt" || rc=1
-  expect_fail 'is not the template' challenge_ok "$(mod_file "$CHALLENGE")" /dev/null || rc=1
-  for c in import fewer; do
-    expect_fail 'FAIL[challenge-imports]' challenge_ok "$FX/comparator/challenge-$c.lean" "$WORK/statements.txt" || rc=1
-  done
-  for c in weaker extra hidden; do
-    expect_fail 'is not the template' challenge_ok "$FX/comparator/challenge-$c.lean" "$WORK/statements.txt" || rc=1
+  expect_pass challenge_ok "$(mod_file "$CHALLENGE")" "$WORK/statements.txt" "$WORK/names.fx" || rc=1
+  expect_fail 'is not the template' challenge_ok "$(mod_file "$CHALLENGE")" "$WORK/statements-short.txt" "$WORK/names.fx" || rc=1
+  expect_fail 'is not the template' challenge_ok "$(mod_file "$CHALLENGE")" /dev/null "$WORK/names.fx" || rc=1
+  expect_fail 'FAIL[challenge-imports]' challenge_ok "$FX/comparator/challenge-import.lean" "$WORK/statements.txt" "$WORK/names.fx" || rc=1
+  for c in weaker extra hidden fewer twice rename; do
+    expect_fail 'is not the template' challenge_ok "$FX/comparator/challenge-$c.lean" "$WORK/statements.txt" "$WORK/names.fx" || rc=1
   done
   set -e
   return "$rc"

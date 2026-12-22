@@ -4801,11 +4801,12 @@ review_root = "ConsensusLeanTest"
 challenge_module = "Challenge"
 solution_module = "Solution"
 statements_module = "ConsensusLean.Statements.Review"
-milestone_statements_modules = ["ConsensusLean.Instances.Goldilocks.Statements.Obligations",
-                                "ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct"]
-proved_milestone_modules = ["ConsensusLean.Instances.Goldilocks.Proofs.DynastyRule.Main",
-                             "ConsensusLean.Instances.EpbsGoldilocks.Proofs.Dynasty.Main",
-                             "ConsensusLean.ProtocolBlocks.Proofs.FGSafety.Main",
+milestone_statements_modules = ["ConsensusLean.Spec.Correct",
+                                "ConsensusLean.Instances.Goldilocks.Statements.Obligations",
+                                "ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct",
+                                "ConsensusLean.Instances.Goldilocks.DynastyRule.Headline",
+                                "ConsensusLean.Instances.EpbsGoldilocks.DynastyHost"]
+proved_milestone_modules = ["ConsensusLean.ProtocolBlocks.Proofs.FGSafety.Main",
                              "ConsensusLean.Instances.Goldilocks.Proofs.Growing.AC.Main",
                              "ConsensusLean.ProtocolBlocks.Proofs.FGStore.Main",
                              "ConsensusLean.Instances.Goldilocks.Proofs.ACBase.Main",
