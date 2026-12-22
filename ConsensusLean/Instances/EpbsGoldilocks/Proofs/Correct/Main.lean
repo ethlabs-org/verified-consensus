@@ -5,7 +5,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 public import ConsensusLean.Lemmas.Model.OneRun
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Main
-import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Open
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Adequate
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Final
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealedSafe

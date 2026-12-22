@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Economics
+import ConsensusLean.Lemmas.Model.Accepted
 
 @[expose] public section
 
@@ -49,7 +50,7 @@ noncomputable def run1 : Run F1 env1 where
   faultyAt _ := ∅
   faultyAt_mono _ _ _ := le_rfl
   horizon := 5
-  events := evs
+  schedule := evs
   key := Equiv.refl _
   sel _ := Finset.univ
   submit _ _ := []
@@ -60,13 +61,18 @@ noncomputable def run1 : Run F1 env1 where
 /-- The system run. -/
 noncomputable abbrev R1 : (epbsSystem ep1 V1).Run := ⟨env1, run1⟩
 
-theorem evs_get (i : Nat) (hi : i < 6) : run1.events[i]? = some (ev i) := by
-  simp [run1, evs, hi]
+/-- The nodes act on the whole schedule, which has ticks only. -/
+theorem run1_events : run1.events = evs := run1.events_of_accepted fun e he => by
+  obtain ⟨t, -, rfl⟩ := List.mem_map.mp he
+  exact run1.accepts_tick _ _
 
-theorem evs_length : run1.events.length = 6 := by simp [run1, evs]
+theorem evs_get (i : Nat) (hi : i < 6) : run1.events[i]? = some (ev i) := by
+  simp [run1_events, evs, hi]
+
+theorem evs_length : run1.events.length = 6 := by simp [run1_events, evs]
 
 theorem mem_evs {e : Event V1 P1.Object} : e ∈ run1.events ↔ ∃ t < 6, e = ev t := by
-  simp [run1, evs, eq_comm]
+  simp [run1_events, evs, eq_comm]
 
 theorem no_deliver {v : V1} {o : P1.Object} {t : Time} {i : Nat} :
     run1.events[i]? ≠ some (.deliver v o t) := by
@@ -75,14 +81,14 @@ theorem no_deliver {v : V1} {o : P1.Object} {t : Time} {i : Nat} :
   rw [evs_get i hi] at h
   cases h
 
-theorem run1_valid : run1.ExecutionValid where
+theorem run1_structural : run1.StructuralValid where
   horizon_nonneg := by decide
   sorted := by
-    simp only [run1, evs, List.pairwise_map]
+    simp only [run1_events, evs, List.pairwise_map]
     refine List.Pairwise.imp (fun {a b} (h : a < b) => ?_) List.pairwise_lt_range
     left; simp only [ev, Event.time]; exact_mod_cast h
   nodup := by
-    simp only [run1, evs]
+    simp only [run1_events, evs]
     refine (List.nodup_range).map (fun a b h => ?_)
     simp only [ev, Event.tick.injEq, true_and] at h; exact_mod_cast h
   in_horizon e he := by
@@ -102,11 +108,13 @@ theorem run1_valid : run1.ExecutionValid where
   restart_at_wake v t h := by
     obtain ⟨_, _, h⟩ := mem_evs.1 h; cases h
   wake_restart _ _ _ _ _ h := by cases h.2
-  unforgeable i _ _ _ h := absurd h no_deliver
   selValid r := by
     change (selection ep1 1 r).Admits Finset.univ
     cases r <;> simp [SelSpec.Admits, selection, ep1]
-  credentials i _ _ _ h := absurd h no_deliver
+
+theorem run1_valid : run1.ExecutionValid :=
+  run1_structural.valid_of_unforgeable (run1.unforgeable_iff.mpr fun _ _ _ _ h =>
+    absurd h no_deliver)
 
 theorem run1_noExcuse : ¬ (epbsSystem ep1 V1).Excuse R1 := by
   rintro ⟨x, y, hxy, -, -, h⟩

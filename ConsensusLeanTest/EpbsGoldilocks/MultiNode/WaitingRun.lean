@@ -1,6 +1,7 @@
 module
 public import ConsensusLeanTest.EpbsGoldilocks.G5Rejection.Run
 public import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Lemmas.Model.Accepted
 
 @[expose] public section
 
@@ -74,7 +75,7 @@ noncomputable def runW : Run FW envW where
   faultyAt _ := {0}
   faultyAt_mono _ _ _ := le_rfl
   horizon := 2
-  events := evsW
+  schedule := evsW
   key := Equiv.refl _
   sel := selW
   submit _ _ := []
@@ -87,22 +88,37 @@ noncomputable abbrev RW : (epbsSystem epW VW).Run := ⟨envW, runW⟩
 /-- The proposed beacon. -/
 noncomputable def BW : Beacon NW := itW.beacon epW.genesisRoot (hashW itW) k0
 
+theorem oItem_parts : oItem.parts = [oItem] := rfl
+
+/-- The nodes act on the whole schedule: the faulty proposer is selected for its slot. -/
+theorem runW_events : runW.events = evsW := runW.events_of_accepted fun e he => by
+  change e ∈ evsW at he
+  simp only [evsW, List.mem_cons, List.not_mem_nil, or_false] at he
+  rcases he with rfl | rfl | rfl
+  · exact runW.accepts_restart _ _
+  · exact runW.accepts_tick _ _
+  · refine runW.accepts_deliver_iff.mpr (runW.authorized_iff.mpr fun d hd k r ha => ?_)
+    obtain rfl : d = oItem := by
+      have h : d ∈ oItem.parts := hd
+      rw [oItem_parts] at h; exact List.mem_singleton.1 h
+    simp only [oItem] at ha
+    obtain ⟨rfl, rfl⟩ := ha
+    exact Finset.mem_singleton_self _
+
 theorem mem_evsW {e : Event VW PW.Object} :
     e ∈ runW.events ↔ e = .restart 1 2 ∨ e = .tick 1 2 ∨ e = .deliver 1 oItemP 2 := by
-  simp [runW, evsW]
+  simp [runW_events, evsW]
 
 theorem honest_one {v : VW} {t : Time} (h : v ∉ runW.faultyAt t) : v = 1 := by
   revert v; change ∀ v : Fin 2, v ∉ ({0} : Finset (Fin 2)) → v = 1; decide
 
-theorem oItem_parts : oItem.parts = [oItem] := rfl
-
-theorem runW_valid : runW.ExecutionValid where
+theorem runW_structural : runW.StructuralValid where
   horizon_nonneg := by decide
   sorted := by
-    simp only [runW, evsW, List.pairwise_cons, List.mem_cons, forall_eq_or_imp,
+    simp only [runW_events, evsW, List.pairwise_cons, List.mem_cons, forall_eq_or_imp,
       List.not_mem_nil, IsEmpty.forall_iff, implies_true, List.Pairwise.nil, and_true]
     refine ⟨⟨Or.inr ⟨rfl, by decide⟩, Or.inr ⟨rfl, by decide⟩⟩, Or.inr ⟨rfl, by decide⟩⟩
-  nodup := by simp [runW, evsW]
+  nodup := by simp [runW_events, evsW]
   in_horizon e he := by
     rcases mem_evsW.1 he with rfl | rfl | rfl <;> exact ⟨by decide, le_rfl⟩
   honest_only e he := by
@@ -125,42 +141,20 @@ theorem runW_valid : runW.ExecutionValid where
     have h3 : ¬ (2 : Time) ≤ t - 1 := by simpa [envW] using hw.2
     obtain rfl : t = 2 := le_antisymm h2 h1
     exact mem_evsW.2 (Or.inl rfl)
-  unforgeable i w o t h o' ho' u hu hf := by
-    have hi : i < 3 := by
-      have := (List.getElem?_eq_some_iff.1 h).1; simpa [runW, evsW] using this
-    rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2) with rfl | rfl | rfl
-    · cases h
-    · cases h
-    · simp only [runW, evsW, List.getElem?_cons_succ, List.getElem?_cons_zero,
-        Option.some.injEq, Event.deliver.injEq] at h
-      obtain ⟨-, rfl, rfl⟩ := h
-      have : o' = oItem := by
-        have h' : o' ∈ oItem.parts := ho'
-        rw [oItem_parts] at h'; exact List.mem_singleton.1 h'
-      subst this
-      change some (runW.key k0) = some u at hu
-      cases hu
-      exact absurd (Finset.mem_singleton_self _) hf
   selValid r := by
     change (selection epW 2 r).Admits (selW r)
     cases r <;> simp only [Model.SelSpec.Admits, selection, epW, selW] <;> rfl
-  credentials := by
-    intro i w o t h o' ho' k r hs _
-    have hi : i < 3 := by
-      have := (List.getElem?_eq_some_iff.1 h).1; simpa [runW, evsW] using this
-    rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2) with rfl | rfl | rfl
-    · cases h
-    · cases h
-    · simp only [runW, evsW, List.getElem?_cons_succ, List.getElem?_cons_zero,
-        Option.some.injEq, Event.deliver.injEq] at h
-      obtain ⟨-, rfl, rfl⟩ := h
-      have : o' = oItem := by
-        have h' : o' ∈ oItem.parts := ho'
-        rw [oItem_parts] at h'; exact List.mem_singleton.1 h'
-      subst this
-      simp only [oItem] at hs
-      obtain ⟨rfl, rfl⟩ := hs
-      exact Finset.mem_singleton_self _
+
+theorem runW_valid : runW.ExecutionValid := by
+  refine runW_structural.valid_of_unforgeable (runW.unforgeable_iff.mpr ?_)
+  intro i w o t h o' ho' u hu hf
+  rcases mem_evsW.1 (List.mem_of_getElem? h) with h | h | h <;> cases h
+  obtain rfl : o' = oItem := by
+    have h' : o' ∈ oItem.parts := ho'
+    rw [oItem_parts] at h'; exact List.mem_singleton.1 h'
+  change some (runW.key k0) = some u at hu
+  cases hu
+  exact absurd (Finset.mem_singleton_self _) hf
 
 theorem runW_noExcuse : ¬ (epbsSystem epW VW).Excuse RW := by
   rintro ⟨x, y, hxy, -, -, h⟩

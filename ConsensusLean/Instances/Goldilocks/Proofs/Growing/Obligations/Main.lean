@@ -4,7 +4,6 @@ public import ConsensusLean.Main
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Concrete.Endpoint
 import ConsensusLean.Instances.Goldilocks.Proofs.Always.Main
-import ConsensusLean.Instances.Goldilocks.Proofs.Always.Open
 
 public section
 

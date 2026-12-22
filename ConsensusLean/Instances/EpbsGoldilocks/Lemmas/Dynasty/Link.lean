@@ -24,7 +24,7 @@ public import ConsensusLean.Lemmas.Model.Causal
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Model.Protection
-import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Open
+import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Main
 
 public section
 

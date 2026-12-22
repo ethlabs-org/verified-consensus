@@ -1,8 +1,12 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Open
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.FinalMonotone
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Nested
-import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Open
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.NonFraming
+import ConsensusLean.Lemmas.Blocks.NoRepeats
+import ConsensusLean.Lemmas.Model.Alone
+import ConsensusLean.Lemmas.Model.OneRun
 
 public section
 
@@ -23,10 +27,10 @@ theorem epbs_always (rho : Model.Run (epbsFamily ep) E) (hs : rho.StructuralVali
     AlwaysRun rho accountable where
   nested := Correct.epbs_nested rho
   finalMonotone := Correct.epbs_finalMonotone rho
-  noRepeats := epbs_noRepeats rho hs
+  noRepeats _ _ _ _ _ _ _ := Blocks.nodup_eraseDups _
   noneInvented := epbs_noneInvented rho hs
   finalAccountable := h
-  nonFraming := epbs_nonFraming rho hs
+  nonFraming _ _ := nonFraming_of (nonFraming_of_system Correct.nonFraming_unrestricted) hs
 
 end Consensus.EpbsGoldilocks
 end

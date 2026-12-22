@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Statements.Review
 public import ConsensusLean.Main
+public import ConsensusLean.Lemmas.Model.Alone
 public import ConsensusLean.Proofs.RegimesRealizable.Main
 public import ConsensusLean.Proofs.Faithful.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Obligations.Main
@@ -36,7 +37,9 @@ theorem heldIffServed : HeldIffServed := @Consensus.Model.Run.held_iff_served
 
 end Consensus.Review
 
-/-! ## The certified theorems -/
+/-! ## The certified theorems
+
+`Consensus.cutShort` is the theorem of `Lemmas/Model/Alone`, under that name. -/
 
 /-- Goldilocks is correct. -/
 theorem Consensus.Goldilocks.goldilocksCorrect : Consensus.Goldilocks.GoldilocksCorrect :=
@@ -53,10 +56,6 @@ theorem Consensus.Goldilocks.regimesOccur : Consensus.Goldilocks.GoldilocksRegim
 /-- The regimes of ePBS Goldilocks occur. -/
 theorem Consensus.EpbsGoldilocks.regimesOccur : Consensus.EpbsGoldilocks.EpbsRegimesOccur :=
   Consensus.EpbsGoldilocks.Correct.regimes_occur
-
-/-- A run cut short is a run. -/
-theorem Consensus.cutShort : Consensus.CutShort :=
-  Consensus.cut_short
 
 /-- Goldilocks with dynasties is correct. -/
 theorem Consensus.Goldilocks.dynastyCorrect :
