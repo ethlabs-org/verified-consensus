@@ -156,7 +156,7 @@ variable {r : (epbsSystem ep V).Run} {v : V} {W0 : List (Nat × Object (pubOf r.
 
 /-- An own ballot candidate the node may cast is signed. -/
 theorem pend_selected {L : Local ep (pubOf r.1)} {c0 : Candidate (pubOf r.1).n}
-    {x : Object (pubOf r.1).n} (d : Duty)
+    {x : Object (pubOf r.1).n}
     (h : Pend (r.2.ownKey v) (SelH r v) (SelP r v) L [c0] x) :
     r.2.ownKey v ∈ r.2.sel (Wire.signRole c0.1) ∧
       x = Obj.mk (.signed (r.2.ownKey v) (Wire.signRole c0.1))
@@ -170,7 +170,7 @@ theorem pend_selected {L : Local ep (pubOf r.1)} {c0 : Candidate (pubOf r.1).n}
   · exact hb
 
 /-- **The in-flight candidates are released in order**, each own emission marked seen. -/
-theorem releaseC (d : Duty)
+theorem releaseC
     (g : Candidate (pubOf r.1).n → Option (protoOf (epbsFamily ep) r.1).Object)
     (hg : ∀ c, g c = if r.2.ownKey v ∈ r.2.sel (Wire.signRole c.1)
       then some (Obj.mk (.signed (r.2.ownKey v) (Wire.signRole c.1))
@@ -214,14 +214,14 @@ theorem releaseC (d : Duty)
           s0 ∈ L1.seen := mem_seen_recordOwn nd.st s0 _
       have h2 : JQ r v W0 (Rev ++ [s0]) (nd.seen ++ [s0]) C F L1 := by
         refine ⟨h1.wq, h1.cq.pop fun x hx => ?_, h1.claim⟩
-        obtain ⟨-, rfl, m, hm⟩ := pend_selected d hx
+        obtain ⟨-, rfl, m, hm⟩ := pend_selected hx
         refine hF ?_ hnow ?_
         · rintro ⟨t, h' | ⟨m', h'⟩⟩ <;> (change c0.1 = _ at h'; rw [hm] at h'; cases h')
         · intro i h'; change c0.1 = _ at h'; rw [hm] at h'; cases h'
       obtain ⟨h3, h4⟩ := ih ⟨L1, nd.seen ++ [s0]⟩ h2
       exact ⟨h3.congR (by rw [List.append_assoc]; rfl), h4.trans (List.append_assoc _ _ _)⟩
     · rw [hg, ite_eq_right_of_eq_false _ _ (eq_false hsel)]
-      refine ih nd ⟨h.wq, h.cq.pop fun x hx => absurd (pend_selected d hx).1 hsel, h.claim⟩
+      refine ih nd ⟨h.wq, h.cq.pop fun x hx => absurd (pend_selected hx).1 hsel, h.claim⟩
 
 end Release
 
@@ -362,7 +362,7 @@ variable {r : (epbsSystem ep V).Run} {v : V} {W0 : List (Nat × Object (pubOf r.
 
 variable (r v) in
 /-- The engine's signing of an own candidate of duty `d`. -/
-noncomputable def gSig (d : Duty) (c : Candidate (pubOf r.1).n) :
+noncomputable def gSig (c : Candidate (pubOf r.1).n) :
     Option (protoOf (epbsFamily ep) r.1).Object :=
   if r.2.ownKey v ∈ r.2.sel (Wire.signRole c.1) then
     some (Obj.mk (.signed (r.2.ownKey v) (Wire.signRole c.1))
@@ -373,8 +373,7 @@ theorem signed_split (d : Duty) (hsel : r.2.ownKey v ∈ r.2.sel .localDuty)
     (hs : r.2.ownKey v ∈ r.2.sel ((protoOf (epbsFamily ep) r.1).role d))
     (L : Local ep (pubOf r.1)) :
     r.2.signedMsgs v d (Family.act L d).2 =
-      (actSplit L d).1.filterMap (gSig r v d) ++ (actSplit L d).2.map (sgnFwd r v) := by
-  change r.2.signedMsgs v d (Family.act L d).2 = _
+      (actSplit L d).1.filterMap (gSig r v) ++ (actSplit L d).2.map (sgnFwd r v) := by
   refine (congrArg (r.2.signedMsgs v d) (act_split L d)).trans ?_
   rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
   rw [ite_eq_left_of_eq_true _ _ (eq_true hs)]
@@ -408,7 +407,7 @@ theorem dutyStep_jq (hsel : r.2.ownKey v ∈ r.2.sel .localDuty)
         (Family.act nd.st d).1 :=
       ⟨h.wq.act d, h.cq.act d htick hrec hprop, fun O hO =>
         ⟨fun x hx ha => hseen ((h.claim O hO).1 x hx ha), not_future_mono (h.claim O hO).2 ht⟩⟩
-    obtain ⟨h1, h2⟩ := releaseC d (gSig r v d) (fun _ => rfl) _
+    obtain ⟨h1, h2⟩ := releaseC (gSig r v) (fun _ => rfl) _
       ⟨(Family.act nd.st d).1, nd.seen⟩ hA
     obtain ⟨h3, h4⟩ := releaseF _ _ h1
     exact ⟨h3.congR (List.append_assoc _ _ _), by rw [h4, h2, List.append_assoc]⟩
