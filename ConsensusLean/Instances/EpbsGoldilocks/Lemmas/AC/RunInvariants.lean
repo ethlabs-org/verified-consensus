@@ -2284,8 +2284,7 @@ private theorem releaseAll_holds_envelope (v : V) (nd : Model.Node (RunProto r))
   | nil => exact (List.not_mem_nil ho).elim
   | cons c cs ih =>
     rw [releaseAll] at ho ⊢
-    by_cases hready : (releasable nd.seen c &&
-        (RunProto r).dependencies.ready (closure nd.seen) c) = true
+    by_cases hready : releasable nd.seen c = true
     · rw [ite_eq_left hready] at ho ⊢
       let nd' : Model.Node (RunProto r) :=
         ⟨Family.recordOwn nd.st c (digests r.2.hash c), nd.seen ++ [c]⟩

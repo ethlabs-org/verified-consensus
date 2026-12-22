@@ -197,10 +197,7 @@ theorem releaseC (d : Duty)
           c0.1 c0.2
       have hout : ∀ x ∈ c0.2, x ∈ nd.st.seen := h.cq.out c0 List.mem_cons_self
       have hnow : ¬ futureSlot nd.st s0 := msgNow_iff.mp (h.cq.now c0 List.mem_cons_self) _ _
-      have hb : (releasable nd.seen s0 &&
-          (protoOf (epbsFamily ep) r.1).dependencies.ready (closure nd.seen) s0) = true := by
-        rw [Bool.and_eq_true]
-        refine ⟨?_, rfl⟩
+      have hb : releasable nd.seen s0 = true := by
         unfold releasable
         rw [List.all_eq_true]
         intro z hz
@@ -270,8 +267,7 @@ theorem releaseF (Fs : List (Forward (pubOf r.1).n))
       · exact h'
       · obtain ⟨m, cs, -, h2, -⟩ := pend_iff.mp h'
         cases h2
-    by_cases hb : (releasable nd.seen (sgnFwd r v f) &&
-        (protoOf (epbsFamily ep) r.1).dependencies.ready (closure nd.seen) (sgnFwd r v f)) = true
+    by_cases hb : releasable nd.seen (sgnFwd r v f) = true
     · rw [ite_eq_left_of_eq_true _ _ (eq_true hb)]
       have h1 := h.record (sgnFwd r v f) (digests r.2.hash (sgnFwd r v f))
         ⟨hcar, sgnFwd_now _ f⟩
@@ -303,8 +299,6 @@ theorem releaseF (Fs : List (Forward (pubOf r.1).n))
         · obtain ⟨y, hy, hyz⟩ := inCl_iff.mp h1
           exact List.mem_flatMap.mpr ⟨y, hy, hyz⟩
         · cases hg
-      rw [Bool.and_eq_true]
-      refine ⟨?_, rfl⟩
       unfold releasable
       rw [List.all_eq_true]
       intro z hz

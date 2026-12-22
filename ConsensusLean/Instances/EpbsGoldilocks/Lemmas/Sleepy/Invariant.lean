@@ -1060,8 +1060,7 @@ private theorem RestartTrace.releaseAll (y : V) (d : Option Duty)
   | nil => exact .empty rfl
   | cons c cs ih =>
     simp only [releaseAllLog]
-    by_cases h : Model.releasable (P := Model.protoOf (epbsFamily ep) r.1) nd.seen c &&
-      (Model.protoOf (epbsFamily ep) r.1).dependencies.ready (Model.closure nd.seen) c
+    by_cases h : Model.releasable (P := Model.protoOf (epbsFamily ep) r.1) nd.seen c
     · simp only [h, ite_true]
       exact (RestartTrace.own nd.st c _ d).trans (ih _)
     · simp only [h]
@@ -2674,8 +2673,7 @@ private theorem FrameTrace.releaseAll (y : V) (d : Option Duty)
         List (LogEntry (params nd.st))) := FrameTrace nd.st u.1.1.st u.2
     change trace (releaseAllLog r.2 y d nd (c :: cs))
     rw [releaseAllLog]
-    by_cases h : Model.releasable (P := Model.protoOf (epbsFamily ep) r.1) nd.seen c &&
-      (Model.protoOf (epbsFamily ep) r.1).dependencies.ready (Model.closure nd.seen) c
+    by_cases h : Model.releasable (P := Model.protoOf (epbsFamily ep) r.1) nd.seen c
     · simp only [h, ite_true]
       exact (FrameTrace.own nd.st c _ d).append
         (ih ⟨(recordOwnLog nd.st c (Model.digests r.2.hash c) d).1, nd.seen ++ [c]⟩)

@@ -46,9 +46,9 @@ private theorem releaseAll_fgIn (S : List (Pr ep E).Object) (k : Key (pubOf E))
   | nil => exact ⟨hs, fun c hc => by cases hc⟩
   | cons c cs ih =>
     unfold releaseAll at hc ⊢
-    by_cases hb : (releasable nd.seen c && (Pr ep E).dependencies.ready (closure nd.seen) c) = true
+    by_cases hb : releasable nd.seen c = true
     · rw [ite_eq_left_of_eq_true _ _ (eq_true hb)] at hc ⊢
-      have hcar := allParts_carried_of_releasable hs (Bool.and_eq_true_iff.mp hb).1
+      have hcar := allParts_carried_of_releasable hs hb
       have hcA : AllParts (FGIn S) c := by
         obtain ⟨au, m, zs⟩ := c
         exact AllParts.mk (fun a' ha' => absurd ha' (hc _ List.mem_cons_self a')) hcar

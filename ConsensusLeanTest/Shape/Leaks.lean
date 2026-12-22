@@ -442,7 +442,7 @@ theorem releaseAll_record (hash : (protoOf (compiled (familyC false)) E).Item �
       · rename_i hn
         have hrl : Model.releasable nd.seen
             (Obj.mk (.signed k' r) (.item h) []) = true := rfl
-        exact absurd (Bool.and_eq_true_iff.mpr ⟨hrl, rfl⟩) hn
+        exact absurd hrl hn
     · split
       · exact ⟨List.mem_cons_of_mem _ (ih _ hc').1, (ih _ hc').2⟩
       · exact ih nd hc'

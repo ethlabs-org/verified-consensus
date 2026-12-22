@@ -91,8 +91,7 @@ theorem releaseAll_eq (k : Key pubH) : ∀ (cs : List PH.Object) (x : Nd), Good 
     intro x hx hcs hr
     simp only [Model.releaseAll, releaseAllN, ReleaseOk] at hr ⊢
     obtain ⟨hw, hr⟩ := hr
-    have hrel : (releasable x.E c && PH.dependencies.ready (closure x.E) c) = true := by
-      rw [show PH.dependencies.ready (closure x.E) c = true from rfl, Bool.and_true]
+    have hrel : releasable x.E c = true := by
       unfold releasable
       refine List.all_eq_true.2 fun y hy => ?_
       have h1 : y ∈ closure x.E := by
@@ -105,7 +104,7 @@ theorem releaseAll_eq (k : Key pubH) : ∀ (cs : List PH.Object) (x : Nd), Good 
             obtain rfl : e = y := @of_decide_eq_true _ (decObj e y) hey
             unfold closure; exact List.mem_flatMap.2 ⟨e, he, self_mem_parts e⟩
       simpa using h1
-    change (if (releasable x.E c && PH.dependencies.ready (closure x.E) c) = true then _ else _) = _
+    change (if releasable x.E c = true then _ else _) = _
       ∧ _
     rw [ite_eq_left hrel]
     have hrec : PH.recordOwn (x.S.loc x.rc) c (digests (P := PH) hashH c) =

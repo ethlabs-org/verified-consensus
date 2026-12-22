@@ -29,7 +29,7 @@ noncomputable def releaseAllCalls :
     Model.Node (Pr ep E) → List (Pr ep E).Object → List (Label ep (pubOf E) hn)
   | _, [] => []
   | nd, c :: cs =>
-    if releasable nd.seen c && (Pr ep E).dependencies.ready (closure nd.seen) c then
+    if releasable nd.seen c then
       recordOwnCalls hn nd.st c (digests rho.hash c) ++
         releaseAllCalls ⟨(Pr ep E).recordOwn nd.st c (digests rho.hash c), nd.seen ++ [c]⟩ cs
     else releaseAllCalls nd cs
@@ -46,7 +46,7 @@ theorem releaseAll_fgChain (k : Key (pubOf E)) (cs : List (Pr ep E).Object)
   | nil => exact .nil _
   | cons c cs ih =>
     unfold releaseAll releaseAllCalls
-    cases hc : (releasable nd.seen c && (Pr ep E).dependencies.ready (closure nd.seen) c)
+    cases hc : (releasable nd.seen c)
     · simp only [Bool.false_eq_true, ↓reduceIte]
       exact ih nd
     · simp only [↓reduceIte]
@@ -750,11 +750,11 @@ theorem blocked_releaseAll (k : Key (pubOf E)) (cs : List (Pr ep E).Object)
   | cons c cs ih =>
     unfold releaseAll at hrel ⊢
     unfold releaseAllCalls
-    by_cases hb : (releasable nd.seen c && (Pr ep E).dependencies.ready (closure nd.seen) c) = true
+    by_cases hb : releasable nd.seen c = true
     · rw [ite_eq_left_of_eq_true _ _ (eq_true hb)] at hrel ⊢
       rw [ite_eq_left_of_eq_true _ _ (eq_true hb)]
       have hc : AllParts ok c := by
-        have hcar := allParts_carried_of_releasable hseen (Bool.and_eq_true_iff.mp hb).1
+        have hcar := allParts_carried_of_releasable hseen hb
         obtain ⟨a, m, zs⟩ := c
         exact AllParts.mk (hrel _ List.mem_cons_self) hcar
       obtain ⟨h1, h2⟩ := ih ⟨(Pr ep E).recordOwn nd.st c (digests rho.hash c),

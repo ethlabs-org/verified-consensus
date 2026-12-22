@@ -92,12 +92,11 @@ structure Encoding (F : ChainShapeFamily O I) (E : Env V)
   presented : ShapeObj (pubOf E).n skel.Kind I Body →
     Option ((Fin (pubOf E).n × ShapeRole skel.Kind × Data) × Tok)
   role : ShapeDuty skel.Kind → Model.Msg (Header I) Body → Option (ShapeRole skel.Kind)
-  dep : Model.DependencyPolicy (ShapeObj (pubOf E).n skel.Kind I Body)
   conflict : ShapeObj (pubOf E).n skel.Kind I Body → ShapeObj (pubOf E).n skel.Kind I Body → Bool
   isFGAtt : ShapeObj (pubOf E).n skel.Kind I Body → Prop
   shape_eq : F (pubOf E) =
     (letI : DecidableEq Body := decBody
-     shape skel (familyOps ops) claim voteBody presented role dep conflict isFGAtt)
+     shape skel (familyOps ops) claim voteBody presented role conflict isFGAtt)
 
 variable {A : NodeAC (paramsAtCount p (Fintype.card V) hN hn)}
 variable (e : Encoding F E p hN hn A)
