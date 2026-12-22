@@ -4,7 +4,7 @@ A machine-checked proof, in [Lean 4](https://lean-lang.org), that **Goldilocks**
 
 **The adversary grows.** The model, the generic statements and the Goldilocks claims cover an adversary whose set of compromised validators grows over the run; a constant set is the static adversary.
 
-The proved headline theorem is `goldilocksCorrect`. It says that Goldilocks is a correct protocol (`Correct`) with the ordinary two-thirds quorum, for every finite set of validators and every choice of its other parameters (the lock window `k ≥ 2`, the timeout `δt` and the rest) that meets its timing assumptions.
+The proved headline theorem is `goldilocksCorrect`. It says that Goldilocks is a correct protocol with the ordinary two-thirds quorum, for every finite set of validators and every choice of its other parameters (the lock window `k ≥ 2`, the timeout `δt` and the rest) that meets its timing assumptions.
 
 In the default setup, every validator may sign a finality-gadget attestation at every protocol step (each multiple of the network delay `ΔAC`) and releases it at once, and the optional deep finality sources are off. The timing assumptions are then that `fgSlots`, which bounds the gadget's attestation delay in a healthy network (see the healthy regime below), is at least 2, and that the timeout is at least `3·fgSlots` slots. In general, a validator may wait up to `G` more steps for a chance to sign, and then up to `R·ΔAC` for a chance to release. The timeout must then be at least `3·finalSlots` slots, where `finalSlots = ⌈(4·fgSlots + R + G)/4⌉`. If deep finality sources are on, their depth must also be large enough. (In Lean: `ContractAssumptions` and `finalSlots` in [`Obligations.lean`](ConsensusLean/Instances/Goldilocks/Statements/Obligations.lean).)
 
@@ -37,9 +37,9 @@ follow those fractions. Optimality is a conjunct of the Goldilocks headline, not
 
 Liveness, and safety after healing, also need honest ready proposers often enough; safety after healing needs them only until the healing time. Fix a window length of `X` slots. For the confirmed chain, every window must contain a slot whose proposer is honest and ready. For the finalized chain, every window must contain the start of a pattern of four such slots, at the offsets 0, `finalSlots`, 2·`finalSlots` and 3·`finalSlots`; the later slots may fall after the window. Only windows that start in the required period count, and only if the whole pattern fits before the period and the run end. Each of these proposers must be ready at its slot and stay honest for another `ΔAC`, or until the run ends if that is sooner. Any `X ≥ 1` is allowed when deep finality sources are off; otherwise their depth limits it. (In Lean: `goldilocksContract`, `finalWindow`, `DeepAdmits` and `PatternRecurrence`.)
 
-If some node observes a hash collision, a run may break accountable safety, safety of the confirmed chain, liveness or outage protection. Even then, three guarantees hold on every valid run: a validator that is still honest at a given time cannot be convicted by evidence that nodes saw while honest by then; and in honest reads, the finalized chain never rolls back and is a prefix of the confirmed chain (`HoldsAlways` in [`CorrectProtocol.lean`](ConsensusLean/Spec/Problem/CorrectProtocol.lean)).
+The statements do not assume that cryptography never fails. If a signature is forged, or honest nodes see two different items with one hash, the guarantees of the three regimes may be lost from then on. Three guarantees hold on every run even then: in honest reads, the finalized chain never rolls back and is a prefix of the confirmed chain, and no read lists a transaction twice. A forgery alone does not break accountable safety, and it exposes only the validator whose signature was forged to a false conviction (`AlwaysRun` in [`Correct.lean`](ConsensusLean/Spec/Correct.lean)).
 
-The definition also rules out vacuous protocols: a protocol that never sends anything, or one whose assumptions can never be met, does not count as correct. In Lean the definition is `Correct`, with `Occurs` for the last point ([`ConsensusLean/Spec/Correct.lean`](ConsensusLean/Spec/Correct.lean)); [`docs/definition.md`](docs/definition.md) gives it in full.
+The definition also rules out vacuous protocols: a protocol that never sends anything, or one whose assumptions can never be met, does not count as correct. In Lean the definition is in [`ConsensusLean/Spec/Correct.lean`](ConsensusLean/Spec/Correct.lean), with `Occurs` for the last point ([`Spec/Occurs.lean`](ConsensusLean/Spec/Occurs.lean)); [`docs/definition.md`](docs/definition.md) gives it in full.
 
 ## How the pieces fit
 
@@ -61,21 +61,21 @@ The definition also rules out vacuous protocols: a protocol that never sends any
 |---|---|
 | validators, keys, signatures, the adversary, every possible execution | the execution model, [`ConsensusLean/Spec/Model/`](ConsensusLean/Spec/Model/) |
 | network delay `ΔAC`, slow messages, GST, awake and asleep | [`ConsensusLean/Spec/Problem/Network.lean`](ConsensusLean/Spec/Problem/Network.lean) |
-| the regimes and the guarantees | [`ConsensusLean/Spec/Correct.lean`](ConsensusLean/Spec/Correct.lean) (`RunTable`, `Correct`) |
+| the regimes and the guarantees | [`ConsensusLean/Spec/Correct.lean`](ConsensusLean/Spec/Correct.lean) (`AlwaysCorrect`, `SleepyCorrect`, `HealthyCorrect`) |
 | slots, proposers, blocks, votes, how a node handles them | a **chain shape**, [`ConsensusLean/Spec/Shape/`](ConsensusLean/Spec/Shape/) |
 | the conditions a chain shape must meet: chain-level safety and liveness claims, sensible numbers, enough proposer opportunities | the **obligations**, `ShapeObligations` ([`Spec/Shape/Obligations.lean`](ConsensusLean/Spec/Shape/Obligations.lean)) |
 | Goldilocks: finality gadget, available chain, attestations, finality | [`ConsensusLean/Instances/Goldilocks/Spec/`](ConsensusLean/Instances/Goldilocks/Spec/) |
 | Goldilocks' timing constants (catch-up, healing time, latency) | `goldilocksContract` in [`Instances/Goldilocks/Statements/Obligations.lean`](ConsensusLean/Instances/Goldilocks/Statements/Obligations.lean) |
 | the proofs | `ConsensusLean/Lemmas/`, `ConsensusLean/Proofs/`, `ConsensusLean/Instances/Goldilocks/Proofs/` |
 
-The certified result is nine Lean statements, listed in [`Challenge.lean`](Challenge.lean). The headline is `goldilocksCorrect`: Goldilocks is correct at every vote binding. A second headline, `epbsGoldilocksCorrectAll`, holds for ePBS Goldilocks when it counts FG quorums with the stock rule. It certifies the protocol correct, with no restriction of its valid runs, for every parameter set whose timeout is at least three times its number of FG slots, and every finite validator type (G4(a)); and, for every parameter set, non-framing, nesting and final monotonicity on every valid run, and accountable safety up to hash collisions. Every parameter set has at least two FG slots. The others support the Goldilocks headline:
+The certified result is eight Lean statements, listed in [`Challenge.lean`](Challenge.lean):
 
-- `MeetsObligations`: Goldilocks meets the obligations at every vote binding, including the outage and sleepy claims;
-- `GoldilocksCorrectWithExcuses`: on every run that respects the schedule and sleep rules, the property table holds or a binding failed (a forgery; a delivered object that contains a signed object, other than a head vote, whose signer was not selected for its role; an inadmissible selection); the check of a head vote's membership proof is assumed reliable;
-- `ObligationsSufficient`: every chain shape that meets the obligations (`ShapeObligations`) is correct;
-- `ObligationsSufficientOn`: the same on a class of runs, in particular on constant faults, the static adversary at full strength;
-- `RegimesRealizable`: the regimes can actually occur, so the guarantees are not vacuous;
-- `LogFaithful` and `HeldIffServed`: the execution model is faithful (what a node holds in the model is exactly what the network delivered to it).
+- `goldilocksCorrect`: Goldilocks is correct with a fixed validator set, at every vote binding;
+- `epbsCorrect`: so is ePBS Goldilocks when it counts finality votes with the stock two-thirds rule. Its guarantees on every run and in the sleepy regime hold at any timeout, the healthy ones if the timeout is at least three times the number of FG slots;
+- `regimesOccur`, one for each: the conditions these guarantees assume can really occur, so the guarantees are not empty;
+- `cutShort`: a run cut short is a run with the same reads, so a signature forged later, or a hash collision seen later, takes nothing away from earlier times;
+- `dynastyCorrect`, one for each: both protocols stay correct while the validator set changes by dynasties, and every request takes effect by a public deadline;
+- `meetsObligations`: the blocks of Goldilocks meet the conditions of the generic theorem, including the outage and sleepy claims.
 
 [`Solution.lean`](Solution.lean) proves them, and [`comparator.json`](comparator.json) tells Lean's comparator to check that it proves exactly these statements, using only Lean's three standard axioms.
 
@@ -97,7 +97,7 @@ CI runs the fast checks on every pull request and push to `main`, and the full c
 
 The generic definition covers growing faults, and Goldilocks is certified under them (`MeetsObligations`, `GoldilocksCorrect`); constant faults are the special case where nothing grows.
 
-Not modelled: a corruption delay or forward-secure keys, recovery from compromise, a probabilistic or computational model of adaptive corruption, validators with different weights, probabilistic protocols, proof of work, readers that are not validators, responsiveness, and transaction validity, fees or capacity. Each run has at most one GST and one outage. The full list, with the reasons, is in [`docs/definition.md`](docs/definition.md#scope).
+Not modelled: a corruption delay or forward-secure keys, recovery from compromise, a probabilistic or computational model of adaptive corruption, validators with different weights in the available chain (dynasties weigh finality votes only), probabilistic protocols, proof of work, readers that are not validators, responsiveness, and transaction validity, fees or capacity. Each run has at most one GST and one outage. The full list, with the reasons, is in [`docs/definition.md`](docs/definition.md#scope).
 
 ## Repository map
 

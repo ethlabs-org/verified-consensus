@@ -48,30 +48,26 @@ they reach (`ConsensusLean/Instances/Goldilocks/Milestones/`), which are proved 
 the EpbsGoldilocks economics statements (`ConsensusLean/Instances/EpbsGoldilocks/Milestones/`), best-effort claims;
 and `Lemmas/Problem/Derived.lean`, which no trusted statement reads (by a compiled type-closure walk).
 
-`ConsensusLean/Statements/Review.lean` holds statements only: `ReviewGuard.checkComplete` requires every
-non-proof constant (generated matchers exempt) to have a review pair, and `ConsensusLeanTest/ReviewAxioms.lean`
-compiles alpha-equality, binder-kind and axiom pins. Primary statement: `Consensus.Review.ObligationsSufficient`, and
-its form on a class of runs `ObligationsSufficientOn` (at constant faults, the static adversary at full strength);
-secondaries: `RegimesRealizable`, `LogFaithful`, `HeldIffServed`. Challenge adds the Goldilocks endpoint and headline,
-`MeetsObligations` and `Consensus.Goldilocks.GoldilocksCorrect` (Goldilocks is `Correct` under the growing
-adversary and its contract satisfies `Params.OptimalFaultTolerance`), the headline's explicit-excuse form
-`GoldilocksCorrectWithExcuses`, from `Instances/Goldilocks/Statements/Obligations.lean`.
-All three Goldilocks statements cover every vote binding, with the stock FG quorum rule. The endpoint includes outage
-resilience and sleepy safety and liveness as shape-claim fields, not separate comparator roots.
-Challenge also certifies the ePBS Goldilocks headline `Consensus.EpbsGoldilocks.EpbsGoldilocksCorrectAll`
-(`Instances/EpbsGoldilocks/Statements/Correct.lean`): for every parameter set `ep` and every finite validator
-type, if `3 * ep.fgSlots ≤ ep.timeout`, the direct ePBS family is `Correct` at `epbsAdvert ep` with
-no restriction of its valid runs (G4(a)); and, with no bound on the timeout, non-framing, nesting and
-final monotonicity hold on every valid run, and accountable safety up to hash collisions
-(the rows of `RunTable` that assume no regime). `2 ≤ ep.fgSlots` is the standing bound of every `EpbsParams`. Beyond the other
-roots, its import closure is `Statements/Protocol`, `Statements/NetService`, `Spec/CallLog` and the rest of the
-ePBS Spec, all protected.
+Challenge certifies eight statements, the closed statements of the `milestone_statements_modules`:
 
-Goldilocks and ePBS with a changing validator set are protected but **not certified**: no Challenge root reaches them.
-Their headlines `GoldilocksDynastyCorrect` (`Instances/Goldilocks/DynastyRule/Headline.lean`) and `EpbsDynastyCorrect`
-(`Instances/EpbsGoldilocks/DynastyHost.lean`) are proved and gated like the other proved milestones
-(`proved_milestone_modules`, `ConsensusLeanTest/MilestoneAxioms.lean`). A reviewer
-certifying static Goldilocks or ePBS reads none of its files.
+- Goldilocks with a fixed validator set (`Instances/Goldilocks/Statements/Obligations.lean`): the headline
+  `GoldilocksCorrect`, its regimes `GoldilocksRegimesOccur`, and the obligations endpoint `MeetsObligations`, all at every
+  vote binding with the stock FG quorum rule. The endpoint includes outage resilience and sleepy safety and liveness as
+  shape-claim fields.
+- ePBS Goldilocks with a fixed validator set (`Instances/EpbsGoldilocks/Statements/Correct.lean`): `EpbsCorrect` and
+  `EpbsRegimesOccur`, for every parameter set with the stock rule. Only the healthy guarantees need
+  `3 * ep.fgSlots ≤ ep.timeout`; `2 ≤ ep.fgSlots` is the standing bound of every `EpbsParams`. Its import closure is
+  `Statements/Protocol`, `Statements/NetService`, `Spec/CallLog` and the rest of the ePBS Spec, all protected.
+- Both with dynasties: `GoldilocksDynastyCorrect` (`Instances/Goldilocks/DynastyRule/Headline.lean`) and
+  `EpbsDynastyCorrect` (`Instances/EpbsGoldilocks/DynastyHost.lean`). A reviewer of static Goldilocks or ePBS reads none
+  of the dynasty files, and no static module may import them; only `Solution` imports both sides.
+- `CutShort` (`Spec/Correct.lean`), for every protocol.
+
+`ConsensusLean/Statements/Review.lean` holds the generic review statements: `ObligationsSufficient`, its form on a class of
+runs `ObligationsSufficientOn` (at constant faults, the static adversary at full strength), `RegimesRealizable`,
+`LogFaithful` and `HeldIffServed`. `Solution` proves them, but they are not comparator roots. The module holds statements
+only: `ReviewGuard.checkComplete` requires every non-proof constant (generated matchers exempt) to have a review pair, and
+`ConsensusLeanTest/ReviewAxioms.lean` compiles alpha-equality, binder-kind and axiom pins.
 
 **Reading the protected files.** The trusted layers have their order in `docs/definition.md`. For the protected
 files, read each surface on its own, in this order:
@@ -85,7 +81,7 @@ files, read each surface on its own, in this order:
 2. EpbsGoldilocks (certified; it reuses the Goldilocks node Spec of step 1, so a change there also reaches it):
    `Instances/EpbsGoldilocks/Spec/{CallLog,Ballots,AC,ForkChoice,Confirmation,Settlement,Reads,Family}`, then
    `Statements/{Protocol,NetService,Correct}`.
-3. Changing validator sets (not certified): `Instances/Goldilocks/TableRule/{Spec,
+3. Changing validator sets (certified): `Instances/Goldilocks/TableRule/{Spec,
    Statement,Checkpoint,Host}`, then `Instances/Goldilocks/DynastyRule/{Spec,Headline}`, and
    for ePBS `Instances/EpbsGoldilocks/DynastyHost.lean`. The Goldilocks files read only the static files of step 1;
    `DynastyHost.lean` reads the static files of steps 1 and 2 and the Goldilocks dynasty files above.
@@ -156,17 +152,19 @@ allowlist: a privacy check, not a trust check.
 
 ## 5. Assumed, not proved
 
-Model adequacy assumes one-key-per-validator PKI, sound membership credentials, a reliable check of
-membership proofs, unforgeable key/role-binding signatures, the stated delivery service
-(including forwarded adversarial objects and persistent transaction inboxes), known Δ and unit ticks,
-restart/tick/delivery event order and restarts at wakes, and hash collision resistance.
-A node's check of a membership proof (in Goldilocks, the proof on a head vote) is assumed reliable: the proof of a
-selected signer for that role and that body always passes, and nothing else does. This is built into the
-model (`Run.membership`), so no headline lists a malfunction of this check as an excuse, and none covers a deployment
-in which it can malfunction.
+Model adequacy assumes one-key-per-validator PKI, an exact check of who is selected for a role, the stated delivery
+service (including forwarded adversarial objects and persistent transaction inboxes), known Δ and unit ticks,
+restart/tick/delivery event order and restarts at wakes.
+A node discards an arriving object if any signature in it is by a key not selected for its role (`Run.accepts`), and a
+node's check of a membership proof passes exactly the proofs of selected signers (`Run.membership`). No statement covers a
+deployment in which these checks can fail.
+Unforgeable signatures and collision resistance are not assumed by the seven statements about single runs: each guarantee
+names the forgery (`Run.Forgery`) or the collision (`Run.HashCollision`) that lifts it. The endpoint `MeetsObligations`
+is about runs without a forged signature.
 
 A signature covers the whole object, including everything attached to it: every delivered object whose signer is still
-honest equals one that signer released earlier, with the same attachments in the same order (`Run.Unforgeable`). When
+honest equals one that signer released earlier, with the same attachments in the same order, or it is a forgery
+(`Run.Forged`). When
 the network owes a delivery, one deadline covers the whole object, with no limit on its size or on what it carries
 (`Obj.carried`): under partial synchrony, an honest sender's message is held strictly within `ΔAC` after the later of
 the GST and the start of the service, by every honest node awake throughout (`CommLog.Delivers`, `CommLog.PSync`). Slow

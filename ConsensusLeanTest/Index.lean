@@ -45,6 +45,7 @@ example := ``Consensus.Review.RegimesRealizable
 example := ``Consensus.Review.LogFaithful
 example := ``Consensus.Review.HeldIffServed
 example := ``Consensus.CutShort
+example := ``Consensus.Model.Run.Forgery
 example := ``Consensus.cutShort
 example := ``Consensus.Goldilocks.GoldilocksRegimesOccur
 example := ``Consensus.Goldilocks.regimesOccur
