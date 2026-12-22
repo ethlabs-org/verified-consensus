@@ -75,6 +75,14 @@ def HonestFinal (K : Advert) (N : Host F (pubOf E)) (rho : Run F E) (i : K.Idx) 
           rho.point.Ready (delays rho K.params.catchUp) (rho.key k) τ ∧
           Blocks.decodeTxs B.input = mempool rho.inbox (rho.key k) τ
 
+theorem honestFinal_iff {i : K.Idx} {gst : Time} : HonestFinal K N rho i gst ↔
+    ∀ s t', healFrom K rho .final i gst ≤ s → s + delays rho (K.params.latency .final i) ≤ t' →
+      t' ≤ rho.horizon → ∀ v, rho.point.Ready (delays rho K.params.catchUp) v t' →
+        ∃ B ∈ finalChain (nodeAt N rho v ((reads rho).endCut t')), ∃ (k : Fin (Fintype.card V))
+          (τ : Time), s < τ ∧ τ ≤ rho.horizon ∧
+            rho.point.Ready (delays rho K.params.catchUp) (rho.key k) τ ∧
+            Blocks.decodeTxs B.input = mempool rho.inbox (rho.key k) τ := Iff.rfl
+
 /-- **`requested` from `HonestFinal`**, at any host. The request reaches the proposer within one
 message delay, so it is in the proposer's block. -/
 theorem requested_of_honestFinal (hN : N.P.n = Fintype.card V) (hc : 1 ≤ K.params.catchUp)
