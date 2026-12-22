@@ -67,7 +67,7 @@ theorem queuedChecked_iff (S : Setup) {sp : AC.ACParams} (st : State sp S.vote) 
       st.voteIO.check q.2.1.val (S.vote.voteRole q.2.1.slot) (encodeVote q.2.1) z = true :=
   Iff.rfl
 
-/-- The node's verifier accepts the token its own issuer gives for a vote of its own key. -/
+/-- The node's check accepts its own proof for a vote of its own key. -/
 def OwnChecks (S : Setup) {sp : AC.ACParams} (st : State sp S.vote) : Prop :=
   ∀ (m : AC.Vote sp.n) z, m.val = st.self → ownToken st.voteIO m = some z →
     st.voteIO.check m.val (S.vote.voteRole m.slot) (encodeVote m) z = true

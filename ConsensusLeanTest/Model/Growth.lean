@@ -79,7 +79,7 @@ theorem compromised_wrong_role_rejected (nested : Bool) :
     cases nested
     · exact .refl _
     · exact Obj.Contains.step (by simp [payload, Obj.carried]) (.refl _)
-  have hh := h.2 0 0 _ 1 rfl _ hc 1 true rfl (fun _ _ => rfl)
+  have hh := h 0 0 _ 1 rfl _ hc 1 true rfl (fun _ _ => rfl)
   simp [arrival, sel] at hh
 
 /-- The credentialed object at exposure still satisfies the membership binding. -/
@@ -107,6 +107,7 @@ def bitProto (pub : Public) : Protocol pub Unit :=
     Body := Bool
     decBody := inferInstance
     checks := fun _ => false
+    init := fun _ _ => ()
     candidateRole := fun d _ => (proto pub).role d
     act := fun _ _ => ((), [(.data false, [])])
     gossip := fun _ _ => []

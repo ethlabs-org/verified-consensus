@@ -46,13 +46,14 @@ theorem committeeOne_init_mayVote (S : Setup) (pub : Public) (hn : 1 ≤ pub.n) 
     (m : Model.Membership pub.n (ShapeRole VoteKind) Body) (s : Slot) :
     (((goldilocks { S with vote := committeeOne } pub).init key m hn).node.ac).mayVote s =
       (m.own (.duty s .vote)).isSome :=
-  committeeOne.installVote_mayVote (Option.some_ne_none _) _ _ s
+  committeeOne.installVote_mayVote (Option.some_ne_none _) (fun r => (m.own r).isSome) _ s
 
 /-- A node outside the slot-`s` committee emits no slot-`s` vote from its initial AC state, at
 any call, frame and time. -/
 theorem committeeOne_nonmember_silent (S : Setup) (pub : Public) (hn : 1 ≤ pub.n)
     (key : Fin pub.n) (m : Model.Membership pub.n (ShapeRole VoteKind) Body)
-    (s : Slot) (hp : m.own (.duty s .vote) = none) (Φ : AC.Frm pub.n (List (FG.Att pub.n))) (t : Time)
+    (s : Slot) (hp : m.own (.duty s .vote) = none)
+    (Φ : AC.Frm pub.n (List (FG.Att pub.n))) (t : Time)
     (c : (AC.goldilocksAC (({ S with vote := committeeOne } : Setup).params pub hn)
       (List (FG.Att pub.n))).Call) :
     ∀ e ∈ ((AC.goldilocksAC (({ S with vote := committeeOne } : Setup).params pub hn)

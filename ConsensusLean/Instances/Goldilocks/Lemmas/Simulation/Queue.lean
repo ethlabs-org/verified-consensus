@@ -908,7 +908,7 @@ private theorem event_inventory (hv : rho.ExecutionValid)
         exact poll_duty_inventory S rho hn hv (.deliver he (List.getElem?_eq_some_iff.mp hd).1.le)
           (Or.inr ⟨_, _, he, hd⟩) hi
 
-/-- A vote allowed by the engine state's gate has a token from its installed issuer. -/
+/-- A vote allowed by the engine state's gate has a membership proof. -/
 theorem stateAt_ownToken_exists (hv : rho.ExecutionValid) (v : V) (i : Nat)
     (m : Vote (Fintype.card V))
     (hm : (stateAt S rho hn v i).node.ac.mayVote m.slot = true) :
