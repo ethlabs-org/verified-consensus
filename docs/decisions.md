@@ -708,15 +708,15 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   fields locally when the query requires the updated setup index.
 - **Votes leave through the poll outbox and are signed in their historical role.** No binding
   schedules a committee duty (`kinds := []`): the AC emits a vote at a delivery or a tick, the shape queues it, and
-  the next selected poll releases it, possibly in a later slot. A duty returns each candidate with the
+  a selected poll can release it, possibly in a later slot. A duty returns each candidate with the
   role to sign it in (`Protocol.act`); the engine signs a candidate only if the node's key is selected for
   both the duty's role and the candidate's role (`Run.signedCandidate`). Goldilocks's `pollRole`
-  gives a canonical vote of slot `s` the role `voteRole s` (`.duty s .vote` for a committee, `.poll` for `stock`)
-  and leaves every other body in its duty's role. Reasons: this is the per-candidate historical role, so
+  gives a decodable head vote of slot `s` the role `voteRole s` (`.duty s .vote` for a committee, `.poll` for `stock`)
+  and every other polled body `.poll`. Reasons: this is the per-candidate historical role, so
   a vote's signature binds its slot's committee whatever its release time, and a node accepts a vote only with
   the proof that its signer, faulty or not, is selected for the role it claims (`Run.membership`); poll scheduling
   and release order stay those of the population binding. Restricting these roles to duty roles was rejected:
-  the population vote role is `.poll`, which is not a duty role, and the membership proof already ties the vote's
+  the population vote role is `.poll`, which is not of the form `.duty s k`, and the membership proof already ties the vote's
   claimed role to its signer's selection.
 - **The `mayVote` gate.** `ACState.mayVote s` is the node's own permission to vote in slot `s`. For a committee
   binding, `installVote` sets it at `init` from the actual own-role membership the engine passes

@@ -539,9 +539,9 @@ population size:
 
 `act` returns each candidate with the role to sign it in, which may differ
 from the duty's role. The engine signs a candidate only if the node's key is
-selected for both roles (`Run.signedCandidate`), so a queued message keeps the
-role of its own slot whenever it is released. A shape sets the role through
-`ChainShape.candidateRole` (`none`: the duty's role).
+selected for both roles (`Run.signedCandidate`). Goldilocks uses this to sign a
+queued head vote in the role of its own slot whenever it is released. A shape
+sets the role through `ChainShape.candidateRole` (`none`: the duty's role).
 
 `sysExternal` exports the PKI and the complete role selection, fixed before
 execution; `External.selected` is the selection of `participationRole t`
