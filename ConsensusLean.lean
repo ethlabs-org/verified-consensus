@@ -297,6 +297,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeadsT
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Height
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeldHeight
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.OldOrigin
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ParentQuorum
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ProposalAboveVotes
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ProposalCall

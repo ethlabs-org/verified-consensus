@@ -50,7 +50,7 @@ theorem HealthyFor.certsAgree {g : Time} (h : HealthyFor r g) : HeldCertsAgree r
   fun hn => (h.quorum hn).agree
 
 /-- The FG state of the trace before event `n` is the node's store at cut `n`. -/
-private theorem trace_state (hn : 0 < (pubOf r.1).n) {y : V} {n : Nat}
+theorem trace_state (hn : 0 < (pubOf r.1).n) {y : V} {n : Nat}
     (hnl : n ≤ r.2.events.length) :
     ((runTrace r.2 hn).state (r.2.ownKey y) (offs r.2 hn n)).fg = (Reads.atCut r y n).node.fg := by
   have h1 := congrArg Prod.fst (projFG_state r.2 hn (r.2.ownKey y) (offs r.2 hn n))

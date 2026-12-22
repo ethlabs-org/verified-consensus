@@ -8,6 +8,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.SeedAssembly
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ParentQuorum
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
@@ -95,10 +96,10 @@ close (D2's `report_follow`, given here for `B`) extends `B` and lies below `X`'
 below the reader's justified cache (leaf 9) the report is at `B`'s height and yields a row for
 `B`'s entry, served to `X`'s proposer before its proposal; a quorum of these rows crosses. -/
 theorem round_of_warm [ep.Stock] {g z : Time}
-    (hfew : FewFaulty r) (hagree : HeldCertsAgree r) (hclean : CleanRun r) (hnet : NetService r g z)
+    (hh : HealthyFor r g) (hclean : CleanRun r) (hnet : NetService r g z)
     (hrest : ∀ y k, r.2.point.HonestAt y (evtTime r k) → RestartAt r y k → evtTime r k ≤ z →
       evtTime r k ≤ max g 0)
-    (hfgT : ep.fgSlots ≤ ep.timeout) (hz : z ≤ r.2.horizon)
+    (hfgT : ep.fgSlots ≤ ep.timeout)
     {lo hi : Time} {M N : Nat} {top : Prop} {J : Beacon (Fintype.card V)}
     (hW : FrameWindow r lo hi M top J)
     {i pB : Nat} {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
@@ -229,15 +230,12 @@ theorem round_of_warm [ep.Stock] {g z : Time}
   have hP2 : (st'.σ Pr'.root).h = hB0 := by rw [hPh, hσB', ← hhB0]
   refine ⟨by omega, by omega, ?_⟩
   classical
-  refine ⟨Finset.univ.filter fun v => r.2.point.HonestAt (r.2.key v) r.2.horizon, ?_, ?_⟩
-  · refine (Family.params (Reads.atCut r (r.2.key X.proposer) k)).toParams.fg.on_iff.2 ?_
-    change (2 * Fintype.card V + 2) / 3 ≤ _
-    convert horizon_honest_quorum hfew
+  refine ⟨Finset.univ.filter fun v => r.2.point.HonestAt (r.2.key v) (evtTime r k),
+    hh.honest_quorum hclean hX hPr' hpar', ?_⟩
   intro v hvS
-  rw [Finset.mem_filter] at hvS
-  have hxh : r.2.point.HonestAt (r.2.key v) r.2.horizon := hvS.2
-  have hcBz : slotStart r (B.slot + 1) + 2 * r.1.ΔAC ≤ r.2.horizon := by
-    linarith only [hcBX, hti, hkz, hz, hΔ]
+  have hxh : r.2.point.HonestAt (r.2.key v) (evtTime r k) := (Finset.mem_filter.1 hvS).2
+  have hcBz : slotStart r (B.slot + 1) + 2 * r.1.ΔAC ≤ evtTime r k := by
+    linarith only [hcBX, hti, hΔ]
   have hxc : r.2.point.HonestAt (r.2.key v) (slotStart r (B.slot + 1) + 2 * r.1.ΔAC) :=
     fun hf => hxh (r.2.faultyAt_mono hcBz hf)
   obtain ⟨j, p, Φ, E, R, hrep, hRΦ, hRE, hjlo, hjhi, hBR, hRPr⟩ := hrepv _ hxc
@@ -277,7 +275,7 @@ theorem round_of_warm [ep.Stock] {g z : Time}
     (by rw [htiB]; linarith only [hstep1, hhi, hΔ]) hpre1 hpre2 hpl hxj (hlo.trans hjlo)
     (hjhi.trans hhi) hBstv hBpost
   rw [← hRh] at hlt
-  obtain ⟨k', hk', a, hs, hah, haT⟩ := report_row_of_above_hj hclean hagree
+  obtain ⟨k', hk', a, hs, hah, haT⟩ := report_row_of_above_hj hclean hh.certsAgree
     (⟨e', he', ℓ', hc', hcall', hΦ, hEr⟩ : ReportEntry r (r.2.key v) j p Φ E)
     hRst hRE hxj hlt
   -- the row, served to `X`'s proposer before its proposal
@@ -553,7 +551,7 @@ theorem rise_signs [ep.Stock] {g z : Time} (hrun : RunHealthy r g) (hnet : NetSe
         (isCall_of_log_index (List.getElem?_eq_some_iff.mp hBe).1).1
       have hacc : AcceptAt r (r.2.key Y.proposer) k Y :=
         ⟨hkl, eY, List.mem_of_getElem? hYe, hYc⟩
-      obtain ⟨hBk, hσY⟩ := round_of_warm hrun.few hh.certsAgree hclean hnet hrest hfgT hz hW hB
+      obtain ⟨hBk, hσY⟩ := round_of_warm hh hclean hnet hrest hfgT hW hB
         hBe hBc hpre1 hpre2 hBa hcl (hrf s₀ Y.slot M top J (hW.mono hs₀ hYN) (hga.trans hs₀)
           (hYN.trans hhiz) i B hB hwarm (by omega)) hY hacc hYs1 (by omega) le_rfl
         (by rw [hevtB hY]; linarith only [hYN, hhiz, hΔ])
