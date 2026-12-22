@@ -296,7 +296,8 @@ theorem accepted_C0 : Accepted evC0 := by
   refine accepted_B4.append (accepted_deliver ?_)
   have he : (runE (evB ++ ticks 4)).events[9]? = some (tk 0 4) := by
     rw [accepted_B4.events]; rfl
-  refine (runE (evB ++ ticks 4)).releasesAt_authorized 9 oItemE ?_
+  refine base2.authorized_iff.2 ((runE (evB ++ ticks 4)).authorized_iff.1
+    ((runE (evB ++ ticks 4)).releasesAt_authorized 9 oItemE ?_))
   rw [releasesAt_tick he, stateBefore_E evB _ accepted_B (by decide)]
   exact tick_releases_item
 

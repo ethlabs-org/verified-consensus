@@ -93,7 +93,7 @@ theorem continued_safe_growing (hc : GoldilocksSystemCorrect) (S : Setup) [S.Sto
   obtain ⟨r', σ, ΔF, hΔF, hseed, t₁, -, hdt, hlate, hinv⟩ :=
     Obligations.Growing.handover_invariant_at
       (Obligations.Growing.handoverQuery S A V hn hv hx hcap i hh hT) h0 hb hp'
-  have hnc := noCollRun_simTraceAt S rho hn hv hx
+  have hnc := noCollRun_simTraceAt S rho hn (show rho.ExecutionValid from hv) hx
   have hrun := simTraceAt_goldilocksRun S rho hn hv
   -- the reset service through the horizon, from partial synchrony
   have hsvc := Obligations.Growing.acResetService_of_psync_at S rho hn hv hnc

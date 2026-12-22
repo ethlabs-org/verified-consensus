@@ -2028,7 +2028,6 @@ about = "Goldilocks milestone"
 [[layer]]
 name = "Instances.Goldilocks.Proofs.Always"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Proofs.Always"]
-sorry = true
 allow = ["Init",
          "ToMathlib",
          "Core",
@@ -3302,7 +3301,6 @@ about = "ePBS rows that hold on every valid run, for every quorum rule"
 [[layer]]
 name = "Instances.EpbsGoldilocks.Proofs.Always"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always"]
-sorry = true
 allow = ["Proofs.RegimesRealizable",
          "Init",
          "ToMathlib",

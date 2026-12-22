@@ -138,7 +138,8 @@ theorem accepted_of (h : SimOk w0 es) (hc : ChkDel w0 [] es) : Accepted es := by
             exact ih j hji e' (by rwa [List.getElem?_take_of_lt hji] at hj)
           obtain ⟨j, -, -, hr⟩ := mem_relOf_releases (hz := 18) (k := i) (x := x)
             (simOk_take es w0 i h) ha (by rwa [take_take_of_le _ le_rfl])
-          exact (runH (es.take i)).releasesAt_authorized j _ hr
+          exact baseH.authorized_iff.mpr ((runH (es.take i)).authorized_iff.mp
+            ((runH (es.take i)).releasesAt_authorized j _ hr))
   intro e he
   obtain ⟨i, hi⟩ := List.mem_iff_getElem?.1 he
   exact key i e hi

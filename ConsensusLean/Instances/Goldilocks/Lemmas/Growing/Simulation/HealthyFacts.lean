@@ -17,7 +17,8 @@ variable {S : Setup} {V : Type} [Fintype V] [DecidableEq V] {K : Contract Progre
 
 /-- `HealthyFacts` of the run map are `HealthyRun` through the horizon, for any quorum rule. -/
 theorem healthyFacts_iff :
-    HealthyFacts (goldilocksRunMap S rho hn hv) K g ↔ HealthyRun K ⟨E, rho⟩ hn g rho.horizon := by
+    HealthyFacts (goldilocksRunMap S rho hn hv) K g ↔
+      Obligations.Growing.HealthyRun K ⟨E, rho⟩ hn g rho.horizon := by
   constructor
   · intro h
     have q := h.quorum
