@@ -29,7 +29,6 @@ theorem goldilocks_finalWindowSupply (S : Setup) [S.Stock] (A : ContractAssumpti
       valid := hv', noCollision := hc, progress := hp,
       healthy := .of_healthy (S := S) (run := ⟨E, rho⟩)
         (by rw [goldilocksContract_params_eq]; norm_num [Params.standard]) hn hv' hhealthy,
-      count := hhealthy.2.1,
       mature := hm, bounded := hb, reader := hr }
   obtain ⟨W, hslack, hrunW, hsteps⟩ := Growing.final_window_extract_at S A V Q
   have hrun := simTraceAt_goldilocksRun S rho hn hv'

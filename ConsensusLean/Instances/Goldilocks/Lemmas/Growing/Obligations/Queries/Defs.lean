@@ -68,8 +68,6 @@ structure FinalQueryAt where
   valid : (Sys (goldilocks S) V).Valid run
   noCollision : ¬ run.2.HashCollision
   healthy : HealthyRun (K S A) run hn gst run.2.horizon
-  /-- Read only by healthy proofs that still count the faulty validators; `healthy` replaces it. -/
-  count : ((Sys (goldilocks S) V).pt run).HealthyOn (K S A).params.β gst run.2.horizon
   progress : (Sys (goldilocks S) V).prog (shapeProgress (goldilocks S) V) (K S A) .final index
     ((Sys (goldilocks S) V).ready (K S A) gst run) run.2.horizon run
   mature : (Sys (goldilocks S) V).heal (K S A) .final index gst run ≤ query
@@ -101,8 +99,6 @@ structure HealthyPreparationQueryAt where
   noCollision : ¬ run.2.HashCollision
   bound_le : bound ≤ run.2.horizon
   healthy : HealthyRun (K S A) run hn gst bound
-  /-- Read only by healthy proofs that still count the faulty validators; `healthy` replaces it. -/
-  count : ((Sys (goldilocks S) V).pt run).HealthyOn (K S A).params.β gst bound
 
 namespace HealthyPreparationQueryAt
 variable {S A V}
