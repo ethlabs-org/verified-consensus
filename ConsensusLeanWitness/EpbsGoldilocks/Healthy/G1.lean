@@ -7,8 +7,8 @@ public import ConsensusLeanWitness.EpbsGoldilocks.Healthy.Reads2
 
 B1 is built by `v1`, a waiting external builder (it offered its bid at `2`, and `eager = false`).
 At `4`, `v1`'s release checks of B1 reach two exact signers at event `cutH 3 + 3`; the first that
-qualifies fires, and `v1` releases B1's envelope at that event. Every
-earlier check of `v1` is short of signers. B1 stays viable in every node's frame through `14`,
+qualifies fires, and `v1` releases B1's envelope at that event. No
+check of `v1` in an earlier event qualifies. B1 stays viable in every node's frame through `14`,
 both PTC members release their slot-1 votes at `6`, and both nodes hold B1, its envelope, their
 sample of it and both exact HEAD signers at `4` (`FastHop`). Every node reads `(B1, FULL)` at `8`
 and at every time from `14` to the horizon, where B1's bid is paid. `(B1, FULL)` stays on the
