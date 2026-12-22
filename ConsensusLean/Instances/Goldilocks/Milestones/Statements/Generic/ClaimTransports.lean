@@ -72,15 +72,14 @@ def AdmissibleProposal (M : RunMap rho payload) (K : Contract ProgressReq)
     rho.point.Ready ((Sys F V).cDur K ⟨E, rho⟩)
       (M.validator B.proposer) (M.trace.time k)
 
-/-- Same-query production from `sleepy_query_producer_at`, in the sleepy and in the healthy
-regime. Advertised readiness is retained jointly with the
+/-- Same-query production from `sleepy_query_producer_at`, from the start
+and from a heal point. Advertised readiness is retained jointly with the
 selected proposal; arbitrary locally ready proposals need not be admissible.
 Collision freedom is used only in the collision-excused liveness reductions. -/
 structure ProposalWitnessRefinement (M : RunMap rho payload) (K : Contract ProgressReq)
     {fgHold : Time} (C : ACCorrectLocal A M.signer fgHold) : Prop where
   sleepy : rho.ExecutionValid → ¬ rho.HashCollision → ∀ cap idx t,
     (cap = .available ∨ cap = .stable) →
-    (Sys F V).Sleepy (shapeProgress F V).toExternal K ⟨E, rho⟩ →
     (Sys F V).prog (shapeProgress F V) K cap idx 0 rho.horizon ⟨E, rho⟩ →
     0 ≤ t → t + (K.params.latency cap idx : Time) * E.ΔAC ≤ rho.horizon →
     (∃ v, rho.point.Ready ((Sys F V).cDur K ⟨E, rho⟩) v
@@ -90,7 +89,6 @@ structure ProposalWitnessRefinement (M : RunMap rho payload) (K : Contract Progr
       AdmissibleProposal M K C B k
   healthy : rho.ExecutionValid → ¬ rho.HashCollision → ∀ cap idx gst t,
     (cap = .available ∨ cap = .stable) →
-    (Sys F V).Healthy (shapeProgress F V).toExternal K gst ⟨E, rho⟩ →
     (Sys F V).prog (shapeProgress F V) K cap idx ((Sys F V).ready K gst ⟨E, rho⟩)
       rho.horizon ⟨E, rho⟩ →
     (Sys F V).heal K cap idx gst ⟨E, rho⟩ ≤ t →
@@ -112,7 +110,7 @@ and `E.ΔFG`). -/
 def DeadlinePremisesSupply (M : RunMap rho payload) (K : Contract ProgressReq) (hold : Time := 0)
     (ΔF : Time := E.ΔFG) : Prop :=
   rho.ExecutionValid → ¬ rho.HashCollision → ∀ idx gst query,
-    (Sys F V).Healthy (shapeProgress F V).toExternal K gst ⟨E, rho⟩ →
+    HealthyFacts M K gst →
     (Sys F V).prog (shapeProgress F V) K .final idx ((Sys F V).ready K gst ⟨E, rho⟩)
       rho.horizon ⟨E, rho⟩ →
     (Sys F V).heal K .final idx gst ⟨E, rho⟩ ≤ query →
@@ -183,9 +181,9 @@ the final-query deadline supplier is not this full-horizon assembly. The premise
 hold `hold` and FG delay `ΔF` (defaults `0` and `E.ΔFG`). -/
 def PreparationPremisesSupply (M : RunMap rho payload) (K : Contract ProgressReq)
     (hold : Time := 0) (ΔF : Time := E.ΔFG) : Prop :=
-  HealthyBetaFit K → rho.ExecutionValid → ¬ rho.HashCollision → ∀ cap idx gst,
+  rho.ExecutionValid → ¬ rho.HashCollision → ∀ cap idx gst,
   (cap = .available ∨ cap = .stable) →
-  (Sys F V).Healthy (shapeProgress F V).toExternal K gst ⟨E, rho⟩ →
+  HealthyFacts M K gst →
   (Sys F V).prog (shapeProgress F V) K cap idx ((Sys F V).ready K gst ⟨E, rho⟩)
     ((Sys F V).heal K cap idx gst ⟨E, rho⟩) ⟨E, rho⟩ →
   (Sys F V).heal K cap idx gst ⟨E, rho⟩ ≤ rho.horizon →
@@ -208,7 +206,7 @@ def ResetHealBudgetSupply (M : RunMap rho payload) (K : Contract ProgressReq)
     {fgHold : Time} (C : ACCorrectLocal A M.signer fgHold) : Prop :=
   rho.ExecutionValid → ¬ rho.HashCollision → ∀ cap idx gst,
   (cap = .available ∨ cap = .stable) →
-  (Sys F V).Healthy (shapeProgress F V).toExternal K gst ⟨E, rho⟩ →
+  HealthyFacts M K gst →
   (Sys F V).prog (shapeProgress F V) K cap idx ((Sys F V).ready K gst ⟨E, rho⟩)
     ((Sys F V).heal K cap idx gst ⟨E, rho⟩) ⟨E, rho⟩ →
   (Sys F V).heal K cap idx gst ⟨E, rho⟩ ≤ rho.horizon →
@@ -311,7 +309,7 @@ def HealedReadAncestry (M : RunMap rho payload) (K : Contract ProgressReq)
     (R : StoredReadContext M) : Prop :=
   rho.ExecutionValid → ¬ rho.HashCollision → ∀ cap idx gst,
   (cap = .available ∨ cap = .stable) →
-  (Sys F V).Healthy (shapeProgress F V).toExternal K gst ⟨E, rho⟩ →
+  HealthyFacts M K gst →
   (Sys F V).prog (shapeProgress F V) K cap idx ((Sys F V).ready K gst ⟨E, rho⟩)
     ((Sys F V).heal K cap idx gst ⟨E, rho⟩) ⟨E, rho⟩ →
   0 ≤ (Sys F V).heal K cap idx gst ⟨E, rho⟩ →

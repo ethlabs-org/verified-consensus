@@ -64,7 +64,7 @@ wait `A.signGap`; `release_final_delivery`), with its
 slack, its anchor run and its three anchor steps, on the setup's signing calendar, at the FG
 delay `Δ_F,p + R·Δ` and release hold `R·Δ` of the release gap `R = A.releaseGap`
 (`hsSharedUpTo_at`). -/
-theorem final_window_extract_at [S.Stock]
+theorem final_window_extract_at
     (Q : FinalQueryAt S A V) :
     ∃ W : FinalWindowDataAt S A V Q,
         Q.trace.time (W.cut 3) + Q.params.Δ ≤ Q.deadline ∧
