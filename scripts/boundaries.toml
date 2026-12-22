@@ -4424,7 +4424,8 @@ about = "proofs about every mechanism"
 name = "Instances.Goldilocks.Lemmas.DynastyRule"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule"]
 sorry = true
-allow = ["Dynamic.Spec",
+allow = ["Proofs.RegimesRealizable",
+         "Dynamic.Spec",
          "Dynamic.Statements",
          "Instances.Goldilocks.Dynasty.Spec",
          "Instances.Goldilocks.Dynasty.AsChainShape",

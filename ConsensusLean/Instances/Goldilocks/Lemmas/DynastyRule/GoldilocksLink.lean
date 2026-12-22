@@ -4,7 +4,8 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Effective
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Requests
 public import ConsensusLean.Instances.Goldilocks.DynastyRule.Headline
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Defs
-import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
+public import ConsensusLean.Lemmas.Model.Causal
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Endpoint.Outputs
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Endpoint.Accountable
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.NoColl
@@ -53,22 +54,32 @@ private theorem host_heq {F G : ProtocolFamily schema} (e : F = G)
       (fun pub hn => (⟨P pub hn, A pub hn, n₂ pub hn, t₂ pub hn⟩ : Host G pub)) := by
   subst e; cases hn; cases ht; rfl
 
+/-- What holds of the compiled shape, its leaders and its node holds of `goldilocksFamily`. -/
+theorem of_compiled_led (S : Setup)
+    {p : ∀ F : ProtocolFamily schema, Leaders F → (∀ pub : Public, 1 ≤ pub.n → Host F pub) → Prop}
+    (h : p (compiled (goldilocks S)) (shapeLeaders S) (compiledHost S)) :
+    p (goldilocksFamily S) (goldilocksLeaders S) (goldilocksHost S) := by
+  have e := goldilocksFamily_eq S
+  have hl := leaders_heq S
+  have hh : HEq (goldilocksHost S) (compiledHost S) :=
+    host_heq e (P := fun pub hn => (S.params pub hn).toParams)
+      (A := fun pub hn => goldilocksNode (S.params pub hn)) HEq.rfl HEq.rfl
+  revert hl hh
+  generalize goldilocksHost S = N
+  generalize goldilocksLeaders S = L
+  revert L N
+  rw [e]
+  intro L N hl hh
+  cases hl
+  cases hh
+  exact h
+
 /-- What holds of the compiled shape and its node holds of `goldilocksFamily` and its node. -/
 theorem of_compiled (S : Setup)
     {p : ∀ F : ProtocolFamily schema, (∀ pub : Public, 1 ≤ pub.n → Host F pub) → Prop}
     (h : p (compiled (goldilocks S)) (compiledHost S)) :
-    p (goldilocksFamily S) (goldilocksHost S) := by
-  have e := goldilocksFamily_eq S
-  have hh : HEq (goldilocksHost S) (compiledHost S) :=
-    host_heq e (P := fun pub hn => (S.params pub hn).toParams)
-      (A := fun pub hn => goldilocksNode (S.params pub hn)) HEq.rfl HEq.rfl
-  revert hh
-  generalize goldilocksHost S = N
-  revert N
-  rw [e]
-  intro N hh
-  cases hh
-  exact h
+    p (goldilocksFamily S) (goldilocksHost S) :=
+  of_compiled_led S (p := fun F _ N => p F N) h
 
 variable {S : Setup} {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
 
@@ -318,6 +329,50 @@ private theorem compiled_included (rho : Model.Run (compiled (goldilocks S)) E)
     dsimp only [Time] at *
     omega
 
+/-- The transactions of a held chain are in the inputs of held blocks. -/
+private theorem chain_held {sp : AC.ACParams} {acp₀ : AC.Payload sp.n}
+    {st : Store sp.toParams (AC.Payload sp.n)} (hr : st.Reachable acp₀) (fuel : Nat) :
+    ∀ B ∈ st.tree, B.slot < fuel → ∀ x ∈ txs (st.σ B.root).chain,
+      ∃ B' ∈ st.tree, B'.root ≠ sp.genesisRoot ∧ x ∈ Blocks.decodeTxs B'.input := by
+  obtain ⟨-, coh, g, -⟩ := Store.accepted_tree _ _ _ _ hr
+  induction fuel with
+  | zero => intro B _ h; exact absurd h (Nat.not_lt_zero _)
+  | succ fuel ih =>
+    intro B hB hs x hx
+    by_cases hg : B.root = sp.genesisRoot
+    · rw [hg, hr.σ_genesis] at hx
+      cases hx
+    · obtain ⟨A, hA, hp, e⟩ := held_snoc hr hB fun h => hg (congrArg Block.root h)
+      have hlt := coh.2 A hA B hB hp
+      rw [e] at hx
+      unfold txs at hx
+      rw [List.flatMap_append] at hx
+      rcases List.mem_append.1 hx with hx | hx
+      · exact ih A hA (by omega) x hx
+      · exact ⟨B, hB, hg, by simpa [Block.fgView] using hx⟩
+
+/-- On a causal run with the eager relay, every transaction of an accepted chain was submitted. -/
+theorem compiled_submitted (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ (pubOf E).n)
+    (hv : rho.ExecutionValid) (hc : rho.Causal)
+    (hrel : rho.relay = eagerRelay E rho.faultyAt rho.submit) {v : V} {i : Nat}
+    (hi : HonestCut rho v i) {c} (ha : Accepted (nodeAt (compiledHost S (pubOf E) hn) rho v i) c) :
+    ∀ x ∈ txs c, ∃ w t, x ∈ rho.submit w t := by
+  obtain ⟨B, hB, -, rfl⟩ := ha
+  intro x hx
+  have hs := simTraceAt_state_all S rho hn hv v i hi.1
+  rw [stateAt_eq] at hs
+  have hr := (held_tree_at S rho hn hv hi.1 hi.2).1
+  rw [← hs] at hr
+  obtain ⟨B', hB', hg, hx⟩ := chain_held hr _ B hB (Nat.lt_succ_self _) x hx
+  have hB' : B' ∈ ((simTraceAt S rho hn).state (rho.ownKey v) (cutMap S rho hn i)).fg.tree := by
+    rw [← hs]; exact hB'
+  obtain ⟨j, t, hsend, ho⟩ := rho.released_of_causal hc ⟨v, i, hi.1, hi.2,
+    held_in_view_at S rho hn hv hi.1 hi.2 hB' hg⟩ rfl
+  obtain ⟨-, hin⟩ := released_block rho hv ⟨j, hsend, ho⟩
+  change B'.input = _ at hin
+  rw [hin, Blocks.decode_encodeTxs] at hx
+  exact mempool_submitted_of_eager rho hrel hx
+
 /-- **An honest proposer makes up no transaction** (`SetCorrect.included`): a block of an honest
 proposer carries only what the proposer's own inbox gave it by the start of the block's slot. -/
 theorem goldilocks_included (S : Setup) (E : Env V) (hn : 1 ≤ (pubOf E).n)
@@ -334,32 +389,48 @@ theorem goldilocks_included (S : Setup) (E : Env V) (hn : 1 ≤ (pubOf E).n)
             ∃ s, 0 ≤ s ∧ s ≤ (N (pubOf E) hn).P.slotTime B.slot ∧ x ∈ rho.inbox (rho.key k) s)
     (fun rho hv => compiled_included rho hn hv) rho hv
 
-private theorem compiled_headFacts (rho : Model.Run (compiled (goldilocks (withDynasties S))) E)
+/-- The head of a node is a block that it holds, above its finalized block. -/
+theorem compiled_head (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ (pubOf E).n)
+    (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) {v : V} {j : Nat} (h : HonestCut rho v j) :
+    let N := compiledHost S (pubOf E) hn
+    ∃ B ∈ (nodeAt N rho v j).fg.tree,
+      B.root = (N.A.head (nodeAt N rho v j).ac (nodeAt N rho v j).fg.toFrame
+        (N.now (rho.stateBefore j v).st)).root ∧
+      (nodeAt N rho v j).fg.Anc (nodeAt N rho v j).fg.F B := by
+  let st := ((rho.stateBefore j v).st.1 hn).node
+  have hr : st.fg.Reachable _ := ((compiled_link rho hn hv hc).holds hv h).1
+  have hm : AC.acHead _ st.ac st.fg.toFrame ((rho.stateBefore j v).st.1 hn).now ∈
+      st.fg.toFrame.tree :=
+    AC.getHead_mem (Store.frame_realization _ _ _ _ hr) (T := st.fg.toFrame.viableTree
+      st.fg.toFrame.tree) (fun _ hx => hx.1) _ _ _ _
+  exact ⟨_, hm.1, rfl, hm.2⟩
+
+/-- A node holds no block before the block's slot starts. -/
+theorem compiled_starts (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ (pubOf E).n)
+    (hv : rho.ExecutionValid) {v : V} {j : Nat} (h : HonestCut rho v j) :
+    let N := compiledHost S (pubOf E) hn
+    ∀ B ∈ (nodeAt N rho v j).fg.tree, N.P.slotTime B.slot ≤ rho.cutTime j := by
+  intro N B hB
+  have hs := simTraceAt_state_all _ rho hn hv v j h.1
+  rw [stateAt_eq] at hs
+  change B ∈ ((rho.stateBefore j v).st.1 hn).node.fg.tree at hB
+  rw [hs] at hB
+  obtain ⟨hrun, hy, he⟩ := prefix_reader_at _ rho hn hv h.1 h.2
+  rw [← he] at hB
+  rcases Compose.tree_cases hrun.toLocalRun hy hB with rfl | ⟨k, hk, hacc⟩
+  · exact (Params.slotTime_zero _).trans_le (cutTime_bounds _ rho hv h.1).1
+  · have hl := (hrun.cutLaw _ hy k _ hacc).1
+    have ht := cutMap_time_le _ rho hn hv h.1 k hk
+    refine ((Params.slotTime_strictMono _).monotone hl).trans (le_trans ?_ ht)
+    exact Nat.findGreatest_spec (P := fun s => Params.slotTime _ s ≤ _) (Nat.zero_le _)
+      ((Params.slotTime_zero _).trans_le
+        ((simTraceAt_goldilocksRun _ rho hn hv).time_nonneg k))
+
+theorem compiled_headFacts (rho : Model.Run (compiled (goldilocks (withDynasties S))) E)
     (hn : 1 ≤ (pubOf E).n) (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) :
-    HeadFacts (compiledHost (withDynasties S) (pubOf E) hn) rho := by
-  have L := compiled_link rho hn hv hc
-  refine L.headFacts hv (dynasty.quorum_rule _ _).symm (fun v j h => ?_) fun v j h B hB => ?_
-  · let st := ((rho.stateBefore j v).st.1 hn).node
-    have hr : st.fg.Reachable _ := (L.holds hv h).1
-    have hm : AC.acHead _ st.ac st.fg.toFrame ((rho.stateBefore j v).st.1 hn).now ∈
-        st.fg.toFrame.tree :=
-      AC.getHead_mem (Store.frame_realization _ _ _ _ hr) (T := st.fg.toFrame.viableTree
-        st.fg.toFrame.tree) (fun _ hx => hx.1) _ _ _ _
-    exact ⟨_, hm.1, rfl, hm.2⟩
-  · have hs := simTraceAt_state_all _ rho hn hv v j h.1
-    rw [stateAt_eq] at hs
-    change B ∈ ((rho.stateBefore j v).st.1 hn).node.fg.tree at hB
-    rw [hs] at hB
-    obtain ⟨hrun, hy, he⟩ := prefix_reader_at _ rho hn hv h.1 h.2
-    rw [← he] at hB
-    rcases Compose.tree_cases hrun.toLocalRun hy hB with rfl | ⟨k, hk, hacc⟩
-    · exact (Params.slotTime_zero _).trans_le (cutTime_bounds _ rho hv h.1).1
-    · have hl := (hrun.cutLaw _ hy k _ hacc).1
-      have ht := cutMap_time_le _ rho hn hv h.1 k hk
-      refine ((Params.slotTime_strictMono _).monotone hl).trans (le_trans ?_ ht)
-      exact Nat.findGreatest_spec (P := fun s => Params.slotTime _ s ≤ _) (Nat.zero_le _)
-        ((Params.slotTime_zero _).trans_le
-          ((simTraceAt_goldilocksRun _ rho hn hv).time_nonneg k))
+    HeadFacts (compiledHost (withDynasties S) (pubOf E) hn) rho :=
+  (compiled_link rho hn hv hc).headFacts hv (dynasty.quorum_rule _ _).symm
+    (fun _ _ h => compiled_head rho hn hv hc h) fun _ _ h => compiled_starts rho hn hv h
 
 /-- **Goldilocks with dynasties: heads extend the finalized block, and no block is held before its
 slot**, on every valid run without a hash collision. -/
