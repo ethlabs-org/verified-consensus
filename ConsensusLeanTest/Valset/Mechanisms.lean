@@ -156,8 +156,8 @@ theorem six_after_exits :
 
 /-- **The six-validator run is covered.** Only the keys `0` and `1` ever turn faulty, `W` after an
 honest node finalized a block whose tables all apply both exits, and there are no other requests.
-Then the bound on the active set holds, so with recent checkpoints the healthy premise does, although
-a third of all validators are faulty at the end. -/
+Then the bound on the active set holds, so with recent checkpoints the healthy premise does,
+although a third of all validators are faulty at the end. -/
 theorem six_covered {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V]
     [DecidableEq V] {E : Env V} {K : Advert} {M : Mechanism} {N : Host F (pubOf E)}
     {rho : Run F E} {W : Time} (hv : rho.ExecutionValid) (hW : 0 < W) (hM : M.Forward)

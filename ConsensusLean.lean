@@ -1263,6 +1263,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Captures
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Certs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Conflict
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Counted
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Effective
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.GoldilocksLink
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Held
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Link
@@ -2011,6 +2012,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.VoteQueueStam
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.VoteRoleSize
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Active
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Count
+public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Requests
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Runs
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Committee
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.CommitteeRun

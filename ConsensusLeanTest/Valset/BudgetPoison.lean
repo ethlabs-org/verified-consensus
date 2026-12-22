@@ -54,6 +54,7 @@ variable {S : WSystem V} {I : Interface S} {bad : S.Run → V → Nat → Prop}
 def Good (S : WSystem V) (bad : S.Run → V → Nat → Prop) (r : S.Run) : Prop :=
   ∀ v i, i ≤ (S.trace r).cuts → (S.pt r).HonestAt v ((S.trace r).cutTime i) → ¬ bad r v i
 
+omit [DecidableEq V] in
 /-- **The budget is false on every run that is not good.** -/
 theorem poisoned_budget_false (g : S.schema.Id) {r : S.Run} (h : ¬ Good S bad r) :
     ¬ FGObservationBudget (system S bad) (interface I bad) r := by
@@ -62,6 +63,7 @@ theorem poisoned_budget_false (g : S.schema.Id) {r : S.Run} (h : ¬ Good S bad r
   have h0 := (hB.2 v i hi hh _ (Or.inr ⟨g, Or.inr ⟨hb, rfl⟩⟩)).1
   simp [total, mass, zero] at h0
 
+omit [DecidableEq V] in
 /-- The poisoned budget implies the original one. -/
 theorem budget_of_poisoned {r : S.Run}
     (h : FGObservationBudget (system S bad) (interface I bad) r) : FGObservationBudget S I r :=

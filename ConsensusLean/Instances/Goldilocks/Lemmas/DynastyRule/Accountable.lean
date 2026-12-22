@@ -39,6 +39,7 @@ theorem weightIn_total (rho : Run F E) {n : Nat} (hn : n = Fintype.card V) (H : 
   subst hn
   exact (Equiv.sum_comp rho.key.symm (Valset.weightsOf (Fintype.card V) H)).symm
 
+omit [DecidableEq V] in
 /-- The weight of some keys is at most that of a set with their validators. -/
 theorem weightIn_mass (rho : Run F E) {n : Nat} (hn : n = Fintype.card V) (H : List Tx)
     {S : Finset (Fin n)} {X : Finset V} (h : ∀ v ∈ S, rho.key (Fin.cast hn v) ∈ X) :

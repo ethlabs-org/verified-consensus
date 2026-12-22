@@ -159,6 +159,24 @@ theorem dynasty_run_of {gp : FGParams} {c : List (FGBlock gp.n)} {p : ChainState
     exacts [Or.inl rfl, Or.inr rfl]
   · rw [h] at h1; exact absurd h1 (by simp)
 
+/-- The written-out tables accept what the mechanism accepts. -/
+theorem run_of_dynasty {gp : FGParams} {c : List (FGBlock gp.n)} (h : dynasty.run gp c ≠ none) :
+    ∃ p, run gp c = some p := by
+  rcases run_rel gp c with ⟨σ, T, t, h1, -, -⟩ | ⟨-, h2⟩
+  · exact ⟨_, h1⟩
+  · exact absurd h2 h
+
+/-- The tables of the mechanism are the requests of the installed tables. -/
+theorem dynasty_tables_of {gp : FGParams} {c : List (FGBlock gp.n)} {p : ChainState gp.n × Tables}
+    (h : run gp c = some p) : dynasty.tables gp c = p.2.installed.map fun T =>
+      T.requests.filter fun x => (Valset.Request.decode gp.n x).isSome := by
+  rcases run_rel gp c with ⟨σ, T, t, h1, h2, R⟩ | ⟨h1, -⟩
+  · obtain rfl := Option.some.inj (h.symm.trans h1)
+    unfold Mechanism.tables
+    rw [h2]
+    exact R.tables
+  · rw [h] at h1; exact absurd h1 (by simp)
+
 /-- Transactions that are not requests do not change weights. -/
 theorem weightsOf_filter (n : Nat) (H : List Tx) :
     Valset.weightsOf n (H.filter fun x => (Valset.Request.decode n x).isSome) =

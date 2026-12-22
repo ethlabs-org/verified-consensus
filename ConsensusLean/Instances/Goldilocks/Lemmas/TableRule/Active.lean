@@ -11,7 +11,8 @@ public section
 
 The derivation goes event by event. While the bound held so far, finalized chains agree
 (`FinalFacts.agree`), so a node with a recent checkpoint is ahead of everything that was finalized
-`W` earlier. The tables of a new block on top of it are then still active, or left less than `W` ago. -/
+`W` earlier. The tables of a new block on top of it are then still active, or left less than
+`W` ago. -/
 
 namespace Consensus.Goldilocks.TableRule
 open Model FG
@@ -67,6 +68,7 @@ section Run
 variable {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V] [DecidableEq V]
   {E : Env V} {K : Advert} {M : Mechanism} {N : Host F (pubOf E)} {rho : Run F E}
 
+omit [DecidableEq V] in
 /-- No table of a chain is superseded by a finalized chain that it extends. -/
 theorem not_superseded_of_prefix (hM : M.Forward) {f c : List (FGBlock N.P.n)} (hc : f <+: c)
     (ha : M.run N.P.fg f ≠ none) {H : List Tx} (hH : H ∈ tablesOf M N c) :
@@ -141,8 +143,8 @@ theorem stale_not_recent {W : Time} {v u : V} {i k : Nat} {c : List (FGBlock N.P
 end Run
 
 /-- **The claims in users' terms.** On every valid run of a correct protocol, the healthy rows hold
-if the active set, with those that left it less than `W` ago, always has less than `β` of faults, and
-checkpoints are recent. -/
+if the active set, with those that left it less than `W` ago, always has less than `β` of faults,
+and checkpoints are recent. -/
 theorem Correct.with_checkpoints {O : OutputSchema} {F : ProtocolFamily O} {L : Leaders F}
     {K : Advert} {M : Mechanism} {D : K.Idx → Nat → Nat}
     {N : ∀ pub : Public, 1 ≤ pub.n → Host F pub} (H : Correct L K M D N) {V : Type} [Fintype V]

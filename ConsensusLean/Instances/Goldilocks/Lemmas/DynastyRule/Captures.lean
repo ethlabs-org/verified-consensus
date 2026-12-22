@@ -7,7 +7,8 @@ public section
 /-! # What the dynasty tables apply
 
 Each table applies a prefix of the chain's requests, captured at one block (`capture_prefix`,
-`capture_of`), and three rotations install every earlier request (`installed_of_three_rotations`). -/
+`capture_of`), and three rotations install every earlier request
+(`installed_of_three_rotations`). -/
 
 namespace Consensus.Goldilocks.DynastyRule
 open FG TableRule
@@ -121,7 +122,9 @@ theorem capture_of {c : List (FGBlock gp.n)} {p : ChainState gp.n × Tables}
     (h : run gp c = some p) : p.2.previous.Of gp.genesis c ∧ p.2.current.Of gp.genesis c ∧
       p.2.next.Of gp.genesis c := by
   induction c using List.reverseRecOn generalizing p with
-  | nil => rw [run_nil] at h; cases h; exact ⟨Or.inl ⟨rfl, rfl⟩, Or.inl ⟨rfl, rfl⟩, Or.inl ⟨rfl, rfl⟩⟩
+  | nil =>
+    rw [run_nil] at h; cases h
+    exact ⟨Or.inl ⟨rfl, rfl⟩, Or.inl ⟨rfl, rfl⟩, Or.inl ⟨rfl, rfl⟩⟩
   | append_singleton c B ih =>
     obtain ⟨q, hq, -, hT⟩ := run_some_snoc gp h
     have up : ∀ {C : Capture}, C.Of gp.genesis c → C.Of gp.genesis (c ++ [B]) := fun hC =>

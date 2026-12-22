@@ -1,5 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Link
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Effective
+public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Requests
 public import ConsensusLean.Instances.Goldilocks.DynastyRule.Headline
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Defs
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
@@ -11,12 +13,14 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.State
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.FGProjection
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.GoldilocksAC
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Honest
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Chains
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.EngineSteps
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Trace
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Transport
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Shape.Payload
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import Mathlib.Tactic.Ring
 
@@ -329,6 +333,52 @@ theorem goldilocks_included (S : Setup) (E : Env V) (hn : 1 ≤ (pubOf E).n)
           rho.point.HonestAt (rho.key k) (rho.cutTime i) → ∀ x ∈ Blocks.decodeTxs B.input,
             ∃ s, 0 ≤ s ∧ s ≤ (N (pubOf E) hn).P.slotTime B.slot ∧ x ∈ rho.inbox (rho.key k) s)
     (fun rho hv => compiled_included rho hn hv) rho hv
+
+private theorem compiled_headFacts (rho : Model.Run (compiled (goldilocks (withDynasties S))) E)
+    (hn : 1 ≤ (pubOf E).n) (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) :
+    HeadFacts (compiledHost (withDynasties S) (pubOf E) hn) rho := by
+  have L := compiled_link rho hn hv hc
+  refine L.headFacts hv (dynasty.quorum_rule _ _).symm (fun v j h => ?_) fun v j h B hB => ?_
+  · let st := ((rho.stateBefore j v).st.1 hn).node
+    have hr : st.fg.Reachable _ := (L.holds hv h).1
+    have hm : AC.acHead _ st.ac st.fg.toFrame ((rho.stateBefore j v).st.1 hn).now ∈
+        st.fg.toFrame.tree :=
+      AC.getHead_mem (Store.frame_realization _ _ _ _ hr) (T := st.fg.toFrame.viableTree
+        st.fg.toFrame.tree) (fun _ hx => hx.1) _ _ _ _
+    exact ⟨_, hm.1, rfl, hm.2⟩
+  · have hs := simTraceAt_state_all _ rho hn hv v j h.1
+    rw [stateAt_eq] at hs
+    change B ∈ ((rho.stateBefore j v).st.1 hn).node.fg.tree at hB
+    rw [hs] at hB
+    obtain ⟨hrun, hy, he⟩ := prefix_reader_at _ rho hn hv h.1 h.2
+    rw [← he] at hB
+    rcases Compose.tree_cases hrun.toLocalRun hy hB with rfl | ⟨k, hk, hacc⟩
+    · exact (Params.slotTime_zero _).trans_le (cutTime_bounds _ rho hv h.1).1
+    · have hl := (hrun.cutLaw _ hy k _ hacc).1
+      have ht := cutMap_time_le _ rho hn hv h.1 k hk
+      refine ((Params.slotTime_strictMono _).monotone hl).trans (le_trans ?_ ht)
+      exact Nat.findGreatest_spec (P := fun s => Params.slotTime _ s ≤ _) (Nat.zero_le _)
+        ((Params.slotTime_zero _).trans_le
+          ((simTraceAt_goldilocksRun _ rho hn hv).time_nonneg k))
+
+/-- **Goldilocks with dynasties: heads extend the finalized block, and no block is held before its
+slot**, on every valid run without a hash collision. -/
+theorem goldilocks_headFacts (S : Setup) (E : Env V) (hn : 1 ≤ (pubOf E).n)
+    (rho : Model.Run (goldilocksFamily (withDynasties S)) E) (hv : rho.ExecutionValid)
+    (hc : ¬ rho.HashCollision) : HeadFacts (goldilocksHost (withDynasties S) (pubOf E) hn) rho :=
+  of_compiled (withDynasties S) (p := fun F N => ∀ rho : Model.Run F E, rho.ExecutionValid →
+      ¬ rho.HashCollision → HeadFacts (N (pubOf E) hn) rho)
+    (fun rho hv hc => compiled_headFacts rho hn hv hc) rho hv hc
+
+/-- **`requested` for Goldilocks with dynasties**, from the live row at the final output. -/
+theorem goldilocks_requested (S : Setup) (E : Env V) (hn : 1 ≤ (pubOf E).n) {K : Advert}
+    (hα : K.params.α ≤ 1 / 3) (rho : Model.Run (goldilocksFamily (withDynasties S)) E)
+    (hv : rho.ExecutionValid) {g : schema.Id} (hg : schema.output .final = some g) {i : K.Idx}
+    {gst : Time} (row : (reads rho).TxLive (delays rho K.params.catchUp) g
+      (healFrom K rho .final i gst) (delays rho (K.params.latency .final i)) ∨ rho.HashCollision) :
+    Requested K (goldilocksHost (withDynasties S) (pubOf E) hn) rho i gst ∨ rho.HashCollision :=
+  (goldilocks_shared_accountable (K := K) S E hn hα rho hv hg).elim
+    (fun h => row.imp_left (requested_of_live rfl h.2)) Or.inr
 
 end Consensus.Goldilocks.DynastyRule
 end
