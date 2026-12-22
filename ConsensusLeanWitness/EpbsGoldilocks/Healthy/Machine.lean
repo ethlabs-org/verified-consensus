@@ -101,7 +101,7 @@ theorem ingest_bad (S : Sym) (rc : List (Family.ReleaseCheck N)) {o : Obj}
     (hw : fwdB o.msg = false) (hn : o ∉ S.seen)
     (hfu : ¬ futC S o) (hi : ∀ i, o.msg ≠ .item i)
     (hb : ∀ m, o.msg = .data (.ac m) → ¬ (Wire.authentic o m ∧ o.carried = []))
-    (hf : ∀ a, o.msg = .data (.fg a) → 
+    (hf : ∀ a, o.msg = .data (.fg a) →
       ¬ (o.auth = .signed a.val .fg ∧ a.WellFormed ∧ o.carried = []))
     (ds : List (Wire.Item N × Nat)) :
     Family.ingest (S.loc rc) o ds = (seeS S o).loc rc := by

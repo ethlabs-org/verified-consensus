@@ -182,7 +182,7 @@ noncomputable def actN (S : Sym) : PH.Duty →
     let r := proposalC spH (eraseState S.ac) S.c S.F S.hr S.time
     match r.2 with
     | none => ({S with ac := r.1}, [], [])
-    | some (d, h) => ({S with ac := r.1}, [], 
+    | some (d, h) => ({S with ac := r.1}, [],
       [(.item (propItem S s d h), carriedC S.key (propItem S s d h) (propEnv S h d.head))])
 
 def NotPropose : PH.Duty → Prop
