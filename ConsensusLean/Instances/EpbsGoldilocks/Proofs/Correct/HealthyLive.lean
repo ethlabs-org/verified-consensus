@@ -1,4 +1,8 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockStatements
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeldHeight
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.FinalHeight
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Liveness
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Safety
@@ -19,6 +23,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open Blocks Model
 
@@ -50,8 +56,8 @@ open Goldilocks FGProjection.RunCuts in
 /-- The fourth acceptance covers the fixed first anchor at every later ready
 read, using the reader's actual deadline call and the drained horizon. -/
 private theorem final_read_of_window [ep.Stock] {r : (epbsSystem ep V).Run} {g a z T : Time}
-    {u i j : Nat} {y : V} {A D : Beacon (Fintype.card V)} (run : HealthyRun r g)
-    (dr : DrainedAt ep r g a u z) (prop : HonestProposal r i D)
+    {u i j : Nat} {y : V} {A D : Beacon (Fintype.card V)} (run : RunHealthy r g)
+    (dr : DrainedFrom r g rh a u z) (prop : HonestProposal r i D)
     (accept : AcceptAt r (r.2.key D.proposer) i D)
     (hstart : max g 0 ≤ slotStart r D.slot) (hgen : D.root ≠ ep.genesisRoot)
     (span : D.slot ≤ A.slot + ep.timeout)
@@ -69,9 +75,9 @@ private theorem final_read_of_window [ep.Stock] {r : (epbsSystem ep V).Run} {g a
     fun hf => prop.2 (r.2.faultyAt_mono (hi ▸ le_add_of_nonneg_right r.1.ΔAC_pos.le) hf)
   have hn : 0 < (pubOf r.1).n := Fin.pos D.proposer
   have hnorm := final_relay_deadline_eq r dr run call hy hz (hi.symm ▸ hstart) (hi.symm ▸ ht)
-  exact finalized_window_onChain hn run.1 dr.2.2.2.1.1 accept hx
+  exact finalized_window_onChain hn run.clean dr.reset.net accept hx
     ((le_max_left g 0).trans (hi.symm ▸ hstart)) call hz hT (hi.symm ▸ ht) hnorm ready
-    ((healthy_quorumFacts run.1 run.2.2 hn).agree.mono ready.2.1) hgen hanc hheight span
+    ((run.healthy.quorum hn).agree.mono ready.2.1) hgen hanc hheight span
 
 open Goldilocks in
 /-- A released anchor that the proposer accepted is not the genesis block. -/
@@ -91,8 +97,8 @@ open Goldilocks in
 The fourth proposal only needs one further AC delay, not its own close. -/
 private theorem final_read_of_fixed_steps [ep.Stock] {r : (epbsSystem ep V).Run} {g a z T : Time}
     {i j k l p q s : Nat} {A B C D : Beacon (Fintype.card V)}
-    (run : HealthyRun r g)
-    (dr : DrainedAt ep r g a A.slot z) (transfer : ShortHorizonParentTransfer r g a z)
+    (run : RunHealthy r g)
+    (dr : DrainedFrom r g rh a A.slot z) (transfer : ShortHorizonParentTransfer r g rh a z)
     (hA : HonestProposal r i A) (hB : HonestProposal r j B)
     (hC : HonestProposal r k C) (hD : HonestProposal r l D)
     (hAB : A.slot + 2 ≤ B.slot) (hBC : B.slot + 2 ≤ C.slot) (hgap : C.slot + 2 ≤ D.slot)
@@ -127,12 +133,12 @@ private theorem final_read_of_fixed_steps [ep.Stock] {r : (epbsSystem ep V).Run}
 /-- Later readiness implies honesty, not earlier readiness. Healthy participation
 supplies the awake tick at the exact earlier relay time. -/
 private theorem final_relay_call {r : (epbsSystem ep V).Run} {g t T : Time} {y : V}
-    (run : HealthyRun r g) (ht : max g 0 ≤ t) (hT : t ≤ T) (ready : ReadyRead ep r y T) :
+    (run : RunHealthy r g) (ht : max g 0 ≤ t) (hT : t ≤ T) (ready : ReadyRead ep r y T) :
     ∃ j, IsCall r y j ∧ evtTime r j = t := by
-  have hv : r.2.ExecutionValid := run.1.1
+  have hv : r.2.ExecutionValid := run.clean.1
   have hy : r.2.point.HonestAt y t := fun bad => ready.2.2.1 (r.2.faultyAt_mono hT bad)
   have hhor := hT.trans ready.2.1
-  have haw := run.2.2.2.1.2 y t ht hhor hy
+  have haw := run.healthy.awake y t ht hhor hy
   obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp
     (hv.tick_total y t ((le_max_right g 0).trans ht) hhor hy haw)
   have hsel : r.2.ownKey y ∈ r.2.sel (.localDuty : Role) := by
@@ -149,8 +155,8 @@ open Goldilocks in
 adjacent close/acceptance evidence. -/
 private theorem finalized_of_anchor_steps [ep.Stock] {r : (epbsSystem ep V).Run} {g T : Time}
     {X : ℕ+}
-    (reset : ResetHealBudgetSupply ep V) (htimeout : 3 * ep.fgSlots ≤ ep.timeout)
-    (run : HealthyRun r g)
+    (reset : AnyRule.ResetHealBudgetSupply ep V) (htimeout : 3 * ep.fgSlots ≤ ep.timeout)
+    (run : RunHealthy r g)
     (hp : let S := epbsSystem ep V; let K := epbsContract ep
       S.prog (epbsProgress ep V) K .final X (S.ready K g r) r.2.horizon r)
     {s : Nat} (hs : 0 < s)
@@ -160,9 +166,9 @@ private theorem finalized_of_anchor_steps [ep.Stock] {r : (epbsSystem ep V).Run}
       Blocks.HonestReadyIn r.2.point r.2.key (fun u => r.2.sel (.proposer u))
         (s + j) ((epbsSystem ep V).cDur (epbsContract ep) r) (slotStart r (s + j)) r.1.ΔAC)
     (hT : slotStart r (s + 3 * ep.fgSlots) + r.1.ΔAC ≤ T) (hhor : T ≤ r.2.horizon)
-    (seed : ∀ a, FinalAnchorSeed r g a T)
-    (transfer : ∀ a, ShortHorizonParentTransfer r g a T)
-    (proposal : FinalProposalRows r) (rows : ∀ a, FinalCloseRows r g a T) :
+    (seed : ∀ rh a, FinalAnchorSeed r g rh a T)
+    (transfer : ∀ rh a, ShortHorizonParentTransfer r g rh a T)
+    (proposal : FinalProposalRows r) (rows : ∀ rh a, FinalCloseRows r g rh a T) :
     ∃ i A, Proposed ep r i A ∧ A.slot = s ∧ A.root ≠ ep.genesisRoot ∧
       ReadyRead ep r (r.2.key A.proposer) (slotStart r s) ∧
       ∀ y, ReadyRead ep r y T → ∃ status, OnChain ep r .finalized y T (eraseBlock A) status := by
@@ -172,7 +178,7 @@ private theorem finalized_of_anchor_steps [ep.Stock] {r : (epbsSystem ep V).Run}
       ∃ i B, HonestProposal r i B ∧ B.slot = s + j ∧
         ReadyRead ep r (r.2.key B.proposer) (slotStart r B.slot) := by
     have hjle : j ≤ 3 * ep.fgSlots := by simp at hj; omega
-    exact final_anchor_of_ready run.1 (by omega : 0 < s + j)
+    exact final_anchor_of_ready run.clean (by omega : 0 < s + j)
       ((add_le_add_left (mono (by omega : s + j ≤ s + 3 * ep.fgSlots)) _).trans (hT.trans hhor))
       (duties j hj)
   obtain ⟨i, A, ha, hAs, hAr⟩ := pick 0 (by simp)
@@ -186,14 +192,17 @@ private theorem finalized_of_anchor_steps [ep.Stock] {r : (epbsSystem ep V).Run}
   have hCD : C.slot + 2 ≤ D.slot := by omega
   have hAd : slotStart r (A.slot + 3 * ep.fgSlots) + r.1.ΔAC ≤ T := hAs ▸ hT
   have hDd : slotStart r D.slot + r.1.ΔAC ≤ T := hDs ▸ hT
+  have hbd := run.healthy.resetBound run.clean
+    ((resetCut_le_heal htimeout X .final).trans hpost.le) (hAs ▸ hAr).2.2.1
   obtain ⟨a, i₀, Q, hQ, hQpos, hQg, hQA, hQdr, hAdr⟩ :=
-    final_opening_before_anchor r reset htimeout run hp hpost hT hhor
+    final_opening_before_anchor r reset htimeout run hbd hp hpost hT hhor
   rw [← hAs] at hQA hAdr
-  have drained {u : Nat} (hu : A.slot ≤ u) : DrainedAt ep r g a u T :=
-    ⟨hAdr.1, le_trans hAdr.2.1 (sub_le_sub_right (mono hu) _), hAdr.2.2.1,
-      hAdr.2.2.2.1, hAdr.2.2.2.2.1.trans hu, hhor⟩
+  have drained {u : Nat} (hu : A.slot ≤ u) : DrainedFrom r g (heldHeight r g) a u T :=
+    { hAdr with
+      margin := le_trans hAdr.margin (sub_le_sub_right (mono hu) _)
+      drain := hAdr.drain.trans hu }
   have accepted {u : Nat} {E : Beacon (Fintype.card V)} (hE : HonestProposal r u E)
-      (hs : 0 < E.slot) := proposal_own_accept run.1.1 run.1.2 hE hs
+      (hs : 0 < E.slot) := proposal_own_accept run.clean.1 run.clean.2 hE hs
   obtain ⟨haa, _⟩ := accepted ha (by omega)
   obtain ⟨hba, p, eB, _, heB, _, hcB⟩ := accepted hb (by omega)
   obtain ⟨hca, q, eC, _, heC, _, hcC⟩ := accepted hc (by omega)
@@ -203,33 +212,34 @@ private theorem finalized_of_anchor_steps [ep.Stock] {r : (epbsSystem ep V).Run}
     unfold slotStart at hm hAd ⊢
     push_cast at hm hAd
     linarith only [hm, hAd, r.1.ΔAC_pos]
-  have hseed := (finalAnchorSeed_iff r g a T).mp (seed a)
+  have hseed := (finalAnchorSeed_iff r g a T).mp (seed _ a)
     i₀ Q i A run hQdr hQ hQpos hQg ha hQA hclose haa
   have bound {u : Nat} (hu : u ≤ D.slot) : slotStart r u ≤ T :=
     (mono hu).trans (by linarith only [hDd, r.1.ΔAC_pos])
   have ready {u : Nat} (hu : s ≤ u) : max g 0 + 4 * r.1.ΔAC ≤ slotStart r u :=
     hstart.trans (mono hu)
-  obtain ⟨h₁, hBs'⟩ := final_adjacent_step_of_suppliers r run hAdr (transfer a) proposal (rows a)
+  obtain ⟨h₁, hBs'⟩ := final_adjacent_step_of_suppliers r run hAdr (transfer _ a) proposal
+    (rows _ a)
     ha hb (by omega) (ready (by omega)) haa (bound (by omega)) hseed heB hcB
   obtain ⟨h₂, hCs'⟩ := final_adjacent_step_of_suppliers r run (drained hAB.le)
-    (transfer a) proposal (rows a) hb hc (by omega) (ready (by omega))
+    (transfer _ a) proposal (rows _ a) hb hc (by omega) (ready (by omega))
     hba (bound (by omega)) hBs' heC hcC
   obtain ⟨h₃, _⟩ := final_adjacent_step_of_suppliers r run (drained (by omega))
-    (transfer a) proposal (rows a) hc hd (by omega) (ready (by omega))
+    (transfer _ a) proposal (rows _ a) hc hd (by omega) (ready (by omega))
     hca (bound le_rfl) hCs' heD hcD
   have hDstart : max g 0 ≤ slotStart r D.slot := by
     have := ready (show s ≤ D.slot by omega)
     linarith only [this, r.1.ΔAC_pos]
   have hrelay := hDstart.trans (le_add_of_nonneg_right r.1.ΔAC_pos.le)
   refine ⟨i, A, ha.1, hAs, final_anchor_ne_genesis (hAs ▸ hs) haa, hAs ▸ hAr, ?_⟩
-  exact final_read_of_fixed_steps run hAdr (transfer a)
+  exact final_read_of_fixed_steps run hAdr (transfer _ a)
     ha hb hc hd (by omega) (by omega) hCD hDstart (by omega) hda
     heB heC heD hcB hcC hcD h₁ h₂ h₃ hDd hDd
     (fun _ hr => final_relay_call run hrelay hDd hr)
 
 set_option backward.isDefEq.respectTransparency false in
-theorem healthyLive_of_readPoint (htimeout : 3 * ep.fgSlots ≤ ep.timeout)
-    (reset : ResetHealBudgetSupply ep V) (healthy : HealthyReadPoint ep V)
+theorem healthyLive_of_readPoint [ep.Stock] (htimeout : 3 * ep.fgSlots ≤ ep.timeout)
+    (reset : AnyRule.ResetHealBudgetSupply ep V) (healthy : AnyRule.HealthyReadPoint ep V)
     (localRead : LocalReadPoint ep V) :
     HealthyLive ep V := by
   intro cap out hout X g r hv ⟨hs, hp⟩
@@ -238,7 +248,7 @@ theorem healthyLive_of_readPoint (htimeout : 3 * ep.fgSlots ≤ ep.timeout)
   · exact Or.inr hc
   left
   have clean : CleanRun r := ⟨hv, hc⟩
-  have run : HealthyRun r g := ⟨clean, ⟨_, relayed_of_valid hv⟩, hs⟩
+  have run : RunHealthy r g := runHealthy_of_healthy clean hs
   intro x t d hx hd hh v hv'
   let S := epbsSystem ep V
   let K := epbsContract ep
@@ -322,7 +332,9 @@ theorem healthyLive_of_readPoint (htimeout : 3 * ep.fgSlots ≤ ep.timeout)
     have hprogress : S.prog (epbsProgress ep V) K cap X (S.ready K g r) heal r :=
       (epbsProgress ep V).mono le_rfl hh' hp
     obtain ⟨a, _, _, _, hdrained, _, j, C, hC, hCs, _, _, hCb⟩ :=
-      reset r g cap X hcap htimeout run hprogress hh'
+      reset r g cap X hcap htimeout run _ (run.healthy.resetBound clean (v := v) (t := d)
+        ((resetCut_le_heal htimeout X cap).trans (by linarith [le_max_right t heal])) hvread.2.2.1)
+        hprogress hh'
     obtain ⟨i, B, hB, hpos, ht, hready, hmargin, hinput⟩ :=
       nonfinal_proposal_window r hcap X hv hp
         (hfirst.trans (le_add_of_nonneg_right hΔ.le)) hd hh
@@ -336,7 +348,7 @@ theorem healthyLive_of_readPoint (htimeout : 3 * ep.fgSlots ≤ ep.timeout)
       change slotStart r C.slot + 6*r.1.ΔAC + 2 ≤ heal at hCb
       linarith [le_max_right t heal]
     have hdr := hdrained B.slot d (hCs.trans hslot) (by linarith) hh
-    have he := healthy.proposal r g a i B d clean ⟨_, relayed_of_valid hv⟩ hB hready hdr
+    have he := healthy.proposal r g _ a i B d clean hB hready hdr
       (by linarith [le_max_right t heal]) v d hmargin le_rfl hvread
     obtain ⟨status, hm⟩ := confirmed_proposal_onChain localRead clean hB.1 hvread he
     apply tx_mem_readAt_of_onChain hpos hm
@@ -346,13 +358,14 @@ theorem healthyLive_of_readPoint (htimeout : 3 * ep.fgSlots ≤ ep.timeout)
 /-- **The `finalized` field of the healed read point from the anchor steps**: the post-heal
 four-anchor window's first proposal reaches every ready finalized read
 (`finalized_of_anchor_steps`), from the reset budget and the final anchor rows. -/
-theorem healthyReadPoint_finalized_of_anchor_steps [ep.Stock] (reset : ResetHealBudgetSupply ep V)
-    (seed : ∀ (r : (epbsSystem ep V).Run) g a z, FinalAnchorSeed r g a z)
-    (transfer : ∀ (r : (epbsSystem ep V).Run) g a z, ShortHorizonParentTransfer r g a z)
+theorem healthyReadPoint_finalized_of_anchor_steps [ep.Stock]
+    (reset : AnyRule.ResetHealBudgetSupply ep V)
+    (seed : ∀ (r : (epbsSystem ep V).Run) g rh a z, FinalAnchorSeed r g rh a z)
+    (transfer : ∀ (r : (epbsSystem ep V).Run) g rh a z, ShortHorizonParentTransfer r g rh a z)
     (proposal : ∀ (r : (epbsSystem ep V).Run), FinalProposalRows r)
-    (rows : ∀ (r : (epbsSystem ep V).Run) g a z, FinalCloseRows r g a z) :
+    (rows : ∀ (r : (epbsSystem ep V).Run) g rh a z, FinalCloseRows r g rh a z) :
     ∀ (r : (epbsSystem ep V).Run) g (X : ℕ+), 3 * ep.fgSlots ≤ ep.timeout →
-      HealthyRun r g →
+      RunHealthy r g →
       let S := epbsSystem ep V
       let K := epbsContract ep
       S.prog (epbsProgress ep V) K .final X (S.ready K g r) r.2.horizon r →
@@ -375,19 +388,19 @@ theorem healthyReadPoint_finalized_of_anchor_steps [ep.Stock] (reset : ResetHeal
       exact_mod_cast (show 4 ≤ 40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75 by omega)
     exact (add_le_add_right (mul_le_mul_of_nonneg_right hbudget r.1.ΔAC_pos.le) _).trans hpost.le
   exact finalized_of_anchor_steps reset htimeout' run hp hs hpost hstart duties hT hhor
-    (fun a => seed r g a T) (fun a => transfer r g a T)
-    (proposal r) (fun a => rows r g a T)
+    (fun rh a => seed r g rh a T) (fun rh a => transfer r g rh a T)
+    (proposal r) (fun rh a => rows r g rh a T)
 
 
 /-- Assemble healthy liveness without assuming the finalized reader field.
 Only the nonfinal proposal field of `healthy` is used. -/
 theorem healthyLive_of_anchor_steps [ep.Stock] (htimeout : 3 * ep.fgSlots ≤ ep.timeout)
-    (reset : ResetHealBudgetSupply ep V)
-    (healthy : HealthyReadPoint ep V) (localRead : LocalReadPoint ep V)
-    (seed : ∀ (r : (epbsSystem ep V).Run) g a z, FinalAnchorSeed r g a z)
-    (transfer : ∀ (r : (epbsSystem ep V).Run) g a z, ShortHorizonParentTransfer r g a z)
+    (reset : AnyRule.ResetHealBudgetSupply ep V)
+    (healthy : AnyRule.HealthyReadPoint ep V) (localRead : LocalReadPoint ep V)
+    (seed : ∀ (r : (epbsSystem ep V).Run) g rh a z, FinalAnchorSeed r g rh a z)
+    (transfer : ∀ (r : (epbsSystem ep V).Run) g rh a z, ShortHorizonParentTransfer r g rh a z)
     (proposal : ∀ (r : (epbsSystem ep V).Run), FinalProposalRows r)
-    (rows : ∀ (r : (epbsSystem ep V).Run) g a z, FinalCloseRows r g a z) : HealthyLive ep V :=
+    (rows : ∀ (r : (epbsSystem ep V).Run) g rh a z, FinalCloseRows r g rh a z) : HealthyLive ep V :=
   healthyLive_of_readPoint htimeout reset
     ⟨healthy.healed, healthy.proposal,
       healthyReadPoint_finalized_of_anchor_steps reset seed transfer proposal rows⟩ localRead

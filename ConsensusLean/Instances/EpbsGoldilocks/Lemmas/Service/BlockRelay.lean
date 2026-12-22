@@ -1,4 +1,6 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Spec.Problem.Basic
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SampleTiming
@@ -39,7 +41,7 @@ theorem deadline_mono_start (r : (epbsSystem ep V).Run) (y : V) (k : Nat) {τ τ
 /-- **Healthy deadlines.** Under Healthy no honest node restarts after `max g 0`
 (`restart_event_le_gst_of_healthy`), so a deadline from `τ ≥ max g 0` is `τ + δ`. -/
 theorem deadline_eq_of_healthy {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
-    {g : Time} (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    {g : Time} (hh : HealthyFor r g)
     (y : V) (k : Nat) {τ : Time} (hτ : max g 0 ≤ τ) (δ : Time) :
     deadline r y k τ δ = τ + δ := by
   refine le_antisymm ?_ ?_
@@ -136,8 +138,8 @@ theorem acceptor_envelope_at_reader_msg {r : (epbsSystem ep V).Run} (hv : (epbsS
 
 /-- `reader_sample_before` from the message row alone, for the block-row assembly. -/
 theorem reader_sample_before_msg {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
-    {avail : PayloadId → Time → Prop} (hadm : Relayed r avail) {g z : Time}
-    (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    {g z : Time}
+    (hh : HealthyFor r g)
     (hmsg : MsgRow r g z) {x : V} {i : Nat} {D C : Beacon (Fintype.card V)} {ρ : Nat}
     (hx : r.2.point.HonestAt x (evtTime r i)) (hA : AcceptAt r x i D) (hp : D.parent = some ρ)
     (hC : (Reads.atCut r x (i + 1)).node.fg.blocks ρ = some C)
@@ -167,11 +169,11 @@ theorem reader_sample_before_msg {r : (epbsSystem ep V).Run} (hv : (epbsSystem e
   have hsamp : (payloadId C, ts) ∈ Reads.samples (Reads.atCut r x (i + 1)).node.ac := by
     rw [payloadId_of_binds hb', envelopePayload_eq]
     exact hts
-  have hav := hadm.2 x (i + 1) hil hx _ _ hsamp
+  have hav := (relayed_of_valid hv).2 x (i + 1) hil hx _ _ hsamp
   have hts_le : ts ≤ evtTime r i := sample_time_le_cut r.2 hv x hil hsamp
   have hah : a ≤ r.2.horizon := by linarith [r.1.ΔAC_pos]
-  have hava : avail (payloadId C) a :=
-    hadm.1.1 _ _ _ hav (hts_le.trans (le_max_left _ _)) hah
+  have hava : availFromSamples r (payloadId C) a :=
+    (relayed_of_valid hv).1.1 _ _ _ hav (hts_le.trans (le_max_left _ _)) hah
   -- the first receipt of `P` in the final-cut envelope list
   have hfin : (P, u) ∈ (Reads.atCut r y r.2.events.length).node.ac.envelopes :=
     envelope_mono r.2 hv y hkl.le le_rfl hmem
@@ -202,13 +204,13 @@ theorem reader_sample_before_msg {r : (epbsSystem ep V).Run} (hv : (epbsSystem e
   have hAwake : r.2.point.AwakeOnClosed y (max g 0) (max a (max g 0) + r.1.ΔAC) := by
     intro v h1 h2
     rw [hpt] at h2
-    exact hh.2.1.2 y v h1 (h2.trans (hd.trans hkh)) (honestAt_of_le (h2.trans hd) hy)
+    exact hh.awake y v h1 (h2.trans (hd.trans hkh)) (honestAt_of_le (h2.trans hd) hy)
   have he₀' : e₀ ≤ max a (max g 0) + r.1.ΔAC - 1 := by
     rw [hpt]; unfold Time at *; omega
   have hH : max a (max g 0) + r.1.ΔAC ≤ r.2.horizon := by
     rw [hpt]; exact hd.trans hkh
   obtain ⟨i', hi', -, hlt, henv, receipt, hrec, hs⟩ :=
-    sample_before_of_service hadm.1 hb hava (le_max_right g 0) hheld hfirst he₀' hH
+    sample_before_of_service (relayed_of_valid hv).1 hb hava (le_max_right g 0) hheld hfirst he₀' hH
       hHon hAwake
   rw [hpt] at hlt
   exact ⟨P, hb, i', hi', hlt, ⟨e₀, henv⟩, receipt, hrec, hs⟩

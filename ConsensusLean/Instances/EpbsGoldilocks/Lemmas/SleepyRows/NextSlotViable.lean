@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -47,7 +48,7 @@ open Goldilocks in
 /-- **An FG row released by a horizon-honest signer at an event before `N` names a block
 comparable with `b`**, when every event before `N` is compatible with `b` and every lock of an
 honest attest-time state is anchored. -/
-theorem released_row_comparable (hrun : SleepyRun r) {b : Node} {N : Nat}
+theorem released_row_comparable (hrun : RunSleepy r) {b : Node} {N : Nat}
     (hP : ∀ x, EventWithin r N x → CompatibleNodes r x b)
     (hgb : RunExtends r ⟨ep.genesisRoot, .pending⟩ b)
     (hLock : ∀ (w : V) (j : Nat) (t : Time) (pre post : List Duty),
@@ -60,7 +61,7 @@ theorem released_row_comparable (hrun : SleepyRun r) {b : Node} {N : Nat}
     (hom : o.msg = .data (.fg a)) (hjN : j < N) (haH : r.2.point.HonestAt w r.2.horizon)
     {E : Beacon (Fintype.card V)} (hEr : E.root = a.T) :
     NodesComparable r ⟨E.root, .pending⟩ b := by
-  have hv := hrun.1.1
+  have hv := hrun.clean.1
   obtain ⟨pre, post, hds, he, hw, l, hl, -, -, E', hE', hE'r, -, X, hX, hXr, hE'X⟩ :=
     attest_source_lock r hs ho hom
   have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
@@ -76,7 +77,7 @@ theorem released_row_comparable (hrun : SleepyRun r) {b : Node} {N : Nat}
     fun _ h => honestBlocks_of_cut hv hcut (tickPre_store_sub hv he hw hds h)
   have hEl : RunExtends r ⟨E'.root, .pending⟩ l.target := by
     have h := runExtends_pending_of_anc
-      (honestChildBinds_iff.mpr (honestChildBinds_of_run hv hrun.1.2)) (hsub hE')
+      (honestChildBinds_iff.mpr (honestChildBinds_of_run hv hrun.clean.2)) (hsub hE')
       (Goldilocks.Anc.mono hsub hE'X) l.target.status
     rwa [hXr] at h
   rw [hEr, ← hE'r]
@@ -88,7 +89,7 @@ theorem released_row_comparable (hrun : SleepyRun r) {b : Node} {N : Nat}
     have hEx := runExtends_trans hEl hlx
     rcases hP x hxN with hxb | hbx
     · exact nodesComparable_iff.mpr (Or.inl (runExtends_trans hEx hxb))
-    · exact nodesComparable_of_common hv hrun.1.2 hEx hbx
+    · exact nodesComparable_of_common hv hrun.clean.2 hEx hbx
 
 /-- **The lock premise of `released_row_comparable` and `cast_proposal_viable` holds in every
 valid run** (the Sleepy invariant lane's `tickPre_locks_anchored`). -/
@@ -108,7 +109,7 @@ open Goldilocks in
 `B₀` be stored by the caster at a cut `k ≤ j`, above the cast frame's root, every event before
 the cast's event `j` be compatible with `⟨B₀, PENDING⟩`. Then the cast frame holds `B₀`'s copy
 and a viable head of the whole frame above it. -/
-theorem cast_proposal_viable [ep.Stock] (hrun : SleepyRun r) {v : V} {j : Nat}
+theorem cast_proposal_viable [ep.Stock] (hrun : RunSleepy r) {v : V} {j : Nat}
     (hjl : j < r.2.events.length) (hvh : r.2.point.HonestAt v (r.2.cutTime (j + 1)))
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
     {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a)
@@ -119,8 +120,8 @@ theorem cast_proposal_viable [ep.Stock] (hrun : SleepyRun r) {v : V} {j : Nat}
     (hFB₀ : RunExtends r ⟨q.frame.F.root, .pending⟩ ⟨B₀.root, .pending⟩) :
     eraseBlock B₀ ∈ q.frame.tree ∧ ∃ W ∈ q.frame.tree, W ∈ q.frame.viableHeads ∧
       q.frame.Anc (eraseBlock B₀) W := by
-  have hv := hrun.1.1
-  have hnc := hrun.1.2
+  have hv := hrun.clean.1
+  have hnc := hrun.clean.2
   obtain ⟨st, hr, -, hf, hlo, hhi, -, hanc, -⟩ := Family.castStore_in_cut hq ha
   have hcut1 : HonestCut r v (j + 1) := ⟨hjl, hvh⟩
   have hR1 := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v (j + 1))).1

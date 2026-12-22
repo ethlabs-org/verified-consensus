@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.RefinedSubset
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastLive
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointCarry
@@ -602,7 +603,7 @@ theorem deadline_frames_root_inj (hclean : CleanRun r) {i k : Nat}
 /-- **A proposer block above the caster's finalized block is in an honest deadline cast frame
 of the proposal's slot**, in a healthy run served through the cast: the proposer accepted it
 before the proposal, so block service delivers it to the caster's store by the cast. -/
-theorem proposerBlock_mem_cast_frame {g z : Time} (hh : HealthyRun r g) (hnet : NetService r g z)
+theorem proposerBlock_mem_cast_frame {g z : Time} (hh : RunHealthy r g) (hnet : NetService r g z)
     {i k : Nat} {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B) (hk : B.slot = k + 1)
     (hg : max g 0 ≤ slotStart r B.slot) {p : Tally (Fintype.card V)}
     (hp : p ∈ Reads.talliesAt r (r.2.key B.proposer) i) (hpk : p.kind = .proposer)
@@ -611,7 +612,7 @@ theorem proposerBlock_mem_cast_frame {g z : Time} (hh : HealthyRun r g) (hnet : 
     (ht : q.time = slotStart r B.slot + r.1.ΔAC) (hy : r.2.point.HonestAt y q.time)
     (hz : q.time ≤ z) {X : Beacon (Fintype.card V)} (hX : X ∈ p.frame.tree)
     (hXF : Goldilocks.Anc (HonestBlocks r) q.frame.F X) : X ∈ q.frame.tree := by
-  have hv := hh.1.1
+  have hv := hh.clean.1
   -- the proposer's frame is its erased store at the proposal's cut
   have hev := hB.1.1
   have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
@@ -646,7 +647,7 @@ theorem proposerBlock_mem_cast_frame {g z : Time} (hh : HealthyRun r g) (hnet : 
   have hqF : q.frame.F = st.F := by rw [hf]; exact hEF
   rw [hqF] at hXF
   have hreach := reachable_fgBeforeCall (r := r) y j p'
-  have hcoh := honestBlocks_coherent hh.1
+  have hcoh := honestBlocks_coherent hh.clean
   rw [hf]
   rcases held_atCut_source (r := r) (r.2.key B.proposer) i hX0.1 with hgen | ⟨k0, hk0, hacc⟩
   · rcases hXF.cases_tail with heq | ⟨Y, -, hYX⟩
@@ -659,7 +660,7 @@ theorem proposerBlock_mem_cast_frame {g z : Time} (hh : HealthyRun r g) (hnet : 
         (δ := r.1.ΔAC) (S := max g 0) (fun j' _ hj' => by
           obtain ⟨t, ht'⟩ := Family.restart_event hv hj'
           rw [Family.evtTime_of ht']
-          exact restart_event_le_gst_of_healthy hv hh.2.2 (List.mem_of_getElem? ht'))
+          exact restart_event_le_gst_of_healthy hv hh.healthy (List.mem_of_getElem? ht'))
       have hm : max (max (evtTime r k0) g) (max g 0) ≤ slotStart r B.slot := by
         refine max_le (max_le ?_ ((le_max_left g 0).trans hg)) hg
         rw [← Proposed.evtTime_eq_slotStart hB.1]
@@ -677,7 +678,7 @@ theorem proposerBlock_mem_cast_frame {g z : Time} (hh : HealthyRun r g) (hnet : 
 frame** (the inclusion input of the subset replay, guarded above both finalized blocks), in a
 healthy run served through the cast. When the caster's finalized block is not in the proposer's
 tree, the input `hLag` places it below the proposer's finalized block among the honest blocks. -/
-theorem deadline_sub_cast {g z : Time} (hh : HealthyRun r g) (hnet : NetService r g z)
+theorem deadline_sub_cast {g z : Time} (hh : RunHealthy r g) (hnet : NetService r g z)
     {i k : Nat} {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B) (hk : B.slot = k + 1)
     (hg : max g 0 ≤ slotStart r B.slot) {p : Tally (Fintype.card V)}
     (hp : p ∈ Reads.talliesAt r (r.2.key B.proposer) i) (hpk : p.kind = .proposer)
@@ -690,7 +691,7 @@ theorem deadline_sub_cast {g z : Time} (hh : HealthyRun r g) (hnet : NetService 
     ∀ X ∈ p.frame.tree, X.slot ≤ k →
       (q.frame.F ∈ p.frame.tree → p.frame.Anc q.frame.F X) → X ∈ q.frame.tree := by
   intro X hX _ hguard
-  have hPH := deadline_proposer_frame_honest hh.1.1 hB hk hp hpk
+  have hPH := deadline_proposer_frame_honest hh.clean.1 hB hk hp hpk
   refine proposerBlock_mem_cast_frame hh hnet hB hk hg hp hpk hq hh' ht hy hz hX ?_
   by_cases hqF : q.frame.F ∈ p.frame.tree
   · exact Goldilocks.Anc.mono hPH (hguard hqF)
@@ -788,7 +789,7 @@ theorem deadline_cast_lag_floor (hclean : CleanRun r) {i k : Nat}
 
 /-- **The guarded inclusion conjunct of the subset replay, supplied** in a healthy run served
 through the cast: `deadline_sub_cast` with the lag floor `deadline_cast_lag_floor`. -/
-theorem deadline_sub_cast_of_served {g z : Time} (hh : HealthyRun r g) (hnet : NetService r g z)
+theorem deadline_sub_cast_of_served {g z : Time} (hh : RunHealthy r g) (hnet : NetService r g z)
     {i k : Nat} {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B) (hk : B.slot = k + 1)
     (hg : max g 0 ≤ slotStart r B.slot) {p : Tally (Fintype.card V)}
     (hp : p ∈ Reads.talliesAt r (r.2.key B.proposer) i) (hpk : p.kind = .proposer)
@@ -799,7 +800,7 @@ theorem deadline_sub_cast_of_served {g z : Time} (hh : HealthyRun r g) (hnet : N
     ∀ X ∈ p.frame.tree, X.slot ≤ k →
       (q.frame.F ∈ p.frame.tree → p.frame.Anc q.frame.F X) → X ∈ q.frame.tree :=
   deadline_sub_cast hh hnet hB hk hg hp hpk hq hh' ht hy hz
-    (deadline_cast_lag_floor hh.1 hB hk hp hpk hq hh' hs hy hBq)
+    (deadline_cast_lag_floor hh.clean hB hk hp hpk hq hh' hs hy hBq)
 
 end Consensus.EpbsGoldilocks
 

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowPendingAnchor
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CommitteeHalf
@@ -16,6 +17,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowPropose
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 
 public section
 
@@ -27,8 +29,8 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 
 /-- In a served warm window, later honest ballots carry the beacon line of every
 written lock whose slow case has a holding cut. No early seed or status carry is needed. -/
-theorem ballotAbove_writtenAnyHeld_warm [ep.Stock] {g z : Time} {s₀ M : Nat} {top : Prop}
-    {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hn : NetService r g z)
+theorem ballotAbove_writtenAnyHeld_warm {g z : Time} {s₀ M : Nat} {top : Prop}
+    {J : Beacon (Fintype.card V)} (hh : RunHealthy r g) (hn : NetService r g z)
     (hzH : z ≤ r.2.horizon) (hW : FrameWindow r (slotStart r s₀) z M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) :
     ∀ l n, WrittenAnyHeld r (s₀ + ep.k) z l n → ∀ a j, EmittedAt r a j →
@@ -44,11 +46,12 @@ theorem ballotAbove_writtenAnyHeld_warm [ep.Stock] {g z : Time} {s₀ M : Nat} {
   have hlo : slotStart r s₀ ≤ slotStart r σ := hmono (Nat.le_add_right _ _)
   have hg₀ : g ≤ slotStart r s₀ := by linarith only [hg, hΔ, le_max_left g 0]
   have hgσ : g ≤ slotStart r (σ - 1) := hg₀.trans (hmono (by dsimp [σ]; omega))
-  have hCH := committeeHonestHalf_of_healthy_gst hh.1.1 hh.2.2 (hg₀.trans hlo)
+  have hCH := committeeHonestHalf_of_healthy_gst hh.clean.1 hh.healthy (hg₀.trans hlo)
   have hQ : ∀ l n, WrittenAnyHeld r σ z l n → WrittenAny r σ z l n := fun _ _ h => h.1
-  exact ballotAbove_of_writtenAny_pendingAnchor hh.1.1 hh.1.2 hn hzH hh.2.2 hCH hσ1 hgσ hQ
-    (fgAtCast_of_writtenAny hh.1.1 hh.1.2 hW hh.1
-      (horizon_faults_below_intersection hh.2.2.2.1.1) hn hzH hh.2.2 hCH hσ1 hgσ hlo le_rfl hQ)
+  exact ballotAbove_of_writtenAny_pendingAnchor hh.clean.1 hh.clean.2 hn hzH hh.healthy hCH hσ1 hgσ
+    hQ
+    (fgAtCast_of_writtenAny hh.clean.1 hh.clean.2 hW hh.clean
+      hh.healthy.certsAgree hn hzH hh.healthy hCH hσ1 hgσ hlo le_rfl hQ)
     (confWalkDomainPending_of_writtenAny_warm hh hn hzH hW hCH hσ1 hgσ hlo le_rfl hQ)
     (fun _ _ h _ hP hPr _ _ he hj hlt hp _ hq hqa _ _ hd hF =>
       pendingAnchor_of_writtenAnyHeld hh hn hzH hg h hP hPr he hj hlt hp hq hqa hd hF)
@@ -82,7 +85,7 @@ theorem x1Eff_of_beacon_and_status (hv : (epbsSystem ep V).Valid r)
 
 /-- An older fast lock in a served warm window lies on the proposal's beacon line. -/
 theorem olderFastBeaconCarry_of_window_warm [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
-    {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hn : NetService r g b)
+    {J : Beacon (Fintype.card V)} (hh : RunHealthy r g) (hn : NetService r g b)
     (hb : b ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
@@ -92,8 +95,8 @@ theorem olderFastBeaconCarry_of_window_warm [ep.Stock] {g b : Time} {s₀ N M : 
   let σ := s₀ + ep.k
   let w := r.2.key Q.proposer
   let _ : Nonempty V := ⟨w⟩
-  have hv := hh.1.1
-  have hnc := hh.1.2
+  have hv := hh.clean.1
+  have hnc := hh.clean.2
   have hΔ := r.1.ΔAC_pos
   have hk := ep.two_le_k
   have hmono : Monotone (slotStart r) := fun _ _ h =>
@@ -103,7 +106,7 @@ theorem olderFastBeaconCarry_of_window_warm [ep.Stock] {g b : Time} {s₀ N M : 
   have hgσ : g ≤ slotStart r (σ - 1) := by
     have h := hmono (show s₀ ≤ σ - 1 by dsimp [σ]; omega)
     linarith only [h, hg, le_max_left g 0, hΔ]
-  have hCH := committeeHonestHalf_of_healthy_gst hv hh.2.2 (hgσ.trans (hmono (Nat.sub_le σ 1)))
+  have hCH := committeeHonestHalf_of_healthy_gst hv hh.healthy (hgσ.trans (hmono (Nat.sub_le σ 1)))
   have hz := hNb.trans hb
   have hn' : NetService r g z :=
     ⟨fun x i m hx hm y j hy hc hj => hn.message x i m hx hm y j hy hc (hj.trans hNb),
@@ -117,7 +120,7 @@ theorem olderFastBeaconCarry_of_window_warm [ep.Stock] {g b : Time} {s₀ N M : 
   have hklen := (isCall_of_log_index (List.getElem?_eq_some_iff.mp he).1).1
   have hcut : HonestCut r w k := ⟨hklen.le, fun hf =>
     hw (r.2.point.faultyAt_mono (cutTime_le hv (Nat.le_succ k) hklen) hf)⟩
-  have hcoh := honestBlocks_coherent hh.1
+  have hcoh := honestBlocks_coherent hh.clean
   rw [olderFastBeaconCarry_iff]
   intro v n hnlen hvn hnt l hl hf hrecent hgap
   change Q.slot - ep.k ≤ l.slot at hrecent
@@ -126,7 +129,7 @@ theorem olderFastBeaconCarry_of_window_warm [ep.Stock] {g b : Time} {s₀ N M : 
     ⟨⟨⟨v₀, i₀, q₀, x₀, hW₀, hko, hfw⟩, by dsimp [σ]; omega, hnlen, hnt.le.trans hQz⟩,
       fun hs => by simp [hf] at hs⟩
   obtain ⟨-, a, j, hjn, ha, has, -, hab, -⟩ :=
-    writtenAny_counted hv hnc hn' hz hh.2.2 hCH hσ1 hgσ hWritten.1
+    writtenAny_counted hv hnc hn' hz hh.healthy hCH hσ1 hgσ hWritten.1
   obtain ⟨P, hP, hPr, T, hT, hTr, hPT⟩ := ballotAbove_iff.mp hab
   have hAge : P.slot + 1 < Q.slot := by
     have ht := (honestTargetSlot_iff.mp (honestTargetSlot_of_run hv hnc) a j ha T hT hTr).1
@@ -146,17 +149,17 @@ theorem olderFastBeaconCarry_of_window_warm [ep.Stock] {g b : Time} {s₀ N M : 
   have hjlo := (hmono hlo).trans (emittedAt_time hv ha).1
   obtain ⟨q, hq, hqa, hhon⟩ := emittedAt_iff.mp ha
   have haj := (head_cast_sends hv hq hqa).2.1 ▸ hhon
-  have hm := horizon_faults_below_intersection hh.2.2.2.1.1
+  have hm := hh.healthy.certsAgree
   obtain ⟨p', hp', W, hW', hWV, hTW⟩ :=
-    emitted_target_viable_descendant hW hh.1 ha haj hjlo hjz hm hT hTr
-  have hLine := lineHeight_of_viable hW hh.1 hp' haj hjlo hjz hW' hWV
+    emitted_target_viable_descendant hW hh.clean ha haj hjlo hjz hm hT hTr
+  have hLine := lineHeight_of_viable hW hh.clean hp' haj hjlo hjz hW' hWV
   have hV := proposal_holds_cast_witness hh hn' hW hg hQ hQN ha (by omega) hlo hLine hp' hW'
   have hRun : RunExtends r ⟨l.target.root, .pending⟩ ⟨Q.root, .pending⟩ :=
     proposal_above_of_prevSlot_votes_warm hh hn' hz hW hg hQ hwarm hQN
       (fun c i hc hcs hic => ballotAbove_pending hv hnc
         (ballotAbove_writtenAnyHeld_warm hh hn' hz hW hg l n hWritten c i hc
           (hic.trans hQz) (by omega)))
-      (proposal_frame_or_floor_of_viable_witness hh.1 hpos hcut hP hPr hAge
+      (proposal_frame_or_floor_of_viable_witness hh.clean hpos hcut hP hPr hAge
         (hPT.trans hTW) (fun h => (h rfl).elim) hV)
   obtain ⟨B, -, hext⟩ := runExtends_iff.mp hRun
   rw [← hPr] at hext

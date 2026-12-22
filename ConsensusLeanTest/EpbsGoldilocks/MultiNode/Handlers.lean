@@ -75,7 +75,6 @@ theorem Inv.lift {L : Loc} (h : Inv b it k false T R L) (ht : 4 ≤ L.time ∧ L
   reqE := h.reqE
   reqOffers := h.reqOffers
   reqOffered := h.reqOffered
-  reqSeen := h.reqSeen
   syncS := h.syncS
   syncR := h.syncR
   syncO := h.syncO
@@ -170,7 +169,6 @@ theorem Inv.transition {ph : Bool} {L : Loc} (h : Inv b it k ph T R L)
   reqE e he := hek e (h.reqE e he)
   reqOffers x hx := ho.2.1 x (h.reqOffers x hx)
   reqOffered := h.reqOffered
-  reqSeen := h.reqSeen
   syncS := h.syncS
   syncR := h.syncR
   syncO c hc o ho := by
@@ -373,7 +371,6 @@ theorem Inv.of_eq' {ph : Bool} {L L' : Loc} (h : Inv b it k ph T R L) (hk : L'.k
   reqE := hac ▸ h.reqE
   reqOffers := hac ▸ h.reqOffers
   reqOffered := hoff ▸ h.reqOffered
-  reqSeen := hs ▸ h.reqSeen
   syncS := hs ▸ h.syncS
   syncR := hr ▸ h.syncR
   syncO := ho ▸ h.syncO
@@ -554,7 +551,6 @@ theorem Inv.ingest {ph : Bool} {L : Loc} (h : Inv b it k ph T R L) {o : Wire.Obj
           rcases List.mem_cons.1 hx with rfl | hx
           · exact ho
           · exact h.seen x hx)
-        reqSeen := fun x hx => List.mem_cons_of_mem _ (h.reqSeen x hx)
         syncS := (fun x hx => by
           rcases List.mem_cons.1 hx with rfl | hx
           · exact hoS

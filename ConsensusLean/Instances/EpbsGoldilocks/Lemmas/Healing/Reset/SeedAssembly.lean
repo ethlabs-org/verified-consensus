@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.FinalHeight
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Seed
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.AcceptTime
@@ -26,6 +27,8 @@ anchor's parent is already high) or yields a row for the opening's entry, served
 anchor's proposer before its proposal. -/
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
@@ -69,11 +72,10 @@ theorem honestBlocks_coherent (hclean : CleanRun r) : Coherent (HonestBlocks r) 
 
 open scoped Classical in
 /-- Healthy's fault bound leaves an FG quorum of validators honest through the horizon. -/
-theorem horizon_honest_quorum {g : Time}
-    (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r) :
+theorem horizon_honest_quorum (hfew : FewFaulty r) :
     (2 * Fintype.card V + 2) / 3 ≤
       (Finset.univ.filter fun v => r.2.point.HonestAt (r.2.key v) r.2.horizon).card := by
-  have hf : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V := hh.2.1.1
+  have hf := hfew
   let H : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
   have hcard : (Finset.univ.filter fun v => r.2.point.HonestAt (r.2.key v) r.2.horizon).card =
       H.ncard := by
@@ -109,13 +111,13 @@ open Goldilocks in
 report cover, the crossed-parent transfer, the opening's HEAD unanimity and old reset origin
 (given as their bodies), healed ancestry and the high-target cover of the opening's line. -/
 theorem finalAnchorSeed_of_suppliers [ep.Stock] {g a z : Time}
-    (cover : FinalAnchorReportCover r g a z) (cross : FinalCrossedParent r g a z)
-    (unan : ∀ i Q, HealthyRun r g → DrainedAt ep r g a Q.slot z → HonestProposal r i Q →
+    (cover : FinalAnchorReportCover r g rh a z) (cross : FinalCrossedParent r g rh a z)
+    (unan : ∀ i Q, RunHealthy r g → DrainedFrom r g rh a Q.slot z → HonestProposal r i Q →
       max g 0 + 4 * r.1.ΔAC ≤ slotStart r Q.slot → slotStart r Q.slot + 2 * r.1.ΔAC ≤ z →
       ∀ x k e ℓ em v, r.2.point.HonestAt x (evtTime r k) →
         e ∈ eventLog r x k → e.cut = .ac ℓ → em ∈ ℓ.emits → em.msg = .head v →
         v.slot = Q.slot → evtTime r k ≤ z → v.target = ⟨Q.root, .pending⟩)
-    (origin : ∀ i Q, HealthyRun r g → DrainedAt ep r g a Q.slot z → HonestProposal r i Q →
+    (origin : ∀ i Q, RunHealthy r g → DrainedFrom r g rh a Q.slot z → HonestProposal r i Q →
       Q ∈ HonestBlocks r →
       (∀ x k e ℓ em v, r.2.point.HonestAt x (evtTime r k) →
         e ∈ eventLog r x k → e.cut = .ac ℓ → em ∈ ℓ.emits → em.msg = .head v →
@@ -124,19 +126,19 @@ theorem finalAnchorSeed_of_suppliers [ep.Stock] {g a z : Time}
       ∀ x k att O, r.2.point.HonestAt x (max (resetCut r g) (evtTime r k)) →
         SignAt r x k att → evtTime r k = a → evtTime r k < slotStart r Q.slot →
         O ∈ (Reads.atCut r x (k + 1)).node.fg.tree → O.root = att.T →
-        ((Reads.atCut r x (k + 1)).node.fg.σ O.root).h = resetHeight r g + 1 →
+        ((Reads.atCut r x (k + 1)).node.fg.σ O.root).h = rh + 1 →
         Goldilocks.Anc (HonestBlocks r) O Q ∧
         ∀ y j, HonestCut r y j → r.2.cutTime j ≤ z → Q ∈ (Reads.atCut r y j).node.fg.tree →
-          resetHeight r g + 1 ≤ ((Reads.atCut r y j).node.fg.σ Q.root).h)
-    (heal : ∀ u, DrainedAt ep r g a u z → HealedFrom r u z)
-    (hT : ∀ j Q, HealthyRun r g → DrainedAt ep r g a Q.slot z → HonestProposal r j Q →
+          rh + 1 ≤ ((Reads.atCut r y j).node.fg.σ Q.root).h)
+    (heal : ∀ u, DrainedFrom r g rh a u z → HealedFrom r u z)
+    (hT : ∀ j Q, RunHealthy r g → DrainedFrom r g rh a Q.slot z → HonestProposal r j Q →
       max g 0 + 4 * r.1.ΔAC ≤ slotStart r Q.slot → slotStart r Q.slot + 6 * r.1.ΔAC ≤ z →
       ∀ K ≤ r.2.events.length, r.2.cutTime K ≤ slotStart r Q.slot + 6 * r.1.ΔAC →
-        HighTargetsOnLine r (resetHeight r g) Q K) :
-    FinalAnchorSeed r g a z := by
+        HighTargetsOnLine r rh Q K) :
+    FinalAnchorSeed r g rh a z := by
   rw [finalAnchorSeed_iff]
   intro j Q i B run hQdr hQ hpos hready hB hgap hBz y haccept
-  have hv := run.1.1
+  have hv := run.clean.1
   have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hfg2 := ep.two_le_fgSlots
@@ -163,12 +165,12 @@ theorem finalAnchorSeed_of_suppliers [ep.Stock] {g a z : Time}
       evtTime r k ≤ evtTime r k' := laws.cutTime_mono (k + 1) (k' + 1) (by omega) hk'
   -- the anchor's parent, in the store before its proposal
   obtain ⟨pp, Pr, hpar, hPr, hfinal⟩ :=
-    anchor_height_of_parent_rows (resetHeight r g) hB.1 hBpos haccept
+    anchor_height_of_parent_rows rh hB.1 hBpos haccept
   apply hfinal
   set st := fgBeforeCall r y i pp with hst
   have hreach := reachable_fgBeforeCall (r := r) y i pp
   have hsubHB : st.tree ⊆ HonestBlocks r := fgBeforeCall_honestBlocks hv hil hyi
-  have hcoh := honestBlocks_coherent run.1
+  have hcoh := honestBlocks_coherent run.clean
   have hPrHB := hsubHB hPr
   -- the opening is below the parent
   have hQPr : Goldilocks.Anc (HonestBlocks r) Q Pr := by
@@ -196,14 +198,14 @@ theorem finalAnchorSeed_of_suppliers [ep.Stock] {g a z : Time}
     x0 k0 att0 O hx0 hs0 hk0 (hk0 ▸ haQ) hO hOr (hOh.trans hatt0)
   have hQh : ∀ x k p, k < r.2.events.length → r.2.point.HonestAt x (evtTime r k) →
       evtTime r k ≤ z → Q ∈ (fgBeforeCall r x k p).tree →
-      resetHeight r g + 1 ≤ ((fgBeforeCall r x k p).σ Q.root).h := by
+      rh + 1 ≤ ((fgBeforeCall r x k p).σ Q.root).h := by
     intro x k p hk hx hkz hQx
     obtain ⟨hsub, hσ⟩ := fgBeforeCall_sub_atCut (r := r) (y := x) (q := p) (Nat.lt_succ_self k)
     rw [← hσ Q hQx]
     exact horig x (k + 1) ⟨hk, hx⟩ hkz (hsub hQx)
-  have hQhst : resetHeight r g + 1 ≤ (st.σ Q.root).h := hQh y i pp hil hyi hiz hQst
+  have hQhst : rh + 1 ≤ (st.σ Q.root).h := hQh y i pp hil hyi hiz hQst
   have hle : (st.σ Q.root).h ≤ (st.σ Pr.root).h := Healing.h_le_of_store_anc hreach hQPr'
-  by_cases hhigh : resetHeight r g + 2 ≤ (st.σ Pr.root).h
+  by_cases hhigh : rh + 2 ≤ (st.σ Pr.root).h
   · exact Or.inl hhigh
   right
   have hQPrh : (st.σ Pr.root).h = (st.σ Q.root).h := by omega
@@ -220,16 +222,16 @@ theorem finalAnchorSeed_of_suppliers [ep.Stock] {g a z : Time}
       ReportEntry r x k p Φ E → C ∈ Φ.tree → eraseBlock C = E →
       C ∈ (fgBeforeCall r x k p).tree → slotStart r Q.slot ≤ evtTime r k →
       evtTime r k ≤ slotStart r (Q.slot + 1) + 2 * r.1.ΔAC →
-      resetHeight r g + 1 < ((fgBeforeCall r x k p).σ C.root).h → False := by
+      rh + 1 < ((fgBeforeCall r x k p).σ C.root).h → False := by
     intro x k p Φ E C hx hrep hC hCE hCx hlo hhi hlt
     obtain ⟨P, hP, hBP, -, hall⟩ := (finalCrossedParent_iff r g a z).mp cross Q.slot x k p Φ E C
-      (resetHeight r g + 1) i B run hQdr hx hrep hC hCE hCx hlo hlt hB (hcrossTime k hhi) hBz'
+      (rh + 1) i B run hQdr hx hrep hC hCE hCx hlo hlt hB (hcrossTime k hhi) hBz'
     obtain rfl : P = Pr := hcoh.1 hP hPrHB (Option.some.inj (hBP.symm.trans hpar))
     obtain ⟨hsub, hσ⟩ := fgBeforeCall_sub_atCut (r := r) (y := y) (q := pp) (Nat.lt_succ_self i)
     have := hall y (i + 1) (evtTime r i) hil (hevt0 hil) (fun n hn => hevt (by omega) hil) hyi
       (hsub hPr)
     rw [hσ P hPr] at this
-    exact hhigh (by change resetHeight r g + 2 ≤ ((fgBeforeCall r y i pp).σ P.root).h; omega)
+    exact hhigh (by change rh + 2 ≤ ((fgBeforeCall r y i pp).σ P.root).h; omega)
   -- rows: every horizon-honest validator's report at the opening's close
   have hQg : Q.root ≠ ep.genesisRoot := by
     intro h
@@ -240,7 +242,7 @@ theorem finalAnchorSeed_of_suppliers [ep.Stock] {g a z : Time}
   classical
   refine ⟨Finset.univ.filter fun v => r.2.point.HonestAt (r.2.key v) r.2.horizon, ?_, ?_⟩
   · change (2 * Fintype.card V + 2) / 3 ≤ _
-    convert horizon_honest_quorum run.2.2
+    convert horizon_honest_quorum run.few
   intro v hvS
   rw [Finset.mem_filter] at hvS
   have hxh : r.2.point.HonestAt (r.2.key v) r.2.horizon := hvS.2
@@ -295,8 +297,8 @@ theorem finalAnchorSeed_of_suppliers [ep.Stock] {g a z : Time}
     have := hQh (r.2.key v) j' q hj'l hxj' (htj' ▸ htcz) hQst'
     exact nocross (r.2.key v) j' q ℓ.frame E R hxj' hrep hR hRE hRst
       (slotStart_le_of_held hv hj'l hQst') htj'.le (by
-        change resetHeight r g + 1 < (st'.σ R.root).h
-        change resetHeight r g + 1 ≤ (st'.σ Q.root).h at this
+        change rh + 1 < (st'.σ R.root).h
+        change rh + 1 ≤ (st'.σ Q.root).h at this
         omega)
   obtain ⟨⟨X, hX, hXr, hXQ, hXh, hXT⟩, -⟩ :=
     Store.entry_state_of_source _ _ _ st' hreach' Q hQst'

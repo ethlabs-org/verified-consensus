@@ -1,4 +1,6 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposerCover
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeadsTarget
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
@@ -240,18 +242,17 @@ set_option backward.isDefEq.respectTransparency false in
 `nextSlotFastCarryEff_of_window_warm`, with the proposer's floor in node form
 (`ProposerNodeFloorPrev`, through `prevSlotLock_F_of_nodeFloor`). -/
 theorem nextSlotFastCarryEff_of_window_warm_nodeFloor {g b : Time} {s₀ N : Nat}
-    (hh : HealthyRun r g) (hnet : NetService r g b)
+    (hh : RunHealthy r g) (hnet : NetService r g b)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
     {i : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q)
     (hmargin : s₀ + 2 * ep.k ≤ Q.slot) (hQN : Q.slot + 1 ≤ N)
     (hFB : ProposerNodeFloorPrev r i Q) (hLine : WindowLockLineEff r i Q) :
     NextSlotFastCarryEff r Q := by
-  have hv := hh.1.1
-  have hnc := hh.1.2
+  have hv := hh.clean.1
+  have hnc := hh.clean.2
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hk2 := ep.two_le_k
-  obtain ⟨avail, hAdm⟩ := hh.2.1
-  have hHl := hh.2.2
+  have hHl := hh.healthy
   have : Nonempty V := ⟨r.2.key Q.proposer⟩
   set s := Q.slot - 1 with hsdef
   have hs : Q.slot = s + 1 := by omega
@@ -294,7 +295,8 @@ theorem nextSlotFastCarryEff_of_window_warm_nodeFloor {g b : Time} {s₀ N : Nat
     rintro ⟨R, hR, hRr, hFR⟩
     obtain ⟨hbV, hTop⟩ := hLn R hR hRr hFR
     rw [he] at hTop
-    exact proposerDomain_of_viable hv hnc hAdm.1 hAdm.2 hnet hHl hQ.1 hpos hyi
+    exact proposerDomain_of_viable hv hnc (relayed_of_valid hh.clean.1).1
+      (relayed_of_valid hh.clean.1).2 hnet hHl hQ.1 hpos hyi
       (proposal_isCall hQ.1 hpos) hz hgw hae (by omega) hla hbV hRr.symm hTop
   · have htl := effTarget_runExtends_of_held hv hn hwn hl
     rw [he] at htl ⊢
@@ -302,7 +304,8 @@ theorem nextSlotFastCarryEff_of_window_warm_nodeFloor {g b : Time} {s₀ N : Nat
       hrs hgs (honestEmitsOnce_of_run hv) hHalf hQH hn hwn hnt hl hlf hσF le_rfl (by omega) hFl ?_
     rintro ⟨R, hR, hRr, hFR⟩
     obtain ⟨hbV, -⟩ := hLn R hR hRr hFR
-    exact proposerDomain_of_viable hv hnc hAdm.1 hAdm.2 hnet hHl hQ.1 hpos hyi
+    exact proposerDomain_of_viable hv hnc (relayed_of_valid hh.clean.1).1
+      (relayed_of_valid hh.clean.1).2 hnet hHl hQ.1 hpos hyi
       (proposal_isCall hQ.1 hpos) hz hgw hae (by omega) (runExtends_trans htl hla) hbV hRr.symm
       (fun h => (h rfl).elim)
 

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Seed
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CastWindow
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FastLocks
@@ -17,6 +18,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlotRead
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.StoreFacts
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlotRun
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CommitteeHalf
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Kernel
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OptimisticSupporter
@@ -146,7 +148,7 @@ from the cut's slot, which is at least the lock's slot, so this is weaker than s
 supplied from the joint carry in its pre-reset form. -/
 def WindowFastCarry (r : (epbsSystem ep V).Run) (g b : Time) (s₀ N M : Nat) (top : Prop)
     (J : Beacon (Fintype.card V)) : Prop :=
-  HealthyRun r g → NetService r g b → CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon →
+  RunHealthy r g → NetService r g b → CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon →
   FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J →
   max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀ → slotStart r N + 2 * r.1.ΔAC ≤ b →
   ∀ y j p e, r.2.point.HonestAt y (evtTime r j) → (eventLog r y j)[p]? = some e →
@@ -201,7 +203,7 @@ theorem liveLock_ancestor_of_stored (hclean : CleanRun r) {y : V} {j p : Nat}
 shorten a lock's beacon line, but cannot move it to a different branch. -/
 theorem windowFastCarry_of_stored {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)}
-    (carry : HealthyRun r g → NetService r g b → CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon →
+    (carry : RunHealthy r g → NetService r g b → CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon →
       FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J →
       max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀ → slotStart r N + 2 * r.1.ΔAC ≤ b →
       ∀ y j (p : Nat) (e : LogEntry (Family.params (Reads.atCut r y j))),
@@ -345,7 +347,7 @@ theorem fastWriter_countedBallot (hv : (epbsSystem ep V).Valid r)
 /-- In the warm part of a frame window a recent stored fast lock has a horizon-honest
 counted ballot, cast inside the window and no later than its source call. -/
 theorem windowFastLock_countedBallot {g : Time} {s₀ : Nat}
-    (hh : HealthyRun r g) (hg : g ≤ slotStart r s₀)
+    (hh : RunHealthy r g) (hg : g ≤ slotStart r s₀)
     {y : V} {j p : Nat} (hy : r.2.point.HonestAt y (evtTime r j))
     {e : LogEntry (Family.params (Reads.atCut r y j))} (he : (eventLog r y j)[p]? = some e)
     (hjw : slotStart r (s₀ + 2 * ep.k) ≤ evtTime r j)
@@ -354,7 +356,7 @@ theorem windowFastLock_countedBallot {g : Time} {s₀ : Nat}
     ∃ a i, i ≤ j ∧ EmittedAt r a i ∧ a.slot = l.slot ∧ s₀ + ep.k ≤ a.slot ∧
       RunExtends r l.target a.target ∧ r.2.point.HonestAt (r.2.key a.signer) r.2.horizon := by
   let _ : Nonempty V := ⟨y⟩
-  have hv := hh.1.1
+  have hv := hh.clean.1
   have hj := (isCall_of_log_index (List.getElem?_eq_some_iff.mp he).1).1
   have hjH : 0 ≤ evtTime r j ∧ evtTime r j ≤ r.2.horizon := by
     have hv' : r.2.ExecutionValid := hv
@@ -386,7 +388,7 @@ theorem windowFastLock_countedBallot {g : Time} {s₀ : Nat}
         exact (hv'.in_horizon _ (List.getElem_mem hkl)).1
       exact ((ProtocolBlocks.ts_le_iff_le_slot (Family.params (Reads.atCut r v k)) h0 q.slot).mpr
         (by rw [hqs'])).trans (hqt ▸ hle)
-  have hF := committeeHonestHalf_iff.mp (committeeHonestHalf_of_healthy_gst hv hh.2.2 hg)
+  have hF := committeeHonestHalf_iff.mp (committeeHonestHalf_of_healthy_gst hv hh.healthy hg)
     l.slot (by omega) (hslot.trans hjH.2)
   obtain ⟨a, i, hik, ha, has, hla, hah⟩ := fastWriter_countedBallot hv hw hfast hf hF
   exact ⟨a, i, by omega, ha, has, has ▸ hlo, hla, hah⟩
@@ -394,7 +396,7 @@ theorem windowFastLock_countedBallot {g : Time} {s₀ : Nat}
 /-- The counted ballot of a warm-window fast lock has a target beacon descending from
 the stored lock's beacon. The ancestry is in the honest block tree, independent of status. -/
 theorem windowFastLock_ballotAbove {g : Time} {s₀ : Nat}
-    (hh : HealthyRun r g) (hg : g ≤ slotStart r s₀)
+    (hh : RunHealthy r g) (hg : g ≤ slotStart r s₀)
     {y : V} {j p : Nat} (hy : r.2.point.HonestAt y (evtTime r j))
     {e : LogEntry (Family.params (Reads.atCut r y j))} (he : (eventLog r y j)[p]? = some e)
     (hjw : slotStart r (s₀ + 2 * ep.k) ≤ evtTime r j)
@@ -407,7 +409,7 @@ theorem windowFastLock_ballotAbove {g : Time} {s₀ : Nat}
   obtain ⟨a, i, hij, ha, has, haw, hla, hah⟩ :=
     windowFastLock_countedBallot hh hg hy he hjw hl hf hs
   obtain ⟨F, _, hpath⟩ := runExtends_iff.mp hla
-  have hcoh := FGProjection.RunCuts.held_coherent r hh.1.1 hh.1.2
+  have hcoh := FGProjection.RunCuts.held_coherent r hh.clean.1 hh.clean.2
     (S := HonestBlocks r) fun _ ⟨z, k, _, _, _, _, _, h⟩ =>
       FGProjection.RunCuts.mem_heldBlocks.mpr ⟨z, k, h⟩
   have htarget : l.target = ⟨P.root, l.target.status⟩ := by rw [hPr]
@@ -799,14 +801,12 @@ theorem callStore_accept_source (hv : (epbsSystem ep V).Valid r) {y : V} {i p : 
 
 /-- Even a HEAD that fell back to the cast floor has a viable descendant in
 its replayed store: any witness of the maximum height lies above that floor. -/
-theorem emitted_target_viable_descendant [ep.Stock] {lo hi : Time} {M : Nat} {top : Prop}
+theorem emitted_target_viable_descendant {lo hi : Time} {M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hwindow : FrameWindow r lo hi M top J)
     (hclean : CleanRun r) {i : Nat} {a : HeadVote (Fintype.card V)} (ha : EmittedAt r a i)
     (hy : r.2.point.HonestAt (r.2.key a.signer) (evtTime r i))
     (hl : lo ≤ evtTime r i) (hh : evtTime r i ≤ hi)
-    (hmargin :
-      ({v | r.2.point.HonestAt (r.2.key v) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
-        2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V)
+    (hagree : HeldCertsAgree r)
     {Q : Beacon (Fintype.card V)} (hQ : Q ∈ HonestBlocks r) (hQr : Q.root = a.target.root) :
     ∃ p, p < (eventLog r (r.2.key a.signer) i).length ∧
       let st := fgBeforeCall r (r.2.key a.signer) i p
@@ -818,19 +818,17 @@ theorem emitted_target_viable_descendant [ep.Stock] {lo hi : Time} {M : Nat} {to
     have hr := reachable_fgBeforeCall (r := r) (r.2.key a.signer) i p
     obtain ⟨_, _, _, _, _, ⟨W, hW, hWh⟩, _⟩ := Store.cache_invariants _ _ _ st hr
     have hv : st.IsViable W := Store.isViable_of_hmax_le hWh.ge
-    have hFW := floor_anc_of_frameWindow hwindow hclean hp hp hy hy hl hh hl hh hW hv hmargin
+    have hFW := floor_anc_of_frameWindow hwindow hclean hp hp hy hy hl hh hl hh hW hv hagree
     exact ⟨W, hW, hv, hfloor ▸ hFW⟩
   · exact hviable
 
 /-- The counted HEAD of a warm-window fast lock has a viable descendant in
 its cast store, above the lock beacon. The cast's slot is no later than the
 source call's slot, so a two-slot gap from the source also serves the cast. -/
-theorem windowFastLock_viable_descendant [ep.Stock] {g lo hi : Time} {s₀ M : Nat} {top : Prop}
-    {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hg : g ≤ slotStart r s₀)
+theorem windowFastLock_viable_descendant {g lo hi : Time} {s₀ M : Nat} {top : Prop}
+    {J : Beacon (Fintype.card V)} (hh : RunHealthy r g) (hg : g ≤ slotStart r s₀)
     (hwindow : FrameWindow r lo hi M top J) (hlo : lo ≤ slotStart r s₀)
-    (hmargin :
-      ({v | r.2.point.HonestAt (r.2.key v) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
-        2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V)
+    (hagree : HeldCertsAgree r)
     {y : V} {j p : Nat} (hy : r.2.point.HonestAt y (evtTime r j))
     {e : LogEntry (Family.params (Reads.atCut r y j))} (he : (eventLog r y j)[p]? = some e)
     (hjw : slotStart r (s₀ + 2 * ep.k) ≤ evtTime r j) (hjhi : evtTime r j ≤ hi)
@@ -846,7 +844,7 @@ theorem windowFastLock_viable_descendant [ep.Stock] {g lo hi : Time} {s₀ M : N
       (fgBeforeCall r (r.2.key a.signer) i q).IsViable W ∧ Anc (HonestBlocks r) P W := by
   obtain ⟨a, i, Q, hij, ha, _, haw, hah, hQ, hQr, hPQ⟩ :=
     windowFastLock_ballotAbove hh hg hy he hjw hl hf hs hP hPr
-  have hv := hh.1.1
+  have hv := hh.clean.1
   have hj := (isCall_of_log_index (List.getElem?_eq_some_iff.mp he).1).1
   have hi := emittedAt_lt_length hv ha
   have hijt := Family.evtTime_le_evtTime hv hij hj
@@ -866,8 +864,8 @@ theorem windowFastLock_viable_descendant [ep.Stock] {g lo hi : Time} {s₀ M : N
   have hsa : a.slot ≤ (Family.params (Reads.atCut r y j)).slot (evtTime r j) := by
     have hts := ProtocolBlocks.ts_le_iff_le_slot (Family.params (Reads.atCut r y j)) hj0 a.slot
     exact_mod_cast hts.mp (hat.1.trans hijt)
-  obtain ⟨q, hq, W, hW, hWV, hQW⟩ := emitted_target_viable_descendant hwindow hh.1 ha hia
-    (hlo.trans (hmono.trans hat.1)) (hijt.trans hjhi) hmargin hQ hQr
+  obtain ⟨q, hq, W, hW, hWV, hQW⟩ := emitted_target_viable_descendant hwindow hh.clean ha hia
+    (hlo.trans (hmono.trans hat.1)) (hijt.trans hjhi) hagree hQ hQr
   exact ⟨a, i, q, W, ha, by omega, hsa, hia, hq, hW, hWV, hPQ.trans hQW⟩
 
 /-- Genesis needs no release: every honest logged store's floor extends it. -/
@@ -883,7 +881,7 @@ private theorem genesis_anc_call_floor (hv : (epbsSystem ep V).Valid r) {x y : V
 /-- Relay the counted HEAD's viable witness from its own acceptance, not from
 the lock writer. The consuming call can be in the slot after a regular writer. -/
 theorem countedHead_floor_or_held_descendant [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
-    {J P W : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hnet : NetService r g b)
+    {J P W : Beacon (Fintype.card V)} (hh : RunHealthy r g) (hnet : NetService r g b)
     (hwindow : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
     {a : HeadVote (Fintype.card V)} {i p : Nat} (ha : EmittedAt r a i) (haw : s₀ ≤ a.slot)
@@ -896,15 +894,15 @@ theorem countedHead_floor_or_held_descendant [ep.Stock] {g b : Time} {s₀ N M :
     Anc (HonestBlocks r) P (fgBeforeCall r w k q).F ∨
       ∃ D ∈ (fgBeforeCall r w k q).tree, Anc (HonestBlocks r) P D ∧
         LineHeight r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J D := by
-  rcases callStore_accept_source hh.1.1 hp hah hW with hgen | ⟨j, hj, hacc, hj'i⟩
-  · exact Or.inl ((hgen ▸ hPW).trans (genesis_anc_call_floor hh.1.1 hq hw))
+  rcases callStore_accept_source hh.clean.1 hp hah hW with hgen | ⟨j, hj, hacc, hj'i⟩
+  · exact Or.inl ((hgen ▸ hPW).trans (genesis_anc_call_floor hh.clean.1 hq hw))
   exact Or.inr (held_lineHeight_descendant_of_window hh hnet hwindow hg hNb ha haw hp hW hV hPW
     ⟨_, j, hj, Or.inl hacc, hj'i⟩ hq hw hk hkN)
 
 /-- At the later call, either the floor already covers the fast lock's beacon,
 or the store holds a descendant carrying the window's line-height bound. -/
 theorem windowFastLock_floor_or_held_descendant [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
-    {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hnet : NetService r g b)
+    {J : Beacon (Fintype.card V)} (hh : RunHealthy r g) (hnet : NetService r g b)
     (hwindow : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
     {y : V} {j p : Nat} (hy : r.2.point.HonestAt y (evtTime r j))
@@ -921,9 +919,9 @@ theorem windowFastLock_floor_or_held_descendant [ep.Stock] {g b : Time} {s₀ N 
       ∃ D ∈ (fgBeforeCall r w k q).tree, Anc (HonestBlocks r) P D ∧
         LineHeight r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J D := by
   have hg₀ : g ≤ slotStart r s₀ := by linarith only [hg, le_max_left g 0, r.1.ΔAC_pos]
-  have hmargin := horizon_faults_below_intersection (r := r) hh.2.2.2.1.1
+  have hagree := hh.healthy.certsAgree
   obtain ⟨a, i, p', W, ha, haw, has, hah, hp', hW, hV, hPW⟩ :=
-    windowFastLock_viable_descendant hh hg₀ hwindow le_rfl hmargin hy he hjw hjhi hl hf hs hP hPr
+    windowFastLock_viable_descendant hh hg₀ hwindow le_rfl hagree hy he hjw hjhi hl hf hs hP hPr
   have hka : slotStart r (a.slot + 2) ≤ evtTime r k := by
     refine le_trans ?_ hk
     exact Int.mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr (by omega))
@@ -934,20 +932,18 @@ theorem windowFastLock_floor_or_held_descendant [ep.Stock] {g b : Time} {s₀ N 
 /-- A timely viable descendant puts the lock beacon itself in the proposer
 domain's viable tree, unless the floor already covers the beacon. The witness
 is only needed for viability; the walk need not choose that descendant. -/
-theorem call_floor_or_viable_prefix [ep.Stock] {lo hi : Time} {M : Nat} {top : Prop}
+theorem call_floor_or_viable_prefix {lo hi : Time} {M : Nat} {top : Prop}
     {J P D : Beacon (Fintype.card V)} (hwindow : FrameWindow r lo hi M top J)
     (hclean : CleanRun r) {w : V} {k q : Nat} (hq : q < (eventLog r w k).length)
     (hw : r.2.point.HonestAt w (evtTime r k)) (hklo : lo ≤ evtTime r k) (hkhi : evtTime r k ≤ hi)
-    (hmargin :
-      ({v | r.2.point.HonestAt (r.2.key v) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
-        2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V)
+    (hagree : HeldCertsAgree r)
     (hD : D ∈ (fgBeforeCall r w k q).tree) (hPD : Anc (HonestBlocks r) P D)
     (hline : LineHeight r lo hi M top J D) :
     let st := fgBeforeCall r w k q
     Anc (HonestBlocks r) P st.F ∨ P ∈ st.toFrame.viableTree st.toFrame.tree := by
   intro st
   obtain ⟨_, hFD, hFD', hDom⟩ :=
-    fgAtCall_of_frameWindow hwindow hclean hline hmargin hq hw hklo hkhi hD
+    fgAtCall_of_frameWindow hwindow hclean hline hagree hq hw hklo hkhi hD
   have hr := reachable_fgBeforeCall (r := r) w k q
   have hcoh := FGProjection.RunCuts.held_coherent r hclean.1 hclean.2
     (S := HonestBlocks r) fun _ ⟨z, l, _, _, _, _, _, h⟩ =>
@@ -1122,7 +1118,7 @@ private theorem proposal_head_of_viable_prefix (hv : (epbsSystem ep V).Valid r)
 an arbitrary warm stored fast lock, not necessarily below a unanimous honest proposal. -/
 def WindowProposerCoverSupply (r : (epbsSystem ep V).Run) (g b : Time) (s₀ N M : Nat)
     (top : Prop) (J : Beacon (Fintype.card V)) : Prop :=
-  HealthyRun r g → NetService r g b → CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon →
+  RunHealthy r g → NetService r g b → CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon →
   FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J →
   max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀ → slotStart r N + 2 * r.1.ΔAC ≤ b →
   ∀ y j (p : Nat) (e : LogEntry (Family.params (Reads.atCut r y j))),
@@ -1144,7 +1140,7 @@ def WindowProposerCoverSupply (r : (epbsSystem ep V).Run) (g b : Time) (s₀ N M
 
 theorem windowProposerCoverSupply_iff {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} : WindowProposerCoverSupply r g b s₀ N M top J ↔
-  HealthyRun r g → NetService r g b → CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon →
+  RunHealthy r g → NetService r g b → CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon →
   FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J →
   max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀ → slotStart r N + 2 * r.1.ΔAC ≤ b →
   ∀ y j (p : Nat) (e : LogEntry (Family.params (Reads.atCut r y j))),
@@ -1192,7 +1188,7 @@ theorem windowFastCarry_of_proposerCover [ep.Stock] {g b : Time} {s₀ N M : Nat
   have hkh : evtTime r k ≤ slotStart r N + 2 * r.1.ΔAC := by
     linarith only [hkN, r.1.ΔAC_pos]
   rcases call_floor_or_viable_prefix hW hh.1 hq hw hkl hkh
-    (horizon_faults_below_intersection (r := r) hh.2.2.2.1.1) hD hPD hline with hF | hv
+    hh.healthy.certsAgree hD hPD hline with hF | hv
   · exact (hfloor (hfr.symm ▸ hF)).elim
   have hv' : P ∈ ℓ.frame.viableTree ℓ.frame.tree := hfr.symm ▸ hv
   obtain ⟨seats, honest, hcover⟩ := windowProposerCoverSupply_iff.mp cover
@@ -1207,7 +1203,7 @@ the carry puts every later honest proposal above that block. The finality and B-
 are not needed. -/
 theorem followAboveFinality_of_carry {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (carry : WindowFastCarry r g b s₀ N M top J) :
-    HealthyRun r g → NetService r g b → CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon →
+    RunHealthy r g → NetService r g b → CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon →
     FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J →
     max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀ → slotStart r N + 2 * r.1.ΔAC ≤ b →
     ∀ i B, HonestProposal r i B → s₀ + 2 * ep.k ≤ B.slot → B.slot + 1 ≤ N →

@@ -1,5 +1,4 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReadPoint
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Persists
 public import ConsensusLean.ProtocolBlocks.Lemmas.Outage.Window
@@ -23,8 +22,8 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
 same proof also serves intervening cuts. `fast` is the producer line through
 the read cut, not the bounded line at the end of the arming window. -/
 def OutageReaderFloors (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] : Prop :=
-  ∀ (r : (epbsSystem ep V).Run) {avail T b₀ b₁ x y t},
-    CleanRun r → Relayed r avail → OutagePolicy r T b₀ b₁ →
+  ∀ (r : (epbsSystem ep V).Run) {T b₀ b₁ x y t},
+    CleanRun r → OutagePolicy r T b₀ b₁ →
     ACServiceBefore r b₀ → PostStopService r b₁ → ReadyRead ep r x T →
     b₁ + 9 * r.1.ΔAC ≤ t → ReadyRead ep r y t →
     let k := ((epbsSystem ep V).trace r).endCut t
@@ -36,8 +35,8 @@ def OutageReaderFloors (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] 
 preceding timeout need not be restored. Bridge from the fixed-window producer,
 not from a post-stop service bound that requires a restored predecessor. -/
 def OutageFirstRestoredCast (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] : Prop :=
-  ∀ (r : (epbsSystem ep V).Run) {avail T b₀ b₁ x} (hn : 0 < (Model.pubOf r.1).n),
-    CleanRun r → Relayed r avail → OutagePolicy r T b₀ b₁ →
+  ∀ (r : (epbsSystem ep V).Run) {T b₀ b₁ x} (hn : 0 < (Model.pubOf r.1).n),
+    CleanRun r → OutagePolicy r T b₀ b₁ →
     ACServiceBefore r b₀ → PostStopService r b₁ → PrefixKernel r b₀ → ReadyRead ep r x T →
     let sp := clock ep (Model.pubOf r.1) hn
     let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC

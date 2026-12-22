@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadHeadCoverProof
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
@@ -129,7 +130,7 @@ private theorem early_record_genesis_or_optimistic (hv : (epbsSystem ep V).Valid
 open Classical in
 /-- Before the slot-1 update, either the finalized floor covers the earlier read or its
 slot-1/2 optimistic origin is covered by the same-slot lock or wildcard replay. -/
-theorem earlyReadCover_of_sameSlot (hrun : SleepyRun r)
+theorem earlyReadCover_of_sameSlot (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)
@@ -137,7 +138,7 @@ theorem earlyReadCover_of_sameSlot (hrun : SleepyRun r)
     EarlyReadCover r := by
   rw [earlyReadCover_iff]
   intro y i k hik hi hk hE
-  have hv := hrun.1.1
+  have hv := hrun.clean.1
   have hci : HonestCut r y i := ⟨hi.1, hi.2.1⟩
   have hck : HonestCut r y k := ⟨hk.1, hk.2.1⟩
   let x := confirmedReadAtCut r y i
@@ -147,7 +148,7 @@ theorem earlyReadCover_of_sameSlot (hrun : SleepyRun r)
   by_cases hF : RunExtends r x ⟨Φ.F.root, .pending⟩
   · exact Or.inl hF
   have noFloor : ¬ RunExtends r x ⟨(Reads.atCut r y i).node.fg.F.root, .pending⟩ :=
-    fun h => hF (runExtends_trans h (finalized_pending_runExtends hv hrun.1.2 hik hck))
+    fun h => hF (runExtends_trans h (finalized_pending_runExtends hv hrun.clean.2 hik hck))
   obtain ⟨hfx, htip | hxc⟩ := confirmedReadAtCut_record_or_floor r y i
   · have hself : RunExtends r ⟨(Reads.atCut r y i).node.fg.F.root, .pending⟩
         ⟨(Reads.atCut r y i).node.fg.F.root, .pending⟩ := runExtends_of_honestCut hv hci .refl

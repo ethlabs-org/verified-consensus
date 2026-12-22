@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
@@ -22,6 +23,8 @@ with the voter's finalized block `F` at cut `j`:
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 open Family FGProjection.RunCuts
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
@@ -38,11 +41,11 @@ above `H` be sourced by a lock of `Q`, and every lock of `Q` at a cut up to `j` 
   (`ProtocolBlocks.F_anc_of_hj_lt_of_safe`). -/
 theorem voterFinalized_comparable [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {Q : Lock → Nat → Prop}
-    (hA : AttSourcedByLock r Q (resetHeight r g)) {P : Beacon (Fintype.card V)} {x : V}
+    (hD : DrainedFrom r g rh aR u z) {Q : Lock → Nat → Prop}
+    (hA : AttSourcedByLock r Q rh) {P : Beacon (Fintype.card V)} {x : V}
     {i : Nat} (hi : i ≤ r.2.events.length) (hx : r.2.point.HonestAt x (r.2.cutTime i))
     (hPx : P ∈ (Reads.atCut r x i).node.fg.tree)
-    (hPh : resetHeight r g < ((Reads.atCut r x i).node.fg.σ P.root).h) {y : V} {j : Nat}
+    (hPh : rh < ((Reads.atCut r x i).node.fg.σ P.root).h) {y : V} {j : Nat}
     (hj : j ≤ r.2.events.length) (hy : r.2.point.HonestAt y (r.2.cutTime j))
     (hlines : ∀ l n, n ≤ j → Q l n → RootsComparable r l.target.root P.root) :
     Goldilocks.Anc (HonestBlocks r) P (Reads.atCut r y j).node.fg.F ∨
@@ -61,10 +64,10 @@ theorem voterFinalized_comparable [ep.Stock] (hv : (epbsSystem ep V).Valid r)
   let Hs : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
   have hV : Hsᶜ.ncard < 2 * (Family.params (Reads.atCut r y j)).toParams.fg.q -
       (Family.params (Reads.atCut r y j)).toParams.n :=
-    (healthy_fgShareBudget hD.2.2.1).honestKeys
+    (fgShareBudget_of_faultCount hD.few).honestKeys
   have hq : Hsᶜ.ncard < (Family.params (Reads.atCut r y j)).toParams.fg.q :=
-    (healthy_fgShareBudget hD.2.2.1).meet.honestKeys
-  by_cases hhigh : resetHeight r g + 1 ≤ (Reads.atCut r y j).node.fg.hj
+    (fgShareBudget_of_faultCount hD.few).meet.honestKeys
+  by_cases hhigh : rh + 1 ≤ (Reads.atCut r y j).node.fg.hj
   · -- the justification is honestly attested above `H`, by a lock on `P`'s line
     obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hR₁
         (ProtocolBlocks.certRows_of_card hR₁ hq) hhigh

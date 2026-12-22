@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.Frame
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Seed
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.FinalHeight
@@ -32,23 +33,25 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 set_option backward.isDefEq.respectTransparency false in
 /-- **The opening's line covers the high targets by its six-delay read** (the body of
 FinalHeight's `FinalOpeningLine.supply`, from `FinalOpeningHeads.supply`'s conclusion `hun`). -/
 theorem highTargetsOnLine_of_heads [ep.Stock] {g a z : Time} {j : Nat} {Q : Beacon (Fintype.card V)}
-    (hh : HealthyRun r g) (hD : DrainedAt ep r g a Q.slot z) (hQ : HonestProposal r j Q)
+    (hh : RunHealthy r g) (hD : DrainedFrom r g rh a Q.slot z) (hQ : HonestProposal r j Q)
     (hgQ : max g 0 + 4 * r.1.ΔAC ≤ slotStart r Q.slot)
     (hz6 : slotStart r Q.slot + 6 * r.1.ΔAC ≤ z)
     (hun : ∀ x k e ℓ em v, r.2.point.HonestAt x (evtTime r k) →
       e ∈ eventLog r x k → e.cut = .ac ℓ → em ∈ ℓ.emits → em.msg = .head v →
       v.slot = Q.slot → evtTime r k ≤ z → v.target = ⟨Q.root, .pending⟩) :
     ∀ K ≤ r.2.events.length, r.2.cutTime K ≤ slotStart r Q.slot + 6 * r.1.ΔAC →
-      HighTargetsOnLine r (resetHeight r g) Q K := by
+      HighTargetsOnLine r rh Q K := by
   intro K hK hKt
-  have hv := hh.1.1
-  have hnc := hh.1.2
+  have hv := hh.clean.1
+  have hnc := hh.clean.2
   have hΔ := r.1.ΔAC_pos
   have hs : 0 < Q.slot := proposed_slot_pos hQ.1
   have hminus : slotStart r (Q.slot - 1) = slotStart r Q.slot - 4 * r.1.ΔAC := by
@@ -64,11 +67,11 @@ theorem highTargetsOnLine_of_heads [ep.Stock] {g a z : Time} {j : Nat} {Q : Beac
       (by linarith only [hf, hΔ] : slotStart r Q.slot + r.1.ΔAC ≤ z) hun hc hcs
   have hQH : Q ∈ HonestBlocks r := honestProposal_mem_honestBlocks hv hnc hQ hs
   have : Nonempty V := ⟨r.2.key Q.proposer⟩
-  have hF := committeeHonestHalf_of_healthy_gst hv hh.2.2
+  have hF := committeeHonestHalf_of_healthy_gst hv hh.healthy
     (g_le_floor g _ (by linarith only [hΔ]))
-  have hFs := committeeHonestHalf_of_healthy_gst hv hh.2.2 (σ := Q.slot)
+  have hFs := committeeHonestHalf_of_healthy_gst hv hh.healthy (σ := Q.slot)
     ((le_max_left g 0).trans hg₀)
-  have hKs := jointCarryStep_of_rowSources hv hnc (g := g)
+  have hKs := jointCarryStep_of_rowSources hv hnc (g := g) (rh := rh)
     (fun _ _ _ hdr _ => castRowSources_of_drained hv hnc hdr)
   obtain ⟨c, k, hk, hcs, hct, hkt, hvoted⟩ := final_anchor_seed_cast hh hD hQH hs hg hg₀ hf hcasts
   have hkz : evtTime r k ≤ z := by linarith only [hkt, hf, hΔ]
@@ -77,7 +80,7 @@ theorem highTargetsOnLine_of_heads [ep.Stock] {g a z : Time} {j : Nat} {Q : Beac
     (fun c k hc _ _ hcs => hcasts c k hc hcs) hQH hs hg hf hk hkz hcs.ge hcs hcr h5 hvoted hFs
   have hinj := (heldBlocks_coherent hv hnc).1.mono (honestBlocks_subset_held (r := r))
   have hKz : r.2.cutTime K ≤ z := hKt.trans (by linarith only [hz6, hΔ])
-  have hTL : HonestTargetsOnLineBefore r (resetHeight r g) Q K := by
+  have hTL : HonestTargetsOnLineBefore r rh Q K := by
     refine honestTargetsOnLineBefore_of_lines (heldBlocks_coherent hv hnc)
       (attSourcedByLock_high hv hnc (resetCut_le_horizon hD) (highSourceFloor_of hv hnc hD hF))
       fun l n hn hl => ?_
@@ -102,8 +105,8 @@ theorem highTargetsOnLine_of_heads [ep.Stock] {g a z : Time} {j : Nat} {Q : Beac
 /-- **`FinalOpeningLine` from `FinalOpeningHeads`** (`highTargetsOnLine_of_heads`, with the
 opening's honest heads from `FinalOpeningHeads.supply` at `ts(Q) ≤ z`). -/
 theorem finalOpeningLine_of_heads [ep.Stock] {g a z : Time}
-    (hH : FinalOpeningHeads (r := r) g a z) :
-    FinalOpeningLine (r := r) g a z := by
+    (hH : FinalOpeningHeads (r := r) g rh a z) :
+    FinalOpeningLine (r := r) g rh a z := by
   refine ⟨fun j Q hh hD hQ hgQ hz6 => ?_⟩
   have hΔ := r.1.ΔAC_pos
   exact highTargetsOnLine_of_heads hh hD hQ hgQ hz6

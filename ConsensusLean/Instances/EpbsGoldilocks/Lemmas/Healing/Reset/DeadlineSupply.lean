@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.FrameHeaders
@@ -28,7 +29,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 
 /-- **The proposal is in an honest deadline cast frame of its slot**, in a healthy run served
 through the cast, when the cast event's floors are below it. -/
-theorem proposal_mem_cast_frame {g z : Time} (hh : HealthyRun r g) (hnet : NetService r g z)
+theorem proposal_mem_cast_frame {g z : Time} (hh : RunHealthy r g) (hnet : NetService r g z)
     {i : Nat} {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B) (hs0 : 0 < B.slot)
     (hg : max g 0 ≤ slotStart r B.slot) {y : V} {j : Nat} {q : Tally (Fintype.card V)}
     (hq : q ∈ Reads.talliesAt r y j) {h : HeadVote (Fintype.card V)}
@@ -37,14 +38,14 @@ theorem proposal_mem_cast_frame {g z : Time} (hh : HealthyRun r g) (hnet : NetSe
     (hfloor : ∀ p < (eventLog r y j).length,
       Goldilocks.Anc (HonestBlocks r) (fgBeforeCall r y j p).F B) :
     B ∈ q.frame.tree := by
-  have hv := hh.1.1
+  have hv := hh.clean.1
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   obtain ⟨p, e, ℓ, hpe, -, -, hf⟩ := cast_call_store hv hq hh'
   have hp := (List.getElem?_eq_some_iff.mp hpe).1
   obtain ⟨ev, hev, het⟩ := cast_event r hv hq hh'
   have hjt : evtTime r j = q.time := (Family.evtTime_of hev).trans het
   have hjy : r.2.point.HonestAt y (evtTime r j) := hjt ▸ hy
-  obtain ⟨hacc, -⟩ := proposal_own_accept hv hh.1.2 hB hs0
+  obtain ⟨hacc, -⟩ := proposal_own_accept hv hh.clean.2 hB hs0
   have hit : evtTime r i = slotStart r B.slot := Proposed.evtTime_eq_slotStart hB.1
   have hx : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i) := fun hf' =>
     hB.2 (r.2.point.faultyAt_mono (by rw [hit]; linarith only [hΔ]) hf')
@@ -53,7 +54,7 @@ theorem proposal_mem_cast_frame {g z : Time} (hh : HealthyRun r g) (hnet : NetSe
       (δ := r.1.ΔAC) (S := max g 0) (fun j' _ hj' => by
         obtain ⟨t, ht'⟩ := Family.restart_event hv hj'
         rw [Family.evtTime_of ht']
-        exact restart_event_le_gst_of_healthy hv hh.2.2 (List.mem_of_getElem? ht'))
+        exact restart_event_le_gst_of_healthy hv hh.healthy (List.mem_of_getElem? ht'))
     have hm : max (max (evtTime r i) g) (max g 0) = slotStart r B.slot := by
       rw [hit, max_assoc, max_eq_right (le_max_left g 0), max_eq_left hg]
     rw [hm] at h
@@ -65,7 +66,7 @@ theorem proposal_mem_cast_frame {g z : Time} (hh : HealthyRun r g) (hnet : NetSe
     (Goldilocks.Anc.mono hsubH hF0).trans (hfloor p hp)
   have hBst := held_at_close_of_served_block hnet hx (Or.inl hacc) hjy hp (hjt ▸ hz) hdl hfl0
   have hreach := reachable_fgBeforeCall (r := r) y j p
-  have hcoh := honestBlocks_coherent hh.1
+  have hcoh := honestBlocks_coherent hh.clean
   have hBF : (fgBeforeCall r y j p).Anc (fgBeforeCall r y j p).F B :=
     ProtocolBlocks.anc_of_anc_universe hreach hcoh hsubH (hfloor p hp) hBst
   have hErase : eraseBlock B = B := by

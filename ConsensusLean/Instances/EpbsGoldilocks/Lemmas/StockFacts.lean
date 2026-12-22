@@ -105,7 +105,7 @@ theorem sleepy_faultyFail [ep.Stock] (hc : CleanRun r)
     FaultyFail (runTrace r.2 hn) (honestAt r.2) r.2.horizon := by
   have hv : r.2.ExecutionValid := hc.1
   have hh : 2 * (r.2.point.faultyAt r.2.horizon).card < Fintype.card V :=
-    FGBudget.sleepy_faultCount_half ⟨hc, ⟨_, relayed_of_valid hc.1⟩, h⟩ hv.horizon_nonneg
+    FGBudget.sleepy_faultCount_half h hv.horizon_nonneg
   refine faultyFail_of_faultCount hc hn fun t _ ht => ?_
   have := Finset.card_le_card (r.2.point.faultyAt_mono ht)
   omega

@@ -1,6 +1,6 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Certificates
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Tree
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Handlers
@@ -227,7 +227,7 @@ private theorem held_atts_not_slashable_at_cut {ep : EpbsParams} {V : Type} [Fin
     (hrun l (by omega) b hl) hab
 
 open Family FGProjection.RunCuts in
-theorem proposal_cut_agree_stock {ep : EpbsParams} [ep.Stock] {V : Type}
+private theorem proposal_cut_agree_stock {ep : EpbsParams} [ep.Stock] {V : Type}
     [Fintype V]
     [DecidableEq V] {r : (epbsSystem ep V).Run} (hc : CleanRun r)
     {i : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B)
@@ -806,10 +806,24 @@ theorem acHealing_proposal_height {ep : EpbsParams} [ep.Stock] {V : Type} [Finty
   let gp := (Family.params (Reads.atCut r y i)).toParams.fg
   exact Store.sameEntryAs_iff.mpr fun _ _ _ _ _ h => gp.on_iff.mpr (gp.on_iff.mp h)
 
+/-- The proposer reads its store while honest, before the horizon. -/
+theorem HonestProposal.readStore {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
+    {r : (epbsSystem ep V).Run} {i : Nat} {B : Beacon (Fintype.card V)}
+    (hB : HonestProposal r i B) (hv : (epbsSystem ep V).Valid r)
+    {hn : 0 < (Model.pubOf r.1).n} :
+    HonestStore r r.2.horizon (hn := hn) (Reads.atCut r (r.2.key B.proposer) i).node.fg := by
+  have hi := (List.getElem?_eq_some_iff.mp hB.1.1).1
+  have ht := evtTime_of_getElem hB.1.1
+  refine honestStore_atCut hi.le (evtTime_nonneg hv i) ?_
+    (fun k hk => evtTime_mono hv hk.le hi) (honestAt_of_le ?_ hB.2)
+  · rw [ht]; exact (hv.in_horizon _ (List.mem_of_getElem? hB.1.1)).2
+  · rw [ht]
+    exact le_add_of_nonneg_right r.1.ΔAC_pos.le
+
 open Family in
 /-- A healthy proposal supplies its indexed acceptance and the following AC cut. -/
-theorem own_proposal_height_index_of_healthy {ep : EpbsParams} [ep.Stock] {V : Type}
-    [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run} {g : Time} (hh : HealthyRun r g)
+theorem own_proposal_height_index_of_healthy {ep : EpbsParams} {V : Type}
+    [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run} {g : Time} (hh : RunHealthy r g)
     {i : Nat} {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B) :
     let y := r.2.key B.proposer
     ∃ (q : Nat) (e : LogEntry (params (Reads.atCut r y i))),
@@ -820,16 +834,11 @@ theorem own_proposal_height_index_of_healthy {ep : EpbsParams} [ep.Stock] {V : T
   intro y
   have ht : evtTime r i = slotStart r B.slot := by
     simp only [evtTime, Model.Run.cutTime, hB.1.1, Model.Event.time, slotStart]
-  have hti := hh.1.1.in_horizon _ (List.mem_of_getElem? hB.1.1)
-  have hle : evtTime r i ≤ r.2.horizon := by
-    simpa only [evtTime, Model.Run.cutTime, hB.1.1] using hti.2
-  have hf := Finset.card_le_card (r.2.faultyAt_mono hle)
-  have hhf := horizon_faults_below_intersection hh.2.2.2.1.1
-  rw [honestKeys_compl_ncard] at hhf
-  let gp := (params (Reads.atCut r y i)).toParams.fg
-  obtain ⟨q, e, -, hq, -, hc, hn, hheight⟩ := own_proposal_height hh.1 hB.1
-    (proposal_cut_agree_stock hh.1 hB.1 (hf.trans_lt hhf))
-    (fun _ _ => Store.sameEntryAs_iff.mpr fun _ _ _ _ _ h => gp.on_iff.mpr (gp.on_iff.mp h))
+  have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨y⟩
+  have hs := hB.readStore hh.clean.1 (hn := hn)
+  have hqf := hh.healthy.quorum hn
+  obtain ⟨q, e, -, hq, -, hc, hn, hheight⟩ := own_proposal_height hh.clean hB.1
+    (hs.agree hqf.agree hs) (fun _ hw => hs.sameEntryAs hqf.entry hw)
   exact ⟨q, e, ht, hq, hc, hn, hheight⟩
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]

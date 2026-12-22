@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.LocalRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.NetService
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Certificates
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts
@@ -44,6 +45,9 @@ def HeldCertsAgree (r : (epbsSystem ep V).Run) : Prop :=
 
 theorem heldCertsAgree_iff : HeldCertsAgree r ↔
     ∀ hn, CertsAgree (runTrace r.2 hn) (honestAt r.2) r.2.horizon := Iff.rfl
+
+theorem HealthyFor.certsAgree {g : Time} (h : HealthyFor r g) : HeldCertsAgree r :=
+  fun hn => (h.quorum hn).agree
 
 /-- The FG state of the trace before event `n` is the node's store at cut `n`. -/
 private theorem trace_state (hn : 0 < (pubOf r.1).n) {y : V} {n : Nat}

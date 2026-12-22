@@ -1,5 +1,4 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Service
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.RelayDeliver
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.MsgTimely
@@ -25,8 +24,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 
 /-- **`ACServiceBefore` from a delivery with deadline `a + Δ − 1` for starts `a ≥ 0`.** -/
 theorem acServiceBefore_of_delivers (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {avail : PayloadId → Time → Prop}
-    (hadm : Relayed r avail) {b : Time} {dl : Time → Time}
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {b : Time} {dl : Time → Time}
     (hdel : r.2.log.Delivers r.2.point dl b) (hdl : ∀ a, 0 ≤ a → dl a = a + r.1.ΔAC - 1) :
     ACServiceBefore r b where
   message := by
@@ -42,25 +40,24 @@ theorem acServiceBefore_of_delivers (hv : (epbsSystem ep V).Valid r)
     rw [hmax] at htime
     exact servedBy_of_call hv hsa hcall hkj htime hq
   relay := fun _ _ _ hx hA hτ _ _ _ hy hq hb hdj hanc =>
-    acceptedBy_of_delivers hv hnc hadm hdel hdl (envelopeCalls_of_delivers hv hdel hdl) hx hA
+    acceptedBy_of_delivers hv hnc hdel hdl (envelopeCalls_of_delivers hv hdel hdl) hx hA
       le_rfl hτ hy hq hdj (by linarith) hanc
 
 /-- **`ACServiceBefore r b` from synchrony up to `b`** (the pre-stop half of an outage). -/
 theorem acServiceBefore_of_syncUntil (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {avail : PayloadId → Time → Prop}
-    (hadm : Relayed r avail) {b : Time} (hsync : r.2.log.SyncUntil r.2.point b) :
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {b : Time} (hsync : r.2.log.SyncUntil r.2.point b) :
     ACServiceBefore r b :=
-  acServiceBefore_of_delivers hv hnc hadm hsync fun _ _ => rfl
+  acServiceBefore_of_delivers hv hnc hsync fun _ _ => rfl
 
 /-- **The Sleepy field of `RegimeService`**: Sleepy's synchrony `PSync 0` gives pre-stop service
 up to the horizon. -/
 theorem regimeService_sleepy : ∀ (r : (epbsSystem ep V).Run), (epbsSystem ep V).Valid r →
-    ¬ (epbsSystem ep V).Excuse r → (∃ avail, Relayed r avail) →
-    (epbsSystem ep V).Sleepy (epbsProgress ep V).toExternal (epbsContract ep) r →
+    ¬ (epbsSystem ep V).Excuse r → (epbsSystem ep V).Sleepy (epbsProgress ep V).toExternal
+    (epbsContract ep) r →
     ACServiceBefore r r.2.horizon := by
-  intro r hv hnc ⟨avail, hadm⟩ hs
+  intro r hv hnc hs
   have hd := (Model.sysOf_delivers_iff (O := epbsSchema) (F := epbsFamily ep) r.2 _ _).mp hs.1
-  exact acServiceBefore_of_delivers hv hnc hadm hd fun a ha => by
+  exact acServiceBefore_of_delivers hv hnc hd fun a ha => by
     change max a 0 + r.1.ΔAC - 1 = a + r.1.ΔAC - 1
     rw [max_eq_left ha]
 

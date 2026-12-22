@@ -1,6 +1,9 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Realizable
+import ConsensusLean.Lemmas.Model.OneRun
+import ConsensusLean.Lemmas.Model.SysLog
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.LocalRun
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts
 
@@ -52,17 +55,10 @@ theorem anchorWindow_iff {r : (epbsSystem ep V).Run} {g : Time} {X : ℕ+} : Anc
           ∀ y, ReadyRead ep r y T → ∃ status, OnChain ep r .finalized y T (eraseBlock B) status :=
   Iff.rfl
 
-/-- **The premise of the healthy proofs**, healthy from `g`: synchrony from `g`, every honest
-validator awake from `max g 0` on, the slow messages within the slow delay, the bound on the faulty
-members of a committee, and the facts about the quorum rule. -/
-structure HealthyFacts {E : Env V} (hn : 1 ≤ (pubOf E).n) (rho : Model.Run (epbsFamily ep) E)
-    (g : Time) : Prop where
-  sync : rho.log.PSync rho.point g
-  awake : ∀ v t, max g 0 ≤ t → t ≤ rho.horizon → rho.point.HonestAt v t → E.awake v t = true
-  slow : rho.log.SlowWithin rho.point (delays rho (epbsAdvert ep).params.slowDelay) g
-  committee : rho.point.CommitteeHealthyOn (committee (epbsLeaders ep) rho)
-    (epbsAdvert ep).params.βK (max g 0) rho.horizon
-  quorum : QuorumFacts (runTrace rho hn) (honestAt rho) rho.horizon
+/-- `HealthyFor` on a run given by its environment. The argument `_hn` is not used. -/
+def HealthyFacts {E : Env V} (_hn : 1 ≤ (pubOf E).n) (rho : Model.Run (epbsFamily ep) E)
+    (g : Time) : Prop :=
+  HealthyFor (ep := ep) ⟨E, rho⟩ g
 
 theorem healthyFacts_iff {E : Env V} {hn : 1 ≤ (pubOf E).n} {rho : Model.Run (epbsFamily ep) E}
     {g : Time} : HealthyFacts hn rho g ↔ rho.log.PSync rho.point g ∧
@@ -70,8 +66,14 @@ theorem healthyFacts_iff {E : Env V} {hn : 1 ≤ (pubOf E).n} {rho : Model.Run (
       rho.log.SlowWithin rho.point (delays rho (epbsAdvert ep).params.slowDelay) g ∧
       rho.point.CommitteeHealthyOn (committee (epbsLeaders ep) rho) (epbsAdvert ep).params.βK
         (max g 0) rho.horizon ∧
-      QuorumFacts (runTrace rho hn) (honestAt rho) rho.horizon :=
-  ⟨fun h => ⟨h.1, h.2, h.3, h.4, h.5⟩, fun ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, h3, h4, h5⟩⟩
+      QuorumFacts (runTrace rho hn) (honestAt rho) rho.horizon := by
+  rw [← selected_eq (Correct.epbsLeaders_observes (ep := ep)) rho]
+  constructor
+  · rintro ⟨h1, h2, h3, h4, h5⟩
+    exact ⟨(sysOf_delivers_iff rho _ _).1 h1, h3, (sysOf_slowWithin_iff rho _ _).1 h4, h5, h2 hn⟩
+  · rintro ⟨h1, h3, h4, h5, h2⟩
+    exact ⟨(sysOf_delivers_iff rho _ _).2 h1, fun _ => h2, h3,
+      (sysOf_slowWithin_iff rho _ _).2 h4, h5⟩
 
 /-- **What the regime proofs of ePBS owe** on one valid run without a hash collision, for every
 quorum rule. -/

@@ -7,14 +7,13 @@ public section
 
 /-! # Unforgeability of the ePBS run trace
 
-Before event `e`, every node keeps the processed-attestation invariant `AttInv` for the
-attestations signed by a call of an earlier event (`SignedBefore e`) and the keys honest at the
-event's time, and every FG attestation released by an earlier event `j` was signed by a call of
-an event up to `j` (`attInv_run`). A delivery keeps the invariant by `Unforgeable`: a part of the
-delivered object signed by an honest key was released earlier, hence signed earlier. An event's
-calls then process, with an honest signer, only attestations signed by an earlier event or by an
-earlier call of the event (`good_calls`), which is the trace's `unforgeable` field cut by cut
-(`fg_unforgeable`). -/
+Before event `e`, every node is `NodeOk` for the attestations signed by a call of an earlier event
+(`SignedBefore e`) and the keys honest at the event's time, and every FG attestation released by
+an earlier event `j` was signed by a call of an event up to `j` (`runInv`). A delivery keeps the
+invariant by `Unforgeable`: a part of the delivered object signed by an honest key was released
+earlier, hence signed earlier. An event's calls then process, with an honest signer, only
+attestations signed by an earlier event or by an earlier call of the event (`good_calls`), which is
+the trace's `unforgeable` field cut by cut (`fg_unforgeable`). -/
 
 namespace Consensus.EpbsGoldilocks.FGProjection.RunCuts
 
@@ -55,7 +54,7 @@ theorem HonAt.anti (hv : rho.ExecutionValid) {e e' : Nat} (h : e ≤ e') {k : Fi
 
 /-- The invariant before event `e`. -/
 def RunInv (e : Nat) : Prop :=
-  (∀ v, AttInv (SignedBefore rho hn e) (HonAt rho e) (rho.stateBefore e v).st) ∧
+  (∀ v, NodeOk (SignedBefore rho hn e) (HonAt rho e) (rho.stateBefore e v)) ∧
     ∀ j < e, ∀ o ∈ rho.releasesAt j, ∀ a, o.msg = .data (.fg a) → SignedBefore rho hn (j + 1) a
 
 /-- Event `e` keeps the invariant: its calls, the node it leaves, and what it releases. -/
@@ -76,7 +75,7 @@ theorem stepOk_event (hv : rho.ExecutionValid) {e : Nat} {ev : Event V (Pr ep E)
     have hr : rho.releasesAt e = (rho.deliver (rho.stateBefore e u) u o t).2 := by
       simp only [Run.releasesAt, he]
     rw [hr, eventCalls_deliver]
-    refine stepOk_deliver rho hn _ u o t (hI.1 u) (partsOk_iff.mpr fun w hw => ?_)
+    refine stepOk_deliver rho hn _ u o t (hI.1 u) (allParts_iff.mpr fun w hw => ?_)
     refine fgOk_iff.mpr fun a hm hs hh => ?_
     have ht : evTime rho e = t := evTime_of he
     have hh' : rho.key a.val ∉ rho.faultyAt t := by
@@ -94,14 +93,14 @@ theorem stepOk_event (hv : rho.ExecutionValid) {e : Nat} {ev : Event V (Pr ep E)
     simp only [Event.node, Run.step, Function.update_self]
     have hr : rho.releasesAt e = [] := by simp only [Run.releasesAt, he]
     rw [hr, eventCalls_restart]
-    exact StepOk.of_callsOk hn CallsOk.nil (attInv_restore _ _ _ (hI.1 u)) (fun o ho => by cases ho)
+    exact StepOk.of_callsOk hn CallsOk.nil (nodeOk_restore _ _ _ (hI.1 u)) (fun o ho => by cases ho)
 
 /-- **The run invariant.** -/
 theorem runInv (hv : rho.ExecutionValid) (e : Nat) : RunInv rho hn e := by
   induction e with
   | zero =>
-    refine ⟨fun v => attInv_iff.mpr ⟨fun z hz => ?_, fun z hz => ?_, fun x hx => ?_,
-      fun c hc => ?_, fun w hw => ?_, fun f hf => ?_, fun a ha => ?_⟩,
+    refine ⟨fun v => nodeOk_iff.mpr ⟨held_iff.mpr ⟨fun z hz => ?_, fun z hz => ?_, fun x hx => ?_,
+      fun c hc => ?_⟩, fun x hx => ?_, outAc_iff.mpr fun c hc => ?_⟩,
       fun j hj => absurd hj (Nat.not_lt_zero _)⟩
     · change z ∈ ([] : List (Wire.Object (pubOf E).n)) at hz; cases hz
     · change z ∈ ([] : List (Wire.Object (pubOf E).n)) at hz; cases hz
@@ -109,9 +108,8 @@ theorem runInv (hv : rho.ExecutionValid) (e : Nat) : RunInv rho hn e := by
         at hx
       simp at hx
     · change c ∈ ([] : List (Candidate (pubOf E).n)) at hc; cases hc
-    · change w ∈ ([] : List (Nat × Wire.Object (pubOf E).n)) at hw; cases hw
-    · change f ∈ ([] : List (Forward (pubOf E).n)) at hf; cases hf
-    · change a ∈ ([] : List (FG.Att (pubOf E).n)) at ha; cases ha
+    · change x ∈ ([] : List (Wire.Object (pubOf E).n)) at hx; cases hx
+    · change c ∈ ([] : List (Candidate (pubOf E).n)) at hc; cases hc
   | succ e ih =>
     have hA : ∀ a, SignedBefore rho hn e a ∨ signedIn (calls rho hn e) a →
         SignedBefore rho hn (e + 1) a := fun a ha => signedBefore_succ rho hn ha
@@ -126,7 +124,7 @@ theorem runInv (hv : rho.ExecutionValid) (e : Nat) : RunInv rho hn e := by
       have hr : rho.releasesAt e = [] := by simp only [Run.releasesAt, he]
       refine ⟨fun v => ?_, fun j hj => ?_⟩
       · rw [hs]
-        exact ((ih.1 v).mono fun a h => SignedBefore.mono rho hn (Nat.le_succ e) h).mono_hon hH
+        exact (ih.1 v).mono (fun a h => SignedBefore.mono rho hn (Nat.le_succ e) h) hH
       · rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hj | rfl
         · exact ih.2 j hj
         · rw [hr]; intro o ho; cases ho
@@ -135,9 +133,9 @@ theorem runInv (hv : rho.ExecutionValid) (e : Nat) : RunInv rho hn e := by
       refine ⟨fun v => ?_, fun j hj => ?_⟩
       · by_cases hv' : v = ev.node
         · subst hv'
-          exact ((stepOk_iff hn).mp hS).2.1.mono hA |>.mono_hon hH
+          exact ((stepOk_iff hn).mp hS).2.1.mono hA hH
         · rw [Run.stateBefore_succ rho he, step_other rho (rho.stateBefore e) ev hv']
-          exact ((ih.1 v).mono fun a h => SignedBefore.mono rho hn (Nat.le_succ e) h).mono_hon hH
+          exact (ih.1 v).mono (fun a h => SignedBefore.mono rho hn (Nat.le_succ e) h) hH
       · rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hj | rfl
         · exact ih.2 j hj
         · intro o ho a ha

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastStep
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.NextSlotLine
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastAnchor
@@ -23,6 +24,8 @@ line of the pre-cast locks stay inputs. -/
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open Goldilocks Goldilocks.AC
 
@@ -67,9 +70,9 @@ whose locks of slot `b.slot` or later are comparable with `b` (`hRun`), `a`'s ta
 above `⟨b, PENDING⟩`. -/
 theorem nextCast_above [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {g aR : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g aR u z)
+    {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
+    (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {b : Beacon (Fintype.card V)} (hbH : b ∈ HonestBlocks r) (hs1 : 1 ≤ b.slot)
     (hg : g ≤ 4 * r.1.ΔAC * (b.slot - 1 : Nat))
     (hbz : 4 * r.1.ΔAC * b.slot + 3 * r.1.ΔAC ≤ z)
@@ -83,7 +86,7 @@ theorem nextCast_above [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a) (has : a.slot = b.slot + 1)
     (hbj : b ∈ (Reads.atCut r v j).node.fg.tree)
     (hlines : ∀ l n, n ≤ j →
-      HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n →
+      HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n →
       RootsComparable r l.target.root b.root)
     (hS2 : ∀ c jc, EmittedAt r c jc → c.slot = b.slot →
       r.2.point.HonestAt (r.2.key c.signer) r.2.horizon → c.target.status = .pending)
@@ -113,7 +116,7 @@ theorem nextCast_above [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     Family.fg_blocks_mono hv v (Nat.le_succ j) hbj
   -- `b`'s state above the reset height, the honest targets on its line, the finalized tip below it
   have hHigh := hHigh_of_drained hv hnc hD hF hK ha₀ ha₀z ha₀u hbH ha₀b hbj1
-  have hT : HonestTargetsOnLineBefore r (resetHeight r g) b j :=
+  have hT : HonestTargetsOnLineBefore r rh b j :=
     honestTargetsOnLineBefore_of_lines hcoh hA hlines
   have hbF : (Reads.atCut r v (j + 1)).node.fg.Anc (Reads.atCut r v (j + 1)).node.fg.F b :=
     finalized_anc_candidate_before hv hnc hD hA hj1 hvh hbj1 hHigh hj1 hvh hlines hbj1 hcut
@@ -164,7 +167,7 @@ theorem nextCast_above [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     H hHP
     (by omega) subset_rfl hvote ?_
   · intro st hr hB _ hsub hanc hσ hb
-    exact ⟨resetHeight r g, castStore_lineReset_before hv hD hj1 hT hHigh hcut hr hB hsub hanc
+    exact ⟨rh, castStore_lineReset_before hv hD hj1 hT hHigh hcut hr hB hsub hanc
       (hσ b hb) hb⟩
   · exact castAnchor_comparable hv hnc hjl hvh hq ha hbj hbF hWI H hcs
       (fun k hk => by

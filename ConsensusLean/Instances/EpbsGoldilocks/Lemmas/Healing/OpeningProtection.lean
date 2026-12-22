@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadProtection
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.Viability
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
@@ -57,6 +57,8 @@ viability (`OpeningBatchInput`). -/
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open Goldilocks Goldilocks.AC
 
@@ -139,14 +141,13 @@ theorem opening_heads_next [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i :
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
-    (hD : DrainedAt ep r g aR B.slot z) {avail : PayloadId → Time → Prop}
-    (hAdm : Relayed r avail) (unanimous : OpeningHeadUnanimous r B z) :
+    (hD : DrainedFrom r g rh aR B.slot z) (unanimous : OpeningHeadUnanimous r B z) :
     ∀ b j, EmittedAt r b j → b.slot = B.slot + 1 → r.2.cutTime (j + 1) ≤ z →
       RunExtends r ⟨B.root, .pending⟩ b.target := by
   intro b j hb hbs hjz
   have hv := hclean.1
   have hΔ := r.1.ΔAC_pos
-  have hh : HealthyRun r g := ⟨hclean, ⟨avail, hAdm⟩, hD.2.2.1⟩
+  have hh : RunHealthy r g := (hD.run hclean)
   have htime := proposed_evtTime hB.1
   rw [htime] at margin deadline
   have hs := proposed_slot_pos hB.1
@@ -163,11 +164,11 @@ theorem opening_heads_next [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i :
     final_anchor_casts_of_logged_casts hv (by linarith only [hf, hΔ])
       ((openingHeadUnanimous_iff r B z).mp unanimous) hc hcs
   let _ : Nonempty V := ⟨r.2.key B.proposer⟩
-  have hF := committeeHonestHalf_of_healthy_gst hv hh.2.2
+  have hF := committeeHonestHalf_of_healthy_gst hv hh.healthy
     (g_le_floor g _ (by linarith only [hΔ]))
-  have hFs := committeeHonestHalf_of_healthy_gst hv hh.2.2 (σ := B.slot)
+  have hFs := committeeHonestHalf_of_healthy_gst hv hh.healthy (σ := B.slot)
     ((le_max_left g 0).trans hg₀)
-  have hK := jointCarryStep_of_rowSources hv hclean.2 (g := g)
+  have hK := jointCarryStep_of_rowSources hv hclean.2 (g := g) (rh := rh)
     (fun _ _ _ hdr _ => castRowSources_of_drained hv hclean.2 hdr)
   obtain ⟨c, k, hk, hcs, hct, hkt, hvoted⟩ := final_anchor_seed_cast hh hD hBH hs hg hg₀ hf hcasts
   have hkz : evtTime r k ≤ z := by linarith only [hkt, hf, hΔ]
@@ -230,7 +231,7 @@ theorem opening_heads_next [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i :
     have := mul_le_mul_of_nonneg_left hle (by linarith : (0 : Int) ≤ 4 * r.1.ΔAC)
     change 4 * r.1.ΔAC * (B.slot : Int) + 5 * r.1.ΔAC ≤ z at h5
     push_cast at this
-    linarith only [this, h5, hΔ, hD.2.2.2.2.2]
+    linarith only [this, h5, hΔ, hD.le_horizon]
   exact nextCast_above hv hclean.2 hD hF hK hBH hs hg hf hk hkz hcs.ge (congrArg Node.root hct)
     (fun c k hc _ _ hcs => by rw [hcasts c k hc hcs]) hjl hvh hq hem hbs hbHeld hlines
     (fun c k hc hcs _ => by rw [hcasts c k hc hcs])
@@ -254,14 +255,13 @@ theorem opening_heads_second [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
-    (hD : DrainedAt ep r g aR B.slot z) {avail : PayloadId → Time → Prop}
-    (hAdm : Relayed r avail) (unanimous : OpeningHeadUnanimous r B z) :
+    (hD : DrainedFrom r g rh aR B.slot z) (unanimous : OpeningHeadUnanimous r B z) :
     ∀ b j, EmittedAt r b j → b.slot = B.slot + 2 → r.2.cutTime (j + 1) ≤ z →
       RunExtends r ⟨B.root, .pending⟩ b.target := by
   intro b j hb hbs hjz
   have hv := hclean.1
   have hΔ := r.1.ΔAC_pos
-  have hh : HealthyRun r g := ⟨hclean, ⟨avail, hAdm⟩, hD.2.2.1⟩
+  have hh : RunHealthy r g := (hD.run hclean)
   have htime := proposed_evtTime hB.1
   have hs := proposed_slot_pos hB.1
   have hBH := honestProposal_mem_honestBlocks hv hclean.2 hB hs
@@ -279,9 +279,9 @@ theorem opening_heads_second [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i
       ((openingHeadUnanimous_iff r B z).mp unanimous) hc hcs
   obtain ⟨c, k, hk, hcs, -, hkt, -⟩ := final_anchor_seed_cast hh hD hBH hs hg hg₀ hf hcasts
   let _ : Nonempty V := ⟨r.2.key B.proposer⟩
-  have hF := committeeHonestHalf_of_healthy_gst hv hh.2.2
+  have hF := committeeHonestHalf_of_healthy_gst hv hh.healthy
     (g_le_floor g _ (by linarith only [hΔ]))
-  have hK := jointCarryStep_of_rowSources hv hclean.2 (g := g)
+  have hK := jointCarryStep_of_rowSources hv hclean.2 (g := g) (rh := rh)
     (fun _ _ _ hdr _ => castRowSources_of_drained hv hclean.2 hdr)
   have hi := (List.getElem?_eq_some_iff.mp hB.1.1).1
   have hcut : r.2.cutTime (i + 1) = slotStart r B.slot := htime
@@ -319,13 +319,12 @@ theorem openingFloorBelow [ep.Stock] {g aR z : Time} {i : Nat}
     (hclean : CleanRun r) {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
-    (hD : DrainedAt ep r g aR B.slot z) {avail : PayloadId → Time → Prop}
-    (hAdm : Relayed r avail) (unanimous : OpeningHeadUnanimous r B z) :
+    (hD : DrainedFrom r g rh aR B.slot z) (unanimous : OpeningHeadUnanimous r B z) :
     OpeningFloorBelow r B z := by
   refine openingFloorBelow_iff.mpr fun y j hj ht hjz ready => ?_
   have hv := hclean.1
   have hΔ := r.1.ΔAC_pos
-  have hh : HealthyRun r g := ⟨hclean, ⟨avail, hAdm⟩, hD.2.2.1⟩
+  have hh : RunHealthy r g := (hD.run hclean)
   have htime := proposed_evtTime hB.1
   have hg₀ : max g 0 ≤ slotStart r B.slot := by linarith only [margin, htime, hΔ]
   have hs := proposed_slot_pos hB.1
@@ -342,9 +341,9 @@ theorem openingFloorBelow [ep.Stock] {g aR z : Time} {i : Nat}
     final_anchor_casts_of_logged_casts hv (by linarith only [hf, hΔ])
       ((openingHeadUnanimous_iff r B z).mp unanimous) hc hcs
   let _ : Nonempty V := ⟨y⟩
-  have hF := committeeHonestHalf_of_healthy_gst hv hh.2.2
+  have hF := committeeHonestHalf_of_healthy_gst hv hh.healthy
     (g_le_floor g _ (by linarith only [hΔ]))
-  have hK := jointCarryStep_of_rowSources hv hclean.2 (g := g)
+  have hK := jointCarryStep_of_rowSources hv hclean.2 (g := g) (rh := rh)
     (fun _ _ _ hdr _ => castRowSources_of_drained hv hclean.2 hdr)
   obtain ⟨c, k, hk, hcs, hct, hkt, hvoted⟩ := final_anchor_seed_cast hh hD hBH hs hg hg₀ hf hcasts
   have hkz : evtTime r k ≤ z := by linarith only [hkt, hf, hΔ]
@@ -365,7 +364,7 @@ theorem openingFloorBelow [ep.Stock] {g aR z : Time} {i : Nat}
   have hEvents k (hk : k < j) : evtTime r k < slotStart r (B.slot + 3) :=
     (cutTime_le hv (show k + 1 ≤ j by omega) hj).trans_lt hBefore
   have hlines l n (hn : n ≤ j)
-      (hl : HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n) :
+      (hl : HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n) :
       RootsComparable r l.target.root B.root := by
     refine rootsComparable_high hv hclean.2 hD hBH hF hK hvoted hl (hn.trans hj)
       ((cutTime_le hv hn hj).trans hjz) fun b j' hb _ hj'n hbs X hX hXr => ?_
@@ -375,8 +374,8 @@ theorem openingFloorBelow [ep.Stock] {g aR z : Time} {i : Nat}
     have hbB : RunExtends r ⟨B.root, .pending⟩ b.target := by
       rcases (by omega : b.slot = B.slot ∨ b.slot = B.slot + 1 ∨ b.slot = B.slot + 2) with h | h | h
       · rw [hcasts b j' hb h]; exact ⟨B, hBH, .refl⟩
-      · exact opening_heads_next hclean hB margin deadline hD hAdm unanimous b j' hb h hbz
-      · exact opening_heads_second hclean hB margin deadline hD hAdm unanimous b j' hb h hbz
+      · exact opening_heads_next hclean hB margin deadline hD unanimous b j' hb h hbz
+      · exact opening_heads_second hclean hB margin deadline hD unanimous b j' hb h hbz
     obtain ⟨W, -, hW⟩ := hbB
     have hinj := coh.1.mono (honestBlocks_subset_held (r := r))
     obtain ⟨X', hX', hX'r, hBX'⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, W, ∅⟩) hinj hBH hW
@@ -432,35 +431,27 @@ private theorem anc_of_runExtends_op (hclean : CleanRun r) {X : Beacon (Fintype.
   rw [hxe] at hE
   exact anc_of_extends (Φ := ⟨HonestBlocks r, B0, ∅⟩) hinj hX hE
 
-private theorem resetCut_le_of_isReset {g a : Time} (h : IsReset r g a) : resetCut r g ≤ a := by
-  obtain ⟨y, i, att, hy, signed, height, time⟩ := h.1
-  by_contra! hle
-  have ht := time ▸ hle.le
-  rw [max_eq_left ht] at hy
-  have hh := signed_height_le_at_resetCut hy signed ht
-  omega
-
 /-- A node honest at the horizon is ready at a drained slot's regular deadline. -/
 private theorem readyRead_regular_of_drained {g aR z : Time} {u s : Nat}
-    (hD : DrainedAt ep r g aR u z) (hus : u ≤ s) {y : V}
+    (hD : DrainedFrom r g rh aR u z) (hus : u ≤ s) {y : V}
     (hy : r.2.point.HonestAt y r.2.horizon)
     (hTH : slotStart r s + 6 * r.1.ΔAC ≤ r.2.horizon) :
     ReadyRead ep r y (slotStart r s + 6 * r.1.ΔAC) := by
   have hΔ := r.1.ΔAC_pos
-  have hcatch := batch_catchStart_of_drain (resetCut_le_of_isReset hD.2.2.2.1.2.1)
-    (hD.2.2.2.2.1.trans hus)
+  have hcatch := batch_catchStart_of_drain (hD.bound.cut_lt_reset hD.reset.isReset).le
+    (hD.drain.trans hus)
   have h0 : (0 : Time) ≤ slotStart r s + 6 * r.1.ΔAC := by
     have : (0 : Time) ≤ slotStart r s :=
       mul_nonneg (mul_nonneg (by decide) hΔ.le) (Int.natCast_nonneg s)
     linarith only [this, hΔ]
   have hon : ∀ t, t ≤ r.2.horizon → r.2.point.HonestAt y t :=
     fun t ht hf => hy (r.2.point.faultyAt_mono ht hf)
-  exact ⟨h0, hTH, hon _ hTH, fun t ht htT => hD.2.2.1.2.1.2 y t (hcatch.trans ht)
+  exact ⟨h0, hTH, hon _ hTH, fun t ht htT => hD.healthy.awake y t (hcatch.trans ht)
     (htT.trans hTH) (hon t (htT.trans hTH))⟩
 
 /-- Some seat of a slot inside the healthy window is honest at the horizon. -/
 private theorem exists_horizon_honest {g : Time}
-    (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hH : HealthyFor r g)
     (hv : (epbsSystem ep V).Valid r) [Nonempty V] {s : Nat}
     (hg : max g 0 ≤ 4 * r.1.ΔAC * s + r.1.ΔAC) (hz : 4 * r.1.ΔAC * s + r.1.ΔAC ≤ r.2.horizon) :
     ∃ y : V, r.2.point.HonestAt y r.2.horizon := by
@@ -488,8 +479,7 @@ theorem opening_seed_confirmation [ep.Stock] (hclean : CleanRun r) {g aR z : Tim
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
-    (hD : DrainedAt ep r g aR B.slot z) {avail : PayloadId → Time → Prop}
-    (hAdm : Relayed r avail) (unanimous : OpeningHeadUnanimous r B z)
+    (hD : DrainedFrom r g rh aR B.slot z) (unanimous : OpeningHeadUnanimous r B z)
     (floor : OpeningFloorBelow r B z) {y : V}
     (ready : ReadyRead ep r y (slotStart r (B.slot + 1) + 6 * r.1.ΔAC))
     (hTz : slotStart r (B.slot + 1) + 6 * r.1.ΔAC ≤ z) :
@@ -500,7 +490,7 @@ theorem opening_seed_confirmation [ep.Stock] (hclean : CleanRun r) {g aR z : Tim
   have hv := hclean.1
   have hnc := hclean.2
   have hΔ := r.1.ΔAC_pos
-  have healthy := hD.2.2.1
+  have healthy := hD.healthy
   have htime := proposed_evtTime hB.1
   have hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r B.slot := by simpa only [htime] using margin
   have hs := proposed_slot_pos hB.1
@@ -508,7 +498,7 @@ theorem opening_seed_confirmation [ep.Stock] (hclean : CleanRun r) {g aR z : Tim
   have hcoh := heldBlocks_coherent hv hnc
   have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
     hcoh.1.mono honestBlocks_subset_held
-  have hnext := opening_heads_next hclean hB margin deadline hD hAdm unanimous
+  have hnext := opening_heads_next hclean hB margin deadline hD unanimous
   set s := B.slot + 1 with hsdef
   have hS : slotStart r s = slotStart r B.slot + 4 * r.1.ΔAC := by
     simp only [hsdef, slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
@@ -602,8 +592,7 @@ theorem opening_carried [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Na
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
-    (hD : DrainedAt ep r g aR B.slot z) {avail : PayloadId → Time → Prop}
-    (hAdm : Relayed r avail) (unanimous : OpeningHeadUnanimous r B z) :
+    (hD : DrainedFrom r g rh aR B.slot z) (unanimous : OpeningHeadUnanimous r B z) :
     ∀ b j, EmittedAt r b j → B.slot < b.slot → r.2.cutTime (j + 1) ≤ z →
       RunExtends r ⟨B.root, .pending⟩ b.target := by
   intro b j hb hlt hjz
@@ -613,11 +602,11 @@ theorem opening_carried [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Na
   have : Nonempty V := ⟨r.2.key B.proposer⟩
   have htime := proposed_evtTime hB.1
   have hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r B.slot := by simpa only [htime] using margin
-  have hzH : z ≤ r.2.horizon := hD.2.2.2.2.2
+  have hzH : z ≤ r.2.horizon := hD.le_horizon
   rcases (show b.slot = B.slot + 1 ∨ b.slot = B.slot + 2 ∨ B.slot + 3 ≤ b.slot by omega) with
     h1 | h2 | h3
-  · exact opening_heads_next hclean hB margin deadline hD hAdm unanimous b j hb h1 hjz
-  · exact opening_heads_second hclean hB margin deadline hD hAdm unanimous b j hb h2 hjz
+  · exact opening_heads_next hclean hB margin deadline hD unanimous b j hb h1 hjz
+  · exact opening_heads_second hclean hB margin deadline hD unanimous b j hb h2 hjz
   -- a later slot: carried from the seed confirmation at `ts(B.slot + 1) + 6Δ`
   have hbt := (emittedAt_time hv hb).1
   have hS3 : slotStart r (B.slot + 1) + 6 * r.1.ΔAC < 4 * r.1.ΔAC * (b.slot : Int) := by
@@ -627,7 +616,7 @@ theorem opening_carried [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Na
     push_cast at this ⊢
     linarith only [this, hΔ]
   have hTz : slotStart r (B.slot + 1) + 6 * r.1.ΔAC ≤ z := by linarith only [hS3, hbt, hjz]
-  obtain ⟨y, hy⟩ := exists_horizon_honest hD.2.2.1 hv (s := B.slot)
+  obtain ⟨y, hy⟩ := exists_horizon_honest hD.healthy hv (s := B.slot)
     (by change max g 0 ≤ 4 * r.1.ΔAC * (B.slot : Int) + r.1.ΔAC
         change max g 0 + 4 * r.1.ΔAC ≤ 4 * r.1.ΔAC * (B.slot : Int) at hg
         linarith only [hg, hΔ])
@@ -636,12 +625,12 @@ theorem opening_carried [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Na
         linarith only [h1, hTz, hzH, hΔ])
   have ready := readyRead_regular_of_drained hD (Nat.le_succ B.slot) hy (hTz.trans hzH)
   obtain ⟨e, p, w, hconf, het, hon, hxw⟩ :=
-    opening_seed_confirmation hclean hB margin deadline hD hAdm unanimous
-      (openingFloorBelow hclean hB margin deadline hD hAdm unanimous) ready hTz
+    opening_seed_confirmation hclean hB margin deadline hD unanimous
+      (openingFloorBelow hclean hB margin deadline hD unanimous) ready hTz
   have hb' : max g 0 + 10 * r.1.ΔAC ≤ slotStart r B.slot + 6 * r.1.ΔAC := by linarith only [hg]
   have hbu : 4 * r.1.ΔAC * B.slot ≤ slotStart r B.slot + 6 * r.1.ΔAC :=
     le_add_of_nonneg_right (by linarith only [hΔ])
-  have carried := carriedOn_confLock_drained hv hnc hD hAdm hb'
+  have carried := carriedOn_confLock_drained hv hnc hD hb'
     (hbu.trans (le_add_of_nonneg_right zero_le_one))
   have hde : slotStart r B.slot + 6 * r.1.ΔAC < evtTime r e := by
     rw [het]
@@ -662,8 +651,7 @@ theorem opening_confirmations_comparable [ep.Stock] (hclean : CleanRun r) {g aR 
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
-    (hD : DrainedAt ep r g aR B.slot z) {avail : PayloadId → Time → Prop}
-    (hAdm : Relayed r avail) (unanimous : OpeningHeadUnanimous r B z) :
+    (hD : DrainedFrom r g rh aR B.slot z) (unanimous : OpeningHeadUnanimous r B z) :
     ∀ v e p x m, ConfirmedEventAt r v e p x m → slotStart r B.slot + 6 * r.1.ΔAC < evtTime r e →
       evtTime r e ≤ z → r.2.point.HonestAt v (evtTime r e) →
       CompatibleNodes r ⟨B.root, .pending⟩ x := by
@@ -674,14 +662,14 @@ theorem opening_confirmations_comparable [ep.Stock] (hclean : CleanRun r) {g aR 
   have htime := proposed_evtTime hB.1
   have hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r B.slot := by simpa only [htime] using margin
   have hdz : slotStart r B.slot + 6 * r.1.ΔAC ≤ z := by simpa only [htime] using deadline
-  have hzH : z ≤ r.2.horizon := hD.2.2.2.2.2
-  have healthy := hD.2.2.1
+  have hzH : z ≤ r.2.horizon := hD.le_horizon
+  have healthy := hD.healthy
   have hb : max g 0 + 10 * r.1.ΔAC ≤ slotStart r B.slot + 6 * r.1.ΔAC := by linarith only [hg]
   have hbu : 4 * r.1.ΔAC * B.slot ≤ slotStart r B.slot + 6 * r.1.ΔAC :=
     le_add_of_nonneg_right (by linarith only [hΔ])
-  have carried := carriedOn_confLock_drained hv hnc hD hAdm hb
+  have carried := carriedOn_confLock_drained hv hnc hD hb
     (hbu.trans (le_add_of_nonneg_right zero_le_one))
-  have hcarry := opening_carried hclean hB margin deadline hD hAdm unanimous
+  have hcarry := opening_carried hclean hB margin deadline hD unanimous
   intro v e p x m hconf hde hez hvh
   obtain ⟨⟨c, j, hc, hcs, hcj, hxc⟩, hlater, -⟩ :=
     carriedOn_iff.mp carried v e p x m hconf hde hez hvh trivial
@@ -748,8 +736,7 @@ theorem healed_opening_read [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i 
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
-    (hD : DrainedAt ep r g aR B.slot z) {avail : PayloadId → Time → Prop}
-    (hAdm : Relayed r avail) (unanimous : OpeningHeadUnanimous r B z)
+    (hD : DrainedFrom r g rh aR B.slot z) (unanimous : OpeningHeadUnanimous r B z)
     (batch : ∀ y, ReadyRead ep r y (slotStart r B.slot + 6 * r.1.ΔAC) →
       ProtectedPrefixAt r y (((epbsSystem ep V).trace r).endCut
         (slotStart r B.slot + 6 * r.1.ΔAC)) ⟨B.root, .pending⟩)
@@ -791,7 +778,7 @@ theorem healed_opening_read [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i 
     have hon : r.2.point.HonestAt y (evtTime r e) := fun hf =>
       hk.2 (r.2.point.faultyAt_mono (het'.trans (ready.readyCut_endCut hv).1.symm.le) hf)
     exact nodesComparable_iff.mpr (opening_confirmations_comparable hclean hB margin deadline
-      hD hAdm unanimous y e p w m hm hdlt (het'.trans htz) hon)
+      hD unanimous y e p w m hm hdlt (het'.trans htz) hon)
   exact node_forward_of_comparable_writes hclean hjk hk hs hcmp (head y t hdt htz ready)
 
 end Consensus.EpbsGoldilocks

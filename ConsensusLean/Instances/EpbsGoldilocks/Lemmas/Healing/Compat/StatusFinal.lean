@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusNoSplit
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointStatus
 
@@ -14,6 +15,8 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 /-- Finality only queries comparison against high fast attestation sources. Their label floor
@@ -21,13 +24,13 @@ comes from the release, not from the cast; in particular this does not assert th
 counted ballots are in the warm window. -/
 theorem statusFinalCase_of_resetFast [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z)
+    (hD : DrainedFrom r g rh aR u z)
     (hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    {Q : Lock → Nat → Prop} (hQh : ∀ L n, Q L n → HighAt r (resetHeight r g) L.target.root)
+    {Q : Lock → Nat → Prop} (hQh : ∀ L n, Q L n → HighAt r rh L.target.root)
     (hcmp : ∀ L n, Q L n → L.target.status ≠ .pending → ∀ c j, EmittedAt r c j →
       r.2.cutTime (j + 1) ≤ z → L.slot < c.slot → StatusPrior r Q z j →
-      ∀ l m, HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l m →
+      ∀ l m, HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l m →
         m ≤ j → NodesComparable r L.target l.target) :
     StatusFinalCase r Q z := by
   rw [statusFinalCase_iff]
@@ -40,11 +43,11 @@ theorem statusFinalCase_of_resetFast [ep.Stock] (hv : (epbsSystem ep V).Valid r)
 fast attestation witnesses enter this comparison, including when the carried source is slow. -/
 theorem statusFinalCase_of_resetFast_carry [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z)
+    (hD : DrainedFrom r g rh aR u z)
     (hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    {Q : Lock → Nat → Prop} (hQh : ∀ L n, Q L n → HighAt r (resetHeight r g) L.target.root)
-    (hQFast : ∀ l m, HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l m →
+    {Q : Lock → Nat → Prop} (hQh : ∀ L n, Q L n → HighAt r rh L.target.root)
+    (hQFast : ∀ l m, HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l m →
       m ≤ r.2.events.length → r.2.cutTime m ≤ z → Q l m)
     (hC : RefinedCountedBefore r Q) (hS : RefinedSameSlot r Q)
     (hQz : ∀ L n, Q L n → r.2.cutTime n ≤ z)

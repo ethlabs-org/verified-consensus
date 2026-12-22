@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.OldLift
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryCast
@@ -17,6 +18,8 @@ an event of the range (`old_lock_unlocked`). -/
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open Goldilocks
 
@@ -76,7 +79,7 @@ holds in its views a half-committee of supported votes for `⟨b, PENDING⟩`
 (`honestViewMajorityH_of_drained`, the honest ballots naming `⟨b, PENDING⟩` by `hRoot`, `hPend`),
 and `st` holds `b` above its finalized block (a vote's frame block of `b`'s root). -/
 theorem unlock_of_view (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {g aR : Time} {u : Nat} {z : Time} (hD : DrainedAt ep r g aR u z)
+    {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z)
     {b : Beacon (Fintype.card V)} (hbH : b ∈ HonestBlocks r) (hs1 : 1 ≤ b.slot)
     (hg : g ≤ 4 * r.1.ΔAC * (b.slot - 1 : Nat))
     (hbz : 4 * r.1.ΔAC * b.slot + 3 * r.1.ΔAC ≤ z)

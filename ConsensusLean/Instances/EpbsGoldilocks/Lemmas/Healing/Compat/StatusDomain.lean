@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusReadinessRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CommitteeHalf
@@ -18,6 +18,8 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open Goldilocks Goldilocks.AC Family FGProjection.RunCuts
 
@@ -79,7 +81,7 @@ has a comparable refined row source. The first child binding the carried status 
 line to that entry, so it is frozen together with the row's carrier. -/
 theorem statusDomainInput_of_drained_by [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
+    (hD : DrainedFrom r g rh aR u z)
     {Q : Lock → Nat → Prop} (hC : RefinedCountedBefore r Q) (hCH : CountedHonest r Q)
     (hS : RefinedSameSlot r Q) {H : Nat} (hA : AttSourcedByLockBy r Q H z)
     (hQh : ∀ L n, Q L n → HighAt r H L.target.root)
@@ -141,7 +143,7 @@ theorem statusDomainInput_of_drained_by [ep.Stock] (hv : (epbsSystem ep V).Valid
       (hFW : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r v j).node.fg.F W) :
       ∃ i ≤ j, W ∈ (Reads.atCut r v i).node.fg.tree ∧ r.2.cutTime i < freezeTime := by
     rw [show freezeTime = _ from hf]
-    exact line_stored_before_cast_freeze hv hD.2.2.2.1.1 hvh hjz hq hqe hg hKs
+    exact line_stored_before_cast_freeze hv hD.reset.net hvh hjz hq hqe hg hKs
       (counted_held_early hv hnc hCH.countedBefore hK hWH hWK) hFW
   obtain ⟨k, hkj, hPk, hkt⟩ := relay hL hPr (hHeld P hP) hlt hFpreH
   have hPS := frozen_old hPk hkj hkt hFP hP
@@ -236,7 +238,7 @@ theorem statusDomainInput_of_drained_by [ep.Stock] (hv : (epbsSystem ep V).Valid
     rcases hKeep _ hbt with h | h
     · exact h
     · rwa [blocks_erased hv v j _ hbt] at h
-  obtain ⟨hFull, hFresh⟩ := status_checks_at_cast hv hnc hD hAdm hC hQg hL hst hc hjz hlt hq hqe
+  obtain ⟨hFull, hFresh⟩ := status_checks_at_cast hv hnc hD hC hQg hL hst hc hjz hlt hq hqe
     hB hBr A hEnv hObs ⟨b, hb.trans_lt hkt, hbA⟩
   have hPV' : B ∈ q.frame.viableTree {X ∈ q.frame.tree |
       A.targetStamp ⟨X.root, .pending⟩ < ETime.of freezeTime ∨

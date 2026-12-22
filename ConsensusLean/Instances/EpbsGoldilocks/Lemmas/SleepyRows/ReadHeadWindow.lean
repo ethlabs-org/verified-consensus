@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadMajority
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.WalkSpanDomain
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.ReadHeadReplay
@@ -29,7 +30,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 
 open Classical in
 /-- **The raw head at a read in the slot-`m` update window covers a node below an event.** -/
-theorem headRead_extends_of_update_window (hrun : SleepyRun r)
+theorem headRead_extends_of_update_window (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)
@@ -101,7 +102,7 @@ frame, whose target is above a frame node `x` below an honest event, with `x` in
 domain. The deepest domain clip of `l₀` is live and above `x` (`AC.exists_live`); the anchor is
 comparable with `x` (`anchor_comparable_atCut_raw`), so it is above `x`
 (`AC.extends_anchor_of_comparable`), and the output head is above the anchor. -/
-theorem headRead_extends_of_lock (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.horizon)
+theorem headRead_extends_of_lock (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon)
     (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)

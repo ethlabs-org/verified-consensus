@@ -1,5 +1,4 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Persists
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.RestoredCastService
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
@@ -577,8 +576,7 @@ open Classical in
 by minimality); `h(B) ≥ hmax − 2`; and `stw.J` is below `B` when `stw.hj = hmax − 2`. Here
 `hmax` is `y`'s call store's. -/
 theorem late_parent_viable [ep.Stock]
-    {r : (epbsSystem ep V).Run} (clean : CleanRun r)
-    {avail : PayloadId → Time → Prop} (_adm : Relayed r avail) {T b₀ b₁ : Time}
+    {r : (epbsSystem ep V).Run} (clean : CleanRun r) {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) (_pre : ACServiceBefore r b₀) (post : PostStopService r b₁)
     {v : HeadVote (Fintype.card V)} {i p s : Nat}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key v.signer) i)
@@ -804,8 +802,7 @@ parent `B` (`cast_crosses_into`): `B` is viable (step 4), `C` is old-slot, and `
 majority, since the `H` ballots of `scored` are held early, hence not above `C`
 (`declaration_no_majority`). -/
 theorem late_cast_absurd [ep.Stock]
-    {r : (epbsSystem ep V).Run} (clean : CleanRun r)
-    {avail : PayloadId → Time → Prop} (adm : Relayed r avail) {T b₀ b₁ : Time}
+    {r : (epbsSystem ep V).Run} (clean : CleanRun r) {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) (pre : ACServiceBefore r b₀) (post : PostStopService r b₁)
     {v : HeadVote (Fintype.card V)} {i p s : Nat}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key v.signer) i)
@@ -875,7 +872,7 @@ theorem late_cast_absurd [ep.Stock]
     rw [hfw] at h
     exact runExtends_of_erase (Φ := stw.toFrame) (fun _ hB => hstH hB.1) ⟨_, hstH hFw⟩ h
   obtain ⟨⟨T', hT', hT'r⟩, a, d, hwd⟩ := cast_target_root hv hqw hqww
-  have prov := restored_cast_anchor_provenance clean adm hout pre post hqw hqww hwh hwd
+  have prov := restored_cast_anchor_provenance clean hout pre post hqw hqww hwh hwd
   have hCa : ¬ RunExtends r ⟨C.root, .pending⟩ a := late_cast_anchor clean hml hmt hfirst prov hC
   -- the anchor is above the finalized root; the recorded views are the cast's
   obtain ⟨A, -, -, -, -, -, -, hWI, -⟩ := walkInput_of_head_cast_lower r hv hqw hqww
@@ -945,7 +942,7 @@ theorem late_cast_absurd [ep.Stock]
     omega
   rcases hgate with hnv | hcur | hmaj
   · apply hnv
-    have hviab := late_parent_viable clean adm hout pre post hq hqv cast slot awake restore early
+    have hviab := late_parent_viable clean hout pre post hq hqv cast slot awake restore early
       rowsAll scored floor hBx hBxr hBxv rowsRun hjB hmid hnone hqw hqww hwh hws hmi hfirst hrw
       hfw hhi hB0 hFB0 hCmem hpar hBxB0 hB0late hC
     rw [hfw]

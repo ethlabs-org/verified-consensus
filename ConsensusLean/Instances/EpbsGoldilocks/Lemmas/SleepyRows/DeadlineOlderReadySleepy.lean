@@ -1,4 +1,6 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastSleepy
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineSplitsSleepy
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotCast
@@ -180,7 +182,7 @@ through its horizon, and every honest deadline cast of its slot: an older split 
 frame (slot below `k`) passing `OlderFullWins` has its payload ready at the proposal's read (the
 sixth conjunct of `DeadlineReplayCompare`). -/
 theorem deadlineOlderReady_sleepy :
-    ∀ (r : (epbsSystem ep V).Run), SleepyRun r → ACServiceBefore r r.2.horizon →
+    ∀ (r : (epbsSystem ep V).Run), RunSleepy r → ACServiceBefore r r.2.horizon →
       AnchoredFrames r → ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
       ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
       r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC) →
@@ -209,7 +211,7 @@ theorem deadlineOlderReady_sleepy :
     _ _ _ _ _ _ _ _ _ _ _ _ C _ hC _ _ _ _ _ _ hG
   have hv := hrun.1.1
   have hnc := hrun.1.2
-  obtain ⟨avail, hAdm⟩ := hrun.2.1
+  obtain ⟨hS, hSS⟩ := relayed_of_valid hrun.clean.1
   have hΔ := r.1.ΔAC_pos
   have hk0 : (0 : Time) ≤ 4 * r.1.ΔAC * k :=
     Int.mul_nonneg (Int.mul_nonneg (by decide) hΔ.le) (Int.natCast_nonneg _)
@@ -267,7 +269,7 @@ theorem deadlineOlderReady_sleepy :
     simp only [Model.Run.cutTime, hea', heat]
   have hxc : r.2.point.HonestAt (r.2.key v.signer) (r.2.cutTime (ia + 1)) := hcutA ▸ hqah
   have hcT := (emittedAt_time hv hea).2
-  have hsample := payloadSample_of_emittedFull_honestCut hv hnc hAdm.2 hea hxc hB₀
+  have hsample := payloadSample_of_emittedFull_honestCut hv hnc (relayed_of_valid hv).2 hea hxc hB₀
     (runExtends_of_tally hv hjl hcastH hq hext) (T₀ := 4 * r.1.ΔAC * k + r.1.ΔAC)
     (by rw [← has]; exact hcT)
   -- the proposer's tick
@@ -294,7 +296,8 @@ theorem deadlineOlderReady_sleepy :
     · rw [hc, hit, hcast]
       exact max_le (by linarith) (by linarith)
     · rw [hit, hcast]; linarith
-  exact readyPayload_erase'.mpr (proposalRead_ready_sharp_of_service hv hAdm.1 hsvc hQP hk
+  exact readyPayload_erase'.mpr (proposalRead_ready_sharp_of_service hv (relayed_of_valid hv).1
+    hsvc hQP hk
     hyi ⟨idx, en, ℓ, hen, hℓ⟩ hk0 (by linarith) (by rw [hcast]; linarith) hrs hAwake hsample)
 
 end Consensus.EpbsGoldilocks

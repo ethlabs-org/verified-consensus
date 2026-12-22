@@ -1,5 +1,4 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Persists
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.EarlyCut
@@ -128,7 +127,7 @@ open Classical in
 /-- **The anchor of an honest cast is below genesis or below an honest HEAD emitted at a
 strictly earlier event.** -/
 theorem restored_cast_anchor_provenance [ep.Stock] {r : (epbsSystem ep V).Run} (clean : CleanRun r)
-    {avail : PayloadId → Time → Prop} (adm : Relayed r avail) {T b₀ b₁ : Time}
+    {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) (pre : ACServiceBefore r b₀) (post : PostStopService r b₁)
     {w : HeadVote (Fintype.card V)} {k : Nat} {qw : Tally (Fintype.card V)}
     (hqw : qw ∈ Reads.talliesAt r (r.2.key w.signer) k) (hqww : qw.emittedHead = some w)
@@ -189,7 +188,7 @@ theorem restored_cast_anchor_provenance [ep.Stock] {r : (epbsSystem ep V).Run} (
       have hF := hsubH (Store.cache_invariants _ _ _ _
         (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y (k + 1))).1).1
       obtain ⟨b, m, hm, hb, hbp⟩ := (restored_lock_supporters clean hout
-        (restored_slow_lock_supporter clean adm hout pre post)).1 y k
+        (restored_slow_lock_supporter clean hout pre post)).1 y k
         (honestCut_of_le hv (Nat.le_succ k) hcut) l₀ hl₀
       exact ⟨b, m, hm, hb, (runExtends_of_local hsubH hF hpath).trans hbp⟩
     have hq'm := List.mem_of_getElem? hq'
