@@ -165,7 +165,9 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   `Adequate`, `Realizable` and `RealizableActive` (including `regimes_realizable`), prefix closure still uses
   truncation. Goldilocks's carried parent-chain processing needs no admission premise.
 - **What an object carries guards its release.** The engine releases a candidate only when everything it carries is
-  already in the closure of what the node has seen. There is no second release policy. Goldilocks's child forwarding
+  already in the closure of what the node has seen. There is no second release policy: a
+  protocol with a release rule of its own applies it in `act` or `gossip`, before it hands the engine a candidate.
+  This narrows the generic interface; Goldilocks and ePBS need no such rule. Goldilocks's child forwarding
   wrapper carries the complete same-origin parent wrapper, so the parent goes first; nesting the parent in the child
   does not satisfy the check. Accepted-parent and timely-processing conclusions are protocol proof obligations. No
   FIFO channel, retry queue or separate full-ancestry envelope is assumed.
