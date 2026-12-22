@@ -245,7 +245,7 @@ private theorem recv_fields (queue := start.pending) (os : List (Object sp1.n) :
     true_and, show (eraseState L.node.ac).observations = [] from rfl]
   exact ⟨⟨11,rfl⟩,trivial⟩
 
-/-- **Contents before the block admit a FULL child at its first copy** (an envelope carried
+/-- **Contents before the block let in a FULL child at its first copy** (an envelope carried
 with the child, today's order). The carried envelope is processed first and stamps the payload,
 so the child is admitted at once and nothing is queued. -/
 theorem contents_first_admits_full_child :
@@ -348,7 +348,7 @@ theorem missing_parent_deferred_admitted_when_parent_lands :
 
 /-- **Local control: refusing a missing parent loses the child** (a test-local rule, not a run of
 the protocol). Had the first receipt been refused, the queue would be empty, the retry after the
-parent lands has nothing to admit, and the store never holds the child without another copy. -/
+parent lands has nothing to let in, and the store never holds the child without another copy. -/
 theorem refusing_missing_parent_loses_child :
     let L := ({recv [] with pending := []} : Family.Local ep1 pub1)
     Family.retry L.pending.length L = L ∧ L.node.fg.blocks 2 = none := by
