@@ -444,8 +444,7 @@ private theorem propose_act_views {E : Env V} {T : Family.Local ep (pubOf E)} {s
     (hm : (Model.Msg.item it, args) ∈ (Family.act T (.propose s)).2)
     {q : Tally (Fintype.card V)}
     (hq : (Family.act T (.propose s)).1.node.ac.tallies = q :: T.node.ac.tallies) :
-    it.slot = s ∧ args = T.seen.filter (fun x => x.auth ≠ .none) ∧
-      it.header.heads = q.heads ∧
+    it.slot = s ∧ it.header.heads = q.heads ∧
       WalkInput (Family.params T) q true (eraseState T.node.ac) ∧
       q.frame = eraseFrame (Goldilocks.Node.frame T.node) ∧
       AC.joined (Family.params T) (eraseState T.node.ac) T.time := by
@@ -478,7 +477,7 @@ theorem proposed_carrier_views {i : Nat} {C : Beacon (Fintype.card V)}
   obtain ⟨T,_,⟨args,hact,_⟩,⟨q',_,htall,_,huniq⟩,_,_⟩ :=
     released_item_propose hpos htick ho hm
   obtain rfl := huniq q hq hk
-  obtain ⟨_,_,hh,_⟩ := propose_act_views hact htall
+  obtain ⟨_,hh,_⟩ := propose_act_views hact htall
   refine ⟨o,ho,⟨it,hm,ha,hC⟩,?_⟩
   have eh : C.acPayload.heads = it.header.heads :=
     congrArg (fun B => B.acPayload.heads) hC

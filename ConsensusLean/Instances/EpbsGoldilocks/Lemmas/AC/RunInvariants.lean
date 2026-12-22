@@ -847,12 +847,14 @@ private theorem onMessage_envelopes (L : Local ep p) (m : Message p.n) :
   split <;> split_ifs <;> rfl
 
 set_option backward.isDefEq.respectTransparency false in
-/-- Unlike proposals and ballots, an exact authenticated envelope is neither buffered nor
-slot-filtered. A fresh copy enters AC immediately; existing copies need the seen/store invariant. -/
+/-- Unlike proposals and ballots, an exact authenticated envelope that carries nothing is neither
+buffered nor slot-filtered. A fresh copy enters AC immediately; existing copies need the
+seen/store invariant. -/
 private theorem ingest_envelope_of_fresh (L : Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) {P : Envelope p.n}
     (hm : o.msg = .data (.ac (.envelope P))) (ha : Wire.authentic o (.envelope P))
-    (hn : o ∉ L.seen) (hg : P.root ≠ ep.genesisRoot) : (Family.ingest L o ds).node.ac.holds P := by
+    (hc : o.carried = []) (hn : o ∉ L.seen) (hg : P.root ≠ ep.genesisRoot) :
+    (Family.ingest L o ds).node.ac.holds P := by
   -- STUB M3
   sorry
 
@@ -1393,14 +1395,61 @@ private theorem retry_receipts (U : Local ep p) (k : Nat) :
     · rfl
     · rw [ih, release_receipts, ingest_receipts]
 
+/-- Every envelope seen in its bare form is stored, and queued messages carry nothing. -/
 private def SeenEnvelopes (L : Local ep p) : Prop :=
-  ∀ E : Envelope p.n, E.root ≠ ep.genesisRoot → Wire.backed L.seen (.envelope E) →
-    L.node.ac.holds E
+  (∀ E : Envelope p.n, E.root ≠ ep.genesisRoot → Wire.acObj E.signer (.envelope E) ∈ L.seen →
+    L.node.ac.holds E) ∧ ∀ c ∈ L.outbox, c.2 = []
+
+private theorem transition_outbox_bare {L : Local ep p} (h : ∀ c ∈ L.outbox, c.2 = []) (r) :
+    ∀ c ∈ (transition L r).outbox, c.2 = [] := by
+  intro c hc
+  rcases List.mem_append.mp hc with hc | hc
+  · exact h c hc
+  · obtain ⟨x, -, hx⟩ := List.mem_flatMap.mp hc
+    cases x with
+    | fg _ => cases hx
+    | ac l => obtain ⟨_, -, rfl⟩ := List.mem_map.mp hx; rfl
+
+private theorem ingest_outbox_bare {L : Local ep p} (h : ∀ c ∈ L.outbox, c.2 = [])
+    (o : Wire.Object p.n) (ds : List (Wire.Item p.n × Nat)) :
+    ∀ c ∈ (Family.ingest L o ds).outbox, c.2 = [] := by
+  classical
+  unfold Family.ingest
+  dsimp only
+  split
+  · exact h
+  split
+  · exact h
+  split
+  · exact h
+  split
+  · exact h
+  have go (U : Local ep p) (hU : ∀ c ∈ U.outbox, c.2 = []) (b : Prop) [Decidable b]
+      (rl : List (Wire.Object p.n)) (certs : List (Nat × PaymentEvidence p.n))
+      (rs : List (Bid p.n × Nat)) : ∀ c ∈ (if b then
+        {U with relay := rl, certificates := certs, reservations := rs} else U).outbox,
+        c.2 = [] := by
+    split <;> exact hU
+  split
+  · split
+    · refine transition_outbox_bare ?_ _; exact h
+    · exact h
+  · split
+    · refine transition_outbox_bare ?_ _; exact h
+    · exact h
+  · exact h
+  · split
+    · split
+      · apply go
+        refine transition_outbox_bare ?_ _; exact h
+      · exact h
+    · exact h
 
 set_option backward.isDefEq.respectTransparency false in
 private theorem SeenEnvelopes.ingest {L : Local ep p} (h : SeenEnvelopes L)
     (o : Wire.Object p.n) (ds : List (Wire.Item p.n × Nat)) :
     SeenEnvelopes (Family.ingest L o ds) := by
+  -- Depends on the stub `ingest_envelope_of_fresh`.
   classical
   let U := Family.ingest L o ds
   have old (E : Envelope p.n) (hw : L.node.ac.holds E) : U.node.ac.holds E :=
@@ -1426,18 +1475,22 @@ private theorem SeenEnvelopes.ingest {L : Local ep p} (h : SeenEnvelopes L)
           exact List.Subset.refl _
         · exact List.Subset.refl _
       · exact List.Subset.refl _
-  rintro E hg ⟨x,hx,hm,ha⟩
-  rcases List.mem_cons.mp (seen hx) with rfl | hx
-  · by_cases ho : x ∈ L.seen
-    · exact old E (h E hg ⟨x,ho,hm,ha⟩)
-    · exact ingest_envelope_of_fresh L x ds hm ha ho hg
-  · exact old E (h E hg ⟨x,hx,hm,ha⟩)
+  refine ⟨fun E hg hx => ?_, ingest_outbox_bare h.2 o ds⟩
+  by_cases ho : Wire.acObj E.signer (.envelope E) ∈ L.seen
+  · exact old E (h.1 E hg ho)
+  · obtain rfl := (List.mem_cons.mp (seen hx)).resolve_right ho
+    exact ingest_envelope_of_fresh L _ ds rfl rfl rfl ho hg
 
 private theorem SeenEnvelopes.release {L : Local ep p} (h : SeenEnvelopes L) :
     SeenEnvelopes (Family.release L) := by
   unfold Family.release
   dsimp only
-  split <;> exact h
+  split
+  · exact h
+  · refine ⟨h.1, fun c hc => ?_⟩
+    rcases List.mem_append.mp hc with hc | hc
+    · exact h.2 c hc
+    · obtain rfl := List.mem_singleton.mp hc; rfl
 
 private theorem SeenEnvelopes.retry {L : Local ep p} (h : SeenEnvelopes L) (k : Nat) :
     SeenEnvelopes (Family.retry k L) := by
@@ -1477,7 +1530,8 @@ private theorem SeenEnvelopes.recordOwn {L : Local ep p} (h : SeenEnvelopes L)
 private theorem recordOwn_holds_envelope {L : Local ep p} (h : SeenEnvelopes L)
     (o : Wire.Object p.n) (ds : List (Wire.Item p.n × Nat)) {E : Envelope p.n}
     (hm : o.msg = .data (.ac (.envelope E))) (ha : Wire.authentic o (.envelope E))
-    (hg : E.root ≠ ep.genesisRoot) : (Family.recordOwn L o ds).node.ac.holds E := by
+    (hc : o.carried = []) (hg : E.root ≠ ep.genesisRoot) :
+    (Family.recordOwn L o ds).node.ac.holds E := by
   classical
   let R := Family.noteProposals L [o] ds
   let W := Family.ingest R o ds
@@ -1488,43 +1542,90 @@ private theorem recordOwn_holds_envelope {L : Local ep p} (h : SeenEnvelopes L)
     · have hw : ¬ Wire.Forwarding o := by rintro ⟨_, h | ⟨_, h⟩⟩ <;> rw [hm] at h <;> cases h
       have hW : W = R := by
         unfold W Family.ingest; dsimp only; rw [ite_eq_right hw, ite_eq_left hn]
-      exact hW.symm ▸ h E hg ⟨o,hn,hm,ha⟩
-    · exact ingest_envelope_of_fresh R o ds hm ha hn hg
+      have ho : o = Wire.acObj E.signer (.envelope E) := by
+        obtain ⟨auth, msg, cs⟩ := o
+        cases hm; cases ha; cases hc; rfl
+      exact hW.symm ▸ h.1 E hg (ho ▸ hn)
+    · exact ingest_envelope_of_fresh R o ds hm ha hc hn hg
   have hu : U.node.ac.holds E :=
     ⟨hw.choose, retry_envelopes_subset _ _ ((release_envelopes _).symm ▸ hw.choose_spec)⟩
   exact hu
 
 private theorem SeenEnvelopes.act {L : Local ep p} (h : SeenEnvelopes L) (d : Duty) :
     SeenEnvelopes (Family.act L d).1 := by
-  have keep (U : Local ep p) (e : U.seen = L.seen)
+  have keep (U : Local ep p) (e : U.seen = L.seen) (hb : ∀ c ∈ U.outbox, c ∈ L.outbox)
       (hU : L.node.ac.envelopes ⊆ U.node.ac.envelopes) : SeenEnvelopes U := by
-    intro E hg he
-    obtain ⟨t,ht⟩ := h E hg (e ▸ he)
+    refine ⟨fun E hg he => ?_, fun c hc => h.2 c (hb c hc)⟩
+    obtain ⟨t,ht⟩ := h.1 E hg (e ▸ he)
     exact ⟨t,hU ht⟩
+  have drain {U : Local ep p} (hU : SeenEnvelopes U) :
+      SeenEnvelopes {U with outbox := [], forwards := []} := ⟨hU.1, fun _ hc => by cases hc⟩
   cases d with
-  | tick t => exact keep _ rfl (act_envelopes_subset L (.tick t))
-  | retry => exact h.retry _
-  | release => exact h.release
+  | tick t => exact keep _ rfl (fun _ hc => by cases hc) (act_envelopes_subset L (.tick t))
+  | retry => exact drain (h.retry _)
+  | release => exact drain h.release
   | receive t =>
-    exact List.foldlRecOn (motive := SeenEnvelopes) L.inbox _
+    exact drain (List.foldlRecOn (motive := SeenEnvelopes) L.inbox _
       (show SeenEnvelopes {L with time := t, inbox := []} from h) fun U hu (o, ds) _ =>
-        hu.process o ds
+        hu.process o ds)
   | propose s =>
-    refine keep _ ?_ (act_envelopes_subset L (.propose s))
-    simp only [Family.act]
-    split <;> rfl
-  | offer s =>
-    refine keep _ ?_ (act_envelopes_subset L (.offer s))
-    simp only [Family.act]
-    split <;> rfl
-  | attest =>
-    refine keep _ ?_ (act_envelopes_subset L .attest)
-    simp only [Family.act]
-    split
-    · rfl
-    split
-    · rfl
+    refine keep _ ?_ ?_ (act_envelopes_subset L (.propose s)) <;> simp only [Family.act]
     · split <;> rfl
+    · split <;> exact fun _ hc => hc
+  | offer s =>
+    refine keep _ ?_ ?_ (act_envelopes_subset L (.offer s)) <;> simp only [Family.act]
+    · split <;> rfl
+    · split <;> exact fun _ hc => hc
+  | attest =>
+    refine keep _ ?_ ?_ (act_envelopes_subset L .attest) <;> simp only [Family.act]
+    · split; · rfl
+      split; · rfl
+      split <;> rfl
+    · split; · exact fun _ hc => hc
+      split; · exact fun _ hc => hc
+      split <;> exact fun _ hc => hc
+
+/-- An AC message that a duty outputs carries nothing. -/
+private theorem act_message_bare {L : Local ep p} (h : SeenEnvelopes L) (d : Duty) :
+    ∀ c ∈ (Family.act L d).2, ∀ m, c.1 = .data (.ac m) → c.2 = [] := by
+  have drain {U : Local ep p} (hU : SeenEnvelopes U) :
+      ∀ c ∈ U.outbox ++ U.forwards.map forwardCandidate, ∀ m, c.1 = .data (.ac m) → c.2 = [] := by
+    intro c hc m hm
+    rcases List.mem_append.mp hc with hc | hc
+    · exact hU.2 c hc
+    · obtain ⟨⟨t, _ | a, cs⟩, -, rfl⟩ := List.mem_map.mp hc <;> cases hm
+  have single {c₀ : Candidate p.n} (h₀ : ∀ m, c₀.1 = .data (.ac m) → c₀.2 = []) :
+      ∀ c ∈ [c₀], ∀ m, c.1 = .data (.ac m) → c.2 = [] := by
+    intro c hc
+    obtain rfl := List.mem_singleton.mp hc
+    exact h₀
+  cases d with
+  | tick t =>
+    refine drain (U := publish L none _) ⟨?_, transition_outbox_bare h.2 _⟩
+    exact fun E hg hx => (h.act (.tick t)).1 E hg hx
+  | retry => exact drain (h.retry _)
+  | release => exact drain h.release
+  | receive t =>
+    exact drain (List.foldlRecOn (motive := SeenEnvelopes) L.inbox _
+      (show SeenEnvelopes {L with time := t, inbox := []} from h) fun U hu (o, ds) _ =>
+        hu.process o ds)
+  | propose s =>
+    simp only [Family.act]
+    split
+    · exact fun _ hc => by cases hc
+    · exact single fun _ hm => by cases hm
+  | offer s =>
+    simp only [Family.act]
+    split
+    · exact single fun _ _ => rfl
+    · exact fun _ hc => by cases hc
+  | attest =>
+    simp only [Family.act]
+    split; · exact fun _ hc => by cases hc
+    split; · exact fun _ hc => by cases hc
+    split
+    · exact fun _ hc => by cases hc
+    · exact single fun _ hm => by cases hm
 
 /-- Local pool provenance: every pool ballot is the node's own or comes from an authentic
 object it has seen. -/
@@ -1970,7 +2071,7 @@ theorem head_pool_backed_atCut (v : V) (i : Nat) {a : HeadVote (Fintype.card V)}
 private theorem seenEnvelopes_atCut (v : V) (i : Nat) : SeenEnvelopes (Reads.atCut r v i) := by
   change SeenEnvelopes (r.2.stateBefore i v).st
   induction i with
-  | zero => rintro E _ ⟨o,ho,_,_⟩; cases ho
+  | zero => exact ⟨fun _ _ ho => absurd ho List.not_mem_nil, fun _ hc => absurd hc List.not_mem_nil⟩
   | succ i ih =>
     cases he : r.2.events[i]? with
     | none =>
@@ -1997,7 +2098,7 @@ private theorem seenEnvelopes_atCut (v : V) (i : Nat) : SeenEnvelopes (Reads.atC
           change w = v at hw
           subst w
           rw [Run.step, Function.update_self]
-          exact ih
+          exact ⟨ih.1, fun _ hc => absurd hc List.not_mem_nil⟩
       · cases e <;> simp only [Event.node] at hw <;>
         rw [Run.step, Function.update_of_ne (Ne.symm hw)] <;> exact ih
 
@@ -2051,7 +2152,7 @@ private theorem releaseAll_holds_envelope (v : V) (nd : Model.Node (RunProto r))
     (cs : List (RunProto r).Object) (h : SeenEnvelopes nd.st)
     {E : Envelope (Fintype.card V)} {o : (RunProto r).Object}
     (hm : o.msg = .data (.ac (.envelope E))) (ha : Wire.authentic o (.envelope E))
-    (ho : o ∈ (releaseAll (RunProto r) r.2.hash (r.2.ownKey v) nd cs).2)
+    (hc : o.carried = []) (ho : o ∈ (releaseAll (RunProto r) r.2.hash (r.2.ownKey v) nd cs).2)
     (hg : E.root ≠ ep.genesisRoot) :
     (releaseAll (RunProto r) r.2.hash (r.2.ownKey v) nd cs).1.st.node.ac.holds E := by
   induction cs generalizing nd with
@@ -2065,7 +2166,7 @@ private theorem releaseAll_holds_envelope (v : V) (nd : Model.Node (RunProto r))
       rcases List.mem_cons.mp ho with rfl | ho
       · exact releaseAll_invariant (P := RunProto r) (fun U => U.node.ac.holds E) _ _ _ _
           (fun U x ds _ ⟨t,ht⟩ => ⟨t,recordOwn_envelopes_subset U x ds ht⟩)
-          (recordOwn_holds_envelope h o _ hm ha hg)
+          (recordOwn_holds_envelope h o _ hm ha hc hg)
       · exact ih nd' (h.recordOwn c _) ho
     · rw [ite_eq_right hready] at ho ⊢
       exact ih nd h ho
@@ -2096,7 +2197,11 @@ private theorem runDuties_holds_envelope (v : V) (nd : Model.Node (RunProto r))
       rw (config := {transparency := .default}) [r.2.dutyStep_eq] at ho ⊢
       by_cases hsel : r.2.ownKey v ∈ r.2.sel ((RunProto r).role d)
       · rw [ite_eq_left hsel] at ho ⊢
-        exact releaseAll_holds_envelope r v _ _ (h.act d) hm ha ho hg
+        have hbare : o.carried = [] := by
+          obtain ⟨m, cs, hmem, -, -, rfl⟩ := r.2.mem_signedCandidate.mp
+            (releaseAll_subset r.2.hash (r.2.ownKey v) _ _ _ ho)
+          exact act_message_bare h d _ hmem _ hm
+        exact releaseAll_holds_envelope r v _ _ (h.act d) hm ha hbare ho hg
       · rw [ite_eq_right hsel] at ho
         exact (List.not_mem_nil ho).elim
     · exact ih mid hs ho
