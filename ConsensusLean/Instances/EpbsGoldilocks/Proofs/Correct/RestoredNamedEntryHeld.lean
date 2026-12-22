@@ -1,5 +1,4 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Persists
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.RestoredCastService
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredEarlyTimingLow
@@ -56,8 +55,7 @@ slot-`(s + 1)` cast, lock, toFG source or anchor above an old-slot block not hel
 in a store with `hmax ≤ hmax − 1` and justification at most `T'`, whose `hmax − 2` region is
 viable; the walk leaves it only for a current-slot child or a majority (`scored`). -/
 theorem early_named_entry_late [ep.Stock]
-    {r : (epbsSystem ep V).Run} (clean : CleanRun r)
-    {avail : PayloadId → Time → Prop} (adm : Relayed r avail) {T b₀ b₁ : Time}
+    {r : (epbsSystem ep V).Run} (clean : CleanRun r) {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) (pre : ACServiceBefore r b₀) (post : PostStopService r b₁)
     {v : HeadVote (Fintype.card V)} {i p s : Nat}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key v.signer) i)
@@ -111,7 +109,7 @@ theorem early_named_entry_late [ep.Stock]
   obtain ⟨m, hmi, hl⟩ := late_cast_seed clean hout hq hqv cast slot early hBxv hE hBxE hEv hY
     hrow hon hrT hEold (by rwa [earlyHeld_iff])
   have hex : ∃ m, LateCast r s Bx m := ⟨m, hl⟩
-  exact late_cast_absurd clean adm hout pre post hq hqv cast slot awake restore early rowsAll
+  exact late_cast_absurd clean hout pre post hq hqv cast slot awake restore early rowsAll
     scored floor hBx hBxr hBxv rowsRun hjB hmid
     (fun ⟨Z, hZ, h1, h2, h3, h4⟩ => hnone ⟨Z, hZ, h1, h2, h3, h4.imp_right earlyHeld_iff.mp⟩)
     ((Nat.find_min' hex hl).trans_lt hmi)
@@ -126,8 +124,7 @@ slot-`(s + 1)` cast, lock, toFG source or anchor above an old-slot block not hel
 in a store with `hmax ≤ hmax − 1` and justification at most `T'`, whose `hmax − 2` region is
 viable; the walk leaves it only for a current-slot child or a majority (`scored`). -/
 theorem early_named_entry [ep.Stock]
-    {r : (epbsSystem ep V).Run} (clean : CleanRun r)
-    {avail : PayloadId → Time → Prop} (adm : Relayed r avail) {T b₀ b₁ : Time}
+    {r : (epbsSystem ep V).Run} (clean : CleanRun r) {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) (pre : ACServiceBefore r b₀) (post : PostStopService r b₁)
     {v : HeadVote (Fintype.card V)} {i p s : Nat}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key v.signer) i)
@@ -186,15 +183,14 @@ theorem early_named_entry [ep.Stock]
   by_cases hearly : ∃ x k, k ≤ r.2.events.length ∧ r.2.point.HonestAt x (r.2.cutTime k) ∧
       E ∈ (Reads.atCut r x k).node.fg.tree ∧ r.2.cutTime k ≤ 4 * r.1.ΔAC * s + 2 * r.1.ΔAC
   · exact ⟨E, hE, hBxE, hEh, hEbind, Or.inr hearly⟩
-  exact early_named_entry_late clean adm hout pre post hq hqv cast slot awake restore early rowsAll
+  exact early_named_entry_late clean hout pre post hq hqv cast slot awake restore early rowsAll
     scored floor hBx hBxr hBxv rowsRun hjB hmid hE hBxE hEv hY hrow hon hrT hcur hearly
 
 open Classical in
 /-- **Middle regime** (`h(Bx) = hmax − 2`): a named entry at `hmax − 1` held early or
 current-slot. -/
 theorem restored_early_timing_mid [ep.Stock]
-    {r : (epbsSystem ep V).Run} (clean : CleanRun r)
-    {avail : PayloadId → Time → Prop} (adm : Relayed r avail) {T b₀ b₁ : Time}
+    {r : (epbsSystem ep V).Run} (clean : CleanRun r) {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) (pre : ACServiceBefore r b₀) (post : PostStopService r b₁)
     {v : HeadVote (Fintype.card V)} {i p s : Nat}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key v.signer) i)
@@ -387,7 +383,7 @@ theorem restored_early_timing_mid [ep.Stock]
       · have := Healing.h_le_of_store_anc hr h
         omega
       · exact hA ⟨h.trans hJW, Or.inr ⟨hj', hJW⟩⟩
-  obtain ⟨Z, hZ, hBxZ, hZh, hbind, hZcase⟩ := early_named_entry clean adm hout pre post hq hqv
+  obtain ⟨Z, hZ, hBxZ, hZh, hbind, hZcase⟩ := early_named_entry clean hout pre post hq hqv
     cast slot awake restore early rowsAll scored floor hKeep hBx hBxr hBxv rowsRun hjB hmid hE hBxE
     hEv hEh hET (bind E hE hBxEh ⟨Y, hY, a, ha, haH, haT⟩) hY ha haH haT
   have hFZ := hFBx.trans hBxZ
@@ -401,8 +397,7 @@ theorem restored_early_timing_mid [ep.Stock]
 open Classical in
 /-- **The early restored cast's `timing` input**: both regimes. -/
 theorem restored_early_timing [ep.Stock]
-    {r : (epbsSystem ep V).Run} (clean : CleanRun r)
-    {avail : PayloadId → Time → Prop} (adm : Relayed r avail) {T b₀ b₁ : Time}
+    {r : (epbsSystem ep V).Run} (clean : CleanRun r) {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) (pre : ACServiceBefore r b₀) (post : PostStopService r b₁)
     {v : HeadVote (Fintype.card V)} {i p s : Nat}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key v.signer) i)
@@ -443,9 +438,9 @@ theorem restored_early_timing [ep.Stock]
         ∃ C ∈ st.tree, st.Anc st.F C ∧ C.slot = sp.slot q.time ∧ st.Anc B C := by
   by_cases h : ((fgBeforeCall r (r.2.key v.signer) i p).σ Bx.root).h + 3 ≤
       (fgBeforeCall r (r.2.key v.signer) i p).hmax
-  · exact restored_early_timing_low clean adm hout pre post hq hqv cast slot awake restore early
+  · exact restored_early_timing_low clean hout pre post hq hqv cast slot awake restore early
       rowsAll scored floor hKeep hBx hBxr hBxv h
-  · exact restored_early_timing_mid clean adm hout pre post hq hqv cast slot awake restore early
+  · exact restored_early_timing_mid clean hout pre post hq hqv cast slot awake restore early
       rowsAll scored floor hKeep hBx hBxr hBxv rowsRun (Nat.lt_of_not_le h)
 
 end Consensus.EpbsGoldilocks.Correct

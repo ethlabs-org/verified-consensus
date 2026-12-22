@@ -1,4 +1,5 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.CallLog
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.ReadPoint
@@ -1372,13 +1373,13 @@ theorem full_ready_pre_tick_of_service {avail : PayloadId → Time → Prop}
 
 /-- A binding envelope and sample retained after an old honest event supply
 both the pre-stop envelope admission and availability at the source time. -/
-theorem full_source_of_ready {avail : PayloadId → Time → Prop}
-    (hv : (epbsSystem ep V).Valid r) (adm : Relayed r avail) {x : V} {i : Nat} {T : Time}
+theorem full_source_of_ready
+    (hv : (epbsSystem ep V).Valid r) {x : V} {i : Nat} {T : Time}
     {C : Beacon (Fintype.card V)} (hi : i < r.2.events.length)
     (hx : r.2.point.HonestAt x (evtTime r i)) (hiT : evtTime r i ≤ T) (hT : T ≤ r.2.horizon)
     (ready : ReadyPayload C (Reads.atCut r x (i + 1)).node.ac.holds
       (Reads.atCut r x (i + 1)).node.ac.sampled id) :
-    ∃ P j, P.Binds C id ∧ avail (payloadId C) T ∧
+    ∃ P j, P.Binds C id ∧ availFromSamples r (payloadId C) T ∧
       r.2.point.HonestAt x (evtTime r j) ∧ SendOrAdmitAt r x j (.envelope P) ∧
       0 ≤ evtTime r j ∧ evtTime r j ≤ T := by
   obtain ⟨P, held, hb, u, hu⟩ := ready
@@ -1392,35 +1393,36 @@ theorem full_source_of_ready {avail : PayloadId → Time → Prop}
     rw [payloadId_of_binds hb, envelopePayload_eq]
     exact hu
   have huT := (sample_time_le_cut r.2 hv x hi hu').trans hiT
-  exact ⟨P, j, hb, adm.1.1 _ _ _ (adm.2 x (i + 1) hi hx _ _ hu') huT hT,
+  exact ⟨P, j, hb, (relayed_of_valid hv).1.1 _ _ _
+    ((relayed_of_valid hv).2 x (i + 1) hi hx _ _ hu') huT hT,
     fun h => hx (r.2.point.faultyAt_mono hjle h), hs, hj0, hjle.trans hiT⟩
 
 /-- A FULL child accepted by `T` supplies the old binding envelope for its
 parent and proves availability from its acceptance-time sample, without PTC. -/
-theorem full_parent_source_of_accept {avail : PayloadId → Time → Prop}
-    (hv : (epbsSystem ep V).Valid r) (adm : Relayed r avail) {x : V} {i : Nat} {T : Time}
+theorem full_parent_source_of_accept
+    (hv : (epbsSystem ep V).Valid r) {x : V} {i : Nat} {T : Time}
     {D C : Beacon (Fintype.card V)} {ρ : Nat} (hA : AcceptAt r x i D)
     (hx : r.2.point.HonestAt x (evtTime r i)) (hiT : evtTime r i ≤ T) (hT : T ≤ r.2.horizon)
     (hp : D.parent = some ρ) (hC : (Reads.atCut r x (i + 1)).node.fg.blocks ρ = some C)
     (hf : D.acPayload.parentPayload = some C.acPayload.bid.digest) :
-    ∃ P j, P.Binds C id ∧ avail (payloadId C) T ∧
+    ∃ P j, P.Binds C id ∧ availFromSamples r (payloadId C) T ∧
       r.2.point.HonestAt x (evtTime r j) ∧ SendOrAdmitAt r x j (.envelope P) ∧
       0 ≤ evtTime r j ∧ evtTime r j ≤ T :=
-  full_source_of_ready hv adm hA.1 hx hiT hT (full_parent_ready_of_accept hv hA hp hC hf)
+  full_source_of_ready hv hA.1 hx hiT hT (full_parent_ready_of_accept hv hA hp hC hf)
 
 /-- A strict FULL ancestor of an old honest tip has a binding beacon child.
 That child's first acceptance supplies the envelope and sample for the ancestor,
 including when the receiver's copy is identified only by its erased header. -/
-theorem full_source_of_strict_ancestor {avail : PayloadId → Time → Prop}
-    (hv : (epbsSystem ep V).Valid r) (clean : ¬ (epbsSystem ep V).Excuse r)
-    (adm : Relayed r avail) {x : V} {m : Nat} {t T : Time}
+theorem full_source_of_strict_ancestor
+    (hv : (epbsSystem ep V).Valid r) (clean : ¬ (epbsSystem ep V).Excuse r) {x : V} {m : Nat}
+    {t T : Time}
     {C : Beacon (Fintype.card V)} {a : Node} {Φ : Frame (Fintype.card V)}
     (hm : m ≤ r.2.events.length) (ht : 0 ≤ t) (hx : r.2.point.HonestAt x t)
     (hbefore : ∀ i < m, evtTime r i ≤ t) (htT : t ≤ T) (hT : T ≤ r.2.horizon)
     (hC : C ∈ HonestBlocks r) (stored : Φ.tree ⊆ eraseBlock '' (Reads.atCut r x m).node.fg.tree)
     (hpath : Extends Φ ⟨C.root, .full⟩ a)
     (hne : (⟨C.root, .full⟩ : Node) ≠ a) :
-    ∃ P j, P.Binds C id ∧ avail (payloadId C) T ∧
+    ∃ P j, P.Binds C id ∧ availFromSamples r (payloadId C) T ∧
       r.2.point.HonestAt x (evtTime r j) ∧ SendOrAdmitAt r x j (.envelope P) ∧
       0 ≤ evtTime r j ∧ evtTime r j ≤ T := by
   rcases hpath.cases_head with he | ⟨_, ⟨A, hA, hroot, he | ⟨_, D, hD, _, hb⟩⟩, _⟩
@@ -1441,7 +1443,7 @@ theorem full_source_of_strict_ancestor {avail : PayloadId → Time → Prop}
   have hAC := honestBlocks_same_header hv clean hAh hC hroot
   have hon : r.2.point.HonestAt x (evtTime r i) :=
     fun hf => hx (r.2.point.faultyAt_mono (hbefore i hi) hf)
-  obtain ⟨P, j, hbind, hav, hsource⟩ := full_parent_source_of_accept hv adm haccept
+  obtain ⟨P, j, hbind, hav, hsource⟩ := full_parent_source_of_accept hv haccept
     hon ((hbefore i hi).trans htT) hT hp' hB hb.2.2
   have hbind' : P.Binds (eraseBlock A') id := hbind
   rw [hAC] at hbind'
@@ -1451,8 +1453,8 @@ theorem full_source_of_strict_ancestor {avail : PayloadId → Time → Prop}
 /-- When a FULL ancestor is the actual HEAD target, no child is needed:
 the supporting cast's own readiness check gives its envelope and sample.
 Only the stamped cast payload evidence needs to survive to the post-event cut. -/
-theorem full_source_of_terminal_head {avail : PayloadId → Time → Prop}
-    (hv : (epbsSystem ep V).Valid r) (adm : Relayed r avail) {x : V} {i : Nat} {T : Time}
+theorem full_source_of_terminal_head
+    (hv : (epbsSystem ep V).Valid r) {x : V} {i : Nat} {T : Time}
     {C : Beacon (Fintype.card V)} {v : HeadVote (Fintype.card V)}
     (hi : i < r.2.events.length) (hx : r.2.point.HonestAt x (evtTime r i))
     (hiT : evtTime r i ≤ T) (hT : T ≤ r.2.horizon)
@@ -1463,20 +1465,20 @@ theorem full_source_of_terminal_head {avail : PayloadId → Time → Prop}
         eraseBlock C ∈ Φ.tree ∧
         A.envelopes ⊆ (Reads.atCut r x (i + 1)).node.ac.envelopes ∧
         A.observations ⊆ (Reads.atCut r x (i + 1)).node.ac.observations) :
-    ∃ P j, P.Binds C id ∧ avail (payloadId C) T ∧
+    ∃ P j, P.Binds C id ∧ availFromSamples r (payloadId C) T ∧
       r.2.point.HonestAt x (evtTime r j) ∧ SendOrAdmitAt r x j (.envelope P) ∧
       0 ≤ evtTime r j ∧ evtTime r j ≤ T := by
   obtain ⟨A, Φ, self, e, he, hvote, hC, henv, hobs⟩ := replay
   obtain ⟨P, ⟨d, hP⟩, hb, u, _, hu⟩ :=
     tryHead_full_ready _ A Φ _ self e he hvote hC hfull
-  exact full_source_of_ready hv adm hi hx hiT hT ⟨P, ⟨d, henv hP⟩, hb, u, hobs hu⟩
+  exact full_source_of_ready hv hi hx hiT hT ⟨P, ⟨d, henv hP⟩, hb, u, hobs hu⟩
 
 /-- Every FULL ancestor of an old honest supporting HEAD has a pre-stop
 source. Strict ancestors use accepted children; the terminal target uses
 the cast's own sample. Both cases return evidence for the receiver's header. -/
-theorem full_source_of_supporting_head {avail : PayloadId → Time → Prop}
-    (hv : (epbsSystem ep V).Valid r) (clean : ¬ (epbsSystem ep V).Excuse r)
-    (adm : Relayed r avail) {x : V} {i : Nat} {T : Time}
+theorem full_source_of_supporting_head
+    (hv : (epbsSystem ep V).Valid r) (clean : ¬ (epbsSystem ep V).Excuse r) {x : V} {i : Nat}
+    {T : Time}
     {C : Beacon (Fintype.card V)} {v : HeadVote (Fintype.card V)}
     (hi : i < r.2.events.length) (hx : r.2.point.HonestAt x (evtTime r i))
     (hiT : evtTime r i ≤ T) (hT : T ≤ r.2.horizon) (hC : C ∈ HonestBlocks r)
@@ -1487,7 +1489,7 @@ theorem full_source_of_supporting_head {avail : PayloadId → Time → Prop}
         Extends Φ ⟨C.root, .full⟩ v.target ∧
         A.envelopes ⊆ (Reads.atCut r x (i + 1)).node.ac.envelopes ∧
         A.observations ⊆ (Reads.atCut r x (i + 1)).node.ac.observations) :
-    ∃ P j, P.Binds C id ∧ avail (payloadId C) T ∧
+    ∃ P j, P.Binds C id ∧ availFromSamples r (payloadId C) T ∧
       r.2.point.HonestAt x (evtTime r j) ∧ SendOrAdmitAt r x j (.envelope P) ∧
       0 ≤ evtTime r j ∧ evtTime r j ≤ T := by
   obtain ⟨A, Φ, self, e, he, hvote, hstored, hpath, henv, hobs⟩ := replay
@@ -1503,9 +1505,9 @@ theorem full_source_of_supporting_head {avail : PayloadId → Time → Prop}
     have hDh : D ∈ HonestBlocks r := ⟨x, i + 1, _, hlen, hnonneg, hbefore, hx, hD⟩
     have hr : D.root = C.root := congrArg Node.root (htarget.symm.trans heq)
     have hDC := honestBlocks_same_header hv clean hDh hC hr
-    exact full_source_of_terminal_head hv adm hi hx hiT hT heq
+    exact full_source_of_terminal_head hv hi hx hiT hT heq
       ⟨A, Φ, self, e, he, hvote, hDC ▸ hB, henv, hobs⟩
-  · exact full_source_of_strict_ancestor hv clean adm hlen hnonneg hx hbefore hiT hT
+  · exact full_source_of_strict_ancestor hv clean hlen hnonneg hx hbefore hiT hT
       hC hstored hpath (Ne.symm heq)
 
 /-- Clean run ancestry ending at a held root is present in the holder's
@@ -1602,20 +1604,20 @@ theorem outage_fg_viable_of_live_fast [ep.Stock] (clean : CleanRun r) {T b₀ b�
 
 /-- Source a strict FULL ancestor along the prefix kernel's run-wide path. The
 sender's durable store suffices even if its cast frame pruned that ancestor. -/
-theorem full_source_of_run_ancestor {avail : PayloadId → Time → Prop}
-    (hv : (epbsSystem ep V).Valid r) (clean : ¬ (epbsSystem ep V).Excuse r)
-    (adm : Relayed r avail) {x : V} {i : Nat} {T : Time}
+theorem full_source_of_run_ancestor
+    (hv : (epbsSystem ep V).Valid r) (clean : ¬ (epbsSystem ep V).Excuse r) {x : V} {i : Nat}
+    {T : Time}
     {C : Beacon (Fintype.card V)} {a : Node}
     (hi : i < r.2.events.length) (hx : r.2.point.HonestAt x (evtTime r i))
     (hiT : evtTime r i ≤ T) (hT : T ≤ r.2.horizon) (hC : C ∈ HonestBlocks r)
     (hpath : RunExtends r ⟨C.root, .full⟩ a) (hne : (⟨C.root, .full⟩ : Node) ≠ a)
     (htip : ∃ B ∈ (Reads.atCut r x (i + 1)).node.fg.tree, B.root = a.root) :
-    ∃ P j, P.Binds C id ∧ avail (payloadId C) T ∧
+    ∃ P j, P.Binds C id ∧ availFromSamples r (payloadId C) T ∧
       r.2.point.HonestAt x (evtTime r j) ∧ SendOrAdmitAt r x j (.envelope P) ∧
       0 ≤ evtTime r j ∧ evtTime r j ≤ T := by
   have hlen := Nat.succ_le_of_lt hi
   have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-  exact full_source_of_strict_ancestor hv clean adm hlen
+  exact full_source_of_strict_ancestor hv clean hlen
     (hl.cutTime_mono 0 (i + 1) (Nat.zero_le _) hlen) hx
     (fun k hk => Family.evtTime_le_evtTime hv (Nat.lt_succ_iff.mp hk) hi) hiT hT
     hC (fun _ h => h) (run_extends_in_heldTree hv clean ⟨hlen, hx⟩ hpath htip) hne
@@ -1684,15 +1686,15 @@ theorem head_tally_target_source (hv : (epbsSystem ep V).Valid r)
 
 /-- Source a FULL ancestor from an actual sender tally. The sender's next cut
 retains both the tally frame and the input to the HEAD readiness check. -/
-theorem full_source_of_head_tally {avail : PayloadId → Time → Prop}
-    (hv : (epbsSystem ep V).Valid r) (clean : ¬ (epbsSystem ep V).Excuse r)
-    (adm : Relayed r avail) {x : V} {i : Nat} {T : Time}
+theorem full_source_of_head_tally
+    (hv : (epbsSystem ep V).Valid r) (clean : ¬ (epbsSystem ep V).Excuse r) {x : V} {i : Nat}
+    {T : Time}
     {C : Beacon (Fintype.card V)} {v : HeadVote (Fintype.card V)}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r x i)
     (hvq : q.emittedHead = some v) (hx : r.2.point.HonestAt x (evtTime r i))
     (hiT : evtTime r i ≤ T) (hT : T ≤ r.2.horizon) (hC : C ∈ HonestBlocks r)
     (hpath : Extends q.frame ⟨C.root, .full⟩ v.target) :
-    ∃ P j, P.Binds C id ∧ avail (payloadId C) T ∧
+    ∃ P j, P.Binds C id ∧ availFromSamples r (payloadId C) T ∧
       r.2.point.HonestAt x (evtTime r j) ∧ SendOrAdmitAt r x j (.envelope P) ∧
       0 ≤ evtTime r j ∧ evtTime r j ≤ T := by
   obtain ⟨ev, hev, _⟩ := cast_event r hv hq hvq
@@ -1700,34 +1702,34 @@ theorem full_source_of_head_tally {avail : PayloadId → Time → Prop}
   obtain ⟨ht, hstored⟩ := tally_frame_retained r.2 hv x i hi q hq
   change q.time = evtTime r i at ht
   obtain ⟨A, self, em, hem, hm, henv, hobs⟩ := head_cast_payload_at_next_cut r hv hq hvq
-  exact full_source_of_supporting_head hv clean adm hi hx hiT hT
+  exact full_source_of_supporting_head hv clean hi hx hiT hT
     hC ⟨A, q.frame, self, em, ht ▸ hem, hm, hstored, hpath, henv, hobs⟩
 
 /-- Source a FULL ancestor of an actual sender tally from a run-wide path.
 Only the terminal case needs the cast's exact sampling evidence. -/
-theorem full_source_of_head_tally_run {avail : PayloadId → Time → Prop}
-    (hv : (epbsSystem ep V).Valid r) (clean : ¬ (epbsSystem ep V).Excuse r)
-    (adm : Relayed r avail) {x : V} {i : Nat} {T : Time}
+theorem full_source_of_head_tally_run
+    (hv : (epbsSystem ep V).Valid r) (clean : ¬ (epbsSystem ep V).Excuse r) {x : V} {i : Nat}
+    {T : Time}
     {C : Beacon (Fintype.card V)} {v : HeadVote (Fintype.card V)}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r x i)
     (hvq : q.emittedHead = some v) (hx : r.2.point.HonestAt x (evtTime r i))
     (hiT : evtTime r i ≤ T) (hT : T ≤ r.2.horizon) (hC : C ∈ HonestBlocks r)
     (hpath : RunExtends r ⟨C.root, .full⟩ v.target) :
-    ∃ P j, P.Binds C id ∧ avail (payloadId C) T ∧
+    ∃ P j, P.Binds C id ∧ availFromSamples r (payloadId C) T ∧
       r.2.point.HonestAt x (evtTime r j) ∧ SendOrAdmitAt r x j (.envelope P) ∧
       0 ≤ evtTime r j ∧ evtTime r j ≤ T := by
   by_cases heq : v.target = ⟨C.root, .full⟩
-  · exact full_source_of_head_tally hv clean adm hq hvq hx hiT hT hC (heq ▸ .refl)
+  · exact full_source_of_head_tally hv clean hq hvq hx hiT hT hC (heq ▸ .refl)
   obtain ⟨ev, hev, _⟩ := cast_event r hv hq hvq
   have hi := (List.getElem?_eq_some_iff.mp hev).1
   obtain ⟨B, hB, _, _, hBr, _⟩ := head_tally_target_source hv hq hvq hx
-  exact full_source_of_run_ancestor hv clean adm hi hx hiT hT hC hpath (Ne.symm heq) ⟨B, hB, hBr⟩
+  exact full_source_of_run_ancestor hv clean hi hx hiT hT hC hpath (Ne.symm heq) ⟨B, hB, hBr⟩
 
 /-- Resolve a logged honest cast at an awake tick when FG has not pruned its
 target. The cast itself supplies the target's block and any FULL binding. -/
-theorem head_tally_in_early_view_of_outage_service {avail : PayloadId → Time → Prop}
-    (hv : (epbsSystem ep V).Valid r) (clean : ¬ (epbsSystem ep V).Excuse r)
-    (adm : Relayed r avail) {b₀ : Time} (pre : ACServiceBefore r b₀)
+theorem head_tally_in_early_view_of_outage_service
+    (hv : (epbsSystem ep V).Valid r) (clean : ¬ (epbsSystem ep V).Excuse r) {b₀ : Time}
+    (pre : ACServiceBefore r b₀)
     {y : V} {i j : Nat} {t w c T : Time} {v : HeadVote (Fintype.card V)}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key v.signer) i)
     (hvq : q.emittedHead = some v) (hx : r.2.point.HonestAt (r.2.key v.signer) (evtTime r i))
@@ -1783,7 +1785,7 @@ theorem head_tally_in_early_view_of_outage_service {avail : PayloadId → Time �
       0 ≤ evtTime r k ∧ evtTime r k ≤ T := by
     have ht : v.target = ⟨B.root, .full⟩ := by rw [hroot, ← hf]
     obtain ⟨P, k, hb, _, hs⟩ :=
-      full_source_of_head_tally hv clean adm hq hvq hx hiT hT hB (ht ▸ .refl)
+      full_source_of_head_tally hv clean hq hvq hx hiT hT hB (ht ▸ .refl)
     exact ⟨x, k, P, hb, hs⟩
   obtain ⟨hBj, hv⟩ := head_in_early_view_of_outage_service hv clean pre he haw huse hcut honest
     restart hw stop early call hsource ha rfl hroot hslot hpend hsigner
@@ -1947,9 +1949,9 @@ open Goldilocks.AC (ETime) in
 open Classical in
 /-- With comparable FG, either its finalized tip covers the prefix or the
 actual holder casts give a regular result above it in the logged frame. -/
-theorem regular_gate_cover_or_result_of_holder_casts {avail : PayloadId → Time → Prop}
-    (hv : (epbsSystem ep V).Valid r) (clean : ¬ (epbsSystem ep V).Excuse r)
-    (adm : Relayed r avail) {b₀ : Time} (pre : ACServiceBefore r b₀)
+theorem regular_gate_cover_or_result_of_holder_casts
+    (hv : (epbsSystem ep V).Valid r) (clean : ¬ (epbsSystem ep V).Excuse r) {b₀ : Time}
+    (pre : ACServiceBefore r b₀)
     {y : V} {j s : Nat} {t w c T : Time} {a : Node} {H O : Finset (Fin (Fintype.card V))}
     {use : LogEntry (Family.params (Reads.atCut r y j))}
     {ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j)))}
@@ -1995,7 +1997,7 @@ theorem regular_gate_cover_or_result_of_holder_casts {avail : PayloadId → Time
           (B.slot = s → v.target.status = .pending) := by
     intro k hk
     obtain ⟨i, v, q, hvk, hvs, hq, hvq, hx, hiT, hav, hslot, hpend⟩ := casts k hk
-    obtain ⟨hb, hsup⟩ := head_tally_in_early_view_of_outage_service hv clean adm pre
+    obtain ⟨hb, hsup⟩ := head_tally_in_early_view_of_outage_service hv clean pre
       hq hvq hx hiT hT he haw huse hcut honest restart hw stop early call
       (fun B hB _ hr => htargets B v.target.status hB (hr.symm ▸ hav)) hslot hpend
       (hvk.symm ▸ holders k hk) (headCall v hvs) consume
@@ -2030,9 +2032,9 @@ open Goldilocks.AC (ETime) in
 open Classical in
 /-- After restoration, actual holder casts give a regular result above the
 protected node, unless the reader's finalized tip already covers it. -/
-theorem restored_gate_cover_or_result_of_holder_casts {avail : PayloadId → Time → Prop}
-    (hv : (epbsSystem ep V).Valid r) (clean : ¬ (epbsSystem ep V).Excuse r)
-    (adm : Relayed r avail) {b₁ : Time} (post : PostStopService r b₁)
+theorem restored_gate_cover_or_result_of_holder_casts
+    (hv : (epbsSystem ep V).Valid r) (clean : ¬ (epbsSystem ep V).Excuse r) {b₁ : Time}
+    (post : PostStopService r b₁)
     {y : V} {j s : Nat} {a : Node} {H O : Finset (Fin (Fintype.card V))}
     {use : LogEntry (Family.params (Reads.atCut r y j))}
     {ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j)))}
@@ -2125,7 +2127,7 @@ theorem restored_gate_cover_or_result_of_holder_casts {avail : PayloadId → Tim
     have hih : evtTime r i ≤ r.2.horizon :=
       (Family.evtTime_of hev).trans_le (hv.in_horizon _ (List.mem_of_getElem? hev)).2
     obtain ⟨P, m, hp, _, hm, hP, _, hmi⟩ :=
-      full_source_of_head_tally hv clean adm hq hvq hx le_rfl hih hB (ht ▸ .refl)
+      full_source_of_head_tally hv clean hq hvq hx le_rfl hih hB (ht ▸ .refl)
     exact ⟨_, m, P, hp, hm, hP, hd (hmi.trans hi)⟩
   have ha := htargets B v.target.status hB (by rw [hBr]; exact hav)
   have hBs : B.slot ≤ s := hvs ▸ hBD.symm ▸ hDs

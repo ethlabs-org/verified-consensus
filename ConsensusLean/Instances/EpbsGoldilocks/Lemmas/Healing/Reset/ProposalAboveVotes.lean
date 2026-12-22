@@ -1,4 +1,6 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeadsTarget
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CastWindow
@@ -137,7 +139,7 @@ theorem proposal_frame_or_floor_of_viable_witness
 /-- A line-height witness held by an earlier caster is served to the proposal read.
 The source is the caster's honest acceptance of the block, not the caster's ballot. -/
 theorem proposal_holds_cast_witness [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
-    {J W : Beacon (Fintype.card V)} (hh : HealthyRun r g)
+    {J W : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
@@ -148,7 +150,7 @@ theorem proposal_holds_cast_witness [ep.Stock] {g : Time} {s₀ N M : Nat} {top 
     {p : Nat} (hp : p < (eventLog r (r.2.key c.signer) j).length)
     (hHeld : W ∈ (fgBeforeCall r (r.2.key c.signer) j p).tree) :
     W ∈ (fgBeforeCall r (r.2.key C.proposer) i 0).toFrame.viableHeads := by
-  have hv := hh.1.1
+  have hv := hh.clean.1
   have hΔ := r.1.ΔAC_pos
   have mono : Monotone (slotStart r) := fun _ _ h =>
     mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr h) (by linarith only [hΔ])
@@ -172,14 +174,14 @@ theorem proposal_holds_cast_witness [ep.Stock] {g : Time} {s₀ N M : Nat} {top 
   obtain ⟨q, hq, hqc, hhon⟩ := emittedAt_iff.mp hc
   have hx := (head_cast_sends hv hq hqc).2.1 ▸ hhon
   obtain ⟨hHeight, hTop⟩ := lineHeight_iff.mp hLine _ _ _ hp hx hcl hjh hHeld
-  have hV := isViable_of_frameWindow hW hh.1 hp hx hcl hjh hHeld hHeight hTop
+  have hV := isViable_of_frameWindow hW hh.clean hp hx hcl hjh hHeld hHeight hTop
   rcases callStore_accept_source hv hp hx hHeld with hgen | ⟨k, hk, hacc, hkj⟩
   · have hMem : W ∈ (fgBeforeCall r (r.2.key C.proposer) i 0).tree := by
       rw [hgen]
       exact ProtocolBlocks.genesis_mem (reachable_fgBeforeCall (r := r) (r.2.key C.proposer) i 0)
-    exact ⟨hMem, (fgAtCall_of_frameWindow hW hh.1 hLine
-      (horizon_faults_below_intersection hh.2.2.2.1.1) h0 hy hil hih hMem).2.2.1,
-      isViable_transfer_of_frameWindow hW hh.1 hp h0 hx hy hcl hjh hil hih hHeld hMem hV⟩
+    exact ⟨hMem, (fgAtCall_of_frameWindow hW hh.clean hLine
+      (horizon_faults_below_intersection hh.few) h0 hy hil hih hMem).2.2.1,
+      isViable_transfer_of_frameWindow hW hh.clean hp h0 hx hy hcl hjh hil hih hHeld hMem hV⟩
   have hdl : max (evtTime r k) (max g 0) + r.1.ΔAC ≤ evtTime r i := by
     rcases max_cases (evtTime r k) (max g 0) with ⟨he, _⟩ | ⟨he, _⟩
     · rw [he]; linarith only [hkj, hch, htime, hstep, hΔ]
@@ -194,7 +196,7 @@ the proposer floor needs no walk; otherwise, the frame geometry must give a viab
 the proposer floor. -/
 theorem proposal_above_of_prevSlot_votes_warm [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)}
-    (hh : HealthyRun r g) (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
+    (hh : RunHealthy r g) (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
@@ -212,8 +214,8 @@ theorem proposal_above_of_prevSlot_votes_warm [ep.Stock] {g : Time} {s₀ N M : 
         (x.status ≠ .pending → D ∈ Φ.viableHeads ∨
           ∃ E ∈ Φ.viableTree Φ.tree, ChildBinds D E x.status)) :
     RunExtends r x ⟨C.root, .pending⟩ := by
-  have hv := hh.1.1
-  have hnc := hh.1.2
+  have hv := hh.clean.1
+  have hnc := hh.clean.2
   have hΔ := r.1.ΔAC_pos
   have hk := ep.two_le_k
   let s := C.slot - 1
@@ -272,15 +274,15 @@ theorem proposal_above_of_prevSlot_votes_warm [ep.Stock] {g : Time} {s₀ N M : 
     change D ∈ (eraseFrame (proposalRead ep r i v (slotStart r C.slot)).node.fg.toFrame).tree at hD'
     rw [hfg] at hD'
     obtain ⟨R, ⟨hR, hFR⟩, rfl⟩ := hD'
-    have hinj := (honestBlocks_coherent hh.1).1
+    have hinj := (honestBlocks_coherent hh.clean).1
     obtain ⟨F, -, hE⟩ := runExtends_iff.mp (habove a j ha has.ge (htimely ha has))
     have hRr : R.root = x.root := hDr
     have hx : x = ⟨R.root, x.status⟩ := by rw [hRr]
     rw [hx] at hE
     obtain ⟨B', hB', hB'r, hRB⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, F, ∅⟩) hinj (hsub hR) hE
     exact (hFR.mono hsub).trans (hinj hB' hB (hB'r.trans hBr.symm) ▸ hRB)
-  have hcast := honest_seat_casts hv hb hh.2.2.2.1.2 s (by dsimp [s]; omega) hg1 hdeadline
-  have hhalf := committeeHonestHalf_of_healthy_gst hv hh.2.2 hgs
+  have hcast := honest_seat_casts hv hb hh.healthy.awake s (by dsimp [s]; omega) hg1 hdeadline
+  have hhalf := committeeHonestHalf_of_healthy_gst hv hh.healthy hgs
   have hsh : slotStart r s ≤ r.2.horizon := by linarith only [hdeadline, hb, hΔ]
   have hcard : (r.2.sel (.c1 s)).card = min (Fintype.card V) ep.headSeats := by
     rw [min_comm]; exact (show r.2.ExecutionValid from hv).selValid (.c1 s)
@@ -294,12 +296,12 @@ theorem proposal_above_of_prevSlot_votes_warm [ep.Stock] {g : Time} {s₀ N M : 
     rw [heq, ← hcard] at hbad
     omega
   obtain ⟨a, j, ha, -, has⟩ := hcast k hk hkh
-  obtain ⟨avail, hAdm⟩ := hh.2.1
-  have hDom := proposerDomain_of_viable hv hnc hAdm.1 hAdm.2 hnet hh.2.2
+  have hDom := proposerDomain_of_viable hv hnc (relayed_of_valid hh.clean.1).1
+    (relayed_of_valid hh.clean.1).2 hnet hh.healthy
     hC.1 hpos hy hcall hhi hgs ha has (habove a j ha has.ge (htimely ha has)) hD hDr.symm hTop
   exact runExtends_of_proposerStatusCover hv hnc hC.1 hpos hCH hcut
     (proposerStatusCover_of_casts hv hnc hnet hC.1 hs hy hcall hhi
-      (restarts_le_of_healthy hv hh.2.2 hgs v i) hgs hhalf hcast hFB
+      (restarts_le_of_healthy hv hh.healthy hgs v i) hgs hhalf hcast hFB
       (fun _ _ ha _ _ _ => emitted_target_shape hv hnc ha)
       ⟨D, hD.1, hDr, hDs, hDst⟩ habove hDom)
 

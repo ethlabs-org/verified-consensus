@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.Ancestry
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.Viability
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
@@ -36,6 +36,8 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 public section
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 open Goldilocks (Anc)
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
   {r : (epbsSystem ep V).Run} {u : Nat} {z : Time}
@@ -47,7 +49,7 @@ private theorem slotStart_add (s k : Nat) :
 /-- Service through the proposer call suffices for relaying the preceding
 slot's cast and its dependencies. The proposer's own close is irrelevant. -/
 private theorem drained_proposal_relay_window (hv : (epbsSystem ep V).Valid r)
-    {g a : Time} {j s : Nat} (hd : DrainedAt ep r g a u z)
+    {g a : Time} {j s : Nat} (hd : DrainedFrom r g rh a u z)
     {D : Beacon (Fintype.card V)} (hD : HonestProposal r j D)
     (hs : D.slot = s + 1) (hg : g ≤ slotStart r s) (hz : slotStart r D.slot ≤ z) :
     let y := r.2.key D.proposer
@@ -69,13 +71,13 @@ private theorem drained_proposal_relay_window (hv : (epbsSystem ep V).Valid r)
   have hjz := htime.trans_le hz
   refine ⟨hg, hHon le_rfl, hjz, h2, fun k hk hr => ?_⟩
   have hkj := cutTime_le hv (show k + 1 ≤ j + 1 by omega) hj
-  exact (hd.2.2.2.1.2.2.2.2.2 y k (hHon hkj) hr (hkj.trans hjz)).trans
+  exact (hd.reset.restart y k (hHon hkj) hr (hkj.trans hjz)).trans
     (max_le hg (mul_nonneg (by linarith) (Int.natCast_nonneg s)))
 
 /-- A drained proposer has each previous-slot honest cast in its pre-event
 pool before freeze, or already holds two distinct votes by that signer. -/
 theorem head_relayed_before_drained_proposal (hv : (epbsSystem ep V).Valid r)
-    {g a : Time} {i j s : Nat} (hd : DrainedAt ep r g a u z)
+    {g a : Time} {i j s : Nat} (hd : DrainedFrom r g rh a u z)
     {D : Beacon (Fintype.card V)} (hD : HonestProposal r j D)
     (hslot : D.slot = s + 1) (hg : g ≤ slotStart r s) (hz : slotStart r D.slot ≤ z)
     (hcall : IsCall r (r.2.key D.proposer) j)
@@ -110,7 +112,7 @@ theorem head_relayed_before_drained_proposal (hv : (epbsSystem ep V).Valid r)
       obtain ⟨hk₁, hk₂⟩ := List.mem_filter.mp (List.mem_of_getLast? hk)
       exact add_le_add_left (max_le_max (le_refl (evtTime r i))
         (hrs k (Nat.lt_succ_iff.mp (List.mem_range.mp hk₁)) (of_decide_eq_true hk₂))) _
-  have hrelay := head_held_before_freeze hv hd.2.2.2.1.1 (ht ▸ hHon) hbSend (hg.trans hlo)
+  have hrelay := head_held_before_freeze hv hd.reset.net (ht ▸ hHon) hbSend (hg.trans hlo)
     (by rw [hs]; linarith) hhon hcall hzs
     (by rw [hs]; change _ ≤ f; dsimp only [f, slotStart] at *; linarith only [hdeadline, hmax, hΔ])
     (by rw [hs, hstart]; linarith) (by rwa [hs])
@@ -199,7 +201,7 @@ set_option backward.isDefEq.respectTransparency false in
 from the pre-cut, and every competing same-seat ballot persists to the post-cut
 where signed provenance rules it out. Late admissions need not be absent. -/
 theorem unique_drained_proposer_support (hv : (epbsSystem ep V).Valid r)
-    {g a : Time} {i j s : Nat} (hd : DrainedAt ep r g a u z)
+    {g a : Time} {i j s : Nat} (hd : DrainedFrom r g rh a u z)
     {D : Beacon (Fintype.card V)} (hD : HonestProposal r j D)
     (hslot : D.slot = s + 1) (hg : g ≤ slotStart r s) (hz : slotStart r D.slot ≤ z)
     (hcall : IsCall r (r.2.key D.proposer) j)
@@ -357,7 +359,7 @@ private theorem proposal_participants_seated (hv : (epbsSystem ep V).Valid r)
 /-- Directional casts count at the actual proposer read. The run-level cast
 direction and relay of the target and its FULL envelope are separate inputs. -/
 theorem proposal_votes_of_directional_casts (hv : (epbsSystem ep V).Valid r)
-    {g a : Time} {j s : Nat} (hd : DrainedAt ep r g a u z)
+    {g a : Time} {j s : Nat} (hd : DrainedFrom r g rh a u z)
     {B D : Beacon (Fintype.card V)} (hD : HonestProposal r j D)
     (hs : D.slot = s + 1) (hg : g ≤ slotStart r s) (hz : slotStart r D.slot ≤ z)
     (hcall : IsCall r (r.2.key D.proposer) j) (H : Finset (Fin (Fintype.card V))) :
@@ -590,7 +592,7 @@ private theorem proposal_target_of_relay (hclean : CleanRun r) {j : Nat}
 The relay's ancestry premise follows from global ancestry above the receiver's
 finalized floor. The carrier need not already be held at the receiver. -/
 private theorem drained_cast_inputs (hclean : CleanRun r) {g a : Time} {j s : Nat}
-    (hd : DrainedAt ep r g a u z) {B D : Beacon (Fintype.card V)}
+    (hd : DrainedFrom r g rh a u z) {B D : Beacon (Fintype.card V)}
     (hD : HonestProposal r j D) (hs : D.slot = s + 1) (hg : g ≤ slotStart r s)
     (hz : slotStart r D.slot ≤ z) (hc : IsCall r (r.2.key D.proposer) j)
     {i : Nat} {b : HeadVote (Fintype.card V)} (he : EmittedAt r b i)
@@ -620,7 +622,7 @@ private theorem drained_cast_inputs (hclean : CleanRun r) {g a : Time} {j s : Na
     have hTX := hcoh.1 hT (hsub' hX) (hTr.trans hXr.symm)
     exact hTX ▸ hBT
   obtain ⟨X, hX, hr, hheld, _, hE⟩ := cast_target_relayed_early hclean.1
-    hd.2.2.2.1.1 hq hb hh hbs hg hHon hc hjz h2 hrs (fun X hX hr => hFB.trans (hAnc X hX hr))
+    hd.reset.net hq hb hh hbs hg hHon hc hjz h2 hrs (fun X hX hr => hFB.trans (hAnc X hX hr))
   exact ⟨X, hheld, hr, store_anc_of_honest_anc hcoh hsub (hFB.trans (hAnc X hX hr)) hheld,
     hAnc X hX hr, fun hf => by
       obtain ⟨E, t, _, hE, hbind⟩ := hE hf
@@ -630,9 +632,9 @@ private theorem drained_cast_inputs (hclean : CleanRun r) {g a : Time} {j s : Na
 In the second case, obtain the held seed via a predecessor cast's relayed
 target. Only the seed needs to be viable; the target's line may diverge above it. -/
 theorem opening_seed_viable_of_predecessor_cast (hclean : CleanRun r) {g a : Time} {j s : Nat}
-    (hd : DrainedAt ep r g a u z) {B D : Beacon (Fintype.card V)} (hB : B ∈ HonestBlocks r)
+    (hd : DrainedFrom r g rh a u z) {B D : Beacon (Fintype.card V)} (hB : B ∈ HonestBlocks r)
     {x : V} {k : Nat} (hBx : B ∈ (Reads.atCut r x k).node.fg.tree)
-    (hHigh : resetHeight r g < ((Reads.atCut r x k).node.fg.σ B.root).h)
+    (hHigh : rh < ((Reads.atCut r x k).node.fg.σ B.root).h)
     (hD : HonestProposal r j D) (hs : D.slot = s + 1) (hg : g ≤ slotStart r s)
     (hz : slotStart r D.slot ≤ z) (hc : IsCall r (r.2.key D.proposer) j)
     {i : Nat} {b : HeadVote (Fintype.card V)} (he : EmittedAt r b i)
@@ -642,7 +644,7 @@ theorem opening_seed_viable_of_predecessor_cast (hclean : CleanRun r) {g a : Tim
     let L := proposalRead ep r j y (slotStart r D.slot)
     L.node.fg = st →
     (Anc (HonestBlocks r) B st.F ∨ Anc (HonestBlocks r) st.F B) →
-    (B ∈ st.tree → st.Anc st.F B → resetHeight r g + 1 ≤ (st.σ B.root).h →
+    (B ∈ st.tree → st.Anc st.F B → rh + 1 ≤ (st.σ B.root).h →
       B ∈ st.toFrame.viableTree st.tree) →
     Anc (HonestBlocks r) B st.F ∨
       B ∈ (Goldilocks.Node.frame L.node).viableTree (Goldilocks.Node.frame L.node).tree := by
@@ -726,7 +728,7 @@ describe the logged call, not the event as a whole. The preceding slot need
 only start after GST. If the finalized block is already above `C`, the
 directional-cast premises are unnecessary. -/
 theorem held_parent_of_drained_accept_of_slotStart (hclean : CleanRun r)
-    {g a z : Time} {u j p s : Nat} (hd : DrainedAt ep r g a u z)
+    {g a z : Time} {u j p s : Nat} (hd : DrainedFrom r g rh a u z)
     {C D : Beacon (Fintype.card V)} (hD : HonestProposal r j D)
     (hs : D.slot = s + 1) (hg : g ≤ slotStart r s) (hz : slotStart r D.slot ≤ z)
     {e : LogEntry (Family.params (Reads.atCut r (r.2.key D.proposer) j))}
@@ -790,7 +792,7 @@ theorem held_parent_of_drained_accept_of_slotStart (hclean : CleanRun r)
 /-- Horizon-honest slot-`s` casts extending a viable proposer-frame block `B` are unique held,
 supported votes at the actual proposer read. -/
 theorem proposal_votes_of_emitted_casts (hclean : CleanRun r)
-    {g a : Time} {j s : Nat} (hd : DrainedAt ep r g a u z)
+    {g a : Time} {j s : Nat} (hd : DrainedFrom r g rh a u z)
     {B D : Beacon (Fintype.card V)} (hD : HonestProposal r j D)
     (hs : D.slot = s + 1) (hg : g ≤ slotStart r s) (hz : slotStart r D.slot ≤ z)
     (hcall : IsCall r (r.2.key D.proposer) j) (H : Finset (Fin (Fintype.card V))) :
@@ -830,16 +832,16 @@ theorem proposal_votes_of_emitted_casts (hclean : CleanRun r)
     b, i, eraseBlock X, hkey, hb, hem, htarget⟩
 
 /-- A drained source satisfies the clean-label floor of the status family. -/
-theorem drained_source_floor {g a : Time} (hd : DrainedAt ep r g a u z) {s : Nat} (hs : u ≤ s) :
+theorem drained_source_floor {g a : Time} (hd : DrainedFrom r g rh a u z) {s : Nat} (hs : u ≤ s) :
     (a / (4 * r.1.ΔAC)).toNat + ep.k + 5 + ep.k ≤ s := by
-  have h := hd.2.2.2.2.1.trans hs
+  have h := hd.drain.trans hs
   unfold drainTime at h
   omega
 
 /-- Own acceptance supplies the indexed call to both parent transfers. -/
-theorem heal_after_reset_of_short_horizon {g a : Time} (hd : DrainedAt ep r g a u z)
-    (hclean : CleanRun r) (hadm : ∃ avail, Relayed r avail)
-    (transfer : ShortHorizonParentTransfer r g a z)
+theorem heal_after_reset_of_short_horizon {g a : Time} (hd : DrainedFrom r g rh a u z)
+    (hclean : CleanRun r)
+    (transfer : ShortHorizonParentTransfer r g rh a z)
     (nextParent : ∀ i j B C, HonestProposal r i B → HonestProposal r j C → u ≤ B.slot →
       C.slot = B.slot + 1 → slotStart r C.slot + 6 * r.1.ΔAC ≤ z →
       ∀ (p : Nat) (e : LogEntry (Family.params (Reads.atCut r (r.2.key C.proposer) j))),
@@ -855,7 +857,7 @@ theorem heal_after_reset_of_short_horizon {g a : Time} (hd : DrainedAt ep r g a 
   have hgap : B.slot + 2 ≤ C.slot := by omega
   have hΔ := r.1.ΔAC_pos
   obtain ⟨P, hP, hpar, hBP, _⟩ := (shortHorizonParentTransfer_iff r g a z).mp transfer
-    u i j B C ⟨hclean, hadm, hd.2.2.1⟩ hd hB hC hu hgap
+    u i j B C (hd.run hclean) hd hB hC hu hgap
     (by linarith only [close_relay_le_proposal_start (r := r) hgap, hz, hΔ])
     (by linarith only [hz, hΔ]) p e hp hc
   exact hBP.tail ⟨hP, hCH, hpar⟩

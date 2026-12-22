@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastFinalized
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointCarry
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlotRun
@@ -33,6 +34,8 @@ import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open Classical in
 /-- A regular call either retains an old slow lock through `live`, or writes one whose
@@ -707,17 +710,10 @@ theorem ballotAbove_genesis {V : Type} [Fintype V] [DecidableEq V]
 signature must be after the reset cut: before then its height would be in the snapshot. -/
 theorem slowSource_window_after_gst {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
     {r : (epbsSystem ep V).Run} {g aR z : Time} {u σ : Nat}
-    (hD : DrainedAt ep r g aR u z) (hσ : (aR / (4 * r.1.ΔAC)).toNat + ep.k + 5 ≤ σ)
+    (hD : DrainedFrom r g rh aR u z) (hσ : (aR / (4 * r.1.ΔAC)).toNat + ep.k + 5 ≤ σ)
     {l : Lock} {n q : Nat} (hl : SourceLock r σ l n) (hq : (l.slot : Int) - ep.k < q) :
     1 ≤ q ∧ g ≤ 4 * r.1.ΔAC * q := by
-  obtain ⟨v, j, a, hv, hs, hh, hj⟩ := hD.2.2.2.1.2.1.1
-  have ha : resetCut r g < aR := by
-    by_contra! h
-    have ht : evtTime r j ≤ resetCut r g := hj ▸ h
-    have hv' : r.2.point.HonestAt v (resetCut r g) := by
-      rwa [max_eq_left ht] at hv
-    have := signed_height_le_at_resetCut hv' hs ht
-    omega
+  have ha := hD.bound.cut_lt_reset hD.reset.isReset
   let d := 4 * r.1.ΔAC
   have hd : 0 < d := Int.mul_pos (by decide) r.1.ΔAC_pos
   have hcut : d * ((g / d).toNat + 3 : Nat) ≤ aR := (resetCut_eq g).symm.trans_le ha.le
@@ -735,7 +731,7 @@ theorem slowSource_window_after_gst {V : Type} [Fintype V] [DecidableEq V] {ep :
 /-- The slot preceding a clean slow source's slot starts after GST. -/
 theorem slowSource_prevSlot_after_gst {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
     {r : (epbsSystem ep V).Run} {g aR z : Time} {u σ : Nat}
-    (hD : DrainedAt ep r g aR u z) (hσ : (aR / (4 * r.1.ΔAC)).toNat + ep.k + 5 ≤ σ)
+    (hD : DrainedFrom r g rh aR u z) (hσ : (aR / (4 * r.1.ΔAC)).toNat + ep.k + 5 ≤ σ)
     {l : Lock} {n : Nat} (hl : SourceLock r σ l n) :
     1 ≤ l.slot ∧ g ≤ 4 * r.1.ΔAC * (l.slot - 1 : Nat) := by
   have hk := ep.two_le_k
@@ -747,7 +743,7 @@ with the slow source, by the regular read saved for the lock's label. -/
 theorem firstSuccessor_olderLock_comparable {V : Type} [Fintype V] [DecidableEq V]
     {ep : EpbsParams} {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u σ : Nat}
-    (hD : DrainedAt ep r g aR u z)
+    (hD : DrainedFrom r g rh aR u z)
     {n m i j : Nat} {l old : Lock} {v : V} {q : Tally (Fintype.card V)} {x : Node}
     (hl : SourceLock r σ l n) (hf : l.fast = false)
     (hg : g ≤ 4 * r.1.ΔAC * old.slot)
@@ -764,7 +760,7 @@ theorem firstSuccessor_olderLock_comparable {V : Type} [Fintype V] [DecidableEq 
   have hz : 4 * r.1.ΔAC * old.slot + 3 * r.1.ΔAC ≤ z :=
     (by linarith : 4 * r.1.ΔAC * old.slot + 3 * r.1.ΔAC ≤ 4 * r.1.ΔAC * b.slot).trans
       ((emittedAt_time hv hb).1.trans hjz)
-  exact olderLock_comparable_of_savedRead hv hnc hD.2.2.2.1.1 hw hr hy hg hz
+  exact olderLock_comparable_of_savedRead hv hnc hD.reset.net hw hr hy hg hz
 
 open Family in
 /-- Compare an inherited live older lock directly with the slow source, using
@@ -773,7 +769,7 @@ the older lock's carry at the source's counted ballot. -/
 theorem slowSource_comparable_with_live_olderLock {V : Type} [Fintype V] [DecidableEq V]
     {ep : EpbsParams} {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u σ : Nat}
-    (hD : DrainedAt ep r g aR u z) {L old : Lock} {n j : Nat}
+    (hD : DrainedFrom r g rh aR u z) {L old : Lock} {n j : Nat}
     (hL : SourceLock r σ L n) (hf : L.fast = false)
     {b : HeadVote (Fintype.card V)} (hb : EmittedAt r b j) (hjz : r.2.cutTime (j + 1) ≤ z)
     (hbs : L.slot < b.slot) (hOld : old.slot ≤ L.slot)
@@ -868,7 +864,7 @@ the expiry bound at that cut suffices. -/
 theorem firstSuccessor_olderCastLocks_comparable {V : Type} [Fintype V] [DecidableEq V]
     {ep : EpbsParams} {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u σ : Nat}
-    (hD : DrainedAt ep r g aR u z)
+    (hD : DrainedFrom r g rh aR u z)
     {n j : Nat} {l old : Lock} (hl : SourceLock r σ l n) (hf : l.fast = false)
     {b : HeadVote (Fintype.card V)} {q : Tally (Fintype.card V)}
     (hq : q ∈ Reads.talliesAt r (r.2.key b.signer) j) (hqb : q.emittedHead = some b)
@@ -1280,7 +1276,7 @@ including an honest supporter of any optimistic lock installed within the cast. 
 theorem regularConfirmation_carried_by_successor {V : Type} [Fintype V] [DecidableEq V]
     {ep : EpbsParams} {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u σ : Nat}
-    (hD : DrainedAt ep r g aR u z) {w : V} {i j s : Nat} {R Q : Tally (Fintype.card V)}
+    (hD : DrainedFrom r g rh aR u z) {w : V} {i j s : Nat} {R Q : Tally (Fintype.card V)}
     {b : HeadVote (Fintype.card V)} {x : Node}
     {n : Nat} {l : Lock} (hl : SourceLock r σ l n) (hf : l.fast = false) (hls : l.slot = s)
     (hR : RegularRead r w i R s x) (hiz : r.2.cutTime (i + 1) ≤ z)
@@ -1315,7 +1311,7 @@ theorem regularConfirmation_carried_by_successor {V : Type} [Fintype V] [Decidab
     obtain ⟨e, he, ht⟩ := cast_event r hv hQ hQb
     simp only [Model.Run.cutTime, he]; exact ht
   have hHon' := hcut ▸ hHon
-  have hnet := hD.2.2.2.1.1
+  have hnet := hD.reset.net
   have hF := fun F hFm hFr => (hFP F hFm hFr).trans hPX
   have hXbefore := regularConfirmation_before_successor hv hnc hnet hR hg hb hbs hjz
     hQ hQb hHon' hEarly hX hXr hxg hF

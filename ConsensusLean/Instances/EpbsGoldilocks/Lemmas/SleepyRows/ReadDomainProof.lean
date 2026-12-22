@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadDomainInput
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastDomain
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticRead
@@ -173,10 +174,10 @@ private theorem runExtends_of_cutFrame (hv : (epbsSystem ep V).Valid r) {y : V} 
       honestBlocks_of_cut hv hk hX.1) h⟩
 
 /-- Fewer than an FG quorum of validators are faulty at the horizon of a Sleepy run. -/
-private theorem sleepy_quorum (hrun : SleepyRun r) {y : V} {k : Nat} (hk : k ≤ r.2.events.length) :
+private theorem sleepy_quorum (hrun : RunSleepy r) {y : V} {k : Nat} (hk : k ≤ r.2.events.length) :
     {x : Fin (Fintype.card V) | r.2.point.HonestAt (r.2.key x) r.2.horizon}ᶜ.ncard <
       (Family.params (Reads.atCut r y k)).toParams.fg.q := by
-  have hv := hrun.1.1
+  have hv := hrun.clean.1
   have h0 : 0 ≤ r.2.horizon := by
     have hlaws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
     have h1 : r.2.cutTime 0 ≤ r.2.cutTime k := hlaws.cutTime_mono 0 k (by omega) hk
@@ -192,11 +193,11 @@ the viable tree (`mem_viableTree_of_line`). A PENDING read needs only that; a re
 below `c` leaves by a child on `c`'s line, ready when FULL (`regular_full_line_ready`); a refined
 read equal to `c` has `X` viable or a viable child of its status (`tipChild_viable`), and when FULL
 its payload was ready at `i` (the head walk) and stays ready. -/
-theorem readDomainAt_of_sleepy [ep.Stock] (hrun : SleepyRun r) (hfr : AnchoredFrames r)
+theorem readDomainAt_of_sleepy [ep.Stock] (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y) : ReadDomainAt r := by
-  have hv := hrun.1.1
-  have hnc := hrun.1.2
+  have hv := hrun.clean.1
+  have hnc := hrun.clean.2
   refine readDomainAt_iff.mpr ?_
   intro y i k hik hiR hkR x L Φ hnf
   have hi : HonestCut r y i := ⟨hiR.1, hiR.2.1⟩
@@ -442,7 +443,7 @@ domain is stated for any state `A'` whose payload pools contain the call's pre-s
 the call's state after receiving its message. The read
 must lie below the record (`hxc`; a read at the finalized floor above an older record can be
 absent from earlier stores). -/
-theorem readDomainAlong_of_sleepy_ready [ep.Stock] (hrun : SleepyRun r) (hfr : AnchoredFrames r)
+theorem readDomainAlong_of_sleepy_ready [ep.Stock] (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y) :
     ∀ y i k, i ≤ k → ReadyCut r y i → ReadyCut r y k →
@@ -462,8 +463,8 @@ theorem readDomainAlong_of_sleepy_ready [ep.Stock] (hrun : SleepyRun r) (hfr : A
           let Φ := eraseFrame ℓ.frame
           Extends Φ ⟨Φ.F.root, .pending⟩ x ∧
             AC.domain (Family.params (Reads.atCut r y j)) A' Φ Φ.tree x := by
-  have hv := hrun.1.1
-  have hnc := hrun.1.2
+  have hv := hrun.clean.1
+  have hnc := hrun.clean.2
   intro y i k hik hiR hkR j₀ q s hj₀ hsel x c hxc j hj₀j hjk hnf p e he hqp ℓ hℓ A' hA' hready Φ
   have hi : HonestCut r y i := ⟨hiR.1, hiR.2.1⟩
   have hk : HonestCut r y k := ⟨hkR.1, hkR.2.1⟩
@@ -629,7 +630,7 @@ comparable with `c`, so blocks on `c`'s line are viable; and FULL payloads stric
 ready in the call's pre-state (`armed_call_ready_below`). The read must lie below the record
 (`hxc`; a read at the finalized floor above an older record can be absent from earlier stores),
 and must not be a FULL record (its sample can arrive after the selection). -/
-theorem readDomainAlong_of_sleepy_le [ep.Stock] (hrun : SleepyRun r) (hfr : AnchoredFrames r)
+theorem readDomainAlong_of_sleepy_le [ep.Stock] (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y) :
     ∀ y i k, i ≤ k → ReadyCut r y i → ReadyCut r y k →
@@ -654,7 +655,7 @@ theorem readDomainAlong_of_sleepy_le [ep.Stock] (hrun : SleepyRun r) (hfr : Anch
       · exact absurd hfull h
 
 /-- `readDomainAlong_of_sleepy_le` for calls strictly after the selection entry. -/
-theorem readDomainAlong_of_sleepy [ep.Stock] (hrun : SleepyRun r) (hfr : AnchoredFrames r)
+theorem readDomainAlong_of_sleepy [ep.Stock] (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y) :
     ∀ y i k, i ≤ k → ReadyCut r y i → ReadyCut r y k →

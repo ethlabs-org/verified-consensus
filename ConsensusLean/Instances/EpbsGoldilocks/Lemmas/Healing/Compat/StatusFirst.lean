@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCover
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SuccessorCover
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.CallLog
@@ -32,6 +33,8 @@ sources' cover is `StatusFirstCountFast`. -/
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
@@ -149,7 +152,7 @@ A slow source's first successor inherits a strict majority of unique supporters
 its tally's (`WalkInput`). -/
 theorem statusFirstCount_of_parts (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {Q : Lock → Nat → Prop}
+    (hD : DrainedFrom r g rh aR u z) {Q : Lock → Nat → Prop}
     (hQg : ∀ L n, Q L n → g ≤ 4 * r.1.ΔAC * L.slot) {H : Nat} (hH1 : 1 ≤ H)
     (hQh : ∀ l n, Q l n → HighAt r H l.target.root)
     (hSlow : SlowFirstRead r Q z) (hFast : StatusFirstCountFast r Q z) :

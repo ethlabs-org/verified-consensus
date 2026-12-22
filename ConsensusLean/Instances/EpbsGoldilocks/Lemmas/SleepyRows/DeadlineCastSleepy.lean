@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inputs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastSubset
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Adopt
@@ -361,7 +362,7 @@ variable (ep V) in
 of a Sleepy run served through its horizon with anchored frames. -/
 def SleepyDeadlineFamily
     (F : (r : (epbsSystem ep V).Run) → Nat → Beacon (Fintype.card V) → Prop) : Prop :=
-  ∀ (r : (epbsSystem ep V).Run), SleepyRun r →
+  ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
     ACServiceBefore r r.2.horizon → AnchoredFrames r →
     ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
     ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
@@ -370,7 +371,7 @@ def SleepyDeadlineFamily
 theorem sleepyDeadlineFamily_iff
     {F : (r : (epbsSystem ep V).Run) → Nat → Beacon (Fintype.card V) → Prop} :
     SleepyDeadlineFamily ep V F ↔
-  ∀ (r : (epbsSystem ep V).Run), SleepyRun r →
+  ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
     ACServiceBefore r r.2.horizon → AnchoredFrames r →
     ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
     ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
@@ -384,7 +385,7 @@ theorem deadlineCast_of_sleepy
     (viable : SleepyDeadlineFamily ep V DeadlineViable)
     (score : SleepyDeadlineFamily ep V DeadlineScoreAgree)
     (replay : SleepyDeadlineFamily ep V DeadlineReplayCompare) :
-    ∀ (r : (epbsSystem ep V).Run), SleepyRun r →
+    ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
       ACServiceBefore r r.2.horizon → AnchoredFrames r →
       ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
       ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →

@@ -1,4 +1,5 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderHeadWindow
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Persists
@@ -318,12 +319,12 @@ theorem outage_source_full_ready {T : Time} {x : V} {B : Beacon (Fintype.card V)
 
 /-- A FULL source read supplies an honest envelope admission by the source
 time and payload availability at that time, even without an event at `T`. -/
-theorem outage_source_full_envelope {avail : PayloadId → Time → Prop} {T : Time} {x : V}
-    (hv : (epbsSystem ep V).Valid r) (adm : Relayed r avail) (hx : ReadyRead ep r x T)
+theorem outage_source_full_envelope {T : Time} {x : V}
+    (hv : (epbsSystem ep V).Valid r) (hx : ReadyRead ep r x T)
     {B : Beacon (Fintype.card V)}
     (hB : B ∈ (Goldilocks.Node.frame (localAt ep r x T).node).tree)
     (hfull : confirmedRead r x T = ⟨B.root, .full⟩) :
-    ∃ P j, P.Binds B id ∧ avail (payloadId B) T ∧ r.2.point.HonestAt x (evtTime r j) ∧
+    ∃ P j, P.Binds B id ∧ availFromSamples r (payloadId B) T ∧ r.2.point.HonestAt x (evtTime r j) ∧
       SendOrAdmitAt r x j (.envelope P) ∧ 0 ≤ evtTime r j ∧ evtTime r j ≤ T := by
   let k := ((epbsSystem ep V).trace r).endCut T
   obtain ⟨P, held, binds, u, sample⟩ := outage_source_full_ready hB hfull
@@ -342,7 +343,7 @@ theorem outage_source_full_envelope {avail : PayloadId → Time → Prop} {T : T
     mul_nonneg (Int.natCast_nonneg _) r.1.ΔAC_pos.le
   have hr : HonestRead r x T := ⟨hx.1, hx.2.1, hx.2.2.1,
     fun τ hτ hτ' => hx.2.2.2 τ ((max_le hx.1 (by linarith)).trans hτ) hτ'⟩
-  exact ⟨P, j, binds, read_sample_available hv adm hr hs,
+  exact ⟨P, j, binds, read_sample_available hv (relayed_of_valid hv) hr hs,
     fun hf => hx.2.2.1 (r.2.faultyAt_mono hjT hf), hsend, hj₀, hjT⟩
 
 open Classical in
@@ -393,8 +394,8 @@ private theorem outage_envelope_before_gate (hv : (epbsSystem ep V).Valid r)
 
 /-- Source FULL evidence is relayed and sampled by the recovered reader before the
 actual read cut. The frame at the service gate need not yet contain the source beacon. -/
-theorem outage_reader_terminal_full_ready {avail : PayloadId → Time → Prop} {T b₀ b₁ t : Time}
-    {x y : V} (clean : CleanRun r) (adm : Relayed r avail) (hout : OutagePolicy r T b₀ b₁)
+theorem outage_reader_terminal_full_ready {T b₀ b₁ t : Time}
+    {x y : V} (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁)
     (post : PostStopService r b₁) (hx : ReadyRead ep r x T)
     (ht : b₁ + 9 * r.1.ΔAC ≤ t) (hy : ReadyRead ep r y t) :
     let L := localAt ep r y t
@@ -415,7 +416,7 @@ theorem outage_reader_terminal_full_ready {avail : PayloadId → Time → Prop} 
   have hDB := honestBlocks_root_inj clean (hHon hj hD) (hHon hk hB)
     (hDr.trans (congrArg Node.root hfull))
   subst D
-  obtain ⟨P, i, hb, hav, hxi, hsrc, _, hiT⟩ := outage_source_full_envelope hv adm hx hD hfull
+  obtain ⟨P, i, hb, hav, hxi, hsrc, _, hiT⟩ := outage_source_full_envelope hv hx hD hfull
   have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨y⟩
   obtain ⟨s, hs, hgate, _, _, haw⟩ := outage_reader_window hout hn ht hy
   let a : Time := 4 * r.1.ΔAC * s
@@ -452,16 +453,17 @@ theorem outage_reader_terminal_full_ready {avail : PayloadId → Time → Prop} 
     fun hf => hy.2.2.1 (r.2.point.faultyAt_mono (hqg.le.trans hg) hf)
   obtain ⟨u, hult, hheld⟩ := outage_envelope_before_gate hv post hxi hsrc hqHon huse hd' hcall
   have hdt := hcall.trans (hqg.le.trans hg)
-  obtain ⟨l, hl, hlt, hready⟩ := full_ready_cut_of_early_envelope adm.1 hb hav hw hheld hult
+  obtain ⟨l, hl, hlt, hready⟩ := full_ready_cut_of_early_envelope (relayed_of_valid clean.1).1 hb
+    hav hw hheld hult
     (hdt.trans hy.2.1) (fun hf => hy.2.2.1 (r.2.point.faultyAt_mono hdt hf))
     (fun u hu hut => haw u (haw'.trans hu) (hut.trans hdt))
   exact outage_reader_full_ready_of_cut hv hl (hlt.le.trans hdt) hready
 
 /-- Read-cut domain assembly from the joint induction's lines and post-stop service.
 The raw anchor also needs compatibility for all stored locks, not just live fast locks. -/
-theorem outage_reader_head_domain_of_read_cut [ep.Stock] {avail : PayloadId → Time → Prop}
+theorem outage_reader_head_domain_of_read_cut [ep.Stock]
     {T b₀ b₁ t : Time}
-    {x y : V} (clean : CleanRun r) (adm : Relayed r avail) (hout : OutagePolicy r T b₀ b₁)
+    {x y : V} (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁)
     (post : PostStopService r b₁) (hx : ReadyRead ep r x T)
     (ht : b₁ + 9 * r.1.ΔAC ≤ t) (hy : ReadyRead ep r y t) :
     let k := ((epbsSystem ep V).trace r).endCut t
@@ -490,7 +492,7 @@ theorem outage_reader_head_domain_of_read_cut [ep.Stock] {avail : PayloadId → 
     have htop := outage_reader_terminal_support clean hout hy live B hB hBr
     refine outage_reader_domain_of_terminal clean hout hy live B hB hBr htop ?_ u hua
     intro hs
-    apply outage_reader_terminal_full_ready clean adm hout post hx ht hy B hB
+    apply outage_reader_terminal_full_ready clean hout post hx ht hy B hB
     change a = ⟨B.root, .full⟩
     rw [hBr, ← hs]
   · intro C hC st _ _ hCa

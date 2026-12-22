@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.AfterReset
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedSources
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OptimisticWriteLock
@@ -43,6 +43,8 @@ import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
@@ -362,10 +364,10 @@ theorem healedAnchor_of_recent_lock (clean : CleanRun r) {y : V} {i k : Nat}
 its actual indexed confirmation. Otherwise the latest write is at or before the base,
 so `PreBaseTipCovered` supplies the source, without assuming the reader held its lock. -/
 theorem healedQ_of_nonfloor_read (hv : (epbsSystem ep V).Valid r)
-    {g b d z : Time} {y : V} {j : Nat} (pre : PreBaseTipCovered r g b z d (fun _ _ => True))
+    {g b d z : Time} {y : V} {j : Nat} (pre : PreBaseTipCovered r g rh b z d (fun _ _ => True))
     (ready : ReadyCut r y j) (hd : d < r.2.cutTime j) (hjz : r.2.cutTime j ≤ z)
     (hne : confirmedReadAtCut r y j ≠ ⟨(Reads.atCut r y j).node.fg.F.root, .pending⟩) :
-    ∃ q, HealedQ r g b z (fun _ _ => True) q ∧ RunExtends r (confirmedReadAtCut r y j) q := by
+    ∃ q, HealedQ r g rh b z (fun _ _ => True) q ∧ RunExtends r (confirmedReadAtCut r y j) q := by
   have hj : HonestCut r y j := ⟨ready.1, ready.2.1⟩
   have pre' := preBaseTipCovered_iff.mp pre y j ready hd hjz hne
   rcases Compat.latestConfirmed_writer r hv y j with hgen | ⟨a, ha, p, e, he, ℓ, hc, hw⟩
@@ -389,19 +391,20 @@ theorem healedQ_of_nonfloor_read (hv : (epbsSystem ep V).Valid r)
 Only locks written at or before the confirmation base need a separate carrier. -/
 theorem readTip_comparable_of_lock_origin [ep.Stock] (clean : CleanRun r) {g aR b d z : Time}
     {u : Nat}
-    (drained : DrainedAt ep r g aR u z) (status : EffStatusCarried r (ResetSources r g z) z)
-    (carry : CarriedOn r g z b z (fun _ _ => True))
+    (drained : DrainedFrom r g rh aR u z) (status : EffStatusCarried r (ResetSources r g rh z) z)
+    (carry : CarriedOn r g rh z b z (fun _ _ => True))
     (same : SameSlotConfirmationsComparable r b z (fun _ _ => True))
-    (pre : PreBaseTipCovered r g b z d (fun _ _ => True))
+    (pre : PreBaseTipCovered r g rh b z d (fun _ _ => True))
     {y : V} {j k : Nat} (hjk : j ≤ k) (hj : ReadyCut r y j) (hk : HonestCut r y k)
     (hd : d < r.2.cutTime j) (hkz : r.2.cutTime k ≤ z)
     (hne : confirmedReadAtCut r y j ≠ ⟨(Reads.atCut r y j).node.fg.F.root, .pending⟩)
     {l : Lock} {i p : Nat} {w : Node} (hik : i < k)
     (write : ConfirmedEventAt r y i p w l.slot) (hlw : RunExtends r l.target w)
-    (old : evtTime r i ≤ b → ∃ q, HealedQ r g b z (fun _ _ => True) q ∧ RunExtends r l.target q) :
+    (old : evtTime r i ≤ b → ∃ q, HealedQ r g rh b z (fun _ _ => True) q ∧
+      RunExtends r l.target q) :
     CompatibleNodes r (confirmedReadAtCut r y j) l.target := by
   have : Nonempty V := ⟨y⟩
-  have hcarrier : ∃ q, HealedQ r g b z (fun _ _ => True) q ∧ RunExtends r l.target q := by
+  have hcarrier : ∃ q, HealedQ r g rh b z (fun _ _ => True) q ∧ RunExtends r l.target q := by
     by_cases hb : b < evtTime r i
     · have ht := cutTime_le clean.1 (Nat.succ_le_of_lt hik) hk.1
       have hon : r.2.point.HonestAt y (evtTime r i) :=
@@ -420,12 +423,12 @@ theorem readTip_comparable_of_lock_origin [ep.Stock] (clean : CleanRun r) {g aR 
 /-- Opening protection supplies a healed carrier for the opening itself, even when its
 batch-end floor already covers the opening. The carrier, not the opening, is in `HealedQ`. -/
 theorem opening_carrier_of_batch_protection [ep.Stock] (clean : CleanRun r) {g aR z : Time}
-    {B : Beacon (Fintype.card V)} (drained : DrainedAt ep r g aR B.slot z)
+    {B : Beacon (Fintype.card V)} (drained : DrainedFrom r g rh aR B.slot z)
     (hB : B ∈ HonestBlocks r) {y : V} (hdz : slotStart r B.slot + 6 * r.1.ΔAC ≤ z)
     (ready : ReadyRead ep r y (slotStart r B.slot + 6 * r.1.ΔAC)) :
     let d := slotStart r B.slot + 6 * r.1.ΔAC
     ProtectedPrefixAt r y (((epbsSystem ep V).trace r).endCut d) ⟨B.root, .pending⟩ →
-    ∃ q, HealedQ r g (slotStart r B.slot - 1) z (fun _ _ => True) q ∧
+    ∃ q, HealedQ r g rh (slotStart r B.slot - 1) z (fun _ _ => True) q ∧
       RunExtends r ⟨B.root, .pending⟩ q := by
   intro d hprotect
   have : Nonempty V := ⟨y⟩
@@ -552,7 +555,7 @@ theorem floor_coverage_mono (hclean : CleanRun r) {y : V} {j k : Nat}
     (hsub hF) ((Family.F_anc_le hclean.1 y hjk).mono hsub) .pending)
 
 /-- A drain at `u` gives `max g 0 + 10Δ < ts u` (the drained slot is `2k + 8` past the GST's). -/
-private theorem gst_margin_of_drained {g aR z : Time} {u : Nat} (hD : DrainedAt ep r g aR u z) :
+private theorem gst_margin_of_drained {g aR z : Time} {u : Nat} (hD : DrainedFrom r g rh aR u z) :
     max g 0 + 10 * r.1.ΔAC < slotStart r u := by
   have hΔ := r.1.ΔAC_pos
   have hgk := gstSlot_add_le_of_drained hD
@@ -578,10 +581,9 @@ theorem healed_read_of_healedQ [ep.Stock] (hclean : CleanRun r) {g aR z : Time} 
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
-    (hD : DrainedAt ep r g aR B.slot z) {avail : PayloadId → Time → Prop}
-    (hAdm : Relayed r avail) :
+    (hD : DrainedFrom r g rh aR B.slot z) :
     let d := slotStart r B.slot + 6 * r.1.ΔAC
-    PreBaseTipCovered r g (slotStart r B.slot - 1) z d (fun _ _ => True) →
+    PreBaseTipCovered r g rh (slotStart r B.slot - 1) z d (fun _ _ => True) →
     ((∀ y j k, j ≤ k → d < r.2.cutTime j → r.2.cutTime k ≤ z →
       ReadyCut r y j → ReadyCut r y k →
       confirmedReadAtCut r y j ≠ ⟨(Reads.atCut r y j).node.fg.F.root, .pending⟩ →
@@ -618,7 +620,7 @@ theorem healed_read_of_healedQ [ep.Stock] (hclean : CleanRun r) {g aR z : Time} 
   refine ⟨?_, ?_, ?_⟩
   · intro y w j k hj hk hjz hkz hy hw
     rw [htime] at hj hk
-    exact healedReads_compatible_drained hclean.1 hclean.2 hD hAdm hb hbu hbd hdz pre
+    exact healedReads_compatible_drained hclean.1 hclean.2 hD hb hbu hbd hdz pre
       hy hw hj hk hjz hkz
   · intro y j k hjk hj hkz hy hk
     rw [htime] at hj
@@ -627,12 +629,12 @@ theorem healed_read_of_healedQ [ep.Stock] (hclean : CleanRun r) {g aR z : Time} 
     · apply source_extends_confirmed_of_honestCut hclean.1 hon
       rw [hf]
       exact Or.inl (finalized_pending_runExtends hclean.1 hclean.2 hjk hon)
-    have carried := carriedOn_confLock_drained hclean.1 hclean.2 hD hAdm hb hbu
+    have carried := carriedOn_confLock_drained hclean.1 hclean.2 hD hb hbu
     have same := sameSlotConfirmationsComparable_of_drained hclean.1 hclean.2 hD hmargin
       (fun _ _ => True)
     exact confirmed_forward_of_comparable_writes hclean hjk hon
       (confirmedEvents_comparable_of_healedQ hclean.1 hclean.2 hD
-        (effStatusCarried_of_drained hclean.1 hclean.2 hD hAdm)
+        (effStatusCarried_of_drained hclean.1 hclean.2 hD)
         (confirmationCarried_iff.mpr (carried.mono hbd le_rfl)) (carried.mono le_rfl hdz) same
         (fun _ _ _ _ _ _ _ _ _ => trivial) pre hbd hjk hy hk hj hkz)
       (head.1 y j k hjk hj hkz hy hk hf)

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OptimisticCastCover
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointCarry
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlotRun
@@ -42,6 +43,8 @@ Goldilocks' transfers supply it: the next transfer from the previous slot's hone
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open Family FGProjection.RunCuts
 
@@ -417,7 +420,7 @@ theorem first_transfer_cover_of_service (hv : (epbsSystem ep V).Valid r)
 /-- The first-transfer cover in a drained run. -/
 theorem first_transfer_cover (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {σ : Nat} (hCH : CommitteeHonestHalf r σ)
+    (hD : DrainedFrom r g rh aR u z) {σ : Nat} (hCH : CommitteeHonestHalf r σ)
     (hgσ : g ≤ 4 * r.1.ΔAC * σ) {l : Lock} {n : Nat} (hσl : σ ≤ l.slot)
     (hnl : n ≤ r.2.events.length) (hnz : r.2.cutTime n ≤ z)
     {v₀ : V} {j' : Nat} {q' : Tally (Fintype.card V)} {x : Node}
@@ -441,7 +444,7 @@ theorem first_transfer_cover (hv : (epbsSystem ep V).Valid r)
       ((AC.views sp A Φ t false).participants.filter fun k => k ∉ S ∨
         1 < ((AC.views sp A Φ t false).held.filter
           fun (v : HeadVote sp.n) => v.signer = k).card).card < S.card := by
-  refine first_transfer_cover_of_service hv hnc hD.2.2.2.1.1 hD.2.2.2.2.2 hCH
+  refine first_transfer_cover_of_service hv hnc hD.reset.net hD.le_horizon hCH
     hgσ hσl hnl hnz hW hFW hlfast ?_ hP hPr ha hjz hls hq hqa hqh hA hb hbr
   intro k hk hr
   obtain ⟨hj'n, hj'l, hv₀, -⟩ := writtenBy_iff.mp hW
@@ -449,7 +452,7 @@ theorem first_transfer_cover (hv : (epbsSystem ep V).Valid r)
   have hj'z := (cutTime_le hv (Nat.succ_le_of_lt hj'n) hnl).trans hnz
   have hhon : r.2.point.HonestAt v₀ (evtTime r k) :=
     fun hf => hv₀ (r.2.point.faultyAt_mono hle hf)
-  obtain ⟨-, -, -, -, -, hrestart⟩ := hD.2.2.2.1
+  obtain ⟨-, -, -, -, -, hrestart⟩ := hD.reset
   have hΔ := r.1.ΔAC_pos
   have hg : g ≤ 4 * r.1.ΔAC * l.slot :=
     hgσ.trans (mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr hσl) (by linarith))
@@ -486,7 +489,7 @@ horizon, more than half of it, each hold one ballot in the cast's views, support
 `b`, and outnumber the other participants. -/
 theorem laterSlot_voterCover_of_service (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time}
-    (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hH : HealthyFor r g)
     (hzH : z ≤ r.2.horizon) {σ : Nat} (hCH : CommitteeHonestHalf r σ)
     (hgσ : g ≤ 4 * r.1.ΔAC * σ) {m : Nat} (hσl : σ ≤ m)
     {P : Beacon (Fintype.card V)} (hP : P ∈ HonestBlocks r)
@@ -520,7 +523,7 @@ theorem laterSlot_voterCover_of_service (hv : (epbsSystem ep V).Valid r)
   set S := (r.2.sel (.c1 (a.slot - 1))).filter
     (fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon) with hSdef
   have hawake : ∀ v t, max g 0 ≤ t → t ≤ r.2.horizon → r.2.point.HonestAt v t →
-      r.1.awake v t = true := hH.2.1.2
+      r.1.awake v t = true := hH.awake
   have hta := (emittedAt_time hv ha).1
   have hcast : (4 * r.1.ΔAC * (a.slot - 1 : Nat) + 3 * r.1.ΔAC : Time) ≤ z := by
     have h1 : ((a.slot - 1 : Nat) : Int) = (a.slot : Int) - 1 := by omega
@@ -587,7 +590,7 @@ theorem laterSlot_voterCover_of_service (hv : (epbsSystem ep V).Valid r)
 /-- The later-slot voter cover in a drained run. -/
 theorem laterSlot_voterCover (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {σ : Nat} (hCH : CommitteeHonestHalf r σ)
+    (hD : DrainedFrom r g rh aR u z) {σ : Nat} (hCH : CommitteeHonestHalf r σ)
     (hgσ : g ≤ 4 * r.1.ΔAC * σ) {m : Nat} (hσl : σ ≤ m)
     {P : Beacon (Fintype.card V)} (hP : P ∈ HonestBlocks r)
     {a : HeadVote (Fintype.card V)} {j : Nat} (ha : EmittedAt r a j)
@@ -612,19 +615,19 @@ theorem laterSlot_voterCover (hv : (epbsSystem ep V).Valid r)
       ((AC.views sp A Φ t false).participants.filter fun k => k ∉ S ∨
         1 < ((AC.views sp A Φ t false).held.filter
           fun (v : HeadVote sp.n) => v.signer = k).card).card < S.card :=
-  laterSlot_voterCover_of_service hv hnc hD.2.2.1 hD.2.2.2.2.2 hCH hgσ hσl
+  laterSlot_voterCover_of_service hv hnc hD.healthy hD.le_horizon hCH hgσ hσl
     hP ha hjz hnext hprior hRH hRR hq hqa hqh hA hb hbr
 
 /-- **The voter cover at the cast** (`CastVoterCover`). The next transfer: the seats of committee
 `a.slot - 1` honest at the horizon. -/
 theorem castVoterCover_holds (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {σ : Nat} {g z : Time} : CastVoterCover r σ g z := by
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {σ : Nat} {g z : Time} : CastVoterCover r σ g rh z := by
   refine castVoterCover_iff.mpr ?_
   intro aR u hD hCH hgσ l n hl hnl hnz P hP hPr a j ha hjz hlt hprior hRH hRR q hq hqa hqh A hA sp
     Φ t b hb hbr hFb
-  have hH := hD.2.2.1
-  have hzH : z ≤ r.2.horizon := hD.2.2.2.2.2
-  have hnet : NetService r g z := hD.2.2.2.1.1
+  have hH := hD.healthy
+  have hzH : z ≤ r.2.horizon := hD.le_horizon
+  have hnet : NetService r g z := hD.reset.net
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hσl := jointLock_slot_ge hl
   by_cases hnext : l.slot + 1 < a.slot
@@ -654,7 +657,7 @@ gives the cover; the cast's views are its tally's (`WalkInput`). Stock's optimis
 first transfers, Transfer.lean:112-139. -/
 theorem statusFirstCountFast_of_writers (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {σ : Nat} (hCH : CommitteeHonestHalf r σ)
+    (hD : DrainedFrom r g rh aR u z) {σ : Nat} (hCH : CommitteeHonestHalf r σ)
     (hgσ : g ≤ 4 * r.1.ΔAC * σ) {Q : Lock → Nat → Prop} (hσ : ∀ L n, Q L n → σ ≤ L.slot)
     (hQn : ∀ L n, Q L n → n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z)
     (hW : ∀ L n, Q L n → L.fast = true →

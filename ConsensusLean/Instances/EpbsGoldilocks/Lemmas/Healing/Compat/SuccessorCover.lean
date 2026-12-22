@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
@@ -23,6 +24,8 @@ does not suffice. -/
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open Family Model in
 /-- A ballot pooled by an honest successor by its cast reaches a bounded regular read as
@@ -207,7 +210,7 @@ open Family in
 /-- Reverse relay for the actual merged view of a first-successor cast in a drained run. -/
 theorem regularRead_holds_castView {V : Type} [Fintype V] [DecidableEq V]
     {ep : EpbsParams} {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
-    {g aR z : Time} {u : Nat} (hD : DrainedAt ep r g aR u z)
+    {g aR z : Time} {u : Nat} (hD : DrainedFrom r g rh aR u z)
     {v : V} {i j s : Nat} {q w : Tally (Fintype.card V)} {b : HeadVote (Fintype.card V)}
     {x : Node} {A : State (Fintype.card V)}
     (hR : RegularRead r v j q s x) (hjz : evtTime r j ≤ z)
@@ -218,12 +221,12 @@ theorem regularRead_holds_castView {V : Type} [Fintype V] [DecidableEq V]
       HoldsOrEquivocates q.heads a := by
   have hjl := (regularRead_iff.mp hR).1
   have hΔ := r.1.ΔAC_pos
-  refine regularRead_holds_castView_of_service hv hD.2.2.2.1.1 hR hjz hg ?_ hb hbs has hsub
+  refine regularRead_holds_castView_of_service hv hD.reset.net hR hjz hg ?_ hb hbs has hsub
   intro k hkj hk
   have hle := evtTime_le_evtTime hv hkj hjl
   have hh : r.2.point.HonestAt v (evtTime r k) :=
     fun hf => (regularRead_iff.mp hR).2.1 (r.2.point.faultyAt_mono hle hf)
-  obtain ⟨-, -, -, -, -, hrestart⟩ := hD.2.2.2.1
+  obtain ⟨-, -, -, -, -, hrestart⟩ := hD.reset
   exact (hrestart v k hh hk (hle.trans hjz)).trans (max_le hg (by positivity))
 
 open Family Model in
@@ -934,7 +937,7 @@ premise separates the geometry of the cast from the two pool relays. -/
 theorem regularMajority_in_successor {V : Type} [Fintype V] [DecidableEq V]
     {ep : EpbsParams} {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z) {w : V} {i j s : Nat} {R Q : Tally (Fintype.card V)}
+    (hD : DrainedFrom r g rh aR u z) {w : V} {i j s : Nat} {R Q : Tally (Fintype.card V)}
     {b : HeadVote (Fintype.card V)} {x : Node} {A : State (Fintype.card V)}
     (hR : RegularRead r w i R s x) (hiz : r.2.cutTime (i + 1) ≤ z)
     (hg : g ≤ 4 * r.1.ΔAC * s) (hb : EmittedAt r b j) (hbs : b.slot = s + 1)
@@ -965,7 +968,7 @@ theorem regularMajority_in_successor {V : Type} [Fintype V] [DecidableEq V]
         Extends Q.frame y a.target ∧
         ∀ c ∈ M.held, c.signer = k → c = a := by
   intro M
-  have hnet := hD.2.2.2.1.1
+  have hnet := hD.reset.net
   obtain ⟨hi, hHon, hRead, -, -, hConfirm⟩ := regularRead_iff.mp hR
   have hHon' : r.2.point.HonestAt (r.2.key b.signer) (r.2.cutTime (j + 1)) := by
     obtain ⟨q, hq, hqb, hHon⟩ := emittedAt_iff.mp hb

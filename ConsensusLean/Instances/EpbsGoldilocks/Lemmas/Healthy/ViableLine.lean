@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.FGLine
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
@@ -21,6 +22,8 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 open Family
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
@@ -34,10 +37,10 @@ holding a block of `b`'s root above its finalized block
 (`ProtocolBlocks.mem_viableHeads_of_line_top`). -/
 theorem viableHead_of_line [ep.Stock] (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : Nat}
     {z : Time}
-    (hD : DrainedAt ep r g a u z) {b : Beacon (Fintype.card V)} {v : V} {k : Nat}
-    (hk : k ≤ r.2.events.length) (hTL : HonestTargetsOnLineBefore r (resetHeight r g) b k)
+    (hD : DrainedFrom r g rh a u z) {b : Beacon (Fintype.card V)} {v : V} {k : Nat}
+    (hk : k ≤ r.2.events.length) (hTL : HonestTargetsOnLineBefore r rh b k)
     (hbk : b ∈ (Reads.atCut r v k).node.fg.tree)
-    (hh : resetHeight r g + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h)
+    (hh : rh + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h)
     (hslot : ∀ Y ∈ (Reads.atCut r v k).node.fg.tree, Y.slot ≤ b.slot + 1)
     (L : Family.Local ep (Model.pubOf r.1))
     (st : Goldilocks.Store (Family.params L).toParams (Header (Fintype.card V)))
@@ -76,14 +79,14 @@ theorem viableHead_of_line [ep.Stock] (hv : (epbsSystem ep V).Valid r) {g a : Ti
   -- fewer than `q` validators are faulty at the horizon
   have hq : ({x | r.2.point.HonestAt (r.2.key x) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
       (Family.params L).toParams.fg.q :=
-    (healthy_fgShareBudget hD.2.2.1).meet.honestKeys
+    (fgShareBudget_of_faultCount hD.few).meet.honestKeys
   -- `b` is a viable head of `st`
   have hσ : st.σ X.root = K.σ X.root :=
     ProtocolBlocks.σ_eq_of_mem hst hrK (U := K.tree) (fun _ hA _ hB he => hrootK hA hB he) hT
       (fun _ h => h) hX hbk
   have hVH : X ∈ st.toFrame.viableHeads := by
     refine ProtocolBlocks.mem_viableHeads_of_line_top hst
-      (ProtocolBlocks.certRows_of_card hst hq) (resetHeight r g) (B := X)
+      (ProtocolBlocks.certRows_of_card hst hq) rh (B := X)
       (fun Y hY a ha haH hH E hE hEr => ?_) hX hFX (by rw [hσ]; exact hh)
       (fun Y hY => hslot Y (hT hY))
     obtain ⟨j, hj, t, o, hs, ho, hom⟩ := held_att_released hv hn (hT hY) ha haH

@@ -47,7 +47,8 @@ theorem optimisticFull [ep.Stock] : OptimisticFull (V := V) ep := by
   have hΔ := r.1.ΔAC_pos
   have h4 : 0 < 4 * r.1.ΔAC := by linarith
   obtain ⟨g, aR, hWindow, -⟩ := hRD
-  have hD := drainedAt_of_window hv hnc hWindow
+  have hD := drainedFrom_of_window hv hnc hWindow
+  set rh := resetHeight r g
   have hs0 := proposed_slot_pos hP
   have hb := honestBlocks_of_proposal_held hv ⟨hP, hprop⟩
     (proposal_held_after hv hnc ⟨hP, hprop⟩ hs0)
@@ -89,8 +90,8 @@ theorem optimisticFull [ep.Stock] : OptimisticFull (V := V) ep := by
     nodesComparable_of_common hv hnc hc₀x
       (lock_carried_of_drained hv hnc hD hz hm hvm hmC hl hk hc₀ hc₀s hc₀h)
   -- the line facts
-  have hF := committeeHonestHalf_of_healthy_gst hv hD.2.2.1 (g_le_floor g _ h4)
-  have hK := jointCarryStep_of_rowSources hv hnc (g := g)
+  have hF := committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_floor g _ h4)
+  have hK := jointCarryStep_of_rowSources hv hnc (g := g) (rh := rh)
     (fun _ _ _ hD _ => castRowSources_of_drained hv hnc hD)
   have hA := attSourcedByLock_of_drained hv hnc hD
   have hcutU : ∀ u, u < 4 * r.1.ΔAC * ((b.slot + 1 : Nat) : Int) + 2 * r.1.ΔAC →
@@ -108,7 +109,7 @@ theorem optimisticFull [ep.Stock] : OptimisticFull (V := V) ep := by
       hle.trans_lt (max_lt (by linarith) (by linarith))⟩
   have hlines : ∀ u, u < 4 * r.1.ΔAC * ((b.slot + 1 : Nat) : Int) + 2 * r.1.ΔAC →
       ∀ l n, n ≤ ((epbsSystem ep V).trace r).endCut u →
-        HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n →
+        HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n →
         RootsComparable r l.target.root b.root := fun u hu =>
     rootsComparable_of_ballots hv hnc hD hc₀ hc₀s hc₀z
       (ballotAbove_of_runExtends_honest hv hnc hb hc₀x)
@@ -116,10 +117,10 @@ theorem optimisticFull [ep.Stock] : OptimisticFull (V := V) ep := by
         (promptBallot_runExtends hv hPH hH hd hds hdH))
       (Nat.findGreatest_le _) (hcutU u hu).1 (hcutU u hu).2
   have hTL : ∀ u, u < 4 * r.1.ΔAC * ((b.slot + 1 : Nat) : Int) + 2 * r.1.ΔAC →
-      HonestTargetsOnLineBefore r (resetHeight r g) b (((epbsSystem ep V).trace r).endCut u) :=
+      HonestTargetsOnLineBefore r rh b (((epbsSystem ep V).trace r).endCut u) :=
     fun u hu => honestTargetsOnLineBefore_of_lines hcoh hA (hlines u hu)
   have hh : ∀ k, b ∈ (Reads.atCut r v k).node.fg.tree →
-      resetHeight r g + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h := fun _ hbk =>
+      rh + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h := fun _ hbk =>
     hHigh_of_drained_ext hv hnc hD hF hK hc₀ hc₀z hc₀s.ge hb hc₀x le_rfl hbk
   have hHon : ∀ u, u < 4 * r.1.ΔAC * ((b.slot + 1 : Nat) : Int) + 2 * r.1.ΔAC →
       (localAt ep r v u).node.fg.tree ⊆ HonestBlocks r := fun u hu =>
@@ -157,13 +158,13 @@ theorem optimisticFull [ep.Stock] : OptimisticFull (V := V) ep := by
         4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC := max_self _
     have hhon : ∀ τ, τ ≤ 4 * r.1.ΔAC * b.slot + 6 * r.1.ΔAC → r.2.point.HonestAt v τ :=
       fun τ hτ hf => hRR.2.2.1 (r.2.point.faultyAt_mono hτ hf)
-    refine payload_ready_at_read hv hD.2.2.2.1.1 hPR (by linarith) (y := v) (k := kc)
+    refine payload_ready_at_read hv hD.reset.net hPR (by linarith) (y := v) (k := kc)
       (hkct ▸ hRR.2.2.1) hkc hkct.le ?_ (by rw [hkct]; linarith)
       (w := 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC) (by linarith) (by rw [hmax]; linarith)
       (by rw [hmax]; exact hhon _ (by linarith)) ?_ (by rw [hmax]; rw [hT4] at hu; linarith)
     · intro j hj hrst
       have hjk : evtTime r j ≤ evtTime r kc := Family.evtTime_le_evtTime hv hj hkc.1
-      have hre := hD.2.2.2.1.2.2.2.2.2 v j (hhon _ (hjk.trans hkct.le)) hrst
+      have hre := hD.reset.restart v j (hhon _ (hjk.trans hkct.le)) hrst
         (hjk.trans hkct.le)
       have hg0 : max g 0 ≤ 4 * r.1.ΔAC * b.slot := max_le hgt ht0
       linarith

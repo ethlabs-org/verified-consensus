@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inputs
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ProposalReadLocks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
@@ -22,7 +23,7 @@ set_option linter.unusedVariables false in
 /-- The proposer's unexpired locks are comparable with an earlier confirmation in its read frame.
 Each stored lock lies below an earlier writing confirmation. Sleepy event safety compares that
 writer with the given confirmation even if the latter has the proposal's timestamp. -/
-theorem proposerLocks_comparable_of_sleepy [ep.Stock] (hrun : SleepyRun r)
+theorem proposerLocks_comparable_of_sleepy [ep.Stock] (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     {i : Nat} {C : Beacon (Fintype.card V)} (hC : Proposed ep r i C)
     (hready : ReadyRead ep r (r.2.key C.proposer) (evtTime r i))
@@ -42,7 +43,7 @@ theorem proposerLocks_comparable_of_sleepy [ep.Stock] (hrun : SleepyRun r)
   intro l hl _ hlΦ
   let w := r.2.key C.proposer
   let T := 4 * r.1.ΔAC * (C.slot : Int)
-  have hv := hrun.1.1
+  have hv := hrun.clean.1
   have hi := (List.getElem?_eq_some_iff.mp hC.1).1
   have hcut : HonestCut r w i := ⟨hi.le, honestAt_of_le (cutTime_le hv (Nat.le_succ i)
     (Nat.succ_le_of_lt hi)) hready.2.2.1⟩
@@ -63,7 +64,7 @@ theorem proposerLocks_comparable_of_sleepy [ep.Stock] (hrun : SleepyRun r)
   have hcmp : NodesComparable r l.target x := by
     rcases sleepy_eventSafety hrun hsvc hfr n z x hn hz' hx' with hzx | hxz
     · exact nodesComparable_iff.mpr (Or.inl (hlz.trans hzx))
-    · exact nodesComparable_of_common hv hrun.1.2 hlz hxz
+    · exact nodesComparable_of_common hv hrun.clean.2 hlz hxz
   have hΦ : eraseFrame (Goldilocks.Node.frame (proposalRead ep r i w T).node) =
       eraseFrame (Goldilocks.Node.frame (Reads.atCut r w i).node) := by
     change eraseFrame (proposalRead ep r i w (slotStart r C.slot)).node.fg.toFrame = _
@@ -71,8 +72,8 @@ theorem proposerLocks_comparable_of_sleepy [ep.Stock] (hrun : SleepyRun r)
     rfl
   rw [hΦ] at hxΦ hlΦ ⊢
   rcases nodesComparable_iff.mp hcmp with h | h
-  · exact Or.inr (extends_frame_of_run hrun.1 hcut hlΦ hxΦ h)
-  · exact Or.inl (extends_frame_of_run hrun.1 hcut hxΦ hlΦ h)
+  · exact Or.inr (extends_frame_of_run hrun.clean hcut hlΦ hxΦ h)
+  · exact Or.inl (extends_frame_of_run hrun.clean hcut hxΦ hlΦ h)
 
 end Consensus.EpbsGoldilocks
 

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.HeadTransport
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Agree
@@ -56,7 +57,7 @@ the proposer's frame is above the caster's floor whenever that floor is in the p
 (`hAbove`). The block is then in the cast frame (`deadline_sub_cast_of_served`), `A` holds
 the cast frame's blocks, and a FULL target's envelope, admitted by the proposer by its proposal,
 reached the caster (`transport_envelopes`). -/
-theorem resolvedAtCast_of_floor_relayAt {g z gR : Time} (hh : HealthyRun r g)
+theorem resolvedAtCast_of_floor_relayAt {g z gR : Time} (hh : RunHealthy r g)
     (hnet : NetService r g z) {i k : Nat} {Q : Beacon (Fintype.card V)}
     (hQ : HonestProposal r i Q) (hk : Q.slot = k + 1) (hg : max g 0 ≤ slotStart r Q.slot)
     {p : Tally (Fintype.card V)} (hp : p ∈ Reads.talliesAt r (r.2.key Q.proposer) i)
@@ -75,7 +76,7 @@ theorem resolvedAtCast_of_floor_relayAt {g z gR : Time} (hh : HealthyRun r g)
     (hAbove : ∀ X ∈ p.frame.tree, X.root = v.target.root → q.frame.F ∈ p.frame.tree →
       p.frame.Anc q.frame.F X) :
     A.headStamp q.frame v < ⊤ := by
-  have hv := hh.1.1
+  have hv := hh.clean.1
   have hsub := deadline_sub_cast_of_served hh hnet hQ hk hg hp hpk hq hh' hs ht hy hz hMem
   have hhon : r.2.point.HonestAt (r.2.key Q.proposer) q.time := ht ▸ hQ.2
   have hdl : q.time = 4 * r.1.ΔAC * (k + 1 : Nat) + r.1.ΔAC := by rw [ht, hk]; rfl
@@ -92,7 +93,7 @@ when its target's block of the cast frame is above the proposer's floor whenever
 floor is not in the proposer's tree (`hAbove`). The block is in the proposer's frame: else it is
 an extra old block of the caster, stamped no earlier than the freeze in the cast input
 (`extraOld_late`), against the frozen support. The rest is `resolvedAtProposal_of_service`. -/
-theorem resolvedAtProposal_of_floor_relayAt {g gR : Time} (hh : HealthyRun r g)
+theorem resolvedAtProposal_of_floor_relayAt {g gR : Time} (hh : RunHealthy r g)
     {i k : Nat} {Q : Beacon (Fintype.card V)}
     (hQ : HonestProposal r i Q) (hk : Q.slot = k + 1)
     (hgQ : max g 0 + 4 * r.1.ΔAC ≤ slotStart r Q.slot)
@@ -117,7 +118,7 @@ theorem resolvedAtProposal_of_floor_relayAt {g gR : Time} (hh : HealthyRun r g)
         q.frame.Anc p.frame.F X) →
       v ∈ p.heads.support := by
   intro sp F v hv' hheld hAbove
-  have hv := hh.1.1
+  have hv := hh.clean.1
   have hFreeze : Goldilocks.AC.freeze sp (k + 1) = 4 * r.1.ΔAC * k + 3 * r.1.ΔAC := by
     unfold Goldilocks.AC.freeze Goldilocks.AC.ACParams.ts
     rw [show ((k + 1 : Nat) : Int) - 1 = k by omega]

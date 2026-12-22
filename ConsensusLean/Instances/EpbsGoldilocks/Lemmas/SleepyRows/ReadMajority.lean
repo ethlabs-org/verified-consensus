@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.TickRun
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.HeadReach
@@ -50,7 +51,7 @@ open Classical in
 /-- **The committee clause of Sleepy at the HEAD duty of slot `m`, through the horizon.**
 `committee_bound` with the update time capped by the horizon: the members ready at the duty
 and honest through `min (t_m + 6Δ) horizon` outnumber those compromised by then. -/
-theorem committee_bound_capped (hrun : SleepyRun r) (y : V) (m : Nat)
+theorem committee_bound_capped (hrun : RunSleepy r) (y : V) (m : Nat)
     (hth : 4 * r.1.ΔAC * m + r.1.ΔAC ≤ r.2.horizon) :
     let K := (r.2.sel (.c1 m)).map r.2.key.toEmbedding
     (K.filter fun v => v ∈ r.2.point.faultyAt (min (updateTime r m) r.2.horizon)).card <
@@ -81,11 +82,11 @@ theorem committee_bound_capped (hrun : SleepyRun r) (y : V) (m : Nat)
     rw [show (Model.protoOf (epbsFamily ep) ((epbsSystem ep V).pt r).env).participationRole t =
       some (.c1 m) from hrole]
   have hne : K.Nonempty := by
-    have hcard := hrun.1.1.selValid (Role.c1 m)
+    have hcard := hrun.clean.1.selValid (Role.c1 m)
     change (r.2.sel (.c1 m)).card = min ep.headSeats (Fintype.card V) at hcard
     rw [Finset.map_nonempty, ← Finset.card_pos, hcard]
     exact lt_min ep.headSeats_pos (Fintype.card_pos_iff.mpr ⟨y⟩)
-  have hc := hrun.2.2.2.2 t ht0 hth (hK.symm ▸ hne)
+  have hc := hrun.sleepy.2.2 t ht0 hth (hK.symm ▸ hne)
   simp only [le_refl, ↓reduceIte] at hc
   rw [hK] at hc
   have hla : ((epbsSystem ep V).pt r).lookAhead ((epbsSystem ep V).committeeAheadDur
@@ -154,7 +155,7 @@ the reader by its slot-`m` update tick** (`emitted_target_relayed` one slot late
 holds the target block after its cast; it accepted it before (or it is genesis), and the relay
 brings it to the reader's update tick, where it is
 stored and stamped (stock `honest_vote_at_update_from`, `Service/Batch.lean:107`). -/
-theorem next_target_relayed (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.horizon)
+theorem next_target_relayed (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon)
     {y : V} {k m : Nat} {u : Time}
     (hk : r.2.events[k]? = some (.tick y (updateTime r m))) (hy : ReadyRead ep r y u)
     (hdu : updateTime r m ≤ u) (hud : u ≤ updateTime r m + 4 * r.1.ΔAC)
@@ -166,7 +167,7 @@ theorem next_target_relayed (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.h
       ∃ t < updateTime r m,
         (eraseBlock T, t) ∈ (Reads.atCut r y k).node.ac.blocks := by
   classical
-  have hclean := hrun.1
+  have hclean := hrun.clean
   have hv := hclean.1
   have hΔ := r.1.ΔAC_pos
   have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
@@ -233,7 +234,7 @@ theorem next_target_relayed (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.h
 update tick** (`emitted_envelope_relayed` one slot later).
 The caster held an envelope binding the target block when it cast (`AC.FullReady`); some node
 admitted it, and the reader's update tick consumes envelopes binding a block of its frame. -/
-theorem next_envelope_relayed (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.horizon)
+theorem next_envelope_relayed (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon)
     {y : V} {k m : Nat} {u : Time}
     (hk : r.2.events[k]? = some (.tick y (updateTime r m))) (hy : ReadyRead ep r y u)
     (hdu : updateTime r m ≤ u) (hud : u ≤ updateTime r m + 4 * r.1.ΔAC)
@@ -246,7 +247,7 @@ theorem next_envelope_relayed (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2
     ∃ P p, (P, p) ∈ (Reads.atCut r y k).node.ac.envelopes ∧
       p < updateTime r m ∧ P.Binds T id := by
   classical
-  have hclean := hrun.1
+  have hclean := hrun.clean
   have hv := hclean.1
   have hΔ := r.1.ΔAC_pos
   have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
@@ -294,7 +295,7 @@ theorem next_envelope_relayed (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2
 stamped before it: the cast is by `t_{m+1} + Δ`, the relay deadline is the tick
 `t_{m+1} + 2Δ = t_m + 6Δ` (`head_held_of_row`), and the pool holds no two ballots of an honest
 signer for one slot. -/
-theorem next_head_pooled (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.horizon)
+theorem next_head_pooled (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon)
     {y : V} {g m : Nat} {u : Time}
     (hk : r.2.events[g]? = some (.tick y (updateTime r m))) (hy : ReadyRead ep r y u)
     (hdu : updateTime r m ≤ u) (hud : u ≤ updateTime r m + 4 * r.1.ΔAC)
@@ -304,7 +305,7 @@ theorem next_head_pooled (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.hori
     (hhd : r.2.point.HonestAt (r.2.key a.signer) (updateTime r m)) :
     ∃ t < updateTime r m, (a, t) ∈ (Reads.atCut r y g).node.ac.heads := by
   classical
-  have hv := hrun.1.1
+  have hv := hrun.clean.1
   have hΔ := r.1.ΔAC_pos
   have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   have hgl : g < r.2.events.length := (List.getElem?_eq_some_iff.mp hk).1
@@ -394,7 +395,7 @@ after its slot-`m` update tick**, and its target block is in the reader's frame 
 ballot, its target block and, for a FULL target, the envelope reach the reader by the tick
 (`next_head_pooled`, `next_target_relayed`, `next_envelope_relayed`) and stay until `K`; the
 target is above the finalized roots at both cuts because `b` is. -/
-theorem next_head_resolved (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.horizon)
+theorem next_head_resolved (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon)
     {y : V} {g m K : Nat} {u : Time}
     (hk : r.2.events[g]? = some (.tick y (updateTime r m))) (hy : ReadyRead ep r y u)
     (hdu : updateTime r m ≤ u) (hud : u ≤ updateTime r m + 4 * r.1.ΔAC)
@@ -409,7 +410,7 @@ theorem next_head_resolved (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.ho
     a ∈ ((Reads.atCut r y K).node.ac.headView (Goldilocks.Node.frame (Reads.atCut r y K).node)
         (m + 1) ⊤).support ∧
       ∃ T ∈ (Goldilocks.Node.frame (Reads.atCut r y K).node).tree, T.root = a.target.root := by
-  have hclean := hrun.1
+  have hclean := hrun.clean
   have hv := hclean.1
   have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   have hgl : g < r.2.events.length := (List.getElem?_eq_some_iff.mp hk).1
@@ -457,7 +458,7 @@ outnumber the others, and each holds one ballot, resolved and above `b` in the r
 The others are committee members compromised by `d`; every member ready at the slot's HEAD duty
 and honest through `d` participates (`committee_bound_capped`). This is the majority premise of
 `walkSteps_of_majority` at the read. -/
-theorem read_majority (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.horizon)
+theorem read_majority (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon)
     {y : V} {g m K : Nat} {u : Time}
     (hk : r.2.events[g]? = some (.tick y (updateTime r m))) (hy : ReadyRead ep r y u)
     (hdu : updateTime r m ≤ u) (hud : u ≤ updateTime r m + 4 * r.1.ΔAC)
@@ -475,7 +476,7 @@ theorem read_majority (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.horizon
       ∀ i ∈ Hs, ∃ v ∈ W.held, v.signer = i ∧ (∀ v' ∈ W.held, v'.signer = i → v' = v) ∧
         v ∈ W.support ∧ Extends Φ b v.target := by
   intro L Φ W
-  have hclean := hrun.1
+  have hclean := hrun.clean
   have hv := hclean.1
   have hΔ := r.1.ΔAC_pos
   have hcutK : HonestCut r y K := ⟨hKl, fun hf => hy.2.2.1 (r.2.faultyAt_mono hKu hf)⟩
@@ -581,7 +582,7 @@ and `hWin` premises of `headCover_of_walk` at the read cut `K`): `read_majority`
 into the walk conditions, given the domain of `b`'s path at or above the anchor (`hdom`) and
 `b`'s block of slot at most `m` (`hbm`). The node's clock `L.time` is in
 `[t_m + 6Δ, t_m + 10Δ)`. -/
-theorem walkSteps_at_read (hrun : SleepyRun r) (hsvc : ACServiceBefore r r.2.horizon)
+theorem walkSteps_at_read (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon)
     {y : V} {g m K : Nat} {u : Time}
     (hk : r.2.events[g]? = some (.tick y (updateTime r m))) (hy : ReadyRead ep r y u)
     (hdu : updateTime r m ≤ u) (hud : u ≤ updateTime r m + 4 * r.1.ΔAC)

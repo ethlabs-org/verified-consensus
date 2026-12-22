@@ -2555,7 +2555,11 @@ name = "Instances.EpbsGoldilocks.Lemmas"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AvailablePrefix",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudgetCount",
+            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockFacts",
+            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockStatements",
+            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises",
+            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FutureSlot",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.FGLine",
@@ -4685,12 +4689,18 @@ to = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Head"]
 reason = "The node-floor supplier states ProposerNodeFloorPrev (Compat.NextSlotWindow); Adequate.Head is reached only through NextSlotWindow -> ProposerSeats -> OlderFastStatus -> StatusReadinessRun (their exceptions)."
 
 [[exception]]
-from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeldHeight"]
+from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas"]
 to = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts",
       "ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Safety"]
-reason = "The rows above the internal reset height come from the quorum facts of the FG projection, whose signed rows are proved once for Goldilocks. The last two come with Lemmas.StockFacts, whose storesFG_runTrace it uses."
+reason = "Every finality proof of ePBS rests on the facts about the quorum rule of the FG projection of its run (Lemmas.SignedRows, Lemmas.StockFacts): the projection is an FG local run, a held certificate has a row signed while its signer was honest, and what the stock rule gives. They are proved once, for the run trace of any node. The import walk is transitive, so the entry names the directory."
+
+[[exception]]
+from = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs"]
+to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows",
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts"]
+reason = "The facts about the quorum rule, reached through EpbsGoldilocks.Lemmas (the entry above)."
 
 [[exception]]
 from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockFacts"]

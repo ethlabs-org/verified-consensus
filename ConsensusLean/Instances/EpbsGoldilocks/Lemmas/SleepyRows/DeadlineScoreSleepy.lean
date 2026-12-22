@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastSleepy
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineHeadTransport
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SeatCast
@@ -52,7 +53,7 @@ private theorem proposalRead_correspondence' (r : (epbsSystem ep V).Run) (i : Na
 /-- **Score agreement at the deadline casts of a ready, held proposal of a Sleepy run served
 through its horizon**, given the proposal in every cast frame (`DeadlineCastMem`) and the
 proposer's old tree in the caster's (`DeadlineOldTree`). -/
-theorem deadlineScoreAgree_of_oldTree {r : (epbsSystem ep V).Run} (hrun : SleepyRun r)
+theorem deadlineScoreAgree_of_oldTree {r : (epbsSystem ep V).Run} (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) {i : Nat} {Q : Beacon (Fintype.card V)}
     (hQP : Proposed ep r i Q) (hready : ReadyRead ep r (r.2.key Q.proposer) (evtTime r i))
     (hhold : r.2.point.HonestAt (r.2.key Q.proposer) (evtTime r i + r.1.ΔAC))
@@ -63,7 +64,7 @@ theorem deadlineScoreAgree_of_oldTree {r : (epbsSystem ep V).Run} (hrun : Sleepy
   refine deadlineScoreAgree_iff.mpr ?_
   intro y j q h hq hh hs ht hy hcasts k p hk hp hpk
   classical
-  have hv := hrun.1.1
+  have hv := hrun.clean.1
   have hΔ := r.1.ΔAC_pos
   have hQ : HonestProposal r i Q := by
     refine ⟨hQP, ?_⟩
@@ -167,7 +168,7 @@ theorem deadlineScoreAgree_of_oldTree {r : (epbsSystem ep V).Run} (hrun : Sleepy
       rw [ite_eq_right_of_eq_false _ _ (eq_false (fun h => by cases h))]
       exact stamp_lt_iff_entry.mpr ⟨(B, u), hBu, hBr.trans hXr.symm, hu⟩
     exact absurd hlate (not_le.mpr hlt)
-  have hRoot := deadline_frames_root_inj hrun.1 hQ hk hp hpk hq hh hy
+  have hRoot := deadline_frames_root_inj hrun.clean hQ hk hp hpk hq hh hy
   have hpSlot : (Family.params (Reads.atCut r (r.2.key Q.proposer) i)).slot p.time = k + 1 :=
     hpTime ▸ slot_at_start r _ (k + 1)
   have hTargets := tally_proposer_support _ _ (proposed_read_walkInput r hk hQP hp hpk) hpSlot

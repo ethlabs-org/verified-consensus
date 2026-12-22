@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Handlers
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Tree
@@ -21,6 +22,8 @@ raw edge; a binding child contributes exactly one, independent of its binding. -
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open Goldilocks (Anc)
 
@@ -107,8 +110,9 @@ theorem honestBlocks_of_proposal_held (hv : (epbsSystem ep V).Valid r)
 /-- Short-horizon parent transfer for a drained honest proposal. The earlier
 anchor's close must fit, including at a gap of exactly two slots. The later
 proposal and its own accepting call are needed, not the later close. -/
-def ShortHorizonParentTransfer (r : (epbsSystem ep V).Run) (g a z : Time) : Prop :=
-  ∀ u i j (C D : Beacon (Fintype.card V)), HealthyRun r g → DrainedAt ep r g a u z →
+def ShortHorizonParentTransfer (r : (epbsSystem ep V).Run) (g : Time) (rh : Nat) (a z : Time) :
+    Prop :=
+  ∀ u i j (C D : Beacon (Fintype.card V)), RunHealthy r g → DrainedFrom r g rh a u z →
     HonestProposal r i C → HonestProposal r j D → u ≤ C.slot → C.slot + 2 ≤ D.slot →
     slotStart r C.slot + 6 * r.1.ΔAC ≤ z → slotStart r D.slot ≤ z →
     ∀ p e, (eventLog r (r.2.key D.proposer) j)[p]? = some e → e.cut = .fg (.block D true) →
@@ -116,8 +120,8 @@ def ShortHorizonParentTransfer (r : (epbsSystem ep V).Run) (g a z : Time) : Prop
       P ∈ (fgBeforeCall r (r.2.key D.proposer) j p).tree
 
 theorem shortHorizonParentTransfer_iff (r : (epbsSystem ep V).Run) (g a z : Time) :
-    ShortHorizonParentTransfer r g a z ↔
-      ∀ u i j (C D : Beacon (Fintype.card V)), HealthyRun r g → DrainedAt ep r g a u z →
+    ShortHorizonParentTransfer r g rh a z ↔
+      ∀ u i j (C D : Beacon (Fintype.card V)), RunHealthy r g → DrainedFrom r g rh a u z →
         HonestProposal r i C → HonestProposal r j D → u ≤ C.slot → C.slot + 2 ≤ D.slot →
         slotStart r C.slot + 6 * r.1.ΔAC ≤ z → slotStart r D.slot ≤ z →
         ∀ p e, (eventLog r (r.2.key D.proposer) j)[p]? = some e → e.cut = .fg (.block D true) →

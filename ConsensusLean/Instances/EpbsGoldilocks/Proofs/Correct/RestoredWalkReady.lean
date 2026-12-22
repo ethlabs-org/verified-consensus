@@ -1,5 +1,4 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Persists
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.RestoredCarrier
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LocalPath
@@ -135,8 +134,7 @@ open Goldilocks ProtocolBlocks
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 /-- **A FULL frame node below the protected node has a ready payload in the walk's input.** -/
-theorem restored_cast_walk_full_ready (clean : CleanRun r) {avail : PayloadId → Time → Prop}
-    (adm : Relayed r avail) {b₁ : Time} (post : PostStopService r b₁)
+theorem restored_cast_walk_full_ready (clean : CleanRun r) {b₁ : Time} (post : PostStopService r b₁)
     {v u : HeadVote (Fintype.card V)} {i p j : Nat} {q : Tally (Fintype.card V)} {P : Node}
     (hq : q ∈ Reads.talliesAt r (r.2.key v.signer) i) (hqv : q.emittedHead = some v)
     (cast : HonestHeadAt r (r.2.key v.signer) i p v)
@@ -171,7 +169,7 @@ theorem restored_cast_walk_full_ready (clean : CleanRun r) {avail : PayloadId �
     RunExtends.trans ⟨D, hDh, extends_of_erase (Ψ := (fgBeforeCall r y i p).toFrame)
       (Φ := ⟨HonestBlocks r, D, ∅⟩) (fun _ h => sub h.1) hCP⟩ path
   obtain ⟨E, ⟨t, ht⟩, bind, τ, hτ, hobs⟩ :=
-    restored_full_ready_at_cut clean adm post cast prior slot restore awake hDh hrun
+    restored_full_ready_at_cut clean post cast prior slot restore awake hDh hrun
   -- the cast's event is at most the cast slot's vote deadline
   obtain ⟨-, hjt, hlo, hhi⟩ := head_cast_sends hv hq hqv
   have hΔ := r.1.ΔAC_pos
@@ -445,8 +443,7 @@ block in the store before the freeze; the pre-freeze stamps below `P`'s block (`
 that block is not viable, a viable block above it (with `P`'s binding when `P` is not PENDING)
 whose line is stamped before the freeze or below a current-slot block (`timing`); and a FULL
 target's stamp. -/
-theorem restored_cast_walk_domain_ready_of (clean : CleanRun r)
-    {avail : PayloadId → Time → Prop} (adm : Relayed r avail) {b₁ : Time}
+theorem restored_cast_walk_domain_ready_of (clean : CleanRun r) {b₁ : Time}
     (post : PostStopService r b₁)
     {v u : HeadVote (Fintype.card V)} {i p j : Nat} {q : Tally (Fintype.card V)} {P : Node}
     (hq : q ∈ Reads.talliesAt r (r.2.key v.signer) i) (hqv : q.emittedHead = some v)
@@ -506,7 +503,7 @@ theorem restored_cast_walk_domain_ready_of (clean : CleanRun r)
   intro sp
   have hv := clean.1
   set y := r.2.key v.signer
-  have ready := restored_cast_walk_full_ready clean adm post hq hqv cast prior slot restore path
+  have ready := restored_cast_walk_full_ready clean post hq hqv cast prior slot restore path
     he hc hqf hEnv hObs
   refine ⟨fun aq dq hqd => ?_, ready⟩
   obtain ⟨hi, hy, _⟩ := honestHeadAt_iff.mp cast

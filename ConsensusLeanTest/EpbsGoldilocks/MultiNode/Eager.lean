@@ -49,7 +49,7 @@ theorem eager_release :
         o.msg ≠ .data (.ac (.envelope P)) := by
   have hit := itemOK2
   refine ⟨⟨?_, oItemE, oItem_released, it2, rfl, ?_, rfl⟩, rfl, ?_, rfl, ?_, rfl,
-    ⟨oEnvDE, oEnvD_released, P2env, rfl, rfl, rfl, P2env_binds hit bid1_builder⟩, ?_⟩
+    ⟨oEnvE, oEnv_released, P2env, rfl, rfl, rfl, P2env_binds hit bid1_builder⟩, ?_⟩
   · rw [e9 restC, B2_slot]; rfl
   · rw [B2_slot]; rfl
   · change it2.header.bid.builder = k1; rw [hit.bid, bid1_builder]

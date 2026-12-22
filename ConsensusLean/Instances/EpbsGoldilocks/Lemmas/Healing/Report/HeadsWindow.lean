@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.HeadsSupply
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowProposerSupply
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ProposerNodeFloorGuard
@@ -152,7 +153,7 @@ theorem warmDemotedInputs_of_valid (hv : (epbsSystem ep V).Valid r) {s₀ N : Na
 /-- **The node-floor window inputs from the demoted-lock inputs**: the proposer floor of every
 warm proposal is `proposerNodeFloorPrev_of_window` in the window `[ts s₀, ts N + 2Δ]`. -/
 theorem warmFloorInputs_of_demoted [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
-    {J : Beacon (Fintype.card V)} (hh : HealthyRun r g)
+    {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hin : WarmDemotedInputs r s₀ N) : WarmFloorInputs r s₀ N := by
   have hΔ := r.1.ΔAC_pos
@@ -172,7 +173,7 @@ demoted locks `hKept` of the proposal as inputs. The growing FG run of the proje
 supplied by `fgLocalRun`) is a premise. -/
 theorem heads_target_proposal_of_frameWindow_warm_nodeFloor [ep.Stock] {g : Time} {s₀ N M : Nat}
     {top : Prop}
-    {J : Beacon (Fintype.card V)} (hh : HealthyRun r g)
+    {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hn : 0 < (Model.pubOf r.1).n)
     (run : Goldilocks.Growing.FGLocalRun
       (epbsAC (FGProjection.RunCuts.sp ep r.1 hn)).genesisPayload
@@ -223,7 +224,7 @@ theorem heads_target_proposal_of_frameWindow_warm_nodeFloor [ep.Stock] {g : Time
     fun l n hw hheld => hX1E l n ⟨hw, fun hf => heldLock_iff.mpr (hheld hf)⟩
   exact heads_target_proposal_of_carries_at hh hnet hW hg hQ hwarm hQN
     (olderSlowCarryEff_of_window_warm hh hnet hbH hW hg hQ hwarm hQN' hX1E)
-    (fastLocksComparableEff_of_carry hh.1.1 hh.1.2
+    (fastLocksComparableEff_of_carry hh.clean.1 hh.clean.2
       (olderFastBeaconCarry_of_window_warm hh hnet hbH hW hg le_rfl hQ hwarm hQN')
       (olderFastStatusCarryEff_of_window_warm_nodeFloor hh hnet hbH hW hg hX1 hQ hQN' hwarm hFB
         (olderWindowLockLine_of_window_warm hh hnet hbH hW hg hQ hQN' hwarm))
@@ -251,12 +252,12 @@ theorem acHealing_report_follow_of_window_warm_nodeFloor [ep.Stock]
         (FGProjection.RunCuts.runTrace r.2 hn).projFG)
     (windowFastCarry_of_window_warm : ∀ (r : (epbsSystem ep V).Run) g b s₀ N M top J,
       WindowFastCarry r g b s₀ N M top J)
-    (warm : ∀ (r : (epbsSystem ep V).Run) g b, HealthyRun r g → NetService r g b →
+    (warm : ∀ (r : (epbsSystem ep V).Run) g b, RunHealthy r g → NetService r g b →
       CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon → ∀ s₀ N M top J,
       FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J →
       max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀ → slotStart r N + 2 * r.1.ΔAC ≤ b →
       WarmFloorInputs r s₀ N) :
-    ∀ (r : (epbsSystem ep V).Run) g b, HealthyRun r g → NetService r g b →
+    ∀ (r : (epbsSystem ep V).Run) g b, RunHealthy r g → NetService r g b →
       CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon → ∀ s₀ N M top J,
       FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J →
       max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀ → slotStart r N + 2 * r.1.ΔAC ≤ b →

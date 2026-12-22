@@ -1,5 +1,4 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Timing
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
@@ -73,11 +72,11 @@ theorem stamped_head_atCut_of_honest (hv : (epbsSystem ep V).Valid r)
 
 /-- Supply the restricted kernel on the original run; no all-run Sleepy premise. -/
 def OutagePrefixSupply (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] : Prop :=
-  ∀ (r : (epbsSystem ep V).Run) avail T b₀ b₁, CleanRun r → Relayed r avail →
+  ∀ (r : (epbsSystem ep V).Run) T b₀ b₁, CleanRun r →
     OutagePolicy r T b₀ b₁ → b₀ ≤ r.2.horizon → ACServiceBefore r b₀ → PrefixKernel r b₀
 
 theorem outagePrefixSupply_iff : OutagePrefixSupply ep V ↔
-    ∀ (r : (epbsSystem ep V).Run) avail T b₀ b₁, CleanRun r → Relayed r avail →
+    ∀ (r : (epbsSystem ep V).Run) T b₀ b₁, CleanRun r →
       OutagePolicy r T b₀ b₁ → b₀ ≤ r.2.horizon → ACServiceBefore r b₀ → PrefixKernel r b₀ := by
   rfl
 

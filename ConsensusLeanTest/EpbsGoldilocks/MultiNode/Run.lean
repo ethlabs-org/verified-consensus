@@ -77,6 +77,8 @@ noncomputable def base2 : Run F2 env2 where
   hash := hash2
   proof _ _ _ := 0
 
+theorem fin2_cases (v : V2) : v = 0 ∨ v = 1 := by revert v; decide
+
 theorem ownKey_zero : base2.ownKey 0 = k0 := rfl
 
 theorem ownKey_one : base2.ownKey 1 = k1 := rfl

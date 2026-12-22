@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.AC
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
@@ -22,6 +23,8 @@ way to it. This works for an honest majority or for a relayed quorum counting eq
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 variable {sp : Goldilocks.AC.ACParams}
 
@@ -150,7 +153,7 @@ open Classical in
 network service to `z ≤ horizon` in a Healthy run. -/
 theorem deadline_prefix_honest_cover_of_service (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} {k j : Nat}
-    (hHl : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hHl : HealthyFor r g)
     (hnet : NetService r g z) (hzH : z ≤ r.2.horizon) {y : V} {q : Tally (Fintype.card V)}
     (hq : q ∈ Reads.talliesAt r y j) {h : HeadVote (Fintype.card V)} (hh : q.emittedHead = some h)
     (hy : r.2.point.HonestAt y q.time) (hSlot : h.slot = k + 1)
@@ -188,7 +191,7 @@ theorem deadline_prefix_honest_cover_of_service (hv : (epbsSystem ep V).Valid r)
     obtain ⟨T', hT', hr', hRT⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, F, ∅⟩) hRoot hR hPath
     exact (hRoot hT' hT (hr'.trans ht'.symm)) ▸ hRT
   obtain ⟨S, hS, hCount, -, hVotes⟩ := castViewMajority_above_of_service hv hnc hHl hnet
-    (honest_seat_casts hv hzH hHl.2.1.2) y j q k hj hHon hq hKind hqSlot
+    (honest_seat_casts hv hzH hHl.awake) y j q k hj hHon hq hKind hqSlot
     hk hGST hz hh hAbove (fun _ _ ha _ _ _ hT hr => emitted_target_shape hv hnc ha hT hr)
   obtain ⟨st, hr, -, hSub, hf⟩ :=
     castFrameStore_iff.mp (castFrameStore_of_run hv) y j q h hq hh hHon
@@ -204,7 +207,7 @@ open Classical in
 (`deadline_prefix_honest_cover_of_service` in a drained run). -/
 theorem deadline_prefix_honest_cover (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u k j : Nat}
-    (hD : DrainedAt ep r g aR u z) {y : V} {q : Tally (Fintype.card V)}
+    (hD : DrainedFrom r g rh aR u z) {y : V} {q : Tally (Fintype.card V)}
     (hq : q ∈ Reads.talliesAt r y j) {h : HeadVote (Fintype.card V)} (hh : q.emittedHead = some h)
     (hy : r.2.point.HonestAt y q.time) (hSlot : h.slot = k + 1)
     (hGST : g ≤ slotStart r (k - 1)) (hk : 1 ≤ k) (hz : slotStart r k + 3 * r.1.ΔAC ≤ z)
@@ -216,7 +219,8 @@ theorem deadline_prefix_honest_cover (hv : (epbsSystem ep V).Valid r)
       ∀ i ∈ S, i ∈ q.heads.participants ∧
         ∃ a ∈ q.heads.held, a.signer = i ∧ a ∈ q.heads.support ∧ Extends q.frame ap a.target ∧
           ∀ a' ∈ q.heads.held, a'.signer = i → a' = a :=
-  deadline_prefix_honest_cover_of_service hv hnc hD.2.2.1 hD.2.2.2.1.1 hD.2.2.2.2.2 hq hh hy hSlot
+  deadline_prefix_honest_cover_of_service hv hnc hD.healthy hD.reset.net hD.le_horizon hq hh hy
+    hSlot
     hGST hk hz hCS hap hCarry
 
 end Consensus.EpbsGoldilocks
