@@ -61,7 +61,8 @@ theorem outage_fg_viable_at_call (clean : CleanRun r) {T b₀ b₁ : Time}
     rcases rootsComparable_iff.mp hcmp P (hHeld hP) hPr E (hHeld hE) hEr with h | h
     · exact Or.inr (storeAnc_of_held_anc hcoh hr hHeld h hE)
     · exact Or.inl (storeAnc_of_held_anc hcoh hr hHeld h hP)
-  obtain ⟨_, hFW', D, _, hD, hWD⟩ := ProtocolBlocks.mem_viableTree_of_line hr hq 0 hTargets
+  obtain ⟨_, hFW', D, _, hD, hWD⟩ := ProtocolBlocks.mem_viableTree_of_line hr
+      (ProtocolBlocks.certRows_of_card hr hq) 0 hTargets
     hW hFW hWP (Goldilocks.Store.entry_input hr W.root).1
   exact ⟨⟨W, ⟨hW, hFW⟩, rfl⟩, anc_erase hFW', eraseBlock D,
     ⟨D, ⟨hD.1, hD.2.1⟩, rfl⟩, ⟨D, hD, rfl⟩, anc_erase hWD⟩

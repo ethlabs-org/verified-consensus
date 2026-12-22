@@ -112,14 +112,13 @@ theorem cast_floor_source (hv : (epbsSystem ep V).Valid r) [Nonempty V]
       fun _ h => mem_heldBlocks.mpr ⟨x, i, h⟩
     have hHon := store_subset_honestBlocks hv hi hx
     have hFX := Goldilocks.Anc.mono hHon
-      (ProtocolBlocks.F_anc_of_hj_lt_of_safe hR hR₂ hcoh hheld hheld₂ hV
-        (fun a b ha hb hav => FGProjection.RunCuts.held_atts_not_slashable r hv
-          (S := HeldBlocks r) (fun _ h => h) (let ⟨Y, hY, h⟩ := ha; ⟨Y, hheld Y hY, h⟩)
-          (let ⟨Y, hY, h⟩ := hb; ⟨Y, hheld₂ hY, h⟩) hav) hX (by omega))
+      (ProtocolBlocks.F_anc_of_hj_lt_of_safe hR hR₂ hcoh hheld hheld₂
+        (FGProjection.RunCuts.certsAgreeWith_of_held r hv hR hR₂ hheld hheld₂ hV) hX (by omega))
     refine ⟨l, k, X, hl.resetSource hk hkz, hHon hX, hXr, hFst ▸ hFX, ?_⟩
     intro h
     exact (by omega : False).elim
-  obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hR hqcard hhigh
+  obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hR
+      (ProtocolBlocks.certRows_of_card hR hqcard) hhigh
   obtain ⟨i, hij, t, o, hs, ho, hm⟩ := held_att_released_before hv
     (Fintype.card_pos_iff.mpr ⟨r.2.key c.signer⟩) (hsub hY) ha haH
   obtain ⟨l, hl, T, hT, hTr, P, hP, hPr, hTP⟩ := attSourcedByLock_iff.mp

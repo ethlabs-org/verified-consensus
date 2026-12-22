@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldChains
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Records
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
@@ -228,47 +228,30 @@ theorem J_height_le (hr : st.Reachable acp₀) {W J : NodeBlock P ACP}
   · rw [hh]; exact Nat.zero_le _
   · exact hh.ge
 
-/-- **The prefix-local quorum-free core** (the counting of
-`Store.quorum_free_entries` at one store). If no honest signer has an attestation naming `E` on a
-block of the store and the faulty validators are fewer than `q`, then every block above an
+/-- **The prefix-local quorum-free core** (G1.10 at one store). When every certificate has an
+attestation in `G` and none of those on a block of the store names `E`, every held block above an
 ancestor with entry `E` keeps that ancestor's height and the entry `E`. -/
-theorem entry_kept [P.fg.StockRule] (hr : st.Reachable acp₀) {H : Set (Fin P.n)}
-    (hq : Hᶜ.ncard < P.fg.q)
-    {E : NodeBlock P ACP}
-    (hE : ∀ W ∈ st.tree, ∀ a ∈ W.fgPayload, a.T = E.root → a.val ∉ H)
+theorem entry_kept (hr : st.Reachable acp₀) {G : FG.Att P.n → Prop} (hG : st.CertRows G)
+    {E : NodeBlock P ACP} (hE : ∀ W ∈ st.tree, ∀ a ∈ W.fgPayload, a.T = E.root → ¬ G a)
     {A X : NodeBlock P ACP} (hAX : st.Anc A X) (hATh : (st.σ A.root).Th = E.root) :
     (st.σ X.root).h = (st.σ A.root).h ∧ (st.σ X.root).Th = E.root := by
-  obtain ⟨-, -, hg, -⟩ := Goldilocks.Store.accepted_tree P ACP acp₀ st hr
-  let C := FGStoreExecution.stock hr
-  have hs : ∀ r, C.stateAt r = st.σ r := C.view_stateAt
-  have hb : ∀ B, C.embed B = B.fgView := C.block_view
-  refine C.entry_kept hg (fun Y Z hY hZ hp => ?_) hAX hATh hE ?_
-  · rw [hs, hs, hb]
-    obtain ⟨Y', hY', hYr, ht⟩ := hr.step_σ hZ hp
-    have he : Y' = Y := Option.some.inj
-      ((hY' : st.blocks Y'.root = some Y').symm.trans
-        (hYr ▸ (hY : st.blocks Y.root = some Y)))
-    subst Y'
-    exact ht
-  · intro Y Z i Q _ _ _ _ _ hQ _
-    obtain ⟨-, -, -, -, -, -, -, -, -, _, hqQ⟩ :=
-      ((FGExecution.stock P.fg).countedQuorum_iff _ _ _).1 hQ
-    rw [QuorumFamily.stock_model, QuorumModel.stock_quorum] at hqQ
-    by_contra! hn
-    have hcard := Set.ncard_le_ncard (s := (↑Q : Set (Fin P.fg.n))) (t := Hᶜ) hn
-    rw [Set.ncard_coe_finset] at hcard
-    change Q.card ≤ (Hᶜ : Set (Fin P.n)).ncard at hcard
-    omega
+  have he : (st.σ X.root).h = (st.σ A.root).h := by
+    refine le_antisymm (not_lt.1 fun hlt => ?_) (Goldilocks.Healing.h_le_of_store_anc hr hAX)
+    have hne : A ≠ X := by rintro rfl; exact lt_irrefl _ hlt
+    obtain ⟨hA, hX⟩ := Anc.mem hAX hne
+    obtain ⟨W, hW, -, a, ha, ⟨-, haT⟩, hGa⟩ := hG.left_row hr hA hX hAX hlt
+    exact hE W hW a ha (haT.trans hATh) hGa
+  exact ⟨he, (Goldilocks.Healing.Th_eq_of_anc hr hAX he).trans hATh⟩
 
-/-- **A high `Σ.J` is compatible with `B`** when, for every high entry of
-the store that conflicts with `B`, no honest signer has an attestation naming it on a block of
-the store: otherwise its entry is kept above it (`entry_kept`), against `h_j < h` at the block
-whose state justifies it. A genesis `Σ.J` is below `B`. -/
-theorem J_compatible_of_rows [P.fg.StockRule] (hr : st.Reachable acp₀) {H : Set (Fin P.n)}
-    (hq : Hᶜ.ncard < P.fg.q) {U : Set (NodeBlock P ACP)} (hU : Coherent U) (hsub : st.tree ⊆ U)
+/-- **A high `Σ.J` is compatible with `B`** when, for every high entry of the store that conflicts
+with `B`, no attestation in `G` on a block of the store names it: otherwise its entry is kept above
+it (`entry_kept`), against `h_j < h` at the block whose state justifies it. A genesis `Σ.J` is below
+`B`. -/
+theorem J_compatible_of_rows (hr : st.Reachable acp₀) {G : FG.Att P.n → Prop}
+    (hG : st.CertRows G) {U : Set (NodeBlock P ACP)} (hU : Coherent U) (hsub : st.tree ⊆ U)
     {B : NodeBlock P ACP} (hgB : Goldilocks.Anc U (P.genesisBlock acp₀) B) {Hz : Nat}
     (hrow : ∀ E ∈ st.tree, Hz + 1 ≤ (st.σ E.root).h → (st.σ E.root).Th = E.root →
-      ¬ Goldilocks.Compatible U E B → ∀ W ∈ st.tree, ∀ a ∈ W.fgPayload, a.T = E.root → a.val ∉ H)
+      ¬ Goldilocks.Compatible U E B → ∀ W ∈ st.tree, ∀ a ∈ W.fgPayload, a.T = E.root → ¬ G a)
     (hj : Hz + 1 ≤ st.hj) : Goldilocks.Compatible U st.J B := by
   obtain ⟨-, hJ, -, ⟨Bj, hBj, hBjJ, hBjhj⟩, -⟩ :=
     Goldilocks.Store.cache_invariants P ACP acp₀ st hr
@@ -278,7 +261,7 @@ theorem J_compatible_of_rows [P.fg.StockRule] (hr : st.Reachable acp₀) {H : Se
   · rw [he]
     exact Or.inl hgB
   · by_contra hc
-    have h₁ := (entry_kept hr hq (hrow _ hE (by omega) hETh hc) hEBj hETh).1
+    have h₁ := (entry_kept hr hG (hrow _ hE (by omega) hETh hc) hEBj hETh).1
     have h₂ := hj_lt_h hr hBj
     omega
 

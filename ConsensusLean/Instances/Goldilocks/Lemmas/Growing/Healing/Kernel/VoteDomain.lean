@@ -30,7 +30,7 @@ variable {sp : ACParams}
 variable {hold : Time}
 
 /-- The finite domain reduction once the vote-row labels are strictly earlier. -/
-private theorem held_target_vote_domain_of_row_bound_before_at [sp.toParams.fg.StockRule]
+private theorem held_target_vote_domain_of_row_bound_before_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x y v : Fin sp.n} {r i q m : Nat} {B S : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -94,8 +94,7 @@ private theorem held_target_vote_domain_of_row_bound_before_at [sp.toParams.fg.S
     intro E C hE hET hEh hEC hlt
     obtain ⟨W, hW, att, ha, v', d, hv', hd, hs', -, r', hrd, l', O, ho, hEO⟩ :=
       hp.left_entry_origin_of_quarantine_at ht hle hy hib hE hET hEh hEC hlt hpre
-    have hl := hrow W hW att ha v' d
-      (hp.run.antitone (hp.run.time_mono hd.le) hv') hs' hd r' l' O hrd ho
+    have hl := hrow W hW att ha v' d hv' hs' hd r' l' O hrd ho
     exact ⟨v', r', l', O, ho, by omega, (hp.run.time_mono (show r' ≤ i by omega)).trans hib,
       hl, hEO⟩
   have gapW : (tr.state y i).fg.hj + 1 < (tr.state y i).fg.hmax →
@@ -194,7 +193,7 @@ private theorem held_target_vote_domain_of_row_bound_before_at [sp.toParams.fg.S
 
 /-- Finite domain reduction with exactly the frozen earlier-comparison inputs, inside the deep
 quarantine (`hpre`). -/
-theorem held_target_vote_domain_before_of_quarantine_at [sp.toParams.fg.StockRule]
+theorem held_target_vote_domain_before_of_quarantine_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x y v : Fin sp.n} {r i q m : Nat} {B S : AC.Blk sp.n (List (FG.Att sp.n))}

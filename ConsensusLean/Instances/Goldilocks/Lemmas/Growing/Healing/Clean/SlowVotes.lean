@@ -110,7 +110,7 @@ theorem slow_stored_locks_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
 
 /-- **A clean slow source is extended by every later vote** of a node honest at it, through the
 horizon: the latest-result induction on the source's result. -/
-theorem slow_source_votes_before_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fin sp.n)}
+theorem slow_source_votes_before_at {cm : Time → Finset (Fin sp.n)}
     {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x : Fin sp.n} {r s : Nat} (hx : x ∈ H (tr.time r))

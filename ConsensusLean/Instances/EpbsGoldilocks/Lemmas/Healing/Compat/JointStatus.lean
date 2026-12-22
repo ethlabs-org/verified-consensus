@@ -154,17 +154,17 @@ theorem statusFinal_at_cast_of_attSources (hv : (epbsSystem ep V).Valid r)
   swap
   · -- a low justification: `F` is below `R` (G1.2), against `R ≺ F`
     exfalso
-    have hFX := ProtocolBlocks.F_anc_of_hj_lt_of_safe hst hR₂ hcoh hheldS (hheld x i) hV
-      (fun a b ha hb hav => FGProjection.RunCuts.held_atts_not_slashable r hv (S := HeldBlocks r)
-        (fun _ h => h) (let ⟨Y, hY, h⟩ := ha; ⟨Y, hheldS Y hY, h⟩)
-        (let ⟨Y, hY, h⟩ := hb; ⟨Y, hheld x i hY, h⟩) hav) hX (by omega)
+    have hFX := ProtocolBlocks.F_anc_of_hj_lt_of_safe hst hR₂ hcoh hheldS (hheld x i)
+        (FGProjection.RunCuts.certsAgreeWith_of_held r hv hst hR₂ hheldS (hheld x i) hV)
+        hX (by omega)
     have hFXs : st.Anc st.F R :=
       storeAnc_of_held_anc hcoh hst hheldS (hFX.mono (hheld x i)) hRst
     rcases AC.slot_lt_of_store_anc hbd hFXs with he | hlt
     · rw [he] at hRF; omega
     · omega
   -- a high justification: an honest attestation names `J ⪰ F`, sourced by a lock of `Q`
-  obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hst hqq hhigh
+  obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hst
+      (ProtocolBlocks.certRows_of_card hst hqq) hhigh
   obtain ⟨j', hj', t, o, hs, ho, hom⟩ := held_att_released_before hv hnV (hhi hY) ha haH
   have hj'z := (cutTime_le hv (by omega : j' + 1 ≤ j + 1) hjl).trans hjz
   obtain ⟨l', hl', T', hT', hT'r, L', hL', hL'r, hT'L'⟩ :=

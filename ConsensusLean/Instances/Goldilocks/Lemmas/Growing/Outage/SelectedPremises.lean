@@ -54,7 +54,6 @@ structure OutageLockPremisesWith (law : OnBlockLaw sp.toParams (Payload sp.n))
   hP : P ∈ tr.HonestBlocksAt H ∧ (P.root = sp.genesisRoot ∨ OriginWithin tr H P σ b₀)
   hpre : SleepyInvariantUpTo tr H b₀
   hpreSvc : SleepyServiceBefore tr H sp.Δ b₀
-  hB : ∀ b, (∃ x i, x ∈ H (tr.time i) ∧ tr.IsCall x i ∧ b ≤ tr.time i) → SleepyBoundsFrom tr H 0 b
   hBK : ∀ b, (∃ x i, x ∈ H (tr.time i) ∧ tr.IsCall x i ∧ b ≤ tr.time i) →
     CommitteeBoundsFrom tr H K 0 b
   hA₀ : A₀ ⊆ H z
@@ -86,7 +85,6 @@ structure OutageLockPremisesWith (law : OnBlockLaw sp.toParams (Payload sp.n))
   coherent : Coherent (tr.HonestBlocksAt H)
   geometry : Generic.HeldStoreGeometry horizon tr H
   acRun : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) ini
-  pairing : Compose.EventPairing labels
   calendar : Compose.TickCalendar labels
   eventLaws : Compose.SelectedEventLaws tr H labels
   signingSources : ∀ d, 0 ≤ d → Compose.AttestSources (H d) (tr.upTo d)

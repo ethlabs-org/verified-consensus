@@ -259,7 +259,9 @@ theorem finalized_below_post_at [sp.toParams.fg.StockRule] {cm : Time → Finset
       rcases hCP with h | h
       · exact Or.inl (hFC.trans h)
       · exact AC.anc_total hU hFC h
-  rcases hp.finality_below_or_higher_report_at hy hkb hFc with
+  obtain ⟨v, q, l, S, hseed, hqb, -, hqt⟩ := hp.reset_seed_before_slot_at hR
+  have hSP := high_origins_before_next_slot_below_at hp hP hun hgu hR hub hseed hqt hqb
+  rcases hp.finality_below_or_higher_report_at hy hkb hseed hSP hFc with
     h | ⟨z, r, l, C, hz, hrk, hto, hPC, hlt⟩
   · exact Or.inr h
   · exact Or.inl (higherReportBy_iff.2 ⟨z, r, l, C, hz, hto, hp.run.time_mono hrk.le, hPC, hlt⟩)
@@ -334,15 +336,13 @@ theorem cast_viable_or_escape_post_at [sp.toParams.fg.StockRule] {cm : Time → 
       rcases hCP with h | h
       · exact Or.inl (hRC.trans h)
       · exact AC.anc_total hU hRC h
-  rcases hp.finality_below_or_higher_report_at hy hjb hFc with
+  obtain ⟨v, q, l, S, hseed, hqb, -, hqt⟩ := hp.reset_seed_before_slot_at hR
+  have hSP := high_origins_before_next_slot_below_at hp hP hun hgu hR hub hseed hqt hqb
+  rcases hp.finality_below_or_higher_report_at hy hjb hseed hSP hFc with
     hFP | ⟨x, r, ell', C, hx, hrj, hto, hPC, hlt⟩
   swap
   · exact Or.inl (higherReportBy_iff.2 ⟨x, r, ell', C, hx, hto, hm hrj.le, hPC, hlt⟩)
   have hFP' : Anc (tr.HonestBlocksAt H) ell.frame.F P := hFeq ▸ hFP
-  have hyz : y ∈ H (max (cutZ sp.toParams g) (tr.time j)) := by
-    have hcz := hp.cutZ_lt_reset_at.le.trans ((reset_le_ts_of_drain hp hR).trans
-      ((hts (show u ≤ m + 1 by omega)).trans hjlo))
-    rwa [max_eq_right hcz]
   have hPv : P ∈ AC.voterBlockTree sp e.readPoint ell.frame (m + 1) := by
     have hnr : ∀ r ≤ j, tr.RestartAt y r → tr.time r ≤ AC.gbar g := fun r hrj hrs =>
       hp.noRestart y r (hrun.antitone (hm hrj) hy) hrs ((hm hrj).trans hjb)
@@ -353,9 +353,7 @@ theorem cast_viable_or_escape_post_at [sp.toParams.fg.StockRule] {cm : Time → 
     exact accepted_voter_tree_of_accept_at hrun hp.noColl hy hc hs hk'j ha'
       (by linarith [hts (show u ≤ m by omega)]) hFP'
   have hPt : P ∈ (Node.frame (tr.state y j)).tree := hfr ▸ hPv.1
-  obtain ⟨v, q, l, S, hseed, hqb, -, hqt⟩ := hp.reset_seed_before_slot_at hR
-  have hSP := high_origins_before_next_slot_below_at hp hP hun hgu hR hub hseed hqt hqb
-  rcases held_target_viableHeads_or_higher_report_covered_at hp hyz hjb hPt hseed hqb hSP
+  rcases held_target_viableHeads_or_higher_report_covered_at hp hy hjb hPt hseed hqb hSP
     (ResetPremisesUpTo.compatibleWithOrigins_iff.2 ⟨
       fun x r l B hrj ho => (hbefore x r l B ho (hm hrj.le) (Or.inl hrj)).symm,
       fun hcover C s hC hsm => (member_compatible_post_at hp hcover hP hun hgu hR hub
@@ -495,7 +493,7 @@ theorem fast_lock_renewal_post_at [sp.toParams.fg.StockRule] {cm : Time → Fins
   obtain ⟨-, hs₀, hsa⟩ := warm_slot_after_reset hp hR
   have hjoin := fun w hw => joined_voteTime_of_warm_frame_upTo_at hp.run hnr hs₀
     (show sp.slot a + 1 + 1 ≤ s + 1 by omega) (by have := @hstep (s + 1); linarith) (y := w) hw
-  exact ⟨k, fast_update_of_finalized_at hp.run hp.noColl hp.sync hp.awake hp.faults hp.catchUp
+  exact ⟨k, fast_update_of_finalized_at hp.run hp.noColl hp.sync hp.awake hp.catchUp
     hnr hgr le_rfl hjoin hfin hPg (hext_of (s + 1) le_rfl (by omega))
     (hext_of (s + 2) (by omega) le_rfl) hyk hu hk'.le hkb hp.committeeHalf⟩
 
@@ -539,11 +537,7 @@ theorem viable_head_post_at [sp.toParams.fg.StockRule] {cm : Time → Finset (Fi
   -- a seed below `P`, and the earlier high origins compatible with `P`
   obtain ⟨v, q, l, S, hseed, hqb, -, hqt⟩ := hp.reset_seed_before_slot_at hR
   have hSP := high_origins_before_next_slot_below_at hp hP hun hgu hR hub hseed hqt hqb
-  have hyz : y ∈ H (max (cutZ sp.toParams g) (tr.time k)) := by
-    have hz := hp.cutZ_lt_reset_at
-    have := reset_le_ts_of_drain hp hR
-    rwa [max_eq_right (by linarith)]
-  rcases held_target_viableHeads_or_higher_report_covered_at hp hyz hkb hPt hseed hqb hSP
+  rcases held_target_viableHeads_or_higher_report_covered_at hp hy hkb hPt hseed hqb hSP
       (ResetPremisesUpTo.compatibleWithOrigins_iff.2 ⟨
         fun x r l B hrk ho => (high_origin_compatible_post_at hp hP hun hgu hR hub ho
         ((hm hrk.le).trans hkb) fun z q e hqr hz hv hs hl =>

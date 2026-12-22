@@ -268,7 +268,8 @@ theorem readDomainAt_of_sleepy (hrun : SleepyRun r) (hfr : AnchoredFrames r)
   have hline : ∀ Pb ∈ S.tree, S.Anc S.F Pb → S.Anc Pb Xc →
       Pb ∈ Φ.viableTree Φ.tree := by
     intro Pb hPb hFPb hPXc
-    obtain ⟨-, -, W, hW, hWv, hPW⟩ := ProtocolBlocks.mem_viableTree_of_line hRk hq 0 (Pb := Pb)
+    obtain ⟨-, -, W, hW, hWv, hPW⟩ := ProtocolBlocks.mem_viableTree_of_line hRk
+        (ProtocolBlocks.certRows_of_card hRk hq) 0 (Pb := Pb)
       (fun Y hY a ha haH _ E hE hEr => by
         rcases nodesComparable_iff.mp (hrow Y hY a ha haH E hE hEr) with h | h
         · exact Anc.total hcohk (cutAnc_of_run hv hnc hk hE hXck (by rw [← hcx]; exact h))
@@ -563,7 +564,8 @@ theorem readDomainAlong_of_sleepy_ready (hrun : SleepyRun r) (hfr : AnchoredFram
   have hline : ∀ Pb ∈ st.tree, st.Anc st.F Pb → st.Anc Pb Xc →
       ∃ W ∈ st.tree, st.Anc Pb W ∧ st.IsViable W := by
     intro Pb hPb hFPb hPXc
-    obtain ⟨-, -, W, hW, hWv, hPW⟩ := ProtocolBlocks.mem_viableTree_of_line hr hq 0 (Pb := Pb)
+    obtain ⟨-, -, W, hW, hWv, hPW⟩ := ProtocolBlocks.mem_viableTree_of_line hr
+        (ProtocolBlocks.certRows_of_card hr hq) 0 (Pb := Pb)
       (fun Y hY a ha haH _ E hE hEr => by
         rcases nodesComparable_iff.mp (hrow Y hY a ha haH E hE hEr) with h | h
         · exact Anc.total hcoh (callAnc_of_run hv hnc hsub hE hXc (by rw [← hcx]; exact h))

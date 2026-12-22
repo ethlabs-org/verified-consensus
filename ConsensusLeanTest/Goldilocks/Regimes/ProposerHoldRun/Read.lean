@@ -200,23 +200,9 @@ theorem read_hdr [S.Stock] {h : Header Info}
       · exact origin_small hs
     · rw [hCdef, hread]
       refine ⟨?_, (Store.cache_invariants _ _ _ _ hreach).1⟩
-      have hf : 2 * (Hg S 41)ᶜ.ncard < (({ S with vote := AsChainShape.stock } : Setup).params
-          (pubOf env) one_le_card).n := by
-        have hsub : (Hg S 41)ᶜ ⊆ ((({key 0, key 1} : Finset (Fin (Fintype.card (Fin 5))))) :
-            Set (Fin (Fintype.card (Fin 5)))) := by
-          intro z hz
-          have hz' : ¬ (z.val ≠ 0 ∧ z.val ≠ 1) := fun h => hz (mem_Hg.mpr ((mem_H z).mpr h))
-          simp only [Finset.coe_insert, Finset.coe_singleton, Set.mem_insert_iff,
-            Set.mem_singleton_iff]
-          rcases z with ⟨v, hv⟩
-          simp only [Fin.mk.injEq] at hz' ⊢
-          omega
-        have h2 : (Hg S 41)ᶜ.ncard ≤ 2 := (Set.ncard_le_ncard hsub (Finset.finite_toSet _)).trans
-          (by rw [Set.ncard_coe_finset]; exact Finset.card_le_two)
-        change 2 * _ < 5
-        omega
       rcases Compose.Growing.onOriginChainWithin_iff.mp (Compose.Growing.caches_on_chain_at
-          rhoc_runAt rhoc_noColl (by norm_num) hprev le_rfl hyg hf).1 with hg | ⟨D, s, hD, hFD⟩
+          rhoc_runAt rhoc_noColl rhoc_faultyFail (by norm_num) hprev le_rfl hyg).1 with
+          hg | ⟨D, s, hD, hFD⟩
       · exact Or.inl hg
       · exact small_anc (Anc.mono honestBlocksAt_sub hFD) (origin_small hD)
   obtain ⟨X, -, hXC, hXg, rfl⟩ := mem_chainTo hreach hC.2 hh

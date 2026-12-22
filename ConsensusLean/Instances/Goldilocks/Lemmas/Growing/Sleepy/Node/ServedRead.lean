@@ -47,7 +47,7 @@ variable {sp : ACParams}
   {tr : GoldilocksTrace sp} {ΔF : Time} {proposer : Nat → Fin sp.n}
 
 /-- An older origin has a read majority when the latest slot's honest votes are delivered. -/
-private theorem origin_read_majority_at [sp.toParams.fg.StockRule] {ini}
+private theorem origin_read_majority_at {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
     {b : Time} (hinv : SleepyInvariantUpTo tr H b)
     (hsync : SleepyServiceBefore tr H ΔF b) {K : AC.CommitteeDict sp.n}
@@ -129,7 +129,7 @@ private theorem originWithin_of_upTo' {ini} (hrun : Growing.GoldilocksRun propos
 /-- **The static read invariant of the prefix** through the read time `t ≥ 0`, for a reader
 honest at `t` and the state before a cut `m` whose earlier cuts are at or before `t`, from the
 dynamic invariant up to `b ≥ t` and the service up to `b`. -/
-private theorem readInvWith_upTo [sp.toParams.fg.StockRule] {b : Time}
+private theorem readInvWith_upTo {b : Time}
     (hinv : SleepyInvariantUpTo tr H b)
     {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
     (hsync : SleepyServiceBefore tr H ΔF b) {y : Fin sp.n} {m : Nat} {t : Time}
@@ -184,7 +184,7 @@ of the latest view's voters at `t` as supporters. For an older origin of `R` the
 committee slot count of `hBK` at the latest view's slot, charged at the read time `t`, over that
 slot's honest votes, which extend the origin and are delivered before the read
 (`origin_read_majority_at`). -/
-theorem read_head_support_at [sp.toParams.fg.StockRule] {b : Time}
+theorem read_head_support_at {b : Time}
     (hinv : SleepyInvariantUpTo tr H b)
     {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
     (hsync : SleepyServiceBefore tr H ΔF b) {y : Fin sp.n} {i : Nat} {t : Time}
@@ -224,7 +224,7 @@ theorem read_head_support_at [sp.toParams.fg.StockRule] {b : Time}
 
 /-- **G3 under growing faults, the record step**: at a cut of a node honest then, with every cut up
 to it at a time `≤ b`, the record moves to a descendant (inside the blocks held while honest). -/
-theorem record_step_at [sp.toParams.fg.StockRule] {b : Time} (hinv : SleepyInvariantUpTo tr H b)
+theorem record_step_at {b : Time} (hinv : SleepyInvariantUpTo tr H b)
     {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
     {y : Fin sp.n} {i : Nat} (hy : y ∈ H (tr.time i)) (hi : ∀ k ≤ i, tr.time k ≤ b) :
     ∀ E ∈ tr.HonestBlocksAt H, E.root = (tr.state y i).ac.latestConfirmed →

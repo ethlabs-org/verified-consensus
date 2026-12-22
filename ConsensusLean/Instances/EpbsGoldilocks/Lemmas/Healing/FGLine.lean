@@ -102,7 +102,8 @@ theorem fg_line_viable_step (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : N
     rcases Relation.ReflTransGen.cases_tail hWP with he | ⟨_, _, hp⟩
     · exact he ▸ hW
     · exact hp.2.1
-  refine ProtocolBlocks.mem_viableTree_of_line hr hq (resetHeight r g) (Pb := P)
+  refine ProtocolBlocks.mem_viableTree_of_line hr
+      (ProtocolBlocks.certRows_of_card hr hq) (resetHeight r g) (Pb := P)
     (fun Y hY a ha haH hH E hE hEr => ?_) hW hF hWP hh
   obtain ⟨j, hj, t, x, hs, hx, hxm⟩ := held_att_released hv hn hY ha haH
   exact hT j hj _ t x hs hx haH a hxm hH v k hk E hE hEr P hPt rfl

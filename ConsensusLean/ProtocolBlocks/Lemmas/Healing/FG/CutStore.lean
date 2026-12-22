@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
@@ -192,52 +193,15 @@ theorem σ_eq_of_mem {st₁ st₂ : Store P ACP} (hr₁ : st₁.Reachable acp₀
     rw [ih hX] at ht₁
     exact Option.some.inj (ht₁.symm.trans ht₂)
 
-/-- **G0.2 (f) at a store.** With fewer than `q` faulty validators, every height `h ≥ 1` below
-the state height of a held block `X` has an honest attestation of height `h` on `X`'s chain
-(a chain leaves a height only with a progress quorum of attestations of that height). -/
-theorem exists_honest_att_of_lt [P.fg.StockRule] (hr : st.Reachable acp₀) {H : Set (Fin P.n)}
-    (hq : Hᶜ.ncard < P.fg.q) {X : NodeBlock P ACP} (hX : X ∈ st.tree) :
+/-- **G0.2 (f) at a store.** Every height `h ≥ 1` below the state height of a held block `X` has an
+attestation of height `h` in `G` on `X`'s chain, when every certificate has one: a chain leaves a
+height only with a quorum of attestations of that height. -/
+theorem exists_honest_att_of_lt (hr : st.Reachable acp₀) {G : Att P.n → Prop}
+    (hG : st.CertRows G) {X : NodeBlock P ACP} (hX : X ∈ st.tree) :
     ∀ h, 1 ≤ h → h < (st.σ X.root).h →
-      ∃ Y, st.Anc Y X ∧ ∃ a ∈ Y.fgPayload, a.val ∈ H ∧ a.h = h := by
-  suffices key : (∀ v ∈ (st.σ X.root).prog ∪ (st.σ X.root).target,
-      ∃ Y, st.Anc Y X ∧ ∃ a ∈ Y.fgPayload, a.val = v ∧ a.h = (st.σ X.root).h) ∧
-      ∀ h, 1 ≤ h → h < (st.σ X.root).h →
-        ∃ Y, st.Anc Y X ∧ ∃ a ∈ Y.fgPayload, a.val ∈ H ∧ a.h = h from key.2
-  have hg := (Goldilocks.Store.accepted_tree P ACP acp₀ _ hr).2.2.2 X hX
-  clear hX
-  induction hg with
-  | refl =>
-    change (∀ v ∈ (st.σ P.genesisRoot).prog ∪ (st.σ P.genesisRoot).target, _) ∧
-      ∀ h, 1 ≤ h → h < (st.σ P.genesisRoot).h → _
-    rw [σ_genesis hr]
-    refine ⟨fun v hv => ?_, fun h h1 h2 => ?_⟩
-    · rcases Finset.mem_union.1 hv with hv | hv <;> exact absurd hv (Finset.notMem_empty _)
-    simp only [ChainState.init] at h2
-    omega
-  | @tail W' W _ hpar ih =>
-    obtain ⟨hW'₁, hW₁, hp⟩ := hpar
-    obtain ⟨-, -, -, ht⟩ := step_σ hr hW₁ hp
-    have hanc : st.Anc W' W := Relation.ReflTransGen.single ⟨hW'₁, hW₁, hp⟩
-    -- an old bit or a signer of `W`'s attestations at the old height
-    have old : ∀ v, v ∈ (st.σ W'.root).prog ∪ (st.σ W'.root).target ∨
-        (∃ a ∈ W.fgView.atts, a.val = v ∧ a.h = (st.σ W'.root).h) →
-        ∃ Y, st.Anc Y W ∧ ∃ a ∈ Y.fgPayload, a.val = v ∧ a.h = (st.σ W'.root).h := by
-      rintro v (hv | ⟨a, ha, hav, hah⟩)
-      · obtain ⟨Y, hY, hYa⟩ := ih.1 v hv
-        exact ⟨Y, hY.trans hanc, hYa⟩
-      · exact ⟨W, .refl, a, ha, hav, hah⟩
-    rcases stateTransition_bits ht with ⟨he, hbits⟩ | ⟨he, hnil, S, hS, hSv⟩
-    · refine ⟨fun v hv => he ▸ old v (hbits v hv), fun h h1 h2 => ?_⟩
-      obtain ⟨Y, hY, hYa⟩ := ih.2 h h1 (he ▸ h2)
-      exact ⟨Y, hY.trans hanc, hYa⟩
-    · refine ⟨fun v hv => ?_, fun h h1 h2 => ?_⟩
-      · exact absurd hv (Finset.eq_empty_iff_forall_notMem.1 hnil v)
-      rcases Nat.lt_succ_iff_lt_or_eq.1 (he ▸ h2) with h2 | rfl
-      · obtain ⟨Y, hY, hYa⟩ := ih.2 h h1 h2
-        exact ⟨Y, hY.trans hanc, hYa⟩
-      · obtain ⟨v, hvS, hvH⟩ := P.fg.exists_mem_of_on hq hS
-        obtain ⟨Y, hY, a, ha, rfl, hah⟩ := old v (hSv v hvS)
-        exact ⟨Y, hY, a, ha, hvH, hah⟩
+      ∃ Y, st.Anc Y X ∧ ∃ a ∈ Y.fgPayload, G a ∧ a.h = h := fun _ h1 hlt =>
+  let ⟨_, _, _, _, Y, _, hYX, a, ha, hGa, hah, _⟩ := hG.left hr hX h1 hlt
+  ⟨Y, hYX, a, ha, hGa, hah⟩
 
 end
 

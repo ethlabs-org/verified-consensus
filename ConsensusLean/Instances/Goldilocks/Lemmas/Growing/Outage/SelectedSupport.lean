@@ -82,32 +82,6 @@ theorem honest_vote_restarts_at_with {s : Nat} {y : Fin sp.n} {i : Nat}
     have e4 : sp.ts ((s : Int) + 1) = sp.ts s + 4 * sp.Δ := by simp only [ACParams.ts]; ring
     rwa [e4] at h
 
-/-- Cast-handler classification follows the AC contract, independently of the
-engine-event labels and the selected FG law. -/
-theorem honest_vote_call_with {y : Fin sp.n} {i : Nat}
-    (hy : y ∈ H (tr.time i)) {ℓ : ACLabel (goldilocksNode sp)}
-    {e : AC.Em sp (List (FG.Att sp.n))} (hc : AC.CastAt tr.projAC y i ℓ e) :
-    (ℓ.call = .tick → tr.time i = sp.ts (sp.slot (tr.time i)) + sp.Δ) ∧
-      ℓ.call ≠ .proposal ∧ ℓ.call ≠ .toFG ∧ ℓ.call ≠ .restart := by
-  have hr := (D.acRun.upTo (D.hrun.time_nonneg i)).localRun
-  have hc' : AC.CastAt (tr.projAC.upTo (tr.time i)) y i ℓ e :=
-    AC.upTo_castAt.mpr ⟨le_rfl, hc⟩
-  have hΦ := (AC.frameIn_of_callAt hr hy hc'.1).1
-  have hx := hr.exec i ℓ hc'.1.2 (hc'.1.1 ▸ hy)
-  rw [hc'.1.1] at hx
-  have he : e ∈ ((goldilocksNode sp).step y
-      ((tr.projAC.upTo (tr.time i)).state y i) ℓ.frame
-      ((tr.projAC.upTo (tr.time i)).time i) ℓ.call).2 := by
-    rw [hx]
-    exact hc'.2
-  refine ⟨fun h => ?_, fun h => ?_, fun h => ?_, fun h => ?_⟩ <;> rw [h] at he
-  · exact (AC.acOnTick_vote_phase (List.ne_nil_of_mem he)).2
-  · simp [ACInterface.step] at he
-  · simp [ACInterface.step] at he
-  · change e ∈ (AC.acRestart sp y _ ℓ.frame _).2 at he
-    rw [((AC.restart_state sp) _ y _ ℓ.frame _ hΦ (hr.time_nonneg i)).1] at he
-    simp at he
-
 /-- A fast lock has an honest extending supporter at its writing cut. -/
 theorem fastLock_extending_vote_at_with {c s : Nat} {y : Fin sp.n}
     (hy : y ∈ H (tr.time c)) {B : AC.Blk sp.n (List (FG.Att sp.n))}

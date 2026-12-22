@@ -12,8 +12,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RunFrame
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # A status child of `b` in the domain at a read without a slot bound
 
@@ -81,7 +81,8 @@ theorem viable_or_child {sp : Goldilocks.AC.ACParams} [sp.toParams.fg.StockRule]
       omega
   -- the honest entry below the top height
   obtain ⟨Z, -, hZX, hZh, Y, hY, a, ha, haH, hah, haT⟩ :=
-    ProtocolBlocks.entry_att_of_lt hr hq hX (st.hmax - 1) (by omega) (by omega)
+    ProtocolBlocks.entry_att_of_lt hr
+      (ProtocolBlocks.certRows_of_card hr hq) hX (st.hmax - 1) (by omega) (by omega)
   obtain ⟨E, hE, hEX, hEh, hET⟩ :=
     ProtocolBlocks.entry_at_height hr hX (h := st.hmax - 1) (by omega) (by omega)
   have hZT : (st.σ Z.root).Th = E.root := by
@@ -101,7 +102,7 @@ theorem viable_or_child {sp : Goldilocks.AC.ACParams} [sp.toParams.fg.StockRule]
     by_cases hj : st.hj + 1 < st.hmax
     · exact Or.inl (Or.inr ⟨hbh, Or.inl hj⟩)
     obtain ⟨Y', hY', a', ha', haH', hah', haT'⟩ :=
-      ProtocolBlocks.J_honest_att hr hq (H := H) (by omega)
+      ProtocolBlocks.J_honest_att hr (ProtocolBlocks.certRows_of_card hr hq) (H := H) (by omega)
     rcases hT Y' hY' a' ha' haH' hah' st.J hJt haT'.symm with hJb | ⟨C, hCk, hCB, hCJ⟩
     · exact Or.inl (Or.inr ⟨hbh, Or.inr hJb⟩)
     · exact Or.inr ⟨C, hCk, hCB, st.J, hJt, hCJ, ⟨Y', hY', a', ha', haH', hah', haT'⟩,
@@ -112,7 +113,7 @@ theorem viable_or_child {sp : Goldilocks.AC.ACParams} [sp.toParams.fg.StockRule]
     have hbE := Goldilocks.Healing.h_le_of_store_anc hr
       (((show st.Anc b b from .refl).tail ⟨hbk, hCk, hCB.1⟩).trans hCE)
     obtain ⟨Y', hY', a', ha', haH', hah', haT'⟩ :=
-      ProtocolBlocks.J_honest_att hr hq (H := H) (by omega)
+      ProtocolBlocks.J_honest_att hr (ProtocolBlocks.certRows_of_card hr hq) (H := H) (by omega)
     rcases hT Y' hY' a' ha' haH' hah' st.J hJt haT'.symm with hJb | ⟨C', hC'k, hC'B, hC'J⟩
     · exact Or.inr ⟨C, hCk, hCB, E, hE, hCE, hEa, Or.inr ⟨by omega, Or.inr
         (hJb.trans (((show st.Anc b b from .refl).tail ⟨hbk, hCk, hCB.1⟩).trans hCE))⟩, hED⟩

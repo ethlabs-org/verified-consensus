@@ -6,7 +6,6 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.Frames
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FreshVotesGeometry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FullFrameWitness
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGChain.QuorumMargin
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # Fresh-vote proposal paths over the shadow run and `Generic.FrameWindow`
@@ -27,7 +26,7 @@ variable {hold : Time}
 
 /-- Above both anchors, the proposer's actual winner remains the voter's winner.
 (`FrameWindow.proposal_suffix_before_at` over the shadow run and `Generic.FrameWindow`). -/
-theorem proposal_suffix_before_at [sp.toParams.fg.StockRule] {g ΔF b : Time} {s₀ s M : Nat}
+theorem proposal_suffix_before_at {g ΔF b : Time} {s₀ s M : Nat}
     {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts (s + 1 : Nat) + sp.Δ) M isTop J)
     {K : AC.CommitteeDict sp.n}
@@ -35,7 +34,7 @@ theorem proposal_suffix_before_at [sp.toParams.fg.StockRule] {g ΔF b : Time} {s
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     (hm : gbar g + 2 * sp.Δ ≤ sp.ts s) (hs₀ : s₀ ≤ s + 1)
     {z : Fin sp.n} (hz : z ∈ H (sp.ts (s + 1 : Nat) + sp.Δ))
@@ -89,13 +88,13 @@ theorem proposal_suffix_before_at [sp.toParams.fg.StockRule] {g ΔF b : Time} {s
     have hiphi : tr.time ip ≤ sp.ts (s + 1 : Nat) + sp.Δ := by
       rw [hti]; linarith only [sp.toParams.hΔ]
     exact viableHead_transfer_call_at hframe hrun hnc hz' hy
-      (sp.toParams.fg.faults_lt_quorum_margin (hf _ (hrun.time_nonneg ip) (hti ▸ hipb)))
+      hf (hti ▸ hipb)
       hiplo hiphi (hiplo.trans (hti ▸ hlo)) hhigh hcp hc.1 hXv hXt
   exact suffix_best_of_proposal_walk hac.localRun.coherent hPhip.1 hPhip.2 hPhi.1 hPhi.2
     (AC.proposal_slot (tr := tr.projAC) hti)
     (Healing.Growing.proposal_walk_end_at hrun hnc hz' hcp hpay) hPs
     hparent hPv
-    (Healing.Growing.proposal_views_agree_before_at hrun hnc hsvc hawake hf hcatch hnr hm hz
+    (Healing.Growing.proposal_views_agree_before_at hrun hnc hsvc hawake hcatch hnr hm hz
       hdesignated hactual hPs ⟨hcp, hcall, d, hpay⟩ hti hpayload hy hc hes hdeadline hPv.1.1 hib hK)
     (fun X B hXt hrootX hBX hne hB => frozen_competitor_reflect_at hframe hrun hnc hsvc hcatch
       hnr hf hm hs₀ hz hdesignated hactual hPs hcp hcall hti hpay hparent hy hc hes hhigh
@@ -105,7 +104,7 @@ theorem proposal_suffix_before_at [sp.toParams.fg.StockRule] {g ΔF b : Time} {s
 
 /-- The voter takes the proposal at its parent and has no eligible child beyond it.
 (`FrameWindow.proposal_stop_before_at` over the shadow run and `Generic.FrameWindow`). -/
-theorem proposal_stop_before_at [sp.toParams.fg.StockRule] {g ΔF b : Time} {s₀ s M : Nat}
+theorem proposal_stop_before_at {g ΔF b : Time} {s₀ s M : Nat}
     {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts (s + 1 : Nat) + sp.Δ) M isTop J)
     {K : AC.CommitteeDict sp.n}
@@ -113,7 +112,7 @@ theorem proposal_stop_before_at [sp.toParams.fg.StockRule] {g ΔF b : Time} {s�
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     (hm : gbar g + 2 * sp.Δ ≤ sp.ts s) (hs₀ : s₀ ≤ s + 1)
     {z : Fin sp.n} (hz : z ∈ H (sp.ts (s + 1 : Nat) + sp.Δ))
@@ -163,7 +162,7 @@ theorem proposal_stop_before_at [sp.toParams.fg.StockRule] {g ΔF b : Time} {s�
       rw [hs])
   have hipb : tr.time ip ≤ b := hti ▸ hlo.trans hib
   have hvQ := Healing.Growing.proposal_parent_viable_full_frame_at hrun hnc hz'
-    (sp.toParams.fg.faults_lt_quorum_margin (hf _ (hrun.time_nonneg ip) hipb)) hcp hcall
+    hf hipb hcp hcall
     (s := s + 1) (by rw [sp.slotTime_eq]; simpa only [ACParams.ts] using hti) hpay
   have hQt := hPhip.1.viableHeads_subset hvQ
   have hQP : Anc (tr.HonestBlocksAt H) d.head P :=
@@ -175,14 +174,14 @@ theorem proposal_stop_before_at [sp.toParams.fg.StockRule] {g ΔF b : Time} {s�
   have hiphi : tr.time ip ≤ sp.ts (s + 1 : Nat) + sp.Δ := by
     rw [hti]; linarith only [sp.toParams.hΔ]
   have hvQy := viableHead_transfer_call_at hframe hrun hnc hy hz'
-    (sp.toParams.fg.faults_lt_quorum_margin (hf _ (hrun.time_nonneg i) hib))
+    hf hib
     (hiplo.trans (hti ▸ hlo)) hhigh hiplo hiphi hc.1 hcp hvQ hQy
   have hng : ∀ B ∈ ell.frame.tree, B.parent ≠ none → B.root ≠ sp.genesisRoot := by
     intro B hB hpar hg
     obtain ⟨G, hG, hGr, hGp⟩ := AC.genesis_mem_of_callU sp hri.localRun.toU hy i ell hci
     have he := hac.localRun.coherent.1 (hPhi.2 hB) hG (hg.trans hGr.symm)
     exact hpar (he ▸ hGp)
-  have hv := Healing.Growing.proposal_views_agree_before_at hrun hnc hsvc hawake hf hcatch hnr hm hz
+  have hv := Healing.Growing.proposal_views_agree_before_at hrun hnc hsvc hawake hcatch hnr hm hz
     hdesignated hactual hPs ⟨hcp, hcall, d, hpay⟩ hti hpayload hy hc hes hdeadline hPv.1.1 hib hK
   have hpH : P.proposer ∈ H (tr.time i) := hactual.2.1 ▸ hrun.antitone hhigh hz
   have hcore := AC.stop_core hri hy ⟨hci, hc.2⟩ hes hPs hparent hpH hng hPv
@@ -200,7 +199,7 @@ theorem proposal_stop_before_at [sp.toParams.fg.StockRule] {g ΔF b : Time} {s�
 
 /-- Reaching the actual proposal-parent path determines the cast's head.
 (`FrameWindow.vote_head_eq_of_path_at` over the shadow run and `Generic.FrameWindow`). -/
-theorem vote_head_eq_of_path_at [sp.toParams.fg.StockRule] {g ΔF b : Time} {s₀ s M : Nat}
+theorem vote_head_eq_of_path_at {g ΔF b : Time} {s₀ s M : Nat}
     {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts (s + 1 : Nat) + sp.Δ) M isTop J)
     {K : AC.CommitteeDict sp.n}
@@ -208,7 +207,7 @@ theorem vote_head_eq_of_path_at [sp.toParams.fg.StockRule] {g ΔF b : Time} {s�
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     (hm : gbar g + 2 * sp.Δ ≤ sp.ts s) (hs₀ : s₀ ≤ s + 1)
     {z : Fin sp.n} (hz : z ∈ H (sp.ts (s + 1 : Nat) + sp.Δ))
@@ -266,7 +265,7 @@ theorem vote_head_eq_of_path_at [sp.toParams.fg.StockRule] {g ΔF b : Time} {s�
 
 /-- A deeper anchor already lies on the proposal path; a shallower one uses a prefix supplier.
 (`FrameWindow.vote_head_eq_of_start_prefix_at` over the shadow run and `Generic.FrameWindow`). -/
-theorem vote_head_eq_of_start_prefix_at [sp.toParams.fg.StockRule] {g ΔF b : Time} {s₀ s M : Nat}
+theorem vote_head_eq_of_start_prefix_at {g ΔF b : Time} {s₀ s M : Nat}
     {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts (s + 1 : Nat) + sp.Δ) M isTop J)
     {K : AC.CommitteeDict sp.n}
@@ -274,7 +273,7 @@ theorem vote_head_eq_of_start_prefix_at [sp.toParams.fg.StockRule] {g ΔF b : Ti
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     (hm : gbar g + 2 * sp.Δ ≤ sp.ts s) (hs₀ : s₀ ≤ s + 1)
     {z : Fin sp.n} (hz : z ∈ H (sp.ts (s + 1 : Nat) + sp.Δ))

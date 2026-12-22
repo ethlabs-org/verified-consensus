@@ -16,7 +16,7 @@ variable {sp : ACParams}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g ΔF a b : Time}
   {cm : Time → Finset (Fin sp.n)} {βK : ℚ} {hold : Time}
 
-private theorem unanimous_next_votes_extend_at [sp.toParams.fg.StockRule]
+private theorem unanimous_next_votes_extend_at
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     (hc : HighSourceCover tr H g a b)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -55,7 +55,7 @@ private theorem unanimous_next_votes_extend_at [sp.toParams.fg.StockRule]
 compatible with the unanimous proposal. Members may be written after that deadline, up to `b`.
 Older members are extended by a slot-`u` vote (S2); same-slot members have a supporter voting `P`;
 next-slot members have a supporter whose vote extends `P`. -/
-theorem healed_member_compatible_before_update_at [sp.toParams.fg.StockRule]
+theorem healed_member_compatible_before_update_at
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     (hc : HighSourceCover tr H g a b)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}

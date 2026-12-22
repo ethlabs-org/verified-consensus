@@ -62,7 +62,8 @@ theorem anchoredCallFrames_of_sleepy (sleepy : SleepyRun r) {y : V} {j : Nat}
     (laws.cutTime_le_horizon (j + 1) hj.1)
   have hq : Hᶜ.ncard < (Family.params (Reads.atCut r y j)).toParams.fg.q :=
     (sleepy_fgMeetBudget sleepy h0).honestKeys
-  obtain ⟨_, hFB', W, _, hW, hBW⟩ := ProtocolBlocks.mem_viableTree_of_line hr hq 0 (Pb := B)
+  obtain ⟨_, hFB', W, _, hW, hBW⟩ := ProtocolBlocks.mem_viableTree_of_line hr
+      (ProtocolBlocks.certRows_of_card hr hq) 0 (Pb := B)
     (fun Y hY row hrow hrowH _ E hE hEr => by
       obtain ⟨i, hi, t, o, hs, ho, hm⟩ := held_att_released_before hv
         (Fintype.card_pos_iff.mpr ⟨y⟩) (hhi hY) hrow hrowH

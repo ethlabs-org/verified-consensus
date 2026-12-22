@@ -21,7 +21,7 @@ variable {sp : ACParams}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {hold : Time}
 
 /-- Current-slot residue is bounded using only casts strictly before the receiving cast. -/
-theorem read_locks_below_of_earlier_heads_at [sp.toParams.fg.StockRule]
+theorem read_locks_below_of_earlier_heads_at
     {g ΔF b : Time} {s₀ p M : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts p + sp.Δ) M isTop J)
@@ -30,7 +30,7 @@ theorem read_locks_below_of_earlier_heads_at [sp.toParams.fg.StockRule]
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀) (hsp : s₀ ≤ p) (hp0 : 0 < p)
     (hpb : sp.ts p + sp.Δ ≤ b)
@@ -78,7 +78,7 @@ theorem read_locks_below_of_earlier_heads_at [sp.toParams.fg.StockRule]
     (hPhi.2 hB) hBr
 
 /-- The deepest live read-lock image, or the F-root, lies below the primed warm proposal. -/
-theorem vote_anchor_below_of_earlier_heads_at [sp.toParams.fg.StockRule]
+theorem vote_anchor_below_of_earlier_heads_at
     {g ΔF b : Time} {s₀ p M : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts p + sp.Δ) M isTop J)
@@ -87,7 +87,7 @@ theorem vote_anchor_below_of_earlier_heads_at [sp.toParams.fg.StockRule]
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀) (hsp : s₀ ≤ p) (hp0 : 0 < p)
     (hpb : sp.ts p + sp.Δ ≤ b)

@@ -44,7 +44,7 @@ theorem tree_subset_at {y : Fin sp.n} {i : Nat} {t : Time} (ht0 : 0 ≤ t)
 /-- **A confirmed read is on the origin chain**: the confirmed output of a reader honest at `t`
 (every earlier cut at or before `t ≤ b`), at any time `u`, is held while honest and on the chain of
 the origins within `b`. -/
-theorem confirmed_read_on_chain_at [sp.toParams.fg.StockRule] {b : Time}
+theorem confirmed_read_on_chain_at {b : Time}
     (hinv : SleepyInvariantUpTo tr H b)
     {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr) {y : Fin sp.n}
     {i : Nat} {t : Time} (ht0 : 0 ≤ t) (hi : ∀ k < i, tr.time k ≤ t) (htb : t ≤ b)
@@ -59,7 +59,7 @@ theorem confirmed_read_on_chain_at [sp.toParams.fg.StockRule] {b : Time}
 /-- **Confirmed reads are compatible**: the confirmed outputs of two readers, each honest at its
 read time within `b` (every earlier cut at or before it), at any times, are compatible inside the
 blocks held while honest. -/
-theorem SleepyInvariantUpTo.read_compatible_at [sp.toParams.fg.StockRule] {b : Time}
+theorem SleepyInvariantUpTo.read_compatible_at {b : Time}
     (hinv : SleepyInvariantUpTo tr H b)
     {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
     {y y' : Fin sp.n}
@@ -75,7 +75,7 @@ theorem SleepyInvariantUpTo.read_compatible_at [sp.toParams.fg.StockRule] {b : T
 /-- **The effective record only extends**: for a reader honest at `t' ≤ b` with every cut before
 `j` at or before `t'`, the effective record (the record's block if the frame holds it, else `Σ.F`)
 before `j` extends the one before `i ≤ j`, inside the blocks held while honest. -/
-theorem SleepyInvariantUpTo.effective_record_mono_at [sp.toParams.fg.StockRule] {b : Time}
+theorem SleepyInvariantUpTo.effective_record_mono_at {b : Time}
     (hinv : SleepyInvariantUpTo tr H b)
     {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr) {y : Fin sp.n}
     {i j : Nat} {t' : Time} (hij : i ≤ j) (ht0 : 0 ≤ t') (hj : ∀ k < j, tr.time k ≤ t')
@@ -101,7 +101,7 @@ theorem ready_awake_joined_at {ini} (hrun : Growing.GoldilocksRun proposer dg H 
 /-- **The ready read is the effective record.** At a read point `(j, t)` with `0 ≤ t ≤ b` of a
 node ready at `t` (honest at `t`): when the frame holds the block `R` named by the record,
 `readAfter y j t = R`; otherwise it is `Σ.F`. The latest-view count is charged at `t`. -/
-theorem ready_read_record_at [sp.toParams.fg.StockRule] {ΔF b : Time} {ini}
+theorem ready_read_record_at {ΔF b : Time} {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) (hinv : SleepyInvariantUpTo tr H b)
     (hsync : SleepyServiceBefore tr H ΔF b) {K : AC.CommitteeDict sp.n}

@@ -128,7 +128,7 @@ theorem sleepy_cut_viable (sleepy : SleepyRun r) {y : V} {i : Nat} (hi : HonestC
   have hg := genesis_le_store hv hi hBt
   have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨y⟩
   obtain ⟨_, hFB', W, _, hW, hBW⟩ := ProtocolBlocks.mem_viableTree_of_line hr
-    (sleepy_quorum_honest sleepy i) 0 (Pb := B)
+    (ProtocolBlocks.certRows_of_card hr (sleepy_quorum_honest sleepy i)) 0 (Pb := B)
     (fun Y hY row hrow hrowH _ E hE hEr => by
       obtain ⟨j, hj, t, o, hs, ho, hm⟩ := held_att_released hv hn hY hrow hrowH
       have hcmp := rootsComparable_of_nodesComparable hv sleepy.1.2 ⟨B, hHon hBt, rfl⟩

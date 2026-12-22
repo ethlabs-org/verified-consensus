@@ -7,9 +7,9 @@ public section
 
 /-! # Goldilocks event and read adapters
 
-Open proof targets over the existing sleepy invariant, not a second induction.
-Committee facts and slot constancy remain explicit; these heads do not supply an
-unconditional instance of the generic event-safety contract.
+The confirmation events of Goldilocks, the provenance statements of its outputs and reports, and
+the premises of the window theorems (`Layer1Proofs`). Committee facts and slot constancy remain
+explicit.
 -/
 
 namespace Consensus.Goldilocks.Generic.SleepyLayer1
@@ -83,14 +83,15 @@ theorem goldilocksSourceProvenance_iff :
               Anc (tr.HonestBlocksAt H) B B' := by
   rfl
 
-/-- Numerical data and the concrete finite sleepy service; no local correctness supplier is
+/-- Numerical data, the concrete finite sleepy service, the committee window and `FaultyFail`, for
+any quorum rule: no count of the whole population. No local correctness supplier is
 assumed by these adapters. The generic `SleepyServicePrefix` reaches the service through
 `sleepyServiceBefore_of_prefix`. -/
 def GoldilocksWindowPremises (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n))
     (p : EnvPoint (Fin sp.n)) (cm : Time → Finset (Fin sp.n))
-    (c look committeeLook ΔF b : Time) : Prop :=
+    (c committeeLook ΔF b : Time) : Prop :=
   RunPointBinding tr H p ∧ b ≤ p.horizon ∧
-  Regimes.catchUp sp ≤ c ∧ 5 * sp.Δ ≤ look ∧ 5 * sp.Δ ≤ committeeLook ∧
+  Regimes.catchUp sp ≤ c ∧ 5 * sp.Δ ≤ committeeLook ∧
   (∀ s, cm (sp.ts s + sp.Δ) = cm (sp.ts s)) ∧
   0 ≤ b ∧ Compose.Growing.SleepyServiceBefore tr H ΔF b ∧
   (∀ t d, 0 ≤ t → t ≤ d → d ≤ min b (p.lookAhead committeeLook t) →
@@ -98,16 +99,15 @@ def GoldilocksWindowPremises (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp
     let q := p.retain d
     (1 / 2 : ℚ) * (((q.readyAt c t ∩ cm t).card +
       (q.faultyAt t ∩ cm t).card : Nat) : ℚ) < ((q.readyAt c t ∩ cm t).card : ℚ)) ∧
-  (∀ t d, 0 ≤ t → t ≤ d → d ≤ min b (p.lookAhead look t) →
-    (p.retain d).ReadyAbove (1 / 2) c t)
+  FaultyFail tr H b
 
-/-- The independent population and committee windows used by the concrete adapters. -/
+/-- The premises of the window theorems. -/
 theorem goldilocksWindowPremises_iff {tr : GoldilocksTrace sp}
     {H : Time → Set (Fin sp.n)} {p : EnvPoint (Fin sp.n)}
-    {cm : Time → Finset (Fin sp.n)} {c look committeeLook ΔF b : Time} :
-    GoldilocksWindowPremises tr H p cm c look committeeLook ΔF b ↔
+    {cm : Time → Finset (Fin sp.n)} {c committeeLook ΔF b : Time} :
+    GoldilocksWindowPremises tr H p cm c committeeLook ΔF b ↔
       RunPointBinding tr H p ∧ b ≤ p.horizon ∧
-      Regimes.catchUp sp ≤ c ∧ 5 * sp.Δ ≤ look ∧ 5 * sp.Δ ≤ committeeLook ∧
+      Regimes.catchUp sp ≤ c ∧ 5 * sp.Δ ≤ committeeLook ∧
       (∀ s, cm (sp.ts s + sp.Δ) = cm (sp.ts s)) ∧
       0 ≤ b ∧ Compose.Growing.SleepyServiceBefore tr H ΔF b ∧
       (∀ t d, 0 ≤ t → t ≤ d → d ≤ min b (p.lookAhead committeeLook t) →
@@ -115,117 +115,7 @@ theorem goldilocksWindowPremises_iff {tr : GoldilocksTrace sp}
         let q := p.retain d
         (1 / 2 : ℚ) * (((q.readyAt c t ∩ cm t).card +
           (q.faultyAt t ∩ cm t).card : Nat) : ℚ) < ((q.readyAt c t ∩ cm t).card : ℚ)) ∧
-      (∀ t d, 0 ≤ t → t ≤ d → d ≤ min b (p.lookAhead look t) →
-        (p.retain d).ReadyAbove (1 / 2) c t) := by
-  rfl
-
-/-- Adapt the two count windows to `sleepy_invariant_at`; keep the existing induction. -/
-def GoldilocksInvariantAdapter (sign : Fin sp.n → Time → Bool := fun _ _ => true)
-    (G : Nat := 0) :
-    Prop :=
-  ∀ cm proposer dg H tr p c look committeeLook ΔF b,
-    (goldilocksRunInterface sp sign G).Run cm proposer dg H tr →
-      Compose.NoCollRun dg tr →
-    Compose.Growing.CommitteeFacts tr H (dictOfTime sp cm) →
-    GoldilocksWindowPremises tr H p cm c look committeeLook ΔF b →
-    Compose.Growing.SleepyInvariantUpTo tr H b
-
-/-- The invariant adapter applies the existing induction to the supplied windows. -/
-theorem goldilocksInvariantAdapter_iff :
-    GoldilocksInvariantAdapter (sp := sp) sign G ↔
-      ∀ cm proposer dg H tr p c look committeeLook ΔF b,
-        (goldilocksRunInterface sp sign G).Run cm proposer dg H tr →
-          Compose.NoCollRun dg tr →
-        Compose.Growing.CommitteeFacts tr H (dictOfTime sp cm) →
-        GoldilocksWindowPremises tr H p cm c look committeeLook ΔF b →
-        Compose.Growing.SleepyInvariantUpTo tr H b := by
-  rfl
-
-/-- Event compatibility on the actual run, not on arbitrary frame sequences. -/
-def GoldilocksEventSafety (sign : Fin sp.n → Time → Bool := fun _ _ => true)
-    (G : Nat := 0) :
-    Prop :=
-  ∀ cm proposer dg H tr p c look committeeLook ΔF b,
-    (goldilocksRunInterface sp sign G).Run cm proposer dg H tr →
-      Compose.NoCollRun dg tr →
-    Compose.Growing.CommitteeFacts tr H (dictOfTime sp cm) →
-    GoldilocksWindowPremises tr H p cm c look committeeLook ΔF b →
-    AnchoredFrames (goldilocksEvents sp) tr H b →
-    ∀ B B', EventWithin (goldilocksEvents sp) tr H b b B →
-      EventWithin (goldilocksEvents sp) tr H b b B' → Compatible (tr.HonestBlocksAt H) B B'
-
-/-- Event safety compares events on the supplied run and windows. -/
-theorem goldilocksEventSafety_iff : GoldilocksEventSafety (sp := sp) sign G ↔
-    ∀ cm proposer dg H tr p c look committeeLook ΔF b,
-      (goldilocksRunInterface sp sign G).Run cm proposer dg H tr →
-        Compose.NoCollRun dg tr →
-      Compose.Growing.CommitteeFacts tr H (dictOfTime sp cm) →
-      GoldilocksWindowPremises tr H p cm c look committeeLook ΔF b →
-      AnchoredFrames (goldilocksEvents sp) tr H b →
-      ∀ B B', EventWithin (goldilocksEvents sp) tr H b b B →
-        EventWithin (goldilocksEvents sp) tr H b b B' →
-          Compatible (tr.HonestBlocksAt H) B B' := by
-  rfl
-
-/-- Same-reader extension is a separate obligation, not a consequence of compatibility. -/
-def GoldilocksExtension (sign : Fin sp.n → Time → Bool := fun _ _ => true)
-    (G : Nat := 0) :
-    Prop :=
-  ∀ cm proposer dg H tr p c look committeeLook ΔF b,
-    (goldilocksRunInterface sp sign G).Run cm proposer dg H tr →
-      Compose.NoCollRun dg tr →
-    Compose.Growing.CommitteeFacts tr H (dictOfTime sp cm) →
-    GoldilocksWindowPremises tr H p cm c look committeeLook ΔF b →
-    AnchoredFrames (goldilocksEvents sp) tr H b →
-    ∀ y i j t u, ReadyReadPoint tr H b c y i t → ReadyReadPoint tr H b c y j u →
-      ReadBoundary tr y i → ReadBoundary tr y j → i ≤ j → t ≤ u →
-      Anc (tr.HonestBlocksAt H) (confirmedRead tr y i t) (confirmedRead tr y j u)
-
-/-- Extension keeps both actual read points and their ordering. -/
-theorem goldilocksExtension_iff : GoldilocksExtension (sp := sp) sign G ↔
-    ∀ cm proposer dg H tr p c look committeeLook ΔF b,
-      (goldilocksRunInterface sp sign G).Run cm proposer dg H tr →
-        Compose.NoCollRun dg tr →
-      Compose.Growing.CommitteeFacts tr H (dictOfTime sp cm) →
-      GoldilocksWindowPremises tr H p cm c look committeeLook ΔF b →
-      AnchoredFrames (goldilocksEvents sp) tr H b →
-      ∀ y i j t u, ReadyReadPoint tr H b c y i t → ReadyReadPoint tr H b c y j u →
-        ReadBoundary tr y i → ReadBoundary tr y j → i ≤ j → t ≤ u →
-        Anc (tr.HonestBlocksAt H) (confirmedRead tr y i t) (confirmedRead tr y j u) := by
-  rfl
-
-/-- Serviced proposal ancestry at the actual bounded read, from `include_sleepy_at`.
-The committee facts stay explicit. Catch-up and hold dominate the concrete durations,
-and the margin covers six delays. No proposal witness is selected here. -/
-def GoldilocksProposalCoverage (sign : Fin sp.n → Time → Bool := fun _ _ => true)
-    (G : Nat := 0) :
-    Prop :=
-  ∀ cm proposer dg H tr p c look committeeLook ΔF b hold margin,
-    (goldilocksRunInterface sp sign G).Run cm proposer dg H tr →
-      Compose.NoCollRun dg tr →
-    Compose.Growing.CommitteeFacts tr H (dictOfTime sp cm) →
-    GoldilocksWindowPremises tr H p cm c look committeeLook ΔF b →
-    sp.Δ ≤ hold → 6 * sp.Δ ≤ margin →
-    AnchoredFrames (goldilocksEvents sp) tr H b →
-    ∀ B k y j t, ReadyProposal tr H c hold B k → 0 ≤ tr.time k →
-    tr.time k + hold ≤ b → tr.time k ≤ b → tr.time k + margin ≤ t →
-    ReadyReadPoint tr H b c y j t → ReadBoundary tr y j → t < tr.time j →
-      Anc (tr.HonestBlocksAt H) B (confirmedRead tr y j t)
-
-/-- Proposal coverage preserves the proposal, hold, margin and actual read. -/
-theorem goldilocksProposalCoverage_iff :
-    GoldilocksProposalCoverage (sp := sp) sign G ↔
-    ∀ cm proposer dg H tr p c look committeeLook ΔF b hold margin,
-      (goldilocksRunInterface sp sign G).Run cm proposer dg H tr →
-        Compose.NoCollRun dg tr →
-      Compose.Growing.CommitteeFacts tr H (dictOfTime sp cm) →
-      GoldilocksWindowPremises tr H p cm c look committeeLook ΔF b →
-      sp.Δ ≤ hold → 6 * sp.Δ ≤ margin →
-      AnchoredFrames (goldilocksEvents sp) tr H b →
-      ∀ B k y j t, ReadyProposal tr H c hold B k → 0 ≤ tr.time k →
-      tr.time k + hold ≤ b → tr.time k ≤ b → tr.time k + margin ≤ t →
-      ReadyReadPoint tr H b c y j t → ReadBoundary tr y j → t < tr.time j →
-        Anc (tr.HonestBlocksAt H) B (confirmedRead tr y j t) := by
+      FaultyFail tr H b := by
   rfl
 
 end Consensus.Goldilocks.Generic.SleepyLayer1

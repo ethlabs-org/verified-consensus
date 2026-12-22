@@ -102,7 +102,8 @@ theorem writeFinalLine_of_lineTargets (hv : (epbsSystem ep V).Valid r)
       Goldilocks.Anc.total hcoh h1 h2
     by_cases hhighJ : resetHeight r g + 1 ≤ K.hj
     · -- the justification is honestly attested above the reset height, on `C`'s line
-      obtain ⟨Y, hY, a', ha', haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hRK hq hhighJ
+      obtain ⟨Y, hY, a', ha', haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hRK
+          (ProtocolBlocks.certRows_of_card hRK hq) hhighJ
       obtain ⟨j', hj', t, o, hso, ho, hom⟩ := held_att_released hv hn0 hY ha' haH
       have hJm : K.J ∈ K.tree := (Goldilocks.Store.cache_invariants _ _ _ _ hRK).2.1
       have hFJ : Goldilocks.Anc (HeldBlocks r) K.F K.J :=
@@ -117,10 +118,8 @@ theorem writeFinalLine_of_lineTargets (hv : (epbsSystem ep V).Valid r)
       have hR₂ := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y i')).1
       have hheld₂ : (Reads.atCut r y i').node.fg.tree ⊆ HeldBlocks r :=
         fun _ h => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨y, i', h⟩
-      have hFX := ProtocolBlocks.F_anc_of_hj_lt_of_safe hRK hR₂ hcoh hheldK hheld₂ hV
-        (fun a b ha hb hav => FGProjection.RunCuts.held_atts_not_slashable r hv
-          (S := HeldBlocks r) (fun _ h => h) (let ⟨Y, hY, h⟩ := ha; ⟨Y, hheldK hY, h⟩)
-          (let ⟨Y, hY, h⟩ := hb; ⟨Y, hheld₂ hY, h⟩) hav) hX (by omega)
+      have hFX := ProtocolBlocks.F_anc_of_hj_lt_of_safe hRK hR₂ hcoh hheldK hheld₂
+          (FGProjection.RunCuts.certsAgreeWith_of_held r hv hRK hR₂ hheldK hheld₂ hV) hX (by omega)
       obtain rfl : X = L := hinj (store_subset_honestBlocks hv hi' hy hX) hL (hXr.trans hLr.symm)
       exact Or.inr (hFF.trans (Goldilocks.Anc.mono hheld₂ hFX))
   rcases hcmp with hLF | hFL

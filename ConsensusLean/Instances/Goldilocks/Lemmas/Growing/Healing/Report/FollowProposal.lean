@@ -1,10 +1,10 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FullFrameWitness
 import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FollowLocal
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.RegularBase
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Rows
@@ -99,14 +99,14 @@ theorem proposal_parent_viable_full_frame_atWith
 
 /-- Full-frame parent viability is local to the proposer's honest observation. -/
 theorem proposal_parent_viable_full_frame_at
-    {sp : ACParams} [sp.toParams.fg.StockRule]
+    {sp : ACParams}
     {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
     {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
     {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr)
     {y : Fin sp.n} {i s : Nat} (hy : y ∈ H (tr.time i))
-    (hf : (H (tr.time i))ᶜ.ncard < 2 * sp.toParams.fg.q - sp.n)
+    {b : Time} (hf : CertsAgree tr H b) (hib : tr.time i ≤ b)
     {ell : ACLabel (goldilocksNode sp)} (hc : tr.projAC.CallAt y i ell)
     (hcall : ell.call = .proposal) (hti : tr.time i = sp.toParams.slotTime s)
     {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)} {pay : Payload sp.n}
@@ -118,7 +118,8 @@ theorem proposal_parent_viable_full_frame_at
     rw [RunTrace.upTo_projAC]
     exact (Trace.upTo_callAt tr.projAC).mpr ⟨le_rfl, hc⟩
   obtain ⟨Q, hQ, hv, hroot⟩ :=
-    Healing.full_frame_viable_witness hprefix (hnc.upTo _) hf hy i
+    Healing.Growing.full_frame_viable_witness_at hrun hnc hy hf hib
+  rw [← Trace.upTo_state tr y (fun k hk => hrun.time_mono hk.le)] at hQ hv hroot
   rw [← Compose.frame_of_projAC hprefix hy hc'] at hQ hv hroot
   apply Healing.proposal_head_viable hr.localRun hrun.vstart hy hc' hcall hti
     (by rw [RunTrace.upTo_projAC,

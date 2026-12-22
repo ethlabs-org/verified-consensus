@@ -833,7 +833,8 @@ theorem finalized_or_viable_at_call {genesis : Header (Fintype.card V)}
   · exact (finalized_or_viable_of_held_line hr hB hW hBW hdirect.1 hdirect.2).imp
       (Goldilocks.Anc.mono hsub) id
   · have hlow : fg.hj ≤ H → fg.Anc fg.F W := fun hlo =>
-      ProtocolBlocks.F_anc_of_hj_lt_of_safe hr hr hcoh hsub hsub hmargin hsafe hW
+      ProtocolBlocks.F_anc_of_hj_lt_of_safe hr hr hcoh hsub hsub
+        (ProtocolBlocks.certsAgreeWith_of_safe hr hr hmargin hsafe) hW
         (hlo.trans_lt hhigh)
     exact (finalized_or_viable_of_crossed_entries hr hB ⟨hW, hBW, hhigh⟩ hlow
       hcover).imp (Goldilocks.Anc.mono hsub) id

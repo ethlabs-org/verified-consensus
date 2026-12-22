@@ -20,7 +20,7 @@ variable {hold : Time}
 
 /-- The post-drain cast finality is genesis, below a pre-slot origin, or below a healed member
 whose label is strictly below the cast slot. -/
-theorem reset_vote_finality_source_or_covered_at [sp.toParams.fg.StockRule]
+theorem reset_vote_finality_source_or_covered_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {u : Nat} (hR : drainTime sp a ≤ sp.ts u)
@@ -63,14 +63,14 @@ theorem reset_vote_finality_source_or_covered_at [sp.toParams.fg.StockRule]
         (by have := ProtocolBlocks.hj_lt_h hr hCm; omega)
     have below {B} (hJB : Anc (tr.HonestBlocksAt H) (tr.state y j).fg.J B) :
         Anc (tr.HonestBlocksAt H) (tr.state y j).fg.F B := (hFJ.mono hsub).trans hJB
-    rcases hor with ⟨r, hrd, l, O, ho, hJO⟩ | ⟨hvz, hcov⟩
+    rcases hor with ⟨r, hrd, l, O, ho, hJO⟩ | hcov
     swap
     · obtain ⟨hcov, _⟩ := coveredUpTo_iff.1 hcov
       obtain ⟨C, s, hC, hsu, hJC⟩ := Outcome.row_entry_member_before_cast_at hp hy hjb hc
-        hW ha hvz hs hdj hJm hT (by omega) hcov
+        hW ha hv hs hdj hJm hT (by omega) hcov
       exact Or.inr ⟨hcov, C, s, hC, hes ▸ hsu, below hJC⟩
     have hlu : l < u := hes ▸ KernelProof.row_origin_label_lt_at hp hy hc hW ha
-      (hp.run.antitone (hp.run.time_mono hdj.le) hv) hs hdj hrd ho
+      hv hs hdj hrd ho
     obtain ⟨CV, ellw, D, _, hfl, _⟩ := ho.2.2.1
     have hrj : tr.time r ≤ tr.time j := hp.run.time_mono (by omega)
     have hrt := Outcome.fastLock_time_lt_at hp.run hfl hlu (hrj.trans htupper)
@@ -80,7 +80,7 @@ theorem reset_vote_finality_source_or_covered_at [sp.toParams.fg.StockRule]
     hp.low_finalized_below_origin_at ht hj hy hjb (by omega) ho hrb⟩
 
 /-- Every bounded pre-slot high origin below a target bounds the cast finality. -/
-theorem reset_vote_finality_below_bound_at [sp.toParams.fg.StockRule]
+theorem reset_vote_finality_below_bound_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {u j : Nat} (hR : drainTime sp a ≤ sp.ts u)

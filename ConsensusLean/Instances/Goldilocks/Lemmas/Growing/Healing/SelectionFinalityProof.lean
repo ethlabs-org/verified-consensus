@@ -3,7 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Selectio
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.Frames
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Pivot.OldSources
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Strict
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Strict
 
 public section
 
@@ -22,7 +22,7 @@ variable {sp : ACParams}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g ΔF a b : Time}
 variable {hold : Time}
 
-theorem finalized_below_unanimous_at_update_at [sp.toParams.fg.StockRule]
+theorem finalized_below_unanimous_at_update_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -52,7 +52,7 @@ theorem finalized_below_unanimous_at_update_at [sp.toParams.fg.StockRule]
       sp.toParams.genesisBlock (goldilocksNode sp).genesisPayload
   · exact ProposalImpl.genesis_root_anc_at hp.run hp.noColl (hsub hFt)
       (by rw [hg]; rfl) hPU
-  obtain ⟨B, hBt, _, hFB, hne⟩ := Store.F_lt_finalizer hreach hg
+  obtain ⟨B, hBt, _, hFB, hne⟩ := ProtocolBlocks.F_lt_finalizer hreach hg
   have hBf : B ∈ ell.frame.tree := by
     rw [Outcome.frame_of_call hp.run hy hup.1]
     exact ⟨hBt, hFB⟩

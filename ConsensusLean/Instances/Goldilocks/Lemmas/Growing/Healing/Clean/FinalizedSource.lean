@@ -22,7 +22,7 @@ variable {sp : ACParams}
 variable {hold : Time}
 
 /-- Finalization of a reader honest at `t ≤ b` compares with a clean raw source. -/
-theorem finalized_compatible_clean_source_at [sp.toParams.fg.StockRule]
+theorem finalized_compatible_clean_source_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x y : Fin sp.n} {r s n : Nat} {t : Time} {C : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -56,7 +56,7 @@ theorem finalized_compatible_clean_source_at [sp.toParams.fg.StockRule]
     · obtain ⟨_, _, _, _, v, d, _, hdn, _, _, hor⟩ :=
         hp.left_entry_origin_or_covered_at ht hle hy htb hJm hJT (by omega) hEW
           (by have := ProtocolBlocks.hj_lt_h hr hW; omega)
-      rcases hor with ⟨q, hqd, u, D, ho, hJD⟩ | ⟨-, hcov⟩
+      rcases hor with ⟨q, hqd, u, D, ho, hJD⟩ | hcov
       · have hFD := (hFJ.mono hsub).trans hJD
         have hcomp := hp.clean_source_compatible_high_origin_at hx hC hs hrb ho
           ((hle q (by omega)).trans htb)

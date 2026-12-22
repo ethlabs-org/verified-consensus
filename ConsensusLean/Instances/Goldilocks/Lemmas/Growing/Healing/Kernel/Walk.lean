@@ -26,7 +26,7 @@ variable {sp : ACParams}
 variable {hold : Time}
 
 /-- Stored proposal high locks compare with every high origin in the finite horizon. -/
-theorem proposal_stored_locks_compatible_old_at [sp.toParams.fg.StockRule]
+theorem proposal_stored_locks_compatible_old_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {p : Fin sp.n} {i u : Nat} (hpH : p ∈ H (tr.time i))

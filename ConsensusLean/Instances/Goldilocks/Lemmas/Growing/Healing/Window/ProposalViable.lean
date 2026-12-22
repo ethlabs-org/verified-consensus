@@ -33,13 +33,14 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameWindowCo
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PrefixBase
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.Defs
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
+public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.HeldChains
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable.Results
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 
 public section
 
@@ -140,10 +141,12 @@ private theorem hj_eq_of_anc {A W : NodeBlock P ACP} (hW : W ∈ st.tree) (h : s
 a block `B` on a held `W` with `σ[W].h = h_j` and `J ⪯ W` that carries the store's
 `proposal_attestations` for `W` enters a height above `h_j`: it counts `J`'s justification
 quorum and, at an entry whose previous height is justified, the predecessor's finality
-quorum, both on the chain of a held justification of `J`. -/
-theorem proposal_crosses [P.fg.StockRule] {W : NodeBlock P ACP} (hW : W ∈ st.tree)
+quorum, both on the chain of a held justification of `J`. Both were counted on held blocks at `J`'s
+entry; `hsame` moves them to `W`. -/
+theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
     (hh : (st.σ W.root).h = st.hj) (hJW : st.Anc st.J W)
-    {B : FGBlock P.n} (hB : B.atts = st.proposalAttestations W) {σ' : ChainState P.n}
+    (hsame : st.SameEntryAs W) {B : FGBlock P.n}
+    (hB : B.atts = st.proposalAttestations W) {σ' : ChainState P.n}
     (hσ : P.fg.stateTransition (st.σ W.root) B = some σ') : st.hj < σ'.h := by
   classical
   have hcoh := (Goldilocks.Store.accepted_tree _ _ _ _ hr).2.1
@@ -159,7 +162,7 @@ theorem proposal_crosses [P.fg.StockRule] {W : NodeBlock P ACP} (hW : W ∈ st.t
     (Healing.Th_eq_of_anc hr hJW (by omega)).trans hJ.2
   have hpool := payload_mem_atts hr
   have hrowsW := hr.rows_at hW
-  obtain ⟨cW, hcW, -, -⟩ := Goldilocks.Store.held_chain hr hW
+  have hcW := (ProtocolBlocks.held_certified hr hW).1
   obtain ⟨bf, bt, brow⟩ := Store.foldl_bits { st.σ W.root with s := B.slot } B.atts
   -- every pool attestation on `W`'s entry is counted by `B`
   have hcount : ∀ a, a ∈ st.atts → a.h = st.hj → a.T = st.J.root →
@@ -182,19 +185,23 @@ theorem proposal_crosses [P.fg.StockRule] {W : NodeBlock P ACP} (hW : W ∈ st.t
         exact ⟨Or.inl ⟨by omega, haT.trans hWT.symm⟩, hon⟩
       exact brow a haB (by simp only; omega) (by simp only; rw [hWT]; exact haT)
   -- the target quorum of `J`'s justification
-  obtain ⟨cX, hcX, -, hattX⟩ := Goldilocks.Store.held_chain hr hX
-  obtain ⟨Qt, hQt, hvt⟩ := (Goldilocks.Store.justification_quorum P.fg hcX).2 (by omega)
-  have htq : P.fg.q ≤
-      (B.atts.foldl ChainState.processAtt { st.σ W.root with s := B.slot }).target.card := by
-    refine hQt.trans (Finset.card_le_card fun v hv => ?_)
+  obtain ⟨d, D, Qt, hd, ⟨σA, -, hσA, -, hQt, hAh, hAT, -⟩, hvt⟩ :=
+    (ProtocolBlocks.held_certified hr hX).2.justified (by omega)
+  obtain ⟨A, hA, -, -, -, -, -, rfl⟩ := ProtocolBlocks.held_prefix hr hX hd
+  obtain rfl := Option.some.inj ((ProtocolBlocks.held_certified hr hA).1.symm.trans hσA)
+  have htq : P.fg.quorum.On (st.σ W.root).chain
+      (B.atts.foldl ChainState.processAtt { st.σ W.root with s := B.slot }).target := by
+    refine P.fg.quorum.on_mono (fun v hv => ?_)
+      (sameEntryAs_iff.1 hsame A hA (by omega) (by rw [hAT, hXJ, hWT]) _ hQt)
     obtain ⟨a, ha, rfl, hah, haT, hto⟩ := hvt v hv
-    obtain ⟨Z, hZ, -, haZ⟩ := hattX a ha
+    obtain ⟨Z, hZ, -, haZ⟩ := ProtocolBlocks.held_chainAtts hr hX
+      ((hd.sublist.flatMap _).subset ha)
     exact (hcount a (hpool Z hZ a haZ) (hah.trans hXj) (haT.trans hXJ)).1 hto
   -- the finality quorum of the predecessor
   have hfq : (st.σ W.root).previousHeightJustified →
       ((st.σ W.root).hj, (st.σ W.root).J) ∈ (st.σ W.root).pending →
-      P.fg.q ≤ ((B.atts.foldl ChainState.processAtt
-        { st.σ W.root with s := B.slot }).fin (st.σ W.root).hj).card := by
+      P.fg.quorum.On (st.σ W.root).chain ((B.atts.foldl ChainState.processAtt
+        { st.σ W.root with s := B.slot }).fin (st.σ W.root).hj) := by
     intro hb hpend
     obtain ⟨hb0, hb1⟩ := hb
     have hXh := ProtocolBlocks.hj_lt_h hr hX
@@ -249,12 +256,27 @@ theorem proposal_crosses [P.fg.StockRule] {W : NodeBlock P ACP} (hW : W ∈ st.t
     have hbYp : (st.σ Yp.root).previousHeightJustified := ⟨by omega, by omega⟩
     obtain ⟨cYp, -, -, -, hcYp⟩ := Goldilocks.Store.chain_state_of_chain _ _ _ _ hr Yp hYp
     obtain ⟨hYF, hYhF⟩ := P.fg.previousHeightJustified_justify_finalizes_block hcYp hstY hbYp hYj
-    obtain ⟨cY, hcY, -, hattY⟩ := Goldilocks.Store.held_chain hr hY
-    obtain ⟨Qf, hQf, hvf⟩ := FGParams.finalized_quorum P.fg hcY (by omega)
-    refine hQf.trans (Finset.card_le_card fun v hv => ?_)
+    obtain ⟨d, D, Qf, hd, ⟨σA, -, hσA, -, hQf, hAp, -⟩, hvf⟩ :=
+      (ProtocolBlocks.held_certified hr hY).2.final (by omega)
+    -- the finality quorum was counted on a held block at `J`'s entry
+    obtain ⟨A, hA, hAYp, hAd⟩ : ∃ A ∈ st.tree, st.Anc A Yp ∧ (st.σ A.root).chain = d := by
+      rcases List.prefix_concat_iff.1 (ProtocolBlocks.held_chain_step hr hYp hY hpr ▸ hd)
+        with h | h
+      · exact ⟨Yp, hYp, .refl, (List.append_inj' h rfl).1.symm⟩
+      · obtain ⟨A, hA, C, hC, hCA, -, hCY, h⟩ := ProtocolBlocks.held_prefix hr hYp h
+        exact ⟨A, hA, .head ⟨hA, hC, hCA⟩ hCY, h⟩
+    subst hAd
+    obtain rfl := Option.some.inj ((ProtocolBlocks.held_certified hr hA).1.symm.trans hσA)
+    have hAlt := (chain_invariants P.fg _ _ hσA).2.2.2.2.2.2.2.1 _ hAp
+    have hAle := Healing.h_le_of_store_anc hr hAYp
+    have hAj := ProtocolBlocks.hj_lt_h hr hA
+    have hAT := Healing.Th_eq_of_anc hr hAYp (by dsimp only at hAlt; omega)
+    refine P.fg.quorum.on_mono (fun v hv => ?_)
+      (sameEntryAs_iff.1 hsame A hA (by dsimp only at hAlt; omega) (by rw [← hAT, hYpT, hWT]) _ hQf)
     obtain ⟨a, ha, rfl, hfa⟩ := hvf v hv
     rw [hYhF, hYF, hYpj, hYpJ, ← hWj, ← hWJ] at hfa
-    obtain ⟨Z, hZ, hZY, haZ⟩ := hattY a ha
+    obtain ⟨Z, hZ, hZY, haZ⟩ := ProtocolBlocks.held_chainAtts hr hY
+      ((hd.sublist.flatMap _).subset ha)
     have hrow : a.WellFormed ∧ (a.h < (st.σ Yp.root).h ∨
         (a.h = (st.σ Yp.root).h ∧ a.T = (st.σ Yp.root).Th)) := by
       rcases anc_parent hYp hpr hZY with rfl | h'
@@ -269,10 +291,9 @@ theorem proposal_crosses [P.fg.StockRule] {W : NodeBlock P ACP} (hW : W ∈ st.t
     rcases hc with hc | ⟨hah, haT⟩
     · omega
     · exact (hcount a (hpool Z hZ a haZ) (by omega) (haT.trans hYpT)).2 _ hfa hpend
-  obtain ⟨h1, -, -⟩ := FGParams.justify_of_target_chain P.fg hcW hσ (P.fg.on_iff.2 htq)
-    fun hb hp => P.fg.on_iff.2 (hfq hb hp)
-  have hc' : P.fg.chainState (cW.map Block.fgView ++ [B]) = some σ' := by
-    have e := FGParams.chainState_append P.fg (cW.map Block.fgView) B
+  obtain ⟨h1, -, -⟩ := FGParams.justify_of_target_chain P.fg hcW hσ htq hfq
+  have hc' : P.fg.chainState ((st.σ W.root).chain ++ [B]) = some σ' := by
+    have e := FGParams.chainState_append P.fg (st.σ W.root).chain B
     rw [hcW] at e
     exact e.trans hσ
   have := (chain_invariants P.fg _ _ hc').2.2.1
@@ -297,9 +318,9 @@ theorem hmax_pred_le_of_isViable {D : NodeBlock P ACP} (hv : st.IsViable D)
   rcases (Store.isViable_iff st D).1 hv with h | ⟨h, -⟩ <;> omega
 
 /-- A proposal on a viable parent crosses the store's justified height. -/
-theorem hj_lt_of_isViable [P.fg.StockRule] {D : NodeBlock P ACP} (hD : D ∈ st.tree)
-    (hv : st.IsViable D)
-    {B : FGBlock P.n} (hB : B.atts = st.proposalAttestations D) {σ' : ChainState P.n}
+theorem hj_lt_of_isViable {D : NodeBlock P ACP} (hD : D ∈ st.tree) (hv : st.IsViable D)
+    (hsame : st.SameEntryAs D) {B : FGBlock P.n}
+    (hB : B.atts = st.proposalAttestations D) {σ' : ChainState P.n}
     (hσ : P.fg.stateTransition (st.σ D.root) B = some σ') : st.hj < σ'.h := by
   have hj := Healing.Store.hj_lt_hmax_of_reachable hr
   have hmono : (st.σ D.root).h ≤ σ'.h := by
@@ -309,7 +330,7 @@ theorem hj_lt_of_isViable [P.fg.StockRule] {D : NodeBlock P ACP} (hD : D ∈ st.
   · omega
   · by_cases hlt : st.hj < (st.σ D.root).h
     · omega
-    · exact proposal_crosses hr hD (by omega) hJD hB hσ
+    · exact proposal_crosses hr hD (by omega) hJD hsame hB hσ
 
 end Store
 
@@ -326,7 +347,7 @@ variable {sp : ACParams}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {hold : Time}
 
 /-- The viable proposal parent transfers its primed-window witness to its child. -/
-theorem proposal_window_witness [sp.toParams.fg.StockRule]
+theorem proposal_window_witness
     {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr)
@@ -336,7 +357,7 @@ theorem proposal_window_witness [sp.toParams.fg.StockRule]
     {z : Fin sp.n} {kB : Nat} (hz : z ∈ H (sp.ts u)) (hdes : z = proposer u)
     (hB : tr.ProposesAt z kB B) (hBs : B.slot = u)
     (hlo : lo ≤ sp.ts u) (hhi : sp.ts u ≤ hi)
-    (hf : (H (sp.ts u))ᶜ.ncard < 2 * sp.toParams.fg.q - sp.n) :
+    {b : Time} (hf : CertsAgree tr H b) (hub : sp.ts u ≤ b) :
     M - 1 ≤ ((tr.state z (kB + 1)).fg.σ B.root).h ∧
       (isTop → ((tr.state z (kB + 1)).fg.σ B.root).h = M - 1 →
         Anc (tr.HonestBlocksAt H) J B) := by
@@ -361,7 +382,8 @@ theorem proposal_window_witness [sp.toParams.fg.StockRule]
   have hfr' : ell.frame = Node.frame (tr.state z ip) := by
     rw [Trace.upTo_state tr z hleip] at hfr
     exact hfr
-  obtain ⟨Q, hQ, hv, hroot⟩ := Healing.Growing.full_frame_viable_witness_at hrun hnc hzi (hip ▸ hf)
+  obtain ⟨Q, hQ, hv, hroot⟩ := Healing.Growing.full_frame_viable_witness_at hrun hnc hzi hf
+    (hip ▸ hub)
   rw [← hfr'] at hQ hv hroot
   have hac := (Compose.goldilocks_ac_projection_from hr (hnc.upTo _)).localRun
   have hvd := Healing.proposal_head_viable hac hr.vstart hzk hc hcall
@@ -420,14 +442,14 @@ theorem proposal_window_witness [sp.toParams.fg.StockRule]
   exact Anc.mono (RunTrace.honestBlocks_upTo_subset hrun.time_mono ht) (hJD'.trans hDB)
 
 /-- Relay or early membership preserves the primed proposal witness at an honest call. -/
-theorem proposal_viable_at_call_with_early_at [sp.toParams.fg.StockRule]
+theorem proposal_viable_at_call_with_early_at
     {ini : Fin sp.n → (goldilocksNode sp).State}
     {g ΔF b hi : Time} {u M : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts u) hi M isTop J)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hf : CertsAgree tr H b)
     (hnr : NoRestartAfter tr H (gbar g)) (hgu : gbar g ≤ sp.ts u)
     (hphi : sp.ts u + sp.Δ ≤ hi) (hib : hi ≤ b)
     {z : Fin sp.n} (hz : z ∈ H (sp.ts u + sp.Δ)) (hdes : z = proposer u)
@@ -465,22 +487,14 @@ theorem proposal_viable_at_call_with_early_at [sp.toParams.fg.StockRule]
   have hσ := σ_eq_honest_at hrun hnc (hrun.time_nonneg kP)
     (fun q hq => hrun.time_mono (by omega)) hzk (hrun.time_nonneg ja)
     (fun q hq => hrun.time_mono hq.le) hzja hPm hPt.1
-  have hmf (t : Time) (ht0 : 0 ≤ t) (htb : t ≤ b) :
-      (H t)ᶜ.ncard < 2 * sp.toParams.fg.q - sp.n := by
-    have hf' := hf t ht0 htb
-    have hn := sp.toParams.hn
-    change (H t)ᶜ.ncard < 2 * ((2 * sp.n + 2) / 3) - sp.n
-    omega
   have hw := proposal_window_witness hrun hnc hframe (htime ▸ hzk) hdes hP hPs le_rfl
     (by linarith [sp.toParams.hΔ])
-    (hmf _ (by rw [← htime]; exact hrun.time_nonneg kP)
-      (by linarith only [hphi.trans hib, sp.toParams.hΔ]))
+    hf (by linarith only [hphi.trans hib, sp.toParams.hΔ])
   rw [hσ] at hw
   have hlow : sp.ts u ≤ tr.time i := by linarith [sp.toParams.hΔ]
   have hFP := Generic.FrameWindow.finalized_below_descendant_at
     hframe hrun hnc hy hzja hzja
-    (hmf _ ((hrun.time_nonneg i).trans (le_max_left _ _))
-      (max_le (hhi.trans hib) (by rw [hja]; linarith [sp.toParams.hΔ])))
+    hf (hhi.trans hib) (by rw [hja]; linarith [sp.toParams.hΔ])
     hlow hhi hPt.1 hw hPt.1 .refl
   have hFP' : Anc (tr.HonestBlocksAt H) ell.frame.F P := by
     rw [hfi, Node.frame_eq, Store.toFrame_F]
@@ -501,8 +515,7 @@ theorem proposal_viable_at_call_with_early_at [sp.toParams.fg.StockRule]
     rw [hfi, Node.frame_eq, Store.toFrame_tree] at hPy
     exact hPy.1
   have hv := (windowWitness_of_frameWindow
-    hrun hnc hframe hzja hPt.1 hw).held y i hy hlow hhi
-      (hmf _ (hrun.time_nonneg i) (hhi.trans hib)) hPyi
+    hrun hnc hframe hf hib hzja hPt.1 hw).held y i hy hlow hhi hPyi
   have hstore := store_anc_of_honest_anc_at hrun hnc (hrun.time_nonneg i)
     (fun q hq => hrun.time_mono hq.le) hy hFP hPyi
   refine ⟨hPy, ?_, ?_⟩
@@ -514,14 +527,14 @@ theorem proposal_viable_at_call_with_early_at [sp.toParams.fg.StockRule]
     exact ⟨hPyi, hstore, hv.2⟩
 
 /-- Late calls obtain proposal membership from relay. -/
-theorem proposal_viable_at_call_primed_at' [sp.toParams.fg.StockRule]
+theorem proposal_viable_at_call_primed_at'
     {ini : Fin sp.n → (goldilocksNode sp).State}
     {g ΔF b hi : Time} {u M : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts u) hi M isTop J)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hf : CertsAgree tr H b)
     (hnr : NoRestartAfter tr H (gbar g)) (hgu : gbar g ≤ sp.ts u)
     (hphi : sp.ts u + sp.Δ ≤ hi) (hib : hi ≤ b)
     {z : Fin sp.n} (hz : z ∈ H (sp.ts u + sp.Δ)) (hdes : z = proposer u)
@@ -535,14 +548,14 @@ theorem proposal_viable_at_call_primed_at' [sp.toParams.fg.StockRule]
     (fun h => absurd h (not_lt.mpr hlo))
 
 /-- An honest cast retains the proposal in its voter-domain viable tree. -/
-theorem proposal_viable_at_cast_primed_at' [sp.toParams.fg.StockRule]
+theorem proposal_viable_at_cast_primed_at'
     {ini : Fin sp.n → (goldilocksNode sp).State}
     {g ΔF b : Time} {s₀ p M : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts p + sp.Δ) M isTop J)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hf : CertsAgree tr H b)
     (hnr : NoRestartAfter tr H (gbar g))
     (hm : gbar g ≤ sp.ts s₀) (hsp : s₀ ≤ p) (hp0 : 0 < p)
     (hpb : sp.ts p + sp.Δ ≤ b)

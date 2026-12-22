@@ -22,7 +22,7 @@ variable {sp : ACParams}
 variable {hold : Time}
 
 /-- A high origin below `hmax − 1` has a signed source or covered entry at that height. -/
-theorem high_pred_signed_source_or_covered_before_at [sp.toParams.fg.StockRule]
+theorem high_pred_signed_source_or_covered_before_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x y : Fin sp.n} {i j k : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -41,7 +41,7 @@ theorem high_pred_signed_source_or_covered_before_at [sp.toParams.fg.StockRule]
       ∃ d att, r < d ∧ d < k ∧ v ∈ H (tr.time d) ∧ tr.SignAt v d att ∧ att.T = E.root) ∨
     (∃ E ∈ (tr.state y k).fg.tree, CoveredBefore tr H g a b (sp.slot t) k E ∧
       (tr.state y k).fg.hmax - 1 ≤ ((tr.state y k).fg.σ E.root).h ∧
-      ∃ v d att, d < k ∧ v ∈ H (max (cutZ sp.toParams g) t) ∧ tr.SignAt v d att ∧
+      ∃ v d att, d < k ∧ v ∈ H (tr.time d) ∧ tr.SignAt v d att ∧
         att.T = E.root) := by
   have hrun := hp.run
   have hnc0 := hp.noColl
@@ -56,10 +56,9 @@ theorem high_pred_signed_source_or_covered_before_at [sp.toParams.fg.StockRule]
   obtain ⟨W, hW, att, ha, v, d₁, hv, hd₁, hsd, haT, hor⟩ :=
     hp.left_entry_origin_or_covered_before_at ht hle hy htb hE hET (by omega) hEC
       (by clear * - hfloor hCh hEh; omega)
-  rcases hor with ⟨r, hrd, l, O, hoO, hEO⟩ | ⟨hvz, hcov⟩
+  rcases hor with ⟨r, hrd, l, O, hoO, hEO⟩ | hcov
   swap
-  · exact Or.inr ⟨E, hE, hcov, by omega, v, d₁, att, hd₁, hvz, hsd, haT⟩
-  have hvd : v ∈ H (tr.time d₁) := hrun.antitone (hle d₁ hd₁) hv
+  · exact Or.inr ⟨E, hE, hcov, by omega, v, d₁, att, hd₁, hv, hsd, haT⟩
   have hi0 := hrun.time_nonneg i
   have hx := hrun.antitone (le_max_right _ _) ho.1
   have hBO : Anc (tr.HonestBlocksAt H) B O := by
@@ -73,8 +72,8 @@ theorem high_pred_signed_source_or_covered_before_at [sp.toParams.fg.StockRule]
       rw [σ_eq_honest_at hrun hnc0 hi0 (hcut i) hx ht hle hy hEx hE] at hle'
       clear * - hfloor hEh hle'; omega
   exact Or.inl ⟨v, r, l, O, E, by clear * - hd₁ hrd; omega, hoO,
-    hrow W hW att ha v d₁ hvd hsd hd₁ r l O hrd hoO, hE, hEO, hBO,
-    by omega, d₁, att, hrd, hd₁, hvd, hsd, haT⟩
+    hrow W hW att ha v d₁ hv hsd hd₁ r l O hrd hoO, hE, hEO, hBO,
+    by omega, d₁, att, hrd, hd₁, hv, hsd, haT⟩
 
 end Consensus.Goldilocks.Healing.Growing.ResetPremisesUpTo
 

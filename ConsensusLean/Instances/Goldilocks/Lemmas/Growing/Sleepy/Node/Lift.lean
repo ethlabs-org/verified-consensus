@@ -113,7 +113,7 @@ theorem honestAt_eq_genesis {ini} (hrun : Growing.GoldilocksRun proposer dg H tr
 
 /-- Compatibility of two blocks of the prefix's honest blocks comes down into the prefix
 (`RunTrace.anc_upTo_of_right`). -/
-theorem compatible_upTo [sp.toParams.fg.StockRule] {ini}
+theorem compatible_upTo {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr)
     (hd : 0 ≤ d) {B C : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -123,7 +123,7 @@ theorem compatible_upTo [sp.toParams.fg.StockRule] {ini}
 
 /-- A vote extension of a vote cast in the prefix by a node honest at `d` comes down into the
 prefix: the vote's head is held by its voter. -/
-theorem voteExtends_upTo [sp.toParams.fg.StockRule] {ini}
+theorem voteExtends_upTo {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr)
     (hd : 0 ≤ d) {x : Fin sp.n} (hx : x ∈ H d) {k : Nat} {e : AC.Em sp (List (FG.Att sp.n))}
@@ -457,7 +457,7 @@ theorem LockWithin.below_origin {ini} (hrun : Growing.GoldilocksRun proposer dg 
 before cut `i` whose earlier cuts are at times `≤ t`, holds each stored lock on a block of its tree
 that is below a lock write of the lock's slot within `t` (`AC.fast_lock_provenance` and
 `AC.slow_lock_provenance` on the prefix through `t`: the holder wrote it at an earlier cut). -/
-theorem lock_write_at [sp.toParams.fg.StockRule] {ini}
+theorem lock_write_at {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr)
     {y : Fin sp.n} {i : Nat} {t : Time} (ht0 : 0 ≤ t) (hi : ∀ k < i, tr.time k ≤ t)

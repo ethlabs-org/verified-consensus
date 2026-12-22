@@ -1,4 +1,6 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.CertsAgree
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Quorum
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Endpoint.Accountable
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
 import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.HeldChains
@@ -90,6 +92,48 @@ theorem ChainConvictedBelow.upTo {tr : GoldilocksTrace sp} {H : Time → Set (Fi
     (h : ChainConvictedBelow tr H) (b : Time) : ChainConvictedBelowUpTo tr H b :=
   fun y z i j t t' ht _ hi hy ht' _ hj hz => h y z i j t t' ht hi hy ht' hj hz
 
+/-- **Stock: conviction below a third gives agreeing certificates.** Two certificates of one height
+that name different blocks share at least `2q − n ≥ n/3` signers, each with a slashable pair on the
+two chains that hold them. The premise bounds the convicted validators and says nothing about how
+many are faulty, so it holds after a hand-over, when almost half may be. -/
+theorem ChainConvictedBelowUpTo.certsAgree [sp.toParams.fg.StockRule]
+    (hrun : Growing.GoldilocksRun proposer dg H tr ini) {b : Time}
+    (hcv : ChainConvictedBelowUpTo tr H b) : CertsAgree tr H b := by
+  have key : ∀ {y i X z k W c B d D} {S T : Finset (Fin sp.n)},
+      tr.HoldsBy H b y i X → tr.HoldsBy H b z k W →
+      c ++ [B] <+: ((tr.state y i).fg.σ X.root).chain →
+      d ++ [D] <+: ((tr.state z k).fg.σ W.root).chain →
+      sp.toParams.fg.quorum.On c S → sp.toParams.fg.quorum.On d T →
+      ¬ ∀ v ∈ S ∩ T, ∃ a ∈ sp.toParams.fg.chainAtts (c ++ [B]),
+        ∃ e ∈ sp.toParams.fg.chainAtts (d ++ [D]), a.val = v ∧ FG.slashable a e := by
+    rintro y i X z k W c B d D S T ⟨t, ht, htb, hi, hy, hX⟩ ⟨u, hu, hub, hk, hz, hW⟩ hc hd
+      hS hT hs
+    have h3 : 3 * (S ∩ T).card < sp.n := by
+      refine hcv y z i k t u ht htb hi hy hu hub hk hz X hX W hW (S ∩ T) fun v hv => ?_
+      obtain ⟨a, ha, e, he, hav, hsl⟩ := hs v hv
+      exact ⟨a, Or.inl (ProtocolBlocks.held_chainAtts
+          (Healing.Growing.fg_reachable_at hrun ht hi hy) hX ((hc.sublist.flatMap _).subset ha)),
+        e, Or.inr (ProtocolBlocks.held_chainAtts
+          (Healing.Growing.fg_reachable_at hrun hu hk hz) hW ((hd.sublist.flatMap _).subset he)),
+        hav, hsl⟩
+    have h2 : 2 * sp.toParams.fg.q - sp.n ≤ (S ∩ T).card :=
+      (FG.quorum_intersection sp.toParams.fg S T (sp.toParams.fg.on_iff.1 hS)
+        (sp.toParams.fg.on_iff.1 hT)).1
+    have hq : sp.toParams.fg.q = (2 * sp.n + 2) / 3 := rfl
+    have hn := sp.toParams.hn
+    have hn' : sp.toParams.n = sp.n := rfl
+    omega
+  constructor
+  · intro y i X z k W c B d D j x x' S T hX hW hc hd hS hT
+    by_contra hne
+    have hT' : sp.toParams.fg.quorum.On d T := by
+      rcases hT with ⟨_, _, _, _, h, _⟩ | ⟨_, _, _, _, h, _⟩ <;> exact h
+    exact key hX hW hc hd hS.choose_spec.choose_spec.2.2.1 hT' (hS.slashable_of_leavesBy hT hne)
+  · intro y i X z k W c B d D j x x' S T hX hW hc hd hS hT
+    by_contra hne
+    exact key hX hW hc hd hS.choose_spec.choose_spec.2.2.1 hT.choose_spec.choose_spec.2.2.1
+      (hS.slashable_of_justifiesBy hT hne)
+
 end Consensus.Goldilocks.Compose.Growing
 
 namespace Consensus.Goldilocks.Growing.GoldilocksRun
@@ -125,13 +169,18 @@ theorem finalized_anc_of_lt_conv_upTo [sp.toParams.fg.StockRule]
   have hU := Compose.Growing.honest_blocks_coherent hrun hnc
   have hsub₁ : (tr.state y k).fg.tree ⊆ tr.HonestBlocksAt H := fun _ h => ⟨y, k, t, ht, hk, hy, h⟩
   have hsub₂ : (tr.state z m).fg.tree ⊆ tr.HonestBlocksAt H := fun _ h => ⟨z, m, u, hu, hm, hz, h⟩
-  obtain ⟨S, hS, hw⟩ := Store.finalized_crossing (Healing.Growing.fg_reachable_at hrun ht hk hy)
+  obtain ⟨c, S₁, d, S₂, hS₁, hS₂, hw⟩ :=
+    Store.finalized_crossing (Healing.Growing.fg_reachable_at hrun ht hk hy)
     (Healing.Growing.fg_reachable_at hrun hu hm hz) hX hFr hW hlt fun Y hY hYW hYF => by
       obtain rfl : Y = F := hU.1 (hsub₂ hY) (hsub₁ hF) hYF
       exact hn (Anc.mono hsub₂ hYW)
-  have h3 := hcv y z k m t u ht htb hk hy hu hub hm hz X hX W hW S fun v hv => by
+  have h3 : 3 * (S₁ ∩ S₂).card < sp.n := hcv y z k m t u ht htb hk hy hu hub hm hz X hX W hW
+      (S₁ ∩ S₂) fun v hv => by
     obtain ⟨a, ha, b, hb, hav, hab⟩ := hw v hv
     exact ⟨a, Or.inl ha, b, Or.inr hb, hav, hab⟩
+  have hS : 2 * sp.toParams.fg.q - sp.n ≤ (S₁ ∩ S₂).card :=
+    (FG.quorum_intersection sp.toParams.fg S₁ S₂ (sp.toParams.fg.on_iff.1 hS₁)
+      (sp.toParams.fg.on_iff.1 hS₂)).1
   have hq : sp.toParams.fg.q = (2 * sp.n + 2) / 3 := rfl
   have hn' : sp.toParams.n = sp.n := rfl
   omega

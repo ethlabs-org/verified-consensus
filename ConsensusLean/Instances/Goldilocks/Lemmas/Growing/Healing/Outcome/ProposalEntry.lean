@@ -91,7 +91,7 @@ private theorem lock_label_lt_at_proposal_at
 strictly below the proposal slot, written before the proposal cut.** The member is a lock write by
 an honest writer before the signing (`signed_row_lock_member_before_at`); its label is below `u`
 by its write time, or, for a same-slot optimistic write, by the proposal itself. -/
-theorem proposal_entry_below_old_or_healed_at [sp.toParams.fg.StockRule]
+theorem proposal_entry_below_old_or_healed_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {p : Fin sp.n} {i u : Nat} (hpH : p ∈ H (tr.time i)) {ell : ACLabel (goldilocksNode sp)}
@@ -108,7 +108,7 @@ theorem proposal_entry_below_old_or_healed_at [sp.toParams.fg.StockRule]
   have hle : ∀ q < i, tr.time q ≤ tr.time i := fun _ hq => hp.run.time_mono hq.le
   obtain ⟨W, hW, att, ha, v, d, hv, hdi, hs, hT, hsource⟩ :=
     hp.left_entry_origin_or_covered_at ht hle hpH hib hE hET hEh hEC hlt
-  rcases hsource with ⟨r, hrd, l, O, ho, hEO⟩ | ⟨hvz, hcov⟩
+  rcases hsource with ⟨r, hrd, l, O, ho, hEO⟩ | hcov
   · have hlu := ProposalSources.origin_label_lt_at_proposal_at hp hpH hci hcall hti hib
       (by omega : r < i) ho
     obtain ⟨_, _, _, _, hfl, _⟩ := ho.2.2.1
@@ -119,22 +119,14 @@ theorem proposal_entry_below_old_or_healed_at [sp.toParams.fg.StockRule]
     exact Or.inl ⟨O, ⟨v, r, l, ho, hrt, hrti.trans hib⟩, hEO⟩
   obtain ⟨hc, -⟩ := coveredUpTo_iff.1 hcov
   have hdt := hp.run.time_mono hdi.le
-  have hvd := hp.run.antitone (hdt.trans (le_max_right _ _)) hvz
   have hU := Compose.Growing.honest_blocks_coherent hp.run hp.noColl
-  obtain ⟨E', hE', hEr, hE'h⟩ := Consensus.Goldilocks.Growing.LocalRun.signAt_entry
-    hp.run.toLocalRun hvd hs
   have hsub : (tr.state p i).fg.tree ⊆ tr.HonestBlocksAt H := fun _ h =>
     ⟨p, i, tr.time i, ht, hle, hpH, h⟩
-  have hsub' : (tr.state v d).fg.tree ⊆ tr.HonestBlocksAt H := fun _ h =>
-    ⟨v, d, tr.time d, hp.run.time_nonneg d, fun _ hq => hp.run.time_mono hq.le, hvd, h⟩
-  obtain rfl : E' = E := hU.1 (hsub' hE') (hsub hE) (hEr.trans hT)
-  have hσ := σ_eq_honest_at hp.run hp.noColl (hp.run.time_nonneg d)
-    (fun _ hq => hp.run.time_mono hq.le) hvd ht hle hpH hE' hE
   obtain ⟨E₀, hE₀, hE₀r, r, hrd, s, M, D, hM, hEM, -, z, hvr, hlock⟩ :=
-    Outcome.signed_row_lock_member_before_at hp.run hp.noColl
-      (hp.run.antitone (max_le_max le_rfl hdt) hvz) hs (by rw [← hE'h, hσ]; exact hEh)
-      (hp.snapshot.imp fun _ h => h.1) hc (hdt.trans hib) (fun _ ht hb => hp.quorum_at ht hb)
-  obtain rfl : E₀ = E' := hU.1 hE₀ (hsub hE) (hE₀r.trans hT)
+    Outcome.signed_row_lock_member_before_at hp.run hp.noColl hv hs
+      (by rwa [Outcome.signed_row_height_at hp.run hp.noColl hv hs ht hle hpH hE hT])
+      (hp.snapshot.imp fun _ h => h.1) hc (hdt.trans hib) hp.faulty
+  obtain rfl : E₀ = E := hU.1 hE₀ (hsub hE) (hE₀r.trans hT)
   exact Or.inr ⟨hc, M, s, hM.mono (by omega), lock_label_lt_at_proposal_at hp hpH hci hcall hti hib
     (by omega : r < i) hvr (healedOrigin_cutZ_le_ts hp hM.healedOrigin) hlock, hEM⟩
 

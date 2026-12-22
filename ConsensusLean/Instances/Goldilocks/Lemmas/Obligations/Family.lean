@@ -116,7 +116,7 @@ private theorem duties_eq :
 end Agree
 
 /-- The direct text is the certified family. -/
-private theorem goldilocksFamily_eq (S : Setup) : goldilocksFamily S = compiled (goldilocks S) := by
+theorem goldilocksFamily_eq (S : Setup) : goldilocksFamily S = compiled (goldilocks S) := by
   funext pub
   have h1 := selSpec_eq (S := S) (pub := pub)
   have h2 := role_eq (S := S) (pub := pub)

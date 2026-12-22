@@ -249,8 +249,9 @@ private theorem proposal_read_finalized_viable_tree {ep : EpbsParams} {V : Type}
   have hf : Hᶜ.ncard <
       2 * (params (Reads.atCut r y i)).toParams.fg.q - Fintype.card V :=
     (honestKeys_compl_ncard r (evtTime r i)).trans_lt hfault
-  have hFW := ProtocolBlocks.F_anc_of_hmax_le_of_safe hr hr hco hsub hsub hf
-    (fun _ _ ha hb hon => held_atts_not_slashable_at_cut hc.1 hB.1 ha hb hon) hW hWh.ge
+  have hFW := ProtocolBlocks.F_anc_of_hmax_le_of_safe hr hr hco hsub hsub
+      (ProtocolBlocks.certsAgreeWith_of_safe hr hr hf (fun _ _ ha hb hon =>
+        held_atts_not_slashable_at_cut hc.1 hB.1 ha hb hon)) hW hWh.ge
   change (eraseFrame L.node.fg.toFrame).F ∈
     (eraseFrame L.node.fg.toFrame).viableTree (eraseFrame L.node.fg.toFrame).tree
   rw [hfg]

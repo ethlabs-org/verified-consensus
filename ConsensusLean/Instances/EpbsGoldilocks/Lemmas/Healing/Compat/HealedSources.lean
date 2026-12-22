@@ -168,7 +168,8 @@ theorem floor_refinedSource (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (g_le_floor g (4 * r.1.ΔAC) (by positivity))
   by_cases hhighJ : resetHeight r g + 1 ≤ S.hj
   · -- the justification is honestly attested above `H`, by a high joint lock above it
-    obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hR hq hhighJ
+    obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hR
+        (ProtocolBlocks.certRows_of_card hR hq) hhighJ
     obtain ⟨j', hj', t, o, hso, ho, hom⟩ := held_att_released hv hn0 hY ha haH
     obtain ⟨l, hl, T, hT, hTr, L, hL, hLr, hTL⟩ :=
       attSourcedByLock_iff.mp (attSourcedByLock_of_drained hv hnc hD) j' _ t o hso ho haH a hom hah
@@ -192,10 +193,9 @@ theorem floor_refinedSource (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     obtain ⟨x, i', hi', hx, X, hX, hXr, hXh⟩ := highAt_iff.mp (highLock_iff.mp hl).2
     have hR₂ := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r x i')).1
     have hFX := Goldilocks.Anc.mono (store_subset_honestBlocks hv hi' hx)
-      (ProtocolBlocks.F_anc_of_hj_lt_of_safe hR hR₂ hcoh (hheld v j) (hheld x i') hV
-        (fun a b ha hb hav => FGProjection.RunCuts.held_atts_not_slashable r hv
-          (S := HeldBlocks r) (fun _ h => h) (let ⟨Y, hY, h⟩ := ha; ⟨Y, hheld v j hY, h⟩)
-          (let ⟨Y, hY, h⟩ := hb; ⟨Y, hheld x i' hY, h⟩) hav) hX (by omega))
+      (ProtocolBlocks.F_anc_of_hj_lt_of_safe hR hR₂ hcoh (hheld v j) (hheld x i')
+        (FGProjection.RunCuts.certsAgreeWith_of_held r hv hR hR₂ (hheld v j) (hheld x i') hV)
+        hX (by omega))
     exact finish (hl.resetSource hn hnz) (store_subset_honestBlocks hv hi' hx hX) hXr hFX
 
 set_option backward.isDefEq.respectTransparency false in

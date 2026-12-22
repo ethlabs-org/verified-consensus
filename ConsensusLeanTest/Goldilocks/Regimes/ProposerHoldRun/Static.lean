@@ -3,6 +3,7 @@ public import ConsensusLeanTest.Goldilocks.Regimes.ProposerHoldRun.Engine
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Network.Service
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Engine.Transport
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Induction
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockFacts
 public import ConsensusLean.Lemmas.Model.Constant
 import all ConsensusLean.Lemmas.Model.Retain
 @[expose] public section
@@ -148,11 +149,15 @@ theorem rhoc_cboundsAt : Compose.Growing.CommitteeBoundsFrom (tr S) (Hg S)
     (AC.CommitteeDict.full (Fintype.card (Fin 5))) 0 41 :=
   Compose.Growing.CommitteeBoundsFrom.of_full rhoc_runAt rhoc_boundsAt
 
+/-- At the stock quorum rule, the two faulty keys are not a quorum for any block. -/
+theorem rhoc_faultyFail [S.Stock] : FaultyFail (tr S) (Hg S) 41 :=
+  Compose.Growing.SleepyKernel.faultyFail_of_two rhoc_runAt rhoc_boundsAt.two
+
 /-- **The Sleepy record invariant up to the horizon** on the retained run, under growing faults, at
 the stock quorum rule. -/
 theorem rhoc_invariantAt [S.Stock] : Compose.Growing.SleepyInvariantUpTo (tr S) (Hg S) 41 :=
   Compose.Growing.sleepy_invariant_at rhoc_runAt rhoc_noColl rhoc_factsAt (by norm_num)
-    rhoc_serviceAt rhoc_boundsAt rhoc_cboundsAt
+    rhoc_serviceAt rhoc_faultyFail rhoc_cboundsAt
 
 end Consensus.Goldilocks.Test.ProposerHold
 

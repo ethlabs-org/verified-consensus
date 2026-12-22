@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.RunCommittee
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PreparationService
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PreparationGap
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.HSSharedOfQuery
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ResetCoefficients
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.RunTransport
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HSSharedRun
@@ -12,6 +13,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SignGap
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.BoundariesCover
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.HealthyRun
 
 public section
 
@@ -132,15 +134,6 @@ theorem healthy_preparation_reset_at [S.Stock]
   have hb0 : 0 ≤ Q.bound := by
     have := mul_nonneg (Nat.cast_nonneg (α := Time) (healthyResetCoeff S Q.index)) hΔ.le
     linarith only [this, hfit, hr0, hb, Nat.cast_nonneg (α := Time) (healthyResetSlack S Q.index)]
-  have hH : (Q.keys Q.bound).Nonempty := by
-    by_contra hne
-    rw [Set.not_nonempty_iff_eq_empty] at hne
-    have hh := hf _ hb0 le_rfl
-    rw [hne, Set.compl_empty, Set.ncard_univ, Nat.card_eq_fintype_card, Fintype.card_fin] at hh
-    have hn := Q.params.toParams.hn
-    change 0 < Q.params.n at hn
-    change 3 * Q.params.n ≤ Q.params.n - 1 at hh
-    omega
   have hR : (24 : Time) ≤ healthyResetCoeff S Q.index := by
     rw [healthyResetCoeff_val]; push_cast
     linarith only [Nat.cast_nonneg (α := Time) (healthyDrainLen S Q.index)]
@@ -162,6 +155,10 @@ theorem healthy_preparation_reset_at [S.Stock]
   have h4B : Q.ready + 4 * Q.params.Δ ≤ Q.heal := by
     have := mul_le_mul_of_nonneg_right hR hΔ.le
     linarith only [this, hfit, hr, hΔ]
+  have hH : (Q.keys Q.bound).Nonempty := honestKeys_nonempty_of_committee hcf hβ
+    (hgr.trans (by linarith only [h4B, hb, hΔ])) (by
+      rw [runCommittee_card S Q.run.2 Q.hn Q.valid]
+      exact S.committeeSize_pos _ Q.hn)
   have hcatch := healthy_repair_catch_at S A V Q
       (by linarith only [hgr, h4B, hb, hΔ])
   have hnr := healthy_preparation_noRestart_at Q.run Q.hn Q.valid Q.bound_le Q.healthy.2.1
@@ -283,8 +280,11 @@ theorem healthy_preparation_reset_at [S.Stock]
     have h1 : (1 : Time) ≤ Q.params.Δ := Int.add_one_le_iff.2 hΔ
     ring_nf at hab' e1 e2 e3 e4 hz hGΔ ⊢
     linarith
+  have health := HealthyRun.of_healthyOn (K := K S A)
+    (by rw [goldilocksContract_params_eq]; norm_num [Params.standard]) Q.hn Q.valid Q.bound_le
+    Q.healthy.1 Q.healthy.2.1 Q.healthy.2.2 Q.committeeHealthy
   refine ⟨_, a, Healing.Growing.resetPremisesUpTo_of_reset_cover_at
-    hstart hnc hs haw hf ha ha0
+    hstart hnc hs haw health.faulty health.agree hf ha ha0
     (hab.trans (hBGh.trans hb)) ⟨j, hj, hjt⟩ hcatch hnr
     htimeout hH
     (runCommittee_facts S Q.run.2 Q.hn Q.valid hnc)

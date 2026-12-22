@@ -8,7 +8,7 @@ public section
 For the proposal `P` of slot `s` by a proposer honest at `t_s + Δ`, every member of the slot-`s`
 committee honest, awake and joined at `t_s + Δ` casts a slot-`s` vote by then
 (`vote_of_awake_joined_at`, the committee gate `CommitteeFacts.hGate`), and every honest slot-`s`
-vote names `P` (`honest_votes_eq_proposal_at_update_at`).
+vote names `P` (`honest_slot_votes_eq_proposal_at`).
 
 Every step is proved. -/
 
@@ -23,12 +23,12 @@ variable {sp : ACParams}
 /-- **B1: the honest committee votes for the proposal.** A member of the slot-`s` committee
 honest, awake and joined at `t_s + Δ` casts, while honest and by `t_s + Δ`, a slot-`s` vote whose
 head is the proposal `P` of a proposer honest at `t_s + Δ`. -/
-theorem committee_votes_proposal_at [sp.toParams.fg.StockRule] {ini}
+theorem committee_votes_proposal_at {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hsync : SleepyServiceBefore tr H ΔF b)
-    (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
+    (hF : FaultyFail tr H b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
-    (hP : tr.ProposesAt p k P) (hPs : P.slot = s) (hsb : sp.ts s + 6 * sp.Δ ≤ b)
+    (hP : tr.ProposesAt p k P) (hPs : P.slot = s) (hsb : sp.ts s + sp.Δ ≤ b)
     {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
     (hBK : CommitteeBoundsFrom tr H K 0 b) {x : Fin sp.n} (hx : x ∈ H (sp.ts s + sp.Δ))
     (hxK : x ∈ K.committee s) (hw : tr.awake x (sp.ts s + sp.Δ))
@@ -38,7 +38,7 @@ theorem committee_votes_proposal_at [sp.toParams.fg.StockRule] {ini}
   have hd := ts_add_delta_nonneg (sp := sp) s
   obtain ⟨j, e, hv, hes, hjt⟩ := vote_of_awake_joined_at hrun hnc hx
     (fun i hi => (hKB.hGate _ hd x hx i hi s).2 hxK) hw hj
-  exact ⟨j, e, hv, hes, honest_votes_eq_proposal_at_update_at hrun hnc hsync hB hinv hp hP hPs
+  exact ⟨j, e, hv, hes, honest_slot_votes_eq_proposal_at hrun hnc hsync hF hinv hp hP hPs
     hsb hKB hBK x j e hv hes, hjt⟩
 
 end Consensus.Goldilocks.Compose.Growing

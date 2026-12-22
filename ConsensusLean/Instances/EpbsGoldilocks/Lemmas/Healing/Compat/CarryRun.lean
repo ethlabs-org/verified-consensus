@@ -99,7 +99,8 @@ theorem voterFinalized_comparable (hv : (epbsSystem ep V).Valid r)
     (healthy_fgShareBudget hD.2.2.1).meet.honestKeys
   by_cases hhigh : resetHeight r g + 1 ≤ (Reads.atCut r y j).node.fg.hj
   · -- the justification is honestly attested above `H`, by a lock on `P`'s line
-    obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hR₁ hq hhigh
+    obtain ⟨Y, hY, a, ha, haH, hah, haT⟩ := ProtocolBlocks.J_honest_att hR₁
+        (ProtocolBlocks.certRows_of_card hR₁ hq) hhigh
     obtain ⟨j', hj', t, o, hs, ho, hom⟩ := held_att_released hv hn hY ha haH
     obtain ⟨l, hl, T, hT, hTr, L, hL, hLr, hTL⟩ :=
       attSourcedByLock_iff.mp hA j' _ t o hs ho haH a hom hah
@@ -117,10 +118,9 @@ theorem voterFinalized_comparable (hv : (epbsSystem ep V).Valid r)
     · exact Or.inl (Goldilocks.Anc.mono hH₁ (store_anc_of_held_anc hcoh h hFm))
   · -- a low justification: `F` is finalized at most at `H`, below `P` (G1.2)
     refine Or.inr (Goldilocks.Anc.mono hH₂ ?_)
-    exact ProtocolBlocks.F_anc_of_hj_lt_of_safe hR₁ hR₂ hcoh (hheld y j) (hheld x i) hV
-      (fun a b ha hb hav => FGProjection.RunCuts.held_atts_not_slashable r hv (S := HeldBlocks r)
-        (fun _ h => h) (let ⟨Y, hY, h⟩ := ha; ⟨Y, hheld y j hY, h⟩)
-        (let ⟨Y, hY, h⟩ := hb; ⟨Y, hheld x i hY, h⟩) hav) hPx (by omega)
+    exact ProtocolBlocks.F_anc_of_hj_lt_of_safe hR₁ hR₂ hcoh (hheld y j) (hheld x i)
+        (FGProjection.RunCuts.certsAgreeWith_of_held r hv hR₁ hR₂ (hheld y j) (hheld x i) hV)
+        hPx (by omega)
 
 /-- **`VoterFinalizedOnLine` in a drained run** at the reset height (`voterFinalized_comparable`
 at the voter's emission cut). -/

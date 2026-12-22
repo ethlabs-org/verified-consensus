@@ -279,9 +279,8 @@ theorem floor_anc_of_frameWindow {lo hi : Time} {M : Nat} {top : Prop}
     fun _ ⟨z, l, _, _, _, _, _, hz⟩ => mem_heldBlocks.mpr ⟨z, l, hz⟩
   have hcoh := held_coherent r hclean.1 hclean.2 hsub
   by_cases hlt : (fgBeforeCall r y i p).hj < ((fgBeforeCall r x k q).σ B.root).h
-  · have ha := ProtocolBlocks.F_anc_of_hj_lt_of_safe hry hrx hcoh hsy hsx hmargin
-      (fun a b ⟨C, hC, ha⟩ ⟨D, hD, hb⟩ hv =>
-        held_atts_not_slashable r hclean.1 hsub ⟨C, hsy hC, ha⟩ ⟨D, hsx hD, hb⟩ hv) hB hlt
+  · have ha := ProtocolBlocks.F_anc_of_hj_lt_of_safe hry hrx hcoh hsy hsx
+      (certsAgreeWith_of_held r hclean.1 hry hrx (hsy.trans hsub) (hsx.trans hsub) hmargin) hB hlt
     exact Anc.mono hsx ha
   have hyJ := ProtocolBlocks.hj_lt_hmax_of_reachable hry
   rcases (Store.isViable_iff (fgBeforeCall r x k q) B).1 hV with h | ⟨h, hg | ha⟩
@@ -340,9 +339,8 @@ theorem close_floor_anc_of_low_justification {g : Time} {x : V} {k q : Nat}
     fun _ ⟨z, l, _, _, _, _, _, hz⟩ => mem_heldBlocks.mpr ⟨z, l, hz⟩
   have hcoh := held_coherent r hh.1.1 hh.1.2 hsub
   exact Anc.mono hsx (ProtocolBlocks.F_anc_of_hj_lt_of_safe hry hrx hcoh hsy hsx
-    (healthy_horizon_below_intersection hh)
-    (fun a b ⟨C, hC, ha⟩ ⟨D, hD, hb⟩ hv =>
-      held_atts_not_slashable r hh.1.1 hsub ⟨C, hsy hC, ha⟩ ⟨D, hsx hD, hb⟩ hv) hB hheight)
+    (certsAgreeWith_of_held r hh.1.1 hry hrx (hsy.trans hsub) (hsx.trans hsub)
+      (healthy_horizon_below_intersection hh)) hB hheight)
 
 open Goldilocks FGProjection.RunCuts in
 /-- A high cached justification does not prevent delivery of the anchor if the
@@ -365,9 +363,8 @@ theorem close_floor_anc_of_low_finalized {g : Time} {x : V} {k q : Nat}
   have hcoh := held_coherent r hh.1.1 hh.1.2 hsub
   have hFt := (Store.cache_invariants _ _ _ _ hry).1
   exact Anc.mono hsx (ProtocolBlocks.finalized_anc_of_safe hry hrx hcoh hsy hsx
-    (healthy_horizon_below_intersection hh)
-    (fun a b ⟨C, hC, ha⟩ ⟨D, hD, hb⟩ hv =>
-      held_atts_not_slashable r hh.1.1 hsub ⟨C, hsy hC, ha⟩ ⟨D, hsx hD, hb⟩ hv)
+    (certsAgreeWith_of_held r hh.1.1 hry hrx (hsy.trans hsub) (hsx.trans hsub)
+      (healthy_horizon_below_intersection hh))
     hX hFt hF.symm hB hheight)
 
 open Goldilocks in
@@ -479,7 +476,8 @@ theorem close_justification_of_high_line {g : Time} (hh : HealthyRun r g)
     change Hᶜ.ncard < 2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V at hmargin
     omega
   have hr := reachable_fgBeforeCall (r := r) y i p
-  obtain ⟨Y, hY, a, ha, haH, hah, hat⟩ := ProtocolBlocks.J_honest_att hr hq hJ
+  obtain ⟨Y, hY, a, ha, haH, hah, hat⟩ := ProtocolBlocks.J_honest_att hr
+      (ProtocolBlocks.certRows_of_card hr hq) hJ
   have hsub := (fgBeforeCall_tree_bounds (r := r) y i p).2
   obtain ⟨j, hj, t, o, hsend, ho, hm⟩ := hrelease Y hY a ha haH
   have hJt : st.J ∈ st.tree := (Store.cache_invariants _ _ _ _ hr).2.1

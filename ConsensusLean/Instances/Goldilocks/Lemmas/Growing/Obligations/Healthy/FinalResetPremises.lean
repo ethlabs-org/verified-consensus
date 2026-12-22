@@ -10,13 +10,13 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.RunTransport
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Supply.Fields
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.FinalQueryTiming
-import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HonestNonempty
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.RunSchedule
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.CallLag
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.BoundariesCover
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingEdges
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PreparationService
 
 public section
 
@@ -122,13 +122,17 @@ theorem final_reset_premises_of_shared_within_at [S.Stock]
           have := Q.run.1.ΔAC_pos
           push_cast; nlinarith) Q.bounded hc2 h3c
   have hb0 : (0 : Time) ≤ Q.run.2.horizon := by linarith only [hr0, h4B, hBh, hD]
-  have hH : (H Q.run.2.horizon).Nonempty :=
-    nonempty_of_fault_bound (hs.faults Q.run.2.horizon hb0 le_rfl) Q.params.toParams.hn
+  have hf := healthy_preparation_faults_at Q.run Q.hn
+    (by rw [goldilocksContract_params_eq]; norm_num [Params.standard]) le_rfl Q.healthy.2.1
   have hstart := simIni_eq_runStart S Q.run.2 Q.hn Q.valid ▸ hrun
   have hfacts := runCommittee_facts S Q.run.2 Q.hn Q.valid hs.noColl
   have hβ : (K S A).params.βK ≤ 1 / 2 := by
     rw [goldilocksContract_params_eq]; exact le_rfl
   have hcf := committeeFaultsUpTo_of_healthyOn S Q.run.2 Q.hn Q.valid Q.healthy.2.2.2
+  have hH : (H Q.run.2.horizon).Nonempty := honestKeys_nonempty_of_committee hcf hβ
+    (hgr.trans (by change _ ≤ Q.run.2.horizon; linarith only [h4B, hBh, hD])) (by
+      rw [runCommittee_card S Q.run.2 Q.hn Q.valid]
+      exact S.committeeSize_pos _ Q.hn)
   -- Catch with `κ = 2Δ`
   have hcatch : Healing.Growing.CatchRun Q.trace H Q.gst (2 * Q.params.Δ) := by
     have hnet : Q.run.2.log.PSync Q.run.2.point Q.gst :=
@@ -152,7 +156,7 @@ theorem final_reset_premises_of_shared_within_at [S.Stock]
     (sg := fun v : (goldilocksNode Q.params).Msg => v.val)
     (proposer := runProposer S Q.run.2 Q.hn) hcf hs.noColl
     ⟨hs.sync.deltaF, hs.sync.message, hs.sync.block, hs.sync.relay, hs.sync.signedRow,
-      hs.sync.hold_le⟩ hs.awake hs.faults hcatch
+      hs.sync.hold_le⟩ hs.awake hf hcatch
     (fun y k hy hr hk => hs.noRestart y k hy hr hk)
     ((Generic.timeout_grid_equation _ hgrid).mpr hs.timeoutDelay)
     (Generic.slotLen_of_grid hgrid) ⟨j, hj, hjt⟩ hH
@@ -241,7 +245,7 @@ theorem final_reset_premises_of_shared_within_at [S.Stock]
     linarith
   refine ⟨ΔF, a, Healing.Growing.resetPremisesUpTo_of_reset_cover_at
     hstart hs.noColl hs.sync
-    hs.awake hs.faults ha ha0 (hab.trans hBh) ⟨j, hj, hjt⟩ hcatch
+    hs.awake hs.faulty hs.agree hf ha ha0 (hab.trans hBh) ⟨j, hj, hjt⟩ hcatch
     (Healing.Growing.noRestartUpTo_iff.mpr hs.noRestart) (by rw [hδeq]; exact hs.timeoutDelay) hH
     hfacts hβ (S.committeeSize_pos (Model.pubOf Q.run.1) Q.hn) hcf hdrain (hcover a), ?_⟩
   -- the placement (H3)

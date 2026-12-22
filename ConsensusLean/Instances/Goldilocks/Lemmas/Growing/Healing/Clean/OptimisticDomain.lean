@@ -56,7 +56,7 @@ private theorem catch_ac {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
 /-- **A clean optimistic source has the vote domain** of every later vote of a node honest at it
 through the horizon, given the earlier votes of nodes honest at them, inside the deep quarantine
 (`hpre`). -/
-theorem optimistic_vote_domain_before_of_quarantine_at [sp.toParams.fg.StockRule]
+theorem optimistic_vote_domain_before_of_quarantine_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x y : Fin sp.n} {r s i : Nat}

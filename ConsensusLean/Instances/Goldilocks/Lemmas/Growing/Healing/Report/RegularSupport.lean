@@ -1,4 +1,6 @@
 module
+import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.CertsAgree
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Locks
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PrefixBase
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
@@ -39,9 +41,6 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.PreAdvance
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Relay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Store
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameKey
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Inclusion
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.M1.FrameLag
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
@@ -50,6 +49,8 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Relay
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Restarts
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.SideCount
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
 
 public section
 
@@ -150,7 +151,6 @@ theorem result_honest_supporter_before_at
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time} (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     {s : Nat} (hm : gbar g + 4 * sp.Δ ≤ sp.ts s)
     {x : Fin sp.n} {c : Nat} (hx : x ∈ H (tr.time c))
@@ -163,7 +163,7 @@ theorem result_honest_supporter_before_at
   have hd0 := hrun.time_nonneg c
   have hm' := hrun.time_mono
   have hpre := hrun.upTo hd0
-  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hf hcatch hd0 hcb
+  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hcatch hd0 hcb
   have hres' := (AC.upTo_resultAt hm').mpr ⟨le_rfl, hres⟩
   obtain ⟨ell, hu, hconf, hCV⟩ := hres'
   have ht : tr.time c = sp.ts s + 6 * sp.Δ := hu.2.2.1
@@ -254,18 +254,14 @@ status), and an earlier call supplies a frozen viable descendant of the current 
 variable {P : Params} {A : NodeAC P}
 
 /-- A P-U viable held block is above finality. In the predecessor-height top case use
-`F ⪯ J ⪯ Q`; all other cases are strictly above `hj` and use the existing G1.2 proof. -/
-private theorem finalized_below_viable [P.fg.StockRule] {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
-    (hR : st.Reachable acp₀) {U : Set (NodeBlock P ACP)} (hU : Coherent U)
-    (hsub : st.tree ⊆ U) {V : Set (Fin P.n)}
-    (hV : Vᶜ.ncard < 2 * P.fg.q - P.n)
-    (hsafe : ∀ a b, (∃ Y ∈ st.tree, a ∈ Y.fgPayload) →
-      (∃ Y ∈ st.tree, b ∈ Y.fgPayload) → a.val ∈ V → ¬ FG.slashable a b)
+`F ⪯ J ⪯ Q`; all other cases are strictly above `hj`, where `hfin` places finality. -/
+private theorem finalized_below_viable {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
+    (hR : st.Reachable acp₀) (hfin : ∀ Q ∈ st.tree, st.hj < (st.σ Q.root).h → st.Anc st.F Q)
     {Q : NodeBlock P ACP} (hQ : Q ∈ st.tree) (hv : st.IsViable Q) : st.Anc st.F Q := by
   have hj := Healing.Store.hj_lt_hmax_of_reachable hR
   rcases (Store.isViable_iff st Q).mp hv with hh | ⟨hh, hgap | hJ⟩
-  · exact ProtocolBlocks.F_anc_of_hj_lt_of_safe hR hR hU hsub hsub hV hsafe hQ (by omega)
-  · exact ProtocolBlocks.F_anc_of_hj_lt_of_safe hR hR hU hsub hsub hV hsafe hQ (by omega)
+  · exact hfin Q hQ (by omega)
+  · exact hfin Q hQ (by omega)
   · exact (Store.cache_invariants _ _ _ _ hR).2.2.1.trans hJ
 
 /-- Viability transport within fixed numerical frame data. The caller separately supplies
@@ -300,12 +296,14 @@ variable {sp : ACParams}
 /-- V-B4: a write-frame viable head remains a viable head at later cuts in the P-U window.
 The only new geometric step is `finalized_below_viable`; the rest is the stock persistence
 argument, with fixed maximum height and top status in place of the old merged floor. -/
-private theorem viableHead_persists_of_window [sp.toParams.fg.StockRule]
+private theorem viableHead_persists_of_window
     {lo hi : Time} {M : Nat} {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr (fun _ => H) lo hi M isTop J)
     (hrun : GoldilocksRun proposer dg H tr ini) (hnc : Compose.NoCollRun dg tr)
-    (hf : Hᶜ.ncard < 2 * sp.toParams.fg.q - sp.n)
     {y : Fin sp.n} (hy : y ∈ H) {a i : Nat} (hai : a ≤ i)
+    (hf : ∀ j ≤ i, ∀ Q ∈ (tr.state y j).fg.tree,
+      (tr.state y j).fg.hj < ((tr.state y j).fg.σ Q.root).h →
+      (tr.state y j).fg.Anc (tr.state y j).fg.F Q)
     (halo : lo ≤ tr.time a) (hihi : tr.time i ≤ hi)
     {ell : ACLabel (goldilocksNode sp)} (hc : tr.projAC.CallAt y a ell)
     {Q : AC.Blk sp.n (List (FG.Att sp.n))} (hv : Q ∈ ell.frame.viableHeads) :
@@ -336,11 +334,7 @@ private theorem viableHead_persists_of_window [sp.toParams.fg.StockRule]
         (fun _ hB => ⟨y, hy, a, hB⟩) hsub hQa hQi)
       (fun h => h.mono (Compose.tree_mono hrun.toLocalRun hy hai)) hv.2.2
   have hFQ := finalized_below_viable (Compose.fg_reachable hrun.toLocalRun hy i)
-    (Compose.honest_blocks_coherent hrun.toLocalRun hnc) hsub hf
-    (fun a b ha hb hv => ProtocolBlocks.held_atts_safe (Compose.projFG_localRun hrun hnc) hy hy i i
-      a b
-      (by simpa only [Compose.store_eq hrun hy] using ha)
-      (by simpa only [Compose.store_eq hrun hy] using hb) hv) hQi hvi
+    (hf i le_rfl) hQi hvi
   have hQt : Q ∈ (tr.state y i).fg.toFrame.tree := by
     rw [Store.toFrame_tree]
     exact ⟨hQi, hFQ⟩
@@ -355,13 +349,15 @@ private theorem viableHead_persists_of_window [sp.toParams.fg.StockRule]
 
 /-- An earlier action supplies a frozen viable descendant of the current F-root, in both
 top and gap windows. No non-top premise or common-J fallback is needed. -/
-private theorem root_witness_of_earlier_call [sp.toParams.fg.StockRule]
+private theorem root_witness_of_earlier_call
     {lo hi g : Time} {M : Nat} {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr (fun _ => H) lo hi M isTop J)
     (hrun : GoldilocksRun proposer dg H tr ini) (hnc : Compose.NoCollRun dg tr)
-    (hf : Hᶜ.ncard < 2 * sp.toParams.fg.q - sp.n)
     (hnr : NoRestartAfter tr H (AC.gbar g))
     {y : Fin sp.n} (hy : y ∈ H) {a i : Nat} (hai : a ≤ i)
+    (hf : ∀ j ≤ i, ∀ Q ∈ (tr.state y j).fg.tree,
+      (tr.state y j).fg.hj < ((tr.state y j).fg.σ Q.root).h →
+      (tr.state y j).fg.Anc (tr.state y j).fg.F Q)
     {ell₀ ell : ACLabel (goldilocksNode sp)}
     (ha : tr.projAC.CallAt y a ell₀) {e : AC.Em sp (List (FG.Att sp.n))}
     (hc : AC.CastAt tr.projAC y i ell e)
@@ -375,13 +371,7 @@ private theorem root_witness_of_earlier_call [sp.toParams.fg.StockRule]
   obtain ⟨-, -, -, -, -, ⟨Q, hQ, hQh⟩, -⟩ := Store.cache_invariants _ _ _ _ hR
   have hv : (tr.state y a).fg.IsViable Q :=
     (Store.isViable_iff _ _).mpr (Or.inl hQh.ge)
-  have hFQ := finalized_below_viable hR
-    (Compose.honest_blocks_coherent hrun.toLocalRun hnc)
-    (fun B hB => ⟨y, hy, a, hB⟩) hf
-    (fun b c h₁ h₂ hv => ProtocolBlocks.held_atts_safe (Compose.projFG_localRun hrun hnc) hy hy a a
-      b c
-      (by simpa only [Compose.store_eq hrun hy] using h₁)
-      (by simpa only [Compose.store_eq hrun hy] using h₂) hv) hQ hv
+  have hFQ := finalized_below_viable hR (hf a hai) hQ hv
   have hQt : Q ∈ ell₀.frame.tree := by
     rw [Compose.frame_of_projAC hrun hy ha, Node.frame_eq,
       Store.toFrame_tree]
@@ -391,7 +381,7 @@ private theorem root_witness_of_earlier_call [sp.toParams.fg.StockRule]
       Store.toFrame_viableHeads]
     exact ⟨hQ, hFQ, hv⟩
   obtain ⟨hQi, hrooti, hvi⟩ :=
-    viableHead_persists_of_window hframe hrun hnc hf hy hai halo hihi ha hv₀
+    viableHead_persists_of_window hframe hrun hnc hy hai hf halo hihi ha hv₀
   rw [← Compose.frame_of_projAC hrun hy hc.1] at hQi hrooti hvi
   refine ⟨Q, ⟨hQi, Or.inl ?_⟩, hvi, hrooti⟩
   apply AC.readPoint_blockStamp_lt_of_earlier_frame hr hrun.vstart hy ha hc hQt hQi hat
@@ -486,13 +476,16 @@ theorem old_lock_witness_withPersistence
 
 /-- The old stored-lock argument uses only F-root monotonicity and persistence of a
 write-frame viable witness; its AC write provenance is unchanged. -/
-private theorem old_lock_witness [sp.toParams.fg.StockRule] {s₀ M : Nat} {hi : Time}
+private theorem old_lock_witness {s₀ M : Nat} {hi : Time}
     {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr (fun _ => H) (sp.ts s₀) hi M isTop J)
     (hrun : Consensus.Goldilocks.GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) (hf : Hᶜ.ncard < 2 * sp.toParams.fg.q - sp.n)
+    (hnc : Compose.NoCollRun dg tr)
     (hnr : Healing.NoRestartAfter tr H (gbar g))
     {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
+    (hf : ∀ j ≤ i, ∀ Q ∈ (tr.state y j).fg.tree,
+      (tr.state y j).fg.hj < ((tr.state y j).fg.σ Q.root).h →
+      (tr.state y j).fg.Anc (tr.state y j).fg.F Q)
     {ell : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
     (hc : AC.CastAt tr.projAC y i ell e) (hihi : tr.time i ≤ hi)
     (hgf : gbar g < AC.freeze sp e.msg.slot)
@@ -517,7 +510,7 @@ private theorem old_lock_witness [sp.toParams.fg.StockRule] {s₀ M : Nat} {hi :
     exact run_F_mono hrun.toLocalRun hy hai
   · intro a hai ell₀ ha halo Q hv
     obtain ⟨hQt, -, hvQ⟩ :=
-      Healing.viableHead_persists_of_window hframe hrun hnc hf hy hai halo hihi ha hv
+      Healing.viableHead_persists_of_window hframe hrun hnc hy hai hf halo hihi ha hv
     rw [← Compose.frame_of_projAC hrun hy hc.1] at hQt hvQ
     exact ⟨hQt, hvQ⟩
   · intro r _ hrs
@@ -574,13 +567,16 @@ theorem live_old_lock_witness_withPersistence
     (ProtocolBlocks.Frame.anc_tree_of_anc_U hr.coherent hPhi.1 hPhi.2 hC hCQ hQv.1))⟩
 
 /-- A live old read-point lock inherits the frozen viable witness of its stored origin. -/
-private theorem live_old_lock_witness [sp.toParams.fg.StockRule] {s₀ M : Nat} {hi : Time}
+private theorem live_old_lock_witness {s₀ M : Nat} {hi : Time}
     {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr (fun _ => H) (sp.ts s₀) hi M isTop J)
     (hrun : Consensus.Goldilocks.GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) (hf : Hᶜ.ncard < 2 * sp.toParams.fg.q - sp.n)
+    (hnc : Compose.NoCollRun dg tr)
     (hnr : Healing.NoRestartAfter tr H (gbar g))
     {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
+    (hf : ∀ j ≤ i, ∀ Q ∈ (tr.state y j).fg.tree,
+      (tr.state y j).fg.hj < ((tr.state y j).fg.σ Q.root).h →
+      (tr.state y j).fg.Anc (tr.state y j).fg.F Q)
     {ell : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
     (hc : AC.CastAt tr.projAC y i ell e) (hihi : tr.time i ≤ hi)
     (hwarm : s₀ + sp.k ≤ e.msg.slot) (hpos : 0 < e.msg.slot)
@@ -614,7 +610,7 @@ private theorem live_old_lock_witness [sp.toParams.fg.StockRule] {s₀ M : Nat} 
     intro h
     exact hstrict ((Anc.mono hPhi.2 (hLB.trans hBC)).trans h)
   obtain ⟨a, hai, ell₀, D, Q, -, -, -, -, -, hCQ, hvQ, hQv⟩ :=
-    old_lock_witness hframe hrun hnc hf hnr hy hc hihi hgf hl₁ hlabel
+    old_lock_witness hframe hrun hnc hnr hy hf hc hihi hgf hl₁ hlabel
       (by rw [← hs₁, ← hsl]; exact hold) hC hCr hstrictC
   refine ⟨Q, hQv, hvQ, ?_⟩
   exact hLB.trans (hBC.trans
@@ -817,7 +813,7 @@ theorem vote_head_classification_withWitness_atWith
   exact ⟨Hd, hHd, hHDr, Or.inr ⟨hA, l, hl, hs, a, hai, D, CV,
     hac.localRun.antitone hat hy, ho, ht, L, hL, hLr, hHL, hLD⟩⟩
 
-theorem vote_head_classification_of_service_at [sp.toParams.fg.StockRule] {s₀ M : Nat} {hi : Time}
+theorem vote_head_classification_of_service_at {s₀ M : Nat} {hi : Time}
     {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) hi M isTop J)
     {K : AC.CommitteeDict sp.n}
@@ -825,7 +821,7 @@ theorem vote_head_classification_of_service_at [sp.toParams.fg.StockRule] {s₀ 
     (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time}
     (hsvc : Healing.Growing.ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hf : CertsAgree tr H b)
     (hcatch : Healing.Growing.CatchRun tr H g (2 * sp.Δ))
     (hnr : Healing.Growing.NoRestartAfter tr H (gbar g))
     {y : Fin sp.n} {i : Nat} (hy : y ∈ H (tr.time i))
@@ -844,7 +840,7 @@ theorem vote_head_classification_of_service_at [sp.toParams.fg.StockRule] {s₀ 
           sp.ts e.msg.slot ≤ tr.time a ∧ tr.time a < sp.ts e.msg.slot + 2 * sp.Δ ∧
           3 * sp.committeeSize ≤ 4 * (AC.voters CV).ncard ∧ ell.frame.Anc Hd D)) := by
   have hd := hrun.time_nonneg i
-  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hf hcatch hd hib
+  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hcatch hd hib
   have hr := hrun.upTo hd
   have hframe' : Generic.FrameWindow (tr.upTo (tr.time i)) (fun _ => H (tr.time i))
       (sp.ts s₀) (tr.time i) M isTop J := by
@@ -865,11 +861,15 @@ theorem vote_head_classification_of_service_at [sp.toParams.fg.StockRule] {s₀ 
       (H (tr.time i)) ((tr.upTo (tr.time i)).HonestBlocks (H (tr.time i)))
       proposer g (tr.time i) := by
     rwa [RunTrace.upTo_projAC]
-  have hmargin : (H (tr.time i))ᶜ.ncard < 2 * sp.toParams.fg.q - sp.n := by
-    have hbound := hf _ hd hib
-    have hn : 0 < sp.n := sp.toParams.hn
-    change (H (tr.time i))ᶜ.ncard < 2 * ((2 * sp.n + 2) / 3) - sp.n
-    omega
+  have hown : ∀ j ≤ i, ∀ Q ∈ ((tr.upTo (tr.time i)).state y j).fg.tree,
+      ((tr.upTo (tr.time i)).state y j).fg.hj <
+        (((tr.upTo (tr.time i)).state y j).fg.σ Q.root).h →
+      ((tr.upTo (tr.time i)).state y j).fg.Anc ((tr.upTo (tr.time i)).state y j).fg.F Q := by
+    intro j hj Q
+    have hle : ∀ q < j, tr.time q ≤ tr.time i := fun q hq => hrun.time_mono (by omega)
+    rw [Trace.upTo_state tr y hle]
+    exact hf.F_storeAnc_of_hj_lt hrun.toLocalRun
+      (Compose.Growing.honest_blocks_coherent hrun hnc) hd hib hle hy hd hib hle hy
   have hAC := hS'.run
   have hslot := (AC.castAt_specU hAC.localRun.toU hy hc').2.1
   change e.msg.slot = sp.slot (tr.time i) at hslot
@@ -887,10 +887,10 @@ theorem vote_head_classification_of_service_at [sp.toParams.fg.StockRule] {s₀ 
   obtain ⟨Hd, hHd, hHDr, hv | ⟨hA, l, hl, hs, c, hci, D, CV, ho, ht,
       L, hL, hLr, hHL, hLD⟩⟩ :=
     vote_head_classification_core hr (hnc.upTo _) hy hc' hpos
-      (Healing.root_witness_of_earlier_call hframe' hr (hnc.upTo _) hmargin hnr'
-        hy hai ha hc' halo le_rfl hat hgf)
+      (Healing.root_witness_of_earlier_call hframe' hr (hnc.upTo _) hnr'
+        hy hai hown ha hc' halo le_rfl hat hgf)
       (fun l hl hold L hL hLr hstrict => live_old_lock_witness hframe' hr
-        (hnc.upTo _) hmargin hnr' hy hc' le_rfl hwarm hpos hgf hl hold hL hLr hstrict)
+        (hnc.upTo _) hnr' hy hown hc' le_rfl hwarm hpos hgf hl hold hL hLr hstrict)
   · exact ⟨Hd, hHd, hHDr, Or.inl hv⟩
   obtain ⟨htop, hcount, -⟩ := AC.optimisticLockAt_spec hAC hy ho K
     (fun σ v hv => hS'.hP.1 y hy _ σ v hv)

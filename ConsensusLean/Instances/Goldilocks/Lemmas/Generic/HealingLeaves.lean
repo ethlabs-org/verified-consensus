@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Model
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedCallTiming
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SnapshotHeight
 public import ConsensusLean.Instances.Goldilocks.Spec.FG.Client
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
@@ -697,7 +698,8 @@ theorem hmax_le_of_noAdvance_at_from {P : Params} [P.fg.StockRule] {A : NodeAC P
   obtain ⟨_, _, _, _, _, ⟨X, hX, hXh⟩, _⟩ := Store.cache_invariants _ _ _ _ hR
   by_contra hlt
   rw [← hs] at hlt
-  obtain ⟨Y, hYX, a, ha, haH, hah⟩ := Healing.Store.exists_honest_att_of_lt hR hq hX
+  obtain ⟨Y, hYX, a, ha, haH, hah⟩ :=
+    Healing.Store.exists_honest_att_of_lt hR (ProtocolBlocks.certRows_of_card hR hq) hX
     (Healing.Growing.HZ tr H g + 1) (by omega) (by omega)
   have hY : Y ∈ ((tr.upTo (tr.time i)).state y i).fg.tree := by
     by_cases he : Y = X
@@ -733,7 +735,8 @@ theorem reset_of_height_advance_at_from {P : Params} [P.fg.StockRule] {A : NodeA
     rcases hh.lt_or_eq with hlt | heq
     · obtain ⟨E, hE, _, hEh⟩ := hrun.signAt_entry hy hs
       obtain ⟨Y, hYE, a, ha, haH, hah⟩ :=
-        Healing.Store.exists_honest_att_of_lt hr hq hE (Healing.Growing.HZ tr H g + 1)
+        Healing.Store.exists_honest_att_of_lt hr (ProtocolBlocks.certRows_of_card hr hq) hE
+          (Healing.Growing.HZ tr H g + 1)
           (by omega) (by omega)
       have hY : Y ∈ (tr.state y k).fg.tree := by
         by_cases he : Y = E
@@ -1115,8 +1118,10 @@ theorem F_anc_of_hmax_le_at_from [P.fg.StockRule]
     (h.reachable_at hu hytime hy) (h.reachable_at ht hxtime hx)
     (Compose.Growing.honest_blocks_coherent_local h hnc)
     (fun _ hX => ⟨y, m, u, hu, hytime, hy, hX⟩)
-    (fun _ hX => ⟨x, i, t, ht, hxtime, hx, hX⟩) hf
-    (held_atts_safe_at_from h hu hytime hy ht hxtime hx (le_max_left _ _) (le_max_right _ _))
+    (fun _ hX => ⟨x, i, t, ht, hxtime, hx, hX⟩)
+    (ProtocolBlocks.certsAgreeWith_of_safe (h.reachable_at hu hytime hy)
+      (h.reachable_at ht hxtime hx) hf
+      (held_atts_safe_at_from h hu hytime hy ht hxtime hx (le_max_left _ _) (le_max_right _ _)))
     hB hle
 
 /-- Relay and catch-up carry a held block to a receiver whose height has not passed it. -/
@@ -1170,49 +1175,35 @@ theorem held_of_relay_le_at_from [P.fg.StockRule]
         (h.antitone hcm hz) hfirst (hF q hq)
     exact hlift k' hk' ha'
 
-/-- The snapshot height is attained by a member of its own honest cohort. -/
-theorem exists_HZ_holder_at_from {g : Time} (hH : (H (cutZ P g)).Nonempty) {j : Nat}
-    (hj : FirstCutAfter tr j (cutZ P g)) :
-    ∃ x ∈ H (cutZ P g), (tr.state x j).fg.hmax = HZ tr H g := by
-  obtain ⟨y, hy⟩ := hH
-  have hne : {h | ∃ y ∈ H (cutZ P g), ∃ j,
-      FirstCutAfter tr j (cutZ P g) ∧ (tr.state y j).fg.hmax = h}.Nonempty :=
-    ⟨_, y, hy, j, hj, rfl⟩
-  obtain ⟨x, hx, j', hj', he⟩ := Nat.sSup_mem hne
-    (((Set.finite_range fun z => (tr.state z j).fg.hmax).subset (by
-      rintro _ ⟨z, -, j', hj', rfl⟩
-      obtain rfl := hj'.unique hj
-      exact ⟨z, rfl⟩)).bddAbove)
-  obtain rfl := hj'.unique hj
-  exact ⟨x, hx, he⟩
-
 /-- Snapshot-height transfer needs only an attained maximum, held-block
-relay and agreement on the replay state of the transferred carrier. -/
+relay and agreement on the replay state of the transferred carrier. The holder `x` was honest at
+some `t ≤ c_z`. -/
 theorem HZ_le_hmax_of_relay {g : Time}
     (hH : (H (cutZ P g)).Nonempty) {j : Nat}
     (hj : FirstCutAfter tr j (cutZ P g)) {z : Fin P.n} {m : Nat}
-    (carrier : ∀ x ∈ H (cutZ P g),
-      ∃ B ∈ (tr.state x j).fg.tree,
-        ((tr.state x j).fg.σ B.root).h = (tr.state x j).fg.hmax)
-    (relay : ∀ x ∈ H (cutZ P g), ∀ B ∈ (tr.state x j).fg.tree,
-      (tr.state z m).fg.hmax ≤ ((tr.state x j).fg.σ B.root).h →
-        B ∈ (tr.state z m).fg.tree)
-    (shared : ∀ x ∈ H (cutZ P g), ∀ B ∈ (tr.state x j).fg.tree,
-      B ∈ (tr.state z m).fg.tree →
-        (tr.state x j).fg.σ B.root = (tr.state z m).fg.σ B.root)
+    (carrier : ∀ x i t, 0 ≤ t → t ≤ cutZ P g → (∀ k < i, tr.time k ≤ t) → x ∈ H t →
+      ∃ B ∈ (tr.state x i).fg.tree,
+        ((tr.state x i).fg.σ B.root).h = (tr.state x i).fg.hmax)
+    (relay : ∀ x i t, 0 ≤ t → t ≤ cutZ P g → (∀ k < i, tr.time k ≤ t) → x ∈ H t →
+      ∀ B ∈ (tr.state x i).fg.tree,
+        (tr.state z m).fg.hmax ≤ ((tr.state x i).fg.σ B.root).h → B ∈ (tr.state z m).fg.tree)
+    (shared : ∀ x i t, 0 ≤ t → t ≤ cutZ P g → (∀ k < i, tr.time k ≤ t) → x ∈ H t →
+      ∀ B ∈ (tr.state x i).fg.tree, B ∈ (tr.state z m).fg.tree →
+        (tr.state x i).fg.σ B.root = (tr.state z m).fg.σ B.root)
     (upper : ∀ B ∈ (tr.state z m).fg.tree,
       ((tr.state z m).fg.σ B.root).h ≤ (tr.state z m).fg.hmax) :
     HZ tr H g ≤ (tr.state z m).fg.hmax := by
-  obtain ⟨x, hx, hxe⟩ := exists_HZ_holder_at_from hH hj
-  obtain ⟨B, hB, hBh⟩ := carrier x hx
+  obtain ⟨x, i, t, ht, htZ, hi, hx, hxe⟩ := Healing.Growing.exists_HZ_holder hH hj
+  obtain ⟨B, hB, hBh⟩ := carrier x i t ht htZ hi hx
   by_contra hn
-  have hBz := relay x hx B hB (by omega)
+  have hBz := relay x i t ht htZ hi hx B hB (by omega)
   have hh := upper B hBz
-  rw [← shared x hx B hB hBz] at hh
+  rw [← shared x i t ht htZ hi hx B hB hBz] at hh
   omega
 
 /-- **Leaf 2, lower bound.** After its relay obligation is paid, a receiver honest at its cut
-has at least the snapshot height, for any node run under growing faults from any starts `ini`. -/
+has at least the snapshot height, for any node run under growing faults from any starts `ini`. The
+relay is owed from the holder's acceptance, also when the holder is compromised right after it. -/
 theorem HZ_le_hmax_at_from [P.fg.StockRule]
     (h : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
     (hnc : Compose.NoCollRun dg tr) {g ΔF b κ : Time}
@@ -1223,17 +1214,18 @@ theorem HZ_le_hmax_at_from [P.fg.StockRule]
     (hcall : ∃ j < m, tr.IsCall z j ∧ tr.deadline z j (max (cutZ P g) g) P.Δ ≤ tr.time j)
     (hcm : gbar g + κ ≤ tr.time m) : HZ tr H g ≤ (tr.state z m).fg.hmax := by
   obtain ⟨j, hj⟩ := hsnap
-  have hc0 : 0 ≤ cutZ P g := by
-    have := P.slotTime_strictMono.monotone (Nat.zero_le (P.slotOf (gbar g) + 3))
-    rwa [P.slotTime_zero] at this
   have hm : ∀ k < m, tr.time k ≤ tr.time m := fun k hk => h.time_mono hk.le
   have hRz := h.reachable_at (h.time_nonneg m) hm hz
-  apply HZ_le_hmax_of_relay hH hj
-    (fun x hx => (Store.cache_invariants _ _ _ _ (h.reachable_at hc0 hj.1 hx)).2.2.2.2.2.1)
-    (fun x hx B hB hh => held_of_relay_le_at_from h hnc hsvc hcatch hc0 hx hz hf hB
-      hh hj.1 hcall hcm)
-    (fun x hx B hB hBz =>
-      σ_eq_honest_at_from h hnc hc0 hj.1 hx (h.time_nonneg m) hm hz hB hBz)
+  obtain ⟨c, hcm', hcc, hcd⟩ := hcall
+  refine HZ_le_hmax_of_relay hH hj
+    (fun x i t ht _ hi hx =>
+      (Store.cache_invariants _ _ _ _ (h.reachable_at ht hi hx)).2.2.2.2.2.1)
+    (fun x i t ht htZ hi hx B hB hh => held_of_relay_le_at_from h hnc hsvc hcatch ht hx hz
+      ((Set.ncard_le_ncard (Set.compl_subset_compl.2
+        (h.antitone (max_le_max htZ le_rfl)))).trans_lt hf) hB hh hi
+      ⟨c, hcm', hcc, (tr.deadline_mono z c (max_le_max htZ le_rfl) P.Δ).trans hcd⟩ hcm)
+    (fun x i t ht _ hi hx B hB hBz =>
+      σ_eq_honest_at_from h hnc ht hi hx (h.time_nonneg m) hm hz hB hBz)
     (Store.cache_invariants _ _ _ _ hRz).2.2.2.2.1
 
 end HZLowerBound
@@ -1323,8 +1315,10 @@ theorem proposal_mem_at_from
   have hm := (Healing.accept_of_proposesAt_from hr hroot (hnc.upTo _) hp (hq p) hB').2.1
   rwa [Trace.upTo_state tr p (fun q hq => hrun.time_mono (by omega))] at hm
 
-/-- Delivered historical rows cross one height. -/
-theorem round_cross_at_from [P.fg.StockRule]
+open Classical in
+/-- Delivered historical rows cross one height, when the validators honest at the proposal are a
+quorum for its test (`HonestPass`). -/
+theorem round_cross_at_from
     {sg : A.Msg → Fin P.n} (hrun : Consensus.Goldilocks.Growing.LocalRun proposer dg H sg tr ini)
     (hq : ∀ y, ({ A with initial := ini y } : NodeAC P).Requirements)
     (hroot : (P.genesisBlock A.genesisPayload).RootOk dg)
@@ -1340,7 +1334,9 @@ theorem round_cross_at_from [P.fg.StockRule]
     {B D X : A.Blk} (hBH : B ∈ tr.HonestBlocksAt H)
     (hBD : Anc (tr.HonestBlocksAt H) B D) (hpar : X.parent = some D.root)
     {p : Fin P.n} {kX : Nat} (hp : p ∈ H (tr.time kX))
-    (hX : tr.ProposesAt p kX X) (hf : 3 * (H (tr.time kX))ᶜ.ncard ≤ P.n - 1)
+    (hX : tr.ProposesAt p kX X)
+    (hpass : P.quorum.On ((tr.state p kX).fg.σ D.root).chain
+      (Finset.univ.filter (· ∈ H (tr.time kX))))
     (hv : gbar g ≤ v) (hvx : v + ΔF ≤ tr.time kX) (hkb : tr.time kX ≤ b)
     (hage : B.slot + P.δt ≤ X.slot)
     (hrow : ∀ y ∈ H (tr.time kX),
@@ -1392,20 +1388,9 @@ theorem round_cross_at_from [P.fg.StockRule]
   have hDTh := Healing.Th_eq_of_anc hR hBDs hDh
   have hThS := Store.entry_slot_le_of_same_height hR hBst hPr hBDs hDh
   let S := Finset.univ.filter (· ∈ H (tr.time kX))
-  have hScard : P.fg.q ≤ S.card := by
-    have hcard : S.card = (H (tr.time kX)).ncard := by
-      rw [← Set.ncard_coe_finset]
-      congr 1
-      ext z
-      simp [S]
-    rw [hcard]
-    have hn : (H (tr.time kX)).ncard + (H (tr.time kX))ᶜ.ncard = P.n := by
-      rw [Set.ncard_add_ncard_compl, Nat.card_eq_fintype_card, Fintype.card_fin]
-    change (2 * P.n + 2) / 3 ≤ _
-    omega
   obtain ⟨hXt, hDt, -, hσD', hplace⟩ :=
     hrun.proposal_rows_placed hnc hroot hq hp hX hpar hPr
-  have hcross := Store.cross_of_rows hR1 hXt hDt hpar S (P.fg.on_iff.2 hScard) ?_ ?_
+  have hcross := Store.cross_of_rows hR1 hXt hDt hpar S (hσD' ▸ hpass) ?_ ?_
   · have h1 := hcross
     rw [← hσD'] at h1
     omega
@@ -1507,8 +1492,10 @@ private theorem F_anc_of_hj_lt_at [P.fg.StockRule]
     (tr.state y i).fg.Anc (tr.state y i).fg.F B :=
   have hR := hrun.reachable_at ht hle hy
   ProtocolBlocks.F_anc_of_hj_lt_of_safe hR hR
-    (Goldilocks.Store.accepted_tree _ _ _ _ hR).2.1 subset_rfl subset_rfl hf
-    (hrun.held_atts_safe_at ht hle hy ht hle hy le_rfl le_rfl) hB hlt
+    (Goldilocks.Store.accepted_tree _ _ _ _ hR).2.1 subset_rfl subset_rfl
+    (ProtocolBlocks.certsAgreeWith_of_safe hR hR hf
+      (hrun.held_atts_safe_at ht hle hy ht hle hy le_rfl le_rfl))
+    hB hlt
 
 /-- A finality lock is below the justified cache when that cache is maximal. -/
 private theorem hj_ge_of_lock_at [P.fg.StockRule]
@@ -1565,8 +1552,10 @@ private theorem lock_root_eq_J_at [P.fg.StockRule]
   have hR := hrun.reachable_at ht hle hy
   obtain ⟨-, -, -, ⟨Bj, hBjt, hBjJ, hBjhj⟩, -⟩ :=
     Goldilocks.Store.cache_invariants _ _ _ _ hR
-  have he := ProtocolBlocks.J_eq_of_hj_eq_of_safe hR hR hf
-    (hrun.held_atts_safe_at ht hle hy ht hle hy le_rfl le_rfl) hB' hBjt (by omega)
+  have he := ProtocolBlocks.J_eq_of_hj_eq_of_safe hR hR
+    (ProtocolBlocks.certsAgreeWith_of_safe hR hR hf
+      (hrun.held_atts_safe_at ht hle hy ht hle hy le_rfl le_rfl))
+    hB' hBjt (by omega)
   exact hBJ.symm.trans (he.trans hBjJ)
 
 /-- No honest advance implies no finality lock at the frontier before the deadline. -/
@@ -1832,9 +1821,10 @@ theorem catchRun_truncH {g κ : Time} (hc : CatchRun tr H g κ) (b : Time) :
   fun x i B hx hA hlt y j hy hfirst hF =>
     hc x i B hx.1 hA hlt y j hy.1 hfirst (Anc.mono (honestBlocksAt_truncH_subset b) hF)
 
-/-- `H_z` is read at `c_z`, where the truncation is `H` itself. -/
-theorem HZ_truncH {g b : Time} (hcz : cutZ P g ≤ b) : HZ tr (truncH H b) g = HZ tr H g := by
-  simp only [HZ, truncH_eq_of_le hcz]
+/-- `H_z` is read up to `c_z`, where the truncation is `H` itself. -/
+theorem HZ_truncH {g b : Time} (hcz : cutZ P g ≤ b) : HZ tr (truncH H b) g = HZ tr H g :=
+  congrArg sSup <| Set.ext fun _ => exists₃_congr fun _ _ _ => and_congr_right fun _ =>
+    and_congr_right fun htZ => by rw [truncH_eq_of_le (htZ.trans hcz)]
 
 /-- With `c_z` and the reset by `b`, the reset on the truncation is the reset for `H`: its signing
 is by `b`, where the truncation is `H`, and a signing after `b` is after the reset. -/

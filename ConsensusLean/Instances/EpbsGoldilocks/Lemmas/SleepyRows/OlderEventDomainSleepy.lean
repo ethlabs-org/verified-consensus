@@ -316,7 +316,8 @@ theorem olderEvent_domain_sleepy (hrun : SleepyRun r)
     exact released_row_comparable hrun hP hgx (attest_locks_anchored hv) hso ho hom
       (by omega) haH hEr
   have hXv : X ∈ S.toFrame.viableTree S.toFrame.tree := by
-    obtain ⟨-, -, W, hW, hWv, hPW⟩ := ProtocolBlocks.mem_viableTree_of_line hRS hq 0 (Pb := X)
+    obtain ⟨-, -, W, hW, hWv, hPW⟩ := ProtocolBlocks.mem_viableTree_of_line hRS
+        (ProtocolBlocks.certRows_of_card hRS hq) 0 (Pb := X)
       (fun Y hY a ha haH _ E hE hEr => by
         rcases nodesComparable_iff.mp (hrow Y hY a ha haH E hE hEr) with h | h
         · exact Or.inl (cutAnc_of_run' hv hnc hcut hE hXS (by rw [← hxX]; exact h))

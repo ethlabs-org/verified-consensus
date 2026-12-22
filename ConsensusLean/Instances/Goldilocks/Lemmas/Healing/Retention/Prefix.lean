@@ -1,7 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Relay
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
-public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.PrefixSteps
@@ -9,6 +8,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Committee
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Prefix
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 
 public section
 
@@ -18,8 +18,8 @@ public section
   `< k`, a high origin written before `k` is comparable with every high origin active before `k`
   (written before `k`, or whose label's votes all precede `k`).
 * **The entries of a chain** (`entry_at_height`): every height `1 ≤ h ≤ σ[C].h` has its entry on
-  `C`'s chain; a chain that left an entry carries an honest attestation naming it
-  (`honest_att_of_left`, the contrapositive of `ProtocolBlocks.entry_kept`).
+  `C`'s chain; a chain that left an entry carries an attestation in `G` naming it, when every
+  certificate has one (`honest_att_of_left`).
 * **The report-time bound** (`row_origin_label_lt`): the label of a high origin written by the
   signer of a left high entry is below the slot of an honest vote at cut `k`. For an optimistic
   origin of the vote's own slot `m` (`row_origin_not_current`, the run's event order): the
@@ -42,15 +42,15 @@ theorem entry_at_height {P : Params} {ACP : Type} {acp₀ : ACP} {st : Store P A
     ∃ Z ∈ st.tree, st.Anc Z C ∧ (st.σ Z.root).h = h ∧ (st.σ Z.root).Th = Z.root := by
   exact Consensus.ProtocolBlocks.entry_at_height hr hC h1 hle
 
-/-- **A chain that left an entry carries an honest attestation naming it** (the contrapositive of
-`ProtocolBlocks.entry_kept`, G0.2 (f)): fewer than `q` faulty validators cannot leave a height. -/
-theorem honest_att_of_left {P : Params} [P.fg.StockRule] {ACP : Type} {acp₀ : ACP}
+/-- **A chain that left an entry carries an attestation in `G` naming it** (G0.2 (f)), when every
+certificate has one. -/
+theorem honest_att_of_left {P : Params} {ACP : Type} {acp₀ : ACP}
     {st : Store P ACP}
-    (hr : st.Reachable acp₀) {H : Set (Fin P.n)} (hq : Hᶜ.ncard < P.fg.q)
+    (hr : st.Reachable acp₀) {G : FG.Att P.n → Prop} (hG : st.CertRows G)
     {E C : NodeBlock P ACP} (hET : (st.σ E.root).Th = E.root) (hEC : st.Anc E C)
     (hlt : (st.σ E.root).h < (st.σ C.root).h) :
-    ∃ W ∈ st.tree, ∃ att ∈ W.fgPayload, att.T = E.root ∧ att.val ∈ H := by
-  exact Consensus.ProtocolBlocks.honest_att_of_left hr hq hET hEC hlt
+    ∃ W ∈ st.tree, ∃ att ∈ W.fgPayload, att.T = E.root ∧ G att := by
+  exact Consensus.ProtocolBlocks.honest_att_of_left hr hG hET hEC hlt
 
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n}

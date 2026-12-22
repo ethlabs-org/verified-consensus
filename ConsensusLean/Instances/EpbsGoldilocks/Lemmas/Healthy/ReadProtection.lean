@@ -1673,7 +1673,9 @@ theorem final_window_reader_cache {P : Goldilocks.Params} [P.fg.StockRule] {ACP 
   have readBack (h : Anc U A (tr.store y j).F) : (tr.store y j).Anc A (tr.store y j).F := by
     rw [← readStore le_rfl] at h ⊢
     exact Store.anc_of_U rt hy h (Store.cache_invariants _ _ _ _ (Store.store_reachable rt hy j)).1
-  rcases run.replay_finalized_safety_upTo_at hs hi hx ht hj hy faults held hFt hFr with h | h
+  rcases run.replay_finalized_safety_upTo_at hs hi hx ht hj hy
+      (run.certsAgreeWith hs hi hx ht hj hy faults)
+      (run.certsAgreeWith ht hj hy hs hi hx (max_comm s t ▸ faults)) held hFt hFr with h | h
   · exact readBack ((covered.mono sub).trans h)
   have hFB : (tr.store x i).Anc F B := by
     obtain ⟨_, ⟨F', hF', hF'r, hF'B⟩, _⟩ := Store.entry_state_of_source _ _ _ _ reach _ held
@@ -1696,7 +1698,8 @@ theorem final_window_reader_cache {P : Goldilocks.Params} [P.fg.StockRule] {ACP 
   have hf : (H t)ᶜ.ncard < 2 * P.fg.q - P.n :=
     lt_of_le_of_lt
       (Set.ncard_le_ncard (Set.compl_subset_compl.mpr (run.antitone (le_max_right s t)))) faults
-  have hcache := ProtocolBlocks.accepted_replay_finalized_cached rt hf hy hac
+  have hcache := ProtocolBlocks.accepted_replay_finalized_cached rt hy
+    (ProtocolBlocks.certsAgreeWith_of_run rt hf hy hy _ _) hac
     ((readStore hk').symm ▸ hpostF)
     (by rw [readStore hk', ← hσ]; exact hFr)
     (by rw [readStore hk.le]; exact (grow hk.le).trans h)

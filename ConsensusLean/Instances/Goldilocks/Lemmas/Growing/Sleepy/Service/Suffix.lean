@@ -8,6 +8,10 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.BestChild
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.GoldilocksAC
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.OldAnchor
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.VoterFloor
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.RowSources
 
 public section
 
@@ -22,7 +26,8 @@ viable voter block tree (`proposal_at_voter_at`).
 The forms of `Compose/Service/Suffix` under the suffix service (`suffix_agree_of`,
 `old_child_ineligible_of`, `proposal_at_voter_of`) name only the proposer and the voter, at cuts up
 to the vote. They are applied to the prefix through the vote's time `d`, with the service through
-`min b d` and `2 f_d < n`; the genesis forms (`*_at`) and the seeded forms (`*_from`) share them. -/
+`min b d`; the genesis forms (`*_at`) and the seeded forms (`*_from`) share them. The genesis forms
+assume `FaultyFail`, for any quorum rule. -/
 
 namespace Consensus.Goldilocks.Compose.Growing
 
@@ -101,20 +106,18 @@ private theorem suffix_lift_from {ini} (hrun : Growing.GoldilocksRun proposer dg
     exact hflQ B hB (hQB.mono hsub)
 
 /-- The voter's `F` is below `Q`, every held descendant of `Q` is viable, and `0 < s`,
-from the old origins (the genesis case): every old origin of the prefix through the vote is
-below `Q` (`proposal_walk_passes_old_at`), giving the root bound (`vote_fcRoot_old_of`) and
-descendant viability (`vote_viable_of`). -/
-private theorem genesis_voter_facts [sp.toParams.fg.StockRule] {ini}
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+from the old origins (the genesis case): every row that the voter holds and that was signed while
+honest names a block below an old origin (`vote_row_sources_at`), below `Q`
+(`proposal_walk_passes_old_at`). -/
+private theorem genesis_voter_facts {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hsync : SleepyServiceBefore tr H ΔF b)
-    (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
+    (hF : FaultyFail tr H b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
     (hP : tr.ProposesAt p k P) (hPs : P.slot = s) {i : Nat}
     {ℓp : ACLabel (goldilocksNode sp)} {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)}
     {pay : Payload sp.n} (hc : tr.projAC.CallAt p i ℓp) (hcall : ℓp.call = .proposal)
     (hd : (AC.acProposal sp (tr.projAC.state p i) ℓp.frame (tr.time i)).2 = some (d, pay))
-    (hti : tr.time i = sp.ts s)
-    (hPQ : P.parent = some d.head.root) {y : Fin sp.n} {j : Nat} (hy : y ∈ H (tr.time j))
+    (hti : tr.time i = sp.ts s) {y : Fin sp.n} {j : Nat} (hy : y ∈ H (tr.time j))
     {ℓy : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
     (hcy : AC.CastAt tr.projAC y j ℓy e) (hes : e.msg.slot = s)
     (hib : tr.time i ≤ b) (hjb : tr.time j ≤ b)
@@ -124,69 +127,41 @@ private theorem genesis_voter_facts [sp.toParams.fg.StockRule] {ini}
       ∀ B ∈ (tr.state y j).fg.tree, Anc (tr.HonestBlocksAt H) d.head B →
         (tr.state y j).fg.IsViable B := by
   have hΔ := sp.toParams.hΔ
-  have hm := hrun.time_mono
   have h0 := hrun.time_nonneg j
-  have hsub := upTo_subset hrun h0
-  have hU := honestBlocksAt_coherent hrun hnc
-  have hjt : tr.time j ≤ sp.ts s + sp.Δ := hes ▸ (cast_head_fcRoot_at hrun hnc hy hcy).2
-  have hj1 : sp.ts s ≤ tr.time j := by
-    have h := (castAt_spec_at hrun hnc hy hcy).2.1
-    rw [hes] at h
-    exact (AC.ts_le_iff_le_slot sp (hrun.time_nonneg j) _).2 (by rw [← h])
-  have hij : tr.time i ≤ tr.time j := hti ▸ hj1
-  have hpj : p ∈ H (tr.time j) := hrun.antitone hjt hp
+  have hj : ∀ q < j, tr.time q ≤ tr.time j := fun _ h => hrun.time_mono h.le
   have hpi : p ∈ H (tr.time i) := hrun.antitone (by rw [hti]; linarith) hp
-  have hkt : tr.time k = sp.ts s := by
-    rw [hP.2.2, sp.slotTime_eq, hPs]; rfl
+  have hkt : tr.time k = sp.ts s := by rw [hP.2.2, sp.slotTime_eq, hPs]; rfl
+  have hs0 : 0 < s := hPs ▸ proposesAt_slot_pos hrun (by rwa [hkt, ← hti]) hP
   obtain ⟨hΦp, hΦpU⟩ := frameIn_at hrun hnc hpi hc
-  obtain ⟨hΦy, hΦyU⟩ := frameIn_at hrun hnc hy hcy.1
-  have hQt : d.head ∈ ℓp.frame.tree := (acProposal_start_anc_head hΦp hd).2 |> fun h =>
-    mem_of_anc_left h (acProposal_start_anc_head hΦp hd).1
-  have hQP := mem_upTo_of_frame hrun hpj hij hc hQt
-  have hst : (tr.upTo (tr.time j)).state y j = tr.state y j :=
-    Trace.upTo_state tr y fun k hk => hm hk.le
-  have hf := hB.two _ h0 hjb
-  have hold := proposal_walk_passes_old_at hrun hnc hsync hB hinv hpi hc hcall hd hti hib hKB hBK
-  have hold' : ∀ O, Compose.OldOrigin (tr.upTo (tr.time j)) (H (tr.time j)) s O →
-      Anc ((tr.upTo (tr.time j)).HonestBlocks (H (tr.time j))) O d.head := fun O hO =>
-    RunTrace.anc_upTo_of_right hrun.toLocalRun hnc h0 hQP (hold O (oldOrigin_of_upTo hrun hO))
-  have hP' : (tr.upTo (tr.time j)).ProposesAt p k P :=
-    ⟨(RunTrace.upTo_ownBlockAt tr).mpr ⟨hkt.trans_le hj1, hP.1⟩, hP.2.1, hP.2.2⟩
-  have hc' : (tr.upTo (tr.time j)).projAC.CallAt p i ℓp := by
-    rw [RunTrace.upTo_projAC]; exact (Trace.upTo_callAt_of_le tr.projAC hij).mpr hc
-  have hd' : (AC.acProposal sp ((tr.upTo (tr.time j)).projAC.state p i) ℓp.frame
-      (tr.time i)).2 = some (d, pay) := by
-    rw [RunTrace.upTo_projAC, projAC_upTo_state hrun hij]; exact hd
-  have hcy' : AC.CastAt (tr.upTo (tr.time j)).projAC y j ℓy e := by
-    rw [RunTrace.upTo_projAC]; exact AC.upTo_castAt.mpr ⟨le_rfl, hcy⟩
-  have hs0 : 0 < s := by
-    have := Compose.head_slot_lt (hrun.upTo h0) (hnc.upTo _) hpj hP' hPs hc' hd' hPQ
-    omega
-  have hPK : AC.CommitteeP K (tr.upTo (tr.time j)).projAC (H (tr.time j)) := by
-    rw [RunTrace.upTo_projAC]
-    exact AC.CommitteePAt.upTo hm hrun.antitone hKB.hP _
-  have hfK : 2 * (K.committee s ∩ (H (tr.time j))ᶜ).ncard < sp.committeeSize := by
-    obtain ⟨ht0, ht1⟩ := cast_time_at hrun hnc hy hcy
-    rw [hes] at ht0 ht1
-    have h := hBK.twoK s (tr.time j) (Nat.zero_le _) ht0 hjb (by linarith)
-    rwa [hKB.hsize] at h
-  have hyK : y ∈ K.committee s := by
-    rw [← hes]
-    exact (hKB.hGate _ h0 y hy j (fun k hk => hm hk.le) _).1
-      (mayVote_of_castAt_at hrun hnc hy hcy)
-  refine ⟨hs0, ?_, fun B hB hQB => ?_⟩
-  · rcases Compose.vote_fcRoot_old_of (hrun.upTo h0) (hnc.upTo _) hf hs0 hy hcy' hes
-      K hPK hKB.hsize hfK hyK
-      with hg | ⟨O, hO, hfO⟩
-    · exact honestAt_genesis_root_anc hrun hU (hΦyU hΦy.rooted.1) hg (hΦpU hQt)
-    · exact Anc.mono hsub (hfO.trans (hold' O hO))
-  · have hBP : B ∈ (tr.upTo (tr.time j)).HonestBlocks (H (tr.time j)) :=
-      ⟨y, hy, j, by rw [hst]; exact hB⟩
-    have h := Compose.vote_viable_of (hrun.upTo h0) (hnc.upTo _) hf hs0 hy hcy' hes
-      (by rw [hst]; exact hB) (fun O hO =>
-        (hold' O hO).trans (RunTrace.anc_upTo_of_right hrun.toLocalRun hnc h0 hBP hQB))
-      K hPK hKB.hsize hfK hyK
-    rwa [hst] at h
+  obtain ⟨hstart, hsQ⟩ := acProposal_start_anc_head hΦp hd
+  have hQU := hΦpU (mem_of_anc_left hsQ hstart)
+  have hold := proposal_walk_passes_old_at hrun hnc hsync hinv hpi hc hcall hd hti hib hKB hBK
+  have facts := SleepyKernel.historical_facts hrun hnc hF
+  have cache := facts.cache_rows h0 hjb hj hy
+  -- every row signed while honest names a block below `Q`
+  have key : ∀ Z ∈ (tr.state y j).fg.tree, ∀ a ∈ Z.fgPayload,
+      (∃ q < j, tr.SignAt a.val q a ∧ a.val ∈ H (tr.time q)) →
+      ∀ E ∈ (tr.state y j).fg.tree, E.root = a.T → Anc (tr.HonestBlocksAt H) E d.head := by
+    intro Z hZ a ha hs E hE hEr
+    obtain ⟨s', rfl⟩ : ∃ s', s = s' + 1 := ⟨s - 1, by omega⟩
+    obtain ⟨D, hD, hED, hg | ⟨C, m, hC, hm, hDC⟩⟩ :=
+      vote_row_sources_at hrun hnc hF hKB hBK hy hcy hes hjb Z hZ a ha hs E hE hEr
+    · exact hED.trans (honestAt_genesis_root_anc hrun facts.coherent hD hg hQU)
+    · have ht := (cast_head_fcRoot_at hrun hnc hy hcy).2
+      rw [hes] at ht
+      have hsj : sp.slot (tr.time j) = s' + 1 :=
+        (castAt_spec_at hrun hnc hy hcy).2.1.symm.trans hes
+      rcases SleepyKernel.origin_before_cases hrun ht hsj.le hC with hO | ⟨h, -⟩
+      · exact hED.trans (hDC.trans (hold C hO))
+      · omega
+  refine ⟨hs0, ?_, fun B hB hQB => SleepyKernel.held_viable_of_rows facts h0 hjb hj hy _ cache
+    (SleepyKernel.left_rows hrun hnc hF h0 hjb hj hy) hB
+    fun Z hZ a ha hs E hE hEr => (key Z hZ a ha hs E hE hEr).trans hQB⟩
+  have hFt := (facts.store.cache y j _ h0 hjb hj hy).1
+  rw [frame_of_projAC_at hrun hy hcy.1]
+  rcases cache (tr.state y j).fg.F (Or.inr rfl) with hg | ⟨Z, hZ, a, ha, hs, haT⟩
+  · exact honestAt_genesis_root_anc hrun facts.coherent (mem_honestBlocksAt hrun hy hFt) hg hQU
+  · exact key Z hZ a ha hs _ hFt haT.symm
 
 /-- The genesis start of the catch-up: `0 + 0 ≤ t_{s−1}` for `s > 0`. -/
 private theorem genesis_start {s : Nat} (hs0 : 0 < s) : (0 : Time) + 0 ≤ sp.ts ((s : Int) - 1) := by
@@ -246,10 +221,10 @@ theorem suffix_agree_from {ini} (hrun : Growing.GoldilocksRun proposer dg H tr i
 every block `X` from the pivot `D` to `Q` at or above the voter's anchor, the proposer's best child
 is the voter's best child. The proposer is honest at `t_s + Δ` (the hold), the voter at its
 vote. -/
-theorem suffix_agree_at [sp.toParams.fg.StockRule] {ini}
+theorem suffix_agree_at {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr)
-    {b : Time} (hsync : SleepyServiceBefore tr H ΔF b) (hB : SleepyBoundsFrom tr H 0 b)
+    {b : Time} (hsync : SleepyServiceBefore tr H ΔF b) (hF : FaultyFail tr H b)
     (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
     (hP : tr.ProposesAt p k P) (hPs : P.slot = s) {i : Nat}
@@ -279,8 +254,8 @@ theorem suffix_agree_at [sp.toParams.fg.StockRule] {ini}
           {B | B ∈ ℓy.frame.viableTree (AC.voterBlockTree sp e.readPoint ℓy.frame s) ∧
             B.parent = some X.root ∧ AC.headEligible sp ℓy.frame (tr.time j)
               (AC.mergedVoteView sp e.readPoint ℓy.frame s) ((s : Int) - 1) B} C := by
-  obtain ⟨hs0, hfcQ, hflQ⟩ := genesis_voter_facts hrun hnc hsync hB hinv hp hP hPs hc hcall hd
-    hti hPQ hy hcy hes hib hjb hKB hBK
+  obtain ⟨hs0, hfcQ, hflQ⟩ := genesis_voter_facts hrun hnc hsync hF hinv hp hP hPs hc hcall hd
+    hti hy hcy hes hib hjb hKB hBK
   exact suffix_agree_from hrun hnc (hsync.toFrom hrun) hp hP hPs hc hcall hd hti hPQ hsD hDQ hviab
     hy hcy hes hdeadline hib hjb (genesis_start hs0) hfcQ hflQ
 
@@ -321,10 +296,10 @@ theorem old_child_ineligible_from {ini} (hrun : Growing.GoldilocksRun proposer d
 
 /-- **No old child of `Q` is eligible at the voter** under growing faults (the form from
 `a = κ = 0`, with the old origins; the proposer honest at `t_s + Δ`, the voter at its vote). -/
-theorem old_child_ineligible_at [sp.toParams.fg.StockRule] {ini}
+theorem old_child_ineligible_at {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hsync : SleepyServiceBefore tr H ΔF b)
-    (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
+    (hF : FaultyFail tr H b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
     (hP : tr.ProposesAt p k P) (hPs : P.slot = s) {i : Nat}
     {ℓp : ACLabel (goldilocksNode sp)} {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)}
@@ -345,8 +320,8 @@ theorem old_child_ineligible_at [sp.toParams.fg.StockRule] {ini}
     (hBK : CommitteeBoundsFrom tr H K 0 b) :
     ¬ AC.headEligible sp ℓy.frame (tr.time j)
       (AC.mergedVoteView sp e.readPoint ℓy.frame s) ((s : Int) - 1) B := by
-  obtain ⟨hs0, hfcQ, hflQ⟩ := genesis_voter_facts hrun hnc hsync hB hinv hp hP hPs hc hcall hd
-    hti hPQ hy hcy hes hib hjb hKB hBK
+  obtain ⟨hs0, hfcQ, hflQ⟩ := genesis_voter_facts hrun hnc hsync hF hinv hp hP hPs hc hcall hd
+    hti hy hcy hes hib hjb hKB hBK
   exact old_child_ineligible_from hrun hnc (hsync.toFrom hrun) hp hP hPs hc hcall hd hti hPQ hDQ
     hviab hy hcy hes hdeadline hib hjb (genesis_start hs0) hfcQ hflQ hBv hBQ hBs
 
@@ -378,10 +353,10 @@ theorem proposal_at_voter_from {ini} (hrun : Growing.GoldilocksRun proposer dg H
 
 /-- **`P` is in the voter's viable voter block tree** under growing faults (the form from
 `a = κ = 0`, with the old origins; the proposer honest at `t_s + Δ`, the voter at its vote). -/
-theorem proposal_at_voter_at [sp.toParams.fg.StockRule] {ini}
+theorem proposal_at_voter_at {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hsync : SleepyServiceBefore tr H ΔF b)
-    (hB : SleepyBoundsFrom tr H 0 b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
+    (hF : FaultyFail tr H b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
     (hP : tr.ProposesAt p k P) (hPs : P.slot = s) {i : Nat}
     {ℓp : ACLabel (goldilocksNode sp)} {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)}
@@ -395,8 +370,8 @@ theorem proposal_at_voter_at [sp.toParams.fg.StockRule] {ini}
     {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
     (hBK : CommitteeBoundsFrom tr H K 0 b) :
     P ∈ ℓy.frame.viableTree (AC.voterBlockTree sp e.readPoint ℓy.frame s) := by
-  obtain ⟨hs0, hfcQ, hflQ⟩ := genesis_voter_facts hrun hnc hsync hB hinv hp hP hPs hc hcall hd
-    hti hPQ hy hcy hes hib hjb hKB hBK
+  obtain ⟨hs0, hfcQ, hflQ⟩ := genesis_voter_facts hrun hnc hsync hF hinv hp hP hPs hc hcall hd
+    hti hy hcy hes hib hjb hKB hBK
   exact proposal_at_voter_from hrun hnc (hsync.toFrom hrun) hp hP hPs hc hd hti hPQ hy hcy hes
     hjb (genesis_start hs0) hfcQ hflQ
 

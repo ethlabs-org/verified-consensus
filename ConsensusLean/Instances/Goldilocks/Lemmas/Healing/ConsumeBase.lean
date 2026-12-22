@@ -34,17 +34,17 @@ variable {sp : ACParams}
 
 /-! ## Blocks -/
 
-/-- **An honest proposal is accepted by its proposer at its cut**, so it is held after it: for any
-AC, from the proposer's AC start `ini p` at which the AC meets the requirements. -/
-theorem accept_of_proposesAt_from {P : Params} {A : NodeAC P}
+/-- **An honest node accepts its own block at its cut**, so it is held after it: for any AC, from
+the node's AC start `ini p` at which the AC meets the requirements. -/
+theorem accept_of_ownBlockAt_from {P : Params} {A : NodeAC P}
     {dg : Digest (List (FG.Att P.n)) A.Payload} {H : Set (Fin P.n)} {sg : A.Msg → Fin P.n}
     {tr : RunTrace A} {proposer : Nat → Fin P.n} {ini : Fin P.n → A.State}
     (h : Node.LocalRun proposer dg H sg tr ini)
     (hroot : (P.genesisBlock A.genesisPayload).RootOk dg) (hnc : Compose.NoCollRun dg tr)
     {p : Fin P.n} (hp : p ∈ H) (hq : ({ A with initial := ini p } : NodeAC P).Requirements)
-    {k : Nat} {W : A.Blk} (hW : tr.ProposesAt p k W) :
+    {k : Nat} {W : A.Blk} (hW : tr.OwnBlockAt p k W) :
     tr.AcceptAt p k W ∧ W ∈ (tr.state p (k + 1)).fg.tree ∧ tr.post k = tr.state p (k + 1) := by
-  obtain ⟨⟨⟨acc, hc⟩, hpos⟩, -, -⟩ := hW
+  obtain ⟨⟨acc, hc⟩, hpos⟩ := hW
   rcases Compose.blockCall_cases h hp hc with hg |
     ⟨j, x, fgDue, rfl, hg, hpr, d, p', hdp, rfl, -, -, -, -⟩
   · exact absurd (by simpa using (hg.2.1 0 (List.length_pos_iff.2 hg.1)).2.2.2.1) hpos
@@ -57,6 +57,18 @@ theorem accept_of_proposesAt_from {P : Params} {A : NodeAC P}
   rw [tr.state_succ_of_call hc, (Goldilocks.Store.tree_grows _ _ _ _
     (Compose.fg_reachable h hp _)).1 _ _ hlaw.2.1]
   exact Set.mem_insert _ _
+
+/-- **An honest proposal is accepted by its proposer at its cut**, so it is held after it: for any
+AC, from the proposer's AC start `ini p` at which the AC meets the requirements. -/
+theorem accept_of_proposesAt_from {P : Params} {A : NodeAC P}
+    {dg : Digest (List (FG.Att P.n)) A.Payload} {H : Set (Fin P.n)} {sg : A.Msg → Fin P.n}
+    {tr : RunTrace A} {proposer : Nat → Fin P.n} {ini : Fin P.n → A.State}
+    (h : Node.LocalRun proposer dg H sg tr ini)
+    (hroot : (P.genesisBlock A.genesisPayload).RootOk dg) (hnc : Compose.NoCollRun dg tr)
+    {p : Fin P.n} (hp : p ∈ H) (hq : ({ A with initial := ini p } : NodeAC P).Requirements)
+    {k : Nat} {W : A.Blk} (hW : tr.ProposesAt p k W) :
+    tr.AcceptAt p k W ∧ W ∈ (tr.state p (k + 1)).fg.tree ∧ tr.post k = tr.state p (k + 1) :=
+  accept_of_ownBlockAt_from h hroot hnc hp hq hW.1
 
 /-- **An honest proposal is accepted by its proposer at its cut** (`accept_of_proposesAt_from`
 at the Goldilocks requirements from the run's starts). -/

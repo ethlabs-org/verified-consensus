@@ -27,10 +27,8 @@ counted vote is sent, and its head accepted, by a node honest at that cut, after
 (`carry_of_post_gst_senders_at`).
 
 An acceptance of a head above a high origin is after the snapshot cut `c_z`
-(`cutZ_lt_of_anc_at`), which needs the holder honest at the later of the acceptance and `c_z`:
-the first carry's writer is honest at its write and at `c_z` (`HighOrigin`); a later carry's
-voter casts its vote of label `m > j` after `c_z`, so its acceptance before the vote is read
-there. A genesis head is excluded by the height of a high origin (`not_genesis_above_at`). -/
+(`cutZ_lt_of_anc_at`): `H_z` covers what the acceptor held while it was honest. A genesis head is
+excluded by the height of a high origin (`not_genesis_above_at`). -/
 
 namespace Consensus.Goldilocks.Healing.Growing.KernelProof
 
@@ -43,16 +41,15 @@ variable {sp : ACParams}
 variable {hold : Time}
 
 /-- **An acceptance of a head above a high origin is after GST**, for an acceptor honest
-at the later of its acceptance and `c_z`. -/
+at its acceptance. -/
 private theorem gst_le_acceptance {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x : Fin sp.n} {i j : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}
     (ho : HighOrigin tr H g x i j B) {w : Fin sp.n} {c : Nat}
-    (hw : w ∈ H (max (tr.time c) (cutZ sp.toParams g)))
+    (hwc : w ∈ H (tr.time c))
     {W : AC.Blk sp.n (List (FG.Att sp.n))} (hacc : tr.projAC.AcceptAt w c W)
     (hBW : Anc (tr.HonestBlocksAt H) B W) : g ≤ tr.time c := by
   have hrun := hp.run
-  have hwc := hrun.antitone (le_max_left _ _) hw
   have hac := Compose.Growing.goldilocks_ac_projection_from hrun hp.noColl
   obtain ⟨ellC, hcC, heC⟩ := hacc
   have hrC := hac.localRun.upTo (hrun.time_nonneg c)
@@ -60,7 +57,7 @@ private theorem gst_le_acceptance {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
   have hWc : W ∈ (tr.state w c).fg.tree :=
     (frame_tree_subset_at hrun hp.noColl hwc hcC).2
       ((AC.accept_new sp hrC hwc ⟨ellC, hcC', heC⟩).1 ellC hcC')
-  have := ProposalImpl.cutZ_lt_of_anc_at hp ho hw hWc hBW
+  have := ProposalImpl.cutZ_lt_of_anc_at hp ho hwc hWc hBW
   linarith [ProtocolBlocks.lt_cutZ sp g, AC.le_gbar g, sp.toParams.hΔ]
 
 /-- A high origin's counted votes reach a next-slot honest cast without Catch. -/
@@ -96,11 +93,7 @@ theorem first_carry_of_finalized_anc_at
   refine ⟨hvs, ⟨x, k', hxk, hsend, hk1, hk2⟩, Hv, hHvr, hF.trans hBHv, ?_⟩
   rcases hacc with hg | ⟨q, hxq, haq, hqt⟩
   · exact (hp.not_genesis_above_at ho hHvU hBHv hg).elim
-  have hxmax : x ∈ H (max (tr.time q) (cutZ sp.toParams g)) := by
-    rcases le_total (tr.time q) (cutZ sp.toParams g) with h | h
-    · rw [max_eq_right h]; exact hrun.antitone (le_max_left _ _) ho.1
-    · rw [max_eq_left h]; exact hxq
-  exact ⟨x, q, hxq, haq, gst_le_acceptance hp ho hxmax haq hBHv, hqt⟩
+  exact ⟨x, q, hxq, haq, gst_le_acceptance hp ho hxq haq hBHv, hqt⟩
 
 /-- Earlier honest votes extending a high origin reach a later cast without Catch. -/
 theorem later_carry_of_finalized_anc_at
@@ -156,17 +149,14 @@ theorem later_carry_of_finalized_anc_at
       clear * - hzs hvs; omega)
   refine ⟨hvs, ⟨z, q, hzq, ⟨ellq, hcq, Or.inl ⟨e', he', rfl⟩⟩, hmq, hqt'⟩, Hd, hHdr,
     hF.trans hBHv, ?_⟩
-  -- the voter accepted its head before its cast, which is after `c_z`
-  have hZq : cutZ sp.toParams g ≤ tr.time q := hZj.trans (hjm'.trans hmq)
   have hcq'' := (Trace.upTo_callAt tr.projAC).mpr (And.intro le_rfl hcq)
   rcases Compose.frame_anc_acceptedU hrq.toU hzq q ellq hcq'' Hd hHd Hd .refl with hg |
       ⟨c, hcq₀, hacc⟩
   · exact (hp.not_genesis_above_at ho hHdU hBHv hg).elim
   obtain ⟨-, hacc⟩ := (ACTrace.upTo_acceptAt).mp hacc
   have hct : tr.time c ≤ tr.time q := hm hcq₀
-  have hzmax : z ∈ H (max (tr.time c) (cutZ sp.toParams g)) :=
-    hrun.antitone (max_le hct hZq) hzq
-  exact ⟨z, c, hrun.antitone hct hzq, hacc, gst_le_acceptance hp ho hzmax hacc hBHv,
+  have hzc := hrun.antitone hct hzq
+  exact ⟨z, c, hzc, hacc, gst_le_acceptance hp ho hzc hacc hBHv,
     hct.trans_lt hqt'⟩
 
 end Consensus.Goldilocks.Healing.Growing.KernelProof
