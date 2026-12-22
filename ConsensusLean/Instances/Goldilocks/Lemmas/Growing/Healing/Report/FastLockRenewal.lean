@@ -24,7 +24,6 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.RegularT
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ConsumeBase
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Rows
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGChain.QuorumMargin
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
 
 public section
@@ -43,13 +42,12 @@ variable {hold : Time}
 
 /-- The later-slot update selects above a block extended by every honest slot vote,
 when the block lies above the honest finalized tips. -/
-theorem update_result_extends_of_finalized_at [sp.toParams.fg.StockRule] {K : AC.CommitteeDict sp.n}
+theorem update_result_extends_of_finalized_at {K : AC.CommitteeDict sp.n}
     {lo hi : Time}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time} (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartUpTo tr H (gbar g) b)
     {s : Nat} (hm : gbar g + 4 * sp.Δ ≤ sp.ts (s + 1 : Nat))
     (hjoin : ∀ x, x ∈ H (sp.ts (s + 1 : Nat) + sp.Δ) →
@@ -71,7 +69,7 @@ theorem update_result_extends_of_finalized_at [sp.toParams.fg.StockRule] {K : AC
   have hΔ := sp.toParams.hΔ
   have hk0 := hrun.time_nonneg k
   have htime : tr.time k = sp.ts (s + 1 : Nat) + 6 * sp.Δ := hu.2.2.1
-  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hf hcatch hk0 hkb
+  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hcatch hk0 hkb
   have hr := hS.run.localRun
   have hsub := Compose.Growing.upTo_subset hrun hk0
   have hu' : AC.UpdateAt (tr.projAC.upTo (tr.time k)) y k (s + 1) ell :=
@@ -136,7 +134,7 @@ theorem update_result_extends_of_finalized_at [sp.toParams.fg.StockRule] {K : AC
     rw [hst]
     exact (receipt _ hvH q e he (AC.state_pool_slotU sp hr.toU hS.run.vstart hy k (s + 1) _ hv)).2
   have hdl1 : sp.ts (s + 1 : Nat) + sp.Δ ≤ tr.time k := by rw [htime]; linarith
-  have hS0 := hK.healthy_base_before_at hrun hnc hsvc hawake hf hcatch
+  have hS0 := hK.healthy_base_before_at hrun hnc hsvc hawake hcatch
     (show 0 ≤ sp.ts (s + 1 : Nat) + sp.Δ by linarith [AC.gbar_nonneg g]) (hdl1.trans hkb)
   have hvotes := honest_votes_of_joined_before_at hS0 (by linarith) hjoin
   have hH : K.committee (s + 1) ∩ H (tr.time k) ⊆
@@ -162,14 +160,13 @@ theorem update_result_extends_of_finalized_at [sp.toParams.fg.StockRule] {K : AC
   exact ⟨C, hconf, hPC.mono hsub, D, hfs, hPD.mono hsub⟩
 
 /-- Every stored label at the later-slot update is compatible with the common vote floor. -/
-theorem update_locks_compatible_of_finalized_at [sp.toParams.fg.StockRule]
+theorem update_locks_compatible_of_finalized_at
     {K : AC.CommitteeDict sp.n}
     {lo hi : Time}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time} (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartUpTo tr H (gbar g) b)
     {s : Nat} (hm : gbar g + 4 * sp.Δ ≤ sp.ts (s + 1 : Nat)) (hlo : lo ≤ sp.ts (s + 1 : Nat))
     (hjoin : ∀ x, x ∈ H (sp.ts (s + 1 : Nat) + sp.Δ) →
@@ -195,7 +192,7 @@ theorem update_locks_compatible_of_finalized_at [sp.toParams.fg.StockRule]
   have htime : tr.time k = sp.ts (s + 1 : Nat) + 6 * sp.Δ := hu.2.2.1
   have hgu : gbar g ≤ sp.ts (s + 1 : Nat) := by linarith
   have hU := Compose.Growing.honest_blocks_coherent hrun hnc
-  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hf hcatch hk0 hkb
+  have hS := hK.healthy_base_before_at hrun hnc hsvc hawake hcatch hk0 hkb
   have hr := hS.run.localRun
   have hsub := Compose.Growing.upTo_subset hrun hk0
   have hst := Trace.upTo_state tr.projAC y (d := tr.time k) (i := k) (fun q hq => hmono hq.le)
@@ -222,7 +219,7 @@ theorem update_locks_compatible_of_finalized_at [sp.toParams.fg.StockRule]
       rw [hslot2, show ((s + 2 : Nat) : Int) - 1 = ((s + 1 : Nat) : Int) by omega]
       exact (noRestartUpTo_iff.mp hnr x q (hrun.antitone hqt hx) (Compose.projAC_restartAt.mp hqs)
         (hqt.trans (hT2.trans hkb))).trans hgu
-    have hS2 := hK.healthy_base_before_at hrun hnc hsvc hawake hf hcatch
+    have hS2 := hK.healthy_base_before_at hrun hnc hsvc hawake hcatch
       (show 0 ≤ sp.ts (s + 2 : Nat) + sp.Δ by linarith [AC.gbar_nonneg g]) (hT2.trans hkb)
     obtain ⟨j, ellj, R, hb, hjs, hjt⟩ := honest_vote_branches_of_joined_before_at hS2
       (by linarith) hjn y (hrun.antitone hT2 hy)
@@ -236,7 +233,7 @@ theorem update_locks_compatible_of_finalized_at [sp.toParams.fg.StockRule]
     have hj0 := hrun.time_nonneg j
     have hjb := (hmono hjk.le).trans hkb
     have hyj := hrun.antitone (hmono hjk.le) hy
-    have hSj := hK.healthy_base_before_at hrun hnc hsvc hawake hf hcatch hj0 hjb
+    have hSj := hK.healthy_base_before_at hrun hnc hsvc hawake hcatch hj0 hjb
     have hrj := hSj.run.localRun
     have hb' : AC.VoteBranchAt (tr.projAC.upTo (tr.time j)) y j ellj R :=
       (voteBranchAt_upTo_iff hmono).2 ⟨le_rfl, hb⟩
@@ -260,7 +257,7 @@ theorem update_locks_compatible_of_finalized_at [sp.toParams.fg.StockRule]
     have hFP : Anc (tr.HonestBlocksAt H) (tr.state y j).fg.F P :=
       hfin y j hyj (by linarith) ((hmono hjk.le).trans hkhi) hjb
     have hdl1 : sp.ts (s + 1 : Nat) + sp.Δ ≤ tr.time j := by linarith
-    have hS0 := hK.healthy_base_before_at hrun hnc hsvc hawake hf hcatch
+    have hS0 := hK.healthy_base_before_at hrun hnc hsvc hawake hcatch
       (show 0 ≤ sp.ts (s + 1 : Nat) + sp.Δ by linarith [AC.gbar_nonneg g]) (hdl1.trans hjb)
     have hvotes := honest_votes_of_joined_before_at hS0 hgu hjoin
     have hlate : sp.ts (s + 1 : Nat) + 2 * sp.Δ ≤ (tr.projAC.upTo (tr.time j)).time j := by
@@ -350,7 +347,7 @@ theorem update_locks_compatible_of_finalized_at [sp.toParams.fg.StockRule]
       omega
     rw [hls] at hup hC hrt
     have hup' := (AC.upTo_updateAt hrun.time_mono).mp hup |>.2
-    obtain ⟨C', hconf, hPC', -⟩ := update_result_extends_of_finalized_at hrun hnc hsvc hawake hf
+    obtain ⟨C', hconf, hPC', -⟩ := update_result_extends_of_finalized_at hrun hnc hsvc hawake
       hcatch hnr hm hjoin hfin hPg hext (hrun.antitone hmr hy) hup' (by linarith)
       (hmr.trans hkhi) (hmr.trans hkb) hK
     have hsr := Trace.upTo_state tr.projAC y (d := tr.time k) (i := r)
@@ -425,13 +422,12 @@ theorem fast_update_of_compatible_locks_at
 
 /-- When finality stays below `P` and both vote batches extend it, the update writes a fast
 lock extending `P`. The first batch supplies the fast selection; both rule out lock vetoes. -/
-theorem fast_update_of_finalized_at [sp.toParams.fg.StockRule] {K : AC.CommitteeDict sp.n}
+theorem fast_update_of_finalized_at {K : AC.CommitteeDict sp.n}
     {lo hi : Time}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) {g ΔF b : Time} (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartUpTo tr H (gbar g) b)
     {s : Nat} (hm : gbar g + 4 * sp.Δ ≤ sp.ts (s + 1 : Nat)) (hlo : lo ≤ sp.ts (s + 1 : Nat))
     (hjoin : ∀ x, x ∈ H (sp.ts (s + 1 : Nat) + sp.Δ) →
@@ -451,8 +447,8 @@ theorem fast_update_of_finalized_at [sp.toParams.fg.StockRule] {K : AC.Committee
     have ht : tr.time k = sp.ts (s + 1 : Nat) + 6 * sp.Δ := hu.2.2.1
     linarith [sp.toParams.hΔ]
   obtain ⟨C, hconf, hPC, D, hfast, hPD⟩ := update_result_extends_of_finalized_at
-    hrun hnc hsvc hawake hf hcatch hnr hm hjoin hfin hPg hext hy hu hklo hkhi hkb hK
-  have hlocks := update_locks_compatible_of_finalized_at hrun hnc hsvc hawake hf hcatch hnr
+    hrun hnc hsvc hawake hcatch hnr hm hjoin hfin hPg hext hy hu hklo hkhi hkb hK
+  have hlocks := update_locks_compatible_of_finalized_at hrun hnc hsvc hawake hcatch hnr
     hm hlo hjoin hfin hPg hext hext₁ hy hu hkhi hkb hK
   have hFP : Anc (tr.HonestBlocksAt H) ell.frame.F P := by
     rw [Compose.Growing.frame_of_projAC_at hrun hy hu.1, Node.frame_eq, Store.toFrame_F]
@@ -521,7 +517,7 @@ theorem fastFloor_step_at
   exact h
 
 /-- A fresh fast lock remains a candidate while its two-slot lifetime lasts. -/
-theorem toFG_candidate_of_viable_head_at [sp.toParams.fg.StockRule] {K : AC.CommitteeDict sp.n}
+theorem toFG_candidate_of_viable_head_at {K : AC.CommitteeDict sp.n}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) {g b : Time}
@@ -649,7 +645,7 @@ theorem toFG_candidate_of_viable_head_at [sp.toParams.fg.StockRule] {K : AC.Comm
 
 /-- A unanimous warm proposal supplies candidates throughout the P-U window after its update.
 The primed witness and later-head induction are used directly, without a stock window. -/
-theorem toFG_candidate_pre_within_primed_at' [sp.toParams.fg.StockRule] {K : AC.CommitteeDict sp.n}
+theorem toFG_candidate_pre_within_primed_at' {K : AC.CommitteeDict sp.n}
     {g ΔF b hi : Time} {s₀ u M : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) hi M isTop J)
@@ -657,7 +653,7 @@ theorem toFG_candidate_pre_within_primed_at' [sp.toParams.fg.StockRule] {K : AC.
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀) (hwarm : s₀ + 2 * sp.k ≤ u) (hhib : hi ≤ b)
     {z : Fin sp.n} (hz : z ∈ H (sp.ts u + sp.Δ)) (hdes : z = proposer u)
@@ -700,8 +696,7 @@ theorem toFG_candidate_pre_within_primed_at' [sp.toParams.fg.StockRule] {K : AC.
     simpa only [sp.slotTime_eq, hPs, ACParams.ts] using hP.2.2
   have hzp : z ∈ H (sp.ts u) := hrun.antitone (by linarith) hz
   have hpbound := KernelProof.proposal_window_witness hrun hnc hframe hzp hdes hP hPs
-    hsu (by linarith [hstep u]) (sp.toParams.fg.faults_lt_quorum_margin
-      (hf _ (by rw [← htp]; exact hrun.time_nonneg kP) (by linarith [hstep u])))
+    hsu (by linarith [hstep u]) hf (by linarith [hstep u])
   have hzk : z ∈ H (tr.time kP) := htp ▸ hzp
   have hp := hrun.upTo (hrun.time_nonneg kP)
   have hp' : (tr.upTo (tr.time kP)).ProposesAt z kP P :=
@@ -716,7 +711,7 @@ theorem toFG_candidate_pre_within_primed_at' [sp.toParams.fg.StockRule] {K : AC.
   have hPpa := (AC.accept_new sp hra.localRun hzpa ⟨ella, hca', hea⟩).1 ella hca'
   rw [Compose.Growing.frame_of_projAC_at hrun hzpa ((Trace.upTo_callAt _).mp hca').2,
     Node.frame_eq, Store.toFrame_tree] at hPpa
-  have hwit := Healing.windowWitness_of_frameWindow hrun hnc hframe hzpa hPpa.1 hpbound
+  have hwit := Healing.windowWitness_of_frameWindow hrun hnc hframe hf hhib hzpa hPpa.1 hpbound
   let Viable := fun r j (_ : AC.Blk sp.n (List (FG.Att sp.n))) =>
     (∀ x k e, x ∈ H (tr.time k) → AC.VoteAt tr.projAC x k e → e.msg.slot = r + 1 →
       tr.time k ≤ tr.time i → AC.VoteExtends (tr.HonestBlocksAt H) e.msg P) ∧
@@ -755,9 +750,7 @@ theorem toFG_candidate_pre_within_primed_at' [sp.toParams.fg.StockRule] {K : AC.
       tr.time q ≤ b → Anc (tr.HonestBlocksAt H) (tr.state x q).fg.F P := by
     intro x q hx hqlo hqhi hqb
     exact hframe.finalized_below_descendant_at hrun hnc hx hy₀ hzpa
-      (sp.toParams.fg.faults_lt_quorum_margin
-        (hf _ (le_max_of_le_left (hrun.time_nonneg q))
-          (max_le hqb (by rw [ht₀]; linarith [hstep u])))) hqlo hqhi hPpa.1 hpbound hP₀ .refl
+      hf hqb (by rw [ht₀]; linarith [hstep u]) hqlo hqhi hPpa.1 hpbound hP₀ .refl
   obtain ⟨j, D, CV, hfu, hPD⟩ : ∃ j D CV, AC.FastUpdateAt tr.projAC y j r D CV ∧
       Anc (tr.HonestBlocksAt H) P D := by
     rcases Nat.eq_or_lt_of_le hur with rfl | hlt
@@ -773,7 +766,7 @@ theorem toFG_candidate_pre_within_primed_at' [sp.toParams.fg.StockRule] {K : AC.
       hrun hnr hm (by omega : s₀ + 1 ≤ s + 1) (y := w) hw
     have hnr' : NoRestartUpTo tr H (gbar g) b :=
       noRestartUpTo_iff.mpr (fun w k hw hr _ => hnr w k hw hr)
-    exact ⟨j, fast_update_of_finalized_at hrun hnc hsvc hawake hf hcatch hnr'
+    exact ⟨j, fast_update_of_finalized_at hrun hnc hsvc hawake hcatch hnr'
       (by linarith) hsr hjoinr hfin hPg (hext (s + 1) (by omega) (by omega))
       (hext (s + 2) (by omega) (by omega)) hyj hu (by rw [hjt]; linarith)
       (by rw [hjt]; linarith) hK⟩
@@ -805,8 +798,7 @@ theorem toFG_candidate_pre_within_primed_at' [sp.toParams.fg.StockRule] {K : AC.
     obtain ⟨hFP, hvP⟩ := hwit.held y k hyk
       (by have := hrun.time_mono hjk; rw [hjt] at this
           have := hts (show s₀ ≤ r by omega); linarith)
-      (hkt.trans hhi) (sp.toParams.fg.faults_lt_quorum_margin
-        (hf _ (hrun.time_nonneg k) (hkt.trans hib))) hPk'
+      (hkt.trans hhi) hPk'
     have hFPs := store_anc_of_honest_anc_at hrun hnc (hrun.time_nonneg k)
       (fun q hq => hrun.time_mono hq.le) hyk hFP hPk'
     have hPt : P ∈ (Node.frame (tr.state y k)).tree := by

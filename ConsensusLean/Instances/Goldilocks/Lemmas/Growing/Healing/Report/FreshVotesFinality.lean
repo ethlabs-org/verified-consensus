@@ -215,14 +215,14 @@ theorem fcRoot_anc_head_at_cast_atWith
 end Selected
 
 /-- A primed viable witness puts a separate finalized observation below every viable head. -/
-theorem finalized_anc_head_at_cast_at [sp.toParams.fg.StockRule] {lo hi : Time} {M : Nat}
+theorem finalized_anc_head_at_cast_at {lo hi : Time} {M : Nat}
     {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H lo hi M isTop J)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr)
     {z y : Fin sp.n} {c i : Nat}
     (hz : z ∈ H (tr.time c)) (hy : y ∈ H (tr.time i))
-    (hf : (H (max (tr.time c) (tr.time i)))ᶜ.ncard < 2 * sp.toParams.fg.q - sp.n)
+    {b : Time} (hf : CertsAgree tr H b) (hcb : tr.time c ≤ b) (hib : tr.time i ≤ b)
     (hclo : lo ≤ tr.time c) (hchi : tr.time c ≤ hi)
     (hilo : lo ≤ tr.time i) (hihi : tr.time i ≤ hi)
     {ell : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
@@ -251,7 +251,7 @@ theorem finalized_anc_head_at_cast_at [sp.toParams.fg.StockRule] {lo hi : Time} 
       rw [Compose.Growing.frame_of_projAC_at hrun hy hc.1, Node.frame_eq,
         Store.toFrame_viableHeads] at hv
       exact hv.1
-    have hFQ := hframe.finalized_below_descendant_at hrun hnc hz hy hy hf hclo hchi
+    have hFQ := hframe.finalized_below_descendant_at hrun hnc hz hy hy hf hcb hib hclo hchi
       hQt hwit hQt .refl
     have hFt := AC.frame_mem_of_between sp hac.localRun.coherent hPhi.1 hPhi.2
       (hPhi.1.viableHeads_subset hQ) hFQ
@@ -270,14 +270,14 @@ theorem finalized_anc_head_at_cast_at [sp.toParams.fg.StockRule] {lo hi : Time} 
     (ProtocolBlocks.Frame.anc_tree_of_anc_U hac.localRun.coherent hPhi.1 hPhi.2 hat haF hFt))
 
 /-- The primed frame root is F, so a separate root observation uses finalized ancestry. -/
-theorem fcRoot_anc_head_at_cast_at [sp.toParams.fg.StockRule] {lo hi : Time} {M : Nat}
+theorem fcRoot_anc_head_at_cast_at {lo hi : Time} {M : Nat}
     {isTop : Prop} {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H lo hi M isTop J)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr)
     {z y : Fin sp.n} {c i : Nat}
     (hz : z ∈ H (tr.time c)) (hy : y ∈ H (tr.time i))
-    (hf : (H (max (tr.time c) (tr.time i)))ᶜ.ncard < 2 * sp.toParams.fg.q - sp.n)
+    {b : Time} (hf : CertsAgree tr H b) (hcb : tr.time c ≤ b) (hib : tr.time i ≤ b)
     (hclo : lo ≤ tr.time c) (hchi : tr.time c ≤ hi)
     (hilo : lo ≤ tr.time i) (hihi : tr.time i ≤ hi)
     {ellz ell : ACLabel (goldilocksNode sp)} (hcz : tr.projAC.CallAt z c ellz)
@@ -295,7 +295,7 @@ theorem fcRoot_anc_head_at_cast_at [sp.toParams.fg.StockRule] {lo hi : Time} {M 
     rw [Compose.Growing.frame_of_projAC_at hrun hz hcz,
       Node.frame_eq, Store.toFrame_F]
   rw [hroot] at haF ⊢
-  exact finalized_anc_head_at_cast_at hframe hrun hnc hz hy hf hclo hchi hilo hihi hc
+  exact finalized_anc_head_at_cast_at hframe hrun hnc hz hy hf hcb hib hclo hchi hilo hihi hc
     hY hvY haF
 
 end Consensus.Goldilocks.Healing.Growing.Shadow

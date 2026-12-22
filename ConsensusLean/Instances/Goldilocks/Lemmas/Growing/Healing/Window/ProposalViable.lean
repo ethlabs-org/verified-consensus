@@ -347,7 +347,7 @@ variable {sp : ACParams}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {hold : Time}
 
 /-- The viable proposal parent transfers its primed-window witness to its child. -/
-theorem proposal_window_witness [sp.toParams.fg.StockRule]
+theorem proposal_window_witness
     {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr)
@@ -357,7 +357,7 @@ theorem proposal_window_witness [sp.toParams.fg.StockRule]
     {z : Fin sp.n} {kB : Nat} (hz : z ∈ H (sp.ts u)) (hdes : z = proposer u)
     (hB : tr.ProposesAt z kB B) (hBs : B.slot = u)
     (hlo : lo ≤ sp.ts u) (hhi : sp.ts u ≤ hi)
-    (hf : (H (sp.ts u))ᶜ.ncard < 2 * sp.toParams.fg.q - sp.n) :
+    {b : Time} (hf : CertsAgree tr H b) (hub : sp.ts u ≤ b) :
     M - 1 ≤ ((tr.state z (kB + 1)).fg.σ B.root).h ∧
       (isTop → ((tr.state z (kB + 1)).fg.σ B.root).h = M - 1 →
         Anc (tr.HonestBlocksAt H) J B) := by
@@ -382,7 +382,8 @@ theorem proposal_window_witness [sp.toParams.fg.StockRule]
   have hfr' : ell.frame = Node.frame (tr.state z ip) := by
     rw [Trace.upTo_state tr z hleip] at hfr
     exact hfr
-  obtain ⟨Q, hQ, hv, hroot⟩ := Healing.Growing.full_frame_viable_witness_at hrun hnc hzi (hip ▸ hf)
+  obtain ⟨Q, hQ, hv, hroot⟩ := Healing.Growing.full_frame_viable_witness_at hrun hnc hzi hf
+    (hip ▸ hub)
   rw [← hfr'] at hQ hv hroot
   have hac := (Compose.goldilocks_ac_projection_from hr (hnc.upTo _)).localRun
   have hvd := Healing.proposal_head_viable hac hr.vstart hzk hc hcall
@@ -441,14 +442,14 @@ theorem proposal_window_witness [sp.toParams.fg.StockRule]
   exact Anc.mono (RunTrace.honestBlocks_upTo_subset hrun.time_mono ht) (hJD'.trans hDB)
 
 /-- Relay or early membership preserves the primed proposal witness at an honest call. -/
-theorem proposal_viable_at_call_with_early_at [sp.toParams.fg.StockRule]
+theorem proposal_viable_at_call_with_early_at
     {ini : Fin sp.n → (goldilocksNode sp).State}
     {g ΔF b hi : Time} {u M : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts u) hi M isTop J)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hf : CertsAgree tr H b)
     (hnr : NoRestartAfter tr H (gbar g)) (hgu : gbar g ≤ sp.ts u)
     (hphi : sp.ts u + sp.Δ ≤ hi) (hib : hi ≤ b)
     {z : Fin sp.n} (hz : z ∈ H (sp.ts u + sp.Δ)) (hdes : z = proposer u)
@@ -486,22 +487,14 @@ theorem proposal_viable_at_call_with_early_at [sp.toParams.fg.StockRule]
   have hσ := σ_eq_honest_at hrun hnc (hrun.time_nonneg kP)
     (fun q hq => hrun.time_mono (by omega)) hzk (hrun.time_nonneg ja)
     (fun q hq => hrun.time_mono hq.le) hzja hPm hPt.1
-  have hmf (t : Time) (ht0 : 0 ≤ t) (htb : t ≤ b) :
-      (H t)ᶜ.ncard < 2 * sp.toParams.fg.q - sp.n := by
-    have hf' := hf t ht0 htb
-    have hn := sp.toParams.hn
-    change (H t)ᶜ.ncard < 2 * ((2 * sp.n + 2) / 3) - sp.n
-    omega
   have hw := proposal_window_witness hrun hnc hframe (htime ▸ hzk) hdes hP hPs le_rfl
     (by linarith [sp.toParams.hΔ])
-    (hmf _ (by rw [← htime]; exact hrun.time_nonneg kP)
-      (by linarith only [hphi.trans hib, sp.toParams.hΔ]))
+    hf (by linarith only [hphi.trans hib, sp.toParams.hΔ])
   rw [hσ] at hw
   have hlow : sp.ts u ≤ tr.time i := by linarith [sp.toParams.hΔ]
   have hFP := Generic.FrameWindow.finalized_below_descendant_at
     hframe hrun hnc hy hzja hzja
-    (hmf _ ((hrun.time_nonneg i).trans (le_max_left _ _))
-      (max_le (hhi.trans hib) (by rw [hja]; linarith [sp.toParams.hΔ])))
+    hf (hhi.trans hib) (by rw [hja]; linarith [sp.toParams.hΔ])
     hlow hhi hPt.1 hw hPt.1 .refl
   have hFP' : Anc (tr.HonestBlocksAt H) ell.frame.F P := by
     rw [hfi, Node.frame_eq, Store.toFrame_F]
@@ -522,8 +515,7 @@ theorem proposal_viable_at_call_with_early_at [sp.toParams.fg.StockRule]
     rw [hfi, Node.frame_eq, Store.toFrame_tree] at hPy
     exact hPy.1
   have hv := (windowWitness_of_frameWindow
-    hrun hnc hframe hzja hPt.1 hw).held y i hy hlow hhi
-      (hmf _ (hrun.time_nonneg i) (hhi.trans hib)) hPyi
+    hrun hnc hframe hf hib hzja hPt.1 hw).held y i hy hlow hhi hPyi
   have hstore := store_anc_of_honest_anc_at hrun hnc (hrun.time_nonneg i)
     (fun q hq => hrun.time_mono hq.le) hy hFP hPyi
   refine ⟨hPy, ?_, ?_⟩
@@ -535,14 +527,14 @@ theorem proposal_viable_at_call_with_early_at [sp.toParams.fg.StockRule]
     exact ⟨hPyi, hstore, hv.2⟩
 
 /-- Late calls obtain proposal membership from relay. -/
-theorem proposal_viable_at_call_primed_at' [sp.toParams.fg.StockRule]
+theorem proposal_viable_at_call_primed_at'
     {ini : Fin sp.n → (goldilocksNode sp).State}
     {g ΔF b hi : Time} {u M : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts u) hi M isTop J)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hf : CertsAgree tr H b)
     (hnr : NoRestartAfter tr H (gbar g)) (hgu : gbar g ≤ sp.ts u)
     (hphi : sp.ts u + sp.Δ ≤ hi) (hib : hi ≤ b)
     {z : Fin sp.n} (hz : z ∈ H (sp.ts u + sp.Δ)) (hdes : z = proposer u)
@@ -556,14 +548,14 @@ theorem proposal_viable_at_call_primed_at' [sp.toParams.fg.StockRule]
     (fun h => absurd h (not_lt.mpr hlo))
 
 /-- An honest cast retains the proposal in its voter-domain viable tree. -/
-theorem proposal_viable_at_cast_primed_at' [sp.toParams.fg.StockRule]
+theorem proposal_viable_at_cast_primed_at'
     {ini : Fin sp.n → (goldilocksNode sp).State}
     {g ΔF b : Time} {s₀ p M : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts p + sp.Δ) M isTop J)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hf : CertsAgree tr H b)
     (hnr : NoRestartAfter tr H (gbar g))
     (hm : gbar g ≤ sp.ts s₀) (hsp : s₀ ≤ p) (hp0 : 0 < p)
     (hpb : sp.ts p + sp.Δ ≤ b)

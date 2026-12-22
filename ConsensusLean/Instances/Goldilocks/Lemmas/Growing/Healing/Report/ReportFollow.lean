@@ -32,7 +32,6 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.SlowLock
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.ExpiryFloor
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AnchorPrefix
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGChain.QuorumMargin
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -128,14 +127,14 @@ theorem F_anc_proposal_head_atWith
 
 /-- A window reader's finalized tip is below every honest proposal head in the window
 (`FrameWindow.fcRoot_anc_proposal_head_at` over the shadow frame, where `fc_root = F`). -/
-private theorem F_anc_proposal_head_at [sp.toParams.fg.StockRule] {lo hi : Time} {M : Nat}
+private theorem F_anc_proposal_head_at {lo hi : Time} {M : Nat}
     {isTop : Prop}
     {J : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H lo hi M isTop J)
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : Compose.NoCollRun dg tr) {y z : Fin sp.n} {i c s : Nat}
     (hy : y ∈ H (tr.time i)) (hz : z ∈ H (tr.time c))
-    (hf : (H (max (tr.time i) (tr.time c)))ᶜ.ncard < 2 * sp.toParams.fg.q - sp.n)
+    {b : Time} (hf : CertsAgree tr H b) (hib : tr.time i ≤ b) (hcb : tr.time c ≤ b)
     (hilo : lo ≤ tr.time i) (hihi : tr.time i ≤ hi)
     (hclo : lo ≤ tr.time c) (hchi : tr.time c ≤ hi)
     {ell : ACLabel (goldilocksNode sp)} (hc : tr.projAC.CallAt z c ell)
@@ -144,24 +143,21 @@ private theorem F_anc_proposal_head_at [sp.toParams.fg.StockRule] {lo hi : Time}
     (hd : (AC.acProposal sp (tr.projAC.state z c) ell.frame (tr.time c)).2 =
       some (d, pay)) :
     Anc (tr.HonestBlocksAt H) (tr.state y i).fg.F d.head := by
-  have hfc : (H (tr.time c))ᶜ.ncard < 2 * sp.toParams.fg.q - sp.n :=
-    lt_of_le_of_lt (Set.ncard_le_ncard (Set.compl_subset_compl.mpr
-      (hrun.antitone (le_max_right _ _)))) hf
-  have hv := Healing.Growing.proposal_parent_viable_full_frame_at hrun hnc hz hfc hc hcall
+  have hv := Healing.Growing.proposal_parent_viable_full_frame_at hrun hnc hz hf hcb hc hcall
     (by rwa [sp.slotTime_eq]) hd
   have hwit := Healing.Growing.early_witness_viable hrun hframe hz hclo hchi hc hv
   have hX : d.head ∈ (tr.state z c).fg.tree := by
     rw [Compose.Growing.frame_of_projAC_at hrun hz hc, Node.frame_eq,
       Store.toFrame_viableHeads] at hv
     exact hv.1
-  exact hframe.finalized_below_descendant_at hrun hnc hy hz hz hf hilo hihi hX hwit hX .refl
+  exact hframe.finalized_below_descendant_at hrun hnc hy hz hz hf hib hcb hilo hihi hX hwit hX .refl
 
 /-- **A remapped optimistic write is followed by later honest proposal heads**
 (`FrameWindow.optimistic_write_later_proposal_head_at` over the shadow run). The stock source
 premise `A ⪯ fc_root ∨ ∃ Q, floor ≤ σ(Q).h ∧ (kindJ → J ⪯ A) ∧ A ⪯ Q` becomes the shadow frame's
 viable-ancestor alternative: `A ⪯ F`, or `A` below a P-U viable head `Q` of the writer's frame
 (`early_witness_viable'` gives `Q`'s witness clause inside the window); no `J ⪯ A` is asked. -/
-theorem optimistic_write_later_proposal_head_at [sp.toParams.fg.StockRule]
+theorem optimistic_write_later_proposal_head_at
     {g ΔF b : Time} {s₀ j N M : Nat} {isTop : Prop}
     {J R A D : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts N + sp.Δ) M isTop J)
@@ -170,7 +166,7 @@ theorem optimistic_write_later_proposal_head_at [sp.toParams.fg.StockRule]
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     (hm : gbar g ≤ sp.ts s₀) (hmb : sp.ts N + sp.Δ ≤ b) (hj : s₀ ≤ j)
     {y : Fin sp.n} {a : Nat} (hy : y ∈ H (tr.time a)) {CV : Set (AC.Vote sp.n)}
@@ -204,8 +200,7 @@ theorem optimistic_write_later_proposal_head_at [sp.toParams.fg.StockRule]
     have hrootU := hroot.mono hW.2
     rw [hFe] at hrootU
     exact hRA.trans (hrootU.trans (F_anc_proposal_head_at hframe hrun hnc hy hz
-      (sp.toParams.fg.faults_lt_quorum_margin (hf (max (tr.time a) (tr.time c))
-        ((hrun.time_nonneg a).trans (le_max_left _ _)) ((max_le hahi hchi).trans hmb)))
+      hf (hahi.trans hmb) (hchi.trans hmb)
       halo hahi hclo hchi hc hcall hti hd))
   · have hslot : sp.slot (tr.time a) = j := by
       obtain ⟨_, _, _, hs, _⟩ := hopt
@@ -226,7 +221,7 @@ end
 
 /-- **A later honest proposal head extends an actual report above a slot-`u` block**
 (`FrameWindow.toFG_later_proposal_head_after_at` over the shadow run). -/
-theorem toFG_later_proposal_head_after_at [sp.toParams.fg.StockRule]
+theorem toFG_later_proposal_head_after_at
     {g ΔF b : Time} {s₀ u N M : Nat} {isTop : Prop}
     {J P R : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts N + sp.Δ) M isTop J)
@@ -235,7 +230,7 @@ theorem toFG_later_proposal_head_after_at [sp.toParams.fg.StockRule]
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀) (hwarm : s₀ + 2 * sp.k ≤ u)
     (hmb : sp.ts N + sp.Δ ≤ b)
@@ -272,8 +267,7 @@ theorem toFG_later_proposal_head_after_at [sp.toParams.fg.StockRule]
         (AC.ts_le_iff_le_slot sp hi0 (s₀ : Int)).2 (by omega)
       have hclo : sp.ts s₀ ≤ tr.time c := by rw [hti]; exact hilo.trans ht.le
       exact hRF.trans (F_anc_proposal_head_at hframe hrun hnc hy hz
-        (sp.toParams.fg.faults_lt_quorum_margin (hf (max (tr.time i) (tr.time c))
-          (hi0.trans (le_max_left _ _)) ((max_le hihi hchi).trans hmb)))
+        hf (hihi.trans hmb) (hchi.trans hmb)
         hilo hihi hclo hchi hcp hcall hti hd)
     obtain ⟨ℓu, C, hu, hC, hD'⟩ := hslow
     have hkt := hrun.time_mono hki.le
@@ -352,7 +346,7 @@ theorem toFG_later_proposal_head_after_at [sp.toParams.fg.StockRule]
 
 /-- Reports up to `e` slots after `t_{u+1} + 2Δ` precede proposals from slot `u + 3 + e`
 (`FrameWindow.toFG_later_proposal_head_within_at` over the shadow run). -/
-theorem toFG_later_proposal_head_within_at [sp.toParams.fg.StockRule]
+theorem toFG_later_proposal_head_within_at
     {g ΔF b : Time} {s₀ u N M e : Nat} {isTop : Prop}
     {J P R : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀) (sp.ts N + sp.Δ) M isTop J)
@@ -361,7 +355,7 @@ theorem toFG_later_proposal_head_within_at [sp.toParams.fg.StockRule]
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀) (hwarm : s₀ + 2 * sp.k ≤ u)
     (hmb : sp.ts N + sp.Δ ≤ b)
@@ -435,7 +429,7 @@ private theorem root_ne_genesis_of_anc {ini : Fin sp.n → (goldilocksNode sp).S
 
 /-- Follow one allowed signing time within the gap. Only the candidate acquisition differs
 between the warm update and a later signing. -/
-private theorem proposal_report_follow_of_sign_at [sp.toParams.fg.StockRule]
+private theorem proposal_report_follow_of_sign_at
     {g ΔF b t' : Time} {s₀ u N M G : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀)
@@ -446,7 +440,7 @@ private theorem proposal_report_follow_of_sign_at [sp.toParams.fg.StockRule]
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀) (hwarm : s₀ + 2 * sp.k ≤ u)
     (hN : u + 1 ≤ N)
@@ -572,7 +566,7 @@ private theorem warm_signing_public (u : Nat) :
   ⟨4 * (u : Int) + 6, by rw [AC.ts_succ]; simp only [ACParams.ts]; ring⟩
 
 /-- The report and subsequent proposal heads under a bounded signing gap. -/
-theorem proposal_report_follow_delayed_at [sp.toParams.fg.StockRule]
+theorem proposal_report_follow_delayed_at
     {g ΔF b t₀ : Time} {s₀ u N M G : Nat} {isTop : Prop}
     {J P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hframe : Generic.FrameWindow tr H (sp.ts s₀)
@@ -583,7 +577,7 @@ theorem proposal_report_follow_delayed_at [sp.toParams.fg.StockRule]
       (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
+    (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀) (hwarm : s₀ + 2 * sp.k ≤ u)
     (hN : u + 1 ≤ N)
