@@ -9,7 +9,7 @@ public section
 Characterisations of `sysOf`'s communication log that the milestones use:
 sends and receipts are exactly the engine's releases and receipts, tagged
 with the run's environment (`sysOf_sent_iff`, `sysOf_recv_iff`,
-`sysOf_log_tagged`); its message class is the protocol's (`sysOf_log_fgAtt`); holding and delivery
+`sysOf_log_tagged`); its message class is the protocol's (`sysOf_log_slow`); holding and delivery
 of the system's log are those of the run's log (`sysOf_held_iff`,
 `sysOf_delivers_iff`); and a valid run sends
 nothing before time `0` (`Run.log_sendsFromZero`). The Faithful milestone
@@ -69,10 +69,10 @@ theorem sysOf_held_iff (rho : Run F E) (w : V) (o : (protoOf F E).Object) (d : T
     · exact Or.inl ((sysOf_sent_iff ⟨E, rho⟩ w o t').mpr hs)
     · exact Or.inr ((sysOf_recv_iff ⟨E, rho⟩ w o t').mpr hs)
 
-/-- The message class of the system's log is the protocol's: a tagged object is an attestation
-exactly when the protocol classifies it as one (`Model.Protocol.isFGAtt`). -/
-theorem sysOf_log_fgAtt (rho : Run F E) (o : (protoOf F E).Object) :
-    ((sysOf O F V).log ⟨E, rho⟩).fgAtt ⟨E, o⟩ ↔ (protoOf F E).isFGAtt o := by
+/-- The slow messages of the system's log are the protocol's: a tagged object is slow exactly when
+the protocol marks it (`Model.Protocol.slow`). -/
+theorem sysOf_log_slow (rho : Run F E) (o : (protoOf F E).Object) :
+    ((sysOf O F V).log ⟨E, rho⟩).slow ⟨E, o⟩ ↔ (protoOf F E).slow o := by
   constructor
   · rintro ⟨o', he, h⟩
     cases he
@@ -80,29 +80,31 @@ theorem sysOf_log_fgAtt (rho : Run F E) (o : (protoOf F E).Object) :
   · intro h
     exact ⟨o, rfl, h⟩
 
-/-- Delivery of `sysOf` is delivery of the run's log. -/
-theorem sysOf_delivers_iff (rho : Run F E) (dl dlF : Time → Time) (cut : Time) :
-    CommLog.Delivers ((sysOf O F V).trace ⟨E, rho⟩).point ((sysOf O F V).log ⟨E, rho⟩) dl dlF
-        cut ↔
-      CommLog.Delivers rho.point rho.log dl dlF cut := by
+/-- Arrival in `sysOf` is arrival in the run's log, for classes that agree on the run's objects. -/
+theorem sysOf_arrives_iff (rho : Run F E) {C' : (sysOf O F V).Msg → Prop}
+    {C : (protoOf F E).Object → Prop} (hC : ∀ o, C' ⟨E, o⟩ ↔ C o) (dl : Time → Time) (cut : Time) :
+    CommLog.Arrives ((sysOf O F V).trace ⟨E, rho⟩).point ((sysOf O F V).log ⟨E, rho⟩) C' dl cut ↔
+      CommLog.Arrives rho.point rho.log C dl cut := by
   rw [sysOf_point]
   constructor
-  · intro h
-    refine ⟨?_, ?_, h.txs⟩
-    · intro v o t hs hv hr w a hta hc hh hw ha
-      exact (sysOf_held_iff rho w o _).mp (h.msgs v ⟨E, o⟩ t ⟨o, rfl, hs⟩ hv
-        (fun h' => hr ((sysOf_log_fgAtt rho o).mp h')) w a hta hc hh hw ha)
-    · intro v o t hs hv hr w a hta hc hh hw ha
-      exact (sysOf_held_iff rho w o _).mp (h.fgAtts v ⟨E, o⟩ t ⟨o, rfl, hs⟩ hv
-        ((sysOf_log_fgAtt rho o).mpr hr) w a hta hc hh hw ha)
-  · intro h
-    refine ⟨?_, ?_, h.txs⟩
-    · rintro v m t ⟨o, rfl, hs⟩ hv hr w a hta hc hh hw ha
-      exact (sysOf_held_iff rho w o _).mpr (h.msgs v o t hs hv
-        (fun h' => hr ((sysOf_log_fgAtt rho o).mpr h')) w a hta hc hh hw ha)
-    · rintro v m t ⟨o, rfl, hs⟩ hv hr w a hta hc hh hw ha
-      exact (sysOf_held_iff rho w o _).mpr (h.fgAtts v o t hs hv
-        ((sysOf_log_fgAtt rho o).mp hr) w a hta hc hh hw ha)
+  · intro h v o t hs hv hr w a hta hc hh hw ha
+    exact (sysOf_held_iff rho w o _).mp (h v ⟨E, o⟩ t ⟨o, rfl, hs⟩ hv ((hC o).mpr hr) w a hta hc
+      hh hw ha)
+  · rintro h v m t ⟨o, rfl, hs⟩ hv hr w a hta hc hh hw ha
+    exact (sysOf_held_iff rho w o _).mpr (h v o t hs hv ((hC o).mp hr) w a hta hc hh hw ha)
+
+/-- Delivery of `sysOf` is delivery of the run's log. -/
+theorem sysOf_delivers_iff (rho : Run F E) (dl : Time → Time) (cut : Time) :
+    CommLog.Delivers ((sysOf O F V).trace ⟨E, rho⟩).point ((sysOf O F V).log ⟨E, rho⟩) dl cut ↔
+      CommLog.Delivers rho.point rho.log dl cut := by
+  have h := sysOf_arrives_iff rho (fun o => not_congr (sysOf_log_slow rho o)) dl cut
+  exact ⟨fun H => ⟨h.mp H.msgs, H.txs⟩, fun H => ⟨h.mpr H.msgs, H.txs⟩⟩
+
+/-- Slow messages arrive in `sysOf` as they do in the run's log. -/
+theorem sysOf_slowWithin_iff (rho : Run F E) (D g : Time) :
+    CommLog.SlowWithin ((sysOf O F V).trace ⟨E, rho⟩).point ((sysOf O F V).log ⟨E, rho⟩) D g ↔
+      CommLog.SlowWithin rho.point rho.log D g :=
+  sysOf_arrives_iff rho (sysOf_log_slow rho) _ _
 
 /-- On a valid run no send happens before time `0` (event times are in
 `[0, horizon]`), so the L0 convenience `CommLog.PSync.syncUntil_zero` applies. -/
