@@ -203,10 +203,6 @@ theorem deadlineEventsCompatible_sleepy : DeadlineEventsCompatible ep V :=
   fun _ hrun hsvc hfr _ _ hB hready hhold _ hjl hj hc =>
     deadline_events_compatible hrun hsvc hfr hB hready hhold hjl hj hc
 
-/-- **The Sleepy supplier of `DeadlineCastMem`.** -/
-theorem deadlineCastMem_sleepy : SleepyDeadlineFamily ep V DeadlineCastMem :=
-  deadlineCastMem_sleepy_of_compatible deadlineEventsCompatible_sleepy
-
 end Consensus.EpbsGoldilocks
 
 end

@@ -82,7 +82,6 @@ theorem linesStep_of_line (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem
   obtain rfl : C = T := hinj hC hT (hCr.trans hTr.symm)
   exact Or.inr hbC
 
-
 open Classical in
 /-- **The pre-cast locks of an honest next-slot cast are on the candidate's line**
 (`castLocks_comparable_gen` with the claim for the earlier events, `NextLineBefore`). -/
@@ -235,59 +234,6 @@ theorem nextSlotBallot_above_of_pending_casts (hv : (epbsSystem ep V).Valid r)
         obtain rfl : X = b := hinj (hhi hX) (hhi (hlo hbj)) (root_of_erase hXe)
         exact hFX)
     hRun
-
-
-/-- **Seated, horizon-honest ballots of the candidate's slot and the next are above it.** In a
-drained run with the Healthy batch premise for `⟨b, PENDING⟩`, an honest block `b` of slot at
-least one, a seated-slot seed ballot naming `b` and `b`'s line voted by `z` (the drain at or after
-`ts(b.slot) + 5Δ`), and the committee bound at `b.slot` (`hFs`). The pre-cast locks of a cast
-are on `b`'s line from the earlier events (`castLocks_comparable`, with the cast fresh in its
-pre-cast pool, `walkInput_of_head_cast_locks_own`). Horizon-honest slot-`b.slot` ballots name
-`⟨b, PENDING⟩` (`healthyBallot_root`, `emitted_target_pending`). At an honest next-slot cast,
-the voter's finalized block is below `b` (`finalized_anc_candidate_run`, with the high joint locks
-from the earlier events, `linesStep_of_line`), so it holds `b` (`nextCast_holds_candidate`) and is
-ready (`nextCast_ready`). -/
-theorem nextSlotBallot_above (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
-    {b : Beacon (Fintype.card V)} {den : Nat} {full : Option (Beacon (Fintype.card V))}
-    (hB : HealthyBatch ep r b.slot den ⟨b.root, .pending⟩ full)
-    (hH : 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC ≤ r.2.horizon)
-    (hFrame : ∀ (w : V) i, ∀ q ∈ Reads.talliesAt r w i, q.kind = .voter →
-      (∃ a : HeadVote (Fintype.card V), q.emittedHead = some a ∧ a.slot = b.slot ∧
-        Extends q.frame ⟨b.root, .pending⟩ a.target) →
-      r.2.point.HonestAt w q.time →
-      (∀ B ∈ q.frame.tree, 4 * r.1.ΔAC * B.slot ≤ q.time) ∧
-        Set.InjOn (fun C : Beacon (Fintype.card V) => C.root) q.frame.tree ∧ b ∈ q.frame.tree)
-    (hbH : b ∈ HonestBlocks r) (hs1 : 1 ≤ b.slot)
-    (hg : g ≤ 4 * r.1.ΔAC * (b.slot - 1 : Nat))
-    (hbz : 4 * r.1.ΔAC * b.slot + 3 * r.1.ΔAC ≤ z)
-    {a₀ : HeadVote (Fintype.card V)} {j₀ : Nat} (ha₀ : EmittedAt r a₀ j₀)
-    (ha₀z : r.2.cutTime (j₀ + 1) ≤ z) (ha₀u : u ≤ a₀.slot) (ha₀s : a₀.slot = b.slot)
-    (ha₀b : a₀.target.root = b.root) (hz5 : 4 * r.1.ΔAC * b.slot + 5 * r.1.ΔAC ≤ z)
-    (hVoted : LineVotedBy r b z)
-    (hFs : CommitteeHonestHalf r b.slot) :
-    ∀ a j, EmittedAt r a j → r.2.point.HonestAt (r.2.key a.signer) r.2.horizon →
-      a.signer ∈ r.2.sel (.c1 a.slot) → b.slot ≤ a.slot → a.slot ≤ b.slot + 1 →
-      RunExtends r ⟨b.root, .pending⟩ a.target := by
-  refine nextSlotBallot_above_of_pending_casts hv hnc hD hF hK ?_ hbH hs1 hg hbz ha₀ ha₀z ha₀u ha₀s
-    ha₀b hz5 hVoted hFs
-  intro c jc hc hch hcs hcsl
-  obtain ⟨qc, hqc, hec, -⟩ := emittedAt_iff.mp hc
-  obtain ⟨T, hT, hTr⟩ := emitted_target_held hv hqc hec
-  have hroot := healthyBallot_root hv hB hH hFrame hc hch hcs hcsl
-  have hTb : T = b := (heldBlocks_coherent hv hnc).1
-    (FGProjection.RunCuts.mem_heldBlocks.mpr ⟨_, _, hT⟩) (honestBlocks_subset_held hbH)
-    (hTr.trans hroot)
-  have hpend := emitted_target_pending hv hc hT hTr (by rw [hTb, hcsl])
-  cases hct : c.target with
-  | mk tr ts =>
-    rw [hct] at hroot hpend
-    change tr = b.root at hroot
-    change ts = .pending at hpend
-    rw [hroot, hpend]
 
 end Consensus.EpbsGoldilocks
 

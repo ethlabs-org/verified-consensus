@@ -1,7 +1,7 @@
 module
 public import ConsensusLeanTest.Goldilocks.Runs.OneValidator.Run
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Reset
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Quorum
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Finality
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Frame
@@ -38,11 +38,11 @@ theorem tickRun_allTicksSign :
 /-- `Θ = 4(k + 1)Δ = 12` (the optimistic confirmation is on by default). -/
 theorem theta_sp1 : AC.Θ sp1 = 12 := by decide
 
-/-- `C_HS = (8k + 49 + 4δ_t)Δ + Δ_F + 3G_p = 86` at `Δ_F = 1`, `G_p = 4`. -/
-theorem C_HS_sp1 : Healing.C_HS sp1 1 4 = 86 := by decide
+/-- `C_HS = (8k + 49 + 4δ_t)Δ + Δ_F + 3G_p = 102` at `Δ_F = 1`, `G_p = 4`. -/
+theorem C_HS_sp1 : Healing.C_HS sp1 1 4 = 102 := by decide
 
-/-- `A_HS = 2C_HS + Δ = 173` at `Δ_F = 1`, `G_p = 4`. -/
-theorem A_HS_sp1 : Healing.A_HS sp1 1 4 = 173 := by decide
+/-- `A_HS = 2C_HS + Δ = 205` at `Δ_F = 1`, `G_p = 4`. -/
+theorem A_HS_sp1 : Healing.A_HS sp1 1 4 = 205 := by decide
 
 /-! ## The premise bundles -/
 

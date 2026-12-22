@@ -70,7 +70,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   every network, final accountability in every environment and healthy liveness, and an available protocol keeps
   for its available and stable outputs sleepy safety and liveness (`sleepySafe`, `sleepyLive`), outage
   persistence of the stable output (`persists`), healthy liveness (`healthyLive`) and healed safety (`healedSafe`):
-  it need not be safe under asynchrony, but it recovers after it. Reason: a
+  it need not be safe under asynchrony, but healed safety holds again after the GST, given healthy participation, the
+  FG delay bound and proposer progress until the heal point. Reason: a
   reviewer sees the advertised capability set checked in the endpoint, while what is claimed of each capability
   stays one fixed table.
 - **The ordinary regime witnesses are not gated by the provided outputs.** The `sleepy`, `healthy` and `outage`
@@ -79,7 +80,9 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   bad-proposer witness are gated by the provided outputs. Reason: gating the ordinary witnesses by profile would
   drop non-vacuity obligations without adding a claim.
 - **`stable := final` is not a correct choice**: stable must be sleepy-live.
-- **The outage regime is η-sleepy, and its end acts as GST**: after an outage, every after-GST property applies.
+- **The outage regime is η-sleepy, and its end acts as GST** for network delivery (`OutageNet` contains `PSync b₁`).
+  An after-GST guarantee applies only if its other premises also hold: healthy participation and the FG delay bound
+  (`System.Healthy`), and proposer progress.
 - **Per-slot proposer selection in the skeleton.** `Skeleton.proposerSel : Slot → SelSpec n`, so that a shape can
   fix its schedule (`fun s => .fixed {p s}`) or leave the choice to the run (`fun _ => .sized 1`).
   `ProgressReq.Fits (.recur _)` is `∀ s, proposerSel s = .sized 1`: a recurrence fits only a run-chosen proposer. A
@@ -137,7 +140,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
     attestations bundled with a block reach the others within `ΔAC`.
     ePBS classifies the same way (`Wire.isFGAtt`): a signed FG attestation object, and an unsigned relay
     wrapper (`.forwarded`) whose nonempty contents are all signed FG attestation objects. Unlike Goldilocks, the
-    carried attestation objects may themselves carry objects, as ePBS ingest does not require them to be empty.
+    class also covers attestation objects that carry something, which `ingest` does not handle.
 - **The node-level attestation clause has no lower bound, and node premises assume `Δ ≤ Δ_F`.** `AttDeliveredBy`
   has no `τ₀ ≤ time k`: a processing of the attestation before its signing or admission counts. Reason: an honest
   node forwards an admitted attestation as the same object, and L0 counts an earlier receipt (`CommLog.Held`), so a
@@ -172,8 +175,15 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   A chain shape applies such a rule in its own steps, and cannot make it depend on the engine-written `input`.
   Goldilocks and ePBS need no such rule. Goldilocks's child forwarding
   wrapper carries the complete same-origin parent wrapper, so the parent goes first; nesting the parent in the child
-  does not satisfy the check. Accepted-parent and timely-processing conclusions are protocol proof obligations. No
-  FIFO channel, retry queue or separate full-ancestry envelope is assumed.
+  does not satisfy the check. Accepted-parent and timely-processing conclusions are protocol proof obligations.
+  - No FIFO channel or retry queue is assumed. The forwarding wrapper is itself a full-ancestry envelope
+    (`AsChainShape.queueAccepted`): it carries the node's own wrapper of the parent, recursively, so one delivery
+    brings the accepted chain from genesis. The model has no size limit or bandwidth charge: the same delivery deadline
+    (`CommLog.Delivers`) applies however long the chain is.
+    Goldilocks receivers process the blocks oldest first (`specs/goldilocks/tex/shared/composition.tex` §"Model").
+    The proved acceptance relay uses this (`received_forward_accepted_before_of_released_at`,
+    `Lemmas/Growing/Simulation/Forward/Accepted`): without it, a child delivered before its parent is refused and
+    need not be delivered again.
 - **Release at the delivery's own time.** What a delivery makes a node emit, relay or acknowledge leaves at the
   delivery's time. A protocol has `deliverDuties : Time → List Duty` (default `[]`; a skeleton lists them as
   `deliverOrder`), and `Run.step` at `.deliver v o t` runs them on the processed node and then the gossip
@@ -298,17 +308,21 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   At the optimal fractions these are exactly the former population minimum five and awake bound two.
 - **Fixed assumptions, then guarantees.** `ContractAssumptions` is fixed before any coefficient is chosen and is
   independent of the outer gap `X`; the coefficients (`contract_coefficients`) are closed formulas in `k`, `δ_t`,
-  `fgSlots` and `X`. The outage lag, budget, look-back and recovery delay are fixed numbers, not guarantees.
-- **No ratio on the review surface.** `ContractAssumptions` takes the FG delay in slots, `fgSlots ≥ 2`, with the
-  timeout `3·finalSlots ≤ δ_t`, where `finalSlots = ⌈(6 + fgDelay + R + G)/4⌉` also counts the
-  release and signing gaps; the contract sets `slowDelay := 4·fgSlots − 6`, so in healthy runs the FG attestations of
-  a round arrive within `fgSlots` slots (the paper's `c_F ≤ fgSlots`).
+  `fgSlots`, the signing and release gaps `G` and `R`, and `X`. The outage lag, budget, look-back and recovery
+  delay are fixed numbers, not guarantees.
+- **No ratio on the review surface.** `ContractAssumptions` takes the FG delay in slots, `fgSlots ≥ 2`. With signing and
+  release gaps 0 the timeout bound is `3·fgSlots ≤ δ_t`. In general the two waits are bounded by `G` and `R`
+  (`sign_liveness`, `release_liveness`), the timeout is `3·finalSlots ≤ δ_t` with
+  `finalSlots = ⌈(4·fgSlots + R + G)/4⌉` (`ContractAssumptions.finalSlots`), and with deep sources on the depth
+  meets `deep_final`. The contract (`goldilocksContract`) sets `slowDelay := 4·fgSlots − 6`, so in healthy
+  runs the FG attestations of a round arrive within `fgSlots` slots (the paper's `c_F ≤ fgSlots`).
 - **All time numbers are `ΔAC`-coefficients**, the node and the engine delay alike (`Δ_p = Δ_e` under half-open
   delivery). Current values:
   - catch-up `19` (`contract_catchUp`): it covers the Sleepy margin, `18ΔAC + 1 ≤ 19ΔAC` for every `ΔAC ≥ 1`. It is
     flat, not `k`-dependent. Outage participation has a separate, longer catch-up; readers keep this one.
-  - latency `4X + 6` for available and stable (independent of `fgSlots`), `4(X + 3·fgSlots) + 1` for final: the
-    final latency covers the window of span `3·fgSlots` (`finalWindow`) and one delay. The post-heal proofs do not
+  - latency (`contract_latency`) `4X + 6` for available and stable (independent of `fgSlots`),
+    `4(X + 3·finalSlots) + 1` for final: the final latency covers the window of span `3·finalSlots` (`finalWindow`)
+    and one delay. The post-heal proofs do not
     consume the row-timing components of their premise bundles, which is why the nonfinal latency does not read
     `fgSlots`; this is not a theorem that removes all row assumptions.
   - heal `catchUp + M_f` (`contract_heal`), with `M_f = healMargin = 16 L_drain + 8k + 28δ_t + 28X + 56 + 5G` and
@@ -782,17 +796,73 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   (`outage_lock_protected_from_service_with`) then protect the confirmed read. The stock rule
   derives `FaultyFail` from the outage population bound.
 
+## ePBS model choices
+
+- **Messages carry only what they need.** An honest HEAD, PTC or envelope message, bid or FG attestation
+  carries nothing (`Wire.acObj`, `Wire.attObj`), and only that canonical form gets an AC or FG call. A
+  block carries exactly its contents (`Wire.carried`): the parent's binding envelope when it binds the
+  parent FULL, the canonical objects of its attestations, the external bid, and the HEAD votes its
+  payment evidence names, each certificate's votes sorted by `ballotKey` (within the certificate, not
+  across the block). Anything else, missing or extra, refuses the block.
+  Reason: a message that carries the sender's signed history nests every earlier message and can hide
+  missing delivery steps; stock Goldilocks votes and blocks carry the same minimum (`voteObj`,
+  `payloadObjs`). `IsFGAttObj` and `conflicts` still read wrapped attestations, so wrapping a
+  conflicting attestation does not escape accountability.
+  Visible effects beyond the size of the messages: a lone attestation is bounded only by
+  `SlowWithin` with the contract's `slowDelay`, unless it travels with an AC object or in a block; a wrapped conflicting attestation counts as
+  evidence at the node where it arrives, but that node does not pass it on; and since a later message no
+  longer carries the history, nodes can disagree for longer on whether a faulty proposer equivocated.
+  Under these rules `AlignedStart`'s `seen` clause (every signed object in one ready node's `seen` is in
+  the other's) promises little. A signed object recorded even though refused can keep `AlignedStart` false at
+  later slots: it suffices that two nodes are ready at slot start, the first has recorded it by `t−ΔAC−1` and
+  the second still lacks it at `t−1`. So G1 and G3, which assume it, promise little until the clause is
+  restricted to objects the node handled. Whoever revives payments must restrict it first.
+- **A FULL child carries its parent's binding envelope, and it must bind.** The carried envelope must
+  `Binds` the parent block once the parent is held, signer and slot included. Two cases stay apart. A
+  malformed carriage (an object missing or extra, or an envelope of the wrong root or payload) is never
+  queued; it refuses the block at once. A well-shaped envelope with the wrong signer or slot can be
+  queued while the parent is missing, and the block is refused at the retry once the parent is held.
+  A FULL binding of genesis has no valid carriage, since genesis has no payload (a genesis envelope is
+  never stored, so such a block could never become ready). Reason: a FULL child that is otherwise
+  admissible and within its window then needs no separate delivery of the envelope wherever its parent
+  is held (future-slot blocks, duplicates and blocks the FG refuses are still turned away), and every
+  admitted FULL child brings an envelope that binds its parent. Under partial synchrony the envelope's own honest sends would reach a
+  late waker anyway; carrying it is a first-copy choice, not a liveness requirement.
+- **Contents before the block, and deferral.** ePBS processes a delivery's carried objects before the
+  object that carries them (reverse preorder) and defers a block for a missing parent or parent envelope;
+  stock processes in preorder, stops at a refused block, and has no queue. Reason: a FULL-binding block
+  carries its parent's binding envelope; processed block-first, such a block would be deferred for that
+  envelope with the copy it carries unprocessed, and would wait for a second copy. Contents first admits
+  it, when it is otherwise admissible and within its window. A block whose carriage is absent or
+  malformed is refused, never queued. Refusing a block whose
+  parent is missing would lose it for good at a node that stays awake: its one receipt is consumed, and
+  partial synchrony owes it no second copy.
+- **Declared HEAD names.** ePBS admits a block whatever names it declares and keeps only previous-slot
+  names; a name counts only if it is pool-held or its signer's equivocation pair is held, and after two
+  merged names for one signer, further names add no direct or wildcard weight for that signer. Stock
+  refuses a block whose declared names are of another slot, duplicated, outside the support order, or more
+  than two per validator (`Goldilocks/Spec/AC/Views.lean`, `validPayload`). Refusing the whole block is not
+  neutral: it would also change the unique-proposal merge, the tree and every count that reads the block.
+- **The FG quorum rule is a parameter, and the headline names the stock rule.** `EpbsParams.quorum` is
+  the FG quorum rule at the run's FG parameters; `clock` applies it, and it weights FG votes only (the HEAD
+  and PTC committees and the release and payment counts keep their own counts). It defaults to the stock
+  rule, but `EpbsGoldilocksCorrectAll` states its premise `∀ gp, ep.quorum gp = .stock gp.n gp.hn`, so no
+  certified claim rests on the default. The premise ranges over every `gp`, including FG parameters
+  `clock` never supplies; that is stronger than the runs need, and it matches the stock headline's form.
+
 ## Final liveness
 
 - **Final recurrence is a good window every `X` slots.** The final pattern is a bounded window of honest ready
-  proposers with a fixed internal span, repeated with an arbitrary outer gap `X` (`.recur`). `δ_t` may depend on the
+  proposers with a fixed internal span, repeated with any outer gap `X` that `DeepAdmits` allows (every
+  `X ≥ 1` with deep sources off; `.recur`). `δ_t` may depend on the
   internal span, never on `X`; no local parameter may silently depend on `X`.
-- **Route A, four anchors.** `finalWindow A = [0, c, 2c, 3c]` at `c = fgSlots` (span `3c`, `[0, 2, 4, 6]` at
-  `fgSlots = 2`), with the timeout `3·fgSlots ≤ δ_t`. The window coverage comes from the anchor route
+- **Route A, four anchors.** `finalWindow A = [0, c, 2c, 3c]` at `c = finalSlots` (span `3c`), with the timeout
+  `3·finalSlots ≤ δ_t` (`ContractAssumptions`). With signing and release gaps 0, `c = fgSlots`: at `fgSlots = 2` the
+  window is `[0, 2, 4, 6]`. The window coverage comes from the anchor route
   (`cacheCoverage_of_anchor_window_upTo_at`, `Lemmas/Growing/Obligations/Healthy/WindowAnchorRoute`): honest proposers
   only at the four anchors, three anchor steps of `c`, and `P₃.slot ≤ P₀.slot + δ_t`. Only this coverage lemma needs
   the span bound; the seed needs `δ_t ≥ 4`. `δ_t` is a fixed constant, independent of `X`; tolerance keeps
-  `X = span + 2` as an existential witness only, and every leaf stays valid for all positive `X`. The row delay
+  `X = span + 2` as an existential witness only, and every leaf stays valid for every admitted `X`. The row delay
   enters only through the rise timeout `6Δ + ΔF ≤ 4Δ·δ_t`, paid by `3c ≤ δ_t`; the transport runs at the
   contract's slow delay `slowDur (K S A)` (`FinalQueryAt.hsSharedUpTo_at`).
 - **The good window requires inclusion only of current-entry attestations.** P5 of `Store.GoodWindow` (`Store.HonestProposal`

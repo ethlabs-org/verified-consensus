@@ -1,6 +1,8 @@
 \section{Overview}
 The refined read extends the available chain in the shared composition.
 The finality gadget sees beacon roots, never distinct roots for status children.
+The certified headline assumes the stock FG rule: at least $\lceil 2n/3\rceil$ distinct signers
+out of $n$ validators.
 \input{../../goldilocks/tex/shared/composition}
 \input{../../goldilocks/tex/shared/fg}
 
@@ -21,6 +23,25 @@ it; envelopes are delivered like blocks. Receipt stamps the envelope's slot, roo
 first receipt time; an observation message is not authentic and its receipt changes nothing.
 Genesis has no payload. An honest node never holds an envelope for the genesis root.
 Whenever its walk resolves the genesis split, it selects EMPTY, never FULL.
+
+\section{Messages}
+
+Each signed object other than a forwarding wrapper carries only what its receiver needs to
+check it. A HEAD vote, a PTC vote,
+an envelope, a bid and an FG attestation carry nothing, and only that bare form of an AC message
+or attestation is handled; a wrapped one makes no call, though the objects it carries are still
+processed. A block carries exactly, in order: when it binds its parent FULL, the parent's
+envelope; its FG attestations; its external bid (none for a self-build); and the HEAD votes its
+payment evidence names, each evidence item's votes ordered by signer, slot, target root and target
+status. A FULL binding of genesis is invalid, since genesis has no payload. Once the parent is
+held, the carried envelope must bind it: signed by the parent's builder for exactly its slot and
+root, with the committed digest. A block that carries anything else, lacks a required object, or
+carries a malformed envelope is refused. Wrong carriage shape is never a reason to wait. An
+in-window proposer-signed item with the required carriage waits if its parent is missing. Once the
+parent is held, an envelope that does not bind it is refused, not deferred. Since the binding
+envelope is processed before the block, a FULL binding of a held parent never waits for the
+payload. Carried objects are still processed before
+the block that carries them.
 
 \section{Schedule}
 Slot $s$ starts at $t_s=4\Delta s$. By $t_s+\Delta$, C1 votes for a refined
@@ -77,7 +98,7 @@ any non-YES or pair counts as NO, and a sole exact YES counts as YES only if rec
 before the freeze. All remaining seats abstain. A seat is never counted on both sides.
 The unsigned relay carries newly accepted blocks, correctly signed well-formed FG attestations,
 and authentic network AC originals (HEAD, PTC, bids and envelopes). AC originals are relayed before
-any local pool cap and remain among an honest proposal's seen signed parts. As in Goldilocks, a
+any local pool cap. As in Goldilocks, a
 fresh pool admission or a block acceptance makes the node queue a wrapper signed by itself, stamped with the admission or acceptance time and
 carrying the exact object (for a block, after its own wrapper of a non-genesis parent), which the
 next draining output submits for guarded release; no signed wrapper is minted for a refused or
@@ -155,7 +176,9 @@ tip. For EMPTY, a later canonical carrier must contain a separate evidence
 item for the exact root with $Q=\lceil4N/5\rceil$ distinct assigned valid
 signers; accept it only at $s+1$ or $s+2$. Both routes share one spent key,
 the bid (slot, builder, value, digest). Self-builds transfer nothing. Missing,
-invalid, repeated or expired evidence never changes consensus inputs.
+invalid, repeated or expired evidence never changes consensus inputs. Payment validity is checked
+at settlement; block admission nevertheless requires exactly the signed vote objects named by the
+evidence, in wire order, as part of its prescribed carriage.
 Neither route reads a local reservation. The canonical signed bid supplies
 the reservation, but FULL alone cannot pay without the exact signed envelope.
 After a reorganization replay the new prefix, not the losing branch's ledger.
@@ -200,18 +223,25 @@ once per slot, when ready before the HEAD deadline or at the deadline. It persis
 the unlock against the merged previous-slot view and marks the slot prepared.
 Only an assigned C1 validator signs, self-admits, and emits a HEAD vote.
 PTC scratch-unlocks slots strictly older than its current HEAD batch. Votes
-and releases forward held signed objects, including the block and dependencies.
+and builder envelopes carry nothing; a proposal carries exactly the objects of the Messages section.
 At a public time $t$ (a multiple of $\Delta$), validator $y$ attempts the FG update only
 if its Goldilocks signing calendar $\mathsf{sign}(y,t)$ permits it; at all other times it
 skips the entire update, including the AC source read. The ePBS calendar is the stock
 default: every public time permits signing.
-Before marking an item seen or admitting it to the FG store and AC frame, wait
-for its parent. If the item binds that parent FULL, also wait for the parent's
+After the carriage-shape check of the Messages section, and before marking an item seen or
+admitting it to the FG store and AC frame, wait for its parent. If the item binds that parent FULL, also wait for the parent's
 exact builder-signed envelope (matching slot, root and payload digest), whose receipt stamps
 the payload. Every FULL domain entry, including a childless head or live anchor, needs it as well.
 So every FULL binding in an honest FG store, and every FULL ancestor of the bound
 parent in an honest proposal's frame, comes with that node's own receipt of the bound payload.
 A wrong digest is invalid, not a missing dependency.
+Deferral replaces the refusal of a block with a missing parent, and the oldest-first processing of
+forwarded blocks, in the shared composition. The forwarding wrapper still carries the block with
+its accepted ancestors, but the node takes the wrapper's parts in reverse, child before parent. It
+skips parts that it has already seen, defers an unseen block whose parent or bound envelope is
+missing, and after each part retries the deferred blocks whose dependencies are now held. A child
+can stay deferred after its parent is accepted, until the bound envelope arrives.
+A restart discards the deferred blocks.
 Ingress does not mark a future-slot HEAD ballot, PTC ballot or block seen, relay it, or
 queue it; a later in-window copy is processed normally. Receipt of an authenticated
 future-slot proposal still records its signed content root for equivocation detection.

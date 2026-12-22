@@ -212,20 +212,6 @@ theorem message_step {L : Local ep p} (hn : AC.NodeChain L.node) (hh : Headers L
   · rw [hac]; exact hvv
   · rw [hac]; exact hhv
 
-/-- An AC message call keeps the blocks and the store. -/
-theorem message_headers {L : Local ep p} (hh : Headers L) (origin : Option (Object p.n))
-    (m : Message p.n) :
-    Headers (publish L origin (Goldilocks.Node.onMessage L.key L.node L.time m)) := by
-  refine hh.of_eq ?_ rfl
-  change (AC.tryHead (params L) (AC.optimistic (params L)
-      (AC.receive (params L) (eraseState L.node.ac) L.time m) (acFrame L) L.time) (acFrame L)
-      L.time L.key).1.blocks = _
-  rw [hh.eraseState_eq]
-  exact (AC.tryHead_facts _ _ _ _).2.1.trans
-    (((AC.optimistic_fields (Φ := acFrame L) (t := L.time)
-      (AC.receive (params L) L.node.ac L.time m)).2.2.1).trans
-      (AC.receive_heads_blocks (sp := params L) L.node.ac L.time m).2)
-
 /-- The AC block insertion keeps everything but the blocks, which grow. -/
 theorem insertBlock_fields {n : Nat} (A : State n) (B : Beacon n) (τ : Time) (c : Prop)
     [Decidable c] :
@@ -634,14 +620,6 @@ section Composite2
 
 variable {G : Time → Prop} {Q : Local ep p → Prop} (H : NodeStepOn (fun _ => True) G Q)
 include H
-
-/-- The lifted invariant after an AC message call. -/
-theorem invG_message {L : Local ep p} (hI : InvG (fun _ => True) G Q L) (m : Message p.n)
-    (hm : ∃ x, m = .observation x) (origin : Option (Object p.n)) :
-    InvG (fun _ => True) G Q (publish L origin (Goldilocks.Node.onMessage L.key L.node L.time m)) :=
-  invG_iff.mpr ⟨⟨inv0_iff.mp (invMessage H (inv0_iff.mpr (invG_iff.mp hI).1.1)
-    (fun _ _ => trivial) (invG_iff.mp hI).2 m (Or.inr hm) origin),
-    seenOk_iff.mpr ⟨fun _ _ => trivial, fun _ _ _ _ => trivial⟩⟩, (invG_iff.mp hI).2⟩
 
 /-- **A process step** from a quiet node with no queued envelope grows and keeps a good node. -/
 theorem process_step {L : Local ep p} (hI : InvG (fun _ => True) G Q L) (hh : Headers L)

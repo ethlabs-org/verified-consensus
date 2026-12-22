@@ -46,7 +46,6 @@ def HeadIn {n : Nat} (v : HeadVote n) (T : Time) (A : State n) : Prop :=
     v₁.signer = v.signer ∧ v₂.signer = v.signer ∧ v₁.slot = v.slot ∧ v₂.slot = v.slot ∧
     (∃ u ≤ T, (v₁, u) ∈ A.heads) ∧ ∃ u ≤ T, (v₂, u) ∈ A.heads
 
-
 theorem headIn_iff {n : Nat} {v : HeadVote n} {T : Time} {A : State n} : HeadIn v T A ↔
     ((∃ u ≤ T, (v, u) ∈ A.heads) ∨ ∃ v₁ v₂ : HeadVote n, v₁ ≠ v₂ ∧ v₁ ≠ v ∧ v₂ ≠ v ∧
       v₁.signer = v.signer ∧ v₂.signer = v.signer ∧ v₁.slot = v.slot ∧ v₂.slot = v.slot ∧
@@ -70,8 +69,6 @@ def HeadStep (t : Time) (A B : State sp.n) : Prop :=
   (∀ x ∈ A.heads, x ∈ B.heads) ∧
     (∀ x ∈ B.heads, x ∈ A.heads ∨ (x.2 = t ∧ x.1.slot ≤ sp.slot t)) ∧
     (HeadsNodup A → HeadsNodup B)
-
-
 
 theorem headStep_iff {t : Time} {A B : State sp.n} : HeadStep (sp := sp) t A B ↔
     (∀ x ∈ A.heads, x ∈ B.heads) ∧
@@ -1601,11 +1598,6 @@ theorem envAdmit_iff {sp : Goldilocks.AC.ACParams} {P : Envelope sp.n} {e : LogE
 def Mute {sp : Goldilocks.AC.ACParams} (e : LogEntry sp) : Prop :=
   Silent e ∧ (∀ ℓ, e.cut = .ac ℓ → ℓ.call ≠ .restart) ∧ ∀ D, e.cut ≠ .fg (.block D true)
 
-theorem mute_iff {sp : Goldilocks.AC.ACParams} {e : LogEntry sp} :
-    Mute e ↔
-      Silent e ∧ (∀ ℓ, e.cut = .ac ℓ → ℓ.call ≠ .restart) ∧ ∀ D, e.cut ≠ .fg (.block D true) :=
-  Iff.rfl
-
 private theorem mute_fg {sp : Goldilocks.AC.ACParams} {e : LogEntry sp}
     {f : Goldilocks.FGLabel sp.toParams (epbsAC sp).Payload} (he : e.cut = .fg f)
     (hf : ∀ D, f ≠ .block D true := by intro _ h; cases h) : Mute e := by
@@ -1811,10 +1803,6 @@ ingests. -/
 def AcceptSource (e : EpbsParams) (D : Beacon p.n) (x : Object p.n) : Prop :=
   ∃ i k s digest, x.msg = .item i ∧ x.auth = .signed k (.proposer s) ∧
     i.beacon e.genesisRoot digest k = D
-
-theorem acceptSource_iff {e : EpbsParams} {D : Beacon p.n} {x : Object p.n} :
-    AcceptSource e D x ↔ ∃ i k s digest, x.msg = .item i ∧ x.auth = .signed k (.proposer s) ∧
-    i.beacon e.genesisRoot digest k = D := Iff.rfl
 
 /-- A logged fragment from `L` to `U`: the pool grows with stamps and slots in bound and stays
 distinct, and every logged receipt or emission of a ballot leaves it pooled or capped. -/
@@ -2307,7 +2295,6 @@ private theorem onBlock_F_anc {P : Goldilocks.Params} {ACP : Type}
   obtain rfl := Option.some.inj h
   exact updateFinality_addAtts_F_anc _ _ _ rfl
 
-
 /-- `on_block` at the node's clock. -/
 private theorem HeadFrame.onBlock {t : Time} (L : Local ep p) (origin : Origin p.n)
     (B : Beacon p.n)
@@ -2355,7 +2342,6 @@ private theorem HeadFrame.onBlock {t : Time} (L : Local ep p) (origin : Origin p
     · simp only [List.mem_singleton, Goldilocks.Cut.fg.injEq] at hD
       cases hD
       exact hsrc
-
 
 /-- `on_ac_message` at the node's clock, of a message whose HEAD, if any, is not of a later
 slot. -/
@@ -2565,7 +2551,6 @@ private theorem HeadFrame.recordOwn {t : Time} (L : Local ep p) (o : Object p.n)
             (hbl := fun _ => by rw [(FGProjection.Calls.release_node a.1).1])))
   exact h
 
-
 private theorem proposal_heads {sp : Goldilocks.AC.ACParams} (A : State sp.n) (Φ : Frame sp.n)
     (t : Time) : (AC.proposal sp (eraseState A) Φ t).1.heads = A.heads := by
   unfold AC.proposal
@@ -2729,7 +2714,6 @@ private theorem HeadFrame.act {t : Time} (L : Local ep p) (d : Duty)
           · exact hq e he
           · obtain rfl := List.mem_singleton.mp he
             exact mute_fg rfl
-
 
 section Engine
 

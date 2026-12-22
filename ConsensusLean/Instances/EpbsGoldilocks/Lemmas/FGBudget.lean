@@ -76,15 +76,6 @@ theorem fgShareBudget_of_third (h : 3 * ∑ v ∈ F, w v < ∑ v, w v) : FGShare
 theorem fgMeetBudget_of_half (h : 2 * ∑ v ∈ F, w v < ∑ v, w v) : FGMeetBudget w F :=
   fgMeetBudget_iff.mpr (by omega)
 
-/-- Under the meet budget every quorum has a signer outside `F`. -/
-theorem FGMeetBudget.exists_not_mem (h : FGMeetBudget w F) {S : Finset α}
-    (hS : (2 * ∑ v, w v + 2) / 3 ≤ ∑ v ∈ S, w v) : ∃ v ∈ S, v ∉ F := by
-  classical
-  by_contra! hc
-  have := Finset.sum_le_sum_of_subset (f := w) (fun v hv => hc v hv)
-  have := fgMeetBudget_iff.mp h
-  omega
-
 end Budget
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}

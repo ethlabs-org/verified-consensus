@@ -39,7 +39,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
-set_option linter.style.longFile 2200
+set_option linter.style.longFile 1900
 
 /-! # The source of a logged healing report
 
@@ -320,27 +320,6 @@ private theorem healthy_horizon_below_intersection {g : Time} (hh : HealthyRun r
     ({v | r.2.point.HonestAt (r.2.key v) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
       2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V :=
   (fgShareBudget_of_faultCount hh.2.2.2.1.1).honestKeys
-
-open Goldilocks FGProjection.RunCuts in
-/-- A close store below the anchor's seed height has its finalized tip on the
-anchor's line, even before service has delivered the anchor to that store. -/
-theorem close_floor_anc_of_low_justification {g : Time} {x : V} {k q : Nat}
-    (hh : HealthyRun r g) (hq : q < (eventLog r x k).length)
-    (hx : r.2.point.HonestAt x (evtTime r k))
-    (hB : B ∈ (fgBeforeCall r x k q).tree)
-    (hi : i < r.2.events.length) (hy : r.2.point.HonestAt y (evtTime r i))
-    (hheight : (fgBeforeCall r y i p).hj < ((fgBeforeCall r x k q).σ B.root).h) :
-    Anc (HonestBlocks r) (fgBeforeCall r y i p).F B := by
-  have hrx := reachable_fgBeforeCall (r := r) x k q
-  have hry := reachable_fgBeforeCall (r := r) y i p
-  have hsx := reportStore_honestBlocks (p := q) hh.1.1 (isCall_of_log_index hq).1 hx
-  have hsy := reportStore_honestBlocks (p := p) hh.1.1 hi hy
-  have hsub : HonestBlocks r ⊆ HeldBlocks r :=
-    fun _ ⟨z, l, _, _, _, _, _, hz⟩ => mem_heldBlocks.mpr ⟨z, l, hz⟩
-  have hcoh := held_coherent r hh.1.1 hh.1.2 hsub
-  exact Anc.mono hsx (ProtocolBlocks.F_anc_of_hj_lt_of_safe hry hrx hcoh hsy hsx
-    (certsAgreeWith_of_held r hh.1.1 hry hrx (hsy.trans hsub) (hsx.trans hsub)
-      (healthy_horizon_below_intersection hh)) hB hheight)
 
 open Goldilocks FGProjection.RunCuts in
 /-- A high cached justification does not prevent delivery of the anchor if the
@@ -959,90 +938,6 @@ theorem proposal_head_of_report_below_floor (hv : (epbsSystem ep V).Valid r)
   exact ⟨D, hD, hDe, hs hD, hB.trans (Anc.mono hs hFD)⟩
 
 open Goldilocks in
-/-- When a held report source is below the anchor after the proposer's unlock,
-the actual proposal preserves it, regardless of the scored walk's endpoint. -/
-theorem proposal_head_of_report_below_unlocked_anchor (hv : (epbsSystem ep V).Valid r)
-    (hy : r.2.point.HonestAt y (evtTime r i))
-    {e : LogEntry (Family.params (Reads.atCut r y i))}
-    {ℓ : ACLabel (epbsAC (Family.params (Reads.atCut r y i)))}
-    (he : (eventLog r y i)[p]? = some e)
-    (hf : ℓ.frame = (fgBeforeCall r y i p).toFrame)
-    (hB : B ∈ ℓ.frame.tree) {d h}
-    (hd : ((epbsAC (Family.params (Reads.atCut r y i))).proposal
-        e.acPre ℓ.frame (evtTime r i)).2 = some (d, h))
-    (hAnchor :
-      let sp := Family.params (Reads.atCut r y i)
-      let Φ := eraseFrame ℓ.frame
-      let A := eraseState e.acPre
-      let t := evtTime r i
-      let U := AC.unlock sp A Φ t (AC.views sp A Φ t true) (sp.slot t - 1)
-      Extends Φ ⟨B.root, .pending⟩ (AC.anchor sp U Φ t)) :
-    ∃ D ∈ ℓ.frame.tree, eraseBlock D = d.head ∧ D ∈ HonestBlocks r ∧ Anc (HonestBlocks r) B D := by
-  classical
-  let sp := Family.params (Reads.atCut r y i)
-  let Φ := eraseFrame ℓ.frame
-  let A := eraseState e.acPre
-  let t := evtTime r i
-  let U := AC.unlock sp A Φ t (AC.views sp A Φ t true) (sp.slot t - 1)
-  let a := AC.anchor sp U Φ t
-  let x := (AC.walk sp A Φ t true).2.1
-  have hr := reachable_fgBeforeCall (r := r) y i p
-  have hF : Φ.F ∈ Φ.tree := by
-    change (eraseFrame ℓ.frame).F ∈ (eraseFrame ℓ.frame).tree
-    rw [hf]
-    exact AC.erase_F_mem hr
-  obtain ⟨ha, har⟩ := AC.beacon_spec (sp := sp) (Φ := Φ) (AC.anchor_root (A := U) (t := t) hF)
-  have hw : Extends Φ a x := by
-    rw [← show (⟨(AC.beacon sp Φ a).root, a.status⟩ : Node) = a by rw [har]]
-    exact headWalk_extends a (sp.slot t) (AC.views sp A Φ t true) (AC.views sp A Φ t true)
-      (AC.splitCount sp A Φ (sp.slot t) true) _ A.holds Φ.tree.ncard (AC.beacon sp Φ a) a.status ha
-  have hinj : Set.InjOn (fun C : Beacon sp.n => C.root) Φ.tree := by
-    change Set.InjOn (fun C : Beacon sp.n => C.root) (eraseFrame ℓ.frame).tree
-    rw [hf]
-    exact AC.erase_injOn hr
-  obtain ⟨E, hE, hEx, hBE⟩ := anc_of_extends hinj (B := eraseBlock B) ⟨B, hB, rfl⟩
-    (hAnchor.trans hw)
-  have hhead : d.head = AC.beacon sp Φ x := by
-    change (AC.proposal sp A Φ t).2 = _ at hd
-    unfold AC.proposal at hd
-    split at hd
-    · simp at hd
-    · exact (congrArg (fun u => u.1.head) (Option.some.inj hd)).symm
-  have hraw : Set.InjOn (fun C : Beacon sp.n => C.root) ℓ.frame.tree := by
-    rw [hf]
-    exact (Store.accepted_tree _ _ _ _ hr).2.1.1.mono fun _ h => h.1
-  obtain ⟨D, hD, hDE, hBD⟩ := anc_of_anc_erase hraw hB hBE
-  obtain ⟨hEd, hrEd⟩ := AC.beacon_spec (sp := sp) (Φ := Φ) ⟨E, hE, hEx⟩
-  have hs : ℓ.frame.tree ⊆ HonestBlocks r := fun C hC => reportStore_honestBlocks hv
-    (isCall_of_log_index (List.getElem?_eq_some_iff.mp he).1).1 hy (hf ▸ hC).1
-  exact ⟨D, hD, hDE.trans ((hinj hEd hE (hrEd.trans hEx.symm)).symm.trans hhead.symm), hs hD,
-    Anc.mono hs hBD⟩
-
-open Goldilocks in
-/-- The part of `report_follow` not discharged by finality: a later proposer
-must preserve the midpoint report while its finalized floor does not cover it. -/
-structure FollowAboveFinality (r : (epbsSystem ep V).Run) (g b : Time) (s₀ N : Nat)
-    (M : Nat) (top : Prop) (J : Beacon (Fintype.card V)) : Prop where
-  follow : HealthyRun r g → NetService r g b → CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon →
-    FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J →
-    max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀ → slotStart r N + 2 * r.1.ΔAC ≤ b →
-    ∀ i B, HonestProposal r i B → s₀ + 2 * ep.k ≤ B.slot → B.slot + 1 ≤ N →
-    ∀ y j p Φ E R, r.2.point.HonestAt y (evtTime r j) →
-    evtTime r j = slotStart r (B.slot + 1) + 2 * r.1.ΔAC →
-    ReportEntry r y j p Φ E → R ∈ Φ.tree → eraseBlock R = E →
-    R ∈ HonestBlocks r → Anc (HonestBlocks r) B R →
-    (∃ e expiry, (eventLog r y j)[p]? = some e ∧
-      (⟨⟨B.root, .pending⟩, B.slot, true, expiry⟩ : Lock) ∈ e.acPre.locks ∧ B.slot + 1 ≤ expiry) →
-    ∀ w k q e ℓ, r.2.point.HonestAt w (evtTime r k) →
-    (eventLog r w k)[q]? = some e → e.cut = .ac ℓ → ℓ.call = .proposal →
-    ℓ.frame = (fgBeforeCall r w k q).toFrame →
-    ∀ d h, ((epbsAC (Family.params (Reads.atCut r w k))).proposal
-      e.acPre ℓ.frame (evtTime r k)).2 = some (d, h) →
-    slotStart r (B.slot + 3) ≤ evtTime r k → evtTime r k ≤ slotStart r N →
-    ¬ Anc (HonestBlocks r) R ℓ.frame.F →
-    ∃ D ∈ ℓ.frame.tree, eraseBlock D = d.head ∧ D ∈ HonestBlocks r ∧ Anc (HonestBlocks r) R D
-
-open Goldilocks in
 /-- When a tight frame's justified entry is comparable with the anchor, either
 the anchor is viable (possibly below a viable `J`) or the store crossed its next height. -/
 private theorem close_viable_or_crossed {P : Goldilocks.Params} {ACP : Type} {genesis : ACP}
@@ -1395,55 +1290,6 @@ theorem close_carried_release_before_attest
       o.msg = .data (.fg row) := by
   have hn : 0 < (pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨y⟩
   exact held_att_released_before hv hn ((fgBeforeCall_tree_bounds y i p).2 hC) hrow hh
-
-open Goldilocks Model Family FGProjection.Calls FGProjection.RunCuts in
-/-- Even after the closing tick's retry, an honest row in a seen carrier item
-was released earlier: the midpoint tick could not release that item. -/
-theorem close_release_before_tick_of_carrier {s : Nat}
-    (hv : (epbsSystem ep V).Valid r)
-    (he : r.2.events[i]? = some (.tick y (slotStart r (s + 1) + 2 * r.1.ΔAC)))
-    {O o : Wire.Object (Fintype.card V)} {it : Wire.Item (Fintype.card V)}
-    {k₀ : Fin (Fintype.card V)} {s₀ : Nat} {row : FG.Att (Fintype.card V)}
-    (hO : O ∈ (r.2.stateBefore (i + 1) y).st.seen) (hm : O.msg = .item it)
-    (ha : O.auth = .signed k₀ (.proposer s₀)) (ho : o ∈ O.parts)
-    (hoa : o.auth = .signed row.val .fg) (hom : o.msg = .data (.fg row))
-    (hh : r.2.point.HonestAt (r.2.key row.val) r.2.horizon) :
-    ∃ k < i, ∃ t o, r.2.SendsAt (r.2.key row.val) k t ∧ o ∈ r.2.releasesAt k ∧
-      o.msg = .data (.fg row) := by
-  have findRelease {j t O'} (hj : j < i)
-      (hc : (r.2.SendsAt y j t ∧ O' ∈ r.2.releasesAt j) ∨
-        r.2.events[j]? = some (.deliver y O' t)) (hp : o ∈ O'.parts) :
-      ∃ k < i, ∃ t o, r.2.SendsAt (r.2.key row.val) k t ∧ o ∈ r.2.releasesAt k ∧
-        o.msg = .data (.fg row) := by
-    have ht : evTime r.2 j = t := hc.elim (fun h => sendsAt_time _ h.1) evTime_of
-    have hlim := ht ▸ evTime_le_horizon r.2 hv j
-    obtain ⟨k, hk, t', hs', ho'⟩ := signed_part_released r.2 hv hc hp hoa
-      (fun hf => hh (r.2.faultyAt_mono hlim hf))
-    exact ⟨k, hk.trans_lt hj, t', o, hs', ho', hom⟩
-  have hsrc := ((held_iff.mp (held_stateBefore r.2 (i + 1) y)).1 O hO).self
-  rw [src_iff] at hsrc
-  rcases hsrc with ⟨j, hj, O', t, hd, hp⟩ | ⟨j, hj, t, hs, hr⟩
-  · have hji : j < i := by
-      by_contra! hji
-      obtain rfl : j = i := by omega
-      rw [he] at hd
-      cases hd
-    exact findRelease hji (Or.inr hd) (Model.Obj.Contains.trans hp ho)
-  · have hji : j < i := by
-      by_contra! hji
-      have hji' : j = i := by omega
-      rw [hji'] at hs hr
-      obtain ⟨_, ht, _⟩ := released_proposer_item_tick (r := r) ⟨i, hs, hr⟩ hm ha
-      have htime := (sendsAt_time r.2 hs).symm.trans (evTime_of he)
-      have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-      have hne : 2 * r.1.ΔAC ≠ 0 := by positivity
-      have hmod := congrArg (· % (4 * r.1.ΔAC)) (htime.symm.trans ht)
-      change (4 * r.1.ΔAC * ((s + 1 : Nat) : Int) + 2 * r.1.ΔAC) % (4 * r.1.ΔAC) =
-        (4 * r.1.ΔAC * (s₀ : Int)) % (4 * r.1.ΔAC) at hmod
-      rw [Int.add_emod, Int.mul_emod_right, Int.mul_emod_right, zero_add, Int.emod_emod,
-        Int.emod_eq_of_lt (by positivity) (by linarith only [hΔ])] at hmod
-      exact hne hmod
-    exact findRelease hji (Or.inl ⟨hs, hr⟩) ho
 
 open Goldilocks FGProjection.RunCuts in
 /-- The high-frame fallback uses the row at successor height, not an arbitrary
@@ -1959,32 +1805,6 @@ theorem final_anchor_regular_lock_of_emitted {g z : Time}
       exact ⟨hpostFloor, le_rfl, fun _ => rfl⟩) hfin hinj hc hgen hcmp
   have hslot := (CallLog.eventLog_healthy_regular_close hh hg₀ htick).1
   exact ⟨e, expiry, he, hl, hslot ▸ hle⟩
-
-open Goldilocks in
-/-- The regular fast lock from the logged-cast premise of the final report cover. -/
-theorem final_anchor_regular_lock {g z : Time} (hh : HealthyRun r g) (hn : NetService r g z)
-    (hz : z ≤ r.2.horizon) (hs : 0 < B.slot) (hg : g ≤ slotStart r (B.slot - 1))
-    (hg₀ : max g 0 ≤ slotStart r B.slot) (hf : slotStart r B.slot + 3 * r.1.ΔAC ≤ z)
-    (htick : r.2.events[i]? = some (.tick y (slotStart r (B.slot + 1) + 2 * r.1.ΔAC)))
-    (hy : r.2.point.HonestAt y (evtTime r i)) (hgen : B.root ≠ ep.genesisRoot)
-    (hB : B ∈ (Reads.atCut r y i).node.fg.toFrame.tree)
-    (hpostFloor : Anc (HonestBlocks r) (Reads.atCut r y (i + 1)).node.fg.F B)
-    (hcasts : ∀ x k e ℓ em v, r.2.point.HonestAt x (evtTime r k) →
-      e ∈ eventLog r x k → e.cut = .ac ℓ → em ∈ ℓ.emits → em.msg = .head v →
-      v.slot = B.slot → evtTime r k ≤ z → v.target = ⟨B.root, .pending⟩)
-    (hlocks : let L := Reads.atCut r y i
-      let sp := Family.params L
-      let Φ := eraseFrame L.node.fg.toFrame
-      let b : Node := ⟨B.root, .pending⟩
-      ∀ l ∈ L.node.ac.locks, sp.slot (evtTime r i) ≤ l.expiry →
-        (∃ X ∈ Φ.tree, X.root = l.target.root) →
-        Extends Φ b l.target ∨ Extends Φ l.target b) :
-    ∃ e expiry, (eventLog r y i)[0]? = some e ∧
-      (⟨⟨B.root, .pending⟩, B.slot, true, expiry⟩ : Lock) ∈ e.acPost.locks ∧
-      B.slot + 1 ≤ expiry := by
-  have hclosed : slotStart r B.slot + r.1.ΔAC ≤ z := by linarith [r.1.ΔAC_pos]
-  exact final_anchor_regular_lock_of_emitted hh hn hz hs hg hg₀ hf htick hy hgen hB hpostFloor
-    (fun _ _ ha has => final_anchor_casts_of_logged_casts hh.1.1 hclosed hcasts ha has) hlocks
 
 open Goldilocks in
 /-- At any of the three close cuts, a crossed floor supplies an earlier report.

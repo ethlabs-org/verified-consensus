@@ -151,30 +151,6 @@ theorem deadline_heads_agree_of_net {V : Type} [Fintype V] [DecidableEq V]
     simpa only [Finset.mem_filter, and_assoc] using
       (hAgree.2 s hs).2 hle _ _ hFwd hFrozen hRev v
 
-set_option linter.unusedVariables false in
-theorem deadline_heads_agree {V : Type} [Fintype V] [DecidableEq V]
-    {ep : EpbsParams} {r : (epbsSystem ep V).Run} {g z b : Time}
-    (hHealthy : HealthyRun r g) (hnet : NetService r g z) (hsvc : ACServiceBefore r b)
-    {i k : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hk : Q.slot = k + 1)
-    (hg : g ≤ slotStart r k) (hgQ : max g 0 + 4 * r.1.ΔAC ≤ slotStart r Q.slot)
-    (hready : ReadyRead ep r (r.2.key Q.proposer) (evtTime r i))
-    {p : Tally (Fintype.card V)} (hp : p ∈ Reads.talliesAt r (r.2.key Q.proposer) i)
-    (hpk : p.kind = .proposer) {y : V} {j : Nat} {q : Tally (Fintype.card V)}
-    (hq : q ∈ Reads.talliesAt r y j) {h : HeadVote (Fintype.card V)} (hh : q.emittedHead = some h)
-    (hs : h.slot = Q.slot) (ht : q.time = slotStart r Q.slot + r.1.ΔAC)
-    (hy : r.2.point.HonestAt y q.time) (hz : q.time ≤ z) (hb : q.time ≤ b)
-    (hMem : Q ∈ q.frame.tree) {A : State (Fintype.card V)} (hCS : CastState r y j q h A)
-    (hKeep : ∀ e ∈ A.blocks, e ∈ (Reads.atCut r y (j + 1)).node.ac.blocks ∨
-      (eraseBlock e.1, e.2) ∈ (Reads.atCut r y (j + 1)).node.ac.blocks) :
-    p.heads.participants.card = q.heads.participants.card ∧
-      ∀ Y ∈ p.frame.tree, Y.slot ≤ k →
-        (q.frame.F ∈ p.frame.tree → p.frame.Anc q.frame.F Y) →
-        (q.frame.F ∉ p.frame.tree → q.frame.Anc p.frame.F Y) → ∀ st : Status,
-        p.heads.score (Extends p.frame ⟨Y.root, st⟩) true =
-          q.heads.score (Extends q.frame ⟨Y.root, st⟩) true :=
-  deadline_heads_agree_of_net hHealthy hnet hQ hk hg hgQ hready hp hpk hq hh hs ht hy hz
-    hMem hCS hKeep
-
 /-- The two deadline PTC comparisons use the same cast input as the HEAD comparison.
 The recorded cast retains its PTC pool in the next cut; the separate lower pool bound
 comes from the same witness construction. -/

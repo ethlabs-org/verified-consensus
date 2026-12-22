@@ -71,15 +71,11 @@ theorem emitted_target_slot_le (hv : (epbsSystem ep V).Valid r) {a : HeadVote (F
     linarith
   exact ⟨T, hT, hTr, (hs.trans hsj).trans hτ⟩
 
-
 /-! ### Lock targets are PENDING on a current-slot block -/
 
 /-- A node is PENDING, or every frame block of its root is of a slot before `s`. -/
 def GoodTarget {n : Nat} (Φ : Frame n) (s : Nat) (x : Node) : Prop :=
   x.status ≠ .pending → ∀ X ∈ Φ.tree, X.root = x.root → X.slot < s
-
-theorem goodTarget_iff {n : Nat} {Φ : Frame n} {s : Nat} {x : Node} : GoodTarget Φ s x ↔
-    (x.status ≠ .pending → ∀ X ∈ Φ.tree, X.root = x.root → X.slot < s) := Iff.rfl
 
 section Good
 
@@ -140,9 +136,6 @@ theorem lockCls_iff {A : State sp.n} {l : Lock} : LockCls Φ A l ↔
 /-- Every lock of `B` has a good target and is old in `A`, PENDING or rooted. -/
 def LockPost (Φ : Frame sp.n) (t : Time) (A B : State sp.n) : Prop :=
   ∀ l ∈ B.locks, GoodTarget Φ (sp.slot t) l.target ∧ LockCls Φ A l
-
-theorem lockPost_iff {A B : State sp.n} : LockPost Φ t A B ↔
-    ∀ l ∈ B.locks, GoodTarget Φ (sp.slot t) l.target ∧ LockCls Φ A l := Iff.rfl
 
 theorem LockPost.trans {A B C : State sp.n} (h₁ : LockPost Φ t A B) (h₂ : LockPost Φ t B C) :
     LockPost Φ t A C := fun l hl => ⟨(h₂ l hl).1, by
@@ -286,15 +279,11 @@ theorem lockPost_step {sp : ACParams} {A : State sp.n} {Φ : Frame sp.n} {t : Ti
 
 end AC
 
-
 /-! ### Emitted HEADs are PENDING on a block of their slot -/
 
 /-- `y` is PENDING whenever a frame block of its root is of slot `s`. -/
 def PendingAt {n : Nat} (Φ : Frame n) (s : Nat) (y : Node) : Prop :=
   ∀ X ∈ Φ.tree, X.root = y.root → X.slot = s → y.status = .pending
-
-theorem pendingAt_iff {n : Nat} {Φ : Frame n} {s : Nat} {y : Node} : PendingAt Φ s y ↔
-    ∀ X ∈ Φ.tree, X.root = y.root → X.slot = s → y.status = .pending := Iff.rfl
 
 namespace AC
 
@@ -304,15 +293,9 @@ open Goldilocks.AC (ACParams)
 def TallyOK (sp : ACParams) (q : Tally sp.n) : Prop :=
   ∀ a, q.emittedHead = some a → PendingAt q.frame (sp.slot q.time) a.target
 
-theorem tallyOK_iff {sp : ACParams} {q : Tally sp.n} : TallyOK sp q ↔
-    ∀ a, q.emittedHead = some a → PendingAt q.frame (sp.slot q.time) a.target := Iff.rfl
-
 /-- Every tally of `B` is a tally of `A` or OK. -/
 def TallyStep (sp : ACParams) (A B : State sp.n) : Prop :=
   ∀ q ∈ B.tallies, q ∈ A.tallies ∨ TallyOK sp q
-
-theorem tallyStep_iff {sp : ACParams} {A B : State sp.n} : TallyStep sp A B ↔
-    ∀ q ∈ B.tallies, q ∈ A.tallies ∨ TallyOK sp q := Iff.rfl
 
 section Tally
 
@@ -576,7 +559,6 @@ theorem tallyStep_step {sp : ACParams} {A : State sp.n} {Φ : Frame sp.n} {t : T
 
 end AC
 
-
 /-! ### At every cut -/
 
 section Node
@@ -588,11 +570,6 @@ are OK. -/
 def NodeTargets {sp : ACParams} (nd : Goldilocks.NodeState (epbsAC sp)) (s : Nat) : Prop :=
   (∀ l ∈ nd.ac.locks, l.target.status ≠ .pending →
     ∀ X ∈ nd.fg.tree, X.root = l.target.root → X.slot < s) ∧ ∀ q ∈ nd.ac.tallies, AC.TallyOK sp q
-
-theorem nodeTargets_iff {sp : ACParams} {nd : Goldilocks.NodeState (epbsAC sp)} {s : Nat} :
-    NodeTargets nd s ↔ (∀ l ∈ nd.ac.locks, l.target.status ≠ .pending →
-      ∀ X ∈ nd.fg.tree, X.root = l.target.root → X.slot < s) ∧
-      ∀ q ∈ nd.ac.tallies, AC.TallyOK sp q := Iff.rfl
 
 theorem NodeTargets.mono {sp : ACParams} {nd : Goldilocks.NodeState (epbsAC sp)} {s s' : Nat}
     (h : NodeTargets nd s) (hs : s ≤ s') : NodeTargets nd s' :=

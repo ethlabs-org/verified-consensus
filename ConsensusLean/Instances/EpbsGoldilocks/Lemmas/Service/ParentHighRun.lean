@@ -240,20 +240,6 @@ theorem highAt_proposal_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
   exact highAt_iff.mpr ⟨_, i + 1, Nat.succ_le_of_lt hil, hy, B, hheld, rfl,
     height_lt_of_highAnchor hv hnc hXH hXh hXB hheld⟩
 
-/-- **`ProposalParentHigh` in a relayed drained run.** The high honest ancestor of the
-parent (`parent_highAnchor_of_drained`) is held above the reset height; chain states agree across
-stores, and heights grow along ancestry, so the parent is above the reset height in every store
-holding it. -/
-theorem proposalParentHigh_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop}
-    (hAdm : Relayed r avail) : ProposalParentHigh r g u z := by
-  refine proposalParentHigh_iff.mpr fun i B hB hu hz R hR hpar v k hRk => ?_
-  have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-  obtain ⟨X, hXH, hXh, hXR⟩ :=
-    parent_highAnchor_of_drained hv hnc hD hAdm hB (by omega) (by linarith) hR hpar
-  exact height_lt_of_highAnchor hv hnc hXH hXh hXR hRk
-
 /-- **Every honest ballot after a post-drain honest proposal extends it, given a fast lock on it.**
 `lock` is an honest fast lock on `⟨C, PENDING⟩` of slot `C.slot`, held at a cut by `z` (the
 regular close of `C`'s slot installs one under HEAD unanimity). `C` is high

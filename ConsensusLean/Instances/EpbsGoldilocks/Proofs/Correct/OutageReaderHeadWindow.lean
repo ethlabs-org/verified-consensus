@@ -429,43 +429,6 @@ theorem outageReaderHead_at_read {r : (epbsSystem ep V).Run} {avail : PayloadId 
     · exact absurd h (lt_irrefl _)
   exact extends_raw_of_erase (runExtends_to_frame hv hnc hr hsub haΦ hvΦ hta)
 
-/-- **The outage raw head extends the source read, at any post-recovery read, from the head
-domain and the carry** (the global inputs specialised to the read). -/
-theorem outageReaderHead_of_domain_core (domain : OutageReaderHeadDomain ep V) :
-    OutagePostWindowCarry ep V →
-    ∀ (r : (epbsSystem ep V).Run) {avail T b₀ b₁ x y t},
-      CleanRun r → Relayed r avail → OutagePolicy r T b₀ b₁ →
-      ACServiceBefore r b₀ → PostStopService r b₁ → ReadyRead ep r x T →
-      b₁ + 9 * r.1.ΔAC ≤ t → ReadyRead ep r y t →
-      let k := ((epbsSystem ep V).trace r).endCut t
-      let a := confirmedRead r x T
-      let Φ := Goldilocks.Node.frame (Reads.atCut r y k).node
-      Extends Φ ⟨Φ.F.root, .pending⟩ a → Extends Φ a (headReadAtCut r y k) :=
-  fun carry r _ _ _ _ x _ _ clean adm hout pre post hx ht hy =>
-    outageReaderHead_at_read (x := x) clean adm hout pre post ht hy
-      (fun v i hE h => outagePostWindowCarry_iff.mp carry r clean adm hout pre post hx v i hE
-        (Or.inl h))
-      (domain r clean adm hout pre post hx ht hy)
-
-/-- **`OutageReaderHeadInWindow` from the head domain.** -/
-theorem outageReaderHeadInWindow_of_domain (domain : OutageReaderHeadDomain ep V) :
-    OutageReaderHeadInWindow ep V :=
-  outageReaderHeadInWindow_iff.mpr fun carry r _ _ _ _ _ _ _ clean adm hout pre post hx ht hy _ =>
-    outageReaderHead_of_domain_core domain carry r clean adm hout pre post hx ht hy
-
-/-- **`OutageReaderHeadLate` from the head domain**: the same majority, the scored slot being
-after the first restored one at every post-recovery read. -/
-theorem outageReaderHeadLate_of_domain (domain : OutageReaderHeadDomain ep V) :
-    OutageReaderHeadLate ep V :=
-  outageReaderHeadLate_iff.mpr fun carry r _ _ _ _ _ _ _ clean adm hout pre post hx ht hy _ =>
-    outageReaderHead_of_domain_core domain carry r clean adm hout pre post hx ht hy
-
-/-- **`OutageReaderHead` from the head domain and the slot-indexed carry.** -/
-theorem outageReaderHead_of_domain (domain : OutageReaderHeadDomain ep V)
-    (carry : OutagePostWindowCarry ep V) : OutageReaderHead ep V :=
-  outageReaderHead_of_inWindow_of_late (outageReaderHeadInWindow_of_domain domain)
-    (outageReaderHeadLate_of_domain domain) carry
-
 end Consensus.EpbsGoldilocks.Correct
 
 end

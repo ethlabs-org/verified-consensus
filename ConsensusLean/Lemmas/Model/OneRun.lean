@@ -198,40 +198,98 @@ private theorem GrowthActive.txLiveActive {p : EnvPoint V} {c start D : Time}
   exact ⟨x, τ, t', u, w, h0, fun hf => hu.1 (p.faultyAt_mono hτ hf), ha, hx, hne.symm,
     fun s hs => hne.symm (ho w s hs), hd, hH, hw⟩
 
-/-- The system-level witnesses give the one-run ones. -/
-theorem occurs_of_realizable (hL : L.Observes)
-    (h : Realizable (sysOf O F V) (L.progress V) K.contract) : Occurs L K (regimes L K) V where
+/-- The system `S` with the runs `W` as its valid runs. -/
+abbrev System.withValid {V : Type} (S : System V) (W : S.Run → Prop) : System V :=
+  { S with Valid := W }
+
+/-- A progress reader does not look at which runs are valid. -/
+abbrev Progress.withValid {V Prog : Type} {S : System V} (X : Progress S Prog) (W : S.Run → Prop) :
+    Progress (S.withValid W) Prog :=
+  ⟨⟨X.Ext, X.ext, X.Admits, X.selected⟩, X.holds, X.mono, X.shrink, X.submit_irrel⟩
+
+/-- Witnesses among the runs `W` are witnesses among more runs. -/
+theorem Realizable.of_withValid {Prog : Type} {S : System V} {X : Progress S Prog}
+    {K : Contract Prog} {W : S.Run → Prop} (hW : ∀ r, W r → S.Valid r)
+    (h : Realizable (S.withValid W) (X.withValid W) K) : Realizable S X K where
+  sleepy cap i Δ h₁ := by
+    obtain ⟨r, ⟨⟨hv, hc⟩, he⟩, hl⟩ := h.sleepy cap i Δ h₁
+    exact ⟨r, ⟨⟨hW r hv, hc⟩, he⟩, hl⟩
+  healthy cap i Δ g h₁ h₂ := by
+    obtain ⟨r, ⟨⟨hv, hc⟩, he⟩, hl⟩ := h.healthy cap i Δ g h₁ h₂
+    exact ⟨r, ⟨⟨hW r hv, hc⟩, he⟩, hl⟩
+  sleepyStress cap hc ho k hk hθ := by
+    obtain ⟨i, hi⟩ := h.sleepyStress cap hc ho k hk hθ
+    refine ⟨i, fun Δ h₁ => ?_⟩
+    obtain ⟨r, ⟨⟨hv, hc⟩, he⟩, hl⟩ := hi Δ h₁
+    exact ⟨r, ⟨⟨hW r hv, hc⟩, he⟩, hl⟩
+  outage Δ k h₁ := by
+    obtain ⟨r, T, b₀, b₁, ⟨⟨hv, hc⟩, he⟩, hl⟩ := h.outage Δ k h₁
+    exact ⟨r, T, b₀, b₁, ⟨⟨hW r hv, hc⟩, he⟩, hl⟩
+  sleepyGrowth cap i Δ h₁ := by
+    obtain ⟨r, hv, hl⟩ := h.sleepyGrowth cap i Δ h₁
+    exact ⟨r, hW r hv, hl⟩
+  healthyGrowth cap i Δ g h₁ h₂ := by
+    obtain ⟨r, hv, hl⟩ := h.healthyGrowth cap i Δ g h₁ h₂
+    exact ⟨r, hW r hv, hl⟩
+  outageGrowth Δ k h₁ := by
+    obtain ⟨r, T, b₀, b₁, u, κ, hv, hl⟩ := h.outageGrowth Δ k h₁
+    exact ⟨r, T, b₀, b₁, u, κ, hW r hv, hl⟩
+
+/-- System-level witnesses among the runs `W` give the one-run ones for all regimes `R` that
+contain the clean runs of `W` in the regimes of a fixed validator set. -/
+theorem occurs_of_realizable_on (hL : L.Observes) {W : (sysOf O F V).Run → Prop}
+    (hW : ∀ r, W r → r.2.ExecutionValid)
+    (h : Realizable ((sysOf O F V).withValid W) ((L.progress V).withValid W) K.contract)
+    {R : Regimes F}
+    (healthy : ∀ {E : Env V} (rho : Run F E) g, W ⟨E, rho⟩ → ¬ rho.HashCollision →
+      Healthy L K rho g → R.healthy rho g)
+    (sleepy : ∀ {E : Env V} (rho : Run F E), W ⟨E, rho⟩ → ¬ rho.HashCollision →
+      Sleepy L K rho → R.sleepy rho)
+    (outage : ∀ {E : Env V} (rho : Run F E) T b₀ b₁, W ⟨E, rho⟩ → ¬ rho.HashCollision →
+      Outage L K rho T b₀ b₁ → R.outage rho T b₀ b₁) : Occurs L K R V where
   sleepy cap i Δ h₁ := by
     obtain ⟨⟨E, rho⟩, ⟨⟨hv, hc, hst⟩, ha⟩, ⟨hs, hp, ht⟩⟩ := h.sleepy cap i Δ h₁
-    exact ⟨E, rho, ⟨ha, hv, hc⟩, hst, ⟨(sleepy_iff hL rho).1 hs, hp⟩, ht⟩
+    exact ⟨E, rho, ⟨ha, hW _ hv, hc⟩, hst,
+      ⟨sleepy rho hv hc ((sleepy_iff hL rho).1 hs), hp⟩, ht⟩
   sleepyGrowth cap i Δ h₁ := by
     obtain ⟨⟨E, rho⟩, hv, hc, ha, ⟨hs, hp, -⟩, hg⟩ := h.sleepyGrowth cap i Δ h₁
-    exact ⟨E, rho, ⟨ha, hv, hc⟩, ⟨(sleepy_iff hL rho).1 hs, hp⟩, hg⟩
+    exact ⟨E, rho, ⟨ha, hW _ hv, hc⟩, ⟨sleepy rho hv hc ((sleepy_iff hL rho).1 hs), hp⟩, hg⟩
   fewAwake cap hc ho k hk hθ := by
     obtain ⟨i, hi⟩ := h.sleepyStress cap (nonfinal hc) ho k hk hθ
     refine ⟨i, fun Δ h₁ => ?_⟩
     obtain ⟨⟨E, rho⟩, ⟨⟨hv, hx, hst⟩, ha⟩, ⟨hs, hp, ht⟩, hw⟩ := hi Δ h₁
-    exact ⟨E, rho, ⟨ha, hv, hx⟩, hst, ⟨(sleepy_iff hL rho).1 hs, hp⟩, ht, hw⟩
+    exact ⟨E, rho, ⟨ha, hW _ hv, hx⟩, hst,
+      ⟨sleepy rho hv hx ((sleepy_iff hL rho).1 hs), hp⟩, ht, hw⟩
   healthy cap i Δ g h₁ h₂ := by
     obtain ⟨⟨E, rho⟩, ⟨⟨hv, hc, hst⟩, ha⟩, ⟨he, hs, hp, ht⟩, hg⟩ :=
       h.healthy cap i Δ g h₁ h₂
-    exact ⟨E, rho, ⟨ha, hv, hc⟩, hst,
-      ⟨(sysOf_eagerFrom_iff rho g).1 he, (healthy_iff hL rho g).1 hs, hp⟩, ht, hg⟩
+    exact ⟨E, rho, ⟨ha, hW _ hv, hc⟩, hst,
+      ⟨(sysOf_eagerFrom_iff rho g).1 he,
+        healthy rho g hv hc ((healthy_iff hL rho g).1 hs), hp⟩, ht, hg⟩
   healthyGrowth cap i Δ g h₁ h₂ := by
     obtain ⟨⟨E, rho⟩, hv, hc, ha, ⟨he, hs, hp, -⟩, hg⟩ :=
       h.healthyGrowth cap i Δ g h₁ h₂
-    exact ⟨E, rho, ⟨ha, hv, hc⟩,
-      ⟨(sysOf_eagerFrom_iff rho g).1 he, (healthy_iff hL rho g).1 hs, hp⟩, hg⟩
+    exact ⟨E, rho, ⟨ha, hW _ hv, hc⟩,
+      ⟨(sysOf_eagerFrom_iff rho g).1 he,
+        healthy rho g hv hc ((healthy_iff hL rho g).1 hs), hp⟩, hg⟩
   outage Δ k h₁ := by
     obtain ⟨⟨E, rho⟩, T, b₀, b₁, ⟨⟨hv, hc, hst⟩, ha⟩, ho, hact, hk⟩ := h.outage Δ k h₁
     subst ha
-    exact ⟨E, rho, T, b₀, b₁, ⟨rfl, hv, hc⟩, hst, (outage_iff hL rho _ _ _).1 ho, hk, hact⟩
+    exact ⟨E, rho, T, b₀, b₁, ⟨rfl, hW _ hv, hc⟩, hst,
+      outage rho T b₀ b₁ hv hc ((outage_iff hL rho _ _ _).1 ho), hk, hact⟩
   outageGrowth Δ k h₁ := by
     obtain ⟨⟨E, rho⟩, T, b₀, b₁, u, κ, hv, hc, ha, ho, hact, hk, hu, hκ, huf, w, t, h3, h4, h5,
       h6⟩ := h.outageGrowth Δ k h₁
     subst ha
-    exact ⟨E, rho, T, b₀, b₁, u, κ, ⟨rfl, hv, hc⟩, (outage_iff hL rho _ _ _).1 ho, hk, hact,
-      hu, hκ, huf, w, t, h3, h5, h4, h6⟩
+    exact ⟨E, rho, T, b₀, b₁, u, κ, ⟨rfl, hW _ hv, hc⟩,
+      outage rho T b₀ b₁ hv hc ((outage_iff hL rho _ _ _).1 ho), hk, hact, hu, hκ, huf, w, t,
+      h3, h5, h4, h6⟩
+
+/-- The system-level witnesses give the one-run ones. -/
+theorem occurs_of_realizable (hL : L.Observes)
+    (h : Realizable (sysOf O F V) (L.progress V) K.contract) : Occurs L K (regimes L K) V :=
+  occurs_of_realizable_on hL (W := (sysOf O F V).Valid) (fun _ h => h) h
+    (fun _ _ _ _ h => h) (fun _ _ _ h => h) (fun _ _ _ _ _ _ h => h)
 
 /-- The one-run witnesses give the system-level ones: `Occurs` drops nothing. -/
 theorem realizable_of_occurs (hL : L.Observes) (h : Occurs L K (regimes L K) V) :
