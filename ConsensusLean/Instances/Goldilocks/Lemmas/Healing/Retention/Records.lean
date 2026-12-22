@@ -15,9 +15,9 @@ public section
 An honest client record changes only when the node signs
 (`record_attestation`, the only writer; the record is durable over restarts): its target and
 timeout entries at `h` name the height pair of an attestation it signed at `h`, its lock entry at
-`h` the finality pair `(h, ·)` of one (`client_record_origin_of_run`). The finality pair names an
+`h` the finality pair `(h, ·)` of one (`client_record_origin_from`). The finality pair names an
 entry on the chain of the source's entry (`signed_fin_pair_entry_of_run`, `chain_pairs_entry`).
-Two entries at one height below a single block are equal (`entry_root_eq`). -/
+Two entries at one height below a single block are equal (`self_entries_eq`). -/
 
 namespace Consensus.Goldilocks.Healing
 
@@ -46,23 +46,6 @@ variable {sp : ACParams}
   {tr : GoldilocksTrace sp} {K : AC.CommitteeDict sp.n} {H : Set (Fin sp.n)}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {g ΔF a : Time}
   {proposer : Nat → Fin sp.n}
-
-private theorem tree_subset_honest {y : Fin sp.n} (hy : y ∈ H) {k : Nat} :
-    (tr.state y k).fg.tree ⊆ tr.HonestBlocks H := fun _ hX => ⟨y, hy, k, hX⟩
-
-/-- **The origin of a record entry** (`record_attestation` is the only writer of the record,
-which only an `fg_attest` that signs changes): a target or timeout entry `r` at `h` was the height
-pair `(h, r)` of an attestation the node signed earlier, a lock entry `r` at `h` its finality
-pair `(h, r)`. -/
-theorem client_record_origin_of_run {ini : Fin sp.n → (goldilocksNode sp).State}
-    (hrun : GoldilocksRun proposer dg H tr ini)
-    {y : Fin sp.n} (hy : y ∈ H)
-    (h r : Nat) : ∀ i,
-    ((tr.state y i).record.target h = some r ∨ r ∈ (tr.state y i).record.timeout h →
-      ∃ k < i, ∃ att, tr.SignAt y k att ∧ att.h = h ∧ att.T = r) ∧
-    ((tr.state y i).record.lock h = some r →
-      ∃ k < i, ∃ att, tr.SignAt y k att ∧ att.fin = some (h, r)) :=
-  client_record_origin_from hrun.toLocalRun hy h r
 
 /-- An honest record changes only when the node signs, by recording the signed attestation. -/
 theorem record_step_of_run {ini : Fin sp.n → (goldilocksNode sp).State}
@@ -114,134 +97,6 @@ theorem signed_fin_pair_entry_of_run [sp.toParams.fg.StockRule] {ini}
     · cases h'
     · obtain ⟨Z, hZ, hZE, hZr, hZh, hZT⟩ := hpend _ (List.mem_filter.1 h').1
       exact ⟨Z, hZ, E, hE, hET.symm.trans hT.symm, hZE, hZr, hZh, hZT⟩
-
-/-- Finalizing a strict descendant is witnessed by an actual earlier honest report.
-The height comparison is in the reporter's store at the report cut. -/
-theorem ResetPremisesUpTo.finalized_descendant_report [sp.toParams.fg.StockRule] {b : Time}
-    (hp : ResetPremisesUpTo tr H K proposer dg g ΔF a b)
-    {y : Fin sp.n} (hy : y ∈ H) {k : Nat}
-    {W X P : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hW : W ∈ (tr.state y k).fg.tree) (hX : X ∈ (tr.state y k).fg.tree)
-    (hXr : X.root = ((tr.state y k).fg.σ W.root).F)
-    (hPX : Anc (tr.HonestBlocks H) P X) (hne : P ≠ X) :
-    ∃ z ∈ H, ∃ r ℓ C, r < k ∧ AC.ToFGAt tr.projAC z r ℓ C ∧
-      Anc (tr.HonestBlocks H) P C ∧
-      ((tr.state z r).fg.σ P.root).h < ((tr.state z r).fg.σ C.root).h := by
-  have hr := Compose.fg_reachable hp.run.toLocalRun hy k
-  have hU := hp.honest_coherent
-  have hsub : (tr.state y k).fg.tree ⊆ tr.HonestBlocks H := tree_subset_honest hy
-  obtain ⟨c, hc, -, -, hcs⟩ := Store.chain_state_of_chain _ _ _ _ hr W hW
-  have hpos : 1 ≤ ((tr.state y k).fg.σ W.root).hF := by
-    by_contra hn
-    have hg := (FG.chain_invariants _ _ _ hcs).2.2.2.2.1 (by omega)
-    have he := Compose.honest_eq_genesis hp.run hU (hsub hX) (hXr.trans hg)
-    rw [he] at hPX
-    rcases Relation.ReflTransGen.cases_tail hPX with heq | ⟨Y, _, hY⟩
-    · exact hne (heq.symm.trans he.symm)
-    · exact absurd hY.2.2 (by simp [Params.genesisBlock])
-  obtain ⟨Q, hQ, hrows⟩ := FG.FGParams.finalized_quorum _ hcs hpos
-  change Finset (Fin sp.n) at Q
-  have hex : ∃ v ∈ Q, v ∈ H := by
-    by_contra hn
-    have hqsub : (↑Q : Set (Fin sp.n)) ⊆ Hᶜ := fun v hv hvH => hn ⟨v, hv, hvH⟩
-    have hh := Set.ncard_le_ncard hqsub (Set.toFinite _)
-    rw [Set.ncard_coe_finset] at hh
-    have hf := hp.faults
-    have hn : 0 < sp.n := sp.toParams.hn
-    change (2 * sp.n + 2) / 3 ≤ Q.card at hQ
-    omega
-  obtain ⟨v, hvQ, hv⟩ := hex
-  obtain ⟨att, hatt, hav, hfin⟩ := hrows v hvQ
-  simp only [FG.FGParams.chainAtts, List.mem_flatMap] at hatt
-  obtain ⟨Z', hZ', hatt⟩ := hatt
-  obtain ⟨Z, hZ, rfl⟩ := List.mem_map.1 hZ'
-  have haH : att.val ∈ H := hav ▸ hv
-  obtain ⟨m, hmk, _, s, hsm, hs⟩ :=
-    Compose.honest_row_signed_before hp.run hp.noColl hy (hc Z hZ) hatt haH
-  obtain ⟨J, hJ, E, hE, hEr, hJE, hJr, hJh, hJT⟩ :=
-    signed_fin_pair_entry_of_run hp.run haH hs hfin
-  have hsubs : (tr.state att.val s).fg.tree ⊆ tr.HonestBlocks H := tree_subset_honest haH
-  obtain rfl : J = X := hU.1 (hsubs hJ) (hsub hX) (hJr.trans hXr.symm)
-  obtain ⟨r, hsr, ht, ℓ, C, E', hto, hC, hE', hE'r, hEC, hTh, hET, hEh, _⟩ :=
-    signAt_report_entry hp.run haH hs
-  have hsubr : (tr.state att.val r).fg.tree ⊆ tr.HonestBlocks H := tree_subset_honest haH
-  have he : E' = E := hU.1 (hsubr hE') (hsubs hE) (hE'r.trans hEr.symm)
-  subst E'
-  have hXE := hJE.mono hsubs
-  have hPC := hPX.trans (hXE.trans (hEC.mono hsubr))
-  have hXEr := hp.anc_tree_of_anc haH hXE hE'
-  have hXr' := hp.mem_tree_of_anc haH hXE hE'
-  have hPXr := hp.anc_tree_of_anc haH hPX hXr'
-  have hrr := Compose.fg_reachable hp.run.toLocalRun haH r
-  have hPE := hPXr.trans hXEr
-  have hle := h_le_of_store_anc hrr hPE
-  have hlt : ((tr.state att.val r).fg.σ P.root).h <
-      ((tr.state att.val r).fg.σ E.root).h := by
-    apply lt_of_le_of_ne hle
-    intro heq
-    have hentry := (Th_eq_of_anc hrr hPE heq.symm).symm.trans hET
-    have hP := hp.mem_tree_of_anc haH hPC hC
-    obtain ⟨⟨E₀, hE₀, hE₀r, hE₀P, _, _⟩, _⟩ :=
-      Goldilocks.Store.entry_state_of_source _ _ _ _ hrr P hP
-    obtain rfl : E₀ = E := hU.1 (hsubr hE₀) (hsubr hE') (hE₀r.trans hentry)
-    exact hne (hPXr.antisymm (hU.mono hsubr) (hXEr.trans hE₀P))
-  exact ⟨att.val, haH, r, ℓ, C, by omega, hto, hPC, hlt.trans_eq hEh⟩
-
-/-- The remaining finality-loss obligation is compatibility: a comparable finality
-cache either stays below `P` or already witnesses a strictly higher actual report. -/
-theorem ResetPremisesUpTo.finality_below_or_higher_report [sp.toParams.fg.StockRule] {b : Time}
-    (hp : ResetPremisesUpTo tr H K proposer dg g ΔF a b)
-    {y : Fin sp.n} (hy : y ∈ H) {k : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hcompat : Compatible (tr.HonestBlocks H) (tr.state y k).fg.F P) :
-    Anc (tr.HonestBlocks H) (tr.state y k).fg.F P ∨
-      ∃ z ∈ H, ∃ r ℓ C, r < k ∧ AC.ToFGAt tr.projAC z r ℓ C ∧
-        Anc (tr.HonestBlocks H) P C ∧
-        ((tr.state z r).fg.σ P.root).h < ((tr.state z r).fg.σ C.root).h := by
-  rcases hcompat with h | h
-  · exact Or.inl h
-  by_cases he : P = (tr.state y k).fg.F
-  · exact Or.inl (he ▸ Relation.ReflTransGen.refl)
-  have hr := Compose.fg_reachable hp.run.toLocalRun hy k
-  obtain ⟨hF, -, -, -, -, -, W, hW, hWF⟩ :=
-    Goldilocks.Store.cache_invariants _ _ _ _ hr
-  exact Or.inr (hp.finalized_descendant_report hy hW hF hWF.symm h he)
-
-/-- Whole-run specialization of the finite finality/report alternative. -/
-theorem finality_below_or_higher_report [sp.toParams.fg.StockRule]
-    (hp : ResetPremises tr H K proposer dg g ΔF a)
-    {y : Fin sp.n} (hy : y ∈ H) {k : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hcompat : Compatible (tr.HonestBlocks H) (tr.state y k).fg.F P) :
-    Anc (tr.HonestBlocks H) (tr.state y k).fg.F P ∨
-      ∃ z ∈ H, ∃ r ℓ C, r < k ∧ AC.ToFGAt tr.projAC z r ℓ C ∧
-        Anc (tr.HonestBlocks H) P C ∧
-        ((tr.state z r).fg.σ P.root).h < ((tr.state z r).fg.σ C.root).h :=
-  (ResetPremises.toUpTo tr H hp le_rfl).finality_below_or_higher_report hy hcompat
-
-/-- **Two entries at one height below one held block are one block** (entry constancy). -/
-theorem ResetPremisesUpTo.entry_root_eq {b : Time}
-    (hp : ResetPremisesUpTo tr H K proposer dg g ΔF a b)
-    {z : Fin sp.n} (hz : z ∈ H) {m : Nat}
-    {C Z₁ Z₂ : AC.Blk sp.n (List (FG.Att sp.n))} (hC : C ∈ (tr.state z m).fg.tree)
-    (h₁ : Anc (tr.HonestBlocks H) Z₁ C) (h₂ : Anc (tr.HonestBlocks H) Z₂ C)
-    (hh : ((tr.state z m).fg.σ Z₁.root).h = ((tr.state z m).fg.σ Z₂.root).h)
-    (hT₁ : ((tr.state z m).fg.σ Z₁.root).Th = Z₁.root)
-    (hT₂ : ((tr.state z m).fg.σ Z₂.root).Th = Z₂.root) : Z₁.root = Z₂.root := by
-  have hr := Compose.fg_reachable hp.run.toLocalRun hz m
-  rcases AC.anc_total hp.honest_coherent h₁ h₂ with h | h
-  · have := Th_eq_of_anc hr (hp.anc_tree_of_anc hz h (hp.mem_tree_of_anc hz h₂ hC)) hh.symm
-    rw [← hT₁, ← hT₂, this]
-  · have := Th_eq_of_anc hr (hp.anc_tree_of_anc hz h (hp.mem_tree_of_anc hz h₁ hC)) hh
-    rw [← hT₁, ← hT₂, this]
-
-/-- Whole-run specialization of entry constancy. -/
-theorem entry_root_eq (hp : ResetPremises tr H K proposer dg g ΔF a)
-    {z : Fin sp.n} (hz : z ∈ H) {m : Nat}
-    {C Z₁ Z₂ : AC.Blk sp.n (List (FG.Att sp.n))} (hC : C ∈ (tr.state z m).fg.tree)
-    (h₁ : Anc (tr.HonestBlocks H) Z₁ C) (h₂ : Anc (tr.HonestBlocks H) Z₂ C)
-    (hh : ((tr.state z m).fg.σ Z₁.root).h = ((tr.state z m).fg.σ Z₂.root).h)
-    (hT₁ : ((tr.state z m).fg.σ Z₁.root).Th = Z₁.root)
-    (hT₂ : ((tr.state z m).fg.σ Z₂.root).Th = Z₂.root) : Z₁.root = Z₂.root :=
-  (hp.toUpTo tr H (le_refl a)).entry_root_eq hz hC h₁ h₂ hh hT₁ hT₂
 
 end Consensus.Goldilocks.Healing
 

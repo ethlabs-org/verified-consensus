@@ -10,15 +10,19 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.LeftEnt
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Rows
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Boot
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Frame
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.ResultAnc
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Finality
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Prefix
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Records
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
 /-! # The finalized-chain root at a call compares with held blocks, under growing faults
 
-The growing forms of `ResetPremisesUpTo.high_J_root_of_held_at_call_before` and
-`low_root_of_held_seed_at_call` (`Healing/Retention/Boot`). The caller is honest at its call `≤ b`.
+The caller is honest at its call `≤ b`.
 
 * `high_J_source_at`: with a high justified height, `Σ.J` is below a high origin or a healed member
   written before the call. The block that justified it left its height, so a held row names it that

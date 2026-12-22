@@ -12,9 +12,9 @@ time-indexed honest set `H` (antitone), over `Growing.FGLocalRun`:
 
 * **G1.4**: two nodes, each honest at its own cut, have compatible finalized tips when fewer than
   `2q − n` validators are compromised by the later of the two cuts.
-* **G1.10**: the namers of an entry are charged at a consumption horizon `d ≥ T + Δ`, which every
-  acceptance the statement covers precedes: the validators compromised by `d`, or signing by `T₀`
-  an attestation naming it. The attestations signed in `(T₀, T]` are those of validators honest
+* **G1.10**: the namers of an entry are charged at the acceptance: the validators compromised by
+  then, or signing by `T₀` an attestation naming it. They are not a quorum on the accepted chain.
+  The attestations signed in `(T₀, T]` are those of validators honest
   at their signing; no premise excludes a compromise in `(T₀, T]`. The accepting node is honest at
   its cut.
 * **The good window**: the proposal is an honest proposal of a proposer honest at its proposal
@@ -40,27 +40,32 @@ def FinalizedSafety : Prop :=
       (H (max (tr.time i) (tr.time j)))ᶜ.ncard < 2 * P.fg.q - P.n →
       Compatible U (tr.store y i).F (tr.store z j).F
 
-/-- The validators that name the entry block `E` by `T₀`, charged at the horizon `d`: compromised
+/-- The validators that name the entry block `E` by `T₀`, charged at the time `d`: compromised
 by `d`, or signing by `T₀` an attestation whose target is `E`. -/
 noncomputable def namers (H : Time → Set (Fin P.n)) (tr : FGTrace P ACP) (T₀ d : Time)
     (E : NodeBlock P ACP) : Set (Fin P.n) :=
   {v | v ∉ H d ∨ ∃ j a, tr.SignAt v j a ∧ tr.time j ≤ T₀ ∧ a.T = E.root}
 
+open Classical in
 /-- **G1.10 under growing faults, quorum-free entries (the core).** -/
 def QuorumFreeEntries : Prop :=
   ∀ (acp₀ : ACP) (H : Time → Set (Fin P.n)) (U : Set (NodeBlock P ACP)) (tr : FGTrace P ACP)
-    (𝓔 : Set (NodeBlock P ACP)) (T₀ T d : Time) (y : Fin P.n),
+    (𝓔 : Set (NodeBlock P ACP)) (T₀ T : Time) (y : Fin P.n),
     Consensus.Goldilocks.Growing.FGLocalRun acp₀ H U tr → P.IsPublic T₀ → P.IsPublic T →
-    T + P.Δ ≤ d → (∀ E ∈ 𝓔, (namers P ACP H tr T₀ d E).ncard < P.fg.q) →
     (∀ v j a, v ∈ H (tr.time j) → tr.SignAt v j a → T₀ < tr.time j → tr.time j ≤ T →
       ∀ E ∈ 𝓔, a.T ≠ E.root) →
     ∀ i X, y ∈ H (tr.time i) → tr.AcceptAt y i X →
       (tr.time i < T + P.Δ ∨
         (tr.time i = T + P.Δ ∧ X.proposer = y ∧ P.slotTime X.slot = T + P.Δ)) →
-    ∀ E ∈ 𝓔, ∀ h, ∀ A ∈ (tr.store y (i + 1)).tree, (tr.store y (i + 1)).Anc A X →
+    ∀ E ∈ 𝓔, (∀ Y ∈ (tr.store y (i + 1)).tree, (tr.store y (i + 1)).Anc Y X →
+      ((tr.store y (i + 1)).σ Y.root).Th = E.root →
+      ¬ P.fg.quorum.On ((tr.store y (i + 1)).σ Y.root).chain
+        (Finset.univ.filter (· ∈ namers P ACP H tr T₀ (tr.time i) E))) →
+    ∀ h, ∀ A ∈ (tr.store y (i + 1)).tree, (tr.store y (i + 1)).Anc A X →
       ((tr.store y (i + 1)).σ A.root).h = h → ((tr.store y (i + 1)).σ A.root).Th = E.root →
       ((tr.store y (i + 1)).σ X.root).h = h ∧ ((tr.store y (i + 1)).σ X.root).Th = E.root ∧
-        ((tr.store y (i + 1)).σ X.root).prog.card < P.fg.q
+        ¬ P.fg.quorum.On ((tr.store y (i + 1)).σ X.root).chain
+          ((tr.store y (i + 1)).σ X.root).prog
 
 /-- `B` is an honest proposal at cut `i` with parent `Pr`, by a proposer honest at that cut. -/
 def HonestProposal (H : Time → Set (Fin P.n)) (tr : FGTrace P ACP) (p : Fin P.n) (i : Nat)
@@ -84,8 +89,8 @@ structure GoodWindow (H : Time → Set (Fin P.n)) (tr : FGTrace P ACP) (cF : Nat
   extends_entry : (tr.store p i).Anc T Pr
   /-- P1: the slot is in the window. -/
   window : T.slot + a + cF ≤ Bs.slot ∧ Bs.slot ≤ T.slot + a + cF + kF
-  /-- P2: the attestations' validators weigh at least `q`. -/
-  quorum : P.fg.q ≤ (R.image FG.Att.val).card
+  /-- P2: the attestations' validators are a quorum for a block on the parent's chain. -/
+  quorum : P.fg.quorum.On ((tr.store p i).σ Pr.root).chain (R.image FG.Att.val)
   /-- P2: target attestations for `E`, carrying `P_E` at an entry whose previous height is
   justified. -/
   fgAtts : ∀ r ∈ R, r.h = ((tr.store p i).σ T.root).h ∧ r.T = T.root ∧ r.timeout = false ∧
@@ -145,8 +150,8 @@ def Crossing : Prop :=
       ∃ (Y Pr : NodeBlock P ACP) (p : Fin P.n) (j : Nat), HonestProposal P ACP H tr p j Y Pr ∧
         (tr.store y k).Anc Y C ∧ w ≤ Y.slot ∧ Y.slot ≤ w + g - 1 ∧
         (T.slot + r ≤ Y.slot →
-          P.fg.q ≤ (((tr.store p j).atts.filter fun x =>
-            x.h = ((tr.store y k).σ T.root).h ∧ x.T = T.root).map FG.Att.val).toFinset.card)) →
+          P.fg.quorum.On ((tr.store p j).σ Pr.root).chain (((tr.store p j).atts.filter fun x =>
+            x.h = ((tr.store y k).σ T.root).h ∧ x.T = T.root).map FG.Att.val).toFinset)) →
     ∃ X ∈ (tr.store y k).tree, (tr.store y k).Anc T X ∧ (tr.store y k).Anc X C ∧
       ((tr.store y k).σ T.root).h < ((tr.store y k).σ X.root).h ∧
       X.slot ≤ T.slot + max P.δt r + g - 1
@@ -169,19 +174,19 @@ def Coverage : Prop :=
         ∃ F ∈ (tr.store p₁ (i₁ + 1)).tree, F.root = ((tr.store p₁ (i₁ + 1)).σ Z.root).F ∧
           (tr.store p₁ (i₁ + 1)).Anc T₁ F
 
-/-- The FGStore trace statements under growing faults, for the stock quorum rule: each counts
-signers. -/
+/-- The FGStore trace statements under growing faults. Finalized safety counts the faulty
+validators, so it is for the stock quorum rule. -/
 structure FGStoreTraceAt : Prop where
   finalizedSafety : ∀ [P.fg.StockRule], FinalizedSafety P ACP
-  quorumFreeEntries : ∀ [P.fg.StockRule], QuorumFreeEntries P ACP
+  quorumFreeEntries : QuorumFreeEntries P ACP
 
-/-- The FGStore service statements under growing faults, for the stock quorum rule: a good window
-counts signers (`CacheAcceptance` binds no honest set and is the static one). -/
+/-- The FGStore service statements under growing faults (`CacheAcceptance` binds no
+honest set and is the static one). -/
 structure FGStoreServiceAt : Prop where
-  previousHeightJustifiedEntry : ∀ [P.fg.StockRule], PreviousHeightJustifiedEntry P ACP
-  previousHeightNotJustifiedEntry : ∀ [P.fg.StockRule], PreviousHeightNotJustifiedEntry P ACP
-  crossing : ∀ [P.fg.StockRule], Crossing P ACP
-  coverage : ∀ [P.fg.StockRule], Coverage P ACP
+  previousHeightJustifiedEntry : PreviousHeightJustifiedEntry P ACP
+  previousHeightNotJustifiedEntry : PreviousHeightNotJustifiedEntry P ACP
+  crossing : Crossing P ACP
+  coverage : Coverage P ACP
 
 /-- **FGStore, part 2, under growing faults.** -/
 def FGStoreTrace : Prop := ∀ (P : Params) (ACP : Type), FGStoreTraceAt P ACP

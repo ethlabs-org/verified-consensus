@@ -21,8 +21,7 @@ public section
 
 /-! # The no-Catch carry steps of retained high-origin votes
 
-The growing forms of `Healing.ResetPremisesUpTo.first_carry_of_finalized_anc` and
-`later_carry_of_finalized_anc` (`Healing/Retention/Boot`), without the catch-up premise: every
+The carries from a finalized ancestor, without the catch-up premise: every
 counted vote is sent, and its head accepted, by a node honest at that cut, after GST
 (`carry_of_post_gst_senders_at`).
 

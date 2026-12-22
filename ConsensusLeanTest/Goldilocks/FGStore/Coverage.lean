@@ -400,8 +400,8 @@ theorem trV_localRun : FGLocalRun () {w₀} {g₁, Bs, Bf, Bk, Bc, Bx, By} trV w
 /-- (a) On `trV`, the timeout entry `Bc` has the good window of `trT_goodWindow`: `a₀ = 0`,
 `c_F = 1`, `k_F = 0`, served by `Bx` at cut `14` with the rows `{aC}`. -/
 theorem trV_goodWindow_Bc : GoodWindow P₁ Unit {w₀} trV 1 Bc 0 0 w₀ 14 Bx Bc {aC} := by
-  refine ⟨⟨rfl, ⟨rfl, rfl⟩, rfl, rfl, ?_, rfl, ?_⟩, ?_, ?_, ⟨le_rfl, le_rfl⟩, by decide, ?_, ?_,
-    ?_, by decide⟩ <;> rw [trV_store.1]
+  refine ⟨⟨rfl, ⟨rfl, rfl⟩, rfl, rfl, ?_, rfl, ?_⟩, ?_, ?_, ⟨le_rfl, le_rfl⟩,
+    P₁.fg.on_iff.2 (by decide), ?_, ?_, ?_, by decide⟩ <;> rw [trV_store.1]
   · exact (rfl : stCa.blocks 4 = some Bc)
   · intro r hr hh hT _
     change r ∈ [a₀, a₁, aK, aF, aC] at hr
@@ -429,8 +429,8 @@ theorem trV_goodWindow_Bc : GoodWindow P₁ Unit {w₀} trV 1 Bc 0 0 w₀ 14 Bx 
 proposal `By` of slot `7` at cut `17` on `Bx`, with the rows `{aX}` (signed at cut `15`, time
 `6`, carrying `(4, Bc)`, pooled at cut `16`). -/
 theorem trV_goodWindow_Bx : GoodWindow P₁ Unit {w₀} trV 1 Bx 0 0 w₀ 17 By Bx {aX} := by
-  refine ⟨⟨rfl, ⟨rfl, rfl⟩, rfl, rfl, ?_, rfl, ?_⟩, ?_, ?_, ⟨le_rfl, le_rfl⟩, by decide, ?_, ?_,
-    ?_, by decide⟩ <;> rw [trV_store.2.2.1]
+  refine ⟨⟨rfl, ⟨rfl, rfl⟩, rfl, rfl, ?_, rfl, ?_⟩, ?_, ?_, ⟨le_rfl, le_rfl⟩,
+    P₁.fg.on_iff.2 (by decide), ?_, ?_, ?_, by decide⟩ <;> rw [trV_store.2.2.1]
   · exact (rfl : stXa.blocks 5 = some Bx)
   · intro r hr hh hT _
     change r ∈ [a₀, a₁, aK, aF, aC, aX] at hr
