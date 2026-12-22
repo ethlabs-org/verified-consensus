@@ -566,8 +566,9 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relay
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Service
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Accountable
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Bids
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Invented
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Main
-public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Open
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch.OptimisticFull
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch.RegularFull
@@ -819,7 +820,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Occurs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Offline
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.OnRuns
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Quiet
-public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Rows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Rule
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Share
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.SharedTable
@@ -1594,6 +1594,8 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.G
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.Sleepy
 public import ConsensusLean.Instances.Goldilocks.NodeAsChainShape
 public import ConsensusLean.Instances.Goldilocks.Proofs.ACBase.Main
+public import ConsensusLean.Instances.Goldilocks.Proofs.Always.Invented
+public import ConsensusLean.Instances.Goldilocks.Proofs.Always.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.DynastyRule.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.AC.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Compose.Main
@@ -1663,6 +1665,7 @@ public import ConsensusLean.Lemmas.Model.Causal
 public import ConsensusLean.Lemmas.Model.Constant
 public import ConsensusLean.Lemmas.Model.Credentials
 public import ConsensusLean.Lemmas.Model.DutyFold
+public import ConsensusLean.Lemmas.Model.Invented
 public import ConsensusLean.Lemmas.Model.Laws
 public import ConsensusLean.Lemmas.Model.Mempool
 public import ConsensusLean.Lemmas.Model.NodeInduction

@@ -6,7 +6,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Calls
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.TreeFrom
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Provenance
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Held
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Bids
+import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Bids
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
 import ConsensusLean.Lemmas.Blocks.Facts
 import ConsensusLean.Lemmas.Model.Invented

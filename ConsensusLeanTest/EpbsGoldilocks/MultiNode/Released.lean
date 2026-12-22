@@ -56,7 +56,7 @@ theorem cutTime_succ {k : Nat} {e : Event V2 P2.Object} (he : run2.events[k]? = 
 theorem cutTime_ge4 {i : Nat} (h : 10 ≤ i) (hi : i ≤ 16) : 4 ≤ run2.cutTime i := by
   obtain ⟨k, rfl⟩ : ∃ k, i = k + 1 := ⟨i - 1, by omega⟩
   have hk : k < run2.events.length := by
-    change k < (evC0 ++ restC).length; rw [evC_length]; omega
+    rw [run2_events, evC_length]; omega
   obtain ⟨e, he⟩ : ∃ e, run2.events[k]? = some e := ⟨_, List.getElem?_eq_getElem hk⟩
   rw [cutTime_succ he]
   exact event_time_ge4 he (by omega)
@@ -96,12 +96,14 @@ theorem released_envelope {b : PayloadId} {t : Time} (h : avail2 b t) :
 
 theorem atCut_final (v : V2) :
     Reads.atCut R2 v R2.2.events.length = (run2.stateBefore 16 v).st := by
-  change (run2.stateBefore (evC0 ++ restC).length v).st = _
+  change (run2.stateBefore run2.events.length v).st = _
+  rw [run2_events]
   rw [evC_length]
 
 theorem sampleSound2 : SampleSound R2 avail2 := by
   intro v i hi _
-  change i ≤ (evC0 ++ restC).length at hi
+  change i ≤ run2.events.length at hi
+  rw [run2_events] at hi
   rw [evC_length] at hi
   exact samples_sound v i hi
 

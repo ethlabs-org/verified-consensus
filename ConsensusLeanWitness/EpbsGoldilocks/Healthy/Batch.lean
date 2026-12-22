@@ -144,9 +144,9 @@ theorem proposed_B1 (h : HKOk) {o : PH.Object} (ho : o ∈ (stepE (worldH 3) (.t
   have hsl : (beaconOf x).slot = 1 := by change x.1.slot = 1; rw [hs, hs1]
   have hslot : (4 * RH.1.ΔAC * (beaconOf x).slot : Time) = 4 := by rw [hsl]; rfl
   refine ⟨⟨?_, o, ?_, signedProposal_of hxo hs⟩, hkey, hslot, hsl⟩
-  · rw [hkey, hslot, events_RH]; exact esH_B1
+  · rw [hkey, hslot, events_RH h]; exact esH_B1
   · change o ∈ (runH esH).releasesAt _
-    rw [releasesAt_sim h.1 esH_B1, simW_cutH (by decide)]; exact ho
+    rw [releasesAt_sim h.1 (accepted_of h.1 h.2.1) esH_B1, simW_cutH (by decide)]; exact ho
 
 end Consensus.EpbsGoldilocks.Healthy
 

@@ -40,28 +40,28 @@ structure ResetFacts (hz : Nat) (h : Nat) (a : Time) : Prop where
 
 /-! ## Event times -/
 
-theorem evtTime_eq (k : Nat) :
+theorem evtTime_eq (h : HKOkOf hz) (k : Nat) :
     evtTime (RHof hz) k = (((esOf hz)[k]?).map Event.time).getD 0 := by
   unfold evtTime Run.cutTime
-  rw [show (RHof hz).2.events = esOf hz from rfl]
+  rw [events_RH h]
   dsimp only
   cases (esOf hz)[k]? <;> rfl
 
-theorem evtTime_lt {k : Nat} (hk : k < (esOf hz).length) :
+theorem evtTime_lt (h : HKOkOf hz) {k : Nat} (hk : k < (esOf hz).length) :
     evtTime (RHof hz) k = ((esOf hz)[k]'hk).time := by
-  rw [evtTime_eq, List.getElem?_eq_getElem hk]; rfl
+  rw [evtTime_eq h, List.getElem?_eq_getElem hk]; rfl
 
-theorem evtTime_ge {k : Nat} (hk : (esOf hz).length ≤ k) : evtTime (RHof hz) k = 0 := by
-  rw [evtTime_eq, List.getElem?_eq_none hk]; rfl
+theorem evtTime_ge (h : HKOkOf hz) {k : Nat} (hk : (esOf hz).length ≤ k) : evtTime (RHof hz) k = 0 := by
+  rw [evtTime_eq h, List.getElem?_eq_none hk]; rfl
 
 theorem evtTime_nonneg (h : HKOkOf hz) (k : Nat) : 0 ≤ evtTime (RHof hz) k := by
   by_cases hk : k < (esOf hz).length
-  · rw [evtTime_lt hk]; exact (h.2.2.2.1.2.2.1 _ (List.getElem_mem hk)).1
-  · rw [evtTime_ge (by omega)]
+  · rw [evtTime_lt h hk]; exact (h.2.2.2.1.2.2.1 _ (List.getElem_mem hk)).1
+  · rw [evtTime_ge h (by omega)]
 
 theorem evtTime_mono (h : HKOkOf hz) {k j : Nat} (hkj : k ≤ j) (hj : j < (esOf hz).length) :
     evtTime (RHof hz) k ≤ evtTime (RHof hz) j := by
-  rw [evtTime_lt (lt_of_le_of_lt hkj hj), evtTime_lt hj]
+  rw [evtTime_lt h (lt_of_le_of_lt hkj hj), evtTime_lt h hj]
   rcases Nat.lt_or_eq_of_le hkj with hlt | rfl
   · rcases List.pairwise_iff_getElem.1 h.2.2.2.1.1 k j (by omega) hj hlt with h' | ⟨h', -⟩
     · exact h'.le

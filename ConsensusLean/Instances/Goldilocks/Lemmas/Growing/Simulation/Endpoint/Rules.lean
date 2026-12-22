@@ -164,7 +164,8 @@ theorem simTraceAt_nodeLaws (hv : rho.StructuralValid) {y : Fin (Fintype.card V)
     exact simTrace_proposerCredential S rho hn hv y hy
 
 omit [DecidableEq V] in
-private theorem honest_start (hv : rho.StructuralValid) {v : V} {i : Nat}
+/-- A node honest at a cut was honest at the start. -/
+theorem honest_start (hv : rho.StructuralValid) {v : V} {i : Nat}
     (hh : v ∉ rho.faultyAt (rho.cutTime i)) : rho.ownKey v ∈ honestKeys S rho := by
   rw [mem_honestKeys_iff, show rho.key (rho.ownKey v) = v from rho.key.apply_symm_apply v]
   refine fun h => hh (rho.faultyAt_mono ?_ h)

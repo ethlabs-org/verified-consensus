@@ -24,6 +24,7 @@ import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Shape.Payload
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Endpoint.Rules
 import Mathlib.Tactic.Ring
 
 public section
@@ -166,28 +167,47 @@ theorem goldilocks_finalFacts (S : Setup) (E : Env V) (hn : 1 ≤ (pubOf E).n) {
     (fun rho hv hc => (compiled_link rho hn hv hc).finalFacts hv hβ (dynasty.quorum_rule _ _).symm)
     rho hv hc
 
+/-- What honest nodes hold, on every run without a hash collision: reachable stores, in one tree. -/
+private theorem compiled_held (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ (pubOf E).n)
+    (hs : rho.StructuralValid) {v : V} {i : Nat} (h : HonestCut rho v i) :
+    let st := (nodeAt (compiledHost S (pubOf E) hn) rho v i).fg
+    rho.ownKey v ∈ honestKeys S rho ∧
+      ((simTraceAt S rho hn).state (rho.ownKey v) (cutMap S rho hn i)).fg = st ∧
+      st.Reachable (goldilocksNode (S.params (pubOf E) hn)).genesisPayload ∧
+      st.tree ⊆ Compose.NodeLaws.Held (simTraceAt S rho hn) (honestKeys S rho) := by
+  have hy := honest_start S rho hs h.2
+  have e := simTraceAt_state_all S rho hn hs v i h.1
+  rw [stateAt_eq] at e
+  have e := (congrArg NodeState.fg e).symm
+  have hr := (simTraceAt_nodeLaws S rho hn hs hy).reachable (cutMap S rho hn i)
+  rw [e] at hr
+  exact ⟨hy, e, hr, fun B hB => ⟨_, hy, cutMap S rho hn i, by rw [e]; exact hB⟩⟩
+
 /-- **Goldilocks with dynasties: accountability and the exact read**, the second part of
-`GoldilocksDynastyCorrect`. -/
+`GoldilocksDynastyCorrect`, on every run without a hash collision. -/
 theorem goldilocks_shared_accountable (S : Setup) (E : Env V) (hn : 1 ≤ (pubOf E).n) {K : Advert}
     (hα : K.params.α ≤ 1 / 3) (rho : Model.Run (goldilocksFamily (withDynasties S)) E)
-    (hv : rho.ExecutionValid) {g : schema.Id} (hg : schema.output .final = some g) :
+    (hs : rho.StructuralValid) {g : schema.Id} (hg : schema.output .final = some g) :
     (SharedAccountable K dynasty (goldilocksHost (withDynasties S) (pubOf E) hn) rho g ∧
       ExactRead (goldilocksHost (withDynasties S) (pubOf E) hn) rho g) ∨ rho.HashCollision := by
-  refine of_compiled (withDynasties S) (p := fun F N => ∀ rho : Model.Run F E, rho.ExecutionValid →
+  refine of_compiled (withDynasties S) (p := fun F N => ∀ rho : Model.Run F E, rho.StructuralValid →
       (SharedAccountable K dynasty (N (pubOf E) hn) rho g ∧ ExactRead (N (pubOf E) hn) rho g) ∨
-        rho.HashCollision) (fun rho hv => ?_) rho hv
+        rho.HashCollision) (fun rho hs => ?_) rho hs
   by_cases hc : rho.HashCollision
   · exact Or.inr hc
   left
   obtain rfl : Out.finalized = g := Option.some.inj hg
-  have L := compiled_link rho hn hv hc
-  have X := compiled_exactRead rho hn fun v i h => (L.holds hv h).1
-  refine ⟨shared_accountable hα (dynasty.quorum_rule _ _).symm (L.heldRun hv ?_ ?_), X⟩
-  · intro u i v j hu hw su sw hF anc
-    have hr := (L.holds hv hu).1
-    have p := (congrArg FG.ChainState.chain (ProtocolBlocks.σ_eq_of_mem hr (L.holds hv hw).1
-      L.local_.coherent.1 su sw (Store.cache_invariants _ _ _ _ hr).1 hF)).symm ▸
-        held_anc_prefix (L.holds hv hw).1 anc
+  have held := fun v i h => compiled_held rho hn hs (v := v) (i := i) h
+  have coh := Compose.NodeLaws.coherent (H := honestKeys _ rho)
+    (fun y hy => simTraceAt_nodeLaws _ rho hn hs hy) (noCollRun_simTraceAt _ rho hn hs hc)
+  have X := compiled_exactRead rho hn fun v i h => (held v i h).2.2.1
+  refine ⟨shared_accountable hα (dynasty.quorum_rule _ _).symm (heldRun_of coh.1
+    (fun v i h => (held v i h).2.2) ?_ ?_), X⟩
+  · intro u i v j hu hw hF anc
+    obtain ⟨-, -, hr, su⟩ := held u i hu
+    obtain ⟨-, -, hr', sw⟩ := held v j hw
+    have p := (congrArg FG.ChainState.chain (ProtocolBlocks.σ_eq_of_mem hr hr' coh.1 su sw
+      (Store.cache_invariants _ _ _ _ hr).1 hF)).symm ▸ held_anc_prefix hr' anc
     rw [X u i hu, X v j hw]
     obtain ⟨c, hc⟩ := p
     unfold finalChain chainOf
@@ -199,12 +219,11 @@ theorem goldilocks_shared_accountable (S : Setup) (E : Env V) (hn : 1 ≤ (pubOf
     have view : ∀ {v i}, HonestCut rho v i → ∀ {B a},
         B ∈ (nodeAt (compiledHost (withDynasties S) (pubOf E) hn) rho v i).fg.tree →
           a ∈ B.fgPayload → attObj a ∈ rho.ViewIdx v i := fun {v i} h {B a} hB ha => by
-      refine held_att_in_view_at _ rho hn hv h.1 h.2 (B := B) ?_ ha
-      rw [← simTraceAt_state_all _ rho hn hv v i h.1, stateAt_eq]
-      exact hB
+      obtain ⟨hy, e, -⟩ := held v i h
+      exact rules_att_in_view _ rho hn hs hy (B := B) (by rw [e]; exact hB) ha
     exact attObj_convicts _ rho (Or.inl (view hu hB hx)) (Or.inr (view hw hC hy)) hxy
 
-/-- An exact read contains every transaction of the finalized chain (`SetCorrect.read`). -/
+/-- An exact read contains every transaction of the finalized chain (`RequestsKept.read`). -/
 theorem _root_.Consensus.Goldilocks.TableRule.ExactRead.mem {O : OutputSchema}
     {F : ProtocolFamily O} {N : Host F (pubOf E)} {rho : Model.Run F E} {g : O.Id}
     (h : ExactRead N rho g) {v : V} {i : Nat} (hi : HonestCut rho v i) {x : Tx}
@@ -374,7 +393,7 @@ theorem compiled_submitted (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1
   rw [hin, Blocks.decode_encodeTxs] at hx
   exact mempool_submitted_of_eager rho hrel hx
 
-/-- **An honest proposer makes up no transaction** (`SetCorrect.included`): a block of an honest
+/-- **An honest proposer makes up no transaction** (`RequestsKept.included`): a block of an honest
 proposer carries only what the proposer's own inbox gave it by the start of the block's slot. -/
 theorem goldilocks_included (S : Setup) (E : Env V) (hn : 1 ≤ (pubOf E).n)
     (rho : Model.Run (goldilocksFamily S) E) (hv : rho.ExecutionValid) :
@@ -449,7 +468,7 @@ theorem goldilocks_requested (S : Setup) (E : Env V) (hn : 1 ≤ (pubOf E).n) {K
     {gst : Time} (row : (reads rho).TxLive (delays rho K.params.catchUp) g
       (healFrom K rho .final i gst) (delays rho (K.params.latency .final i)) ∨ rho.HashCollision) :
     Requested K (goldilocksHost (withDynasties S) (pubOf E) hn) rho i gst ∨ rho.HashCollision :=
-  (goldilocks_shared_accountable (K := K) S E hn hα rho hv hg).elim
+  (goldilocks_shared_accountable (K := K) S E hn hα rho hv.toStructuralValid hg).elim
     (fun h => row.imp_left (requested_of_live rfl h.2)) Or.inr
 
 end Consensus.Goldilocks.DynastyRule

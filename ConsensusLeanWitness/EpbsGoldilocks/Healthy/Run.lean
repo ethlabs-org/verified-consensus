@@ -19,12 +19,12 @@ open Goldilocks Model
 
 noncomputable abbrev Loc := Family.Local epH pubH
 
-/-- The base run: no fault, no transaction, no event. -/
+/-- The base run: no fault, no transaction, nothing scheduled. -/
 noncomputable def baseH : Run FH envH where
   faultyAt _ := ∅
   faultyAt_mono _ _ _ := le_rfl
   horizon := 18
-  events := []
+  schedule := []
   key := Equiv.refl _
   sel := selH
   submit _ _ := []
@@ -32,9 +32,16 @@ noncomputable def baseH : Run FH envH where
   hash := hashH
   proof _ _ _ := 0
 
-/-- The run with events `es`. -/
+/-- The run with schedule `es`. -/
 noncomputable abbrev runH (es : List (Event VH PH.Object)) (hz : Nat := 18) : Run FH envH :=
-  {baseH with events := es, horizon := hz}
+  {baseH with schedule := es, horizon := hz}
+
+/-- Nodes accept every event of `es`. -/
+def Accepted (es : List (Event VH PH.Object)) : Prop := ∀ e ∈ es, baseH.accepts e = true
+
+/-- Then they act on all of it. -/
+theorem Accepted.events {es : List (Event VH PH.Object)} (h : Accepted es) :
+    (runH es hz).events = es := (runH es hz).events_of_accepted h
 
 theorem ownKey_eq (v : VH) : baseH.ownKey v = v := rfl
 

@@ -24,6 +24,7 @@ public import ConsensusLean.Lemmas.Model.Causal
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Model.Protection
+import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Main
 
 public section
 
@@ -73,17 +74,19 @@ theorem epbs_finalFacts (rho : Model.Run (epbsFamily (withDynasties ep)) E) (hn 
   (epbs_link rho hn hv hc).finalFacts hv hβ (dynasty.quorum_rule _ _).symm
 
 /-- **ePBS with dynasties: conflicting final reads convict a third of the weight of one table** that
-both sides used, on every valid run without a hash collision. -/
+both sides used, on every run without a hash collision. -/
 theorem epbs_shared_accountable (rho : Model.Run (epbsFamily (withDynasties ep)) E)
-    (hn : 1 ≤ (pubOf E).n) (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) {K : Advert}
+    (hn : 1 ≤ (pubOf E).n) (hs : rho.StructuralValid) (hc : ¬ rho.HashCollision) {K : Advert}
     (hα : K.params.α ≤ 1 / 3) {g : epbsSchema.Id} (hg : epbsSchema.output .final = some g) :
     SharedAccountable K dynasty (epbsHost (withDynasties ep) (pubOf E) hn) rho g := by
-  have L := epbs_link rho hn hv hc
+  have coh := epbs_held_coherent rho hs hc
   change some Output.finalized = some g at hg
   obtain rfl := Option.some.inj hg
-  refine shared_accountable hα (dynasty.quorum_rule _ _).symm (L.heldRun hv ?_ ?_)
-  · intro u i v j hu hw su sw hF anc
-    exact finalized_ledger_prefix ⟨E, rho⟩ u v i j L.local_.coherent su sw hF anc
+  refine shared_accountable hα (dynasty.quorum_rule _ _).symm (heldRun_of coh.1
+    (fun v i h => ⟨epbs_reachable rho hn v h.1, epbs_tree_subset rho hn v h.1⟩) ?_ ?_)
+  · intro u i v j hu hw hF anc
+    exact finalized_ledger_prefix ⟨E, rho⟩ u v i j coh (epbs_tree_subset rho hn u hu.1)
+      (epbs_tree_subset rho hn v hw.1) hF anc
   · intro u i v j hu hw x y ⟨X, hX, hx⟩ ⟨Y, hY, hy⟩ hxy
     obtain ⟨a, ha, sa, ma⟩ := attestation_in_view rho hn u i hX hx
     obtain ⟨b, hb, sb, mb⟩ := attestation_in_view rho hn v j hY hy
@@ -175,7 +178,7 @@ private theorem on_final_path (r : (epbsSystem ep V).Run) (v : V) (i : Nat)
   exact ⟨status, hm⟩
 
 /-- **The final read contains every transaction of the finalized chain's inputs**
-(`SetCorrect.read`), on every run. -/
+(`RequestsKept.read`), on every run. -/
 theorem epbs_read (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n)
     {g : epbsSchema.Id} (hg : epbsSchema.output .final = some g) (v : V) (i : Nat) :
     ∀ x ∈ txs (finalChain (nodeAt (epbsHost ep (pubOf E) hn) rho v i)), x ∈ rho.readIdx g v i := by
@@ -202,7 +205,7 @@ theorem epbs_read (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n)
   · exact absurd ‹_› h0
   · exact List.mem_append_left _ hxb
 
-/-- **An honest proposer makes up no transaction** (`SetCorrect.included`): a block of an honest
+/-- **An honest proposer makes up no transaction** (`RequestsKept.included`): a block of an honest
 proposer carries only what the proposer's own inbox gave it by the start of the block's slot. -/
 theorem epbs_included (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n)
     (hv : rho.ExecutionValid) :

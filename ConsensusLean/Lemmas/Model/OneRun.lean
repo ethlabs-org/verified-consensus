@@ -105,16 +105,30 @@ theorem finalAccountable_of_system {α : ℚ} {g : O.Id}
   refine (ha ⟨E, rho⟩ hv trivial).imp_left fun ha u v i j a b c d => ?_
   exact (ha u v i j a b c d).imp_right fun hc => (convicted_eq rho u v i j) ▸ hc
 
-/-- The sleepy guarantees on a run without a forgery or a collision, from the system-level table. -/
-theorem sleepyRun_of_behaviour (hL : L.Observes)
-    (h : Behaviour (sysOf O F V) (L.progress V) K.contract) (rho : Run F E)
-    (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) :
+/-- The sleepy guarantees on a run without a forgery or a collision, from the three system-level
+rows. -/
+theorem sleepyRun_of_rows (hL : L.Observes)
+    (safe : ∀ cap g, (cap = .available ∨ cap = .stable) →
+      (sysOf O F V).schema.output cap = some g →
+      (sysOf O F V).Holds ((sysOf O F V).Sleepy (L.progress V).toExternal K.contract)
+        (fun r => ((sysOf O F V).trace r).ReadySafe ((sysOf O F V).cDur K.contract r) g 0))
+    (live : ∀ cap g, (cap = .available ∨ cap = .stable) →
+      (sysOf O F V).schema.output cap = some g → ∀ i, (sysOf O F V).Holds
+        (fun r => (sysOf O F V).Sleepy (L.progress V).toExternal K.contract r ∧
+          (sysOf O F V).prog (L.progress V) K.contract cap i 0 ((sysOf O F V).pt r).horizon r)
+        (fun r => ((sysOf O F V).trace r).TxLive ((sysOf O F V).cDur K.contract r) g 0
+          ((sysOf O F V).lat K.contract cap i r)))
+    (persists : ∀ g, (sysOf O F V).schema.output .stable = some g → ∀ T b₀ b₁,
+      (sysOf O F V).Holds ((sysOf O F V).Outage (L.progress V).toExternal K.contract T b₀ b₁)
+        (fun r => ((sysOf O F V).trace r).ProtectedReadyFrom ((sysOf O F V).cDur K.contract r) g
+          (resilienceTarget (sysOf O F V).schema g) T ((sysOf O F V).recoveryAt K.contract b₁ r)))
+    (rho : Run F E) (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) :
     SleepyRun L K rho (Sleepy L K rho) (Outage L K rho) where
-  sleepySafe cap g hf hg hS := (h.sleepySafe cap g (nonfinal hf) hg ⟨E, rho⟩ hv
+  sleepySafe cap g hf hg hS := (safe cap g (nonfinal hf) hg ⟨E, rho⟩ hv
     ((sleepy_iff hL rho).2 hS)).resolve_right hc
-  sleepyLive cap g hf hg i hS hP := (h.sleepyLive cap g (nonfinal hf) hg i ⟨E, rho⟩ hv
+  sleepyLive cap g hf hg i hS hP := (live cap g (nonfinal hf) hg i ⟨E, rho⟩ hv
     ⟨(sleepy_iff hL rho).2 hS, hP⟩).resolve_right hc
-  persists g hg T b₀ b₁ hO := (h.persists g hg T b₀ b₁ ⟨E, rho⟩ hv
+  persists g hg T b₀ b₁ hO := (persists g hg T b₀ b₁ ⟨E, rho⟩ hv
     ((outage_iff hL rho _ _ _).2 hO)).resolve_right hc
 
 /-- The healthy guarantees on a run without a forgery or a collision, from the system-level
@@ -143,7 +157,8 @@ theorem or_failure_of_valid {rho : Run F E} {P : Prop} (hs : rho.StructuralValid
 theorem SleepyCorrect.of_system (hL : L.Observes)
     (h : ∀ (V : Type) [Fintype V] [DecidableEq V],
       Behaviour (sysOf O F V) (L.progress V) K.contract) : SleepyCorrect L K :=
-  fun V _ _ _ rho hs => or_failure_of_valid hs (sleepyRun_of_behaviour hL (h V) rho)
+  fun V _ _ _ rho hs => or_failure_of_valid hs
+    (sleepyRun_of_rows hL (h V).sleepySafe (h V).sleepyLive (h V).persists rho)
 
 /-- The healthy guarantees from system-level correctness on every finite validator type. -/
 theorem HealthyCorrect.of_system (hL : L.Observes)

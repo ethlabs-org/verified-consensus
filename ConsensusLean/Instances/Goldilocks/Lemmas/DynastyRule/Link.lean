@@ -19,8 +19,9 @@ once. From it follow, for dynasties:
 
 * `TraceLink.finalFacts`: the three facts about a node that `faultsBelow_of_active` uses;
 * `TraceLink.tablesBelow` and `TraceLink.tablesShort`: `FaultsBelow` and `NoFaultyQuorum` in the
-  terms of the healthy and the sleepy proofs;
-* `TraceLink.heldRun`: what accountability uses. -/
+  terms of the healthy and the sleepy proofs.
+
+`heldRun_of` gives what accountability uses. It needs no trace, only the stores between events. -/
 
 namespace Consensus.Goldilocks.DynastyRule
 open Model FG TableRule ProtocolBlocks Consensus.Goldilocks.Store
@@ -438,11 +439,16 @@ theorem grows (L : TraceLink N rho hn tr H U cut) (hv : rho.ExecutionValid) {v :
   rw [← e] at hp
   exact hp
 
-/-- What accountability uses about the stores of honest nodes. A protocol shows that its final read
-follows the finalized block, and that its views hold the evidence. -/
-theorem heldRun (L : TraceLink N rho hn tr H U cut) (hv : rho.ExecutionValid) {g : O.Id}
+end TraceLink
+
+/-- What accountability uses, from the stores of honest nodes: they are reachable and lie in one set
+without root collisions, the final read follows the finalized block, and the views hold the
+evidence. -/
+theorem heldRun_of {acp₀ : N.A.Payload} {hn : N.P.n = Fintype.card V} {g : O.Id}
+    {U : Set (NodeBlock N.P N.A.Payload)} (hU : Set.InjOn Block.root U)
+    (holds : ∀ v i, HonestCut rho v i → (nodeAt N rho v i).fg.Reachable acp₀ ∧
+      (nodeAt N rho v i).fg.tree ⊆ U)
     (reads : ∀ u i v j, HonestCut rho u i → HonestCut rho v j →
-      (nodeAt N rho u i).fg.tree ⊆ U → (nodeAt N rho v j).fg.tree ⊆ U →
       (nodeAt N rho u i).fg.F ∈ (nodeAt N rho v j).fg.tree →
       (nodeAt N rho v j).fg.Anc (nodeAt N rho u i).fg.F (nodeAt N rho v j).fg.F →
         rho.readIdx g u i <+: rho.readIdx g v j)
@@ -451,18 +457,16 @@ theorem heldRun (L : TraceLink N rho hn tr H U cut) (hv : rho.ExecutionValid) {g
       (∃ Y ∈ (nodeAt N rho v j).fg.tree, y ∈ Y.fgPayload) → slashable x y →
         rho.key (Fin.cast hn x.val) ∈
           convicted rho.Slashable (rho.ViewIdx u i ∪ rho.ViewIdx v j)) :
-    HeldRun N rho g N.A.genesisPayload hn := by
-  refine ⟨fun v i hc => (L.holds hv hc).1,
-    ⟨U, L.local_.coherent.1, fun v i hc => (L.holds hv hc).2⟩, fun u i v j hu hw hc => ?_, convicts⟩
+    HeldRun N rho g acp₀ hn := by
+  refine ⟨fun v i hc => (holds v i hc).1, ⟨U, hU, fun v i hc => (holds v i hc).2⟩,
+    fun u i v j hu hw hc => ?_, convicts⟩
   have one : ∀ {u i v j}, HonestCut rho u i → HonestCut rho v j →
       finalChain (nodeAt N rho u i) <+: finalChain (nodeAt N rho v j) →
         rho.readIdx g u i <+: rho.readIdx g v j := fun {u i v j} hu hw hp => by
-    obtain ⟨r1, s1⟩ := L.holds hv hu
-    obtain ⟨r2, s2⟩ := L.holds hv hw
-    obtain ⟨m, a⟩ := final_anc_of_prefix r1 r2 L.local_.coherent.1 s1 s2 hp
-    exact reads u i v j hu hw s1 s2 m a
+    obtain ⟨m, a⟩ := final_anc_of_prefix (holds u i hu).1 (holds v j hw).1 hU (holds u i hu).2
+      (holds v j hw).2 hp
+    exact reads u i v j hu hw m a
   exact hc.imp (one hu hw) (one hw hu)
 
-end TraceLink
 end Consensus.Goldilocks.DynastyRule
 end

@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Statements.Obligations
 public import ConsensusLean.Main
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Concrete.Endpoint
+import ConsensusLean.Instances.Goldilocks.Proofs.Always.Main
 
 public section
 
@@ -11,7 +12,7 @@ public section
 `MeetsObligations` (`Statements/Obligations`) at every vote binding from the shape obligations of
 `Lemmas/Growing/Obligations/Concrete/Endpoint` (`meetsObligations_growing`, the capstone at the
 Goldilocks engine binding) and the profile label (`schema_matches_ebbAndFlow`); the headline
-`GoldilocksCorrect` by `ShapeObligations.correct`. This module is the Goldilocks entry of the
+`GoldilocksCorrect` by `ShapeObligations.correct` and `goldilocks_always`. This module is the Goldilocks entry of the
 comparator solution. The compiled proposer hold-zero counterexample
 (`ConsensusLeanTest/Goldilocks/Regimes/ProposerHold.lean`) shows the hold `1` of the contract is
 needed. -/
@@ -43,20 +44,26 @@ theorem goldilocks_system_correct (S : Setup) (hq : ∀ gp, S.quorum gp = .stock
       (goldilocksContract A (contract_coefficients S A)) :=
   Consensus.Shape.ShapeObligations.correct (meets_obligations S hq A).2 V
 
-/-- **Goldilocks is correct**: the system-level theorem, carried to the direct family
-(`correct_iff_compiled`) and to single runs (`Correct.of_system`, `occurs_of_realizable`). -/
-theorem goldilocks_correct : GoldilocksCorrect := fun S hq A =>
-  have h : ∀ (V : Type) [Fintype V] [DecidableEq V],
-      CorrectProtocol (Model.sysOf AsChainShape.schema (goldilocksFamily S) V)
-        ((goldilocksLeaders S).progress V) (goldilocksAdvert A).contract := fun V _ _ =>
-    (correct_iff_compiled S V _).2 (goldilocks_system_correct S hq A V)
-  ⟨.of_system (goldilocksLeaders_observes S) h,
-    Obligations.meetsObligations_optimalFaultTolerance S A,
-    fun V _ _ hn => occurs_of_realizable (goldilocksLeaders_observes S) ((h V).realizable hn)⟩
+/-- `goldilocks_system_correct` on the direct family (`correct_iff_compiled`). -/
+private theorem direct_correct (S : Setup) (hq : ∀ gp, S.quorum gp = .stock gp.n gp.hn)
+    (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V] :
+    CorrectProtocol (Model.sysOf AsChainShape.schema (goldilocksFamily S) V)
+      ((goldilocksLeaders S).progress V) (goldilocksAdvert A).contract :=
+  (correct_iff_compiled S V _).2 (goldilocks_system_correct S hq A V)
 
-/-- **Goldilocks is correct or a binding fails.** -/
-theorem goldilocks_correct_with_excuses : GoldilocksCorrectWithExcuses := fun S hq A _ _ _ _ _ hs =>
-  (goldilocks_correct S hq A).1.with_excuses hs
+/-- **Goldilocks is correct**: the guarantees on every run (`goldilocks_always`), and those under
+the regimes from the system-level theorem. -/
+theorem goldilocks_correct : GoldilocksCorrect :=
+  ⟨fun c => by cases c <;> rfl, fun S hq =>
+    ⟨fun _ _ _ _ rho hs => goldilocks_always rho hs (goldilocks_finalAccountable hq rho hs),
+      fun A => ⟨Obligations.meetsObligations_optimalFaultTolerance S A,
+        .of_system (goldilocksLeaders_observes S) fun V _ _ => (direct_correct S hq A V).behaviour,
+        .of_system (goldilocksLeaders_observes S) fun V _ _ =>
+          (direct_correct S hq A V).behaviour⟩⟩⟩
+
+/-- **The regimes of Goldilocks occur.** -/
+theorem regimes_occur : GoldilocksRegimesOccur := fun S A V _ _ hq hr =>
+  occurs_of_realizable (goldilocksLeaders_observes S) ((direct_correct S hq A V).realizable hr)
 
 end Consensus.Goldilocks.Growing
 end

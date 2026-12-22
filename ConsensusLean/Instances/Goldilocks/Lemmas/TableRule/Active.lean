@@ -142,21 +142,18 @@ theorem stale_not_recent {W : Time} {v u : V} {i k : Nat} {c : List (FGBlock N.P
 
 end Run
 
-/-- **The claims in users' terms.** On every valid run of a correct protocol, the healthy rows hold
-if the active set, with those that left it less than `W` ago, always has less than `β` of faults,
-and checkpoints are recent. -/
+/-- **The healthy guarantees in users' terms.** Every clean run of a correct protocol has them if
+the active set, with those that left it less than `W` ago, always has less than `β` of faults, and
+checkpoints are recent. -/
 theorem Correct.with_checkpoints {O : OutputSchema} {F : ProtocolFamily O} {L : Leaders F}
     {K : Advert} {M : Mechanism} {D : K.Idx → Nat → Nat}
     {N : ∀ pub : Public, 1 ≤ pub.n → Host F pub} (H : Correct L K M D N) {V : Type} [Fintype V]
     [DecidableEq V] (hn : 1 ≤ Fintype.card V) {E : Env V} {rho : Run F E}
-    (hv : rho.ExecutionValid) (R : FinalFacts K M (N (pubOf E) hn) rho) {W : Time}
-    (hW : 0 < W) :
-    RunTable L K rho (fun g => HealthyService L K rho g ∧
-        ActiveBelow K M (N (pubOf E) hn) rho W ∧ RecentCheckpoint (N (pubOf E) hn) rho W)
-      ((weighted L K M N).sleepy rho) ((weighted L K M N).outage rho)
-      (WeightAccountable K M (N (pubOf E) hn) rho) :=
-  healthy_mono ((H.2.2.2.2.2 V hn).1 E rho hv).1 fun _ h =>
-    ⟨h.1, fun _ => faultsBelow_of_active hv hW H.2.2.2.1 R h.2.1 h.2.2⟩
+    (hr : Clean rho) (R : FinalFacts K M (N (pubOf E) hn) rho) {W : Time} (hW : 0 < W) :
+    HealthyRun L K rho fun g => HealthyService L K rho g ∧
+      ActiveBelow K M (N (pubOf E) hn) rho W ∧ RecentCheckpoint (N (pubOf E) hn) rho W :=
+  healthy_mono (H.regimes hn hr).2.1 fun _ h =>
+    ⟨h.1, fun _ => faultsBelow_of_active ⟨hr.1, hr.2.1⟩ hW H.2.2.2.1 R h.2.1 h.2.2⟩
 
 /-- **Requests, in users' terms.** Under the same two conditions, every request submitted to an
 honest awake node is finalized by the final deadline, and every finalized request takes effect by
@@ -165,25 +162,24 @@ theorem Correct.requests_with_checkpoints {O : OutputSchema} {F : ProtocolFamily
     {K : Advert} {M : Mechanism} {D : K.Idx → Nat → Nat}
     {N : ∀ pub : Public, 1 ≤ pub.n → Host F pub} (H : Correct L K M D N) {V : Type} [Fintype V]
     [DecidableEq V] (hn : 1 ≤ Fintype.card V) {E : Env V} {rho : Run F E}
-    (hv : rho.ExecutionValid) (R : FinalFacts K M (N (pubOf E) hn) rho) {W : Time}
+    (hr : Clean rho) (R : FinalFacts K M (N (pubOf E) hn) rho) {W : Time}
     (hW : 0 < W) (hA : ActiveBelow K M (N (pubOf E) hn) rho W)
     (hC : RecentCheckpoint (N (pubOf E) hn) rho W) {i : K.Idx} {gst : Time}
     (hs : HealthyService L K rho gst)
     (hl : LedOn L K rho .final i (readyFrom K rho gst) rho.horizon) :
-    ((∀ x t t', rho.point.SubmittedToSome x t →
+    (∀ x t t', rho.point.SubmittedToSome x t →
       (Valset.Request.decode (Fintype.card V) x).isSome →
       max t (healFrom K rho .final i gst) + E.ΔAC + delays rho (K.params.latency .final i) ≤ t' →
       t' ≤ rho.horizon → ∀ v, rho.point.Ready (delays rho K.params.catchUp) v t' →
-        x ∈ requests (finalChain (nodeAt (N (pubOf E) hn) rho v ((reads rho).endCut t')))) ∨
-      rho.HashCollision) ∧
-    ((∀ u k v j, HonestCut rho u k → j ≤ rho.events.length →
+        x ∈ requests (finalChain (nodeAt (N (pubOf E) hn) rho v ((reads rho).endCut t')))) ∧
+    ∀ u k v j, HonestCut rho u k → j ≤ rho.events.length →
       rho.point.Ready (delays rho K.params.catchUp) v (rho.cutTime j) →
       takesEffect K M D (N (pubOf E) hn) rho i gst u k ≤ rho.cutTime j →
       tablesOf M (N (pubOf E) hn) (headAt (N (pubOf E) hn) rho v j) ≠ [] ∧
         ∀ T ∈ tablesOf M (N (pubOf E) hn) (headAt (N (pubOf E) hn) rho v j),
-          requests (finalChain (nodeAt (N (pubOf E) hn) rho u k)) <+: T) ∨ rho.HashCollision) :=
-  have hf := faultsBelow_of_active hv hW H.2.2.2.1 R hA hC
-  have h := ((H.2.2.2.2.2 V hn).1 E rho hv).2
+          requests (finalChain (nodeAt (N (pubOf E) hn) rho u k)) <+: T :=
+  have hf := faultsBelow_of_active ⟨hr.1, hr.2.1⟩ hW H.2.2.2.1 R hA hC
+  have h := (H.regimes hn hr).2.2
   ⟨h.requested i gst hs hf hl, h.effective i gst hs hf hl⟩
 
 end Consensus.Goldilocks.TableRule

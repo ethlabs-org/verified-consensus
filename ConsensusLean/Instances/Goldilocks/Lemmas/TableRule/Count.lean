@@ -43,31 +43,32 @@ theorem HealthyService.ready {g t : Time} (h : HealthyService L K rho g)
   have : max g 0 + delays rho K.params.catchUp + 1 ≤ t := ht
   exact le_trans (by linarith) ((le_max_right _ _).trans hs)
 
-/-- A smaller healthy case has the same table. -/
-theorem healthy_mono {h h' : Time → Prop} {s o a} (H : RunTable L K rho h s o a)
-    (hh : ∀ g, h' g → h g) : RunTable L K rho h' s o a where
-  nonFraming := H.nonFraming
-  nested := H.nested
-  finalMonotone := H.finalMonotone
-  finalAccountable := H.finalAccountable
+/-- A smaller healthy case has the same guarantees. -/
+theorem healthy_mono {h h' : Time → Prop} (H : HealthyRun L K rho h) (hh : ∀ g, h' g → h g) :
+    HealthyRun L K rho h' where
   healthyLive cap g hg i gst h := H.healthyLive cap g hg i gst (hh gst h)
-  sleepySafe := H.sleepySafe
-  sleepyLive := H.sleepyLive
   healedSafe cap g hc hg i gst h := H.healedSafe cap g hc hg i gst (hh gst h)
-  persists := H.persists
 
 end Run
 
-/-- **The claims with the fault count**: every valid run of a correct protocol has the table at
-`Healthy` and the weight bound. -/
+/-- The guarantees under the regimes, on a run in which cryptography did not fail. -/
+theorem Correct.regimes {O : OutputSchema} {F : ProtocolFamily O} {L : Leaders F} {K : Advert}
+    {M : Mechanism} {D : K.Idx → Nat → Nat} {N : ∀ pub : Public, 1 ≤ pub.n → Host F pub}
+    (H : Correct L K M D N) {V : Type} [Fintype V] [DecidableEq V] (hn : 1 ≤ Fintype.card V)
+    {E : Env V} {rho : Run F E} (hr : Clean rho) :
+    SleepyRun L K rho ((weighted L K M N).sleepy rho) ((weighted L K M N).outage rho) ∧
+      HealthyRun L K rho ((weighted L K M N).healthy rho) ∧
+      SetCorrect L K M D (N (pubOf E) hn) rho :=
+  (((H.2.2.2.2.2 V hn).1 E rho hr.1).2.2).resolve_right (not_or.2 hr.2)
+
+/-- **The healthy guarantees with the fault count**: every clean run of a correct protocol has them
+at `Healthy` and the weight bound. -/
 theorem Correct.with_count {O : OutputSchema} {F : ProtocolFamily O} {L : Leaders F} {K : Advert}
     {M : Mechanism} {D : K.Idx → Nat → Nat} {N : ∀ pub : Public, 1 ≤ pub.n → Host F pub}
     (H : Correct L K M D N) {V : Type} [Fintype V] [DecidableEq V] (hn : 1 ≤ Fintype.card V)
-    {E : Env V} {rho : Run F E} (hv : rho.ExecutionValid) :
-    RunTable L K rho (fun g => Healthy L K rho g ∧ FaultsBelow K M (N (pubOf E) hn) rho)
-      ((weighted L K M N).sleepy rho) ((weighted L K M N).outage rho)
-      (WeightAccountable K M (N (pubOf E) hn) rho) :=
-  healthy_mono ((H.2.2.2.2.2 V hn).1 E rho hv).1 fun _ h => ⟨(healthy_iff.mp h.1).2, fun _ => h.2⟩
+    {E : Env V} {rho : Run F E} (hr : Clean rho) :
+    HealthyRun L K rho fun g => Healthy L K rho g ∧ FaultsBelow K M (N (pubOf E) hn) rho :=
+  healthy_mono (H.regimes hn hr).2.1 fun _ h => ⟨(healthy_iff.mp h.1).2, fun _ => h.2⟩
 
 end Consensus.Goldilocks.TableRule
 end

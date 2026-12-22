@@ -103,9 +103,9 @@ theorem seat_of (h : HKOkOf hz) (he : EndOkOf hz) {s : Nat} {x : Node} {full : O
     apply Fin.ext; rw [hsig, ← hkv]; rfl
   refine ⟨i, u, o, a, hu.1, hu.2, ?_, ?_, headOf_some hao, ?_, hsig', hslot, q, ?_, hkind, hemit,
     htime, hext q hqj _ htgt, hpt q hqj hptq, fun w _ => ⟨tt, htt.1, htt.2, ?_⟩⟩
-  · rw [hkv]; exact sendsAt_of hev hs
+  · rw [hkv]; exact sendsAt_of h hev hs
   · change o ∈ (runH (esOf hz) hz).releasesAt i
-    rw [releasesAt_sim h.1 hev, hW]; exact ho
+    rw [releasesAt_sim h.1 (accepted_of h.1 h.2.1) hev, hW]; exact ho
   · change o.auth = _; rw [hauth]; rfl
   · rw [hkv, talliesAt_eq h hev, hW]; exact List.mem_of_getElem? hqj
   · dsimp only
