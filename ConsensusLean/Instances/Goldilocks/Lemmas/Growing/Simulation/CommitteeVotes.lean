@@ -75,7 +75,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   {K : AC.CommitteeDict (Fintype.card V)}
 
 /-- **A decoded vote is of a committee member** (the receiver's vote verification). -/
-theorem simTraceAt_msgCall_member (hv : rho.ExecutionValid) (hK : K.BindsSel rho S.vote.voteRole)
+theorem simTraceAt_msgCall_member (hK : K.BindsSel rho S.vote.voteRole)
     {y : Fin (Fintype.card V)} {k : Nat} {m : Vote (Fintype.card V)}
     (hc : (simTraceAt S rho hn).MsgCallAt y k m) : m.val ∈ K.committee m.slot := by
   rw [simTraceAt_eq, (simTrace_encoding S rho hn).1,
@@ -137,7 +137,7 @@ private theorem upTo_pool_member (hv : rho.ExecutionValid) (hK : K.BindsSel rho 
   rw [RunTrace.upTo_projAC] at hacr
   have hr := hacr.localRun
   refine pool_mem_of_run hr hacr.vstart hw (fun v => v.val ∈ K.committee v.slot)
-    (fun _ ℓ v hci hcl => simTraceAt_msgCall_member S rho hn hv hK
+    (fun _ ℓ v hci hcl => simTraceAt_msgCall_member S rho hn hK
       ⟨ℓ, Compose.projAC_callAt.1 ((Trace.upTo_callAt _).mp hci).2, hcl⟩)
     (fun i ℓ e hci he => ?_)
   show e.msg.val ∈ K.committee e.msg.slot
