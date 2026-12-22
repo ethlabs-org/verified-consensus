@@ -618,7 +618,8 @@ theorem nextCastLine_of_slotBallots [ep.Stock] [Nonempty V] (hv : (epbsSystem ep
   have hLr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v (j + 1))).1
   have hLsub := store_subset_honestBlocks hv (Nat.succ_le_of_lt hjl) hvh
   have hpost : Goldilocks.Anc (HonestBlocks r) L.node.fg.F C := by
-    rcases castFinalized_comparable hv hnc hf hA hi' hx hX hXh hjl hvh hLr (fun _ h => h)
+    rcases castFinalized_comparable hv hnc hf (resetCut_le_horizon hD) hA hi' hx hX hXh hjl hvh hLr
+      (fun _ h => h)
       lines with h | h
     · have hFC := (floorNotPast_iff.mp floor) v (j + 1) (Nat.succ_le_of_lt hjl) hvh
         (by change evtTime r j ≤ _; linarith) h
@@ -655,7 +656,7 @@ theorem nextCastLine_of_slotBallots [ep.Stock] [Nonempty V] (hv : (epbsSystem ep
       .refl (hhi hCst)
   have hT := honestTargetsOnLineBefore_of_lines hcoh hA (k := j)
     (fun l n hn hl => lines l n hn hl)
-  have hline := castLine_viable hv hnc hf hjl hT hst hhi
+  have hline := castLine_viable hv hnc hf hjl (resetCut_le_horizon hD) hT hst hhi
   have hcohs := (Goldilocks.Store.accepted_tree _ _ _ st hst).2.1
   have hRoot : Set.InjOn (fun Y : Beacon _ => Y.root) st.toFrame.tree :=
     fun Y hY Z hZ h => hcohs.1 hY.1 hZ.1 h
@@ -743,7 +744,8 @@ theorem closeLine_of_slotBallots [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V)
   have hLr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y (j + 1))).1
   have hLsub := store_subset_honestBlocks hv (Nat.succ_le_of_lt hjl) hvh
   have hpost : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r y (j + 1)).node.fg.F C := by
-    rcases castFinalized_comparable hv hnc hf hA hi' hx hX hXh hjl hvh hLr (fun _ h => h)
+    rcases castFinalized_comparable hv hnc hf (resetCut_le_horizon hD) hA hi' hx hX hXh hjl hvh hLr
+      (fun _ h => h)
       lines with h | h
     · have hFC := (floorNotPast_iff.mp floor) y (j + 1) (Nat.succ_le_of_lt hjl) hvh
         (by change evtTime r j ≤ _; linarith) h

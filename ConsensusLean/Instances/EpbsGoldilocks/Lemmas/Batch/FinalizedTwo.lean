@@ -35,7 +35,7 @@ honest tree.** -/
 theorem finalized_anc_candidate_run_two [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z) {Q : Lock → Nat → Prop}
-    (hA : AttSourcedByLock r Q rh) {b : Beacon (Fintype.card V)} {x : V}
+    (hA : AttSourcedByLock r (resetCut r g) Q rh) {b : Beacon (Fintype.card V)} {x : V}
     {i : Nat} (hi : i ≤ r.2.events.length) (hx : r.2.point.HonestAt x (r.2.cutTime i))
     (hbx : b ∈ (Reads.atCut r x i).node.fg.tree)
     (hbh : rh < ((Reads.atCut r x i).node.fg.σ b.root).h) {y : V} {j : Nat}
@@ -68,7 +68,7 @@ locks only up to the cut before the event. -/
 theorem finalized_anc_candidate_before_two [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z) {Q : Lock → Nat → Prop}
-    (hA : AttSourcedByLock r Q rh) {b : Beacon (Fintype.card V)} {x : V}
+    (hA : AttSourcedByLock r (resetCut r g) Q rh) {b : Beacon (Fintype.card V)} {x : V}
     {i : Nat} (hi : i ≤ r.2.events.length) (hx : r.2.point.HonestAt x (r.2.cutTime i))
     (hbx : b ∈ (Reads.atCut r x i).node.fg.tree)
     (hbh : rh < ((Reads.atCut r x i).node.fg.σ b.root).h) {y : V} {j : Nat}

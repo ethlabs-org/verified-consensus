@@ -149,12 +149,13 @@ theorem sameSlotComparable_iff {r : (epbsSystem ep V).Run} {Q : Lock → Nat →
       RootsComparable r l₁.target.root l₂.target.root := Iff.rfl
 
 /-- **Named input: an honest FG attestation above height `H` is sourced by a fast lock** held by
-the end of its event. Its target is the entry ancestor of the `toFG` source
-(`entry_of_createAtt`), a domain ancestor of a live fast lock's target, below the anchor of the
-attest-time AC state (`AC.toFG_le_anchor`). -/
-def AttSourcedByLock (r : (epbsSystem ep V).Run) (Q : Lock → Nat → Prop) (H : Nat) : Prop :=
+the end of its event. The signer is honest at the release and at `cut`. Its target is the entry
+ancestor of the `toFG` source (`entry_of_createAtt`), a domain ancestor of a live fast lock's
+target, below the anchor of the attest-time AC state (`AC.toFG_le_anchor`). -/
+def AttSourcedByLock (r : (epbsSystem ep V).Run) (cut : Time) (Q : Lock → Nat → Prop) (H : Nat) :
+    Prop :=
   ∀ j w t o, r.2.SendsAt w j t → o ∈ r.2.releasesAt j →
-    r.2.point.HonestAt w r.2.horizon →
+    r.2.point.HonestAt w (max cut t) →
     ∀ a : Goldilocks.FG.Att (Fintype.card V), o.msg = .data (.fg a) → H < a.h →
       ∃ l, Q l (j + 1) ∧ ∃ T ∈ HeldBlocks r, T.root = a.T ∧
         ∃ L ∈ HeldBlocks r, L.root = l.target.root ∧ Goldilocks.Anc (HeldBlocks r) T L
@@ -551,9 +552,10 @@ theorem jointLock_iff {r : (epbsSystem ep V).Run} {σ : Nat} {l : Lock} {n : Nat
         l ∈ (Family.tickPre r v j t pre).1.st.node.ac.locks ∧ l.fast = true ∧ σ ≤ l.slot :=
   Iff.rfl
 
-theorem attSourcedByLock_iff {r : (epbsSystem ep V).Run} {Q : Lock → Nat → Prop} {H : Nat} :
-    AttSourcedByLock r Q H ↔ ∀ j w t o, r.2.SendsAt w j t → o ∈ r.2.releasesAt j →
-      r.2.point.HonestAt w r.2.horizon →
+theorem attSourcedByLock_iff {r : (epbsSystem ep V).Run} {cut : Time} {Q : Lock → Nat → Prop}
+    {H : Nat} :
+    AttSourcedByLock r cut Q H ↔ ∀ j w t o, r.2.SendsAt w j t → o ∈ r.2.releasesAt j →
+      r.2.point.HonestAt w (max cut t) →
       ∀ a : Goldilocks.FG.Att (Fintype.card V), o.msg = .data (.fg a) → H < a.h →
         ∃ l, Q l (j + 1) ∧ ∃ T ∈ HeldBlocks r, T.root = a.T ∧
           ∃ L ∈ HeldBlocks r, L.root = l.target.root ∧ Goldilocks.Anc (HeldBlocks r) T L :=
@@ -686,21 +688,16 @@ theorem highLock_of_release (hv : (epbsSystem ep V).Valid r)
     w, j + 1, hjl, hwj, X, hXj, hXr, hσ ▸ hXh⟩, E, hsub hE, hEr, X, hsub hX, hXr,
     Goldilocks.Anc.mono hsub hEX⟩
 
-/-- **`AttSourcedByLock` for the high joint locks** (`highLock_of_release`): a signer honest
-through the horizon is honest at the reset cut and at its tick. -/
+/-- **`AttSourcedByLock` for the high joint locks**, from the reset cut on (`highLock_of_release`).
+-/
 theorem attSourcedByLock_high (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g : Time} {h : Nat} (hRC : resetCut r g ≤ r.2.horizon)
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {g : Time} {h : Nat}
     (hfloor : HighSourceFloor r g h) :
-    AttSourcedByLock r (HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (h))
+    AttSourcedByLock r (resetCut r g) (HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (h))
       (h) := by
   intro j w t o hs ho hwH a hm hH
   obtain ⟨-, -, -, -, -, l, -, hl, hT⟩ := highLock_of_release hv hnc hfloor hs ho hm hH
-    fun he hft => hwH (r.2.point.faultyAt_mono (max_le hRC (by
-      have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
-      have hin := (show r.2.ExecutionValid from hv).in_horizon _ (List.getElem_mem hjl)
-      rw [show r.2.events[j] = .tick w t from Option.some.inj
-        ((List.getElem?_eq_getElem hjl).symm.trans he)] at hin
-      exact hin.2)) hft)
+    fun _ => hwH
   exact ⟨l, hl, hT⟩
 
 /-! ### Emission times -/
@@ -827,13 +824,6 @@ theorem resetCut_eq (g : Time) :
     resetCut r g = 4 * r.1.ΔAC * ((g / (4 * r.1.ΔAC)).toNat + 3 : Nat) := by
   unfold resetCut
   rw [toNat_max_ediv _ _ (by have h := r.1.ΔAC_pos; linarith)]
-
-/-- In a drained run the reset cut is before the horizon: some event after it is no later than
-`z ≤ horizon`. -/
-theorem resetCut_le_horizon {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z) :
-    resetCut r g ≤ r.2.horizon := by
-  obtain ⟨-, -, -, ⟨-, -, -, ⟨k, -, hk, hkz⟩, -⟩, -, hz⟩ := hD
-  exact (hk.trans_le hkz).le.trans hz
 
 /-- `g` is before the start of slot `slot(g) + 1`. -/
 theorem g_lt_slot_start (g d : Time) (h4 : 0 < d) : g < d * ((g / d).toNat + 1 : Nat) := by
@@ -973,10 +963,10 @@ theorem highSourceFloor_of (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSyste
 /-- **Honest targets are on `P`'s line before cut `k`** when every honest fast lock held at a cut
 before `k` is comparable with `P`. -/
 theorem honestTargetsOnLineBefore_of_lines (hcoh : Goldilocks.Coherent (HeldBlocks r))
-    {Q : Lock → Nat → Prop} {H : Nat} (hA : AttSourcedByLock r Q H)
+    {cut : Time} {Q : Lock → Nat → Prop} {H : Nat} (hA : AttSourcedByLock r cut Q H)
     {P : Beacon (Fintype.card V)} {k : Nat}
     (hlines : ∀ l n, n ≤ k → Q l n → RootsComparable r l.target.root P.root) :
-    HonestTargetsOnLineBefore r H P k := by
+    HonestTargetsOnLineBefore r cut H P k := by
   rw [honestTargetsOnLineBefore_iff]
   intro j hj w t o hs ho hw a hm hH z i _ st X hX hXr Y hY hYr
   obtain ⟨l, hl, T, hT, hTr, L, hL, hLr, hTL⟩ := hA j w t o hs ho hw a hm hH

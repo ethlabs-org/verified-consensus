@@ -35,7 +35,8 @@ theorem statusFinalCase_of_resetFast [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     StatusFinalCase r Q z := by
   rw [statusFinalCase_iff]
   intro L n hL hst c j hc hjz hlt hab hprior q hq hqe
-  exact statusFinal_at_cast_of_attSources hv hnc hf (attSourcedByLockBy_resetFast hv hnc hD hF)
+  exact statusFinal_at_cast_of_attSources hv hnc hf (resetCut_le_horizon hD)
+    (attSourcedByLockBy_resetFast hv hnc hD hF)
     (fun _ _ hl => (highLock_iff.mp hl).2) (hQh L n hL) hc hjz hab
     (hcmp L n hL hst c j hc hjz hlt hprior) hq hqe
 

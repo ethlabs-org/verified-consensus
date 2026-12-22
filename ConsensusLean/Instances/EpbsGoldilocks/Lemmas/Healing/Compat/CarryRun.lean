@@ -42,7 +42,7 @@ above `H` be sourced by a lock of `Q`, and every lock of `Q` at a cut up to `j` 
 theorem voterFinalized_comparable [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z) {Q : Lock → Nat → Prop}
-    (hA : AttSourcedByLock r Q rh) {P : Beacon (Fintype.card V)} {x : V}
+    (hA : AttSourcedByLock r (resetCut r g) Q rh) {P : Beacon (Fintype.card V)} {x : V}
     {i : Nat} (hi : i ≤ r.2.events.length) (hx : r.2.point.HonestAt x (r.2.cutTime i))
     (hPx : P ∈ (Reads.atCut r x i).node.fg.tree)
     (hPh : rh < ((Reads.atCut r x i).node.fg.σ P.root).h) {y : V} {j : Nat}
@@ -73,7 +73,8 @@ theorem voterFinalized_comparable [ep.Stock] (hv : (epbsSystem ep V).Valid r)
         (ProtocolBlocks.certRows_of_card hR₁ hq) hhigh
     obtain ⟨j', hj', t, o, hs, ho, hom⟩ := held_att_released hv hn hY ha haH
     obtain ⟨l, hl, T, hT, hTr, L, hL, hLr, hTL⟩ :=
-      attSourcedByLock_iff.mp hA j' _ t o hs ho haH a hom hah
+      attSourcedByLock_iff.mp hA j' _ t o hs ho
+        (honestAt_max_of_horizon hv (resetCut_le_horizon hD) hs haH) a hom hah
     have hJm : (Reads.atCut r y j).node.fg.J ∈ (Reads.atCut r y j).node.fg.tree :=
       (Goldilocks.Store.cache_invariants _ _ _ _ hR₁).2.1
     obtain rfl : T = (Reads.atCut r y j).node.fg.J := hcoh.1 hT (hheld y j hJm) (hTr.trans haT)

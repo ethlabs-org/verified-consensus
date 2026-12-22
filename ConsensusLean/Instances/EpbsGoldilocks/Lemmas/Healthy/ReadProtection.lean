@@ -1080,7 +1080,7 @@ theorem final_seed_viable_or_below_floor_of_lines [ep.Stock] {g a z : Time} {u j
   obtain ⟨hv, hnc⟩ := healthy.clean
   have half := committeeHonestHalf_of_healthy_gst hv healthy.healthy
     (g_le_floor g (4 * r.1.ΔAC) (Int.mul_pos (by decide) r.1.ΔAC_pos))
-  have sources := attSourcedByLock_high hv hnc (resetCut_le_horizon drained)
+  have sources := attSourcedByLock_high hv hnc
     (highSourceFloor_of hv hnc drained half)
   have coh := heldBlocks_coherent hv hnc
   obtain ⟨x, k, hk, hx, X, hX, hXr, hXh⟩ := highAt_iff.mp high

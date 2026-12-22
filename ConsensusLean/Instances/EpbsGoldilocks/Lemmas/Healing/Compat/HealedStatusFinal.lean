@@ -124,7 +124,8 @@ theorem cast_floor_source [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty 
   obtain ⟨i, hij, t, o, hs, ho, hm⟩ := held_att_released_before hv
     (Fintype.card_pos_iff.mpr ⟨r.2.key c.signer⟩) (hsub hY) ha haH
   obtain ⟨l, hl, T, hT, hTr, P, hP, hPr, hTP⟩ := attSourcedByLock_iff.mp
-    (attSourcedByLock_of_drained hv hnc hD) i _ t o hs ho haH a hm hah
+    (attSourcedByLock_of_drained hv hnc hD) i _ t o hs ho
+    (honestAt_max_of_horizon hv (resetCut_le_horizon hD) hs haH) a hm hah
   have hJm := (Goldilocks.Store.cache_invariants _ _ _ _ hR).2.1
   obtain rfl : T = st.J := hcoh.1 hT (hheld _ hJm) (hTr.trans haT)
   have hFP : Goldilocks.Anc (HeldBlocks r) F P := (hFst ▸
