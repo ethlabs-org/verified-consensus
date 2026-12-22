@@ -6,38 +6,59 @@ Two changes to the ePBS proofs, planned together so that each proof is rewritten
   that binds its parent. Deferral and the `seen` gate stay.
 - **Quorums.** Every finality proof holds for any quorum rule, so that dynasties need no second copy.
 
-They barely meet: 48 files mention the carried history, 98 files count finality votes or pass such a
-bound, and 4 files are in both lists. In those the message edit goes first:
+The two sets of lanes barely meet. 4 files are in both, and there the message edit goes first:
 
 - `Lemmas/Healing/Reset/CallStore`: lane 0 makes both edits, so M3 leaves this file out;
 - `Lemmas/Healing/Report/Frame`: M1, then lane 1;
 - `Proofs/Correct/Persists` and `Proofs/Correct/RestoredWalkTiming`: M3, then lane 3, as its last files.
 
-The lists come from a text search of `origin/land/epbs-fgbudget` (27002d23ad) and the declaration graph of
-`ac245c2c94`. Declarations on the confirmed dead-code list are left out. Regenerate them after the
-dead-code deletion lands.
+**The base is `work/epbs-next`**, which has the new message rules and the quorum rule field. The file lists and sizes
+below come from a text search of 236a02dbc0. Up to 9b35ac35e0 the branch gained the dynasty files, comments and the
+move of four modules, and nothing that changes a lane. Declarations on the confirmed dead-code list are left out.
+
+**What fails on the base was measured.** All 613 ePBS proof modules were built in a scratch tree; each declaration
+that failed got a `sorry` in place of its proof, and the build was repeated until the rest built.
+**63 declarations (3,000 lines) fail because of the message rules, and 77 (5,319 lines) because they need the stock
+rule.** This is less than a lane has to do, for two reasons. A stubbed proof hides a statement that is now
+false. And a proof that only passes a fault count along still builds, although dynasties cannot use it.
+
+**The stubbed tree is on `work/epbs-next-stubs` (d00500e43a), a scratch branch that never lands.** Lake does not build a file
+whose import fails, so without it a lane cannot build its files until all lower ones are repaired. Take the stubs of the
+lower files from there while you work, and drop them before you push.
+
+## Which model may take a lane
+
+**No lane reads or imports the dynasty statement.** No file in a lane's list imports
+`Goldilocks/TableRule`, `Goldilocks/DynastyRule`, `EpbsGoldilocks/DynastyHost` or `EpbsGoldilocks/Lemmas/Dynasty`.
+`RegimeProofs`, which the lanes prove, imports none of them either. So M1 to M3, lanes 0 to 6
+and the steps in between may run on any model.
+
+**Claude only**, until fradamt decides otherwise:
+
+- the dynasty owner's work: `EpbsGoldilocks/DynastyHost`, `EpbsGoldilocks/Lemmas/Dynasty/*` and the assembly, on
+  `work/fradamt/epbs-dynasty`;
+- a review of anything that quotes `TableRule`, `DynastyRule` or `EpbsGoldilocks/Dynasty*`.
+
+Two cautions. The branch contains these files, so tell a thread that is not on
+Claude not to open or search them. And give such a thread this file alone: the other files in this folder
+(`EpbsStatement.lean`, `Linked.lean`, `LaterFaults.lean`, `COUNTS.md`) state or discuss the dynasty text.
 
 ## Order
 
-Before anything starts, `main` needs the dead-code deletion, the static pilot, the one-run headline and the
-stronger G4(b) statement, so that the specification is rebuilt once, over the final statements.
+The specification change is done on the base: the message rules, the field `EpbsParams.quorum`, and the premise in
+`EpbsGoldilocksCorrectAll` that names the stock rule.
 
-1. **The `Relayed` premise goes.** Every valid run is relayed (`relayed_of_valid`, at `availFromSamples`).
-   184 live uses in 75 files. A lemma for every `avail` is specialised to that one, not deleted. This
-   changes no specification and touches files of nearly every lane, so one thread does it first. The files
-   under `Milestones/Statements` in the list are statements: read them back.
-2. **The specification changes once**, in one commit:
-   - the message rules in `Spec/Family` and `Spec/CallLog`; contents are processed before their block, as
-     today;
-   - the quorum rule field of `EpbsParams`, and in the certified ePBS headline a premise that names the
-     stock rule, so that no claim rests on a default value;
-   - `DeclarationOK`, if it is adopted;
-   - three rejection tests: a node that wakes late, a missing parent in a chain B, C, D, and block-first
-     processing with a carried envelope.
+1. **The dead proofs go.** 1,090 dead ePBS declarations (24,322 lines) are still on the base. If they stay, the lanes
+   repair proofs that nobody uses.
+2. M1 and quorum lane 0 run, one thread each. Lane 0 adds the healthy premise for a run of the system.
+3. **One thread changes the shared premises**, before the lanes that run beside each other:
+   - `Relayed` goes: every valid run is relayed (`relayed_of_valid`). 188 declarations in 78 files. A lemma for every
+     `avail` is specialised to `availFromSamples`, not deleted.
+   - The healthy premise changes in its definitions (section "The healthy premise"). 169 files state it, and 107 of them
+     are in no quorum lane, so no lane would reach them otherwise.
+   - The reset height becomes a parameter (section "Reset height"). 71 files.
 
-   It carries the `Trusted-surface:` line, the regenerated ePBS snapshot and a read-back by two model
-   families, once, together with the message rules. The change is approved as old and new text first.
-3. M1 and quorum lane 0 run, one thread each.
+   Together 207 files. The files under `Milestones/Statements` are statements: read them back.
 4. M2, M3 and quorum lanes 1 to 4 run beside each other, with the waits named above and in the table.
 5. Lane 5, then lane 6.
 
@@ -48,30 +69,40 @@ library `ConsensusLeanWitness`, and `EpbsGoldilocks/Healthy/Drain` in it unfolds
 
 ## Rule for every lane: node_induction
 
-`Model.Run.node_induction` (`work/fradamt/node-induction`, c59a3ce29a, not on `main` yet) proves a property
+`Model.Run.node_induction` (`work/fradamt/node-induction`, c59a3ce29a, not on the base yet) proves a property
 of one node at every cut. The caller supplies the start and the node's ticks, deliveries and restarts; the
 events of other nodes are handled. **Use it only in files that the lane rewrites anyway, and only once it is
-on `main`.** Do not open another file for it. After the dead-code deletion 74 ePBS files still split the
+on the base.** Do not open another file for it. After the dead-code deletion 74 ePBS files still split the
 events by hand with `stateBefore_succ`, and 18 of them are in a lane. The list, with two files that the
 deletion clears, is in
 `/srv/runs/fradamt/decoupled-consensus/reorg/proof-review/epbs-event-splits.txt`.
 
+## Rule for every lane: when an attestation arrives
+
+**A lone attestation has only the finality-vote delay bound `ΔFG`.** Votes and envelopes no longer carry attestations.
+One arrives within `ΔAC` only inside a block, or in a relay wrapper that also carries an AC object. A proof that got
+attestations out of a delivered vote, at the delay of the available chain, is now wrong and needs another route. M2 watches for this most, because it rewrites delivery.
+
+A search of the live proofs found **no such step**. An attestation that a node processed comes from `NetService.signedRow`,
+which already gives `ΔFG` (`netService_signedRow_of_valid`), or from a block in the node's tree. The search follows names,
+so check it again in each file you change: a bound with `ΔAC` on a `ProcessAttAt`, or `mem_seen_of_deliver_fg` used on a
+part of an object that is not a block.
+
 ## Message lanes
 
-| lane | files | declarations | their lines | work |
-|---|---|---|---|---|
-| M1. Where objects come from | 9 | 66 | 1,290 | carried objects are one level deep, so the closure invariants become direct |
-| M2. Publication and delivery | 16 | 136 | 3,178 | most of `OwnCarried`, `OwnCarriedRun` and `Carried` should go: a vote or an envelope has nothing to check |
-| M3. Users of `backed` and of the signed history | 20 | 51 | 2,255 | one new case in the block check, repeated wherever a proof opens `ingest` |
+| lane | files | declarations | their lines | of these fail on the base | their lines | work |
+|---|---|---|---|---|---|---|
+| M1. Where objects come from | 12 | 66 | 1,204 | 10 | 369 | carried objects are one level deep, so the closure invariants become direct |
+| M2. Publication and delivery | 25 | 136 | 2,948 | 30 | 1,173 | most of `OwnCarried`, `OwnCarriedRun` and `Carried` should go: a vote or an envelope has nothing to check |
+| M3. Users of `backed` and of the signed history | 30 | 51 | 2,175 | 22 | 1,385 | one new case in the block check, repeated wherever a proof opens `ingest` |
 
-`Statements/Protocol` and `Milestones/Statements/Economics` mention the history: read them back with the specification.
+`Statements/Protocol` and `Milestones/Statements/Economics` mention the history: read them back.
 
 Two proof obligations are new. An honest proposal is released only if the node has seen each object it
 carries in its bare form, the parent's envelope included. A receiver that admits a block has processed
 that envelope.
 
-In M2 use `Lemmas/EventInd`, the induction over an ePBS event on `work/epbs-event-induction` (761fc42af2),
-not on `main` yet. It stays an ePBS module: a version shared with stock was larger in total. `ItemLog` and
+In M2 use `Lemmas/EventInd`, the induction over an ePBS event. It stays an ePBS module: a version shared with stock was larger in total. `ItemLog` and
 `WrapLog` are rebuilt on it, 1,288 lines to 785 for 310 new ones, and no part of it opens `ingest`.
 `EventInd.lean` in this folder proves the third case, the engine part of `MsgRelease`. Its `skip` step says
 that a carried object was not seen. That is enough while an ePBS dependency check always passes; if the
@@ -79,23 +110,21 @@ message rules let it fail, `skip` must say that the engine refused the candidate
 
 ## Quorum lanes
 
-| lane | order | files | declarations that count | their lines | callers that pass a bound | their lines |
-|---|---|---|---|---|---|---|
-| 0. Store lemmas | first, alone | 8 | 13 | 570 | 7 | 811 |
-| 1. Reset | after 0 | 13 | 45 | 2,513 | 15 | 582 |
-| 2. Healthy | after 0, beside 1 | 30 | 30 | 1,885 | 18 | 1,478 |
-| 3. Outage | after 0, beside 1 and 2; `PrefixSupply`, `Persists` and `RestoredWalkTiming` last | 14 | 12 | 885 | 6 | 321 |
-| 4. Sleepy | after 0, beside 1; two files wait | 10 | 16 | 836 | 9 | 706 |
-| 5. Windows | after 1 | 19 | 10 | 425 | 27 | 2,599 |
-| 6. Endpoints | last | 4 | 3 | 159 | 8 | 107 |
-| total | | 98 | 129 | 7,273 | 90 | 6,604 |
-
+| lane | order | files | declarations that count | their lines | callers that pass a bound | their lines | fail on the base |
+|---|---|---|---|---|---|---|---|
+| 0. Store lemmas | first, alone | 9 | 14 | 544 | 6 | 701 | 9 |
+| 1. Reset | after 0 | 13 | 44 | 2,400 | 13 | 473 | 13 |
+| 2. Healthy | after 0, beside 1 | 33 | 30 | 1,778 | 12 | 1,136 | 26 |
+| 3. Outage | after 0, beside 1 and 2; `PrefixSupply`, `Persists` and `RestoredWalkTiming` last | 14 | 12 | 857 | 5 | 260 | 13 |
+| 4. Sleepy | after 0, beside 1; two files wait | 10 | 16 | 792 | 8 | 636 | 13 |
+| 5. Windows | after 1 | 19 | 10 | 391 | 21 | 2,261 | 1 |
+| 6. Endpoints | last | 4 | 2 | 64 | 2 | 86 | 2 |
+| total | | 102 | 128 | 6,826 | 67 | 5,553 | 77 |
 
 Lines are the length of the declarations, not the size of the edit.
 
 **The run facts already fit ePBS.** `FaultyFail`, `HonestPass`, `CertsAgree` and `SameEntry` are about a
-`RunTrace` of any node, and `FGProjection/Trace.runTrace` is one for an ePBS run. On the integration branch
-(f129d8edf0) `FaultyFail.signedRow`, `left_row` and `cache_row` assume `Growing.FGLocalRun` for the FG
+`RunTrace` of any node, and `FGProjection/Trace.runTrace` is one for an ePBS run. `FaultyFail.signedRow`, `left_row` and `cache_row` assume `Growing.FGLocalRun` for the FG
 projection of the trace, which ePBS proves in `Proofs/FGProjection/Main`. They also assume
 `tr.StoresFG H`: the projection holds the FG state of each node while it is honest. For ePBS that is
 proved inside `resetBound_heldHeight` (`Reset/HeldHeight`) and in `epbs_link` (`Lemmas/Dynasty/Link`). Lane 0 restates
@@ -103,8 +132,9 @@ nothing. It makes `StoresFG` a lemma and proves the
 four facts for `runTrace`, from each stock ePBS regime.
 
 **The stock rule becomes a premise.** `EpbsParams.quorum` is a field, so the `StockRule` instance for
-`clock` in `FGProjection/Chain` no longer holds for every `ep`. The headline names the stock rule. Lane 0
-adds a class with that equation, outside the trusted files, and derives the instance from it. A proof needs
+`clock` in `Lemmas/AttestDuty` no longer holds for every `ep`, and the headline names the
+stock rule. The class `EpbsParams.Stock` in that file, which is not trusted, has the equation, and the instance follows
+from it. Lane 0 adds `[ep.Stock]` where a proof still needs it. A proof needs
 it until its lane is done; afterwards only the lemmas that derive the run facts from a regime do.
 
 A lemma then takes a run fact in place of a count. Dynasty regimes prove the same facts, so no lemma in
@@ -159,7 +189,7 @@ The internal height has it from `FaultyFail`, because a signer honest at the sig
 cut. Fact 2 is what `resetHeight_le_hmax_after_service` uses. The trusted `ResetPremisesUpTo` gives the parametric
 premises at today's height, and so the static inclusion statement; the dynasty rows use the internal height.
 
-**This compiles** on `work/epbs-reset-parameter` (63362ec746), with no fourth fact. `Reset/Height.lean` defines the
+**This compiles** on the base (63362ec746), with no fourth fact. `Reset/Height.lean` defines the
 structure `ResetBound r g h b` (the three facts) and `ResetPremisesAt` (the premises at `h`). The two suppliers are
 `resetBound_resetHeight` (stock count) and `resetBound_heldHeight` (`FaultyFail`, any quorum rule).
 `resetPremisesAt_of_upTo` is the step from the trusted `ResetPremisesUpTo`. The proofs that change are in
@@ -171,8 +201,9 @@ structure `ResetBound r g h b` (the three facts) and `ResetPremisesAt` (the prem
 - `fgBeforeCall_range` and `le_hmax_after_service` still use the stock count, to make certificates agree. In the
   lanes that becomes `CertsAgree`.
 
-The parametric premises replace `ResetPremisesUpTo` and `resetHeight` in the lemmas: 122 proof files name one of
-them, 79 name the height, and 36 of those 79 are in a quorum lane anyway. In almost all of them it is a rename. The
+The parametric premises replace `ResetPremisesUpTo` and `resetHeight` in the lemmas: 71 live proof files name one of
+them, and 33 of those are in a quorum lane anyway. 136 declarations state `DrainedAt` beside the height, so `DrainedAt`
+takes `h` too. In almost all of them it is a rename. The
 other way, keeping the static proof for the inclusion statement, would leave a second copy of most of these files.
 
 The certified headline does not read `resetHeight` (checked on the constants of `EpbsGoldilocksCorrectAll`).
@@ -187,8 +218,19 @@ at the horizon; `resetCut_lt_of_signed_high` then gives honesty at the cut.
 
 `HealthyRun r g` contains `Healthy`, whose first part is `faultCount < n/3`. A dynasty run cannot supply this
 count, and a check for `Set.ncard` does not see it. So lane 0 also adds a healthy premise without the count: the
-same service premises, with `FaultyFail`, `HonestPass`, `CertsAgree` and `SameEntry` in its place, as `HealthyRun` in
+same service premises, with `QuorumFacts` (`FaultyFail`, `HonestPass`, `CertsAgree` and `SameEntry`) in its place, as `HealthyRun` in
 Goldilocks' `Growing/Obligations/Queries/HealthyRun` (`work/fradamt/healthy-queries`). The stock premise implies it.
+
+`HealthyFacts` exists now, in `Lemmas/Unrestricted/RegimeProofs` on `work/fradamt/epbs-dynasty`. Lane 0 adds an
+equivalent form for a run of the system, **in the order of `Healthy`**: `PSync ∧ (QuorumFacts ∧ awake) ∧ fgDelay ∧
+committee`. A proof that opens the premise by position then still works, except where it reads the count.
+
+**Change the definitions, not the callers.** `HealthyRun` (`Milestones/Statements/Healing`) and `DrainedAt`
+(`Statements/Protocol`) contain `Healthy`; 232 live declarations state the first and 337 the second. With that form
+in both, the files that only pass them along do not change. `DrainedAt` is in a trusted file, but only proofs and
+milestone statements use it, so move it to `Milestones/Statements/Healing`;
+that edits a trusted file and needs a `Trusted-surface:` line. `DrainWindow` and `FGDrained` belong to
+the inclusion statement and stay.
 
 Which results dynasties need under that premise is in the next section.
 
@@ -265,30 +307,25 @@ is until lane 6.
 The hand-over milestone (Goldilocks' `GoldilocksContinues`) is outside the dynasty theorem. An ePBS version of it is
 optional later work and belongs to no lane.
 
-## Files adapted already
-
-`work/fradamt/reorg-green` adapts 42 ePBS proof files to the certificate facts of the shared FG lemmas, without
-statement changes. That is part of lanes 0 to 5. Compare the lists below with that branch before a lane starts.
-
 ## Files
 
 ### M1
 
-`Lemmas/FGAttObj`, `Lemmas/FGProjection/Blocked`, `Lemmas/FGProjection/Calls`, `Lemmas/FGProjection/Engine`, `Lemmas/Forwarding`, `Lemmas/Healing/AttReleasedBefore`, `Lemmas/Healing/Report/Frame`, `Lemmas/Provenance/Held`, `Lemmas/Provenance/Provenance`
+`Lemmas/FGAttObj`, `Lemmas/FGProjection/Blocked`, `Lemmas/FGProjection/Calls`, `Lemmas/FGProjection/Engine`, `Lemmas/Forwarding`, `Lemmas/Healing/AttReleasedBefore`, `Lemmas/Healing/Report/Frame`, `Lemmas/Provenance/Held`, `Lemmas/Provenance/Provenance`, `Lemmas/FGProjection/ProposalReady`, `Lemmas/FGProjection/TreeFrom`, `Lemmas/FullParentSample`
 
 ### M2
 
-`Lemmas/AC/OwnCarried`, `Lemmas/AC/OwnCarriedRun`, `Lemmas/AC/WrapRun`, `Lemmas/AC/WrapStep`, `Lemmas/Service/AttsSeen`, `Lemmas/Service/BlockRowRun`, `Lemmas/Service/BlockService`, `Lemmas/Service/Carried`, `Lemmas/Service/ItemLog`, `Lemmas/Service/MsgPublish`, `Lemmas/Service/MsgRelease`, `Lemmas/Service/Net`, `Lemmas/Service/NetDeliver`, `Lemmas/Service/NoEarlyCopyRun`, `Lemmas/Service/OwnHeld`, `Lemmas/Service/RelayDeliver`
+`Lemmas/AC/OwnCarried`, `Lemmas/AC/OwnCarriedRun`, `Lemmas/AC/WrapRun`, `Lemmas/AC/WrapStep`, `Lemmas/Service/AttsSeen`, `Lemmas/Service/BlockRowRun`, `Lemmas/Service/BlockService`, `Lemmas/Service/Carried`, `Lemmas/Service/ItemLog`, `Lemmas/Service/MsgPublish`, `Lemmas/Service/MsgRelease`, `Lemmas/Service/Net`, `Lemmas/Service/NetDeliver`, `Lemmas/Service/NoEarlyCopyRun`, `Lemmas/Service/OwnHeld`, `Lemmas/Service/RelayDeliver`, `Lemmas/Service/OffersBacked`, `Lemmas/Service/OwnBlock`, `Lemmas/Service/PendingRun`, `Lemmas/Service/Receipt`, `Lemmas/Service/SeenLog`, `Lemmas/Service/SeenLogFG`, `Lemmas/Service/TickHeadCalls`, `Lemmas/Service/TreeConsistent`, `Lemmas/Service/WrapLog`
 
 ### M3
 
-`Lemmas/AC/Agree`, `Lemmas/AC/CastInput`, `Lemmas/AC/RunInvariants`, `Lemmas/BuilderRelease`, `Lemmas/Healing/Compat/OnCarrier`, `Lemmas/Healing/Compat/OwnEmission`, `Lemmas/Healing/Reset/Progress`, `Lemmas/Healing/Reset/ReportPair`, `Lemmas/SleepyRows/Proposal`, `Proofs/Correct/OutagePostWindow`, `Proofs/Correct/OutagePreTallyLocks`, `Proofs/Correct/OutageReaderAnchor`, `Proofs/Correct/OutageReaderLaterCasts`, `Proofs/Correct/OutageReaderRegular`, `Proofs/Correct/Persists`, `Proofs/Correct/RestoredLockFast`, `Proofs/Correct/RestoredLockSlow`, `Proofs/Correct/RestoredSlotScored`, `Proofs/Correct/RestoredWalkTiming`, `Proofs/WaitingNoReleaseNoCharge/Main`
+`Lemmas/AC/Agree`, `Lemmas/AC/CastInput`, `Lemmas/AC/RunInvariants`, `Lemmas/BuilderRelease`, `Lemmas/Healing/Compat/OnCarrier`, `Lemmas/Healing/Compat/OwnEmission`, `Lemmas/Healing/Reset/Progress`, `Lemmas/Healing/Reset/ReportPair`, `Lemmas/SleepyRows/Proposal`, `Proofs/Correct/OutagePostWindow`, `Proofs/Correct/OutagePreTallyLocks`, `Proofs/Correct/OutageReaderAnchor`, `Proofs/Correct/OutageReaderLaterCasts`, `Proofs/Correct/OutageReaderRegular`, `Proofs/Correct/Persists`, `Proofs/Correct/RestoredLockFast`, `Proofs/Correct/RestoredLockSlow`, `Proofs/Correct/RestoredSlotScored`, `Proofs/Correct/RestoredWalkTiming`, `Proofs/WaitingNoReleaseNoCharge/Main`, `Lemmas/AC/LockRun`, `Lemmas/AC/SettledFinal`, `Lemmas/AC/SettledRecord`, `Lemmas/AC/SettledStep`, `Lemmas/AC/SettledSuffix`, `Lemmas/Healing/Compat/ChildBinds`, `Lemmas/Healing/HeadRelayFrame`, `Lemmas/LedgerPrefix`, `Lemmas/Transfer/FullParentReady`, `Lemmas/Transfer/Refined`
 
 ### 0. Store lemmas
 
 Take the honest signer as a property of the row ("released by its signer while honest") and not as a set of validators. Proves the run facts that every other lane uses.
 
-`Lemmas/Batch/LineDomain`, `Lemmas/Healing/Compat/CastDomain`, `Lemmas/Healing/Reset/CallStore`, `Lemmas/Healthy/FullDomain`, `Proofs/Correct/RestoredWalkReady`, `Lemmas/Healing/Compat/ConfWalkDomain`, `Lemmas/Healing/Compat/StatusDomain`, `Lemmas/Healing/Reset/Seed`
+`Lemmas/Batch/LineDomain`, `Lemmas/Healing/Compat/CastDomain`, `Lemmas/Healing/Reset/CallStore`, `Lemmas/Healthy/FullDomain`, `Proofs/Correct/RestoredWalkReady`, `Lemmas/Healing/Compat/ConfWalkDomain`, `Lemmas/Healing/Compat/StatusDomain`, `Lemmas/Healing/Reset/Seed`, `Lemmas/FGProjection/StoreFacts`
 
 ### 1. Reset
 
@@ -300,7 +337,7 @@ Shares, Rise, Frame and ProposalHeight carry the healthy agreement facts to lane
 
 Mostly hypotheses passed along.
 
-`Lemmas/Healing/Compat/CarryRun`, `Lemmas/Healing/Compat/HealedSources`, `Lemmas/Healing/Compat/HealedStatusFinal`, `Lemmas/Healing/Compat/JointCarry`, `Lemmas/Healing/Compat/JointStatus`, `Lemmas/Healing/Compat/NextSlotDrained`, `Lemmas/Healing/FGLine`, `Lemmas/Healthy/Finalized`, `Lemmas/Healthy/FinalizedBefore`, `Lemmas/Healthy/ReadProtection`, `Lemmas/Healthy/ViableLine`, `Lemmas/Reductions/FinalHeight`, `Lemmas/Batch/CastViableRun`, `Lemmas/Healing/Compat/CastFinalized`, `Lemmas/Healing/Compat/FastCarry`, `Lemmas/Healing/Compat/HealedCarry`, `Lemmas/Healing/Compat/JointLocks`, `Lemmas/Healing/Compat/OlderFastRun`, `Lemmas/Healing/Compat/StatusFinal`, `Lemmas/Healing/HealedReadOld`, `Lemmas/Healthy/NextSlotLine`, `Lemmas/Healthy/ProposerFinalTransfer`, `Lemmas/Service/HeadsDrained`, `Lemmas/Service/HealedCallDomain`, `Lemmas/Service/ParentHighRun`, `Lemmas/Healing/Compat/ProposerStatusLine`, `Lemmas/Healing/Compat/SlowCarryLater`, `Lemmas/Healing/Compat/SlowProposalCarry`, `Lemmas/Healing/Compat/StatusDrained`, `Lemmas/Healing/Compat/WarmCarry`
+`Lemmas/Healing/Compat/CarryRun`, `Lemmas/Healing/Compat/HealedSources`, `Lemmas/Healing/Compat/HealedStatusFinal`, `Lemmas/Healing/Compat/JointCarry`, `Lemmas/Healing/Compat/JointStatus`, `Lemmas/Healing/Compat/NextSlotDrained`, `Lemmas/Healing/FGLine`, `Lemmas/Healthy/Finalized`, `Lemmas/Healthy/FinalizedBefore`, `Lemmas/Healthy/ReadProtection`, `Lemmas/Healthy/ViableLine`, `Lemmas/Reductions/FinalHeight`, `Lemmas/Batch/CastViableRun`, `Lemmas/Healing/Compat/CastFinalized`, `Lemmas/Healing/Compat/FastCarry`, `Lemmas/Healing/Compat/HealedCarry`, `Lemmas/Healing/Compat/JointLocks`, `Lemmas/Healing/Compat/OlderFastRun`, `Lemmas/Healing/Compat/StatusFinal`, `Lemmas/Healing/HealedReadOld`, `Lemmas/Healthy/NextSlotLine`, `Lemmas/Healthy/ProposerFinalTransfer`, `Lemmas/Service/HeadsDrained`, `Lemmas/Service/HealedCallDomain`, `Lemmas/Service/ParentHighRun`, `Lemmas/Healing/Compat/ProposerStatusLine`, `Lemmas/Healing/Compat/SlowCarryLater`, `Lemmas/Healing/Compat/SlowProposalCarry`, `Lemmas/Healing/Compat/StatusDrained`, `Lemmas/Healing/Compat/WarmCarry`, `Lemmas/Batch/FinalizedTwo`, `Lemmas/Batch/UnlockFull`, `Lemmas/Healing/OpeningProtection`
 
 ### 3. Outage
 
@@ -322,6 +359,6 @@ Callers of lane 1. Most of these files only pass the bound along.
 
 ### 6. Endpoints
 
-`ACHealing` is a milestone statement with a count in it: change it as a statement, with a read-back. The witness run in `Realizable` needs a chain without requests.
+`ACHealing` is a milestone statement with a count in it: change it as a statement, with a read-back. `Realizable` is done (`Lemmas/Unrestricted/Realizable`).
 
-`Milestones/Statements/Healing`, `Proofs/Correct/Realizable`, `Proofs/Correct/HealthyLive`, `Proofs/Correct/Main`
+`Milestones/Statements/Healing`, `Proofs/Correct/HealthyLive`, `Proofs/Correct/Main`, `Proofs/Correct/Final`
