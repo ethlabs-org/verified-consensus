@@ -37,9 +37,11 @@ latest of $g$, $\tau$ and the reader's last restart through that event. A networ
 AC message may already be held; observations are not networked.
 A block accepted or directly proposed must be accepted if it extends the reader's
 pre-event finalized block in honest history. A signature must be processed as an
-attestation or carried by an accepted block, with positive FG delay instead of AC
-delay; the FG delay also bounds an unsigned relay wrapper carrying at least one attestation and only
-signed attestations. The Sleepy beacon alternative has none of these Healthy premises.
+attestation or carried by an accepted block within the slow delay: finality votes sent
+alone are slow messages, which in healthy periods arrive within the slow delay that the
+contract advertises, not within the AC delay. An unsigned relay wrapper carrying at least one
+attestation and only signed attestations is slow too. The Sleepy beacon alternative has none of
+these Healthy premises.
 
 \paragraph{Settlement.}
 Under $H$ the Healthy start is healed and aligned: prior freezes have been relayed,
