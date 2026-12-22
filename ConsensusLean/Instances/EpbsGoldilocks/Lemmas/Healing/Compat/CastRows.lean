@@ -19,7 +19,7 @@ The slot-start ownership theorem supplies the local carrier at an early same-slo
 theorem castRowSources_of_drained (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) :
-    CastRowSources r rh z (fun l n =>
+    CastRowSources r g rh z (fun l n =>
       HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n ∧
         n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z) := by
   apply castRowSources_iff.mpr

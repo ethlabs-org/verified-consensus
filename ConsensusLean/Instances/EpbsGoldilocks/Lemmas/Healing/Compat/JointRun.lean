@@ -139,9 +139,9 @@ theorem honestTargetsOnLine_of_drained' (hv : (epbsSystem ep V).Valid r)
     (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     (hVoted : LineVotedBy r P z) (hLine : LineKeptByHonest r P z) {k : Nat}
     (hk : k ≤ r.2.events.length) (hkz : r.2.cutTime k ≤ z) :
-    HonestTargetsOnLineBefore r rh P k := by
+    HonestTargetsOnLineBefore r (resetCut r g) rh P k := by
   refine honestTargetsOnLineBefore_of_lines (heldBlocks_coherent hv hnc)
-    (attSourcedByLock_high hv hnc (resetCut_le_horizon hD) (highSourceFloor_of hv hnc hD hF))
+    (attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD hF))
     fun l n hn hl => ?_
   refine rootsComparable_high hv hnc hD hP hF hK hVoted hl (hn.trans hk)
     ((cutTime_le hv hn hk).trans hkz) fun c jc hc hcH hjc hcs => ?_

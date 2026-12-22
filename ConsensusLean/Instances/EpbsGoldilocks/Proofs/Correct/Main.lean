@@ -482,7 +482,8 @@ theorem optimisticBeacon [ep.Stock] : Batch.OptimisticBeacon (V := V) ep := by
     rw [he, Finset.sdiff_empty] at hFault
     omega
   suffices hline : ∀ u, 4 * r.1.ΔAC * b.slot ≤ u → u < 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC →
-      HonestTargetsOnLineBefore r (resetHeight r g) b (((epbsSystem ep V).trace r).endCut u) ∧
+      HonestTargetsOnLineBefore r (resetCut r g) (resetHeight r g) b
+        (((epbsSystem ep V).trace r).endCut u) ∧
       (b ∈ (localAt ep r v u).node.fg.tree →
         resetHeight r g + 1 ≤ ((localAt ep r v u).node.fg.σ b.root).h) ∧
       (b ∈ (localAt ep r v u).node.fg.tree →

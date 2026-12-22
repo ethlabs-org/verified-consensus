@@ -48,7 +48,7 @@ theorem highTargetsOnLine_of_heads [ep.Stock] {g a z : Time} {j : Nat} {Q : Beac
       e ∈ eventLog r x k → e.cut = .ac ℓ → em ∈ ℓ.emits → em.msg = .head v →
       v.slot = Q.slot → evtTime r k ≤ z → v.target = ⟨Q.root, .pending⟩) :
     ∀ K ≤ r.2.events.length, r.2.cutTime K ≤ slotStart r Q.slot + 6 * r.1.ΔAC →
-      HighTargetsOnLine r rh Q K := by
+      HonestTargetsOnLineBefore r (resetCut r g) rh Q K := by
   intro K hK hKt
   have hv := hh.clean.1
   have hnc := hh.clean.2
@@ -80,9 +80,9 @@ theorem highTargetsOnLine_of_heads [ep.Stock] {g a z : Time} {j : Nat} {Q : Beac
     (fun c k hc _ _ hcs => hcasts c k hc hcs) hQH hs hg hf hk hkz hcs.ge hcs hcr h5 hvoted hFs
   have hinj := (heldBlocks_coherent hv hnc).1.mono (honestBlocks_subset_held (r := r))
   have hKz : r.2.cutTime K ≤ z := hKt.trans (by linarith only [hz6, hΔ])
-  have hTL : HonestTargetsOnLineBefore r rh Q K := by
+  have hTL : HonestTargetsOnLineBefore r (resetCut r g) rh Q K := by
     refine honestTargetsOnLineBefore_of_lines (heldBlocks_coherent hv hnc)
-      (attSourcedByLock_high hv hnc (resetCut_le_horizon hD) (highSourceFloor_of hv hnc hD hF))
+      (attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD hF))
       fun l n hn hl => ?_
     refine rootsComparable_high hv hnc hD hQH hF hKs hvoted hl (hn.trans hK)
       ((cutTime_le hv hn hK).trans hKz) fun c' jc hc hcH hjc hcs' T hT hTr => ?_
@@ -100,7 +100,7 @@ theorem highTargetsOnLine_of_heads [ep.Stock] {g a z : Time} {j : Nat} {Q : Beac
     obtain ⟨C, hC, hCr, hQC⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, F, ∅⟩) hinj hQH hext
     obtain rfl : C = T := hinj hC hT (hCr.trans hTr.symm)
     exact Or.inr hQC
-  exact (highTargetsOnLine_iff r _ Q K).mpr (honestTargetsOnLineBefore_iff.mp hTL)
+  exact hTL
 
 /-- **`FinalOpeningLine` from `FinalOpeningHeads`** (`highTargetsOnLine_of_heads`, with the
 opening's honest heads from `FinalOpeningHeads.supply` at `ts(Q) ≤ z`). -/

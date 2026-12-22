@@ -83,7 +83,7 @@ theorem statusDomainInput_of_drained_by [ep.Stock] (hv : (epbsSystem ep V).Valid
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z)
     {Q : Lock → Nat → Prop} (hC : RefinedCountedBefore r Q) (hCH : CountedHonest r Q)
-    (hS : RefinedSameSlot r Q) {H : Nat} (hA : AttSourcedByLockBy r Q H z)
+    (hS : RefinedSameSlot r Q) {H : Nat} (hA : AttSourcedByLockBy r (resetCut r g) Q H z)
     (hQh : ∀ L n, Q L n → HighAt r H L.target.root)
     (hQg : ∀ L n, Q L n → g ≤ 4 * r.1.ΔAC * L.slot)
     (hQz : ∀ L n, Q L n → r.2.cutTime n ≤ z)

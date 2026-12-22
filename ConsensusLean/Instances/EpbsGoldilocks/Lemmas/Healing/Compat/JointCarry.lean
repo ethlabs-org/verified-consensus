@@ -196,7 +196,8 @@ theorem castLine_viable [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     (hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V) {H : Nat}
     {P : Beacon (Fintype.card V)} {v : V} {j : Nat} (hj : j < r.2.events.length)
-    (hT : HonestTargetsOnLineBefore r H P j)
+    {cut : Time} (hcut : cut ≤ r.2.horizon)
+    (hT : HonestTargetsOnLineBefore r cut H P j)
     {st : Goldilocks.Store (Family.params (Reads.atCut r v (j + 1))).toParams
       (Header (Fintype.card V))}
     (hst : st.Reachable (epbsAC (Family.params (Reads.atCut r v (j + 1)))).genesisPayload)
@@ -219,7 +220,8 @@ theorem castLine_viable [ep.Stock] (hv : (epbsSystem ep V).Valid r)
       (ProtocolBlocks.certRows_of_card hst hq) H (Pb := P)
     (fun Y hY a ha haH hH E hE hEr => ?_) hW hF hWP hh
   obtain ⟨j', hj', t, x, hs, hx, hxm⟩ := held_att_released_before hv hn (hsub hY) ha haH
-  have hU := honestTargetsOnLineBefore_iff.mp hT j' hj' _ t x hs hx haH a hxm hH v (j + 1) hj
+  have hU := honestTargetsOnLineBefore_iff.mp hT j' hj' _ t x hs hx
+    (honestAt_max_of_horizon hv hcut hs haH) a hxm hH v (j + 1) hj
     E (hsub hE) hEr P (hsub hPt) rfl
   have hmono : ∀ {A B : Beacon (Fintype.card V)},
       (Reads.atCut r v (j + 1)).node.fg.Anc A B → Goldilocks.Anc (HeldBlocks r) A B :=
@@ -238,7 +240,8 @@ theorem castFinalized_comparable [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     (hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V) {H : Nat}
     {Q : Lock → Nat → Prop}
-    (hA : AttSourcedByLock r Q H) {P : Beacon (Fintype.card V)} {x : V}
+    {cut : Time} (hcut : cut ≤ r.2.horizon)
+    (hA : AttSourcedByLock r cut Q H) {P : Beacon (Fintype.card V)} {x : V}
     {i : Nat} (hi : i ≤ r.2.events.length) (hx : r.2.point.HonestAt x (r.2.cutTime i))
     (hPx : P ∈ (Reads.atCut r x i).node.fg.tree)
     (hPh : H < ((Reads.atCut r x i).node.fg.σ P.root).h) {v : V} {j : Nat}
@@ -270,7 +273,8 @@ theorem castFinalized_comparable [ep.Stock] (hv : (epbsSystem ep V).Valid r)
       (ProtocolBlocks.certRows_of_card hst hq) hhigh
     obtain ⟨j', hj', t, o, hs, ho, hom⟩ := held_att_released_before hv hn (hsub hY) ha haH
     obtain ⟨l, hl, T, hT, hTr, L, hL, hLr, hTL⟩ :=
-      attSourcedByLock_iff.mp hA j' _ t o hs ho haH a hom hah
+      attSourcedByLock_iff.mp hA j' _ t o hs ho
+        (honestAt_max_of_horizon hv hcut hs haH) a hom hah
     have hJm : st.J ∈ st.tree := (Goldilocks.Store.cache_invariants _ _ _ _ hst).2.1
     obtain rfl : T = st.J := hcoh.1 hT (hheldS hJm) (hTr.trans haT)
     have hJP := comparable_of_anc_comparable hcoh.1 hTL
@@ -393,7 +397,7 @@ def CastWalkDomain (r : (epbsSystem ep V).Run) (g : Time) (rh : Nat) (z : Time) 
           ∃ T ∈ HeldBlocks r, T.root = att.T ∧
             ∃ L ∈ HeldBlocks r, L.root = l'.target.root ∧ Goldilocks.Anc (HeldBlocks r) T L) ∧
       ∀ l' n', n' ≤ j → Q₀ l' n' → RootsComparable r l'.target.root P.root) →
-    HonestTargetsOnLineBefore r rh P j →
+    HonestTargetsOnLineBefore r (resetCut r g) rh P j →
     let sp := Family.params (Reads.atCut r (r.2.key a.signer) j)
     ∀ a' d, (AC.walk sp A q.frame q.time false).1.tallies.head?.bind Tally.walkDomain =
         some (a', d) →
@@ -428,7 +432,7 @@ theorem castWalkDomain_iff {g z : Time} : CastWalkDomain r g rh z ↔
             ∃ T ∈ HeldBlocks r, T.root = att.T ∧
               ∃ L ∈ HeldBlocks r, L.root = l'.target.root ∧ Goldilocks.Anc (HeldBlocks r) T L) ∧
         ∀ l' n', n' ≤ j → Q₀ l' n' → RootsComparable r l'.target.root P.root) →
-      HonestTargetsOnLineBefore r rh P j →
+      HonestTargetsOnLineBefore r (resetCut r g) rh P j →
       let sp := Family.params (Reads.atCut r (r.2.key a.signer) j)
       ∀ a' d, (AC.walk sp A q.frame q.time false).1.tallies.head?.bind Tally.walkDomain =
           some (a', d) →
@@ -633,7 +637,8 @@ block is above `P`, every HEAD of the cast is above `P` (`castF_anc_or_ballotAbo
 theorem castFrameFinalized_comparable [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     (hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V) {H : Nat}
-    {Q : Lock → Nat → Prop} (hA : AttSourcedByLock r Q H) {P : Beacon (Fintype.card V)}
+    {Q : Lock → Nat → Prop} {cut : Time} (hcut : cut ≤ r.2.horizon)
+    (hA : AttSourcedByLock r cut Q H) {P : Beacon (Fintype.card V)}
     {x : V} {i : Nat} (hi : i ≤ r.2.events.length) (hx : r.2.point.HonestAt x (r.2.cutTime i))
     (hPx : P ∈ (Reads.atCut r x i).node.fg.tree)
     (hPh : H < ((Reads.atCut r x i).node.fg.σ P.root).h) {v : V} {j : Nat}
@@ -648,7 +653,7 @@ theorem castFrameFinalized_comparable [ep.Stock] (hv : (epbsSystem ep V).Valid r
   obtain ⟨st, hst, -, hfr, -, hhi, -⟩ := Family.castStore_of_cast hq hqa
   have hsubH := store_subset_honestBlocks hv hjl hvh
   refine ⟨st.F, hsubH (hhi (Goldilocks.Store.cache_invariants _ _ _ st hst).1), ?_,
-    castFinalized_comparable hv hnc hf hA hi hx hPx hPh hjl hvh hst hhi hlines⟩
+    castFinalized_comparable hv hnc hf hcut hA hi hx hPx hPh hjl hvh hst hhi hlines⟩
   rw [hfr]; rfl
 
 /-- **FG at the cast after the reset**, under the horizon fault bound, from a family `Qs` of
@@ -657,13 +662,14 @@ attestation sources above `H` whose locks held by `z` are in `Q`, with `Q`'s bea
 theorem fgAtCast_of_sources [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     (hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V) {H : Nat}
-    {z : Time} {Q Qs : Lock → Nat → Prop} (hA : AttSourcedByLock r Qs H)
+    {z : Time} {Q Qs : Lock → Nat → Prop} {cut : Time} (hcut : cut ≤ r.2.horizon)
+    (hA : AttSourcedByLock r cut Qs H)
     (hQs : ∀ l n, Qs l n → n ≤ r.2.events.length → r.2.cutTime n ≤ z → Q l n)
     (hQh : ∀ l n, Q l n → HighAt r H l.target.root) : FGAtCast r z Q := by
   intro l n hl P hP hPr a j ha hjz _ hlinesQ _ q hq hqa hqh
   have hcoh := heldBlocks_coherent hv hnc
   have hjl := emittedAt_lt_length hv ha
-  have hcut : r.2.cutTime (j + 1) = q.time := by
+  have hqt : r.2.cutTime (j + 1) = q.time := by
     obtain ⟨ev, hev, het⟩ := cast_event r hv hq hqa
     simp only [Model.Run.cutTime, hev]; exact het
   have hlines : ∀ l' n', n' ≤ j → Qs l' n' → RootsComparable r l'.target.root P.root :=
@@ -673,7 +679,7 @@ theorem fgAtCast_of_sources [ep.Stock] (hv : (epbsSystem ep V).Valid r)
   have hXP : X = P := hcoh.1 (FGProjection.RunCuts.mem_heldBlocks.mpr ⟨x, i, hX⟩)
     (honestBlocks_subset_held hP) hXr
   rw [hXP] at hX hXh
-  exact castFrameFinalized_comparable hv hnc hf hA hi hx hX hXh hq hqa (hcut ▸ hqh) hlines
+  exact castFrameFinalized_comparable hv hnc hf hcut hA hi hx hX hXh hq hqa (hqt ▸ hqh) hlines
 
 /-- **The carry step from FG at the cast and the cast premises** (stock's transfer shape,
 FastVotes.lean:83-121). The cast frame's finalized block is comparable with `P` (`FGAtCast`):

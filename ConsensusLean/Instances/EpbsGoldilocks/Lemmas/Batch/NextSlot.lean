@@ -193,7 +193,7 @@ theorem nextSlotBallot_above_of_pending_casts [ep.Stock] (hv : (epbsSystem ep V)
   have hbh := hHigh_of_drained hv hnc hD hF hK ha₀ ha₀z ha₀u hbH ha₀b hT
   have hslotj : ∀ B ∈ (Reads.atCut r (r.2.key a.signer) j).node.fg.tree, B.slot ≤ b.slot + 1 :=
     fun B hB => has ▸ castCut_slot_le hv hq hem B (Family.fg_blocks_mono hv _ (Nat.le_succ j) hB)
-  have hA := attSourcedByLock_high hv hnc (resetCut_le_horizon hD)
+  have hA := attSourcedByLock_high hv hnc
     (highSourceFloor_of hv hnc hD hF)
   have hFb := finalized_anc_candidate_run hv hnc hD hA (emittedAt_lt_length hv ha₀) hx hT hbh
     hjl.le hvj hlines hslotj

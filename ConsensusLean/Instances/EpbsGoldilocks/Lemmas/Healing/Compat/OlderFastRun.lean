@@ -374,7 +374,8 @@ its status. -/
 theorem proposerF_comparable_high [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     (hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V) {H : Nat}
-    {Q : Lock → Nat → Prop} (hA : AttSourcedByLock r Q H) {P : Beacon (Fintype.card V)}
+    {Q : Lock → Nat → Prop} {cut : Time} (hcut : cut ≤ r.2.horizon)
+    (hA : AttSourcedByLock r cut Q H) {P : Beacon (Fintype.card V)}
     {x : V} {k : Nat} (hk : k ≤ r.2.events.length) (hx : r.2.point.HonestAt x (r.2.cutTime k))
     (hPx : P ∈ (Reads.atCut r x k).node.fg.tree)
     (hPh : H < ((Reads.atCut r x k).node.fg.σ P.root).h) {y : V} {j : Nat}
@@ -382,7 +383,7 @@ theorem proposerF_comparable_high [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hlines : ∀ l n, n ≤ j → Q l n → RootsComparable r l.target.root P.root) :
     Goldilocks.Anc (HonestBlocks r) P (Reads.atCut r y (j + 1)).node.fg.F ∨
       Goldilocks.Anc (HonestBlocks r) (Reads.atCut r y (j + 1)).node.fg.F P :=
-  castFinalized_comparable hv hnc hf hA hk hx hPx hPh hj hyh
+  castFinalized_comparable hv hnc hf hcut hA hk hx hPx hPh hj hyh
     (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y (j + 1))).1 (fun _ h => h) hlines
 
 /-- **A carried node strictly below the proposer's finalized block refines the proposal.** Let
@@ -465,7 +466,8 @@ block `F` (at the cut `j + 1` before the proposal) and `P` are comparable
 theorem lockTarget_runExtends_proposal [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     (hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V) {H : Nat}
-    {Q : Lock → Nat → Prop} (hA : AttSourcedByLock r Q H) {i j : Nat} (hij : i = j + 1)
+    {Q : Lock → Nat → Prop} {cut : Time} (hle : cut ≤ r.2.horizon)
+    (hA : AttSourcedByLock r cut Q H) {i j : Nat} (hij : i = j + 1)
     {C : Beacon (Fintype.card V)} (hC : Proposed ep r i C) (hpos : 0 < C.slot)
     (hCH : C ∈ HonestBlocks r) (hcut : HonestCut r (r.2.key C.proposer) i)
     {x : Node} {P : Beacon (Fintype.card V)} (hP : P ∈ HonestBlocks r) (hPr : P.root = x.root)
@@ -481,7 +483,7 @@ theorem lockTarget_runExtends_proposal [ep.Stock] (hv : (epbsSystem ep V).Valid 
     RunExtends r x ⟨C.root, .pending⟩ := by
   subst hij
   have hj : j < r.2.events.length := hcut.1
-  rcases proposerF_comparable_high hv hnc hf hA hk hw hPw hPh hj hcut.2 hlines with hPF | hFP
+  rcases proposerF_comparable_high hv hnc hf hle hA hk hw hPw hPh hj hcut.2 hlines with hPF | hFP
   · by_cases hne : P = (Reads.atCut r (r.2.key C.proposer) (j + 1)).node.fg.F
     · exact hframe (hne ▸ .refl)
     · exact runExtends_proposal_of_below_finalized hv hnc hC hpos hCH hcut hP hPr hPF hne hxz
@@ -590,7 +592,7 @@ theorem fastLocksComparable_of_drained_at [ep.Stock] (hv : (epbsSystem ep V).Val
       ∃ Z ∈ (Reads.atCut r (r.2.key C.proposer) i).node.fg.tree,
         (Reads.atCut r (r.2.key C.proposer) i).node.fg.Anc
           (Reads.atCut r (r.2.key C.proposer) i).node.fg.F Z ∧ Z.root = a.target.root)
-    {Q : Lock → Nat → Prop} (hA : AttSourcedByLock r Q H)
+    {Q : Lock → Nat → Prop} (hA : AttSourcedByLock r (resetCut r g) Q H)
     (hseed : SeedCarry r H (C.slot - ep.k) C) (hnext : NextSlotFastCarry r C)
     (hlock : ∀ v n, n ≤ r.2.events.length → r.2.point.HonestAt v (r.2.cutTime n) →
       r.2.cutTime n < slotStart r C.slot →
@@ -653,7 +655,8 @@ theorem fastLocksComparable_of_drained_at [ep.Stock] (hv : (epbsSystem ep V).Val
   obtain ⟨hcarry, hlines, hdom⟩ := hlock v n hn hvn hts l hl hf hk h2 hH
   obtain ⟨w, kw, hkw, hw, P, hPw, hPr, hPh⟩ := highAt_iff.mp hH
   have hPH : P ∈ HonestBlocks r := store_subset_honestBlocks hv hkw hw hPw
-  refine lockTarget_runExtends_proposal hv hnc hD.few hA hij hC hpos hCH hcut hPH hPr
+  refine lockTarget_runExtends_proposal hv hnc hD.few (resetCut_le_horizon hD) hA hij hC hpos hCH
+    hcut hPH hPr
     hkw hw hPw hPh (hlines P hPH hPr) (fun hFP => ?_) (hcarry a₀ j₀ ha₀ has₀ hjt₀) hFZ hZr
   have hlF : ∀ R ∈ HonestBlocks r, R.root = l.target.root →
       Goldilocks.Anc (HonestBlocks r) (Reads.atCut r (r.2.key C.proposer) i).node.fg.F R := by
@@ -692,9 +695,9 @@ from Healthy, `committeeHonestHalf_of_healthy_gst`). -/
 theorem attSourcedByLock_of_drained (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z) :
-    AttSourcedByLock r (HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh)
+    AttSourcedByLock r (resetCut r g) (HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh)
       rh :=
-  attSourcedByLock_high hv hnc (resetCut_le_horizon hD) (highSourceFloor_of hv hnc hD
+  attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD
     (committeeHonestHalf_of_healthy_gst hv hD.healthy
       (g_le_floor g _ (by have := r.1.ΔAC_pos; positivity))))
 

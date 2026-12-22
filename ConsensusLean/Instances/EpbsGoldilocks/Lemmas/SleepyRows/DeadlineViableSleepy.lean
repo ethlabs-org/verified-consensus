@@ -138,7 +138,8 @@ theorem castFrame_parent_viable [ep.Stock] (hrun : RunSleepy r) {v : V} {j : Nat
   obtain ⟨X₀, ⟨hX₀, hFX₀⟩, rfl⟩ := hX
   obtain ⟨R₀, ⟨hR₀, hFR₀⟩, rfl⟩ := hR
   obtain ⟨hq', hT⟩ := castStore_line hrun hjl hvh hhi hanc hX₀ hP hgb
-  refine ⟨R₀, parent_mem_viableHeads_of_line hr hq' 0 hT hR₀ hX₀ hpar hFR₀
+  refine ⟨R₀, parent_mem_viableHeads_of_line hr
+    (ProtocolBlocks.certRows_of_card hr hq') 0 hT hR₀ hX₀ hpar hFR₀
     (by have := ProtocolBlocks.hj_lt_h hr hR₀; omega) fun Y hY hXY => ?_, rfl⟩
   exact (hslot _ ⟨Y, ⟨hY, hFX₀.trans hXY⟩, rfl⟩).trans hXs
 

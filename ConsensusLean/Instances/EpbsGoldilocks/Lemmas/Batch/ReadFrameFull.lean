@@ -97,7 +97,7 @@ theorem readFrame_full [ep.Stock] (hv : (epbsSystem ep V).Valid r)
   have hF := committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_floor g _ h4)
   have hK := jointCarryStep_of_rowSources hv hnc (g := g) (rh := rh)
     (fun _ _ _ hD _ => castRowSources_of_drained hv hnc hD)
-  have hA := attSourcedByLock_high hv hnc (resetCut_le_horizon hD)
+  have hA := attSourcedByLock_high hv hnc
     (highSourceFloor_of hv hnc hD hF)
   have hgt : g ≤ 4 * r.1.ΔAC * b.slot := by simpa using gst_le_prevSlot_of_drained hD
   have ht0 : (0 : Time) ≤ 4 * r.1.ΔAC * b.slot := by positivity

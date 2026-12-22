@@ -170,7 +170,8 @@ theorem healedLine_row [ep.Stock] (hclean : CleanRun r) [Nonempty V] {g aR z b :
   obtain ⟨j, hj, t, o, hs, ho, hom⟩ := held_att_released hv hn hY ha haH
   have hjz : r.2.cutTime (j + 1) ≤ z := (cutTime_le hv (by omega) hk.1).trans hkz
   obtain ⟨l, hl, T, hT, hTr, L, hL, hLr, hTL⟩ :=
-    attSourcedByLockBy_iff.mp (attSourcedByLockBy_resetHigh hv hnc hD hF) j _ t o hs ho hjz haH
+    attSourcedByLockBy_iff.mp (attSourcedByLockBy_resetHigh hv hnc hD hF) j _ t o hs ho hjz
+      (honestAt_max_of_horizon hv (resetCut_le_horizon hD) hs haH)
       a hom hah
   have hTE : T = E := hcoh.1 hT (hheld hE) (hTr.trans haT)
   subst hTE

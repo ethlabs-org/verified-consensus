@@ -55,7 +55,7 @@ theorem writeLineViable_of_lineTargets [ep.Stock] (hv : (epbsSystem ep V).Valid 
     (ha : a < r.2.events.length) (hon : r.2.point.HonestAt v (evtTime r a))
     (hxC : RunExtends r x ⟨C.root, .pending⟩) (hCH : C ∈ HonestBlocks r)
     (hCs : C.slot = (Family.params (Reads.atCut r v a)).slot (evtTime r a))
-    (hTL : HonestTargetsOnLineBefore r rh C (a + 1))
+    (hTL : HonestTargetsOnLineBefore r (resetCut r g) rh C (a + 1))
     (hCp : C ∈ (fgBeforeCall r v a p).tree)
     (hHC : rh + 1 ≤ ((Reads.atCut r v (a + 1)).node.fg.σ C.root).h) :
     WriteLineViable r v a p x := by
@@ -123,7 +123,7 @@ private theorem block_lineTargets (hv : (epbsSystem ep V).Valid r)
     (hdl : evtTime r a < (Family.params (Reads.atCut r v a)).ts
       ((Family.params (Reads.atCut r v a)).slot (evtTime r a)) +
       (Family.params (Reads.atCut r v a)).Δ) :
-    HonestTargetsOnLineBefore r rh C (a + 1) := by
+    HonestTargetsOnLineBefore r (resetCut r g) rh C (a + 1) := by
   have hkt : r.2.cutTime (a + 1) < 4 * r.1.ΔAC * (C.slot : Int) + r.1.ΔAC := by
     have hts : (Family.params (Reads.atCut r v a)).ts
         ((Family.params (Reads.atCut r v a)).slot (evtTime r a)) =

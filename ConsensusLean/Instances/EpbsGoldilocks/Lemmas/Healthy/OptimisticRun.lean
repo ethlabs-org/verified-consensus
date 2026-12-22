@@ -252,7 +252,7 @@ frame and in its erased frame. -/
 theorem pending_domain_of_line [ep.Stock] (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : Nat}
     {z : Time}
     (hD : DrainedFrom r g rh a u z) {b : Beacon (Fintype.card V)} {v : V} {k : Nat}
-    (hk : k ≤ r.2.events.length) (hTL : HonestTargetsOnLineBefore r rh b k)
+    (hk : k ≤ r.2.events.length) (hTL : HonestTargetsOnLineBefore r (resetCut r g) rh b k)
     (hbk : b ∈ (Reads.atCut r v k).node.fg.tree)
     (hh : rh + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h)
     (hslot : ∀ Y ∈ (Reads.atCut r v k).node.fg.tree, Y.slot ≤ b.slot + 1)
@@ -476,7 +476,7 @@ theorem optimisticBeacon_read [ep.Stock] (hv : (epbsSystem ep V).Valid r)
       r.2.point.HonestAt v (r.2.cutTime (((epbsSystem ep V).trace r).endCut u)) ∧
       HonestRead r v u ∧
       (Family.params (localAt ep r v u)).slot (localAt ep r v u).time = b.slot ∧
-      HonestTargetsOnLineBefore r rh b (((epbsSystem ep V).trace r).endCut u) ∧
+      HonestTargetsOnLineBefore r (resetCut r g) rh b (((epbsSystem ep V).trace r).endCut u) ∧
       (b ∈ (localAt ep r v u).node.fg.tree →
         rh + 1 ≤ ((localAt ep r v u).node.fg.σ b.root).h) ∧
       ∀ Y ∈ (localAt ep r v u).node.fg.tree, Y.slot ≤ b.slot + 1) :

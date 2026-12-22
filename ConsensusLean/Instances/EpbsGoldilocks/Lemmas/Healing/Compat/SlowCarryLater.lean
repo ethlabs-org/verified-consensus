@@ -309,7 +309,7 @@ theorem slowCarry_castLine_of_high [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     BallotAbove r P.root b ∨
       ((∀ K m, m ≤ j → HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh K m →
         RootsComparable r K.target.root P.root) ∧
-      HonestTargetsOnLineBefore r rh P j ∧
+      HonestTargetsOnLineBefore r (resetCut r g) rh P j ∧
       ∀ F ∈ (Reads.atCut r (r.2.key b.signer) (j + 1)).node.fg.tree,
         F.root = Q.frame.F.root → Goldilocks.Anc (HonestBlocks r) F P) := by
   have hD₀ := hD.reset.net
@@ -324,9 +324,9 @@ theorem slowCarry_castLine_of_high [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (show _ ≤ evtTime r i by linarith).trans hiZ
   have hLines K m hm hK := slowCarry_highSource_comparable hv hnc hD₀ hR hLx hg hz hK hm hF
     (hFast K m hm hK) hSupport hPrior
-  have hA := attSourcedByLock_high hv hnc (resetCut_le_horizon hD) (highSourceFloor_of hv hnc hD hF)
+  have hA := attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD hF)
   have hPLine K m hm hK := hPr.symm ▸ hLines K m hm hK
-  rcases slowCarry_castFinalized_of_sources hv hnc hD.few hA hP hHigh
+  rcases slowCarry_castFinalized_of_sources hv hnc hD.few (resetCut_le_horizon hD) hA hP hHigh
     hQ hQb hHon hPLine with h | h
   · exact Or.inl h
   · exact Or.inr ⟨hPLine,
@@ -665,7 +665,7 @@ private theorem ballotAbove_of_slow_of_labels [ep.Stock] (hv : (epbsSystem ep V)
     (fun Y hY => mem_heldBlocks.mpr ⟨_, _, hhi hY⟩)
     (hFpost.mono honestBlocks_subset_held) hPst
   have hPB : eraseBlock P ∈ Q.frame.tree := by rw [hFrame]; exact ⟨P, ⟨hPst, hFPst⟩, rfl⟩
-  have hA := attSourcedByLock_high hv hnc (resetCut_le_horizon hD) (highSourceFloor_of hv hnc hD hF)
+  have hA := attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD hF)
   have hRows := cast_rows_of_slot_start_proposal hv hnc hD (slotStart_block_own hv)
     (countedHonest_iff.mp (countedHonest_high hv hF)) hA
     hQ hQb hHon hjz (by omega) hgb hr hFrame hlo hhi hPst hFPst hLines

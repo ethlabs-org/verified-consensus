@@ -48,6 +48,137 @@ theorem backedO_iff (o : Obj) (m : Message N) : backedO o m = true ↔ backedC o
   rw [anyPart_iff]
   simp only [decide_eq_true_eq]
 
+/-! ## What a proposal carries, computably
+
+`Wire.carried` lists the votes of the payment evidence in wire order through `Finset.sort`, which
+the kernel cannot run. `votesC` sorts the same list by insertion on a Boolean order. -/
+
+/-- The place of a status in the wire order. -/
+def statusNum : Status → Nat
+  | .pending => 0
+  | .full => 1
+  | .empty => 2
+
+/-- The wire order of HEAD votes, as a Boolean test on numbers. -/
+def ballotLeB (v w : HeadVote N) : Bool :=
+  v.signer.val.blt w.signer.val || (v.signer.val == w.signer.val &&
+    (v.slot.blt w.slot || (v.slot == w.slot &&
+      (v.target.root.blt w.target.root || (v.target.root == w.target.root &&
+        (statusNum v.target.status).ble (statusNum w.target.status))))))
+
+theorem ballotLeB_iff (v w : HeadVote N) :
+    ballotLeB v w = true ↔ (Wire.ballotOrder N).le v w := by
+  change _ ↔ Wire.ballotKey v ≤ Wire.ballotKey w
+  unfold ballotLeB Wire.ballotKey
+  simp only [Prod.Lex.toLex_le_toLex, Bool.or_eq_true, Bool.and_eq_true, Nat.blt_eq, beq_iff_eq,
+    Nat.ble_eq]
+  rcases v with ⟨a, s, r, x⟩
+  rcases w with ⟨b, s', r', y⟩
+  cases x <;> cases y <;> simp [statusNum]
+
+/-- Insert a vote into a list in wire order. -/
+def insVote (v : HeadVote N) : List (HeadVote N) → List (HeadVote N)
+  | [] => [v]
+  | w :: l => if ballotLeB v w then v :: w :: l else w :: insVote v l
+
+/-- A list of votes in wire order. -/
+def sortVotes : List (HeadVote N) → List (HeadVote N)
+  | [] => []
+  | v :: l => insVote v (sortVotes l)
+
+theorem sortVotes_eq (l : List (HeadVote N)) :
+    sortVotes l = @List.insertionSort _ (Wire.ballotOrder N).le
+      (Wire.ballotOrder N).toDecidableLE l := by
+  let := Wire.ballotOrder N
+  have hins : ∀ (v : HeadVote N) (l : List (HeadVote N)),
+      insVote v l = List.orderedInsert (· ≤ ·) v l := by
+    intro v l
+    induction l with
+    | nil => rw [insVote, List.orderedInsert_nil]
+    | cons w l ih =>
+      rw [List.orderedInsert_cons, insVote, ih]
+      by_cases h : v ≤ w
+      · rw [ite_eq_left h, ite_eq_left ((ballotLeB_iff v w).2 h)]
+      · rw [ite_eq_right h, ite_eq_right (mt (ballotLeB_iff v w).1 h)]
+  induction l with
+  | nil => rw [sortVotes, List.insertionSort_nil]
+  | cons v l ih => rw [sortVotes, ih, hins, List.insertionSort_cons]
+
+theorem sortVotes_perm {l l' : List (HeadVote N)} (h : l.Perm l') :
+    sortVotes l = sortVotes l' := by
+  let := Wire.ballotOrder N
+  rw [sortVotes_eq, sortVotes_eq]
+  exact List.Perm.eq_of_pairwise (fun _ _ _ _ h₁ h₂ => le_antisymm h₁ h₂)
+    (List.pairwise_insertionSort _ _) (List.pairwise_insertionSort _ _)
+    ((List.perm_insertionSort _ _).trans (h.trans (List.perm_insertionSort _ _).symm))
+
+/-- `Wire.evidenceVotes`, computable. -/
+def votesC (e : PaymentEvidence N) : List (HeadVote N) :=
+  Quot.lift sortVotes (fun _ _ h => sortVotes_perm h) e.votes.val
+
+theorem votesC_eq (e : PaymentEvidence N) : Wire.evidenceVotes e = votesC e := by
+  let := Wire.ballotOrder N
+  obtain ⟨r, ⟨m, hm⟩⟩ := e
+  induction m using Quot.inductionOn with
+  | h l =>
+    change Finset.sort ⟨Quot.mk _ l, hm⟩ (· ≤ ·) = sortVotes l
+    rw [sortVotes_eq]
+    refine List.Perm.eq_of_pairwise (fun _ _ _ _ h₁ h₂ => le_antisymm h₁ h₂)
+      (Finset.pairwise_sort _ _) (List.pairwise_insertionSort _ _) ?_
+    exact (Quotient.exact (Finset.sort_eq (⟨Quot.mk _ l, hm⟩ : Finset (HeadVote N)) (· ≤ ·))).trans
+      (List.perm_insertionSort _ _).symm
+
+/-- `Wire.carried`, computable. -/
+def carriedC (k : Fin N) (i : Wire.Item N) (env : Option (Envelope N)) : List Obj :=
+  env.toList.map (fun e => Wire.acObj e.signer (.envelope e)) ++ i.atts.map Wire.attObj ++
+  (if i.header.bid.builder = k then [] else
+    [Wire.acObj i.header.bid.builder (.bid i.header.bid)]) ++
+  i.header.paymentEvidence.flatMap fun e => (votesC e).map fun w => Wire.acObj w.signer (.head w)
+
+theorem carriedC_eq (k : Fin N) (i : Wire.Item N) (env : Option (Envelope N)) :
+    Wire.carried k i env = carriedC k i env := by
+  unfold Wire.carried carriedC
+  simp only [votesC_eq]
+
+instance binds_dec (e : Envelope N) (B : Beacon spH.n) : Decidable (e.Binds B id) := by
+  unfold Envelope.Binds; infer_instance
+
+/-- The parent envelope a block object carries: its first object, for a FULL binding. -/
+def parentEnvOf (o : Obj) (i : Wire.Item N) : Option (Envelope N) :=
+  if i.header.parentPayload.isSome then
+    match o.carried with
+    | .mk _ (.data (.ac (.envelope e))) _ :: _ => some e
+    | _ => none
+  else none
+
+/-- The object carries exactly the contents of its item, for the parent `P`. -/
+def CarryC (o : Obj) (i : Wire.Item N) (k : Fin N) (P : Blk) : Prop :=
+  (match parentEnvOf o i with
+    | none => i.header.parentPayload = none
+    | some e => i.parent.isSome ∧ i.header.parentPayload = some e.payload ∧
+        e.root = Wire.parentRoot 0 i.parent) ∧
+  o.carried = carriedC k i (parentEnvOf o i) ∧
+  match parentEnvOf o i with
+    | none => True
+    | some e => e.Binds P id
+
+instance decCarryC (o : Obj) (i : Wire.Item N) (k : Fin N) (P : Blk) :
+    Decidable (CarryC o i k P) := by
+  unfold CarryC
+  refine @instDecidableAnd _ _ ?_ (@instDecidableAnd _ _ inferInstance ?_)
+  · cases parentEnvOf o i <;> dsimp only <;> infer_instance
+  · cases parentEnvOf o i <;> dsimp only <;> infer_instance
+
+theorem CarryC.spec {o : Obj} {i : Wire.Item N} {k : Fin N} {P : Blk} (h : CarryC o i k P) :
+    Wire.EnvelopeFor 0 i (parentEnvOf o i) ∧ o.carried = Wire.carried k i (parentEnvOf o i) ∧
+      ∀ e ∈ parentEnvOf o i, e.Binds P id := by
+  obtain ⟨h1, h2, h3⟩ := h
+  refine ⟨?_, h2.trans (carriedC_eq _ _ _).symm, fun e he => ?_⟩
+  · cases h : parentEnvOf o i with
+    | none => rw [h] at h1; exact h1
+    | some e => rw [h] at h1; exact h1
+  · rw [Option.mem_def.1 he] at h3; exact h3
+
 /-- The declaration a proposal of slot `s` carries, screened against its carried parts. -/
 def screenC {α : Type} [DecidableEq α] (s : Nat) (keep : Ballot N α → Prop) [DecidablePred keep]
     (d : Declaration N α) : Declaration N α :=
@@ -131,7 +262,7 @@ theorem publish_block (L : Loc) (o : Obj) (n : NodeState acH) (B : Blk) (l : ACL
     Family.publish L (some o) (n, [.fg (.block B true), .ac l]) =
       { Family.transition L (n, [.fg (.block B true), .ac l]) with
         wrappers := (qC L.key L.time o (L.wrappers, L.forwards) B).1
-        forwards := (qC L.key L.time o (L.wrappers, L.forwards) B).2 ++ fwdC L.seen L.key
+        forwards := (qC L.key L.time o (L.wrappers, L.forwards) B).2 ++ fwdC L.key
           L.time L.node.ac n.ac (callMsgs l.call) (l.emits.map (·.msg)) (some o) } := by
   have hq : Family.queueAccepted L o (L.wrappers, L.forwards) B =
       qC L.key L.time o (L.wrappers, L.forwards) B := qC_eq L o _ B
@@ -141,7 +272,7 @@ theorem publish_block (L : Loc) (o : Obj) (n : NodeState acH) (B : Blk) (l : ACL
     change (Family.queueAccepted L o (L.wrappers, L.forwards) B).1 = _
     rw [hq]
   have hf2 : (Family.publish L (some o) (n, [.fg (.block B true), .ac l])).forwards =
-      (qC L.key L.time o (L.wrappers, L.forwards) B).2 ++ fwdC L.seen L.key
+      (qC L.key L.time o (L.wrappers, L.forwards) B).2 ++ fwdC L.key
         L.time L.node.ac n.ac (callMsgs l.call) (l.emits.map (·.msg)) (some o) := by
     change (Family.queueAccepted L o (L.wrappers, L.forwards) B).2 ++ _ = _
     rw [hq]
@@ -157,7 +288,7 @@ noncomputable def blockS (S : Sym) (o : Obj) (i : Wire.Item N) (s d : Nat) (k : 
   { T with
     fg := fg'
     ac := r.1
-    outbox := T.outbox ++ emitC T.seen r.2
+    outbox := T.outbox ++ emitC r.2
     c := c
     hr := hr
     F := F
@@ -165,17 +296,16 @@ noncomputable def blockS (S : Sym) (o : Obj) (i : Wire.Item N) (s d : Nat) (k : 
     relay := o :: T.relay
     wrappers := (qC T.key T.time o (T.wrappers, T.forwards) (i.beacon 0 d k)).1
     forwards := (qC T.key T.time o (T.wrappers, T.forwards) (i.beacon 0 d k)).2 ++
-      fwdC T.seen T.key T.time T.ac r.1 [] (r.2.map (·.msg)) (some o) }
+      fwdC T.key T.time T.ac r.1 [] (r.2.map (·.msg)) (some o) }
 
 theorem transition_block (S : Sym) (rc : List (Family.ReleaseCheck N)) (fg' : StoreH)
     (ℓ : FGLabel spH.toParams (Header N)) (Φ : Frame spH.n) (c : acH.Call) (A : State spH.n)
     (es : List (AC.Em spH)) :
     Family.transition (S.loc rc) (({(S.loc rc).node with fg := fg', ac := A} : NodeState acH),
       [.fg ℓ, .ac ⟨c, Φ, es⟩]) =
-      ({S with fg := fg', ac := A, outbox := S.outbox ++ emitC S.seen es} : Sym).loc rc := by
+      ({S with fg := fg', ac := A, outbox := S.outbox ++ emitC es} : Sym).loc rc := by
   unfold Family.transition emitC
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.nil_append]
-  rw [filter_signed]
   rfl
 
 open Classical in
@@ -209,10 +339,10 @@ theorem onBlock_node {S : Sym} (rc : List (Family.ReleaseCheck N)) {B : Blk}
       ({ S with
         fg := fg'
         ac := (acBlock S S.ac B c F hr).1
-        outbox := S.outbox ++ emitC S.seen (acBlock S S.ac B c F hr).2
+        outbox := S.outbox ++ emitC (acBlock S S.ac B c F hr).2
         wrappers := (qC S.key S.time o (S.wrappers, S.forwards) B).1
         forwards := (qC S.key S.time o (S.wrappers, S.forwards) B).2 ++
-          fwdC S.seen S.key S.time S.ac (acBlock S S.ac B c F hr).1 []
+          fwdC S.key S.time S.ac (acBlock S S.ac B c F hr).1 []
             ((acBlock S S.ac B c F hr).2.map (·.msg)) (some o) } : Sym).loc rc := by
   unfold Goldilocks.Node.onBlock
   split
@@ -234,14 +364,14 @@ theorem ingest_item {S : Sym} (_hS : S.Ok) (rc : List (Family.ReleaseCheck N)) {
     {i : Wire.Item N} {k : Fin N} {s d : Nat} (ds : List (Wire.Item N × Nat))
     (hn : o ∉ S.seen) (hf : ¬ futC S o) (hm : o.msg = .item i)
     (ha : o.auth = .signed k (.proposer s))
-    (hmd : ¬ Family.missingDependency (S.loc rc) o) 
+    (hmd : ¬ Family.missingDependency (S.loc rc) o)
     (hd : ∀ [BEq (Wire.Item N)] [LawfulBEq (Wire.Item N)], ds.lookup i = some d)
     (hcond : (S.fg.blocks (i.beacon 0 d k).root).isNone ∧ i.slot = s ∧ i.header.bid.slot = s ∧
-      (∃ P, S.fg.blocks (Wire.parentRoot 0 i.parent) = some P ∧
-        (i.header.parentPayload = none ∨ i.header.parentPayload = some P.acPayload.bid.digest)) ∧
-      (∀ a ∈ i.atts, a.WellFormed ∧ ∃ x ∈ o.parts, x.auth = .signed a.val .fg ∧
-        x.msg = .data (.fg a)) ∧
-      (i.header.bid.builder = k ∨ Family.backed o.parts (.bid i.header.bid)))
+      (∃ P env, S.fg.blocks (Wire.parentRoot 0 i.parent) = some P ∧
+        (i.header.parentPayload = none ∨ i.header.parentPayload = some P.acPayload.bid.digest) ∧
+        Wire.EnvelopeFor 0 i env ∧ o.carried = Wire.carried k i env ∧
+        ∀ e ∈ env, e.Binds P id) ∧
+      (∀ a ∈ i.atts, a.WellFormed))
     (hslot : ¬ spH.toParams.slotOf S.time < (i.beacon 0 d k).slot)
     {fg' : StoreH} (hfg : S.fg.onBlock (i.beacon 0 d k) = some fg')
     {c : List Blk} {hr : List Nat} {F : Blk} (hc : Rooted c F)

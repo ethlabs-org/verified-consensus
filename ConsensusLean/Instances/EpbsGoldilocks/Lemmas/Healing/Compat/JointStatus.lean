@@ -78,7 +78,8 @@ justification's attestation was released before event `j`, `held_att_released_be
 theorem statusFinal_at_cast_of_attSources [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     (hf : (r.2.point.faultCount r.2.horizon : ℚ) < 1 / 3 * Fintype.card V) {H : Nat}
-    {A : Lock → Nat → Prop} {z : Time} (hA : AttSourcedByLockBy r A H z)
+    {A : Lock → Nat → Prop} {z : Time} {cut : Time} (hcut : cut ≤ r.2.horizon)
+    (hA : AttSourcedByLockBy r cut A H z)
     (hAh : ∀ l n, A l n → HighAt r H l.target.root) {L : Lock}
     (hL : HighAt r H L.target.root)
     {c : HeadVote (Fintype.card V)} {j : Nat} (hc : EmittedAt r c j)
@@ -168,7 +169,8 @@ theorem statusFinal_at_cast_of_attSources [ep.Stock] (hv : (epbsSystem ep V).Val
   obtain ⟨j', hj', t, o, hs, ho, hom⟩ := held_att_released_before hv hnV (hhi hY) ha haH
   have hj'z := (cutTime_le hv (by omega : j' + 1 ≤ j + 1) hjl).trans hjz
   obtain ⟨l', hl', T', hT', hT'r, L', hL', hL'r, hT'L'⟩ :=
-    attSourcedByLockBy_iff.mp hA j' _ t o hs ho hj'z haH a hom hah
+    attSourcedByLockBy_iff.mp hA j' _ t o hs ho hj'z
+      (honestAt_max_of_horizon hv hcut hs haH) a hom hah
   have hJm : st.J ∈ st.tree := (Goldilocks.Store.cache_invariants _ _ _ _ hst).2.1
   obtain rfl : T' = st.J := hcoh.1 hT' (hheldS _ hJm) (hT'r.trans haT)
   have hFJ : Goldilocks.Anc (HeldBlocks r) st.F st.J :=

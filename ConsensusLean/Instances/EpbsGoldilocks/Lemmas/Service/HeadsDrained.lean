@@ -159,7 +159,8 @@ theorem deadlineCast_floor [ep.Stock] [Nonempty V] (hv : (epbsSystem ep V).Valid
   have hLr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y (j + 1))).1
   have hLsub := store_subset_honestBlocks hv (Nat.succ_le_of_lt hj) hy
   have hpost : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r y (j + 1)).node.fg.F Q := by
-    rcases castFinalized_comparable hv hnc hf hA hi' hx hX hXh hj hy hLr (fun _ h => h)
+    rcases castFinalized_comparable hv hnc hf (resetCut_le_horizon hD) hA hi' hx hX hXh hj hy hLr
+      (fun _ h => h)
       lines with h | h
     · have hFQ := (floorNotPast_iff.mp (floorNotPast_of_run hv hnc Q)) y (j + 1)
         (Nat.succ_le_of_lt hj) hy (by
@@ -218,7 +219,7 @@ theorem proposal_mem_viableHeads_of_drained [ep.Stock] [Nonempty V] (hv : (epbsS
   have hst := reachable_fgBeforeCall (r := r) y j p
   -- the lines of the high joint locks before the cast
   have hA := attSourcedByLock_of_drained hv hnc hD
-  have hT : HonestTargetsOnLineBefore r rh X j :=
+  have hT : HonestTargetsOnLineBefore r (resetCut r g) rh X j :=
     honestTargetsOnLineBefore_of_lines hcoh hA fun l n hnj hl =>
       highLock_rootsComparable_before_deadline hv hnc hD hQ hu (ht ▸ hz) hEarlier hl
         (by omega) hnj ((cutTime_le hv (by omega) hj).trans (hcut.trans ht).le)
@@ -261,7 +262,8 @@ theorem proposal_mem_viableHeads_of_drained [ep.Stock] [Nonempty V] (hv : (epbsS
     (ProtocolBlocks.certRows_of_card hst hqc) rh
     (fun Y hY a ha haH hH E hE hEr => ?_) hX hFX hhigh hslot, hXe⟩
   obtain ⟨j', hj', t, x', hs, hx', hxm⟩ := held_att_released_before hv hn (hsub hY) ha haH
-  have hU := honestTargetsOnLineBefore_iff.mp hT j' hj' _ t x' hs hx' haH a hxm hH y (j + 1) hj
+  have hU := honestTargetsOnLineBefore_iff.mp hT j' hj' _ t x' hs hx'
+    (honestAt_max_of_horizon hv (resetCut_le_horizon hD) hs haH) a hxm hH y (j + 1) hj
     E (hsub hE) hEr X (hsub hX) rfl
   rcases hU with h | h
   · exact Or.inl (storeAnc_of_held_anc hcoh hst hheld (hmono h) hX)

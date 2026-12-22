@@ -109,8 +109,9 @@ theorem slotStartAttestLocks_of_valid (hv : (epbsSystem ep V).Valid r)
     rw [show r.2.events[j] = .tick w t from
       Option.some.inj ((List.getElem?_eq_getElem hjl).symm.trans he)] at h
     exact h.2
-  have hwj1 : r.2.point.HonestAt w (r.2.cutTime (j + 1)) := fun hf' =>
-    hwH (r.2.point.faultyAt_mono (by change evtTime r j ≤ _; rw [hevj]; exact hthor) hf')
+  have hwj1 : r.2.point.HonestAt w (r.2.cutTime (j + 1)) := by
+    change r.2.point.HonestAt w (evtTime r j)
+    rwa [hevj]
   have hwj : r.2.point.HonestAt w (evtTime r j) := hwj1
   -- the attest duty reads a public time, so `t = ts(C.slot)`
   set s := C.slot with hsC
