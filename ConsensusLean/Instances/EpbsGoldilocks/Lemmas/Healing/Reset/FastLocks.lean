@@ -72,23 +72,6 @@ theorem olderFastBeaconCarry_iff {b : Beacon (Fintype.card V)} :
         ∃ L ∈ HonestBlocks r, L.root = l.target.root ∧ Goldilocks.Anc (HonestBlocks r) L b :=
   Iff.rfl
 
-/-- **Named input: the status of an older FULL or EMPTY fast lock is carried to the proposal**
-(stock `Clean/FastVotes.lean:136-138` at the node level): `b`'s PENDING node refines the lock's
-target. -/
-def OlderFastStatusCarry (r : (epbsSystem ep V).Run) (b : Beacon (Fintype.card V)) : Prop :=
-  ∀ v n, n ≤ r.2.events.length → r.2.point.HonestAt v (r.2.cutTime n) →
-    r.2.cutTime n < slotStart r b.slot →
-    ∀ l ∈ (Reads.atCut r v n).node.ac.locks, l.fast = true →
-      b.slot - (Family.params (Reads.atCut r v n)).k ≤ l.slot → l.slot + 2 ≤ b.slot →
-      l.target.status ≠ .pending → RunExtends r l.target ⟨b.root, .pending⟩
-
-theorem olderFastStatusCarry_iff {b : Beacon (Fintype.card V)} :
-    OlderFastStatusCarry r b ↔ ∀ v n, n ≤ r.2.events.length →
-      r.2.point.HonestAt v (r.2.cutTime n) → r.2.cutTime n < slotStart r b.slot →
-      ∀ l ∈ (Reads.atCut r v n).node.ac.locks, l.fast = true →
-        b.slot - (Family.params (Reads.atCut r v n)).k ≤ l.slot → l.slot + 2 ≤ b.slot →
-        l.target.status ≠ .pending → RunExtends r l.target ⟨b.root, .pending⟩ := Iff.rfl
-
 /-- **Named input: the beacon carry for high older locks** (`OlderFastBeaconCarry` for targets
 high above `H`; non-high locks go through the reset seed). -/
 def OlderFastBeaconCarryHigh (r : (epbsSystem ep V).Run) (H : Nat) (b : Beacon (Fintype.card V)) :

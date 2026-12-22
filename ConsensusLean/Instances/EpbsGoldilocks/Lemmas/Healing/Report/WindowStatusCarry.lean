@@ -3,7 +3,10 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FastLo
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCast
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastDomain
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FollowSource
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.GapCarry
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.ClosePrefix
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportFollow
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.FinalHeight
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.EarlyCut
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastPayload
@@ -38,26 +41,6 @@ open Goldilocks Goldilocks.AC Family
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
-/-- The source and a no-later seed have the same refined upper bound: the source's
-counted honest HEAD, including when that HEAD is from the seed's own slot. -/
-theorem olderFast_seed_comparable {g b : Time} {s₀ N M : Nat} {top : Prop}
-    {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hnet : NetService r g b)
-    (hb : b ≤ r.2.horizon)
-    (hwindow : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
-    (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
-    {i : Nat} {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
-    (hw : s₀ ≤ B.slot) (hpos : 0 < B.slot) (hHeads : HeadsTargetProposal r B)
-    {x : Node} {a : HeadVote (Fintype.card V)} {j : Nat} (ha : EmittedAt r a j)
-    (hah : r.2.point.HonestAt (r.2.key a.signer) r.2.horizon)
-    (hBa : B.slot ≤ a.slot) (haN : a.slot ≤ N) (hxa : RunExtends r x a.target) :
-    NodesComparable r x ⟨B.root, .pending⟩ := by
-  refine nodesComparable_of_common hh.1.1 hh.1.2 hxa ?_
-  rcases hBa.eq_or_lt with he | hlt
-  · rw [headsTargetProposal_iff.mp hHeads a j ha he.symm]
-    exact ⟨B, honestProposal_mem_honestBlocks hh.1.1 hh.1.2 hB hpos, .refl⟩
-  · exact gapBallotsAbove_of_frameWindow hh hnet hb hwindow hg hNb hB hw hHeads
-      a j ha hah (emittedAt_seated hh.1.1 ha) hlt haN
-
 /-- When a non-pending source is strictly below the floor, its comparison with a window
 seed above the floor has only one possible direction. The refined path to the seed
 therefore already passed the floor's PENDING node. -/
@@ -78,87 +61,6 @@ theorem olderFast_statusThroughFloor (hh : CleanRun r) {x : Node}
     have hEq : P' = P := hcoh.1 hP' hP (hP'r.trans hPr.symm)
     have hFP : Anc (HonestBlocks r) F P := hEq ▸ hFB.trans hBP
     exact (hPF.not_ge (hFP.slot_le hcoh).1).elim
-
-/-- A seed inside the window supplies the status-bearing finalized branch, even when
-the counted HEAD's own viable descendant is only related by raw beacon ancestry. -/
-theorem olderFast_statusFinal_of_seed {g lo hi : Time} {M : Nat} {top : Prop}
-    {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hwindow : FrameWindow r lo hi M top J)
-    {i : Nat} {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B) (hpos : 0 < B.slot)
-    (hBlo : lo ≤ slotStart r B.slot) (hBhi : slotStart r B.slot ≤ hi)
-    {x : Node} {c : HeadVote (Fintype.card V)} {j : Nat} (hc : EmittedAt r c j)
-    (hclo : lo ≤ evtTime r j) (hchi : evtTime r j ≤ hi) (hab : BallotAbove r x.root c)
-    (hcmp : NodesComparable r x ⟨B.root, .pending⟩)
-    {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key c.signer) j)
-    (hqe : q.emittedHead = some c) (hmiss : ¬ ∃ P ∈ q.frame.tree, P.root = x.root) :
-    RunExtends r x ⟨q.frame.F.root, .pending⟩ := by
-  have hv := hh.1.1
-  have hcoh := honestBlocks_coherent hh.1
-  have hj := emittedAt_lt_length hv hc
-  obtain ⟨q', hq', hqe', hHon⟩ := emittedAt_iff.mp hc
-  have hTime := (head_cast_sends hv hq' hqe').2.1
-  have hHon' : r.2.point.HonestAt (r.2.key c.signer) (evtTime r j) := hTime.symm ▸ hHon
-  obtain ⟨p, e, _, he, -, -, hfr⟩ := cast_call_store hv hq hqe
-  have hp := (List.getElem?_eq_some_iff.mp he).1
-  let st := fgBeforeCall r (r.2.key c.signer) j p
-  have hr := reachable_fgBeforeCall (r := r) (r.2.key c.signer) j p
-  have hsub : st.tree ⊆ HonestBlocks r := fgBeforeCall_honestBlocks hv hj hHon'
-  have hFB := proposal_floor_of_window hwindow hh hB hBlo hBhi hp hHon' hclo hchi
-  obtain ⟨P, hP, hPr, T, hT, hTr, hPT⟩ := ballotAbove_iff.mp hab
-  obtain ⟨A, -, -, -, -, -, -, -, -, -, -, ⟨self, em, hem, hm⟩, -⟩ :=
-    walkInput_of_head_cast r hv hq hqe
-  obtain ⟨D, hD, hDr⟩ := tryHead_target_root A q.frame q.time self
-    (cast_frame_F_mem r hv hq hqe) em hem c hm
-  rw [hfr] at hD
-  obtain ⟨D₀, ⟨hD₀, hFD⟩, hD₀r⟩ := hD
-  have hDT : D₀ = T := hcoh.1 (hsub hD₀) hT
-    ((congrArg (fun X : Beacon _ => X.root) hD₀r).trans (hDr.trans hTr.symm))
-  subst T
-  have hPD : st.Anc P D₀ := ProtocolBlocks.anc_of_anc_universe hr hcoh hsub hPT hD₀
-  have hPs : P ∈ st.tree := by
-    rcases hPD.cases_head with he | ⟨_, hPE, -⟩
-    · exact he ▸ hD₀
-    · exact hPE.1
-  have hnotFP : ¬ st.Anc st.F P := fun hFP =>
-    hmiss ⟨eraseBlock P, hfr ▸ ⟨P, ⟨hPs, hFP⟩, rfl⟩, hPr⟩
-  have hPF := (Goldilocks.Anc.total (Store.accepted_tree _ _ _ _ hr).2.1 hPD hFD).resolve_right
-    hnotFP
-  have hlt : P.slot < st.F.slot := (hPF.mono hsub).slot_le hcoh |>.2
-    (fun he => hnotFP (he ▸ .refl))
-  rw [hfr]
-  change RunExtends r x ⟨st.F.root, .pending⟩
-  exact olderFast_statusThroughFloor hh.1 hP hPr
-    (honestProposal_mem_honestBlocks hv hh.1.2 hB hpos) hlt hFB hcmp
-
-/-- The common seed and each source's counted honest ballot discharge the finalized
-case of the status step. The current beacon carry is used only after it has been proved. -/
-theorem olderFast_statusFinalCase_of_seed {g b : Time} {s₀ N M : Nat} {top : Prop}
-    {J : Beacon (Fintype.card V)} (hh : HealthyRun r g) (hnet : NetService r g b)
-    (hb : b ≤ r.2.horizon)
-    (hwindow : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
-    (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
-    {i : Nat} {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B) (hpos : 0 < B.slot)
-    (hw : s₀ ≤ B.slot) (hHeads : HeadsTargetProposal r B)
-    {sources : Lock → Nat → Prop} {z : Time} (hz : z ≤ slotStart r N + 2 * r.1.ΔAC)
-    (hCount : ∀ L n, sources L n → ∃ a k, EmittedAt r a k ∧ a.slot = L.slot ∧
-      B.slot ≤ a.slot ∧ a.slot ≤ N ∧ r.2.point.HonestAt (r.2.key a.signer) r.2.horizon ∧
-      RunExtends r L.target a.target) : StatusFinalCase r sources z := by
-  refine statusFinalCase_iff.mpr fun L n hL _ c j hc hjz hlt hab _ q hq hqe => ?_
-  by_cases hmem : ∃ P ∈ q.frame.tree, P.root = L.target.root
-  · exact Or.inl hmem
-  right
-  obtain ⟨a, k, ha, has, hBa, haN, hah, hLa⟩ := hCount L n hL
-  have hv := hh.1.1
-  have hj := emittedAt_lt_length hv hc
-  have htime : evtTime r j = r.2.cutTime (j + 1) := by
-    simp only [Model.Run.cutTime, evtTime, List.getElem?_eq_getElem hj]
-  have hmono : Monotone (slotStart r) := fun _ _ hab =>
-    Int.mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr hab) (by linarith only [r.1.ΔAC_pos])
-  exact olderFast_statusFinal_of_seed hh hwindow hB hpos (hmono hw)
-    (by linarith only [hmono (hBa.trans haN), r.1.ΔAC_pos]) hc
-    ((hmono (show s₀ ≤ c.slot by omega)).trans (htime.symm ▸ (emittedAt_time hv hc).1))
-    (htime ▸ hjz.trans hz) hab
-    (olderFast_seed_comparable hh hnet hb hwindow hg hNb hB hw hpos hHeads ha hah hBa haN hLa)
-    hq hqe hmem
 
 /-- A source on the window-height line can itself be the frozen viable head for its status.
 Only a FULL source needs the separate pre-freeze payload evidence. -/

@@ -557,18 +557,6 @@ theorem fgAtCast_of_writtenAny (hv : (epbsSystem ep V).Valid r)
   refine ⟨_, hXH, by rw [hframe]; rfl, ?_⟩
   exact anc_comparable_of_common hinj (hRT.trans hTW) hFW
 
-theorem fgAtCast_writtenAny (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {lo hi : Time} {M : Nat} {top : Prop}
-    {J : Beacon (Fintype.card V)} (hW : FrameWindow r lo hi M top J) (hclean : CleanRun r)
-    (hmargin :
-      ({v | r.2.point.HonestAt (r.2.key v) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
-        2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V)
-    {σ : Nat} {g z : Time} (hnet : NetService r g z) (hzH : z ≤ r.2.horizon)
-    (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
-    (hCH : CommitteeHonestHalf r σ) (hσ1 : 1 ≤ σ) (hgσ : g ≤ 4 * r.1.ΔAC * (σ - 1 : Nat))
-    (hlo : lo ≤ 4 * r.1.ΔAC * σ) (hzhi : z ≤ hi) : FGAtCast r z (WrittenAny r σ z) :=
-  fgAtCast_of_writtenAny hv hnc hW hclean hmargin hnet hzH hH hCH hσ1 hgσ hlo hzhi (fun _ _ h => h)
-
 /-- **Combined carry for a subfamily of the written locks**, with FG and status inputs
 only for that subfamily. The earlier-event induction also ranges only over that subfamily. -/
 theorem runExtends_of_writtenAnyIH (hv : (epbsSystem ep V).Valid r)
@@ -601,22 +589,6 @@ theorem runExtends_of_writtenAnyIH (hv : (epbsSystem ep V).Valid r)
     (lockCarryCoreNode_of_majorityCover_pending hv hnc hFG hDom hAnc
       (majorityCastCover_of_writtenAny hv hnc hnet hzH hH hCH hgσ' hQ))
     hSt
-
-/-- **`runExtends_writtenAny` with the status step under the earlier-event facts**
-(`StatusCarryStepIH`). -/
-theorem runExtends_writtenAnyIH (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hnet : NetService r g z)
-    (hzH : z ≤ r.2.horizon)
-    (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
-    {σ : Nat} (hCH : CommitteeHonestHalf r σ) (hσ1 : 1 ≤ σ)
-    (hgσ : g ≤ 4 * r.1.ΔAC * (σ - 1 : Nat))
-    (hFG : FGAtCast r z (WrittenAny r σ z))
-    (hDom : ConfWalkDomainPending r z (WrittenAny r σ z))
-    (hAnc : ConfAnchorPendingNode r z (WrittenAny r σ z))
-    (hSt : StatusCarryStepIH r (WrittenAny r σ z) z) :
-    ∀ l n, WrittenAny r σ z l n → ∀ b j, EmittedAt r b j → r.2.cutTime (j + 1) ≤ z →
-      l.slot < b.slot → BallotAbove r l.target.root b ∧ RunExtends r l.target b.target :=
-  runExtends_of_writtenAnyIH hv hnc hnet hzH hH hCH hσ1 hgσ (fun _ _ h => h) hFG hDom hAnc hSt
 
 end Consensus.EpbsGoldilocks
 
