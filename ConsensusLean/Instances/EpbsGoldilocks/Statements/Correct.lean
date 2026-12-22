@@ -49,11 +49,13 @@ def epbsAdvert (ep : EpbsParams) : Advert where
   the failures below happened; and the regimes occur among any finite set of validators large enough
   for the fractions (`Params.Room`).
 
-The failures (`BindingFailure`) are a forged signature, a message signed by someone who was not
-selected for its role, and an inadmissible selection. One of them anywhere in the run, even at its
-end, lifts every guarantee for that run. A hash collision does not: it excuses only the claims of
-the table that name it. A wrongly selected signer counts for every signed message, HEAD votes
-included: this protocol checks no membership proof of its own (`Protocol.checks`).
+The failures (`BindingFailure`) are: an honest node received a forged signature, an honest node
+received a message whose signer was not selected for its role, or the selection is inadmissible. The
+first two mean that a check in the deployment let through what it must reject. One failure anywhere
+in the run, even at its end, lifts every guarantee for that run. A hash collision does not: it
+excuses only the claims of the table that name it. Unlike in stock Goldilocks, HEAD votes are no
+exception: this protocol checks no membership proof itself, so a HEAD vote whose signer was not
+selected must be rejected before it reaches the protocol.
 
 At least two FG slots is the standing bound of every `EpbsParams` (`two_le_fgSlots`). The one
 further hypothesis is that the FG quorum rule is the stock rule, `⌈2n/3⌉` signers; it weights FG

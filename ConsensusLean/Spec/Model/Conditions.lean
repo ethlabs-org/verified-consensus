@@ -86,14 +86,18 @@ structure ExecutionValid : Prop extends StructuralValid rho where
 
 /-- **What can fail outside the protocol**, one of:
 
-* a forged signature: a delivered object contains an object signed by a validator that was honest
-  then and had not released it (`Unforgeable`);
-* a message signed by someone who was not selected for its role, inside a delivered object
-  (`Credentials`). Messages whose membership proof the protocol checks itself (`Protocol.checks`)
-  do not count: that check is assumed to be reliable (`Run.membership`), so its malfunction is not
-  covered by any statement;
-* an inadmissible selection (`SelValid`). It covers every role, slots beyond the horizon included,
-  and is fixed before the run, so its failure need not be an event that anyone sees. -/
+* an honest node received a forged signature: an object, alone or inside another, with the signature
+  of a validator that was honest then and had not released it (`Unforgeable`);
+* an honest node received a message, alone or inside another, whose signer was not selected for its
+  role (`Credentials`). This leaves out the messages whose membership the protocol checks itself
+  (`Protocol.checks`): they may arrive from anyone, and the protocol's check is assumed to be
+  reliable (`Run.membership`);
+* the selection is inadmissible (`SelValid`). It covers every role, slots beyond the horizon
+  included, and is fixed before the run, so nobody need see that it is wrong.
+
+The first two mean that a check in the deployment let through what it must reject. A faulty
+validator cannot cause them by signing alone. Only honest nodes receive anything, on a run that
+respects the schedule (`StructuralValid.honest_only`). -/
 def BindingFailure : Prop :=
   ¬ rho.Unforgeable ∨ ¬ rho.Credentials ∨ ¬ rho.SelValid
 
