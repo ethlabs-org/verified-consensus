@@ -38,7 +38,7 @@ The finalized root of the call frame is comparable with `a` (a narrow input). Wh
 `a`, it is below the post-event finalized root (`fgBeforeCall_F_anc`). Otherwise the lock
 target's block is held by the replayed store (`entry_lock_held`) and above its root, so `a`'s
 block lies between them. Viability on that line comes from the honest FG rows being comparable
-with `a` (`outage_fg_viable_at_call`, the outage fault bound). Two inputs of the domain stay
+with `a` (`outage_fg_viable_at_call`, from `FaultyShort`). Two inputs of the domain stay
 named premises: the payload readiness of a FULL `a` that is itself the lock target (the FULL
 nodes strictly below the target leave by FULL edges of the replayed store, ready in the call's
 pre-state, `precall_full_ready`), and, for a non-PENDING `a`, its stopping witness (a viable head,
@@ -111,8 +111,8 @@ outer lock induction), the call frame's finalized root is comparable with `a` (`
 of a FULL `a` that is itself the lock target (`hReady`; below a strictly higher target the replayed
 store supplies it, `armed_call_ready_below`), and the stopping witness of a non-PENDING `a`
 (`hTop`). -/
-theorem outage_armed_call_replay [ep.Stock] (clean : CleanRun r) {T b₀ b₁ : Time}
-    (hout : OutagePolicy r T b₀ b₁) {y : V} {j : Nat} (hj : HonestCut r y (j + 1))
+theorem outage_armed_call_replay (clean : CleanRun r) (hfail : FaultyShort r)
+    {y : V} {j : Nat} (hj : HonestCut r y (j + 1))
     {a : Node} {seed : Lock} (p : Nat) (e : LogEntry (params (Reads.atCut r y j)))
     (he : (eventLog r y j)[p]? = some e)
     (ℓ : ACLabel (epbsAC (params (Reads.atCut r y j)))) (hc : e.cut = .ac ℓ)
@@ -195,7 +195,7 @@ theorem outage_armed_call_replay [ep.Stock] (clean : CleanRun r) {T b₀ b₁ : 
     | refl => exact .refl
     | tail hFY hYC ih => exact ih.tail ⟨⟨hYC.1, hFY⟩, ⟨hYC.2.1, hFY.tail hYC⟩, hYC.2.2⟩
   have hbx : eraseBlock Ta ∈ Φ.viableTree Φ.tree :=
-    outage_fg_viable_at_call clean hout he hc hj hTast hTar hTast hFTa' .refl hrows
+    outage_fg_viable_at_call clean hfail he hc hj hTast hTar hTast hFTa' .refl hrows
   have hxb : a.root = (eraseBlock Ta).root := ((eraseBlock_root_eq Ta).trans hTar).symm
   have hReady' : ∀ B ∈ Φ.tree, Extends Φ ⟨B.root, .full⟩ a →
       ReadyPayload B (eraseState e.acPre).holds (eraseState e.acPre).sampled id := by

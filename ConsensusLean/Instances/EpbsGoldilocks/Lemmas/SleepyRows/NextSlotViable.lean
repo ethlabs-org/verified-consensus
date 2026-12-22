@@ -60,7 +60,7 @@ open Goldilocks in
 `B₀` be stored by the caster at a cut `k ≤ j`, above the cast frame's root, every event before
 the cast's event `j` be compatible with `⟨B₀, PENDING⟩`. Then the cast frame holds `B₀`'s copy
 and a viable head of the whole frame above it. -/
-theorem cast_proposal_viable [ep.Stock] (hrun : RunSleepy r) {v : V} {j : Nat}
+theorem cast_proposal_viable (hrun : RunSleepy r) {v : V} {j : Nat}
     (hjl : j < r.2.events.length) (hvh : r.2.point.HonestAt v (r.2.cutTime (j + 1)))
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
     {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a)

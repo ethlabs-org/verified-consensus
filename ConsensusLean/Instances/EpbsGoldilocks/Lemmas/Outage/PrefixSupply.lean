@@ -433,8 +433,7 @@ private theorem outage_compatible_of_event (clean : CleanRun r)
 
 /-- The finalized root of a cast's frame is compatible with the origin: its certificate has a row
 that its signer signed while honest, before the cast. -/
-private theorem outage_cast_root_compatible [ep.Stock] (clean : CleanRun r)
-    (hout : OutagePolicy r T b₀ b₁)
+private theorem outage_cast_root_compatible (clean : CleanRun r) (hfail : FaultyShort r)
     {v : V} {j : Nat} (hj : j < r.2.events.length) (hy : r.2.point.HonestAt v (evtTime r j))
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
     {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a) {x : Node}
@@ -444,7 +443,7 @@ private theorem outage_cast_root_compatible [ep.Stock] (clean : CleanRun r)
   obtain ⟨st, hr, _, hfr, _, hsub, _, _, _⟩ := Family.castStore_in_cut hq ha
   have hroot : q.frame.F.root = st.F.root := by rw [hfr]; rfl
   rw [hroot]
-  rcases (certRows_inEvent clean (outage_faultyShort clean hout) ⟨hj, hy⟩ hr hsub).cache_row hr st.F
+  rcases (certRows_inEvent clean hfail ⟨hj, hy⟩ hr hsub).cache_row hr st.F
     (Or.inr rfl) with hg' | ⟨_, _, _, _, _, row, _, ⟨hT, _⟩, hrow⟩
   · exact Or.inr (hg' ▸ hg)
   obtain ⟨i, hi, hsign, hiHon⟩ := honestRow_iff.1 hrow
@@ -504,7 +503,7 @@ private theorem outage_compatible_of_tally_at_cast (clean : CleanRun r)
 
 /-- At an honest pre-stop cast, either the finalized root already covers the
 origin or the original emitting walk has compatible locks above a comparable root. -/
-private theorem outage_cast_step_of_above_root [ep.Stock] (clean : CleanRun r)
+private theorem outage_cast_step_of_above_root (clean : CleanRun r) (hfail : FaultyShort r)
     (hout : OutagePolicy r T b₀ b₁) (svc : ACServiceBefore r b₀)
     (above : ∀ {y j s x q a}, OutageVotesBefore r b₀ j → OriginBy r b₀ s x → s < a.slot →
       r.2.point.HonestAt y (evtTime r j) → evtTime r j ≤ b₀ →
@@ -537,7 +536,7 @@ private theorem outage_cast_step_of_above_root [ep.Stock] (clean : CleanRun r)
     have hEv c := outage_compatible_of_event clean hout svc hx ih ha hs ht (z := c)
     obtain ⟨_, _, _, c, hc, _, _, hxc⟩ := outage_origin_supporter hv hout svc hx
     have hg := genesis_le_of_emitted_target hv (emittedAt_of_honestHeadAt hv hc) hxc
-    rcases outage_cast_root_compatible clean hout hj hy hq hqa hg hEv with h | h
+    rcases outage_cast_root_compatible clean hfail hj hy hq hqa hg hEv with h | h
     · exact cast_extends_below_root hv hj hy hq hqa h
     · have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
       have hcut : HonestCut r y j := ⟨hj.le, fun hf =>
@@ -550,7 +549,7 @@ private theorem outage_cast_step_of_above_root [ep.Stock] (clean : CleanRun r)
 
 /-- Bound the confirmation behind a ready read by the query time, including when
 the read uses the finalized floor rather than its local confirmation record. -/
-theorem outage_read_origin [ep.Stock] (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁)
+theorem outage_read_origin (clean : CleanRun r) (hfail : FaultyShort r)
     {v : V} {u : Time} (ready : ReadyRead ep r v u) :
     let L := Reads.atCut r v (((epbsSystem ep V).trace r).endCut u)
     let a := confirmedRead r v u
@@ -571,7 +570,7 @@ theorem outage_read_origin [ep.Stock] (clean : CleanRun r) (hout : OutagePolicy 
       (slottedConfirmation_time clean.1 hs).1.trans htime, hax⟩
   rcases confirmed_read_below_floor_or_event clean.1 hi with hf | ⟨x, hx, ha⟩
   · refine Or.inr ⟨hf, ?_⟩
-    rcases cache_anchored clean (outage_faultyShort clean hout) hi (Or.inr rfl) with
+    rcases cache_anchored clean hfail hi (Or.inr rfl) with
       hg | ⟨x, hx, hfx⟩
     · exact Or.inl hg
     · exact Or.inr (pack hx hfx)
@@ -579,13 +578,13 @@ theorem outage_read_origin [ep.Stock] (clean : CleanRun r) (hout : OutagePolicy 
 
 open Classical in
 /-- The original outage run supplies the exact refined prefix, through the stop. -/
-theorem outagePrefixSupply [ep.Stock] : OutagePrefixSupply ep V := by
+theorem outagePrefixSupply : OutagePrefixSupply ep V := by
   apply outagePrefixSupply_iff.mpr
-  intro r T b₀ b₁ clean hout _ svc
+  intro r T b₀ b₁ clean hfail hout _ svc
   have adm := relayed_of_valid clean.1
   have hv := clean.1
   have votes : ∀ j, OutageVotesBefore r b₀ j := by
-    apply outage_cast_step_of_above_root clean hout svc
+    apply outage_cast_step_of_above_root clean hfail hout svc
     intro y j s x q a ih hx hs hy ht hq ha hF hEv hInput
     have hkey := emitted_signer_key hv hq ha
     rw [← hkey] at hy hq hInput
@@ -601,7 +600,7 @@ theorem outagePrefixSupply [ep.Stock] : OutagePrefixSupply ep V := by
     have hCover := outage_origin_view_cover clean hout svc ih hx hs hq ha hy ht hF
     refine cast_above_origin_of_domain clean hq ha hy hCover hA hem hLocks
       (origin_domain_of_full_checks clean svc he (hcs ▸ hs) hxc hq ha hy ht hF
-        (outage_faultyShort clean hout) hKeep
+        hfail hKeep
         (fun Y hY att hatt hh hn =>
           origin_row_cast_carrier clean svc (outage_optimistic_committee_budget hv hout) (by omega)
             hq ha hy ht (genesis_le_of_emitted_target hv he hxc) hEv (by
@@ -635,7 +634,7 @@ theorem outagePrefixSupply [ep.Stock] : OutagePrefixSupply ep V := by
   · intro _ _ _ k x hx y i p a ha ht hs _
     exact votes (i + 1) k x hx y i p a (Nat.lt_succ_self i) ht ha hs
   · intro y u _ ready
-    exact Or.inr (outage_read_origin clean hout ready)
+    exact Or.inr (outage_read_origin clean hfail ready)
 
 end Consensus.EpbsGoldilocks
 

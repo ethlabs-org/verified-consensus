@@ -143,7 +143,7 @@ be cast with tally `q` at event `j`. Given C-inv's majority interface for `⟨B,
 cast's view, and the causal compatibility premises: every event before `j` (`hPa`) and every
 confirmation of a tally appended in event `j` before the cast tally (`hPb`) is compatible with
 `⟨B, PENDING⟩`, the HEAD targets a node above `⟨B, PENDING⟩`. -/
-theorem nextSlot_cast_step [ep.Stock] (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon)
+theorem nextSlot_cast_step (hrun : RunSleepy r) (hsvc : ACServiceBefore r r.2.horizon)
     (hfr : AnchoredFrames r) {i : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B)
     (hhold : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC))
     (hgb : RunExtends r ⟨ep.genesisRoot, .pending⟩ ⟨B.root, .pending⟩)

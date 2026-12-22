@@ -169,11 +169,6 @@ theorem certRows_beforeCall (hc : CleanRun r)
     (hy : HonestCut r y (j + 1)) (p : Nat) : (fgBeforeCall r y j p).CertRows (HonestRow r j) :=
   certRows_inEvent hc hfail hy (reachable_fgBeforeCall y j p) (fgBeforeCall_tree_bounds y j p).2
 
-/-- An outage run at the stock rule: the faulty validators are fewer than a quorum. -/
-theorem outage_faultyShort [ep.Stock] {T b₀ b₁ : Time} (hc : CleanRun r)
-    (h : OutagePolicy r T b₀ b₁) : FaultyShort r :=
-  faultyShort_iff.2 (outage_faultyFail hc h)
-
 end Consensus.EpbsGoldilocks
 
 end

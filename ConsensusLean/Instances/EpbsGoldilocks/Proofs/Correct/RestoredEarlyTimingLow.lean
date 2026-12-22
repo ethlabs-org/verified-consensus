@@ -132,9 +132,8 @@ open Classical FGProjection.RunCuts in
 `(y, i, p)` whose honest rows are all comparable with `X`, let `Bx` be `X`'s block. A block `W`
 with `h(Bx) + 2 ≤ h(W)` has an honestly named entry at height `h(Bx) + 1` below it; that entry
 is comparable with `X`, and it is not below `Bx` (its height is larger), so it is above `Bx`. -/
-theorem anc_of_height_ge [ep.Stock] {r : (epbsSystem ep V).Run} (clean : CleanRun r)
-    {T b₀ b₁ : Time}
-    (hout : OutagePolicy r T b₀ b₁) {y : V} {i p : Nat} (hi : HonestCut r y (i + 1)) {X : Node}
+theorem anc_of_height_ge {r : (epbsSystem ep V).Run} (clean : CleanRun r) (hfail : FaultyShort r)
+    {y : V} {i p : Nat} (hi : HonestCut r y (i + 1)) {X : Node}
     (rows : ∀ row, HonestRow r i row → CompatibleNodes r X ⟨row.T, .pending⟩)
     {Bx : Beacon (Fintype.card V)} (hBx : Bx ∈ (fgBeforeCall r y i p).tree)
     (hBxr : Bx.root = X.root) {W : Beacon (Fintype.card V)}
@@ -150,7 +149,7 @@ theorem anc_of_height_ge [ep.Stock] {r : (epbsSystem ep V).Run} (clean : CleanRu
   obtain ⟨xr, xs⟩ := X
   change Bx.root = xr at hBxr
   subst hBxr
-  have hG := certRows_beforeCall clean (outage_faultyShort clean hout) hi p
+  have hG := certRows_beforeCall clean hfail hi p
   generalize fgBeforeCall r y i p = st at *
   have hstcoh := (Goldilocks.Store.accepted_tree _ _ _ st hr).2.1
   obtain ⟨Z, -, hZW, hZh, -, -, a', -, haH', -, haT'⟩ :=
@@ -175,8 +174,8 @@ with every honest row of the call store `st` comparable with `P`, `P` above `st.
 and `P`'s block `Bx` at least two heights below `hmax`. The `hmax` block extends `Bx`
 (`anc_of_height_ge`), so `st.F` is in the viable tree; the voter walk then stops below a viable
 head, at a current-slot beacon (the early gate), and the store holds no later slot. -/
-theorem early_cast_viable_current_slot [ep.Stock] {r : (epbsSystem ep V).Run} (clean : CleanRun r)
-    {T b₀ b₁ : Time} (hout : OutagePolicy r T b₀ b₁)
+theorem early_cast_viable_current_slot {r : (epbsSystem ep V).Run} (clean : CleanRun r)
+    (hfail : FaultyShort r)
     {v : HeadVote (Fintype.card V)} {i p s : Nat}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key v.signer) i)
     (hqv : q.emittedHead = some v) (cast : HonestHeadAt r (r.2.key v.signer) i p v)
@@ -223,7 +222,7 @@ theorem early_cast_viable_current_slot [ep.Stock] {r : (epbsSystem ep V).Run} (c
         (fgBeforeCall r (r.2.key v.signer) i p).hmax := by
     obtain ⟨-, _, _, _, _, ⟨W, hW, hWh⟩, _⟩ := Store.cache_invariants _ _ _ st hr
     exact ⟨W, hW, hWh⟩
-  have hBxW₀ := anc_of_height_ge clean hout hi rows hBx hBxr hW₀ (by omega)
+  have hBxW₀ := anc_of_height_ge clean hfail hi rows hBx hBxr hW₀ (by omega)
   let Φ := eraseFrame st.toFrame
   have hinjΦ : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) Φ.tree := AC.erase_injOn hr
   have hFW₀ := hFBx.trans hBxW₀
@@ -280,9 +279,9 @@ theorem early_cast_viable_current_slot [ep.Stock] {r : (epbsSystem ep V).Run} (c
 
 open Classical in
 /-- **Low regime** (`h(Bx) + 3 ≤ hmax`): the early caster's current-slot head line. -/
-theorem restored_early_timing_low [ep.Stock]
-    {r : (epbsSystem ep V).Run} (clean : CleanRun r) {T b₀ b₁ : Time}
-    (hout : OutagePolicy r T b₀ b₁) (_pre : ACServiceBefore r b₀) (_post : PostStopService r b₁)
+theorem restored_early_timing_low
+    {r : (epbsSystem ep V).Run} (clean : CleanRun r) (hfail : FaultyShort r) {b₀ b₁ : Time}
+    (_pre : ACServiceBefore r b₀) (_post : PostStopService r b₁)
     {v : HeadVote (Fintype.card V)} {i p s : Nat}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key v.signer) i)
     (hqv : q.emittedHead = some v) (cast : HonestHeadAt r (r.2.key v.signer) i p v)
@@ -317,12 +316,12 @@ theorem restored_early_timing_low [ep.Stock]
         ∃ C ∈ st.tree, st.Anc st.F C ∧ C.slot = sp.slot q.time ∧ st.Anc B C := by
   obtain ⟨hil, hy, -⟩ := honestHeadAt_iff.mp cast
   have hi : HonestCut r (r.2.key v.signer) (i + 1) := ⟨Nat.succ_le_of_lt hil, hy⟩
-  obtain ⟨W, hW, -, hWv, hWs⟩ := early_cast_viable_current_slot clean hout hq hqv cast slot early
+  obtain ⟨W, hW, -, hWv, hWs⟩ := early_cast_viable_current_slot clean hfail hq hqv cast slot early
     rows floor hBx hBxr (by omega)
   have hWh : ((fgBeforeCall r (r.2.key v.signer) i p).σ Bx.root).h + 2 ≤
       ((fgBeforeCall r (r.2.key v.signer) i p).σ W.root).h := by
     rcases hWv with h | ⟨h, -⟩ <;> omega
-  have hBxW := anc_of_height_ge clean hout hi rows hBx hBxr hW hWh
+  have hBxW := anc_of_height_ge clean hfail hi rows hBx hBxr hW hWh
   have hFBx : (fgBeforeCall r (r.2.key v.signer) i p).Anc
       (fgBeforeCall r (r.2.key v.signer) i p).F Bx := by
     have hHon : (fgBeforeCall r (r.2.key v.signer) i p).tree ⊆ HonestBlocks r := fun _ h =>
@@ -333,7 +332,7 @@ theorem restored_early_timing_low [ep.Stock]
     subst hBxr
     exact store_anc_of_run clean hHon
       (Store.cache_invariants _ _ _ _ (reachable_fgBeforeCall (r := r) _ i p)).1 hBx floor
-  exact timing_of_current_slot_head clean hout hi hBx hBxr hFBx rows hlow hW hWv hBxW hWs
+  exact timing_of_current_slot_head clean hfail hi hBx hBxr hFBx rows hlow hW hWv hBxW hWs
 
 end Consensus.EpbsGoldilocks.Correct
 

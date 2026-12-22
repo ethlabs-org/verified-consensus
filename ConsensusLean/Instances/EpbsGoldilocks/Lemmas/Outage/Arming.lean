@@ -1582,8 +1582,8 @@ private theorem held_anc_of_run_extends (clean : CleanRun r) {v : V} {i : Nat}
 /-- At an honest outage cut, a held beacon on the protected line stays viable.
 Refined source compatibility covers every honest progress
 row, so the FG counting argument does not require the healthy reset. -/
-theorem outage_fg_viable_of_live_fast [ep.Stock] (clean : CleanRun r) {T b₀ b₁ : Time}
-    (hout : OutagePolicy r T b₀ b₁) {v : V} {i : Nat} (hi : HonestCut r v i)
+theorem outage_fg_viable_of_live_fast (clean : CleanRun r) (hfail : FaultyShort r)
+    {v : V} {i : Nat} (hi : HonestCut r v i)
     {p : Node} (locks : OutageLiveFastCompatible r p i) {P W : Beacon (Fintype.card V)} :
     let st := (Reads.atCut r v i).node.fg
     P ∈ st.tree → P.root = p.root → W ∈ st.tree → st.Anc st.F W → st.Anc W P →
@@ -1591,7 +1591,7 @@ theorem outage_fg_viable_of_live_fast [ep.Stock] (clean : CleanRun r) {T b₀ b�
   intro st hP hp hW hF hWP
   have hr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v i)).1
   refine ProtocolBlocks.mem_viableTree_of_line hr
-      (certRows_atCut clean (outage_faultyShort clean hout) hi) 0 (fun _ _ _ _ hrow _ E hE he => ?_)
+      (certRows_atCut clean hfail hi) 0 (fun _ _ _ _ hrow _ E hE he => ?_)
     hW hF hWP (Goldilocks.Store.entry_input hr W.root).1
   rcases outage_honest_row_compatible clean locks hrow with h | h
   · exact Or.inr (held_anc_of_run_extends clean hi hP hE hp he h)

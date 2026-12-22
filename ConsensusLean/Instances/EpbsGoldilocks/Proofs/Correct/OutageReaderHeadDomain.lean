@@ -187,23 +187,23 @@ theorem outage_reader_full_ready_of_child {y : V} {k : Nat} {a : Node}
 
 /-- A protected node held above the floor is viable in the raw read frame.
 The live-fast line is needed through the read cut, not only through its gate. -/
-theorem outage_reader_viable_of_live_fast [ep.Stock] {T b₀ b₁ t : Time} {y : V} {p : Node}
-    (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁) (hy : ReadyRead ep r y t) :
+theorem outage_reader_viable_of_live_fast {t : Time} {y : V} {p : Node}
+    (clean : CleanRun r) (hfail : FaultyShort r) (hy : ReadyRead ep r y t) :
     let k := ((epbsSystem ep V).trace r).endCut t
     let Φ := Goldilocks.Node.frame (Reads.atCut r y k).node
     OutageLiveFastCompatible r p k → ∀ P ∈ Φ.tree, P.root = p.root →
       P ∈ Φ.viableTree Φ.tree := by
   intro k Φ live P hP hp
   have hi := honestCut_endCut clean.1 hy.1 hy.2.2.1
-  obtain ⟨_, _, W, _, hW, hPW⟩ := outage_fg_viable_of_live_fast clean hout hi live
+  obtain ⟨_, _, W, _, hW, hPW⟩ := outage_fg_viable_of_live_fast clean hfail hi live
     hP.1 hp hP.1 hP.2 .refl
   exact ⟨hP, Goldilocks.Anc.restrict .refl hP.2, W, ⟨hW.1, hW.2.1⟩, hW,
     Goldilocks.Anc.restrict hP.2 (Goldilocks.Anc.mono (fun _ h => h.1) hPW)⟩
 
 /-- A refined source can stop at its beacon or continue through a viable child
 binding its status. The comparison with a pending row respects the child binding. -/
-theorem outage_reader_terminal_support [ep.Stock] {T b₀ b₁ t : Time} {y : V} {a : Node}
-    (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁) (hy : ReadyRead ep r y t) :
+theorem outage_reader_terminal_support {t : Time} {y : V} {a : Node}
+    (clean : CleanRun r) (hfail : FaultyShort r) (hy : ReadyRead ep r y t) :
     let k := ((epbsSystem ep V).trace r).endCut t
     let L := Reads.atCut r y k
     let Φ := Goldilocks.Node.frame L.node
@@ -234,7 +234,7 @@ theorem outage_reader_terminal_support [ep.Stock] {T b₀ b₁ t : Time} {y : V}
       have hEq := honestBlocks_root_inj clean hD (hsub hB.1) (hDr.trans hBr.symm)
       exact Or.inl (storeAnc_of_held_anc hcoh hr (fun _ hZ => honestBlocks_subset_held (hsub hZ))
         ((hEq ▸ hED).mono honestBlocks_subset_held) hB.1)
-  rcases viable_or_child hr (certRows_atCut clean (outage_faultyShort clean hout) hi) 0 hrows hB.1
+  rcases viable_or_child hr (certRows_atCut clean hfail hi) 0 hrows hB.1
       (Goldilocks.Store.entry_input hr B.root).1 with
     hv | ⟨C, hC, hb, E, hE, hCE, _, hv, _⟩
   · exact Or.inl ⟨hB.1, hB.2, hv⟩
@@ -245,8 +245,8 @@ theorem outage_reader_terminal_support [ep.Stock] {T b₀ b₁ t : Time} {y : V}
 /-- At the source root, the live-fast line supplies viability. A refined terminal
 status still needs a stopping head or a matching child; a terminal FULL with no
 such child needs its own payload evidence. Interior FULL nodes use admission. -/
-theorem outage_reader_domain_of_terminal [ep.Stock] {T b₀ b₁ t : Time} {x y : V}
-    (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁) (hy : ReadyRead ep r y t) :
+theorem outage_reader_domain_of_terminal {T t : Time} {x y : V}
+    (clean : CleanRun r) (hfail : FaultyShort r) (hy : ReadyRead ep r y t) :
     let k := ((epbsSystem ep V).trace r).endCut t
     let L := Reads.atCut r y k
     let Φ := Goldilocks.Node.frame L.node
@@ -257,7 +257,7 @@ theorem outage_reader_domain_of_terminal [ep.Stock] {T b₀ b₁ t : Time} {x y 
       (a.status = .full → ReadyPayload B L.node.ac.holds L.node.ac.sampled id) →
       ∀ u, Extends Φ u a → AC.domain (Family.params L) L.node.ac Φ Φ.tree u := by
   intro k L Φ a live B hB hBr htop hfull
-  have hV := outage_reader_viable_of_live_fast clean hout hy live B hB hBr
+  have hV := outage_reader_viable_of_live_fast clean hfail hy live B hB hBr
   obtain ⟨_, hR, _, _⟩ := rawFrame_wellFormed r y k
   refine outage_reader_domain_of_read_line B hV hBr.symm htop fun C hC hCa => ?_
   by_cases hr : a.root = C.root
@@ -457,9 +457,9 @@ theorem outage_reader_terminal_full_ready {T b₀ b₁ t : Time}
 
 /-- Read-cut domain assembly from the joint induction's lines and post-stop service.
 The raw anchor also needs compatibility for all stored locks, not just live fast locks. -/
-theorem outage_reader_head_domain_of_read_cut [ep.Stock]
+theorem outage_reader_head_domain_of_read_cut
     {T b₀ b₁ t : Time}
-    {x y : V} (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁)
+    {x y : V} (clean : CleanRun r) (hfail : FaultyShort r) (hout : OutagePolicy r T b₀ b₁)
     (post : PostStopService r b₁) (hx : ReadyRead ep r x T)
     (ht : b₁ + 9 * r.1.ΔAC ≤ t) (hy : ReadyRead ep r y t) :
     let k := ((epbsSystem ep V).trace r).endCut t
@@ -485,8 +485,8 @@ theorem outage_reader_head_domain_of_read_cut [ep.Stock]
     obtain ⟨_, _, hF, _⟩ := rawFrame_wellFormed r y k
     obtain ⟨B, hB, hBr⟩ := root_of_extends ⟨Φ.F, hF, rfl⟩ hFa
     have live := (lines k (Nat.findGreatest_le _)).2
-    have htop := outage_reader_terminal_support clean hout hy live B hB hBr
-    refine outage_reader_domain_of_terminal clean hout hy live B hB hBr htop ?_ u hua
+    have htop := outage_reader_terminal_support clean hfail hy live B hB hBr
+    refine outage_reader_domain_of_terminal clean hfail hy live B hB hBr htop ?_ u hua
     intro hs
     apply outage_reader_terminal_full_ready clean hout post hx ht hy B hB
     change a = ⟨B.root, .full⟩

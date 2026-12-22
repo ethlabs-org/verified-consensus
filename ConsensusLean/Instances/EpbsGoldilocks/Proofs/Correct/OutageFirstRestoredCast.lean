@@ -29,9 +29,9 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
 
 open Classical in
 /-- **The first restored cast extends the source read** (`OutageFirstRestoredCast`). -/
-theorem outage_first_restored_cast [ep.Stock] (r : (epbsSystem ep V).Run)
+theorem outage_first_restored_cast (r : (epbsSystem ep V).Run)
     {T b₀ b₁ : Time} {x : V} (hn : 0 < (Model.pubOf r.1).n)
-    (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁)
+    (clean : CleanRun r) (hfail : FaultyShort r) (hout : OutagePolicy r T b₀ b₁)
     (pre : ACServiceBefore r b₀) (_post : PostStopService r b₁) (kernel : PrefixKernel r b₀)
     (hx : ReadyRead ep r x T) :
     let sp := clock ep (Model.pubOf r.1) hn
@@ -103,9 +103,9 @@ theorem outage_first_restored_cast [ep.Stock] (r : (epbsSystem ep V).Run)
     fun u hu hf => hhon (r.2.point.faultyAt_mono (hu.trans hid) hf)
   by_cases hgen : a = ⟨ep.genesisRoot, .pending⟩
   · exact hgen ▸ hgv
-  exact outage_holder_cast_of_writer clean hout hn kernel source below sourceStart hga line
+  exact outage_holder_cast_of_writer clean hfail hout hn kernel source below sourceStart hga line
     (fun k hk => fast.mono hk) hem hz
-    (outage_holder_writer_of_window clean hout hn pre kernel source below sourceStart hga
+    (outage_holder_writer_of_window clean hfail hout hn pre kernel source below sourceStart hga
       hgen line (fun k hk => fast.mono hk) hem (lt_of_not_ge stop)
       (hslot ▸ hj₁k) hz
       hawW honW)

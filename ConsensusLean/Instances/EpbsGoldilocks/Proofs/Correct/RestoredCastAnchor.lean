@@ -128,7 +128,8 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 open Classical in
 /-- **The anchor of an honest cast is below genesis or below an honest HEAD emitted at a
 strictly earlier event.** -/
-theorem restored_cast_anchor_provenance [ep.Stock] {r : (epbsSystem ep V).Run} (clean : CleanRun r)
+theorem restored_cast_anchor_provenance {r : (epbsSystem ep V).Run} (clean : CleanRun r)
+    (hfail : FaultyShort r)
     {T b₀ b₁ : Time}
     (hout : OutagePolicy r T b₀ b₁) (pre : ACServiceBefore r b₀) (post : PostStopService r b₁)
     {w : HeadVote (Fintype.card V)} {k : Nat} {qw : Tally (Fintype.card V)}
@@ -152,7 +153,7 @@ theorem restored_cast_anchor_provenance [ep.Stock] {r : (epbsSystem ep V).Run} (
         RunExtends r ⟨qw.frame.F.root, .pending⟩ b.target := by
     obtain ⟨st, hr, -, hf, -, hsub, -⟩ := Family.castStore_in_cut hqw hqww
     have hroot : qw.frame.F.root = st.F.root := by rw [hf]; rfl
-    rcases (certRows_inEvent clean (outage_faultyShort clean hout) ⟨Nat.succ_le_of_lt hk, hyc⟩ hr
+    rcases (certRows_inEvent clean hfail ⟨Nat.succ_le_of_lt hk, hyc⟩ hr
       hsub).cache_row hr st.F (Or.inr rfl) with hg | ⟨_, _, _, _, _, row, _, ⟨hT, _⟩, hrow⟩
     · refine Or.inl ?_
       have e : (⟨qw.frame.F.root, .pending⟩ : Node) = ⟨ep.genesisRoot, .pending⟩ := by

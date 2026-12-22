@@ -137,8 +137,8 @@ theorem outage_reader_gate_anchor_of_locks {r : (epbsSystem ep V).Run} {T t : Ti
 `a = confirmedRead x T`: `a` is at or below genesis, or it lies below a slotted origin by `T` of
 a slot starting by `T` (directly, or through the finalized floor of the read). The origin is
 moved to `b₀`, where the kernel compares it. -/
-theorem outage_reader_source [ep.Stock] {r : (epbsSystem ep V).Run}
-    {T b₀ b₁ : Time} (clean : CleanRun r)
+theorem outage_reader_source {r : (epbsSystem ep V).Run}
+    {T b₀ b₁ : Time} (clean : CleanRun r) (hfail : FaultyShort r)
     (hout : OutagePolicy r T b₀ b₁) (hb : b₀ ≤ r.2.horizon) (pre : ACServiceBefore r b₀) {x : V}
     (hx : ReadyRead ep r x T) :
     PrefixKernel r b₀ ∧ (confirmedRead r x T = ⟨ep.genesisRoot, .pending⟩ ∨
@@ -149,7 +149,7 @@ theorem outage_reader_source [ep.Stock] {r : (epbsSystem ep V).Run}
   change T + ((4 * ep.k + 6 : Nat) : Time) * r.1.ΔAC ≤ b₀ at hlag
   have hTb : T ≤ b₀ := (le_add_of_nonneg_right (by positivity [r.1.ΔAC_pos])).trans hlag
   have kernel :=
-    outagePrefixSupply_iff.mp outagePrefixSupply r T b₀ b₁ clean hout hb pre
+    outagePrefixSupply_iff.mp outagePrefixSupply r T b₀ b₁ clean hfail hout hb pre
   refine ⟨kernel, ?_⟩
   rcases kernel.readOrigin x T hTb hx with he | ⟨σ, P, ho, hs, ha⟩ |
       ⟨hf, he | ⟨σ, P, ho, hs, ha⟩⟩
@@ -617,11 +617,11 @@ theorem outage_reader_gate_cover_of_lines {r : (epbsSystem ep V).Run} {T b₀ b�
 
 /-- Gate cover and anchor at the actual awake regular gate of a slotted source.
 Both proofs consume the producer lines at the pre-call cut. -/
-theorem outage_reader_gate_of_lines [ep.Stock] {r : (epbsSystem ep V).Run} {T b₀ b₁ t : Time}
+theorem outage_reader_gate_of_lines {r : (epbsSystem ep V).Run} {T b₀ b₁ t : Time}
     {x y : V} {s j σ : Nat} {P : Node}
     {e : LogEntry (Family.params (Reads.atCut r y j))}
     {ℓ : ACLabel (epbsAC (Family.params (Reads.atCut r y j)))}
-    (clean : CleanRun r) (hout : OutagePolicy r T b₀ b₁)
+    (clean : CleanRun r) (hfail : FaultyShort r) (hout : OutagePolicy r T b₀ b₁)
     (pre : ACServiceBefore r b₀) (post : PostStopService r b₁) (kernel : PrefixKernel r b₀)
     (origin : OriginBy r b₀ σ P) (below : RunExtends r (confirmedRead r x T) P)
     (hσT : 4 * r.1.ΔAC * σ ≤ T) (hx : ReadyRead ep r x T) (hy : ReadyRead ep r y t)
@@ -664,7 +664,7 @@ theorem outage_reader_gate_of_lines [ep.Stock] {r : (epbsSystem ep V).Run} {T b�
       (hlt : outageRestoredLabel (clock ep (Model.pubOf r.1) hn) b₁ < v.slot) :=
     joint.1 v i hem (Or.inl hlt)
   obtain ⟨line, live, _⟩ := joint.2 j (List.getElem?_eq_some_iff.mp hev).1.le
-  have floor := outage_reader_floors r clean hout pre post hx ht hy
+  have floor := outage_reader_floors r clean hfail pre post hx ht hy
     (joint.2 _ (Nat.findGreatest_le _)).2.1 j hjk.le
   exact ⟨outage_reader_gate_cover_of_lines clean hout post hy hrestore hdt
     hev he hcut hframe haw hn floor line live first carry,

@@ -75,7 +75,7 @@ theorem cache_anchored (clean : CleanRun r) (hfail : FaultyShort r) {v : V} {i :
 /-- **The finalized line at an honest cut of a sleepy run**: a store block compatible with every
 confirmation before the cut is finalized or in the viable tree (`anchoredCallFrames_of_sleepy` at
 the cut's store). -/
-theorem sleepy_cut_viable [ep.Stock] (sleepy : RunSleepy r) {y : V} {i : Nat}
+theorem sleepy_cut_viable (sleepy : RunSleepy r) {y : V} {i : Nat}
     (hi : HonestCut r y i) :
     let st := (Reads.atCut r y i).node.fg
     let Φ := st.toFrame
@@ -105,7 +105,7 @@ theorem sleepy_cut_viable [ep.Stock] (sleepy : RunSleepy r) {y : V} {i : Nat}
   exact ⟨⟨hBt, hFB⟩, hFB', W, ⟨hW.1, hW.2.1⟩, hW, hBW⟩
 
 /-- **Anchored frames in a sleepy run** (the `frames` field of `SleepyLayer1`). -/
-theorem anchoredFrames_of_sleepy [ep.Stock] (sleepy : RunSleepy r) : AnchoredFrames r := by
+theorem anchoredFrames_of_sleepy (sleepy : RunSleepy r) : AnchoredFrames r := by
   intro y i hi
   have hfail := sleepy.fail
   exact ⟨cache_anchored sleepy.1 hfail hi (Or.inr rfl),

@@ -23,7 +23,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
 
 /-- **Directional read extension on the Sleepy path** from `ReadFrameAt` and
 `SameSlotCoverAt`. -/
-theorem sleepy_read_extension_of_frame [ep.Stock] {r : (epbsSystem ep V).Run} (hrun : RunSleepy r)
+theorem sleepy_read_extension_of_frame {r : (epbsSystem ep V).Run} (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)
@@ -42,7 +42,7 @@ theorem sleepy_read_extension_of_frame [ep.Stock] {r : (epbsSystem ep V).Run} (h
 
 /-- **Directional read extension on the Sleepy path** from `ReadFrameAt`, `RecordLockSeed` and
 `SameSlotFullCover`. -/
-theorem sleepy_read_extension_of_seed [ep.Stock] {r : (epbsSystem ep V).Run} (hrun : RunSleepy r)
+theorem sleepy_read_extension_of_seed {r : (epbsSystem ep V).Run} (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)
@@ -60,7 +60,7 @@ theorem sleepy_read_extension_of_seed [ep.Stock] {r : (epbsSystem ep V).Run} (hr
 
 /-- **Directional read extension on the Sleepy path** (the `extension` field of
 `SleepyInvariant`) from `RecordLockSeed` and `SameSlotFullCover`. -/
-theorem sleepy_read_extension_of_lockSeed [ep.Stock] {r : (epbsSystem ep V).Run}
+theorem sleepy_read_extension_of_lockSeed {r : (epbsSystem ep V).Run}
     (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →

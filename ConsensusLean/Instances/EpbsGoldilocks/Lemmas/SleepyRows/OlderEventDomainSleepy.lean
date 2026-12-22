@@ -235,7 +235,7 @@ private theorem eraseBlock_root'' {n : Nat} (B : Beacon n) : (eraseBlock B).root
 set_option backward.isDefEq.respectTransparency false in
 /-- **The proposer's walk domain contains the line below an earlier confirmation**, in a Sleepy
 run: `olderEvent_domain_of_sleepy` with `x`'s block in the proposer's read frame (`hxΦ`). -/
-theorem olderEvent_domain_sleepy [ep.Stock] (hrun : RunSleepy r)
+theorem olderEvent_domain_sleepy (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     {i s : Nat} {C : Beacon (Fintype.card V)} (hC : Proposed ep r i C) (hs : C.slot = s + 1)
     (hready : ReadyRead ep r (r.2.key C.proposer) (evtTime r i))

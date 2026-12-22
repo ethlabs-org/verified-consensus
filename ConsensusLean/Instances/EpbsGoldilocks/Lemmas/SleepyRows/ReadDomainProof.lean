@@ -181,7 +181,7 @@ the viable tree (`mem_viableTree_of_line`). A PENDING read needs only that; a re
 below `c` leaves by a child on `c`'s line, ready when FULL (`regular_full_line_ready`); a refined
 read equal to `c` has `X` viable or a viable child of its status (`tipChild_viable`), and when FULL
 its payload was ready at `i` (the head walk) and stays ready. -/
-theorem readDomainAt_of_sleepy [ep.Stock] (hrun : RunSleepy r) (hfr : AnchoredFrames r)
+theorem readDomainAt_of_sleepy (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y) : ReadDomainAt r := by
   have hv := hrun.clean.1
@@ -430,7 +430,7 @@ domain is stated for any state `A'` whose payload pools contain the call's pre-s
 the call's state after receiving its message. The read
 must lie below the record (`hxc`; a read at the finalized floor above an older record can be
 absent from earlier stores). -/
-theorem readDomainAlong_of_sleepy_ready [ep.Stock] (hrun : RunSleepy r) (hfr : AnchoredFrames r)
+theorem readDomainAlong_of_sleepy_ready (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y) :
     ∀ y i k, i ≤ k → ReadyCut r y i → ReadyCut r y k →
@@ -617,7 +617,7 @@ comparable with `c`, so blocks on `c`'s line are viable; and FULL payloads stric
 ready in the call's pre-state (`armed_call_ready_below`). The read must lie below the record
 (`hxc`; a read at the finalized floor above an older record can be absent from earlier stores),
 and must not be a FULL record (its sample can arrive after the selection). -/
-theorem readDomainAlong_of_sleepy_le [ep.Stock] (hrun : RunSleepy r) (hfr : AnchoredFrames r)
+theorem readDomainAlong_of_sleepy_le (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y) :
     ∀ y i k, i ≤ k → ReadyCut r y i → ReadyCut r y k →
@@ -642,7 +642,7 @@ theorem readDomainAlong_of_sleepy_le [ep.Stock] (hrun : RunSleepy r) (hfr : Anch
       · exact absurd hfull h
 
 /-- `readDomainAlong_of_sleepy_le` for calls strictly after the selection entry. -/
-theorem readDomainAlong_of_sleepy [ep.Stock] (hrun : RunSleepy r) (hfr : AnchoredFrames r)
+theorem readDomainAlong_of_sleepy (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y) :
     ∀ y i k, i ≤ k → ReadyCut r y i → ReadyCut r y k →

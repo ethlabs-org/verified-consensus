@@ -25,11 +25,11 @@ open Family FGProjection.RunCuts Goldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
-/-- Under the outage fault bound, a beacon on the protected line is viable in
-the exact erased AC frame, provided each row signed before the event by a signer honest then
+/-- When the faulty validators alone never pass a certificate, a beacon on the protected line is
+viable in the exact erased AC frame, provided each row signed before the event by a signer honest then
 is refined-compatible with the protected node. -/
-theorem outage_fg_viable_at_call [ep.Stock] (clean : CleanRun r) {T b₀ b₁ : Time}
-    (hout : OutagePolicy r T b₀ b₁) {y : V} {i q : Nat}
+theorem outage_fg_viable_at_call (clean : CleanRun r) (hfail : FaultyShort r)
+    {y : V} {i q : Nat}
     {e : LogEntry (params (Reads.atCut r y i))}
     {ℓ : ACLabel (epbsAC (params (Reads.atCut r y i)))}
     (he : (eventLog r y i)[q]? = some e) (hc : e.cut = .ac ℓ)
@@ -54,7 +54,7 @@ theorem outage_fg_viable_at_call [ep.Stock] (clean : CleanRun r) {T b₀ b₁ : 
     · exact Or.inr (storeAnc_of_held_anc hcoh hr hHeld h hE)
     · exact Or.inl (storeAnc_of_held_anc hcoh hr hHeld h hP)
   obtain ⟨_, hFW', D, _, hD, hWD⟩ := ProtocolBlocks.mem_viableTree_of_line hr
-      (certRows_beforeCall clean (outage_faultyShort clean hout) hi q) 0 hTargets
+      (certRows_beforeCall clean hfail hi q) 0 hTargets
     hW hFW hWP (Goldilocks.Store.entry_input hr W.root).1
   exact ⟨⟨W, ⟨hW, hFW⟩, rfl⟩, anc_erase hFW', eraseBlock D,
     ⟨D, ⟨hD.1, hD.2.1⟩, rfl⟩, ⟨D, hD, rfl⟩, anc_erase hWD⟩

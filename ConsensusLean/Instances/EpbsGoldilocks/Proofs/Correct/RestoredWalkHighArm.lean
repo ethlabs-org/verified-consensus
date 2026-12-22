@@ -41,8 +41,8 @@ be at least three heights below the store's top and `W ⪰ Bx` a viable store bl
 current slot. Then `W` satisfies the `timing` existential: its line is below a current-slot
 block (itself), and `X` is below `⟨W, PENDING⟩` in the run through the honestly named entry at
 height `h(W) − 1`, strictly above `Bx`. -/
-theorem timing_of_current_slot_head [ep.Stock] (clean : CleanRun r) {T b₀ b₁ : Time}
-    (hout : OutagePolicy r T b₀ b₁) {y : V} {i p : Nat} (hi : HonestCut r y (i + 1)) {X : Node}
+theorem timing_of_current_slot_head (clean : CleanRun r) (hfail : FaultyShort r)
+    {y : V} {i p : Nat} (hi : HonestCut r y (i + 1)) {X : Node}
     {Bx : Beacon (Fintype.card V)} (hBx : Bx ∈ (fgBeforeCall r y i p).tree)
     (hBxr : Bx.root = X.root) (hFBx : (fgBeforeCall r y i p).Anc (fgBeforeCall r y i p).F Bx)
     (rows : ∀ row, HonestRow r i row → CompatibleNodes r X ⟨row.T, .pending⟩)
@@ -64,7 +64,7 @@ theorem timing_of_current_slot_head [ep.Stock] (clean : CleanRun r) {T b₀ b₁
   have hr := reachable_fgBeforeCall (r := r) y i p
   have hHon : (fgBeforeCall r y i p).tree ⊆ HonestBlocks r :=
     fun _ h => store_subset_honestBlocks clean.1 hi.1 hi.2 ((fgBeforeCall_tree_bounds y i p).2 h)
-  have hG := certRows_beforeCall clean (outage_faultyShort clean hout) hi p
+  have hG := certRows_beforeCall clean hfail hi p
   generalize fgBeforeCall r y i p = st at *
   have hstcoh := (Goldilocks.Store.accepted_tree _ _ _ st hr).2.1
   have hinjst : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) st.tree := hstcoh.1

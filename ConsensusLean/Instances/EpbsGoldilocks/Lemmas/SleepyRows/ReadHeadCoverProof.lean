@@ -315,7 +315,7 @@ theorem sleepy_read_extension_of_inputs {r : (epbsSystem ep V).Run} (hrun : RunS
 /-- **Directional read extension on the Sleepy path, with the walk domain discharged**
 (`readDomainAt_of_sleepy`). The remaining named inputs are `ReadFrameAt`, `SameSlotCoverAt`
 and `EarlyReadCover`. -/
-theorem sleepy_read_extension [ep.Stock] {r : (epbsSystem ep V).Run} (hrun : RunSleepy r)
+theorem sleepy_read_extension {r : (epbsSystem ep V).Run} (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length → EventWithin r i x → EventWithin r i y →
       CompatibleNodes r x y)

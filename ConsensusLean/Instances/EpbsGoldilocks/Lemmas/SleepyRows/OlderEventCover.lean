@@ -60,7 +60,7 @@ open Classical in
 /-- For an origin strictly older than the proposer's voting slot, the ready honest seats supply
 a strict cover. The view may hold unresolved ballots: here it is their authenticated targets
 in the run, rather than their resolution at the proposal, that matters. -/
-private theorem olderLabel_proposal_cover [ep.Stock] (hrun : RunSleepy r)
+private theorem olderLabel_proposal_cover (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon)
     (hfr : AnchoredFrames r) {i s : Nat} {C : Beacon (Fintype.card V)}
     (hC : Proposed ep r i C) (hs : C.slot = s + 1)
@@ -243,7 +243,7 @@ private theorem proposal_store_of_early (hv : (epbsSystem ep V).Valid r)
 
 open Family in
 set_option backward.isDefEq.respectTransparency false in
-private theorem olderEvent_frame_of_sleepy [ep.Stock] (hrun : RunSleepy r)
+private theorem olderEvent_frame_of_sleepy (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     {i s : Nat} {C : Beacon (Fintype.card V)} (hC : Proposed ep r i C) (hs : C.slot = s + 1)
     (hready : ReadyRead ep r (r.2.key C.proposer) (evtTime r i))
@@ -363,7 +363,7 @@ of the view's participants, each an equivocator, a supported local extender, or 
 proposal with every held ballot above `x`, outnumbers the participants outside it or equivocating.
 A confirmation at or below the proposer's finalized block (`hxF` fails) is below the proposal
 directly. -/
-theorem olderEvent_cover_of_sleepy [ep.Stock] (hrun : RunSleepy r)
+theorem olderEvent_cover_of_sleepy (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     {i s : Nat} {C : Beacon (Fintype.card V)} (hC : Proposed ep r i C) (hs : C.slot = s + 1)
     (hready : ReadyRead ep r (r.2.key C.proposer) (evtTime r i))

@@ -74,11 +74,11 @@ theorem stamped_head_atCut_of_honest (hv : (epbsSystem ep V).Valid r)
 
 /-- Supply the restricted kernel on the original run; no all-run Sleepy premise. -/
 def OutagePrefixSupply (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] : Prop :=
-  ∀ (r : (epbsSystem ep V).Run) T b₀ b₁, CleanRun r →
+  ∀ (r : (epbsSystem ep V).Run) T b₀ b₁, CleanRun r → FaultyShort r →
     OutagePolicy r T b₀ b₁ → b₀ ≤ r.2.horizon → ACServiceBefore r b₀ → PrefixKernel r b₀
 
 theorem outagePrefixSupply_iff : OutagePrefixSupply ep V ↔
-    ∀ (r : (epbsSystem ep V).Run) T b₀ b₁, CleanRun r →
+    ∀ (r : (epbsSystem ep V).Run) T b₀ b₁, CleanRun r → FaultyShort r →
       OutagePolicy r T b₀ b₁ → b₀ ≤ r.2.horizon → ACServiceBefore r b₀ → PrefixKernel r b₀ := by
   rfl
 
@@ -390,14 +390,13 @@ theorem outage_honest_row_compatible (clean : CleanRun r) {p : Node} {i : Nat}
 
 /-- Cache compatibility at PENDING follows from the historical live-lock invariant.
 It does not assert that a FULL ancestor is still viable in the current FG frame. -/
-theorem outage_cache_pending_compatible [ep.Stock] (clean : CleanRun r)
-    (hout : OutagePolicy r T b₀ b₁)
+theorem outage_cache_pending_compatible (clean : CleanRun r) (hfail : FaultyShort r)
     {p : Node} {v : V} {i : Nat} (hi : HonestCut r v i)
     (locks : OutageLiveFastCompatible r p i) {X : Beacon (Fintype.card V)}
     (hX : X = (Reads.atCut r v i).node.fg.J ∨ X = (Reads.atCut r v i).node.fg.F)
     (nonGenesis : X.root ≠ ep.genesisRoot) : CompatibleNodes r p ⟨X.root, .pending⟩ := by
   obtain ⟨_, _, _, _, _, a, _, ⟨hT, _⟩, hrow⟩ :=
-    ((certRows_atCut clean (outage_faultyShort clean hout) hi).cache_row
+    ((certRows_atCut clean hfail hi).cache_row
       (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v i)).1 X hX).resolve_left nonGenesis
   exact hT ▸ outage_honest_row_compatible clean locks hrow
 
