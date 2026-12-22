@@ -20,19 +20,27 @@ noncomputable def epbsHost (ep : EpbsParams) (pub : Public) (hn : 1 ≤ pub.n) :
 /-- The parameters `ep`, counting finality with dynasties. -/
 def withDynasties (ep : EpbsParams) : EpbsParams := { ep with quorum := dynasty.quorum }
 
-/-- **ePBS Goldilocks with dynasties is correct.** For every parameter set whose timeout is at
-least three times the number of FG slots, at the leaders and numbers of static ePBS and the public
-deadline of dynasties:
+/-- **ePBS Goldilocks with dynasties is correct.** For every parameter set, at the leaders and
+numbers of static ePBS and the public deadline of dynasties:
 
-* it is correct while the validator set changes (`TableRule.Correct`);
-* on every valid run, conflicting final reads convict a third of the weight of one table used on
-  both sides, or honest nodes saw a hash collision. -/
+* if the timeout is at least three times the number of FG slots, it is correct while the validator
+  set changes (`TableRule.Correct`);
+* on every valid run, whatever the timeout, conflicting final reads convict a third of the weight of
+  one table used on both sides, or honest nodes saw a hash collision. Below the timeout of the first
+  part, this is all that is claimed.
+
+Unlike Goldilocks, it does not claim that a final read is exactly the finalized chain's
+transactions: a read contains all transactions of the finalized beacon blocks' inputs, and may also
+contain those of released payloads, about which nothing is claimed here. A request that is only in a
+payload can appear in a final read without changing the validator set; the deadline counts only
+requests in beacon inputs. -/
 def EpbsDynastyCorrect : Prop :=
-  ∀ ep : EpbsParams, 3 * ep.fgSlots ≤ ep.timeout →
+  ∀ ep : EpbsParams,
     let L := epbsLeaders (withDynasties ep)
     let K := epbsAdvert (withDynasties ep)
     let N := epbsHost (withDynasties ep)
-    Goldilocks.TableRule.Correct L K dynasty (Goldilocks.DynastyRule.deadline K) N ∧
+    (3 * ep.fgSlots ≤ ep.timeout →
+      Goldilocks.TableRule.Correct L K dynasty (Goldilocks.DynastyRule.deadline K) N) ∧
     ∀ (V : Type) [Fintype V] [DecidableEq V] (hn : 1 ≤ Fintype.card V) (E : Env V)
       (rho : Model.Run (epbsFamily (withDynasties ep)) E), rho.ExecutionValid →
       ∀ g, epbsSchema.output .final = some g →
