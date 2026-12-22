@@ -89,39 +89,6 @@ structure PostStopService (g : Time) : Prop where
     Goldilocks.Anc (HonestBlocks r) (fgBeforeCall r y j q).F B →
     AcceptedBy r y j q (max (evtTime r i) g) B
 
-variable (ep)
-
-/-- In a fully post-GST slot, an honest ready next proposer sees each HEAD admitted
-by a then-honest node strictly before the freeze, or two equivocations by its signer.
-Read the proposer's actual declaration; it need not have resolved the target or obtained
-its envelope and sample. PTC counts come from the pool, not from this declaration. -/
-def AdmissionService : Prop := ∀ (r : (epbsSystem ep V).Run) gst s,
-  let S := epbsSystem ep V
-  let t : Time := 4 * r.1.ΔAC * (s + 1 : Nat)
-  S.Valid r → ¬ S.Excuse r → S.Healthy (epbsProgress ep V).toExternal (epbsContract ep) gst r →
-  gst ≤ 4 * r.1.ΔAC * s → ∀ i B, Proposed ep r i B → B.slot = s + 1 →
-  let p := r.2.key B.proposer
-  ReadyRead ep r p t → ∀ q ∈ Reads.talliesAt r p i, q.kind = .proposer → q.time = t →
-    AdmissionSync ep r s State.heads q.heads
-
-/-- One actual admitted HEAD, accepted block and signed row followed by a distinct
-recipient call exercise Healthy service. Outage instead needs pre-stop deadlines and
-post-stop calls, including a recipient that restarted. -/
-structure RegimeService (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] : Prop where
-  healthy : ∀ (r : (epbsSystem ep V).Run) g, (epbsSystem ep V).Valid r →
-    ¬ (epbsSystem ep V).Excuse r → (∃ avail, Relayed r avail) →
-    (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r →
-    NetService r g r.2.horizon
-  sleepy : ∀ (r : (epbsSystem ep V).Run), (epbsSystem ep V).Valid r →
-    ¬ (epbsSystem ep V).Excuse r → (∃ avail, Relayed r avail) →
-    (epbsSystem ep V).Sleepy (epbsProgress ep V).toExternal (epbsContract ep) r →
-    ACServiceBefore r r.2.horizon
-  outage : ∀ (r : (epbsSystem ep V).Run) T b₀ b₁, (epbsSystem ep V).Valid r →
-    ¬ (epbsSystem ep V).Excuse r → (∃ avail, Relayed r avail) →
-    (epbsSystem ep V).Outage (epbsProgress ep V).toExternal (epbsContract ep) T b₀ b₁ r →
-    ACServiceBefore r b₀ ∧ PostStopService r b₁
-  admission : AdmissionService (V := V) ep
-
 end Consensus.EpbsGoldilocks
 
 end

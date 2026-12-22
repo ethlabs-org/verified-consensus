@@ -21,7 +21,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 /-! # The healed readers' sources: R's bounded reset family and the finalized floors
 
 The source family of the healed read point (`HealthyReadPoint.healed`,
-Milestones/Statements/Healing.lean:103-114): R's bounded reset family `ResetSources` (high source
+Lemmas/RegimeStatements): R's bounded reset family `ResetSources` (high source
 locks of slot at least `slot(g) + 2`, at the reset height, held by `z`), whose refined targets are
 pairwise comparable (R's status carry). Every honest reader's finalized floor `⟨F, PENDING⟩` at a
 cut by `z` is below a source (`floor_refinedSource`): a justification above the reset height

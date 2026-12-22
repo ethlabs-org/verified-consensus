@@ -4810,12 +4810,6 @@ to = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Retained"]
 reason = "It comes with Lemmas.Healthy.Finalized, which holds final_window_reader_cache."
 
 [[exception]]
-from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.StockRegimes"]
-to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows",
-      "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts"]
-reason = "healthyFacts_of_healthy reads healthy_quorumFacts of Lemmas.StockFacts; both modules are reached only through it."
-
-[[exception]]
 from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas"]
 to = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Proposes",
       "ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Components"]

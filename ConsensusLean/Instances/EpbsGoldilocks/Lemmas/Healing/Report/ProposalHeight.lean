@@ -33,7 +33,6 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 public section
 
@@ -189,62 +188,6 @@ theorem proposal_read_ready_of_bound_child {ep : EpbsParams} {V : Type} [Fintype
   rw [hroot, hD] at hXi
   obtain rfl := Option.some.inj hXi
   exact proposalRead_readyPayload hB hs (readyPayload_persist hv (by omega) hi (hr hbind.2.2))
-
-open Family Model FGProjection.Calls FGProjection.RunCuts in
-/-- The accepted carrier is already seen at this cut, so the two signed rows belong to one
-FG client run even if their signer is compromised after the cut. -/
-private theorem held_atts_not_slashable_at_cut {ep : EpbsParams} {V : Type} [Fintype V]
-    [DecidableEq V] {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
-    {y : V} {i : Nat} {ev} (hi : r.2.events[i]? = some ev) {a b : FG.Att (Fintype.card V)}
-    (ha : ∃ B ∈ (Reads.atCut r y i).node.fg.tree, a ∈ B.fgPayload)
-    (hb : ∃ B ∈ (Reads.atCut r y i).node.fg.tree, b ∈ B.fgPayload)
-    (hk : r.2.point.HonestAt (r.2.key a.val) (evtTime r i)) : ¬ FG.slashable a b := by
-  intro hab
-  have hn : 0 < (pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨y⟩
-  have ht : evTime r.2 i = evtTime r i := by
-    rw [evTime_of hi]
-    simp only [evtTime, Run.cutTime, hi]
-  have hs (c : FG.Att (Fintype.card V))
-      (hc : ∃ B ∈ (Reads.atCut r y i).node.fg.tree, c ∈ B.fgPayload)
-      (hh : r.2.point.HonestAt (r.2.key c.val) (evtTime r i)) :
-      ∃ j, (runTrace r.2 hn).projFG.SignAt c.val j c := by
-    obtain ⟨B, hB, hBc⟩ := hc
-    obtain ⟨o, ho, x, hx, hxa, hxm⟩ :=
-      ((treeFrom_stateBefore r.2 (hn' := hn) i y).prov hB).attestation hBc
-    have hsrc := allParts_iff.mp ((held_iff.mp (held_stateBefore r.2 i y)).1 o ho) x hx
-    rcases (src_iff r.2).mp hsrc with ⟨k, hk, O, t, he, hxO⟩ | ⟨k, -, t, he, hr⟩
-    · have hti := (evTime_of he).symm.trans_le ((evTime_mono r.2 hv hk.le).trans_eq ht)
-      obtain ⟨k', -, _, -, hr⟩ := signed_part_released r.2 hv (Or.inr he) hxO hxa
-        (fun hf => hh (r.2.faultyAt_mono hti hf))
-      exact signAt_of_release r.2 hn hv hr hxm
-    · exact signAt_of_release r.2 hn hv hr hxm
-  obtain ⟨j, hj⟩ := hs a ha hk
-  obtain ⟨l, hl⟩ := hs b hb (hab.1 ▸ hk)
-  rw [← hab.1] at hl
-  obtain ⟨inputs, hin, hrun⟩ := Store.signed_run_of_exec (H := Set.univ)
-    ⟨fun v _ => fg_init r.2 hn v, fun p ℓ hp _ => fg_exec r.2 hn p ℓ hp⟩ (Set.mem_univ a.val)
-    (j + l + 1)
-  exact FG.client_safety _ a.val inputs hin a (hrun j (by omega) a hj) b
-    (hrun l (by omega) b hl) hab
-
-open Family FGProjection.RunCuts in
-private theorem proposal_cut_agree_stock {ep : EpbsParams} [ep.Stock] {V : Type}
-    [Fintype V]
-    [DecidableEq V] {r : (epbsSystem ep V).Run} (hc : CleanRun r)
-    {i : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B)
-    (hfault : (r.2.point.faultyAt (evtTime r i)).card <
-      2 * (params (Reads.atCut r (r.2.key B.proposer) i)).toParams.fg.q - Fintype.card V) :
-    let y := r.2.key B.proposer
-    let st := (Reads.atCut r y i).node.fg
-    st.CertsAgreeWith st := by
-  intro y st
-  have hr := (AC.nodeChain_iff.mp (nodeChain_atCut r y i)).1
-  let H : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) (evtTime r i)}
-  have hf : Hᶜ.ncard <
-      2 * (params (Reads.atCut r y i)).toParams.fg.q - Fintype.card V :=
-    (honestKeys_compl_ncard r (evtTime r i)).trans_lt hfault
-  exact ProtocolBlocks.certsAgreeWith_of_safe hr hr hf (fun _ _ ha hb hon =>
-        held_atts_not_slashable_at_cut hc.1 hB.1 ha hb hon)
 
 open Family FGProjection.RunCuts in
 /-- The default proposer anchor is in the viable tree: a maximum-height block
@@ -762,50 +705,6 @@ theorem own_proposal_height {ep : EpbsParams} {V : Type} [Fintype V] [DecidableE
   exact ⟨p, e, o, he, ho, hc, hnext,
     accepted_proposal_height he hc hpar (hstore.symm ▸ hD'.1) (hstore.symm ▸ hXV)
       (by rw [heq]; apply hsame; rw [← heq, hstore]; exact hD'.1) hrows⟩
-
-theorem acHealing_proposal_height_of_agreement {ep : EpbsParams} {V : Type} [Fintype V]
-    [DecidableEq V] :
-    ∀ (r : (epbsSystem ep V).Run), CleanRun r → ∀ lo hi M top J,
-      FrameWindow r lo hi M top J → ∀ i B, Proposed ep r i B →
-      lo ≤ evtTime r i → evtTime r i ≤ hi →
-      let y := r.2.key B.proposer
-      r.2.point.HonestAt y (evtTime r i) →
-      (Reads.atCut r y i).node.fg.CertsAgreeWith (Reads.atCut r y i).node.fg →
-      (∀ W ∈ (Reads.atCut r y i).node.fg.tree, (Reads.atCut r y i).node.fg.SameEntryAs W) →
-      ∃ (p : Nat) (e : LogEntry (Family.params (Reads.atCut r y i)))
-          (o : Wire.Object (Fintype.card V)),
-        (eventLog r y i)[p]? = some e ∧
-        e.origin = .own (some (.propose B.slot)) o true ∧ e.cut = .fg (.block B true) ∧
-        let pre := fgBeforeCall r y i p
-        let post := fgBeforeCall r y i (p + 1)
-        pre.hmax - 1 ≤ (post.σ B.root).h ∧ pre.hj < (post.σ B.root).h := by
-  intro r hclean lo hi M top J hw i B hB hlo hhi y hy hagree hsame
-  obtain ⟨p, e, o, he, ho, hc, -, hh⟩ := own_proposal_height hclean hB hagree hsame
-  exact ⟨p, e, o, he, ho, hc, hh⟩
-
-/-- The frozen proposal-height field, with safety measured at the proposal cut. -/
-theorem acHealing_proposal_height {ep : EpbsParams} [ep.Stock] {V : Type} [Fintype V]
-    [DecidableEq V] :
-    ∀ (r : (epbsSystem ep V).Run), CleanRun r → ∀ lo hi M top J,
-      FrameWindow r lo hi M top J → ∀ i B, Proposed ep r i B →
-      lo ≤ evtTime r i → evtTime r i ≤ hi →
-      let y := r.2.key B.proposer
-      r.2.point.HonestAt y (evtTime r i) →
-      (r.2.point.faultyAt (evtTime r i)).card <
-        2 * (Family.params (Reads.atCut r y i)).toParams.fg.q - Fintype.card V →
-      ∃ (p : Nat) (e : LogEntry (Family.params (Reads.atCut r y i)))
-          (o : Wire.Object (Fintype.card V)),
-        (eventLog r y i)[p]? = some e ∧
-        e.origin = .own (some (.propose B.slot)) o true ∧ e.cut = .fg (.block B true) ∧
-        let pre := fgBeforeCall r y i p
-        let post := fgBeforeCall r y i (p + 1)
-        pre.hmax - 1 ≤ (post.σ B.root).h ∧ pre.hj < (post.σ B.root).h := by
-  intro r hclean lo hi M top J hw i B hB hlo hhi y hy hfault
-  apply acHealing_proposal_height_of_agreement r hclean lo hi M top J hw i B hB hlo hhi hy
-    (proposal_cut_agree_stock hclean hB hfault)
-  intro W _
-  let gp := (Family.params (Reads.atCut r y i)).toParams.fg
-  exact Store.sameEntryAs_iff.mpr fun _ _ _ _ _ h => gp.on_iff.mpr (gp.on_iff.mp h)
 
 /-- The proposer reads its store while honest, before the horizon. -/
 theorem HonestProposal.readStore {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]

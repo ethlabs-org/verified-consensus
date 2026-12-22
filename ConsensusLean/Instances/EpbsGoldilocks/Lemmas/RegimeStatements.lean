@@ -8,9 +8,9 @@ public section
 
 /-! # The internal statements of ePBS, for any quorum rule
 
-Each statement here has the name of a milestone statement. It takes the premises of
-`Lemmas/RegimePremises` in place of the trusted regimes. At the stock rule it implies the milestone
-statement (`Lemmas/StockStatements`). -/
+The statements that the regime proofs share. They take the premises of `Lemmas/RegimePremises` in
+place of the trusted regimes. At the stock rule the regimes give these premises
+(`Lemmas/StockStatements`). -/
 
 namespace Consensus.EpbsGoldilocks
 open Goldilocks FGProjection.RunCuts
@@ -60,7 +60,8 @@ namespace AnyRule
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
 
 /-- Nonfinal preparation at every height with the facts of `ResetBound`: choose one reset and one
-honest opening before heal. -/
+honest opening before heal. The service horizon `z` covers both the signature and a real
+post-snapshot event. The rise needs progress through heal; a healthy run alone is not sufficient. -/
 abbrev ResetHealBudgetSupply (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] : Prop :=
   ∀ (r : (epbsSystem ep V).Run) g cap (X : ℕ+), (cap = .available ∨ cap = .stable) →
   3*ep.fgSlots ≤ ep.timeout → RunHealthy r g →
@@ -78,6 +79,8 @@ abbrev ResetHealBudgetSupply (ep : EpbsParams) (V : Type) [Fintype V] [Decidable
       max g 0 + 4*r.1.ΔAC ≤ slotStart r B.slot ∧ slotStart r B.slot + 6*r.1.ΔAC ≤ r.2.horizon ∧
       slotStart r B.slot + 6*r.1.ΔAC + 2 ≤ heal
 
+/-- Once there is a drained honest opening, the opening beacon is covered and ready readers agree. A
+later proposal's binding may be EMPTY or FULL; no PTC majority is assumed. -/
 structure HealthyReadPoint (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] : Prop where
   healed : ∀ (r : (epbsSystem ep V).Run) g h a i B z, CleanRun r →
     HonestProposal r i B → DrainedFrom r g h a B.slot z → HealedFrom r B.slot z →
@@ -103,6 +106,8 @@ structure HealthyReadPoint (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq
     let K := epbsContract ep
     S.prog (epbsProgress ep V) K .final X (S.ready K g r) r.2.horizon r → AnchorWindow r g X
 
+/-- At any post-recovery read the source's actual confirmed node, including its status, is an
+ancestor. No healthy reset or all-awake suffix is assumed. -/
 structure OutageReadPoint (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] : Prop where
   protection : ∀ (r : (epbsSystem ep V).Run) T b₀ b₁,
     CleanRun r → FaultyShort r →
@@ -111,6 +116,10 @@ structure OutageReadPoint (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq 
     ∀ y, ReadyRead ep r y t → RunExtends r (confirmedRead r x T) (confirmedRead r y t)
 
 variable (ep) in
+/-- In a fully post-GST slot, an honest ready next proposer sees each HEAD admitted by a then-honest
+node strictly before the freeze, or two equivocations by its signer. Read the proposer's actual
+declaration; it need not have resolved the target or obtained its envelope and sample. PTC counts
+come from the pool, not from this declaration. -/
 abbrev AdmissionService : Prop := ∀ (r : (epbsSystem ep V).Run) gst s,
   let S := epbsSystem ep V
   let t : Time := 4 * r.1.ΔAC * (s + 1 : Nat)
@@ -120,6 +129,8 @@ abbrev AdmissionService : Prop := ∀ (r : (epbsSystem ep V).Run) gst s,
   ReadyRead ep r p t → ∀ q ∈ Reads.talliesAt r p i, q.kind = .proposer → q.time = t →
     AdmissionSync ep r s State.heads q.heads
 
+/-- The network service of each regime. A healthy run has it from GST on. An outage has the pre-stop
+deadlines, and the post-stop calls also for a recipient that restarted. -/
 structure RegimeService (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] : Prop where
   healthy : ∀ (r : (epbsSystem ep V).Run) g, (epbsSystem ep V).Valid r →
     ¬ (epbsSystem ep V).Excuse r → HealthyFor r g → NetService r g r.2.horizon
@@ -133,6 +144,8 @@ structure RegimeService (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V]
     ACServiceBefore r b₀ ∧ PostStopService r b₁
   admission : AdmissionService (V := V) ep
 
+/-- Event agreement alone does not give extension by the same reader, so these are separate fields.
+Proposal coverage promises the beacon; FULL still needs an envelope and sample. -/
 structure SleepyLayer1 (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] : Prop where
   frames : ∀ (r : (epbsSystem ep V).Run), RunSleepy r → AnchoredFrames r
   EventSafety : ∀ (r : (epbsSystem ep V).Run), RunSleepy r → ACServiceBefore r r.2.horizon →
