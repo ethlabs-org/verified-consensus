@@ -5,6 +5,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LockLine
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.HonestBallots
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockMove
+import ConsensusLean.Lemmas.Model.Credentials
 
 /-! # HEAD pool ballots have assigned signers
 
@@ -239,7 +240,7 @@ theorem seated_atCut {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r
   induction i with
   | zero =>
     refine ⟨fun s hs => ?_, fun e he => ?_⟩
-    · change decide (r.2.ownKey v ∈ r.2.sel (.c1 s)) = true at hs
+    · replace hs := (r.2.membership_own_isSome v (.c1 s)).symm.trans hs
       exact of_decide_eq_true hs
     · change e ∈ ([] : List _) at he
       cases he

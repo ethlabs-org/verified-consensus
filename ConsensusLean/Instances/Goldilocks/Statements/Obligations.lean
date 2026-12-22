@@ -278,10 +278,12 @@ def GoldilocksCorrect : Prop :=
 
 /-- **Goldilocks is correct or a binding fails**: for every setup that counts FG quorums with the
 stock rule and every assumption set, on every run that respects the schedule and sleep rules
-(`StructuralValid`), the whole property table holds, or a signature was forged, a membership
-credential failed, or the selection is inadmissible (`BindingFailure`). A hash collision excuses
-only the rows of the table that name it. The selection covers every role, slots beyond the horizon
-included, and is fixed before execution, so its failure need not be an observed event. -/
+(`StructuralValid`), the whole property table holds, or a signature was forged, a delivered object
+contains a signed object, other than a head vote, whose signer was not selected for its role, or the
+selection is inadmissible (`BindingFailure`). A malfunction of the check of a head vote's membership
+proof is not in this list: the model assumes the check reliable (`Run.membership`). A hash collision
+excuses only the rows of the table that name it. The selection covers every role, slots beyond the
+horizon included, and is fixed before execution, so its failure need not be an observed event. -/
 def GoldilocksCorrectWithExcuses : Prop :=
   ∀ (S : Setup) (_ : ∀ gp, S.quorum gp = .stock gp.n gp.hn) (A : ContractAssumptions S)
     (V : Type) [Fintype V] [DecidableEq V] (E : Env V)

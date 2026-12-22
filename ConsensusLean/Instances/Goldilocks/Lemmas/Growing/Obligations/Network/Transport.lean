@@ -377,7 +377,8 @@ private theorem decode_attObj (hn : 1 ≤ Fintype.card V) (a : FG.Att (Fintype.c
       some (.attestation a))
   intro _ _
   rw (config := { transparency := .default }) [NodeAsChainShape.CanonicalTrace.wireOf_eq]
-  rw [NodeAsChainShape.CanonicalTrace.receiverCodec_eq, NodeAsChainShape.CanonicalTrace.voteIOAt_eq]
+  rw [NodeAsChainShape.CanonicalTrace.receiverCodec_eq,
+    NodeAsChainShape.CanonicalTrace.membershipAt_eq]
   exact canonEvent_attObj (sp := S.params (Model.pubOf E) hn) _ _ a hwf
 
 private theorem own_att_process_by (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid)

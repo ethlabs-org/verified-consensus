@@ -151,10 +151,14 @@ allowlist: a privacy check, not a trust check.
 
 ## 5. Assumed, not proved
 
-Model adequacy assumes one-key-per-validator PKI, sound membership credentials, unforgeable
-key/role-binding signatures, the stated delivery service
+Model adequacy assumes one-key-per-validator PKI, sound membership credentials, a reliable check of
+membership proofs, unforgeable key/role-binding signatures, the stated delivery service
 (including forwarded adversarial objects and persistent transaction inboxes), known Δ and unit ticks,
 restart/tick/delivery event order and restarts at wakes, and hash collision resistance.
+A node's check of a membership proof (in Goldilocks, the proof on a head vote) is assumed reliable: the proof of a
+selected signer for that role and that body always passes, and nothing else does. This is built into the
+model (`Run.membership`), so no headline lists a malfunction of this check as an excuse, and none covers a deployment
+in which it can malfunction.
 
 A signature covers the whole object, including everything attached to it: every delivered object whose signer is still
 honest equals one that signer released earlier, with the same attachments in the same order (`Run.Unforgeable`). When

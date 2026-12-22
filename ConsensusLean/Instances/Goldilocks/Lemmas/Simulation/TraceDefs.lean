@@ -153,10 +153,10 @@ theorem eventCuts_deliver (i : Nat) (v : V)
     (t : Time) (he : rho.events[i]? = some (.deliver v o t)) :
     eventCuts S rho hn i =
       deliverRecs (sp := S.params (pubOf E) hn) (binding := S.vote)
-        (rho.voteIO v) (runProposer S rho hn) (digestOf S rho)
+        (voteAuth (rho.membership v)) (runProposer S rho hn) (digestOf S rho)
         (Model.digests rho.hash o) (rho.ownKey v) t i
         (delivered (sp := S.params (pubOf E) hn) (binding := S.vote)
-          (rho.voteIO v) (Model.digests rho.hash o) (stateAt S rho hn v i) o)
+          (voteAuth (rho.membership v)) (Model.digests rho.hash o) (stateAt S rho hn v i) o)
         (stateAt S rho hn v i).node 0 := by
   simp only [eventCuts_eq, he]
 

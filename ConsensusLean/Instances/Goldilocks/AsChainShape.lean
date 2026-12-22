@@ -171,7 +171,7 @@ def decodeInfo (n : Nat) (i : Info) : Option (List (FG.Att n) × Payload n) := d
 /-- The protocol data a node signs in the `.poll` role, or relays unsigned (`n`-independent, as
 `Info`: the family fixes one body type for every parameter set). -/
 inductive Body where
-  /-- A head vote (an AC message) with its authentication evidence `z`, signed together. -/
+  /-- A head vote (an AC message) with its membership proof `z`, signed together. -/
   | vote (v : WireVote) (z : Nat)
   /-- An FG attestation. -/
   | att (a : WireAtt)
@@ -303,7 +303,7 @@ abbrev Wire (n : Nat) (binding : VoteBinding := stock) := ShapeObj n binding.Kin
 variable (sp : ACParams)
   {binding : optParam VoteBinding stock}
 
-/-- The canonical object of a vote with evidence `z`: signed by its validator in the binding's
+/-- The canonical object of a vote with proof `z`: signed by its validator in the binding's
 effective vote role, carrying nothing. -/
 def voteObj {n : Nat} (v : Vote n) (z : Nat) :
     Wire n (binding := binding) :=
@@ -321,7 +321,7 @@ def voteBody : Body → Bool
 
 /-- **The presented signed vote** of a received object: a head-vote body signed by its decoded
 validator in the binding's vote role of its slot, carrying nothing, with its claimed signer, role,
-vote data and evidence. A parser, not a membership test; `none` for anything else. -/
+vote data and proof. A parser, not a membership test; `none` for anything else. -/
 def presented {n : Nat} :
     Wire n (binding := binding) →
       Option ((Fin n × ShapeRole binding.Kind × WireVote) × Nat)
@@ -331,9 +331,21 @@ def presented {n : Nat} :
       | none => none
   | _ => none
 
-/-- The vote authentication a Goldilocks node holds. -/
-abbrev VoteAuth (n : Nat) (binding : VoteBinding := stock) :=
-  Model.VoteIO Nat (ShapeRole binding.Kind) WireVote n
+/-- **The vote authentication a Goldilocks node holds** (installed at `init`, kept across restarts):
+`check k r w z` verifies the proof `z` shown with vote data `w` claimed signed by key `k` in role
+`r`; `own r w` gives the proof for the node's *own* vote data `w` in role `r` (`none` when its key
+is not selected for `r`). -/
+structure VoteAuth (n : Nat) (binding : VoteBinding := stock) where
+  check : Fin n → ShapeRole binding.Kind → WireVote → Nat → Bool
+  own : ShapeRole binding.Kind → WireVote → Option Nat
+
+/-- How a node authenticates votes, from what it can prove and check about membership. A vote's
+proof is about its body with the proof itself left out (`0`). A check also asks that the vote data
+claims this signer and role. -/
+def voteAuth {n : Nat} (m : Model.Membership n (ShapeRole binding.Kind) Body) :
+    VoteAuth n binding where
+  check k r w z := decide (voteClaim n w = some (k, r)) && m.check k r (.vote w 0) z
+  own r w := (m.own r).map fun f => f (.vote w 0)
 
 /-- The canonical object of an attestation: signed by its validator in its effective role (`.poll`),
 carrying nothing. -/
@@ -470,12 +482,12 @@ structure State (binding : VoteBinding := stock) where
 
 variable {sp}
 
-/-- The own evidence for an own vote: the node's issuer in the vote's role. -/
+/-- The own proof for an own vote, in the vote's role. -/
 def ownToken (io : VoteAuth sp.n binding) (v : Vote sp.n) : Option Nat :=
   io.own (binding.voteRole v.slot) (encodeVote v)
 
-/-- The votes the cuts emit, as bodies to release, each with its own evidence; a vote without
-evidence is not released. -/
+/-- The votes the cuts emit, as bodies to release, each with its own proof; a vote without
+a proof is not released. -/
 def emitted (io : VoteAuth sp.n binding) (cs : List (Cut (goldilocksNode sp))) : List Body :=
   cs.flatMap fun
     | .ac ℓ => ℓ.emits.filterMap fun e =>
@@ -538,7 +550,7 @@ def queueAccepted (st : State sp (binding := binding))
 insertions. Candidate votes come from message calls and own emissions (a block call admits no
 vote, and neither does restart stamping). The pool difference preserves admission's duplicate and
 two-vote-cap checks. A fresh received vote is queued with the exact object it arrived in
-(`origin`); a fresh own vote with its own signed object and the same evidence as its release. -/
+(`origin`); a fresh own vote with its own signed object and the same proof as its release. -/
 def apply (st : State sp (binding := binding))
     (origin : Option (Wire sp.n (binding := binding)))
     (r : NodeState (goldilocksNode sp) × List (Cut (goldilocksNode sp))) :
@@ -569,7 +581,7 @@ def apply (st : State sp (binding := binding))
 
 variable (sp) in
 /-- The vote a received object is the canonical object of (`voteObj`), when the node's verifier
-accepts its evidence: the presented signed vote (`presented`), checked by `io.check`. A vote that
+accepts its proof: the presented signed vote (`presented`), checked by `io.check`. A vote that
 fails the check makes no message call. -/
 def decodeVoteObj (io : VoteAuth sp.n binding) (o : Wire sp.n (binding := binding)) :
     Option (Vote sp.n) :=
@@ -778,10 +790,10 @@ variable (sp) in
 noncomputable def nodeOps (binding : VoteBinding)
     (sign : Fin sp.n → Time → Bool := fun _ _ => true)
     (release : Fin sp.n → Time → Bool := fun _ _ => true) :
-    NodeAsChainShape.Ops sp.n binding.Kind Info Body Out (State sp binding) Nat WireVote where
-  init k p io := ⟨k, Node.initWith (goldilocksNode sp)
-    (binding.installVote p (goldilocksNode sp).initial),
-    0, [], [], false, fun _ => none, [], [], io, [], false⟩
+    NodeAsChainShape.Ops sp.n binding.Kind Info Body Out (State sp binding) where
+  init k m := ⟨k, Node.initWith (goldilocksNode sp)
+    (binding.installVote (fun r => (m.own r).isSome) (goldilocksNode sp).initial),
+    0, [], [], false, fun _ => none, [], [], voteAuth m, [], false⟩
   clock st t := { st with now := t, ticked := false }
   propose := propose
   pollPropose st _ := ({ nodeTick st sign with ticked := true }, none)
@@ -803,8 +815,7 @@ noncomputable def goldilocksShape (binding : VoteBinding := stock) :
     ChainShape sp.pub Out Info :=
   NodeAsChainShape.shape { skeleton sp.pub (binding := binding) with
     grid := ⟨4 * sp.Δ, mul_pos (by decide) sp.toParams.hΔ⟩ }
-    (nodeOps sp binding) (voteClaim (binding := binding) sp.n) voteBody
-    (presented (binding := binding)) (binding.candidateRole sp.n)
+    (nodeOps sp binding) voteBody (binding.candidateRole sp.n)
     (conflicts (binding := binding))
     (isFGAtt (binding := binding))
 
@@ -887,8 +898,7 @@ noncomputable def goldilocks (S : Setup) :
   NodeAsChainShape.shape (skeleton pub (binding := binding))
     (NodeAsChainShape.familyOps fun hn =>
       nodeOps (S.params pub hn) binding (S.sign pub) (S.release pub))
-    (voteClaim (binding := binding) pub.n) voteBody (presented (binding := binding))
-    (binding.candidateRole pub.n)
+    voteBody (binding.candidateRole pub.n)
     (conflicts (binding := binding)) (isFGAtt (binding := binding))
 
 /-! ## Equations for the Goldilocks wire and state -/

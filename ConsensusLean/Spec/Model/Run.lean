@@ -114,13 +114,9 @@ structure Run {O : OutputSchema} (F : ProtocolFamily O) (E : Env V) where
   /-- The hash function: arbitrary, possibly with collisions; evaluated only by
   the engine. -/
   hash : (protoOf F E).Item → Nat
-  /-- The deployed vote-authentication mechanism, model-side and never given to a node
-  whole: the evidence issued for a vote claim (signer, role, vote data), and the verifier.
-  Their soundness and completeness is the binding `Run.VoteVerification`. -/
-  issue : Fin (Fintype.card V) × (protoOf F E).Role × (protoOf F E).VoteData →
-    (protoOf F E).Token
-  verify : Fin (Fintype.card V) × (protoOf F E).Role × (protoOf F E).VoteData →
-    (protoOf F E).Token → Bool
+  /-- The proof of membership of each key for each role and body. Any function; nodes meet only the
+  values that `membership` gives them. -/
+  proof : (protoOf F E).Role → Fin (Fintype.card V) → (protoOf F E).Body → Nat
 
 variable {O : OutputSchema} {F : ProtocolFamily O} {E : Env V}
 
@@ -200,18 +196,17 @@ def ownKey (v : V) : Fin (Fintype.card V) := rho.key.symm v
 /-- The validator that signed an object, through the PKI. -/
 def signerOf (o : (protoOf F E).Object) : Option V := o.signer?.map rho.key
 
-/-- The vote authentication a node is installed with: the run's verifier, and the run's
-issuer restricted to the node's own key and the roles that select it. -/
-def voteIO (v : V) : VoteIO (protoOf F E).Token (protoOf F E).Role (protoOf F E).VoteData
-    (Fintype.card V) :=
-  ⟨fun k r d z => rho.verify (k, r, d) z,
-    fun r d => if rho.ownKey v ∈ rho.sel r then some (rho.issue (rho.ownKey v, r, d)) else none⟩
+/-- What node `v` can prove and check about membership: only a selected key's own proof passes. This
+assumes that the deployed check is sound and complete; a failure of it is not among
+`BindingFailure`. -/
+def membership (v : V) : Membership (Fintype.card V) (protoOf F E).Role (protoOf F E).Body where
+  own r := if rho.ownKey v ∈ rho.sel r then some (rho.proof r (rho.ownKey v)) else none
+  check k r b z := decide (k ∈ rho.sel r ∧ z = rho.proof r k b)
 
-/-- The initial world: every node starts in `init` of its own key, its role membership and its
-vote authentication, having seen nothing. -/
+/-- The initial world: every node starts in `init` of its own key and its membership, having seen
+nothing. -/
 def initWorld (v : V) : Node (protoOf F E) :=
-  ⟨(protoOf F E).init (rho.ownKey v) (fun r => decide (rho.ownKey v ∈ rho.sel r))
-    (rho.voteIO v), []⟩
+  ⟨(protoOf F E).init (rho.ownKey v) (rho.membership v), []⟩
 
 /-- The ordered candidates of duty `d`, signed with the selected node's own key
 in each candidate's signing role. The node must belong to both the duty's selection

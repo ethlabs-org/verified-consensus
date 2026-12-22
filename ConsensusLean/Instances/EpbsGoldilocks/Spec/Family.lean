@@ -441,7 +441,6 @@ noncomputable def epbsFamily (ep : EpbsParams) : Model.ProtocolFamily epbsSchema
     Role := Role, Duty := Duty, Item := Wire.Item p.n, Body := Wire.Body p.n
     decRole := inferInstance, decItem := Classical.decEq _, decBody := Classical.decEq _
     cntItem := inferInstance
-    tokensCover := ⟨⟨fun d => d.val.elim, fun x => x.val.elim⟩⟩
     selSpec := selection ep p.n
     role := fun d => match d with
       | .propose s => .proposer s | .offer _ | .release => .builder
@@ -455,7 +454,7 @@ noncomputable def epbsFamily (ep : EpbsParams) : Model.ProtocolFamily epbsSchema
       (if t % (4*p.ΔAC) = 2*p.ΔAC then [.offer (slot t+1)] else []) ++
       [.receive t,.release,.attest,.retry]
     deliverDuties := fun t => [.receive t,.release]
-    init := fun k own _ => Family.init ep p k own
+    init := fun k m => Family.init ep p k fun r => (m.own r).isSome
     clock := fun L t tx => {L with
       time := t, relay := [], atTick := true
       node := {L.node with ac := {L.node.ac with input := Blocks.encodeTxs tx}}}

@@ -51,11 +51,13 @@ theorem Consensus.Goldilocks.meetsObligations : Consensus.Goldilocks.MeetsObliga
 theorem Consensus.Goldilocks.goldilocksCorrect : Consensus.Goldilocks.GoldilocksCorrect :=
   Consensus.Goldilocks.Growing.goldilocks_correct
 
-/-- Goldilocks' full per-run behaviour, or a forgery, credential failure or
-inadmissible selection. Collisions excuse only `Holds`, never `HoldsAlways` rows;
-conviction and view monotonicity remain global. Selection checks every role,
+/-- Goldilocks' full per-run behaviour, or a forgery, a delivered object that
+contains a signed object, other than a head vote, whose signer was not selected
+for its role, or an inadmissible selection. The check of a head vote's membership
+proof is assumed reliable. Collisions excuse only `Holds`, never `HoldsAlways`
+rows; conviction and view monotonicity remain global. Selection checks every role,
 including slots beyond the horizon, in data fixed before execution, not only
-observed events. No binding premise is assumed. -/
+observed events. None of the listed bindings is a premise. -/
 theorem Consensus.Goldilocks.goldilocksCorrectWithExcuses :
     Consensus.Goldilocks.GoldilocksCorrectWithExcuses :=
   Consensus.Goldilocks.Growing.goldilocks_correct_with_excuses

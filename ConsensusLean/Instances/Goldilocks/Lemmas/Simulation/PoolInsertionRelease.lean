@@ -493,16 +493,20 @@ theorem queuedChecked_poll {release : Fin sp.n → Time → Bool} (st : State sp
 
 end QueuedChecks
 
-/-- A node's own verifier accepts its own tokens on its own votes, under the run's vote
-verification. -/
-theorem ownChecks_of_eq_voteIO (hv : rho.ExecutionValid) {v : V}
+omit [DecidableEq V] in
+/-- A node's own check accepts its own proofs on its own votes. -/
+theorem ownChecks_of_eq_voteIO {v : V}
     {st : State (S.params (pubOf E) hn) S.vote}
-    (hio : st.voteIO = rho.voteIO v) (hself : st.self = rho.ownKey v) : OwnChecks S st := by
+    (hio : st.voteIO = voteAuth (rho.membership v)) (hself : st.self = rho.ownKey v) :
+    OwnChecks S st := by
   rw [ownChecks_iff]
   intro m z hm hz
   rw [hio] at hz ⊢
   rw [hm, hself]
-  refine rho.voteIO_own_check hv.credentials.1 hz ?_ v
+  obtain ⟨f, hf, rfl⟩ := Option.map_eq_some_iff.mp hz
+  obtain ⟨hs, rfl⟩ := rho.membership_own_eq_some hf
+  rw [voteAuth_check, voteCheck_iff]
+  refine ⟨?_, hs, rfl⟩
   change (decodeVote _ (encodeVote m)).map _ = _
   rw [decodeVote_encodeVote, ← hself, ← hm]
   rfl
@@ -513,18 +517,19 @@ theorem delivery_voteForward_checked (hv : rho.ExecutionValid) {v : V}
     (he : rho.events[i]? = some (.deliver v o t)) :
     ∀ tv ∈ (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).voteForwards,
       ∃ z, tv.2.2 = voteObj tv.2.1 z ∧
-        rho.verify (tv.2.1.val, S.vote.voteRole tv.2.1.slot, encodeVote tv.2.1) z = true := by
+        voteCheck S rho tv.2.1.val (S.vote.voteRole tv.2.1.slot) (encodeVote tv.2.1) z = true := by
   have _ := he
   have h := queuedChecked_foldl S (Model.digests rho.hash o) (stateAt S rho hn v i).voteIO
     (delivered (stateAt S rho hn v i).voteIO (Model.digests rho.hash o) (stateAt S rho hn v i) o)
     (stateAt S rho hn v i) rfl
     ((queuedChecked_iff S _).mpr (fun q hq => by
       rw [voteForwards_empty S rho hn hv v i] at hq; cases hq))
-    (ownChecks_of_eq_voteIO S rho hn hv (stateAt_voteIO S rho hn v i) (self_eq_ownKey S rho hn v i))
+    (ownChecks_of_eq_voteIO S rho hn (stateAt_voteIO S rho hn v i) (self_eq_ownKey S rho hn v i))
   intro tv htv
   obtain ⟨z, hz, hc⟩ := (queuedChecked_iff S _).mp h tv htv
   refine ⟨z, hz, ?_⟩
-  have hio : (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).voteIO = rho.voteIO v :=
+  have hio : (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).voteIO =
+      voteAuth (rho.membership v) :=
     (process_voteIO S hn _ _ _).trans (stateAt_voteIO S rho hn v i)
   change (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).voteIO.check _ _ _ _ = _
     at hc

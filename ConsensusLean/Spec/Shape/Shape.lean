@@ -127,8 +127,8 @@ abbrev ShapeObj (n : Nat) (Kind Info Body : Type) : Type :=
 
 /-- A chain shape: the skeleton plus the protocol's state machine. Honest code
 knows the public parameters, its own key (`init`, `restore`) and its own role
-membership (`init`); the engine writes positions of slot proposals and every
-proposal's payload. -/
+membership (`init`), and can check membership proofs (`Model.Membership`); the
+engine writes positions of slot proposals and every proposal's payload. -/
 structure ChainShape (pub : Public) (Out : Type) (Info : Type) [DecidableEq Info]
     [Countable Info] : Type 1 where
   /-- The public skeleton. -/
@@ -139,25 +139,15 @@ structure ChainShape (pub : Public) (Out : Type) (Info : Type) [DecidableEq Info
   /-- What a restart keeps. -/
   Durable : Type
   decBody : DecidableEq Body
-  /-- Vote-authentication evidence and the vote data it authenticates
-  (`Model.Protocol.Token`, `VoteData`, `claim`, `voteBody`, `presented`); defaults: none. -/
-  Token : Type := Nat
-  [decToken : DecidableEq Token]
-  [infToken : Infinite Token]
-  VoteData : Type := Empty
-  claim : VoteData → Option (Fin pub.n × ShapeRole skel.Kind) := fun _ => none
-  /-- `Model.Protocol.tokensCover`: `Token` represents every canonical claim. -/
-  tokensCover : Nonempty ({d : VoteData // (claim d).isSome} ↪ Token)
-  voteBody : Body → Bool := fun _ => false
-  presented : ShapeObj pub.n skel.Kind Info Body →
-    Option ((Fin pub.n × ShapeRole skel.Kind × VoteData) × Token) := fun _ => none
+  /-- The bodies whose signer's membership is left to the protocol (`Model.Protocol.checks`).
+  Default: none. -/
+  checks : Body → Bool := fun _ => false
   /-- Override the duty's signing role for a queued historical message. -/
   candidateRole : ShapeDuty skel.Kind → Msg (Header Info) Body →
     Option (ShapeRole skel.Kind) := fun _ _ => none
-  /-- The initial state, given the own key, actual own-role membership and the node's vote
-  authentication. -/
-  init : Key pub → (ShapeRole skel.Kind → Bool) →
-    Model.VoteIO Token (ShapeRole skel.Kind) VoteData pub.n → State
+  /-- The initial state, given the own key and what it can prove and check about role
+  membership. -/
+  init : Key pub → Model.Membership pub.n (ShapeRole skel.Kind) Body → State
   /-- The clock update at every tick. -/
   clock : State → Time → State
   /-- Slot proposal: the new state, and parent, info, carried objects.
@@ -207,7 +197,7 @@ structure ChainShape (pub : Public) (Out : Type) (Info : Type) [DecidableEq Info
   Default: none. -/
   isFGAtt : ShapeObj pub.n skel.Kind Info Body → Prop := fun _ => False
 
-attribute [instance] ChainShape.decBody ChainShape.decToken ChainShape.infToken
+attribute [instance] ChainShape.decBody
 
 /-- A chain shape for every choice of the public parameters, with the outputs
 of schema `O`. -/

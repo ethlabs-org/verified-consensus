@@ -3,7 +3,7 @@ public import ConsensusLean.Spec.Shape.Claims
 public import ConsensusLean.Spec.Shape.OnRuns
 public import ConsensusLean.Spec.Shape.ProgressFit
 import ConsensusLean.Lemmas.Model.Adequate
-import ConsensusLean.Lemmas.Model.VoteVerification
+import ConsensusLean.Lemmas.Model.Credentials
 import ConsensusLean.Lemmas.Model.SysLog
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.EngineSteps
@@ -119,14 +119,13 @@ def family (proposal vote bad : Bool) : ChainShapeFamily schema Unit := fun pub 
   skel := testSkel pub
   State := Unit, Body := Unit, Durable := Unit
   decBody := inferInstance
-  init := fun _ _ _ => (), clock := fun s _ => s
+  init := fun _ _ => (), clock := fun s _ => s
   propose := fun s _ => (s, if proposal then some (.root, (), []) else none)
   act := fun s _ _ => (s, if vote then some ((), []) else none)
   pollPropose := fun s _ => (s, none), poll := fun s _ => (s, none)
   gossip := fun _ _ => []
   process := fun s _ _ => s, recordOwn := fun s _ _ => s
   durable := fun s => s, restore := fun _ d _ => d
-  tokensCover := ⟨⟨fun x => absurd x.2 (by simp), fun x => absurd x.2 (by simp)⟩⟩
   out := fun _ _ => if bad then [fab] else []
   conflicts := fun _ _ => vote }
 
@@ -166,11 +165,10 @@ theorem refuted_of_empty (F : ChainShapeFamily schema Unit)
   intro hc
   obtain ⟨relay, es, valid, -⟩ := Model.canonical_run_from schema (compiled F) (Fin 1) env
     (fun _ => ∅) monotone_const 3 (by decide) (pkiFin 1) sel hsel (fun _ _ => []) goodHash
-    (Model.stdIssue (compiled F) env) (Model.stdVerify (compiled F) env sel)
-    (fun _ => Model.Run.voteVerification_std _ rfl rfl) 0
+    (fun _ _ _ => 0) 0
   let r : Model.Run (compiled F) env :=
     Model.Run.mk (fun _ => ∅) monotone_const 3 es (pkiFin 1) sel (fun _ _ => []) relay goodHash
-      (Model.stdIssue (compiled F) env) (Model.stdVerify (compiled F) env sel)
+      (fun _ _ _ => 0)
   -- With one always-awake validator every receiver is the sender, which holds its own send
   -- from the send time on: `PSync 0` at `Δ = 1` (deadline `max a 0 + Δ − 1 ≥ a`) needs no
   -- network service (and no eager log, which would need `Δ > 1`).
@@ -263,11 +261,10 @@ theorem fabricated :
   obtain ⟨relay, es, valid, -⟩ := Model.canonical_run_from schema
     (compiled (family false false true)) (Fin 1) env (fun _ => ∅) monotone_const
     0 le_rfl (pkiFin 1) testSel
-    (testSel_admits _ _ _) (fun _ _ => []) goodHash (fun q => q.2.2.elim) (fun _ _ => false)
-    (fun _ => ⟨fun q => q.2.2.elim, fun _ _ d => d.elim⟩) 0
+    (testSel_admits _ _ _) (fun _ _ => []) goodHash (fun _ _ _ => 0) 0
   let r : Model.Run (compiled (family false false true)) env :=
     Model.Run.mk (fun _ => ∅) monotone_const 0 es (pkiFin 1) testSel
-      (fun _ _ => []) relay goodHash (fun q => q.2.2.elim) (fun _ _ => false)
+      (fun _ _ => []) relay goodHash (fun _ _ _ => 0)
   have hv := hc.outputValid ⟨env, r⟩ valid (fun _ => rfl) .available () rfl 0
     0 (Nat.zero_le _) (by simp [EnvPoint.HonestAt, r, Model.Run.point])
   obtain ⟨_, _, _, _, hmem⟩ := hv.2.2 fab (List.mem_singleton_self _)
@@ -282,7 +279,7 @@ def familyC (conf : Bool) : ChainShapeFamily schema Unit := fun pub => {
   skel := testSkel pub
   State := Chain Unit, Body := Unit, Durable := Chain Unit
   decBody := inferInstance
-  init := fun _ _ _ => [], clock := fun s _ => s
+  init := fun _ _ => [], clock := fun s _ => s
   propose := fun s _ => (s, some (.root, (), []))
   act := fun s _ _ => (s, some ((), []))
   pollPropose := fun s _ => (s, none), poll := fun s _ => (s, none)
@@ -292,7 +289,6 @@ def familyC (conf : Bool) : ChainShapeFamily schema Unit := fun pub => {
     | .mk (.signed _ _) (.item h) _ => s ++ [h]
     | _ => s
   durable := fun s => s, restore := fun _ d _ => d
-  tokensCover := ⟨⟨fun x => absurd x.2 (by simp), fun x => absurd x.2 (by simp)⟩⟩
   out := fun _ s => s
   conflicts := fun _ _ => conf }
 

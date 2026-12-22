@@ -71,7 +71,7 @@ The definition also rules out vacuous protocols: a protocol that never sends any
 The certified result is nine Lean statements, listed in [`Challenge.lean`](Challenge.lean). The headline is `goldilocksCorrect`: Goldilocks is correct at every vote binding. A second headline, `epbsGoldilocksCorrectAll`, certifies ePBS Goldilocks correct, with no restriction of its valid runs, for every parameter set whose timeout is at least three times its number of FG slots, and every finite validator type (G4(a)); and, for every parameter set, non-framing, nesting and final monotonicity on every valid run, and accountable safety up to hash collisions. Every parameter set has at least two FG slots. The others support the Goldilocks headline:
 
 - `MeetsObligations`: Goldilocks meets the obligations at every vote binding, including the outage and sleepy claims;
-- `GoldilocksCorrectWithExcuses`: on every run that respects the schedule and sleep rules, the property table holds or a binding failed (forgery, credential failure, inadmissible selection);
+- `GoldilocksCorrectWithExcuses`: on every run that respects the schedule and sleep rules, the property table holds or a binding failed (a forgery; a delivered object that contains a signed object, other than a head vote, whose signer was not selected for its role; an inadmissible selection); the check of a head vote's membership proof is assumed reliable;
 - `ObligationsSufficient`: every chain shape that meets the obligations (`ShapeObligations`) is correct;
 - `ObligationsSufficientOn`: the same on a class of runs, in particular on constant faults, the static adversary at full strength;
 - `RegimesRealizable`: the regimes can actually occur, so the guarantees are not vacuous;

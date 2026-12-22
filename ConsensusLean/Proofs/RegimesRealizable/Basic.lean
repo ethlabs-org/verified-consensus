@@ -622,14 +622,13 @@ theorem real_run_eager (F : ChainShapeFamily O Info) (p : EnvPoint V) (hp : 0 �
     ∃ hash events,
       let rho := Model.Run.mk (F := compiled F) (E := p.env) p.faultyAt p.faultyAt_mono
           p.horizon events key sel p.submit (Model.eagerRelay p.env p.faultyAt p.submit) hash
-          (Model.stdIssue _ _) (Model.stdVerify _ _ sel)
+          (fun _ _ _ => 0)
       rho.ExecutionValid ∧ ¬ rho.HashCollision ∧ CommLog.EagerFrom rho.point rho.log g ∧
         rho.Causal := by
   obtain ⟨hash, hinj⟩ := Countable.exists_injective_nat (protoOf (compiled F) p.env).Item
   obtain ⟨events, hv, he, hc⟩ :=
     Model.canonical_run_eager O (compiled F) V p.env p.faultyAt p.faultyAt_mono
-      p.horizon hp key sel hsel p.submit hash (Model.stdIssue _ _) (Model.stdVerify _ _ sel)
-      (fun _ => Model.Run.voteVerification_std _ rfl rfl) g
+      p.horizon hp key sel hsel p.submit hash (fun _ _ _ => 0) g
   exact ⟨hash, events, hv,
     Model.Run.not_hashCollision_of_injective (Model.Run.injectiveHash_iff.mpr hinj), he, hc⟩
 
@@ -643,7 +642,7 @@ theorem real_run_sel (F : ChainShapeFamily O Info) (p : EnvPoint V) (hp : 0 ≤ 
     ∃ hash relay events,
       let rho := Model.Run.mk (F := compiled F) (E := p.env) p.faultyAt p.faultyAt_mono
           p.horizon events key sel p.submit relay hash
-          (Model.stdIssue _ _) (Model.stdVerify _ _ sel)
+          (fun _ _ _ => 0)
       rho.ExecutionValid ∧ ¬ rho.HashCollision ∧ CommLog.EagerFrom rho.point rho.log g := by
   obtain ⟨hash, events, hv, hnc, he, -⟩ := real_run_eager key F p hp g sel hsel
   exact ⟨hash, _, events, hv, hnc, he⟩
@@ -681,7 +680,7 @@ theorem sleepy_witness_at (ha : K.params.Admissible) (hroom : K.params.Room (Fin
   obtain ⟨hash, events, hv, hnc, he, hcau⟩ := real_run_eager key' F p hH0 0 sel hsel
   let rho := Model.Run.mk (F := compiled F) (E := p.env) p.faultyAt monotone_const H events key'
     sel p.submit (Model.eagerRelay p.env p.faultyAt p.submit) hash
-    (Model.stdIssue _ _) (Model.stdVerify _ _ sel)
+    (fun _ _ _ => 0)
   have hcomm := committee_of_constant_awake p C
     K.params.θ 0 ((Sys F V).cDur K ⟨_, rho⟩) ((Sys F V).committeeAheadDur K ⟨_, rho⟩)
     ha.θ_range.1 (mul_nonneg (by positivity) hΔ.le) (fun _ _ _ => rfl)
@@ -776,8 +775,7 @@ theorem healthy_witness_sel_at (ha : K.params.Admissible) (hroom : K.params.Room
   let p := txPoint key hn Δ hΔ ΔF hΔF allAwake H tx
   obtain ⟨hash, events, hv, hnc, he, hcau⟩ := real_run_eager key' F p hH0 g sel hsel
   let rho := Model.Run.mk (F := compiled F) (E := p.env) p.faultyAt monotone_const H events key'
-    sel p.submit (Model.eagerRelay p.env p.faultyAt p.submit) hash (Model.stdIssue _ _)
-    (Model.stdVerify _ _ sel)
+    sel p.submit (Model.eagerRelay p.env p.faultyAt p.submit) hash (fun _ _ _ => 0)
   have hse := Model.sysOf_eagerFrom (O := O) rho he
   refine ⟨rho, rfl, rfl, rfl, rfl, hcau, ⟨hv, hnc, fun _ => rfl, ?_, ?_⟩, hse,
     ⟨hse.psync le_rfl hΔ1 hΔF1, ?_, hr, ?_⟩,
@@ -992,8 +990,7 @@ theorem sleepyStress_witness_at (ha : K.params.Admissible) (m : Nat) (hm : 2 ≤
     omega
   obtain ⟨hash, events, hv, hnc, he, hcau⟩ := real_run_eager key' F p hH0 0 sel hsel
   let rho := Model.Run.mk (F := compiled F) (E := p.env) p.faultyAt monotone_const H events key'
-    sel p.submit (Model.eagerRelay p.env p.faultyAt p.submit) hash (Model.stdIssue _ _)
-    (Model.stdVerify _ _ sel)
+    sel p.submit (Model.eagerRelay p.env p.faultyAt p.submit) hash (fun _ _ _ => 0)
   have hcomm := committee_of_constant_awake p C
     K.params.θ 0 ((Sys F V).cDur K ⟨_, rho⟩) ((Sys F V).committeeAheadDur K ⟨_, rho⟩)
     ha.θ_range.1 (mul_nonneg (by positivity) hΔ.le) (fun _ _ _ => rfl) hmarg
@@ -1115,8 +1112,7 @@ theorem outage_witness_at (ha : K.params.Admissible) (hroom : K.params.Room (Fin
       (txPoint key hn Δ hΔ ΔF hΔF (asleepAlways (kv key hn 2 (by decide))) H tx).faultyAt
       monotone_const H events key' sel
       (txPoint key hn Δ hΔ ΔF hΔF (asleepAlways (kv key hn 2 (by decide))) H tx).submit
-      (Model.eagerRelay p.env p.faultyAt p.submit) hash (Model.stdIssue _ _)
-      (Model.stdVerify _ _ sel)
+      (Model.eagerRelay p.env p.faultyAt p.submit) hash (fun _ _ _ => 0)
   have hse := Model.sysOf_eagerFrom (O := O) rho he
   have hawake1 :
       ∀ t, asleepAlways (kv key hn 2 (by decide)) (kv key hn 1 (by decide)) t = true := by

@@ -102,21 +102,21 @@ private theorem tick_prefix_checked (hv : rho.ExecutionValid) {v : V} {i : Nat} 
       ⟨(Model.protoOf (compiled (goldilocks S)) E).clock (rho.stateBefore i v).st t
         (Model.mempool rho.inbox v t), (rho.stateBefore i v).seen⟩ ds).1
     ∀ q ∈ (shapeOf S hn nd).voteForwards, ∃ z, q.2.2 = voteObj q.2.1 z ∧
-      rho.verify (q.2.1.val, S.vote.voteRole q.2.1.slot, encodeVote q.2.1) z = true := by
+      voteCheck S rho q.2.1.val (S.vote.voteRole q.2.1.slot) (encodeVote q.2.1) z = true := by
   intro nd
   let Q : State (S.params (pubOf E) hn) S.vote → Prop := fun st =>
-    st.voteIO = rho.voteIO v ∧ st.self = rho.ownKey v ∧ QueuedChecked S st
+    st.voteIO = voteAuth (rho.membership v) ∧ st.self = rho.ownKey v ∧ QueuedChecked S st
   have hQ : Q (shapeOf S hn nd) := by
     refine runDuties_pres S rho hn Q ?_ ?_ ?_ ?_ v _ _ ?_
     · intro st o hs h
       exact ⟨(recordOwn_voteIO st o hs).trans h.1, (recordOwn_self st o hs).trans h.2.1,
-        queuedChecked_recordOwn S st o hs h.2.2 (ownChecks_of_eq_voteIO S rho hn hv h.1 h.2.1)⟩
+        queuedChecked_recordOwn S st o hs h.2.2 (ownChecks_of_eq_voteIO S rho hn h.1 h.2.1)⟩
     · intro st s h
       exact ⟨(propose_voteIO S hn st s).trans h.1, (propose_self st s).trans h.2.1,
         queuedChecked_propose S st s h.2.2⟩
     · intro st h
       have hq : QueuedChecked S (nodeTick st (S.sign (pubOf E))) :=
-        queuedChecked_nodeTick S st h.2.2 (ownChecks_of_eq_voteIO S rho hn hv h.1 h.2.1)
+        queuedChecked_nodeTick S st h.2.2 (ownChecks_of_eq_voteIO S rho hn h.1 h.2.1)
       exact ⟨(nodeTick_voteIO S hn st).trans h.1,
         (nodeTick_self (sign := S.sign (pubOf E)) st).trans h.2.1,
         by rw [queuedChecked_iff] at hq ⊢; exact hq⟩
@@ -191,7 +191,7 @@ theorem tick_pool_insertion_released_at (hv : rho.ExecutionValid)
     (m : AC.Vote (Fintype.card V))
     (hold : m ∉ (stateAt S rho hn v i).node.ac.pool m.slot)
     (hnew : m ∈ (stateAt S rho hn v (i + 1)).node.ac.pool m.slot) :
-    ∃ z, rho.verify (m.val, S.vote.voteRole m.slot, encodeVote m) z = true ∧
+    ∃ z, voteCheck S rho m.val (S.vote.voteRole m.slot) (encodeVote m) z = true ∧
       Model.Obj.mk (.signed (rho.ownKey v) .poll)
         (.data (.voteForward t (encodeVote m))) [voteObj m z] ∈ rho.releasesAt i := by
   obtain ⟨w, hw⟩ := tick_pool_insertion_queued S rho hn hv he m hold hnew
@@ -206,7 +206,7 @@ theorem delivery_pool_insertion_released_at (hv : rho.ExecutionValid) {v : V}
     (he : rho.events[i]? = some (.deliver v o t)) (m : AC.Vote (Fintype.card V))
     (hold : m ∉ (stateAt S rho hn v i).node.ac.pool m.slot)
     (hnew : m ∈ (stateAt S rho hn v (i + 1)).node.ac.pool m.slot) :
-    ∃ z, rho.verify (m.val, S.vote.voteRole m.slot, encodeVote m) z = true ∧
+    ∃ z, voteCheck S rho m.val (S.vote.voteRole m.slot) (encodeVote m) z = true ∧
       Model.Obj.mk (.signed (rho.ownKey v) .poll)
         (.data (.voteForward t (encodeVote m))) [voteObj m z] ∈ rho.releasesAt i := by
   have hv' := event_honest_zero S rho hv he

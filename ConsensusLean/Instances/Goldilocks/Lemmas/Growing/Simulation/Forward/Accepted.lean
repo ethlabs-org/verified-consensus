@@ -144,7 +144,7 @@ theorem received_forward_accepted_before_of_released_at (hv : rho.ExecutionValid
   -- Split the delivery at the received envelope.
   have hseq := simTraceAt_deliver S rho hn hv he
   set σ := stateAt S rho hn v i
-  let io : VoteAuth (S.params (Model.pubOf E) hn).n S.vote := rho.voteIO v
+  let io : VoteAuth (S.params (Model.pubOf E) hn).n S.vote := voteAuth (rho.membership v)
   have hparts : delivered io (Model.digests rho.hash receipt) σ receipt =
       [] ++ (visit io (Model.digests rho.hash receipt) σ o).1 ++ [] := by
     subst hro

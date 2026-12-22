@@ -865,7 +865,7 @@ private theorem event_inventory (hv : rho.ExecutionValid)
     rw [stateAt_eq] at hmv
     have hm' : (shapeOf S hn (rho.stateBefore 0 v)).node.ac.mayVote m.slot = true := hm
     rw [hmv] at hm'
-    exact ⟨_, rho.voteIO_own_isSome (of_decide_eq_true hm') _⟩
+    exact ⟨_, congrArg (Option.map _) (rho.membership_own_eq (of_decide_eq_true hm'))⟩
   · intro nd t _ hi
     rw [NodeAsChainShape.CanonicalTrace.afterClock_eq]
     exact hi
@@ -903,7 +903,7 @@ private theorem event_inventory (hv : rho.ExecutionValid)
         exact poll_duty_inventory S rho hn hv (.deliver he (List.getElem?_eq_some_iff.mp hd).1.le)
           (Or.inr ⟨_, _, he, hd⟩) hi
 
-/-- A vote allowed by the engine state's gate has a token from its installed issuer. -/
+/-- A vote allowed by the engine state's gate has a membership proof. -/
 theorem stateAt_ownToken_exists (hv : rho.ExecutionValid) (v : V) (i : Nat)
     (m : Vote (Fintype.card V))
     (hm : (stateAt S rho hn v i).node.ac.mayVote m.slot = true) :

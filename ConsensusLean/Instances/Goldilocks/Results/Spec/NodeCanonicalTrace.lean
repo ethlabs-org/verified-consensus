@@ -76,27 +76,21 @@ structure Encoding (F : ChainShapeFamily O I) (E : Env V)
   skel : Skeleton (pubOf E).n
   Body : Type
   decBody : DecidableEq Body
-  Tok : Type
-  [decTok : DecidableEq Tok]
-  [infTok : Infinite Tok]
-  Data : Type
-  [countData : Countable Data]
+  /-- What a node keeps of its membership proofs and checks to authenticate messages. -/
+  Auth : Type
+  auth : Model.Membership (pubOf E).n (ShapeRole skel.Kind) Body → Auth
   State : (1 ≤ (pubOf E).n) → Type
   codec : WireCodec A skel.Kind I Body
-  decodeMessage : Model.VoteIO Tok (ShapeRole skel.Kind) Data (pubOf E).n →
-    ShapeObj (pubOf E).n skel.Kind I Body → Option A.Msg
+  decodeMessage : Auth → ShapeObj (pubOf E).n skel.Kind I Body → Option A.Msg
   adapter : Adapter A skel.Kind I Body (State hn)
-  ops : (h : 1 ≤ (pubOf E).n) → Ops (pubOf E).n skel.Kind I Body O.Id (State h) Tok Data
-  claim : Data → Option (Fin (pubOf E).n × ShapeRole skel.Kind)
-  voteBody : Body → Bool
-  presented : ShapeObj (pubOf E).n skel.Kind I Body →
-    Option ((Fin (pubOf E).n × ShapeRole skel.Kind × Data) × Tok)
+  ops : (h : 1 ≤ (pubOf E).n) → Ops (pubOf E).n skel.Kind I Body O.Id (State h)
+  checks : Body → Bool
   role : ShapeDuty skel.Kind → Model.Msg (Header I) Body → Option (ShapeRole skel.Kind)
   conflict : ShapeObj (pubOf E).n skel.Kind I Body → ShapeObj (pubOf E).n skel.Kind I Body → Bool
   isFGAtt : ShapeObj (pubOf E).n skel.Kind I Body → Prop
   shape_eq : F (pubOf E) =
     (letI : DecidableEq Body := decBody
-     shape skel (familyOps ops) claim voteBody presented role conflict isFGAtt)
+     shape skel (familyOps ops) checks role conflict isFGAtt)
 
 variable {A : NodeAC (paramsAtCount p (Fintype.card V) hN hn)}
 variable (e : Encoding F E p hN hn A)
@@ -172,24 +166,24 @@ theorem engineRole_eq (r : ShapeRole e.skel.Kind) : engineRole e r =
     cast (congrArg (fun s : ChainShape (pubOf E) O.Id I => (compile s).Role) e.shape_eq.symm) r :=
   by rfl
 
-/-- Transport the receiver's authentication operations across the equality of shapes. -/
-def voteIOAt (v : V) : Model.VoteIO e.Tok (ShapeRole e.skel.Kind) e.Data (pubOf E).n :=
+/-- What node `v` can prove and check about membership, in the encoder's local types. -/
+def membershipAt (v : V) : Model.Membership (pubOf E).n (ShapeRole e.skel.Kind) e.Body :=
   cast (congrArg (fun s : ChainShape (pubOf E) O.Id I =>
-    Model.VoteIO s.Token (ShapeRole s.skel.Kind) s.VoteData (pubOf E).n) e.shape_eq) (rho.voteIO v)
+    Model.Membership (pubOf E).n (ShapeRole s.skel.Kind) s.Body) e.shape_eq) (rho.membership v)
 
-/-- The authentication transport is induced by the equality of the two assembled shapes. -/
-theorem voteIOAt_eq (v : V) : voteIOAt e rho v =
+/-- The membership transport is induced by the equality of the two assembled shapes. -/
+theorem membershipAt_eq (v : V) : membershipAt e rho v =
   cast (congrArg (fun s : ChainShape (pubOf E) O.Id I =>
-    Model.VoteIO s.Token (ShapeRole s.skel.Kind) s.VoteData (pubOf E).n) e.shape_eq)
-    (rho.voteIO v) := by rfl
+    Model.Membership (pubOf E).n (ShapeRole s.skel.Kind) s.Body) e.shape_eq)
+    (rho.membership v) := by rfl
 
 /-- Only message decoding depends on the recipient; block framing and hashing do not. -/
 def receiverCodec (v : V) : WireCodec A e.skel.Kind I e.Body :=
-  { e.codec with message := e.decodeMessage (voteIOAt e rho v) }
+  { e.codec with message := e.decodeMessage (e.auth (membershipAt e rho v)) }
 
 /-- Replay uses the receiver's authentication operations to decode messages. -/
 theorem receiverCodec_eq (v : V) : receiverCodec e rho v =
-    { e.codec with message := e.decodeMessage (voteIOAt e rho v) } := by rfl
+    { e.codec with message := e.decodeMessage (e.auth (membershipAt e rho v)) } := by rfl
 
 variable [DecidableEq V]
 
@@ -200,14 +194,12 @@ noncomputable def stateAt (v : V) (i : Nat) : e.State hn :=
 
 /-- The own-role initialization of the compiled shape, projected into the node. -/
 noncomputable def initial (y : Fin (Fintype.card V)) : NodeState A :=
-  e.adapter.node ((e.ops hn).init y (fun r => decide (y ∈ rho.sel (engineRole e r)))
-    (voteIOAt e rho (rho.key y)))
+  e.adapter.node ((e.ops hn).init y (membershipAt e rho (rho.key y)))
 
 omit [DecidableEq V] in
 /-- The projected trace initialization reads the actual compiled role selections. -/
 theorem initial_eq (y : Fin (Fintype.card V)) : initial e rho y =
-    e.adapter.node ((e.ops hn).init y (fun r => decide (y ∈ rho.sel (engineRole e r)))
-      (voteIOAt e rho (rho.key y))) := by rfl
+    e.adapter.node ((e.ops hn).init y (membershipAt e rho (rho.key y))) := by rfl
 
 /-- The keys of validators honest at time zero. -/
 def honestKeys : Set (Fin (Fintype.card V)) := {y | rho.key y ∉ rho.faultyAt 0}
@@ -563,8 +555,7 @@ theorem cutMap_succ (i : Nat) : cutMap e rho (i + 1) =
 /-- The initial trace state is the node projection of own-role initialization. -/
 theorem simTrace_init_eq (y : Fin (Fintype.card V)) :
     (simTrace e rho).init y =
-      e.adapter.node ((e.ops hn).init y (fun r => decide (y ∈ rho.sel (engineRole e r)))
-        (voteIOAt e rho (rho.key y))) := by rfl
+      e.adapter.node ((e.ops hn).init y (membershipAt e rho (rho.key y))) := by rfl
 
 /-- Growing replay has the same cuts as ordinary replay. -/
 theorem simTraceAt_eq : simTraceAt e rho = simTrace e rho := by rfl

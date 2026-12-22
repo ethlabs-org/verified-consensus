@@ -62,17 +62,15 @@ noncomputable def traceEncoding (S : Setup) (hn : 1 ≤ Fintype.card V) :
   skel := skeleton (pubOf E) S.vote
   Body := Body
   decBody := inferInstance
-  Tok := Nat
-  Data := WireVote
+  Auth := VoteAuth (Fintype.card V) S.vote
+  auth := voteAuth
   State h := State (S.params (pubOf E) h) S.vote
   codec := wireCodec _ S.vote ⟨fun _ _ _ _ => false, fun _ _ => none⟩
   decodeMessage := decodeVoteObj (S.params (pubOf E) hn) (binding := S.vote)
   adapter := nodeAdapter _ S.vote (S.sign (pubOf E)) (S.release (pubOf E))
   ops h := nodeOps (S.params (pubOf E) h) S.vote (S.sign (pubOf E))
     (S.release (pubOf E))
-  claim := AsChainShape.voteClaim (binding := S.vote) _
-  voteBody := voteBody
-  presented := AsChainShape.presented (binding := S.vote)
+  checks := voteBody
   role := S.vote.candidateRole _
   conflict := conflicts (binding := S.vote)
   isFGAtt := isFGAtt (binding := S.vote)
@@ -91,9 +89,7 @@ noncomputable def traceDue (S : Setup) (hn : 1 ≤ Fintype.card V) :
 /-- The envelope's vote authentication: the Goldilocks state's own `voteIO`. -/
 noncomputable def traceVoteIO (S : Setup) (hn : 1 ≤ Fintype.card V) :
     (traceEncoding (E := E) S hn).State hn →
-      Model.VoteIO (traceEncoding (E := E) S hn).Tok
-        (ShapeRole (traceEncoding (E := E) S hn).skel.Kind) (traceEncoding (E := E) S hn).Data
-        (pubOf E).n := by
+      (traceEncoding (E := E) S hn).Auth := by
   unfold traceEncoding
   exact State.voteIO
 
@@ -123,23 +119,21 @@ theorem traceEncoding_induction {V : Type} [Fintype V] {E : Env V}
     (S : Setup) (hn : 1 ≤ Fintype.card V)
     (P : (e : CanonicalTrace.Encoding (goldilocks S) E (S.params (pubOf E) hn).toParams
       rfl hn (goldilocksNode (S.params (pubOf E) hn))) → (e.State hn → Bool) →
-      (e.State hn → Model.VoteIO e.Tok (ShapeRole e.skel.Kind) e.Data (pubOf E).n) → Prop)
+      (e.State hn → e.Auth) → Prop)
     (h : let e : CanonicalTrace.Encoding (goldilocks S) E (S.params (pubOf E) hn).toParams
             rfl hn (goldilocksNode (S.params (pubOf E) hn)) :=
            { skel := skeleton (pubOf E) S.vote
              Body := Body
              decBody := inferInstance
-             Tok := Nat
-             Data := WireVote
+             Auth := VoteAuth (Fintype.card V) S.vote
+             auth := voteAuth
              State h := State (S.params (pubOf E) h) S.vote
              codec := wireCodec _ S.vote ⟨fun _ _ _ _ => false, fun _ _ => none⟩
              decodeMessage := decodeVoteObj (S.params (pubOf E) hn) (binding := S.vote)
              adapter := nodeAdapter _ S.vote (S.sign (pubOf E)) (S.release (pubOf E))
              ops h := nodeOps (S.params (pubOf E) h) S.vote (S.sign (pubOf E))
                (S.release (pubOf E))
-             claim := AsChainShape.voteClaim (binding := S.vote) _
-             voteBody := voteBody
-             presented := AsChainShape.presented (binding := S.vote)
+             checks := voteBody
              role := S.vote.candidateRole _
              conflict := conflicts (binding := S.vote)
              isFGAtt := isFGAtt (binding := S.vote)
@@ -179,6 +173,27 @@ theorem runProposer_digestOf :
   exact (dgOf_eq _ _ _ _ _ _ _).trans
     (CanonicalTrace.digestOf_eq (traceEncoding S hn) rho par s x atts pl).symm
 
+omit [DecidableEq V] in
+/-- Whether `z` proves that key `k` is selected for role `r`, on vote data `w` that claims both. -/
+abbrev voteCheck (k : Fin (Fintype.card V)) (r : ShapeRole S.vote.Kind) (w : WireVote) (z : Nat) :
+    Bool :=
+  decide (voteClaim (Fintype.card V) w = some (k, r)) &&
+    decide (k ∈ rho.sel r ∧ z = rho.proof r k (.vote w 0))
+
+omit [DecidableEq V] in
+/-- Every node's vote check is the run's. -/
+theorem voteAuth_check (v : V) (k : Fin (Fintype.card V)) (r : ShapeRole S.vote.Kind)
+    (w : WireVote) (z : Nat) :
+    (voteAuth (rho.membership v)).check k r w z = voteCheck S rho k r w z := by rfl
+
+omit [DecidableEq V] in
+/-- An accepted vote is signed in the role it claims, by a selected key. -/
+theorem voteCheck_iff {k : Fin (Fintype.card V)} {r : ShapeRole S.vote.Kind} {w : WireVote}
+    {z : Nat} : voteCheck S rho k r w z = true ↔
+      voteClaim (Fintype.card V) w = some (k, r) ∧ k ∈ rho.sel r ∧
+        z = rho.proof r k (.vote w 0) := by
+  simp [voteCheck]
+
 /-- The node state held by the shape before an engine cut. -/
 noncomputable def stateAt (v : V) (i : Nat) :
     State (S.params (pubOf E) hn) S.vote :=
@@ -204,10 +219,11 @@ theorem runProposer_eq (s : Nat) : runProposer S rho hn s =
 statement for the envelope (`Encoding.OpLaws.cut_io` at Goldilocks' laws). -/
 theorem stateAt_voteIO_of_trace
     (h : ∀ v i, traceVoteIO S hn (CanonicalTrace.stateAt (traceEncoding S hn) rho v i) =
-      CanonicalTrace.voteIOAt (traceEncoding S hn) rho v) (v : V) (i : Nat) :
-    (stateAt S rho hn v i).voteIO = rho.voteIO v := by
+      (traceEncoding S hn).auth (CanonicalTrace.membershipAt (traceEncoding S hn) rho v))
+    (v : V) (i : Nat) :
+    (stateAt S rho hn v i).voteIO = voteAuth (rho.membership v) := by
   have hv := h v i
-  rw [CanonicalTrace.voteIOAt_eq] at hv
+  rw [CanonicalTrace.membershipAt_eq] at hv
   exact hv
 
 /-- The state embedded by the engine before a cut. -/
@@ -481,9 +497,9 @@ theorem eventCuts_eq (i : Nat) : eventCuts S rho hn i =
         admitRecs (runProposer S rho hn) (digestOf S rho) (rho.ownKey v) t i
           (admitsAt S rho hn v i) (postTick S rho hn v i t) 1
     | some (.deliver v o t) =>
-        deliverRecs (rho.voteIO v) (runProposer S rho hn) (digestOf S rho)
+        deliverRecs (voteAuth (rho.membership v)) (runProposer S rho hn) (digestOf S rho)
           (Model.digests rho.hash o) (rho.ownKey v) t i
-          (AsChainShape.delivered (rho.voteIO v) (Model.digests rho.hash o)
+          (AsChainShape.delivered (voteAuth (rho.membership v)) (Model.digests rho.hash o)
             (stateAt S rho hn v i) o) (stateAt S rho hn v i).node 0
     | some (.restart v t) =>
         groupRecs (runProposer S rho hn) (digestOf S rho) (rho.ownKey v)
@@ -512,12 +528,13 @@ theorem eventCuts_eq (i : Nat) : eventCuts S rho hn i =
     | deliver v o t =>
       rw [CanonicalTrace.eventCuts_deliver _ _ _ _ _ _ he]
       simp only [hd, CanonicalTrace.wireOf_eq, CanonicalTrace.receiverCodec_eq,
-        CanonicalTrace.voteIOAt_eq]
+        CanonicalTrace.membershipAt_eq]
       exact congrArg (fun l => deliverRecs (sp := S.params (pubOf E) hn)
-          (rho.voteIO v) (runProposer S rho hn) (digestOf S rho)
+          (voteAuth (rho.membership v)) (runProposer S rho hn) (digestOf S rho)
           (Model.digests rho.hash o) (rho.ownKey v) t i l (stateAt S rho hn v i).node 0)
         (delivered_nodeAdapter_sign
-          (wireCodec (S.params (pubOf E) hn) S.vote (rho.voteIO v)) (S.sign (pubOf E))
+          (wireCodec (S.params (pubOf E) hn) S.vote (voteAuth (rho.membership v)))
+          (S.sign (pubOf E))
           (Model.digests rho.hash o) (stateAt S rho hn v i) o)
 
 /-- The cut map `ι`: the number of trace cuts of the engine events before engine cut `i`. -/
@@ -610,7 +627,14 @@ theorem simTrace_init_eq (y : Fin (Fintype.card V)) :
       (S.vote.installVote (fun r => decide (y ∈ rho.sel r))
         (goldilocksNode (S.params (pubOf E) hn)).initial) := by
   unfold simTrace
-  simp only [CanonicalTrace.simTrace_init_eq, CanonicalTrace.engineRole_eq]
+  rw [CanonicalTrace.simTrace_init_eq, CanonicalTrace.membershipAt_eq]
+  have h : (fun r => ((rho.membership (rho.key y)).own r).isSome) =
+      fun r => decide (y ∈ rho.sel r) := by
+    funext r
+    by_cases hr : y ∈ rho.sel r <;>
+      simp [Model.Run.membership, Model.Run.ownKey, hr]
+  refine Eq.trans ?_ (congrArg (fun f => Node.initWith (goldilocksNode (S.params (pubOf E) hn))
+    (S.vote.installVote f (goldilocksNode (S.params (pubOf E) hn)).initial)) h)
   rfl
 
 /-- The node of a trace cut. -/

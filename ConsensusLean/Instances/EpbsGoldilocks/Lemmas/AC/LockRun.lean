@@ -884,7 +884,7 @@ private theorem inv_atCut {V : Type} [Fintype V] [DecidableEq V]
     Inv (RunOk r) Q (Reads.atCut r v i) := by
   induction i with
   | zero =>
-    refine ⟨⟨H.init (r.2.ownKey v) (fun r' => decide (r.2.ownKey v ∈ r.2.sel r')),
+    refine ⟨⟨H.init (r.2.ownKey v) (fun r' => ((r.2.membership v).own r').isSome),
       AC.nodeChain_init _ rfl⟩, ?_⟩
     refine ⟨fun _ hm => ?_, fun _ hm => ?_⟩ <;> cases hm
   | succ i ih =>
