@@ -69,18 +69,6 @@ variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {g ΔF a : Time}
   {proposer : Nat → Fin sp.n} {ini : Fin sp.n → (goldilocksNode sp).State}
 
-/-- Stock: the certificates of two honest stores of a run agree when fewer than `2q − n` validators
-are faulty. -/
-theorem certsAgreeWith_of_run [sp.toParams.fg.StockRule]
-    (hrun : GoldilocksRun proposer dg H tr ini) (hnc : Compose.NoCollRun dg tr)
-    (hf : Hᶜ.ncard < 2 * sp.toParams.fg.q - sp.n) {y z : Fin sp.n} (hy : y ∈ H) (hz : z ∈ H)
-    (k m : Nat) : (tr.state y k).fg.CertsAgreeWith (tr.state z m).fg := by
-  have h := ProtocolBlocks.certsAgreeWith_of_run (Compose.fg_projection_from
-    (fun y _ => Compose.requirements_from sp (hrun.vstart y))
-    hrun.genesis_root_ok hrun.toLocalRun hnc) hf hy hz k m
-  simpa only [FGTrace.store, Compose.projFG_state hrun.toLocalRun hy,
-    Compose.projFG_state hrun.toLocalRun hz] using h
-
 /-- A held block at or above `hmax - 1` is a viable frame head if it extends `J` when its
 height is not above `hj`. In that case `F ⪯ J ⪯ X`; otherwise strict height gives `F ⪯ X`. -/
 theorem viable_head_of_height (hrun : GoldilocksRun proposer dg H tr ini)

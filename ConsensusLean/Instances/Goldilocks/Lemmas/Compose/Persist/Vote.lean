@@ -11,7 +11,7 @@ public section
 
 At an honest vote of a slot `σ ∈ (s, m]` (a cut of the run's AC projection), with the caches of
 the voter compatible with `B`: (i) `B` is in the viable voter block tree or at or below the
-voter's finalized root `F` (`FrameGeometry.viable_of_frozen_witnesses` and (K2)),
+voter's finalized root `F` (`Growing.SleepyKernel.viable_of_frozen_witnesses` and (K2)),
 and (ii) the vote extends `B` (below `F` by requirement 1, otherwise by A1.2 for
 `σ = s + 1` and A1.3 after). -/
 

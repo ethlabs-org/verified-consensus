@@ -19,6 +19,7 @@ import ConsensusLean.Lemmas.Problem.Facts.Transfer
 import ConsensusLean.Lemmas.Blocks.Facts
 import ConsensusLean.Lemmas.Model.SysLog
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockFacts
 
 public section
 
@@ -138,9 +139,12 @@ theorem continued_safe_growing (hc : GoldilocksSystemCorrect) (S : Setup) [S.Sto
       hW.ge le_rfl (hh.committeeSleepyOn_from_ready hθ.le (by
         rw [hW]; change 5 * E.ΔAC ≤ 6 * E.ΔAC; linarith)) hσr
       (le_max_of_le_left ((hσr.trans hrT).trans hT))
-  -- conviction below a third on held chains
-  have hcv := Obligations.Growing.chainConvictedBelow_at S A rho hn hv hh.2.2.2.2.1
-  have hinv' := hinv rho.horizon hT hsvc hB hKB hcv
+  -- the certificate facts: fewer than half faulty, and conviction below a third on held chains
+  have hfail := Compose.Growing.SleepyKernel.faultyFail_of_two
+    (simTraceAt_goldilocksRun S rho hn hv) hB.two
+  have hagree := (Obligations.Growing.chainConvictedBelow_at S A rho hn hv hh.2.2.2.2.1
+    rho.horizon).certsAgree (simTraceAt_goldilocksRun S rho hn hv)
+  have hinv' := hinv rho.horizon hT hsvc hfail hagree hKB
   -- the trace, then the engine
   have hc1 : Regimes.catchUp sp ≤ Sy.cDur K ⟨E, rho⟩ - 1 := by
     change 18 * E.ΔAC ≤ _

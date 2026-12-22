@@ -14,28 +14,30 @@ variable {P : Params} {A : NodeAC P} {O : OutputSchema} {Info : Type}
 
 variable {rho : Model.Run (compiled F) E} {payload : A.Blk → Set Nat}
 
-/-- Regime transport to the run map. The healthy leg supplies the generic `Service` consumed by
-`Premises.sync` (message, block and relay service from GST, signed-row service through the
-horizon), and the sleepy leg the service form `SleepyServicePrefix` at the local look-ahead. With a
-release hold `hold` (own signed attestations published up to `hold` after the effective signing
-time), the healthy leg serves signed rows at the delay `slowDelay·ΔAC + hold`, for signers still
-honest when their release falls due; at `hold = 0` this is service at `slowDelay·ΔAC`. -/
+/-- Regime transport to the run map: the service form `SleepyServicePrefix` of a sleepy run at the
+local look-ahead, and ready reads. -/
 structure RegimeTransport (M : RunMap rho payload) (K : Contract ProgressReq)
-    {fgHold : Time} (C : ACCorrectLocal A M.signer fgHold) (hold : Time := 0) : Prop where
+    {fgHold : Time} (C : ACCorrectLocal A M.signer fgHold) : Prop where
   sleepy : rho.ExecutionValid → ¬ rho.HashCollision →
     (Sys F V).Sleepy (shapeProgress F V).toExternal K ⟨E, rho⟩ →
     SleepyServicePrefix C M.trace M.honest E.ΔAC C.look rho.horizon
-  healthy : rho.ExecutionValid → ¬ rho.HashCollision → ∀ g,
-    (Sys F V).Healthy (shapeProgress F V).toExternal K g ⟨E, rho⟩ →
-    Service M.trace M.honest g ((K.params.slowDelay : Time) * E.ΔAC + hold) rho.horizon hold ∧
-    (∀ y t, max g 0 ≤ t → t ≤ rho.horizon → y ∈ M.honest t → M.trace.awake y t) ∧
-    (∀ d, 0 ≤ d → d ≤ rho.horizon → ((M.honest d)ᶜ.ncard : ℚ) < K.params.β * P.n) ∧
-    (∀ t d, max g 0 ≤ t → t ≤ rho.horizon → 0 ≤ d → d ≤ rho.horizon →
-      (M.committee t).Nonempty →
-      (((↑(M.committee t) : Set (Fin P.n)) ∩ (M.honest d)ᶜ).ncard : ℚ) <
-        K.params.βK * (M.committee t).card)
   ready : ∀ c v i, i ≤ rho.events.length → rho.point.Ready c v (rho.cutTime i) →
     ReadyRead M c (M.validator.symm v) (M.cut i) (rho.cutTime i)
+
+/-- **Healthy from GST `gst`, for any quorum rule**: synchrony, every honest validator awake, slow
+messages within their bound, healthy committees, and the facts about the quorum rule. Outside the
+committee clause it counts no validators. The quorum facts hold from the start of the run, not only
+from `gst`; a protocol instance derives them from its own bound on the faults. -/
+structure HealthyFacts (M : RunMap rho payload) (K : Contract ProgressReq) (gst : Time) :
+    Prop where
+  sync : ((Sys F V).log ⟨E, rho⟩).PSync ((Sys F V).pt ⟨E, rho⟩) gst
+  awake : ∀ v t, max gst 0 ≤ t → t ≤ rho.horizon → rho.point.HonestAt v t → E.awake v t = true
+  slow : ((Sys F V).log ⟨E, rho⟩).SlowWithin ((Sys F V).pt ⟨E, rho⟩)
+    ((K.params.slowDelay : Time) * E.ΔAC) gst
+  committee : ((Sys F V).pt ⟨E, rho⟩).CommitteeHealthyOn
+    ((shapeProgress F V).toExternal.selected ((Sys F V).pt ⟨E, rho⟩).env
+      ((shapeProgress F V).toExternal.ext ⟨E, rho⟩)) K.params.βK (max gst 0) rho.horizon
+  quorum : QuorumFacts M.trace M.honest rho.horizon
 
 structure ProposalProgressTransport (M : RunMap rho payload) : Prop where
   proposal : ∀ B k, M.trace.ProposesAt B.proposer k B →

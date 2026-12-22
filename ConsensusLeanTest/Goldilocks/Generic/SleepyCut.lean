@@ -1,7 +1,5 @@
 module
 public import ConsensusLeanTest.Goldilocks.Generic.HealingLeavesCut
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SleepyFG
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SleepyGlue
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SleepyTransport
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.ClaimReductionEdges
 
@@ -21,10 +19,6 @@ open Consensus.Goldilocks.Generic.Test.HealingLeavesCut
 
 run_meta do
   for (mod, allowed) in #[
-      (`ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SleepyFG,
-        [``Consensus.Goldilocks.AC.gbar]),
-      (`ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SleepyGlue,
-        [``Consensus.Goldilocks.AC.gbar]),
       (`ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SleepyTransport,
         [``Consensus.Goldilocks.AC.gbar]),
       (`ConsensusLean.Instances.Goldilocks.Lemmas.Generic.ClaimReductionEdges,

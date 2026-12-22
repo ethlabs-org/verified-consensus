@@ -101,12 +101,13 @@ events at `t`. Every honest update of slot `p` returns `P`, not vetoed: in the h
 `update_adopts_extended_from` with S1 and S2 for the member `P`), the effective record only
 extends to the read (`seeded_effective_record_mono_at`), and the read is the effective record
 (`seeded_ready_read_record_at`). -/
-theorem continued_include_at [sp.toParams.fg.StockRule]
+theorem continued_include_at
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) (hcv : ChainConvictedBelow tr H) {T : Time} {r σ : Nat}
+    (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
     (hseed : HandoverSeed tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)) {t₁ b : Time}
       (hTb : T ≤ b)
-    (hsvc : Healing.Growing.ACResetService tr H g ΔF) (hB : SleepyBoundsFrom tr H r b)
+    (hsvc : Healing.Growing.ACResetService tr H g ΔF) (hfail : FaultyFail tr H b)
+    (hagree : CertsAgree tr H b) (hB : SleepyBoundsFrom tr H r b)
     (hinv : SeededInvariant tr H g r (r + sp.k - 1) t₁ b)
     (hdt₁ : sp.ts (r + sp.k : Nat) ≤ t₁) {τ : Time}
     {P : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -118,7 +119,7 @@ theorem continued_include_at [sp.toParams.fg.StockRule]
     (hKB : CommitteeBoundsFrom tr H K r b) :
     Anc (tr.HonestBlocksAt H) P (Regimes.readAfter tr y j t) := by
   have hS : SeededRun tr H proposer dg g ΔF T r σ t₁ b K (cm := cm) (βK := βK) (ini := ini) :=
-    ⟨hrun, hnc, hseed, hsvc, hB, hinv, hcv, hTb, hdt₁, hK, hKB⟩
+    ⟨hrun, hnc, hseed, hsvc, hfail, hagree, hinv, hTb, hdt₁, hK, hKB⟩
   have hΔ := sp.toParams.hΔ
   have hk := sp.two_le_k
   obtain ⟨pp, kP, -, hph, hPa, hkP⟩ := hP
@@ -249,17 +250,17 @@ with progress from the healthy readiness `ready ≤ query`: some proposal releas
 by a key ready then is in every ready read at the deadline. The proposal of the progress window's
 slot (`sleepy_query_producer_at`) is after the query, so of a slot `≥ r + k + 1`, and included
 at the deadline (`continued_include_at`); its payload projection is the engine obligation. -/
-theorem continued_proposal_live_at [S.Stock]
+theorem continued_proposal_live_at
     (Q : ConfirmedQueryAt S A V)
     {ΔF T : Time}
     {r σ : Nat}
-    (hcv : Compose.Growing.ChainConvictedBelow Q.trace Q.keys)
     (hseed : Compose.Growing.HandoverSeed Q.trace Q.keys
       (runProposer S Q.run.2 Q.hn)
       (digestOf S Q.run.2) Q.gst ΔF T r σ
         (cm := runCommittee S Q.run.2 Q.hn)
         (βK := (K S A).params.βK)) (hTb : T ≤ Q.deadline) {t₁ : Time}
     (hsvc : Healing.Growing.ACResetService Q.trace Q.keys Q.gst ΔF)
+    (hfail : FaultyFail Q.trace Q.keys Q.deadline) (hagree : CertsAgree Q.trace Q.keys Q.deadline)
     (hB : Compose.Growing.SleepyBoundsFrom Q.trace Q.keys r Q.deadline)
     (hKB : Compose.Growing.CommitteeBoundsFrom Q.trace Q.keys (voteK S Q.run.2) r Q.deadline)
     (hinv : Compose.Growing.SeededInvariant Q.trace Q.keys Q.gst r (r + Q.params.k - 1) t₁
@@ -290,7 +291,7 @@ theorem continued_proposal_live_at [S.Stock]
     have := (AC.ts_lt_iff Q.params).1 hlt
     exact (AC.ts_le_iff Q.params).2 (by push_cast at this ⊢; omega)
   refine confirmed_payload_projection_at S A V Q h0 P fun y j hy hj => ?_
-  exact Compose.Growing.continued_include_at hrun hnc hcv hseed hTb hsvc hB hinv hdt₁
+  exact Compose.Growing.continued_include_at hrun hnc hseed hTb hsvc hfail hagree hB hinv hdt₁
     ⟨P.block.proposer, P.cut, confirmed_ready_mono_at S A V Q hd P.ready,
       hh, P.proposal,
       rfl⟩

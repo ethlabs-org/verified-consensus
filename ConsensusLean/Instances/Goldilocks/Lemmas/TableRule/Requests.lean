@@ -44,6 +44,13 @@ def Requested (K : Advert) (N : Host F (pubOf E)) (rho : Run F E) (i : K.Idx) (g
     t' ≤ rho.horizon → ∀ v, rho.point.Ready (delays rho K.params.catchUp) v t' →
       x ∈ requests (finalChain (nodeAt N rho v ((reads rho).endCut t')))
 
+theorem requested_iff {i : K.Idx} {gst : Time} : Requested K N rho i gst ↔
+    ∀ x t t', rho.point.SubmittedToSome x t →
+      (Valset.Request.decode (Fintype.card V) x).isSome →
+      max t (healFrom K rho .final i gst) + E.ΔAC + delays rho (K.params.latency .final i) ≤ t' →
+      t' ≤ rho.horizon → ∀ v, rho.point.Ready (delays rho K.params.catchUp) v t' →
+        x ∈ requests (finalChain (nodeAt N rho v ((reads rho).endCut t'))) := Iff.rfl
+
 omit [DecidableEq V] in
 private theorem late_nonneg {t h t' : Time} (n : Nat) (h0 : 0 ≤ t)
     (hle : max t h + E.ΔAC + delays rho n ≤ t') : 0 ≤ t' := by

@@ -25,7 +25,7 @@ strictly before the bound), horizon `40`:
   - sleepy: everyone awake, the synchronous canonical run; the progress
     requirement holds with a window inside the horizon (`ProgressActive`),
     liveness is active
-    (transaction `42` submitted to `key 1` at `0`, read by `key 2`), and the
+    (transaction `0` submitted to `key 1` at `0`, read by `key 2`), and the
     transaction reaches `key 2` by network relay, never by submission;
   - healthy at GST `5`: everyone awake (the fixed healthy set is all the
     honest validators), a log with **no receipt before `5`**, progress from
@@ -213,7 +213,7 @@ theorem positive_controls (cap : Capability) :
   have hL0 := progLen_nonneg' cap
   have hlat : (ctrlK.params.latency cap k1 : Time) * 2 = 2 := by cases cap <;> rfl
   constructor
-  · obtain ⟨rho, hpt, hw, hs, hp, hpa, ht⟩ :=
+  · obtain ⟨rho, hpt, -, hw, hs, hp, hpa, ht⟩ :=
       sleepy_witness (F := ctrlFamily) key5 card5 two_pos 40 ctrlK_admissible
         ctrl_room (by norm_num) ctrlK_progressFits cap k1
         (by rw [hlat]; linarith)
@@ -225,7 +225,7 @@ theorem positive_controls (cap : Capability) :
   · have hheal : max (5 : Time) 0 + (ctrlK.params.heal cap k1 : Time) * 2 = 7 := by
       cases cap <;> rfl
     have hrdy : max (5 : Time) 0 + (ctrlK.params.catchUp : Time) * 2 + 1 = 8 := by decide
-    obtain ⟨rho, hpt, hw, he, hH, hp, hpa, ht, hsa⟩ :=
+    obtain ⟨rho, hpt, -, hw, he, hH, hp, hpa, ht, hsa⟩ :=
       healthy_witness (F := ctrlFamily) key5 card5 two_pos 40 ctrlK_admissible
         ctrl_room (by norm_num) ctrlK_progressFits cap k1 5
         (by rw [hheal, hlat]; norm_num) (by rw [hheal]; norm_num)
@@ -271,7 +271,7 @@ theorem outage_control :
       (S.pt r).HonestAt (kv key5 card5 2 (by decide)) 0 ∧
       (∀ t, (S.pt r).env.awake (kv key5 card5 2 (by decide)) t = false) ∧
       ((S.pt r).faultyAt 0).Nonempty := by
-  obtain ⟨rho, hpt, hw, ho, hoa⟩ :=
+  obtain ⟨rho, hpt, -, hw, ho, hoa⟩ :=
     outage_witness (F := ctrlFamily) key5 card5 two_pos 40 ctrlK_admissible
       ctrl_room (by norm_num) (T := 2) (b₀ := 6) (b₁ := 8)
       ⟨by norm_num, by decide, by norm_num, by decide⟩ (by norm_num) (by norm_num) (by decide)

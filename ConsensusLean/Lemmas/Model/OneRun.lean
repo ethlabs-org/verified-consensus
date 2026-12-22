@@ -180,7 +180,7 @@ theorem Correct.with_excuses (h : Correct L K) {rho : Run F E} (hs : rho.Structu
       (rho.executionValid_iff_structuralValid.2 ⟨hs, hb.1, hb.2.1, hb.2.2⟩))
 
 /-- The system's log is eager exactly when the run's is. -/
-private theorem eager_iff (rho : Run F E) (g : Time) :
+theorem sysOf_eagerFrom_iff (rho : Run F E) (g : Time) :
     ((sysOf O F V).log ⟨E, rho⟩).EagerFrom ((sysOf O F V).pt ⟨E, rho⟩) g ↔
       rho.log.EagerFrom rho.point g := by
   refine ⟨fun h => ⟨?_, ?_, h.txs⟩, sysOf_eagerFrom rho⟩
@@ -216,11 +216,12 @@ theorem occurs_of_realizable (hL : L.Observes)
     obtain ⟨⟨E, rho⟩, ⟨⟨hv, hc, hst⟩, ha⟩, ⟨he, hs, hp, ht⟩, hg⟩ :=
       h.healthy cap i Δ g h₁ h₂
     exact ⟨E, rho, ⟨ha, hv, hc⟩, hst,
-      ⟨(eager_iff rho g).1 he, (healthy_iff hL rho g).1 hs, hp⟩, ht, hg⟩
+      ⟨(sysOf_eagerFrom_iff rho g).1 he, (healthy_iff hL rho g).1 hs, hp⟩, ht, hg⟩
   healthyGrowth cap i Δ g h₁ h₂ := by
     obtain ⟨⟨E, rho⟩, hv, hc, ha, ⟨he, hs, hp, -⟩, hg⟩ :=
       h.healthyGrowth cap i Δ g h₁ h₂
-    exact ⟨E, rho, ⟨ha, hv, hc⟩, ⟨(eager_iff rho g).1 he, (healthy_iff hL rho g).1 hs, hp⟩, hg⟩
+    exact ⟨E, rho, ⟨ha, hv, hc⟩,
+      ⟨(sysOf_eagerFrom_iff rho g).1 he, (healthy_iff hL rho g).1 hs, hp⟩, hg⟩
   outage Δ k h₁ := by
     obtain ⟨⟨E, rho⟩, T, b₀, b₁, ⟨⟨hv, hc, hst⟩, ha⟩, ho, hact, hk⟩ := h.outage Δ k h₁
     subst ha
@@ -250,12 +251,12 @@ theorem realizable_of_occurs (hL : L.Observes) (h : Occurs L K (regimes L K) V) 
     obtain ⟨E, rho, ⟨ha, hv, hc⟩, hst, ⟨he, hs, hp⟩, ht, hg⟩ :=
       h.healthy cap i Δ g h₁ h₂
     exact ⟨⟨E, rho⟩, ⟨⟨hv, hc, hst⟩, ha⟩,
-      ⟨(eager_iff rho g).2 he, (healthy_iff hL rho g).2 hs, hp, ht⟩, hg⟩
+      ⟨(sysOf_eagerFrom_iff rho g).2 he, (healthy_iff hL rho g).2 hs, hp, ht⟩, hg⟩
   healthyGrowth cap i Δ g h₁ h₂ := by
     obtain ⟨E, rho, ⟨ha, hv, hc⟩, ⟨he, hs, hp⟩, hg⟩ :=
       h.healthyGrowth cap i Δ g h₁ h₂
     exact ⟨⟨E, rho⟩, hv, hc, ha,
-      ⟨(eager_iff rho g).2 he, (healthy_iff hL rho g).2 hs, hp, hg.txLiveActive⟩, hg⟩
+      ⟨(sysOf_eagerFrom_iff rho g).2 he, (healthy_iff hL rho g).2 hs, hp, hg.txLiveActive⟩, hg⟩
   outage Δ k h₁ := by
     obtain ⟨E, rho, T, b₀, b₁, ⟨ha, hv, hc⟩, hst, ho, hk, hact⟩ := h.outage Δ k h₁
     subst ha

@@ -21,15 +21,11 @@ public section
 /-! # Regime transport at the canonical run map
 
 `goldilocks_regimeTransport`: at the local data equations and the endpoint contract `K S A`, the
-canonical run map transports the three regime rows.
+canonical run map transports the two regime rows.
 
 * **sleepy**: the finite sleepy service from `SyncUntil` (`sleepyServiceBefore_of_syncUntil_at`),
   read as the AC-owned retained-evidence service of the local supplier, and the slot counts at
   the look-ahead `5Δ` (`sleepy_faultBoundAt`);
-* **healthy**: the generic `Service` from partial synchrony (`healthy_preparation_service_at`)
-  at the release hold `releaseGap·Δ_AC` of the setup's release schedule,
-  full participation (`healthy_preparation_awake_at`), the population bound through the
-  validator map, and the committee bound (`committeeFaultsUpTo_of_healthyOn`);
 * **ready**: engine readiness at a cut is a ready read at its mapped cut.
 -/
 
@@ -40,8 +36,7 @@ open Consensus.Model (pubOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V]
 
-/-- The regime rows of the canonical run map at the local data equations and `K S A`, at the
-release hold `A.releaseGap·Δ_AC`. -/
+/-- The regime rows of the canonical run map at the local data equations and `K S A`. -/
 theorem goldilocks_regimeTransport (S : Setup) (A : ContractAssumptions S) {E : Env V}
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid)
@@ -50,15 +45,14 @@ theorem goldilocks_regimeTransport (S : Setup) (A : ContractAssumptions S) {E : 
     {sign : Fin (S.params (pubOf E) hn).n → Time → Bool} {G : Nat}
     {Rg : Nat} (hC : GoldilocksLocalData (S.params (pubOf E) hn) C sign G Rg)
     (hsg : (fun v => v.val) = (goldilocksRunMap S rho hn hv).signer) :
-    RegimeTransport (goldilocksRunMap S rho hn hv) (K S A) (hsg ▸ C)
-      ((A.releaseGap : Time) * E.ΔAC) := by
+    RegimeTransport (goldilocksRunMap S rho hn hv) (K S A) (hsg ▸ C) := by
   classical
   obtain ⟨es, el⟩ := Generic.ACCorrectLocal.cast_signer hsg C
     (fun _ C' => C'.served = C.served ∧ C'.look = C.look) ⟨rfl, rfl⟩
   obtain ⟨-, -, -, hl, -, -, -, -, -, -, -, -, -, hserved⟩ := hC
   have hrun := simTraceAt_goldilocksRun S rho hn hv
   have hΔ := (S.params (pubOf E) hn).toParams.hΔ
-  refine ⟨?_, ?_, ?_⟩
+  refine ⟨?_, ?_⟩
   · -- sleepy
     intro hv' hc hs
     have hd : Regimes.catchUp (S.params (pubOf E) hn) ≤ (Sys (goldilocks S) V).cDur (K S A)
@@ -106,20 +100,6 @@ theorem goldilocks_regimeTransport (S : Setup) (A : ContractAssumptions S) {E : 
         linarith
       rw [el, hl]
       exact Growing.sleepy_faultBoundAt S rho hn hv' le_rfl hhalf ht0 ht0 hsd
-  · -- healthy
-    intro hv' hc g hh
-    obtain ⟨hnet, hon, hslow, hcom⟩ := hh
-    have hs := Obligations.Growing.healthy_preparation_service_at (S := S) ⟨E, rho⟩ hn hv' hc
-      le_rfl hnet (Obligations.Growing.signed_row_service_psync_at S rho hn hv'
-        (releaseGapAt_of_assumptions A (pubOf E) hn) (slowDur_pos (K S A) E)
-        ((Model.sysOf_slowWithin_iff _ _ _).mp hslow))
-      (fun _ v t h₁ h₂ h₃ => hon.2 v t h₁ h₂ h₃)
-      (add_pos_of_pos_of_nonneg (slowDur_pos _ _) (mul_nonneg (Nat.cast_nonneg _) E.ΔAC_pos.le))
-      (le_add_of_nonneg_left (slowDur_pos _ _).le)
-    let M := goldilocksRunMap S rho hn hv
-    refine ⟨?_, fun y t hgt htb hy => M.healthy_awake_at le_rfl hon y t hy hgt htb,
-      fun _ _ hdb => M.healthy_population_at le_rfl hon hdb, M.committeeFaultsUpTo hcom⟩
-    simpa only [M, goldilocksRunMap_trace, goldilocksRunMap_honest, add_zero] using hs.toService
   · -- ready
     exact fun _ _ _ hi hr => (goldilocksRunMap S rho hn hv).readyReadAtCut hv hi hr
 

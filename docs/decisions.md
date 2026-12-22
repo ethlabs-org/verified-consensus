@@ -422,9 +422,9 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   selected from GST onward, charging faults at the horizon. Correctness statements are parameterized; instances
   supply their concrete fractions. Full-selection healthy equivalence takes β ≤ βK explicitly:
   it makes the population bound imply the committee bound at full selection, but is not an admissibility
-  restriction. The standard and Goldilocks values β = ⅓ and βK = ½ satisfy it. The healthy generic
-  reductions separately require `HealthyBetaFit` (β ≤ ⅓) and `CommitteeHalfFit` (βK ≤ ½), discharged
-  by the instance. Population thresholds serve population claims; committee bounds serve committee-counted claims.
+  restriction. The standard and Goldilocks values β = ⅓ and βK = ½ satisfy it. The proofs of the
+  healthy claims take the facts about the quorum rule (`HealthyFacts`) and `CommitteeHalfFit` (βK ≤ ½); a fixed
+  validator set derives the facts from β ≤ ⅓. Population thresholds serve population claims; committee bounds serve committee-counted claims.
 - **Faults of a changing set are charged while a table is in use** (`TableRule/Statement`). A table is charged with
   the validators faulty at the moment an honest node is the first to accept a block that it tests, and at no other
   moment. A charge at the end of the run would count every validator that ever exited, because every honest node once

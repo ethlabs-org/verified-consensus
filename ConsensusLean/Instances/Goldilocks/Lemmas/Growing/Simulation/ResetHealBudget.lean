@@ -12,7 +12,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SignGap
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Frontier.QueryCover
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.HealthyRunStock
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.HealthyFacts
 
 public section
 
@@ -36,7 +36,7 @@ variable {V : Type} [Fintype V] [DecidableEq V]
 /-- **The reset-heal budget at the advertised contract**, at any vote binding: the reset of the
 healthy preparation, its drain slot, and the honest opening of the preparation's repair
 schedule. -/
-theorem goldilocks_resetHealBudgetSupply (S : Setup) [S.Stock] (A : ContractAssumptions S)
+theorem goldilocks_resetHealBudgetSupply (S : Setup) (A : ContractAssumptions S)
     {E : Env V}
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid)
@@ -54,7 +54,6 @@ theorem goldilocks_resetHealBudgetSupply (S : Setup) [S.Stock] (A : ContractAssu
   have hm := hC.margin
   intro hv' hnc cap idx gst hcap hH hp hhb
   rw [goldilocksRunMap_trace, goldilocksRunMap_honest, goldilocksRunMap_proposer]
-  obtain ⟨hps, hon, hΔF, hcom⟩ := hH
   let sp := S.params (pubOf E) hn
   let Q : HealthyPreparationQueryAt S A V :=
     { run := ⟨E, rho⟩
@@ -67,10 +66,7 @@ theorem goldilocks_resetHealBudgetSupply (S : Setup) [S.Stock] (A : ContractAssu
       valid := hv'
       noCollision := hnc
       bound_le := le_rfl
-      healthy := .of_healthyOn (S := S) (run := ⟨E, rho⟩)
-        (by rw [goldilocksContract_params_eq]; norm_num [Params.standard])
-        hn hv' le_rfl hps hon hΔF hcom
-      count := hon }
+      healthy := healthyFacts_iff.1 hH }
   have hΔ : 0 < sp.Δ := sp.toParams.hΔ
   have hheal0 : 0 ≤ Q.heal := by
     change 0 ≤ max gst 0 + ((K S A).params.heal cap idx : Time) * E.ΔAC

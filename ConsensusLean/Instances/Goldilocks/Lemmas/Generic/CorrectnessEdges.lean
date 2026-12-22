@@ -7,31 +7,28 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.C
 
 public section
 
-/-! # Open correctness assembly edges
+/-! # The suppliers of a run
 
-All edges are admission-free proposition definitions. Nothing here is supplied as evidence to a
-definition, instance, type witness or compiled endpoint. The capstone `meetsObligations_of_local`
-is proved from the claim reductions in `ClaimReductionEdges` (`meetsObligations_of_local_proof`);
-its local supplier record remains to be supplied per instance.
--/
+`LocalClaimSuppliers` is what a protocol proves about one valid run, for any quorum rule.
+`FixedSetSuppliers` is what a fixed validator set adds: its bounds on the number of faulty
+validators give the facts about the rule. `ClaimReductionEdges` proves the claims from them. -/
 
 namespace Consensus.Goldilocks.Generic
 
 open Shape Blocks
 
-/-- The independent suppliers consumed by the claim reductions, each named once.
-The read-point records are separate local obligations, not fields of `ACCorrectLocal`.
-Outage policy and stored-read context are data parameters, never hidden Prop fields.
-This record supplies neither a compiled protocol run nor any endpoint claim. -/
+/-- What one valid run supplies to the claims, each named once. Nothing here depends on the quorum
+rule or bounds the faulty validators. Outage policy and stored-read context are data parameters. -/
 structure LocalClaimSuppliers {P : Params} {A : NodeAC P} {O : OutputSchema} {Info : Type}
     [DecidableEq Info] [Countable Info] {F : ChainShapeFamily O Info}
     {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     {rho : Model.Run (compiled F) E} {payload : A.Blk → Set Nat}
     (M : RunMap rho payload) {fgHold : Time} (C : ACCorrectLocal A M.signer fgHold)
     (K : Contract ProgressReq)
-    (D : OutagePolicy M) (R : StoredReadContext M) (events : SleepyLayer1.Data A) : Prop where
-  /-- Regime transport at some release hold. -/
-  regime : ∃ hold, RegimeTransport M K C hold
+    (D : OutagePolicy M) (R : StoredReadContext M) : Prop where
+  /-- The map's trace is a run of the protocol. -/
+  run : GrowingRunTransport M C.run
+  regime : RegimeTransport M K C
   /-- Output validity on valid executions, without a readiness or regime premise. -/
   outputValidity : OutputValidityEdge M
   reads : ReadRepresentation M
@@ -41,12 +38,8 @@ structure LocalClaimSuppliers {P : Params} {A : NodeAC P} {O : OutputSchema} {In
   coherent : ¬ rho.HashCollision → Coherent (M.trace.HonestBlocksAt M.honest)
   engineRead : EngineReadPoint M
   localRead : LocalReadPoint C
-  sleepyProposal : SleepyLayer1.ProposalCoverage M C events
-  eventSafety : SleepyLayer1.EventSafety M C events
-  outputProvenance : SleepyLayer1.OutputProvenance C events
-  extension : SleepyLayer1.Extension M C events
-  sourceProvenance : SleepyLayer1.SourceProvenance C events
-  populationQuorum : PopulationQuorumSupply M K
+  sleepyProposal : SleepyLayer1.ProposalCoverage M C
+  sleepyRead : SleepyLayer1.ReadSafety M C
   sleepyWindows : SleepyWindowSupply M K C
   healthyRead : HealthyReadPoint C
   outageRead : OutageReadPoint C
@@ -57,8 +50,6 @@ structure LocalClaimSuppliers {P : Params} {A : NodeAC P} {O : OutputSchema} {In
     ((K.params.slowDelay : Time) * E.ΔAC + fgHold)
   finalWindow : FinalWindowSupply M K C.catchUp C.hold
   finalReads : FinalReadTransport M C ((K.params.slowDelay : Time) * E.ΔAC + fgHold)
-  accountability : ActualReadAccountability M C.run
-  accountableFraction : AccountableFractionFit P K
   outage : OutageTransport M D K
   recovery : OutageRecoveryBinding M K C
   outageService : OutageServiceSupply M K C
@@ -67,6 +58,21 @@ structure LocalClaimSuppliers {P : Params} {A : NodeAC P} {O : OutputSchema} {In
   resetBudget : ResetHealBudgetSupply M K C
   storedRead : StoredReadTransport M R
   healedAncestry : HealedReadAncestry M K R
+
+/-- What a fixed validator set adds on one run: the facts about the quorum rule that its regimes
+give, and accountability by number of validators. -/
+structure FixedSetSuppliers {P : Params} {A : NodeAC P} {O : OutputSchema} {Info : Type}
+    [DecidableEq Info] [Countable Info] {F : ChainShapeFamily O Info}
+    {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
+    {rho : Model.Run (compiled F) E} {payload : A.Blk → Set Nat}
+    (M : RunMap rho payload) {fgHold : Time} (C : ACCorrectLocal A M.signer fgHold)
+    (K : Contract ProgressReq) : Prop where
+  healthy : ∀ gst, (Sys F V).Healthy (shapeProgress F V).toExternal K gst ⟨E, rho⟩ →
+    HealthyFacts M K gst
+  sleepy : SleepyFaultyFail M K
+  outage : OutageFaultyFail M K
+  accountability : ActualReadAccountability M C.run
+  accountableFraction : AccountableFractionFit P K
 
 /-- Every claim is vacuous without validators: reads have a validator argument, and
 proposal liveness requires an existing ready reader. No regime or excuse is used. -/
@@ -87,64 +93,6 @@ theorem shapeClaimsAt_of_isEmpty {O : OutputSchema} {Info : Type}
   healedSafe := fun _ _ _ _ _ _ _ _ _ =>
     Or.inl ⟨fun u => (h.false u).elim, fun v => (h.false v).elim⟩
   persists := fun _ _ _ _ _ _ _ _ => Or.inl (fun v => (h.false v).elim)
-
-/-- Assembly from local correctness and its engine suppliers, proved by
-`meetsObligations_of_local_proof` (`Lemmas/Generic/ClaimReductionEdges`).
-The proof uses OutputValidAlways (with OutputValidityEdge), NestedChainsAlways,
-FinalChainsAlways and the six regime/accountability reductions in ClaimReductionEdges,
-then holds_of_forall_public and holdsAlways_of_forall_public. Those reductions are the
-proof route, not premises. Requirements and genesis roots come from the binding's
-run_transport and the AC run laws. No ShapeClaims or compiled-run premise is admitted.
-The five non-claim obligations (with the idle slashing guard, `GuardIdleAlways`), HealthyBetaFit
-and CommitteeHalfFit remain independent inputs.
-The parameters use the stock quorum rule.
-Local AC parameters require a positive population. Empty validator types need no binding:
-their reader/proposer claims are vacuous; the conclusion still covers every finite type. -/
-def meetsObligations_of_local {O : OutputSchema} {Info : Type}
-    [DecidableEq Info] [Countable Info] (F : ChainShapeFamily O Info)
-    (K : Contract ProgressReq) : Prop :=
-  ∀ (P : {pub : Model.Public // 1 ≤ pub.n} → Params) [∀ pub, (P pub).fg.StockRule]
-    (A : ∀ pub, NodeAC (P pub)) (sg : ∀ pub, (A pub).Msg → Fin (P pub).n)
-    {fgHold : {pub : Model.Public // 1 ≤ pub.n} → Time}
-    (C : ∀ pub, ACCorrectLocal (A pub) (sg pub) (fgHold pub))
-    (events : ∀ pub, SleepyLayer1.Data (A pub))
-    (B : ∀ (V : Type) [Fintype V] [DecidableEq V] pub,
-      EngineBinding (F := F) (V := V) pub.val (C pub).payload (sg pub) (C pub).run)
-    (D : ∀ (V : Type) [Fintype V] [DecidableEq V] pub E hE rho hv,
-      OutagePolicy ((B V pub).map E hE rho hv))
-    (R : ∀ (V : Type) [Fintype V] [DecidableEq V] pub E hE rho hv,
-      StoredReadContext ((B V pub).map E hE rho hv)),
-    (∀ (V : Type) [Fintype V] [DecidableEq V] pub E hE rho hv,
-      LocalClaimSuppliers ((B V pub).map E hE rho hv)
-        ((B V pub).signer_eq E hE rho hv ▸ C pub) K
-        (D V pub E hE rho hv) (R V pub E hE rho hv) (events pub)) →
-    K.params.Admissible → O.Serves → ProgressFits K F → ProgressTolerant O K →
-    GuardIdleAlways F → HealthyBetaFit K → CommitteeHalfFit K → ShapeObligations F K
-
-
-/-- The capstone contract, read through its suppliers and fits. -/
-theorem meetsObligations_of_local_iff {O : OutputSchema} {Info : Type}
-    [DecidableEq Info] [Countable Info] (F : ChainShapeFamily O Info)
-    (K : Contract ProgressReq) :
-    meetsObligations_of_local F K ↔
-    ∀ (P : {pub : Model.Public // 1 ≤ pub.n} → Params) [∀ pub, (P pub).fg.StockRule]
-      (A : ∀ pub, NodeAC (P pub)) (sg : ∀ pub, (A pub).Msg → Fin (P pub).n)
-      {fgHold : {pub : Model.Public // 1 ≤ pub.n} → Time}
-    (C : ∀ pub, ACCorrectLocal (A pub) (sg pub) (fgHold pub))
-      (events : ∀ pub, SleepyLayer1.Data (A pub))
-      (B : ∀ (V : Type) [Fintype V] [DecidableEq V] pub,
-        EngineBinding (F := F) (V := V) pub.val (C pub).payload (sg pub) (C pub).run)
-      (D : ∀ (V : Type) [Fintype V] [DecidableEq V] pub E hE rho hv,
-        OutagePolicy ((B V pub).map E hE rho hv))
-      (R : ∀ (V : Type) [Fintype V] [DecidableEq V] pub E hE rho hv,
-        StoredReadContext ((B V pub).map E hE rho hv)),
-      (∀ (V : Type) [Fintype V] [DecidableEq V] pub E hE rho hv,
-        LocalClaimSuppliers ((B V pub).map E hE rho hv)
-          ((B V pub).signer_eq E hE rho hv ▸ C pub) K
-          (D V pub E hE rho hv) (R V pub E hE rho hv) (events pub)) →
-      K.params.Admissible → O.Serves → ProgressFits K F → ProgressTolerant O K →
-      GuardIdleAlways F → HealthyBetaFit K → CommitteeHalfFit K → ShapeObligations F K :=
-  by exact Iff.rfl
 
 /-- A property of local suppliers over every signer survives transporting a supplier along a
 signer equality. In particular, every field whose type does not mention the signer is unchanged:

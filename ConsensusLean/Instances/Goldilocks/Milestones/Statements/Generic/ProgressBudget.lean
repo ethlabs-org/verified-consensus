@@ -23,10 +23,6 @@ variable {P : Params} {A : NodeAC P} {O : OutputSchema} {Info : Type}
   {F : ChainShapeFamily O Info} {V : Type} [Fintype V] [DecidableEq V]
   {E : Env V} {rho : Model.Run (compiled F) E} {payload : A.Blk → Set Nat}
 
-/-- The population FG needs a fault fraction at most a third; committee counts
-use the separate contract fraction `βK`. -/
-def HealthyBetaFit (K : Contract ProgressReq) : Prop := K.params.β ≤ 1 / 3
-
 /-- The committee reduction uses a fault fraction at most a half. This is an
 instance fit, not a restriction on admissible correctness contracts. -/
 def CommitteeHalfFit (K : Contract ProgressReq) : Prop := K.params.βK ≤ 1 / 2
@@ -69,7 +65,7 @@ actual acceptance, chaining and height evidence. No gap or latency is enlarged h
 def FinalWindowSupply (M : RunMap rho payload) (K : Contract ProgressReq)
     (catchUp hold : Time) : Prop :=
   rho.ExecutionValid → ¬ rho.HashCollision → ∀ idx g t,
-    (Sys F V).Healthy (shapeProgress F V).toExternal K g ⟨E, rho⟩ →
+    HealthyFacts M K g →
     (Sys F V).prog (shapeProgress F V) K .final idx ((Sys F V).ready K g ⟨E, rho⟩)
       rho.horizon ⟨E, rho⟩ →
     (Sys F V).heal K .final idx g ⟨E, rho⟩ ≤ t →
