@@ -441,6 +441,32 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   restriction. The standard and Goldilocks values β = ⅓ and βK = ½ satisfy it. The proofs of the
   healthy claims take the facts about the quorum rule (`HealthyFacts`) and `CommitteeHalfFit` (βK ≤ ½); a fixed
   validator set derives the facts from β ≤ ⅓. Population thresholds serve population claims; committee bounds serve committee-counted claims.
+- **Faults of a changing set are charged while a table is in use** (`TableRule/Statement`). A table is charged with
+  the validators faulty at the moment an honest node is the first to accept a block that it tests, and at no other
+  moment. A charge at the end of the run would count every validator that ever exited, because every honest node once
+  had the genesis table at its head.
+- **Weak subjectivity is a premise next to the changing-set statement** (`TableRule/Checkpoint`), for one public period
+  `W`; the execution model and the static statement do not mention it. It says that the finalized block of a node that
+  is the first to accept a block is not strictly behind what an honest node had finalized `W` earlier. With less than
+  `β` of faults in the active set, and in what left it less than `W` ago, it implies the bound above
+  (`faultsBelow_of_active`). The run that it excludes: all genesis validators are replaced and exit, their exits are
+  applied by all tables of a finalized block, and they turn faulty more than `W` later. A node that still has genesis
+  finalized, because it was offline or cut off, is shown a fork that they sign from genesis on. It accepts the fork and
+  finalizes it. A fixed set has no such run: a fork needs a third of the same validators to be faulty, which its bound
+  excludes until the end of the run.
+- **The model has no operation that starts a node from a checkpoint**, to keep the generic core small. A syncing node
+  that first receives the chain up to a block whose state finalizes its checkpoint is covered. (The chain up to the
+  checkpoint alone is not enough: a block never finalizes itself.) Runs in which it gets another new block before that
+  are excluded, not proved safe, even if that block is harmless.
+- **A table is charged at every first acceptance, not only at blocks that seem to matter.** Charging only blocks with a
+  passing test or an honest proposer was considered, so that a harmless block given to a syncing node would not end the
+  claims. It does not close the gap. A faulty proposer can publish an old block of its own again under a new root, with
+  the same honest votes. The copy passes the same test (`twin_passes`, `ConsensusLeanTest/Valset/Mechanisms`), repeats
+  what everyone finalized, and still charges the old tables. Charging a test only if faulty votes decide it fails too:
+  exited validators can add their votes to the same harmless target. Either charge would only weaken an assumption, so
+  it can be added later, at the price of one more trusted definition.
+- **Exited validators and the available chain.** They must stay awake while honest, and they count in any committee
+  that selects them, with the faults at the end of the run, because the available chain keeps its own committee.
 - **Node-level regime rows.** The node-level rows R.1, R.2, R.7 and R.8 (`Milestones/Statements/Regimes/{Sleepy,
   Always}`) are proved milestones, and the obligations proof uses their definitions. The node-level rows R.3–R.6
   (healed, final, outage, weak continuation) are not stated: R.3–R.5 correspond to the generic rows `healedSafe`,

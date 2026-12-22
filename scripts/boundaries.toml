@@ -4244,7 +4244,9 @@ trusted = true
 modules = ["Solution"]
 exclude = ["ConsensusLean.Instances.Goldilocks.TableRule",
            "ConsensusLean.Instances.Goldilocks.DynastyRule",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule"]
+           "ConsensusLean.Instances.Goldilocks.Lemmas.TableRule",
+           "ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule",
+           "ConsensusLean.Instances.Goldilocks.Proofs.DynastyRule"]
 
 # The static Goldilocks surface and the trusted layers never read ePBS (which reads them).
 [[independence]]
@@ -4267,7 +4269,8 @@ solution_module = "Solution"
 statements_module = "ConsensusLean.Statements.Review"
 milestone_statements_modules = ["ConsensusLean.Instances.Goldilocks.Statements.Obligations",
                                 "ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct"]
-proved_milestone_modules = ["ConsensusLean.ProtocolBlocks.Proofs.FGSafety.Main",
+proved_milestone_modules = ["ConsensusLean.Instances.Goldilocks.Proofs.DynastyRule.Main",
+                             "ConsensusLean.ProtocolBlocks.Proofs.FGSafety.Main",
                              "ConsensusLean.Instances.Goldilocks.Proofs.Growing.AC.Main",
                              "ConsensusLean.ProtocolBlocks.Proofs.FGStore.Main",
                              "ConsensusLean.Instances.Goldilocks.Proofs.ACBase.Main",

@@ -68,8 +68,8 @@ roots, its import closure is `Statements/Protocol`, `Statements/NetService`, `Sp
 ePBS Spec, all protected.
 
 Goldilocks with a changing validator set is protected but **not certified**: no Challenge root reaches it. Its
-headline `GoldilocksDynastyCorrect` (`Instances/Goldilocks/DynastyRule/Headline.lean`) is a statement
-without a proof here. A reviewer
+headline `GoldilocksDynastyCorrect` (`Instances/Goldilocks/DynastyRule/Headline.lean`) is proved and gated like the
+other proved milestones (`proved_milestone_modules`, `ConsensusLeanTest/MilestoneAxioms.lean`). A reviewer
 certifying static Goldilocks or ePBS reads none of its files.
 
 **Reading the protected files.** The trusted layers have their order in `docs/definition.md`. For the protected
@@ -81,7 +81,7 @@ files, read each surface on its own, in this order:
 2. EpbsGoldilocks (certified; it reuses the Goldilocks node Spec of step 1, so a change there also reaches it):
    `Instances/EpbsGoldilocks/Spec/{CallLog,Ballots,AC,ForkChoice,Confirmation,Settlement,Reads,Family}`, then
    `Statements/{Protocol,NetService,Correct}`.
-3. Changing validator sets (stated, not certified): `Instances/Goldilocks/TableRule/{Spec,
+3. Changing validator sets (proved, not certified): `Instances/Goldilocks/TableRule/{Spec,
    Statement,Checkpoint,Host}`, then `Instances/Goldilocks/DynastyRule/{Spec,Headline}`. They read only the
    static files of step 1.
 
