@@ -266,8 +266,6 @@ theorem poll_att_released (v : V)
         (.poll t)) from
         hsel)]
   apply release_free _ _ _ _ hc rfl
-  intro held
-  rfl
 
 omit [DecidableEq V] in
 /-- A released native poll attestation is available to the following duty. -/
