@@ -78,6 +78,76 @@ theorem foldl_processAtt_target_subset (σ : ChainState n) (atts : List (Att n))
       | exact Finset.insert_subset_insert _ h
       | exact h.trans (Finset.subset_insert _ _)
 
+private theorem processAtt_fields (σ : ChainState n) (a : Att n) :
+    (σ.processAtt a).h = σ.h ∧ (σ.processAtt a).Th = σ.Th ∧
+      (σ.processAtt a).pending = σ.pending := by
+  obtain ⟨f, p, t, he⟩ := foldl_processAtt_eq σ [a]
+  simp only [List.foldl_cons, List.foldl_nil] at he
+  simp [he]
+
+/-- A progress bit after counting is old or set by a counted attestation on the entry. -/
+theorem mem_foldl_processAtt_prog {σ : ChainState n} {atts : List (Att n)} {v : Fin n}
+    (h : v ∈ (atts.foldl processAtt σ).prog) :
+    v ∈ σ.prog ∨ ∃ a ∈ atts, a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th := by
+  induction atts generalizing σ with
+  | nil => exact Or.inl h
+  | cons a as ih =>
+    obtain ⟨hh, hT, -⟩ := σ.processAtt_fields a
+    rcases ih h with h | ⟨b, hb, hb'⟩
+    · have : v ∈ σ.prog ∨ (a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th) := by
+        clear ih hh hT
+        unfold processAtt at h
+        dsimp only at h
+        repeat' split at h
+        all_goals simp_all
+        all_goals exact h.elim (fun h => Or.inr h.symm) Or.inl
+      exact this.imp_right fun h => ⟨a, List.mem_cons_self, h⟩
+    · rw [hh, hT] at hb'
+      exact Or.inr ⟨b, List.mem_cons_of_mem _ hb, hb'⟩
+
+/-- A finality bit after counting is old or set by a counted attestation whose finality pair
+is pending at that height. -/
+theorem mem_foldl_processAtt_fin {σ : ChainState n} {atts : List (Att n)} {v : Fin n}
+    {j : Nat} (h : v ∈ (atts.foldl processAtt σ).fin j) :
+    v ∈ σ.fin j ∨ ∃ a ∈ atts, a.val = v ∧ ∃ p ∈ σ.pending, a.fin = some p ∧ p.1 = j := by
+  induction atts generalizing σ with
+  | nil => exact Or.inl h
+  | cons a as ih =>
+    obtain ⟨-, -, hp⟩ := σ.processAtt_fields a
+    rcases ih h with h | ⟨b, hb, hb'⟩
+    · have : v ∈ σ.fin j ∨ (a.val = v ∧ ∃ p ∈ σ.pending, a.fin = some p ∧ p.1 = j) := by
+        clear ih hp
+        unfold processAtt at h
+        dsimp only at h
+        repeat' split at h
+        all_goals simp_all [Function.update_apply]
+        all_goals split_ifs at h <;> aesop
+      exact this.imp_right fun h => ⟨a, List.mem_cons_self, h⟩
+    · rw [hp] at hb'
+      exact Or.inr ⟨b, List.mem_cons_of_mem _ hb, hb'⟩
+
+/-- A target bit after counting is old or set by a counted non-timeout attestation on the
+entry. -/
+theorem mem_foldl_processAtt_target {σ : ChainState n} {atts : List (Att n)}
+    {v : Fin n} (h : v ∈ (atts.foldl processAtt σ).target) :
+    v ∈ σ.target ∨ ∃ a ∈ atts, a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th ∧ a.timeout = false := by
+  induction atts generalizing σ with
+  | nil => exact Or.inl h
+  | cons a as ih =>
+    obtain ⟨f, p, t, he⟩ := ChainState.foldl_processAtt_eq σ [a]
+    have hh : (σ.processAtt a).h = σ.h := by simpa using congrArg ChainState.h he
+    have hT : (σ.processAtt a).Th = σ.Th := by simpa using congrArg ChainState.Th he
+    rcases ih h with h | ⟨b, hb, hb'⟩
+    · have : v ∈ σ.target ∨ (a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th ∧ a.timeout = false) := by
+        clear ih he hh hT
+        unfold processAtt at h
+        dsimp only at h
+        repeat' split at h
+        all_goals aesop
+      exact this.imp_right fun h => ⟨a, List.mem_cons_self, h⟩
+    · rw [hh, hT] at hb'
+      exact Or.inr ⟨b, List.mem_cons_of_mem _ hb, hb'⟩
+
 end ChainState
 
 namespace FGParams
