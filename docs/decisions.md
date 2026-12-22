@@ -931,9 +931,9 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   modules with characterising lemmas would be a large diff for no gain in review surface.
 - **Protocol instance files are trusted.** Every protocol instance's `Spec`, `Statements` and `AsChainShape.lean`
   are in `trusted_paths`, and their layers are `protected`, so check-boundaries.py requires them to be covered.
-  The instances are Goldilocks and EpbsGoldilocks. The dynamic extension's `Dynamic/{Spec,Statements}` and
-  `Instances/Goldilocks/Dynasty/{Spec,AsChainShape,NodeAsChainShape,Statements}` are protected the same way; they are
-  proved, not certified, and no static layer imports them.
+  The instances are Goldilocks and EpbsGoldilocks. The statement about changing validator
+  sets, `Instances/Goldilocks/{TableRule,DynastyRule}`, is protected the same way; it is proved, not certified, and no
+  static layer imports it.
 - **The two delivery classes are protocol-neutral.** The generic model has two delivery bounds, `Env.ΔAC` for
   every message and `Env.ΔFG` for the class `CommLog.fgAtt` (`Protocol.isFGAtt`, default `False`), with the regime
   coefficient `Params.fgDelay`. The second class is a slot for any message kind a protocol delivers under its own

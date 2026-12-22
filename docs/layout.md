@@ -73,9 +73,9 @@ failure kind) runs in check.sh step 2. Today's deviations from the matrix are re
 `[[exception]]` entries, each with its reason. An exception lets the modules under its `from` depend on the modules
 under its `to` (and so on what those reach), never the importers of the `from` modules; none starts in a
 trusted layer, and every `from` and `to` entry, and every (`from`, `to`) pair of an entry, must be used.
-The static reuse API (`[[reuse]]` entries) lists, by exact module name and grouped by area, the static proofs that the
-dynasty proofs may import, and for each area its consumers as module prefixes: a directory of `Lemmas.Dynasty` when at
-least a third of its modules use the area, otherwise the using modules by name. Only modules under an entry's
+The static reuse API (`[[reuse]]` entries; none today) lists, by exact module name and grouped by area, static proofs
+that dynasty modules may import beyond their `allow` rows, and for each area its consumers as module prefixes: a
+directory when at least a third of its modules use the area, otherwise the using modules by name. Only modules under an entry's
 consumers may import its modules (a consumer of one area gets nothing from another); the closure walk stops there as at
 an exception, every listed module and consumer prefix must be used, and a listed module is never trusted, protected or
 already allowed to its consumers.
@@ -229,7 +229,7 @@ and persistence. Use it before interpreting a missing-witness comment as a work 
 the generic tests are grouped by layer and the Goldilocks tests by component.
 
 - `ReviewAxioms`, `ReviewGuard`: statement alpha-equality, completeness and axiom pins. `MilestoneAxioms`: the axiom
-  pins of the other Goldilocks milestones.
+  pins of the other Goldilocks milestones, dynasties included.
 - `Gaps`: the gap dispositions. `Index`: every cited name, checked to exist.
 - `Problem/Properties`: every L0 property has teeth; local accountability (`local_accountability_teeth`).
 - `Problem/Network`: the delivery rule (wakers served strictly before the bound, not instantly), faithfulness, silent runs and truncation.

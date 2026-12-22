@@ -6,7 +6,7 @@
 # `ConsensusLeanTest` (lake test) and the comparator solution `Solution`. Import rules: the [[layer]]
 # matrix below, checked at source level by scripts/check-boundaries.py (its docstring has every rule).
 # Deviations from the plan's matrix are the [[exception]] entries, each with its reason, and the static reuse API
-# ([[reuse]]: per area, the exact static modules the dynasty proofs may import and who may import them).
+# ([[reuse]], none today: per area, the exact static modules that dynasty modules may import, and which ones may).
 
 # Top-level module names that may be imported from outside the project.
 base = ["Init", "Std", "Lean", "Lake", "Mathlib", "Batteries", "Aesop", "Qq", "ProofWidgets",
@@ -68,187 +68,6 @@ separate = true
 root_lists_all = true
 
 # The layer matrix (docs/layout.md). A module is in the layer whose prefix covers it (prefixes never overlap).
-
-[[layer]]
-name = "Instances.Goldilocks.TableRule"
-prefixes = ["ConsensusLean.Instances.Goldilocks.TableRule"]
-expose = true
-protected = true
-surface = "dynasties"
-allow = ["Dynamic.Spec",
-         "Init",
-         "ToMathlib",
-         "Core",
-         "Spec",
-         "Instances.Goldilocks.Spec.Common",
-         "Instances.Goldilocks.Spec.FG",
-         "Instances.Goldilocks.Spec.Frame",
-         "Instances.Goldilocks.Spec.FGStore",
-         "Instances.Goldilocks.Spec.AC",
-         "Instances.Goldilocks.Spec.GoldilocksAC",
-         "Instances.Goldilocks.Spec.Node",
-         "Instances.Goldilocks.Spec.Run",
-         "Instances.Goldilocks.AsChainShape"]
-about = "changing validator sets: mechanisms, the statement on one run, weak subjectivity, the Goldilocks host"
-
-[[layer]]
-name = "Instances.Goldilocks.DynastyRule"
-prefixes = ["ConsensusLean.Instances.Goldilocks.DynastyRule"]
-expose = true
-protected = true
-surface = "dynasties"
-allow = ["Dynamic.Spec",
-         "Init",
-         "ToMathlib",
-         "Core",
-         "Spec",
-         "Statements",
-         "Instances.Goldilocks.Spec.Common",
-         "Instances.Goldilocks.Spec.FG",
-         "Instances.Goldilocks.Spec.Frame",
-         "Instances.Goldilocks.Spec.FGStore",
-         "Instances.Goldilocks.Spec.AC",
-         "Instances.Goldilocks.Spec.GoldilocksAC",
-         "Instances.Goldilocks.Spec.Node",
-         "Instances.Goldilocks.Spec.Run",
-         "Instances.Goldilocks.AsChainShape",
-         "Instances.Goldilocks.Statements.Obligations",
-         "Instances.Goldilocks.TableRule"]
-about = "the mechanism dynasties and the headline of Goldilocks with dynasties"
-
-[[layer]]
-name = "Instances.Goldilocks.Lemmas.DynastyRule"
-prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule"]
-sorry = true
-allow = ["Proofs.RegimesRealizable",
-         "Dynamic.Spec",
-         "Dynamic.Statements",
-         "Instances.Goldilocks.Dynasty.Spec",
-         "Instances.Goldilocks.Dynasty.AsChainShape",
-         "Instances.Goldilocks.Dynasty.Statements",
-         "Instances.Goldilocks.Milestones.Statements.Generic",
-         "Instances.Goldilocks.Lemmas.Generic",
-         "Init",
-         "ToMathlib",
-         "Core",
-         "Spec",
-         "Statements",
-         "Lemmas",
-         "Instances.Goldilocks.Spec.Common",
-         "Instances.Goldilocks.Spec.FG",
-         "Instances.Goldilocks.Spec.Frame",
-         "Instances.Goldilocks.Spec.FGStore",
-         "Instances.Goldilocks.Spec.AC",
-         "Instances.Goldilocks.Spec.GoldilocksAC",
-         "Instances.Goldilocks.Spec.Node",
-         "Instances.Goldilocks.Spec.Run",
-         "Instances.Goldilocks.AsChainShape",
-         "Instances.Goldilocks.Statements.Obligations",
-         "Instances.Goldilocks.Milestones.Spec.Common",
-         "Instances.Goldilocks.Milestones.Spec.FG",
-         "Instances.Goldilocks.Milestones.Spec.Frame",
-         "Instances.Goldilocks.Milestones.Spec.Trace",
-         "Instances.Goldilocks.Milestones.Spec.FGStore",
-         "Instances.Goldilocks.Milestones.Spec.AC",
-         "Instances.Goldilocks.Milestones.Spec.GoldilocksAC",
-         "Instances.Goldilocks.Milestones.Spec.WriteModes",
-         "Instances.Goldilocks.Milestones.Spec.Node",
-         "Instances.Goldilocks.Milestones.Spec.Run",
-         "Instances.Goldilocks.Milestones.Spec.TraceUpTo",
-         "Instances.Goldilocks.Milestones.Statements.AC",
-         "Instances.Goldilocks.Milestones.Statements.FGStore",
-         "Instances.Goldilocks.Milestones.Statements.Compose",
-         "Instances.Goldilocks.Milestones.Statements.ComposeGenericRun",
-         "ProtocolBlocks.Lemmas.AC",
-         "ProtocolBlocks.Lemmas.Common",
-         "ProtocolBlocks.Lemmas.Compose",
-         "ProtocolBlocks.Lemmas.ComposeRun",
-         "ProtocolBlocks.Lemmas.FGChain",
-         "ProtocolBlocks.Lemmas.Schedule",
-         "ProtocolBlocks.Lemmas.HealingFG",
-         "ProtocolBlocks.Lemmas.Arithmetic",
-         "ProtocolBlocks.Lemmas.FinalWindow.Store",
-         "ProtocolBlocks.Lemmas.RunArithmetic",
-         "ProtocolBlocks.Lemmas.FGStore",
-         "ProtocolBlocks.Lemmas.Frame",
-         "ProtocolBlocks.Lemmas.Growing",
-         "ProtocolBlocks.Lemmas.GrowingCompose",
-         "ProtocolBlocks.Milestones.Statements.ComposeAnyAC",
-         "ProtocolBlocks.Milestones.Statements.FG",
-         "ProtocolBlocks.Milestones.Statements.FGStore",
-         "Instances.Goldilocks.Lemmas.Common",
-         "Instances.Goldilocks.Lemmas.FGChain",
-         "Instances.Goldilocks.Lemmas.FGStore",
-         "Instances.Goldilocks.Lemmas.AC",
-         "Instances.Goldilocks.Lemmas.Compose",
-         "Instances.Goldilocks.Lemmas.Healing",
-         "Instances.Goldilocks.Lemmas.Simulation",
-         "Instances.Goldilocks.Lemmas.Obligations",
-         "Instances.Goldilocks.Lemmas.Growing",
-         "ProtocolBlocks.Lemmas.Quorum",
-         "ProtocolBlocks.Milestones.Statements.FGDynasty",
-         "Instances.Goldilocks.Milestones.Statements.Dynasty",
-         "ProtocolBlocks.Lemmas.FGDynasty",
-         "Instances.Goldilocks.Lemmas.Dynasty",
-         "ProtocolBlocks.Lemmas.FGAccountable",
-         "Instances.Goldilocks.TableRule",
-         "Instances.Goldilocks.DynastyRule"]
-about = "proofs about dynasties, and about the Goldilocks node that counts with them"
-
-[[layer]]
-name = "Dynamic.Spec"
-prefixes = ["ConsensusLean.Dynamic.Spec"]
-expose = true
-protected = true
-surface = "dynamic"
-allow = ["Init", "ToMathlib", "Core", "Spec"]
-
-[[layer]]
-name = "Dynamic.Statements"
-prefixes = ["ConsensusLean.Dynamic.Statements"]
-expose = true
-protected = true
-surface = "dynamic"
-allow = ["Init", "ToMathlib", "Core", "Spec", "Dynamic.Spec"]
-
-[[layer]]
-name = "Instances.Goldilocks.Dynasty.Spec"
-prefixes = ["ConsensusLean.Instances.Goldilocks.Dynasty.Spec"]
-expose = true
-protected = true
-surface = "dynamic"
-allow = ["Init", "ToMathlib", "Core", "Spec", "Dynamic.Spec",
-         "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.FG",
-         "Instances.Goldilocks.Spec.Frame", "Instances.Goldilocks.Spec.FGStore",
-         "Instances.Goldilocks.Spec.AC", "Instances.Goldilocks.Spec.Node"]
-
-[[layer]]
-name = "Instances.Goldilocks.Dynasty.AsChainShape"
-prefixes = ["ConsensusLean.Instances.Goldilocks.Dynasty.AsChainShape",
-            "ConsensusLean.Instances.Goldilocks.Dynasty.NodeAsChainShape"]
-expose = true
-protected = true
-surface = "dynamic"
-allow = ["Init", "ToMathlib", "Core", "Spec", "Dynamic.Spec",
-         "Instances.Goldilocks.Dynasty.Spec", "Instances.Goldilocks.Spec.Common",
-         "Instances.Goldilocks.Spec.FG", "Instances.Goldilocks.Spec.Frame",
-         "Instances.Goldilocks.Spec.FGStore", "Instances.Goldilocks.Spec.AC",
-         "Instances.Goldilocks.Spec.GoldilocksAC", "Instances.Goldilocks.Spec.Node",
-         "Instances.Goldilocks.Spec.Run", "Instances.Goldilocks.AsChainShape"]
-
-[[layer]]
-name = "Instances.Goldilocks.Dynasty.Statements"
-prefixes = ["ConsensusLean.Instances.Goldilocks.Dynasty.Statements"]
-expose = true
-protected = true
-surface = "dynamic"
-allow = ["Init", "ToMathlib", "Core", "Spec", "Statements", "Dynamic.Spec",
-         "Instances.Goldilocks.Dynasty.Spec", "Instances.Goldilocks.Dynasty.AsChainShape",
-         "Instances.Goldilocks.Spec.Common", "Instances.Goldilocks.Spec.FG",
-         "Instances.Goldilocks.Spec.Frame", "Instances.Goldilocks.Spec.FGStore",
-         "Instances.Goldilocks.Spec.AC", "Instances.Goldilocks.Spec.GoldilocksAC",
-         "Instances.Goldilocks.Spec.Node", "Instances.Goldilocks.Spec.Run",
-         "Instances.Goldilocks.AsChainShape", "Instances.Goldilocks.Statements.Obligations"]
 
 # `allow`: the other layers it may import directly, written out in full (the checker requires the lists to
 # be downward-closed, so this row also bounds everything the layer reaches). `trusted`: the Spec surface
@@ -347,25 +166,6 @@ quorum-free core, the frame window and key lag) that the generic leaves read; it
 already inside this one"""
 
 [[exception]]
-from = ["ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty.Rule"]
-to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.FG.QuorumStep",
-      "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.FG.QuorumFamily"]
-reason = "Temporary: relates the dynasty quorum rule to the old dynasty transition; goes with the old dynasty tree."
-
-[[exception]]
-from = ["ConsensusLean.Instances.Goldilocks.Results.Spec.CanonicalTrace",
-        "ConsensusLean.Instances.Goldilocks.Results.Statements.SleepyGrowth"]
-to = ["ConsensusLean.Instances.Goldilocks.AsChainShape",
-      "ConsensusLean.Instances.Goldilocks.NodeAsChainShape"]
-reason = """The Goldilocks trace and growth row read the concrete family and its setup, and
-reach the generic encoder via NodeCanonicalTrace. Exact source modules only."""
-
-[[exception]]
-from = ["ConsensusLean.Instances.Goldilocks.Results.Spec.NodeCanonicalTrace"]
-to = ["ConsensusLean.Instances.Goldilocks.NodeAsChainShape"]
-reason = "The generic canonical trace reads the actual codec, adapter and encoder assembly."
-
-[[exception]]
 from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SleepyFG"]
 to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FrameViability",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FGProjection",
@@ -394,6 +194,62 @@ These three transitive edges are already allowed at those source modules; the ge
 leaves entry approves the module's other three (FGProjection, Ancestry, Trees).
 ConsensusLeanTest.Goldilocks.Generic.SleepyCut checks every ClaimReductionEdges constant's
 complete type and proof closure with the existing negative and proof-body controls"""
+
+[[exception]]
+from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingLeaves",
+        "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingRounds",
+        "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingEdges",
+        "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.ClaimReductionEdges"]
+to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FGProjection",
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Run",
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo",
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees",
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Reset",
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Store",
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.Deadline",
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Settle",
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Ancestry",
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameKey",
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Deadline",
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ProposalCrosses",
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.RecordsCore",
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Source",
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.CallLag",
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts"]
+reason = """the generic healing leaves over any NodeAC use these AC-generic run facts; their closure reaches
+Lemmas.AC (Compose.Reach) and some of these modules also hold AC lemmas, so the cut guard
+ConsensusLeanTest.Goldilocks.Generic.HealingLeavesCut checks the theorems' constants. Compose.Run.Deadline: the
+RunTrace definitions live in Milestones.Spec.Run, which no Common or FG lemma layer may import, so the two RunTrace
+lemmas sit in Compose.Run (Lemmas/Compose/Run/Deadline.lean); the module holds nothing else. Healing.ProposalCrosses
+is the single edge to the static family generalised in place (ConsumeBase, ConsumeCrossing, ProposalJustifies,
+ProposalJustifiesSigned, ProposalCrosses); it grows the closure of HealingLeaves, itself included, from 275 to 283
+modules (Compose.Run.Deadline is already in it, through the frame-window modules). Healing.Retention.RecordsCore
+holds the client-record provenance at any start, and Healing.Source the toFG-to-attest step at any start, for the
+reset leaves. Healing.M1.CallLag holds the relay calls from wakefulness at any start and any slot schedule, for the
+snapshot and call-lag leaves. Growing.Run.LocalFacts holds the node-local facts of `Growing.LocalRun` at
+an honest observation horizon, which the leaves read directly. HealingRounds, the leaves over a healing
+supplier, imports HealingLeaves, and the same cut guard checks its constants. HealingEdges, the
+generic assembly edges, imports HealingLeaves and HealingRounds, and the same cut guard checks its
+constants. ClaimReductionEdges, the generic claim reductions, imports HealingLeaves for
+parent closure of honest stores (healthy liveness), and the same cut guard checks its constants. Leaf paths only"""
+
+[[exception]]
+from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SelectedQuorumStock"]
+to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts"]
+reason = "The stock selected-quorum instance uses honest-read reachability and antitone honesty."
+
+[[exception]]
+from = ["ConsensusLean.Instances.Goldilocks.Results.Spec.CanonicalTrace",
+        "ConsensusLean.Instances.Goldilocks.Results.Statements.SleepyGrowth"]
+to = ["ConsensusLean.Instances.Goldilocks.AsChainShape",
+      "ConsensusLean.Instances.Goldilocks.NodeAsChainShape"]
+reason = """The Goldilocks trace and growth row read the concrete family and its setup, and
+reach the generic encoder via NodeCanonicalTrace. Exact source modules only."""
+
+[[exception]]
+from = ["ConsensusLean.Instances.Goldilocks.Results.Spec.NodeCanonicalTrace"]
+to = ["ConsensusLean.Instances.Goldilocks.NodeAsChainShape"]
+reason = "The generic canonical trace reads the actual codec, adapter and encoder assembly."
 
 [[exception]]
 from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingLeaves",
@@ -765,11 +621,6 @@ to = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Head",
 reason = "report_follow's heads supplier composes the older FULL readiness (Transfer.OlderHeadRun, which reads a FULL voter's verified envelope and sample) with the HEAD-target assembler (SleepyRows.HeadsTargetAssembly, reaching Retained through HeadsTargetSupply -> Adopt -> RunAncestry); both are reached only through those modules."
 
 [[exception]]
-from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SelectedQuorumStock"]
-to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts"]
-reason = "The stock selected-quorum instance uses honest-read reachability and antitone honesty."
-
-[[exception]]
 from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingLeaves",
         "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingRounds",
         "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingEdges",
@@ -1000,6 +851,7 @@ about = "untrusted milestone layer: blocks (parametric in the FG and AC payloads
 [[layer]]
 name = "Instances.Goldilocks.Milestones.Spec.FG"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State",
+            "ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Certificates",
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Client",
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Slashing"]
 expose = true
@@ -1087,6 +939,7 @@ prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.GenericPremi
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Goldilocks",
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Goldilocks",
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Model",
+            "ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts",
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Premises",
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Model",
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Projection"]
@@ -1292,11 +1145,13 @@ about = "AC-parametric run cuts, honest trees and static FG projection"
 
 [[layer]]
 name = "ProtocolBlocks.Lemmas.FGChain"
-prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client",
+prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Certificates",
+         "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientStep",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Entry",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Finality",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.FinalityPair",
+         "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.HonestRow",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Quorum",
@@ -1461,12 +1316,13 @@ prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety",
+         "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StrictReplay",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.ViableEntry",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StoreExecution",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StrictReplay",
+         "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldChains",
          "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Client"]
 sorry = false
@@ -4055,13 +3911,10 @@ about = "comparator solution: the review statements, the Goldilocks obligations 
 name = "Test"
 prefixes = ["ConsensusLeanTest"]
 expose = true
-allow = ["Instances.Goldilocks.TableRule", "Instances.Goldilocks.DynastyRule",
+allow = ["Instances.Goldilocks.TableRule",
+         "Instances.Goldilocks.DynastyRule",
+         "Instances.Goldilocks.Lemmas.TableRule",
          "Instances.Goldilocks.Lemmas.DynastyRule",
-         "Dynamic.Spec",
-          "Dynamic.Statements",
-          "Instances.Goldilocks.Dynasty.Spec",
-          "Instances.Goldilocks.Dynasty.AsChainShape",
-          "Instances.Goldilocks.Dynasty.Statements",
           "Init",
           "ToMathlib",
           "Core",
@@ -4114,7 +3967,7 @@ allow = ["Instances.Goldilocks.TableRule", "Instances.Goldilocks.DynastyRule",
           "Instances.Goldilocks.Proofs.Growing.Compose",
           "Instances.Goldilocks.Proofs.Growing.Continuation",
           "Instances.Goldilocks.Proofs.Growing.SleepyGrowth",
-          "Instances.Goldilocks.Proofs.Growing.OptimisticInclusion",
+          "Instances.Goldilocks.Proofs.DynastyRule", "Instances.Goldilocks.Proofs.Growing.OptimisticInclusion",
           "Examples",
           "Solution",
           "Instances.Goldilocks.Milestones.Spec.WriteModes",
@@ -4164,11 +4017,7 @@ allow = ["Instances.Goldilocks.TableRule", "Instances.Goldilocks.DynastyRule",
           "ProtocolBlocks.Lemmas.Schedule",
           "Instances.EpbsGoldilocks.Lemmas.Projection",
           "ProtocolBlocks.Lemmas.FGAccountable",
-          "Instances.Goldilocks.Lemmas.Dynasty",
-          "Instances.Goldilocks.Milestones.Statements.Dynasty",
-          "ProtocolBlocks.Lemmas.Quorum",
-          "ProtocolBlocks.Lemmas.FGDynasty",
-          "ProtocolBlocks.Milestones.Statements.FGDynasty"]
+          "ProtocolBlocks.Lemmas.Quorum"]
 may_import_roots = true
 may_import_all = true
 about = "tests, review pins (ReviewAxioms, ReviewGuard) and the cited-name index"
@@ -4178,13 +4027,10 @@ name = "Witness"
 prefixes = ["ConsensusLeanWitness"]
 expose = true
 sorry = false
-allow = ["Instances.Goldilocks.TableRule", "Instances.Goldilocks.DynastyRule",
+allow = ["Instances.Goldilocks.TableRule",
+         "Instances.Goldilocks.DynastyRule",
+         "Instances.Goldilocks.Lemmas.TableRule",
          "Instances.Goldilocks.Lemmas.DynastyRule",
-         "Dynamic.Spec",
-          "Dynamic.Statements",
-          "Instances.Goldilocks.Dynasty.Spec",
-          "Instances.Goldilocks.Dynasty.AsChainShape",
-          "Instances.Goldilocks.Dynasty.Statements",
           "Init",
           "ToMathlib",
           "Core",
@@ -4237,7 +4083,7 @@ allow = ["Instances.Goldilocks.TableRule", "Instances.Goldilocks.DynastyRule",
           "Instances.Goldilocks.Proofs.Growing.Compose",
           "Instances.Goldilocks.Proofs.Growing.Continuation",
           "Instances.Goldilocks.Proofs.Growing.SleepyGrowth",
-          "Instances.Goldilocks.Proofs.Growing.OptimisticInclusion",
+          "Instances.Goldilocks.Proofs.DynastyRule", "Instances.Goldilocks.Proofs.Growing.OptimisticInclusion",
           "Examples",
           "Solution",
           "Instances.Goldilocks.Milestones.Spec.WriteModes",
@@ -4288,11 +4134,7 @@ allow = ["Instances.Goldilocks.TableRule", "Instances.Goldilocks.DynastyRule",
           "ProtocolBlocks.Lemmas.Schedule",
           "Instances.EpbsGoldilocks.Lemmas.Projection",
           "ProtocolBlocks.Lemmas.FGAccountable",
-          "Instances.Goldilocks.Lemmas.Dynasty",
-          "Instances.Goldilocks.Milestones.Statements.Dynasty",
-          "ProtocolBlocks.Lemmas.Quorum",
-          "ProtocolBlocks.Lemmas.FGDynasty",
-          "ProtocolBlocks.Milestones.Statements.FGDynasty"]
+          "ProtocolBlocks.Lemmas.Quorum"]
 may_import_roots = true
 may_import_all = true
 about = "witness runs too large for the default memory tier (scripts/check-witness.sh)"
@@ -4313,138 +4155,6 @@ allow = ["Init",
          "ProtocolBlocks.Milestones.Statements.FG"]
 
 [[layer]]
-name = "ProtocolBlocks.Milestones.Statements.FGDynasty"
-prefixes = ["ConsensusLean.ProtocolBlocks.Milestones.Statements.FGDynasty"]
-expose = true
-allow = ["Init",
-         "ToMathlib",
-         "Core",
-         "Spec",
-         "Instances.Goldilocks.Spec.Common",
-         "Instances.Goldilocks.Spec.FG",
-         "Dynamic.Spec",
-         "Instances.Goldilocks.Dynasty.Spec",
-         "Instances.Goldilocks.Spec.Frame",
-         "Instances.Goldilocks.Spec.FGStore",
-         "Instances.Goldilocks.Spec.AC",
-         "Instances.Goldilocks.Spec.Node"]
-
-[[layer]]
-name = "Instances.Goldilocks.Milestones.Statements.Dynasty"
-prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Statements.Dynasty"]
-expose = true
-allow = ["Init",
-         "ToMathlib",
-         "Core",
-         "Spec",
-         "Statements",
-         "Instances.Goldilocks.Spec.Common",
-         "Instances.Goldilocks.Spec.FG",
-         "Instances.Goldilocks.Spec.Frame",
-         "Instances.Goldilocks.Spec.FGStore",
-         "Instances.Goldilocks.Spec.AC",
-         "Instances.Goldilocks.Spec.GoldilocksAC",
-         "Instances.Goldilocks.Spec.Node",
-         "Instances.Goldilocks.Spec.Run",
-         "Instances.Goldilocks.AsChainShape",
-         "Instances.Goldilocks.Statements.Obligations",
-         "Instances.Goldilocks.Milestones.Spec.Common",
-         "Instances.Goldilocks.Milestones.Spec.Frame",
-         "ProtocolBlocks.Milestones.Statements.FGDynasty",
-         "Instances.Goldilocks.Dynasty.Statements",
-         "Dynamic.Spec",
-         "Dynamic.Statements",
-         "Instances.Goldilocks.Dynasty.Spec",
-         "Instances.Goldilocks.Dynasty.AsChainShape"]
-
-[[layer]]
-name = "ProtocolBlocks.Lemmas.FGDynasty"
-prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty"]
-sorry = true
-allow = ["Init",
-         "ToMathlib",
-         "Core",
-         "Spec",
-         "Instances.Goldilocks.Spec.Common",
-         "Instances.Goldilocks.Spec.FG",
-         "ProtocolBlocks.Milestones.Statements.FGDynasty",
-         "Dynamic.Spec",
-         "Instances.Goldilocks.Dynasty.Spec",
-         "Instances.Goldilocks.Spec.Frame",
-         "Instances.Goldilocks.Spec.FGStore",
-         "Instances.Goldilocks.Spec.AC",
-         "Instances.Goldilocks.Spec.Node",
-         "Instances.Goldilocks.Milestones.Spec.Common",
-         "Instances.Goldilocks.Milestones.Spec.FG",
-         "ProtocolBlocks.Milestones.Statements.FG",
-         "ProtocolBlocks.Lemmas.FGChain"]
-
-[[layer]]
-name = "Instances.Goldilocks.Lemmas.Dynasty"
-prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty"]
-sorry = true
-allow = ["ProtocolBlocks.Lemmas.FGAccountable",
-         "Init",
-         "ToMathlib",
-         "Core",
-         "Spec",
-         "Statements",
-         "Lemmas",
-         "Instances.Goldilocks.Spec.Common",
-         "Instances.Goldilocks.Lemmas.AC",
-         "Instances.Goldilocks.Spec.FG",
-         "Instances.Goldilocks.Spec.Frame",
-         "Instances.Goldilocks.Spec.FGStore",
-         "Instances.Goldilocks.Spec.AC",
-         "Instances.Goldilocks.Spec.GoldilocksAC",
-         "Instances.Goldilocks.Spec.Node",
-         "Instances.Goldilocks.Spec.Run",
-         "Instances.Goldilocks.AsChainShape",
-         "Instances.Goldilocks.Statements.Obligations",
-         "Instances.Goldilocks.Milestones.Spec.Common",
-         "Instances.Goldilocks.Milestones.Spec.Frame",
-         "ProtocolBlocks.Lemmas.FGStore",
-         "ProtocolBlocks.Lemmas.FGChain",
-         "ProtocolBlocks.Lemmas.Common",
-         "ProtocolBlocks.Lemmas.Frame",
-         "ProtocolBlocks.Lemmas.FGDynasty",
-         "ProtocolBlocks.Lemmas.Quorum",
-         "ProtocolBlocks.Lemmas.HealingFG",
-         "ProtocolBlocks.Lemmas.Schedule",
-         "Instances.Goldilocks.Milestones.Spec.AC",
-         "Instances.Goldilocks.Milestones.Spec.GoldilocksAC",
-         "Instances.Goldilocks.Milestones.Spec.Node",
-         "Instances.Goldilocks.Milestones.Spec.Run",
-         "Instances.Goldilocks.Milestones.Spec.TraceUpTo",
-         "Instances.Goldilocks.Milestones.Spec.WriteModes",
-         "Instances.Goldilocks.Milestones.Statements.AC",
-         "Instances.Goldilocks.Milestones.Statements.Compose",
-         "Instances.Goldilocks.Milestones.Statements.ComposeGenericRun",
-         "ProtocolBlocks.Milestones.Statements.ComposeAnyAC",
-         "Instances.Goldilocks.Milestones.Spec.FG",
-         "Instances.Goldilocks.Milestones.Spec.FGStore",
-         "Instances.Goldilocks.Milestones.Spec.Trace",
-         "ProtocolBlocks.Milestones.Statements.FG",
-         "ProtocolBlocks.Milestones.Statements.FGStore",
-         "Instances.Goldilocks.Lemmas.Simulation",
-         "Instances.Goldilocks.Lemmas.Common",
-         "Instances.Goldilocks.Lemmas.Compose",
-         "Instances.Goldilocks.Lemmas.FGChain",
-         "Instances.Goldilocks.Lemmas.FGStore",
-         "Instances.Goldilocks.Lemmas.Healing",
-         "Instances.Goldilocks.Milestones.Statements.FGStore",
-         "ProtocolBlocks.Lemmas.AC",
-         "ProtocolBlocks.Lemmas.Compose",
-         "ProtocolBlocks.Lemmas.ComposeRun",
-         "ProtocolBlocks.Milestones.Statements.FGDynasty",
-         "Instances.Goldilocks.Milestones.Statements.Dynasty",
-         "Instances.Goldilocks.Dynasty.Statements",
-         "Dynamic.Spec",
-         "Dynamic.Statements",
-         "Instances.Goldilocks.Dynasty.Spec",
-         "Instances.Goldilocks.Dynasty.AsChainShape"]
-
-[[layer]]
 name = "ProtocolBlocks.Lemmas.FGAccountable"
 prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable"]
 sorry = false
@@ -4461,353 +4171,243 @@ allow = ["Core",
          "ProtocolBlocks.Lemmas.Quorum"]
 about = "Quorum-family accountability evidence above the quorum-independent chain core"
 
-# The static reuse API (check-boundaries.py, docstring "Reuse"): the exact static modules that the dynasty proofs
-# may import, by area, and who may import them. `consumers` are module prefixes: a directory of Lemmas.Dynasty when
-# at least a third of its modules use the entry (Rows in every entry, Healing and Weighted in most), otherwise the
-# using modules by name (all users in Simulation, Endpoint, Valset and Realizable, where few modules do). A user
-# imports a listed module or reaches one through another dynasty module (the closure walk stops at a listed module,
-# whose own closure is checked as its own). A new file under a consumer directory needs no change here; a new user
-# elsewhere adds its name to each entry it uses; a new static module is added by name (the one-third rule is a
-# convention for choosing prefixes, not checked). [[independence]] ignores these entries. The sides are checked
-# against the [[independence]] excludes below: every consumer prefix lies under an exclude prefix of some entry (a
-# dynasty or extension family), and no listed module lies under any of them (the static side).
-[[reuse]]
-name = "static Sleepy rows"
-consumers = ["ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Weighted",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.Headlines",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.Targets",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Healing.ResetPivot",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Healing.ResetVoterFloor",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Healing.SelectedDomain",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Healing.SelectedDomainReceipts",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.BoundedHighVotes",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeAnchorPair",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeAnchorRows",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeFinalProgress",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeJustifiedWindow",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativePostDrain",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativePostDrainNext",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeSeedPassage",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeSeedSuppliers",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Valset.Targets"]
-modules = ["ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.CommitteeBounds",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Compare",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Count",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Family",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.FamilyMembers",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.FrameWitness",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Frontier",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.FrontierCompare",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.HistoricalFacts",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.HistoricalFrameWitness",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.HistoricalProvenance",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Lift",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.LockVeto",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.MemberCompatible",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.OldAnchor",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.OriginAdopt",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.OriginSupport",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.PivotAt",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Prefix",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Propagation",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Provenance",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.ReadRecord",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Record",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.RecordSources",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.SelectedFacts",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Service",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.SuffixFrame",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Transfer",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.TransferLater",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Viability",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.VoteFrozen",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.VoterFloor",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Count",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Defs",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Family",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Healed",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.OldOrigin",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.SelectedReadCommittee",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.SelectedReadRecord",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.AgreeKernel"]
-reason = """The dynasty rows instantiate the static sleepy kernel (committee counts, frontier and record provenance, transfer, viability) and the node-level sleepy facts over the native dynasty run."""
+[[layer]]
+name = "Instances.Goldilocks.TableRule"
+prefixes = ["ConsensusLean.Instances.Goldilocks.TableRule"]
+expose = true
+protected = true
+surface = "dynasties"
+allow = ["Init",
+         "ToMathlib",
+         "Core",
+         "Spec",
+         "Instances.Goldilocks.Spec.Common",
+         "Instances.Goldilocks.Spec.FG",
+         "Instances.Goldilocks.Spec.Frame",
+         "Instances.Goldilocks.Spec.FGStore",
+         "Instances.Goldilocks.Spec.AC",
+         "Instances.Goldilocks.Spec.GoldilocksAC",
+         "Instances.Goldilocks.Spec.Node",
+         "Instances.Goldilocks.Spec.Run",
+         "Instances.Goldilocks.AsChainShape"]
+about = "changing validator sets: mechanisms, the statement on one run, weak subjectivity, the Goldilocks host"
 
-[[reuse]]
-name = "static Healing rows"
-consumers = ["ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Healing",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Weighted",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.Headlines",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.Targets",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.BoundedHighVotes",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeAnchorPair",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeAnchorRows",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeConfirmationHistory",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeFinalProgress",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeFinalizedHead",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeJustifiedWindow",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeNextVotes",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativePostDrain",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativePostDrainNext",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativePriorVotes",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeProposalGeometry",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeProposalPrefix",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeProposalService",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeReportAcquisition",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeReportRenewal",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeSeedHeight",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeSeedPassage",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeSeedSuppliers",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeVoteHeads",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.SelectedResetRows",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Valset.Targets"]
-modules = ["ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.RawWriterTree",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.CommitteeFaults",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.FrontierBounds",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.HandoverCore",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.LabelTime",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.LockWriter",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.SeedCalls",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.SeededWitness",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.VoteAnchor",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.VoteWalk",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.CallLocks",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.ProposalStartSupport",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.CandidateRenewal",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FollowProposal",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FollowReportOrigin",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FreshUpdate",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FreshVotesFinality",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FreshVotesLocal",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FullFrameWitness",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.ReceivingWitness",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.RegularTransfer",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.ReportFollow",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.ServiceCarry",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.UnanimousStep",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.WitnessFamily",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Defs",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedCallTiming",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedFrameBounds",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedFrozen",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedHighRow",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedHigherReport",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedRowOrder",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedRowService",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedRows",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedSeed",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedSeedHeight",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedSeedHeld",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedSeedRows",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedSources",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectionPool",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SourceCoverDefs",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Supply.Fields"]
-reason = """The dynasty rows instantiate the static healing kernel, reports, selected rows, seeds and supply fields, which are execution-independent given the selected store geometry the native run supplies."""
+[[layer]]
+name = "Instances.Goldilocks.DynastyRule"
+prefixes = ["ConsensusLean.Instances.Goldilocks.DynastyRule"]
+expose = true
+protected = true
+surface = "dynasties"
+allow = ["Init",
+         "ToMathlib",
+         "Core",
+         "Spec",
+         "Statements",
+         "Instances.Goldilocks.Spec.Common",
+         "Instances.Goldilocks.Spec.FG",
+         "Instances.Goldilocks.Spec.Frame",
+         "Instances.Goldilocks.Spec.FGStore",
+         "Instances.Goldilocks.Spec.AC",
+         "Instances.Goldilocks.Spec.GoldilocksAC",
+         "Instances.Goldilocks.Spec.Node",
+         "Instances.Goldilocks.Spec.Run",
+         "Instances.Goldilocks.AsChainShape",
+         "Instances.Goldilocks.Statements.Obligations",
+         "Instances.Goldilocks.TableRule"]
+about = "the mechanism dynasties and the headline of Goldilocks with dynasties"
 
-[[reuse]]
-name = "static AC, run and compose geometry"
-consumers = ["ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Healing",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Weighted",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.Headlines",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.Targets",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.BoundedHighVotes",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeAnchorPair",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeAnchorRows",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeConfirmationHistory",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeFinalProgress",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeFinalizedHead",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeFloorTransport",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeHealthyPrefix",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeJustifiedWindow",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeLockHistory",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeLockInterval",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeNextVotes",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeNoVeto",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativePostDrain",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativePostDrainNext",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativePrefix",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativePriorVotes",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeProposalCut",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeProposalGeometry",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeProposalPrefix",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeProposalService",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeRenewalFloor",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeRenewalLocks",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeRenewalUpdate",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeRenewalVotes",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeReportAcquisition",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeReportCall",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeReportCandidate",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeReportJoined",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeReportRenewal",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeSeedHeight",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeSeedPassage",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeSeedSuppliers",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeUnlock",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeVoteHeads",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeVoteLocks",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.PrefixDriven",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.ReadAncestor",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.SelectedResetRows",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.TimedFinalCoverage",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Valset.Targets"]
-modules = ["ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.CatchProjection",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Healing.Proposal",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.PrefixWindow",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.ResultPrefix",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.ResultStoredLocks",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.TargetCompare",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Transfer",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.UpTo",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.Components",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignGap",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.ReceiverService",
-           "ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.WindowAnchorRoute",
-           "ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.WindowAnchors",
-           "ConsensusLean.ProtocolBlocks.Lemmas.Growing.Compose.FGProjection",
-           "ConsensusLean.ProtocolBlocks.Lemmas.Growing.Compose.UpTo"]
-reason = """The dynasty run reuses the static AC run facts (prefixes, writers, stored locks, committee and transfer steps), the up-to and component projections of a run, tree coherence, receiver service, the FG projection of a growing compose and the final-window anchors."""
+[[layer]]
+name = "Instances.Goldilocks.Lemmas.TableRule"
+prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.TableRule"]
+sorry = true
+allow = ["Init",
+         "ToMathlib",
+         "Core",
+         "Spec",
+         "Statements",
+         "Lemmas",
+         "Instances.Goldilocks.Spec.Common",
+         "Instances.Goldilocks.Spec.FG",
+         "Instances.Goldilocks.Spec.Frame",
+         "Instances.Goldilocks.Spec.FGStore",
+         "Instances.Goldilocks.Spec.AC",
+         "Instances.Goldilocks.Spec.GoldilocksAC",
+         "Instances.Goldilocks.Spec.Node",
+         "Instances.Goldilocks.Spec.Run",
+         "Instances.Goldilocks.AsChainShape",
+         "Instances.Goldilocks.Milestones.Spec.Common",
+         "Instances.Goldilocks.Milestones.Spec.FG",
+         "ProtocolBlocks.Lemmas.FGChain",
+         "ProtocolBlocks.Milestones.Statements.FG",
+         "Instances.Goldilocks.TableRule"]
+about = "proofs about every mechanism"
 
-[[reuse]]
-name = "static obligations and outage"
-consumers = ["ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.Headlines",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.Targets",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeAnchorPair",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeAnchorRows",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeFinalProgress",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeJustifiedWindow",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeNextVotes",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativePostDrain",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativePostDrainNext",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeProposalService",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeReportAcquisition",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeSeedPassage",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeSeedSuppliers",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeVoteHeads",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.TimedFinalCoverage",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Valset.Targets"]
-modules = ["ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.RenewalEscape",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.SelectedAnchorStep",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.SelectedReport",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.UnanimousNextCore",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.ContractTimes",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Engine.Premises",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Population",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.SelectedAssembly",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Service",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Window",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ResetCoefficients",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SignGap",
-           "ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.CorrectLocal",
-           "ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.Obligations"]
-reason = """The dynasty endpoint and its outage and healthy rows state and discharge the static obligation contracts (contract definitions, reset coefficients, sign gap, regimes), the generic obligation statements and the shared outage window arithmetic."""
+[[layer]]
+name = "Instances.Goldilocks.Lemmas.DynastyRule"
+prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule"]
+sorry = true
+allow = ["Proofs.RegimesRealizable",
+         "Instances.Goldilocks.Milestones.Statements.Generic",
+         "Instances.Goldilocks.Lemmas.Generic",
+         "Init",
+         "ToMathlib",
+         "Core",
+         "Spec",
+         "Statements",
+         "Lemmas",
+         "Instances.Goldilocks.Spec.Common",
+         "Instances.Goldilocks.Spec.FG",
+         "Instances.Goldilocks.Spec.Frame",
+         "Instances.Goldilocks.Spec.FGStore",
+         "Instances.Goldilocks.Spec.AC",
+         "Instances.Goldilocks.Spec.GoldilocksAC",
+         "Instances.Goldilocks.Spec.Node",
+         "Instances.Goldilocks.Spec.Run",
+         "Instances.Goldilocks.AsChainShape",
+         "Instances.Goldilocks.Statements.Obligations",
+         "Instances.Goldilocks.Milestones.Spec.Common",
+         "Instances.Goldilocks.Milestones.Spec.FG",
+         "Instances.Goldilocks.Milestones.Spec.Frame",
+         "Instances.Goldilocks.Milestones.Spec.Trace",
+         "Instances.Goldilocks.Milestones.Spec.FGStore",
+         "Instances.Goldilocks.Milestones.Spec.AC",
+         "Instances.Goldilocks.Milestones.Spec.GoldilocksAC",
+         "Instances.Goldilocks.Milestones.Spec.WriteModes",
+         "Instances.Goldilocks.Milestones.Spec.Node",
+         "Instances.Goldilocks.Milestones.Spec.Run",
+         "Instances.Goldilocks.Milestones.Spec.TraceUpTo",
+         "Instances.Goldilocks.Milestones.Statements.AC",
+         "Instances.Goldilocks.Milestones.Statements.FGStore",
+         "Instances.Goldilocks.Milestones.Statements.Compose",
+         "Instances.Goldilocks.Milestones.Statements.ComposeGenericRun",
+         "ProtocolBlocks.Lemmas.AC",
+         "ProtocolBlocks.Lemmas.Common",
+         "ProtocolBlocks.Lemmas.Compose",
+         "ProtocolBlocks.Lemmas.ComposeRun",
+         "ProtocolBlocks.Lemmas.FGChain",
+         "ProtocolBlocks.Lemmas.Schedule",
+         "ProtocolBlocks.Lemmas.HealingFG",
+         "ProtocolBlocks.Lemmas.Arithmetic",
+         "ProtocolBlocks.Lemmas.FinalWindow.Store",
+         "ProtocolBlocks.Lemmas.RunArithmetic",
+         "ProtocolBlocks.Lemmas.FGStore",
+         "ProtocolBlocks.Lemmas.Frame",
+         "ProtocolBlocks.Lemmas.Growing",
+         "ProtocolBlocks.Lemmas.GrowingCompose",
+         "ProtocolBlocks.Milestones.Statements.ComposeAnyAC",
+         "ProtocolBlocks.Milestones.Statements.FG",
+         "ProtocolBlocks.Milestones.Statements.FGStore",
+         "Instances.Goldilocks.Lemmas.Common",
+         "Instances.Goldilocks.Lemmas.FGChain",
+         "Instances.Goldilocks.Lemmas.FGStore",
+         "Instances.Goldilocks.Lemmas.AC",
+         "Instances.Goldilocks.Lemmas.Compose",
+         "Instances.Goldilocks.Lemmas.Healing",
+         "Instances.Goldilocks.Lemmas.Simulation",
+         "Instances.Goldilocks.Lemmas.Obligations",
+         "Instances.Goldilocks.Lemmas.Growing",
+         "ProtocolBlocks.Lemmas.Quorum",
+         "ProtocolBlocks.Lemmas.FGAccountable",
+         "Instances.Goldilocks.TableRule",
+         "Instances.Goldilocks.DynastyRule",
+         "Instances.Goldilocks.Lemmas.TableRule"]
+about = "proofs about dynasties, and about the Goldilocks node that counts with them"
 
-[[reuse]]
-name = "generic AC-parametric lemmas"
-consumers = ["ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Healing",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Rows",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.Headlines",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.Targets",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.BoundedHighVotes",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeAnchorPair",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeAnchorRows",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeFinalProgress",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeFinalizedHead",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeJustifiedWindow",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeNextVotes",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativePostDrain",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativePostDrainNext",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativePriorVotes",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeProposalGeometry",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeProposalPrefix",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeProposalService",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeRenewalFloor",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeSeedHeight",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeSeedPassage",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeSeedSuppliers",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.NativeVoteHeads",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.ReadAncestor",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.SelectedEventLaws",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.SelectedResetRows",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.TimedFinalCoverage",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Simulation.TimedSourceCalls",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Valset.Targets"]
-modules = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingEdges",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingLeaves",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingRounds",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HeldStoreGeometry",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.Kernel.ReplayRows",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SelectedEventLaws",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SelectedQuorum",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SelectedSourceCalls",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SleepyCommitteeCount"]
-reason = """The dynasty rows apply the AC-parametric healing, selected-row, quorum and held-store lemmas to the dynasty AC."""
-
-[[reuse]]
-name = "static accountable frontier"
-consumers = ["ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Weighted.SelectedAccountableStock"]
-modules = ["ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Frontier.Accountable",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees"]
-reason = """The weighted accountable-stock row reuses the static accountable frontier and tree coherence over the weighted dynasty stock."""
-
-[[reuse]]
-name = "static obligation contracts and regimes"
-consumers = ["ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.Headlines",
-             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Realizable.Lift"]
-modules = ["ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs",
-           "ConsensusLean.Proofs.RegimesRealizable.Main"]
-reason = """The dynasty headlines (Endpoint.Headlines) state the static obligation contract and, with the realizability lift (Realizable.Lift), reuse the generic regimes-realizable milestone."""
+[[layer]]
+name = "Instances.Goldilocks.Proofs.DynastyRule"
+prefixes = ["ConsensusLean.Instances.Goldilocks.Proofs.DynastyRule"]
+allow = ["Instances.Goldilocks.Lemmas.DynastyRule",
+         "Proofs.RegimesRealizable",
+         "Instances.Goldilocks.Milestones.Statements.Generic",
+         "Instances.Goldilocks.Lemmas.Generic",
+         "Init",
+         "ToMathlib",
+         "Core",
+         "Spec",
+         "Statements",
+         "Lemmas",
+         "Instances.Goldilocks.Spec.Common",
+         "Instances.Goldilocks.Spec.FG",
+         "Instances.Goldilocks.Spec.Frame",
+         "Instances.Goldilocks.Spec.FGStore",
+         "Instances.Goldilocks.Spec.AC",
+         "Instances.Goldilocks.Spec.GoldilocksAC",
+         "Instances.Goldilocks.Spec.Node",
+         "Instances.Goldilocks.Spec.Run",
+         "Instances.Goldilocks.AsChainShape",
+         "Instances.Goldilocks.Statements.Obligations",
+         "Instances.Goldilocks.Milestones.Spec.Common",
+         "Instances.Goldilocks.Milestones.Spec.FG",
+         "Instances.Goldilocks.Milestones.Spec.Frame",
+         "Instances.Goldilocks.Milestones.Spec.Trace",
+         "Instances.Goldilocks.Milestones.Spec.FGStore",
+         "Instances.Goldilocks.Milestones.Spec.AC",
+         "Instances.Goldilocks.Milestones.Spec.GoldilocksAC",
+         "Instances.Goldilocks.Milestones.Spec.WriteModes",
+         "Instances.Goldilocks.Milestones.Spec.Node",
+         "Instances.Goldilocks.Milestones.Spec.Run",
+         "Instances.Goldilocks.Milestones.Spec.TraceUpTo",
+         "Instances.Goldilocks.Milestones.Statements.AC",
+         "Instances.Goldilocks.Milestones.Statements.FGStore",
+         "Instances.Goldilocks.Milestones.Statements.Compose",
+         "Instances.Goldilocks.Milestones.Statements.ComposeGenericRun",
+         "ProtocolBlocks.Lemmas.AC",
+         "ProtocolBlocks.Lemmas.Common",
+         "ProtocolBlocks.Lemmas.Compose",
+         "ProtocolBlocks.Lemmas.ComposeRun",
+         "ProtocolBlocks.Lemmas.FGChain",
+         "ProtocolBlocks.Lemmas.Schedule",
+         "ProtocolBlocks.Lemmas.HealingFG",
+         "ProtocolBlocks.Lemmas.Arithmetic",
+         "ProtocolBlocks.Lemmas.FinalWindow.Store",
+         "ProtocolBlocks.Lemmas.RunArithmetic",
+         "ProtocolBlocks.Lemmas.FGStore",
+         "ProtocolBlocks.Lemmas.Frame",
+         "ProtocolBlocks.Lemmas.Growing",
+         "ProtocolBlocks.Lemmas.GrowingCompose",
+         "ProtocolBlocks.Milestones.Statements.ComposeAnyAC",
+         "ProtocolBlocks.Milestones.Statements.FG",
+         "ProtocolBlocks.Milestones.Statements.FGStore",
+         "Instances.Goldilocks.Lemmas.Common",
+         "Instances.Goldilocks.Lemmas.FGChain",
+         "Instances.Goldilocks.Lemmas.FGStore",
+         "Instances.Goldilocks.Lemmas.AC",
+         "Instances.Goldilocks.Lemmas.Compose",
+         "Instances.Goldilocks.Lemmas.Healing",
+         "Instances.Goldilocks.Lemmas.Simulation",
+         "Instances.Goldilocks.Lemmas.Obligations",
+         "Instances.Goldilocks.Lemmas.Growing",
+         "ProtocolBlocks.Lemmas.Quorum",
+         "ProtocolBlocks.Lemmas.FGAccountable",
+         "Instances.Goldilocks.TableRule",
+         "Instances.Goldilocks.DynastyRule",
+         "Instances.Goldilocks.Lemmas.TableRule"]
+about = "Goldilocks with dynasties is correct"
 
 # Static independence (check-boundaries.py FAIL[independence]): the whole import closure of each entry's roots,
 # whatever the layer matrix, the exceptions and the reuse entries allow, holds no module under an `exclude` prefix.
-# The excluded dynasty families: the dynamic extension (Dynamic, Instances.Goldilocks.Dynasty) and every layer only
-# the dynasty proofs use (Lemmas.Dynasty, Milestones.Statements.Dynasty, ProtocolBlocks Lemmas.FGDynasty and
-# Milestones.Statements.FGDynasty). The static certified roots never read them, the ePBS surface (its own Challenge
-# root) never reads them, and the static Goldilocks surface and the trusted layers never read ePBS either. These
-# excludes also fix the [[reuse]] sides (above).
+# This entry names the dynasty families, once. Every other library module is static (`outside`), so a new directory is
+# checked from its first commit, and a new directory that imports a family fails until it is listed here. Both static
+# surfaces, the trusted layers and Solution are roots by name too: a family that covered one of their modules would
+# fail, not hide it. The excludes also fix the [[reuse]] sides (above). Remove a family when its last module goes.
+# The ePBS dynasty modules are not here yet: when they arrive, this check fails, as intended, until their folders are
+# added to `exclude`.
 [[independence]]
-name = "static Goldilocks surface"
-surfaces = ["goldilocks"]
-exclude = ["ConsensusLean.Dynamic", "ConsensusLean.Instances.Goldilocks.Dynasty",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty",
-           "ConsensusLean.Instances.Goldilocks.Milestones.Statements.Dynasty",
-           "ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty",
-           "ConsensusLean.ProtocolBlocks.Milestones.Statements.FGDynasty",
-           "ConsensusLean.Instances.EpbsGoldilocks"]
-
-[[independence]]
-name = "ePBS surface"
-surfaces = ["epbs"]
-exclude = ["ConsensusLean.Dynamic", "ConsensusLean.Instances.Goldilocks.Dynasty",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty",
-           "ConsensusLean.Instances.Goldilocks.Milestones.Statements.Dynasty",
-           "ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty",
-           "ConsensusLean.ProtocolBlocks.Milestones.Statements.FGDynasty"]
-
-[[independence]]
-name = "trusted layers"
+name = "static"
+outside = true
+surfaces = ["goldilocks", "epbs"]
 trusted = true
-exclude = ["ConsensusLean.Dynamic", "ConsensusLean.Instances.Goldilocks.Dynasty",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty",
-           "ConsensusLean.Instances.Goldilocks.Milestones.Statements.Dynasty",
-           "ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty",
-           "ConsensusLean.ProtocolBlocks.Milestones.Statements.FGDynasty",
-           "ConsensusLean.Instances.EpbsGoldilocks"]
-
-[[independence]]
-name = "Solution"
 modules = ["Solution"]
-exclude = ["ConsensusLean.Dynamic", "ConsensusLean.Instances.Goldilocks.Dynasty",
-           "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty",
-           "ConsensusLean.Instances.Goldilocks.Milestones.Statements.Dynasty",
-           "ConsensusLean.ProtocolBlocks.Lemmas.FGDynasty",
-           "ConsensusLean.ProtocolBlocks.Milestones.Statements.FGDynasty"]
+exclude = ["ConsensusLean.Instances.Goldilocks.TableRule",
+           "ConsensusLean.Instances.Goldilocks.DynastyRule",
+           "ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule"]
+
+# The static Goldilocks surface and the trusted layers never read ePBS (which reads them).
+[[independence]]
+name = "Goldilocks without ePBS"
+surfaces = ["goldilocks"]
+trusted = true
+exclude = ["ConsensusLean.Instances.EpbsGoldilocks"]
 
 [checks]
 proofs_component_prefixes = ["ConsensusLean.Proofs",
@@ -4843,8 +4443,6 @@ proved_milestone_modules = ["ConsensusLean.ProtocolBlocks.Proofs.FGSafety.Main",
                              "ConsensusLean.Instances.EpbsGoldilocks.Proofs.LaterProposalRejectsUnavailableFull.Main",
                              "ConsensusLean.Instances.EpbsGoldilocks.Proofs.WaitingNoReleaseNoCharge.Main",
                              "ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main",
-                             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Endpoint.Headlines",
-                             "ConsensusLean.Instances.Goldilocks.Lemmas.Dynasty.Realizable.Targets",
                              "ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch.Main"]
 extra_build_targets = ["ConsensusLeanTest",
                         "Solution",
@@ -4863,7 +4461,7 @@ doc_name_files = ["docs/roadmap.md", "docs/goldilocks-mapping.md", "docs/epbs-go
 name_index_module = "ConsensusLeanTest.Index"
 # The protected-surface snapshots of check.sh step 4: one file scripts/instance-spec-snapshot/<surface>.txt per name,
 # holding the modules of the layers with that `surface` (check-boundaries.py: every protected layer has one).
-protected_surfaces = ["goldilocks", "epbs", "dynamic", "dynasties"]
+protected_surfaces = ["goldilocks", "epbs", "dynasties"]
 trusted_paths = ["ConsensusLean/Init.lean",
                   "ConsensusLean/Init",
                   "ConsensusLean/Core.lean",
@@ -4891,14 +4489,8 @@ trusted_paths = ["ConsensusLean/Init.lean",
                   "ConsensusLean/Instances/EpbsGoldilocks/Spec",
                   "ConsensusLean/Instances/EpbsGoldilocks/Statements.lean",
                   "ConsensusLean/Instances/EpbsGoldilocks/Statements",
-                  "ConsensusLean/Dynamic/Spec",
-                  "ConsensusLean/Dynamic/Statements.lean",
-                  "ConsensusLean/Instances/Goldilocks/Dynasty/Spec",
-                  "ConsensusLean/Instances/Goldilocks/Dynasty/AsChainShape.lean",
-                  "ConsensusLean/Instances/Goldilocks/Dynasty/NodeAsChainShape.lean",
-                  "ConsensusLean/Instances/Goldilocks/Dynasty/Statements.lean",
-                 "ConsensusLean/Instances/Goldilocks/TableRule",
-                 "ConsensusLean/Instances/Goldilocks/DynastyRule"]
+                  "ConsensusLean/Instances/Goldilocks/TableRule",
+                  "ConsensusLean/Instances/Goldilocks/DynastyRule"]
 # The statement and spec files: the trusted_paths entries whose content defines what is proved. Every commit that
 # changes one carries a line `Fidelity read-back: PASS` (scripts/review-boundary.sh, united with the list at the
 # base). The rest of trusted_paths (Init, Core, ToMathlib, comparator.json, toolchain, manifest, review pins) needs
@@ -4920,12 +4512,8 @@ readback_paths = ["ConsensusLean/Spec.lean",
                   "ConsensusLean/Instances/EpbsGoldilocks/Spec",
                   "ConsensusLean/Instances/EpbsGoldilocks/Statements.lean",
                   "ConsensusLean/Instances/EpbsGoldilocks/Statements",
-                  "ConsensusLean/Dynamic/Spec",
-                  "ConsensusLean/Dynamic/Statements.lean",
-                  "ConsensusLean/Instances/Goldilocks/Dynasty/Spec",
-                  "ConsensusLean/Instances/Goldilocks/Dynasty/AsChainShape.lean",
-                  "ConsensusLean/Instances/Goldilocks/Dynasty/NodeAsChainShape.lean",
-                  "ConsensusLean/Instances/Goldilocks/Dynasty/Statements.lean"]
+                  "ConsensusLean/Instances/Goldilocks/TableRule",
+                  "ConsensusLean/Instances/Goldilocks/DynastyRule"]
 
 [[exception]]
 from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ProposerNodeFloorGuard"]

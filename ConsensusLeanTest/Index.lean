@@ -19,7 +19,6 @@ public import ConsensusLeanTest.Problem.Regimes
 public import ConsensusLeanTest.Shape.Basic
 public import ConsensusLeanTest.Fixtures.Support
 public import ConsensusLeanTest.Shape.Vacuity
-public import ConsensusLeanTest.Valset.Controls
 public import ConsensusLean
 public import Solution
 
@@ -40,14 +39,6 @@ the docs that check.sh step 12 checks against this file (`doc_name_files` in
 
 /-! ## Endpoints -/
 
-example := ``Consensus.Review.DynamicObligationsSufficient
-example := ``Consensus.Review.DynamicObligationsSufficientOn
-example := ``Consensus.Review.DynamicRegimesRealizable
-example := ``Consensus.Review.DynamicExtractionFaithful
-example := ``Consensus.Valset.DynamicCorrect
-example := ``Consensus.Valset.DynamicCorrectOn
-example := ``Consensus.Valset.CorrectProtocol
-example := ``Consensus.Valset.CorrectProtocolOn
 
 example := ``Consensus.Review.ObligationsSufficient
 example := ``Consensus.Review.ObligationsSufficientOn
