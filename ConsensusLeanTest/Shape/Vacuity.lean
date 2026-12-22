@@ -52,7 +52,7 @@ theorem notReadyAtMost_below_not_realizable {O : OutputSchema} {Info : Type}
     ¬ Realizable (sysOf O (compiled F) V) (shapeProgress F V) K := by
   intro h
   obtain ⟨i, hi⟩ := h.sleepyStress .available (Or.inl rfl) ho 2 le_rfl (by norm_num; exact hθ)
-  obtain ⟨r, ⟨-, hd, -⟩, ⟨-, hprog, hlive⟩, hawake⟩ := hi 2 2 (by norm_num) (by norm_num)
+  obtain ⟨r, -, ⟨-, hprog, hlive⟩, hawake⟩ := hi 2 (by norm_num)
   let S := sysOf O (compiled F) V
   have hc : 0 ≤ S.cDur K r := mul_nonneg (by positivity) (S.pt r).env.ΔAC_pos.le
   have hD : 0 ≤ S.lat K .available i r :=
