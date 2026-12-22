@@ -585,8 +585,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   tests of a block, as a function of the chain that the block extends (`ChainState.chain`). Its laws: adding signers
   keeps a quorum, and two quorums for the same chain share a signer. The rule reads the parent's chain, so the test
   belongs to the state that is extended and a block cannot change its own quorum. The certified protocols use
-  `QuorumRule.stock`, `⌈2n/3⌉` signers on every chain: `Setup.params` and the ePBS `clock` name it explicitly, so the
-  headlines quantify over no rule. FG lemmas that do not count signers hold for every rule; the others assume
+  `QuorumRule.stock`, `⌈2n/3⌉` signers on every chain: `Setup.quorum` is a field, and the three certified Goldilocks
+  statements assume that it is the stock rule; the ePBS `clock` fixes it. FG lemmas that do not count signers hold for every rule; the others assume
   `FGParams.StockRule`. The rule is a parameter so that validator sets that change need no second copy of the FG.
 - **Graded fast locks.** Each lock carries its own expiry, fixed at the write; a lock is live at `t` while
   `slot(t) ≤ l.expiry` (`Lock.LiveAt`); unlock and the move back keep it, and a restart keeps the locks. A slow lock
@@ -680,7 +680,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   slot. Which certified statement holds at which binding is in §"Trusted surface and Challenge scope".
   Stock-only consumers specialize binding-generic queries explicitly at `goldilocks {S with vote := stock}`. The growing queries `FinalQueryAt`, `HealthyPreparationQueryAt` and `ConfirmedQueryAt`, and the final-window extraction, take every `S : Setup`; this does not by itself generalize every supplier or the endpoint. Their stock users pass `{S with vote := stock}`.
   The trusted statements and `meetsObligations_growing` hold at every vote binding
-  (`goldilocks S`, for every `S : Setup`). Source contract assumptions
+  (`goldilocks S`, for every `S : Setup` with the stock quorum rule). Source contract assumptions
   and coefficients retain their original setup index; stock query consumers reconstruct the same assumption
   fields locally when the query requires the updated setup index.
 - **Votes leave through the poll outbox and are signed in their historical role (`candidateRole`).** No binding
@@ -838,11 +838,11 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
 - **`AsChainShape` keeps its `stock` defaults.** The trusted `AsChainShape` API defaults its vote binding to
   `stock` at its optional vote-binding parameters (the section variable at `AsChainShape.lean:290` and the
   named defaults). The Challenge and Solution roots state their binding
-  explicitly (`goldilocks S`, for every `S : Setup`), so the reviewed roots carry the arbitrary-binding result; the
-  explicit binding protects those roots, not an arbitrary caller that omits the binding. No change to the defaults
+  explicitly (`goldilocks S`, for every `S : Setup` with the stock quorum rule), so the reviewed roots carry the
+  arbitrary-binding result; the explicit binding protects those roots, not an arbitrary caller that omits the binding. No change to the defaults
   is planned: removing them is a separate trusted API migration that needs maintainer approval.
-- **The headline statement `GoldilocksCorrect`** is certified next to `MeetsObligations`: for every setup and
-  assumption set, the Goldilocks family is `Correct` (every valid run, with any finite set of validators, meets the
+- **The headline statement `GoldilocksCorrect`** is certified next to `MeetsObligations`: for every setup with
+  the stock quorum rule and every assumption set, the Goldilocks family is `Correct` (every valid run, with any finite set of validators, meets the
   property table at `goldilocksAdvert A`), its contract has `Params.OptimalFaultTolerance`, and its regimes occur
   (`Occurs`) for every finite validator type with `Params.Room`. The proof takes the system-level `CorrectProtocol`
   from `MeetsObligations` with `Review.ObligationsSufficient` (proved in `Solution` by `ShapeObligations.correct` of

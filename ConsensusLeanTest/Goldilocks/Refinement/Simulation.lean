@@ -34,6 +34,10 @@ variable {V : Type} [Fintype V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks { S with vote := AsChainShape.stock })) E)
   (hn : 1 ≤ Fintype.card V)
 
+/-- The vote binding does not change the quorum rule. -/
+instance [h : S.Stock] {vote : VoteBinding} : ({ S with vote := vote } : Setup).Stock :=
+  ⟨h.quorum_eq⟩
+
 /-- The skeleton requires one proposer without fixing its identity. -/
 theorem skeleton_proposerSel (s : Nat) :
     (goldilocks { S with vote := AsChainShape.stock } (pubOf E)).skel.proposerSel s =

@@ -18,7 +18,7 @@ set_option linter.unusedVariables false in
 /-- An actual reset seed, a base slot and a repairing opening before the heal deadline, with `8Δ`
 of the heal margin to spare after the reserve: the query is at most `ready + (R + 8k + 20)Δ` and the
 heal point at least `ready + (R + 8k + 4X + 34)Δ + 2`. -/
-theorem healthy_preparation_initialize_late_at
+theorem healthy_preparation_initialize_late_at [S.Stock]
     (Q : HealthyPreparationQueryAt S A V)
     (h0 : 0 ≤ Q.heal) (hb : Q.heal ≤ Q.bound)
     (hp : (Sys (goldilocks S) V).prog
@@ -64,7 +64,7 @@ theorem healthy_preparation_initialize_late_at
 
 /-- An actual reset seed, a base slot and a repairing opening before the heal deadline
 (`healthy_preparation_initialize_late_at`). -/
-theorem healthy_preparation_initialize_at
+theorem healthy_preparation_initialize_at [S.Stock]
     (Q : HealthyPreparationQueryAt S A V)
     (h0 : 0 ≤ Q.heal) (hb : Q.heal ≤ Q.bound)
     (hp : (Sys (goldilocks S) V).prog

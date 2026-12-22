@@ -28,9 +28,13 @@ end Node
 
 namespace AsChainShape
 
-/-- The parameters of a setup name the stock quorum rule. -/
-instance {V : Type} [Fintype V] {E : Env V} {S : Setup} {hn : 1 ≤ Fintype.card V} :
-    (S.params (Model.pubOf E) hn).toParams.fg.StockRule := ⟨rfl⟩
+/-- The setup's quorum rule is the stock rule at every parameter set. -/
+class Setup.Stock (S : Setup) : Prop where
+  quorum_eq : ∀ gp, S.quorum gp = .stock gp.n gp.hn
+
+/-- The parameters of a stock setup name the stock quorum rule. -/
+instance {V : Type} [Fintype V] {E : Env V} {S : Setup} [S.Stock] {hn : 1 ≤ Fintype.card V} :
+    (S.params (Model.pubOf E) hn).toParams.fg.StockRule := ⟨Setup.Stock.quorum_eq _⟩
 
 end AsChainShape
 

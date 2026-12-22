@@ -841,7 +841,7 @@ noncomputable def goldilocksShape (binding : VoteBinding := stock) :
 
 /-- The parameters of the Goldilocks node not fixed by the public parameters:
 the genesis root, the FG timeout `δ_t`, the lock window `k`, the fast increment `c`, the
-optimistic switch, the deep-source depth, and vote binding at every
+optimistic switch, the deep-source depth, the FG quorum rule, and vote binding at every
 parameter set. -/
 structure Setup where
   /-- The genesis root. -/
@@ -868,6 +868,10 @@ structure Setup where
   /-- The deep-source depth `D` in slots, one value for the whole protocol (`ACParams.deepDepth`).
   By default there are no deep sources (the stock node). -/
   deepDepth : Option Nat := none
+  /-- The FG quorum rule at the FG parameters of the run (`n`, `δ_t` and the genesis root).
+  By default it counts `⌈2n/3⌉` signers (the stock node). The certified statements assume this
+  default. -/
+  quorum : (gp : FG.FGParams) → FG.QuorumRule gp.n := fun gp => .stock gp.n gp.hn
 
 /-- The AC parameters use protocol delay `pub.ΔAC` and slots of four protocol delays: L0 delivers
 strictly before the bound (`CommLog.PSync`), which is the node's deadline `[τ, max(τ, w) + Δ)`.
@@ -885,7 +889,7 @@ abbrev Setup.params (S : Setup) (pub : Public) (hn : 1 ≤ pub.n) : ACParams whe
       slotTime_public := fun s => ⟨4 * s, by ring⟩
       genesisRoot := S.genesisRoot
       δt := S.δt
-      quorum := .stock pub.n hn }
+      quorum := S.quorum { n := pub.n, hn := hn, δt := S.δt, genesis := S.genesisRoot } }
   slotTime_eq := fun _ => rfl
   k := S.k
   two_le_k := S.two_le_k

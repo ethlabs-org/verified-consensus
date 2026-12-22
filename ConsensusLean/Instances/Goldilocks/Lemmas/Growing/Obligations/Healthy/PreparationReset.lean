@@ -61,7 +61,7 @@ theorem healthy_preparation_reset_fit_at
     mul_nonneg hr0 (sub_nonneg.mpr hd), hd]
 
 /-- Actual proposals from progress and finite healthy service supply a bounded reset. -/
-theorem healthy_preparation_reset_at
+theorem healthy_preparation_reset_at [S.Stock]
     (Q : HealthyPreparationQueryAt S A V)
     (hb : Q.heal ≤ Q.bound)
     (hp : (Sys (goldilocks S) V).prog

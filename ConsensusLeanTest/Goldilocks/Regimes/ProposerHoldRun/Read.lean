@@ -126,7 +126,7 @@ theorem originWithin_of_at
   exact Compose.originWithin_iff.mpr ⟨x, mem_Hg.mp hx, i, CV, hi, h⟩
 
 /-- **Every origin within `41` is genesis or the twin's block.** -/
-theorem origin_small
+theorem origin_small [S.Stock]
     {C : Blk (({ S with vote := AsChainShape.stock } : Setup).params (pubOf env) one_le_card)}
     {s : Nat}
     (hC : Compose.Growing.OriginWithin (tr S) (Hg S) C s 41) : Small S C := by
@@ -146,7 +146,7 @@ theorem origin_small
   exact small_anc hCD hsm
 
 /-- **Key `2`'s confirmed read at `41` on the retained run holds only the forged header.** -/
-theorem read_hdr {h : Header Info}
+theorem read_hdr [S.Stock] {h : Header Info}
     (hh : h ∈ (chainTrace (rhoc S)).read .confirmed 2 ((chainTrace (rhoc S)).endCut 41)) :
     h = hdr := by
   have hready : (rhoc S).point.Ready (Regimes.catchUp

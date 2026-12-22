@@ -4,7 +4,7 @@ A machine-checked proof, in [Lean 4](https://lean-lang.org), that **Goldilocks**
 
 **The adversary grows.** The model, the generic statements and the Goldilocks claims cover an adversary whose set of compromised validators grows over the run; a constant set is the static adversary.
 
-The proved headline theorem is `goldilocksCorrect`. It says that Goldilocks is a correct protocol (`Correct`) for every finite set of validators and every choice of its parameters (the lock window `k ≥ 2`, the timeout `δt` and the rest) that meets its timing assumptions.
+The proved headline theorem is `goldilocksCorrect`. It says that Goldilocks is a correct protocol (`Correct`) with the ordinary two-thirds quorum, for every finite set of validators and every choice of its other parameters (the lock window `k ≥ 2`, the timeout `δt` and the rest) that meets its timing assumptions.
 
 In the default setup, every validator may sign a finality-gadget attestation at every protocol step (each multiple of the network delay `ΔAC`) and releases it at once, and the optional deep finality sources are off. The timing assumptions are then that `fgSlots`, which bounds the gadget's attestation delay in a healthy network (see the healthy regime below), is at least 2, and that the timeout is at least `3·fgSlots` slots. In general, a validator may wait up to `G` more steps for a chance to sign, and then up to `R·ΔAC` for a chance to release. The timeout must then be at least `3·finalSlots` slots, where `finalSlots = ⌈(4·fgSlots + R + G)/4⌉`. If deep finality sources are on, their depth must also be large enough. (In Lean: `ContractAssumptions` and `finalSlots` in [`Obligations.lean`](ConsensusLean/Instances/Goldilocks/Statements/Obligations.lean).)
 

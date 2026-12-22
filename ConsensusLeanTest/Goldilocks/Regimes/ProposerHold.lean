@@ -52,7 +52,7 @@ theorem rho_ready_two (c : Time) : (rho S).point.Ready c 2 41 := by
 
 /-- **Key `2`'s confirmed read at `41` holds only the forged header**: the retention keeps key
 `2`'s state at the end of `41`. -/
-theorem read_rho {h : Header Info}
+theorem read_rho [S.Stock] {h : Header Info}
     (hh : h ∈ (chainTrace (rho S)).readAt .confirmed 2 41) : h = hdr := by
   have h2 : (2 : Fin 5) ∉ (rho S).faultyAt 41 := by
     rw [rho_faultyAt, faulty_of_ge (by norm_num)]; decide
@@ -69,10 +69,10 @@ theorem read_rho {h : Header Info}
 
 variable (S) in
 /-- **Proposer hold `0` refutes Goldilocks's L2 `sleepyLive` claim** (kind (c)): on a valid
-compiled run without a hash collision, sleepy for the hold-`0` contract and meeting its
-recurrence at the available output and index `1`, `ProposalLiveReady` fails for the confirmed
-chain. -/
-theorem sleepyLive_hold_zero_false (A : ContractAssumptions S) :
+compiled run of a setup with the stock quorum rule, without a hash collision, sleepy for the
+hold-`0` contract and meeting its recurrence at the available output and index `1`,
+`ProposalLiveReady` fails for the confirmed chain. -/
+theorem sleepyLive_hold_zero_false [S.Stock] (A : ContractAssumptions S) :
     ¬ (Sys (goldilocks { S with vote := AsChainShape.stock }) (Fin 5)).Holds
         (fun r =>
           (Sys (goldilocks { S with vote := AsChainShape.stock }) (Fin 5)).Sleepy
@@ -99,8 +99,9 @@ theorem sleepyLive_hold_zero_false (A : ContractAssumptions S) :
   · exact rho_not_hashCollision S hE
 
 variable (S) in
-/-- **The shape claims fail at proposer hold `0`** (kind (c)), through their `sleepyLive` field. -/
-theorem claims_hold_zero_false (A : ContractAssumptions S) :
+/-- **The shape claims fail at proposer hold `0`** (kind (c)) at the stock quorum rule,
+through their `sleepyLive` field. -/
+theorem claims_hold_zero_false [S.Stock] (A : ContractAssumptions S) :
     ¬ ShapeClaimsAt (goldilocks { S with vote := AsChainShape.stock })
       (holdContract A (contract_coefficients S A) 0) (Fin 5) :=
   fun hc => sleepyLive_hold_zero_false S A
@@ -110,6 +111,7 @@ theorem claims_hold_zero_false (A : ContractAssumptions S) :
 theorem obligations_hold_zero_false :
     ¬ ShapeObligationsAs .ebbAndFlow (goldilocks { setupSmall with vote := AsChainShape.stock })
         (holdContract assumptionsSmall (contract_coefficients setupSmall assumptionsSmall) 0) :=
+  have : setupSmall.Stock := ⟨fun _ => rfl⟩
   fun ⟨_, ho⟩ => claims_hold_zero_false setupSmall assumptionsSmall (ho.claims (Fin 5))
 
 end Consensus.Goldilocks.Test.ProposerHold

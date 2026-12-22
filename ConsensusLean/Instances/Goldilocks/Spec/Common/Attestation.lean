@@ -4,10 +4,10 @@ public import ConsensusLean.Init
 
 @[expose] public section
 
-/-! # Goldilocks FG: attestations and what the FG sees of a block
+/-! # Goldilocks FG: attestations, what the FG sees of a block, and quorum rules
 
-The two data types that the quorum rule of `Params` reads: attestations, and the FG's view of a
-block. The chain state and its transition are in `Spec/FG/State`. -/
+The quorum rule of `Params` (`QuorumRule`) and the two data types that it reads: attestations, and
+the FG's view of a block. The chain state and its transition are in `Spec/FG/State`. -/
 
 namespace Consensus.Goldilocks.FG
 

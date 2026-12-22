@@ -148,8 +148,9 @@ theorem rhoc_cboundsAt : Compose.Growing.CommitteeBoundsFrom (tr S) (Hg S)
     (AC.CommitteeDict.full (Fintype.card (Fin 5))) 0 41 :=
   Compose.Growing.CommitteeBoundsFrom.of_full rhoc_runAt rhoc_boundsAt
 
-/-- **The Sleepy record invariant up to the horizon** on the retained run, under growing faults. -/
-theorem rhoc_invariantAt : Compose.Growing.SleepyInvariantUpTo (tr S) (Hg S) 41 :=
+/-- **The Sleepy record invariant up to the horizon** on the retained run, under growing faults, at
+the stock quorum rule. -/
+theorem rhoc_invariantAt [S.Stock] : Compose.Growing.SleepyInvariantUpTo (tr S) (Hg S) 41 :=
   Compose.Growing.sleepy_invariant_at rhoc_runAt rhoc_noColl rhoc_factsAt (by norm_num)
     rhoc_serviceAt rhoc_boundsAt rhoc_cboundsAt
 

@@ -13,7 +13,8 @@ public section
 /-! # The growing-fault endpoint at every vote binding
 
 `meetsObligations_growing`: the shape obligations of `goldilocks S` at `K S A`, for every setup
-`S`, from the capstone (`meetsObligations_of_local_proof`) at the Goldilocks engine binding, the
+`S` with the stock quorum rule, from the capstone (`meetsObligations_of_local_proof`) at the
+Goldilocks engine binding, the
 local supplier built from the healing witness (`goldilocksACCorrectLocal_of_healing`,
 `goldilocks_ac_healing`) and the local claim suppliers of the canonical run map
 (`goldilocks_localClaimSuppliers`), and the idle slashing guard (`Simulation.guardIdle`). The
@@ -38,7 +39,7 @@ private theorem acRun_ext {P : Params} {A : NodeAC P} {sg : A.Msg → Fin P.n} {
 /-- At each public parameter, a local supplier at the data equations has an engine binding with
 its payload and run interface, an outage policy and a stored read context, and the local claim
 suppliers at every valid run. -/
-private theorem local_binding (V : Type) [Fintype V] [DecidableEq V]
+private theorem local_binding [S.Stock] (V : Type) [Fintype V] [DecidableEq V]
     (pub : Model.Public) (hn : 1 ≤ pub.n)
     {fgHold : Time} (C : ACCorrectLocal (goldilocksNode (S.params pub hn))
       (fun v => v.val) fgHold)
@@ -79,12 +80,12 @@ private theorem local_binding (V : Type) [Fintype V] [DecidableEq V]
 
 /-- **The growing-fault endpoint** of `goldilocks S` at the coefficients `contract_coefficients
 S A`, at every vote binding. -/
-theorem meetsObligations_growing : ShapeObligations (goldilocks S) (K S A) := by
+theorem meetsObligations_growing [S.Stock] : ShapeObligations (goldilocks S) (K S A) := by
   have hδ : ∀ pub : {pub : Model.Public // 1 ≤ pub.n},
       3 + (A.signGap + 3) / 4 ≤ (S.params pub.1 pub.2).toParams.δt := fun _ =>
     signGap_δt A
   have stock (pub : {pub : Model.Public // 1 ≤ pub.n}) :
-      (S.params pub.1 pub.2).toParams.fg.StockRule := ⟨rfl⟩
+      (S.params pub.1 pub.2).toParams.fg.StockRule := ⟨Setup.Stock.quorum_eq _⟩
   choose C hC using fun pub : {pub : Model.Public // 1 ≤ pub.n} =>
     goldilocksACCorrectLocal_of_healing
       (goldilocks_ac_healing (sign := S.sign pub.1) (G := A.signGap)

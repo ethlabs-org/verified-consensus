@@ -56,7 +56,7 @@ secondaries: `RegimesRealizable`, `LogFaithful`, `HeldIffServed`. Challenge adds
 `MeetsObligations` and `Consensus.Goldilocks.GoldilocksCorrect` (Goldilocks is `Correct` under the growing
 adversary and its contract satisfies `Params.OptimalFaultTolerance`), the headline's explicit-excuse form
 `GoldilocksCorrectWithExcuses`, from `Instances/Goldilocks/Statements/Obligations.lean`.
-All three Goldilocks statements cover every vote binding. The endpoint includes outage
+All three Goldilocks statements cover every vote binding, with the stock FG quorum rule. The endpoint includes outage
 resilience and sleepy safety and liveness as shape-claim fields, not separate comparator roots.
 Challenge also certifies the ePBS Goldilocks headline `Consensus.EpbsGoldilocks.EpbsGoldilocksCorrectAll`
 (`Instances/EpbsGoldilocks/Statements/Correct.lean`): for every parameter set `ep` and every finite validator

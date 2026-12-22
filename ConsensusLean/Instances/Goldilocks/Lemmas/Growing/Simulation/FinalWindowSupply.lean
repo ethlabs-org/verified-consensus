@@ -17,7 +17,7 @@ open AsChainShape Shape Blocks Generic Obligations
 variable {V : Type} [Fintype V] [DecidableEq V]
 
 /-- The extracted four anchors jointly supply the final production window and its evidence. -/
-theorem goldilocks_finalWindowSupply (S : Setup) (A : ContractAssumptions S) {E : Env V}
+theorem goldilocks_finalWindowSupply (S : Setup) [S.Stock] (A : ContractAssumptions S) {E : Env V}
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid) :
     FinalWindowSupply (goldilocksRunMap S rho hn hv) (K S A) (18 * E.ΔAC) E.ΔAC := by

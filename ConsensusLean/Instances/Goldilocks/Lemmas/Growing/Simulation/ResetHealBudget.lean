@@ -35,8 +35,8 @@ variable {V : Type} [Fintype V] [DecidableEq V]
 /-- **The reset-heal budget at the advertised contract**, at any vote binding: the reset of the
 healthy preparation, its drain slot, and the honest opening of the preparation's repair
 schedule. -/
-theorem goldilocks_resetHealBudgetSupply (S : Setup) (A : ContractAssumptions S) {E : Env V}
-    (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
+theorem goldilocks_resetHealBudgetSupply (S : Setup) [S.Stock] (A : ContractAssumptions S)
+    {E : Env V} (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid)
     {fgHold : Time} (C : ACCorrectLocal (goldilocksNode (S.params (pubOf E) hn))
       (fun v => v.val) fgHold)

@@ -246,8 +246,8 @@ theorem faulty_run :
 
 /-- (a) On a run with one faulty key, the proved growing R.7 rows `finalizedSafe` and
 `nonFraming` apply at the constant honest set: the finalized tips of honest nodes never
-conflict, and no honest key signs a slashable pair. -/
-theorem faulty_run_safe :
+conflict, and no honest key signs a slashable pair. The setup has the stock quorum rule. -/
+theorem faulty_run_safe [S.Stock] :
     ∃ rho : Model.Run (compiled (goldilocks { S with vote := AsChainShape.stock })) point.env,
       rho.point = point ∧
       rho.ExecutionValid ∧ (honestKeys { S with vote := stock } rho)ᶜ.ncard = 1 ∧
