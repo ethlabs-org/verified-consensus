@@ -280,12 +280,13 @@ theorem eventLog_seenLoggedFG (r : (epbsSystem ep V).Run) (y : V) (k : Nat) :
       · simp only [Model.Run.step, Function.update_of_ne hy, hy, ite_false]
         exact SeenLoggedFG.refl _ _
 
-/-- A signed, well-formed FG attestation in `seen` at cut `k` was processed by an attestation
-call before `k`. -/
+/-- A signed, well-formed FG attestation that carries nothing, in `seen` at cut `k`, was
+processed by an attestation call before `k`. -/
 theorem attCallAt_of_seen (r : (epbsSystem ep V).Run) (y : V) {k : Nat}
     {o : Object (Fintype.card V)} (ho : o ∈ (Reads.atCut r y k).seen)
     {a : Goldilocks.FG.Att (Fintype.card V)} (hm : o.msg = .data (.fg a))
-    (ha : o.auth = .signed a.val .fg) (hw : a.WellFormed) : ∃ k' < k, AttCallAt r y k' a := by
+    (ha : o.auth = .signed a.val .fg) (hb : o.carried = []) (hw : a.WellFormed) :
+    ∃ k' < k, AttCallAt r y k' a := by
   induction k with
   | zero => exact absurd ho List.not_mem_nil
   | succ k ih =>
@@ -293,7 +294,7 @@ theorem attCallAt_of_seen (r : (epbsSystem ep V).Run) (y : V) {k : Nat}
     · obtain ⟨k', hk', h⟩ := ih hk
       exact ⟨k', Nat.lt_succ_of_lt hk', h⟩
     · obtain ⟨e, he, hc⟩ :=
-        (CallLog.seenLoggedFG_iff _ _ _).mp (eventLog_seenLoggedFG r y k) o ho hk a hm ha hw
+        (CallLog.seenLoggedFG_iff _ _ _).mp (eventLog_seenLoggedFG r y k) o ho hk a hm ha hb hw
       exact ⟨k, Nat.lt_succ_self k, lt_length_of_mem_eventLog he, e, he, hc⟩
 
 end Run

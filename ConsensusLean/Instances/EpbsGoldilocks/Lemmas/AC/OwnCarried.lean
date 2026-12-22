@@ -486,13 +486,82 @@ private theorem msgNow_data (L : Local ep p) (b : Body p.n) (hb : ∀ m, b ≠ .
   rcases hf with ⟨v, hv, -⟩ | ⟨v, hv, -⟩ | ⟨i, hv, -⟩ <;> cases hv
   all_goals exact hb _ rfl
 
-/-- **An act** keeps the invariant, its candidates and forwards in flight. -/
+/-- **An act** keeps the invariant, its candidates and forwards in flight, if a proposal carries
+only seen objects. -/
 theorem CQ.act {L : Local ep p} (h : CQ k sH sP [] [] L) (d : Duty)
     (htick : ∀ t, d = .tick t → t = L.time) (hrec : ∀ t, d = .receive t → L.time ≤ t)
-    (hprop : ∀ s, d = .propose s → s ≤ (params L).slot L.time) :
+    (hprop : ∀ s, d = .propose s → s ≤ (params L).slot L.time)
+    (hcar : ∀ s, d = .propose s → ∀ c ∈ (Family.act L d).2, ∀ x ∈ c.2, x ∈ L.seen) :
     CQ k sH sP (actSplit L d).1 (actSplit L d).2 (Family.act L d).1 := by
-  -- STUB M2
-  sorry
+  classical
+  cases d with
+  | receive t =>
+    have h0 : CQ k sH sP [] [] ({L with time := t, inbox := []} : Local ep p) :=
+      h.step rfl (SameMay.refl _) (fun _ h => h) (hrec t rfl) (fun _ h => h)
+        (fun _ hc => Or.inl hc) (fun _ hx => Or.inl hx) (fun _ he => Or.inl he)
+        (fun _ hf => Or.inl hf) (fun _ ho => Or.inl ho) (fun _ hc => Or.inl hc)
+    have hU : CQ k sH sP [] [] (L.inbox.foldl (fun u e => Family.process u e.1 e.2)
+        {L with time := t, inbox := []}) := by
+      refine List.foldlRecOn (motive := CQ k sH sP [] []) _ _ h0 ?_
+      intro U hU e _
+      exact hU.process e.1 e.2
+    rw [actSplit_receive]
+    exact hU.drain
+  | tick t =>
+    obtain rfl := htick t rfl
+    rw [actSplit_tick]
+    exact (h.publish none (fun _ h => by cases h) _
+      (emitOK_acCall L.key L.node L.time .tick (fun h => nomatch h))).drain
+  | release => rw [actSplit_release]; exact h.release.drain
+  | retry => rw [actSplit_retry]; exact (h.retry _).drain
+  | propose s =>
+    rw [actSplit_propose]
+    have hm := (step_emits L.node.ac (Goldilocks.Node.frame L.node) L.time L.key .proposal
+      (fun h => nomatch h)).1
+    have hcs := hcar s rfl
+    cases hr : (Goldilocks.Node.acProposal L.node L.time).2.2 <;>
+      simp only [Family.act, hr] at hcs ⊢
+    · refine CQ.cands ?_ [] (fun c hc => by cases hc)
+      exact h.same rfl hm rfl rfl rfl rfl rfl rfl
+    · refine CQ.cands ?_ _ fun c hc => ?_
+      · exact h.same rfl hm rfl rfl rfl rfl rfl rfl
+      have hx := hcs c hc
+      obtain rfl := List.mem_singleton.mp hc
+      refine ⟨hx, fun au cs hf => ?_⟩
+      unfold futureSlot at hf
+      rcases hf with ⟨v, hv, -⟩ | ⟨v, hv, -⟩ | ⟨i, hv, hlt⟩
+      · cases hv
+      · cases hv
+      · cases hv
+        exact absurd (hprop s rfl) (not_le.mpr hlt)
+  | offer s =>
+    rw [actSplit_offer]
+    simp only [Family.act]
+    split
+    · refine CQ.cands ?_ _ fun c hc => ?_
+      · exact h.same rfl (SameMay.refl _) rfl rfl rfl rfl rfl rfl
+      obtain rfl := List.mem_singleton.mp hc
+      refine ⟨(fun x hx => by cases hx), fun au cs hf => ?_⟩
+      unfold futureSlot at hf
+      rcases hf with ⟨v, hv, -⟩ | ⟨v, hv, -⟩ | ⟨i, hv, -⟩ <;> cases hv
+    · exact h.cands [] (fun c hc => by cases hc)
+  | attest =>
+    rw [actSplit_attest]
+    have hm := (step_emits L.node.ac (Goldilocks.Node.frame L.node) L.time L.key .toFG
+      (fun h => nomatch h)).1
+    simp only [Family.act]
+    split
+    · exact h.cands [] (fun c hc => by cases hc)
+    split
+    · refine CQ.cands ?_ [] (fun c hc => by cases hc)
+      exact h.same rfl hm rfl rfl rfl rfl rfl rfl
+    split
+    · refine CQ.cands ?_ [] (fun c hc => by cases hc)
+      exact h.same rfl hm rfl rfl rfl rfl rfl rfl
+    · refine CQ.cands ?_ _ fun c hc => ?_
+      · exact h.same rfl hm rfl rfl rfl rfl rfl rfl
+      obtain rfl := List.mem_singleton.mp hc
+      exact ⟨(fun x hx => by cases hx), msgNow_data _ _ fun m hm => by cases hm⟩
 
 /-! ## The `seen` list along the steps -/
 

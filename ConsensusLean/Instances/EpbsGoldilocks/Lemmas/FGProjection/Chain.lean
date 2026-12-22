@@ -5,6 +5,7 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Cuts
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 
 public section
 
@@ -40,6 +41,30 @@ theorem of_eq {s s' : FGState P ACP} (h : s = s') : FGChain v s [] s' := h ▸ .
 
 theorem of_start {s s₀ s' : FGState P ACP} {ℓs : List (FGLabel P ACP)} (hs : s = s₀)
     (h : FGChain v s ℓs s') : FGChain v s₀ ℓs s' := hs ▸ h
+
+/-- A pooled attestation after the calls was pooled before them, or one of them processed it. -/
+theorem atts {s s' : FGState P ACP} {ℓs : List (FGLabel P ACP)} (h : FGChain v s ℓs s') :
+    ∀ a ∈ s'.1.atts, a ∈ s.1.atts ∨ ∃ ℓ ∈ ℓs, a ∈ ℓ.processed := by
+  induction h with
+  | nil => exact fun a ha => .inl ha
+  | @cons s s₁ s' ℓ ℓs hs _ ih =>
+    intro a ha
+    rcases ih a ha with ha | ⟨ℓ', hℓ, hp⟩
+    · suffices a ∈ s.1.atts ∨ a ∈ ℓ.processed from
+        this.imp_right fun hp => ⟨ℓ, List.mem_cons_self, hp⟩
+      cases ℓ with
+      | block B acc =>
+        rcases hs with ⟨rfl, hB, -⟩ | ⟨rfl, -, rfl⟩
+        · obtain ⟨-, -, -, -, -, -, -, -, hatts⟩ := Store.onBlock_fields hB
+          exact hatts a ha
+        · exact .inl ha
+      | attestation b =>
+        obtain rfl : s₁ = _ := hs
+        by_cases hb : b ∈ s.1.atts
+        · exact .inl (by simpa [Store.onAttestation, hb] using ha)
+        · simpa [Store.onAttestation, hb, FGLabel.processed] using ha
+      | attest src signed => exact .inl (hs.1 ▸ ha)
+    · exact .inr ⟨ℓ', List.mem_cons_of_mem _ hℓ, hp⟩
 
 end FGChain
 

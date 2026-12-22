@@ -74,8 +74,8 @@ theorem event_pub {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) {
     intro R hT
     rcases (track_iff _ _ _ _ _).mp hT with hp | hO
     · exact hp
-    · obtain ⟨⟨ps, hps, -⟩, -⟩ := (outOK_iff _ _ _).mp hO
-      change ((.data (.ac m), ps) : Candidate _) ∈ (Reads.atCut r x (i + 1)).outbox at hps
+    · obtain ⟨hps, -⟩ := (outOK_iff _ _).mp hO
+      change ((.data (.ac m), []) : Candidate _) ∈ (Reads.atCut r x (i + 1)).outbox at hps
       rw [hnil] at hps
       cases hps
   rcases hsend with hev | ⟨o, hev⟩
@@ -140,12 +140,12 @@ theorem noEarlyCopy_of_valid {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V)
   have hsn : SeenNotFuture r := (seenNotFuture_iff r).mpr (Family.seen_not_future hv)
   refine (noEarlyCopy_iff r).mpr fun x i m hx hs => ?_
   have hsend := released_of_sendOrAdmit hs
-  obtain ⟨O, hO, hsig, hfg, o, ho, hm, ha⟩ := (pub_iff _ _ _ _).mp (event_pub hv hs)
+  obtain ⟨O, hO, hsig, hfg, o, ho, hm, ha, hb⟩ := (pub_iff _ _ _ _).mp (event_pub hv hs)
   have hnf : ∀ y k t, r.2.events[k]? = some (.deliver y O t) →
       ¬ futureSlot {Reads.atCut r y k with time := t} o := fun y k t hek =>
     not_futureSlot_of_released hv hop hsn hx hsend hO hsig ho hek
   refine ⟨O, o, (designated_iff r x i m O o).mpr ⟨hO,
-    Wire.not_isFGAtt_of_signer hsig hfg, ?_, hm, ha,
+    Wire.not_isFGAtt_of_signer hsig hfg, ?_, hm, ha, hb,
     fun y k t hek _ => hnf y k t hek, ?_⟩, fun y k t hek _ => hnf y k t hek⟩
   · rcases ho with ho | rfl
     · rw [Model.Obj.parts_eq]

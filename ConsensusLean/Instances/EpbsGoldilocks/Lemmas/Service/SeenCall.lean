@@ -59,11 +59,12 @@ theorem lt_length_of_mem_eventLog {r : (epbsSystem ep V).Run} {y : V} {k : Nat} 
   have : r.2.events[k]? = none := List.getElem?_eq_none (Nat.le_of_not_lt h)
   simp [eventLog, this] at he
 
-/-- An authentic AC message in `seen` at cut `k` was processed by a message call before `k`. -/
+/-- An authentic AC message that carries nothing, in `seen` at cut `k`, was processed by a
+message call before `k`. -/
 theorem msgCallAt_of_seen (r : (epbsSystem ep V).Run) (y : V) {k : Nat}
     {o : Object (Fintype.card V)} (ho : o ∈ (Reads.atCut r y k).seen)
-    {m : Message (Fintype.card V)} (hm : o.msg = .data (.ac m)) (ha : authentic o m) :
-    ∃ k' < k, MsgCallAt r y k' m := by
+    {m : Message (Fintype.card V)} (hm : o.msg = .data (.ac m)) (ha : authentic o m)
+    (hb : o.carried = []) : ∃ k' < k, MsgCallAt r y k' m := by
   induction k with
   | zero =>
     exact absurd ho List.not_mem_nil
@@ -72,7 +73,7 @@ theorem msgCallAt_of_seen (r : (epbsSystem ep V).Run) (y : V) {k : Nat}
     · obtain ⟨k', hk', h⟩ := ih hk
       exact ⟨k', Nat.lt_succ_of_lt hk', h⟩
     · obtain ⟨e, he, ℓ, hc, hl⟩ :=
-        (seenLogged_iff _ _ _).mp (eventLog_seenLogged r y k) o ho hk m hm ha
+        (seenLogged_iff _ _ _).mp (eventLog_seenLogged r y k) o ho hk m hm ha hb
       exact ⟨k, Nat.lt_succ_self k, ℓ, ⟨lt_length_of_mem_eventLog he, e, he, hc⟩, Or.inl hl⟩
 
 end Consensus.EpbsGoldilocks

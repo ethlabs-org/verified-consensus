@@ -19,16 +19,17 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] {E : Env V}
   (ρ : Model.Run (epbsFamily ep) E) (y : V)
 
 /-- `m` is published in `R`: an object of `R` signed by the node's key, not an FG attestation,
-says `m` authentically or carries an object that does. -/
+says `m` authentically, itself carrying nothing, or carries an object that does. -/
 def Pub (R : List (Model.protoOf (epbsFamily ep) E).Object) (m : Message (Model.pubOf E).n) :
     Prop :=
   ∃ O ∈ R, O.signer? = some (ρ.ownKey y) ∧ (∀ a, O.msg ≠ .data (.fg a)) ∧
-    ∃ o, (o ∈ O.carried ∨ o = O) ∧ o.msg = .data (.ac m) ∧ authentic o m
+    ∃ o, (o ∈ O.carried ∨ o = O) ∧ o.msg = .data (.ac m) ∧ authentic o m ∧ o.carried = []
 
 theorem pub_iff (R : List (Model.protoOf (epbsFamily ep) E).Object)
     (m : Message (Model.pubOf E).n) : Pub ρ y R m ↔
       ∃ O ∈ R, O.signer? = some (ρ.ownKey y) ∧ (∀ a, O.msg ≠ .data (.fg a)) ∧
-        ∃ o, (o ∈ O.carried ∨ o = O) ∧ o.msg = .data (.ac m) ∧ authentic o m := Iff.rfl
+        ∃ o, (o ∈ O.carried ∨ o = O) ∧ o.msg = .data (.ac m) ∧ authentic o m ∧
+          o.carried = [] := Iff.rfl
 
 variable {ρ y} in
 theorem Pub.mono {R R' : List (Model.protoOf (epbsFamily ep) E).Object}
@@ -38,11 +39,11 @@ theorem Pub.mono {R R' : List (Model.protoOf (epbsFamily ep) E).Object}
 /-- `m` is published in `R`, or still queued as an own outbox candidate of the node. -/
 def Track (R : List (Model.protoOf (epbsFamily ep) E).Object) (nd : EngineNode ep E)
     (m : Message (Model.pubOf E).n) : Prop :=
-  Pub ρ y R m ∨ OutOK nd.seen m nd.st
+  Pub ρ y R m ∨ OutOK m nd.st
 
 theorem track_iff (R : List (Model.protoOf (epbsFamily ep) E).Object) (nd : EngineNode ep E)
     (m : Message (Model.pubOf E).n) :
-    Track ρ y R nd m ↔ Pub ρ y R m ∨ OutOK nd.seen m nd.st := Iff.rfl
+    Track ρ y R nd m ↔ Pub ρ y R m ∨ OutOK m nd.st := Iff.rfl
 
 /-- The node inside an event: what it holds lies in its engine log, it has its own key, its role
 flags are its seats, and it holds the local-duty role. -/
@@ -132,11 +133,10 @@ theorem releaseAllLog_pub (d : Option Duty) {m : Message (Model.pubOf E).n} (hn 
       dsimp only at i1 i2 i3 i4 ⊢
       refine ⟨i1, by rw [i2, List.append_assoc]; rfl, ha2.trans i3, fun e he hea => ?_⟩
       rcases List.mem_append.mp he with he | he
-      · rcases ha3 e he m hn hea with hO | ⟨hm, hau⟩
-        · refine Or.inr ((hO.grows i3).mono ?_)
-          rw [i2]; exact List.subset_append_left _ _
+      · rcases ha3 e he m hn hea with hO | ⟨hm, hau, hb'⟩
+        · exact Or.inr (hO.grows i3)
         · exact Or.inl ((pub_iff ρ y _ m).mpr ⟨c, List.mem_cons_self, hcs c List.mem_cons_self m hm,
-            fun a ha => (by have h2 := ha.symm.trans hm; cases h2), c, Or.inr rfl, hm, hau⟩)
+            fun a ha => (by have h2 := ha.symm.trans hm; cases h2), c, Or.inr rfl, hm, hau, hb'⟩)
       · exact (i4 e he hea).imp (fun hp => hp.mono (List.subset_cons_self _ _)) id
     · rw [ite_eq_right_of_eq_false _ _ (eq_false hb)]
       exact ih nd h fun c' hc' => hcs c' (List.mem_cons_of_mem _ hc')
@@ -172,7 +172,7 @@ theorem mem_signedCandidate (d : Duty) (cands) {c} (hc : c ∈ cands)
 theorem drained_pub (d : Duty) (nd : EngineNode ep E) (h : EI ρ y nd) {U : Local ep _}
     (hg : Grows nd.st U) {m : Message (Model.pubOf E).n}
     (hd : ρ.ownKey y ∈ ρ.sel ((Model.protoOf (epbsFamily ep) E).role d))
-    (ho : OutOK nd.seen m U ∨ FwdOK nd.seen m U) (nd' : EngineNode ep E)
+    (ho : OutOK m U ∨ FwdOK nd.seen m U) (nd' : EngineNode ep E)
     (hs : nd'.seen = nd.seen) (dd : Option Duty) :
     Pub ρ y (releaseAllLog ρ y dd nd' (ρ.signedCandidate y d
       (U.outbox ++ U.forwards.map forwardCandidate))).1.2 m := by
@@ -182,7 +182,7 @@ theorem drained_pub (d : Duty) (nd : EngineNode ep E) (h : EI ρ y nd) {U : Loca
   have hkU : U.key = ρ.ownKey y := hgk.trans hk
   rw [releaseAllLog_state]
   rcases ho with ho | ho
-  · obtain ⟨⟨ps, hps, hcl⟩, hr⟩ := (outOK_iff _ _ _).mp ho
+  · obtain ⟨hps, hr⟩ := (outOK_iff _ _).mp ho
     have hmem := List.mem_append_left (U.forwards.map forwardCandidate) hps
     have hrole : ρ.ownKey y ∈ ρ.sel (msgRole m) := by
       rcases hr with ⟨a, rfl, -, hm⟩ | ⟨b, rfl, -, hm⟩
@@ -190,18 +190,18 @@ theorem drained_pub (d : Duty) (nd : EngineNode ep E) (h : EI ρ y nd) {U : Loca
       · exact hp b.slot ((congrFun (congrArg Prod.snd hro') b.slot).symm.trans hm)
     have hO := mem_signedCandidate ρ y d _ hmem hd hrole
     refine (pub_iff ρ y _ m).mpr ⟨_, mem_releaseAll (ρ := ρ) _ _ nd' hO (fun z hz => by
-      rw [hs]; exact hcl z hz), rfl, fun a ha => (by cases ha), _, Or.inr rfl, rfl, ?_⟩
+      cases hz), rfl, fun a ha => (by cases ha), _, Or.inr rfl, rfl, ?_, rfl⟩
     rcases hr with ⟨a, rfl, ha, -⟩ | ⟨b, rfl, hb, -⟩
     · change Model.Auth.signed _ _ = _; rw [← hkU, ha]; rfl
     · change Model.Auth.signed _ _ = _; rw [← hkU, hb]; rfl
-  · obtain ⟨f, hf, hfm, hcl, z, hz, hzm, hza⟩ := (fwdOK_iff _ _ _).mp ho
+  · obtain ⟨f, hf, hfm, hcl, z, hz, hzm, hza, hzb⟩ := (fwdOK_iff _ _ _).mp ho
     have hmem := List.mem_append_right U.outbox (List.mem_map_of_mem (f := forwardCandidate) hf)
     obtain ⟨t, fm, cs⟩ := f
     simp only at hfm hcl hz
     subst hfm
     have hO := mem_signedCandidate ρ y d _ hmem hd hl
     refine (pub_iff ρ y _ m).mpr ⟨_, mem_releaseAll (ρ := ρ) _ _ nd' hO (fun w hw => by
-      rw [hs]; exact hcl w hw), rfl, fun a ha => (by cases ha), z, Or.inl hz, hzm, hza⟩
+      rw [hs]; exact hcl w hw), rfl, fun a ha => (by cases ha), z, Or.inl hz, hzm, hza, hzb⟩
 
 /-- **A duty step** keeps the invariant, publishes every obligation queued before it if it
 drains, and publishes or queues every networked message its calls emit or newly hold. -/
@@ -209,7 +209,7 @@ theorem dutyStepLog_pub (d : Duty) {m : Message (Model.pubOf E).n} (hn : Network
     (nd : EngineNode ep E) (h : EI ρ y nd) :
     EI ρ y (dutyStepLog ρ y nd d).1.1 ∧
       (dutyStepLog ρ y nd d).1.1.seen = nd.seen ++ (dutyStepLog ρ y nd d).1.2 ∧
-      (OutOK nd.seen m nd.st →
+      (OutOK m nd.st →
         Track ρ y (dutyStepLog ρ y nd d).1.2 (dutyStepLog ρ y nd d).1.1 m) ∧
       ∀ e ∈ (dutyStepLog ρ y nd d).2, EmitAdmit e m →
         Track ρ y (dutyStepLog ρ y nd d).1.2 (dutyStepLog ρ y nd d).1.1 m := by
@@ -224,8 +224,7 @@ theorem dutyStepLog_pub (d : Duty) {m : Message (Model.pubOf E).n} (hn : Network
     · have h1 : EI ρ y ⟨(actLog (nd.st : Local ep _) d).1.1, nd.seen⟩ := h.grows hMI hg
       obtain ⟨i1, i2, i3, i4⟩ := releaseAllLog_pub (ρ := ρ) (y := y) (some d) hn _ _ h1
         fun c hc _ _ => hsig c hc
-      refine ⟨i1, i2, fun hO => Or.inr ((hO.grows (hg.trans i3)).mono ?_), fun e he hea => ?_⟩
-      · rw [i2]; exact List.subset_append_left _ _
+      refine ⟨i1, i2, fun hO => Or.inr (hO.grows (hg.trans i3)), fun e he hea => ?_⟩
       · rcases List.mem_append.mp he with he | he
         · exact absurd hea (hq e he m)
         · exact i4 e he hea
@@ -237,7 +236,7 @@ theorem dutyStepLog_pub (d : Duty) {m : Message (Model.pubOf E).n} (hn : Network
           exact (roles_eq _).trans ((roles_eq U).symm.trans ((grows_iff _ _).mp hg).2.2.2)
       obtain ⟨i1, i2, -, i4⟩ := releaseAllLog_pub (ρ := ρ) (y := y) (some d) hn _ _ h1
         fun c hc _ _ => hsig c hc
-      have hpub : OutOK nd.seen m U ∨ FwdOK nd.seen m U →
+      have hpub : OutOK m U ∨ FwdOK nd.seen m U →
           Pub ρ y (releaseAllLog ρ y (some d) ⟨(actLog (nd.st : Local ep _) d).1.1, nd.seen⟩
             (ρ.signedCandidate y d (actLog (nd.st : Local ep _) d).1.2)).1.2 m := by
         intro ho
@@ -255,7 +254,7 @@ theorem dutyStepLog_pub (d : Duty) {m : Message (Model.pubOf E).n} (hn : Network
 /-- Published or queued stays so along a later step that publishes what was queued. -/
 theorem Track.step {R R' : List (Model.protoOf (epbsFamily ep) E).Object}
     {nd nd' : EngineNode ep E} {m : Message (Model.pubOf E).n} (h : Track ρ y R nd m)
-    (hs : OutOK nd.seen m nd.st → Track ρ y R' nd' m) : Track ρ y (R ++ R') nd' m := by
+    (hs : OutOK m nd.st → Track ρ y R' nd' m) : Track ρ y (R ++ R') nd' m := by
   rcases (track_iff ρ y R nd m).mp h with hp | hO
   · exact (track_iff ρ y _ _ m).mpr (Or.inl (hp.mono (List.subset_append_left _ _)))
   · rcases (track_iff ρ y R' nd' m).mp (hs hO) with hp | hO'
@@ -323,8 +322,7 @@ theorem dutiesGossip_pub {m : Message (Model.pubOf E).n} (hn : Networked m)
   intro e he hea
   rcases List.mem_append.mp he with he | he
   · refine Track.step (r4 e he hea) fun hO => ?_
-    exact (track_iff ρ y _ _ m).mpr (Or.inr ((hO.grows i3).mono (by
-      rw [i2]; exact List.subset_append_left _ _)))
+    exact (track_iff ρ y _ _ m).mpr (Or.inr (hO.grows i3))
   · rcases (track_iff ρ y _ _ m).mp (g4 e he hea) with hp | hO
     · exact (track_iff ρ y _ _ m).mpr (Or.inl (hp.mono (List.subset_append_right _ _)))
     · exact (track_iff ρ y _ _ m).mpr (Or.inr hO)
