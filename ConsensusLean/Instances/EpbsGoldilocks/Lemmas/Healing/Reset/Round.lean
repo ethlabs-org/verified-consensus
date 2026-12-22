@@ -603,22 +603,6 @@ theorem rise_signs {g z : Time} (hrun : RunHealthy r g) (hnet : NetService r g z
     · have := hMn ht
       omega
 
-/-- The snapshot cut is at most three slots after GST. -/
-theorem resetCut_bounds (g : Time) :
-    max g 0 ≤ resetCut r g ∧ resetCut r g ≤ max g 0 + 12 * r.1.ΔAC := by
-  have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-  have hL : (0 : Time) < 4 * r.1.ΔAC := by linarith only [hΔ]
-  have hq : 0 ≤ max g 0 / (4 * r.1.ΔAC) := Int.ediv_nonneg (le_max_right g 0) hL.le
-  have hmod := Int.emod_lt_of_pos (max g 0) hL
-  have hmod₀ := Int.emod_nonneg (max g 0) hL.ne'
-  have hdiv := Int.emod_add_mul_ediv (max g 0) (4 * r.1.ΔAC)
-  change max g 0 ≤ 4 * r.1.ΔAC * (((max g 0 / (4 * r.1.ΔAC)).toNat + 3 : Nat) : Time) ∧
-    4 * r.1.ΔAC * (((max g 0 / (4 * r.1.ΔAC)).toNat + 3 : Nat) : Time) ≤
-      max g 0 + 12 * r.1.ΔAC
-  push_cast
-  rw [Int.toNat_of_nonneg hq]
-  constructor <;> nlinarith only [hΔ, hmod, hmod₀, hdiv]
-
 /-- **The bounded reset from progress through heal.** On a healthy run with nonfinal
 progress through heal and service through the horizon, an honest signature above the
 snapshot height, hence a reset strictly after the snapshot, occurs within the reset

@@ -25,8 +25,10 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ParentQuorum
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Height
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 import Mathlib.Tactic.Ring
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 /-! # Suppliers for the fixed-anchor final height advance
 
@@ -300,9 +302,9 @@ its writer is comparable with the carrier and its finality entry is below it. -/
 theorem final_report_row (hv : (epbsSystem ep V).Valid r) {H K : Nat}
     {Q E S : Beacon (Fintype.card V)}
     {Φ x i p c}
-    {cut : Time} (hcut : cut ≤ r.2.horizon)
+    {cut : Time}
     (cover : HonestTargetsOnLineBefore r cut H Q K)
-    (hx : r.2.point.HonestAt x r.2.horizon) (report : ReportEntry r x i p Φ S)
+    (hx : r.2.point.HonestAt x (max cut (evtTime r i))) (report : ReportEntry r x i p Φ S)
     (hiK : i < K) (hic : i < c) (hc : c ≤ r.2.events.length)
     (hQ : Q ∈ (Reads.atCut r x c).node.fg.tree)
     (hE : E ∈ (Reads.atCut r x c).node.fg.tree) (hEQ : (Reads.atCut r x c).node.fg.Anc E Q) :
@@ -317,8 +319,11 @@ theorem final_report_row (hv : (epbsSystem ep V).Valid r) {H K : Nat}
   have comparable {k row X} (hk : k ≤ i) (hs : SignAt r x k row) (h : H < row.h)
       (hX : X ∈ st.tree) (hXr : X.root = row.T) : st.Anc X Q ∨ st.Anc Q X := by
     obtain ⟨t, o, hsend, hrelease, hmsg⟩ := signAt_released hs
+    have ht : evtTime r k = t := by
+      rcases hsend with he | ⟨_, he⟩ <;> simp only [evtTime, Model.Run.cutTime, he] <;> rfl
     exact honestTargetsOnLineBefore_iff.mp cover k (hk.trans_lt hiK) x t o hsend hrelease
-      (honestAt_max_of_horizon hv hcut hsend hx) row hmsg h x c hc X hX hXr Q hQ rfl
+      (ht ▸ honestAt_of_le (max_le_max le_rfl (evtTime_mono hv hk (hic.trans_le hc))) hx)
+      row hmsg h x c hc X hX hXr Q hQ rfl
   rcases report_row_or_higher report with
     ⟨k, hk, row, hs, hh, hT⟩ | ⟨T, hn, k, hk, row, hs, hf, hh⟩
   · exact ⟨k, hk, row, hs, hh.trans hheight, hT.trans htarget⟩
@@ -335,9 +340,9 @@ open Goldilocks in
 justified, it is therefore above `H` and the real signature includes its pair. -/
 theorem final_report_normal (hv : (epbsSystem ep V).Valid r) {H K : Nat}
     {Q E S : Beacon (Fintype.card V)}
-    {Φ x i p c} {cut : Time} (hcut : cut ≤ r.2.horizon)
+    {Φ x i p c} {cut : Time}
     (cover : HonestTargetsOnLineBefore r cut H Q K)
-    (hx : r.2.point.HonestAt x r.2.horizon) (report : ReportEntry r x i p Φ S)
+    (hx : r.2.point.HonestAt x (max cut (evtTime r i))) (report : ReportEntry r x i p Φ S)
     (hiK : i < K) (hic : i < c) (hc : c ≤ r.2.events.length)
     (hQ : Q ∈ (Reads.atCut r x c).node.fg.tree)
     (hE : E ∈ (Reads.atCut r x c).node.fg.tree) (hEQ : (Reads.atCut r x c).node.fg.Anc E Q) :
@@ -351,9 +356,10 @@ theorem final_report_normal (hv : (epbsSystem ep V).Valid r) {H K : Nat}
   intro σ hroot hseed fg hheight htarget
   have hhigh : H < σ.h := by omega
   obtain ⟨k, hk, row, hs, hh, hT⟩ :=
-    final_report_row r hv hcut cover hx report hiK hic hc hQ hE hEQ hroot hhigh hheight htarget
-  obtain ⟨hval, htimeout, hfin⟩ := signAt_normal hv hcut cover hx hs (hk.trans hiK.le)
-    (hk.trans_lt hic) hc hQ hE hEQ hT.symm (hh.symm ▸ hhigh)
+    final_report_row r hv cover hx report hiK hic hc hQ hE hEQ hroot hhigh hheight htarget
+  obtain ⟨hval, htimeout, hfin⟩ := signAt_normal hv cover
+    (honestAt_of_le (max_le_max le_rfl (evtTime_mono hv hk (hic.trans_le hc))) hx) hs
+    (hk.trans hiK.le) (hk.trans_lt hic) hc hQ hE hEQ hT.symm (hh.symm ▸ hhigh)
   refine ⟨k, hk, row, hs, hh, hT.trans hroot.symm, hval, htimeout, fun hp => hfin hp ?_⟩
   change H < σ.hj
   have hp' : σ.hj + 1 = σ.h := hp.2
@@ -362,15 +368,16 @@ theorem final_report_normal (hv : (epbsSystem ep V).Valid r) {H K : Nat}
 open Goldilocks in
 /-- A quorum of timely target rows for the actual parent makes the accepted
 proposal advance even when the parent's entry is too young for a timeout. -/
-theorem final_height_of_served_targets [ep.Stock] {g z : Time} (hnet : NetService r g z)
+theorem final_height_of_served_targets {g z : Time} (hnet : NetService r g z)
     {y i p e B Pr} (he : (eventLog r y i)[p]? = some e) (hcut : e.cut = .fg (.block B true))
     (hPr : Pr ∈ (fgBeforeCall r y i p).tree) (hparent : B.parent = some Pr.root)
     (hy : r.2.point.HonestAt y (evtTime r i)) (hiz : evtTime r i ≤ z)
     (hpayload : ∀ k row, k < i → ProcessAttAt r y k row →
       ((fgBeforeCall r y i p).σ Pr.root).validAtt row →
       row ∈ B.fgPayload ∨ (fgBeforeCall r y i p).OnChain Pr row)
-    (S : Finset (Fin (Fintype.card V)))
-    (hS : (Family.params (Reads.atCut r y i)).toParams.fg.q ≤ S.card) :
+    {S : Finset (Fin (Fintype.card V))}
+    (hS : (Family.params (Reads.atCut r y i)).toParams.fg.quorum.On
+      ((fgBeforeCall r y i p).σ Pr.root).chain S) :
     let σ := (fgBeforeCall r y i p).σ Pr.root
     (∀ v ∈ S, ∃ j row, SignAt r (r.2.key v) j row ∧
       r.2.point.HonestAt (r.2.key v) (evtTime r j) ∧
@@ -402,9 +409,8 @@ theorem final_height_of_served_targets [ep.Stock] {g z : Time} (hnet : NetServic
       · exact ⟨bt (ht hto), fun hb hpend => bf _ (hf' _ (hf hb hpend) hpend)⟩
   obtain ⟨c, _, _, _, hc⟩ := Store.chain_state_of_chain _ _ _ _ hr Pr hPr
   have hj := ((Family.params (Reads.atCut r y i)).toParams.fg.justify_of_target_chain hc hstep
-    ((FG.FGParams.on_iff _).2 (hS.trans (Finset.card_le_card fun v hv => (credit v hv).1)))
-    (fun hb hpend => (FG.FGParams.on_iff _).2
-      (hS.trans (Finset.card_le_card fun v hv => (credit v hv).2 hb hpend)))).1
+    (FG.QuorumRule.on_mono _ (fun v hv => (credit v hv).1) hS)
+    (fun hb hpend => FG.QuorumRule.on_mono _ (fun v hv => (credit v hv).2 hb hpend) hS)).1
   have hB : B ∈ (fgBeforeCall r y i (p+1)).tree := by
     change (fgBeforeCall r y i (p+1)).blocks B.root = some B
     rw [hblocks, Function.update_self]
@@ -445,9 +451,9 @@ theorem final_relay_deadline_eq {g a z : Time} {u y j} {t : Time}
     rw [max_eq_left ((drained_restart_le r dr run call.1 hy hjz hk hw).trans ht)]
 
 open Goldilocks in
-/-- All horizon-honest validators suffice for the target quorum. A signing
+/-- A quorum of validators honest at the proposal suffices for the target quorum. A signing
 bound one FG delay before the proposal is enough after drained restart. -/
-theorem final_height_of_drained_targets [ep.Stock] {g a z v : Time} {u y i p e B Pr}
+theorem final_height_of_drained_targets {g a z v : Time} {u y i p e B Pr}
     (dr : DrainedFrom r g rh a u z) (run : RunHealthy r g)
     (he : (eventLog r y i)[p]? = some e) (hcut : e.cut = .fg (.block B true))
     (hPr : Pr ∈ (fgBeforeCall r y i p).tree) (hparent : B.parent = some Pr.root)
@@ -455,43 +461,29 @@ theorem final_height_of_drained_targets [ep.Stock] {g a z v : Time} {u y i p e B
     (hpayload : ∀ k row, k < i → ProcessAttAt r y k row →
       ((fgBeforeCall r y i p).σ Pr.root).validAtt row →
       row ∈ B.fgPayload ∨ (fgBeforeCall r y i p).OnChain Pr row)
+    {S : Finset (Fin (Fintype.card V))}
+    (hS : (Family.params (Reads.atCut r y i)).toParams.fg.quorum.On
+      ((fgBeforeCall r y i p).σ Pr.root).chain S)
+    (hH : ∀ k ∈ S, r.2.point.HonestAt (r.2.key k) (evtTime r i))
     (hgv : max g 0 ≤ v) (hv : v + (ep.fgDelay : Time) * r.1.ΔAC ≤ evtTime r i) :
     let σ := (fgBeforeCall r y i p).σ Pr.root
-    (∀ k, r.2.point.HonestAt (r.2.key k) r.2.horizon → ∃ j row,
+    (∀ k ∈ S, ∃ j row,
       SignAt r (r.2.key k) j row ∧ evtTime r j ≤ v ∧
       row.val = k ∧ row.h = σ.h ∧ row.T = σ.Th ∧ row.timeout = false ∧
       (σ.previousHeightJustified → (σ.hj, σ.J) ∈ σ.pending → row.fin = some (σ.hj, σ.J))) →
     σ.h < ((fgBeforeCall r y i (p+1)).σ B.root).h := by
-  classical
   intro σ hrows
   have hnet := dr.reset.net
-  have hz := dr.le_horizon
-  let H : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
-  let S : Finset (Fin (Fintype.card V)) := H.toFinset
-  have hcard : Hᶜ.ncard = r.2.point.faultCount r.2.horizon := honestKeys_compl_ncard r _
-  have hncard : H.ncard + Hᶜ.ncard = Fintype.card V := by
-    rw [Set.ncard_add_ncard_compl, Nat.card_eq_fintype_card, Fintype.card_fin]
-  have hfault : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V :=
-    run.few
-  have hf : 3 * r.2.point.faultCount r.2.horizon < Fintype.card V := by
-    exact_mod_cast (show (3 : ℚ) * r.2.point.faultCount r.2.horizon < Fintype.card V by
-      linarith only [hfault])
-  have hS : (Family.params (Reads.atCut r y i)).toParams.fg.q ≤ S.card := by
-    change (2 * Fintype.card V + 2) / 3 ≤ H.toFinset.card
-    rw [← Set.ncard_eq_toFinset_card']
-    omega
   have hi := isCall_of_log_index (r := r) (y := y) (i := i) (List.getElem?_eq_some_iff.mp he).1
   have hrestart {w} (hw : lastRestart r y i = some w) : w ≤ max g 0 := by
     exact drained_restart_le r dr run hi.1 hy hiz le_rfl hw
-  apply final_height_of_served_targets r hnet he hcut hPr hparent hy hiz hpayload S hS
+  apply final_height_of_served_targets r hnet he hcut hPr hparent hy hiz hpayload hS
   intro k hk
-  have hH : r.2.point.HonestAt (r.2.key k) r.2.horizon := Set.mem_toFinset.mp hk
-  obtain ⟨j, row, hs, hj, hrow⟩ := hrows k hH
-  have hx : r.2.point.HonestAt (r.2.key k) (evtTime r j) := by
-    intro h
-    have hfg : 0 < (ep.fgDelay : Time) * r.1.ΔAC :=
-      mul_pos (by exact_mod_cast ep.fgDelay.pos) r.1.ΔAC_pos
-    exact hH (r.2.faultyAt_mono (by linarith only [hj, hv, hfg, hiz, hz]) h)
+  obtain ⟨j, row, hs, hj, hrow⟩ := hrows k hk
+  have hfg : 0 ≤ (ep.fgDelay : Time) * r.1.ΔAC :=
+    mul_nonneg (Int.natCast_nonneg _) r.1.ΔAC_pos.le
+  have hx := honestAt_of_le (r := r)
+    (by linarith only [hj, hv, hfg] : evtTime r j ≤ evtTime r i) (hH k hk)
   refine ⟨j, row, hs, hx, ?_, hrow⟩
   have hτ : max (evtTime r j) g ≤ v := max_le hj ((le_max_left g 0).trans hgv)
   unfold deadline
@@ -551,7 +543,7 @@ anchor's height, they share its entry and justified pair. The report's own
 store already holds the anchor, so its post-event cut suffices for normalization. -/
 theorem final_rows_of_same_height_reports {g : Time} {K : Nat}
     {Q Pr : Beacon (Fintype.card V)} {y i p}
-    (run : RunHealthy r g) (hcut : resetCut r g ≤ r.2.horizon)
+    (run : RunHealthy r g)
     (cover : HonestTargetsOnLineBefore r (resetCut r g) rh Q K)
     (hPr : Pr ∈ (fgBeforeCall r y i p).tree)
     (hQP : Goldilocks.Anc (HonestBlocks r) Q Pr) :
@@ -560,7 +552,7 @@ theorem final_rows_of_same_height_reports {g : Time} {K : Nat}
     (rh + 2 ≤ σ.h) → (pre.σ Q.root).h = σ.h →
     ∀ (v : Fin (Fintype.card V)) j q Φ S R,
       let x := r.2.key v
-      r.2.point.HonestAt x r.2.horizon → j < K →
+      r.2.point.HonestAt x (max (resetCut r g) (evtTime r j)) → j < K →
       ReportEntry r x j q Φ S → R ∈ (fgBeforeCall r x j q).tree → eraseBlock R = S →
       Goldilocks.Anc (HonestBlocks r) Q R → ((fgBeforeCall r x j q).σ R.root).h = σ.h →
       ∃ k row, SignAt r x k row ∧ evtTime r k ≤ evtTime r j ∧
@@ -612,7 +604,7 @@ theorem final_rows_of_same_height_reports {g : Time} {K : Nat}
     rw [← hr]
     exact hRT.trans hEr.symm
   obtain ⟨k, hk, row, hsign, hrowh, hrowT, hval, htimeout, hfin⟩ :=
-    final_report_normal r run.clean.1 hcut cover hx report hjK (Nat.lt_succ_self j) hlen
+    final_report_normal r run.clean.1 cover hx report hjK (Nat.lt_succ_self j) hlen
       (sub hQrep) (sub hE) (hEQ.mono sub) hs (hh.symm ▸ hseed)
       (by rw [htarget, hsame]) (by rw [htarget, hET, hEr])
   have htime := ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r run.clean.1).cutTime_mono
@@ -631,7 +623,7 @@ theorem final_rows_of_same_height_reports {g : Time} {K : Nat}
 open Goldilocks in
 /-- Resolve a step at the actual acceptance. A report above the anchor height
 must cross the parent; otherwise all reports must be normalized target rows. -/
-theorem final_step_of_reports [ep.Stock] {g a z v : Time} {u y i p e B Pr h}
+theorem final_step_of_reports {g a z v : Time} {u y i p e B Pr h}
     (dr : DrainedFrom r g rh a u z) (run : RunHealthy r g)
     (he : (eventLog r y i)[p]? = some e) (hcut : e.cut = .fg (.block B true))
     (hPr : Pr ∈ (fgBeforeCall r y i p).tree) (hparent : B.parent = some Pr.root)
@@ -639,11 +631,15 @@ theorem final_step_of_reports [ep.Stock] {g a z v : Time} {u y i p e B Pr h}
     (hpayload : ∀ k row, k < i → ProcessAttAt r y k row →
       ((fgBeforeCall r y i p).σ Pr.root).validAtt row →
       row ∈ B.fgPayload ∨ (fgBeforeCall r y i p).OnChain Pr row)
+    {S : Finset (Fin (Fintype.card V))}
+    (hS : (Family.params (Reads.atCut r y i)).toParams.fg.quorum.On
+      ((fgBeforeCall r y i p).σ Pr.root).chain S)
+    (hH : ∀ k ∈ S, r.2.point.HonestAt (r.2.key k) (evtTime r i))
     (hgv : max g 0 ≤ v) (hv : v + (ep.fgDelay : Time) * r.1.ΔAC ≤ evtTime r i)
     (hle : h ≤ ((fgBeforeCall r y i p).σ Pr.root).h) :
     let σ := (fgBeforeCall r y i p).σ Pr.root
     let post := fgBeforeCall r y i (p+1)
-    (∀ k, r.2.point.HonestAt (r.2.key k) r.2.horizon →
+    (∀ k ∈ S,
       (∃ j row, SignAt r (r.2.key k) j row ∧ evtTime r j ≤ v ∧
         row.val = k ∧ row.h = σ.h ∧ row.T = σ.Th ∧ row.timeout = false ∧
         (σ.previousHeightJustified → (σ.hj, σ.J) ∈ σ.pending →
@@ -653,13 +649,14 @@ theorem final_step_of_reports [ep.Stock] {g a z v : Time} {u y i p e B Pr h}
   by_contra hn
   have hrows k hk := (reports k hk).resolve_right hn
   exact hn (hle.trans_lt
-    (final_height_of_drained_targets r dr run he hcut hPr hparent hy hiz hpayload hgv hv hrows))
+    (final_height_of_drained_targets r dr run he hcut hPr hparent hy hiz hpayload hS hH hgv hv
+      hrows))
 
 open Goldilocks FGProjection.RunCuts in
 /-- A zero-gap close at each honest reporter suffices for the next fixed
 anchor's strict step. If a parent or a report has already crossed the anchor
 height, keep that advance instead of requiring a quorum at the old height. -/
-theorem final_step_of_close_reports [ep.Stock] {g a z v : Time} {K u y i p e B Pr Q}
+theorem final_step_of_close_reports {g a z v : Time} {K u y i p e B Pr Q}
     (dr : DrainedFrom r g rh a u z) (run : RunHealthy r g)
     (cover : HonestTargetsOnLineBefore r (resetCut r g) rh Q K)
     (he : (eventLog r y i)[p]? = some e) (hcut : e.cut = .fg (.block B true))
@@ -669,15 +666,19 @@ theorem final_step_of_close_reports [ep.Stock] {g a z v : Time} {K u y i p e B P
     (hpayload : ∀ k row, k < i → ProcessAttAt r y k row →
       ((fgBeforeCall r y i p).σ Pr.root).validAtt row →
       row ∈ B.fgPayload ∨ (fgBeforeCall r y i p).OnChain Pr row)
-    (hgv : max g 0 ≤ v) (hv : v + (ep.fgDelay : Time) * r.1.ΔAC ≤ evtTime r i) :
+    {S : Finset (Fin (Fintype.card V))}
+    (hS : (Family.params (Reads.atCut r y i)).toParams.fg.quorum.On
+      ((fgBeforeCall r y i p).σ Pr.root).chain S)
+    (hH : ∀ k ∈ S, r.2.point.HonestAt (r.2.key k) (evtTime r i))
+    (hrc : resetCut r g ≤ evtTime r i) (hgv : max g 0 ≤ v)
+    (hv : v + (ep.fgDelay : Time) * r.1.ΔAC ≤ evtTime r i) :
     let pre := fgBeforeCall r y i p
     let post := fgBeforeCall r y i (p+1)
     let h := (pre.σ Q.root).h
     rh + 2 ≤ h →
-    (∀ k, let x := r.2.key k
-      r.2.point.HonestAt x r.2.horizon →
-      (∃ j q Φ S R, j < K ∧ evtTime r j ≤ v ∧ ReportEntry r x j q Φ S ∧
-        R ∈ (fgBeforeCall r x j q).tree ∧ eraseBlock R = S ∧
+    (∀ k ∈ S, let x := r.2.key k
+      (∃ j q Φ T R, j < K ∧ evtTime r j ≤ v ∧ ReportEntry r x j q Φ T ∧
+        R ∈ (fgBeforeCall r x j q).tree ∧ eraseBlock R = T ∧
         Goldilocks.Anc (HonestBlocks r) Q R ∧ ((fgBeforeCall r x j q).σ R.root).h = h) ∨
       h < (post.σ B.root).h) → h < (post.σ B.root).h := by
   intro pre post h hseed reports
@@ -692,11 +693,14 @@ theorem final_step_of_close_reports [ep.Stock] {g a z v : Time} {K u y i p e B P
   have hanc := ProtocolBlocks.anc_of_anc_universe hr coh (callSub p) (hQP.mono honestSub) hPr
   have hle : h ≤ (pre.σ Pr.root).h := Healing.h_le_of_store_anc hr hanc
   by_cases hh : h = (pre.σ Pr.root).h
-  · apply final_step_of_reports r dr run he hcut hPr hparent hy hiz hpayload hgv hv hle
+  · apply final_step_of_reports r dr run he hcut hPr hparent hy hiz hpayload hS hH hgv hv hle
     intro k hk
-    rcases reports k hk with ⟨j, q, Φ, S, R, hjK, hjv, report, hR, hRS, hQR, hRh⟩ | hcross
+    have hfg : 0 ≤ (ep.fgDelay : Time) * r.1.ΔAC :=
+      mul_nonneg (Int.natCast_nonneg _) r.1.ΔAC_pos.le
+    rcases reports k hk with ⟨j, q, Φ, T, R, hjK, hjv, report, hR, hRS, hQR, hRh⟩ | hcross
     · obtain ⟨l, row, hs, ht, hrow⟩ := final_rows_of_same_height_reports r run
-        (resetCut_le_horizon dr) cover hPr hQP (hh ▸ hseed) hh k j q Φ S R hk hjK report hR hRS hQR
+        cover hPr hQP (hh ▸ hseed) hh k j q Φ T R (honestAt_of_le (max_le hrc
+          (by linarith only [hjv, hv, hfg])) (hH k hk)) hjK report hR hRS hQR
           (hRh.trans hh)
       obtain ⟨hkey, hheight, htarget, htimeout, hfin⟩ := hrow
       exact Or.inl ⟨l, row, hs, ht.trans hjv, hkey, hheight, htarget, htimeout, fun hp _ => hfin hp⟩
@@ -783,7 +787,7 @@ open Goldilocks in
 /-- Turn normalized close evidence into the exact comparison used by the
 four-anchor assembly. The payload is checked at the accepting call, not at a
 later post-event cut. -/
-theorem final_adjacent_step [ep.Stock] {g a z : Time} {i j p K : Nat}
+theorem final_adjacent_step {g a z : Time} {i j p K : Nat}
     {A B Pr : Beacon (Fintype.card V)}
     {e : LogEntry (Family.params (Reads.atCut r (r.2.key B.proposer) j))}
     (run : RunHealthy r g) (dr : DrainedFrom r g rh a A.slot z)
@@ -796,19 +800,21 @@ theorem final_adjacent_step [ep.Stock] {g a z : Time} {i j p K : Nat}
     (hpayload : ∀ k row, k < j → ProcessAttAt r (r.2.key B.proposer) k row →
       ((fgBeforeCall r (r.2.key B.proposer) j p).σ Pr.root).validAtt row →
       row ∈ B.fgPayload ∨ (fgBeforeCall r (r.2.key B.proposer) j p).OnChain Pr row)
+    (hrc : resetCut r g ≤ evtTime r j)
     (seed : rh + 2 ≤
       ((Reads.atCut r (r.2.key A.proposer) (i + 1)).node.fg.σ A.root).h) :
     let pre := fgBeforeCall r (r.2.key B.proposer) j p
     let post := fgBeforeCall r (r.2.key B.proposer) j (p + 1)
     let h := (pre.σ A.root).h
     (∀ k, let x := r.2.key k
-      r.2.point.HonestAt x r.2.horizon →
+      r.2.point.HonestAt x (evtTime r j) →
       (∃ l q Φ S R, l < K ∧ evtTime r l ≤ slotStart r (A.slot + 1) + 2 * r.1.ΔAC ∧
         ReportEntry r x l q Φ S ∧ R ∈ (fgBeforeCall r x l q).tree ∧ eraseBlock R = S ∧
         Goldilocks.Anc (HonestBlocks r) A R ∧ ((fgBeforeCall r x l q).σ R.root).h = h) ∨
       h < (post.σ B.root).h) →
     (post.σ A.root).h < (post.σ B.root).h ∧
       rh + 2 ≤ ((Reads.atCut r (r.2.key B.proposer) (j + 1)).node.fg.σ B.root).h := by
+  classical
   intro pre post h reports
   have ht : evtTime r j = slotStart r B.slot := proposed_time hb.1
   have hy : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r j) :=
@@ -828,7 +834,9 @@ theorem final_adjacent_step [ep.Stock] {g a z : Time} {i j p K : Nat}
     exact final_close_served_by_next_anchor r
   obtain ⟨hs, finish⟩ := final_step_seed_at_cuts r run.clean ha he hcut hPr hAP seed
   exact finish (final_step_of_close_reports r dr run cover he hcut hPr hparent hAP hy
-    (ht ▸ hbz) hpayload hτ hserve hs reports)
+    (ht ▸ hbz) hpayload
+    (run.healthy.honest_quorum run.clean hb hPr hparent) (fun k hk => (Finset.mem_filter.1 hk).2)
+    hrc hτ hserve hs fun k hk => reports k (Finset.mem_filter.1 hk).2)
 
 open Goldilocks in
 /-- At the logged AC proposal, valid pooled rows are signed into the payload
@@ -914,7 +922,7 @@ structure FinalCloseRows (g : Time) (rh : Nat) (a z : Time) : Prop where
     A ∈ pre.tree →
     ∃ K, HonestTargetsOnLineBefore r (resetCut r g) rh A K ∧
       ∀ k, let x := r.2.key k
-        r.2.point.HonestAt x r.2.horizon →
+        r.2.point.HonestAt x (evtTime r j) →
         (∃ l q Φ S R, l < K ∧ evtTime r l ≤ slotStart r (A.slot + 1) + 2 * r.1.ΔAC ∧
           ReportEntry r x l q Φ S ∧ R ∈ (fgBeforeCall r x l q).tree ∧ eraseBlock R = S ∧
           Goldilocks.Anc (HonestBlocks r) A R ∧ ((fgBeforeCall r x l q).σ R.root).h = h) ∨
@@ -946,7 +954,9 @@ theorem finalCloseRows_of_report_cover {g a z : Time} (cover : FinalAnchorReport
   refine ⟨K, line.supply i A run dr hA hready (by linarith only [ht, htz]) K
     (Nat.findGreatest_le _) (hK.trans_eq ht), ?_⟩
   intro k x hx
-  have hx_t : r.2.point.HonestAt x t := fun hf => hx (r.2.faultyAt_mono (htz.trans hzh) hf)
+  have hx_t : r.2.point.HonestAt x t := by
+    have htB : t ≤ slotStart r B.slot := by linarith only [ht, relay, hΔ]
+    exact honestAt_of_le (htB.trans_eq (proposed_time hB.1).symm) hx
   obtain ⟨l, q, -, f, ℓ, hev, -, hf, ho, hc, hcall, -, hfr, -, -⟩ :=
     CallLog.exists_healthy_close_attest run (s := A.slot)
       (by linarith only [hready, hΔ]) (htz.trans hzh) hx_t
@@ -1013,7 +1023,7 @@ theorem finalCloseRows_of_report_cover {g a z : Time} (cover : FinalAnchorReport
 open Goldilocks in
 /-- Use short-horizon transfer to seat the later parent, then advance at the
 actual accepting call and carry the seed into the later proposal's post-cut. -/
-theorem final_adjacent_step_of_suppliers [ep.Stock] {g a z : Time} {i j p : Nat}
+theorem final_adjacent_step_of_suppliers {g a z : Time} {i j p : Nat}
     {A B : Beacon (Fintype.card V)}
     {e : LogEntry (Family.params (Reads.atCut r (r.2.key B.proposer) j))}
     (run : RunHealthy r g) (dr : DrainedFrom r g rh a A.slot z)
@@ -1036,6 +1046,12 @@ theorem final_adjacent_step_of_suppliers [ep.Stock] {g a z : Time} {i j p : Nat}
     unfold slotStart at hm hbz ⊢
     push_cast at hm
     linarith only [hm, hbz, r.1.ΔAC_pos]
+  have hrc : resetCut r g ≤ evtTime r j := by
+    refine (resetCut_bounds (r := r) g).2.trans ?_
+    rw [proposed_evtTime hB.1]
+    unfold slotStart at hm hready ⊢
+    push_cast at hm
+    linarith only [hm, hready, r.1.ΔAC_pos]
   obtain ⟨Pr, _, hparent, hAP, hPr⟩ := (shortHorizonParentTransfer_iff r g a z).mp transfer
     A.slot i j A B run dr hA hB le_rfl hg hclose hbz p e he hcut
   have hj := (isCall_of_log_index (List.getElem?_eq_some_iff.mp he).1).1
@@ -1053,7 +1069,7 @@ theorem final_adjacent_step_of_suppliers [ep.Stock] {g a z : Time} {i j p : Nat}
     · exact (Anc.mem h eq).1
   obtain ⟨K, hcover, hrows⟩ := rows.supply i j A B run dr hA hB hgap hready ha hbz p e he hcut hapre
   exact final_adjacent_step r run dr hcover ha hB hgap hbz he hcut hPr hparent hAP
-    (final_rows_at_accept r proposal hB.1 (by omega) hPr hparent) seed hrows
+    (final_rows_at_accept r proposal hB.1 (by omega) hPr hparent) hrc seed hrows
 
 open Goldilocks FGProjection.RunCuts in
 /-- Move the three strict height steps from their accepting calls into the

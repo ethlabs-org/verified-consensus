@@ -61,16 +61,6 @@ theorem resetCut_le_horizon {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom
   obtain ⟨-, -, -, ⟨-, -, -, ⟨k, -, hk, hkz⟩, -⟩, -, hz⟩ := hD
   exact (hk.trans_le hkz).le.trans hz
 
-/-- A sender honest through the horizon is honest at its release and at any earlier `cut`. -/
-theorem honestAt_max_of_horizon (hv : (epbsSystem ep V).Valid r) {cut : Time}
-    (hcut : cut ≤ r.2.horizon) {w : V} {j : Nat} {t : Time} (hs : r.2.SendsAt w j t)
-    (hw : r.2.point.HonestAt w r.2.horizon) : r.2.point.HonestAt w (max cut t) := by
-  have hx : r.2.ExecutionValid := hv
-  refine fun hf => hw (r.2.point.faultyAt_mono (max_le hcut ?_) hf)
-  rcases hs with he | ⟨x, he⟩
-  · exact (hx.in_horizon _ (List.mem_of_getElem? he)).2
-  · exact (hx.in_horizon _ (List.mem_of_getElem? he)).2
-
 /-- An honest attestation in a block of a node's store at cut `k` was released by its signer at
 an event before `k`. -/
 theorem held_att_released (hv : (epbsSystem ep V).Valid r) (hn : 0 < (pubOf r.1).n)
