@@ -1267,6 +1267,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Counted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Effective
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Examples
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Exits
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.FinalWindows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Fresh
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.GoldilocksLink
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Healthy
@@ -1275,11 +1276,11 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Held
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Link
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.MassExit
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Occurs
+public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Offline
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.OnRuns
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Rows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Rule
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Share
-public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Sleepy
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Today
 public import ConsensusLean.Instances.Goldilocks.Lemmas.FGChain.QuorumMargin
 public import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.Cache

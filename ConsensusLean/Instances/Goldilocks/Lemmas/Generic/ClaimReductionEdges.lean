@@ -348,9 +348,9 @@ end HealedSafetyProof
 
 section HealthyLivenessProof
 
-/-- **A final window that every ready reader has finalized**: for a query `t` from the heal point on,
-four anchors proposed after `t`, whose heights grow, and the first anchor is on the finalized chain
-of every reader that is ready at the deadline. -/
+/-- **A final window that every ready reader has finalized**: for a query `t` from the heal point
+on, four anchors proposed after `t`, whose heights grow, and the first anchor is on the finalized
+chain of every reader that is ready at the deadline. -/
 theorem finalWindow_read (hcf : CommitteeHalfFit K) (hv : rho.ExecutionValid)
     (hc : ¬ rho.HashCollision) (h : LocalClaimSuppliers M L K D R) (idx : K.Idx) (gst : Time)
     (hH : HealthyFacts M K gst)
@@ -403,7 +403,8 @@ theorem healedFrom_heal (hcf : CommitteeHalfFit K) (hv : rho.ExecutionValid)
     P.slotTime_strictMono.le_iff_le.1 (by linarith [L.durations.2.2.1])
   intro s₁ s₂ z z' k k' X X' h1
   exact L.healing.heal_after_reset hcf (h.run.run hv)
-    (h.preparation hv hc cap idx gst hcap hH hprog hb) ha hab hbudget s₁ s₂ z z' k k' X X' (hle.trans h1)
+    (h.preparation hv hc cap idx gst hcap hH hprog hb) ha hab hbudget s₁ s₂ z z' k k' X X'
+    (hle.trans h1)
 
 /-- Healthy liveness. A hash collision is the claim's excuse. For a
 query `t` from the heal point with a ready reader at the deadline `D = t + latency·ΔAC`, the

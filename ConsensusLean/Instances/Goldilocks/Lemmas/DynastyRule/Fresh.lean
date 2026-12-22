@@ -179,7 +179,8 @@ theorem chained_iff {N : Host F (pubOf E)} {rho : Run F E} {heal : Time} {good :
       X ∈ (nodeAt N rho u k).fg.tree → Y ∈ (nodeAt N rho u' k').fg.tree → good X → good Y →
       heal ≤ N.P.slotTime X.slot → X.slot < Y.slot →
         N.P.slotTime Y.slot + 6 * E.ΔAC ≤ rho.horizon →
-        ((nodeAt N rho u k).fg.σ X.root).chain <+: ((nodeAt N rho u' k').fg.σ Y.root).chain := Iff.rfl
+        ((nodeAt N rho u k).fg.σ X.root).chain <+: ((nodeAt N rho u' k').fg.σ Y.root).chain :=
+  Iff.rfl
 
 /-- **`FinalAnchors` from windows and chaining.** The window of the query time `t` gives `A` and
 `B`. A query made `l + 1` delays before the reader's time gives a finalized good block above `B`. -/

@@ -18,7 +18,7 @@ namespace Consensus.Goldilocks.DynastyRule
 open Model TableRule AsChainShape Shape Simulation
 
 /-- The leader pattern on `[a, b]`, as the rows for any quorum rule read it. -/
-private theorem prog_of_led {S : Setup} {A : ContractAssumptions S} {V : Type} [Fintype V]
+theorem prog_of_led {S : Setup} {A : ContractAssumptions S} {V : Type} [Fintype V]
     [DecidableEq V] {E : Env V} {rho : Model.Run (compiled (goldilocks S)) E} {cap : Capability}
     {i : (goldilocksAdvert A).Idx} {a b : Time}
     (led : LedOn (shapeLeaders S) (goldilocksAdvert A) rho cap i a b) :
