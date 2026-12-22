@@ -117,6 +117,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.WalkViews
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Composition.RequestSource
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.AnchorWindow
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.ChangesOccur
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Effective
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.FinalWindows
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.HonestFinal

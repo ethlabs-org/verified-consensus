@@ -10,14 +10,15 @@ public section
 
 /-! # Runs with chosen submissions on which a group turns faulty together
 
-`exists_awakeRun`: for every group size below half of the validators there is a group `X` such that,
-for every time `κ` and every list of submissions, a run exists on which everybody is always awake,
-the network is synchronous, one validator outside `X` proposes every block, and exactly `X` turns
-faulty, at `κ`. Its committees and participation are healthy, sleepy, and in an outage, at any
+`exists_awakeRun_of`: for every group size below half of the validators there is a group `X` such
+that, for every time `κ` and every list of submissions, a run exists on which everybody is always
+awake, the network is synchronous, one validator outside `X` proposes every block, and exactly `X`
+turns faulty, at `κ`. Its committees and participation are healthy, sleepy, and in an outage, at any
 outage times. In that outage no message is late.
 
 A protocol whose blocks can change its validator set shows its changes on these runs. The size is
-all that the committees need: `X` avoids the committee as far as it can. -/
+all that the committees need: `X` avoids the committee as far as it can. `exists_awakeRun` is the
+form for chain-shape protocols. -/
 
 namespace Consensus.Shape
 open Blocks Model
@@ -175,50 +176,58 @@ private theorem point_committee {C : Finset V} (hC : C.Nonempty → 2 * (X ∩ C
 
 end Point
 
-/-- **Runs with chosen submissions**, for every group size below half of the validators. -/
-theorem exists_awakeRun {Info : Type} [DecidableEq Info] [Countable Info]
-    (F : ChainShapeFamily O Info) {L : Leaders (compiled F)} (hL : L.Observes) {K : Advert}
-    (hK : K.params.OptimalFaultTolerance) (hf : ProgressFits K.contract F)
-    (hP : L.progress V = shapeProgress F V) (hcap : Nonempty K.Idx) {E : Env V}
-    (haw : ∀ v t, E.awake v t = true) (hΔ : 1 < E.ΔAC) (hΔF : 1 < E.ΔFG) {m : Nat}
+/-- **Runs with chosen submissions**, for every group size below half of the validators, of any
+protocol whose selections can name every validator the proposer of all slots, with one committee `D`
+at all times. -/
+theorem exists_awakeRun_of {F : ProtocolFamily O} {L : Leaders F} {K : Advert}
+    (hK : K.params.OptimalFaultTolerance) {E : Env V} (haw : ∀ v t, E.awake v t = true)
+    (hΔ : 1 < E.ΔAC) (hΔF : 1 < E.ΔFG) (D : Finset (Fin (Fintype.card V)))
+    (hsel : ∀ q, ∃ sel, (protoOf F E).SelAdmits sel ∧ (∀ s, sel (L.role (pubOf E) s) = {q}) ∧
+      ∀ t, (L.committee (pubOf E) t).elim Finset.univ sel = D) {m : Nat}
     (hm : 2 * m < Fintype.card V) : ∃ (key : Fin (Fintype.card V) ≃ V) (q : V) (X : Finset V),
       X.card = m ∧ q ∉ X ∧ ∀ (κ H : Time) (submit : V → Time → List Tx), 0 ≤ H →
-        ∃ rho : Model.Run (compiled F) E, AwakeRun L K rho X κ ∧ rho.key = key ∧
+        ∃ rho : Model.Run F E, AwakeRun L K rho X κ ∧ rho.key = key ∧
           rho.horizon = H ∧ rho.submit = submit := by
-  have hF : ∀ s, (F (pubOf E)).skel.proposerSel s = .sized 1 := by
-    obtain ⟨i⟩ := hcap
-    exact hf .final i (pubOf E)
   let key : Fin (Fintype.card V) ≃ V := (Fintype.equivFin V).symm
-  let z : Fin (Fintype.card V) := ⟨0, by omega⟩
-  let C := (placedCommittee F E z).map key.toEmbedding
+  let C := D.map key.toEmbedding
   obtain ⟨q, X, hXm, hq, hXC⟩ := exists_group C hm
+  obtain ⟨sel, hadm, hlead, hC⟩ := hsel (key.symm q)
   refine ⟨key, q, X, hXm, hq, fun κ H submit hH => ?_⟩
   let p := awakePoint E X κ H submit
-  let sel := placeSel F E (fun _ => false) z (key.symm q)
-  obtain ⟨hash, events, hv, hnc, he, hcau⟩ := real_run_eager key F p hH 0 sel
-    (placeSel_admits F _ _ _ _ hF)
-  let rho := Model.Run.mk (F := compiled F) (E := E) p.faultyAt p.faultyAt_mono H events key sel
-    submit (Model.eagerRelay E p.faultyAt submit) hash (Model.stdIssue _ _)
-    (Model.stdVerify _ _ sel)
+  obtain ⟨hash, hinj⟩ := Countable.exists_injective_nat (protoOf F E).Item
+  obtain ⟨events, hv, he, hcau⟩ := Model.canonical_run_eager O F V E p.faultyAt p.faultyAt_mono H hH
+    key sel hadm submit hash (Model.stdIssue F E) (Model.stdVerify F E sel)
+    (fun _ => Model.Run.voteVerification_std _ rfl rfl) 0
+  let rho := Model.Run.mk (F := F) (E := E) p.faultyAt p.faultyAt_mono H events key sel
+    submit (Model.eagerRelay E p.faultyAt submit) hash (Model.stdIssue F E)
+    (Model.stdVerify F E sel)
+  have hnc : ¬ rho.HashCollision :=
+    Model.Run.not_hashCollision_of_injective (Model.Run.injectiveHash_iff.mpr hinj)
   have hcom : committee L rho = fun _ => C := by
-    rw [← selected_eq hL rho]
     funext t
-    exact placeSel_selected F E (fun _ => false) z (key.symm q) key t
-  have hold : ∀ (p' : EnvPoint V), p'.env = E → (∀ t, p'.HonestAt q t) → ∀ i c a b,
-      shapeHolds F (.recur (K.progress .final i)) c a b p'
-        (key, placeSel F p'.env (fun _ => false) z (key.symm q)) := by
-    intro p' henv hh i c a b
-    refine placeSel_holds F p' key _ _ z (key.symm q) (Or.inl rfl) (fun c t h => ?_) c a b
-    rw [Equiv.apply_symm_apply]
-    exact ⟨⟨hh _, fun u _ _ => by rw [henv]; exact haw _ _⟩, hh _⟩
-  have honest : ∀ t, rho.point.HonestAt q t := fun t h => hq (faulty_sub (E := E) (H := H)
+    have h := hC t
+    unfold committee
+    cases hr : L.committee (pubOf E) t with
+    | none =>
+      rw [hr] at h
+      change _ = D.map key.toEmbedding
+      rw [← show Finset.univ = D from h]
+      exact (Finset.map_univ_equiv key).symm
+    | some r =>
+      rw [hr] at h
+      exact congrArg (Finset.map key.toEmbedding) h
+  have honest : ∀ t, q ∉ p.faultyAt t := fun t h => hq (faulty_sub (E := E) (H := H)
     (submit := submit) t h)
-  have led : ∀ i a b, LedOn L K rho .final i a b := by
-    intro i a b
-    have : (Sys F V).prog (shapeProgress F V) K.contract .final i a b ⟨E, rho⟩ :=
-      hold rho.point rfl honest i (delays rho K.params.catchUp) a b
-    rw [← hP] at this
-    exact this
+  have led : ∀ i a b, LedOn L K rho .final i a b := fun i a b =>
+    patternRecurrence_of_all fun s j _ => by
+      unfold HonestReadyIn
+      change ((sel (L.role (pubOf E) (s + j))).Nonempty ∧ ∀ k ∈ sel (L.role (pubOf E) (s + j)), _)
+      rw [hlead]
+      refine ⟨Finset.singleton_nonempty _, fun k hk => ?_⟩
+      obtain rfl := Finset.mem_singleton.1 hk
+      change p.Ready _ (key (key.symm q)) _ ∧ p.HonestAt (key (key.symm q)) _
+      rw [Equiv.apply_symm_apply]
+      exact ⟨⟨honest _, fun u _ _ => haw _ _⟩, honest _⟩
   refine ⟨rho, ⟨hv, hnc, hcau, rfl, he, haw, fun _ => rfl, fun a b => ?_, ⟨he.psync le_rfl hΔ hΔF,
     ?_, ?_⟩, fun T b₀ b₁ hT => ⟨hT, ⟨he.syncUntil (Model.Run.log_sendsFromZero rho hv) le_rfl hΔ hΔF
       b₀, he.psync ?_ hΔ hΔF⟩, ?_, fun δ _ _ => ?_⟩, led, fun t i a b => ?_⟩, rfl, rfl, rfl⟩
@@ -242,12 +251,47 @@ theorem exists_awakeRun {Info : Type} [DecidableEq Info] [Countable Info]
     exact point_committee haw hXC _ _ _
       (le_max_of_le_left (mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le))
   · rw [Model.Run.truncate_eq]
-    let rho' : Model.Run (compiled F) E :=
-      { rho with horizon := t, events := rho.events.filter fun e => decide (e.time ≤ t) }
-    have : (Sys F V).prog (shapeProgress F V) K.contract .final i a b ⟨E, rho'⟩ :=
-      hold rho'.point rfl honest i (delays rho K.params.catchUp) a b
-    rw [← hP] at this
-    exact this
+    exact patternRecurrence_of_all fun s j _ => by
+      unfold HonestReadyIn
+      change ((sel (L.role (pubOf E) (s + j))).Nonempty ∧ ∀ k ∈ sel (L.role (pubOf E) (s + j)), _)
+      rw [hlead]
+      refine ⟨Finset.singleton_nonempty _, fun k hk => ?_⟩
+      obtain rfl := Finset.mem_singleton.1 hk
+      change (key (key.symm q) ∉ p.faultyAt _ ∧ _) ∧ key (key.symm q) ∉ p.faultyAt _
+      rw [Equiv.apply_symm_apply]
+      exact ⟨⟨honest _, fun u _ _ => haw _ _⟩, honest _⟩
+
+private theorem selected_elim {F : ProtocolFamily O} (E : Env V)
+    (x : (sysExternal O F V).Ext E) (t : Time) : (sysExternal O F V).selected E x t =
+      (((F (pubOf E)).participationRole t).elim Finset.univ x.2).map x.1.toEmbedding := by
+  change _ = (((protoOf F E).participationRole t).elim Finset.univ x.2).map x.1.toEmbedding
+  cases h : (protoOf F E).participationRole t with
+  | none =>
+    simp only [sysExternal, h, Option.elim_none]
+    exact (Finset.map_univ_equiv x.1).symm
+  | some r => simp only [sysExternal, h, Option.elim_some]
+
+/-- `exists_awakeRun_of` for chain-shape protocols. -/
+theorem exists_awakeRun {Info : Type} [DecidableEq Info] [Countable Info]
+    (F : ChainShapeFamily O Info) {L : Leaders (compiled F)} (hL : L.Observes)
+    (hR : ∀ pub s, L.role pub s = ShapeRole.proposer s) {K : Advert}
+    (hK : K.params.OptimalFaultTolerance) (hf : ProgressFits K.contract F) {E : Env V}
+    (haw : ∀ v t, E.awake v t = true) (hΔ : 1 < E.ΔAC) (hΔF : 1 < E.ΔFG) {m : Nat}
+    (hm : 2 * m < Fintype.card V) : ∃ (key : Fin (Fintype.card V) ≃ V) (q : V) (X : Finset V),
+      X.card = m ∧ q ∉ X ∧ ∀ (κ H : Time) (submit : V → Time → List Tx), 0 ≤ H →
+        ∃ rho : Model.Run (compiled F) E, AwakeRun L K rho X κ ∧ rho.key = key ∧
+          rho.horizon = H ∧ rho.submit = submit := by
+  have hF : ∀ s, (F (pubOf E)).skel.proposerSel s = .sized 1 := by
+    obtain ⟨i⟩ := K.idx_nonempty
+    exact hf .final i (pubOf E)
+  let z : Fin (Fintype.card V) := ⟨0, by omega⟩
+  refine exists_awakeRun_of hK haw hΔ hΔF (placedCommittee F E z) (fun q =>
+    ⟨placeSel F E (fun _ => false) z q, placeSel_admits F _ _ _ _ hF, fun s => ?_, fun t => ?_⟩) hm
+  · rw [hR, placeSel_proposer]; rfl
+  · rw [hL]
+    exact Finset.map_injective (Fintype.equivFin V).symm.toEmbedding
+      ((selected_elim (F := compiled F) E (_, placeSel F E (fun _ => false) z q) t).symm.trans
+        (placeSel_selected F E (fun _ => false) z q (Fintype.equivFin V).symm t))
 
 end Consensus.Shape
 end

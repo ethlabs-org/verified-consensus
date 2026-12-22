@@ -150,6 +150,10 @@ noncomputable def shapeLeaders (S : Setup) : Leaders (compiled (goldilocks S)) :
 theorem shapeLeaders_observes (S : Setup) : (shapeLeaders S).Observes := by
   intro _ _; rfl
 
+/-- The proposer of a slot leads it. -/
+theorem shapeLeaders_role (S : Setup) (pub : Public) (s : Blocks.Slot) :
+    (shapeLeaders S).role pub s = ShapeRole.proposer s := by rfl
+
 /-- They are the leaders of `goldilocksFamily`, along `goldilocksFamily_eq`. -/
 theorem leaders_heq (S : Setup) : HEq (goldilocksLeaders S) (shapeLeaders S) := by
   have h : ∀ (F G : ProtocolFamily schema) (_ : F = G) (g : Public → TimeGrid)
