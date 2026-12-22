@@ -1001,8 +1001,7 @@ private theorem mem_releaseAll_of_bare (k : Key (pubOf E)) {c : (protoOf (epbsFa
     unfold releaseAll
     rcases List.mem_cons.mp hm with rfl | hm
     · have hr : releasable nd.seen c = true := by simp [releasable, hc]
-      have hd : (protoOf (epbsFamily ep) E).dependencies.ready (closure nd.seen) c = true := rfl
-      simp only [hr, hd, Bool.true_and, ite_true]
+      simp only [hr, ite_true]
       exact List.mem_cons_self
     · split
       · exact List.mem_cons_of_mem _ (ih _ hm)

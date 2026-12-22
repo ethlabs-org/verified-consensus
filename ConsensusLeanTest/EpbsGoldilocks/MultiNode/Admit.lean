@@ -526,8 +526,7 @@ theorem releaseAll_env {cs : List (Wire.Object pub2.n)} :
   | nil => intro _ _ _ _ hm; cases hm
   | cons c cs' ih =>
     intro nd hg hr h hm hsh
-    have hrel : (releasable nd.seen c && P2.dependencies.ready (closure nd.seen) c) = true := by
-      simp only [Bool.and_eq_true]; exact ⟨hr c List.mem_cons_self, rfl⟩
+    have hrel : releasable nd.seen c = true := hr c List.mem_cons_self
     simp only [Model.releaseAll]
     rw [ite_eq_left_of_eq_true _ _ (eq_true hrel)]
     dsimp only

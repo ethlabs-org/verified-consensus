@@ -114,7 +114,6 @@ def bitProto (pub : Public) : Protocol pub Unit :=
     gossip := fun _ _ => []
     process := fun _ _ _ => ()
     recordOwn := fun _ _ _ => ()
-    dependencies := .trivial _
     isFGAtt := fun _ => False
     conflicts := fun a b => decide (a.msg ≠ b.msg) }
 

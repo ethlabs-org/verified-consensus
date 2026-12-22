@@ -45,20 +45,19 @@ theorem deliveryPost_eq (v : V) (t : Time) (i : Nat)
 
 omit [DecidableEq V] in
 /-- A selected duty with one signed, ready candidate releases and records precisely that object.
-For a proposal, the instance proves the singleton signing equation and both readiness guards. -/
+For a proposal, the instance proves the singleton signing equation and the release guard. -/
 theorem dutyStep_release_singleton (rho : Model.Run (compiled F) E) (v : V)
     (nd : Model.Node (Model.protoOf (compiled F) E)) (d : (Model.protoOf (compiled F) E).Duty)
     (o : (Model.protoOf (compiled F) E).Object)
     (hsel : rho.ownKey v ∈ rho.sel ((Model.protoOf (compiled F) E).role d))
     (hc : rho.signedCandidate v d ((Model.protoOf (compiled F) E).act nd.st d).2 = [o])
-    (hcarried : Model.releasable nd.seen o = true)
-    (hready : (Model.protoOf (compiled F) E).dependencies.ready (Model.closure nd.seen) o = true) :
+    (hcarried : Model.releasable nd.seen o = true) :
     rho.dutyStep v nd d =
       (⟨(Model.protoOf (compiled F) E).recordOwn
           ((Model.protoOf (compiled F) E).act nd.st d).1 o (Model.digests rho.hash o),
         nd.seen ++ [o]⟩, [o]) := by
   rw [rho.dutyStep_eq, ite_eq_left hsel, hc]
-  simp only [Model.releaseAll, hcarried, hready, Bool.and_self, ite_true]
+  simp only [Model.releaseAll, hcarried, ite_true]
 
 /-- Project an intermediate engine node into the instance's shape state. -/
 def envelope (e : Encoding F E p hN hn A) (nd : Model.Node (Model.protoOf (compiled F) E)) :

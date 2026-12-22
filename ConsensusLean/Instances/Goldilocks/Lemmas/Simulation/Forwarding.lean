@@ -49,10 +49,7 @@ structure PublisherExecution {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   actual_success : ∀ r, actual r →
     let nd := (Model.releaseAll (protoOf (compiled (goldilocks S)) E) rho.hash r.origin
       r.before (r.candidates.take r.index)).1
-    Model.releasable nd.seen r.object = true ∧
-      (protoOf (compiled (goldilocks S)) E).dependencies.ready (Model.closure nd.seen) r.object
-          =
-          true
+    Model.releasable nd.seen r.object = true
   actual_release : ∀ r, actual r → r.object ∈ rho.releasesAt r.event
 
 /-- A batch input and candidate list, before applying its release guard. -/
@@ -158,8 +155,7 @@ private theorem releaseAll_candidate_success {pub : Public} {O : Type} (P : Prot
     (cs : List P.Object) (i : Nat) (o : P.Object)
     (hi : cs[i]? = some o)
     (hs : let pre := (Model.releaseAll P hash origin nd (cs.take i)).1
-      Model.releasable pre.seen o = true ∧
-        P.dependencies.ready (Model.closure pre.seen) o = true) :
+      Model.releasable pre.seen o = true) :
     o ∈ (Model.releaseAll P hash origin nd cs).2 := by
   induction cs generalizing nd i with
   | nil => simp at hi
@@ -169,7 +165,7 @@ private theorem releaseAll_candidate_success {pub : Public} {O : Type} (P : Prot
       simp only [List.getElem?_cons_zero, Option.some.injEq] at hi
       subst c
       simp only [List.take_zero, Model.releaseAll] at hs
-      simp only [Model.releaseAll, hs.1, hs.2, Bool.and_self, ↓reduceIte]
+      simp only [Model.releaseAll, hs, ↓reduceIte]
       exact List.mem_cons_self
     | succ i =>
       simp only [List.getElem?_cons_succ] at hi
@@ -187,8 +183,7 @@ prefix. Earlier candidates become actual holdings by induction, not by assumptio
 theorem releaseAll_of_prefix_guards {pub : Public} {O : Type} (P : Protocol pub O)
     (hash : P.Item → Nat) (x : Key pub) (nd : Model.Node P) (cs : List P.Object)
     (hready : ∀ i o, cs[i]? = some o →
-      Model.releasable (P := P) (nd.seen ++ cs.take i) o = true ∧
-      P.dependencies.ready (Model.closure (nd.seen ++ cs.take i)) o = true) :
+      Model.releasable (P := P) (nd.seen ++ cs.take i) o = true) :
     (Model.releaseAll P hash x nd cs).2 = cs ∧
       (Model.releaseAll P hash x nd cs).1.seen = nd.seen ++ cs := by
   induction cs generalizing nd with
@@ -196,7 +191,7 @@ theorem releaseAll_of_prefix_guards {pub : Public} {O : Type} (P : Protocol pub 
   | cons o cs ih =>
     have hg := hready 0 o (by simp)
     simp only [List.take_zero, List.append_nil] at hg
-    simp only [Model.releaseAll, hg.1, hg.2, Bool.and_self, ↓reduceIte]
+    simp only [Model.releaseAll, hg, ↓reduceIte]
     have ht := ih
       (nd := ⟨P.recordOwn nd.st o (Model.digests hash o), nd.seen ++ [o]⟩)
       (by
@@ -213,9 +208,7 @@ private theorem forward_batch_guards {V : Type} [Fintype V] {E : Env V} (S : Set
     (seen cs : List (Wire (Fintype.card V) S.vote)) (hr : PendingReady seen cs)
     (hshape : ∀ o ∈ cs, ∃ t p B, o = forwardObj (S.params (pubOf E) hn) x t p B) :
     ∀ i o, cs[i]? = some o →
-      Model.releasable (P := protoOf (compiled (goldilocks S)) E) (seen ++ cs.take i) o = true ∧
-      (protoOf (compiled (goldilocks S)) E).dependencies.ready
-        (Model.closure (seen ++ cs.take i)) o = true := by
+      Model.releasable (P := protoOf (compiled (goldilocks S)) E) (seen ++ cs.take i) o = true := by
   intro i o hi
   obtain ⟨t, p, B, he⟩ := hshape o (List.mem_of_getElem? hi)
   have hh := (pendingReady_iff seen cs).mp hr i o hi
@@ -416,17 +409,14 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (tr : GoldilocksTrace (S.params (pubOf E) hn)) (cutMap : Nat → Nat)
   (pubExec : PublisherExecution S rho)
 
-/-- Concrete publication relation: all executed candidates passing the three guards at
+/-- Concrete publication relation: all executed candidates passing the release guard at
 their actual prefix, with the event's own time. No provenance or acceptance claim is used
 to select publications. The batch lemmas above establish the actual release field. -/
 noncomputable def publisherExecution : PublisherExecution S rho where
   actual r := ExecutedPublication S rho r ∧
     let nd := (Model.releaseAll (protoOf (compiled (goldilocks S)) E) rho.hash r.origin
       r.before (r.candidates.take r.index)).1
-    Model.releasable nd.seen r.object = true ∧
-      (protoOf (compiled (goldilocks S)) E).dependencies.ready (Model.closure nd.seen) r.object
-          =
-          true
+    Model.releasable nd.seen r.object = true
   eventTime i := (rho.events[i]?).map Model.Event.time |>.getD 0
   actual_event r hr := by
     obtain ⟨t, ht⟩ := hr.1.2
@@ -451,9 +441,7 @@ theorem publisherExecution_actual_iff (r : Publication (protoOf (compiled (goldi
     (publisherExecution S rho).actual r ↔ ExecutedPublication S rho r ∧
       let nd := (Model.releaseAll (protoOf (compiled (goldilocks S)) E) rho.hash r.origin
         r.before (r.candidates.take r.index)).1
-      Model.releasable nd.seen r.object = true ∧
-        (protoOf (compiled (goldilocks S)) E).dependencies.ready
-          (Model.closure nd.seen) r.object = true := by
+      Model.releasable nd.seen r.object = true := by
   rfl
 
 /-- Publication time is the time of the actual indexed event. -/

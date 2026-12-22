@@ -241,7 +241,7 @@ noncomputable def releaseAllLog (y : V) (d : Option Duty) : (nd : EngineNode ep 
   | nd, [] => ((nd, []), [])
   | nd, c :: cs =>
     let P := Model.protoOf (epbsFamily ep) E
-    if Model.releasable (P := P) nd.seen c && P.dependencies.ready (Model.closure nd.seen) c then
+    if Model.releasable (P := P) nd.seen c then
       let a := recordOwnLog nd.st c (Model.digests (P := P) ρ.hash c) d
       let r := releaseAllLog y d
         ⟨a.1, nd.seen ++ ([c] : List (Model.protoOf (epbsFamily ep) E).Object)⟩ cs

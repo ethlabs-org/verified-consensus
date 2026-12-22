@@ -117,13 +117,12 @@ private theorem proposal_released (v : V) (nd : Model.Node (RunProto r)) (s : Na
     rfl
   have hReady : releasable nd.seen o = true :=
     List.all_eq_true.mpr (fun x hx => decide_eq_true (hseen (List.mem_filter.mp hx).1))
-  have hDep : (RunProto r).dependencies.ready (closure nd.seen) o = true := rfl
   refine ⟨item, o, ?_, hs, rfl, rfl⟩
   have hsel : r.2.ownKey v ∈ r.2.sel ((RunProto r).role (.propose s)) := hk
   rw [r.2.dutyStep_eq, ite_eq_left hsel]
   change o ∈ (releaseAll (RunProto r) r.2.hash (r.2.ownKey v) _
     (r.2.signedCandidate v (.propose s) (Family.act nd.st (.propose s)).2)).2
-  rw [hcan, releaseAll, hReady, hDep]
+  rw [hcan, releaseAll, hReady]
   exact List.mem_cons_self
 
 private theorem opening_duties {s : Nat} (hs : 0 < s) :

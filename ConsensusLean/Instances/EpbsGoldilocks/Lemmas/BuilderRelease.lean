@@ -2117,7 +2117,7 @@ private theorem releaseAll_parts_invariant {V : Type} [Fintype V] [DecidableEq V
         intro x hx
         rcases (show c.Contains x from hx).cases with rfl | ⟨y, hy, hx⟩
         · exact hc _ List.mem_cons_self
-        · have hy' := List.all_eq_true.mp (Bool.and_eq_true_iff.mp hf).1 y hy
+        · have hy' := List.all_eq_true.mp hf y hy
           obtain ⟨o, ho, hp⟩ := (mem_closure_iff _ _).mp (of_decide_eq_true hy')
           exact hs x ((mem_closure_iff _ _).mpr ⟨o, ho, hp.trans hx⟩)
       apply ih _ _ (fun x hx => hc x (List.mem_cons_of_mem _ hx)) (hrec _ c hpart h)

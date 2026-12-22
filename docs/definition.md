@@ -753,7 +753,7 @@ The generated library root only collects imports.
   a key selected for its role, faulty signers included
   (`Run.selected_of_observed`). Signatures bind their role.
 - **No slashing protection in the engine.** The engine releases whatever
-  honest code signs, subject to carried-object and dependency readiness. Non-framing is the protocol's obligation
+  honest code signs, once the node has seen everything it carries. Non-framing is the protocol's obligation
   (`GuardIdleAlways` in `ShapeObligations`): on every valid run no candidate
   conflicts with itself or with an own-signed object its node has seen
   (`Run.GuardIdle`). With it, `honestNeverSlashed` and non-framing follow,
@@ -821,16 +821,10 @@ faults.
   protocols nest the sender's own wrapper of the parent, back to the child of genesis (`queueAccepted` in that file and
   in `Instances/Goldilocks/AsChainShape.lean`).
 - **Raw arrivals:** each delivery enters the protocol's total `process` handler
-  and the communication log, regardless of dependency readiness or consensus
+  and the communication log, whatever the recipient holds and regardless of consensus
   admission. Buffering and retries belong to the protocol; `seen` is durable
-  evidence, not a retry queue. Dependency checks still guard outgoing releases.
-  The dependency-gated network escape (`not_psync_of_poisoned` in the earlier
-  audit) is closed by construction: withholding a prerequisite does not exclude
-  the dependent's raw arrival from valid runs or network service. Goldilocks
-  processes carried parent chains in the same arrival and proves acceptance
-  separately from receipt. Message and FG-attestation deadlines are unchanged.
-  `Network.RawArrival.poisoned_arrival` tests a valid synchronous execution with
-  an honest proposal's timely arrival and a prerequisite withheld from its recipient.
+  evidence, not a retry queue. Goldilocks processes carried parent chains in the same arrival and
+  proves acceptance separately from receipt.
 - **ΔAC, ΔFG known; unit ticks:** honest code knows `n`, `ΔAC` and `ΔFG`. Every awake honest
   node ticks at every integer time.
 - **Order within one time:** restarts, then ticks, then deliveries. What

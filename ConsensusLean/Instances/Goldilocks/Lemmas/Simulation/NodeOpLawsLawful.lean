@@ -11,7 +11,7 @@ public section
 /-! # The replay laws from the local operation laws
 
 `toLawful` derives the replay equations of `Encoding.Lawful` from the local observations of
-`Encoding.OpLaws` and the instance's proposal guards; split from `NodeOpLaws`. A tick's node
+`Encoding.OpLaws` and the instance's proposal release guard; split from `NodeOpLaws`. A tick's node
 is the node's tick followed by the own `on_attestation`s of what the engine admitted to the pool
 during it (`tick_admits`): the trailing polls run the FG update and release, possibly by a
 flush, own attestations, and processing an attestation appends it to the pool when new. -/
@@ -55,8 +55,7 @@ theorem proposal_step (L : e.OpLaws due) (rho : Model.Run (compiled F) E)
       ∀ par info cs, ((e.ops hn).propose (envelope e nd) s).2 = some (par, info, cs) →
       let o := engineObj e (.mk (.signed (rho.ownKey v) (.proposer s))
         (.item ⟨par, s, encodeTxs nd.st.2, info⟩) cs)
-      Model.releasable nd.seen o = true ∧
-        (Model.protoOf (compiled F) E).dependencies.ready (Model.closure nd.seen) o = true) :
+      Model.releasable nd.seen o = true) :
     e.adapter.node (envelope e (rho.dutyStep v nd (engineDuty e (.propose s hs))).1) =
       (tickStep (runProposer rho hn) (digestOf e rho) (rho.ownKey v)
         (e.adapter.node (envelope e nd)) (e.adapter.now (envelope e nd))
@@ -127,7 +126,7 @@ theorem proposal_step (L : e.OpLaws due) (rho : Model.Run (compiled F) E)
       have hsign : rho.signedCandidate v d ((Model.protoOf (compiled F) E).act nd.st d).2 =
           [o] := by
         rw [hcand, hp]; rfl
-      rw [dutyStep_release_singleton rho v nd d o (hrole ▸ hmem) hsign hguards.1 hguards.2]
+      rw [dutyStep_release_singleton rho v nd d o (hrole ▸ hmem) hsign hguards]
       have hrw := envelope_recordOwn (e := e)
         ⟨((Model.protoOf (compiled F) E).act nd.st d).1, nd.seen⟩ o (Model.digests rho.hash o)
       rw [hrw, hact, hp, wireOf_engineObj]
@@ -314,7 +313,7 @@ theorem mem_admitsAt_rel [DecidableEq V] (L : e.OpLaws due) (ready : e.ProposalR
   exact mem_growth (N := A) _ _ ha
 
 open Classical in
-/-- Derive the frozen replay equations from local observations and the instance's two guards
+/-- Derive the frozen replay equations from local observations and the instance's release guard
 for its actual proposal candidate. -/
 theorem toLawful [DecidableEq V] (L : e.OpLaws due) (ready : e.ProposalReady)
     (own : e.AdmitsOwn) : e.Lawful due where

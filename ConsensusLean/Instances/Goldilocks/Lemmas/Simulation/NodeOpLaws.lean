@@ -1202,7 +1202,7 @@ theorem duties_mempool (rho : Model.Run (compiled F) E)
 
 end Encoding.OpLaws
 
-/-- Both release guards for the actual selected proposal, proved by the instance. -/
+/-- The release guard for the actual selected proposal, proved by the instance. -/
 def Encoding.ProposalReady [DecidableEq V] (e : Encoding F E p hN hn A) : Prop :=
   ∀ (rho : Model.Run (compiled F) E), rho.ExecutionValid →
     ∀ {i v t}, rho.events[i]? = some (.tick v t) →
@@ -1213,8 +1213,7 @@ def Encoding.ProposalReady [DecidableEq V] (e : Encoding F E p hN hn A) : Prop :
     ∀ par info cs, ((e.ops hn).propose (envelope e pre) s).2 = some (par, info, cs) →
     let o := engineObj e (.mk (.signed (rho.ownKey v) (.proposer s))
       (.item ⟨par, s, encodeTxs pre.st.2, info⟩) cs)
-    Model.releasable pre.seen o = true ∧
-      (Model.protoOf (compiled F) E).dependencies.ready (Model.closure pre.seen) o = true
+    Model.releasable pre.seen o = true
 
 /-- Unpack readiness at the actual proposal duty and its signed candidate. -/
 theorem Encoding.proposalReady_iff [DecidableEq V] : e.ProposalReady ↔
@@ -1227,8 +1226,7 @@ theorem Encoding.proposalReady_iff [DecidableEq V] : e.ProposalReady ↔
     ∀ par info cs, ((e.ops hn).propose (envelope e pre) s).2 = some (par, info, cs) →
     let o := engineObj e (.mk (.signed (rho.ownKey v) (.proposer s))
       (.item ⟨par, s, encodeTxs pre.st.2, info⟩) cs)
-    Model.releasable pre.seen o = true ∧
-      (Model.protoOf (compiled F) E).dependencies.ready (Model.closure pre.seen) o = true := by
+    Model.releasable pre.seen o = true := by
   rfl
 
 namespace Encoding.OpLaws

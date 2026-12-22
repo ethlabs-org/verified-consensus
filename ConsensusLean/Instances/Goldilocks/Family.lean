@@ -98,7 +98,6 @@ noncomputable def goldilocksFamily (S : Setup) : ProtocolFamily schema := fun pu
         | cs => [(.data .relay, cs)]
       else []
     process := fun st o hs => (fun hn => process (st.1 hn) o hs, st.2)
-    dependencies := dependencies pub.n (binding := S.vote)
     recordOwn := fun st o hs => (fun hn => recordOwn (st.1 hn) o hs, st.2)
     durable := fun st => st.1
     restore := fun k d t => (fun hn => restore k (d hn) t, [])

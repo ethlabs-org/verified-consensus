@@ -14,7 +14,7 @@ without assuming any AC message type or that the chosen polls suffice to release
 namespace Consensus.Goldilocks.NodeAsChainShape
 
 open Blocks Shape
-open Model (Public Msg DependencyPolicy)
+open Model (Public Msg)
 
 variable {P : Params} {A : NodeAC P} {K I B O S : Type}
 
@@ -239,7 +239,6 @@ def shape {pub : Public} [Countable I] [DecidableEq B] (k : Skeleton pub.n)
     (claim : D → Option (Fin pub.n × ShapeRole k.Kind)) (voteBody : B → Bool)
     (presented : ShapeObj pub.n k.Kind I B → Option ((Fin pub.n × ShapeRole k.Kind × D) × Tok))
     (role : ShapeDuty k.Kind → Msg (Header I) B → Option (ShapeRole k.Kind))
-    (dep : DependencyPolicy (ShapeObj pub.n k.Kind I B))
     (conflict : ShapeObj pub.n k.Kind I B → ShapeObj pub.n k.Kind I B → Bool)
     (fg : ShapeObj pub.n k.Kind I B → Prop) : ChainShape pub O I where
   skel := k
@@ -265,7 +264,6 @@ def shape {pub : Public} [Countable I] [DecidableEq B] (k : Skeleton pub.n)
   pollBatch := g.pollBatch
   gossip := g.gossip
   process := g.process
-  dependencies := dep
   recordOwn := g.recordOwn
   durable := id
   restore := g.restore

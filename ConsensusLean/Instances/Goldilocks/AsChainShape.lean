@@ -303,14 +303,6 @@ abbrev Wire (n : Nat) (binding : VoteBinding := stock) := ShapeObj n binding.Kin
 variable (sp : ACParams)
   {binding : optParam VoteBinding stock}
 
-/-- The exact dependency reference of a parent-bearing forwarding shape. This computable
-projection needs no protocol parameters or digests and certifies no validity or provenance.
-Raw blocks and genesis-wrapper shapes have no dependency reference. -/
-def forwardParent? {n : Nat} :
-    Wire n (binding := binding) → Option (Wire n (binding := binding))
-  | .mk (.signed _ .poll) (.data (.forward _)) [parent, _] => some parent
-  | _ => none
-
 /-- The canonical object of a vote with evidence `z`: signed by its validator in the binding's
 effective vote role, carrying nothing. -/
 def voteObj {n : Nat} (v : Vote n) (z : Nat) :
@@ -517,7 +509,7 @@ noncomputable def decodeBlock
 variable (sp) in
 /-- A signed forwarding wrapper. The optional exact parent wrapper precedes the canonical
 child block, so recursive delivery processing replays the parent first. Construction alone
-does not certify acceptance, freshness, or dependency readiness. -/
+does not certify acceptance or freshness, or that the carried objects have been seen. -/
 def forwardObj (origin : Fin sp.n) (acceptedAt : Time)
     (parent : Option (Wire sp.n (binding := binding)))
     (B : Blk sp) : Wire sp.n (binding := binding) :=
@@ -690,27 +682,6 @@ noncomputable def process
     State sp (binding := binding) :=
   NodeAsChainShape.process (wireCodec sp binding st.voteIO) (nodeAdapter sp binding) st o hs
 
-/-- Releasing a forwarding shape requires its exact parent wrapper to be held before
-the envelope. Raw blocks have no release dependency. This policy does not restrict arrivals:
-`process` traverses carried objects. Parsing and honest provenance, not this shape-only
-release policy, establish same-origin acceptance and freshness. -/
-def dependencies (n : Nat) {binding : optParam VoteBinding stock} :
-    Model.DependencyPolicy (Wire n (binding := binding)) where
-  ready held o := o.parts.all fun part =>
-    match forwardParent? (binding := binding) part with
-    | none => true
-    | some parent => decide (parent ∈ held)
-  mono := by
-    intro held held' o hsub h
-    simp only [List.all_eq_true] at h ⊢
-    intro part hp
-    specialize h part hp
-    cases hi : forwardParent? (binding := binding) part with
-    | none => simp
-    | some parent =>
-      simp only [hi, decide_eq_true_eq] at h ⊢
-      exact hsub h
-
 /-- Recording an own released object: the relay wrapper empties the relay queue; the own block
 (now with its digest) goes through the own `on_block`, as `propose_block` does; a released vote
 or attestation was admitted when emitted or signed. -/
@@ -834,7 +805,7 @@ noncomputable def goldilocksShape (binding : VoteBinding := stock) :
     grid := ⟨4 * sp.Δ, mul_pos (by decide) sp.toParams.hΔ⟩ }
     (nodeOps sp binding) (voteClaim (binding := binding) sp.n) voteBody
     (presented (binding := binding)) (binding.candidateRole sp.n)
-    (dependencies sp.n (binding := binding)) (conflicts (binding := binding))
+    (conflicts (binding := binding))
     (isFGAtt (binding := binding))
 
 /-! ## The family -/
@@ -917,7 +888,7 @@ noncomputable def goldilocks (S : Setup) :
     (NodeAsChainShape.familyOps fun hn =>
       nodeOps (S.params pub hn) binding (S.sign pub) (S.release pub))
     (voteClaim (binding := binding) pub.n) voteBody (presented (binding := binding))
-    (binding.candidateRole pub.n) (dependencies pub.n (binding := binding))
+    (binding.candidateRole pub.n)
     (conflicts (binding := binding)) (isFGAtt (binding := binding))
 
 /-! ## Equations for the Goldilocks wire and state -/

@@ -58,18 +58,6 @@ def Admits : SelSpec n → Finset (Fin n) → Prop
 
 end SelSpec
 
-/-- Engine-only release dependency policy. Readiness depends monotonically on held
-objects, not on hashes or the protocol's acceptance state. -/
-structure DependencyPolicy (Object : Type) where
-  ready : List Object → Object → Bool
-  mono : ∀ held held' o, held ⊆ held' → ready held o = true →
-    ready held' o = true
-
-/-- No dependency restrictions. -/
-def DependencyPolicy.trivial (Object : Type) : DependencyPolicy Object where
-  ready := fun _ _ => true
-  mono := fun _ _ _ _ _ => rfl
-
 /-- **Vote authentication available to a node** (installed at `init`, kept across restarts by
 the protocol): `check k r d z` verifies evidence `z` presented with vote data `d` claimed signed
 by key `k` in role `r`; `own r d` issues evidence for the node's *own* vote data `d` in role `r`
@@ -154,17 +142,15 @@ structure Protocol (pub : Public) (Out : Type) : Type 1 where
   membership. A later duty (also within the tick)
   learns of a successful release only through `recordOwn`. A purely local
   step returns `[]`. Candidates are released in list order through `releaseAll`;
-  each successful release updates holdings before the next candidate's guards. -/
+  each successful release updates holdings before the next candidate's release check. -/
   act : State → Duty → State × List (Msg Item Body × List (Obj pub.n Role Item Body))
   /-- Unsigned objects (items allowed). Relay of received objects is done here,
   by carrying them. -/
   gossip : State → Time → List (Msg Item Body × List (Obj pub.n Role Item Body))
   /-- Processing a raw arrival, with the digests of the items it contains.
-  Total: any object, at any time, regardless of dependency readiness.
+  Total: any object, at any time, whether or not the node has seen what it refers to.
   Buffering, retries and consensus admission belong to the protocol. -/
   process : State → Obj pub.n Role Item Body → List (Item × Nat) → State
-  /-- Dependencies held before release. This does not restrict raw arrivals. -/
-  dependencies : DependencyPolicy (Obj pub.n Role Item Body) := .trivial _
   /-- Recording an object the node has just released, with the digests of the
   items it contains. -/
   recordOwn : State → Obj pub.n Role Item Body → List (Item × Nat) → State

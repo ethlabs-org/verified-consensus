@@ -79,8 +79,7 @@ private theorem release_head (v : V) (nd : Model.Node (Model.protoOf (compiled (
     · rw [pollOrdinary_some_pos S rho hk]
       have hr : Model.releasable nd.seen (pollObj S rho v b) = true := by
         simp [Model.releasable, Model.Obj.carried]
-      have hd := pollObj_ready S rho v (Model.closure nd.seen) b
-      simp only [Model.releaseAll, hr, hd, Bool.true_and, relHead, Option.elim_some, hk]
+      simp only [Model.releaseAll, hr, relHead, Option.elim_some, hk]
       rfl
     · rw [pollOrdinary_some_neg S rho hk]
       simp [Model.releaseAll, relHead, hk]
