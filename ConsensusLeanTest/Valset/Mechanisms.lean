@@ -170,8 +170,9 @@ theorem six_covered {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintyp
         tablesOf M N (finalChain (nodeAt N rho u k)) ≠ [] ∧
         ∀ H ∈ tablesOf M N (finalChain (nodeAt N rho u k)), H = [exitRequest 0, exitRequest 1]) :
     FaultsBelow K M N rho := by
-  have w : ∀ x : V, Valset.weightsOf (Fintype.card V) [exitRequest 0, exitRequest 1] (rho.key.symm x) =
-      if (rho.key.symm x).val < 2 then 0 else 1 := by
+  have w : ∀ x : V,
+      Valset.weightsOf (Fintype.card V) [exitRequest 0, exitRequest 1] (rho.key.symm x) =
+        if (rho.key.symm x).val < 2 then 0 else 1 := by
     have : ∀ n (hn : n = 6) (i : Fin n), Valset.weightsOf n [exitRequest 0, exitRequest 1] i =
         if i.val < 2 then 0 else 1 := by
       rintro _ rfl i; rw [six_after_exits]

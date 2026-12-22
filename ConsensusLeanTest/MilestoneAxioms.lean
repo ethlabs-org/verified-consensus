@@ -26,8 +26,7 @@ The finished Goldilocks milestones other than the obligations endpoint, each a t
 statement is the milestone definition itself (`Instances/Goldilocks/Milestones/Statements`),
 proved by its milestone proof. None is a Challenge statement (`docs/decisions.md` §"Trusted surface
 and Challenge scope"). These named theorems keep each one proved: check.sh step 3b gates their
-closure (no unfinished proof, no other axiom), and the pins below fail on a new axiom. The older
-dynasty theorems are pinned by `ConsensusLeanTest/DynastyAxioms.lean`. -/
+closure (no unfinished proof, no other axiom), and the pins below fail on a new axiom. -/
 
 -- `#guard_msgs in #print axioms` puts the command off column 0; the pinned messages are longer
 -- than 100 columns.
