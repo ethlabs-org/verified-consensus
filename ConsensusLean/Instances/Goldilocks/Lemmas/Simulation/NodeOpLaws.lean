@@ -722,8 +722,7 @@ theorem envelope_init (rho : Model.Run (compiled F) E) (v : V) :
 /-- Restoring an engine node restores its instance envelope. -/
 theorem envelope_restore (nd : Model.Node (Model.protoOf (compiled F) E))
     (k : Fin (Fintype.card V)) (t : Time) :
-    envelope e ⟨(Model.protoOf (compiled F) E).restore k
-      ((Model.protoOf (compiled F) E).durable nd.st) t, nd.seen⟩ =
+    envelope e ⟨(Model.protoOf (compiled F) E).restart k nd.st t, nd.seen⟩ =
       (e.ops hn).restore k (envelope e nd) t := by
   rw [envelope_eq, envelope_eq]
   exact congrArg (fun f : ∀ h, e.State h => f hn) (cast_restore e.shape_eq k nd.st.1 t)

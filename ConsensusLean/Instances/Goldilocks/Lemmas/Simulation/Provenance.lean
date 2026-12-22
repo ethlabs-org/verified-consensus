@@ -385,8 +385,7 @@ private theorem history_restore {v : V} {signed : FG.Att (Fintype.card V) → Pr
     (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (t : Time)
     (h : HasHistory (rho.ownKey v) (nd.st.1 hn) signed) :
     HasHistory (rho.ownKey v)
-      (((Model.protoOf (compiled (goldilocks S)) E).restore (rho.ownKey v)
-        ((Model.protoOf (compiled (goldilocks S)) E).durable nd.st) t).1 hn) signed := by
+      (((Model.protoOf (compiled (goldilocks S)) E).restart (rho.ownKey v) nd.st t).1 hn) signed := by
   obtain ⟨_, hr, ins, hi, he, hout⟩ := h
   exact ⟨rfl, hr, ins, hi, he, hout⟩
 

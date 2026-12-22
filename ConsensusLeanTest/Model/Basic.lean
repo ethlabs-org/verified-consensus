@@ -43,7 +43,6 @@ def proto (pub : Public) : Protocol pub Unit where
   Duty := Time
   Item := Unit
   Body := Unit
-  Durable := Unit
   decRole := inferInstance
   decItem := inferInstance
   decBody := inferInstance
@@ -57,8 +56,7 @@ def proto (pub : Public) : Protocol pub Unit where
   gossip := fun _ _ => []
   process := fun _ _ _ => ()
   recordOwn := fun _ _ _ => ()
-  durable := fun _ => ()
-  restore := fun _ _ _ => ()
+  restart := fun _ _ _ => ()
   out := fun _ _ => []
   conflicts := fun _ _ => false
 
@@ -259,7 +257,6 @@ def seqProto (pub : Public) : Protocol pub Unit where
   Duty := Bool
   Item := Unit
   Body := Nat
-  Durable := Unit
   decRole := inferInstance
   decItem := inferInstance
   decBody := inferInstance
@@ -273,8 +270,7 @@ def seqProto (pub : Public) : Protocol pub Unit where
   gossip := fun _ _ => []
   process := fun s _ _ => s
   recordOwn := fun s _ _ => s + 10
-  durable := fun _ => ()
-  restore := fun _ _ _ => 0
+  restart := fun _ _ _ => 0
   out := fun _ _ => []
   conflicts := fun _ _ => false
 

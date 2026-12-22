@@ -653,7 +653,7 @@ theorem process_main {L : Loc} (h : Inv 0 false false L) (hs : L.seen = []) :
 
 theorem ownKey0 : run3.ownKey 0 = k0 := rfl
 
-noncomputable abbrev L1 : Loc := P3.restore (run3.ownKey 0) (P3.durable (run3.initWorld 0).st) 16
+noncomputable abbrev L1 : Loc := P3.restart (run3.ownKey 0) (run3.initWorld 0).st 16
 
 theorem inv_L1 : Inv 0 false false L1 := by
   refine ⟨rfl, rfl, ⟨[], rfl⟩, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩

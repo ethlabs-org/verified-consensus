@@ -15,7 +15,7 @@ proposer or block here: a proposer is a role whose selection has one key and
 whose duty acts at the proposal time, and blocks are items of the protocol.
 
 Honest code knows the public parameters `n` and `ΔAC`, its own key
-(`init` and `restore` receive it) and its own role membership (`init` receives
+(`init` and `restart` receive it) and its own role membership (`init` receives
 it). It is not given other nodes' membership, except what `Membership.check` tells it. It never
 sees the PKI, the fault profile, the GST, the awake profile, the submission or relay functions, or
 the hash function: the engine gives it its own and relayed transactions (at its
@@ -78,8 +78,6 @@ structure Protocol (pub : Public) (Out : Type) : Type 1 where
   Item : Type
   /-- Protocol data. -/
   Body : Type
-  /-- What a restart keeps. -/
-  Durable : Type
   decRole : DecidableEq Role
   decItem : DecidableEq Item
   decBody : DecidableEq Body
@@ -134,10 +132,9 @@ structure Protocol (pub : Public) (Out : Type) : Type 1 where
   /-- Recording an object the node has just released, with the digests of the
   items it contains. -/
   recordOwn : State → Obj pub.n Role Item Body → List (Item × Nat) → State
-  durable : State → Durable
-  /-- The state after a restart of the node with the given key, from what it
-  kept, at the restart time. -/
-  restore : Key pub → Durable → Time → State
+  /-- The state of the node with the given key after a restart at the given time, from its state
+  before. A restart keeps only what this function carries over. -/
+  restart : Key pub → State → Time → State
   /-- The output ledgers, one per output identifier. -/
   out : Out → State → Ledger
   /-- The slashing rule: two objects that, signed by one validator, convict

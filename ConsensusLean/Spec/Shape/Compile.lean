@@ -95,7 +95,6 @@ def compile (S : ChainShape pub Out Info) : Model.Protocol pub Out where
   Duty := ShapeDuty S.skel.Kind
   Item := Header Info
   Body := S.Body
-  Durable := S.Durable
   decRole := inferInstance
   decItem := inferInstance
   decBody := inferInstance
@@ -122,8 +121,7 @@ def compile (S : ChainShape pub Out Info) : Model.Protocol pub Out where
   gossip st t := S.gossip st.1 t
   process st o hs := (S.process st.1 o hs, st.2)
   recordOwn st o hs := (S.recordOwn st.1 o hs, st.2)
-  durable st := S.durable st.1
-  restore k d t := (S.restore k d t, [])
+  restart k st t := (S.restore k (S.durable st.1) t, [])
   out g st := ledgerOf (S.out g st.1)
   conflicts := S.conflicts
   slow := S.slow
