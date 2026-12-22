@@ -836,7 +836,7 @@ faults.
 - **Order within one time:** restarts, then ticks, then deliveries. What
   arrives at a deadline is processed at the delivery (whose duties and gossip
   leave at that time) and read by a tick at the next tick. Restarts happen
-  exactly at wakes.
+  exactly at positive, in-horizon wakes of nodes honest at the wake.
 - **Collision resistance** of the deployed hash on real items.
 
 Per instance, the reviewer binds three things: the outputs are what users
