@@ -7,8 +7,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Final
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealedSafe
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealthyLive
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Laws
-public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Nested
-public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.NonFraming
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Nested
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.NonFraming
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReadPoint
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderAssembly
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutagePostWindow

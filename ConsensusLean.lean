@@ -118,6 +118,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Composition.RequestSource
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.HonestFinal
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Link
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Rows
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Economics.FirstCheck
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGAttObj
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Apply
@@ -562,6 +563,9 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.RefinedSubset
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.SplitDomain
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.SplitReady
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.FinalMonotone
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Nested
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.NonFraming
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Agree
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Batch
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Correct
@@ -583,8 +587,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealedSafe
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealthyLive
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Laws
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main
-public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Nested
-public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.NonFraming
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageFirstRestoredCast
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageHolderCastResolved
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageInteriorSlow
