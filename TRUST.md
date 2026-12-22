@@ -71,7 +71,7 @@ The dynamic extension (weighted, changing FG validator tables from finalized dep
 protected but **not certified**: no Challenge root reaches it. Its headlines (`dynamic_goldilocks_correct`, the
 form with excuses, `dynamic_meets_obligations`, `dynamic_premises_realizable`, statements in
 `Instances/Goldilocks/Dynasty/Statements.lean`) are proved lemmas gated like the other proved milestones
-(`proved_milestone_modules`, `ConsensusLeanTest/MilestoneAxioms.lean`). A reviewer certifying static Goldilocks or
+(`proved_milestone_modules`, `ConsensusLeanTest/DynastyAxioms.lean`). A reviewer certifying static Goldilocks or
 ePBS reads none of its files.
 
 **Reading the protected files.** The trusted layers have their order in `docs/definition.md`. For the protected
