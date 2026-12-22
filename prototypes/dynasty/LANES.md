@@ -14,18 +14,17 @@ The two sets of lanes barely meet. Two files are in both:
 `Proofs/Correct/Persists`, `Proofs/Correct/RestoredWalkTiming` and `Proofs/Correct/OutagePostWindow` belong to the offline
 lane (3 and 4) alone. No proof in them fails because of the message rules; the three that fail count faults.
 
-**The base is `work/epbs-next`**, which has the new message rules and the quorum rule field. The file lists and sizes
-below come from a text search of ad2fdeb378, after the deletion of the dead proofs.
+**The base is `work/epbs-next` at e442563ff1**, which has the new message rules, the quorum rule field and one message
+delay. `ConsensusLean` builds on it. The file lists and sizes below come from a text search of ad2fdeb378, after the deletion of the dead proofs.
 
-**What fails on the base was measured.** All 587 ePBS proof modules were built in a scratch tree; each declaration
-that failed got a `sorry` in place of its proof, and the build was repeated until the rest built.
-**63 declarations (3,000 lines) fail because of the message rules, and 77 (5,319 lines) because they need the stock
-rule.** This is less than a lane has to do, for two reasons. A stubbed proof hides a statement that is now
-false. And a proof that only passes a fault count along still builds, although dynasties cannot use it.
+**43 proofs on the base are stubs**: `sorry`, marked `-- STUB <lane>`. M1 has 1, M2 24, M3 18. The original proofs are in
+the parent commit, e92dc46c5a. A stub whose statement is false changes its statement, and that comes first, before anyone
+builds on it. M1's stub is done (`attInv_act`, `work/epbs-m1` 58e77e4a07).
 
-**The stubbed tree is on `work/epbs-next-stubs-ad2fdeb378` (d099c87439), a scratch branch that never lands.** Lake does not build a file
-whose import fails, so without it a lane cannot build its files until all lower ones are repaired. Take the stubs of the
-lower files from there while you work, and drop them before you push.
+Proofs that need the stock rule take `[ep.Stock]` on the base, so the quorum lanes start from proofs that build. Before
+that, 77 declarations (5,319 lines) failed without it. The quorum table counts them, because the lanes remove the
+instance there. This is less than a lane has to do: a proof that only passes a fault count along builds, although
+dynasties cannot use it.
 
 ## Who has which lane
 
@@ -36,7 +35,9 @@ lower files from there while you work, and drop them before you push.
 | M2 | T-01a29aeb-4955 |
 | M3, and `Lemmas/Dynasty/Link` | T-01a29a92-22d0 |
 | 3 and 4, together the offline lane | T-01a29aeb-3ddb |
-| 2, 5 and 6 | open |
+| 2 | T-01a29a92-493b |
+| 5 | T-01a29a92-6df1 or T-01a29a92-22d0, whichever is free first |
+| 6 | open |
 
 ## Which model may take a lane
 
@@ -61,16 +62,13 @@ The specification change is done on the base: the message rules, the field `Epbs
 `EpbsGoldilocksCorrectAll` that names the stock rule.
 
 1. **The dead proofs are gone** (ad2fdeb378).
-2. M1, M3 and quorum lane 0 run beside each other, one thread each. M1 starts after the merge of the one-delay change, which converts
-   `FGAttObj` and other M1 files first. **Lane 0 has proved the four facts of `StockFacts`** (`Lemmas/StockFacts` on
+2. M1, M3 and quorum lane 0 run beside each other, one thread each. **Lane 0 has proved the four facts of `StockFacts`** (`Lemmas/StockFacts` on
    `work/epbs-stock-facts`, 186fcc0ee1): `healthy_quorumFacts`, `sleepy_faultyFail`, `outage_faultyFail` and
    `certsAgree_of_faultCount`, with `storesFG_runTrace`. They discharge `StockFacts` in `prototypes/sweep/Sweep.lean`
    (`work/epbs-sweep-statements`) completely, so under the stock rule every old statement follows from the new ones and
-   the sweep can start. On this base they take `[ep.Stock]` and need `Forwarding`, `Provenance/Held`,
-   `FGProjection/ProposalReady` and `Adequate/Envelopes` to build. Lane 0 may make the smallest repairs there; M1 owns
-   the first three files.
+   the sweep can start. They take `[ep.Stock]`.
 
-   **M3 starts right after lane 0's mechanical commit**, and does not wait for the sweep: 21 of its 22 failing proofs are
+   **M3 starts right after lane 0's mechanical commit**, and does not wait for the sweep: almost all of its failing proofs are
    facts about one node or one step and name none of the sweep's premises. M3 repairs only the proofs that fail and leaves
    the shared premises to the sweep. **Where both touch a file, M3 goes first and the sweep rebases.** A text search finds
    a premise of the sweep in nine files of M3: `Reset/Progress`, `OutageReaderAnchor`, `OutageReaderLaterCasts`,
@@ -86,7 +84,8 @@ The specification change is done on the base: the message rules, the field `Epbs
      `ResetPremisesUpTo` do not change.
 
    Together 196 files. `prototypes/sweep/STATEMENTS.md` has the new statements beside the old ones, which stay and are
-   derived. The commit message records the restatement.
+   derived. The commit message records the restatement. The sweep starts when lane 0's `HealthyFacts` and `StockFacts` are
+   on the base.
 4. M2 and quorum lanes 1 to 4 run beside each other, with the waits named in the table.
 5. Lane 5, then lane 6.
 
@@ -123,11 +122,15 @@ part of an object that is not a block.
 
 ## Message lanes
 
-| lane | files | declarations | their lines | of these fail on the base | their lines | work |
-|---|---|---|---|---|---|---|
-| M1. Where objects come from | 12 | 66 | 1,204 | 10 | 369 | carried objects are one level deep, so the closure invariants become direct |
-| M2. Publication and delivery | 28 | 136 | 2,952 | 30 | 1,173 | most of `OwnCarried`, `OwnCarriedRun` and `Carried` should go: a vote or an envelope has nothing to check |
-| M3. Users of `backed` and of the signed history | 27 | 42 | 1,604 | 22 | 1,385 | one new case in the block check, repeated wherever a proof opens `ingest` |
+| lane | files | declarations | their lines | stubs on the base | work |
+|---|---|---|---|---|---|
+| M1. Where objects come from | 12 | 66 | 1,204 | 1, done | carried objects are one level deep, so the closure invariants become direct |
+| M2. Publication and delivery | 28 | 136 | 2,952 | 24 | most of `OwnCarried`, `OwnCarriedRun` and `Carried` should go: a vote or an envelope has nothing to check |
+| M3. Users of `backed` and of the signed history | 27 | 42 | 1,604 | 18 | one new case in the block check, repeated wherever a proof opens `ingest` |
+
+**M2 also takes the run tests and the witness files.** About 25 run tests (above `Handlers` in `Singleton`, `MultiNode` and
+`MultiNode/LongRun`) and the files under `ConsensusLeanWitness/EpbsGoldilocks/Healthy` still describe a proposal that
+carries everything the node has seen. The test library and the witness library do not build until they follow the new rules.
 
 `Statements/Protocol` and `Milestones/Statements/Economics` mention the history: read them back.
 
@@ -158,7 +161,7 @@ message rules let it fail, `skip` must say that the engine refused the candidate
 
 ## Quorum lanes
 
-| lane | order | files | declarations that count | their lines | callers that pass a bound | their lines | fail on the base |
+| lane | order | files | declarations that count | their lines | callers that pass a bound | their lines | need the stock rule |
 |---|---|---|---|---|---|---|---|
 | 0. Store lemmas | first, alone | 9 | 14 | 544 | 6 | 705 | 9 |
 | 1. Reset | after 0 | 13 | 44 | 2,406 | 12 | 440 | 13 |
