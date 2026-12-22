@@ -504,7 +504,7 @@ theorem stepOk_deliver (nd : Model.Node (Pr ep E)) (v : V) (o : (Pr ep E).Object
 /-- A restart keeps what the node saw and relays, and empties its queues. -/
 theorem attInv_restore (k : Key (pubOf E)) (L : Local ep (pubOf E)) (t : Time)
     (h : AttInv A hon L) :
-    AttInv A hon ((Pr ep E).restore k ((Pr ep E).durable L) t) := by
+    AttInv A hon ((Pr ep E).restart k L t) := by
   obtain ⟨h1, h2, -, -, h5, h6⟩ := attInv_iff.mp h
   refine attInv_iff.mpr ⟨h1, h2, fun e he => ?_, fun c hc => (by cases hc), h5, h6⟩
   change e ∈ ([] : List (Wire.Object (pubOf E).n × List (Wire.Item (pubOf E).n × Nat))) ++ []

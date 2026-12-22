@@ -437,7 +437,7 @@ open Classical in
 duty, so signature validation and first receipt stamps use the arrival time. -/
 noncomputable def epbsFamily (ep : EpbsParams) : Model.ProtocolFamily epbsSchema := fun p =>
   let slot := fun t : Time => (t / (4*p.ΔAC)).toNat
-  { State := Family.Local ep p, Durable := Family.Local ep p
+  { State := Family.Local ep p
     Role := Role, Duty := Duty, Item := Wire.Item p.n, Body := Wire.Body p.n
     decRole := inferInstance, decItem := Classical.decEq _, decBody := Classical.decEq _
     cntItem := inferInstance
@@ -462,8 +462,7 @@ noncomputable def epbsFamily (ep : EpbsParams) : Model.ProtocolFamily epbsSchema
     process := fun L o ds => {L with atTick := false, relay := [], inbox := L.inbox ++ [(o,ds)]}
     recordOwn := Family.recordOwn
     gossip := fun L _ => if L.relay.isEmpty then [] else [(.data .forwarded,L.relay)]
-    durable := id
-    restore := fun k L t => {L with
+    restart := fun k L t => {L with
       time := t, pending := [], inbox := [], outbox := [], atTick := false
       node := (Goldilocks.Node.restart k L.node t).1}
     out := fun o L => Family.out L o

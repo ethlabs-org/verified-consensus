@@ -121,7 +121,7 @@ theorem event_inventory {Inv : Model.Node (Engine F E) → Prop}
     (process : ∀ nd o, Inv nd → Inv
       ⟨(Engine F E).process nd.st o (Model.digests rho.hash o), nd.seen ++ [o]⟩)
     (restore : ∀ nd t, 0 ≤ t → Inv nd → Inv
-      ⟨(Engine F E).restore (rho.ownKey v) ((Engine F E).durable nd.st) t, nd.seen⟩)
+      ⟨(Engine F E).restart (rho.ownKey v) nd.st t, nd.seen⟩)
     (record : ∀ nd c, Inv nd → Admissible c →
       Inv ⟨(Engine F E).recordOwn nd.st c (Model.digests rho.hash c), nd.seen ++ [c]⟩)
     (gossip : ∀ (nd : Model.Node (Engine F E)) t o,
