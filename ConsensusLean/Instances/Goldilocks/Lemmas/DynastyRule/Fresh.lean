@@ -9,6 +9,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Finality
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Lemmas.Model.Laws
+import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Count
 import Mathlib.Tactic.Ring
 
 public section
@@ -131,31 +132,39 @@ theorem TraceLink.freshFinal {N : Host F (pubOf E)} {rho : Run F E} {hn : N.P.n 
   have mono := N.P.slotTime_strictMono.monotone
   exact ⟨a, Z, p, q, hpre.trans hch, hp, hq, hh, hF, hA.trans (mono hs), (mono hZ).trans hBt⟩
 
-/-- **`FinalAnchors` from windows and chaining**, for a final latency of `l` delays. Every query
-from `heal` on has a window of two blocks `A` and `B` of a kind `good` (the proposals of honest
-nodes), and `A` is on the finalized chain of every reader that is ready `l` delays after the query;
-and good blocks after `heal` are on one chain. The window of `t` gives `A` and `B`. A query made `l
-+ 1` delays before the reader's time gives a finalized good block above `B`. -/
-theorem finalAnchors_of_windows {N : Host F (pubOf E)} {rho : Run F E} {c heal : Time} {l : Nat}
+/-- **What a healthy proof shows about final liveness**, for a final latency of `l` delays: every
+query `q` from `heal` on has a window of two blocks `A` and `B` of a kind `good` (the proposals of
+honest nodes), `B` three heights above `A` and within the timeout, and `A` is on the finalized chain
+of every reader that is ready `l` delays after the query. -/
+def FinalWindows (c : Time) (N : Host F (pubOf E)) (rho : Run F E) (heal : Time) (l : Nat)
+    (good : N.A.Blk → Prop) : Prop :=
+  ∀ q, heal ≤ q → q + delays rho l ≤ rho.horizon →
+    (∃ v, rho.point.Ready c v (q + delays rho l)) →
+    ∃ u k, HonestCut rho u k ∧ ∃ A ∈ (nodeAt N rho u k).fg.tree,
+      ∃ B ∈ (nodeAt N rho u k).fg.tree, good A ∧ good B ∧
+      (nodeAt N rho u k).fg.Anc A B ∧ A.slot ≤ B.slot ∧ B.slot ≤ A.slot + N.P.fg.δt ∧
+      ((nodeAt N rho u k).fg.σ A.root).h + 3 ≤ ((nodeAt N rho u k).fg.σ B.root).h ∧
+      q < N.P.slotTime A.slot ∧ N.P.slotTime B.slot + E.ΔAC ≤ q + delays rho l ∧
+      ∀ v, rho.point.Ready c v (q + delays rho l) →
+        ((nodeAt N rho u k).fg.σ A.root).chain <+:
+          finalChain (nodeAt N rho v ((reads rho).endCut (q + delays rho l)))
+
+/-- **What a healthy proof shows about proposals**: good blocks after `heal` are on one chain. -/
+def Chained (N : Host F (pubOf E)) (rho : Run F E) (heal : Time) (good : N.A.Blk → Prop) : Prop :=
+  ∀ u k X u' k' Y, HonestCut rho u k → HonestCut rho u' k' →
+    X ∈ (nodeAt N rho u k).fg.tree → Y ∈ (nodeAt N rho u' k').fg.tree → good X → good Y →
+    heal ≤ N.P.slotTime X.slot → X.slot < Y.slot →
+      ((nodeAt N rho u k).fg.σ X.root).chain <+: ((nodeAt N rho u' k').fg.σ Y.root).chain
+
+/-- **`FinalAnchors` from windows and chaining.** The window of the query time `t` gives `A` and
+`B`. A query made `l + 1` delays before the reader's time gives a finalized good block above `B`. -/
+theorem TraceLink.finalAnchors {N : Host F (pubOf E)} {rho : Run F E} {hn : N.P.n = Fintype.card V}
+    {tr : RunTrace N.A} {H : Time → Set (Fin N.P.n)} {U : Set N.A.Blk} {cut : Nat → Nat}
+    (L : TraceLink N rho hn tr H U cut) {c heal : Time} {l : Nat}
     (hl : 1 ≤ l) (hv : rho.ExecutionValid) (h0 : 0 ≤ heal)
-    (grow : ∀ v i j, i ≤ j → HonestCut rho v j →
-      finalChain (nodeAt N rho v i) <+: finalChain (nodeAt N rho v j))
     (ready : ∀ v t, heal ≤ t → t ≤ rho.horizon → rho.point.HonestAt v t → rho.point.Ready c v t)
-    (good : N.A.Blk → Prop)
-    (chained : ∀ u k X u' k' Y, HonestCut rho u k → HonestCut rho u' k' →
-      X ∈ (nodeAt N rho u k).fg.tree → Y ∈ (nodeAt N rho u' k').fg.tree → good X → good Y →
-      heal ≤ N.P.slotTime X.slot → X.slot < Y.slot →
-        ((nodeAt N rho u k).fg.σ X.root).chain <+: ((nodeAt N rho u' k').fg.σ Y.root).chain)
-    (window : ∀ q, heal ≤ q → q + delays rho l ≤ rho.horizon →
-      (∃ v, rho.point.Ready c v (q + delays rho l)) →
-      ∃ u k, HonestCut rho u k ∧ ∃ A ∈ (nodeAt N rho u k).fg.tree,
-        ∃ B ∈ (nodeAt N rho u k).fg.tree, good A ∧ good B ∧
-        (nodeAt N rho u k).fg.Anc A B ∧ A.slot ≤ B.slot ∧ B.slot ≤ A.slot + N.P.fg.δt ∧
-        ((nodeAt N rho u k).fg.σ A.root).h + 3 ≤ ((nodeAt N rho u k).fg.σ B.root).h ∧
-        q < N.P.slotTime A.slot ∧ N.P.slotTime B.slot + E.ΔAC ≤ q + delays rho l ∧
-        ∀ v, rho.point.Ready c v (q + delays rho l) →
-          ((nodeAt N rho u k).fg.σ A.root).chain <+:
-            finalChain (nodeAt N rho v ((reads rho).endCut (q + delays rho l)))) :
+    {good : N.A.Blk → Prop} (chained : Chained N rho heal good)
+    (window : FinalWindows c N rho heal l good) :
     FinalAnchors c N rho heal (l - 1) (l + 1) := by
   intro v j t hj hr ht hle
   have hΔ := E.ΔAC_pos
@@ -200,7 +209,32 @@ theorem finalAnchors_of_windows {N : Host F (pubOf E)} {rho : Run F E} {c heal :
     linarith
   exact (chained u k B u' k' A' hu hu' hB hA' gB gA'
     (ht.trans (hqA.le.trans (mono.monotone hAs))) hlt).trans
-    ((hread v (rd (by linarith) (by linarith))).trans (grow v _ j hcut ⟨hj, hr.1⟩))
+    ((hread v (rd (by linarith) (by linarith))).trans (L.grows hv hcut ⟨hj, hr.1⟩))
+
+/-- **`SetCorrect.effective` from windows and chaining**, at the public deadline of dynasties, on a
+healthy run within the weight bound. -/
+theorem TraceLink.effective {K : Advert} {L' : Leaders F} {N : Host F (pubOf E)} {rho : Run F E}
+    {hn : N.P.n = Fintype.card V} {tr : RunTrace N.A} {H : Time → Set (Fin N.P.n)}
+    {U : Set N.A.Blk} {cut : Nat → Nat} (L : TraceLink N rho hn tr H U cut)
+    (hv : rho.ExecutionValid) (hQ : N.P.fg.quorum = dynasty.quorum N.P.fg)
+    (hc : 1 ≤ K.params.catchUp) {i : K.Idx} {gst : Time} (hl : 1 ≤ K.params.latency .final i)
+    (hheal : readyFrom K rho gst ≤ healFrom K rho .final i gst)
+    (service : HealthyService L' K rho gst) (hF : FaultsBelow K dynasty N rho)
+    (final : FinalFacts K dynasty N rho) (head : HeadFacts N rho) {good : N.A.Blk → Prop}
+    (chained : Chained N rho (healFrom K rho .final i gst) good)
+    (window : FinalWindows (delays rho K.params.catchUp) N rho (healFrom K rho .final i gst)
+      (K.params.latency .final i) good) {u : V} {k : Nat} {v : V} {j : Nat}
+    (hu : HonestCut rho u k) (hj : j ≤ rho.events.length)
+    (hr : rho.point.Ready (delays rho K.params.catchUp) v (rho.cutTime j))
+    (ht : takesEffect K dynasty (deadline K) N rho i gst u k ≤ rho.cutTime j) :
+    tablesOf dynasty N (headAt N rho v j) ≠ [] ∧ ∀ H ∈ tablesOf dynasty N (headAt N rho v j),
+      requests (finalChain (nodeAt N rho u k)) <+: H :=
+  effective_of_freshFinal hc (by omega) (by omega)
+    (L.freshFinal hv hQ (L.finalAnchors hl hv
+      ((le_max_right gst 0).trans (le_add_of_nonneg_right
+        (mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le)))
+      (fun _ _ h1 h2 h3 => service.ready (hheal.trans h1) h2 h3) chained window))
+    final hF head hu hj hr ht
 
 end Run
 

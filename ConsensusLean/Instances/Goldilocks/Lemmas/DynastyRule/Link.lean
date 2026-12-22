@@ -395,6 +395,29 @@ theorem holds (L : TraceLink N rho hn tr H U cut) (hv : rho.ExecutionValid) {v :
   rw [L.state i h.1 v] at r s
   exact ⟨r, s⟩
 
+/-- **An honest node's finalized chain only grows**, on every run. -/
+theorem grows (L : TraceLink N rho hn tr H U cut) (hv : rho.ExecutionValid) {v : V} {i j : Nat}
+    (hij : i ≤ j) (h : HonestCut rho v j) :
+    finalChain (nodeAt N rho v i) <+: finalChain (nodeAt N rho v j) := by
+  have mono : rho.cutTime i ≤ rho.cutTime j :=
+    ((Model.sysOf_laws O F V).trace ⟨E, rho⟩ hv).cutTime_mono i j hij h.1
+  have hi : HonestCut rho v i := ⟨hij.trans h.1, fun hf => h.2 (rho.faultyAt_mono mono hf)⟩
+  obtain ⟨h0, hy⟩ := L.honestCut hv h
+  have ha := (L.advances h0 (L.before j h.1) hy (L.mono hij)).2
+  rw [L.state i hi.1 v, L.state j h.1 v] at ha
+  obtain ⟨r1, s1⟩ := L.holds hv hi
+  obtain ⟨r2, s2⟩ := L.holds hv h
+  have hF := (Store.cache_invariants _ _ _ _ r1).1
+  have hF' : (nodeAt N rho v i).fg.F ∈ (nodeAt N rho v j).fg.tree := by
+    by_cases he : (nodeAt N rho v i).fg.F = (nodeAt N rho v j).fg.F
+    · rw [he]; exact (Store.cache_invariants _ _ _ _ r2).1
+    · exact (Anc.mem ha he).1
+  have e := congrArg ChainState.chain
+    (ProtocolBlocks.σ_eq_of_mem r1 r2 L.local_.coherent.1 s1 s2 hF hF')
+  have hp := held_anc_prefix r2 ha
+  rw [← e] at hp
+  exact hp
+
 /-- What accountability uses about the stores of honest nodes. A protocol shows that its final read
 follows the finalized block, and that its views hold the evidence. -/
 theorem heldRun (L : TraceLink N rho hn tr H U cut) (hv : rho.ExecutionValid) {g : O.Id}
