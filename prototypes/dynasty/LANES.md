@@ -109,6 +109,13 @@ events by hand with `stateBefore_succ`, and 29 of them are in a lane. The list, 
 pass for it. `/srv/runs/fradamt/decoupled-consensus/reorg/epbs-stale-docstrings.tsv` lists 308 mentions in 122 files.
 They were found by name, so some may be false hits.
 
+## Rule for every lane: names that will change
+
+Two engine changes, restart and the returned signing roles, merge into `work/epbs-next` after the conversion lanes. That
+merge renames `signedCandidate` to `signedMsgs` (new module `Lemmas/SignedMsgs`) and `dutyStep_eq` to `dutyStep_msgs`, and
+removes `Protocol.candidateRole`. Do not add new uses of these three where you can avoid it. The merge renames those that
+remain.
+
 ## Rule for every lane: when an attestation arrives
 
 **A lone attestation has only the finality-vote delay bound `ΔFG`.** Votes and envelopes no longer carry attestations.
