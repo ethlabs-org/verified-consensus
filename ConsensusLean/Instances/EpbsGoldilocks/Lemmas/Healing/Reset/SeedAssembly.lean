@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.FinalHeight
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Seed
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.AcceptTime
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ParentQuorum
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
@@ -14,7 +15,6 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 public section
 
@@ -70,29 +70,6 @@ theorem honestBlocks_coherent (hclean : CleanRun r) : Coherent (HonestBlocks r) 
   FGProjection.RunCuts.held_coherent r hclean.1 hclean.2
     fun _ ⟨y, i, _, _, _, _, _, h⟩ => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨y, i, h⟩
 
-open scoped Classical in
-/-- Healthy's fault bound leaves an FG quorum of validators honest through the horizon. -/
-theorem horizon_honest_quorum (hfew : FewFaulty r) :
-    (2 * Fintype.card V + 2) / 3 ≤
-      (Finset.univ.filter fun v => r.2.point.HonestAt (r.2.key v) r.2.horizon).card := by
-  have hf := hfew
-  let H : Set (Fin (Fintype.card V)) := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}
-  have hcard : (Finset.univ.filter fun v => r.2.point.HonestAt (r.2.key v) r.2.horizon).card =
-      H.ncard := by
-    rw [← Set.ncard_coe_finset]
-    congr 1
-    ext v
-    simp [H]
-  have hc : Hᶜ.ncard = r.2.point.faultCount r.2.horizon := honestKeys_compl_ncard r _
-  have hn : H.ncard + Hᶜ.ncard = Fintype.card V := by
-    rw [Set.ncard_add_ncard_compl, Nat.card_eq_fintype_card, Fintype.card_fin]
-  have hb : 3 * r.2.point.faultCount r.2.horizon < Fintype.card V := by
-    exact_mod_cast (show (3 : ℚ) * r.2.point.faultCount r.2.horizon < Fintype.card V by
-      linarith only [hf])
-  rw [hcard]
-  omega
-
-
 open Goldilocks in
 /-- A logged signature carries its signer's own validator index. -/
 theorem signAt_val {v : Fin (Fintype.card V)} {k : Nat} {a : FG.Att (Fintype.card V)}
@@ -110,7 +87,7 @@ open Goldilocks in
 /-- **The post-drain opening seeds the fixed anchor** at the reset height plus two, from the
 report cover, the crossed-parent transfer, the opening's HEAD unanimity and old reset origin
 (given as their bodies), healed ancestry and the high-target cover of the opening's line. -/
-theorem finalAnchorSeed_of_suppliers [ep.Stock] {g a z : Time}
+theorem finalAnchorSeed_of_suppliers {g a z : Time}
     (cover : FinalAnchorReportCover r g rh a z) (cross : FinalCrossedParent r g rh a z)
     (unan : ∀ i Q, RunHealthy r g → DrainedFrom r g rh a Q.slot z → HonestProposal r i Q →
       max g 0 + 4 * r.1.ΔAC ≤ slotStart r Q.slot → slotStart r Q.slot + 2 * r.1.ΔAC ≤ z →
@@ -240,17 +217,15 @@ theorem finalAnchorSeed_of_suppliers [ep.Stock] {g a z : Time}
     have h0 : Q.slot = 0 := by rw [this]; rfl
     omega
   classical
-  refine ⟨Finset.univ.filter fun v => r.2.point.HonestAt (r.2.key v) r.2.horizon, ?_, ?_⟩
-  · have hq := horizon_honest_quorum run.few
-    refine FG.FGParams.on_iff (gp := (Family.params (Reads.atCut r y i)).toParams.fg) |>.2 ?_
-    exact hq.trans (Finset.card_le_card fun _ h => by simpa using h)
+  refine ⟨Finset.univ.filter fun v => r.2.point.HonestAt (r.2.key v) (evtTime r i),
+    run.healthy.honest_quorum run.clean hB hPr hpar, ?_⟩
   intro v hvS
   rw [Finset.mem_filter] at hvS
-  have hxh : r.2.point.HonestAt (r.2.key v) r.2.horizon := hvS.2
+  have hxi : r.2.point.HonestAt (r.2.key v) (evtTime r i) := hvS.2
   have htcz : slotStart r (Q.slot + 1) + 2 * r.1.ΔAC ≤ z := by
     linarith only [hstep1, hstep2, hQ2, hBz', hΔ]
   have hxc : r.2.point.HonestAt (r.2.key v) (slotStart r (Q.slot + 1) + 2 * r.1.ΔAC) :=
-    fun hf => hxh (r.2.faultyAt_mono (htcz.trans hzh) hf)
+    fun hf => hxi (r.2.faultyAt_mono (by linarith only [hti, hstep1, hstep2, hQ2, hΔ]) hf)
   obtain ⟨j', q, -, e, ℓ, hev, -, he, ho, hc, hcall, -, hfr, -, -⟩ :=
     CallLog.exists_healthy_close_attest run (s := Q.slot) (by linarith only [hready, hΔ])
       (htcz.trans hzh) hxc
@@ -353,9 +328,14 @@ theorem finalAnchorSeed_of_suppliers [ep.Stock] {g a z : Time}
     have hXh' : ((Reads.atCut r (r.2.key v) (j' + 1)).node.fg.σ X.root).h =
         (st'.σ (st'.σ E.root).Th).h := by
       rw [hσ X hX, hEr]
-    have heq := fin_pair_on_line hv (resetCut_le_horizon hQdr) hTK hxh (Nat.lt_succ_of_lt hk)
-      (Nat.lt_succ_of_lt hk) hj'l
-      hs
+    have hxk : r.2.point.HonestAt (r.2.key v) (max (resetCut r g) (evtTime r k)) := by
+      have hcut : resetCut r g < evtTime r k0 := hQdr.bound.held.cut_lt_of_high
+        (fun hf => hx0 (r.2.faultyAt_mono (le_max_left _ _) hf)) hk0l hO (by omega)
+      have hQi := hmono hQB.le
+      refine fun hf => hxi (r.2.faultyAt_mono (max_le ?_ ?_) hf)
+      · linarith only [hcut, hk0, haQ, hQi, hti]
+      · exact (hevt hk.le hj'l).trans (by linarith only [htj', hti, hstep1, hstep2, hQ2, hΔ])
+    have heq := fin_pair_on_line hTK hxk (Nat.lt_succ_of_lt hk) (Nat.lt_succ_of_lt hk) hj'l hs
       (by change (st'.σ (st'.σ E.root).Th).h < a'.h at hlt; omega) hfin
       (hsub hQst') (hsub hX) (hXQ.mono hsub) hXs hXh'
     exact hTne (heq.trans (by rw [hEr, hXT]; exact hXr))

@@ -880,7 +880,7 @@ private theorem genesis_anc_call_floor (hv : (epbsSystem ep V).Valid r) {x y : V
 
 /-- Relay the counted HEAD's viable witness from its own acceptance, not from
 the lock writer. The consuming call can be in the slot after a regular writer. -/
-theorem countedHead_floor_or_held_descendant [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem countedHead_floor_or_held_descendant {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J P W : Beacon (Fintype.card V)} (hh : RunHealthy r g) (hnet : NetService r g b)
     (hwindow : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
@@ -901,7 +901,7 @@ theorem countedHead_floor_or_held_descendant [ep.Stock] {g b : Time} {s₀ N M :
 
 /-- At the later call, either the floor already covers the fast lock's beacon,
 or the store holds a descendant carrying the window's line-height bound. -/
-theorem windowFastLock_floor_or_held_descendant [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem windowFastLock_floor_or_held_descendant {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g) (hnet : NetService r g b)
     (hwindow : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
@@ -1162,7 +1162,7 @@ theorem windowProposerCoverSupply_iff {g b : Time} {s₀ N M : Nat} {top : Prop}
 
 /-- The window carry follows from proposer's directional cover in its actual
 logged frame. Neither the delivery nor the floor case needs that cover. -/
-theorem windowFastCarry_of_proposerCover [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem windowFastCarry_of_proposerCover {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (cover : WindowProposerCoverSupply r g b s₀ N M top J) :
     WindowFastCarry r g b s₀ N M top J := by
   apply windowFastCarry_of_stored

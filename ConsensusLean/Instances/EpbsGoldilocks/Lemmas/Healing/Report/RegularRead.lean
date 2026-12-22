@@ -652,7 +652,7 @@ theorem finalAnchorReportCover_of_drained [ep.Stock] (g a z : Time) :
 /-- In the frame window the floor after a next-slot cast stays below the
 proposal, and the cast's actual call frame has the proposal as a viable head
 already held by the voter before its freeze. -/
-private theorem next_cast_window_line [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
+private theorem next_cast_window_line {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g) (hnet : NetService r g b)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
@@ -693,8 +693,10 @@ private theorem next_cast_window_line [ep.Stock] {g b : Time} {s₀ N M : Nat} {
   have hihi : evtTime r i ≤ slotStart r N + 2 * r.1.ΔAC :=
     by rw [hit]; linarith only [hmono hBN, hstep, hΔ]
   obtain ⟨hmax, htop, -⟩ := hW _ i p (by omega) hx hilo hihi
-  have hpost := closePostFloor_of_frameWindow hh hW hp hx hB' (by omega)
-    (fun ht => by have := htop.mpr ht; omega) (by omega) hjl hy hjlo' hjhi'
+  have hpost := closePostFloor_of_frameWindow hh hnet hW hp hx hB' (by omega)
+    (fun ht => by have := htop.mpr ht; omega) (by omega)
+    ⟨hjl, List.ne_nil_of_mem hsend.2.2.choose_spec.1⟩ hy
+    (by linarith only [hmono hs, hstep, hjlo, hΔ]) hjhi' (hjhi'.trans hNb)
     (by linarith only [hg, hΔ])
   have hpre := ((Family.F_anc_le hv v (Nat.le_succ j)).mono
     (store_subset_honestBlocks hv (show j + 1 ≤ r.2.events.length by omega) hy)).trans hpost
@@ -720,7 +722,7 @@ private theorem next_cast_window_line [ep.Stock] {g b : Time} {s₀ N M : Nat} {
 /-- Slot unanimity propagates through the next slot's honest casts in the frame window.
 The recorded cast frame supplies the viable witness, and the earlier casts supply the
 comparable pre-walk locks. No drained reset is assumed. -/
-theorem nextBallotsAbove_of_frameWindow [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem nextBallotsAbove_of_frameWindow {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g) (hnet : NetService r g b)
     (hb : b ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
@@ -879,7 +881,7 @@ theorem nextBallotsAbove_of_frameWindow [ep.Stock] {g b : Time} {s₀ N M : Nat}
 /-- In a warm frame window, slot unanimity gives the deadline unlock quorum without a drained
 reset: the close's floor bound applies to each earlier tally, and service puts the honest
 seats' actual casts in that tally's view. The same window propagates the line to the next slot. -/
-theorem closeStoredLocks_of_window_casts [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem closeStoredLocks_of_window_casts {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g) (hnet : NetService r g b)
     (hb : b ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
@@ -931,7 +933,7 @@ theorem closeStoredLocks_of_window_casts [ep.Stock] {g b : Time} {s₀ N M : Nat
   have hmem : B ∈ (Reads.atCut r y j).node.fg.toFrame.tree := by
     simpa only [fgBeforeCall, List.take_zero, List.foldl_nil] using
       (show B ∈ (fgBeforeCall r y j 0).toFrame.tree from ⟨hV.1, hV.2.1⟩)
-  have hpost := closePostFloor_of_proposalHeight hh hW hg hB hs hBN hph hj hy
+  have hpost := closePostFloor_of_proposalHeight hh hnet hW hg hNb hB hs hBN hph hj hy
   let t := slotStart r (B.slot + 1) + r.1.ΔAC
   have htj : t < evtTime r j := by rw [hjt]; dsimp only [t, Model.Event.time]; linarith only [hΔ]
   have htz : t ≤ r.2.horizon := htj.le.trans
@@ -999,7 +1001,7 @@ theorem closeStoredLocks_of_window_casts [ep.Stock] {g b : Time} {s₀ N M : Nat
 
 /-- Main's healing report input, from warm slot unanimity and the later fast-lock carry.
 The next-slot ancestry needed at the close is derived here, not a supplier premise. -/
-theorem acHealing_report_follow [ep.Stock]
+theorem acHealing_report_follow
     (heads : ∀ (r : (epbsSystem ep V).Run) g b, RunHealthy r g → NetService r g b →
       CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon → ∀ s₀ N M top J,
       FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J →
