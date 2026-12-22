@@ -25,8 +25,7 @@ At a tick of awake node `v` at `t`, the engine
    duty's role does (`signedCandidate`); the candidates go through release (3),
    in order, before the next duty runs;
 3. releases a candidate only if every object it carries is already in the
-   closure of `seen` (so honest code passes on no object it has not seen) and
-   its dependencies are held (`P.dependencies.ready` on the closure of `seen`);
+   closure of `seen` (so honest code passes on no object it has not seen);
    it then adds it to `seen` and records it with `recordOwn`;
 4. last, builds unsigned gossip from the final state and releases it as in 3.
 
@@ -41,8 +40,8 @@ At a raw arrival to awake node `v` at `t`, the engine runs `process`, adds the
 object to `seen`, then runs the protocol's `deliverDuties t` as in 2–3 and
 gossip as in 4, from the processed state: what the delivery makes the node
 emit, relay or acknowledge leaves at the delivery's own time, not at the
-next tick (which may never come if the node sleeps). The engine neither checks
-incoming dependency readiness nor buffers arrivals; admission and retries are
+next tick (which may never come if the node sleeps). The engine passes every
+arrival on and buffers none; admission and retries are
 the protocol's responsibility. The durable `seen` log is evidence, not a retry queue.
 At a restart it runs
 `restore` (with the own key) of
@@ -167,16 +166,15 @@ def protects {pub : Public} {Out : Type} (P : Protocol pub Out) (k : Key pub)
   else true
 
 /-- Release candidates in order, for the node with own key `k`: a candidate is
-released if it is `releasable` and its dependencies are held
-(`P.dependencies.ready` on the closure of `seen`); released objects join
-`seen` at once, so later candidates of the same tick are checked against
-them. The key does not decide a release; it names the node whose candidates
-`Run.GuardIdle` checks with `protects`. -/
+released if it is `releasable`; released objects join `seen` at once, so later
+candidates of the same tick are checked against them. The key does not decide a
+release; it names the node whose candidates `Run.GuardIdle` checks with
+`protects`. -/
 def releaseAll {pub : Public} {Out : Type} (P : Protocol pub Out) (hash : P.Item → Nat)
     (k : Key pub) : Node P → List P.Object → Node P × List P.Object
   | nd, [] => (nd, [])
   | nd, c :: cs =>
-    if releasable nd.seen c && P.dependencies.ready (closure nd.seen) c then
+    if releasable nd.seen c then
       let nd' : Node P := ⟨P.recordOwn nd.st c (digests hash c), nd.seen ++ [c]⟩
       let r := releaseAll P hash k nd' cs
       (r.1, c :: r.2)

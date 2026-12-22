@@ -47,9 +47,9 @@ theorem releaseAll_cons {k : Key pubH} {S S' : Sym} {rc rc' : List (Family.Relea
     releaseAll PH hashH k (S.nd rc E) (c :: cs) =
       let r := releaseAll PH hashH k (S'.nd rc' (E ++ [c])) cs
       (r.1, c :: r.2) := by
-  have hrel : (releasable E c && PH.dependencies.ready (closure E) c) = true := by
-    simp only [releasable, List.all_eq_true, decide_eq_true_eq, Bool.and_eq_true]
-    exact ⟨hc, rfl⟩
+  have hrel : releasable E c = true := by
+    simp only [releasable, List.all_eq_true, decide_eq_true_eq]
+    exact hc
   simp only [Model.releaseAll]
   split
   swap

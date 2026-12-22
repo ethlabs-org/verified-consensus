@@ -156,10 +156,8 @@ theorem propose_step {nd : Model.Node P1} (h : Inv it1 false 4 (Rs R nd.seen) nd
   generalize hcs : nd.st.seen.filter (fun o => o.auth ≠ .none) = cs
   have hcs' : ∀ c ∈ cs, c ∈ nd.st.seen := fun c hc => by
     rw [← hcs] at hc; exact (List.mem_filter.1 hc).1
-  have hrel : (releasable nd.seen (o4 k0 cs) &&
-      P1.dependencies.ready (closure nd.seen) (o4 k0 cs)) = true := by
-    simp only [Bool.and_eq_true]
-    refine ⟨List.all_eq_true.2 fun x hx => decide_eq_true (h.syncS x (hcs' x hx)), rfl⟩
+  have hrel : releasable nd.seen (o4 k0 cs) = true :=
+    List.all_eq_true.2 fun x hx => decide_eq_true (h.syncS x (hcs' x hx))
   simp only [Model.releaseAll]
   rw [ite_eq_left_of_eq_true _ _ (eq_true hrel)]
   dsimp only
@@ -197,8 +195,7 @@ theorem releaseAll_env {R : Req} {P : Envelope pub1.n}
   | nil => intro _ _ _ _ hm; cases hm
   | cons c cs ih =>
     intro nd hg hr h hm hsh
-    have hrel : (releasable nd.seen c && P1.dependencies.ready (closure nd.seen) c) = true := by
-      simp only [Bool.and_eq_true]; exact ⟨hr c List.mem_cons_self, rfl⟩
+    have hrel : releasable nd.seen c = true := hr c List.mem_cons_self
     simp only [Model.releaseAll]
     rw [ite_eq_left_of_eq_true _ _ (eq_true hrel)]
     dsimp only

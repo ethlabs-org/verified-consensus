@@ -109,7 +109,7 @@ private theorem guardRefusals_cons_nil {hash : P.Item → Nat} {k : Key pub} {nd
 private theorem releaseAll_single (hash : P.Item → Nat) (k : Key pub) (nd : Node P)
     (c : P.Object) :
     (releaseAll P hash k nd [c]).1 =
-      if releasable nd.seen c && P.dependencies.ready (closure nd.seen) c then
+      if releasable nd.seen c then
         ⟨P.recordOwn nd.st c (digests hash c), nd.seen ++ [c]⟩ else nd := by
   unfold releaseAll
   split <;> rfl
@@ -151,7 +151,7 @@ theorem releaseAll_noConflict {hash : P.Item → Nat} {k : Key pub} {nd : Node P
     obtain ⟨hp, hg⟩ := guardRefusals_cons_nil hg
     rw [releaseAll_single] at hg
     unfold releaseAll at h h'
-    by_cases hf : (releasable nd.seen d && P.dependencies.ready (closure nd.seen) d) = true
+    by_cases hf : releasable nd.seen d = true
     · rw [ite_eq_left hf] at hg
       simp only [hf, ↓reduceIte] at h h'
       have hd : d ∈ closure (nd.seen ++ [d]) :=

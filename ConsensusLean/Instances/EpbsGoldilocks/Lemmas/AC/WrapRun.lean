@@ -127,8 +127,7 @@ theorem releaseAll_fwds (r : (epbsSystem ep V).Run) {k : Fin (pubOf r.1).n}
   | cons f Fs ih =>
     rw [List.map_cons]
     unfold releaseAll
-    by_cases hb : (releasable nd.seen (sgnFwd r v f) &&
-        (protoOf (epbsFamily ep) r.1).dependencies.ready (closure nd.seen) (sgnFwd r v f)) = true
+    by_cases hb : releasable nd.seen (sgnFwd r v f) = true
     · rw [ite_eq_left_of_eq_true _ _ (eq_true hb)]
       set c := sgnFwd r v f
       have hc : InCl (nd.seen ++ [c]) c :=
@@ -156,8 +155,6 @@ theorem releaseAll_fwds (r : (epbsSystem ep V).Run) {k : Fin (pubOf r.1).n}
         · obtain ⟨y, hy, hyz⟩ := inCl_iff.mp h1
           exact List.mem_flatMap.mpr ⟨y, hy, hyz⟩
         · cases hg
-      rw [Bool.and_eq_true]
-      refine ⟨?_, rfl⟩
       unfold releasable
       rw [List.all_eq_true]
       intro z hz

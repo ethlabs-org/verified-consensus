@@ -90,7 +90,7 @@ noncomputable def releaseCuts (k : Model.Key (pubOf E)) :
   | _, [] => []
   | nd, c :: cs =>
       let pr := dynastyProto S epochOf E
-      if Model.releasable nd.seen c && pr.dependencies.ready (Model.closure nd.seen) c then
+      if Model.releasable nd.seen c then
         let hs := Model.digests rho.hash c
         recordOwnCuts (nd.st.1 hn) c hs ++
           releaseCuts k ⟨pr.recordOwn nd.st c hs, nd.seen ++ [c]⟩ cs
@@ -107,9 +107,7 @@ theorem releaseCuts_cons (k : Model.Key (pubOf E))
     (c : (dynastyProto S epochOf E).Object)
         (cs) :
     releaseCuts S epochOf rho hn k nd (c :: cs) =
-      if Model.releasable nd.seen c &&
-          (dynastyProto S epochOf E).dependencies.ready
-            (Model.closure nd.seen) c then
+      if Model.releasable nd.seen c then
         recordOwnCuts (nd.st.1 hn) c (Model.digests rho.hash c) ++
           releaseCuts S epochOf rho hn k
             ⟨(dynastyProto S epochOf E).recordOwn

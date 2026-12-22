@@ -242,18 +242,6 @@ theorem negative_forward_rejected (sp : AC.ACParams) (hs : List (Blocks.Header I
     decodeForward sp (binding := stock) hs (forwardObj sp x t none B) = none := by
   simp [forwardObj, decodeForward, hb, not_le.mpr ht]
 
-/-- Carrying a parent in the current envelope is insufficient: the exact parent
-must already be held. A different timestamped object does not substitute for it. -/
-theorem forward_dependency_preheld :
-    let parent : Wire 1 := .mk (.signed 0 .poll) (.data (.forward 1)) []
-    let other : Wire 1 := .mk (.signed 0 .poll) (.data (.forward 2)) []
-    let child : Wire 1 := .mk (.signed 0 .poll) (.data (.forward 3))
-      [parent, .mk .none (.data .relay) []]
-    (dependencies 1).ready [] child = false ∧
-      (dependencies 1).ready [other] child = false ∧
-      (dependencies 1).ready [parent] child = true := by
-  decide
-
 /-- Without observation metadata, the horizon consists of times covered by a labelled action. -/
 theorem action_only_horizon {sp : AC.ACParams}
     (tr : GoldilocksTrace sp) (h : tr.observationHorizon = none) (t : Time) :

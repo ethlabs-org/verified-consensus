@@ -980,7 +980,7 @@ theorem deliver_relays {j : Nat} {v : V} {o : (Model.protoOf (compiled
   split
   · exact List.mem_cons_self
   · rename_i h
-    exact False.elim (h (Bool.and_eq_true_iff.2 ⟨hc, dependencies_relay _ _ hseen⟩))
+    exact False.elim (h hc)
 
 /-- A cut of a tick tail is the one cut, at position `0`, of an own admission. -/
 theorem tickTail_label {v : V} {i : Nat} {t : Time} {r : CutRec (S.params (pubOf E) hn)}

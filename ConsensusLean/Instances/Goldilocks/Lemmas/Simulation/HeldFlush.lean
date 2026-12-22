@@ -42,11 +42,10 @@ theorem heldObj_eq_attObj {v : V} {a : FG.Att (Fintype.card V)} (h : a.val = rho
   rfl
 
 omit [DecidableEq V] in
-/-- `releaseAll` releases every candidate that passes both guards at every prefix. -/
+/-- `releaseAll` releases every candidate that passes the release guard at every prefix. -/
 private theorem mem_releaseAll_of_ready (k : Fin (Fintype.card V))
     (c : (Model.protoOf (compiled (goldilocks S)) E).Object)
-    (hrel : ∀ seen, Model.releasable seen c = true)
-    (hdep : ∀ held, (Model.protoOf (compiled (goldilocks S)) E).dependencies.ready held c = true) :
+    (hrel : ∀ seen, Model.releasable seen c = true) :
     ∀ (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (cs),
       c ∈ cs → c ∈ (Model.releaseAll (Model.protoOf (compiled (goldilocks S)) E) rho.hash k nd
         cs).2
@@ -56,27 +55,17 @@ private theorem mem_releaseAll_of_ready (k : Fin (Fintype.card V))
     split
     · rcases List.mem_cons.mp h with rfl | h
       · exact List.mem_cons_self
-      · exact List.mem_cons_of_mem _ (mem_releaseAll_of_ready k c hrel hdep _ cs h)
+      · exact List.mem_cons_of_mem _ (mem_releaseAll_of_ready k c hrel _ cs h)
     · rename_i hg
       rcases List.mem_cons.mp h with rfl | h
-      · exact absurd (by rw [hrel, hdep]; rfl) hg
-      · exact mem_releaseAll_of_ready k c hrel hdep nd cs h
+      · exact absurd (hrel _) hg
+      · exact mem_releaseAll_of_ready k c hrel nd cs h
 
 omit [DecidableEq V] in
 /-- A flushed held attestation carries nothing. -/
 theorem heldObj_releasable (v : V) (a : FG.Att (Fintype.card V)) seen :
     Model.releasable seen (heldObj S rho v a) = true := by
   simp [Model.releasable, Model.Obj.carried]
-
-omit [DecidableEq V] in
-/-- A flushed held attestation depends on nothing. -/
-private theorem heldObj_ready (v : V) (a : FG.Att (Fintype.card V)) held :
-    (Model.protoOf (compiled (goldilocks S)) E).dependencies.ready held (heldObj S rho v a) =
-      true := by
-  have h := pollObj_ready S rho v held (.att (encodeAtt a))
-  simp only [pollObj, pollRole_of_not_vote _ _ (b := .att (encodeAtt a))
-    (fun _ _ h => by cases h)] at h
-  exact h
 
 omit [DecidableEq V] in
 /-- `releaseAll` releases every flushed held attestation, in order. -/
@@ -89,7 +78,7 @@ theorem releaseAll_heldObj (v : V) (k : Fin (Fintype.card V)) :
   | nd, a :: as => by
     rw [List.map_cons]
     unfold Model.releaseAll
-    simp only [heldObj_releasable, heldObj_ready, Bool.and_self, ↓reduceIte]
+    simp only [heldObj_releasable, ↓reduceIte]
     exact congrArg (heldObj S rho v a :: ·) (releaseAll_heldObj v k _ as)
 
 omit [DecidableEq V] in
@@ -106,11 +95,7 @@ private theorem dutyStep_poll_flush (v : V) (hsel : rho.ownKey v ∈ rho.sel .po
     hsel, ↓reduceIte]
   rw [signedCandidate_poll S rho hn v nd t hsel]
   refine mem_releaseAll_of_ready S rho _ (heldObj S rho v a)
-    (fun _ => by simp [Model.releasable, Model.Obj.carried]) (fun held => ?_) _ _ ?_
-  · have h := pollObj_ready S rho v held (.att (encodeAtt a))
-    simp only [pollObj, pollRole_of_not_vote _ _ (b := .att (encodeAtt a))
-      (fun _ _ h => by cases h)] at h
-    exact h
+    (fun _ => by simp [Model.releasable, Model.Obj.carried]) _ _ ?_
   apply List.mem_append_right
   rw [pollFlush_eq, ite_eq_left_iff.mpr (fun h => absurd hr h)]
   exact List.mem_map_of_mem ha
