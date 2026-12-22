@@ -198,8 +198,8 @@ theorem exists_awakeRun {Info : Type} [DecidableEq Info] [Countable Info]
   obtain ⟨hash, events, hv, hnc, he, hcau⟩ := real_run_eager key F p hH 0 sel
     (placeSel_admits F _ _ _ _ hF)
   let rho := Model.Run.mk (F := compiled F) (E := E) p.faultyAt p.faultyAt_mono H events key sel
-    submit (Model.eagerRelay E p.faultyAt submit) hash (Model.stdIssue _ _)
-    (Model.stdVerify _ _ sel)
+    submit (Model.eagerRelay E p.faultyAt submit) hash
+    (fun _ _ _ => 0)
   have hcom : committee L rho = fun _ => C := by
     rw [← selected_eq hL rho]
     funext t
