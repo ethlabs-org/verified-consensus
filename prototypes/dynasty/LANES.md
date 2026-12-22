@@ -158,10 +158,21 @@ The internal height has it from `FaultyFail`, because a signer honest at the sig
 cut. Fact 2 is what `resetHeight_le_hmax_after_service` uses. The trusted `ResetPremisesUpTo` gives the parametric
 premises at today's height, and so the static inclusion statement; the dynasty rows use the internal height.
 
+**This compiles** on `work/epbs-reset-parameter` (63362ec746), with no fourth fact. `Reset/Height.lean` defines the
+structure `ResetBound r g h b` (the three facts) and `ResetPremisesAt` (the premises at `h`). The two suppliers are
+`resetBound_resetHeight` (stock count) and `resetBound_heldHeight` (`FaultyFail`, any quorum rule).
+`resetPremisesAt_of_upTo` is the step from the trusted `ResetPremisesUpTo`. The proofs that change are in
+`Reset/Shares`, `Compat/Joint`, `StatusCutBounded` and `SlowCarryLater`.
+
+- The old names in `Reset/Shares` stay as wrappers at `resetHeight`. A lane replaces a wrapper by the
+  `ResetBound.*` theorem and passes `h` on; the wrappers go when no file uses them.
+- `crossing_row`, the `one_sign_of_*` lemmas and `hmax_le_of_no_reset` now ask that the reader is honest.
+- `fgBeforeCall_range` and `le_hmax_after_service` still use the stock count, to make certificates agree. In the
+  lanes that becomes `CertsAgree`.
+
 The parametric premises replace `ResetPremisesUpTo` and `resetHeight` in the lemmas: 122 proof files name one of
 them, 79 name the height, and 36 of those 79 are in a quorum lane anyway. In almost all of them it is a rename. The
-proofs that change are in `Reset/Shares`, `Compat/Joint`, `StatusCutBounded` and `SlowCarryLater`. The other way,
-keeping the static proof for the inclusion statement, would leave a second copy of most of these files.
+other way, keeping the static proof for the inclusion statement, would leave a second copy of most of these files.
 
 The certified headline does not read `resetHeight` (checked on the constants of `EpbsGoldilocksCorrectAll`).
 The inclusion statement `HonestProposalIncludedConfirmed` does, through `FGDrained` and `RecoveredDrained`.
