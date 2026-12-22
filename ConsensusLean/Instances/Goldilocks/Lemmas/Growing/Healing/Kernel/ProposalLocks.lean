@@ -45,7 +45,7 @@ theorem proposal_high_lock_source_at
     rw [RunTrace.upTo_projAC]
     exact Trace.upTo_state tr.projAC p fun _ hq => hm hq.le
   obtain ⟨r, hri, D, hw, L, hL, hLr, hLD⟩ :=
-    AC.lock_provenanceU hac.toU hp.run.vstart hpH i l (hs ▸ hl)
+    AC.lock_provenance hac hp.run.vstart hpH i l (hs ▸ hl)
   have hrt : tr.time r ≤ sp.ts u := hti ▸ hm hri.le
   rcases hw with ⟨CV, hop⟩ | ⟨ell', hupd⟩
   · have hop' := hop

@@ -656,7 +656,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ReadPoint
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ReadPointLocks
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Ready
-public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.RelTrace
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Resolution
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Restart
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.RestartStamp
@@ -699,7 +698,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Views
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.VoteBranch
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WalkEnd
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WalkFacts
-public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WriteMode
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Common.Claims
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Common.StatementsBundle
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.LockFloorFast
@@ -1332,13 +1330,11 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.ConfirmedBase
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.H2Carry
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.LockHistory
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.ProposalCore
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.RelSetting
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.ResultAnc
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Setting
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.SlowLock
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.SlowLocks
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.WidthVocab
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AcquireClient
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AgreeSetting
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AnchorPrefix
@@ -1512,7 +1508,6 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Growing
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.GrowingPremises
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Interface
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Premises
-public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.RelTrace
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Trace
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Block
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Params
@@ -1538,7 +1533,6 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.UpT
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Model
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Projection
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Trace
-public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.WriteModes.Writes
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.AC.Base
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.AC.Family.Service
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.AC.Growing
@@ -1562,7 +1556,6 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.R
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.SleepyLayer1
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.Truncation
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.AC
-public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.ACU
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Growing.Run
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Run
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Service

@@ -43,7 +43,7 @@ counted vote is of slot `s`, has a release time `τ ∈ [t_s, t_s + 2Δ)` at whi
 `y` (once `y`'s deadline for `τ` is at or before the vote), and has a head that is genesis or is
 relayed to `y` from a time before `t_s + 2Δ` (likewise) or that `y` accepted before the freeze
 `t_s + 3Δ`, then `Carry_y(s, ·, ·)` holds for the counted votes: `carryAt_of_served`, with the
-frames closed under acceptance by `frame_anc_acceptedU`. This is the voter's side of
+frames closed under acceptance by `frame_anc_accepted`. This is the voter's side of
 `carryAt_of_writer_heads`, without the sender. -/
 theorem carryAt_of_delivered {ini} (hr : ACLocalRun (AC.goldilocksAC sp FGP) H U T ini)
     (hini : ∀ y, AC.VoteStart sp.genesisRoot (ini y)) {s : Nat}

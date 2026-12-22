@@ -12,11 +12,9 @@ public section
 `saved[j]` is written only by the update of slot `j` (`update_confirmation`, at `t_j + 6Δ`, from
 a joined state), with the root of its result, and a restart clears it: a saved root at an honest
 node is the root of the result of that node's update of slot `j` at an earlier cut
-(`saved_resultU`). -/
+(`saved_result`). -/
 
 namespace Consensus.Goldilocks.AC
-
-variable {wm : AC.WriteMode}
 
 variable {FGP : Type} {sp : ACParams} {H : Set (Fin sp.n)}
   {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP} {ini : Fin sp.n → ACState sp.n}
@@ -29,11 +27,10 @@ private theorem sv_optimistic (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) 
     (optimisticConfirmation sp A Φ t).saved = A.saved := by
   rw [optimisticConfirmation_state]
 
-private theorem sv_tryVote
-    {L : Set Lock} (x : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
-    (tryVoteWithM sp wm x L A Φ t).1.saved = A.saved := by
-  exact tryVoteWith_ind (P := fun r => r.1.saved = A.saved) rfl (fun _ _ => by simp)
-    fun _ _ => by simp only [sv_optimistic, sv_admitVote, votePoint_saved]
+private theorem sv_tryVote (x : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
+    (tryVote sp x A Φ t).1.saved = A.saved := by
+  exact tryVote_ind (P := fun r => r.1.saved = A.saved) rfl (fun _ _ _ _ => by simp)
+    fun _ _ _ _ => by simp only [sv_optimistic, sv_admitVote, votePoint_saved]
 
 private theorem sv_blockReceipt (A : ACState sp.n) (t : Time) (B : Blk sp.n FGP) :
     (blockReceipt sp A t B).saved = A.saved :=
@@ -52,20 +49,19 @@ private theorem sv_update (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) (s :
 
 /-- One call keeps the saved results, or is a joined tick at `t_{σ} + 6Δ` that writes
 `saved[σ]` with its update's result, or is a restart, which clears them. -/
-private theorem sv_step
-    {L : Set Lock} (self : Fin sp.n) (A : ACState sp.n) {Φ : Frm sp.n FGP} {t : Time}
+private theorem sv_step (self : Fin sp.n) (A : ACState sp.n) {Φ : Frm sp.n FGP} {t : Time}
     (hΦ : FrameOK Φ) (ht : 0 ≤ t) (c : (goldilocksAC sp FGP).Call) :
-    let A' := (stepWithM sp wm self L A Φ t c).1
+    let A' := ((goldilocksAC sp FGP).step self A Φ t c).1
     A'.saved = A.saved ∨ (c = .restart ∧ ∀ j, A'.saved j = none) ∨
       ∃ σ : Nat, c = .tick ∧ t = sp.ts σ + 6 * sp.Δ ∧ joined sp A t ∧
         A'.saved = Function.update A.saved σ ((getConfirmation sp A Φ σ).map Block.root) := by
   have hΔ : (0 : Int) < sp.Δ := sp.toParams.hΔ
   cases c with
   | tick =>
-    change (acOnTickWithM sp wm self L A Φ t).1.saved = _ ∨
-      (_ ∧ ∀ j, (acOnTickWithM sp wm self L A Φ t).1.saved j = _) ∨
-      ∃ σ : Nat, _ ∧ _ ∧ _ ∧ (acOnTickWithM sp wm self L A Φ t).1.saved = _
-    unfold acOnTickWithM; dsimp only
+    change (acOnTick sp self A Φ t).1.saved = _ ∨
+      (_ ∧ ∀ j, (acOnTick sp self A Φ t).1.saved j = _) ∨
+      ∃ σ : Nat, _ ∧ _ ∧ _ ∧ (acOnTick sp self A Φ t).1.saved = _
+    unfold acOnTick; dsimp only
     by_cases hj : joined sp A t
     swap
     · have hc : (¬ joined sp A t) = True := eq_true hj
@@ -77,9 +73,7 @@ private theorem sv_step
       have hc₁ : (t = sp.ts (sp.slot t) + 2 * sp.Δ ∧ 0 < sp.slot t) = True := eq_true hu
       have hc₂ : (t = sp.ts (sp.slot t) + sp.Δ) = False := eq_false hv
       simp only [hc₁, hc₂, ↓reduceIte]
-      refine Or.inr (Or.inr ⟨sp.slot t - 1, trivial, ?_, hj,
-        (updateConfirmationM_field ACState.saved (fun _ _ => rfl) _ _ _ _ _).trans
-          (sv_update _ _ _ _)⟩)
+      refine Or.inr (Or.inr ⟨sp.slot t - 1, trivial, ?_, hj, sv_update _ _ _ _⟩)
       have hs1 : ((sp.slot t - 1 : Nat) : Int) = (sp.slot t : Int) - 1 := by omega
       have e := hu.1
       simp only [ACParams.ts] at e ⊢
@@ -91,19 +85,18 @@ private theorem sv_step
       split_ifs
       · exact sv_tryVote _ _ _ _
       · rfl
-  | proposal =>
-    exact Or.inl rfl
+  | proposal => exact Or.inl (congrArg ACState.saved (acProposal_state sp A Φ t))
   | toFG =>
     left
     change (acToFG sp A Φ t).1.saved = _
     rw [acToFG_state]
   | message m =>
     left
-    change (tryVoteWithM sp wm self L _ Φ t).1.saved = _
+    change (tryVote sp self _ Φ t).1.saved = _
     rw [sv_tryVote, sv_optimistic, sv_admitVote]
   | block B =>
     left
-    change (tryVoteWithM sp wm self L _ Φ t).1.saved = _
+    change (tryVote sp self _ Φ t).1.saved = _
     rw [sv_tryVote, sv_optimistic, sv_blockReceipt]
   | restart =>
     refine Or.inr (Or.inl ⟨rfl, fun j => ?_⟩)
@@ -113,9 +106,9 @@ private theorem sv_step
 
 /-- **A saved result comes from the node's update.** When the state of an honest node before cut `i`
 has `saved[j] = r`, the node's update of slot `j` at an earlier cut had a result with root `r`; from
-starts up to the vote permission. With the unlock given. -/
-theorem saved_resultU
-    {u : Nat → Set Lock} (hr : ACLocalRunU wm u H U tr ini)
+starts up to the vote permission. -/
+theorem saved_result
+    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
     (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {x : Fin sp.n}
     (hx : x ∈ H) (i j : Nat) {r : Nat} (h : (tr.state x i).saved j = some r) :
     ∃ k < i, ∃ C CV, ResultAt tr x k j C CV ∧ C.root = r := by
@@ -134,10 +127,10 @@ theorem saved_resultU
       have he := hr.exec i ℓ hℓ (hn.1 ▸ hx)
       rw [hn.1] at he
       have hpost : tr.post i =
-          (stepWithM sp wm x (u i) (tr.state x i) ℓ.frame (tr.time i) ℓ.call).1 := by
+          ((goldilocksAC sp FGP).step x (tr.state x i) ℓ.frame (tr.time i) ℓ.call).1 := by
         rw [he]
       rw [hst, hpost] at h
-      rcases sv_step (L := u i) x (tr.state x i) (frameIn_of_callAtU hr hx hc).1
+      rcases sv_step x (tr.state x i) (frameIn_of_callAt hr hx hc).1
           (hr.time_nonneg i) ℓ.call with hs | hs | ⟨σ, hcall, ht, hj, hs⟩
       · obtain ⟨k, hk, hk'⟩ := ih (hs ▸ h)
         exact ⟨k, hk.trans (Nat.lt_succ_self i), hk'⟩
@@ -205,8 +198,8 @@ theorem saved_step_of_not_restart (hr : ACLocalRun (goldilocksAC sp FGP) H U tr 
   by_cases hn : tr.node i = x ∧ tr.label i ≠ none
   · obtain ⟨ℓ, hℓ⟩ := Option.ne_none_iff_exists'.1 hn.2
     have hc : tr.CallAt x i ℓ := ⟨hn.1, hℓ⟩
-    rw [post_step hr hx hc, step_eq_stepWith, ← stepWithM_parent]
-    rcases sv_step (wm := WriteMode.parent sp) x (tr.state x i)
+    rw [post_step hr hx hc]
+    rcases sv_step x (tr.state x i)
         (frameIn_of_callAt hr hx hc).1
         (hr.time_nonneg i) ℓ.call with hs | ⟨hcr, -⟩ | ⟨σ, hcall, ht, hj, hs⟩
     · exact Or.inl (congrFun hs j)

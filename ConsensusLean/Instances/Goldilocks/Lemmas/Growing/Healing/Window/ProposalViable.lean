@@ -510,7 +510,7 @@ theorem proposal_viable_at_call_with_early_at
     have haq' : ACTrace.AcceptAt (tr.projAC.upTo (tr.time i)) y q P := by
       obtain ⟨ellq, hcq, heq⟩ := haq
       exact ⟨ellq, (Trace.upTo_callAt _).mpr ⟨hrun.time_mono hqi, hcq⟩, heq⟩
-    exact AC.mem_tree_of_acceptAtU sp hri.localRun.toU hy haq' hqi hci hFP'
+    exact AC.mem_tree_of_acceptAt sp hri.localRun hy haq' hqi hci hFP'
   have hPyi : P ∈ (tr.state y i).fg.tree := by
     rw [hfi, Node.frame_eq, Store.toFrame_tree] at hPy
     exact hPy.1
@@ -569,12 +569,12 @@ theorem proposal_viable_at_cast_primed_at'
   have hri := (Compose.Growing.goldilocks_ac_projection_from hrun hnc).upTo
     (hrun.time_nonneg i)
   have hci := AC.upTo_castAt.mpr ⟨le_rfl, hc⟩
-  have hslot : e.msg.slot = sp.slot (tr.time i) := (AC.castAt_specU hri.localRun.toU hy hci).2.1
+  have hslot : e.msg.slot = sp.slot (tr.time i) := (AC.castAt_spec hri.localRun hy hci).2.1
   have hslot' := hslot.symm.trans hes
   have hpT : sp.ts p ≤ tr.time i :=
     (AC.ts_le_iff_le_slot sp (hrun.time_nonneg i) _).2 (by rw [hslot'])
   have hhigh : tr.time i ≤ sp.ts p + sp.Δ := by
-    have ht := AC.vote_time_leU hri.localRun.toU hy ⟨ell, hci⟩
+    have ht := AC.vote_time_le hri.localRun hy ⟨ell, hci⟩
     change tr.time i ≤ sp.ts (sp.slot (tr.time i)) + sp.Δ at ht
     rwa [hslot'] at ht
   have hts : sp.ts s₀ ≤ sp.ts p := (AC.ts_le_iff sp).2 (by exact_mod_cast hsp)
@@ -582,7 +582,7 @@ theorem proposal_viable_at_cast_primed_at'
     (hframe.mono hts le_rfl) hrun hnc hsvc hf hnr (hm.trans hts) le_rfl hpb
     hz hdes hP hPs hy hc.1 hpT hhigh (fun hearly => by
       obtain ⟨Q, hQ, hQs, _⟩ :=
-        AC.cast_proposalU hri.localRun.toU hy hci (by rw [hes]; exact hearly)
+        AC.cast_proposal hri.localRun hy hci (by rw [hes]; exact hearly)
       rw [hes] at hQs
       exact proposal_frame_unique_at hrun hnc hz hdes hP hPs hp0 hy hc.1
         hhigh hQ hQs ▸ hQ)

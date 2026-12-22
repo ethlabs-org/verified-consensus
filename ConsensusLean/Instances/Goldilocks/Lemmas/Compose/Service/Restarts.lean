@@ -39,7 +39,7 @@ theorem update_restarts {ini : Fin sp.n → AC.ACState sp.n}
   have hsl : sp.slot (T.time k₀) = s + 1 :=
     AC.slot_of_mem sp (s + 1) (by rw [ht, hts]; linarith) (by rw [ht, hts₂]; linarith)
   intro k hk hrk
-  have := (AC.joined_awakeU sp FGP H U T hr.toU y hy k₀ ℓ hc hpost).2 k hk hrk
+  have := (AC.joined_awake sp FGP H U T hr y hy k₀ ℓ hc hpost).2 k hk hrk
   rwa [hsl, show ((s + 1 : Nat) : Int) - 1 = s by push_cast; ring] at this
 
 end Consensus.Goldilocks.Compose

@@ -56,22 +56,22 @@ private theorem honest_isBest_of_carry {FGP : Type}
     rintro x ⟨hxK, hx⟩
     obtain ⟨j, e', hv, hvs⟩ := hex x hx hxK
     obtain ⟨ℓx, hcx⟩ := hv
-    have hvx := (castAt_specU hr.toU hx hcx).1
-    obtain ⟨R, hR, hRr, hRs⟩ := honest_headU hrun.toU hx ⟨ℓx, hcx⟩
+    have hvx := (castAt_spec hr hx hcx).1
+    obtain ⟨R, hR, hRr, hRs⟩ := honest_head hrun hx ⟨ℓx, hcx⟩
     obtain ⟨R', hR', hR'r, hBR⟩ := hall x hx j e' ⟨ℓx, hcx⟩ hvs
     have heq : R' = R := hr.coherent.1 hR' hR (hR'r.trans hRr.symm)
     have hBR' : Anc U B R := heq ▸ hBR
-    have h := carried_coverU hrun.toU hy hc hs hBt hcarry
+    have h := carried_cover hrun hy hc hs hBt hcarry
       ⟨x, hx, j, e', ⟨ℓx, hcx⟩, rfl, hvs⟩ hvs
       ⟨R, hR, hRr, hvs ▸ hRs, hBR'⟩
     exact hvx ▸ h
   have hW : voters V.votes ⊆ K.committee s := by
     rintro u ⟨v, hv, rfl⟩
     have hK := hT y hy i ℓ e hc s v hv
-    rwa [merged_vote_slotU hr.toU hrun.vstart hy hc v hv] at hK
+    rwa [merged_vote_slot hr hrun.vstart hy hc v hv] at hK
   have hE : equivocators V.votes ⊆ K.committee s ∩ Hᶜ := by
     intro w hw
-    refine ⟨?_, fun hwH => honest_not_equivocatorU hrun.toU hy hc hwH hw⟩
+    refine ⟨?_, fun hwH => honest_not_equivocator hrun hy hc hwH hw⟩
     obtain ⟨a, ha, -, -, -, rfl, -⟩ := hw
     exact hW ⟨a, ha, rfl⟩
   -- the voters outside the honest members and the equivocators are faulty members
@@ -116,7 +116,7 @@ theorem honest_prefix_of_carry {FGP : Type}
   have hVT : ℓ.frame.viableTree (voteDomain sp e.readPoint ℓ.frame (s + 1)) ⊆ ℓ.frame.tree :=
     Frame.viableTree_subset.trans voteDomain_subset_tree
   have hBt := hVT hB
-  have hdomA := voteDomain_ancU hrun.localRun.toU hrun.vstart hy hc
+  have hdomA := voteDomain_anc hrun.localRun hrun.vstart hy hc
   rw [hs] at hdomA
   rw [getHead_eq_ghost]
   refine anc_ghost_of_best hΦ.1.coherent hVT (hΦ.1.finite.subset hVT) hBt _ haB

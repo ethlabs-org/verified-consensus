@@ -34,17 +34,17 @@ theorem fastLock_counted (hrun : ACRun proposer tr H U ini)
       ∀ v ∈ CV, v.slot = s ∧ ∃ R ∈ U, R.root = v.head ∧ R.slot ≤ s ∧ Anc U B R := by
   have hr := hrun.localRun
   rcases hfl with ⟨ℓ, C, ⟨hc, -, -, -⟩, -, hD, rfl⟩ | ⟨ℓ, A, hpt, hsl, hsel, rfl⟩
-  · obtain ⟨hΦ, hΦU⟩ := frameIn_of_callU hr.toU hw hc
+  · obtain ⟨hΦ, hΦU⟩ := frameIn_of_call hr hw hc
     refine ⟨?_, ?_⟩
     · exact (deepest_mem hD).1.2.2.half_fastCounted
     · rintro v ⟨hvp, -, hres, R, hR, hRr, hBR⟩
-      refine ⟨state_pool_slotU sp hr.toU hrun.vstart hw i₀ s v hvp, R, hΦU hR, hRr, ?_,
+      refine ⟨state_pool_slot sp hr hrun.vstart hw i₀ s v hvp, R, hΦU hR, hRr, ?_,
         Anc.mono hΦU hBR⟩
-      have hvs := state_pool_slotU sp hr.toU hrun.vstart hw i₀ s v hvp
+      have hvs := state_pool_slot sp hr hrun.vstart hw i₀ s v hvp
       obtain ⟨⟨Hd, hHd, hHdr, hHds⟩, -⟩ := resolutionTime_elim hres
       obtain rfl : Hd = R := hΦ.coherent.1 hHd hR (hHdr.trans hRr.symm)
       omega
-  · obtain ⟨hΦ, hΦU⟩ := frameIn_of_callU hr.toU hw hpt.1
+  · obtain ⟨hΦ, hΦU⟩ := frameIn_of_call hr hw hpt.1
     have h34 := optimisticSelect_pass hsel
     refine ⟨?_, ?_⟩
     · have hsub : optimisticVoters sp A ℓ.frame (sp.slot (tr.time i₀)) B ⊆
@@ -54,9 +54,9 @@ theorem fastLock_counted (hrun : ACRun proposer tr H U ini)
       have := Set.ncard_le_ncard hsub
       omega
     · rintro v ⟨hv, R, hR, hRr, hBR⟩
-      refine ⟨optimisticPoint_pool_slotU hr.toU hrun.vstart hw hpt hv, R, hΦU hR, hRr, ?_,
+      refine ⟨optimisticPoint_pool_slot hr hrun.vstart hw hpt hv, R, hΦU hR, hRr, ?_,
         Anc.mono hΦU hBR⟩
-      have := frame_slot_leU sp hr.toU hw hpt.1 R hR
+      have := frame_slot_le sp hr hw hpt.1 R hR
       omega
 
 end Consensus.Goldilocks.AC

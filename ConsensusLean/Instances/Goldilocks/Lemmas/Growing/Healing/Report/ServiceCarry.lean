@@ -110,7 +110,7 @@ theorem carry_of_service_senders_atWith
   have hc' := AC.upTo_castAt.mpr ⟨le_rfl, hcast⟩
   have hgg := AC.le_gbar g
   have hti : sp.ts s + 4 * sp.Δ ≤ tr.time i := by
-    have hsl := (AC.castAt_specU hr.toU hy hc').2.1
+    have hsl := (AC.castAt_spec hr hy hc').2.1
     change e.msg.slot = sp.slot (tr.time i) at hsl
     have h := (AC.ts_le_iff_le_slot sp hd ((s + 1 : Nat) : Int)).2 (by rw [← hsl, hs])
     simp only [ACParams.ts] at h ⊢

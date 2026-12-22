@@ -75,7 +75,7 @@ theorem proposal_call_restarts_with
     rw [hst]
     exact hd
   intro c hci hrc
-  exact ((AC.joined_awakeU sp) _ _ _ _ hr.toU p hp i ℓp hc' hj).2 c hci
+  exact ((AC.joined_awake sp) _ _ _ _ hr p hp i ℓp hc' hj).2 c hci
     ((ACTrace.upTo_restartAt (tr := _)).mpr ⟨hm hci, hrc⟩)
 
 /-- **A message sent or admitted from `a` by a node honest then is held by a later caller**
@@ -100,7 +100,7 @@ theorem sync_from_forward_with
   have hdl' : tr.projAC.deadline X i (tr.time k) ≤ tr.time k + sp.Δ :=
     (ac_deadline_le_of_restarts hrs _).trans (by rw [max_self])
   have hserv := hsync.message y k v hy hsend ha X i ℓ hX hc (hdl'.trans hb) (hdl'.trans hdl)
-  have h := AC.held_of_deadline_serviceU (acRun.upTo hd).localRun.toU (k := k) hX
+  have h := AC.held_of_deadline_service (acRun.upTo hd).localRun (k := k) hX
     (fun k' hk' hrk => hrs k' hk' ((ACTrace.upTo_restartAt (tr := _)).mp hrk).2) hdl hslot
     ((AC.upTo_messageServedBefore hm le_rfl).2 hserv)
   rwa [Trace.upTo_state tr.projAC X (d := tr.time i) (fun _ hk => hm hk.le)] at h

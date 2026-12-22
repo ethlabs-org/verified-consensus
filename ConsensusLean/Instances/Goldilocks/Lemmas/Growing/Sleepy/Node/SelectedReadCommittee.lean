@@ -109,7 +109,7 @@ theorem selected_vote_of_awake_joined
   rw [ht] at hem
   rcases tick_votes y _ ell.frame hjo (by rw [hslot]) (by rwa [hslot]) with hv | ⟨e, hev, hes⟩
   · rw [hslot] at hv
-    rcases AC.cast_of_votedSlotU hr.localRun.toU hr.vstart hy k s hv with
+    rcases AC.cast_of_votedSlot hr.localRun hr.vstart hy k s hv with
       ⟨q, _, e, hv, hes⟩ | hfalse
     · obtain ⟨hqt, hv⟩ := AC.upTo_voteAt.mp hv
       exact ⟨q, e, hrun.antitone hqt hy, hv, hes, hqt⟩

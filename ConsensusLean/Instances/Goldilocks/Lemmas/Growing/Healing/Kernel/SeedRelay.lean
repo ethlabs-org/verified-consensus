@@ -60,10 +60,10 @@ theorem reset_accept_frame_at
     have hqb : tr.time q ≤ b := (by linarith [sp.toParams.hΔ] : tr.time q ≤ tr.time j).trans hjb
     obtain ⟨k, hkj, hak, _⟩ := sync.2 x q B hx ha ((AC.le_gbar g).trans hnew)
       hqb y j ell hy hcall hdl hF
-    exact AC.mem_tree_of_acceptAtU sp hR.toU hy
+    exact AC.mem_tree_of_acceptAt sp hR hy
       ((ACTrace.upTo_acceptAt).mpr ⟨hm hkj, hak⟩) hkj hcall' hF
   · obtain ⟨k, hkj, hak, _⟩ := catchUp x q B hx ha (not_le.mp hnew) y j ell hy hcall hg hF
-    exact AC.mem_tree_of_acceptAtU sp hR.toU hy
+    exact AC.mem_tree_of_acceptAt sp hR hy
       ((ACTrace.upTo_acceptAt).mpr ⟨hm hkj, hak⟩) hkj hcall' hF
 
 /-- A historically held frame block reaches a later honest call. -/
@@ -90,8 +90,8 @@ theorem reset_frame_relay_at
   have hrj := (hac.upTo (ht j)).localRun
   have hcx' := (Trace.upTo_callAt tr.projAC).mpr (And.intro le_rfl hcx)
   have hcy' := (Trace.upTo_callAt tr.projAC).mpr (And.intro le_rfl hcy)
-  rcases Compose.frame_anc_acceptedU hrq.toU hx q ellx hcx' B hB B .refl with hgen | ⟨k, hk, ha⟩
-  · obtain ⟨G, hGU, hGr, hGp⟩ := AC.genesis_mem_of_callU sp hrj.toU hy j elly hcy'
+  rcases Compose.frame_anc_accepted hrq hx q ellx hcx' B hB B .refl with hgen | ⟨k, hk, ha⟩
+  · obtain ⟨G, hGU, hGr, hGp⟩ := AC.genesis_mem_of_call sp hrj hy j elly hcy'
     obtain rfl : B = G := hac.localRun.coherent.1 ((AC.frameIn_of_callAt hrq hx hcx').2 hB)
       hGU (hgen.trans hGr.symm)
     rcases (Relation.ReflTransGen.cases_tail_iff _ _ _).mp hF with he | ⟨c, _, hpar⟩

@@ -18,11 +18,9 @@ compatible with the transferred block `B`.
 * At an honest slot-`(m+1)` vote, the locks of slot `m` or `m + 1` are optimistic locks written
   before the vote (`lock_origin_readPoint`); those of slot `m + 1` are compatible with `B` when
   the earlier honest slot-`(m+1)` votes extend `B`; those of slot `m` are a hypothesis, which each
-  transfer node discharges with its own evidence (`locks_compatibleU`). -/
+  transfer node discharges with its own evidence (`locks_compatible`). -/
 
 namespace Consensus.Goldilocks.AC
-
-variable {wm : AC.WriteMode}
 
 variable {FGP : Type} {sp : ACParams}
   {ini : Fin sp.n → ACState sp.n}
@@ -57,31 +55,6 @@ theorem unlock_compatible {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ) {V : View sp.n}
       omega
   · exact absurd hlt h
 
-/-- **Unlocking against support for `B`, for every lock rule**: a lock that the unlock relation
-moves (a slot below `s`) lies at or below the parent's unlock target, which is compatible with
-`B` (`unlock_compatible`), so it is compatible with `B` too. -/
-theorem unlockRel_compatible {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ) {V : View sp.n} {s : Int}
-    {B : Blk sp.n FGP} (hB : B ∈ Φ.tree) {S : Set (Fin sp.n)}
-    (hS : ∀ w ∈ S, w ∈ equivocators V.votes ∨
-      ∃ x ∈ V.support, x.val = w ∧ (x.slot : Int) = s ∧ AncR Φ B x.head)
-    (hn : sp.committeeSize ≤ 2 * S.ncard) {L L' : Set Lock} {t : Time}
-    (hL : UnlockRel sp L Φ t s V L') :
-    ∀ l ∈ L', (l.slot : Int) < s → ∀ X ∈ Φ.tree, X.root = l.block →
-      Compatible Φ.tree X B := by
-  intro l hl hlt X hX hXr
-  obtain ⟨l₀, hl₀, B₀, hB₀, hB₀r, hlive, hs, -, -, hmv, -⟩ := hL l hl
-  rw [hs] at hlt
-  obtain ⟨Y, hY, hYr, hYT⟩ := hmv hlt
-  obtain rfl : X = Y := hΦ.coherent.1 hX hY (hXr.trans hYr.symm)
-  have hva := (viableAncestor_anc hΦ hB₀).1
-  set T := unlockTarget sp Φ V s (Φ.viableAncestor B₀)
-  have hT := (unlockTarget_anc sp hΦ V s hva).1
-  have hmem : (⟨T.root, l₀.slot, l₀.fast, l₀.expiry⟩ : Lock) ∈ unlock sp L Φ t s V :=
-    ⟨_, ⟨l₀, hl₀, B₀, hB₀, hB₀r, hlive, rfl⟩, _, hva, rfl, by rw [ite_eq_left hlt]⟩
-  rcases unlock_compatible hΦ hB hS hn L t _ hmem hlt T hT rfl with h | h
-  · exact Or.inl (hYT.trans h)
-  · exact anc_total hΦ.coherent hYT h
-
 variable {H : Set (Fin sp.n)} {U : Set (Blk sp.n FGP)}
   {tr : GTrace sp FGP} {proposer : Nat → Fin sp.n}
 
@@ -110,10 +83,9 @@ committeeSize`, every honest slot-`(m+1)` vote at an earlier cut extends `B`, an
 origin of slot `m` (a block with three quarters of the committee size in optimistic voters, read
 at a pool whose honest votes were cast at cuts before the vote and that `y`'s pool contains by the
 vote: the earlier pool-provenance premise) is compatible with `B`, then every live lock block at
-the vote's read point is compatible with `B`. From starts up to the vote permission. With the
-unlock given. -/
-theorem locks_compatibleU
-    {u : Nat → Set Lock} (hrun : ACRunU wm u proposer tr H U ini)
+the vote's read point is compatible with `B`. From starts up to the vote permission. -/
+theorem locks_compatible
+    (hrun : ACRun proposer tr H U ini)
     (K : CommitteeDict sp.n)
     (hP : CommitteeP K tr H) {y : Fin sp.n} (hy : y ∈ H)
     {i m : Nat}
@@ -148,28 +120,28 @@ theorem locks_compatibleU
   refine down (Anc.mono hΦU (anc_viableAncestor _ B₀)) ?_
   rcases lt_or_ge (l₀.slot : Int) m with hlt | hge
   · -- a lock of a slot below `m` was moved by the vote's unlocking
-    obtain ⟨L', hL'⟩ := readPoint_locksU hr hy hc (by omega)
+    obtain ⟨L', hL'⟩ := readPoint_locks hr hy hc (by omega)
     rw [hs] at hL'
     have hσ : ((m + 1 : Nat) : Int) - 1 = m := by push_cast; ring
     rw [hσ] at hL'
-    rcases unlockRel_compatible hΦ hB (fun w hw => by
+    rcases unlock_compatible hΦ hB (fun w hw => by
         rcases hS w hw with h | ⟨x, hx, hxw, hxs, hxa⟩
         · exact Or.inl h
-        · exact Or.inr ⟨x, hx, hxw, by exact_mod_cast hxs, hxa⟩) hn hL' l₀ hl₀ hlt
-        B₀ hB₀ hB₀r with h | h
+        · exact Or.inr ⟨x, hx, hxw, by exact_mod_cast hxs, hxa⟩) hn L'
+        (tr.time i) l₀ (hL'.subset hl₀) hlt B₀ hB₀ hB₀r with h | h
     · exact Or.inl (Anc.mono hΦU h)
     · exact Or.inr (Anc.mono hΦU h)
   -- a lock of slot `m` or later comes from an optimistic confirmation
   obtain ⟨Φ', A, D, hΦ', hΦ'U, hD, h34, hpool, hsub, L₀, hL₀, hL₀r, hL₀D⟩ :=
-    lock_origin_readPointU hrun hy hc l₀ hl₀ (by rw [hs]; push_cast; omega)
+    lock_origin_readPoint hrun hy hc l₀ hl₀ (by rw [hs]; push_cast; omega)
   obtain rfl : L₀ = B₀ := hU.1 hL₀ (hΦU hB₀) (hL₀r.trans hB₀r.symm)
   refine down hL₀D ?_
   rcases (show l₀.slot = m ∨ m < l₀.slot by omega) with h | h
   · exact hm Φ' A D hΦ' hΦ'U hD (h ▸ h34) (h ▸ hpool) (h ▸ hsub)
   -- of slot `m + 1`: the honest voters' votes are earlier slot-`(m+1)` votes
   have hl₀s : l₀.slot = m + 1 := by
-    have := readPoint_lock_slot_leU hr hrun.vstart hy hc l₀ hl₀
-    have := (castAt_specU hr hy hc).2.1
+    have := readPoint_lock_slot_le hr hrun.vstart hy hc l₀ hl₀
+    have := (castAt_spec hr hy hc).2.1
     omega
   obtain ⟨k₀, -, hk₀⟩ := hsub
   refine origin_compatible hU hΦ'U K h34
@@ -177,8 +149,8 @@ theorem locks_compatibleU
     (by rw [hl₀s]; exact hf) fun v hv hvH => ?_
   obtain ⟨hvs, j, hj, e', hvote, rfl⟩ := hpool v hv hvH
   obtain ⟨ℓ', hcj⟩ := id hvote
-  have hsj := (castAt_specU hr hvH hcj).2.1
-  have hsi := (castAt_specU hr hy hc).2.1
+  have hsj := (castAt_spec hr hvH hcj).2.1
+  have hsi := (castAt_spec hr hy hc).2.1
   have := slot_mono sp (hr.time_nonneg j) (hr.time_mono hj.le)
   exact hearlier _ hvH j hj e' hvote (by omega)
 

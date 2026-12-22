@@ -43,7 +43,7 @@ theorem honest_pool_not_equivocator_of_acRun {ini} {U : Set (AC.Blk sp.n (List (
     (s : Nat) {x : Fin sp.n} (hx : x ∈ H d) :
     x ∉ AC.equivocators {v | v ∈ (tr.projAC.state y i).pool s} := by
   have hr := acRun.upTo hd
-  have h := AC.honest_pool_not_equivocator hr.localRun.toU hr.vstart hr.honest hy i s hx
+  have h := AC.honest_pool_not_equivocator hr.localRun hr.vstart hr.honest hy i s hx
   rwa [Trace.upTo_state tr.projAC y hi] at h
 
 /-- A validator still honest at the read time cannot equivocate in an honest reader's pool

@@ -38,7 +38,7 @@ theorem stored_lock_lt_of_proposal_cut (hac : AC.ACRun proposer tr H U ini)
     have h3 : sp.ts s ≤ sp.ts l.slot := (AC.ts_le_iff sp).2
       (by exact_mod_cast not_lt.1 hls)
     linarith only [hti, hΔ, h1, h2, h3]
-  obtain ⟨r, hri, D, horigin, -⟩ := AC.lock_provenanceU (hr := hr.toU) hac.vstart hz i l hl
+  obtain ⟨r, hri, D, horigin, -⟩ := AC.lock_provenance (hr := hr) hac.vstart hz i l hl
   rcases horigin with ⟨CV, ello, A, hpt, hsl, hsel, -⟩ | ⟨ellX, hu⟩
   swap
   · exact hreg hri hu
@@ -58,7 +58,7 @@ theorem stored_lock_lt_of_proposal_cut (hac : AC.ACRun proposer tr H U ini)
     refine ⟨x, hx, not_not.1 fun h => hxK ⟨?_, h⟩⟩
     obtain ⟨v, hv, rfl, -⟩ := hx
     exact hPK.2 _ hz r ello A hpt s v hv
-  obtain ⟨hvs, j, hj, e, hvote, rfl⟩ := AC.optimisticPoint_pool_voteU hac.toU hz hpt hv hxH
+  obtain ⟨hvs, j, hj, e, hvote, rfl⟩ := AC.optimisticPoint_pool_vote hac hz hpt hv hxH
   obtain ⟨ellv, hcv, hev⟩ := hvote
   have hafter := hcut hxH ⟨hcv, hev⟩ hvs
   clear * - hri hj hafter; omega

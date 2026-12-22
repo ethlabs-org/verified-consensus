@@ -602,7 +602,7 @@ theorem selected_vote_viable_of_descendant_geometry
   have hFB' := ProtocolBlocks.Frame.anc_tree_of_anc_U hr.coherent hPhi hPhiU
     hPhi.rooted.1 hFB hBt
   refine Frame.mem_viableTree_iff.mpr
-    ⟨AC.voterBlockTree_ancU hr.toU hini hy hc' D hD B hBD', hFB', D, hD, ?_, hBD'⟩
+    ⟨AC.voterBlockTree_anc hr hini hy hc' D hD B hBD', hFB', D, hD, ?_, hBD'⟩
   rw [hfr] at hDt ⊢
   exact ⟨hDt.1, hDt.2, hvD⟩
 
@@ -785,7 +785,7 @@ theorem selected_joinedAt_of_fastLockAt
     unfold AC.joined at hj ⊢
     rw [← he', AC.step_restartTime y _ _ _ _ hnr]
     exact hj
-  have hbounds := (AC.joined_awakeU sp (List (FG.Att sp.n)) _ _ _ hr.toU
+  have hbounds := (AC.joined_awake sp (List (FG.Att sp.n)) _ _ _ hr
     y hy i ell hc hpost).2
   apply (Compose.projAC_joinedAt_iff hrun.time_nonneg y (tr.time i)).mpr
   intro k hk hkt

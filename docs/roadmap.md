@@ -71,9 +71,7 @@ the certified endpoint `Consensus.Goldilocks.MeetsObligations`.
 outage and sleepy shape claims at every vote binding, with the stock quorum rule.
 
 **Committee scope.** The Goldilocks family is stated at every vote binding (`docs/decisions.md` §"Committee
-modelling"); the certified endpoint and headline forms cover every binding. The premise bundle
-`Consensus.Goldilocks.AC.HealthyBaseU` carries `committeeSize = n` as a field: it is stated at
-population-sized committees only, and no certified statement reaches it. The HS shared premises
+modelling"); the certified endpoint and headline forms cover every binding. The HS shared premises
 `Consensus.Goldilocks.Healing.HSShared` are stated at a slot dictionary `K` (its committee facts and
 CS2 after the slot of `ḡ`); the healing statements over them (HR.3, HR.4, HS.1–HS.4) are retired
 (owner decision).

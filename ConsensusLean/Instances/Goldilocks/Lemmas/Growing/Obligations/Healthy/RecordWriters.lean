@@ -295,8 +295,8 @@ private theorem optimistic_unlock_keeps_at
       hp.committee_cs2_at (hp.gbar_le_ts_of_clean_at (by omega :
         Healing.cleanLabel sp a ≤ s + 1)) (hts.trans (hjt.trans htb)) ht0 htb
   · intro v hv _ k hkj e hcast hvs
-    obtain ⟨Hd, hHd, hHdr, -⟩ := AC.honest_headU
-      (Compose.goldilocks_ac_projection_from hrT hncT).toU hv hcast
+    obtain ⟨Hd, hHd, hHdr, -⟩ := AC.honest_head
+      (Compose.goldilocks_ac_projection_from hrT hncT) hv hcast
     obtain ⟨ell, hc⟩ := hcast
     rw [RunTrace.upTo_projAC] at hc
     have hkt := (hm hkj.le).trans hjt

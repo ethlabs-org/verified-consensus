@@ -109,7 +109,7 @@ theorem selected_origin_label_lt_of_not_optimistic
     l < e.msg.slot := by
   have hr := hac.upTo (hrun.time_nonneg k)
   have hc' := AC.upTo_castAt.mpr (And.intro le_rfl hc)
-  have hk : e.msg.slot = sp.slot (tr.time k) := (AC.castAt_specU hr.toU hy hc').2.1
+  have hk : e.msg.slot = sp.slot (tr.time k) := (AC.castAt_spec hr hy hc').2.1
   have htr := hrun.time_mono hrk
   obtain ⟨_, _, ⟨CV, _, D, _, hfl, _⟩, _⟩ := ho
   rcases hfl with ⟨_, _, ⟨_, _, ht, _⟩, _⟩ | hopt
@@ -172,7 +172,7 @@ private theorem slot_start_optimistic
       rw [hn] at he; cases he
   have hQ : ∀ c ≤ d, ∀ w ∈ ((tr.projAC.upTo (tr.time d)).state v c).pool m, w.val = v := by
     intro c hc w hw
-    have hws := AC.state_pool_slotU sp hr.toU hini hv c m w hw
+    have hws := AC.state_pool_slot sp hr hini hv c m w hw
     have hle : ∀ k₁, k₁ < c → sp.slot (tr.time k₁) ≤ m := fun k₁ hk₁ => by
       rw [← hslm, ← hdt]
       exact AC.slot_mono sp (hrun.time_nonneg k₁) (hm (by omega))
@@ -183,7 +183,7 @@ private theorem slot_start_optimistic
       have htk : tr.time k₁ = sp.ts m := le_antisymm (hdt ▸ hm (by omega))
         ((AC.ts_le_iff_le_slot sp (hrun.time_nonneg k₁) _).2 (by rw [hsk]))
       obtain ⟨ell₁, hc₁, ⟨e₁, he₁, rfl⟩ | ⟨hnr, hn, hh⟩⟩ := hsend
-      · exact (AC.castAt_specU hr.toU hv ⟨hc₁, he₁⟩).1
+      · exact (AC.castAt_spec hr hv ⟨hc₁, he₁⟩).1
       · have hjk : jt ≤ k₁ := by
           by_contra hn
           exact hnr (hpre k₁ (by omega) ell₁ ((Trace.upTo_callAt _).mp hc₁).2 htk)
@@ -202,31 +202,31 @@ private theorem slot_start_optimistic
         · exact absurd h hn
         · exact h
         · have hBt := (AC.accept_new sp hr hv ⟨ell₁, hc₁, hB⟩).1 ell₁ hc₁
-          have h₁ := (AC.frame_validPayloadU sp hr.toU hv hc₁ B hBt).1 w hwB
-          have h₂ := AC.frame_slot_leU sp hr.toU hv hc₁ B hBt
+          have h₁ := (AC.frame_validPayload sp hr hv hc₁ B hBt).1 w hwB
+          have h₂ := AC.frame_slot_le sp hr hv hc₁ B hBt
           change B.slot ≤ sp.slot (tr.time k₁) at h₂
           omega
-    · have h₁ := (AC.frame_validPayloadU sp hr.toU hv hc₁ B hB).1 w hwB
-      have h₂ := AC.frame_slot_leU sp hr.toU hv hc₁ B hB
+    · have h₁ := (AC.frame_validPayload sp hr hv hc₁ B hB).1 w hwB
+      have h₂ := AC.frame_slot_le sp hr hv hc₁ B hB
       change B.slot ≤ sp.slot (tr.time k₁) at h₂
       have h₃ := hle k₁ hk₁
       omega
   have hP : ∀ w ∈ A.pool m, w.val = v := by
     intro w hw
-    have hws := AC.optimisticPoint_pool_slotU hr.toU hini hv hpt' hw
+    have hws := AC.optimisticPoint_pool_slot hr hini hv hpt' hw
     obtain ⟨hcv, hcase⟩ := hpt'
     rcases hcase with ⟨mm, hmm, _⟩ | ⟨B, hB, rfl⟩ | ⟨e, he, rfl⟩
     · exact absurd hmm (hnomsg r hjr hrd.le ellv ((Trace.upTo_callAt _).mp hcv).2 mm)
     · rcases Healing.receipt_pool_mem hw with hw | hwB
       · exact hQ r hrd.le w hw
       · have hBt := (AC.accept_new sp hr hv ⟨ellv, hcv, hB⟩).1 ellv hcv
-        have h₁ := (AC.frame_validPayloadU sp hr.toU hv hcv B hBt).1 w hwB
-        have h₂ := AC.frame_slot_leU sp hr.toU hv hcv B hBt
+        have h₁ := (AC.frame_validPayload sp hr hv hcv B hBt).1 w hwB
+        have h₂ := AC.frame_slot_le sp hr hv hcv B hBt
         change B.slot ≤ sp.slot (tr.time r) at h₂
         omega
     · rcases Healing.admit_pool_mem hw with hw | rfl
-      · exact hQ (r + 1) hrd w (AC.readPoint_poolU hr.toU hv ⟨hcv, he⟩ hw).1
-      · exact (AC.castAt_specU hr.toU hv ⟨hcv, he⟩).1
+      · exact hQ (r + 1) hrd w (AC.readPoint_pool hr hv ⟨hcv, he⟩ hw).1
+      · exact (AC.castAt_spec hr hv ⟨hcv, he⟩).1
   have h34 : 3 * sp.committeeSize ≤ 4 * (AC.optimisticVoters sp A ellv.frame m D).ncard := by
     have := AC.optimisticSelect_pass hsel
     change 3 * sp.committeeSize ≤
@@ -242,7 +242,7 @@ private theorem slot_start_optimistic
     Set.nonempty_of_ncard_ne_zero (s := AC.optimisticVoters sp A ellv.frame m D) (by omega)
   have hwv := hP w hw
   obtain ⟨hws, j', hj', e', hve', he'⟩ :=
-    AC.optimisticPoint_pool_voteU hfull.toU hv hpt' hw (hwv ▸ hv)
+    AC.optimisticPoint_pool_vote hfull hv hpt' hw (hwv ▸ hv)
   exact ⟨j', hj', e', ((AC.upTo_voteAt.mp (hwv ▸ hve')).2), by rw [he', hws]⟩
 
 private theorem cast_committee
@@ -296,7 +296,7 @@ theorem selected_slot_start_row_exclusion
   have hvote := AC.upTo_voteAt.mpr
     ⟨hrun.time_mono (hj.trans (hrd.le.trans hdk.le)), ⟨ell', hcall, hemit⟩⟩
   have hcast := AC.upTo_castAt.mpr (And.intro le_rfl hc)
-  have heq := (AC.one_vote_per_slotU sp _ _ _ _ hr.toU y hy j k e' e
+  have heq := (AC.one_vote_per_slot sp _ _ _ _ hr y hy j k e' e
     hvote ⟨ell, hcast⟩ hes).1
   omega
 
