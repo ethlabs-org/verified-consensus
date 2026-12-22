@@ -31,7 +31,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Trees
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameLabels
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameFrozen
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transport
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Cuts
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Reach

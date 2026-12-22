@@ -124,18 +124,6 @@ theorem pool_processed (h : LocalRun proposer dg H sg tr ini) (hy : y ∈ H)
       · exact lift ha
       · exact ⟨m, by omega, Or.inl hb⟩
 
-/-- A signing of the FG projection is a signing of the run. -/
-theorem signAt_of_projFG {v : Fin P.n} {j : Nat} {a : FG.Att P.n} (hs : tr.projFG.SignAt v j a) :
-    tr.SignAt v j a := by
-  obtain ⟨src, hn, hl⟩ := hs
-  refine ⟨src, hn, ?_⟩
-  obtain ⟨c, hc, hc'⟩ := Option.bind_eq_some_iff.1 hl
-  rw [hc]
-  rcases c with ℓ | ℓ
-  · cases hc'
-    rfl
-  · cases hc'
-
 /-! ## The tick order at an `fg_attest` cut -/
 
 /-- Only a tick makes an `fg_attest` cut. -/

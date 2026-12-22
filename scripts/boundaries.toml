@@ -4799,6 +4799,8 @@ about = "proofs about the ePBS node that counts with dynasties"
 # checked from its first commit, and a new directory that imports a family fails until it is listed here. Both static
 # surfaces, the trusted layers and Solution are roots by name too: a family that covered one of their modules would
 # fail, not hide it. The excludes also fix the [[reuse]] sides (above). Remove a family when its last module goes.
+# The ePBS dynasty modules are not here yet: when they arrive, this check fails, as intended, until their folders are
+# added to `exclude`.
 [[independence]]
 name = "static"
 outside = true

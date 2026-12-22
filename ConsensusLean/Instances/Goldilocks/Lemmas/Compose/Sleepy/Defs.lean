@@ -55,9 +55,8 @@ variable (tr H)
 
 /-! ### Origins up to a horizon `b`
 
-The origins whose event is at a time `≤ b` (`OriginWithin`), the ancestor closure of their chain
-(`OnOriginChainWithin`: `B` is genesis or an ancestor of such an origin), and their pairwise
-compatibility below a label (`OriginsBelowUpTo`). -/
+The origins whose event is at a time `≤ b` (`OriginWithin`) and the ancestor closure of their chain
+(`OnOriginChainWithin`: `B` is genesis or an ancestor of such an origin). -/
 
 /-- An origin of label `s` whose event cut is at a time `≤ b`. -/
 def OriginWithin (C : AC.Blk sp.n (List (FG.Att sp.n))) (s : Nat) (b : Time) : Prop :=
@@ -69,11 +68,6 @@ honest blocks) of an origin whose event is at a time `≤ b`. -/
 def OnOriginChainWithin (B : AC.Blk sp.n (List (FG.Att sp.n))) (b : Time) : Prop :=
   B.root = sp.genesisRoot ∨ ∃ C s, OriginWithin tr H C s b ∧ Anc (tr.HonestBlocks H) B C
 
-/-- **`P_s` up to `b`**: origins within `b` of labels below `s` are pairwise compatible. -/
-def OriginsBelowUpTo (s : Nat) (b : Time) : Prop :=
-  ∀ C j C' j', j < s → j' < s → OriginWithin tr H C j b → OriginWithin tr H C' j' b →
-    Compatible (tr.HonestBlocks H) C C'
-
 variable {tr H}
 
 theorem originWithin_iff {C : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} {b : Time} :
@@ -84,11 +78,6 @@ theorem originWithin_iff {C : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} {b : T
 theorem onOriginChainWithin_iff {B : AC.Blk sp.n (List (FG.Att sp.n))} {b : Time} :
     OnOriginChainWithin tr H B b ↔
       B.root = sp.genesisRoot ∨ ∃ C s, OriginWithin tr H C s b ∧ Anc (tr.HonestBlocks H) B C :=
-  Iff.rfl
-
-theorem originsBelowUpTo_iff {s : Nat} {b : Time} :
-    OriginsBelowUpTo tr H s b ↔ ∀ C j C' j', j < s → j' < s → OriginWithin tr H C j b →
-      OriginWithin tr H C' j' b → Compatible (tr.HonestBlocks H) C C' :=
   Iff.rfl
 
 /-- An origin whose event precedes a cut within `b` is within `b`. -/
