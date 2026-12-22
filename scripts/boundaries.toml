@@ -2651,6 +2651,8 @@ prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AvailablePrefix",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.RestartBound",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares",
+            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Height",
+            "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeldHeight",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ArmedLock",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnCarried",
             "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnEmit",
@@ -4995,3 +4997,9 @@ readback_paths = ["ConsensusLean/Spec.lean",
 from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ProposerNodeFloorGuard"]
 to = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Head"]
 reason = "The node-floor supplier states ProposerNodeFloorPrev (Compat.NextSlotWindow); Adequate.Head is reached only through NextSlotWindow -> ProposerSeats -> OlderFastStatus -> StatusReadinessRun (their exceptions)."
+
+[[exception]]
+from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeldHeight"]
+to = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main",
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows"]
+reason = "The rows above the internal reset height come from the quorum facts of the FG projection, whose signed rows are proved once for Goldilocks."

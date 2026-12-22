@@ -30,6 +30,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SlowCastLocks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusNoSplit
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SlotStartOwn
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -885,8 +886,9 @@ theorem ballotAbove_of_high_slow_of_labels (hv : (epbsSystem ep V).Valid r)
 /-- The oldest saved confirmation required to write a high slow lock is already high.
 It therefore occurs after the reset cut, not merely after GST. -/
 theorem slowSource_slot_floor (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g : Time} {L : Lock} {n : Nat}
-    (hL : HighSourceLock r ((g / (4 * r.1.ΔAC)).toNat + 2) (resetHeight r g) L n)
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {g : Time} {h : Nat}
+    (hbd : HeldBelow r g h) {L : Lock} {n : Nat}
+    (hL : HighSourceLock r ((g / (4 * r.1.ΔAC)).toNat + 2) h L n)
     (hf : L.fast = false) :
     (g / (4 * r.1.ΔAC)).toNat + ep.k + 1 ≤ L.slot := by
   obtain ⟨hSrc, hHigh⟩ := highSourceLock_iff.mp hL
@@ -937,7 +939,7 @@ theorem slowSource_slot_floor (hv : (epbsSystem ep V).Valid r)
   have hr (u : V) (k : Nat) := (AC.nodeChain_iff.mp (nodeChain_atCut r u k)).1
   rw [ProtocolBlocks.σ_eq_of_mem (hr w m) (hr v (i + 1)) hcoh (fun _ h => held h)
     (fun _ h => held h) hB hY] at hBh
-  have ht := resetCut_lt_of_high hv hnc hResetHon (Nat.succ_le_of_lt hi) hY hBh
+  have ht := hbd.cut_lt_of_high hResetHon (Nat.succ_le_of_lt hi) hY hBh
   rw [resetCut_eq, readTime hT] at ht
   by_contra! hfloor
   have hs : (s : Int) + 2 ≤ (((g / (4 * r.1.ΔAC)).toNat + 3 : Nat) : Int) := by
@@ -956,7 +958,7 @@ theorem ballotAbove_of_high_slow_of_reset_floor (hv : (epbsSystem ep V).Valid r)
     (hnz : r.2.cutTime n ≤ z) (hf : L.fast = false) :
     ∀ b j, EmittedAt r b j → r.2.cutTime (j + 1) ≤ z → L.slot < b.slot →
       BallotAbove r L.target.root b := by
-  have hFloor := slowSource_slot_floor hv hnc hL hf
+  have hFloor := slowSource_slot_floor hv hnc heldBelow_resetHeight hL hf
   have hk := ep.two_le_k
   have hΔ := r.1.ΔAC_pos
   refine ballotAbove_of_high_slow hv hnc hD hL hnz hf (by omega) ?_
