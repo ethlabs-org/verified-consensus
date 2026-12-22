@@ -366,7 +366,7 @@ theorem held_deliver (nd : Model.Node (Pr ep E)) (v : V) (o : (Pr ep E).Object) 
   exact ⟨h4, h5, fun c hc => (List.mem_append.mp hc).elim (h3 c) (h6 c)⟩
 
 theorem held_restore (k : Key (pubOf E)) (L : Local ep (pubOf E)) (t : Time) (h : Held ok L) :
-    Held ok ((Pr ep E).restore k ((Pr ep E).durable L) t) := by
+    Held ok ((Pr ep E).restart k L t) := by
   obtain ⟨h1, h2, -, -⟩ := held_iff.mp h
   refine held_iff.mpr ⟨h1, h2, fun e he => ?_, fun c hc => by cases hc⟩
   change e ∈ ([] : List (Wire.Object (pubOf E).n × List (Wire.Item (pubOf E).n × Nat))) ++ []

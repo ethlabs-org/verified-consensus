@@ -44,8 +44,7 @@ next tick (which may never come if the node sleeps). The engine passes every
 arrival on and buffers none; admission and retries are
 the protocol's responsibility. The durable `seen` log is evidence, not a retry queue.
 At a restart it runs
-`restore` (with the own key) of
-`durable`, keeping `seen`. The engine has no slashing protection: whether a
+`restart` (with the own key), keeping `seen`. The engine has no slashing protection: whether a
 node signs conflicting objects is up to the protocol. `protects` states what
 slashing protection would refuse, and `Run.GuardIdle` (`Spec/Model/Guard`)
 that a run never has such a candidate, which is how a protocol establishes
@@ -267,7 +266,7 @@ def step (w : V → Node (protoOf F E)) : Event V (protoOf F E).Object → V →
   | .deliver v o t => Function.update w v (rho.deliver (w v) v o t).1
   | .restart v t =>
       Function.update w v
-        ⟨(protoOf F E).restore (rho.ownKey v) ((protoOf F E).durable (w v).st) t, (w v).seen⟩
+        ⟨(protoOf F E).restart (rho.ownKey v) (w v).st t, (w v).seen⟩
 
 /-- The world before event `i` (event cut `i`). -/
 def stateBefore (i : Nat) : V → Node (protoOf F E) :=

@@ -1275,7 +1275,7 @@ private theorem vote_state (hv : (epbsSystem ep V).Valid r) (v : V) {i : Nat}
           (fun _ _ => by simp only [Run.releasesAt, he]; try rfl)
       | restart w t =>
         change w = v at hw; subst w
-        let R : Local ep (pubOf r.1) := (Proto r).restore (r.2.ownKey v) ((Proto r).durable nd.st) t
+        let R : Local ep (pubOf r.1) := (Proto r).restart (r.2.ownKey v) nd.st t
         rw [← hstate]
         have hh : r.2.step (r.2.stateBefore i) (.restart v t) v = ⟨R, nd.seen⟩ := by
           unfold Run.step
