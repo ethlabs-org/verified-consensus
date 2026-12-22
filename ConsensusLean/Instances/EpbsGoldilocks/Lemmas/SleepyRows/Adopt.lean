@@ -41,7 +41,7 @@ The reader's finalized root `F` is genesis or below an event, and every event is
 with the proposal: before the proposal slot's update directly (`pivot_event`, in place of stock
 `proposal_compatible_origins_at`, `Service/Held.lean`), later through an event above the
 proposal. So `F` is comparable with the proposal; when the proposal is at or below `F`, `F`
-covers it (stock `update_adopts_origin_at`, `Service/Later.lean:209`). Otherwise:
+covers it. Otherwise:
 * the update reads a strict honest majority above the proposal (`reader_batch`, stock
   `proposal_majority_at_update_from`, `Service/Adopt.lean:101`), so its result is above it
   (`AC.regular_result_above`);
