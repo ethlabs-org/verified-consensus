@@ -123,12 +123,18 @@ that envelope.
 
 **Statements of M2 that the new rules make false.** `SeenLogged` and `SeenLoggedFG` say that every authentic message a node
 has newly seen got a call. `ingest` now puts a message that carries something in `seen` without a call. Both definitions,
-and `msgCallAt_of_seen` and `attCallAt_of_seen` that follow from them, need the premise `o.carried = []`; their users show
-that an honest object is bare.
+and `msgCallAt_of_seen` and `attCallAt_of_seen` that follow from them, need the premise `o.carried = []`, right after the one
+about the signature. Their users show that an honest object is bare.
 
 **What M2 owes to M3**, for `ready_proposer_proposes`: each attestation in the node's pool and the external bid it uses is,
-in its bare form (`Wire.attObj`, `Wire.acObj`), a part of a seen object. The owners of M2 and M3 are settling the exact
-text of `AttOk` and `OffersOk`. M1 keeps the statement of `own_item_ready`, which M3 uses too.
+in its bare form (`Wire.attObj`, `Wire.acObj`), a part of a seen object. The owners of M2 and M3 agreed on:
+
+- `AttOk S a := a.WellFormed ∧ ∃ z ∈ S, Wire.attObj a ∈ z.parts`. It follows within one `ingest` step, because an admitted
+  block carries the bare attestation itself.
+- `OffersOk L` keeps `L.node.ac.proposerKey = L.key`; its second part is
+  `∀ b ∈ L.node.ac.offers, Wire.acObj b.builder (.bid b) ∈ L.seen`.
+
+M1 keeps the statement of `own_item_ready`, which M3 uses too.
 
 In M2 use `Lemmas/EventInd`, the induction over an ePBS event. It stays an ePBS module: a version shared with stock was larger in total. `ItemLog` and
 `WrapLog` are rebuilt on it, 1,288 lines to 785 for 310 new ones, and no part of it opens `ingest`.
