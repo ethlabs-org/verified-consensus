@@ -1,4 +1,5 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Geo
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
@@ -59,13 +60,10 @@ earlier store's blocks above the later store's justified height relayed into it,
 store's `h_max` and `h_j` are at least the earlier's, and at equal `h_j` both name the same
 justification (FG safety), so each viability clause at the later store gives one at the
 earlier. -/
-theorem isViable_of_relay [P.fg.StockRule] {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable acp₀)
+theorem isViable_of_relay {st₁ st₂ : Store P ACP} (hR₁ : st₁.Reachable acp₀)
     (hR₂ : st₂.Reachable acp₀) {U : Set (NodeBlock P ACP)} (hU : Coherent U)
-    (hsub₁ : st₁.tree ⊆ U) (hsub₂ : st₂.tree ⊆ U) {V : Set (Fin P.n)}
-    (hV : Vᶜ.ncard < 2 * P.fg.q - P.n)
-    -- Safety: attestations on blocks of `U` with a signer in `V` are not slashable.
-    (hsafe : ∀ a b, (∃ Y ∈ U, a ∈ Y.fgPayload) → (∃ Y ∈ U, b ∈ Y.fgPayload) →
-      a.val ∈ V → ¬ FG.slashable a b)
+    (hsub₁ : st₁.tree ⊆ U) (hsub₂ : st₂.tree ⊆ U)
+    (hs₁₂ : st₁.CertsAgreeWith st₂) (hs₂₁ : st₂.CertsAgreeWith st₁)
     (hrelay : ∀ Y ∈ st₁.tree, st₂.hj < (st₁.σ Y.root).h → Y ∈ st₂.tree)
     {X : NodeBlock P ACP} (hX : X ∈ st₁.toFrame.tree) (hXv : X ∈ st₂.toFrame.viableHeads) :
     X ∈ st₁.toFrame.viableHeads := by
@@ -76,12 +74,6 @@ theorem isViable_of_relay [P.fg.StockRule] {st₁ st₂ : Store P ACP} (hR₁ : 
   have hσ {Y : NodeBlock P ACP} (h₁ : Y ∈ st₁.tree) (h₂ : Y ∈ st₂.tree) :
       st₁.σ Y.root = st₂.σ Y.root :=
     ProtocolBlocks.σ_eq_of_mem hR₁ hR₂ hU.1 hsub₁ hsub₂ h₁ h₂
-  have hs₁₂ : ∀ a b, (∃ Y ∈ st₁.tree, a ∈ Y.fgPayload) → (∃ Y ∈ st₂.tree, b ∈ Y.fgPayload) →
-      a.val ∈ V → ¬ FG.slashable a b := fun a b ⟨Y, hY, ha⟩ ⟨Y', hY', hb⟩ =>
-    hsafe a b ⟨Y, hsub₁ hY, ha⟩ ⟨Y', hsub₂ hY', hb⟩
-  have hs₂₁ : ∀ a b, (∃ Y ∈ st₂.tree, a ∈ Y.fgPayload) → (∃ Y ∈ st₁.tree, b ∈ Y.fgPayload) →
-      a.val ∈ V → ¬ FG.slashable a b := fun a b ⟨Y, hY, ha⟩ ⟨Y', hY', hb⟩ =>
-    hsafe a b ⟨Y, hsub₂ hY, ha⟩ ⟨Y', hsub₁ hY', hb⟩
   obtain ⟨-, hJ₁, -, ⟨B₁, hB₁, hB₁J, hB₁hj⟩, -, ⟨Z, hZ, hZh⟩, -⟩ :=
     Store.cache_invariants _ _ _ _ hR₁
   obtain ⟨-, -, -, -, hge₂, -, -⟩ := Store.cache_invariants _ _ _ _ hR₂
@@ -106,7 +98,7 @@ theorem isViable_of_relay [P.fg.StockRule] {st₁ st₂ : Store P ACP} (hR₁ : 
     have hB₂ := hrelay _ hB₁ (by omega)
     have hFJ : st₂.Anc st₂.F st₁.J := ProtocolBlocks.anc_of_anc_universe hR₂ hU hsub₂
       ((ProtocolBlocks.F_anc_of_hj_lt_of_safe hR₂ hR₁ hU hsub₂ hsub₁
-        (ProtocolBlocks.certsAgreeWith_of_safe hR₂ hR₁ hV hs₂₁) hJ₁
+        hs₂₁ hJ₁
         (by omega)).mono hsub₁) hJ₂
     have h := (ProtocolBlocks.jMax_iff st₂).mp (ProtocolBlocks.jMax_of_reachable hR₂) B₁ hB₂
       st₁.J hJ₂ (by rw [← hσ hB₁ hB₂, hB₁J]) hFJ
@@ -125,23 +117,23 @@ theorem isViable_of_relay [P.fg.StockRule] {st₁ st₂ : Store P ACP} (hR₁ : 
   have hjeq : st₁.hj = st₂.hj := by omega
   have hJ : st₁.J = st₂.J :=
     ProtocolBlocks.J_eq_of_cache_hj_eq_of_safe hR₁ hR₂ hU hsub₁ hsub₂
-      (ProtocolBlocks.certsAgreeWith_of_safe hR₁ hR₂ hV hs₁₂) hjeq
+      hs₁₂ hjeq
   rcases hv with hv | ⟨-, hv | hv⟩
   · omega
   · omega
   · rw [hJ]
     exact ProtocolBlocks.anc_of_anc_universe hR₁ hU hsub₁ (hv.mono hsub₂) hX₁
 
-/-- **The parent of an honestly targeted top block is a viable head.** With fewer than `q`
-faulty validators, if every honest attestation of a held block above height `H` names a block
+/-- **The parent of a targeted top block is a viable head.** If every certificate has a row
+satisfying `G` and every such attestation above height `H` names a block
 comparable with `Q`, no held descendant of `Q` has a later slot than `Q`, and `Q`'s parent `R`
 is held above the finalized tip at height at least `H + 1`, then `R` is a viable head. The top
-height's entry is honestly targeted, so on `Q`'s line; it is not `Q` (a block of the top height
-would descend from `Q`), so `h_max ≤ h(R) + 1`; a justification at `h(R)` is honestly targeted,
+height's entry is targeted, so on `Q`'s line; it is not `Q` (a block of the top height
+would descend from `Q`), so `h_max ≤ h(R) + 1`; a justification at `h(R)` is targeted,
 and it is not `Q` (`Q` would be the entry of `R`'s height), so it is below `R`. -/
-theorem parent_mem_viableHeads_of_line [P.fg.StockRule] {st : Store P ACP} (hr : st.Reachable acp₀)
-    {Hs : Set (Fin P.n)} (hq : Hsᶜ.ncard < P.fg.q) (H : Nat) {Q R : NodeBlock P ACP}
-    (hT : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, a.val ∈ Hs → H < a.h →
+theorem parent_mem_viableHeads_of_line {st : Store P ACP} (hr : st.Reachable acp₀)
+    {G : FG.Att P.n → Prop} (hG : st.CertRows G) (H : Nat) {Q R : NodeBlock P ACP}
+    (hT : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, G a → H < a.h →
       ∀ E ∈ st.tree, E.root = a.T → st.Anc E Q ∨ st.Anc Q E)
     (hR : R ∈ st.tree) (hQ : Q ∈ st.tree) (hpar : Q.parent = some R.root)
     (hF : st.Anc st.F R) (hh : H + 1 ≤ (st.σ R.root).h)
@@ -171,8 +163,7 @@ theorem parent_mem_viableHeads_of_line [P.fg.StockRule] {st : Store P ACP} (hr :
     by_contra hn
     push Not at hn
     obtain ⟨Z, -, hZX, hZh, Y, hY, a, ha, haH, hah, haT⟩ :=
-      ProtocolBlocks.entry_att_of_lt hr
-        (ProtocolBlocks.certRows_of_card hr hq) hX (st.hmax - 1) (by omega) (by omega)
+      ProtocolBlocks.entry_att_of_lt hr hG hX (st.hmax - 1) (by omega) (by omega)
     obtain ⟨E, hE, hEX, hEh, hET⟩ :=
       Store.entry_at_height P ACP hr hX (h := st.hmax - 1) (by omega) (by omega)
     have hZT : (st.σ Z.root).Th = E.root := by
@@ -195,8 +186,7 @@ theorem parent_mem_viableHeads_of_line [P.fg.StockRule] {st : Store P ACP} (hr :
   · exact Or.inl hj
   right
   -- the justification is at `R`'s height, honestly targeted, and not `Q`
-  obtain ⟨Y, hY, a, ha, haH, haHa, haT⟩ := ProtocolBlocks.J_honest_att hr
-      (ProtocolBlocks.certRows_of_card hr hq) (H := H) (by omega)
+  obtain ⟨Y, hY, a, ha, haH, haHa, haT⟩ := ProtocolBlocks.J_honest_att hr hG (H := H) (by omega)
   rcases hline hJt (hT Y hY a ha haH haHa st.J hJt haT.symm) with hJQ | hJR
   · exfalso
     rcases ProtocolBlocks.J_self_entry hr with ⟨-, h0⟩ | ⟨hJh, hJT⟩
@@ -231,7 +221,7 @@ proposer's frame viable in the caster's frame is viable in the proposer's: every
 proposer's store above the caster's justified height extends the caster's finalized block
 (FG safety) and is relayed to the caster before the cast (`netService_block_of_valid`), so
 `isViable_of_relay` applies to the two stores. -/
-theorem sharedViable_of_cast [ep.Stock] {g : Time} (hH : RunHealthy r g) {i k : Nat}
+theorem sharedViable_of_cast {g : Time} (hH : RunHealthy r g) {i k : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B) (hk : B.slot = k + 1)
     (hgB : max g 0 + 4 * r.1.ΔAC ≤ slotStart r B.slot)
     {p : Tally (Fintype.card V)} (hp : p ∈ Reads.talliesAt r (r.2.key B.proposer) i)
@@ -242,7 +232,8 @@ theorem sharedViable_of_cast [ep.Stock] {g : Time} (hH : RunHealthy r g) {i k : 
     ∀ X ∈ p.frame.tree, X.slot ≤ k → X ∈ q.frame.viableHeads → X ∈ p.frame.viableHeads := by
   classical
   intro X hXp _ hXq
-  obtain ⟨hclean, hHl, hfew⟩ := hH
+  have hclean := hH.clean
+  have hHl := hH.healthy
   have hv := hclean.1
   have hnc := hclean.2
   have hcoh : Coherent (HonestBlocks r) := FGProjection.RunCuts.held_coherent r hv hnc
@@ -279,31 +270,27 @@ theorem sharedViable_of_cast [ep.Stock] {g : Time} (hH : RunHealthy r g) {i k : 
   have hrL := reachable_atCut (r := r) y j
   have hLsub : L.tree ⊆ HonestBlocks r := fun _ hX =>
     hSsub ((fgBeforeCall_tree_bounds (r := r) y j c).1 hX)
-  -- FG safety among honest blocks
-  have hV := horizon_faults_below_intersection hfew
-  have hsafe : ∀ a b, (∃ Y ∈ HonestBlocks r, a ∈ Y.fgPayload) →
-      (∃ Y ∈ HonestBlocks r, b ∈ Y.fgPayload) →
-      a.val ∈ {k | r.2.point.HonestAt (r.2.key k) r.2.horizon} → ¬ FG.slashable a b :=
-    fun _ _ ha hb hk => FGProjection.RunCuts.held_atts_not_slashable r hv
-      (S := HonestBlocks r) (fun _ hZ => by
-        obtain ⟨y', i', _, _, _, _, _, h'⟩ := hZ
-        exact FGProjection.RunCuts.mem_heldBlocks.mpr ⟨y', i', h'⟩) ha hb hk
+  have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨y⟩
+  have hag := (hHl.quorum hn).agree
+  have hprop := hB.readStore hv (hn := hn)
+  have hjh : evtTime r j ≤ r.2.horizon := by
+    rw [evtTime_of_getElem hevj]; exact (hv.in_horizon _ (List.mem_of_getElem? hevj)).2
+  have hcast := honestStore_beforeCall hv (hn := hn) hjl hjh hyj c
+  have hcut := honestStore_atCut (hn := hn) hjl.le (evtTime_nonneg hv j) hjh
+    (fun k hk => evtTime_mono hv hk.le hjl) hyj
   -- relay: a proposer block above the caster's justified height is in the call store
   have hrelay : ∀ Y ∈ P.tree, S.hj < (P.σ Y.root).h → Y ∈ S.tree := by
     intro Y hY hYh
     have hLj := (hj_bounds_fgBeforeCall (r := r) y j c).1
     have hAnc : Goldilocks.Anc (HonestBlocks r) L.F Y :=
       (ProtocolBlocks.F_anc_of_hj_lt_of_safe hrL hrP hcoh hLsub hPsub
-        (ProtocolBlocks.certsAgreeWith_of_safe hrL hrP hV (fun a b ⟨Z, hZ, ha⟩ ⟨Z', hZ', hb⟩ =>
-          hsafe a b ⟨Z, hLsub hZ, ha⟩ ⟨Z', hPsub hZ', hb⟩))
+        (hcut.agree hag hprop)
         hY (lt_of_le_of_lt hLj hYh)).mono hPsub
     apply (fgBeforeCall_tree_bounds (r := r) y j c).1
     rcases Family.tree_first v hY with h0 | ⟨e, he, h1, h2⟩
     · have h0' : (Reads.atCut r y 0).node.fg.blocks Y.root = some Y := h0
       exact Family.fg_blocks_mono hv y (Nat.zero_le j) h0'
     · have hacc := (Family.new_block hv v h1 h2).1
-      have hzh : evtTime r j ≤ r.2.horizon := by
-        rw [evtTime_of_getElem hevj]; exact (hv.in_horizon _ (List.mem_of_getElem? hevj)).2
       have hτ0 := evtTime_nonneg hv e
       have hga : max g 0 ≤ max (evtTime r e) g :=
         max_le (le_max_right _ _) (hτ0.trans (le_max_left _ _))
@@ -316,7 +303,7 @@ theorem sharedViable_of_cast [ep.Stock] {g : Time} (hH : RunHealthy r g) {i k : 
         rcases le_total (evtTime r e) g with h3 | h3
         · rw [max_eq_right h3]; linarith [le_max_left g 0, r.1.ΔAC_pos]
         · rw [max_eq_left h3]; linarith [r.1.ΔAC_pos]
-      obtain ⟨k'', hk''j, hacc', hlt'⟩ := netService_block_of_valid hv hnc hHl hzh
+      obtain ⟨k'', hk''j, hacc', hlt'⟩ := netService_block_of_valid hv hnc hHl hjh
         v e Y (honestAt_of_le hei hvh) (Or.inl hacc) y j hyj hcall le_rfl hdl hAnc
       have hk''lt : k'' < j := lt_of_evtTime_lt hv (lt_of_le_of_lt hk''j hjl) (by
         rw [deadline_eq_of_healthy hv hHl y k'' hga] at hlt'
@@ -334,26 +321,27 @@ theorem sharedViable_of_cast [ep.Stock] {g : Time} (hH : RunHealthy r g) {i k : 
     ((erase_of_tree ((fgBeforeCall_tree_bounds (r := r) y j c).2 hX1S)).symm.trans hX1e).trans
       (erase_of_tree hX0P)
   subst hX1P
-  exact ⟨X1, isViable_of_relay hrP hrS hcoh hPsub hSsub hV hsafe hrelay hX0 hX1, rfl⟩
+  exact ⟨X1, isViable_of_relay hrP hrS hcoh hPsub hSsub
+    (hprop.agree hag hcast) (hcast.agree hag hprop) hrelay hX0 hX1, rfl⟩
 
 /-- **The proposal's parent is a viable head of the deadline caster's frame** (item 5b of the
 deadline replay inputs). At an honest deadline cast `q` of the slot of a proposal `B` in the
-caster's frame, if every honest attestation above height `H` in a block the caster holds after
-the cast names a block comparable with `B`, then `B`'s parent `R`, held at height at least
+caster's frame, suppose each certificate has a row satisfying `G` and every such row above
+height `H` targets a block comparable with `B`. Then `B`'s parent `R`, held at height at least
 `H + 1`, is a viable head (`parent_mem_viableHeads_of_line`; the frame holds no later slot). -/
-theorem parentViable_of_cast [ep.Stock] {g : Time} (hH : RunHealthy r g)
+theorem parentViable_of_cast (hclean : CleanRun r)
     {B : Beacon (Fintype.card V)}
     {y : V} {j : Nat} {q : Tally (Fintype.card V)} {h : HeadVote (Fintype.card V)}
     (hq : q ∈ Reads.talliesAt r y j) (hh : q.emittedHead = some h) (hs : h.slot = B.slot)
     (hy : r.2.point.HonestAt y q.time) (hBq : B ∈ q.frame.tree) (H : Nat)
+    {G : FG.Att (Fintype.card V) → Prop} (hrows : ∀ p, (fgBeforeCall r y j p).CertRows G)
     (hT : ∀ Y ∈ (Reads.atCut r y (j + 1)).node.fg.tree, ∀ a ∈ Y.fgPayload,
-      r.2.point.HonestAt (r.2.key a.val) r.2.horizon → H < a.h →
+      G a → H < a.h →
       ∀ E ∈ (Reads.atCut r y (j + 1)).node.fg.tree, E.root = a.T →
         Goldilocks.Anc (HonestBlocks r) E B ∨ Goldilocks.Anc (HonestBlocks r) B E) :
     ∀ R ∈ q.frame.tree, B.parent = some R.root →
       H + 1 ≤ ((Reads.atCut r y (j + 1)).node.fg.σ R.root).h → R ∈ q.frame.viableHeads := by
   intro R hRq hpar hRh
-  obtain ⟨hclean, hHl, hfew⟩ := hH
   have hv := hclean.1
   have hcoh : Coherent (HonestBlocks r) := FGProjection.RunCuts.held_coherent r hv hclean.2
     fun _ ⟨y', i', _, _, _, _, _, h'⟩ => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨y', i', h'⟩
@@ -372,14 +360,12 @@ theorem parentViable_of_cast [ep.Stock] {g : Time} (hH : RunHealthy r g)
       fun k' hk' => evtTime_mono hv (Nat.lt_succ_iff.mp hk') hjl, hyj, hX⟩
   have hrS := reachable_fgBeforeCall (r := r) y j c
   have hrU := reachable_atCut (r := r) y (j + 1)
-  have hV := horizon_faults_below_intersection hfew
   rw [hqf] at hRq hBq ⊢
   obtain ⟨R0, hR0, hR0e⟩ := hRq
   obtain ⟨B0, hB0, hB0e⟩ := hBq
   obtain rfl : R0 = R := (erase_of_tree (hSU hR0.1)).symm.trans hR0e
   obtain rfl : B0 = B := (erase_of_tree (hSU hB0.1)).symm.trans hB0e
-  refine ⟨R0, parent_mem_viableHeads_of_line hrS (Hs := {k | r.2.point.HonestAt (r.2.key k)
-    r.2.horizon}) (lt_of_lt_of_le hV (by change _ ≤ (2 * Fintype.card V + 2) / 3; omega)) H
+  refine ⟨R0, parent_mem_viableHeads_of_line hrS (hrows c) H
     (fun Y hY a ha haH haHa E hE haT => ?_) hR0.1 hB0.1 hpar hR0.2 ?_ ?_,
     erase_of_tree (hSU hR0.1)⟩
   · rcases hT Y (hSU hY) a ha haH haHa E (hSU hE) haT with hEB | hBE
@@ -434,7 +420,11 @@ theorem parentViable_of_cast_lockLines [ep.Stock] [Nonempty V] {g : Time} (hH : 
   have hU : (Reads.atCut r y (j + 1)).node.fg.tree ⊆ HonestBlocks r := fun _ hX =>
     ⟨y, j + 1, evtTime r j, hjl, evtTime_nonneg hv j,
       fun k' hk' => evtTime_mono hv (Nat.lt_succ_iff.mp hk') hjl, hyj, hX⟩
-  exact parentViable_of_cast hH hq hh hs hy hBq H
+  have hV := horizon_faults_below_intersection hH.few
+  exact parentViable_of_cast hH.clean hq hh hs hy hBq H
+    (fun p => ProtocolBlocks.certRows_of_card (reachable_fgBeforeCall (r := r) y j p)
+      (H := {k | r.2.point.HonestAt (r.2.key k) r.2.horizon})
+      (lt_of_lt_of_le hV (by change _ ≤ (2 * Fintype.card V + 2) / 3; omega)))
     (attTargets_comparable_of_lockLines hH.clean hA hBH hU hlines)
 
 /-- **Item 5b in a frame window**: the proposal's parent is a viable head of an honest deadline
@@ -442,11 +432,11 @@ cast's frame when both the proposal and the cast are in a `FrameWindow`. The par
 proposer's walk head, viable in the proposer's store (`proposal_read_walk_parent_viable`), and
 viability of a block of both stores transfers across the window
 (`isViable_transfer_of_frameWindow`). -/
-theorem parentViable_of_cast_frameWindow [ep.Stock] (hclean : CleanRun r) {lo hi : Time} {M : Nat}
+theorem parentViable_of_cast_frameWindow (hclean : CleanRun r) {lo hi : Time} {M : Nat}
     {top : Prop} {J : Beacon (Fintype.card V)} (hW : FrameWindow r lo hi M top J) {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B) (hs : 0 < B.slot)
-    (hfault : (r.2.point.faultyAt (evtTime r i)).card <
-      2 * (Family.params (Reads.atCut r (r.2.key B.proposer) i)).toParams.fg.q - Fintype.card V)
+    (hagree : let st := (Reads.atCut r (r.2.key B.proposer) i).node.fg
+      st.CertsAgreeWith st)
     (hvy : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i))
     (hil : lo ≤ evtTime r i) (hih : evtTime r i ≤ hi)
     {y : V} {j : Nat} {q : Tally (Fintype.card V)} {h : HeadVote (Fintype.card V)}
@@ -461,7 +451,8 @@ theorem parentViable_of_cast_frameWindow [ep.Stock] (hclean : CleanRun r) {lo hi
   obtain ⟨k, hk⟩ : ∃ k, B.slot = k + 1 := ⟨B.slot - 1, by omega⟩
   obtain ⟨-, -, p, hp, hpk, -⟩ := proposed_parent_status r hB hs
   obtain ⟨-, -, -, -, hparW, -⟩ := proposed_read_walk r hk hB hp hpk
-  have hV := proposal_read_walk_parent_viable hclean hB hs hfault
+  have hV := proposal_read_walk_parent_viable hclean hB hs
+    hagree
   have hst : slotStart r B.slot = 4 * r.1.ΔAC * ((k + 1 : Nat) : Int) := by
     change 4 * r.1.ΔAC * (B.slot : Int) = _
     rw [hk]
@@ -505,9 +496,9 @@ theorem parentViable_of_cast_frameWindow [ep.Stock] (hclean : CleanRun r) {lo hi
   exact ⟨R0, ⟨hR0.1, hR0.2, hV'⟩, erase_of_tree (hSU hR0.1)⟩
 
 /-- **Item 5b in a frame window, for an honest proposal with slot-based window bounds**:
-`parentViable_of_cast_frameWindow` with the proposal's fault bound from Healthy's horizon bound
+`parentViable_of_cast_frameWindow` with certificate agreement at the proposal cut
 and the cast at `ts(B.slot) + Δ`. -/
-theorem parentViable_of_cast_frameWindow_slot [ep.Stock] {g : Time} (hH : RunHealthy r g)
+theorem parentViable_of_cast_frameWindow_slot {g : Time} (hH : RunHealthy r g)
     {lo hi : Time}
     {M : Nat} {top : Prop} {J : Beacon (Fintype.card V)} (hW : FrameWindow r lo hi M top J)
     {i : Nat} {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B) (hs : 0 < B.slot)
@@ -519,11 +510,9 @@ theorem parentViable_of_cast_frameWindow_slot [ep.Stock] {g : Time} (hH : RunHea
   have hv := hH.clean.1
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hti : evtTime r i = slotStart r B.slot := Proposed.evtTime_eq_slotStart hB.1
-  have hle : evtTime r i ≤ r.2.horizon := by
-    have := hv.in_horizon _ (List.mem_of_getElem? hB.1.1)
-    simpa only [evtTime, Model.Run.cutTime, hB.1.1] using this.2
-  have hf := (fgShareBudget_unit _).mp
-    ((fgShareBudget_of_faultCount hH.few).mono (r.2.point.faultyAt_mono hle))
+  have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨y⟩
+  have hstore := hB.readStore hv (hn := hn)
+  have hf := hstore.agree (hH.healthy.quorum hn).agree hstore
   have hvy : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i) :=
     honestAt_of_le (by rw [hti]; linarith) hB.2
   exact parentViable_of_cast_frameWindow hH.clean hW hB.1 hs hf hvy (hti ▸ hlo)
