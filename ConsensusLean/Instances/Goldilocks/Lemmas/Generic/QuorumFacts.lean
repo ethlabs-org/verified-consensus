@@ -33,6 +33,19 @@ theorem CertsAgree.mono {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b c : Ti
     fun ⟨t, h0, ht, hX⟩ => ⟨t, h0, ht.trans hc, hX⟩
   ⟨fun hX hW => h.final (hb hX) (hb hW), fun hX hW => h.justified (hb hX) (hb hW)⟩
 
+/-- `SameEntry` through `b` holds through every earlier time. -/
+theorem SameEntry.mono {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b c : Time}
+    (h : SameEntry tr H b) (hc : c ≤ b) : SameEntry tr H c :=
+  have hb : ∀ {y i X}, tr.HoldsBy H c y i X → tr.HoldsBy H b y i X :=
+    fun ⟨t, h0, ht, hX⟩ => ⟨t, h0, ht.trans hc, hX⟩
+  fun hX hW => h (hb hX) (hb hW)
+
+/-- `QuorumFacts` through `b` hold through every earlier time. -/
+theorem QuorumFacts.mono {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b c : Time}
+    (h : QuorumFacts tr H b) (hc : c ≤ b) : QuorumFacts tr H c :=
+  ⟨h.faulty.mono hc, fun y k X Y hy hk => h.pass y k X Y hy (hk.trans hc), h.agree.mono hc,
+    SameEntry.mono h.entry hc⟩
+
 open Classical in
 /-- Stock: `FaultyFail` is today's premise `Fᶜ.ncard < q`, at each cut. -/
 theorem faultyFail_of_card [P.fg.StockRule] {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b : Time}
@@ -77,6 +90,12 @@ theorem honest_on_of_faults [P.fg.StockRule] {H : Set (Fin P.n)} (hf : 3 * Hᶜ.
     rw [Set.ncard_add_ncard_compl, Nat.card_eq_fintype_card, Fintype.card_fin]
   have hp : 1 ≤ P.n := P.hn
   omega
+
+/-- **Stock**: with at most a third of the validators faulty through `b`, `HonestPass` holds. -/
+theorem honestPass_stock [P.fg.StockRule] {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b : Time}
+    (h0 : ∀ i, 0 ≤ tr.time i) (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ P.n - 1) :
+    HonestPass tr H b :=
+  fun _ k _ _ _ hk _ _ _ => honest_on_of_faults (hf _ (h0 k) hk) _
 
 /-! ### What `CertsAgree` gives about held blocks -/
 

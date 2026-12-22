@@ -6,7 +6,12 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.Le
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.HeldRoots
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.HighOriginSources
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.High
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Boot
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Frame
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.ResultAnc
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Finality
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Prefix
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Records
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section

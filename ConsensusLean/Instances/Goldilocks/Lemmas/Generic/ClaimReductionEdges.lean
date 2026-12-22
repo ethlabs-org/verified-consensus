@@ -182,7 +182,7 @@ def FinalAccountabilityReduction {fgHold : Time} (C : ACCorrectLocal A sg fgHold
     let M := B.map E hE rho hv
     let L : ACCorrectLocal A M.signer fgHold := B.signer_eq E hE rho hv ▸ C
     EngineReadPoint M ∧ ActualReadAccountability M L.run ∧
-      ClaimDeadlineFit M K L ∧ ReadRepresentation M ∧ HonestReadTransport M ∧
+      AccountableFractionFit P K ∧ ReadRepresentation M ∧ HonestReadTransport M ∧
       HonestChainReads M ∧
       (¬ rho.HashCollision → Coherent (M.trace.HonestBlocksAt M.honest))) →
     ∀ g, O.output .final = some g → (Sys F V).Holds (fun r => Model.pubOf r.1 = pub ∧ True)
@@ -255,7 +255,7 @@ finalized caches (`HonestChainReads`). Compatible caches give a chain prefix
 (`ReadRepresentation.ancestor_prefix` in the coherent honest universe). Incompatible caches give
 `2q − n` validators with slashable attestation pairs on the two finality chains
 (`ActualReadAccountability`), which the readers' views hold (`chain_att_view`), and
-`α·n ≤ 2q − n` (`ClaimDeadlineFit.accountable`). -/
+`α·n ≤ 2q − n` (`AccountableFractionFit`). -/
 theorem finalAccountabilityReduction {fgHold : Time} (C : ACCorrectLocal A sg fgHold)
     (B : EngineBinding (F := F) (V := V) pub payload sg C.run) (K : Contract ProgressReq) :
     FinalAccountabilityReduction C B K := by
@@ -324,7 +324,7 @@ theorem finalAccountabilityReduction {fgHold : Time} (C : ACCorrectLocal A sg fg
     rw [Finset.card_map] at hcard
     have hV : Fintype.card V = P.n := by
       simpa using (Fintype.card_congr M.validator).symm
-    have hacc' := hfit.accountable
+    have hacc' : K.params.α * (P.n : ℚ) ≤ ((2 * P.q - P.n : Nat) : ℚ) := hfit
     rw [hV]
     calc (P.n : ℚ) * K.params.α = K.params.α * P.n := mul_comm _ _
       _ ≤ ((2 * P.q - P.n : Nat) : ℚ) := hacc'
@@ -627,10 +627,8 @@ theorem healthyLivenessReduction {fgHold : Time} (C : ACCorrectLocal A sg fgHold
     have hi : (chainTrace rho).endCut D ≤ rho.events.length := Nat.findGreatest_le _
     have hh : rho.point.HonestAt w (rho.cutTime ((chainTrace rho).endCut D)) := fun hf =>
       hwr.1 (rho.faultyAt_mono (cutTime_endCut_le rho hD0) hf)
-    have hfD := hP.faults D hD0 le_rfl
-    rw [truncH_eq_of_le le_rfl] at hfD
     have hF := hfr.cache _ gst t D W hcf hrun hP hacc hanc hheights _ _ D le_rfl
-      (hmono hp) hbd (hfit.final_faults D hD0 htD hfD)
+      (hmono hp) hbd (certsAgree_truncH_iff.1 hP.quorum.agree)
     have hFt : (M.trace.state (M.validator.symm w)
         (M.cut ((chainTrace rho).endCut D))).fg.F ∈ (M.trace.state (M.validator.symm w)
         (M.cut ((chainTrace rho).endCut D))).fg.tree :=
@@ -898,7 +896,7 @@ theorem meetsObligations_of_local_proof {O : OutputSchema} {Info : Type} [Decida
       finalAccountable := fun g hg => holds_of_forall_public (fun pub hn =>
         finalAccountabilityReduction (C ⟨pub, hn⟩) (B V ⟨pub, hn⟩) K (fun E hE rho hv =>
           let L := hL V ⟨pub, hn⟩ E hE rho hv
-          ⟨L.engineRead, L.accountability, L.deadlines, L.reads, L.honestReads,
+          ⟨L.engineRead, L.accountability, L.accountableFraction, L.reads, L.honestReads,
             L.honestChains, L.coherent⟩) g hg) fun h => (hE h).finalAccountable g hg
       healthyLive := fun cap g hg idx gst => holds_of_forall_public (fun pub hn =>
         healthyLivenessReduction (C ⟨pub, hn⟩) (B V ⟨pub, hn⟩) K (R V ⟨pub, hn⟩) hadm hβ hcf

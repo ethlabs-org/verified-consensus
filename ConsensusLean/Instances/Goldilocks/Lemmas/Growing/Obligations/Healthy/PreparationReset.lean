@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.RunCommittee
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PreparationService
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PreparationGap
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.CertsAgree
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.HSSharedOfQuery
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ResetCoefficients
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.RunTransport
@@ -181,7 +182,9 @@ theorem healthy_preparation_reset_at [S.Stock]
   have hPr := Generic.premises_truncH (b := Q.bound)
     (sg := fun v : (goldilocksNode Q.params).Msg => v.val)
     (proposer := runProposer S Q.run.2 Q.hn) hcf hnc
-    ⟨hs.deltaF, hs.message, hs.block, hs.relay, hs.signedRow, hs.hold_le⟩ haw hf hcatch
+    ⟨hs.deltaF, hs.message, hs.block, hs.relay, hs.signedRow, hs.hold_le⟩ haw hf
+    (quorumFacts_of_third hrun.toLocalRun hf)
+    hrun.time_mono hcatch
     (fun y k hy hr hk => Healing.Growing.noRestartUpTo_iff.mp hnr y k hy hr hk)
     ((Generic.timeout_grid_equation _ hgrid).mpr htimeout) (Generic.slotLen_of_grid hgrid)
     ⟨j, hj, hjt⟩ hH

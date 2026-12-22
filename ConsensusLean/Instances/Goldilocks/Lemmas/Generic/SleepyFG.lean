@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.SleepyLayer1
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FrameViability
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FGProjection
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Handlers
@@ -44,19 +45,12 @@ theorem cache_provenance {P : Params} [P.fg.StockRule] {A : NodeAC P} {sg : A.Ms
   have hcache : ∀ X ∈ ({(tr.state y i).fg.J, (tr.state y i).fg.F} : Set A.Blk),
       X ∈ (tr.state y i).fg.tree → Anchored D tr H b t X := by
     intro X hX hXt
-    rcases Compose.cache_quorum hR X hX with hg | ⟨Q, hQ, hv⟩
-    · exact Or.inl hg
-    have honest : ∃ v ∈ Q, v ∈ H t := by
-      by_contra hn
-      simp only [not_exists, not_and] at hn
-      have hcard : (Q : Set (Fin P.n)).ncard ≤ (H t)ᶜ.ncard :=
-        Set.ncard_le_ncard (fun v hv => hn v hv) (Set.toFinite _)
-      rw [Set.ncard_coe_finset] at hcard
-      have hq : P.fg.q = (2 * P.n + 2) / 3 := rfl
+    have hq : (H t)ᶜ.ncard < P.fg.q := by
+      change (H t)ᶜ.ncard < (2 * P.n + 2) / 3
       omega
-    obtain ⟨v, hvQ, hvH⟩ := honest
-    obtain ⟨Z, hZ, a, ha, hav, haT⟩ := hv v hvQ
-    have hva : a.val ∈ H t := hav ▸ hvH
+    rcases (ProtocolBlocks.certRows_of_card hR hq).cache_row hR X hX with
+      hg | ⟨-, -, Z, hZ, -, a, ha, ⟨haT, -⟩, hva⟩
+    · exact Or.inl hg
     obtain ⟨k, hki, hkt, hsign⟩ := held_row_signed hr ht0 hi hy (hs.symm ▸ hZ) ha hva
     obtain ⟨E, hE, hEr, hanchor⟩ := hrows a.val k a hki (hr.antitone hkt hva) hsign
       (hkt.trans htb)

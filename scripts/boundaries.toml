@@ -234,11 +234,6 @@ constants. ClaimReductionEdges, the generic claim reductions, imports HealingLea
 parent closure of honest stores (healthy liveness), and the same cut guard checks its constants. Leaf paths only"""
 
 [[exception]]
-from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SelectedQuorumStock"]
-to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts"]
-reason = "The stock selected-quorum instance uses honest-read reachability and antitone honesty."
-
-[[exception]]
 from = ["ConsensusLean.Instances.Goldilocks.Results.Spec.CanonicalTrace",
         "ConsensusLean.Instances.Goldilocks.Results.Statements.SleepyGrowth"]
 to = ["ConsensusLean.Instances.Goldilocks.AsChainShape",
@@ -289,6 +284,24 @@ supplier, imports HealingLeaves, and the same cut guard checks its constants. He
 generic assembly edges, imports HealingLeaves and HealingRounds, and the same cut guard checks its
 constants. ClaimReductionEdges, the generic claim reductions, imports HealingLeaves for
 parent closure of honest stores (healthy liveness), and the same cut guard checks its constants. Leaf paths only"""
+
+[[exception]]
+from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingLeaves",
+        "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingRounds",
+        "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingEdges",
+        "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.ClaimReductionEdges"]
+to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows"]
+reason = """the leaves on `FaultyFail` read the row that a signer signed while honest, a theorem over any
+node AC (`FaultyFail.height_row`). HealingLeaves imports it; the other three reach it through HealingLeaves.
+The same cut guard checks their constants. Exact sources and target only."""
+
+[[exception]]
+from = ["ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingRounds",
+        "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingEdges"]
+to = ["ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.FGProjection"]
+reason = """`ACRun.fgLocalRun` gives the FG projection of an available chain's run, for any node AC, from
+the laws of `ACRun`. HealingEdges reaches it through HealingRounds. The same cut guard checks their
+constants. Exact sources and target only."""
 
 [[exception]]
 from = ["ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.GoldilocksBridge"]
