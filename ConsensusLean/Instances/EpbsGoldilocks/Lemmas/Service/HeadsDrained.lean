@@ -260,7 +260,8 @@ theorem proposal_mem_viableHeads_of_drained [ep.Stock] [Nonempty V] (hv : (epbsS
       hTs)).1 Y (hsub hY)
     omega
   refine ⟨X, ProtocolBlocks.mem_viableHeads_of_line_top hst
-    (ProtocolBlocks.certRows_of_card hst hqc) (resetHeight r g) (fun Y hY a ha haH hH E hE hEr => ?_) hX hFX hhigh hslot, hXe⟩
+    (ProtocolBlocks.certRows_of_card hst hqc) (resetHeight r g)
+    (fun Y hY a ha haH hH E hE hEr => ?_) hX hFX hhigh hslot, hXe⟩
   obtain ⟨j', hj', t, x', hs, hx', hxm⟩ := held_att_released_before hv hn (hsub hY) ha haH
   have hU := honestTargetsOnLineBefore_iff.mp hT j' hj' _ t x' hs hx' haH a hxm hH y (j + 1) hj
     E (hsub hE) hEr X (hsub hX) rfl
