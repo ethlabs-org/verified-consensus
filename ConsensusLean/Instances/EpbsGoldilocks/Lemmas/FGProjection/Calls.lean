@@ -568,6 +568,24 @@ theorem actCalls_attest_mem (hn : 0 < p.n) (L : Local ep p) {ℓ : Label ep p hn
     · obtain rfl := List.mem_singleton.mp h; exact ⟨_, _, rfl⟩
   · simp only [actCalls, eq_true hp, ↓reduceIte] at h; cases h
 
+/-- A signing call of `.attest` comes from `Store.attest` at a public time. -/
+theorem actCalls_attest_some (hn : 0 < p.n) (L : Local ep p) {src} {a : FG.Att p.n}
+    (h : FGLabel.attest src (some a) ∈ actCalls hn L .attest) :
+    (params L).toParams.IsPublic L.time ∧ ∃ B Λ, (Node.acToFG L.node L.time).2.2 = some B ∧
+      (Node.acToFG L.node L.time).1.fg.attest (Node.acToFG L.node L.time).1.record L.key B =
+        some (a, Λ) := by
+  classical
+  by_cases hp : (params L).toParams.IsPublic L.time
+  swap
+  · simp only [actCalls, eq_true hp, ↓reduceIte] at h; cases h
+  simp only [actCalls, eq_false (not_not.2 hp), ↓reduceIte] at h
+  split at h
+  · cases h
+  rename_i B hB
+  obtain ⟨-, h⟩ := FGLabel.attest.inj (List.mem_singleton.1 h)
+  obtain ⟨⟨a', Λ⟩, ha, rfl⟩ := Option.map_eq_some_iff.1 h.symm
+  exact ⟨hp, B, Λ, hB, ha⟩
+
 theorem recordOwnCalls_atTick (hn : 0 < p.n) {L : Local ep p} (h : L.atTick = true)
     (o : Object p.n) (ds : List (Item p.n × Nat)) :
     recordOwnCalls hn L o ds = ingestCalls (noteProposals L [o] ds) o ds := by

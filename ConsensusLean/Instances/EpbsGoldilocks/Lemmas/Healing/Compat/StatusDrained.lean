@@ -80,7 +80,7 @@ theorem boundedHighSource_counted (hv : (epbsSystem ep V).Valid r)
   obtain ⟨P, hP, hPr⟩ := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v n)).2.2.1 L hHeld
   obtain ⟨w, i, R, x, hin, hRead, hPath⟩ := slowSource_regularRead hv hSrc hf'
   have hiz := (cutTime_le hv (Nat.succ_le_of_lt hin) hn).trans hnz
-  have hFloor := slowSource_slot_floor hv hnc hL hf'
+  have hFloor := slowSource_slot_floor hv hnc heldBelow_resetHeight hL hf'
   have hk := ep.two_le_k
   have hΔ := r.1.ΔAC_pos
   have hg : g ≤ 4 * r.1.ΔAC * (L.slot - 1 : Nat) := (g_lt_slot_start g _ (by positivity)).le.trans
@@ -192,7 +192,7 @@ theorem statusCarryStep_of_drained_resetHigh (hv : (epbsSystem ep V).Valid r) [N
     (statusEventSupport_of_quorum hv hF' (fun L n hL => by have := hσ L n hL; omega)
       (honestEmitsOnce_of_run hv) optimisticQuorum_of_run)
   have hN := statusLockNoSplit_of_sources_by_comp hv hnc hC hS
-    (statusCutSourceBy_resetHigh hv hnc) hQz hBA
+    (statusCutSourceBy_resetHigh hv hnc heldBelow_resetHeight) hQz hBA
     (fun L n hL c j hc hjz hlt l h₀ hHeld hLive hs a i hi ha has => by
         by_cases hf : L.fast = false
         · exact Or.inl (slowSource_comparable_with_live_olderLock hv hnc hD

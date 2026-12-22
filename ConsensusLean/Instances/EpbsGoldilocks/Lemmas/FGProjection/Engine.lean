@@ -291,6 +291,47 @@ theorem runDutiesCalls_noAttest (v : V) (ds : List (Pr ep E).Duty)
     exact (dutyStepCalls_noAttest rho hn v nd (hds d List.mem_cons_self)).append
       (ih (fun d' hd' => hds d' (List.mem_cons_of_mem _ hd')) _)
 
+/-- **A signing call of a tick comes from its `.attest` duty**, run after the duties `pre`. -/
+theorem attest_of_mem_tickCalls (nd : Model.Node (Pr ep E)) (v : V) (t : Time) {src}
+    {a : FG.Att (pubOf E).n} (hm : FGLabel.attest src (some a) ∈ tickCalls rho hn nd v t) :
+    E.awake v t = true ∧ rho.ownKey v ∈ rho.sel ((Pr ep E).role .attest) ∧
+      ∃ pre post, (Pr ep E).duties t = pre ++ .attest :: post ∧
+        FGLabel.attest src (some a) ∈ actCalls hn
+          (rho.runDuties v ⟨(Pr ep E).clock nd.st t (mempool rho.inbox v t), nd.seen⟩ pre).1.st
+            .attest := by
+  unfold tickCalls at hm
+  split at hm
+  swap
+  · cases hm
+  rename_i haw
+  refine ⟨haw, ?_⟩
+  rcases List.mem_append.1 hm with hm | hm
+  swap
+  · exact (noAttest_iff.1 (releaseAllCalls_noAttest rho hn _ _) _ _ hm).elim
+  generalize (Pr ep E).duties t = ds at hm ⊢
+  generalize (⟨(Pr ep E).clock nd.st t (mempool rho.inbox v t), nd.seen⟩ : Model.Node (Pr ep E)) =
+    nd₁ at hm ⊢
+  induction ds generalizing nd₁ with
+  | nil => cases hm
+  | cons d ds ih =>
+    unfold runDutiesCalls at hm
+    rcases List.mem_append.1 hm with hm | hm
+    · by_cases hd : d = .attest
+      swap
+      · exact (noAttest_iff.1 (dutyStepCalls_noAttest rho hn v nd₁ hd) _ _ hm).elim
+      subst hd
+      unfold dutyStepCalls at hm
+      split at hm
+      swap
+      · cases hm
+      rename_i hsel
+      refine ⟨hsel, [], ds, rfl, ?_⟩
+      rcases List.mem_append.1 hm with hm | hm
+      · exact hm
+      · exact (noAttest_iff.1 (releaseAllCalls_noAttest rho hn _ _) _ _ hm).elim
+    · obtain ⟨hsel, pre, post, rfl, hA⟩ := ih _ hm
+      exact ⟨hsel, d :: pre, post, rfl, by rwa [Run.runDuties_cons]⟩
+
 /-- A delivery signs nothing. -/
 theorem deliverCalls_noAttest (nd : Model.Node (Pr ep E)) (v : V) (o : (Pr ep E).Object)
     (t : Time) : NoAttest (deliverCalls rho hn nd v o t) := by

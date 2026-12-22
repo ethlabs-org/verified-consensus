@@ -28,10 +28,11 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 confirmed a descendant of its present target, so the node already held a high block then.
 A regular write can label the previous slot; an optimistic write cannot. -/
 theorem highHeldLock_slot_floor (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g : Time} {v : V} {n : Nat} {l : Lock}
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {g : Time} {h : Nat}
+    (hbd : HeldBelow r g h) {v : V} {n : Nat} {l : Lock}
     (hn : n ≤ r.2.events.length) (hvn : r.2.point.HonestAt v (r.2.cutTime n))
     (hvr : r.2.point.HonestAt v (resetCut r g))
-    (hl : l ∈ (Reads.atCut r v n).node.ac.locks) (hH : HighAt r (resetHeight r g) l.target.root) :
+    (hl : l ∈ (Reads.atCut r v n).node.ac.locks) (hH : HighAt r h l.target.root) :
     (g / (4 * r.1.ΔAC)).toNat + 2 ≤ l.slot := by
   obtain ⟨j, hjn, q, hq, hqs, -, -, x, hx, hPath⟩ := writer_atCut v n l hl
   have hj : j < r.2.events.length := hjn.trans_le hn
@@ -64,7 +65,7 @@ theorem highHeldLock_slot_floor (hv : (epbsSystem ep V).Valid r)
   have hr (u : V) (i : Nat) := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r u i)).1
   rw [ProtocolBlocks.σ_eq_of_mem (hr w k) (hr v (j + 1)) hcoh
     (fun _ h => held h) (fun _ h => held h) hY hX] at hYH
-  have ht := resetCut_lt_of_high hv hnc hvr (Nat.succ_le_of_lt hj) hX hYH
+  have ht := hbd.cut_lt_of_high hvr (Nat.succ_le_of_lt hj) hX hYH
   rw [resetCut_eq, ← hqt] at ht
   by_contra hf
   have hΔ := r.1.ΔAC_pos
@@ -143,9 +144,9 @@ theorem statusCutSourceBy_bounded_highSource (hv : (epbsSystem ep V).Valid r)
 so its honest caster was honest at reset. Every sibling-line lock in its store then clears
 the same absolute floor, even if it is older than the source. -/
 theorem statusCutSourceBy_resetHigh (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} :
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} {h : Nat} (hbd : HeldBelow r g h) :
     StatusCutSourceBy r (fun L n =>
-      HighSourceLock r ((g / (4 * r.1.ΔAC)).toNat + 2) (resetHeight r g) L n ∧
+      HighSourceLock r ((g / (4 * r.1.ΔAC)).toNat + 2) h L n ∧
         n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z) z := by
   intro L n hL _ c j hc hjz hlt st' _ _ l₀ hl₀ _ hLine
   have hLslot := (highSourceLock_iff.mp hL.1).1.slot_ge
@@ -168,7 +169,7 @@ theorem statusCutSourceBy_resetHigh (hv : (epbsSystem ep V).Valid r)
     (AC.nodeChain_iff.mp (Family.nodeChain_atCut r (r.2.key c.signer) j)).2.2.1 l₀ hl₀
   have hHigh := highAt_of_runExtends hv hnc hLhigh hLine hj.le hvpre ⟨B, hB, hBr⟩
   exact Or.inl (boundedHighSource_of_sibling_at_cast hv hnc hLhigh hc hjz hl₀
-    (highHeldLock_slot_floor hv hnc hj.le hvpre hvreset hl₀ hHigh) hLine)
+    (highHeldLock_slot_floor hv hnc hbd hj.le hvpre hvreset hl₀ hHigh) hLine)
 
 /-- High attestation provenance restricted to releases by the carry horizon. Later
 releases are not used in the induction. -/
