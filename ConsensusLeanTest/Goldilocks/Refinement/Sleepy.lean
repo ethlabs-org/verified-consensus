@@ -9,7 +9,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 /-! # Witnesses: the Sleepy leaves' and vote forwarding's hypotheses are satisfiable
 
 Kind (a), joint satisfiability (CONTRIBUTING "Statements"), for a valid, collision-free Sleepy
-run and for the fields of `Growing.ConfirmedQueryAt` (Sleepy branch). The query fixes the
+run and for the fields of `Growing.ConfirmedQueryAt` (on a Sleepy run). The query fixes the
 contract to `K S A`. The theorems below state the same fields over `goldilocksContract A C` for
 every coefficient record `C`; at `C = contract_coefficients S A` they are the query's fields,
 since `K S A` is that abbreviation.
@@ -136,7 +136,7 @@ theorem sleepySafety_fields (A : ContractAssumptions S) (C : ContractCoefficient
   obtain ⟨r, -, hp, -, -, hv, hc, hs⟩ := sleepy_run S A C H hH
   exact ⟨r, one_le_card, congrArg EnvPoint.horizon hp, hv, hc, hs⟩
 
-/-- (a) The `Growing.ConfirmedQueryAt` fields on the Sleepy branch, over `goldilocksContract A C`,
+/-- (a) The `Growing.ConfirmedQueryAt` fields on a Sleepy run, over `goldilocksContract A C`,
 are jointly satisfiable: capability `.available`, index 1, query time 0, at every horizon covering
 the latency deadline (`Δ = 2`: `2·latency ≤ H`). -/
 theorem sleepyQuery_fields (A : ContractAssumptions S) (C : ContractCoefficients)
