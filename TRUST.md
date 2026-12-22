@@ -161,8 +161,8 @@ membership proofs, unforgeable key/role-binding signatures, the stated delivery 
 (including forwarded adversarial objects and persistent transaction inboxes), known Δ and unit ticks,
 restart/tick/delivery event order and restarts at wakes, and hash collision resistance.
 A node's check of a membership proof (in Goldilocks, the proof on a head vote) is assumed reliable: the proof of a
-selected signer always passes, and nothing else does. This is built into the model (`Run.membership`), so no headline
-lists a malfunction of this check as an excuse, and none covers a deployment in which it can malfunction.
+selected signer for that role and that body always passes, and nothing else does. This is built into the
+model (`Run.membership`), so no headline lists a malfunction of this check as an excuse, and none covers a deployment in which it can malfunction.
 
 All-knowing adversary whose set of compromised validators grows (`EnvPoint.faultyAt`, monotone): a compromise is
 immediate and permanent, with the ordinary signing key (no forward-secure keys, no corruption delay); it takes

@@ -127,8 +127,8 @@ abbrev ShapeObj (n : Nat) (Kind Info Body : Type) : Type :=
 
 /-- A chain shape: the skeleton plus the protocol's state machine. Honest code
 knows the public parameters, its own key (`init`, `restore`) and its own role
-membership (`init`); the engine writes positions of slot proposals and every
-proposal's payload. -/
+membership (`init`), and can check membership proofs (`Model.Membership`); the
+engine writes positions of slot proposals and every proposal's payload. -/
 structure ChainShape (pub : Public) (Out : Type) (Info : Type) [DecidableEq Info]
     [Countable Info] : Type 1 where
   /-- The public skeleton. -/

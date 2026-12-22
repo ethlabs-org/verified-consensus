@@ -548,8 +548,8 @@ selected for the observation slot; it does not select again. `System.Sleepy` and
 formulas"). `System.Outage` also reads it in its look-back committee clause: η-sleepy participation
 inside each nonempty committee selected in the look-back, with its own
 look-ahead; it is vacuous at empty selections, and the population clause stays
-a separate premise. Honest code learns only its own
-role membership, at `init`.
+a separate premise. Honest code is given its own role membership at `init`, and
+a check of other keys' membership proofs (`Membership.check`).
 
 That the declared committee is the one whose votes the protocol counts is the
 instance's proof obligation: the public query does not establish it, and
