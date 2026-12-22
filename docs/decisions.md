@@ -40,6 +40,11 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   (`CorrectProtocol`) as a fixed table of properties, each with a fixed regime; an instance supplies only numbers.
   The precise protocol properties live in the instance's statements. Reason: a reviewer reads one definition for
   every protocol, and an instance cannot tailor what "correct" means to what it can prove.
+- **The headlines are stated on single runs.** `Correct` and `Occurs` (`Spec/Correct.lean`) state the property table
+  and the regimes on one run of the execution model. The system-level `CorrectProtocol` is the form the generic
+  statements and the proofs use. `correct_iff_system` proves the two equivalent for leaders that name the protocol's
+  own committee, which holds by definition for both instances. Reason: a reader of a headline need not read an
+  abstract system, its progress reader or its adequacy, which every protocol of the model has.
 - **Three layers.** L0 is the problem (what a correct protocol is), L1 the model (a generic execution engine), L2
   the shape (a protocol skeleton compiled to the model). The network is part of L0, as a communication log, and L1
   proves once that its log is faithful (`LogFaithful`), so no instance reproves delivery.
@@ -784,7 +789,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   (§"Adversary growth"), the headline's explicit-excuse form `GoldilocksCorrectWithExcuses`, and the ePBS
   Goldilocks headline `EpbsGoldilocksCorrectAll` (G4(a) with no restriction of its valid runs, for every parameter
   set with `3 · fgSlots ≤ timeout`, `2 ≤ fgSlots` being the standing bound of `EpbsParams`, and every finite
-  validator type; and, for every parameter set, the laws, non-framing, nesting and final monotonicity on every
+  validator type; and, for every parameter set, non-framing, nesting and final monotonicity on every
   valid run, and accountable safety up to hash collisions; in its own module
   `Instances/EpbsGoldilocks/Statements/Correct`, because every closed `Prop` of a milestone statements module is
   a root). The other ePBS claims (G4(b), G4(c), G5, economics) stay proved lemmas.
