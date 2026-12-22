@@ -4,7 +4,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Heal
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.HSSharedOfQuery
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.Boundaries
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingLeaves
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.CertsAgree
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.FinalDutyProposal
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Network.PSync
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Run
@@ -157,7 +156,8 @@ theorem final_reset_premises_of_shared_within_at [S.Stock]
     (sg := fun v : (goldilocksNode Q.params).Msg => v.val)
     (proposer := runProposer S Q.run.2 Q.hn) hcf hs.noColl
     ⟨hs.sync.deltaF, hs.sync.message, hs.sync.block, hs.sync.relay, hs.sync.signedRow,
-      hs.sync.hold_le⟩ hs.awake hf (quorumFacts_of_third hrun.toLocalRun hf)
+      hs.sync.hold_le⟩ hs.awake hf
+    ⟨Q.healthy.faulty, Q.healthy.pass, Q.healthy.agree, Q.healthy.entry⟩
     hrun.time_mono hcatch
     (fun y k hy hr hk => hs.noRestart y k hy hr hk)
     ((Generic.timeout_grid_equation _ hgrid).mpr hs.timeoutDelay)
@@ -247,7 +247,7 @@ theorem final_reset_premises_of_shared_within_at [S.Stock]
     linarith
   refine ⟨ΔF, a, Healing.Growing.resetPremisesUpTo_of_reset_cover_at
     hstart hs.noColl hs.sync
-    hs.awake hs.faulty hs.agree hf ha ha0 (hab.trans hBh) ⟨j, hj, hjt⟩ hcatch
+    hs.awake hs.faulty hs.agree ha ha0 (hab.trans hBh) ⟨j, hj, hjt⟩ hcatch
     (Healing.Growing.noRestartUpTo_iff.mpr hs.noRestart) (by rw [hδeq]; exact hs.timeoutDelay) hH
     hfacts hβ (S.committeeSize_pos (Model.pubOf Q.run.1) Q.hn) hcf hdrain (hcover a), ?_⟩
   -- the placement (H3)

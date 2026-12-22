@@ -49,7 +49,6 @@ theorem resetPremisesUpTo_of_reset_cover_at
     (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hfail : FaultyFail tr H b) (hagree : CertsAgree tr H b)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
     (hreset : IsReset tr H g a) (ha0 : 0 ≤ a) (hab : a ≤ b)
     (hsnapshot : ∃ k, FirstCutAfter tr k (cutZ sp.toParams g) ∧ tr.time k ≤ b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartUpTo tr H (gbar g) b)
@@ -62,7 +61,7 @@ theorem resetPremisesUpTo_of_reset_cover_at
       ResetPremisesUpTo.InQuarantine sp g T →
       drainTime sp a + 4 * sp.Δ ≤ T → T ≤ b → HighSourceCover tr H g a b) :
     ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold := by
-  refine resetPremisesUpTo_of_reset_at hrun hnc hsvc hawake hfail hagree hf hreset hab hsnapshot
+  refine resetPremisesUpTo_of_reset_at hrun hnc hsvc hawake hfail hagree hreset hab hsnapshot
     hcatch hnr hΔF hH hfacts hβ hpos hcf fun D hD => ?_
   rcases le_or_gt b (cutZ sp.toParams g + 4 * D * sp.Δ) with hbq | hqb
   · exact Or.inl hbq
@@ -87,7 +86,7 @@ theorem resetPremisesUpTo_of_reset_cover_at
   have hpT : ResetPremisesUpTo tr H proposer dg g ΔF a T cm βK hold :=
     resetPremisesUpTo_of_reset_at hrun hnc (hsvc.restrict hqb.le)
       (fun y t hy hg ht => hawake y t hy hg (ht.trans hqb.le))
-      (hfail.mono hqb.le) (hagree.mono hqb.le) (fun t h0 ht => hf t h0 (ht.trans hqb.le))
+      (hfail.mono hqb.le) (hagree.mono hqb.le)
       hreset haT ⟨k, hk, hkT⟩ hcatch
       (noRestartUpTo_iff.2 fun y k hy hk hkT =>
         noRestartUpTo_iff.1 hnr y k hy hk (hkT.trans hqb.le))

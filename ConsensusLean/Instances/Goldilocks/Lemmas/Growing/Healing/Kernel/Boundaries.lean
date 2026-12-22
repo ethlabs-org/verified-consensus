@@ -32,7 +32,6 @@ theorem resetPremisesUpTo_of_reset_at
     (hsvc : ResetService tr H g ΔF b hold)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hfail : FaultyFail tr H b) (hagree : CertsAgree tr H b)
-    (hf : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ sp.n - 1)
     (hreset : IsReset tr H g a) (hab : a ≤ b)
     (hsnapshot : ∃ k, FirstCutAfter tr k (cutZ sp.toParams g) ∧ tr.time k ≤ b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartUpTo tr H (gbar g) b)
@@ -43,7 +42,7 @@ theorem resetPremisesUpTo_of_reset_at
     (hdeep : ∀ D, sp.deepDepth = some D →
       b ≤ cutZ sp.toParams g + 4 * D * sp.Δ ∨ HighSourceCover tr H g a b) :
     ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold := by
-  refine ⟨hβ, hrun, hpos, hfacts, hcf, hnc, hsvc, hawake, hfail, hagree, hf,
+  refine ⟨hβ, hrun, hpos, hfacts, hcf, hnc, hsvc, hawake, hfail, hagree,
     hreset, hab, hsnapshot, hcatch, noRestartUpTo_iff.mp hnr, fun s => ?_, hH, hdeep⟩
   have hδ : (sp.toParams.δt : Time) = sp.toParams.fg.δt := rfl
   rw [sp.slotTime_eq, sp.slotTime_eq]
