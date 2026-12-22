@@ -26,7 +26,7 @@ theorem participant_of_vote {sp : ACParams} {FGP : Type}
     y ∈ AC.voters {v | v ∈ (tr.state X r).pool s} := by
   have hΔ := sp.toParams.hΔ
   obtain ⟨ell, hc, he⟩ := hv
-  obtain ⟨hval, hslot, _, _⟩ := AC.castAt_specU hr.toU hy ⟨hc, he⟩
+  obtain ⟨hval, hslot, _, _⟩ := AC.castAt_spec hr hy ⟨hc, he⟩
   have hsk : sp.ts s ≤ tr.time k :=
     (AC.ts_le_iff_le_slot sp (hr.time_nonneg k) s).mpr (by omega)
   have ht : tr.time r = sp.ts s + 6 * sp.Δ := hu.2.2.1

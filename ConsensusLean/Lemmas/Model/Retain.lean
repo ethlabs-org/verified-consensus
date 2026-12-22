@@ -54,26 +54,14 @@ theorem keptAt_iff {e : Event V (protoOf F E).Object} :
 
 theorem retain_events : (rho.retain d).events = rho.events.filter (rho.keptAt d) := by rfl
 
-theorem retain_faultyAt (t : Time) : (rho.retain d).faultyAt t = rho.faultyAt d := by rfl
-
-theorem retain_horizon : (rho.retain d).horizon = rho.horizon := by rfl
-
 theorem retain_hash : (rho.retain d).hash = rho.hash := by rfl
-
-theorem retain_point : (rho.retain d).point = rho.point.retain d := by rfl
 
 /-- The retained run has constant faults. -/
 theorem retain_constant : (rho.retain d).point.ConstantFaults := fun _ => rfl
 
-theorem retain_inbox : (rho.retain d).inbox = rho.inbox := by rfl
-
 theorem retain_step : (rho.retain d).step = rho.step := by rfl
 
 theorem retain_initWorld : (rho.retain d).initWorld = rho.initWorld := by rfl
-
-theorem retain_tick : (rho.retain d).tick = rho.tick := by rfl
-
-theorem retain_deliver : (rho.retain d).deliver = rho.deliver := by rfl
 
 theorem mem_retain_events {e : Event V (protoOf F E).Object} :
     e ∈ (rho.retain d).events ↔ e ∈ rho.events ∧ e.node ∉ rho.faultyAt d := by

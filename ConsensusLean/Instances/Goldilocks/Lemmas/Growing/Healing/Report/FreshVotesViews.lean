@@ -65,12 +65,12 @@ theorem proposal_views_agree_before_at
   have hc' : AC.CastAt (tr.projAC.upTo (tr.time j)) y j elly e :=
     ⟨(Trace.upTo_callAt _).mpr ⟨le_rfl, hc.1⟩, hc.2⟩
   have hSr := hS.run.localRun
-  have hslot := (AC.castAt_specU hSr.toU hy hc').2.1.symm.trans hes
+  have hslot := (AC.castAt_spec hSr hy hc').2.1.symm.trans hes
   change sp.slot (tr.time j) = s + 1 at hslot
   have hlo : sp.ts (s + 1 : Nat) ≤ tr.time j :=
     (AC.ts_le_iff_le_slot sp hd _).2 (by rw [hslot])
   have hhigh : tr.time j ≤ sp.ts (s + 1 : Nat) + sp.Δ := by
-    have ht := AC.vote_time_leU hSr.toU hy ⟨elly, hc'⟩
+    have ht := AC.vote_time_le hSr hy ⟨elly, hc'⟩
     change tr.time j ≤ sp.ts (sp.slot (tr.time j)) + sp.Δ at ht
     rwa [hslot] at ht
   have hz' := hrun.antitone hhigh hz
@@ -97,13 +97,13 @@ theorem proposal_views_agree_before_at
     hdeadline
     (by linarith only [hm, hΔ]) (hti ▸ hlo) le_rfl
   · intro B hB _ hstamp hFB
-    rw [AC.readPoint_blockStamp_eqU hSr.toU hy hc'] at hstamp
+    rw [AC.readPoint_blockStamp_eq hSr hy hc'] at hstamp
     rcases Healing.stamp_origin hSr hy j elly hc'.1 B hB with
         hg | ⟨q, hqj, ellq, hq, hBq, hsq⟩
     · have hcp' : (tr.projAC.upTo (tr.time ip)).CallAt z ip ellp :=
         (Trace.upTo_callAt _).mpr ⟨le_rfl, hp.1⟩
-      obtain ⟨G, hGU, hGr, hGp⟩ := AC.genesis_mem_of_callU sp
-        (Compose.Growing.acRun_upTo hrun hnc (hrun.time_nonneg ip)).localRun.toU hzip ip ellp hcp'
+      obtain ⟨G, hGU, hGr, hGp⟩ := AC.genesis_mem_of_call sp
+        (Compose.Growing.acRun_upTo hrun hnc (hrun.time_nonneg ip)).localRun hzip ip ellp hcp'
       obtain rfl : B = G :=
         (Consensus.Goldilocks.Growing.LocalRun.coherent hrun.toLocalRun hnc).1 (hPhiY.2 hB)
         (Compose.Growing.upTo_subset hrun (hrun.time_nonneg ip) hGU) (hg.trans hGr.symm)

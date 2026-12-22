@@ -361,13 +361,12 @@ theorem handover_live_lock_label_at {T : Time} {r σ : Nat}
     rw [hr, Healing.cleanLabel_eq] at hrσ
     push_cast
     omega
-  have hwf := AC.castAt_readPoint_locksWFU (hr := (acRun_upTo hrun hnc hd).localRun.toU)
+  have hwf := AC.castAt_readPoint_locksWF (hr := (acRun_upTo hrun hnc hd).localRun)
     hrun.vstart hy (AC.upTo_castAt.mpr ⟨le_rfl, hc⟩)
   intro l hl
   rw [hr]
   exact Healing.drain_live_locks (a := a) hwf hdrain l hl
 
 end Consensus.Goldilocks.Compose.Growing
-
 
 end

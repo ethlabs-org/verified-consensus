@@ -4,6 +4,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Restart
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -91,29 +92,15 @@ theorem mem_tryVote_of_keep_view (self : Fin sp.n) {A : ACState sp.n} (hl : l �
     (hu : (sp.slot t : Int) - 1 ≤ l.slot ∨
       unlockTarget sp Φ (mergedVoteView sp A Φ (sp.slot t)) ((sp.slot t : Int) - 1) B = B) :
     l ∈ (tryVote sp self A Φ t).1.locks := by
-  unfold tryVote
-  dsimp only
-  split
-  · exact hl
-  split
-  · split
+  have hp {L} (hL : L = unlock sp A.locks Φ t ((sp.slot t : Int) - 1)
+      (mergedVoteView sp A Φ (sp.slot t))) : l ∈ (votePoint sp L A (sp.slot t)).locks := by
+    rw [votePoint_locks]
+    split
+    · exact hL ▸ mem_unlock_of_keep hl hk hB hBr hva hu
     · exact hl
-    by_cases hm : A.mayVote (sp.slot t) = true
-    · simp only [hm, ite_true]
-      refine mem_optimisticConfirmation_of_keep ?_ hk hB hBr hva
-      rw [admitVote_locks_eq]
-      exact mem_unlock_of_keep hl hk hB hBr hva hu
-    · simp only [hm, Bool.false_eq_true, ite_false]
-      exact mem_unlock_of_keep hl hk hB hBr hva hu
-  split
-  · exact hl
-  by_cases hm : A.mayVote (sp.slot t) = true
-  · simp only [hm, ite_true]
-    refine mem_optimisticConfirmation_of_keep ?_ hk hB hBr hva
-    rw [admitVote_locks_eq]
-    exact hl
-  · simp only [hm, Bool.false_eq_true, ite_false]
-    exact hl
+  exact tryVote_ind (P := fun r => l ∈ r.1.locks) hl (fun _ hL _ _ => hp hL)
+    fun _ hL _ _ => mem_optimisticConfirmation_of_keep
+      (by rw [admitVote_locks_eq]; exact hp hL) hk hB hBr hva
 
 /-- `ac_on_message` keeps such a lock (the view of the state after the admission). -/
 theorem mem_acOnMessage_of_keep_view (self : Fin sp.n) {A : ACState sp.n} (v : Vote sp.n)

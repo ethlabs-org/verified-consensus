@@ -44,14 +44,6 @@ theorem recordOwn_of_forwarding (L : Local ep p) {o : Wire.Object p.n} (hw : Wir
   unfold recordOwn
   rw [ingest_of_forwarding _ ds hw]
 
-/-- An object whose message is not a forwarding body is no forwarding wrapper. -/
-theorem not_forwarding_of_msg {o : Wire.Object p.n}
-    (hf : ∀ t, o.msg ≠ .data (.forward t)) (hm : ∀ t m, o.msg ≠ .data (.messageForward t m)) :
-    ¬ Wire.Forwarding o := by
-  rintro ⟨t, h | ⟨m, h⟩⟩
-  · exact hf t h
-  · exact hm t m h
-
 /-- An object that is neither a HEAD or PTC ballot nor an item is not of a future slot. -/
 theorem not_futureSlot_of_msg (L : Local ep p) {o : Wire.Object p.n}
     (hh : ∀ v, o.msg ≠ .data (.ac (.head v))) (hp : ∀ v, o.msg ≠ .data (.ac (.ptc v)))
@@ -76,15 +68,6 @@ theorem not_futureSlot_head (L : Local ep p) {o : Wire.Object p.n} {v : HeadVote
   rintro (⟨w, hw, hs⟩ | ⟨w, hw, -⟩ | ⟨j, hj, -⟩)
   · rw [hm] at hw; cases hw; exact absurd h (Nat.not_le.2 hs)
   · rw [hm] at hw; cases hw
-  · rw [hm] at hj; cases hj
-
-/-- A PTC ballot of the current or an earlier slot is not of a future slot. -/
-theorem not_futureSlot_ptc (L : Local ep p) {o : Wire.Object p.n} {v : PtcVote p.n}
-    (hm : o.msg = .data (.ac (.ptc v))) (h : v.slot ≤ (params L).slot L.time) :
-    ¬ futureSlot L o := by
-  rintro (⟨w, hw, -⟩ | ⟨w, hw, hs⟩ | ⟨j, hj, -⟩)
-  · rw [hm] at hw; cases hw
-  · rw [hm] at hw; cases hw; exact absurd h (Nat.not_le.2 hs)
   · rw [hm] at hj; cases hj
 
 end Consensus.EpbsGoldilocks.Family

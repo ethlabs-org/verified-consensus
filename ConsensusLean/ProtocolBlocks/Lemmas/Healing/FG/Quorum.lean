@@ -5,9 +5,9 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Records
 import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
 
-/-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
-* `Healing/Retention/Quorum.lean`
--/
+/-! The prefix-local quorum-free core at one reachable FG store (`entry_kept`,
+`J_compatible_of_rows`) and the store-level `h_j` bounds of held blocks (`hj_lt_h`,
+`J_entry_of_reachable`, `J_height_le`). The Goldilocks proofs use these declarations directly. -/
 
 public section
 

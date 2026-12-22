@@ -5,7 +5,10 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ReadPoint
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockKeepStep
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Restart
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Chain
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
 
 public section
 
@@ -21,8 +24,6 @@ and `add_locks` writes only expiries in `[s + 2, s + k]`: `fastExpiry` (`le_fast
 gives "live ⇒ recent" (`LocksWF.slot_le_of_live`), the floor half a fresh fast lock's two slots. -/
 
 namespace Consensus.Goldilocks.AC
-
-variable {wm : AC.WriteMode}
 
 variable {FGP : Type} {sp : ACParams}
 
@@ -95,14 +96,6 @@ theorem LocksWF.unlock {L : Set Lock} (h : LocksWF sp L) (Φ : Frm sp.n FGP) (t 
   have := h.liveLocks Φ t l hl
   split_ifs <;> exact this
 
-/-- Locks related by the unlock relation keep `LocksWF`: a moved lock keeps its slot and expiry. -/
-theorem LocksWF.unlockRel {L L' : Set Lock} (h : LocksWF sp L) {Φ : Frm sp.n FGP} {t : Time}
-    {s : Int} {V : View sp.n} (hL : UnlockRel sp L Φ t s V L') : LocksWF sp L' := by
-  intro l' hl'
-  obtain ⟨l, hl, -, -, -, -, hs, -, he, -, -⟩ := hL l' hl'
-  rw [hs, he]
-  exact h l hl
-
 /-- `add_locks` keeps `LocksWF` when every new lock of slot `s` has an expiry in
 `[s + 2, s + k]`. -/
 theorem LocksWF.addLocks {L : Set Lock} (h : LocksWF sp L) (Φ : Frm sp.n FGP) (t : Time)
@@ -126,80 +119,77 @@ theorem LocksWF.optimisticConfirmation {A : ACState sp.n} (h : LocksWF sp A.lock
     exact ⟨le_fastExpiry sp _ Φ t _ (fun l hl => h.cap hl) le_rfl,
       fastExpiry_le sp _ Φ t _⟩
 
-/-- The confirmation update at the write mode `wm` keeps `LocksWF`: its fast lock on `D` has
+/-- The confirmation update keeps `LocksWF`: its fast lock on `D` has
 expiry `s + k` when the path has a slow-test block (B′) and `fastExpiry` otherwise, its slow
 lock `s + k`. -/
-theorem LocksWF.updateConfirmationM {A : ACState sp.n} (h : LocksWF sp A.locks)
+theorem LocksWF.updateConfirmation {A : ACState sp.n} (h : LocksWF sp A.locks)
     (Φ : Frm sp.n FGP) (t : Time) (s : Nat) (hs : s ≤ sp.slot t) :
-    LocksWF sp (AC.updateConfirmationM sp wm A Φ t s).locks := by
+    LocksWF sp (AC.updateConfirmation sp A Φ t s).locks := by
   have hk := sp.two_le_k
   rcases hC : getConfirmation sp A Φ s with _ | C
-  · rw [updateConfirmationM_locks_of_none hC]
+  · rw [updateConfirmation_locks_of_none hC]
     exact h
-  · rw [updateConfirmationM_locks_of_some hC]
+  · rw [updateConfirmation_locks_of_some hC]
     refine h.addLocks Φ t s fun p hp => ?_
-    rcases mem_newLocksM.1 hp with ⟨-, B, -, rfl⟩ | ⟨B, -, rfl⟩
+    rcases mem_newLocks.1 hp with ⟨B, -, rfl⟩ | ⟨B, -, rfl⟩
     · exact ⟨le_fastExpiry sp _ Φ t s (fun l hl => h.cap hl) hs, fastExpiry_le sp _ Φ t s⟩
     · dsimp only; omega
 
-/-- `try_vote` with the unlock given keeps `LocksWF`, in its post-state and in its emissions' read
+/-- `try_vote` keeps `LocksWF`, in its post-state and in its emissions' read
 points. -/
-theorem LocksWF.tryVoteWith
-    {L : Set Lock} {A : ACState sp.n} (h : LocksWF sp A.locks) (x : Fin sp.n)
-    (Φ : Frm sp.n FGP) (t : Time)
-    (hL : UnlockRel sp A.locks Φ t ((sp.slot t : Int) - 1) (mergedVoteView sp A Φ (sp.slot t)) L) :
-    LocksWF sp (AC.tryVoteWithM sp wm x L A Φ t).1.locks ∧
-      ∀ e ∈ (AC.tryVoteWithM sp wm x L A Φ t).2, LocksWF sp e.readPoint.locks := by
-  have hu : LocksWF sp (if 0 < sp.slot t then L else A.locks) := by
+theorem LocksWF.tryVote {A : ACState sp.n} (h : LocksWF sp A.locks) (x : Fin sp.n)
+    (Φ : Frm sp.n FGP) (t : Time) :
+    LocksWF sp (AC.tryVote sp x A Φ t).1.locks ∧
+      ∀ e ∈ (AC.tryVote sp x A Φ t).2, LocksWF sp e.readPoint.locks := by
+  have hp {L} (hL : L = voteUnlock sp A Φ t) :
+      LocksWF sp (votePoint sp L A (sp.slot t)).locks := by
+    rw [votePoint_locks]
     split_ifs
-    · exact h.unlockRel hL
+    · exact hL ▸ h.unlock Φ t _ _
     · exact h
-  refine ⟨?_, fun e he => by rw [tryVote_readPoint_locks_eqWith he]; exact hu⟩
-  unfold AC.tryVoteWithM AC.tryVoteWith
-  dsimp only
-  split_ifs <;> first
-    | exact h
-    | exact h.unlockRel hL
-    | (apply LocksWF.optimisticConfirmation; rw [admitVote_locks_eq]; exact h.unlockRel hL)
-    | (apply LocksWF.optimisticConfirmation; rw [admitVote_locks_eq]; exact h)
+  refine tryVote_ind (P := fun r => LocksWF sp r.1.locks ∧ ∀ e ∈ r.2, LocksWF sp e.readPoint.locks)
+    ⟨h, by simp⟩ (fun _ hL _ _ => ⟨hp hL, by simp⟩) fun _ hL _ _ =>
+    ⟨LocksWF.optimisticConfirmation (by rw [admitVote_locks_eq]; exact hp hL) _ _, fun e he => ?_⟩
+  rw [List.mem_singleton.1 he, ownVote_readPoint]
+  exact hp hL
 
-/-- **One AC call with the unlock given keeps `LocksWF`**, in its post-state and in every
+/-- **One AC call keeps `LocksWF`**, in its post-state and in every
 emission's read point (a well-formed frame and `t ≥ 0` for the restart). -/
-theorem LocksWF.stepWith
-    {L : Set Lock} {A : ACState sp.n} (h : LocksWF sp A.locks)
+theorem LocksWF.step {A : ACState sp.n} (h : LocksWF sp A.locks)
     (x : Fin sp.n) {Φ : Frm sp.n FGP} {t : Time} (hΦ : FrameOK Φ) (ht : 0 ≤ t)
-    (c : (goldilocksAC sp FGP).Call)
-    (hL : UnlockRel sp (callInputM sp wm A Φ t c).locks Φ t ((sp.slot t : Int) - 1)
-      (callViewM sp wm A Φ t c) L) :
-    LocksWF sp (stepWithM sp wm x L A Φ t c).1.locks ∧
-      ∀ e ∈ (stepWithM sp wm x L A Φ t c).2, LocksWF sp e.readPoint.locks := by
+    (c : (goldilocksAC sp FGP).Call) :
+    LocksWF sp ((goldilocksAC sp FGP).step x A Φ t c).1.locks ∧
+      ∀ e ∈ ((goldilocksAC sp FGP).step x A Φ t c).2, LocksWF sp e.readPoint.locks := by
   have hopt : ∀ {A' : ACState sp.n}, A'.locks = A.locks →
       LocksWF sp (AC.optimisticConfirmation sp A' Φ t).locks := fun hA =>
     LocksWF.optimisticConfirmation (hA ▸ h) Φ t
   cases c with
   | tick =>
-    change LocksWF sp (acOnTickWithM sp wm x L A Φ t).1.locks ∧
-      ∀ e ∈ (acOnTickWithM sp wm x L A Φ t).2, LocksWF sp e.readPoint.locks
-    have hv := h.tryVoteWith (wm := wm) x Φ t hL
-    unfold acOnTickWithM
+    change LocksWF sp (acOnTick sp x A Φ t).1.locks ∧
+      ∀ e ∈ (acOnTick sp x A Φ t).2, LocksWF sp e.readPoint.locks
+    have hv := h.tryVote x Φ t
+    unfold acOnTick
     dsimp only
     split_ifs <;> simp only [List.not_mem_nil, false_imp_iff, imp_true_iff, and_true] <;>
       first
-      | exact ⟨hv.1.updateConfirmationM Φ t _ (Nat.sub_le _ _), hv.2⟩
+      | exact ⟨hv.1.updateConfirmation Φ t _ (Nat.sub_le _ _), hv.2⟩
       | exact hv
-      | exact h.updateConfirmationM Φ t _ (Nat.sub_le _ _)
+      | exact h.updateConfirmation Φ t _ (Nat.sub_le _ _)
       | exact h
   | proposal =>
-    exact ⟨h, fun e he => by simp at he⟩
+    refine ⟨?_, fun e he => absurd he List.not_mem_nil⟩
+    change LocksWF sp (acProposal sp A Φ t).1.locks
+    rw [acProposal_state]
+    exact h
   | toFG =>
-    refine ⟨?_, fun e he => by simp at he⟩
+    refine ⟨?_, fun e he => absurd he List.not_mem_nil⟩
     change LocksWF sp (acToFG sp A Φ t).1.locks
     rw [acToFG_locks_eq]
     exact h
   | message v =>
-    exact (hopt (admitVote_locks_eq A t v)).tryVoteWith (wm := wm) x Φ t hL
+    exact (hopt (admitVote_locks_eq A t v)).tryVote x Φ t
   | block B =>
-    exact (hopt (blockReceipt_locks A t B)).tryVoteWith (wm := wm) x Φ t hL
+    exact (hopt (blockReceipt_locks A t B)).tryVote x Φ t
   | restart =>
     obtain ⟨he, hl, -⟩ := (restart_state sp) FGP x A Φ t hΦ ht
     change LocksWF sp (acRestart sp x A Φ t).1.locks ∧
@@ -213,9 +203,9 @@ theorem LocksWF.stepWith
 variable {H : Set (Fin sp.n)} {U : Set (Blk sp.n FGP)}
   {tr : GTrace sp FGP}
 
-/-- `locksWF_state` with the unlock given. -/
-theorem locksWF_stateU
-    {ini} {u : Nat → Set Lock} (hr : ACLocalRunU wm u H U tr ini)
+/-- **`LocksWF` at every honest state** of an AC trace. -/
+theorem locksWF_state
+    {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
     (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {y : Fin sp.n}
     (hy : y ∈ H) (i : Nat) : LocksWF sp (tr.state y i).locks := by
   induction i with
@@ -230,40 +220,24 @@ theorem locksWF_stateU
       have hcall : tr.CallAt y i ℓ := ⟨hc.1, hℓ⟩
       have hx := hr.exec i ℓ hℓ (hc.1 ▸ hy)
       rw [hc.1] at hx
-      have hΦ := (frameIn_of_callAtU hr hy hcall).1
-      have := (ih.stepWith y hΦ (hr.time_nonneg i) ℓ.call (hr.lawfulAt hy hcall hΦ)).1
+      have hΦ := (frameIn_of_callAt hr hy hcall).1
+      have := (ih.step y hΦ (hr.time_nonneg i) ℓ.call).1
       rw [hx] at this
       exact this
     · exact ih
-
-/-- **`LocksWF` at every honest state** of an AC trace. -/
-theorem locksWF_state {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
-    (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {y : Fin sp.n}
-    (hy : y ∈ H) (i : Nat) : LocksWF sp (tr.state y i).locks :=
-  locksWF_stateU (hr := hr.toU) hini (y := y) (hy := hy) (i := i)
-
-/-- `castAt_readPoint_locksWF` with the unlock given. -/
-theorem castAt_readPoint_locksWFU
-    {ini} {u : Nat → Set Lock} (hr : ACLocalRunU wm u H U tr ini)
-    (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
-      {ℓ : ACLabel (goldilocksAC sp FGP)}
-    {e : Em sp FGP} (hc : CastAt tr y i ℓ e) : LocksWF sp e.readPoint.locks := by
-  obtain ⟨hc, he⟩ := hc
-  have hx := hr.exec i ℓ hc.2 (hc.1 ▸ hy)
-  rw [hc.1] at hx
-  have hΦ := (frameIn_of_callAtU hr hy hc).1
-  have := ((locksWF_stateU hr hini hy i).stepWith y hΦ (hr.time_nonneg i) ℓ.call
-    (hr.lawfulAt hy hc hΦ)).2
-  rw [hx] at this
-  exact this e he
 
 /-- **`LocksWF` at the read point of an honest cast.** -/
 theorem castAt_readPoint_locksWF {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
     (hini : ∀ y, VoteStart sp.genesisRoot (ini y))
     {y : Fin sp.n} (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)}
-    {e : Em sp FGP} (hc : CastAt tr y i ℓ e) : LocksWF sp e.readPoint.locks :=
-  castAt_readPoint_locksWFU (hr := hr.toU) hini (y := y) (hy := hy)
-    (i := i) (ℓ := ℓ) (e := e) (hc := hc)
+    {e : Em sp FGP} (hc : CastAt tr y i ℓ e) : LocksWF sp e.readPoint.locks := by
+  obtain ⟨hc, he⟩ := hc
+  have hx := hr.exec i ℓ hc.2 (hc.1 ▸ hy)
+  rw [hc.1] at hx
+  have hΦ := (frameIn_of_callAt hr hy hc).1
+  have := ((locksWF_state hr hini hy i).step y hΦ (hr.time_nonneg i) ℓ.call).2
+  rw [hx] at this
+  exact this e he
 
 end Consensus.Goldilocks.AC
 

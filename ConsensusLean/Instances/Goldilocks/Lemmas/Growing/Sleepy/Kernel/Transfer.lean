@@ -31,7 +31,7 @@ theorem vote_cut_lt
     tr.time j < sp.ts ((s + 1 : Nat) : Int) ∧ j < i := by
   obtain ⟨hx, ℓ, hc⟩ := hVoteAt_iff.mp hv
   have hr := hac.upTo (hac.localRun.time_nonneg j)
-  have h := (AC.castAt_specU hr.localRun.toU hx
+  have h := (AC.castAt_spec hr.localRun hx
     (AC.upTo_castAt.mpr ⟨le_rfl, hc⟩)).2.1
   rw [hes] at h
   change s = sp.slot (tr.time j) at h
@@ -63,7 +63,7 @@ theorem vote_extends_of_counted_batch_at
   have hd := hac.localRun.time_nonneg i
   have hr := hac.upTo hd
   have hc' := AC.upTo_castAt.mpr (And.intro le_rfl hc)
-  have hsl := (AC.castAt_specU hr.localRun.toU hy hc').2.1
+  have hsl := (AC.castAt_spec hr.localRun hy hc').2.1
   have hti : sp.ts ((s + 1 : Nat) : Int) ≤ tr.time i := by
     rw [hs] at hsl
     change s + 1 = sp.slot (tr.time i) at hsl
@@ -84,9 +84,9 @@ theorem vote_extends_of_counted_batch_at
     (fun x hx j e' hv hes => hall x hx j e' (hvote x j e' (hSXH hx) hv) hes)
     ?_ hcount ?_ hlocks
   · rintro w ⟨v, hv, rfl⟩
-    have hvs := AC.merged_vote_slotU hr.localRun.toU hr.vstart hy hc' v hv
+    have hvs := AC.merged_vote_slot hr.localRun hr.vstart hy hc' v hv
     by_cases hw : v.val ∈ H (tr.time i)
-    · obtain ⟨j, _, e', hv', he'⟩ := AC.honest_merged_voteU hr.toU hy hc' hv hw
+    · obtain ⟨j, _, e', hv', he'⟩ := AC.honest_merged_vote hr hy hc' hv hw
       exact hW _ j e' (hvote _ j e' hw hv') hw (he' ▸ hvs)
     · exact hWc ⟨hvs ▸ hTK y i ℓ e hy hc s v hv, hw⟩
   · refine ⟨⟨hcarry.awake, le_rfl⟩, hcarry.joined, ?_, ?_⟩
@@ -139,7 +139,7 @@ theorem vote_extends_of_batch_at
     AC.VoteExtends (tr.HonestBlocksAt H) e.msg B := by
   have hr := hac.upTo (run.time_nonneg i)
   have hc' := AC.upTo_castAt.mpr (And.intro le_rfl hc)
-  have hsl := (AC.castAt_specU hr.localRun.toU hy hc').2.1
+  have hsl := (AC.castAt_spec hr.localRun hy hc').2.1
   have hti : sp.ts ((s + 1 : Nat) : Int) ≤ tr.time i := by
     rw [hs] at hsl
     change s + 1 = sp.slot (tr.time i) at hsl

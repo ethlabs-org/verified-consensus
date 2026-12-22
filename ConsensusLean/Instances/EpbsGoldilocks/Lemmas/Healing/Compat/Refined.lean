@@ -191,14 +191,6 @@ theorem countedBefore_of_refined (hv : (epbsSystem ep V).Valid r)
     (honest_inj hv hnc) hR (i := l.target.status) (y := a.target) (by rw [hRr]; exact hext)
   exact ⟨a, j, hj, ha, has, ballotAbove_iff.mpr ⟨R, hR, hRr, T, hT, hTr, hRT⟩⟩
 
-theorem sameSlotComparable_of_refined (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {Q : Lock → Nat → Prop}
-    (hC : RefinedCountedBefore r Q) (h : RefinedSameSlot r Q) (z : Time) :
-    SameSlotComparable r Q z :=
-  sameSlotComparable_iff.mpr fun l₁ n₁ l₂ n₂ h₁ h₂ hs _ =>
-    rootsComparable_of_nodesComparable hv hnc (hC l₁ n₁ h₁).1 (hC l₂ n₂ h₂).1
-      (h l₁ n₁ l₂ n₂ h₁ h₂ hs)
-
 /-! ### PENDING sources from beacon ancestry -/
 
 /-- A beacon chain of honest blocks, each binding a status to its parent, is a refined chain
@@ -234,104 +226,6 @@ theorem runExtends_pending_of_anc (hCB : HonestChildBinds r) {R T : Beacon (Fint
   | empty => exact .single ⟨T, hT, rfl, Or.inl ⟨rfl, rfl, by simp⟩⟩
 
 /-! ### Sources are comparable -/
-
-/-- **Effective sources are comparable at the refined level.** The beacon inputs of
-`ballotAbove_of_joint` (with `CountedBefore` and `SameSlotComparable` derived from their refined
-forms) and the refined inputs give, for two sources of `Q`, refined comparability of their
-targets. -/
-theorem nodesComparable_of_sources (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {Q : Lock → Nat → Prop}
-    (hC : RefinedCountedBefore r Q) (hS : RefinedSameSlot r Q)
-    (hQg : ∀ l n, Q l n → g ≤ 4 * r.1.ΔAC * l.slot)
-    (hA : AttSourcedByLock r Q (resetHeight r g)) (hCH : CountedHonest r Q)
-    (hRR : ResolvedRelay r g z)
-    (hLS : LockLineSampled r g z Q)
-    (hQh : ∀ l n, Q l n → HighAt r (resetHeight r g) l.target.root)
-    (hK : LockCarryStep r (resetHeight r g) z Q)
-    (hQz : ∀ l n, Q l n → n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z)
-    (hSt : StatusCarried r Q z) :
-    ∀ L n L' n', Q L n → Q L' n' → NodesComparable r L.target L'.target := by
-  have hCB := honestChildBinds hv hnc
-  have carry := ballotAbove_of_joint hv hnc hD (countedBefore_of_refined hv hnc hC) hQg
-    (sameSlotComparable_of_refined hv hnc hC hS z) hA hCH hRR hLS hQh hK
-  -- the earlier source is below a counted ballot of the later one
-  have lower : ∀ L n L' n', Q L n → Q L' n' → L.slot < L'.slot →
-      NodesComparable r L.target L'.target := by
-    intro L n L' n' hL hL' hlt
-    obtain ⟨-, c, j, hjn, hc, hcs, hL'c⟩ := hC L' n' hL'
-    have hjz : r.2.cutTime (j + 1) ≤ z := by
-      obtain ⟨hn', hz⟩ := hQz L' n' hL'
-      exact le_trans (((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono
-        (j + 1) n' hjn hn') hz
-    have hab := carry L n hL c j hc hjz (hcs ▸ hlt)
-    have hLc : RunExtends r L.target c.target := by
-      by_cases hp : L.target.status = .pending
-      · obtain ⟨R, hR, hRr, T, -, hTr, hRT⟩ := ballotAbove_iff.mp hab
-        have h := runExtends_pending_of_anc hCB hR hRT c.target.status
-        rwa [hRr, hTr, ← hp] at h
-      · exact hSt L n L' n' hL hL' hlt hp c j hc hjz hcs hL'c hab
-    exact nodesComparable_of_common hv hnc hLc hL'c
-  intro L n L' n' hL hL'
-  rcases lt_trichotomy L.slot L'.slot with hlt | heq | hgt
-  · exact lower L n L' n' hL hL' hlt
-  · exact hS L n L' n' hL hL' heq
-  · exact (lower L' n' L n hL' hL hgt).symm
-
-/-- A node below an effective source of `Q`: the source clipped at a reader to a refined
-ancestor (`AC.live`, the `⟨F, PENDING⟩` fallback), or the source itself. -/
-def RefinedSourceOf (r : (epbsSystem ep V).Run) (Q : Lock → Nat → Prop) (x : Node) : Prop :=
-  ∃ l n, Q l n ∧ RunExtends r x l.target
-
-theorem refinedSourceOf_iff {Q : Lock → Nat → Prop} {x : Node} :
-    RefinedSourceOf r Q x ↔ ∃ l n, Q l n ∧ RunExtends r x l.target := Iff.rfl
-
-/-- **The consumer form** (HealthyReadPoint.healed, Milestones/Statements/Healing.lean:103-109):
-two nodes below effective sources are comparable in the honest refined tree. Ancestors of two
-comparable nodes are both below the larger one. -/
-theorem runExtends_total_of_sources (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {Q : Lock → Nat → Prop}
-    (hC : RefinedCountedBefore r Q) (hS : RefinedSameSlot r Q)
-    (hQg : ∀ l n, Q l n → g ≤ 4 * r.1.ΔAC * l.slot)
-    (hA : AttSourcedByLock r Q (resetHeight r g)) (hCH : CountedHonest r Q)
-    (hRR : ResolvedRelay r g z)
-    (hLS : LockLineSampled r g z Q)
-    (hQh : ∀ l n, Q l n → HighAt r (resetHeight r g) l.target.root)
-    (hK : LockCarryStep r (resetHeight r g) z Q)
-    (hQz : ∀ l n, Q l n → n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z)
-    (hSt : StatusCarried r Q z) {a b : Node}
-    (ha : RefinedSourceOf r Q a) (hb : RefinedSourceOf r Q b) :
-    RunExtends r a b ∨ RunExtends r b a := by
-  obtain ⟨L, n, hL, haL⟩ := ha
-  obtain ⟨L', n', hL', hbL'⟩ := hb
-  rcases nodesComparable_of_sources hv hnc hD hC hS hQg hA hCH hRR hLS hQh hK hQz
-    hSt L n L' n' hL hL'
-    with h | h
-  · exact nodesComparable_of_common hv hnc (runExtends_trans haL h) hbL'
-  · exact nodesComparable_of_common hv hnc haL (runExtends_trans hbL' h)
-
-/-- The common-descendant form of `runExtends_total_of_sources`. -/
-theorem exists_common_of_sources (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {Q : Lock → Nat → Prop}
-    (hC : RefinedCountedBefore r Q) (hS : RefinedSameSlot r Q)
-    (hQg : ∀ l n, Q l n → g ≤ 4 * r.1.ΔAC * l.slot)
-    (hA : AttSourcedByLock r Q (resetHeight r g)) (hCH : CountedHonest r Q)
-    (hRR : ResolvedRelay r g z)
-    (hLS : LockLineSampled r g z Q)
-    (hQh : ∀ l n, Q l n → HighAt r (resetHeight r g) l.target.root)
-    (hK : LockCarryStep r (resetHeight r g) z Q)
-    (hQz : ∀ l n, Q l n → n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z)
-    (hSt : StatusCarried r Q z) {a b : Node}
-    (ha : RefinedSourceOf r Q a) (hb : RefinedSourceOf r Q b) :
-    ∃ d, RunExtends r a d ∧ RunExtends r b d := by
-  have hrefl : ∀ {x y : Node}, RunExtends r x y → RunExtends r y y :=
-    fun ⟨B, hB, _⟩ => ⟨B, hB, .refl⟩
-  rcases runExtends_total_of_sources hv hnc hD hC hS hQg hA hCH hRR hLS hQh hK hQz
-    hSt ha hb with h | h
-  · exact ⟨b, h, hrefl h⟩
-  · exact ⟨a, hrefl h, h⟩
 
 end Consensus.EpbsGoldilocks
 

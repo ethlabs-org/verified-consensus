@@ -94,7 +94,7 @@ theorem vote_anchor_cases_of
     · exact Or.inl h
     · exact Or.inr ⟨h, haP⟩
   · have haQ := hlocks l hl hls
-      (hlive.trans ((AC.castAt_readPoint_locksWFU (hr := hr.localRun.toU) hr.vstart hy
+      (hlive.trans ((AC.castAt_readPoint_locksWF (hr := hr.localRun) hr.vstart hy
         hc').cap hl)) B hB hBr
     rcases Anc.total hU haQ hDQ with h | h
     · exact Or.inl h

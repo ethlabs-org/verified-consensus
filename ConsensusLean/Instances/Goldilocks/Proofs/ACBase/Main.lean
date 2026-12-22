@@ -16,12 +16,14 @@ theorem acBaseAt (sp : ACParams) : ACBaseAt sp where
   slotArithmetic := slot_arithmetic sp
   lockExpiry := lock_expiry sp
   joinedFrom := joined_from sp
-  joinedAwake := joined_awake sp
-  poolCap := pool_cap sp
+  joinedAwake := fun FGP H U tr h => joined_awake sp FGP H U tr h
+  poolCap := fun FGP self U hU A Φ t₀ h =>
+    pool_cap sp FGP self U hU (voteStart_initial _) A Φ t₀ h
   admissionSlots := admission_slots sp
   stampStable := stamp_stable sp
   blockAddsOnlyOwnVote := block_adds_only_own_vote sp
-  stampParent := stamp_parent sp
+  stampParent := fun FGP self U hU A Φ t₀ h =>
+    stamp_parent sp FGP self U hU (voteStart_initial _) A Φ t₀ h
   resolutionStable := resolution_stable sp
   supportInTree := support_in_tree sp
   supportersAntitone := supporters_antitone sp
@@ -38,7 +40,7 @@ theorem acBaseAt (sp : ACParams) : ACBaseAt sp where
   interfaceRequirements := interface_requirements sp
   restartState := restart_state sp
   joinedKeepsVotes := joined_keeps_votes sp
-  oneVotePerSlot := one_vote_per_slot sp
+  oneVotePerSlot := fun FGP H U tr h => one_vote_per_slot sp FGP H U tr h
   proposalPayloadValid := proposal_payload_valid sp
 
 /-- **ACBase.** -/

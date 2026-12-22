@@ -89,13 +89,13 @@ theorem old_child_ineligible_before {sp : ACParams}
         rw [hti, hts]
         linarith only [start, hΔ]
       refine relay_mem_window_before hr window caught hy hp hBU hc hib hcatchi hrsp ?_ hFB
-      rcases frame_anc_acceptedU hr.toU hy j ℓy hcy.1 B hB.1.1 B .refl with hg | ⟨kx, _, hA⟩
+      rcases frame_anc_accepted hr hy j ℓy hcy.1 B hB.1.1 B .refl with hg | ⟨kx, _, hA⟩
       · exact Or.inl hg
       by_cases hg : B.root = sp.genesisRoot
       · exact Or.inl hg
       refine Or.inr ⟨kx, hA, ?_⟩
       have hge := blockStamp_ge_of_accept hr hy hA hg (j + 1) (by omega)
-      rw [Trace.state_succ_of_call _ hcy.1, ← AC.readPoint_blockStamp_eqU hr.toU hy hcy] at hge
+      rw [Trace.state_succ_of_call _ hcy.1, ← AC.readPoint_blockStamp_eq hr hy hcy] at hge
       have hlt := AC.etime_of_lt_of.1 (lt_of_le_of_lt hge hfz)
       have hfr : AC.freeze sp (s' + 1) = sp.ts (s' : Int) + 3 * sp.Δ := by
         simp only [AC.freeze, hcast]
@@ -115,7 +115,7 @@ theorem old_child_ineligible_before {sp : ACParams}
   rw [hcast] at hsup ⊢
   exact Healing.old_child_ineligible_of_views (ti := tr.time i) (s := s') hΦp hd
     (by rw [hti]; exact AC.slot_of_mem sp _ le_rfl ((AC.ts_lt_iff sp).2 (by push_cast; omega)))
-    heq hvot hsup ((AC.castAt_specU hr.toU hy hcy).2.1.symm.trans hes)
+    heq hvot hsup ((AC.castAt_spec hr hy hcy).2.1.symm.trans hes)
     hQy hBv hB.1.1 hBQ hBs
 
 end Consensus.Goldilocks.Compose.ServiceKernel

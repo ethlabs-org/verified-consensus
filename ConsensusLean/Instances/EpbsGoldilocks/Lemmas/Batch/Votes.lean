@@ -3,7 +3,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGAttObj
 import ConsensusLean.Lemmas.Model.Credentials
 import ConsensusLean.Lemmas.Model.SysLog
-import ConsensusLean.ProtocolBlocks.Lemmas.AC.Core.BatchMajority
+import Mathlib.Data.Finset.Card
+import ConsensusLean.Init
 
 /-! # Signers in a healthy HEAD batch -/
 
@@ -37,41 +38,6 @@ theorem participants_subset_seats {r : (epbsSystem ep V).Run} (hv : r.2.Executio
   rw [hm] at hb
   cases hb
   rfl
-
-/-- A non-equivocating supported signer counts as a direct positive; the same signed
-target contributes to actual support once its root is in the receiving frame. -/
-theorem batch_majority {n : Nat} {Φ : Frame n} {D : Declaration n Node} {x : Node}
-    {seats faults : Finset (Fin n)} (hParticipants : D.participants ⊆ seats)
-    (hVotes : ∀ k ∈ seats \ faults, ∃ a ∈ D.held, a.signer = k ∧ a ∈ D.support ∧
-      Extends Φ x a.target ∧ (∃ B ∈ Φ.tree, B.root = a.target.root) ∧
-      ∀ b ∈ D.held, b.signer = k → b = a) :
-    (3 * (seats ∩ faults).card < seats.card → D.participants.card < 2 * D.score (Extends Φ x)) ∧
-    (4 * (seats ∩ faults).card < seats.card →
-      3 * seats.card ≤ 4 * (Confirmation.actual Φ D x).card) := by
-  classical
-  let _ : DecidableEq Node := Classical.decEq _
-  let own (k : Fin n) := D.held.filter fun b => b.signer = k
-  let positive := D.participants.filter fun k =>
-    if 1 < (own k).card then false = true else
-      ∃ a ∈ own k, a ∈ D.support ∧ Extends Φ x a.target
-  have hs : seats \ faults ⊆ positive := by
-    intro k hk
-    obtain ⟨a, ha, hkey, hsup, hext, _, hunique⟩ := hVotes k hk
-    have hown : own k = {a} := by
-      ext b
-      simp only [own, Finset.mem_filter, Finset.mem_singleton]
-      exact ⟨fun h => hunique b h.1 h.2, fun h => h.symm ▸ ⟨ha, hkey⟩⟩
-    refine Finset.mem_filter.mpr ⟨Finset.mem_image.mpr ⟨a, ha, hkey⟩, ?_⟩
-    change (if 1 < (own k).card then false = true else
-      ∃ b ∈ own k, b ∈ D.support ∧ Extends Φ x b.target)
-    rw [hown]
-    simp only [Finset.card_singleton, lt_irrefl, ite_false, Finset.mem_singleton, exists_eq_left]
-    exact ⟨hsup, hext⟩
-  have ha : seats \ faults ⊆ Confirmation.actual Φ D x := by
-    intro k hk
-    obtain ⟨a, ha, hkey, _, hext, hroot, _⟩ := hVotes k hk
-    exact Finset.mem_image.mpr ⟨a, Finset.mem_filter.mpr ⟨ha, hext, hroot⟩, hkey⟩
-  exact ProtocolBlocks.AC.batch_majority hParticipants hs ha
 
 private theorem stamp_le_of_entry {α : Type} {entries : List (α × Time)} {ok : α → Prop}
     {a : α} {u : Time} (hm : (a, u) ∈ entries) (ha : ok a) :
@@ -125,112 +91,6 @@ theorem honest_votes_in_early_view {n : Nat} {A : State n} {Φ : Frame n} {s : N
     refine max_lt hB (lt_of_le_of_lt ?_ (hlt hpc))
     exact stamp_le_of_entry hP ⟨C, v, hC, hCr, hBind⟩
   · exact hB
-
-/-- **Healthy delivery of an honest release.** An object released at `u ≥ gst` by a node honest
-then, other than an FG attestation, is held by every node honest at `u + Δ - 1` by that time. -/
-theorem held_of_release {r : (epbsSystem ep V).Run} {g : Time}
-    (hHealthy : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
-    {v w : V} {i : Nat} {u : Time} {o : Wire.Object (Fintype.card V)}
-    (hsend : r.2.SendsAt v i u) (ho : o ∈ r.2.releasesAt i)
-    (hNotFG : ¬ Wire.isFGAtt o)
-    (hgu : g ≤ u) (hu0 : 0 ≤ u) (hv : r.2.point.HonestAt v u)
-    (hw : r.2.point.HonestAt w (u + r.1.ΔAC - 1)) (hH : u + r.1.ΔAC - 1 ≤ r.2.horizon) :
-    CommLog.Held r.2.point r.2.log w o (u + r.1.ΔAC - 1) := by
-  obtain ⟨E, ρ⟩ := r
-  obtain ⟨hSync, hHealthyOn, _⟩ := hHealthy
-  have hΔ : 0 < E.ΔAC := E.ΔAC_pos
-  let d := u + E.ΔAC - 1
-  have hAwake : ρ.point.AwakeOnClosed w u d := by
-    intro τ hτ hdτ
-    exact hHealthyOn.2 w τ (max_le (hgu.trans hτ) (hu0.trans hτ)) (hdτ.trans hH)
-      (fun hf => hw (ρ.point.faultyAt_mono hdτ hf))
-  have hSource : ((epbsSystem ep V).log ⟨E, ρ⟩).sent v ⟨E, o⟩ u := ⟨o, rfl, i, hsend, ho⟩
-  have hNot : ¬ ((epbsSystem ep V).log ⟨E, ρ⟩).slow ⟨E, o⟩ :=
-    fun h => hNotFG ((sysOf_log_slow ρ o).mp h)
-  obtain hServed := hSync.msgs _ _ _ hSource hv hNot w u le_rfl
-  beta_reduce at hServed
-  rw [max_eq_left hgu] at hServed
-  exact (sysOf_held_iff ρ w o d).mp (hServed hH hH hw hAwake)
-
-/-- The network part of early-view ingress. The delivery bound is strict even for
-the last legal cast, at start plus one delay. Healthy participation supplies the
-receiver's awake interval, without a batch-start readiness premise. -/
-theorem honest_vote_held_before_cutoff {r : (epbsSystem ep V).Run} {s : Nat} {w : V}
-    {x : Node} {full : Option (Beacon (Fintype.card V))} {den : Nat}
-    (h : HealthyBatch ep r s den x full) (k : Fin (Fintype.card V))
-    (hk : k ∈ r.2.sel (.c1 s)) (hkHonest : r.2.point.HonestAt (r.2.key k) r.2.horizon)
-    (hw : r.2.point.HonestAt w (4 * r.1.ΔAC * s + 2 * r.1.ΔAC))
-    (hEnd : 4 * r.1.ΔAC * s + 2 * r.1.ΔAC ≤ r.2.horizon) :
-    let t := 4 * r.1.ΔAC * (s : Time)
-    ∃ a : HeadVote (Fintype.card V), a.signer = k ∧ a.slot = s ∧
-      ∃ q : Tally (Fintype.card V), Extends q.frame x a.target ∧
-        ∃ d, t ≤ d ∧ d < t + 2 * r.1.ΔAC ∧
-          ∃ o, o.msg = .data (.ac (.head a)) ∧ Wire.authentic o (.head a) ∧
-            CommLog.Held r.2.point r.2.log w o d := by
-  obtain ⟨E, ρ⟩ := r
-  intro t
-  obtain ⟨⟨⟨g, hg, hSync, hHealthy, _⟩, _⟩, _, hPrompt⟩ := h
-  obtain ⟨i, u, o, a, htu, hu, hsend, ho, hm, ha, hkey, hslot, q, _, _, _, _, hext, _⟩ :=
-    hPrompt k hk (fun hf => hkHonest (ρ.point.faultyAt_mono hEnd hf))
-  have hΔ : 0 < E.ΔAC := E.ΔAC_pos
-  have ht : 0 ≤ t := Int.mul_nonneg (Int.mul_nonneg (by decide) hΔ.le) (Int.natCast_nonneg s)
-  change t + 2 * E.ΔAC ≤ ρ.horizon at hEnd
-  change t - E.ΔAC ≥ g at hg
-  change t ≤ u at htu
-  change u ≤ t + E.ΔAC at hu
-  let d := u + E.ΔAC - 1
-  have hd : d < t + 2 * E.ΔAC := by dsimp only [Time, d] at *; omega
-  have hgu : g ≤ u := by dsimp only [Time] at *; omega
-  have hH : d ≤ ρ.horizon := hd.le.trans hEnd
-  have hHonest : ρ.point.HonestAt w d := fun hf => hw (ρ.point.faultyAt_mono hd.le hf)
-  have hAwake : ρ.point.AwakeOnClosed w u d := by
-    intro τ hτ hdτ
-    exact hHealthy.2 w τ (max_le (hgu.trans hτ) (ht.trans (htu.trans hτ))) (hdτ.trans hH)
-      (fun hf => hHonest (ρ.point.faultyAt_mono hdτ hf))
-  have hSource : ((epbsSystem ep V).log ⟨E, ρ⟩).sent (ρ.key k) ⟨E, o⟩ u :=
-    ⟨o, rfl, i, hsend, ho⟩
-  have hNotFG : ¬ ((epbsSystem ep V).log ⟨E, ρ⟩).slow ⟨E, o⟩ :=
-    fun h => Wire.not_isFGAtt_of_ac hm ((sysOf_log_slow ρ o).mp h)
-  have hud : u ≤ d := by dsimp only [Time, d] at *; omega
-  have huH : u ≤ ρ.horizon := hud.trans hH
-  obtain hServed := hSync.msgs _ _ _ hSource
-    (fun hf => hkHonest (ρ.point.faultyAt_mono huH hf)) hNotFG w u le_rfl
-  beta_reduce at hServed
-  rw [max_eq_left hgu] at hServed
-  exact ⟨a, hkey, hslot, q, hext, d, htu.trans hud, hd, o, hm, ha,
-    (sysOf_held_iff ρ w o d).mp (hServed hH hH hHonest hAwake)⟩
-
-/-- **A healthy batch has an honest HEAD vote on its candidate.** -/
-theorem healthyBatch_honest_vote (r : (epbsSystem ep V).Run) (s den : Nat) (x : Node)
-    (full : Option (Beacon (Fintype.card V))) (hden : 1 ≤ den)
-    (hH : 4 * r.1.ΔAC * s + 2 * r.1.ΔAC ≤ r.2.horizon)
-    (h : HealthyBatch ep r s den x full) :
-    ∃ k ∈ r.2.sel (.c1 s),
-      r.2.point.HonestAt (r.2.key k) (4 * r.1.ΔAC * s + 2 * r.1.ΔAC) ∧
-      ∃ i u o, ∃ a : HeadVote (Fintype.card V), 4 * r.1.ΔAC * s ≤ u ∧
-        u ≤ 4 * r.1.ΔAC * s + r.1.ΔAC ∧
-        r.2.SendsAt (r.2.key k) i u ∧ o ∈ r.2.releasesAt i ∧ o.msg = .data (.ac (.head a)) ∧
-        Wire.authentic o (.head a) ∧ a.signer = k ∧ a.slot = s ∧
-        ∃ q ∈ Reads.talliesAt r (r.2.key k) i, q.kind = .voter ∧ q.emittedHead = some a ∧
-          q.time = u ∧ Extends q.frame x a.target := by
-  obtain ⟨-, hf, hp⟩ := h
-  have hex : ∃ k ∈ r.2.sel (.c1 s), r.2.key k ∉ r.2.point.faultyAt r.2.horizon := by
-    by_contra hno
-    push Not at hno
-    have hsub : (r.2.sel (.c1 s)).map r.2.key.toEmbedding ⊆ r.2.point.faultyAt r.2.horizon := by
-      intro v hv
-      obtain ⟨k, hk, rfl⟩ := Finset.mem_map.1 hv
-      exact hno k hk
-    unfold HeadFaultBound at hf
-    dsimp only at hf
-    rw [Finset.inter_eq_left.2 hsub] at hf
-    have := Nat.le_mul_of_pos_left ((r.2.sel (.c1 s)).map r.2.key.toEmbedding).card hden
-    omega
-  obtain ⟨k, hk, hhon⟩ := hex
-  have hon : r.2.point.HonestAt (r.2.key k) (4 * r.1.ΔAC * s + 2 * r.1.ΔAC) :=
-    fun hm => hhon (r.2.point.faultyAt_mono hH hm)
-  obtain ⟨i, u, o, a, h1, h2, h3, h4, h5, h6, h7, h8, q, hq, hq1, hq2, hq3, hq4, -⟩ := hp k hk hon
-  exact ⟨k, hk, hon, i, u, o, a, h1, h2, h3, h4, h5, h6, h7, h8, q, hq, hq1, hq2, hq3, hq4⟩
 
 end Consensus.EpbsGoldilocks
 

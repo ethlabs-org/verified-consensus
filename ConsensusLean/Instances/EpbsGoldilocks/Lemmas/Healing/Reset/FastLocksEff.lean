@@ -110,24 +110,6 @@ theorem fastLocksComparableEff_of_raw (hv : (epbsSystem ep V).Valid r)
     nodesComparable_effTarget_of_raw hv hnc hn hvn hl
       (fastLocksComparable_iff.mp h v n hn hvn hts l hl hf hk)
 
-/-- **The raw next-slot carry gives the effective one.** -/
-theorem nextSlotFastCarryEff_of_raw (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {b : Beacon (Fintype.card V)}
-    (h : NextSlotFastCarry r b) : NextSlotFastCarryEff r b :=
-  nextSlotFastCarryEff_iff.mpr fun v n hn hvn hts l hl hf hs =>
-    nodesComparable_effTarget_of_raw hv hnc hn hvn hl
-      (nextSlotFastCarry_iff.mp h v n hn hvn hts l hl hf hs)
-
-/-- **The raw status carry gives the effective one**: a FULL or EMPTY effective target is the
-raw target. -/
-theorem olderFastStatusCarryEff_of_raw {b : Beacon (Fintype.card V)}
-    (h : OlderFastStatusCarry r b) : OlderFastStatusCarryEff r b := by
-  rw [olderFastStatusCarryEff_iff]
-  intro v n hn hvn hts l hl hf hk h2 hst
-  have he := effTarget_eq_of_status_ne_pending hst
-  rw [he] at hst ⊢
-  exact olderFastStatusCarry_iff.mp h v n hn hvn hts l hl hf hk h2 hst
-
 /-- **Honest proposals extend recent fast locks in effect** (`FastLocksComparableEff`), from the
 beacon carry for locks two or more slots old (an effectively PENDING target is the PENDING node
 of the raw root), the effective status carry for effectively FULL or EMPTY targets, and the

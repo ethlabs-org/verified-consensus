@@ -36,11 +36,6 @@ def CarriedSeen (L : Local ep p) : Prop :=
   L.relay ⊆ L.seen ∧ (∀ c ∈ L.outbox, c.2 ⊆ L.seen) ∧
     (∀ f ∈ L.forwards, ∀ x ∈ f.2.2, Owned L x) ∧ ∀ w ∈ L.wrappers, w.2.signer? = some L.key
 
-theorem carriedSeen_iff (L : Local ep p) :
-    CarriedSeen L ↔ L.relay ⊆ L.seen ∧ (∀ c ∈ L.outbox, c.2 ⊆ L.seen) ∧
-      (∀ f ∈ L.forwards, ∀ x ∈ f.2.2, Owned L x) ∧
-      ∀ w ∈ L.wrappers, w.2.signer? = some L.key := Iff.rfl
-
 theorem Owned.mono {L U : Local ep p} {x : Object p.n} (h : Owned L x) (hs : L.seen ⊆ U.seen)
     (hk : U.key = L.key) : Owned U x := by
   rcases h with h | h
@@ -164,10 +159,6 @@ theorem carriedSeen_publish {L : Local ep p} (h : CarriedSeen L) (origin : Optio
       exact Or.inr rfl
     · exact Or.inl (ho _ ho')
 
-theorem carriedSeen_ite {c : Prop} [Decidable c] {X Y : Local ep p} (hX : CarriedSeen X)
-    (hY : CarriedSeen Y) : CarriedSeen (if c then X else Y) := by
-  split <;> assumption
-
 /-- Adding an object of `seen` to the relay list keeps `CarriedSeen`. -/
 theorem CarriedSeen.relay_cons {L : Local ep p} (h : CarriedSeen L) {o : Object p.n}
     (ho : o ∈ L.seen) : CarriedSeen {L with relay := o :: L.relay} := by
@@ -272,9 +263,6 @@ theorem carriedSeen_recordOwn {L : Local ep p} (h : CarriedSeen L) (o : Object p
 /-- What a duty hands to the engine carries only objects owned by the resulting node. -/
 def CandOwned (U : Local ep p) (cs : List (Candidate p.n)) : Prop :=
   ∀ c ∈ cs, ∀ x ∈ c.2, Owned U x
-
-theorem candOwned_iff (U : Local ep p) (cs : List (Candidate p.n)) :
-    CandOwned U cs ↔ ∀ c ∈ cs, ∀ x ∈ c.2, Owned U x := Iff.rfl
 
 /-- A duty keeps `CarriedSeen`, and its candidates carry only objects of the resulting `seen` or
 signed by the node. -/

@@ -19,8 +19,6 @@ test, which is the result itself (`fastSelect_eq_result`). -/
 
 namespace Consensus.Goldilocks.AC
 
-variable {wm : AC.WriteMode}
-
 variable {FGP : Type} {sp : ACParams} {H : Set (Fin sp.n)}
   {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP} {g : Time} {proposer : Nat → Fin sp.n}
 
@@ -41,9 +39,9 @@ theorem late_vote_pool_before {K : AC.CommitteeDict sp.n}
   have hr := hS.run.localRun
   have hDelta := sp.toParams.hΔ
   obtain ⟨ellx, hcx, hex⟩ := hv
-  obtain ⟨hval, hslot, -, -⟩ := castAt_specU hr.toU hx ⟨hcx, hex⟩
+  obtain ⟨hval, hslot, -, -⟩ := castAt_spec hr hx ⟨hcx, hex⟩
   have hti : tr.time i ≤ sp.ts s + sp.Δ := by
-    have hh := vote_time_leU hr.toU hx ⟨ellx, hcx, hex⟩
+    have hh := vote_time_le hr hx ⟨ellx, hcx, hex⟩
     rwa [← hslot, hes] at hh
   have hti0 : sp.ts s ≤ tr.time i :=
     (ts_le_iff_le_slot sp (hr.time_nonneg i) _).2 (by rw [← hslot, hes])
@@ -63,14 +61,14 @@ theorem late_vote_pool_before {K : AC.CommitteeDict sp.n}
         rw [AC.ts_succ]; linarith only [hti, hti0, hqT])
   have hxH : e.msg.val ∈ H := hval ▸ hx
   have hheld : e.msg ∈ (tr.state y (q + 1)).pool s := by
-    rcases held_of_processAtU hr.toU hy hproc (by rw [hqs, hes]; omega) (by rw [hqs, hes]) with
+    rcases held_of_processAt hr hy hproc (by rw [hqs, hes]; omega) (by rw [hqs, hes]) with
       h | ⟨v, hv, w, hw, hne, hvval, hwval⟩
     · rwa [hes] at h
     · rw [hes] at hv hw
       exact absurd ⟨v, hv, w, hw, hne, hvval, hwval⟩
-        (honest_pool_not_equivocator hr.toU hS.run.vstart hS.run.honest hy (q + 1) s hxH)
+        (honest_pool_not_equivocator hr hS.run.vstart hS.run.honest hy (q + 1) s hxH)
   intro c hcj
-  have hst := stamp_lt_of_held_of_runU hr.toU hS.run.vstart hy (a := q + 1) (b := c) (by omega)
+  have hst := stamp_lt_of_held_of_run hr hS.run.vstart hy (a := q + 1) (b := c) (by omega)
     (w := e.msg) (by rw [hes]; exact hheld) (T := sp.ts s + 2 * sp.Δ)
     (fun k hk => lt_of_le_of_lt (hr.time_mono (Nat.lt_succ_iff.1 hk)) hqT)
     (by rw [hes]; linarith only [hti0, hqT, hiq])
@@ -95,7 +93,7 @@ theorem late_vote_readPoint_before {K : AC.CommitteeDict sp.n}
     {x : Fin sp.n} (hx : x ∈ H) {i : Nat} {e : Em sp FGP}
     (hv : VoteAt tr x i e) (hes : e.msg.slot = s) :
     HeldBefore e'.readPoint e.msg (sp.ts s + 2 * sp.Δ) := by
-  apply heldBefore_readPointU hS.run.localRun.toU hy hc (by omega)
+  apply heldBefore_readPoint hS.run.localRun hy hc (by omega)
   simpa only [hes] using late_vote_pool_before hS hy hc.1 hs ht hjb hdeadline hrestart
     hx hv hes (j + 1) (Or.inr rfl)
 
@@ -107,12 +105,12 @@ theorem acceptedBefore_ancestor {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U
     {T : Time} (hacc : AcceptedBefore tr y B T) (hX : Anc U X B) :
     AcceptedBefore tr y X T := by
   rcases hacc with hg | ⟨k, ⟨ell, hc, hcall⟩, ht⟩
-  · obtain ⟨G, hGU, hGr, hGp⟩ := genesis_mem_of_callU sp hr.toU hy i ell hc
+  · obtain ⟨G, hGU, hGr, hGp⟩ := genesis_mem_of_call sp hr hy i ell hc
     obtain rfl : B = G := hr.coherent.1 hB hGU (hg.trans hGr.symm)
     rcases (Relation.ReflTransGen.cases_tail_iff _ _ _).1 hX with rfl | ⟨Q, -, hQ⟩
     · exact Or.inl hGr
     · exact absurd (hQ.2.2.symm.trans hGp) (Option.some_ne_none _)
-  · rcases Compose.frame_anc_acceptedU hr.toU hy k ell hc B
+  · rcases Compose.frame_anc_accepted hr hy k ell hc B
       ((accept_new sp hr hy ⟨ell, hc, hcall⟩).1 ell hc) X hX with hg | ⟨j, hj, hjX⟩
     · exact Or.inl hg
     · exact Or.inr ⟨j, hjX, lt_of_le_of_lt (hr.time_mono hj) ht⟩
@@ -140,9 +138,9 @@ theorem late_vote_accepted_of_frame_before {K : AC.CommitteeDict sp.n}
   have hDelta := sp.toParams.hΔ
   obtain ⟨hPhi, hPhiU⟩ := frameIn_of_callAt hr hy hc
   obtain ⟨ellx, hcx, hex⟩ := hv
-  obtain ⟨-, hslx, -, hhead⟩ := castAt_specU hr.toU hx ⟨hcx, hex⟩
+  obtain ⟨-, hslx, -, hhead⟩ := castAt_spec hr hx ⟨hcx, hex⟩
   have hti : tr.time i ≤ sp.ts s + sp.Δ := by
-    have hh := vote_time_leU hr.toU hx ⟨ellx, hcx, hex⟩
+    have hh := vote_time_le hr hx ⟨ellx, hcx, hex⟩
     rwa [← hslx, hes] at hh
   obtain ⟨hPhix, hPhixU⟩ := frameIn_of_callAt hr hx hcx
   obtain ⟨B, hB, hBr⟩ : ∃ B ∈ ellx.frame.tree, B.root = e.msg.head :=
@@ -151,14 +149,14 @@ theorem late_vote_accepted_of_frame_before {K : AC.CommitteeDict sp.n}
       (T := ellx.frame.viableTree (voteDomain sp e.readPoint ellx.frame e.msg.slot)),
       hhead.symm⟩
   have hBs : B.slot ≤ s := by
-    have hh := frame_slot_leU sp hr.toU hx hcx B hB
+    have hh := frame_slot_le sp hr hx hcx B hB
     rwa [← hslx, hes] at hh
   have hFB := hF B (hPhixU hB) hBr
   obtain ⟨hBy, hAB⟩ : B ∈ ell.frame.tree ∧ AcceptedBefore tr y B (sp.ts s + 2 * sp.Δ) := by
-    rcases Compose.frame_anc_acceptedU hr.toU hx i ellx hcx B hB B .refl with
+    rcases Compose.frame_anc_accepted hr hx i ellx hcx B hB B .refl with
       hg | ⟨q, hqi, hacc⟩
     · refine ⟨?_, Or.inl hg⟩
-      obtain ⟨G, hGU, hGr, hGp⟩ := genesis_mem_of_callU sp hr.toU hy j ell hc
+      obtain ⟨G, hGU, hGr, hGp⟩ := genesis_mem_of_call sp hr hy j ell hc
       obtain rfl : B = G := hr.coherent.1 (hPhixU hB) hGU (hg.trans hGr.symm)
       rcases (Relation.ReflTransGen.cases_tail_iff _ _ _).1 hFB with he | ⟨C, -, hpar⟩
       · exact he ▸ hPhi.rooted.1
@@ -176,8 +174,8 @@ theorem late_vote_accepted_of_frame_before {K : AC.CommitteeDict sp.n}
       · obtain ⟨r, hrj, har, hrt⟩ := hS.catchUp.relay x hx q B hacc (lt_of_not_ge hgq)
           y hy j ell hc (by linarith only [hs, ht, hDelta]) hjb hFB
         exact ⟨r, hrj, har, by linarith only [hs, hDelta, hrt]⟩
-    exact ⟨mem_tree_of_acceptAtU sp hr.toU hy har hrj hc hFB, Or.inr ⟨r, har, hrt⟩⟩
-  have hstamp := blockStamp_lt_of_acceptedBeforeU sp hr.toU hS.run.vstart hy hc hBy hAB
+    exact ⟨mem_tree_of_acceptAt sp hr hy har hrj hc hFB, Or.inr ⟨r, har, hrt⟩⟩
+  have hstamp := blockStamp_lt_of_acceptedBefore sp hr hS.run.vstart hy hc hBy hAB
     (fun k hk hrs => lt_trans (hrestart k (by omega) hrs) (by linarith only [hDelta])) (Or.inl ht)
   exact ⟨B, hBy, hBr, hBs, hpool.1, hpool.2, hBr ▸ hstamp, hAB⟩
 
@@ -220,7 +218,7 @@ theorem honest_batch_carry_before {K : AC.CommitteeDict sp.n}
   have hr := hS.run.localRun
   have hDelta := sp.toParams.hΔ
   obtain ⟨hPhi, hPhiU⟩ := frameIn_of_callAt hr hy hc.1
-  refine ⟨hr.awake_of_call y hy j ell hc.1, (castAt_specU hr.toU hy hc).2.2.1, ?_, ?_⟩
+  refine ⟨hr.awake_of_call y hy j ell hc.1, (castAt_spec hr hy hc).2.2.1, ?_, ?_⟩
   · rintro v ⟨x, hx, i, e, hv, rfl, hes⟩
     obtain ⟨B, hB, hBr, -, -, -, -, hacc⟩ := late_vote_accepted_of_frame_before hS hy hc.1
       hs ht hjb hdeadline hrestart hx hv hes (hF x hx i e hv hes)

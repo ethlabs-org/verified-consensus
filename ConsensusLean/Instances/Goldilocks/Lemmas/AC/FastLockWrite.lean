@@ -1,6 +1,5 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WriteMode
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.FastExpiry
 
 public section
@@ -28,7 +27,7 @@ theorem fastLock_mem_updateConfirmation_of_select {FGP : Type} {A : AC.ACState s
     simp only [Set.mem_ofPred_eq, and_assoc]
   rw [AC.updateConfirmation_locks_of_some hconf]
   exact ⟨_, AC.le_fastExpiry sp _ Φ t s hcap hs, ⟨D.root, s, true, _⟩,
-    Or.inr ⟨_, AC.mem_newLocksM.2 (Or.inl ⟨rfl, D, hD', rfl⟩), rfl⟩, D, hDt, rfl,
+    Or.inr ⟨_, AC.mem_newLocks.2 (Or.inl ⟨D, hD', rfl⟩), rfl⟩, D, hDt, rfl,
     hlive.trans (AC.le_fastExpiry sp _ Φ t s hcap hs), rfl⟩
 
 end Consensus.Goldilocks.Healing.Growing

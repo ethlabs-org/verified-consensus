@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.NetService
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.EarlierHead
+public import ConsensusLean.Instances.EpbsGoldilocks.Spec.AC
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Service
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.HeadEntries
@@ -57,20 +57,6 @@ def HeadRelayRow (r : (epbsSystem ep V).Run) (b g : Time) : Prop :=
         (epbsAC (Family.params (Reads.atCut r y (k + 1)))).holdsMsg
           (Reads.atCut r y (k + 1)).node.ac (.head a)) ∧
         evtTime r k < deadline r y k (max (evtTime r i) g) r.1.ΔAC
-
-theorem headRelayRow_iff {r : (epbsSystem ep V).Run} {b g : Time} : HeadRelayRow r b g ↔
-    ∀ (x : V) (i : Nat) (a : HeadVote (Fintype.card V)), r.2.point.HonestAt x (evtTime r i) →
-      SendOrAdmitAt r x i (.head a) → 0 ≤ evtTime r i →
-      ∀ (y : V) (j : Nat), r.2.point.HonestAt y (evtTime r j) →
-        (∃ (q : Nat) (e : LogEntry (Family.params (Reads.atCut r y j)))
-        (ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j)))),
-        (eventLog r y j)[q]? = some e ∧ e.cut = .ac ℓ) →
-        deadline r y j (max (evtTime r i) g) r.1.ΔAC ≤ b →
-        deadline r y j (max (evtTime r i) g) r.1.ΔAC ≤ evtTime r j →
-        ∃ k ≤ j, (MsgCallAt r y k (.head a) ∨
-          (epbsAC (Family.params (Reads.atCut r y (k + 1)))).holdsMsg
-            (Reads.atCut r y (k + 1)).node.ac (.head a)) ∧
-          evtTime r k < deadline r y k (max (evtTime r i) g) r.1.ΔAC := Iff.rfl
 
 variable {r : (epbsSystem ep V).Run}
 
@@ -382,53 +368,6 @@ theorem transport_backed_of_relayAt (hv : (epbsSystem ep V).Valid r) {g : Time}
   · exact Or.inr ⟨a₁, List.mem_map.mpr ⟨(a₁, u₁), hA hu₁, rfl⟩, a₂,
       List.mem_map.mpr ⟨(a₂, u₂), hA hu₂, rfl⟩, h12, h1l, h2l, h1s, h2s⟩
 
-theorem transport_backed (hv : (epbsSystem ep V).Valid r) {b g : Time}
-    (hrow : HeadRelayRow r b g)
-    {s i j : Nat} {Q : Beacon (Fintype.card V)} (hQ : Proposed ep r i Q) (hs : Q.slot = s + 1)
-    {p : Tally (Fintype.card V)}
-    (hrecv : ∀ v ∈ p.heads.held, v.slot = s ∧
-      ∃ k ≤ i, SendOrAdmitAt r (r.2.key Q.proposer) k (.head v))
-    {y : V} {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r y j)
-    {h : HeadVote (Fintype.card V)} (hh : q.emittedHead = some h) (hhs : h.slot = s + 1)
-    (hy : r.2.point.HonestAt y q.time)
-    (hhon : r.2.point.HonestAt (r.2.key Q.proposer) q.time)
-    (hdl : q.time = 4 * r.1.ΔAC * (s + 1 : Nat) + r.1.ΔAC) (hb : q.time ≤ b)
-    (hg : g ≤ 4 * r.1.ΔAC * s)
-    {A : State (Fintype.card V)} (hA : (Reads.atCut r y j).node.ac.heads ⊆ A.heads) :
-    ∀ v ∈ p.heads.held, A.heads.counts v := by
-  obtain ⟨⟨-, -, e, he, ℓ, hℓ, -⟩, hjt, -, -⟩ := head_cast_sends hv hq hh
-  obtain ⟨idx, hidx⟩ := List.mem_iff_getElem?.mp he
-  exact transport_backed_of_relayAt hv hQ hs hrecv hq hh hhs hhon hdl
-    (headRelayAt_of_row hrow (hjt ▸ hy) ⟨idx, e, ℓ, hidx, hℓ⟩ (hjt ▸ hb)) hg hA
-
-/-- **Earlier HEAD transport at a deadline cast.** For a voter's deadline cast in slot `s + 1`
-and any cast input `A` holding the voter's pool before the cast: the proposer's held names are
-backed (`transport_backed`); the resolution of the proposal's support at the cast and of the
-frozen view's names at the proposal are explicit premises (actual target membership and
-stamps). -/
-theorem earlierHeadTransport_of_deadline (hv : (epbsSystem ep V).Valid r) {b g : Time}
-    (hrow : HeadRelayRow r b g)
-    {s i j : Nat} (hg : g ≤ 4 * r.1.ΔAC * s) {Q : Beacon (Fintype.card V)}
-    (hQ : Proposed ep r i Q) (hs : Q.slot = s + 1)
-    {p : Tally (Fintype.card V)}
-    (hrecv : ∀ v ∈ p.heads.held, v.slot = s ∧
-      ∃ k < i, SendOrAdmitAt r (r.2.key Q.proposer) k (.head v))
-    {y : V} {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r y j)
-    {h : HeadVote (Fintype.card V)} (hh : q.emittedHead = some h) (hhs : h.slot = s + 1)
-    (hy : r.2.point.HonestAt y q.time)
-    (hhon : r.2.point.HonestAt (r.2.key Q.proposer) q.time)
-    (hdl : q.time = 4 * r.1.ΔAC * (s + 1 : Nat) + r.1.ΔAC) (hb : q.time ≤ b)
-    {A : State (Fintype.card V)} (hA : (Reads.atCut r y j).node.ac.heads ⊆ A.heads)
-    {freeze : Goldilocks.AC.ETime}
-    (hcast : ∀ v ∈ p.heads.support, A.headStamp q.frame v < ⊤)
-    (hprop : ∀ v ∈ (A.headView q.frame s freeze).support, v ∈ p.heads.held →
-      v ∈ p.heads.support) :
-    EarlierHeadTransport p q A s freeze := by
-  refine ⟨transport_backed hv hrow hQ hs ?_ hq hh hhs hy hhon hdl hb hg hA, hcast, hprop⟩
-  intro v hv'
-  obtain ⟨hvs, k, hk, ha⟩ := hrecv v hv'
-  exact ⟨hvs, k, hk.le, ha⟩
-
 /-! ### Envelope relay -/
 
 private theorem receive_envelope_holds {sp : Goldilocks.AC.ACParams} (A : State sp.n) (t : Time)
@@ -549,23 +488,6 @@ theorem transport_envelopes_of_relayAt (hv : (epbsSystem ep V).Valid r) {g : Tim
   obtain ⟨u, hu⟩ := hrelay _ _ _ hx hsend hk0 (hjt ▸ hd)
   exact ⟨u, hA _ hu⟩
 
-theorem transport_envelopes (hv : (epbsSystem ep V).Valid r) {b : Time}
-    (hsvc : ACServiceBefore r b) {s i j : Nat} {Q : Beacon (Fintype.card V)}
-    (hQ : Proposed ep r i Q) (hs : Q.slot = s + 1) {P : Envelope (Fintype.card V)}
-    (hrecv : ∃ k ≤ i, SendOrAdmitAt r (r.2.key Q.proposer) k (.envelope P))
-    {y : V} {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r y j)
-    {h : HeadVote (Fintype.card V)} (hh : q.emittedHead = some h) (hhs : h.slot = s + 1)
-    (hy : r.2.point.HonestAt y q.time)
-    (hhon : r.2.point.HonestAt (r.2.key Q.proposer) q.time)
-    (hdl : q.time = 4 * r.1.ΔAC * (s + 1 : Nat) + r.1.ΔAC) (hb : q.time ≤ b)
-    {A : State (Fintype.card V)}
-    (hA : ∀ x ∈ (Reads.atCut r y j).node.ac.envelopes, x ∈ A.envelopes) : A.holds P := by
-  obtain ⟨⟨-, -, e, he, ℓ, hℓ, -⟩, hjt, -, -⟩ := head_cast_sends hv hq hh
-  obtain ⟨idx, hidx⟩ := List.mem_iff_getElem?.mp he
-  exact transport_envelopes_of_relayAt hv hQ hs hrecv hq hh hhs hhon hdl
-    (envelopeRelayAt_of_service hv hsvc (hjt ▸ hy) ⟨idx, e, ℓ, hidx, hℓ⟩ (hjt ▸ hb))
-    (mul_nonneg (mul_nonneg (by decide) r.1.ΔAC_pos.le) (by positivity)) hA
-
 /-! ### The resolution fields from a shared earlier tree -/
 
 section Resolve
@@ -655,27 +577,6 @@ theorem headStamp_transport_of_mem {A U : State n} {Φ Ψ : Frame n} {s : Nat}
   obtain ⟨z,hz⟩ := hEnvelope hf E u he hcut
   have heq := hroot C w hC hCr B hB hr
   exact ⟨E,z,hz,finite z,B,t,ht,hr,heq.symm ▸ hBind⟩
-
-/-- A block of a shared earlier tree is in the other frame. -/
-theorem mem_of_earlier_tree_eq {Φ Ψ : Frame n} {s : Nat}
-    (hTree : {B ∈ Φ.tree | B.slot ≤ s} = {B ∈ Ψ.tree | B.slot ≤ s}) {B : Beacon n}
-    (hB : B ∈ Φ.tree) (hs : B.slot ≤ s) : B ∈ Ψ.tree := by
-  have hm : B ∈ {B ∈ Φ.tree | B.slot ≤ s} := ⟨hB, hs⟩
-  rw [hTree] at hm
-  exact hm.1
-
-/-- **A resolved HEAD stays resolved in another state over a shared earlier tree**
-(`headStamp_transport_of_mem`). -/
-theorem headStamp_transport {A U : State n} {Φ Ψ : Frame n} {s : Nat} {v : HeadVote n}
-    {cut : Goldilocks.AC.ETime} (hvs : v.slot = s) (h : A.headStamp Φ v < cut)
-    (hTree : {B ∈ Φ.tree | B.slot ≤ s} = {B ∈ Ψ.tree | B.slot ≤ s})
-    (hroot : ∀ B u, (B, u) ∈ A.blocks → B.root = v.target.root →
-      ∀ C ∈ Φ.tree, C.root = v.target.root → C = B)
-    (hBlocks : ∀ B ∈ Ψ.tree, ∃ t, (B, t) ∈ U.blocks)
-    (hEnvelope : v.target.status = .full → ∀ E u, (E, u) ∈ A.envelopes →
-      Goldilocks.AC.ETime.of u < cut → U.holds E) : U.headStamp Ψ v < ⊤ :=
-  headStamp_transport_of_mem hvs h (fun _ hB _ hs => mem_of_earlier_tree_eq hTree hB hs) hroot
-    hBlocks hEnvelope
 
 /-- **`resolvedAtCast` from the supported targets' blocks.** The proposer's declaration is its
 unbounded slot-`s` view; each supported name whose target block is in the cast frame stays
@@ -810,120 +711,6 @@ theorem resolvedAtProposal_of_relayAt (hv : (epbsSystem ep V).Valid r) {g : Time
     linarith
   obtain ⟨w, hw⟩ := hrelay _ _ _ hyk hsend hk0 hdi
   exact ⟨w, (proposalRead_receipts hv _ i hP0).2 _ hw⟩
-
-theorem resolvedAtProposal_of_service (hv : (epbsSystem ep V).Valid r) {b : Time}
-    (hsvc : ACServiceBefore r b) {s i j : Nat} {Q : Beacon (Fintype.card V)}
-    (hQ : Proposed ep r i Q) (hs : Q.slot = s + 1)
-    (hready : ReadyRead ep r (r.2.key Q.proposer) (evtTime r i)) (hb : evtTime r i ≤ b)
-    {p : Tally (Fintype.card V)} (hp : p ∈ Reads.talliesAt r (r.2.key Q.proposer) i)
-    {y : V} {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r y j)
-    {h : HeadVote (Fintype.card V)} (hh : q.emittedHead = some h)
-    (hy : r.2.point.HonestAt y q.time)
-    {A : State (Fintype.card V)}
-    (hAenv : ∀ x ∈ A.envelopes, x ∈ (Reads.atCut r y (j + 1)).node.ac.envelopes)
-    (hroot : ∀ B t, (B, t) ∈ A.blocks → ∀ D ∈ q.frame.tree, D.root = B.root → D = B)
-    {Φ : Frame (Fintype.card V)}
-    (hd : p.heads = (eraseState (proposalRead ep r i (r.2.key Q.proposer)
-      (4 * r.1.ΔAC * (s + 1 : Nat))).node.ac).headView Φ s ⊤)
-    {F : Time} {v : HeadVote (Fintype.card V)}
-    (hv' : v ∈ (A.headView q.frame s (Goldilocks.AC.ETime.of F)).support)
-    (hheld : v ∈ p.heads.held)
-    (hmem : ∀ B ∈ q.frame.tree, B.root = v.target.root → B.slot ≤ s → B ∈ Φ.tree)
-    (hBlocks : ∀ B ∈ Φ.tree, ∃ t, (B, t) ∈ (eraseState (proposalRead ep r i (r.2.key Q.proposer)
-      (4 * r.1.ΔAC * (s + 1 : Nat))).node.ac).blocks)
-    (hF : F ≤ 4 * r.1.ΔAC * s + 3 * r.1.ΔAC) : v ∈ p.heads.support := by
-  obtain ⟨idx, e, he, hqe⟩ := (mem_talliesAt_iff hv).mp hp
-  obtain ⟨ℓ, hℓ⟩ := tallyDelta_ac he hqe
-  exact resolvedAtProposal_of_relayAt hv hQ hs hready
-    (envelopeRelayAt_of_service hv hsvc hready.2.2.1 ⟨idx, e, ℓ, he, hℓ⟩ hb)
-    (mul_nonneg (mul_nonneg (by decide) r.1.ΔAC_pos.le) (by positivity))
-    hq hh hy hAenv hroot hd hv' hheld hmem hBlocks hF
-
-/-- **Earlier HEAD transport at a deadline cast, from the AC service.** `backed` from the HEAD
-relay row (`headRelayRow_of_service`); `resolvedAtCast` over the shared earlier tree, with the
-proposer's envelopes, admitted by its proposal, relayed to the cast (`transport_envelopes`);
-`resolvedAtProposal` stays an explicit premise (`resolvedAtProposal_of_shared` reduces it). -/
-theorem earlierHeadTransport_of_service (hv : (epbsSystem ep V).Valid r) {b : Time}
-    (hsvc : ACServiceBefore r b)
-    {s i j : Nat} {Q : Beacon (Fintype.card V)} (hQ : Proposed ep r i Q) (hs : Q.slot = s + 1)
-    {p : Tally (Fintype.card V)}
-    (hrecv : ∀ v ∈ p.heads.held, v.slot = s ∧
-      ∃ k < i, SendOrAdmitAt r (r.2.key Q.proposer) k (.head v))
-    {y : V} {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r y j)
-    {h : HeadVote (Fintype.card V)} (hh : q.emittedHead = some h) (hhs : h.slot = s + 1)
-    (hy : r.2.point.HonestAt y q.time)
-    (hhon : r.2.point.HonestAt (r.2.key Q.proposer) q.time)
-    (hdl : q.time = 4 * r.1.ΔAC * (s + 1 : Nat) + r.1.ΔAC) (hb : q.time ≤ b)
-    {A : State (Fintype.card V)} (hA : (Reads.atCut r y j).node.ac.heads ⊆ A.heads)
-    (hAenv : ∀ x ∈ (Reads.atCut r y j).node.ac.envelopes, x ∈ A.envelopes)
-    (hAblocks : ∀ B ∈ q.frame.tree, ∃ t, (B, t) ∈ A.blocks)
-    {P : State (Fintype.card V)} {Φ : Frame (Fintype.card V)} (hd : p.heads = P.headView Φ s ⊤)
-    (hTree : {B ∈ Φ.tree | B.slot ≤ s} = {B ∈ q.frame.tree | B.slot ≤ s})
-    (hroot : ∀ v ∈ p.heads.support, ∀ B u, (B, u) ∈ P.blocks → B.root = v.target.root →
-      ∀ C ∈ Φ.tree, C.root = v.target.root → C = B)
-    (hPenv : ∀ E u, (E, u) ∈ P.envelopes →
-      ∃ k ≤ i, SendOrAdmitAt r (r.2.key Q.proposer) k (.envelope E))
-    {freeze : Goldilocks.AC.ETime}
-    (hprop : ∀ v ∈ (A.headView q.frame s freeze).support, v ∈ p.heads.held →
-      v ∈ p.heads.support) :
-    EarlierHeadTransport p q A s freeze :=
-  earlierHeadTransport_of_deadline hv (headRelayRow_of_service hv hsvc)
-    (by have := r.1.ΔAC_pos; positivity) hQ hs
-    hrecv hq hh hhs hy hhon hdl hb hA
-    (fun _ hvs => resolvedAtCast_of_shared hd hvs
-      (fun _ hB _ hs => mem_of_earlier_tree_eq hTree hB hs) hroot hAblocks fun _ _ _ E u hE =>
-      transport_envelopes hv hsvc hQ hs (hPenv E u hE) hq hh hhs hy hhon hdl hb hAenv)
-    hprop
-
-/-- **Earlier HEAD transport at a deadline cast, all three fields from the AC service**: the
-proposer's tally reads the proposal's read state over a tree shared with the cast frame below
-the slot; `resolvedAtProposal` from `resolvedAtProposal_of_service`; the proposer's envelopes
-were admitted by its proposal (`proposalRead_envelope_admitted`). -/
-theorem earlierHeadTransport_of_service_read (hv : (epbsSystem ep V).Valid r) {b : Time}
-    (hsvc : ACServiceBefore r b)
-    {s i j : Nat} {Q : Beacon (Fintype.card V)} (hQ : Proposed ep r i Q) (hs : Q.slot = s + 1)
-    (hready : ReadyRead ep r (r.2.key Q.proposer) (evtTime r i))
-    {p : Tally (Fintype.card V)} (hp : p ∈ Reads.talliesAt r (r.2.key Q.proposer) i)
-    (hrecv : ∀ v ∈ p.heads.held, v.slot = s ∧
-      ∃ k < i, SendOrAdmitAt r (r.2.key Q.proposer) k (.head v))
-    {y : V} {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r y j)
-    {h : HeadVote (Fintype.card V)} (hh : q.emittedHead = some h) (hhs : h.slot = s + 1)
-    (hy : r.2.point.HonestAt y q.time)
-    (hhon : r.2.point.HonestAt (r.2.key Q.proposer) q.time)
-    (hdl : q.time = 4 * r.1.ΔAC * (s + 1 : Nat) + r.1.ΔAC) (hb : q.time ≤ b)
-    {A : State (Fintype.card V)} (hA : (Reads.atCut r y j).node.ac.heads ⊆ A.heads)
-    (hAenv : ∀ x ∈ (Reads.atCut r y j).node.ac.envelopes, x ∈ A.envelopes)
-    (hAenv' : ∀ x ∈ A.envelopes, x ∈ (Reads.atCut r y (j + 1)).node.ac.envelopes)
-    (hAblocks : ∀ B ∈ q.frame.tree, ∃ t, (B, t) ∈ A.blocks)
-    (hAroot : ∀ B t, (B, t) ∈ A.blocks → ∀ D ∈ q.frame.tree, D.root = B.root → D = B)
-    {Φ : Frame (Fintype.card V)}
-    (hd : p.heads = (eraseState (proposalRead ep r i (r.2.key Q.proposer)
-      (4 * r.1.ΔAC * (s + 1 : Nat))).node.ac).headView Φ s ⊤)
-    (hTree : {B ∈ Φ.tree | B.slot ≤ s} = {B ∈ q.frame.tree | B.slot ≤ s})
-    (hroot : ∀ v ∈ p.heads.support, ∀ B u, (B, u) ∈ (eraseState (proposalRead ep r i
-      (r.2.key Q.proposer) (4 * r.1.ΔAC * (s + 1 : Nat))).node.ac).blocks →
-      B.root = v.target.root → ∀ C ∈ Φ.tree, C.root = v.target.root → C = B)
-    (hPblocks : ∀ B ∈ Φ.tree, ∃ t, (B, t) ∈ (eraseState (proposalRead ep r i
-      (r.2.key Q.proposer) (4 * r.1.ΔAC * (s + 1 : Nat))).node.ac).blocks)
-    {F : Time} (hF : F ≤ 4 * r.1.ΔAC * s + 3 * r.1.ΔAC) :
-    EarlierHeadTransport p q A s (Goldilocks.AC.ETime.of F) := by
-  have hPenv : ∀ E u, (E, u) ∈ (eraseState (proposalRead ep r i (r.2.key Q.proposer)
-      (4 * r.1.ΔAC * (s + 1 : Nat))).node.ac).envelopes →
-      ∃ k ≤ i, SendOrAdmitAt r (r.2.key Q.proposer) k (.envelope E) := by
-    intro E u hE
-    have he : r.2.events[i]? = some (.tick (r.2.key Q.proposer) (4 * r.1.ΔAC * (s + 1 : Nat))) := by
-      rw [← hs]; exact hQ.1
-    exact proposalRead_envelope_admitted hv he hE
-  have hbi : evtTime r i ≤ b := by
-    have hit : evtTime r i = 4 * r.1.ΔAC * Q.slot := by
-      simp only [evtTime, Model.Run.cutTime, hQ.1]
-      rfl
-    have hΔ := r.1.ΔAC_pos
-    rw [hit, hs]; rw [hdl] at hb; push_cast at hb ⊢; linarith
-  exact earlierHeadTransport_of_service hv hsvc hQ hs hrecv hq hh hhs hy hhon hdl hb hA hAenv
-    hAblocks hd hTree hroot hPenv
-    (fun v hv' hheld => resolvedAtProposal_of_service hv hsvc hQ hs hready hbi hp hq hh hy hAenv'
-      hAroot hd hv' hheld (fun _ hB _ hs => mem_of_earlier_tree_eq hTree.symm hB hs) hPblocks hF)
 
 end Consensus.EpbsGoldilocks
 

@@ -16,7 +16,7 @@ hold two thirds of the weight in every table. Nothing else in Goldilocks changes
 
 namespace Consensus
 
-/-- Frozen, undiscounted stake, including inactivity scores fixed at capture. -/
+/-- The weight of each validator. -/
 abbrev Weight (V : Type) := V → Nat
 
 /-- Stake in a finite set of validators. -/

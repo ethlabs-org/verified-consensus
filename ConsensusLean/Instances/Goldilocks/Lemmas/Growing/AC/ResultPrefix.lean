@@ -56,8 +56,8 @@ theorem latest_result_prefix_votes
     exact ih q hqi ((hac.localRun.time_mono hqi.le).trans hib) z hz ell' e' hc' hse
   have hr := hac.upTo (hac.localRun.time_nonneg i)
   have hc' := upTo_castAt.mpr ⟨le_rfl, hc⟩
-  obtain ⟨hPhi, hPhiU⟩ := frameIn_of_callU hr.localRun.toU hy hc'.1
-  have hsl := (castAt_specU hr.localRun.toU hy hc').2.1
+  obtain ⟨hPhi, hPhiU⟩ := frameIn_of_call hr.localRun hy hc'.1
+  have hsl := (castAt_spec hr.localRun hy hc').2.1
   change e.msg.slot = sp.slot (tr.time i) at hsl
   rcases hdomain y i ell e hy hc hib hs hprior with hBF | hv
   · obtain ⟨⟨D, hD, hDr, hFD⟩, -⟩ :=
@@ -71,7 +71,7 @@ theorem latest_result_prefix_votes
     rintro z q e' hz ⟨ell', hcq⟩ hslot
     have hqi : q < i := by
       by_contra hn
-      have hq := (castAt_specU (hac.upTo (hac.localRun.time_nonneg q)).localRun.toU hz
+      have hq := (castAt_spec (hac.upTo (hac.localRun.time_nonneg q)).localRun hz
         (upTo_castAt.mpr ⟨le_rfl, hcq⟩)).2.1
       change e'.msg.slot = sp.slot (tr.time q) at hq
       have := slot_mono sp (hac.localRun.time_nonneg i)

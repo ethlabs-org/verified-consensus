@@ -57,7 +57,7 @@ theorem vote_viable_at_with
       have hΦfB := ProtocolBlocks.Frame.anc_tree_of_anc_U D.coherent hΦ hΦU
         hΦ.rooted.1 hfB hBt
       refine Or.inl (Frame.mem_viableTree_iff.mpr ⟨
-        AC.voterBlockTree_ancU hr.localRun.toU hr.vstart hy hcT W hW B hΦBW,
+        AC.voterBlockTree_anc hr.localRun hr.vstart hy hcT W hW B hΦBW,
         hΦfB, W, hW, ?_, hΦBW⟩)
       rw [hfr] at hWt ⊢
       exact ⟨hWt.1, hWt.2, hvW⟩

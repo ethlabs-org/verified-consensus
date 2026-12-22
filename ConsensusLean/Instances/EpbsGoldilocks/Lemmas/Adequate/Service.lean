@@ -20,36 +20,6 @@ private theorem samples_release {p : Public} (L : Family.Local ep p) :
   simp only [Family.release]
   split <;> rfl
 
-theorem pending_ingest {p : Public} (L : Family.Local ep p) (o : Wire.Object p.n) (ds) :
-    (Family.ingest L o ds).pending ⊆ L.pending ++ [(o, ds)] := by
-  classical
-  have hl : L.pending ⊆ L.pending ++ [(o, ds)] := fun _ h => List.mem_append_left _ h
-  unfold Family.ingest
-  dsimp only
-  split
-  · exact hl
-  split
-  · exact hl
-  split
-  · exact hl
-  split
-  · split
-    · exact hl
-    · exact List.Subset.refl _
-  split
-  next => split <;> exact hl
-  next => split <;> exact hl
-  next => exact hl
-  next =>
-    split
-    next =>
-      split
-      · generalize hU : Family.publish _ _ _ = U
-        have he : U.pending = L.pending := by rw [← hU]; rfl
-        split <;> exact he ▸ hl
-      · exact hl
-    next => exact hl
-
 theorem ingest_inbox {p : Public} (L : Family.Local ep p) (o : Wire.Object p.n) (ds) :
     (Family.ingest L o ds).inbox = L.inbox := by
   classical
@@ -109,38 +79,6 @@ theorem samples_recordOwn {p : Public} (L : Family.Local ep p) (o : Wire.Object 
   have h : L.node.ac.observations ⊆ R.node.ac.observations :=
     List.Subset.trans (samples_ingest_release L' o ds) (samples_retry _ U)
   exact h
-
-set_option backward.isDefEq.respectTransparency false in
-private theorem proposed_self_digest {p : Public} (L : Family.Local ep p) (s : Nat)
-    (i : Wire.Item p.n) (cs : List (Wire.Object p.n))
-    (hk : L.node.ac.proposerKey = L.key)
-    (hi : (.item i, cs) ∈ (Family.act L (.propose s)).2)
-    (hb : i.header.bid.builder = L.key) : i.input = i.header.bid.digest := by
-  classical
-  let sp := Family.params L
-  let A := eraseState L.node.ac
-  let Φ := eraseFrame (Goldilocks.Node.frame L.node)
-  let a := AC.proposal sp A Φ L.time
-  have hr : (Goldilocks.Node.acProposal L.node L.time).2.2 = a.2 := rfl
-  simp only [Family.act, hr] at hi
-  have hjoined : AC.joined sp A L.time := by
-    by_contra hn
-    have he : a.2 = none := by simp only [a, AC.proposal, hn, not_false_eq_true, ↓reduceIte]
-    rw [he] at hi
-    exact List.not_mem_nil hi
-  simp only [a, AC.proposal, hjoined, not_true_eq_false, ↓reduceIte,
-    List.mem_singleton, Prod.mk.injEq, Msg.item.injEq] at hi
-  obtain ⟨rfl, _⟩ := hi
-  let bids := A.offers.filter fun b => b.slot = sp.slot L.time ∧ b.builder ≠ A.proposerKey
-  let own : Bid p.n := ⟨sp.slot L.time, A.proposerKey, A.input, 0⟩
-  change (bids.head?.getD own).builder = L.key at hb
-  change A.input = (bids.head?.getD own).digest
-  cases he : bids.head? with
-  | none => rfl
-  | some b =>
-    rw [he] at hb
-    have hmem : b ∈ bids := List.mem_of_getElem? (by simpa only [List.head?_eq_getElem?] using he)
-    exact ((of_decide_eq_true (List.mem_filter.mp hmem).2).2 (hb.trans hk.symm)).elim
 
 private theorem proposerKey_optimistic (sp : Goldilocks.AC.ACParams) (A : State sp.n)
     (Φ : Frame sp.n) (t : Time) : (AC.optimistic sp A Φ t).proposerKey = A.proposerKey := by
@@ -322,61 +260,9 @@ private theorem ProposerKey.act {p : Public} {L : Family.Local ep p} (h : Propos
         cases (Goldilocks.Node.acToFG L.node L.time).1.fg.attest
             (Goldilocks.Node.acToFG L.node L.time).1.record L.key B <;> exact h
 
-theorem proposal_key_at_release {r : (epbsSystem ep V).Run} {i s : Nat}
-    (w : V) (hpos : 0 < s) (htick : r.2.events[i]? = some (.tick w (4 * r.1.ΔAC * s)))
-    {o : Wire.Object (Fintype.card V)} (ho : o ∈ r.2.releasesAt i)
-    {it : Wire.Item (Fintype.card V)} (hm : o.msg = .item it) :
-    it.header.bid.builder = r.2.ownKey w → it.input = it.header.bid.digest := by
-  let Q : Family.Local ep (pubOf r.1) → Prop := fun L =>
-    ProposerKey L ∧ L.key = r.2.ownKey w
-  have ha (L) (d) (h : Q L) : Q (Family.act L d).1 :=
-    ⟨h.1.act d, (congrArg Prod.fst (Family.act_key_time L d)).trans h.2⟩
-  have hr (L) (x) (ds) (h : Q L) : Q (Family.recordOwn L x ds) :=
-    ⟨h.1.recordOwn x ds, (congrArg Prod.fst (Family.recordOwn_key_time L x ds)).trans h.2⟩
-  have hcut : ∀ j, Q (Reads.atCut r w j) := by
-    intro j
-    induction j with
-    | zero => exact ⟨rfl, rfl⟩
-    | succ j ih =>
-      unfold Reads.atCut at ih ⊢
-      cases he : r.2.events[j]? with
-      | none =>
-        simpa only [Run.stateBefore, List.take_add_one, he, Option.toList_none, List.append_nil]
-          using ih
-      | some e =>
-        rw [r.2.stateBefore_succ he]
-        by_cases hw : e.node = w
-        · cases e with
-          | tick x t =>
-            change x = w at hw
-            subst x
-            simp only [Run.step, Function.update_self]
-            exact r.2.tick_invariant Q _ w t (fun L d _ => ha L d)
-              (fun L x ds _ => hr L x ds) ih
-          | deliver x o t =>
-            change x = w at hw
-            subst x
-            simp only [Run.step, Function.update_self]
-            exact r.2.deliver_invariant Q _ w o t (fun L d _ => ha L d)
-              (fun L x ds _ => hr L x ds) ih
-          | restart x t =>
-            change x = w at hw
-            subst x
-            simp only [Run.step, Function.update_self]
-            exact ih
-        · cases e <;> simp only [Event.node] at hw <;>
-            simpa only [Run.step, Function.update_of_ne (Ne.symm hw)] using ih
-  obtain ⟨L, _, ⟨cs, hc, _⟩, _, _, hL⟩ := released_item_propose hpos htick ho hm
-  have h := hL Q ha hr (fun _ _ _ h => h) (hcut i)
-  intro hb
-  exact proposed_self_digest L s it cs h.1 hc (hb.trans h.2.symm)
-
 /-- Locally offered bytes agree with the digest of the bid that advertised them. -/
 def OfferedDigest {p : Public} (L : Family.Local ep p) : Prop :=
   ∀ x ∈ L.offered, x.2 = x.1.digest
-
-theorem offeredDigest_iff {p : Public} (L : Family.Local ep p) :
-    OfferedDigest L ↔ ∀ x ∈ L.offered, x.2 = x.1.digest := by rfl
 
 theorem OfferedDigest.lookup {p : Public} {L : Family.Local ep p} (h : OfferedDigest L)
     {b : Bid p.n} {data : Nat} (hb : L.offered.lookup b = some data) : data = b.digest := by
@@ -470,48 +356,6 @@ theorem OfferedDigest.act {p : Public} {L : Family.Local ep p} (h : OfferedDiges
   | attest =>
     simp only [Family.act]
     split <;> (try exact h); split <;> (try exact h); split <;> exact h
-
-set_option backward.isDefEq.respectTransparency false in
-theorem new_queued_envelope_binds {p : Public} (L : Family.Local ep p)
-    (P : Envelope p.n) (cs : List (Wire.Object p.n))
-    (hself : ∀ B u, (B, u) ∈ L.node.ac.blocks → B.proposer = L.key →
-      B.acPayload.bid.builder = L.key → B.parent.isSome = true → B.input = B.acPayload.bid.digest)
-    (hoffer : ∀ b data, L.offered.lookup b = some data → data = b.digest)
-    (hnew : (.data (.ac (.envelope P)), cs) ∉ L.outbox)
-    (hout : (.data (.ac (.envelope P)), cs) ∈ (Family.release L).outbox) :
-    P.signer = L.key ∧ ∃ B u, (B, u) ∈ L.node.ac.blocks ∧ P.Binds B id := by
-  classical
-  simp only [Family.release] at hout
-  split at hout
-  · exact (hnew hout).elim
-  rename_i B hchosen
-  rcases List.mem_append.mp hout with hout | hout
-  · exact (hnew hout).elim
-  have ho := List.mem_singleton.mp hout
-  injection ho with hm hc
-  injection hm with hb
-  injection hb with hp
-  injection hp with hp'
-  subst P
-  split at hchosen
-  · contradiction
-  have hB := List.mem_filter.mp (List.mem_of_find?_eq_some hchosen)
-  obtain ⟨⟨D,u⟩, hD, rfl⟩ := List.mem_map.mp hB.1
-  have hf := hB.2
-  simp only [Bool.and_eq_true, beq_iff_eq] at hf
-  have hk : D.acPayload.bid.builder = L.key := hf.1.1
-  refine ⟨rfl, D, u, hD, hk.symm, hf.1.2.symm, rfl, ?_⟩
-  simp only [id_eq]
-  by_cases hs : D.proposer = L.key
-  · rw (config := {transparency := .default}) [ite_eq_left hs]
-    exact hself D u hD hs hk hf.2
-  · rw (config := {transparency := .default}) [ite_eq_right hs]
-    have hel := List.find?_some hchosen
-    simp only [decide_eq_true_eq] at hel
-    rw (config := {transparency := .default}) [ite_eq_right hs] at hel
-    cases hlook : L.offered.lookup D.acPayload.bid with
-    | none => simp [hlook] at hel
-    | some data => exact hoffer _ data hlook
 
 /-- Observations, including those recorded on own release, persist through restarts. -/
 theorem samples_mono (ρ : Run (epbsFamily ep) E) (v : V) {i j : Nat} (hij : i ≤ j) :

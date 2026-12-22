@@ -188,9 +188,9 @@ theorem OutageLockInvWith.holder_vote_extends_at_with {i : Nat}
   have hr := D.acRun.upTo (D.hrun.time_nonneg i)
   have hcast : AC.CastAt (tr.projAC.upTo (tr.time i)) x i ℓv e :=
     AC.upTo_castAt.mpr ⟨le_rfl, hc, he⟩
-  have hsl := (AC.castAt_specU hr.localRun.toU hxi hcast).2.1
+  have hsl := (AC.castAt_spec hr.localRun hxi hcast).2.1
   change e.msg.slot = sp.slot (tr.time i) at hsl
-  have hte := AC.vote_time_leU hr.localRun.toU hxi ⟨ℓv, hcast⟩
+  have hte := AC.vote_time_le hr.localRun hxi ⟨ℓv, hcast⟩
   change tr.time i ≤ sp.ts (sp.slot (tr.time i)) + sp.Δ at hte
   have hΔ : 0 < sp.Δ := sp.toParams.hΔ
   have hs : D.j₀ + 1 ≤ e.msg.slot := by
@@ -207,7 +207,7 @@ theorem OutageLockInvWith.holder_vote_extends_at_with {i : Nat}
   have ht : ∀ k < i, tr.time k ≤ tr.time i := fun k hk => D.hrun.time_mono hk.le
   have hva := hinv.viable x i (tr.time i) le_rfl (D.hrun.time_nonneg i) hh ht hxi
   by_cases hg : D.P.root = sp.genesisRoot
-  · obtain ⟨Hd, hHd, hHdr, _⟩ := AC.honest_head_frameU hr.localRun.toU hxi hcast
+  · obtain ⟨Hd, hHd, hHdr, _⟩ := AC.honest_head_frame hr.localRun hxi hcast
     have hfr := (D.hrun.cutLaw x i _ (projAC_callAt.mp hc) hxi).1
     rw [hfr] at hHd
     have hG := (D.geometry.genesis x i (tr.time i) (D.hrun.time_nonneg i) hh ht hxi)
@@ -371,7 +371,7 @@ private theorem vote_extends_pre_with {x : Fin sp.n} {k : Nat}
   have hr := D.acRun.upTo hd
   have hcast : AC.CastAt (tr.projAC.upTo (tr.time k)) x k ℓ e :=
     AC.upTo_castAt.mpr ⟨le_rfl, hc, he⟩
-  obtain ⟨Hd, hHd, hHdr, _⟩ := AC.honest_head_frameU hr.localRun.toU hx hcast
+  obtain ⟨Hd, hHd, hHdr, _⟩ := AC.honest_head_frame hr.localRun hx hcast
   rw [(D.hrun.cutLaw x k _ (projAC_callAt.mp hc) hx).1] at hHd
   have hG := D.geometry.genesis x k (tr.time k) hd hh ht hx
   have hsub : (tr.state x k).fg.tree ⊆ tr.HonestBlocksAt H :=

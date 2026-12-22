@@ -666,7 +666,6 @@ example := ``Consensus.Goldilocks.Healing.T_heal
 example := ``Consensus.Goldilocks.Healing.EntryOf
 example := ``Consensus.Goldilocks.Healing.Growing.CacheAcceptance
 example := ``Consensus.Goldilocks.Healing.Growing.cache_acceptance
-example := ``Consensus.Goldilocks.AC.HealthyBaseU
 
 /-! ## Goldilocks Regimes (a milestone PR appends here only) -/
 

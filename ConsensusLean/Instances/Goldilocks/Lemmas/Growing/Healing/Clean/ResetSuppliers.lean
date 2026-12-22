@@ -332,7 +332,7 @@ theorem honest_votes_carry_reset_at {cm : Time → Finset (Fin sp.n)} {βK : ℚ
     hFB.trans hBHv, ?_⟩
   have hrq := (Compose.goldilocks_ac_projection_from
     (hrun.upTo hq0) (hp.noColl.upTo _)).localRun
-  rcases Compose.frame_anc_acceptedU hrq.toU hz q ell' (projAC_callAt_upTo le_rfl hc'.1) Hd hHd Hd
+  rcases Compose.frame_anc_accepted hrq hz q ell' (projAC_callAt_upTo le_rfl hc'.1) Hd hHd Hd
       .refl with hg | ⟨k, hk, ℓa, hca, hcall⟩
   · exact Or.inl hg
   · obtain ⟨hkd, hca⟩ := projAC_callAt_of_upTo hca

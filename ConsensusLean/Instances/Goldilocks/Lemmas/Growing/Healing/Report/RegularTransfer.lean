@@ -137,7 +137,7 @@ theorem first_transfer_service_at
   have hac := goldilocks_ac_projection_from hrun hnc
   have hr := (hac.upTo (hrun.time_nonneg i)).localRun
   have hc' := AC.upTo_castAt.mpr ⟨le_rfl, hc⟩
-  have hslot := (AC.castAt_specU hr.toU hy hc').2.1.symm.trans hs
+  have hslot := (AC.castAt_spec hr hy hc').2.1.symm.trans hs
   change sp.slot (tr.time i) = s + 1 at hslot
   have hprev : gbar g ≤ sp.ts ((sp.slot (tr.time i) : Int) - 1) := by
     rw [hslot, show ((s + 1 : Nat) : Int) - 1 = (s : Int) by omega]
@@ -208,7 +208,7 @@ private theorem slow_live_locks_service_atWith
   have hr := hac.upTo (hac.localRun.time_nonneg i)
   have hc' := AC.upTo_castAt.mpr ⟨le_rfl, hc⟩
   have hslot : sp.slot (tr.time i) = s + 1 :=
-    ((AC.castAt_specU hr.localRun.toU hy hc').2.1).symm.trans hs
+    ((AC.castAt_spec hr.localRun hy hc').2.1).symm.trans hs
   apply AC.live_locks_of_stored_before hr K
     (AC.CommitteePAt.upTo hac.localRun.time_mono hac.localRun.antitone hPK _)
     hhalf hy hc' hs ?_ ?_
@@ -286,7 +286,7 @@ private theorem slow_live_locks_service_at
   have hac := Compose.Growing.goldilocks_ac_projection_from hrun hnc
   have hr := hac.upTo (hrun.time_nonneg i)
   have hslot : sp.slot (tr.time i) = s + 1 :=
-    ((AC.castAt_specU hr.localRun.toU hy (AC.upTo_castAt.mpr ⟨le_rfl, hc⟩)).2.1).symm.trans hs
+    ((AC.castAt_spec hr.localRun hy (AC.upTo_castAt.mpr ⟨le_rfl, hc⟩)).2.1).symm.trans hs
   have hgs : gbar g ≤ sp.ts (s + 1 : Nat) := hm.trans ((AC.ts_le_iff sp).mpr (by omega))
   have hsb : sp.ts (s + 1 : Nat) ≤ b :=
     ((AC.ts_le_iff_le_slot sp (hrun.time_nonneg i) _).2 (by rw [hslot])).trans hib
@@ -394,7 +394,7 @@ theorem regular_next_votes_of_windowWitness_atWith
     · exact Or.inl hDF
     have hQdom : Q ∈ AC.voterBlockTree sp e.readPoint ell.frame (s + 1) :=
       ⟨hQt, Or.inl hstamp⟩
-    have hdom := AC.voterBlockTree_ancU hr.localRun.toU hr.vstart hy hc'
+    have hdom := AC.voterBlockTree_anc hr.localRun hr.vstart hy hc'
     rw [hs] at hdom
     exact Or.inr ⟨hFD, Or.inl (Frame.mem_viableTree_iff.mpr
       ⟨hdom Q hQdom D hDQf, hrootD, Q, hQdom, hvQ, hDQf⟩)⟩
@@ -475,8 +475,8 @@ theorem regular_later_heads_at
   have hDQ := hDC.trans hCQ
   have hr := (hAC.upTo (hrun.time_nonneg q)).localRun
   have hc' := AC.upTo_castAt.mpr ⟨le_rfl, hc, he⟩
-  have htq := AC.vote_time_leU hr.toU hz ⟨ell, hc'.1, he⟩
-  have hslot := (AC.castAt_specU hr.toU hz hc').2.1.symm.trans hes
+  have htq := AC.vote_time_le hr hz ⟨ell, hc'.1, he⟩
+  have hslot := (AC.castAt_spec hr hz hc').2.1.symm.trans hes
   change sp.slot (tr.time q) = s at hslot
   change tr.time q ≤ sp.ts (sp.slot (tr.time q)) + sp.Δ at htq
   rw [hslot] at htq
@@ -493,7 +493,7 @@ theorem regular_later_heads_at
       rw [show (s : Int) - 1 = ((s - 1 : Nat) : Int) by omega]
       have := hm.trans (hts hs₀)
       linarith) hK
-  have hPhi := AC.frameIn_of_callU (hAC.upTo (hrun.time_nonneg q)).localRun.toU hz
+  have hPhi := AC.frameIn_of_call (hAC.upTo (hrun.time_nonneg q)).localRun hz
     ((Trace.upTo_callAt tr.projAC).mpr ⟨le_rfl, hc⟩)
   have hcoh := Compose.Growing.honestBlocksAt_coherent hrun hnc
   have hEQ : Hd = Q := hcoh.1 (hPhi.2 hHd) hQU (hHdr.trans hQr.symm)

@@ -68,7 +68,7 @@ theorem cs2_of_cs [Finite V] (C : Set V) {H J : Set V} (hJ : J ⊆ H)
   have := Set.ncard_coe_finset K
   omega
 
-/-! ## `fastLock_same_slotU` -/
+/-! ## `fastLock_same_slot` -/
 
 /-- **Two updates.** The voters `W` of the slot-`s` pool are committee members. -/
 theorem not_update_update [Finite V] (C : Set V) {N : Nat} {S S' W : Set V}
@@ -92,7 +92,7 @@ theorem not_update_optimistic [Finite V] (C : Set V) {N : Nat} {F S T W : Set V}
 
 /-! ## `Nodes`, `CarryPrefix` -/
 
-/-- **The optimistic cover count** (`optimistic_transfer_storedU`):
+/-- **The optimistic cover count** (`optimistic_transfer_stored`):
 the equivocators and the voters outside a three-quarter quorum `SX` are fewer than `SX`. -/
 theorem cover_count [Finite V] (C : Set V) {N : Nat} {F E W SX : Set V} (hN : C.ncard = N)
     (hSX : SX ⊆ C) (hW : W ⊆ C) (hE : E ⊆ C ∩ F) (h34 : 3 * N ≤ 4 * SX.ncard)
@@ -101,7 +101,7 @@ theorem cover_count [Finite V] (C : Set V) {N : Nat} {F E W SX : Set V} (hN : C.
   have hK := Set.ncard_coe_finset K
   exact ncard_add_ncard_sdiff_lt K hSX hW hE (by omega) (by omega)
 
-/-- **`next_transfer_of_carryU`.** CS gives CS2, and with half of the committee size voting
+/-- **`next_transfer_of_carry`.** CS gives CS2, and with half of the committee size voting
 honestly the honest voters `SX` and the faulty members are fewer than twice `SX`. -/
 theorem next_transfer_counts [Finite V] (C : Set V) {N : Nat} {H J SX : Set V}
     (hN : C.ncard = N) (hJ : J ⊆ H) (hCS : (C ∩ Hᶜ).ncard < (C ∩ J).ncard)
@@ -111,7 +111,7 @@ theorem next_transfer_counts [Finite V] (C : Set V) {N : Nat} {H J SX : Set V}
   have := Set.ncard_union_le SX (C ∩ Hᶜ)
   exact ⟨hf2, by omega⟩
 
-/-- **`first_transfer_stored_of_poolU` (`hint`).** Half and three quarters of the committee size,
+/-- **`first_transfer_stored_of_pool` (`hint`).** Half and three quarters of the committee size,
 both of committee members, overlap; CS2 excludes the empty committee. -/
 theorem inter_nonempty_of_half_quorum [Finite V] (C : Set V) {N : Nat} {F S O : Set V}
     (hN : C.ncard = N) (hS : S ⊆ C) (hO : O ⊆ C) (h2 : 2 * (C ∩ F).ncard < C.ncard)

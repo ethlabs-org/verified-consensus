@@ -55,7 +55,6 @@ theorem store_onBlock_blocks {st st' : Store P ACP} {B : NodeBlock P ACP}
   | none => rfl
   | some _ => exact (hc (Or.inl (by simp [hb]))).elim
 
-
 /-- Processing attestations keeps the finalized block and the blocks. -/
 theorem addAtts_F_blocks (st : Store P ACP) (l : List (FG.Att P.n)) :
     (st.addAtts l).F = st.F ∧ (st.addAtts l).blocks = st.blocks := by
@@ -485,15 +484,6 @@ theorem proposed_full_ancestor_ready (hC : Proposed ep r i C) (hpos : 0 < C.slot
     obtain ⟨D0, ⟨hD0, -⟩, rfl⟩ := hD
     obtain ⟨B0, ⟨hB0, -⟩, rfl⟩ := hB'
     exact hInv.sampled_of_binding (B := B0) (C := D0) hB0 hD0 hbind
-
-/-- `proposed_full_ancestor_ready`, as the payload stamp. -/
-theorem proposed_full_ancestor_sample (hC : Proposed ep r i C) (hpos : 0 < C.slot)
-    (q : Tally (Fintype.card V)) (hq : q ∈ Reads.talliesAt r (r.2.key C.proposer) i)
-    (hk : q.kind = .proposer) (hB : B ∈ q.frame.tree)
-    (hext : Extends q.frame ⟨B.root, .full⟩ ⟨C.parent.getD ep.genesisRoot,
-      if C.acPayload.parentPayload.isSome then .full else .empty⟩) :
-    ∃ τ, (payloadId B, τ) ∈ (Reads.atCut r (r.2.key C.proposer) (i + 1)).node.ac.observations :=
-  sample_of_ready (proposed_full_ancestor_ready hC hpos q hq hk hB hext)
 
 end Run
 

@@ -190,7 +190,7 @@ theorem vote_frame_of_rows
     · rcases hBc C j hC hj with h | h
       · exact Anc.total facts.coherent hDC h
       · exact Or.inl (hDC.trans h)
-  · have hTa := AC.voterBlockTree_ancU (facts.acRun.upTo ht).localRun.toU
+  · have hTa := AC.voterBlockTree_anc (facts.acRun.upTo ht).localRun
       facts.acRun.vstart hy (AC.upTo_castAt.mpr ⟨le_rfl, hc⟩)
     rw [hs, hfr] at hTa
     exact hTa

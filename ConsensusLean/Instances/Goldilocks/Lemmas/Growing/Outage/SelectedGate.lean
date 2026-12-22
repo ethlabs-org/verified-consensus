@@ -79,9 +79,9 @@ theorem gate_result_extends_at_with
     obtain ⟨hx, k, e, hv, hes, Hd, hHd, hHdr, hBHd⟩ := extendingCastersAt_iff.mp hxE
     obtain ⟨hvp, hHdt, hrs⟩ := hdel x k e hv hx hes Hd hHd hHdr hBHd
     obtain ⟨hxk, ℓv, hcv, hev⟩ := hVoteAt_iff.mp hv
-    have hval := (AC.castAt_specU (D.acRun.upTo (D.hrun.time_nonneg k)).localRun.toU hxk
+    have hval := (AC.castAt_spec (D.acRun.upTo (D.hrun.time_nonneg k)).localRun hxk
       ⟨(Trace.upTo_callAt _).mpr ⟨le_rfl, hcv⟩, hev⟩).1
-    have hne := AC.honest_pool_not_equivocator hr.localRun.toU hr.vstart hr.honest hy c s hx
+    have hne := AC.honest_pool_not_equivocator hr.localRun hr.vstart hr.honest hy c s hx
     rw [hs] at hne
     exact ⟨hne, e.msg, ⟨hvp, hrs⟩, hval, by exact_mod_cast hes, Hd, hHdt, hHdr,
       ProtocolBlocks.Frame.anc_tree_of_anc_U D.coherent hΦ hΦU hBt hBHd hHdt⟩
@@ -91,7 +91,7 @@ theorem gate_result_extends_at_with
     have hvK := D.facts.hP.1 (tr.time c) y hy c (fun k hk => hm hk.le) s v hv
     by_cases hw : v.val ∈ H (tr.time c)
     · obtain ⟨j, hj, e, he, rfl⟩ := D.acRun.honest.pool_vote y c s hy v hv hw
-      have hslot := AC.state_pool_slotU sp hr.localRun.toU hr.vstart hy c s e.msg (hs.symm ▸ hv)
+      have hslot := AC.state_pool_slot sp hr.localRun hr.vstart hy c s e.msg (hs.symm ▸ hv)
       have hve := hVoteAt_iff.mpr ⟨D.hrun.antitone (hm hj.le) hw, he⟩
       by_cases hext : AC.VoteExtends (tr.HonestBlocksAt H) e.msg B
       · exact Or.inl (extendingCastersAt_iff.mpr ⟨hw, j, e, hve, hslot, hext⟩)
@@ -139,7 +139,7 @@ theorem read_majority_of_extending_at_with
     exact ((latestView_mem hL u).1.1 hu).1
   have hne : ∀ x ∈ H d, x ∉ AC.equivocators {v | v ∈ A.pool s} := by
     intro x hx
-    have h := AC.honest_pool_not_equivocator hr.localRun.toU hr.vstart hr.honest hw i s hx
+    have h := AC.honest_pool_not_equivocator hr.localRun hr.vstart hr.honest hw i s hx
     rwa [hst] at h
   have hsupp : ExtendingCastersAt tr H B s d ⊆ AC.supporters Φ LV.1 LV.2 B := by
     intro x hxE
@@ -150,11 +150,11 @@ theorem read_majority_of_extending_at_with
     obtain ⟨hxk, ℓv, hcv, hev⟩ := hVoteAt_iff.mp hv
     have hrv := D.acRun.upTo (D.hrun.time_nonneg k)
     have hv' := AC.upTo_voteAt.mpr ⟨le_rfl, ℓv, hcv, hev⟩
-    obtain ⟨Hd₂, hHd₂, hHd₂r, hHd₂s⟩ := AC.honest_headU hrv.toU hxk hv'
+    obtain ⟨Hd₂, hHd₂, hHd₂r, hHd₂s⟩ := AC.honest_head hrv hxk hv'
     have heq : Hd₂ = Hd := D.coherent.1 hHd₂ hHdU (hHd₂r.trans hHdr.symm)
     subst Hd₂
     have hvp' : e.msg ∈ ((tr.projAC.upTo d).state w i).pool s := hst.symm ▸ hvp
-    have hslot := AC.state_pool_slotU sp hr.localRun.toU hr.vstart hw i s e.msg hvp'
+    have hslot := AC.state_pool_slot sp hr.localRun hr.vstart hw i s e.msg hvp'
     have hvst : A.voteStamp e.msg < ⊤ := by
       have h := hvp'
       rw [← hslot] at h
@@ -165,7 +165,7 @@ theorem read_majority_of_extending_at_with
     have hvotes := (latestView_mem hL e.msg).1.mpr ⟨hvp, hvst⟩
     have hres : AC.resolutionTime A Φ e.msg < ⊤ :=
       (AC.resolutionTime_lt_iff hΦ).mpr ⟨⟨Hd, hHd't, hHdr, hHd₂s⟩, hvst, hHdr ▸ hbst⟩
-    have hval := (AC.castAt_specU hrv.localRun.toU hxk
+    have hval := (AC.castAt_spec hrv.localRun hxk
       ⟨(Trace.upTo_callAt _).mpr ⟨le_rfl, hcv⟩, hev⟩).1
     refine ⟨?_, e.msg, (latestView_mem hL e.msg).2.mpr ⟨⟨hvp, hvst⟩, hres⟩,
       hval, by rw [← hL, hes], Hd, hHd't, hHdr,
@@ -183,7 +183,7 @@ theorem read_majority_of_extending_at_with
     · obtain ⟨j, hj, e, he, rfl⟩ := hr.honest.pool_vote w hw i s v (hpool v hv) hu
       obtain ⟨hjd, he⟩ := AC.upTo_voteAt.mp he
       have hve := hVoteAt_iff.mpr ⟨D.hrun.antitone hjd hu, he⟩
-      have hes := AC.state_pool_slotU sp hr.localRun.toU hr.vstart hw i s e.msg (hpool e.msg hv)
+      have hes := AC.state_pool_slot sp hr.localRun hr.vstart hw i s e.msg (hpool e.msg hv)
       by_cases hext : AC.VoteExtends (tr.HonestBlocksAt H) e.msg B
       · exact Or.inl (extendingCastersAt_iff.mpr ⟨hu, j, e, hve, hes, hext⟩)
       · exact Or.inr ⟨hvK, opponentsAt_iff.mpr (Or.inr ⟨hu, j, e, hve, hes, hext⟩)⟩

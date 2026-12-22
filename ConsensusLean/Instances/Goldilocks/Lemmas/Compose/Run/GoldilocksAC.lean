@@ -5,6 +5,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.ACProjection
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Pool
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -74,19 +75,12 @@ private theorem adds_blockReceipt (A : ACState sp.n) (t : Time) (B : Blk sp.n FG
 
 private theorem adds_tryVote (x : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
     Adds A (tryVote sp x A Φ t).1 (fun v => ∃ e ∈ (tryVote sp x A Φ t).2, e.msg = v) := by
-  unfold tryVote
-  lift_lets
-  extract_lets s V A₁ dom H A₂ vote A₃
-  have hA₂ : A₂.pool = A.pool := by simp only [A₂, A₁]; split <;> rfl
-  split_ifs with h₁ h₂ h₃
-  · exact Adds.of_eq rfl
-  · exact Adds.of_eq rfl
-  · intro σ v hv
-    simp only [A₃, h₃, ↓reduceIte, AC.optimistic_pool_eq] at hv
-    rcases adds_admitVote _ _ _ σ v hv with h | h
-    · exact Or.inl (hA₂ ▸ h)
-    · exact Or.inr ⟨_, List.mem_singleton_self _, h.symm⟩
-  · exact Adds.of_eq (by simpa only [A₃, h₃, Bool.false_eq_true, ↓reduceIte] using hA₂)
+  refine AC.tryVote_ind (P := fun r => Adds A r.1 (fun v => ∃ e ∈ r.2, e.msg = v))
+    (Adds.of_eq rfl) (fun _ _ _ _ => Adds.of_eq (AC.votePoint_pool _ _ _)) fun L _ _ _ σ v hv => ?_
+  rw [AC.optimistic_pool_eq] at hv
+  rcases adds_admitVote _ _ _ σ v hv with h | h
+  · exact Or.inl (by rwa [AC.votePoint_pool] at h)
+  · exact Or.inr ⟨_, List.mem_singleton_self _, h.symm⟩
 
 /-- An emitted own vote enters its pool when no vote of its signer was present
 at the `tryVote` input. In particular, the two-vote cap cannot reject it. -/
@@ -96,24 +90,19 @@ theorem tryVote_emission_mem_pool (x : Fin sp.n) (A : ACState sp.n)
     (hf : ∀ m ∈ A.pool e.msg.slot, m.val ≠ x) :
     e.msg ∈ (tryVote sp x A Φ t).1.pool e.msg.slot := by
   revert he
-  unfold tryVote
-  lift_lets
-  extract_lets s V A₁ dom H A₂ vote A₃
-  split_ifs with h₁ h₂ h₃ <;> intro he <;>
-    simp only [List.not_mem_nil, List.mem_singleton] at he
-  subst e
-  have hp : A₂.pool = A.pool := by simp only [A₂, A₁]; split <;> rfl
-  simp only [A₃, h₃, ↓reduceIte, AC.optimistic_pool_eq]
-  all_goals
-    have hfilter : (A.pool (sp.slot t)).filter (fun m => m.val = x) = [] := by
-      apply List.filter_eq_nil_iff.mpr
-      intro m hm
-      simpa only [decide_eq_true_eq] using hf m hm
-    have hn : ∀ h, (⟨x, sp.slot t, h⟩ : Vote sp.n) ∉ A.pool (sp.slot t) := by
-      intro h hm
-      exact hf _ hm rfl
-    have hslot : ¬ ((sp.slot t : Int) < (sp.slot t : Int) - 1) := by omega
-    simp [AC.admitVote, AC.pool_append, vote, s, hp, hn, hfilter, hslot]
+  refine AC.tryVote_ind (P := fun r => e ∈ r.2 → e.msg ∈ r.1.pool e.msg.slot) (by simp) (by simp)
+    fun L _ _ _ he => ?_
+  obtain rfl := List.mem_singleton.1 he
+  rw [AC.ownVote_msg] at hf ⊢
+  have hfilter : (A.pool (sp.slot t)).filter (fun m => m.val = x) = [] := by
+    apply List.filter_eq_nil_iff.mpr
+    intro m hm
+    simpa only [decide_eq_true_eq] using hf m hm
+  have hn : ∀ h, (⟨x, sp.slot t, h⟩ : Vote sp.n) ∉ A.pool (sp.slot t) :=
+    fun h hm => hf _ hm rfl
+  have hslot : ¬ ((sp.slot t : Int) < (sp.slot t : Int) - 1) := by omega
+  rw [AC.optimistic_pool_eq]
+  simp [AC.admitVote, AC.pool_append, hn, hfilter, hslot]
 
 /-- A call other than a restart adds to the pools only its message and its emissions (a block
 call admits none of its declared head votes). -/

@@ -127,22 +127,22 @@ theorem unanimous_next_cast_supporters_at
   have hv' : AC.VoteAt (tr.projAC.upTo (tr.time j)) x i ev := by
     obtain ⟨ellx, hcx, he⟩ := hv
     exact ⟨ellx, (Trace.upTo_callAt _).mpr ⟨hit, hcx⟩, he⟩
-  have hval := (AC.castAt_specU hr.toU hx ⟨hv'.choose_spec.1, hv'.choose_spec.2⟩).1
+  have hval := (AC.castAt_spec hr hx ⟨hv'.choose_spec.1, hv'.choose_spec.2⟩).1
   have heP := hun x i ev (hrun.antitone hit hx) hv hs
   have hheld : AC.HeldBefore R ev.msg (sp.ts u + 2 * sp.Δ) := by
-    apply AC.heldBefore_readPoint_branchU hr.toU hy hb' (fun h => by
+    apply AC.heldBefore_readPoint_branch hr hy hb' (fun h => by
       have h' : ev.msg.slot = u + 1 := h.symm.trans hjs
       omega)
     simpa only [hs] using AC.honest_vote_early_pool_before hS hy hb'.callAt hgu ht le_rfl
       (fun k hkj t _ => Compose.ac_deadline_le_of_restarts
         (fun r hr hrs => (hrst r (hr.trans hkj) hrs).le) t)
       hrst hx hv' hs (j + 1) (Or.inr rfl)
-  have hsupp := AC.carried_supporter_branchU hS.run.toU hy hb' hjs hPt hs
+  have hsupp := AC.carried_supporter_branch hS.run hy hb' hjs hPt hs
     ⟨hheld.1, lt_trans hheld.2
       (WithBot.coe_lt_coe.mpr (WithTop.coe_lt_coe.mpr (by linarith)))⟩
     ⟨P, hPhi.2 hPt, heP.symm, hPs.le, .refl,
       Or.inr ⟨q, haq', by change tr.time q < _; rw [hta] at hqt; linarith⟩⟩
-    (AC.honest_not_equivocator_branchU hS.run.toU hy hb' (hval ▸ hx))
+    (AC.honest_not_equivocator_branch hS.run hy hb' (hval ▸ hx))
   rwa [hval] at hsupp
 
 /-- The receiver's next-slot vote branch clears every older incompatible lock before the update,
@@ -314,10 +314,10 @@ private theorem carry_votes
   have hts1 : sp.ts (u + 1 : Nat) = sp.ts u + 4 * sp.Δ := by
     simp only [ACParams.ts]; push_cast; ring
   have hti : sp.ts (u + 1 : Nat) ≤ tr.time i := by
-    have h := (AC.castAt_specU hr.toU hy hc').2.1
+    have h := (AC.castAt_spec hr hy hc').2.1
     change e.msg.slot = sp.slot (tr.time i) at h
     exact (AC.ts_le_iff_le_slot sp hd _).2 (by omega)
-  have hcarry := Compose.carryAt_of_served hr hac.vstart (Compose.frame_anc_acceptedU hr.toU hy)
+  have hcarry := Compose.carryAt_of_served hr hac.vstart (Compose.frame_anc_accepted hr hy)
     hy hc' hs (CV := Compose.Growing.honestVotes tr H u) fun v hv => by
     obtain ⟨z, q, e', hz, ⟨ell', hcz⟩, rfl, hsl⟩ := hv
     have hdq := hrun.time_nonneg q
@@ -325,7 +325,7 @@ private theorem carry_votes
     have hrq := haq.localRun
     have hcz' : AC.CastAt (tr.projAC.upTo (tr.time q)) z q ell' e' :=
       AC.upTo_castAt.mpr ⟨le_rfl, hcz⟩
-    have hslq := (AC.castAt_specU hrq.toU hz hcz').2.1
+    have hslq := (AC.castAt_spec hrq hz hcz').2.1
     change e'.msg.slot = sp.slot (tr.time q) at hslq
     have hqts : sp.ts u ≤ tr.time q := (AC.ts_le_iff_le_slot sp hdq _).2 (by omega)
     obtain ⟨⟨Hd, hHd, hHdr, _⟩, hqt⟩ := Compose.cast_head_fcRoot hrq haq.vstart hz hcz'
@@ -342,7 +342,7 @@ private theorem carry_votes
           ((hsvc.toAC.syncACAt hrun (lo := g) (hi := tr.time q) le_rfl).1 z q e'.msg hz
             ⟨ell', hcz.1, Or.inl ⟨e', hcz.2, rfl⟩⟩ (hgg.trans (hg.trans hqts)) le_rfl
             y i ell hy hcast.1 hdl)))
-    rcases Compose.frame_anc_acceptedU hrq.toU hz q ell' hcz'.1 Hd hHd Hd .refl with
+    rcases Compose.frame_anc_accepted hrq hz q ell' hcz'.1 Hd hHd Hd .refl with
       h0 | ⟨k, hk, ha⟩
     · exact Or.inr (Or.inl h0)
     obtain ⟨hkq, ha⟩ := (ACTrace.upTo_acceptAt (A := AC.goldilocksAC sp _)).mp ha
@@ -394,7 +394,7 @@ private theorem head_accepted
   have hHdq := (AC.frameIn_of_callAt hrq.localRun hwq hvq.1).2 hHd
   obtain rfl : Hd = P := hU.1 (Compose.Growing.upTo_subset hrun (hrun.time_nonneg q) hHdq) hP
     (he.trans (hun w q e' hwq ⟨ellv, hv⟩ (hqj.trans hjb) hvs))
-  obtain hz | ⟨k, hk, ha⟩ := AC.frame_genesis_or_acceptedU sp hrq.localRun.toU hwq hvq.1 Hd hHd
+  obtain hz | ⟨k, hk, ha⟩ := AC.frame_genesis_or_accepted sp hrq.localRun hwq hvq.1 Hd hHd
   · omega
   obtain ⟨hkq, ha⟩ := (ACTrace.upTo_acceptAt (A := AC.goldilocksAC sp _)).mp ha
   change tr.time k ≤ tr.time q at hkq
@@ -423,7 +423,7 @@ private theorem cast_bounds
   have hr := Compose.Growing.acRun_upTo hrun hnc (hrun.time_nonneg j)
   have hc' : AC.CastAt (tr.projAC.upTo (tr.time j)) y j ell e :=
     AC.upTo_castAt.mpr ⟨le_rfl, hc⟩
-  have hs := (AC.castAt_specU hr.localRun.toU hy hc').2.1
+  have hs := (AC.castAt_spec hr.localRun hy hc').2.1
   change e.msg.slot = sp.slot (tr.time j) at hs
   exact ⟨(AC.ts_le_iff_le_slot sp (hrun.time_nonneg j) _).2 (by omega),
     (Compose.cast_head_fcRoot hr.localRun hr.vstart hy hc').2⟩
@@ -468,7 +468,7 @@ private theorem next_viable
       ((AC.accept_new sp hr.localRun hy ⟨ella, hca, hea⟩).1 ella hca)
   have hroot' := RunTrace.anc_upTo_of_right hrun.toLocalRun hnc hd hPu hroot
   have hFP' := hroot'
-  have hPt := AC.mem_tree_of_acceptAtU sp hr.localRun.toU hy ha' hkj hc'.1 hFP'
+  have hPt := AC.mem_tree_of_acceptAt sp hr.localRun hy ha' hkj hc'.1 hFP'
   have hfreeze : AC.freeze sp e.msg.slot = sp.ts u + 3 * sp.Δ := by
     simp only [AC.freeze, hs, Nat.cast_add, Nat.cast_one, add_sub_cancel_right]
   have hstamp := AC.readPoint_blockStamp_lt_of_acceptedBefore hr.localRun hr.vstart hy hc' hPt

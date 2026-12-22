@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 
 public section
 
@@ -22,20 +23,6 @@ variable {sp : ACParams} {tr : GoldilocksTrace sp}
   {H : Set (Fin sp.n)} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
   {proposer : Nat → Fin sp.n}
 
-/-- An honest signing is at a public time (it is a cut of a tick, C0.5 (c)). -/
-theorem sign_public {ini : Fin sp.n → (goldilocksNode sp).State}
-    (hrun : GoldilocksRun proposer dg H tr ini) {y : Fin sp.n} (hy : y ∈ H) {j : Nat}
-    {C : AC.Blk sp.n (List (FG.Att sp.n))} {a : FG.Att sp.n}
-    (hc : tr.CallAt y j (.fg (.attest C (some a)))) : sp.toParams.IsPublic (tr.time j) := by
-  obtain ⟨j₀, e, k, hg, -, hk⟩ := call_in_group hrun.toLocalRun hy hc
-  have hm : Cut.fg (.attest C (some a)) ∈
-      (Node.exec proposer dg y (tr.state y j₀) (tr.time j) e).2 :=
-    List.mem_of_getElem? hk
-  obtain ⟨xt, he⟩ := @signed_only_in_ticks sp.toParams (goldilocksNode sp) proposer dg y
-    (tr.state y j₀) (tr.time j) e C a hm
-  subst he
-  exact hrun.tick_public y hy j₀ (tr.time j) ⟨xt, true, hg⟩
-
 variable {ΔF : Time} {x : Fin sp.n} {i₀ s m : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}
   {CV : Set (Vote sp.n)}
 
@@ -48,18 +35,8 @@ theorem acOnTick_votes {FGP : Type} (self : Fin sp.n)
     ((goldilocksAC sp FGP).step self A Φ t .tick).2 ≠ [] := by
   change (AC.acOnTick sp self A Φ t).2 ≠ []
   rw [AC.acOnTick_emissions_eq, ite_eq_left ⟨hj, ht⟩]
-  unfold AC.tryVote
-  dsimp only
-  have hlate : ¬ t < sp.ts (sp.slot t) + sp.Δ := not_lt.mpr ht.ge
-  simp only [hlate, false_and, ite_false]
-  simp only [hm, ↓reduceIte]
-  have hΔ : (0 : Int) < sp.Δ := sp.toParams.hΔ
-  split_ifs with h₁
-  · rcases h₁ with h | h | h
-    · exact absurd hj h
-    · exact absurd h hv
-    · linarith
-  all_goals simp
+  obtain ⟨e, he, -⟩ := AC.tryVote_casts self Φ hj hv ht hm
+  exact List.ne_nil_of_mem he
 
 end Consensus.Goldilocks.Compose
 

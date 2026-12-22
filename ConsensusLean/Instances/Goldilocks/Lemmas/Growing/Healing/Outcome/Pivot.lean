@@ -144,9 +144,9 @@ theorem reset_pivot_of_start_supported_at
       e.msg.slot = u → tr.time j ≤ sp.ts u + sp.Δ := fun {y j elly e} hy hcy hes => by
     have hrj := hr.upTo (hp.run.time_nonneg j)
     have hcy' := AC.upTo_castAt.mpr (And.intro le_rfl hcy)
-    have hsl := (AC.castAt_specU hrj.toU hy hcy').2.1
+    have hsl := (AC.castAt_spec hrj hy hcy').2.1
     change e.msg.slot = sp.slot (tr.time j) at hsl
-    have ht := AC.vote_time_leU hrj.toU hy ⟨elly, hcy'⟩
+    have ht := AC.vote_time_le hrj hy ⟨elly, hcy'⟩
     change tr.time j ≤ sp.ts (sp.slot (tr.time j)) + sp.Δ at ht
     simpa only [← hsl, hes] using ht
   refine (proposal_pivot_of_supports (tr := tr) (u := u) hr.coherent hPhi hPhiU hd hPQ
@@ -165,7 +165,7 @@ theorem reset_pivot_of_start_supported_at
       fun hc C s hM hs => hDold C (Or.inr ⟨hc, s, hM, hs⟩))
     (fun _ _ _ _ h => ⟨Outcome.frame_realized hp.run h.1 h.2.1.1,
       Outcome.frame_tree_subset hp.run h.1 h.2.1.1⟩)
-    (fun _ j _ _ h => h.2.2.1 ▸ (AC.castAt_specU (hr.upTo (hp.run.time_nonneg j)).toU h.1
+    (fun _ j _ _ h => h.2.2.1 ▸ (AC.castAt_spec (hr.upTo (hp.run.time_nonneg j)) h.1
       (AC.upTo_castAt.mpr ⟨le_rfl, h.2.1⟩)).2.2.2)
     (fun y j elly e h => hstart y j elly e h.1 h.2.1 h.2.2.1 h.2.2.2.1)
     (fun O hO y j elly e ⟨hy, hcy, hes, hjb, _⟩ => by

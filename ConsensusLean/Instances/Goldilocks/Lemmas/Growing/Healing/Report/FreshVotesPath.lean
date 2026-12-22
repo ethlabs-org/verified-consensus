@@ -76,7 +76,7 @@ theorem proposal_suffix_before_at {g ΔF b : Time} {s₀ s M : Nat}
   have hPhip := AC.frameIn_of_callAt (hac.upTo (hrun.time_nonneg ip)).localRun hz' hcp'
   have hlo : sp.ts (s + 1 : Nat) ≤ tr.time i :=
     (AC.ts_le_iff_le_slot sp (hrun.time_nonneg i) _).2 (by
-      have hs := (AC.castAt_specU hri.toU hy ⟨hci, hc.2⟩).2.1.symm.trans hes
+      have hs := (AC.castAt_spec hri hy ⟨hci, hc.2⟩).2.1.symm.trans hes
       change sp.slot (tr.time i) = s + 1 at hs
       rw [hs])
   have hipb : sp.ts (s + 1 : Nat) ≤ b := hlo.trans hib
@@ -157,7 +157,7 @@ theorem proposal_stop_before_at {g ΔF b : Time} {s₀ s M : Nat}
   obtain ⟨hst, hroot, hw⟩ := Healing.Growing.proposal_walk_end_at hrun hnc hz' hcp hpay
   have hlo : sp.ts (s + 1 : Nat) ≤ tr.time i :=
     (AC.ts_le_iff_le_slot sp (hrun.time_nonneg i) _).2 (by
-      have hs := (AC.castAt_specU hri.localRun.toU hy ⟨hci, hc.2⟩).2.1.symm.trans hes
+      have hs := (AC.castAt_spec hri.localRun hy ⟨hci, hc.2⟩).2.1.symm.trans hes
       change sp.slot (tr.time i) = s + 1 at hs
       rw [hs])
   have hipb : tr.time ip ≤ b := hti ▸ hlo.trans hib
@@ -178,7 +178,7 @@ theorem proposal_stop_before_at {g ΔF b : Time} {s₀ s M : Nat}
     (hiplo.trans (hti ▸ hlo)) hhigh hiplo hiphi hc.1 hcp hvQ hQy
   have hng : ∀ B ∈ ell.frame.tree, B.parent ≠ none → B.root ≠ sp.genesisRoot := by
     intro B hB hpar hg
-    obtain ⟨G, hG, hGr, hGp⟩ := AC.genesis_mem_of_callU sp hri.localRun.toU hy i ell hci
+    obtain ⟨G, hG, hGr, hGp⟩ := AC.genesis_mem_of_call sp hri.localRun hy i ell hci
     have he := hac.localRun.coherent.1 (hPhi.2 hB) hG (hg.trans hGr.symm)
     exact hpar (he ▸ hGp)
   have hv := Healing.Growing.proposal_views_agree_before_at hrun hnc hsvc hawake hcatch hnr hm hz
@@ -189,7 +189,7 @@ theorem proposal_stop_before_at {g ΔF b : Time} {s₀ s M : Nat}
   simp only [show ((s + 1 : Nat) : Int) - 1 = (s : Int) by omega] at hcore
   apply hcore
   intro B hB hBQ hBs
-  have hsi := (AC.castAt_specU hri.localRun.toU hy ⟨hci, hc.2⟩).2.1.symm.trans hes
+  have hsi := (AC.castAt_spec hri.localRun hy ⟨hci, hc.2⟩).2.1.symm.trans hes
   change sp.slot (tr.time i) = s + 1 at hsi
   exact old_child_ineligible_of_views hPhip.1 hpay hslot hv.1 hv.2.1 hv.2.2 hsi hvQy
     (frozen_competitor_reflect_at hframe hrun hnc hsvc hcatch hnr hf hm hs₀ hz
@@ -258,7 +258,7 @@ theorem vote_head_eq_of_path_at {g ΔF b : Time} {s₀ s M : Nat}
       hcatch hnr hm hs₀ hz hdesignated hactual hPs hcp hcall hti hpay hpayload hparent hy hc
       hes hdeadline hhigh hib hPv hSX hXQ' hne haX' hC hK)
     hstepP hstopP hstartX hXQ haX hXE
-  have hspec := AC.castAt_head_of_viableU hri.toU hy ⟨hci, hc.2⟩ (hes ▸ ⟨P, hPv⟩)
+  have hspec := AC.castAt_head_of_viable hri hy ⟨hci, hc.2⟩ (hes ▸ ⟨P, hPv⟩)
   change e.msg.head = _ at hspec
   simp only [hes, show ((s + 1 : Nat) : Int) - 1 = (s : Int) by omega] at hspec
   exact hspec.trans (congrArg Block.root heq)

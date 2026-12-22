@@ -18,16 +18,6 @@ variable {sp : ACParams}
   {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {proposer : Nat → Fin sp.n}
 
-/-- An honest signing is at a public time, using honesty only at the signing cut. -/
-theorem sign_public {ini : Fin sp.n → (goldilocksNode sp).State}
-    (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    {y : Fin sp.n} {j : Nat} (hy : y ∈ H (tr.time j))
-    {C : AC.Blk sp.n (List (FG.Att sp.n))} {a : FG.Att sp.n}
-    (hc : tr.CallAt y j (.fg (.attest C (some a)))) :
-    sp.toParams.IsPublic (tr.time j) := by
-  exact Compose.sign_public (hrun.upTo (hrun.time_nonneg j)) hy
-    ((Trace.upTo_callAt _).mpr ⟨le_rfl, hc⟩)
-
 /-- Signing follows the same node's source call at the preceding cut and the same time.
 Both states are retained at the signing cut, even if the node is compromised later. -/
 theorem attest_source {ini : Fin sp.n → (goldilocksNode sp).State}

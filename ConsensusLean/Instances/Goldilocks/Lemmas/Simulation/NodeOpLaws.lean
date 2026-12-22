@@ -6,6 +6,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.EngineSteps
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeDeliveryOrigin
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeRunSchedule
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeInventorySchedule
+import ConsensusLean.Lemmas.Model.NodeInduction
 
 public section
 
@@ -749,28 +750,9 @@ private theorem cut_induction [DecidableEq V] (rho : Model.Run (compiled F) E) (
       P (i + 1) ((e.ops hn).restore (rho.ownKey v) (envelope e (rho.stateBefore i v)) t))
     (i : Nat) : P i (stateAt e rho v i) := by
   rw [cut_envelope]
-  induction i with
-  | zero =>
-    rw [show rho.stateBefore 0 v = rho.initWorld v from rfl, envelope_init]
-    exact init
-  | succ i ih =>
-    cases he : rho.events[i]? with
-    | none =>
-      have hl := List.getElem?_eq_none_iff.1 he
-      have ht : rho.events.take (i + 1) = rho.events.take i := by
-        rw [List.take_of_length_le hl, List.take_of_length_le (by omega)]
-      simpa only [Model.Run.stateBefore, ht] using other i _ (by simp [he]) ih
-    | some ev =>
-      rw [rho.stateBefore_succ he]
-      by_cases h : ev.node = v
-      · cases ev <;> simp only [Model.Event.node] at h <;> subst v <;>
-          simp only [Model.Run.step, Function.update_self, envelope_restore]
-        · exact tick i _ he ih
-        · exact deliver i _ _ he ih
-        · exact restart i _ he ih
-      · have h' := other i _ (by simpa only [he, Option.some.injEq, forall_eq'] using h) ih
-        cases ev <;> simp only [Model.Event.node] at h <;>
-          simpa only [Model.Run.step, Function.update_of_ne (Ne.symm h)] using h'
+  exact rho.node_induction v (Q := fun i nd => P i (envelope e nd))
+    (by rw [envelope_init]; exact init) (fun i _ => other i _) tick deliver
+    (fun i t he h => by rw [envelope_restore]; exact restart i t he h) i
 
 /-- Key and due-flag alignment at cuts, independent of proposal readiness. -/
 theorem cut_obs [DecidableEq V] (L : e.OpLaws due) (rho : Model.Run (compiled F) E)

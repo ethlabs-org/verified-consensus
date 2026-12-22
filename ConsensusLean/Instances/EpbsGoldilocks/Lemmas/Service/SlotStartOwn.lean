@@ -41,15 +41,9 @@ variable {ep : EpbsParams} {p : Model.Public}
 def PendLe (c : Nat) (L : Local ep p) : Prop :=
   ∀ e ∈ L.pending, ∀ i, e.1.msg = .item i → i.slot ≤ c
 
-theorem pendLe_iff (c : Nat) (L : Local ep p) : PendLe c L ↔
-    ∀ e ∈ L.pending, ∀ i, e.1.msg = .item i → i.slot ≤ c := Iff.rfl
-
 /-- Every block call of `log` is on a block of slot at most `c`. -/
 def LogLe {sp : Goldilocks.AC.ACParams} (c : Nat) (log : List (LogEntry sp)) : Prop :=
   ∀ e ∈ log, ∀ D acc, e.cut = .fg (.block D acc) → D.slot ≤ c
-
-theorem logLe_iff {sp : Goldilocks.AC.ACParams} (c : Nat) (log : List (LogEntry sp)) :
-    LogLe c log ↔ ∀ e ∈ log, ∀ D acc, e.cut = .fg (.block D acc) → D.slot ≤ c := Iff.rfl
 
 theorem LogLe.nil {sp : Goldilocks.AC.ACParams} (c : Nat) : LogLe (sp := sp) c [] :=
   fun _ h => by cases h
@@ -63,9 +57,6 @@ theorem PendLe.of_sub {c : Nat} {L U : Local ep p} (h : PendLe c L) (hq : U.pend
 
 /-- An object whose items are of slot at most `c`. -/
 def ObjLe (c : Nat) (o : Object p.n) : Prop := ∀ i, o.msg = .item i → i.slot ≤ c
-
-theorem objLe_iff (c : Nat) (o : Object p.n) : ObjLe c o ↔ ∀ i, o.msg = .item i → i.slot ≤ c :=
-  Iff.rfl
 
 /-- Ingesting an object of slot at most `c`, or one whose dependency holds, keeps `PendLe`. -/
 theorem PendLe.ingest {c : Nat} {L : Local ep p} (h : PendLe c L) (o : Object p.n)
