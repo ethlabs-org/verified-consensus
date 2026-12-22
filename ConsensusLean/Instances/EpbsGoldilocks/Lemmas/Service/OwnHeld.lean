@@ -382,19 +382,19 @@ theorem released_item_dutyStep {i : Nat} {v : V} {s : Nat} (hpos : 0 < s)
           (fun d hd s' h => hn s' (h ▸ hd)) _ hO₃ o ho' it hm).elim
   · exact (FGProjection.Calls.gossip_items r.2 _ _ t o ho' it hm).elim
 
-/-- **An honest proposer accepts its own block at the proposal tick.** The block `B` proposed
+/-- **A proposer accepts its own block at the proposal tick.** The block `B` proposed
 at event `i`, of slot `s > 0`, is accepted by its proposer at event `i`, by an own block call of
 the propose duty of `s`, at index `p` of the event's log. -/
-theorem proposal_own_accept (hv : (epbsSystem ep V).Valid r)
+theorem proposed_own_accept (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {i : Nat} {B : Beacon (Fintype.card V)}
-    (hB : HonestProposal r i B) (hs0 : 0 < B.slot) :
+    (hB : Proposed ep r i B) (hs0 : 0 < B.slot) :
     let y := r.2.key B.proposer
     AcceptAt r y i B ∧ ∃ (p : Nat) (e : LogEntry (params (r.2.stateBefore i y).st))
       (o : Object (Fintype.card V)), (eventLog r y i)[p]? = some e ∧
       e.origin = .own (some (.propose B.slot)) o true ∧ e.cut = .fg (.block B true) := by
   intro y
   classical
-  obtain ⟨⟨htick, o, ho, it, hm, ha, hBeq⟩, -⟩ := hB
+  obtain ⟨htick, o, ho, it, hm, ha, hBeq⟩ := hB
   set v := r.2.key B.proposer with hv'
   set s := B.slot with hs'
   set t : Time := 4 * r.1.ΔAC * s with ht'
@@ -503,6 +503,16 @@ theorem proposal_own_accept (hv : (epbsSystem ep V).Valid r)
     | true =>
       obtain ⟨p, hp⟩ := List.mem_iff_getElem?.mp he₂
       exact ⟨⟨hil, e, he₂, hc⟩, p, e, _, hp, horig, hc⟩
+
+/-- **An honest proposer accepts its own block at the proposal tick** (`proposed_own_accept`). -/
+theorem proposal_own_accept (hv : (epbsSystem ep V).Valid r)
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {i : Nat} {B : Beacon (Fintype.card V)}
+    (hB : HonestProposal r i B) (hs0 : 0 < B.slot) :
+    let y := r.2.key B.proposer
+    AcceptAt r y i B ∧ ∃ (p : Nat) (e : LogEntry (params (r.2.stateBefore i y).st))
+      (o : Object (Fintype.card V)), (eventLog r y i)[p]? = some e ∧
+      e.origin = .own (some (.propose B.slot)) o true ∧ e.cut = .fg (.block B true) :=
+  proposed_own_accept hv hnc hB.1 hs0
 
 /-- **An honest proposer holds its own block after the proposal tick.** The block `B` proposed
 at event `i`, of slot `s > 0`, is in its proposer's tree at the cut after the event. -/

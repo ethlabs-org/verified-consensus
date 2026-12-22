@@ -19,6 +19,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.Frame
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 
 public section
 
@@ -30,7 +31,7 @@ open Goldilocks Family in
 /-- The warm slow-lock carry over effective targets. The later-ballot premise is X1Eff.
 A demoted target uses beacon ancestry from a counted ballot; a resolved target uses the
 held status witness, which relays the actual chooser when one exists. -/
-theorem olderSlowCarryEff_of_window_warm [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem olderSlowCarryEff_of_window_warm {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
@@ -110,7 +111,7 @@ theorem olderSlowCarryEff_of_window_warm [ep.Stock] {g : Time} {s₀ N M : Nat} 
       have hay := (head_cast_sends hv hq hqa).2.1 ▸ hhon
       have hAl := (mono (show s₀ ≤ a.slot by have := hWritten.2.1; omega)).trans
         (emittedAt_time hv ha).1
-      have hm := horizon_faults_below_intersection hh.few
+      have hm := hh.healthy.certsAgree
       obtain ⟨p', hp', W, hW', hWV, hTW⟩ :=
         emitted_target_viable_descendant hW hh.clean ha hay hAl hAz hm hT hTr
       have hLine := lineHeight_of_viable hW hh.clean hp' hay hAl hAz hW' hWV

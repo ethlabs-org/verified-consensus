@@ -53,6 +53,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 
 /-! # Older fast locks and the deadline prefix at a warm proposal, without a seed
 
@@ -124,7 +125,7 @@ comparable with each honest previous-slot HEAD target). If `F` is below the lock
 the floor below the slot-`(Q.slot − 1)` targets follows from the carry; otherwise one honest
 seat's target is either above `⟨F, PENDING⟩` (the route through `F`) or below it, and then the
 lock target is below `⟨F, PENDING⟩` and so below the proposal. -/
-theorem olderFastStatusCarryEff_of_window_warm_nodeFloor [ep.Stock] {g : Time} {s₀ N M : Nat}
+theorem olderFastStatusCarryEff_of_window_warm_nodeFloor {g : Time} {s₀ N M : Nat}
     {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
@@ -171,7 +172,7 @@ theorem olderFastStatusCarryEff_of_window_warm_nodeFloor [ep.Stock] {g : Time} {
   have : Nonempty V := ⟨r.2.key Q.proposer⟩
   have hCH := committeeHonestHalf_of_healthy_gst hv hh.healthy hgσ'
   have hzH : z ≤ r.2.horizon := hb
-  have hmargin := horizon_faults_below_intersection hh.few
+  have hagree := hh.healthy.certsAgree
   have hCz : slotStart r Q.slot ≤ z := by
     have := hmono hQN; linarith only [this, hΔ]
   have hσl : s₀ + ep.k ≤ l.slot := by omega
@@ -279,7 +280,7 @@ theorem olderFastStatusCarryEff_of_window_warm_nodeFloor [ep.Stock] {g : Time} {
       change 4 * r.1.ΔAC * (c.slot : Time) ≤ 4 * r.1.ΔAC * (N : Time) at this
       change r.2.cutTime (ic + 1) ≤ 4 * r.1.ΔAC * (N : Time) + 2 * r.1.ΔAC
       linarith only [hct', this, hΔ]
-    have hFT := callFloor_head_comparable_of_window hW hh.clean hmargin h0 hyi hilo hihi hc hcH hclo
+    have hFT := callFloor_head_comparable_of_window hW hh.clean hagree h0 hyi hilo hihi hc hcH hclo
       hchi hT hTr
     have hFT' : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r w i).node.fg.F T ∨
         Goldilocks.Anc (HonestBlocks r) T (Reads.atCut r w i).node.fg.F := hFT
@@ -594,7 +595,7 @@ private theorem deadline_prefix_core {g : Time} {s₀ N : Nat} (hh : RunHealthy 
   have : Nonempty V := ⟨r.2.key Q.proposer⟩
   have hCH := committeeHonestHalf_of_healthy_gst hv hh.healthy hgσ'
   have hzH : z ≤ r.2.horizon := hb
-  have hmargin := horizon_faults_below_intersection hh.few
+  have hagree := hh.healthy.certsAgree
   -- timing at slot `k`
   have hBk : s₀ + ep.k + 1 ≤ k := by omega
   have hGST : g ≤ slotStart r (k - 1) :=

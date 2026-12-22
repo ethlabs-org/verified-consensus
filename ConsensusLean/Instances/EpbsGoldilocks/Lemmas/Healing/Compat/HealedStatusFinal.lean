@@ -103,7 +103,8 @@ theorem cast_floor_source (hv : (epbsSystem ep V).Valid r) [Nonempty V]
   have hHalf := committeeHonestHalf_of_healthy_gst hv hD.healthy
     (g_le_floor g (4 * r.1.ΔAC) (Int.mul_pos (by decide) r.1.ΔAC_pos))
   rcases finalized_cases hv hnc hD.healthy.certsAgree ⟨hj, hvh⟩ hR hsub
-    (hD.bound.certRows_before hv hj hvh hR hsub) with ⟨a, hah, haT, i, hij, t, o, hs, ho, hm, hw⟩ | hlow
+    (hD.bound.certRows_before hv hj hvh hR hsub) with
+    ⟨a, hah, haT, i, hij, t, o, hs, ho, hm, hw⟩ | hlow
   swap
   · obtain ⟨l, k, hl, hk, hkz, -, hlu⟩ := highSeed_of_drained_held hv hnc hD hHalf
     obtain ⟨x, i, hi, hx, X, hX, hXr, hXh⟩ := highAt_iff.mp (highLock_iff.mp hl).2

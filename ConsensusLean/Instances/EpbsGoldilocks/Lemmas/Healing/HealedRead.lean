@@ -60,7 +60,7 @@ theorem healedReadCovers_iff {B : Beacon (Fintype.card V)} {z : Time} :
 /-- **The `healed` conclusions of the healed read point**, in the shape of
 `HealthyReadPoint.healed`, given the raw-head coverage family `HealedReadCovers` for every
 drained honest opening (the opening's own coverage is `healedOpeningCovers_of_drained`). -/
-theorem healthyReadPoint_healed [ep.Stock]
+theorem healthyReadPoint_healed 
     (covers : ∀ (r : (epbsSystem ep V).Run) g rh a i B z, CleanRun r →
       HonestProposal r i B → DrainedFrom r g rh a B.slot z →
       max g 0 + 4 * r.1.ΔAC ≤ evtTime r i → evtTime r i + 6 * r.1.ΔAC ≤ z →

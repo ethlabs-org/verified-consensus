@@ -241,8 +241,9 @@ theorem finalAnchorSeed_of_suppliers [ep.Stock] {g a z : Time}
     omega
   classical
   refine ⟨Finset.univ.filter fun v => r.2.point.HonestAt (r.2.key v) r.2.horizon, ?_, ?_⟩
-  · change (2 * Fintype.card V + 2) / 3 ≤ _
-    convert horizon_honest_quorum run.few
+  · have hq := horizon_honest_quorum run.few
+    refine FG.FGParams.on_iff (gp := (Family.params (Reads.atCut r y i)).toParams.fg) |>.2 ?_
+    exact hq.trans (Finset.card_le_card fun _ h => by simpa using h)
   intro v hvS
   rw [Finset.mem_filter] at hvS
   have hxh : r.2.point.HonestAt (r.2.key v) r.2.horizon := hvS.2

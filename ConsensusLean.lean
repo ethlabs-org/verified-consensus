@@ -299,6 +299,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeadsT
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Height
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeldHeight
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.OldOrigin
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ParentQuorum
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ProposalAboveVotes
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ProposalCall
@@ -545,6 +546,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.SplitReady
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.FinalMonotone
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Nested
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.NonFraming
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Proposes
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Realizable
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.RegimeProofs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.StockRegimes

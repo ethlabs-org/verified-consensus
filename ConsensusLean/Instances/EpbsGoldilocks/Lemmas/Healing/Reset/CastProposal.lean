@@ -22,6 +22,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 
 /-! # The honest proposal at the deadline casts of its slot, in a frame window
 
@@ -47,7 +48,7 @@ open Goldilocks FGProjection.RunCuts
 
 /-- **The proposer's store after accepting its own proposal**: in a frame window around the slot
 start, it holds `Q` at height at least `M − 1`, and above `M − 1` at a tight window. -/
-theorem proposal_post_store [ep.Stock] {g lo hi : Time} {M : Nat} {top : Prop}
+theorem proposal_post_store {g lo hi : Time} {M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hW : FrameWindow r lo hi M top J) (hh : RunHealthy r g)
     {i : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q)
     (hlo : lo ≤ slotStart r Q.slot) (hhi : slotStart r Q.slot ≤ hi) :
@@ -71,7 +72,7 @@ theorem proposal_post_store [ep.Stock] {g lo hi : Time} {M : Nat} {top : Prop}
 /-- **The honest proposal's line height in a frame window around its slot start**
 (`LineHeight r lo hi M top J Q`, stock's proposal-height leaf): at every honest call store of the
 window holding `Q`, `Q` is at height at least `M − 1`, and above `M − 1` at a tight window. -/
-theorem proposal_lineHeight [ep.Stock] {g lo hi : Time} {M : Nat} {top : Prop}
+theorem proposal_lineHeight {g lo hi : Time} {M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hW : FrameWindow r lo hi M top J) (hh : RunHealthy r g)
     {i : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q)
     (hlo : lo ≤ slotStart r Q.slot) (hhi : slotStart r Q.slot ≤ hi) :
@@ -96,7 +97,7 @@ theorem proposal_lineHeight [ep.Stock] {g lo hi : Time} {M : Nat} {top : Prop}
 /-- **The finalized block of every honest call store of the window is below the honest
 proposal** (`floor_anc_of_frameWindow` from the proposer's store after the acceptance, where `Q`
 is viable at its line height). -/
-theorem proposal_floor_of_window [ep.Stock] {g lo hi : Time} {M : Nat} {top : Prop}
+theorem proposal_floor_of_window {g lo hi : Time} {M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hW : FrameWindow r lo hi M top J) (hh : RunHealthy r g)
     {i : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q)
     (hlo : lo ≤ slotStart r Q.slot) (hhi : slotStart r Q.slot ≤ hi)
@@ -111,12 +112,12 @@ theorem proposal_floor_of_window [ep.Stock] {g lo hi : Time} {M : Nat} {top : Pr
   have hV := isViable_of_frameWindow hW hh.clean hn hyi (ht ▸ hlo) (ht ▸ hhi) hQpost hlow
     (fun ht' hEq => by have := htop ht'; omega)
   exact floor_anc_of_frameWindow hW hh.clean hn hp hyi hy (ht ▸ hlo) (ht ▸ hhi) hyl hyh hQpost hV
-    (horizon_faults_below_intersection hh.few)
+    hh.healthy.certsAgree
 
 /-- **`hfloor` of the deadline cast** (D1's `heads_target_proposal_of_window` input): at an
 honest deadline cast of `Q`'s slot inside the window, every call store of the cast event has its
 finalized block below `Q`. -/
-theorem cast_floor_below_proposal [ep.Stock] {g lo hi : Time} {M : Nat} {top : Prop}
+theorem cast_floor_below_proposal {g lo hi : Time} {M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hW : FrameWindow r lo hi M top J) (hh : RunHealthy r g)
     {i : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q)
     (hlo : lo ≤ slotStart r Q.slot) (hhi : slotStart r Q.slot + r.1.ΔAC ≤ hi) :
@@ -134,7 +135,7 @@ theorem cast_floor_below_proposal [ep.Stock] {g lo hi : Time} {M : Nat} {top : P
 /-- **The honest proposal is a viable head of an honest deadline cast frame of its slot**
 (D1's viability conjunct): in a healthy run served through the cast, with a frame window around
 the slot start and the cast. -/
-theorem proposal_cast_viableHead [ep.Stock] {g z lo hi : Time} {M : Nat} {top : Prop}
+theorem proposal_cast_viableHead {g z lo hi : Time} {M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hW : FrameWindow r lo hi M top J) (hh : RunHealthy r g)
     (hnet : NetService r g z) {i : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q)
     (hs0 : 0 < Q.slot) (hg : max g 0 ≤ slotStart r Q.slot)
@@ -277,7 +278,7 @@ theorem cast_fullLine_ready_of_floor {g z : Time} (hh : RunHealthy r g)
 deadline cast of `Q`'s slot inside the window, every FULL edge below `⟨Q, PENDING⟩` in the cast
 frame is ready in every state keeping the cut's envelopes and observations, with a sample strictly
 before the cast (`cast_fullLine_ready_of_floor` with `cast_floor_below_proposal`). -/
-theorem cast_fullLine_ready [ep.Stock] {g z lo hi : Time} {M : Nat} {top : Prop}
+theorem cast_fullLine_ready {g z lo hi : Time} {M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hW : FrameWindow r lo hi M top J) (hh : RunHealthy r g)
     (hnet : NetService r g z) {i : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q)
     (hs0 : 0 < Q.slot) (hg : max g 0 ≤ slotStart r Q.slot)

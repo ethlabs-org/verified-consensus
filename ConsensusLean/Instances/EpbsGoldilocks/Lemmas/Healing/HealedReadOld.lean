@@ -56,7 +56,7 @@ variable {rh : Nat}
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 /-- **A pre-base origin of a live stored lock is below a healed carrier.** -/
-theorem prebaseLock_carrier_of_drained [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem prebaseLock_carrier_of_drained (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)

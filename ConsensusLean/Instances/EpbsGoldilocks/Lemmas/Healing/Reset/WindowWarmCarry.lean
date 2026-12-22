@@ -29,6 +29,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SuccessorCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 
 public section
 
@@ -41,7 +42,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 /-- A viable witness held in an earlier honest cast's call store reaches the receiving
 voter before freeze, even in the immediate successor slot. Relay the witness block itself:
 the earlier ballot need not name it. -/
-theorem viableWitness_stored_before_cast_freeze [ep.Stock] {g z lo hi : Time} {M : Nat} {top : Prop}
+theorem viableWitness_stored_before_cast_freeze {g z lo hi : Time} {M : Nat} {top : Prop}
     {J W : Beacon (Fintype.card V)} (hh : RunHealthy r g) (hn : NetService r g z)
     (hW : FrameWindow r lo hi M top J)
     {a b : HeadVote (Fintype.card V)} {i j p : Nat} (ha : EmittedAt r a i) (hb : EmittedAt r b j)
@@ -63,7 +64,7 @@ theorem viableWitness_stored_before_cast_freeze [ep.Stock] {g z lo hi : Time} {M
   have hqL := (List.getElem?_eq_some_iff.mp hq).1
   have hq0 : 0 < (eventLog r (r.2.key b.signer) j).length := by omega
   have hF := floor_anc_of_frameWindow hW hh.clean hp hq0 hia hjb hil hih hjl hjh hWi hV
-    (horizon_faults_below_intersection hh.few)
+    hh.healthy.certsAgree
   have htime := (emittedAt_time hv ha).2
   have hWs := slotStart_le_of_held hv (isCall_of_log_index hp).1 hWi
   have hΔ := r.1.ΔAC_pos
@@ -84,7 +85,7 @@ theorem viableWitness_stored_before_cast_freeze [ep.Stock] {g z lo hi : Time} {M
 
 /-- The counted cast supplies a viable descendant of the lock. Its pre-freeze
 receipt places the older PENDING line in the receiving cast's walk domain. -/
-theorem confWalkDomainPending_of_writtenAny_warm [ep.Stock] {g z lo hi : Time} {M σ : Nat}
+theorem confWalkDomainPending_of_writtenAny_warm {g z lo hi : Time} {M σ : Nat}
     {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g) (hn : NetService r g z)
     (hzH : z ≤ r.2.horizon) (hW : FrameWindow r lo hi M top J)
@@ -116,12 +117,12 @@ theorem confWalkDomainPending_of_writtenAny_warm [ep.Stock] {g z lo hi : Time} {
   have hih : evtTime r i ≤ hi :=
     ((cutTime_le hv (by omega) hl.2.2.1).trans hl.2.2.2).trans hzhi
   have hjh : evtTime r j ≤ hi := hbz.trans hzhi
-  have hmargin := horizon_faults_below_intersection hh.few
+  have hagree := hh.healthy.certsAgree
   obtain ⟨p, hp, W, hWi, hWV, hTW⟩ :=
-    emitted_target_viable_descendant hW hh.clean ha hia hil hih hmargin hT hTr
+    emitted_target_viable_descendant hW hh.clean ha hia hil hih hagree hT hTr
   obtain ⟨hHeight, hWs, k, hkj, hWk, hkt⟩ := viableWitness_stored_before_cast_freeze
     hh hn hW ha hb (by omega) (hgσ.trans (hmono (by omega))) hbz hil hih hjl hjh hp hWi hWV
-  obtain ⟨p', hp', hfr, hV⟩ := fgAtCast_of_frameWindow hv hW hh.clean hHeight hmargin hq hqb hjb
+  obtain ⟨p', hp', hfr, hV⟩ := fgAtCast_of_frameWindow hv hW hh.clean hHeight hagree hq hqb hjb
     hjl hjh
   have hWst := (fgBeforeCall_tree_bounds _ j p').1 (Family.fg_blocks_mono hv _ hkj hWk)
   have hWfr : ∃ B ∈ q.frame.tree, B.root = W.root := by
@@ -144,7 +145,7 @@ theorem confWalkDomainPending_of_writtenAny_warm [ep.Stock] {g z lo hi : Time} {
       false).1.tallies.head?.bind Tally.walkDomain = some (aq, dq) := by
     unfold WalkInput at hWalk; rw [hWalk]; exact hd
   obtain ⟨-, hfreeze, -⟩ := cast_times hv hq hqb (by omega)
-  exact slowCarry_domain_of_frameWindow hh.clean hW hHeight hmargin hq hqb hjb hjl hjh
+  exact slowCarry_domain_of_frameWindow hh.clean hW hHeight hagree hq hqb hjb hjl hjh
     hkj hWk (by omega) hWs hBlocks hEnv hObs (by rw [hfreeze]; exact hkt) aq dq hdw x hFx
     (hxP.trans hPW')
 

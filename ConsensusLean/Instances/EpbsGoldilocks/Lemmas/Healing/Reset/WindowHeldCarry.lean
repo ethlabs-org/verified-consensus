@@ -17,6 +17,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowPropose
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 
 public section
 
@@ -28,7 +29,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 
 /-- In a served warm window, later honest ballots carry the beacon line of every
 written lock whose slow case has a holding cut. No early seed or status carry is needed. -/
-theorem ballotAbove_writtenAnyHeld_warm [ep.Stock] {g z : Time} {s₀ M : Nat} {top : Prop}
+theorem ballotAbove_writtenAnyHeld_warm {g z : Time} {s₀ M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g) (hn : NetService r g z)
     (hzH : z ≤ r.2.horizon) (hW : FrameWindow r (slotStart r s₀) z M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) :
@@ -50,7 +51,7 @@ theorem ballotAbove_writtenAnyHeld_warm [ep.Stock] {g z : Time} {s₀ M : Nat} {
   exact ballotAbove_of_writtenAny_pendingAnchor hh.clean.1 hh.clean.2 hn hzH hh.healthy hCH hσ1 hgσ
     hQ
     (fgAtCast_of_writtenAny hh.clean.1 hh.clean.2 hW hh.clean
-      (horizon_faults_below_intersection hh.few) hn hzH hh.healthy hCH hσ1 hgσ hlo le_rfl hQ)
+      hh.healthy.certsAgree hn hzH hh.healthy hCH hσ1 hgσ hlo le_rfl hQ)
     (confWalkDomainPending_of_writtenAny_warm hh hn hzH hW hCH hσ1 hgσ hlo le_rfl hQ)
     (fun _ _ h _ hP hPr _ _ he hj hlt hp _ hq hqa _ _ hd hF =>
       pendingAnchor_of_writtenAnyHeld hh hn hzH hg h hP hPr he hj hlt hp hq hqa hd hF)
@@ -83,7 +84,7 @@ theorem x1Eff_of_beacon_and_status (hv : (epbsSystem ep V).Valid r)
     exact hp
 
 /-- An older fast lock in a served warm window lies on the proposal's beacon line. -/
-theorem olderFastBeaconCarry_of_window_warm [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem olderFastBeaconCarry_of_window_warm {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g) (hn : NetService r g b)
     (hb : b ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
@@ -148,7 +149,7 @@ theorem olderFastBeaconCarry_of_window_warm [ep.Stock] {g b : Time} {s₀ N M : 
   have hjlo := (hmono hlo).trans (emittedAt_time hv ha).1
   obtain ⟨q, hq, hqa, hhon⟩ := emittedAt_iff.mp ha
   have haj := (head_cast_sends hv hq hqa).2.1 ▸ hhon
-  have hm := horizon_faults_below_intersection hh.few
+  have hm := hh.healthy.certsAgree
   obtain ⟨p', hp', W, hW', hWV, hTW⟩ :=
     emitted_target_viable_descendant hW hh.clean ha haj hjlo hjz hm hT hTr
   have hLine := lineHeight_of_viable hW hh.clean hp' haj hjlo hjz hW' hWV

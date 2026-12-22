@@ -124,14 +124,15 @@ theorem tick_index (hv : rho.ExecutionValid) {e : Nat} {ev : Event V (Pr ep E).O
 
 /-- **Own blocks are admitted first.** A block call of an honest node on its own beacon of the
 slot of the call's time is the proposal step of its tick: the first call of the node at that
-time. -/
+time, on the item that the tick releases. -/
 theorem own_call_first (hv : rho.ExecutionValid) {e j : Nat} {ev : Event V (Pr ep E).Object}
     (he : rho.events[e]? = some ev) (hh : ev.node ∉ rho.faultyAt ev.time)
     (hj : j < (calls rho hn e).length) {B : NodeBlock (sp ep E hn).toParams (Header (pubOf E).n)}
     {acc : Bool} (hℓ : (calls rho hn e)[j] = .block B acc) (hp : B.proposer = rho.ownKey ev.node)
     (hs : (sp ep E hn).toParams.slotTime B.slot = ev.time) :
     j = 0 ∧ (∃ t, ev = .tick ev.node t) ∧
-      ∀ a ∈ B.fgPayload, a ∈ (rho.stateBefore e ev.node).st.node.fg.atts := by
+      (∀ a ∈ B.fgPayload, a ∈ (rho.stateBefore e ev.node).st.node.fg.atts) ∧
+      ∃ w ∈ rho.releasesAt e, ItemOf (ep := ep) rho.hash w B := by
   have hq : (calls rho hn e)[j]? = some (.block B acc) := by
     rw [List.getElem?_eq_getElem hj, hℓ]
   have hm : FGLabel.block B acc ∈ calls rho hn e := List.mem_of_getElem? hq
@@ -203,7 +204,7 @@ theorem own_call_first (hv : rho.ExecutionValid) {e j : Nat} {ev : Event V (Pr e
     exact ⟨by omega,
       ⟨ev.time, (List.getElem?_eq_some_iff.mp he).2.symm.trans
         (List.getElem?_eq_some_iff.mp he₀).2⟩,
-      hpX B acc (List.mem_of_getElem? hq)⟩
+      (hpX B acc (List.mem_of_getElem? hq)).1, hrT ▸ (hpX B acc (List.mem_of_getElem? hq)).2⟩
 
 /-- **Own first.** A node honest at the acceptance of its own proposal at the proposal's slot time
 makes no earlier call at that time. -/
@@ -307,7 +308,7 @@ theorem fg_own_payload (hv : rho.ExecutionValid) (y : Fin (Fintype.card V)) (i :
   have hh : ev.node ∉ rho.faultyAt ev.time := by
     have := (mem_honestAt rho).mp hy
     rwa [hky] at this
-  obtain ⟨rfl, -, hpay⟩ := own_call_first rho hn hv hev hh hj hℓ.symm (hp.trans hnode.symm) hs
+  obtain ⟨rfl, -, hpay, -⟩ := own_call_first rho hn hv hev hh hj hℓ.symm (hp.trans hnode.symm) hs
   intro a ha
   have hst := state_offs rho hn he.le y
   change a ∈ ((runTrace rho hn).projFG.state y (offs rho hn e + 0)).1.atts

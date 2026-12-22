@@ -19,7 +19,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 
 /-- **The opening is in every later confirmed read**, from the opening's unanimity and the shared
 head-cover instance. -/
-theorem healed_opening_read_heads [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem healed_opening_read_heads (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)

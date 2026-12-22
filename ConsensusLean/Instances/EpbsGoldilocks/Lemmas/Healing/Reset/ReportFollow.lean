@@ -167,7 +167,7 @@ theorem proposalAcceptHeight_iff {B : Beacon (Fintype.card V)} : ProposalAcceptH
 /-- **The proposal is a viable head at every call store of the close event** (D2's
 `rooted_viable_at_close_of_signed_admission`), in a frame window of a healthy, served run. At
 `p = 0` this roots `B` in the reader's store at the start of the close tick. -/
-theorem closeViable_at_of_proposalHeight [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem closeViable_at_of_proposalHeight {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g) (hnet : NetService r g b)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
@@ -202,7 +202,7 @@ theorem closeViable_at_of_proposalHeight [ep.Stock] {g b : Time} {s₀ N M : Nat
       linarith only [hstep, hΔ])
 
 /-- **Close viability from the proposal height** in a frame window of a healthy, served run. -/
-theorem closeViable_of_proposalHeight [ep.Stock] {g b : Time} {s₀ N M : Nat} {top : Prop}
+theorem closeViable_of_proposalHeight {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g) (hnet : NetService r g b)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
@@ -247,7 +247,7 @@ theorem closePostFloor_of_frameWindow [ep.Stock] {g lo hi : Time} {M : Nat} {top
   have hk'i := Family.evtTime_le_evtTime hh.clean.1 hk' hil
   have hvk : r.2.point.HonestAt (r.2.key a.val) (evtTime r k') :=
     fun hf => hhon (r.2.point.faultyAt_mono (hk'i.trans hiz) hf)
-  obtain ⟨q', hq'l, hq'⟩ := fin_le_hj_of_signAt hh.clean hh.few hs hvk hfin
+  obtain ⟨q', hq'l, hq'⟩ := fin_le_hj_of_signAt hh.clean hh.healthy.certsAgree hs hvk hfin
   -- The window bounds the signer's justified height at any of its calls inside it.
   have hbound : ∀ m p, p < (eventLog r (r.2.key a.val) m).length →
       r.2.point.HonestAt (r.2.key a.val) (evtTime r m) → lo ≤ evtTime r m → evtTime r m ≤ hi →

@@ -43,7 +43,7 @@ theorem writtenRetained_iff {σ : Nat} {z : Time} {L : Lock} {n : Nat} :
 /-- **The status step of a family of retained written locks at a warm floor of a frame window**
 (`statusCarryStepIH_writtenRetained_warm` for any family `Q` inside `WrittenRetained`, such as
 the retained locks with held provenance for slow members). -/
-theorem statusCarryStepIH_of_writtenRetained_warm [ep.Stock] {g : Time} {s₀ N M : Nat} {top : Prop}
+theorem statusCarryStepIH_of_writtenRetained_warm {g : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)

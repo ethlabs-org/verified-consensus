@@ -92,7 +92,7 @@ private theorem anc_toFrame' {y : V} {K : Nat} {X : Beacon (Fintype.card V)}
 /-- **The opening is covered at a healed cut after an update tick.** At an honest cut `k` by
 `z` of a reader that ticked at the update time `ts(m) + 6Δ` of a slot `m ≥ B.slot` before `k`,
 with its clock in `[ts(m) + 6Δ, ts(m + 1) + 6Δ)`, the raw head covers `⟨B, PENDING⟩`. -/
-theorem healedHeadCovers_opening_at_update [ep.Stock] (hclean : CleanRun r) {g aR z : Time}
+theorem healedHeadCovers_opening_at_update (hclean : CleanRun r) {g aR z : Time}
     {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
@@ -293,7 +293,7 @@ theorem healedHeadCovers_opening_at_update [ep.Stock] (hclean : CleanRun r) {g a
 /-- **The opening is covered at every healed ready read** (`HealedOpeningCovers`): at the end
 cut of a ready read, at its clock, after the reader's tick at the update time of its score slot
 (`healedHeadCovers_opening_at_update`). -/
-theorem healedOpeningCovers_of_drained [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem healedOpeningCovers_of_drained (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)

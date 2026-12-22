@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedCarry
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastVoterCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.EmitOnce
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CommitteeHalf
@@ -502,12 +503,10 @@ The lock's counted ballot, cast inside the window, has a viable descendant `W` o
 store (`emitted_target_viable_descendant`); the window puts every honest call's finalized block
 below `W` without the caster holding `W` (`floor_anc_of_frameWindow`); so the finalized block and
 `P` are two ancestors of `W`. Uses no induction fact. -/
-theorem fgAtCast_of_writtenAny [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem fgAtCast_of_writtenAny (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {lo hi : Time} {M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hW : FrameWindow r lo hi M top J) (hclean : CleanRun r)
-    (hmargin :
-      ({v | r.2.point.HonestAt (r.2.key v) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
-        2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V)
+    (hagree : HeldCertsAgree r)
     {σ : Nat} {g z : Time} (hnet : NetService r g z) (hzH : z ≤ r.2.horizon)
     (hH : HealthyFor r g)
     (hCH : CommitteeHonestHalf r σ) (hσ1 : 1 ≤ σ) (hgσ : g ≤ 4 * r.1.ΔAC * (σ - 1 : Nat))
@@ -536,7 +535,7 @@ theorem fgAtCast_of_writtenAny [ep.Stock] (hv : (epbsSystem ep V).Valid r)
   obtain ⟨R, hR, hRr, T, hT, hTr, hRT⟩ := ballotAbove_iff.mp hcab
   obtain rfl : R = P := hinj hR hP (hRr.trans hPr.symm)
   obtain ⟨p, hp, Wb, hWb, hWV, hTW⟩ := emitted_target_viable_descendant hW hclean hc hcih hcl
-    (hci.trans hzhi) hmargin hT hTr
+    (hci.trans hzhi) hagree hT hTr
   -- the cast's store and its finalized block
   have hjz' : evtTime r j ≤ z := hjz
   have hcut : r.2.cutTime (j + 1) = q.time := by
@@ -547,10 +546,10 @@ theorem fgAtCast_of_writtenAny [ep.Stock] (hv : (epbsSystem ep V).Valid r)
   have hjl : lo ≤ evtTime r j :=
     (hσts a.slot (by omega)).trans (emittedAt_time hv ha).1
   obtain ⟨p', hp', hframe, -⟩ := fgAtCast_of_frameWindow hv hW hclean
-    (lineHeight_of_viable hW hclean hp hcih hcl (hci.trans hzhi) hWb hWV) hmargin hq hqa hvj
+    (lineHeight_of_viable hW hclean hp hcih hcl (hci.trans hzhi) hWb hWV) hagree hq hqa hvj
     hjl (hjz'.trans hzhi)
   have hFW := floor_anc_of_frameWindow hW hclean hp hp' hcih hvj hcl (hci.trans hzhi) hjl
-    (hjz'.trans hzhi) hWb hWV hmargin
+    (hjz'.trans hzhi) hWb hWV hagree
   have hjlen := emittedAt_lt_length hv ha
   have hr := reachable_fgBeforeCall (r := r) (r.2.key a.signer) j p'
   have hXH : (fgBeforeCall r (r.2.key a.signer) j p').F ∈ HonestBlocks r :=

@@ -164,7 +164,7 @@ theorem correct_of_readPoints_warm [ep.Stock] : EpbsGoldilocksCorrect (V := V) e
     fun _ clean y i p Φ B hy h => sourceProvenance clean y i p Φ B hy h,
     proposalCoverage_of_sleepy hr⟩
   intro htimeout
-  have reset := resetHealBudgetSupply_of_rise acHealing_proposal_height
+  have reset := resetHealBudgetSupply_of_rise
     (acHealing_report_follow_of_window_warm_nodeFloor
       (fun r hn clean => FGProjection.RunCuts.fgLocalRun r hn clean.1 clean.2)
       (fun _ _ _ _ _ _ _ _ => windowFastCarry_of_window_warm)

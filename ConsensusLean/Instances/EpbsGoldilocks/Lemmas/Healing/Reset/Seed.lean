@@ -349,7 +349,7 @@ open Goldilocks in
 the actual parent `Pr` read by the proposal call carries the bound: the anchor reaches
 `H + 2` if `Pr` already has it, or if `Pr` is at `H + 1`, its entry is a full FG timeout
 old, and a quorum of rows for that entry was processed at earlier events. -/
-theorem anchor_height_of_parent_rows [ep.Stock] {i : Nat} {B : Beacon (Fintype.card V)} (H : Nat)
+theorem anchor_height_of_parent_rows {i : Nat} {B : Beacon (Fintype.card V)} (H : Nat)
     (hB : Proposed ep r i B) (hpos : 0 < B.slot)
     (ha : AcceptAt r (r.2.key B.proposer) i B) :
     let y := r.2.key B.proposer
@@ -358,7 +358,7 @@ theorem anchor_height_of_parent_rows [ep.Stock] {i : Nat} {B : Beacon (Fintype.c
       (H + 2 ≤ (st.σ Pr.root).h ∨
         (H + 1 ≤ (st.σ Pr.root).h ∧ (st.σ Pr.root).ThSlot + ep.timeout ≤ B.slot ∧
           ∃ S : Finset (Fin (Fintype.card V)),
-            (Family.params (Reads.atCut r y i)).toParams.fg.q ≤ S.card ∧
+            (Family.params (Reads.atCut r y i)).toParams.fg.quorum.On (st.σ Pr.root).chain S ∧
             ∀ v ∈ S, ∃ (a : FG.Att (Fintype.card V)) (k : Nat), a.val = v ∧
               a.h = (st.σ Pr.root).h ∧ a.T = (st.σ Pr.root).Th ∧ k < i ∧
               ProcessAttAt r y k a)) →

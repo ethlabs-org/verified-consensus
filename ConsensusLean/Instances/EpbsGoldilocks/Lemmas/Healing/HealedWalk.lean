@@ -84,7 +84,7 @@ slotted origin `w` (`lockOrigin_slotted_held_atCut`) is below the honest opening
 older than the opening's: the carry after the drain time, `preDrain_lock_below_opening` before),
 is the opening (its slot, by unanimity), or has an honest supporter above the opening (a later
 slot, `opening_carried`). -/
-theorem locks_comparable_opening [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem locks_comparable_opening (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
@@ -172,7 +172,7 @@ theorem locks_comparable_opening [ep.Stock] (hclean : CleanRun r) {g aR z : Time
 
 /-- **The anchor of a reader past the opening's slot is comparable with the opening**
 (`anchor_comparable_of_locks`, `locks_comparable_opening`), when the opening is in the frame. -/
-theorem opening_anchor_comparable [ep.Stock] (hclean : CleanRun r) {g aR z : Time} {i : Nat}
+theorem opening_anchor_comparable (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)

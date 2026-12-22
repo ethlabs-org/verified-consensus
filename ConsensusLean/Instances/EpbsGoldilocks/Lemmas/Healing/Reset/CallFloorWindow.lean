@@ -6,6 +6,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import ConsensusLean.Lemmas.Tactic.Linarith
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.WalkHeadCast
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.ProposalReady
@@ -34,11 +35,9 @@ open Goldilocks
 
 /-- **An honest call's finalized block and an honest HEAD's target block lie below one honest
 block**, in a frame window, with no seed. -/
-theorem callFloor_head_common_of_window [ep.Stock] {lo hi : Time} {M : Nat} {top : Prop}
+theorem callFloor_head_common_of_window {lo hi : Time} {M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hW : FrameWindow r lo hi M top J) (hclean : CleanRun r)
-    (hmargin :
-      ({v | r.2.point.HonestAt (r.2.key v) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
-        2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V)
+    (hagree : HeldCertsAgree r)
     {w : V} {k p : Nat} (hp : p < (eventLog r w k).length)
     (hw : r.2.point.HonestAt w (evtTime r k)) (hkl : lo ≤ evtTime r k) (hkh : evtTime r k ≤ hi)
     {a : HeadVote (Fintype.card V)} {i : Nat} (ha : EmittedAt r a i)
@@ -48,18 +47,16 @@ theorem callFloor_head_common_of_window [ep.Stock] {lo hi : Time} {M : Nat} {top
     ∃ W ∈ HonestBlocks r, Anc (HonestBlocks r) (fgBeforeCall r w k p).F W ∧
       Anc (HonestBlocks r) D W := by
   obtain ⟨q, hq, W, hWt, hWv, hDW⟩ :=
-    emitted_target_viable_descendant hW hclean ha hy hil hih hmargin hD hDr
+    emitted_target_viable_descendant hW hclean ha hy hil hih hagree hD hDr
   have hsub := fgBeforeCall_honestBlocks hclean.1 (p := q) (isCall_of_log_index hq).1 hy
   exact ⟨W, hsub hWt,
-    floor_anc_of_frameWindow hW hclean hq hp hy hw hil hih hkl hkh hWt hWv hmargin, hDW⟩
+    floor_anc_of_frameWindow hW hclean hq hp hy hw hil hih hkl hkh hWt hWv hagree, hDW⟩
 
 /-- **An honest call's finalized block is comparable with every honest HEAD's target block** in
 a frame window, with no seed (`callFloor_head_common_of_window`). -/
-theorem callFloor_head_comparable_of_window [ep.Stock] {lo hi : Time} {M : Nat} {top : Prop}
+theorem callFloor_head_comparable_of_window {lo hi : Time} {M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hW : FrameWindow r lo hi M top J) (hclean : CleanRun r)
-    (hmargin :
-      ({v | r.2.point.HonestAt (r.2.key v) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
-        2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V)
+    (hagree : HeldCertsAgree r)
     {w : V} {k p : Nat} (hp : p < (eventLog r w k).length)
     (hw : r.2.point.HonestAt w (evtTime r k)) (hkl : lo ≤ evtTime r k) (hkh : evtTime r k ≤ hi)
     {a : HeadVote (Fintype.card V)} {i : Nat} (ha : EmittedAt r a i)
@@ -69,7 +66,7 @@ theorem callFloor_head_comparable_of_window [ep.Stock] {lo hi : Time} {M : Nat} 
     Anc (HonestBlocks r) (fgBeforeCall r w k p).F D ∨
       Anc (HonestBlocks r) D (fgBeforeCall r w k p).F := by
   obtain ⟨W, -, hFW, hDW⟩ :=
-    callFloor_head_common_of_window hW hclean hmargin hp hw hkl hkh ha hy hil hih hD hDr
+    callFloor_head_common_of_window hW hclean hagree hp hw hkl hkh ha hy hil hih hD hDr
   have hcoh := FGProjection.RunCuts.held_coherent r hclean.1 hclean.2 (S := HonestBlocks r)
     fun _ ⟨z, l, _, _, _, _, _, hz⟩ => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨z, l, hz⟩
   exact Goldilocks.Anc.total hcoh hFW hDW

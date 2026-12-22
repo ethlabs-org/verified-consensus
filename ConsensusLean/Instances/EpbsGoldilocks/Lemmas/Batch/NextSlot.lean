@@ -124,7 +124,7 @@ theorem castLocks_comparable (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSys
 /-- **Seated, horizon-honest ballots of the candidate's slot and the next are above it, from the
 slot's casts.** `nextSlotBallot_above` with the Healthy batch premise replaced by what it is used
 for: every horizon-honest seated ballot of slot `b.slot` names `⟨b, PENDING⟩` (`hCast`). -/
-theorem nextSlotBallot_above_of_pending_casts [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+theorem nextSlotBallot_above_of_pending_casts (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))

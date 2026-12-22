@@ -214,7 +214,7 @@ a run drained at the proposal's slot or before, `htick` from `tickPre_prevSlot_r
 `hsame` from `sameSlotJointLock_roots`. Named input: `hcasts`, every honest ballot of the
 proposal's slot emitted before this cast targets the proposal (the replay's conclusion at
 earlier casts). -/
-theorem parentViable_of_cast_drained [ep.Stock] [Nonempty V] {g aR z : Time} (hH : RunHealthy r g)
+theorem parentViable_of_cast_drained [Nonempty V] {g aR z : Time} (hH : RunHealthy r g)
     {i₀ s u : Nat} {B : Beacon (Fintype.card V)} (hD : DrainedFrom r g rh aR u z)
     (hu : u ≤ B.slot)
     (hB : HonestProposal r (i₀ + 1) B) (hs : B.slot = s + 1) (hBH : B ∈ HonestBlocks r)
@@ -269,7 +269,7 @@ theorem parentViable_of_cast_drained [ep.Stock] [Nonempty V] {g aR z : Time} (hH
     store_subset_honestBlocks hv hjl (hcutj ▸ hy) hR0
   obtain ⟨X, hXH, hXh, hXR⟩ :=
     parent_highAnchor_of_drained hv hnc hD hB hu (by linarith [r.1.ΔAC_pos]) hR0H hpar
-  refine parentViable_of_cast_lockLines hH (resetCut_le_horizon hDB)
+  refine parentViable_of_cast_lockLines ⟨hv, hnc⟩ hDB.bound
     (attSourcedByLock_of_drained hv hnc hDB) hBH hq hh hhs
     hy hBq (fun k hk l hl => hlines l (k + 1) hl (by omega) (by omega) ?_) R0 hRq hpar
     (height_lt_of_highAnchor hv hnc hXH hXh hXR hR0)

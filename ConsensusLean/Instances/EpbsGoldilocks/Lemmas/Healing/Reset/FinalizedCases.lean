@@ -22,9 +22,6 @@ open Goldilocks Model FGProjection.RunCuts
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
-theorem HealthyFor.certsAgree {g : Time} (h : HealthyFor r g) : HeldCertsAgree r :=
-  heldCertsAgree_iff.2 fun hn => (h.quorum hn).agree
-
 /-- **A row above `h` names the justified block, or the finalized block is below every higher
 block** that an honest node reads. The certificates of the store have rows in `G`. -/
 theorem HonestStore.finalized_cases (hv : (epbsSystem ep V).Valid r)

@@ -451,13 +451,15 @@ theorem ingestCalls_block (L : Local ep p) (o : Object p.n) (ds : List (Item p.n
   · exact absurd hm (ho a)
   all_goals cases hℓ
 
+open Classical in
 /-- A block call of an admission is on the beacon of an unseen item, signed by the block's
 proposer in the proposer role of the item's slot. -/
 theorem ingestCalls_block' (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat))
     {B : NodeBlock (params L).toParams (Header p.n)} {acc : Bool}
     (hℓ : FGLabel.block B acc ∈ ingestCalls L o ds) : o ∉ L.seen ∧
       ∃ i, o.msg = .item i ∧ o.auth = .signed B.proposer (.proposer i.slot) ∧ B.slot = i.slot ∧
-        B.fgPayload = i.atts := by
+        B.fgPayload = i.atts ∧
+        ∃ d, ds.lookup i = some d ∧ B = i.beacon ep.genesisRoot d B.proposer := by
   classical
   by_cases hw : Forwarding o
   · simp only [ingestCalls, hw, ↓reduceIte] at hℓ; cases hℓ
@@ -477,7 +479,7 @@ theorem ingestCalls_block' (L : Local ep p) (o : Object p.n) (ds : List (Item p.
     have hc := cond_of_mem_ite_nil hℓ
     obtain ⟨acc', he⟩ := mem_fgCalls_block (mem_of_mem_ite_nil hℓ)
     cases he
-    exact ⟨i, rfl, by rw [hc.2.1]; rfl, rfl, rfl⟩
+    exact ⟨i, rfl, by rw [hc.2.1]; rfl, rfl, rfl, d, hd, rfl⟩
   · have h := mem_of_mem_ite_nil hℓ
     simp only [Node.onMessage, Node.acCall, fgCalls_cons_ac, fgCalls_nil] at h
     cases h

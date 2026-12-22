@@ -20,7 +20,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 
 /-- **The post-drain opening fixes the target of all honest HEADs of its slot**
 (`FinalOpeningHeads`), from the drained HEAD unanimity `heads_target_proposal_of_drained`. -/
-theorem finalOpeningHeads_of_drained [ep.Stock] (g a z : Time) : FinalOpeningHeads
+theorem finalOpeningHeads_of_drained (g a z : Time) : FinalOpeningHeads
     (r := r) g rh a z := by
   refine ⟨fun i Q hh hD hQ _ hz x k e ℓ em v hx he hc hem hm hvs _ => ?_⟩
   have : Nonempty V := ⟨r.2.key Q.proposer⟩

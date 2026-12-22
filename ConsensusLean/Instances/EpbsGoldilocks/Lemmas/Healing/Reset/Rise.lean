@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Seed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
@@ -32,21 +33,16 @@ section Pending
 
 variable {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st : Goldilocks.Store P ACP}
 
-/-- A justification held in a store with safe held attestations is at most the store's
-cached justified height (stock `HealingLeaves.lean:hj_ge_of_lock_at`). -/
-theorem hj_le_cache_of_safe [P.fg.StockRule] (hr : st.Reachable acp₀) {V : Set (Fin P.n)}
-    (hV : Vᶜ.ncard < 2 * P.fg.q - P.n)
-    (hsafe : ∀ a b, (∃ Y ∈ st.tree, a ∈ Y.fgPayload) → (∃ Y ∈ st.tree, b ∈ Y.fgPayload) →
-      a.val ∈ V → ¬ FG.slashable a b)
+/-- A justification held in a store whose certificates agree is at most the store's
+cached justified height. -/
+theorem hj_le_cache_of_agree (hr : st.Reachable acp₀) (hA : st.CertsAgreeWith st)
     {B : NodeBlock P ACP} (hB : B ∈ st.tree) : (st.σ B.root).hj ≤ st.hj := by
   by_contra hlt
   have hlt' : st.hj < (st.σ B.root).h := by
     have := ProtocolBlocks.hj_lt_h hr hB
     omega
   obtain ⟨-, hcoh, -, hgen⟩ := Goldilocks.Store.accepted_tree _ _ _ _ hr
-  have hFB := ProtocolBlocks.F_anc_of_hj_lt_of_safe hr hr hcoh subset_rfl subset_rfl
-      (ProtocolBlocks.certsAgreeWith_of_safe hr hr hV hsafe)
-    hB hlt'
+  have hFB := ProtocolBlocks.F_anc_of_hj_lt_of_safe hr hr hcoh subset_rfl subset_rfl hA hB hlt'
   obtain ⟨E, hE, hEr, hEB, -⟩ := ProtocolBlocks.J_entry_of_reachable hr hB
   have hEh := ProtocolBlocks.J_height_le hr hB hE hEr
   have hjm := (ProtocolBlocks.jMax_iff st).1 (ProtocolBlocks.jMax_of_reachable hr) B hB E hE hEr
@@ -66,12 +62,10 @@ theorem hj_le_cache_of_safe [P.fg.StockRule] (hr : st.Reachable acp₀) {V : Set
 
 end Pending
 
-open FGProjection.RunCuts in
 /-- **The finality pair of an honest signature is at most its signer's justified cache**, in
-the store its attempt read: the pair is the justification of a held state, and held
-attestations are safe for horizon-honest signers (stock `hj_ge_of_lock_at`). -/
-theorem fin_le_hj_of_signAt [ep.Stock] (hclean : CleanRun r)
-    (hfault : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V)
+the store its attempt read: the pair is the justification of a held state, and the certificates
+that honest nodes hold agree. -/
+theorem fin_le_hj_of_signAt (hclean : CleanRun r) (hagree : HeldCertsAgree r)
     {y : V} {k : Nat} {a : FG.Att (Fintype.card V)} (hs : SignAt r y k a)
     (hy : r.2.point.HonestAt y (evtTime r k)) {h T : Nat} (hfin : a.fin = some (h, T)) :
     ∃ q < (eventLog r y k).length, h ≤ (fgBeforeCall r y k q).hj := by
@@ -85,17 +79,8 @@ theorem fin_le_hj_of_signAt [ep.Stock] (hclean : CleanRun r)
   rw [hfp] at hfin
   obtain ⟨C, hC, hCj, -⟩ := ProtocolBlocks.finalityPair_justified hreach hX hfin
   refine ⟨q, hql, ?_⟩
-  refine le_trans (le_of_eq hCj.symm) (hj_le_cache_of_safe hreach (V :=
-    {k | r.2.point.HonestAt (r.2.key k) r.2.horizon}) ?_ ?_ hC)
-  · change _ < 2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V
-    exact horizon_faults_below_intersection hfault
-  · intro a b ha hb hav
-    have hsub := fgBeforeCall_honestBlocks hclean.1 hk hy (p := q)
-    have hheld : HonestBlocks r ⊆ HeldBlocks r :=
-      fun _ ⟨y, i, _, _, _, _, _, h⟩ => mem_heldBlocks.mpr ⟨y, i, h⟩
-    obtain ⟨Y, hY, haY⟩ := ha
-    obtain ⟨Z, hZ, hbZ⟩ := hb
-    exact held_atts_not_slashable r hclean.1 hheld ⟨Y, hsub hY, haY⟩ ⟨Z, hsub hZ, hbZ⟩ hav
+  exact (le_of_eq hCj.symm).trans
+    (hj_le_cache_of_agree hreach (hagree.beforeCall hclean.1 hk hy hk hy q q) hC)
 
 /-- A report whose returned block is held at height at least `h` in the reporter's store
 makes the reporter sign a row at height at least `h`, now or earlier: the row of the report's
@@ -123,8 +108,7 @@ theorem report_signs_at_height {y : V} {j p : Nat} {Φ : Frame (Fintype.card V)}
 /-- **A report above the reader's justified cache yields its row** (stock
 `HealingLeaves.lean:row_or_high_of_report_at_from`, kind F): a refusing lock at the report's
 height would name a justification at that height, not above the cache. -/
-theorem report_row_of_above_hj [ep.Stock] (hclean : CleanRun r)
-    (hfault : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V)
+theorem report_row_of_above_hj (hclean : CleanRun r) (hagree : HeldCertsAgree r)
     {y : V} {j p : Nat} {Φ : Frame (Fintype.card V)}
     {E : Beacon (Fintype.card V)} (hrep : ReportEntry r y j p Φ E)
     {R : NodeBlock (Family.params (Reads.atCut r y j)).toParams
@@ -152,7 +136,7 @@ theorem report_row_of_above_hj [ep.Stock] (hclean : CleanRun r)
     have hkj : evtTime r k ≤ evtTime r j :=
       ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hclean.1).cutTime_mono (k + 1)
         (j + 1) (by omega) hj
-    obtain ⟨q, -, hq⟩ := fin_le_hj_of_signAt hclean hfault hs
+    obtain ⟨q, -, hq⟩ := fin_le_hj_of_signAt hclean hagree hs
       (fun hf => hy (r.2.faultyAt_mono hkj hf)) hfin
     have := hj_le_fgBeforeCall_of_lt (r := r) y hk q p
     omega

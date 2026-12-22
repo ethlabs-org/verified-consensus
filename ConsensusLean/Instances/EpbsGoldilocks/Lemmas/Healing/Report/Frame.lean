@@ -6,6 +6,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.FGLine
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
@@ -260,7 +261,7 @@ theorem isViable_transfer_of_frameWindow {lo hi : Time} {M : Nat} {top : Prop}
 open Goldilocks FGProjection.RunCuts in
 /-- A viable witness in the window lies above the other call's floor, without
 assuming that the other reader has received the witness yet. -/
-theorem floor_anc_of_frameWindow [ep.Stock] {lo hi : Time} {M : Nat} {top : Prop}
+theorem floor_anc_of_frameWindow {lo hi : Time} {M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hwindow : FrameWindow r lo hi M top J)
     (hclean : CleanRun r) {x k q}
     (hq : q < (eventLog r x k).length) (hp : p < (eventLog r y i).length)
@@ -268,9 +269,7 @@ theorem floor_anc_of_frameWindow [ep.Stock] {lo hi : Time} {M : Nat} {top : Prop
     (hxl : lo ≤ evtTime r k) (hxh : evtTime r k ≤ hi)
     (hyl : lo ≤ evtTime r i) (hyh : evtTime r i ≤ hi)
     (hB : B ∈ (fgBeforeCall r x k q).tree) (hV : (fgBeforeCall r x k q).IsViable B)
-    (hmargin :
-      ({v | r.2.point.HonestAt (r.2.key v) r.2.horizon} : Set (Fin (Fintype.card V)))ᶜ.ncard <
-        2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V) :
+    (hagree : HeldCertsAgree r) :
     Anc (HonestBlocks r) (fgBeforeCall r y i p).F B := by
   obtain ⟨hMx, htx, hJx⟩ := hwindow x k q hq hx hxl hxh
   obtain ⟨hMy, hty, hJy⟩ := hwindow y i p hp hy hyl hyh
@@ -283,7 +282,8 @@ theorem floor_anc_of_frameWindow [ep.Stock] {lo hi : Time} {M : Nat} {top : Prop
   have hcoh := held_coherent r hclean.1 hclean.2 hsub
   by_cases hlt : (fgBeforeCall r y i p).hj < ((fgBeforeCall r x k q).σ B.root).h
   · have ha := ProtocolBlocks.F_anc_of_hj_lt_of_safe hry hrx hcoh hsy hsx
-      (certsAgreeWith_of_held r hclean.1 hry hrx (hsy.trans hsub) (hsx.trans hsub) hmargin) hB hlt
+      (hagree.beforeCall hclean.1 (isCall_of_log_index hp).1 hy (isCall_of_log_index hq).1 hx p q)
+      hB hlt
     exact Anc.mono hsx ha
   have hyJ := ProtocolBlocks.hj_lt_hmax_of_reachable hry
   rcases (Store.isViable_iff (fgBeforeCall r x k q) B).1 hV with h | ⟨h, hg | ha⟩
@@ -497,7 +497,7 @@ theorem close_tight_justification_of_high_line [ep.Stock] {g : Time} (hh : RunHe
 open Goldilocks in
 /-- Use the window's first indexed cut for the service test and its consuming
 cut for the rooted, viable witness. The two cuts need not have the same floor. -/
-theorem rooted_viable_at_close_of_service [ep.Stock] {g z lo hi : Time} {M : Nat} {top : Prop}
+theorem rooted_viable_at_close_of_service {g z lo hi : Time} {M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hwindow : FrameWindow r lo hi M top J)
     (hh : RunHealthy r g) {x k q a u}
     (hq : q < (eventLog r x k).length) (hp : p < (eventLog r y i).length)
@@ -510,13 +510,13 @@ theorem rooted_viable_at_close_of_service [ep.Stock] {g z lo hi : Time} {M : Nat
     (hd : max (evtTime r a) (max g 0) + r.1.ΔAC ≤ evtTime r i) :
     B ∈ (fgBeforeCall r y i p).toFrame.viableHeads := by
   have hclean := hh.clean
-  have hmargin := healthy_horizon_below_intersection hh
+  have hagree := hh.healthy.certsAgree
   have hpre : Anc (HonestBlocks r) (Reads.atCut r y i).node.fg.F B :=
     floor_anc_of_frameWindow hwindow hclean hq (show 0 < (eventLog r y i).length by omega)
-      hx hy hxl hxh hyl hyh hB hV hmargin
+      hx hy hxl hxh hyl hyh hB hV hagree
   have hheld := held_at_close_of_served_block hnet hu ha hy hp hz
     ((healthy_deadline_le hh).trans hd) hpre
-  have hfloor := floor_anc_of_frameWindow hwindow hclean hq hp hx hy hxl hxh hyl hyh hB hV hmargin
+  have hfloor := floor_anc_of_frameWindow hwindow hclean hq hp hx hy hxl hxh hyl hyh hB hV hagree
   have hr := reachable_fgBeforeCall (r := r) y i p
   have hs := reportStore_honestBlocks (p := p) hclean.1 (isCall_of_log_index hp).1 hy
   have hcoh := FGProjection.RunCuts.held_coherent r hclean.1 hclean.2
@@ -528,7 +528,7 @@ theorem rooted_viable_at_close_of_service [ep.Stock] {g z lo hi : Time} {M : Nat
 open Goldilocks in
 /-- The accepted proposal is served from its own block call. The immediately
 following AC call supplies an actual post-admission cut in the height window. -/
-theorem rooted_viable_at_close_of_signed_admission [ep.Stock] {g z lo hi : Time} {M : Nat}
+theorem rooted_viable_at_close_of_signed_admission {g z lo hi : Time} {M : Nat}
     {top : Prop}
     {J : Beacon (Fintype.card V)} (hwindow : FrameWindow r lo hi M top J)
     (hh : RunHealthy r g) {x k q}
@@ -1468,17 +1468,15 @@ open Goldilocks FGProjection.RunCuts in
 /-- Compare a high signed target to an anchor in a different store. The proof
 does not need the anchor and target to be held together before service. -/
 theorem close_signed_target_comparable (hclean : CleanRun r) {Q : Lock → Nat → Prop} {H : Nat}
-    {cut : Time} (hcut : cut ≤ r.2.horizon)
-    (hA : AttSourcedByLock r cut Q H) (hB : B ∈ HonestBlocks r)
+    {cut : Time} (hA : AttSourcedByLock r cut Q H) (hB : B ∈ HonestBlocks r)
     {k : Nat} {w : V} {t : Time} {o : Wire.Object (Fintype.card V)}
     {row : FG.Att (Fintype.card V)} (hs : r.2.SendsAt w k t) (ho : o ∈ r.2.releasesAt k)
-    (hw : r.2.point.HonestAt w r.2.horizon) (hm : o.msg = .data (.fg row)) (hH : H < row.h)
+    (hw : r.2.point.HonestAt w (max cut t)) (hm : o.msg = .data (.fg row)) (hH : H < row.h)
     (hlines : ∀ l, Q l (k + 1) → RootsComparable r l.target.root B.root) :
     ∀ T ∈ HonestBlocks r, T.root = row.T → Goldilocks.Compatible (HonestBlocks r) B T := by
   intro T hT hTr
   obtain ⟨l, hl, X, hX, hXr, L, hL, hLr, hXL⟩ :=
-    attSourcedByLock_iff.mp hA k w t o hs ho
-      (honestAt_max_of_horizon hclean.1 hcut hs hw) row hm hH
+    attSourcedByLock_iff.mp hA k w t o hs ho hw row hm hH
   have hcoh := heldBlocks_coherent hclean.1 hclean.2
   have hTh := honestBlocks_subset_held hT
   have hBh := honestBlocks_subset_held hB
@@ -1514,8 +1512,9 @@ theorem close_floor_or_report_of_lock_sources [ep.Stock] {g : Time} (hh : RunHea
   intro C hC row hrow hhon hheight
   obtain ⟨k, hk, t, o, hs, ho, hm⟩ := close_carried_release_before_attest hh.clean.1 hC hrow hhon
   exact ⟨k, hk, (release_report hs ho hm).1,
-    close_signed_target_comparable hh.clean hcut hA (reportStore_honestBlocks hh.clean.1
-      (isCall_of_log_index hq).1 hu hB) hs ho hhon hm (hhigh.trans hheight) (hlines k hk)⟩
+    close_signed_target_comparable hh.clean hA (reportStore_honestBlocks hh.clean.1
+      (isCall_of_log_index hq).1 hu hB) hs ho (honestAt_max_of_horizon hh.clean.1 hcut hs hhon) hm
+      (hhigh.trans hheight) (hlines k hk)⟩
 
 open Goldilocks in
 /-- The drained source-lock comparison supplies the floor split at any index of
