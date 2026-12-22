@@ -103,7 +103,6 @@ structure Premises (tr : RunTrace A) (H : Time → Set (Fin P.n))
   noColl : Compose.NoCollRun dg tr
   sync : Service tr H g ΔF b hold
   awake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t
-  faults : ∀ t, 0 ≤ t → t ≤ b → 3 * (H t)ᶜ.ncard ≤ P.n - 1
   quorum : QuorumFacts tr H b
   catchUp : CatchRun tr H g (2 * P.Δ)
   noRestart : NoRestartAfter tr H (gbar g)

@@ -13,9 +13,8 @@ public section
 The setting of the seeded service lemmas and the family of blocks the proposal walk of a slot
 `s ≥ σ + 1` passes after a hand-over.
 
-* `rowsAbove_height_mono`: the high rows above a height are high rows above every greater one;
-* `SeededRun`: a run through `b ≥ T` with the hand-over seed, the reset service, the slot counts
-  from `r`, the seeded invariant from `t₁ ≥ t_{r+k}` and conviction below a third;
+* `SeededRun`: a run through `b ≥ T` with the hand-over seed, the reset service, the
+  certificate facts, the seeded invariant from `t₁ ≥ t_{r+k}` and the committee counts from `r`;
 * `SeededOld`: the members of the healed family of labels at most `s − 2`, and the optimistic
   origins of label `s − 1`;
 * `seeded_proposer_holds`: the proposer of slot `s`, at `t_s ≥ t₁`, holds every member of
@@ -38,16 +37,9 @@ variable {cm : Time → Finset (Fin sp.n)} {βK : ℚ} {K : AC.CommitteeDict sp.
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
   {ini : Fin sp.n → (goldilocksNode sp).State} {g ΔF : Time}
 
-/-- `RowsAbove` at a height passes to every greater height. -/
-theorem rowsAbove_height_mono {G : AC.Blk sp.n (List (FG.Att sp.n)) → Prop} {Hs : Set (Fin sp.n)}
-    {tr₀ : GoldilocksTrace sp} {y : Fin sp.n} {i h₀ h₁ : Nat}
-    (h : Compose.RowsAbove tr₀ Hs G y i h₀) (hle : h₀ ≤ h₁) : Compose.RowsAbove tr₀ Hs G y i h₁ :=
-  Compose.rowsAbove_iff.2 fun X hX a ha hav hE hh =>
-    Compose.rowsAbove_iff.1 h X hX a ha hav hE (hle.trans hh)
-
 /-- **The seeded setting through `b`**: a run with the hand-over seed at `T ≤ b`, the reset
-service, the slot counts from `r`, the seeded invariant from `t₁ ≥ t_{r+k}` and conviction below
-a third. -/
+service, the certificate facts, the seeded invariant from `t₁ ≥ t_{r+k}` and the committee counts
+from `r`. -/
 structure SeededRun (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n))
     (proposer : Nat → Fin sp.n) (dg : Digest (List (FG.Att sp.n)) (Payload sp.n))
     (g ΔF T : Time) (r σ : Nat) (t₁ b : Time) (K : AC.CommitteeDict sp.n)
@@ -57,9 +49,9 @@ structure SeededRun (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n))
   noColl : NoCollRun dg tr
   seed : HandoverSeed tr H proposer dg g ΔF T r σ (cm := cm) (βK := βK)
   service : Healing.Growing.ACResetService tr H g ΔF
-  bounds : SleepyBoundsFrom tr H r b
+  faulty : FaultyFail tr H b
+  agree : CertsAgree tr H b
   inv : SeededInvariant tr H g r (r + sp.k - 1) t₁ b
-  conv : ChainConvictedBelow tr H
   horizon : T ≤ b
   drain : sp.ts (r + sp.k : Nat) ≤ t₁
   /-- The slot committees: their size, pool and frame facts and their counts from `r`. -/
@@ -190,7 +182,7 @@ theorem SeededRun.proposer_F
 member; a member of label `≤ s − 2` is extended by every honest slot-`(s−1)` vote (S2), whose head
 reaches the proposer (`proposer_accepts_head_from`); an optimistic origin of label `s − 1` by
 `proposal_holds_old_from` at the floor `r + k − 1`. -/
-theorem seeded_proposer_holds [sp.toParams.fg.StockRule]
+theorem seeded_proposer_holds
     (hS : SeededRun tr H proposer dg g ΔF T r σ t₁ b K (cm := cm) (βK := βK) (ini := ini))
     (hs : σ + 1 ≤ s) (hp : p ∈ H (tr.time i)) (hc : tr.projAC.CallAt p i ℓp)
     (hcall : ℓp.call = .proposal)
@@ -243,7 +235,7 @@ at `t_s ∈ [t₁, b]` (`proposal_walk_passes_from`): the member is held or belo
 proposer having called from `t_{r−k−3}`), supported at slot `s − 1` (S2, or the optimistic
 origin), and compatible with every lock write of the slot of a live stored lock (a member after
 the drain, `SeededRun.live_label`). -/
-theorem seeded_walk_passes [sp.toParams.fg.StockRule]
+theorem seeded_walk_passes
     (hS : SeededRun tr H proposer dg g ΔF T r σ t₁ b K (cm := cm) (βK := βK) (ini := ini))
     (hs : σ + 1 ≤ s) (hp : p ∈ H (tr.time i)) (hc : tr.projAC.CallAt p i ℓp)
     (hcall : ℓp.call = .proposal)

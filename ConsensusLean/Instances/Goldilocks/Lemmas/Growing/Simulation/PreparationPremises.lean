@@ -98,7 +98,6 @@ theorem goldilocks_premises_at [S.Stock] (hv : rho.ExecutionValid)
         rw [Obligations.protoFGDelay_eq] at hs
         exact Healing.Growing.ResetService.toService hs
       awake := fun y t hy hg htb => haw y t hy hg (htb.trans hb)
-      faults := fun t ht htb => hf t ht (htb.trans hb)
       quorum := quorumFacts_of_third (P := sp.toParams) hrun.toLocalRun
         fun t ht htb => hf t ht (htb.trans hb)
       catchUp := Obligations.Growing.catchRun_of_psync_at S rho hn hv hncr

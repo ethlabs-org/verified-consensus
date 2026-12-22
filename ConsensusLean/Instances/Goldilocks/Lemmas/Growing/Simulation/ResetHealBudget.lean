@@ -69,8 +69,7 @@ theorem goldilocks_resetHealBudgetSupply (S : Setup) [S.Stock] (A : ContractAssu
       bound_le := le_rfl
       healthy := .of_healthyOn (S := S) (run := ⟨E, rho⟩)
         (by rw [goldilocksContract_params_eq]; norm_num [Params.standard])
-        hn hv' le_rfl hps hon hΔF hcom
-      count := hon }
+        hn hv' le_rfl hps hon hΔF hcom }
   have hΔ : 0 < sp.Δ := sp.toParams.hΔ
   have hheal0 : 0 ≤ Q.heal := by
     change 0 ≤ max gst 0 + ((K S A).params.heal cap idx : Time) * E.ΔAC
