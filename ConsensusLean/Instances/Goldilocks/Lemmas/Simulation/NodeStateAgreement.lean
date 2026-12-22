@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Results.Spec.NodeCanonicalTrace
 public import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Model.DutyFold
@@ -50,13 +51,13 @@ theorem dutyStep_release_singleton (rho : Model.Run (compiled F) E) (v : V)
     (nd : Model.Node (Model.protoOf (compiled F) E)) (d : (Model.protoOf (compiled F) E).Duty)
     (o : (Model.protoOf (compiled F) E).Object)
     (hsel : rho.ownKey v ∈ rho.sel ((Model.protoOf (compiled F) E).role d))
-    (hc : rho.signedCandidate v d ((Model.protoOf (compiled F) E).act nd.st d).2 = [o])
+    (hc : rho.signedSends v d (Shape.send (F (Model.pubOf E)) nd.st d).2 = [o])
     (hcarried : Model.releasable nd.seen o = true) :
     rho.dutyStep v nd d =
       (⟨(Model.protoOf (compiled F) E).recordOwn
-          ((Model.protoOf (compiled F) E).act nd.st d).1 o (Model.digests rho.hash o),
+          (Shape.send (F (Model.pubOf E)) nd.st d).1 o (Model.digests rho.hash o),
         nd.seen ++ [o]⟩, [o]) := by
-  rw [rho.dutyStep_eq, ite_eq_left hsel, hc]
+  rw [rho.dutyStep_send, ite_eq_left hsel, hc]
   simp only [Model.releaseAll, hcarried, ite_true]
 
 /-- Project an intermediate engine node into the instance's shape state. -/

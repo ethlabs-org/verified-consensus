@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnHeld
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Pending
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.PendingRun
@@ -277,14 +278,14 @@ theorem dutyStepLog_le {c : Nat} (y : V) (nd : EngineNode ep E) (d : Duty)
     (h : PendLe c nd.st) :
     PendLe c (dutyStepLog ρ y nd d).1.1.st ∧ LogLe c (dutyStepLog ρ y nd d).2 := by
   classical
-  unfold dutyStepLog
+  rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
   dsimp only
   split
   · obtain ⟨h1, h2⟩ := actLog_le nd.st d hd hin h
-    have hcs : ∀ x ∈ ρ.signedCandidate y d (actLog nd.st d).1.2, ObjLe c x := by
+    have hcs : ∀ x ∈ ρ.signedMsgs y d (actLog nd.st d).1.2, ObjLe c x := by
       intro x hx i hi
       erw [actLog_state] at hx
-      obtain ⟨m, cs, hm, -, -, rfl⟩ := ρ.mem_signedCandidate.mp hx
+      obtain ⟨m, cs, hm, -, -, rfl⟩ := ρ.mem_signedMsgs.mp hx
       obtain ⟨s, rfl, -⟩ := FGProjection.Calls.act_items nd.st hO d _ hm i hi
       exact (hd s rfl).elim
     obtain ⟨h3, h4⟩ := releaseAllLog_le ρ y (some d) ⟨(actLog nd.st d).1.1, nd.seen⟩ _ hcs h1
@@ -338,7 +339,7 @@ theorem dutyStepLog_propose_le {c : Nat} (y : V) (nd : EngineNode ep E) (s : Nat
       ∀ e ∈ (dutyStepLog ρ y nd (.propose s)).2, ∀ D acc, e.cut = .fg (.block D acc) →
         D.slot ≤ c ∨ ∃ o, e.origin = .own (some (.propose s)) o true := by
   classical
-  unfold dutyStepLog
+  rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
   dsimp only
   split
   swap
@@ -352,22 +353,22 @@ theorem dutyStepLog_propose_le {c : Nat} (y : V) (nd : EngineNode ep E) (s : Nat
     obtain rfl := List.mem_singleton.mp hx
     simp [Goldilocks.Node.acProposal] at hxe
   -- the single candidate is the duty's item, whose dependency holds
-  have hlen : (ρ.signedCandidate y (.propose s) (actLog nd.st (.propose s)).1.2).length ≤ 1 := by
+  have hlen : (ρ.signedMsgs y (.propose s) (actLog nd.st (.propose s)).1.2).length ≤ 1 := by
     rw [hact]
-    unfold Model.Run.signedCandidate
+    rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
     split <;> exact (List.length_filterMap_le _ _).trans
       (FGProjection.Calls.act_propose_length nd.st s)
-  have hcand : ∀ x ∈ ρ.signedCandidate y (.propose s) (actLog nd.st (.propose s)).1.2,
+  have hcand : ∀ x ∈ ρ.signedMsgs y (.propose s) (actLog nd.st (.propose s)).1.2,
       (∃ i, x.msg = .item i) ∧ ∀ ds,
         ¬ missingDependency (noteProposals (actLog nd.st (.propose s)).1.1 [x] ds) x := by
     intro x hx
     rw [hact] at hx ⊢
-    obtain ⟨m, cs, hm, -, -, rfl⟩ := ρ.mem_signedCandidate.mp hx
+    obtain ⟨m, cs, hm, -, -, rfl⟩ := ρ.mem_signedMsgs.mp hx
     obtain ⟨i, hi, -⟩ := FGProjection.Calls.act_propose_mem nd.st s _ hm
     dsimp only at hi
     subst hi
     exact ⟨⟨i, rfl⟩, fun ds => FGProjection.Calls.own_item_ready nd.st hF s _ hm i rfl _ rfl ds⟩
-  generalize hC : ρ.signedCandidate y (.propose s) (actLog nd.st (.propose s)).1.2 = C
+  generalize hC : ρ.signedMsgs y (.propose s) (actLog nd.st (.propose s)).1.2 = C
     at hlen hcand ⊢
   match C, hlen, hcand with
   | [], _, _ =>
@@ -411,7 +412,7 @@ theorem dutyStepLog_own_released (y : V) (nd : EngineNode ep E) (s : Nat) {e}
     intro l h hl
     cases (ownFor_iff _ _).mp (h none) e hl _ _ _ ho
   rw [← dutyStepLog_state]
-  unfold dutyStepLog at he ⊢
+  rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs] at he ⊢
   dsimp only at he ⊢
   split at he
   swap
@@ -421,12 +422,12 @@ theorem dutyStepLog_own_released (y : V) (nd : EngineNode ep E) (s : Nat) {e}
   rcases List.mem_append.mp he with he | he
   · exact (hno (fun d₀ => actLog_ownFor _ _ d₀) he).elim
   have hact : (actLog nd.st (.propose s)).1 = act nd.st (.propose s) := actLog_state _ _
-  have hlen : (ρ.signedCandidate y (.propose s) (actLog nd.st (.propose s)).1.2).length ≤ 1 := by
+  have hlen : (ρ.signedMsgs y (.propose s) (actLog nd.st (.propose s)).1.2).length ≤ 1 := by
     rw [hact]
-    unfold Model.Run.signedCandidate
+    rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
     split <;> exact (List.length_filterMap_le _ _).trans
       (FGProjection.Calls.act_propose_length nd.st s)
-  generalize hC : ρ.signedCandidate y (.propose s) (actLog nd.st (.propose s)).1.2 = C
+  generalize hC : ρ.signedMsgs y (.propose s) (actLog nd.st (.propose s)).1.2 = C
     at hlen he ⊢
   match C, hlen with
   | [], _ => cases he

@@ -520,11 +520,11 @@ look-aheads `ahead` and `committeeAhead` charge participation with later faults,
 a stronger premise. Any `η` is
 realizable (`outage_witness`); the reviewer reads these as numbers.
 
-### Committees (`participationRole`, `candidateRole`)
+### Committees (`participationRole`) and signing roles (`act`)
 
 A protocol may count participation inside a committee instead of the whole
-population. It declares this with two public fields of `Protocol`, which read
-no state, fault or awake profile and depend only on the public delay and
+population. It declares this with a public field of `Protocol`, which reads
+no state, fault or awake profile and depends only on the public delay and
 population size:
 
 - `participationRole t : Option Role`: the role whose actual selection is the
@@ -536,12 +536,12 @@ population size:
   instead recognizes exact boundaries after subtracting a duty's phase, so a
   duty whose phase crosses a slot boundary need not execute in its own
   labelled slot.
-- `candidateRole d m`: the role that authorizes candidate `m` of duty `d`
-  (default: the duty's role). The engine signs a candidate only if the node's
-  key is selected for both the duty's role and the candidate's role
-  (`Run.signedCandidate`), so a queued message keeps the role of its own slot
-  whenever it is released. A shape sets it through `ChainShape.candidateRole`
-  (`none`: the duty's role).
+
+`act` returns each candidate with the role to sign it in, which may differ
+from the duty's role. The engine signs a candidate only if the node's key is
+selected for both roles (`Run.signedCandidate`). Goldilocks uses this to sign a
+queued head vote in the role of its own slot whenever it is released. A shape
+sets the role through `ChainShape.candidateRole` (`none`: the duty's role).
 
 `sysExternal` exports the PKI and the complete role selection, fixed before
 execution; `External.selected` is the selection of `participationRole t`
@@ -714,7 +714,7 @@ The generated library root only collects imports.
 6. `ConsensusLean/Spec/Problem/CorrectProtocol.lean`: Progress readers, the property table (`Behaviour`), system adequacy, active claims and witnesses, `Realizable`, and `CorrectProtocol`.
 7. `ConsensusLean/Spec/Problem/Profile.lean`: Profiles (`ebbAndFlow`, `bft`, `available`) and `Profile.Matches`, the exact capability set of a schema.
 8. `ConsensusLean/Spec/Model/Objects.lean`: Authenticated wire objects, carried-object closure, signers, items and decidable equality.
-9. `ConsensusLean/Spec/Model/Protocol.lean`: Public parameters, closed selections, protocol interfaces (including the per-candidate signing role `candidateRole` and the observed participation role `participationRole`), selection admissibility and families.
+9. `ConsensusLean/Spec/Model/Protocol.lean`: Public parameters, closed selections, protocol interfaces (including the signing role that `act` gives each candidate and the observed participation role `participationRole`), selection admissibility and families.
 10. `ConsensusLean/Spec/Model/Run.lean`: Events and their order, runs, engine state (initialized with the own role membership), signing (checks duty-role and candidate-role membership, then signs in the candidate role), releases (without slashing protection), inboxes, views, the slashing-protection predicate `protects` and local reads.
 11. `ConsensusLean/Spec/Model/Conditions.lean`: Signature unforgeability, valid selections, credentials, `ExecutionValid` and the engine communication log.
 12. `ConsensusLean/Spec/Model/Guard.lean`: The candidates slashing protection would refuse at an event (`Run.guardRefusalsAt`), in the engine's release order, and `Run.GuardIdle`, that there are none.
@@ -836,7 +836,7 @@ faults.
 - **Order within one time:** restarts, then ticks, then deliveries. What
   arrives at a deadline is processed at the delivery (whose duties and gossip
   leave at that time) and read by a tick at the next tick. Restarts happen
-  exactly at wakes.
+  exactly at positive, in-horizon wakes of nodes honest at the wake.
 - **Collision resistance** of the deployed hash on real items.
 
 Per instance, the reviewer binds three things: the outputs are what users

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Handlers
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.NetService
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Protocol
@@ -2740,7 +2741,7 @@ private theorem HeadFrame.dutyStep {t : Time} (y : W) (nd : CallLog.EngineNode e
   split
   · let a := CallLog.actLog nd.st d
     exact (HeadFrame.act nd.st d hd).append
-      (HeadFrame.releaseAll ρ y (some d) ⟨a.1.1, nd.seen⟩ (ρ.signedCandidate y d a.1.2))
+      (HeadFrame.releaseAll ρ y (some d) ⟨a.1.1, nd.seen⟩ _)
   · exact HeadFrame.empty rfl rfl rfl
 
 private theorem HeadFrame.runDuties {t : Time} (y : W) (nd : CallLog.EngineNode ep E)

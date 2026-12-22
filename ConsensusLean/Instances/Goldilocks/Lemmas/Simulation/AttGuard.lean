@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Provenance
 public import ConsensusLean.Spec.Model.Guard
 import ConsensusLean.Lemmas.Model.Objects
@@ -120,12 +121,12 @@ theorem batch_att_candidate {v : V} {i p : Nat} {nd} {k : Nat}
       ∃ t o, rho.events[i]? = some (.deliver v o t) ∧
         ((Model.protoOf (compiled (goldilocks S)) E).deliverDuties t)[p]? = some (.poll k))
     (hsel : rho.ownKey v ∈ rho.sel .poll) {c}
-    (hm : c ∈ rho.signedCandidate v (.poll k)
+    (hm : c ∈ rho.signedSends v (.poll k)
       ((pollBatch (nd.st.1 hn) k (S.release (Model.pubOf E))).2.map
         fun bc => (Model.Msg.data bc.1, bc.2)))
     {x w} (he : c = .mk (.signed x .poll) (.data (.att w)) []) :
     ∃ a j q, c = attObj a ∧ a.val = rho.ownKey v ∧ EngineSignsAt S rho hn v j q a := by
-  obtain ⟨m, cs, hmc, -, -, rfl⟩ := rho.mem_signedCandidate.mp hm
+  obtain ⟨m, cs, hmc, -, -, rfl⟩ := rho.mem_signedSends.mp hm
   obtain ⟨hauth, hmsg, rfl⟩ := Model.Obj.mk.inj he
   subst hmsg
   obtain ⟨⟨b, cs'⟩, hb, heq⟩ := List.mem_map.mp hmc

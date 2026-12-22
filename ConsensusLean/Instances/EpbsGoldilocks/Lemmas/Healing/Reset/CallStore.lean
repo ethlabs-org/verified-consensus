@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Service
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.NetService
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Tree
@@ -689,7 +690,7 @@ private theorem ShareFrame.dutyStep (y : W) (nd : CallLog.EngineNode ep E) (d : 
   split
   · let a := CallLog.actLog nd.st d
     exact (ShareFrame.act nd.st d).append
-      (ShareFrame.releaseAll ρ y (some d) ⟨a.1.1, nd.seen⟩ (ρ.signedCandidate y d a.1.2))
+      (ShareFrame.releaseAll ρ y (some d) ⟨a.1.1, nd.seen⟩ _)
   · exact ShareFrame.empty rfl
 
 private theorem ShareFrame.runDuties (y : W) (nd : CallLog.EngineNode ep E) (ds : List Duty) :

@@ -165,8 +165,8 @@ its mempool `xs`. -/
 theorem poll_proposal_local_height (pub : Public) (k : Key pub) (t : Nat) (xs : List Tx)
     (h : t % pub.n = k.val) :
     ((compile (pollShape pub)).act ((k, 5), xs) (ShapeDuty.pollPropose t)).2 =
-      [(.item ⟨.root, 6, encodeTxs xs, ()⟩, [])] := by
-  simp [compile, withMempool, pollShape, h]
+      [(.poll, .item ⟨.root, 6, encodeTxs xs, ()⟩, [])] := by
+  simp [compile, withRoles, withMempool, pollShape, Skeleton.role, h]
 
 /-- Public parameters with `Δ = 2` and three keys. -/
 def pub2 : Public := ⟨3, 2, by decide⟩

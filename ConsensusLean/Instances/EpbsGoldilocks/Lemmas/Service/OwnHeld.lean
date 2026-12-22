@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnBlock
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.AttsSeen
@@ -235,15 +236,15 @@ theorem dutyStepLog_propose_recordOwn (y : V) (nd : EngineNode ep E) (s : Nat) {
     ∀ e ∈ (recordOwnLog (act nd.st (.propose s)).1 o (Model.digests ρ.hash o)
       (some (.propose s))).2, e ∈ (dutyStepLog ρ y nd (.propose s)).2 := by
   intro e he
-  rw (config := {transparency := .default}) [ρ.dutyStep_eq] at ho
-  unfold dutyStepLog
+  rw (config := {transparency := .default}) [ρ.dutyStep_msgs] at ho
+  rw (config := {transparency := .default}) [CallLog.dutyStepLog_msgs]
   dsimp only
   split at ho
   · rename_i hsel
     rw [ite_eq_left_of_eq_true _ _ (eq_true hsel)]
     refine List.mem_append_right _ ?_
-    have hlen : (ρ.signedCandidate y (.propose s) (act nd.st (.propose s)).2).length ≤ 1 := by
-      unfold Model.Run.signedCandidate
+    have hlen : (ρ.signedMsgs y (.propose s) (act nd.st (.propose s)).2).length ≤ 1 := by
+      rw (config := {transparency := .default}) [Model.Run.signedMsgs_eq]
       split <;> exact (List.length_filterMap_le _ _).trans
         (FGProjection.Calls.act_propose_length nd.st s)
     erw [actLog_state]

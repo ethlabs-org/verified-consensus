@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ReleaseCounts
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
@@ -1129,17 +1130,17 @@ private theorem dutyStep_checks (v : V) (nd : Model.Node (RunProto r)) (d : Duty
       ∀ o ∈ result.2, ∀ P : Envelope (Fintype.card V), o.msg = .data (.ac (.envelope P)) →
         QueuedFromCheck result.1.st P := by
   dsimp only
-  rw (config := {transparency := .default}) [r.2.dutyStep_eq]
+  rw (config := {transparency := .default}) [r.2.dutyStep_msgs]
   split
   · rename_i hk
     have hs := releaseAll_checks_suffix r v
       ⟨(Family.act nd.st d).1, nd.seen⟩
-      (r.2.signedCandidate v d (Family.act nd.st d).2) (hq.2.act d)
+      (r.2.signedMsgs v d (Family.act nd.st d).2) (hq.2.act d)
     exact ⟨releaseAll_invariant (P := RunProto r) (fun L => QueueChecked L ∧ Headers L) _ _ _ _
       (fun s o ds _ h => ⟨QueueChecked.recordOwn (L := s) h.1 h.2 o ds, h.2.recordOwn o ds⟩)
       ⟨hq.1.act hq.2 d, hq.2.act d⟩, (act_checks_suffix nd.st d).trans hs.1,
       (act_retains hq.2 d).trans hs.2, fun o ho P hm => by
-      obtain ⟨m, cs, hc, _, _, rfl⟩ := r.2.mem_signedCandidate.mp
+      obtain ⟨m, cs, hc, _, _, rfl⟩ := r.2.mem_signedMsgs.mp
         (releaseAll_subset _ _ _ _ _ ho)
       change m = _ at hm
       subst m
@@ -2057,9 +2058,9 @@ private theorem OwnHeadBound.signed {V : Type} [Fintype V] [DecidableEq V]
     (h : VotedAt L L.node.ac.voted)
     (hr : ∀ u, d = .receive u → (params L).slot L.time ≤ (params L).slot u)
     (ht : ∀ u, d = .tick u → u = L.time) {x : Object (Fintype.card V)}
-    (hx : x ∈ r.2.signedCandidate v d (Family.act L d).2) :
+    (hx : x ∈ r.2.signedMsgs v d (Family.act L d).2) :
     OwnHeadBound (p := pubOf r.1) (r.2.ownKey v) (Family.act L d).1.node.ac.voted x := by
-  obtain ⟨m, parts, hm, _, _, rfl⟩ := r.2.mem_signedCandidate.mp hx
+  obtain ⟨m, parts, hm, _, _, rfl⟩ := r.2.mem_signedMsgs.mp hx
   exact fun a _ ha _ => (h.act d hr ht).2 (m, parts) hm a ha
 
 private theorem covered_release_act {L : Local ep p} {B : Beacon p.n} {seats : Finset (Fin p.n)}
@@ -2240,15 +2241,14 @@ private theorem dutyStep_bounded {V : Type} [Fintype V] [DecidableEq V]
     BoundedState r v ok u post ∧ (covered → Covered B seats post.st) := by
   by_cases hk : r.2.ownKey v ∈ r.2.sel ((RunProto r).role d)
   swap
-  · rw (config := {transparency := .default}) [r.2.dutyStep_eq, ite_eq_right hk]
+  · rw (config := {transparency := .default}) [r.2.dutyStep_msgs, ite_eq_right hk]
     exact ⟨hsame hk ▸ h, hc hk⟩
   let L := nd.st
   let U := Family.act L d
   let start : Model.Node (RunProto r) := ⟨U.1, nd.seen⟩
-  let cs := r.2.signedCandidate v d U.2
+  let cs := r.2.signedMsgs v d U.2
   have he : r.2.dutyStep v nd d = releaseAll (RunProto r) r.2.hash (r.2.ownKey v) start cs := by
-    rw (config := {transparency := .default}) [r.2.dutyStep_eq, ite_eq_left hk]
-    rfl
+    rw (config := {transparency := .default}) [r.2.dutyStep_msgs, ite_eq_left hk]
   rw [he] at roots ⊢
   have hL : CheckState r.2.hash (fun x => ok x ∧ OwnHeadBound (r.2.ownKey v) L.node.ac.voted x)
       (r.2.ownKey v) L.node.ac.voted t L := h.1
@@ -2681,7 +2681,7 @@ theorem runDuties_invariant_digests {V : Type} [Fintype V] [DecidableEq V]
   | cons d ds ih =>
     rw (config := {transparency := .default}) [r.2.runDuties_cons] at hrec ⊢
     apply ih _ (fun s o ho => hrec s o (List.mem_append_right _ ho))
-    rw (config := {transparency := .default}) [r.2.dutyStep_eq] at hrec ⊢
+    rw (config := {transparency := .default}) [r.2.dutyStep_msgs] at hrec ⊢
     split
     · rename_i hk
       simp only [hk, ↓reduceIte] at hrec

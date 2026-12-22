@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.ForwardingWrappers
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Interface
 public import ConsensusLean.Lemmas.Model.Candidates
@@ -87,6 +88,19 @@ theorem dutyBatches_cons {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
          if rho.ownKey v ∈ rho.sel ((protoOf F E).role d) then
            ⟨⟨a.1, nd.seen⟩, rho.signedCandidate v d a.2⟩ else ⟨nd, []⟩
        batch :: dutyBatches rho v (rho.dutyStep v nd d).1 ds) := by
+  rfl
+
+/-- `dutyBatches_cons` for a compiled shape, over `Shape.send`. -/
+theorem dutyBatches_cons_send {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
+    {O : OutputSchema} {I : Type} [DecidableEq I] [Countable I] {F : ChainShapeFamily O I}
+    (rho : Model.Run (compiled F) E) (v : V) (nd : Model.Node (protoOf (compiled F) E))
+    (d : (protoOf (compiled F) E).Duty) (ds : List (protoOf (compiled F) E).Duty) :
+    dutyBatches rho v nd (d :: ds) =
+      (if rho.ownKey v ∈ rho.sel ((protoOf (compiled F) E).role d) then
+          ⟨⟨(Shape.send (F (pubOf E)) nd.st d).1, nd.seen⟩,
+            rho.signedSends v d (Shape.send (F (pubOf E)) nd.st d).2⟩ else ⟨nd, []⟩) ::
+        dutyBatches rho v (rho.dutyStep v nd d).1 ds := by
+  rw [← rho.signedCandidate_act]
   rfl
 
 /-- Actual event batches, including the final gossip batch. No synthetic batch labels are
@@ -258,7 +272,7 @@ theorem signedCandidate_poll_eq {V : Type} [Fintype V] {E : Env V} (S : Setup)
     (v : V) (nd : Model.Node (protoOf (compiled (goldilocks S)) E)) (t : Nat)
     (hsel : rho.ownKey v ∈ rho.sel .poll)
     (hself : (shapeOf S hn nd).self = rho.ownKey v) :
-    rho.signedCandidate v (.poll t) ((protoOf (compiled (goldilocks S)) E).act nd.st
+    rho.signedSends v (.poll t) (Shape.send ((goldilocks S) (pubOf E)) nd.st
         (.poll t)).2 =
       @HAppend.hAppend _ (List (protoOf (compiled (goldilocks S)) E).Object) _ _
         (@HAppend.hAppend _ (List (protoOf (compiled (goldilocks S)) E).Object) _ _
@@ -285,14 +299,14 @@ theorem dutyStep_poll_pending {V : Type} [Fintype V] {E : Env V} (S : Setup)
       o = forwardObj (S.params (pubOf E) hn) (rho.ownKey v) τ p B) :
     ∀ o ∈ pendingWrappers (shapeOf S hn nd), o ∈ (rho.dutyStep v nd (.poll t)).2 := by
   intro o ho
-  unfold Model.Run.dutyStep
+  erw [Model.Run.dutyStep_send]
   simp only [show (protoOf (compiled (goldilocks S)) E).role (.poll t) = .poll from rfl,
     hsel, ↓reduceIte]
   rw [signedCandidate_poll_eq S rho hn v nd t hsel hself]
   rw [Model.releaseAll_append (P := protoOf (compiled (goldilocks S)) E)]
   apply List.mem_append_left
   erw [releaseAll_forward_suffix S hn rho.hash (rho.ownKey v)
-    ⟨((protoOf (compiled (goldilocks S)) E).act nd.st (.poll t)).1, nd.seen⟩ _ _ hr hshape]
+    ⟨(Shape.send ((goldilocks S) (pubOf E)) nd.st (.poll t)).1, nd.seen⟩ _ _ hr hshape]
   exact List.mem_append_right _ ho
 
 /-- Poll's block map is durable while the pending queue is cleared. -/

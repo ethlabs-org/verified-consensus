@@ -108,8 +108,7 @@ def bitProto (pub : Public) : Protocol pub Unit :=
     decBody := inferInstance
     checks := fun _ => false
     init := fun _ _ => ()
-    candidateRole := fun d _ => (proto pub).role d
-    act := fun _ _ => ((), [(.data false, [])])
+    act := fun _ _ => ((), [(false, .data false, [])])
     gossip := fun _ _ => []
     process := fun _ _ _ => ()
     recordOwn := fun _ _ _ => ()

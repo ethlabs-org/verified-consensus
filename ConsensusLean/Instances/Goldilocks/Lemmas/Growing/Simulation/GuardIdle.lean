@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Spec.Model.Guard
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Signing
 import ConsensusLean.Lemmas.Model.Candidates
@@ -85,7 +86,7 @@ private theorem dutyRefusals_eq_nil (hv : rho.ExecutionValid) {v : V} {i p : Nat
   · rename_i hsel
     cases d with
     | poll k =>
-      have hact : ((Model.protoOf (compiled (goldilocks S)) E).act nd.st (.poll k)).2 =
+      have hact : (Shape.send ((goldilocks S) (Model.pubOf E)) nd.st (.poll k)).2 =
           (pollBatch (nd.st.1 hn) (k : Time) (S.release (pubOf E))).2.map
             fun bc => (Model.Msg.data bc.1, bc.2) := by
         change (((goldilocks S (pubOf E)).pollBatch nd.st.1 (k : Time)).2.map _) = _
@@ -96,7 +97,7 @@ private theorem dutyRefusals_eq_nil (hv : rho.ExecutionValid) {v : V} {i p : Nat
         | tick he _ _ => exact event_honest_zero S rho hv he
         | deliver he _ => exact event_honest_zero S rho hv he
       dsimp only
-      rw [hact]
+      erw [rho.signedCandidate_act, hact]
       -- every own attestation object at any depth of the log is an engine signing
       refine guardRefusals_eq_nil_of_preserves _ _
         (fun x => ∀ a : FG.Att (Fintype.card V), a.val = rho.ownKey v → x = attObj a →
@@ -123,7 +124,7 @@ private theorem dutyRefusals_eq_nil (hv : rho.ExecutionValid) {v : V} {i p : Nat
     | propose s hs =>
       apply guardRefusals_eq_nil
       intro c hc' seen
-      obtain ⟨m, cs, hm, -, -, rfl⟩ := rho.mem_signedCandidate.mp hc'
+      obtain ⟨m, cs, hm, -, -, rfl⟩ := rho.mem_signedCandidate_act.mp hc'
       apply protects_of_msg
       intro w hw
       subst hw
@@ -133,12 +134,12 @@ private theorem dutyRefusals_eq_nil (hv : rho.ExecutionValid) {v : V} {i p : Nat
     | act s k' =>
       apply guardRefusals_eq_nil
       intro c hc' seen
-      obtain ⟨m, cs, hm, -, -, rfl⟩ := rho.mem_signedCandidate.mp hc'
+      obtain ⟨m, cs, hm, -, -, rfl⟩ := rho.mem_signedCandidate_act.mp hc'
       exact absurd hm List.not_mem_nil
     | pollPropose t =>
       apply guardRefusals_eq_nil
       intro c hc' seen
-      obtain ⟨m, cs, hm, -, -, rfl⟩ := rho.mem_signedCandidate.mp hc'
+      obtain ⟨m, cs, hm, -, -, rfl⟩ := rho.mem_signedCandidate_act.mp hc'
       change _ ∈ (Option.map _ ((goldilocks S (pubOf E)).pollPropose nd.st.1 t).2).toList at hm
       rw [goldilocks_pollPropose_eq S _ nd.st.1 (t : Time), dite_eq_left hn] at hm
       cases hm
