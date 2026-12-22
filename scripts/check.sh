@@ -1255,7 +1255,30 @@ comparator_config_ok() {
     and ($want | length) > 0
     and (.theorem_names | length) == (.theorem_names | unique | length)
     and (.theorem_names | sort) == $want
-    and (.permitted_axioms | sort) == ["Classical.choice", "Quot.sound", "propext"])' "$1" >/dev/null
+    and (.permitted_axioms | sort) == ["Classical.choice", "Quot.sound", "propext"])' "$1" >/dev/null ||
+    { comparator_config_why "$@"; return 1; }
+}
+# comparator_config_why <config.json> <names file>: what comparator_config_ok rejected, one line per reason.
+# It only explains: the verdict is comparator_config_ok's alone.
+comparator_config_why() {
+  local out
+  out="$(jq -r -s --rawfile nm "$2" --arg ch "$CHALLENGE" --arg so "$SOLUTION" '
+    def list: if type == "array" then . else [] end;
+    [$nm | split("\n")[] | select(length > 0)] as $want
+    | ["challenge_module", "permitted_axioms", "solution_module", "theorem_names"] as $keys
+    | ["Classical.choice", "Quot.sound", "propext"] as $ax
+    | if length != 1 or (.[0] | type) != "object" then "not exactly one JSON object" else .[0]
+      | (.theorem_names | list) as $have | (.permitted_axioms | list) as $perm
+      | (if $want == [] then "the challenge has no theorem" else empty end),
+        (($keys - keys)[] | "missing key \(.)"), ((keys - $keys)[] | "unexpected key \(.)"),
+        (if .challenge_module != $ch then "challenge_module is \(.challenge_module), expected \($ch)" else empty end),
+        (if .solution_module != $so then "solution_module is \(.solution_module), expected \($so)" else empty end),
+        (($want - $have)[] | "theorem_names misses \(.), a theorem of the challenge"),
+        (($have - $want)[] | "theorem_names has \(.), which is no theorem of the challenge"),
+        ($have | group_by(.)[] | select(length > 1) | "theorem_names has \(.[0]) \(length) times"),
+        (($ax - $perm)[] | "permitted_axioms misses \(.)"), (($perm - $ax)[] | "permitted_axioms has \(.)")
+      end' "$1" 2>&1)" || out="not readable as JSON: $out"
+  sed 's/^/  FAIL[comparator-config] /' <<<"$out"
 }
 # challenge_ok <file> <statements file> <pairs out>: the challenge imports statements modules only
 # (COMPARATOR_STATEMENTS; lean --deps-json, besides the implicit `Init`), and its text with comments removed
@@ -1318,10 +1341,23 @@ selftest_comparator_config() {
   set +e
   local rc=0 c
   expect_pass comparator_config_ok "$FX/comparator/config-good.json" "$FX/comparator/names.txt" || rc=1
+  local -A why=(  # each rejected for the reason it is there for, named in the message
+    [same]='solution_module is Challenge, expected Solution'
+    [defnames]='unexpected key definition_names'
+    [axioms]='permitted_axioms has Lean.ofReduceBool'
+    [names]='theorem_names misses Fx.Review.stmtB, a theorem of the challenge'
+    [extra]='unexpected key enable_nanoda'
+    [challenge]='challenge_module is Challenge2, expected Challenge'
+    [multi]='not exactly one JSON object')
   for c in same defnames axioms names extra challenge multi; do
-    expect_fail - comparator_config_ok "$FX/comparator/config-$c.json" "$FX/comparator/names.txt" || rc=1
+    expect_fail "FAIL[comparator-config] ${why[$c]}" \
+      comparator_config_ok "$FX/comparator/config-$c.json" "$FX/comparator/names.txt" || rc=1
   done
-  expect_fail - comparator_config_ok "$FX/comparator/config-empty.json" "$FX/comparator/names-empty.txt" || rc=1
+  expect_fail 'FAIL[comparator-config] the challenge has no theorem' \
+    comparator_config_ok "$FX/comparator/config-empty.json" "$FX/comparator/names-empty.txt" || rc=1
+  head -n 1 "$FX/comparator/names.txt" >"$WORK/names-one.txt"  # a name the challenge does not have
+  expect_fail 'theorem_names has Fx.Review.stmtB, which is no theorem of the challenge' \
+    comparator_config_ok "$FX/comparator/config-good.json" "$WORK/names-one.txt" || rc=1
   # The challenge module: the real one against its own and shortened statements lists, and fixture challenges.
   "${SURFACE[@]}" statements --modules "${COMPARATOR_STATEMENTS[@]}" >"$WORK/statements.txt" || { echo "  statements failed"; rc=1; }
   head -n -1 "$WORK/statements.txt" >"$WORK/statements-short.txt"
