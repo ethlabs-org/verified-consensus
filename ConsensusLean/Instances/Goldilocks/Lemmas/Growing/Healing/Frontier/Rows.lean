@@ -200,50 +200,21 @@ theorem HighOrigin.mem_tree (hrun : Growing.GoldilocksRun proposer dg H tr ini)
   rw [hfr] at h ⊢
   exact h.1
 
-/-- **A low `Σ.F` is below every high origin** (G1.2 at strict height under
-`ChainConvictedBelow`): `Σ.F` is finalized at a height `≤ h_j ≤ H_z`, below the high origin's
-height. -/
-private theorem low_finalized_below [sp.toParams.fg.StockRule]
+/-- **A low `Σ.F` is below every high origin**: `h_j ≤ H_z` is below the high origin's height, so
+agreeing certificates place it (`CertsAgree.F_anc_of_hj_lt`). -/
+private theorem low_finalized_below
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {b : Time} (hcv : ChainConvictedBelowUpTo tr H b) {y : Fin sp.n}
+    (hnc : NoCollRun dg tr) {b : Time} (hagree : CertsAgree tr H b) {y : Fin sp.n}
     {i : Nat} {t : Time} (ht0 : 0 ≤ t) (hi : ∀ k < i, tr.time k ≤ t) (hy : y ∈ H t)
     (htb : t ≤ b)
     (hlow : (tr.state y i).fg.hj ≤ Healing.Growing.HZ tr H g) {x : Fin sp.n} {q l : Nat}
     {S : AC.Blk sp.n (List (FG.Att sp.n))} (hS : Healing.Growing.HighOrigin tr H g x q l S)
     (hqb : tr.time q ≤ b) :
     Anc (tr.HonestBlocksAt H) (tr.state y i).fg.F S := by
-  have hreach := Healing.Growing.fg_reachable_at hrun ht0 hi hy
-  have hU := honestBlocksAt_coherent hrun hnc
-  have hx := hrun.antitone (le_max_right _ _) hS.1
-  have hsub : (tr.state y i).fg.tree ⊆ tr.HonestBlocksAt H := fun X hX => ⟨y, i, t, ht0, hi, hy, hX⟩
-  have hcoh : Coherent (tr.state y i).fg.tree := hU.mono hsub
-  have hg := Healing.Store.genesis_mem hreach
-  have hSt := HighOrigin.mem_tree hrun hnc hS
-  have hgS : Anc (tr.HonestBlocksAt H)
-      (sp.toParams.genesisBlock (goldilocksNode sp).genesisPayload) S :=
-    ((Goldilocks.Store.accepted_tree _ _ _ _
-      (Healing.Growing.fg_reachable_at hrun (hrun.time_nonneg q) (fun _ h => hrun.time_mono h.le)
-        hx)).2.2.2 S hSt).mono
-        (fun X hX => ⟨x, q, tr.time q, hrun.time_nonneg q, fun _ h => hrun.time_mono h.le, hx,
-          hX⟩)
-  obtain ⟨hFm, -, hFJ, -, -, -, ⟨Bf, hBf, hBfF⟩⟩ :=
-    Goldilocks.Store.cache_invariants _ _ _ _ hreach
-  have hgF : (tr.state y i).fg.Anc (sp.toParams.genesisBlock (goldilocksNode sp).genesisPayload)
-      (tr.state y i).fg.F := (Goldilocks.Store.accepted_tree _ _ _ _ hreach).2.2.2 _ hFm
-  have hgen : (tr.state y i).fg.F.root = sp.toParams.genesisRoot →
-      Anc (tr.HonestBlocksAt H) (tr.state y i).fg.F S := fun he => by
-    rw [hcoh.1 hFm hg he]
-    exact hgS
-  rcases Healing.Store.fin_pair_self_entry hreach hBf with ⟨he, -⟩ | ⟨W, hW, hWr, hWh, -⟩
-  · exact hgen (hBfF.symm.trans he)
-  obtain rfl : W = (tr.state y i).fg.F := hcoh.1 hW hFm (hWr.trans hBfF)
-  rcases Goldilocks.Store.J_self_entry hreach with ⟨hEg, -⟩ | ⟨hEh, -⟩
-  · rw [hEg] at hFJ
-    exact hgen (congrArg Block.root (Anc.antisymm hcoh hFJ hgF))
-  have h₁ := Healing.h_le_of_store_anc hreach hFJ
   have hSh := hS.2.2.2
-  exact Growing.GoldilocksRun.finalized_anc_of_lt_conv_upTo hrun hnc hcv ht0 hi hy htb
-    (hrun.time_nonneg q) (fun _ h => hrun.time_mono h.le) hx hqb hBf hFm hBfF.symm hSt (by omega)
+  exact hagree.F_anc_of_hj_lt hrun.toLocalRun (honestBlocksAt_coherent hrun hnc) ht0 htb hi hy
+    (hrun.time_nonneg q) hqb (fun _ h => hrun.time_mono h.le)
+    (hrun.antitone (le_max_right _ _) hS.1) (HighOrigin.mem_tree hrun hnc hS) (by omega)
 
 /-- **A low reader with a call from `t_{r−k−3}` on holds the reset seed `S`**, a high origin of a
 label `< r` written by `T`, with `Σ.F ⪯ S`: at the call at `t_{r−k−3}` before the read, `Σ.F` is
@@ -275,7 +246,8 @@ theorem low_seed_held_upTo [sp.toParams.fg.StockRule]
     by_contra hge
     have := ts_le_ts (sp := sp) (show r ≤ l by omega)
     linarith
-  have hFS := low_finalized_below hrun hnc hcv ht0 hi hy htb hlow hS (hqT.trans hTb)
+  have hFS := low_finalized_below hrun hnc (hcv.certsAgree hrun)
+    ht0 hi hy htb hlow hS (hqT.trans hTb)
   obtain ⟨hSi, hSc⟩ := SleepyKernel.held_seed_at_read hrun stock_tickCalendar
     (SleepyKernel.handoverCore_stock hseed) (SleepyKernel.stock_geometry hrun hnc b)
     (fun _ _ _ hy _ hc => frame_of_projAC_at hrun hy hc)

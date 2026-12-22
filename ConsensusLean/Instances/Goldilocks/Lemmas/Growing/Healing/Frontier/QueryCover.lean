@@ -64,7 +64,9 @@ theorem final_query_cover_at [S.Stock] (Q : FinalQueryAt S A V) {ΔF hold : Time
     (hdrain : Healing.drainTime Q.params a + 4 * Q.params.Δ ≤ T) (hTb : T ≤ Q.run.2.horizon) :
     Healing.Growing.HighSourceCover Q.trace Q.keys Q.gst a Q.run.2.horizon := by
   exact Healing.Growing.healthy_high_source_cover_at hpT hT hdrain hTb hs.sync.toAC hs.awake
-    hs.faults (committeeFaultsUpTo_of_healthyOn S Q.run.2 Q.hn Q.valid Q.healthy.2.2.2)
+    (healthy_preparation_faults_at Q.run Q.hn
+      (by rw [goldilocksContract_params_eq]; norm_num [Params.standard]) le_rfl Q.healthy.2.1)
+    (committeeFaultsUpTo_of_healthyOn S Q.run.2 Q.hn Q.valid Q.healthy.2.2.2)
 
 end Consensus.Goldilocks.Obligations.Growing
 

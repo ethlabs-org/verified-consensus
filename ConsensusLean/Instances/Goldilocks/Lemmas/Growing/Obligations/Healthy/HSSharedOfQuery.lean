@@ -2,7 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Network.PSync
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HSSharedRun
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PreparationService
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.HealthyRun
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.RunBlocks
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.RunSchedule
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Cuts
@@ -16,9 +16,8 @@ public section
 The shared HS premises on the canonical growing trace with the time-indexed honest keys:
 
 * `hsSharedUpTo_of_rows_at`: the shared HS premises through the horizon at a parametric `Δ_F`,
-  from attestation service at `Δ_F`. The fault bound holds at every `t ∈ [0, horizon]` since
-  compromise only grows (`faultyAt t ⊆ faultyAt horizon`); a node honest at a restart is asleep
-  one tick before it, hence restarts by `ḡ`.
+  from attestation service at `Δ_F` and the run’s quorum facts. A node honest at a restart is
+  asleep one tick before it, hence restarts by `ḡ`.
 * `FinalQueryAt.hsSharedUpTo_at`, `FinalQueryAt.protoFGDelay_delivery_at`: the final query's
   instance at the release hold `R·Δ_AC` and the FG delay `Δ_F,p + R·Δ_AC`. -/
 
@@ -27,6 +26,18 @@ open AsChainShape Simulation Obligations
 open Shape Blocks
 
 variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
+
+/-- At the horizon the selected committee is nonempty and cannot be entirely faulty. -/
+theorem honestKeys_nonempty_of_committee {P : Goldilocks.Params} {H : Time → Set (Fin P.n)}
+    {cm : Time → Finset (Fin P.n)} {g b : Time} {β : ℚ}
+    (hc : Generic.CommitteeFaultsUpTo (P := P) β cm H g b) (hβ : β ≤ 1 / 2)
+    (hgb : max g 0 ≤ b) (hpos : 0 < (cm b).card) : (H b).Nonempty := by
+  by_contra hn
+  have h := hc b b hgb le_rfl ((le_max_right _ _).trans hgb) le_rfl (Finset.card_pos.mp hpos)
+  rw [Set.not_nonempty_iff_eq_empty.mp hn, Set.compl_empty, Set.inter_univ,
+    Set.ncard_coe_finset] at h
+  have hp : (0 : ℚ) < (cm b).card := by exact_mod_cast hpos
+  linarith [mul_le_mul_of_nonneg_right hβ hp.le]
 
 /-- A restarting node of the canonical trace is asleep one tick before its restart, whatever its
 honesty. -/
@@ -61,9 +72,7 @@ private theorem hsSharedUpTo_of_rows_at (run : (Sys (goldilocks S) V).Run)
     (hn : 1 ≤ Fintype.card V)
     (valid : (Sys (goldilocks S) V).Valid run)
     (noCollision : ¬ run.2.HashCollision)
-    {g : Time} (K : Contract ProgressReq) (hβ : K.params.β ≤ 1 / 3)
-    (healthy : (Sys (goldilocks S) V).Healthy
-        (shapeProgress (goldilocks S) V).toExternal K g run)
+    {g : Time} (K : Contract ProgressReq) (healthy : HealthyRun K run hn g run.2.horizon)
     {ΔF hold : Time}
     (hrow : PSyncFGAttTransportAt S run.2
         (simTraceAt S run.2 hn)
@@ -77,7 +86,7 @@ private theorem hsSharedUpTo_of_rows_at (run : (Sys (goldilocks S) V).Run)
       (honestKeysAt S run.2)
       (digestOf S run.2) g ΔF run.2.horizon hold := by
   have hnc := noCollRun_simTraceAt S run.2 hn valid noCollision
-  have hnet : run.2.log.PSync run.2.point g := (Model.sysOf_delivers_iff _ _ _ _).mp healthy.1
+  have hnet : run.2.log.PSync run.2.point g := (Model.sysOf_delivers_iff _ _ _ _).mp healthy.sync
   have hawake : ∀ y t, y ∈ honestKeysAt S run.2 t →
       AC.gbar g ≤ t → t ≤ run.2.horizon →
       (simTraceAt S run.2 hn).awake y t := by
@@ -85,12 +94,11 @@ private theorem hsSharedUpTo_of_rows_at (run : (Sys (goldilocks S) V).Run)
     rw [simTraceAt_awake_iff S run.2 hn,
       awakeAt_iff S run.2 hn]
     rw [mem_honestKeysAt_iff S run.2, min_eq_left hb] at hy
-    exact ⟨healthy.2.1.2 (run.2.key y) t hg hb hy, le_trans (le_max_right _ _) hg, hb⟩
+    exact ⟨healthy.awake (run.2.key y) t hg hb hy, le_trans (le_max_right _ _) hg, hb⟩
   refine ⟨hnc, simTrace_genesis_root_ok S run.2 hn,
     resetService_of_psync_at S run.2 hn valid hnc hnet hrow
-      (fun _ => healthy.2.1.2) hΔF hhold, hawake,
-    ?_, ?_, htd⟩
-  · exact healthy_preparation_faults_at run hn hβ le_rfl healthy.2.1
+      (fun _ => healthy.awake) hΔF hhold, hawake,
+    healthy.faulty, healthy.agree, ?_, htd⟩
   · intro y k hy hk hkb
     by_contra hlt
     rw [not_le] at hlt
@@ -110,7 +118,7 @@ variable {S A V}
 (`signed_row_service_psync_at` at `A.release_liveness`), the rise timeout
 `6Δ + Δ_F,p + R·Δ ≤ 4Δ·δ_t` (`protoFGDelay_delivery_of_fgDelay` and
 `ContractAssumptions.fgSlots_releaseGap_signGap_le`), and the digest of the run. -/
-theorem hsSharedUpTo_at
+theorem hsSharedUpTo_at [S.Stock]
     (Q : FinalQueryAt S A V) :
     Healing.Growing.HSSharedUpTo Q.trace Q.keys (digestOf S Q.run.2) Q.gst
       (protoFGDelay (Model.pubOf Q.run.1) + (A.releaseGap : Time) * Q.run.1.ΔAC)
@@ -127,7 +135,8 @@ theorem hsSharedUpTo_at
     exact_mod_cast (show 4 * A.fgSlots + A.releaseGap ≤ 4 * S.δt by omega)
   have hcΔ := mul_le_mul_of_nonneg_left hc hΔ.le
   exact hsSharedUpTo_of_rows_at S V Q.run Q.hn Q.valid Q.noCollision (K S A)
-    (by rw [goldilocksContract_params_eq]; norm_num [Params.standard]) Q.healthy
+    (HealthyRun.of_healthy (by rw [goldilocksContract_params_eq]; norm_num [Params.standard])
+      Q.hn Q.valid Q.healthy)
     (signed_row_service_psync_at S Q.run.2 Q.hn Q.valid
       (releaseGapAt_of_assumptions A (Model.pubOf Q.run.1) Q.hn))
     (by linarith) (by linarith)

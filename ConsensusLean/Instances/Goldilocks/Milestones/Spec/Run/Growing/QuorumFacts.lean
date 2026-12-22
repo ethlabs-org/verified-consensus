@@ -49,9 +49,11 @@ def HonestPass (tr : RunTrace A) (H : Time → Set (Fin P.n)) (b : Time) : Prop 
     Y ∈ (tr.state y k).fg.tree → X.parent = some Y.root →
     P.quorum.On ((tr.state y k).fg.σ Y.root).chain (Finset.univ.filter (· ∈ H (tr.time k)))
 
-/-- **Healthy.** On chains that honest nodes hold by `b`, a finality count names the block of every
-certificate that leaves its height, and two justifications of one height name one block. (A timeout
-may name another block than a justification or a second timeout: that is not slashable.) -/
+/-- **Healthy; after a hand-over it follows from fewer than a third convicted**
+(`ChainConvictedBelowUpTo.certsAgree`). On chains that honest nodes hold by `b`, a finality count
+names the block of every certificate that leaves its height, and two justifications of one height
+name one block. (A timeout may name another block than a justification or a second timeout: that is
+not slashable.) -/
 structure CertsAgree (tr : RunTrace A) (H : Time → Set (Fin P.n)) (b : Time) : Prop where
   final : ∀ {y i X z k W c B d D j x x' S T}, tr.HoldsBy H b y i X → tr.HoldsBy H b z k W →
     c ++ [B] <+: ((tr.state y i).fg.σ X.root).chain →
