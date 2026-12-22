@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Votes
@@ -38,6 +39,8 @@ cast frame. -/
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open Family
 
@@ -216,7 +219,7 @@ theorem cast_view_supports_honest_cast_above (hv : (epbsSystem ep V).Valid r)
 to the cast's frame, `cast_view_supports_honest_cast_above`). -/
 theorem castViewMajority_above_of_service (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time}
-    (hHl : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hHl : HealthyFor r g)
     (hnet : NetService r g z)
     (hcast : ∀ s, 1 ≤ s → g ≤ 4 * r.1.ΔAC * (s - 1 : Nat) →
       4 * r.1.ΔAC * s + 3 * r.1.ΔAC ≤ z → ∀ k ∈ r.2.sel (.c1 s),
@@ -357,7 +360,7 @@ honest seats are a strict majority of the cast's views, each holding one support
 extends the source (prior carry), in the cast frame too (`frame_extends_of_runExtends`). -/
 theorem statusCoverLater_of_prior (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time}
-    (hHl : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hHl : HealthyFor r g)
     (hnet : NetService r g z) (hzH : z ≤ r.2.horizon) {Q : Lock → Nat → Prop} {L : Lock}
     {n : Nat} (hL : Q L n) (hgL : g ≤ 4 * r.1.ΔAC * L.slot) (hst : L.target.status ≠ .pending)
     {c : HeadVote (Fintype.card V)} {j : Nat} (hc : EmittedAt r c j)
@@ -422,7 +425,7 @@ theorem statusCoverLater_of_prior (hv : (epbsSystem ep V).Valid r)
     obtain rfl : B = T := hinj hB hT (hBr.trans hTr.symm)
     exact hRT
   obtain ⟨H, hH, hHc, -, hHa⟩ := castViewMajority_above_of_service hv hnc hHl hnet
-    (honest_seat_casts hv hzH hHl.2.1.2) _ j q (c.slot - 1) hi hvj hq hk hqs
+    (honest_seat_casts hv hzH hHl.awake) _ j q (c.slot - 1) hi hvj hq hk hqs
     (by omega) hg hz hqe hAbove
     fun a j' ha _ _ => honestTargetSlot_iff.mp (honestTargetSlot_of_run hv hnc) a j' ha
   obtain ⟨st, hr, -, hsub, hfr⟩ :=
@@ -453,7 +456,7 @@ theorem statusCoverLater_of_prior (hv : (epbsSystem ep V).Valid r)
 /-- `statusCoverLater_of_prior` for every source, with every later ballot above it. -/
 theorem statusCoverLater_of_service (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time}
-    (hHl : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hHl : HealthyFor r g)
     (hnet : NetService r g z) (hzH : z ≤ r.2.horizon) {Q : Lock → Nat → Prop}
     (hQg : ∀ L n, Q L n → g ≤ 4 * r.1.ΔAC * L.slot)
     (hQz : ∀ L n, Q L n → r.2.cutTime n ≤ z)
@@ -479,7 +482,7 @@ theorem statusCoverLater_of_service (hv : (epbsSystem ep V).Valid r)
 /-- `statusCoverLater_of_service` in a drained run. -/
 theorem statusCoverLater_of_drained (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {Q : Lock → Nat → Prop}
+    (hD : DrainedFrom r g rh aR u z) {Q : Lock → Nat → Prop}
     (hQg : ∀ L n, Q L n → g ≤ 4 * r.1.ΔAC * L.slot)
     (hQz : ∀ L n, Q L n → r.2.cutTime n ≤ z)
     (hBA : ∀ L n, Q L n → r.2.cutTime n ≤ z → ∀ b j', EmittedAt r b j' →
@@ -496,7 +499,7 @@ theorem statusCoverLater_of_drained (hv : (epbsSystem ep V).Valid r)
             Extends q.frame L.target v.target) ∧
           K.card + (S.filter fun i => 1 < (q.heads.held.filter fun v => v.signer = i).card).card <
             2 * S.card) ∨ RunExtends r L.target ⟨q.frame.F.root, .pending⟩ :=
-  statusCoverLater_of_service hv hnc hD.2.2.1 hD.2.2.2.1.1 hD.2.2.2.2.2 hQg hQz hBA
+  statusCoverLater_of_service hv hnc hD.healthy hD.reset.net hD.le_horizon hQg hQz hBA
 
 end Consensus.EpbsGoldilocks
 

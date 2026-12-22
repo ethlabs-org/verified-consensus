@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.AC
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.SplitReady
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
@@ -506,7 +507,7 @@ theorem proposalRead_fg_eq_atCut {V : Type} [Fintype V] [DecidableEq V]
 /-- In a Healthy run after GST, the block relay row gives acceptance strictly
 before the slot's first AC deadline. An honest recipient's restarts are at or before GST. -/
 theorem proposal_accepted_before_deadline {V : Type} [Fintype V] [DecidableEq V]
-    {ep : EpbsParams} {r : (epbsSystem ep V).Run} {g z : Time} (hr : HealthyRun r g)
+    {ep : EpbsParams} {r : (epbsSystem ep V).Run} {g z : Time} (hr : RunHealthy r g)
     (hnet : NetService r g z)
     {i k : Nat} {y : V} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q)
     (hLocal : AcceptAt r (r.2.key Q.proposer) i Q ∨ OwnBlockAt r (r.2.key Q.proposer) i Q)
@@ -533,9 +534,9 @@ theorem proposal_accepted_before_deadline {V : Type} [Fintype V] [DecidableEq V]
       unfold lastRestart at hlast
       obtain ⟨j, hj, rfl⟩ := Option.map_eq_some_iff.mp hlast
       have hjr := (List.mem_filter.mp (List.mem_of_getLast? hj)).2
-      obtain ⟨u, hu⟩ := Family.restart_event hr.1.1 (of_decide_eq_true hjr)
+      obtain ⟨u, hu⟩ := Family.restart_event hr.clean.1 (of_decide_eq_true hjr)
       have htime : evtTime r j = u := by simp only [evtTime, Run.cutTime, hu, Event.time]
-      have huG := restart_event_le_gst_of_healthy hr.1.1 hr.2.2 (List.mem_of_getElem? hu)
+      have huG := restart_event_le_gst_of_healthy hr.clean.1 hr.healthy (List.mem_of_getElem? hu)
       have hjt : evtTime r j ≤ slotStart r Q.slot := htime.symm ▸ (huG.trans hg)
       simp only [Option.elim_some, max_eq_left hjt]
   obtain ⟨a, hak, hA, hat⟩ := hnet.block _ i Q hhonest hLocal y k hy hc hz
@@ -1361,7 +1362,7 @@ theorem deadline_ptc_of_tick {V : Type} [Fintype V] [DecidableEq V]
 
 /-- In a healthy run the deadline cast comes from the scheduled tick. -/
 theorem deadline_ptc_of_relay {V : Type} [Fintype V] [DecidableEq V]
-    {ep : EpbsParams} {r : (epbsSystem ep V).Run} {g z : Time} (hr : HealthyRun r g)
+    {ep : EpbsParams} {r : (epbsSystem ep V).Run} {g z : Time} (hr : RunHealthy r g)
     (hnet : NetService r g z) {i j k : Nat} {y : V} {Q : Beacon (Fintype.card V)}
     (hQ : HonestProposal r i Q) (hQs : Q.slot = k + 1)
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r y j)
@@ -1376,14 +1377,15 @@ theorem deadline_ptc_of_relay {V : Type} [Fintype V] [DecidableEq V]
     (∀ w t, (w, t) ∈ A.ptc → w.slot = k →
       t < Goldilocks.AC.freeze (Family.params (Reads.atCut r y j)) (k + 1) → P.ptc.counts w) ∧
     (∀ w t, (w, t) ∈ P.ptc → w.slot = k → A.ptc.counts w) := by
-  have hv := hr.1.1
+  have hv := hr.clean.1
   obtain ⟨ev, hev, het⟩ := cast_event r hv hq hh
   have hjt : evtTime r j = q.time := by simp only [evtTime, Run.cutTime, hev, het]
   have hhSlot : h.slot = k + 1 := hs.trans hQs
   have hdl : evtTime r j = slotStart r h.slot + r.1.ΔAC := hjt.trans (hs ▸ ht)
   have hg' : g ≤ 4 * r.1.ΔAC * (h.slot - 1 : Nat) := by simpa [hhSlot, slotStart] using hg
   have hj : r.2.events[j]? = some (.tick y (slotStart r (k + 1) + r.1.ΔAC)) := by
-    simpa only [hhSlot, slotStart] using deadline_cast_is_tick hv hr.2.2 hq hh hg' (by omega) hdl
+    simpa only [hhSlot, slotStart] using deadline_cast_is_tick hv hr.healthy hq hh hg' (by omega)
+      hdl
   exact deadline_ptc_of_tick hv hnet hQ hQs hj (hQs ▸ ht ▸ hy) (hQs ▸ ht ▸ hz) hg hri hrj hpre hpost
 
 /-- A strict majority of singleton resolved votes above the chosen child

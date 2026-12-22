@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.RegularClose
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
@@ -384,7 +385,7 @@ theorem eventLog_regular_head {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsP
 
 private theorem healthy_restart_time_atCut {V : Type} [Fintype V] [DecidableEq V]
     {ep : EpbsParams} {r : (epbsSystem ep V).Run} {g : Time}
-    (hh : HealthyRun r g) (y : V) (i : Nat) :
+    (hh : RunHealthy r g) (y : V) (i : Nat) :
     (Reads.atCut r y i).node.ac.restartTime ≤ (↑(max g 0) : WithBot Time) := by
   let Q := fun L : Local ep (Model.pubOf r.1) => L.node.ac.restartTime ≤ (↑(max g 0) : WithBot Time)
   change Q (r.2.stateBefore i y).st
@@ -420,7 +421,7 @@ private theorem healthy_restart_time_atCut {V : Type} [Fintype V] [DecidableEq V
           change w = y at hw
           subst w
           rw [Model.Run.step, Function.update_self]
-          exact WithBot.coe_le_coe.mpr (restart_event_le_gst_of_healthy hh.1.1 hh.2.2
+          exact WithBot.coe_le_coe.mpr (restart_event_le_gst_of_healthy hh.clean.1 hh.healthy
             (List.mem_iff_getElem?.mpr ⟨i, he⟩))
       · cases e <;> simp only [Model.Event.node] at hw <;>
         rw [Model.Run.step, Function.update_of_ne (Ne.symm hw)] <;> exact ih
@@ -429,7 +430,7 @@ private theorem healthy_restart_time_atCut {V : Type} [Fintype V] [DecidableEq V
 update for the previous slot in the reader's pre-event frame. -/
 theorem eventLog_healthy_regular_close {V : Type} [Fintype V] [DecidableEq V]
     {ep : EpbsParams} {r : (epbsSystem ep V).Run} {g : Time} {s j : Nat} {y : V}
-    (hh : HealthyRun r g) (hg : max g 0 ≤ slotStart r s)
+    (hh : RunHealthy r g) (hg : max g 0 ≤ slotStart r s)
     (he : r.2.events[j]? = some (.tick y (slotStart r (s + 1) + 2 * r.1.ΔAC))) :
     let t := slotStart r (s + 1) + 2 * r.1.ΔAC
     let L := (Model.protoOf (epbsFamily ep) r.1).clock (r.2.stateBefore j y).st t
@@ -460,8 +461,8 @@ theorem eventLog_healthy_regular_close {V : Type} [Fintype V] [DecidableEq V]
     rw [hs, show ((s + 1 : Nat) : Int) - 1 = s by omega]
     exact (healthy_restart_time_atCut hh y j).trans (WithBot.coe_le_coe.mpr hg)
   have hmem := List.mem_iff_getElem?.mpr ⟨j, he⟩
-  have ha := hh.1.1.tick_awake y t hmem
-  obtain ⟨e, hlog, -, hpre, hpost⟩ := eventLog_regular_head r y he ha hh.1.1 hj hs ht
+  have ha := hh.clean.1.tick_awake y t hmem
+  obtain ⟨e, hlog, -, hpre, hpost⟩ := eventLog_regular_head r y he ha hh.clean.1 hj hs ht
   let A := eraseState L.node.ac
   let Φ := eraseFrame L.node.fg.toFrame
   let D := {A.headView Φ s ⊤ with support :=
@@ -490,7 +491,7 @@ theorem eventLog_healthy_regular_close {V : Type} [Fintype V] [DecidableEq V]
     · exact ⟨[_], congrArg (List.cons _) hreg⟩
     · exact ⟨[], hreg⟩
   obtain ⟨pre, hpre'⟩ := hU
-  have hmoved := nodeStepOn_tickCall r hh.1.1
+  have hmoved := nodeStepOn_tickCall r hh.clean.1
     (Compat.wMoved_step r U _ (fun _ => True)) y he ha trivial (by
       have hstart : (tickPre r y j t []).1.st = L := by
         rw [tickPre_eq]
@@ -512,7 +513,7 @@ open Goldilocks.AC Compat in
 floor, the exact regular tick installs its still-unexpired fast lock. -/
 theorem healthy_close_fast_lock {V : Type} [Fintype V] [DecidableEq V]
     {ep : EpbsParams} {r : (epbsSystem ep V).Run} {g z : Time} {s j : Nat} {y : V} {b : Node}
-    (hh : HealthyRun r g) (hn : NetService r g z) (hz : z ≤ r.2.horizon)
+    (hh : RunHealthy r g) (hn : NetService r g z) (hz : z ≤ r.2.horizon)
     (hs : 1 ≤ s) (hg : g ≤ slotStart r (s - 1)) (hgs : max g 0 ≤ slotStart r s)
     (hf : slotStart r s + 3 * r.1.ΔAC ≤ z)
     (he : r.2.events[j]? = some (.tick y (slotStart r (s + 1) + 2 * r.1.ΔAC)))
@@ -539,14 +540,14 @@ theorem healthy_close_fast_lock {V : Type} [Fintype V] [DecidableEq V]
   let seats := r.2.sel (.c1 s)
   let H := seats.filter fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon
   have hcard : seats.card = sp.committeeSize := by
-    have h := (show r.2.ExecutionValid from hh.1.1).selValid (.c1 s)
+    have h := (show r.2.ExecutionValid from hh.clean.1).selValid (.c1 s)
     change seats.card = min ep.headSeats (Fintype.card V) at h
     exact h.trans (min_comm _ _)
   have hp : seats.Nonempty := Finset.card_pos.mp (by
     rw [hcard]
     exact lt_min (Fintype.card_pos_iff.mpr ⟨y⟩) ep.headSeats_pos)
   have hΔ := r.1.ΔAC_pos
-  have hhf := seatHonestMajority_iff.mp (seatHonestMajority_of_healthy hh.2.2 (s := s)
+  have hhf := seatHonestMajority_iff.mp (seatHonestMajority_of_healthy hh.healthy (s := s)
     (show max g 0 ≤ slotStart r s + r.1.ΔAC by linarith only [hgs, hΔ])
     (show slotStart r s + r.1.ΔAC ≤ r.2.horizon by linarith only [hz, hf, hΔ])) hp
   have hdiff : seats \ H = seats.filter fun k => ¬ r.2.point.HonestAt (r.2.key k) r.2.horizon := by
@@ -556,10 +557,10 @@ theorem healthy_close_fast_lock {V : Type} [Fintype V] [DecidableEq V]
   have hpart : (A.headView Φ s ⊤).participants ⊆ seats := by
     intro k hk
     obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp hk
-    obtain ⟨-, -, -, -, _, hR, -, hAU, -, -⟩ := regular_event hh.1.1 y hq rfl
+    obtain ⟨-, -, -, -, _, hR, -, hAU, -, -⟩ := regular_event hh.clean.1 y hq rfl
     obtain ⟨u, hu, hslot'⟩ := (AC.regTally_iff.mp hR).2.2.2.2.1 a ha
     change a.slot = s at hslot'
-    have hseat := (seated_iff.mp (seated_atCut hh.1.1 y (j + 1))).2 _ (hAU _ hu)
+    have hseat := (seated_iff.mp (seated_atCut hh.clean.1 y (j + 1))).2 _ (hAU _ hu)
     rw [hslot'] at hseat
     exact hseat
   have hlock := AC.regular_fast_lock_of_unanimous (t := t) hfin hkey hc hgen seats H
@@ -732,7 +733,7 @@ theorem close_attest_at_tick {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsPa
 regular-close locks, and its own pre-call state is joined and chained. -/
 theorem healthy_close_attest_at_tick {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
     {r : (epbsSystem ep V).Run} {g : Time} {s j : Nat} {y : V}
-    (hh : HealthyRun r g) (hg : max g 0 ≤ slotStart r s)
+    (hh : RunHealthy r g) (hg : max g 0 ≤ slotStart r s)
     (hz : slotStart r (s + 1) + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hy : r.2.point.HonestAt y (slotStart r (s + 1) + 2 * r.1.ΔAC))
     (he : r.2.events[j]? = some (.tick y (slotStart r (s + 1) + 2 * r.1.ΔAC))) :
@@ -747,9 +748,9 @@ theorem healthy_close_attest_at_tick {V : Type} [Fintype V] [DecidableEq V] {ep 
   have hstep : slotStart r (s + 1) = slotStart r s + 4 * r.1.ΔAC := by
     simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
   have hgt : max g 0 ≤ t := by dsimp only [t]; linarith only [hg, hstep, r.1.ΔAC_pos]
-  have hawake := hh.2.2.2.1.2 y t hgt hz hy
+  have hawake := hh.healthy.awake y t hgt hz hy
   obtain ⟨q, e₀, e, ℓ, h₀, hq, ho, hc, hcall, hl, hf, pre, tail, hds, hA, hF⟩ :=
-    close_attest_at_tick hh.1.1 he hawake
+    close_attest_at_tick hh.clean.1 he hawake
   let U := (tickPre r y j t pre).1.st
   obtain ⟨-, hChain, -⟩ := nodeStepOn_tickPre r
     ((nodeLift_true _).on fun _ => True).toStep y he hawake trivial hds trivial
@@ -784,7 +785,7 @@ theorem healthy_close_attest_at_tick {V : Type} [Fintype V] [DecidableEq V] {ep 
 for each honest reader. -/
 theorem exists_healthy_close_attest {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
     {r : (epbsSystem ep V).Run} {g : Time} {s : Nat} {y : V}
-    (hh : HealthyRun r g) (hg : max g 0 ≤ slotStart r s)
+    (hh : RunHealthy r g) (hg : max g 0 ≤ slotStart r s)
     (hz : slotStart r (s + 1) + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hy : r.2.point.HonestAt y (slotStart r (s + 1) + 2 * r.1.ΔAC)) :
     ∃ (j q : Nat) (e₀ e : LogEntry (params (Reads.atCut r y j)))
@@ -800,7 +801,8 @@ theorem exists_healthy_close_attest {V : Type} [Fintype V] [DecidableEq V] {ep :
     simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
   have hgt : max g 0 ≤ t := by dsimp only [t]; linarith only [hg, hstep, r.1.ΔAC_pos]
   obtain ⟨j, he⟩ := List.mem_iff_getElem?.mp
-    (hh.1.1.tick_total y t ((le_max_right g 0).trans hgt) hz hy (hh.2.2.2.1.2 y t hgt hz hy))
+    (hh.clean.1.tick_total y t ((le_max_right g 0).trans hgt) hz hy
+      (hh.healthy.awake y t hgt hz hy))
   obtain ⟨q, e₀, e, ℓ, h⟩ := healthy_close_attest_at_tick hh hg hz hy he
   exact ⟨j, q, e₀, e, ℓ, he, h⟩
 
@@ -810,7 +812,7 @@ theorem regular_close_at_attest_index {V : Type} [Fintype V] [DecidableEq V] {ep
     {r : (epbsSystem ep V).Run} {s j q : Nat} {y : V}
     {e : LogEntry (params (Reads.atCut r y j))}
     {ℓ : Goldilocks.ACLabel (epbsAC (params (Reads.atCut r y j)))}
-    {g : Time} (hh : HealthyRun r g) (hg : max g 0 ≤ slotStart r s)
+    {g : Time} (hh : RunHealthy r g) (hg : max g 0 ≤ slotStart r s)
     (hz : slotStart r (s + 1) + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hy : r.2.point.HonestAt y (slotStart r (s + 1) + 2 * r.1.ΔAC))
     (htick : r.2.events[j]? = some (.tick y (slotStart r (s + 1) + 2 * r.1.ΔAC)))

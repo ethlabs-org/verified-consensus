@@ -9,11 +9,11 @@ public section
 
 Before event `e`, every node is `NodeOk` for the attestations signed by a call of an earlier event
 (`SignedBefore e`) and the keys honest at the event's time, and every FG attestation released by
-an earlier event `j` was signed by a call of an event up to `j` (`runInv`). A delivery keeps the invariant by `Unforgeable`: a part of the
-delivered object signed by an honest key was released earlier, hence signed earlier. An event's
-calls then process, with an honest signer, only attestations signed by an earlier event or by an
-earlier call of the event (`good_calls`), which is the trace's `unforgeable` field cut by cut
-(`fg_unforgeable`). -/
+an earlier event `j` was signed by a call of an event up to `j` (`runInv`). A delivery keeps the
+invariant by `Unforgeable`: a part of the delivered object signed by an honest key was released
+earlier, hence signed earlier. An event's calls then process, with an honest signer, only
+attestations signed by an earlier event or by an earlier call of the event (`good_calls`), which is
+the trace's `unforgeable` field cut by cut (`fg_unforgeable`). -/
 
 namespace Consensus.EpbsGoldilocks.FGProjection.RunCuts
 

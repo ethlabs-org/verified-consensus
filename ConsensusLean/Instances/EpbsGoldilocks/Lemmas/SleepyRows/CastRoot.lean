@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotViable
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastStore
@@ -34,7 +35,7 @@ open Goldilocks in
 an honest block `B₀` above genesis, and every event before the cast's event `j` compatible with
 `⟨B₀, PENDING⟩` (the rows of the cast store are released before `j`,
 `held_att_released_before`). -/
-theorem castRoot_comparable [ep.Stock] (hrun : SleepyRun r) {v : V} {j : Nat}
+theorem castRoot_comparable [ep.Stock] (hrun : RunSleepy r) {v : V} {j : Nat}
     (hjl : j < r.2.events.length) (hvh : r.2.point.HonestAt v (r.2.cutTime (j + 1)))
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
     {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a)
@@ -42,8 +43,8 @@ theorem castRoot_comparable [ep.Stock] (hrun : SleepyRun r) {v : V} {j : Nat}
     (hP : ∀ x, EventWithin r j x → CompatibleNodes r x ⟨B₀.root, .pending⟩)
     (hgb : RunExtends r ⟨ep.genesisRoot, .pending⟩ ⟨B₀.root, .pending⟩) :
     NodesComparable r ⟨q.frame.F.root, .pending⟩ ⟨B₀.root, .pending⟩ := by
-  have hv := hrun.1.1
-  have hnc := hrun.1.2
+  have hv := hrun.clean.1
+  have hnc := hrun.clean.2
   obtain ⟨st, hr, -, hf, -, hhi, -, -, -⟩ := Family.castStore_in_cut hq ha
   have hsub : st.tree ⊆ HonestBlocks r :=
     hhi.trans (store_subset_honestBlocks hv (Nat.succ_le_of_lt hjl) hvh)

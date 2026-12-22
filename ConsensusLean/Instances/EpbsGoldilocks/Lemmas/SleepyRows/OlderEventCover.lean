@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inputs
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.CastCarry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReaderBatch
@@ -59,7 +60,7 @@ open Classical in
 /-- For an origin strictly older than the proposer's voting slot, the ready honest seats supply
 a strict cover. The view may hold unresolved ballots: here it is their authenticated targets
 in the run, rather than their resolution at the proposal, that matters. -/
-private theorem olderLabel_proposal_cover [ep.Stock] (hrun : SleepyRun r)
+private theorem olderLabel_proposal_cover [ep.Stock] (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon)
     (hfr : AnchoredFrames r) {i s : Nat} {C : Beacon (Fintype.card V)}
     (hC : Proposed ep r i C) (hs : C.slot = s + 1)
@@ -76,7 +77,7 @@ private theorem olderLabel_proposal_cover [ep.Stock] (hrun : SleepyRun r)
       (W.participants.filter fun k => k ∉ S ∨
         1 < (W.held.filter fun (v : HeadVote sp.n) => v.signer = k).card).card < S.card := by
   intro L sp Φ W
-  have hv := hrun.1.1
+  have hv := hrun.clean.1
   have hΔ := r.1.ΔAC_pos
   let y := r.2.key C.proposer
   let T : Time := 4 * r.1.ΔAC * C.slot
@@ -242,7 +243,7 @@ private theorem proposal_store_of_early (hv : (epbsSystem ep V).Valid r)
 
 open Family in
 set_option backward.isDefEq.respectTransparency false in
-private theorem olderEvent_frame_of_sleepy [ep.Stock] (hrun : SleepyRun r)
+private theorem olderEvent_frame_of_sleepy [ep.Stock] (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     {i s : Nat} {C : Beacon (Fintype.card V)} (hC : Proposed ep r i C) (hs : C.slot = s + 1)
     (hready : ReadyRead ep r (r.2.key C.proposer) (evtTime r i))
@@ -255,7 +256,7 @@ private theorem olderEvent_frame_of_sleepy [ep.Stock] (hrun : SleepyRun r)
         (4 * r.1.ΔAC * C.slot)).node)).tree, B.root = x.root ∧ B.slot < C.slot ∧
       (x.status ≠ .pending → B.slot + 1 < C.slot)) ∧
     RunExtends r ⟨(Reads.atCut r (r.2.key C.proposer) i).node.fg.F.root, .pending⟩ x := by
-  have hv := hrun.1.1
+  have hv := hrun.clean.1
   have hjl := hx.event_lt_length
   have hΔ := r.1.ΔAC_pos
   have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
@@ -284,7 +285,7 @@ private theorem olderEvent_frame_of_sleepy [ep.Stock] (hrun : SleepyRun r)
   obtain ⟨D, hD, rfl⟩ := (tally_frame_retained r.2 hv y j hjl q hq).2 hB
   have hDc := store_honest_erased hv (show HonestCut r y (j + 1) from ⟨hjl, hy⟩) hD
   have hDr : D.root = x.root := hBr
-  have hinj := honestBlocks_root_inj hrun.1
+  have hinj := honestBlocks_root_inj hrun.clean
   have hDs : D.slot ≤ t := by
     obtain ⟨_, k, _, a, _, he, _, has, hxa⟩ := hx.sleepy_supporter hrun hsvc hy hjH
     obtain ⟨A, hA, hAr, hAs⟩ := emitted_target_slot_le hv he
@@ -328,7 +329,7 @@ private theorem olderEvent_frame_of_sleepy [ep.Stock] (hrun : SleepyRun r)
         confirmedEvent_iff_exists_slot.mpr ⟨t, hx⟩⟩
       have hzE : EventWithin r n z := ⟨v, k, q, hk.trans_le hil.le, hvk, hz⟩
       rcases sleepy_eventSafety hrun hsvc hfr n x z le_rfl hxE hzE with hxz | hzx
-      · exact (run_extends_total hrun.1 hxz hFz).resolve_left hne
+      · exact (run_extends_total hrun.clean hxz hFz).resolve_left hne
       · exact runExtends_trans hFz hzx
   have hr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r w i)).1
   have hFm := (Goldilocks.Store.cache_invariants _ _ _ _ hr).1
@@ -339,7 +340,7 @@ private theorem olderEvent_frame_of_sleepy [ep.Stock] (hrun : SleepyRun r)
     obtain rfl := hinj hE (hDc.2 ▸ hDc.1) (hEr.trans hDr.symm)
     exact hAnc
   have hDi := proposal_store_of_early hv hsvc hC hs hready hy hjl htime hD hAnc
-  have hDf := target_frame hrun.1 hic hDi hDr hFx
+  have hDf := target_frame hrun.clean hic hDi hDr hFx
   have hMem : eraseBlock D ∈ (eraseFrame (Goldilocks.Node.frame L.node)).tree := by
     change eraseBlock D ∈ (eraseFrame L.node.fg.toFrame).tree
     rw [hfg]
@@ -362,7 +363,7 @@ of the view's participants, each an equivocator, a supported local extender, or 
 proposal with every held ballot above `x`, outnumbers the participants outside it or equivocating.
 A confirmation at or below the proposer's finalized block (`hxF` fails) is below the proposal
 directly. -/
-theorem olderEvent_cover_of_sleepy [ep.Stock] (hrun : SleepyRun r)
+theorem olderEvent_cover_of_sleepy [ep.Stock] (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (hfr : AnchoredFrames r)
     {i s : Nat} {C : Beacon (Fintype.card V)} (hC : Proposed ep r i C) (hs : C.slot = s + 1)
     (hready : ReadyRead ep r (r.2.key C.proposer) (evtTime r i))
@@ -394,7 +395,7 @@ theorem olderEvent_cover_of_sleepy [ep.Stock] (hrun : SleepyRun r)
     exact ⟨S, fun k hk => ⟨(hS k hk).1, Or.inr (Or.inr (hS k hk).2)⟩, hcount⟩
   subst t
   intro L sp Φ W
-  have hv := hrun.1.1
+  have hv := hrun.clean.1
   have hΔ := r.1.ΔAC_pos
   have hjl := hx.event_lt_length
   let w := r.2.key C.proposer
@@ -514,7 +515,7 @@ theorem olderEvent_cover_of_sleepy [ep.Stock] (hrun : SleepyRun r)
     rcases hrelay with ⟨u, -, hm⟩ | ⟨b, c, hbc, -, -, hba, hca, hbs, hcs, ⟨u, -, hb⟩, v, -, hc⟩
     · have hheld := inView hm has'
       have hjc : HonestCut r y (j + 1) := ⟨hjl, hy⟩
-      have hinj := honestBlocks_root_inj hrun.1
+      have hinj := honestBlocks_root_inj hrun.clean
       have hret := (tally_frame_retained r.2 hv y j hjl Q hQ).2
       have hsub : Q.frame.tree ⊆ HonestBlocks r := by
         intro B hB
@@ -540,7 +541,7 @@ theorem olderEvent_cover_of_sleepy [ep.Stock] (hrun : SleepyRun r)
       have hXi := proposal_store_of_early hv hsvc hC hs hready hy hjl hEarly.le hX hAnc
       have hXΦ : eraseBlock X ∈ Φ.tree := by
         rw [hΦ]
-        exact ⟨X, target_frame hrun.1 hic hXi hXr hFa, rfl⟩
+        exact ⟨X, target_frame hrun.clean hic hXi hXr hFa, rfl⟩
       obtain ⟨v, hV⟩ := (blockCorrespondence_iff.mp (blockCorrespondence_atCut r w i)).1 X hXi
       have hrec := proposalRead_receipts hv w i hT0
       have hV' : (eraseBlock X, v) ∈ A.blocks := by
@@ -584,7 +585,7 @@ theorem olderEvent_cover_of_sleepy [ep.Stock] (hrun : SleepyRun r)
       obtain ⟨B, hB, hBr', -⟩ := hframe
       change B ∈ Φ.tree at hB
       rw [hΦ] at hB hXΦ ⊢
-      exact extends_frame_of_run hrun.1 hic ⟨B, hB, hBr'⟩ ⟨_, hXΦ, hBr⟩ hrunxa
+      exact extends_frame_of_run hrun.clean hic ⟨B, hB, hBr'⟩ ⟨_, hXΦ, hBr⟩ hrunxa
     · have hb' := inView hb (hbs.trans has')
       have hc' := inView hc (hcs.trans has')
       exact ⟨Finset.mem_image.mpr ⟨b, hb', hba⟩, Or.inl (Finset.one_lt_card.mpr

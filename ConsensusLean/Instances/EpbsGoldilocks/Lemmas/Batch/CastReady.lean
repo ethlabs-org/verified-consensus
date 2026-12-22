@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastStep
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastPayload
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
@@ -16,6 +17,8 @@ strictly older than the candidate, so the fresh FULL gate is vacuous on this lin
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open Goldilocks Goldilocks.AC Family
 
@@ -40,7 +43,7 @@ an honest vote naming it in its own slot, using run-level ancestry from the read
 finalized block; no local membership of the candidate is assumed. -/
 theorem nextCast_holds_candidate (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {b : Beacon (Fintype.card V)} (hbH : b ∈ HonestBlocks r)
+    (hD : DrainedFrom r g rh aR u z) {b : Beacon (Fintype.card V)} (hbH : b ∈ HonestBlocks r)
     (hg : g ≤ 4 * r.1.ΔAC * b.slot) {a₀ : HeadVote (Fintype.card V)} {j₀ : Nat}
     (ha₀ : EmittedAt r a₀ j₀) (ha₀s : a₀.slot = b.slot) (ha₀b : a₀.target.root = b.root)
     {v : V} {j : Nat} (hvh : r.2.point.HonestAt v (evtTime r j)) (hjz : evtTime r j ≤ z)
@@ -49,7 +52,7 @@ theorem nextCast_holds_candidate (hv : (epbsSystem ep V).Valid r)
     (hFb : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r v j).node.fg.F b) :
     b ∈ (Reads.atCut r v j).node.fg.tree := by
   have hs : a.slot - 1 = b.slot := by omega
-  obtain ⟨k, hkj, hb, -⟩ := line_stored_before_cast_freeze hv hD.2.2.2.1.1 hvh hjz hq ha
+  obtain ⟨k, hkj, hb, -⟩ := line_stored_before_cast_freeze hv hD.reset.net hvh hjz hq ha
     (hs.symm ▸ hg) (show b.slot < a.slot by omega)
     (candidate_held_by_slot_deadline hv hnc hbH ha₀ ha₀s ha₀b) hFb
   exact fg_blocks_mono hv v hkj hb
@@ -59,7 +62,7 @@ so stored ancestors have pre-freeze block stamps and FULL edges have both a bind
 envelope and a sample before freeze. This discharges `castBallot_above`'s `hReady`. -/
 theorem nextCast_ready (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedAt ep r g aR u z) {b : Beacon (Fintype.card V)} (hbH : b ∈ HonestBlocks r)
+    (hD : DrainedFrom r g rh aR u z) {b : Beacon (Fintype.card V)} (hbH : b ∈ HonestBlocks r)
     (hg : g ≤ 4 * r.1.ΔAC * b.slot) {a₀ : HeadVote (Fintype.card V)} {j₀ : Nat}
     (ha₀ : EmittedAt r a₀ j₀) (ha₀s : a₀.slot = b.slot) (ha₀b : a₀.target.root = b.root)
     {v : V} {j : Nat} (hvh : r.2.point.HonestAt v (evtTime r j)) (hjz : evtTime r j ≤ z)
@@ -85,7 +88,7 @@ theorem nextCast_ready (hv : (epbsSystem ep V).Valid r)
   have hs : a.slot - 1 = b.slot := by omega
   obtain ⟨hslot, hfreeze, hdl⟩ := cast_times hv hq ha (by omega)
   have hjl := (head_cast_sends hv hq ha).1.2.1
-  obtain ⟨k, hkj, hbk, hkt⟩ := line_stored_before_cast_freeze hv hD.2.2.2.1.1 hvh hjz hq ha
+  obtain ⟨k, hkj, hbk, hkt⟩ := line_stored_before_cast_freeze hv hD.reset.net hvh hjz hq ha
     (hs.symm ▸ hg) (show b.slot < a.slot by omega)
     (candidate_held_by_slot_deadline hv hnc hbH ha₀ ha₀s ha₀b) hFb
   have hkt' : r.2.cutTime k < d := hkt.trans_eq hfreeze.symm

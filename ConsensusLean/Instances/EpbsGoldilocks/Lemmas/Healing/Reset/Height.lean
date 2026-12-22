@@ -59,35 +59,34 @@ structure ResetBound (r : (epbsSystem ep V).Run) (g : Time) (h : Nat) (b : Time)
   held : HeldBelow r g h
 
 /-- `IsReset` with `h` for the reset height. -/
-def IsResetAt (r : (epbsSystem ep V).Run) (g : Time) (h : Nat) (a : Time) : Prop :=
-  (∃ y k att, r.2.point.HonestAt y (max (resetCut r g) (evtTime r k)) ∧ SignAt r y k att ∧
-    att.h = h + 1 ∧ evtTime r k = a) ∧
-  ∀ y k att, r.2.point.HonestAt y (max (resetCut r g) (evtTime r k)) → SignAt r y k att →
+structure IsResetAt (r : (epbsSystem ep V).Run) (g : Time) (h : Nat) (a : Time) : Prop where
+  signed : ∃ y k att, r.2.point.HonestAt y (max (resetCut r g) (evtTime r k)) ∧ SignAt r y k att ∧
+    att.h = h + 1 ∧ evtTime r k = a
+  first : ∀ y k att, r.2.point.HonestAt y (max (resetCut r g) (evtTime r k)) → SignAt r y k att →
     att.h = h + 1 → a ≤ evtTime r k
 
-theorem isResetAt_iff {r : (epbsSystem ep V).Run} {g : Time} {h : Nat} {a : Time} :
-    IsResetAt r g h a ↔
-      (∃ y k att, r.2.point.HonestAt y (max (resetCut r g) (evtTime r k)) ∧ SignAt r y k att ∧
-        att.h = h + 1 ∧ evtTime r k = a) ∧
-      ∀ y k att, r.2.point.HonestAt y (max (resetCut r g) (evtTime r k)) → SignAt r y k att →
-        att.h = h + 1 → a ≤ evtTime r k := by rfl
-
 /-- `ResetPremisesUpTo` with `h` for the reset height. -/
-def ResetPremisesAt (r : (epbsSystem ep V).Run) (g : Time) (h : Nat) (a z : Time) : Prop :=
-  NetService r g z ∧ IsResetAt r g h a ∧ a ≤ z ∧
-  (∃ k < r.2.events.length, resetCut r g < evtTime r k ∧ evtTime r k ≤ z) ∧
-  CatchRun r g (2*r.1.ΔAC) ∧
-  ∀ y k, r.2.point.HonestAt y (evtTime r k) → RestartAt r y k → evtTime r k ≤ z →
+structure ResetPremisesAt (r : (epbsSystem ep V).Run) (g : Time) (h : Nat) (a z : Time) :
+    Prop where
+  net : NetService r g z
+  isReset : IsResetAt r g h a
+  le : a ≤ z
+  event : ∃ k < r.2.events.length, resetCut r g < evtTime r k ∧ evtTime r k ≤ z
+  catchUp : CatchRun r g (2*r.1.ΔAC)
+  restart : ∀ y k, r.2.point.HonestAt y (evtTime r k) → RestartAt r y k → evtTime r k ≤ z →
     evtTime r k ≤ max g 0
 
 variable {r : (epbsSystem ep V).Run} {g : Time} {h : Nat}
 
 /-- The trusted reset is the reset at the trusted height. -/
-theorem isReset_iff {a : Time} : IsReset r g a ↔ IsResetAt r g (resetHeight r g) a := by rfl
+theorem isReset_iff {a : Time} : IsReset r g a ↔ IsResetAt r g (resetHeight r g) a :=
+  ⟨fun h => ⟨h.1, h.2⟩, fun h => ⟨h.1, h.2⟩⟩
 
 /-- The trusted reset premises are the premises at the trusted height. -/
 theorem resetPremisesUpTo_iff {a z : Time} :
-    ResetPremisesUpTo ep r g a z ↔ ResetPremisesAt r g (resetHeight r g) a z := by rfl
+    ResetPremisesUpTo ep r g a z ↔ ResetPremisesAt r g (resetHeight r g) a z :=
+  ⟨fun ⟨h1, h2, h3, h4, h5, h6⟩ => ⟨h1, isReset_iff.1 h2, h3, h4, h5, h6⟩,
+    fun ⟨h1, h2, h3, h4, h5, h6⟩ => ⟨h1, isReset_iff.2 h2, h3, h4, h5, h6⟩⟩
 
 theorem resetCut_nonneg : 0 ≤ resetCut r g :=
   mul_nonneg (mul_nonneg (by decide) r.1.ΔAC_pos.le) (Int.natCast_nonneg _)

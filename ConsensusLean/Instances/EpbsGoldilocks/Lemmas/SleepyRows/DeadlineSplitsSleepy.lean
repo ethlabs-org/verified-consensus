@@ -1,4 +1,6 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastSleepy
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.SplitReady
@@ -275,7 +277,7 @@ theorem deadlineSplits_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
     (oldTree : SleepyDeadlineFamily ep V DeadlineOldTree)
     (viable : SleepyDeadlineFamily ep V DeadlineViable)
     (score : SleepyDeadlineFamily ep V DeadlineScoreAgree) :
-    ∀ (r : (epbsSystem ep V).Run), SleepyRun r → ACServiceBefore r r.2.horizon →
+    ∀ (r : (epbsSystem ep V).Run), RunSleepy r → ACServiceBefore r r.2.horizon →
       AnchoredFrames r → ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
       ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
       r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC) →
@@ -306,7 +308,7 @@ theorem deadlineSplits_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
   intro r hrun hsvc hfr i Q hQP hready hhold y j q h hq hh hs ht hy hcasts sp k p hk hp hpk
     A ap aq dp dq hA hCS _ _ hKeep hPd hQd
   have hv := hrun.1.1
-  obtain ⟨avail, hAdm⟩ := hrun.2.1
+  obtain ⟨hS, hSS⟩ := relayed_of_valid hrun.clean.1
   have hΔ := r.1.ΔAC_pos
   have hQ : HonestProposal r i Q := by
     refine ⟨hQP, ?_⟩
@@ -423,7 +425,8 @@ theorem deadlineSplits_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
         have hk0 : (0 : Time) ≤ 4 * r.1.ΔAC * k :=
           Int.mul_nonneg (Int.mul_nonneg (by decide) hΔ.le) (Int.natCast_nonneg _)
         linarith) (by linarith)
-    exact freshFull_proposalReady_of_service hv hAdm.1 hAdm.2 hsvc hQP hk hyi
+    exact freshFull_proposalReady_of_service hv (relayed_of_valid hv).1 (relayed_of_valid hv).2
+      hsvc hQP hk hyi
       ⟨idx, e, ℓ, he, hℓ⟩ hrs hAwake hjl (htime.symm ▸ hy) hAE hAO (hTime) hA hQd hSlots hUnique
       hC hCs hD hCD hd hQV (hFQ.rooted.2 C hC)
   · exact split_rival_of_subset hP hA hPd hQd hFQ.coherent hFP.rooted.2 hShare hViableBack hRawS

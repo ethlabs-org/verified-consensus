@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.AC
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Reads
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
@@ -45,6 +46,8 @@ descendant to bind the candidate's status. -/
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open Goldilocks
 
@@ -383,11 +386,11 @@ theorem cast_high_of_highAt (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSyst
   exact hh
 
 /-- A drained run has fewer horizon-faulty validators than the FG quorum threshold. -/
-theorem cast_fg_honest_quorum {g aR z : Time} {u : Nat} (hD : DrainedAt ep r g aR u z)
+theorem cast_fg_honest_quorum {g aR z : Time} {u : Nat} (hD : DrainedFrom r g rh aR u z)
     (v : V) (j : Nat) :
     {k : Fin (Fintype.card V) | r.2.point.HonestAt (r.2.key k) r.2.horizon}ᶜ.ncard <
       (params (Reads.atCut r v j)).toParams.fg.q :=
-  (healthy_fgShareBudget hD.2.2.1).meet.honestKeys
+  (fgShareBudget_of_faultCount hD.few).meet.honestKeys
 
 /-- A released FG row in the half-open first delta of a slot was signed at its start. -/
 theorem fg_release_time_eq_slot_start {v : V} {i s : Nat} {t : Time}
@@ -813,8 +816,7 @@ private theorem guard_step (T : Time) (s : Nat)
 
 /-- At its deadline an honest, joined HEAD cast is on the tick, not on a later delivery. -/
 theorem deadline_cast_is_tick (hv : (epbsSystem ep V).Valid r)
-    {g : Time} (hHealthy : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal
-      (epbsContract ep) g r) {v : V} {j : Nat} {q : Tally (Fintype.card V)}
+    {g : Time} (hHealthy : HealthyFor r g) {v : V} {j : Nat} {q : Tally (Fintype.card V)}
     (hq : q ∈ Reads.talliesAt r v j) {a : HeadVote (Fintype.card V)}
     (ha : q.emittedHead = some a)
     (hg : g ≤ 4 * r.1.ΔAC * (a.slot - 1 : Nat))
@@ -923,7 +925,7 @@ counted head's target relays in time; at an early cast the receiver already has 
 targeted by the slot-start counted ballot, using honest-proposal uniqueness. -/
 theorem cast_rows_of_slot_start_proposal_by (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z)
+    (hD : DrainedFrom r g rh aR u z)
     (hOwn : ∀ {k s : Nat} {w : V}, 0 < s →
       r.2.events[k]? = some (.tick w (4 * r.1.ΔAC * s)) →
       ∀ {D : Beacon (Fintype.card V)}, D ∈ (Reads.atCut r w (k + 1)).node.fg.tree →
@@ -998,11 +1000,11 @@ theorem cast_rows_of_slot_start_proposal_by (hv : (epbsSystem ep V).Valid r)
     have hWH : r.2.point.HonestAt (r.2.key W.proposer) q.time := by
       rw [hWp, show r.2.key (r.2.ownKey (r.2.key c.signer)) = r.2.key c.signer from
         r.2.key.apply_symm_apply _]
-      exact fun h => hcH (r.2.point.faultyAt_mono (htime ▸ hjz.trans hD.2.2.2.2.2) h)
+      exact fun h => hcH (r.2.point.faultyAt_mono (htime ▸ hjz.trans hD.le_horizon) h)
     exact early_cast_carrier_of_proposed hv hnc hq ha (htime.symm ▸ hEarly) hs hr hf hhi hP hTO hO
       (hOr.symm ▸ hLines L (i + 1) (by omega) hL)
       (hRO ▸ hWW ▸ Goldilocks.Anc.mono honestBlocks_subset_held hRW) hHeld (hBs.trans hcs) hPr hWH
-  · have he := deadline_cast_is_tick hv hD.2.2.1 hq ha hg hs hdl
+  · have he := deadline_cast_is_tick hv hD.healthy hq ha hg hs hdl
     have hC : CountedBefore r Q := countedBefore_iff.mpr fun L n hL => by
       obtain ⟨c, k, hk, hc, hcs, hAbove, -⟩ := hCH L n hL
       exact ⟨c, k, hk, hc, hcs, hAbove⟩
@@ -1010,14 +1012,14 @@ theorem cast_rows_of_slot_start_proposal_by (hv : (epbsSystem ep V).Valid r)
     have hg' : g ≤ 4 * r.1.ΔAC * a.slot := hg.trans
       (mul_le_mul_of_nonneg_left (by exact_mod_cast Nat.sub_le a.slot 1) (by positivity))
     obtain ⟨L, n, hn, hL, hLs, T, hT, hTr, hcase, O, hO, hOr, hTO⟩ :=
-      deadline_tick_row_carrier_by hv hnc hD.2.2.2.1.1 hq ha hvj hjz he hg' hr hlo hhi hP hY hAnc
+      deadline_tick_row_carrier_by hv hnc hD.reset.net hq ha hvj hjz he hg' hr hlo hhi hP hY hAnc
         hC hA hLines hatt hh hhH
     exact ⟨L, n, hn, hL, hLs, hcase.imp id (local_row hTr), T, hT, hTr, O, hO, hOr, hTO⟩
 
 /-- Cast row sources from run-wide attestation sourcing. -/
 theorem cast_rows_of_slot_start_proposal (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z)
+    (hD : DrainedFrom r g rh aR u z)
     (hOwn : ∀ {k s : Nat} {w : V}, 0 < s →
       r.2.events[k]? = some (.tick w (4 * r.1.ΔAC * s)) →
       ∀ {D : Beacon (Fintype.card V)}, D ∈ (Reads.atCut r w (k + 1)).node.fg.tree →
@@ -1050,7 +1052,7 @@ theorem cast_rows_of_slot_start_proposal (hv : (epbsSystem ep V).Valid r)
 /-- **The frozen line input to the joint carry.** The row family supplies the same-slot
 carriers; rows from earlier slots instead get their carriers by relay. -/
 theorem castWalkDomain_of_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} : CastWalkDomain r g z := by
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} : CastWalkDomain r g rh z := by
   apply castWalkDomain_iff.mpr
   intro aR u hD a j ha hjz hg q hq hqa hqh A hA st hr hf hlo hhi
     P _ hP hFP _ hEarly hHigh hRows _
@@ -1064,7 +1066,7 @@ theorem castWalkDomain_of_drained [ep.Stock] (hv : (epbsSystem ep V).Valid r)
   have hAnc : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r (r.2.key a.signer) j).node.fg.F P :=
     Goldilocks.Anc.mono hStore (hFpre.trans hFP')
   obtain ⟨-, hKeep, hEnv, hObs⟩ := castState_keeps hA
-  exact cast_walk_domain_of_rows hv hnc hD.2.2.2.1.1 hq hqa hHon hjz hg hr hf hlo hhi
+  exact cast_walk_domain_of_rows hv hnc hD.reset.net hq hqa hHon hjz hg hr hf hlo hhi
     hP hFP hAnc hl hEarly
     (cast_high_of_highAt hv hnc (j := j) hr hhi hP hHigh)
     (cast_fg_honest_quorum hD _ _) hC hRows hLines hKeep hEnv hObs

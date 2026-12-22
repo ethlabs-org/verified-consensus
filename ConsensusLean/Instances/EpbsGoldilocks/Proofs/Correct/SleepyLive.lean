@@ -1,4 +1,7 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockStatements
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inclusion
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Proposal
@@ -109,11 +112,10 @@ private theorem submitted_mem_mempool {x : Tx} {v : V} {t a : Time}
   exact mem_mempool_of_ingress ⟨z, hz, by linarith only [hza], hm⟩
 
 /-- **Sleepy transaction liveness** (`sleepyLive`), from the inputs of the other lanes. -/
-theorem sleepyLive_of (h : SleepyRowInputs ep V) (hr : SleepyReadInputs ep V) :
+theorem sleepyLive_of [ep.Stock] (h : SleepyRowInputs ep V) (hr : SleepyReadInputs ep V) :
     SleepyLive ep V := by
   intro cap g hcap hg i r hvalid hA
   have hv := hvalid
-  have hadm := relayed_of_valid hvalid
   obtain ⟨hsl, hprog⟩ := hA
   by_cases hexc : (epbsSystem ep V).Excuse r
   · exact Or.inr hexc
@@ -121,8 +123,8 @@ theorem sleepyLive_of (h : SleepyRowInputs ep V) (hr : SleepyReadInputs ep V) :
   have hgc : g = .confirmed := by
     rcases hcap with rfl | rfl <;> exact (Option.some.inj hg).symm
   subst hgc
-  have hrun : SleepyRun r := ⟨⟨hv, hexc⟩, ⟨_, hadm⟩, hsl⟩
-  have hsvc := h.service r hv hexc ⟨_, hadm⟩ hsl
+  have hrun : RunSleepy r := runSleepy_of_sleepy ⟨hv, hexc⟩ hsl
+  have hsvc := h.service r hv hexc hsl
   have hfr := h.frames r hrun
   intro x t u hsub hu huh v hready
   have ht : 0 ≤ t := by

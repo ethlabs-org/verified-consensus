@@ -37,9 +37,10 @@ comparable (`extends_total`, Batch/Refined.lean:68-71).
   (X4, ConsensusLeanTest/EpbsGoldilocks/G4aRejection/StatusSplitLocks.lean, `select_pending`), so
   an effective FULL or EMPTY source is backed by a quorum of resolved ballots of that status. It is
   the node-level form of stock's carry (Goldilocks/Lemmas/Growing/Healing/Clean/FastVotes.lean:
-  136-138) and does not follow from `DrainedAt` alone: without sample service an honest voter
+  136-138) and does not follow from `DrainedFrom` alone: without sample service an honest voter
   lacking the payload sample leaves FULL out of its domain and votes EMPTY above a FULL lock. Its
-  discharge needs `Relayed` (sample service) and the FULL line staying in the voters' domain.
+  discharge needs sample service (`relayed_of_valid`) and the FULL line staying in the voters'
+  domain.
 
 The consumer form (`runExtends_total_of_sources`) takes any node below an effective source, so the
 read-time clipping of a source to an ancestor (`AC.live`, the `⟨F, PENDING⟩` fallback) needs no

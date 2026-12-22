@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.FinalHeight
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.OldOrigin
@@ -19,21 +20,23 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
+variable {rh : Nat}
+
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} (r : (epbsSystem ep V).Run)
 
 /-- The committee bound and the joint carry step of a healthy run. -/
-private theorem committee_and_carry [ep.Stock] {g : Time} (run : HealthyRun r g) [Nonempty V] :
+private theorem committee_and_carry [ep.Stock] {g : Time} (run : RunHealthy r g) [Nonempty V] :
     CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3) ∧
-      JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g := by
-  have hv := run.1.1
-  have hnc := run.1.2
+      JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh := by
+  have hv := run.clean.1
+  have hnc := run.clean.2
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-  exact ⟨committeeHonestHalf_of_healthy_gst hv run.2.2 (g_le_floor g _ (by linarith)),
-    jointCarryStep_of_rowSources hv hnc (g := g)
+  exact ⟨committeeHonestHalf_of_healthy_gst hv run.healthy (g_le_floor g _ (by linarith)),
+    jointCarryStep_of_rowSources hv hnc (g := g) (rh := rh)
       (fun _ _ _ hD _ => castRowSources_of_drained hv hnc hD)⟩
 
 /-- **The old reset origin is below the opening** (`FinalOpeningOrigin`), for every run. -/
-theorem finalOpeningOrigin [ep.Stock] (g a z : Time) : FinalOpeningOrigin r g a z := by
+theorem finalOpeningOrigin [ep.Stock] (g a z : Time) : FinalOpeningOrigin r g rh a z := by
   refine ⟨fun i Q run => ?_⟩
   have : Nonempty V := ⟨r.2.key Q.proposer⟩
   obtain ⟨hF, hK⟩ := committee_and_carry r run

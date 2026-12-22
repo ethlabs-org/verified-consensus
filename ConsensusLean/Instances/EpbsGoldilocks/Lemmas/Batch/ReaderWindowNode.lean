@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.ReaderNode
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.NextSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.ReaderWindow
@@ -39,7 +40,7 @@ seated horizon-honest ballots of slots `s` and `s + 1` are above `⟨b, PENDING�
 comparable with `⟨b, PENDING⟩`. -/
 theorem readerLocks_at_tick_node (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {g : Time} (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    {g : Time} (hH : HealthyFor r g)
     {b : Beacon (Fintype.card V)} (hbH : b ∈ HonestBlocks r) {P : Node} (hPb : P.root = b.root)
     {s : Nat} (hF : CommitteeHonestHalf r s)
     (hgs : max g 0 ≤ 4 * r.1.ΔAC * (s : Nat))

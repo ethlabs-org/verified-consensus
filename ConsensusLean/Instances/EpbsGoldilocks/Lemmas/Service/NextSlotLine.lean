@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeadsTarget
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportFollow
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.ReaderWindowNode
@@ -74,7 +75,7 @@ theorem nextCastLine_iff {B : Beacon (Fintype.card V)} : NextCastLine r B ↔
 /-- **Slot unanimity propagates through the next slot's honest casts**, given the proposal on the
 casters' lines (`NextCastLine`), GST before the previous slot and service through the next slot's
 regular close. -/
-theorem nextBallots_of_castLine {g b : Time} (hh : HealthyRun r g) (hnet : NetService r g b)
+theorem nextBallots_of_castLine {g b : Time} (hh : RunHealthy r g) (hnet : NetService r g b)
     (hb : b ≤ r.2.horizon) {i : Nat} {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (hpos : 0 < B.slot) (hg' : g ≤ slotStart r (B.slot - 1))
     (hservice : slotStart r (B.slot + 1) + 2 * r.1.ΔAC ≤ b)
@@ -83,8 +84,8 @@ theorem nextBallots_of_castLine {g b : Time} (hh : HealthyRun r g) (hnet : NetSe
       a.signer ∈ r.2.sel (.c1 (B.slot + 1)) → a.slot = B.slot + 1 →
       RunExtends r ⟨B.root, .pending⟩ a.target := by
   classical
-  have hv := hh.1.1
-  have hnc := hh.1.2
+  have hv := hh.clean.1
+  have hnc := hh.clean.2
   have hΔ := r.1.ΔAC_pos
   have hmono {u v : Nat} (huv : u ≤ v) : slotStart r u ≤ slotStart r v :=
     mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr huv) (by linarith only [hΔ])
@@ -101,14 +102,14 @@ theorem nextBallots_of_castLine {g b : Time} (hh : HealthyRun r g) (hnet : NetSe
     linarith only [hservice, hstep, hΔ]
   let _ : Nonempty V := ⟨r.2.key B.proposer⟩
   have hBH := honestProposal_mem_honestBlocks hv hnc hB hpos
-  have hF := committeeHonestHalf_of_healthy_gst hv hh.2.2 (σ := B.slot)
+  have hF := committeeHonestHalf_of_healthy_gst hv hh.healthy (σ := B.slot)
     ((le_max_left g 0).trans hGST)
   let K := r.2.sel (.c1 B.slot)
   let H := K.filter (fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon)
   have hcard : K.card = min ep.headSeats (Fintype.card V) :=
     (show r.2.ExecutionValid from hv).selValid (.c1 B.slot)
   have hne : K.Nonempty := Finset.card_pos.mp (hcard ▸ lt_min ep.headSeats_pos Fintype.card_pos)
-  have hbad := seatHonestMajority_iff.mp (seatHonestMajority_of_healthy hh.2.2 (s := B.slot)
+  have hbad := seatHonestMajority_iff.mp (seatHonestMajority_of_healthy hh.healthy (s := B.slot)
     (show max g 0 ≤ slotStart r B.slot + r.1.ΔAC by linarith only [hGST, hΔ])
     (show slotStart r B.slot + r.1.ΔAC ≤ r.2.horizon by linarith only [hservice', hb, hΔ])) hne
   have hsplit := Finset.card_filter_add_card_filter_not (s := K)
@@ -175,7 +176,7 @@ theorem nextBallots_of_castLine {g b : Time} (hh : HealthyRun r g) (hnet : NetSe
       c.target = ⟨B.root, .pending⟩ ∧ ∀ d ∈ q.heads.held, d.signer = n → d = c := by
     intro n hn
     obtain ⟨hns, hnH⟩ := Finset.mem_filter.mp hn
-    obtain ⟨c, jc, hc, hcn, hcs⟩ := honest_seat_casts hv hb hh.2.2.2.1.2
+    obtain ⟨c, jc, hc, hcn, hcs⟩ := honest_seat_casts hv hb hh.healthy.awake
       B.slot hpos hg' hservice' n hns hnH
     have hct := headsTargetProposal_iff.mp hcasts c jc hc hcs
     have hroot := congrArg Node.root hct
@@ -245,15 +246,15 @@ casters' lines (`nextBallots_of_castLine`) and the close readers' lines (`CloseL
 `B.slot` and `B.slot + 1` extend `⟨B, PENDING⟩`, and the deadline tally's unlock quorum comes from
 the honest seats' casts (`readerLocks_at_tick_node`). The frame-window argument with the window's
 line suppliers replaced by the named inputs. -/
-theorem closeStoredLocks_of_lines {g b : Time} (hh : HealthyRun r g) (hnet : NetService r g b)
+theorem closeStoredLocks_of_lines {g b : Time} (hh : RunHealthy r g) (hnet : NetService r g b)
     (hb : b ≤ r.2.horizon) {i : Nat} {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
     (hpos : 0 < B.slot) (hg' : g ≤ slotStart r (B.slot - 1))
     (hservice₂ : slotStart r (B.slot + 1) + 2 * r.1.ΔAC ≤ b)
     (hcasts : HeadsTargetProposal r B) (castLine : NextCastLine r B) (closeLine : CloseLine r B) :
     CloseStoredLocks r B := by
   classical
-  have hv := hh.1.1
-  have hnc := hh.1.2
+  have hv := hh.clean.1
+  have hnc := hh.clean.2
   have hΔ := r.1.ΔAC_pos
   have hstep : slotStart r (B.slot + 1) = slotStart r B.slot + 4 * r.1.ΔAC := by
     simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
@@ -268,7 +269,7 @@ theorem closeStoredLocks_of_lines {g b : Time} (hh : HealthyRun r g) (hnet : Net
     linarith only [hservice₂, hstep, hΔ]
   let _ : Nonempty V := ⟨r.2.key B.proposer⟩
   have hBH := honestProposal_mem_honestBlocks hv hnc hB hpos
-  have hF := committeeHonestHalf_of_healthy_gst hv hh.2.2 (σ := B.slot)
+  have hF := committeeHonestHalf_of_healthy_gst hv hh.healthy (σ := B.slot)
     ((le_max_left g 0).trans hGST)
   have hNext := nextBallots_of_castLine hh hnet hb hB hpos hg' hservice₂ hcasts castLine
   have hline : ∀ a j, EmittedAt r a j → r.2.point.HonestAt (r.2.key a.signer) r.2.horizon →
@@ -291,14 +292,14 @@ theorem closeStoredLocks_of_lines {g b : Time} (hh : HealthyRun r g) (hnet : Net
   have hyj : r.2.point.HonestAt y (evtTime r j) := hjt ▸ hy
   have hyt : r.2.point.HonestAt y t := fun h => hyj (r.2.point.faultyAt_mono htj.le h)
   obtain ⟨d, hd⟩ := List.mem_iff_getElem?.mp
-    (hv.tick_total y t ((le_max_right g 0).trans hgt) htz hyt (hh.2.2.2.1.2 y t hgt htz hyt))
+    (hv.tick_total y t ((le_max_right g 0).trans hgt) htz hyt (hh.healthy.awake y t hgt htz hyt))
   have hdl := (List.getElem?_eq_some_iff.mp hd).1
   have hdt : evtTime r d = t := Family.evtTime_of hd
   have hdj : d < j := by
     by_contra! h
     exact htj.not_ge (hdt ▸ Family.evtTime_le_evtTime hv h hdl)
-  refine close_stored_locks_of_nodesComparable hh.1 hjl hyj hmem fun l hl _ _ => ?_
-  refine readerLocks_at_tick_node hv hnc hh.2.2 hBH rfl hF hGST hd hj hy hline ?_ l hl
+  refine close_stored_locks_of_nodesComparable hh.clean hjl hyj hmem fun l hl _ _ => ?_
+  refine readerLocks_at_tick_node hv hnc hh.healthy hBH rfl hF hGST hd hj hy hline ?_ l hl
   intro q k hk hq hkind hslot st _ _ hframe hsub
   have hky : r.2.point.HonestAt y (r.2.cutTime (k + 1)) :=
     fun h => hyj (r.2.point.faultyAt_mono (cutTime_le hv (by omega : k + 1 ≤ j + 1) hjl) h)
@@ -310,7 +311,7 @@ theorem closeStoredLocks_of_lines {g b : Time} (hh : HealthyRun r g) (hnet : Net
     Finset.card_pos.mp (hcard ▸ lt_min ep.headSeats_pos Fintype.card_pos)
   let H := (r.2.sel (.c1 B.slot)).filter (fun k => r.2.point.HonestAt (r.2.key k) r.2.horizon)
   have htime : slotStart r B.slot + r.1.ΔAC ≤ b := by linarith only [hservice, hΔ]
-  have hbad := seatHonestMajority_iff.mp (seatHonestMajority_of_healthy hh.2.2 (s := B.slot)
+  have hbad := seatHonestMajority_iff.mp (seatHonestMajority_of_healthy hh.healthy (s := B.slot)
     (show max g 0 ≤ slotStart r B.slot + r.1.ΔAC by linarith only [hGST, hΔ])
     (htime.trans hb)) hne
   have hsplit := Finset.card_filter_add_card_filter_not (s := r.2.sel (.c1 B.slot))
@@ -321,7 +322,7 @@ theorem closeStoredLocks_of_lines {g b : Time} (hh : HealthyRun r g) (hnet : Net
       c.target = ⟨B.root, .pending⟩ ∧ ∃ X ∈ q.frame.tree, X.root = B.root := by
     intro n hn
     obtain ⟨hns, hnH⟩ := Finset.mem_filter.mp hn
-    obtain ⟨c, m, hc, hcn, hcs⟩ := honest_seat_casts hv hb hh.2.2.2.1.2
+    obtain ⟨c, m, hc, hcn, hcs⟩ := honest_seat_casts hv hb hh.healthy.awake
       B.slot hpos hg' hservice n hns hnH
     have hct := headsTargetProposal_iff.mp hcasts c m hc hcs
     have hroot := congrArg Node.root hct

@@ -80,7 +80,7 @@ theorem headReadAtCut_extends_of_wildcardCover {y : V} {k : Nat} {x : Node}
   · exact hxa.trans (outputHead_extends_anchor hF)
   have ha := AC.anchor_root (sp := sp) (A := L.node.ac) (t := L.time) hF
   obtain ⟨b, hb, hbx⟩ := root_of_extends ha hax
-  obtain ⟨hA, hAr⟩ := AC.beacon_spec (sp := sp) Φ (x := a) ha
+  obtain ⟨hA, hAr⟩ := AC.beacon_spec (sp := sp) (Φ := Φ) (x := a) ha
   have hAn : (⟨(AC.beacon sp Φ a).root, a.status⟩ : Node) = a := by rw [hAr]
   have hPart : S ⊆ W.participants := fun v hv => (hCover v hv).1
   have hBad : (W.participants.filter fun v => v ∉ S ∨

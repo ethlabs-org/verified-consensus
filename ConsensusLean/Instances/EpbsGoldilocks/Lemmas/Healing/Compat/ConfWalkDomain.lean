@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastDomain
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.HealedCarry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
@@ -38,6 +38,8 @@ witness. -/
 public section
 
 namespace Consensus.EpbsGoldilocks
+
+variable {rh : Nat}
 
 open Goldilocks
 
@@ -302,7 +304,7 @@ source; the reset-family lock sources are comparable with the output by the conf
 earlier-ballot premise. -/
 theorem confLineDomain_confLock_of_prior [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
+    (hD : DrainedFrom r g rh aR u z)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) (hbu : 4 * r.1.ΔAC * u ≤ b + 1)
     {l : Lock} {n : Nat} (hl : ConfLock r b z (fun _ _ => True) l n)
     {a : HeadVote (Fintype.card V)} {j : Nat} (ha : EmittedAt r a j)
@@ -371,30 +373,30 @@ theorem confLineDomain_confLock_of_prior [ep.Stock] (hv : (epbsSystem ep V).Vali
   have hg : g ≤ 4 * r.1.ΔAC * (a.slot - 1 : Nat) := (confLock_gst_le hv hb hl).trans
     (mul_le_mul_of_nonneg_left (by exact_mod_cast (show l.slot ≤ a.slot - 1 by omega))
       (by positivity))
-  have hnet := hD.2.2.2.1.1
+  have hnet := hD.reset.net
   have hFY := hFpre.trans hPY
   obtain ⟨kT, hkTj, hTk, -⟩ := line_stored_before_cast_freeze hv hnet hvh hjz' hq hqa hg hlt hTx hFY
   have hTst : Y ∈ st.tree := hlo (fg_blocks_mono hv v hkTj hTk)
   have hPTst : st.Anc P Y := storeAnc_of_held_anc hcoh hr hheldS (hPY.mono honestBlocks_subset_held)
     hTst
-  have hF3 := committeeHonestHalf_of_healthy_gst hv hD.2.2.1 (g_le_floor g _ (by positivity))
-  have hK := jointCarryStep_of_rowSources hv hnc (g := g)
+  have hF3 := committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_floor g _ (by positivity))
+  have hK := jointCarryStep_of_rowSources hv hnc (g := g) (rh := rh)
     (fun _ _ _ hD' _ => castRowSources_of_drained hv hnc hD')
   obtain ⟨ls, ns, hls, hns, hnsz, hlsa, -⟩ := highSeed_of_drained_held hv hnc hD hF3
   have hsu := confLock_slot_ge_drain hv hbu hl
-  have hdr := hD.2.2.2.2.1
+  have hdr := hD.drain
   unfold drainTime at hdr
   have hH := hHigh_of_seed hv hnc hD hF3 hK hls hns hnsz hc (hjce.trans hez) (by omega) hTH
     hTr.symm hTw
-  have hTh := cast_high_of_highAt hv hnc (j := j) (H := resetHeight r g) hr hhi hTst
+  have hTh := cast_high_of_highAt hv hnc (j := j) (H := rh) hr hhi hTst
     (highAt_iff.mpr ⟨w, jc + 1, hjcl, hwh, Y, hTw, rfl, by omega⟩)
   -- the rows' lock sources are comparable with the output
   have hgσ : g ≤ 4 * r.1.ΔAC * ((g / (4 * r.1.ΔAC)).toNat + 2 : Nat) :=
     (g_lt_slot_start g _ (by positivity)).le.trans
       (mul_le_mul_of_nonneg_left (by exact_mod_cast Nat.le_succ _) (by positivity))
-  have hF2 := committeeHonestHalf_of_healthy_gst hv hD.2.2.1 hgσ
+  have hF2 := committeeHonestHalf_of_healthy_gst hv hD.healthy hgσ
   have hlines : ∀ L m, m ≤ j →
-      HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) L m →
+      HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh L m →
       RootsComparable r L.target.root P.root := by
     intro l' n' hn' hl'
     have hRS := HighLock.resetSource hl' (by omega)
@@ -405,7 +407,7 @@ theorem confLineDomain_confLock_of_prior [ep.Stock] (hv : (epbsSystem ep V).Vali
     rw [hPr]
     by_cases hsl : l'.slot ≤ l.slot
     · exact rootsComparable_of_nodesComparable hv hnc ⟨R', hR', hR'r⟩ ⟨P, hHon hP, hPr⟩
-        (confirmation_resetSource_comparable hv hnc hD hAdm hb hxe hbe hez hon hRS hsl)
+        (confirmation_resetSource_comparable hv hnc hD hb hxe hbe hez hon hRS hsl)
     · obtain ⟨Z, hZ, hZr, hRZ⟩ := anc_of_runExtends_cw hv hnc hR' hR'r hlc'
       exact rootsComparable_of_common_ballot hcoh
         (ballotAbove_iff.mpr ⟨R', hR', hR'r, Z, hZ, hZr, hRZ⟩)
@@ -487,7 +489,7 @@ supporter's target (high by the drain seed), above `P`'s child binding `st`, unl
 entry needs its row's reset-lock source, which then lies above that child too. -/
 theorem statusDomainInput_confLock [ep.Stock] (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z b : Time} {u : Nat}
-    (hD : DrainedAt ep r g aR u z) {avail : PayloadId → Time → Prop} (hAdm : Relayed r avail)
+    (hD : DrainedFrom r g rh aR u z)
     (hb : max g 0 + 10 * r.1.ΔAC ≤ b) (hbu : 4 * r.1.ΔAC * u ≤ b + 1)
     (hBA : ∀ L n, ConfLock r b z (fun _ _ => True) L n → ∀ c j', EmittedAt r c j' →
       r.2.cutTime (j' + 1) ≤ z → L.slot < c.slot → BallotAbove r L.target.root c) :
@@ -546,7 +548,7 @@ theorem statusDomainInput_confLock [ep.Stock] (hv : (epbsSystem ep V).Valid r) [
       (hFW : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r v j).node.fg.F W) :
       ∃ i ≤ j, W ∈ (Reads.atCut r v i).node.fg.tree ∧ r.2.cutTime i < freezeTime := by
     rw [show freezeTime = _ from hf]
-    exact line_stored_before_cast_freeze hv hD.2.2.2.1.1 hvh hjz' hq hqe hg hm hx hFW
+    exact line_stored_before_cast_freeze hv hD.reset.net hvh hjz' hq hqe hg hm hx hFW
   -- the output's honest supporter and its target `Y`
   obtain ⟨v₀, e, p, rfl, hxe, hbe, hez, hon, -⟩ := confLock_iff.mp hL
   obtain ⟨c₀, jc, -, hc₀, hcs, hjce, hxc⟩ := confirmation_honestSupporter hv hD hb hxe hbe hez hon
@@ -597,24 +599,24 @@ theorem statusDomainInput_confLock [ep.Stock] (hv : (epbsSystem ep V).Valid r) [
     have hCk := anc_stored hv v (show kY ≤ j + 1 by omega) hYk (hCYs.mono hhi)
     exact Or.inr ⟨C, hC, hFC, hBind, hCYs, frozen_old hCk hkYj hkYt hFC hC⟩
   -- the drain seed makes the supporter's target high
-  have hF3 := committeeHonestHalf_of_healthy_gst hv hD.2.2.1 (g_le_floor g _ (by positivity))
-  have hK := jointCarryStep_of_rowSources hv hnc (g := g)
+  have hF3 := committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_floor g _ (by positivity))
+  have hK := jointCarryStep_of_rowSources hv hnc (g := g) (rh := rh)
     (fun _ _ _ hD' _ => castRowSources_of_drained hv hnc hD')
   obtain ⟨ls, ns, hls, hns, hnsz, hlsa, -⟩ := highSeed_of_drained_held hv hnc hD hF3
   have hsu := confLock_slot_ge_drain hv hbu hL
-  have hdr := hD.2.2.2.2.1
+  have hdr := hD.drain
   unfold drainTime at hdr
   have hH := hHigh_of_seed hv hnc hD hF3 hK hls hns hnsz hc₀ (hjce.trans hez) (by omega) hYH
     hYr.symm hYw
-  have hYh := cast_high_of_highAt hv hnc (j := j) (H := resetHeight r g) hr hhi hYst
+  have hYh := cast_high_of_highAt hv hnc (j := j) (H := rh) hr hhi hYst
     (highAt_iff.mpr ⟨w, jc + 1, hjcl, hwh, Y', hYw, rfl, by omega⟩)
   -- the reset-family lock sources are comparable with the output
   have hgσ : g ≤ 4 * r.1.ΔAC * ((g / (4 * r.1.ΔAC)).toNat + 2 : Nat) :=
     (g_lt_slot_start g _ (by positivity)).le.trans
       (mul_le_mul_of_nonneg_left (by exact_mod_cast Nat.le_succ _) (by positivity))
-  have hF2 := committeeHonestHalf_of_healthy_gst hv hD.2.2.1 hgσ
+  have hF2 := committeeHonestHalf_of_healthy_gst hv hD.healthy hgσ
   have hcmp : ∀ K m, m ≤ j →
-      HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) K m →
+      HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh K m →
       NodesComparable r K.target L.target := by
     intro l' n' hn' hl'
     have hRS := HighLock.resetSource hl' (by omega)
@@ -623,14 +625,14 @@ theorem statusDomainInput_confLock [ep.Stock] (hv : (epbsSystem ep V).Valid r) [
     obtain ⟨-, c', jc', hjc', hc', hcs', hlc', -⟩ :=
       boundedHighSource_counted hv hnc hD hF2 hRS'.1 hRS'.2.1 hRS'.2.2
     by_cases hsl : l'.slot ≤ L.slot
-    · exact confirmation_resetSource_comparable hv hnc hD hAdm hb hxe hbe hez hon hRS hsl
+    · exact confirmation_resetSource_comparable hv hnc hD hb hxe hbe hez hon hRS hsl
     · have hjc'z : r.2.cutTime (jc' + 1) ≤ z :=
         (cutTime_le hv (show jc' + 1 ≤ j + 1 by omega) hjl).trans hjz
       exact nodesComparable_of_common hv hnc hlc'
         (statusPrior_iff.mp hprior L _ hL hst c' jc' (by omega) hc' hjc'z (by omega)
           (hBA L _ hL c' jc' hc' hjc'z (by omega)))
   have hroot : ∀ K m, m ≤ j →
-      HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) K m →
+      HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh K m →
       RootsComparable r K.target.root P.root := by
     intro K m hm hK
     obtain ⟨R', hR', hR'r⟩ := (boundedHighSource_counted hv hnc hD hF2
@@ -732,7 +734,7 @@ theorem statusDomainInput_confLock [ep.Stock] (hv : (epbsSystem ep V).Valid r) [
     rcases hKeep _ hbt with h | h
     · exact h
     · rwa [blocks_erased hv v j _ hbt] at h
-  obtain ⟨hFull, hFresh⟩ := status_checks_at_cast hv hnc hD hAdm
+  obtain ⟨hFull, hFresh⟩ := status_checks_at_cast hv hnc hD
     (refinedCountedBefore_confLock hv hnc hD hb) (fun l n hl => confLock_gst_le hv hb hl) hL hst
     hc hjz hlt hq hqe hB hBr A hEnv hObs ⟨b', hb'.trans_lt hkt, hbA⟩
   have hPV' : B ∈ q.frame.viableTree {X ∈ q.frame.tree |

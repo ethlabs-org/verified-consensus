@@ -1,5 +1,6 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 public import ConsensusLean.Lemmas.Model.OneRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Adequate
@@ -90,6 +91,8 @@ public section
 
 namespace Consensus.EpbsGoldilocks.Correct
 
+variable {rh : Nat}
+
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
 /-- Assemble the restricted-system theorem once its remaining behaviour rows hold. -/
@@ -106,7 +109,7 @@ theorem correct_of_rows (nonFraming : NonFraming ep V) (finalMonotone : FinalMon
 /-- **The Sleepy deadline-cast inputs**, from OH's `deadlineEventsCompatible_sleepy` and the family
 suppliers. -/
 private theorem sleepyDeadlineCast [ep.Stock] :
-    ∀ (r : (epbsSystem ep V).Run), SleepyRun r →
+    ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
       ACServiceBefore r r.2.horizon → AnchoredFrames r →
       ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
       ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →
@@ -121,7 +124,7 @@ private theorem sleepyDeadlineCast [ep.Stock] :
 
 section ReadPointsWarm
 
-variable (service : RegimeService ep V)
+variable (service : AnyRule.RegimeService ep V)
 
 include service
 
@@ -142,18 +145,17 @@ Sleepy deadline casts are `sleepyDeadlineCast`; the Sleepy layer is `anchoredFra
 through B's `outageReadPoint_of_joint` with E's post-window producer
 `outage_post_window_carry_and_lines`. -/
 theorem correct_of_readPoints_warm [ep.Stock] : EpbsGoldilocksCorrect (V := V) ep := by
-  have healAfterReset : ∀ (r : (epbsSystem ep V).Run) g a u z, CleanRun r →
-      (∃ avail, Relayed r avail) → DrainedAt ep r g a u z → HealedFrom r u z :=
-    fun r g a u z hc ha hd => heal_after_reset_of_drained r g a u z hc ha hd
-  have heads : ∀ (r : (epbsSystem ep V).Run) g a z u i (C : Beacon (Fintype.card V)),
-      HealthyRun r g → DrainedAt ep r g a u z → HonestProposal r i C → u ≤ C.slot →
+  have healAfterReset : ∀ (r : (epbsSystem ep V).Run) g rh a u z, CleanRun r →
+      DrainedFrom r g rh a u z → HealedFrom r u z :=
+    fun r g rh a u z hc hd => heal_after_reset_of_drained r g rh a u z hc hd
+  have heads : ∀ (r : (epbsSystem ep V).Run) g rh a z u i (C : Beacon (Fintype.card V)),
+      RunHealthy r g → DrainedFrom r g rh a u z → HonestProposal r i C → u ≤ C.slot →
       slotStart r C.slot + 6 * r.1.ΔAC ≤ z → HeadsTargetProposal r C := by
-    intro r g a z u i C hh hD hC hu hz
+    intro r g rh a z u i C hh hD hC hu hz
     have : Nonempty V := ⟨r.2.key C.proposer⟩
-    obtain ⟨avail, hAdm⟩ := hh.2.1
-    exact heads_target_proposal_of_drained hh.1.1 hh.1.2 hD hAdm hC hu
+    exact heads_target_proposal_of_drained hh.clean.1 hh.clean.2 hD hC hu
       (by linarith only [hz, r.1.ΔAC_pos])
-  have unan (r : (epbsSystem ep V).Run) g a z : FinalOpeningHeads r g a z :=
+  have unan (r : (epbsSystem ep V).Run) g rh a z : FinalOpeningHeads r g rh a z :=
     finalOpeningHeads_of_drained (r := r) g a z
   have hr : SleepyReadInputs ep V :=
     sleepyReadInputs_of_sleepy nextSlotCarry_of_sleepy sleepyDeadlineCast
@@ -167,24 +169,24 @@ theorem correct_of_readPoints_warm [ep.Stock] : EpbsGoldilocksCorrect (V := V) e
       (fun r hn clean => FGProjection.RunCuts.fgLocalRun r hn clean.1 clean.2)
       (fun _ _ _ _ _ _ _ _ => windowFastCarry_of_window_warm)
       (fun _ _ _ hh _ _ _ _ _ _ _ _ hW _ _ =>
-        warmFloorInputs_of_demoted hh hW (warmDemotedInputs_of_valid hh.1.1)))
+        warmFloorInputs_of_demoted hh hW (warmDemotedInputs_of_valid hh.clean.1)))
     (healthyService_of_regime service)
-  have line (r : (epbsSystem ep V).Run) g a z := finalOpeningLine_of_heads (unan r g a z)
-  have anchorSeed (r : (epbsSystem ep V).Run) g a z : FinalAnchorSeed r g a z := by
+  have line (r : (epbsSystem ep V).Run) g rh a z := finalOpeningLine_of_heads (unan r g rh a z)
+  have anchorSeed (r : (epbsSystem ep V).Run) g rh a z : FinalAnchorSeed r g rh a z := by
     rw [finalAnchorSeed_iff]
     intro j Q i B run
     have hs := finalAnchorSeed_of_suppliers
       (finalAnchorReportCover_of_drained g a z) finalCrossedParent_of_run
-      (unan r g a z).supply (finalOpeningOrigin r g a z).supply
-      (fun u dr => healAfterReset r g a u z run.1 run.2.1 dr) (line r g a z).supply
+      (unan r g rh a z).supply (finalOpeningOrigin r g a z).supply
+      (fun u dr => healAfterReset r g rh a u z run.clean dr) (line r g rh a z).supply
     exact (finalAnchorSeed_iff r g a z).mp hs j Q i B run
-  have transfer (r : (epbsSystem ep V).Run) g a z : ShortHorizonParentTransfer r g a z :=
+  have transfer (r : (epbsSystem ep V).Run) g rh a z : ShortHorizonParentTransfer r g rh a z :=
     finalParentTransfer_of_line r
-      (finalGapTwoInputs_of_heads (heads r g a z)) (finalParentLine_of_heads (heads r g a z))
-  have rows (r : (epbsSystem ep V).Run) g a z : FinalCloseRows r g a z :=
+      (finalGapTwoInputs_of_heads (heads r g rh a z)) (finalParentLine_of_heads (heads r g rh a z))
+  have rows (r : (epbsSystem ep V).Run) g rh a z : FinalCloseRows r g rh a z :=
     finalCloseRows_of_report_cover r (finalAnchorReportCover_of_drained g a z)
-      finalCrossedParent_of_run (unan r g a z) (line r g a z)
-  have healthy : HealthyReadPoint ep V :=
+      finalCrossedParent_of_run (unan r g rh a z) (line r g rh a z)
+  have healthy : AnyRule.HealthyReadPoint ep V :=
     ⟨healthyReadPoint_healed healedReadCovers_of_drained, healthyReadPoint_proposal_of_drained,
       healthyReadPoint_finalized_of_anchor_steps reset anchorSeed transfer finalProposalRows rows⟩
   exact correct_of_rows nonFraming finalMonotone finalAccountable
@@ -245,7 +247,7 @@ theorem correct_all : EpbsGoldilocksCorrectAll := fun ep hq => by
 open Classical in
 private theorem healthyCommittee {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     [Nonempty V] {g : Time}
-    (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hH : HealthyFor r g)
     {σ : Nat} (hg : g ≤ 4 * r.1.ΔAC * σ) : CommitteeHonestHalf r σ := by
   rw [committeeHonestHalf_iff]
   intro s hs ht
@@ -253,7 +255,7 @@ private theorem healthyCommittee {r : (epbsSystem ep V).Run} (hv : (epbsSystem e
   have hσs : 4 * r.1.ΔAC * (σ : Int) ≤ 4 * r.1.ΔAC * s :=
     mul_le_mul_of_nonneg_left (by exact_mod_cast hs) (by linarith)
   have h0 : (0 : Int) ≤ 4 * r.1.ΔAC * s := by positivity
-  have hK := hH.2.2.2 (4 * r.1.ΔAC * s) (max_le (hg.trans hσs) h0) ht
+  have hK := hH.committee (4 * r.1.ΔAC * s) (max_le (hg.trans hσs) h0) ht
   have hsel : (epbsProgress ep V).selected ((epbsSystem ep V).pt r).env ((epbsProgress ep V).ext r)
       (4 * r.1.ΔAC * s) = (r.2.sel (.c1 s)).map r.2.key.toEmbedding := by
     change (Model.sysExternal epbsSchema (epbsFamily ep) V).selected r.1 (r.2.key, r.2.sel) _ = _
@@ -367,9 +369,9 @@ theorem healthyBeacon [ep.Stock] : Batch.HealthyBeacon (V := V) ep := by
   dsimp only [Batch.HealthyBeacon]
   intro r hv hnc i b hP hready z hz hDr hprop v hread
   obtain ⟨g, a, hw⟩ := hDr
-  have hd := drainedAt_of_window hv hnc hw
+  have hd := drainedFrom_of_window hv hnc hw
   apply onChain_of_runExtends ⟨hv, hnc⟩ hP hread
-  refine healthyReadPoint_proposal_of_drained r g a i b z ⟨hv, hnc⟩ ⟨_, relayed_of_valid hv⟩
+  refine healthyReadPoint_proposal_of_drained r g _ a i b z ⟨hv, hnc⟩
     ⟨hP, hprop⟩ ?_ hd ?_ v z ?_ le_rfl hread
   · rw [proposed_evtTime hP]; exact hready
   · rw [proposed_evtTime hP]; linarith only [gst_margin_of_drained hd, r.1.ΔAC_pos]
@@ -380,18 +382,18 @@ so the seed's PENDING node is already on the proposal's line without a proposer 
 private theorem seedCarry_of_openingBallot {r : (epbsSystem ep V).Run}
     (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
     {g aR z : Time} {b : Beacon (Fintype.card V)}
-    (hD : DrainedAt ep r g aR b.slot z)
+    (hD : DrainedFrom r g rh aR b.slot z)
     (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    (hK : JointCarryStep r (resetHeight r g) ((g / (4 * r.1.ΔAC)).toNat + 3) g)
+    (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {c : HeadVote (Fintype.card V)} {k : Nat} (hc : EmittedAt r c k) (hcs : c.slot = b.slot)
     (hcr : c.target.root = b.root) (hcz : r.2.cutTime (k + 1) ≤ z) :
-    SeedCarry r (resetHeight r g) (b.slot - ep.k) b := by
-  obtain ⟨y, i, att, hy, hs, hah, hia⟩ := hD.2.2.2.1.2.1.1
+    SeedCarry r rh (b.slot - ep.k) b := by
+  obtain ⟨y, i, att, hy, hs, hah, hia⟩ := hD.reset.isReset.1
   obtain ⟨l, hL, hls, -⟩ := highLock_of_signAt hv hnc hD hF hs hy (by omega)
   have hi : i < r.2.events.length := by obtain ⟨_, hi, _⟩ := hs; exact hi
-  have hiz : evtTime r i ≤ z := hia ▸ hD.2.2.2.1.2.2.1
+  have hiz : evtTime r i ≤ z := hia ▸ hD.reset.le
   have hbz : slotStart r b.slot ≤ z := hcs ▸ (emittedAt_time hv hc).1.trans hcz
-  have hd := hD.2.2.2.2.1
+  have hd := hD.drain
   unfold drainTime at hd
   rw [hia] at hls
   have hcarry := highCarry_of_drained hv hnc hD hF hK l (i + 1) hL hi hiz
@@ -411,9 +413,8 @@ private theorem seedCarry_of_openingBallot {r : (epbsSystem ep V).Run}
 theorem optimisticBeacon [ep.Stock] : Batch.OptimisticBeacon (V := V) ep := by
   classical
   intro r hv hnc i b hP _ _ _ hB hRD hprop v hRR hAJ
-  have hadm := relayed_of_valid hv
   obtain ⟨g, aR, hWindow, -⟩ := hRD
-  have hD := drainedAt_of_window hv hnc hWindow
+  have hD := drainedFrom_of_window hv hnc hWindow
   have : Nonempty V := ⟨v⟩
   have hΔ := r.1.ΔAC_pos
   have hs := proposed_slot_pos hP
@@ -421,19 +422,19 @@ theorem optimisticBeacon [ep.Stock] : Batch.OptimisticBeacon (V := V) ep := by
     (proposal_held_after hv hnc ⟨hP, hprop⟩ hs)
   obtain ⟨hRoot, c, k, hc, hcs, hcr, hck⟩ :=
     healthyPromptBallots hv hnc hP hb (by decide) hB hRR.2.1
-  have hF := healthyCommittee hv hD.2.2.1 (g_le_floor g _ (by linarith))
-  have hK := jointCarryStep_of_rowSources hv hnc (g := g)
+  have hF := healthyCommittee hv hD.healthy (g_le_floor g _ (by linarith))
+  have hK := jointCarryStep_of_rowSources hv hnc (g := g) (rh := resetHeight r g)
     (fun _ _ _ hD _ => castRowSources_of_drained hv hnc hD)
   have hcz : r.2.cutTime (k + 1) ≤ 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC := by linarith
   have hA := attSourcedByLock_of_drained hv hnc hD
   have hseed := seedCarry_of_openingBallot hv hnc hD hF hK hc hcs hcr hcz
   have hti := Proposed.evtTime_eq_slotStart hP
-  obtain ⟨q, hq, _, hqa⟩ := post_snapshot_event_of_reset hD.2.2.2.1.2.1
-    (resetCut_lt_of_isReset hD.2.2.2.1.2.1)
+  obtain ⟨q, hq, _, hqa⟩ := post_snapshot_event_of_reset hD.reset.isReset
+    (hD.bound.cut_lt_reset hD.reset.isReset)
   have haR := (evtTime_nonneg hv q).trans hqa
   have hbefore : aR < slotStart r b.slot :=
     (slotStart_drain_bounds (r := r) (ep := ep) haR).1.trans_le
-      (mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr hD.2.2.2.2.1) (by positivity))
+      (mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr hD.drain) (by positivity))
   have hqi : q < i := lt_of_evtTime_lt hv hq (hti.symm ▸ hqa.trans_lt hbefore)
   have hy : r.2.point.HonestAt (r.2.key b.proposer) (evtTime r i) := by
     rw [hti]
@@ -443,7 +444,7 @@ theorem optimisticBeacon [ep.Stock] : Batch.OptimisticBeacon (V := V) ep := by
     ⟨hi.le, honestAt_of_le (cutTime_le hv (Nat.le_succ i) hi) hy⟩
   have hz : slotStart r b.slot ≤ slotStart r b.slot + 2 * r.1.ΔAC :=
     le_add_of_nonneg_right (by positivity)
-  have hFLC := fastLocksComparable_of_drained_run hv hnc hD hadm hP
+  have hFLC := fastLocksComparable_of_drained_run hv hnc hD hP
     (show b.slot = b.slot - 1 + 1 by omega) (show i = i - 1 + 1 by omega) hb hcut hy (hti.symm ▸ hz)
   let m := ((epbsSystem ep V).trace r).endCut (slotStart r b.slot - 1)
   have hm : m ≤ r.2.events.length := Nat.findGreatest_le _
@@ -461,13 +462,13 @@ theorem optimisticBeacon [ep.Stock] : Batch.OptimisticBeacon (V := V) ep := by
     by_cases hgap : l.slot + 2 ≤ b.slot
     · have hExp := Family.lockExpiry_atCut r v m l hl
       change l.expiry ≤ l.slot + ep.k at hExp
-      have hDrain := hD.2.2.2.2.1
+      have hDrain := hD.drain
       unfold drainTime at hDrain
       have hRead := (sub_le_self (slotStart r b.slot) (by decide : (0 : Time) ≤ 1)).trans hz
       have hsrc : SourceLock r (b.slot - ep.k) l m := sourceLock_iff.mpr
         (Or.inr ⟨hm, v, readAt_honest hRR hRead, hl, by omega⟩)
       exact nodesComparable_iff.mpr (Or.inr (slowLock_runExtends_proposal_of_ballotCarry
-        hv hnc ⟨hP, hprop⟩ hD hsrc (hmC.le.trans hz) hf (by omega) hgap hadm
+        hv hnc ⟨hP, hprop⟩ hD hsrc (hmC.le.trans hz) hf (by omega) hgap
         (hti.symm ▸ hz) hmC hseed))
     · exact (no_prevSlot_slowLock hv hm (hmC.trans_le hz) hl hf (by omega)).elim
   obtain ⟨hfb, hPH⟩ := hB

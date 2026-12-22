@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowWarmCarry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowFastVotes
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastLockOrigin
@@ -157,7 +158,7 @@ theorem castState_lock_origins (hv : (epbsSystem ep V).Valid r)
 PENDING source: the writer's earlier counted ballot, or same-slot writer comparison,
 supplies the comparison. Regular writers cannot have this recent a label. -/
 private theorem retainedPending_of_olderWriter {g z : Time} {σ n j : Nat}
-    (hh : HealthyRun r g) (hn : NetService r g z) (hzH : z ≤ r.2.horizon)
+    (hh : RunHealthy r g) (hn : NetService r g z) (hzH : z ≤ r.2.horizon)
     (hCH : CommitteeHonestHalf r σ) (hσ1 : 1 ≤ σ) (hgσ : g ≤ slotStart r (σ - 1))
     {l old : Lock} (hl : WrittenAny r σ z l n)
     {a : HeadVote (Fintype.card V)} (ha : EmittedAt r a j) (hjz : evtTime r j ≤ z)
@@ -168,8 +169,8 @@ private theorem retainedPending_of_olderWriter {g z : Time} {σ n j : Nat}
     (hfast : p.kind = .optimistic → old.fast = true)
     (hprior : ∀ c k, k < j → EmittedAt r c k → l.slot < c.slot → BallotAbove r l.target.root c) :
     NodesComparable r ⟨l.target.root, .pending⟩ old.target := by
-  have hv := hh.1.1
-  have hnc := hh.1.2
+  have hv := hh.clean.1
+  have hnc := hh.clean.2
   have hnreg : p.kind ≠ .regular := fun hp => by have := hgap hp; omega
   have hσl := hl.2.1
   have hw' : WrittenAny r σ z old (j + 1) :=
@@ -179,7 +180,7 @@ private theorem retainedPending_of_olderWriter {g z : Time} {σ n j : Nat}
   have hnonneg : (0 : Time) ≤ 4 * r.1.ΔAC := by positivity
   rcases Nat.lt_or_eq_of_le (show l.slot ≤ old.slot by omega) with hs | hs
   · obtain ⟨-, b, k, -, hb, hbs, hExt, -, -⟩ :=
-      writtenAny_counted hv hnc hn hzH hh.2.2 hCH hσ1 hgσ hw'
+      writtenAny_counted hv hnc hn hzH hh.healthy hCH hσ1 hgσ hw'
     have hkj : k < j := by
       by_contra! h
       exact (emittedAt_time_lt hv hb ha (by omega)).not_ge
@@ -194,7 +195,7 @@ private theorem retainedPending_of_olderWriter {g z : Time} {σ n j : Nat}
       rw [ha', mul_add, mul_one] at ht
       change slotStart r l.slot + 4 * r.1.ΔAC ≤ evtTime r j at ht
       linarith only [ht, hjz, hΔ]
-    obtain ⟨P, hP, hPr⟩ := (writtenAny_counted hv hnc hn hzH hh.2.2 hCH hσ1 hgσ hl).1
+    obtain ⟨P, hP, hPr⟩ := (writtenAny_counted hv hnc hn hzH hh.healthy hCH hσ1 hgσ hl).1
     have hP' : RunExtends r ⟨l.target.root, .pending⟩ l.target := by
       have h := runExtends_pending_of_anc (honestChildBinds hv hnc) hP (.refl : Anc _ P P)
         l.target.status
@@ -243,14 +244,14 @@ live caster lock. Its origin is an earlier cast-slot ballot (above the source by
 lock held at the cast's cut, which `heldSlow_comparable_with_prefloor_castLock` compares with the
 source through its saved rows; a lock written in the cast's own event is not older than its
 slot. -/
-theorem firstClipFor_heldSlow {g z : Time} {s₀ : Nat} (hh : HealthyRun r g)
+theorem firstClipFor_heldSlow {g z : Time} {s₀ : Nat} (hh : RunHealthy r g)
     (hn : NetService r g z) (hg : g ≤ slotStart r s₀) {l : Lock} {n : Nat}
     (hHeld : HeldLock r l n) (hf : l.fast = false) (hwarm : s₀ + ep.k ≤ l.slot) :
     FirstClipFor r z l := by
   intro P hP hPr a j ha hjz has hprior q hq hqa A hA hOrigins hF sp old hold hOld
   obtain ⟨v, hnL, hvL, hl⟩ := hHeld
-  have hv := hh.1.1
-  have hnc := hh.1.2
+  have hv := hh.clean.1
+  have hnc := hh.clean.2
   have hΔ := r.1.ΔAC_pos
   have hj := emittedAt_lt_length hv ha
   obtain ⟨-, -, hslot, -, -, hInj, -⟩ := castState_iff.mp hA
@@ -333,7 +334,7 @@ open Classical in
 an honest cast above the source records a walk anchor comparable with the source's PENDING
 projection. Needs neither earlier-node carry nor earlier source lines. -/
 theorem anchor_of_firstClip {g z : Time} {s₀ : Nat}
-    (hh : HealthyRun r g) (hn : NetService r g z) (hzH : z ≤ r.2.horizon)
+    (hh : RunHealthy r g) (hn : NetService r g z) (hzH : z ≤ r.2.horizon)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) {l : Lock} {n : Nat}
     (hl : WrittenAny r (s₀ + ep.k) z l n) (hslowCase : l.fast = false → FirstClipFor r z l)
     {P : Beacon (Fintype.card V)} (hP : P ∈ HonestBlocks r) (hPr : P.root = l.target.root)
@@ -346,8 +347,8 @@ theorem anchor_of_firstClip {g z : Time} {s₀ : Nat}
     (hF : Extends q.frame ⟨q.frame.F.root, .pending⟩ ⟨l.target.root, .pending⟩) :
     Extends q.frame aq ⟨l.target.root, .pending⟩ ∨
       Extends q.frame ⟨l.target.root, .pending⟩ aq := by
-  have hv := hh.1.1
-  have hnc := hh.1.2
+  have hv := hh.clean.1
+  have hnc := hh.clean.2
   have hΔ := r.1.ΔAC_pos
   have : Nonempty V := ⟨r.2.key a.signer⟩
   have hnonneg : (0 : Time) ≤ 4 * r.1.ΔAC := by positivity
@@ -369,7 +370,8 @@ theorem anchor_of_firstClip {g z : Time} {s₀ : Nat}
     linarith
   have hgσ : g ≤ slotStart r (s₀ + ep.k) := hgσ1.trans
     (mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr (Nat.sub_le _ 1)) hnonneg)
-  have hCH : CommitteeHonestHalf r (s₀ + ep.k) := committeeHonestHalf_of_healthy_gst hv hh.2.2 hgσ
+  have hCH : CommitteeHonestHalf r (s₀ + ep.k) := committeeHonestHalf_of_healthy_gst hv hh.healthy
+    hgσ
   -- the caster and its cast state with lock origins
   have hσl := hl.2.1
   have hj := emittedAt_lt_length hv ha
@@ -430,7 +432,7 @@ theorem anchor_of_firstClip {g z : Time} {s₀ : Nat}
 /-- **The PENDING cast anchor of one written source with a held slow member**, with no
 earlier-node or earlier-line premise (the content of `confAnchorPendingNode_writtenAnyHeld`). -/
 theorem pendingAnchor_of_writtenAnyHeld {g z : Time} {s₀ : Nat}
-    (hh : HealthyRun r g) (hn : NetService r g z) (hzH : z ≤ r.2.horizon)
+    (hh : RunHealthy r g) (hn : NetService r g z) (hzH : z ≤ r.2.horizon)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) {l : Lock} {n : Nat}
     (hl : WrittenAnyHeld r (s₀ + ep.k) z l n)
     {P : Beacon (Fintype.card V)} (hP : P ∈ HonestBlocks r) (hPr : P.root = l.target.root)

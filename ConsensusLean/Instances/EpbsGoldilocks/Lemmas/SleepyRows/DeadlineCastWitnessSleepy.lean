@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastSleepy
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.EarlyCut
@@ -33,7 +34,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 
 /-- **FULL ancestors of the proposal are ready at a Sleepy deadline cast**, in every input that
 keeps the cut's envelopes and payload observations. -/
-theorem deadline_full_line_ready_sleepy (hrun : SleepyRun r)
+theorem deadline_full_line_ready_sleepy (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon) (_hfr : AnchoredFrames r)
     {i : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B)
     (_hready : ReadyRead ep r (r.2.key B.proposer) (evtTime r i))
@@ -50,7 +51,7 @@ theorem deadline_full_line_ready_sleepy (hrun : SleepyRun r)
       ∀ C ∈ q.frame.tree, Extends q.frame ⟨C.root, .full⟩ ⟨B.root, .pending⟩ →
         ReadyPayload C A.holds (fun E => ∃ τ < q.time,
           (⟨E.slot, E.root, E.payload⟩, τ) ∈ A.observations) id := by
-  have hv := hrun.1.1
+  have hv := hrun.clean.1
   have hti : evtTime r i = slotStart r B.slot := Proposed.evtTime_eq hB
   have hBP : HonestProposal r i B := ⟨hB, by rw [hti] at hhold; exact hhold⟩
   obtain ⟨p, e, ℓ, hp, -, -, hf⟩ := cast_call_store hv hq hh
@@ -80,7 +81,7 @@ theorem deadline_full_line_ready_sleepy (hrun : SleepyRun r)
   have hjH : evtTime r j ≤ r.2.horizon := by
     rw [Family.evtTime_of hej]
     exact (hv.in_horizon _ (List.mem_of_getElem? hej)).2
-  have hacc := (proposal_own_accept hv hrun.1.2 hBP (Proposed.slot_pos hB)).1
+  have hacc := (proposal_own_accept hv hrun.clean.2 hBP (Proposed.slot_pos hB)).1
   obtain ⟨a, u, f, hear, hlog, hcut, htime⟩ :=
     hsvc.relay _ i B hiHon hacc (evtTime_nonneg hv i) y j p hjy hpl (hdl.trans hjH) hdl hfloor
   have ha (haj : a ≤ j) : evtTime r a < evtTime r j :=

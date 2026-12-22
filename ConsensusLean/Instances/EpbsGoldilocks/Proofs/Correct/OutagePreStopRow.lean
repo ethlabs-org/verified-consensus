@@ -1,5 +1,4 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Persists
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
 public import ConsensusLean.ProtocolBlocks.Lemmas.Outage.Window
@@ -40,8 +39,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
 
 open Classical in
 /-- **A pre-stop regular row is above the source read.** -/
-theorem outage_pre_stop_row_above {r : (epbsSystem ep V).Run}
-    {avail : PayloadId → Time → Prop} (clean : CleanRun r) (adm : Relayed r avail)
+theorem outage_pre_stop_row_above {r : (epbsSystem ep V).Run} (clean : CleanRun r)
     {T b₀ b₁ : Time} (hout : OutagePolicy r T b₀ b₁) (hn : 0 < (Model.pubOf r.1).n)
     (pre : ACServiceBefore r b₀) {σ : Nat} {a P : Node}
     (kernel : PrefixKernel r b₀) (origin : OriginBy r b₀ σ P) (below : RunExtends r a P)
@@ -114,7 +112,7 @@ theorem outage_pre_stop_row_above {r : (epbsSystem ep V).Run}
     obtain ⟨B, ⟨B₀, hB₀, rfl⟩, -, hBr, -⟩ := (Confirmation.deepest_spec hconf).1.1
     exact runExtends_of_honestCut hv hHi'
       ((rawFrame_wellFormed r y i).2.2.2 x ⟨B₀, hB₀, hBr⟩)
-  rcases outage_prefix_gate_result_of_awake clean adm hout hn pre kernel origin below hσm hlog
+  rcases outage_prefix_gate_result_of_awake clean hout hn pre kernel origin below hσm hlog
       rfl rfl hev' hcmpi (fun v hvs => by
         rw [hti]; exact ⟨_, rfl, hjoin', Or.inl ⟨qr, hqr, hqrs.trans hvs.symm⟩⟩)
       (fun B hB P hP => by

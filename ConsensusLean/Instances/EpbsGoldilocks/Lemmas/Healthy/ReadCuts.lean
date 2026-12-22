@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RecordWriter
@@ -774,7 +775,7 @@ private theorem restartTime_le_atCut (y : V) {b : Time} (j : Nat)
 the batch starts after GST. A wake strictly after GST contradicts full participation. -/
 theorem batch_joined_of_healthy {g : Time} {s : Nat} {y : V} {j : Nat}
     (hv : (epbsSystem ep V).Valid r)
-    (healthy : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (healthy : HealthyFor r g)
     (hg : max g 0 ≤ slotStart r s)
     (ready : ReadyRead ep r y (slotStart r s + 6 * r.1.ΔAC))
     (tick : r.2.events[j]? = some (.tick y (slotStart r s + 6 * r.1.ΔAC))) :
@@ -790,7 +791,7 @@ theorem batch_joined_of_healthy {g : Time} {s : Nat} {y : V} {j : Nat}
     by_contra hn
     have hlo := hg.trans (Int.le_sub_one_iff.mpr (lt_of_not_ge hn))
     have hhi : u - 1 ≤ slotStart r s + 6 * r.1.ΔAC := (sub_le_self _ (by decide)).trans htime
-    have awake := healthy.2.1.2 y (u - 1) hlo (hhi.trans ready.2.1)
+    have awake := healthy.awake y (u - 1) hlo (hhi.trans ready.2.1)
       (fun hf => ready.2.2.1 (r.2.point.faultyAt_mono hhi hf))
     change r.1.awake y (u - 1) = true at awake
     rw [asleep] at awake

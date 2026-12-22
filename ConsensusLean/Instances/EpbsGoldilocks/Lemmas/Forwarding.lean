@@ -127,6 +127,10 @@ end Publish
 
 variable {n : Nat}
 
+/-- A forwarding candidate carries the queued objects. -/
+theorem forwardCandidate_carried (f : Forward n) : (forwardCandidate f).2 = f.2.2 := by
+  obtain ⟨t, _ | m, cs⟩ := f <;> rfl
+
 /-- A forwarding candidate carries a wrapper body. -/
 theorem forwardCandidate_msg (f : Forward n) :
     ∃ t, (forwardCandidate f).1 = .data (.forward t) ∨

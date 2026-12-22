@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastSleepy
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Lemmas.Model.Laws
@@ -60,7 +61,7 @@ open Goldilocks in
 /-- **The cast store at a Sleepy cast is on the line of a block compatible with every earlier
 event**: fewer than an FG quorum are faulty at the horizon, and every honest FG row of the cast
 store above height `0` names a block comparable with the block (`released_row_comparable`). -/
-private theorem castStore_line (hrun : SleepyRun r) {v : V} {j : Nat}
+private theorem castStore_line (hrun : RunSleepy r) {v : V} {j : Nat}
     (hjl : j < r.2.events.length) (hvh : r.2.point.HonestAt v (r.2.cutTime (j + 1)))
     {st : Goldilocks.Store (Family.params (Reads.atCut r v (j + 1))).toParams
       (Header (Fintype.card V))}
@@ -74,7 +75,7 @@ private theorem castStore_line (hrun : SleepyRun r) {v : V} {j : Nat}
         (Family.params (Reads.atCut r v (j + 1))).toParams.fg.q ∧
       ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload, r.2.point.HonestAt (r.2.key a.val) r.2.horizon →
         0 < a.h → ∀ E ∈ st.tree, E.root = a.T → st.Anc E X ∨ st.Anc X E := by
-  have hv := hrun.1.1
+  have hv := hrun.clean.1
   have hcut1 : HonestCut r v (j + 1) := ⟨hjl, hvh⟩
   have hR1 := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v (j + 1))).1
   have hinj1 : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root)
@@ -82,7 +83,7 @@ private theorem castStore_line (hrun : SleepyRun r) {v : V} {j : Nat}
   have conv : ∀ {Y Z : Beacon (Fintype.card V)}, Y ∈ st.tree → Z ∈ st.tree →
       RunExtends r ⟨Y.root, .pending⟩ ⟨Z.root, .pending⟩ → st.Anc Y Z := by
     intro Y Z hY hZ h
-    have he := extends_store_of_run_valid hv hrun.1.2 hcut1 h ⟨Z, hhi hZ, rfl⟩
+    have he := extends_store_of_run_valid hv hrun.clean.2 hcut1 h ⟨Z, hhi hZ, rfl⟩
     obtain ⟨C, hC, hCr, hYC⟩ := anc_of_extends hinj1 (hhi hY) he
     obtain rfl : C = Z := hinj1 hC (hhi hZ) hCr
     exact hanc Y hY C hZ hYC
@@ -101,7 +102,7 @@ private theorem castStore_line (hrun : SleepyRun r) {v : V} {j : Nat}
     · exact Or.inr (conv hX hE h)
 
 /-- **A cast-frame block compatible with every earlier event has a viable head above it.** -/
-theorem castFrame_viable_above [ep.Stock] (hrun : SleepyRun r) {v : V} {j : Nat}
+theorem castFrame_viable_above [ep.Stock] (hrun : RunSleepy r) {v : V} {j : Nat}
     (hjl : j < r.2.events.length) (hvh : r.2.point.HonestAt v (r.2.cutTime (j + 1)))
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
     {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a)
@@ -121,7 +122,7 @@ theorem castFrame_viable_above [ep.Stock] (hrun : SleepyRun r) {v : V} {j : Nat}
 
 /-- **The parent of a cast-frame block compatible with every earlier event, and with no
 later-slot block above it, is a viable head** (`parent_mem_viableHeads_of_line` at height `0`). -/
-theorem castFrame_parent_viable [ep.Stock] (hrun : SleepyRun r) {v : V} {j : Nat}
+theorem castFrame_parent_viable [ep.Stock] (hrun : RunSleepy r) {v : V} {j : Nat}
     (hjl : j < r.2.events.length) (hvh : r.2.point.HonestAt v (r.2.cutTime (j + 1)))
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v j)
     {a : HeadVote (Fintype.card V)} (ha : q.emittedHead = some a)
@@ -129,7 +130,7 @@ theorem castFrame_parent_viable [ep.Stock] (hrun : SleepyRun r) {v : V} {j : Nat
     (hP : ∀ x, EventWithin r j x → CompatibleNodes r x ⟨X.root, .pending⟩)
     (hgb : RunExtends r ⟨ep.genesisRoot, .pending⟩ ⟨X.root, .pending⟩) :
     ∀ R ∈ q.frame.tree, X.parent = some R.root → R ∈ q.frame.viableHeads := by
-  have hv := hrun.1.1
+  have hv := hrun.clean.1
   obtain ⟨st, hr, -, hf, -, hhi, -, hanc, -⟩ := Family.castStore_in_cut hq ha
   have hslot := cast_frame_slot_le hv hq ha
   rw [hf] at hX hslot ⊢
@@ -205,7 +206,7 @@ proposer's. The proposer's blocks above the caster's finalized tip reach the cas
 before the deadline (`ACServiceBefore.relay`; the caster has not restarted since the previous
 slot), and honest FG targets are anchored below agreeing events (`released_target_anchored`,
 `EventSafety`), so `ProtocolBlocks.isViable_of_relay_targets` applies without FG safety. -/
-theorem deadline_sharedViable_sleepy [ep.Stock] (hrun : SleepyRun r)
+theorem deadline_sharedViable_sleepy [ep.Stock] (hrun : RunSleepy r)
     (hsvc : ACServiceBefore r r.2.horizon)
     (hsafe : ∀ i x y, i ≤ r.2.events.length →
       EventWithin r i x → EventWithin r i y → CompatibleNodes r x y)
@@ -219,8 +220,8 @@ theorem deadline_sharedViable_sleepy [ep.Stock] (hrun : SleepyRun r)
     ∀ X ∈ p.frame.tree, X ∈ q.frame.viableHeads → X ∈ p.frame.viableHeads := by
   classical
   intro X hXp hXq
-  have hv := hrun.1.1
-  have hnc := hrun.1.2
+  have hv := hrun.clean.1
+  have hnc := hrun.clean.2
   have hΔ := r.1.ΔAC_pos
   have hlaws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   have hcoh : Coherent (HonestBlocks r) := FGProjection.RunCuts.held_coherent r hv hnc
@@ -302,8 +303,8 @@ theorem deadline_sharedViable_sleepy [ep.Stock] (hrun : SleepyRun r)
       rcases hx₂ with rfl | hx₂
       · exact Or.inr (runExtends_trans h₂ (hgen E₁ hE₁))
       rcases hsafe (j + 1) x₁ x₂ hjl hx₁ hx₂ with h12 | h21
-      · exact run_extends_total hrun.1 (runExtends_trans h₁ h12) h₂
-      · exact run_extends_total hrun.1 h₁ (runExtends_trans h₂ h21)
+      · exact run_extends_total hrun.clean (runExtends_trans h₁ h12) h₂
+      · exact run_extends_total hrun.clean h₁ (runExtends_trans h₂ h21)
     rcases hrun_cmp with h | h
     · exact Or.inl (honest_anc_of_run hv hnc hH₁ hH₂ h)
     · exact Or.inr (honest_anc_of_run hv hnc hH₂ hH₁ h)
@@ -356,7 +357,7 @@ open Goldilocks in
 honest FG row of the proposer's store names a block below an agreeing event (or genesis), as is
 the anchored finalized tip, so all are compatible with it, and
 `ProtocolBlocks.mem_viableTree_of_line` applies at height `0`. -/
-theorem proposal_finalized_viableTree_sleepy [ep.Stock] (hrun : SleepyRun r)
+theorem proposal_finalized_viableTree_sleepy [ep.Stock] (hrun : RunSleepy r)
     (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length →
       EventWithin r i x → EventWithin r i y → CompatibleNodes r x y)
@@ -366,8 +367,8 @@ theorem proposal_finalized_viableTree_sleepy [ep.Stock] (hrun : SleepyRun r)
     let Φ := eraseFrame L.node.fg.toFrame
     Φ.F ∈ Φ.viableTree Φ.tree := by
   intro L Φ
-  have hv := hrun.1.1
-  have hnc := hrun.1.2
+  have hv := hrun.clean.1
+  have hnc := hrun.clean.2
   have hΔ := r.1.ΔAC_pos
   have hlaws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   set v := r.2.key B.proposer with hvdef
@@ -422,8 +423,8 @@ theorem proposal_finalized_viableTree_sleepy [ep.Stock] (hrun : SleepyRun r)
         obtain ⟨w', k', p', hk', hw', hc'⟩ := hx
         exact ⟨w', k', p', by omega, hw', hc'⟩
       rcases hsafe i x x' hil.le hxw hx' with h12 | h21
-      · exact run_extends_total hrun.1 (runExtends_trans hax h12) hFx'
-      · exact run_extends_total hrun.1 hax (runExtends_trans hFx' h21)
+      · exact run_extends_total hrun.clean (runExtends_trans hax h12) hFx'
+      · exact run_extends_total hrun.clean hax (runExtends_trans hFx' h21)
     rcases hcmp with h | h
     · exact Or.inl (ProtocolBlocks.anc_of_anc_universe hr hcoh hsub
         (honest_anc_of_run hv hnc (hsub hE) (hsub hF) h) hF)
@@ -442,7 +443,7 @@ theorem proposal_finalized_viableTree_sleepy [ep.Stock] (hrun : SleepyRun r)
 the proposal's parent, the walk's head, is a viable head of the proposer's frame
 (`proposal_read_walk_parent_viable_of_F` with `proposal_finalized_viableTree_sleepy`), so the
 EMPTY-binding arm holds. -/
-theorem deadline_proposer_tip_sleepy [ep.Stock] (hrun : SleepyRun r) (hfr : AnchoredFrames r)
+theorem deadline_proposer_tip_sleepy [ep.Stock] (hrun : RunSleepy r) (hfr : AnchoredFrames r)
     (hsafe : ∀ i x y, i ≤ r.2.events.length →
       EventWithin r i x → EventWithin r i y → CompatibleNodes r x y)
     {i k : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B) (hk : B.slot = k + 1)
@@ -460,7 +461,7 @@ theorem deadline_proposer_tip_sleepy [ep.Stock] (hrun : SleepyRun r) (hfr : Anch
     change r.2.point.HonestAt _ (4 * r.1.ΔAC * B.slot + r.1.ΔAC)
     rw [← Proposed.evtTime_eq hB]
     exact hhold
-  have hV := proposal_read_walk_parent_viable_of_F hrun.1 hB (by omega)
+  have hV := proposal_read_walk_parent_viable_of_F hrun.clean hB (by omega)
     (proposal_finalized_viableTree_sleepy hrun hfr hsafe hB hhold)
   obtain ⟨-, hframe, -, -, hparent, -⟩ := proposed_read_walk r hk hB hp hpk
   rw [← hk] at hframe hparent
@@ -481,7 +482,7 @@ theorem deadline_proposer_tip_sleepy [ep.Stock] (hrun : SleepyRun r) (hfr : Anch
 
 /-- **A proposal in its deadline cast frame is a viable head there**, when every event before
 the cast is compatible with it. -/
-theorem deadline_proposal_viableHead [ep.Stock] (hrun : SleepyRun r) {i : Nat}
+theorem deadline_proposal_viableHead [ep.Stock] (hrun : RunSleepy r) {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B)
     (hhold : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC))
     {y : V} {j : Nat} {q : Tally (Fintype.card V)} {h : HeadVote (Fintype.card V)}
@@ -489,8 +490,8 @@ theorem deadline_proposal_viableHead [ep.Stock] (hrun : SleepyRun r) {i : Nat}
     (hy : r.2.point.HonestAt y q.time) (hmem : B ∈ q.frame.tree)
     (hP : ∀ x, EventWithin r j x → CompatibleNodes r x ⟨B.root, .pending⟩) :
     B ∈ q.frame.viableHeads := by
-  have hv := hrun.1.1
-  have hnc := hrun.1.2
+  have hv := hrun.clean.1
+  have hnc := hrun.clean.2
   have hΔ := r.1.ΔAC_pos
   have hHP : HonestProposal r i B := by
     refine ⟨hB, ?_⟩
@@ -518,7 +519,7 @@ before an honest deadline cast with the proposal (`hP`, the shared early-events 
 membership family). -/
 theorem deadlineViable_sleepy [ep.Stock]
     (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
-    (hP : ∀ (r : (epbsSystem ep V).Run), SleepyRun r →
+    (hP : ∀ (r : (epbsSystem ep V).Run), RunSleepy r →
       ACServiceBefore r r.2.horizon → AnchoredFrames r →
       ∀ {i : Nat} {B : Beacon (Fintype.card V)}, Proposed ep r i B →
       ReadyRead ep r (r.2.key B.proposer) (evtTime r i) →

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowPendingAnchor
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.WarmStatusStep
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowConfDomain
@@ -64,7 +65,7 @@ open Classical in
 unlock comes from a live caster lock below an earlier cast-slot ballot, which extends the target
 (`hcarry`), or from a lock held at the cast's cut, compared with the source through its saved rows
 (`heldSlow_comparable_with_prefloor_castLock`). -/
-private theorem firstClipTarget_heldSlow {g z : Time} {s₀ : Nat} (hh : HealthyRun r g)
+private theorem firstClipTarget_heldSlow {g z : Time} {s₀ : Nat} (hh : RunHealthy r g)
     (hn : NetService r g z) (hg : g ≤ slotStart r s₀) {l : Lock} {n : Nat}
     (hHeld : ∃ v, n ≤ r.2.events.length ∧ r.2.point.HonestAt v (r.2.cutTime n) ∧
       l ∈ (Reads.atCut r v n).node.ac.locks) (hf : l.fast = false) (hwarm : s₀ + ep.k ≤ l.slot)
@@ -82,8 +83,8 @@ private theorem firstClipTarget_heldSlow {g z : Time} {s₀ : Nat} (hh : Healthy
       Extends q.frame old.target l.target ∨ Extends q.frame l.target old.target := by
   intro sp old hold hOld
   obtain ⟨v, hnL, hvL, hl⟩ := hHeld
-  have hv := hh.1.1
-  have hnc := hh.1.2
+  have hv := hh.clean.1
+  have hnc := hh.clean.2
   have hΔ := r.1.ΔAC_pos
   have hj := emittedAt_lt_length hv ha
   obtain ⟨-, -, hslot, -, -, hInj, -⟩ := castState_iff.mp hA
@@ -161,7 +162,7 @@ private theorem firstClipTarget_heldSlow {g z : Time} {s₀ : Nat} (hh : Healthy
 source's target: through the writer's earlier counted ballot, which extends the target by the
 status carry, or through the same-slot written lock. -/
 private theorem retainedTarget_of_olderWriter {g z : Time} {σ n j : Nat}
-    (hh : HealthyRun r g) (hn : NetService r g z) (hzH : z ≤ r.2.horizon)
+    (hh : RunHealthy r g) (hn : NetService r g z) (hzH : z ≤ r.2.horizon)
     (hCH : CommitteeHonestHalf r σ) (hσ1 : 1 ≤ σ) (hgσ : g ≤ slotStart r (σ - 1))
     {l old : Lock} (hl : WrittenAny r σ z l n)
     {a : HeadVote (Fintype.card V)} (ha : EmittedAt r a j) (hjz : evtTime r j ≤ z)
@@ -172,8 +173,8 @@ private theorem retainedTarget_of_olderWriter {g z : Time} {σ n j : Nat}
     (hfast : p.kind = .optimistic → old.fast = true)
     (hcarry : ∀ c k, k < j → EmittedAt r c k → l.slot < c.slot → RunExtends r l.target c.target) :
     NodesComparable r l.target old.target := by
-  have hv := hh.1.1
-  have hnc := hh.1.2
+  have hv := hh.clean.1
+  have hnc := hh.clean.2
   have hnreg : p.kind ≠ .regular := fun hp => by have := hgap hp; omega
   have hσl := hl.2.1
   have hw' : WrittenAny r σ z old (j + 1) :=
@@ -183,7 +184,7 @@ private theorem retainedTarget_of_olderWriter {g z : Time} {σ n j : Nat}
   have hnonneg : (0 : Time) ≤ 4 * r.1.ΔAC := by positivity
   rcases Nat.lt_or_eq_of_le (show l.slot ≤ old.slot by omega) with hs | hs
   · obtain ⟨-, b, k, -, hb, hbs, hExt, -, -⟩ :=
-      writtenAny_counted hv hnc hn hzH hh.2.2 hCH hσ1 hgσ hw'
+      writtenAny_counted hv hnc hn hzH hh.healthy hCH hσ1 hgσ hw'
     have hkj : k < j := by
       by_contra! h
       exact (emittedAt_time_lt hv hb ha (by omega)).not_ge
@@ -204,7 +205,7 @@ open Classical in
 joint induction (`StatusAnchorInputIH`) for the written locks of the warm floor `s₀ + k` by
 `z = ts(N) + 2Δ` whose effective target is the raw target, slow only if held. -/
 theorem statusAnchorInputIH_writtenRetainedHeld {g : Time} {s₀ N M : Nat} {top : Prop}
-    {J : Beacon (Fintype.card V)} (hh : HealthyRun r g)
+    {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
@@ -215,8 +216,8 @@ theorem statusAnchorInputIH_writtenRetainedHeld {g : Time} {s₀ N M : Nat} {top
   intro l n hl hst a j ha hjz hla hab P hP hPr _ hprior _ hSP q hq hqa hTroot aq dq hd
   set z := slotStart r N + 2 * r.1.ΔAC with hzdef
   have hzH : z ≤ r.2.horizon := hb
-  have hv := hh.1.1
-  have hnc := hh.1.2
+  have hv := hh.clean.1
+  have hnc := hh.clean.2
   have hΔ := r.1.ΔAC_pos
   have : Nonempty V := ⟨r.2.key a.signer⟩
   have hnonneg : (0 : Time) ≤ 4 * r.1.ΔAC := by positivity
@@ -241,7 +242,8 @@ theorem statusAnchorInputIH_writtenRetainedHeld {g : Time} {s₀ N M : Nat} {top
     (mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr (Nat.sub_le _ 1)) hnonneg)
   have hg0 : g ≤ slotStart r s₀ := by
     have := le_max_left g 0; linarith
-  have hCH : CommitteeHonestHalf r (s₀ + ep.k) := committeeHonestHalf_of_healthy_gst hv hh.2.2 hgσ
+  have hCH : CommitteeHonestHalf r (s₀ + ep.k) := committeeHonestHalf_of_healthy_gst hv hh.healthy
+    hgσ
   have hσl := hlW.2.1
   have hj := emittedAt_lt_length hv ha
   have hmono := ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono

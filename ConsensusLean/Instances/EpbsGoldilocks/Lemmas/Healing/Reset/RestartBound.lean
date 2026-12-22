@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
@@ -22,7 +23,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
 /-- **A node's restart time is at most GST under Healthy.** -/
 theorem restartTime_le_gst {g : Time} (hv : (epbsSystem ep V).Valid r)
-    (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (hH : HealthyFor r g)
     (v : V) (i : Nat) :
     (Reads.atCut r v i).node.ac.restartTime ≤ ((max g 0 : Time) : WithBot Time) := by
   change (r.2.stateBefore i v).st.node.ac.restartTime ≤ _

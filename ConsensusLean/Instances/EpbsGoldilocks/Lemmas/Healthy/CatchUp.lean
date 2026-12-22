@@ -18,22 +18,22 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 
 /-- **An honest reader under Healthy has been awake since the healthy start.** -/
 theorem awake_since_of_healthy {g : Time}
-    (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (haw : ∀ v t, max g 0 ≤ t → t ≤ r.2.horizon → r.2.point.HonestAt v t → r.1.awake v t = true)
     {v : V} {u : Time} (h : HonestRead r v u) :
     ((epbsSystem ep V).pt r).AwakeOnClosed v (max g 0) u := by
   intro w hw hwu
-  refine hH.2.1.2 v w hw (hwu.trans h.2.1) ?_
+  refine haw v w hw (hwu.trans h.2.1) ?_
   intro hf
   exact h.2.2.1 (((epbsSystem ep V).pt r).faultyAt_mono hwu hf)
 
 /-- **An honest reader under Healthy is ready once the catch-up has elapsed since the healthy
 start.** -/
 theorem readyRead_of_healthy {g : Time}
-    (hH : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
+    (haw : ∀ v t, max g 0 ≤ t → t ≤ r.2.horizon → r.2.point.HonestAt v t → r.1.awake v t = true)
     {v : V} {u : Time} (h : HonestRead r v u)
     (hu : max g 0 + (epbsSystem ep V).cDur (epbsContract ep) r + 1 ≤ u) :
     ReadyRead ep r v u := by
-  refine ⟨h.1, h.2.1, h.2.2.1, fun w hw hwu => awake_since_of_healthy hH h w ?_ hwu⟩
+  refine ⟨h.1, h.2.1, h.2.2.1, fun w hw hwu => awake_since_of_healthy haw h w ?_ hwu⟩
   have hgu : g ≤ u - (epbsSystem ep V).cDur (epbsContract ep) r - 1 := by
     rw [sub_sub, le_sub_iff_add_le, ← add_assoc]
     exact (add_le_add (add_le_add (le_max_left g 0) le_rfl) le_rfl).trans hu
@@ -47,9 +47,10 @@ theorem catchUp_of_alignedStart {s : Nat} (hA : AlignedStart ep r s) {v : V} {u 
     ((epbsSystem ep V).pt r).AwakeOnClosed v (max (4 * r.1.ΔAC * s - r.1.ΔAC) 0) u ∧
       (4 * r.1.ΔAC * s + 19 * r.1.ΔAC + 1 ≤ u → ReadyRead ep r v u) := by
   obtain ⟨⟨g, hg, hH⟩, -⟩ := hA
+  have haw := hH.2.1.2
   have hle : max g 0 ≤ max (4 * r.1.ΔAC * s - r.1.ΔAC) 0 := max_le_max hg le_rfl
-  refine ⟨fun w hw hwu => awake_since_of_healthy hH h w (hle.trans hw) hwu, fun hu => ?_⟩
-  refine readyRead_of_healthy hH h ?_
+  refine ⟨fun w hw hwu => awake_since_of_healthy haw h w (hle.trans hw) hwu, fun hu => ?_⟩
+  refine readyRead_of_healthy haw h ?_
   have hc : (epbsSystem ep V).cDur (epbsContract ep) r = 19 * r.1.ΔAC := rfl
   have hΔ := r.1.ΔAC_pos
   have hs : (0 : Time) ≤ 4 * r.1.ΔAC * s :=
