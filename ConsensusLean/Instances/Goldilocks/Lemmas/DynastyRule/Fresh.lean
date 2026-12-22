@@ -134,8 +134,8 @@ theorem TraceLink.freshFinal {N : Host F (pubOf E)} {rho : Run F E} {hn : N.P.n 
 
 /-- **What a healthy proof shows about final liveness**, for a final latency of `l` delays: every
 query `q` from `heal` on has a window of two blocks `A` and `B` of a kind `good` (the proposals of
-honest nodes), `B` three heights above `A` and within the timeout, and `A` is on the finalized chain
-of every reader that is ready `l` delays after the query. -/
+honest nodes), `B` three heights above `A` and within the timeout. `A` comes six delays before the
+deadline `q + l`, and is on the finalized chain of every reader that is ready then. -/
 def FinalWindows (c : Time) (N : Host F (pubOf E)) (rho : Run F E) (heal : Time) (l : Nat)
     (good : N.A.Blk → Prop) : Prop :=
   ∀ q, heal ≤ q → q + delays rho l ≤ rho.horizon →
@@ -144,17 +144,42 @@ def FinalWindows (c : Time) (N : Host F (pubOf E)) (rho : Run F E) (heal : Time)
       ∃ B ∈ (nodeAt N rho u k).fg.tree, good A ∧ good B ∧
       (nodeAt N rho u k).fg.Anc A B ∧ A.slot ≤ B.slot ∧ B.slot ≤ A.slot + N.P.fg.δt ∧
       ((nodeAt N rho u k).fg.σ A.root).h + 3 ≤ ((nodeAt N rho u k).fg.σ B.root).h ∧
-      q < N.P.slotTime A.slot ∧ N.P.slotTime B.slot + E.ΔAC ≤ q + delays rho l ∧
+      q < N.P.slotTime A.slot ∧ N.P.slotTime A.slot + 6 * E.ΔAC ≤ q + delays rho l ∧
+      N.P.slotTime B.slot + E.ΔAC ≤ q + delays rho l ∧
       ∀ v, rho.point.Ready c v (q + delays rho l) →
         ((nodeAt N rho u k).fg.σ A.root).chain <+:
           finalChain (nodeAt N rho v ((reads rho).endCut (q + delays rho l)))
 
-/-- **What a healthy proof shows about proposals**: good blocks after `heal` are on one chain. -/
+theorem finalWindows_iff {c : Time} {N : Host F (pubOf E)} {rho : Run F E} {heal : Time} {l : Nat}
+    {good : N.A.Blk → Prop} : FinalWindows c N rho heal l good ↔
+    ∀ q, heal ≤ q → q + delays rho l ≤ rho.horizon →
+      (∃ v, rho.point.Ready c v (q + delays rho l)) →
+      ∃ u k, HonestCut rho u k ∧ ∃ A ∈ (nodeAt N rho u k).fg.tree,
+        ∃ B ∈ (nodeAt N rho u k).fg.tree, good A ∧ good B ∧
+        (nodeAt N rho u k).fg.Anc A B ∧ A.slot ≤ B.slot ∧ B.slot ≤ A.slot + N.P.fg.δt ∧
+        ((nodeAt N rho u k).fg.σ A.root).h + 3 ≤ ((nodeAt N rho u k).fg.σ B.root).h ∧
+        q < N.P.slotTime A.slot ∧ N.P.slotTime A.slot + 6 * E.ΔAC ≤ q + delays rho l ∧
+        N.P.slotTime B.slot + E.ΔAC ≤ q + delays rho l ∧
+        ∀ v, rho.point.Ready c v (q + delays rho l) →
+          ((nodeAt N rho u k).fg.σ A.root).chain <+:
+            finalChain (nodeAt N rho v ((reads rho).endCut (q + delays rho l))) := Iff.rfl
+
+/-- **What a healthy proof shows about proposals**: good blocks after `heal` are on one chain,
+except in the last six delays of the run. -/
 def Chained (N : Host F (pubOf E)) (rho : Run F E) (heal : Time) (good : N.A.Blk → Prop) : Prop :=
   ∀ u k X u' k' Y, HonestCut rho u k → HonestCut rho u' k' →
     X ∈ (nodeAt N rho u k).fg.tree → Y ∈ (nodeAt N rho u' k').fg.tree → good X → good Y →
     heal ≤ N.P.slotTime X.slot → X.slot < Y.slot →
+      N.P.slotTime Y.slot + 6 * E.ΔAC ≤ rho.horizon →
       ((nodeAt N rho u k).fg.σ X.root).chain <+: ((nodeAt N rho u' k').fg.σ Y.root).chain
+
+theorem chained_iff {N : Host F (pubOf E)} {rho : Run F E} {heal : Time} {good : N.A.Blk → Prop} :
+    Chained N rho heal good ↔
+    ∀ u k X u' k' Y, HonestCut rho u k → HonestCut rho u' k' →
+      X ∈ (nodeAt N rho u k).fg.tree → Y ∈ (nodeAt N rho u' k').fg.tree → good X → good Y →
+      heal ≤ N.P.slotTime X.slot → X.slot < Y.slot →
+        N.P.slotTime Y.slot + 6 * E.ΔAC ≤ rho.horizon →
+        ((nodeAt N rho u k).fg.σ X.root).chain <+: ((nodeAt N rho u' k').fg.σ Y.root).chain := Iff.rfl
 
 /-- **`FinalAnchors` from windows and chaining.** The window of the query time `t` gives `A` and
 `B`. A query made `l + 1` delays before the reader's time gives a finalized good block above `B`. -/
@@ -163,7 +188,8 @@ theorem TraceLink.finalAnchors {N : Host F (pubOf E)} {rho : Run F E} {hn : N.P.
     (L : TraceLink N rho hn tr H U cut) {c heal : Time} {l : Nat}
     (hl : 1 ≤ l) (hv : rho.ExecutionValid) (h0 : 0 ≤ heal)
     (ready : ∀ v t, heal ≤ t → t ≤ rho.horizon → rho.point.HonestAt v t → rho.point.Ready c v t)
-    {good : N.A.Blk → Prop} (chained : Chained N rho heal good)
+    {good : N.A.Blk → Prop}
+    (chained : heal + delays rho l ≤ rho.horizon → Chained N rho heal good)
     (window : FinalWindows c N rho heal l good) :
     FinalAnchors c N rho heal (l - 1) (l + 1) := by
   intro v j t hj hr ht hle
@@ -183,10 +209,10 @@ theorem TraceLink.finalAnchors {N : Host F (pubOf E)} {rho : Run F E} {hn : N.P.
     fun hs hf => hr.1 (rho.faultyAt_mono hs hf)
   have rd : ∀ {s}, heal ≤ s → s ≤ rho.cutTime j → rho.point.Ready c v s :=
     fun h1 h2 => ready v _ h1 (h2.trans hh) (honest h2)
-  obtain ⟨u, k, hu, A, hA, B, hB, gA, gB, hAB, hAs, hsl, hadv, hqA, hqB, -⟩ :=
+  obtain ⟨u, k, hu, A, hA, B, hB, gA, gB, hAB, hAs, hsl, hadv, hqA, -, hqB, -⟩ :=
     window t ht (by linarith) ⟨v, rd (by linarith) (by linarith)⟩
   -- the later query, one delay early, so that its read is before the cut `j`
-  obtain ⟨u', k', hu', A', hA', -, -, gA', -, -, -, -, -, hqA', -, hread⟩ :=
+  obtain ⟨u', k', hu', A', hA', -, -, gA', -, -, -, -, -, hqA', hA6, -, hread⟩ :=
     window (rho.cutTime j - delays rho l - E.ΔAC) (by linarith) (by linarith)
       ⟨v, rd (by linarith) (by linarith)⟩
   have mono := N.P.slotTime_strictMono
@@ -207,8 +233,8 @@ theorem TraceLink.finalAnchors {N : Host F (pubOf E)} {rho : Run F E} {hn : N.P.
     have h3 : rho.cutTime j ≤ _ := ((sysOf_laws _ _ V).trace ⟨E, rho⟩ hv).cutTime_mono j _ h.le h1
     have h4 := h3.trans h2
     linarith
-  exact (chained u k B u' k' A' hu hu' hB hA' gB gA'
-    (ht.trans (hqA.le.trans (mono.monotone hAs))) hlt).trans
+  exact (chained (by linarith) u k B u' k' A' hu hu' hB hA' gB gA'
+    (ht.trans (hqA.le.trans (mono.monotone hAs))) hlt (by linarith)).trans
     ((hread v (rd (by linarith) (by linarith))).trans (L.grows hv hcut ⟨hj, hr.1⟩))
 
 /-- **`SetCorrect.effective` from windows and chaining**, at the public deadline of dynasties, on a
@@ -221,7 +247,8 @@ theorem TraceLink.effective {K : Advert} {L' : Leaders F} {N : Host F (pubOf E)}
     (hheal : readyFrom K rho gst ≤ healFrom K rho .final i gst)
     (service : HealthyService L' K rho gst) (hF : FaultsBelow K dynasty N rho)
     (final : FinalFacts K dynasty N rho) (head : HeadFacts N rho) {good : N.A.Blk → Prop}
-    (chained : Chained N rho (healFrom K rho .final i gst) good)
+    (chained : healFrom K rho .final i gst + delays rho (K.params.latency .final i) ≤ rho.horizon →
+      Chained N rho (healFrom K rho .final i gst) good)
     (window : FinalWindows (delays rho K.params.catchUp) N rho (healFrom K rho .final i gst)
       (K.params.latency .final i) good) {u : V} {k : Nat} {v : V} {j : Nat}
     (hu : HonestCut rho u k) (hj : j ≤ rho.events.length)
