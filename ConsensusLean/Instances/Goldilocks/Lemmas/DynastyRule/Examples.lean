@@ -69,9 +69,9 @@ variable {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V] [Decid
   {E : Env V} {L : Leaders F} {K : Advert} {N : Host F (pubOf E)} {rho : Run F E}
 
 private theorem service_of_awake {X : Finset V} {κ : Time} (R : AwakeRun L K rho X κ)
-    (hΔ : 1 < E.ΔAC) (hΔF : 1 < E.ΔFG) (hfg : E.ΔFG ≤ delays rho K.params.fgDelay) :
-    HealthyService L K rho 0 :=
-  ⟨R.eager.psync le_rfl hΔ hΔF, fun v t _ _ _ => R.awake v t, hfg, R.committee _ _⟩
+    (hΔ : 1 < E.ΔAC) : HealthyService L K rho 0 :=
+  ⟨R.eager.psync le_rfl hΔ, fun v t _ _ _ => R.awake v t, R.eager.slowWithin le_rfl hΔ,
+    R.committee _ _⟩
 
 private theorem noFaultyQuorum_of_below {M : Mechanism} (hβ : K.params.β = 1 / 3)
     (h : FaultsBelow K M N rho) : NoFaultyQuorum M N rho := by
@@ -173,8 +173,6 @@ private structure Numbers (K : Advert) (E : Env V) : Prop where
   βK : 0 < K.params.βK
   budget : 1 ≤ K.params.budget
   Δ : 1 < E.ΔAC
-  ΔF : 1 < E.ΔFG
-  fg : E.ΔFG ≤ (K.params.fgDelay : Time) * E.ΔAC
   size : 5 ≤ Fintype.card V
 
 private theorem mem_txs_of_requests {n : Nat} {c : List (FGBlock n)} {x : Tx}
@@ -265,7 +263,7 @@ private theorem deposit_run (A : ExampleFacts L K N) (B : Numbers K E) (i : K.Id
       exact_mod_cast small
     have h2 : (5 : ℚ) ≤ weightIn rho H Finset.univ := by exact_mod_cast B.size.trans total
     linarith
-  have service := service_of_awake R B.Δ B.ΔF B.fg
+  have service := service_of_awake R B.Δ
   have led := R.led i (readyFrom K rho 0) rho.horizon
   have hT₀H : T₀ ≤ rho.horizon := by rw [hhor]; linarith
   have hTr : T ≤ rho.horizon := by rw [hhor]; exact hTH
@@ -390,13 +388,13 @@ private theorem exit_run (A : ExampleFacts L K N) (B : Numbers K E) (i : K.Idx) 
   have hκh : T₀ + 1 ≤ rho.horizon := by linarith
   have bound : FaultsBelow K dynasty N rho :=
     faultsBelow_of_massExit (X := X) B.catchUp (by rw [B.β]; norm_num) B.βK R.valid R.clean R.awake
-      (fun r h1 h2 => A.rows r h1 h2 i) A.node R.eager B.Δ B.ΔF B.fg
+      (fun r h1 h2 => A.rows r h1 h2 i) A.node R.eager B.Δ
       (fun h => hq (by rw [h]; exact Finset.mem_univ q)) R.faulty (Int.lt_add_one_iff.2 le_rfl) hκh
       (R.led_until _ i _ _) submitted fun v k c hk hc y hy => by
         obtain ⟨w, t, h⟩ := A.sent rho R.valid R.causal R.relay v k c hk hc y
           (mem_txs_of_requests hy)
         exact onlyx w t y h
-  have service := service_of_awake R B.Δ B.ΔF B.fg
+  have service := service_of_awake R B.Δ
   have led := R.led i (readyFrom K rho 0) rho.horizon
   have hT₀H : T₀ ≤ rho.horizon := by linarith
   obtain ⟨k, hk, hkt, hreq, happ⟩ := applied B.catchUp R.awake rows facts service bound led hT₀H
@@ -468,16 +466,13 @@ theorem changesOccur_of {O : OutputSchema} {F : ProtocolFamily O} {L : Leaders F
     {N : ∀ pub : Public, 1 ≤ pub.n → Host F pub} {V : Type} [Fintype V] [DecidableEq V]
     (hn : 1 ≤ Fintype.card V) (hc : 1 ≤ K.params.catchUp) (hb : 1 ≤ K.params.budget)
     (hK : K.params.OptimalFaultTolerance) (h5 : 5 ≤ Fintype.card V)
-    (A : ∀ E : Env V, (∀ v t, E.awake v t = true) → 1 < E.ΔAC → 1 < E.ΔFG →
+    (A : ∀ E : Env V, (∀ v t, E.awake v t = true) → 1 < E.ΔAC →
       ExampleFacts L K (N (pubOf E) hn)) : ChangesOccur L K dynasty (deadline K) N V hn := by
   obtain ⟨i⟩ := K.idx_nonempty
-  let E : Env V := ⟨2, by norm_num, 2, by norm_num, fun _ _ => true⟩
+  let E : Env V := ⟨2, by norm_num, fun _ _ => true⟩
   have h12 : (1 : Time) < 2 := by decide
-  have B : Numbers K E := ⟨hc, hK.β_eq, by rw [hK.βK_eq]; norm_num, hb, h12, h12, by
-    have : (1 : Time) ≤ (K.params.fgDelay : Time) := by exact_mod_cast K.params.fgDelay.pos
-    change (2 : Time) ≤ (K.params.fgDelay : Time) * 2
-    linarith, h5⟩
-  have A' := A E (fun _ _ => rfl) h12 h12
+  have B : Numbers K E := ⟨hc, hK.β_eq, by rw [hK.βK_eq]; norm_num, hb, h12, h5⟩
+  have A' := A E (fun _ _ => rfl) h12
   obtain ⟨rho, hv, hx, hd, hs, hq, hu, T, b₀, b₁, ho, hT⟩ := deposit_run A' B i
   obtain ⟨rho', v, j, hv', hx', he, hh, hf, hl, hfa, hheal, hbig⟩ := exit_run A' B i
   exact ⟨⟨E, rho, hv, hx, hd⟩, ⟨E, rho', hv', hx', he⟩, ⟨E, rho, hv, hx, ⟨hs, fun _ => hq⟩, hu⟩,

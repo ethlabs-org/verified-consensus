@@ -149,8 +149,8 @@ theorem faultsBelow_of_massExit (hc : 1 ≤ K.params.catchUp)
     (hnc : ¬ rho.HashCollision) (awake : ∀ v t, E.awake v t = true) {i : K.Idx}
     (rows : ∀ rho : Run F E, rho.ExecutionValid → ¬ rho.HashCollision → HealthyRows L K N rho i 0)
     (facts : ∀ rho : Run F E, rho.ExecutionValid → ¬ rho.HashCollision → NodeFacts K N rho)
-    (eager : rho.log.EagerFrom rho.point 0) (hΔ : 1 < E.ΔAC) (hΔF : 1 < E.ΔFG)
-    (hfg : E.ΔFG ≤ delays rho K.params.fgDelay) {X : Finset V} (hX : X ≠ Finset.univ) {κ : Time}
+    (eager : rho.log.EagerFrom rho.point 0) (hΔ : 1 < E.ΔAC)
+    {X : Finset V} (hX : X ≠ Finset.univ) {κ : Time}
     (faulty : ∀ t, rho.faultyAt t = if κ ≤ t then X else ∅) (hκ : appliedBy K E i < κ)
     (hκh : κ ≤ rho.horizon)
     (led : LedOn L K (rho.truncate (κ - 1)) .final i (readyFrom K (rho.truncate (κ - 1)) 0)
@@ -193,8 +193,9 @@ theorem faultsBelow_of_massExit (hc : 1 ≤ K.params.catchUp)
     exact hX (Finset.eq_univ_of_forall h)
   have facts' := facts rho' hv' hnc'
   have service' : HealthyService L K rho' 0 := by
-    refine ⟨(Model.Run.truncate_eagerFrom hv hb eager).psync le_rfl hΔ hΔF,
-      fun v t _ _ _ => awake v t, hfg, fun t _ _ hC => ?_⟩
+    have eager' := Model.Run.truncate_eagerFrom hv hb eager
+    refine ⟨eager'.psync le_rfl hΔ, fun v t _ _ _ => awake v t, eager'.slowWithin le_rfl hΔ,
+      fun t _ _ hC => ?_⟩
     have e : rho'.point.faultyAt rho'.horizon = ∅ := by
       change rho'.faultyAt _ = _
       rw [efaulty, ehor, none' _ le_rfl]

@@ -8,43 +8,35 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
-/-! # Goldilocks Obligations: the protocol FG delay of a healthy run
+/-! # Goldilocks Obligations: the attestation delay of a healthy run
 
-`protoFGDelay_pos` and `protoFGDelay_delivery_of_fgDelay`: the
-FG delay bound of `K S A` (a conjunct of its healthy regime) bounds the engine FG delay by the
-contract's bound (`ΔFG ≤ (4·fgSlots − 6)·ΔAC`), so the protocol FG delay
-`Δ_F,p = protoFGDelay (pubOf E)` satisfies `6Δ_p + Δ_F,p ≤ 4Δ_p·fgSlots`
-(`fgDelay_bound_iff`). No order between `Δ` and `Δ_F` is used. -/
+The healthy regime of a contract `K` delivers slow messages, for Goldilocks the FG attestations,
+within `slowDur K E`. For the contract `K S A` this is `(4·fgSlots − 6)·ΔAC`, so with the six delays
+of a round before them the attestations take at most `fgSlots` slots (`slowDur_delivery`). -/
 
 namespace Consensus.Goldilocks.Obligations
-open AsChainShape Simulation
 
-open Shape Blocks
+open AsChainShape Blocks
 
-variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
+variable {V : Type}
 
-/-- The protocol FG delay is positive. -/
-theorem protoFGDelay_pos (pub : Model.Public) : 0 < protoFGDelay pub := by
-  rw [protoFGDelay_eq]
-  exact pub.ΔFG_pos
+/-- The time within which slow messages arrive in the healthy regime of `K`. -/
+abbrev slowDur (K : Contract ProgressReq) (E : Env V) : Time :=
+  (K.params.slowDelay : Time) * E.ΔAC
 
-/-- **The FG transport under the FG delay bound of `K S A`** (a conjunct of its healthy regime):
-the engine FG delay is within the contract's bound, `ΔFG ≤ (4·fgSlots − 6)·ΔAC`, so the protocol
-delays satisfy `6Δ_p + Δ_F,p ≤ 4Δ_p·fgSlots` (`fgDelay_bound_iff`), with
-`Δ_F,p = protoFGDelay (pubOf E)`. -/
-theorem protoFGDelay_delivery_of_fgDelay (run : (Sys (goldilocks S) V).Run)
-    (hn : 1 ≤ Fintype.card V)
-    (hfg : ((Sys (goldilocks S) V).pt run).env.ΔFG ≤
-      ((K S A).params.fgDelay : Time) *
-        ((Sys (goldilocks S) V).pt run).env.ΔAC) :
-    6 * (S.params (Model.pubOf run.1) hn).Δ +
-        protoFGDelay (Model.pubOf run.1) ≤
-      4 * (S.params (Model.pubOf run.1) hn).Δ *
-        (A.fgSlots : Time) := by
-  have h := hfg
-  change run.1.ΔFG ≤ ((A.fgDelay : ℕ+) : Time) * run.1.ΔAC at h
-  rw [protoFGDelay_eq]
-  exact (fgDelay_bound_iff A run.1.ΔAC run.1.ΔFG).1 h
+theorem slowDur_pos (K : Contract ProgressReq) (E : Env V) : 0 < slowDur K E :=
+  mul_pos (by exact_mod_cast K.params.slowDelay.pos) E.ΔAC_pos
+
+/-- **The attestation delay of `K S A` in slots**: `6Δ + slowDur ≤ 4Δ·fgSlots`. -/
+theorem slowDur_delivery {S : Setup} (A : ContractAssumptions S) (E : Env V) :
+    6 * E.ΔAC + slowDur (K S A) E ≤ 4 * E.ΔAC * (A.fgSlots : Time) := by
+  have h : ((A.fgDelay : Nat) : Time) + 6 = 4 * (A.fgSlots : Time) := by
+    have : (A.fgDelay : Nat) + 6 = 4 * A.fgSlots := by
+      rw [A.fgDelay_val]; have := A.two_le_fgSlots; omega
+    exact_mod_cast this
+  change 6 * E.ΔAC + ((A.fgDelay : Nat) : Time) * E.ΔAC ≤ _
+  rw [show 4 * E.ΔAC * (A.fgSlots : Time) = 4 * (A.fgSlots : Time) * E.ΔAC by ring, ← h]
+  exact le_of_eq (by ring)
 
 end Consensus.Goldilocks.Obligations
 

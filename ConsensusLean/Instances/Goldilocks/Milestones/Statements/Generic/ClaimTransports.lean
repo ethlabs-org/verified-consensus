@@ -105,10 +105,10 @@ service transport, on the honest sets truncated after this exact deadline
 `NoRestartAfter` is required of a finite healthy query. The chosen forwarding delay and
 snapshot must fit this exact deadline; truncation discharges neither. Every `Premises`
 field, including committee counts, remains required; this is not obtained from the
-final-window conclusion. The premises are at release hold `hold` and FG delay `ΔF` (defaults `0`
-and `E.ΔFG`). -/
+final-window conclusion. The premises are at release hold `hold` (default `0`) and FG
+delay `ΔF`. -/
 def DeadlinePremisesSupply (M : RunMap rho payload) (K : Contract ProgressReq) (hold : Time := 0)
-    (ΔF : Time := E.ΔFG) : Prop :=
+    (ΔF : Time) : Prop :=
   rho.ExecutionValid → ¬ rho.HashCollision → ∀ idx gst query,
     HealthyFacts M K gst →
     (Sys F V).prog (shapeProgress F V) K .final idx ((Sys F V).ready K gst ⟨E, rho⟩)
@@ -130,9 +130,9 @@ deadline, since `truncH H b t = H t ∩ {t ≤ b}`, so a reader at `deadline ≤
 honesty, its run and the agreement of the certificates through `t` on `M.honest`, and the window
 ancestry and the conclusion stay over `M.honest`'s honest blocks; ancestry over the truncated honest
 blocks is ancestry over `M.honest`'s, as `honestBlocksAt_truncH_subset` gives. The premises are
-at `C`'s release hold and FG delay `ΔF` (default `E.ΔFG`). -/
+at `C`'s release hold and FG delay `ΔF`. -/
 structure FinalReadTransport (M : RunMap rho payload) {fgHold : Time}
-    (C : ACCorrectLocal A M.signer fgHold) (ΔF : Time := E.ΔFG) : Prop where
+    (C : ACCorrectLocal A M.signer fgHold) (ΔF : Time) : Prop where
   cache : ∀ (βK : ℚ) gst query deadline
     (W : FinalProductionWindow M C.catchUp C.hold query deadline),
     βK ≤ 1 / 2 →
@@ -177,9 +177,9 @@ def ActualReadAccountability (M : RunMap rho payload) (runs : ACRun A M.signer) 
 `healthy_preparation_awake_at`, `healthy_preparation_noRestart_at` and the snapshot/catch-up
 assembly in `healthy_preparation_reset_at`. Committee transport and delay fit remain required;
 the final-query deadline supplier is not this full-horizon assembly. The premises are at release
-hold `hold` and FG delay `ΔF` (defaults `0` and `E.ΔFG`). -/
+hold `hold` and FG delay `ΔF` (default hold `0`). -/
 def PreparationPremisesSupply (M : RunMap rho payload) (K : Contract ProgressReq)
-    (hold : Time := 0) (ΔF : Time := E.ΔFG) : Prop :=
+    (hold : Time := 0) (ΔF : Time) : Prop :=
   rho.ExecutionValid → ¬ rho.HashCollision → ∀ cap idx gst,
   (cap = .available ∨ cap = .stable) →
   HealthyFacts M K gst →
@@ -243,7 +243,7 @@ def OutageServiceSupply (M : RunMap rho payload) (K : Contract ProgressReq)
     {fgHold : Time} (C : ACCorrectLocal A M.signer fgHold) : Prop :=
   rho.ExecutionValid → ¬ rho.HashCollision → ∀ T b₀ b₁,
   (Sys F V).Outage (shapeProgress F V).toExternal K T b₀ b₁ ⟨E, rho⟩ →
-  ACServiceBefore C M.trace M.honest E.ΔFG b₀ ∧ PostStopService M.trace M.honest b₁
+  ACServiceBefore C M.trace M.honest E.ΔAC b₀ ∧ PostStopService M.trace M.honest b₁
 
 /-- OPEN schema representation, not protection. The Goldilocks run map
 (`goldilocksRunMap_resilienceTipTransport`) uses the confirmed alias

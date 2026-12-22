@@ -109,11 +109,12 @@ theorem compiled_healthyFacts (A : ContractAssumptions (withDynasties S))
       (compiledHost (withDynasties S) (pubOf E) hn) rho) :
     Generic.HealthyFacts (goldilocksRunMap (withDynasties S) rho hn hv)
       (Obligations.K (withDynasties S) A) gst := by
-  obtain ⟨sync, awake, fg, com⟩ := service
+  obtain ⟨sync, awake, slow, com⟩ := service
   have hβ : (goldilocksAdvert A).params.β ≤ 1 / 3 :=
     (Obligations.meetsObligations_optimalFaultTolerance (withDynasties S) A).β_eq.le
   have q := compiled_quorumFacts hβ rho hn hv hc bound rho.horizon
-  refine healthyFacts_iff.2 ⟨(Model.sysOf_delivers_iff rho _ _ _).2 sync, awake, fg, ?_,
+  refine healthyFacts_iff.2 ⟨(Model.sysOf_delivers_iff rho _ _).2 sync, awake,
+    (Model.sysOf_slowWithin_iff rho _ _).2 slow, ?_,
     q.faulty, q.pass, q.agree, q.entry⟩
   rw [← selected_eq (shapeLeaders_observes (withDynasties S)) rho] at com
   exact com

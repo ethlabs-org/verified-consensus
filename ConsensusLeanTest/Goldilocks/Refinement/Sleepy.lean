@@ -30,10 +30,10 @@ open AsChainShape Simulation
 open Shape Blocks
 open Consensus.Model (pubOf)
 
-/-- Two validators, always awake and honest, engine `Δ = ΔF = 2` (so protocol `Δ_p = 2`),
+/-- Two validators, always awake and honest, engine `Δ = 2` (so protocol `Δ_p = 2`),
 horizon `H`, no submissions. -/
 def point (H : Time) : EnvPoint (Fin 2) :=
-  ⟨⟨2, by decide, 2, by decide, fun _ _ => true⟩, fun _ => ∅, monotone_const,
+  ⟨⟨2, by decide, fun _ _ => true⟩, fun _ => ∅, monotone_const,
     H, fun _ _ => []⟩
 
 theorem one_le_card : 1 ≤ Fintype.card (Fin 2) := by decide
@@ -108,8 +108,8 @@ theorem sleepy_run (A : ContractAssumptions S) (C : ContractCoefficients) (H : T
     rw [point_readyAt, point_faulty]
     norm_num
   refine ⟨r, rfl, hp, hs, hk, hv, hc,
-    (Model.sysOf_delivers_iff rho _ _ _).mpr
-      (he.psync le_rfl (show (1 : Time) < 2 by decide) (show (1 : Time) < 2 by decide)), hpop, ?_⟩
+    (Model.sysOf_delivers_iff rho _ _).mpr
+      (he.psync le_rfl (show (1 : Time) < 2 by decide)), hpop, ?_⟩
   have hsel : (shapeProgress
       (goldilocks { S with vote := AsChainShape.stock }) (Fin 2)).toExternal.selected
       ((Sys (goldilocks { S with vote := AsChainShape.stock }) (Fin 2)).pt r).env

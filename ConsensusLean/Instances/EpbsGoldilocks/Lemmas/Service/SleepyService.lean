@@ -26,10 +26,9 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 /-- **`ACServiceBefore` from a delivery with deadline `a + Δ − 1` for starts `a ≥ 0`.** -/
 theorem acServiceBefore_of_delivers (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {avail : PayloadId → Time → Prop}
-    (hadm : Relayed r avail) {b : Time} {dl dlF : Time → Time}
-    (hdel : r.2.log.Delivers r.2.point dl dlF b) (hdl : ∀ a, 0 ≤ a → dl a = a + r.1.ΔAC - 1) :
+    (hadm : Relayed r avail) {b : Time} {dl : Time → Time}
+    (hdel : r.2.log.Delivers r.2.point dl b) (hdl : ∀ a, 0 ≤ a → dl a = a + r.1.ΔAC - 1) :
     ACServiceBefore r b where
-  deltaF := r.1.ΔFG_pos
   message := by
     intro x i m hx hsa hτ y j q e ℓ hy hq _ hb hd
     have hne : eventLog r y j ≠ [] := List.ne_nil_of_mem (List.mem_of_getElem? hq)
@@ -60,7 +59,7 @@ theorem regimeService_sleepy : ∀ (r : (epbsSystem ep V).Run), (epbsSystem ep V
     (epbsSystem ep V).Sleepy (epbsProgress ep V).toExternal (epbsContract ep) r →
     ACServiceBefore r r.2.horizon := by
   intro r hv hnc ⟨avail, hadm⟩ hs
-  have hd := (Model.sysOf_delivers_iff (O := epbsSchema) (F := epbsFamily ep) r.2 _ _ _).mp hs.1
+  have hd := (Model.sysOf_delivers_iff (O := epbsSchema) (F := epbsFamily ep) r.2 _ _).mp hs.1
   exact acServiceBefore_of_delivers hv hnc hadm hd fun a ha => by
     change max a 0 + r.1.ΔAC - 1 = a + r.1.ΔAC - 1
     rw [max_eq_left ha]

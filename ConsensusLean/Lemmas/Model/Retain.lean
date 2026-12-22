@@ -402,33 +402,32 @@ theorem releases_time (hv : rho.ExecutionValid) {v : V} {o : (protoOf F E).Objec
   obtain ⟨e, he, -, rfl⟩ := hs.exists_event
   exact hv.in_horizon e (List.mem_of_getElem? he)
 
-/-- **Delivery transfers to the retention at `d ≥ horizon`**, for deadlines at or after their
-start: every node the retained run counts as honest is honest in the full run at every time up to
-the horizon, and sends, receipts and inboxes of kept nodes are unchanged. -/
-theorem retain_delivers (hv : rho.ExecutionValid) (hd : rho.horizon ≤ d) {dl dlF : Time → Time}
-    {cut : Time} (hdl : ∀ a, a ≤ dl a) (h : rho.log.Delivers rho.point dl dlF cut) :
-    (rho.retain d).log.Delivers (rho.retain d).point dl dlF cut := by
+/-- **Arrival transfers to the retention at `d ≥ horizon`**: every node the retained run counts as
+honest is honest in the full run at every time up to the horizon, and sends and receipts of kept
+nodes are unchanged. -/
+theorem retain_arrives (hv : rho.ExecutionValid) (hd : rho.horizon ≤ d)
+    {C : (protoOf F E).Object → Prop} {dl : Time → Time} {cut : Time}
+    (h : rho.log.Arrives rho.point C dl cut) :
+    (rho.retain d).log.Arrives (rho.retain d).point C dl cut := by
   have hF : ∀ v t, t ≤ rho.horizon → v ∉ rho.faultyAt d → v ∉ rho.faultyAt t :=
     fun v t ht hv' hf => hv' (rho.faultyAt_mono (ht.trans hd) hf)
-  have hheld : ∀ w m e, w ∉ rho.faultyAt d →
-      rho.log.Held rho.point w m e → (rho.retain d).log.Held (rho.retain d).point w m e := by
-    rintro w m e hw ⟨t', ht', hsr, hn⟩
-    refine ⟨t', ht', ?_, hn⟩
-    rcases hsr with hs | hr
-    · exact Or.inl ((retain_releases_iff hw).mpr hs)
-    · exact Or.inr ((retain_receives_iff hw).mpr hr)
-  constructor
-  · intro v m t hs hvh hr w a hta hdc hdh hw haw
-    have hs' : rho.releases v m t := (retain_releases_iff hvh).mp hs
-    exact hheld w m _ hw (h.msgs v m t hs' (hF v t (releases_time hv hs').2 hvh) hr w a hta hdc
-      hdh (hF w _ hdh hw) haw)
-  · intro v m t hs hvh hr w a hta hdc hdh hw haw
-    have hs' : rho.releases v m t := (retain_releases_iff hvh).mp hs
-    exact hheld w m _ hw (h.fgAtts v m t hs' (hF v t (releases_time hv hs').2 hvh) hr w a hta hdc
-      hdh (hF w _ hdh hw) haw)
-  · intro u x τ hτ hu hua hx w a hτa hdc hdh hw haw
-    exact h.txs u x τ hτ (hF u τ ((hτa.trans (hdl a)).trans hdh) hu) hua hx w a hτa hdc hdh
-      (hF w _ hdh hw) haw
+  intro v m t hs hvh hr w a hta hdc hdh hw haw
+  have hs' : rho.releases v m t := (retain_releases_iff hvh).mp hs
+  obtain ⟨t', ht', hsr, hn⟩ := h v m t hs' (hF v t (releases_time hv hs').2 hvh) hr w a hta hdc
+    hdh (hF w _ hdh hw) haw
+  exact ⟨t', ht', hsr.imp (retain_releases_iff hw).mpr (retain_receives_iff hw).mpr, hn⟩
+
+/-- **Delivery transfers to the retention at `d ≥ horizon`**, for deadlines at or after their
+start (`retain_arrives`; inboxes of kept nodes are unchanged). -/
+theorem retain_delivers (hv : rho.ExecutionValid) (hd : rho.horizon ≤ d) {dl : Time → Time}
+    {cut : Time} (hdl : ∀ a, a ≤ dl a) (h : rho.log.Delivers rho.point dl cut) :
+    (rho.retain d).log.Delivers (rho.retain d).point dl cut := by
+  have hF : ∀ v t, t ≤ rho.horizon → v ∉ rho.faultyAt d → v ∉ rho.faultyAt t :=
+    fun v t ht hv' hf => hv' (rho.faultyAt_mono (ht.trans hd) hf)
+  refine ⟨retain_arrives hv hd h.msgs, ?_⟩
+  intro u x τ hτ hu hua hx w a hτa hdc hdh hw haw
+  exact h.txs u x τ hτ (hF u τ ((hτa.trans (hdl a)).trans hdh) hu) hua hx w a hτa hdc hdh
+    (hF w _ hdh hw) haw
 
 end Run
 

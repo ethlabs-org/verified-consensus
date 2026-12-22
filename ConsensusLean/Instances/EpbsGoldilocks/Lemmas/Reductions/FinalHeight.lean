@@ -365,7 +365,7 @@ theorem final_height_of_served_targets {g z : Time} (hnet : NetService r g z)
     let σ := (fgBeforeCall r y i p).σ Pr.root
     (∀ v ∈ S, ∃ j row, SignAt r (r.2.key v) j row ∧
       r.2.point.HonestAt (r.2.key v) (evtTime r j) ∧
-      deadline r y i (max (evtTime r j) g) r.1.ΔFG ≤ evtTime r i ∧
+      deadline r y i (max (evtTime r j) g) ((ep.fgDelay : Time) * r.1.ΔAC) ≤ evtTime r i ∧
       row.val = v ∧ row.h = σ.h ∧ row.T = σ.Th ∧ row.timeout = false ∧
       (σ.previousHeightJustified → (σ.hj, σ.J) ∈ σ.pending → row.fin = some (σ.hj, σ.J))) →
     σ.h < ((fgBeforeCall r y i (p+1)).σ B.root).h := by
@@ -446,7 +446,7 @@ theorem final_height_of_drained_targets {g a z v : Time} {u y i p e B Pr}
     (hpayload : ∀ k row, k < i → ProcessAttAt r y k row →
       ((fgBeforeCall r y i p).σ Pr.root).validAtt row →
       row ∈ B.fgPayload ∨ (fgBeforeCall r y i p).OnChain Pr row)
-    (hgv : max g 0 ≤ v) (hv : v + r.1.ΔFG ≤ evtTime r i) :
+    (hgv : max g 0 ≤ v) (hv : v + (ep.fgDelay : Time) * r.1.ΔAC ≤ evtTime r i) :
     let σ := (fgBeforeCall r y i p).σ Pr.root
     (∀ k, r.2.point.HonestAt (r.2.key k) r.2.horizon → ∃ j row,
       SignAt r (r.2.key k) j row ∧ evtTime r j ≤ v ∧
@@ -479,7 +479,9 @@ theorem final_height_of_drained_targets {g a z v : Time} {u y i p e B Pr}
   obtain ⟨j, row, hs, hj, hrow⟩ := hrows k hH
   have hx : r.2.point.HonestAt (r.2.key k) (evtTime r j) := by
     intro h
-    exact hH (r.2.faultyAt_mono (by linarith only [hj, hv, hnet.deltaF, hiz, hz]) h)
+    have hfg : 0 < (ep.fgDelay : Time) * r.1.ΔAC :=
+      mul_pos (by exact_mod_cast ep.fgDelay.pos) r.1.ΔAC_pos
+    exact hH (r.2.faultyAt_mono (by linarith only [hj, hv, hfg, hiz, hz]) h)
   refine ⟨j, row, hs, hx, ?_, hrow⟩
   have hτ : max (evtTime r j) g ≤ v := max_le hj ((le_max_left g 0).trans hgv)
   unfold deadline
@@ -626,7 +628,7 @@ theorem final_step_of_reports {g a z v : Time} {u y i p e B Pr h}
     (hpayload : ∀ k row, k < i → ProcessAttAt r y k row →
       ((fgBeforeCall r y i p).σ Pr.root).validAtt row →
       row ∈ B.fgPayload ∨ (fgBeforeCall r y i p).OnChain Pr row)
-    (hgv : max g 0 ≤ v) (hv : v + r.1.ΔFG ≤ evtTime r i)
+    (hgv : max g 0 ≤ v) (hv : v + (ep.fgDelay : Time) * r.1.ΔAC ≤ evtTime r i)
     (hle : h ≤ ((fgBeforeCall r y i p).σ Pr.root).h) :
     let σ := (fgBeforeCall r y i p).σ Pr.root
     let post := fgBeforeCall r y i (p+1)
@@ -656,7 +658,7 @@ theorem final_step_of_close_reports {g a z v : Time} {K u y i p e B Pr Q}
     (hpayload : ∀ k row, k < i → ProcessAttAt r y k row →
       ((fgBeforeCall r y i p).σ Pr.root).validAtt row →
       row ∈ B.fgPayload ∨ (fgBeforeCall r y i p).OnChain Pr row)
-    (hgv : max g 0 ≤ v) (hv : v + r.1.ΔFG ≤ evtTime r i) :
+    (hgv : max g 0 ≤ v) (hv : v + (ep.fgDelay : Time) * r.1.ΔAC ≤ evtTime r i) :
     let pre := fgBeforeCall r y i p
     let post := fgBeforeCall r y i (p+1)
     let h := (pre.σ Q.root).h
@@ -710,10 +712,11 @@ theorem final_step_of_close_reports {g a z v : Time} {K u y i p e B Pr Q}
 
 /-- The configured FG delay uses the exact time from a zero-gap close to
 the next fixed anchor, including when `fgSlots = 2`. -/
-theorem final_close_served_by_next_anchor {g : Time} {s : Nat} (run : HealthyRun r g) :
-    slotStart r (s+1) + 2 * r.1.ΔAC + r.1.ΔFG ≤ slotStart r (s+ep.fgSlots) := by
-  have hdelay := run.2.2.2.2.1
-  change r.1.ΔFG ≤ ((4 * ep.fgSlots - 6 : Nat) : Time) * r.1.ΔAC at hdelay
+theorem final_close_served_by_next_anchor {s : Nat} :
+    slotStart r (s+1) + 2 * r.1.ΔAC + (ep.fgDelay : Time) * r.1.ΔAC ≤
+      slotStart r (s+ep.fgSlots) := by
+  have hdelay : (ep.fgDelay : Time) * r.1.ΔAC ≤ ((4 * ep.fgSlots - 6 : Nat) : Time) * r.1.ΔAC :=
+    le_rfl
   have hf := ep.two_le_fgSlots
   rw [Int.natCast_sub (by omega : 6 ≤ 4 * ep.fgSlots)] at hdelay
   unfold slotStart
@@ -806,9 +809,10 @@ theorem final_adjacent_step {g a z : Time} {i j p K : Nat} {A B Pr : Beacon (Fin
       mul_nonneg (Int.mul_nonneg (by decide) r.1.ΔAC_pos.le) (Int.natCast_nonneg _)
     exact max_le (by linarith only [hd, hmono, r.1.ΔAC_pos])
       (by linarith only [hzero, hmono, r.1.ΔAC_pos])
-  have hserve : slotStart r (A.slot + 1) + 2 * r.1.ΔAC + r.1.ΔFG ≤ evtTime r j := by
+  have hserve : slotStart r (A.slot + 1) + 2 * r.1.ΔAC + (ep.fgDelay : Time) * r.1.ΔAC ≤
+      evtTime r j := by
     rw [ht, hgap]
-    exact final_close_served_by_next_anchor r run
+    exact final_close_served_by_next_anchor r
   obtain ⟨hs, finish⟩ := final_step_seed_at_cuts r run.1 ha he hcut hPr hAP seed
   exact finish (final_step_of_close_reports r dr run cover he hcut hPr hparent hAP hy
     (ht ▸ hbz) hpayload hτ hserve hs reports)

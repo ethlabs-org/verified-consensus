@@ -34,7 +34,7 @@ def ep3 : EpbsParams where
 abbrev V3 := Fin 3
 
 /-- Validator `0` sleeps until `16`; the faulty validators are always awake. -/
-def env3 : Env V3 := ⟨1, one_pos, 1, one_pos, fun v t => v ≠ 0 || decide (16 ≤ t)⟩
+def env3 : Env V3 := ⟨1, one_pos, fun v t => v ≠ 0 || decide (16 ≤ t)⟩
 
 noncomputable abbrev F3 := epbsFamily ep3
 noncomputable abbrev P3 := protoOf F3 env3

@@ -10,7 +10,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignGap
 (a) `tickRun_finalizes`: the one-validator tick run (`Runs/OneValidator/Premises`) is a healthy
 `GoldilocksRun`, and accepting its slot-`4` block at time `16` finalizes a non-genesis block, block
 `2` or `3`. (a) `sp1_eq_params`, `assumptions_one`: its parameters are those of the setup
-`setupOne` (`k = c = 2`, `δ_t = 6`, population voting) at one validator and `ΔAC = ΔFG = 1`, and
+`setupOne` (`k = c = 2`, `δ_t = 6`, population voting) at one validator and `ΔAC = 1`, and
 that setup meets the headline's `ContractAssumptions`.
 
 Scope: a run of the node with one validator, no faults and no deliveries, not a run of the
@@ -31,8 +31,8 @@ def setupOne : Setup where
   two_le_c := le_rfl
   vote := stock
 
-/-- (a) The run's parameters are `setupOne`'s at one validator and unit delays. -/
-theorem sp1_eq_params : setupOne.params ⟨1, 1, one_pos, 1, one_pos⟩ le_rfl = sp1 := by
+/-- (a) The run's parameters are `setupOne`'s at one validator and unit delay. -/
+theorem sp1_eq_params : setupOne.params ⟨1, 1, one_pos⟩ le_rfl = sp1 := by
   have h : (fun s : Nat => 4 * (1 : Time) * (s : Time)) = fun s : Nat => 4 * (s : Time) := by
     funext s; ring
   simp only [Setup.params, setupOne, sp1, P1, h]

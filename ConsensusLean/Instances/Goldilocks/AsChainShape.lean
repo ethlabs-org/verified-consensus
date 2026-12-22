@@ -365,8 +365,8 @@ def IsAttObj {n : Nat} : Wire n (binding := binding) → Prop
   | .mk (.signed _ .poll) (.data (.att _)) [] => True
   | _ => False
 
-/-- **The FG attestation objects** (`Model.Protocol.isFGAtt`, delivered strictly before the FG
-delay `ΔFG`): a standalone attestation (`IsAttObj`), and an unsigned relay wrapper whose carried
+/-- **The FG attestation objects**, the slow messages of Goldilocks (`Model.Protocol.slow`): a
+standalone attestation (`IsAttObj`), and an unsigned relay wrapper whose carried
 list is nonempty and consists of standalone attestations only. Every other object is delivered
 strictly before `ΔAC`: blocks (with the attestations they carry), votes, `.forward` and
 `.voteForward` wrappers, the empty relay wrapper, and a mixed relay wrapper (attestations relayed
@@ -374,8 +374,7 @@ together with a block or a vote).
 
 Model choice (`docs/decisions.md` §"Network and delivery"): attestations bundled with a block or
 a vote in one relay wrapper are delivered strictly before `ΔAC`, the bound of the bundle; so such
-attestations reach the other nodes strictly before `ΔAC` instead of `ΔFG` (faster than a standalone
-attestation whenever `ΔAC < ΔFG`). -/
+attestations reach the other nodes within the ordinary delay. -/
 def isFGAtt {n : Nat} : Wire n (binding := binding) → Prop
   | .mk .none (.data .relay) cs => cs ≠ [] ∧ ∀ c ∈ cs, IsAttObj (binding := binding) c
   | o => IsAttObj (binding := binding) o
@@ -410,11 +409,9 @@ def rootOf (hs : List (Header Info × Nat)) (h : Header Info) : Option Nat :=
 /-! ## The shape -/
 
 /-- The public parameters of `sp`: the type index of `goldilocksShape`. Only `n` (keys and
-objects) and `ΔAC` (`skeleton`'s grid, overridden by `goldilocksShape`) are read from it; its FG
-delay is set to `sp.Δ` only to fill the field and is read by no definition. The run's FG delay
-is the family's `Public.ΔFG`. -/
+objects) and `ΔAC` (`skeleton`'s grid, overridden by `goldilocksShape`) are read from it. -/
 abbrev _root_.Consensus.Goldilocks.AC.ACParams.pub : Public :=
-  ⟨sp.n, sp.Δ, sp.toParams.hΔ, sp.Δ, sp.toParams.hΔ⟩
+  ⟨sp.n, sp.Δ, sp.toParams.hΔ⟩
 
 /-- A node block of the Goldilocks node. -/
 abbrev Blk := NodeBlock sp.toParams (Payload sp.n)

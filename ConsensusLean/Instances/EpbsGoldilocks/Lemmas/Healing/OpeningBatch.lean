@@ -138,8 +138,7 @@ private theorem drainedAt_le {g aR z T : Time} {u : Nat} (hD : DrainedAt ep r g 
   obtain ⟨q, hq, hqc, hqa⟩ := post_snapshot_event_of_reset hR (resetCut_lt_of_isReset hR)
   refine ⟨h1, h2, h3, ⟨?_, hR, haT, ⟨q, hq, hqc, hqa.trans haT⟩, hcatch,
     fun y k hy hk hkT => hrs y k hy hk (hkT.trans hTz)⟩, h5, hTz.trans h6⟩
-  exact ⟨hnet.deltaF,
-    fun x i m hx hs y j hy hc hjT hd => hnet.message x i m hx hs y j hy hc (hjT.trans hTz) hd,
+  exact ⟨fun x i m hx hs y j hy hc hjT hd => hnet.message x i m hx hs y j hy hc (hjT.trans hTz) hd,
     fun x i B hx hs y j hy hc hjT hd => hnet.block x i B hx hs y j hy hc (hjT.trans hTz) hd,
     fun x i a hx hs y j hy hc hjT hd => hnet.signedRow x i a hx hs y j hy hc (hjT.trans hTz) hd⟩
 

@@ -88,12 +88,12 @@ theorem goldilocks_changesOccur (S : Setup) (A : ContractAssumptions (withDynast
       HealthyRows L (goldilocksAdvert A) (N (pubOf E) hn) rho i 0) →
     ChangesOccur L (goldilocksAdvert A) dynasty (deadline (goldilocksAdvert A)) N V hn)
     fun rows => ?_
-  exact changesOccur_of hn ha.catchUp_pos ha.budget_pos ho h5 fun E haw hΔ hΔF =>
+  exact changesOccur_of hn ha.catchUp_pos ha.budget_pos ho h5 fun E haw hΔ =>
     ⟨fun rho hv hc => compiled_nodeFacts ho.β_eq.le rho hn hv hc, rows E,
       fun m hm => exists_awakeRun (goldilocks (withDynasties S))
         (shapeLeaders_observes (withDynasties S)) ho
         (Obligations.meetsObligations_progressFits (withDynasties S) A)
-        (shapeLeaders_progress (withDynasties S) V) (goldilocksAdvert A).idx_nonempty haw hΔ hΔF hm,
+        (shapeLeaders_progress (withDynasties S) V) (goldilocksAdvert A).idx_nonempty haw hΔ hm,
       fun rho hv hcau hrel v i c h hA => compiled_submitted rho hn hv hcau hrel h hA⟩
 
 end Consensus.Goldilocks.DynastyRule

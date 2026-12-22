@@ -32,7 +32,7 @@ def ep1 : EpbsParams where
 abbrev V1 := Fin 2
 
 /-- Validator `0` is always awake, validator `1` never. -/
-def env1 : Env V1 := ⟨1, one_pos, 1, one_pos, fun v _ => decide (v = 0)⟩
+def env1 : Env V1 := ⟨1, one_pos, fun v _ => decide (v = 0)⟩
 
 noncomputable abbrev F1 := epbsFamily ep1
 noncomputable abbrev P1 := protoOf F1 env1

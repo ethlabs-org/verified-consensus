@@ -130,7 +130,7 @@ def family (proposal vote bad : Bool) : ChainShapeFamily schema Unit := fun pub 
   conflicts := fun _ _ => vote }
 
 /-- One validator, always awake, `Δ = 1`. -/
-def env : Env (Fin 1) := ⟨1, by decide, 1, by decide, fun _ _ => true⟩
+def env : Env (Fin 1) := ⟨1, by decide, fun _ _ => true⟩
 
 /-- The selection: the only key everywhere, except the (disabled) poll role. -/
 def testSel : ShapeRole Unit → Finset (Fin (Fintype.card (Fin 1)))
@@ -181,10 +181,7 @@ theorem refuted_of_empty (F : ChainShapeFamily schema Unit)
       dsimp only [Time] at *; omega
     · exact absurd hwk.2 (by simp [Model.Run.point, env])
   have sync : CommLog.PSync r.point r.log 0 := by
-    refine ⟨?_, ?_, ?_⟩
-    · intro v m t hs _ _ w a hta _ _ _ _
-      rw [Subsingleton.elim w 0, Subsingleton.elim v 0] at *
-      exact held m t a hs hta
+    refine ⟨?_, ?_⟩
     · intro v m t hs _ _ w a hta _ _ _ _
       rw [Subsingleton.elim w 0, Subsingleton.elim v 0] at *
       exact held m t a hs hta
@@ -199,7 +196,7 @@ theorem refuted_of_empty (F : ChainShapeFamily schema Unit)
     exact ⟨trivial, hready c t v⟩
   have hr (d : Time) : r.point.retain d = r.point := rfl
   have hsleepy : (Sys F (Fin 1)).Sleepy (shapeProgress F (Fin 1)).toExternal testK ⟨env, r⟩ := by
-    refine ⟨(Model.sysOf_delivers_iff r _ _ _).mpr sync, ?_, ?_⟩
+    refine ⟨(Model.sysOf_delivers_iff r _ _).mpr sync, ?_, ?_⟩
     · intro t _ _
       change (r.point.retain _).ReadyAbove (1 / 2) _ t
       rw [hr]

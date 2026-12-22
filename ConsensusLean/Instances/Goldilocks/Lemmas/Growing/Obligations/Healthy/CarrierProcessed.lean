@@ -40,7 +40,7 @@ private theorem publication_held_ready_tail_at (hn : 1 ≤ Fintype.card V) {g : 
     (hr : (publisherExecution S rho).actual r)
     (hx : rho.key r.origin ∉ rho.faultyAt
       ((publisherExecution S rho).eventTime r.event))
-    (hrow : ¬ rho.log.fgAtt r.object)
+    (hrow : ¬ rho.log.slow r.object)
     {y : Fin (Fintype.card V)} {t c : Time}
     (hy : Regimes.Growing.ReadyAt (simTraceAt S rho hn)
         (honestKeysAt S rho) c y t)
@@ -137,7 +137,7 @@ theorem carrier_processed_of_honest_at (Q : FinalQueryAt S A V) :
     (forwardAtAcceptanceAt_iff S Q.run.2 Q.hn _ _ _).mp
       (forwardAtAcceptance_at S Q.run.2 Q.hn Q.valid) _ _ _ hmem hacc
   have hnet : Q.run.2.log.PSync Q.run.2.point Q.gst :=
-    (Model.sysOf_delivers_iff _ _ _ _).mp Q.healthy.sync
+    (Model.sysOf_delivers_iff _ _ _).mp Q.healthy.sync
   have hΔ := Q.run.1.ΔAC_pos
   have hg : max Q.gst 0 ≤ Q.query :=
     (le_add_of_nonneg_right (mul_nonneg (Int.natCast_nonneg _) hΔ.le)).trans Q.mature

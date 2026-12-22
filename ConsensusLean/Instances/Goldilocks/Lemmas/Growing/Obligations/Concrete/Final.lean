@@ -62,7 +62,7 @@ theorem final_signGap_at (Q : FinalQueryAt S A V) {t₀ : Time} (ht₀ : 0 ≤ t
 at the final gap `c′ = finalSlots` (the FG delay, the release wait `A.releaseGap` and the signing
 wait `A.signGap`; `release_final_delivery`), with its
 slack, its anchor run and its three anchor steps, on the setup's signing calendar, at the FG
-delay `Δ_F,p + R·Δ` and release hold `R·Δ` of the release gap `R = A.releaseGap`
+delay `Δ_F + R·Δ` and release hold `R·Δ` of the release gap `R = A.releaseGap`
 (`hsSharedUpTo_at`). -/
 theorem final_window_extract_at
     (Q : FinalQueryAt S A V) :
@@ -71,7 +71,7 @@ theorem final_window_extract_at
       W.AnchorRun ∧ W.AnchorSteps := by
   have hcal := simTraceAt_signCalendar S Q.run.2 Q.hn Q.keys
   have hΔ : (0 : Time) < Q.params.Δ := Q.params.toParams.hΔ
-  have hfd := FinalQueryAt.protoFGDelay_delivery_at Q
+  have hfd := FinalQueryAt.slowDur_delivery_at Q
   have hc2 : 2 ≤ A.finalSlots := by rw [A.finalSlots_eq]; exact two_le_releaseFinalSlots _ _ _
   have h3c : 3 * A.finalSlots ≤ S.δt := by rw [A.finalSlots_eq]; exact A.timeout_releaseFinalSlots
   have h4 : ((4 * A.fgSlots - 6 : Nat) : Time) + 6 = 4 * (A.fgSlots : Time) := by
@@ -82,7 +82,7 @@ theorem final_window_extract_at
     exact_mod_cast A.fgSlots_releaseGap_signGap_le
   have hR : (0 : Time) ≤ (A.releaseGap : Time) * Q.params.Δ :=
     mul_nonneg (Nat.cast_nonneg _) hΔ.le
-  have hp : protoFGDelay (Model.pubOf Q.run.1) ≤
+  have hp : slowDur (K S A) Q.run.1 ≤
       ((4 * A.fgSlots - 6 : Nat) : Time) * Q.params.Δ := by
     rw [show ((4 * A.fgSlots - 6 : Nat) : Time) = 4 * (A.fgSlots : Time) - 6 by linarith]
     linarith
@@ -105,7 +105,7 @@ theorem final_window_extract_at
     (hcover := fun _ _ hpT hT hd hTb =>
       final_query_cover_at Q (FinalQueryAt.hsSharedUpTo_at Q) hpT hT hd hTb)
   have hdel : 6 * Q.params.Δ + (A.signGap : Time) * Q.params.Δ +
-      (protoFGDelay (Model.pubOf Q.run.1) + (A.releaseGap : Time) * Q.params.Δ) ≤
+      (slowDur (K S A) Q.run.1 + (A.releaseGap : Time) * Q.params.Δ) ≤
         4 * Q.params.Δ * (A.finalSlots : Time) := hfin
   have hrelay : 7 * Q.params.Δ + (A.signGap : Time) * Q.params.Δ ≤
       4 * Q.params.Δ * (A.finalSlots : Time) := by

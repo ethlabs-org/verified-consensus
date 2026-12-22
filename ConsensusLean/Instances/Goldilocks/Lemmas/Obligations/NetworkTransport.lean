@@ -20,11 +20,11 @@ The full transports of the engine network to the node service premises are not s
 are not premises of `MeetsObligations`.
 The trace parameters remain independent here. `Setup.params` gives protocol delay Δp = Δe: the
 engine holds an object strictly before `a + Δe` (by `a + Δe − 1`), which is the node's strict
-deadline `a + Δp`. FG attestation service has its own delay `Δ_F`: the engine serves
-standalone attestations (`isFGAtt`) strictly before its FG delay `ΔF` (the `fgAtts` clause of
-`PSync`), at the protocol FG delay `Δ_F,p = protoFGDelay (pubOf E) = ΔF`.
+deadline `a + Δp`. Standalone attestations (`isFGAtt`) are the slow messages: in the healthy regime
+they arrive strictly before `Δ_F = slowDelay·Δ` (`CommLog.SlowWithin`), the attestation delay of the
+protocol's proofs.
 Every other object (blocks, votes, forwarding and vote-forwarding wrappers) is served strictly
-before the bound `Δ`; no statement here claims a block before `ΔF`.
+before the bound `Δ`.
 A full transport would include message, block, acceptance-relay and attestation service. Receipt
 alone proves none of the acceptance-relay fields. The finite services up to a synchronous horizon
 are proved under growing faults (`Growing/Obligations/Network`); full GST remains separate.
@@ -35,19 +35,12 @@ open AsChainShape Simulation
 
 open Shape Blocks
 
-/-- The protocol FG delay of the public parameters: `ΔF_p = ΔFG`, the engine FG delay, as the
-protocol delay `Δ_p = ΔAC` (`Setup.params`): L0 delivers strictly before the bound
-(`CommLog.PSync`), which is the node's deadline `[τ, max(τ, w) + Δ_F)`. -/
-def protoFGDelay (pub : Model.Public) : Time := pub.ΔFG
-
-theorem protoFGDelay_eq (pub : Model.Public) : protoFGDelay pub = pub.ΔFG := by rfl
-
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
 
-/-- The engine log's message class is the Goldilocks attestation class (`isFGAtt`). -/
-theorem log_fgAtt_iff {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
+/-- The slow messages of the engine log are the FG attestations (`isFGAtt`). -/
+theorem log_slow_iff {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
     (rho : Model.Run (compiled (goldilocks S)) E) (o : Wire (Fintype.card V) S.vote) :
-    rho.log.fgAtt o ↔ isFGAtt o := Iff.rfl
+    rho.log.slow o ↔ isFGAtt o := Iff.rfl
 
 /-- A standalone attestation is an attestation. -/
 theorem isFGAtt_attObj {binding : VoteBinding} {n : Nat} (a : FG.Att n) :

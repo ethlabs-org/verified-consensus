@@ -258,7 +258,7 @@ def shape {pub : Public} [Countable I] [DecidableEq B] (k : Skeleton pub.n)
   restore := g.restore
   out := g.out
   conflicts := conflict
-  isFGAtt := fg
+  slow := fg
 
 /-- Lift nonempty-node operations to a public shape. At zero keys it sends and reads nothing. -/
 def familyOps {n : Nat} {S : (1 ≤ n) → Type}

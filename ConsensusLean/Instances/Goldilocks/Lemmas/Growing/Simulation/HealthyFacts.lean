@@ -22,9 +22,9 @@ theorem healthyFacts_iff :
   · intro h
     have q := h.quorum
     rw [goldilocksRunMap_trace, goldilocksRunMap_honest] at q
-    exact ⟨h.sync, h.awake, h.fgDelay, h.committee, q.faulty, q.pass, q.agree, q.entry⟩
+    exact ⟨h.sync, h.awake, h.slow, h.committee, q.faulty, q.pass, q.agree, q.entry⟩
   · intro h
-    refine ⟨h.sync, h.awake, h.fgDelay, h.committee, ?_⟩
+    refine ⟨h.sync, h.awake, h.slow, h.committee, ?_⟩
     rw [goldilocksRunMap_trace, goldilocksRunMap_honest]
     exact ⟨h.faulty, h.pass, h.agree, h.entry⟩
 

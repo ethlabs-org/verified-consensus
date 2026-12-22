@@ -180,7 +180,7 @@ theorem exists_awakeRun {Info : Type} [DecidableEq Info] [Countable Info]
     (F : ChainShapeFamily O Info) {L : Leaders (compiled F)} (hL : L.Observes) {K : Advert}
     (hK : K.params.OptimalFaultTolerance) (hf : ProgressFits K.contract F)
     (hP : L.progress V = shapeProgress F V) (hcap : Nonempty K.Idx) {E : Env V}
-    (haw : ∀ v t, E.awake v t = true) (hΔ : 1 < E.ΔAC) (hΔF : 1 < E.ΔFG) {m : Nat}
+    (haw : ∀ v t, E.awake v t = true) (hΔ : 1 < E.ΔAC) {m : Nat}
     (hm : 2 * m < Fintype.card V) : ∃ (key : Fin (Fintype.card V) ≃ V) (q : V) (X : Finset V),
       X.card = m ∧ q ∉ X ∧ ∀ (κ H : Time) (submit : V → Time → List Tx), 0 ≤ H →
         ∃ rho : Model.Run (compiled F) E, AwakeRun L K rho X κ ∧ rho.key = key ∧
@@ -219,9 +219,9 @@ theorem exists_awakeRun {Info : Type} [DecidableEq Info] [Countable Info]
       hold rho.point rfl honest i (delays rho K.params.catchUp) a b
     rw [← hP] at this
     exact this
-  refine ⟨rho, ⟨hv, hnc, hcau, rfl, he, haw, fun _ => rfl, fun a b => ?_, ⟨he.psync le_rfl hΔ hΔF,
-    ?_, ?_⟩, fun T b₀ b₁ hT => ⟨hT, ⟨he.syncUntil (Model.Run.log_sendsFromZero rho hv) le_rfl hΔ hΔF
-      b₀, he.psync ?_ hΔ hΔF⟩, ?_, fun δ _ _ => ?_⟩, led, fun t i a b => ?_⟩, rfl, rfl, rfl⟩
+  refine ⟨rho, ⟨hv, hnc, hcau, rfl, he, haw, fun _ => rfl, fun a b => ?_, ⟨he.psync le_rfl hΔ,
+    ?_, ?_⟩, fun T b₀ b₁ hT => ⟨hT, ⟨he.syncUntil (Model.Run.log_sendsFromZero rho hv) le_rfl hΔ
+      b₀, he.psync ?_ hΔ⟩, ?_, fun δ _ _ => ?_⟩, led, fun t i a b => ?_⟩, rfl, rfl, rfl⟩
   · rw [hcom, hK.βK_eq]
     intro t _ _ hC
     have h1 := Finset.card_le_card (Finset.inter_subset_inter (faulty_sub (E := E) (X := X) (κ := κ)

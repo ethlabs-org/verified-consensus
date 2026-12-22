@@ -46,14 +46,15 @@ structure LocalClaimSuppliers {P : Params} {A : NodeAC P} {O : OutputSchema} {In
   deadlines : ClaimDeadlineFit M K C
   progress : ProposalProgressTransport M
   proposalWitness : ProposalWitnessRefinement M K C
-  deadlinePremises : DeadlinePremisesSupply M K fgHold (E.ΔFG + fgHold)
+  deadlinePremises : DeadlinePremisesSupply M K fgHold
+    ((K.params.slowDelay : Time) * E.ΔAC + fgHold)
   finalWindow : FinalWindowSupply M K C.catchUp C.hold
-  finalReads : FinalReadTransport M C (E.ΔFG + fgHold)
+  finalReads : FinalReadTransport M C ((K.params.slowDelay : Time) * E.ΔAC + fgHold)
   outage : OutageTransport M D K
   recovery : OutageRecoveryBinding M K C
   outageService : OutageServiceSupply M K C
   resilience : ResilienceTipTransport M
-  preparation : PreparationPremisesSupply M K fgHold (E.ΔFG + fgHold)
+  preparation : PreparationPremisesSupply M K fgHold ((K.params.slowDelay : Time) * E.ΔAC + fgHold)
   resetBudget : ResetHealBudgetSupply M K C
   storedRead : StoredReadTransport M R
   healedAncestry : HealedReadAncestry M K R

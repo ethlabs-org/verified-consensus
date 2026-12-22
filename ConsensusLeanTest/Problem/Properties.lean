@@ -19,7 +19,7 @@ local accountability: evidence that exists somewhere in the run is not enough. -
 namespace Consensus.Shape.Tests.Problem
 
 def point : EnvPoint Bool :=
-  ⟨⟨1, by decide, 1, by decide, fun _ _ => true⟩, fun _ => ∅, monotone_const, 2,
+  ⟨⟨1, by decide, fun _ _ => true⟩, fun _ => ∅, monotone_const, 2,
     fun _ t => if t = 0 then [42] else []⟩
 
 def incompatible : Trace Bool Nat Unit :=
@@ -99,7 +99,7 @@ theorem init_rollback_not_monotone : ¬ initRollback.Monotone () 0 := by
 /-- A single awake honest source suffices; the other honest nodes need not
 receive any local submission. -/
 def oneSource : EnvPoint Bool :=
-  ⟨⟨3, by decide, 3, by decide, fun _ _ => true⟩, fun _ => ∅, monotone_const, 20,
+  ⟨⟨3, by decide, fun _ _ => true⟩, fun _ => ∅, monotone_const, 20,
     fun v t => if v = true ∧ t = 0 then [42] else []⟩
 
 theorem oneSource_submitted : oneSource.SubmittedToSome 42 0 :=
@@ -110,7 +110,7 @@ theorem other_node_no_submission (t : Time) : oneSource.submit false t = [] := b
   simp [oneSource]
 
 def sleepingSource : EnvPoint Bool :=
-  { oneSource with env := ⟨3, by decide, 3, by decide, fun _ _ => false⟩ }
+  { oneSource with env := ⟨3, by decide, fun _ _ => false⟩ }
 
 theorem sleeping_source_not_submitted : ¬ sleepingSource.SubmittedToSome 42 0 := by
   rintro ⟨v, τ, _, _, _, haw, _⟩
@@ -145,7 +145,7 @@ theorem finalized_stable_not_nested : ¬ badNesting.Nested .f .s := by
 /-- With Δ = 3, zero catch-up would permit a reader whose awake history is
 shorter than one `Δ`. -/
 def shortHistory : EnvPoint Bool :=
-  ⟨⟨3, by decide, 3, by decide, fun _ t => decide (5 ≤ t)⟩, fun _ => ∅,
+  ⟨⟨3, by decide, fun _ t => decide (5 ≤ t)⟩, fun _ => ∅,
     monotone_const, 6, fun _ _ => []⟩
 
 theorem shortHistory_ready : shortHistory.Ready 0 true 6 := by
@@ -173,7 +173,7 @@ of the run the honest evidence convicts validator 2. -/
 def localGlobal : System (Fin 3) where
   schema := ⟨Unit, fun _ => some ()⟩
   Run := Unit
-  trace _ := ⟨⟨⟨1, by decide, 1, by decide, fun _ _ => true⟩,
+  trace _ := ⟨⟨⟨1, by decide, fun _ _ => true⟩,
     fun _ => {2}, monotone_const, 0, fun _ _ => []⟩, 1,
     fun _ => 0, fun _ v _ => if v = 0 then [1] else [2]⟩
   Valid _ := True

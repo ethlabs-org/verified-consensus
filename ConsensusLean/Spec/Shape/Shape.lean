@@ -193,9 +193,8 @@ structure ChainShape (pub : Public) (Out : Type) (Info : Type) [DecidableEq Info
   round conflict, and the shape would fail its slashing-protection obligation
   (`GuardIdleAlways`). -/
   conflicts : ShapeObj pub.n skel.Kind Info Body → ShapeObj pub.n skel.Kind Info Body → Bool
-  /-- The FG attestation objects (`Model.Protocol.isFGAtt`): delivered strictly before `ΔFG`.
-  Default: none. -/
-  isFGAtt : ShapeObj pub.n skel.Kind Info Body → Prop := fun _ => False
+  /-- The objects that the network may deliver late (`Model.Protocol.slow`). Default: none. -/
+  slow : ShapeObj pub.n skel.Kind Info Body → Prop := fun _ => False
 
 attribute [instance] ChainShape.decBody
 

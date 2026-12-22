@@ -326,15 +326,27 @@ theorem Sleepy.of_le {X : External S} (hc : K'.params.catchUp = K.params.catchUp
     rw [cDur_of_catchUp hc]
     exact (EnvPoint.CommitteeSleepyOn.mono h.2.2 h0 hθ le_rfl).ahead_mono hw h0
 
-/-- A weaker fault bound, a weaker committee fault fraction and a larger FG delay bound keep the
+/-- Slow messages that arrive within `D` arrive within every larger bound. -/
+theorem slowWithin_mono {V M : Type} {p : EnvPoint V} {L : CommLog V M} {D D' g : Time}
+    (hD : D ≤ D') (h : L.SlowWithin p D g) : L.SlowWithin p D' g := by
+  refine CommLog.Arrives.reindex h (f := fun a => max a g + (D' - D))
+    (fun a => ?_) (fun a => ?_) le_rfl
+  · exact (le_max_left a g).trans (le_add_of_nonneg_right (sub_nonneg.mpr hD))
+  · change max a g + D' - 1 = max (max a g + (D' - D)) g + D - 1
+    rw [max_eq_left ((le_max_right a g).trans (le_add_of_nonneg_right (sub_nonneg.mpr hD)))]
+    generalize max a g = m
+    dsimp only [Time] at *
+    omega
+
+/-- A weaker fault bound, a weaker committee fault fraction and a larger slow delay keep the
 healthy regime. -/
 theorem Healthy.of_le {X : External S} {g : Time} (hβ : K.params.β ≤ K'.params.β)
-    (hβK : K.params.βK ≤ K'.params.βK) (hr : K.params.fgDelay ≤ K'.params.fgDelay)
+    (hβK : K.params.βK ≤ K'.params.βK) (hr : K.params.slowDelay ≤ K'.params.slowDelay)
     (h : S.Healthy X K g r) : S.Healthy X K' g r := by
-  refine ⟨h.1, EnvPoint.HealthyOn.mono h.2.1 hβ, h.2.2.1.trans ?_,
+  refine ⟨h.1, EnvPoint.HealthyOn.mono h.2.1 hβ, slowWithin_mono ?_ h.2.2.1,
     fun t ha hb hK => (h.2.2.2 t ha hb hK).trans_le
       (mul_le_mul_of_nonneg_right hβK (Nat.cast_nonneg _))⟩
-  have hr' : ((K.params.fgDelay : Nat) : Time) ≤ (K'.params.fgDelay : Nat) := by
+  have hr' : ((K.params.slowDelay : Nat) : Time) ≤ (K'.params.slowDelay : Nat) := by
     exact_mod_cast hr
   exact mul_le_mul_of_nonneg_right hr' (S.pt r).env.ΔAC_pos.le
 
@@ -375,8 +387,8 @@ def silentLog (V M : Type) : CommLog V M :=
 /-- With no submissions, the silent log meets every delivery requirement
 vacuously. -/
 theorem silentLog_delivers {V M : Type} (p : EnvPoint V) (hs : ∀ v t, p.submit v t = [])
-    (dl dlF : Time → Time) (cut : Time) : (silentLog V M).Delivers p dl dlF cut := by
-  refine ⟨fun _ _ _ h => h.elim, fun _ _ _ h => h.elim, ?_⟩
+    (dl : Time → Time) (cut : Time) : (silentLog V M).Delivers p dl cut := by
+  refine ⟨fun _ _ _ h => h.elim, ?_⟩
   intro u x τ _ _ _ hx
   rw [hs] at hx
   exact absurd hx List.not_mem_nil
@@ -386,7 +398,7 @@ section Lost
 /-- Two honest validators, always awake, `Δ = 2` (deadlines `a + 1` before the GST shift),
 horizon `10`. -/
 def ptL : EnvPoint (Fin 2) :=
-  ⟨⟨2, by decide, 2, by decide, fun _ _ => true⟩, fun _ => ∅,
+  ⟨⟨2, by decide, fun _ _ => true⟩, fun _ => ∅,
     monotone_const, 10, fun _ _ => []⟩
 
 /-- Validator 0 sends at `0`; nobody receives anything. -/
@@ -396,7 +408,7 @@ def logL : CommLog (Fin 2) Unit :=
 /-- A lost honest message: not partially synchronous for any GST `g ≤ 9`; for
 `g = 10` every deadline is past the horizon and nothing is required. -/
 theorem psync_lost_message : (∀ g : Time, g ≤ 9 → ¬ logL.PSync ptL g) ∧ logL.PSync ptL 10 := by
-  refine ⟨fun g hg h => ?_, ⟨?_, fun _ _ _ _ _ h => h.elim, ?_⟩⟩
+  refine ⟨fun g hg h => ?_, ⟨?_, ?_⟩⟩
   · have hd : max 0 g + 2 - 1 ≤ 10 := by
       have : max 0 g ≤ 9 := max_le (by decide) hg
       dsimp only [Time] at *; omega
@@ -437,8 +449,8 @@ theorem logA_held (w : Fin 2) (d : Time) (hd : 7 ≤ d) : logA.Held ptL w () d :
 but neither synchrony nor synchrony up to `4`. -/
 theorem outage_async_log :
     logA.OutageNet ptL 3 6 ∧ ¬ logA.PSync ptL 0 ∧ ¬ logA.SyncUntil ptL 4 := by
-  have hnot : ∀ dl dlF cut, dl 3 = 4 → 4 ≤ cut → ¬ logA.Delivers ptL dl dlF cut := by
-    intro dl dlF cut h3 hc h
+  have hnot : ∀ dl cut, dl 3 = 4 → 4 ≤ cut → ¬ logA.Delivers ptL dl cut := by
+    intro dl cut h3 hc h
     obtain ⟨t', ht', hs, -⟩ := h.msgs 0 () 3 ⟨rfl, rfl⟩
       (by simp [EnvPoint.HonestAt, ptL]) id 1
       3 le_rfl (by rw [h3]; exact hc) (by rw [h3]; decide)
@@ -447,8 +459,7 @@ theorem outage_async_log :
     rcases hs with ⟨h1, -⟩ | ⟨-, rfl⟩
     · exact absurd h1 (by decide)
     · exact absurd ht' (by decide)
-  refine ⟨⟨⟨?_, fun _ _ _ _ _ h => h.elim, ?_⟩, ⟨?_, fun _ _ _ _ _ h => h.elim, ?_⟩⟩,
-    hnot _ _ _ rfl (by decide), hnot _ _ _ rfl le_rfl⟩
+  refine ⟨⟨⟨?_, ?_⟩, ⟨?_, ?_⟩⟩, hnot _ _ rfl (by decide), hnot _ _ rfl le_rfl⟩
   · rintro v m t ⟨-, rfl⟩ - - w a ha hc - - -
     change a + 2 - 1 ≤ 3 at hc
     dsimp only [Time] at *; omega
@@ -469,7 +480,7 @@ section Sleeper
 /-- Five validators, `0` faulty; honest `4` asleep on `[2, 5]`; `Δ = 1`,
 horizon `10`, no submissions. -/
 def ptS : EnvPoint (Fin 5) :=
-  ⟨⟨1, by decide, 1, by decide, fun v t => decide (v ≠ 4 ∨ t < 2 ∨ 5 < t)⟩,
+  ⟨⟨1, by decide, fun v t => decide (v ≠ 4 ∨ t < 2 ∨ 5 < t)⟩,
     fun _ => {0}, monotone_const, 10,
     fun _ _ => []⟩
 
@@ -507,7 +518,7 @@ theorem sleepy_with_sleeper :
   refine ⟨by simp [EnvPoint.HonestAt, ptS], by decide,
     fun c W t _ _ => ?_, fun P hθ => ?_, ?_⟩
   · rw [hret]; exact ptS_readyAbove c t
-  · exact ⟨silentLog_delivers _ (fun _ _ => rfl) _ _ _,
+  · exact ⟨silentLog_delivers _ (fun _ _ => rfl) _ _,
       fun t _ _ => by rw [hret]; exact (ptS_readyAbove _ t).mono _ hθ⟩
   · rintro β ⟨-, ha⟩
     have := ha 4 2 (by decide) (by decide) (by simp [EnvPoint.HonestAt, ptS])
@@ -520,7 +531,7 @@ section WakeAtGST
 /-- Three honest validators, all asleep before `5` and awake from `5`; `Δ = 1`,
 horizon `20`. -/
 def ptG : EnvPoint (Fin 3) :=
-  ⟨⟨1, by decide, 1, by decide, fun _ t => decide (5 ≤ t)⟩, fun _ => ∅,
+  ⟨⟨1, by decide, fun _ t => decide (5 ≤ t)⟩, fun _ => ∅,
     monotone_const, 20, fun _ _ => []⟩
 
 /-- A wake at GST: healthy from `5` at `β = ⅓` (and the healthy regime holds
@@ -535,7 +546,7 @@ theorem healthy_wake_at_gst :
     refine ⟨by norm_num [EnvPoint.faultCount, ptG], fun v u hu _ _ => ?_⟩
     simp only [ptG, decide_eq_true_eq]
     exact le_trans (le_max_left _ _) hu
-  refine ⟨hH, fun P hφ => ⟨silentLog_delivers _ (fun _ _ => rfl) _ _ _, hH.mono hφ⟩, ?_,
+  refine ⟨hH, fun P hφ => ⟨silentLog_delivers _ (fun _ _ => rfl) _ _, hH.mono hφ⟩, ?_,
     by decide, fun v => ⟨by simp [EnvPoint.HonestAt, ptG], fun u hu _ => ?_⟩⟩
   · classical
     unfold EnvPoint.readyAt
@@ -555,12 +566,12 @@ section FullParticipation
 
 /-- Three honest validators; validator `2` always asleep. -/
 def ptT : EnvPoint (Fin 3) :=
-  ⟨⟨1, by decide, 1, by decide, fun v _ => decide (v ≠ 2)⟩, fun _ => ∅,
+  ⟨⟨1, by decide, fun v _ => decide (v ≠ 2)⟩, fun _ => ∅,
     monotone_const, 10, fun _ _ => []⟩
 
 /-- Three honest validators, everyone always awake. -/
 def ptA : EnvPoint (Fin 3) :=
-  ⟨⟨1, by decide, 1, by decide, fun _ _ => true⟩, fun _ => ∅,
+  ⟨⟨1, by decide, fun _ _ => true⟩, fun _ => ∅,
     monotone_const, 10, fun _ _ => []⟩
 
 /-- The healthy regime is full participation: two of three honest validators
@@ -580,7 +591,7 @@ section Faults
 
 /-- One faulty validator among three, everyone awake. -/
 def ptF : EnvPoint (Fin 3) :=
-  ⟨⟨1, by decide, 1, by decide, fun _ _ => true⟩, fun _ => {0},
+  ⟨⟨1, by decide, fun _ _ => true⟩, fun _ => {0},
     monotone_const, 10, fun _ _ => []⟩
 
 /-- So one faulty validator among three is never healthy at `β = ⅓`, on any
@@ -613,13 +624,13 @@ section OutageLookBack
 /-- Five validators, `0` faulty; honest `4` asleep before `3` and awake from
 `3` (a late waker); `Δ = 1`, horizon `10`, no submissions. -/
 def ptW : EnvPoint (Fin 5) :=
-  ⟨⟨1, by decide, 1, by decide, fun v t => decide (v ≠ 4 ∨ 3 ≤ t)⟩,
+  ⟨⟨1, by decide, fun v t => decide (v ≠ 4 ∨ 3 ≤ t)⟩,
     fun _ => {0}, monotone_const, 10,
     fun _ _ => []⟩
 
 /-- As `ptW`, with honest `3` and `4` both waking at `3`. -/
 def ptW2 : EnvPoint (Fin 5) :=
-  ⟨⟨1, by decide, 1, by decide, fun v t => decide ((v ≠ 3 ∧ v ≠ 4) ∨ 3 ≤ t)⟩,
+  ⟨⟨1, by decide, fun v t => decide ((v ≠ 3 ∧ v ≠ 4) ∨ 3 ≤ t)⟩,
     fun _ => {0}, monotone_const, 10,
     fun _ _ => []⟩
 

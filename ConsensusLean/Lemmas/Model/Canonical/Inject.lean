@@ -648,45 +648,48 @@ theorem injectEvents_valid (h0 : 0 ≤ rho.horizon) (hsel : rho.SelValid)
 
 /-! ### The network -/
 
-/-- **The schedule is synchronous** (`PSync 0`) when every delay is below both network bounds,
-both bounds exceed one, and transactions are relayed eagerly. -/
-theorem injectEvents_psync (h0 : 0 ≤ rho.horizon) (hΔ : 1 < E.ΔAC) (hΔF : 1 < E.ΔFG)
-    (hdelay : ∀ e, 0 ≤ delay e ∧ delay e < E.ΔAC ∧ delay e < E.ΔFG)
+/-- **Every message of the schedule arrives within `D` of its send** when every delay is below
+`D > 1`. -/
+theorem injectEvents_arrives (h0 : 0 ≤ rho.horizon) {D : Time} (h1 : 1 < D)
+    (hdelay : ∀ e, 0 ≤ delay e ∧ delay e < D) (C : (protoOf F E).Object → Prop) :
+    (rho.injectRun delay inj).log.Arrives (rho.injectRun delay inj).point C
+      (fun a => max a 0 + D - 1) rho.horizon := by
+  let r := rho.injectRun delay inj
+  rw [show (rho.injectRun delay inj).point = rho.point from withEvents_point _ _]
+  intro v m τ hr _ _ w a hτa _ hdh hw haw
+  replace haw := haw _ (by have := le_max_left a 0; dsimp only [Time] at *; omega) le_rfl
+  beta_reduce at hdh hw haw ⊢
+  obtain ⟨j, hs, hm⟩ := (hr : r.releases v m τ)
+  obtain ⟨e, he, -, het⟩ := hs.exists_event
+  have hτ0 : 0 ≤ τ := het ▸ (rho.injectEvents_in_horizon delay inj h0
+    (by rw [← withEvents_events rho (rho.injectEvents delay inj)]
+        exact List.mem_of_getElem? he)).1
+  have hmax : max a 0 = a := max_eq_left (hτ0.trans hτa)
+  rw [hmax] at hdh hw haw ⊢
+  apply CommLog.held_of_recv
+  refine rho.injectEvents_receives delay inj h0 he hm ?_ ?_ hdh hw haw
+  · have := (hdelay e).2; rw [het]; dsimp only [Time] at *; omega
+  · left; rw [het]; dsimp only [Time] at *; omega
+
+/-- **The schedule is synchronous** (`PSync 0`) when every delay is below the network bound, which
+exceeds one, and transactions are relayed eagerly. -/
+theorem injectEvents_psync (h0 : 0 ≤ rho.horizon) (hΔ : 1 < E.ΔAC)
+    (hdelay : ∀ e, 0 ≤ delay e ∧ delay e < E.ΔAC)
     (htx : (rho.injectRun delay inj).EagerTxDelivery) :
     (rho.injectRun delay inj).log.PSync (rho.injectRun delay inj).point 0 := by
   let r := rho.injectRun delay inj
   have hF : r.faultyAt = rho.faultyAt := withEvents_faultyAt _ _
-  have hH : r.horizon = rho.horizon := withEvents_horizon _ _
-  rw [show (rho.injectRun delay inj).point = rho.point from withEvents_point _ _]
+  have hms := rho.injectEvents_arrives delay inj h0 hΔ hdelay
+    (fun m => ¬ (rho.injectRun delay inj).log.slow m)
+  rw [show (rho.injectRun delay inj).point = rho.point from withEvents_point _ _] at hms ⊢
   have htx' := eagerTxDelivery_iff.mp htx
   rw [hF, show r.submit = rho.submit from congrArg EnvPoint.submit (withEvents_point _ _)] at htx'
-  have hheld : ∀ (Δ : Time), 1 < Δ → (∀ e, delay e < Δ) → ∀ v m τ, r.releases v m τ →
-      ∀ w a, τ ≤ a → max a 0 + Δ - 1 ≤ rho.horizon → w ∉ rho.faultyAt (max a 0 + Δ - 1) →
-        E.awake w (max a 0 + Δ - 1) = true → r.log.Held rho.point w m (max a 0 + Δ - 1) := by
-    intro Δ h1 hdΔ v m τ hr w a hτa hdh hw haw
-    obtain ⟨j, hs, hm⟩ := hr
-    obtain ⟨e, he, -, het⟩ := hs.exists_event
-    have hτ0 : 0 ≤ τ := het ▸ (rho.injectEvents_in_horizon delay inj h0
-      (by rw [← withEvents_events rho (rho.injectEvents delay inj)]
-          exact List.mem_of_getElem? he)).1
-    have hmax : max a 0 = a := max_eq_left (hτ0.trans hτa)
-    rw [hmax] at hdh hw haw ⊢
-    apply CommLog.held_of_recv
-    refine rho.injectEvents_receives delay inj h0 he hm ?_ ?_ hdh hw haw
-    · have := hdΔ e; rw [het]; dsimp only [Time] at *; omega
-    · left; rw [het]; dsimp only [Time] at *; omega
-  constructor
-  · intro v m t hs _ _ w a hta _ hdh hw haw
-    exact hheld E.ΔAC hΔ (fun e => (hdelay e).2.1) v m t hs w a hta hdh hw
-      (haw _ (by have := le_max_left a 0; dsimp only [Time] at *; omega) le_rfl)
-  · intro v m t hs _ _ w a hta _ hdh hw haw
-    exact hheld E.ΔFG hΔF (fun e => (hdelay e).2.2) v m t hs w a hta hdh hw
-      (haw _ (by have := le_max_left a 0; dsimp only [Time] at *; omega) le_rfl)
-  · intro u x τ hτ hu hua hx w a hτa _ _ hw haw
-    have hle : τ ≤ max a 0 + E.ΔAC - 1 := by
-      have := le_max_left a 0; dsimp only [Time] at *; omega
-    exact ⟨_, hτ.trans hle, le_rfl, htx' u x τ hτ hu hua hx w _ hle hw
-      (haw _ (by have := le_max_left a 0; dsimp only [Time] at *; omega) le_rfl)⟩
+  refine ⟨hms, ?_⟩
+  intro u x τ hτ hu hua hx w a hτa _ _ hw haw
+  have hle : τ ≤ max a 0 + E.ΔAC - 1 := by
+    have := le_max_left a 0; dsimp only [Time] at *; omega
+  exact ⟨_, hτ.trans hle, le_rfl, htx' u x τ hτ hu hua hx w _ hle hw
+    (haw _ (by have := le_max_left a 0; dsimp only [Time] at *; omega) le_rfl)⟩
 
 end Run
 

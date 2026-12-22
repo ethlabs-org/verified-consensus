@@ -134,7 +134,7 @@ theorem final_reset_premises_of_shared_within_at
   -- Catch with `κ = 2Δ`
   have hcatch : Healing.Growing.CatchRun Q.trace H Q.gst (2 * Q.params.Δ) := by
     have hnet : Q.run.2.log.PSync Q.run.2.point Q.gst :=
-      (Model.sysOf_delivers_iff _ _ _ _).mp Q.healthy.sync
+      (Model.sysOf_delivers_iff _ _ _).mp Q.healthy.sync
     exact catchRun_of_psync_at S Q.run.2 Q.hn Q.valid hs.noColl hnet
       (fun v t ht hb _ hv => Q.healthy.awake v t ht hb hv)
   obtain ⟨j, hj, hjt⟩ := Healing.snapshot_of_awake (hrun.upTo hb0).toLocalRun

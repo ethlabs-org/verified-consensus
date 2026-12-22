@@ -80,7 +80,7 @@ private theorem publication_blockDeliveredBy_psync
     {x y : Fin (Fintype.card V)} {τ : Time} {B : A.Blk}
     {o : (Model.protoOf (compiled F) E).Object}
     (hrel : rho.releases (rho.key x) o τ) (hx : rho.key x ∉ rho.faultyAt τ)
-    (hrow : ¬ rho.log.fgAtt o) (hτ : 0 ≤ τ)
+    (hrow : ¬ rho.log.slow o) (hτ : 0 ≤ τ)
     (blockCall : ∀ {j d D}, rho.log.Held rho.point (rho.key y) o d → d < D →
       D ≤ (simTrace e rho).time j → ∃ k ≤ j, τ ≤ (simTrace e rho).time k ∧
         (simTrace e rho).BlockCallAt y k B ∧ (simTrace e rho).time k < D)
@@ -119,7 +119,7 @@ private theorem blockService_psync
     (pub : (simTrace e rho).AcceptAt x i B →
       ∃ o parent ev, cutMap e rho ev ≤ i ∧ i < cutMap e rho (ev + 1) ∧
         rho.SendsAt (rho.key x) ev ((simTrace e rho).time i) ∧ o ∈ rho.releasesAt ev ∧
-        fwd o = some (x, (simTrace e rho).time i, parent, B) ∧ ¬ rho.log.fgAtt o)
+        fwd o = some (x, (simTrace e rho).time i, parent, B) ∧ ¬ rho.log.slow o)
     (blockCall : ∀ {o parent k d D}, fwd o = some (x, (simTrace e rho).time i, parent, B) →
       rho.releases (rho.key x) o ((simTrace e rho).time i) →
       rho.key x ∉ rho.faultyAt ((simTrace e rho).time i) →
@@ -201,7 +201,7 @@ private theorem catchUp_at_snapshot (hΔ : E.ΔAC ≤ p.Δ) {g : Time}
     {x y : Fin (Fintype.card V)} {i j : Nat} {B : A.Blk}
     {o : (Model.protoOf (compiled F) E).Object}
     (hx : rho.key x ∉ rho.faultyAt ((simTrace e rho).time i))
-    (hrel : rho.releases (rho.key x) o ((simTrace e rho).time i)) (hrow : ¬ rho.log.fgAtt o)
+    (hrel : rho.releases (rho.key x) o ((simTrace e rho).time i)) (hrow : ¬ rho.log.slow o)
     (hbefore : (simTrace e rho).time i < max g 0)
     (hy : y ∈ honestKeysAt rho (max g 0 + 2 * p.Δ))
     (hfirst : (simTrace e rho).FirstCutFrom j (max g 0 + 2 * p.Δ))
@@ -436,7 +436,7 @@ theorem message_service_psync_at (hn : 1 ≤ Fintype.card V) (hv : rho.Execution
     obtain ⟨z, hck, source, _, _, hs, hrel, hfirst⟩ := hsim.vote_forwarded x i m hx
       (sendOrAdmit_forward_source_at hr hx hproj)
     exact ⟨_, votePublication_intro S rho hck hs hrel hfirst, ⟨source, hs, hrel⟩,
-      by simp [log_fgAtt_iff, isFGAtt, IsAttObj]⟩
+      by simp [log_slow_iff, isFGAtt, IsAttObj]⟩
   · intro o hrel hrow k hy hj
     exact NodeAsChainShape.CanonicalTrace.publication_held_before_psync hrun
       le_rfl hnet hrel hhon hrow hy hj h0
@@ -473,9 +473,9 @@ theorem resetService_of_psync_upTo {V : Type} [Fintype V] [DecidableEq V] {E : E
     (hnc : Compose.NoCollRun (digestOf S rho)
       (simTraceAt S rho hn))
     {g ΔF hold b : Time} (hnet : rho.log.PSync rho.point g)
-    (hrow : PSyncFGAttTransportAt S rho
+    (hrow : FGAttServiceAt S rho
       (simTraceAt S rho hn)
-        (honestKeysAt S rho) ΔF hold)
+        (honestKeysAt S rho) ΔF g hold)
     (hb : b ≤ rho.horizon)
     (hawake : hold ≠ 0 → ∀ v t, max g 0 ≤ t → t ≤ b → rho.point.HonestAt v t →
       rho.point.env.awake v t = true)
@@ -495,7 +495,7 @@ theorem resetService_of_psync_upTo {V : Type} [Fintype V] [DecidableEq V] {E : E
     (by
       rw [← htr, ← hH]
       intro x i a hx hs hxh y j hy hj hjb
-      exact (psyncFGAttTransportAt_iff S rho _ _ _ hold).mp hrow g hnet x i a hx hs hxh y j hy hj
+      exact (fgAttServiceAt_iff S rho _ _ _ g hold).mp hrow x i a hx hs hxh y j hy hj
         (hjb.trans hb) fun h0 v t ht htj => hawake h0 v t ht (htj.trans hjb)) hhold
   rw [← htr, ← hH] at h
   exact ⟨h.deltaF, h.message, h.block, h.relay, h.signedRow, h.hold_le⟩
@@ -507,9 +507,9 @@ theorem resetService_of_psync_at {V : Type} [Fintype V] [DecidableEq V] {E : Env
     (hnc : Compose.NoCollRun (digestOf S rho)
       (simTraceAt S rho hn))
     {g ΔF hold : Time} (hnet : rho.log.PSync rho.point g)
-    (hrow : PSyncFGAttTransportAt S rho
+    (hrow : FGAttServiceAt S rho
       (simTraceAt S rho hn)
-        (honestKeysAt S rho) ΔF hold)
+        (honestKeysAt S rho) ΔF g hold)
     (hawake : hold ≠ 0 → ∀ v t, max g 0 ≤ t → t ≤ rho.horizon → rho.point.HonestAt v t →
       rho.point.env.awake v t = true)
     (hΔF : 0 < ΔF) (hhold : hold ≤ ΔF) :
@@ -519,27 +519,20 @@ theorem resetService_of_psync_at {V : Type} [Fintype V] [DecidableEq V] {E : Env
   resetService_of_psync_upTo S rho hn hv hnc hnet hrow le_rfl hawake hΔF hhold
 
 /-- **The AC part of the reset service from partial synchrony**, at any positive FG delay:
-message, block and relay delivery. It reads the attestation transport at the release gap `R` only
-through a horizon before every time, so it needs no participation and holds for a run that is only
-sleepy after a hand-over. -/
+message, block and relay delivery. It needs no participation and nothing about slow messages, so it
+holds for a run that is only sleepy after a hand-over. -/
 theorem acResetService_of_psync_at {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E)
     (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid)
     (hnc : Compose.NoCollRun (digestOf S rho)
       (simTraceAt S rho hn))
-    {g ΔF : Time} (hnet : rho.log.PSync rho.point g) {R : ℕ}
-    (hgap : ReleaseGapAt (S.params (Model.pubOf E) hn).toParams (S.release (Model.pubOf E)) R 0)
-    (hΔF : 0 < ΔF) :
+    {g ΔF : Time} (hnet : rho.log.PSync rho.point g) (hΔF : 0 < ΔF) :
     Healing.Growing.ACResetService (simTraceAt S rho hn) (honestKeysAt S rho) g ΔF := by
-  have hp : 0 < protoFGDelay (Model.pubOf E) := by
-    rw [protoFGDelay_eq]; exact (Model.pubOf E).ΔFG_pos
-  have hR : (0 : Time) ≤ (R : Time) * E.ΔAC := mul_nonneg (Nat.cast_nonneg _) E.ΔAC_pos.le
-  have h := (resetService_of_psync_upTo S rho hn hv hnc hnet
-    (signed_row_service_psync_at S rho hn hv hgap) (b := min (-1) rho.horizon)
-    (min_le_right _ _) (fun _ _ t h₁ h₂ _ => absurd
-      ((le_max_right g 0).trans (h₁.trans (h₂.trans (min_le_left _ _))))
-      (by norm_num)) (by linarith) (by linarith)).toAC
-  exact ⟨hΔF, h.message, h.block, h.relay⟩
+  have hs := postStopService_of_psync_at S rho hn hv hnc hnet
+  exact ⟨hΔF, hs.message, fun x i B hx hi y j hy hj hd =>
+    block_service_psync_at S rho hn hv hnc hnet hx hi hy hj
+      (isCall_time_le_horizon S rho hn hv hj) hd,
+    fun x i B hx hi _ => hs.relay x i B hx hi⟩
 
 /-- Old acceptances by nodes honest at their cut catch up before the first `2Δ` snapshot after GST
 at every node honest at that snapshot, when every node honest at a time of

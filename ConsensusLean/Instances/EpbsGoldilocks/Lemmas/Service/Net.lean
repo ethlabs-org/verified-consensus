@@ -33,7 +33,7 @@ the release drops as of a future slot. Stock Goldilocks designates the first rel
 self-signed stamped forward (`VotePublication`, Lemmas/Growing/Obligations/Network/Service.lean). -/
 def Designated (r : (epbsSystem ep V).Run) (x : V) (i : Nat) (m : Message (Fintype.card V))
     (O : (Model.protoOf (epbsFamily ep) r.1).Object) (o : Object (Fintype.card V)) : Prop :=
-  O ∈ r.2.releasesAt i ∧ ¬ (Model.protoOf (epbsFamily ep) r.1).isFGAtt O ∧ o ∈ O.parts ∧
+  O ∈ r.2.releasesAt i ∧ ¬ (Model.protoOf (epbsFamily ep) r.1).slow O ∧ o ∈ O.parts ∧
     o.msg = .data (.ac m) ∧ authentic o m ∧
     (∀ y k t, r.2.events[k]? = some (.deliver y O t) → evtTime r i ≤ t →
       ¬ futureSlot {Reads.atCut r y k with time := t} o) ∧
@@ -41,7 +41,7 @@ def Designated (r : (epbsSystem ep V).Run) (x : V) (i : Nat) (m : Message (Finty
 
 theorem designated_iff (r : (epbsSystem ep V).Run) (x : V) (i : Nat) (m) (O) (o) :
     Designated r x i m O o ↔ O ∈ r.2.releasesAt i ∧
-      ¬ (Model.protoOf (epbsFamily ep) r.1).isFGAtt O ∧ o ∈ O.parts ∧
+      ¬ (Model.protoOf (epbsFamily ep) r.1).slow O ∧ o ∈ O.parts ∧
       o.msg = .data (.ac m) ∧ authentic o m ∧
       (∀ y k t, r.2.events[k]? = some (.deliver y O t) → evtTime r i ≤ t →
         ¬ futureSlot {Reads.atCut r y k with time := t} o) ∧
@@ -101,21 +101,23 @@ theorem held_of_healthy {r : (epbsSystem ep V).Run} {g : Time}
     (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
     {x : V} {O : (Model.protoOf (epbsFamily ep) r.1).Object} {τ : Time}
     (hs : r.2.releases x O τ) (hx : r.2.point.HonestAt x τ)
-    (hnf : ¬ (Model.protoOf (epbsFamily ep) r.1).isFGAtt O) (hτ : 0 ≤ τ) {y : V}
+    (hnf : ¬ (Model.protoOf (epbsFamily ep) r.1).slow O) (hτ : 0 ≤ τ) {y : V}
     (hdh : max τ g + r.1.ΔAC - 1 ≤ r.2.horizon)
     (hy : r.2.point.HonestAt y (max τ g + r.1.ΔAC - 1)) :
     CommLog.Held r.2.point r.2.log y O (max τ g + r.1.ΔAC - 1) := by
   obtain ⟨hp, ⟨-, haw⟩, -⟩ := hh
-  have hd := (Model.sysOf_delivers_iff (O := epbsSchema) (F := epbsFamily ep) r.2 _ _ _).mp hp
+  have hd := (Model.sysOf_delivers_iff (O := epbsSchema) (F := epbsFamily ep) r.2 _ _).mp hp
   have := hd.msgs x O τ hs hx hnf y (max τ g) (le_max_left _ _)
-    (by rw [max_eq_left (le_max_right τ g)]; exact hdh)
-    (by rw [max_eq_left (le_max_right τ g)]; exact hdh)
-    (by rw [max_eq_left (le_max_right τ g)]; exact hy)
+    (by beta_reduce; rw [max_eq_left (le_max_right τ g)]; exact hdh)
+    (by beta_reduce; rw [max_eq_left (le_max_right τ g)]; exact hdh)
+    (by beta_reduce; rw [max_eq_left (le_max_right τ g)]; exact hy)
     (by
+      beta_reduce
       rw [max_eq_left (le_max_right τ g)]
       intro u hu hu'
       refine haw y u ?_ (hu'.trans hdh) (honestAt_of_le hu' hy)
       exact max_le ((le_max_right τ g).trans hu) (hτ.trans ((le_max_left τ g).trans hu)))
+  beta_reduce at this
   rwa [max_eq_left (le_max_right τ g)] at this
 
 /-- An honest send or admission is at a tick or delivery of the node: a restart's only call is

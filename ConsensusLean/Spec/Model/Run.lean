@@ -84,7 +84,7 @@ end Event
 
 /-- The public parameters of an environment. -/
 abbrev pubOf {V : Type} [Fintype V] (E : Env V) : Public :=
-  ⟨Fintype.card V, E.ΔAC, E.ΔAC_pos, E.ΔFG, E.ΔFG_pos⟩
+  ⟨Fintype.card V, E.ΔAC, E.ΔAC_pos⟩
 
 variable {V : Type} [Fintype V] [DecidableEq V]
 

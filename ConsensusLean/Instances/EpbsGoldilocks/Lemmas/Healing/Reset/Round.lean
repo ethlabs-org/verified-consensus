@@ -285,10 +285,11 @@ theorem round_of_warm {g z : Time}
     ⟨hkl, by obtain ⟨-, e, he, -⟩ := hacc; exact List.ne_nil_of_mem he⟩
   have hτ : max g 0 ≤ max (evtTime r k') g :=
     max_le (le_max_right _ _) ((hevt0 hkl').trans (le_max_left _ _))
-  have hdl := deadline_le_of_restarts hv hrest hkl hyk hkz (δ := r.1.ΔFG) hτ
+  have hdl := deadline_le_of_restarts hv hrest hkl hyk hkz
+    (δ := (ep.fgDelay : Time) * r.1.ΔAC) hτ
   have hτc : max (evtTime r k') g ≤ slotStart r (B.slot + 1) + 2 * r.1.ΔAC :=
     max_le ((hevt hk' hjl).trans hjhi) (by linarith only [le_max_left g 0, hgB, hstep1, hΔ])
-  have hFG : r.1.ΔFG ≤ ((4 * ep.fgSlots - 6 : ℕ) : Time) * r.1.ΔAC := hh.2.2.1
+  have hFG : (ep.fgDelay : Time) * r.1.ΔAC ≤ ((4 * ep.fgSlots - 6 : ℕ) : Time) * r.1.ΔAC := le_rfl
   rw [Nat.cast_sub (by omega : 6 ≤ 4 * ep.fgSlots)] at hFG
   push_cast at hFG
   have hfT : (ep.fgSlots : Time) ≤ ep.timeout := by exact_mod_cast hfgT
@@ -299,7 +300,8 @@ theorem round_of_warm {g z : Time}
     mul_le_mul_of_nonneg_left hfT hΔ.le
   have hXs : slotStart r X.slot = 4 * r.1.ΔAC * X.slot := rfl
   have hBs : slotStart r B.slot = 4 * r.1.ΔAC * B.slot := rfl
-  have hd' : deadline r (r.2.key X.proposer) k (max (evtTime r k') g) r.1.ΔFG ≤ evtTime r k := by
+  have hd' : deadline r (r.2.key X.proposer) k (max (evtTime r k') g)
+      ((ep.fgDelay : Time) * r.1.ΔAC) ≤ evtTime r k := by
     rw [hti]
     linarith only [hdl, hτc, hFG, e1, e2, hstep1, hXs, hBs]
   obtain ⟨k'', hk'', hproc⟩ := served_row_processed hnet hxk hs hyk hcallX hkz hd'

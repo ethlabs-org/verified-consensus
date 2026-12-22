@@ -112,7 +112,7 @@ private theorem healthyService_of_regime (service : RegimeService ep V)
         evtTime r i ≤ max g 0 := by
   obtain ⟨⟨hv, hnc⟩, hadm, hh⟩ := healthy
   have net := service.healthy r g hv hnc hadm hh
-  refine ⟨⟨net.deltaF, ?_, ?_, ?_⟩, ?_, ?_⟩
+  refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_⟩
   · intro x i m hx hm y j hy hc hj hd
     exact net.message x i m hx hm y j hy hc (hj.trans hz) hd
   · intro x i B hx hB y j hy hc hj hd hF

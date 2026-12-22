@@ -20,7 +20,7 @@ public section
 
 An honest signature is released in its own tick event as the signer's FG object, signed in the
 FG role, with a well-formed attestation (`signAt_fgObject`). Under Healthy, partial synchrony's
-FG row has every node honest by `max τ g + ΔFG − 1` hold it (`held_fg_of_healthy`); a held FG
+FG row has every node honest by `max τ g + fgDelay·Δ − 1` hold it (`held_fg_of_healthy`); a held FG
 attestation was released by or delivered to the node, so it is in the node's `seen` after that
 event and was processed by an attestation call no later (`ReceiptFG`). With the message and
 block rows (`NoEarlyCopyRun`) this is `NetService r g r.2.horizon` (`netService_of_valid`), the
@@ -53,26 +53,28 @@ theorem signAt_fgObject {r : (epbsSystem ep V).Run} {x : V} {i : Nat}
   rwa [(sendsAt_time hsend).1]
 
 /-- Under Healthy, an honest FG attestation released at `τ ≥ 0` is held by every node honest at
-`max τ g + ΔFG − 1`, if that time is within the horizon. -/
+`max τ g + fgDelay·Δ − 1`, if that time is within the horizon. -/
 theorem held_fg_of_healthy {r : (epbsSystem ep V).Run} {g : Time}
     (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r)
     {x : V} {O : (Model.protoOf (epbsFamily ep) r.1).Object} {τ : Time}
     (hs : r.2.releases x O τ) (hx : r.2.point.HonestAt x τ)
-    (hfg : (Model.protoOf (epbsFamily ep) r.1).isFGAtt O) (hτ : 0 ≤ τ) {y : V}
-    (hdh : max τ g + r.1.ΔFG - 1 ≤ r.2.horizon)
-    (hy : r.2.point.HonestAt y (max τ g + r.1.ΔFG - 1)) :
-    CommLog.Held r.2.point r.2.log y O (max τ g + r.1.ΔFG - 1) := by
-  obtain ⟨hp, ⟨-, haw⟩, -⟩ := hh
-  have hd := (Model.sysOf_delivers_iff (O := epbsSchema) (F := epbsFamily ep) r.2 _ _ _).mp hp
-  have := hd.fgAtts x O τ hs hx hfg y (max τ g) (le_max_left _ _)
-    (by rw [max_eq_left (le_max_right τ g)]; exact hdh)
-    (by rw [max_eq_left (le_max_right τ g)]; exact hdh)
-    (by rw [max_eq_left (le_max_right τ g)]; exact hy)
+    (hfg : (Model.protoOf (epbsFamily ep) r.1).slow O) (hτ : 0 ≤ τ) {y : V}
+    (hdh : max τ g + (ep.fgDelay : Time) * r.1.ΔAC - 1 ≤ r.2.horizon)
+    (hy : r.2.point.HonestAt y (max τ g + (ep.fgDelay : Time) * r.1.ΔAC - 1)) :
+    CommLog.Held r.2.point r.2.log y O (max τ g + (ep.fgDelay : Time) * r.1.ΔAC - 1) := by
+  obtain ⟨-, ⟨-, haw⟩, hslow, -⟩ := hh
+  have hd := (Model.sysOf_slowWithin_iff (O := epbsSchema) (F := epbsFamily ep) r.2 _ _).mp hslow
+  have := hd x O τ hs hx hfg y (max τ g) (le_max_left _ _)
+    (by beta_reduce; rw [max_eq_left (le_max_right τ g)]; exact hdh)
+    (by beta_reduce; rw [max_eq_left (le_max_right τ g)]; exact hdh)
+    (by beta_reduce; rw [max_eq_left (le_max_right τ g)]; exact hy)
     (by
+      beta_reduce
       rw [max_eq_left (le_max_right τ g)]
       intro u hu hu'
       refine haw y u ?_ (hu'.trans hdh) (honestAt_of_le hu' hy)
       exact max_le ((le_max_right τ g).trans hu) (hτ.trans ((le_max_left τ g).trans hu)))
+  beta_reduce at this
   rwa [max_eq_left (le_max_right τ g)] at this
 
 /-- **Signed row of NetService from Healthy.** -/
@@ -82,15 +84,16 @@ theorem netService_signedRow_of_valid {r : (epbsSystem ep V).Run}
     {z : Time} (hz : z ≤ r.2.horizon) :
     ∀ x i a, r.2.point.HonestAt x (evtTime r i) → SignAt r x i a →
     ∀ y j, r.2.point.HonestAt y (evtTime r j) → IsCall r y j → evtTime r j ≤ z →
-      deadline r y j (max (evtTime r i) g) r.1.ΔFG ≤ evtTime r j →
+      deadline r y j (max (evtTime r i) g) ((ep.fgDelay : Time) * r.1.ΔAC) ≤ evtTime r j →
       ∃ k ≤ j, ProcessAttAt r y k a ∧
-        evtTime r k < deadline r y k (max (evtTime r i) g) r.1.ΔFG := by
+        evtTime r k < deadline r y k (max (evtTime r i) g) ((ep.fgDelay : Time) * r.1.ΔAC) := by
   intro x i a hx hsa y j hy hc _ hd
   obtain ⟨O, hsend, hO, hm, hau, hwf⟩ := signAt_fgObject hsa
   have hτ := evtTime_nonneg hv i
   generalize hτdef : evtTime r i = τ at hx hsend hτ hd ⊢
   have hj : j < r.2.events.length := hc.1
-  have hge : ∀ k, max τ g + r.1.ΔFG ≤ deadline r y k (max τ g) r.1.ΔFG := by
+  have hge : ∀ k, max τ g + (ep.fgDelay : Time) * r.1.ΔAC ≤
+      deadline r y k (max τ g) ((ep.fgDelay : Time) * r.1.ΔAC) := by
     intro k
     unfold deadline
     cases lastRestart r y k with
@@ -98,7 +101,7 @@ theorem netService_signedRow_of_valid {r : (epbsSystem ep V).Run}
     | some w =>
       simp only [Option.elim]
       linarith [le_max_left (max τ g) w]
-  have hdj : max τ g + r.1.ΔFG - 1 < evtTime r j := by
+  have hdj : max τ g + (ep.fgDelay : Time) * r.1.ΔAC - 1 < evtTime r j := by
     have := hge j
     linarith
   have hjh : evtTime r j ≤ r.2.horizon :=
@@ -119,7 +122,7 @@ theorem netService_signedRow_of_valid {r : (epbsSystem ep V).Run}
       · exact h
       · exact absurd h (CallLog.not_futureSlot_of_fg hm)
   obtain ⟨k', hk', hcall⟩ := attCallAt_of_seen r y hseen hm hau hwf
-  have hk't : evtTime r k' ≤ max τ g + r.1.ΔFG - 1 :=
+  have hk't : evtTime r k' ≤ max τ g + (ep.fgDelay : Time) * r.1.ΔAC - 1 :=
     ((evtTime_mono hv (Nat.lt_succ_iff.mp hk') hkl).trans htk).trans ht'
   have hk'l : k' < r.2.events.length := lt_of_le_of_lt (Nat.lt_succ_iff.mp hk') hkl
   refine ⟨k', (lt_of_evtTime_lt hv hk'l (lt_of_le_of_lt hk't hdj)).le, Or.inl hcall, ?_⟩
@@ -132,7 +135,7 @@ theorem netService_of_valid {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).
     (hadm : Relayed r avail) {g : Time}
     (hh : (epbsSystem ep V).Healthy (epbsProgress ep V).toExternal (epbsContract ep) g r) :
     NetService r g r.2.horizon :=
-  ⟨r.1.ΔFG_pos, netService_message_of_valid hv hh le_rfl,
+  ⟨netService_message_of_valid hv hh le_rfl,
     netService_block_of_valid hv hnc hadm hh le_rfl, netService_signedRow_of_valid hv hh le_rfl⟩
 
 /-- **The `healthy` field of `RegimeService`.** -/
