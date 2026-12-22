@@ -24,6 +24,17 @@ theorem attObj_mem_parts {n : Nat} {o : Object n} {k : Fin n} {i : Item n}
     exact List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_right _ (List.mem_map_of_mem ha)))) (Model.Obj.Contains.refl _)
 
+/-- A block whose payload somebody else builds carries the builder's signed bid. -/
+theorem bidObj_mem_parts {n : Nat} {o : Object n} {k : Fin n} {i : Item n}
+    {env : Option (Envelope n)} (hc : o.carried = Wire.carried k i env)
+    (hb : i.header.bid.builder ≠ k) :
+    acObj i.header.bid.builder (.bid i.header.bid) ∈ o.parts :=
+  Model.Obj.Contains.step (by
+    rw [hc]
+    refine List.mem_append_left _ (List.mem_append_right _ ?_)
+    rw [ite_eq_right hb]
+    exact List.mem_singleton_self _) (Model.Obj.Contains.refl _)
+
 end Consensus.EpbsGoldilocks.Wire
 
 namespace Consensus.EpbsGoldilocks.Family

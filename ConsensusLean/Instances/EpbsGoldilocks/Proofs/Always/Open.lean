@@ -17,15 +17,6 @@ theorem epbs_noRepeats (rho : Model.Run (epbsFamily ep) E) (hs : rho.StructuralV
       rho.point.HonestAt v (rho.cutTime i) → (rho.readIdx g v i).Nodup := by
   sorry
 
-/-- **Nodes invent no transaction** (`AlwaysRun.noneInvented`), for any quorum rule. -/
-theorem epbs_noneInvented (rho : Model.Run (epbsFamily ep) E) (hs : rho.StructuralValid) :
-    (∀ c g, epbsSchema.output c = some g → ∀ v i, i ≤ rho.events.length →
-      rho.point.HonestAt v (rho.cutTime i) → ∀ x ∈ rho.readIdx g v i,
-        (∃ u t, 0 ≤ t ∧ t ≤ rho.cutTime i ∧ x ∈ rho.inbox u t) ∨
-        ∃ o ∈ rho.ViewIdx v i, ∃ u ∈ rho.faultyAt (rho.cutTime i), rho.signerOf o = some u) ∨
-      rho.Forgery ∨ rho.HashCollision := by
-  sorry
-
 /-- **No validator is framed before its signature is forged** (`AlwaysRun.nonFraming`), for any
 quorum rule. -/
 theorem epbs_nonFraming (rho : Model.Run (epbsFamily ep) E) (hs : rho.StructuralValid) :

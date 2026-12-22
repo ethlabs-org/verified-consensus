@@ -464,7 +464,7 @@ theorem held_row_released_before_deadline_tick (hv : (epbsSystem ep V).Valid r)
   have hj := (List.getElem?_eq_some_iff.mp he).1
   have hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨v⟩
   have hv' : r.2.ExecutionValid := hv
-  obtain rfl | ⟨o, ho, item, hm, hau, -, hatt⟩ :=
+  obtain rfl | ⟨o, ho, item, hm, hau, -, hatt, -⟩ :=
     FGProjection.Calls.prov_iff.mp ((treeFrom_stateBefore r.2 (hn' := hn) (j + 1) v).prov hY)
   · cases ha
   obtain ⟨x, hx, hxa, hxm⟩ := hatt att ha

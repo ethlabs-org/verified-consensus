@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.FinalMonotone
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Nested
+import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Invented
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Open
 
 public section
