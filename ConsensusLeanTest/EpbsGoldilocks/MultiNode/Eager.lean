@@ -90,7 +90,8 @@ theorem eager_deadline_premises : ∀ v : V2,
 theorem eager_samples_available : ∀ (v : V2) (i : Nat), i ≤ R2.2.events.length →
     ∀ e ∈ Reads.samples (Reads.atCut R2 v i).node.ac, avail2 e.1 (R2.2.cutTime i) := by
   intro v i hi
-  change i ≤ (evC0 ++ restC).length at hi
+  change i ≤ run2.events.length at hi
+  rw [run2_events] at hi
   rw [evC_length] at hi
   exact samples_available v i hi
 

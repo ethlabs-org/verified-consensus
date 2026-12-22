@@ -33,19 +33,27 @@ theorem evC_eq : evC0 ++ restC = [tk 0 0, tk 1 0, tk 0 1, tk 1 1, tk 0 2, tk 1 2
 
 theorem evC_length : (evC0 ++ restC).length = 16 := by rw [evC_eq]; rfl
 
+theorem accepted_C : Accepted (evC0 ++ restC) := accepted_C0.append
+  (((accepted_deliver (authorized_leaf rfl fun _ _ h => by cases h)).append (accepted_deliver
+    (authorized_leaf rfl fun k r h => by cases h; exact Finset.mem_univ _))).append
+      (accepted_ticks 5))
+
+/-- The nodes act on the whole schedule. -/
+theorem run2_events : run2.events = evC0 ++ restC := accepted_C.events
+
 theorem oEnv_released : oEnvE ∈ run2.releasesAt 11 := by
-  rw [releasesAt_E evC0 restC (by rw [evC0_length]; decide)]
+  rw [releasesAt_E evC0 restC accepted_C0 (by rw [evC0_length]; decide)]
   obtain ⟨-, -, -, -, u, -, h, -⟩ := chain1 []
   rwa [List.append_nil] at h
 
 theorem e12 : run2.events[12]? = some (.deliver 0 oObsE ((4 : Nat) : Int)) := by
-  change (evC0 ++ restC)[12]? = _; rw [evC_eq]; rfl
+  rw [run2_events, evC_eq]; rfl
 theorem e13 : run2.events[13]? = some (.deliver 0 oEnvE ((4 : Nat) : Int)) := by
-  change (evC0 ++ restC)[13]? = _; rw [evC_eq]; rfl
+  rw [run2_events, evC_eq]; rfl
 theorem e14 : run2.events[14]? = some (tk 0 5) := by
-  change (evC0 ++ restC)[14]? = _; rw [evC_eq]; rfl
+  rw [run2_events, evC_eq]; rfl
 theorem e15 : run2.events[15]? = some (tk 1 5) := by
-  change (evC0 ++ restC)[15]? = _; rw [evC_eq]; rfl
+  rw [run2_events, evC_eq]; rfl
 
 theorem oEnv_unseen : oEnvE ∉ closure (run2.stateBefore 13 0).seen := by
   refine not_mem_view (fun r h => by cases h) (by intro h; cases h) (fun i hi p t hd => ?_)

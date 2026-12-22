@@ -64,12 +64,12 @@ noncomputable def hash2 : Wire.Item pub2.n → Nat :=
 theorem hash2_injective : Function.Injective hash2 :=
   (Countable.exists_injective_nat (Wire.Item pub2.n)).choose_spec
 
-/-- The base run: no fault, no transaction, no event. -/
+/-- The base run: no fault, no transaction, nothing scheduled. -/
 noncomputable def base2 : Run F2 env2 where
   faultyAt _ := ∅
   faultyAt_mono _ _ _ := le_rfl
   horizon := 5
-  events := []
+  schedule := []
   key := Equiv.refl _
   sel := sel2
   submit _ _ := []
