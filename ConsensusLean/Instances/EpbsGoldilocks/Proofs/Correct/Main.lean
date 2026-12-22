@@ -4,6 +4,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 public import ConsensusLean.Lemmas.Model.OneRun
+import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Main
+import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Open
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Adequate
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Final
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealedSafe
@@ -107,36 +109,54 @@ theorem safety_unrestricted [ep.Stock] : EpbsSafetyUnrestricted (V := V) ep :=
 
 /-! ### The headline, on single runs -/
 
-/-- **The one-run form of the headline is the system-level one**: the family is correct, with
-regimes that occur, exactly when it is a `CorrectProtocol` at `epbsContract ep`, at every finite
-validator type. -/
-theorem correct_iff_system :
-    (Correct (epbsLeaders ep) (epbsAdvert ep) ∧
-      ∀ (V : Type) [Fintype V] [DecidableEq V], (epbsAdvert ep).params.Room (Fintype.card V) →
-        Occurs (epbsLeaders ep) (epbsAdvert ep) (regimes (epbsLeaders ep) (epbsAdvert ep)) V) ↔
-    ∀ (V : Type) [Fintype V] [DecidableEq V],
-      CorrectProtocol (epbsSystem ep V) (epbsProgress ep V) (epbsContract ep) := by
-  simp only [epbsLeaders_progress]
-  exact Consensus.correct_iff_system epbsLeaders_observes
-
 /-- The stock fractions are optimal. -/
 theorem optimalFaultTolerance : (epbsAdvert ep).params.OptimalFaultTolerance := ⟨rfl, rfl, rfl⟩
 
-/-- **ePBS Goldilocks is correct**, on single runs: `correct_of_valid` and `safety_unrestricted`
-carried over by `Correct.of_system`, `occurs_of_realizable` and `runTable_unconditional`. -/
-theorem correct_all : EpbsGoldilocksCorrectAll := fun ep hq => by
+open Model Blocks in
+/-- The sleepy guarantees of ePBS, at any timeout. -/
+theorem sleepyCorrect [ep.Stock] : SleepyCorrect (epbsLeaders ep) (epbsAdvert ep) := by
+  intro V _ _ E rho hs
+  refine or_failure_of_valid hs fun hv hc => ?_
+  let r : (epbsSystem ep V).Run := ⟨E, rho⟩
+  have sleepy (h : Sleepy (epbsLeaders ep) (epbsAdvert ep) rho) :
+      (epbsSystem ep V).Sleepy (epbsProgress ep V).toExternal (epbsContract ep) r := by
+    rw [epbsLeaders_progress]; exact (sleepy_iff epbsLeaders_observes rho).2 h
+  have nonfinal {cap : Capability} (h : cap ≠ .final) : cap = .available ∨ cap = .stable := by
+    cases cap <;> simp_all
+  exact {
+    sleepySafe := fun cap g hcap hg h =>
+      (sleepySafe_of sleepyRowInputs cap g (nonfinal hcap) hg r hv (sleepy h)).resolve_right hc
+    sleepyLive := fun cap g hcap hg i h led =>
+      (sleepyLive_of sleepyRowInputs sleepyReadInputs cap g (nonfinal hcap) hg i r hv
+        ⟨sleepy h, by rw [epbsLeaders_progress]; exact led⟩).resolve_right hc
+    persists := fun g hg T b₀ b₁ h =>
+      (persists_of_outageReadPoint regimeService_of_valid
+        (outageReadPoint_of_joint outage_post_window_carry_and_lines) g hg T b₀ b₁ r hv (by
+          rw [epbsLeaders_progress]
+          exact (outage_iff epbsLeaders_observes rho T b₀ b₁).2 h)).resolve_right hc }
+
+/-- The healthy guarantees of ePBS, if the timeout is at least three FG gaps. -/
+theorem healthyCorrect [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout) :
+    HealthyCorrect (epbsLeaders ep) (epbsAdvert ep) :=
+  .of_system epbsLeaders_observes fun V _ _ => by
+    rw [← epbsLeaders_progress]; exact (correct_of_valid (V := V) (ep := ep) ht).behaviour
+
+/-- **ePBS Goldilocks is correct**, on single runs. -/
+theorem correct_all : EpbsCorrect := by
+  refine ⟨fun c => by cases c <;> rfl, fun ep hq => ?_⟩
   have : ep.Stock := ⟨hq⟩
-  refine ⟨optimalFaultTolerance, fun V _ _ _ rho hv => ?_, fun ht => ?_⟩
-  · obtain ⟨-, hn, hs, hm, ha⟩ := safety_unrestricted (V := V) (ep := ep)
-    exact runTable_unconditional (O := epbsSchema) (F := epbsFamily ep) (L := epbsLeaders ep)
-      (K := epbsAdvert ep) hn hs hm ha rho hv
-  · have h : ∀ (V : Type) [Fintype V] [DecidableEq V],
-        CorrectProtocol (Model.sysOf epbsSchema (epbsFamily ep) V) ((epbsLeaders ep).progress V)
-          (epbsAdvert ep).contract := fun V _ _ => by
-      rw [← epbsLeaders_progress]; exact correct_of_valid (V := V) (ep := ep) ht
-    have hc : Correct (epbsLeaders ep) (epbsAdvert ep) := .of_system epbsLeaders_observes h
-    exact ⟨hc, fun V _ _ hr => occurs_of_realizable epbsLeaders_observes ((h V).realizable hr),
-      fun _ _ _ _ _ hs => hc.with_excuses hs⟩
+  exact ⟨fun V _ _ _ rho hs => epbs_always rho hs (epbs_finalAccountable rho hs),
+    optimalFaultTolerance, sleepyCorrect, healthyCorrect⟩
+
+/-- **The regimes of ePBS occur**, at any timeout: on the quiet runs. -/
+theorem regimes_occur : EpbsRegimesOccur := by
+  intro ep V _ _ _ hr
+  have real : Realizable ((Model.sysOf epbsSchema (epbsFamily ep) V).withValid (QuietRun ep V))
+      (((epbsLeaders ep).progress V).withValid (QuietRun ep V)) (epbsAdvert ep).contract := by
+    rw [← epbsLeaders_progress]
+    exact realizable_quiet hr
+  exact occurs_of_realizable_on epbsLeaders_observes (fun _ h => h.1) real
+    (fun _ _ _ _ h => h) (fun _ _ _ h => h) (fun _ _ _ _ _ _ h => h)
 
 open Classical in
 private theorem healthyCommittee {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)

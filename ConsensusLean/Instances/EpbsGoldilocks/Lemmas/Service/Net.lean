@@ -8,6 +8,7 @@ import ConsensusLean.Lemmas.Model.SysLog
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Lemmas.Model.Accepted
 import Mathlib.Tactic.Linarith
 
 public section

@@ -126,7 +126,7 @@ noncomputable def postAt (e j : Nat) : NodeState (epbsAC (sp ep E hn)) :=
 
 /-- The position of the `j`-th call of event `e` in its group (`RunTrace.OwnBlockAt`): the calls of
 a tick count from `1`, and a delivery is at position `0`. -/
-def callPos (e j : Nat) : Nat :=
+noncomputable def callPos (e j : Nat) : Nat :=
   match rho.events[e]? with
   | some (.tick _ _) => j + 1
   | _ => 0

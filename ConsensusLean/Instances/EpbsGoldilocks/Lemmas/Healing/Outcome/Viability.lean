@@ -33,6 +33,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
+import ConsensusLean.Lemmas.Model.Accepted
 
 /-! # FG viability of a healed line
 

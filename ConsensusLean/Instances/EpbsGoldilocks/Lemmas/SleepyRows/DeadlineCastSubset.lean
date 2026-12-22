@@ -31,6 +31,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.WriteRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.EmitOnce
 import ConsensusLean.Lemmas.Model.Laws
+import ConsensusLean.Lemmas.Model.Accepted
 
 /-! # The deadline cast of a held proposal's slot, the proposer's old tree included
 

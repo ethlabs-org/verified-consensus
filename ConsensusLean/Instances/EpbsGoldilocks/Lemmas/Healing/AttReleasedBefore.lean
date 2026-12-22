@@ -8,6 +8,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.TreeFrom
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Provenance
 import ConsensusLean.Lemmas.Model.DutyFold
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Lemmas.Model.Accepted
 
 public section
 

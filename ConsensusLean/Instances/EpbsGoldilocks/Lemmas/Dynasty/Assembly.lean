@@ -8,11 +8,11 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Effective
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Link
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Occurs
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.QuorumFacts
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Dynasty.Rows
 import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Counted
 import ConsensusLean.Lemmas.Blocks.Facts
 import ConsensusLean.Lemmas.Problem.Facts.Regimes
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Lemmas.Model.OneRun
 
 public section
 
@@ -82,11 +82,16 @@ theorem epbs_healthyRows (ht : 3 * ep.fgSlots ≤ ep.timeout) (hn : 1 ≤ (pubOf
         p.healedFrom g h X (led_available rho led hb)
           ((le_add_of_nonneg_right (mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le)).trans hb)⟩
 
-/-- **`EpbsDynastyCorrect`, from the regime proofs.** -/
+/-- **`EpbsDynastyCorrect`, from the regime proofs** and the guarantees on every run. -/
 theorem epbsDynastyCorrect_of
     (p : ∀ ep : EpbsParams, 3 * ep.fgSlots ≤ ep.timeout → ∀ (V : Type) [Fintype V] [DecidableEq V]
       (E : Env V) (hn : 1 ≤ (pubOf E).n) (rho : Model.Run (epbsFamily ep) E),
-      rho.ExecutionValid → ¬ rho.HashCollision → RegimeProofs ep V E hn rho) :
+      rho.ExecutionValid → ¬ rho.HashCollision → RegimeProofs ep V E hn rho)
+    (always : ∀ (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] (E : Env V)
+      (rho : Model.Run (epbsFamily ep) E), rho.StructuralValid →
+      ∀ accountable : epbsSchema.Id → Prop,
+        (∀ g, epbsSchema.output .final = some g → accountable g ∨ rho.HashCollision) →
+        AlwaysRun rho accountable) :
     EpbsDynastyCorrect := by
   intro ep L K N
   have hα : K.params.α ≤ 1 / 3 := le_rfl
@@ -94,54 +99,42 @@ theorem epbsDynastyCorrect_of
     (budget := 4 * ep.k - 5) (Idx := ℕ+) (heal := K.params.heal) (latency := K.params.latency)
     (by decide) (by have := ep.two_le_k; omega)
   have acc : ∀ (V : Type) [Fintype V] [DecidableEq V] (hn : 1 ≤ Fintype.card V) (E : Env V)
-      (rho : Model.Run (epbsFamily (withDynasties ep)) E), rho.ExecutionValid →
+      (rho : Model.Run (epbsFamily (withDynasties ep)) E), rho.StructuralValid →
       ∀ g, epbsSchema.output .final = some g →
         SharedAccountable K dynasty (N (pubOf E) hn) rho g ∨ rho.HashCollision := by
-    intro V _ _ hn E rho hv g hg
+    intro V _ _ hn E rho hs g hg
     by_cases hc : rho.HashCollision
     · exact Or.inr hc
-    · exact Or.inl (epbs_shared_accountable rho hn hv hc hα hg)
+    · exact Or.inl (epbs_shared_accountable rho hn hs hc hα hg)
   refine ⟨fun ht => ⟨⟨ha.catchUp_pos, ha.θ_range, ha.β_range, ha.α_range, ha.budget_pos⟩,
     ⟨rfl, rfl, rfl⟩, rfl, dynasty_forward, fun pub hn => ⟨rfl, (dynasty.quorum_rule _ _).symm⟩,
-    fun V _ _ hn => ⟨fun E rho hv => ?_, fun hr =>
+    fun V _ _ hn => ⟨fun E rho hs => ?_, fun hr =>
       ⟨epbs_weighted_occurs (withDynasties ep) dynasty V hr, epbs_changesOccur ep V hn hr
         fun E rho hv hc X => epbs_healthyRows ht hn rho hv hc
-          (p (withDynasties ep) ht V E hn rho hv hc) X 0⟩⟩⟩, fun V _ _ hn E rho hv => {
-    nonFraming := epbs_nonFraming rho hv
-    nested := epbs_nested rho hv
-    finalMonotone := epbs_finalMonotone rho hv
-    finalAccountable := acc V hn E rho hv
-    healthyLive := fun _ _ _ _ _ h => h.elim
-    sleepySafe := fun _ _ _ _ h => h.elim
-    sleepyLive := fun _ _ _ _ _ h => h.elim
-    healedSafe := fun _ _ _ _ _ _ h => h.elim
-    persists := fun _ _ _ _ _ h => h.elim }⟩
-  have orCollision : ∀ {P : Prop}, (¬ rho.HashCollision → P) → P ∨ rho.HashCollision := fun h =>
-    (Classical.em rho.HashCollision).elim Or.inr fun hc => Or.inl (h hc)
-  have q := fun hc => p (withDynasties ep) ht V E hn rho hv hc
+          (p (withDynasties ep) ht V E hn rho hv hc) X 0⟩⟩⟩,
+    fun V _ _ hn E rho hs => always _ V E rho hs _ (acc V hn E rho hs)⟩
+  refine ⟨always _ V E rho hs _ fun g hg => (acc V hn E rho hs g hg).imp_left fun h => h.weight,
+    { included := or_failure_of_valid hs fun hv _ => epbs_included rho hn hv
+      read := fun g hg => Or.inl fun v i _ => epbs_read rho hn hg v i },
+    or_failure_of_valid hs fun hv hc => ?_⟩
+  have q := p (withDynasties ep) ht V E hn rho hv hc
   exact ⟨{
-    nonFraming := epbs_nonFraming rho hv
-    nested := epbs_nested rho hv
-    finalMonotone := epbs_finalMonotone rho hv
-    finalAccountable := fun g hg => (acc V hn E rho hv g hg).imp_left fun h => h.weight
-    healthyLive := fun cap g hg X gst h led => orCollision fun hc =>
-      (q hc).healthyLive gst (healthyFacts hn rho hv hc h.1 (h.2 hn)) cap g hg X led
-    sleepySafe := fun cap g hcap hg h => orCollision fun hc =>
-      (q hc).sleepySafe h.1 (epbs_faultyFail rho hn hv hc (h.2 hn) _) cap g hcap hg
-    sleepyLive := fun cap g hcap hg X h led => orCollision fun hc =>
-      (q hc).sleepyLive h.1 (epbs_faultyFail rho hn hv hc (h.2 hn) _) cap g hcap hg X led
-    healedSafe := fun cap g hcap hg X gst h led => orCollision fun hc =>
-      (q hc).healedSafe gst (healthyFacts hn rho hv hc h.1 (h.2 hn)) cap g hcap hg X led
-    persists := fun g hg T b₀ b₁ h => orCollision fun hc =>
-      (q hc).persists T b₀ b₁ h.1 (epbs_faultyFail rho hn hv hc (h.2 hn) _) g hg }, {
-    included := Or.inl (epbs_included rho hn hv)
-    read := fun g hg => Or.inl fun v i _ => epbs_read rho hn hg v i
-    requested := fun X gst service bound led => orCollision fun hc =>
-      requested_iff.1 ((epbs_healthyRows ht hn rho hv hc (q hc) X gst).requested service bound led)
-    effective := fun X gst service bound led => orCollision fun hc u k v j hu hj hr hd => by
+    sleepySafe := fun cap g hcap hg h =>
+      q.sleepySafe h.1 (epbs_faultyFail rho hn hv hc (h.2 hn) _) cap g hcap hg
+    sleepyLive := fun cap g hcap hg X h led =>
+      q.sleepyLive h.1 (epbs_faultyFail rho hn hv hc (h.2 hn) _) cap g hcap hg X led
+    persists := fun g hg T b₀ b₁ h =>
+      q.persists T b₀ b₁ h.1 (epbs_faultyFail rho hn hv hc (h.2 hn) _) g hg }, {
+    healthyLive := fun cap g hg X gst h led =>
+      q.healthyLive gst (healthyFacts hn rho hv hc h.1 (h.2 hn)) cap g hg X led
+    healedSafe := fun cap g hcap hg X gst h led =>
+      q.healedSafe gst (healthyFacts hn rho hv hc h.1 (h.2 hn)) cap g hcap hg X led }, {
+    requested := fun X gst service bound led =>
+      requested_iff.1 ((epbs_healthyRows ht hn rho hv hc q X gst).requested service bound led)
+    effective := fun X gst service bound led u k v j hu hj hr hd => by
       have f := healthyFacts hn rho hv hc service bound
-      exact epbs_effective rho hn hv service led ((q hc).anchorWindow gst f X led) hc ht
-        (fun hb => (q hc).healedFrom gst f X (led_available rho led hb)
+      exact epbs_effective rho hn hv service led (q.anchorWindow gst f X led) hc ht
+        (fun hb => q.healedFrom gst f X (led_available rho led hb)
           ((le_add_of_nonneg_right (mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le)).trans hb))
         bound hu hj hr hd }⟩
 
