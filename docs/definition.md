@@ -93,7 +93,7 @@ when signed or later when held, and the node's FG record never signs two that co
 
 ## The statements
 
-`ConsensusLean/Statements/Review.lean` states the claim and its three secondaries verbatim below
+`ConsensusLean/Statements/Review.lean` holds the five generic statements, copied verbatim below
 (in namespace `Consensus.Review`, opening `Consensus.Shape`, `Consensus.Model`, and `Consensus.Blocks`):
 
 ```lean
@@ -105,6 +105,19 @@ def ObligationsSufficient : Prop :=
     {F : ChainShapeFamily O Info} {K : Contract ProgressReq}, ShapeObligations F K →
     ∀ (V : Type) [Fintype V] [DecidableEq V],
       CorrectProtocol (sysOf O (compiled F) V) (shapeProgress F V) K
+
+/-- **The review statement on a class of runs.** For every predicate `Q` on environment points,
+every shape instance that meets its obligations on the runs whose point satisfies `Q`
+(`ShapeObligationsOn`) is a correct protocol on those runs (`CorrectProtocolOn`: the property table
+there, with the adequacy and realizability of the whole system) for every finite validator type. At
+`Q = fun _ p => p.ConstantFaults` it implies the review statement of the static adversary at full
+strength, plus the adequacy and realizability (growth witnesses included) of the whole growing-fault
+system. Exactly the type of `Consensus.Shape.ShapeObligationsOn.correct`. -/
+def ObligationsSufficientOn : Prop :=
+  ∀ {O : OutputSchema} {Info : Type} [DecidableEq Info] [Countable Info]
+    {F : ChainShapeFamily O Info} {K : Contract ProgressReq} (Q : ∀ V : Type, EnvPoint V → Prop),
+    ShapeObligationsOn F K Q → ∀ (V : Type) [Fintype V] [DecidableEq V],
+      CorrectProtocolOn (sysOf O (compiled F) V) (shapeProgress F V) K (Q V)
 
 /-- L2 beyond `CorrectProtocol`: with a validator count satisfying `Params.Room`,
 a family whose progress fits its skeleton and
@@ -136,14 +149,6 @@ def HeldIffServed : Prop :=
     (rho : Run F E), rho.ExecutionValid → ∀ (o : (protoOf F E).Object) {w : V} {d : Time},
     w ∉ rho.faultyAt d → d ≤ rho.horizon →
       (CommLog.Held rho.point rho.log w o d ↔ rho.Served w o d)
-
-/-- **The review statement on a class of runs.** ... Exactly the type of
-`Consensus.Shape.ShapeObligationsOn.correct`. -/
-def ObligationsSufficientOn : Prop :=
-  ∀ {O : OutputSchema} {Info : Type} [DecidableEq Info] [Countable Info]
-    {F : ChainShapeFamily O Info} {K : Contract ProgressReq} (Q : ∀ V : Type, EnvPoint V → Prop),
-    ShapeObligationsOn F K Q → ∀ (V : Type) [Fintype V] [DecidableEq V],
-      CorrectProtocolOn (sysOf O (compiled F) V) (shapeProgress F V) K (Q V)
 ```
 
 At `Q = fun _ p => p.ConstantFaults`, `ObligationsSufficientOn` is the review statement of the static
@@ -272,7 +277,8 @@ that a claim or regime evaluates.
 
 - **`Behaviour`** is the property table below. Each property holds on every
   valid run in its regime, unless the run's excuse holds (`System.Holds`; in
-  the model the excuse is an observed hash collision). There are no other
+  the model the excuse is an observed hash collision). Non-framing, nesting and
+  final monotonicity have no such escape (`System.HoldsAlways`). There are no other
   escapes. `Behaviour` also bundles the system's laws (`S.Laws`), the
   numbers' admissibility (`admissible`) and the schema condition (`serves`).
 - **`Adequate`** rules out a system that is vacuous by construction:
@@ -442,14 +448,14 @@ received before `g` ("silent" refers to message receipts only:
 instance only under these hypotheses:
 - `EagerFrom.delivers`: `Delivers dl cut` for any `dl` with
   `∀ a, max a g < dl a`;
-- `EagerFrom.psync`: `PSync g'` for `g ≤ g'`;
-- `EagerFrom.syncUntil`: `SyncUntil b` for every `b`, given `g ≤ 0` and
-  `SendsFromZero`.
+- `EagerFrom.psync`: `PSync g'` for `g ≤ g'` and `ΔAC > 1`;
+- `EagerFrom.syncUntil`: `SyncUntil b` for every `b`, given `g ≤ 0`,
+  `SendsFromZero` and `ΔAC > 1`.
 
 It does not imply an arbitrary `SyncUntil b` or `OutageNet b₀ b₁`. Example:
 `ΔAC = 1`, `g = 10`, an honest send at `0` and an honest receiver awake
 throughout; an eager-from-10 log may first deliver at `10`, missing the
-synchronous deadline `1`.
+synchronous deadline `0` (`a + ΔAC − 1` at `a = 0`).
 
 **Forwarded adversarial messages and equivocation.** Delivery is promised
 for honest sends. An honest node that re-releases an adversarial object
@@ -586,6 +592,16 @@ a check of other keys' membership proofs (`Membership.check`).
 That the declared committee is the one whose votes the protocol counts is the
 instance's proof obligation: the public query does not establish it, and
 signature mechanics stay out of the problem definition.
+
+**The committee is a premise, and the protocol names it.** Every regime assumes the fault or participation bound
+inside every nonempty participation committee it covers (`EnvPoint.CommitteeHealthyOn`,
+`EnvPoint.CommitteeSleepyOn`), and no regime requires more than one member. Other signing committees, such as the ePBS
+payload committee, carry no such premise. If a one-member committee is selected in `[max GST 0, horizon]`, Healthy (with
+`βK ≤ 1`) assumes that member honest through the horizon. Sleepy (with `0 ≤ θ`) assumes such a member ready, and honest
+through the look-ahead, at every time it is selected. So a small committee is a trusted-party assumption that the
+fractions `θ`, `β` and `OptimalFaultTolerance` do not show. The Goldilocks headline holds at every `VoteBinding`, whose
+selections are nonempty when there is a validator (`VoteBinding.committeeSize_pos`), and the ePBS headline at every
+`0 < headSeats` (`EpbsParams.headSeats_pos`), one member included. Read the committee size next to the fractions.
 
 ### The progress slot
 
@@ -749,7 +765,7 @@ The generated library root only collects imports.
 12. `ConsensusLean/Spec/Model/Guard.lean`: The candidates slashing protection would refuse at an event (`Run.guardRefusalsAt`), in the engine's release order, and `Run.GuardIdle`, that there are none.
 13. `ConsensusLean/Spec/Model/System.lean`: Evidence-based conviction, observed hash collisions, `ExecutionValid` (the rules of a run and no forgery, on which the proofs work), `sysOf`, and external PKI/selection data with the observed participating population (`sysExternal`).
 14. `ConsensusLean/Spec/Model/Served.lean`: Engine holding at a deadline (`Run.Served`), used by the `HeldIffServed` review statement.
-15. `ConsensusLean/Spec/Blocks/TimeGrid.lean`: Slots, their lengths and times, with phases measured in multiples of ΔAC.
+15. `ConsensusLean/Spec/Blocks/TimeGrid.lean`: Slots, their lengths and times, in plain time units.
 16. `ConsensusLean/Spec/Blocks/Progress.lean`: Patterns, recurrence windows, `ProgressReq`, `PatternRecurrence` and `NotReadyOn`.
 17. `ConsensusLean/Spec/Model/Leaders.lean`: The slot leaders of a protocol family (`Leaders`: a slot grid, each slot's proposing role and the committee the regimes watch) and the progress reader they give.
 18. `ConsensusLean/Spec/Correct.lean`: **The definition the headlines use**, on single runs: the regimes, the guarantees in three groups (`AlwaysCorrect`, `SleepyCorrect`, `HealthyCorrect`) and `CutShort`.
@@ -907,7 +923,7 @@ are the intended ones.
   look-back committee clause is relative to it (§"Committees"). The sleepy and healthy
   regimes keep their population-wide bounds and also constrain the selected committees
   (`CommitteeSleepyOn`, `CommitteeHealthyOn`). Gasper's partitioned selection is deferred.
-- Phases are multiples of `ΔAC`. For `pollSel := .fixed univ`, poll provenance
+- Phases are offsets in plain time units (`Skeleton.phase`). For `pollSel := .fixed univ`, poll provenance
   accepts any validator's header.
 - `notReadyAtMost m` (Tendermint's contract, a placeholder) is a pointwise
   bound: the non-ready set may change over time, so it does not by itself put

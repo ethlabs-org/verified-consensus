@@ -56,7 +56,8 @@ Challenge certifies six statements, the closed statements of the `milestone_stat
   shape-claim fields.
 - ePBS Goldilocks with a fixed validator set (`Instances/EpbsGoldilocks/Statements/Correct.lean`): `EpbsCorrect` and
   `EpbsRegimesOccur`, for every parameter set with the stock rule. Only the healthy guarantees need
-  `3 * ep.fgSlots ≤ ep.timeout`; `2 ≤ ep.fgSlots` is the standing bound of every `EpbsParams`. Its import closure is
+  `3 * ep.fgSlots ≤ ep.timeout`; `2 ≤ ep.fgSlots` is the standing bound of every `EpbsParams`. Liveness is met through
+  beacon blocks alone and promises nothing about payloads: it holds even if every payload is withheld. Its import closure is
   `Statements/Protocol`, `Statements/NetService`, `Spec/CallLog` and the rest of the ePBS Spec, all protected.
 - `CutShort` (`Spec/Correct.lean`), for every protocol.
 
@@ -184,7 +185,10 @@ effect before every event of its time; an honest release keeps its provenance af
 Every lawful trace is quantified, so adaptive scheduling and corruption are covered; no probabilistic or
 computational adversary is modelled. The Goldilocks claims are certified under this growing adversary; the
 constant-fault endpoint and headline are corollaries. Per instance the reviewer binds outputs to user reads,
-`conflicts` to the enforced slashing rule, and numbers to the intended values.
+`conflicts` to the enforced slashing rule, and numbers to the intended values, the committee size
+included: each regime assumes its fault or participation bound inside every nonempty participation committee it covers,
+however small, so a one-member committee is a trusted party
+([`docs/definition.md`](docs/definition.md#committees-participationrole-and-signing-roles-act)).
 
 ## 6. Out of scope
 
