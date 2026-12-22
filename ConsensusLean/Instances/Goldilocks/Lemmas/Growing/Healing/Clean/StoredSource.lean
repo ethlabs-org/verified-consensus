@@ -21,7 +21,7 @@ variable {sp : ACParams}
 variable {hold : Time}
 
 /-- A clean raw source compares with a protected stored lock of an honest reader. -/
-theorem clean_source_stored_lock_compatible_at [sp.toParams.fg.StockRule]
+theorem clean_source_stored_lock_compatible_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x y : Fin sp.n} {r s i : Nat} {t : Time} (hx : x ∈ H (tr.time r))

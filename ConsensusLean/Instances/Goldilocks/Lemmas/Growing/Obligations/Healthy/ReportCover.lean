@@ -147,7 +147,7 @@ theorem held_target_viableHeads_or_higher_report_covered_at [sp.toParams.fg.Stoc
       Compatible (tr.state y i).fg.tree (tr.state y i).fg.J P := by
     have hPh := Outcome.high_of_anc_at hrun hp.noColl hseed hd hle hy hPy hSP
     have hJt := (Store.cache_invariants _ _ _ _ (fg_reachable_at hrun hd hle hy)).2.1
-    exact (hp.high_J_root_J_compatible_covered_at hd hle hy hib hPy (by omega) hcompare).imp
+    exact (hp.high_J_root_J_compatible_covered_at hd hle hy hib (by omega) hcompare).imp
       (fun h => store_anc_of_honest_anc_at hrun hp.noColl hd hle hy h hPy)
       (fun h => store_anc_of_honest_anc_at hrun hp.noColl hd hle hy h hJt)
   rcases isViable_or_lt_hmax_pred_or_strict_below_J hJ with hv | hbelow | ⟨hPJ, he⟩

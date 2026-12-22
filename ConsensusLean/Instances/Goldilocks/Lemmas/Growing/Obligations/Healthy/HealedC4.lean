@@ -198,7 +198,7 @@ theorem UpTo.operational_proposal_below_next_parent_at [sp.toParams.fg.StockRule
   have hdom : Anc (tr.HonestBlocksAt H) P ell.frame.F ∨
       P ∈ ell.frame.viableTree ell.frame.tree := by
     refine Healing.Growing.ProposalImpl.held_target_proposal_domain_before_covered_at hp
-      (by rw [hkt']; exact hpk') hy hPx hci hcall hd hti hib ?_ ?_ ?_
+      hy hci hcall hd hti hib ?_ ?_ ?_
     · intro hFP
       rw [Compose.frame_of_projAC (hp.run.upTo hi0) hy hci'',
         RunTrace.upTo_state_of_le hmono le_rfl] at hFP

@@ -34,7 +34,7 @@ variable {hold : Time}
 
 /-- The older, same-label and later cases of protected-source compatibility, with the source
 votes as explicit inputs. -/
-theorem protected_source_compatible_high_origin_of_sources_at [sp.toParams.fg.StockRule]
+theorem protected_source_compatible_high_origin_of_sources_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x : Fin sp.n} {r s : Nat} (hx : x ∈ H (tr.time r))
@@ -113,7 +113,7 @@ theorem protected_source_compatible_high_origin_of_sources_at [sp.toParams.fg.St
     · exact AC.anc_total hcoh h hDE
 
 /-- A clean protected source compares with every bounded high origin at its own honest cut. -/
-theorem protected_source_compatible_high_origin_at [sp.toParams.fg.StockRule]
+theorem protected_source_compatible_high_origin_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x : Fin sp.n} {r s : Nat} (hx : x ∈ H (tr.time r))

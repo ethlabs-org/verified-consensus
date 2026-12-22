@@ -26,7 +26,7 @@ variable {sp : ACParams}
 variable {hold : Time}
 
 /-- A clean raw source compares with each high origin written through the horizon. -/
-theorem clean_source_compatible_high_origin_at [sp.toParams.fg.StockRule]
+theorem clean_source_compatible_high_origin_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x : Fin sp.n} {r s : Nat} (hx : x ∈ H (tr.time r))

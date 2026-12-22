@@ -1421,7 +1421,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.FrozenFrame
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.High
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.LeftEntry
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.LocalSources
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.MemberTiming
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.OptimisticResult
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.Pivot
@@ -1838,7 +1837,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.DrainProvenance
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.FloorUpdate
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Geo
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.HeldSafety
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.LocalSources
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.CallLag
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.Deadline
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameKey
@@ -2042,7 +2040,6 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Dynasty.R
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Dynasty.Store
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Dynasty.Valset
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Dynasty.Witness
-public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.FGStore.LocalSources
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.ChainRepresentation
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.ClaimTransports
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.CorrectLocal

@@ -32,7 +32,7 @@ variable {sp : ACParams}
 variable {hold : Time}
 
 /-- The result-prefix reduction uses the frozen vote-domain supplier, not its row-bound helper. -/
-theorem result_prefix_vote_domain_before_of_domain_at [sp.toParams.fg.StockRule]
+theorem result_prefix_vote_domain_before_of_domain_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     (hdomain : ∀ {x y v : Fin sp.n} {r i q m : Nat}
@@ -134,7 +134,7 @@ theorem result_prefix_vote_domain_before_of_domain_at [sp.toParams.fg.StockRule]
 
 /-- A result prefix has the frozen vote domain, with the finite domain supplier proved inside the
 deep quarantine (`hpre`). -/
-theorem result_prefix_vote_domain_before_of_quarantine_at [sp.toParams.fg.StockRule]
+theorem result_prefix_vote_domain_before_of_quarantine_at
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : ResetPremisesUpTo tr H proposer dg g ΔF a b cm βK hold)
     {x y : Fin sp.n} {r s i : Nat} (hx : x ∈ H (tr.time r)) (hy : y ∈ H (tr.time i))
