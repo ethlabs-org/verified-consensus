@@ -144,7 +144,7 @@ theorem goldilocks_proposalWitnessRefinement (S : Setup) (A : ContractAssumption
   have hh := hhold.trans hC.hold
   have hm := hmargin.trans hC.margin
   constructor
-  · intro hv' hnc cap idx t hcap hs hp ht hb hr
+  · intro hv' hnc cap idx t hcap hp ht hb hr
     let Q : Growing.ConfirmedQueryAt S A V :=
       { run := ⟨E, rho⟩, hn := hn, cap := cap, nonfinal := hcap, index := idx,
         gst := 0, query := t, valid := hv', noCollision := hnc,
@@ -152,7 +152,7 @@ theorem goldilocks_proposalWitnessRefinement (S : Setup) (A : ContractAssumption
     simpa only [goldilocksRunMap_trace, goldilocksRunMap_honest,
       AdmissibleProposal, goldilocksRunMap_validator, hc, hh, hm] using
       query_proposal_witness S A Q hp (by simpa using ht)
-  · intro hv' hnc cap idx gst t hcap hs hp ht hb hr
+  · intro hv' hnc cap idx gst t hcap hp ht hb hr
     let Q : Growing.ConfirmedQueryAt S A V :=
       { run := ⟨E, rho⟩, hn := hn, cap := cap, nonfinal := hcap, index := idx,
         gst := gst, query := t, valid := hv', noCollision := hnc,
