@@ -32,9 +32,6 @@ stronger G4(b) statement, so that the specification is rebuilt once, over the fi
    - the quorum rule field of `EpbsParams`, and in the certified ePBS headline a premise that names the
      stock rule, so that no claim rests on a default value;
    - `DeclarationOK`, if it is adopted;
-   - the reset height, `resetHeight` in `Statements/NetService`: what every node held by the reset cut while
-     it was honest, not only what the nodes honest at the cut hold (section "Reset height"). With it go the
-     proofs in `Lemmas/Healing/Reset/Shares` and `Compat/Joint` from `work/epbs-reset-height`;
    - three rejection tests: a node that wakes late, a missing parent in a chain B, C, D, and block-first
      processing with a carried envelope.
 
@@ -43,6 +40,11 @@ stronger G4(b) statement, so that the specification is rebuilt once, over the fi
 3. M1 and quorum lane 0 run, one thread each.
 4. M2, M3 and quorum lanes 1 to 4 run beside each other, with the waits named above and in the table.
 5. Lane 5, then lane 6.
+
+## Rule for every lane: check-witness
+
+**A lane that edits a trusted ePBS definition runs `scripts/check-witness.sh`.** The default build skips the
+library `ConsensusLeanWitness`, and `EpbsGoldilocks/Healthy/Drain` in it unfolds `resetHeight`.
 
 ## Rule for every lane: node_induction
 
@@ -123,47 +125,42 @@ and 4 each lemma that starts from a cache or an entry (`sleepy_cache_anchored`, 
 
 ## Reset height
 
+**The trusted `resetHeight` in `Statements/NetService` stays as it is on `main`.** A greater height would weaken the
+inclusion statement `HonestProposalIncludedConfirmed`, which is proved with today's.
+
 After the quorum lanes, the honest signer of a certificate is known to be honest only when it signed. If it was
-compromised shortly before the reset cut, today's `resetHeight` does not count what it held, so a row above the
-reset height may be older than the cut. The new height counts every node by the cut while it was honest, as in
-Goldilocks:
+compromised shortly before the reset cut, `resetHeight` does not count what it held, so a row above it may be older
+than the cut. The dynasty rows therefore use an **internal height**, defined in a proof module. It counts every node
+by the cut while it was honest, as in Goldilocks:
 
 ```
-noncomputable def resetHeight (g : Time) := sSup {h | ∃ y t, 0 ≤ t ∧ t ≤ resetCut r g ∧
+noncomputable def heldHeight (g : Time) := sSup {h | ∃ y t, 0 ≤ t ∧ t ≤ resetCut r g ∧
   r.2.point.HonestAt y t ∧
   (Reads.atCut r y (((epbsSystem ep V).trace r).endCut t)).node.fg.hmax = h}
 ```
 
-It is today's text with the read time `t` in place of the reset cut. `prototypes/dynasty/ResetHeight.lean` proves
+It is the text of `resetHeight` with the read time `t` in place of the reset cut. `prototypes/dynasty/ResetHeight.lean` proves
 that it is at least the old height, and equal to it when no node is compromised by the cut.
 
-**The time budget holds unchanged.** The branch `work/epbs-reset-height` makes the change on `main`.
-`resetHeight_le_hmax_after_service` keeps its statement: a node that has received what it is owed has at least
-the reset height. The relay of a block is owed from its acceptance, when the holder was honest, so nothing
-changes when the holder is compromised right after. `NetService`, `resetCoeff` and the premises of
+**The time budget holds unchanged.** The branch `work/epbs-reset-height` (09fa4f9d2e, not to be landed) replaced
+the trusted height to test this. `resetHeight_le_hmax_after_service` keeps its statement there: a node that has
+received what it is owed has at least the greater height. `NetService`, `resetCoeff` and the premises of
 `ResetHealBudgetSupply` stay as they are.
 
-The certified headline does not read `resetHeight` (checked on the constants of `EpbsGoldilocksCorrectAll`).
-The inclusion statement `HonestProposalIncludedConfirmed` does, through `FGDrained` and `RecoveredDrained`, and so
-do `DrainedAt` and `ResetHealBudgetSupply`. These need the read-back.
+**The static inclusion statement keeps today's height.** The stock rule has its count over the whole run, so a signer
+honest at the reset cut exists. To avoid a second copy, either the shared lemmas take the height as a parameter, with
+the one property that they need (a certificate above it has a signer honest at the cut, or at a signing after it), or
+the static proof stays for that statement. This is still to be decided.
 
-**The new height waits for approval**, because the drain can come later with it and the inclusion statement can
-become slightly weaker. If it is refused, the statement keeps today's height. The shared lemmas then take the height
-as a parameter, with the fact that every certificate above it has a row signed after the reset cut. The stock rule
-gives that fact for today's height from its count, as the proofs on `main` do, and dynasties give it for the new
-height. This should work, but it is not tried. It costs that parameter in the files below that use the height in a
-proof, and a second proof of the facts in `Reset/Shares` and `Compat/Joint`.
+The certified headline does not read `resetHeight` (checked on the constants of `EpbsGoldilocksCorrectAll`).
+The inclusion statement `HonestProposalIncludedConfirmed` does, through `FGDrained` and `RecoveredDrained`.
 
 80 ePBS files name the height. They need this:
 
-| files | work |
-|---|---|
-| `Statements/NetService` | the definition, in the Spec change |
-| `Lemmas/Healing/Reset/Shares` | with the Spec change: the three proofs that unfold the height. In lane 0, before lane 1: `height_one_sign_of_held` returns a signer honest at the signing instead of at the horizon; `resetCut_lt_of_signed_high` then gives honesty at the reset cut |
-| `Lemmas/Healing/Compat/Joint` | with the Spec change: one proof, now one line. In its lane: the holder is honest at the read or the signing, not at the reset cut (`held_height_le_resetHeight`) |
-| `Lemmas/Healing/Compat/StatusCutBounded`, `SlowCarryLater` | a lemma call loses two arguments. In their lanes: the same honesty premise as `Joint` |
-| `Lemmas/Healing/Compat/StatusDrained` | one lemma has a new name |
-| the other 74 | nothing |
+The branch shows where the height is unfolded: three proofs in `Lemmas/Healing/Reset/Shares`, one in
+`Lemmas/Healing/Compat/Joint`, and calls in `StatusCutBounded`, `SlowCarryLater` and `StatusDrained`. The other files
+pass it along. In lane 0, before lane 1, `height_one_sign_of_held` returns a signer honest at the signing instead of
+at the horizon; `resetCut_lt_of_signed_high` then gives honesty at the cut.
 
 ## The healthy premise
 
@@ -189,7 +186,7 @@ Accountability, `included` and `read` are proved. The rest is open. The owners a
 | `finalMonotone` | 6 | the general theorem exists and is not instantiated |
 | `healthyLive` | 2 | the healthy premise without the count |
 | `sleepySafe`, `sleepyLive` | 4 | |
-| `healedSafe` | 1, then 5 | `resetHeight` and `ResetHealBudgetSupply`; `healedSafe_of_readPoint` (`Proofs/Correct/HealedSafe`) for any quorum rule |
+| `healedSafe` | 1, then 5 | the internal height and `ResetHealBudgetSupply`; `healedSafe_of_readPoint` (`Proofs/Correct/HealedSafe`) for any quorum rule |
 | `persists` | 3 | M3 before it |
 | `requested` | 6 | `AnchorFinalized`, from the conclusion of `HealthyReadPoint.finalized` |
 | `effective` | 6 | |
