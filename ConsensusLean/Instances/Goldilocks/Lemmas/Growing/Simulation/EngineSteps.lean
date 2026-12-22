@@ -20,6 +20,7 @@ open Consensus.Model (pubOf)
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
+omit [DecidableEq V] in
 /-- Every actual event's node was honest at time zero, even if compromised later. -/
 theorem event_honest_zero (hv : rho.StructuralValid) {i : Nat}
     {e : Model.Event V (Model.protoOf (compiled (goldilocks S)) E).Object}

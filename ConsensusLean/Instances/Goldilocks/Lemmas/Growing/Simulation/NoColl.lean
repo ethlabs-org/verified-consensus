@@ -68,4 +68,9 @@ theorem noCollRun_simTraceAt (hv : rho.StructuralValid) (hc : ¬ rho.HashCollisi
   exact noCollRun_of_observed S rho hn hc fun B hB =>
     occurring_observed_at S rho hn hv (by rwa [simTraceAt_eq])
 
+/-- A valid run follows the rules of a run, wherever a lemma needs only those. -/
+instance {S : Setup} {r : (Sys (goldilocks S) V).Run} :
+    CoeOut ((Sys (goldilocks S) V).Valid r) r.2.StructuralValid :=
+  ⟨Model.Run.ExecutionValid.toStructuralValid⟩
+
 end Consensus.Goldilocks.Simulation

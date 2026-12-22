@@ -111,6 +111,9 @@ theorem accept_facts (h : NodeLaws proposer dg tr y) {k : Nat} {X : A.Blk}
 def Held (tr : RunTrace A) (H : Set (Fin P.n)) : Set A.Blk :=
   {B | ∃ y ∈ H, ∃ i, B ∈ (tr.state y i).fg.tree}
 
+theorem mem_held {H : Set (Fin P.n)} {B : A.Blk} :
+    B ∈ Held tr H ↔ ∃ y ∈ H, ∃ i, B ∈ (tr.state y i).fg.tree := by rfl
+
 /-- Without a collision, the blocks that nodes hold form one tree. -/
 theorem coherent {H : Set (Fin P.n)} (h : ∀ y ∈ H, NodeLaws proposer dg tr y)
     (hnc : NoCollRun dg tr) : Coherent (Held tr H) := by
@@ -179,7 +182,8 @@ theorem honest_start (hv : rho.StructuralValid) {v : V} {i : Nat}
       exact (hv.in_horizon e (List.mem_of_getElem? he)).1
 
 /-- **Final is a prefix of confirmed**, in every honest read. -/
-theorem rules_nested (hv : rho.StructuralValid) : (chainTrace rho).Nested .finalized .confirmed := by
+theorem rules_nested (hv : rho.StructuralValid) :
+    (chainTrace rho).Nested .finalized .confirmed := by
   intro v i hi hh
   have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.mpr ⟨v⟩
   have hr := (simTraceAt_nodeLaws S rho hn hv (honest_start S rho hv hh)).reachable
@@ -194,7 +198,8 @@ theorem rules_nested (hv : rho.StructuralValid) : (chainTrace rho).Nested .final
   exact chainTo_prefix hr (ha.mono (fun _ h => h.1))
 
 /-- **Final never rolls back**, while the node is honest. -/
-theorem rules_finalMonotone (hv : rho.StructuralValid) : (chainTrace rho).Monotone .finalized 0 := by
+theorem rules_finalMonotone (hv : rho.StructuralValid) :
+    (chainTrace rho).Monotone .finalized 0 := by
   intro v i j hi hij hj _ hh
   have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.mpr ⟨v⟩
   have hl := simTraceAt_nodeLaws S rho hn hv (honest_start S rho hv hh)

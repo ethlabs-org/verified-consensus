@@ -181,7 +181,8 @@ private theorem compiled_held (rho : Model.Run (compiled (goldilocks S)) E) (hn 
   have e := (congrArg NodeState.fg e).symm
   have hr := (simTraceAt_nodeLaws S rho hn hs hy).reachable (cutMap S rho hn i)
   rw [e] at hr
-  exact ⟨hy, e, hr, fun B hB => ⟨_, hy, cutMap S rho hn i, by rw [e]; exact hB⟩⟩
+  exact ⟨hy, e, hr, fun B hB => Compose.NodeLaws.mem_held.2
+    ⟨_, hy, cutMap S rho hn i, by rw [e]; exact hB⟩⟩
 
 /-- **Goldilocks with dynasties: accountability and the exact read**, the second part of
 `GoldilocksDynastyCorrect`, on every run without a hash collision. -/
@@ -201,7 +202,7 @@ theorem goldilocks_shared_accountable (S : Setup) (E : Env V) (hn : 1 ≤ (pubOf
   have coh := Compose.NodeLaws.coherent (H := honestKeys _ rho)
     (fun y hy => simTraceAt_nodeLaws _ rho hn hs hy) (noCollRun_simTraceAt _ rho hn hs hc)
   have X := compiled_exactRead rho hn fun v i h => (held v i h).2.2.1
-  refine ⟨shared_accountable hα (dynasty.quorum_rule _ _).symm (heldRun_of coh.1
+  refine ⟨shared_accountable hα (dynasty.quorum_rule _ _).symm (heldRun_of (hn := rfl) coh.1
     (fun v i h => (held v i h).2.2) ?_ ?_), X⟩
   · intro u i v j hu hw hF anc
     obtain ⟨-, -, hr, su⟩ := held u i hu

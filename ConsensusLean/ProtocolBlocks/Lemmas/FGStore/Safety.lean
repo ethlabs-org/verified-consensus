@@ -56,10 +56,11 @@ theorem anc_of_linked {P : Params} {ACP : Type} {S : Set (NodeBlock P ACP)} :
     · exact .head ⟨hA, hc C List.mem_cons_self, hl.1⟩ (ih C List.mem_cons_self)
     · exact ih X hX
 
-/-- **What one reachable store gives**, for any coherent set `U` that contains its tree: a chain whose
-state finalizes its finalized tip, every block of `U` named by a root of the chain is compatible
-with that tip, and the chain is that of a block `B` of the tree (each attestation of the chain is in
-the payload of an ancestor of `B` there). Nothing is assumed about who signed the attestations. -/
+/-- **What one reachable store gives**, for any coherent set `U` that contains its tree: a chain
+whose state finalizes its finalized tip, every block of `U` named by a root of the chain is
+compatible with that tip, and the chain is that of a block `B` of the tree (each attestation of the
+chain is in the payload of an ancestor of `B` there). Nothing is assumed about who signed the
+attestations. -/
 theorem finalized_chain_of_reachable {P : Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
     (hR : st.Reachable acp₀) {U : Set (NodeBlock P ACP)} (hU : Coherent U) (hsub : st.tree ⊆ U) :
     ∃ c σ, P.fg.chainState c = some σ ∧ σ.F = st.F.root ∧

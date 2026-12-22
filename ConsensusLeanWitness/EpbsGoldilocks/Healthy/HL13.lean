@@ -62,7 +62,8 @@ theorem proposed_B13 {o : PH.Object} (ho : o ∈ (stepE (worldH 51) (.tick v0 52
   refine ⟨⟨?_, o, ?_, signedProposal_of hxo hs⟩, hkey, hslot, hsl⟩
   · rw [hkey, hslot, events_RH hlOk]; exact esL_B13
   · change o ∈ (runH (esOf 62) 62).releasesAt _
-    rw [releasesAt_sim hlOk.1 (accepted_of hlOk.1 hlOk.2.1) esL_B13, simW_cutH (by decide)]; exact ho
+    rw [releasesAt_sim hlOk.1 (accepted_of hlOk.1 hlOk.2.1) esL_B13, simW_cutH (by decide)]
+    exact ho
 
 /-- `PromptHeads` at slot 13 for B13 PENDING. -/
 theorem promptHeads13 {r : Nat}

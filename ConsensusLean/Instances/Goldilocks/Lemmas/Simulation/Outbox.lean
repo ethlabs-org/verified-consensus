@@ -1016,6 +1016,7 @@ omit [DecidableEq V] in
 theorem lastRestart_eq (v : V) (i : Nat) :
     LastRestart S rho v i = NodeAsChainShape.CanonicalTrace.LastRestart rho v i := by rfl
 
+omit [DecidableEq V] in
 /-- A delivery never directly follows a restart of its node: the node's tick at the restart's time
 comes in between. -/
 theorem not_lastRestart_deliver (hv : rho.StructuralValid) {i : Nat} {v : V}

@@ -36,6 +36,7 @@ section Engine
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
+omit [DecidableEq V] in
 /-- Valid selection includes every validator in the poll role. -/
 theorem poll_selected (hv : rho.StructuralValid) (v : V) :
     rho.ownKey v ∈ rho.sel .poll := by
@@ -607,6 +608,7 @@ theorem fgDue_eq_false (v : V) : ∀ i, (stateAt S rho hn v i).fgDue = false := 
 
 /-! ## The clock at a delivery -/
 
+omit [DecidableEq V] in
 /-- In a valid run the events are sorted by their key, so an earlier event's key is at most a later
 one's. -/
 theorem keyLe_of_lt (hv : rho.StructuralValid) {j k : Nat}

@@ -12,8 +12,8 @@ public section
 `MeetsObligations` (`Statements/Obligations`) at every vote binding from the shape obligations of
 `Lemmas/Growing/Obligations/Concrete/Endpoint` (`meetsObligations_growing`, the capstone at the
 Goldilocks engine binding) and the profile label (`schema_matches_ebbAndFlow`); the headline
-`GoldilocksCorrect` by `ShapeObligations.correct` and `goldilocks_always`. This module is the Goldilocks entry of the
-comparator solution. The compiled proposer hold-zero counterexample
+`GoldilocksCorrect` by `ShapeObligations.correct` and `goldilocks_always`. This module is the
+Goldilocks entry of the comparator solution. The compiled proposer hold-zero counterexample
 (`ConsensusLeanTest/Goldilocks/Regimes/ProposerHold.lean`) shows the hold `1` of the contract is
 needed. -/
 

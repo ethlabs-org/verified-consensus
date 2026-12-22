@@ -82,7 +82,7 @@ theorem epbs_shared_accountable (rho : Model.Run (epbsFamily (withDynasties ep))
   have coh := epbs_held_coherent rho hs hc
   change some Output.finalized = some g at hg
   obtain rfl := Option.some.inj hg
-  refine shared_accountable hα (dynasty.quorum_rule _ _).symm (heldRun_of coh.1
+  refine shared_accountable hα (dynasty.quorum_rule _ _).symm (heldRun_of (hn := rfl) coh.1
     (fun v i h => ⟨epbs_reachable rho hn v h.1, epbs_tree_subset rho hn v h.1⟩) ?_ ?_)
   · intro u i v j hu hw hF anc
     exact finalized_ledger_prefix ⟨E, rho⟩ u v i j coh (epbs_tree_subset rho hn u hu.1)

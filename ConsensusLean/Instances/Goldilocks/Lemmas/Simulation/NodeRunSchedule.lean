@@ -301,6 +301,7 @@ theorem restart_at_wake (hv : rho.StructuralValid) {y : Fin (Fintype.card V)} {u
   rw [Model.Run.ownKey, Equiv.symm_apply_apply] at hr
   exact ⟨_, hr, ht ▸ huw, ht ▸ hwv'⟩
 
+omit [DecidableEq V] in
 private theorem index_eq (hv : rho.StructuralValid)
     {i j : Nat} {ev : Model.Event V (Model.protoOf (compiled F) E).Object}
     (hi : rho.events[i]? = some ev) (hj : rho.events[j]? = some ev) : i = j := by
@@ -600,7 +601,7 @@ private theorem cast_item_ne_data {s q : ChainShape (Model.pubOf E) O.Id I}
   cases hm
 
 /-- Every replayed block group carries the credential of the selected proposer. -/
-theorem proposerCredential (hv : rho.StructuralValid)
+theorem proposerCredential (_hv : rho.StructuralValid)
     (hsel : ∀ s : Nat, rho.sel (.proposer s) = {runProposer rho hn s})
     {y : Fin (Fintype.card V)} {j : Nat} {t : Time} {b : A.Blk}
     (hg : (simTrace e rho).GroupAt (runProposer rho hn) (digestOf e rho) y j t (.block b)) :

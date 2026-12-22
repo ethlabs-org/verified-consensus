@@ -139,8 +139,8 @@ theorem simOk_at : ∀ (l : List Ev) (w : Wd) (i : Nat) (e : Ev), SimOk w l → 
   | e' :: l, w, i + 1, e, h, he => simOk_at l _ i e h.2 he
 
 /-- The objects released by event `i` are the simulated ones. -/
-theorem releasesAt_sim (h : SimOk w0 es) (ha : Accepted es) {i : Nat} {e : Ev} (he : es[i]? = some e) :
-    (runH es hz).releasesAt i = (stepE (simW w0 (es.take i)) e).2 := by
+theorem releasesAt_sim (h : SimOk w0 es) (ha : Accepted es) {i : Nat} {e : Ev}
+    (he : es[i]? = some e) : (runH es hz).releasesAt i = (stepE (simW w0 (es.take i)) e).2 := by
   unfold Run.releasesAt
   rw [ha.events, he, stateBefore_sim h ha]
   have := releases_sim (es := es) (hz := hz) (good_sim h i) (simOk_at es w0 i e h he)

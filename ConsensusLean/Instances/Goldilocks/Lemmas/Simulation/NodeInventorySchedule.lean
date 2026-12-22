@@ -12,6 +12,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
 variable {O : OutputSchema} {I : Type} [DecidableEq I] [Countable I]
 variable {F : ChainShapeFamily O I} (rho : Model.Run (compiled F) E)
 
+omit [DecidableEq V] in
 /-- Events in a valid run are sorted by their scheduling key. -/
 theorem keyLe_of_lt (hv : rho.StructuralValid) {j k : Nat}
     {e f : Model.Event V (Model.protoOf (compiled F) E).Object}
@@ -21,12 +22,14 @@ theorem keyLe_of_lt (hv : rho.StructuralValid) {j k : Nat}
   obtain ⟨hk', rfl⟩ := List.getElem?_eq_some_iff.1 hk
   exact List.pairwise_iff_getElem.1 hv.sorted j k hj' hk' hjk
 
+omit [DecidableEq V] in
 /-- Restarts precede sending events at a fixed time, so cannot intervene
 between two sends at that time, independently of the shape's handlers. -/
 theorem noRestart_between_same_time_sends (hv : rho.StructuralValid)
     {v : V} {a b : Nat} {t : Time} (ha : rho.SendsAt v a t) (hb : rho.SendsAt v b t)
     {j : Nat} (haj : a ≤ j) (hjb : j < b) (w : V) (u : Time) :
     rho.events[j]? ≠ some (.restart w u) := by
+  classical
   intro hr
   have haj' : a < j := by
     rcases haj.lt_or_eq with h | rfl
@@ -66,10 +69,12 @@ theorem lastRestart_other {v : V} {i : Nat}
   · exact hno l h₁ h₂ ev hl
   · exact hev ev hl
 
+omit [DecidableEq V] in
 /-- A delivery cannot directly follow a restart of its node: a tick comes in between. -/
 theorem not_lastRestart_deliver (hv : rho.StructuralValid) {i : Nat} {v : V}
     {o : (Model.protoOf (compiled F) E).Object} {t : Time}
     (he : rho.events[i]? = some (.deliver v o t)) : ¬ LastRestart rho v i := by
+  classical
   rintro ⟨r, hri, t', hr, hno⟩
   have hmr := List.mem_of_getElem? hr
   obtain ⟨_, hw, -⟩ := hv.restart_at_wake v t' hmr

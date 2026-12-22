@@ -17,7 +17,8 @@ For every protocol:
 
 namespace Consensus
 open Model
-variable {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
+variable {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V] [DecidableEq V]
+  {E : Env V}
 
 /-! ### One validator alone -/
 
@@ -70,7 +71,8 @@ private theorem alone_valid {rho : Run F E} (hs : rho.StructuralValid) {v : V} {
     rw [Model.Run.retain_events, others_events, Model.Run.truncate_events]
     exact List.filter_sublist.trans List.filter_sublist
   refine Model.Run.StructuralValid.valid_of_unforgeable
-    ⟨(alone_horizon rho v b).symm ▸ hb, hs.sorted.sublist hsub, hs.nodup.sublist hsub, ?_, ?_, ?_, ?_, ?_, ?_, ?_, by
+    ⟨(alone_horizon rho v b).symm ▸ hb, hs.sorted.sublist hsub, hs.nodup.sublist hsub,
+      ?_, ?_, ?_, ?_, ?_, ?_, ?_, by
       rw [Model.Run.retain_eq]; exact hs.selValid⟩ ?_
   · intro e he
     rw [alone_horizon]
@@ -124,7 +126,8 @@ private theorem cut_le {rho : Run F E} (hs : rho.StructuralValid) {i : Nat} {b :
     exact Model.Run.truncate_index_lt hsplit hys he hb
 
 omit [DecidableEq V] in
-private theorem cut_bounds {rho : Run F E} (hs : rho.StructuralValid) {i : Nat} (hi : i ≤ rho.events.length) :
+private theorem cut_bounds {rho : Run F E} (hs : rho.StructuralValid) {i : Nat}
+    (hi : i ≤ rho.events.length) :
     0 ≤ rho.cutTime i ∧ rho.cutTime i ≤ rho.horizon := by
   cases i with
   | zero => exact ⟨le_rfl, hs.horizon_nonneg⟩
@@ -159,13 +162,15 @@ private theorem seen_safe_of (rho : Run F E) (H : V → Prop) (i : Nat)
         intro w o ho
         by_cases hw : w = v
         · subst w; exact hsafe o (by simpa [Model.Run.step] using ho)
-        · exact rho.safeBeforeOn_mono (Nat.le_succ k) (ih w o (by simpa [Model.Run.step, hw] using ho))
+        · exact rho.safeBeforeOn_mono (Nat.le_succ k)
+            (ih w o (by simpa [Model.Run.step, hw] using ho))
       | restart v t =>
         intro w o ho
         by_cases hw : w = v
         · subst w
           exact rho.safeBeforeOn_mono (Nat.le_succ k) (ih v o (by simpa [Model.Run.step] using ho))
-        · exact rho.safeBeforeOn_mono (Nat.le_succ k) (ih w o (by simpa [Model.Run.step, hw] using ho))
+        · exact rho.safeBeforeOn_mono (Nat.le_succ k)
+            (ih w o (by simpa [Model.Run.step, hw] using ho))
       | deliver v p t =>
         have hp : rho.SafeBeforeOn H k p := (rho.safeBeforeOn_iff).mpr fun d hd u hs hu =>
           (hf k (by omega) v p t he d hd u hs hu).imp fun _ ⟨t', h₁, h₂, h₃⟩ => ⟨t', h₁, h₂, h₃⟩
@@ -173,7 +178,8 @@ private theorem seen_safe_of (rho : Run F E) (H : V → Prop) (i : Nat)
         intro w o ho
         by_cases hw : w = v
         · subst w; exact hsafe o (by simpa [Model.Run.step] using ho)
-        · exact rho.safeBeforeOn_mono (Nat.le_succ k) (ih w o (by simpa [Model.Run.step, hw] using ho))
+        · exact rho.safeBeforeOn_mono (Nat.le_succ k)
+            (ih w o (by simpa [Model.Run.step, hw] using ho))
 
 /-- What nodes saw by `d` with the signature of `v`, `v` released by `d`, if nobody forged its
 signature by then. -/
@@ -193,7 +199,8 @@ private theorem released_by {rho : Run F E} (hs : rho.StructuralValid) {v : V} {
       simp only [Model.Run.cutTime, hm]
       rcases Nat.lt_or_ge k m with h | h
       · obtain ⟨hkl, rfl⟩ := List.getElem?_eq_some_iff.1 he
-        rcases List.pairwise_iff_getElem.1 hs.sorted k m hkl (by omega) h with h | ⟨h, -⟩ <;> exact h.le
+        rcases List.pairwise_iff_getElem.1 hs.sorted k m hkl (by omega) h with
+          h | ⟨h, -⟩ <;> exact h.le
       · obtain rfl : k = m := by omega
         rw [hm] at he; exact (Option.some.inj he) ▸ le_rfl
   obtain ⟨j, t, hj, hse, hjo⟩ := (rho.safeBeforeOn_iff).mp (seen_safe_of rho (· = v) i (by
@@ -209,7 +216,7 @@ private theorem released_by {rho : Run F E} (hs : rho.StructuralValid) {v : V} {
 protocol: run the validator alone, and take its own releases as the evidence. -/
 theorem nonFraming_of (hnf : ∀ rho : Run F E, rho.ExecutionValid → ∀ v d, rho.point.HonestAt v d →
       ¬ rho.Slashable (evidenceBy rho d) v)
-    {rho : Run F E} (hs : rho.StructuralValid)  
+    {rho : Run F E} (hs : rho.StructuralValid)
     {v : V} {d : Time} (hh : rho.point.HonestAt v d) :
     ¬ rho.Slashable (evidenceBy rho d) v ∨ rho.Forged v d := by
   by_cases hf : rho.Forged v d
@@ -257,7 +264,8 @@ theorem upTo_structural {rho : Run F E} (hs : rho.StructuralValid) {b : Time}
   have hsub : (rho.truncate b).events.Sublist rho.events := by
     rw [Model.Run.truncate_events]; exact List.filter_sublist
   rw [← upTo_eq] at hmem hsub ⊢
-  refine ⟨hb, hs.sorted.sublist hsub, hs.nodup.sublist hsub, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hs.selValid⟩
+  refine ⟨hb, hs.sorted.sublist hsub, hs.nodup.sublist hsub, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+    hs.selValid⟩
   · exact fun e he => ⟨(hs.in_horizon e (hmem.1 he).1).1, (hmem.1 he).2⟩
   · exact fun e he => hs.honest_only e (hmem.1 he).1
   · exact fun v t h0 ht hv ha => hmem.2 ⟨hs.tick_total v t h0 (ht.trans hbh) hv ha, ht⟩
@@ -267,7 +275,8 @@ theorem upTo_structural {rho : Run F E} (hs : rho.StructuralValid) {b : Time}
   · exact fun v t h0 ht hv hw => hmem.2 ⟨hs.wake_restart v t h0 (ht.trans hbh) hv hw, ht⟩
 
 /-- Until `b`, every node reads the same at the end of every time. -/
-private theorem truncate_reads {rho : Run F E} (hs : rho.StructuralValid) {b : Time} (g : O.Id) (v : V)
+private theorem truncate_reads {rho : Run F E} (hs : rho.StructuralValid) {b : Time} (g : O.Id)
+    (v : V)
     {t : Time} (ht : t ≤ b) : (reads (rho.truncate b)).readAt g v t = (reads rho).readAt g v t := by
   obtain ⟨ys, hsplit, hys⟩ := rho.truncate_split hs.sorted b
   have hlen : (rho.truncate b).events.length ≤ rho.events.length := by

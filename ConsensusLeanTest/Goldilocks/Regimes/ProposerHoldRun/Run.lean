@@ -138,9 +138,6 @@ theorem rho_point : (rho S).point = ⟨env, faulty, faulty_mono, 41, fun _ _ => 
 
 theorem rho_submit : (rho S).submit = fun _ _ => [] := congrArg EnvPoint.submit (rho_point S)
 
-theorem rho_events : (rho S).events = (base S).injectEvents (delay S) (inj S) :=
-  Model.Run.withEvents_events _ _
-
 theorem delay_nonneg (e : Ev S) : 0 ≤ delay S e := by
   unfold delay; split_ifs <;> decide
 
@@ -155,6 +152,19 @@ theorem twin_contains {d : Obj S} (h : Model.Obj.Contains (twin S) d) : d = twin
   · exact h
   · simp [twin, Model.Obj.carried] at hc
 
+/-- The twin's signer is selected for its role. -/
+theorem inj_selected (t : Time) (v : Fin 5) (o : Obj S) (ho : o ∈ inj S t v) (d : Obj S)
+    (hd : Model.Obj.Contains o d) (k) (r) (ha : d.auth = .signed k r) : k ∈ (base S).sel r := by
+  obtain ⟨rfl, rfl⟩ := (mem_inj S).mp ho
+  obtain rfl := twin_contains S hd
+  simp only [twin, Model.Obj.auth] at ha
+  obtain ⟨rfl, rfl⟩ := ha
+  simp [base, sel]
+
+/-- Nodes act on the whole schedule. -/
+theorem rho_events : (rho S).events = (base S).injectEvents (delay S) (inj S) :=
+  (base S).injectRun_events (delay S) (inj S) (inj_selected S)
+
 /-- **The run is valid**: the twin is signed by key `1`, compromised at `13`, in the role the
 selection gives it. -/
 theorem rho_valid : (rho S).ExecutionValid := by
@@ -167,16 +177,11 @@ theorem rho_valid : (rho S).ExecutionValid := by
     obtain rfl := Option.some.inj hu
     change (1 : Fin 5) ∈ faulty 13
     decide
-  · intro t v o ho d hd k r ha
-    obtain ⟨rfl, rfl⟩ := (mem_inj S).mp ho
-    obtain rfl := twin_contains S hd
-    simp only [twin, Model.Obj.auth] at ha
-    obtain ⟨rfl, rfl⟩ := ha
-    simp [base, sel]
+  · exact inj_selected S
 
 /-- **The run is synchronous**: every delay is below `ΔAC = 3`. -/
 theorem rho_psync : (rho S).log.PSync (rho S).point 0 := by
-  apply (base S).injectEvents_psync (delay S) (inj S) (by simp [base]) (by decide)
+  apply (base S).injectEvents_psync (delay S) (inj S) (inj_selected S) (by simp [base]) (by decide)
     (fun e => ⟨delay_nonneg S e, delay_lt S e⟩)
   rw [Model.Run.eagerTxDelivery_iff]
   intro u x τ _ _ _ hx

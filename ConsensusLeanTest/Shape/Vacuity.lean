@@ -259,7 +259,7 @@ variable {O : OutputSchema} {Info : Type} [DecidableEq Info] [Countable Info]
 /-- An unselected proposer (L2 form): on every run of every family, no node acts on an object that
 contains a proposal signed by a key not selected as the slot's proposer. -/
 theorem unselected_proposal_discarded {F : ChainShapeFamily O Info} {V : Type} [Fintype V]
-    [DecidableEq V] {E : Env V} (rho : Model.Run (compiled F) E) {w : V}
+    {E : Env V} (rho : Model.Run (compiled F) E) {w : V}
     {o : (protoOf (compiled F) E).Object} {t : Time} {o' : (protoOf (compiled F) E).Object}
     (hc : Obj.Contains o o') {k : Fin (Fintype.card V)} {s : Nat}
     (ha : o'.auth = .signed k (ShapeRole.proposer s))

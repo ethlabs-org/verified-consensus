@@ -11,6 +11,7 @@ import ConsensusLean.Lemmas.Model.OneRun
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Problem.Facts.Transfer
 import ConsensusLean.Lemmas.Shape.Trace
+import ConsensusLean.Lemmas.Problem.DerivedFacts
 
 public section
 
@@ -93,7 +94,7 @@ theorem goldilocks_always (rho : Model.Run (goldilocksFamily S) E) (hs : rho.Str
     (fun rho g v i => by
       have e : reads rho = (chainTrace rho).map Blocks.ledgerOf := ledgerTrace rho
       change ((reads rho).read g v i).Nodup
-      rw [e]
+      rw [e, Trace.map_read]
       exact Blocks.ledgerOf_nodup _) rho |> fun h _ g _ v i _ _ => h g v i
   noneInvented := goldilocks_noneInvented rho hs
   finalAccountable := h

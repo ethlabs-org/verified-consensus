@@ -32,7 +32,9 @@ def Accepted (es : List (Event V2 P2.Object)) : Prop := ∀ e ∈ es, base2.acce
 
 /-- Then they act on all of it. -/
 theorem Accepted.events {es : List (Event V2 P2.Object)} (h : Accepted es) :
-    ({base2 with schedule := es} : Run F2 env2).events = es := base2.withEvents_events h
+    ({base2 with schedule := es} : Run F2 env2).events = es := by
+  have h' := base2.withEvents_events h
+  rwa [Run.withEvents_eq] at h'
 
 theorem Accepted.append {xs ys : List (Event V2 P2.Object)} (h : Accepted xs) (h' : Accepted ys) :
     Accepted (xs ++ ys) := fun e he => (List.mem_append.1 he).elim (h e) (h' e)
@@ -139,20 +141,24 @@ theorem evC0_get {ys : List (Event V2 P2.Object)} {i : Nat} (hi : i < 11) :
     rw [base2.withEvents_events accepted_B4] at h
     rw [show evC0 ++ ys = (evB ++ ticks 4) ++ (.deliver 1 oItem ((4 : Nat) : Int) :: ys) by
       simp only [evC0, List.append_assoc, List.singleton_append]]
+    simp only [Run.withEvents_eq] at h
     exact h
-  rw [e, List.getElem?_append_left (by rw [hl]; exact hi), evC0,
-    List.getElem?_append_left (by rw [hl]; exact hi)]
+  rw [e, List.getElem?_append_left (by rw [hl]; exact hi)]
+  change _ = ((evB ++ ticks 4) ++ [.deliver 1 oItem ((4 : Nat) : Int)])[i]?
+  rw [List.getElem?_append_left (i := i) (l₁ := evB ++ ticks 4) (by rw [hl]; exact hi)]
 
 theorem stateBefore_E (xs ys : List (Event V2 P2.Object)) (ha : Accepted xs) {i : Nat}
     (hi : i ≤ xs.length) : (runE (xs ++ ys)).stateBefore i = (runE xs).stateBefore i := by
-  have h := Run.stateBefore_append base2 xs ys (by rw [base2.withEvents_events ha]; exact hi)
-  rw [Run.withEvents_eq, Run.withEvents_eq] at h
+  have h := Run.stateBefore_append base2 xs ys (i := i)
+    (by rw [base2.withEvents_events ha]; exact hi)
+  simp only [Run.withEvents_eq] at h
   exact h
 
 theorem releasesAt_E (xs ys : List (Event V2 P2.Object)) (ha : Accepted xs) {i : Nat}
     (hi : i < xs.length) : (runE (xs ++ ys)).releasesAt i = (runE xs).releasesAt i := by
-  have h := Run.releasesAt_append base2 xs ys (by rw [base2.withEvents_events ha]; exact hi)
-  rw [Run.withEvents_eq, Run.withEvents_eq] at h
+  have h := Run.releasesAt_append base2 xs ys (i := i)
+    (by rw [base2.withEvents_events ha]; exact hi)
+  simp only [Run.withEvents_eq] at h
   exact h
 
 theorem evC0_A : evC0 = evA ++ (.deliver 0 oBid ((2 : Nat) : Int) :: ticks 3 ++ ticks 4 ++
@@ -293,6 +299,7 @@ def DelivOk (es : List (Event V2 P2.Object)) : Prop :=
     (∀ d, Obj.Contains o d → d.auth = .none) ∨ ∃ j < i, o ∈ (runE es).releasesAt j
 
 theorem unforgeable_of (hD : DelivOk es) : (runE es).Unforgeable := by
+  refine (runE es).unforgeable_iff.mpr ?_
   intro i w o t hi o' hc u hu _
   let P : Nat → P2.Object → Prop := fun k d => ∀ u, (runE es).signerOf d = some u →
     ∃ j t', j < k ∧ (runE es).SendsAt u j t' ∧ d ∈ (runE es).releasesAt j

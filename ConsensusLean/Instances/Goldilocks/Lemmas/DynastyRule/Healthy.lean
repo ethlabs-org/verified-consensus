@@ -11,8 +11,9 @@ public section
 /-! # Goldilocks with dynasties: the healed and the healthy row
 
 `goldilocks_healedSafe` and `goldilocks_healthyLive` are the rows `healedSafe` and `healthyLive` of
-`HealthyRun` for the weighted healthy regime, at the numbers of static Goldilocks. Both apply the row
-that holds for any quorum rule to `compiled_healthyFacts`, and carry it from chains to ledgers. -/
+`HealthyRun` for the weighted healthy regime, at the numbers of static Goldilocks. Both apply the
+row that holds for any quorum rule to `compiled_healthyFacts`, and carry it from chains to ledgers.
+-/
 
 namespace Consensus.Goldilocks.DynastyRule
 open Model TableRule AsChainShape Shape Simulation

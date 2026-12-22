@@ -86,7 +86,8 @@ theorem take_take_of_le {α : Type} (l : List α) {j k : Nat} (h : j ≤ k) :
 variable {es : List Ev}
 
 /-- A tagged release of the simulation is a release of the run. -/
-theorem mem_relOf_releases (h : SimOk w0 es) (ha : Accepted es) {k : Nat} {x : VH × Time × PH.Object}
+theorem mem_relOf_releases (h : SimOk w0 es) (ha : Accepted es) {k : Nat}
+    {x : VH × Time × PH.Object}
     (hx : x ∈ relOf w0 (es.take k)) :
     ∃ j < k, (runH es hz).SendsAt x.1 j x.2.1 ∧ x.2.2 ∈ (runH es hz).releasesAt j := by
   obtain ⟨j, e, hj, hm⟩ := (mem_relOf _ w0 x).1 hx
