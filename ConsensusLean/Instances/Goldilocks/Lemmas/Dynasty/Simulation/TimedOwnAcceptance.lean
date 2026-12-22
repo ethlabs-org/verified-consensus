@@ -48,8 +48,7 @@ private theorem scheduled_duty_fg_accept (hv : rho.ExecutionValid) (hcol : ¬ rh
     rw (config := { transparency := .default }) [hp]
     rfl
   have hg := proposal_guards st (S.sign (pubOf E)) (S.release (pubOf E)) s pre.seen
-    (proposalPrefix_published S epochOf rho hn hv v i s) hpnode (rho.ownKey v)
-    (encodeTxs pre.st.2)
+    (proposalPrefix_published S epochOf rho hn hv v i s) hpnode
   have hg' : Model.releasable pre.seen (blockObj sp C) = true := hg
   have hrel : (rho.dutyStep v pre (.propose s hs)).2 = [blockObj sp C] :=
     proposalPrefix_duty_released S epochOf rho hn hv v i s hs hsel _ _ _ hpnode

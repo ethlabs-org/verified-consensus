@@ -37,8 +37,7 @@ theorem proposal_guards (st : AsChainShape.State sp R binding) sign release s
     (ha : ∀ a ∈ st.fg.atts, attObj a ∈ seen.flatMap Model.Obj.parts)
     {par : ParentRef} {info : Info} {cs : List (Wire sp.n binding)}
     (hp : (NodeAsChainShape.propose (wireCodec sp binding st.envelope.voteIO)
-      (AsChainShape.adapter sign release) st s).2 = some (par, info, cs))
-    (k : Fin sp.n) (x : Nat) :
+      (AsChainShape.adapter sign release) st s).2 = some (par, info, cs)) :
     cs.all (fun o => decide (o ∈ seen.flatMap Model.Obj.parts)) = true := by
   obtain ⟨atts, p, rfl, rfl, hpool⟩ := proposal_carried st sign release s hp
   simp only [List.all_eq_true, decide_eq_true_eq]

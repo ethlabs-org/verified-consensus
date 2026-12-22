@@ -370,8 +370,7 @@ theorem scheduled_proposal_accepted_pair_source (hv : rho.ExecutionValid)
       some (parentRef sp.genesisRoot (some d.head.root), encodeInfo atts p,
         payloadObjs atts p) := proposalPrefix_propose_eq S epochOf rho hn hp
   have hg := proposal_guards st (S.sign (pubOf E)) (S.release (pubOf E)) s pre.seen
-    (proposalPrefix_published S epochOf rho hn hv v i s) hpnode (rho.ownKey v)
-    (encodeTxs pre.st.2)
+    (proposalPrefix_published S epochOf rho hn hv v i s) hpnode
   have hg' : Model.releasable pre.seen (blockObj sp B) = true := hg
   have hrel : (rho.dutyStep v pre (.propose s hs)).2 = [blockObj sp B] :=
     proposalPrefix_duty_released S epochOf rho hn hv v i s hs hsel _ _ _ hpnode

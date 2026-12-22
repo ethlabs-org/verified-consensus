@@ -74,14 +74,12 @@ theorem scheduled_accepted_carrier_source (hv : rho.ExecutionValid)
   dsimp only at hcand
   rw (config := { transparency := .default }) [← hatts, hcanonical] at hcand
   have hg := proposal_guards st (S.sign (pubOf E)) (S.release (pubOf E)) s pre.seen
-    (proposalPrefix_published S epochOf rho hn hv v i s) hpnode (rho.ownKey v)
-    (encodeTxs pre.st.2)
+    (proposalPrefix_published S epochOf rho hn hv v i s) hpnode
   have hwire : Model.Obj.mk (.signed (rho.ownKey v) (.proposer s))
       (.item ⟨parentRef sp.genesisRoot (some d.head.root), s, encodeTxs pre.st.2,
         encodeInfo B.fgPayload p⟩) (payloadObjs B.fgPayload p) =
         blockObj sp (binding := S.vote) B := by
     rw [blockObj_eq, headerOf_eq, hprop, hslot, hparent, hinput, hpay]
-  rw [hwire] at hg
   change Model.releasable pre.seen (blockObj sp B) = true at hg
   have hrel := proposalPrefix_duty_released S epochOf rho hn hv v i s hs hsel _ _ _ hpnode
   have hrel' : (rho.dutyStep v pre (.propose s hs)).2 = [blockObj sp B] := by

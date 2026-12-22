@@ -317,10 +317,9 @@ theorem proposal_guards_of_attInventory (st : AsChainShape.State sp R binding) s
     (h : AttInventory (AttAvailable seen st) st.fg) (hq : st.envelope.outbox = [])
     {par : Blocks.ParentRef} {info : Info} {cs : List (Wire sp.n binding)}
     (hp : (NodeAsChainShape.propose (wireCodec sp binding st.envelope.voteIO)
-      (AsChainShape.adapter sign release) st s).2 = some (par, info, cs))
-    (k : Fin sp.n) (x : Nat) :
+      (AsChainShape.adapter sign release) st s).2 = some (par, info, cs)) :
     cs.all (fun o => decide (o ∈ seen.flatMap Model.Obj.parts)) = true := by
-  apply proposal_guards st sign release s seen ?_ hp k x
+  apply proposal_guards st sign release s seen ?_ hp
   intro a ha
   rcases h a ha with h | ⟨b, _, hb⟩
   · exact h
