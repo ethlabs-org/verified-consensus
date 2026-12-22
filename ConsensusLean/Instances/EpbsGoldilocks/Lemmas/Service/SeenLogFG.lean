@@ -17,16 +17,16 @@ open Family Wire
 
 variable {ep : EpbsParams} {p : Model.Public}
 
-/-- Every signed well-formed FG attestation newly in `U.seen` has an `attestation` call in
-`log`. -/
+/-- Every signed well-formed FG attestation that carries nothing and is newly in `U.seen` has an
+`attestation` call in `log`. -/
 def SeenLoggedFG (L U : Local ep p) (log : List (LogEntry (params L))) : Prop :=
   ∀ o ∈ U.seen, o ∉ L.seen → ∀ a, o.msg = .data (.fg a) → o.auth = .signed a.val .fg →
-    a.WellFormed → ∃ e ∈ log, e.cut = .fg (.attestation a)
+    o.carried = [] → a.WellFormed → ∃ e ∈ log, e.cut = .fg (.attestation a)
 
 theorem seenLoggedFG_iff (L U : Local ep p) (log : List (LogEntry (params L))) :
     SeenLoggedFG L U log ↔ ∀ o ∈ U.seen, o ∉ L.seen → ∀ a, o.msg = .data (.fg a) →
-      o.auth = .signed a.val .fg → a.WellFormed → ∃ e ∈ log, e.cut = .fg (.attestation a) :=
-  Iff.rfl
+      o.auth = .signed a.val .fg → o.carried = [] → a.WellFormed →
+        ∃ e ∈ log, e.cut = .fg (.attestation a) := Iff.rfl
 
 theorem SeenLoggedFG.of_seen {L U : Local ep p} (h : U.seen = L.seen)
     (log : List (LogEntry (params L))) : SeenLoggedFG L U log := by
@@ -35,17 +35,17 @@ theorem SeenLoggedFG.of_seen {L U : Local ep p} (h : U.seen = L.seen)
 
 theorem SeenLoggedFG.trans {L M U : Local ep p} {l₁ l₂ : List (LogEntry (params L))}
     (h₁ : SeenLoggedFG L M l₁) (h₂ : SeenLoggedFG M U l₂) : SeenLoggedFG L U (l₁ ++ l₂) := by
-  intro o ho hn a hm ha hw
+  intro o ho hn a hm ha hb hw
   by_cases hM : o ∈ M.seen
-  · obtain ⟨e, he, hc⟩ := h₁ o hM hn a hm ha hw
+  · obtain ⟨e, he, hc⟩ := h₁ o hM hn a hm ha hb hw
     exact ⟨e, List.mem_append_left _ he, hc⟩
-  · obtain ⟨e, he, hc⟩ := h₂ o ho hM a hm ha hw
+  · obtain ⟨e, he, hc⟩ := h₂ o ho hM a hm ha hb hw
     exact ⟨e, List.mem_append_right _ he, hc⟩
 
 theorem SeenLoggedFG.mono {L U : Local ep p} {l l' : List (LogEntry (params L))}
     (h : SeenLoggedFG L U l) (hl : l ⊆ l') : SeenLoggedFG L U l' := by
-  intro o ho hn a hm ha hw
-  obtain ⟨e, he, hc⟩ := h o ho hn a hm ha hw
+  intro o ho hn a hm ha hb hw
+  obtain ⟨e, he, hc⟩ := h o ho hn a hm ha hb hw
   exact ⟨e, hl he, hc⟩
 
 theorem not_forwarding_of_fg {o : Object p.n} {a : Goldilocks.FG.Att p.n}
@@ -62,8 +62,21 @@ theorem not_missingDependency_of_fg {L : Local ep p} {o : Object p.n}
 
 theorem ingestLog_seenLoggedFG (L : Local ep p) (o : Object p.n) (ds) (origin : Origin p.n) :
     SeenLoggedFG L (ingestLog L o ds origin).1 (ingestLog L o ds origin).2 := by
-  -- STUB M2
-  sorry
+  classical
+  intro x hx hn a hm ha hb hwf
+  rw [ingestLog_state] at hx
+  have hxo : x = o := by
+    rcases ingest_seen L o ds with h | h <;> rw [h] at hx
+    · exact absurd hx hn
+    · exact (List.mem_cons.mp hx).resolve_right hn
+  subst hxo
+  have hw : ¬ Wire.Forwarding x := not_forwarding_of_fg hm
+  have hs : x ∉ L.seen := hn
+  unfold ingestLog
+  simp only [hw, hs, not_futureSlot_of_fg hm, not_missingDependency_of_fg hm, ite_false]
+  rw [hm]
+  simp only [ha, hb, hwf, and_self, ite_true, entries, Goldilocks.Node.onAttestation]
+  exact ⟨_, List.mem_singleton_self _, rfl⟩
 
 theorem SeenLoggedFG.refl (L : Local ep p) (log : List (LogEntry (params L))) :
     SeenLoggedFG L L log := SeenLoggedFG.of_seen rfl log

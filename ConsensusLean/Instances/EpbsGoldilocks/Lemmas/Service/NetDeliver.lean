@@ -168,7 +168,7 @@ theorem msgCall_of_held (hv : (epbsSystem ep V).Valid r) {x : V} {i : Nat}
     fun _ _ _ hs _ hO _ ho _ hm => Family.release_carried_seen_own hv hs hO ho hm
   have hsend := released_of_sendOrAdmit hsa
   obtain ⟨O, o, hdes, hearly⟩ := (noEarlyCopy_iff r).mp hne x i m hx hsa
-  obtain ⟨hO, hnf, ho, hm, ha, hnfut, hcase⟩ := (designated_iff r x i m O o).mp hdes
+  obtain ⟨hO, hnf, ho, hm, ha, hb, hnfut, hcase⟩ := (designated_iff r x i m O o).mp hdes
   have hτ := evtTime_nonneg hv i
   generalize hτdef : evtTime r i = τ at hx hsend hτ hnfut hearly hiD hheld
   obtain ⟨t', ht', hsr, -⟩ := hheld O ⟨i, hsend, hO⟩ hnf
@@ -183,10 +183,11 @@ theorem msgCall_of_held (hv : (epbsSystem ep V).Valid r) {x : V} {i : Nat}
       exact ⟨i, hcall, hτdef ▸ hiD⟩
     · obtain ⟨k', hk', hcall⟩ :=
         msgCallAt_of_seen r y ((releaseCarriedSeen_iff r).mp hcs _ _ _ hsk _ hOk _ hcar _ hm) hm ha
+          hb
       exact ⟨k', hcall, (evtTime_mono hv (Nat.lt_succ_iff.mp hk') hkl).trans (htk ▸ ht')⟩
   · have htk : evtTime r k = t' := evtTime_of_getElem hek
     have hkl : k < r.2.events.length := (List.getElem?_eq_some_iff.mp hek).1
-    rcases msgCallAt_of_deliver hv hek ho hm ha with ⟨k', hk', hcall⟩ | hfut
+    rcases msgCallAt_of_deliver hv hek ho hm ha hb with ⟨k', hk', hcall⟩ | hfut
     · exact ⟨k', hcall, (evtTime_mono hv hk' hkl).trans (htk ▸ ht')⟩
     · exfalso
       by_cases hlt : t' < τ
