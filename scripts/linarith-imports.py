@@ -45,8 +45,6 @@ EXEMPT = {
         "no demonstrated gain (0.2% more instructions, within the 0.3% spread of the measurement)",
     "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Read":
         "no demonstrated gain (instructions unchanged)",
-    "ConsensusLeanTest.Goldilocks.Regimes.ProposerHoldRun.Cast":
-        "no demonstrated gain (instructions unchanged)",
 }
 
 # The import commands, token by token: state -> {keyword: next state}; any other token in state
