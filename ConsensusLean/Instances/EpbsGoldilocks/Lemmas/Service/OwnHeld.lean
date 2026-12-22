@@ -38,36 +38,6 @@ namespace Consensus.EpbsGoldilocks
 
 open Family Wire
 
-namespace AC
-
-variable (sp : Goldilocks.AC.ACParams) (A : State sp.n) (Φ : Frame sp.n) (t : Time)
-
-/-- The proposal header's bid is of the current slot, and self-built or an offer. -/
-theorem proposal_bid {A' : State sp.n}
-    {d : Goldilocks.DutyHead sp.n (List (Goldilocks.FG.Att sp.n)) (Header sp.n)}
-    {h : Header sp.n} (hp : proposal sp A Φ t = (A', some (d, h))) :
-    h.bid.slot = sp.slot t ∧ (h.bid.builder = A.proposerKey ∨ h.bid ∈ A.offers) := by
-  classical
-  unfold proposal at hp
-  split at hp
-  · cases hp
-  rcases hW : walk sp A Φ t true false with ⟨U, H, d₀⟩
-  rw [hW] at hp
-  dsimp only at hp
-  simp only [Prod.mk.injEq, Option.some.injEq] at hp
-  obtain ⟨-, -, rfl⟩ := hp
-  dsimp only
-  cases ho : (A.offers.filter fun b =>
-      decide (b.slot = sp.slot t ∧ b.builder ≠ A.proposerKey)).head? with
-  | none => exact ⟨rfl, Or.inl rfl⟩
-  | some b =>
-    have hb := List.mem_of_mem_head? ho
-    obtain ⟨hb, hc⟩ := List.mem_filter.mp hb
-    simp only [decide_eq_true_eq] at hc
-    exact ⟨hc.1, Or.inr hb⟩
-
-end AC
-
 namespace CallLog
 
 variable {ep : EpbsParams} {p : Model.Public}
