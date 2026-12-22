@@ -17,8 +17,6 @@ def envKey (P : Envelope N) : PayloadId := ⟨P.slot, P.root, P.payload⟩
 
 variable {hz : Nat}
 
-theorem events_RH : (RHof hz).2.events = esOf hz := rfl
-
 theorem atCut_cutH (h : HKOkOf hz) {z : Nat} (hzz : z < hz + 1) (v : VH) :
     Reads.atCut (RHof hz) v (cutH z) = (worldH z v).S.loc (worldH z v).rc := by
   change ((runH (esOf hz) hz).stateBefore (cutH z) v).st = _

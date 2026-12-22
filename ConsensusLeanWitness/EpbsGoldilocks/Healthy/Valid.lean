@@ -8,8 +8,7 @@ public import ConsensusLean.Lemmas.Model.View
 /-! # Healthy kit: validity of a simulated run
 
 For an event list `es` that the symbolic machine handles (`SimOk`) and whose deliveries have a
-provenance (`ChkDel`): signatures are unforgeable and credentials sound by closure through the
-engine's seen filter; every observed item is the item of a released object, so the hash (the
+provenance (`ChkDel`): signatures are unforgeable by closure through the engine's seen filter; every observed item is the item of a released object, so the hash (the
 slot) collides only if two released items of one slot differ (`ItemsOk`). The schedule fields
 are the decidable `SchedOk`. -/
 
@@ -64,40 +63,13 @@ theorem hk_unforgeable (h : SimOk w0 es) (hc : ChkDel w0 [] es) : (runH es hz).U
   · obtain ⟨k, t', hk, hks, hko⟩ := hcl j trivial o hr o' hco u hu
     exact ⟨k, t', by omega, hks, hko⟩
 
-theorem hk_credentials (h : SimOk w0 es) (hc : ChkDel w0 [] es) : (runH es hz).Credentials := by
-  let r := runH es hz
-  intro i w o t hi o' hco k ρ ha _
-  have hcl := r.closed_of_sources (fun _ d => ∀ k ρ, d.auth = .signed k ρ → k ∈ r.sel ρ)
-    (fun _ => True) (fun _ h => h) (fun _ _ _ _ _ => trivial)
-    (by
-      rintro k - o ho k' ρ' ha'
-      cases he : r.events[k]? with
-      | none => simp [Run.releasesAt, he] at ho
-      | some e =>
-        cases e with
-        | tick v τ =>
-          simp only [Run.releasesAt, he] at ho
-          exact r.tick_selected _ v τ ho ha'
-        | deliver v p τ =>
-          simp only [Run.releasesAt, he] at ho
-          exact r.deliver_selected _ v p τ ho ha'
-        | restart v τ => simp [Run.releasesAt, he] at ho)
-    (by
-      rintro k w' p τ - hk
-      rcases deliveries h hc hk with hl | ⟨j, hj, hr⟩
-      · exact Or.inl fun d hd k' ρ' ha' => by rw [leaf_contains hl hd] at ha'; cases ha'
-      · exact Or.inr ⟨j, hj, trivial, hr⟩)
-  rcases deliveries h hc hi with hl | ⟨j, -, hr⟩
-  · rw [leaf_contains hl hco] at ha; cases ha
-  · exact hcl j trivial o hr o' hco k ρ ha
-
 /-! ## Items and the hash -/
 
-theorem mem_relOf_of (h : SimOk w0 es) {j : Nat} {e : Ev} (he : es[j]? = some e) {o : PH.Object}
+theorem mem_relOf_of (h : SimOk w0 es) (hc : ChkDel w0 [] es) {j : Nat} {e : Ev} (he : es[j]? = some e) {o : PH.Object}
     (ho : o ∈ (runH es hz).releasesAt j) : (e.node, e.time, o) ∈ relOf w0 es := by
   rw [mem_relOf]
   refine ⟨j, e, he, ?_⟩
-  rw [releasesAt_sim h he] at ho
+  rw [releasesAt_sim h (accepted_of h hc) he] at ho
   exact List.mem_map.2 ⟨o, ho, rfl⟩
 
 /-- Released items have distinct slots (each released once). -/
@@ -151,16 +123,16 @@ theorem hk_noCollision (h : SimOk w0 es) (hc : ChkDel w0 [] es) (hi : ItemsOk (r
   obtain ⟨j', o', ho', hoy⟩ := observed_item h hc hy
   have hje : ∃ e, es[j]? = some e := by
     cases he : es[j]? with
-    | none => simp [Run.releasesAt, he] at ho
+    | none => simp [Run.releasesAt, (accepted_of h hc).events, he] at ho
     | some e => exact ⟨e, rfl⟩
   have hje' : ∃ e, es[j']? = some e := by
     cases he : es[j']? with
-    | none => simp [Run.releasesAt, he] at ho'
+    | none => simp [Run.releasesAt, (accepted_of h hc).events, he] at ho'
     | some e => exact ⟨e, rfl⟩
   obtain ⟨e, he⟩ := hje
   obtain ⟨e', he'⟩ := hje'
-  have m1 := mem_relOf_of h he ho
-  have m2 := mem_relOf_of h he' ho'
+  have m1 := mem_relOf_of h hc he ho
+  have m2 := mem_relOf_of h hc he' ho'
   exact hxy (hi.eq (List.mem_filterMap.2 ⟨_, m1, hox⟩) (List.mem_filterMap.2 ⟨_, m2, hoy⟩) hh)
 
 end Consensus.EpbsGoldilocks.Healthy

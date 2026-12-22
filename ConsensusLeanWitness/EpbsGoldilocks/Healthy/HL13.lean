@@ -60,9 +60,9 @@ theorem proposed_B13 {o : PH.Object} (ho : o ∈ (stepE (worldH 51) (.tick v0 52
   have hsl : (beaconOf x).slot = 13 := by change x.1.slot = 13; rw [hs, hs1]
   have hslot : (4 * (RHof 62).1.ΔAC * (beaconOf x).slot : Time) = 52 := by rw [hsl]; rfl
   refine ⟨⟨?_, o, ?_, signedProposal_of hxo hs⟩, hkey, hslot, hsl⟩
-  · rw [hkey, hslot, events_RH]; exact esL_B13
+  · rw [hkey, hslot, events_RH hlOk]; exact esL_B13
   · change o ∈ (runH (esOf 62) 62).releasesAt _
-    rw [releasesAt_sim hlOk.1 esL_B13, simW_cutH (by decide)]; exact ho
+    rw [releasesAt_sim hlOk.1 (accepted_of hlOk.1 hlOk.2.1) esL_B13, simW_cutH (by decide)]; exact ho
 
 /-- `PromptHeads` at slot 13 for B13 PENDING. -/
 theorem promptHeads13 {r : Nat}
@@ -137,7 +137,7 @@ theorem snapAt {c : Nat} (hc : c < 62) {z : Time} (hz : ((c + 1 : Nat) : Time) �
   have he := esH_tick0 (hz := 62) (z := c) hc
   have hk : cutH c < (esOf 62).length := (List.getElem?_eq_some_iff.1 he).1
   have ht : evtTime (RHof 62) (cutH c) = ((c + 1 : Nat) : Time) := by
-    rw [evtTime_lt hk]
+    rw [evtTime_lt hlOk hk]
     have := (List.getElem?_eq_some_iff.1 he).2
     rw [this]; rfl
   exact ⟨cutH c, hk, by rw [ht]; exact_mod_cast Nat.lt_succ_self c, by rw [ht]; exact hz⟩
@@ -272,7 +272,7 @@ theorem g4b_hl_full :
     refine ⟨P, oe, 52, by rw [hslot], by rw [hslot]; decide, honest_H _ _, ?_, envOf_some hP,
       ?_, hPb.2⟩
     · rw [hb1]
-      exact ⟨cutH 51 + 3, sendsAt_of (esH_at (by decide) hk3) hsend,
+      exact ⟨cutH 51 + 3, sendsAt_of hlOk (esH_at (by decide) hk3) hsend,
         by rw [releasesAt_at hlOk (by decide) hk3]; exact hoe⟩
     · change oe.auth = _; rw [hPb.1]; rfl
   · rw [hsl]; exact hb14.1

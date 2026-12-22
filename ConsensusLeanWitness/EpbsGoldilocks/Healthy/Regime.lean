@@ -35,8 +35,8 @@ theorem receives_H (h : HKOkOf hz) {v : VH} {o : PH.Object} {t : Time}
   obtain ⟨i, hs, ho⟩ := hr
   have hmem : (v, t, o) ∈ relOf w0 (esOf hz) := by
     rcases hs with he | ⟨p, he⟩
-    · exact mem_relOf_of h.1 he ho
-    · exact mem_relOf_of h.1 he ho
+    · exact mem_relOf_of h.1 h.2.1 he ho
+    · exact mem_relOf_of h.1 h.2.1 he ho
   obtain ⟨j, hj⟩ := List.mem_iff_getElem?.1 (h.2.2.2.2 _ hmem)
   exact ⟨j, hj⟩
 

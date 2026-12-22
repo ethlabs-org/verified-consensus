@@ -321,7 +321,7 @@ theorem blk_idx {j : Nat} (hj : j < (timesTo hz).length) {k : Nat} (hk : k < (bE
       List.take_append_of_le_length hk.le, simW_append, gen_sim]
     rfl
   · obtain ⟨_, hget⟩ := List.getElem?_eq_some_iff.1 h1
-    rw [evtTime_lt hlt, hget]
+    rw [evtTime_lt h hlt, hget]
     exact genT_time _ _ _ (List.getElem_mem hk)
 
 theorem blk_locate {i : Nat} (hi : i < (esOf hz).length) :
