@@ -111,28 +111,19 @@ theorem safety_unrestricted [ep.Stock] : EpbsSafetyUnrestricted (V := V) ep :=
 /-- The stock fractions are optimal. -/
 theorem optimalFaultTolerance : (epbsAdvert ep).params.OptimalFaultTolerance := ⟨rfl, rfl, rfl⟩
 
-open Model Blocks in
+theorem advert_contract : (epbsAdvert ep).contract = epbsContract ep := rfl
+
 /-- The sleepy guarantees of ePBS, at any timeout. -/
 theorem sleepyCorrect [ep.Stock] : SleepyCorrect (epbsLeaders ep) (epbsAdvert ep) := by
   intro V _ _ E rho hs
-  refine or_failure_of_valid hs fun hv hc => ?_
-  let r : (epbsSystem ep V).Run := ⟨E, rho⟩
-  have sleepy (h : Sleepy (epbsLeaders ep) (epbsAdvert ep) rho) :
-      (epbsSystem ep V).Sleepy (epbsProgress ep V).toExternal (epbsContract ep) r := by
-    rw [epbsLeaders_progress]; exact (sleepy_iff epbsLeaders_observes rho).2 h
-  have nonfinal {cap : Capability} (h : cap ≠ .final) : cap = .available ∨ cap = .stable := by
-    cases cap <;> simp_all
-  exact {
-    sleepySafe := fun cap g hcap hg h =>
-      (sleepySafe_of sleepyRowInputs cap g (nonfinal hcap) hg r hv (sleepy h)).resolve_right hc
-    sleepyLive := fun cap g hcap hg i h led =>
-      (sleepyLive_of sleepyRowInputs sleepyReadInputs cap g (nonfinal hcap) hg i r hv
-        ⟨sleepy h, by rw [epbsLeaders_progress]; exact led⟩).resolve_right hc
-    persists := fun g hg T b₀ b₁ h =>
-      (persists_of_outageReadPoint regimeService_of_valid
-        (outageReadPoint_of_joint outage_post_window_carry_and_lines) g hg T b₀ b₁ r hv (by
-          rw [epbsLeaders_progress]
-          exact (outage_iff epbsLeaders_observes rho T b₀ b₁).2 h)).resolve_right hc }
+  refine or_failure_of_valid hs (sleepyRun_of_rows epbsLeaders_observes ?_ ?_ ?_ rho)
+  · rw [← epbsLeaders_progress, advert_contract]
+    exact sleepySafe_of sleepyRowInputs
+  · rw [← epbsLeaders_progress, advert_contract]
+    exact sleepyLive_of sleepyRowInputs sleepyReadInputs
+  · rw [← epbsLeaders_progress, advert_contract]
+    exact persists_of_outageReadPoint regimeService_of_valid
+      (outageReadPoint_of_joint outage_post_window_carry_and_lines)
 
 /-- The healthy guarantees of ePBS, if the timeout is at least three FG gaps. -/
 theorem healthyCorrect [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout) :
@@ -150,7 +141,7 @@ theorem correct_all : EpbsCorrect := by
 /-- **The regimes of ePBS occur**, at any timeout: on the quiet runs. -/
 theorem regimes_occur : EpbsRegimesOccur := by
   intro ep V _ _ _ hr
-  have real : Realizable ((Model.sysOf epbsSchema (epbsFamily ep) V).withValid (QuietRun ep V))
+  have real : Consensus.Realizable ((Model.sysOf epbsSchema (epbsFamily ep) V).withValid (QuietRun ep V))
       (((epbsLeaders ep).progress V).withValid (QuietRun ep V)) (epbsAdvert ep).contract := by
     rw [← epbsLeaders_progress]
     exact realizable_quiet hr
