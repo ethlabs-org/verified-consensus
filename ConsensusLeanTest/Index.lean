@@ -19,7 +19,6 @@ public import ConsensusLeanTest.Problem.Regimes
 public import ConsensusLeanTest.Shape.Basic
 public import ConsensusLeanTest.Fixtures.Support
 public import ConsensusLeanTest.Shape.Vacuity
-public import ConsensusLeanTest.Valset.Controls
 public import ConsensusLean
 public import Solution
 

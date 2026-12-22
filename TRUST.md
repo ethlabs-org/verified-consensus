@@ -67,12 +67,10 @@ final monotonicity hold on every valid run, and accountable safety up to hash co
 roots, its import closure is `Statements/Protocol`, `Statements/NetService`, `Spec/CallLog` and the rest of the
 ePBS Spec, all protected.
 
-The dynamic extension (weighted, changing FG validator tables from finalized deposit and exit requests) is
-protected but **not certified**: no Challenge root reaches it. Its headlines (`dynamic_goldilocks_correct`, the
-form with excuses, `dynamic_meets_obligations`, `dynamic_premises_realizable`, statements in
-`Instances/Goldilocks/Dynasty/Statements.lean`) are proved lemmas gated like the other proved milestones
-(`proved_milestone_modules`, `ConsensusLeanTest/DynastyAxioms.lean`). A reviewer certifying static Goldilocks or
-ePBS reads none of its files.
+Goldilocks with a changing validator set is protected but **not certified**: no Challenge root reaches it. Its
+headline `GoldilocksDynastyCorrect` (`Instances/Goldilocks/DynastyRule/Headline.lean`) is proved and gated like the
+other proved milestones (`proved_milestone_modules`, `ConsensusLeanTest/MilestoneAxioms.lean`). A reviewer
+certifying static Goldilocks or ePBS reads none of its files.
 
 **Reading the protected files.** The trusted layers have their order in `docs/definition.md`. For the protected
 files, read each surface on its own, in this order:
@@ -83,10 +81,10 @@ files, read each surface on its own, in this order:
 2. EpbsGoldilocks (certified; it reuses the Goldilocks node Spec of step 1, so a change there also reaches it):
    `Instances/EpbsGoldilocks/Spec/{CallLog,Ballots,AC,ForkChoice,Confirmation,Settlement,Reads,Family}`, then
    `Statements/{Protocol,NetService,Correct}`.
-3. Dynamic extension (proved, not certified): `Dynamic/Spec/{Weights,Model,Membership,Binding,Correctness,Shape}`
+3. Earlier definitions of a changing validator set, without a headline: `Dynamic/Spec/{Weights,Model,Membership,Binding,Correctness,Shape}`
    and `Dynamic/Statements.lean`, then `Instances/Goldilocks/Dynasty/Spec/**`, `AsChainShape.lean`,
    `NodeAsChainShape.lean` and `Statements.lean`.
-4. Changing validator sets (statements; the headline is not proved yet): `Instances/Goldilocks/TableRule/{Spec,
+4. Changing validator sets (proved, not certified): `Instances/Goldilocks/TableRule/{Spec,
    Statement,Checkpoint,Host}`, then `Instances/Goldilocks/DynastyRule/{Spec,Headline}`. They read the static files of
    step 1, and nothing of step 3 except `Dynamic/Spec/{Weights,Membership}`.
 
