@@ -422,7 +422,7 @@ theorem tickedRun_valid : tickedRun.ExecutionValid := by
     exact absurd hw.2 (by simp [Model.env])
   · intro i w o t h
     exact absurd h (hnd i w o t)
-  · refine ⟨⟨fun q _ _ _ _ => q.2.2.elim, fun _ _ d _ => d.elim⟩, fun i w o t h => ?_⟩
+  · refine ⟨fun _ _ d _ => d.elim, fun i w o t h => ?_⟩
     exact absurd h (hnd i w o t)
 
 open Consensus.Model in
@@ -612,7 +612,7 @@ private theorem valid : run.ExecutionValid := by
     · rfl
     · change ({2} : Finset (Fin 3)).card = min 1 3
       decide
-  · refine ⟨⟨fun q _ _ _ _ => q.2.2.elim, fun _ _ d _ => d.elim⟩, ?_⟩
+  · refine ⟨fun _ _ d _ => d.elim, ?_⟩
     intro i v o t he q hq k r ha _
     have hi : i < 8 := (List.getElem?_eq_some_iff.mp he).1
     interval_cases i <;> simp [run] at he

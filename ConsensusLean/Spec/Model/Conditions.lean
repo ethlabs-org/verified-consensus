@@ -43,13 +43,12 @@ def Canonical (q : Fin (Fintype.card V) × (protoOf F E).Role × (protoOf F E).V
   (protoOf F E).claim q.2.2 = some (q.1, q.2.1)
 
 /-- **Vote verification**: the deployed vote-authentication mechanism is sound and complete.
-Distinct canonical claims get distinct evidence, and the verifier accepts exactly the evidence
-issued for a canonical claim whose signer the selection gives that role. It says nothing about
-off-canonical claims, and it is not a signature: honest provenance is `Unforgeable`. -/
+The verifier accepts exactly the evidence issued for a canonical claim whose signer the selection
+gives that role. Different claims may have the same evidence. It says nothing about off-canonical
+claims, and it is not a signature: honest provenance is `Unforgeable`. -/
 def VoteVerification : Prop :=
-  (∀ q q', Canonical q → Canonical q' → rho.issue q = rho.issue q' → q = q') ∧
-    ∀ k r d z, rho.verify (k, r, d) z = true ↔
-      Canonical (k, r, d) ∧ k ∈ rho.sel r ∧ z = rho.issue (k, r, d)
+  ∀ k r d z, rho.verify (k, r, d) z = true ↔
+    Canonical (k, r, d) ∧ k ∈ rho.sel r ∧ z = rho.issue (k, r, d)
 
 /-- Other credentials: every signed object inside a delivered object, other than a delegated
 vote body (`Protocol.voteBody`, authenticated by evidence that the node verifies), is signed by

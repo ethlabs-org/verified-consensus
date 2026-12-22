@@ -107,7 +107,7 @@ theorem run1_valid : run1.ExecutionValid where
   selValid r := by
     change (selection ep1 1 r).Admits Finset.univ
     cases r <;> simp [SelSpec.Admits, selection, ep1]
-  credentials := ⟨⟨fun q => q.2.2.elim, fun _ _ d => d.elim⟩, fun i _ _ _ h => absurd h no_deliver⟩
+  credentials := ⟨fun _ _ d => d.elim, fun i _ _ _ h => absurd h no_deliver⟩
 
 theorem run1_noExcuse : ¬ (epbsSystem ep1 V1).Excuse R1 := by
   rintro ⟨x, y, hxy, -, -, h⟩

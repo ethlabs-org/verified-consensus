@@ -1446,7 +1446,7 @@ theorem nativeACTrace_message_member (hv : rho.ExecutionValid)
   obtain ⟨i, _, v, _, _, _, _, _, _, _, data, token, _, hcheck, _⟩ :=
     nativeACTrace_message_verified S epochOf rho hn y k l m hc hm
   rw [engine_voteIO] at hcheck
-  have hmem := ((hv.credentials.1.2 m.val (S.vote.voteRole m.slot) data token).mp hcheck).2.1
+  have hmem := ((hv.credentials.1 m.val (S.vote.voteRole m.slot) data token).mp hcheck).2.1
   rw [((voteK S epochOf rho).bindsSel_iff rho S.vote.voteRole).mp
     (voteK_bindsSel S epochOf rho) m.slot m.val]
   exact hmem

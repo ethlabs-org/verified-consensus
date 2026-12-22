@@ -39,21 +39,9 @@ private theorem Run.voteVerification_of_lawful (rho : Run F E)
     (emb : {d : (protoOf F E).VoteData // ((protoOf F E).claim d).isSome} ↪ (protoOf F E).Token)
     (hi : rho.issue = lawfulIssue emb) (hv : rho.verify = lawfulVerify emb rho.sel) :
     rho.VoteVerification := by
-  refine ⟨fun q q' hq hq' he => ?_, fun k r d z => ?_⟩
-  · obtain ⟨k, r, d⟩ := q
-    obtain ⟨k', r', d'⟩ := q'
-    simp only [Run.Canonical] at hq hq'
-    have hs : ((protoOf F E).claim d).isSome := by simp [hq]
-    have hs' : ((protoOf F E).claim d').isSome := by simp [hq']
-    rw [hi] at he
-    simp only [lawfulIssue, hs, hs', dite_true] at he
-    have hd : d = d' := congrArg Subtype.val (emb.injective he)
-    subst hd
-    rw [hq] at hq'
-    cases hq'
-    rfl
-  · rw [hv, hi]
-    simp [lawfulVerify, Run.Canonical]
+  intro k r d z
+  rw [hv, hi]
+  simp [lawfulVerify, Run.Canonical]
 
 /-- The standard lawful issuer of a protocol: `lawfulIssue` at the embedding its token cover
 gives (`Protocol.tokensCover`). -/

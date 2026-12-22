@@ -66,7 +66,7 @@ theorem hk_unforgeable (h : SimOk w0 es) (hc : ChkDel w0 [] es) : (runH es hz).U
 
 theorem hk_credentials (h : SimOk w0 es) (hc : ChkDel w0 [] es) : (runH es hz).Credentials := by
   let r := runH es hz
-  refine ⟨⟨fun q => q.2.2.elim, fun _ _ d => d.elim⟩, fun i w o t hi o' hco k ρ ha _ => ?_⟩
+  refine ⟨fun _ _ d => d.elim, fun i w o t hi o' hco k ρ ha _ => ?_⟩
   have hcl := r.closed_of_sources (fun _ d => ∀ k ρ, d.auth = .signed k ρ → k ∈ r.sel ρ)
     (fun _ => True) (fun _ h => h) (fun _ _ _ _ _ => trivial)
     (by

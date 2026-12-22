@@ -146,7 +146,7 @@ theorem runW_valid : runW.ExecutionValid where
     change (selection epW 2 r).Admits (selW r)
     cases r <;> simp only [Model.SelSpec.Admits, selection, epW, selW] <;> rfl
   credentials := by
-    refine ⟨⟨fun q => q.2.2.elim, fun _ _ d => d.elim⟩, ?_⟩
+    refine ⟨fun _ _ d => d.elim, ?_⟩
     intro i w o t h o' ho' k r hs _
     have hi : i < 3 := by
       have := (List.getElem?_eq_some_iff.1 h).1; simpa [runW, evsW] using this

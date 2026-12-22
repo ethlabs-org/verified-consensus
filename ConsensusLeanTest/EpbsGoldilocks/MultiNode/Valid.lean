@@ -94,7 +94,7 @@ theorem run2_unforgeable : run2.Unforgeable := by
     exact ⟨k, t', by omega, hks, hko⟩
 
 theorem run2_credentials : run2.Credentials := by
-  refine ⟨⟨fun q => q.2.2.elim, fun _ _ d => d.elim⟩, fun i w o t hi o' hc k ρ ha _ => ?_⟩
+  refine ⟨fun _ _ d => d.elim, fun i w o t hi o' hc k ρ ha _ => ?_⟩
   have hcl := run2.closed_of_sources (fun _ d => ∀ k ρ, d.auth = .signed k ρ → k ∈ run2.sel ρ)
     (fun _ => True) (fun _ h => h) (fun _ _ _ _ _ => trivial)
     (by

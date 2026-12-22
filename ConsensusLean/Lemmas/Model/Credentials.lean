@@ -181,7 +181,7 @@ theorem voteIO_own_check (hvv : rho.VoteVerification) {v : V} {r : (protoOf F E)
     (hc : (protoOf F E).claim d = some (rho.ownKey v, r)) (w : V) :
     (rho.voteIO w).check (rho.ownKey v) r d z = true := by
   obtain ⟨hs, rfl⟩ := (rho.voteIO_own_eq_some_iff v r d z).1 hz
-  exact (hvv.2 _ _ _ _).2 ⟨hc, hs, rfl⟩
+  exact (hvv _ _ _ _).2 ⟨hc, hs, rfl⟩
 
 end Run
 end Consensus.Model

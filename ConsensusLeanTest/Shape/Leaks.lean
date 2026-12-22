@@ -264,7 +264,7 @@ theorem fabricated :
     (compiled (family false false true)) (Fin 1) env (fun _ => ∅) monotone_const
     0 le_rfl (pkiFin 1) testSel
     (testSel_admits _ _ _) (fun _ _ => []) goodHash (fun q => q.2.2.elim) (fun _ _ => false)
-    (fun _ => ⟨fun q => q.2.2.elim, fun _ _ d => d.elim⟩) 0
+    (fun _ => fun _ _ d => d.elim) 0
   let r : Model.Run (compiled (family false false true)) env :=
     Model.Run.mk (fun _ => ∅) monotone_const 0 es (pkiFin 1) testSel
       (fun _ _ => []) relay goodHash (fun q => q.2.2.elim) (fun _ _ => false)

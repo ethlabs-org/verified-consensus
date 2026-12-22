@@ -94,7 +94,7 @@ theorem simTraceAt_msgCall_member (hv : rho.ExecutionValid) (hK : K.BindsSel rho
       some m := hd
   obtain ⟨data, token, _, hcheck⟩ := decodeVoteObj_verified
     (sp := S.params (pubOf E) hn) (binding := S.vote) (rho.voteIO v) hd'
-  exact ((hv.credentials.1.2 m.val (S.vote.voteRole m.slot) data token).mp hcheck).2.1
+  exact ((hv.credentials.1 m.val (S.vote.voteRole m.slot) data token).mp hcheck).2.1
 
 /-- **The installed permission is the committee**: a node may vote in slot `s` iff it is in
 `K.committee s`, at every cut and for every node. -/
