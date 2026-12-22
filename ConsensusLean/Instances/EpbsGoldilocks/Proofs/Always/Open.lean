@@ -1,6 +1,5 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 
 public section
 
@@ -18,21 +17,6 @@ theorem epbs_noneInvented (rho : Model.Run (epbsFamily ep) E) (hs : rho.Structur
         (∃ u t, 0 ≤ t ∧ t ≤ rho.cutTime i ∧ x ∈ rho.inbox u t) ∨
         ∃ o ∈ rho.ViewIdx v i, ∃ u ∈ rho.faultyAt (rho.cutTime i), rho.signerOf o = some u) ∨
       rho.Forgery ∨ rho.HashCollision := by
-  sorry
-
-/-- **Two conflicting final reads convict a third of the validators**
-(`AlwaysRun.finalAccountable`), with the stock quorum rule. -/
-theorem epbs_finalAccountable [ep.Stock] (rho : Model.Run (epbsFamily ep) E)
-    (hs : rho.StructuralValid) :
-    ∀ g, epbsSchema.output .final = some g → Accountable (1 / 3) rho g ∨ rho.HashCollision := by
-  sorry
-
-/-- **The blocks that honest nodes hold are coherent**, on every run without a hash collision: their
-roots differ, and slots rise along parents. -/
-theorem epbs_held_coherent (rho : Model.Run (epbsFamily ep) E) (hs : rho.StructuralValid)
-    (hc : ¬ rho.HashCollision) :
-    Goldilocks.Coherent {B : Beacon (Fintype.card V) | ∃ v i, i ≤ rho.events.length ∧
-      rho.point.HonestAt v (rho.cutTime i) ∧ B ∈ (rho.stateBefore i v).st.node.fg.tree} := by
   sorry
 
 end Consensus.EpbsGoldilocks

@@ -565,6 +565,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.ReadP
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Service
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Accountable
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Open
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch.Main

@@ -1049,9 +1049,14 @@ variable {V : Type} [Fintype V] [DecidableEq V] (r : (epbsSystem ep V).Run)
 
 private noncomputable abbrev RunProto := protoOf (epbsFamily ep) r.1
 
-/-- Every part of an object communicated in a valid run (released or received by some node) is
+/-- A valid run follows the rules of a run, wherever a lemma needs only those. -/
+instance _root_.Consensus.EpbsGoldilocks.coeRules {r : (epbsSystem ep V).Run} :
+    CoeOut ((epbsSystem ep V).Valid r) r.2.StructuralValid :=
+  ⟨Model.Run.ExecutionValid.toStructuralValid⟩
+
+/-- Every part of an object communicated in a run (released or received by some node) is
 observed: it is in the view, after that event, of a node honest then. -/
-theorem observed_of_communicated (hv : (epbsSystem ep V).Valid r)
+theorem observed_of_communicated (hv : r.2.StructuralValid)
     {o : Object (Fintype.card V)} (ho : ∃ v t outer,
       (r.2.releases v outer t ∨ r.2.receives v outer t) ∧ o ∈ outer.parts) :
     o ∈ r.2.Observed := by
@@ -1075,7 +1080,7 @@ theorem observed_of_communicated (hv : (epbsSystem ep V).Valid r)
       (r.2.mem_viewIdx_iff.mpr ⟨i, outer, Nat.lt_succ_self _, Or.inr ⟨t, hi⟩, hpart⟩)
 
 /-- Root identity determines the full admitted header among observed wire proposals. -/
-theorem wire_proposal_unique (hv : (epbsSystem ep V).Valid r)
+theorem wire_proposal_unique (hv : r.2.StructuralValid)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {B C : Beacon (Fintype.card V)}
     (hB : WireProposal ep r B) (hC : WireProposal ep r C) (hroot : B.root = C.root) : B = C := by
   obtain ⟨v, t, o, hcomm, x, hx, i, hxi, hxa, hBi⟩ := hB

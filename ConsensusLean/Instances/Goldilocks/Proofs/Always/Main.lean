@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Statements.Obligations
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.TraceDefs
-public import ConsensusLean.Instances.Goldilocks.Proofs.Always.Open
+import ConsensusLean.Instances.Goldilocks.Proofs.Always.Open
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Endpoint.Rules
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.GuardIdle
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family

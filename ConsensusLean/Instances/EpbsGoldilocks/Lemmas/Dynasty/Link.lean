@@ -80,19 +80,13 @@ theorem epbs_shared_accountable (rho : Model.Run (epbsFamily (withDynasties ep))
     (hα : K.params.α ≤ 1 / 3) {g : epbsSchema.Id} (hg : epbsSchema.output .final = some g) :
     SharedAccountable K dynasty (epbsHost (withDynasties ep) (pubOf E) hn) rho g := by
   have coh := epbs_held_coherent rho hs hc
-  have sub : ∀ v i, HonestCut rho v i →
-      (nodeAt (epbsHost (withDynasties ep) (pubOf E) hn) rho v i).fg.tree ⊆ _ :=
-    fun v i h B hB => (⟨v, i, h.1, h.2, hB⟩ : B ∈ {B | ∃ v i, i ≤ rho.events.length ∧
-      rho.point.HonestAt v (rho.cutTime i) ∧ B ∈ (rho.stateBefore i v).st.node.fg.tree})
   change some Output.finalized = some g at hg
   obtain rfl := Option.some.inj hg
   refine shared_accountable hα (dynasty.quorum_rule _ _).symm (heldRun_of coh.1
-    (fun v i h => ⟨?_, sub v i h⟩) ?_ ?_)
-  · have hr := fg_reachable rho hn (rho.ownKey v) (offs rho hn i)
-    rw [store_offs rho hn v h.1] at hr
-    exact hr
+    (fun v i h => ⟨epbs_reachable rho hn v h.1, epbs_tree_subset rho hn v h.1⟩) ?_ ?_)
   · intro u i v j hu hw hF anc
-    exact finalized_ledger_prefix ⟨E, rho⟩ u v i j coh (sub u i hu) (sub v j hw) hF anc
+    exact finalized_ledger_prefix ⟨E, rho⟩ u v i j coh (epbs_tree_subset rho hn u hu.1)
+      (epbs_tree_subset rho hn v hw.1) hF anc
   · intro u i v j hu hw x y ⟨X, hX, hx⟩ ⟨Y, hY, hy⟩ hxy
     obtain ⟨a, ha, sa, ma⟩ := attestation_in_view rho hn u i hX hx
     obtain ⟨b, hb, sb, mb⟩ := attestation_in_view rho hn v j hY hy

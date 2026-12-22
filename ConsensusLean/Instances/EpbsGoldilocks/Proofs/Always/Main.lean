@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
-public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Open
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Accountable
+import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Open
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.FinalMonotone
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Nested
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.NonFraming
