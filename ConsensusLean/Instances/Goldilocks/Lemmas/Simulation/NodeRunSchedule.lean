@@ -392,7 +392,7 @@ private theorem delivery_group_source {y : Fin (Fintype.card V)} {j : Nat} {t : 
       y j t ev) (hp : ev.phase = 2) :
     (∃ (i : Nat) (v : V), ∃ o u w, rho.events[i]? = some (.deliver v o u) ∧
       engineObj e w ∈ o.parts ∧
-      canonEvent (receiverCodec e rho v) (Model.digests rho.hash o) w = some ev) ∨
+      canonEvent e.codec (Model.digests rho.hash o) w = some ev) ∨
     ∃ a, ev = .attestation a ∧ ∃ n, ∃ w : V, rho.events[n]? = some (.tick w t) ∧
       a ∈ admitsAt e rho w n := by
   obtain ⟨i, source, he, hstart, _, _, r, hr, _, hcase⟩ := group_origin e rho hg
@@ -510,7 +510,6 @@ private theorem block_source {y : Fin (Fintype.card V)} {j : Nat} {t : Time} {b 
   swap
   · cases h
   refine ⟨i, v, o, u, w, he, hw, ?_⟩
-  rw [receiverCodec_eq] at hc
   unfold canonEvent at hc
   split at hc <;> cases hc
   assumption
@@ -519,7 +518,7 @@ private theorem block_source {y : Fin (Fintype.card V)} {j : Nat} {t : Time} {b 
 theorem wire
     (hcodec : ∀ {h atts payload}, e.codec.decode h = some (atts, payload) →
       e.codec.encode atts payload = h)
-    (hmsg : ∀ {io w m}, e.decodeMessage io w = some m → A.validMsg m)
+    (hmsg : ∀ {w m}, e.codec.message w = some m → A.validMsg m)
     (hatt : ∀ {w a}, e.codec.attestation w = some a → a.WellFormed)
     (hown : ∀ (v : V) i t, rho.events[i]? = some (.tick v t) →
       ∀ a ∈ admitsAt e rho v i, a.WellFormed)
@@ -533,8 +532,7 @@ theorem wire
     obtain ⟨_, v, _, _, w, _, _, hc⟩ | ⟨a, h, -⟩ := delivery_group_source e rho hg rfl
     swap
     · cases h
-    apply hmsg (io := e.auth (membershipAt e rho v)) (w := w)
-    rw [receiverCodec_eq] at hc
+    apply hmsg (w := w)
     unfold canonEvent at hc
     split at hc <;> cases hc
     assumption
@@ -545,7 +543,6 @@ theorem wire
     · cases h
       exact hown v n _ hn' _ ha
     apply hatt (w := w)
-    rw [receiverCodec_eq] at hc
     unfold canonEvent at hc
     split at hc <;> cases hc
     assumption

@@ -68,20 +68,20 @@ theorem relayIf_held (st : State sp binding) (c : Prop) [Decidable c] o :
   unfold relayIf; split <;> rfl
 
 /-- Processing one received object keeps the held queue. -/
-theorem processOne_held io hs (st : State sp binding) o :
-    (processOne io hs st o).held = st.held := by
+theorem processOne_held hs (st : State sp binding) o :
+    (processOne hs st o).held = st.held := by
   rw [processOne_eq]
   split <;> (try dsimp only) <;> simp only [relayIf_held, apply_held]
 
 /-- A delivery keeps the held queue. -/
 theorem process_held (st : State sp binding) o hs : (process st o hs).held = st.held := by
   rw [process_eq]
-  generalize delivered st.voteIO hs st o = os
-  suffices ∀ st', st'.held = st.held → (os.foldl (processOne st.voteIO hs) st').held = st.held from
+  generalize delivered hs st o = os
+  suffices ∀ st', st'.held = st.held → (os.foldl (processOne hs) st').held = st.held from
     this st rfl
   induction os with
   | nil => exact fun _ h => h
-  | cons o os ih => exact fun st' h => ih _ ((processOne_held _ _ _ _).trans h)
+  | cons o os ih => exact fun st' h => ih _ ((processOne_held _ _ _).trans h)
 
 /-- Recording an own object keeps the held queue. -/
 theorem recordOwn_held (st : State sp binding) o hs : (recordOwn st o hs).held = st.held := by

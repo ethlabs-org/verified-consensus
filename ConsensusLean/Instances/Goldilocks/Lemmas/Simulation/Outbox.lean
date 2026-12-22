@@ -179,13 +179,12 @@ variable {sp : ACParams}
 /-- The votes a handler's cuts queue: its AC cut's emissions. -/
 private theorem handler_voteStep (proposer : Nat → Fin sp.n)
     (dg : Digest (List (FG.Att sp.n)) (Payload sp.n))
-    (io : VoteAuth sp.n binding)
     (self : Fin sp.n) (st : NodeState (goldilocksNode sp)) (t : Time) (ht : 0 ≤ t)
     (e : Event (goldilocksNode sp)) (hne : ∀ x fgDue, e ≠ .tick x fgDue) (hnr : e ≠ .restart) :
     ∃ (A' : ACState sp.n) (es : List (AC.Em sp (List (FG.Att sp.n)))),
       VoteStep st.ac A' es t ∧ (exec proposer dg self st t e).1.ac = A' ∧
-        emitted io (exec proposer dg self st t e).2 = es.filterMap fun e =>
-          (ownToken (binding := binding) io e.msg).map fun z => .vote (encodeVote e.msg) z := by
+        emitted (exec proposer dg self st t e).2 =
+          es.map fun e => .vote (encodeVote e.msg) := by
   have hstep : ∀ (st' : NodeState (goldilocksNode sp)) (c : (goldilocksNode sp).Call),
       st'.ac = st.ac → c ≠ .restart →
       VoteStep st.ac ((goldilocksNode sp).step self st'.ac (frame st') t c).1
@@ -217,21 +216,21 @@ private theorem handler_voteStep (proposer : Nat → Fin sp.n)
 
 /-- At most one queued vote, of a state that has voted in the slot of `t`. -/
 def OneVote (t : Time) (σ : State sp binding) : Prop :=
-  (∀ b ∈ σ.outbox, ∃ w z, b = .vote w z) ∧
+  (∀ b ∈ σ.outbox, ∃ w, b = .vote w) ∧
     (σ.outbox = [] ∨ ∃ b, σ.outbox = [b] ∧ σ.node.ac.votedSlot = sp.slot t)
 
 /-- `OneVote` unfolded. -/
 theorem oneVote_iff (t : Time) (σ : State sp binding) : OneVote t σ ↔
-    (∀ b ∈ σ.outbox, ∃ w z, b = .vote w z) ∧
+    (∀ b ∈ σ.outbox, ∃ w, b = .vote w) ∧
       (σ.outbox = [] ∨ ∃ b, σ.outbox = [b] ∧ σ.node.ac.votedSlot = sp.slot t) := Iff.rfl
 
 /-- At most one vote queued, all votes. -/
 def AtMostOneVote (σ : State sp binding) : Prop :=
-  (∀ b ∈ σ.outbox, ∃ w z, b = .vote w z) ∧ σ.outbox.length ≤ 1
+  (∀ b ∈ σ.outbox, ∃ w, b = .vote w) ∧ σ.outbox.length ≤ 1
 
 /-- `AtMostOneVote` unfolded. -/
 theorem atMostOneVote_iff (σ : State sp binding) :
-    AtMostOneVote σ ↔ (∀ b ∈ σ.outbox, ∃ w z, b = .vote w z) ∧ σ.outbox.length ≤ 1 := Iff.rfl
+    AtMostOneVote σ ↔ (∀ b ∈ σ.outbox, ∃ w, b = .vote w) ∧ σ.outbox.length ≤ 1 := Iff.rfl
 
 theorem OneVote.atMost {t : Time} {σ : State sp binding} (h : OneVote t σ) : AtMostOneVote σ
     := by
@@ -242,10 +241,10 @@ theorem OneVote.atMost {t : Time} {σ : State sp binding} (h : OneVote t σ) : A
 private theorem processOne_oneVote (dg : Digest (List (FG.Att sp.n)) (Payload sp.n))
     (hs : List (Header Info × Nat)) {t : Time} (ht : 0 ≤ t) (σ : State sp binding)
         (o : Wire sp.n binding)
-    (hnow : σ.now = t) (h : OneVote t σ) : OneVote t (processOne σ.voteIO hs σ o) := by
-  obtain ⟨-, -, -, -, -, hnode⟩ := processOne_eq (fun _ => σ.self) dg σ.voteIO hs σ o
-  have hout := processOne_outbox_eq (fun _ => σ.self) dg σ.voteIO hs σ o
-  cases he : canonEvent sp σ.voteIO hs o with
+    (hnow : σ.now = t) (h : OneVote t σ) : OneVote t (processOne hs σ o) := by
+  obtain ⟨-, -, -, -, -, hnode⟩ := processOne_eq (fun _ => σ.self) dg hs σ o
+  have hout := processOne_outbox_eq (fun _ => σ.self) dg hs σ o
+  cases he : canonEvent sp hs o with
   | none =>
     rw [he] at hnode hout
     simp only [Option.elim_none, List.append_nil] at hnode hout
@@ -256,10 +255,10 @@ private theorem processOne_oneVote (dg : Digest (List (FG.Att sp.n)) (Payload sp
     rw [he] at hnode hout
     simp only [Option.elim_some] at hnode hout
     obtain ⟨A', es, hvs, hac, hem⟩ := handler_voteStep (fun _ => σ.self)
-      dg σ.voteIO σ.self σ.node σ.now (hnow ▸ ht) e
+      dg σ.self σ.node σ.now (hnow ▸ ht) e
       (canonEvent_ne_tick he) (by
         rintro rfl
-        rcases canonEvent_eq_some he with ⟨_, h, -⟩ | ⟨_, _, h, -⟩ | ⟨_, h, -⟩ <;> cases h)
+        rcases canonEvent_eq_some he with ⟨_, h, -⟩ | ⟨_, h, -⟩ | ⟨_, h, -⟩ <;> cases h)
     rw [hnow] at hvs
     obtain ⟨-, hv₁, hlen, hv₂⟩ := hvs
     unfold OneVote
@@ -267,9 +266,8 @@ private theorem processOne_oneVote (dg : Digest (List (FG.Att sp.n)) (Payload sp
     refine ⟨fun b hb => ?_, ?_⟩
     · rcases List.mem_append.mp hb with hb | hb
       · exact h.1 b hb
-      · obtain ⟨e, -, he⟩ := List.mem_filterMap.mp hb
-        obtain ⟨z, -, rfl⟩ := Option.map_eq_some_iff.mp he
-        exact ⟨_, _, rfl⟩
+      · obtain ⟨e, -, rfl⟩ := List.mem_map.mp hb
+        exact ⟨_, rfl⟩
     rcases h.2 with h0 | ⟨b, hb, hvs⟩
     · rw [h0, List.nil_append]
       cases es with
@@ -277,10 +275,7 @@ private theorem processOne_oneVote (dg : Digest (List (FG.Att sp.n)) (Payload sp
       | cons e es =>
         cases es with
         | nil =>
-          cases hz : ownToken (binding := binding) σ.voteIO e.msg with
-          | none => exact Or.inl (by simp [hz])
-          | some z => exact Or.inr ⟨Body.vote (encodeVote e.msg) z, by simp [hz],
-              (hv₂ e List.mem_cons_self).2.2⟩
+          exact Or.inr ⟨Body.vote (encodeVote e.msg), rfl, (hv₂ e List.mem_cons_self).2.2⟩
         | cons => simp at hlen
     · have hnil : es = [] := by
         cases es with
@@ -296,14 +291,13 @@ private theorem processOne_oneVote (dg : Digest (List (FG.Att sp.n)) (Payload sp
 theorem process_oneVote (dg : Digest (List (FG.Att sp.n)) (Payload sp.n))
     (hs : List (Header Info × Nat)) {t : Time} (ht : 0 ≤ t) :
     ∀ (os : List (Wire sp.n binding)) (σ : State sp binding), σ.now = t → OneVote t σ →
-      OneVote t (os.foldl (processOne σ.voteIO hs) σ)
+      OneVote t (os.foldl (processOne hs) σ)
   | [], _, _, h => h
   | o :: os, σ, hnow, h => by
     rw [List.foldl_cons]
-    obtain ⟨-, -, -, hnow₁, -, -⟩ := processOne_eq (fun _ => σ.self) dg σ.voteIO hs σ o
-    have h₁ := process_oneVote dg hs ht os _ (hnow₁.trans hnow)
+    obtain ⟨-, -, -, hnow₁, -, -⟩ := processOne_eq (fun _ => σ.self) dg hs σ o
+    exact process_oneVote dg hs ht os _ (hnow₁.trans hnow)
       (processOne_oneVote dg hs ht σ o hnow h)
-    rwa [processOne_voteIO] at h₁
 
 end Deliver
 
@@ -434,7 +428,7 @@ theorem effRole_poll (t : Nat) (b : Body) :
 
 omit [DecidableEq V] in
 /-- A poll signs every non-vote body in the poll role. -/
-private theorem poll_candidateRole_of_not_vote (t : Nat) {b : Body} (hb : ∀ w z, b ≠ .vote w z) :
+private theorem poll_candidateRole_of_not_vote (t : Nat) {b : Body} (hb : ∀ w, b ≠ .vote w) :
     Shape.sendRole ((goldilocks S) (Model.pubOf E)) (.poll t) (.data b) = .poll :=
   (effRole_poll S t b).trans (pollRole_of_not_vote _ _ hb)
 
@@ -476,10 +470,10 @@ theorem pollOrdinary_some_neg {v : V} {b : Body}
 
 omit [DecidableEq V] in
 /-- An own canonical vote is the poll object of its body. -/
-theorem voteObj_eq_pollObj {v : V} {m : Vote (Fintype.card V)} (z : Nat)
+theorem voteObj_eq_pollObj {v : V} {m : Vote (Fintype.card V)}
     (hm : m.val = rho.ownKey v) :
-    (voteObj m z : (Model.protoOf (compiled (goldilocks S)) E).Object) = pollObj S rho v (.vote
-        (encodeVote m) z) := by
+    (voteObj m : (Model.protoOf (compiled (goldilocks S)) E).Object) = pollObj S rho v (.vote
+        (encodeVote m)) := by
   unfold voteObj pollObj
   rw [hm, pollRole_vote]
   rfl
@@ -491,13 +485,13 @@ theorem attObj_eq_pollObj_of_val {v : V} {a : FG.Att (Fintype.card V)}
     (attObj a : (Model.protoOf (compiled (goldilocks S)) E).Object) = pollObj S rho v (.att
         (encodeAtt a)) := by
   unfold attObj pollObj
-  rw [ha, pollRole_of_not_vote _ _ (fun w z h => by cases h)]
+  rw [ha, pollRole_of_not_vote _ _ (fun w h => by cases h)]
   rfl
 
 omit [DecidableEq V] in
 /-- A node selected in the poll role is selected in the poll role of every non-vote body. -/
 theorem pollRole_selected_of_not_vote {v : V} {b : Body} (hsel : rho.ownKey v ∈ rho.sel .poll)
-    (hb : ∀ w z, b ≠ .vote w z) : rho.ownKey v ∈ rho.sel (pollRole S.vote (pubOf E).n b) := by
+    (hb : ∀ w, b ≠ .vote w) : rho.ownKey v ∈ rho.sel (pollRole S.vote (pubOf E).n b) := by
   rw [pollRole_of_not_vote _ _ hb]
   exact hsel
 
@@ -550,7 +544,7 @@ theorem propose_candidateRole_item (s : Nat) (hs : 0 < s) (h : Header Info) :
 omit [DecidableEq V] in
 /-- A proposal signs every non-vote body in the slot's proposer role. -/
 theorem propose_candidateRole_of_not_vote (s : Nat) (hs : 0 < s) {b : Body}
-    (hb : ∀ w z, b ≠ .vote w z) :
+    (hb : ∀ w, b ≠ .vote w) :
     Shape.sendRole ((goldilocks S) (Model.pubOf E)) (.propose s hs) (.data b)
         = .proposer s :=
   congrArg (Option.getD · _) (candidateRole_of_not_vote _ _ (.propose s hs) b hb)
@@ -618,7 +612,7 @@ theorem signedCandidate_poll (v : V) (nd : Model.Node (Model.protoOf (compiled
     rfl
   · apply filterMap_eq_map_of
     rintro ⟨τ, cs⟩ -
-    have hf := poll_candidateRole_of_not_vote S (E := E) t (b := .forward τ) fun _ _ h => by cases h
+    have hf := poll_candidateRole_of_not_vote S (E := E) t (b := .forward τ) fun _ h => by cases h
     dsimp only [Function.comp]
     rw [hf, ite_eq_left hsel]
     rfl
@@ -626,14 +620,14 @@ theorem signedCandidate_poll (v : V) (nd : Model.Node (Model.protoOf (compiled
     rintro ⟨τ, m, w⟩ -
     have hf := poll_candidateRole_of_not_vote S (E := E) t
       (b := .voteForward τ (encodeVote m))
-      fun _ _ h => by cases h
+      fun _ h => by cases h
     dsimp only [Function.comp]
     rw [hf, ite_eq_left hsel]
     rfl
   · apply filterMap_eq_map_of
     rintro a -
     have hf := poll_candidateRole_of_not_vote S (E := E) t
-      (b := .att (encodeAtt a)) fun _ _ h => by cases h
+      (b := .att (encodeAtt a)) fun _ h => by cases h
     dsimp only [Function.comp]
     rw [hf, ite_eq_left hsel]
     rfl
@@ -849,7 +843,7 @@ private theorem recordOwn_outbox (st : State sp binding) (o : Wire sp.n binding)
     (Header Info × Nat)) :
     (recordOwn st o hs).outbox = st.outbox ∨ ∃ B,
       (recordOwn st o hs).outbox =
-        st.outbox ++ emitted st.voteIO (Node.onBlock st.self st.node st.now B).2 := by
+        st.outbox ++ emitted (Node.onBlock st.self st.node st.now B).2 := by
   rw [AsChainShape.recordOwn_eq]
   split
   · exact Or.inl rfl
@@ -944,7 +938,7 @@ theorem outbox_after_pre (v : V) (σ : State (S.params (pubOf E) hn) S.vote) (t 
         List.flatMap_nil, List.append_nil]
       rw [h2s]
       constructor
-      · refine (List.length_filterMap_le _ _).trans ?_
+      · rw [List.length_map]
         rcases step_voteStep (sp := S.params (pubOf E) hn) _ _ _ t ht .tick with
           ⟨h, -⟩ | ⟨-, -, h, -⟩
         · cases h
@@ -975,12 +969,13 @@ theorem outbox_after_pre (v : V) (σ : State (S.params (pubOf E) hn) S.vote) (t 
       · rw [h', (propose_keeps' _ _).1, h30]; simp
       · rw [h', (propose_keeps' _ _).1, h30, List.nil_append, (propose_keeps' _ _).2.2, hnow]
         obtain ⟨A', es, hvs, -, hem⟩ := handler_voteStep (runProposer S rho hn)
-          (digestOf S rho) (propose (shapeOf S hn N3) s).1.voteIO _ _ t ht (.block B)
+          (digestOf S rho) _ _ t ht (.block B)
           (fun _ _ h => by cases h) (fun h => by cases h)
-        change (emitted (propose (shapeOf S hn N3) s).1.voteIO
+        change (emitted
           (exec (runProposer S rho hn) (digestOf S rho) _ _ t (.block B)).2).length ≤ 1
         rw [hem]
-        exact (List.length_filterMap_le _ _).trans hvs.2.2.1
+        rw [List.length_map]
+        exact hvs.2.2.1
 
 omit [DecidableEq V] in
 /-- The outbox after an awake tick at `t ≥ 0` from a state with no FG update due and at most one
@@ -1067,7 +1062,7 @@ theorem outbox_inv (hv : rho.StructuralValid) (v : V) :
     have h1 : OneVote t (stateAt S rho hn v i) :=
       hnow ▸ ih.2.resolve_left (not_lastRestart_deliver S rho hv he)
     have h2 := process_oneVote (digestOf S rho) (Model.digests rho.hash o) ht
-      (delivered (stateAt S rho hn v i).voteIO (Model.digests rho.hash o)
+      (delivered (Model.digests rho.hash o)
         (stateAt S rho hn v i) o) (stateAt S rho hn v i) hnow h1
     have hnow' : (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).now = t :=
       (process_now _ _ _).trans hnow
@@ -1098,7 +1093,7 @@ theorem outbox_inv (hv : rho.StructuralValid) (v : V) :
   · have ht : 0 ≤ t := (hv.in_horizon _ (List.mem_of_getElem? he)).1
     have hout : (restore (rho.ownKey v) (stateAt S rho hn v i) t).outbox =
         (stateAt S rho hn v i).outbox := by
-      change (stateAt S rho hn v i).outbox ++ emitted _ [Cut.ac ⟨.restart, _,
+      change (stateAt S rho hn v i).outbox ++ emitted [Cut.ac ⟨.restart, _,
         ((goldilocksNode _).step _ _ _ t .restart).2⟩] = _
       have h0 : ((goldilocksNode (S.params (pubOf E) hn)).step (rho.ownKey v)
           (stateAt S rho hn v i).node.ac (frame (stateAt S rho hn v i).node) t .restart).2 =
@@ -1137,7 +1132,7 @@ private theorem outbox_after_deliver (hv : rho.StructuralValid) {i : Nat} {v : V
     · exact absurd h (not_lastRestart_deliver S rho hv he)
     · rwa [hnow] at h
   have hproc := process_oneVote (digestOf S rho) (Model.digests rho.hash o) ht
-    (delivered (stateAt S rho hn v i).voteIO (Model.digests rho.hash o) (stateAt S rho hn v i) o)
+    (delivered (Model.digests rho.hash o) (stateAt S rho hn v i) o)
     (stateAt S rho hn v i) hnow hpre
   have hf : (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).fgDue = false :=
     (process_fgDue _ _ _).trans (fgDue_eq_false S rho hn v i)
@@ -1170,7 +1165,7 @@ theorem outbox_empty (hv : rho.StructuralValid) (v : V) :
   · have hnil := restart_emits_nil (rho.ownKey v)
       (stateAt S rho hn v i).node.ac (frame (stateAt S rho hn v i).node) t
       (hv.in_horizon _ (List.mem_of_getElem? he)).1
-    change (stateAt S rho hn v i).outbox ++ emitted _ [Cut.ac ⟨.restart, _, _⟩] = []
+    change (stateAt S rho hn v i).outbox ++ emitted [Cut.ac ⟨.restart, _, _⟩] = []
     simp only [nodeAdapter, hnil, h]
     simp [emitted]
 

@@ -116,9 +116,6 @@ structure Run {O : OutputSchema} (F : ProtocolFamily O) (E : Env V) where
   /-- The hash function: arbitrary, possibly with collisions; evaluated only by
   the engine. -/
   hash : (protoOf F E).Item → Nat
-  /-- The proof of membership of each key for each role and body. Any function; nodes meet only the
-  values that `membership` gives them. -/
-  proof : (protoOf F E).Role → Fin (Fintype.card V) → (protoOf F E).Body → Nat
 
 variable {O : OutputSchema} {F : ProtocolFamily O} {E : Env V}
 
@@ -214,16 +211,13 @@ def ownKey (v : V) : Fin (Fintype.card V) := rho.key.symm v
 /-- The validator that signed an object, through the PKI. -/
 def signerOf (o : (protoOf F E).Object) : Option V := o.signer?.map rho.key
 
-/-- What node `v` can prove and check about membership: only a selected key's own proof passes. This
-assumes that the deployed check is sound and complete. -/
-def membership (v : V) : Membership (Fintype.card V) (protoOf F E).Role (protoOf F E).Body where
-  own r := if rho.ownKey v ∈ rho.sel r then some (rho.proof r (rho.ownKey v)) else none
-  check k r b z := decide (k ∈ rho.sel r ∧ z = rho.proof r k b)
+/-- Node `v` holds role `r`: its own key is selected for it. -/
+def holds (v : V) (r : (protoOf F E).Role) : Bool := decide (rho.ownKey v ∈ rho.sel r)
 
-/-- The initial world: every node starts in `init` of its own key and its membership, having seen
-nothing. -/
+/-- The initial world: every node starts in `init` of its own key and the roles it holds, having
+seen nothing. -/
 def initWorld (v : V) : Node (protoOf F E) :=
-  ⟨(protoOf F E).init (rho.ownKey v) (rho.membership v), []⟩
+  ⟨(protoOf F E).init (rho.ownKey v) (rho.holds v), []⟩
 
 /-- The ordered candidates of duty `d`, signed with the selected node's own key
 in each candidate's signing role. The node must belong to both the duty's selection

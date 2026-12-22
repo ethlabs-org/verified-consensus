@@ -215,9 +215,9 @@ Slot~$s$ starts at $t_s=4\Delta s$, so $\slot(t)=\lfloor t/(4\Delta)\rfloor$.
 Slot~$s$ has the committee $\committee_s\subseteq V$, the validators that
 vote in slot~$s$.  Every committee has the same size.  A node knows its own
 membership; it learns that another validator is in $\committee_s$ only from
-a slot-$s$ vote of that validator whose evidence it has verified
-(Section~\ref{sec:ac-views}), and it never reads a committee list.  Slot~$s$ has these public
-actions:
+a slot-$s$ vote of that validator that passed the wire check
+(Section~\ref{sec:ac-views}), and no rule below reads a committee list.
+Slot~$s$ has these public actions:
 \[
 \begin{array}{c@{\qquad}l}
  t_s             & \text{proposal, for $s>0$},\\
@@ -394,13 +394,8 @@ from~$t_{j+2}$.
 $(\valindex,s,B)$ with $s\geq0$, from validator $\valindex\in\committee_s$
 with head~$B$; it names its head by root.  The signer of a slot-$s$ vote
 signs it with the slot-$s$ seat of~$\valindex$, under a bijection for each
-slot between the seats and $\committee_s$.  A vote travels with its
-\emph{evidence}~$z$, signed with it: $z$ shows that $\valindex$ is in
-$\committee_s$.  A node issues evidence only for its own vote, in a slot
-whose committee holds it; it checks the evidence of a presented vote for the
-vote's validator, slot and head at the wire check (below), and forwards a
-vote with the evidence it received.
-Evidence is never part of a block.
+slot between the seats and $\committee_s$.  A node signs a vote only in a
+slot whose committee holds it.
 
 \emph{The payload.}  The payload of a block is
 $B.\acp=(B.\mathsf{declared\_head\_votes},B.\mathsf{support\_bits})$: a
@@ -427,13 +422,21 @@ signature.  A declared head vote that no node holds signed, that was never
 signed, or whose validator is not in $\committee_{B.\slot-1}$, passes it;
 the voter decides whether to count it (\emph{held declarations} below).
 
-\emph{The wire check.}  A head vote passes the AC check of the wire
-(Section~\ref{sec:blocks}) when its evidence verifies for the vote it
-signs: its validator, the vote role of its slot, and its head.  The check
-runs before dispatch.  A vote that fails it is dropped with no effect:
-$\Call{ac\_on\_message}{}$ is not called, so the vote is not admitted, no
-optimistic confirmation or vote check runs, and nothing is forwarded.  A vote
-that passes it is from a member of $\committee_{\mathit{vote}.\slot}$.
+\emph{The wire check.} The AC check of the wire (Section~\ref{sec:blocks})
+runs before dispatch and has two parts. First, a node discards an arriving
+message whole, with everything it carries, if any signature in it is by a
+key that is not selected for the role it signs in: for a signature in the
+slot-$s$ vote role, a key whose validator is not in~$\committee_s$. This
+document takes that decision to be exact and leaves open how a deployment
+makes it, for example from a public committee list or from a proof of
+selection sent with the vote. If a deployment uses such proofs, a member's
+vote without a valid proof counts as a message that is not a head vote.
+Second, a head vote in a message that is not discarded passes when it
+carries nothing and its signature names its validator and the vote role of
+its slot. If the object fails this format check, it makes no head-vote call
+and is not queued as a vote for forwarding. This does not affect the other
+objects that arrive with it. A vote that passes both parts is from a member
+of $\committee_{\mathit{vote}.\slot}$.
 
 \emph{Admission.}  $\Call{on\_head\_vote}{}$ receives only votes that
 passed the wire check.  It accepts a vote at time~$t$ when three conditions
@@ -457,15 +460,16 @@ held vote of the latest slot whose votes are due: slot~$s-1$ before
 $t_s+2\Delta$, and slot~$s$ from then on.  The head and the proposal read
 the latest view.  The vote reads the merged view.
 
-\emph{Declared votes.}  A declared head vote $(v,H)$ of a slot-$s$ block
-declares the vote $(v,s-1,H)$.  Only the declarations that the voter holds
-are counted.  A held declaration is backed by verified votes of its
-validator in the pool (the exact vote, or two), so its validator is a member
-of $\committee_{s-1}$: membership is never tested on a declaration, which
-carries no evidence.  At every vote check, including before $t_s+\Delta$,
-the voter omits declarations it does not hold.  An early vote requires the
-resulting walk to select a block of the current slot, not that every
-declaration or support reference be available (Section~\ref{sec:ac-actions}).
+\emph{Declared votes.} A declared head vote $(v,H)$ of a slot-$s$ block
+declares the vote $(v,s-1,H)$. Only the declarations that the voter holds
+are counted. A held declaration is backed by votes of its validator in the
+pool (the exact vote, or two), either received after the wire check or
+admitted locally under the node's own voting permission, so its validator is
+a member of $\committee_{s-1}$: membership is never tested on a declaration.
+At every vote check, including before $t_s+\Delta$, the voter omits
+declarations it does not hold. An early vote requires the resulting walk to
+select a block of the current slot, not that every declaration or support
+reference be available (Section~\ref{sec:ac-actions}).
 
 \emph{Held declarations.}  A slot-$s$ voter \emph{holds} a declared vote
 $x=(v,s-1,H)$ when its pool $\AC.\headVotes[s-1]$ holds $x$ itself, or holds
@@ -521,7 +525,7 @@ $\Fr.\tree$ instead; otherwise the vote domain is the voter block tree.
   \Comment{the declared votes of $B$, and those marked as support}
   \State $s\gets B.\slot-1$
   \State $D\gets\{(v,s,H):(v,H)\in B.\mathsf{declared\_head\_votes}\}$
-  \Comment{no membership filter: only a held declaration counts, backed by verified votes}
+  \Comment{no membership filter: only a held declaration counts, backed by votes in the pool}
   \State $D^{+}\gets\{(v,s,H)\in D:(v,H)\text{ is the $i$-th entry of }B.\mathsf{declared\_head\_votes}\text{ and }B.\mathsf{support\_bits}[i]=1\}$
   \State \Return $(D,D^{+})$
 \EndFunction
@@ -533,7 +537,7 @@ $\Fr.\tree$ instead; otherwise the vote domain is the voter block tree.
 \EndFunction
 \vspace{1pt}
 \Function{on\_head\_vote}{$\AC,t,\mathit{vote}$}
-  \Comment{$\mathit{vote}$ passed the wire check: its evidence verified}
+  \Comment{$\mathit{vote}$ passed the wire check: its signer is in the slot's committee}
   \State $s\gets\slot(t)$
   \If{$\mathit{vote}.\slot<s-1$ or $\mathit{vote}.\slot>s$ or
     $\mathit{vote}\in\AC.\headVotes[\mathit{vote}.\slot]$}
@@ -1092,8 +1096,8 @@ as the tick can.
   \State $\AC.\votedSlot\gets s$
   \Comment{before the own vote, which re-enters this check}
   \If{$\valindex\in\committee_s$}
-    \Comment{own membership: then the node issues its evidence}
-    \State $\mathit{vote}\gets(\valindex,s,H)$; broadcast $\mathit{vote}$ with its evidence;
+    \Comment{own membership}
+    \State $\mathit{vote}\gets(\valindex,s,H)$; broadcast $\mathit{vote}$;
       \Call{ac\_on\_message}{$\AC,\Fr,t,\mathit{vote}$}
     \Comment{the own vote is a receipt}
   \EndIf

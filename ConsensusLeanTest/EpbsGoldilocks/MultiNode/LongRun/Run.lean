@@ -66,7 +66,6 @@ noncomputable def run1 : Run F1 env1 where
   submit _ _ := []
   relay _ _ := []
   hash := hash1
-  proof _ _ _ := 0
 
 /-- The system run. -/
 noncomputable abbrev R1 : (epbsSystem ep1 V1).Run := ⟨env1, run1⟩

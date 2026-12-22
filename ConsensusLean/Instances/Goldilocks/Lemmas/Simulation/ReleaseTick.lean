@@ -293,65 +293,13 @@ theorem leading_polls (v : V) (nd : Model.Node (Model.protoOf (compiled (goldilo
   · rw [hS2]; exact pollBatch_voteForwards _ _
 
 omit [DecidableEq V] in
-/-- The slot proposal keeps the vote authentication. -/
-theorem propose_voteIO (st : State (S.params (pubOf E) hn) S.vote) s :
-    (propose st s).1.voteIO = st.voteIO := by
-  rw [propose_eq]; dsimp only; split <;> rfl
-
-omit [DecidableEq V] in
-/-- The node's tick keeps the vote authentication. -/
-theorem nodeTick_voteIO (st : State (S.params (pubOf E) hn) S.vote) :
-    (nodeTick st (S.sign (pubOf E))).voteIO = st.voteIO := by
-  rw [nodeTick_eq (sign := _)]; split <;> rfl
-
-omit [DecidableEq V] in
-/-- A delivery keeps the vote authentication: the generic `process_io` at Goldilocks' laws. -/
-theorem process_voteIO (st : State (S.params (pubOf E) hn) S.vote) o hs :
-    (process st o hs).voteIO = st.voteIO :=
-  traceEncoding_induction S hn
-    (fun e _ io => (∀ st o hs, io ((e.ops hn).process st o hs) = io st) →
-      ∀ (st : State (S.params (pubOf E) hn) S.vote) o hs,
-        (process st o hs).voteIO = st.voteIO)
-    (fun _ h => h)
-    (NodeAsChainShape.CanonicalTrace.Encoding.OpLaws.process_io (traceEncoding_ioLaws S hn))
-    st o hs
-
-omit [DecidableEq V] in
-/-- A duty keeps the vote authentication: the generic `duty_io` at Goldilocks' laws. -/
-private theorem dutyStep_voteIO (v : V)
-    (nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E))
-    (d : (Model.protoOf (compiled (goldilocks S)) E).Duty) :
-    (shapeOf S hn (rho.dutyStep v nd d).1).voteIO = (shapeOf S hn nd).voteIO :=
-  traceEncoding_induction S hn
-    (fun e _ io => (∀ v nd d, io (NodeAsChainShape.CanonicalTrace.envelope e
-        (rho.dutyStep v nd (NodeAsChainShape.CanonicalTrace.engineDuty e d)).1) =
-          io (NodeAsChainShape.CanonicalTrace.envelope e nd)) →
-      ∀ v nd d, (shapeOf S hn (rho.dutyStep v nd d).1).voteIO = (shapeOf S hn nd).voteIO)
-    (fun _ h v nd d => by
-      have hd := h v nd d
-      rw (config := { transparency := .default }) [NodeAsChainShape.CanonicalTrace.engineDuty_eq,
-        NodeAsChainShape.CanonicalTrace.envelope_eq,
-        NodeAsChainShape.CanonicalTrace.envelope_eq] at hd
-      exact hd)
-    (NodeAsChainShape.CanonicalTrace.Encoding.OpLaws.duty_io (traceEncoding_opLaws S hn)
-      (traceEncoding_ioLaws S hn) rho)
-    v nd d
-
-/-- **Every engine state holds the node's own vote authentication**: the generic `cut_io` at
-Goldilocks' laws (`init` installs `voteAuth (rho.membership v)` and every handler keeps it). -/
-theorem stateAt_voteIO (v : V) (i : Nat) :
-    (stateAt S rho hn v i).voteIO = voteAuth (rho.membership v) :=
-  stateAt_voteIO_of_trace S rho hn (NodeAsChainShape.CanonicalTrace.Encoding.OpLaws.cut_io
-    (traceEncoding_opLaws S hn) (traceEncoding_ioLaws S hn) rho) v i
-
-omit [DecidableEq V] in
 /-- The node's tick at a public time from a state with nothing queued: the AC's tick, its
 emissions queued, the FG update due. -/
 theorem nodeTick_public (st : State (S.params (pubOf E) hn) S.vote)
     (hp : (S.params (pubOf E) hn).toParams.IsPublic st.now) (h0 : st.outbox = []) :
     (nodeTick st (S.sign (pubOf E))).node = (Node.acCall st.self st.node st.now .tick).1 ∧
       (nodeTick st (S.sign (pubOf E))).outbox =
-        emitted st.voteIO [(Node.acCall st.self st.node st.now .tick).2] ∧
+        emitted [(Node.acCall st.self st.node st.now .tick).2] ∧
       (nodeTick st (S.sign (pubOf E))).fgDue = S.sign (pubOf E) st.self st.now ∧
       (nodeTick st (S.sign (pubOf E))).self = st.self ∧
       (nodeTick st (S.sign (pubOf E))).now = st.now := by
@@ -472,7 +420,7 @@ theorem tick_public_analysis (hv : rho.StructuralValid) {i : Nat} {v : V} {t : T
         ∃ τ, ∃ m : AC.Vote (Fintype.card V), ∃ w, o = .mk (.signed (rho.ownKey v) .poll)
           (.data (.voteForward τ (encodeVote m))) [w]) ∧
       (∀ o ∈ G, o.auth = .none) ∧ Q.length ≤ 2 ∧
-      Q = emitted (stateAt S rho hn v i).voteIO
+      Q = emitted
         (exec (runProposer S rho hn) (digestOf S rho) (rho.ownKey v)
           (stateAt S rho hn v i).node t
           (.tick (encodeTxs (Model.mempool rho.inbox v t)) (S.sign (pubOf E)
@@ -515,11 +463,6 @@ theorem tick_public_analysis (hv : rho.StructuralValid) {i : Nat} {v : V} {t : T
           nd.seen⟩ (.poll t.toNat)).1 (.poll t.toNat)).1).now :=
     by rw [hnow2]; exact hp
   obtain ⟨hn3, ho3, hf3, hs3, hw3⟩ := nodeTick_public S hn _ hp2 hout2
-  have hio2 : (shapeOf S hn (rho.dutyStep v (rho.dutyStep v
-      ⟨(Model.protoOf (compiled (goldilocks S)) E).clock nd.st t (Model.mempool rho.inbox v t),
-        nd.seen⟩ (.poll t.toNat)).1 (.poll t.toNat)).1).voteIO = (shapeOf S hn nd).voteIO := by
-    exact (dutyStep_voteIO S rho hn v _ _).trans ((dutyStep_voteIO S rho hn v _ _).trans rfl)
-  rw [hio2] at ho3
   rw [hnode2, hself2, hnow2, hself0] at hn3 ho3
   rw [hself2, hself0] at hs3
   rw [hnow2] at hw3
@@ -545,12 +488,11 @@ theorem tick_public_analysis (hv : rho.StructuralValid) {i : Nat} {v : V} {t : T
       (R4 : List (Model.protoOf (compiled (goldilocks S)) E).Object) (c2 : List (Cut _)),
       (shapeOf S hn N4).fgDue = sg → (shapeOf S hn N4).self = rho.ownKey v →
       (shapeOf S hn N4).now = t →
-      (shapeOf S hn N4).voteIO = (shapeOf S hn nd).voteIO →
       (shapeOf S hn N4).node =
         (Node.tickStep (runProposer S rho hn) dg (rho.ownKey v) n1 t X .proposal).1 →
-      (shapeOf S hn N4).outbox = emitted (shapeOf S hn nd).voteIO
+      (shapeOf S hn N4).outbox = emitted
         [(Node.acCall (rho.ownKey v) (shapeOf S hn nd).node t .tick).2] ++
-          emitted (shapeOf S hn nd).voteIO c2 →
+          emitted c2 →
       c2 = (Node.tickStep (runProposer S rho hn) dg (rho.ownKey v) n1 t X .proposal).2 →
       R4 = blockObjs c2 →
       N4.seen = nd.seen ++ relHead S rho v (shapeOf S hn nd).outbox.head? ++ R4 →
@@ -576,7 +518,7 @@ theorem tick_public_analysis (hv : rho.StructuralValid) {i : Nat} {v : V} {t : T
           ∃ τ, ∃ m : AC.Vote (Fintype.card V), ∃ w, o = .mk (.signed (rho.ownKey v) .poll)
             (.data (.voteForward τ (encodeVote m))) [w]) ∧
         (∀ o ∈ G, o.auth = .none) ∧ Q.length ≤ 2 ∧
-        Q = emitted (shapeOf S hn nd).voteIO (exec (runProposer S rho hn) dg (rho.ownKey v)
+        Q = emitted (exec (runProposer S rho hn) dg (rho.ownKey v)
             (shapeOf S hn nd).node t (.tick X sg)).2 ++
           (if S.release (pubOf E) (rho.ownKey v) t then
             attBodies (exec (runProposer S rho hn) dg (rho.ownKey v)
@@ -586,7 +528,7 @@ theorem tick_public_analysis (hv : rho.StructuralValid) {i : Nat} {v : V} {t : T
         (∀ c ∈ R4, ∀ x ∈ c.carried, x ∈ Model.closure (nd.seen ++
           relHead S rho v (shapeOf S hn nd).outbox.head?)) ∧
         N5 = (rho.dutyStep v N4 (.poll t.toNat)).1 := by
-    intro N4 R4 c2 hf4 hs4 hw4 hio4 hn4 ho4 hc2 hR4 hseen4 hb4 hcar hk4 hh4 htick
+    intro N4 R4 c2 hf4 hs4 hw4 hn4 ho4 hc2 hR4 hseen4 hb4 hcar hk4 hh4 htick
     subst hc2
     obtain ⟨F, hR5, hseen5, hR6, -, hF⟩ := trailing_polls S rho hn v N4 t.toNat hsel hk4
     have hH : (pollFlush (shapeOf S hn N4) (S.release (pubOf E))).map (heldObj S rho v) = H := by
@@ -596,7 +538,6 @@ theorem tick_public_analysis (hv : rho.StructuralValid) {i : Nat} {v : V} {t : T
     obtain ⟨hQ, hem3, hbl3, -⟩ := fgUpdate_outbox_eq (release := S.release (pubOf E))
       (runProposer S rho hn) dg X (shapeOf S hn N4)
     rw [hs4, hn4, hw4] at hQ hem3 hbl3
-    rw [hio4] at hem3
     have hpre4 := pollPre_eq (shapeOf S hn N4) (S.release (pubOf E))
     rw [hf4] at hpre4
     refine ⟨N4, (rho.dutyStep v N4 (.poll t.toNat)).1,
@@ -656,7 +597,7 @@ theorem tick_public_analysis (hv : rho.StructuralValid) {i : Nat} {v : V} {t : T
           nd.seen⟩ (.poll t.toNat)).1 (.poll t.toNat)).1 (.pollPropose t.toNat)).1).outbox.length
         ≤ 1 := hb3
     refine finish _ [] [] (by rw [hS3]; exact hf3) (by rw [hS3]; exact hs3)
-      (by rw [hS3]; exact hw3) ((dutyStep_voteIO S rho hn v _ _).trans hio2)
+      (by rw [hS3]; exact hw3)
       (by rw [hS3, hn3, hc2])
       (by rw [hS3, ho3]; simp [emitted])
       (by rw [hc2]) (by rw [blockObjs_nil]; rfl) (by rw [hseen3]; simp) hb3'
@@ -678,7 +619,7 @@ theorem tick_public_analysis (hv : rho.StructuralValid) {i : Nat} {v : V} {t : T
     have hnodeN3 : (shapeOf S hn N3).node = n1 := by rw [hS3]; exact hn3
     have hfgN3 : (shapeOf S hn N3).fgDue = sg := by rw [hS3]; exact hf3
     have houtN3 : (shapeOf S hn N3).outbox =
-        emitted (shapeOf S hn nd).voteIO
+        emitted
           [(Node.acCall (rho.ownKey v) (shapeOf S hn nd).node t .tick).2] := by
       rw [hS3]; exact ho3
     have hmem : N3.st.2 = Model.mempool rho.inbox v t :=
@@ -718,12 +659,6 @@ theorem tick_public_analysis (hv : rho.StructuralValid) {i : Nat} {v : V} {t : T
       intro c hc x hx
       have := dutyStep_carried S rho v N3 (.propose s hs) (fun _ h => by cases h) c hc x hx
       rwa [hseen3] at this
-    have hio4 : (shapeOf S hn (rho.dutyStep v N3 (.propose s hs)).1).voteIO =
-        (shapeOf S hn nd).voteIO := by
-      exact (dutyStep_voteIO S rho hn v _ _).trans ((dutyStep_voteIO S rho hn v _ _).trans hio2)
-    have hio3 : (shapeOf S hn N3).voteIO = (shapeOf S hn nd).voteIO :=
-      (dutyStep_voteIO S rho hn v _ _).trans hio2
-    rw [hio3] at ho4
     have hk4 := dutyStep_propose_pres S rho hn (fun st => st.ticked = true)
       (fun st o hs h => (recordOwn_ticked st o hs).trans h)
       (fun st s h => (propose_ticked st s).trans h) v N3 s hs (by rw [hS3])
@@ -731,7 +666,7 @@ theorem tick_public_analysis (hv : rho.StructuralValid) {i : Nat} {v : V} {t : T
       (fun st o hs h => (recordOwn_held st o hs).trans h)
       (fun st s h => (propose_held st s).trans h) v N3 s hs
       (by rw [hS3]; exact (nodeTick_held _).trans hheld2)
-    refine finish _ _ _ hf4 hs4 hw4 hio4 hn4 ho4 rfl hR4 hseen4 hb4 hcar hk4 hh4 ?_
+    refine finish _ _ _ hf4 hs4 hw4 hn4 ho4 rfl hR4 hseen4 hb4 hcar hk4 hh4 ?_
     rw [heq, hR1, hR2, hR3]
     simp
 
@@ -794,16 +729,15 @@ theorem attObj_not_mem_blockObjs (b : FG.Att (Fintype.card V))
 
 omit [DecidableEq V] in
 /-- An attestation body among `emitted ++ attBodies` comes from a signing cut. -/
-theorem att_mem_bodies {io : VoteAuth (S.params (pubOf E) hn).n S.vote}
+theorem att_mem_bodies
     {cs : List (Cut (goldilocksNode (S.params (pubOf E) hn)))}
-    {w : WireAtt} (h : Body.att w ∈ emitted io cs ++ attBodies cs) :
+    {w : WireAtt} (h : Body.att w ∈ emitted cs ++ attBodies cs) :
     ∃ C a, Cut.fg (.attest C (some a)) ∈ cs ∧ w = encodeAtt a := by
   rcases List.mem_append.mp h with h | h
   · obtain ⟨c, -, hc⟩ := List.mem_flatMap.mp h
     match c with
     | .ac ℓ =>
-      obtain ⟨e, -, he⟩ := List.mem_filterMap.mp hc
-      obtain ⟨_, -, he⟩ := Option.map_eq_some_iff.mp he
+      obtain ⟨e, -, he⟩ := List.mem_map.mp hc
       cases he
     | .fg _ => exact absurd hc List.not_mem_nil
   · rw [attBodies_eq] at h

@@ -96,7 +96,7 @@ private theorem tick_forward_queue (hv : rho.StructuralValid) {i : Nat} {v : V}
               have hh : (ShapeRole.proposer s : ShapeRole S.vote.Kind) = .poll := by
                 injection hauth with _ h
                 exact (propose_candidateRole_of_not_vote S s hs
-                  fun _ _ h => by cases h).symm.trans h
+                  fun _ h => by cases h).symm.trans h
               cases hh
             · exact False.elim (List.not_mem_nil h)
         · refine ⟨s, hs, hone, ?_⟩

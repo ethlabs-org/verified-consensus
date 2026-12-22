@@ -49,9 +49,9 @@ structure SimulatesAt (tr : GoldilocksTrace (S.params (pubOf E) hn))
       ι (i + 1) = ι i + (tickTail S rho hn v i t).length
   deliver : ∀ v i o t, rho.events[i]? = some (.deliver v o t) →
     DeliverSeq (sp := S.params (pubOf E) hn) (binding := S.vote)
-      (runProposer S rho hn) tr (digestOf S rho) (voteAuth (rho.membership v))
+      (runProposer S rho hn) tr (digestOf S rho)
       (Model.digests rho.hash o) (rho.ownKey v) t
-      (delivered (voteAuth (rho.membership v)) (Model.digests rho.hash o) (stateAt S rho hn v i) o)
+      (delivered (Model.digests rho.hash o) (stateAt S rho hn v i) o)
       (ι i) (ι (i + 1))
   restart : ∀ v i t, rho.events[i]? = some (.restart v t) →
     tr.GroupAt (runProposer S rho hn) (digestOf S rho) (rho.ownKey v) (ι i) t .restart ∧
@@ -64,7 +64,7 @@ structure SimulatesAt (tr : GoldilocksTrace (S.params (pubOf E) hn))
   block_released : ∀ y k B, y ∈ honestKeysAt S rho (tr.time k) → tr.OwnBlockAt y k B →
     rho.releases (rho.key y) (blockObj (S.params (pubOf E) hn) B) (tr.time k)
   vote_released : ∀ y k m, y ∈ honestKeysAt S rho (tr.time k) → tr.EmitAt y k m →
-    ∃ z, ReleasedFrom S rho (rho.key y) (voteObj m z) (tr.time k)
+    ReleasedFrom S rho (rho.key y) (voteObj m) (tr.time k)
   att_released : ∀ y k a, y ∈ honestKeysAt S rho (tr.time k) → tr.SignAt y k a →
     S.release (pubOf E) y (tr.time k) = true →
     ReleasedFrom S rho (rho.key y) (attObj a) (tr.time k)
@@ -75,9 +75,8 @@ structure SimulatesAt (tr : GoldilocksTrace (S.params (pubOf E) hn))
     (tr.EmitAt y k m ∨
       (tr.MsgCallAt y k m ∧
         m ∉ (tr.state y k).ac.pool m.slot ∧ m ∈ (tr.post k).ac.pool m.slot)) →
-    ∃ z, voteCheck S rho m.val (S.vote.voteRole m.slot) (encodeVote m) z = true ∧
       let envelope : (Model.protoOf (compiled (goldilocks S)) E).Object :=
-        .mk (.signed y .poll) (.data (.voteForward (tr.time k) (encodeVote m))) [voteObj m z]
+        .mk (.signed y .poll) (.data (.voteForward (tr.time k) (encodeVote m))) [voteObj m]
       ∃ i, ι i ≤ k ∧ k < ι (i + 1) ∧ rho.SendsAt (rho.key y) i (tr.time k) ∧
         envelope ∈ rho.releasesAt i ∧ ∀ j < i, envelope ∉ rho.releasesAt j
 

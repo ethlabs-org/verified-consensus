@@ -180,7 +180,7 @@ private theorem held_att_processed_before
     (hr : Growing.LocalRun proposer (digestOf e rho) (honestKeysAt rho) sg (simTrace e rho) ini)
     {y : Fin (Fintype.card V)} {a : FG.Att (Fintype.card V)}
     {o : (Model.protoOf (compiled F) E).Object}
-    (hdecode : canonEvent (receiverCodec e rho (rho.key y)) (Model.digests rho.hash o)
+    (hdecode : canonEvent e.codec (Model.digests rho.hash o)
       (wireOf e o) = some (.attestation a))
     (hown : ∀ u, rho.releases (rho.key y) o u →
       ∃ k, (simTrace e rho).ProcessAttAt y k a ∧ (simTrace e rho).time k ≤ u)
@@ -209,8 +209,8 @@ theorem signed_row_service_psync
     {g D ΔF hold : Time} (hD : 0 < D)
     (hslow : rho.log.SlowWithin rho.point D g)
     (attObj : FG.Att (Fintype.card V) → (Model.protoOf (compiled F) E).Object)
-    (hdecode : ∀ a, a.WellFormed → ∀ v,
-      canonEvent (receiverCodec e rho v) (Model.digests rho.hash (attObj a)) (wireOf e (attObj a)) =
+    (hdecode : ∀ a, a.WellFormed →
+      canonEvent e.codec (Model.digests rho.hash (attObj a)) (wireOf e (attObj a)) =
         some (.attestation a))
     (hrow : ∀ a, rho.log.slow (attObj a))
     (hrel : ∀ x i a, x ∈ honestKeysAt rho ((simTrace e rho).time i) →
@@ -267,7 +267,7 @@ theorem signed_row_service_psync
       (by beta_reduce; rw [hgc]; exact fun t hct htd => haw t (hwc.trans hct) (htd.trans hbound))
     beta_reduce at held
     rw [hgc] at held
-    obtain ⟨k, hkj, hp, ht⟩ := held_att_processed_before hr (hdecode a hwf _) (hown y a) held
+    obtain ⟨k, hkj, hp, ht⟩ := held_att_processed_before hr (hdecode a hwf) (hown y a) held
       hlt hd
     refine ⟨k, hkj, ?_, hp, ht⟩
     rcases hp with hp | ⟨B, hp, _⟩ <;> exact ⟨_, hp⟩
@@ -366,21 +366,19 @@ private theorem released_att_processAt_at (hn : 1 ≤ Fintype.card V) (hv : rho.
 omit [DecidableEq V] in
 /-- The concrete codec reads the canonical attestation object of a well-formed attestation. -/
 private theorem decode_attObj (hn : 1 ≤ Fintype.card V) (a : FG.Att (Fintype.card V))
-    (hwf : a.WellFormed) (v : V) :
+    (hwf : a.WellFormed) :
     NodeAsChainShape.canonEvent
-      (NodeAsChainShape.CanonicalTrace.receiverCodec (traceEncoding (E := E) S hn) rho v)
+      (traceEncoding (E := E) S hn).codec
       (Model.digests rho.hash (attObj a))
       (NodeAsChainShape.CanonicalTrace.wireOf (traceEncoding S hn) (attObj a)) =
         some (.attestation a) := by
-  apply traceEncoding_induction S hn (fun e _ _ => NodeAsChainShape.canonEvent
-    (NodeAsChainShape.CanonicalTrace.receiverCodec e rho v)
+  apply traceEncoding_induction S hn (fun e _ => NodeAsChainShape.canonEvent
+    e.codec
     (Model.digests rho.hash (attObj a)) (NodeAsChainShape.CanonicalTrace.wireOf e (attObj a)) =
       some (.attestation a))
   intro _ _
   rw (config := { transparency := .default }) [NodeAsChainShape.CanonicalTrace.wireOf_eq]
-  rw [NodeAsChainShape.CanonicalTrace.receiverCodec_eq,
-    NodeAsChainShape.CanonicalTrace.membershipAt_eq]
-  exact canonEvent_attObj (sp := S.params (Model.pubOf E) hn) _ _ a hwf
+  exact canonEvent_attObj (sp := S.params (Model.pubOf E) hn) _ a hwf
 
 private theorem own_att_process_by (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid)
     {y : Fin (Fintype.card V)} {a : FG.Att (Fintype.card V)} {u : Time}

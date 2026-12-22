@@ -39,7 +39,7 @@ theorem att_released_inv_at (hv : rho.ExecutionValid)
       relHead S rho v (stateAt S rho hn v j).outbox.head? := by
     intro h
     obtain ⟨q, hq, hqo⟩ := mem_relHead S rho h
-    obtain ⟨w, z, rfl⟩ := hvote q (List.mem_of_mem_head? hq)
+    obtain ⟨w, rfl⟩ := hvote q (List.mem_of_mem_head? hq)
     exact absurd (attObj_eq_pollObj S rho hqo).1 (by simp)
   have hflush : (attObj b : (Model.protoOf (compiled (goldilocks S)) E).Object) ∈
       relFlush S rho hn v (stateAt S rho hn v j) t → b ∈ (stateAt S rho hn v j).held := by
@@ -73,7 +73,7 @@ theorem att_released_inv_at (hv : rho.ExecutionValid)
         · exact List.mem_of_mem_head? h'.symm
         · exact List.mem_of_mem_tail (List.mem_of_mem_head? h'.symm)
       rw [hQ, hq] at hqQ
-      have hqQ' : Body.att (encodeAtt b) ∈ emitted (stateAt S rho hn v j).voteIO
+      have hqQ' : Body.att (encodeAtt b) ∈ emitted
           (exec (runProposer S rho hn) (digestOf S rho) (rho.ownKey v)
             (stateAt S rho hn v j).node t
             (.tick (encodeTxs (Model.mempool rho.inbox v t))

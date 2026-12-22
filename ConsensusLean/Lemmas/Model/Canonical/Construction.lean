@@ -116,17 +116,17 @@ theorem canonical_run_eager (O : OutputSchema) (F : ProtocolFamily O) (V : Type)
     (key : Fin (Fintype.card V) ≃ V) (sel : (protoOf F E).Role → Finset (Fin (Fintype.card V)))
     (hsel : (protoOf F E).SelAdmits sel)
     (submit : V → Time → List Tx) (hash : (protoOf F E).Item → Nat)
-    (proof : (protoOf F E).Role → Fin (Fintype.card V) → (protoOf F E).Body → Nat) (g : Time) :
+    (g : Time) :
     ∃ events : List (Event V (protoOf F E).Object),
       let rho := Run.mk (F := F) (E := E) faultyAt hmono horizon events key sel submit
-        (eagerRelay E faultyAt submit) hash proof
+        (eagerRelay E faultyAt submit) hash
       rho.ExecutionValid ∧ CommLog.EagerFrom rho.point rho.log g ∧ rho.Causal := by
   classical
   let base := Run.mk (F := F) (E := E) faultyAt hmono horizon [] key sel submit
-    (eagerRelay E faultyAt submit) hash proof
+    (eagerRelay E faultyAt submit) hash
   refine ⟨base.canonicalEvents g, ?_⟩
   have hb : Run.mk (F := F) (E := E) faultyAt hmono horizon (base.canonicalEvents g)
-      key sel submit (eagerRelay E faultyAt submit) hash proof =
+      key sel submit (eagerRelay E faultyAt submit) hash =
         base.withEvents (base.canonicalEvents g) := by
     rw [Run.withEvents_eq]
   simp only [hb]
@@ -143,16 +143,15 @@ theorem canonical_run_from_causal (O : OutputSchema) (F : ProtocolFamily O) (V :
     (key : Fin (Fintype.card V) ≃ V) (sel : (protoOf F E).Role → Finset (Fin (Fintype.card V)))
     (hsel : (protoOf F E).SelAdmits sel)
     (submit : V → Time → List Tx) (hash : (protoOf F E).Item → Nat)
-    (proof : (protoOf F E).Role → Fin (Fintype.card V) → (protoOf F E).Body → Nat) (g : Time) :
+    (g : Time) :
     ∃ (relay : V → Time → List Tx) (events : List (Event V (protoOf F E).Object)),
       let rho := Run.mk (F := F) (E := E) faultyAt hmono horizon events key sel submit relay hash
-        proof
       rho.ExecutionValid ∧ CommLog.EagerFrom rho.point rho.log g ∧ rho.Causal := by
   obtain ⟨events, h⟩ := canonical_run_eager O F V E faultyAt hmono horizon hh key sel hsel submit
-    hash proof g
+    hash g
   exact ⟨_, events, h⟩
 
-/-- Every PKI, admissible selection, submission function, hash, membership proofs and
+/-- Every PKI, admissible selection, submission function, hash and
 GST `g` admits a valid run whose log is eager from `g`
 (L0 `CommLog.EagerFrom`): no message is received before `g`, and from `g` on every honest send
 is received by every awake honest node. `g ≤ 0` is a synchronous run; `g` past the horizon
@@ -164,13 +163,12 @@ theorem canonical_run_from (O : OutputSchema) (F : ProtocolFamily O) (V : Type) 
     (key : Fin (Fintype.card V) ≃ V) (sel : (protoOf F E).Role → Finset (Fin (Fintype.card V)))
     (hsel : (protoOf F E).SelAdmits sel)
     (submit : V → Time → List Tx) (hash : (protoOf F E).Item → Nat)
-    (proof : (protoOf F E).Role → Fin (Fintype.card V) → (protoOf F E).Body → Nat) (g : Time) :
+    (g : Time) :
     ∃ (relay : V → Time → List Tx) (events : List (Event V (protoOf F E).Object)),
       let rho := Run.mk (F := F) (E := E) faultyAt hmono horizon events key sel submit relay hash
-        proof
       rho.ExecutionValid ∧ CommLog.EagerFrom rho.point rho.log g := by
   obtain ⟨relay, events, hv, he, -⟩ :=
-    canonical_run_from_causal O F V E faultyAt hmono horizon hh key sel hsel submit hash proof g
+    canonical_run_from_causal O F V E faultyAt hmono horizon hh key sel hsel submit hash g
   exact ⟨relay, events, hv, he⟩
 
 end Consensus.Model

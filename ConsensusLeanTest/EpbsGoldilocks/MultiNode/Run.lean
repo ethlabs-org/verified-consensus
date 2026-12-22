@@ -75,7 +75,6 @@ noncomputable def base2 : Run F2 env2 where
   submit _ _ := []
   relay _ _ := []
   hash := hash2
-  proof _ _ _ := 0
 
 theorem fin2_cases (v : V2) : v = 0 ∨ v = 1 := by revert v; decide
 

@@ -60,8 +60,8 @@ private theorem block_queuedInPool (st : State sp binding) (B : Blk sp) (h : Que
         rw [← hs.2.2.1, ← hl, hs'.2.1] at hp
         simpa only [hs.2.2.1] using hp
 
-private theorem processOne_queuedInPool io hs (st : State sp binding) o
-    (h : QueuedInPool st) : QueuedInPool (processOne io hs st o) := by
+private theorem processOne_queuedInPool hs (st : State sp binding) o
+    (h : QueuedInPool st) : QueuedInPool (processOne hs st o) := by
   rw [AsChainShape.processOne_eq]
   split
   · dsimp only
@@ -76,11 +76,10 @@ private theorem processOne_queuedInPool io hs (st : State sp binding) o
 private theorem process_queuedInPool (st : State sp binding) o hs (h : QueuedInPool st) :
     QueuedInPool (process st o hs) := by
   rw [process_eq]
-  generalize delivered st.voteIO hs st o = os
-  generalize st.voteIO = io
+  generalize delivered hs st o = os
   induction os generalizing st with
   | nil => exact h
-  | cons o os ih => exact ih _ (processOne_queuedInPool io hs st o h)
+  | cons o os ih => exact ih _ (processOne_queuedInPool hs st o h)
 
 private theorem record_queuedInPool (st : State sp binding) o hs (h : QueuedInPool st) :
     QueuedInPool (recordOwn st o hs) := by

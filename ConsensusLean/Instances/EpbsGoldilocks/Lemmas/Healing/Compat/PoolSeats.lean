@@ -240,7 +240,7 @@ theorem seated_atCut {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r
   induction i with
   | zero =>
     refine ⟨fun s hs => ?_, fun e he => ?_⟩
-    · replace hs := (r.2.membership_own_isSome v (.c1 s)).symm.trans hs
+    · replace hs := (r.2.holds_eq v (.c1 s)).symm.trans hs
       exact of_decide_eq_true hs
     · change e ∈ ([] : List _) at he
       cases he

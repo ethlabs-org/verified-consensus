@@ -458,7 +458,6 @@ noncomputable def run3 (xs : List Tx := []) : Run F3 env3 where
   submit _ _ := []
   relay _ _ := []
   hash := (hash3 xs)
-  proof _ _ _ := 0
 
 noncomputable abbrev R3 (xs : List Tx := []) : (epbsSystem ep3 V3).Run := ⟨env3, (run3 xs)⟩
 

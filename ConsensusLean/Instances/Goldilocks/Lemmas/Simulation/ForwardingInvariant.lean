@@ -74,9 +74,8 @@ private theorem canonical_recordOwn {sp : AC.ACParams}
   · exact h
 
 private theorem canonical_processOne {sp : AC.ACParams}
-    (io : VoteAuth sp.n binding)
     (st : State sp binding) o hs
-    (h : ForwardQueueCanonical st) : ForwardQueueCanonical (processOne io hs st o) := by
+    (h : ForwardQueueCanonical st) : ForwardQueueCanonical (processOne hs st o) := by
   rw [AsChainShape.processOne_eq]
   split
   · unfold relayIf
@@ -116,16 +115,16 @@ private theorem stateAt_forwardQueueCanonical {V : Type} [Fintype V] [DecidableE
     exact ih
   · apply deliver_pres S rho hn ForwardQueueCanonical (fun st t _ => canonical_poll st t)
       (fun st m cs hs h => canonical_recordOwn st _ hs h)
-    have hf : ∀ (io : VoteAuth (S.params (pubOf E) hn).n S.vote)
+    have hf : ∀
         (xs : List (Wire (Fintype.card V) S.vote)),
         ∀ st : State (S.params (pubOf E) hn) S.vote, ForwardQueueCanonical st →
-          ForwardQueueCanonical (xs.foldl (processOne io (digests rho.hash o)) st) := by
-      intro io xs
+          ForwardQueueCanonical (xs.foldl (processOne (digests rho.hash o)) st) := by
+      intro xs
       induction xs with
       | nil => exact fun _ h => h
-      | cons x xs hx => exact fun st h => hx _ (canonical_processOne io st x _ h)
+      | cons x xs hx => exact fun st h => hx _ (canonical_processOne st x _ h)
     rw [stateAt_eq] at ih
-    exact hf _ _ _ ih
+    exact hf _ _ ih
 
 /-- The selected poll discharges pending accounting into holdings and leaves an empty,
 therefore ready, block queue. The later vote suffix needs no success premise. -/
@@ -331,15 +330,15 @@ private theorem deliver_forwardInventory {V : Type} [Fintype V] {E : Env V} (S :
       List.mem_flatMap.mpr ⟨o, List.mem_append_right _ (List.mem_singleton_self o), hc⟩)
   have hcanon : ForwardQueueCanonical
       (process (shapeOf S hn nd) o (digests rho.hash o)) := by
-    have hf : ∀ (io : VoteAuth (S.params (pubOf E) hn).n S.vote)
+    have hf : ∀
         (xs : List (Wire (Fintype.card V) S.vote)),
         ∀ st : State (S.params (pubOf E) hn) S.vote, ForwardQueueCanonical st →
-          ForwardQueueCanonical (xs.foldl (processOne io (digests rho.hash o)) st) := by
-      intro io xs
+          ForwardQueueCanonical (xs.foldl (processOne (digests rho.hash o)) st) := by
+      intro xs
       induction xs with
       | nil => exact fun _ h => h
-      | cons c cs ih => exact fun st h => ih _ (canonical_processOne io st c _ h)
-    exact hf _ _ _ hc
+      | cons c cs ih => exact fun st h => ih _ (canonical_processOne st c _ h)
+    exact hf _ _ hc
   unfold Model.Run.deliver
   apply gossip_forwardInventory S rho hn
   all_goals
@@ -426,15 +425,15 @@ private theorem delivery_pending_released {V : Type} [Fintype V] [DecidableEq V]
   have hself : (shapeOf S hn nd).self = rho.ownKey v :=
     (process_self _ _ _).trans (by simpa only [stateAt_eq] using self_eq_ownKey S rho hn v i)
   have hcanon : ForwardQueueCanonical (shapeOf S hn nd) := by
-    have hf : ∀ (io : VoteAuth (S.params (pubOf E) hn).n S.vote)
+    have hf : ∀
         (xs : List (Wire (Fintype.card V) S.vote)),
         ∀ st : State (S.params (pubOf E) hn) S.vote, ForwardQueueCanonical st →
-          ForwardQueueCanonical (xs.foldl (processOne io (digests rho.hash o)) st) := by
-      intro io xs
+          ForwardQueueCanonical (xs.foldl (processOne (digests rho.hash o)) st) := by
+      intro xs
       induction xs with
       | nil => exact fun _ h => h
-      | cons a as ih => exact fun st h => ih _ (canonical_processOne io st a _ h)
-    exact hf _ _ _ (by simpa only [stateAt_eq] using stateAt_forwardQueueCanonical S rho hn v i)
+      | cons a as ih => exact fun st h => ih _ (canonical_processOne st a _ h)
+    exact hf _ _ (by simpa only [stateAt_eq] using stateAt_forwardQueueCanonical S rho hn v i)
   have hs := forwardQueueCanonical_pending (shapeOf S hn nd) hcanon
   rw [hself] at hs
   have hp := dutyStep_poll_pending S rho hn v nd t.toNat (poll_selected S rho hv v)
@@ -616,9 +615,8 @@ private theorem apply_forwards_mono {sp : AC.ACParams}
 
 /-- Recursive receipt calls retain every wrapper already queued in this event. -/
 private theorem processOne_forwards_mono {sp : AC.ACParams}
-    (io : VoteAuth sp.n binding)
     (st : State sp binding) hs o :
-    st.forwards ⊆ (processOne io hs st o).forwards := by
+    st.forwards ⊆ (processOne hs st o).forwards := by
   rw [AsChainShape.processOne_eq]
   split
   · unfold relayIf
@@ -632,26 +630,24 @@ private theorem processOne_forwards_mono {sp : AC.ACParams}
 
 /-- A wrapper queued at an intermediate receipt cut survives the remaining traversal. -/
 private theorem process_fold_forwards_mono {sp : AC.ACParams}
-    (io : VoteAuth sp.n binding)
     (hs : List (Header Info × Nat))
     (xs : List (Wire sp.n binding)) (st : State sp binding) :
-    st.forwards ⊆ (xs.foldl (processOne io hs) st).forwards := by
+    st.forwards ⊆ (xs.foldl (processOne hs) st).forwards := by
   induction xs generalizing st with
   | nil => exact List.Subset.refl _
-  | cons o os ih => exact fun q h => ih _ (processOne_forwards_mono io st hs o h)
+  | cons o os ih => exact fun q h => ih _ (processOne_forwards_mono st hs o h)
 
 /-- A successful block call in a receipt leaves its exact stamped child in the final
 queue, even when subsequent calls are refused or queue further children. -/
 private theorem processOne_acceptance_pending {sp : AC.ACParams}
-    (io : VoteAuth sp.n binding)
     (st : State sp binding) hs o (B : Blk sp)
     (tail : List (Wire sp.n binding)) (hcover : WrappersCover st)
-    (he : canonEvent sp io hs o = some (.block B))
+    (he : canonEvent sp hs o = some (.block B))
     (ha : .fg (.block B true) ∈ (Node.onBlock st.self st.node st.now B).2) :
     ∃ p : Option (Wire sp.n binding), (st.now, p.toList ++ [blockObj sp B]) ∈
-      (tail.foldl (processOne io hs) (processOne io hs st o)).forwards := by
+      (tail.foldl (processOne hs) (processOne hs st o)).forwards := by
   obtain ⟨p, hp⟩ := onBlock_queues_acceptance st B hcover ha
-  refine ⟨p, process_fold_forwards_mono io hs tail _ ?_⟩
+  refine ⟨p, process_fold_forwards_mono hs tail _ ?_⟩
   have hm : (st.now, p.toList ++ [blockObj sp B]) ∈
       (apply st none (Node.onBlock st.self st.node st.now B)).forwards := by
     rw [hp]
@@ -664,23 +660,23 @@ private theorem processOne_acceptance_pending {sp : AC.ACParams}
 stamped child in its final queue. Coverage is threaded through actual intermediate states. -/
 theorem deliverRecs_acceptance_pending {sp : AC.ACParams}
     (proposer : Nat → Fin sp.n)
-    (dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n)) (io : VoteAuth sp.n binding)
+    (dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n))
     (hs : List (Header Info × Nat))
     (event : Nat) (xs : List (Wire sp.n binding)) (st : State sp binding) (sub : Nat)
     (hcover : WrappersCover st) (r : CutRec sp) (B : Blk sp)
-    (hr : r ∈ deliverRecs io proposer dg hs st.self st.now event xs st.node sub)
+    (hr : r ∈ deliverRecs proposer dg hs st.self st.now event xs st.node sub)
     (hb : r.label = .fg (.block B true)) :
     ∃ p : Option (Wire sp.n binding), (st.now, p.toList ++ [blockObj sp B]) ∈
-      (xs.foldl (processOne io hs) st).forwards := by
+      (xs.foldl (processOne hs) st).forwards := by
   induction xs generalizing st sub with
   | nil => simp only [deliverRecs_nil, List.not_mem_nil] at hr
   | cons o os ih =>
-    cases he : canonEvent sp io hs o with
+    cases he : canonEvent sp hs o with
     | none =>
-      rw [deliverRecs_cons_none _ _ _ _ _ _ _ _ _ _ _ he] at hr
+      rw [deliverRecs_cons_none _ _ _ _ _ _ _ _ _ _ he] at hr
       simpa only [List.foldl_cons, AsChainShape.processOne_eq, he] using ih st (sub + 1) hcover hr
     | some e =>
-      rw [deliverRecs_cons_some _ _ _ _ _ _ _ _ _ _ _ _ he] at hr
+      rw [deliverRecs_cons_some _ _ _ _ _ _ _ _ _ _ _ he] at hr
       rcases List.mem_append.mp hr with hr | hr
       · obtain ⟨k, hk, hkr⟩ := List.getElem_of_mem hr
         have hl := (getElem_groupRecs proposer dg st.self st.node st.now
@@ -688,14 +684,14 @@ theorem deliverRecs_acceptance_pending {sp : AC.ACParams}
         have ha : .fg (.block B true) ∈ (Node.exec proposer dg st.self st.node st.now e).2 := by
           rw [hkr, hb] at hl
           exact hl.symm ▸ List.getElem_mem _
-        rcases canonEvent_cases io hs o with hn | ⟨C, hc⟩ | ⟨m, hm⟩ | ⟨a, ha'⟩
+        rcases canonEvent_cases hs o with hn | ⟨C, hc⟩ | ⟨m, hm⟩ | ⟨a, ha'⟩
         · rw [hn] at he; cases he
         · have ee := Option.some.inj (he.symm.trans hc)
           subst e
           have hBC : B = C := by
             exact Node.mem_onBlock_block st.self st.node st.now C ha
           subst C
-          exact processOne_acceptance_pending io st hs o B os hcover hc ha
+          exact processOne_acceptance_pending st hs o B os hcover hc ha
         · have ee := Option.some.inj (he.symm.trans hm)
           subst e
           have hx := Compose.event_of_mem_exec (A := goldilocksNode sp) proposer dg
@@ -704,9 +700,9 @@ theorem deliverRecs_acceptance_pending {sp : AC.ACParams}
         · have ee := Option.some.inj (he.symm.trans ha')
           subst e
           simp [Node.exec, Node.onAttestation] at ha
-      · have hc := wrappersCover_processOne io st o hs hcover
-        have hh : r ∈ deliverRecs io proposer dg hs (processOne io hs st o).self
-            (processOne io hs st o).now event os (processOne io hs st o).node (sub + 1) := by
+      · have hc := wrappersCover_processOne st o hs hcover
+        have hh : r ∈ deliverRecs proposer dg hs (processOne hs st o).self
+            (processOne hs st o).now event os (processOne hs st o).node (sub + 1) := by
           simpa only [processOne_self, processOne_now, processOne_node proposer dg, he] using hr
         simpa only [List.foldl_cons, processOne_now] using ih _ (sub + 1) hc hh
 

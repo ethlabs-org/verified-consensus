@@ -28,7 +28,7 @@ noncomputable def deliveryPost (e : Encoding F E p hN hn A)
     (o : (Model.protoOf (compiled F) E).Object) : NodeState A :=
   let st := stateAt e rho v i
   let hs := Model.digests rho.hash o
-  let C := receiverCodec e rho v
+  let C := e.codec
   (delivered C e.adapter hs st (wireOf e o)).foldl
     (fun s w => ((canonEvent C hs w).map
       (fun ev => (exec (runProposer rho hn) (digestOf e rho) (rho.ownKey v) s t ev).1)).getD s)
@@ -39,7 +39,7 @@ theorem deliveryPost_eq (v : V) (t : Time) (i : Nat)
     (o : (Model.protoOf (compiled F) E).Object) : deliveryPost e rho v t i o =
     let st := stateAt e rho v i
     let hs := Model.digests rho.hash o
-    let C := receiverCodec e rho v
+    let C := e.codec
     (delivered C e.adapter hs st (wireOf e o)).foldl
       (fun s w => ((canonEvent C hs w).map
         (fun ev => (exec (runProposer rho hn) (digestOf e rho) (rho.ownKey v) s t ev).1)).getD s)
@@ -169,10 +169,9 @@ structure Encoding.Lawful (e : Encoding F E p hN hn A) (due : e.State hn → Boo
 omit [DecidableEq V] in
 private theorem cast_init {s q : ChainShape (Model.pubOf E) O.Id I} (h : s = q)
     (k : Fin (Fintype.card V))
-    (m : Model.Membership (Fintype.card V) (compile s).Role (compile s).Body) :
+    (m : (compile s).Role → Bool) :
     cast (congrArg (fun x => x.State) h) (s.init k m) =
-      q.init k (cast (congrArg (fun x => Model.Membership (Fintype.card V) (compile x).Role
-        (compile x).Body) h) m) := by
+      q.init k (cast (congrArg (fun x => (compile x).Role → Bool) h) m) := by
   cases h
   rfl
 
@@ -181,12 +180,12 @@ private theorem stateAt_zero (v : V) :
   rw [stateAt_eq, initial_eq]
   have hk : rho.key (rho.ownKey v) = v := rho.key.apply_symm_apply v
   simp only [Model.Run.stateBefore, List.take_zero, List.foldl_nil, Model.Run.initWorld,
-    membershipAt_eq, hk]
+    rolesAt_eq, hk]
   change e.adapter.node ((cast (congrArg (fun q : ChainShape (Model.pubOf E) O.Id I => q.State)
     e.shape_eq)
-    ((F (Model.pubOf E)).init (rho.ownKey v) (rho.membership v))) hn) = _
+    ((F (Model.pubOf E)).init (rho.ownKey v) (rho.holds v))) hn) = _
   exact congrArg (fun st : ∀ h, e.State h => e.adapter.node (st hn))
-    (cast_init e.shape_eq (rho.ownKey v) (rho.membership v))
+    (cast_init e.shape_eq (rho.ownKey v) (rho.holds v))
 
 omit [DecidableEq V] in
 private theorem cast_restore {s s' : ChainShape (Model.pubOf E) O.Id I} (h : s = s')
@@ -389,14 +388,14 @@ theorem stateAgreement_all {due : e.State hn → Bool} (laws : e.Lawful due)
         rw [deliveryPost_eq]
         apply Eq.symm
         simpa only [ite_true] using
-          replay_deliver (receiverCodec e rho v) (runProposer rho hn) (digestOf e rho)
+          replay_deliver e.codec (runProposer rho hn) (digestOf e rho)
             (Model.digests rho.hash o)
             (rho.ownKey v) (rho.ownKey v) t j _ _ _ 0 (fun _ => rfl)
       · have hk : rho.ownKey w ≠ rho.ownKey v := fun h => heq (rho.key.symm.injective h)
         rw [stateAt_other v he heq]
         apply Eq.symm
         simpa only [ite_eq_right hk] using
-          replay_deliver (receiverCodec e rho w) (runProposer rho hn) (digestOf e rho)
+          replay_deliver e.codec (runProposer rho hn) (digestOf e rho)
             (Model.digests rho.hash o)
             (rho.ownKey v) (rho.ownKey w) t j _ _ _ 0 (fun h => (hk h.symm).elim)
 

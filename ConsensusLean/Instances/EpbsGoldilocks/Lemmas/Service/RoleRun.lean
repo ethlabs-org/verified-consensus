@@ -231,8 +231,8 @@ theorem roles_atCut (r : (epbsSystem ep V).Run) (y : V) (k : Nat) :
     ⟨congrArg Prod.fst h, congrArg Prod.snd h⟩
   induction k generalizing y with
   | zero =>
-    exact Prod.ext (funext fun s => r.2.membership_own_isSome y (.c1 s))
-      (funext fun s => r.2.membership_own_isSome y (.ptc s))
+    exact Prod.ext (funext fun s => r.2.holds_eq y (.c1 s))
+      (funext fun s => r.2.holds_eq y (.ptc s))
   | succ k ih =>
     unfold Reads.atCut at ih ⊢
     cases he : r.2.events[k]? with

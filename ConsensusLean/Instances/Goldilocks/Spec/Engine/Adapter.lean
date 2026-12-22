@@ -220,7 +220,7 @@ noncomputable def chainTo {Payload : Type} (header : NodeBlock P Payload → Hea
 
 /-- Shape operations with a fixed wire type and an explicit state type. -/
 structure Ops (n : Nat) (K I B O State : Type) where
-  init : Fin n → Model.Membership n (ShapeRole K) B → State
+  init : Fin n → (ShapeRole K → Bool) → State
   clock : State → Time → State
   propose : State → Slot → State × Option (ParentRef × I × List (ShapeObj n K I B))
   pollPropose : State → Time → State × Option (ParentRef × Nat × I × List (ShapeObj n K I B))

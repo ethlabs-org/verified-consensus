@@ -117,8 +117,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   list, and the other shape handlers likewise compile to zero-or-one lists. No network or realizability premise
   depends on it, and delivery clocks need no change: `lastClock_deliver` and `now_eq_lastClock` establish the
   receipt time from event order.
-- **Own membership is known at `init` only.** `Protocol.init` and `ChainShape.init` receive the node's own role
-  membership and the check of others' proofs. `Protocol.restart` receives only the own key, the state before the
+- **Own membership is known at `init` only.** `Protocol.init` and `ChainShape.init` receive the roles that the
+  node holds. `Protocol.restart` receives only the own key, the state before the
   restart and the restart time; it returns the new state, and a restart keeps only what this function carries over.
   A chain shape writes it as `restore` of what `durable` kept. The selection is fixed before execution, so the
   membership given at `init` is the membership at every later restart: a protocol that needs it then carries it over.
@@ -726,11 +726,11 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   both the duty's role and the candidate's role (`Run.signedCandidate`). Goldilocks's `pollRole`
   gives a decodable head vote of slot `s` the role `voteRole s` (`.duty s .vote` for a committee, `.poll` for `stock`)
   and every other polled body `.poll`. Reasons: this is the per-candidate historical role, so
-  a vote's signature binds its slot's committee whatever its release time, and a node accepts a vote only with
-  the proof that its signer, faulty or not, is selected for the role it claims (`Run.membership`); poll scheduling
+  a vote's signature binds its slot's committee whatever its release time, and a node accepts a vote only if
+  its signer, faulty or not, is selected for the role it signs in (`Run.accepts`); poll scheduling
   and release order stay those of the population binding. Restricting these roles to duty roles was rejected:
-  the population vote role is `.poll`, which is not of the form `.duty s k`, and the membership proof already ties the vote's
-  claimed role to its signer's selection.
+  the population vote role is `.poll`, which is not of the form `.duty s k`, and the check on arrival already ties the vote's
+  role to its signer's selection.
 - **The `mayVote` gate.** `ACState.mayVote s` is the node's own permission to vote in slot `s`. For a committee
   binding, `installVote` sets it at `init` from the actual own-role membership the engine passes
   (`mayVote s = p (voteRole s)`), and it is kept across restarts (§"Correctness and the review statements");

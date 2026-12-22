@@ -81,7 +81,6 @@ noncomputable def runW : Run FW envW where
   submit _ _ := []
   relay _ _ := []
   hash := hashW
-  proof _ _ _ := 0
 
 noncomputable abbrev RW : (epbsSystem epW VW).Run := ⟨envW, runW⟩
 

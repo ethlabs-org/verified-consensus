@@ -165,11 +165,9 @@ theorem refuted_of_empty (F : ChainShapeFamily schema Unit)
     ¬ ShapeClaimsOnAt F testK (Fin 1) (fun p => p.ConstantFaults) := by
   intro hc
   obtain ⟨relay, es, valid, -⟩ := Model.canonical_run_from schema (compiled F) (Fin 1) env
-    (fun _ => ∅) monotone_const 3 (by decide) (pkiFin 1) sel hsel (fun _ _ => []) goodHash
-    (fun _ _ _ => 0) 0
+    (fun _ => ∅) monotone_const 3 (by decide) (pkiFin 1) sel hsel (fun _ _ => []) goodHash 0
   let r : Model.Run (compiled F) env :=
     Model.Run.mk (fun _ => ∅) monotone_const 3 es (pkiFin 1) sel (fun _ _ => []) relay goodHash
-      (fun _ _ _ => 0)
   -- With one always-awake validator every receiver is the sender, which holds its own send
   -- from the send time on: `PSync 0` at `Δ = 1` (deadline `max a 0 + Δ − 1 ≥ a`) needs no
   -- network service (and no eager log, which would need `Δ > 1`).
@@ -259,10 +257,10 @@ theorem fabricated :
   obtain ⟨relay, es, valid, -⟩ := Model.canonical_run_from schema
     (compiled (family false false true)) (Fin 1) env (fun _ => ∅) monotone_const
     0 le_rfl (pkiFin 1) testSel
-    (testSel_admits _ _ _) (fun _ _ => []) goodHash (fun _ _ _ => 0) 0
+    (testSel_admits _ _ _) (fun _ _ => []) goodHash 0
   let r : Model.Run (compiled (family false false true)) env :=
     Model.Run.mk (fun _ => ∅) monotone_const 0 es (pkiFin 1) testSel
-      (fun _ _ => []) relay goodHash (fun _ _ _ => 0)
+      (fun _ _ => []) relay goodHash
   have hv := hc.outputValid ⟨env, r⟩ valid (fun _ => rfl) .available () rfl 0
     0 (Nat.zero_le _) (by simp [EnvPoint.HonestAt, r, Model.Run.point])
   obtain ⟨_, _, _, _, hmem⟩ := hv.2.2 fab (List.mem_singleton_self _)

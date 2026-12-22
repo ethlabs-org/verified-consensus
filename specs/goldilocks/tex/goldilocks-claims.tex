@@ -263,7 +263,8 @@ at $t_s+\Delta$, the latest time of the slot-$s$ vote, votes in slot~$s$.  The p
 (goldilocks-spec \S Schedule) allows any committees of one common size,
 given by a public binding: the size and the binding are public, not every
 membership (a node learns another validator's membership only from its
-verified vote); for those, the claims that count against the committee or rely on
+vote that passed the wire check); for those, the claims that count against
+the committee or rely on
 every honest voter voting (for example A0.4 (e) through $e<n/2$, and the
 casts dichotomy of A1.9) are not claimed here, and committee-native forms
 are separate statements.  The certified endpoint (\S\ref{sec:obligations},

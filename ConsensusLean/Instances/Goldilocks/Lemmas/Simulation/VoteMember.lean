@@ -30,37 +30,36 @@ variable {sp : ACParams} {p : Nat → Bool}
 /-- The node's permission is `p`, and every queued vote is an own vote of a slot `p` admits. -/
 def VoteMember (p : Nat → Bool) (st : State sp binding) : Prop :=
   st.node.ac.mayVote = p ∧
-    ∀ m z, .vote (encodeVote m) z ∈ st.outbox → m.val = st.self ∧ p m.slot = true
+    ∀ m, .vote (encodeVote m) ∈ st.outbox → m.val = st.self ∧ p m.slot = true
 
 /-- `VoteMember p st`: the node's permission is `p`, and every queued vote is an own vote of a
 slot `p` admits. -/
 theorem VoteMember_iff (st : State sp binding) :
     VoteMember p st ↔ st.node.ac.mayVote = p ∧
-      ∀ m z, .vote (encodeVote m) z ∈ st.outbox → m.val = st.self ∧ p m.slot = true := by
+      ∀ m, .vote (encodeVote m) ∈ st.outbox → m.val = st.self ∧ p m.slot = true := by
   rfl
 
-private theorem emitted_voteMember (io : VoteAuth sp.n binding) (self : Fin sp.n)
+private theorem emitted_voteMember (self : Fin sp.n)
     (cs : List (Cut (goldilocksNode sp)))
     (h : ∀ ℓ, Cut.ac ℓ ∈ cs → ∀ e ∈ ℓ.emits, e.msg.val = self ∧ p e.msg.slot = true) :
-    ∀ m z, .vote (encodeVote m) z ∈ emitted io cs → m.val = self ∧ p m.slot = true := by
-  intro m z hm
+    ∀ m, .vote (encodeVote m) ∈ emitted cs → m.val = self ∧ p m.slot = true := by
+  intro m hm
   obtain ⟨c, hc, hm⟩ := List.mem_flatMap.mp hm
   cases c with
   | fg c => cases hm
   | ac ℓ =>
-    obtain ⟨e, he, hbody⟩ := List.mem_filterMap.mp hm
-    obtain ⟨token, _, heq⟩ := Option.map_eq_some_iff.mp hbody
-    have heq' := congrArg (decodeVote sp.n) (Body.vote.inj heq).1
+    obtain ⟨e, he, heq⟩ := List.mem_map.mp hm
+    have heq' := congrArg (decodeVote sp.n) (Body.vote.inj heq)
     simp only [decodeVote_encodeVote, Option.some.injEq] at heq'
     subst m
     exact h ℓ hc e he
 
 private theorem apply_voteMember (st : State sp binding) origin r (h : VoteMember p st)
     (hac : r.1.ac.mayVote = p)
-    (he : ∀ m z, .vote (encodeVote m) z ∈ emitted st.voteIO r.2 →
+    (he : ∀ m, .vote (encodeVote m) ∈ emitted r.2 →
       m.val = st.self ∧ p m.slot = true) :
     VoteMember p (apply st origin r) :=
-  ⟨hac, fun m z hm => (List.mem_append.mp hm).elim (h.2 m z) (he m z)⟩
+  ⟨hac, fun m hm => (List.mem_append.mp hm).elim (h.2 m) (he m)⟩
 
 private theorem acCall_voteMember (st : State sp binding) origin
     (c : (goldilocksNode sp).Call) (h : VoteMember p st) :
@@ -68,7 +67,7 @@ private theorem acCall_voteMember (st : State sp binding) origin
       [(Node.acCall st.self st.node st.now c).2])) :=
   apply_voteMember st origin _ h
     ((AC.step_mayVote st.self st.node.ac (frame st.node) st.now c).trans h.1)
-    (emitted_voteMember st.voteIO st.self _ fun ℓ hℓ e he => by
+    (emitted_voteMember st.self _ fun ℓ hℓ e he => by
       have hℓ := Cut.ac.inj (List.mem_singleton.mp hℓ)
       subst ℓ
       refine ⟨emits_val st.self st.node.ac (frame st.node) st.now c e he, ?_⟩
@@ -87,12 +86,12 @@ private theorem block_voteMember (st : State sp binding) (B : Blk sp) (h : VoteM
     VoteMember p (apply st none (Node.onBlock st.self st.node st.now B)) := by
   unfold Node.onBlock
   split_ifs
-  · exact apply_voteMember st none _ h h.1 (fun _ _ hm => absurd hm (by simp [emitted]))
+  · exact apply_voteMember st none _ h h.1 (fun _ hm => absurd hm (by simp [emitted]))
   · split
-    · exact apply_voteMember st none _ h h.1 (fun _ _ hm => absurd hm (by simp [emitted]))
+    · exact apply_voteMember st none _ h h.1 (fun _ hm => absurd hm (by simp [emitted]))
     · exact apply_voteMember st none _ h
         ((AC.step_mayVote st.self st.node.ac _ st.now (.block B)).trans h.1)
-        (emitted_voteMember st.voteIO st.self _ fun ℓ hℓ e he => by
+        (emitted_voteMember st.self _ fun ℓ hℓ e he => by
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hℓ
           rcases hℓ with hℓ | hℓ
           · cases hℓ
@@ -102,8 +101,8 @@ private theorem block_voteMember (st : State sp binding) (B : Blk sp) (h : VoteM
             rw [← h.1]
             exact AC.emits_mayVote _ _ _ _ _ e he)
 
-private theorem processOne_voteMember io hs (st : State sp binding) o (h : VoteMember p st) :
-    VoteMember p (processOne io hs st o) := by
+private theorem processOne_voteMember hs (st : State sp binding) o (h : VoteMember p st) :
+    VoteMember p (processOne hs st o) := by
   classical
   rw [AsChainShape.processOne_eq]
   split
@@ -119,11 +118,10 @@ private theorem processOne_voteMember io hs (st : State sp binding) o (h : VoteM
 theorem process_voteMember (st : State sp binding) o hs (h : VoteMember p st) :
     VoteMember p (process st o hs) := by
   rw [process_eq]
-  generalize st.voteIO = io
-  generalize delivered io hs st o = os
+  generalize delivered hs st o = os
   induction os generalizing st with
   | nil => exact h
-  | cons o os ih => exact ih _ (processOne_voteMember io hs st o h)
+  | cons o os ih => exact ih _ (processOne_voteMember hs st o h)
 
 private theorem record_voteMember (st : State sp binding) o hs (h : VoteMember p st) :
     VoteMember p (recordOwn st o hs) := by
@@ -146,9 +144,9 @@ theorem fgUpdate_voteMember {release : Fin sp.n → Time → Bool} (st : State s
   · split
     · exact ⟨hac, h.2⟩
     · split
-      · refine ⟨hac, fun m z hm => ?_⟩
+      · refine ⟨hac, fun m hm => ?_⟩
         rcases List.mem_append.mp hm with hm | hm
-        · exact h.2 m z hm
+        · exact h.2 m hm
         · cases List.mem_singleton.mp hm
       · exact ⟨hac, h.2⟩
 
@@ -166,27 +164,27 @@ private theorem poll_voteMember {release : Fin sp.n → Time → Bool} (st : Sta
   split
   · exact hi
   · rename_i b rest he
-    exact ⟨hi.1, fun m z hm => hi.2 m z (by rw [he]; exact List.mem_cons_of_mem _ hm)⟩
+    exact ⟨hi.1, fun m hm => hi.2 m (by rw [he]; exact List.mem_cons_of_mem _ hm)⟩
 
 private theorem propose_voteMember (st : State sp binding) (s : Slot) (h : VoteMember p st) :
     VoteMember p (propose st s).1 := by
   obtain ⟨ho, hs, -⟩ := propose_keeps' st s
-  refine ⟨?_, fun m z hm => ?_⟩
+  refine ⟨?_, fun m hm => ?_⟩
   · rw [propose_eq]
     dsimp only
     split <;>
       exact (AC.step_mayVote st.self st.node.ac (frame st.node) st.now .proposal).trans h.1
   · rw [ho] at hm
     rw [hs]
-    exact h.2 m z hm
+    exact h.2 m hm
 
 private theorem restore_voteMember (k : Fin sp.n) (d : State sp binding) (t : Time)
     (hk : d.self = k) (h : VoteMember p d) : VoteMember p (restore k d t) := by
   rw [restore_eq]
   exact apply_voteMember { d with self := k, now := t } none _
-    ⟨h.1, fun m z hm => ⟨(h.2 m z hm).1.trans hk, (h.2 m z hm).2⟩⟩
+    ⟨h.1, fun m hm => ⟨(h.2 m hm).1.trans hk, (h.2 m hm).2⟩⟩
     ((AC.step_mayVote k d.node.ac (frame d.node) t .restart).trans h.1)
-    (emitted_voteMember d.voteIO k _ fun ℓ hℓ e he => by
+    (emitted_voteMember k _ fun ℓ hℓ e he => by
       have hℓ := Cut.ac.inj (List.mem_singleton.mp hℓ)
       subst ℓ
       refine ⟨emits_val k d.node.ac (frame d.node) t .restart e he, ?_⟩
@@ -264,7 +262,7 @@ theorem stateAt_voteMember (hv : rho.StructuralValid) (v : V) :
     (fun i t _ h => ?_) (fun i o t _ h => ?_)
     fun i t _ h => restore_voteMember _ _ t (self_eq_ownKey S rho hn v i) h
   · rw [stateAt_zero]
-    refine ⟨funext fun s => ?_, fun _ _ h => absurd h List.not_mem_nil⟩
+    refine ⟨funext fun s => ?_, fun _ h => absurd h List.not_mem_nil⟩
     change (S.vote.installVote _ _).mayVote s = _
     cases hp : S.vote.participationKind with
     | none =>
@@ -273,7 +271,7 @@ theorem stateAt_voteMember (hv : rho.StructuralValid) (v : V) :
       simp only [VoteBinding.installVote, hp]
       exact (decide_eq_true (poll_selected S rho hv v)).symm
     | some k =>
-      exact (S.vote.installVote_mayVote (by simp [hp]) _ _ s).trans (rho.membership_own_isSome v _)
+      exact (S.vote.installVote_mayVote (by simp [hp]) _ _ s).trans (rho.holds_eq v _)
   · rw [stateAt_eq] at h
     exact tick_pres S rho hn (VoteMember _) (fun st o hs => record_voteMember st o hs)
       (fun st s => propose_voteMember st s) (fun st => tick_voteMember st)
@@ -292,11 +290,11 @@ theorem stateAt_mayVote (hv : rho.StructuralValid) (v : V) (i : Nat) :
 selects the receiving node. -/
 theorem delivery_outbox_vote_member (hv : rho.StructuralValid) {v : V}
     (_hv' : v ∉ rho.faultyAt 0) (i : Nat)
-    (o : (Model.protoOf (compiled (goldilocks S)) E).Object) (m : Vote (Fintype.card V)) {z : Nat}
-    (hm : Body.vote (encodeVote m) z ∈
+    (o : (Model.protoOf (compiled (goldilocks S)) E).Object) (m : Vote (Fintype.card V))
+    (hm : Body.vote (encodeVote m) ∈
       (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).outbox) :
     m.val = rho.ownKey v ∧ rho.ownKey v ∈ rho.sel (S.vote.voteRole m.slot) :=
-  have h := (process_voteMember _ o _ (stateAt_voteMember S rho hn hv v i)).2 m z hm
+  have h := (process_voteMember _ o _ (stateAt_voteMember S rho hn hv v i)).2 m hm
   ⟨h.1.trans ((process_self _ _ _).trans (self_eq_ownKey S rho hn v i)), of_decide_eq_true h.2⟩
 
 end MemberVotesEngine

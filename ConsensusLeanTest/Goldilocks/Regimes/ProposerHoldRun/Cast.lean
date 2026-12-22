@@ -57,9 +57,8 @@ theorem twinBlk_obj :
       (twinBlk S) = twin S := by
   rw [blockObj_eq, twinBlk_header]; rfl
 
-theorem canon_twin (io : VoteAuth (Fintype.card (Fin 5)) stock) :
+theorem canon_twin :
     canonEvent (({ S with vote := AsChainShape.stock } : Setup).params (pubOf env) one_le_card)
-      io
       (Model.digests (rhoc S).hash (twin S)) (twin S) = some (.block (twinBlk S)) := by
   have h := decodeBlock_blockObj (binding := stock) [(hdr, 0)] (twinBlk S)
     (by simp [twinBlk, blockOf_eq, hdr, parentRoot_eq])
@@ -73,7 +72,7 @@ theorem canon_twin (io : VoteAuth (Fintype.card (Fin 5)) stock) :
   rw [twinBlk_obj] at h
   let sp := ({ S with vote := stock } : Setup).params (pubOf env) one_le_card
   exact (canonEvent_eq (sp := sp) (binding := stock)
-    io (Model.digests (rhoc S).hash (twin S)) (twin S)).trans (by rw [twin_digests, h])
+    (Model.digests (rhoc S).hash (twin S)) (twin S)).trans (by rw [twin_digests, h])
 
 theorem twinBlk_parent :
     (twinBlk S).parent = some
@@ -466,13 +465,13 @@ theorem accept_vote [S.Stock] {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) 
 /-- A delivery of one object is its event's group, or nothing (no event, or no cut). -/
 theorem deliverSeq_single {sp : AC.ACParams}
     {proposer : Nat → Fin sp.n} {tr : GoldilocksTrace sp}
-    {dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n)} {io : VoteAuth sp.n stock}
+    {dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n)}
     {hs : List (Header Info × Nat)}
     {y : Fin sp.n} {t : Time} {o : Wire sp.n} {j j' : Nat}
-    (h : DeliverSeq proposer tr dg io hs y t [o] j j') :
-    (∃ e, canonEvent sp io hs o = some e ∧ tr.GroupAt proposer dg y j t e) ∨
-      canonEvent sp io hs o = none ∨
-      ∃ e, canonEvent sp io hs o = some e ∧
+    (h : DeliverSeq proposer tr dg hs y t [o] j j') :
+    (∃ e, canonEvent sp hs o = some e ∧ tr.GroupAt proposer dg y j t e) ∨
+      canonEvent sp hs o = none ∨
+      ∃ e, canonEvent sp hs o = some e ∧
         (Node.exec proposer dg y (tr.state y j) t e).2 = [] := by
   cases h with
   | event e hce hg _ => exact Or.inl ⟨e, hce, hg⟩
@@ -487,13 +486,11 @@ theorem twin_vote [S.Stock] {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) :
     (rhoc_valid (S := S))).deliver
     _ i _ _ hi
   rw [simTraceAt_eq] at hd
-  let io : VoteAuth (Fintype.card (Fin 5)) stock :=
-    voteAuth ((rhoc S).membership ((rhoc S).key y))
-  have htwin : delivered io (Model.digests (rhoc S).hash (twin S))
+  have htwin : delivered (Model.digests (rhoc S).hash (twin S))
       (stateAt { S with vote := stock } (rhoc S) one_le_card ((rhoc S).key y) i) (twin S) =
-      [twin S] := delivered_of_carried_eq_nil _ _ _ rfl
+      [twin S] := delivered_of_carried_eq_nil _ _ rfl
   rw [htwin, ownKey_key { S with vote := stock } (rhoc S)] at hd
-  have hc := canon_twin (S := S) io
+  have hc := canon_twin (S := S)
   rcases deliverSeq_single hd with ⟨e, hce, hg⟩ | hce | ⟨e, hce, hz⟩
   · obtain rfl := Option.some.inj (hce.symm.trans hc)
     obtain ⟨k, X, hacc, hX, hk⟩ := group_accept hy hg

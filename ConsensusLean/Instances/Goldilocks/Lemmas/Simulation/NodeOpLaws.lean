@@ -154,25 +154,6 @@ private theorem cast_pollPropose_candidates {s q : ChainShape (pubOf E) O.Id I} 
   rw [show (s.pollPropose st.1 t).2 = none from hnone]
   rfl
 
-/-- The receiver's vote authentication `io` held by the envelope: `init` stores it, every local
-operation keeps it, and processing decodes messages with it. -/
-structure Encoding.IOLaws (e : Encoding F E p hN hn A)
-    (io : e.State hn → e.Auth) :
-    Prop where
-  init_io : ∀ k m, io ((e.ops hn).init k m) = e.auth m
-  setNode_io : ∀ st n, io (e.adapter.setNode st n) = io st
-  setDue_io : ∀ st b, io (e.adapter.setDue st b) = io st
-  applyCuts_io : ∀ st w cuts, io (e.adapter.applyCuts st w cuts) = io st
-  relayIf_io : ∀ st c [Decidable c] o, io (e.adapter.relayIf st c o) = io st
-  attest_io : ∀ st n a, io (e.adapter.attest st n a) = io st
-  wake_io : ∀ st k t, io (e.adapter.wake st k t) = io st
-  clock_io : ∀ st t, io ((e.ops hn).clock st t) = io st
-  pollBatch_io : ∀ st t, io ((e.ops hn).pollBatch st t).1 = io st
-  pollPropose_io : ∀ st t, io ((e.ops hn).pollPropose st t).1 = io st
-  recordOwn_io : ∀ st o hs, io ((e.ops hn).recordOwn st o hs) = io st
-  process_eq : ∀ st, (e.ops hn).process st =
-    NodeAsChainShape.process { e.codec with message := e.decodeMessage (io st) } e.adapter st
-
 /-- The local equations used to derive the replay laws. They describe only the adapter's
 observations, not the layout or contents of publication queues. -/
 structure Encoding.OpLaws (e : Encoding F E p hN hn A) (due : e.State hn → Bool) : Prop where
@@ -194,7 +175,7 @@ structure Encoding.OpLaws (e : Encoding F E p hN hn A) (due : e.State hn → Boo
     d.self r = k ∧ d.now r = t
   init_obs : ∀ k m, let r := (e.ops hn).init k m
     e.adapter.self r = k ∧ due r = false
-  voteIO : ∃ io, e.IOLaws io
+  process_eq : (e.ops hn).process = NodeAsChainShape.process e.codec e.adapter
   clock_obs : ∀ st t, let d := e.adapter; let r := (e.ops hn).clock st t
     d.node r = d.node st ∧ d.self r = d.self st ∧ d.now r = t ∧ due r = due st
   propose_eq : (e.ops hn).propose = NodeAsChainShape.propose e.codec e.adapter
@@ -535,8 +516,7 @@ theorem process_pres (L : e.OpLaws due) (st : e.State hn)
     e.adapter.self r = e.adapter.self st ∧ e.adapter.now r = e.adapter.now st ∧
       due r = due st := by
   dsimp only
-  obtain ⟨io, hio⟩ := L.voteIO
-  rw [hio.process_eq]
+  rw [L.process_eq]
   exact (process_fold_obs L (fun _ => e.adapter.self st) (fun _ _ _ _ _ => 0) _
     hs (delivered _ e.adapter hs st o) st).2
 
@@ -698,10 +678,9 @@ private theorem deliver_obs (L : e.OpLaws due) (rho : Model.Run (compiled F) E)
 
 private theorem cast_init {s q : ChainShape (pubOf E) O.Id I} (h : s = q)
     (k : Fin (Fintype.card V))
-    (m : Model.Membership (Fintype.card V) (compile s).Role (compile s).Body) :
+    (m : (compile s).Role → Bool) :
     cast (congrArg (fun x => x.State) h) (s.init k m) =
-      q.init k (cast (congrArg (fun x => Model.Membership (Fintype.card V) (compile x).Role
-        (compile x).Body) h) m) := by
+      q.init k (cast (congrArg (fun x => (compile x).Role → Bool) h) m) := by
   cases h
   rfl
 
@@ -712,16 +691,16 @@ private theorem cast_restore {s q : ChainShape (pubOf E) O.Id I} (h : s = q)
   cases h
   rfl
 
-/-- The initial envelope uses the node's own membership proofs and checks. -/
+/-- The initial envelope uses the roles that the node holds. -/
 theorem envelope_init (rho : Model.Run (compiled F) E) (v : V) :
     envelope e (rho.initWorld v) =
-      (e.ops hn).init (rho.ownKey v) (membershipAt e rho v) := by
+      (e.ops hn).init (rho.ownKey v) (rolesAt e rho v) := by
   rw [envelope_eq]
   change (cast (congrArg (fun x : ChainShape (pubOf E) O.Id I => x.State) e.shape_eq)
-    ((F (pubOf E)).init (rho.ownKey v) (rho.membership v))) hn = _
-  rw [membershipAt_eq]
+    ((F (pubOf E)).init (rho.ownKey v) (rho.holds v))) hn = _
+  rw [rolesAt_eq]
   exact congrArg (fun st : ∀ h, e.State h => st hn)
-    (cast_init e.shape_eq (rho.ownKey v) (rho.membership v))
+    (cast_init e.shape_eq (rho.ownKey v) (rho.holds v))
 
 /-- Restoring an engine node restores its instance envelope. -/
 theorem envelope_restore (nd : Model.Node (Model.protoOf (compiled F) E))
@@ -739,7 +718,7 @@ theorem cut_envelope [DecidableEq V] (rho : Model.Run (compiled F) E) (v : V) (i
 /-- Replay a cut invariant, separating the node's own steps from cuts that leave it unchanged. -/
 private theorem cut_induction [DecidableEq V] (rho : Model.Run (compiled F) E) (v : V)
     (P : Nat → e.State hn → Prop)
-    (init : P 0 ((e.ops hn).init (rho.ownKey v) (membershipAt e rho v)))
+    (init : P 0 ((e.ops hn).init (rho.ownKey v) (rolesAt e rho v)))
     (other : ∀ i st, (∀ ev, rho.events[i]? = some ev → ev.node ≠ v) → P i st → P (i + 1) st)
     (tick : ∀ i t, rho.events[i]? = some (.tick v t) →
       P i (envelope e (rho.stateBefore i v)) →
@@ -836,114 +815,12 @@ private theorem cut_quiet [DecidableEq V] (L : e.OpLaws due) (rho : Model.Run (c
     exact Or.inl ((lastRestart_iff rho v (i + 1)).2
       ⟨i, by omega, t, he, fun l h1 h2 => absurd h2 (by omega)⟩)
 
-section VoteIO
-
-variable {io : e.State hn → e.Auth}
-
-private theorem processOne_io (hio : e.IOLaws io) (C : WireCodec A e.skel.Kind I e.Body)
-    (hs : List (Header I × Nat)) (st : e.State hn)
-    (o : ShapeObj (Fintype.card V) e.skel.Kind I e.Body) :
-    io (processOne C e.adapter hs st o) = io st := by
-  unfold processOne
-  split <;> simp only [hio.applyCuts_io, hio.relayIf_io]
-
-theorem process_io (hio : e.IOLaws io) (st : e.State hn)
-    (o : ShapeObj (Fintype.card V) e.skel.Kind I e.Body) (hs : List (Header I × Nat)) :
-    io ((e.ops hn).process st o hs) = io st := by
-  rw [hio.process_eq, NodeAsChainShape.process]
-  generalize delivered _ e.adapter hs st o = xs
-  generalize ({ e.codec with message := e.decodeMessage (io st) } :
-    WireCodec A e.skel.Kind I e.Body) = C
-  induction xs generalizing st with
-  | nil => rfl
-  | cons w ws ih => rw [List.foldl_cons, ih, processOne_io hio]
-
-theorem duty_io (L : e.OpLaws due) (hio : e.IOLaws io) (rho : Model.Run (compiled F) E)
-    (v : V) (nd : Model.Node (Model.protoOf (compiled F) E)) (d : ShapeDuty e.skel.Kind) :
-    io (envelope e (rho.dutyStep v nd (engineDuty e d)).1) = io (envelope e nd) := by
-  rw [rho.dutyStep_send]
-  split
-  · apply releaseAll_pres rho (fun st => io st = io (envelope e nd))
-    · intro o _ st hs h
-      exact (hio.recordOwn_io st _ hs).trans h
-    · rw [envelope_act]
-      cases d with
-      | poll t => exact hio.pollBatch_io _ t
-      | pollPropose t => exact hio.pollPropose_io _ t
-      | propose s _ =>
-        dsimp only
-        rw [L.propose_eq]
-        unfold NodeAsChainShape.propose
-        dsimp only
-        split <;> exact hio.setNode_io _ _
-      | act _ _ => rfl
-  · rfl
-
-private theorem duties_io (L : e.OpLaws due) (hio : e.IOLaws io)
-    (rho : Model.Run (compiled F) E) (v : V) (nd : Model.Node (Model.protoOf (compiled F) E))
-    (ds : List (ShapeDuty e.skel.Kind)) :
-    io (envelope e (rho.runDuties v nd (ds.map (engineDuty e))).1) = io (envelope e nd) := by
-  induction ds generalizing nd with
-  | nil => rw [List.map_nil, rho.runDuties_nil]
-  | cons d ds ih => rw [List.map_cons, rho.runDuties_cons, ih, duty_io L hio]
-
-private theorem gossip_io (hio : e.IOLaws io) (rho : Model.Run (compiled F) E) (v : V)
-    (nd : Model.Node (Model.protoOf (compiled F) E)) (t : Time) :
-    io (envelope e (Model.releaseAll (Model.protoOf (compiled F) E) rho.hash (rho.ownKey v) nd
-      (Model.gossipCandidates (Model.protoOf (compiled F) E) nd.st t)).1) =
-      io (envelope e nd) :=
-  releaseAll_pres rho (fun st => io st = io (envelope e nd)) _ nd _
-    (fun _ _ st hs h => (hio.recordOwn_io st _ hs).trans h) rfl
-
-private theorem tick_io (L : e.OpLaws due) (hio : e.IOLaws io) (rho : Model.Run (compiled F) E)
-    (v : V) (nd : Model.Node (Model.protoOf (compiled F) E)) (t : Time) :
-    io (envelope e (rho.tick nd v t).1) = io (envelope e nd) := by
-  have hclk : io (envelope e (afterClock rho nd v t)) = io (envelope e nd) := by
-    rw [envelope_clock]; exact hio.clock_io _ t
-  cases haw : E.awake v t with
-  | false =>
-    simp only [Model.Run.tick, haw, Bool.false_eq_true, ↓reduceIte, ← afterClock_eq]
-    exact hclk
-  | true =>
-    rw [rho.tick_of_awake nd v t haw, ← afterClock_eq, gossip_io hio, (engine_duties (e := e) t).1,
-      duties_io L hio, hclk]
-
-private theorem deliver_io (L : e.OpLaws due) (hio : e.IOLaws io)
-    (rho : Model.Run (compiled F) E) (v : V) (nd : Model.Node (Model.protoOf (compiled F) E))
-    (o : (Model.protoOf (compiled F) E).Object) (t : Time) :
-    io (envelope e (rho.deliver nd v o t).1) = io (envelope e nd) := by
-  let post : Model.Node (Model.protoOf (compiled F) E) :=
-    ⟨(Model.protoOf (compiled F) E).process nd.st o (Model.digests rho.hash o), nd.seen ++ [o]⟩
-  let ds := (Model.protoOf (compiled F) E).deliverDuties t
-  change io (envelope e (Model.releaseAll (Model.protoOf (compiled F) E)
-    rho.hash (rho.ownKey v) (rho.runDuties v post ds).1
-    (Model.gossipCandidates (Model.protoOf (compiled F) E) (rho.runDuties v post ds).1.st t)).1) = _
-  rw [gossip_io hio]
-  dsimp only [ds]
-  rw [(engine_duties (e := e) t).2, duties_io L hio,
-    show envelope e post = _ from envelope_process nd o _]
-  exact process_io hio _ _ _
-
-/-- The envelope at every cut holds the node's own vote authentication. -/
-theorem cut_io [DecidableEq V] (L : e.OpLaws due) (hio : e.IOLaws io)
-    (rho : Model.Run (compiled F) E) (v : V) (i : Nat) :
-    io (stateAt e rho v i) = e.auth (membershipAt e rho v) := by
-  refine cut_induction rho v (fun _ st => io st = e.auth (membershipAt e rho v)) (hio.init_io _ _)
-    (fun _ _ _ h => h) (fun _ t _ h => (tick_io L hio rho v _ t).trans h)
-    (fun _ o t _ h => (deliver_io L hio rho v _ o t).trans h) ?_ i
-  intro i t _ ih
-  rw [L.restore_eq]
-  simpa only [NodeAsChainShape.restore, hio.setDue_io, hio.applyCuts_io, hio.wake_io] using ih
-
-end VoteIO
-
-/-- At a cut, processing a delivery decodes messages with the receiver's codec. -/
+/-- At a cut, processing a delivery uses the encoding's codec. -/
 theorem process_stateAt [DecidableEq V] (L : e.OpLaws due) (rho : Model.Run (compiled F) E)
     (v : V) (i : Nat) :
     (e.ops hn).process (stateAt e rho v i) =
-      NodeAsChainShape.process (receiverCodec e rho v) e.adapter (stateAt e rho v i) := by
-  obtain ⟨io, hio⟩ := L.voteIO
-  rw [hio.process_eq, cut_io L hio rho v i, receiverCodec_eq]
+      NodeAsChainShape.process e.codec e.adapter (stateAt e rho v i) := by
+  rw [L.process_eq]
 
 open Classical in
 theorem tick_prefix [DecidableEq V] (L : e.OpLaws due)
@@ -1100,9 +977,9 @@ theorem delivery_process [DecidableEq V] (L : e.OpLaws due)
       (Model.digests rho.hash o)) = deliveryPost e rho v t i o := by
   rw [process_stateAt L, deliveryPost_eq]
   dsimp only [NodeAsChainShape.process]
-  have h := (process_fold_obs L (runProposer rho hn) (digestOf e rho) (receiverCodec e rho v)
+  have h := (process_fold_obs L (runProposer rho hn) (digestOf e rho) e.codec
     (Model.digests rho.hash o)
-    (delivered (receiverCodec e rho v) e.adapter (Model.digests rho.hash o) (stateAt e rho v i)
+    (delivered e.codec e.adapter (Model.digests rho.hash o) (stateAt e rho v i)
       (wireOf e o))
     (stateAt e rho v i)).1
   dsimp only at h

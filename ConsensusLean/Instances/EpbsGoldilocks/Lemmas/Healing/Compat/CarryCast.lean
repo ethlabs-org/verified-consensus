@@ -478,7 +478,7 @@ theorem castReady_atCut (hv : (epbsSystem ep V).Valid r) (v : V) (B : WithBot Ti
   intro i
   induction i with
   | zero =>
-    refine ⟨rfl, funext fun s => r.2.membership_own_isSome v (.c1 s), fun s hs _ => ?_, bot_le⟩
+    refine ⟨rfl, funext fun s => r.2.holds_eq v (.c1 s), fun s hs _ => ?_, bot_le⟩
     change (-1 : Int) = s at hs
     omega
   | succ j ih =>

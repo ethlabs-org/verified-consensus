@@ -82,7 +82,7 @@ theorem admit_processAt {j : Nat} {v : V} {t : Time} (he : rho.events[j]? = some
       (traceEncoding S hn).adapter.node
         (NodeAsChainShape.CanonicalTrace.stateAt (traceEncoding S hn) rho v i) := fun i => by
     rw [stateAt_eq]
-    exact traceEncoding_induction S hn (fun e _ _ =>
+    exact traceEncoding_induction S hn (fun e _ =>
       ((rho.stateBefore i v).st.1 hn).node =
         e.adapter.node (NodeAsChainShape.CanonicalTrace.stateAt e rho v i)) fun _ => by
       rw (config := { transparency := .default })

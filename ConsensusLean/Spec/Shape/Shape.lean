@@ -105,9 +105,8 @@ instance {Info Kind : Type} (h : Header Info) (r : ShapeRole Kind) :
   cases r <;> unfold ProposalRole <;> infer_instance
 
 /-- A chain shape: the skeleton plus the protocol's state machine. Honest code
-knows the public parameters, its own key (`init`, `restore`) and its own role
-membership (`init`), and can check membership proofs (`Model.Membership`); the
-engine writes positions of slot proposals and every proposal's payload. -/
+knows the public parameters, its own key (`init`, `restore`) and the roles it
+holds (`init`); the engine writes positions of slot proposals and every proposal's payload. -/
 structure ChainShape (pub : Public) (Out : Type) (Info : Type) [DecidableEq Info]
     [Countable Info] : Type 1 where
   /-- The public skeleton. -/
@@ -121,9 +120,8 @@ structure ChainShape (pub : Public) (Out : Type) (Info : Type) [DecidableEq Info
   /-- Override the duty's signing role for a queued historical message. -/
   candidateRole : ShapeDuty skel.Kind → Msg (Header Info) Body →
     Option (ShapeRole skel.Kind) := fun _ _ => none
-  /-- The initial state, given the own key and what it can prove and check about role
-  membership. -/
-  init : Key pub → Model.Membership pub.n (ShapeRole skel.Kind) Body → State
+  /-- The initial state, given the own key and which roles the node holds. -/
+  init : Key pub → (ShapeRole skel.Kind → Bool) → State
   /-- The clock update at every tick. -/
   clock : State → Time → State
   /-- Slot proposal: the new state, and parent, info, carried objects.

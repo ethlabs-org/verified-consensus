@@ -51,12 +51,12 @@ private theorem delivery_label_cut {i : Nat} {v : V} {o : (Model.protoOf (compil
 private theorem received_message_processAt {i : Nat} {v : V}
     {o : (Model.protoOf (compiled F) E).Object}
     {t : Time} {m : A.Msg} (he : rho.events[i]? = some (.deliver v o t))
-    (h : ∃ w ∈ delivered (receiverCodec e rho v) e.adapter (Model.digests rho.hash o)
+    (h : ∃ w ∈ delivered e.codec e.adapter (Model.digests rho.hash o)
         (stateAt e rho v i) (wireOf e o),
-      canonEvent (receiverCodec e rho v) (Model.digests rho.hash o) w = some (.message m)) :
+      canonEvent e.codec (Model.digests rho.hash o) w = some (.message m)) :
     ∃ k, cutMap e rho i ≤ k ∧ k < cutMap e rho (i + 1) ∧
       (simTrace e rho).projAC.ProcessAt (rho.ownKey v) k m ∧ (simTrace e rho).time k = t := by
-  obtain ⟨r, hr, l, hl, hm⟩ := deliverRecs_message_call (receiverCodec e rho v) _
+  obtain ⟨r, hr, l, hl, hm⟩ := deliverRecs_message_call e.codec _
     (runProposer rho hn) (digestOf e rho) (rho.ownKey v) t i m _ _ 0 h
   have hr' : r ∈ eventCuts e rho i := by
     rw [eventCuts_deliver e rho i v o t he]
@@ -69,12 +69,12 @@ private theorem received_message_processAt {i : Nat} {v : V}
 even if the attestation was already pooled. -/
 theorem received_att_processAt {i : Nat} {v : V} {o : (Model.protoOf (compiled F) E).Object}
     {t : Time} {a : FG.Att (Fintype.card V)} (he : rho.events[i]? = some (.deliver v o t))
-    (h : ∃ w ∈ delivered (receiverCodec e rho v) e.adapter (Model.digests rho.hash o)
+    (h : ∃ w ∈ delivered e.codec e.adapter (Model.digests rho.hash o)
         (stateAt e rho v i) (wireOf e o),
-      canonEvent (receiverCodec e rho v) (Model.digests rho.hash o) w = some (.attestation a)) :
+      canonEvent e.codec (Model.digests rho.hash o) w = some (.attestation a)) :
     ∃ k, cutMap e rho i ≤ k ∧ k < cutMap e rho (i + 1) ∧
       (simTrace e rho).ProcessAttAt (rho.ownKey v) k a ∧ (simTrace e rho).time k = t := by
-  obtain ⟨r, hr, hl⟩ := deliverRecs_label (receiverCodec e rho v) _ (runProposer rho hn)
+  obtain ⟨r, hr, hl⟩ := deliverRecs_label e.codec _ (runProposer rho hn)
     (digestOf e rho) (rho.ownKey v) t i (.attestation a) (· = .fg (.attestation a)) _ _ 0 h
     (by intro s; simp [exec, onAttestation])
   have hr' : r ∈ eventCuts e rho i := by
@@ -89,14 +89,14 @@ theorem received_carried_message_processAt {i : Nat} {v : V}
     {o : (Model.protoOf (compiled F) E).Object} {t : Time} {m : A.Msg}
     {w : ShapeObj (Fintype.card V) e.skel.Kind I e.Body}
     (he : rho.events[i]? = some (.deliver v o t))
-    (ha : ¬ Refuses (receiverCodec e rho v) e.adapter (Model.digests rho.hash o)
+    (ha : ¬ Refuses e.codec e.adapter (Model.digests rho.hash o)
       (stateAt e rho v i) (wireOf e o))
     (hm : w ∈ (wireOf e o).carried)
-    (hd : canonEvent (receiverCodec e rho v) (Model.digests rho.hash o) w = some (.message m)) :
+    (hd : canonEvent e.codec (Model.digests rho.hash o) w = some (.message m)) :
     ∃ k, cutMap e rho i ≤ k ∧ k < cutMap e rho (i + 1) ∧
       (simTrace e rho).projAC.ProcessAt (rho.ownKey v) k m ∧ (simTrace e rho).time k = t :=
   received_message_processAt e rho he
-    ⟨w, carried_subset_delivered_self (receiverCodec e rho v) e.adapter _ ha hm, hd⟩
+    ⟨w, carried_subset_delivered_self e.codec e.adapter _ ha hm, hd⟩
 
 end Consensus.Goldilocks.NodeAsChainShape.CanonicalTrace
 

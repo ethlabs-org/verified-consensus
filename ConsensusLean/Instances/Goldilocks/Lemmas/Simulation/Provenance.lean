@@ -66,9 +66,9 @@ private theorem onBlock_reachable {P : Params} {A : NodeAC P} (self : Fin P.n)
     exact h
 
 private theorem processOne_record {sp : AC.ACParams}
-    (io : VoteAuth sp.n binding) (hs : List (Header Info × Nat))
+    (hs : List (Header Info × Nat))
     (st : State sp binding) (o : Wire sp.n binding) :
-    (processOne io hs st o).node.record = st.node.record := by
+    (processOne hs st o).node.record = st.node.record := by
   rw [processOne_eq]
   split
   · simp only [relayIf, apply]
@@ -90,10 +90,10 @@ private theorem recordOwn_record {sp : AC.ACParams}
 
 /-- Every canonical receipt handler preserves FG-store reachability. -/
 theorem processOne_reachable {sp : AC.ACParams}
-    (io : VoteAuth sp.n binding) (hs : List (Header Info × Nat))
+    (hs : List (Header Info × Nat))
     (st : State sp binding) (o : Wire sp.n binding)
     (h : st.node.fg.Reachable (goldilocksNode sp).genesisPayload) :
-    (processOne io hs st o).node.fg.Reachable (goldilocksNode sp).genesisPayload := by
+    (processOne hs st o).node.fg.Reachable (goldilocksNode sp).genesisPayload := by
   rw [processOne_eq]
   split
   · simp only [relayIf, apply]
@@ -155,8 +155,7 @@ private theorem process_record {sp : AC.ACParams}
     (st : State sp binding) (o : Wire sp.n binding) (hs : List (Header Info × Nat)) :
     (process st o hs).node.record = st.node.record := by
   rw [process_eq]
-  generalize st.voteIO = io
-  generalize delivered io hs st o = os
+  generalize delivered hs st o = os
   induction os generalizing st with
   | nil => rfl
   | cons x xs ih =>
@@ -167,11 +166,10 @@ private theorem process_reachable {sp : AC.ACParams}
     (h : st.node.fg.Reachable (goldilocksNode sp).genesisPayload) :
     (process st o hs).node.fg.Reachable (goldilocksNode sp).genesisPayload := by
   rw [process_eq]
-  generalize st.voteIO = io
-  generalize delivered io hs st o = os
+  generalize delivered hs st o = os
   induction os generalizing st with
   | nil => exact h
-  | cons x xs ih => exact ih _ (processOne_reachable io hs st x h)
+  | cons x xs ih => exact ih _ (processOne_reachable hs st x h)
 
 private def HasHistory {sp : AC.ACParams}
     (key : Fin sp.n) (st : State sp binding) (signed : FG.Att sp.n → Prop := fun _
@@ -727,16 +725,15 @@ theorem engineSignsAt_wellFormed {v : V} {j q : Nat} {a : FG.Att (Fintype.card V
     (hout j q a (Nat.lt_succ_self j) hs)
 
 private theorem emitted_no_att {sp : AC.ACParams}
-    (io : VoteAuth sp.n binding)
     (cs : List (Cut (goldilocksNode sp))) (a : WireAtt) :
-    Body.att a ∉ emitted io cs := by
+    Body.att a ∉ emitted cs := by
   simp only [emitted, List.mem_flatMap]
   rintro ⟨c, _, hc⟩
   cases c with
   | fg _ => exact List.not_mem_nil hc
   | ac l =>
-    obtain ⟨e, _, he⟩ := List.mem_filterMap.mp hc
-    cases ownToken io e.msg <;> simp at he
+    obtain ⟨e, _, he⟩ := List.mem_map.mp hc
+    cases he
 
 private theorem apply_att {sp : AC.ACParams}
     (st : State sp binding)
@@ -745,9 +742,9 @@ private theorem apply_att {sp : AC.ACParams}
   simp only [apply, List.mem_append, emitted_no_att, or_false]
 
 private theorem processOne_att {sp : AC.ACParams}
-    (io) (hs) (st : State sp binding) (o)
+    (hs) (st : State sp binding) (o)
         (a : WireAtt) :
-    Body.att a ∈ (processOne io hs st o).outbox ↔ Body.att a ∈ st.outbox := by
+    Body.att a ∈ (processOne hs st o).outbox ↔ Body.att a ∈ st.outbox := by
   rw [processOne_eq]
   split
   · simp only [relayIf]
@@ -773,8 +770,7 @@ private theorem process_att {sp : AC.ACParams}
         (a : WireAtt) :
     Body.att a ∈ (process st o hs).outbox ↔ Body.att a ∈ st.outbox := by
   rw [process_eq]
-  generalize st.voteIO = io
-  generalize delivered io hs st o = os
+  generalize delivered hs st o = os
   induction os generalizing st with
   | nil => rfl
   | cons x xs ih => rw [List.foldl_cons, ih, processOne_att]

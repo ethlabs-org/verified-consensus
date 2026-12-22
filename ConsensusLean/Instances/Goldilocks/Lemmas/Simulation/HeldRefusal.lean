@@ -98,7 +98,7 @@ theorem deliver_not_att (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Time}
     · exact absurd h (not_lastRestart_deliver S rho hv he)
     · rwa [hnow] at h
   have hproc := process_oneVote (digestOf S rho) (Model.digests rho.hash o) ht
-    (delivered (stateAt S rho hn v i).voteIO (Model.digests rho.hash o) (stateAt S rho hn v i) o)
+    (delivered (Model.digests rho.hash o) (stateAt S rho hn v i) o)
     (stateAt S rho hn v i) hnow hpre
   intro h
   simp only [Model.Run.releasesAt, he] at h
@@ -139,7 +139,7 @@ theorem deliver_not_att (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Time}
       some b at hb
     rw [← stateAt_eq S rho hn v i] at hb
     rw [pollPre_eq, hf] at hb
-    obtain ⟨w, z, rfl⟩ := ((oneVote_iff _ _).1 hproc).1 b (List.mem_of_mem_head? hb)
+    obtain ⟨w, rfl⟩ := ((oneVote_iff _ _).1 hproc).1 b (List.mem_of_mem_head? hb)
     have hmsg := congrArg Model.Obj.msg heq
     simp only [attObj, Model.Obj.msg] at hmsg
     cases hmsg

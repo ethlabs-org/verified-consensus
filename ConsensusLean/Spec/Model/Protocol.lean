@@ -14,16 +14,14 @@ per output identifier of its schema), and its slashing rule. There is no slot,
 proposer or block here: a proposer is a role whose selection has one key and
 whose duty acts at the proposal time, and blocks are items of the protocol.
 
-Honest code knows the public parameters `n` and `ΔAC`, its own key
-(`init` and `restart` receive it) and its own role membership (`init` receives
-it). It is not given other nodes' membership, except what `Membership.check` tells it. It never
-sees the PKI, the fault profile, the GST, the awake profile, the submission or relay functions, or
-the hash function: the engine gives it its own and relayed transactions (at its
-ticks) and the digests of the items it receives or signs. Dispatch is engine-side:
-a candidate is signed only if the key is selected for both the duty and candidate roles.
-Hiding the selection
-from honest code buys nothing against the all-knowing adversary, and
-the model does not attempt it. -/
+Honest code knows the public parameters `n` and `ΔAC`, its own key (`init` and `restart` receive it)
+and which roles it holds (`init` receives that). It is not given other nodes' roles, but every
+signature that reaches it is by a holder of the signed role (`Run.accepts`). It never sees the PKI,
+the fault profile, the GST, the awake profile, the submission or relay functions, or the hash
+function: the engine gives it its own and relayed transactions (at its ticks) and the digests of the
+items it receives or signs. Dispatch is engine-side: a candidate is signed only if the key is
+selected for both the duty and candidate roles. Hiding the selection from honest code buys nothing
+against the all-knowing adversary, and the model does not attempt it. -/
 
 namespace Consensus.Model
 
@@ -55,16 +53,6 @@ def Admits : SelSpec n → Finset (Fin n) → Prop
   | .sized m, S => S.card = min m n
 
 end SelSpec
-
-/-- What a node can do about role membership. `own r` is `none` if the node is not selected for role
-`r`; otherwise it gives a proof of membership for any body, whether or not the node signs it.
-`check k r b z` says whether `z`, which can be any number, is the proof of selected key `k` for body
-`b` in role `r`. A check says nothing about who signed `b`. The interface does not stop a protocol
-from learning who is selected, by trying proofs. Goldilocks only checks proofs that a vote shows it,
-and ePBS never checks one. -/
-structure Membership (n : Nat) (Role Body : Type) where
-  own : Role → Option (Body → Nat)
-  check : Fin n → Role → Body → Nat → Bool
 
 /-- A protocol for public parameters `pub`, with output identifiers `Out`. -/
 structure Protocol (pub : Public) (Out : Type) : Type 1 where
@@ -98,8 +86,8 @@ structure Protocol (pub : Public) (Out : Type) : Type 1 where
   after `process` and before gossip, so that what a receipt makes the node
   emit leaves at the delivery's own time. Default: none. -/
   deliverDuties : Time → List Duty := fun _ => []
-  /-- The initial state, given the own key and what it can prove and check about role membership. -/
-  init : Key pub → Membership pub.n Role Body → State
+  /-- The initial state, given the own key and which roles the node holds. -/
+  init : Key pub → (Role → Bool) → State
   /-- The clock update at a tick, with the node's cumulative own and relayed transactions
   so far. -/
   clock : State → Time → List Tx → State

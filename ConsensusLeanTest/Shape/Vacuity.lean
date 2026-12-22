@@ -279,7 +279,6 @@ def forgedProposal : Model.Run (compiled trivialFamily) point3.env :=
       [.deliver 1 (.mk (.signed ⟨1, by simp⟩ (ShapeRole.proposer 0))
         (.item ⟨.root, 0, 0, ()⟩) []) 0]
       (pkiFin 3) sel3 (fun _ _ => []) (fun _ _ => []) (fun _ => 1)
-      (fun _ _ _ => 0)
 
 /-- The run has an admissible selection, and validator 1 discards the proposal: no event is left. -/
 theorem forgedProposal_discarded :

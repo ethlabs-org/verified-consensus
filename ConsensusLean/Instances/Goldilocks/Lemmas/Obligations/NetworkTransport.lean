@@ -70,7 +70,7 @@ theorem received_att_processAt
     {i : Nat} {v : V} {receipt : Wire (Fintype.card V) S.vote} {t : Time}
     (he : rho.events[i]? = some (.deliver v receipt t)) {a : FG.Att (Fintype.card V)}
     (hwf : a.WellFormed)
-    (hc : attObj a ∈ delivered (stateAt S rho hn v i).voteIO (Model.digests rho.hash receipt)
+    (hc : attObj a ∈ delivered (Model.digests rho.hash receipt)
       (stateAt S rho hn v i) receipt) :
     ∃ k < cutMap S rho hn (i + 1),
       (simTrace S rho hn).ProcessAttAt (rho.ownKey v) k a ∧
@@ -78,24 +78,22 @@ theorem received_att_processAt
   obtain ⟨k, _, hk, hp, ht⟩ :=
     NodeAsChainShape.CanonicalTrace.received_att_processAt (traceEncoding S hn) rho he
       (by
-        apply traceEncoding_induction S hn (fun e _ _ =>
-          ∃ w ∈ NodeAsChainShape.delivered (NodeAsChainShape.CanonicalTrace.receiverCodec e rho v)
+        apply traceEncoding_induction S hn (fun e _ =>
+          ∃ w ∈ NodeAsChainShape.delivered e.codec
               e.adapter (Model.digests rho.hash receipt)
               (NodeAsChainShape.CanonicalTrace.stateAt e rho v i)
               (NodeAsChainShape.CanonicalTrace.wireOf e receipt),
-            NodeAsChainShape.canonEvent (NodeAsChainShape.CanonicalTrace.receiverCodec e rho v)
+            NodeAsChainShape.canonEvent e.codec
               (Model.digests rho.hash receipt) w = some (.attestation a))
         intro _ _
-        rw [NodeAsChainShape.CanonicalTrace.receiverCodec_eq,
-          NodeAsChainShape.CanonicalTrace.membershipAt_eq]
         refine ⟨attObj (binding := S.vote) a, ?_,
-          canonEvent_attObj (sp := S.params (Model.pubOf E) hn) _ _ a hwf⟩
+          canonEvent_attObj (sp := S.params (Model.pubOf E) hn) _ a hwf⟩
         rw [NodeAsChainShape.CanonicalTrace.stateAt_eq]
         rw (config := { transparency := .default }) [NodeAsChainShape.CanonicalTrace.wireOf_eq]
-        rw [stateAt_voteIO S rho hn, stateAt_eq] at hc
+        rw [stateAt_eq] at hc
         exact (congrArg (attObj (binding := S.vote) a ∈ ·)
           (delivered_nodeAdapter_sign
-            (wireCodec (S.params (Model.pubOf E) hn) S.vote (voteAuth (rho.membership v)))
+            (wireCodec (S.params (Model.pubOf E) hn) S.vote)
             (S.sign (Model.pubOf E)) (Model.digests rho.hash receipt)
             ((rho.stateBefore i v).st.1 hn) receipt)).mpr hc)
   simpa only [(simTrace_encoding S rho hn).1, (simTrace_encoding S rho hn).2] using ⟨k, hk, hp, ht⟩

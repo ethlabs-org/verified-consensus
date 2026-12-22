@@ -74,7 +74,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
   {K : AC.CommitteeDict (Fintype.card V)}
 
-/-- **A decoded vote is of a committee member** (the receiver's vote verification). -/
+/-- **A decoded vote is of a committee member** (the engine discards the others). -/
 theorem simTraceAt_msgCall_member (hK : K.BindsSel rho S.vote.voteRole)
     {y : Fin (Fintype.card V)} {k : Nat} {m : Vote (Fintype.card V)}
     (hc : (simTraceAt S rho hn).MsgCallAt y k m) : m.val ∈ K.committee m.slot := by
@@ -82,19 +82,18 @@ theorem simTraceAt_msgCall_member (hK : K.BindsSel rho S.vote.voteRole)
     ← NodeAsChainShape.CanonicalTrace.simTraceAt_eq] at hc
   apply ((K.bindsSel_iff rho _).1 hK m.slot m.val).2
   revert hc
-  refine traceEncoding_induction S hn (fun e _ _ =>
+  refine traceEncoding_induction S hn (fun e _ =>
     (NodeAsChainShape.CanonicalTrace.simTraceAt e rho).MsgCallAt y k m →
       m.val ∈ rho.sel (S.vote.voteRole m.slot)) ?_
   intro e _ hc
-  obtain ⟨_, v, _, _, w, _, _, hd, _, _⟩ :=
+  obtain ⟨_, _, _, _, w, he, hw, hd, _, _⟩ :=
     NodeAsChainShape.CanonicalTrace.simTraceAt_msgCall_delivered e rho hc
-  rw [NodeAsChainShape.CanonicalTrace.receiverCodec_eq,
-    NodeAsChainShape.CanonicalTrace.membershipAt_eq] at hd
   have hd' : decodeVoteObj (S.params (pubOf E) hn) (binding := S.vote)
-      (voteAuth (rho.membership v)) w = some m := hd
-  obtain ⟨data, token, _, hcheck⟩ := decodeVoteObj_verified
-    (sp := S.params (pubOf E) hn) (binding := S.vote) (voteAuth (rho.membership v)) hd'
-  exact ((voteCheck_iff S rho).mp hcheck).2.1
+      w = some m := hd
+  obtain rfl := eq_voteObj_of_decodeVoteObj hd'
+  rw (config := { transparency := .default })
+    [NodeAsChainShape.CanonicalTrace.engineObj_eq, cast_eq] at hw
+  exact rho.authorized_iff.mp (rho.authorized_of_delivered he) _ hw _ _ rfl
 
 /-- **The installed permission is the committee**: a node may vote in slot `s` iff it is in
 `K.committee s`, at every cut and for every node. -/

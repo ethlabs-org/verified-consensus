@@ -196,9 +196,9 @@ theorem exists_awakeRun_of {F : ProtocolFamily O} {L : Leaders F} {K : Advert}
   let p := awakePoint E X κ H submit
   obtain ⟨hash, hinj⟩ := Countable.exists_injective_nat (protoOf F E).Item
   obtain ⟨events, hv, he, hcau⟩ := Model.canonical_run_eager O F V E p.faultyAt p.faultyAt_mono H hH
-    key sel hadm submit hash (fun _ _ _ => 0) 0
+    key sel hadm submit hash 0
   let rho := Model.Run.mk (F := F) (E := E) p.faultyAt p.faultyAt_mono H events key sel
-    submit (Model.eagerRelay E p.faultyAt submit) hash (fun _ _ _ => 0)
+    submit (Model.eagerRelay E p.faultyAt submit) hash
   have hnc : ¬ rho.HashCollision :=
     Model.Run.not_hashCollision_of_injective (Model.Run.injectiveHash_iff.mpr hinj)
   have hcom : committee L rho = fun _ => C := by

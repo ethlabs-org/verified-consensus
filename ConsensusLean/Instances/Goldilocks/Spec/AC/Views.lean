@@ -132,15 +132,16 @@ def equivocators (votes : Set (Vote n)) : Set (Fin n) :=
   {i | ∃ x ∈ votes, ∃ y ∈ votes, x ≠ y ∧ x.val = i ∧ y.val = i}
 
 /-- `should_count_declared_vote(𝒜, x)`: the pool of the slot of the declared vote `x` holds `x`
-itself, or two distinct votes of its validator (a proof that it equivocated). Pool votes were
-admitted with verified evidence (`AsChainShape.decodeVoteObj`), so a counted declaration's
-validator is a member of its slot's committee: membership is never tested on the declaration. -/
+itself, or two distinct votes of its validator (a proof that it equivocated). A pool vote was
+either received, and then its signer is in its slot's committee (`Model.Run.accepts`), or
+admitted locally under the node's own voting permission. So a counted declaration's validator is
+a member of its slot's committee: membership is never tested on the declaration. -/
 def ShouldCountDeclaredVote (A : ACState sp.n) (x : Vote sp.n) : Prop :=
   x ∈ A.poolAt x.slot ∨ x.val ∈ equivocators {y | y ∈ A.poolAt x.slot}
 
 /-- `merged_vote_view(𝒜, Φ, s)`: the slot-`(s−1)` votes held before the vote freeze
 `t_{s−1} + 3Δ`, with those resolved before it as support, plus the declared head votes of the
-slot-`s` proposals of `Φ.tree` that should be counted (backed by verified pool votes, hence by
+slot-`s` proposals of `Φ.tree` that should be counted (backed by pool votes, hence by
 committee members) and, as support, their support entries `(v, s−1, H)` that should be counted
 with `H ∈ Φ.tree` and `H.slot ≤ s − 1`. A declaration is never admitted: the pool is
 unchanged. -/

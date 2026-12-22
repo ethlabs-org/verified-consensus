@@ -31,7 +31,7 @@ def VoteBinding.candidateRole (B : VoteBinding) (n : Nat)
   match B.participationKind with
   | none => fun _ => none
   | some _ => fun
-    | .data (.vote w _) => (decodeVote n w).map fun v => B.voteRole v.slot
+    | .data (.vote w) => (decodeVote n w).map fun v => B.voteRole v.slot
     | _ => none
 
 /-- Installing the own-role vote permission changes no field of the state other than `mayVote`. -/
@@ -42,9 +42,8 @@ theorem VoteBinding.installVote_eq_mayVote (B : VoteBinding) {n : Nat}
   cases B.participationKind <;> rfl
 
 /-- Resolving the optional override on a poll gives the vote's role for every binding. -/
-theorem VoteBinding.candidateRole_poll_vote (B : VoteBinding) {n : Nat} (t : Nat) (v : Vote n)
-    (z : Nat) :
-    (B.candidateRole n (.poll t) (.data (.vote (encodeVote v) z))).getD .poll =
+theorem VoteBinding.candidateRole_poll_vote (B : VoteBinding) {n : Nat} (t : Nat) (v : Vote n) :
+    (B.candidateRole n (.poll t) (.data (.vote (encodeVote v)))).getD .poll =
       B.voteRole v.slot := by
   cases hp : B.participationKind with
   | none => simp [VoteBinding.candidateRole, VoteBinding.voteRole, hp]
@@ -53,10 +52,10 @@ theorem VoteBinding.candidateRole_poll_vote (B : VoteBinding) {n : Nat} (t : Nat
 
 /-- Non-vote poll bodies retain the poll role for every binding. -/
 theorem VoteBinding.candidateRole_poll_nonvote (B : VoteBinding) (n t : Nat) (b : Body)
-    (h : ∀ w z, b ≠ .vote w z) :
+    (h : ∀ w, b ≠ .vote w) :
     (B.candidateRole n (.poll t) (.data b)).getD .poll = .poll := by
   cases b with
-  | vote w z => exact False.elim (h w z rfl)
+  | vote w => exact False.elim (h w rfl)
   | att a => cases hp : B.participationKind <;> simp [VoteBinding.candidateRole, hp]
   | relay => cases hp : B.participationKind <;> simp [VoteBinding.candidateRole, hp]
   | forward time => cases hp : B.participationKind <;> simp [VoteBinding.candidateRole, hp]
@@ -140,10 +139,9 @@ variable (sp) in
 /-- The node's top-level event a received object stands for, given the digests `hs`: the block,
 vote or attestation it is the canonical object of; none for anything else (dropped). -/
 noncomputable def canonEvent
-    (io : VoteAuth sp.n binding)
     (hs : List (Header Info × Nat)) (o : Wire sp.n (binding := binding)) :
     Option (Node.Event (goldilocksNode sp)) :=
-  NodeAsChainShape.canonEvent (wireCodec sp binding io) hs o
+  NodeAsChainShape.canonEvent (wireCodec sp binding) hs o
 
 open Classical in
 /-- Processing one received object through its canonical node handler. A block the call newly
@@ -151,10 +149,10 @@ accepts (not held before the call, held after it) and attestations use unsigned 
 receipt, including a block already held, is not relayed (composition.tex §"Model"); fresh vote
 insertions use the signed queue in `apply`. Noncanonical wrappers make no call; their carried
 objects are processed separately. -/
-noncomputable def processOne (io : VoteAuth sp.n binding) (hs : List (Header Info × Nat))
+noncomputable def processOne (hs : List (Header Info × Nat))
     (st : State sp (binding := binding)) (o : Wire sp.n (binding := binding)) :
     State sp (binding := binding) :=
-  NodeAsChainShape.processOne (wireCodec sp binding io) (nodeAdapter sp binding) hs st o
+  NodeAsChainShape.processOne (wireCodec sp binding) (nodeAdapter sp binding) hs st o
 
 /-- A block-shaped object: one that says a header item, as a block's canonical object does
 (`blockObj`). Every other object is a vote, an attestation or a wrapper body. -/
@@ -164,9 +162,9 @@ def BlockShaped : Wire sp.n (binding := binding) → Prop := NodeAsChainShape.Bl
 (it is no canonical block: `decodeBlock` rejects its signature role, slot, indices, carried
 objects, attestations or AC payload), or is a canonical block that `on_block` drops as of a
 future slot or that the FG refuses (composition.tex §"Blocks"). -/
-def Refuses (io : VoteAuth sp.n binding) (hs : List (Header Info × Nat))
+def Refuses (hs : List (Header Info × Nat))
     (st : State sp (binding := binding)) (o : Wire sp.n (binding := binding)) : Prop :=
-  NodeAsChainShape.Refuses (wireCodec sp binding io) (nodeAdapter sp binding) hs st o
+  NodeAsChainShape.Refuses (wireCodec sp binding) (nodeAdapter sp binding) hs st o
 
 /-- The objects a delivery of `o` at `st` processes, in preorder, with the state after them: `o`,
 then, unless processing `o` refuses a block (`Refuses`), recursively every object it carries, each
@@ -177,22 +175,22 @@ node call, and their carried objects are processed. A canonical block is
 processed before its payload votes and attestations, which receive their own message/attestation
 calls when the block is accepted. Thus admitting a payload vote is followed by actual message
 processing at the same delivery time, rather than merely adding it to the AC pool. -/
-noncomputable def visit (io : VoteAuth sp.n binding) (hs : List (Header Info × Nat)) :
+noncomputable def visit (hs : List (Header Info × Nat)) :
     State sp (binding := binding) → Wire sp.n (binding := binding) →
       List (Wire sp.n (binding := binding)) × State sp (binding := binding) :=
-  NodeAsChainShape.visit (wireCodec sp binding io) (nodeAdapter sp binding) hs
+  NodeAsChainShape.visit (wireCodec sp binding) (nodeAdapter sp binding) hs
 
 /-- `visit` of a list of carried objects, one after the other. -/
-noncomputable def visitList (io : VoteAuth sp.n binding) (hs : List (Header Info × Nat)) :
+noncomputable def visitList (hs : List (Header Info × Nat)) :
     State sp (binding := binding) → List (Wire sp.n (binding := binding)) →
       List (Wire sp.n (binding := binding)) × State sp (binding := binding) :=
-  NodeAsChainShape.visitList (wireCodec sp binding io) (nodeAdapter sp binding) hs
+  NodeAsChainShape.visitList (wireCodec sp binding) (nodeAdapter sp binding) hs
 
 /-- The objects a delivery of `o` at `st` processes (`visit`). -/
-noncomputable def delivered (io : VoteAuth sp.n binding) (hs : List (Header Info × Nat))
+noncomputable def delivered (hs : List (Header Info × Nat))
     (st : State sp (binding := binding)) (o : Wire sp.n (binding := binding)) :
     List (Wire sp.n (binding := binding)) :=
-  NodeAsChainShape.delivered (wireCodec sp binding io) (nodeAdapter sp binding) hs st o
+  NodeAsChainShape.delivered (wireCodec sp binding) (nodeAdapter sp binding) hs st o
 
 variable (sp) in
 /-- The Goldilocks node as a chain shape over already chosen protocol parameters.
@@ -335,28 +333,28 @@ theorem decodeBlock_eq (hs : List (Header Info × Nat)) (o : Wire sp.n binding) 
         simp only [hb]
 
 /-- Classify a receipt by trying the block, vote and attestation decoders in order. -/
-theorem canonEvent_eq (io : VoteAuth sp.n binding) (hs : List (Header Info × Nat))
+theorem canonEvent_eq (hs : List (Header Info × Nat))
     (o : Wire sp.n binding) :
-    canonEvent sp io hs o =
-      (match decodeBlock sp hs o, decodeVoteObj sp io o, decodeAttObj sp o with
+    canonEvent sp hs o =
+      (match decodeBlock sp hs o, decodeVoteObj sp o, decodeAttObj sp o with
     | some B, _, _ => some (.block B)
     | none, some v, _ => some (.message v)
     | none, none, some a => some (.attestation a)
     | none, none, none => none) := by
   unfold canonEvent NodeAsChainShape.canonEvent
-  have hb : NodeAsChainShape.decodeBlock (wireCodec sp binding io).decode
-      (wireCodec sp binding io).carried
+  have hb : NodeAsChainShape.decodeBlock (wireCodec sp binding).decode
+      (wireCodec sp binding).carried
       (goldilocksNode sp).validPayload hs o = decodeBlock sp hs o := rfl
-  have hv : (wireCodec sp binding io).message o = decodeVoteObj sp io o := rfl
-  have ha : (wireCodec sp binding io).attestation o = decodeAttObj sp o := rfl
+  have hv : (wireCodec sp binding).message o = decodeVoteObj sp o := rfl
+  have ha : (wireCodec sp binding).attestation o = decodeAttObj sp o := rfl
   rw [hb, hv, ha]
-  cases decodeBlock sp hs o <;> cases decodeVoteObj sp io o <;> cases decodeAttObj sp o <;> rfl
+  cases decodeBlock sp hs o <;> cases decodeVoteObj sp o <;> cases decodeAttObj sp o <;> rfl
 
 open Classical in
 /-- Dispatch a decoded receipt, relaying newly accepted blocks and attestations. -/
-theorem processOne_eq (io : VoteAuth sp.n binding) (hs : List (Header Info × Nat))
+theorem processOne_eq (hs : List (Header Info × Nat))
     (st : State sp binding) (o : Wire sp.n binding) :
-    processOne io hs st o = (match canonEvent sp io hs o with
+    processOne hs st o = (match canonEvent sp hs o with
     | some (.block B) =>
       let r := Node.onBlock st.self st.node st.now B
       relayIf (apply st none r)
@@ -365,56 +363,56 @@ theorem processOne_eq (io : VoteAuth sp.n binding) (hs : List (Header Info × Na
     | some (.attestation a) => relayIf (apply st none (Node.onAttestation st.node a)) True o
     | _ => st) := by
   unfold processOne NodeAsChainShape.processOne
-  have h : NodeAsChainShape.canonEvent (wireCodec sp binding io) hs o =
-      canonEvent sp io hs o := rfl
+  have h : NodeAsChainShape.canonEvent (wireCodec sp binding) hs o =
+      canonEvent sp hs o := rfl
   rw [h]
-  cases canonEvent sp io hs o with
+  cases canonEvent sp hs o with
   | none => rfl
   | some e => cases e <;> rfl
 
 /-- Refuse block-shaped receipts unless they decode to a timely, FG-accepted block. -/
-theorem refuses_iff (io : VoteAuth sp.n binding) (hs : List (Header Info × Nat))
+theorem refuses_iff (hs : List (Header Info × Nat))
     (st : State sp binding) (o : Wire sp.n binding) :
-    Refuses io hs st o ↔ BlockShaped o ∧ ∀ B, canonEvent sp io hs o = some (.block B) →
+    Refuses hs st o ↔ BlockShaped o ∧ ∀ B, canonEvent sp hs o = some (.block B) →
       sp.toParams.slotOf st.now < B.slot ∨ st.node.fg.onBlock B = none := by rfl
 
 open Classical in
 /-- Visit the receipt first; descend into its carried objects only if it is not refused. -/
-theorem visit_eq (io : VoteAuth sp.n binding) (hs : List (Header Info × Nat))
+theorem visit_eq (hs : List (Header Info × Nat))
     (st : State sp binding)
     (a : Model.Auth sp.n (ShapeRole binding.Kind)) (m : Msg (Header Info) Body)
     (cs : List (Wire sp.n binding)) :
-    visit io hs st (.mk a m cs) =
-      if Refuses io hs st (.mk a m cs) then ([.mk a m cs], processOne io hs st (.mk a m cs))
+    visit hs st (.mk a m cs) =
+      if Refuses hs st (.mk a m cs) then ([.mk a m cs], processOne hs st (.mk a m cs))
       else
-        let r := visitList io hs (processOne io hs st (.mk a m cs)) cs
+        let r := visitList hs (processOne hs st (.mk a m cs)) cs
         (.mk a m cs :: r.1, r.2) := by
   rw [visit, NodeAsChainShape.visit]
   rfl
 
 /-- An empty carried list leaves the state unchanged. -/
-theorem visitList_nil_eq (io : VoteAuth sp.n binding) (hs : List (Header Info × Nat))
+theorem visitList_nil_eq (hs : List (Header Info × Nat))
     (st : State sp binding) :
-    visitList io hs st [] = ([], st) := by rw [visitList, NodeAsChainShape.visitList]
+    visitList hs st [] = ([], st) := by rw [visitList, NodeAsChainShape.visitList]
 
 /-- Visit the first carried object before the rest, threading the state and receipt order. -/
-theorem visitList_cons_eq (io : VoteAuth sp.n binding) (hs : List (Header Info × Nat))
+theorem visitList_cons_eq (hs : List (Header Info × Nat))
     (st : State sp binding) (o : Wire sp.n binding) (os : List (Wire sp.n binding)) :
-    visitList io hs st (o :: os) =
-      (let r := visit io hs st o; let r' := visitList io hs r.2 os; (r.1 ++ r'.1, r'.2)) := by
+    visitList hs st (o :: os) =
+      (let r := visit hs st o; let r' := visitList hs r.2 os; (r.1 ++ r'.1, r'.2)) := by
   rw [visitList, NodeAsChainShape.visitList]
   rfl
 
 /-- Delivery records the ordered objects returned by the receipt walk. -/
-theorem delivered_eq (io : VoteAuth sp.n binding) (hs : List (Header Info × Nat))
+theorem delivered_eq (hs : List (Header Info × Nat))
     (st : State sp binding) (o : Wire sp.n binding) :
-    delivered io hs st o = (visit io hs st o).1 := by rfl
+    delivered hs st o = (visit hs st o).1 := by rfl
 
 /-- Process the delivered objects in order, starting from the original state. -/
 theorem process_eq (st : State sp binding) (o : Wire sp.n binding)
     (hs : List (Header Info × Nat)) :
     process st o hs =
-      (delivered st.voteIO hs st o).foldl (processOne st.voteIO hs) st := by rfl
+      (delivered hs st o).foldl (processOne hs) st := by rfl
 
 /-- On own release, clear the relay queue or insert the block with its released digest. -/
 theorem recordOwn_eq (st : State sp binding) (o : Wire sp.n binding)

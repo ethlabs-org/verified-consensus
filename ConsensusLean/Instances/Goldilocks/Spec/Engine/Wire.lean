@@ -6,8 +6,7 @@ public import ConsensusLean.Instances.Goldilocks.Spec.FG.Client
 
 /-! # The messages of a Goldilocks node
 
-The wire types, the canonical signed objects, the check of a head vote's membership proof, and
-the slashing rule.
+The wire types, the canonical signed objects and the slashing rule.
 
 * **Wire format.** A block is a header item signed in role `.proposer s`: `pos` the slot,
   `input` the encoded transactions (`Block.input`), `info` the FG payload (the attestation list)
@@ -22,7 +21,7 @@ the slashing rule.
   can later carry them on in its own blocks (the engine releases only carried objects it has
   seen). Its declared head votes are header data, not carried objects: a block carries no vote.
 * **What a node reads.** Only an object in canonical form makes a node call (`blockObj`,
-  `voteObj` with a valid proof, `attObj`; read back by `decodeBlock`, `decodeVoteObj` and
+  `voteObj`, `attObj`; read back by `decodeBlock`, `decodeVoteObj` and
   `decodeAttObj`). Any other object makes no call. A delivery also processes, recursively, the
   objects that an object carries, whether or not the object itself makes a call. The exception is
   a block-shaped object that fails the wire checks, is of a future slot or is refused by the FG:
@@ -117,8 +116,8 @@ def decodeInfo (n : Nat) (i : Info) : Option (List (FG.Att n) × Payload n) := d
 /-- The protocol data a node signs in the `.poll` role, or relays unsigned (`n`-independent, as
 `Info`: the family fixes one body type for every parameter set). -/
 inductive Body where
-  /-- A head vote (an AC message) with its membership proof `z`, signed together. -/
-  | vote (v : WireVote) (z : Nat)
+  /-- A head vote (an AC message). -/
+  | vote (v : WireVote)
   /-- An FG attestation. -/
   | att (a : WireAtt)
   /-- The unsigned relay wrapper; its carried objects are the relayed ones. -/
@@ -138,49 +137,11 @@ abbrev Wire (n : Nat) (binding : VoteBinding := stock) := ShapeObj n binding.Kin
 
 variable {binding : optParam VoteBinding stock}
 
-/-- The canonical object of a vote with proof `z`: signed by its validator in the binding's
-effective vote role, carrying nothing. -/
-def voteObj {n : Nat} (v : Vote n) (z : Nat) :
+/-- The canonical object of a vote: signed by its validator in the binding's effective vote role,
+carrying nothing. -/
+def voteObj {n : Nat} (v : Vote n) :
     Wire n (binding := binding) :=
-  .mk (.signed v.val (binding.voteRole v.slot)) (.data (.vote (encodeVote v) z)) []
-
-/-- The vote data a vote body claims: its decoded signer, in the binding's vote role of its
-slot. -/
-def voteClaim (n : Nat) (w : WireVote) : Option (Fin n × ShapeRole binding.Kind) :=
-  (decodeVote n w).map fun v => (v.val, binding.voteRole v.slot)
-
-/-- The delegated vote bodies: the standalone head vote, and nothing else. -/
-def voteBody : Body → Bool
-  | .vote _ _ => true
-  | _ => false
-
-/-- **The presented signed vote** of a received object: a head-vote body signed by its decoded
-validator in the binding's vote role of its slot, carrying nothing, with its claimed signer, role,
-vote data and proof. A parser, not a membership test; `none` for anything else. -/
-def presented {n : Nat} :
-    Wire n (binding := binding) →
-      Option ((Fin n × ShapeRole binding.Kind × WireVote) × Nat)
-  | .mk (.signed k r) (.data (.vote w z)) [] =>
-      match decodeVote n w with
-      | some v => if k = v.val ∧ r = binding.voteRole v.slot then some ((k, r, w), z) else none
-      | none => none
-  | _ => none
-
-/-- **The vote authentication a Goldilocks node holds** (installed at `init`, kept across restarts):
-`check k r w z` verifies the proof `z` shown with vote data `w` claimed signed by key `k` in role
-`r`; `own r w` gives the proof for the node's *own* vote data `w` in role `r` (`none` when its key
-is not selected for `r`). -/
-structure VoteAuth (n : Nat) (binding : VoteBinding := stock) where
-  check : Fin n → ShapeRole binding.Kind → WireVote → Nat → Bool
-  own : ShapeRole binding.Kind → WireVote → Option Nat
-
-/-- How a node authenticates votes, from what it can prove and check about membership. A vote's
-proof is about its body with the proof itself left out (`0`). A check also asks that the vote data
-claims this signer and role. -/
-def voteAuth {n : Nat} (m : Model.Membership n (ShapeRole binding.Kind) Body) :
-    VoteAuth n binding where
-  check k r w z := decide (voteClaim n w = some (k, r)) && m.check k r (.vote w 0) z
-  own r w := (m.own r).map fun f => f (.vote w 0)
+  .mk (.signed v.val (binding.voteRole v.slot)) (.data (.vote (encodeVote v))) []
 
 /-- The canonical object of an attestation: signed by its validator in its effective role (`.poll`),
 carrying nothing. -/

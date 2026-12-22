@@ -808,9 +808,9 @@ theorem oCut_atCut (hv : (epbsSystem ep V).Valid r) (v : V) (i : Nat) :
   | zero =>
     refine (oCut_iff r v).mpr ⟨fun s hs => ?_, fun s hs => ?_, fun e he => ?_, fun f hf => ?_,
       fun o ho => ?_, fun m hm => (not_holdsMsg rfl rfl rfl rfl m hm).elim⟩
-    · replace hs := (r.2.membership_own_isSome v (.c1 s)).symm.trans hs
+    · replace hs := (r.2.holds_eq v (.c1 s)).symm.trans hs
       exact (of_decide_eq_true hs : r.2.ownKey v ∈ r.2.sel (.c1 s))
-    · replace hs := (r.2.membership_own_isSome v (.ptc s)).symm.trans hs
+    · replace hs := (r.2.holds_eq v (.ptc s)).symm.trans hs
       exact (of_decide_eq_true hs : r.2.ownKey v ∈ r.2.sel (.ptc s))
     · change e ∈ ([] : List (Nat × Object (pubOf r.1).n)) at he; cases he
     · change f ∈ ([] : List (Forward (pubOf r.1).n)) at hf; cases hf

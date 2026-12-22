@@ -433,9 +433,9 @@ theorem message_service_psync_at (hn : 1 ≤ Fintype.card V) (hv : rho.Execution
       refine ⟨l, Compose.projAC_callAt.mpr hc, ?_⟩
       rw [projAC_state_at hr hx]
       exact hs
-    obtain ⟨z, hck, source, _, _, hs, hrel, hfirst⟩ := hsim.vote_forwarded x i m hx
+    obtain ⟨source, _, _, hs, hrel, hfirst⟩ := hsim.vote_forwarded x i m hx
       (sendOrAdmit_forward_source_at hr hx hproj)
-    exact ⟨_, votePublication_intro S rho hck hs hrel hfirst, ⟨source, hs, hrel⟩,
+    exact ⟨_, votePublication_intro S rho hs hrel hfirst, ⟨source, hs, hrel⟩,
       by simp [log_slow_iff, isFGAtt, IsAttObj]⟩
   · intro o hrel hrow k hy hj
     exact NodeAsChainShape.CanonicalTrace.publication_held_before_psync hrun

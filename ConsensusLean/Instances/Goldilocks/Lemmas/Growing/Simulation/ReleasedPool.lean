@@ -99,7 +99,7 @@ private theorem trailingAdmits_mem_pool (hv : rho.ExecutionValid) {i : Nat} {v :
   have h := NodeAsChainShape.CanonicalTrace.Encoding.OpLaws.tick_node_rel
     (traceEncoding_opLaws S hn) (goldilocks_ready S hn) rho hv he (trailingAdmits S rho hn v i t)
     (by
-      apply traceEncoding_induction S hn (fun e due _ =>
+      apply traceEncoding_induction S hn (fun e due =>
         let pre := (rho.runDuties v (NodeAsChainShape.CanonicalTrace.afterClock rho
           (rho.stateBefore i v) v t) ([.poll t.toNat, .poll t.toNat, .pollPropose t.toNat].map
             (NodeAsChainShape.CanonicalTrace.engineDuty e))).1
@@ -130,7 +130,7 @@ private theorem trailingAdmits_mem_pool (hv : rho.ExecutionValid) {i : Nat} {v :
       (traceEncoding S hn).adapter.node
         (NodeAsChainShape.CanonicalTrace.stateAt (traceEncoding S hn) rho v (i + 1)) := by
     rw [stateAt_eq]
-    exact traceEncoding_induction S hn (fun e _ _ =>
+    exact traceEncoding_induction S hn (fun e _ =>
       ((rho.stateBefore (i + 1) v).st.1 hn).node =
         e.adapter.node (NodeAsChainShape.CanonicalTrace.stateAt e rho v (i + 1))) fun _ => by
       rw (config := { transparency := .default })
@@ -330,15 +330,14 @@ private theorem sign_mem_trailing (hv : rho.ExecutionValid) {i : Nat} {v : V} {s
 
 omit [DecidableEq V] in
 /-- No attestation body is an emitted vote. -/
-private theorem att_not_mem_emitted {io : VoteAuth (S.params (pubOf E) hn).n S.vote}
+private theorem att_not_mem_emitted
     {cs : List (Cut (goldilocksNode (S.params (pubOf E) hn)))} {w : WireAtt} :
-    Body.att w ∉ emitted io cs := by
+    Body.att w ∉ emitted cs := by
   intro h
   obtain ⟨c, -, hc⟩ := List.mem_flatMap.mp h
   match c with
   | .ac ℓ =>
-    obtain ⟨e, -, he⟩ := List.mem_filterMap.mp hc
-    obtain ⟨_, -, he⟩ := Option.map_eq_some_iff.mp he
+    obtain ⟨e, -, he⟩ := List.mem_map.mp hc
     cases he
   | .fg _ => exact absurd hc List.not_mem_nil
 
@@ -361,7 +360,7 @@ private theorem att_release_cases (hv : rho.ExecutionValid)
       relHead S rho v (stateAt S rho hn v j).outbox.head? := by
     intro h
     obtain ⟨q, hq, hqo⟩ := mem_relHead S rho h
-    obtain ⟨w, z, rfl⟩ := hvote q (List.mem_of_mem_head? hq)
+    obtain ⟨w, rfl⟩ := hvote q (List.mem_of_mem_head? hq)
     exact absurd (attObj_eq_pollObj S rho hqo).1 (by simp)
   have hflush : (attObj b : (Model.protoOf (compiled (goldilocks S)) E).Object) ∈
       relFlush S rho hn v (stateAt S rho hn v j) t →
@@ -479,7 +478,7 @@ private theorem stateAt_node_trace (v : V) (i : Nat) : (stateAt S rho hn v i).no
     (traceEncoding S hn).adapter.node
       (NodeAsChainShape.CanonicalTrace.stateAt (traceEncoding S hn) rho v i) := by
   rw [stateAt_eq]
-  exact traceEncoding_induction S hn (fun e _ _ =>
+  exact traceEncoding_induction S hn (fun e _ =>
     ((rho.stateBefore i v).st.1 hn).node =
       e.adapter.node (NodeAsChainShape.CanonicalTrace.stateAt e rho v i)) fun _ => by
     rw (config := { transparency := .default })

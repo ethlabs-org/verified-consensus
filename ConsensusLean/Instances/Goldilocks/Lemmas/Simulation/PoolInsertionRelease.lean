@@ -31,30 +31,6 @@ open Consensus.Model (pubOf)
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
-/-- The own-token gate holds at every engine state. -/
-private theorem stateAt_voteGate (hv : rho.StructuralValid) (v : V) (i : Nat) :
-    VoteGate (stateAt S rho hn v i) :=
-  (voteGate_iff _).2 fun m hm => stateAt_ownToken_exists S rho hn hv v i m hm
-
-omit [DecidableEq V] in
-/-- A state with an engine state's AC vote permission and vote authentication has its gate. -/
-private theorem voteGate_of_eq {st σ : State (S.params (pubOf E) hn) S.vote}
-    (hg : VoteGate σ) (hm : st.node.ac.mayVote = σ.node.ac.mayVote)
-    (hio : st.voteIO = σ.voteIO) : VoteGate st := by
-  rw [voteGate_iff] at hg ⊢
-  intro m h
-  rw [hm] at h
-  rw [hio]
-  exact hg m h
-
-omit [DecidableEq V] in
-private theorem nodeTick_mayVote (st : State (S.params (pubOf E) hn) S.vote) :
-    (nodeTick st (S.sign (pubOf E))).node.ac.mayVote = st.node.ac.mayVote := by
-  rw [nodeTick_eq (sign := _)]
-  split
-  · exact AC.step_mayVote _ _ _ _ _
-  · rfl
-
 /-- **A tick's pool insertion is queued before its trailing polls.** A vote `m` that the tick
 event `i` of `v` at `t` newly inserts into `v`'s pool is the envelope `(t, m)` of the shape after
 the tick's leading polls and proposal duties. -/
@@ -79,8 +55,6 @@ theorem tick_pool_insertion_queued (hv : rho.StructuralValid) {v : V} {i : Nat} 
     rw [pollBatch_node_of_fgDue _ _ (pollBatch_fgDue _ _)
       (pollFlush_of_unticked _ (by rw [pollBatch_ticked]))]
     exact pollBatch_node_of_fgDue st₀ _ (fgDue_eq_false S rho hn v i) (pollFlush_of_unticked _ rfl)
-  have hg : VoteGate st := voteGate_of_eq S hn (stateAt_voteGate S rho hn hv v i)
-    (by rw [hn']) (by dsimp only [st]; rw [poll_voteIO, poll_voteIO])
   have hshape : shapeOf S hn (atProposal S rho v (rho.stateBefore i v) t) =
       { nodeTick st (S.sign (pubOf E)) with ticked := true } := by
     rw [atProposal_shape S rho hn v _ t hsel, ← stateAt_eq S rho hn v i]
@@ -91,11 +65,8 @@ theorem tick_pool_insertion_queued (hv : rho.StructuralValid) {v : V} {i : Nat} 
     rw [hshape]
     have ht' : st.now = t := by dsimp only [st]; rw [pollBatch_now, pollBatch_now]
     intro hm
-    have hq := nodeTick_pool_insertion_queued st hg m (hn' ▸ hold) hm
+    have hq := nodeTick_pool_insertion_queued st m (hn' ▸ hold) hm
     rwa [ht'] at hq
-  have hgate : VoteGate (shapeOf S hn (atProposal S rho v (rho.stateBefore i v) t)) := by
-    rw [hshape]
-    exact voteGate_of_eq S hn hg (nodeTick_mayVote S hn st) (nodeTick_voteIO S hn st)
   have hpool : m ∈ (shapeOf S hn (rho.runDuties v
       (atProposal S rho v (rho.stateBefore i v) t)
       ((skeleton (pubOf E) S.vote).proposeAt t)).1).node.ac.pool m.slot := by
@@ -103,7 +74,7 @@ theorem tick_pool_insertion_queued (hv : rho.StructuralValid) {v : V} {i : Nat} 
       poll_pool_eq, poll_pool_eq] at hnew
     exact hnew
   have hq := proposal_pool_insertion_queued S rho hn v
-    (atProposal S rho v (rho.stateBefore i v) t) t hgate m
+    (atProposal S rho v (rho.stateBefore i v) t) t m
     (by rw [atProposal_now S rho hn v _ t hsel]; exact hbase) hpool
   rw [atProposal_now S rho hn v _ t hsel] at hq
   erw [runDuties_fst_append]
@@ -111,18 +82,18 @@ theorem tick_pool_insertion_queued (hv : rho.StructuralValid) {v : V} {i : Nat} 
   exact hq
 
 /-- **A delivery releases every envelope it queues.** Premises: `hheld`, each queued object is
-the canonical object of its vote with some token, held in the seen closure or the own vote with
-that token at the outbox head (`delivery_voteForward_canonical_held`); `hv'`, the delivering node
-is honest at `0`, so it signs the outbox votes. -/
+the canonical object of its vote, held in the seen closure or the own vote at the outbox head
+(`delivery_voteForward_canonical_held`); `hv'`, the delivering node is honest at `0`, so it signs
+the outbox votes. -/
 theorem delivery_voteForward_released_of (hv : rho.StructuralValid) {v : V}
     (hv' : v ∉ rho.faultyAt 0)
     {i : Nat} {o : (Model.protoOf (compiled (goldilocks S)) E).Object} {t : Time}
     (he : rho.events[i]? = some (.deliver v o t))
     (hheld : ∀ tv ∈ (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).voteForwards,
-      ∃ z, tv.2.2 = voteObj tv.2.1 z ∧
-        (voteObj tv.2.1 z ∈ Model.closure ((rho.stateBefore i v).seen ++ [o]) ∨
+      tv.2.2 = voteObj tv.2.1 ∧
+        (voteObj tv.2.1 ∈ Model.closure ((rho.stateBefore i v).seen ++ [o]) ∨
           (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).outbox.head? =
-            some (.vote (encodeVote tv.2.1) z)))
+            some (.vote (encodeVote tv.2.1))))
     (tv : Time × AC.Vote (Fintype.card V) × Wire (Fintype.card V) S.vote)
     (htv : tv ∈ (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).voteForwards) :
     Model.Obj.mk (.signed (rho.ownKey v) .poll)
@@ -140,9 +111,9 @@ theorem delivery_voteForward_released_of (hv : rho.StructuralValid) {v : V}
     rw [hshape]; exact (process_fgDue _ _ _).trans (fgDue_eq_false S rho hn v i)
   have hpre : pollPre (shapeOf S hn nd) (S.release (pubOf E)) = shapeOf S hn nd := by
     rw [pollPre_eq, hfg]; rfl
-  have hav : ∀ q ∈ (shapeOf S hn nd).voteForwards, ∃ z, q.2.2 = voteObj q.2.1 z ∧
-      (voteObj q.2.1 z ∈ Model.closure nd.seen ∨
-        (shapeOf S hn nd).outbox.head? = some (.vote (encodeVote q.2.1) z)) := by
+  have hav : ∀ q ∈ (shapeOf S hn nd).voteForwards, q.2.2 = voteObj q.2.1 ∧
+      (voteObj q.2.1 ∈ Model.closure nd.seen ∨
+        (shapeOf S hn nd).outbox.head? = some (.vote (encodeVote q.2.1))) := by
     intro q hq
     rw [hshape]
     exact hheld q (hshape ▸ hq)
@@ -150,24 +121,24 @@ theorem delivery_voteForward_released_of (hv : rho.StructuralValid) {v : V}
       Model.Obj.mk (.signed (rho.ownKey v) .poll)
         (.data (.voteForward q.1 (encodeVote q.2.1))) [q.2.2] ∈
           (rho.dutyStep v nd (.poll t.toNat)).2 := by
-    by_cases hh : ∀ q ∈ (shapeOf S hn nd).voteForwards, ∃ z, q.2.2 = voteObj q.2.1 z ∧
-        voteObj q.2.1 z ∈ Model.closure nd.seen
+    by_cases hh : ∀ q ∈ (shapeOf S hn nd).voteForwards, q.2.2 = voteObj q.2.1 ∧
+        voteObj q.2.1 ∈ Model.closure nd.seen
     · exact dutyStep_poll_voteForward S rho hn v nd t.toNat (poll_selected S rho hv v) hself hh
     · push Not at hh
       obtain ⟨q, hq, hnot⟩ := hh
-      obtain ⟨z, hz, hq'⟩ := hav q hq
-      have hhead := hq'.resolve_left (hnot z hz)
+      obtain ⟨hz, hq'⟩ := hav q hq
+      have hhead := hq'.resolve_left (hnot hz)
       obtain ⟨hsign, hk⟩ := delivery_outbox_vote_member S rho hn hv hv' i o q.2.1
         (List.mem_of_mem_head? (Option.mem_def.mpr (hshape ▸ hhead)))
       apply dutyStep_poll_voteForward_of_own_vote S rho hn v nd t.toNat
-        (poll_selected S rho hv v) hself q.2.1 z hsign hk (by rw [hpre]; exact hhead)
+        (poll_selected S rho hv v) hself q.2.1 hsign hk (by rw [hpre]; exact hhead)
       intro r hr
-      obtain ⟨z', hz', h | h⟩ := hav r hr
-      · exact ⟨z', hz', Or.inr h⟩
-      · obtain ⟨hw, hzz⟩ := Body.vote.inj (Option.some.inj (h.symm.trans hhead))
+      obtain ⟨hz', h | h⟩ := hav r hr
+      · exact ⟨hz', Or.inr h⟩
+      · have hw := Body.vote.inj (Option.some.inj (h.symm.trans hhead))
         have hd := congrArg (decodeVote (Fintype.card V)) hw
         simp only [decodeVote_encodeVote, Option.some.injEq] at hd
-        exact ⟨z', hz', Or.inl ⟨hd, hzz⟩⟩
+        exact ⟨hz', Or.inl hd⟩
   have hout := hrel tv (hshape ▸ htv)
   simp only [Model.Run.releasesAt, he]
   unfold Model.Run.deliver
@@ -200,8 +171,8 @@ theorem delivery_pool_insertion_queued (hv : rho.StructuralValid) {v : V}
   rw [← hnow]
   rw [process_eq (stateAt S rho hn v i) o (Model.digests rho.hash o)]
   exact foldl_processOne_pool_insertion_queued (sp := S.params (pubOf E) hn)
-    (stateAt S rho hn v i).voteIO (Model.digests rho.hash o) _
-    (stateAt S rho hn v i) (stateAt_voteGate S rho hn hv v i) m hold
+    (Model.digests rho.hash o) _
+    (stateAt S rho hn v i) m hold
     (show m ∈ (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).node.ac.pool m.slot
       from hnode.symm ▸ hnew)
 
@@ -209,14 +180,14 @@ section QueuedObjects
 
 variable {sp : AC.ACParams}
 
-/-- A fresh envelope's object is the own object with its own token, whose body the same handler
+/-- A fresh envelope's object is the own object, whose body the same handler
 queues and whose vote a cut of the handler emits, or the received object of a message call
 admitting that vote. -/
 theorem apply_voteForward_obj (st : State sp S.vote) origin r (t : Time)
     (v : AC.Vote sp.n) (w : Wire sp.n S.vote) (h : (t, v, w) ∈ (apply st origin r).voteForwards) :
     (t, v, w) ∈ st.voteForwards ∨
-      (∃ z, w = voteObj v z ∧ Body.vote (encodeVote v) z ∈ (apply st origin r).outbox ∧
-        ownToken st.voteIO v = some z ∧ ∃ ℓ, Cut.ac ℓ ∈ r.2 ∧ ∃ em ∈ ℓ.emits, em.msg = v) ∨
+      (w = voteObj v ∧ Body.vote (encodeVote v) ∈ (apply st origin r).outbox ∧
+        ∃ ℓ, Cut.ac ℓ ∈ r.2 ∧ ∃ em ∈ ℓ.emits, em.msg = v) ∨
       (origin = some w ∧ ∃ ℓ, Cut.ac ℓ ∈ r.2 ∧ ℓ.call = .message v) := by
   classical
   simp only [apply, List.mem_append] at h
@@ -228,14 +199,14 @@ theorem apply_voteForward_obj (st : State sp S.vote) origin r (t : Time)
   right
   have hcand := (List.mem_dedup.mp (List.mem_filter.mp hu).1)
   split_ifs at hw' with hown
-  · obtain ⟨z, hz, rfl⟩ := Option.map_eq_some_iff.mp hw'
+  · cases hw'
     obtain ⟨c, hc, hvc⟩ := List.mem_flatMap.mp hown
     cases c with
     | fg _ => cases hvc
     | ac ℓ =>
       obtain ⟨e, he', rfl⟩ := List.mem_map.mp hvc
-      exact Or.inl ⟨z, rfl, List.mem_append_right _ (mem_emitted.mpr ⟨⟨ℓ, hc, e, he', rfl⟩, hz⟩),
-        hz, ℓ, hc, e, he', rfl⟩
+      exact Or.inl ⟨rfl, List.mem_append_right _ (mem_emitted.mpr ⟨ℓ, hc, e, he', rfl⟩),
+        ℓ, hc, e, he', rfl⟩
   · refine Or.inr ⟨hw', ?_⟩
     obtain ⟨c, hc, hvc⟩ := List.mem_flatMap.mp hcand
     cases c with
@@ -249,92 +220,92 @@ theorem apply_voteForward_obj (st : State sp S.vote) origin r (t : Time)
       · exact absurd (List.mem_flatMap.mpr ⟨.ac ℓ, hc, hm⟩) hown
 
 /-- Each envelope a processed object queues carries the canonical object of its vote: the own
-object with the token of a queued own body, or the processed object itself. -/
-private theorem processOne_voteForward_obj (io : VoteAuth sp.n S.vote)
+object of a queued own body, or the processed object itself. -/
+private theorem processOne_voteForward_obj
     (hs : List (Header Info × Nat)) (st : State sp S.vote) (o : Wire sp.n S.vote)
     (t : Time) (v : AC.Vote sp.n) (w : Wire sp.n S.vote)
-    (h : (t, v, w) ∈ (processOne io hs st o).voteForwards) :
-    (t, v, w) ∈ st.voteForwards ∨ ∃ z, w = voteObj v z ∧
-      (Body.vote (encodeVote v) z ∈ (processOne io hs st o).outbox ∨ w = o) := by
+    (h : (t, v, w) ∈ (processOne hs st o).voteForwards) :
+    (t, v, w) ∈ st.voteForwards ∨ w = voteObj v ∧
+      (Body.vote (encodeVote v) ∈ (processOne hs st o).outbox ∨ w = o) := by
   have hrelay : ∀ (s : State sp S.vote) (c : Prop) (_ : Decidable c),
       (relayIf s c o).voteForwards = s.voteForwards ∧ (relayIf s c o).outbox = s.outbox := by
     intro s c _
     unfold relayIf
     split <;> exact ⟨rfl, rfl⟩
-  rcases canonEvent_cases io hs o with he | ⟨B, he⟩ | ⟨m, he⟩ | ⟨a, he⟩
+  rcases canonEvent_cases hs o with he | ⟨B, he⟩ | ⟨m, he⟩ | ⟨a, he⟩
   · simp only [AsChainShape.processOne_eq, he] at h
     exact Or.inl h
   · simp only [AsChainShape.processOne_eq, he] at h ⊢
     rw [(hrelay _ _ _).1] at h
     rw [(hrelay _ _ _).2]
-    rcases apply_voteForward_obj S st none _ t v w h with h | ⟨z, hz, hb, -⟩ | ⟨h, -⟩
+    rcases apply_voteForward_obj S st none _ t v w h with h | ⟨hz, hb, -⟩ | ⟨h, -⟩
     · exact Or.inl h
-    · exact Or.inr ⟨z, hz, Or.inl hb⟩
+    · exact Or.inr ⟨hz, Or.inl hb⟩
     · cases h
   · simp only [AsChainShape.processOne_eq, he] at h ⊢
-    rcases apply_voteForward_obj S st (some o) _ t v w h with h | ⟨z, hz, hb, -⟩ | ⟨h, ℓ, hℓ, hc⟩
+    rcases apply_voteForward_obj S st (some o) _ t v w h with h | ⟨hz, hb, -⟩ | ⟨h, ℓ, hℓ, hc⟩
     · exact Or.inl h
-    · exact Or.inr ⟨z, hz, Or.inl hb⟩
+    · exact Or.inr ⟨hz, Or.inl hb⟩
     · cases Option.some.inj h
       simp only [Node.onMessage, Node.acCall, List.mem_singleton] at hℓ
       cases Cut.ac.inj hℓ
       cases hc
-      rcases canonEvent_eq_some he with ⟨B, hB, -⟩ | ⟨v', z, hv, ho, -⟩ | ⟨a, ha, -⟩
+      rcases canonEvent_eq_some he with ⟨B, hB, -⟩ | ⟨v', hv, ho⟩ | ⟨a, ha, -⟩
       · cases hB
       · cases hv
-        exact Or.inr ⟨z, ho, Or.inr rfl⟩
+        exact Or.inr ⟨ho, Or.inr rfl⟩
       · cases ha
   · simp only [AsChainShape.processOne_eq, he] at h ⊢
     rw [(hrelay _ _ _).1] at h
     rw [(hrelay _ _ _).2]
-    rcases apply_voteForward_obj S st none _ t v w h with h | ⟨z, hz, hb, -⟩ | ⟨h, -⟩
+    rcases apply_voteForward_obj S st none _ t v w h with h | ⟨hz, hb, -⟩ | ⟨h, -⟩
     · exact Or.inl h
-    · exact Or.inr ⟨z, hz, Or.inl hb⟩
+    · exact Or.inr ⟨hz, Or.inl hb⟩
     · cases h
 
 /-- Over a delivery traversal of objects from `L`, every queued object is the canonical object
-of its vote: an object of `L`, or the own object whose same-token body is queued. -/
-private theorem foldl_voteForward_obj (io : VoteAuth sp.n S.vote)
+of its vote: an object of `L`, or the own object whose body is queued. -/
+private theorem foldl_voteForward_obj
     (hs : List (Header Info × Nat)) (L : List (Wire sp.n S.vote)) :
     ∀ (os : List (Wire sp.n S.vote)) (st : State sp S.vote), (∀ x ∈ os, x ∈ L) →
-    (∀ q ∈ st.voteForwards, ∃ z, q.2.2 = voteObj q.2.1 z ∧
-      (Body.vote (encodeVote q.2.1) z ∈ st.outbox ∨ q.2.2 ∈ L)) →
-    ∀ q ∈ (os.foldl (processOne io hs) st).voteForwards, ∃ z, q.2.2 = voteObj q.2.1 z ∧
-      (Body.vote (encodeVote q.2.1) z ∈ (os.foldl (processOne io hs) st).outbox ∨ q.2.2 ∈ L) := by
+    (∀ q ∈ st.voteForwards, q.2.2 = voteObj q.2.1 ∧
+      (Body.vote (encodeVote q.2.1) ∈ st.outbox ∨ q.2.2 ∈ L)) →
+    ∀ q ∈ (os.foldl (processOne hs) st).voteForwards, q.2.2 = voteObj q.2.1 ∧
+      (Body.vote (encodeVote q.2.1) ∈ (os.foldl (processOne hs) st).outbox ∨ q.2.2 ∈ L) := by
   intro os
   induction os with
   | nil => exact fun _ _ h0 => h0
   | cons o os ih =>
     intro st hos h0
-    have hsub : st.outbox ⊆ (processOne io hs st o).outbox := by
+    have hsub : st.outbox ⊆ (processOne hs st o).outbox := by
       intro x hx
       rw [processOne_outbox_eq (fun _ => st.self) (fun _ _ _ _ _ => 0)]
       exact List.mem_append_left _ hx
-    refine ih (processOne io hs st o) (fun x hx => hos x (List.mem_cons_of_mem _ hx)) ?_
+    refine ih (processOne hs st o) (fun x hx => hos x (List.mem_cons_of_mem _ hx)) ?_
     rintro ⟨t, v, w⟩ hq
-    rcases processOne_voteForward_obj S io hs st o t v w hq with hq | ⟨z, hz, hb | rfl⟩
-    · obtain ⟨z, hz, hb | hb⟩ := h0 _ hq
-      · exact ⟨z, hz, Or.inl (hsub hb)⟩
-      · exact ⟨z, hz, Or.inr hb⟩
-    · exact ⟨z, hz, Or.inl hb⟩
-    · exact ⟨z, hz, Or.inr (hos _ List.mem_cons_self)⟩
+    rcases processOne_voteForward_obj S hs st o t v w hq with hq | ⟨hz, hb | rfl⟩
+    · obtain ⟨hz, hb | hb⟩ := h0 _ hq
+      · exact ⟨hz, Or.inl (hsub hb)⟩
+      · exact ⟨hz, Or.inr hb⟩
+    · exact ⟨hz, Or.inl hb⟩
+    · exact ⟨hz, Or.inr (hos _ List.mem_cons_self)⟩
 
 end QueuedObjects
 
 /-- **Every envelope a delivery queues carries the canonical object of its vote, held or
-pending.** Each queued object is `voteObj m z` for its vote `m`: the received object, a part of
-the delivered receipt and so in the seen closure, or the own object, whose body with the same
-token is the head of the ordinary outbox. The queue is empty at every event boundary, so the
+pending.** Each queued object is `voteObj m` for its vote `m`: the received object, a part of
+the delivered receipt and so in the seen closure, or the own object, whose body is
+the head of the ordinary outbox. The queue is empty at every event boundary, so the
 delivery's processing is the whole history. Discharges `hheld` of
 `delivery_voteForward_released_of`. -/
 theorem delivery_voteForward_canonical_held (hv : rho.StructuralValid) {v : V}
     {i : Nat} {o : (Model.protoOf (compiled (goldilocks S)) E).Object} {t : Time}
     (he : rho.events[i]? = some (.deliver v o t)) :
     ∀ tv ∈ (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).voteForwards,
-      ∃ z, tv.2.2 = voteObj tv.2.1 z ∧
-        (voteObj tv.2.1 z ∈ Model.closure ((rho.stateBefore i v).seen ++ [o]) ∨
+      tv.2.2 = voteObj tv.2.1 ∧
+        (voteObj tv.2.1 ∈ Model.closure ((rho.stateBefore i v).seen ++ [o]) ∨
           (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).outbox.head? =
-            some (.vote (encodeVote tv.2.1) z)) := by
+            some (.vote (encodeVote tv.2.1))) := by
   intro tv htv
   have hnow : (stateAt S rho hn v i).now = t :=
     (now_eq_lastClock S rho hn hv v i).trans (lastClock_of_deliver S rho hv v he)
@@ -344,17 +315,17 @@ theorem delivery_voteForward_canonical_held (hv : rho.StructuralValid) {v : V}
     · rwa [hnow] at h
   have hproc := process_oneVote (digestOf S rho) (Model.digests rho.hash o)
     (hv.in_horizon _ (List.mem_of_getElem? he)).1
-    (delivered (stateAt S rho hn v i).voteIO (Model.digests rho.hash o) (stateAt S rho hn v i) o)
+    (delivered (Model.digests rho.hash o) (stateAt S rho hn v i) o)
     (stateAt S rho hn v i) hnow hpre
   have hlen := ((atMostOneVote_iff _).mp hproc.atMost).2
   change (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).outbox.length ≤ 1 at hlen
-  change tv ∈ ((delivered (stateAt S rho hn v i).voteIO (Model.digests rho.hash o)
-    (stateAt S rho hn v i) o).foldl (processOne (stateAt S rho hn v i).voteIO
+  change tv ∈ ((delivered (Model.digests rho.hash o)
+    (stateAt S rho hn v i) o).foldl (processOne
       (Model.digests rho.hash o)) (stateAt S rho hn v i)).voteForwards at htv
-  obtain ⟨z, hz, hb | hL⟩ := foldl_voteForward_obj S (stateAt S rho hn v i).voteIO
+  obtain ⟨hz, hb | hL⟩ := foldl_voteForward_obj S
     (Model.digests rho.hash o) _ _ (stateAt S rho hn v i) (fun x hx => hx)
     (fun q hq => by rw [voteForwards_empty S rho hn hv v i] at hq; cases hq) tv htv
-  · refine ⟨z, hz, Or.inr ?_⟩
+  · refine ⟨hz, Or.inr ?_⟩
     change _ ∈ (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).outbox at hb
     generalize (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).outbox = q at hb hlen ⊢
     cases q with
@@ -363,179 +334,10 @@ theorem delivery_voteForward_canonical_held (hv : rho.StructuralValid) {v : V}
       cases bs with
       | nil => exact congrArg some (List.mem_singleton.mp hb).symm
       | cons c cs => simp at hlen
-  · refine ⟨z, hz, Or.inl ?_⟩
+  · refine ⟨hz, Or.inl ?_⟩
     rw [← hz]
     exact List.mem_flatMap.mpr ⟨o, List.mem_append_right _ (List.mem_singleton_self _),
-      mem_delivered _ _ hL⟩
-
-section QueuedChecks
-
-variable {sp : AC.ACParams}
-
-omit [DecidableEq V] in
-private theorem acCall_val (self : Fin sp.n) (st : NodeState (goldilocksNode sp)) (t : Time)
-    (c) {ℓ} (h : Cut.ac ℓ = (Node.acCall self st t c).2) : ∀ e ∈ ℓ.emits, e.msg.val = self := by
-  have hc := Node.acCall_chain self st t c
-  rw [← h] at hc
-  cases hc with
-  | cons hs hc =>
-    intro e he
-    have hm := emits_val self st.ac ℓ.frame t ℓ.call
-    rw [hs.2.1] at hm
-    exact hm e he
-
-omit [DecidableEq V] in
-private theorem onBlock_val (self : Fin sp.n) (st : NodeState (goldilocksNode sp)) (t : Time)
-    B {ℓ} (h : Cut.ac ℓ ∈ (Node.onBlock self st t B).2) : ∀ e ∈ ℓ.emits, e.msg.val = self := by
-  exact emits_val_of_mem_exec (fun _ => self) (fun _ _ _ _ _ => 0)
-    self st t (.block B) h
-
-omit [DecidableEq V] in
-private theorem ownChecks_of_eq {st st' : State sp S.vote} (h : OwnChecks S st)
-    (hio : st'.voteIO = st.voteIO) (hself : st'.self = st.self) : OwnChecks S st' := by
-  rw [ownChecks_iff] at h ⊢
-  intro m z hm hz
-  rw [hio] at hz ⊢
-  exact h m z (hm.trans hself) hz
-
-omit [DecidableEq V] in
-/-- Processing one object keeps every queued token checked: an own envelope carries the own
-token of an own emission, and a received one is the object whose check admitted the vote. -/
-private theorem queuedChecked_processOne (hs : List (Header Info × Nat)) (st : State sp S.vote)
-    (o : Wire sp.n S.vote) (h : QueuedChecked S st) (hown : OwnChecks S st) :
-    QueuedChecked S (processOne st.voteIO hs st o) := by
-  have hrelay : ∀ (s : State sp S.vote) (c : Prop) (_ : Decidable c),
-      QueuedChecked S s → QueuedChecked S (relayIf s c o) := by
-    intro s c _ hs'
-    rw [queuedChecked_iff] at hs' ⊢
-    unfold relayIf
-    split <;> exact hs'
-  rcases canonEvent_cases st.voteIO hs o with he | ⟨B, he⟩ | ⟨m, he⟩ | ⟨a, he⟩
-  · simp only [AsChainShape.processOne_eq, he]
-    exact h
-  · simp only [AsChainShape.processOne_eq, he]
-    refine hrelay _ _ _ (queuedChecked_apply S st none _ h hown
-      (fun ℓ hℓ => onBlock_val _ _ _ _ hℓ) (fun _ _ h => by cases h))
-  · simp only [AsChainShape.processOne_eq, he]
-    refine queuedChecked_apply S st (some o) _ h hown ?_ ?_
-    · intro ℓ hℓ
-      simp only [Node.onMessage, List.mem_singleton] at hℓ
-      exact acCall_val _ _ _ _ hℓ
-    · rintro w v hw ⟨ℓ, hℓ, hc⟩
-      cases Option.some.inj hw
-      obtain ⟨lm, hlm, hcuts⟩ := Node.onMessage_cuts st.self st.node st.now m
-      rw [hcuts, List.mem_singleton] at hℓ
-      cases Cut.ac.inj hℓ
-      cases hlm.symm.trans hc
-      rcases canonEvent_eq_some he with ⟨B, hB, -⟩ | ⟨v', z, hv, ho, hck⟩ | ⟨a, ha, -⟩
-      · cases hB
-      · cases hv
-        exact ⟨z, ho, hck⟩
-      · cases ha
-  · simp only [AsChainShape.processOne_eq, he]
-    refine hrelay _ _ _ (queuedChecked_apply S st none _ h hown ?_ (fun _ _ h => by cases h))
-    intro ℓ hℓ
-    simp [Node.onAttestation] at hℓ
-
-omit [DecidableEq V] in
-/-- A delivery traversal keeps every queued token checked. -/
-private theorem queuedChecked_foldl (hs : List (Header Info × Nat)) (io : VoteAuth sp.n S.vote) :
-    ∀ (os : List (Wire sp.n S.vote)) (st : State sp S.vote), st.voteIO = io →
-      QueuedChecked S st → OwnChecks S st →
-      QueuedChecked S (os.foldl (processOne io hs) st) := by
-  intro os
-  induction os with
-  | nil => exact fun _ _ h _ => h
-  | cons o os ih =>
-    intro st hio h hown
-    subst hio
-    exact ih _ (processOne_voteIO _ _ _ _) (queuedChecked_processOne S hs st o h hown)
-      (ownChecks_of_eq S hown (processOne_voteIO _ _ _ _) (processOne_self _ _ _ _))
-
-omit [DecidableEq V] in
-theorem queuedChecked_recordOwn (st : State sp S.vote) o hs (h : QueuedChecked S st)
-    (hown : OwnChecks S st) : QueuedChecked S (recordOwn st o hs) := by
-  have hfields := (queuedChecked_iff S st).mp h
-  rw [AsChainShape.recordOwn_eq]
-  split
-  · exact (queuedChecked_iff S _).mpr hfields
-  · split
-    · exact queuedChecked_apply S st none _ h hown (fun ℓ hℓ => onBlock_val _ _ _ _ hℓ)
-        (fun _ _ h => by cases h)
-    · exact h
-  · exact h
-
-omit [DecidableEq V] in
-theorem queuedChecked_propose (st : State sp S.vote) s (h : QueuedChecked S st) :
-    QueuedChecked S (propose st s).1 := by
-  rw [queuedChecked_iff] at h ⊢
-  rw [propose_eq]; dsimp only; split <;> exact h
-
-omit [DecidableEq V] in
-theorem queuedChecked_nodeTick {sign : Fin sp.n → Time → Bool} (st : State sp S.vote)
-    (h : QueuedChecked S st)
-    (hown : OwnChecks S st) : QueuedChecked S (nodeTick st sign) := by
-  rw [nodeTick_eq (sign := _)]
-  split
-  · apply (queuedChecked_iff S _).mpr
-    apply (queuedChecked_iff S _).mp
-      (queuedChecked_apply S st none _ h hown ?_ (fun _ _ h => by cases h))
-    intro ℓ hℓ
-    exact acCall_val _ _ _ _ (List.mem_singleton.mp hℓ)
-  · exact h
-
-omit [DecidableEq V] in
-theorem queuedChecked_poll {release : Fin sp.n → Time → Bool} (st : State sp S.vote) u :
-    QueuedChecked S (pollBatch st u release).1 := by
-  rw [queuedChecked_iff]
-  intro q hq
-  rw [pollBatch_fst, poll_voteForwards] at hq
-  cases hq
-
-end QueuedChecks
-
-omit [DecidableEq V] in
-/-- A node's own check accepts its own proofs on its own votes. -/
-theorem ownChecks_of_eq_voteIO {v : V}
-    {st : State (S.params (pubOf E) hn) S.vote}
-    (hio : st.voteIO = voteAuth (rho.membership v)) (hself : st.self = rho.ownKey v) :
-    OwnChecks S st := by
-  rw [ownChecks_iff]
-  intro m z hm hz
-  rw [hio] at hz ⊢
-  rw [hm, hself]
-  obtain ⟨f, hf, rfl⟩ := Option.map_eq_some_iff.mp hz
-  obtain ⟨hs, rfl⟩ := rho.membership_own_eq_some hf
-  rw [voteAuth_check, voteCheck_iff]
-  refine ⟨?_, hs, rfl⟩
-  change (decodeVote _ (encodeVote m)).map _ = _
-  rw [decodeVote_encodeVote, ← hself, ← hm]
-  rfl
-
-/-- **Every envelope a delivery queues carries a token that verifies.** -/
-theorem delivery_voteForward_checked (hv : rho.StructuralValid) {v : V}
-    {i : Nat} {o : (Model.protoOf (compiled (goldilocks S)) E).Object} {t : Time}
-    (he : rho.events[i]? = some (.deliver v o t)) :
-    ∀ tv ∈ (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).voteForwards,
-      ∃ z, tv.2.2 = voteObj tv.2.1 z ∧
-        voteCheck S rho tv.2.1.val (S.vote.voteRole tv.2.1.slot) (encodeVote tv.2.1) z = true := by
-  have _ := he
-  have h := queuedChecked_foldl S (Model.digests rho.hash o) (stateAt S rho hn v i).voteIO
-    (delivered (stateAt S rho hn v i).voteIO (Model.digests rho.hash o) (stateAt S rho hn v i) o)
-    (stateAt S rho hn v i) rfl
-    ((queuedChecked_iff S _).mpr (fun q hq => by
-      rw [voteForwards_empty S rho hn hv v i] at hq; cases hq))
-    (ownChecks_of_eq_voteIO S rho hn (stateAt_voteIO S rho hn v i) (self_eq_ownKey S rho hn v i))
-  intro tv htv
-  obtain ⟨z, hz, hc⟩ := (queuedChecked_iff S _).mp h tv htv
-  refine ⟨z, hz, ?_⟩
-  have hio : (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).voteIO =
-      voteAuth (rho.membership v) :=
-    (process_voteIO S hn _ _ _).trans (stateAt_voteIO S rho hn v i)
-  change (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).voteIO.check _ _ _ _ = _
-    at hc
-  rw [hio] at hc
-  exact hc
+      mem_delivered _ hL⟩
 
 end Consensus.Goldilocks.Simulation
 

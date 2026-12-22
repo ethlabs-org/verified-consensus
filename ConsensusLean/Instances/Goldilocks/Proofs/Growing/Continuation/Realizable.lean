@@ -391,9 +391,9 @@ theorem handover_realizable (F : ChainShapeFamily O Info) (K : Contract Progress
   obtain ⟨hash, hinj⟩ := Countable.exists_injective_nat (protoOf (compiled F) p.env).Item
   obtain ⟨relay, events, hv, he, hc⟩ :=
     Model.canonical_run_from_causal O (compiled F) V p.env p.faultyAt p.faultyAt_mono H hH key
-      sel (handoverSel_admits F p.env q) p.submit hash (fun _ _ _ => 0) g
+      sel (handoverSel_admits F p.env q) p.submit hash g
   let rho := Model.Run.mk (F := compiled F) (E := p.env) p.faultyAt p.faultyAt_mono H events key
-    sel p.submit relay hash (fun _ _ _ => 0)
+    sel p.submit relay hash
   let r : (Sys F V).Run := ⟨p.env, rho⟩
   have hnc : ¬ rho.HashCollision :=
     Model.Run.not_hashCollision_of_injective (Model.Run.injectiveHash_iff.mpr hinj)

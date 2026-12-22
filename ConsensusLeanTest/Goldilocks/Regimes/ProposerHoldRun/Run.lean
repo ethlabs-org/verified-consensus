@@ -107,11 +107,10 @@ theorem hash_injective : Function.Injective hash := by
   · simp only [ha, hb, ↓reduceIte, add_left_inj] at hab
     exact enc_injective hab
 
-/-- The base run: the point, the PKI, the selection, the hash and constant
-membership proofs; no events. -/
+/-- The base run: the point, the PKI, the selection and the hash; no
+events. -/
 noncomputable def base : Model.Run (compiled (goldilocks { S with vote := stock })) env :=
-  ⟨faulty, faulty_mono, 41, [], Equiv.refl _, sel S, fun _ _ => [], fun _ _ => [], hash,
-    fun _ _ _ => 0⟩
+  ⟨faulty, faulty_mono, 41, [], Equiv.refl _, sel S, fun _ _ => [], fun _ _ => [], hash⟩
 
 /-- Key `1`'s releases at time `12` are held back by `2`. -/
 def delay (e : Ev S) : Time := if e.node = 1 ∧ e.time = 12 then 2 else 0

@@ -61,7 +61,7 @@ theorem trailing_rel {i : Nat} {v : V} {t : Time} :
             ((traceEncoding S hn).adapter.node post) ((traceEncoding S hn).adapter.now post)
             (encodeTxs (Model.mempool rho.inbox v t)) .fgUpdate).1
           else (traceEncoding S hn).adapter.node post) := by
-  apply traceEncoding_induction S hn (fun e due _ =>
+  apply traceEncoding_induction S hn (fun e due =>
     let pre := (rho.runDuties v (NodeAsChainShape.CanonicalTrace.afterClock rho
       (rho.stateBefore i v) v t) ([.poll t.toNat, .poll t.toNat, .pollPropose t.toNat].map
         (NodeAsChainShape.CanonicalTrace.engineDuty e))).1

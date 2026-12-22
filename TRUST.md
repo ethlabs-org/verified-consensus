@@ -156,9 +156,8 @@ allowlist: a privacy check, not a trust check.
 Model adequacy assumes one-key-per-validator PKI, an exact check of who is selected for a role, the stated delivery
 service (including forwarded adversarial objects and persistent transaction inboxes), known Δ and unit ticks,
 restart/tick/delivery event order and restarts at wakes.
-A node discards an arriving object if any signature in it is by a key not selected for its role (`Run.accepts`), and a
-node's check of a membership proof passes exactly the proofs of selected signers (`Run.membership`). No statement covers a
-deployment in which these checks can fail.
+A node discards an arriving object if any signature in it is by a key not selected for its role (`Run.accepts`). No
+statement covers a deployment in which this check can fail.
 Unforgeable signatures and collision resistance are not assumed by the five certified statements about single runs: each guarantee
 names the forgery (`Run.Forgery`) or the collision (`Run.HashCollision`) that lifts it. The endpoint `MeetsObligations`
 and the statements with dynasties, which are proved but not certified, are about runs without a forged signature.

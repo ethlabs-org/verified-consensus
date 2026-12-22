@@ -131,17 +131,17 @@ theorem declared_vote_no_message_after_accepted_block {sp : AC.ACParams}
     (hs : List (Blocks.Header Info × Nat)) (i : Nat)
     (σ : State sp stock) (B : Blk sp) (v : AC.Vote sp.n)
     (ha : B.fgPayload = []) (_hp : B.acPayload = ([v], []))
-    (hc : canonEvent sp σ.voteIO hs (blockObj sp B) = some (.block B))
+    (hc : canonEvent sp (binding := stock) hs (blockObj sp B) = some (.block B))
     (hslot : ¬ sp.toParams.slotOf σ.now < B.slot) (hfg : σ.node.fg.onBlock B ≠ none) :
-    deliverRecs σ.voteIO proposer dg hs σ.self σ.now i
-        (delivered σ.voteIO hs σ (blockObj sp B)) σ.node 0 =
+    deliverRecs proposer dg hs σ.self σ.now i
+        (delivered hs σ (blockObj sp B)) σ.node 0 =
       groupRecs proposer dg σ.self σ.node σ.now (Nat.pair i 0) (.block B) := by
-  have hr : ¬ Refuses σ.voteIO hs σ (blockObj sp B) := fun h =>
-    ((refuses_iff_of_canonEvent σ.voteIO hs hc).mp h).elim hslot hfg
-  have hd : delivered σ.voteIO hs σ (blockObj sp B) = [blockObj sp B] := by
+  have hr : ¬ Refuses hs σ (blockObj sp B) := fun h =>
+    ((refuses_iff_of_canonEvent hs hc).mp h).elim hslot hfg
+  have hd : delivered hs σ (blockObj sp B) = [blockObj sp B] := by
     have hcar : (blockObj sp (binding := stock) B).carried = [] := by
       simp [blockObj_eq, Model.Obj.carried, payloadObjs, ha]
-    rw [delivered_eq, visit_of_not_refuses σ.voteIO hs hr, hcar, visitList]
+    rw [delivered_eq, visit_of_not_refuses hs hr, hcar, visitList]
     rfl
   rw [hd]
   simp [deliverRecs_cons, deliverRecs_nil, hc]
@@ -154,16 +154,16 @@ theorem payload_skipped_after_refused_block {sp : AC.ACParams}
     (dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n))
     (hs : List (Blocks.Header Info × Nat)) (i : Nat)
     (σ : State sp stock) (B : Blk sp)
-    (hc : canonEvent sp σ.voteIO hs (blockObj sp B) = some (.block B))
+    (hc : canonEvent sp (binding := stock) hs (blockObj sp B) = some (.block B))
     (hrefused : sp.toParams.slotOf σ.now < B.slot ∨ σ.node.fg.onBlock B = none) :
-    deliverRecs σ.voteIO proposer dg hs σ.self σ.now i
-        (delivered σ.voteIO hs σ (blockObj sp B)) σ.node 0 =
+    deliverRecs proposer dg hs σ.self σ.now i
+        (delivered hs σ (blockObj sp B)) σ.node 0 =
       groupRecs proposer dg σ.self σ.node σ.now (Nat.pair i 0) (.block B) := by
-  have hd : delivered σ.voteIO hs σ (blockObj sp B) = [blockObj sp B] := by
+  have hd : delivered hs σ (blockObj sp B) = [blockObj sp B] := by
     rw [delivered_eq]
-    rcases visit_cases σ.voteIO hs σ (blockObj sp B) with ⟨-, hv⟩ | ⟨hr, -⟩
+    rcases visit_cases hs σ (blockObj sp B) with ⟨-, hv⟩ | ⟨hr, -⟩
     · rw [hv]
-    · exact absurd ((refuses_iff_of_canonEvent σ.voteIO hs hc).mpr hrefused) hr
+    · exact absurd ((refuses_iff_of_canonEvent hs hc).mpr hrefused) hr
   rw [hd]
   simp [deliverRecs_cons, deliverRecs_nil, hc]
 
@@ -176,23 +176,23 @@ theorem undecoded_block_dropped {sp : AC.ACParams}
     (dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n))
     (hs : List (Blocks.Header Info × Nat)) (self : Fin sp.n) (t : Time) (i : Nat)
     (σ : State sp stock) (k : Fin sp.n) (s : Nat) (h : Blocks.Header Info)
-    (v : AC.Vote sp.n) (z : Nat)
-    (hc : canonEvent sp σ.voteIO hs
-      (.mk (.signed k (.proposer s)) (.item h) [voteObj v z]) = none) :
-    deliverRecs σ.voteIO proposer dg hs self t i
-      (delivered σ.voteIO hs σ (.mk (.signed k (.proposer s)) (.item h) [voteObj v z]))
+    (v : AC.Vote sp.n)
+    (hc : canonEvent sp (binding := stock) hs
+      (.mk (.signed k (.proposer s)) (.item h) [voteObj v]) = none) :
+    deliverRecs proposer dg hs self t i
+      (delivered hs σ (.mk (.signed k (.proposer s)) (.item h) [voteObj v]))
       σ.node 0 = [] := by
-  let o : Wire sp.n stock := .mk (.signed k (.proposer s)) (.item h) [voteObj v z]
-  change canonEvent sp σ.voteIO hs o = none at hc
-  have hr : Refuses σ.voteIO hs σ o :=
-    (refuses_iff _ _ _ _).2 ⟨trivial, fun B hB => by rw [hc] at hB; cases hB⟩
-  have hd : delivered σ.voteIO hs σ o = [o] := by
+  let o : Wire sp.n stock := .mk (.signed k (.proposer s)) (.item h) [voteObj v]
+  change canonEvent sp hs o = none at hc
+  have hr : Refuses hs σ o :=
+    (refuses_iff _ _ _).2 ⟨trivial, fun B hB => by rw [hc] at hB; cases hB⟩
+  have hd : delivered hs σ o = [o] := by
     rw [delivered_eq]
-    rcases visit_cases σ.voteIO hs σ o with ⟨-, hv⟩ | ⟨hn, -⟩
+    rcases visit_cases hs σ o with ⟨-, hv⟩ | ⟨hn, -⟩
     · rw [hv]
     · exact absurd hr hn
-  change deliverRecs σ.voteIO proposer dg hs self t i (delivered σ.voteIO hs σ o) σ.node 0 = []
-  rw [hd, deliverRecs_cons_none _ _ _ _ _ _ _ _ _ _ _ hc, deliverRecs_nil]
+  change deliverRecs proposer dg hs self t i (delivered hs σ o) σ.node 0 = []
+  rw [hd, deliverRecs_cons_none _ _ _ _ _ _ _ _ _ _ hc, deliverRecs_nil]
 
 omit [DecidableEq V] in
 /-- Two nested relay wrappers still execute the carried vote's message handler, with its
@@ -201,31 +201,30 @@ theorem nested_payload_message {sp : AC.ACParams}
     (proposer : Nat → Fin sp.n)
     (dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n))
     (hs : List (Blocks.Header Info × Nat)) (self : Fin sp.n) (t : Time) (i : Nat)
-    (σ : State sp stock) (v : AC.Vote sp.n) (z : Nat)
-    (hcheck : σ.voteIO.check v.val (stock.voteRole v.slot) (encodeVote v) z = true) :
-    deliverRecs σ.voteIO proposer dg hs self t i
-      (delivered σ.voteIO hs σ (.mk .none (.data .relay) [.mk .none (.data .relay) [voteObj v z]]))
+    (σ : State sp stock) (v : AC.Vote sp.n) :
+    deliverRecs proposer dg hs self t i
+      (delivered hs σ (.mk .none (.data .relay) [.mk .none (.data .relay) [voteObj v]]))
       σ.node 0 =
       groupRecs proposer dg self σ.node t (Nat.pair i 2) (.message v) := by
-  have hd : delivered σ.voteIO hs σ
-      (.mk .none (.data .relay) [.mk .none (.data .relay) [voteObj v z]]) =
-      [.mk .none (.data .relay) [.mk .none (.data .relay) [voteObj v z]],
-        .mk .none (.data .relay) [voteObj v z], voteObj v z] := by
+  have hd : delivered hs σ
+      (.mk .none (.data .relay) [.mk .none (.data .relay) [voteObj v]]) =
+      [.mk .none (.data .relay) [.mk .none (.data .relay) [voteObj v]],
+        .mk .none (.data .relay) [voteObj v], voteObj v] := by
     rw [delivered_eq]
-    rw [visit_of_not_refuses σ.voteIO hs (not_refuses_of_data σ.voteIO hs rfl),
+    rw [visit_of_not_refuses hs (not_refuses_of_data hs rfl),
       Model.Obj.carried, visitList_cons,
-      visit_of_not_refuses σ.voteIO hs (not_refuses_of_data σ.voteIO hs rfl),
+      visit_of_not_refuses hs (not_refuses_of_data hs rfl),
       Model.Obj.carried, visitList_cons,
-      visit_of_carried_eq_nil σ.voteIO hs _ (o := voteObj v z) rfl]
+      visit_of_carried_eq_nil hs _ (o := voteObj v) rfl]
     simp [visitList_nil_eq]
-  have hz : ∀ cs, canonEvent sp σ.voteIO hs (.mk .none (.data .relay) cs) = none := by
+  have hz : ∀ cs, canonEvent sp (binding := stock) hs (.mk .none (.data .relay) cs) = none := by
     intro cs
-    simp [canonEvent_eq, decodeBlock_eq, decodeVoteObj, presented, decodeAttObj, stock]
-  have hv : canonEvent sp σ.voteIO hs (voteObj v z) = some (.message v) := by
-    rw [canonEvent_voteObj, ite_eq_left hcheck]
-  rw [hd, deliverRecs_cons_none _ _ _ _ _ _ _ _ _ _ _ (hz _),
-    deliverRecs_cons_none _ _ _ _ _ _ _ _ _ _ _ (hz _),
-    deliverRecs_cons_some _ _ _ _ _ _ _ _ _ _ _ _ hv, deliverRecs_nil, List.append_nil]
+    simp [canonEvent_eq, decodeBlock_eq, decodeVoteObj, decodeAttObj, stock]
+  have hv : canonEvent sp (binding := stock) hs (voteObj v) = some (.message v) :=
+    canonEvent_voteObj hs v
+  rw [hd, deliverRecs_cons_none _ _ _ _ _ _ _ _ _ _ (hz _),
+    deliverRecs_cons_none _ _ _ _ _ _ _ _ _ _ (hz _),
+    deliverRecs_cons_some _ _ _ _ _ _ _ _ _ _ _ hv, deliverRecs_nil, List.append_nil]
 
 /-- Unsigned timestamps cannot certify forwarding freshness. -/
 theorem unsigned_forward_rejected (sp : AC.ACParams) (hs : List (Blocks.Header Info × Nat))
@@ -386,9 +385,9 @@ relay queue unchanged (composition.tex §"Model": a refused receipt is not forwa
 theorem duplicate_not_relayed {sp : AC.ACParams}
     (hs : List (Blocks.Header Info × Nat))
     (st : State sp) (o : Wire sp.n) (B : Blk sp)
-    (hc : canonEvent sp st.voteIO hs o = some (.block B))
+    (hc : canonEvent sp hs o = some (.block B))
     (hheld : st.node.fg.blocks B.root = some B) :
-    (processOne st.voteIO hs st o).relayBuf = st.relayBuf := by
+    (processOne hs st o).relayBuf = st.relayBuf := by
   rw [AsChainShape.processOne_eq]
   rw [hc]
   dsimp only
@@ -417,11 +416,10 @@ stamped with the new admission time `t` (a fresh admission by a call other than 
 theorem readmitted_after_restart_forwarded {sp : AC.ACParams}
     (hs : List (Blocks.Header Info × Nat))
     (k : Fin sp.n) (d : State sp) (t : Time) (o : Wire sp.n) (m : AC.Vote sp.n)
-    (hg : VoteGate (restore k d t))
     (hdrop : m ∉ (restore k d t).node.ac.pool m.slot)
-    (hnew : m ∈ (processOne (restore k d t).voteIO hs (restore k d t) o).node.ac.pool m.slot) :
-    ∃ w, (t, m, w) ∈ (processOne (restore k d t).voteIO hs (restore k d t) o).voteForwards :=
-  processOne_pool_insertion_queued _ hs (restore k d t) hg o m hdrop hnew
+    (hnew : m ∈ (processOne hs (restore k d t) o).node.ac.pool m.slot) :
+    ∃ w, (t, m, w) ∈ (processOne hs (restore k d t) o).voteForwards :=
+  processOne_pool_insertion_queued hs (restore k d t) o m hdrop hnew
 
 /-- Wire equality alone cannot identify an accepted block's root: headers omit that field.
 Publication provenance must use decoding with the engine digest, not only `forwardObj` equality. -/
@@ -437,10 +435,10 @@ theorem forwarding_root_alias (sp : AC.ACParams) (x : Fin sp.n) (t : Time)
 /-- **Row classification** (`isFGAtt`): a standalone attestation and a
 relay wrapper of attestations only are slow messages; a mixed relay wrapper (an attestation
 with a vote) and the empty relay wrapper are not. -/
-theorem isFGAtt_classification {n : Nat} (a : FG.Att n) (v : AC.Vote n) (z : Nat) :
+theorem isFGAtt_classification {n : Nat} (a : FG.Att n) (v : AC.Vote n) :
     isFGAtt (attObj (binding := stock) a) ∧
       isFGAtt (.mk .none (.data .relay) [attObj a] : Wire n) ∧
-      ¬ isFGAtt (.mk .none (.data .relay) [attObj a, voteObj v z] : Wire n) ∧
+      ¬ isFGAtt (.mk .none (.data .relay) [attObj a, voteObj v] : Wire n) ∧
       ¬ isFGAtt (.mk .none (.data .relay) [] : Wire n) := by
   simp [isFGAtt, IsAttObj, attObj, voteObj]
 

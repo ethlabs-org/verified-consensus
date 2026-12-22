@@ -249,8 +249,7 @@ and the leader patterns.
 
 **Nodes discard what unselected keys sign.** An arriving object reaches the protocol only if every signature in it is by
 a key selected for the role it signs in (`Run.accepts`). A node acts on `Run.events`, the schedule without the objects
-it discards. This check and a node's check of a membership proof (`Run.membership`) are taken to be exact:
-they are the assumptions about cryptography without a failure case.
+it discards. This check is taken to be exact: it is the assumption about cryptography without a failure case.
 
 **The system-level definition gives the regime guarantees.** The generic statements, and the rest of this section, use
 the older form `CorrectProtocol`, stated for an abstract system with an abstract progress reader. For leaders that name
@@ -589,8 +588,9 @@ selected for the observation slot; it does not select again. `System.Sleepy` and
 formulas"). `System.Outage` also reads it in its look-back committee clause: η-sleepy participation
 inside each nonempty committee selected in the look-back, with its own
 look-ahead; it is vacuous at empty selections, and the population clause stays
-a separate premise. Honest code is given its own role membership at `init`, and
-a check of other keys' membership proofs (`Membership.check`).
+a separate premise. Honest code is told at `init` which roles it holds. It is
+not given other keys' roles, but every signature that reaches it is by a holder
+of the signed role (`Run.accepts`).
 
 That the declared committee is the one whose votes the protocol counts is the
 instance's proof obligation: the public query does not establish it, and
@@ -763,7 +763,7 @@ The generated library root only collects imports.
 7. `ConsensusLean/Spec/Problem/Profile.lean`: Profiles (`ebbAndFlow`, `bft`, `available`) and `Profile.Matches`, the exact capability set of a schema.
 8. `ConsensusLean/Spec/Model/Objects.lean`: Authenticated wire objects, carried-object closure, signers, items and decidable equality.
 9. `ConsensusLean/Spec/Model/Protocol.lean`: Public parameters, closed selections, protocol interfaces (including the signing role that `act` gives each candidate and the observed participation role `participationRole`), selection admissibility and families.
-10. `ConsensusLean/Spec/Model/Run.lean`: Events and their order, runs, the objects a node accepts (`Run.accepts`, `Run.events`), engine state (initialized with the own role membership), signing (checks duty-role and candidate-role membership, then signs in the candidate role), releases (without slashing protection), inboxes, views, the slashing-protection predicate `protects` and local reads.
+10. `ConsensusLean/Spec/Model/Run.lean`: Events and their order, runs, the objects a node accepts (`Run.accepts`, `Run.events`), engine state (initialized with the roles the node holds), signing (checks duty-role and candidate-role membership, then signs in the candidate role), releases (without slashing protection), inboxes, views, the slashing-protection predicate `protects` and local reads.
 11. `ConsensusLean/Spec/Model/Conditions.lean`: Forged signatures (`Run.Forged`, `Run.Forgery`), valid selections, the rules of a run (`StructuralValid`: schedule, sleep and selection), and the engine communication log.
 12. `ConsensusLean/Spec/Model/Guard.lean`: The candidates slashing protection would refuse at an event (`Run.guardRefusalsAt`), in the engine's release order, and `Run.GuardIdle`, that there are none.
 13. `ConsensusLean/Spec/Model/System.lean`: Evidence-based conviction, observed hash collisions, `ExecutionValid` (the rules of a run and no forgery, on which the proofs work), `sysOf`, and external PKI/selection data with the observed participating population (`sysExternal`).
@@ -799,8 +799,6 @@ The generated library root only collects imports.
 - **Credentials.** A node discards an arriving object if any signature in it
   is by a key not selected for its role (`Run.accepts`), so everything it holds
   is signed by selected keys, faulty signers included (`Run.selected_of_observed`).
-  The node's check of a membership proof passes exactly the proofs of
-  selected signers (`Run.membership`).
   Signatures bind their role.
 - **No slashing protection in the engine.** The engine releases whatever
   honest code signs, once the node has seen everything it carries. Non-framing is the protocol's obligation
@@ -857,9 +855,9 @@ faults.
 ## Model-adequacy bindings (generic, read once)
 
 - **PKI:** one key per validator, known to all.
-- **Membership proofs:** the proof of a selected signer always passes a node's
-  check, and nothing else does. This is part of the run (`Run.membership`), not
-  a premise, so no statement covers its failure.
+- **Selection check:** a node discards exactly the arriving objects that contain
+  a signature by a key not selected for its role. This is part of the run
+  (`Run.accepts`), not a premise, so no statement covers its failure.
 - **Signatures** bind key, role, content and the ordered list of carried objects. A delivered object whose signer is
   still honest is a forgery unless that signer released the same object earlier, attachments included (`Run.Forged`
   compares whole objects). The certified guarantees on single runs assume no unforgeability: each names the forgery

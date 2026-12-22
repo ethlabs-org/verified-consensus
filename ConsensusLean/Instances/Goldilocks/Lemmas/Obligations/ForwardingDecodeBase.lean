@@ -297,17 +297,16 @@ private theorem decoded_held_onBlock {V : Type} [Fintype V] {E : Env V}
 The decoder guard supplies the child's wire validity in the block branch. -/
 private theorem decoded_held_processOne {V : Type} [Fintype V] {E : Env V}
     (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
-    (io : VoteAuth (S.params (pubOf E) hn).n S.vote)
     (st : State (S.params (pubOf E) hn) S.vote)
     (hd : WrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st)
     (hh : WrappersHeld (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st)
     (hc : WrappersCover st)
     (hr : st.node.fg.Reachable (goldilocksNode (S.params (pubOf E) hn)).genesisPayload)
     (receipt o : Wire (Fintype.card V) S.vote) (ho : Obj.Contains receipt o) (ht : 0 ≤ st.now) :
-    let st' := processOne io (digests rho.hash receipt) st o
+    let st' := processOne (digests rho.hash receipt) st o
     WrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st' ∧
     WrappersHeld (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st' := by
-  rw [AsChainShape.processOne_eq io (digests rho.hash receipt) st o]
+  rw [AsChainShape.processOne_eq (digests rho.hash receipt) st o]
   split
   · rename_i B he
     have h := decoded_held_onBlock S rho hn st hd hh hc hr B
@@ -343,7 +342,6 @@ theorem decoded_held_process {V : Type} [Fintype V] {E : Env V}
   let tables := digests (P := protoOf (compiled (goldilocks S)) E) rho.hash
   refine Eq.mpr (congrArg (fun s => WrappersDecoded tables s ∧ WrappersHeld tables s)
     (AsChainShape.process_eq st receipt (tables receipt))) ?_
-  let io := st.voteIO
   have fold : ∀ (os : List (Wire (Fintype.card V) S.vote)),
       (∀ o ∈ os, Obj.Contains receipt o) → ∀ st,
       WrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash) st →
@@ -351,20 +349,20 @@ theorem decoded_held_process {V : Type} [Fintype V] {E : Env V}
       WrappersCover st → st.node.fg.Reachable
         (goldilocksNode (S.params (pubOf E) hn)).genesisPayload → 0 ≤ st.now →
       WrappersDecoded (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash)
-        (os.foldl (processOne io (digests rho.hash receipt)) st) ∧
+        (os.foldl (processOne (digests rho.hash receipt)) st) ∧
       WrappersHeld (digests (P := protoOf (compiled (goldilocks S)) E) rho.hash)
-        (os.foldl (processOne io (digests rho.hash receipt)) st) := by
+        (os.foldl (processOne (digests rho.hash receipt)) st) := by
     intro os
     induction os with
     | nil => exact fun _ _ hd hh _ _ _ => ⟨hd, hh⟩
     | cons o os ih =>
       intro ho st hd hh hc hr ht
-      have h := decoded_held_processOne S rho hn io st hd hh hc hr receipt o
+      have h := decoded_held_processOne S rho hn st hd hh hc hr receipt o
         (ho o (List.mem_cons_self)) ht
       exact ih (fun q hq => ho q (List.mem_cons_of_mem _ hq)) _ h.1 h.2
-        (wrappersCover_processOne io _ _ _ hc) (processOne_reachable io _ _ _ hr)
-        ((processOne_now io (digests rho.hash receipt) st o).symm ▸ ht)
-  exact fold _ (fun _ ho => mem_delivered io _ ho) st hd hh hc hr ht
+        (wrappersCover_processOne _ _ _ hc) (processOne_reachable _ _ _ hr)
+        ((processOne_now (digests rho.hash receipt) st o).symm ▸ ht)
+  exact fold _ (fun _ ho => mem_delivered _ ho) st hd hh hc hr ht
 
 /-- FG attestation work changes neither decoded wrapper inventory nor held blocks. -/
 private theorem decoded_held_fgUpdate {sp : AC.ACParams}

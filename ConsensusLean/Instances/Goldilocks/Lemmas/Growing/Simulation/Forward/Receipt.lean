@@ -59,21 +59,20 @@ theorem received_forward_stamp_le_at (hv : rho.ExecutionValid)
 the delivery's group, no earlier than the stamp. -/
 private theorem received_voteForward_processAt_at (hv : rho.ExecutionValid)
     {source i : Nat} {x : Fin (Fintype.card V)} {v : V} {τ u : Time}
-    {receipt : Wire (Fintype.card V) S.vote} {m : AC.Vote (Fintype.card V)} {z : Nat}
-    (hcheck : voteCheck S rho m.val (S.vote.voteRole m.slot) (encodeVote m) z = true)
+    {receipt : Wire (Fintype.card V) S.vote} {m : AC.Vote (Fintype.card V)}
     (hx : rho.key x ∉ rho.faultyAt τ) (hs : rho.SendsAt (rho.key x) source τ)
     (hfirst : ∀ j < source,
-      Model.Obj.mk (.signed x .poll) (.data (.voteForward τ (encodeVote m))) [voteObj m z] ∉
+      Model.Obj.mk (.signed x .poll) (.data (.voteForward τ (encodeVote m))) [voteObj m] ∉
         rho.releasesAt j)
     (he : rho.events[i]? = some (.deliver v receipt u))
     (hro : receipt =
-      .mk (.signed x .poll) (.data (.voteForward τ (encodeVote m))) [voteObj m z]) :
+      .mk (.signed x .poll) (.data (.voteForward τ (encodeVote m))) [voteObj m]) :
     ∃ k, cutMap S rho hn i ≤ k ∧ k < cutMap S rho hn (i + 1) ∧
       (simTraceAt S rho hn).projAC.ProcessAt (rho.ownKey v) k m ∧
       (simTraceAt S rho hn).time k = u ∧ τ ≤ u := by
   rw [simTraceAt_eq]
   have hc : Model.Obj.Contains receipt
-      (.mk (.signed x .poll) (.data (.voteForward τ (encodeVote m))) [voteObj m z]) :=
+      (.mk (.signed x .poll) (.data (.voteForward τ (encodeVote m))) [voteObj m]) :=
     hro ▸ .refl _
   have htime : τ ≤ u := by
     by_contra hlt
@@ -92,7 +91,7 @@ private theorem received_voteForward_processAt_at (hv : rho.ExecutionValid)
     · exact h.le
     · exact h.le
   rw [(simTrace_encoding S rho hn).1, (simTrace_encoding S rho hn).2]
-  refine traceEncoding_induction S hn (fun e _ _ => ∃ k,
+  refine traceEncoding_induction S hn (fun e _ => ∃ k,
     NodeAsChainShape.CanonicalTrace.cutMap e rho i ≤ k ∧
     k < NodeAsChainShape.CanonicalTrace.cutMap e rho (i + 1) ∧
     (NodeAsChainShape.CanonicalTrace.simTrace e rho).projAC.ProcessAt (rho.ownKey v) k m ∧
@@ -101,20 +100,16 @@ private theorem received_voteForward_processAt_at (hv : rho.ExecutionValid)
   have hw : NodeAsChainShape.CanonicalTrace.wireOf e receipt = receipt :=
     NodeAsChainShape.CanonicalTrace.wireOf_eq e receipt
   have hcan := canonEvent_voteObj (sp := S.params (pubOf E) hn)
-    (binding := S.vote) (voteAuth (rho.membership v)) (Model.digests rho.hash receipt) m z
-  rw [ite_eq_left (show (voteAuth (rho.membership v)).check m.val (S.vote.voteRole m.slot)
-    (encodeVote m) z = true from hcheck)] at hcan
+    (binding := S.vote) (Model.digests rho.hash receipt) m
   obtain ⟨k, hlo, hhi, hp, ht⟩ :=
     NodeAsChainShape.CanonicalTrace.received_carried_message_processAt e rho he
-      (w := voteObj (binding := S.vote) m z)
+      (w := voteObj (binding := S.vote) m)
       (by
         rintro ⟨h, -⟩
         rw [hw, hro] at h
         exact h)
       (hw.symm ▸ (by rw [hro]; exact List.mem_singleton_self _))
       (by
-        rw [NodeAsChainShape.CanonicalTrace.receiverCodec_eq,
-          NodeAsChainShape.CanonicalTrace.membershipAt_eq]
         exact hcan)
   exact ⟨k, hlo, hhi, hp, ht, htime⟩
 
@@ -123,14 +118,13 @@ to its source or give an actual recipient processing cut between the stamp and t
 The source alternative is not itself a fresh-processing claim. -/
 theorem held_voteForward_source_or_process_at (hv : rho.ExecutionValid)
     {source : Nat} {x y : Fin (Fintype.card V)} {τ d : Time}
-    {m : AC.Vote (Fintype.card V)} {z : Nat}
-    (hcheck : voteCheck S rho m.val (S.vote.voteRole m.slot) (encodeVote m) z = true)
+    {m : AC.Vote (Fintype.card V)}
     (hx : rho.key x ∉ rho.faultyAt τ) (hs : rho.SendsAt (rho.key x) source τ)
     (hfirst : ∀ j < source,
-      Model.Obj.mk (.signed x .poll) (.data (.voteForward τ (encodeVote m))) [voteObj m z] ∉
+      Model.Obj.mk (.signed x .poll) (.data (.voteForward τ (encodeVote m))) [voteObj m] ∉
         rho.releasesAt j)
     (hh : rho.log.Held rho.point (rho.key y)
-      (.mk (.signed x .poll) (.data (.voteForward τ (encodeVote m))) [voteObj m z]) d) :
+      (.mk (.signed x .poll) (.data (.voteForward τ (encodeVote m))) [voteObj m]) d) :
     y = x ∨ ∃ k, (simTraceAt S rho hn).projAC.ProcessAt y k m ∧
       τ ≤ (simTraceAt S rho hn).time k ∧ (simTraceAt S rho hn).time k ≤ d := by
   obtain ⟨u, hud, hsend | hrecv, _⟩ := hh
@@ -147,7 +141,7 @@ theorem held_voteForward_source_or_process_at (hv : rho.ExecutionValid)
         · exact (Model.Auth.signed.inj h).1
     exact Or.inl (hxy.trans (rho.key.symm_apply_apply y)).symm
   · obtain ⟨i, hi⟩ := hrecv
-    obtain ⟨k, _, _, hp, ht, hτ⟩ := received_voteForward_processAt_at S rho hn hv hcheck hx hs
+    obtain ⟨k, _, _, hp, ht, hτ⟩ := received_voteForward_processAt_at S rho hn hv hx hs
       hfirst hi rfl
     have hkey : rho.ownKey (rho.key y) = y := rho.key.symm_apply_apply y
     rw [hkey] at hp

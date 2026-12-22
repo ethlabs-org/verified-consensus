@@ -41,7 +41,7 @@ noncomputable def atNode (S : Setup) (pub : Public) {α : Type} (st : PubState S
 /-- The role that a queued body is signed in: a decodable head vote in the vote role of its own
 slot, whenever it is released; everything else in `.poll`. -/
 def pollRole (B : VoteBinding) (n : Nat) : Body → ShapeRole B.Kind
-  | .vote w _ => match decodeVote n w with
+  | .vote w => match decodeVote n w with
     | some v => B.voteRole v.slot
     | none => .poll
   | _ => .poll
@@ -72,8 +72,8 @@ noncomputable def goldilocksFamily (S : Setup) : ProtocolFamily schema := fun pu
       (if h : 0 < (t / slotLen).toNat ∧ t % slotLen = 0 then [.propose _ h.1] else []) ++
       [.poll t.toNat, .poll t.toNat]
     deliverDuties := fun t => if t < 0 then [] else [.poll t.toNat]
-    init := fun k m =>
-      (fun hn => (nodeOps (S.params pub hn) S.vote (S.sign pub) (S.release pub)).init k m, [])
+    init := fun k holds =>
+      (fun hn => (nodeOps (S.params pub hn) S.vote (S.sign pub) (S.release pub)).init k holds, [])
     clock := fun st t txs => (fun hn => { st.1 hn with now := t, ticked := false }, txs)
     act := fun st d => match d with
       | .propose s _ =>

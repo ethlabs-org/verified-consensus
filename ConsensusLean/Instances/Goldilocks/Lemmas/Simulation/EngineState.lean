@@ -359,7 +359,7 @@ theorem deliver_pres (Q : State (S.params (pubOf E) hn) S.vote → Prop)
 /-- The shape's state before the first event is its initial state at the own key. -/
 theorem stateAt_zero (v : V) :
     stateAt S rho hn v 0 =
-      (goldilocksShape (S.params (pubOf E) hn) S.vote).init (rho.ownKey v) (rho.membership v) := by
+      (goldilocksShape (S.params (pubOf E) hn) S.vote).init (rho.ownKey v) (rho.holds v) := by
   rw [stateAt_eq]
   rfl
 

@@ -515,7 +515,7 @@ noncomputable def epbsFamily (ep : EpbsParams) : Model.ProtocolFamily epbsSchema
       (if t % (4*p.ΔAC) = 2*p.ΔAC then [.offer (slot t+1)] else []) ++
       [.receive t,.release,.attest,.retry]
     deliverDuties := fun t => [.receive t,.release]
-    init := fun k m => Family.init ep p k fun r => (m.own r).isSome
+    init := Family.init ep p
     clock := fun L t tx => {L with
       time := t, relay := [], atTick := true
       node := {L.node with ac := {L.node.ac with input := Blocks.encodeTxs tx}}}

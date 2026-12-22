@@ -22,10 +22,10 @@ collision resistance nor network synchrony, and impose no upper bound on the num
 validators. Engine events occur only at nodes honest at the event time. Two assumptions have no
 failure case. The selection is admissible (`Run.SelValid`). And a node can tell exactly whether a
 signer was selected for the role it signs in: it discards every object that contains a signature by
-anyone else (`Run.accepts`), and its check of a membership proof is exact (`Run.membership`). The
-two ways in which cryptography can fail, a forged signature (`Run.Forgery`) and two items with one
-hash (`Run.HashCollision`), are named in the guarantees that depend on them. `Occurs`
-(`Spec/Occurs`) says that the assumptions of the last two groups can be met. -/
+anyone else (`Run.accepts`). The two ways in which cryptography can fail, a forged signature
+(`Run.Forgery`) and two items with one hash (`Run.HashCollision`), are named in the guarantees that
+depend on them. `Occurs` (`Spec/Occurs`) says that the assumptions of the last two groups can be
+met. -/
 
 namespace Consensus
 

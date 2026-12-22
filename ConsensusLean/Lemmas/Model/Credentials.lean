@@ -114,32 +114,15 @@ theorem selected_of_observed {o : (protoOf F E).Object} (ho : o ∈ rho.Observed
   exact rho.authorized_iff.mp (rho.seen_authorized i v o₀ h₀) o' (hc₀.trans hc) k r ha
 
 omit [DecidableEq V] in
-/-- A node has proofs for a role exactly when its own key is selected for it. -/
-theorem membership_own_isSome (v : V) (r : (protoOf F E).Role) :
-    ((rho.membership v).own r).isSome = decide (rho.ownKey v ∈ rho.sel r) := by
-  by_cases h : rho.ownKey v ∈ rho.sel r <;> simp [membership, h]
+/-- A node holds a role exactly when its own key is selected for it. -/
+theorem holds_iff {v : V} {r : (protoOf F E).Role} :
+    rho.holds v r = true ↔ rho.ownKey v ∈ rho.sel r := by
+  simp [holds]
 
 omit [DecidableEq V] in
-/-- A selected node's own proofs are the run's. -/
-theorem membership_own_eq {v : V} {r : (protoOf F E).Role} (h : rho.ownKey v ∈ rho.sel r) :
-    (rho.membership v).own r = some (rho.proof r (rho.ownKey v)) := by
-  simp [membership, h]
-
-omit [DecidableEq V] in
-/-- An own proof is the run's, and the node is selected. -/
-theorem membership_own_eq_some {v : V} {r : (protoOf F E).Role} {f : (protoOf F E).Body → Nat}
-    (h : (rho.membership v).own r = some f) :
-    rho.ownKey v ∈ rho.sel r ∧ f = rho.proof r (rho.ownKey v) := by
-  by_cases hs : rho.ownKey v ∈ rho.sel r
-  · rw [rho.membership_own_eq hs] at h; exact ⟨hs, (Option.some.inj h).symm⟩
-  · simp [membership, hs] at h
-
-omit [DecidableEq V] in
-/-- A node's check accepts exactly the proof of a selected key. -/
-theorem membership_check_iff (v : V) (k : Fin (Fintype.card V)) (r : (protoOf F E).Role)
-    (b : (protoOf F E).Body) (z : Nat) :
-    (rho.membership v).check k r b z = true ↔ k ∈ rho.sel r ∧ z = rho.proof r k b := by
-  simp [membership]
+/-- The roles that a node holds, as the test of its own key. -/
+theorem holds_eq (v : V) (r : (protoOf F E).Role) :
+    rho.holds v r = decide (rho.ownKey v ∈ rho.sel r) := by rfl
 
 end Run
 end Consensus.Model

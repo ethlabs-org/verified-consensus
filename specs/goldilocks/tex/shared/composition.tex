@@ -48,9 +48,8 @@ the block.
 An AC message is forwarded in a new object for the same reason: the AC can
 refuse a message that arrives too early, and the network need not deliver
 that message again.  The forwarding node signs one object, with the delivery
-parameter~$\Delta$, that carries the message as it was signed, with its
-evidence, and the time of its admission.  The receiver processes the carried
-message as a received one.  An attestation needs no such object: its checks
+parameter~$\Delta$, that carries the message as it was signed and the time of its
+admission.  The receiver processes the carried message as a received one.  An attestation needs no such object: its checks
 read neither the clock nor the state, so its first receipt is enough.
 The AC payload of a block carries no signed AC messages, only
 declarations of them (Section~\ref{sec:ac-views}); the AC admits nothing

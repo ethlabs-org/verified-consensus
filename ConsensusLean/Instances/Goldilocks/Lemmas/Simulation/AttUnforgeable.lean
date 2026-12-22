@@ -110,7 +110,7 @@ theorem attCall_sign_of_released (hv : rho.ExecutionValid) {y : Fin (Fintype.car
       unfold canonEvent at hcanon
       split at hcanon <;> cases hcanon
       rename_i h
-      rwa [receiverCodec_eq] at h
+      exact h
     rw [hcodec w ha] at hw
     rw [ht] at hhon
     obtain ⟨j, t', hj, hs, hb⟩ := hv.unforgeable i v o t he obj hw _ hsign hhon
@@ -155,7 +155,7 @@ theorem attCall_sign_of_released (hv : rho.ExecutionValid) {y : Fin (Fintype.car
       (traceEncoding S hn).adapter.node
         (NodeAsChainShape.CanonicalTrace.stateAt (traceEncoding S hn) rho v i) := fun v i => by
     rw [stateAt_eq]
-    exact traceEncoding_induction S hn (fun e _ _ =>
+    exact traceEncoding_induction S hn (fun e _ =>
       ((rho.stateBefore i v).st.1 hn).node =
         e.adapter.node (NodeAsChainShape.CanonicalTrace.stateAt e rho v i)) fun _ => by
       rw (config := { transparency := .default })
@@ -165,7 +165,7 @@ theorem attCall_sign_of_released (hv : rho.ExecutionValid) {y : Fin (Fintype.car
   rw [(simTrace_encoding S rho hn).2] at hrel hadm
   refine NodeAsChainShape.CanonicalTrace.attCall_sign_of_released enc rho hv hc hhon ?_ rfl hrel
     fun {j w t} hw ha => ?_
-  · exact traceEncoding_induction S hn (fun e _ _ => ∀ w, e.codec.attestation w = some a →
+  · exact traceEncoding_induction S hn (fun e _ => ∀ w, e.codec.attestation w = some a →
       NodeAsChainShape.CanonicalTrace.engineObj e w = attObj (binding := S.vote) a) fun _ w hw => by
       obtain rfl := eq_attObj_of_decodeAttObj hw
       rw (config := { transparency := .default })

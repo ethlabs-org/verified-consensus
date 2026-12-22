@@ -55,7 +55,7 @@ private theorem tick_att_releases_at (hv : rho.ExecutionValid) {i : Nat} {v : V}
     | _ :: _ :: _ :: _, h, _ => simp at h
   rw [hobj, heq]
   have hk := pollRole_selected_of_not_vote S rho (poll_selected S rho hv v)
-    (b := .att (encodeAtt a)) (fun _ _ h => by cases h)
+    (b := .att (encodeAtt a)) (fun _ h => by cases h)
   rcases hpos _ hq with h | h
   · refine List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ ?_))
     apply List.mem_append_left
@@ -107,7 +107,7 @@ theorem signAt_tick_cut_at {y : Fin (Fintype.card V)} {k : Nat} {a : FG.Att (Fin
     exfalso
     rw [eventCuts_deliver S rho hn i v o t he] at hmem
     obtain ⟨o', e, st', _, hce, kk, hk, hlabk, -⟩ :=
-      mem_deliverRecs_exec _ _ _ _ _ _ _ _ _ _ hmem
+      mem_deliverRecs_exec _ _ _ _ _ _ _ _ _ hmem
     have hcut := List.getElem_mem hk
     rw [← hlabk, hrl] at hcut
     obtain ⟨x, rfl⟩ := Compose.signed_only_in_ticks _ _ _ st' t e src a hcut
@@ -154,7 +154,7 @@ theorem simTraceAt_att_released (hv : rho.ExecutionValid) :
     exfalso
     rw [eventCuts_deliver S rho hn i v o t he] at hmem
     obtain ⟨o', e, st', _, hce, kk, hk, hlabk, -⟩ :=
-      mem_deliverRecs_exec _ _ _ _ _ _ _ _ _ _ hmem
+      mem_deliverRecs_exec _ _ _ _ _ _ _ _ _ hmem
     have hcut := List.getElem_mem hk
     rw [← hlabk, hrl] at hcut
     obtain ⟨x, rfl⟩ := Compose.signed_only_in_ticks _ _ _ st' t e src a hcut

@@ -37,7 +37,7 @@ theorem dutyStep_skip {v : VH} {S : Sym} {rc : List (Family.ReleaseCheck N)}
   rw (config := {transparency := .default}) [Run.dutyStep_msgs]
   exact ite_eq_right (show (runH es hz).ownKey v ∉ (runH es hz).sel (PH.role d) from hsel)
 
-theorem releaseAll_nil (k : Key pubH) (nd : Model.Node PH) : 
+theorem releaseAll_nil (k : Key pubH) (nd : Model.Node PH) :
     releaseAll PH hashH k nd [] = (nd, []) :=
   rfl
 
@@ -123,14 +123,8 @@ theorem S0_ok (v : VH) : (S0 v).Ok where
     exact iff_of_true (Or.inl le_rfl) List.mem_cons_self
 
 theorem initWorld_eq (v : VH) : (runH es hz).initWorld v = (S0 v).nd [] [] := by
-  have h (q : PH.Role) : (((runH es hz).membership v).own q).isSome =
-      decide (baseH.ownKey v ∈ baseH.sel q) := by
-    change (if baseH.ownKey v ∈ baseH.sel q then some _ else none).isSome = _
-    split <;> simp [*]
-  have h₁ : (S0 v).ac.mayHead = fun s => (((runH es hz).membership v).own (.c1 s)).isSome :=
-    funext fun s => (h (.c1 s)).symm
-  have h₂ : (S0 v).ac.mayPtc = fun s => (((runH es hz).membership v).own (.ptc s)).isSome :=
-    funext fun s => (h (.ptc s)).symm
+  have h₁ : (S0 v).ac.mayHead = fun s => (runH es hz).holds v (.c1 s) := rfl
+  have h₂ : (S0 v).ac.mayPtc = fun s => (runH es hz).holds v (.ptc s) := rfl
   have hS : S0 v = { S0 v with ac := { (S0 v).ac with
       mayHead := (S0 v).ac.mayHead, mayPtc := (S0 v).ac.mayPtc } } := rfl
   rw [hS, h₁, h₂]

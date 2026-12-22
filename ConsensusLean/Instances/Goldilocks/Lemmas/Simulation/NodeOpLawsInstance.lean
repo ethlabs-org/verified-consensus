@@ -171,42 +171,13 @@ namespace Consensus.Goldilocks.Simulation
 open AsChainShape Shape
 open Model (pubOf)
 
-/-- The FG update keeps the vote authentication. -/
-private theorem fgUpdate_voteIO {sp binding} {release} (st : State sp binding) :
-    (AsChainShape.fgUpdate st release).voteIO = st.voteIO := by
-  rw [fgUpdate_eq st release]; simp only; split
-  · rfl
-  · split
-    · rfl
-    · split <;> rfl
-
-/-- A batch poll keeps the vote authentication. -/
-theorem poll_voteIO {sp binding} {release} (st : State sp binding) t :
-    (AsChainShape.pollBatch st t release).1.voteIO = st.voteIO := by
-  refine pollBatch_pres (Q := fun x => x.voteIO = st.voteIO) (fun x hx => ?_)
-    (fun x h => by obtain ⟨atts, he⟩ := heldDrain_eq x; rw [he]; exact h) rfl
-  refine Eq.trans ?_ hx
-  unfold AsChainShape.poll; simp only; split <;> split <;> simp [fgUpdate_voteIO]
-
-/-- Recording an own object keeps the vote authentication. -/
-theorem recordOwn_voteIO {sp binding} (st : State sp binding) o hs :
-    (AsChainShape.recordOwn st o hs).voteIO = st.voteIO := by
-  rw [AsChainShape.recordOwn_eq]; split <;> (try split) <;> rfl
-
-/-- The proposal poll keeps the vote authentication. -/
-private theorem pollPropose_voteIO {sp binding} {sign} (st : State sp binding) :
-    ({ AsChainShape.nodeTick st sign with ticked := true } : State sp binding).voteIO =
-      st.voteIO := by
-  change (AsChainShape.nodeTick st sign).voteIO = _
-  rw [nodeTick_eq (sign := _)]; split <;> rfl
-
 /-- Processing a delivery keeps the tick flag. -/
 private theorem process_ticked {sp binding} (st : State sp binding) o hs :
     (AsChainShape.process st o hs).ticked = st.ticked := by
   rw [process_eq]
-  generalize delivered st.voteIO hs st o = os
+  generalize delivered hs st o = os
   suffices ∀ st', st'.ticked = st.ticked →
-      (os.foldl (processOne st.voteIO hs) st').ticked = st.ticked from this st rfl
+      (os.foldl (processOne hs) st').ticked = st.ticked from this st rfl
   induction os with
   | nil => exact fun _ h => h
   | cons o os ih =>
@@ -236,36 +207,11 @@ private theorem pollBatch_node_quiet {sp binding} {release} (st : State sp bindi
   · simp only [Bool.true_and, ↓reduceIte]
     rw [fgUpdate_node (fun _ => st.self) (fun _ _ _ _ _ => 0) 0]
 
-/-- Goldilocks' vote authentication laws: the envelope's `voteIO` is the receiver's. -/
-theorem traceEncoding_ioLaws {V : Type} [Fintype V] {E : Env V} (S : Setup)
-    (hn : 1 ≤ Fintype.card V) : (traceEncoding (E := E) S hn).IOLaws (traceVoteIO S hn) :=
-  traceEncoding_induction S hn (fun e _ io => e.IOLaws io) <| by
-  intro e _
-  exact {
-    init_io := fun _ _ => rfl
-    setNode_io := fun _ _ => rfl
-    setDue_io := fun _ _ => rfl
-    applyCuts_io := fun _ _ _ => rfl
-    relayIf_io := fun st c _ o => by
-      change (AsChainShape.relayIf st c o).voteIO = _
-      unfold AsChainShape.relayIf; split <;> rfl
-    attest_io := fun st _ _ => by
-      change (if _ then _ else _ : State _ _).voteIO = st.voteIO
-      split <;> rfl
-    wake_io := fun _ _ _ => rfl
-    clock_io := fun _ _ => rfl
-    pollBatch_io := fun st t => poll_voteIO st t
-    pollPropose_io := fun st _ => pollPropose_voteIO st
-    recordOwn_io := fun st o hs => recordOwn_voteIO st o hs
-    process_eq := fun st => by
-      funext o hs
-      exact (process_nodeAdapter_sign _ _ st o hs).symm }
-
 /-- Goldilocks' local replay equations. Candidate readiness is proved separately on the run. -/
 theorem traceEncoding_opLaws {V : Type} [Fintype V] {E : Env V} (S : Setup)
     (hn : 1 ≤ Fintype.card V) : (traceEncoding (E := E) S hn).OpLaws (traceDue S hn) :=
   traceEncoding_induction S hn
-    (fun e due io => e.IOLaws io → e.OpLaws due) (fun _ hio => {
+    (fun e due => e.OpLaws due) (fun _ => {
     setNode_obs := fun _ _ => ⟨rfl, rfl, rfl, rfl⟩
     setDue_obs := fun _ _ => ⟨rfl, rfl, rfl, rfl⟩
     applyCuts_obs := fun _ _ _ => ⟨rfl, rfl, rfl, rfl⟩
@@ -280,7 +226,9 @@ theorem traceEncoding_opLaws {V : Type} [Fintype V] {E : Env V} (S : Setup)
     wake_obs := fun _ _ _ => ⟨rfl, rfl⟩
     init_obs := fun _ _ => ⟨rfl, rfl⟩
     clock_obs := fun _ _ => ⟨rfl, rfl, rfl, rfl⟩
-    voteIO := ⟨_, hio⟩
+    process_eq := by
+      funext st o hs
+      exact (process_nodeAdapter_sign _ _ st o hs).symm
     propose_eq := rfl
     restore_eq := rfl
     pollPropose_obs := fun _ _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
@@ -323,6 +271,6 @@ theorem traceEncoding_opLaws {V : Type} [Fintype V] {E : Env V} (S : Setup)
     grid_time := fun s => (slotTime_eq S hn s).symm
     proposer_role := fun s hs h => congrArg (Option.getD · (.proposer s))
       (candidateRole_item S.vote _ (.propose s hs) h)
-    decode_encode := decodeInfo_encodeInfo }) (traceEncoding_ioLaws S hn)
+    decode_encode := decodeInfo_encodeInfo })
 
 end Consensus.Goldilocks.Simulation

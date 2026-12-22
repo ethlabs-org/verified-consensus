@@ -107,8 +107,6 @@ structure State (binding : VoteBinding := stock) where
   /-- Fresh vote admissions awaiting signed poll publication, retained across restarts: the
   admission time, the vote and its exact signed object (as received, or the own one). -/
   voteForwards : List (Time × Vote sp.n × Wire sp.n (binding := binding)) := []
-  /-- The node's vote authentication, installed at `init`, retained across restarts. -/
-  voteIO : VoteAuth sp.n binding := ⟨fun _ _ _ _ => false, fun _ _ => none⟩
   /-- Own signed attestations not yet released, oldest first: the release schedule refused
   release at their signing time and at every poll since. Retained across restarts. -/
   held : List (FG.Att sp.n) := []
@@ -118,16 +116,11 @@ structure State (binding : VoteBinding := stock) where
 
 variable {sp}
 
-/-- The own proof for an own vote, in the vote's role. -/
-def ownToken (io : VoteAuth sp.n binding) (v : Vote sp.n) : Option Nat :=
-  io.own (binding.voteRole v.slot) (encodeVote v)
-
-/-- The votes the cuts emit, as bodies to release, each with its own proof; a vote without
-a proof is not released. -/
-def emitted (io : VoteAuth sp.n binding) (cs : List (Cut (goldilocksNode sp))) : List Body :=
+/-- The votes the cuts emit, as bodies to release. In a valid run the node holds the vote role of
+each: a committee's vote role by `mayVote`, and `.poll`, the `stock` vote role, always. -/
+def emitted (cs : List (Cut (goldilocksNode sp))) : List Body :=
   cs.flatMap fun
-    | .ac ℓ => ℓ.emits.filterMap fun e =>
-        (ownToken (binding := binding) io e.msg).map fun z => .vote (encodeVote e.msg) z
+    | .ac ℓ => ℓ.emits.map fun e => .vote (encodeVote e.msg)
     | .fg _ => []
 
 /-- Queue `o` for relay if `c`. -/
@@ -174,7 +167,7 @@ def queueAccepted (st : State sp (binding := binding))
 insertions. Candidate votes come from message calls and own emissions (a block call admits no
 vote, and neither does restart stamping). The pool difference preserves admission's duplicate and
 two-vote-cap checks. A fresh received vote is queued with the exact object it arrived in
-(`origin`); a fresh own vote with its own signed object and the same proof as its release. -/
+(`origin`); a fresh own vote with its own signed object. -/
 def apply (st : State sp (binding := binding))
     (origin : Option (Wire sp.n (binding := binding)))
     (r : NodeState (goldilocksNode sp) × List (Cut (goldilocksNode sp))) :
@@ -192,26 +185,24 @@ def apply (st : State sp (binding := binding))
     | .fg _ => []
     | .ac ℓ => ℓ.emits.map (·.msg)
   let objOf : Vote sp.n → Option (Wire sp.n (binding := binding)) := fun v =>
-    if v ∈ own then (ownToken (binding := binding) st.voteIO v).map (voteObj (binding := binding) v)
-    else origin
+    if v ∈ own then some (voteObj (binding := binding) v) else origin
   let admitted := candidates.dedup.filter fun v =>
     v ∉ st.node.ac.pool v.slot ∧ v ∈ r.1.ac.pool v.slot
   { st with
     node := r.1
-    outbox := st.outbox ++ emitted (binding := binding) st.voteIO r.2
+    outbox := st.outbox ++ emitted r.2
     wrappers := publications.wrappers
     forwards := publications.forwards
     voteForwards := st.voteForwards ++ admitted.filterMap fun v => (objOf v).map (st.now, v, ·) }
 
 variable (sp) in
-/-- The vote a received object is the canonical object of (`voteObj`), when the node's verifier
-accepts its proof: the presented signed vote (`presented`), checked by `io.check`. A vote that
-fails the check makes no message call. -/
-def decodeVoteObj (io : VoteAuth sp.n binding) (o : Wire sp.n (binding := binding)) :
-    Option (Vote sp.n) :=
-  match presented (binding := binding) o with
-  | some ((k, r, w), z) => if io.check k r w z = true then decodeVote sp.n w else none
-  | none => none
+/-- The vote a received object is the canonical object of (`voteObj`): signed by its validator in
+the vote role of its slot, carrying nothing. That the signer holds this role is not checked here:
+the engine discards an object with a signature by a key that does not (`Model.Run.accepts`). -/
+def decodeVoteObj : Wire sp.n (binding := binding) → Option (Vote sp.n)
+  | .mk (.signed k r) (.data (.vote w)) [] =>
+      (decodeVote sp.n w).filter fun v => k = v.val ∧ r = binding.voteRole v.slot
+  | _ => none
 
 variable (sp) in
 /-- The well-formed attestation a received object is the canonical object of (`attObj`): signed
@@ -223,13 +214,12 @@ def decodeAttObj :
   | _ => none
 
 /-- The Goldilocks header payload and carried objects, with vote and attestation decoding. -/
-def wireCodec (sp : ACParams) (binding : VoteBinding)
-    (io : VoteAuth sp.n binding) :
+def wireCodec (sp : ACParams) (binding : VoteBinding) :
     NodeAsChainShape.WireCodec (goldilocksNode sp) binding.Kind Info Body where
   encode := encodeInfo
   decode := decodeInfo sp.n
   carried := payloadObjs (binding := binding)
-  message := decodeVoteObj sp (binding := binding) io
+  message := decodeVoteObj sp (binding := binding)
   attestation := decodeAttObj sp (binding := binding)
 
 /-- Connect node handlers to the Goldilocks clock, duty flag and publication queues. -/
@@ -258,7 +248,7 @@ noncomputable def process
     (st : State sp (binding := binding))
     (o : Wire sp.n (binding := binding)) (hs : List (Header Info × Nat)) :
     State sp (binding := binding) :=
-  NodeAsChainShape.process (wireCodec sp binding st.voteIO) (nodeAdapter sp binding) st o hs
+  NodeAsChainShape.process (wireCodec sp binding) (nodeAdapter sp binding) st o hs
 
 /-- Recording an own released object: the relay wrapper empties the relay queue; the own block
 (now with its digest) goes through the own `on_block`, as `propose_block` does; a released vote
@@ -270,7 +260,7 @@ noncomputable def recordOwn
   match o with
   | .mk .none (.data .relay) _ => { st with relayBuf := [] }
   | .mk (.signed k (.proposer _)) (.item h) _ =>
-      NodeAsChainShape.recordBlock (wireCodec sp binding st.voteIO) (nodeAdapter sp binding)
+      NodeAsChainShape.recordBlock (wireCodec sp binding) (nodeAdapter sp binding)
         st k h hs
   | _ => st
 
@@ -287,7 +277,7 @@ noncomputable def propose
     (st : State sp (binding := binding))
     (_s : Slot) : State sp (binding := binding) ×
       Option (ParentRef × Info × List (Wire sp.n (binding := binding))) :=
-  NodeAsChainShape.propose (wireCodec sp binding st.voteIO) (nodeAdapter sp binding) st _s
+  NodeAsChainShape.propose (wireCodec sp binding) (nodeAdapter sp binding) st _s
 
 /-- The FG update: `ac_to_fg`, then `attest(C)` at the source `C` it returns (`fg_attest`; when
 it signs, the new record, the own `on_attestation` and the attestation queued), as
@@ -357,9 +347,9 @@ noncomputable def nodeOps (binding : VoteBinding)
     (sign : Fin sp.n → Time → Bool := fun _ _ => true)
     (release : Fin sp.n → Time → Bool := fun _ _ => true) :
     NodeAsChainShape.Ops sp.n binding.Kind Info Body Out (State sp binding) where
-  init k m := ⟨k, Node.initWith (goldilocksNode sp)
-    (binding.installVote (fun r => (m.own r).isSome) (goldilocksNode sp).initial),
-    0, [], [], false, fun _ => none, [], [], voteAuth m, [], false⟩
+  init k holds := ⟨k, Node.initWith (goldilocksNode sp)
+    (binding.installVote holds (goldilocksNode sp).initial),
+    0, [], [], false, fun _ => none, [], [], [], false⟩
   clock st t := { st with now := t, ticked := false }
   propose := propose
   pollPropose st _ := ({ nodeTick st sign with ticked := true }, none)

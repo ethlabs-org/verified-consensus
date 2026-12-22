@@ -30,7 +30,6 @@ noncomputable def baseH : Run FH envH where
   submit _ _ := []
   relay _ _ := []
   hash := hashH
-  proof _ _ _ := 0
 
 /-- The run with schedule `es`. -/
 noncomputable abbrev runH (es : List (Event VH PH.Object)) (hz : Nat := 18) : Run FH envH :=

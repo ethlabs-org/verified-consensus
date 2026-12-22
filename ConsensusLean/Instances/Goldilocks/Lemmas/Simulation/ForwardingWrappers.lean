@@ -336,16 +336,16 @@ private theorem wrappersAccounted_apply {sp : AC.ACParams}
 /-- A receipt's canonical child is held independently of whether its handler accepts it. -/
 private theorem pendingReady_processOne {sp : AC.ACParams}
     (seen : List (Wire sp.n binding))
-    (io : VoteAuth sp.n binding) (st : State sp binding) (hs : List (Header Info × Nat))
+    (st : State sp binding) (hs : List (Header Info × Nat))
     (o : Wire sp.n binding)
     (ha : WrappersAccounted (fun c => c ∈ seen.flatMap Obj.parts) st)
     (hr : PendingReady seen (pendingWrappers st)) (ho : o ∈ seen.flatMap Obj.parts) :
-    PendingReady seen (pendingWrappers (processOne io hs st o)) := by
+    PendingReady seen (pendingWrappers (processOne hs st o)) := by
   rw [AsChainShape.processOne_eq]
   split
   · rename_i B hB
     have he : o = blockObj sp B := by
-      rcases canonEvent_eq_some hB with ⟨C, he, ho⟩ | ⟨v, z, he, _⟩ | ⟨a, he, _⟩
+      rcases canonEvent_eq_some hB with ⟨C, he, ho⟩ | ⟨v, he, _⟩ | ⟨a, he, _⟩
       · cases he; exact ho
       · cases he
       · cases he
@@ -364,9 +364,9 @@ private theorem pendingReady_processOne {sp : AC.ACParams}
 /-- Receipt handlers retain exact map accounting; relay-buffer updates do not affect it. -/
 private theorem wrappersAccounted_processOne {sp : AC.ACParams}
     (prior : Wire sp.n binding → Prop)
-    (io : VoteAuth sp.n binding) (st : State sp binding) (hs : List (Header Info × Nat))
+    (st : State sp binding) (hs : List (Header Info × Nat))
     (o : Wire sp.n binding)
-    (ha : WrappersAccounted prior st) : WrappersAccounted prior (processOne io hs st o) := by
+    (ha : WrappersAccounted prior st) : WrappersAccounted prior (processOne hs st o) := by
   rw [AsChainShape.processOne_eq]
   split
   · rename_i B hB
@@ -394,22 +394,22 @@ theorem pendingReady_process {sp : AC.ACParams}
     (ho : ∀ c ∈ o.parts, c ∈ seen.flatMap Obj.parts) :
     WrappersAccounted (fun c => c ∈ seen.flatMap Obj.parts) (process st o hs) ∧
       PendingReady seen (pendingWrappers (process st o hs)) := by
-  have hf (io : VoteAuth sp.n binding) (xs : List (Wire sp.n binding)) :
+  have hf (xs : List (Wire sp.n binding)) :
       ∀ st : State sp binding,
       WrappersAccounted (fun c => c ∈ seen.flatMap Obj.parts) st →
       PendingReady seen (pendingWrappers st) →
       (∀ c ∈ xs, c ∈ seen.flatMap Obj.parts) →
       WrappersAccounted (fun c => c ∈ seen.flatMap Obj.parts)
-          (xs.foldl (processOne io hs) st) ∧
-        PendingReady seen (pendingWrappers (xs.foldl (processOne io hs) st)) := by
+          (xs.foldl (processOne hs) st) ∧
+        PendingReady seen (pendingWrappers (xs.foldl (processOne hs) st)) := by
     induction xs with
     | nil => intro st ha hr _; exact ⟨ha, hr⟩
     | cons c cs ih =>
       intro st ha hr hh
-      exact ih _ (wrappersAccounted_processOne _ io st hs c ha)
-        (pendingReady_processOne seen io st hs c ha hr (hh c List.mem_cons_self))
+      exact ih _ (wrappersAccounted_processOne _ st hs c ha)
+        (pendingReady_processOne seen st hs c ha hr (hh c List.mem_cons_self))
         (fun d hd => hh d (List.mem_cons_of_mem c hd))
-  exact hf st.voteIO _ st ha hr fun c hc => ho c (mem_delivered st.voteIO hs hc)
+  exact hf _ st ha hr fun c hc => ho c (mem_delivered hs hc)
 
 /-- Own recording preserves readiness provided the actual decoded own block is held.
 The caller must identify the generated canonical block; arbitrary signed headers do not
@@ -759,9 +759,8 @@ private theorem wrappersCover_recordOwn {sp : AC.ACParams}
 
 /-- Each receipt call preserves coverage of held non-genesis roots by own wrappers. -/
 theorem wrappersCover_processOne {sp : AC.ACParams}
-    (io : VoteAuth sp.n binding)
     (st : State sp binding) o hs
-    (h : WrappersCover st) : WrappersCover (processOne io hs st o) := by
+    (h : WrappersCover st) : WrappersCover (processOne hs st o) := by
   rw [AsChainShape.processOne_eq]
   split
   · unfold relayIf
@@ -842,14 +841,14 @@ theorem stateAt_wrappersCover {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   · rw [stateAt_eq] at ih
     apply deliver_pres S rho hn WrappersCover wrappersCover_poll
       (fun st m cs hs h => wrappersCover_recordOwn st _ hs h)
-    have hf : ∀ io (xs : List (Wire (Fintype.card V) S.vote))
+    have hf : ∀ (xs : List (Wire (Fintype.card V) S.vote))
         (st : State (S.params (pubOf E) hn) S.vote),
         WrappersCover st →
-          WrappersCover (xs.foldl (processOne io (digests rho.hash o)) st) := by
-      intro io xs
+          WrappersCover (xs.foldl (processOne (digests rho.hash o)) st) := by
+      intro xs
       induction xs with
       | nil => exact fun _ h => h
-      | cons x xs hx => exact fun st h => hx _ (wrappersCover_processOne io st x _ h)
-    exact hf _ _ _ ih
+      | cons x xs hx => exact fun st h => hx _ (wrappersCover_processOne st x _ h)
+    exact hf _ _ ih
 
 end Consensus.Goldilocks.Simulation
