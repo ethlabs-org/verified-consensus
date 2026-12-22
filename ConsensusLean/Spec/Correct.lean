@@ -79,17 +79,19 @@ structure AlwaysRun (rho : Run F E) (accountable : O.Id → Prop) : Prop where
   /-- No honest read lists a transaction twice. -/
   noRepeats : ∀ c g, O.output c = some g → ∀ v i, i ≤ rho.events.length →
     rho.point.HonestAt v (rho.cutTime i) → (rho.readIdx g v i).Nodup
-  /-- Nodes invent no transaction: while nobody is faulty, whatever an honest node reads was handed
-  to some node before. -/
+  /-- Nodes invent no transaction: whatever an honest node reads was handed to some node before,
+  unless the reader has seen something signed by a validator that is faulty by now. -/
   noneInvented : (∀ c g, O.output c = some g → ∀ v i, i ≤ rho.events.length →
-    rho.point.faultyAt (rho.cutTime i) = ∅ → ∀ x ∈ rho.readIdx g v i,
-      ∃ u t, 0 ≤ t ∧ t ≤ rho.cutTime i ∧ x ∈ rho.inbox u t) ∨ rho.Forgery ∨ rho.HashCollision
+    rho.point.HonestAt v (rho.cutTime i) → ∀ x ∈ rho.readIdx g v i,
+      (∃ u t, 0 ≤ t ∧ t ≤ rho.cutTime i ∧ x ∈ rho.inbox u t) ∨
+      ∃ o ∈ rho.ViewIdx v i, ∃ u ∈ rho.faultyAt (rho.cutTime i), rho.signerOf o = some u) ∨
+    rho.Forgery ∨ rho.HashCollision
   /-- Two conflicting final reads are accountable. -/
   finalAccountable : ∀ g, O.output .final = some g → accountable g ∨ rho.HashCollision
   /-- A validator honest at `d` is not convicted by what nodes saw while honest by `d`, unless its
-  own signature was forged. -/
+  own signature was forged by then. -/
   nonFraming : ∀ v d, rho.point.HonestAt v d →
-    ¬ rho.Slashable (evidenceBy rho d) v ∨ rho.Forged v
+    ¬ rho.Slashable (evidenceBy rho d) v ∨ rho.Forged v d
 
 variable (L : Leaders F) (K : Advert) (rho : Run F E)
 
@@ -193,6 +195,21 @@ def SleepyCorrect (L : Leaders F) (K : Advert) : Prop :=
 def HealthyCorrect (L : Leaders F) (K : Advert) : Prop :=
   ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (rho : Run F E), rho.StructuralValid →
     HealthyRun L K rho (Healthy L K rho) ∨ rho.Forgery ∨ rho.HashCollision
+
+/-! ## A failure lifts nothing before it -/
+
+/-- The run `rho` cut short at time `b`. -/
+def Model.Run.upTo {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (rho : Run F E) (b : Time) :
+    Run F E :=
+  { rho with horizon := b, schedule := rho.schedule.filter fun e => decide (e.time ≤ b) }
+
+/-- **A run cut short is a run**, and until then every node reads the same in it. So a signature
+forged later, or a collision seen later, does not lift what the guarantees say of the time before. -/
+def CutShort : Prop :=
+  ∀ {O : OutputSchema} (F : ProtocolFamily O) (V : Type) [Fintype V] [DecidableEq V] (E : Env V)
+    (rho : Run F E), rho.StructuralValid → ∀ b, 0 ≤ b → b ≤ rho.horizon →
+      (rho.upTo b).StructuralValid ∧
+        ∀ g v t, t ≤ b → (reads (rho.upTo b)).readAt g v t = (reads rho).readAt g v t
 
 end Consensus
 

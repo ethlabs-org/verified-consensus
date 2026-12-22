@@ -39,7 +39,8 @@ def epbsAdvert (ep : EpbsParams) : Advert where
 /-- **ePBS Goldilocks is correct.** For every parameter set that counts FG quorums with the stock
 rule:
 
-* it is always correct, and conflicting final reads convict a third of the validators;
+* it is always correct (`AlwaysRun`): among other things, conflicting final reads convict a third of
+  the validators, or honest nodes saw a hash collision;
 * it is correct when sleepy, at the numbers and leader patterns of `epbsAdvert`: a sleepy majority;
 * it is correct when healthy, with fewer than a third of all validators and fewer than half of every
   committee faulty, if the timeout is at least three times the number of FG slots.

@@ -258,11 +258,12 @@ noncomputable def goldilocksAdvert {S : Setup} (A : ContractAssumptions S) : Adv
 
 /-- **Goldilocks is correct.** For every setup `S` that counts FG quorums with the stock rule:
 
-* it is always correct, and conflicting final reads convict a third of the validators;
-* for every assumption set `A` (the FG delay, signing-gap and release-gap bounds, the timeout and the
-  deep-source depth), it is correct when sleepy and when healthy, at the numbers and leader patterns
-  of `goldilocksAdvert A`: a sleepy majority, and fewer than a third of all validators and fewer than
-  half of every committee faulty when healthy.
+* it is always correct (`AlwaysRun`): among other things, conflicting final reads convict a third of
+  the validators, or honest nodes saw a hash collision;
+* for every assumption set `A` (the FG delay, signing-gap and release-gap bounds, the timeout and
+  the deep-source depth), it is correct when sleepy and when healthy, at the numbers and leader
+  patterns of `goldilocksAdvert A`: a sleepy majority, and fewer than a third of all validators and
+  fewer than half of every committee faulty when healthy.
 
 The finite set of validators and the environment are any. -/
 def GoldilocksCorrect : Prop :=
@@ -273,8 +274,8 @@ def GoldilocksCorrect : Prop :=
       SleepyCorrect (goldilocksLeaders S) (goldilocksAdvert A) ∧
       HealthyCorrect (goldilocksLeaders S) (goldilocksAdvert A)
 
-/-- **The regimes of `GoldilocksCorrect` occur**, among any finite set of validators large enough for
-the fractions (`Params.Room`; here at least five). -/
+/-- **The regimes of `GoldilocksCorrect` occur**, among any finite set of validators large enough
+for the fractions (`Params.Room`; here at least five). -/
 def GoldilocksRegimesOccur : Prop :=
   ∀ (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V],
     (∀ gp, S.quorum gp = .stock gp.n gp.hn) → (goldilocksAdvert A).params.Room (Fintype.card V) →

@@ -22,19 +22,19 @@ namespace Run
 
 variable (rho : Run F E)
 
-/-- **The signature of `u` was forged**: an honest node accepted an object that contains, at any
-depth, an object signed by `u` at a time when `u` was honest, and `u` had not released that object
-before. A key compromised by then signs anything, including objects that claim an earlier slot or
-role, so a faulty validator cannot cause this by signing. What `u` released while honest keeps its
-provenance after `u` is compromised. -/
-def Forged (u : V) : Prop :=
+/-- **The signature of `u` was forged by time `d`**: an honest node accepted, by `d`, an object that
+contains, at any depth, an object signed by `u` at a time when `u` was honest, and `u` had not
+released that object before. A key compromised by then signs anything, including objects that claim
+an earlier slot or role, so a faulty validator cannot cause this by signing. What `u` released while
+honest keeps its provenance after `u` is compromised. -/
+def Forged (u : V) (d : Time) : Prop :=
   ∃ (i : Nat) (w : V) (o o' : (protoOf F E).Object) (t : Time),
-    rho.events[i]? = some (Event.deliver w o t) ∧ Obj.Contains o o' ∧
+    rho.events[i]? = some (Event.deliver w o t) ∧ t ≤ d ∧ Obj.Contains o o' ∧
       rho.signerOf o' = some u ∧ u ∉ rho.faultyAt t ∧
       ¬ ∃ (j : Nat) (t' : Time), j < i ∧ rho.SendsAt u j t' ∧ o' ∈ rho.releasesAt j
 
-/-- Some signature was forged. -/
-def Forgery : Prop := ∃ u, rho.Forged u
+/-- Some signature was forged in the run. -/
+def Forgery : Prop := ∃ u, rho.Forged u rho.horizon
 
 /-- The run's selection is admissible for every role. -/
 def SelValid : Prop := (protoOf F E).SelAdmits rho.sel
