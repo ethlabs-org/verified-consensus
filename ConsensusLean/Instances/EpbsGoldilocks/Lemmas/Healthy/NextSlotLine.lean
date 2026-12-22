@@ -70,7 +70,7 @@ theorem castStore_lineReset_before [ep.Stock] (hv : (epbsSystem ep V).Valid r) {
       (Family.params (Reads.atCut r v (j + 1))).toParams.fg.q :=
     (fgShareBudget_of_faultCount hD.few).meet.honestKeys
   refine AC.lineReset_of_store hr hB (c := b.slot + 1) (fun B hB' => hcut B (hsub hB')) le_rfl
-    hq (fun Y hY a ha haH hah E hE hEr => ?_) (hσ ▸ hHigh)
+    (ProtocolBlocks.certRows_of_card hr hq) (fun Y hY a ha haH hah E hE hEr => ?_) (hσ ▸ hHigh)
   obtain ⟨j', hj', t, x, hs, hx, hxm⟩ :=
     held_att_released_before hv (Fintype.card_pos_iff.mpr ⟨v⟩) (hsub hY) ha haH
   exact (honestTargetsOnLineBefore_iff.mp hT j' hj' _ t x hs hx haH a hxm hah v (j + 1) hk E
