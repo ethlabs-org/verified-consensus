@@ -4,6 +4,8 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StoreExecution
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
+import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
 
 /-! Mirrors reusable declarations from the Goldilocks `Lemmas` tree:
 * `Compose/Sleepy/Provenance.lean`
@@ -146,28 +148,31 @@ theorem cache_quorum_of_execution {P : Goldilocks.Params} {ACP : Type} {ι : Typ
   · exact hn.1.imp_right lift
   · exact hn.2.imp_right lift
 
-/-- In an honest store, `Σ.J` and `Σ.F` are genesis or named by a quorum of attestations that
-blocks of the tree carry. -/
-theorem cache_quorum {P : Goldilocks.Params} [P.fg.StockRule] {ACP : Type} {acp₀ : ACP}
-    {st : Store P ACP}
+/-- In a reachable store, `Σ.J` and `Σ.F` are genesis or named by a quorum for a held chain, whose
+attestations blocks of the tree carry. -/
+theorem cache_quorum {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
     (hr : st.Reachable acp₀) :
     ∀ X ∈ ({st.J, st.F} : Set (NodeBlock P ACP)), X.root = P.genesisRoot ∨
-      ∃ Q : Finset (Fin P.n), P.fg.q ≤ Q.card ∧ ∀ v ∈ Q,
+      ∃ c Q, P.fg.quorum.On c Q ∧ ∀ v ∈ Q,
         ∃ Z ∈ st.tree, ∃ a ∈ Z.fgPayload, a.val = v ∧ a.T = X.root := by
   obtain ⟨-, -, -, ⟨BJ, hBJ, hJ, -⟩, -, -, BF, hBF, hF⟩ := Store.cache_invariants _ _ _ _ hr
-  have key : ∀ B ∈ st.tree, ∀ T, ((st.σ B.root).J = T ∨ (st.σ B.root).F = T) →
-      T = P.genesisRoot ∨ ∃ Q : Finset (Fin P.n), P.fg.q ≤ Q.card ∧ ∀ v ∈ Q,
-        ∃ Z ∈ st.tree, ∃ a ∈ Z.fgPayload, a.val = v ∧ a.T = T := by
-    intro B hB T hT
-    rcases cache_quorum_of_execution (FGStoreExecution.stock hr) hB hT with hg | hq
-    · exact Or.inl hg
-    · obtain ⟨pre, b, suf, s, t, Q, _, _, _, hQ, hv⟩ := hq
-      rw [QuorumFamily.stock_model] at hQ
-      exact Or.inr ⟨Q, (QuorumModel.stock_quorum P.fg Q).mp hQ, hv⟩
   rintro X (rfl | rfl)
-  · exact key BJ hBJ _ (Or.inl hJ)
-  · exact key BF hBF _ (Or.inr hF)
-
+  · obtain ⟨hc, hC⟩ := held_certified hr hBJ
+    refine (Nat.eq_zero_or_pos (st.σ BJ.root).hj).imp
+      (fun h0 => hJ ▸ (FG.chain_invariants P.fg _ _ hc).2.2.2.1 h0) fun h0 => ?_
+    obtain ⟨d, D, S, hd, ⟨_, _, _, _, hQ, _⟩, hv⟩ := hC.justified h0
+    refine ⟨d, S, hQ, fun v hvS => ?_⟩
+    obtain ⟨a, ha, hav, -, haT, -⟩ := hv v hvS
+    obtain ⟨Z, hZ, -, haZ⟩ := held_prefixAtts hr hBJ hd ha
+    exact ⟨Z, hZ, a, haZ, hav, haT.trans hJ⟩
+  · obtain ⟨hc, hC⟩ := held_certified hr hBF
+    refine (Nat.eq_zero_or_pos (st.σ BF.root).hF).imp
+      (fun h0 => hF ▸ (FG.chain_invariants P.fg _ _ hc).2.2.2.2.1 h0) fun h0 => ?_
+    obtain ⟨d, D, S, hd, ⟨_, _, _, _, hQ, _⟩, hv⟩ := hC.final_justified h0
+    refine ⟨d, S, hQ, fun v hvS => ?_⟩
+    obtain ⟨a, ha, hav, -, haT, -⟩ := hv v hvS
+    obtain ⟨Z, hZ, -, haZ⟩ := held_prefixAtts hr hBF hd ha
+    exact ⟨Z, hZ, a, haZ, hav, haT.trans hF⟩
 
 end Consensus.ProtocolBlocks
 

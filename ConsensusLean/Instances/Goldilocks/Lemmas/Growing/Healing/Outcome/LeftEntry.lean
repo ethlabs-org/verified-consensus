@@ -202,17 +202,10 @@ theorem signed_row_lock_member_before_at [sp.toParams.fg.StockRule]
     have hrj := fg_reachable_at hrun hj0 hlej hvj
     have hsub : (tr.state v j).fg.tree ⊆ tr.HonestBlocksAt H := fun _ h =>
       ⟨v, j, tr.time j, hj0, hlej, hvj, h⟩
-    rcases Compose.cache_quorum hrj (tr.state v j).fg.F (Or.inr rfl) with hg | ⟨Q, hQ, hQv⟩
+    rcases (ProtocolBlocks.certRows_of_card hrj
+        (hf _ hj0 ((hrun.time_mono hjd.le).trans hdb))).cache_row hrj (tr.state v j).fg.F
+          (Or.inr rfl) with hg | ⟨-, -, X, hX, -, row, hrow, ⟨hrowF, -⟩, hwH⟩
     · exact (hng (hsrcF ▸ hg)).elim
-    have hw : ∃ w ∈ Q, w ∈ H (max (cutZ sp.toParams g) (tr.time j)) := by
-      by_contra hn
-      simp only [not_exists, not_and] at hn
-      have hcard := Set.ncard_le_ncard (fun w hw => hn w hw) (Set.toFinite _)
-      rw [Set.ncard_coe_finset] at hcard
-      exact (not_lt_of_ge (hQ.trans hcard))
-        (hf _ hj0 ((hrun.time_mono hjd.le).trans hdb))
-    obtain ⟨w, hwQ, hwH⟩ := hw
-    obtain ⟨X, hX, row, hrow, rfl, hrowF⟩ := hQv w hwQ
     have hwj := hrun.antitone (le_max_right _ _) hwH
     obtain ⟨m, hmj, _, k, hkm, hsign⟩ :=
       Consensus.Goldilocks.Growing.LocalRun.held_att_signed hrun.toLocalRun hj0 hlej hvj hX hrow hwj

@@ -152,7 +152,7 @@ private theorem hF_mono (hr : st.Reachable acp₀) {X Z : NodeBlock P ACP} (hXZ 
 /-- **A self-entry at most the finalized height is below the finalized block.** In a reachable
 store, let `T ⪯ Z` be held with `σ[T].Th = T.root` and `σ[T].h ≤ σ[Z].hF`. Then the block of
 root `σ[Z].F` is held and `T ⪯` it. -/
-private theorem self_entry_anc_finalized [P.fg.StockRule] (hr : st.Reachable acp₀)
+private theorem self_entry_anc_finalized (hr : st.Reachable acp₀)
     {T Z : NodeBlock P ACP}
     (hT : T ∈ st.tree) (hZ : Z ∈ st.tree) (hTZ : st.Anc T Z)
     (hTs : (st.σ T.root).Th = T.root) (hh : (st.σ T.root).h ≤ (st.σ Z.root).hF) :
@@ -218,7 +218,7 @@ private theorem theorem_F_of_anc'' (hr : st.Reachable acp₀) {X W : NodeBlock P
 premise of `theorem_F_of_anc''`: only the held `D ⪯ W` that enter the next height from a held
 parent `Z ⪰ X` at height `σ[X].h` or `σ[X].h + 1` are constrained, and each is early
 (`D.slot < σ[Z].ThSlot + δt`) or justifies (`σ[D].hj = σ[Z].h`). -/
-theorem finalized_covers_of_window'' [P.fg.StockRule] (hr : st.Reachable acp₀)
+theorem finalized_covers_of_window'' (hr : st.Reachable acp₀)
     {B₀ B₃ X W : NodeBlock P ACP}
     (hX : X ∈ st.tree) (hB₃ : B₃ ∈ st.tree) (hXW : st.Anc X W) (hWB : st.Anc W B₃)
     (hh : (st.σ X.root).h + 1 < (st.σ W.root).h)

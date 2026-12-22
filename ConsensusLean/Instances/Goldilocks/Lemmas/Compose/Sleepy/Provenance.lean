@@ -15,12 +15,10 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.CacheProvenance
-import ConsensusLean.Instances.Goldilocks.Lemmas.FGStore.TargetProvenance
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.RecordLocks
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.SourceProvenance
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CacheQuorum
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 
 public section
 
@@ -41,9 +39,8 @@ comparability: it holds of every Goldilocks run, by the handlers alone.
   finalized block. A cut-indexed induction traces the finalized case through its cache quorum
   and strictly earlier signed rows to origins within `b` (`source_on_chain_upTo`); every honest
   attestation signed at a cut within `b` names the entry of its source's state, an ancestor of
-  the source (`row_on_chain_upTo`). Every `Σ.F` and `Σ.J` is genesis or an entry with a target
-  quorum (`cache_quorum`); the source provenance reads the quorum of target votes
-  (`TargetProvenance.cache_target_quorum`, not the progress rows), with an honest member in it. -/
+  the source (`row_on_chain_upTo`). Every `Σ.F` and `Σ.J` is genesis or named by a
+  target vote of an honest signer (`Store.CertRows.cache_row`). -/
 
 namespace Consensus.Goldilocks.Compose
 
@@ -175,17 +172,6 @@ theorem toFG_candidate (hD : sp.deepDepth = none) {A : AC.ACState sp.n}
     C ∈ AC.toFGCandidates sp A Φ t :=
   AC.toFG_candidate hΦ hD h
 
-/-! ### The justified and finalized blocks of a chain have a quorum of attestations -/
-
-/-- In an honest store, `Σ.J` and `Σ.F` are genesis or named by a quorum of attestations that
-blocks of the tree carry. -/
-theorem cache_quorum {P : Params} [P.fg.StockRule] {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
-    (hr : st.Reachable acp₀) :
-    ∀ X ∈ ({st.J, st.F} : Set (NodeBlock P ACP)), X.root = P.genesisRoot ∨
-      ∃ Q : Finset (Fin P.n), P.fg.q ≤ Q.card ∧ ∀ v ∈ Q,
-        ∃ Z ∈ st.tree, ∃ a ∈ Z.fgPayload, a.val = v ∧ a.T = X.root := by
-  exact Consensus.ProtocolBlocks.cache_quorum hr
-
 /-- The record names a held genesis or an actual origin strictly before this cut. -/
 theorem record_origin_before {ini} (hrun : GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {y : Fin sp.n} (hy : y ∈ H) (i : Nat) :
@@ -233,19 +219,14 @@ private theorem provenance_at [sp.toParams.fg.StockRule] {ini}
       have h := Store.cache_invariants _ _ _ _ (fg_reachable hrun.toLocalRun hy k)
       exact ⟨h.1, h.2.1⟩)
     (fun y hy k _ X hX => by
-      rcases Store.TargetProvenance.cache_target_quorum (fg_reachable hrun.toLocalRun hy k) X hX
-        with hg | ⟨Q, hQ, hv⟩
-      · exact Or.inl hg
-      have honest : ∃ v ∈ Q, v ∈ H := by
-        by_contra hn
-        have hsub : (Q : Set (Fin sp.n)) ⊆ Hᶜ := fun v hv hh => hn ⟨v, hv, hh⟩
-        have hc := Set.ncard_le_ncard hsub (Set.toFinite _)
-        rw [Set.ncard_coe_finset] at hc
-        have hq : sp.toParams.fg.q = (2 * sp.n + 2) / 3 := rfl
+      have hr := fg_reachable hrun.toLocalRun hy k
+      have hq : Hᶜ.ncard < sp.toParams.fg.q := by
+        change Hᶜ.ncard < (2 * sp.n + 2) / 3
         omega
-      obtain ⟨v, hvQ, hvH⟩ := honest
-      obtain ⟨Z, hZ, a, ha, hav, haT, -⟩ := hv v hvQ
-      exact Or.inr ⟨v, hvH, Z, hZ, a, ha, hav, haT⟩)
+      rcases (ProtocolBlocks.certRows_of_card hr hq).cache_row hr X hX with
+        hg | ⟨-, -, Z, hZ, -, a, ha, ⟨haT, -⟩, haH⟩
+      · exact Or.inl hg
+      · exact Or.inr ⟨a.val, haH, Z, hZ, a, ha, rfl, haT⟩)
     (fun y hy k _ B hB => by
       obtain ⟨⟨E, hE, hr, hEB, _, hT⟩, _, _⟩ :=
         Store.entry_state_of_source _ _ _ _ (fg_reachable hrun.toLocalRun hy k) B hB
