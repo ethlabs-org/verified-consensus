@@ -229,9 +229,6 @@ def rename_cases(tmp, base):
     pairs = {n: renamed(n) for r in rows for n in r[:2] if renamed(n) != n}
     mapf = Path(tmp) / "rename.map"
     mapf.write_text("".join(f"{a}\t{b}\n" for a, b in sorted(pairs.items())))
-    c = run([sys.executable, "-I", str(ROOT / "scripts/rename_sa.py"), "dump-map", str(base)])
-    if c.returncode:
-        return [(False, f"rename map reader with format marker: {c.stdout}{c.stderr}")]
     mapped, err = dump(tmp, "base-mapped", BASE, FILES, ("--map", str(mapf)))
     if mapped is None:
         return [(False, f"rename: {err}")]

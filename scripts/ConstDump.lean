@@ -47,8 +47,7 @@ Usage (imports built; compiled as `lake exe const-dump`, see the lakefile):
 `--map FILE` (lines `old ⇥ new`) dumps the constants as if every listed name (constant or module) were
 renamed: the name and module columns, every constant an expression refers to (`.const`, `.proj`), the
 inductive, constructor and recursor data and the axioms. Dumping the base of a pure rename with the rename's
-map makes it comparable with the renamed tree: `scripts/const-diff.py` then reports only semantic changes
-(`scripts/rename_sa.py`, the Goldilocks AC rename). -/
+map makes it comparable with the renamed tree: `scripts/const-diff.py` then reports only semantic changes. -/
 
 instance : MonadEnv (StateM Environment) where
   getEnv := get

@@ -12,8 +12,7 @@
 # Also a memory report of the changed modules (warnings only) and, after a push to main, a cache prune.
 # Plus the review boundary (every trusted-surface commit carries a `Trusted-surface:` line). Action SHAs as in
 # verified-consensus verify.yml. Event `pull_request` only, never `pull_request_target`: a PR's code runs with a
-# read-only token and no secrets. Sized for the standard public runner (4 vCPU, 16 GB): the heaviest test modules
-# (~2.7 GB each) build one at a time before check.sh builds the rest.
+# read-only token and no secrets. Sized for the standard public runner (4 vCPU, 16 GB).
 name: check
 
 on:
@@ -143,18 +142,6 @@ jobs:
           key: lake-build-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
           restore-keys: |
             lake-build-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
-
-      # Before check.sh's parallel build (4 jobs): two of these at once would exceed the runner's memory.
-      - name: Build the heaviest test modules one at a time
-        if: steps.docs.outputs.docs_only != 'true'
-        run: |
-          set -euo pipefail
-          # A removed directory matches nothing (nullglob), so the loop also runs on trees without it.
-          shopt -s nullglob
-          for f in ConsensusLeanTest/Goldilocks/{Mirror,HalfCommittee,InitialCarry}/*.lean; do
-            m="${f%.lean}"; m="${m//\//.}"
-            echo "::group::lake build $m"; lake build --wfail --iofail "$m"; echo "::endgroup::"
-          done
 
       - name: Self-tests and reach report, from what the change touches
         id: mode

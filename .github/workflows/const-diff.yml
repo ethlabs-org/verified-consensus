@@ -81,11 +81,6 @@ jobs:
           for tree in "$base" "$GITHUB_WORKSPACE"; do
             (
               cd "$tree"
-              # A removed directory matches nothing (nullglob), so the loop also runs on trees without it.
-              shopt -s nullglob
-              for f in ConsensusLeanTest/Goldilocks/{Mirror,HalfCommittee,InitialCarry}/*.lean; do
-                m="${f%.lean}"; lake build --wfail --iofail "${m//\//.}"
-              done
               lake build --wfail --iofail ConsensusLean Solution ConsensusLeanTest Challenge
               if [[ "$tree" == "$base" ]]; then lake build --wfail --iofail const-dump; label=base; else label=head; fi
               lake env "$base/.lake/build/bin/const-dump" "$RUNNER_TEMP/const-report/$label.tsv" ConsensusLean Solution ConsensusLeanTest

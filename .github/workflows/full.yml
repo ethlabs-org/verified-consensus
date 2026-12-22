@@ -8,8 +8,8 @@
 # Manual runs: `gh workflow run full.yml` (main) or `gh workflow run full.yml --ref <tag or branch>` (a milestone,
 # release or toolchain/Mathlib bump candidate). The checkers are the toolchain's own (pinned by lean-toolchain):
 # leanchecker, leanchecker-paranoid, lean4lean, nanoda, con-leche and con-ron, all bundled with Lean; the sandbox is
-# bubblewrap, installed below. Sized for the standard public runner (4 vCPU, 16 GB): the heaviest test modules
-# build one at a time, and kernel replay runs 2 leaves at once (most peak ~3.3 GB, the heaviest test modules ~5.5 GB).
+# bubblewrap, installed below. Sized for the standard public runner (4 vCPU, 16 GB): kernel
+# replay runs 2 leaves at once (most peak ~3.3 GB, the heaviest test modules ~5.5 GB).
 name: full
 
 on:
@@ -112,18 +112,6 @@ jobs:
           sudo apt-get update && sudo apt-get install -y bubblewrap jq
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           bwrap --ro-bind / / --unshare-user true    # smoke: fails the job if userns is still blocked
-
-      # Before check.sh's parallel build (4 jobs): two of these at once would exceed the runner's memory.
-      - name: Build the heaviest test modules one at a time (clean project build; no .lake/build cache)
-        if: matrix.part == 'main'
-        run: |
-          set -euo pipefail
-          # A removed directory matches nothing (nullglob), so the loop also runs on trees without it.
-          shopt -s nullglob
-          for f in ConsensusLeanTest/Goldilocks/{Mirror,HalfCommittee,InitialCarry}/*.lean; do
-            m="${f%.lean}"; m="${m//\//.}"
-            echo "::group::lake build $m"; lake build --wfail --iofail "$m"; echo "::endgroup::"
-          done
 
       - name: Run scripts/check.sh --full --split (clean project build; no .lake/build cache)
         env:

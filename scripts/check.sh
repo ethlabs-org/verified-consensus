@@ -1766,7 +1766,6 @@ run_selftest "0 commit email allowlist self-test (throwaway repositories)" pytho
 run_selftest "0 report-only build timing self-test" python3 -I scripts/test_build_timing.py
 run_selftest "0 report-only constant diff self-test (compiled mutations and controls)" python3 -I scripts/test_const_diff.py
 run_selftest "0 report-only rule leaks self-test (fixtures/rule-leaks)" python3 -I scripts/rule-leaks.py --selftest
-run_selftest "0 rename tool self-test (check verdicts, idempotence, aliases, branch replay)" python3 -I scripts/rename_sa.py selftest
 if [[ "$mode" == changed ]] && ((${#BUILD_TARGETS[@]} == 0)); then
   skip_step "1 build" "no Lean module changed"
 else
@@ -1797,7 +1796,6 @@ run_if "$((do_audit || do_audit_tests || do_audit_report))" "nothing in the clos
 run_selftest "3b axiom audit self-test (CheckFixtures.Audit)" selftest_audit
 run_step "3c obligations sorry inventory (REPORT ONLY)" step_sorry_inventory
 run_selftest "3c sorry inventory self-test (private/type/cyclic dependencies, config, no-owner control)" python3 -I scripts/test_sorry_inventory.py
-run_selftest "3c obligations-status ledger self-test (body/type dependency rows, public fields, comments, closure)" python3 -I scripts/test_obligations_status.py
 if ((do_surface)); then
   run_step "4 Spec surface (extensions, snapshot, theorems, noconst)" step_surface
 else
