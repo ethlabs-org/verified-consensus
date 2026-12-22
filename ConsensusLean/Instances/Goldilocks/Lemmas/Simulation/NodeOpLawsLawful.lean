@@ -11,7 +11,7 @@ public section
 /-! # The replay laws from the local operation laws
 
 `toLawful` derives the replay equations of `Encoding.Lawful` from the local observations of
-`Encoding.OpLaws` and the instance's proposal guards; split from `NodeOpLaws`. A tick's node
+`Encoding.OpLaws` and the instance's proposal release guard; split from `NodeOpLaws`. A tick's node
 is the node's tick followed by the own `on_attestation`s of what the engine admitted to the pool
 during it (`tick_admits`): the trailing polls run the FG update and release, possibly by a
 flush, own attestations, and processing an attestation appends it to the pool when new. -/

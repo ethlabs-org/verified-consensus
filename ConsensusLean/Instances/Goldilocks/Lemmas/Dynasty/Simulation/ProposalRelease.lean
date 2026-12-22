@@ -89,7 +89,7 @@ theorem proposal_candidates (v : V)
     rfl
 
 omit [DecidableEq V] in
-/-- A successful selected proposal passes through the actual engine release guards. -/
+/-- A successful selected proposal passes through the actual engine release guard. -/
 theorem proposal_duty_released (v : V)
     (nd : Model.Node (dynastyProto S epochOf E))
     (s : Slot) (hs : 0 < s) (hsel : rho.ownKey v ∈ rho.sel (.proposer s))

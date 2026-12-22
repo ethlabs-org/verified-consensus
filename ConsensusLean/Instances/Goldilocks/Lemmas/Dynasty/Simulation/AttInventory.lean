@@ -311,7 +311,7 @@ theorem attInventory_restore (seen : List (Wire sp.n binding))
     rwa [restart_fg] at ha
   exact attAvailable_mono (fun _ hw => hw) (List.subset_append_left _ _) (h a ha')
 
-/-- Empty pending queues turn the available-or-pending invariant into proposal guards. -/
+/-- Empty pending queues turn the available-or-pending invariant into the proposal's release guard. -/
 theorem proposal_guards_of_attInventory (st : AsChainShape.State sp R binding) sign release s
     (seen : List (Wire sp.n binding))
     (h : AttInventory (AttAvailable seen st) st.fg) (hq : st.envelope.outbox = [])

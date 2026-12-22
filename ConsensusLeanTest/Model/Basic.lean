@@ -83,7 +83,8 @@ def batchProto (pub : Public) : Protocol pub Unit :=
     (.data (), if h : 0 < pub.n then [.mk (.signed ⟨0, h⟩ false) (.item ()) []] else [])
   { proto pub with
     Duty := Time
-    act := fun _ (t : Time) => ((), if t = 0 then [(.item (), []), child] else [child, (.item (), [])]) }
+    act := fun _ (t : Time) => ((),
+      if t = 0 then [(.item (), []), child] else [child, (.item (), [])]) }
 
 /-- Batch order is observable through the duty interface: carried-first releases both;
 carrier-first refuses the carrier without retry. An unselected duty releases neither. -/
