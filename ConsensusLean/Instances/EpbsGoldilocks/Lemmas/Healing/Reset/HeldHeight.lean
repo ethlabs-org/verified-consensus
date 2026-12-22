@@ -2,9 +2,9 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Height
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.LocalRun
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
+import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 
 public section
@@ -37,9 +37,12 @@ theorem resetBound_heldHeight (hv : (epbsSystem ep V).Valid r)
       (certRows_atCut_of_time hv hnc hfail hnl ht0 htb hle hy).mono fun Z _ a _ hs hh => ?_
     obtain ⟨e, hen, hS, hSH⟩ := honestRow_iff.1 hs
     have hel := hen.trans_le hnl
+    have laws := (sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
+    have h0 : 0 ≤ evtTime r e :=
+      laws.cutTime_zero ▸ laws.cutTime_mono 0 (e + 1) (Nat.zero_le _) hel
     refine ⟨e, hen, hS, hSH, lt_of_not_ge fun hle' => absurd ?_ (not_le.2 hh)⟩
     exact (signAt_height_le_post hS).trans (hmax_le_heldHeight
-      (evtTime_nonneg hv e) hle' (Nat.le_findGreatest hel le_rfl) hSH)
+      h0 hle' (Nat.le_findGreatest hel le_rfl) hSH)
 
 end Consensus.EpbsGoldilocks
 
