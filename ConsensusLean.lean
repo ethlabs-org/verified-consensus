@@ -1801,6 +1801,7 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CountedCrossing
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Crossing
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Finality
+public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.FinalizedComparable
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.FrameLag
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.FrameWindow
 public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Geo

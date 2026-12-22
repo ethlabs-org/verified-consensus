@@ -65,7 +65,6 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Finality
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 
 -- Keep the final-window assembly beside the native reader relay it invokes.
-set_option linter.style.longFile 1700
 
 public section
 
