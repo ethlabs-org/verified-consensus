@@ -139,23 +139,32 @@ noncomputable def heldHeight (g : Time) := sSup {h | ∃ y t, 0 ≤ t ∧ t ≤ 
   (Reads.atCut r y (((epbsSystem ep V).trace r).endCut t)).node.fg.hmax = h}
 ```
 
-It is the text of `resetHeight` with the read time `t` in place of the reset cut. `prototypes/dynasty/ResetHeight.lean` proves
-that it is at least the old height, and equal to it when no node is compromised by the cut.
+It is the text of `resetHeight` with the read time `t` in place of the reset cut. `prototypes/dynasty/ResetHeight.lean`
+proves that it is at least the trusted height, and equal to it when no node is compromised by the cut.
 
 **The time budget holds unchanged.** The branch `work/epbs-reset-height` (09fa4f9d2e, not to be landed) replaced
 the trusted height to test this. `resetHeight_le_hmax_after_service` keeps its statement there: a node that has
 received what it is owed has at least the greater height. `NetService`, `resetCoeff` and the premises of
 `ResetHealBudgetSupply` stay as they are.
 
-**The static inclusion statement keeps today's height.** The stock rule has its count over the whole run, so a signer
-honest at the reset cut exists. To avoid a second copy, either the shared lemmas take the height as a parameter, with
-the one property that they need (a certificate above it has a signer honest at the cut, or at a signing after it), or
-the static proof stays for that statement. This is still to be decided.
+**One set of reset proofs serves both heights**, with the height as a parameter `h` and three facts about it:
+
+1. every certificate above `h` has a row that its signer signed after the reset cut, while honest;
+2. some node had `h_max = h` at a time up to the cut while it was honest;
+3. a node honest at the cut had at most `h` there.
+
+Today's height has the first fact from the stock count over the whole run (`height_one_sign_of_crossing` on `main`).
+The internal height has it from `FaultyFail`, because a signer honest at the signing cannot sign above it before the
+cut. Fact 2 is what `resetHeight_le_hmax_after_service` uses. The trusted `ResetPremisesUpTo` gives the parametric
+premises at today's height, and so the static inclusion statement; the dynasty rows use the internal height.
+
+The parametric premises replace `ResetPremisesUpTo` and `resetHeight` in the lemmas: 122 proof files name one of
+them, 79 name the height, and 36 of those 79 are in a quorum lane anyway. In almost all of them it is a rename. The
+proofs that change are in `Reset/Shares`, `Compat/Joint`, `StatusCutBounded` and `SlowCarryLater`. The other way,
+keeping the static proof for the inclusion statement, would leave a second copy of most of these files.
 
 The certified headline does not read `resetHeight` (checked on the constants of `EpbsGoldilocksCorrectAll`).
 The inclusion statement `HonestProposalIncludedConfirmed` does, through `FGDrained` and `RecoveredDrained`.
-
-80 ePBS files name the height. They need this:
 
 The branch shows where the height is unfolded: three proofs in `Lemmas/Healing/Reset/Shares`, one in
 `Lemmas/Healing/Compat/Joint`, and calls in `StatusCutBounded`, `SlowCarryLater` and `StatusDrained`. The other files
