@@ -33,12 +33,5 @@ theorem epbs_nonFraming (rho : Model.Run (epbsFamily ep) E) (hs : rho.Structural
       ¬ rho.Slashable (evidenceBy rho d) v ∨ rho.Forged v d := by
   sorry
 
-/-- **Two conflicting final reads convict a third of the validators**
-(`AlwaysRun.finalAccountable`), with the stock quorum rule. -/
-theorem epbs_finalAccountable [ep.Stock] (rho : Model.Run (epbsFamily ep) E)
-    (hs : rho.StructuralValid) :
-    ∀ g, epbsSchema.output .final = some g → Accountable (1 / 3) rho g ∨ rho.HashCollision := by
-  sorry
-
 end Consensus.EpbsGoldilocks
 end
