@@ -2324,6 +2324,270 @@ to = ["Fx.Dyn.Lemmas.D"]
 reason = "fixture: an exception the independence check ignores"
 [[exception]]''']]
 
+# `outside = true`: every module of the default lib under no `exclude` prefix is a root. The cases add two directories
+# that no independence entry names (Fx.Proofs.R, Fx.Lemmas.New) and two dynasty families (Fx.Dyn, Fx.Proofs.Dyn); the
+# layer matrix lets both new directories import Fx.Dyn, so only the independence check can refuse it.
+# Control: the new directories import no family, and the family Fx.Proofs.Dyn may import Fx.Dyn.
+[OutsideNewStatic]
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Lemmas.L\n\ntheorem d : S := l\n"
+files."Fx/Proofs/Dyn/Main.lean" = "module\n\npublic import Fx.Dyn.D\n\ntheorem dm : S := d\n"
+files."Fx/Proofs/R/Main.lean" = "module\n\npublic import Fx.Lemmas.New.X\n\ntheorem r : S := x\n"
+files."Fx/Lemmas/New/X.lean" = "module\n\npublic import Fx.Lemmas.L\n\ntheorem x : S := l\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Init\npublic import Fx.Lemmas.New.X\npublic import Fx.Proofs.Dyn.Main\npublic import Fx.Proofs.R.Main"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Lemmas.New"
+prefixes = ["Fx.Lemmas.New"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Dyn"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Proofs.Dyn"
+prefixes = ["Fx.Proofs.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Dyn"]
+
+[[layer]]
+name = "Proofs.R"
+prefixes = ["Fx.Proofs.R"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Lemmas.New", "Dyn"]
+
+[[layer]]
+name = "Main"'''], ['prefixes = ["Fx.Lemmas"]', 'prefixes = ["Fx.Lemmas.L", "Fx.Lemmas.M", "Fx.Lemmas.N"]'], ['''[checks]''', '''[[independence]]
+name = "static"
+outside = true
+exclude = ["Fx.Dyn", "Fx.Proofs.Dyn"]
+
+[checks]'''], ['"Main", "Sol"]', '"Main", "Sol", "Lemmas.New", "Dyn", "Proofs.Dyn", "Proofs.R"]']]
+
+# A new proof directory imports a family.
+[OutsideNewProofs]
+expect = "FAIL[independence] static: Fx.Proofs.R.Main -> Fx.Dyn.D reaches the excluded Fx.Dyn"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Lemmas.L\n\ntheorem d : S := l\n"
+files."Fx/Proofs/Dyn/Main.lean" = "module\n\npublic import Fx.Dyn.D\n\ntheorem dm : S := d\n"
+files."Fx/Proofs/R/Main.lean" = "module\n\npublic import Fx.Dyn.D\n\ntheorem r : S := d\n"
+files."Fx/Lemmas/New/X.lean" = "module\n\npublic import Fx.Lemmas.L\n\ntheorem x : S := l\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Init\npublic import Fx.Lemmas.New.X\npublic import Fx.Proofs.Dyn.Main\npublic import Fx.Proofs.R.Main"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Lemmas.New"
+prefixes = ["Fx.Lemmas.New"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Dyn"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Proofs.Dyn"
+prefixes = ["Fx.Proofs.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Dyn"]
+
+[[layer]]
+name = "Proofs.R"
+prefixes = ["Fx.Proofs.R"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Lemmas.New", "Dyn"]
+
+[[layer]]
+name = "Main"'''], ['prefixes = ["Fx.Lemmas"]', 'prefixes = ["Fx.Lemmas.L", "Fx.Lemmas.M", "Fx.Lemmas.N"]'], ['''[checks]''', '''[[independence]]
+name = "static"
+outside = true
+exclude = ["Fx.Dyn", "Fx.Proofs.Dyn"]
+
+[checks]'''], ['"Main", "Sol"]', '"Main", "Sol", "Lemmas.New", "Dyn", "Proofs.Dyn", "Proofs.R"]']]
+
+# The same through a module that is no root itself (a test module), so only the closure shows it.
+[OutsideNewProofsThrough]
+expect = "FAIL[independence] static: Fx.Proofs.R.Main -> FxTest.T -> Fx.Dyn.D reaches the excluded Fx.Dyn"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Lemmas.L\n\ntheorem d : S := l\n"
+files."Fx/Proofs/Dyn/Main.lean" = "module\n\npublic import Fx.Dyn.D\n\ntheorem dm : S := d\n"
+files."Fx/Proofs/R/Main.lean" = "module\n\npublic import FxTest.T\n\ntheorem r : S := t\n"
+files."Fx/Lemmas/New/X.lean" = "module\n\npublic import Fx.Lemmas.L\n\ntheorem x : S := l\n"
+files."FxTest/T.lean" = "module\n\npublic import Fx.Dyn.D\n\ntheorem t : S := d\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Init\npublic import Fx.Lemmas.New.X\npublic import Fx.Proofs.Dyn.Main\npublic import Fx.Proofs.R.Main"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Lemmas.New"
+prefixes = ["Fx.Lemmas.New"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Dyn"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Proofs.Dyn"
+prefixes = ["Fx.Proofs.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Dyn"]
+
+[[layer]]
+name = "Proofs.R"
+prefixes = ["Fx.Proofs.R"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Lemmas.New", "Dyn"]
+
+[[layer]]
+name = "Main"'''], ['prefixes = ["Fx.Lemmas"]', 'prefixes = ["Fx.Lemmas.L", "Fx.Lemmas.M", "Fx.Lemmas.N"]'], ['''[checks]''', '''[[independence]]
+name = "static"
+outside = true
+exclude = ["Fx.Dyn", "Fx.Proofs.Dyn"]
+
+[checks]'''], ['"Main", "Sol"]', '"Main", "Sol", "Lemmas.New", "Dyn", "Proofs.Dyn", "Proofs.R"]']]
+
+# A new lemma directory imports a family.
+[OutsideNewLemmas]
+expect = "FAIL[independence] static: Fx.Lemmas.New.X -> Fx.Dyn.D reaches the excluded Fx.Dyn"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Lemmas.L\n\ntheorem d : S := l\n"
+files."Fx/Proofs/Dyn/Main.lean" = "module\n\npublic import Fx.Dyn.D\n\ntheorem dm : S := d\n"
+files."Fx/Proofs/R/Main.lean" = "module\n\npublic import Fx.Lemmas.New.X\n\ntheorem r : S := x\n"
+files."Fx/Lemmas/New/X.lean" = "module\n\npublic import Fx.Dyn.D\n\ntheorem x : S := d\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Init\npublic import Fx.Lemmas.New.X\npublic import Fx.Proofs.Dyn.Main\npublic import Fx.Proofs.R.Main"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Lemmas.New"
+prefixes = ["Fx.Lemmas.New"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Dyn"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Proofs.Dyn"
+prefixes = ["Fx.Proofs.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Dyn"]
+
+[[layer]]
+name = "Proofs.R"
+prefixes = ["Fx.Proofs.R"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Lemmas.New", "Dyn"]
+
+[[layer]]
+name = "Main"'''], ['prefixes = ["Fx.Lemmas"]', 'prefixes = ["Fx.Lemmas.L", "Fx.Lemmas.M", "Fx.Lemmas.N"]'], ['''[checks]''', '''[[independence]]
+name = "static"
+outside = true
+exclude = ["Fx.Dyn", "Fx.Proofs.Dyn"]
+
+[checks]'''], ['"Main", "Sol"]', '"Main", "Sol", "Lemmas.New", "Dyn", "Proofs.Dyn", "Proofs.R"]']]
+
+# The same through a test module.
+[OutsideNewLemmasThrough]
+expect = "FAIL[independence] static: Fx.Lemmas.New.X -> FxTest.T -> Fx.Dyn.D reaches the excluded Fx.Dyn"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Lemmas.L\n\ntheorem d : S := l\n"
+files."Fx/Proofs/Dyn/Main.lean" = "module\n\npublic import Fx.Dyn.D\n\ntheorem dm : S := d\n"
+files."Fx/Proofs/R/Main.lean" = "module\n\npublic import Fx.Lemmas.New.X\n\ntheorem r : S := x\n"
+files."Fx/Lemmas/New/X.lean" = "module\n\npublic import FxTest.T\n\ntheorem x : S := t\n"
+files."FxTest/T.lean" = "module\n\npublic import Fx.Dyn.D\n\ntheorem t : S := d\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Init\npublic import Fx.Lemmas.New.X\npublic import Fx.Proofs.Dyn.Main\npublic import Fx.Proofs.R.Main"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Lemmas.New"
+prefixes = ["Fx.Lemmas.New"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Dyn"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Proofs.Dyn"
+prefixes = ["Fx.Proofs.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Dyn"]
+
+[[layer]]
+name = "Proofs.R"
+prefixes = ["Fx.Proofs.R"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Lemmas.New", "Dyn"]
+
+[[layer]]
+name = "Main"'''], ['prefixes = ["Fx.Lemmas"]', 'prefixes = ["Fx.Lemmas.L", "Fx.Lemmas.M", "Fx.Lemmas.N"]'], ['''[checks]''', '''[[independence]]
+name = "static"
+outside = true
+exclude = ["Fx.Dyn", "Fx.Proofs.Dyn"]
+
+[checks]'''], ['"Main", "Sol"]', '"Main", "Sol", "Lemmas.New", "Dyn", "Proofs.Dyn", "Proofs.R"]']]
+
+# A misspelt family still fails.
+[OutsideFamilyMissing]
+expect = "FAIL[config] [[independence]] static: Fx.Proofs.Dynn meets no module"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Lemmas.L\n\ntheorem d : S := l\n"
+files."Fx/Proofs/Dyn/Main.lean" = "module\n\npublic import Fx.Dyn.D\n\ntheorem dm : S := d\n"
+files."Fx/Proofs/R/Main.lean" = "module\n\npublic import Fx.Lemmas.New.X\n\ntheorem r : S := x\n"
+files."Fx/Lemmas/New/X.lean" = "module\n\npublic import Fx.Lemmas.L\n\ntheorem x : S := l\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Init\npublic import Fx.Lemmas.New.X\npublic import Fx.Proofs.Dyn.Main\npublic import Fx.Proofs.R.Main"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Lemmas.New"
+prefixes = ["Fx.Lemmas.New"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Dyn"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Proofs.Dyn"
+prefixes = ["Fx.Proofs.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Dyn"]
+
+[[layer]]
+name = "Proofs.R"
+prefixes = ["Fx.Proofs.R"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Lemmas.New", "Dyn"]
+
+[[layer]]
+name = "Main"'''], ['prefixes = ["Fx.Lemmas"]', 'prefixes = ["Fx.Lemmas.L", "Fx.Lemmas.M", "Fx.Lemmas.N"]'], ['''[checks]''', '''[[independence]]
+name = "static"
+outside = true
+exclude = ["Fx.Dyn", "Fx.Proofs.Dynn"]
+
+[checks]'''], ['"Main", "Sol"]', '"Main", "Sol", "Lemmas.New", "Dyn", "Proofs.Dyn", "Proofs.R"]']]
+
+# A family that covers a trusted module fails when the trusted layers are roots too, instead of hiding it.
+[OutsideFamilyCoversTrusted]
+expect = "FAIL[independence] static: Fx.Spec.B reaches the excluded Fx.Spec.B"
+files."Fx/Dyn/D.lean" = "module\n\npublic import Fx.Lemmas.L\n\ntheorem d : S := l\n"
+files."Fx/Proofs/Dyn/Main.lean" = "module\n\npublic import Fx.Dyn.D\n\ntheorem dm : S := d\n"
+files."Fx/Proofs/R/Main.lean" = "module\n\npublic import Fx.Lemmas.New.X\n\ntheorem r : S := x\n"
+files."Fx/Lemmas/New/X.lean" = "module\n\npublic import Fx.Lemmas.L\n\ntheorem x : S := l\n"
+edit."Fx.lean" = [['public import Fx.Init', "public import Fx.Dyn.D\npublic import Fx.Init\npublic import Fx.Lemmas.New.X\npublic import Fx.Proofs.Dyn.Main\npublic import Fx.Proofs.R.Main"]]
+edit."boundaries.toml" = [['''[[layer]]
+name = "Main"''', '''[[layer]]
+name = "Lemmas.New"
+prefixes = ["Fx.Lemmas.New"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Dyn"]
+
+[[layer]]
+name = "Dyn"
+prefixes = ["Fx.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas"]
+
+[[layer]]
+name = "Proofs.Dyn"
+prefixes = ["Fx.Proofs.Dyn"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Dyn"]
+
+[[layer]]
+name = "Proofs.R"
+prefixes = ["Fx.Proofs.R"]
+allow = ["Init", "ToMathlib", "Spec", "Statements", "Lemmas", "Lemmas.New", "Dyn"]
+
+[[layer]]
+name = "Main"'''], ['prefixes = ["Fx.Lemmas"]', 'prefixes = ["Fx.Lemmas.L", "Fx.Lemmas.M", "Fx.Lemmas.N"]'], ['''[checks]''', '''[[independence]]
+name = "static"
+outside = true
+trusted = true
+exclude = ["Fx.Dyn", "Fx.Proofs.Dyn", "Fx.Spec.B"]
+
+[checks]'''], ['"Main", "Sol"]', '"Main", "Sol", "Lemmas.New", "Dyn", "Proofs.Dyn", "Proofs.R"]']]
+
 # --- the static reuse API ([[reuse]]) -------------------------------------------------------------
 # Each case with an entry also has an [[independence]] entry excluding Fx.Dyn: a consumer lies under an excluded
 # prefix (the dynasty side), a listed module under none (the static side).

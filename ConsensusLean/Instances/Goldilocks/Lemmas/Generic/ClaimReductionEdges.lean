@@ -348,6 +348,64 @@ end HealedSafetyProof
 
 section HealthyLivenessProof
 
+/-- **A final window that every ready reader has finalized**: for a query `t` from the heal point
+on, four anchors proposed after `t`, whose heights grow, and the first anchor is on the finalized
+chain of every reader that is ready at the deadline. -/
+theorem finalWindow_read (hcf : CommitteeHalfFit K) (hv : rho.ExecutionValid)
+    (hc : ¬ rho.HashCollision) (h : LocalClaimSuppliers M L K D R) (idx : K.Idx) (gst : Time)
+    (hH : HealthyFacts M K gst)
+    (hprog : (Sys F V).prog (shapeProgress F V) K .final idx ((Sys F V).ready K gst ⟨E, rho⟩)
+      rho.horizon ⟨E, rho⟩) {t : Time} (ht : (Sys F V).heal K .final idx gst ⟨E, rho⟩ ≤ t)
+    (htD : t + (K.params.latency .final idx : Time) * E.ΔAC ≤ rho.horizon)
+    (hex : ∃ v, rho.point.Ready ((Sys F V).cDur K ⟨E, rho⟩) v
+      (t + (K.params.latency .final idx : Time) * E.ΔAC)) :
+    ∃ W : FinalProductionWindow M L.catchUp L.hold t
+        (t + (K.params.latency .final idx : Time) * E.ΔAC),
+      (W.block 0).root ≠ P.genesisRoot ∧
+      rho.point.Ready ((Sys F V).cDur K ⟨E, rho⟩) (M.validator (W.block 0).proposer)
+        (M.trace.time (W.cut 0)) ∧
+      FinalHeightSupply M L.catchUp L.hold t
+        (t + (K.params.latency .final idx : Time) * E.ΔAC) W ∧
+      ∀ w, rho.point.Ready ((Sys F V).cDur K ⟨E, rho⟩) w
+          (t + (K.params.latency .final idx : Time) * E.ΔAC) →
+        Anc (M.trace.HonestBlocksAt M.honest) (W.block 0)
+          (M.trace.finalizedAt (M.validator.symm w)
+            (M.cut ((chainTrace rho).endCut
+              (t + (K.params.latency .final idx : Time) * E.ΔAC)))) := by
+  obtain ⟨W, hroot, hready0, hacc, hanc, hheights⟩ :=
+    h.finalWindow hv hc idx gst t hH hprog ht htD hex
+  refine ⟨W, hroot, hready0, ⟨hacc, hanc, hheights⟩, fun w hwr => ?_⟩
+  have hP := h.deadlinePremises hv hc idx gst t hH hprog ht htD hex
+  have hcu := h.deadlines.catchUp
+  have hc0 : 0 ≤ (Sys F V).cDur K ⟨E, rho⟩ := by linarith [L.durations.2.1]
+  have hD0 : 0 ≤ t + (K.params.latency .final idx : Time) * E.ΔAC := by
+    have h0 : 0 ≤ (Sys F V).heal K .final idx gst ⟨E, rho⟩ :=
+      (le_max_right gst 0).trans (le_add_of_nonneg_right
+        (mul_nonneg (Nat.cast_nonneg _) E.ΔAC_pos.le))
+    exact (h0.trans ht).trans (le_add_of_nonneg_right
+      (mul_nonneg (Nat.cast_nonneg _) E.ΔAC_pos.le))
+  obtain ⟨-, -, hp, hbd⟩ := h.storedRead.end_read hv _ hc0 w _ hD0 htD hwr
+  exact h.finalReads.cache _ gst t _ W hcf (h.run.run hv) hP hacc hanc hheights _ _ _ le_rfl
+    ⟨hp.1, fun u hu hut => hp.2 u ((max_le_max le_rfl (by linarith)).trans hu) hut⟩ hbd
+    (certsAgree_truncH_iff.1 hP.quorum.agree)
+
+/-- **Honest proposals after the heal point are on one chain**, except in the last six delays. -/
+theorem healedFrom_heal (hcf : CommitteeHalfFit K) (hv : rho.ExecutionValid)
+    (hc : ¬ rho.HashCollision) (h : LocalClaimSuppliers M L K D R) {cap : Capability}
+    (hcap : cap = .available ∨ cap = .stable) (idx : K.Idx) (gst : Time) (hH : HealthyFacts M K gst)
+    (hprog : (Sys F V).prog (shapeProgress F V) K cap idx ((Sys F V).ready K gst ⟨E, rho⟩)
+      ((Sys F V).heal K cap idx gst ⟨E, rho⟩) ⟨E, rho⟩)
+    (hb : (Sys F V).heal K cap idx gst ⟨E, rho⟩ ≤ rho.horizon) {s : Nat}
+    (hs : (Sys F V).heal K cap idx gst ⟨E, rho⟩ ≤ P.slotTime s) :
+    HealedFrom M.trace M.honest M.proposer s rho.horizon := by
+  obtain ⟨a, ha, hab, hbudget, -, hdrain, -⟩ := h.resetBudget hv hc cap idx gst hcap hH hprog hb
+  have hle : P.slotOf a + L.healing.drain ≤ s :=
+    P.slotTime_strictMono.le_iff_le.1 (by linarith [L.durations.2.2.1])
+  intro s₁ s₂ z z' k k' X X' h1
+  exact L.healing.heal_after_reset hcf (h.run.run hv)
+    (h.preparation hv hc cap idx gst hcap hH hprog hb) ha hab hbudget s₁ s₂ z z' k k' X X'
+    (hle.trans h1)
+
 /-- Healthy liveness. A hash collision is the claim's excuse. For a
 query `t` from the heal point with a ready reader at the deadline `D = t + latency·ΔAC`, the
 proposal witness is released after `t` by a proposer ready then, as an honest engine proposal
@@ -394,18 +452,15 @@ theorem healthyLivenessReduction (hcf : CommitteeHalfFit K) (hv : rho.ExecutionV
   have htD' : t ≤ D := le_add_of_nonneg_right (by positivity)
   by_cases hfin : cap = .final
   · subst hfin
-    obtain ⟨W, hroot, hready0, hacc, hanc, hheights⟩ :=
-      h.finalWindow hv hc idx gst t hH hprog ht htD hex
-    have hP := h.deadlinePremises hv hc idx gst t hH hprog ht htD hex
+    obtain ⟨W, hroot, hready0, -, hread⟩ :=
+      finalWindow_read hcf hv hc h idx gst hH hprog ht htD hex
     have hy0 := (W.ready 0).1
     refine ⟨M.trace.time (W.cut 0), M.keyIndex (W.block 0).proposer, M.header (W.block 0),
       W.fresh, by rw [M.key_eq]; exact hready0,
       h.progress.proposal _ _ (W.proposals 0) hy0, fun w hwr => ?_⟩
-    obtain ⟨-, -, hp, hbd⟩ := h.storedRead.end_read hv c hc0 w D hD0 htD hwr
     have hi : (chainTrace rho).endCut D ≤ rho.events.length := Nat.findGreatest_le _
     have hh := honest_endCut hD0 hwr
-    have hF := h.finalReads.cache _ gst t D W hcf hrun hP hacc hanc hheights _ _ D le_rfl
-      (hmono hp) hbd (certsAgree_truncH_iff.1 hP.quorum.agree)
+    have hF := hread w hwr
     have hFt : (M.trace.state (M.validator.symm w)
         (M.cut ((chainTrace rho).endCut D))).fg.F ∈ (M.trace.state (M.validator.symm w)
         (M.cut ((chainTrace rho).endCut D))).fg.tree :=

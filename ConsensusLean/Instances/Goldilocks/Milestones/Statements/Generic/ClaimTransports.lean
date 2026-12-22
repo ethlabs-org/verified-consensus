@@ -174,9 +174,8 @@ def ActualReadAccountability (M : RunMap rho payload) (runs : ACRun A M.signer) 
           a.val = v ∧ FG.slashable a b
 
 /-- Full-horizon preparation from `healthy_preparation_service_at`,
-`healthy_preparation_awake_at`, `healthy_preparation_faults_at`,
-`healthy_preparation_noRestart_at` and the snapshot/catch-up assembly in
-`healthy_preparation_reset_at`. Committee transport and delay fit remain required;
+`healthy_preparation_awake_at`, `healthy_preparation_noRestart_at` and the snapshot/catch-up
+assembly in `healthy_preparation_reset_at`. Committee transport and delay fit remain required;
 the final-query deadline supplier is not this full-horizon assembly. The premises are at release
 hold `hold` and FG delay `ΔF` (defaults `0` and `E.ΔFG`). -/
 def PreparationPremisesSupply (M : RunMap rho payload) (K : Contract ProgressReq)

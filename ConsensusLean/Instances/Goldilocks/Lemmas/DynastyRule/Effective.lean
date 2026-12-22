@@ -176,10 +176,10 @@ structure HeadFacts (N : Host F (pubOf E)) (rho : Run F E) : Prop where
   slots : ∀ v j, HonestCut rho v j → ∀ B ∈ finalChain (nodeAt N rho v j),
     N.P.slotTime B.slot ≤ rho.cutTime j
 
-/-- **Requests take effect by the deadline** (`SetCorrect.effective`), from `FreshFinal`: three
-queries, each just after the block that answered the one before, give three rotations after every
-block that `u` had finalized. -/
-theorem effective_of_freshFinal {K : Advert} {N : Host F (pubOf E)} {rho : Run F E}
+/-- **Requests take effect by the deadline**, from `FreshFinal`, on every accepted chain `h` that
+extends what the ready node has finalized: three queries, each just after the block that answered
+the one before, give three rotations after every block that `u` had finalized. -/
+theorem effective_of_final {K : Advert} {N : Host F (pubOf E)} {rho : Run F E}
     (hc : 1 ≤ K.params.catchUp) {i : K.Idx} {gst : Time} {D R : Nat}
     (hD : D < 4 * (K.params.latency .final i + 1))
     (hR : D + R ≤ 4 * (K.params.latency .final i + 1))
@@ -187,12 +187,13 @@ theorem effective_of_freshFinal {K : Advert} {N : Host F (pubOf E)} {rho : Run F
     (A : FinalFacts K dynasty N rho) (hF : FaultsBelow K dynasty N rho) (B : HeadFacts N rho)
     {u : V} {k : Nat} {v : V} {j : Nat} (hu : HonestCut rho u k) (hj : j ≤ rho.events.length)
     (hv : rho.point.Ready (delays rho K.params.catchUp) v (rho.cutTime j))
-    (ht : takesEffect K dynasty (deadline K) N rho i gst u k ≤ rho.cutTime j) :
-    tablesOf dynasty N (headAt N rho v j) ≠ [] ∧ ∀ H ∈ tablesOf dynasty N (headAt N rho v j),
+    (ht : takesEffect K dynasty (deadline K) N rho i gst u k ≤ rho.cutTime j)
+    {h : List (FGBlock N.P.n)} {q : ChainState N.P.n × Tables}
+    (hh : finalChain (nodeAt N rho v j) <+: h) (hq : run N.P.fg h = some q) :
+    tablesOf dynasty N h ≠ [] ∧ ∀ H ∈ tablesOf dynasty N h,
       requests (finalChain (nodeAt N rho u k)) <+: H := by
   have hvj : HonestCut rho v j := ⟨hj, hv.1⟩
-  obtain ⟨q, hq⟩ := B.accepted v j hvj
-  have tables : tablesOf dynasty N (headAt N rho v j) = _ := dynasty_tables_of hq
+  have tables : tablesOf dynasty N h = _ := dynasty_tables_of hq
   rw [tables]
   refine ⟨by simp [Tables.installed], fun H hH => ?_⟩
   obtain ⟨T, hT, rfl⟩ := List.mem_map.mp hH
@@ -277,7 +278,7 @@ theorem effective_of_freshFinal {K : Advert} {N : Host F (pubOf E)} {rho : Run F
   obtain ⟨d₁, hd₁⟩ := o₁
   obtain ⟨d₂, hd₂⟩ := o₂
   obtain ⟨d₃, hd₃⟩ := o₃
-  obtain ⟨d₄, hd₄⟩ := e₃.trans (B.extends_ v j hvj)
+  obtain ⟨d₄, hd₄⟩ := e₃.trans hh
   obtain ⟨-, -, -, z₁, -⟩ := snoc s₁
   obtain ⟨-, -, -, z₂, -⟩ := snoc s₂
   have n₀ := (rotations hp₀ [x] hr).1
@@ -285,13 +286,29 @@ theorem effective_of_freshFinal {K : Advert} {N : Host F (pubOf E)} {rho : Run F
   have n₂ := (rotations s₁ d₂ (hd₂.symm ▸ s₂)).2 (z₁.symm ▸ x₂)
   have n₃ := (rotations s₂ d₃ (hd₃.symm ▸ s₃)).2 (z₂.symm ▸ x₃)
   have n₄ := (rotations s₃ d₄ (hd₄.symm ▸ hq)).1
-  have he : headAt N rho v j = a ++ x :: (d₁ ++ d₂ ++ d₃ ++ d₄) := by
+  have he : h = a ++ x :: (d₁ ++ d₂ ++ d₃ ++ d₄) := by
     refine hd₄.symm.trans ((congrArg (· ++ d₄) (hd₃.symm.trans (congrArg (· ++ d₃)
       (hd₂.symm.trans (congrArg (· ++ d₂) hd₁.symm))))).trans ?_)
     simp [List.append_assoc]
   have h := installed_of_three_rotations N.P.fg hp₀ (he ▸ hq) (by omega) T hT
   rw [hx]
   exact h.filter _
+
+/-- **Requests take effect by the deadline** at the head (`SetCorrect.effective`). -/
+theorem effective_of_freshFinal {K : Advert} {N : Host F (pubOf E)} {rho : Run F E}
+    (hc : 1 ≤ K.params.catchUp) {i : K.Idx} {gst : Time} {D R : Nat}
+    (hD : D < 4 * (K.params.latency .final i + 1))
+    (hR : D + R ≤ 4 * (K.params.latency .final i + 1))
+    (row : FreshFinal (delays rho K.params.catchUp) N rho (healFrom K rho .final i gst) D R)
+    (A : FinalFacts K dynasty N rho) (hF : FaultsBelow K dynasty N rho) (B : HeadFacts N rho)
+    {u : V} {k : Nat} {v : V} {j : Nat} (hu : HonestCut rho u k) (hj : j ≤ rho.events.length)
+    (hv : rho.point.Ready (delays rho K.params.catchUp) v (rho.cutTime j))
+    (ht : takesEffect K dynasty (deadline K) N rho i gst u k ≤ rho.cutTime j) :
+    tablesOf dynasty N (headAt N rho v j) ≠ [] ∧ ∀ H ∈ tablesOf dynasty N (headAt N rho v j),
+      requests (finalChain (nodeAt N rho u k)) <+: H := by
+  have hvj : HonestCut rho v j := ⟨hj, hv.1⟩
+  obtain ⟨q, hq⟩ := B.accepted v j hvj
+  exact effective_of_final hc hD hR row A hF B hu hj hv ht (B.extends_ v j hvj) hq
 
 /-- The node facts, from two facts about its store: the head is a held block above the finalized
 one, and a held block's slot has started. -/
