@@ -68,10 +68,10 @@ python3() {
   fi
 }
 '''
-                modules = [("ConsensusLean", "ConsensusLean.Spec.Model.Probe", "-", "trusted", "protected"),
-                           ("ConsensusLean", "ConsensusLean.Lemmas.Probe", "ConsensusLean.Spec.Model.Probe", "-", "-"),
+                modules = [("ConsensusLean", "ConsensusLean.Spec.Probe", "-", "trusted", "protected"),
+                           ("ConsensusLean", "ConsensusLean.Lemmas.Probe", "ConsensusLean.Spec.Probe", "-", "-"),
                            ("Solution", "Solution", "ConsensusLean.Lemmas.Probe", "-", "-"),
-                           ("ConsensusLeanTest", "ConsensusLeanTest", "ConsensusLean.Spec.Model.Probe", "-", "-")]
+                           ("ConsensusLeanTest", "ConsensusLeanTest", "ConsensusLean.Spec.Probe", "-", "-")]
                 modules = [row for row in modules if paths.get(row[1].replace(".", "/") + ".lean") != "deleted"]
                 (scripts / "graph.tsv").write_text("".join(f"{lib}\t{m}\t{dep}\n" for lib, m, dep, _, _ in modules) if graph else "")
                 (scripts / "inventory.tsv").write_text("".join(f"{lib}\t{m}\tleaf\tlayer\t{trust}\t{protected}\n"
@@ -288,8 +288,8 @@ python3() {
 
     def test_plan_uses_real_changed_selection_and_conservative_fallbacks(self):
         cases = [({"docs/probe.md": "modified"}, True, "changed", "no Lean module changed", "no library affected"),
-                 ({"ConsensusLean/Spec/Model/Probe.lean": "untracked"}, True, "changed", "downstream cone (built): 4 modules", "PLAN  4 Spec surface"),
-                 ({"ConsensusLean/Spec/Model/Probe.lean": "deleted"}, True, "changed", "check-decls: ConsensusLean", "PLAN  4 Spec surface"),
+                 ({"ConsensusLean/Spec/Probe.lean": "untracked"}, True, "changed", "downstream cone (built): 4 modules", "PLAN  4 Spec surface"),
+                 ({"ConsensusLean/Spec/Probe.lean": "deleted"}, True, "changed", "check-decls: ConsensusLean", "PLAN  4 Spec surface"),
                  ({"ConsensusLean/Lemmas/Probe.lean": "modified"}, True, "changed", "downstream cone (built): 2 modules", "PLAN  3b axiom audit"),
                  ({"docs/probe.md": "modified"}, False, "fast", "no import graph", "PLAN  1 build"),
                  ({"scripts/probe.py": "untracked"}, True, "fast", "with the self-tests", "PLAN  0 pins self-test")]
