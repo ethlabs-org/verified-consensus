@@ -1,0 +1,189 @@
+--- old/Spec/Model/Protocol.lean
++++ new/Spec/Model/Protocol.lean
+@@ -59,12 +59,10 @@
+ end SelSpec
+ 
+-/-- **Vote authentication available to a node** (installed at `init`, kept across restarts by
+-the protocol): `check k r d z` verifies evidence `z` presented with vote data `d` claimed signed
+-by key `k` in role `r`; `own r d` issues evidence for the node's *own* vote data `d` in role `r`
+-(`none` when its key is not eligible). The node cannot query the eligibility of another key or
+-enumerate evidence; it only checks what is presented and copies what it holds. -/
+-structure VoteIO (Tok Role Data : Type) (n : Nat) where
+-  check : Fin n → Role → Data → Tok → Bool
+-  own : Role → Data → Option Tok
++/-- What a node can do about role membership: in a role it is selected for, prove its membership for
++each body it signs; and check the proof that key `k` shows for a body in a role. It cannot ask who is
++selected. -/
++structure Membership (n : Nat) (Role Body : Type) where
++  own : Role → Option (Body → Nat)
++  check : Fin n → Role → Body → Nat → Bool
+ 
+ /-- A protocol for public parameters `pub`, with output identifiers `Out`. -/
+@@ -87,27 +85,7 @@
+   /-- Items are countable, so an injective hash exists. -/
+   cntItem : Countable Item
+-  /-- Vote-authentication evidence (an abstract, copyable carrier; infinite, so distinct
+-  evidence exists for every canonical vote claim). Default: `Nat`, for protocols with no
+-  delegated vote authentication; its decidable equality and infinitude are instance-implicit. -/
+-  Token : Type := Nat
+-  [decToken : DecidableEq Token]
+-  [infToken : Infinite Token]
+-  /-- The vote data authenticated by evidence (the signed vote without its evidence);
+-  `Empty` for a protocol that delegates no vote authentication. -/
+-  VoteData : Type := Empty
+-  /-- The signer and role a vote data claims (pure, read off the data). -/
+-  claim : VoteData → Option (Fin pub.n × Role) := fun _ => none
+-  /-- The evidence carrier can represent every canonical claim: some injection of the vote
+-  data that claim a signer and role into `Token`. A canonical claim `(k, r, d)` is determined
+-  by `d`, so this is what lets distinct canonical claims get distinct evidence
+-  (`VoteVerification`). No default: every protocol supplies it. -/
+-  tokensCover : Nonempty ({d : VoteData // (claim d).isSome} ↪ Token)
+-  /-- The data bodies whose role membership is authenticated by evidence, not by the
+-  credential binding. -/
+-  voteBody : Body → Bool := fun _ => false
+-  /-- Parse a canonical signed vote object into its claimed signer, role, vote data and
+-  presented evidence (a parser, not a membership test); `none` on any other object. -/
+-  presented : Obj pub.n Role Item Body → Option ((Fin pub.n × Role × VoteData) × Token) :=
+-    fun _ => none
++  /-- The bodies whose signer's membership the protocol checks itself (`Membership.check`). Any other
++  object with an unselected signer never arrives (`Run.Credentials`). -/
++  checks : Body → Bool := fun _ => false
+   /-- Who may act in each role: public, closed syntax; the run picks an
+   admissible set of keys. -/
+@@ -128,7 +106,6 @@
+   emit leaves at the delivery's own time. Default: none. -/
+   deliverDuties : Time → List Duty := fun _ => []
+-  /-- The initial state, given the own key, its actual role membership, and its vote
+-  authentication (`VoteIO`). -/
+-  init : Key pub → (Role → Bool) → VoteIO Token Role VoteData pub.n → State
++  /-- The initial state, given the own key and what it can prove and check about role membership. -/
++  init : Key pub → Membership pub.n Role Body → State
+   /-- The clock update at a tick, with the node's cumulative own and relayed transactions
+   so far. -/
+@@ -170,5 +147,4 @@
+ 
+ attribute [instance] Protocol.decRole Protocol.decItem Protocol.decBody Protocol.cntItem
+-  Protocol.decToken Protocol.infToken
+ 
+ /-- `sel` is an admissible selection of `P`: admissible for every role. -/
+--- old/Spec/Model/Run.lean
++++ new/Spec/Model/Run.lean
+@@ -115,11 +115,6 @@
+   the engine. -/
+   hash : (protoOf F E).Item → Nat
+-  /-- The deployed vote-authentication mechanism, model-side and never given to a node
+-  whole: the evidence issued for a vote claim (signer, role, vote data), and the verifier.
+-  Their soundness and completeness is the binding `Run.VoteVerification`. -/
+-  issue : Fin (Fintype.card V) × (protoOf F E).Role × (protoOf F E).VoteData →
+-    (protoOf F E).Token
+-  verify : Fin (Fintype.card V) × (protoOf F E).Role × (protoOf F E).VoteData →
+-    (protoOf F E).Token → Bool
++  /-- The proof of membership in a role that each selected key can show for a body. -/
++  proof : (protoOf F E).Role → Fin (Fintype.card V) → (protoOf F E).Body → Nat
+ 
+ variable {O : OutputSchema} {F : ProtocolFamily O} {E : Env V}
+@@ -201,16 +196,13 @@
+ def signerOf (o : (protoOf F E).Object) : Option V := o.signer?.map rho.key
+ 
+-/-- The vote authentication a node is installed with: the run's verifier, and the run's
+-issuer restricted to the node's own key and the roles that select it. -/
+-def voteIO (v : V) : VoteIO (protoOf F E).Token (protoOf F E).Role (protoOf F E).VoteData
+-    (Fintype.card V) :=
+-  ⟨fun k r d z => rho.verify (k, r, d) z,
+-    fun r d => if rho.ownKey v ∈ rho.sel r then some (rho.issue (rho.ownKey v, r, d)) else none⟩
++/-- What node `v` can prove and check about membership: only a selected key's own proof passes. -/
++def membership (v : V) : Membership (Fintype.card V) (protoOf F E).Role (protoOf F E).Body where
++  own r := if rho.ownKey v ∈ rho.sel r then some (rho.proof r (rho.ownKey v)) else none
++  check k r b z := decide (k ∈ rho.sel r ∧ z = rho.proof r k b)
+ 
+-/-- The initial world: every node starts in `init` of its own key, its role membership and its
+-vote authentication, having seen nothing. -/
++/-- The initial world: every node starts in `init` of its own key and its membership, having seen
++nothing. -/
+ def initWorld (v : V) : Node (protoOf F E) :=
+-  ⟨(protoOf F E).init (rho.ownKey v) (fun r => decide (rho.ownKey v ∈ rho.sel r))
+-    (rho.voteIO v), []⟩
++  ⟨(protoOf F E).init (rho.ownKey v) (rho.membership v), []⟩
+ 
+ /-- The ordered candidates of duty `d`, signed with the selected node's own key
+--- old/Spec/Model/Conditions.lean
++++ new/Spec/Model/Conditions.lean
+@@ -38,32 +38,14 @@
+ def SelValid : Prop := (protoOf F E).SelAdmits rho.sel
+ 
+-/-- A vote claim `(k, r, d)` is canonical: its data claims signer `k` in role `r`. -/
+-def Canonical (q : Fin (Fintype.card V) × (protoOf F E).Role × (protoOf F E).VoteData) :
+-    Prop :=
+-  (protoOf F E).claim q.2.2 = some (q.1, q.2.1)
+-
+-/-- **Vote verification**: the deployed vote-authentication mechanism is sound and complete.
+-Distinct canonical claims get distinct evidence, and the verifier accepts exactly the evidence
+-issued for a canonical claim whose signer the selection gives that role. It says nothing about
+-off-canonical claims, and it is not a signature: honest provenance is `Unforgeable`. -/
+-def VoteVerification : Prop :=
+-  (∀ q q', Canonical q → Canonical q' → rho.issue q = rho.issue q' → q = q') ∧
+-    ∀ k r d z, rho.verify (k, r, d) z = true ↔
+-      Canonical (k, r, d) ∧ k ∈ rho.sel r ∧ z = rho.issue (k, r, d)
+-
+-/-- Other credentials: every signed object inside a delivered object, other than a delegated
+-vote body (`Protocol.voteBody`, authenticated by evidence that the node verifies), is signed by
+-a key selected for its role, faulty and compromised signers included (a compromise creates no
+-credential the selection did not give). Each nested object is classified on its own. -/
+-def OtherCredentials : Prop :=
++/-- Credentials: every signed object inside a delivered object is signed by a key selected for its
++role, faulty and compromised signers included (a compromise creates no credential the selection did
++not give), unless its body is one whose signer the protocol checks itself (`Protocol.checks`). Each
++nested object is classified on its own. This is the soundness of the deployed membership mechanisms
++(a public committee list, VRF proofs, …). -/
++def Credentials : Prop :=
+   ∀ (i : Nat) (w : V) (o : (protoOf F E).Object) (t : Time),
+     rho.events[i]? = some (Event.deliver w o t) →
+     ∀ o', Obj.Contains o o' → ∀ k r, o'.auth = .signed k r →
+-      (∀ b, o'.msg = .data b → (protoOf F E).voteBody b = false) → k ∈ rho.sel r
+-
+-/-- Credentials: the soundness of the deployed membership mechanisms (a public committee list,
+-VRF proofs, …): vote verification for delegated vote bodies, the selection for every other
+-signed object. A model-adequacy binding; honest code checks only the presented vote evidence. -/
+-def Credentials : Prop := rho.VoteVerification ∧ rho.OtherCredentials
++      (∀ b, o'.msg = .data b → (protoOf F E).checks b = false) → k ∈ rho.sel r
+ 
+ /-- A valid execution.
+--- old/Goldilocks/Family.lean
++++ new/Goldilocks/Family.lean
+@@ -39,4 +39,12 @@
+   if hn : 1 ≤ pub.n then (fun _ => (f hn (st hn)).1, (f hn (st hn)).2) else (st, none')
+ 
++/-- How a node authenticates votes, from what it can prove and check about membership. A vote's proof
++is about its body with the proof itself left out (`0`). A check also asks that the vote data claims
++this signer and role. -/
++def voteAuth {n : Nat} {binding : VoteBinding}
++    (m : Membership n (ShapeRole binding.Kind) Body) : VoteAuth n binding where
++  check k r w z := decide (voteClaim n w = some (k, r)) && m.check k r (.vote w 0) z
++  own r w := (m.own r).map fun f => f (.vote w 0)
++
+ /-- **Goldilocks**, as a protocol of the execution model. -/
+ noncomputable def goldilocksFamily (S : Setup) : ProtocolFamily schema := fun pub =>
+@@ -52,12 +60,5 @@
+     decBody := inferInstance
+     cntItem := inferInstance
+-    VoteData := WireVote
+-    claim := voteClaim (binding := S.vote) pub.n
+-    tokensCover := by
+-      obtain ⟨f, hf⟩ := Countable.exists_injective_nat
+-        {d : WireVote // (voteClaim (binding := S.vote) pub.n d).isSome}
+-      exact ⟨⟨f, hf⟩⟩
+-    voteBody := voteBody
+-    presented := presented (binding := S.vote)
++    checks := voteBody
+     selSpec := fun
+       | .proposer _ => .sized 1
+@@ -79,6 +80,7 @@
+       [.poll t.toNat, .poll t.toNat]
+     deliverDuties := fun t => if t < 0 then [] else [.poll t.toNat]
+-    init := fun k own io =>
+-      (fun hn => (nodeOps (S.params pub hn) S.vote (S.sign pub) (S.release pub)).init k own io, [])
++    init := fun k m =>
++      (fun hn => (nodeOps (S.params pub hn) S.vote (S.sign pub) (S.release pub)).init k
++        (fun r => (m.own r).isSome) (voteAuth m), [])
+     clock := fun st t txs => (fun hn => { st.1 hn with now := t, ticked := false }, txs)
+     act := fun st d => match d with
